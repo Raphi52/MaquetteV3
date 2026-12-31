@@ -1,4 +1,4 @@
--- Jeu de LecteurInscriptionsEndettement et EcrivainInscriptionsEndettement (« Inscriptions d'endettement », PROC_CINS), lot 13 du plan-0b5d53ce
+-- Jeu de LecteurInscriptionsEndettement et EcrivainInscriptionsEndettement (« Saisir une inscription », PROC_CINS), lot 13 du plan-0b5d53ce
 -- (03/12/2026). Identifiants 1 313 xxx. Tables de RIG v2 aux colonnes de RIG_DEV (SQL-DEV\DEV, lues le 03/12/2026), creees si absentes, completees
 -- sinon ; lignes par sp_executesql. L'inscription, sa creance, ses parties, ses biens, ses actes et ses reglages sont les tables rcs.* du modele neuf (RCS-013). Les inscriptions des
 -- gestes sont datees de 2025 : leurs series (ELM, EAR 2025) ne decalent pas le registre « 26e0000001 » que PROC_MMA.gestes attend pour 2026.

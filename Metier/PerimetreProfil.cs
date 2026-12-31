@@ -33,7 +33,7 @@ public static class PerimetreProfil
         ["OUVERTURE_DOSSIER"] = Rcs, ["PROC_VDOSSIER"] = Rcs,
         ["PROC_VCHIFFRES"] = Rcs, ["PROC_REJETS_BILANS"] = Rcs,
         ["PROC_BE"] = Rcs, ["PROC_BEN"] = Rcs, ["PROC_DBEN_ALERT"] = Rcs,
-        ["PROC_MMA"] = Rcs, ["PROC_MDIL"] = Rcs, ["PROC_XEX"] = Rcs,
+        ["PROC_MMA"] = RcsEnd, ["PROC_MDIL"] = Rcs, ["PROC_XEX"] = Rcs,
         // Les RELANCES et INJONCTIONS sont du recouvrement : l'endettement les
         // suit avec le RCS (demande utilisateur du 2026-09-17).
         ["PROC_DCA_RELANCE"] = RcsEnd, ["PROC_DCA_INJ"] = RcsEnd,

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ChampEcranVue, ChoixEcranVue } from '../../plan/types'
 import { DELAI_RECHERCHE, champLu, type FicheVue, type VueLignesEcran } from '../formes/commun'
 import { Cellule, ecrireLignes, lireLignes, type LigneEditable } from '../formes/ListeEditable'
-import { type Identite, chercher, decouperAdresse, lireFiche, sansEspace } from './inscription'
+import { type Identite, chercher, decouperAdresse, lireFiche, sansEspace, villePropre } from './inscription'
 
 type LigneTrouvee = VueLignesEcran['lignes'][number]
 
@@ -84,7 +84,7 @@ export function creancierDe(fiche: FicheVue | null, l: LigneTrouvee, choix: Choi
   return {
     'Créancier répertorié': v('Créancier', 'Code abrégé'), Nom: v('Créancier', 'Désignation') || l.nom, Civilité: physique ? v('Créancier', 'Civilité') : '', Prénoms: physique ? v('Créancier', 'Prénoms') : '',
     "Nom d'usage": physique ? v('Créancier', "Nom d'usage") : '', 'Forme juridique': physique ? '' : v('Créancier', 'Forme juridique'), SIREN: sansEspace(v('Créancier', 'SIREN')), 'Ville du RCS': v('Créancier', 'Ville du RCS'),
-    Adresse: adresse, 'Code postal': v('Adresse', 'Code postal'), Ville: [v('Adresse', 'Ville'), v('Adresse', 'Cedex')].filter((x) => x !== '').join(' '),
+    Adresse: adresse, 'Code postal': v('Adresse', 'Code postal'), Ville: villePropre(`${v('Adresse', 'Ville')} ${v('Adresse', 'Cedex')}`),
   }
 }
 

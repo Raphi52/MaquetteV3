@@ -169,7 +169,7 @@ internal static class DemandeInscriptionV2
     {
         if (f.Preparation is null) return ((await FacturationV2.ClientAsync(geste, f.Expedition ?? f.Client!, ct)).Id, "non facturée", [], null);
         var (facture, idClientCree, refus) = await FacturationV2.EcrireAsync(geste, f.Preparation, new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
-        return facture is null ? (0, "", [], refus) : (f.Expedition?.Id ?? facture.Facture.Client, facture.Message(), [.. facture.Traces(idClientCree)], null);
+        return facture is null ? (0, "", [], refus) : (f.Expedition?.Id ?? facture.Facture.Client, facture.Clair(), [.. facture.Traces(idClientCree)], null);
     }
 
     private const EditionsRcsV2.TypeEdition Immediat = EditionsRcsV2.TypeEdition.Immediat;

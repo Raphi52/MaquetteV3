@@ -166,7 +166,7 @@ export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
   'Procédures collectives': 'bouee',
   'Injonctions de payer': 'billet',
   'Endettement': 'cadenas',
-  'Endettement, cas particuliers': 'chemise-ouverte',
+  'États et registres': 'chemise-ouverte',
   'Suivis': 'pouls',
   'Tarifs': 'etiquette',
   'Expresso': 'tasse',
@@ -194,7 +194,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_IMMAT: 'immeuble',
   PROC_COMMANDES_WEB: 'chariot',
   OUVERTURE_DOSSIER: 'chemise-plus',
-  PROC_MMA: 'crayon-ligne',
+  PROC_MMA: 'bulle-texte',
   PROC_XEX: 'imprimante',
   PROC_IMMATPP: 'boutique',
   // Dossiers RCS

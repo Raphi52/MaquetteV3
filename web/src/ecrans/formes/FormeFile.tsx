@@ -105,7 +105,7 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
   const rienPourLeDossier = useRienPourLeDossier(texte, poserTexte, etablie && etatChoisi === null)
   // Un ecran qui s'ouvre vide invite a chercher (d.invite) ; ses tuiles, toutes a zero, ne diraient rien.
   const invite = d.invite && vue !== null && vue.mode !== 'erreur' && lignes.length === 0 && !filtre ? d.invite : undefined
-  const rien = rienPourLeDossier ?? invite
+  const rien = rienPourLeDossier ?? invite ?? (d.contenuDuLot && vue && lignes.length === 0 ? 'Aucun lot reçu pour l’instant.' : undefined)
   // Une ligne en rouge : lue en erreur, ou refusee par le dernier geste (voir l'en-tete, « la tuile À corriger »).
   const rouge = (l: LigneTenue) => !!(rouges.erreurs[cleLigne(l)] ?? l.erreur)
   const etatACorriger = d.etats.find((e) => normaliser(e.libelle) === normaliser(A_CORRIGER))?.code ?? null

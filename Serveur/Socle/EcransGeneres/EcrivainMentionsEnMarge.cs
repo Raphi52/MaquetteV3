@@ -290,7 +290,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             $"Mention en marge « {libelleType} » enregistrée sur l'inscription {d.NumeroInscription} (registre {registre}, du {FormeLigne.Date(dateMention)}) ; " +
             $"demande {d.Numero} validée{(reception is { } recueLe ? $" (réponse reçue le {FormeLigne.Date(recueLe)})" : "")}" +
             (peremption is { } p ? $" ; péremption de l'inscription portée au {FormeLigne.Date(p.Nouvelle)} (nantissement judiciaire définitif, {p.Explication})" : "") +
-            $" ; {facture.Message()}{(calcul is null ? "" : $" ({calcul.Explication})")} ; {EditionsRcsV2.Message(editions)}.",
+            $" ; {facture.Clair()} ; {EditionsRcsV2.Message(editions)}.",
             [new TraceGeste("dossier", $"la demande MMA {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
                 new { Etat = d.LibelleEtat, Nom = d.Nom },
                 new { Etat = "Validée", Nom = nom, Mention = new { Type = type, Texte = texte, Date = FormeLigne.Date(dateMention), Registre = registre }, Formalite = idFormalite }),
@@ -362,11 +362,11 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         List<FacturationV2.ArticleDemande> articles = [new(article.Code, 1, commentaire)];
         var certificat = TypesAvecCertificat.Contains(article.TypeInscription);
         if (certificat) articles.Add(new("21-98", 1));
-        return (new ArticleMention(articles, article.Explication + (certificat ? ", puis le certificat 21-98 du type" : "")), null);
+        return (new ArticleMention(articles), null);
     }
 
-    /// <summary>L'article d'une inscription existante, son type d'inscription et ce que le message en dit.</summary>
-    internal sealed record ArticleInscription(string Code, string TypeInscription, string Explication);
+    /// <summary>L'article d'une inscription existante et son type d'inscription.</summary>
+    internal sealed record ArticleInscription(string Code, string TypeInscription);
 
     /// <summary>L'article de RIG_PARAMETRE d'une inscription (Inscription.GetCodeArticle) : pour la formalité <paramref name="formaliteForcee"/> (« R » une radiation, « REN » un
     /// renouvellement), sinon celle du type de mention ; <paramref name="typeForce"/> : le type de l'inscription qui la renouvelle. Null : le motif dit pourquoi.</summary>
@@ -415,13 +415,11 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var retenu = montant is { } m && monnaie == monnaieGreffe ? m : 0m;
         var (article, motif) = await ArticlesInscriptionV2.ArticleAsync(geste, typeInscription, formalite, cle.Length > 0 ? cle : null, retenu, avecCourrier, ct);
         if (article is null) return (null, motif);
-        var horsMonnaie = montant is not null && monnaie != monnaieGreffe
-            ? $" ; créance en {(monnaie.Length == 0 ? "monnaie inconnue" : monnaie)}, hors de la monnaie du greffe ({monnaieGreffe}) : premier palier" : "";
-        return (new ArticleInscription(article.Code, typeInscription, $"{article.Explication}{(avecCourrier ? ", par courrier" : ", sans frais postaux")}{horsMonnaie}"), null);
+        return (new ArticleInscription(article.Code, typeInscription), null);
     }
 
-    /// <summary>Les articles calcules de la validation (<see cref="ArticleMentionAsync"/>) et ce que le message en dit.</summary>
-    private sealed record ArticleMention(List<FacturationV2.ArticleDemande> Articles, string Explication);
+    /// <summary>Les articles calcules de la validation (<see cref="ArticleMentionAsync"/>).</summary>
+    private sealed record ArticleMention(List<FacturationV2.ArticleDemande> Articles);
 
     /// <summary>La date de peremption d'une inscription changee par sa mention NJD : l'ancienne, la nouvelle, et la duree qui la fixe.</summary>
     private sealed record PeremptionNjd(DateTime? Ancienne, DateTime Nouvelle, string Explication);
@@ -590,7 +588,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
         var message = $"{quoi} {d.Quoi} {d.NumeroInscription} {(refus ? "enregistré" : "enregistrée")}, demande {d.Numero}, " +
                       $"motif {motif.Code} : {motif.Texte}" + (reception is null ? "" : $" ; réponse reçue le {FormeLigne.Date(reception.Value)}") +
-                      (facture is null ? " ; non facturée" : $" ; {facture.Message()}") + $" ; {EditionsRcsV2.Message(editions)}.";
+                      (facture is null ? " ; non facturée" : $" ; {facture.Clair()}") + $" ; {EditionsRcsV2.Message(editions)}.";
         return await EcrivainInscriptionsEndettement.AvecEditionsAsync(geste, d.Id, ct, new IssueGeste.Fait(message,
             [new TraceGeste("dossier", $"la demande {d.Processus} {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
                 new { Etat = d.LibelleEtat },

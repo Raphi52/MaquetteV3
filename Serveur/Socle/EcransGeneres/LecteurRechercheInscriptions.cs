@@ -127,7 +127,7 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
             Id = $"I{r.GetInt32(0).ToString(CultureInfo.InvariantCulture)}",
             Valeurs = [numero, type, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateInscription")), libelle, FormeLigne.DateFiche(radiation), FormeLigne.DateFiche(peremption),
                        // L'écran met « € » ; une autre monnaie s'écrit entière.
-                       FormeLigne.Texte(r, "Monnaie") is "EUR" ? CriteresConsultation.MontantFiche(montant) : Montant(montant, FormeLigne.Texte(r, "MonnaieClaire")), debiteur.Length > 0 ? debiteur : NonRenseigne, creancier.Length > 0 ? creancier : NonRenseigne],
+                       FormeLigne.Texte(r, "Monnaie") is "EUR" ? CriteresConsultation.MontantFiche(montant) : Montant(montant, FormeLigne.Texte(r, "MonnaieClaire")), debiteur.Length > 0 ? debiteur : "Sans débiteur", creancier.Length > 0 ? creancier : NonRenseigne],
         };
     }
 
@@ -135,7 +135,8 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
     private static (string Code, string Libelle) EtatDe(bool radiee, DateTime? peremption, DateTime fraicheur)
         => radiee ? ("Validee", "Radiée") : peremption is null ? ("AFaire", "Sans péremption") : peremption <= fraicheur ? ("EnCours", "Périmée") : ("AFaire", EnVigueur);
 
-    internal static string Clair(string libelle, string code) => libelle.Length > 0 ? Majuscule(libelle) : code;
+    /// <summary>Le nom d'un type d'inscription, le même sur tous les écrans ; un type propre au greffe garde le sien.</summary>
+    internal static string Clair(string libelle, string code) => TypesInscription.Libelle(code) ?? (libelle.Length > 0 ? Majuscule(libelle) : code);
     private static string Majuscule(string t) => t.Length == 0 ? t : char.ToUpper(t[0], CultureInfo.GetCultureInfo("fr-FR")) + t[1..];
     internal static string Montant(decimal? m, string monnaie) => m is null ? "" : $"{CriteresConsultation.Euros(m)[..^2]} {monnaie}".TrimEnd();
     internal static DemandeInscriptionV2.Lecture Hors(SqlConnection cn) => (sql, ct, p) => LectureV2.LireAsync(cn, sql, ct, p);
@@ -147,7 +148,7 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
     public async Task<ChoixEcran> LireChoixAsync(SqlConnection baseGreffe, string demande, string dossier, CancellationToken ct)
         => new(null, new Dictionary<string, InscritAuDossier[]>(), new Dictionary<string, CodeAChoisir[]>
         {
-            ["types"] = await InscritsDuDossier.CodesAsync(baseGreffe, "SELECT Code, COALESCE(NULLIF(RTRIM(Libelle), ''), Code) FROM rcs.TypeSurete WHERE EstActif = 1 OR EXISTS (SELECT 1 FROM rcs.Surete AS i WHERE i.TypeSurete = Code) ORDER BY 2", ct),
+            ["types"] = TypesInscription.Nommer(await InscritsDuDossier.CodesAsync(baseGreffe, "SELECT Code, COALESCE(NULLIF(RTRIM(Libelle), ''), Code) FROM rcs.TypeSurete WHERE EstActif = 1 OR EXISTS (SELECT 1 FROM rcs.Surete AS i WHERE i.TypeSurete = Code) ORDER BY 2", ct)),
         });
 
     // ------------------------------------------------------------------------------------------------------------------ LA FICHE
@@ -174,7 +175,7 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
 
         var inscription = (await Contenu.LireAsync(baseGreffe, null, Contenu.Inscription, n, ct))[0].Cellules;
         var creance = (await Contenu.LireAsync(baseGreffe, null, Contenu.Creance, n, ct)).FirstOrDefault()?.Cellules;
-        var monnaie = creance is null ? "" : await clairs.DireAsync("ref.Monnaie", creance["Monnaie"], ct);
+        var monnaie = creance is null ? "" : creance["Monnaie"] == "EUR" ? "€" : await clairs.DireAsync("ref.Monnaie", creance["Monnaie"], ct);
         ChampFiche Creance(string titre) => new(titre, creance?.GetValueOrDefault(titre) ?? "");
         ChampFiche Somme(string titre) => new(titre, decimal.TryParse(creance?.GetValueOrDefault(titre), CultureInfo.InvariantCulture, out var m) ? Montant(m, monnaie) : "");
         // fix-ok: le taux est rangé avec ses décimales nulles (« 3.420000 ») et s'affichait tel quel, sans unité.
@@ -248,7 +249,7 @@ internal sealed partial class LecteurRechercheInscriptions : IRechercheEcran, IF
     private static string Voie(string a, string suffixe)
         => $"LTRIM(RTRIM(CONCAT({a}.NumeroVoie + ' ', {a}.ComplementNumero + ' ', {a}.TypeVoie + ' ', {a}.NomVoie))) AS Voie{suffixe}, {a}.CodePostal AS CodePostal{suffixe}, {a}.Localite AS Localite{suffixe}";
     private static string Adresse(Rangee r, string suffixe) => Adresse(r.T("Voie" + suffixe), r.T("CodePostal" + suffixe), r.T("Localite" + suffixe));
-    private static string Adresse(string voie, string codePostal, string ville) => string.Join(", ", new[] { voie, $"{codePostal} {ville}".Trim() }.Where(x => x.Length > 0));
+    private static string Adresse(string voie, string codePostal, string ville) => string.Join(", ", new[] { voie, $"{codePostal} {ville}".Trim(' ', '.', ',') }.Where(x => x.Length > 0));
 
     /// <summary>Ce que les colonnes d'une partie ne montrent pas : sa naissance, sa forme juridique...</summary>
     private static string PrecisionsDe(List<Dictionary<string, string>> lignes, Rangee partie)

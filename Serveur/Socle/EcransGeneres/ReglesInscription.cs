@@ -174,7 +174,7 @@ public static class ReglesInscription
         Dit(Cle(editions, SansCertificatMention), Gere("GererCertifMentionMarge"));
         champs[Cle(editions, SansCertificatTransfert)] = new(warrant == masque ? masque : facultatif) { MontreSi = transfert };
 
-        return new RegleDeSaisie(type.Libelle, champs) { Validite = Validite(Nombre("NbAnneeDeValidite"), Nombre("NbMoisDeValidite")), Multiples = [.. multiples] };
+        return new RegleDeSaisie(LecteurRechercheInscriptions.Clair(type.Libelle, type.Code), champs) { Validite = Validite(Nombre("NbAnneeDeValidite"), Nombre("NbMoisDeValidite")), Multiples = [.. multiples] };
         int Nombre(string nom) => int.TryParse(R(nom), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
     }
 
@@ -228,6 +228,7 @@ public static class ReglesInscription
         // RIG v2 garde les types sur bateau hors de sa liste de saisie (R_TYPEINSCRI_UTILISABLE_SAISIE = 0) : ils ont leurs propres entrees de menu (INSBAT, INS_HF). Ici, une seule liste.
         CodeAChoisir[] types = await Codes("rcs.TypeSurete");
         types = [.. types, .. (await InscritsDuDossier.CodesAsync(cn, $"SELECT Code, Libelle FROM rcs.TypeSurete WHERE Code IN ({string.Join(", ", TypesBateau.Select(t => $"N'{t}'"))}) ORDER BY Libelle", ct)).Where(b => types.All(t => t.Code != b.Code))];
+        types = [.. types.Select(t => t with { Libelle = Contrats.EcransGeneres.TypesInscription.Libelle(t.Code) ?? t.Libelle })];
         var listes = new Dictionary<string, CodeAChoisir[]>(StringComparer.Ordinal)
         {
             [TypesInscription] = types,
@@ -257,10 +258,10 @@ public static class ReglesInscription
             listes[$"{Actes} {type.Key}"] = [.. listes[Actes].Where(a => type.Any(c => c.Inscription && c.Acte == a.Code))];
             listes[$"{MotifsRadiation} {type.Key}"] = [.. listes[MotifsRadiation].Where(a => type.Any(c => c.Radiation && c.Acte == a.Code))];
         }
-        return listes;
+        return CodeAChoisir.SansCodes(listes);
     }
 
-    /// <summary>Ce que l'ecran « Inscriptions d'endettement » reçoit : ses listes et la regle de chaque type, a la date du jour.</summary>
+    /// <summary>Ce que l'ecran « Saisir une inscription » reçoit : ses listes et la regle de chaque type, a la date du jour.</summary>
     internal static async Task<ChoixEcran> ChoixAsync(SqlConnection cn, CancellationToken ct)
         => new(null, new Dictionary<string, InscritAuDossier[]>(), await ListesAsync(cn, ct))
         {
@@ -283,6 +284,6 @@ public static class ReglesInscription
         listes["greffes"] = await InscritsDuDossier.CodesAsync(cn, "SELECT Code, COALESCE(NULLIF(RTRIM(Libelle), ''), Code) FROM ref.Greffe WHERE EstActif = 1 ORDER BY 2", ct);
         foreach (var liste in new[] { ListesReference.Civilites, ListesReference.Pays, ListesReference.Nationalites }) listes[liste] = await InscritsDuDossier.ReferenceAsync(cn, liste, ct);
         listes["qualitesDebiteur"] = [new("PROPRIETAIRE", "Propriétaire"), new("LOCAT_AVEC_AVIS", "Locataire avec avis au propriétaire"), new("LOCAT_SANS_AVIS", "Locataire sans avis au propriétaire")];
-        return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes);
+        return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), CodeAChoisir.SansCodes(listes));
     }
 }

@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// <summary>
 /// « Renouveler le privilège du Trésor » (RENTP) : l'agent cherche le débiteur, choisit une de ses inscriptions du Trésor renouvelables, corrige ce qui change, renouvelle. Plan-502d009e, lot 5, 30/12/2026.
 ///
-/// UN SEUL MOTEUR : le renouvellement est celui de « Inscriptions d'endettement » par le numéro de l'inscription renouvelée (<see cref="EcrivainInscriptionsEndettement"/>, qui porte
+/// UN SEUL MOTEUR : le renouvellement est celui de « Saisir une inscription » par le numéro de l'inscription renouvelée (<see cref="EcrivainInscriptionsEndettement"/>, qui porte
 /// Inscription.RenouvelerInscription, Inscription.cs:1392-1418). Cet écran remplit sa saisie d'après l'ancienne inscription et la lui confie dans la même transaction : numéro, mentions, radiation, facture et
 /// éditions sont les siens, sa demande aussi (CINS). La liste : LecteurRenouvellementTresor (GetInscriptionsDuTresorARenouveler, :1365-1386).
 /// ÉCARTS : une inscription à la fois, comme chaque passage de RIG v2 (chacune a sa facture) ; le créancier et le montant sont repris de l'ancienne, à corriger, quand RIG v2 les faisait retaper.
@@ -20,7 +20,7 @@ internal sealed class EcrivainRenouvellementTresor : IEcrivainEcran
     public string Ecran => "Renouveler le privilège du Trésor";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Confirmer];
 
-    /// <summary>Ce que l'agent corrige : les champs de « Inscriptions d'endettement », sous le même nom, que son écrivain relit tels quels.</summary>
+    /// <summary>Ce que l'agent corrige : les champs de « Saisir une inscription », sous le même nom, que son écrivain relit tels quels.</summary>
     internal static readonly (string Section, string[] Champs)[] Champs =
     [
         (Inscription, [ChampDate]), (Creance, [ChampMontant, ChampExpiration]), (Creancier, [ChampNom, ChampSirenCreancier, ChampAdresse, ChampCodePostal, ChampVille, ChampDomicile]),

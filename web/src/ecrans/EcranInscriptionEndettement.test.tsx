@@ -25,14 +25,14 @@ const marches = [
   etape('Réclamation ou refus', [champ('Décision', { type: 'Liste' }), champ('Code du motif'), champ('Motif', { type: 'Zone' })]),
 ]
 const descripteur = {
-  code: 'PROC_CINS', titre: "Inscriptions d'endettement", forme: 'Saisie', sujet: 'inscriptions', recherche: '', criteres: [], valider: "Valider l'inscription", rang: 1, regleSelon: "Inscription › Type d'inscription",
+  code: 'PROC_CINS', titre: "Saisir une inscription", forme: 'Saisie', sujet: 'inscriptions', recherche: '', criteres: [], valider: "Valider l'inscription", rang: 1, regleSelon: "Inscription › Type d'inscription",
   etats: [{ code: 'AFaire', libelle: 'À saisir', icone: 'a-faire' }], groupes: ['Saisie unitaire'], sections: [], marches, colonnes: [], parametres: [], lignes: [], gestes: [],
 } as unknown as DescripteurEcranVue
 
 const O = { etat: 'Obligatoire', saufSi: [] }, M = { etat: 'Masque', saufSi: [] }
 const regle = (libelle: string, validite: string, champs: Record<string, unknown>) => ({ libelle, validite, multiples: ['Débiteur'], champs: { Débiteur: O, 'Débiteur › Matricule employeur': M, Inscription: O, Créancier: O, 'Créancier › Nom du créancier': O, ...champs } })
 const choix = {
-  dossier: null, inscrits: {}, listes: { typesInscription: [{ code: 'C', libelle: 'Crédit bail' }, { code: 'S', libelle: 'Sécurité sociale' }, { code: 'P', libelle: 'Protêt' }], voies: [{ code: 'RUE', libelle: 'rue' }] },
+  dossier: null, inscrits: {}, listes: { typesInscription: [{ code: 'C', libelle: 'Crédit-bail' }, { code: 'S', libelle: 'Privilège de la Sécurité sociale' }, { code: 'P', libelle: 'Protêt' }], voies: [{ code: 'RUE', libelle: 'rue' }] },
   regles: { C: regle('Crédit bail', '5 ans', { 'Bien concerné': O, 'Bien concerné › Désignation du bien': O, 'Créance › Pacte commissoire': M }),
     S: regle('Sécurité sociale', '2 ans et 6 mois', { 'Bien concerné': M, 'Débiteur › Matricule employeur': O, Créance: O, 'Créance › Montant total': O }) },
 }
@@ -105,7 +105,7 @@ describe('Inscription d’endettement', () => {
     const envoi = v.envoyees.at(-1)!
     expect(envoi.verifier).toBe(false)
     expect(envoi.valeurs).toMatchObject({ 'Débiteur › Numéro de gestion': '2013B13301', 'Créancier › Créancier répertorié': 'PEAC', 'Créancier › Adresse du créancier': '29 rue du Louvre', 'Créancier › Code postal': '75002',
-      'Bien concerné › Désignation du bien': 'Pelleteuse', "Inscription › Type d'inscription": 'C · Crédit bail' })
+      'Bien concerné › Désignation du bien': 'Pelleteuse', "Inscription › Type d'inscription": 'C · Crédit-bail' })
     expect(Object.keys(envoi.valeurs).filter((c) => c.startsWith('Récapitulatif') || c === 'Facturation › Articles')).toEqual([])
   })
 
@@ -182,7 +182,7 @@ describe('lectures du récapitulatif', () => {
     expect(lireArticles("26-PNCB · Crédit bail · 0,00 € HT · TVA 20 % · 0,00 € TTC\n↳ 26-116 · Frais · 14,09 € HT · TVA 20 % · 16,91 € TTC").map((a) => a.ht.replace(/\s/g, ' '))).toEqual(['14,09 € HT'])
     expect(totalFacture('Rien.')).toBe('')
     expect(nomDeDemande("Inscription de type N (INS_FC) en date du 04/03/2026 à l'encontre de X", [{ code: 'N', nom: 'Nantissement', valeur: 'N' }])).toBe("Nantissement en date du 04/03/2026 à l'encontre de X")
-    expect(suiteEcrite("Réclamation de l'inscription de type S (Sécurité sociale) sur S.A.S.P. GRENOBLE FOOT 38 (804054021) enregistrée, demande D1, motif EDAT : Mention de la date de l'acte ; non facturée ; éditions mises dans la file : Lettre."))
+    expect(suiteEcrite("Réclamation de l'inscription (Privilège de la Sécurité sociale) sur S.A.S.P. GRENOBLE FOOT 38 (804054021) enregistrée, demande D1, motif EDAT : Mention de la date de l'acte ; non facturée ; éditions mises dans la file : Lettre."))
       .toEqual(["Réclamation de l'inscription sur S.A.S.P. GRENOBLE FOOT 38 (804054021) enregistrée, demande D1, motif : Mention de la date de l'acte", 'Non facturée'])
     expect(suiteEcrite('Inscription 1 (registre R1) ; facture n°2 de 8,46 € TTC pour le client DI00578756, articles 26-116.')).toEqual(['Registre R1', 'Facture n° 2 de 8,46 € TTC'])
     expect(nomDeDemande('CATANE COIFFURE (INS_GD)', [])).toBe('CATANE COIFFURE')

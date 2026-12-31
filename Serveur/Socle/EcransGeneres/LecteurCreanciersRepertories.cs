@@ -85,12 +85,12 @@ internal sealed class LecteurCreanciersRepertories : IRechercheEcran, IFicheEcra
             personne = (int)r["IdPersonne"];
         }
         var inscriptions = await CriteresConsultation.SousListeAsync(baseGreffe, $"""
-            SELECT TOP (20) s.NumeroInscription, s.DateInscription, COALESCE(NULLIF(RTRIM(t.Libelle), ''), s.TypeSurete) AS Type, x.Nom,
+            SELECT TOP (20) s.NumeroInscription, s.DateInscription, s.TypeSurete AS Type, t.Libelle AS TypeClair, x.Nom,
                    (SELECT TOP (1) COALESCE(NULLIF(b.Denomination, ''), b.Designation) FROM rcs.PartieSureteNommee AS b WHERE b.IdSurete = s.Id AND b.Qualite = N'Debiteur' ORDER BY b.Ordre, b.Id) AS Debiteur
             FROM (SELECT z.IdSurete, MIN(q.Denomination) AS Nom FROM {SesInscriptions} WHERE q.IdPersonne = @p GROUP BY z.IdSurete) AS x
             JOIN rcs.Surete AS s ON s.Id = x.IdSurete LEFT JOIN rcs.TypeSurete AS t ON t.Code = s.TypeSurete
             ORDER BY s.DateInscription DESC, s.Id DESC
-            """, r => [FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription")), FormeLigne.Texte(r, "Type"), FormeLigne.Texte(r, "Debiteur"), FormeLigne.Texte(r, "Nom")],
+            """, r => [FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription")), LecteurRechercheInscriptions.Clair(FormeLigne.Texte(r, "TypeClair"), FormeLigne.Texte(r, "Type")), FormeLigne.Texte(r, "Debiteur"), FormeLigne.Texte(r, "Nom")],
             ct, new SqlParameter("@p", personne));
         await using var compte = new SqlCommand($"SELECT COUNT(DISTINCT z.IdSurete) FROM {SesInscriptions} WHERE q.IdPersonne = @p", baseGreffe);
         compte.Parameters.AddWithValue("@p", personne);
@@ -111,7 +111,7 @@ internal sealed class LecteurCreanciersRepertories : IRechercheEcran, IFicheEcra
     {
         var listes = await InscritsDuDossier.ListesAsync(baseGreffe, ct);
         listes["civilites"] = [.. listes["civilites"].Where(c => c.Code is not (EntreeRepertoire.CiviliteMorale or EntreeRepertoire.CiviliteInconnue))];
-        return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes.Where(l => l.Key is "civilites" or "formes" or "greffes" or "voies" or "pays").ToDictionary(l => l.Key, l => l.Value));
+        return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), CodeAChoisir.SansCodes(listes.Where(l => l.Key is "civilites" or "formes" or "greffes" or "voies" or "pays")));
     }
 }
 

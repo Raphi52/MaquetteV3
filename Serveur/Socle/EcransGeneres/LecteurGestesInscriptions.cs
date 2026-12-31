@@ -83,7 +83,7 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
     {
         var ou = string.Join(" AND ", new[] { Filtre }.Concat(filtres).Where(f => f.Length > 0));
         return LectureEcran.LireAsync(cn, $"""
-            SELECT TOP (@plafond) {Cle} AS Cle, i.NumeroInscription, t.Libelle AS TypeLibelle, i.DateInscription, i.DatePeremption, {Nom("b")} AS Debiteur, b.Siren, h.Nom AS NomTitulaire, h.Siren AS SirenTitulaire, c.Denomination AS Creancier, r.DateEffet AS Radiee,
+            SELECT TOP (@plafond) {Cle} AS Cle, i.NumeroInscription, i.TypeSurete, t.Libelle AS TypeLibelle, i.DateInscription, i.DatePeremption, i.MontantTotal, i.Monnaie, {Nom("b")} AS Debiteur, b.Siren, h.Nom AS NomTitulaire, h.Siren AS SirenTitulaire, c.Denomination AS Creancier, r.DateEffet AS Radiee,
                    r.Id AS IdRadiation, CASE WHEN i.DatePeremption <= {Travail} THEN 1 ELSE 0 END AS Perimee, CASE WHEN i.DatePeremption <= DATEADD(MONTH, 3, {Travail}) THEN 1 ELSE 0 END AS Bientot, COUNT(*) OVER () AS Total
             FROM {Source}
             {string.Format(CultureInfo.InvariantCulture, Rattachee, "b")}
@@ -97,11 +97,19 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
 
     private LigneLue Ligne(SqlDataReader r) => new(
         FormeLigne.Texte(r, "Debiteur") is { Length: > 0 } nom ? nom : "Sans débiteur",
-        FormeLigne.Joindre($"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", AvecType ? FormeLigne.Texte(r, "TypeLibelle") : null, $"du {FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription"))}",
+        FormeLigne.Joindre($"Inscription {FormeLigne.Texte(r, "NumeroInscription")}", AvecType ? LecteurRechercheInscriptions.Clair(FormeLigne.Texte(r, "TypeLibelle"), FormeLigne.Texte(r, "TypeSurete")) : null, $"du {FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription"))}",
             FormeLigne.DateDe(r, "DatePeremption") is { } p ? $"jusqu'au {FormeLigne.Date(p)}" : null, FormeLigne.Texte(r, "Siren") is { Length: > 0 } siren ? $"SIREN {FormeLigne.Siren(siren)}" : null,
             Titulaire(r) is { Length: > 0 } titulaire ? $"rattachée à {titulaire}" : null,
             FormeLigne.Texte(r, "Creancier"), r["IdRadiation"] is int ? FormeLigne.DateDe(r, "Radiee") is { } x ? $"radiée le {FormeLigne.Date(x)}" : "radiée" : null),
-        Groupe, EtatDe(r), []) { Id = FormeLigne.Texte(r, "Cle") };
+        Groupe, EtatDe(r), [])
+    {
+        Id = FormeLigne.Texte(r, "Cle"),
+        // Les colonnes des quatre écrans d'une inscription existante (DomaineInscriptionsExistantes.Colonnes).
+        Valeurs = [FormeLigne.Texte(r, "NumeroInscription"), LecteurRechercheInscriptions.Clair(FormeLigne.Texte(r, "TypeLibelle"), FormeLigne.Texte(r, "TypeSurete")),
+            (FormeLigne.Texte(r, "Debiteur") is { Length: > 0 } debiteur ? debiteur : "Sans débiteur") + (Titulaire(r) is { Length: > 0 } rattache ? $" (rattachée à {rattache})" : ""), FormeLigne.Texte(r, "Creancier"),
+            FormeLigne.Texte(r, "Monnaie") is "EUR" or "" ? CriteresConsultation.MontantFiche(CriteresConsultation.Decimal(r, "MontantTotal")) : LecteurRechercheInscriptions.Montant(CriteresConsultation.Decimal(r, "MontantTotal"), FormeLigne.Texte(r, "Monnaie")),
+            FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateInscription")), FormeLigne.DateFiche(FormeLigne.DateDe(r, "DatePeremption"))],
+    };
 
     private protected virtual string EtatDe(SqlDataReader r) => r["IdRadiation"] is int || r.GetInt32(r.GetOrdinal("Perimee")) == 1 ? "EnCours" : "AFaire";
 
@@ -138,7 +146,7 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
         string numero;
         var radiation = new List<string[]>();
         await using (var r = await LectureV2.LireAsync(cn, $"""
-            SELECT i.NumeroInscription, t.Libelle AS TypeLibelle, i.NumeroRegistre, i.DateInscription, i.DateEffet, i.DatePeremption, i.EstRenouvelable, i.EstParTransfert, a.NumeroInscription AS Renouvelle,
+            SELECT i.NumeroInscription, i.TypeSurete, t.Libelle AS TypeLibelle, i.NumeroRegistre, i.DateInscription, i.DateEffet, i.DatePeremption, i.EstRenouvelable, i.EstParTransfert, a.NumeroInscription AS Renouvelle,
                    (SELECT TOP (1) n.NumeroInscription FROM rcs.Surete AS n WHERE n.IdSuretePrecedente = i.Id ORDER BY n.Id DESC) AS RenouveleePar,
                    r.Id AS IdRadiation, r.DateEffet AS Radiee, r.Texte AS TexteRadiation, h.Nom AS NomTitulaire, h.Siren AS SirenTitulaire
             FROM rcs.Surete AS i LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete LEFT JOIN rcs.Surete AS a ON a.Id = i.IdSuretePrecedente
@@ -151,7 +159,7 @@ internal abstract class LecteurGestesInscriptions(string procedure) : IRecherche
             if (!await r.ReadAsync(ct)) return ("", []);
             numero = FormeLigne.Texte(r, "NumeroInscription");
             Dire("Numéro d'inscription", numero);
-            Dire("Type d'inscription", FormeLigne.Texte(r, "TypeLibelle"));
+            Dire("Type d'inscription", LecteurRechercheInscriptions.Clair(FormeLigne.Texte(r, "TypeLibelle"), FormeLigne.Texte(r, "TypeSurete")));
             Dire("Rattachée à l'entreprise", Titulaire(r));
             Dire("Date d'inscription", FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription")));
             Dire("Date d'effet", FormeLigne.Date(FormeLigne.DateDe(r, "DateEffet")));

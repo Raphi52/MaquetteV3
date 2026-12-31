@@ -12,22 +12,17 @@ export const TYPE = cleChamp(INSCRIPTION, "Type d'inscription"), GESTION = cleCh
   ARTICLES = cleChamp(FACTURATION, 'Articles'), CLIENT = cleChamp(FACTURATION, 'Client à facturer'), CLIENT_EXPEDITION = cleChamp(FACTURATION, "Client d'expédition"), MENTION_VISIBLE = cleChamp(MENTION, 'Mention / Commentaire'), LA_DECISION = cleChamp(DECISION, 'Décision'),
   DATE_INSCRIPTION = cleChamp(INSCRIPTION, "Date d'inscription"), DEMANDE_RSM = cleChamp(INSCRIPTION, 'Demande reçue par le flux RSM'), NUMERO_BATEAU = cleChamp(BATEAU, 'Numéro du bateau'), ETAT_NAVIRE = "Commander l'état des inscriptions du navire"
 
-/** Les types les plus saisis (INSCRIPTION de RIG_DEV depuis 2025 : C 5063, N 1140, L 721, G 194, R 133, NP 122, S 104), avec leur nom complet et ce qu'ils publient. */
+/** Les types les plus saisis (INSCRIPTION de RIG_DEV depuis 2025 : C 5063, N 1140, L 721, G 194, R 133, NP 122, S 104), avec ce qu'ils publient ; leur nom vient de Contrats/EcransGeneres/TypesInscription.cs, le meme partout. */
 export const TYPES_COURANTS: Readonly<Record<string, string>> = {
   C: 'Du matériel loué, avec option d’achat.', N: 'Un fonds de commerce donné en garantie.', L: 'Du matériel loué, publié pour le rendre opposable.', G: 'Un bien donné en garantie, que le débiteur garde.',
   R: 'Un bien vendu, au vendeur jusqu’au paiement.', NP: 'Des parts de société données en garantie.', S: 'Des cotisations sociales impayées.',
-}
-const NOMS: Readonly<Record<string, string>> = {
-  H: 'Hypothèque fluviale (bateau)', Q: 'Hypothèque maritime (navire)', SF: 'Saisie d’un bateau fluvial', SM: 'Saisie d’un navire', JF: 'Propriété d’un bateau fluvial',
-  C: 'Crédit-bail', N: 'Nantissement de fonds de commerce', NP: 'Nantissement de parts de sociétés', S: 'Privilège de la Sécurité sociale', T: 'Privilège du Trésor', L: 'Location', A: 'Nantissement de fonds artisanal',
-  B: 'Nantissement de fonds agricole', O: 'Nantissement d’outillage', Y: 'Nantissement de parts de SCI', Z: 'Nantissement judiciaire de parts de SCI', V: 'Privilège du vendeur', WA: 'Warrant agricole', K: 'Gage de stocks', SP: 'Saisie pénale de fonds de commerce', E: 'Certificat de non-paiement',
 }
 export interface TypeInscription { code: string; valeur: string; nom: string }
 export function typesDe(d: DescripteurEcranVue, choix: ChoixEcranVue | null): TypeInscription[] {
   const lus = choix?.listes['typesInscription'] ?? []
   const codes = lus.length > 0 ? lus : (d.marches.find((m) => m.titre === INSCRIPTION)?.champs.find((c) => cleChamp(INSCRIPTION, c.libelle) === TYPE)?.options ?? [])
     .map((o) => ({ code: o.split(' · ')[0]!, libelle: o.split(' · ')[1] ?? o }))
-  return codes.map((c) => ({ code: c.code, valeur: `${c.code} · ${c.libelle}`, nom: NOMS[c.code] ?? c.libelle }))
+  return codes.map((c) => ({ code: c.code, valeur: `${c.code} · ${c.libelle}`, nom: c.libelle }))
 }
 
 /** Le titre d'un champ dans sa carte : « Adresse du débiteur » sous « Débiteur » se dit « Adresse ». */
@@ -52,10 +47,12 @@ export async function chercher(procedure: string, texte: string, criteres: Saisi
 }
 
 /** « 29 RUE DU LOUVRE 75002 PARIS » -> la voie, le code postal et la ville ; sans code postal, tout est la voie. */
+/** « VENISSIEUX . » du repertoire : la ville sans ce qui traine autour. */
+export const villePropre = (ville: string) => ville.replace(/\s+/g, ' ').replace(/^[\s.,;:·-]+|[\s.,;:·-]+$/g, '')
 export function decouperAdresse(texte: string): { voie: string; codePostal: string; ville: string } {
   const plat = texte.replace(/\s+/g, ' ').trim()
   const m = /^(.*?)[\s,·-]*\b(\d{5})\b\s+(.+)$/.exec(plat)
-  return m ? { voie: m[1]!.trim(), codePostal: m[2]!, ville: m[3]!.trim() } : { voie: plat, codePostal: '', ville: '' }
+  return m ? { voie: m[1]!.trim(), codePostal: m[2]!, ville: villePropre(m[3]!) } : { voie: plat, codePostal: '', ville: '' }
 }
 
 /** Les champs encore vides que le type exige, dans l'ordre de l'ecran ; `controles` : les erreurs de format, avec leur message. */
@@ -70,6 +67,17 @@ export function manques(etapes: MarcheEcranVue[], saisies: Saisies, decision: bo
   return [...(designe ? [] : [{ cle: GESTION, dit: (saisies[HORS_RCS] ?? '') === 'oui' ? 'Débiteur : son nom' : 'Débiteur : à choisir' }]), ...liste.filter((x) => x.cle !== DEBITEUR)]
 }
 
+/** Les bornes d'un tarif en mots : « Lettre simple 20g < x < 50g » se lit « Lettre simple de 20 à 50 g ». */
+export function tarifClair(libelle: string): string {
+  const nombre = (x: string) => x.replace(/\s/g, '').replace(/\B(?=(\d{3})+$)/g, ' ')
+  const unite = (u: string) => (u === '€' ? '€' : u.toLowerCase())
+  return libelle
+    .replace(/(\d[\d\s]*)(€|k?g)\s*<=?\s*x\s*<=?\s*(\d[\d\s]*)(€|k?g)/gi, (_t, a: string, u: string, b: string, w: string) => `de ${nombre(a)}${u.toLowerCase() === w.toLowerCase() ? '' : ` ${unite(u)}`} à ${nombre(b)} ${unite(w)}`)
+    .replace(/<=?\s*(\d[\d\s]*)(€|k?g)/gi, (_t, a: string, u: string) => `jusqu’à ${nombre(a)} ${unite(u)}`)
+    .replace(/>=?\s*(\d[\d\s]*)(€|k?g)/gi, (_t, a: string, u: string) => `au-delà de ${nombre(a)} ${unite(u)}`)
+    .replace(/\s{2,}/g, ' ').trim()
+}
+
 /** Les articles calcules (FacturationV2.Proposee : « 12 x 2 · libelle · prix unitaire HT · TVA · TTC ») : ce que l'agent lit. Les lignes qui composent un article (↳) ne se montrent pas,
     leur montant s'ajoute au sien. Hors taxes : la TVA s'arrondit sur toute la facture, les TTC des lignes ne font pas toujours son total. */
 export function lireArticles(texte: string): { code: string; libelle: string; ht: string }[] {
@@ -79,7 +87,7 @@ export function lireArticles(texte: string): { code: string; libelle: string; ht
     const prix = reste.find((x) => / HT$/.test(x))
     const montant = prix === undefined ? null : Number(prix.replace(/[^\d,-]/g, '').replace(',', '.')) * Number(/ x (\d+)$/.exec(code)?.[1] ?? 1)
     const dernier = articles.at(-1)
-    if (!ligne.trimStart().startsWith('↳')) articles.push({ code, libelle: libelle || code, montant })
+    if (!ligne.trimStart().startsWith('↳')) articles.push({ code, libelle: tarifClair(libelle || code), montant })
     else if (dernier && montant !== null) dernier.montant = (dernier.montant ?? 0) + montant
   }
   return articles.map(({ montant, ...a }) => ({ ...a, ht: montant === null ? '' : `${montantLisible(montant.toFixed(2), 'EUR')} HT` }))
@@ -91,7 +99,7 @@ export function suiteEcrite(message: string): string[] {
   const [tete = '', ...suite] = message.split(' ; ').flatMap((x, i) => (i === 0 ? [x] : x.split(/(?<=[a-zà-ÿ\d)])\. (?=[A-ZÀ-Ý])/))).map((x) => x.replace(/\.$/, ''))
   const registre = /\(registre ([^,)]+)/.exec(tete)?.[1]
   return [...(registre ? [`Registre ${registre}`] : [tete]), ...suite.filter((x) => !/^éditions? mise/i.test(x))]
-    .map((x) => x.replace(/, articles? [^;.]*$/, '').replace(/ pour le client \w+$/, '').replace(/inscription de type \w+ \([^)]*\)/, 'inscription').replace(/motif \w+ : /, 'motif : ').replace('nouveau client divers PM ', 'nouveau client ').replace('nouveau client divers PP ', 'nouveau client ').replace('n°', 'n° '))
+    .map((x) => x.replace(/, articles? [^;.]*$/, '').replace(/ pour le client \w+$/, '').replace(/inscription \([^)]*\)/, 'inscription').replace(/motif \w+ : /, 'motif : ').replace('nouveau client divers PM ', 'nouveau client ').replace('nouveau client divers PP ', 'nouveau client ').replace('n°', 'n° '))
     .map((x) => x[0]!.toUpperCase() + x.slice(1))
 }
 

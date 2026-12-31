@@ -40,6 +40,7 @@ import { ApercuKbisLu } from './ApercuKbisLu'
 import { useRechercheEtFacettes } from './facettes'
 import { ObjetUniqueParLot } from './ObjetUniqueParLot'
 import { ChoixMode, ModeParLot } from './SaisieParLot'
+import { useColonnes } from './ResultatsEnColonnes'
 
 const Temps = ['Choisir', 'Conséquences', 'Confirmer'] as const
 
@@ -61,6 +62,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
 
   const { visibles, enBase, etablie, facettes } = useRechercheEtFacettes(d, lues, texte, criteres, { garde: 'filtres' })
   const rien = useRienPourLeDossier(texte, poserTexte, etablie)
+  const { rangees, colonnes } = useColonnes(d, vue, visibles)
   // Resserrees sur les lignes affichees (plan-d19f5870, lot 2) : un filtre ne laisse jamais une ligne masquee cochee.
   const coches = useCocheesVisibles('objets choisis', lues, visibles, etablie)
   const { choisies } = coches
@@ -152,14 +154,14 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           <>
             {vue && <Provenance vue={vue} />}
             <NoteRecherche enBase={enBase} />
-            <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs} rien={rien}
+            <TableLignes d={d} vue={vue} lignes={rangees} total={lignes.length} erreurs={rouges.erreurs} rien={rien} colonnes={colonnes}
                          detail={(l) => <FicheLue d={d} l={l} vue={vue} />}
                          cases={{ ...coches, basculer,
                                   toutes: (cocher) => coches.toutes(cocher, visibles.filter((l) => !choisies[0] || l.groupe === choisies[0].groupe)) }} />
             {/* Les objets coches partent aux CONSEQUENCES par la barre noire de selection sous la liste (regle d'interface du 09/12/2026,
                 conv-2427 : une action sur les lignes cochees n'est ni au pied ni en haut) ; elle n'est la qu'avec au moins un objet coche. */}
             <BarreSelection nombre={choisies.length} vider={coches.vider}
-                            actions={[{ libelle: 'Suivant', fort: true, agir: () => poserTemps(1), titre: 'Voir les conséquences sur les objets cochés' },
+                            actions={[{ libelle: 'Suivant', fort: true, agir: () => poserTemps(1), titre: 'Voir ce que le geste change pour les lignes cochées' },
                                      ...actionsCopieLignes(d, () => choisies)]} />
           </>
         )}
@@ -186,7 +188,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
         )}
         <Annonce texte={annonce} />
         {coches.reprise}
-        <PiedListe aide={temps === 0 ? 'Cochez les objets, puis « Suivant » dans la barre de sélection.' : undefined}>
+        <PiedListe aide={temps === 0 ? 'Cochez les lignes à traiter, puis « Suivant » dans la barre de sélection.' : undefined}>
           {temps > 0 && <button type="button" className="rig-lm-outil" onClick={() => poserTemps(temps - 1)}>Précédent</button>}
           {temps === 0 ? null : temps === 1 ? (
             <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={choisies.length === 0}

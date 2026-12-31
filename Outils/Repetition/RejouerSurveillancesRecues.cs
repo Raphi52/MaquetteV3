@@ -105,7 +105,7 @@ internal static partial class RejouerFormalite
                     if (parColonne[c] <= 3) sortie.WriteLine($"  ECART {numero}/{cle} {c} : V2 « {T(s, c)} », V3 « {T(neuve, c)} »");
                 }
             }
-            if (await Jouer("Valider le lot dans RIG", "L" + id.ToString(CultureInfo.InvariantCulture)) is { Fait: false } v) { refus++; sortie.WriteLine($"  REFUS validation {numero} : {v.Message}"); continue; }
+            if (await Jouer("Valider le lot", "L" + id.ToString(CultureInfo.InvariantCulture)) is { Fait: false } v) { refus++; sortie.WriteLine($"  REFUS validation {numero} : {v.Message}"); continue; }
             var apres = (await LireAsync(v3, "SELECT * FROM v2.EDI_IS_LOT WHERE ISLOT_ID_ISLOT = @l", ("@l", id))).Single();
             demandes++;
             var ecarts = await ComparerDemandeAsync(v2, v3, (int)lot["ISLOT_ID_DMND"]!, (int)apres["ISLOT_ID_DMND"]!, DateTime.MinValue, DateTime.MinValue, $"lot {numero}", sortie, parColonne, tables,

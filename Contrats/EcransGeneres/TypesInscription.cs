@@ -20,15 +20,22 @@ public static class TypesInscription
     ];
 
     /// <summary>Le libellé d'un type (rcs.TypeSurete.Code) ; un type inconnu : null, le greffe a le sien.</summary>
-    public static string? Libelle(string code) => Types.GetValueOrDefault(code);
+    public static string? Libelle(string code) => Types.GetValueOrDefault(code.Trim());
+
+    /// <summary>Tous les types, « code · libellé », dans l'ordre des codes : la liste de la saisie sans serveur.</summary>
+    public static string[] Choix => [.. Types.OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => $"{t.Key} · {t.Value}")];
+
+    /// <summary>Ces types au nom que tous les écrans leur donnent, dans l'ordre alphabétique.</summary>
+    public static CodeAChoisir[] Nommer(IEnumerable<CodeAChoisir> types)
+        => [.. types.Select(t => t with { Libelle = Libelle(t.Code) ?? t.Libelle }).OrderBy(t => t.Libelle, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), true))];
 
     private static readonly Dictionary<string, string> Types = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["A"] = "Nantissement du fonds artisanal", ["B"] = "Nantissement du fonds agricole", ["C"] = "Crédit-bail", ["D"] = "Déclaration de créance", ["E"] = "Certificat de non-paiement",
-        ["F"] = "Prêt et délai", ["G"] = "Gage sans dépossession", ["H"] = "Hypothèque fluviale", ["I"] = "Inaliénabilité", ["J"] = "Nantissement judiciaire du fonds", ["JF"] = "Propriété d'un bateau",
-        ["K"] = "Gage des stocks", ["L"] = "Location", ["M"] = "Privilège de l'ANAEM", ["N"] = "Nantissement du fonds de commerce", ["NP"] = "Nantissement de parts de société",
-        ["O"] = "Nantissement de l'outillage", ["P"] = "Protêt", ["Q"] = "Hypothèque maritime", ["R"] = "Réserve de propriété", ["S"] = "Sécurité sociale", ["SF"] = "Saisie d'un bateau",
-        ["SM"] = "Saisie d'un navire", ["SP"] = "Saisie pénale du fonds", ["T"] = "Trésor public", ["U"] = "Insalubrité", ["V"] = "Privilège du vendeur", ["W"] = "Warrant", ["WA"] = "Warrant agricole",
+        ["A"] = "Nantissement de fonds artisanal", ["B"] = "Nantissement de fonds agricole", ["C"] = "Crédit-bail", ["D"] = "Déclaration de créance", ["E"] = "Certificat de non-paiement",
+        ["F"] = "Prêt et délai", ["G"] = "Gage sans dépossession", ["H"] = "Hypothèque fluviale", ["I"] = "Inaliénabilité", ["J"] = "Nantissement judiciaire du fonds", ["JF"] = "Propriété d'un bateau fluvial",
+        ["K"] = "Gage de stocks", ["L"] = "Location", ["M"] = "Privilège de l'ANAEM", ["N"] = "Nantissement de fonds de commerce", ["NP"] = "Nantissement de parts de sociétés",
+        ["O"] = "Nantissement d'outillage", ["P"] = "Protêt", ["Q"] = "Hypothèque maritime", ["R"] = "Réserve de propriété", ["S"] = "Privilège de la Sécurité sociale", ["SF"] = "Saisie d'un bateau fluvial",
+        ["SM"] = "Saisie d'un navire", ["SP"] = "Saisie pénale de fonds de commerce", ["T"] = "Privilège du Trésor", ["U"] = "Insalubrité", ["V"] = "Privilège du vendeur", ["W"] = "Warrant", ["WA"] = "Warrant agricole",
         ["X"] = "Proxénétisme", ["Y"] = "Nantissement de parts de SCI", ["Z"] = "Nantissement judiciaire de parts de SCI",
     };
 }

@@ -66,7 +66,7 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
                 COUNT(*) OVER () AS Total, ROW_NUMBER() OVER (ORDER BY {OrdreLots}) AS Rang FROM v2.EDI_IM_LOT AS l LEFT JOIN v2.EDI_IM_CREANCIER AS c ON c.IMCRN_ID_IMCRN = l.IMLOT_ID_IMCRN
                 WHERE {filtre} ORDER BY {OrdreLots}) AS y
             CROSS APPLY (SELECT y.*, n.* FROM (SELECT SUM(CASE WHEN i.IMINS_ETAT_TRAITEMENT = 'A' THEN 1 ELSE 0 END) AS EnAttente, SUM(CASE WHEN i.IMINS_ETAT_TRAITEMENT = 'V' THEN 1 ELSE 0 END) AS Acceptees,
-                SUM(CASE WHEN i.IMINS_ETAT_TRAITEMENT = 'N' THEN 1 ELSE 0 END) AS Rejetees, MAX(t.Libelle) AS LibelleType, COUNT(DISTINCT i.IMINS_TYPE_INSCRIPTION) AS Types
+                SUM(CASE WHEN i.IMINS_ETAT_TRAITEMENT = 'N' THEN 1 ELSE 0 END) AS Rejetees, MAX(t.Libelle) AS LibelleType, MAX(i.IMINS_TYPE_INSCRIPTION) AS CodeType, COUNT(DISTINCT i.IMINS_TYPE_INSCRIPTION) AS Types
                 FROM v2.EDI_IM_INSCRIPTION AS i LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.IMINS_TYPE_INSCRIPTION WHERE i.IMINS_ID_IMLOT = y.IMLOT_ID_IMLOT) AS n) AS x
             OUTER APPLY (SELECT TOP (1) CompteWindows AS Login FROM soc.Compte WHERE IdV2 = x.IMLOT_ID_UTLST ORDER BY Id) AS u ORDER BY x.Rang
             """, r =>
@@ -76,7 +76,7 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
             static string Accord(string nombre, string mot) => $"{nombre} {mot}{(nombre is "0" or "1" ? "" : "s")}";
             var (numero, facture) = (FormeLigne.Texte(r, "IMLOT_NUMERO_EDI"), FormeLigne.Texte(r, "IMLOT_NUMERO_FACTURE").Trim());
             var creancier = AvecCivilite(FormeLigne.Texte(r, "IMCRN_CIVILITE").Trim(), FormeLigne.Texte(r, "IMCRN_NOM"));
-            var type = r["Types"] is int and > 1 ? "Plusieurs types" : FormeLigne.Texte(r, "LibelleType").Trim();
+            var type = r["Types"] is int and > 1 ? "Plusieurs types" : LecteurRechercheInscriptions.Clair(FormeLigne.Texte(r, "LibelleType").Trim(), FormeLigne.Texte(r, "CodeType"));
             var arrive = FormeLigne.DateDe(r, "IMLOT_DATE_ARRIVEE");
             return new LigneLue(FormeLigne.Joindre(numero, creancier), FormeLigne.Joindre(FormeLigne.Date(arrive), type, $"{N("EnAttente")} à traiter", Accord(N("Acceptees"), "acceptée"),
                 Accord(N("Rejetees"), "rejetée"), facture.Length > 0 ? $"facture {facture}" : null), Groupe, EtatEcran(etat), [])

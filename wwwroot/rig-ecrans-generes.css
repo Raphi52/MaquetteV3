@@ -177,6 +177,8 @@
 .rig-eg-recap__saisie dd { margin: 0; font-weight: 600; }
 .rig-eg-recap__editions { border-collapse: collapse; width: 100%; overflow-wrap: anywhere; }
 .rig-eg-recap__editions th, .rig-eg-recap__editions td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--rig-bord-faible); }
+/* Sous la barre d'une liste (l'etat d'endettement), au meme retrait que l'annonce et le tableau. */
+.rig-lm > .rig-eg-recap__editions { width: calc(100% - 28px); margin: 0 14px; }
 .rig-eg-recap > .rig-lm-outil { align-self: flex-start; }
 /* Les trois temps d'une Operation, en tete. La frise horizontale partagee se colle au BAS de sa carte (margin-top: auto,
    rig-accueil.css, faite pour l'escalier) : au temps « Confirmer », dont le recapitulatif est court, elle tombait au

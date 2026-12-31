@@ -7,9 +7,10 @@
 // LE PASSEPORT ET LA MOSAÏQUE (plan-3f307c79, lot 2) : comme la Fiche (FicheSommaire.tsx), l'objet ouvert et ses sections numerotees dans le
 // passeport, toutes ses sections en blocs teintes, leurs valeurs en tuiles « À lire ».
 
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
+import { EcranVisible } from '../../plan/visibilite'
 import { ChoixDuDossier, useChoixDuDossier } from './choixDuDossier'
 import { Resultats } from './Resultats'
 import { ResultatsEnColonnes } from './ResultatsEnColonnes'
@@ -32,6 +33,14 @@ export function FormeConsultation({ d }: { d: DescripteurEcranVue }) {
   const [ouverteParGeste, fermerOuverteParGeste] = useFicheOuverte()
   const sel = ouverteParGeste ?? (ouverte === null ? undefined : lignes.find((l) => l.i === ouverte))
   const { fiche } = useFiche(d, sel, vue)
+  // La liste se relit quand on y revient (de l'onglet où l'on a radié, renouvelé... ou de sa fiche) : elle montrait encore l'état d'avant.
+  // Jamais sous une fiche ouverte : la ligne choisie est tenue par son rang.
+  const enListe = useContext(EcranVisible) && !sel
+  const etaitEnListe = useRef(true)
+  useEffect(() => {
+    if (enListe && !etaitEnListe.current) relire()
+    etaitEnListe.current = enListe
+  }, [enListe, relire])
   const codes = useChoixDuDossier(d, '', '')
   const ouvrirPage = useContext(OuvrirDossier)
 

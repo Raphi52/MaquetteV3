@@ -8,7 +8,7 @@ using RigV3.Serveur.Socle.EcransMain;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Inscriptions d'endettement » (PROC_CINS ; sa saisie en masse PROC_CINSM est le mode « Par lot » de la Saisie) : CRÉER une inscription
+/// « Saisir une inscription » (PROC_CINS ; sa saisie en masse PROC_CINSM est le mode « Par lot » de la Saisie) : CRÉER une inscription
 /// et la VALIDER, avec sa facture, dans la base du greffe. Mode d'emploi : EcrivainEcran.cs ; la liste : LecteurInscriptionsEndettement.cs ;
 /// l'écran : Pont/EcransGeneres/Inscriptions.cs. Plan-0b5d53ce « RIG V3 : tout ce que les greffes faisaient dans leurs procs », lot 13, 03/12/2026.
 ///
@@ -301,7 +301,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal const string EnvoiDocuments = "Envoi des documents";
 
     /// <summary>Le nom de l'écran : le journal des gestes le porte, et la demande mère d'un lot se retrouve par lui (LotEnCoursAsync-like).</summary>
-    internal const string NomEcran = "Inscriptions d'endettement";
+    internal const string NomEcran = "Saisir une inscription";
 
     /// <summary>Le début du refus d'une inscription sans article réglé ; EcrivainRenouvellementTresor y nomme le renouvellement.</summary>
     internal const string SansArticle = "Aucun article n'est réglé pour ce type d'inscription";
@@ -818,10 +818,10 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             if (CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampArticles).Length == 0)
             {
                 articles.Add(new FacturationV2.ArticleDemande(codePoids, 1, EnvoiDocuments));
-                avisPoids = $" Frais postaux au poids du type {t.Code} : {codePoids} facturé.";
+                avisPoids = $" Frais postaux au poids : {codePoids} facturé.";
             }
             else
-                avisPoids = $" Frais postaux au poids du type {t.Code} : le greffe facture {codePoids} ; vos articles saisis le remplacent, " +
+                avisPoids = $" Frais postaux au poids : le greffe facture {codePoids} ; vos articles saisis le remplacent, " +
                             $"ajoutez « {codePoids} » dans « Facturation › Articles » s'il est dû.";
         }
         else if (fraisPostaux && fraisAuPoids && enLot && !envoiDejaDuLot && geste.Demande.FinDuLot)
@@ -1123,7 +1123,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             var (ecrite, idClientCree, refusEcriture) = await FacturationV2.EcrireAsync(geste, preparation,
                 new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct);
             if (ecrite is null) return IssueGeste.Refuser(refusEcriture!);
-            facture = new FactureDuGeste(ecrite.Facture.Numero, ecrite.Facture.Client, ecrite.Message(), ecrite.Traces(idClientCree).ToList());
+            facture = new FactureDuGeste(ecrite.Facture.Numero, ecrite.Facture.Client, ecrite.Clair(), ecrite.Traces(idClientCree).ToList());
         }
         else
         {
@@ -1358,10 +1358,10 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
 
         var quoi = refus ? "Refus" : attente ? "Mise en attente" : "Réclamation";
         var idTexte = demande.Id.ToString(CultureInfo.InvariantCulture);
-        var message = $"{quoi} de l'inscription de type {t.Code} ({t.Libelle}) sur {deb.Designation} {(refus ? "enregistré" : "enregistrée")}, demande {demande.Numero}, " +
+        var message = $"{quoi} de l'inscription ({t.Libelle}) sur {deb.Designation} {(refus ? "enregistré" : "enregistrée")}, demande {demande.Numero}, " +
                       $"motif {motif.Code} : {motif.Texte}" + (reclamee is null ? "" : $" ; réponse à la réclamation reçue le {FormeLigne.Date(reception!.Value)}") +
                       (rsm is null ? "" : $" ; formalité RSM {rsm.Numero} : {reponseRsm}") +
-                      (facture is null ? " ; non facturée" : $" ; {facture.Message()}") + $" ; {EditionsRcsV2.Message(editions)}.";
+                      (facture is null ? " ; non facturée" : $" ; {facture.Clair()}") + $" ; {EditionsRcsV2.Message(editions)}.";
         return await AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(message,
             [new TraceGeste("dossier", $"{(refus ? "le refus" : attente ? "la mise en attente" : "la réclamation")} de l'inscription de {deb.Designation} (demande CINS {demande.Numero})", idTexte,
                 reclamee is null ? "a cree" : "a modifie", reclamee is null ? null : new { Etat = "Réclamation" },
@@ -2224,8 +2224,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             await using (var r = await geste.LireAsync("SELECT TOP (1) Code FROM rcs.TypeSurete WHERE CodeNational = @c", ct, new SqlParameter("@c", categorie)))
                 if (await r.ReadAsync(ct)) typeRsm = r.GetString(0);
             if (typeRsm is not null && typeRsm != type.Code)
-                erreurs.Add(IssueGeste.Champ(Inscription, ChampType, $"La formalité RSM {numero} porte une inscription de type {typeRsm} (catégorie de sûreté {categorie}) : " +
-                                                                     "choisissez ce type."));
+                erreurs.Add(IssueGeste.Champ(Inscription, ChampType, $"La demande d'Infogreffe {numero} porte une inscription « {LecteurRechercheInscriptions.Clair("", typeRsm)} » : choisissez ce type."));
         }
 
         // Les actes projetés des pièces.
@@ -2790,7 +2789,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     private static async Task<TypeLu?> TypeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("SELECT Libelle FROM rcs.TypeSurete WHERE Code = @t", ct, new SqlParameter("@t", code));
-        return await r.ReadAsync(ct) ? new TypeLu(code, FormeLigne.Texte(r, "Libelle")) : null;
+        return await r.ReadAsync(ct) ? new TypeLu(code, LecteurRechercheInscriptions.Clair(FormeLigne.Texte(r, "Libelle"), code)) : null;
     }
 
     /// <summary>Une catégorie de bien incorporelle (TYPE_CATEGORIE_BIEN.IsIncorporel) : « Meubles incorporels » et les parts sociales.</summary>

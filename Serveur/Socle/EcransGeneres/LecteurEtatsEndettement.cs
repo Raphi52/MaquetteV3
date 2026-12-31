@@ -127,11 +127,12 @@ internal sealed class LecteurStatistiquesNantissements : IRechercheEcran
     private static LigneLue Ligne(EtatsEndettement.Statistiques s, string type, string nom)
     {
         static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+        static string Evolution(int n, int avant) => EtatsEndettement.Evolution(n, avant).Replace("%", " %", StringComparison.Ordinal);
         var (n, avant, radiations) = (s.Inscriptions.De(type), s.UnAnAvant.De(type), s.Radiations.De(type));
         return new LigneLue(nom, n > 1 ? $"{n} inscriptions" : n == 1 ? "1 inscription" : "aucune inscription", Groupe, n == 0 ? "AFaire" : n < avant ? "EnCours" : "Validee", [])
         {
             Id = type,
-            Valeurs = [nom, N(n), N(avant), EtatsEndettement.Evolution(n, avant), N(s.Mentions.De(type)), N(radiations), EtatsEndettement.Evolution(radiations, s.RadiationsUnAnAvant.De(type)),
+            Valeurs = [nom, N(n), N(avant), Evolution(n, avant), N(s.Mentions.De(type)), N(radiations), Evolution(radiations, s.RadiationsUnAnAvant.De(type)),
                 .. EtatsEndettement.Actes.Select(a => N(s.RadiationsParActe[a].De(type))), N(s.EtatsDelivres.De(type))],
         };
     }

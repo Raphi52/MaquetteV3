@@ -39,7 +39,7 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         var (i, d) = cible;
         if (await DemandeInscriptionV2.RefusEntreeAsync(geste, cible, true, true, ct) is { } entree) return IssueGeste.Refuser(entree);
         if (i.Type == EcrivainInscriptionsEndettement.TypeTresor)
-            return IssueGeste.Refuser("Les inscriptions de type T ne peuvent pas être renouvelées ici : une inscription du Trésor se renouvelle en saisissant la nouvelle (« Inscriptions d'endettement »).");
+            return IssueGeste.Refuser("Une inscription du privilège du Trésor ne se renouvelle pas ici : elle se renouvelle en saisissant la nouvelle (« Saisir une inscription »).");
 
         var erreurs = new List<ChampEnErreur>();
         var choix = await EcrivainMentionsEnMarge.LireDecisionAsync(geste, d, erreurs, ct, Renouveler);

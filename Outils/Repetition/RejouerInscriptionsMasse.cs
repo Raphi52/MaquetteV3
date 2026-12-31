@@ -259,7 +259,7 @@ internal static partial class RejouerFormalite
                     }
                     if (await Jouer("Enregistrer la décision", [id], saisie) is { Fait: false } r) { refus++; sortie.WriteLine($"  REFUS {numero} {T(i, "IMINS_NUMERO_EDI")} : {r.Message}"); }
                 }
-                var valide = await Jouer("Valider le lot dans RIG", ["L" + T(lot, "IMLOT_ID_IMLOT")]);
+                var valide = await Jouer("Valider le lot", ["L" + T(lot, "IMLOT_ID_IMLOT")]);
                 if (!valide.Fait) { refus++; sortie.WriteLine($"  REFUS validation {numero} : {valide.Message}"); continue; }
                 foreach (var i in recues)
                 {

@@ -238,11 +238,13 @@ function nommeLeDossier(l: LigneEcranVue, dossier: DossierDeLEcranVue): boolean 
   return dit.includes(colle(dossier.numero)) || (/^\d{9}$/.test(siren) && dit.includes(siren))
 }
 
-/** Ce que dit une liste ouverte sur un dossier quand elle n'a rien pour lui : le dossier, et le chemin vers la liste entiere. Undefined : la
- *  recherche est une autre, ou elle n'a pas fini ; la liste garde son message. */
+/** Ce que dit une liste ouverte sur un dossier quand elle n'a rien pour lui : le dossier, et le chemin vers la liste entiere. Toute autre
+ *  recherche sans resultat le dit : le serveur n'a rendu aucune ligne, la base n'est pas vide pour autant. Undefined : pas de recherche, ou elle n'a
+ *  pas fini ; la liste garde son message. */
 export function useRienPourLeDossier(texte: string, poserTexte: (t: string) => void, etablie: boolean): ReactNode {
   const dossier = useContext(DossierDeLEcran)
-  if (dossier === null || !etablie || texte.trim() !== dossier.numero) return undefined
+  if (!etablie || texte.trim() === '') return undefined
+  if (texte.trim() !== dossier?.numero) return 'Rien ne correspond à la recherche.'
   return <>Rien ici pour le dossier <b>{dossier.numero}</b>.{' '}
     <button type="button" className="rig-lm-outil" onClick={() => poserTexte('')}>Voir toute la liste</button></>
 }
@@ -1059,6 +1061,15 @@ export const enClair = (c: ChampEcranVue, valeur: string): string =>
 export const memeValeur = (c: ChampEcranVue) => (a: string, b: string): boolean =>
   a === b || (c.type === 'ListeEditable' && ecrireLignes(lireLignes(a)) === ecrireLignes(lireLignes(b)))
 
+/** Une liste editable d'une fiche en lecture (une inscription radiee), en tableau : ses colonnes remplies, ses codes a leur libelle.
+ *  Sans cela la tuile montrait le JSON de la liste (vu a l'ecran le 31/12/2026, « Renouveler » et « Radier »). */
+function listeLue(c: ChampEcranVue, lu: ChampFicheVue, listes: Record<string, readonly { code: string; libelle: string }[]> | undefined): ChampFicheVue {
+  const lignes = lireLignes(lu.valeur)
+  const colonnes = [...new Set(lignes.flatMap((l) => Object.keys(l)))].filter((k) => k !== 'id' && lignes.some((l) => l[k]))
+  const dire = (k: string, v: string) => listes?.[c.listesColonnes?.[k] ?? '']?.find((x) => x.code === v)?.libelle ?? v
+  return { ...lu, colonnes, lignes: lignes.map((l) => colonnes.map((k) => dire(k, l[k] ?? ''))) }
+}
+
 /**
  * Une sous-liste lue avec l'objet (Tableau) : ses colonnes et ses lignes. Avec choix (ChampFicheVue.choix, lot 48 du plan-0b5d53ce,
  * 10/12/2026 : l'evenement, l'etablissement ou l'intervenant a modifier se choisit dans la grille, pas par un numero tape) : une case par
@@ -1066,7 +1077,7 @@ export const memeValeur = (c: ChampEcranVue) => (a: string, b: string): boolean 
  * liste (ListeModerne.BarreSelection, regle d'interface du 09/12/2026), le dit et la decoche.
  */
 function TableauLu({ champ, choix }: { champ: ChampFicheVue; choix?: { valeur: string; choisir: (v: string) => void } | undefined }) {
-  if (champ.lignes.length === 0) return <div className="rig-eg-tableau" role="note">Aucune ligne dans la base du greffe.</div>
+  if (champ.lignes.length === 0) return <div className="rig-eg-tableau" role="note">Néant.</div>
   if (!choix && champ.lignes.length > 1) return <TableauLuEnLot champ={champ} />
   return (
     <>
@@ -1430,7 +1441,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
     for (const d of s.champs) if (d.visibleSi === libelle && !vus.has(d.libelle)) changerSuivi(s, d.libelle, '', vus)
   }
   const tuile = (c: ChampEcranVue, cle: string, valeur: ReactNode) => (
-    <TuileLue key={c.libelle} libelle={c.libelle} pleine={c.type === 'Tableau' || c.type === 'Zone'} erreur={erreurs[cle]}>{valeur}</TuileLue>
+    <TuileLue key={c.libelle} libelle={c.libelle} pleine={c.type === 'Tableau' || c.type === 'Zone' || c.type === 'ListeEditable'} erreur={erreurs[cle]}>{valeur}</TuileLue>
   )
   // Un code lu se dit a son libelle, comme dans l'apercu (Resultats.tsx).
   const lireChamp = (c: ChampEcranVue, lu: ChampFicheVue) => {
@@ -1458,6 +1469,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
               ? <TableauLu champ={lu} choix={lu.choix && !lecture
                   ? { valeur: courante(s, lu.choix, saisies, fiche), choisir: (v) => changerSuivi(s, lu.choix!, v) } : undefined} />
               // Le champ qu'une ligne cochee remplit (ChampFicheVue.choix, lot 48) : il se lit, il ne se tape pas.
+              : c.type === 'ListeEditable' ? <TableauLu champ={listeLue(c, lu, choix?.listes)} />
               : choisiPar(s, c, fiche) && !lecture && lu.modifiable
                 ? <span className="rig-eg-lu__valeur" aria-label={c.libelle}>
                     {courante(s, c.libelle, saisies, fiche) || `— (cochez une ligne de « ${choisiPar(s, c, fiche)!.libelle} »)`}

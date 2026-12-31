@@ -125,7 +125,7 @@ var mjudJarvitel = OutilsJarvitelBase.TousLesEcrans().SingleOrDefault(e => e.Cod
 // Lot 3 du plan-2e5c5f29 : « Procédures collectives » ouvre desormais l'ecran par lot PROC_ORDOJC a la place ; « Injonctions de payer » garde son entree.
 Exiger(mjudJarvitel is { Titre: "Modifier une instance", Operations: ["Affaires", ..] } && mjudJarvitel.Operations.Contains("Injonctions de payer"),
     $"Jarvitel nomme PROC_MJUD par son entree sans groupe (« {mjudJarvitel?.Titre} » ; operations {string.Join(", ", mjudJarvitel?.Operations ?? [])})");
-Exiger(MenuAccueil.VerbeDe("PROC_MMA")?.Titre == "Formalités" && MenuAccueil.VerbeDe("PROC_DCA_RELANCE")?.Titre == "DCA"
+Exiger(MenuAccueil.VerbeDe("PROC_MMA")?.Titre == "Endettement" && MenuAccueil.VerbeDe("PROC_DCA_RELANCE")?.Titre == "DCA"
        && !MenuAccueil.Toutes.Any(e => e.Code.StartsWith("OPERATION_", StringComparison.Ordinal)),
     "un ecran porte la pastille de son operation, et aucune operation n'a plus d'ecran a elle (OPERATION_*)");
 Exiger(!File.Exists(Path.Combine(racine, "web", "src", "ecrans", "EcranOnglets.tsx")) && !aiguillage.Contains("reunis")
