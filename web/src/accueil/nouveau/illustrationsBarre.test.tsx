@@ -33,7 +33,7 @@ describe('IconeHaut : la barre du haut', () => {
     }
     // Les tons des matieres elles-memes, lus dans leur degrade.
     for (const [, ton] of container.innerHTML.matchAll(/stop-color="var\((--[\w-]+)\)"/g)) expect(css, `le ton ${ton}`).toContain(`${ton}:`)
-    expect(matieres).toHaveLength(4)
+    expect(matieres, 'les quatre, et celles du papier toujours clair').toHaveLength(8)
   })
 
   it('les tons sortent du metal et du rouge du theme, et changent avec lui', () => {
@@ -48,6 +48,20 @@ describe('IconeHaut : la barre du haut', () => {
       cleanup()
     }
     delete document.documentElement.dataset.rigTheme
+  })
+
+  it('sur un papier toujours clair (.rig-papier-clair, les enveloppes), les icones gardent l\'encre du jour meme dans une apparence sombre (conv-3361)', () => {
+    Object.assign(document.documentElement.dataset, { rigTheme: 'sombre', rigPanneaux: 'sombre', rigIcones: 'silhouette' })
+    const css = () => render(<StyleDessinsBarre />).container.querySelector('style')!.textContent!
+    const bord = (feuille: string, debut: string) => feuille.split(debut)[1]!.match(/--objet-bord:([^;}]+)/)![1]
+    const nuit = css()
+    expect(bord(nuit, '.rig-papier-clair .rig-vue{')).not.toBe(bord(nuit, '.rig-matieres,.rig-dessin-barre,.rig-vue{'))
+    for (const [, id] of nuit.matchAll(/url\(#([\w-]+)\)/g)) expect(document.getElementById(id!), id).not.toBeNull()
+    cleanup()
+    document.documentElement.dataset.rigPanneaux = 'clair'
+    const jour = css()
+    expect(jour).not.toContain('.rig-papier-clair')
+    for (const nom of ['rigTheme', 'rigPanneaux', 'rigIcones']) delete document.documentElement.dataset[nom]
   })
 
   it('l\'icone porte les couleurs du theme (rig-dessin-barre) et son ombre (rig-dessin-haut) ; inconnu = feuille', () => {

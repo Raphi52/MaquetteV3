@@ -67,6 +67,7 @@ import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { PanneauActivite, PanneauModifier, PanneauRapport, PanneauReprise, type RepriseDemande } from './demandes/TraitementDemande'
 import { Intitule } from '../composants/Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export interface LigneDemande {
   numero: string
@@ -612,14 +613,14 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
 
         <BarreSelection nombre={cochees.length} vider={selection.vider} actions={[
           { libelle: 'Supprimer l’état en cours', desactive: cocheesEnCours.length === 0,
-            icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 7v4.5M9.5 7v4.5M4.5 4.5l.7 9h5.6l.7-9M6.2 4.5V2.8h3.6v1.7" /></svg>,
+            icone: <IconeMenu dessin="corbeille" classe="" />,
             agir: () => { void supprimerEtatEnCours(cocheesEnCours.map((d) => d.numero)) } },
           copier!,
           { libelle: 'Exporter la selection',
-            icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10" /></svg>,
+            icone: <IconeMenu dessin="telechargement" classe="" />,
             agir: () => exporter(cochees, 'demandes-selection.csv') },
           { libelle: 'Rattacher à une affaire…', desactive: cochees.length !== 1,
-            icone: <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5h4l1.5 1.5H14V13H2z" /><path d="M8 8.5v3M6.5 10h3" /></svg>,
+            icone: <IconeMenu dessin="chemise-plus" classe="" />,
             agir: () => { if (cochees.length === 1) setARattacher(cochees[0]!.numero) } },
         ]} />
 

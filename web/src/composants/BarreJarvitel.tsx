@@ -37,6 +37,7 @@ import { ChatJarvitel, type DemandeJarvitel, type RepriseJarvitel } from './Chat
 import type { ConfirmationJarvitel, DecisionJarvitel, DemandeEcriture } from './ConfirmationJarvitel'
 import { HistoriqueJarvitel, type EchangeJarvitel } from './HistoriqueJarvitel'
 import { PHRASE_AU_PLUS, type EcranOuvert } from './SignalementDefaut'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export interface ProprietesBarreJarvitel {
   /** L'ecran ouvert sous la barre : l'echange part de lui. */
@@ -214,10 +215,7 @@ function Barre({ ecran, geste }: Omit<ProprietesBarreJarvitel, 'depot'>) {
         <button type="button" className="rig-jarvitel__conversations" onMouseDown={arreter}
                 aria-label="Conversations" aria-pressed={historique} title="Toutes vos conversations avec Jarvitel"
                 onClick={basculerHistorique}>
-          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
-               strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2zM5 6h6M5 8.2h4" />
-          </svg>
+          <IconeMenu dessin="bulle-texte" classe="" />
           <span>Conversations</span>
         </button>
       )}

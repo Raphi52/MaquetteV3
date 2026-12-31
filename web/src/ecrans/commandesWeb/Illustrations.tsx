@@ -16,6 +16,8 @@ function tons(portee: string, habit: ReturnType<typeof habitAffiche>) {
   return `${portee}{${tons};--na-encre:${ombre};--na-papier:color-mix(in srgb, var(--na-metal-2) ${feuille})}`
 }
 
+const enTons = (tons: Record<string, string>) => Object.entries(tons).map(([nom, valeur]) => `--objet-${nom}:${valeur}`).join(';')
+
 // Un seul abonnement pour l'écran entier, y compris dans une fenêtre détachée.
 export const StyleIllustrations = memo(function StyleIllustrations() {
   const habit = useSyncExternalStore(suivreApparence, habitAffiche)
@@ -28,10 +30,17 @@ export const StyleIllustrations = memo(function StyleIllustrations() {
  *  un identifiant. */
 export const StyleDessinsBarre = memo(function StyleDessinsBarre() {
   const habit = useSyncExternalStore(suivreApparence, habitAffiche), { theme, jeu, nuit } = useApparence()
-  const { tons: objet, fonds, feuille } = useMemo(() => matieresDe(jeuDe(jeu), theme, nuit), [jeu, theme, nuit])
-  const enTons = Object.entries(objet).map(([nom, valeur]) => `--objet-${nom}:${valeur}`).join(';')
+  // Une apparence sombre a une encre claire : elle s'efface sur un papier toujours clair (les enveloppes). La portee .rig-papier-clair
+  // garde l'encre du jour (conv-3361).
+  const { objet, fonds, feuille, jour } = useMemo(() => {
+    const { tons, fonds, feuille } = matieresDe(jeuDe(jeu), theme, nuit), jour = nuit ? matieresDe(jeuDe(jeu), theme, false) : null
+    return {
+      objet: enTons(tons), feuille, fonds: { ...fonds, ...Object.fromEntries(Object.entries(jour?.fonds ?? {}).map(([nom, f]) => [`jour-${nom}`, f])) },
+      jour: jour && `.rig-vue{${enTons(jour.tons)}}${FEUILLE_VUES}${jour.feuille}`.replaceAll(/\.rig-vue(?=[ {,])|\.rig-vue--|svg\.rig/g, '.rig-papier-clair $&').replaceAll('#rig-objet-', '#rig-objet-jour-'),
+    }
+  }, [jeu, theme, nuit])
   return <>
-    <style>{`${tons('.rig-matieres,.rig-dessin-barre,.rig-vonglet,.rig-vue', habit)}.rig-matieres,.rig-dessin-barre,.rig-vue{${enTons}}${FEUILLE_VUES}${feuille}`}</style>
+    <style>{`${tons('.rig-matieres,.rig-dessin-barre,.rig-vonglet,.rig-vue', habit)}.rig-matieres,.rig-dessin-barre,.rig-vue{${objet}}${FEUILLE_VUES}${feuille}${jour ?? ''}`}</style>
     {/* Sans place, mais pas « display: none » : un degrade non affiche ne peint rien. */}
     <svg className="rig-matieres" width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
       <defs>

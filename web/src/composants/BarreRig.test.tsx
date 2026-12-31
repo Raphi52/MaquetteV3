@@ -28,9 +28,7 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
   it('la maison, les onglets, le « + » : les boutons de la fenetre sont sur la ligne de Jarvitel', () => {
     const { container } = rendre()
     const barre = container.querySelector('header.rig-barre')!
-    // Le <style> et le <svg> de tete posent les couleurs et les matieres des dessins (StyleDessinsBarre) ; ils ne prennent aucune place.
-    expect(morceaux(barre)).toEqual(['<style>', '<svg>', '<button>', '<div>', '<button>'])
-    expect(barre.querySelector('.rig-matieres')!.getAttribute('style')).toBe('position: absolute;')
+    expect(morceaux(barre)).toEqual(['<button>', '<div>', '<button>'])
     const maison = barre.querySelector('.rig-vonglet--maison')!
     expect(maison.querySelector('svg')!.dataset.dessin).toBe('Accueil')
     expect(maison.getAttribute('title')).toBe('Accueil')
@@ -49,7 +47,7 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
   it('sans vue ouverte, la barre garde la maison et le « + » ; Jarvitel vit dans sa barre, au-dessus', () => {
     const { container } = rendre(null)
     const barre = container.querySelector('header.rig-barre')!
-    expect(morceaux(barre)).toEqual(['<style>', '<svg>', '<button>', '<button>'])
+    expect(morceaux(barre)).toEqual(['<button>', '<button>'])
     expect(barre.querySelector('#rig-vonglets')).toBeNull()
     expect(barre.textContent).not.toContain('Jarvitel')
   })
@@ -98,7 +96,9 @@ describe('BarreRig (la barre du haut, « comme Brave »)', () => {
 describe('ThemeRig (data-rig-theme sur <html>)', () => {
   it('pose le theme choisi sur la page entiere, et le suit', () => {
     const { rerender, container } = render(<ThemeRig theme="sombre" />)
-    expect(container.innerHTML).toBe('')
+    // Rien ne se voit : les couleurs et les matieres des icones (StyleDessinsBarre), qui ne prennent aucune place.
+    expect(morceaux(container)).toEqual(['<style>', '<svg>'])
+    expect(container.querySelector('.rig-matieres')!.getAttribute('style')).toBe('position: absolute;')
     expect(document.documentElement.getAttribute('data-rig-theme')).toBe('sombre')
     rerender(<ThemeRig theme="argile" />)
     expect(document.documentElement.getAttribute('data-rig-theme')).toBe('argile')

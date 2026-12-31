@@ -87,6 +87,7 @@ import type { CatalogueChamp, EntreeCatalogue } from '../composants/ChampSuggere
 import type {
   DestinataireEdition, DetailEdition, DocumentAjoutable, EditionErreur, EditionFigee, GestePlan, LigneEdition, SuggestionsEditions,
 } from './types'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export { CANAUX, etatCanal } from './canauxEdition'
 
@@ -188,9 +189,7 @@ const arrondi = (part: number) => Math.round(part * 10000) / 10000
 const PLUS = <svg className="rig-editions__plus" viewBox="0 0 24 24" aria-hidden="true" {...trait}><path d="M12 5v14M5 12h14"></path></svg>
 /** Le triangle de « à régler », comme celui des erreurs de la barre. */
 const ALERTE = (
-  <svg className="rig-editions__alerte" viewBox="0 0 24 24" aria-hidden="true" {...trait}>
-    <path d="M12 3 22 20H2z"></path><path d="M12 10v4"></path><path d="M12 17v.5"></path>
-  </svg>
+  <IconeMenu dessin="triangle-alerte" classe="rig-editions__alerte" />
 )
 
 /** Un canal sans adresse ni coche sur aucune de ces lignes : sa colonne se replie. */
@@ -367,7 +366,7 @@ export function EditionsDossier({ editions, replie = false, hauteur = 360, erreu
       {avis && <span className="rig-editions__avis" role="status">{avis}</span>}
       {nbErreurs > 0 && (
         <span className="rig-editions__erreurs" title={erreurs.map((x) => x.message).join(SAUT)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2z"></path><path d="M12 10v4"></path><path d="M12 17v.5"></path></svg>
+          <IconeMenu dessin="triangle-alerte" classe="" />
           {nbErreurs + (nbErreurs > 1 ? ' erreurs' : ' erreur')}
         </span>
       )}
@@ -639,16 +638,14 @@ function GesteLigne({ edition: e, ligne, mots, plan }: { edition: LigneEdition, 
   if (e.nonSupprimable) {
     return (
       <span className="rig-editions__verrou" role="img" aria-label={`${nom} ne se retire pas`} title={e.nonSupprimable}>
-        <svg viewBox="0 0 24 24" aria-hidden="true" {...trait}><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+        <IconeMenu dessin="cadenas" classe="" />
       </span>
     )
   }
   return (
     <button type="button" className="rig-editions__retirer" aria-label={`Retirer ${nom}`} title={`Retirer ${mots.ce}`}
             onClick={() => plan('editionSupprimer', { ligne })}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" {...trait}>
-        <path d="M4 7h16"></path><path d="M9.5 7V4.5h5V7"></path><path d="M6.5 7l1 13h9l1-13"></path><path d="M10 11v5.5M14 11v5.5"></path>
-      </svg>
+      <IconeMenu dessin="corbeille" classe="" />
     </button>
   )
 }

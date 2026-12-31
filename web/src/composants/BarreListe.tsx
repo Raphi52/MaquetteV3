@@ -15,6 +15,7 @@ import { useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type
 import { normaliser } from '../format'
 import { EcranVisible } from '../plan/visibilite'
 import { Vignette } from './Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export interface FiltreRapide {
   valeur: string
@@ -59,13 +60,11 @@ export function enCoursDEcriture(texte: string, offerts: readonly Offert[]): { o
 const SUITE_DE_NUMERO = /^\s*[a-z]{1,2}\s?\d/i
 
 /** Trois traits de plus en plus courts : filtrer. */
-export const Filtrer = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M7.5 12h9M10.5 17.5h3" /></svg>
+export const Filtrer = <IconeMenu dessin="filtre" classe="" />
 const Croix = <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 3 9" /></svg>
 /** Une fleche vers un plateau : celle de l'export de la barre de selection (ListeModerne.tsx), dessinee a l'identique. */
 const VersLePoste = (
-  <svg viewBox="0 0 16 16" width={13} height={13} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10" />
-  </svg>
+  <IconeMenu dessin="telechargement" classe="" />
 )
 
 /** Ce que l'export a fait : le classeur enregistre, ou pourquoi rien ne l'est. */
@@ -235,7 +234,7 @@ export function BarreListe({ titre, titreMontre = false, synthese, detail, filtr
       <span className="rig-lm-tete__tour" aria-hidden="true"><i /></span>
       {/* Le dessin de la vue, avant tout le reste (Vignette.tsx) : son titre n'est souvent que lu. */}
       <Vignette de={titre} classe="rig-lm-tete__vignette" />
-      {filtre && <svg className="rig-lm-tete__loupe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>}
+      {filtre && <IconeMenu dessin="loupe" classe="rig-lm-tete__loupe" />}
       {jetons.length > 0 && (
         <span className="rig-lm-jetons" role="group" aria-label="Filtres posés">
           <button type="button" className="rig-lm-jetons__plus" hidden onClick={montrerTout} />

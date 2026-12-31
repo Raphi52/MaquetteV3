@@ -3,23 +3,24 @@
 
 import type { ReactNode } from 'react'
 import type { LigneEdition, ModeEnvoi } from './types'
+import { IconeMenu, type NomIcone } from '../accueil/IconeMenu'
 
 /** Un canal d'envoi : son code pour le C#, son nom de colonne, le mot gris d'un champ vide. */
 export type CodeCanal = 'imp' | 'cof' | 'mel' | 'trib'
 export interface Canal { code: CodeCanal, nom: string, mot: string, icone: ReactNode }
 
 export const trait = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-const icone = (chemins: ReactNode) => <svg className="rig-editions__icone" viewBox="0 0 24 24" aria-hidden="true" {...trait}>{chemins}</svg>
+const icone = (dessin: NomIcone) => <IconeMenu dessin={dessin} classe="rig-editions__icone" />
 
 export const CANAUX: readonly Canal[] = [
   { code: 'imp', nom: 'Impression', mot: 'impression',
-    icone: icone(<><path d="M7 9V4h10v5"></path><rect x="3.5" y="9" width="17" height="8" rx="2"></rect><path d="M7.5 14h9v6h-9z"></path></>) },
+    icone: icone('imprimante') },
   { code: 'cof', nom: 'Coffre-fort', mot: 'coffre',
-    icone: icone(<><rect x="3.5" y="4" width="17" height="16" rx="2.5"></rect><circle cx="12" cy="12" r="3.5"></circle><path d="M12 8.5v1.2M12 14.3v1.2M8.5 12h1.2M14.3 12h1.2"></path></>) },
+    icone: icone('coffre') },
   { code: 'mel', nom: 'Courriel', mot: 'courriel',
-    icone: icone(<><rect x="3.5" y="5.5" width="17" height="13" rx="2"></rect><path d="M4 7.5l8 5.5 8-5.5"></path></>) },
+    icone: icone('enveloppe') },
   { code: 'trib', nom: 'Tribunal digital', mot: 'tribunal',
-    icone: icone(<><path d="M3.5 9.5h17L12 4z"></path><path d="M6 10v7M10 10v7M14 10v7M18 10v7M3.5 19.5h17"></path></>) },
+    icone: icone('palais') },
 ]
 
 /** Les trois crans de l'Impression qui part ; le mode absent d'une edition est « simple » (masque DMNED_MODE_ENVOI de RIG v2). */

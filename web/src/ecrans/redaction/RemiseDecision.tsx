@@ -3,8 +3,8 @@
 // coffre-fort l'y recoit. Le choix commence revient apres fermeture (useRepere).
 
 import { useEffect, useState } from 'react'
-import { useRepere } from '../brouillons'
-import { appeler } from '../pont'
+import { useRepere } from '../../brouillons'
+import { appeler } from '../../pont'
 
 interface Destinataire { cle: string; nom: string; code: string; coffre: boolean }
 

@@ -151,9 +151,7 @@ export function Menu({ menu, reduit, geste, surAccueil }: {
 
       {/* LA RECHERCHE des ecrans de l'onglet montre : Entree ouvre le premier trouve, Echap efface. */}
       <label className="rig-menu__cherche">
-        <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" />
-        </svg>
+        <IconeMenu dessin="loupe" classe="" />
         <input type="text" value={cherche} placeholder="Rechercher un écran" aria-label="Rechercher un écran"
                onChange={(ev) => setCherche(ev.target.value)} onKeyDown={touche} />
       </label>

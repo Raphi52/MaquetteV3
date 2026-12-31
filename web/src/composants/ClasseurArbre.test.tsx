@@ -139,8 +139,8 @@ describe('ClasseurArbre : les intercalaires', () => {
     expect(pj.className).toBe('rig-int')
     expect(pj.style.getPropertyValue('--g')).toBe('var(--rig-groupe-1)')
     // Le nombre sur la ligne de l'onglet, pas une ligne dessous (retour du 03/12/2026).
-    expect([...pj.querySelector('.rig-int__onglet')!.children].map((e) => e.className))
-      .toEqual(['rig-emoji', 'rig-arbre__texte', 'rig-int__n', 'rig-arbre__chevron'])
+    expect([...pj.querySelector('.rig-int__onglet')!.children].map((e) => e.classList[0]))
+      .toEqual(['rig-piece', 'rig-arbre__texte', 'rig-int__n', 'rig-arbre__chevron'])
     expect(pj.querySelector('.rig-int__n')!.textContent).toBe('4')
     expect(pj.querySelector('.rig-int__n')!.getAttribute('title')).toBe('4 pièces')
     expect(pj.querySelector('.rig-int__date')!.textContent).toBe('15/09/2026')

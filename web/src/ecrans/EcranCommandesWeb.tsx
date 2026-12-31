@@ -77,6 +77,7 @@ import { CarteGuichet, ChoixClient, type GuichetCw } from './commandesWeb/ChoixC
 import { FaceAFace, FaceType, type FaceCw, type PropositionCw } from './commandesWeb/FaceAFace'
 import { Automate, Etiquettes, Statistiques, Tableau, type EtiquetteCw, type LigneCw, type StatistiquesCw } from './commandesWeb/Tableaux'
 import { Intitule } from '../composants/Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export interface OptionCw { valeur: string; libelle: string }
 export interface MessageCw { texte: string; severite: string }
@@ -745,7 +746,7 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
         {consultation.boutons(geste)}
         {p.enveloppe && (
           <div className="rig-tcw__enveloppe">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2" /><path d="M3.5 7l8.5 6 8.5-6" /></svg>
+            <IconeMenu dessin="enveloppe" classe="" />
             {/* Un blanc apres « — avec » et un avant « · » : dans le .razor, ils
                 finissaient et ouvraient un texte NON vide, que Razor garde (il ne
                 retire que les blancs SEULS autour du @foreach, donc rien entre deux
@@ -772,7 +773,7 @@ function Panneau({ session, p, suivante, geste, sortant = false }: { session: st
         {p.passageReussi && p.traitee && <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--ok">Validée par l’automate</div>}
         {p.raison && (
           <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--rejet rig-tcw__raison-tete" role="note">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.5" /></svg>
+            <IconeMenu dessin="triangle-alerte" classe="" />
             <span>{p.passageReussi === false && 'À reprendre après le passage de l’automate · '}<b>{suite ? p.raison.replace(/\.$/, '') : p.raison}</b>{suite && <span className="rig-tcw__consigne"> — {suite}</span>}
               {p.passageReussi === false && p.consigne && p.consigne !== suite && <span className="rig-tcw__consigne"> {p.consigne}</span>}
             </span>

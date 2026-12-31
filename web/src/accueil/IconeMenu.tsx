@@ -1,13 +1,12 @@
 // LES ICONES DU MENU DE GAUCHE (demande du 11/12/2026, conv-2475) : une icone devant chaque
 // operation (« Formalités », « DCA »...) et devant chacun de ses ecrans.
 //
-// Meme parti que IconeGed et IconeNouveaute : un SVG INLINE. Traits dans l'esprit de Lucide (24 x 24,
+// Un SVG INLINE. Traits dans l'esprit de Lucide (24 x 24,
 // bouts arrondis). Ce sont des constantes de ce fichier, jamais une donnee saisie.
 //
-// L'ICONE D'UNE VUE (operation ou ecran) SUIT LE JEU D'ICONES choisi dans les reglages de l'accueil
-// (conv-3066, 22/12/2026) : le meme trait, habille par vues.ts, partout ou la vue est nommee -- volets de
-// la barre du bas, favoris, menu de gauche, recherche. Un dessin nomme (`dessin` : la cloche, les reglages)
-// est un bouton, pas une vue : il reste trace en `currentColor`, a la couleur de sa ligne.
+// TOUTES SUIVENT LE JEU D'ICONES choisi dans Apparence (conv-3066, puis conv-3361 pour les boutons, les listes de pieces et la
+// recherche) : le meme trait, habille par vues.ts. Un ecran qui a besoin d'une icone la prend ICI (`dessin`) ; en dessiner une
+// sur place la ferait echapper au reglage, et composants/iconesDuJeu.test.ts le refuse.
 //
 // Les operations sont reperees par leur TITRE (leur cle, Pont/MenuAccueil.cs), les ecrans par
 // leur CODE. Un meme dessin peut servir a deux ecrans de deux operations quand ils font le meme
@@ -145,11 +144,39 @@ const DESSINS = {
   'recu': `<path d='M13 16H8'/><path d='M14 8H8'/><path d='M16 12H8'/><path d='M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z'/>`,
   'arborescence': `<path d='M8 5h13'/><path d='M13 12h8'/><path d='M13 19h8'/><path d='M3 10a2 2 0 0 0 2 2h3'/><path d='M3 5v12a2 2 0 0 0 2 2h3'/>`,
 
+  // --- Les gestes, les pieces et les reperes des ecrans (conv-3361) : chacun avait son dessin en dur, hors du jeu choisi.
+  'filtre': `<path d='M22 3H2l8 9.46V19l4 2v-8.54z'/>`,
+  'panneau': `<rect x='3' y='3' width='18' height='18' rx='2'/><path d='M9 3v18'/>`,
+  'copier': `<rect x='8' y='8' width='14' height='14' rx='2'/><path d='M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2'/>`,
+  'crayon': `<path d='M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z'/><path d='m15 5 4 4'/>`,
+  'ouvrir-a-part': `<path d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/><path d='M15 3h6v6'/><path d='M10 14 21 3'/>`,
+  'enregistrer': `<path d='M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/><path d='M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7z'/><path d='M7 3v4a1 1 0 0 0 1 1h7V3z'/>`,
+  'corbeille': `<path d='M5 6v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6z'/><path d='M3 6h18'/><path d='M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'/><path d='M10 11v6'/><path d='M14 11v6'/>`,
+  'eclair': `<path d='M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z'/>`,
+  'trombone': `<path d='M19 8v7.5a7 7 0 0 1-14 0V6.5a3.5 3.5 0 0 1 7 0V15'/>`,
+  'globe': `<circle cx='12' cy='12' r='10'/><path d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20z'/><path d='M2 12h20'/>`,
+  'ecran': `<rect x='2' y='3' width='20' height='14' rx='2'/><path d='M8 21h8'/><path d='M12 17v4'/>`,
+  'scanner': `<path d='M4 10 6.5 4h11L20 10z'/><rect x='2' y='10' width='20' height='10' rx='2'/><path d='M6 15h8'/><path d='M18 15h.01'/>`,
+  'photo': `<rect x='3' y='3' width='18' height='18' rx='2'/><path d='M3 16.5 9 11l9.5 10H5a2 2 0 0 1-2-2z'/><circle cx='15.5' cy='8.5' r='2'/>`,
+  'feuille-loupe': FEUILLE + `<circle cx='11.5' cy='14' r='2.8'/><path d='m15.8 18.3-2.2-2.2'/>`,
+  'maillon': `<path d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/><path d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/>`,
+  'pivoter-droite': `<path d='M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8'/><path d='M21 3v5h-5'/>`,
+  'pivoter-gauche': `<path d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/><path d='M3 3v5h5'/>`,
+  'retourner': `<path d='M12 3v18'/><path d='m8 7 4-4 4 4'/><path d='m8 17 4 4 4-4'/>`,
+  'boussole': `<circle cx='12' cy='12' r='10'/><path d='m16.24 7.76-1.8 5.41a2 2 0 0 1-1.27 1.27l-5.41 1.8 1.8-5.41a2 2 0 0 1 1.27-1.27z'/>`,
+  'clair-sombre': `<circle cx='12' cy='12' r='10'/><path d='M12 18a6 6 0 0 0 0-12z'/>`,
+
   // --- Un ecran ou une operation encore sans icone a lui (IconeMenu.test.tsx le refuse) : la feuille.
   'feuille': FEUILLE,
 } as const
 
 export type NomIcone = keyof typeof DESSINS
+export const NOMS_ICONES = Object.keys(DESSINS) as NomIcone[]
+
+/** L'icone d'une nouveaute, par le code que donne le C# ; un code inconnu ne montre rien. */
+export const ICONE_NOUVEAUTE: Readonly<Record<string, NomIcone>> = {
+  boussole: 'boussole', profil: 'personne', megaphone: 'megaphone', 'clair-sombre': 'clair-sombre',
+}
 
 /** L'icone de chaque OPERATION du menu, par son titre (Pont/MenuAccueil.cs). */
 export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
@@ -434,19 +461,13 @@ export function dessinVue(nom: string): string {
 }
 
 /** L'icone d'une operation (par son titre), d'un ecran (par son code) ou un dessin nomme ; sinon la feuille. */
-export function IconeMenu({ operation, ecran, dessin, classe = 'rig-menu__icone' }: {
-  operation?: string, ecran?: string, dessin?: NomIcone, classe?: string
+export function IconeMenu({ operation, ecran, dessin, classe = 'rig-menu__icone', taille }: {
+  operation?: string, ecran?: string, dessin?: NomIcone | undefined, classe?: string, taille?: number
 }) {
   const nom = dessin ?? (operation !== undefined ? ICONE_OPERATION[operation]
     : ecran !== undefined ? ICONE_ECRAN[ecran] : undefined) ?? 'feuille'
-  if (dessin === undefined) return (
-    <svg className={`${classe} rig-vue rig-vue--${couleurDe(nom)}`} data-dessin={nom} viewBox="0 0 24 24" aria-hidden="true" focusable="false"
-         dangerouslySetInnerHTML={{ __html: dessinVue(nom) }} />
-  )
   return (
-    <svg className={classe} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-         aria-hidden="true" focusable="false"
-         dangerouslySetInnerHTML={{ __html: dessinMenu(nom) }} />
+    <svg className={`${classe} rig-vue rig-vue--${couleurDe(nom)}`.trim()} data-dessin={nom} viewBox="0 0 24 24" width={taille} height={taille}
+         aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: dessinVue(nom) }} />
   )
 }

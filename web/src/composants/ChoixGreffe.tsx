@@ -17,6 +17,7 @@ import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { ThemeRig, type ApparenceRig } from './ThemeRig'
 import { Bloc, Mosaique } from './Mosaique'
 import { Intitule } from './Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 /** Un greffe propose (Pont/RacineChoixGreffe.cs, GreffePropose). */
 export interface GreffePropose {
@@ -148,12 +149,7 @@ export function ChoixGreffe({ compte, greffes, nonProposes, theme, fondUni, pann
         </div>
         <div style={CORPS}>
           <div style={PASTILLE} aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8"
-                 strokeLinecap="round" strokeLinejoin="round">
-              <path d="M3 10l9-6 9 6" />
-              <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8" />
-              <path d="M3 20h18" />
-            </svg>
+            <IconeMenu dessin="palais" classe="" taille={24} />
           </div>
           <div style={{ minWidth: 0 }}>
             <Intitule balise="h1" id="rig-choix-greffe-titre" className="rig-titre" style={{ margin: 0, fontWeight: 600 }}>

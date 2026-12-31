@@ -11,6 +11,7 @@ import { AvisGreffe } from '../composants/AvisGreffe'
 import { ExtraitNational } from '../composants/ExtraitNational'
 import type { ApercuColonneVue, GestePlan } from './types'
 import { Intitule } from '../composants/Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export interface PieceApercue {
   commande: number
@@ -97,24 +98,24 @@ export function Apercu({ colonne, plan }: { colonne: ApercuColonneVue, plan: Ges
               {/* Icones + info-bulle (demande du 15/09/2026 : les libelles en
                   toutes lettres etaient juges laids). */}
               <button className="rig-bouton rig-bouton--icone rig-bouton--fort" {...geste('Imprimer', refus?.imprimer)} aria-label="Imprimer" onClick={() => plan('imprimer')}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6"></path><rect x="3" y="9" width="18" height="8" rx="2"></rect><rect x="7" y="14" width="10" height="7"></rect></svg>
+                <IconeMenu dessin="imprimante" classe="" />
               </button>{' '}
               {/* Un courrier ecrit pour l'affaire n'a aucun formulaire a ouvrir : pas de « Editer ». */}
               {a.editable && (
                 <>
                   <button className="rig-bouton rig-bouton--icone" title="Éditer" aria-label="Éditer" onClick={() => plan('editer')}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>
+                    <IconeMenu dessin="crayon" classe="" />
                   </button>{' '}
                 </>
               )}
               <button className="rig-bouton rig-bouton--icone" {...geste('Détacher dans une fenêtre', refus?.detacher)} aria-label="Détacher" onClick={() => plan('detacher')}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"></path><path d="M20 4l-9 9"></path><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"></path></svg>
+                <IconeMenu dessin="ouvrir-a-part" classe="" />
               </button>{' '}
               <button className="rig-bouton rig-bouton--icone" {...geste('Sauvegarder', refus?.sauvegarder)} aria-label="Sauvegarder" onClick={() => plan('sauvegarder')}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l4 4v13a1 1 0 01-1 1H5a1 1 0 01-1-1V4a1 1 0 011-1z"></path><path d="M8 3v5h7V3"></path><rect x="7" y="13" width="10" height="8"></rect></svg>
+                <IconeMenu dessin="enregistrer" classe="" />
               </button>{' '}
               <button className="rig-bouton rig-bouton--icone" {...geste('Envoyer par mail', refus?.envoiMail)} aria-label="Envoyer par mail" onClick={() => plan('envoiMail')}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3L10 14"></path><path d="M21 3l-7 18-4-7-7-4z"></path></svg>
+                <IconeMenu dessin="avion-papier" classe="" />
               </button>{' '}
               <button className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer l'aperçu" aria-label="Fermer" onClick={() => plan('fermerApercu')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>

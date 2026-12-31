@@ -49,6 +49,7 @@ import { PointEtat } from '../composants/ListeModerne'
 import { dansUneSaisie, toucheDeRecherche } from '../plan/clavier'
 import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export type EtatEtape = 'ok' | 'ko' | 'inconnu'
 
@@ -284,11 +285,7 @@ function Anneau({ lignes, onglet }: { lignes: LigneAppareil[]; onglet: Onglet })
         <circle key={e} className={`rig-parametres__arc rig-parametres__arc--${e}`} cx="18" cy="18" r="15.9155"
                 strokeDasharray={`${p.toFixed(2)} ${(100 - p).toFixed(2)}`} strokeDashoffset={(25 - debut).toFixed(2)} />
       ))}
-      <g className="rig-parametres__icone" transform="translate(10.5 10.5) scale(.62)">
-        {onglet === 'scanners'
-          ? <><path d="M4 9h16l-1.5 8h-13z" /><path d="M7 9l2-4h6l2 4" /><path d="M8 13h8" /></>
-          : <><path d="M7 8V3h10v5" /><rect x="3" y="8" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" /></>}
-      </g>
+      <g transform="translate(9 9) scale(.75)"><IconeMenu dessin={onglet === 'scanners' ? 'scanner' : 'imprimante'} classe="" taille={24} /></g>
     </svg>
   )
 }
@@ -311,14 +308,14 @@ function Frise({ etapes }: { etapes: EtapeAppareil[] }) {
   )
 }
 
-/** Les icones des boutons du haut : un trait de la couleur du bouton, jamais lues par un lecteur d'ecran (le libelle suffit). */
+const ICONES_BOUTONS = { relire: 'rafraichir', chercher: 'loupe', tester: 'pouls' } as const
+
+/** Les icones des boutons du haut, dans le jeu choisi (le plus et la croix, des signes, sont au trait du bouton), jamais lues par un lecteur d'ecran (le libelle suffit). */
 function Icone({ nom }: { nom: 'relire' | 'chercher' | 'ajouter' | 'tester' | 'fermer' }) {
+  if (nom !== 'ajouter' && nom !== 'fermer') return <IconeMenu dessin={ICONES_BOUTONS[nom]} classe="rig-parametres__ico" />
   return (
     <svg className="rig-parametres__ico" viewBox="0 0 16 16" aria-hidden="true">
-      {nom === 'relire' && <path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1M13.5 1.8v2.9h-2.9" />}
-      {nom === 'chercher' && <><circle cx="7" cy="7" r="4.6" /><path d="M10.4 10.4 14 14" /></>}
       {nom === 'ajouter' && <path d="M8 3v10M3 8h10" />}
-      {nom === 'tester' && <path d="M1.5 8h3l2-4.5 3 9 2-4.5h3" />}
       {nom === 'fermer' && <path d="M4 4l8 8M12 4l-8 8" />}
     </svg>
   )
@@ -338,13 +335,7 @@ function sorteIcone(l: LigneAppareil, onglet: Onglet): SorteIcone {
 
 /** Les memes dessins que les anneaux des onglets (scanner, imprimante), et un ecran pour un appareil non reconnu. */
 function IconeAppareil({ sorte }: { sorte: SorteIcone }) {
-  return (
-    <svg viewBox="0 0 24 24">
-      {sorte === 'scanner' && <><path d="M4 9h16l-1.5 8h-13z" /><path d="M7 9l2-4h6l2 4" /><path d="M8 13h8" /></>}
-      {sorte === 'imprimante' && <><path d="M7 8V3h10v5" /><rect x="3" y="8" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" /></>}
-      {sorte === 'autre' && <><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></>}
-    </svg>
-  )
+  return <IconeMenu dessin={sorte === 'autre' ? 'ecran' : sorte} classe="" />
 }
 
 export function EcranParametres() {

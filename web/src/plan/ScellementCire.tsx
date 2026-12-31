@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DossierSuivantVue, GestePlan, ScellementVue } from './types'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export type PhaseScellement = 'repos' | 'frappe' | 'glisse' | 'pose' | 'entree'
 
@@ -212,10 +213,7 @@ export function CompteurScellement({
       title={titre}
       aria-live="polite"
     >
-      <svg viewBox="0 0 16 16" className="rig-sceau-compteur__ico" aria-hidden="true">
-        <rect x="2" y="3" width="12" height="9" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M4.5 14h7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
+      <IconeMenu dessin="ecran" classe="rig-sceau-compteur__ico" />
       <span className="rig-sceau-compteur__chiffres">
         {fixe && <span>{fixe}</span>}
         {bas && (

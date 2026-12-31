@@ -22,6 +22,7 @@ import { appeler } from '../pont'
 import { ConfirmationJarvitel, type ConfirmationJarvitel as Confirmation, type DecisionJarvitel } from './ConfirmationJarvitel'
 import type { EcranOuvert } from './SignalementDefaut'
 import { Intitule } from './Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 /** La reponse du pont (Pont/ChatJarvitel.cs, ReponseChat). */
 export interface ReponseChat {
@@ -106,10 +107,7 @@ export function MarqueJarvitel() {
 function CaptureJointe() {
   return (
     <span className="rig-chat__piece">
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
-           strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="m8 12.5 7.8-7.8a3.7 3.7 0 0 1 5.2 5.2L10.8 20a5.2 5.2 0 0 1-7.4-7.4L14 2m3 6-9.2 9a1.7 1.7 0 0 1-2.4-2.4L14 6" />
-      </svg>
+      <IconeMenu dessin="trombone" classe="" />
       Capture de votre écran jointe
     </span>
   )

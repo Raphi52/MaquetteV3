@@ -2,7 +2,7 @@
 //
 // Le theme ne peut pas rester porte par le seul accueil : sans lui sur <html>,
 // le fond de la page hote reste sombre et cerne le mode clair d'un cadre noir.
-// Cette ile ne dessine rien ; Home.razor la monte dans TOUTES ses fenetres
+// Cette ile ne montre rien ; elle est montee dans TOUTES ses fenetres
 // (une fenetre d'onglet sorti n'a ni barre ni accueil, mais garde le theme).
 // Le fond de la fenetre WPF, lui, reste pose cote C# (FenetreInterop.AppliquerFond).
 //
@@ -25,6 +25,7 @@
 import { useLayoutEffect } from 'react'
 import type { MatierePanneaux } from '../accueil/types'
 import { useImage } from '../accueil/nouveau/dessins'
+import { StyleDessinsBarre } from '../ecrans/commandesWeb/Illustrations'
 
 export interface ApparenceRig { theme: string, fondUni?: string | undefined, panneaux?: MatierePanneaux | undefined, icones?: string | undefined, /** En pour cent de la taille normale. */ tailleTextes?: number | undefined }
 
@@ -50,5 +51,6 @@ export function ThemeRig({ theme, fondUni = '', panneaux = 'theme', icones = 'or
   useLayoutEffect(() => {
     if (vide) document.documentElement.style.setProperty('--rig-objet-vide', `url("${new URL(vide, document.baseURI).href}")`)
   }, [vide])
-  return null
+  // Les matieres du jeu, pour toutes les fenetres : celle d'un document sorti et le choix du greffe n'ont pas de barre (conv-3361).
+  return <StyleDessinsBarre />
 }

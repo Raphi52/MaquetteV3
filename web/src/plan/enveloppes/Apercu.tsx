@@ -10,6 +10,7 @@ import { appeler } from '../../pont'
 import type { DocumentFicheVue } from '../../ecrans/formes/commun'
 import type { LigneEdition } from '../types'
 import styles from './Apercu.css?inline'
+import { IconeMenu } from '../../accueil/IconeMenu'
 
 /** Pourquoi une ligne sans demande d'edition en base (idEdition absent) n'a pas de document. */
 export const SANS_DOCUMENT = {
@@ -31,7 +32,7 @@ export function pagesPdf(contenu: Uint8Array): number | null {
   return pages
 }
 
-const DOCUMENT = <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d="M6 2.8h8l4 4v14.4H6z"></path><path d="M13.6 3v4h4M9 12.5h6M9 15.5h6M9 18.5h3.5"></path></svg>
+const DOCUMENT = <IconeMenu dessin="feuille-texte" classe="" />
 
 interface Lu { id: number, fiche: DocumentFicheVue }
 

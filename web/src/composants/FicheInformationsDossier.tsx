@@ -26,6 +26,7 @@ import { Saisie } from '../session'
 import { blocsLarges, famillesDe } from './blocs'
 import { Bloc, Mosaique } from './Mosaique'
 import { Intitule } from './Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 export interface TacheFicheVue { code: string, titre: string, tousChamps: boolean, caches: number }
 
@@ -327,7 +328,7 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
               </>
             ) : (
               <>
-                <span className="rig-verrou__cadenas" aria-hidden="true">&#128274;</span>
+                <IconeMenu dessin="cadenas" classe="rig-verrou__cadenas" />
                 <span className="rig-verrou__texte">Lecture seule &mdash; {vue.duGreffe ? 'le KBIS reste inchangé jusqu’à validation.' : "vous n'avez pas les droits de modification du KBIS."}</span>
                 {(!vue.duGreffe || vue.verrou.peutDemander) &&
                   <button className="rig-bouton rig-bouton--fort" onClick={() => geste('demanderModification')}>Demander une modification</button>}
@@ -337,7 +338,7 @@ export function FicheInformationsDossier({ session, version, fermer, toutAffiche
         )}
         {/* Le filtre, la recherche de Commandes web : une pilule, la loupe devant la saisie (19/12/2026). */}
         <label className="rig-infos__cherche">
-          <svg className="rig-infos__loupe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <IconeMenu dessin="loupe" classe="rig-infos__loupe" />
           <Saisie className="rig-saisie-champ__saisie rig-infos__filtre" type="search"
                   placeholder={vue.duGreffe ? 'Filtrer un champ, un nom ou une valeur…' : 'Filtrer un champ (libellé ou colonne)…'}
                   title={vue.duGreffe ? 'Filtrer un champ, un nom ou une valeur' : 'Filtrer un champ (libellé ou colonne)'}

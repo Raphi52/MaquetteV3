@@ -10,7 +10,7 @@
 // geste lui remonte par `geste`.
 
 import { Fragment, useState } from 'react'
-import { IconeNouveaute } from '../composants/IconeNouveaute'
+import { ICONE_NOUVEAUTE, IconeMenu } from './IconeMenu'
 import { BarreChoixMultiples, normaliser } from '../composants/ListeModerne'
 import { Saisie } from '../session'
 import { Liste } from './Liste'
@@ -222,7 +222,7 @@ export function Nouveautes({ nouveautes, geste }: { nouveautes: NouveauteVue[], 
                   onClick={() => geste('nouveaute', n.module)}
                   onMouseDown={arreter}>
             <span className={'rig-nouv__module rig-nouv__module--' + n.teinte}>
-              <IconeNouveaute nom={n.pictogramme} classe="rig-nouv__icone" />{n.module}
+              {n.pictogramme in ICONE_NOUVEAUTE && <IconeMenu dessin={ICONE_NOUVEAUTE[n.pictogramme]} classe="rig-nouv__icone" />}{n.module}
             </span>
             {' '}
             <span className="rig-nouv__texte"><b>{n.action}</b>{' '}{n.suite}</span>
@@ -356,18 +356,18 @@ export function Metier({ id, vue, geste }: { id: string, vue: MetierVue, geste: 
             <button className="rig-metier__menu-ligne" type="button"
                     title="Relire les alertes et les compteurs"
                     onClick={() => geste('metierRafraichir', id)}>
-              <span className="rig-metier__menu-glyphe">{'↻'}</span>{'Rafraichir les compteurs\n                    '}
+              <span className="rig-metier__menu-glyphe"><IconeMenu dessin="rafraichir" classe="" /></span>{'Rafraichir les compteurs\n                    '}
             </button>
             {' '}
             <button className="rig-metier__menu-ligne" type="button"
                     title="Ouvrir les reglages de cette tuile"
                     onClick={() => geste('metierParametrer', id)}>
-              <span className="rig-metier__menu-glyphe">{'⚙'}</span>{'Parametrer le widget\n                    '}
+              <span className="rig-metier__menu-glyphe"><IconeMenu dessin="curseurs" classe="" /></span>{'Parametrer le widget\n                    '}
             </button>
           </div>
         )}
         <div className="rig-metier__recherche">
-          <span className="rig-metier__loupe">{'\u{1F50D}'}</span>
+          <IconeMenu dessin="loupe" classe="rig-metier__loupe" />
           {' '}
           <Saisie className="rig-metier__saisie" placeholder="N° de dossier ou société"
                   valeur={vue.filtre} quand="input"

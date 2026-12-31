@@ -8,6 +8,7 @@ import {
 } from './carnet/modele'
 import type { Teinte } from '../composants/ListeModerne'
 import { Bloc } from '../composants/Mosaique'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 // LE CARNET JARVITEL, « la 1 avec des lunes » (conv-2629, 16/12/2026) : le ciel des demandes a gauche, celle qu'on lit
 // dans le panneau. Il remplace la liste « Demandes du chat » et la grille « A accorder » (conv-2580).
@@ -17,14 +18,13 @@ function DateHeure({ instant }: { instant: string }) {
   return <time dateTime={instant}>{format.format(new Date(instant))}</time>
 }
 
-const traces = {
-  actualiser: 'M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14 1M19 16a8 8 0 0 1-14-1', effacer: 'm6 6 12 12M18 6 6 18',
-  chercher: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6', accord: 'm4 12 5 5L20 6',
-  joindre: 'm10 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l8-8a6 6 0 0 1 9 8l-9 9', chat: 'M3 4h18v13H9l-5 4v-4H3zM7 9h10M7 13h6',
-}
-export function IconeCarnet({ nom, taille = 16 }: { nom: keyof typeof traces, taille?: number }) {
+/** La croix et la coche sont des signes, au trait du bouton ; les icones suivent le jeu choisi (IconeMenu). */
+const signes = { effacer: 'm6 6 12 12M18 6 6 18', accord: 'm4 12 5 5L20 6' }
+const icones = { actualiser: 'rafraichir', chercher: 'loupe', joindre: 'trombone', chat: 'bulle-texte' } as const
+export function IconeCarnet({ nom, taille = 16 }: { nom: keyof typeof signes | keyof typeof icones, taille?: number }) {
+  if (nom !== 'effacer' && nom !== 'accord') return <IconeMenu dessin={icones[nom]} classe="" taille={taille} />
   return <svg aria-hidden="true" width={taille} height={taille} viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={traces[nom]} /></svg>
+    stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={signes[nom]} /></svg>
 }
 
 function Commits({ titre, teinte, commits }: { titre: string, teinte: Teinte, commits: CommitCarnet[] }) {

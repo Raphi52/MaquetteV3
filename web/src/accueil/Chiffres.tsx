@@ -16,6 +16,7 @@
 import type { CSSProperties } from 'react'
 import { Performance } from './Tuiles'
 import type { AlertesAgentVue, ChiffresVue, GesteAccueil, ProueVue, ResumeSpanVue } from './types'
+import { IconeMenu } from './IconeMenu'
 
 /** La couleur du filet d'une alerte de l'agent, selon son niveau (rig-charte.css). */
 const FILET: Record<string, string> = { erreur: 'alerte', avertissement: 'action', information: 'attente' }
@@ -88,7 +89,7 @@ export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil
           <span className="rig-chiffre__anneau" aria-hidden="true">
             <span className="rig-chiffre__cercle rig-chiffre__cercle--parts" style={{ background: vue.anneau1 }}></span>
             {' '}
-            <span className="rig-chiffre__rond" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2.5 9.5h3l1 2h3l1-2h3M3.5 4h9l1 5.5V13h-11V9.5z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"></path></svg></span>
+            <span className="rig-chiffre__rond" aria-hidden="true"><IconeMenu dessin="corbeille-arrivee" classe="" /></span>
           </span>
           {' '}
           <span className="rig-chiffre__texte">
@@ -111,7 +112,7 @@ export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil
           <span className="rig-chiffre__anneau" aria-hidden="true">
             <span className="rig-chiffre__cercle rig-chiffre__cercle--jauge" style={cible(vue.cible2)}></span>
             {' '}
-            <span className="rig-chiffre__rond" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-6.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"></path></svg></span>
+            <span className="rig-chiffre__rond" aria-hidden="true"><IconeMenu dessin="double-coche" classe="" /></span>
           </span>
           {' '}
           <span className="rig-chiffre__texte">
@@ -134,7 +135,7 @@ export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil
           <span className={'rig-chiffre__anneau ' + (vue.alerte3 ? 'rig-chiffre__anneau--alerte' : '')} aria-hidden="true">
             <span className="rig-chiffre__cercle rig-chiffre__cercle--jauge" style={cible(vue.cible3)}></span>
             {' '}
-            <span className="rig-chiffre__rond" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6" fill="none" stroke="currentColor" strokeWidth="1.5"></circle><path d="M8 4.8V8l2.2 1.6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"></path></svg></span>
+            <span className="rig-chiffre__rond" aria-hidden="true"><IconeMenu dessin="horloge" classe="" /></span>
           </span>
           {' '}
           <span className="rig-chiffre__texte">

@@ -1142,7 +1142,7 @@ describe('texteTsv, copierSelection et actionsExportCopie', () => {
     }
   })
 
-  it('actionsExportCopie : Copier (TSV) et Exporter (CSV BOM), icones SVG 13x13 trait 1.8, libelles personnalisables', async () => {
+  it('actionsExportCopie : Copier (TSV) et Exporter (CSV BOM), icones du jeu, libelles personnalisables', async () => {
     const ecrire = vi.fn().mockResolvedValue(undefined)
     const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     const urlAvant = URL.createObjectURL
@@ -1165,9 +1165,7 @@ describe('texteTsv, copierSelection et actionsExportCopie', () => {
       const svgs = [...container.querySelectorAll('.rig-lm-selection__action svg')]
       expect(svgs).toHaveLength(2)
       for (const svg of svgs) {
-        expect(svg.getAttribute('width')).toBe('13')
-        expect(svg.getAttribute('height')).toBe('13')
-        expect(svg.getAttribute('stroke-width')).toBe('1.8')
+        expect(svg.classList.contains('rig-vue')).toBe(true)
       }
 
       fireEvent.click(screen.getByRole('button', { name: 'Copier' }))

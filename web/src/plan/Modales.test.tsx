@@ -139,7 +139,7 @@ describe('Modales du plan de travail', () => {
     const [dossierN, pdf] = container.querySelectorAll('.rig-tuile-nature')
     expect(morceaux(dossierN!)).toEqual(['<svg>', ' ', '<span>'])
     expect(morceaux(pdf!)).toEqual(['<svg>', ' ', '<span>', '<span>'])
-    expect(pdf!.querySelector('svg')!.getAttribute('class')).toBe('rig-nature__icone')
+    expect(pdf!.querySelector('svg')!.getAttribute('class')).toMatch(/^rig-nature__icone rig-vue /)
     fireEvent.click(pdf!)
     fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Annuler')!)
     expect(gestes()).toEqual([['ajouterElement', 'pdf'], ['fermerNouveau', null]])

@@ -18,6 +18,7 @@ import { infobulle, jouerAction } from './ActionsDossier'
 import { ecouterEchapDabord } from './clavier'
 import type { GestePlan, ToutesActionsVue, VerbeActionsVue } from './types'
 import { Intitule } from '../composants/Vignette'
+import { IconeMenu } from '../accueil/IconeMenu'
 
 /** Une ligne : un ecran du greffe, ou une action de la barre du dossier. */
 interface Ligne { cle: string; nom: string; detail: string; touche: string | null; ecran: boolean; refus: string | null; jouer: () => void }
@@ -45,7 +46,7 @@ export function BoutonToutesActions({ ouvert, plan }: { ouvert: boolean; plan: G
     <button type="button" className={'rig-ta__bouton' + (ouvert ? ' rig-ta__bouton--ouvert' : '')} aria-expanded={ouvert} aria-haspopup="dialog"
             title="Tout ce que le greffe sait faire, ce dossier d'abord — touche +"
             onClick={() => plan(ouvert ? 'toutesActionsFermer' : 'toutesActionsOuvrir')}>
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM11 9v4M9 11h4" /></svg>
+      <IconeMenu dessin="grille" classe="" />
       Toutes les actions
     </button>
   )
@@ -122,7 +123,7 @@ export function ToutesActions({ vue, verbes, numero, nom, plan, copier }: Propri
   return (
     <div ref={boite} className="rig-ta" role="dialog" aria-label={`Toutes les actions — dossier ${numero}`}>
       <div className="rig-ta__tete">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></svg>
+        <IconeMenu dessin="loupe" classe="" />
         <input ref={champ} type="text" className="rig-ta__champ" value={texte} placeholder={`Que faire sur ${numero}${nom && nom !== numero ? ` ${nom}` : ''} ?`}
                aria-label="Chercher une action" onChange={(e) => { poserTexte(e.target.value); poserChoix(0) }} onKeyDown={touche} />
         <button type="button" className="rig-ta__outil" onClick={() => { fermer(); plan('paletteOuvrir') }}>Chercher un autre dossier<kbd>Ctrl K</kbd></button>

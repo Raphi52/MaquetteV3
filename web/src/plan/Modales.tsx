@@ -12,7 +12,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Liste } from '../accueil/Liste'
 import { copierTexte } from './ActionsDossier'
-import { IconeGed } from '../composants/IconeGed'
+import { IconePiece } from '../composants/IconePiece'
 import { Saisie } from '../session'
 import { Reprise } from './Reprise'
 import type { EcritureCourrierVue, EnvoiMailVue, GestePlan, ImpressionVue, MenuNoeudVue, NouveauVue } from './types'
@@ -221,7 +221,7 @@ export function Nouveau({ vue, plan }: { vue: NouveauVue, plan: GestePlan }) {
           {vue.natures.map((n) => (
             <button key={n.code} type="button" className="rig-tuile-nature" title={n.titre}
                     onClick={() => plan('ajouterElement', n.code)}>
-              <IconeGed nature={n.code} classe="rig-nature__icone" />{' '}
+              <IconePiece nature={n.code} classe="rig-nature__icone" />{' '}
               <span className="rig-nature__titre">{n.titre}</span>
               {n.extension.length > 0 && <span className="rig-nature__ext">{n.extension}</span>}
             </button>

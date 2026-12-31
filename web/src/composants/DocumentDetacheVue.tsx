@@ -22,7 +22,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { AvisGreffe, type AvisGreffeVue } from './AvisGreffe'
-import { Emoji, EmojiPiece, emojiDeRubrique } from './EmojiPiece'
+import { IconePiece, IconeRubrique } from './IconePiece'
 import { ThemeRig, type ApparenceRig } from './ThemeRig'
 import { Intitule } from './Vignette'
 
@@ -198,7 +198,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
               className={'rig-arbre__ligne rig-detache__piece' + (affichee ? ' rig-arbre__ligne--actif' : '')}
               aria-current={affichee ? 'true' : undefined} title={p.libelle}
               onClick={() => { if (!affichee) choisir(p.cle) }}>
-        <EmojiPiece nature={p.icone} />
+        <IconePiece nature={p.icone} />
         <span className="rig-arbre__texte">{p.libelle}</span>
         {p.pages > 0 && <span className="rig-classeur__pages">{p.pages} p.</span>}
         {p.date && <span className="rig-classeur__date">{p.date}</span>}
@@ -253,7 +253,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
               <section key={idRubrique(g)} className="rig-int rig-int--hors" aria-label={g.domaine + ' hors rubrique'}>
                 <div className="rig-int__tete">
                   <span className="rig-int__onglet">
-                    <Emoji emoji={emojiDeRubrique('')} /><span className="rig-arbre__texte">{g.domaine}</span>{pastille}
+                    <IconeRubrique titre="" /><span className="rig-arbre__texte">{g.domaine}</span>{pastille}
                   </span>
                   <span className="rig-int__date">hors rubrique</span>
                 </div>
@@ -270,7 +270,7 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
               <button type="button" aria-expanded={ouvert} className="rig-int__tete"
                       onClick={() => changer([id], !ouvert)}>
                 <span className="rig-int__onglet">
-                  <Emoji emoji={emojiDeRubrique(g.titre)} /><span className="rig-arbre__texte">{g.titre}</span>{pastille}
+                  <IconeRubrique titre={g.titre} /><span className="rig-arbre__texte">{g.titre}</span>{pastille}
                   <span className={'rig-arbre__chevron' + (ouvert ? ' rig-arbre__chevron--ouvert' : '')} aria-hidden="true">&#9656;</span>
                 </span>
                 {date && <span className="rig-int__date">{date}</span>}
