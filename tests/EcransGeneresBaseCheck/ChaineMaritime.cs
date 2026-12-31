@@ -22,6 +22,8 @@ internal static class ChaineMaritime
         async Task<object?> Lu(string sql) { await using var c = new SqlCommand(sql, cn); return await c.ExecuteScalarAsync() is { } v and not DBNull ? v : null; }
         async Task<string> Adresse(int id) => (string)(await Lu($"SELECT CONCAT_WS(' ', a.NumeroVoie, a.ComplementNumero, ISNULL(t.Libelle, a.TypeVoie), a.NomVoie, a.CodePostal, a.Localite) FROM rcs.Adresse a LEFT JOIN ref.TypeVoie t ON t.Code = a.TypeVoie WHERE a.Id = {id}"))!;
 
+        // Le jeu de PROC_GESTDATE met la fraîcheur des inscriptions très loin : tout y paraîtrait périmé, et rien ne se radierait.
+        await Ecrire("UPDATE ref.DateTravail SET DateFraicheur = '20261230' WHERE Code = 'WINS'");
         // Les réglages du type Q, aux valeurs de RIG_DEV (INSCRIPTION_PARAMETRE, lue le 30/12/2026).
         await Ecrire("""
             INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire)

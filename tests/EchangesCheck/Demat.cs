@@ -571,7 +571,9 @@ internal static partial class BancDemat
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await using var cnSource = new SqlConnection(source);
         await cnSource.OpenAsync();
-        await using var cmd = new SqlCommand($"SELECT {string.Join(", ", communes.Select(c => "[" + c + "]"))} FROM {table} WHERE {filtre}", cnSource) { CommandTimeout = 300 };
+        // SqlBulkCopy ne range pas un « money » de RIG_DEV dans la colonne decimal du modele neuf : converti a la lecture, sans perte (4 decimales).
+        var monnaies = (await Lignes(source, $"SELECT name FROM sys.columns WHERE TYPE_NAME(system_type_id) IN ('money', 'smallmoney') AND object_id = OBJECT_ID('{table}')")).Select(l => (string)l["name"]!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        await using var cmd = new SqlCommand($"SELECT {string.Join(", ", communes.Select(c => monnaies.Contains(c) ? $"CONVERT(decimal(19, 4), [{c}]) AS [{c}]" : $"[{c}]"))} FROM {table} WHERE {filtre}", cnSource) { CommandTimeout = 300 };
         await using var r = await cmd.ExecuteReaderAsync();
         await using var cnCible = new SqlConnection(cible);
         await cnCible.OpenAsync();
