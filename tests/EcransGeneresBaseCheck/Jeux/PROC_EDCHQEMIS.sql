@@ -17,7 +17,7 @@ EXEC sp_executesql N'
 INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode) VALUES
     (''L12RBT'', ''Remboursement (banc 12)'', 0, ''RBT''),
     -- pas un remboursement : son encaissement 2200704 n entre pas
-    (''L12AUT'', ''Autre (banc 12)'', 0, NULL);
+    (''L12AUT'', ''Autre (banc 12)'', 0, ''DIV'');
 INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
     (2209201, ''L12RBTC'', ''411L12RBTC'', ''CLI REMBOURSE'', ''C'', 0, 0),
     -- le compte technique des notifications : le beneficiaire est le commentaire de l encaissement (EmisTropPercus.cs:137-141)

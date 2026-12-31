@@ -88,7 +88,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SELECT 3403102, '26-55', 'Extrait du registre du commerce et des sociétés.', 2.03, 'PR', '20260302', 'A', 2300191 WHERE NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = '26-55');
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif)
 SELECT v.i, v.b, v.c, v.d, 'R-213', v.p FROM (VALUES (3403403, '21-55', '24-55', '20240501', 5), (3403404, '24-55', '26-55', '20260302', 6)) AS v (i, b, c, d, p) WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle WHERE CodeArticleRemplace = v.b);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 

@@ -94,7 +94,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (1103103, ''26-52'', ''Dépôt d''''actes ou de pièces pour la publicité des sociétés'', 6.05, ''PR'', ''20260302'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103401, ''21-RCIPM'', ''24-RCIPM'', ''20240501'', ''R-RCIPM'', 5), (1103402, ''24-RCIPM'', ''26-RCIPM'', ''20260302'', ''R-RCIPM'', 6),
     (1103403, ''21-42'', ''24-42'', ''20240501'', ''R-202bis'', 5), (1103404, ''24-42'', ''26-42'', ''20260302'', ''R-202bis'', 6),
     (1103405, ''21-52'', ''24-52'', ''20240501'', ''R-211'', 5), (1103406, ''24-52'', ''26-52'', ''20260302'', ''R-211'', 6);
@@ -116,7 +116,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (1103105, ''834'', ''TAXES BODACC (Immatriculation Société)'', 0, ''PR'', ''20260302'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103407, ''21-40'', ''24-40'', ''20240501'', ''R-202'', 5), (1103408, ''24-40'', ''26-40'', ''20260302'', ''R-202'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
@@ -198,7 +198,7 @@ SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1103111, 1103113, 1), (1103112, 1103113, 1), (1103112, 1103114, 1), (1103112, 1103115, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103411, ''21-RCREJ'', ''24-RCREJ'', ''20240501'', ''R-RCREJ'', 5), (1103412, ''24-RCREJ'', ''26-RCREJ'', ''20260302'', ''R-RCREJ'', 6),
     (1103413, ''21-RCRET'', ''24-RCRET'', ''20240501'', ''R-RCRET'', 5), (1103414, ''24-RCRET'', ''26-RCRET'', ''20260302'', ''R-RCRET'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
@@ -210,7 +210,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (1103121, ''26-BEEMOD'', ''Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif'', 0, ''TI'', ''20260302'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103421, ''21-BEEMOD'', ''24-BEEMOD'', ''20240501'', ''R-18-BEEMOD'', 5), (1103422, ''24-BEEMOD'', ''26-BEEMOD'', ''20260302'', ''R-18-BEEMOD'', 6),
     (1103423, ''21-84-2'', ''24-84-2'', ''20240501'', ''R-16-44-1'', 5), (1103424, ''24-84-2'', ''26-84-2'', ''20260302'', ''R-16-44-1'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
@@ -221,7 +221,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (1103122, ''26-49'', ''Notification des mises à jour des immatriculations principales et secondaires des personnes visées au numéro 4'', 8.07, ''PR'', ''20260302'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103425, ''21-49'', ''24-49'', ''20240501'', ''R-209'', 5), (1103426, ''24-49'', ''26-49'', ''20260302'', ''R-209'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
@@ -257,7 +257,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1103116, 1103117, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103415, ''21-BEIMM'', ''24-BEIMM'', ''20240501'', ''R-16-BEIMM'', 5), (1103416, ''24-BEIMM'', ''26-BEIMM'', ''20260302'', ''R-16-BEIMM'', 6),
     (1103417, ''21-84-1'', ''24-84-1'', ''20240501'', ''R-16-40-1'', 5), (1103418, ''24-84-1'', ''26-84-1'', ''20260302'', ''R-16-40-1'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;

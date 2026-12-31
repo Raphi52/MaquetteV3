@@ -645,7 +645,7 @@ internal sealed class LecteurAffectationEcrituresPc : IRechercheEcran
         SELECT TOP (@plafond) x.*, COUNT(*) OVER () AS Total FROM (
             SELECT 'F' + f.FACTU_NUMERO_FACTURE AS Cle, f.FACTU_DATE_CREATION AS Jour, 'Facture n° ' + f.FACTU_NUMERO_FACTURE
                    + CASE WHEN f.FACTU_REFERENCES_CLIENT IS NULL THEN '' ELSE ' (' + f.FACTU_REFERENCES_CLIENT + ')' END AS Libelle,
-                   f.FACTU_MONTANT_TTC AS Facture, CAST(NULL AS money) AS Encaisse, py.Abrege, f.FACTU_ID_PYEUR AS Payeur, f.FACTU_DATE_DEMANDE_TPG AS DemandeTpg, 0 AS Ordre
+                   f.FACTU_MONTANT_TTC AS Facture, CAST(NULL AS money) AS Encaisse, py.Abrege AS PYEUR_ABREGE, f.FACTU_ID_PYEUR AS Payeur, f.FACTU_DATE_DEMANDE_TPG AS DemandeTpg, 0 AS Ordre
             FROM v2.FACTURE AS f LEFT JOIN fac.PayeurNomme AS py ON py.Id = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = @c
             UNION ALL
             SELECT 'V' + CONVERT(varchar(12), v.VENTI_ID_VENTI), v.VENTI_DATE_VENTILATION, CASE WHEN e.ENCMT_NUMERO_TITRE IS NULL THEN 'Encaissement' ELSE 'Encaissement n° ' + e.ENCMT_NUMERO_TITRE END,

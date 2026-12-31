@@ -16,7 +16,7 @@ IF NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = ''26-BOAP'')
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
 IF NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle WHERE CodeArticleRemplace = ''21-BOAP'')
-    INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES (3930001, ''21-BOAP'', ''24-BOAP'', ''20240501'', ''R-BOAP'', 5), (3930002, ''24-BOAP'', ''26-BOAP'', ''20260302'', ''R-BOAP'', 6);
+    INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES (3930001, ''21-BOAP'', ''24-BOAP'', ''20240501'', ''R-BOAP'', 5), (3930002, ''24-BOAP'', ''26-BOAP'', ''20260302'', ''R-BOAP'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 SET IDENTITY_INSERT fac.Article ON;
 IF NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = ''26-140'')
@@ -24,7 +24,7 @@ IF NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = ''26-140'')
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
 IF NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle WHERE CodeArticleRemplace = ''21-140'')
-    INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES (3930003, ''21-140'', ''24-140'', ''20240501'', ''R-140'', 5), (3930004, ''24-140'', ''26-140'', ''20260302'', ''R-140'', 6);
+    INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES (3930003, ''21-140'', ''24-140'', ''20240501'', ''R-140'', 5), (3930004, ''24-140'', ''26-140'', ''20260302'', ''R-140'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 SET IDENTITY_INSERT fac.Article ON;
 IF NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = ''26-902'')
@@ -32,7 +32,7 @@ IF NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = ''26-902'')
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
 IF NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle WHERE CodeArticleRemplace = ''21-902'')
-    INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES (3930005, ''21-902'', ''24-902'', ''20240501'', ''R-902'', 5), (3930006, ''24-902'', ''26-902'', ''20260302'', ''R-902'', 6);
+    INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES (3930005, ''21-902'', ''24-902'', ''20240501'', ''R-902'', 5), (3930006, ''24-902'', ''26-902'', ''20260302'', ''R-902'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (3930001, ''5'', NULL, ''Place du Siège'', ''38000'', ''GRENOBLE'', ''FRA''), (3930002, ''9'', NULL, ''Place du Domicile'', ''38600'', ''FONTAINE'', ''FRA'');

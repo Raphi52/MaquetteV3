@@ -24,14 +24,14 @@ INSERT INTO fac.ExerciceComptable (Code, EtatComptable, DateOuverture, DateClotu
 INSERT INTO fac.Compte (Code, Libelle, Nature, EstCentralisable, EstPointable, SensSaisie, EstPrive) VALUES
     (''51222101'', ''Banque suivi 22'', ''DIV'', 0, 1, ''D'', 0),
     (''51222102'', ''Banque privée 22'', ''DIV'', 0, 1, ''D'', 1),
-    (''51222103'', ''Banque virements 22'', ''DIV'', 0, 1, ''D'', NULL);
+    (''51222103'', ''Banque virements 22'', ''DIV'', 0, 1, ''D'', 0);
 SET IDENTITY_INSERT fac.Banque ON;
 INSERT INTO fac.Banque (Id, Code, Nom, NumeroCompte, Usage) VALUES
     (2266001, ''L22SUIA'', ''BANQUE SUIVI 22'', ''51222101'', ''Greffe''), (2266002, ''L22SUIP'', ''BANQUE PRIVEE 22'', ''51222102'', ''Greffe''),
     (2266003, ''L22SUIB'', ''BANQUE VIREMENTS 22'', ''51222103'', ''Greffe'');
 SET IDENTITY_INSERT fac.Banque OFF;
-INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, IdBanque) VALUES (''L22SCH'', ''Chèque suivi (banc 22)'', 0, 2266001), (''L22SCB'', ''Carte suivi (banc 22)'', 0, 2266001), (''L22SPR'', ''Compte privé suivi (banc 22)'', 0, 2266002),
-    (''L22SVI'', ''Virement suivi (banc 22)'', 0, 2266003);
+INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, IdBanque, TypeMode) VALUES (''L22SCH'', ''Chèque suivi (banc 22)'', 0, 2266001, ''CH''), (''L22SCB'', ''Carte suivi (banc 22)'', 0, 2266001, ''CB''), (''L22SPR'', ''Compte privé suivi (banc 22)'', 0, 2266002, ''DIV''),
+    (''L22SVI'', ''Virement suivi (banc 22)'', 0, 2266003, ''VI'');
 SET IDENTITY_INSERT fac.LigneEcriture ON;
 INSERT INTO fac.LigneEcriture (Id, NumeroCompte, CodeExercice, Debit, Credit, CodeJournal, NumeroPiece, DateComptable, CreeLe, ModifieLe) VALUES
     (2266401, ''51222101'', ''L22EX1'', 600.00, 0, ''L22SANS'', 1, ''20110101'', ''20110101'', ''20110101''), (2266402, ''51222101'', ''L22EX1'', 0, 100.00, ''L22SANS'', 1, ''20110101'', ''20110101'', ''20110101''), (2266403, ''51222101'', ''L22EX0'', 999.00, 0, ''L22SANS'', 1, ''20110101'', ''20110101'', ''20110101''),

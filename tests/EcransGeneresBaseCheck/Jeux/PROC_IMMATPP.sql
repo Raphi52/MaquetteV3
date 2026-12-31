@@ -45,14 +45,14 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (2903102, ''26-41'', ''Immatriculation principale par création d''''une entreprise, personne physique'', 18.12, ''PR'', ''20260302'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (2903401, ''21-RCIPP'', ''24-RCIPP'', ''20240501'', ''R-RCIPP'', 5), (2903402, ''24-RCIPP'', ''26-RCIPP'', ''20260302'', ''R-RCIPP'', 6),
     (2903403, ''21-41'', ''24-41'', ''20240501'', ''R-201bis'', 5), (2903404, ''24-41'', ''26-41'', ''20260302'', ''R-201bis'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 -- L''acte de greffe 21-1 (26-1, pose par PROC_IMMAT.sql) que le refus d''une A1_C ou d''une B1_T facture sans le titre en composition (refus
 -- D2607900022 et D2605400965 de RIG_DEV : RCRET, 1, 806) ; correspondances 21 -> 24 -> 26 de RIG_DEV (R-101).
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif)
 SELECT v.i, v.b, v.c, v.d, ''R-101'', v.p FROM (VALUES (2903405, ''21-1'', ''24-1'', ''20240501'', 5), (2903406, ''24-1'', ''26-1'', ''20260302'', 6)) AS v (i, b, c, d, p)
 WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle AS x WHERE x.CodeArticleRemplace = v.b AND x.DateDebut = v.d);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;

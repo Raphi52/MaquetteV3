@@ -56,11 +56,11 @@ LISTE BETA | compte 41140002 · abrégé L40STD2 · GROUPE LISTE A | Standard | 
 LISTE BLOQUE | compte 41140000 · abrégé L40BLQ · GROUPE LISTE B | Standard | Validee | []
 
 ---
-# 6. Un groupe absent du référentiel (ZZ40, celui de L40NOGR) : CLIENT_GROUPE_REF INNER JOIN CLIENT (:719) -- aucune ligne. Jumeau : bloc 2 (L40A).
+# 6. Un groupe absent du référentiel (ZZ40, celui de L40NOGR) : RIG v2 cachait ses clients (CLIENT_GROUPE_REF INNER JOIN CLIENT, :719) ; ici le code entre inactif et le client se voit. Jumeau : bloc 2 (L40A).
 critere: Groupes de clients = ZZ40
 critere: Type d'édition = Sans adresse
 lignes:
-
+LISTE SANS GROUPE | compte 41140009 · abrégé L40NOGR | Standard | Validee | []
 ---
 # 7. Le texte de la recherche (abrégé, nom ou compte) réduit la liste : « BETA » ne garde que L40STD2. Jumeau : bloc 1 (sans texte, quatre lignes).
 texte: BETA

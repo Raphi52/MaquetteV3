@@ -83,7 +83,7 @@ internal static partial class BancRequisitions
             SELECT j.pere, j.fils, j.quantite, j.classement FROM OPENJSON(@json, '$.compositions') WITH (pere int, fils int, quantite int, classement int) AS j
             WHERE NOT EXISTS (SELECT 1 FROM fac.ArticleComposant AS c WHERE c.IdArticle = j.pere AND c.IdArticleCompris = j.fils);
             SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-            INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, Regroupement, IdPeriodeTarif, DateDebut)
+            INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, Regroupement, IdPeriodeTarif, DateDebut)
             SELECT j.id, j.base, j.corresp, j.regroupement, j.periode, '19000101'
             FROM OPENJSON(@json, '$.correspondances') WITH (id int, base varchar(30), corresp varchar(30), regroupement varchar(100), periode int) AS j
             WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle AS c WHERE c.Id = j.id);

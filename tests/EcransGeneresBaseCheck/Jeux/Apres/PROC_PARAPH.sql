@@ -20,7 +20,7 @@ SELECT v.i, v.c, v.l, v.p, v.t, ''20260302'', ''A'', 2300191 FROM (VALUES (97100
 WHERE NOT EXISTS (SELECT 1 FROM fac.Article AS x WHERE x.CodeArticle = v.c);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (9710001, ''21-PARAPH'', ''24-PARAPH'', ''20240501'', ''R-PARAPH'', 5), (9710002, ''24-PARAPH'', ''26-PARAPH'', ''20260302'', ''R-PARAPH'', 6), (9710003, ''21-10'', ''24-10'', ''20240501'', ''R-PARA10'', 5), (9710004, ''24-10'', ''26-10'', ''20260302'', ''R-PARA10'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 ', N'@aujourdhui date', @aujourdhui;

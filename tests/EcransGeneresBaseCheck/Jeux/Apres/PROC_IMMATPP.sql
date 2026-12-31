@@ -11,7 +11,7 @@ SELECT v.i, v.c, v.l, v.p, v.t, ''20260302'', ''A'', 2300191 FROM (VALUES (90331
 WHERE NOT EXISTS (SELECT 1 FROM fac.Article AS x WHERE x.CodeArticle = v.c);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif)
 SELECT 9033400 + ROW_NUMBER() OVER (ORDER BY v.c, p.a), CONCAT(p.a, ''-'', v.c), CONCAT(p.b, ''-'', v.c), p.d, CONCAT(''R-LOT3-'', v.c), p.p
 FROM (VALUES (''39''), (''46''), (''48''), (''I1''), (''78'')) AS v (c) CROSS JOIN (VALUES (''21'', ''24'', ''20240501'', 5), (''24'', ''26'', ''20260302'', 6)) AS p (a, b, d, p)
 WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle AS x WHERE x.CodeArticleRemplace = CONCAT(p.a, ''-'', v.c));
@@ -32,6 +32,6 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (3403102, ''26-55'', ''Extrait du registre du commerce et des sociétés.'', 2.03, ''PR'', ''20260302'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (3403403, ''21-55'', ''24-55'', ''20240501'', ''R-213'', 5), (3403404, ''24-55'', ''26-55'', ''20260302'', ''R-213'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;';

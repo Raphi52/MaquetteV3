@@ -249,7 +249,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1706862, 1706864, 1), (1706862, 1706863, 1), (1706862, 1706865, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1706871, ''21-INJCIT'', ''24-INJCIT'', ''20240501'', ''R-INJCIT'', 5), (1706872, ''24-INJCIT'', ''26-INJCIT'', ''20260302'', ''R-INJCIT'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES (''CITATION'')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);

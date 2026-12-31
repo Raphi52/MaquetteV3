@@ -27,6 +27,7 @@ IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_COMMENTAIRE') IS NULL ALTER TABLE v2.ENC
 EXEC sp_executesql N'
 -- Les modes de paiement du lot : L45CH (chèque, utilisable en saisie, le mode des clients de PROC_CLIPROVI), L45RB (remboursement utilisable en
 -- saisie), L45RBT (le mode de la banque de remboursement BQ45), L45PR (le passage en profit).
+DELETE FROM fac.ModePaiement WHERE Code = ''L45CH''; -- entre inactif avec les clients de PROC_CLIPROVI
 INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode, EstRemisVisible) VALUES
     (''L45CH'', ''Chèque (banc 45)'', 1, ''CH'', 1), (''L45RB'', ''Remboursement saisi (banc 45)'', 1, ''RBT'', 1),
     (''L45RBT'', ''Remboursement LC (banc 45)'', 0, ''RBT'', 1), (''L45PR'', ''Profit (banc 45)'', 0, ''REG'', 0);

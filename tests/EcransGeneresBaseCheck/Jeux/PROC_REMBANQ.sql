@@ -22,12 +22,12 @@ IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_SIGN_ELEC') IS NULL ALTER TABLE v2.ENCAI
 -- Par sp_executesql : les colonnes ajoutees ci-dessus n'existent pas encore quand SQL Server compile le lot.
 EXEC sp_executesql N'
 INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode, EstRemisVisible) VALUES
-    (''L12ESP'', ''Espèces (banc 12)'', 1, ''CH'', 1),
-    (''L12CB'', ''Carte (banc 12)'', 1, ''CH'', 1),
+    (''L12ESP'', ''Espèces (banc 12)'', 1, ''ES'', 1),
+    (''L12CB'', ''Carte (banc 12)'', 1, ''CB'', 1),
     -- utilisable en saisie, SANS banque (aucune ligne MODE_PAIEMENT_BANQUE) : listee, laissee a remettre par le bordereau
-    (''L12TPE'', ''Terminal sans banque (banc 12)'', 1, ''CH'', 1),
+    (''L12TPE'', ''Terminal sans banque (banc 12)'', 1, ''CB'', 1),
     -- ECARTE : non utilisable en saisie (OPE_MODEPAIEMENT.cs:43) -- jumeau retenu L12ESP
-    (''L12NS'', ''Non saisissable (banc 12)'', 0, ''CH'', 1);
+    (''L12NS'', ''Non saisissable (banc 12)'', 0, ''DIV'', 1);
 -- ECARTE : PV, hors remise en banque meme utilisable en saisie (OPE_MODEPAIEMENT.cs:43) -- jumeau retenu L12ESP
 INSERT INTO fac.ModePaiement (Code, Libelle, EstActif)
 SELECT ''PV'', ''Provision'', 1 WHERE NOT EXISTS (SELECT 1 FROM fac.ModePaiement WHERE Code = ''PV'');

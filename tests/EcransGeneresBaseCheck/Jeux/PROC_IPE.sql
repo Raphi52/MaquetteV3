@@ -118,7 +118,7 @@ SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1500911, 1500914, 1), (1500911, 1500915, 1), (1500911, 1500916, 1), (1500912, 1500917, 1), (1500912, 1500918, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1500921, ''18-IPREQ'', ''21-IPREQ'', ''20200501'', ''R-IPREQ'', 4), (1500922, ''21-IPREQ'', ''24-IPREQ'', ''20240501'', ''R-IPREQ'', 5),
     (1500923, ''24-IPREQ'', ''26-IPREQ'', ''20260302'', ''R-IPREQ'', 6),
     (1500924, ''18-IPREQSUP'', ''21-IPREQSUP'', ''20200501'', ''R-IPREQSUP'', 4), (1500925, ''21-IPREQSUP'', ''24-IPREQSUP'', ''20240501'', ''R-IPREQSUP'', 5),
@@ -207,7 +207,7 @@ SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1500981, 1500983, 1), (1500981, 1500918, 1), (1500982, 1500983, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1500984, ''18-IPREQREFUS'', ''21-IPREQREFUS'', ''20200501'', ''R-IPREQREFUS'', 4), (1500985, ''21-IPREQREFUS'', ''24-IPREQREFUS'', ''20240501'', ''R-IPREQREFUS'', 5),
     (1500986, ''24-IPREQREFUS'', ''26-IPREQREFUS'', ''20260302'', ''R-IPREQREFUS'', 6),
     (1500987, ''18-JRECLAM'', ''21-JRECLAM'', ''20200501'', ''R-JRECLAM'', 4), (1500988, ''21-JRECLAM'', ''24-JRECLAM'', ''20240501'', ''R-JRECLAM'', 5),

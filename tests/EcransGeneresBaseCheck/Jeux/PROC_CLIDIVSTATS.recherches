@@ -27,19 +27,20 @@ critere: Liste = Sans mouvement
 lignes:
 M. STATQDORT Leo | abrégé DI45S08 · 5 rue Dort 45 13001 MARSEILLE · modifié le 01/01/2019 · dernier mouvement le 03/01/2019 | Sans mouvement | AFaire | []
 ---
-# 4. « Créateurs » (CmdCharger_Click :1417-1447) du 11/03/2019 au 12/03/2019 : l'agent du banc, deux clients divers avec une adresse de base
-#    (DI45S12 n'en a pas : RIG v2 exige CLIAD_ID_ADRBS) ; le total de la période. Une ligne lue seulement (Validee).
+# 4. « Créateurs » (CmdCharger_Click :1417-1447) du 11/03/2019 au 12/03/2019 : l'agent du banc, ses trois clients divers
+#    (RIG v2 ne compte pas DI45S12, dont l'adresse n'est qu'un texte ; ici toute adresse de client est une adresse de base) ; le total de la période. Une ligne lue seulement (Validee).
 critere: Liste = Créateurs
 critere: Du = 11/03/2019
 critere: Au = 12/03/2019
 lignes:
-M. BANC Ecrans | 2 clients divers · total de la période : 2 · banc.ecrans | Créateurs | Validee | []
+M. BANC Ecrans | 3 clients divers · total de la période : 3 · banc.ecrans | Créateurs | Validee | []
 ---
-# 5. Jumeau du bloc 4 : le 12/03/2019 seul -- DI45S12 n'a pas d'adresse de base, aucun créateur.
+# 5. Jumeau du bloc 4 : le 12/03/2019 seul -- DI45S12 seul.
 critere: Liste = Créateurs
 critere: Du = 12/03/2019
 critere: Au = 12/03/2019
 lignes:
+M. BANC Ecrans | 1 client divers · total de la période : 1 · banc.ecrans | Créateurs | Validee | []
 ---
 # 6. « Clients divers » (la liste de l'onglet « Gestion détaillée », la recherche de PROC_CLIDIVERS) : le nom STATQCINQ, par nom puis abrégé.
 texte: STATQCINQ

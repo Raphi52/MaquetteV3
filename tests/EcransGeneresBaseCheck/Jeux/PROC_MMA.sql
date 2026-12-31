@@ -185,7 +185,7 @@ SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (3600501, 3600508, 1), (3600501, 3600503, 1), (3600502, 3600508, 1), (3600502, 3600504, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (3600511, ''24-PNVFMMC'', ''26-PNVFMMC'', ''20260302'', ''R-PNVFMMC'', 6), (3600512, ''21-98'', ''24-98'', ''20240501'', ''R-327'', 5),
     (3600513, ''24-98'', ''26-98'', ''20260302'', ''R-327'', 6), (3600514, ''24-101'', ''26-101'', ''20260302'', ''R-330'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
@@ -338,7 +338,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (3900501, ''26-REQUI'', ''Commande de pièces diverses'', 0, ''TI'', ''20250101'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (3900605, ''16-98'', ''18-98'', ''20180228'', ''R-327'', 3);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EFA'' AND Annee = 2025)

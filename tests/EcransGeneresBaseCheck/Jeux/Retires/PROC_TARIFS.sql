@@ -34,7 +34,7 @@ INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, CodeArticle, Ordre) VALU
 SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
 -- La famille L6TI01 -> L6TI04, dont l'incoherence est justifiee : les deux articles sont « Incohérence justifiée ».
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement) VALUES
     (1600841, 'L6TI01', 'L6TI04', '20250101', 'L6FAMILLE');
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 INSERT INTO v2.ARTICLE_CORRESP_INCOHERENCE_JUSTIF (ARCIN_ID_ARCIN, ARCIN_REGROUPEMENT, ARCIN_DATE_MODIFICATION, ARCIN_ID_UTLST) VALUES

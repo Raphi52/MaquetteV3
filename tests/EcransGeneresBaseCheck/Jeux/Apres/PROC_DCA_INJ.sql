@@ -86,7 +86,7 @@ INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite)
 SELECT 1296862, a.Id, c.q FROM (VALUES ('24-12', 2), ('24-23', 1), ('24-35', 1), ('24-53', 1), ('24-9', 1)) AS c(code, q)
 CROSS APPLY (SELECT TOP (1) Id FROM fac.Article WHERE CodeArticle = c.code ORDER BY DateApplication DESC, Id) AS a;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1296871, '21-DCAINJF_ASTR', '24-DCAINJF_ASTR', '20240501', 'R-21-DCAINJF_ASTR', 5), (1296872, '24-DCAINJF_ASTR', '26-DCAINJF_ASTR', '20260302', 'R-21-DCAINJF_ASTR', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 SET IDENTITY_INSERT rcs.Personne ON;

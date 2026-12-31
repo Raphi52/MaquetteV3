@@ -54,7 +54,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1313703, 1313704, 1), (1313705, 1313706, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1313714, ''24-PNRET'', ''26-PNRET'', ''20260302'', ''R-PNRET'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
@@ -139,7 +139,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1313701, 1313702, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1313711, ''16-PNLM'', ''21-PNLM'', ''20210101'', ''R-PNLM'', 4), (1313712, ''21-PNLM'', ''24-PNLM'', ''20240501'', ''R-PNLM'', 5),
     (1313713, ''24-PNLM'', ''26-PNLM'', ''20260302'', ''R-PNLM'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
@@ -173,7 +173,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1313707, 1313708, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1313715, ''16-PNPTRS'', ''21-PNPTRS'', ''20210101'', ''R-PNPTRS'', 4), (1313716, ''21-PNPTRS'', ''24-PNPTRS'', ''20240501'', ''R-PNPTRS'', 5),
     (1313717, ''24-PNPTRS'', ''26-PNPTRS'', ''20260302'', ''R-PNPTRS'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;

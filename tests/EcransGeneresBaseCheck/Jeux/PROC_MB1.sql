@@ -118,7 +118,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (3203103, 3203104, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (3203401, ''21-RCMPM'', ''24-RCMPM'', ''20240501'', ''R-RCMPM'', 5), (3203402, ''24-RCMPM'', ''26-RCMPM'', ''20260302'', ''R-RCMPM'', 6),
     (3203403, ''21-44'', ''24-44'', ''20240501'', ''R-201'', 5), (3203404, ''24-44'', ''26-44'', ''20260302'', ''R-201'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
@@ -309,7 +309,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (9030201, ''26-MY'', ''Modification sur notification'', 0, ''TI'', ''20260302'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES (9030201, ''21-MY'', ''24-MY'', ''20240501'', ''R-MY'', 5), (9030202, ''24-MY'', ''26-MY'', ''20260302'', ''R-MY'', 6);
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES (9030201, ''21-MY'', ''24-MY'', ''20240501'', ''R-MY'', 5), (9030202, ''24-MY'', ''26-MY'', ''20260302'', ''R-MY'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (9030201, ''2'', ''R'', ''du Lac'', ''73000'', ''CHAMBERY'', ''FRA''), (9030202, ''6'', ''R'', ''des Ateliers'', ''38000'', ''GRENOBLE'', ''FRA'');

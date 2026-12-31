@@ -10,7 +10,7 @@
 --   2540006 L40NOAD  en compte, actif, standard, L40A, SANS adresse : dans la liste sans adresse, hors de la liste avec adresses (jointure interne)
 --   2540007 L40DIV   client DIVERS (D), L40A : jamais (CLIEN_TYPE = 'C')
 --   2540008 L40BLQ   en compte, BLOQUÉ (B), standard, L40B, une adresse, compte 41140000 (le premier au tri par compte) : « Actif » = statut <> 'S'
---   2540009 L40NOGR  en compte, actif, standard, groupe ZZ40 ABSENT du référentiel : jamais (CLIENT_GROUPE_REF INNER JOIN CLIENT, :723)
+--   2540009 L40NOGR  en compte, actif, standard, groupe ZZ40 ABSENT du référentiel : il y entre inactif, le client se voit
 -- Adresses : identifiants fixes 2540101 à 2540106 (la ligne avec adresses a pour identifiant « client-adresse »).
 -- fac.GroupeClient est créée ici si aucun jeu ne l'a fait (ce jeu passe avant PROC_GCLIENT.sql, même définition : PROC_GCLIENT.sql:17-18).
 
@@ -30,7 +30,7 @@ INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, S
     (2540009, 'L40NOGR', '41140009', 'LISTE SANS GROUPE', NULL, NULL, 'C', 'A', 'ZZ40', 0, 0, 0, NULL, NULL);
 
 INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays) VALUES
-    (2540101, 2540001, '1 RUE DES LILAS', 'BATIMENT A', '75001', 'PARIS', 1, NULL, 'FRANCE'),
+    (2540101, 2540001, '1 RUE DES LILAS', 'BATIMENT A', '75001', 'PARIS', 1, NULL, 'FRA'),
     (2540102, 2540001, 'TOQUE C 40', NULL, '75004', 'PARIS', 0, 'T', NULL),
     (2540103, 2540002, '2 AVENUE FOCH', NULL, '69001', 'LYON', 1, NULL, NULL),
     (2540104, 2540003, '3 QUAI EST', NULL, '33000', 'BORDEAUX', 1, NULL, NULL),

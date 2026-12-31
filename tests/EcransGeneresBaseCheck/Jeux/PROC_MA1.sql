@@ -20,7 +20,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (9030103, 9030107, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif)
 SELECT 9030100 + ROW_NUMBER() OVER (ORDER BY v.a, p.d), p.de + v.a, p.vers + v.a, p.d, ''R-'' + v.a, p.r FROM (VALUES (''RCMPP''), (''43''), (''RCMAC''), (''62''), (''63'')) AS v (a) CROSS JOIN (VALUES (''21-'', ''24-'', ''20240501'', 5), (''24-'', ''26-'', ''20260302'', 6)) AS p (de, vers, d, r);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 

@@ -31,7 +31,7 @@ EXEC sp_executesql N'
 INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode) VALUES
     (''L12CHQ'', ''Chèque (banc 12)'', 0, ''CH''),
     -- pas un cheque : son encaissement 2204004 n est pas liste, et son rejet est refuse
-    (''L12ESPJ'', ''Espèces rejet (banc 12)'', 0, NULL);
+    (''L12ESPJ'', ''Espèces rejet (banc 12)'', 0, ''ES'');
 -- Les clients : un actif (son adresse client pre-remplit le destinataire), un en sommeil (statut S), le client d attente
 -- (compte 99999999) et le client des annulations (Client.cs:176-215).
 INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Email, EstComptePc, EstCompteWeb) VALUES

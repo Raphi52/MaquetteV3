@@ -89,7 +89,7 @@ SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1616953, 1500983, 1), (1616953, 1616954, 1), (1616953, 1500918, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1616961, ''EXORD'', ''16-EXORD'', ''20160501'', ''R-EXORD'', 2), (1616962, ''16-EXORD'', ''18-EXORD'', ''20180228'', ''R-EXORD'', 3),
     (1616963, ''18-EXORD'', ''21-EXORD'', ''20200501'', ''R-EXORD'', 4), (1616964, ''21-EXORD'', ''24-EXORD'', ''20240501'', ''R-EXORD'', 5),
     (1616965, ''24-EXORD'', ''26-EXORD'', ''20260302'', ''R-EXORD'', 6);

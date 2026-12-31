@@ -69,7 +69,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (2315120, ''L15TI0'', ''Titre banc'', 0, ''TI'', ''20250101'', ''A'', ''20250101'', (SELECT Id FROM soc.Compte WHERE IdV2 = 7), 2300191, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif)
     VALUES (2315401, ''24-L15V'', ''26-L15V'', ''20260302'', ''R-L15V'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 INSERT INTO fac.ArticleVentilation (IdArticle, IdCategorieArticle, Taux) VALUES (2315102, 2315901, 100);

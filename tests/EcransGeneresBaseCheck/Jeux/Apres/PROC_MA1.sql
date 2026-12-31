@@ -11,7 +11,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SELECT 9030110, ''26-65'', N''Dépôt de la déclaration modificative d''''affectation du patrimoine'', 32.20, ''PR'', ''20260302'', ''A'', 2300191 WHERE NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = ''26-65'');
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif)
 SELECT p.i, p.a, p.b, p.d, ''R-65'', p.r FROM (VALUES (9030121, ''21-65'', ''24-65'', ''20240501'', 5), (9030122, ''24-65'', ''26-65'', ''20260302'', 6)) AS p (i, a, b, d, r)
 WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle AS x WHERE x.CodeArticleRemplace = p.a);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;

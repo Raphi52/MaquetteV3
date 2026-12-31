@@ -73,7 +73,7 @@ SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1510301, 1510302, 1), (1510303, 1510304, 1), (1510305, 1510306, 1);
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1510401, ''18-BENIMM'', ''21-BENIMM'', ''20200501'', ''R-16-BENIMM'', 4), (1510402, ''21-BENIMM'', ''24-BENIMM'', ''20240501'', ''R-16-BENIMM'', 5),
     (1510403, ''24-BENIMM'', ''26-BENIMM'', ''20260302'', ''R-16-BENIMM'', 6),
     (1510404, ''18-BENMOD'', ''21-BENMOD'', ''20200501'', ''R-16-BENMOD'', 4), (1510405, ''21-BENMOD'', ''24-BENMOD'', ''20240501'', ''R-16-BENMOD'', 5),

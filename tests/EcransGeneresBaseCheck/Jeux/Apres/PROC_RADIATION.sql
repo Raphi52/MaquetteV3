@@ -6,7 +6,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (9120101, ''26-RCRPM'', ''Radiation d''''une personne morale'', 0, ''TI'', ''20260302'', ''A'', 2300191), (9120102, ''26-RCRPP'', ''Radiation d''''une personne physique'', 0, ''TI'', ''20260302'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (9120101, ''21-RCRPM'', ''24-RCRPM'', ''20240501'', ''R-RCRPM'', 5), (9120102, ''24-RCRPM'', ''26-RCRPM'', ''20260302'', ''R-RCRPM'', 6),
     (9120103, ''21-RCRPP'', ''24-RCRPP'', ''20240501'', ''R-RCRPP'', 5), (9120104, ''24-RCRPP'', ''26-RCRPP'', ''20260302'', ''R-RCRPP'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;';

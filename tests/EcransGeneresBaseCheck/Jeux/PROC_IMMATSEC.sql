@@ -30,7 +30,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (3403101, ''26-47'', ''Mise à jour des renseignements figurant dans les immatriculations principales aux immatriculations secondaires'', 25.17, ''PR'', ''20260302'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (3403401, ''21-47'', ''24-47'', ''20240501'', ''R-207'', 5), (3403402, ''24-47'', ''26-47'', ''20260302'', ''R-207'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 

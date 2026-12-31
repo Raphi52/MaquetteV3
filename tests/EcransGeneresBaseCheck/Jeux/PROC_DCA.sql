@@ -178,7 +178,7 @@ INSERT INTO fac.PeriodeTarif (Id, Libelle, DateDebut, DateFin) VALUES
     (4, ''Tarif 2021'', ''20210101'', ''20240501''), (5, ''Tarif 2024'', ''20240501'', ''20260302''), (6, ''Tarif 2026'', ''20260302'', NULL);
 SET IDENTITY_INSERT fac.PeriodeTarif OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (2603401, ''21-DCA'', ''24-DCA'', ''20240501'', ''R-DCA'', 5), (2603402, ''24-DCA'', ''26-DCA'', ''20260302'', ''R-DCA'', 6),
     (2603403, ''21-50'', ''24-50'', ''20240501'', ''R-210'', 5), (2603404, ''24-50'', ''26-50'', ''20260302'', ''R-210'', 6),
     (2603405, ''21-51'', ''24-51'', ''20240501'', ''R-210bis'', 5), (2603406, ''24-51'', ''26-51'', ''20260302'', ''R-210bis'', 6),
@@ -373,7 +373,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (2606124, ''804'', ''Lettre simple 100g < x < 250g'', 5.15, ''PR'', ''20210107'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (2606401, ''21-RCSDCA1'', ''24-RCSDCA1'', ''20240501'', ''R-RCSDCA1'', 5), (2606402, ''24-RCSDCA1'', ''26-RCSDCA1'', ''20260302'', ''R-RCSDCA1'', 6),
     (2606403, ''21-RCSDCA2'', ''24-RCSDCA2'', ''20240501'', ''R-RCSDCA2'', 5), (2606404, ''24-RCSDCA2'', ''26-RCSDCA2'', ''20260302'', ''R-RCSDCA2'', 6),
     (2606405, ''21-RCDCARET'', ''24-RCDCARET'', ''20240501'', ''R-RCDCARET'', 5), (2606406, ''24-RCDCARET'', ''26-RCDCARET'', ''20260302'', ''R-RCDCARET'', 6);
@@ -434,7 +434,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (2606127, ''26-REF4'', ''Prov; sur ordonnance de référé 4 parties'', 0, ''TI'', ''20250101'', ''A'', 2300191);
 SET IDENTITY_INSERT fac.Article OFF;
 SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
-INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (2606407, ''21-RCDCAREC'', ''24-RCDCAREC'', ''20240501'', ''R-RCDCAREC'', 5), (2606408, ''24-RCDCAREC'', ''26-RCDCAREC'', ''20260302'', ''R-RCDCAREC'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;';
 
