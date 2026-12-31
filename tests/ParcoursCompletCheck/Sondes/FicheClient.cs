@@ -31,7 +31,8 @@ public sealed class SondeFicheClient : ISondeEcran
         INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, Pays)
         VALUES ({Id}, '3 place du Greffe', NULL, '80000', 'AMIENS', 1, 'FRA');
         INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte)
-        VALUES ('20260101', 0, {Id}, 4200001), ('20260201', -42.50, {Id}, 4200001);
+        SELECT s.Jour, s.Montant, {Id}, k.Id FROM soc.Compte AS k CROSS JOIN (VALUES ('20260101', 0), ('20260201', -42.50)) AS s (Jour, Montant)
+        WHERE k.CompteWindows = '{JeuComptable.Agent}';
         """);
 
     public Task<PreuveSonde>? DonneesAsync(ContexteSonde c) => DonneesFicheAsync(c);

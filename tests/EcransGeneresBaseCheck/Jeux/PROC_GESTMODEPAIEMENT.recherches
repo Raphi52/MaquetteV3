@@ -6,9 +6,10 @@ lignes:
 Carte bancaire | code CB · type CB · banque à associer · inactif | Inactifs | EnCours | []
 Carte banc | code L15CB · type CB · banque à associer | Actifs | EnCours | []
 ---
-# « Type » = VI : les virements (le type, pas le code : VIR est de type CH, ecarte).
+# « Type » = VI : les virements (le type, pas le code : VIR, pose par le jeu, est de type VI : il y entre).
 critere: Type = VI
 lignes:
 Virement banc | code L15VI · type VI · banque L15LCL · inactif | Inactifs | Validee | []
 Virement suivi (banc 22) | code L22SVI · type VI · banque L22SUIB · inactif | Inactifs | Validee | []
 Virement LCL | code VI · type VI · banque à associer · inactif | Inactifs | EnCours | []
+Virement | code VIR · type VI · banque à associer · inactif | Inactifs | EnCours | []
