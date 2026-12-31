@@ -86,7 +86,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// SUPPRIMER (toutes les versions, SetAllForDeletion, PROC_ARTICLE.cs:1106-1120, apres la confirmation de OPE_HISTORISATION_ARTICLE.cs:208-
 ///   229) : chaque version chargee de la lignee doit n'avoir jamais ete facturee, et aucune ne compose un titre (la V2 echouerait sur la cle
 ///   etrangere de la composition) ; sinon la ligne est refusee en rouge.
-/// L'AGENT : son identifiant RIG v2 (soc.Compte.IdV2). Une base ou ARTCL_ID_UTLST est obligatoire refuse un agent sans identifiant V2.
+/// L'AGENT : son compte (soc.Compte.Id, fac.Article.IdCompte), jamais son identifiant RIG v2 : c'est la cle que la base exige.
 /// NON REPRIS (nommes) : les SYNONYMES de FrmArticleDupliquer (createArticleCorrespondance, frmArticle.frm:3426-3428, :7370-7381 ;
 ///   FrmArticleDupliquer.frm:189-370) que la duplication d'un article versionne cree pour chaque periode : la copie V3 est un article seul, dont
 ///   « Ajouter les versions » cree ensuite les versions par periode et leurs liens ; RecycleArticleVariante (:618-694), qui « recycle » une version supprimee puis recreee AVANT d'enregistrer la session :
@@ -234,7 +234,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         if (!change) return IssueGeste.Refuser("Rien à enregistrer : la fenêtre de l'article garde les valeurs de la base.");
 
         // ------------------------------------------------------------------ LES ECRITURES (aucun controle apres celle-ci)
-        var agent = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var agent = geste.Agent.Id;
         // Les demandes closes, dans l'ordre de DoSauveAfterEtape : liens (:341-357), articles (:358-368), compositions et charges (:378-416).
         var demandesLiens = new List<string>();
         var demandes = new List<string>();
@@ -263,10 +263,10 @@ internal sealed class EcrivainArticles : IEcrivainEcran
                                       || (reglages.Groupe is { } gr2 && gr2 != a.IdGroupe));
             if (nouveauLibelle == v.Libelle && nouveauCompl == v.LibelleCompl && nouveauStatut == v.Statut && !categorieChange && diversChanges.Count == 0 && !propre
                 && !(ouverte && renomme is not null)) continue;
-            var sets = new List<string> { "Libelle = @libelle", "CreeLe = @maintenant", "IdCompte = ISNULL(@agent, IdCompte)" };
+            var sets = new List<string> { "Libelle = @libelle", "CreeLe = @maintenant", "IdCompte = @agent" };
             var p = new List<SqlParameter>
             {
-                new("@libelle", nouveauLibelle), new("@maintenant", geste.Maintenant), new("@agent", (object?)agent ?? DBNull.Value), new("@id", v.Id),
+                new("@libelle", nouveauLibelle), new("@maintenant", geste.Maintenant), new("@agent", agent), new("@id", v.Id),
             };
             if (nouveauCompl != v.LibelleCompl) { sets.Add("LibelleComplementaire = @compl"); p.Add(new("@compl", nouveauCompl.Length > 0 ? nouveauCompl : DBNull.Value)); }
             if (nouveauStatut != v.Statut) { sets.Add("Statut = @statut"); p.Add(new("@statut", nouveauStatut)); }
@@ -372,8 +372,8 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         foreach (var v in autresAChanger)
         {
             await geste.EcrireAsync("UPDATE fac.Article SET Statut = @s WHERE CodeArticle = @c", ct, new SqlParameter("@s", statut), new SqlParameter("@c", v.Code));
-            await geste.EcrireAsync("UPDATE fac.Article SET CreeLe = @m, IdCompte = ISNULL(@agent, IdCompte) WHERE Id = @id", ct,
-                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", (object?)agent ?? DBNull.Value), new SqlParameter("@id", v.Id));
+            await geste.EcrireAsync("UPDATE fac.Article SET CreeLe = @m, IdCompte = @agent WHERE Id = @id", ct,
+                new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", agent), new SqlParameter("@id", v.Id));
         }
         if (autresAChanger.Count > 0) faits.Add($"{(statut == "S" ? "mis en sommeil" : "réactivés")} aussi : {string.Join(", ", autresAChanger.Select(v => v.Code))}");
         if (autresDeja.Count > 0) faits.Add($"déjà {(statut == "S" ? "en sommeil" : "actifs")} : {string.Join(", ", autresDeja)}");
@@ -579,16 +579,13 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         }
         if (groupe is null && erreurs.Count == 0)
             return IssueGeste.Refuser(IssueGeste.Champ(SecVersions, ChGroupe, "Aucun groupe de TVA des articles principaux (ARTICLE_GROUPE) : RIG v2 ne peut pas rattacher l'article à sa TVA. Créez-en un dans « Groupes d'articles » (type PR)."));
-        var agent = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
-        if (agent is null && erreurs.Count == 0 && await AuteurObligatoireAsync(geste, ct))
-            return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : l'article ne peut pas porter son auteur (IdCompte).");
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
 
         var valeurs = new Dictionary<string, object?>
         {
             ["CodeArticle"] = code, ["Libelle"] = libelle, ["PrixUnitaire"] = prix,
             ["TypeArticle"] = type, ["DateApplication"] = application, ["Statut"] = "A",
-            ["CreeLe"] = geste.Maintenant, ["IdCompte"] = agent, ["IdGroupeArticle"] = groupe,
+            ["CreeLe"] = geste.Maintenant, ["IdCompte"] = geste.Agent.Id, ["IdGroupeArticle"] = groupe,
             ["EstHuissier"] = false, ["EstRegroupeEnFacture"] = false,
         };
         if (reglages.LibelleCompl is { Length: > 0 } compl) valeurs["LibelleComplementaire"] = compl;
@@ -869,7 +866,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
 
     /// <summary>La version clonee (AppendCloneArticle :720-738) : toutes les colonnes de la voisine (Article.Copie), son code, la date
     /// d'application et de creation du jour, l'agent.</summary>
-    private static async Task<int> CloneAsync(GesteEnCours geste, int idVoisine, string code, int? agent, CancellationToken ct)
+    private static async Task<int> CloneAsync(GesteEnCours geste, int idVoisine, string code, int agent, CancellationToken ct)
     {
         var valeurs = new Dictionary<string, object?>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync("SELECT * FROM fac.Article WHERE Id = @id", ct, new SqlParameter("@id", idVoisine)))
@@ -881,7 +878,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         valeurs["CodeArticle"] = code;
         valeurs["DateApplication"] = geste.Maintenant.Date;
         valeurs["CreeLe"] = geste.Maintenant;
-        if (agent is not null) valeurs["IdCompte"] = agent;
+        valeurs["IdCompte"] = agent;
         return await geste.InsererAsync("fac.Article", "Id", valeurs, ct);
     }
 
@@ -954,9 +951,9 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     }
 
     /// <summary>L'agent et l'heure d'un article dont les liens changent (« if (hasModifiedLinks) », :411-415).</summary>
-    private static Task AuteurAsync(GesteEnCours geste, int id, int? agent, CancellationToken ct)
-        => geste.EcrireAsync("UPDATE fac.Article SET CreeLe = @m, IdCompte = ISNULL(@agent, IdCompte) WHERE Id = @id", ct,
-            new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", (object?)agent ?? DBNull.Value), new SqlParameter("@id", id));
+    private static Task AuteurAsync(GesteEnCours geste, int id, int agent, CancellationToken ct)
+        => geste.EcrireAsync("UPDATE fac.Article SET CreeLe = @m, IdCompte = @agent WHERE Id = @id", ct,
+            new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", agent), new SqlParameter("@id", id));
 
     /// <summary>Le premier titre dont la version <paramref name="id"/> est un composant ; null s'il n'y en a pas.</summary>
     private static async Task<string?> TitreDeAsync(GesteEnCours geste, int id, CancellationToken ct)
@@ -973,12 +970,6 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         await using var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Article WHERE CodeArticle = @code", ct, new SqlParameter("@code", code));
         await r.ReadAsync(ct);
         return r.GetInt32(0) > 0;
-    }
-
-    private static async Task<bool> AuteurObligatoireAsync(GesteEnCours geste, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT COLUMNPROPERTY(OBJECT_ID('fac.Article'), 'IdCompte', 'AllowsNull')", ct);
-        return await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetInt32(0) == 0;
     }
 
     // ================================================================================================================ LES PERIODES

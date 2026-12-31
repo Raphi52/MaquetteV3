@@ -21,7 +21,7 @@ valeur: Paramétrage › Relevé de factures = oui
 valeur: Informations › Bloc-notes = Note du banc
 resultat: fait
 contient: Client BCLI06 créé
-controle: SELECT CONCAT(Nom, '/', Prenom, '/', Groupe, '/', Statut, '/', Siren, '/', Email, '/', Telephone, '/', TelephonePortable, '/', ModePaiement, '/', CAST(SeuilCompte AS varchar(20)), '/', CAST(ReleveFacture AS int), '/', BlocNotes) FROM fac.ClientNomme WHERE Abrege = 'BCLI06' => DELTA BANC/Léa/GR/A/987654321/delta@exemple.test/0102030405/0607080910/VIR/1500.00/1/Note du banc
+controle: SELECT CONCAT(Nom, '/', Prenom, '/', Groupe, '/', Statut, '/', Siren, '/', Email, '/', Telephone, '/', TelephonePortable, '/', ModePaiement, '/', CAST(SeuilCompte AS varchar(20)), '/', CAST(ReleveFacture AS int), '/', BlocNotes) FROM fac.ClientNomme WHERE Abrege = 'BCLI06' => DELTA BANC/Léa/GR/A/987654321/delta@exemple.test/0102030405/0607080910/VIR/1500.0000/1/Note du banc
 controle: SELECT CAST(COUNT(*) AS varchar(5)) FROM fac.SoldeClient WHERE IdClient = (SELECT Id FROM fac.ClientNomme WHERE Abrege = 'BCLI06') => 1
 # Lot 54 : le premier solde est date du solde le plus recent de la table (Client.cs:586-596, CLIENT.cls:472-485), le 1er du mois si elle est vide.
 controle: SELECT CASE WHEN s.DateSolde = ISNULL((SELECT MAX(x.DateSolde) FROM fac.SoldeClient AS x WHERE x.IdClient <> s.IdClient), DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1)) THEN 'dernier solde' ELSE CONVERT(varchar(10), s.DateSolde, 120) END FROM fac.SoldeClient AS s WHERE s.IdClient = (SELECT Id FROM fac.ClientNomme WHERE Abrege = 'BCLI06') => dernier solde
@@ -42,7 +42,7 @@ valeur: N° de compte = 41100107
 valeur: Paramétrage › Provision = 1500.50
 resultat: fait
 contient: Client BCLI07 créé
-controle: SELECT CAST(SeuilCompte AS varchar(20)) + '/' + ModePaiement FROM fac.ClientNomme WHERE Abrege = 'BCLI07' => 1500.50/CH
+controle: SELECT CAST(SeuilCompte AS varchar(20)) + '/' + ModePaiement FROM fac.ClientNomme WHERE Abrege = 'BCLI07' => 1500.5000/CH
 ---
 # Jumeau accepte du refus « prénom de 61 caractères » : un prénom de 60 caractères (la borne exacte, Prenom varchar(60)) est écrit tel quel.
 geste: Ajouter

@@ -6,7 +6,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// UN TEXTE PLUS LONG QUE SA COLONNE (lot 11 du plan-30d57fd7, 30/12/2026) : SQL Server refuse l'écriture (erreur 2628) et l'écran répondait « erreur 500 ». Le champ saisi est retrouvé par le début de texte
-/// que SQL Server cite, et refusé en clair avec sa limite : rien n'est coupé, rien n'est écrit. Les limites sont celles de RIG v2 (la voie d'une adresse : ADRBS_NOM_VOIE, 70 caractères).
+/// que SQL Server cite, et refusé en clair avec sa limite : rien n'est coupé, rien n'est écrit. Les limites sont celles des colonnes de la base (la voie d'une adresse : rcs.Adresse.NomVoie, 255 caractères).
 /// Un texte que l'agent n'a pas saisi reste une erreur du programme : null, l'exception remonte au journal.
 /// </summary>
 internal static partial class TexteTropLong

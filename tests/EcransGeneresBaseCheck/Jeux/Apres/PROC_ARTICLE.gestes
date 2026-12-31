@@ -113,7 +113,7 @@ Recherche banc | Article L6TI05 · Titre composé · 22,00 € HT · depuis le 0
 controle: SELECT CAST(PrixUnitaire AS decimal(9, 2)) FROM fac.Article WHERE Id = 2300102 => 2.60
 controle: SELECT Libelle + ' / ' + CAST(CAST(PrixUnitaire AS decimal(9, 2)) AS varchar(12)) FROM fac.Article WHERE Id = 2300101 => Copie banc 2024 / 1.50
 controle: SELECT CASE WHEN CreeLe > DATEADD(DAY, -1, SYSDATETIME()) THEN 'reecrite' ELSE 'ancienne' END FROM fac.Article WHERE Id = 2300102 => reecrite
-controle: SELECT CASE WHEN IdCompte = (SELECT IdV2 FROM soc.Compte WHERE CompteWindows = 'banc.ecrans') THEN 'agent' ELSE 'autre' END FROM fac.Article WHERE Id = 2300102 => agent
+controle: SELECT CASE WHEN IdCompte = (SELECT Id FROM soc.Compte WHERE CompteWindows = 'banc.ecrans') THEN 'agent' ELSE 'autre' END FROM fac.Article WHERE Id = 2300102 => agent
 ---
 # Refus : sans type (le formulaire de RIG v2 ne s'ouvre qu'apres le choix du type). Jumeau accepte : bloc 13.
 geste: Ajouter
@@ -392,7 +392,7 @@ valeur: Charges liées = L15DE09
 resultat: fait
 message: Article 26-L15V enregistré : Version banc 2026, 3,30 € HT, charges liées : L15DE09.
 controle: SELECT STRING_AGG(CONCAT(CodeArticle, ':', Libelle, ':', LibelleComplementaire, ':', IdCategorieArticle, ':', Service), ' / ') WITHIN GROUP (ORDER BY Id) FROM fac.Article WHERE Id IN (2315101, 2315102) => 24-L15V:Version banc 2026:Complément banc:2315902:JUDICIAIRE / 26-L15V:Version banc 2026:Complément banc:2315902:JUDICIAIRE
-controle: SELECT CONCAT(CONVERT(varchar(10), DateApplication, 23), '/', NombreTauxBase, '/', Nomenclature, '/', CAST(PrixUnitaire AS decimal(9, 2))) FROM fac.Article WHERE Id = 2315102 => 2026-04-01/2.5/N15/3.30
+controle: SELECT CONCAT(CONVERT(varchar(10), DateApplication, 23), '/', NombreTauxBase, '/', Nomenclature, '/', CAST(PrixUnitaire AS decimal(9, 2))) FROM fac.Article WHERE Id = 2315102 => 2026-04-01/2.5000/N15/3.30
 controle: SELECT CONCAT(CONVERT(varchar(10), DateApplication, 23), '/', ISNULL(Nomenclature, 'sans'), '/', CAST(PrixUnitaire AS decimal(9, 2))) FROM fac.Article WHERE Id = 2315101 => 2024-05-01/sans/3.00
 controle: SELECT COUNT(*) FROM fac.ArticleVentilation WHERE IdArticle = 2315102 => 0
 controle: SELECT STRING_AGG(CONCAT(c.IdArticle, ':', f.CodeArticle), ' ') WITHIN GROUP (ORDER BY c.IdArticle) FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris WHERE c.IdArticle IN (2315101, 2315102) => 2315101:L15DE09 2315102:L15DE09

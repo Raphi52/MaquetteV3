@@ -10,4 +10,5 @@ Carte banc | code L15CB · type CB · banque à associer | Actifs | EnCours | []
 critere: Type = VI
 lignes:
 Virement banc | code L15VI · type VI · banque L15LCL · inactif | Inactifs | Validee | []
+Virement suivi (banc 22) | code L22SVI · type VI · banque L22SUIB · inactif | Inactifs | Validee | []
 Virement LCL | code VI · type VI · banque à associer · inactif | Inactifs | EnCours | []

@@ -130,7 +130,8 @@ async Task Executer(string connexion, string sql, params (string Nom, object? Va
 {
     await using var cn = new SqlConnection(connexion);
     await cn.OpenAsync();
-    await using var cmd = new SqlCommand(sql, cn);
+    // Un jeu se compile en entier avant sa premiere ligne : 30 secondes ne suffisent pas toujours quand d'autres bancs jouent sur le meme serveur (PROC_MB1.sql).
+    await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 180 };
     foreach (var (nom, valeur) in p) cmd.Parameters.AddWithValue(nom, valeur ?? DBNull.Value);
     await cmd.ExecuteNonQueryAsync();
 }
@@ -2126,9 +2127,9 @@ File.Delete(supportVidiged);
         const string LignesSelarl = """
             SELECT ISNULL(STRING_AGG(CONCAT(CodeJournal, '|', CodeExercice, '|', NumeroPiece, '|', NumeroCompte, '|',
                        CAST(Debit AS decimal(12, 2)), '|', CAST(Credit AS decimal(12, 2)), '|', CAST(EstModifiable AS int), '|', Reference, '|',
-                       CONVERT(char(10), DateComptable, 23), '|', (SELECT IdV2 FROM soc.Compte WHERE Id = IdCompte), '|', IIF(PointeLe IS NULL, 'non pointee', 'pointee')), ' / ')
+                       CONVERT(char(10), DateComptable, 23), '|', c.IdV2, '|', IIF(PointeLe IS NULL, 'non pointee', 'pointee')), ' / ')
                        WITHIN GROUP (ORDER BY NumeroCompte), '')
-            FROM fac.LigneEcriture WHERE Libelle = 'Transfert auto. (SELARL)'
+            FROM fac.LigneEcriture AS l LEFT JOIN soc.Compte AS c ON c.Id = l.IdCompte WHERE l.Libelle = 'Transfert auto. (SELARL)'
             """;
         const string LignesFactures = """
             SELECT ISNULL(STRING_AGG(CONCAT(CodeJournal, '|', NumeroPiece, '|', NumeroCompte, '|', CAST(Debit AS decimal(12, 2)), '|',

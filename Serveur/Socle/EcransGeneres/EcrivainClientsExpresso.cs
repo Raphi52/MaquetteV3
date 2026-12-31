@@ -601,12 +601,16 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     private static object Nul(string s) => s.Length == 0 ? DBNull.Value : s;
 
     /// <summary>Le client (CLIENT.MiseAJour) : ses champs, groupe DS et relevé pour un client spécial, date et auteur de la modification.</summary>
-    private static Task EcrireClientAsync(GesteEnCours geste, int id, Fiche f, CancellationToken ct)
-        => ClientsFac.ChangerAsync(geste, id, new Dictionary<string, object?>
+    private static async Task EcrireClientAsync(GesteEnCours geste, int id, Fiche f, CancellationToken ct)
+    {
+        // « DS » (client divers special) n'est pas dans la liste des groupes de RIG v2, qui l'ecrivait quand meme : il y entre avec le premier client qui le porte.
+        if (f.Special) await geste.EcrireAsync("INSERT INTO fac.GroupeClient (Code, Libelle) SELECT N'DS', N'Clients divers spéciaux' WHERE NOT EXISTS (SELECT 1 FROM fac.GroupeClient WHERE Code = N'DS')", ct);
+        await ClientsFac.ChangerAsync(geste, id, new Dictionary<string, object?>
         {
             ["Civilite"] = f.Civilite, ["Nom"] = f.Nom, ["Prenom"] = f.Prenom, ["Siren"] = f.Siren, ["DateNaissance"] = f.Naissance, ["Email"] = f.Mail.Length == 0 ? null : f.Mail,
             ["Statut"] = f.Statut, ["Groupe"] = f.Special ? "DS" : null, ["ReleveFacture"] = f.Special, ["DateDerniereModification"] = geste.Maintenant, ["IdCompteRattachement"] = geste.Agent.Id,
         }, ct);
+    }
 
     /// <summary>L'adresse (OpenAdresse :3238-3263 puis :1944-1965) : une adresse neuve, sur le lien du client (le premier, sinon un neuf).</summary>
     private static async Task EcrireAdresseAsync(GesteEnCours geste, int idClient, int? idAdresseClient, Fiche f, CancellationToken ct)

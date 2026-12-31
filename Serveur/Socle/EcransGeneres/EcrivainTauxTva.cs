@@ -225,13 +225,6 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
             FormeLigne.DateDe(r, "DateApplication"), FormeLigne.Texte(r, "NumeroCompteTva"), FormeLigne.Texte(r, "NumeroCompteEmolument"));
     }
 
-    /// <summary>L'utilisateur RIG v2 de l'agent (soc.Compte.IdV2) : l'auteur d'un compte cree (CCPTE_ID_UTILISATEUR = g_IdUtlst).</summary>
-    private static async Task<int?> AgentV2Async(GesteEnCours geste, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct, new SqlParameter("@c", geste.Agent.CompteWindows));
-        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
-    }
-
     private static string EnPourcent(double taux) => $"{taux.ToString("0.00", Francais)} %";
 
     private static string Ou(string compte) => compte.Length > 0 ? compte : "aucun";

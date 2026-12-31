@@ -20,7 +20,7 @@ valeur: Taux de base › Mettre à jour les nombres de taux de base des articles
 resultat: fait
 contient: Mise à jour des nombres de taux de base effectuée : 
 contient:  lignes d'articles ont été mises à jour.
-controle: SELECT CONCAT(NombreTauxBase, '/', NombreTauxBaseFrais) FROM fac.Article WHERE Id = 2315102 => 3.5/1
+controle: SELECT CONCAT(NombreTauxBase, '/', NombreTauxBaseFrais) FROM fac.Article WHERE Id = 2315102 => 3.5000/1.0000
 controle: SELECT CONCAT(ISNULL(CAST(NombreTauxBase AS varchar(20)), 'sans'), '/', TypeArticle) FROM fac.Article WHERE Id = 2315120 => sans/TI
 ---
 # La case « Utiliser le taux de base » decochee de nouveau : l'etat du bloc 2, que les jeux suivants retrouvent.

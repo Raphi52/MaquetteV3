@@ -122,17 +122,6 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
         var fin = PremierDuMois(finSaisie).AddMonths(1).AddDays(-1);
         if (debut > fin) return IssueGeste.Refuser(DatesInversees, [new ChampEnErreur(DateDebut, DatesInversees)]);
 
-        // L'identifiant RIG v2 de l'agent : un solde valide porte son utilisateur. Lu AVANT toute écriture, et seulement pour « Valider les soldes » (0 sinon, jamais lu).
-        // fix-ok: cause MESUREE au build (fichier touché puis compiler.ps1 : 2 x CS8629, lignes 161 et 195) : le contrôle « agent is null » était lié au seul
-        // drapeau valider, que le compilateur ne relie pas à la lecture agent.Value ; l'identifiant est désormais lu une fois, dans ce bloc.
-        var agentV2 = 0;
-        if (valider)
-        {
-            if (await AgentV2Async(geste, ct) is not { } idV2)
-                return IssueGeste.Refuser("Votre compte n'a pas d'identifiant RIG v2 (soc.Compte.IdV2) : un solde validé porte son utilisateur. Rien n'est enregistré.");
-            agentV2 = idV2;
-        }
-
         // 4. Les options du releve (OPE_EDITION.cs, « Options du relevé »).
         var envoi = Vrai(geste, EnvoiMail);
         var inclure = Vrai(geste, InclureCrediteurs);
@@ -167,7 +156,7 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
             {
                 var soldes = await CompletionAsync(geste, client, ct);
                 if (soldes.Count == 0) continue;
-                await InsererSoldesAsync(geste, client.Id, soldes, agentV2, ct);
+                await InsererSoldesAsync(geste, client.Id, soldes, ct);
                 completes += soldes.Count;
                 traces.Add(Trace(client, soldes, "completion des soldes anterieurs"));
             }
@@ -201,7 +190,7 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
                     if (client.Depart is not { } depart) { enErreur.Add(client.Abrege); continue; }
                     if (depart.AddMonths(1) > limite) continue;
                     var soldes = await ValidationAsync(geste, client, depart, limite, ct);
-                    await InsererSoldesAsync(geste, client.Id, soldes, agentV2, ct);
+                    await InsererSoldesAsync(geste, client.Id, soldes, ct);
                     valides += soldes.Count;
                     comptes++;
                     traces.Add(Trace(client, soldes, "validation de la periode"));
@@ -295,12 +284,6 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
     private static TraceGeste Trace(Compte client, List<(DateTime Date, decimal Montant)> soldes, string quoi)
         => new("client", $"le compte {client.Abrege}", client.Id.ToString(CultureInfo.InvariantCulture), "a valide",
             null, new { Quoi = quoi, Soldes = soldes.Select(s => new { Date = s.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), s.Montant }) });
-
-    private static async Task<int?> AgentV2Async(GesteEnCours geste, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE Id = @agent", ct, new SqlParameter("@agent", geste.Agent.Id));
-        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
-    }
 
     /// <summary>Un compte : son dernier solde a ce jour (GetClientSolde, ClientSolde.cs:31-40), son plus ancien (GetClientSoldeInitial,
     /// :42-50), sa premiere ecriture (facture ou ventilation), sa date de depart de validation (_GetActualStartingDate), son nom et son
@@ -514,13 +497,13 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
     }
 
     /// <summary>Les soldes d'un compte (ClientSolde.CreateClientSolde, ClientSolde.cs:20-29), par paquets.</summary>
-    private static async Task InsererSoldesAsync(GesteEnCours geste, int client, List<(DateTime Date, decimal Montant)> soldes, int agent, CancellationToken ct)
+    private static async Task InsererSoldesAsync(GesteEnCours geste, int client, List<(DateTime Date, decimal Montant)> soldes, CancellationToken ct)
     {
         if (soldes.Count == 0) return;
         foreach (var paquet in soldes.Chunk(400))
         {
             var valeurs = new List<string>();
-            var parametres = new List<SqlParameter> { new("@client", client), new("@agent", agent) };
+            var parametres = new List<SqlParameter> { new("@client", client), new("@agent", geste.Agent.Id) };
             for (var k = 0; k < paquet.Length; k++)
             {
                 valeurs.Add($"(@d{k}, @m{k}, @client, @agent)");

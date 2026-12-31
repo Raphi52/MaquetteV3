@@ -23,14 +23,14 @@ INSERT INTO jeu.AvocatNommeV2 (MNDTR_ID_MNDTR, MNDTR_CIVILITE, MNDTR_NOM, MNDTR_
     MNDTR_TELEPHONE, MNDTR_FAX, MNDTR_ADRESSE_MAIL, MNDTR_ID_CLIEN, MNDTR_QUALIF_PROFESSION, MNDTR_TEXTE, MNDTR_ACTIF) VALUES
     -- avocat complet : toutes les marches, Validee [0,1,2,3,4], « Personne physique », « Me » devant le nom
     (1500101, ''ME'', ''ARDOISE Irène'', ''ARD15'', ''900500001'', ''150001'', 1500901, NULL, NULL, ''ardoise@exemple.test'',
-     1500911, ''AV'', NULL, 1),
+     1316601, ''AV'', NULL, 1),
     -- civilite et designation seules : Validee [0], non repertoriee
     (1500102, ''MME'', ''CHANTELLE Olga'', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1),
     -- SANS civilite, un telephone : identite incomplete, une marche : EnCours [1] -- jumeau 1500102 (civilite, Validee)
     (1500103, '''', ''DORVAL Théo'', NULL, NULL, NULL, NULL, ''0476000000'', NULL, NULL, NULL, NULL, NULL, 1),
     -- sans civilite, client -1 (« aucun client » de la V2) : aucune marche, AFaire [] -- jumeau 1500103 (une marche) et
-    -- 1500101 (client 1500911, marche 3 franchie)
-    (1500104, '''', ''EPSILON Marc'', NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, NULL, NULL, 1),
+    -- 1500101 (client 1316601, marche 3 franchie)
+    (1500104, '''', ''EPSILON Marc'', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1),
     -- civilite PM : « Personne morale », le nom sans « PM » ; abrege : Validee [0,2] -- jumeau 1500101 (ME, physique)
     (1500105, ''PM'', ''KAPPA AVOCATS SELARL'', ''KAPPA15'', ''900500002'', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1),
     -- civilite ND : « Personne physique », le nom seul, « civilite non determinee » ; infos complementaires : Validee [0,4]

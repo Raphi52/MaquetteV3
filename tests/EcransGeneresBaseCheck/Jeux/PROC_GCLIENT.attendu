@@ -102,4 +102,7 @@ LISTE WEB | compte 41140005 · abrégé L40WEB · Web · actif | Standard | Vali
 COMPTE PROVISION A | compte 41145001 · abrégé L45CPA · En compte · actif | Standard | Validee | []
 COMPTE PROVISION B | compte 41145002 · abrégé L45CPB · En compte · bloqué | Standard | EnCours | []
 COMPTE PROVISION S | compte 41145003 · abrégé L45CPS · En compte · en sommeil | Standard | EnCours | []
+CLI ALPHA | compte 411L6ALPHA · abrégé L6ALPHA · En compte | Standard | EnCours | []
+CLI DELTA | compte 411L6DELTA · abrégé L6DELTA · En compte | Standard | EnCours | []
+CLI GAMMA | compte 411L6GAMMA · abrégé L6GAMMA · En compte | Standard | EnCours | []
 CLIENT EN COMPTE MPC | compte 1316602 · abrégé MPCCPT · En compte | Standard | EnCours | []

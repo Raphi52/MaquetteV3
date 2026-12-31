@@ -745,7 +745,7 @@ valeur: Entreprise › Annonce BODACC = Dispensée — associé unique dirigeant
 valeur: Entreprise › Nom commercial = Le Seul
 valeur: Entreprise › Économie sociale et solidaire = true
 valeur: Activité › Activité ambulante = true
-valeur: Dirigeants › Dirigeants personnes morales = [{"Fonction": "DG", "Dénomination": "VOIE DU BANC", "Forme juridique": "AS", "Siège — voie": "Zone d'Activité économique DU TERRAILLET 54 RUE DES TENETTES, IMMEUBLE A", "Siège — code postal": "38000", "Siège — commune": "Grenoble", "Rang": "1"}]
+valeur: Dirigeants › Dirigeants personnes morales = [{"Fonction": "DG", "Dénomination": "VOIE DU BANC", "Forme juridique": "AS", "Siège — voie": "Zone d'Activité économique DU TERRAILLET 54 RUE DES TENETTES, IMMEUBLE A, BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC", "Siège — code postal": "38000", "Siège — commune": "Grenoble", "Rang": "1"}]
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Actes déposés › Type de statuts = T — statuts types
 valeur: Siège et établissement › Établissement principal à une autre adresse = true
@@ -754,5 +754,5 @@ valeur: Siège et établissement › Établissement principal — code postal = 
 valeur: Siège et établissement › Établissement principal — commune = Grenoble
 valeur: Siège et établissement › Établissement principal — NIC = 00029
 resultat: refuse
-message: « Zone d'Activité économique DU TERRAILLET 54 RUE DES TENETTES, IMMEUBLE A » est trop long : 72 caractères, 70 au plus.
-erreur: Dirigeants › Dirigeants personnes morales = « Zone d'Activité économique DU TERRAILLET 54 RUE DES TENETTES, IMMEUBLE A » est trop long : 72 caractères, 70 au plus.
+message: « Zone d'Activité économique DU TERRAILLET 54 RUE DES TENETTES, IMMEUBLE A, BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC » est trop long : 260 caractères, 255 au plus.
+erreur: Dirigeants › Dirigeants personnes morales = « Zone d'Activité économique DU TERRAILLET 54 RUE DES TENETTES, IMMEUBLE A, BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC BATIMENT DU BANC » est trop long : 260 caractères, 255 au plus.

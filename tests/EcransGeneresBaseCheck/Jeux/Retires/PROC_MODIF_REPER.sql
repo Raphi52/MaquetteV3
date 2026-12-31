@@ -5,7 +5,7 @@
 -- La partie liee au repertorie 1315001 est posee par PROC_PARTIES.sql (1312102, joue apres ce jeu, avant les gestes).
 -- Le client, le mandataire postulant et l'adresse des gestes sont ceux d'autres jeux, joues avant les gestes : le client
 -- 1316601 MPCDIV (PROC_MPC.sql), le mandataire 1500101 ARD15 (PROC_MANDATAIRE.sql), l'adresse 1312501 (PROC_PARTIES.sql) --
--- une ligne ajoutee ici a rec.Client ou jeu.AvocatNommeV2 entrerait dans les ecrans qui les listent.
+-- une ligne ajoutee ici a fac.Client ou jeu.AvocatNommeV2 entrerait dans les ecrans qui les listent.
 -- Les dix autres zones de la fiche V2 (OPE_EDITION_MODIF_REPER.cs:401-412), aux types de RIG_DEV.
 -- Leurs listes (Outils.makeSqlStandard : _VALEUR, _UTILISABLE_SAISIE). FORME_JURIDIQUE_UTI et NATIONALITE sont posees par
 -- PROC_BE.sql (joue avant, ordre des noms) ; creees ici si absentes.
@@ -38,9 +38,9 @@ INSERT INTO ref.Nationalite (Code, EstActif)
 EXEC sp_executesql N'
 INSERT INTO jeu.PartieHabituelleV2 (PRTRP_ID_PRTRP, PRTRP_ABREGE, PRTRP_CIVILITE, PRTRP_DESIGNATION, PRTRP_ADRESSE_MAIL, PRTRP_ACTIF, PRTRP_ID_CLIEN,
     PRTRP_ID_MNDTR_POS, PRTRP_MODE_PRESENTATION, PRTRP_TEXTE_ASSISTANCE, PRTRP_ID_ADRBS, PRTRP_EDITION_JUGEMENT) VALUES
-    (1315001, ''REP-ALPHA'', ''Me'', ''Cabinet Alpha'', ''alpha@banc.fr'', 1, 99, NULL, ''RA'', N''assiste par X'', NULL, ''D''),
+    (1315001, ''REP-ALPHA'', ''Me'', ''Cabinet Alpha'', ''alpha@banc.fr'', 1, 1316601, NULL, ''RA'', N''assiste par X'', NULL, ''D''),
     (1315002, ''REP-BETA'', ''M.'', ''Beta Conseil'', NULL, 0, NULL, NULL, NULL, NULL, NULL, ''D''),
-    (1315003, ''REP-GAMMA'', ''Mme'', ''Gamma'', NULL, 1, 77, NULL, NULL, N''assistee par Y'', NULL, ''D''),
+    (1315003, ''REP-GAMMA'', ''Mme'', ''Gamma'', NULL, 1, 1316601, NULL, NULL, N''assistee par Y'', NULL, ''D''),
     (1315004, ''REP-DELTA'', ''M.'', ''Delta Assiste'', NULL, 1, 1316601, NULL, ''EA'', N''assiste par Z'', 1312501, ''D'');
 INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_ABREGE_DEMANDEUR)
     VALUES (''RP13'', ''Code du repertorie du banc lot 3'', NULL, ''07'', ''REP-ALPHA'');';

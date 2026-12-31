@@ -79,11 +79,10 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
 
-        var agent = await AgentV2Async(geste, ct);
         var id = await geste.InsererAsync("fac.Article", "Id", new Dictionary<string, object?>
         {
             ["CodeArticle"] = code, ["Libelle"] = libelle, ["PrixUnitaire"] = prix!.Value,
-            ["CreeLe"] = geste.Maintenant, ["IdGroupeArticle"] = groupe!.Id, ["DateApplication"] = application, ["IdCompte"] = agent,
+            ["CreeLe"] = geste.Maintenant, ["IdGroupeArticle"] = groupe!.Id, ["DateApplication"] = application, ["IdCompte"] = geste.Agent.Id,
             ["TypeArticle"] = groupe.Type, ["Statut"] = "A", ["EstHuissier"] = false, ["EstRegroupeEnFacture"] = false,
         }, ct);
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
@@ -107,11 +106,10 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         {
             if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
             var nouveau = c.Statut == "A" ? "S" : "A";
-            var agentStatut = await AgentV2Async(geste, ct);
             await geste.EcrireAsync("UPDATE fac.Article SET Statut = @statut WHERE CodeArticle = @code", ct,
                 new SqlParameter("@statut", nouveau), new SqlParameter("@code", c.Code));
-            await geste.EcrireAsync("UPDATE fac.Article SET CreeLe = @maintenant, IdCompte = ISNULL(@agent, IdCompte) WHERE Id = @id", ct,
-                new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@agent", (object?)agentStatut ?? DBNull.Value), new SqlParameter("@id", c.Id));
+            await geste.EcrireAsync("UPDATE fac.Article SET CreeLe = @maintenant, IdCompte = @agent WHERE Id = @id", ct,
+                new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@agent", geste.Agent.Id), new SqlParameter("@id", c.Id));
             var autres = geste.Demande.Valeurs.Keys.Any(k => k is not (ColActive or ColCode));
             var traceStatut = new TraceGeste("reglage", $"la charge {c.Code}", idTexte, "a modifie", new { Statut = c.Statut }, new { Statut = nouveau });
             return IssueGeste.Ecrit($"Charge {c.Code} {(nouveau == "S" ? "mise en sommeil" : "réactivée")} (toutes ses versions)."
@@ -143,11 +141,10 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
 
-        var agent = await AgentV2Async(geste, ct);
         var id = await geste.InsererAsync("fac.Article", "Id", new Dictionary<string, object?>
         {
             ["CodeArticle"] = c.Code, ["Libelle"] = libelle, ["PrixUnitaire"] = prix!.Value,
-            ["CreeLe"] = geste.Maintenant, ["IdGroupeArticle"] = groupe?.Id, ["DateApplication"] = application, ["IdCompte"] = agent,
+            ["CreeLe"] = geste.Maintenant, ["IdGroupeArticle"] = groupe?.Id, ["DateApplication"] = application, ["IdCompte"] = geste.Agent.Id,
             ["TypeArticle"] = groupe?.Type ?? c.Type, ["Statut"] = "A", ["EstHuissier"] = false, ["EstRegroupeEnFacture"] = false,
         }, ct);
         // m_RepercuterChargeModif : chaque pere de l'ancienne version porte aussi la nouvelle.
@@ -215,12 +212,5 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         if (!await r.ReadAsync(ct)) return null;
         return new Charge(r.GetInt32(0), FormeLigne.Texte(r, "CodeArticle"), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "TypeArticle"),
             r.GetDecimal(4), r.GetDateTime(5), FormeLigne.Texte(r, "Statut"), r.IsDBNull(7) ? null : r.GetInt32(7), FormeLigne.Texte(r, "LibelleGroupe"));
-    }
-
-    /// <summary>L'utilisateur RIG v2 de l'agent (soc.Compte.IdV2) : ARTCL_ID_UTLST = g_IdUtlst.</summary>
-    private static async Task<int?> AgentV2Async(GesteEnCours geste, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct, new SqlParameter("@c", geste.Agent.CompteWindows));
-        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
     }
 }
