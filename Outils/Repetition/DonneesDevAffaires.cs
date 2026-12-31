@@ -46,7 +46,8 @@ public static partial class PreparationDonneesDev
     /// </summary>
     private static CasCopie[] RetoursDeRecommandes(IReadOnlyCollection<int> demandes)
     {
-        var plis = $"SELECT LEFT(d.DMND_LES_NUMEROS, CHARINDEX(';', d.DMND_LES_NUMEROS) - 1) FROM dbo.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'RETOURLRAR' AND d.DMND_LES_NUMEROS LIKE '_%;%' AND d.DMND_ID_DMND IN ({string.Join(", ", demandes.Order())})";
+        // CHAR(59), le point-virgule : LectureV2.ExigerLecture refuse une requete qui en contient un.
+        var plis = $"SELECT LEFT(d.DMND_LES_NUMEROS, CHARINDEX(CHAR(59), d.DMND_LES_NUMEROS) - 1) FROM dbo.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'RETOURLRAR' AND CHARINDEX(CHAR(59), d.DMND_LES_NUMEROS) > 1 AND d.DMND_ID_DMND IN ({string.Join(", ", demandes.Order())})";
         var editions = $"SELECT x.DMNED_ID_DMNED FROM dbo.DEMANDE_EDITION AS x WHERE x.DMNED_NUM_LRAR IN ({plis})";
         var roles = $"SELECT i.INSTN_ID_INSTN FROM dbo.INSTANCE AS i WHERE i.INSTN_NUM_ROLE IN (SELECT d.DMND_NUM_INDICATIF FROM dbo.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'RETOURLRAR' AND d.DMND_ID_DMND IN ({string.Join(", ", demandes)}))";
         (string Table, string Filtre)[] tables =

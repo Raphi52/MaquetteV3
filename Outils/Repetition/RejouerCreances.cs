@@ -47,8 +47,8 @@ internal static partial class RejouerFormalite
         var ids = transitoires.Select(x => T(x, "CRTRA_ID_CRTRA")).ToArray();
 
         // L'AVANT. Une creance dont la contestation a cree l'instance l'avait encore a creer.
-        await ExecuterSqlAsync(v3, $"UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = NULL, CRTRA_NATURE_ERREUR = NULL WHERE CRTRA_ID_CRTRA IN ({string.Join(",", ids)}); UPDATE pcol.Instance SET IdCreanceTransitoire = NULL WHERE IdCreanceTransitoire IN ({string.Join(",", ids)})");
-        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d, (SELECT ISNULL(MAX(CRNPC_ID_CRNPC), 0) FROM v2.CREANCE_PC) AS c, (SELECT ISNULL(MAX(Id), 0) FROM pcol.Instance) AS i")).Single();
+        await ExecuterSqlAsync(v3, $"UPDATE pcol.CreanceRecue SET IntegreeLe = NULL, NatureErreur = NULL WHERE Id IN ({string.Join(",", ids)}); UPDATE pcol.Instance SET IdCreanceTransitoire = NULL WHERE IdCreanceTransitoire IN ({string.Join(",", ids)})");
+        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d, (SELECT ISNULL(MAX(Id), 0) FROM pcol.Creance) AS c, (SELECT ISNULL(MAX(Id), 0) FROM pcol.Instance) AS i")).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(20) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
@@ -56,10 +56,12 @@ internal static partial class RejouerFormalite
         sortie.WriteLine($"INTCREA {idDemande} ({(lot ? contestation ? "lot de contestations" : "lot d'admissions" : contestee ? "contestation" : "admission")}, validee le {jour:dd/MM/yyyy}, {ids.Length} creance(s))");
         // L'agent saisit la date de l'acte quand une creance du lot ne l'a pas ; saisie, elle vaut pour le lot (RIG v2 : _ReplaceDateActe). Un lot ou les deux se melent se date creance par creance.
         var saisies = new Dictionary<string, string>();
+        // Le controle de la civilite « ND » date de 2026.6.6 (#1652) : l'agent d'alors integrait sans qu'on le lui demande.
+        if (contestee && transitoires.Any(x => T(x, "CRTRA_CIVILITE_CR") == "ND" || T(x, "CRTRA_CIVILITE_MAND") == "ND")) saisies["Intégrer malgré une civilité ND"] = "oui";
         var sansDate = transitoires.Where(x => x["CRTRA_DATE_ACTE"] is null or DBNull).Select(x => T(x, "CRTRA_ID_CRTRA")).ToArray();
         if (contestee && sansDate.Length == ids.Length) saisies["Date de l'acte introductif (pour les contestations)"] = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         else if (contestee && sansDate.Length > 0)
-            await ExecuterSqlAsync(v3, $"UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_ACTE = CONVERT(date, GETDATE()) WHERE CRTRA_ID_CRTRA IN ({string.Join(",", sansDate)})");
+            await ExecuterSqlAsync(v3, $"UPDATE pcol.CreanceRecue SET DateActe = CONVERT(date, GETDATE()) WHERE Id IN ({string.Join(",", sansDate)})");
         // Ce que l'agent a laisse coche dans le tableau des editions, relu sur les demandes du lot : le debiteur, son dirigeant, ou aucun courrier.
         if (contestee && duLot is not null)
         {
@@ -102,7 +104,8 @@ internal static partial class RejouerFormalite
                 SELECT TOP (1) c.*, x.* FROM dbo.CREANCE_TRANSITOIRE AS t JOIN dbo.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_NUM_PC = t.CRTRA_NUM_PC JOIN dbo.CREANCE_PC AS c ON c.CRNPC_ID_PRCLL = p.PRCLL_ID_PRCLL
                 JOIN dbo.CREANCIER_PC AS x ON x.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE t.CRTRA_ID_CRTRA = @t AND LTRIM(RTRIM(x.CREPC_NOM)) = LTRIM(RTRIM(t.CRTRA_NOM_CR)) AND {Montants("c.CRNPC_")} ORDER BY c.CRNPC_ID_CRNPC
                 """, ("@t", ids[0]))).SingleOrDefault();
-            var apres = (await LireAsync(v3, "SELECT TOP (1) c.*, x.* FROM v2.CREANCE_PC AS c JOIN v2.CREANCIER_PC AS x ON x.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE c.CRNPC_ID_CRNPC > @c ORDER BY c.CRNPC_ID_CRNPC", ("@c", borne["c"]))).SingleOrDefault();
+            var apres = (await LireAsync(v3, "SELECT TOP (1) CREANCE_PC.*, n.IdMandataire AS CREPC_ID_MNDTR, n.IdAdresse AS CREPC_ID_ADRBS, n.Civilite AS CREPC_CIVILITE, n.Denomination AS CREPC_NOM, n.Siren AS CREPC_SIREN, n.ReferencesCreancier AS CREPC_REFERENCES, " +
+                "n.ReferencesMandataire AS CREPC_REFERENCES_MAND, n.ModePresentation AS CREPC_MODE_PRESENTATION FROM {CREANCE_PC} JOIN pcol.CreanceNommee AS n ON n.Id = CRNPC_ID_CRNPC WHERE CRNPC_ID_CRNPC > @c ORDER BY CRNPC_ID_CRNPC", ("@c", borne["c"]))).SingleOrDefault();
             if (avant is null) sortie.WriteLine("  CREANCE_PC : la creance de RIG v2 a change depuis (montants ou creancier) : non comparee");
             else if (apres is null) { ecarts++; sortie.WriteLine("  ECART CREANCE_PC : 1 ligne(s) en V2, 0 en V3"); }
             else
@@ -110,7 +113,7 @@ internal static partial class RejouerFormalite
                 foreach (var r in rangs) avant.Remove(r);
                 ecarts += await ComparerLignesAsync(v2, v3, jour, "CREANCE_PC", [avant], [apres], sortie);
             }
-            var apresT = (await LireAsync(v3, "SELECT * FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = @t", ("@t", ids[0]))).Single();
+            var apresT = (await LireAsync(v3, "SELECT * FROM {CREANCE_TRANSITOIRE} WHERE CRTRA_ID_CRTRA = @t", ("@t", ids[0]))).Single();
             ecarts += await ComparerLignesAsync(v2, v3, jour, "CREANCE_TRANSITOIRE", [t], [apresT], sortie);
         }
         else if (contestee && !lot)

@@ -58,6 +58,8 @@ internal static class Rejeux
         new("rejouer-impression", "impression depuis la visionneuse du dossier, VGED (jeu : la demande et une demande de son dossier, demandes-a-soi) ; lecture seule", (id, t) => R.ImpressionAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-gestes-rares", "XLIENPC, XLIENPR, CSDA, XXEXE, XAFFPR (jeu : demandes-a-soi --judiciaires)", (id, t) => R.GesteRareAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-creances", "integration des creances recues, INTCREA (jeu : demandes-a-soi --judiciaires)", (id, t) => R.CreanceAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-retour-lrar", "retours de recommandes demat des surveillances, RETOURLRAR (jeu : demandes-a-soi --judiciaires)", (id, t) => R.RetourLrarAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-facture", "refacturation, ou facture d'une affaire neuve, FACT (jeu : demandes-a-soi --judiciaires)", (id, t) => R.FactureAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-affaire", "modification d'une affaire, MJUD (jeu : demandes-a-soi --judiciaires)", (id, t) => R.AffaireAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-procedure", "modification d'une procedure collective, MPC (jeu : demandes-a-soi --judiciaires)", (id, t) => R.ProcedureCollectiveAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
     ];
