@@ -451,7 +451,7 @@ internal static class GestesGestionCommerciale
 
     /// <summary>L'affaire et le client que RIG v2 donne à l'ajout d'un encaissement depuis un nœud (MnuAjoutEncmt_Click FGG:2887-3020) ; client null :
     /// le client d'attente.</summary>
-    private static async Task<(int? Affaire, int? Client, string? Refus)> AffaireClientAsync(GesteEnCours geste, Noeud type, string cle, CancellationToken ct)
+    internal static async Task<(int? Affaire, int? Client, string? Refus)> AffaireClientAsync(GesteEnCours geste, Noeud type, string cle, CancellationToken ct)
     {
         async Task<int?> Entier(string sql, object valeur)
         {
@@ -1345,7 +1345,8 @@ internal static class GestesGestionCommerciale
         if (Valeur(geste, ParamArticles).Length == 0)
             return IssueGeste.Refuser("Saisissez les articles de la nouvelle facture.", [new ChampEnErreur(ParamArticles,
                 "Les articles de la nouvelle facture : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »)."), .. erreurs]);
-        var (p, refus) = await FacturationV2.PreparerAsync(PourFacturation(geste, f.Abrege), null, "FACT", [], geste.Maintenant, false, ct);
+        var (p, refus) = await FacturationV2.PreparerAsync(PourFacturation(geste, f.Abrege), null, "FACT", [], geste.Maintenant, false, ct,
+            tarifDeLAnnee: (saisis, idClient) => MillesimeArticles.ConvertirAsync(geste, saisis, [], idClient, ct));
         if (p is null) return VersLaListe(refus!, erreurs);
         if (p.Client.Id is not { } client)
             return IssueGeste.Refuser("Le client à facturer doit exister dans la base du greffe.", [new ChampEnErreur(ParamClientFacture, "Saisissez l'abrégé d'un client existant."), .. erreurs]);
@@ -1400,7 +1401,8 @@ internal static class GestesGestionCommerciale
                 $"Les articles de la tarification, un par ligne (« 801 x 2 ») ; elle porte aujourd'hui : {portes}."), .. erreurs]);
         string? abrege = null;
         if (anciens[0].Client is { } idClientTarif && await ClientAsync(geste, null, idClientTarif, ct) is { } c) abrege = c.Abrege;
-        var (p, refus) = await FacturationV2.PreparerAsync(PourFacturation(geste, abrege), null, "FACT", [], geste.Maintenant, false, ct);
+        var (p, refus) = await FacturationV2.PreparerAsync(PourFacturation(geste, abrege), null, "FACT", [], geste.Maintenant, false, ct,
+            tarifDeLAnnee: (saisis, idClient) => MillesimeArticles.ConvertirAsync(geste, saisis, [.. anciens.Select(a => a.Code)], idClient, ct));
         if (p is null) return VersLaListe(refus!, erreurs);
         if (p.Client.Id is not { } client)
             return IssueGeste.Refuser("Le client à facturer doit exister dans la base du greffe.", [new ChampEnErreur(ParamClientFacture, "Saisissez l'abrégé d'un client existant."), .. erreurs]);

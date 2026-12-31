@@ -391,7 +391,8 @@ internal static class FacturationV2
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
         IReadOnlyList<ArticleDemande>? fraisUnRefus = null, ClientChoisi? clientPropose = null, int? clientParDefaut = null,
         IReadOnlyList<ArticleDemande>? fraisUneReclamation = null, int? idDemandeEnCours = null, bool casesInpi = false,
-        IReadOnlyList<ArticleDemande>? apresFrais = null, bool demat = false, bool demandeReclamee = false, ClientChoisi? clientDeLAffaire = null, bool edi = false)
+        IReadOnlyList<ArticleDemande>? apresFrais = null, bool demat = false, bool demandeReclamee = false, ClientChoisi? clientDeLAffaire = null, bool edi = false,
+        Func<IReadOnlyList<ArticleDemande>, int?, Task<List<ArticleDemande>>>? tarifDeLAnnee = null)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
@@ -409,6 +410,9 @@ internal static class FacturationV2
         // payeur à l'écriture de la facture (EcritureFactures.TiersPayeurPcAsync, Facture.Sauve).
         if (inpi && client.Type == "C")
             return (null, Erreur(ChampClient, "Cette demande vient de l'INPI : vous ne pouvez pas facturer un client en compte. Vous devez sélectionner un client divers."));
+        // L'editeur de facture (MillesimeArticles, lot 24 du plan-30d57fd7) : les codes tapes prennent le tarif de l'annee une fois le client connu, puis ne
+        // passent plus par la correspondance du jour.
+        if (tarifDeLAnnee is not null && saisis is not null) saisis = await tarifDeLAnnee(saisis, client.Id);
         var (interlocuteur, refusInterlocuteur) = await InterlocuteurAsync(geste, client, ct);
         if (refusInterlocuteur is not null) return (null, refusInterlocuteur);
 
@@ -557,7 +561,7 @@ internal static class FacturationV2
         // Le 822 d'une modification du registre garde son taux, même ajouté par l'agent (263 lignes sur 277 depuis le 01/06/2025).
         if (codeProcessus is "MA1" or "MAC" or "MB1" or "MC1" or "MD1") tauxGardes.Add("822");
         if (saisis is not null && tauxGardes.Count > 0) saisis = [.. saisis.Select(s => tauxGardes.Contains(s.Code) ? s with { TauxGarde = true } : s)];
-        var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, saisis ?? calcules.Concat(frais), dateReference, boiteAuGreffe, ct);
+        var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, saisis ?? calcules.Concat(frais), dateReference, boiteAuGreffe, ct, codesFixes: tarifDeLAnnee is not null);
         if (nonPrTi is not null) return (null, Erreur(ChampArticles, nonPrTi));
         if (lignes.Count == 0)
             return (null, Erreur(ChampArticles, "Aucun article à facturer : les articles de la demande sont absents ou en sommeil dans les tarifs du greffe " +
@@ -698,13 +702,13 @@ internal static class FacturationV2
     }
 
     private static async Task<(List<LigneTarifee> Lignes, List<string> Ignores, string? NonPrTi)> TarifierLignesAsync(GesteEnCours geste,
-        IEnumerable<ArticleDemande> articles, DateTime dateReference, bool boiteAuGreffe, CancellationToken ct)
+        IEnumerable<ArticleDemande> articles, DateTime dateReference, bool boiteAuGreffe, CancellationToken ct, bool codesFixes = false)
     {
         var lignes = new List<LigneTarifee>();
         var ignores = new List<string>();
         foreach (var a in articles.Where(a => a.Quantite != 0))
         {
-            var code = await CorrespondanceAsync(geste, a.Code, dateReference, ct);
+            var code = codesFixes ? a.Code : await CorrespondanceAsync(geste, a.Code, dateReference, ct);
             if (code is null || await ArticlesTarifaires.ArticleAsync(geste, code, ct) is not { } article) { ignores.Add(code ?? a.Code); continue; }
             if (article.Type is not ("PR" or "TI")) return (lignes, ignores, $"Tentative d'ajout d'un article non PR ou TI : {code}");
             // Facture.GererFraisPostaux : pas de frais postaux pour une boîte au greffe.
@@ -715,7 +719,7 @@ internal static class FacturationV2
             {
                 // Les corrections de l'agent, au code de la periode : elles remplacent la quantite calculee (0 : retire), puis s'ajoutent.
                 var corriges = new List<(string Code, int Quantite)>();
-                foreach (var (c, q) in a.Composition) corriges.Add((await CorrespondanceAsync(geste, c, dateReference, ct) ?? c, q));
+                foreach (var (c, q) in a.Composition) corriges.Add((codesFixes ? c : await CorrespondanceAsync(geste, c, dateReference, ct) ?? c, q));
                 var composition = (await CompositionAsync(geste, article.Id, ct)).Select(c => (Code: c.Item1, Quantite: a.Quantite * c.Item2)).ToList();
                 var finale = new List<(string Code, int Quantite)>();
                 foreach (var c in composition)

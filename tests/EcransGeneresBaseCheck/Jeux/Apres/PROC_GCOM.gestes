@@ -278,3 +278,113 @@ valeur: Articles = 26-2 x 2
 resultat: refuse
 message: Cette tarification a été facturée : elle ne se modifie plus.
 erreur: ligne TARID22GC0008 = Cette tarification a été facturée : elle ne se modifie plus.
+---
+# 78. Lot 24 du plan-30d57fd7 : « Reprendre un encaissement » sans l'affaire d'origine. Jumeau accepté : bloc 84.
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+resultat: refuse
+message: Saisissez le numéro de l'affaire qui a reçu l'encaissement.
+erreur: Affaire de l'encaissement = Saisissez le numéro de l'affaire qui a reçu l'encaissement.
+---
+# 79. Facturée en entier (RepriseEncaissement.Controler). Jumeau : 87.
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260325
+resultat: refuse
+message: Les articles tarifés sur cette demande consomment tout l'encaissement : il n'y a pas de trop-perçu à reprendre.
+---
+# 80. Un article non facturé.
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260326
+resultat: refuse
+message: La tarification de cette affaire n'est pas terminée : au moins un article n'est pas encore facturé.
+---
+# 81. Deux encaissements.
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260327
+resultat: refuse
+message: Il y a plus d'un encaissement dans cette affaire.
+---
+# 82. Un encaissement scindé.
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260328
+resultat: refuse
+message: Cet encaissement est scindé en plusieurs ventilations.
+---
+# 83. Aucun encaissement.
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260329
+resultat: refuse
+message: Il n'y a pas de ventilation d'encaissement dans cette affaire.
+---
+# 84. Non comptabilisé, affaire sans article : la ventilation passe sur l'affaire et le client de la facture, aucun encaissement n'est créé.
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260321
+resultat: fait
+message: Encaissement n° 2260021 de 100,00 € repris de l'affaire 2260321 sur l'affaire 2260308, client L22CLIA.
+controle: SELECT CONCAT(VENTI_ID_AFFRE, '|', VENTI_ID_CLIEN, '|', VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = 2260021 => 2260308|2260201|100.00
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_NUMERO_TITRE = 'G24CH01' => 1
+---
+# 85. Comptabilisé, d'un client divers à un client divers : réaffecté de même (Preparer, branche _Reaffecter).
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260322
+resultat: fait
+message: Encaissement n° 2260022 de 70,00 € repris de l'affaire 2260322 sur l'affaire 2260308, client L22CLIA.
+controle: SELECT CONCAT(VENTI_ID_AFFRE, '|', VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = 2260022 => 2260308|70.00
+---
+# 86. Comptabilisé, d'un client en compte à un client divers : deux régularisations, l'encaissement d'origine ne bouge pas (CreateRegularisation).
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260323
+resultat: fait
+contient: Encaissement n° 2260023 repris de l'affaire 2260323 sur l'affaire 2260308, client L22CLIA : régularisations n°
+controle: SELECT STRING_AGG(CONCAT(e.ENCMT_MODE_PAIEMENT, ' ', e.ENCMT_MONTANT, ' ', v.VENTI_ID_AFFRE, ' ', v.VENTI_ID_CLIEN, ' ', e.ENCMT_COMMENTAIRE), ' / ') WITHIN GROUP (ORDER BY e.ENCMT_ID_ENCMT) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = 'G24CH03' AND e.ENCMT_MODE_PAIEMENT = 'REG' => REG -60.00 2260323 1600421 Encaissement reçu en date du 18/03/2014, , N°G24CH03 / REG 60.00 2260308 2260201 Encaissement reçu en date du 18/03/2014, , N°G24CH03
+controle: SELECT CONCAT(VENTI_ID_AFFRE, '|', VENTI_ID_CLIEN) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = 2260023 => 2260323|1600421
+---
+# 87. Affaire facturée 20,00 et encaissée 50,00 : seul le trop-perçu de 30,00 est repris (PreparerTropPercu), même non comptabilisé.
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260324
+resultat: fait
+contient: Trop-perçu de l'encaissement n° 2260024 repris de l'affaire 2260324 sur l'affaire 2260308, client L22CLIA : régularisations n°
+controle: SELECT STRING_AGG(CONCAT(e.ENCMT_MONTANT, ' ', v.VENTI_ID_AFFRE, ' ', e.ENCMT_COMMENTAIRE), ' / ') WITHIN GROUP (ORDER BY e.ENCMT_ID_ENCMT) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = 'G24CH04' AND e.ENCMT_MODE_PAIEMENT = 'REG' => -30.00 2260324 Repris sur l'affaire 2260308 / 30.00 2260308 Repris depuis l'affaire 2260324
+controle: SELECT CONCAT(VENTI_ID_AFFRE, '|', VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = 2260024 => 2260324|50.00
+---
+# 88. Encore : le trop-perçu a été repris, il ne reste rien -- et l'affaire porte maintenant deux encaissements.
+geste: Agir Reprendre un encaissement
+ids: FACT26-GC22-07
+valeur: Affaire de l'encaissement = 2260324
+resultat: refuse
+message: Il y a plus d'un encaissement dans cette affaire.
+---
+# 89. Le tarif de l'année (ConvertirCodeSaisiAuMillesime) : un 26-2 est présent, le 24-50 tapé devient 26-50. Jumeau : 90, sans article de référence.
+geste: Agir Modifier la tarification
+ids: TARID22GC0020
+valeur: Articles = 26-2 x 1
+valeur: Articles = 24-50 x 2
+resultat: fait
+contient: Tarification de la demande D22GC0020 modifiée : 26-2 x 1, 26-50 x 2 (
+---
+# 90. Une nouvelle facture d'un client divers : aucune référence, les codes sont pris tels que tapés ; le premier fixe le tarif des suivants (26-50 devient 24-50).
+geste: Agir Nouvelle facture
+ids: FACT26-GC22-07
+valeur: Articles = 24-2 x 7
+valeur: Articles = 26-50 x 7
+resultat: fait
+contient: , 2 articles).
+controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ' ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 2260308 AND ARTUT_QUANTITE = 7 => 24-2 24-50
+---
+# 91. Au compte de la PC 2026RJ7407, ouverte le 10/01/2025 : le 26-2 tapé prend le tarif de 2024.
+geste: Agir Nouvelle facture
+ids: FACT26-GC22-07
+valeur: Client à facturer = 26RJ7407
+valeur: Articles = 26-2 x 9
+resultat: fait
+contient: pour le client 26RJ7407
+controle: SELECT ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 2260308 AND ARTUT_QUANTITE = 9 => 24-2

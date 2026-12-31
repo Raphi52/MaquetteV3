@@ -33,3 +33,29 @@ valeur: Compte PC et payeur › Payeur = L14A
 resultat: fait
 message: PC 2026RJ7407 : payeur par défaut L14A (écritures futures), compte 26RJ7407.
 controle: SELECT CONCAT(PRCLL_ID_PYEUR, '|', PRCLL_ID_CLIEN) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 2470107 => 2400201|2470007
+---
+# 5. Lot 24 du plan-30d57fd7 : une PC engagée dans une demande au Trésor transmise garde son tiers payeur (TpgDemandeTresor.MotifPayeurVerrouille).
+# Jumeau : bloc 4, dont la demande est annulée et la demande ancienne réglée.
+geste: Creer
+valeur: Procédure › N° PC = 26RJ7402
+valeur: Compte PC et payeur › Compte = 26RJ7402
+valeur: Compte PC et payeur › Payeur = L14A
+resultat: refuse
+message: Cette PC est engagée dans la demande au Trésor 26TPG000801 : son tiers payeur ne peut plus être modifié. Il le redeviendra lorsque cette demande aura été annulée.
+controle: SELECT PRCLL_ID_PYEUR FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 2470102 => 2400206
+---
+# 6. Une demande de l'ancien processus (datée sur la facture), non réglée. Le même payeur, lui, s'enregistre : bloc 7.
+geste: Creer
+valeur: Procédure › N° PC = 26RJ7401
+valeur: Compte PC et payeur › Compte = 26RJ7401
+valeur: Compte PC et payeur › Payeur = L14A
+resultat: refuse
+message: Cette PC est engagée dans une demande au Trésor du {J-10}, faite dans l'ancien processus et non soldée : son tiers payeur ne peut plus être modifié. Il le redeviendra lorsque cette demande aura été réglée.
+---
+# 7. Le payeur inchangé.
+geste: Creer
+valeur: Procédure › N° PC = 26RJ7401
+valeur: Compte PC et payeur › Compte = 26RJ7401
+valeur: Compte PC et payeur › Payeur = TPG
+resultat: fait
+message: PC 2026RJ7401 : payeur par défaut TPG (écritures futures), compte 26RJ7401.

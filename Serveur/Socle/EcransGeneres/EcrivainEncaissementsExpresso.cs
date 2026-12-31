@@ -271,6 +271,7 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
             case GestesGestionCommerciale.Perte: return await GestesGestionCommerciale.PerteProfitAsync(geste, profit: false, ct);
             case GestesGestionCommerciale.Profit: return await GestesGestionCommerciale.PerteProfitAsync(geste, profit: true, ct);
             case GestesGestionCommerciale.Transferer: return await GestesGestionCommerciale.TransfererAsync(geste, ct);
+            case RepriseEncaissementV2.Reprendre: return await RepriseEncaissementV2.ReprendreAsync(geste, ct);
             case GestesGestionCommerciale.AjouterEncaissement: return await GestesGestionCommerciale.AjouterEncaissementAsync(geste, solder: false, ct);
             case GestesGestionCommerciale.Solder: return await GestesGestionCommerciale.AjouterEncaissementAsync(geste, solder: true, ct);
             case GestesGestionCommerciale.ModifierEncaissement: return await GestesGestionCommerciale.ModifierAsync(geste, encaissementAussi: true, ct);

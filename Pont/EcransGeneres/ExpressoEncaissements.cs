@@ -54,7 +54,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             // Les menus de l'arbre (treMaintenance_MouseDown :5546-5856 ; GestesGestionCommerciale.cs) : chaque geste ne vise que les lignes où RIG v2
             // offre son menu, une autre ligne cochée est rendue en rouge.
             Gestes = ["Rejeter le chèque", "Annuler l'encaissement", "Ajouter un encaissement", "Modifier l'encaissement", "Modifier les ventilations",
-                      "Transférer sur un autre client", "Modifier le commentaire", "Éditer le reçu", "Solder la facture", "Passer en perte", "Passer en profit",
+                      "Transférer sur un autre client", "Reprendre un encaissement", "Modifier le commentaire", "Éditer le reçu", "Solder la facture", "Passer en perte", "Passer en profit",
                       "Faire un avoir total", "Faire un avoir partiel", "Refacturer", "Nouvelle facture", "Consulter la facture", "Éditer un duplicata",
                       "Modifier la tarification", "Supprimer la tarification", "Déplacer vers une autre affaire",
                       "Déplacer vers une nouvelle affaire", "Modifier la note interne", "Vérifier l'affaire", "Éditer l'état de l'affaire"],
@@ -65,7 +65,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                           Champ.Case("Éditer la lettre de rejet"), Champ.Texte("Nouveau commentaire"), Champ.Texte("Nouvelle note interne"),
                           Champ.Texte("Client de destination"), Champ.Texte("Mode de paiement"), Champ.Montant("Montant"), Champ.Date("Date d'encaissement"),
                           Champ.Texte("Payeur"), Champ.Texte("Banque"), Champ.Texte("N° de titre"),
-                          Champ.ListeEditable("Ventilations", "Affaire", "Client", "Montant"), Champ.Texte("Affaire de destination"),
+                          Champ.ListeEditable("Ventilations", "Affaire", "Client", "Montant"), Champ.Texte("Affaire de destination"), Champ.Texte("Affaire de l'encaissement"),
                           // L'éditeur de facture de RIG v2 (PROC_FACTURE_EXE) : son tableau d'articles, son client, Facturer ou Tarifer
                           // (GestesGestionCommerciale.cs, les champs de l'étape « Facturation » du socle FacturationV2).
                           Champ.Zone("Articles"), Champ.Texte("Client à facturer"), Champ.Liste("Mode de facturation", "Tarifer", "Facturer")],
@@ -99,6 +99,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                 ["Rejeter le chèque"] = ["AFaire", "EnCours", "Validee"], ["Annuler l'encaissement"] = ["AFaire", "EnCours", "Validee"],
                 ["Ajouter un encaissement"] = ["AFaire", "EnCours", "Validee"], ["Modifier l'encaissement"] = ["AFaire", "EnCours", "Validee"],
                 ["Modifier les ventilations"] = ["AFaire", "EnCours", "Validee"], ["Transférer sur un autre client"] = ["AFaire", "EnCours", "Validee"],
+                ["Reprendre un encaissement"] = ["AFaire", "EnCours", "Validee"],
                 ["Modifier le commentaire"] = ["AFaire", "EnCours", "Validee"], ["Éditer le reçu"] = ["AFaire", "EnCours", "Validee"],
                 ["Solder la facture"] = ["AFaire", "EnCours", "Validee"], ["Passer en perte"] = ["AFaire", "EnCours", "Validee"],
                 ["Passer en profit"] = ["AFaire", "EnCours", "Validee"], ["Supprimer la tarification"] = ["AFaire", "EnCours", "Validee"],
@@ -145,6 +146,10 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                     "régularisations du jour. Le passage en perte (en profit) d'une facture comptabilisée, hors client en compte, quand le solde de son " +
                     "client sur l'affaire est débiteur (créditeur) : un encaissement du mode paramétré dans « Facturation Expresso ».", false,
                     "Client de destination"),
+                Marche("Reprendre un encaissement", "Sur l'affaire, la demande, la tarification ou la facture à payer : l'encaissement reçu sur une autre " +
+                    "affaire y est repris, au client de la ligne. L'affaire d'origine n'a qu'un encaissement, une seule ventilation et rien à facturer. " +
+                    "Sans article, l'encaissement entier (deux régularisations du jour s'il est comptabilisé) ; déjà facturée, son seul trop-perçu.", false,
+                    "Affaire de l'encaissement"),
                 Marche("Avoir et refacturation", "L'avoir total d'une facture (droit d'avoir, client actif, articles ni introuvables ni en sommeil) : " +
                     "une demande « Avoir de la facture N° … » et la facture de ses articles en négatif, moins ce qu'un avoir précédent a déjà annulé ; plus " +
                     "rien à annuler, il est refusé. La refacturation d'une facture comptabilisée qui a son avoir, une fois : ses articles recopiés.", false),
