@@ -23,6 +23,11 @@ const PETITS_PERMIS: Readonly<Record<string, string>> = {
   '.rig-env__nom': 'papier : l’adresse écrite sur une enveloppe de la scène, à sa taille',
   '.rig-env__cap': 'papier : le titre écrit sur un document de la scène, à sa taille',
   '.rig-env__etiquette h3': 'papier : le nom sur l’étiquette collée, réduit quand il est très long',
+  '.rig-env__etiquette': 'papier : le corps de l’étiquette collée, à l’échelle de la scène',
+  '.rig-env .rig-env__qualite': 'papier : la qualité, sur l’étiquette',
+  '.rig-env .rig-env__adresse': 'papier : l’adresse, sur l’étiquette',
+  '.rig-env__canaux': 'papier : le coffre-fort et le courriel, sur l’étiquette ; plus gros, ils dépassaient le nom et se coupaient',
+  '.rig-env__timbres b': 'papier : le mot écrit sur un timbre',
   '.rig-env__apercu-mot': 'papier : le motif écrit sur la page, à l’échelle de la scène',
   '.rig-ruban__tete .rig-ta__bouton': 'icône : le bouton du ruban replié n’a pas de texte',
 }
@@ -49,6 +54,29 @@ describe('les textes', () => {
   it('12 px est refusé, 13 px passe', () => {
     expect(petitsDe('.rig-essai { font-size: 12px; }').filter((p) => !permis(p))).toEqual(['.rig-essai : 12px = 12 px'])
     expect(petitsDe('.rig-essai { font: 600 13px/1.3 var(--rig-font); }')).toEqual([])
+    // Une echelle posee deux fois : sa pire valeur compte, pas la derniere ; bornee par max(), elle passe.
+    const echelles = (petite: string) => `.a { --e: ${petite}; } .b { --e: 15.2px; }`
+    expect(petitsDe(`${echelles('8px')} .rig-essai { font-size: var(--e); }`)).toEqual(['.rig-essai : var(--e) = 8 px'])
+    expect(petitsDe(`${echelles('100cqw')} .rig-essai { font-size: var(--e); }`)).toEqual(['.rig-essai : var(--e) (illisible)'])
+    expect(petitsDe(`${echelles('8px')} .rig-essai { font-size: max(13px, var(--e)); }`)).toEqual([])
+    expect(petitsDe(`${echelles('14px')} .rig-essai { font-size: var(--e); }`)).toEqual([])
+  })
+})
+
+// ------------------------------------------------------------------------------------------------ Les fenêtres
+
+describe('les fenêtres en blocs', () => {
+  // « Créer et retenir » et « Créer le courrier » défilaient hors de vue, et la barre des onglets cachait le titre (1500 x 900, 31/12/2026).
+  const regle = (css: string, selecteur: string) => css.split(`\n${selecteur} {`)[1]?.split('}')[0] ?? ''
+  const accueil = lireDepot('wwwroot/rig-accueil.css').replace(/\r/g, '')
+  it('leurs boutons restent en vue quand leurs blocs défilent', () => {
+    expect(regle(accueil, '.rig-tcw__dialogue > .rig-tcw__dialogue-pied')).toContain('position: sticky')
+    expect(regle(Habit, '.rig-mc-dialogue > .rig-zone__actions')).toContain('position: sticky')
+  })
+  it('elles tiennent sous la barre des onglets et ne dépassent pas leur voile', () => {
+    expect(regle(accueil, '.rig-proc .rig-voile')).toContain('top: var(--rig-bandeau-h')
+    expect(regle(accueil, '.rig-tcw__dialogue')).toContain('max-height: 100%')
+    expect(regle(Habit, '.rig-mc-dialogue')).not.toContain('max-height')
   })
 })
 

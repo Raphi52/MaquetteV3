@@ -659,7 +659,8 @@ sur un document l'ouvre en page entière (← → et la molette passent au voisi
 - **Sans WebGL** (et dans les tests), les mêmes boutons à plat, et un clic cachette.
 
 Voir et essayer, depuis `web/` : `node outils/planche-enveloppes.mjs` joue chaque geste à la souris dans un Chrome invisible et garde
-une image par scène (`--seul glisser,envoi`, `--taille 1100x640`, `--fluide`).
+une image par scène (`--seul glisser,envoi`, `--taille 1100x640`, `--fluide`). Un texte de l'interface sous 13 px, hors de sa boîte ou sous un
+bandeau fait échouer la scène : après une retouche d'`Enveloppes.css`, la jouer aussi avec `--taille 820x560`.
 
 ## Le nouvel accueil (conv-2630, 16/12/2026)
 

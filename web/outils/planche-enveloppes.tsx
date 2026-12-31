@@ -1,6 +1,6 @@
 // La page de planche-enveloppes.mjs : le vrai panneau des éditions (EditionsDossier) sous un faux entête de dossier. Les gestes s'y
 // appliquent comme dans le C# (Pont/PlanTravailEditions.cs), Envoyer réussit, et window.gestes garde ce que le panneau a demandé.
-// ?theme=<code>, ?foule pour vingt-quatre destinataires, ?tableau pour partir du tableau.
+// ?theme=<code>, ?foule pour vingt-quatre destinataires, ?plat pour un poste sans WebGL, ?tableau pour partir du tableau.
 
 import { useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -9,6 +9,7 @@ import type { DetailEdition, EditionErreur, LigneEdition, ModeEnvoi } from '../s
 
 const demande = new URLSearchParams(location.search), gestes: unknown[] = []
 Object.assign(window, { gestes })
+if (demande.has('plat')) Object.assign(window, { WebGL2RenderingContext: undefined })
 document.documentElement.setAttribute('data-rig-theme', demande.get('theme') ?? 'clair')
 sessionStorage.setItem('rig-editions-enveloppes', demande.has('tableau') ? 'non' : 'oui')
 
