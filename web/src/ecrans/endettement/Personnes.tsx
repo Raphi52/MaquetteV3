@@ -102,7 +102,7 @@ export function ChoixClient({ libelle, abrege, erreur, changer, lecture = false 
   useEffect(() => {
     if (abrege === '' || lu.abrege === abrege) return
     let vivant = true
-    const nomDe = (v: VueLignesEcran) => v.lignes.find((l) => abregeDe(l) === abrege)?.nom
+    const nomDe = (v: VueLignesEcran) => v.lignes.filter((l) => abregeDe(l) === abrege).map(nomDuClient)[0]
     chercher(CLIENTS, '', { Abrégé: abrege }).then(async (v) => nomDe(v) ?? nomDe(await chercher(CLIENTS_DIVERS, abrege, SANS_CRITERE)) ?? '')
       .then((nom) => { if (vivant) poserLu({ abrege, nom }) }, () => {})
     return () => { vivant = false }
@@ -113,7 +113,7 @@ export function ChoixClient({ libelle, abrege, erreur, changer, lecture = false 
       {abrege !== '' || lecture
         ? <div className="rig-insc__choisi rig-insc__tete"><b>{(lu.abrege === abrege && lu.nom) || abrege || '—'}</b>{!lecture && <button type="button" className="rig-lm-outil" aria-label={`Retirer : ${libelle}`} {...refuse} onClick={() => changer('')}>Retirer</button>}</div>
         : <Recherche libelle={`Chercher : ${libelle}`} invite="Nom ou abrégé d’un client" procedure={`${CLIENTS} ${CLIENTS_DIVERS}`} criteres={SANS_CRITERE} retenir={estActif} rien="Aucun client ne répond."
-                     refuse={refuse} choisir={(l) => { const code = abregeDe(l); poserLu({ abrege: code, nom: l.nom }); changer(code) }} />}
+                     refuse={refuse} choisir={(l) => { const code = abregeDe(l); poserLu({ abrege: code, nom: nomDuClient(l) }); changer(code) }} />}
       {erreur && <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span>}
     </div>
   )
@@ -149,6 +149,8 @@ const enVigueur = (l: LigneTrouvee) => l.etat === 'Validee' && !!l.valeurs?.[1]
 const CLIENTS = 'PROC_GCLIENT', CLIENTS_DIVERS = 'PROC_CLIDIVERS', SANS_CRITERE = {}
 /** L'abrege d'un client : la premiere colonne des clients en compte ; en tete des precisions d'un client divers, dont la liste n'a pas cette colonne. */
 const abregeDe = (l: LigneTrouvee) => (l.groupe === 'Clients divers' ? /^abrégé (\S+)/.exec(l.precisions)?.[1] : l.valeurs?.[0]) ?? ''
+/** « SOGELEASE FRANCE », pas « PM SOGELEASE FRANCE » : la liste des clients divers met le code de civilite devant le nom. */
+const nomDuClient = (l: LigneTrouvee) => (l.groupe === 'Clients divers' && [l.valeurs?.[1], l.valeurs?.[2]].filter(Boolean).join(' ')) || l.nom
 const estActif = (l: LigneTrouvee) => l.etat === 'Validee' && abregeDe(l) !== ''
 
 const PHYSIQUES = new Set(['MR', 'MME', 'MLLE', 'ME'])

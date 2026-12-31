@@ -45,8 +45,8 @@ function monter(descripteur = mma) {
     'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [ligne], exemples: [] }),
     // Le creancier est un client divers : les clients en compte ne le connaissent pas, et sa liste n'a pas de colonne d'abrege.
     'EcranGenere.Chercher': (procedure: unknown) => ({ mode: 'base', message: null, greffe: '3801', exemples: [],
-      lignes: procedure !== 'PROC_CLIDIVERS' ? [] : [{ nom: 'SOGELEASE FRANCE', precisions: 'abrégé DIVBANC · 59 AVENUE DE CHATOU', groupe: 'Clients divers',
-        etat: 'Validee', faites: [], id: '9', valeurs: ['', 'SOGELEASE FRANCE', '', 'A'] }] }),
+      lignes: procedure !== 'PROC_CLIDIVERS' ? [] : [{ nom: 'PM SOGELEASE FRANCE', precisions: 'abrégé DIVBANC · 59 AVENUE DE CHATOU', groupe: 'Clients divers',
+        etat: 'Validee', faites: [], id: '9', valeurs: ['PM', 'SOGELEASE FRANCE', '', 'A'] }] }),
     'EcranGenere.Fiche': () => ({
       mode: 'base', message: null,
       fiche: { procedure: 'PROC_MMA', id: '1317103', nom: ligne.nom, lectureSeule: false, motif: null,
