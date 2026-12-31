@@ -28,9 +28,8 @@ namespace RigV3.Serveur.Socle.Editions;
 /// Ce que RIG v2 ÉCRIT en même temps qu'il extrait (les mentions marquées éditées, la date de l'état commandé) est à part :
 /// <see cref="ApresProductionAsync"/>, appelé quand le document est rangé. Une extraction seule ne change rien à la base.
 ///
-/// ÉCARTS NOMMÉS : l'adresse de courriel du greffe (« MailRejet », R_CODEGREFFE_EMAIL) n'est pas dans ref.Greffe, aucun modèle ne la lit ; le port d'un
-/// navire sort par son code, la table des quartiers maritimes étant dans la base commune de RIG v2 (RIG_DEV n'a ni bateau ni inscription maritime :
-/// ces branches suivent la source, sans cas réel comparé) ; depuis le 28/08/2026 RIG v2 dev fait
+/// ÉCARTS NOMMÉS : l'adresse de courriel du greffe (« MailRejet », R_CODEGREFFE_EMAIL) n'est pas dans ref.Greffe, aucun modèle ne la lit ; RIG_DEV n'a ni bateau
+/// ni inscription maritime : ces branches suivent la source, comparées à un jeu fabriqué, jamais à un cas réel ; depuis le 28/08/2026 RIG v2 dev fait
 /// le récépissé d'inscription avec un modèle Word (réglage MQTT_USE_DOCX), la V3 avec son modèle HTML ; à Papeete, le numéro d'une entreprise est son SIREN, pas son numéro de gestion abrégé.
 /// </summary>
 internal sealed partial class FluxInscriptions
@@ -656,12 +655,13 @@ internal sealed partial class FluxInscriptions
     private static void Bateau(FluxXml.Noeud etape, Ligne b, List<Ligne>? debiteurs)
     {
         var navire = b.B("EstNavire");
-        var (nom, numero, port) = (b.T("Nom"), b.T(navire ? "NumeroEnregistrement" : "Abrege"), b.T("Port"));
+        var (nom, numero, port) = (b.T("Nom"), b.T(navire ? "NumeroEnregistrement" : "Abrege"), EcransGeneres.QuartiersMaritimes.Nom(b.T("Port")));
         var (lieu, date) = (b.T("LieuImmatriculation"), b.DOuVide("DateImmatriculation"));
         var immatriculation = date != "" ? "Immatriculé le " + date + (lieu != "" ? " à/au " + lieu : "") : lieu != "" ? "Lieu d'immatriculation : " + lieu : "";
         var fraction = (debiteurs ?? []).Sum(d => d["Part"] is { } p ? Convert.ToDecimal(p, CultureInfo.InvariantCulture) : 0m);
         var texte = fraction.ToString(Montants);
-        etape.Operation("BATEAU").Ult("LibelleBateauOuNavire", navire ? "Navire : " : "Bateau : ").Ult("BTEAU_NOM", nom)
+        // BTEAU_NUM_ENREGISTREMENT : demande par le modele LOT2_ETAT_END_BATEAU_HM, qu'OPE_BATEAU.cs n'a jamais rempli (l'etat de RIG v2 y laisse un blanc) ; la V3 l'ecrit.
+        etape.Operation("BATEAU").Ult("BTEAU_NUM_ENREGISTREMENT", navire ? numero : "").Ult("LibelleBateauOuNavire", navire ? "Navire : " : "Bateau : ").Ult("BTEAU_NOM", nom)
             .Ult("LibelleNomBateau", Dit($"Nom ou devise du {(navire ? "navire" : "bateau")} : ", nom, "")).Ult("BTEAU_NUM_ENREGISTREMENT_IMMATRICULATION", numero)
             .Ult("LibelleNumEnrImmat", Dit(navire ? "N° d'enregistrement : " : "N° d'immatriculation : ", numero)).Ult("BTEAU_PORT", port).Ult("LibellePortBateau", Dit("Port d’enregistrement : ", port))
             .Ult("BTEAU_LIEU_IMMAT", lieu).Ult("BTEAU_DATE_IMMAT", date).Ult("LibelleLieuDateImmat", Dit("", immatriculation)).Ult("BTEAU_FRACTION_INDIVISE_GREVEE", texte)

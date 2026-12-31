@@ -48,6 +48,7 @@ const DESSINS = {
   'corbeille-arrivee': `<path d='M22 12h-6l-2 3h-4l-2-3H2'/><path d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/>`,
   'immeuble': `<rect x='4' y='2' width='16' height='20' rx='2'/><path d='M9 22v-4h6v4'/><path d='M8 6h.01'/><path d='M12 6h.01'/><path d='M16 6h.01'/><path d='M8 10h.01'/><path d='M12 10h.01'/><path d='M16 10h.01'/><path d='M8 14h.01'/><path d='M12 14h.01'/><path d='M16 14h.01'/>`,
   'chariot': `<circle cx='8' cy='21' r='1'/><circle cx='19' cy='21' r='1'/><path d='M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12'/>`,
+  'ancre': `<path d='M12 22V8'/><path d='M5 12H2a10 10 0 0 0 20 0h-3'/><circle cx='12' cy='5' r='3'/>`,
   'chemise-plus': CHEMISE + `<path d='M12 10v6'/><path d='M9 13h6'/>`,
   'crayon-ligne': `<path d='M12 20h9'/><path d='M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z'/>`,
   'imprimante': `<path d='M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2'/><path d='M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6'/><rect x='6' y='14' width='12' height='8' rx='1'/>`,
@@ -305,6 +306,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_TRA_INS: 'echange',
   PROC_RENTP: 'billet',
   PROC_CREANREP: 'fiche-contact',
+  PROC_BATEAU: 'ancre',
   // Suivis
   PROC_SDEMATJUD: 'journal',
   PROC_VNOTIF: 'echange',

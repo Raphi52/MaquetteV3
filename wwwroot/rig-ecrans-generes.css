@@ -614,6 +614,7 @@ button.rig-insc__titre:focus-visible { outline: 2px solid var(--rig-focus); outl
 .rig-insc__recherche li button:hover, .rig-insc__recherche li button:focus-visible { background: color-mix(in srgb, var(--rig-accent) 13%, transparent); }
 .rig-insc__recherche li span { color: var(--rig-texte-2); font-size: var(--rig-lettre-petite); }
 .rig-insc__choisi { padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--rig-accent) 8%, transparent); }
+.rig-insc__bateau { display: grid; gap: var(--rig-esp-2); }
 .rig-insc__choisi > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .rig-insc__choisi span:not(.rig-insm__alerte) { color: var(--rig-texte-2); }
 .rig-insc__articles { display: grid; gap: var(--rig-esp-2); }

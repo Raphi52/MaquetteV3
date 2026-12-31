@@ -1,0 +1,6 @@
+# « Bateaux et navires » sur PROC_BATEAU.sql (données fabriquées) et PROC_MMA.sql (L17 MOUETTE) : par nom, la dernière fiche de chaque navire (ANCIEN MISTRAL n'y est pas), tous les bateaux fluviaux.
+# L'inscription de 2024, prise sur l'ancienne fiche, compte pour le navire. EnCours : une inscription en vigueur.
+L17 MOUETTE | L17BAT · 1 inscription en vigueur | Bateaux fluviaux | EnCours | []
+MISTRAL DU BANC | BX7001 · La Rochelle · 1 inscription en vigueur | Navires | EnCours | [] | valeurs: BX7001 ; MISTRAL DU BANC ; La Rochelle ; 1
+PENICHE DU BANC | BX000701F · 1 inscription en vigueur | Bateaux fluviaux | EnCours | []
+PINASSE DU BANC | AC7004 · Arcachon | Navires | AFaire | []

@@ -30,3 +30,14 @@ valeur: Facturation › Ne pas facturer = oui
 resultat: fait
 contient: non facturée
 controle: SELECT CONCAT(d.Etat, '|', r.Texte, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d JOIN (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Radiation') AS r ON r.IdSurete = d.IdSurete WHERE d.Id = 1102602 => V|Texte de l'agent|0
+---
+# Lot 7 du plan-502d009e. Une hypothèque fluviale (PENICHE DU BANC, données fabriquées) se radie comme une autre ; elle garde son bateau.
+geste: Enregistrer
+ids: I1102008
+valeur: Décision › Décision = Radier
+valeur: Radiation › Code de l'acte = BR
+valeur: Radiation › Date de l'acte = 2026-02-01
+valeur: Facturation › Ne pas facturer = oui
+resultat: fait
+contient: Inscription 2022H910008 radiée le 10/02/2026
+controle: SELECT CONCAT(i.IdNavire, '|', r.Nature) FROM rcs.Surete AS i JOIN rcs.FormaliteSurete AS r ON r.IdSurete = i.Id WHERE i.Id = 1102008 AND r.Nature = 'Radiation' => 2307003|Radiation

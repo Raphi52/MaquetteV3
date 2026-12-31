@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// SOURCE (ancien RIG) : INS_NJD (nantissement judiciaire, inscription de type J) et INS_NJSCD (parts sociales, type Z ; D:\RigApplication\Source\VB6, ULT_0CONFNJSCD.cls). Mesuré dans RIG_DEV :
 /// 214 et 48 demandes. Les deux portent la mention « NJD » au registre (série EAR) ; INS_NJD porte la péremption à la date de la mention plus dix ans ; INS_NJSCD retire la date de péremption et
-/// rattache la demande au dossier de la société dont les parts sont nanties. Contrôles : aucune demande en cours, l'inscription ni radiée, ni périmée, ni renouvelée, et renouvelable ; pas un bateau.
+/// rattache la demande au dossier de la société dont les parts sont nanties. Contrôles : aucune demande en cours, l'inscription ni radiée, ni périmée, ni renouvelée, et renouvelable.
 /// AUCUNE ÉDITION : le réglage des éditions n'en porte pour aucun des deux. FACTURE : aucune sur les 214 INS_NJD, 2 sur les 48 INS_NJSCD -- seulement si l'agent saisit des articles, pour les parts.
 /// Une seconde mention définitive n'est pas refusée : 4 des 53 inscriptions de parts en portent plusieurs.
 /// </summary>
@@ -44,7 +44,6 @@ internal static class JugementDefinitifV2
     /// <summary>Pourquoi le geste ne vaut pas ici ; null : il se joue. L'écran grise le bouton, l'écrivain refuse de même.</summary>
     internal static async Task<string?> RaisonAsync(DemandeInscriptionV2.Lecture lire, DemandeInscriptionV2.Inscription i, bool parInscription, Jugement j, CancellationToken ct)
         => i.Type != j.Type ? $"Ce jugement ne vaut que pour {j.Provisoire}."
-         : DemandeInscriptionV2.SurBateau(i) ? "Cette inscription porte sur un bateau."
          : !parInscription ? "Ce jugement s'enregistre depuis l'inscription : choisissez-la dans la liste."
          : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, 0, true, true, DemandeInscriptionV2.LibelleTraitement, ct);
 
@@ -94,7 +93,7 @@ internal static class JugementDefinitifV2
             new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@p", System.Data.SqlDbType.Date) { Value = (object?)peremption ?? DBNull.Value }, new SqlParameter("@i", i.Id));
         var (debiteurs, _) = await EcrivainMentionsEnMarge.DebiteursAsync(geste, i.Id, ct);
         var nom = $"c/ {debiteurs}";
-        var (demande, refus) = await DemandeInscriptionV2.ValiderAsync(geste, new(0, "", nom, "A", "À saisir", i.Id, i.Numero, false) { Processus = j.Processus }, nom, i.Id, i.Numero, null, formalite, ct);
+        var (demande, refus) = await DemandeInscriptionV2.ValiderAsync(geste, new(0, "", nom, "A", "À saisir", i.Id, i.Numero) { Processus = j.Processus }, nom, i.Id, i.Numero, null, formalite, ct);
         if (demande is null) return IssueGeste.Refuser(refus!);
         if (!j.DixAns)
         {

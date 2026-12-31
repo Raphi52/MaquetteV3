@@ -54,23 +54,33 @@ internal static class ChaineMaritime
         static string Dit(ResultatGeste? r) => r is null ? "illisible" : $"{r.Message} {string.Join(" / ", (r.Erreurs ?? []).Select(e => $"{e.Champ} = {e.Message}"))}";
         async Task<string?> Etat() => await Lu($"SELECT Etat FROM rcs.EnvoiHypothequeMaritime WHERE IdSurete = {id}") as string;
 
-        // 1. Saisir : un navire et ses deux copropriétaires ; des parts qui ne font pas 100 sont refusées.
-        Dictionary<string, string> Saisie(string part) => new()
+        // 1. La fiche du navire et de ses deux copropriétaires, dans « Bateaux et navires » ; des parts qui ne font pas 100 sont refusées. Puis l'inscription, par le numéro du navire.
+        GesteEcran Fiche(string part) => new(TypeGeste.Ajouter, [], new Dictionary<string, string>
+        {
+            ["Bateau › Nature"] = "Navire", ["Bateau › Numéro d'enregistrement"] = "900001", ["Bateau › Nom"] = "L'ÉTOILE DU BANC", ["Bateau › Port"] = "LR", ["Bateau › Registre"] = "RIF", ["Bateau › Jauge"] = "12,5",
+            ["Bateau › Nationalité"] = "FRANCAISE",
+            ["Copropriété › Copropriétaires"] = $$"""[{"Civilité":"PM","Nom ou raison sociale":"LOCATAIRE DU BANC","Part (%)":"{{part}}","Gérant":"oui"},{"Civilité":"PM","Nom ou raison sociale":"ARMEMENT DU BANC","Part (%)":"40"}]""",
+        });
+        Dictionary<string, string> Saisie() => new()
         {
             ["Débiteur › Numéro de gestion"] = "2013B13301", ["Inscription › Type d'inscription"] = "Q", ["Inscription › Date d'inscription"] = "2025-06-12",
             ["Créancier › Nom du créancier"] = "PEAC (FRANCE)", ["Créancier › Forme juridique"] = "SA", ["Créancier › SIREN du créancier"] = "448397042", ["Créancier › Ville du RCS"] = "7501",
             ["Créancier › Adresse du créancier"] = "29 rue du Louvre", ["Créancier › Code postal"] = "75002", ["Créancier › Ville"] = "Paris",
             ["Créance › Montant total"] = "125244,14", ["Créance › Date d'expiration"] = "2030-03-31",
-            ["Navire › Nom du navire"] = "L'ÉTOILE DU BANC", ["Navire › N° d'enregistrement"] = "900001", ["Navire › Port"] = "LR", ["Navire › Registre"] = "RIF", ["Navire › Jauge"] = "12,5", ["Navire › Nationalité"] = "FRANCAISE",
-            ["Navire › Copropriétaires"] = $$"""[{"Débiteur n°":"1","Part (%)":"{{part}}","Gérant":"oui"},{"Civilité":"PM","Nom":"ARMEMENT DU BANC","Part (%)":"40"}]""",
+            ["Bateau › Numéro du bateau"] = "900001",
             ["Facturation › Client à facturer"] = "L3CPT",
         };
-        var refuse = await jouer("PROC_CINS", new GesteEcran(TypeGeste.Creer, [], Saisie("50")));
+        var refuse = await jouer("PROC_BATEAU", Fiche("50"));
         Exiger(refuse is { Fait: false } && Dit(refuse).Contains("La somme des parts est différente de 100 (90)", StringComparison.Ordinal), $"des parts qui font 90 sont refusées ({Dit(refuse)})");
-        var cree = await jouer("PROC_CINS", new GesteEcran(TypeGeste.Creer, [], Saisie("60")));
+        var fiche = await jouer("PROC_BATEAU", Fiche("60"));
+        Exiger(fiche is { Fait: true }, $"la fiche du navire est créée ({Dit(fiche)})");
+        var cree = await jouer("PROC_CINS", new GesteEcran(TypeGeste.Creer, [], Saisie()));
         id = await Lu("SELECT TOP (1) i.Id FROM rcs.Surete i JOIN rcs.Navire n ON n.Id = i.IdNavire WHERE i.TypeSurete = 'Q' AND n.NumeroEnregistrement = '900001' ORDER BY i.Id DESC") as int? ?? 0;
         Exiger(cree is { Fait: true } && id > 0 && await Etat() == "Nouveau", $"saisie à l'écran, l'inscription est à envoyer ({Dit(cree)})");
         if (id == 0) return;
+        // Sans ce lien, l'envoi n'aurait pas la part du débiteur, et le témoin non plus : les octets resteraient égaux.
+        Exiger(await Lu($"SELECT c.Part FROM rcs.PartieSurete p JOIN rcs.CoproprieteNavire c ON c.Id = p.IdCoproprieteNavire JOIN rcs.Surete i ON i.Id = p.IdSurete AND i.IdNavire = c.IdNavire WHERE p.IdSurete = {id} AND p.Qualite = N'Debiteur'") is 60m,
+            "le débiteur, donné par son numéro de gestion, est relié à sa part de 60 %");
         var tot = await jouer("PROC_RADINS", Radiation(id));
         Exiger(tot is { Fait: false } && Dit(tot).Contains("en cours de transmission", StringComparison.Ordinal), $"pas de radiation avant que le portail la connaisse ({Dit(tot)})");
         await Envoi("création", HypothequesMaritimes.CodeCreation);

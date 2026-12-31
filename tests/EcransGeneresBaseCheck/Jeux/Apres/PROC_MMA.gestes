@@ -62,3 +62,15 @@ valeur: Jugement définitif › Texte de la mention définitive = Définitif sui
 resultat: fait
 contient: l'inscription n'a plus de date de péremption
 controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), i.DatePeremption, 23), 'sans péremption'), '|', m.TypeMention, '|', CONVERT(varchar(10), m.DateEffet, 23), '|', d.Etat, '|', d.Nom, '|', IIF(d.IdDossier IS NULL, 'sans dossier', 'au dossier'), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.Surete AS i JOIN rcs.DemandeLiee AS d ON d.IdSurete = i.Id JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.CodeFonction = 'INS_NJSCD' AND i.Id = 1317302 => sans péremption|NJD|2026-02-10|V|c/ JUGE DU BANC 2 (513173302)|au dossier|0|0
+---
+# Lot 7 du plan-502d009e. Une inscription sur un BATEAU (2026-13702, données fabriquées) : sa mention se valide comme une autre ; rien ne part vers la blockchain (Inscription.cs:876-881, éteinte).
+geste: Enregistrer
+ids: I1317002
+valeur: Mention en marge › Type de mention = ADR
+valeur: Mention en marge › Mention marginale = Changement de port du bateau
+valeur: Décision › Décision = Valider
+valeur: Facturation › Client à facturer = L3CPT
+valeur: Facturation › Articles = 24-98
+resultat: fait
+contient: enregistrée sur l'inscription 2026-13702
+controle: SELECT TOP (1) Texte FROM rcs.FormaliteSurete WHERE IdSurete = 1317002 AND Nature = 'Mention' ORDER BY Id DESC => Changement de port du bateau

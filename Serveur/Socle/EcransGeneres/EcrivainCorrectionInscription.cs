@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (ContenuInscriptionV2.cs), sa radiation (:93-104, :176-184) : posée, corrigée ou retirée. La demande naît validée, au nom de l'inscription (NomDemandeValidee), à son registre et à sa formalité (:164-187), SANS
 /// facture (DoGetArticles vide, :83-85) ; une seule édition, le récépissé (DoGenererEditions sans bordereau), au client que l'écran propose ou nomme.
 ///
-/// NON REPRIS : le numéro et le type d'une inscription (RIG v2 les montre sans les laisser changer) ; le navire d'une hypothèque maritime ; un autre bateau (voir DemandeInscriptionV2).
+/// NON REPRIS : le numéro et le type d'une inscription (RIG v2 les montre sans les laisser changer) ; son bateau, dont la fiche se corrige dans « Bateaux et navires » (EcrivainBateaux.cs).
 /// </summary>
 internal sealed class EcrivainCorrectionInscription : IEcrivainEcran
 {

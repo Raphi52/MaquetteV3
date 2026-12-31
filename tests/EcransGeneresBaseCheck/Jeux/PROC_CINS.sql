@@ -59,7 +59,7 @@ INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS
 INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
     (1313714, ''24-PNRET'', ''26-PNRET'', ''20260302'', ''R-PNRET'', 6);
 
--- Les types d''inscription, aux valeurs de RIG_DEV (lues le 03/12/2026 ; leurs articles sont dans commun.RIG_PARAMETRE) ; H, maritime, est refuse par la V3.
+-- Les types d''inscription, aux valeurs de RIG_DEV (lues le 03/12/2026 ; leurs articles sont dans commun.RIG_PARAMETRE) ; les types sur bateau : PROC_BATEAU.sql.
 INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire)
 SELECT v.a, v.b, v.c, v.d, v.e, v.f FROM (VALUES
     (''L'', ''Location'', ''ELM'', 5, 1, 0),
@@ -364,6 +364,8 @@ INSERT INTO commun.RIG_PARAMETRE (PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_STR
     (''INSCRIPTION_CODE_ARTICLE'', NULL, ''16-PNFC1'', 2, ''TypeInscr=N;TypeForma=C'', ''INSCRIPTION_CODE_ARTICLE''),
     (''INSCRIPTION_CODE_ARTICLE'', NULL, ''16-PNFC2'', 3, ''TypeInscr=N;TypeForma=C'', ''INSCRIPTION_CODE_ARTICLE''),
     (''INSCRIPTION_CODE_ARTICLE'', NULL, ''16-PNFC3'', 4, ''TypeInscr=N;TypeForma=C'', ''INSCRIPTION_CODE_ARTICLE''),
+    -- Sur bateau : l''article du banc est celui de la location, VALEUR DE BANC.
+    (''INSCRIPTION_CODE_ARTICLE'', NULL, ''16-PNLM'', 0, ''TypeInscr=H;TypeForma=C'', ''INSCRIPTION_CODE_ARTICLE''), (''INSCRIPTION_CODE_ARTICLE'', NULL, ''16-PNLM'', 0, ''TypeInscr=Q;TypeForma=C'', ''INSCRIPTION_CODE_ARTICLE''),
     (''INSCRIPTION_CODE_ARTICLE'', NULL, ''16-PNPT'', 0, ''TypeInscr=T;TypeForma=C'', ''INSCRIPTION_CODE_ARTICLE'');
 IF OBJECT_ID(N''v2.DEMAT_MAJFO'') IS NULL
     CREATE TABLE v2.DEMAT_MAJFO (MAJFO_ID_MAJFO int IDENTITY(1, 1) NOT NULL PRIMARY KEY, MAJFO_ID_DMTLCF int NULL, MAJFO_SENS varchar(1) NOT NULL,

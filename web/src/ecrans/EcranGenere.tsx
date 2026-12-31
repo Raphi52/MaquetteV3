@@ -27,6 +27,7 @@
 
 import { useMemo } from 'react'
 import { HabitDesListes } from '../composants/ListeModerne'
+import { EcranBateaux } from './EcranBateaux'
 import { EcranCreanciersRepertories } from './EcranCreanciersRepertories'
 import { EcranInscriptionEndettement } from './EcranInscriptionEndettement'
 import { EcranInscriptionsMasse } from './EcranInscriptionsMasse'
@@ -86,6 +87,8 @@ function Forme({ d }: { d: DescripteurEcranVue }) {
   if (d.contenuDuLot) return <EcranInscriptionsMasse key={d.code} descripteur={d} />
   // Un repertoire qui se cherche a gauche et se tient a droite (CREANREP, lot 6 du plan-502d009e).
   if (d.code === 'PROC_CREANREP') return <EcranCreanciersRepertories key={d.code} descripteur={d} />
+  // Les bateaux et navires, la meme mise en page (PROC_BATEAU, lot 7 du plan-502d009e).
+  if (d.code === 'PROC_BATEAU') return <EcranBateaux key={d.code} descripteur={d} />
   // L'inscription d'endettement : le type d'abord, le recapitulatif toujours visible (PROC_CINS, lot 2 du plan-502d009e).
   if (d.code === 'PROC_CINS') return <EcranInscriptionEndettement key={d.code} descripteur={d} />
   switch (d.forme) {
