@@ -59,6 +59,7 @@ public sealed class SondeCoffreFort : ISondeEcran
             (''4'', ''Validé par Extelia'', ''La réponse a été validée par Extelia (état final)''),
             (''8'', ''Erreur d''''envoi à Extelia'', ''La génération de la réponse a échouée.'')) AS e (v, l, d)
         WHERE NOT EXISTS (SELECT 1 FROM v2.DEMAT_ETAT AS x WHERE x.R_DEMATETAT_VALEUR = e.v);
+        INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES (4000001, ''2026J00401'', ''SONDE COFFRE-FORT'');
         INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_CODE_EVE_PRO, EVNPR_DATE) VALUES (4000001, 4000001, ''L10EP'', DATEADD(day, -10, @aujourdhui)),
             (4000002, 4000001, ''L10EP'', DATEADD(day, -10, @aujourdhui));
         INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_TYPE_ENTITE, VGIDX_ID_EVNPR, VGIDX_GUID_DOCUMENT) VALUES (4000001, ''INSTANCE'', 4000001, ''{Nouveau}'');
