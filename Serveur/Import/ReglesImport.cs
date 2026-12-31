@@ -62,6 +62,9 @@ public sealed record TableImport(string Cible, string Source, string Lignes)
     /// <summary>Somme de chaque montant : (colonne de la cible, SELECT d'une valeur sur la V2).</summary>
     public IReadOnlyList<ControleColonne> Sommes { get; init; } = [];
 
+    /// <summary>Les montants compares aussi groupe par groupe : une erreur qui en compense une autre dans la somme de la table s'y voit.</summary>
+    public IReadOnlyList<ControleParGroupe> SommesParGroupe { get; init; } = [];
+
     /// <summary>Numeros legaux : (colonne de la cible, SELECT d'une colonne sur la V2, une ligne par numero).</summary>
     public IReadOnlyList<ControleColonne> Numeros { get; init; } = [];
 
@@ -74,6 +77,12 @@ public sealed record TableImport(string Cible, string Source, string Lignes)
 
 /// <summary>Un controle sur une colonne de la cible : <paramref name="SourceV2"/> rend ce que la V2 dit qu'elle doit porter.</summary>
 public sealed record ControleColonne(string Colonne, string SourceV2);
+
+/// <summary>La somme d'un montant par groupe, dite par la carte : <paramref name="Groupe"/> le nomme (« facture »), <paramref name="GroupeV2"/> et <paramref name="GroupeV3"/> le rendent en SQL (« e » : la table neuve).</summary>
+public sealed record SommeParGroupe(string Colonne, string Groupe, string GroupeV2, string GroupeV3);
+
+/// <summary>Le meme controle, la V2 prete a lire : <paramref name="SourceV2"/> rend deux colonnes, (groupe, somme).</summary>
+public sealed record ControleParGroupe(string Colonne, string Groupe, string GroupeV3, string SourceV2);
 
 /// <summary>
 /// Une colonne de cle etrangere de la cible, remplie par traduction : la source rend l'IdV2 de la ligne visee, le moteur ecrit sa cle V3.

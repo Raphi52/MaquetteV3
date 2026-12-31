@@ -99,7 +99,7 @@ public static class Referentiels
             EstListe = true,
             HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_PAYS"), new("ADRESSE_BASE", "ADRBS_PAYS"), new("INSCRIT_PP", "INSPP_PAYS"), new("NON_INSCRIT", "NINSC_PAYS"),
                 new("DIRIGEANT_PP", "DRGPP_PAYS"), new("REPRESENTANT_PM", "RPPM_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS"), new("SITUATION_MATRIMO", "MTRMN_PAYS_2"), new("SITUATION_MATRIMO", "MTRMN_PAYS_3"),
-                .. Etablissements.Pays, .. Casiers.Pays, .. Suretes.Pays, .. Organes.Pays, .. PartiesInstance.Pays]),
+                .. Etablissements.Pays, .. Casiers.Pays, .. Suretes.Pays, .. Organes.Pays, .. PartiesInstance.Pays, .. Factures.Pays]),
             Ecartees = EcartsDeListe.Ecarter("R_PAYS_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS BRIS"),
                 (EcartsDeListe.Partenaire, "VALEUR_NFEAI_RECEP"),

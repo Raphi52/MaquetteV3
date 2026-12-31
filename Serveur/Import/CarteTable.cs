@@ -58,6 +58,12 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// <summary>Les colonnes V3 qui portent un montant : leur somme est comparee a la V2.</summary>
     public string[] Sommes { get; init; } = [];
 
+    /// <summary>Les colonnes V3 qui portent un montant et se comparent aussi groupe par groupe (la somme des lignes de CHAQUE facture).</summary>
+    public SommeParGroupe[] SommesParGroupe { get; init; } = [];
+
+    /// <summary>Les tables V2 fondues dans celle-ci (<see cref="OrigineV2.Jointes"/>).</summary>
+    public TableFondue[] Jointes { get; init; } = [];
+
     /// <summary>« ref.Civilite »</summary>
     public string Cible => $"{Schema}.{V3}";
 
@@ -123,10 +129,12 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
         => new(Cible, SourceV2, $"SELECT COUNT(*) FROM dbo.{V2}")
         {
             TableV2 = EstUneSource ? V2 : null,
-            Origine = new OrigineV2(V2, CleV2, [.. Reprises]) { ColonnesEcartees = Ecartees, HorsListe = HorsListe, Jointure = Jointure },
+            Origine = new OrigineV2(V2, CleV2, [.. Reprises]) { ColonnesEcartees = Ecartees, HorsListe = HorsListe, Jointure = Jointure, Jointes = Jointes },
             Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {Cle}, {ExpressionDe(l)} FROM {De}") { TableV2Visee = Visees.GetValueOrDefault(l) })],
             Numeros = [.. Numeros.Select(n => new ControleColonne(n, $"SELECT {ExpressionDe(n)} FROM {De}"))],
             Sommes = [.. Sommes.Select(m => new ControleColonne(m, $"SELECT SUM({ExpressionDe(m)}) FROM {De}"))],
+            SommesParGroupe = [.. SommesParGroupe.Select(g => new ControleParGroupe(g.Colonne, g.Groupe, g.GroupeV3,
+                $"SELECT par.Groupe, CAST(SUM(par.Montant) AS decimal(38,4)) FROM (SELECT {g.GroupeV2} AS Groupe, {ExpressionDe(g.Colonne)} AS Montant FROM {De}) AS par GROUP BY par.Groupe"))],
         };
 }
 
@@ -142,7 +150,7 @@ public static class ModeleNeuf
     /// dirigeants, beneficiaires et divergences (rcs, lot 26 : des VUES, <see cref="Inscrits"/>, <see cref="Dirigeants"/>, <see cref="Beneficiaires"/>), etablissements, casier et passages au CFE (rcs, lot 27), suretes (rcs, lot 28), demandes du guichet (rcs, lot 19 : la vue rcs.DemandeLiee), affaires, arrivees et passages (rcs, lot 29), instances (pcol, lot 21).</summary>
     public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables, .. Inscrits.Tables, .. Dirigeants.Tables, .. Beneficiaires.Tables,
         .. Etablissements.Tables, .. Casiers.Tables, .. Passages.Tables, .. Suretes.Tables, .. Demandes.Tables, .. Affaires.Tables, .. Reclamations.Tables, .. Commandes.Tables, .. Saisies.Tables, .. Procedures.Tables, .. Organes.Roles, .. PartiesInstance.Roles, .. Instances.Tables,
-        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, .. Tarifs.Tables, .. Comptabilite.Tables, .. Clients.Tables, CourriersJudiciaires.Modele];
+        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, .. Tarifs.Tables, .. Comptabilite.Tables, .. Clients.Tables, .. Factures.Tables, CourriersJudiciaires.Modele];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));
