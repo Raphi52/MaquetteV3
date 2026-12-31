@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// L'ECRAN DE RIG v2 N'APPELLE PAS INFOGREFFE : il lit le jeu de donnees que l'echange de nuit a RANGE DANS LA BASE DU GREFFE (NDILIND_IFG_DATARECORDS ;
 /// NatureDiligence._GetDataInfogreffeJson, NatureDiligence.indicateurs.cs:55-60). La V3 lit le meme, repris dans rcs.IndicateurNatureDiligence.DonneesInfogreffe
-/// (migration RCS-110). Le telechargement lui-meme est un echange avec un partenaire : il n'est pas ici, et reste eteint.
+/// (migration RCS-110). Le telechargement lui-meme : Exploitation/IndicateursInfogreffe.cs, eteint par defaut.
 ///
 /// LA RELANCE (_GetResultatRechercheInfoGreffe, NatureDiligence.parametre.cs:1398-1640 de RIG v2 au 17/12/2026), dans l'ordre du jeu, une ligne par SIREN :
 ///   - personnes decedees (Surveillances.Json.cs:168-190) : une ligne sans nom, prenoms, naissance ou deces est ignoree ; PM non a jour (:273-318) : une ligne sans
@@ -91,7 +91,7 @@ internal static partial class RechercheSurveillancesV2
     }
 
     /// <summary>Siren.IsValid (Numerotation\Siren.cs:22-35) : neuf chiffres et la cle de Luhn.</summary>
-    private static bool SirenValide(string siren)
+    internal static bool SirenValide(string siren)
     {
         if (siren.Length != 9 || !siren.All(char.IsAsciiDigit)) return false;
         var somme = 0;

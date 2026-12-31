@@ -206,12 +206,10 @@ public static class DiligencesRcs
         new("DILIGENCE_RCS_EXCLUE", "DiligenceExclue", "DLGEX_ID_DLGEX",
         [
             ("DLGEX_ID_DLGEX", "Id"), ("DLGEX_ID_DSRCS", "IdDossier"), ("DLGEX_ID_EXRCC", "IdExercice"), ("DLGEX_NATURE_DILIGENCE", "NatureDiligence"),
-            ("DLGEX_DATE_EXCLUSION", "ExclueLe"), ("DLGEX_ID_UTIL", "IdCompte")
+            ("DLGEX_DATE_EXCLUSION", "ExclueLe"), ("DLGEX_ID_UTIL", "IdCompte"), ("DLGEX_VALEUR_EXISTANTE", "ValeurExistante"), ("DLGEX_VALEUR_ATTENDUE", "ValeurAttendue")
         ])
         {
             Liens = ["NatureDiligence", "IdCompte"],
-            Ecartees = EcartsDeListe.Ecarter("DLGEX_",
-                ("valeurs montrees par RIG v2 au moment de l'exclusion, qu'aucun ecran de la V3 ne lit", "VALEUR_EXISTANTE VALEUR_ATTENDUE")),
         },
     ];
 }
