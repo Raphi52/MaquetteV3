@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// SOURCE (RIG v2) : PROC_CJUD.cs:440-479 et :1360-1445 ; Instance.CreateInstanceFromXmlRPJCEnr (RigMetier\JUDICIAIRE\Instance.cs:3568-3756) ;
 /// Partie.CreatePartieFromXmlRPJCEnr, Personne et Avocat (Partie.cs:493-560, :853-985) ; NoteProcedure.cs:184-469 ; AppelAffaire.cs:708-730.
 /// CE QUI S'ECRIT, comme les 509 enrolements acceptes depuis 2025 dans RIG_DEV :
-///   - v2.INSTANCE : le code affaire, la nature et la delivrance traduits du flux ; acte « ASS », sa date celle de la premiere assignation ;
+///   - pcol.Instance : le code affaire, la nature et la delivrance traduits du flux ; acte « ASS », sa date celle de la premiere assignation ;
 ///     saisine = le jour de la demande, enrolement = aujourd'hui ; origine « RPVA » ; role et repertoire general numerotes ;
 ///   - v2.PARTIE : les defendeurs « F » puis les demandeurs « D », avec leur avocat (postulant ou plaidant), leur adresse, leur assignation ;
 ///   - pcol.AppelAffaire : la premiere audience, classement « REF » pour un refere (type 09), « ANL » sinon ;
@@ -112,7 +112,7 @@ internal static class AcceptationEnrolement
         PartieSaisie Saisie(Partie p) => new(p.Civilite, p.Designation, p.Siren);
         var (instance, refus) = await CreerInstanceAsync(geste, code, saisie, idAffaire, Saisie(demandeurs[0]), "D", Saisie(defendeurs[0]), "F", ct);
         if (instance is null) throw new Refus(refus ?? "Le numéro de rôle n'a pas pu être attribué.");
-        await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_DELIVRANCE = @d, INSTN_DEMAT_ORIGINE = 'RPVA' WHERE INSTN_ID_INSTN = @i", ct,
+        await geste.EcrireAsync("UPDATE pcol.Instance SET ModeDelivrance = @d, OrigineInstance = 'RPVA' WHERE Id = @i", ct,
             new SqlParameter("@d", (object?)delivrance ?? DBNull.Value), new SqlParameter("@i", instance.Id));
         foreach (var cote in new[] { defendeurs, demandeurs }) await EcrirePartiesAsync(geste, instance.Id, cote, ct);
         await InsererAsync(geste, "pcol.AppelAffaire", "Id", new Dictionary<string, object?>
@@ -183,7 +183,7 @@ internal static class AcceptationEnrolement
         if (code is null) return null;
         var requete = table switch
         {
-            "CODE_AFFAIRE" => "SELECT TOP (1) R_CODEAFFAIR_VALEUR FROM v2.CODE_AFFAIRE WHERE CHARINDEX(@s + @c + @s, @s + R_CODEAFFAIR_INFOGREFFE + @s) > 0 ORDER BY R_CODEAFFAIR_VALEUR",
+            "CODE_AFFAIRE" => "SELECT TOP (1) Code FROM pcol.TypeAffaire WHERE CHARINDEX(@s + @c + @s, @s + CodesInfogreffe + @s) > 0 ORDER BY Code",
             "DELIVRANCE" => "SELECT TOP (1) R_DELIVRANCE_VALEUR FROM v2.DELIVRANCE WHERE CHARINDEX(@s + @c + @s, @s + R_DELIVRANCE_INFOGREFFE + @s) > 0 ORDER BY R_DELIVRANCE_VALEUR",
             _ => $"SELECT TOP (1) Code FROM {ListeDeCodes.Referentiel(table).Table} WHERE CHARINDEX(@s + @c + @s, @s + CodeInfogreffe + @s) > 0 ORDER BY Code",
         };
@@ -194,13 +194,13 @@ internal static class AcceptationEnrolement
     /// <summary>La nature propre a un code affaire (ARJ : 4AE), null s'il les admet toutes.</summary>
     private static async Task<string?> NatureDuCodeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT R_CODEAFFAIR_NATURE_AFF FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ct, new SqlParameter("@c", code));
+        await using var r = await geste.LireAsync("SELECT NatureAffaire AS R_CODEAFFAIR_NATURE_AFF FROM pcol.TypeAffaire WHERE Code = @c", ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) && r[0] is string n && n.Trim().Length > 0 ? n.Trim() : null;
     }
 
     private static async Task<string> NatureSaisieAsync(GesteEnCours geste, string nature, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT R_NATUREAFFA_VALEUR FROM v2.NATURE_AFFAIRE WHERE R_NATUREAFFA_VALEUR = @c", ct, new SqlParameter("@c", nature));
+        await using var r = await geste.LireAsync("SELECT Code AS R_NATUREAFFA_VALEUR FROM pcol.NatureAffaire WHERE Code = @c", ct, new SqlParameter("@c", nature));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : throw new Refus($"« {nature} » n'est pas une nature d'affaire du greffe.");
     }
 
@@ -209,8 +209,8 @@ internal static class AcceptationEnrolement
     {
         if (iso is null) throw new Refus("Le flux ne dit pas la nature du contentieux.");
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) R_NATUREAFFA_VALEUR FROM v2.NATURE_AFFAIRE WHERE CHARINDEX(@s + @iso + @s, @s + ISNULL(R_NATUREAFFA_ISO, '') + @s) > 0
-            ORDER BY R_NATUREAFFA_UTILISABLE_SAISIE DESC, R_NATUREAFFA_VALEUR
+            SELECT TOP (1) Code AS R_NATUREAFFA_VALEUR FROM pcol.NatureAffaire WHERE CHARINDEX(@s + @iso + @s, @s + ISNULL(CodeIso, '') + @s) > 0
+            ORDER BY EstActif DESC, Code
             """, ct, new SqlParameter("@iso", iso), new SqlParameter("@s", Separateur));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : throw new Refus($"Le greffe n'a pas de nature d'affaire pour le code « {iso} » de la plateforme.");
     }

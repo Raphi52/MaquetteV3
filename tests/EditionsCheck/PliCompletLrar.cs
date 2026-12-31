@@ -118,14 +118,14 @@ internal static partial class Programme
         // Seuls l'index, l'événement et la facture de l'affaire migrée alimentent le dépôt.
         // fix-ok: la facture n'est pas celle de la demande ORDOSIGN, mais de la demande MPC antérieure.
         await using var sources = new SqlCommand("""
-            SELECT x.VGIDX_GUID_DOCUMENT, x.VGIDX_ID_VGIDX, x.VGIDX_NB_PAGES, i.INSTN_NUMERO_SOURCE,
-                   origine.NumeroDemande, CONCAT(i.INSTN_NUM_ROLE+'/',UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))),
+            SELECT x.VGIDX_GUID_DOCUMENT, x.VGIDX_ID_VGIDX, x.VGIDX_NB_PAGES, i.NumeroSource,
+                   origine.NumeroDemande, CONCAT(i.NumeroRole+'/',UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))),
                    (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE a WHERE a.ARTUT_NUMERO_FACTURE=f.FACTU_NUMERO_FACTURE)
             FROM rcs.Demande l JOIN rcs.Demande origine ON origine.IdAffaire=l.IdAffaire
             JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.NumeroDemande
             JOIN pcol.Evenement ev ON ev.NumeroSource=@source
-            JOIN v2.INSTANCE i ON i.INSTN_ID_INSTN=ev.IdInstance
-            JOIN v2.DECISION_JUDICIAIRE d ON d.DCJDC_ID_INSTN=i.INSTN_ID_INSTN
+            JOIN pcol.Instance i ON i.Id=ev.IdInstance
+            JOIN v2.DECISION_JUDICIAIRE d ON d.DCJDC_ID_INSTN=i.Id
             JOIN v2.VIDIGED_INDEX x ON x.VGIDX_ID_DCJDC=d.DCJDC_ID_DCJDC
             LEFT JOIN soc.Compte u ON u.Id=l.IdCompte
             WHERE l.Id=@id AND x.VGIDX_ID_VGIDX=278395 AND origine.Id=7023433

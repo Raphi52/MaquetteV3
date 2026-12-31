@@ -28,7 +28,7 @@ internal static partial class LiensDuJeu
     private static string? Qualite(CarteTable t) => t == Organes.Dirigeant ? "Dirigeant" : t == Organes.Entourage ? "Entourage" : t == Organes.Intervenant ? "Intervenant" : null;
 
     // Une propriete : Vues (LiensDuJeu.cs) la lit pendant que la classe s'initialise.
-    private static CarteTable[] DesProcedures => [.. Procedures.Tables, .. Organes.Roles];
+    private static CarteTable[] DesProcedures => [.. Procedures.Tables, .. Organes.Roles, .. Instances.Tables];
 
     private static readonly Dictionary<string, string[]> SansSuite = new ReglesOrganes().Tables.Append(ReglesOrganes.Habituels).Where(t => t.Origine is not null)
         .GroupBy(t => t.Origine!.Table).ToDictionary(g => g.Key, g => g.SelectMany(t => t.Origine!.ColonnesEcartees).Select(c => c.V2).Distinct().ToArray());
@@ -56,6 +56,7 @@ internal static partial class LiensDuJeu
     /// <summary>Avant de poser les lignes d'un role (#l) : leur numero, et le nom de qui le tient.</summary>
     private static string Preparer(CarteTable t)
     {
+        if (t.V2 == "INSTANCE") return AffairesNommees;
         if (t is not Organes.Role r) return "";
         var (l, table) = ($"#l{t.V3}", Ecrite(t));
         var autre = r.Neuve == "OrganeProcedure" ? (t == Organes.JugeNomme ? "t.IdMandataireJudiciaire IS NOT NULL" : "t.IdMagistrat IS NOT NULL") : Qualite(t) is { } q ? $"t.Qualite <> N'{q}'" : null;

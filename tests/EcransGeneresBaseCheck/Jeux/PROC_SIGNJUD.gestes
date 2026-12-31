@@ -58,7 +58,7 @@ resultat: fait
 contient: préparé pour la décision : la signature du greffier (CertSign) et la mise en GED du document signé se font dans RIG v2
 controle: SELECT OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 2000306 => SIGNE_JUGE
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'SIGNJUD' AND Nom LIKE 'Signature : % par le greffier %' => 0
-controle: SELECT CASE WHEN INSTN_DATE_MAJ_INFOG IS NOT NULL THEN 'centralisée' ELSE 'non' END FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 2000306 => non
+controle: SELECT CASE WHEN INSTN_DATE_MAJ_INFOG IS NOT NULL THEN 'centralisée' ELSE 'non' END FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 2000306 => non
 # 8e passage du lot 10 : avant CertSign, RIG v2 ecrit le dossier CertSign du greffier et le texte de sa signature (MetierSignJud.cs:1039-1053) ;
 # 2000306 a un document REDA « pour le greffier » (PROC_SIGNJUD.sql) : le texte du remplacant, pas le statut. Jumeau : bloc 16 (statut).
 controle: SELECT OODDS_TEXT_SIGNATURE_GREFFIER + ' / ' + CASE WHEN OODDS_GUID_DOSSIER_OO_GREFFIER IS NULL THEN 'sans dossier' ELSE 'dossier CertSign' END FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 2000306 => Signé électroniquement par Marc GREFFSIGN, un greffier ayant assuré la mise à disposition / dossier CertSign

@@ -49,7 +49,7 @@ internal static partial class RejouerFormalite
         var decision = await Lie("2W") is { } idDecision ? (await LireAsync(v2, "SELECT x.*, j.JUG_ABREGE FROM dbo.DECISION_JUDICIAIRE AS x LEFT JOIN dbo.JUGE AS j ON j.JUG_ID_JUG = x.DCJDC_ID_JUG WHERE x.DCJDC_ID_DCJDC = @j", ("@j", idDecision))).SingleOrDefault() : null;
         if (decision is not null)
         {
-            await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_INSTN = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_INSTN <> @i ORDER BY INSTN_ID_INSTN) WHERE DCJDC_ID_DCJDC = @j; UPDATE pcol.Magistrat SET EstActif = 1 WHERE Id = @u",
+            await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_INSTN = (SELECT TOP (1) Id FROM pcol.Instance WHERE Id <> @i ORDER BY Id) WHERE DCJDC_ID_DCJDC = @j; UPDATE pcol.Magistrat SET EstActif = 1 WHERE Id = @u",
                 ("@i", instance), ("@j", decision["DCJDC_ID_DCJDC"]), ("@u", decision["DCJDC_ID_JUG"]));
             Saisir("Décision judiciaire", "Type de décision", T(decision, "DCJDC_TYPE_DECISION"));
             Saisir("Décision judiciaire", "Date prévue", Decalee(decision["DCJDC_DATE_PREVUE"], jour));
@@ -117,8 +117,8 @@ internal static partial class RejouerFormalite
         {
             // La note ne se modifie que sur ces types d'instance (InstanceLue.Modifiables) ; la date de saisine, sur tous.
             var note = T(i, "INSTN_TYPE_INSTANCE") is "07" or "08" or "09" or "JC";
-            await ExecuterSqlAsync(v3, note ? "UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = 'rejeu' WHERE INSTN_ID_INSTN = @i"
-                : "UPDATE v2.INSTANCE SET INSTN_DATE_SAISINE_GREFFE = DATEADD(day, -1, INSTN_DATE_SAISINE_GREFFE) WHERE INSTN_ID_INSTN = @i", ("@i", instance));
+            await ExecuterSqlAsync(v3, note ? "UPDATE pcol.Instance SET NoteAudience = 'rejeu' WHERE Id = @i"
+                : "UPDATE pcol.Instance SET DateSaisine = DATEADD(day, -1, DateSaisine) WHERE Id = @i", ("@i", instance));
             if (note) valeurs[GesteEcran.Cle("Instance", "Note sur l'affaire")] = T(i, "INSTN_NOTE_AUDIENCE");
             else valeurs[GesteEcran.Cle("Instance", "Saisine tribunal")] = Convert.ToDateTime(i["INSTN_DATE_SAISINE_GREFFE"], CultureInfo.InvariantCulture).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             gestes.Add($"rien de nomme par la demande : {(note ? "la note de l'affaire" : "la date de saisine")} est ressaisie");

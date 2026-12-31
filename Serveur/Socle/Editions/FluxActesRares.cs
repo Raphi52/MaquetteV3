@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Editions;
 internal static class FluxActesRares
 {
     private const string EvenementDeLaPrevention = "SELECT IdPrevention AS EVNPR_ID_PREVE FROM pcol.Evenement WHERE Id = @id",
-        PreventionDeLInstance = "SELECT INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", Bodacc = "SELECT TOP (1) BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @s";
+        PreventionDeLInstance = "SELECT IdPrevention AS INSTN_ID_PREVE FROM pcol.Instance WHERE Id = @id", Bodacc = "SELECT TOP (1) BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @s";
 
     /// <summary>EDIT_MESUR (MDPRC_ID 1602, « T;2V;2F;2J; ») : l'expertise, son evenement et ses comptes, l'instance et ses parties.</summary>
     public static async Task<XmlDocument?> ExpertiseAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)

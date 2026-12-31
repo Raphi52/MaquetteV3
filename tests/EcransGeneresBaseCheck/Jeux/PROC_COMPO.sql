@@ -2,13 +2,7 @@
 -- Identifiants 1 702 xxx. Les tables des audiences ont les MEMES definitions que dans PROC_RETAUD.sql (le premier jeu joue les
 -- cree, les suivants y ajoutent leurs colonnes), aux types de RIG_DEV (RigDatabase\dbo\Tables\*.sql) ; SIEGER (les juges d'une
 -- composition) en plus. Ce qui est retenu ou ecarte, et pourquoi : PROC_COMPO.attendu ; recherches : PROC_COMPO.recherches.
-IF OBJECT_ID(N'v2.COMPOSITION') IS NULL
-    CREATE TABLE v2.COMPOSITION (CMPST_ID_CMAUD int NOT NULL PRIMARY KEY, CMPST_ID_ADNC int NOT NULL, CMPST_NUM_ORDRE smallint NOT NULL,
-        CMPST_ID_PRTRP int NULL, CMPST_ID_GRASS int NOT NULL, CMPST_ID_PRQTR int NULL, CMPST_PAR_DEFAUT bit NOT NULL);
 -- SIEGER a sa cle SGR_ID_SGR, comme RIG_DEV (SIEGER.sql) : l'ecrivain garde la ligne d'un siegeant et n'en change que le juge.
-IF OBJECT_ID(N'v2.SIEGER') IS NULL
-    CREATE TABLE v2.SIEGER (SGR_ID_SGR int NOT NULL PRIMARY KEY, SGR_ID_CMAUD int NOT NULL, SGR_ID_JUG int NOT NULL, SGR_NUM_ORDRE smallint NOT NULL,
-        SGR_TITRE_SIEGEANT varchar(3) NOT NULL);
 
 -- La fenetre de RIG v2, [J+1 ; J+15] (PROC_COMPO.cs:139-140) : 1702101 a J+1 et 1702102 a J+15 (bornes retenues ; jumeaux ecartes :
 -- 1702105 aujourd'hui, 1702106 a J+16) ; 1702103 a J+5 ; 1702104 un CABINET a J+5 (ecarte : type audience, PROC_COMPO.cs:134).
@@ -40,12 +34,12 @@ SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience
     (1702120, 1, ''20010702'', ''09:00'', ''C17C'', ''AUD''), (1702121, 1, ''20010703'', ''09:00'', ''C17C'', ''AUD''), (1702122, 0, ''20010704'', ''10:00'', NULL, ''CAB''),
     (1702123, 1, ''20010705'', ''09:00'', ''C17C'', ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdInstance, NumeroOrdre, IdAudience, TypeClassement) VALUES (1702401, NULL, 1, 1702101, ''''), (1702402, NULL, 1, 1702110, ''''); SET IDENTITY_INSERT pcol.AppelAffaire OFF;
-INSERT INTO v2.COMPOSITION (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_PAR_DEFAUT) VALUES
+INSERT INTO jeu.CompositionV2 (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_PAR_DEFAUT) VALUES
     (1702201, 1702102, 1, 1702501, 1), (1702202, 1702103, 1, 1702501, 1), (1702203, 1702110, 1, 1702501, 1),
     (1702205, 1702123, 1, 1702511, 1), (1702206, 1702123, 2, 1702511, 0);
-INSERT INTO v2.COMPOSITION (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_ID_PRQTR, CMPST_PAR_DEFAUT) VALUES
+INSERT INTO jeu.CompositionV2 (CMPST_ID_CMAUD, CMPST_ID_ADNC, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_ID_PRQTR, CMPST_PAR_DEFAUT) VALUES
     (1702204, 1702121, 2, 1702511, 1702701, 0);
-INSERT INTO v2.SIEGER (SGR_ID_SGR, SGR_ID_CMAUD, SGR_ID_JUG, SGR_NUM_ORDRE, SGR_TITRE_SIEGEANT) VALUES
-    (1702600, 1702201, 1702301, 1, ''P''), (1702604, 1702203, 1702301, 1, ''P''),
+INSERT INTO jeu.SiegeV2 (SGR_ID_SGR, SGR_ID_CMAUD, SGR_ID_JUG, SGR_NUM_ORDRE, SGR_TITRE_SIEGEANT) VALUES
+    (1702600, 1702201, 1702301, 1, ''PAU''), (1702604, 1702203, 1702301, 1, ''PAU''),
     (1702601, 1702204, 1702311, 1, ''PAU''), (1702602, 1702204, 1702312, 2, ''JAU''), (1702603, 1702204, 1702313, 3, ''JAU'');',
     N'@aujourdhui datetime', @aujourdhui;

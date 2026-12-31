@@ -1,0 +1,70 @@
+# Les instances, ceux qui y siègent et leurs codes
+
+Lot 21 du plan-ed72ac5b (30/12/2026). Une affaire portée devant le tribunal, la formation qui la juge et leurs codes sont dans le schéma
+`pcol`. Les parties, les demandes, les décisions et les voies de recours restent en `v2` jusqu'au lot 31 (§ 5).
+
+## 1. Ce qui est en place
+
+| Pièce | Fichier |
+|---|---|
+| Migrations : 9 tables | `Base/migrations/PCOL-008_codes-des-instances.sql`, `PCOL-009_instances.sql`, `RCS-019_intervenants-des-relances.sql` |
+| Règles d'import et de contrôle | `Serveur/Import/ReglesInstances.cs` ; `ReglesDiligencesRcs.cs` pour les intervenants : chaque colonne V2, sa colonne V3, ou la raison de son abandon |
+| Une colonne nommée par morceaux | `Import.Instances.ColonneV3("INSTN_" + nom)` : une colonne non reprise lève une erreur, au lieu d'être lue vide |
+| Les jeux d'essai | `tests/Communs/LiensDuJeu.Procedures.cs` : un jeu écrit et relit ces tables sous leurs noms de RIG v2, dans `jeu.<table V3>V2` |
+
+| Table de RIG v2 | Table V3 |
+|---|---|
+| `INSTANCE` | `pcol.Instance` |
+| `COMPOSITION`, `SIEGER` | `pcol.Composition`, `pcol.Siege` |
+| `CODE_AFFAIRE`, `NATURE_AFFAIRE` | `pcol.TypeAffaire`, `pcol.NatureAffaire` |
+| `TYPE_DECISION`, `CODE_PLUMITIF`, `TYPE_CLASSEMENT` | `pcol.TypeDecision`, `pcol.TypePlumitif`, `pcol.TypeClassement` |
+| `INTERVENANT`, `AUTEUR` | `rcs.IntervenantRelance` |
+| `TITRE_SIEGEANT` | liste fermée : un CHECK de `pcol.Siege` (président, juge) |
+
+Clés étrangères posées sur les liens qui attendaient ces tables : `pcol.AppelAffaire` (instance, composition, classement, plumitif),
+`pcol.Evenement`, `rcs.Relance`, `rcs.Action` et `rcs.DemandeObjet` (instance), `pcol.EffetEtat` et `rcs.SaisineJuge` (type de décision),
+`rcs.Relance` (auteur, intervenant).
+
+## 2. Ce que RIG_DEV contient (lecture seule, 30/12/2026)
+
+- 495 005 instances, toutes d'une affaire ; aucun lien vers une ligne absente. Deux numéros de rôle servent deux fois : pas d'unicité.
+- 9 456 compositions, dont 1 666 avec un parquetier ; 25 836 sièges.
+- 227 types d'affaire, 530 natures, 389 types de décision, 327 codes de plumitif, 34 classements, 6 intervenants (dont les 3 auteurs).
+- Codes portés et absents de leur liste : un plumitif d'appel (`01-01-2026`) et le classement `N` d'un type d'affaire. Ils entrent inactifs.
+- 12 jonctions et 3 enrôlements portent une heure, que rien ne lit : ce sont des jours.
+
+## 3. Décisions
+
+1. **L'instance, la composition et le siège gardent leur numéro de RIG v2** : les parties, les décisions et les mesures, encore en `v2`, les visent par lui.
+2. **Le parquetier d'une composition est un magistrat** (`pcol.Magistrat`), comme les juges. Son numéro de RIG v2 se relit par `pcol.Parquetier.Numero`.
+3. **Le timbre et l'aide juridictionnelle sont gardés** (`EstTimbreAideJuridictionnelle`, `EstExonereeTimbre`, `EstTimbreDematerialise`,
+   `DateSaisieAideJuridictionnelle`), avec `RubriqueCng` et `CodeIso` du type de décision : aucun écran ne les lit, les requêtes de l'observatoire que le greffe a enregistrées les nomment.
+4. **Le libellé exhaustif d'un type de décision est gardé** : 40 des 389 codes en ont un différent du libellé développé, et les lettres de notification l'impriment.
+5. **Non repris de l'instance** : l'état de saisie et de transmission, la reprise des tribunaux de grande instance, le rang, la cause, le type et
+   les dépens d'une jonction (l'instance principale et la date la disent), le jour du timbre et l'avis du ministère public. Aucun écran ne les lit.
+6. **« Envoyée à l'interconnexion des juridictions »** (`EstEnvoyeeExperian`, `EnvoyeeExperianLe`) reste sur l'instance. Celle des listes de codes est dans `edi.EnvoiListe`.
+7. **Une seule liste d'intervenants de relance**, visée deux fois par la relance : `AUTEUR` répétait trois codes d'`INTERVENANT`.
+8. **Le SQL de RIG v2 rangé en donnée** (procès-verbaux de non-dépôt, recherches de surveillances) garde ses noms V2, servis par `ModeleNeuf`.
+9. **Une ligne posée à la main dans la base de développement n'est pas reprise** (`procedures.md`, décision 16) : 17 instances, numéros 498465 à 498481.
+   Leurs 34 parties et 16 décisions restent en `v2` ; le compteur des instances repart après 498499, donc aucun numéro n'est donné deux fois.
+10. **Une instance a toujours son affaire, son type et sa nature ; un appel a toujours son classement.** C'est vrai de toutes les lignes de RIG_DEV : la base l'exige maintenant.
+    Un « code affaire absent » n'est donc plus un cas à traiter.
+
+## 4. Ce qui le garde
+
+| Contrôle | Ce qu'il prouve |
+|---|---|
+| `ImportCheck` | chaque colonne reprise, comparée valeur par valeur à RIG v2, jours compris |
+| `LecturesV2Check` | plus aucune lecture des tables de V2 remplacées ; plafond des procédures collectives 398 → 232 |
+| `ModeleV3Check` | noms, clés étrangères, colonnes que rien ne lit |
+| `TemoinsCheck` | les réponses du serveur, dont celles de 16 instances, avant et après |
+| `EchangesCheck` (`--judiciaire`, `--interjct`, `--infogreffe`, `--lrar`, `--decisions`), `EditionsCheck` | les flux et les documents comparés à ceux de RIG v2 |
+
+## 5. Ce qui reste en `v2`
+
+| Tables | Lot |
+|---|---|
+| `PARTIE`, `CHEF_DEMANDE`, `DECISION_JUDICIAIRE`, `VOIE_RECOURS`, `NOTE_PROCEDURE`, `DOSSIER_JUDICIAIRE`, `INSTANCE_JUGE` ; les listes `NAT_AFF_PART`, `QUALIF_*`, `DELIVRANCE`, `DEMAT_ORIGINE`, `RESSORT`, `CONTRADICTOIRE`, `AVANT_DIRE_DROIT` | 31 |
+| `PREVENTION`, `CREANCE_PC`, `CREANCE_TRANSITOIRE`, `MESURE`, `TYPE_MESURE` | 22 |
+
+La clé étrangère vers la décision se pose avec elle, au lot 31.

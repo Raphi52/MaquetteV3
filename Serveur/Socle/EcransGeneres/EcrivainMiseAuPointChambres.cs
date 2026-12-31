@@ -307,7 +307,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     private static async Task<int?> CompositionAsync(GesteEnCours geste, int idAudience, short numero, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) CMPST_ID_CMAUD FROM v2.COMPOSITION WHERE CMPST_ID_ADNC = @a AND CMPST_NUM_ORDRE = @n ORDER BY CMPST_ID_CMAUD
+            SELECT TOP (1) Id AS CMPST_ID_CMAUD FROM pcol.Composition WHERE IdAudience = @a AND NumeroOrdre = @n ORDER BY Id
             """, ct, new SqlParameter("@a", idAudience), new SqlParameter("@n", numero));
         return await r.ReadAsync(ct) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
     }
@@ -327,7 +327,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     /// <summary>Le type de classement existe-t-il (la liste de OPE_APP_AFFAIRE lit TYPE_CLASSEMENT).</summary>
     private static async Task<bool> ClassementExisteAsync(GesteEnCours geste, string classement, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_VALEUR = @t", ct, new SqlParameter("@t", classement));
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.TypeClassement WHERE Code = @t", ct, new SqlParameter("@t", classement));
         await r.ReadAsync(ct);
         return r.GetInt32(0) > 0;
     }
@@ -418,7 +418,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     {
         var code = impose?.Parametre ?? "";
         if (impose is null)
-        await using (var r = await geste.LireAsync("SELECT R_TYPEDECISI_PARAMETRE_EDITION FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+        await using (var r = await geste.LireAsync("SELECT ParametreEdition AS R_TYPEDECISI_PARAMETRE_EDITION FROM pcol.TypeDecision WHERE Code = @t", ct,
                          new SqlParameter("@t", type)))
             code = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "R_TYPEDECISI_PARAMETRE_EDITION") : "";
         if (code.Length == 0) return null;                                                     // R_TYPEDECISI_PARAMETRE_EDITION != "" (:1661)
@@ -450,7 +450,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     /// a la decision (OPE_DECISION_JUDICIAIRE_MJUDS.cs:487-494) ; null sans mesure liee.</summary>
     internal static async Task<string?> MesureLieeAsync(GesteEnCours geste, string type, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT R_TYPEDECISI_TYPE_MESURE_LIE FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+        await using var r = await geste.LireAsync("SELECT TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE FROM pcol.TypeDecision WHERE Code = @t", ct,
                                                   new SqlParameter("@t", type));
         return await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_TYPEDECISI_TYPE_MESURE_LIE") is { Length: > 0 } m ? m : null;
     }
@@ -460,7 +460,7 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     internal static async Task<bool> TypeDecisionSaisissableAsync(GesteEnCours geste, string type, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT COUNT(*) FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t AND R_TYPEDECISI_UTILISABLE_SAISIE = 1
+            SELECT COUNT(*) FROM pcol.TypeDecision WHERE Code = @t AND EstActif = 1
             """, ct, new SqlParameter("@t", type));
         await r.ReadAsync(ct);
         return r.GetInt32(0) > 0;
@@ -470,14 +470,14 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT aa.Id, aa.IdInstance, i.INSTN_NUM_ROLE, i.INSTN_TYPE_INSTANCE,
-                   CONVERT(bit, CASE WHEN i.INSTN_ID_PRCLL IS NULL THEN 0 ELSE 1 END) AS AvecPc, aa.CodePlumitif, aa.EtatRetour,
+            SELECT aa.Id, aa.IdInstance, i.NumeroRole AS INSTN_NUM_ROLE, i.TypeInstance AS INSTN_TYPE_INSTANCE,
+                   CONVERT(bit, CASE WHEN i.IdProcedure IS NULL THEN 0 ELSE 1 END) AS AvecPc, aa.CodePlumitif, aa.EtatRetour,
                    a.Id AS IdAudience, a.DateAudience, a.Heure, CONVERT(bit, ISNULL(ch.AComposition, 0)) AS AvecCompo,
-                   (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id) AS Compositions,
+                   (SELECT COUNT(*) FROM pcol.Composition AS c WHERE c.IdAudience = a.Id) AS Compositions,
                    (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_APPAF_DELIBERER = aa.Id) AS Deliberees
             FROM pcol.AppelAffaire AS aa WITH (UPDLOCK, HOLDLOCK)
             JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
+            JOIN pcol.Instance AS i ON i.Id = aa.IdInstance
             LEFT JOIN pcol.Chambre AS ch ON ch.Code = a.Chambre
             WHERE aa.Id = @id
             """, ct, new SqlParameter("@id", n));

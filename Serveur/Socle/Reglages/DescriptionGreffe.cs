@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.Reglages;
 /// DECRIRE LE GREFFE (TRA-025, lot 5 du plan-78e3a1ea) : son tribunal, ses reglages d'edition et ses demandes en ligne, lus dans la base
 /// V3 du greffe. Le tribunal au modele cible REF-002 (ref.InformationGreffe, ref.Greffe, ref.TypeGreffe : l'import a sens unique les remplit
 /// depuis INFO_GREFFE, CODE_GREFFE et TYPE_GREFFE, Serveur/Import/ReglesReferentiels.cs ; lot 34) ; le reste la ou la recopie l'a pose tel quel
-/// (v2.PARAM_EDITIONS, v2.WEB_PARAMETRAGE, v2.NATURE_AFFAIRE ; docs/reconstruction/recopie.md). Tout est une LECTURE : RIG v2 n'a aucun ecran
+/// (v2.PARAM_EDITIONS, v2.WEB_PARAMETRAGE, pcol.NatureAffaire ; docs/reconstruction/recopie.md). Tout est une LECTURE : RIG v2 n'a aucun ecran
 /// qui ecrive PARAM_EDITIONS ni INFO_GREFFE (grep « UPDATE PARAM_EDITIONS » du depot V2 : rien) ; ces lignes se posent a l'installation du greffe.
 ///
 /// SOURCE (ancien RIG) :
@@ -147,10 +147,10 @@ public static class DescriptionDuGreffe
         if (await TableAsync(cn, "v2.WEB_PARAMETRAGE", ct))
         {
             var natures = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-            if (await TableAsync(cn, "v2.NATURE_AFFAIRE", ct))
+            if (await TableAsync(cn, "pcol.NatureAffaire", ct))
                 foreach (var n in await LignesAsync(cn, """
-                    SELECT R_NATUREAFFA_TYPE_WEB AS Rubrique, R_NATUREAFFA_VALEUR AS Nature FROM v2.NATURE_AFFAIRE
-                    WHERE R_NATUREAFFA_TYPE_WEB IS NOT NULL ORDER BY R_NATUREAFFA_VALEUR
+                    SELECT RubriqueWeb AS Rubrique, Code AS Nature FROM pcol.NatureAffaire
+                    WHERE RubriqueWeb IS NOT NULL ORDER BY Code
                     """, ct))
                     (natures.TryGetValue(n["Rubrique"], out var l) ? l : natures[n["Rubrique"]] = []).Add(n["Nature"]);
             foreach (var r in await LignesAsync(cn,

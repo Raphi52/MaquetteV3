@@ -24,7 +24,7 @@ internal static partial class BancDemat
         new("AFFAIRE", "INSTN_ID_INSTN", "dbo.INSTANCE WHERE INSTN_NATURE_AFFAIRE NOT IN ('X', '') AND INSTN_TYPE_INSTANCE IN ('07', '08', '09', 'JC', 'RP', 'IP') AND INSTN_TOP_EXPERIAN = 0",
             [.. LignesInstance("INSTN_ID_INSTN IN (@cas)")],
             [
-                ("affaire", "SELECT INSTN_ID_INSTN cas, CONCAT(INSTN_TOP_EXPERIAN, '|', CONVERT(date, INSTN_DATE_EXPERIAN), '|', CONVERT(date, INSTN_DATE_MAJ_INFOG)) v FROM dbo.INSTANCE", "SELECT INSTN_ID_INSTN cas, CONCAT(INSTN_TOP_EXPERIAN, '|', CONVERT(date, INSTN_DATE_EXPERIAN), '|', CONVERT(date, INSTN_DATE_MAJ_INFOG)) v FROM v2.INSTANCE"),
+                ("affaire", "SELECT INSTN_ID_INSTN cas, CONCAT(INSTN_TOP_EXPERIAN, '|', CONVERT(date, INSTN_DATE_EXPERIAN), '|', CONVERT(date, INSTN_DATE_MAJ_INFOG)) v FROM dbo.INSTANCE", "SELECT INSTN_ID_INSTN cas, CONCAT(INSTN_TOP_EXPERIAN, '|', CONVERT(date, INSTN_DATE_EXPERIAN), '|', CONVERT(date, INSTN_DATE_MAJ_INFOG)) v FROM jeu.InstanceV2"),
                 ("historique", $"SELECT EXPHC_INSTN_ID_INSTN cas, {Historique} v FROM dbo.EXPERIAN_HISTO_CENTRALISATION", $"SELECT EXPHC_INSTN_ID_INSTN cas, {Historique} v FROM v2.EXPERIAN_HISTO_CENTRALISATION"),
                 ("ordre des parties", "SELECT PRT_ID_INSTN cas, CONCAT(PRT_ID_PRT, '=', PRT_NUM_ORDRE) v FROM dbo.PARTIE", "SELECT PRT_ID_INSTN cas, CONCAT(PRT_ID_PRT, '=', PRT_NUM_ORDRE) v FROM v2.PARTIE"),
                 ("audiences", "SELECT NULL cas, CONCAT(AUDNC_ID_ADNC, '=', AUDNC_TOP_DIFFUSION) v FROM dbo.AUDIENCE_CABINET", "SELECT NULL cas, CONCAT(Id, '=', EstDiffusee) v FROM pcol.Audience"),
@@ -338,7 +338,7 @@ internal static partial class BancDemat
         regles.RemoveAll(t => t.Cible != "edi.EnvoiListe" && roles.Any(r => r.V2 == t.Origine!.Table));
         // Une ligne supprimée garde le numéro de RIG v2, que sa règle donne hors de ses colonnes.
         foreach (var r in regles)
-            if (r.TableV2 == "AUDIENCE_CABINET_SUPPRIMEE" && r.Cible == "soc.LigneSupprimee") await VerserCompleteAsync(cn, r.Cible, $"SELECT s.*, N'{r.TableV2}' TableV2 FROM ({r.Source[..r.Source.LastIndexOf(" ORDER BY", StringComparison.Ordinal)]}) AS s");
+            if (r.TableV2 == "AUDIENCE_CABINET_SUPPRIMEE" && r.Cible == "soc.LigneSupprimee") await VerserCompleteAsync(cn, r.Cible, $"SELECT s.*, N'{r.TableV2}' TableV2 FROM ({r.Source}) AS s");
             else await VerserRegleAsync(cn, r, null, mots);
         foreach (var r in roles) await CopierLignes(source, cn, "dbo." + r.V2, "1 = 1", $"jeu.{r.V3}V2");
         foreach (var t in Inscrits.Where(lues.Contains)) await BancBanqueDeFrance.CopierAsync(source, null, cn, t, "1 = 1");

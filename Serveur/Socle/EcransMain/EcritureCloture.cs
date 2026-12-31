@@ -462,8 +462,8 @@ public static class EcritureCloture
         CodeAffaireSo? code = null;
         if (valeurCode.Length > 0)
             await using (var r = await geste.LireAsync("""
-                SELECT R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_NATURE_AFF, R_CODEAFFAIR_CODE_ACTE_PRO,
-                       R_CODEAFFAIR_NAT_AFF_PART FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c
+                SELECT Code AS R_CODEAFFAIR_VALEUR, SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE, TypeInstance AS R_CODEAFFAIR_TYPE_INSTANCE, NatureAffaire AS R_CODEAFFAIR_NATURE_AFF, TypeActeProcedure AS R_CODEAFFAIR_CODE_ACTE_PRO,
+                       NatureParticuliere AS R_CODEAFFAIR_NAT_AFF_PART FROM pcol.TypeAffaire WHERE Code = @c
                 """, ct, new SqlParameter("@c", valeurCode)))
                 if (await r.ReadAsync(ct))
                 {
@@ -613,7 +613,7 @@ public static class EcritureCloture
             var classement = Champ(RoutesCloture.ChampClassement) is { Length: > 0 } tc ? tc : classementDefaut;
             if (classement.Length == 0)
                 erreurs.Add("En enrôlement sur SO, vous devez spécifier un type de classement pour les audiences selectionnées pour le liquidateur " + liquidateur);
-            else if (await RelancesRsurv.Scalaire(geste, "SELECT R_TYPECLASSE_VALEUR FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_VALEUR = @t", ct,
+            else if (await RelancesRsurv.Scalaire(geste, "SELECT Code AS R_TYPECLASSE_VALEUR FROM pcol.TypeClassement WHERE Code = @t", ct,
                                                   new SqlParameter("@t", classement)) is null or DBNull)
                 return IssueGeste.Refuser($"Le type de classement « {classement} » du liquidateur {liquidateur} n'est pas dans la base du greffe.");
             var heureAppel = Champ(RoutesCloture.ChampHeureAppel) is { Length: > 0 } hp ? hp : null;
@@ -676,13 +676,13 @@ public static class EcritureCloture
             var nom = CreationV2.NomCourant(demandeur, defendeur);
 
             var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
-            var instance = await CreationV2.InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
+            var instance = await CreationV2.InsererAsync(geste, "pcol.Instance", "Id", new Dictionary<string, object?>
             {
-                ["INSTN_ID_AFFRE"] = affaire, ["INSTN_ID_PRCLL"] = pc.Id, ["INSTN_CODE_AFFAIRE"] = code.Valeur, ["INSTN_NATURE_AFFAIRE"] = code.Nature,
-                ["INSTN_NAT_AFF_PART"] = code.NatAffPart, ["INSTN_CODE_ACTE_PROCE"] = acte, ["INSTN_DATE_ACTE"] = jour, ["INSTN_DATE_SAISINE_GREFFE"] = jour,
-                ["INSTN_DATE_ENROLEMENT"] = jour, ["INSTN_TYPE_INSTANCE"] = code.TypeInstance, ["INSTN_ETAT_INSTANCE"] = "0", ["INSTN_ETAT_INFO"] = "1",
-                ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire, ["INSTN_NOM_COURANT"] = nom,
-                ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+                ["IdAffaire"] = affaire, ["IdProcedure"] = pc.Id, ["TypeAffaire"] = code.Valeur, ["NatureAffaire"] = code.Nature,
+                ["NatureParticuliere"] = code.NatAffPart, ["TypeActeProcedure"] = acte, ["DateActe"] = jour, ["DateSaisine"] = jour,
+                ["DateEnrolement"] = jour, ["TypeInstance"] = code.TypeInstance, ["Etat"] = "0",
+                ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire, ["NomCourant"] = nom,
+                ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             }, ct);
             // Les parties (Instance.cs:1437-1489) : le demandeur ; le défendeur PC (ordre 1) ; un défendeur par autre débiteur (ordre 2, 3...),
             // avec son adresse, son dossier, son non-inscrit et son répertoire (RIG v2 : une partie par débiteur, LiaisonEntiteOrigine = le débiteur).
@@ -913,12 +913,12 @@ public static class EcritureCloture
             if (await ReglageAsync(geste, reglage.Code, ct) is { Length: > 0 } c) codesClot.Add(c);
         if (codesClot.Count > 0)
             await using (var r = await geste.LireAsync($"""
-                SELECT i.INSTN_NUM_ROLE, ISNULL(ca.R_CODEAFFAIR_LIBELLE_ECRAN, i.INSTN_CODE_AFFAIRE) AS Libelle
-                FROM v2.INSTANCE AS i LEFT JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-                WHERE i.INSTN_ID_PRCLL = @pc AND i.INSTN_CODE_AFFAIRE IN ({string.Join(", ", codesClot.Select((_, i) => $"@c{i}"))})
-                  AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-                       WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND ISNULL(t.R_TYPEDECISI_ADD_EXPERTISE, 0) = 0 AND ISNULL(d.DCJDC_AVANT_DIRE_DROIT, '') <> '1') <= 1
-                ORDER BY i.INSTN_ID_INSTN
+                SELECT i.NumeroRole AS INSTN_NUM_ROLE, ISNULL(ca.Libelle, i.TypeAffaire) AS Libelle
+                FROM pcol.Instance AS i LEFT JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+                WHERE i.IdProcedure = @pc AND i.TypeAffaire IN ({string.Join(", ", codesClot.Select((_, i) => $"@c{i}"))})
+                  AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
+                       WHERE d.DCJDC_ID_INSTN = i.Id AND ISNULL(t.AExpertise, 0) = 0 AND ISNULL(d.DCJDC_AVANT_DIRE_DROIT, '') <> '1') <= 1
+                ORDER BY i.Id
                 """, ct, [new SqlParameter("@pc", idPc), .. codesClot.Select((c, i) => new SqlParameter($"@c{i}", c))]))
                 while (await r.ReadAsync(ct))
                     enCours.Add($"L'instance {FormeLigne.Texte(r, "INSTN_NUM_ROLE").Trim()} ({FormeLigne.Texte(r, "Libelle").Trim()}) est actuellement en cours " +
@@ -930,9 +930,9 @@ public static class EcritureCloture
         CodeAffaireRequete? code = null;
         if (await ReglageAsync(geste, reglageCode, ct) is { Length: > 0 } valeurCode)
             await using (var r = await geste.LireAsync("""
-                SELECT R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_NATURE_AFF, R_CODEAFFAIR_CODE_ACTE_PRO,
-                       CONVERT(bit, ISNULL(R_CODEAFFAIR_NUM_REPERTOIRE, 0)) AS Repertoire, R_CODEAFFAIR_NAT_AFF_PART
-                FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c
+                SELECT Code AS R_CODEAFFAIR_VALEUR, SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE, TypeInstance AS R_CODEAFFAIR_TYPE_INSTANCE, NatureAffaire AS R_CODEAFFAIR_NATURE_AFF, TypeActeProcedure AS R_CODEAFFAIR_CODE_ACTE_PRO,
+                       CONVERT(bit, ISNULL(ANumeroRepertoire, 0)) AS Repertoire, NatureParticuliere AS R_CODEAFFAIR_NAT_AFF_PART
+                FROM pcol.TypeAffaire WHERE Code = @c
                 """, ct, new SqlParameter("@c", valeurCode)))
                 if (await r.ReadAsync(ct))
                 {
@@ -984,7 +984,7 @@ public static class EcritureCloture
         }
         var nature = Saisi(Sec, RoutesCloture.ChampNature) is { Length: > 0 } n ? EcrivainNouvelleInstance.Code(n) : code.Nature ?? "";
         if (nature.Length == 0) erreurs.Add(Rouge(RoutesCloture.ChampNature, CreationV2.Obligatoire(RoutesCloture.ChampNature)));
-        else if (await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.NATURE_AFFAIRE WHERE R_NATUREAFFA_VALEUR = @v", ct, new SqlParameter("@v", nature)) is 0)
+        else if (await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.NatureAffaire WHERE Code = @v", ct, new SqlParameter("@v", nature)) is 0)
             erreurs.Add(Rouge(RoutesCloture.ChampNature, $"La nature d'affaire « {nature} » n'existe pas dans la base du greffe."));
 
         // LES PARTIES (ActeSaisine_ChangementValeur, :309-353) : le demandeur choisi parmi les parties possibles, ou saisi ; le défendeur
@@ -1035,7 +1035,7 @@ public static class EcritureCloture
                 erreurs.Add(RougeAudience(RoutesCloture.ChampHeureAudience, $"{audiences.Count} audiences correspondent au(x) critère(s), veuillez lancer la recherche. Précisez l'heure ({criteres})."));
             else audience = audiences[0];
             if (classement.Length == 0) erreurs.Add(RougeAudience(RoutesCloture.ChampClassement, CreationV2.Obligatoire(RoutesCloture.ChampClassement)));
-            else if (await RelancesRsurv.Scalaire(geste, "SELECT R_TYPECLASSE_VALEUR FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_VALEUR = @t", ct,
+            else if (await RelancesRsurv.Scalaire(geste, "SELECT Code AS R_TYPECLASSE_VALEUR FROM pcol.TypeClassement WHERE Code = @t", ct,
                                                   new SqlParameter("@t", classement)) is null or DBNull)
                 erreurs.Add(RougeAudience(RoutesCloture.ChampClassement, $"Le type de classement « {classement} » n'est pas dans la base du greffe."));
         }
@@ -1088,13 +1088,13 @@ public static class EcritureCloture
         }
         var nom = CreationV2.NomCourant(demandeur!.Designation, defendeurs.FirstOrDefault()?.Designation);
         var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant }, ct);
-        var instance = await CreationV2.InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
+        var instance = await CreationV2.InsererAsync(geste, "pcol.Instance", "Id", new Dictionary<string, object?>
         {
-            ["INSTN_ID_AFFRE"] = affaire, ["INSTN_ID_PRCLL"] = pc.Id, ["INSTN_CODE_AFFAIRE"] = code.Valeur, ["INSTN_NATURE_AFFAIRE"] = nature,
-            ["INSTN_NAT_AFF_PART"] = code.NatAffPart, ["INSTN_CODE_ACTE_PROCE"] = acte, ["INSTN_DATE_ACTE"] = dateActe, ["INSTN_DATE_SAISINE_GREFFE"] = saisine,
-            ["INSTN_DATE_ENROLEMENT"] = jour, ["INSTN_TYPE_INSTANCE"] = code.TypeInstance, ["INSTN_ETAT_INSTANCE"] = "0", ["INSTN_ETAT_INFO"] = "1",
-            ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire, ["INSTN_NOM_COURANT"] = nom,
-            ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            ["IdAffaire"] = affaire, ["IdProcedure"] = pc.Id, ["TypeAffaire"] = code.Valeur, ["NatureAffaire"] = nature,
+            ["NatureParticuliere"] = code.NatAffPart, ["TypeActeProcedure"] = acte, ["DateActe"] = dateActe, ["DateSaisine"] = saisine,
+            ["DateEnrolement"] = jour, ["TypeInstance"] = code.TypeInstance, ["Etat"] = "0",
+            ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire, ["NomCourant"] = nom,
+            ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
         }, ct);
         var colonnesPartie = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
         foreach (var (p, qualif, ordre) in defendeurs.Select((d, i) => (d, "F", (short)(i + 1))).Prepend((demandeur, "D", (short)1)))
@@ -1372,8 +1372,8 @@ public static class EcritureCloture
         var audiences = new List<AudienceChoisie>();
         await using var r = await geste.LireAsync($"""
             SELECT a.Id, {AudiencesV2.Libelle} AS Libelle,
-                   (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id) AS Compositions,
-                   (SELECT MIN(c.CMPST_ID_CMAUD) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id) AS Composition
+                   (SELECT COUNT(*) FROM pcol.Composition AS c WHERE c.IdAudience = a.Id) AS Compositions,
+                   (SELECT MIN(c.Id) FROM pcol.Composition AS c WHERE c.IdAudience = a.Id) AS Composition
             FROM pcol.Audience AS a {AudiencesV2.Jointures}
             WHERE a.DateAudience >= @jour AND a.DateAudience < DATEADD(day, 1, @jour) AND a.EstAudience = 1 AND (@heure IS NULL OR a.Heure = @heure)
             ORDER BY a.Heure, a.Id
@@ -1391,11 +1391,11 @@ public static class EcritureCloture
     private static async Task<DateTime?> DateSaisinePcAsync(GesteEnCours geste, int idPc, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, """
             SELECT TOP (1) d.Saisine FROM (
-                SELECT 0 AS Rang, ISNULL(i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_DATE_ACTE) AS Saisine, i.INSTN_DATE_ENROLEMENT AS Enrolement, i.INSTN_ID_INSTN AS Id
-                FROM v2.INSTANCE AS i WHERE i.INSTN_ID_PRCLL = @pc
+                SELECT 0 AS Rang, ISNULL(i.DateSaisine, i.DateActe) AS Saisine, i.DateEnrolement AS Enrolement, i.Id AS Id
+                FROM pcol.Instance AS i WHERE i.IdProcedure = @pc
                 UNION ALL
-                SELECT 1, ISNULL(i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_DATE_ACTE), i.INSTN_DATE_ENROLEMENT, i.INSTN_ID_INSTN
-                FROM pcol.ProcedureCollective AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_PRCLL = p.IdProcedureJointe WHERE p.Id = @pc
+                SELECT 1, ISNULL(i.DateSaisine, i.DateActe), i.DateEnrolement, i.Id
+                FROM pcol.ProcedureCollective AS p JOIN pcol.Instance AS i ON i.IdProcedure = p.IdProcedureJointe WHERE p.Id = @pc
             ) AS d WHERE d.Saisine IS NOT NULL ORDER BY d.Rang, d.Enrolement, d.Id
             """, ct, new SqlParameter("@pc", idPc)) is DateTime d ? d.Date : null;
 
@@ -1485,7 +1485,7 @@ public static class EcritureCloture
         {
             if (!int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
                 return IssueGeste.Refuser($"« {texte} » n'est pas l'identifiant d'une instance de clôture.");
-            await using var r = await geste.LireAsync("SELECT INSTN_ID_PRCLL, INSTN_CODE_AFFAIRE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", id));
+            await using var r = await geste.LireAsync("SELECT IdProcedure AS INSTN_ID_PRCLL, TypeAffaire AS INSTN_CODE_AFFAIRE FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", id));
             if (!await r.ReadAsync(ct) || r["INSTN_ID_PRCLL"] is not int idPc || !codes.Contains(FormeLigne.Texte(r, "INSTN_CODE_AFFAIRE").Trim()))
                 return IssueGeste.Refuser($"L'instance {id} n'est pas une instance de clôture sur requête : pas de récapitulatif. Rien n'est enregistré.");
             if (!enroles.Contains((idPc, id))) enroles.Add((idPc, id));
@@ -1570,10 +1570,10 @@ public static class EcritureCloture
         foreach (var id in ids)
         {
             await using var r = await geste.LireAsync($"""
-                SELECT i.INSTN_ID_INSTN, i.INSTN_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, i.INSTN_ID_AFFRE, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL,
-                       i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, i.INSTN_CODE_AFFAIRE, i.INSTN_CODE_ACTE_PROCE
-                FROM v2.INSTANCE AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
-                WHERE i.INSTN_ID_INSTN = @id {LectureCloture.FiltreConvocations}
+                SELECT i.Id AS INSTN_ID_INSTN, i.IdProcedure AS INSTN_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, i.IdAffaire AS INSTN_ID_AFFRE, i.NumeroRole AS INSTN_NUM_ROLE, i.NumeroRepertoire AS INSTN_NUM_REP_GENERAL,
+                       i.NomCourant AS INSTN_NOM_COURANT, i.DateEnrolement AS INSTN_DATE_ENROLEMENT, i.TypeAffaire AS INSTN_CODE_AFFAIRE, i.TypeActeProcedure AS INSTN_CODE_ACTE_PROCE
+                FROM pcol.Instance AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
+                WHERE i.Id = @id {LectureCloture.FiltreConvocations}
                 """, ct,
                 new SqlParameter("@id", id), new SqlParameter("@code2", System.Data.SqlDbType.VarChar, 40) { Value = Valeur(codeRequete) },
                 new SqlParameter("@code3", System.Data.SqlDbType.VarChar, 40) { Value = Valeur(codeRequeteAv2006) },

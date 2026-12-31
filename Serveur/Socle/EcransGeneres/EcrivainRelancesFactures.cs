@@ -250,12 +250,12 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
 
         // Les lignes des lettres (##RELFACTIMPAY), lues AVANT le passage au niveau suivant : la lettre porte le niveau d'avant (:1517-1519).
         var contact = await ReglageAsync(geste, "EXPRESSO_LC_CONTACT", ct) ?? "N";
-        var colonnesInstance = await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct);
+        var colonnesInstance = await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct);
         var parClient = new List<LettresDuClient>();
         foreach (var (f, du) in lettres)
         {
             var (abrege, nom, ligneLettre) = await LigneLettreAsync(geste, f.Numero, f.Niveau, du, maxArticles, contact,
-                colonnesInstance.Contains("INSTN_NOM_COURANT"), ct);
+                colonnesInstance.Contains("NomCourant"), ct);
             if (parClient.Find(c => c.IdClient == f.IdClient) is not { } client)
                 parClient.Add(client = new LettresDuClient(f.IdClient, abrege, nom));
             client.Lignes.Add(ligneLettre);
@@ -400,7 +400,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         var nomCourant = "";
         if (avecInstance && affaireArticle is { } affaire)
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(INSTN_NOM_COURANT, '') FROM v2.INSTANCE WHERE INSTN_ID_AFFRE = @a ORDER BY INSTN_ID_INSTN",
+            await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(NomCourant, '') FROM pcol.Instance WHERE IdAffaire = @a ORDER BY Id",
                 ct, new SqlParameter("@a", affaire));
             if (await r.ReadAsync(ct)) nomCourant = r.GetString(0);
         }
@@ -422,7 +422,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     internal static async Task<List<object?[]>> LignesListeAsync(GesteEnCours geste, IReadOnlyList<FactureImpayee> impayees, bool avecArticles, CancellationToken ct)
     {
         var contact = await ReglageAsync(geste, "EXPRESSO_LC_CONTACT", ct) ?? "N";
-        var avecInstance = (await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_NOM_COURANT");
+        var avecInstance = (await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct)).Contains("NomCourant");
         var lignes = new List<object?[]>();
         foreach (var i in impayees)
         {

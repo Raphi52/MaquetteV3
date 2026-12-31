@@ -76,10 +76,10 @@ internal static partial class BancJudiciaire
 
         // --- Les refus : deja traite ; une audience introuvable, puis la meme retrouvee ; rien n'est ecrit.
         Exiger((await Accepter(tires[0]["i"])).Message.Contains("vient d'être traité", StringComparison.Ordinal), "un enrôlement déjà accepté ne crée pas une seconde affaire");
-        var avant = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.INSTANCE"))[0]["n"]!;
+        var avant = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.InstanceV2"))[0]["n"]!;
         await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL WHERE RPJCE_ID_RPJCE = @i; DELETE FROM pcol.Audience;", ("@i", tires[0]["i"]));
         var sans = await Accepter(tires[0]["i"]);
-        Exiger(sans.Message.Contains("Aucune audience ne correspond", StringComparison.Ordinal) && (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.INSTANCE"))[0]["n"]! == avant, "une audience introuvable : refusé, rien n'est écrit");
+        Exiger(sans.Message.Contains("Aucune audience ne correspond", StringComparison.Ordinal) && (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.InstanceV2"))[0]["n"]! == avant, "une audience introuvable : refusé, rien n'est écrit");
     }
 
     /// <summary>Les tables que l'acceptation lit et ecrit, remplies depuis RIG_DEV ; les enrolements et les demandes joues redeviennent « à traiter ».</summary>
@@ -102,8 +102,9 @@ internal static partial class BancJudiciaire
             foreach (var l in await Lire(b.Rig, $"SELECT {prefixe}_VALEUR v, {prefixe}_INFOGREFFE i FROM {table} WHERE {prefixe}_VALEUR <> ''"))
                 await Lire(b.Greffe, $"IF EXISTS (SELECT 1 FROM {cible} WHERE Code = @v) UPDATE {cible} SET CodeInfogreffe = @i WHERE Code = @v ELSE BEGIN TRY INSERT INTO {cible} (Code, CodeInfogreffe) VALUES (@v, @i) END TRY BEGIN CATCH END CATCH", ("@v", l["v"]), ("@i", l["i"]));
         }
-        foreach (var t in (await Lire(b.Greffe, "SELECT DISTINCT R_CODEAFFAIR_TYPE_NUM_ROLE t FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_INFOGREFFE IS NOT NULL AND R_CODEAFFAIR_TYPE_NUM_ROLE <> ''")).Select(l => ((string)l["t"]!).Trim()).Append("JGAFF").Distinct())
-            await Lire(b.Greffe, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) SELECT @t, y, 'LAQC', 2, LEFT(@t, 1), 5, 1 FROM (VALUES (2024), (2025), (2026), (2027)) a(y)", ("@t", t));
+        // Un numéro de répertoire (JGAFF) tient en 10 caractères, un numéro de rôle en 11.
+        foreach (var t in (await Lire(b.Greffe, "SELECT DISTINCT R_CODEAFFAIR_TYPE_NUM_ROLE t FROM jeu.TypeAffaireV2 WHERE R_CODEAFFAIR_INFOGREFFE IS NOT NULL AND R_CODEAFFAIR_TYPE_NUM_ROLE <> ''")).Select(l => ((string)l["t"]!).Trim()).Append("JGAFF").Distinct())
+            await Lire(b.Greffe, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) SELECT @t, y, 'LAQC', 2, LEFT(@t, 1), IIF(@t = 'JGAFF', 4, 5), 1 FROM (VALUES (2024), (2025), (2026), (2027)) a(y)", ("@t", t));
         await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1', RPJCE_DATE_TRAITEMENT_RIG = NULL, RPJCE_ID_INSTN = NULL; UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q', DMND_NUM_INDICATIF = NULL, DMND_LES_NUMEROS = NULL, DMND_DATE_VALIDATION = NULL");
     }
 

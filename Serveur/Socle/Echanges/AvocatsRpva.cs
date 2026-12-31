@@ -331,7 +331,7 @@ public static class AvocatsRpva
         var appels = new List<(int Id, int Audience, DateTime? Le, string? Note)>();
         await using (var r = await geste.LireAsync("""
             SELECT a.Id, a.IdAudience, u.DateAudience, a.NoteAudience FROM pcol.AppelAffaire AS a LEFT JOIN pcol.Audience AS u ON u.Id = a.IdAudience
-            WHERE a.IdInstance = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @n ORDER BY INSTN_ID_INSTN) ORDER BY a.NumeroOrdre
+            WHERE a.IdInstance = (SELECT TOP (1) Id FROM pcol.Instance WHERE NumeroRole = @n ORDER BY Id) ORDER BY a.NumeroOrdre
             """, ct, new SqlParameter("@n", affaire)))
             while (await r.ReadAsync(ct)) appels.Add((r.GetInt32(0), r.GetInt32(1), r["DateAudience"] as DateTime?, r["NoteAudience"] as string));
         if (appels.Count == 0)
@@ -369,7 +369,7 @@ public static class AvocatsRpva
         string V(string chemin) => MessagesExtelia.Valeur(demande, chemin);
         await AvocatAsync(geste, V("cnbfAvocatTransmission"), "Une demande de transmission de conclusions RPJC", "la demande de transmission de conclusions", ct);
         var affaire = V("affaire/numeroAffaire");
-        var connue = await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) 1 FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @n", ct, new SqlParameter("@n", affaire)) is not null;
+        var connue = await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) 1 FROM pcol.Instance WHERE NumeroRole = @n", ct, new SqlParameter("@n", affaire)) is not null;
         var rejet = connue ? null : $"Rejet automatique : Aucune instance de numéro {affaire} n'existe dans notre base de donnée.";
         var id = await geste.InsererAsync("v2.DEMAT_RPJC_TRCNC", "RPJCC_ID_RPJCC", new Dictionary<string, object?>
         {
@@ -597,8 +597,8 @@ public static class AvocatsRpva
         if (f == FamilleRpva.Enrolement)
         {
             var a = await LigneAsync(baseGreffe, $"""
-                SELECT TOP (1) i.INSTN_NUM_ROLE, a.HeureAppel, {audience} FROM v2.INSTANCE AS i LEFT JOIN pcol.AppelAffaire AS a ON a.IdInstance = i.INSTN_ID_INSTN LEFT JOIN pcol.Audience AS u ON u.Id = a.IdAudience
-                WHERE i.INSTN_ID_INSTN = @p ORDER BY a.NumeroOrdre DESC
+                SELECT TOP (1) i.NumeroRole AS INSTN_NUM_ROLE, a.HeureAppel, {audience} FROM pcol.Instance AS i LEFT JOIN pcol.AppelAffaire AS a ON a.IdInstance = i.Id LEFT JOIN pcol.Audience AS u ON u.Id = a.IdAudience
+                WHERE i.Id = @p ORDER BY a.NumeroOrdre DESC
                 """, l["RPJCE_ID_INSTN"], ct) ?? throw new InvalidOperationException("l'instance de l'enrôlement accepté est introuvable");
             if (a["Id"] is not int id) throw new InvalidOperationException($"Il n'y a aucun appel d'affaire pour l'instance : {Texte(a, "INSTN_NUM_ROLE")}");
             MessagesExtelia.Ajouter(acceptee, "numeroAffaire", Texte(a, "INSTN_NUM_ROLE"));
@@ -607,8 +607,8 @@ public static class AvocatsRpva
         }
         if (l["RPJCR_ID_AUDIENCE_CHOISIE"] is not int choisie) throw new InvalidOperationException("Il n'y a aucune audience choisie");
         var u = await LigneAsync(baseGreffe, $"""
-            SELECT {audience}, (SELECT CASE WHEN COUNT(*) = 1 THEN MAX(p.HeureAppel) END FROM pcol.AppelAffaire AS p JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = p.IdInstance
-                WHERE p.IdAudience = u.Id AND i.INSTN_NUM_ROLE = @r) AS HeureAppel FROM pcol.Audience AS u WHERE u.Id = @p
+            SELECT {audience}, (SELECT CASE WHEN COUNT(*) = 1 THEN MAX(p.HeureAppel) END FROM pcol.AppelAffaire AS p JOIN pcol.Instance AS i ON i.Id = p.IdInstance
+                WHERE p.IdAudience = u.Id AND i.NumeroRole = @r) AS HeureAppel FROM pcol.Audience AS u WHERE u.Id = @p
             """, choisie, ct, new SqlParameter("@r", l["RPJCR_NUMERO_AFFAIRE"] ?? DBNull.Value)) ?? throw new InvalidOperationException($"l'audience choisie {choisie} est introuvable");
         MessagesExtelia.Ajouter(acceptee, "numeroAffaire", Texte(l, "RPJCR_NUMERO_AFFAIRE"));
         var cabinet = Texte(u, "Cabinet");

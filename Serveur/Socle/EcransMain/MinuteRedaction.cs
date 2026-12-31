@@ -39,16 +39,16 @@ internal static class MinuteRedaction
     {
         if (geste.Demande.Ids is not [var texte] || !int.TryParse(texte, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
             return IssueGeste.Refuser("Choisissez une décision de la liste.");
-        var repGeneral = (await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_NUM_REP_GENERAL") ? "i.INSTN_NUM_REP_GENERAL" : "NULL";
+        var repGeneral = (await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct)).Contains("NumeroRepertoire") ? "i.NumeroRepertoire" : "NULL";
         int instance;
         int? affaire;
         string role, nom, minute, general, etat;
         await using (var r = await geste.LireAsync($"""
-            SELECT d.DCJDC_ID_INSTN, i.INSTN_ID_AFFRE, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, d.DCJDC_NUM_REPERTOIRE, {repGeneral} AS General, d.DCJDC_ETAT_REDACTION
+            SELECT d.DCJDC_ID_INSTN, i.IdAffaire AS INSTN_ID_AFFRE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, d.DCJDC_NUM_REPERTOIRE, {repGeneral} AS General, d.DCJDC_ETAT_REDACTION
             FROM v2.DECISION_JUDICIAIRE AS d WITH (UPDLOCK)
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-            JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-            WHERE d.DCJDC_ID_DCJDC = @id AND ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN {LectureRedaction.Series}
+            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+            JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+            WHERE d.DCJDC_ID_DCJDC = @id AND ca.SerieRole IN {LectureRedaction.Series}
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cette décision n'est plus dans la base du greffe : relisez la liste.");

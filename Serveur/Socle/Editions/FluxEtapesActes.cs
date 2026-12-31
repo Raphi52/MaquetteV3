@@ -31,9 +31,9 @@ internal sealed partial class ExtractionJudiciaire
         SELECT d.DCJDC_ID_DCJDC, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_CONTRADICTOIRE, d.DCJDC_RESSORT, d.DCJDC_TYPE_DECISION,
                d.DCJDC_AVEC_PIECE_NUMERISE, d.DCJDC_NATURE_DOC_GED, d.DCJDC_TYPE_DEPOSANT_GED, d.DCJDC_ID_DEPOSANT_GED, d.DCJDC_NOM_DEPOSANT_GED,
                x.Nom AS R_JURIDICTIO_NOM_JURIDICTION, d.DCJDC_ID_GRASS, g.Civilite, g.Prenom, g.Nom, g.Statut, d.DCJDC_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Prenom AS JUG_PRENOM, j.Patronyme AS JUG_NOM, j.Statut AS JUG_STATUT,
-               t.R_TYPEDECISI_TEXTE_LOI, i.INSTN_DATE_SAISINE_GREFFE
-        FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN LEFT JOIN pcol.Juge AS j ON j.Id = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS
-        LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+               t.TexteLoi AS R_TYPEDECISI_TEXTE_LOI, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE
+        FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN LEFT JOIN pcol.Juge AS j ON j.Id = d.DCJDC_ID_JUG LEFT JOIN ref.GreffierAssermente AS g ON g.Id = d.DCJDC_ID_GRASS
+        LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
         LEFT JOIN ref.Juridiction AS x ON x.Code = d.DCJDC_JURIDICTION_EXTERIEURE
         """;
 
@@ -134,9 +134,9 @@ internal sealed partial class ExtractionJudiciaire
     private async Task InstanceCalculeeAsync(FluxXml.Noeud op, Dictionary<string, object?> i)
     {
         var principale = i["INSTN_ID_INSTN_INSTANCE_PRINCIPA"] is int p ? await Ligne("""
-            SELECT i.INSTN_NUM_ROLE, (SELECT TOP (1) COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, (SELECT TOP (1) COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = i.Id
                     ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS Decision
-            FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @p
+            FROM pcol.Instance AS i WHERE i.Id = @p
             """, ("@p", p)) : null;
         var (greffe, exterieur) = await CoutOppositionAsync((int)i["INSTN_ID_INSTN"]!, i["INSTN_DATE_SAISINE_GREFFE"] as DateTime?);
         op.Ult("cout de l'opposition IP Greffe", greffe).Ult("cout de l'opposition IP Greffe ext", exterieur);
@@ -242,7 +242,7 @@ internal sealed partial class ExtractionJudiciaire
         if (idInstance is not int id || await Ligne("""
                 SELECT c.CRTRA_ID_CRTRA, c.CRTRA_LIEU_CONTEST_CREANCE, c.CRTRA_OBSERVATIONS, c.CRTRA_REFERENCES_CR, c.CRTRA_REF_MAND, c.CRTRA_NATURE_CHIRO, c.CRTRA_NATURE_CONTESTATION,
                        c.CRTRA_DATE_INSERTION_RIG, c.CRTRA_DATE_CREATION, c.CRTRA_REJETE, c.CRTRA_TOTAL_DECLARE, c.CRTRA_NATURE_CREANCE_ADM, c.CRTRA_NATURE_NONECHU, c.CRTRA_NATURE_PRIVI, c.CRTRA_NATURE_PROVI
-                FROM v2.INSTANCE AS i JOIN v2.CREANCE_TRANSITOIRE AS c ON c.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA WHERE i.INSTN_ID_INSTN = @i
+                FROM pcol.Instance AS i JOIN v2.CREANCE_TRANSITOIRE AS c ON c.CRTRA_ID_CRTRA = i.IdCreanceTransitoire WHERE i.Id = @i
                 """, ("@i", id)) is not { } c) return;
         // La convocation du creancier (LOT2_CCREAN_CONV_CRE, 4 296 recommandes depuis 2025) imprime les deux montants : la V3 les laissait vides (tirage du 24/12/2026).
         string Clair(string colonne) => c[colonne] is DateTime d ? DateClaire(d) : "";

@@ -844,10 +844,8 @@ internal static partial class DepotsPcV2
 
         // DateReferenceFacturation (ProcedureCollective.cs:500-514) : la premiere saisine de ses instances, sinon ses dates.
         DateTime? saisine = null;
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)) is var ci && ci.Contains("INSTN_ID_PRCLL") && ci.Contains("INSTN_DATE_SAISINE_GREFFE"))
-            await using (var r = await geste.LireAsync("SELECT MIN(INSTN_DATE_SAISINE_GREFFE) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL = @pc", ct,
-                             new SqlParameter("@pc", pc.Id)))
-                if (await r.ReadAsync(ct) && !r.IsDBNull(0)) saisine = r.GetDateTime(0);
+        await using (var r = await geste.LireAsync("SELECT MIN(DateSaisine) FROM pcol.Instance WHERE IdProcedure = @pc", ct, new SqlParameter("@pc", pc.Id)))
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) saisine = r.GetDateTime(0);
         var reference = saisine ?? retabl ?? sauvegarde ?? crise ?? ouverture ?? geste.Maintenant;
 
         // Les destinataires de la PC, par leur code (RecupDestEditLot2FROMProcedureCollective).
@@ -1086,11 +1084,9 @@ internal static partial class DepotsPcV2
     internal static async Task<ContextePc> ContextePreventionAsync(GesteEnCours geste, Pc prv, CancellationToken ct)
     {
         DateTime? reference = null;
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)) is var ci && ci.Contains("INSTN_ID_PREVE") && ci.Contains("INSTN_DATE_SAISINE_GREFFE"))
-            await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WHERE INSTN_ID_PREVE = @p AND INSTN_DATE_SAISINE_GREFFE IS NOT NULL ORDER BY INSTN_ID_INSTN
-                """, ct, new SqlParameter("@p", prv.Id)))
-                if (await r.ReadAsync(ct)) reference = r.GetDateTime(0);
+        await using (var r = await geste.LireAsync("SELECT TOP (1) DateSaisine FROM pcol.Instance WHERE IdPrevention = @p AND DateSaisine IS NOT NULL ORDER BY Id", ct,
+                         new SqlParameter("@p", prv.Id)))
+            if (await r.ReadAsync(ct)) reference = r.GetDateTime(0);
         if (reference is null && (await EditionsV2.ColonnesAsync(geste, "v2.PREVENTION", ct)).Contains("PREVE_DATE_OUVERTURE"))
             await using (var r = await geste.LireAsync("SELECT PREVE_DATE_OUVERTURE FROM v2.PREVENTION WHERE PREVE_ID_PREVE = @p", ct, new SqlParameter("@p", prv.Id)))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) reference = r.GetDateTime(0);

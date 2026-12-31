@@ -104,15 +104,15 @@ internal sealed class EcrivainComposition : IEcrivainEcran
         if (saisiParquetier.Length > 0)
         {
             if (Liste(saisiParquetier).Count > 1) return IssueGeste.Refuser(new ChampEnErreur(ParametreParquetier, "Une composition a zéro ou un parquetier."));
-            parquetier = await PersonneAsync(geste, "pcol.Parquetier", "Numero", "Abrege", "EstActif", saisiParquetier, ct);
+            parquetier = await PersonneAsync(geste, "pcol.Parquetier", "Id", "Abrege", "EstActif", saisiParquetier, ct);
             if (parquetier is null) return IssueGeste.Refuser(new ChampEnErreur(ParametreParquetier, $"Le parquetier « {saisiParquetier} » n'est pas utilisable en saisie dans la base du greffe (abrégé inconnu, en double ou inactif)."));
         }
 
         // LA COMPOSITION de l'audience : la creer (PROC_COMPO.cs:216-217, numero 1 : AudienceCabinet.cs:1338-1350) ou reprendre la seule.
         var compositions = new List<(int Id, short Ordre, int Greffier, int? Parquetier)>();
         await using (var r = await geste.LireAsync("""
-            SELECT CMPST_ID_CMAUD, CMPST_NUM_ORDRE, CMPST_ID_GRASS, CMPST_ID_PRQTR FROM v2.COMPOSITION WITH (UPDLOCK, HOLDLOCK)
-            WHERE CMPST_ID_ADNC = @id ORDER BY CMPST_NUM_ORDRE, CMPST_ID_CMAUD
+            SELECT Id AS CMPST_ID_CMAUD, NumeroOrdre AS CMPST_NUM_ORDRE, IdGreffierAssermente AS CMPST_ID_GRASS, IdParquetier AS CMPST_ID_PRQTR FROM pcol.Composition WITH (UPDLOCK, HOLDLOCK)
+            WHERE IdAudience = @id ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@id", idAudience)))
             while (await r.ReadAsync(ct))
                 compositions.Add((Convert.ToInt32(r["CMPST_ID_CMAUD"], CultureInfo.InvariantCulture), Convert.ToInt16(r["CMPST_NUM_ORDRE"], CultureInfo.InvariantCulture),
@@ -126,10 +126,10 @@ internal sealed class EcrivainComposition : IEcrivainEcran
         var siegeants = new List<(int Id, int Juge)>();
         if (compositions.Count == 0)
         {
-            idComposition = await geste.InsererAsync("v2.COMPOSITION", "CMPST_ID_CMAUD", new Dictionary<string, object?>
+            idComposition = await geste.InsererAsync("pcol.Composition", "Id", new Dictionary<string, object?>
             {
-                ["CMPST_ID_ADNC"] = idAudience, ["CMPST_NUM_ORDRE"] = (short)1, ["CMPST_ID_GRASS"] = greffier.Id,
-                ["CMPST_ID_PRQTR"] = parquetier?.Id, ["CMPST_PAR_DEFAUT"] = true,
+                ["IdAudience"] = idAudience, ["NumeroOrdre"] = (short)1, ["IdGreffierAssermente"] = greffier.Id,
+                ["IdParquetier"] = parquetier?.Id, ["EstParDefaut"] = true,
             }, ct);
         }
         else
@@ -137,15 +137,15 @@ internal sealed class EcrivainComposition : IEcrivainEcran
             var c = compositions[0];
             idComposition = c.Id;
             await using (var r = await geste.LireAsync("""
-                SELECT SGR_ID_SGR, SGR_ID_JUG FROM v2.SIEGER WITH (UPDLOCK, HOLDLOCK) WHERE SGR_ID_CMAUD = @c ORDER BY SGR_NUM_ORDRE, SGR_ID_SGR
+                SELECT Id AS SGR_ID_SGR, IdJuge AS SGR_ID_JUG FROM pcol.Siege WITH (UPDLOCK, HOLDLOCK) WHERE IdComposition = @c ORDER BY NumeroOrdre, Id
                 """, ct, new SqlParameter("@c", c.Id)))
                 while (await r.ReadAsync(ct))
                     siegeants.Add((Convert.ToInt32(r["SGR_ID_SGR"], CultureInfo.InvariantCulture), Convert.ToInt32(r["SGR_ID_JUG"], CultureInfo.InvariantCulture)));
             avant = new { Juges = siegeants.Select(s => s.Juge).ToArray(), Greffier = c.Greffier, Parquetier = c.Parquetier };
             // La seule composition est renumerotee 1 (AudienceCabinet.cs:1338-1350), donc par defaut (Composition.cs:359).
             await geste.EcrireAsync("""
-                UPDATE v2.COMPOSITION SET CMPST_ID_GRASS = @g, CMPST_ID_PRQTR = @p, CMPST_NUM_ORDRE = 1, CMPST_PAR_DEFAUT = 1
-                WHERE CMPST_ID_CMAUD = @c
+                UPDATE pcol.Composition SET IdGreffierAssermente = @g, IdParquetier = @p, NumeroOrdre = 1, EstParDefaut = 1
+                WHERE Id = @c
                 """, ct, new SqlParameter("@g", greffier.Id), new SqlParameter("@p", (object?)parquetier?.Id ?? DBNull.Value), new SqlParameter("@c", c.Id));
         }
 
@@ -155,16 +155,16 @@ internal sealed class EcrivainComposition : IEcrivainEcran
             var ordre = (short)(i + 1);
             var titre = ordre == 1 ? "PAU" : "JAU";
             if (i < siegeants.Count)
-                await geste.EcrireAsync("UPDATE v2.SIEGER SET SGR_ID_JUG = @j, SGR_NUM_ORDRE = @o, SGR_TITRE_SIEGEANT = @t WHERE SGR_ID_SGR = @s", ct,
+                await geste.EcrireAsync("UPDATE pcol.Siege SET IdJuge = @j, NumeroOrdre = @o, TitreSiegeant = @t WHERE Id = @s", ct,
                     new SqlParameter("@j", juges[i].Id), new SqlParameter("@o", ordre), new SqlParameter("@t", titre), new SqlParameter("@s", siegeants[i].Id));
             else
-                await geste.InsererAsync("v2.SIEGER", "SGR_ID_SGR", new Dictionary<string, object?>
+                await geste.InsererAsync("pcol.Siege", "Id", new Dictionary<string, object?>
                 {
-                    ["SGR_ID_CMAUD"] = idComposition, ["SGR_ID_JUG"] = juges[i].Id, ["SGR_NUM_ORDRE"] = ordre, ["SGR_TITRE_SIEGEANT"] = titre,
+                    ["IdComposition"] = idComposition, ["IdJuge"] = juges[i].Id, ["NumeroOrdre"] = ordre, ["TitreSiegeant"] = titre,
                 }, ct);
         }
         foreach (var s in siegeants.Skip(juges.Count))
-            await geste.EcrireAsync("DELETE FROM v2.SIEGER WHERE SGR_ID_SGR = @s", ct, new SqlParameter("@s", s.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.Siege WHERE Id = @s", ct, new SqlParameter("@s", s.Id));
 
         var trace = new TraceGeste("affaire", $"la composition de l'{libelle}", idComposition.ToString(CultureInfo.InvariantCulture),
             compositions.Count == 0 ? "a cree" : "a modifie", avant,

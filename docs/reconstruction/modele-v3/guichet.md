@@ -47,9 +47,9 @@ Les liens qui attendaient la demande sont posés : `rcs.DeclarationRbe`, `rcs.Di
 `rcs.Exercice.IdDemandeReclamation`, `tra.Interruption`.
 
 **Sans clé étrangère pour l'instant**, parce que la table visée est encore dans `v2` : de `rcs.DemandeObjet`, `IdProcedure`,
-`IdEvenement`, `IdDepotProcedure` (lot 20), `IdInstance`, `IdDecision` (lot 21), `IdPrevention`, `IdMesure` (lot 22), `IdAnnonceBodacc`,
+`IdEvenement`, `IdDepotProcedure` (lot 20), `IdDecision` (lot 31), `IdPrevention`, `IdMesure` (lot 22), `IdAnnonceBodacc`,
 `IdAnnonceJournal`, `IdEnrolement` (lot 24), `IdInscriptionRecue` (lot 8), `IdEncaissement` (facturation) ;
-`IdClient` et `IdClientExpedition` (lot 23) de `rcs.Demande` ; `IdClient` de `rcs.Affaire` (lot 23). Le lot qui migre la table pose la clé.
+`IdClient` et `IdClientExpedition` (lot 23) de `rcs.Demande` ; `IdClient` de `rcs.Affaire` (lot 23). Le lot qui migre la table pose la clé ; celle d'`IdInstance` l'est depuis le lot 21.
 
 ## 3. Lire et écrire
 

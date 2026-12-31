@@ -38,6 +38,8 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["CATEGORIE_TAE"] = "pcol.CategorieTae", ["CODE_ACTE_PROCE"] = "pcol.TypeActeProcedure", ["CODE_CLOTURE"] = "pcol.MotifCloture", ["CODE_EVE_PRO"] = "pcol.TypeEvenement", ["CODE_SOLUTION"] = "pcol.Solution",
         ["LIEN_CODEACTEPROCE_ENTITEPC"] = "pcol.RoleProcedure", ["LIEN_PRINCIPALE"] = "pcol.LienProcedure", ["PC_ETAT"] = "pcol.EtatProcedure", ["REGIME_PC"] = "pcol.RegimeProcedure",
         ["FONCTION_PC"] = "pcol.FonctionOrgane", ["CODE_MISSION"] = "pcol.TypeMission", ["TYPE_EVE_PRO"] = "pcol.FamilleEvenement", ["TYPE_PC"] = "pcol.TypeProcedure",
+        ["CODE_AFFAIRE"] = "pcol.TypeAffaire", ["CODE_PLUMITIF"] = "pcol.TypePlumitif", ["NATURE_AFFAIRE"] = "pcol.NatureAffaire", ["TYPE_CLASSEMENT"] = "pcol.TypeClassement", ["TYPE_DECISION"] = "pcol.TypeDecision",
+        ["INTERVENANT"] = "rcs.IntervenantRelance",
     };
 
     /// <summary>Les listes FERMEES (modele-cible.md § 2.3) : ni table ni ligne a ajouter, un CHECK borne le code et son libelle est ici. Une source SQL aux colonnes Code et Libelle.</summary>
@@ -96,7 +98,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         "ABREGE_EDIT" => "LibelleAbrege",
         "SIMPLIFIE_EDIT" => "LibelleEdition",
         "DEVELOPPE_EDIT" => "LibelleDeveloppe",
-        "EXHAUSTIF_EDIT" => "LibelleExhaustif",   // ref.FormeJuridique, pcol.TypeEvenement seules
+        "EXHAUSTIF_EDIT" => "LibelleExhaustif",   // ref.FormeJuridique, pcol.TypeEvenement, pcol.TypeDecision seules
         _ => throw new ArgumentException($"{colonneV2} n'est pas une forme de libelle des listes du modele cible.", nameof(colonneV2)),
     };
 

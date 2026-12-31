@@ -15,23 +15,23 @@ internal static class FluxLrar
         var ligne = await FluxModelesHtml.LigneAsync(cn, """
             SELECT de.DMNED_NUM_LRAR, ev.TypeEvenement AS EVNPR_CODE_EVE_PRO,
                    COALESCE(NULLIF(u.Initiales,''),UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))) AS Initiales,
-                   i.INSTN_NUM_ROLE, a.Audience,
+                   i.NumeroRole AS INSTN_NUM_ROLE, a.Audience,
                    CASE WHEN ev.IdInstance IS NOT NULL THEN COALESCE(NULLIF(pc.NumeroProcedure,''),pr.PREVE_NUM_PRV)
                         WHEN ev.IdProcedure IS NOT NULL THEN pc.NumeroProcedure
                         WHEN ev.IdPrevention IS NOT NULL THEN pr.PREVE_NUM_PRV ELSE m.MSINS_NUM_MESURE END AS Numero,
-                   CASE WHEN ev.IdInstance IS NOT NULL THEN n.R_NATUREAFFA_SYNONYME
+                   CASE WHEN ev.IdInstance IS NOT NULL THEN n.Synonyme
                         ELSE ev.TypeEvenement END AS Nature
             FROM v2.DEMANDE_EDITION de JOIN rcs.Demande d ON d.Id=de.DMNED_ID_DMND
             LEFT JOIN soc.Compte u ON u.Id=d.IdCompte
             JOIN pcol.Evenement ev ON ev.Id=@evenement
-            LEFT JOIN v2.INSTANCE i ON i.INSTN_ID_INSTN=ev.IdInstance
-            LEFT JOIN v2.NATURE_AFFAIRE n ON n.R_NATUREAFFA_VALEUR=i.INSTN_NATURE_AFFAIRE
-            LEFT JOIN pcol.ProcedureCollective pc ON pc.Id=CASE WHEN ev.IdInstance IS NULL THEN ev.IdProcedure ELSE i.INSTN_ID_PRCLL END
-            LEFT JOIN v2.PREVENTION pr ON pr.PREVE_ID_PREVE=CASE WHEN ev.IdInstance IS NULL THEN ev.IdPrevention ELSE i.INSTN_ID_PREVE END
+            LEFT JOIN pcol.Instance i ON i.Id=ev.IdInstance
+            LEFT JOIN pcol.NatureAffaire n ON n.Code=i.NatureAffaire
+            LEFT JOIN pcol.ProcedureCollective pc ON pc.Id=CASE WHEN ev.IdInstance IS NULL THEN ev.IdProcedure ELSE i.IdProcedure END
+            LEFT JOIN v2.PREVENTION pr ON pr.PREVE_ID_PREVE=CASE WHEN ev.IdInstance IS NULL THEN ev.IdPrevention ELSE i.IdPrevention END
             LEFT JOIN v2.MESURE m ON m.MSINS_ID_MSINS=ev.IdMesure
             OUTER APPLY (SELECT TOP (1) CONVERT(varchar(10),c.DateAudience,103)+ISNULL(' (ch. '+c.Chambre+')','') Audience
                          FROM pcol.AppelAffaire p JOIN pcol.Audience c ON c.Id=p.IdAudience
-                         WHERE p.IdInstance=i.INSTN_ID_INSTN ORDER BY c.DateAudience DESC) a
+                         WHERE p.IdInstance=i.Id ORDER BY c.DateAudience DESC) a
             WHERE de.DMNED_ID_DMNED=@id
             """, ct, ("@id", e.Id), ("@evenement", evenement));
         if (ligne is null) return null;

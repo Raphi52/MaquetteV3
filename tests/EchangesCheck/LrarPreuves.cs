@@ -88,7 +88,6 @@ internal static partial class BancLrar
             """);
         // Le classement de l'accusé dans l'affaire de son édition (LrarClassement.cs) : 1004, 1010 et 1011 viennent de l'instance 50.
         await Sql(v3.BaseG1, """
-            ALTER TABLE v2.INSTANCE ADD INSTN_NUM_ROLE varchar(20), INSTN_NUMERO_SOURCE varchar(40);
             ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255);
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50), GDRG_EXTENSION varchar(10), GDRG_FICHIER varbinary(max), GDRG_FICHIER_PDF varbinary(max),
                 GDRG_NOM_FICHIER varchar(100), GDRG_REFERENCE varchar(100), GDRG_LOGIN_NT_ARCHIVAGE varchar(35), GDRG_DATE_ARCHIVAGE datetime, GDRG_DATE_FICHIER_PDF datetime, GDRG_GUID_VIDIGED uniqueidentifier);
@@ -97,7 +96,7 @@ internal static partial class BancLrar
                 VGIDX_ETAT varchar(3), VGIDX_NB_PAGES int, VGIDX_ORIGINE varchar(50), VGIDX_NUM_LRAR varchar(13), VGIDX_TYPE_GED varchar(15));
             """);
         await Sql(v3.BaseG1, """
-            UPDATE v2.INSTANCE SET INSTN_NUM_ROLE='2026F00050' WHERE INSTN_ID_INSTN=50;
+            UPDATE jeu.InstanceV2 SET INSTN_NUM_ROLE='2026F00050' WHERE INSTN_ID_INSTN=50;
             UPDATE v2.DEMANDE_EDITION SET DMNED_CODE_ENTITE_SOURCE='INSTANCE', DMNED_VALEUR_ID_SOURCE=50, DMNED_DESIGNATION_DESTINATAIRE='SOCIETE TEST' WHERE DMNED_NUM_LRAR IN ('EDT0000001010','EDT0000001011');
             INSERT v2.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9004,'EDT0000001004','INSTANCE',50,'SOCIETE TEST');
             """);

@@ -34,7 +34,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //      PaperCut, les travaux d'impression... que leurs ecrans RIG v2 ecrivent) et des tables des domaines passes au modele neuf (ref.*,
 //      les referentiels ; rcs.*, lot 5 : les diligences et relances ; pcol.*, lot 6 :
 //      les audiences et leurs roles ; chaque
-//      domaine migre ajoute son schema a SchemasEcrits) : jamais soc.*, jamais une autre base. Un UPDATE nomme sa table (« UPDATE v2.INSTANCE SET ... »), sans alias.
+//      domaine migre ajoute son schema a SchemasEcrits) : jamais soc.*, jamais une autre base. Un UPDATE nomme sa table (« UPDATE pcol.Instance SET ... »), sans alias.
 //      Une ligne NEUVE passe par geste.InsererAsync (une table de ces schemas, rend son identifiant : l'IDENTITY de la base ; MAX + 1 sous
 //      verrou dans une ancienne table qui n'en a pas, jamais dans une table du modele neuf). Un NUMERO (role, depot, PC, demande...) passe par
 //      geste.AttribuerNumeroAsync, et un numero rendu par geste.RestituerNumeroAsync : les programmes num.Attribuer et
@@ -357,7 +357,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     /// </summary>
     // fix-ok: mesure le 26/11/2026 (lot 5) -- ExigerEcritureV2 refuse EXEC (MotDeStructure), donc aucun geste ne pouvait
     // numeroter (EcrivainSuppressionInstance.cs refusait la case « Libérer » pour cette raison) ; et la base de dev porte
-    // l'IDENTITY de RIG_DEV sur v2.INSTANCE.INSTN_ID_INSTN alors que les jeux des bancs la creent sans : InsererAsync sert
+    // l'IDENTITY de pcol.Instance alors que les jeux des bancs la creent sans : InsererAsync sert
     // les deux. Ces deux entrees typees sont la seule porte, pas un EXEC libre.
     public Task<NumeroAttribue> AttribuerNumeroAsync(DemandeNumero demande, CancellationToken ct)
     {

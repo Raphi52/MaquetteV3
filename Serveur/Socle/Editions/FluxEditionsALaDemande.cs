@@ -88,8 +88,8 @@ internal static partial class FluxEditionsRcs
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
                          FROM rcs.DemandeLiee AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUM_DEMANDE = x.NumeroDemande WHERE x.IdAction = a.Id) AS m1
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
-                         FROM v2.INSTANCE AS n JOIN rcs.Demande AS x ON x.IdAffaire = n.INSTN_ID_AFFRE JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = x.NumeroDemande
-                         JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE n.INSTN_ID_INSTN = a.IdInstance) AS m2
+                         FROM pcol.Instance AS n JOIN rcs.Demande AS x ON x.IdAffaire = n.IdAffaire JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = x.NumeroDemande
+                         JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE n.Id = a.IdInstance) AS m2
             OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
                          FROM rcs.DemandeLiee AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_ID_AFFRE = x.IdAffaire
                          WHERE x.IdAction = a.Id AND pm.FormeJuridique IS NOT NULL AND y.ARTUT_ID_TITRE_LIE NOT IN

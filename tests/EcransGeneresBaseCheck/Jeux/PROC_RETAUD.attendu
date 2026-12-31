@@ -14,5 +14,8 @@ EPSILON AUD | Rôle 2026J17004 · appel n° TC17P 4 · Audience du {J-10} à 09:
 # Les deux affaires que le jeu PROC_MPCS pose sur cette audience (une PC à traiter, une PC traitée).
 PC MPCS AUD | Rôle 2026P17501 · appel n° TC17 5 · Audience du {J-10} à 09:00 - Chambre Première du banc (C17) · résultat à saisir | Affaires à traiter | AFaire | []
 PC TRAITEE AUD | Rôle 2026P17502 · appel n° TC17P 6 · Audience du {J-10} à 09:00 - Chambre Première du banc (C17) · résultat J | Affaires traitées | Validee | []
+# Les appels que les jeux PROC_REDA_MASSE et PROC_IMPLEG posent dans la fenêtre : tout appel a un type de classement (pcol.AppelAffaire), donc sa ligne ici.
+REDA J | Rôle 2026RM20810 · appel n° 1 · Audience du {J-9} à 09:30 - · résultat à saisir | Affaires à traiter | AFaire | []
+IMPLEG F | Rôle 2026IL20706 · Audience du {J-1} à 11:00 - · résultat à saisir | Affaires à traiter | AFaire | []
 # L'audience du jour, sans heure, en section : son libellé prend la section avant la chambre (AudienceCabinet.cs:1122-1126).
 ZETA AUD | Rôle 2026J17005 · Audience du {J+0} à  - Section Commerciale (S17) · résultat à saisir | Affaires à traiter | AFaire | []

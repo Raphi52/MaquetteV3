@@ -207,13 +207,13 @@ internal sealed partial class ExtractionJudiciaire
         }
         op.Ult("audience future 3", futur).Ult("code DataMatrix PV audience", "JUDI" + T(appel, "Id")).Ult("note audience", T(i, "INSTN_NOTE_AUDIENCE")).Ult("date départ calendrier", T(i, "INSTN_DATE_DEBUT_CAL"))
           .Ult("Vu l'acte de saisine", await VuActeDeSaisineAsync(id, T(i, "INSTN_CODE_ACTE_PROCE")))
-          .Ult("Code Affaire texte de loi", FluxModelesHtml.Texte(await Scalaire("SELECT R_CODEAFFAIR_TEXTES_LEGAUX FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ("@c", T(i, "INSTN_CODE_AFFAIRE")))))
+          .Ult("Code Affaire texte de loi", FluxModelesHtml.Texte(await Scalaire("SELECT TexteLoi AS R_CODEAFFAIR_TEXTES_LEGAUX FROM pcol.TypeAffaire WHERE Code = @c", ("@c", T(i, "INSTN_CODE_AFFAIRE")))))
           .Ult("Dev Edition Contradictoire", FluxModelesHtml.Texte(await Scalaire("""
               SELECT TOP 1 R_CONTRADICT_DEVELOPPE_EDIT FROM v2.DECISION_JUDICIAIRE INNER JOIN v2.CONTRADICTOIRE ON DCJDC_CONTRADICTOIRE = R_CONTRADICT_VALEUR WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_DATE_PREVUE DESC
               """, ("@i", id))));
         var calendrier = await Ligne("""
-            SELECT TOP 1 a.DateAudience, REPLACE(a.Heure, ':', 'h') AS Heure FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id INNER JOIN v2.TYPE_CLASSEMENT AS t ON t.R_TYPECLASSE_VALEUR = p.TypeClassement
-            WHERE a.EstAudience = 1 AND p.IdInstance = @i AND t.R_TYPECLASSE_AUD_CALENDRIER = 1 ORDER BY a.DateAudience DESC, a.Heure
+            SELECT TOP 1 a.DateAudience, REPLACE(a.Heure, ':', 'h') AS Heure FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id INNER JOIN pcol.TypeClassement AS t ON t.Code = p.TypeClassement
+            WHERE a.EstAudience = 1 AND p.IdInstance = @i AND t.EstDeCalendrier = 1 ORDER BY a.DateAudience DESC, a.Heure
             """, ("@i", id));
         op.Ult("audience pour calendrier", T(calendrier, "DateAudience")).Ult("heure pour calendrier", T(calendrier, "Heure"));
     }
@@ -224,12 +224,12 @@ internal sealed partial class ExtractionJudiciaire
         if (idAppel is not int id) return ("", "");
         async Task<string> Lire(string sql) => FluxModelesHtml.Texte(await Scalaire(sql, ("@a", id)));
         return (await Lire("""
-                SELECT ISNULL(c.LibelleDeveloppe + ' ', '') + ISNULL(j.Prenom + ' ', '') + j.Patronyme FROM pcol.AppelAffaire AS p INNER JOIN v2.SIEGER AS s ON s.SGR_ID_CMAUD = p.IdComposition
-                INNER JOIN pcol.Juge AS j ON j.Id = s.SGR_ID_JUG LEFT JOIN ref.Civilite AS c ON c.Code = j.Civilite WHERE s.SGR_NUM_ORDRE = 1 AND p.Id = @a
+                SELECT ISNULL(c.LibelleDeveloppe + ' ', '') + ISNULL(j.Prenom + ' ', '') + j.Patronyme FROM pcol.AppelAffaire AS p INNER JOIN pcol.Siege AS s ON s.IdComposition = p.IdComposition
+                INNER JOIN pcol.Juge AS j ON j.Id = s.IdJuge LEFT JOIN ref.Civilite AS c ON c.Code = j.Civilite WHERE s.NumeroOrdre = 1 AND p.Id = @a
                 """),
             await Lire("""
-                SELECT ISNULL(c.LibelleDeveloppe + ' ', '') + ISNULL(g.Prenom + ' ', '') + g.Nom FROM pcol.AppelAffaire AS p INNER JOIN v2.COMPOSITION AS m ON m.CMPST_ID_CMAUD = p.IdComposition
-                INNER JOIN ref.GreffierAssermente AS g ON g.Id = m.CMPST_ID_GRASS LEFT JOIN ref.Civilite AS c ON c.Code = g.Civilite WHERE p.Id = @a
+                SELECT ISNULL(c.LibelleDeveloppe + ' ', '') + ISNULL(g.Prenom + ' ', '') + g.Nom FROM pcol.AppelAffaire AS p INNER JOIN pcol.Composition AS m ON m.Id = p.IdComposition
+                INNER JOIN ref.GreffierAssermente AS g ON g.Id = m.IdGreffierAssermente LEFT JOIN ref.Civilite AS c ON c.Code = g.Civilite WHERE p.Id = @a
                 """));
     }
 
@@ -297,7 +297,7 @@ internal sealed partial class ExtractionJudiciaire
     public async Task InstanceDePreventionAsync(int? idInstance, int? idPrevention)
         => await InstanceAsync(idInstance, ecriteSansInstance: true, dateAudience: idPrevention is int id && await Scalaire("""
             SELECT MAX(a.DateAudience) FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON a.Id = p.IdAudience
-            WHERE p.IdInstance = (SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_ID_PREVE = @p ORDER BY INSTN_DATE_ENROLEMENT DESC)
+            WHERE p.IdInstance = (SELECT TOP (1) Id FROM pcol.Instance WHERE IdPrevention = @p ORDER BY DateEnrolement DESC)
             """, ("@p", id)) is DateTime le ? FluxModelesHtml.Texte(le) : "*");
 
     /// <summary>« lib nature doc » et « lib type deposant » : le libelle du code dans VIDIGED_PARAMETRAGE.</summary>

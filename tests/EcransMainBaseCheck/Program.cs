@@ -516,20 +516,14 @@ Exiger(ouvPanne is { Bloquant: true, Ouverts.Length: 0 } && ouvPanne.Message != 
 // le dernier evenement SURVENU, « a facturer » sans client sur les factures des demandes de l'affaire (PROC_DEPOTJUD.cs:58-64),
 // la demande qui tient l'instance (2J, en cours ou W/I/N). Joue en dernier : ses demandes n'entrent dans aucun controle
 // precedent. Identifiants 1 530 0xx (lot 5 : 1 500 000 a 1 599 999).
-await Sql("""
-    CREATE TABLE v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODEAFFAIR_TYPE_NUM_ROLE varchar(5) NULL);
-    CREATE TABLE v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_NATUREAFFA_LIBELLE_ECRAN varchar(75) NULL);
-    CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(11) NULL, INSTN_NOM_COURANT varchar(250) NULL,
-        INSTN_CODE_AFFAIRE varchar(10) NULL, INSTN_NATURE_AFFAIRE varchar(10) NULL, INSTN_DATE_ENROLEMENT datetime NULL, INSTN_ID_AFFRE int NULL);
-    """);
 // 1530001 (JROP) : une facture a un client sur une demande de son affaire, deux evenements survenus et un a venir plus recent ;
-// 1530002 (JROP) : une facture SANS client (jumeau : a facturer), tenue par une demande en cours, sans nature ni evenement ;
+// 1530002 (JROP) : une facture SANS client (jumeau : a facturer), tenue par une demande en cours, de nature « 0 » (sans nature, une instance de RIG v2 porte ce code) et sans evenement ;
 // 1530003 (JRCT) : hors de la serie de la recherche (jumeau de 1530001, meme affaire).
 await Sql("""
-    INSERT INTO v2.CODE_AFFAIRE VALUES ('OP53', 'JROP'), ('CT53', 'JRCT');
-    INSERT INTO v2.NATURE_AFFAIRE VALUES ('N53', 'Opposition du banc');
+    INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE) VALUES ('OP53', 'JROP'), ('CT53', 'JRCT');
+    INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES ('N53', 'Opposition du banc');
     INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES ('JUG53', 'Jugement du banc'), ('ASS53', 'Assignation du banc');
-    INSERT INTO v2.INSTANCE VALUES
+    INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_DATE_ENROLEMENT, INSTN_ID_AFFRE) VALUES
         (1530001, '2026J53001', 'DEPOT ALPHA # DEPOT BETA', 'OP53', 'N53', '20260203', 1530101),
         (1530002, '2026J53002', 'DEPOT GAMMA', 'OP53', NULL, '20260204', 1530102),
         (1530003, '2026J53003', 'DEPOT HORS SERIE', 'CT53', 'N53', '20260205', 1530101);
@@ -550,7 +544,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger(depots.Lignes[1] is { Denomination: "DEPOT ALPHA # DEPOT BETA", Nature: "Opposition du banc", DernierEvenement: "Jugement du banc", DemandeEnCours: "", AFacturer: false }
            && depots.Lignes[1].DateEvenement == new DateTime(2026, 2, 5) && depots.Lignes[1].Enrolement == new DateTime(2026, 2, 3),
         "depots judiciaires : le dernier evenement SURVENU (pas celui a venir), la nature par son libelle ; une facture a un client : rien a facturer");
-    Exiger(depots.Lignes[0] is { Nature: "", DernierEvenement: "", DemandeEnCours: "D1530203", AFacturer: true } && depots.Lignes[0].DateEvenement is null,
+    Exiger(depots.Lignes[0] is { Nature: "0", DernierEvenement: "", DemandeEnCours: "D1530203", AFacturer: true } && depots.Lignes[0].DateEvenement is null,
         "depots judiciaires : facture sans client -> a facturer (PROC_DEPOTJUD.cs:58-64) ; la demande en cours qui la tient (2J)");
     var un = await LectureDepotsJud.LireAsync(cn, CancellationToken.None, plafond: 1);
     Exiger(un.Lignes.Length == 1 && un.Total == 2, $"depots judiciaires : plafond 1 -> une ligne, total 2 ({un.Total})");
@@ -573,10 +567,6 @@ Exiger((await EcranDepotsJud.VueAsync(client, GreffeAbsent)) is { Mode: "erreur"
 // OPE_CREATION_AUDIENCE.cs:30-36) et les audiences a venir (AUDNC_AUDIENCE = 1, du jour et apres, affaires au role).
 // « Gestion des audiences » (PROC_GESTAUDS) : AUDIENCE_CABINET_SUPPRIMEE, cabinets et audiences, date puis heure
 // (OPE_RECHERCHE_GESTAUDS.cs:170, :285-290, :352-357). Identifiants 1 790 0xx (lot 7 : 1 700 000 a 1 799 999).
-await Sql("""
-    CREATE TABLE v2.TYPE_CLASSEMENT (R_TYPECLASSE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPECLASSE_LIBELLE_ECRAN varchar(35) NOT NULL,
-        R_TYPECLASSE_UTILISABLE_SAISIE bit NOT NULL);
-    """);
 // Listes : un type de CABINET (R_TYPEAUDCAB_AUDIENCE = 0) et une valeur non utilisable en saisie, ecartes (jumeaux des retenus).
 // Audiences : 1790001 aujourd'hui (borne : retenue, 2 affaires), 1790002 dans 10 jours (non disponible web), 1790003 hier (ecartee),
 // 1790004 un CABINET dans 5 jours (ecarte), 1790005 dans 10 jours a 08:30 (avant 1790002 : l'heure ordonne a date egale).
@@ -586,7 +576,7 @@ await Sql("""
         ('AUD', 'Audience des lots 14 et 19', 0, 1), ('B9', 'Audience du lot 19', 0, 1);   -- hors saisie : les listes de saisie ne les montrent pas
     INSERT INTO pcol.Chambre (Code, Libelle, EstActif) VALUES ('C179', 'Chambre un 79', 1), ('C979', 'Chambre close 79', 0), ('2', 'Chambre 2', 0);
     INSERT INTO pcol.Section (Code, Libelle, EstActif) VALUES ('S179', 'Section un 79', 1), ('S979', 'Section close 79', 0);
-    INSERT INTO v2.TYPE_CLASSEMENT VALUES ('RE79', 'Renvoi 79', 1), ('XX79', 'Classement clos 79', 0);
+    INSERT INTO jeu.TypeClassementV2 (R_TYPECLASSE_VALEUR, R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_UTILISABLE_SAISIE) VALUES ('RE79', 'Renvoi 79', 1), ('XX79', 'Classement clos 79', 0);
     INSERT INTO pcol.Cabinet (Code, Libelle) VALUES ('CAB79', 'Cabinet du banc 79');
     INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES (1790201, 'JB79', 'M.', 'MARTIN', 'Paul'), (1790202, 'JV79', 'Mme', '', NULL);
     -- La civilite du greffier existe (ref.GreffierAssermente.Civilite -> ref.Civilite, REF-001).
@@ -670,7 +660,7 @@ await Sql("""
     CREATE TABLE v2.DEMAT_RPJC_ENR (RPJCE_ID_RPJCE int NOT NULL PRIMARY KEY, RPJCE_DATE_CREATION datetime NULL, RPJCE_ETAT varchar(2) NULL,
         RPJCE_ETAT_TRAITEMENT_RIG varchar(2) NULL, RPJCE_DATE_TRAITEMENT_RIG datetime NULL, RPJCE_TYPE_REJET_RIG varchar(100) NULL,
         RPJCE_MOTIF_REJET_RIG varchar(max) NULL, RPJCE_REFERENCE_DEMANDE varchar(10) NULL, RPJCE_ID_DMND int NULL, RPJCE_ID_INSTN int NULL);
-    INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES (1640101, '2026J64001', 'ENROLE ALPHA');
+    INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES (1640101, '2026J64001', 'ENROLE ALPHA');
     INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction) VALUES (1640201, 'D1640201', 'V', 0, 'CJUD');
     -- 1640001 : accepte, valide par Docapost (4), instance et demande ; 1640002 : integre (1), pas encore traite (jumeau de
     -- 1640001 : ni instance ni demande, sa reference RPVA) ; 1640003 : refuse, rejete (9), le plus ancien ; 1640004 : un etat
@@ -740,9 +730,6 @@ Exiger((await EcranConsultationJud.XmlAsync(client, Greffe, "1640001")) == new X
 // (Instance.cs:3750-3752), qui ne l'affiche pas : sa saisie s'arrete sur l'instance nulle (PROC_CJUD.cs:462) -- l'ecran le dit ; un XML
 // illisible aussi.
 await Sql("""
-    ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_INFOGREFFE varchar(255) NULL;
-    ALTER TABLE v2.NATURE_AFFAIRE ADD R_NATUREAFFA_ISO varchar(255) NULL, R_NATUREAFFA_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1,
-        R_NATUREAFFA_SYNONYME varchar(16) NULL;
     CREATE TABLE v2.DELIVRANCE (R_DELIVRANCE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_DELIVRANCE_INFOGREFFE varchar(255) NULL);
     CREATE TABLE v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE varchar(20) NOT NULL, EXPCE_CODE varchar(20) NOT NULL, EXPCE_LIBELLE varchar(100) NOT NULL,
         EXPCE_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1);
@@ -750,7 +737,7 @@ await Sql("""
         MNDTR_ACTIF bit NOT NULL, MNDTR_NUMERO_CNBF varchar(20) NULL);
     """);
 await Sql("""
-    INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_INFOGREFFE) VALUES ('CA64', 'JRCT', 'XX;AS64');
+    INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_INFOGREFFE) VALUES ('CA64', 'JRCT', 'XX;AS64');
     INSERT INTO ref.Civilite (Code) SELECT x.Code FROM (VALUES ('M'), ('MME')) AS x (Code) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite AS c WHERE c.Code = x.Code);
     UPDATE ref.Civilite SET CodeInfogreffe = Code WHERE Code IN ('M', 'MME');
     INSERT INTO v2.DELIVRANCE VALUES ('D1', 'SIG1'), ('D2', 'XX;SIG1');
@@ -939,7 +926,6 @@ Exiger((await EcranActes.TrouverAsync(client, GreffeAbsent, CritActes())) is { M
 // ============================================================ 8. DONNEES DE L'ANCIENNE SECTION « RECHERCHE D'AFFAIRES »
 // L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
 // a sa place : les tables AFFAIRE, VENTILATION et ARTICLE_UTILISE et leurs lignes, que les sections 13 a 22 lisent.
-await Sql("ALTER TABLE v2.INSTANCE ADD INSTN_DATE_SAISINE_GREFFE datetime NULL");
 await Sql("""
     CREATE TABLE v2.VENTILATION (VENTI_ID_VENTI int NOT NULL PRIMARY KEY, VENTI_ID_AFFRE int NULL, VENTI_MONTANT money NULL);
     CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NULL);
@@ -952,7 +938,7 @@ await Sql("""
     INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES ('F1642101', 'D1642101');
     INSERT INTO v2.VENTILATION VALUES (1642301, 1642001, 60.00), (1642302, 1642001, 40.00);
     INSERT INTO v2.ARTICLE_UTILISE VALUES (1642401, 1642001, 142.50);
-    INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_ID_AFFRE, INSTN_DATE_SAISINE_GREFFE)
+    INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_ID_AFFRE, INSTN_DATE_SAISINE_GREFFE)
         VALUES (1642201, '2026J64201', 'AFF BETA SARL', 'CT64', 1642002, '20260227');
     """);
 
@@ -1301,8 +1287,6 @@ await Sql("""
         DCJDC_EXECUTION_PROVISOIRE varchar(1) NOT NULL DEFAULT ('0'), DCJDC_DATE datetime NULL, DCJDC_DATE_PREVUE datetime NULL,
         DCJDC_DECISION_PUBLIQUE bit NOT NULL DEFAULT (0), DCJDC_DEBAT_PUBLIC bit NOT NULL DEFAULT (0),
         DCJDC_ID_APPAF_DELIBERER int NULL, DCJDC_ID_APPAF_PRONONCER int NULL, DCJDC_ETAT_REDACTION varchar(1) NULL);
-    CREATE TABLE v2.TYPE_DECISION (R_TYPEDECISI_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_TYPEDECISI_LIBELLE_ECRAN varchar(100) NOT NULL,
-        R_TYPEDECISI_TYPE_MESURE_LIE varchar(5) NULL);
     CREATE TABLE v2.SENS_GENERAL (R_SENSGENERA_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_SENSGENERA_LIBELLE_ECRAN varchar(35) NOT NULL);
     CREATE TABLE v2.RESSORT (R_RESSORT_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_RESSORT_LIBELLE_ECRAN varchar(35) NOT NULL);
     CREATE TABLE v2.AVANT_DIRE_DROIT (R_AVANTDIRED_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_AVANTDIRED_LIBELLE_ECRAN varchar(35) NOT NULL);
@@ -1315,13 +1299,13 @@ await Sql("""
 // mode « PR » non repris). Decisions de 2000101 : 2000202 sans date (en tete), 2000203 date prevue seule (01/04), 2000204 et
 // 2000201 meme date (06/03 : la plus grande d'abord) ; puis 2000205 (2025), 2000208 (2024). 2000206 et 2000207 : refusees.
 await Sql("""
-    INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE) VALUES ('CT10', 'JRCT'), ('RF10', 'JRREF'), ('PC10', 'JRPC'),
+    INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE) VALUES ('CT10', 'JRCT'), ('RF10', 'JRREF'), ('PC10', 'JRPC'),
         ('OP10', 'JROP'), ('PR10', 'JRPR');
-    INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE) VALUES
+    INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE) VALUES
         (2000101, '2026J10101', 'REDA ALPHA - ouverture', 'CT10'), (2000102, '2025R10102', 'REDA BETA - refere', 'RF10'),
         (2000103, '2024J10103', 'REDA GAMMA - PC', 'PC10'), (2000104, '2026J10104', 'REDA OPPOSITION', 'OP10'),
         (2000105, '2026P10105', 'REDA PREVENTION', 'PR10');
-    INSERT INTO v2.TYPE_DECISION VALUES ('TD10E', 'Jugement avec expertise', 'EXP'), ('TD10S', 'Jugement simple', NULL);
+    INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_TYPE_MESURE_LIE) VALUES ('TD10E', 'Jugement avec expertise', 'EXP'), ('TD10S', 'Jugement simple', NULL);
     INSERT INTO v2.SENS_GENERAL VALUES ('F10', 'Favorable du banc');
     INSERT INTO v2.RESSORT VALUES ('1', 'Premier ressort du banc');
     INSERT INTO v2.AVANT_DIRE_DROIT VALUES ('0', 'Non (banc)');
@@ -1398,7 +1382,6 @@ Exiger((await EcranRedaction.DecisionsAsync(client, GreffeAbsent)) is { Mode: "e
 // L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
 // a sa place : les decisions, procedures collectives et codes que les sections suivantes lisent.
 await Sql("""
-    IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_ACTE_PROCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_ACTE_PROCE varchar(10) NULL;
     IF OBJECT_ID(N'v2.DECISION_JUDICIAIRE') IS NULL
         CREATE TABLE v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC int NOT NULL PRIMARY KEY, DCJDC_ID_INSTN int NULL);
     IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_TYPE_DECISION') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_TYPE_DECISION varchar(10) NULL;
@@ -1416,10 +1399,10 @@ await Sql("""
 await Sql("""
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('STAT_TYPE_DECISION_JUGEMENTS_INSTRUCTION', 'banc', '''JF'',''ZIND'''),
         ('STAT_TYPE_DECISION_JUGEMENTS_SIEGE', 'banc', '''JF''');
-    INSERT INTO v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN)
+    INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN)
         SELECT v, l FROM (VALUES ('9S1', 'Nature banc 9 un'), ('9S2', 'Nature banc 9 deux')) AS n (v, l)
-        WHERE NOT EXISTS (SELECT 1 FROM v2.NATURE_AFFAIRE AS x WHERE x.R_NATUREAFFA_VALEUR = n.v);
-    INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_DATE_ENROLEMENT, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE) VALUES
+        WHERE NOT EXISTS (SELECT 1 FROM jeu.NatureAffaireV2 AS x WHERE x.R_NATUREAFFA_VALEUR = n.v);
+    INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_DATE_ENROLEMENT, INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE) VALUES
         (1911001, '1971F00001', '19710310', '40a', 'BAS'), (1911002, '1971J00002', '19710331', NULL, NULL),
         (1911003, '1971R00003', '19710315', NULL, NULL), (1911004, '1971J00004', '19710401', NULL, NULL),
         (1911005, '1971IP0005', '19710305', NULL, NULL), (1911006, '1971OP0006', '19700101', '9S2', NULL),
@@ -1493,7 +1476,7 @@ await Sql("""
 // libelle (le code), 2150604 « VR » sans libelle (le code), 2150601, 2150607 (instance absente de la copie : son identifiant).
 // Jumeau ecarte : 2150606 sans entite (OPE_RECHERCHE_DOC.cs:375).
 await Sql("""
-    INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE) VALUES (2150001, '2004J00007');
+    INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE) VALUES (2150001, '2004J00007');
     INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC) VALUES (2150101, '2004RJ0011');
     INSERT INTO v2.PREVENTION (PREVE_ID_PREVE, PREVE_NUM_PRV) VALUES (2150201, '2004PRV011');
     INSERT INTO v2.MESURE (MSINS_ID_MSINS, MSINS_NUM_MESURE) VALUES (2150301, '2004M00011');

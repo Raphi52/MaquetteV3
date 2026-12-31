@@ -47,8 +47,8 @@ internal static partial class RejouerFormalite
         var ids = transitoires.Select(x => T(x, "CRTRA_ID_CRTRA")).ToArray();
 
         // L'AVANT. Une creance dont la contestation a cree l'instance l'avait encore a creer.
-        await ExecuterSqlAsync(v3, $"UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = NULL, CRTRA_NATURE_ERREUR = NULL WHERE CRTRA_ID_CRTRA IN ({string.Join(",", ids)}); UPDATE v2.INSTANCE SET INSTN_ID_CRTRA = NULL WHERE INSTN_ID_CRTRA IN ({string.Join(",", ids)})");
-        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d, (SELECT ISNULL(MAX(CRNPC_ID_CRNPC), 0) FROM v2.CREANCE_PC) AS c, (SELECT ISNULL(MAX(INSTN_ID_INSTN), 0) FROM v2.INSTANCE) AS i")).Single();
+        await ExecuterSqlAsync(v3, $"UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = NULL, CRTRA_NATURE_ERREUR = NULL WHERE CRTRA_ID_CRTRA IN ({string.Join(",", ids)}); UPDATE pcol.Instance SET IdCreanceTransitoire = NULL WHERE IdCreanceTransitoire IN ({string.Join(",", ids)})");
+        var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d, (SELECT ISNULL(MAX(CRNPC_ID_CRNPC), 0) FROM v2.CREANCE_PC) AS c, (SELECT ISNULL(MAX(Id), 0) FROM pcol.Instance) AS i")).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(20) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
@@ -116,7 +116,7 @@ internal static partial class RejouerFormalite
         else if (contestee && !lot)
         {
             var i2 = (await LireAsync(v2, "SELECT * FROM dbo.INSTANCE WHERE INSTN_NUM_ROLE = @r", ("@r", d["DMND_NUM_INDICATIF"]))).FirstOrDefault();
-            var i3 = (await LireAsync(v3, "SELECT * FROM v2.INSTANCE WHERE INSTN_ID_INSTN > @i AND INSTN_NUM_ROLE = @r ORDER BY INSTN_ID_INSTN", ("@i", borne["i"]), ("@r", neuve["DMND_NUM_INDICATIF"]))).FirstOrDefault();
+            var i3 = (await LireAsync(v3, "SELECT * FROM {INSTANCE} WHERE INSTN_ID_INSTN > @i AND INSTN_NUM_ROLE = @r ORDER BY INSTN_ID_INSTN", ("@i", borne["i"]), ("@r", neuve["DMND_NUM_INDICATIF"]))).FirstOrDefault();
             if (i2 is null) sortie.WriteLine("  INSTANCE : supprimee depuis de RIG_DEV, non comparee");
             else if (i3 is null) { ecarts++; sortie.WriteLine("  ECART INSTANCE : 1 ligne(s) en V2, 0 en V3"); }
             else

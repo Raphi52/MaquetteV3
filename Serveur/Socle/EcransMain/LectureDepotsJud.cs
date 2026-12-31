@@ -31,29 +31,29 @@ public static class LectureDepotsJud
     public const int Plafond = 200;
 
     private const string Requete = """
-        SELECT TOP (@plafond) i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT,
-               COALESCE(na.R_NATUREAFFA_LIBELLE_ECRAN, i.INSTN_NATURE_AFFAIRE) AS Nature,
+        SELECT TOP (@plafond) i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.DateEnrolement AS INSTN_DATE_ENROLEMENT,
+               COALESCE(na.Libelle, i.NatureAffaire) AS Nature,
                ev.Evenement, ev.DateEvenement AS EVNPR_DATE, v.NumeroDemande AS Verrou,
                CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d
                                               JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
                                               JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN
-                                              WHERE d.IdAffaire = i.INSTN_ID_AFFRE)
+                                              WHERE d.IdAffaire = i.IdAffaire)
                                  THEN 0 ELSE 1 END) AS AFacturer,
                COUNT(*) OVER () AS Total
-        FROM v2.INSTANCE AS i
-        JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-        LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
+        FROM pcol.Instance AS i
+        JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+        LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
         OUTER APPLY (SELECT TOP (1) COALESCE(c.Libelle, e.TypeEvenement) AS Evenement, e.DateEvenement
                      FROM pcol.Evenement AS e LEFT JOIN pcol.TypeEvenement AS c ON c.Code = e.TypeEvenement
-                     WHERE e.IdInstance = i.INSTN_ID_INSTN AND e.EstSurvenu = 1
+                     WHERE e.IdInstance = i.Id AND e.EstSurvenu = 1
                      ORDER BY e.DateEvenement DESC, e.Id DESC) AS ev
         OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
                      JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
-                     WHERE dd.IdInstance = i.INSTN_ID_INSTN
+                     WHERE dd.IdInstance = i.Id
                        AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
                      ORDER BY d.Id) AS v
-        WHERE ca.R_CODEAFFAIR_TYPE_NUM_ROLE = 'JROP'
-        ORDER BY i.INSTN_NUM_ROLE DESC, i.INSTN_ID_INSTN DESC
+        WHERE ca.SerieRole = 'JROP'
+        ORDER BY i.NumeroRole DESC, i.Id DESC
         """;
 
     /// <summary>Les instances de la serie JROP, au plus <paramref name="plafond"/>.</summary>

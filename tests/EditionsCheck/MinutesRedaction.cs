@@ -28,8 +28,8 @@ internal static partial class Programme
     private static readonly (string Table, string Colonnes, string Filtre)[] SourcesMinute =
     [
         ("DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_REPERTOIRE, DCJDC_TYPE_DECISION", "DCJDC_ID_DCJDC IN ({0})"),
-        ("INSTANCE", "INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_TYPE_INSTANCE", "INSTN_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0}))"),
-        ("TYPE_DECISION", "R_TYPEDECISI_VALEUR, R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC, R_TYPEDECISI_TYPE_DECISION_COFFRE", "1 = 1"),
+        ("INSTANCE", "*", "INSTN_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0}))"),
+        ("TYPE_DECISION", "*", "1 = 1"),
         ("DOCUMENT_DOSSIER", "DCMDS_ID_DCMDS, DCMDS_CODE_ENTITE, DCMDS_VALEUR_ID_METIER, DCMDS_ID_JUG", "DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({0})"),
         ("JUGE", "*", "1 = 1"),
     ];
@@ -38,15 +38,15 @@ internal static partial class Programme
     private static readonly (string Table, string Requete)[] SourcesDocument =
     [
         ("v2.DECISION_JUDICIAIRE", "SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0})"),
-        ("v2.INSTANCE", "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0}))"),
-        ("v2.TYPE_DECISION", "SELECT R_TYPEDECISI_VALEUR, R_TYPEDECISI_NOM_DECISION FROM dbo.TYPE_DECISION"),
+        ("pcol.Instance", "SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0}))"),
+        ("pcol.TypeDecision", "SELECT * FROM dbo.TYPE_DECISION"),
         ("v2.DOCUMENT_DOSSIER", "SELECT * FROM dbo.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({0})"),
         ("v2.GED_RIG", "SELECT GDRG_ID_GED_RIG, GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_FICHIER, GDRG_FICHIER_PDF, GDRG_DATE_ARCHIVAGE, GDRG_DATE_FICHIER_PDF, GDRG_GUID_VIDIGED, GDRG_BASE_VIDIGED FROM dbo.GED_RIG "
                        + "WHERE GDRG_NUM_DOCUMENT IN (SELECT DCMDS_NUM_DOCUMENT_1 FROM dbo.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({0}))"),
         ("v2.SECTION_MAQUETTE", "SELECT * FROM dbo.SECTION_MAQUETTE"), ("v2.PARAM_EDITIONS", "SELECT * FROM dbo.PARAM_EDITIONS"),
         ("v2.PARAMETRE_EDITION", "SELECT PRMED_CODE, PRMED_CODE_MAQUETTE FROM dbo.PARAMETRE_EDITION"), ("v2.MAQUETTE", "SELECT MQTT_CODE_MAQUETTE, MQTT_NUM_DOCUMENT FROM dbo.MAQUETTE"),
         ("v2.ANNOTATION", "SELECT * FROM dbo.ANNOTATION WHERE ANNOT_ID_DCJDC IN ({0})"),
-        ("pcol.Juge", "SELECT * FROM dbo.JUGE"), ("v2.SIEGER", "SELECT * FROM dbo.SIEGER"), ("v2.COMPOSITION", "SELECT * FROM dbo.COMPOSITION"),
+        ("pcol.Juge", "SELECT * FROM dbo.JUGE"), ("pcol.Siege", "SELECT * FROM dbo.SIEGER"), ("pcol.Composition", "SELECT * FROM dbo.COMPOSITION"),
         ("v2.VIDIGED_DJ", "SELECT * FROM dbo.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC IN ({0})"),
         ("v2.VIDIGED_INDEX", "SELECT VGIDX_GUID_DOCUMENT, VGIDX_NB_PAGES FROM dbo.VIDIGED_INDEX WHERE VGIDX_GUID_DOCUMENT IN (SELECT VGDDJ_GUID_DOCUMENT FROM dbo.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC IN ({0}))"),
         ("pcol.AppelAffaire", "SELECT APPAF_ID_APPAF AS Id, APPAF_ID_ADNC AS IdAudience, APPAF_ID_CMAUD AS IdComposition FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0}))"),
@@ -128,7 +128,7 @@ internal static partial class Programme
         await new SqlCommand("CREATE SCHEMA soc", cn).ExecuteNonQueryAsync();
         var decisions = string.Join(", ", v2Lignes.Select(l => l.Decision).Distinct());
         foreach (var (table, colonnes, filtre) in SourcesMinute)
-            await RecopierAsync(v2, $"SELECT {colonnes} FROM dbo.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, decisions)}", cn, Organes.Roles.FirstOrDefault(r => r.V2 == table)?.Cible ?? $"v2.{table}");
+            await RecopierAsync(v2, $"SELECT {colonnes} FROM dbo.{table} WHERE {string.Format(CultureInfo.InvariantCulture, filtre, decisions)}", cn, Organes.Roles.Concat<CarteTable>(Instances.Tables).FirstOrDefault(r => r.V2 == table)?.Cible ?? $"v2.{table}");
         await RecopierAsync(v2, "SELECT RTRIM(PARAM_CODE) AS Code, RTRIM(PARAM_VALEUR) AS Valeur FROM dbo.PARAMETRAGE WHERE PARAM_CODE LIKE 'REDA[_]%'", cn, "soc.Reglage");
 
         var identiques = 0;

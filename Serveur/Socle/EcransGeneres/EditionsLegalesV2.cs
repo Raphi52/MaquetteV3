@@ -238,21 +238,20 @@ internal static class EditionsLegalesV2
     /// <summary>La decision, ses supplements (ceux de son document REDA, sinon de son type : DocumentREDA.cs:404-406, :546-548) et tous les destinataires de son instance.</summary>
     private static async Task<Decision?> DecisionAsync(GesteEnCours geste, int idDecision, CancellationToken ct)
     {
-        var type = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_DECISION", ct);
         var document = await EditionsV2.ColonnesAsync(geste, "v2.DOCUMENT_DOSSIER", ct);
         var decision = await EditionsV2.ColonnesAsync(geste, "v2.DECISION_JUDICIAIRE", ct);
         string C(ICollection<string> cols, string alias, string col) => cols.Contains(col) ? $"{alias}.{col}" : "CAST(NULL AS varchar(50))";
-        string S(string doc, string td) => $"COALESCE({C(document, "dd", doc)}, {C(type, "td", td)})";
+        string S(string doc, string td) => $"COALESCE({C(document, "dd", doc)}, td.{td})";
         Decision d;
         int idInstance;
         await using (var r = await geste.LireAsync($"""
-            SELECT dj.DCJDC_ID_INSTN, dj.DCJDC_TYPE_DECISION, {C(decision, "dj", "DCJDC_NUM_REPERTOIRE")} AS Repertoire, i.INSTN_NUM_ROLE,
-                   {C(type, "td", "R_TYPEDECISI_TYPE_DECISION_COFFRE")} AS Coffre, {C(type, "td", "R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC")} AS Nature,
+            SELECT dj.DCJDC_ID_INSTN, dj.DCJDC_TYPE_DECISION, {C(decision, "dj", "DCJDC_NUM_REPERTOIRE")} AS Repertoire, i.NumeroRole AS INSTN_NUM_ROLE,
+                   td.NaturePieceCoffre AS Coffre, td.NaturePieceTribunalDigital AS Nature,
                    CAST(ISNULL({(document.Contains("DCMDS_VALANT_VENTE") ? "dd.DCMDS_VALANT_VENTE" : "0")}, 0) AS bit) AS Vente,
-                   {S("DCMDS_SUPPLEMENT_GROSSE", "R_TYPEDECISI_SUPPLEMENT_GROSSE")} AS G, {S("DCMDS_SUPPLEMENT_COPIE", "R_TYPEDECISI_SUPPLEMENT_COPIE")} AS C,
-                   {S("DCMDS_SUPPLEMENT_EXPEDI", "R_TYPEDECISI_SUPPLEMENT_EXPEDI")} AS E
-            FROM v2.DECISION_JUDICIAIRE AS dj JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN
-            LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION
+                   {S("DCMDS_SUPPLEMENT_GROSSE", "SupplementGrosse")} AS G, {S("DCMDS_SUPPLEMENT_COPIE", "SupplementCopie")} AS C,
+                   {S("DCMDS_SUPPLEMENT_EXPEDI", "SupplementExpedition")} AS E
+            FROM v2.DECISION_JUDICIAIRE AS dj JOIN pcol.Instance AS i ON i.Id = dj.DCJDC_ID_INSTN
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION
             {(document.Count == 0 ? "" : """
             OUTER APPLY (SELECT TOP (1) x.* FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND x.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC
                          ORDER BY x.DCMDS_ID_DCMDS DESC) AS dd

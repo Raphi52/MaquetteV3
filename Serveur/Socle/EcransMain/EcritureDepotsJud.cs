@@ -83,17 +83,17 @@ internal static class EcritureDepotsJud
     private static async Task<Instance?> InstanceAsync(Func<string, SqlParameter[], Task<SqlDataReader>> lire, string role)
     {
         await using var r = await lire("""
-            SELECT TOP (1) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE,
-                   COALESCE(NULLIF(LTRIM(RTRIM(i.INSTN_TYPE_INSTANCE)), ''), ca.R_CODEAFFAIR_TYPE_INSTANCE) AS TypeInstance,
+            SELECT TOP (1) i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.IdAffaire AS INSTN_ID_AFFRE,
+                   COALESCE(NULLIF(LTRIM(RTRIM(i.TypeInstance)), ''), ca.TypeInstance) AS TypeInstance,
                    CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d
                                                   JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
                                                   JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN
-                                                  WHERE d.IdAffaire = i.INSTN_ID_AFFRE)
+                                                  WHERE d.IdAffaire = i.IdAffaire)
                                      THEN 1 ELSE 0 END) AS AvecClient
-            FROM v2.INSTANCE AS i
-            JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-            WHERE i.INSTN_NUM_ROLE = @role AND ca.R_CODEAFFAIR_TYPE_NUM_ROLE = 'JROP'
-            ORDER BY i.INSTN_ID_INSTN
+            FROM pcol.Instance AS i
+            JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+            WHERE i.NumeroRole = @role AND ca.SerieRole = 'JROP'
+            ORDER BY i.Id
             """, [new SqlParameter("@role", role)]);
         if (!await r.ReadAsync()) return null;
         return new Instance(Convert.ToInt32(r["INSTN_ID_INSTN"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE").Trim(),
@@ -228,22 +228,15 @@ internal static class EcritureDepotsJud
 
     /// <summary>
     /// Ce que les editions lisent de l'instance : nature d'affaire, nature particuliere et acte de saisine (conditions des maquettes), numero
-    /// source, et si elle est une instance de prevention (le certificat DEPOT_INSPR, OPE_DEPOT.cs:243-246). Une colonne que la base du greffe
-    /// n'a pas (un banc) se lit vide.
+    /// source, et si elle est une instance de prevention (le certificat DEPOT_INSPR, OPE_DEPOT.cs:243-246).
     /// </summary>
     private static async Task<(EditionsEvenementV2.Instance Instance, bool Prevention)> InstanceEditionsAsync(GesteEnCours geste, int id, string role,
         CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct);
-        string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
-        await using var r = await geste.LireAsync($"""
-            SELECT {Colonne("INSTN_NUMERO_SOURCE")}, {Colonne("INSTN_NATURE_AFFAIRE")}, {Colonne("INSTN_NAT_AFF_PART")}, {Colonne("INSTN_CODE_ACTE_PROCE")},
-                   {Colonne("INSTN_ID_PREVE")}
-            FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
-            """, ct, new SqlParameter("@i", id));
+        await using var r = await geste.LireAsync("SELECT NumeroSource, NatureAffaire, NatureParticuliere, TypeActeProcedure, IdPrevention FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", id));
         await r.ReadAsync(ct);
         string? Texte(string colonne) => r[colonne] is DBNull ? null : Convert.ToString(r[colonne], CultureInfo.InvariantCulture)?.Trim();
-        return (new EditionsEvenementV2.Instance(id, role, Texte("INSTN_NUMERO_SOURCE"), Texte("INSTN_NATURE_AFFAIRE"), Texte("INSTN_NAT_AFF_PART"),
-                                                 Texte("INSTN_CODE_ACTE_PROCE")), r["INSTN_ID_PREVE"] is not DBNull);
+        return (new EditionsEvenementV2.Instance(id, role, Texte("NumeroSource"), Texte("NatureAffaire"), Texte("NatureParticuliere"),
+                                                 Texte("TypeActeProcedure")), r["IdPrevention"] is not DBNull);
     }
 }

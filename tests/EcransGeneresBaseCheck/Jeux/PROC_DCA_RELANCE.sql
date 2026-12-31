@@ -59,6 +59,7 @@ SET IDENTITY_INSERT rcs.Diligence ON; INSERT INTO rcs.Diligence (Id, IdActionRcs
     -- (l''etat de la diligence fait foi) -- jumeau 410 (etat 0, sans relance : en cours)
     (1100414, 1100414, ''SDCA'', ''9'', ''6'', DATEADD(DAY, -1, @aujourdhui)); SET IDENTITY_INSERT rcs.Diligence OFF;
 
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NOM_COURANT) VALUES (1100499, ''INJONCTION DCA BANC''); -- celle de la relance IDCA (cle etrangere)
 SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, NumeroOrdre, DateRelance, DateLimite,
     TypeRelance, IdInstance, EstFacturee) VALUES
     (1100421, 1100402, 1, DATEADD(DAY, -10, @aujourdhui), DATEADD(DAY, 20, @aujourdhui), ''S'', NULL, 0),

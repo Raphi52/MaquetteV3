@@ -26,7 +26,7 @@ internal static class PiecesAffaireV2
 
     // Une piece est rangee sous son entite (VGIDX_TYPE_ENTITE, VGIDX_ID_ENTITE) ; celles de la procedure se montrent aussi depuis une de ses instances.
     private const string Siennes = """
-        FROM v2.VIDIGED_INDEX AS g WHERE ISNULL(g.VGIDX_ETAT, 'V') <> 'S' AND ((g.VGIDX_TYPE_ENTITE = 'INSTANCE' AND (g.VGIDX_ID_ENTITE = @i OR g.VGIDX_ID_ENTITE IN (SELECT INSTN_ID_INSTN FROM v2.INSTANCE WHERE @i IS NULL AND (INSTN_ID_PRCLL = @p OR INSTN_ID_PREVE = @r))))
+        FROM v2.VIDIGED_INDEX AS g WHERE ISNULL(g.VGIDX_ETAT, 'V') <> 'S' AND ((g.VGIDX_TYPE_ENTITE = 'INSTANCE' AND (g.VGIDX_ID_ENTITE = @i OR g.VGIDX_ID_ENTITE IN (SELECT Id FROM pcol.Instance WHERE @i IS NULL AND (IdProcedure = @p OR IdPrevention = @r))))
             OR (g.VGIDX_TYPE_ENTITE = 'PROCEDURE_COLLECTIVE' AND g.VGIDX_ID_ENTITE = @p) OR (g.VGIDX_TYPE_ENTITE = 'PREVENTION' AND g.VGIDX_ID_ENTITE = @r))
         """;
 
@@ -36,7 +36,7 @@ internal static class PiecesAffaireV2
 
     private static async Task<bool> PresenteAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT COL_LENGTH(N'v2.VIDIGED_INDEX', N'VGIDX_ID_ENTITE') + COL_LENGTH(N'v2.VIDIGED_INDEX', N'VGIDX_ETAT') + COL_LENGTH(N'v2.VIDIGED_INDEX', N'VGIDX_TYPE_ENTITE') + COL_LENGTH(N'v2.INSTANCE', N'INSTN_ID_PRCLL') + COL_LENGTH(N'v2.INSTANCE', N'INSTN_ID_PREVE')", cn, tx);
+        await using var cmd = new SqlCommand("SELECT COL_LENGTH(N'v2.VIDIGED_INDEX', N'VGIDX_ID_ENTITE') + COL_LENGTH(N'v2.VIDIGED_INDEX', N'VGIDX_ETAT') + COL_LENGTH(N'v2.VIDIGED_INDEX', N'VGIDX_TYPE_ENTITE') + COL_LENGTH(N'pcol.Instance', N'IdProcedure') + COL_LENGTH(N'pcol.Instance', N'IdPrevention')", cn, tx);
         return await cmd.ExecuteScalarAsync(ct) is not (null or DBNull);
     }
 
@@ -44,7 +44,7 @@ internal static class PiecesAffaireV2
     internal static async Task<Affaire> DeLInstanceAsync(SqlConnection cn, SqlTransaction? tx, int instance, CancellationToken ct)
     {
         if (!await PresenteAsync(cn, tx, ct)) return new(instance, null, null);
-        await using var cmd = new SqlCommand("SELECT INSTN_ID_PRCLL, INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", cn, tx);
+        await using var cmd = new SqlCommand("SELECT IdProcedure AS INSTN_ID_PRCLL, IdPrevention AS INSTN_ID_PREVE FROM pcol.Instance WHERE Id = @i", cn, tx);
         cmd.Parameters.AddWithValue("@i", instance);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? new(instance, r[0] as int?, r[1] as int?) : new(instance, null, null);

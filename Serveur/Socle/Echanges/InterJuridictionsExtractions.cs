@@ -161,33 +161,33 @@ public static partial class InterJuridictions
 
     /// <summary>EdiINTERJCTInstanceEdiSortant._InstanceAExtraire.</summary>
     internal const string AffairesAEnvoyer = """
-        SELECT INSTN_ID_INSTN AS Id FROM v2.INSTANCE WHERE INSTN_NATURE_AFFAIRE NOT IN ('X', '') AND INSTN_TYPE_INSTANCE IN ('07', '08', '09', 'JC', 'RP', 'IP') AND INSTN_TOP_EXPERIAN = 0 ORDER BY INSTN_ID_INSTN
+        SELECT Id AS Id FROM pcol.Instance WHERE NatureAffaire NOT IN ('X', '') AND TypeInstance IN ('07', '08', '09', 'JC', 'RP', 'IP') AND EstEnvoyeeExperian = 0 ORDER BY Instance.Id
         """;
 
     private const string LireAffaire = $"""
-        SELECT i.INSTN_NUM_ROLE AS Role, i.INSTN_TYPE_INSTANCE AS Type, i.INSTN_DATE_ENROLEMENT AS Enrolement, i.INSTN_CODE_ACTE_PROCE AS Acte, i.INSTN_NATURE_AFFAIRE AS Nature, i.INSTN_CODE_AFFAIRE AS CodeAffaire,
-               i.INSTN_CALENDRIER AS Calendrier, i.INSTN_DATE_DEBUT_CAL AS DebutCalendrier, i.INSTN_DATE_MAJ_INFOG AS MajLe, n.R_NATUREAFFA_ORIGINE_ISO AS Origine, pp.INSTN_ID_INSTN AS IdPrincipale,
-               pp.INSTN_NUM_ROLE AS RolePrincipale, pc.Id AS IdProcedure, pc.NumeroProcedure AS NumeroProcedure,
-               CASE WHEN EXISTS (SELECT * FROM v2.ETAPE_CALENDRIER AS e WHERE e.ETPCA_ID_INSTN = i.INSTN_ID_INSTN) THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS AEtapes,
+        SELECT i.NumeroRole AS Role, i.TypeInstance AS Type, i.DateEnrolement AS Enrolement, i.TypeActeProcedure AS Acte, i.NatureAffaire AS Nature, i.TypeAffaire AS CodeAffaire,
+               i.Calendrier AS Calendrier, i.DateDebutCalendrier AS DebutCalendrier, i.ModifieeLe AS MajLe, n.OrigineIso AS Origine, pp.Id AS IdPrincipale,
+               pp.NumeroRole AS RolePrincipale, pc.Id AS IdProcedure, pc.NumeroProcedure AS NumeroProcedure,
+               CASE WHEN EXISTS (SELECT * FROM v2.ETAPE_CALENDRIER AS e WHERE e.ETPCA_ID_INSTN = i.Id) THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS AEtapes,
                (SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = 'DJ_OCCULTATION_PAR_DEFAUT') AS OccultationParDefaut
-        FROM v2.INSTANCE AS i LEFT JOIN v2.NATURE_AFFAIRE AS n ON n.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE LEFT JOIN v2.INSTANCE AS pp ON pp.INSTN_ID_INSTN = i.INSTN_ID_INSTN_INSTANCE_PRINCIPA
-             LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
-        WHERE i.INSTN_ID_INSTN = @id;
+        FROM pcol.Instance AS i LEFT JOIN pcol.NatureAffaire AS n ON n.Code = i.NatureAffaire LEFT JOIN pcol.Instance AS pp ON pp.Id = i.IdInstancePrincipale
+             LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
+        WHERE i.Id = @id;
 
-        SELECT p.Id, p.IdAudience, p.NumeroOrdre, p.HeureAppel, p.CodePlumitif, a.DateAudience, a.Heure, a.EstAudience, a.IdJuge, a.EstDiffusee, a.DiffuseeLe, c.CMPST_ID_CMAUD AS IdComposition,
+        SELECT p.Id, p.IdAudience, p.NumeroOrdre, p.HeureAppel, p.CodePlumitif, a.DateAudience, a.Heure, a.EstAudience, a.IdJuge, a.EstDiffusee, a.DiffuseeLe, c.Id AS IdComposition,
                g.Id AS IdGreffier, q.Numero AS IdParquetier
-        FROM pcol.AppelAffaire AS p JOIN pcol.Audience AS a ON a.Id = p.IdAudience LEFT JOIN v2.COMPOSITION AS c ON c.CMPST_ID_CMAUD = p.IdComposition
-             LEFT JOIN ref.GreffierAssermente AS g ON g.Id = c.CMPST_ID_GRASS LEFT JOIN pcol.Parquetier AS q ON q.Numero = c.CMPST_ID_PRQTR
+        FROM pcol.AppelAffaire AS p JOIN pcol.Audience AS a ON a.Id = p.IdAudience LEFT JOIN pcol.Composition AS c ON c.Id = p.IdComposition
+             LEFT JOIN ref.GreffierAssermente AS g ON g.Id = c.IdGreffierAssermente LEFT JOIN pcol.Parquetier AS q ON q.Id = c.IdParquetier
         WHERE p.IdInstance = @id ORDER BY a.DateAudience, ISNULL(a.Heure, ''), p.NumeroOrdre, p.Id;
 
-        SELECT s.SGR_ID_CMAUD AS IdComposition, s.SGR_ID_JUG AS IdJuge, s.SGR_TITRE_SIEGEANT AS Titre
-        FROM v2.SIEGER AS s JOIN pcol.Juge AS j ON j.Id = s.SGR_ID_JUG WHERE s.SGR_ID_CMAUD IN (SELECT IdComposition FROM pcol.AppelAffaire WHERE IdInstance = @id) ORDER BY s.SGR_ID_CMAUD, s.SGR_NUM_ORDRE, s.SGR_ID_SGR;
+        SELECT s.IdComposition AS IdComposition, s.IdJuge AS IdJuge, s.TitreSiegeant AS Titre
+        FROM pcol.Siege AS s JOIN pcol.Juge AS j ON j.Id = s.IdJuge WHERE s.IdComposition IN (SELECT IdComposition FROM pcol.AppelAffaire WHERE IdInstance = @id) ORDER BY s.IdComposition, s.NumeroOrdre, s.Id;
 
         SELECT d.DCJDC_ID_DCJDC AS Id, d.DCJDC_ID_APPAF_PRONONCER AS IdAppel, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS Date, d.DCJDC_TYPE_DECISION AS Type, d.DCJDC_NUM_REPERTOIRE AS Repertoire,
-               d.DCJDC_AVANT_DIRE_DROIT AS AvantDireDroit, d.DCJDC_ETAT_REDACTION AS Redaction, d.DCJDC_DEBAT_PUBLIC AS DebatPublic, t.R_TYPEDECISI_VALEUR AS CodeType, t.R_TYPEDECISI_DECISION_AVEC_REDACTION AS ARediger,
-               t.R_TYPEDECISI_ADD_EXPERTISE AS Expertise, t.R_TYPEDECISI_SURSIS_STATUER AS Sursis, o.*,
+               d.DCJDC_AVANT_DIRE_DROIT AS AvantDireDroit, d.DCJDC_ETAT_REDACTION AS Redaction, d.DCJDC_DEBAT_PUBLIC AS DebatPublic, t.Code AS CodeType, t.ARedaction AS ARediger,
+               t.AExpertise AS Expertise, t.EstSursisStatuer AS Sursis, o.*,
                (SELECT TOP (1) OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = d.DCJDC_ID_DCJDC ORDER BY OODDS_ID_OODDS) AS EtatSignature
-        FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+        FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
              LEFT JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS AS o ON o.DJOC_ID_DCJDC = d.DCJDC_ID_DCJDC
         WHERE d.DCJDC_ID_INSTN = @id ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC;
 
@@ -251,7 +251,7 @@ public static partial class InterJuridictions
         // EdiINTERJCTEdiSortant.CreateFluxSortant puis Instance.Sauve : la date de mise à jour avance si l'affaire est envoyée, ou si elle a plus d'un jour. Le déclencheur T_INSTANCE_MAJ_TOP_EXPERIAN de RIG v2
         // remet alors ses audiences à diffuser, sauf quand l'affaire vient d'être marquée envoyée (il se tait si TOP_EXPERIAN change).
         var ancienne = i.D("MajLe") is not { } maj || (maintenant - maj).Days != 0;
-        t.Marques.Add(new("UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = @top, INSTN_DATE_EXPERIAN = @le, INSTN_DATE_MAJ_INFOG = CASE WHEN @maj = 1 THEN @le ELSE INSTN_DATE_MAJ_INFOG END WHERE INSTN_ID_INSTN = @id",
+        t.Marques.Add(new("UPDATE pcol.Instance SET EstEnvoyeeExperian = @top, EnvoyeeExperianLe = @le, ModifieeLe = CASE WHEN @maj = 1 THEN @le ELSE ModifieeLe END WHERE Id = @id",
             ("@top", t.Envoyee), ("@maj", t.Envoyee || ancienne), ("@le", maintenant), ("@id", id)));
         if (!t.Envoyee && ancienne)
             t.Marques.Add(new("UPDATE pcol.Audience SET EstDiffusee = 0 WHERE EstDiffusee = 1 AND Id IN (SELECT IdAudience FROM pcol.AppelAffaire WHERE IdInstance = @id)", ("@id", id)));
@@ -520,10 +520,11 @@ public static partial class InterJuridictions
         FROM pcol.Audience AS a LEFT JOIN pcol.Chambre AS c ON c.Code = a.Chambre LEFT JOIN pcol.Section AS s ON s.Code = a.Section LEFT JOIN pcol.Cabinet AS b ON b.Code = a.Cabinet
         WHERE a.Id = @id;
 
-        SELECT TOP (1) CMPST_ID_CMAUD AS Id, CMPST_ID_GRASS AS IdGreffier, CMPST_ID_PRQTR AS IdParquetier FROM v2.COMPOSITION WHERE CMPST_ID_ADNC = @id ORDER BY CMPST_NUM_ORDRE, CMPST_ID_CMAUD;
+        SELECT TOP (1) c.Id, c.IdGreffierAssermente AS IdGreffier, q.Numero AS IdParquetier FROM pcol.Composition AS c LEFT JOIN pcol.Parquetier AS q ON q.Id = c.IdParquetier
+        WHERE c.IdAudience = @id ORDER BY c.NumeroOrdre, c.Id;
 
-        SELECT SGR_ID_JUG AS IdJuge, SGR_TITRE_SIEGEANT AS Titre FROM v2.SIEGER
-        WHERE SGR_ID_CMAUD = (SELECT TOP (1) CMPST_ID_CMAUD FROM v2.COMPOSITION WHERE CMPST_ID_ADNC = @id ORDER BY CMPST_NUM_ORDRE, CMPST_ID_CMAUD) ORDER BY SGR_NUM_ORDRE, SGR_ID_SGR;
+        SELECT IdJuge AS IdJuge, TitreSiegeant AS Titre FROM pcol.Siege
+        WHERE IdComposition = (SELECT TOP (1) Id FROM pcol.Composition WHERE IdAudience = @id ORDER BY NumeroOrdre, Id) ORDER BY NumeroOrdre, Id;
         """;
 
     /// <summary>EdiINTERJCTAudienceEdiSortant.ExtraireRig : une audience, ou un cabinet, et qui la tient.</summary>

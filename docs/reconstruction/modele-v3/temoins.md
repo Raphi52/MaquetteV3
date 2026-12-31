@@ -20,7 +20,7 @@ Trois choses sont figées (1 à 3), une seule bouge (4) :
 
 1. **La base figée** : trois sauvegardes (copie V2, base V3, base commune) sur le SQL Server du poste, décrites par
    `%LOCALAPPDATA%\RigV3\temoins\jeu.json`. Chaque passage en restaure ses propres copies (`rigv3_banc_Temoins*`), puis les supprime.
-2. **Le code de référence** : le commit de `Outils/Temoins/reference.json` : `eff0f585`, le `main` du 25/12/2026 (lots 1 à 27 compris).
+2. **Le code de référence** : le commit de `Outils/Temoins/reference.json` : `c414b3a1`, le `main` du 30/12/2026 d'avant le lot 21 (lot 30 compris).
 3. **Les questions** : les routes publiées par le serveur, avec les clés de `Outils/Temoins/cles.json`.
 4. **Le code d'ici**, celui qu'on vérifie. Ses migrations nouvelles et l'import de ses domaines nouveaux sont joués sur la base restaurée,
    puis son serveur démarre sur un port libre et reçoit les mêmes questions, dans le même ordre.
@@ -29,13 +29,15 @@ Trois choses sont figées (1 à 3), une seule bouge (4) :
 venir) : une réponse gardée hier est fausse aujourd'hui sans que rien n'ait changé. Le premier banc du jour rejoue donc le code de
 référence, seul, avant de vérifier le tien. Il le joue **deux fois**, la seconde avec d'autres choix de SQL Server (un seul fil, ancienne
 estimation) : une liste sans ordre garanti change alors d'ordre et se voit. Toute valeur instable que `cles.json` ne nomme pas arrête
-l'enregistrement.
+l'enregistrement. Une route qui dépasse le délai SQL (120 s) sous l'ancienne estimation est redemandée avec l'estimation normale, toujours
+sur un seul fil, et nommée dans le journal ; un second échec reste une différence.
 
 **Quand la référence avance.** Un autre plan ajoute ses écrans dans `main` : ses réponses changent exprès, et tout banc les voit en rouge. Le lot 18 a
 ainsi avancé la référence de `93396e37` à `efa8090c`, après la réunion de 107 commits (`82c57665`) ; avant elle, ce lot était vert face à l'ancienne. Les
 écarts des lots 16 et 17 sont entrés dans la référence, leurs lignes sont retirées (elles restent dans l'historique de ce fichier). Le lot 26 l'a
 portée à `bdf369fd`, le `main` d'avant lui, et a retiré 41 lignes de même. Le lot 28, à `eff0f585`, a retiré les 82 lignes devenues la référence : un champ « choix » ajouté par un
-autre plan à chaque ligne des écrans générés faisait 30 000 écarts d'un coup. Commande :
+autre plan à chaque ligne des écrans générés faisait 30 000 écarts d'un coup. Le lot 21, à `c414b3a1`, a retiré les 28 lignes devenues la référence :
+la saisie de l'endettement, réunie le 30/12/2026, ajoute deux champs (« gestesInactifs », « numeroDeLaPage ») à chaque écran généré. Commande :
 `dotnet run --project Outils\Temoins\RigV3.Temoins.csproj -- enregistrer --commit <main avant ton lot>`, jamais un commit de ton propre lot.
 
 **Si une route tombe en erreur technique une fois sur deux** : le SQL partagé manque de mémoire (vu sur « Destinataires de rédaction », 106 s d'attente).
@@ -66,34 +68,8 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 
 | Route | Clé | Champ | Au plus | Raison | Lot |
 |---|---|---|---|---|---|
-| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.evenements[].cle` | 11 | une mention sur une inscription est maintenant une formalité de la sûreté (rcs.FormaliteSurete), sous son numéro neuf ; c'est une clé interne, jamais montrée : mêmes événements, mêmes dates, même ordre | lot 28 |
-| GET /ecrans-generes/{greffe}/PROC_REN/fiches/{id} | * | `sections[].champs[].valeur` | 1 | la même chose dans la liste des mentions d'une inscription à renouveler : seul le numéro interne de la ligne change, le type, le texte et la date sont les mêmes | lot 28 |
-| POST /ecrans-main/{greffe}/arrivees | * | `(ordre) modes[]` | 8 | la liste des modes d'arrivée est triée par libellé dans une table au format Unicode (rcs.ModeArrivee) : « Edi » passe avant « e-Mail » ; les huit modes et leurs libellés sont les mêmes | lot 19 |
-| POST /ecrans-main/{greffe}/demandes | demande=D200400212 | `lignes[].etat` | 1 | une demande de 2002 porte un état « C » que RIG v2 n'a pas dans sa liste (deux demandes sur 5 084 090) : sans date de validation, l'import la dit supprimée, et l'écran écrit « Supprimé » au lieu d'une lettre nue | lot 19 |
-| GET /ecrans-generes/{greffe}/PROC_GCOM/lignes | * | `lignes[].precisions` | 1 | la même demande, dans la recherche de la gestion commerciale : son état y a maintenant un nom | lot 19 |
-| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[]` | 34 | la liste montre aussi les modifications d'établissement secondaire (MB2) et les notifications d'un autre greffe (MY), ajoutées par un autre plan : 16 demandes plus récentes prennent la place de 16 anciennes, dont la demande supprimée du lot 19 | 07c1ebeb (conv-3231), réuni le 29/12/2026 |
-| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `total` | 1 | les mêmes MB2 et MY, moins la demande supprimée du lot 19 : 809 au lieu de 657 | 07c1ebeb (conv-3231) et lot 19 |
-| GET /socle/supervision/etat | * | `planifies[]` | 5 | cinq échanges ajoutés par d'autres plans (INSEE, enrôlements du site web ; puis activité et réponse aux surveillances de l'Observatoire ; puis l'interconnexion des juridictions) : la supervision les montre | lot 30 du plan-9ec7f16d (conv-3191), réuni le 26/12/2026 ; 1d116094 (conv-3263), réuni le 29/12/2026 ; 9b303403 (conv-3280), réuni le 30/12/2026 |
-| GET /ecrans-generes/{greffe}/editions/{id}/document | id=4452905 | `contenu.archive.word/document.xml` | 1 | un certificat d'opposition dont la demande ne nomme pas son dossier dans DOSSIER_DEMANDE : la société, vide avant, y est maintenant (guichet.md § 5) ; RIG v2 n'a jamais produit ces 7 éditions | lot 19 |
-| GET /socle/greffes | * | `[].archiveLe` | 1 | la date d'archivage de l'ancienne base, ajoutée par le passage en 11 étapes (442f8be5) : déjà là sur main sans ce plan | conv-3189 |
-| GET /socle/greffes/{code} | * | `archiveLe` | 1 | la même, sur la fiche d'un greffe | conv-3189 |
-| GET /ecrans-generes/{greffe}/PROC_MB1/lignes | * | `lignes[].saisies.Demande reçue › N° de la demande` | 2 | le numéro de la demande modifiée, rappelé à la première étape : déjà là sur main sans ce plan | réuni avant le 28/12/2026 |
-| GET /socle/greffes/{greffe}/arrivees/choix | * | `(ordre) types[]` | 1 | les types de demande sont triés par libellé dans une table au format Unicode (rcs.TypeDemande) : tirets et apostrophes s'y rangent autrement ; les 239 types sont les mêmes | lot 29 |
-| GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].elements[].document.confidentiel` | 739 | chaque pièce dit si elle est confidentielle, ajouté par un autre plan : déjà là sur main sans ce plan | 70c88e95 (conv-3132), réuni le 28/12/2026 |
-| GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].document.confidentiel` | 427 | la même marque de confidentialité | 70c88e95 (conv-3132), réuni le 28/12/2026 |
-| GET /ecrans-main/{greffe}/dossiers/{numero}/pieces | * | `rubriques[].elements[].elements[].elements[].document.confidentiel` | 217 | la même marque de confidentialité | 70c88e95 (conv-3132), réuni le 28/12/2026 |
-| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.documents[].document.confidentiel` | 131 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
-| GET /ecrans-main/{greffe}/affaires/{numero} | * | `affaire.editions[].document.confidentiel` | 12 | la même marque de confidentialité, sur la fiche d'une affaire | 70c88e95 (conv-3132), réuni le 28/12/2026 |
-| GET /ecrans-main/{greffe}/acteurs | * | `lignes[].id` | 36 | les parquetiers et les intervenants habituels ont un numéro neuf : c'est une clé interne, jamais montrée ; mêmes noms, mêmes coordonnées | lot 30 |
-| GET /ecrans-main/{greffe}/acteurs | * | `(ordre) lignes[]` | 1 | les acteurs sont triés par abrégé dans une table au format Unicode (pcol, rcs) : tirets et apostrophes s'y rangent autrement ; ce sont les mêmes acteurs | lot 30 |
-| POST /ecrans-main/{greffe}/cloture | * | `huissiers[]` | 8 | les deux huissiers proposés ont un numéro neuf (rcs.Repertoire), clé interne, jamais montrée : mêmes noms, même ordre | lot 30 |
-| GET /ecrans-generes/{greffe}/PROC_IMMAT/lignes | * | `total` | 1 | les mêmes lignes ajoutées | 9cbb564d (conv-3277), réuni le 30/12/2026 |
-| GET /ecrans-generes/{greffe}/PROC_IMMATPP/lignes | * | `lignes[]` | 29 | la liste montre aussi les commerçants qui reprennent un fonds, ajoutés par un autre plan : déjà là sur main sans ce plan | 9cbb564d (conv-3277), réuni le 30/12/2026 |
-| GET /ecrans-generes/{greffe}/PROC_IMMATPP/lignes | * | `total` | 1 | les mêmes lignes ajoutées | 9cbb564d (conv-3277), réuni le 30/12/2026 |
-| GET /ecrans-generes/{greffe}/PROC_IMMATSEC/lignes | * | `lignes[]` | 1 | la liste montre aussi les secondaires d'un groupement ou d'une société civile, ajoutés par un autre plan : déjà là sur main sans ce plan | 9cbb564d (conv-3277), réuni le 30/12/2026 |
-| GET /ecrans-generes/{greffe}/PROC_IMMATSEC/lignes | * | `total` | 1 | les mêmes lignes ajoutées | 9cbb564d (conv-3277), réuni le 30/12/2026 |
-| GET /ecrans-generes/{greffe}/PROC_RADIATION/lignes | * | `lignes[]` | 3 | la liste montre aussi les radiations de formes rares, ajoutés par un autre plan : déjà là sur main sans ce plan | 9cbb564d (conv-3277), réuni le 30/12/2026 |
-| GET /ecrans-generes/{greffe}/PROC_RADIATION/lignes | * | `total` | 1 | les mêmes lignes ajoutées | 9cbb564d (conv-3277), réuni le 30/12/2026 |
+| GET /ecrans-main/{greffe}/audiences | * | `(ordre) classements[]` | 1 | les classements d'audience sont triés par libellé dans une table au format Unicode (pcol.TypeClassement) : tirets et apostrophes s'y rangent autrement ; ce sont les mêmes classements | lot 21 |
+| GET /ecrans-main/{greffe}/audiences | * | `(ordre) options[]` | 1 | les classements d'audience sont triés par libellé dans une table au format Unicode (pcol.TypeClassement) : tirets et apostrophes s'y rangent autrement ; ce sont les mêmes classements | lot 21 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

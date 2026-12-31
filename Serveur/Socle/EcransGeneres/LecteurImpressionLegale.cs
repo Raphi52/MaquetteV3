@@ -41,12 +41,12 @@ internal sealed class LecteurImpressionLegale : IRechercheEcran
 
     internal const string Requete = $$"""
         SELECT TOP (@plafond) d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, d.DCJDC_ETAT_REDACTION, d.DCJDC_ETAT_DIFFUSION, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE,
-               d.DCJDC_DATE_PREVUE, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, td.R_TYPEDECISI_LIBELLE_ECRAN, td.R_TYPEDECISI_TYPE_MESURE_LIE,
+               d.DCJDC_DATE_PREVUE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE,
                {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
         FROM v2.DECISION_JUDICIAIRE AS d
         JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-        JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+        JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+        JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
         JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
         {{AudiencesV2.Jointures}}
         WHERE (d.DCJDC_ETAT_REDACTION = '3' OR d.DCJDC_ETAT_REDACTION = '4') AND /*filtre*/
@@ -65,7 +65,7 @@ internal sealed class LecteurImpressionLegale : IRechercheEcran
                                 .Replace(" AND a.EstAudience = @mode", "", StringComparison.Ordinal);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtre += " AND (i.INSTN_NUM_ROLE LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte)";
+            filtre += " AND (i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)";
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", filtre, StringComparison.Ordinal), Ligne, ct, [.. parametres]);

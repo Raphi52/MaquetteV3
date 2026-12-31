@@ -148,23 +148,21 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
     private const string Futur = "ISNULL(e.EstSurvenu, 0) = 0 AND ISNULL(e.EstDelaiExpire, 0) = 0";
 
     private static string Nb(string etat, string codes) => $"""
-        (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND {etat} AND e.TypeEvenement IN ({codes}))
+        (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id AND {etat} AND e.TypeEvenement IN ({codes}))
         """;
 
     /// <summary>La requete de l'etat d'UNE IP (@id), selon les colonnes que la base du greffe porte ; <paramref name="verrouiller"/> :
     /// la ligne de l'instance est verrouillee pour la transaction du geste.</summary>
-    internal static string RequeteEtat(HashSet<string> colIns, bool verrouiller) => $"""
-        SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT,
-               {(colIns.Contains("INSTN_ID_AFFRE") ? "i.INSTN_ID_AFFRE" : "CAST(NULL AS int)")} AS Affaire,
-               {(colIns.Contains("INSTN_NOTE_AUDIENCE") ? "i.INSTN_NOTE_AUDIENCE" : "CAST(NULL AS varchar(max))")} AS Note,
-               CAST(ISNULL({(colIns.Contains("INSTN_IP_EUROPEENNE") ? "i.INSTN_IP_EUROPEENNE" : "0")}, 0) AS bit) AS Europeenne,
-               dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE, CAST(ISNULL(td.R_TYPEDECISI_ACCEPTE, 0) AS bit) AS Accepte,
+    internal static string RequeteEtat(bool verrouiller) => $"""
+        SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT,
+               i.IdAffaire AS Affaire,
+               i.NoteAudience AS Note,
+               CAST(ISNULL(i.EstInjonctionEuropeenne, 0) AS bit) AS Europeenne,
+               dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE, CAST(ISNULL(td.EstAcceptee, 0) AS bit) AS Accepte,
                CAST(CASE WHEN {Nb(Survenu, "'IPDESIN'")} > 0 THEN 1 ELSE 0 END AS bit) AS Desiste,
                CAST(CASE WHEN {Nb(Survenu, "'ICAUSEFIN','IDESIN','IPDESIN'")} > 0 THEN 1 ELSE 0 END AS bit) AS Fin,
-               {(colIns.Contains("INSTN_ID_INSTN_INSTANCE_PRINCIPA") && colIns.Contains("INSTN_CODE_AFFAIRE")
-                   ? "(SELECT TOP (1) o.INSTN_NUM_ROLE FROM v2.INSTANCE AS o WHERE o.INSTN_ID_INSTN_INSTANCE_PRINCIPA = i.INSTN_ID_INSTN AND o.INSTN_CODE_AFFAIRE = 'TIP1' ORDER BY o.INSTN_ID_INSTN DESC)"
-                   : "CAST(NULL AS varchar(11))")} AS Tip1,
-               (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND {Futur}) AS NbFuturs,
+               (SELECT TOP (1) o.NumeroRole FROM pcol.Instance AS o WHERE o.IdInstancePrincipale = i.Id AND o.TypeAffaire = 'TIP1' ORDER BY o.Id DESC) AS Tip1,
+               (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id AND {Futur}) AS NbFuturs,
                COALESCE({Dernier(Signif, "e.DateEvenement", Survenu)}, {Dernier(Signif, DateExpiree, Expire)}) AS Signification,
                {Dernier(Signif, DateExpiree, Futur)} AS MaxiSignification,
                COALESCE({Dernier(Oppos, "e.DateEvenement", Survenu)}, {Dernier(Oppos, DateExpiree, Expire)}) AS Opposition,
@@ -178,15 +176,15 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
                {Nb(Futur, "'ISIGNI'")} AS NbIsigni, {Nb(Futur, "'IPSIGNIF'")} AS NbIpsignif, {Nb(Futur, "'IOIP'")} AS NbIoip,
                {Nb(Futur, "'IPOPOS'")} AS NbIpopos, {Nb(Futur, Ar)} AS NbAr, {Nb(Futur, Conso)} AS NbConso, {Nb(Futur, Certif)} AS NbCertif,
                {Dernier(Conso, "e.TypeEvenement", Futur)} AS CodeFuturConso, {Dernier(Conso, DateExpiree, Futur)} AS MaxiProvision,
-               (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND {Survenu}
+               (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id AND {Survenu}
                 AND (e.TypeEvenement LIKE 'IPEXECUT%' OR e.TypeEvenement = 'IEXECU')) AS NbExecutoire1,
-               (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND {Survenu}
+               (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id AND {Survenu}
                 AND e.TypeEvenement LIKE 'IPEXECU2%') AS NbExecutoire2
-        FROM v2.INSTANCE AS i{(verrouiller ? " WITH (UPDLOCK, HOLDLOCK)" : "")}
+        FROM pcol.Instance AS i{(verrouiller ? " WITH (UPDLOCK, HOLDLOCK)" : "")}
         OUTER APPLY (SELECT TOP (1) d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d
-                     WHERE d.DCJDC_ID_INSTN = i.INSTN_ID_INSTN ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS dj
-        LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION
-        WHERE i.INSTN_ID_INSTN = @id AND i.INSTN_TYPE_INSTANCE = 'IP'
+                     WHERE d.DCJDC_ID_INSTN = i.Id ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS dj
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION
+        WHERE i.Id = @id AND i.TypeInstance = 'IP'
         """;
 
     /// <summary>L'etat lu par <see cref="RequeteEtat"/>.</summary>
@@ -276,7 +274,7 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
 
     // Le dernier evenement survenu (ou expire) d'une liste de codes, pour l'instance i.
     private static string Dernier(string codes, string colonne, string etat) => $"""
-        (SELECT TOP (1) {colonne} FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN
+        (SELECT TOP (1) {colonne} FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id
          AND {etat} AND e.TypeEvenement IN ({codes}) ORDER BY e.NumeroOrdre DESC, e.Id DESC)
         """;
 
@@ -286,13 +284,13 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
                          Conso = "'ICONSOIP','IPCONSOPOS'", Certif = "'IPCERTNOPP'";
 
     private static readonly string Colonnes = $"""
-        i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT,
+        i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT,
         (SELECT TOP (1) COALESCE(dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS dj
-         WHERE dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS DateIp,
+         WHERE dj.DCJDC_ID_INSTN = i.Id ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS DateIp,
         (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
-         WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
+         WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
         (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
-         WHERE p.PRT_ID_INSTN = i.INSTN_ID_INSTN AND p.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Defendeur,
+         WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Defendeur,
         COALESCE({Dernier(Signif, "e.DateEvenement", Survenu)}, {Dernier(Signif, DateExpiree, Expire)}) AS Signification,
         COALESCE({Dernier(Signif, "e.EstSignifieAPersonne", Survenu)}, {Dernier(Signif, "e.EstSignifieAPersonne", Expire)}) AS APersonne,
         COALESCE({Dernier(Oppos, "e.DateEvenement", Survenu)}, {Dernier(Oppos, DateExpiree, Expire)}) AS Opposition,
@@ -300,24 +298,24 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
         COALESCE({Dernier(Conso, "e.DateEvenement", Survenu)}, {Dernier(Conso, DateExpiree, Expire)}) AS Provision,
         {Dernier(Certif, "e.DateEvenement", Survenu)} AS Certificat,
         {Dernier("'IPDESIN'", "e.DateEvenement", Survenu)} AS Desistement,
-        CASE WHEN EXISTS (SELECT 1 FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND e.EstSurvenu = 1
+        CASE WHEN EXISTS (SELECT 1 FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id AND e.EstSurvenu = 1
                           AND (e.TypeEvenement IN ('ICAUSEFIN','IDESIN','IPDESIN','IEXECU','INAORDO','IPNAV','ICADUORDO','IPCAD')
                                OR e.TypeEvenement LIKE 'IPEXECUT%' OR e.TypeEvenement LIKE 'IPCNAV%'
                                OR e.TypeEvenement LIKE 'IPCCAD%')) THEN 'Validee'
-             WHEN EXISTS (SELECT 1 FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN AND e.EstSurvenu = 1
+             WHEN EXISTS (SELECT 1 FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id AND e.EstSurvenu = 1
                           AND e.TypeEvenement IN ({Signif})) THEN 'EnCours'
              ELSE 'AFaire' END AS Etat
         """;
 
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) {Colonnes}, COUNT(*) OVER () AS Total
-        FROM v2.INSTANCE AS i
-        WHERE i.INSTN_TYPE_INSTANCE = 'IP' /*recherche*/
-        ORDER BY i.INSTN_ID_INSTN DESC
+        FROM pcol.Instance AS i
+        WHERE i.TypeInstance = 'IP' /*recherche*/
+        ORDER BY i.Id DESC
         """;
 
     private static readonly string UneIp = $"""
-        SELECT {Colonnes} FROM v2.INSTANCE AS i WHERE i.INSTN_TYPE_INSTANCE = 'IP' AND i.INSTN_ID_INSTN = @id
+        SELECT {Colonnes} FROM pcol.Instance AS i WHERE i.TypeInstance = 'IP' AND i.Id = @id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -331,12 +329,12 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
         // Le texte : le numero de role ou le nom courant ; le « N° IP » : le numero de role (blancs retires, comme la saisie V2).
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtres.Add("(i.INSTN_NUM_ROLE LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte)");
+            filtres.Add("(i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)");
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }
         if (recherche.Critere(CritereNumero) is { } numero)
         {
-            filtres.Add("i.INSTN_NUM_ROLE LIKE @numero");
+            filtres.Add("i.NumeroRole LIKE @numero");
             parametres.Add(new SqlParameter("@numero", FormeLigne.Contient(numero.Replace(" ", "", StringComparison.Ordinal))));
         }
         var sql = Requete.Replace("/*recherche*/", filtres.Count == 0 ? "" : " AND " + string.Join(" AND ", filtres), StringComparison.Ordinal);
@@ -358,7 +356,7 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
         }
         HashSet<string> zones = [];
         EtatIp? etat = null;
-        await using (var re = await LectureV2.LireAsync(baseGreffe, RequeteEtat(await Colonnes("v2.INSTANCE"), verrouiller: false), ct, new SqlParameter("@id", n)))
+        await using (var re = await LectureV2.LireAsync(baseGreffe, RequeteEtat(verrouiller: false), ct, new SqlParameter("@id", n)))
             if (await re.ReadAsync(ct)) etat = EtatDe(re);
         if (etat is not null)
         {
@@ -372,7 +370,7 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
         }
         // Le type de classement de l'appel, pre-rempli comme RIG v2 : celui du code affaire TIP1 (OPE_IPSUIVI.cs:3221).
         var classementTip1 = "";
-        if (zones.Contains(ChampClassement) && (await Colonnes("v2.CODE_AFFAIRE")).Contains("R_CODEAFFAIR_TYPE_CLASSEMENT"))
+        if (zones.Contains(ChampClassement) && (await Colonnes("pcol.TypeAffaire")).Contains("TypeClassement"))
             await using (var rt = await LectureV2.LireAsync(baseGreffe, SqlClassementTip1, ct))
                 if (await rt.ReadAsync(ct)) classementTip1 = FormeLigne.Texte(rt, "R_CODEAFFAIR_TYPE_CLASSEMENT").Trim();
         await using var r = await LectureV2.LireAsync(baseGreffe, UneIp, ct, new SqlParameter("@id", n));
@@ -431,7 +429,7 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
     }
 
     /// <summary>Le type de classement du code affaire de l'instance au fond (codeAffaireInsJ = « TIP1 », OPE_IPSUIVI.cs:95).</summary>
-    internal const string SqlClassementTip1 = "SELECT R_CODEAFFAIR_TYPE_CLASSEMENT FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'TIP1'";
+    internal const string SqlClassementTip1 = "SELECT TypeClassement AS R_CODEAFFAIR_TYPE_CLASSEMENT FROM pcol.TypeAffaire WHERE Code = 'TIP1'";
 
     private static LigneLue Ligne(SqlDataReader r)
     {

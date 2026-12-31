@@ -87,7 +87,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
     internal const string Requete = """
         SELECT TOP (@plafond) x.*, COUNT(*) OVER () AS Total
         FROM (
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_TYPE_INSTANCE, td.R_TYPEDECISI_LIBELLE_ECRAN,
+            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.TypeInstance AS INSTN_TYPE_INSTANCE, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN,
                    COALESCE(d.DCJDC_DATE, apr.DateAudience, d.DCJDC_DATE_PREVUE, ade.DateAudience) AS DATE_DECISION, d.DCJDC_DATE_PREVUE, d.DCJDC_DATE,
                    CONVERT(bit, CASE WHEN dd.DCMDS_VALEUR_ID_METIER IS NULL THEN 0 ELSE 1 END) AS Reda, d.DCJDC_ETAT_REDACTION,
                    o.OODDS_ETAT, oe.OODDS_LIBELLE, o.OODDS_ID_OODDS, CONVERT(varchar(36), o.OODDS_GUID_DOSSIER_OO_JUGE) AS GuidJuge, o.OODDS_MOTIF_REJET,
@@ -103,7 +103,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
                    CONVERT(bit, CASE WHEN gr.Id IS NOT NULL AND gd.Id IS NOT NULL AND gr.Id <> gd.Id THEN 1 ELSE 0 END) AS DeuxGreffiers,
                    ISNULL(ap.CodeActe, '') AS ActeSaisineIso,
                    (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gi JOIN v2.VIDIGED_PARAMETRAGE AS gp ON gi.VGIDX_NATURE_DOC = gp.VGPRM_CODE AND gp.VGPRM_TYPE = 'NATURE_DOC'
-                    WHERE gi.VGIDX_ID_ENTITE = i.INSTN_ID_INSTN AND gi.VGIDX_TYPE_ENTITE = 'INSTANCE' AND gp.VGPRM_EXPERIAN_GEIDE IN ('REQ_IP', 'REQ_JC', 'REQUETE', 'REQ_PRSDT')) AS RequetesGed,
+                    WHERE gi.VGIDX_ID_ENTITE = i.Id AND gi.VGIDX_TYPE_ENTITE = 'INSTANCE' AND gp.VGPRM_EXPERIAN_GEIDE IN ('REQ_IP', 'REQ_JC', 'REQUETE', 'REQ_PRSDT')) AS RequetesGed,
                    ISNULL(dd.DCMDS_POUR_LE_PRESIDENT, 0) AS JugeRemplacant, ISNULL(d.DCJDC_NUM_ORDRE, 1) AS NumOrdre,
                    (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gd WHERE gd.VGIDX_ID_DCJDC = d.DCJDC_ID_DCJDC) AS DocumentsGed,
                    COALESCE(jr.Prenom, jd.Prenom, '') + ' ' + COALESCE(jr.Patronyme, jd.Patronyme, '') AS PrenomNomJuge,
@@ -112,13 +112,13 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
                    (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = CAST(d.DCJDC_ID_DCJDC AS varchar(40)) AND e.DMNED_TYPE_DOCUMENT = 'JGTM') AS EditionsReda,
                    CASE WHEN o.OODDS_ETAT IN ('SIGNE_JUGE', 'EN_COURS_GREFFIER', 'SIGNE_GREFFIER') THEN 1 ELSE 0 END AS Onglet /*tri*/
             FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-            LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
             LEFT JOIN pcol.AppelAffaire AS ape ON ape.Id = d.DCJDC_ID_APPAF_DELIBERER
             LEFT JOIN pcol.Audience AS ade ON ade.Id = ape.IdAudience
             LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
             LEFT JOIN pcol.Audience AS apr ON apr.Id = app.IdAudience
-            LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.INSTN_CODE_ACTE_PROCE
+            LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.TypeActeProcedure
             OUTER APPLY (SELECT TOP (1) dm.DCMDS_VALEUR_ID_METIER, dm.DCMDS_ID_JUG, dm.DCMDS_ID_GRASS, dm.DCMDS_POUR_LE_PRESIDENT FROM v2.DOCUMENT_DOSSIER AS dm
                          WHERE dm.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC ORDER BY dm.DCMDS_ID_DCMDS DESC) AS dd
             LEFT JOIN pcol.Juge AS jr ON jr.Id = dd.DCMDS_ID_JUG
@@ -127,7 +127,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
             LEFT JOIN ref.GreffierAssermente AS gd ON gd.Id = d.DCJDC_ID_GRASS
             LEFT JOIN v2.OODRIVE_DOCUMENT_SIGNE AS o ON o.OODDS_ID_DCJDC = d.DCJDC_ID_DCJDC
             LEFT JOIN v2.OODRIVE_DOCUMENT_SIGNE_ETAT AS oe ON oe.OODDS_ETAT = o.OODDS_ETAT
-            WHERE ((dd.DCMDS_VALEUR_ID_METIER IS NULL AND d.DCJDC_DATE IS NULL AND td.R_TYPEDECISI_DECISION_AVEC_REDACTION = 0)
+            WHERE ((dd.DCMDS_VALEUR_ID_METIER IS NULL AND d.DCJDC_DATE IS NULL AND td.ARedaction = 0)
                    OR (dd.DCMDS_VALEUR_ID_METIER IS NOT NULL AND d.DCJDC_ETAT_REDACTION = '3')
                    OR o.OODDS_ETAT IS NOT NULL)
               AND (o.OODDS_ETAT IS NULL OR o.OODDS_ETAT <> 'SIGNE_GREFFIER' OR (o.OODDS_DATE_MAJ_GREFFIER >= @jour AND o.OODDS_DATE_MAJ_GREFFIER < @lendemain)
@@ -177,14 +177,14 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
         const string Greffier = "COALESCE(gr.Nom, gd.Nom, '') + ' ' + COALESCE(gr.Prenom, gd.Prenom, '') + ' ' + COALESCE(gr.Abrege, gd.Abrege, '')";
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtres.Add($"(i.INSTN_NUM_ROLE LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte OR {Juge} LIKE @texte OR {Greffier} LIKE @texte)");
+            filtres.Add($"(i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte OR {Juge} LIKE @texte OR {Greffier} LIKE @texte)");
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }
         // « N° rôle » : RIG v2 ne cherche alors QUE ce role (MetierSignJud.cs:515, :597-599), quel que soit l'etat de signature -- une
         // decision contresignee l'an dernier comprise.
         if (recherche.Critere(CritereRole) is { } role)
         {
-            filtres.Add("i.INSTN_NUM_ROLE = @role");
+            filtres.Add("i.NumeroRole = @role");
             parametres.Add(new SqlParameter("@role", role.Trim()));
             return ("AND " + string.Join(" AND ", filtres), true, false);
         }
@@ -223,14 +223,14 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
         {
             var codes = types.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var noms = codes.Select((_, k) => $"@typeRole{k}").ToArray();
-            filtres.Add($"EXISTS (SELECT 1 FROM v2.CODE_AFFAIRE AS ca WHERE ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE AND ca.R_CODEAFFAIR_TYPE_NUM_ROLE IN ({string.Join(", ", noms)}))");
+            filtres.Add($"EXISTS (SELECT 1 FROM pcol.TypeAffaire AS ca WHERE ca.Code = i.TypeAffaire AND ca.SerieRole IN ({string.Join(", ", noms)}))");
             parametres.AddRange(codes.Select((code, k) => new SqlParameter(noms[k], code)));
         }
         // « Juges avec signature électronique » (:562-565) : l'onglet du juge seul -- le type de l'instance est parmi ceux que son juge signe.
         if (CriteresConsultation.OuiNon(recherche.Critere(CritereCleJuge)) == true)
             filtres.Add("""
                 (o.OODDS_ETAT IN ('SIGNE_JUGE', 'EN_COURS_GREFFIER', 'SIGNE_GREFFIER')
-                 OR jr.TypesInstanceSignes LIKE '%' + i.INSTN_TYPE_INSTANCE + '%' OR jd.TypesInstanceSignes LIKE '%' + i.INSTN_TYPE_INSTANCE + '%')
+                 OR jr.TypesInstanceSignes LIKE '%' + i.TypeInstance + '%' OR jd.TypesInstanceSignes LIKE '%' + i.TypeInstance + '%')
                 """);
         if (recherche.Critere(CritereJuge) is { } juge)
         {
@@ -315,7 +315,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
             if (audience)
                 sql = sql.Replace("/*tri*/", """
                     , (SELECT MIN(aa.NumeroAppel) FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS ac ON ac.Id = aa.IdAudience
-                       WHERE aa.IdInstance = i.INSTN_ID_INSTN AND ac.DateAudience >= @audience AND ac.DateAudience < @audienceLendemain) AS NumAppel
+                       WHERE aa.IdInstance = i.Id AND ac.DateAudience >= @audience AND ac.DateAudience < @audienceLendemain) AS NumAppel
                     """, StringComparison.Ordinal)
                          .Replace("ORDER BY x.Onglet, x.DATE_DECISION", "ORDER BY x.Onglet, x.NumAppel, x.DATE_DECISION", StringComparison.Ordinal);
         }

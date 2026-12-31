@@ -264,7 +264,7 @@ public static class SaisinesTribunalDigital
         var processus = type == "TD_RQT_PRESIDENT" && MessagesExtelia.Valeur(fonctionnel, "natureRequete") is "PREV_CONCILIATION" or "PREV_MANDAT_AD_HOC" ? "EPR_TRIDIG" : Types[type].Processus;
         var (instances, role) = (new List<int>(), "");
         if (affaire.Length > 0)
-            await using (var r = await geste.LireAsync("SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @n", ct, new SqlParameter("@n", affaire)))
+            await using (var r = await geste.LireAsync("SELECT Id AS INSTN_ID_INSTN, NumeroRole AS INSTN_NUM_ROLE FROM pcol.Instance WHERE NumeroRole = @n", ct, new SqlParameter("@n", affaire)))
                 while (await r.ReadAsync(ct)) { instances.Add(r.GetInt32(0)); role = r.GetString(1).Trim(); }
         var introuvable = affaire.Length > 0 && instances.Count != 1;
 
@@ -310,8 +310,8 @@ public static class SaisinesTribunalDigital
         string I(string champ) => MessagesExtelia.Valeur(formalite, "identifiantFormalite/" + champ);
         (int Id, string Etat, int? Instance, string? Role, string? Demande)? lue = null;
         await using (var r = await geste.LireAsync("""
-            SELECT c.DTDCREFO_ID_DTDCREFO, ISNULL(c.DTDCREFO_ETAT_TRAITEMENT_RIG, '') AS Etat, i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c
-            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = c.DTDCREFO_ID_INSTN LEFT JOIN rcs.Demande AS d ON d.Id = c.DTDCREFO_ID_DMND
+            SELECT c.DTDCREFO_ID_DTDCREFO, ISNULL(c.DTDCREFO_ETAT_TRAITEMENT_RIG, '') AS Etat, i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c
+            LEFT JOIN pcol.Instance AS i ON i.Id = c.DTDCREFO_ID_INSTN LEFT JOIN rcs.Demande AS d ON d.Id = c.DTDCREFO_ID_DMND
             WHERE c.DTDCREFO_TYPE_FORMALITE = @t AND c.DTDCREFO_CODE_EMETTEUR = @e AND c.DTDCREFO_NUM_CREFO = @n
             """, ct, new SqlParameter("@t", I("typeFormalite")), new SqlParameter("@e", I("codePartenaireEmetteur")), new SqlParameter("@n", I("numeroFormalite"))))
             if (await r.ReadAsync(ct)) lue = (r.GetInt32(0), r.GetString(1).Trim(), r["INSTN_ID_INSTN"] as int?, (r["INSTN_NUM_ROLE"] as string)?.Trim(), r["DMND_NUM_DEMANDE"] as string);
@@ -469,8 +469,8 @@ public static class SaisinesTribunalDigital
         DateTime traiteLe;
         await using (var cmd = new SqlCommand("""
             SELECT c.DTDCREFO_TYPE_FORMALITE t, c.DTDCREFO_CODE_EMETTEUR e, c.DTDCREFO_NUM_CREFO n, ISNULL(c.DTDCREFO_ETAT_TRAITEMENT_RIG, '') s, ISNULL(c.DTDCREFO_MOTIF_REJET, '') m, ISNULL(c.DTDCREFO_INDICE_TRANSMISSION, -1) i,
-                   ISNULL(x.INSTN_NUM_ROLE, '') r, d.NumeroDemande d, ISNULL(d.Nom, '') nd, COALESCE(d.ValideeLe, d.ModifieeLe, c.DTDCREFO_DATE_TRAITEMENT_RIG) le
-            FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c JOIN rcs.Demande AS d ON d.Id = c.DTDCREFO_ID_DMND LEFT JOIN v2.INSTANCE AS x ON x.INSTN_ID_INSTN = c.DTDCREFO_ID_INSTN WHERE c.DTDCREFO_ID_DTDCREFO = @id
+                   ISNULL(x.NumeroRole, '') r, d.NumeroDemande d, ISNULL(d.Nom, '') nd, COALESCE(d.ValideeLe, d.ModifieeLe, c.DTDCREFO_DATE_TRAITEMENT_RIG) le
+            FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c JOIN rcs.Demande AS d ON d.Id = c.DTDCREFO_ID_DMND LEFT JOIN pcol.Instance AS x ON x.Id = c.DTDCREFO_ID_INSTN WHERE c.DTDCREFO_ID_DTDCREFO = @id
             """, baseGreffe))
         {
             cmd.Parameters.AddWithValue("@id", id);

@@ -34,7 +34,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// RIG v2 ne controle pas l'ordre des dates dans cette etape (aucun VerifierDates dans OPE_CORRECT_INSTANCE) : la V3 non plus.
 ///
 /// CE QUI S'ECRIT : instance.Sauve puis demande.Sauve (OPE_CORRECT_INSTANCE.cs:95-98), lot 16 du plan-0b5d53ce (04/12/2026) pour la demande :
-///   - v2.INSTANCE : les champs modifies (un code par son code), et ce qu'Instance.Sauve y ajoute (SauvegardeInstanceV2.SauverAsync, commun
+///   - pcol.Instance : les champs modifies (un code par son code), et ce qu'Instance.Sauve y ajoute (SauvegardeInstanceV2.SauverAsync, commun
 ///     avec EcrivainInstanceJudiciaire : date de mise a jour Infogreffe et effet du declencheur T_INSTANCE_MAJ_TOP_EXPERIAN, numero source,
 ///     MAJNomInstance -- un nom courant vide est refait des parties, Instance.cs:849-878) ;
 ///   - LA DEMANDE XAFF validee (MetierFacture = false, PROC_XAFF.Designer.cs:271 : sans facture) : etat V, l'affaire et le nom courant de
@@ -74,14 +74,14 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
 
     private enum Sorte { Texte, Date, Code }
 
-    /// <summary>Les champs ecrits et leur colonne de v2.INSTANCE (OPE_CORRECT_INSTANCE.cs:33-43).</summary>
+    /// <summary>Les champs ecrits et leur colonne de pcol.Instance (OPE_CORRECT_INSTANCE.cs:33-43).</summary>
     private static readonly (string Champ, string Colonne, Sorte Sorte)[] Colonnes =
     [
-        (ChampCodeAffaire, "INSTN_CODE_AFFAIRE", Sorte.Code), (ChampNature, "INSTN_NATURE_AFFAIRE", Sorte.Code),
-        (ChampNatureParticuliere, "INSTN_NAT_AFF_PART", Sorte.Code), (ChampActe, "INSTN_CODE_ACTE_PROCE", Sorte.Code),
-        (ChampEnrolement, "INSTN_DATE_ENROLEMENT", Sorte.Date), (ChampSaisine, "INSTN_DATE_SAISINE_GREFFE", Sorte.Date),
-        (ChampPremiereAudience, "INSTN_PREMIERE_AUDIENCE", Sorte.Date), (ChampNomCourant, "INSTN_NOM_COURANT", Sorte.Texte),
-        (ChampDateActe, "INSTN_DATE_ACTE", Sorte.Date), (ChampDelivrance, "INSTN_DELIVRANCE", Sorte.Texte), (ChampTexteActe, "INSTN_TEXTE_ACTE", Sorte.Texte),
+        (ChampCodeAffaire, "TypeAffaire", Sorte.Code), (ChampNature, "NatureAffaire", Sorte.Code),
+        (ChampNatureParticuliere, "NatureParticuliere", Sorte.Code), (ChampActe, "TypeActeProcedure", Sorte.Code),
+        (ChampEnrolement, "DateEnrolement", Sorte.Date), (ChampSaisine, "DateSaisine", Sorte.Date),
+        (ChampPremiereAudience, "DatePremiereAudience", Sorte.Date), (ChampNomCourant, "NomCourant", Sorte.Texte),
+        (ChampDateActe, "DateActe", Sorte.Date), (ChampDelivrance, "ModeDelivrance", Sorte.Texte), (ChampTexteActe, "TexteActe", Sorte.Texte),
     ];
 
     /// <summary>Les champs obligatoires (MetierObligatoire du Designer).</summary>
@@ -222,14 +222,13 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
 
     /// <summary>
     /// Les listes de la nature et de l'acte d'un code affaire (GetLstNaturesAffairesPossible, GetLstCodesActesProcePossible,
-    /// TableRef\CODE_AFFAIRE.cs:89-157). Une base sans les colonnes de ces listes (un jeu ancien) ne les restreint pas, comme
-    /// EcrivainInjonctionsDePayer.TypePermisAsync pour les types de decision.
+    /// TableRef\CODE_AFFAIRE.cs:89-157).
     /// </summary>
     private sealed record Listes(bool NaturePlus, string NatureOui, string NatureNon, string NatureDefaut,
-                                 bool ActePlus, string ActeOui, string ActeNon, string ActeDefaut, bool Restreint)
+                                 bool ActePlus, string ActeOui, string ActeNon, string ActeDefaut)
     {
         public Task<bool> NaturePermiseAsync(GesteEnCours geste, string nature, CancellationToken ct)
-            => PermisAsync(geste, "SELECT COUNT(*) FROM v2.NATURE_AFFAIRE WHERE R_NATUREAFFA_VALEUR = @v", nature, NaturePlus, NatureOui, NatureNon, NatureDefaut, ct);
+            => PermisAsync(geste, "SELECT COUNT(*) FROM pcol.NatureAffaire WHERE Code = @v", nature, NaturePlus, NatureOui, NatureNon, NatureDefaut, ct);
 
         public Task<bool> ActePermisAsync(GesteEnCours geste, string acte, CancellationToken ct)
             => PermisAsync(geste, "SELECT COUNT(*) FROM pcol.TypeActeProcedure WHERE Code = @v", acte, ActePlus, ActeOui, ActeNon, ActeDefaut, ct);
@@ -239,7 +238,6 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
                                              CancellationToken ct)
         {
             if (!await ExisteAsync(geste, table, valeur, ct)) return false;
-            if (!Restreint) return true;
             if (!plus) return string.Equals(valeur, defaut, StringComparison.Ordinal);
             var possible = EcrivainInjonctionsDePayer.TypesDecision(oui);
             var impossible = EcrivainInjonctionsDePayer.TypesDecision(non);
@@ -251,18 +249,13 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
     /// liste de ComboCodeAffaire (OPE_CORRECT_INSTANCE.cs:29-30).</summary>
     private static async Task<Listes?> ListesAsync(GesteEnCours geste, string code, string type, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_AFFAIRE", ct);
-        string[] listes = ["R_CODEAFFAIR_NATURE_AFF_PLUS", "R_CODEAFFAIR_NATURE_AFF_OUI", "R_CODEAFFAIR_NATURE_AFF_NON", "R_CODEAFFAIR_NATURE_AFF",
-                           "R_CODEAFFAIR_CODE_ACTE_PRO_PLUS", "R_CODEAFFAIR_CODE_ACTE_PRO_OUI", "R_CODEAFFAIR_CODE_ACTE_PRO_NON", "R_CODEAFFAIR_CODE_ACTE_PRO"];
-        var restreint = listes.All(colonnes.Contains);
-        var choix = restreint ? ", " + string.Join(", ", listes) : "";
-        await using var r = await geste.LireAsync($"SELECT R_CODEAFFAIR_VALEUR{choix} FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c AND R_CODEAFFAIR_TYPE_INSTANCE = @t",
-            ct, new SqlParameter("@c", code), new SqlParameter("@t", type));
+        await using var r = await geste.LireAsync("""
+            SELECT EstAutreNatureAdmise, NaturesAdmises, NaturesExclues, NatureAffaire, EstAutreActeAdmis, ActesAdmis, ActesExclus, TypeActeProcedure
+            FROM pcol.TypeAffaire WHERE Code = @c AND TypeInstance = @t
+            """, ct, new SqlParameter("@c", code), new SqlParameter("@t", type));
         if (!await r.ReadAsync(ct)) return null;
-        if (!restreint) return new Listes(true, "", "", "", true, "", "", "", false);
-        bool Case(string colonne) => r[colonne] is true;
         string Texte(string colonne) => FormeLigne.Texte(r, colonne);
-        return new Listes(Case(listes[0]), Texte(listes[1]), Texte(listes[2]), Texte(listes[3]),
-                          Case(listes[4]), Texte(listes[5]), Texte(listes[6]), Texte(listes[7]), true);
+        return new Listes(r["EstAutreNatureAdmise"] is true, Texte("NaturesAdmises"), Texte("NaturesExclues"), Texte("NatureAffaire"),
+                          r["EstAutreActeAdmis"] is true, Texte("ActesAdmis"), Texte("ActesExclus"), Texte("TypeActeProcedure"));
     }
 }

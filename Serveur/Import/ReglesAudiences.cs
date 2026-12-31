@@ -38,7 +38,7 @@ public static class Audiences
         ])
         {
             EstListe = true,
-            HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_TYPE_AUD_CAB")]),
+            HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_TYPE_AUD_CAB"), new("CODE_PLUMITIF", "R_CODEPLUMIT_TYPE_AUD_CAB", "R_CODEPLUMIT_TYPE_AUD_CAB <> ''")]),
             Ecartees = EcartsDeListe.Ecarter("R_TYPEAUDCAB_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
                 (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN"),
@@ -142,7 +142,7 @@ public static class Audiences
             ("APPAF_CODE_PLUMITIF", "CodePlumitif"), ("APPAF_NOTE_AUDIENCE", "NoteAudience"), ("APPAF_ID_MSINS", "IdMesure")
         ])
         {
-            Liens = ["IdAudience"],
+            Liens = ["IdAudience", "IdInstance", "IdComposition", "TypeClassement", "CodePlumitif"],
             Ecartees = EcartsDeListe.Ecarter("APPAF_",
                 ("texte libre du plumitif : 4 appels sur 436 081 dans RIG_DEV, aucun ecran ne le lit", "TEXTE_PLUMITIF")),
         },

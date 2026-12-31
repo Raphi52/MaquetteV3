@@ -119,12 +119,12 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     internal static async Task<IReadOnlyList<InstanceDeLaPc>> InstancesLieesAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
     {
         var sql = $"""
-            SELECT i.INSTN_ID_INSTN, ISNULL(RTRIM(i.INSTN_NUM_ROLE), '') AS Role, ISNULL(RTRIM(i.INSTN_NOM_COURANT), '') AS Nom,
-                   ISNULL(RTRIM(i.INSTN_CODE_AFFAIRE), '') AS CodeAffaire, i.INSTN_DATE_ENROLEMENT AS Enrolement,
-                   ISNULL(RTRIM(ca.R_CODEAFFAIR_TYPE_NUM_ROLE), '') AS TypeRole
-            FROM v2.INSTANCE AS i
-            LEFT JOIN v2.CODE_AFFAIRE AS ca ON ca.R_CODEAFFAIR_VALEUR = i.INSTN_CODE_AFFAIRE
-            WHERE i.INSTN_ID_{(p.Pc ? "PRCLL" : "PREVE")} = @id ORDER BY i.INSTN_ID_INSTN
+            SELECT i.Id, ISNULL(RTRIM(i.NumeroRole), '') AS Role, ISNULL(RTRIM(i.NomCourant), '') AS Nom,
+                   ISNULL(RTRIM(i.TypeAffaire), '') AS CodeAffaire, i.DateEnrolement AS Enrolement,
+                   ISNULL(RTRIM(ca.SerieRole), '') AS TypeRole
+            FROM pcol.Instance AS i
+            LEFT JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
+            WHERE i.{(p.Pc ? "IdProcedure" : "IdPrevention")} = @id ORDER BY i.Id
             """;
         LectureV2.ExigerLecture(sql);
         var liste = new List<InstanceDeLaPc>();
@@ -222,8 +222,8 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
 
     // Une instance rattachee a la PC ou a la prevention a (INSTN_ID_PRCLL / INSTN_ID_PREVE).
     private const string InstanceLiee = """
-        EXISTS (SELECT 1 FROM v2.INSTANCE AS il WHERE il.INSTN_NUM_ROLE LIKE @instance
-                AND ((a.Lettre = 'P' AND il.INSTN_ID_PRCLL = a.Id) OR (a.Lettre = 'R' AND il.INSTN_ID_PREVE = a.Id)))
+        EXISTS (SELECT 1 FROM pcol.Instance AS il WHERE il.NumeroRole LIKE @instance
+                AND ((a.Lettre = 'P' AND il.IdProcedure = a.Id) OR (a.Lettre = 'R' AND il.IdPrevention = a.Id)))
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -370,7 +370,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                p.Solution AS CodeSolution, p.SecondeSolution AS CodeSolution2,
                p.DateRetablissementProfessionnel AS Retablissement, p.DateSauvegarde AS Sauvegarde,
                p.DateSortieCrise AS SortieDeCrise,
-               (SELECT TOP (1) il.INSTN_NUM_ROLE FROM v2.INSTANCE AS il WHERE il.INSTN_ID_PRCLL = p.Id ORDER BY il.INSTN_ID_INSTN) AS Instance
+               (SELECT TOP (1) il.NumeroRole FROM pcol.Instance AS il WHERE il.IdProcedure = p.Id ORDER BY il.Id) AS Instance
         FROM pcol.ProcedureCollective AS p /*verrou*/
         LEFT JOIN rec.Client AS c ON c.Id = p.IdClient
         WHERE p.Id = @id
@@ -381,7 +381,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                r.PREVE_DATE_CESS_PAIEMENT AS Cessation, r.PREVE_DATE_SOLUTION AS Solution, r.PREVE_DATE_CLOTURE AS Cloture,
                CASE WHEN r.PREVE_ID_ADRBS IS NULL THEN 0 ELSE 1 END AS AvecAdresse,
                CASE WHEN r.PREVE_ID_DSRCS IS NULL AND r.PREVE_ID_NINSC IS NULL THEN 0 ELSE 1 END AS AvecEntreprise,
-               (SELECT TOP (1) il.INSTN_NUM_ROLE FROM v2.INSTANCE AS il WHERE il.INSTN_ID_PREVE = r.PREVE_ID_PREVE ORDER BY il.INSTN_ID_INSTN) AS Instance
+               (SELECT TOP (1) il.NumeroRole FROM pcol.Instance AS il WHERE il.IdPrevention = r.PREVE_ID_PREVE ORDER BY il.Id) AS Instance
         FROM v2.PREVENTION AS r /*verrou*/
         WHERE r.PREVE_ID_PREVE = @id
         """;

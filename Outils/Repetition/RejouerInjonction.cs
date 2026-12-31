@@ -93,7 +93,7 @@ internal static partial class RejouerFormalite
             // La date limite pour deposer que l'agent a saisie ce jour-la (INJLIMITE), au meme ecart du jour.
             if ((await LireAsync(v2, "SELECT MIN(EVNPR_DATE_MAXI) AS Limite FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_CODE_EVE_PRO = 'INJLIMITE'", ("@i", d["Instance"]))).Single()["Limite"] is DateTime limiteV2)
                 valeurs["Date limite pour déposer"] = DateTime.Today.AddDays((limiteV2.Date - ((DateTime)d["Jour"]!).Date).Days).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(INSTN_ID_INSTN), 0) AS n FROM v2.INSTANCE")).Single()["n"], CultureInfo.InvariantCulture);
+            var debut = Convert.ToInt32((await LireAsync(v3, "SELECT ISNULL(MAX(Id), 0) AS n FROM pcol.Instance")).Single()["n"], CultureInfo.InvariantCulture);
             var geste = new GesteEcran(TypeGeste.Agir, [$"S{type[1..]}:{T(d, "Dossier")}"], valeurs) { Nom = "Générer les injonctions" };
             var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_ISURV"), geste, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             var texte = await reponse.Content.ReadAsStringAsync();

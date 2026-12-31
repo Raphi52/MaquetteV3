@@ -220,9 +220,9 @@ internal static class CourriersNeufs
         var sql = entite switch
         {
             RoutesCourriers.EntiteInstance => """
-                SELECT TOP (@n) INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT FROM v2.INSTANCE AS i
-                WHERE (@r = N'' AND EXISTS (SELECT 1 FROM v2.PARTIE WHERE PRT_ID_INSTN = i.INSTN_ID_INSTN)) OR (@r <> N'' AND (INSTN_NUM_ROLE LIKE @debut OR INSTN_NOM_COURANT LIKE @dedans))
-                ORDER BY INSTN_ID_INSTN DESC
+                SELECT TOP (@n) Id AS INSTN_ID_INSTN, NumeroRole AS INSTN_NUM_ROLE, NomCourant AS INSTN_NOM_COURANT, DateEnrolement AS INSTN_DATE_ENROLEMENT FROM pcol.Instance AS i
+                WHERE (@r = N'' AND EXISTS (SELECT 1 FROM v2.PARTIE WHERE PRT_ID_INSTN = i.Id)) OR (@r <> N'' AND (NumeroRole LIKE @debut OR NomCourant LIKE @dedans))
+                ORDER BY Id DESC
                 """,
             RoutesCourriers.EntiteProcedureCollective => """
                 SELECT TOP (@n) Id AS PRCLL_ID_PRCLL, NumeroProcedure AS PRCLL_NUM_PC, NomAffaire AS PRCLL_NOM_AFFAIRE, DateOuverture AS PRCLL_DATE_OUVERTURE FROM pcol.ProcedureCollective
@@ -296,7 +296,7 @@ internal static class CourriersNeufs
         void Tete(string code, object? valeur) { if (valeur is int v) tetes[code] = [v.ToString(CultureInfo.InvariantCulture)]; }
         if (instance)
         {
-            if (await FluxModelesHtml.LigneAsync(cn, "SELECT INSTN_ID_PRCLL, INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id", ct, ("@id", id)) is not { } i) return null;
+            if (await FluxModelesHtml.LigneAsync(cn, "SELECT IdProcedure AS INSTN_ID_PRCLL, IdPrevention AS INSTN_ID_PREVE FROM pcol.Instance WHERE Id = @id", ct, ("@id", id)) is not { } i) return null;
             Tete(DemandesRcs.Instance, id);
             Tete(DemandesRcs.Procedure, i["INSTN_ID_PRCLL"]);
             Tete(DemandesRcs.Prevention, i["INSTN_ID_PREVE"]);

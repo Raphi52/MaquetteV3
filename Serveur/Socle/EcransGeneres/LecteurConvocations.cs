@@ -46,23 +46,23 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
     // Une sous-requete dans le FROM (la garde de LectureEcran n'admet qu'une requete qui commence par SELECT : pas de WITH) :
     // les lignes distinctes de RIG v2 (son GROUP BY de tous les champs), puis la LRAR, la citation et la signification.
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) v.INSTN_ID_INSTN, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC, v.INSTN_NUM_ROLE, v.INSTN_NOM_COURANT,
+        SELECT TOP (@plafond) v.INSTN_ID_INSTN, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC, v.NumeroRole AS INSTN_NUM_ROLE, v.NomCourant AS INSTN_NOM_COURANT,
                v.DSSRC_NUM_GESTION, v.LRARI_NUM_LRAR, v.DMNED_DATE_CREATION, l.LRARI_SLN_CITATION, l.LRARI_TYPE_DATE, pl.PRMLI_LIBELLE,
                cit.DateEvenement AS DateCitation, sig.Texte AS Signification, {{AudiencesV2.Libelle}} AS Audience, COUNT(*) OVER () AS Total
         FROM (
-            SELECT DISTINCT a.Id, i.INSTN_ID_INSTN, s.Id AS DSSRC_ID_DSRCS, ar.Id AS ACTRC_ID_ACTRC,
+            SELECT DISTINCT a.Id, i.Id AS INSTN_ID_INSTN, s.Id AS DSSRC_ID_DSRCS, ar.Id AS ACTRC_ID_ACTRC,
                    g.Id AS IdDiligence, r.Id AS IdRelance, e.Id AS EVNPR_ID_EVNPR, de.DMNED_ID_DMNED, ex.Id AS EXRCC_ID_EXRCC, ex.DateCloture AS EXRCC_DATE_CLOTURE,
-                   g.NatureDiligence, i.INSTN_NUM_ROLE, s.NumeroGestion AS DSSRC_NUM_GESTION, s.Siren AS DSSRC_SIREN,
-                   l.LRARI_NUM_LRAR, de.DMNED_DATE_CREATION, i.INSTN_NOM_COURANT
+                   g.NatureDiligence, i.NumeroRole, s.NumeroGestion AS DSSRC_NUM_GESTION, s.Siren AS DSSRC_SIREN,
+                   l.LRARI_NUM_LRAR, de.DMNED_DATE_CREATION, i.NomCourant
             FROM pcol.Audience AS a
             JOIN pcol.AppelAffaire AS aa ON aa.IdAudience = a.Id
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
-            JOIN pcol.Evenement AS e ON e.IdInstance = i.INSTN_ID_INSTN
+            JOIN pcol.Instance AS i ON i.Id = aa.IdInstance
+            JOIN pcol.Evenement AS e ON e.IdInstance = i.Id
             JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED =
                 (SELECT TOP (1) dd.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS dd JOIN v2.LRAR_INFOS AS ll ON dd.DMNED_NUM_LRAR = ll.LRARI_NUM_LRAR
                  WHERE dd.DMNED_VALEUR_ID_SOURCE = e.NumeroSource AND dd.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
             JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-            JOIN rcs.Relance AS r ON r.IdInstance = i.INSTN_ID_INSTN
+            JOIN rcs.Relance AS r ON r.IdInstance = i.Id
             JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence
             LEFT JOIN rcs.Exercice AS ex ON ex.IdDiligence = g.Id
             LEFT JOIN rcs.Action AS ar ON ar.Id = g.IdActionRcs
@@ -77,7 +77,7 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
         OUTER APPLY (SELECT TOP (1) c.Texte FROM pcol.Evenement AS c WHERE c.IdInstance = v.INSTN_ID_INSTN AND c.TypeEvenement = @signification
                      ORDER BY c.NumeroOrdre, c.Id) AS sig
         {{AudiencesV2.Jointures}}
-        ORDER BY a.DateAudience, a.Heure, a.Id, v.INSTN_NUM_ROLE, v.DMNED_DATE_CREATION, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC
+        ORDER BY a.DateAudience, a.Heure, a.Id, v.NumeroRole, v.DMNED_DATE_CREATION, v.DMNED_ID_DMNED, v.IdRelance, v.EXRCC_ID_EXRCC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -95,7 +95,7 @@ internal sealed class LecteurConvocations : IRechercheEcran, IFicheEcran
         var filtre = AudiencesV2.Filtre(recherche, CritereDate, null, null, false, du, au, parametres);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtre += " AND (REPLACE(i.INSTN_NUM_ROLE, ' ', '') LIKE @role OR i.INSTN_NOM_COURANT LIKE @texte OR s.NumeroGestion LIKE @texte OR l.LRARI_NUM_LRAR LIKE @texte)";
+            filtre += " AND (REPLACE(i.NumeroRole, ' ', '') LIKE @role OR i.NomCourant LIKE @texte OR s.NumeroGestion LIKE @texte OR l.LRARI_NUM_LRAR LIKE @texte)";
             parametres.Add(new SqlParameter("@role", FormeLigne.Contient(recherche.Texte.Replace(" ", "", StringComparison.Ordinal))));
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }

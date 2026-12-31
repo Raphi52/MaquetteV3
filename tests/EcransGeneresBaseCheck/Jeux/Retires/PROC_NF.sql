@@ -7,7 +7,6 @@
 -- ont pas). PROC_NPC.sql les retrouve (IF COL_LENGTH).
 IF COL_LENGTH('v2.PARTIE', 'PRT_ID_DSRCS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_DSRCS int NULL;
 IF COL_LENGTH('v2.PARTIE', 'PRT_ID_NINSC') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_NINSC int NULL;
-IF COL_LENGTH('v2.NATURE_AFFAIRE', 'R_NATUREAFFA_ORIGINE_ISO') IS NULL ALTER TABLE v2.NATURE_AFFAIRE ADD R_NATUREAFFA_ORIGINE_ISO varchar(2) NULL;
 
 -- Les compteurs (num.Compteur, NUM-001) s'ils manquent : JPC (PC du ressort : structure ALC, lettre RJ, chrono sur 4, comme
 -- RIG_DEV 2026RJ0242 et Pont/EcranCompteurs.cs:151) et DMD (demandes) ; JRPC 1990, qui a donne les roles 1990J20001-2 (chrono
@@ -24,9 +23,9 @@ INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChr
 -- (ouverture, comme 40A de RIG_DEV) ; les actes 15C (auteur de la saisine 2 = creancier : le DEFENDEUR est le debiteur) et 15D
 -- (auteur 1 = debiteur : le DEMANDEUR l'est), comme ASS et AOJ de RIG_DEV.
 EXEC sp_executesql N'
-INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE) VALUES
+INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE) VALUES
     (''PC15'', ''Ouverture du banc lot 5'', ''JRPC'', ''08'');
-INSERT INTO v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN, R_NATUREAFFA_ORIGINE_ISO) VALUES (''N15'', ''demande de RJ du banc'', ''08'');
+INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN, R_NATUREAFFA_ORIGINE_ISO) VALUES (''N15'', ''demande de RJ du banc'', ''08'');
 INSERT INTO jeu.TypeActeProcedureV2 (R_CODEACTEPR_VALEUR, R_CODEACTEPR_LIBELLE_ECRAN, R_CODEACTEPR_ISO, R_CODEACTEPR_AUTEUR_SAISINE) VALUES
     (''15C'', ''Assignation du banc'', ''ASS'', ''2''), (''15D'', ''Déclaration du banc'', ''DEC'', ''1'');';
 
@@ -63,7 +62,7 @@ INSERT INTO jeu.NonInscrit (Id, Numero, IdIdentite) VALUES (1520102, ''NI20102''
 -- debiteur), 1400302 (JRPC, rattachee a la PC 1400101), 1400305 (JRPC, tenue par une demande en cours), 1400304 (JRPR, hors
 -- des series de la recherche).
 EXEC sp_executesql N'
-INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUM_REP_GENERAL, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_TYPE_INSTANCE,
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUM_REP_GENERAL, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_TYPE_INSTANCE,
     INSTN_NATURE_AFFAIRE, INSTN_CODE_ACTE_PROCE, INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_ID_PRCLL, INSTN_TOP_EXPERIAN) VALUES
     (1520001, ''1990J20001'', ''1990020001'', ''NF CREANCIER # NF ALPHA SA'', ''PC15'', ''08'', ''N15'', ''15C'', ''19900201'', ''19900115'', NULL, 0),
     (1520002, ''1990J20002'', NULL, ''NF BETA Paul'', ''PC15'', ''08'', ''N15'', ''15D'', ''19900201'', ''19900115'', NULL, 0);
@@ -73,13 +72,14 @@ INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PR
     (1520021, 1520002, 1, ''M.'', NULL, ''D'', NULL, 1520102);';
 
 -- Les saisies NF : une ouverte (V, sur l'instance 1400307 en 2J -- rattachee a la PC 1400101 par PROC_JOIN.sql ; une demande
--- validee ne verrouille pas), une interrompue (I, liee en 2J a l'identifiant 1520009 qu'aucune instance ne porte : elle ne
--- verrouille donc aucune instance d'un autre jeu), une a ouvrir (W, sans instance) ; ecartee : supprimee (X).
+-- validee ne verrouille pas), une interrompue (I, liee en 2J a l'instance 1520009, posee ici pour elle seule : elle ne
+-- verrouille aucune instance d'un autre jeu), une a ouvrir (W, sans instance) ; ecartee : supprimee (X).
 EXEC sp_executesql N'
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, Nom, NumeroIndicatif) VALUES
     (1520201, ''D1520200201'', ''V'', ''NF'', 0, ''NF OUVERTE'', ''1990J14306''),
     (1520202, ''D1520200202'', ''I'', ''NF'', 0, ''NF INTERROMPUE'', ''1990J20009''),
     (1520203, ''D1520200203'', ''W'', ''NF'', 0, NULL, NULL),
     (1520204, ''D1520200204'', ''X'', ''NF'', 0, ''NF SUPPRIMEE'', NULL);
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES (1520009, ''1990J20009'', ''NF INTERROMPUE'');
 INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES
     (1520251, 1520201, ''Instance'', ''1400307''), (1520252, 1520202, ''Instance'', ''1520009'');';

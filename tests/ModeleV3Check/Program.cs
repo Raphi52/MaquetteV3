@@ -480,7 +480,7 @@ static class Refonte
     private static readonly (string Table, string Raison, string Colonnes)[] Groupes =
     [
         // Lot 27 (RCS-010) : ce que déclare un établissement, son activité, l'origine de son fonds.
-        ("rcs.Activite", ParLaFiche, "Importance PieceAttendue"),
+        ("rcs.Activite", ParLaFiche, "PieceAttendue"),
         ("rcs.Etablissement", ParLaFiche, "TexteLibre NombreApprentis DateEmbauche PieceAttendue"),
         ("rcs.ImmatriculationExterieure", ParLaFiche, "SuiteTransfert NomRegistre LoiEtrangere"),
         ("rcs.PatrimoineAffecte", ParLaFiche, "TypeRenoncement DateSuppression ImpositionBenefices RegimeTva OptionTva AvecVersementLiberatoire AvecImpotSocietes AvecCreancesDettes"),
@@ -498,6 +498,7 @@ static class Refonte
             "NomUsage Prenoms PremierPrenom AutresPrenoms DateNaissance CommuneNaissance CommuneInseeNaissance DepartementNaissance PaysNaissance CodePaysNaissance Nationalite Adresse CodePostal Commune CommuneInsee Pays " +
             "DateEffet DetentionCapital PartCapital DetentionVotes PartVotes AutreMoyenControle EstRepresentantLegal"),
         // Lot 17 du plan-30d57fd7 (RCS-217) : ce que l'observatoire statistique compte.
+        ("pcol.Instance", ParLObservatoire, "EstTimbreAideJuridictionnelle EstExonereeTimbre EstTimbreDematerialise DateSaisieAideJuridictionnelle"), ("pcol.TypeDecision", ParLObservatoire, "RubriqueCng CodeIso"),
         ("pcol.Chambre", ParLObservatoire, "RubriqueCng"), ("pcol.Section", ParLObservatoire, "RubriqueCng"), ("pcol.Cabinet", ParLObservatoire, "RubriqueCng"), ("pcol.MotifCloture", ParLObservatoire, "RubriqueCng"), ("pcol.TypeEvenement", ParLObservatoire, "RubriqueCng"),
         // Lot 20 (PCOL-003) : les procédures collectives, leurs évènements et leurs codes.
         ("pcol.EffetEtat", "ce qu'un acte, une décision ou un évènement fait de l'état d'une PC (124 règles dans RIG_DEV) : réglage du greffe, dont la V3 refuse de retirer un état (TenueReferences.cs) ; aucun écran ne l'applique encore",
@@ -507,13 +508,11 @@ static class Refonte
             "MoisDateFixeProcedure SemainesDateFixeProcedure JoursDateFixeProcedure MoisDateMaximaleProcedure SemainesDateMaximaleProcedure JoursDateMaximaleProcedure " +
             "MoisDateMinimaleProcedure SemainesDateMinimaleProcedure JoursDateMinimaleProcedure"),
         ("pcol.TypeEvenement", "lue par le dépôt judiciaire selon le type d'affaire (EcritureDepotsJud), qui compose le nom de la colonne (Procedures.ColonneV3)",
-            "EstCompatibleOrdonnance EstCompatibleInjonctionPayer EstCompatibleJugeCommissaire EstCompatibleContentieux EstCompatibleRefere EstCompatibleProcedure EstCompatiblePrevention EstCompatibleExpertise"),
+            "EstCompatibleInjonctionPayer EstCompatibleExpertise"),
         ("pcol.MotifCloture", "lue par la recherche des surveillances (RechercheSurveillancesV2), qui compose son nom de RIG v2 selon la surveillance", "EstSurveilleDissolution"),
         ("pcol.Solution", "lue par la recherche des surveillances (RechercheSurveillancesV2), qui compose son nom de RIG v2 selon la surveillance", "EstSurveilleeDissolution"),
         ("pcol.Evenement", "la voie de recours que l'évènement suit (1 601 dans RIG_DEV) : le lien sert à la reprise des voies de recours (lot 31)", "NumeroSourceRecours"),
         ("pcol.Evenement", "la personne qu'une sanction vise (938 évènements de RIG_DEV), gardée avec l'évènement ; aucun écran ne la montre encore", "CiviliteSanctionne NomSanctionne PrenomSanctionne"),
-        // Lot 28 (RCS-013) : le navire grevé.
-        ("rcs.CoproprieteNavire", "le copropriétaire gérant et la date d'entrée, gardés avec la part que l'état d'endettement imprime ; la V3 ne saisit pas encore d'inscription sur un navire", "EstGerant DateDebut"),
     ];
 
     static Refonte()

@@ -170,9 +170,9 @@ internal static class EtatAffaireExpresso
         var fin = enCours.Count == 0 ? "N" : string.Join(", ", enCours);
         if (fin.Length > 186) fin = fin[..182] + "...";
         var instance = "";
-        if (await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.INSTANCE", ct))
+        if (await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "pcol.Instance", ct))
         {
-            await using var cmd = new SqlCommand("SELECT TOP (1) INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_AFFRE = @a", cnx, tx);
+            await using var cmd = new SqlCommand("SELECT TOP (1) NumeroRole AS INSTN_NUM_ROLE FROM pcol.Instance WHERE IdAffaire = @a", cnx, tx);
             cmd.Parameters.AddWithValue("@a", affaire);
             instance = Convert.ToString(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture)?.Trim() ?? "";
         }

@@ -170,7 +170,7 @@ public static class Registre
         ])
         {
             EstListe = true,
-            HorsListe = new([new("EVENEMENT_RCS", "EVNRC_CODE_EVENEMENT_RCS")]),
+            HorsListe = new([new("EVENEMENT_RCS", "EVNRC_CODE_EVENEMENT_RCS"), new("CODE_AFFAIRE", "R_CODEAFFAIR_CODE_EVE_RCS", "R_CODEAFFAIR_CODE_EVE_RCS <> ''")]),
             Liens = ["ParametreOperation"], Conversions = new() { ["R_CODEEVENEM_PARAMETRE_OP_RCS"] = Conversion.VideEnNull },
             Ecartees = EcartsDeListe.Ecarter("R_CODEEVENEM_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AGORA GAGI PARIS SYNONYME_BODACC"),
@@ -310,7 +310,7 @@ public static class Registre
             ("ACTRC_CODE_PROSS", "CodeProcessus"), ("ACTRC_ETAT_ACTION", "EtatAction"), ("ACTRC_SUR_NOTIFICATION", "EstSurNotification")
         ])
         {
-            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdPassageCfe", "IdNonInscrit"],
+            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdPassageCfe", "IdNonInscrit", "IdInstance"],
             // RIG v2 visait un non-inscrit par le numero de sa table ; la V3 vise son dossier. Un SQL de RIG v2 range en donnee attend le premier.
             Rendues = new()
             {

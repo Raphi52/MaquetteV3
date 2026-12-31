@@ -83,8 +83,8 @@ internal sealed partial class EcrivainRetourAudience
             return null;
         }
         if (await RelancesRsurv.Scalaire(geste, """
-                SELECT COUNT(*) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i
-                  AND (i.INSTN_CALENDRIER IS NOT NULL OR EXISTS (SELECT 1 FROM v2.ETAPE_CALENDRIER AS e WHERE e.ETPCA_ID_INSTN = i.INSTN_ID_INSTN))
+                SELECT COUNT(*) FROM pcol.Instance AS i WHERE i.Id = @i
+                  AND (i.Calendrier IS NOT NULL OR EXISTS (SELECT 1 FROM v2.ETAPE_CALENDRIER AS e WHERE e.ETPCA_ID_INSTN = i.Id))
                 """, ct, new SqlParameter("@i", a.IdInstance)) is not 0)
             return null;
         if (impose)

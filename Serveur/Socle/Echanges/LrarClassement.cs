@@ -155,7 +155,7 @@ public static partial class RetoursLrar
         var entier = int.TryParse(valeur, NumberStyles.Integer, CultureInfo.InvariantCulture, out var cle) && cle > 0;
         Task<(string, int, string)?> ParSource(string type, string table, string id, string numero, string numSource)
             => entier ? Entite(type, table, id, numero, null, cle) : Entite(type, table, id, numero, numSource, valeur);
-        Task<(string, int, string)?> Instance(object v) => Entite(EntitesGed.Instance, "v2.INSTANCE", "INSTN_ID_INSTN", "INSTN_NUM_ROLE", null, v);
+        Task<(string, int, string)?> Instance(object v) => Entite(EntitesGed.Instance, "pcol.Instance", "Id", "NumeroRole", null, v);
         async Task<(string, int, string)?> Evenement(string colonne, object v)
             => await Ligne($"""
                 SELECT TOP (1) IdInstance AS EVNPR_ID_INSTN, IdProcedure AS EVNPR_ID_PRCLL, IdMesure AS EVNPR_ID_MSINS, IdPrevention AS EVNPR_ID_PREVE FROM pcol.Evenement WHERE {colonne} = @v ORDER BY Id
@@ -169,7 +169,7 @@ public static partial class RetoursLrar
             };
         switch (source)
         {
-            case "INSTANCE": return await ParSource(EntitesGed.Instance, "v2.INSTANCE", "INSTN_ID_INSTN", "INSTN_NUM_ROLE", "INSTN_NUMERO_SOURCE");
+            case "INSTANCE": return await ParSource(EntitesGed.Instance, "pcol.Instance", "Id", "NumeroRole", "NumeroSource");
             case "PROC_COLL" or "PROCEDURE_COLLECTIVE":
                 return await ParSource(EntitesGed.ProcedureCollective, "pcol.ProcedureCollective", "Id", "NumeroProcedure", "NumeroSource");
             case "MESURE": return await ParSource(EntitesGed.Mesure, "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE", "MSINS_NUMERO_SOURCE");

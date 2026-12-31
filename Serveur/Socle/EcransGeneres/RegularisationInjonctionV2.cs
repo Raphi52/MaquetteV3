@@ -97,7 +97,7 @@ internal static class RegularisationInjonctionV2
         string? nomCourant = null;
         DateTime saisine = geste.Maintenant.Date;
         await using (var r = await geste.LireAsync("""
-            SELECT INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WITH (UPDLOCK) WHERE INSTN_ID_INSTN = @i
+            SELECT IdAffaire AS INSTN_ID_AFFRE, NumeroRole AS INSTN_NUM_ROLE, NomCourant AS INSTN_NOM_COURANT, DateSaisine AS INSTN_DATE_SAISINE_GREFFE FROM pcol.Instance WITH (UPDLOCK) WHERE Id = @i
             """, ct, new SqlParameter("@i", instance)))
         {
             if (!await r.ReadAsync(ct)) return (null, true, $"L'instance {instance} de l'injonction n'existe pas dans la base du greffe : rien n'est enregistré.");
@@ -164,7 +164,7 @@ internal static class RegularisationInjonctionV2
         string? nomCourant = null;
         DateTime saisine = geste.Maintenant.Date;
         await using (var r = await geste.LireAsync("""
-            SELECT INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WITH (UPDLOCK) WHERE INSTN_ID_INSTN = @i
+            SELECT IdAffaire AS INSTN_ID_AFFRE, NumeroRole AS INSTN_NUM_ROLE, NomCourant AS INSTN_NOM_COURANT, DateSaisine AS INSTN_DATE_SAISINE_GREFFE FROM pcol.Instance WITH (UPDLOCK) WHERE Id = @i
             """, ct, new SqlParameter("@i", idInstance)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"L'instance {idInstance} de l'injonction n'existe pas dans la base du greffe : rien n'est enregistré.");
@@ -251,7 +251,7 @@ internal static class RegularisationInjonctionV2
             """, ct, new SqlParameter("@i", instance), new SqlParameter("@t", type), new SqlParameter("@d", date)))
             if (await r.ReadAsync(ct)) idDecision = r.GetInt32(0);
         string? codeType = null;
-        await using (var r = await geste.LireAsync("SELECT R_TYPEDECISI_CODE_EVE_PRO FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+        await using (var r = await geste.LireAsync("SELECT TypeEvenement AS R_TYPEDECISI_CODE_EVE_PRO FROM pcol.TypeDecision WHERE Code = @t", ct,
                          new SqlParameter("@t", type)))
             codeType = await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_TYPEDECISI_CODE_EVE_PRO") is { Length: > 0 } c ? c : null;
         return new ModaliteLue(Modalite.Ordonnance, codeType, type, null, idDecision, null, null);
@@ -331,7 +331,7 @@ internal static class RegularisationInjonctionV2
                 // RenseignerDateDepot (:4991-5004) : la note a la ligne, puis l'evenement survenu.
                 var depot = (nature == "SDCA" ? "Dépôt des comptes du " : nature == "SDBE" ? "Déclaration des bénéficiaires du " : "Régularisation de ")
                             + arrivee.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-                await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = CONCAT(INSTN_NOTE_AUDIENCE, @n) WHERE INSTN_ID_INSTN = @i", ct,
+                await geste.EcrireAsync("UPDATE pcol.Instance SET NoteAudience = CONCAT(NoteAudience, @n) WHERE Id = @i", ct,
                     new SqlParameter("@n", "\r\n" + depot), new SqlParameter("@i", p.IdInstance));
                 var survenu = await EvenementsProcedureV2.SurvenuAsync(geste, p.IdInstance, p.CodeEvenement!, arrivee, avecFutur: true, ct);
                 idEvenement = survenu.IdSurvenu;
@@ -413,9 +413,9 @@ internal static class RegularisationInjonctionV2
         // que v2.*, rec.*, commun.* nommes) : les valeurs sont lues d'abord, puis la table est mise a jour sous son nom.
         object? sens = null, piece = null, nature = null, typeDeposant = null, nomDeposant = null;
         await using (var r = await geste.LireAsync("""
-            SELECT R_TYPEDECISI_ACCEPTE, R_TYPEDECISI_AVEC_PIECE_NUMERISE, R_TYPEDECISI_NATURE_DOC_GED, R_TYPEDECISI_TYPE_DEPOSANT_GED,
-                   R_TYPEDECISI_NOM_DEPOSANT_GED
-            FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t
+            SELECT EstAcceptee AS R_TYPEDECISI_ACCEPTE, APieceNumerisee AS R_TYPEDECISI_AVEC_PIECE_NUMERISE, NaturePiece AS R_TYPEDECISI_NATURE_DOC_GED, TypeDeposant AS R_TYPEDECISI_TYPE_DEPOSANT_GED,
+                   NomDeposant AS R_TYPEDECISI_NOM_DEPOSANT_GED
+            FROM pcol.TypeDecision WHERE Code = @t
             """, ct, new SqlParameter("@t", p.TypeDecision!)))
             if (await r.ReadAsync(ct))
             {
@@ -460,8 +460,8 @@ internal static class RegularisationInjonctionV2
         var note = p.Origine == Origine.Npai ? "Retrait du rôle suite à retour NPAI " : "Retrait du rôle suite à dépôt dans le délai " + p.Nature;
         var ajout = noteAppel is { Length: > 0 } n ? n + ". " + note : note;
         await geste.EcrireAsync("""
-            UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = CASE WHEN ISNULL(INSTN_NOTE_AUDIENCE, '') = '' THEN @a ELSE INSTN_NOTE_AUDIENCE + CHAR(13) + CHAR(10) + @a END
-            WHERE INSTN_ID_INSTN = @i
+            UPDATE pcol.Instance SET NoteAudience = CASE WHEN ISNULL(NoteAudience, '') = '' THEN @a ELSE NoteAudience + CHAR(13) + CHAR(10) + @a END
+            WHERE Id = @i
             """, ct, new SqlParameter("@a", ajout), new SqlParameter("@i", p.IdInstance));
     }
 
@@ -470,9 +470,9 @@ internal static class RegularisationInjonctionV2
         int idEvenement, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT i.INSTN_NUM_ROLE, i.INSTN_NUMERO_SOURCE, i.INSTN_NATURE_AFFAIRE, i.INSTN_NAT_AFF_PART, i.INSTN_CODE_ACTE_PROCE,
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NumeroSource AS INSTN_NUMERO_SOURCE, i.NatureAffaire AS INSTN_NATURE_AFFAIRE, i.NatureParticuliere AS INSTN_NAT_AFF_PART, i.TypeActeProcedure AS INSTN_CODE_ACTE_PROCE,
                    e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.NumeroSource AS EVNPR_NUMERO_SOURCE, e.DateEvenement AS EVNPR_DATE, e.NumeroOrdre AS EVNPR_NUM_ORDRE, CONVERT(bit, ISNULL(e.APieceNumerisee, 0)) AS Piece
-            FROM v2.INSTANCE AS i JOIN pcol.Evenement AS e ON e.IdInstance = i.INSTN_ID_INSTN WHERE e.Id = @e
+            FROM pcol.Instance AS i JOIN pcol.Evenement AS e ON e.IdInstance = i.Id WHERE e.Id = @e
             """, ct, new SqlParameter("@e", idEvenement));
         await r.ReadAsync(ct);
         string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;

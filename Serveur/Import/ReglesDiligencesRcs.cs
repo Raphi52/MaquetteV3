@@ -125,6 +125,21 @@ public static class DiligencesRcs
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT")),
         },
+        // AUTEUR, l'autre liste de RIG v2, repete trois de ces six codes : elle n'a pas de table.
+        new("INTERVENANT", "IntervenantRelance", "R_INTERVENAN_VALEUR",
+        [
+            ("R_INTERVENAN_VALEUR", "Code"), ("R_INTERVENAN_LIBELLE_ECRAN", "Libelle"), ("R_INTERVENAN_ABREGE_EDIT", "LibelleAbrege"),
+            ("R_INTERVENAN_SIMPLIFIE_EDIT", "LibelleEdition"), ("R_INTERVENAN_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_INTERVENAN_UTILISABLE_SAISIE", "EstActif")
+        ])
+        {
+            EstListe = true,
+            HorsListe = new([new("RELANCE_RCS", "RLCRC_INTERVENANT", "RLCRC_INTERVENANT <> ''"), new("RELANCE_RCS", "RLCRC_AUTEUR", "RLCRC_AUTEUR <> ''")]),
+            Ecartees = EcartsDeListe.Ecarter("R_INTERVENAN_",
+                (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
+                (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
+                (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT")),
+        },
         new("MOTIF_DILIGENCE", "MotifDiligence", "R_MOTIFDILIG_VALEUR",
         [
             ("R_MOTIFDILIG_VALEUR", "Code"), ("R_MOTIFDILIG_LIBELLE_ECRAN", "Libelle"), ("R_MOTIFDILIG_ABREGE_EDIT", "LibelleAbrege"),
@@ -184,7 +199,7 @@ public static class DiligencesRcs
             ("RLCRC_DATE_LIMITE", "DateLimite"), ("RLCRC_FACTURE", "EstFacturee"), ("RLCRC_ID_INSTN", "IdInstance"), ("RLCRC_TYPE_DOC", "TypeDocument")
         ])
         {
-            Liens = ["IdDiligence", "TypeRelance"],
+            Liens = ["IdDiligence", "TypeRelance", "IdInstance", "Auteur", "Intervenant"],
             Ecartees = EcartsDeListe.Ecarter("RLCRC_",
                 ("libelle compose par RIG v2 (« Relance 1 par lettre simple... ») : le rang et le mode d'envoi sont dans NumeroOrdre et TypeRelance", "TEXTE_RELANCE")),
         },

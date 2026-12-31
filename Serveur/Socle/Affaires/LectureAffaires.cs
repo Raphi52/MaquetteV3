@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Affaires;
 /// <summary>
 /// LES LECTURES DES AFFAIRES (lot 7 du plan « Reconstruction de RIG — phase 3 » ; contrat : Contrats/Socle/Affaires.cs). LECTURE SEULE
 /// (LectureV2) dans la base V3 du greffe : rcs.Affaire, rcs.Demande, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT, v2.ARTICLE_UTILISE,
-/// v2.INSTANCE, pcol.ProcedureCollective recopiees ; CLIENT = rec.Client, UTILISATEUR = soc.Compte (IdV2).
+/// pcol.Instance, pcol.ProcedureCollective recopiees ; CLIENT = rec.Client, UTILISATEUR = soc.Compte (IdV2).
 /// </summary>
 public static partial class LectureAffaires
 {
@@ -211,9 +211,9 @@ public static partial class LectureAffaires
             }
 
         await using (var r = await LectureV2.LireAsync(cn, $"""
-            SELECT TOP (@n) i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT FROM v2.INSTANCE AS i
-            WHERE i.INSTN_NUM_ROLE = @numero OR i.INSTN_NUM_REP_GENERAL = @numero {(parNom ? "OR i.INSTN_NOM_COURANT LIKE @nom" : "")}
-            ORDER BY CASE WHEN i.INSTN_NUM_ROLE = @numero OR i.INSTN_NUM_REP_GENERAL = @numero THEN 0 ELSE 1 END, i.INSTN_ID_INSTN DESC
+            SELECT TOP (@n) i.NumeroRole AS INSTN_NUM_ROLE, i.NumeroRepertoire AS INSTN_NUM_REP_GENERAL, i.NomCourant AS INSTN_NOM_COURANT, i.DateEnrolement AS INSTN_DATE_ENROLEMENT FROM pcol.Instance AS i
+            WHERE i.NumeroRole = @numero OR i.NumeroRepertoire = @numero {(parNom ? "OR i.NomCourant LIKE @nom" : "")}
+            ORDER BY CASE WHEN i.NumeroRole = @numero OR i.NumeroRepertoire = @numero THEN 0 ELSE 1 END, i.Id DESC
             """, ct, new SqlParameter("@n", ParNature), new SqlParameter("@numero", numero), new SqlParameter("@nom", FormeLigne.Contient(t))))
             while (await r.ReadAsync(ct))
             {
@@ -230,8 +230,8 @@ public static partial class LectureAffaires
                 SELECT a.Id, a.Libelle, {TenuePar} AS TenuePar,
                        STUFF((SELECT ', ' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id
                               ORDER BY d.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '') AS Demandes,
-                       COALESCE((SELECT TOP (1) i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_AFFRE = a.Id AND i.INSTN_NUM_ROLE IS NOT NULL
-                                 ORDER BY i.INSTN_ID_INSTN DESC),
+                       COALESCE((SELECT TOP (1) i.NumeroRole FROM pcol.Instance AS i WHERE i.IdAffaire = a.Id AND i.NumeroRole IS NOT NULL
+                                 ORDER BY i.Id DESC),
                                 (SELECT TOP (1) d.NumeroIndicatif FROM rcs.Demande AS d
                                  WHERE d.IdAffaire = a.Id AND NULLIF(LTRIM(d.NumeroIndicatif), '') IS NOT NULL ORDER BY d.Id DESC)) AS AOuvrir
                 FROM rcs.Affaire AS a WHERE a.Id = @affaire

@@ -28,7 +28,7 @@ pour une. Ce lot les met au modèle de `modele-cible.md` par quatre migrations *
 | `ref.ParametreUtilisateur` | requêtes favorites : `soc.Preference` (`FavorisRequetes`) ; le reste n'avait pas de lecteur |
 | `ref.EtatInformation`, `TrancheEffectifInsee`, `Localisation`, `ParametreReference`, `Partenaire`, `TypeLiaisonSecondeAdresse`, `TypeMot` | aucun lecteur ; sort écrit à `modele-cible.md` |
 | `ref.TypeComplementVoie` | les lettres A à Z, dans le code (`AnomaliesEnrolement.cs`) |
-| `ref.TitreSiegeant` | deux codes ; attend `pcol.Siege` (§ 4) |
+| `ref.TitreSiegeant` | un `CHECK` de `pcol.Siege` |
 | `rcs.ParametreGestionDiligence`, `ParametreGroupeDiligence`, `ParametreNatureDiligence` | `rcs.ReglageDiligence`, colonne `Niveau` (`Gestion`, `Groupe`, `Nature`) |
 | `rcs.EtatDiligence`, `rcs.EtatRelance` | deux `CHECK` ; libellés dans `LecteurDiligencesRcs.cs` |
 | `pcol.AudienceSupprimee` | `soc.LigneSupprimee` : une ligne par audience, son contenu en JSON |
@@ -65,9 +65,8 @@ toujours un greffe absent : `ref.Commune.CodeGreffe` reste sans clé (`pilote.md
 
 ## 4. Ce qui reste
 
-- **Cinq tables neuves que `modele-cible.tsv` met au lot 16 sans qu'un lot les ait livrées** : `rcs.IntervenantRelance` (INTERVENANT,
-  AUTEUR), `pcol.TypePlumitif` (CODE_PLUMITIF), `pcol.TypeClassement` (TYPE_CLASSEMENT), `pcol.Composition` (COMPOSITION), `pcol.Siege`
-  (SIEGER). Ce sont des tables encore lues en `v2.` : elles vont avec les instances et les décisions (lot 21).
+- **Les cinq tables neuves que le lot 16 n'avait pas livrées** (`rcs.IntervenantRelance`, `pcol.TypePlumitif`, `pcol.TypeClassement`,
+  `pcol.Composition`, `pcol.Siege`) sont en place depuis le lot 21 : `instances.md`.
 - **Le SQL de RIG v2 rangé en donnée** dans `rcs.ReglageDiligence.Valeur` (34 recherches de surveillances) garde ses noms V2, servis par
   `ModeleNeuf`. Les tables qu'il lit changent aux lots 17 et 18 : c'est là qu'il se réécrit.
 - **Pour le lot 10** : `Serveur/Import` emploie `Serveur/Recopie/Instantane.cs`, avec `Sql.Q` et `Sql.Texte` de `Recopie/Catalogue.cs` (noté au

@@ -23,9 +23,6 @@ public sealed class ReglesInterJuridictions : IReglesImport
 
     private static (string, string, string, string) Personne(string table, string prefixe) => (table, prefixe, $"{prefixe}_ID_{prefixe}", "");
 
-    /// <summary>Celles que la V3 lit encore dans v2 : seul le suivi de leurs envois en est repris. La regle qui les reprendra les retire d'ici.</summary>
-    private static readonly string[] EncoreEnV2 = ["NATURE_AFFAIRE", "TYPE_DECISION", "CODE_PLUMITIF", "TYPE_CLASSEMENT"];
-
     /// <summary>Le code est un texte ; celui d'une personne ou d'une audience est son numéro.</summary>
     private static readonly Conversion EnTexte = Conversion.EnType("nvarchar(20)");
 
@@ -53,5 +50,5 @@ public sealed class ReglesInterJuridictions : IReglesImport
             new("", "Liste", Conversion.Constante(l.Table)), new(l.Code, "CodeGreffe", EnTexte),
             l.Libelle.Length > 0 ? new(l.Libelle, "Libelle") : new($"{l.Prefixe}_NOM", "Libelle", new Conversion("nom et prenom", $"LEFT(CONCAT({{0}}, '|', {l.Prefixe}_PRENOM), 400)")),
             new($"{l.Prefixe}_TOP_EXPERIAN", "EstEnvoye"), new($"{l.Prefixe}_DATE_EXPERIAN", "EnvoyeLe"),
-        ]) { EstComplement = true, EstEncoreEnV2 = EncoreEnV2.Contains(l.Table), Filtre = $"{l.Prefixe}_TOP_EXPERIAN = 1 OR {l.Prefixe}_DATE_EXPERIAN IS NOT NULL" }));
+        ]) { EstComplement = true, Filtre = $"{l.Prefixe}_TOP_EXPERIAN = 1 OR {l.Prefixe}_DATE_EXPERIAN IS NOT NULL" }));
 }

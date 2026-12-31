@@ -77,7 +77,7 @@ internal static partial class RejouerFormalite
             var neuves = await LireAsync(v3, "SELECT * FROM {DEMANDE} WHERE DMND_ID_DMND > @n AND DMND_CODE_PROSS = 'CHJCM' ORDER BY CASE WHEN DMND_ID_DMND_MERE IS NULL THEN 0 ELSE 1 END", ("@n", borne));
             if (!reponse.IsSuccessStatusCode || neuves.Count != 2) { sortie.WriteLine("  REFUSEE par la V3 : rien a comparer."); return 1; }
             var neuve = neuves[1];
-            var instance = (await LireAsync(v3, "SELECT * FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @r", ("@r", neuve["DMND_NUM_INDICATIF"]))).Single();
+            var instance = (await LireAsync(v3, "SELECT * FROM {INSTANCE} WHERE INSTN_NUM_ROLE = @r", ("@r", neuve["DMND_NUM_INDICATIF"]))).Single();
             // Ce que la signature pose ensuite sur l'instance et la decision (comme RejouerOrdonnance.cs) ; le nombre d'ordonnances du lot est celui de l'agent.
             foreach (var c in new[] { "INSTN_ETAT_INSTANCE", "INSTN_ETAT_INFO", "INSTN_NUM_ROLE", "INSTN_NUM_REP_GENERAL", "INSTN_DATE_EXPERIAN", "INSTN_DATE_MAJ_INFOG", "INSTN_TOP_EXPERIAN", "INSTN_DATE_DERNIERE_MODIF" }) i.Remove(c);
             foreach (var dec in decisions)

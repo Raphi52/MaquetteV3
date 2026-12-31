@@ -45,7 +45,7 @@ Corriger l'instance › Code affaire = CT14 · Contentieux N13 du banc
 Corriger l'instance › Nature de l'affaire = N13 · Autre nature du banc
 Corriger l'instance › Nature particulière de l'affaire = P12
 Corriger l'instance › Acte de saisine = R12 · Requête du banc
-controle: SELECT INSTN_CODE_AFFAIRE + '|' + INSTN_NATURE_AFFAIRE + '|' + INSTN_NAT_AFF_PART + '|' + INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200005 => CT14|N13|P12|R12
+controle: SELECT INSTN_CODE_AFFAIRE + '|' + INSTN_NATURE_AFFAIRE + '|' + INSTN_NAT_AFF_PART + '|' + INSTN_CODE_ACTE_PROCE FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200005 => CT14|N13|P12|R12
 ---
 # 2d. Vers CT13 (« plus », natures N1* SAUF N13) sans changer la nature : N13 est exclue par NON -- la nature en rouge. L'acte R12 est le
 #    defaut de CT13, il passe. Jumeau : bloc 2e.
@@ -77,7 +77,7 @@ valeur: Corriger l'instance › Nature de l'affaire = N12
 resultat: fait
 contient: Instance 2026J12005 corrigée dans la base du greffe : « Code affaire », « Nature de l'affaire » ; demande D{QUANTIEME}
 contient: validée.
-controle: SELECT INSTN_CODE_AFFAIRE + '|' + INSTN_NATURE_AFFAIRE + '|' + INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200005 => CT13|N12|R12
+controle: SELECT INSTN_CODE_AFFAIRE + '|' + INSTN_NATURE_AFFAIRE + '|' + INSTN_CODE_ACTE_PROCE FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200005 => CT13|N12|R12
 ---
 # 2g. La nature videe : obligatoire (ComboNatAff.MetierObligatoire, OPE_CORRECT_INSTANCE.Designer.cs:166), en rouge.
 geste: Enregistrer
@@ -117,7 +117,7 @@ Corriger l'instance › Date première audience = 2026-02-10
 Corriger l'instance › Délivrance de l'acte = D12
 Corriger l'instance › Texte sur l'acte introductif = Texte du banc, lot 5
 Corriger l'instance › Date d'enrôlement = 2026-01-15
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200005 AND INSTN_DATE_MAJ_INFOG IS NOT NULL AND INSTN_NUMERO_SOURCE IS NOT NULL => 1
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200005 AND INSTN_DATE_MAJ_INFOG IS NOT NULL AND INSTN_NUMERO_SOURCE IS NOT NULL => 1
 # Lot 16 du plan-0b5d53ce : la demande XAFF validee que RIG v2 ecrit a chaque correction (OPE_CORRECT_INSTANCE.cs:95-98, instance.Sauve
 # puis demande.Sauve ; RIG_DEV, D2633800046 sur 2025J00061 : XAFF, V, indicatif = le role, dossier 2J = l'instance, nom = le nom
 # courant, date de validation, arrivee et ligne du rapport general) : une par correction faite, trois sur 1200005.
@@ -134,7 +134,7 @@ valeur: Corriger l'instance › Nom courant =
 resultat: fait
 contient: Instance 2026I12007 corrigée dans la base du greffe : « Nom courant » ; nom courant refait des parties : « <Inconnu> # KAPPA BANC SAS » ; demande D{QUANTIEME}
 contient: validée.
-controle: SELECT INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200007 => <Inconnu> # KAPPA BANC SAS
+controle: SELECT INSTN_NOM_COURANT FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200007 => <Inconnu> # KAPPA BANC SAS
 controle: SELECT CONCAT(d.Nom, '|', d.NumeroIndicatif, '|', d.Numeros, '|', (SELECT STRING_AGG(CONCAT(x.Nature, ':', x.Valeur), ',') FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'XAFF' AND d.Id IN (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1200007') => <Inconnu> # KAPPA BANC SAS|2026I12007|2026I12007|Instance:1200007
 ---
 # 7. Lot 42 du plan-0b5d53ce (09/12/2026) : XAFF n'ajoute pas de partie -- le message de RIG v2 (OPE_PARTIE.CanDuplicate, OPE_PARTIE.cs:

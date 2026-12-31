@@ -225,7 +225,7 @@ internal sealed class EcrivainOrdonnancesJugeCommissaire : IEcrivainEcran
     {
         if (i.TypeRole != "JRJC")
             return $"ce n'est pas une instance du juge-commissaire (type de rôle {i.TypeRole}) : elle se corrige dans « Modifier une instance ».";
-        if (await RelancesRsurv.Scalaire(geste, "SELECT INSTN_ID_CRTRA FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", i.Id))
+        if (await RelancesRsurv.Scalaire(geste, "SELECT IdCreanceTransitoire AS INSTN_ID_CRTRA FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", i.Id))
             is null or DBNull)
             return "ce n'est pas une contestation de créance née de l'intégration des créances : son ordonnance se rend dans « Modifier une instance ».";
         await using var r = await geste.LireAsync("""

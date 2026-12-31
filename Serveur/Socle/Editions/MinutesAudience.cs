@@ -202,15 +202,15 @@ public static class MinutesAudience
     private static readonly Dictionary<string, Refonte> Requetes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["ENTETE_EDITION"] = new("518316361f614342", """
-            SELECT dj.DCJDC_NUM_REPERTOIRE AS [$NumMinute], pe.PRMED_NOM_MAJ AS [$VilleGreffe], td.R_TYPEDECISI_NOM_DECISION AS [$NomDecision],
+            SELECT dj.DCJDC_NUM_REPERTOIRE AS [$NumMinute], pe.PRMED_NOM_MAJ AS [$VilleGreffe], td.NomDecision AS [$NomDecision],
                    CONVERT(varchar(10), a.DateAudience, 103) AS [$DateEntete], CONVERT(varchar(10), a.DateAudience, 103) AS [$DateEnteteEnLettres]
             FROM v2.DECISION_JUDICIAIRE AS dj
             INNER JOIN pcol.AppelAffaire AS ap ON dj.DCJDC_ID_APPAF_PRONONCER = ap.Id
             INNER JOIN pcol.Audience AS a ON ap.IdAudience = a.Id
-            INNER JOIN v2.TYPE_DECISION AS td ON dj.DCJDC_TYPE_DECISION = td.R_TYPEDECISI_VALEUR
+            INNER JOIN pcol.TypeDecision AS td ON dj.DCJDC_TYPE_DECISION = td.Code
             CROSS JOIN v2.PARAM_EDITIONS AS pe
             WHERE dj.DCJDC_ID_DCJDC = @dj
-            GROUP BY a.DateAudience, pe.PRMED_NOM_MAJ, dj.DCJDC_NUM_REPERTOIRE, td.R_TYPEDECISI_NOM_DECISION
+            GROUP BY a.DateAudience, pe.PRMED_NOM_MAJ, dj.DCJDC_NUM_REPERTOIRE, td.NomDecision
             """),
         ["FIN_EDITION"] = new("d090c11f9b3e693e", """
             SELECT (SELECT PRMED_VILLE_MAJ FROM v2.PARAM_EDITIONS) AS [$VilleGreffe],
@@ -225,13 +225,13 @@ public static class MinutesAudience
         ["SIGNATAIRE_1"] = new("bb2363bc9246578d", """
             IF (SELECT ISNULL(DCMDS_SIGNATAIRE_1, '') FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd) = ''
                 SELECT Juge.Prenom AS Prenom, Juge.Patronyme AS Nom, CAST(1 AS bit) AS Siege
-                FROM v2.SIEGER
-                INNER JOIN v2.COMPOSITION ON SGR_ID_CMAUD = CMPST_ID_CMAUD
-                INNER JOIN pcol.Juge ON SGR_ID_JUG = Juge.Id
-                INNER JOIN pcol.AppelAffaire AS aa ON CMPST_ID_CMAUD = aa.IdComposition
+                FROM pcol.Siege
+                INNER JOIN pcol.Composition ON Siege.IdComposition = Composition.Id
+                INNER JOIN pcol.Juge ON Siege.IdJuge = Juge.Id
+                INNER JOIN pcol.AppelAffaire AS aa ON Composition.Id = aa.IdComposition
                 INNER JOIN v2.DECISION_JUDICIAIRE ON aa.Id = DCJDC_ID_APPAF_DELIBERER
                 LEFT OUTER JOIN ref.Civilite AS cv ON Juge.Civilite = cv.Code
-                WHERE DCJDC_ID_DCJDC = @dj AND SGR_TITRE_SIEGEANT = 'PAU'
+                WHERE DCJDC_ID_DCJDC = @dj AND Siege.TitreSiegeant = 'PAU'
             ELSE
                 SELECT NULL AS Prenom, DCMDS_SIGNATAIRE_1 AS Nom, CAST(0 AS bit) AS Siege FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd
             """),
@@ -240,8 +240,8 @@ public static class MinutesAudience
                 SELECT ga.Prenom AS Prenom, ga.Nom AS Nom, CAST(1 AS bit) AS Siege
                 FROM ref.GreffierAssermente AS ga
                 INNER JOIN ref.Civilite AS cv ON cv.Code = ga.Civilite
-                INNER JOIN v2.COMPOSITION ON ga.Id = CMPST_ID_GRASS
-                INNER JOIN pcol.AppelAffaire AS aa ON CMPST_ID_CMAUD = aa.IdComposition
+                INNER JOIN pcol.Composition ON ga.Id = Composition.IdGreffierAssermente
+                INNER JOIN pcol.AppelAffaire AS aa ON Composition.Id = aa.IdComposition
                 INNER JOIN v2.DECISION_JUDICIAIRE ON aa.Id = DCJDC_ID_APPAF_DELIBERER
                 WHERE DCJDC_ID_DCJDC = @dj
             ELSE
@@ -282,8 +282,8 @@ public static class MinutesAudience
         string numRole, numMinute;
         bool avecPieceNumerisee;
         await using (var cmd = new SqlCommand("""
-            SELECT dj.DCJDC_ID_INSTN, ISNULL(i.INSTN_NUM_ROLE, ''), ISNULL(dj.DCJDC_NUM_REPERTOIRE, ''), ISNULL(dj.DCJDC_AVEC_PIECE_NUMERISE, 0)
-            FROM v2.DECISION_JUDICIAIRE AS dj LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN WHERE dj.DCJDC_ID_DCJDC = @dj
+            SELECT dj.DCJDC_ID_INSTN, ISNULL(i.NumeroRole, ''), ISNULL(dj.DCJDC_NUM_REPERTOIRE, ''), ISNULL(dj.DCJDC_AVEC_PIECE_NUMERISE, 0)
+            FROM v2.DECISION_JUDICIAIRE AS dj LEFT JOIN pcol.Instance AS i ON i.Id = dj.DCJDC_ID_INSTN WHERE dj.DCJDC_ID_DCJDC = @dj
             """, cn))
         {
             cmd.Parameters.AddWithValue("@dj", idDecision);
@@ -581,7 +581,7 @@ public static class MinutesAudience
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new SqlCommand("""
             SELECT OBJECT_SCHEMA_NAME(object_id) + '.' + OBJECT_NAME(object_id) + '.' + name FROM sys.columns
-            WHERE object_id IN (OBJECT_ID(N'v2.TYPE_DECISION'), OBJECT_ID(N'v2.DECISION_JUDICIAIRE'), OBJECT_ID(N'v2.DOCUMENT_DOSSIER'))
+            WHERE object_id IN (OBJECT_ID(N'v2.DECISION_JUDICIAIRE'), OBJECT_ID(N'v2.DOCUMENT_DOSSIER'))
             """, cn, tx))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
@@ -592,12 +592,12 @@ public static class MinutesAudience
         int? juge = null;
         string signatures = "";
         await using (var cmd = new SqlCommand($"""
-            SELECT i.INSTN_NUM_ROLE, {Col("DECISION_JUDICIAIRE", "dj", "DCJDC_NUM_REPERTOIRE")} AS Repertoire, i.INSTN_TYPE_INSTANCE,
-                   {Col("TYPE_DECISION", "td", "R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC")} AS NatureTd, {Col("TYPE_DECISION", "td", "R_TYPEDECISI_TYPE_DECISION_COFFRE")} AS Coffre,
+            SELECT i.NumeroRole, {Col("DECISION_JUDICIAIRE", "dj", "DCJDC_NUM_REPERTOIRE")} AS Repertoire, i.TypeInstance,
+                   td.NaturePieceTribunalDigital AS NatureTd, td.NaturePieceCoffre AS Coffre,
                    {(avecDocument ? "dd.DCMDS_ID_JUG, j.TypesInstanceSignes AS JUG_SIGNATURE_DEMAT_TYPE_INSTANCES" : "CAST(NULL AS int) AS DCMDS_ID_JUG, CAST(NULL AS varchar(10)) AS JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")}
             FROM v2.DECISION_JUDICIAIRE AS dj
-            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN
-            LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION
+            LEFT JOIN pcol.Instance AS i ON i.Id = dj.DCJDC_ID_INSTN
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION
             {(avecDocument ? """
             OUTER APPLY (SELECT TOP (1) x.DCMDS_ID_JUG FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_CODE_ENTITE = @c AND x.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC ORDER BY x.DCMDS_ID_DCMDS DESC) AS dd
             LEFT JOIN pcol.Juge AS j ON j.Id = dd.DCMDS_ID_JUG

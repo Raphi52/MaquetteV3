@@ -56,7 +56,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     Un evenement survenu cree depuis un expire porte le numero source de l'expire (EVNPR_NUMERO_SOURCE_EP_LIE), son texte est
 ///     efface pour etre reconstruit (EVNPR_TEXTE NULL) ; sans code « expire », l'evenement expire sans evenement survenu ;
 ///   - l'OP (CreateInstanceOPSurIP puis ValiderInstancesDemandes) : son affaire et sa demande « OPE » validee (role de l'OP, numeros
-///     « role IP role OP », lien 2J) ; v2.INSTANCE du code affaire (type, nature, nature particuliere, acte de saisine du code),
+///     « role IP role OP », lien 2J) ; pcol.Instance du code affaire (type, nature, nature particuliere, acte de saisine du code),
 ///     saisie, enrolement et acte du jour, etat « 0 », etat info « 1 », numero source neuf, role de la serie du code (annee en
 ///     cours) et repertoire general JGAFF, JOINTE a l'IP (INSTN_ID_INSTN_INSTANCE_PRINCIPA, date de jonction du jour) ; les
 ///     parties : le JUGE en demandeur (designation = libelle de son statut, civilite « PM »), les demandeurs de l'IP en defendeurs,
@@ -391,15 +391,15 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
     private static async Task<Echeance?> EcheanceAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         var colonnesEve = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
-        var colonnesIns = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
+        var colonnesIns = await RelancesRsurv.ColonnesAsync(geste, "pcol.Instance", ct);
         await using var r = await geste.LireAsync($"""
             SELECT ev.Id AS EVNPR_ID_EVNPR, ev.TypeEvenement AS EVNPR_CODE_EVE_PRO,
                    CAST(CASE WHEN ISNULL(ev.EstSurvenu, 0) = 0 AND ISNULL(ev.EstDelaiExpire, 0) = 0 THEN 1 ELSE 0 END AS bit) AS Futur,
                    {(colonnesEve.Contains("NumeroSource") ? "ev.NumeroSource" : "CAST(NULL AS varchar(40))")} AS Source,
-                   i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT,
-                   {(colonnesIns.Contains("INSTN_ID_AFFRE") ? "i.INSTN_ID_AFFRE" : "CAST(NULL AS int)")} AS Affaire
+                   i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT,
+                   {(colonnesIns.Contains("IdAffaire") ? "i.IdAffaire" : "CAST(NULL AS int)")} AS Affaire
             FROM pcol.Evenement AS ev WITH (UPDLOCK, HOLDLOCK)
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.IdInstance AND i.INSTN_TYPE_INSTANCE = 'IP'
+            JOIN pcol.Instance AS i ON i.Id = ev.IdInstance AND i.TypeInstance = 'IP'
             WHERE ev.Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
@@ -422,9 +422,9 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
     {
         CodeOp? c = null;
         await using (var r = await geste.LireAsync("""
-            SELECT R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_CODE_ACTE_PRO, R_CODEAFFAIR_NATURE_AFF,
-                   R_CODEAFFAIR_NAT_AFF_PART, R_CODEAFFAIR_TYPE_DECISION, R_CODEAFFAIR_CODE_EVE_PRO_CREA
-            FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c
+            SELECT Code AS R_CODEAFFAIR_VALEUR, SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE, TypeInstance AS R_CODEAFFAIR_TYPE_INSTANCE, TypeActeProcedure AS R_CODEAFFAIR_CODE_ACTE_PRO, NatureAffaire AS R_CODEAFFAIR_NATURE_AFF,
+                   NatureParticuliere AS R_CODEAFFAIR_NAT_AFF_PART, TypeDecision AS R_CODEAFFAIR_TYPE_DECISION, EvenementsCreation AS R_CODEAFFAIR_CODE_EVE_PRO_CREA
+            FROM pcol.TypeAffaire WHERE Code = @c
             """, ct, new SqlParameter("@c", code)))
             if (await r.ReadAsync(ct))
             {
@@ -434,7 +434,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                     c = new CodeOp(O("R_CODEAFFAIR_VALEUR")!, num, ti, acte, nature, part, type, O("R_CODEAFFAIR_CODE_EVE_PRO_CREA"), null);
             }
         if (c is null) return null;
-        var parametre = await RelancesRsurv.Scalaire(geste, "SELECT R_TYPEDECISI_PARAMETRE_EDITION FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+        var parametre = await RelancesRsurv.Scalaire(geste, "SELECT ParametreEdition AS R_TYPEDECISI_PARAMETRE_EDITION FROM pcol.TypeDecision WHERE Code = @t", ct,
                                                      new SqlParameter("@t", c.TypeDecision)) as string;
         return c with { ParametreEdition = parametre is { Length: > 0 } p && p.Trim().Length > 0 ? p.Trim() : null };
     }
@@ -485,16 +485,16 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         if (demande is null) return (null, refusDemande);
         var premierDefendeur = demandeursIp.FirstOrDefault();   // le 1er defendeur de l'OP = le 1er demandeur de l'IP
         var nomCourant = CreationV2.NomCourant(juge.Statut, premierDefendeur?["PRT_DESIGNATION"] as string);
-        var colonnesIns = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
+        var colonnesIns = await RelancesRsurv.ColonnesAsync(geste, "pcol.Instance", ct);
         var instance = new Dictionary<string, object?>
         {
-            ["INSTN_ID_AFFRE"] = demande.IdAffaire, ["INSTN_CODE_AFFAIRE"] = code.Valeur, ["INSTN_NATURE_AFFAIRE"] = code.Nature,
-            ["INSTN_NAT_AFF_PART"] = code.NatAffPart, ["INSTN_CODE_ACTE_PROCE"] = code.ActeSaisine, ["INSTN_ETAT_INSTANCE"] = "0", ["INSTN_ETAT_INFO"] = "1",
-            ["INSTN_DATE_SAISINE_GREFFE"] = jour, ["INSTN_DATE_ENROLEMENT"] = jour, ["INSTN_DATE_ACTE"] = jour, ["INSTN_TYPE_INSTANCE"] = code.TypeInstance,
-            ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire,
-            ["INSTN_NOM_COURANT"] = nomCourant, ["INSTN_ID_INSTN_INSTANCE_PRINCIPA"] = ip.IdInstance, ["INSTN_DATE_JONCTION"] = jour,
+            ["IdAffaire"] = demande.IdAffaire, ["TypeAffaire"] = code.Valeur, ["NatureAffaire"] = code.Nature,
+            ["NatureParticuliere"] = code.NatAffPart, ["TypeActeProcedure"] = code.ActeSaisine, ["Etat"] = "0",
+            ["DateSaisine"] = jour, ["DateEnrolement"] = jour, ["DateActe"] = jour, ["TypeInstance"] = code.TypeInstance,
+            ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire,
+            ["NomCourant"] = nomCourant, ["IdInstancePrincipale"] = ip.IdInstance, ["DateJonction"] = jour,
         };
-        var idOp = await CreationV2.InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN",
+        var idOp = await CreationV2.InsererAsync(geste, "pcol.Instance", "Id",
             instance.Where(v => colonnesIns.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
 
         // Les parties : le juge en demandeur, puis les doublons des parties de l'IP ; « copie de la decision » sur celles de l'IP aussi.
@@ -529,8 +529,8 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             {
                 ["DSJUD_NUM_DOSSIER"] = numeroDossier, ["DSJUD_NOM_DOSSIER"] = nomDossier,
             }, ct);
-            if (colonnesIns.Contains("INSTN_ID_DSJUD"))
-                await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_ID_DSJUD = @d WHERE INSTN_ID_INSTN = @i", ct,
+            if (colonnesIns.Contains("IdDossierJudiciaire"))
+                await geste.EcrireAsync("UPDATE pcol.Instance SET IdDossierJudiciaire = @d WHERE Id = @i", ct,
                     new SqlParameter("@d", idDossier), new SqlParameter("@i", idOp));
         }
 
@@ -562,7 +562,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             {
                 var demat = (await RelancesRsurv.Scalaire(geste, "SELECT TypesInstanceSignes FROM pcol.Juge WHERE Id = @j", ct,
                                                           new SqlParameter("@j", juge.Id)) as string ?? "").Trim();
-                var typeOp = (await RelancesRsurv.Scalaire(geste, "SELECT INSTN_TYPE_INSTANCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+                var typeOp = (await RelancesRsurv.Scalaire(geste, "SELECT TypeInstance AS INSTN_TYPE_INSTANCE FROM pcol.Instance WHERE Id = @i", ct,
                                                            new SqlParameter("@i", idOp)) as string ?? "").Trim();
                 if (demat.Contains(typeOp, StringComparison.Ordinal))
                 {

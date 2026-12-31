@@ -108,7 +108,7 @@ internal static partial class BancJudiciaire
         await PreparerAcceptationAsync(b, ids, string.Join(",", tires.Select(t => t["d"])));
         await PreparerSuitesAsync(b, ids);
         foreach (var j in tires.Select(t => (DateTime)t["le"]!).Select(d => d.Year).Distinct())
-            foreach (var type in new[] { "FACT", "FACV3", "DMD" }.Concat((await Lire(b.Greffe, "SELECT DISTINCT R_CODEAFFAIR_TYPE_NUM_ROLE t FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_TYPE_NUM_ROLE <> ''")).Select(l => V(l["t"]))))
+            foreach (var type in new[] { "FACT", "FACV3", "DMD" }.Concat((await Lire(b.Greffe, "SELECT DISTINCT R_CODEAFFAIR_TYPE_NUM_ROLE t FROM jeu.TypeAffaireV2 WHERE R_CODEAFFAIR_TYPE_NUM_ROLE <> ''")).Select(l => V(l["t"]))))
                 await Lire(b.Greffe, "IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = @t AND Annee = @y) INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (@t, @y, 'AC', 2, '', 6, 1)", ("@t", type), ("@y", j));
         // Les pieces que l'archive des echanges garde encore ; les autres sont fabriquees (une page), leur taille n'est pas comparee.
         await using var edi = new SqlConnection(Serveur + "EDI_GREFFE_2025");
@@ -187,9 +187,9 @@ internal static partial class BancJudiciaire
             var (issue, _) = await Jouer(id, le, saisies, verifier: false);
             if (issue is not IssueGeste.Fait) { refus.Add($"{id} : {(issue as IssueGeste.Refus)?.Motif}"); continue; }
             faits++;
-            var n = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN i, INSTN_NUM_ROLE r FROM v2.DEMAT_RPJC_ENR JOIN v2.INSTANCE ON INSTN_ID_INSTN = RPJCE_ID_INSTN WHERE RPJCE_ID_RPJCE = @i", ("@i", id)))[0];
+            var n = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN i, INSTN_NUM_ROLE r FROM v2.DEMAT_RPJC_ENR JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = RPJCE_ID_INSTN WHERE RPJCE_ID_RPJCE = @i", ("@i", id)))[0];
             var (roleV2, roleV3) = (V(t["role"]), V(n["r"]));
-            var (nomV2, nomV3) = (V((await Lire(b.Rig, "SELECT INSTN_NOM_COURANT n FROM INSTANCE WHERE INSTN_ID_INSTN = @n", ("@n", t["n"])))[0]["n"]), V((await Lire(b.Greffe, "SELECT INSTN_NOM_COURANT n FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @n", ("@n", n["i"])))[0]["n"]));
+            var (nomV2, nomV3) = (V((await Lire(b.Rig, "SELECT INSTN_NOM_COURANT n FROM INSTANCE WHERE INSTN_ID_INSTN = @n", ("@n", t["n"])))[0]["n"]), V((await Lire(b.Greffe, "SELECT INSTN_NOM_COURANT n FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = @n", ("@n", n["i"])))[0]["n"]));
             // Les noms des parties, que l'agent a pu corriger (comptes par la section « acceptation »), et leur numero de role : le meme texte des deux cotes.
             // RIG v2 garde les « &amp; » du flux dans ses textes ; la V3 les ecrit « & ».
             string Commun(object? v, string role, string nom) => (Net(V(v)) is var x && nom.Length > 0 && x == Net(nom) ? "<nom de l'affaire>" : x).Replace(role, "<role>", StringComparison.Ordinal);

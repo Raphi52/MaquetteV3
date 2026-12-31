@@ -27,7 +27,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      assignation, la date de l'acte controlee est celle des defendeurs (InstanceLue.DateActeControlee).
 ///
 /// CE QUI S'ECRIT (lot 16 du plan-0b5d53ce, 04/12/2026 : la demande, le declencheur, le nom et la facture etaient « non repris ») :
-///   - v2.INSTANCE : les champs modifies et ce qu'Instance.Sauve y ajoute (SauvegardeInstanceV2.SauverAsync : date de mise a jour
+///   - pcol.Instance : les champs modifies et ce qu'Instance.Sauve y ajoute (SauvegardeInstanceV2.SauverAsync : date de mise a jour
 ///     Infogreffe, puis l'effet du declencheur T_INSTANCE_MAJ_TOP_EXPERIAN -- INSTN_TOP_EXPERIAN et AUDNC_TOP_DIFFUSION des audiences a 0 --,
 ///     numero source, MAJNomInstance pour un nom courant vide ou « aucune partie ») ;
 ///   - LA DEMANDE MJUD que RIG v2 cree et valide a chaque modification (Instance.Lock, PROC_MJUD.cs:125-133 : indicatif = le role, numeros =
@@ -101,11 +101,11 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
     public string Ecran => NomEcran;
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Enregistrer];
 
-    /// <summary>Les champs ecrits, leur colonne de v2.INSTANCE.</summary>
+    /// <summary>Les champs ecrits, leur colonne de pcol.Instance.</summary>
     private static readonly (string Champ, string Colonne)[] Colonnes =
     [
-        (ChampDateActe, "INSTN_DATE_ACTE"), (ChampSaisine, "INSTN_DATE_SAISINE_GREFFE"),
-        (ChampIpEuropeenne, "INSTN_IP_EUROPEENNE"), (ChampNote, "INSTN_NOTE_AUDIENCE"),
+        (ChampDateActe, "DateActe"), (ChampSaisine, "DateSaisine"),
+        (ChampIpEuropeenne, "EstInjonctionEuropeenne"), (ChampNote, "NoteAudience"),
     ];
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -481,9 +481,8 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
     /// <summary>La procedure collective, sinon la prevention de l'instance, verrouillee jusqu'a la fin du geste ; null sans elle.</summary>
     private static async Task<LecteurProceduresCollectives.ProcedureLue?> ProcedureDeLInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE", ct);
-        foreach (var (colonne, prefixe) in new[] { ("INSTN_ID_PRCLL", "P-"), ("INSTN_ID_PREVE", "R-") })
-            if (col.Contains(colonne) && await RelancesRsurv.Scalaire(geste, $"SELECT {colonne} FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is int id)
+        foreach (var (colonne, prefixe) in new[] { ("IdProcedure", "P-"), ("IdPrevention", "R-") })
+            if (await RelancesRsurv.Scalaire(geste, $"SELECT {colonne} FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", idInstance)) is int id)
                 return await LecteurProceduresCollectives.LireProcedureAsync(geste.Base, geste.Transaction, prefixe + id.ToString(CultureInfo.InvariantCulture), ct);
         return null;
     }

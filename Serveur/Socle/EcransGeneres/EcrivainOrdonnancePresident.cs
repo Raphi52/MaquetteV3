@@ -400,8 +400,8 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
             new SqlParameter("@f", formalite.IdFormalite));
         if (idInstance is { } id)
             await geste.EcrireAsync("""
-                UPDATE v2.INSTANCE SET INSTN_DEMAT_ORIGINE = (SELECT TOP (1) o.DEMOR_VALEUR FROM v2.DEMAT_ORIGINE AS o WHERE o.DEMOR_TRIDIG = 1)
-                WHERE INSTN_ID_INSTN = @i AND OBJECT_ID(N'v2.DEMAT_ORIGINE') IS NOT NULL
+                UPDATE pcol.Instance SET OrigineInstance = (SELECT TOP (1) o.DEMOR_VALEUR FROM v2.DEMAT_ORIGINE AS o WHERE o.DEMOR_TRIDIG = 1)
+                WHERE Id = @i AND OBJECT_ID(N'v2.DEMAT_ORIGINE') IS NOT NULL
                 """, ct, new SqlParameter("@i", id));
     }
 
@@ -429,21 +429,21 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         var note = Saisi(geste, EtapeInstance, ChampNote);
         var colonnes = new Dictionary<string, object?>
         {
-            ["INSTN_ID_AFFRE"] = idAffaire, ["INSTN_CODE_AFFAIRE"] = code.Valeur, ["INSTN_NATURE_AFFAIRE"] = nature, ["INSTN_NAT_AFF_PART"] = naturePart,
-            ["INSTN_CODE_ACTE_PROCE"] = acte, ["INSTN_DATE_ACTE"] = dateActe, ["INSTN_TEXTE_ACTE"] = texteActe, ["INSTN_DATE_SAISINE_GREFFE"] = saisine,
-            ["INSTN_DATE_ENROLEMENT"] = geste.Maintenant.Date, ["INSTN_TYPE_INSTANCE"] = code.TypeInstance, ["INSTN_ETAT_INSTANCE"] = "0", ["INSTN_ETAT_INFO"] = "1",
-            ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire, ["INSTN_NOM_COURANT"] = nom, ["INSTN_ID_DSJUD"] = idDossier,
-            ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["INSTN_NOTE_AUDIENCE"] = note.Length > 0 ? note : null,
+            ["IdAffaire"] = idAffaire, ["TypeAffaire"] = code.Valeur, ["NatureAffaire"] = nature, ["NatureParticuliere"] = naturePart,
+            ["TypeActeProcedure"] = acte, ["DateActe"] = dateActe, ["TexteActe"] = texteActe, ["DateSaisine"] = saisine,
+            ["DateEnrolement"] = geste.Maintenant.Date, ["TypeInstance"] = code.TypeInstance, ["Etat"] = "0",
+            ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire, ["NomCourant"] = nom, ["IdDossierJudiciaire"] = idDossier,
+            ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["NoteAudience"] = note.Length > 0 ? note : null,
         };
-        if (idReclamee is not { } id) id = await InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", colonnes, ct);
+        if (idReclamee is not { } id) id = await InsererAsync(geste, "pcol.Instance", "Id", colonnes, ct);
         else
         {
             // L'instance d'une demande réclamée garde sa source (la lettre de réclamation la cite) et sa note ; elle reçoit ici ses numéros.
-            colonnes.Remove("INSTN_NUMERO_SOURCE");
-            if (note.Length == 0) colonnes.Remove("INSTN_NOTE_AUDIENCE");
+            colonnes.Remove("NumeroSource");
+            if (note.Length == 0) colonnes.Remove("NoteAudience");
             var k = 0;
             var valeurs = colonnes.ToDictionary(c => c.Key, _ => $"@v{k++}");
-            await geste.EcrireAsync($"UPDATE v2.INSTANCE SET {string.Join(", ", valeurs.Select(v => $"{v.Key} = {v.Value}"))} WHERE INSTN_ID_INSTN = @i", ct,
+            await geste.EcrireAsync($"UPDATE pcol.Instance SET {string.Join(", ", valeurs.Select(v => $"{v.Key} = {v.Value}"))} WHERE Id = @i", ct,
                 [new SqlParameter("@i", id), .. colonnes.Select(c => new SqlParameter(valeurs[c.Key], c.Value ?? DBNull.Value))]);
         }
         return (new InstanceCreee(id, role, repertoire, nom, code.TypeInstance), null);
@@ -452,10 +452,10 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
     private static async Task<CodeOrdonnance?> CodeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT R_CODEAFFAIR_VALEUR, CONVERT(bit, ISNULL(R_CODEAFFAIR_UTILISABLE_SAISIE, 1)) AS Saisissable, CONVERT(bit, ISNULL(R_CODEAFFAIR_OP_PC, 0)) AS SurPc,
-                   R_CODEAFFAIR_NATURE_AFF, R_CODEAFFAIR_CODE_ACTE_PRO, R_CODEAFFAIR_TYPE_DECISION,
-                   CONVERT(bit, ISNULL(R_CODEAFFAIR_DEFENDEUR_OBLIGATOIRE, 0)) AS Defendeur, R_CODEAFFAIR_CODE_EVE_RCS
-            FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c
+            SELECT Code AS R_CODEAFFAIR_VALEUR, CONVERT(bit, ISNULL(EstActif, 1)) AS Saisissable, CONVERT(bit, ISNULL(EstOrdonnanceProcedure, 0)) AS SurPc,
+                   NatureAffaire AS R_CODEAFFAIR_NATURE_AFF, TypeActeProcedure AS R_CODEAFFAIR_CODE_ACTE_PRO, TypeDecision AS R_CODEAFFAIR_TYPE_DECISION,
+                   CONVERT(bit, ISNULL(EstDefendeurObligatoire, 0)) AS Defendeur, TypeEvenementRegistre AS R_CODEAFFAIR_CODE_EVE_RCS
+            FROM pcol.TypeAffaire WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
         string? T(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } v ? v : null;
@@ -559,7 +559,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         if ((await FacturationV2.ReglageAsync(geste, ReglageFactureManuelle, ct) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Contains(code.Valeur, StringComparer.Ordinal))
             return articles;
         var prefixe = Prefixe(saisine);
-        var refusee = await RelancesRsurv.Scalaire(geste, "SELECT R_TYPEDECISI_ACCEPTE FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+        var refusee = await RelancesRsurv.Scalaire(geste, "SELECT EstAcceptee AS R_TYPEDECISI_ACCEPTE FROM pcol.TypeDecision WHERE Code = @t", ct,
                                                    new SqlParameter("@t", typeDecision)) is false;
         var tarifs = refusee || code.EvenementRcs is null ? null : await TarifsDepotAsync(geste, code.EvenementRcs, ct);
         articles.Add(new(prefixe + (tarifs is null ? "OPREQ" : "OPREQDAS"), 1, nom));

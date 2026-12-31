@@ -54,15 +54,15 @@ internal static class EtiquettesDuGreffe
         if (ids.Count == 0) return etiquettes;
         var marques = ids.Select((_, i) => $"@i{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT i.INSTN_ID_INSTN, ISNULL(i.INSTN_NUM_ROLE, ''), ISNULL(p.PRT_CIVILITE, ''), ISNULL(p.PRT_DESIGNATION, ''),
+            SELECT i.Id, ISNULL(i.NumeroRole, ''), ISNULL(p.PRT_CIVILITE, ''), ISNULL(p.PRT_DESIGNATION, ''),
                    ISNULL(p.PRT_QUALIF_PARTIE, ''), ISNULL(pos.MNDTR_CIVILITE, ''), ISNULL(pos.MNDTR_NOM, ''), ISNULL(pla.MNDTR_CIVILITE, ''),
                    ISNULL(pla.MNDTR_NOM, ''), ISNULL(mp.R_MODEPRESEN_DEVELOPPE_EDIT, '')
-            FROM v2.INSTANCE AS i
-            INNER JOIN v2.PARTIE AS p ON p.PRT_ID_INSTN = i.INSTN_ID_INSTN
+            FROM pcol.Instance AS i
+            INNER JOIN v2.PARTIE AS p ON p.PRT_ID_INSTN = i.Id
             LEFT JOIN v2.MANDATAIRE AS pos ON pos.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS
             LEFT JOIN v2.MANDATAIRE AS pla ON pla.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_PLAI
             INNER JOIN v2.MODE_PRESENTATION AS mp ON mp.R_MODEPRESEN_VALEUR = p.PRT_MODE_PRESENTATION
-            WHERE i.INSTN_ID_INSTN IN ({string.Join(", ", marques)})
+            WHERE i.Id IN ({string.Join(", ", marques)})
             ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
             """, cn);
         for (var i = 0; i < ids.Count; i++) cmd.Parameters.AddWithValue(marques[i], ids[i]);

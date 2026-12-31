@@ -199,7 +199,7 @@ internal static class BancDeNuit
             if (ModeleNeuf.DeV2(t) is null) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
         await m.Copier("jeu.TypeEvenementV2", "SELECT * FROM dbo.CODE_EVE_PRO");
         foreach (var t in new[] { "DEMANDE_EDITION", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS", "ARTICLE_UTILISE", "FACTURE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
-        await m.Copier("v2.INSTANCE", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
+        await m.Copier("jeu.InstanceV2", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
         await m.Copier("jeu.EvenementV2", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
         await m.Copier("v2.PARTIE", $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN {filtre}");
         const string Toutes = "RLCRC_ID_INSTN IN (" + Voisines + ")";
@@ -226,7 +226,7 @@ internal static class BancDeNuit
         await m.Sql(m.Base, $"INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('DMD', {jour.Year}, 'LAQC', 2, 'D', '', 5, 1), ('ARRD', {jour.Year}, 'LAQC', 2, 'A', '', 5, 1)");
 
         // --- La veille : ces injonctions n'ont ni proces-verbal, ni note, ni depot arrive depuis ; la moitie des gestes est coupee, puis reprise.
-        await m.Sql(m.Base, $"UPDATE v2.INSTANCE SET INSTN_NOTE_AUDIENCE = NULL WHERE INSTN_ID_INSTN {filtre}; UPDATE rcs.Exercice SET EstDepose = 0 WHERE IdDiligence IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre}); UPDATE rcs.Diligence SET EtatDiligence = 1 WHERE Id IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre})");
+        await m.Sql(m.Base, $"UPDATE jeu.InstanceV2 SET INSTN_NOTE_AUDIENCE = NULL WHERE INSTN_ID_INSTN {filtre}; UPDATE rcs.Exercice SET EstDepose = 0 WHERE IdDiligence IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre}); UPDATE rcs.Diligence SET EtatDiligence = 1 WHERE Id IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre})");
         var enCours = await m.Compte("SELECT COUNT(*) FROM rcs.Demande");
         exiger((await m.Passer(traitement, socle, jour.AddMinutes(420))).Count == 0, "avant 07:15, heure du greffe, rien n'est dû");
         await m.Sql(m.Base, "CREATE TRIGGER v2.CoupureDuBanc ON v2.DEMANDE_EDITION AFTER INSERT AS IF (SELECT COUNT(*) FROM v2.DEMANDE_EDITION) > 20 THROW 51000, 'coupure du banc', 1;");
@@ -242,7 +242,7 @@ internal static class BancDeNuit
         var dresses = (await m.Lire(m.Base, "SELECT EVNPR_ID_INSTN FROM jeu.EvenementV2 WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '" + d8 + "'")).Select(l => (int)l[0]!).ToHashSet();
         var injonctions = await m.Compte("SELECT COUNT(DISTINCT EVNPR_ID_INSTN) FROM jeu.EvenementV2 WHERE EVNPR_CODE_EVE_PRO = 'INJLIMITE'");
         exiger(dresses.SetEquals(ids.Concat(aussi)), $"parmi {injonctions} injonctions, {dresses.Count} procès-verbaux : les {ids.Count} de RIG v2 ce matin-là, et {aussi.Count} que sa requête rejouée sort aussi");
-        await m.Sql(m.Base, $"DELETE FROM jeu.EvenementV2 WHERE NOT EVNPR_ID_INSTN {filtre}; DELETE FROM v2.INSTANCE WHERE NOT INSTN_ID_INSTN {filtre}");
+        await m.Sql(m.Base, $"DELETE FROM jeu.EvenementV2 WHERE NOT EVNPR_ID_INSTN {filtre}; DELETE FROM jeu.InstanceV2 WHERE NOT INSTN_ID_INSTN {filtre}");
         // --- Comparaison, instance par instance.
         var Evenements = "SELECT i.INSTN_NUM_ROLE, e.EVNPR_NUM_ORDRE, e.EVNPR_CODE_EVE_PRO, e.EVNPR_DATE, e.EVNPR_DATE_MAXI, e.EVNPR_TEXTE, e.EVNPR_TYPE_EVE_PRO, e.EVNPR_SURVENU, e.EVNPR_AVEC_PIECE_NUMERISE, e.EVNPR_TEXTE_CONVOC FROM {0}EVENEMENT_PROCEDURE e JOIN {0}INSTANCE i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE {1} e.EVNPR_CODE_EVE_PRO = 'PVNON' AND e.EVNPR_DATE = '" + d8 + "'";
         async Task Comparer(string quoi, string requete, int mini)
@@ -256,7 +256,7 @@ internal static class BancDeNuit
         // Ce qui arrive ensuite au dossier ajoute sa ligne a la note (« Dépôt des comptes du 13/02/2026 », « Déclaration des bénéficiaires du 30/01/2026 ») : 7 notes sur 76 le 20/11/2025, 13 sur 72 le
         // 11/12/2025. La note se compare telle qu'elle etait ce matin-la, sa premiere ligne ; celle de la V3 n'en a qu'une.
         const string NoteDuMatin = "LEFT(INSTN_NOTE_AUDIENCE, ISNULL(NULLIF(CHARINDEX(CHAR(13) + CHAR(10), INSTN_NOTE_AUDIENCE), 0) - 1, 8000))";
-        exiger(await m.Compte("SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_NOTE_AUDIENCE LIKE '%' + CHAR(10) + '%'") == 0, "la note de la V3 n'a que la phrase du procès-verbal");
+        exiger(await m.Compte("SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_NOTE_AUDIENCE LIKE '%' + CHAR(10) + '%'") == 0, "la note de la V3 n'a que la phrase du procès-verbal");
         await Comparer("la note d'audience", "SELECT INSTN_NUM_ROLE, " + NoteDuMatin + " FROM {0}INSTANCE i WHERE {1} EXISTS (SELECT 1 FROM {0}EVENEMENT_PROCEDURE e WHERE e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN AND e.EVNPR_CODE_EVE_PRO = 'PVNON' AND e.EVNPR_DATE = '" + d8 + "')", ids.Count);
         const string SurLesDemandes = " FROM {0}DEMANDE d JOIN {0}INSTANCE i ON i.INSTN_NUM_ROLE = d.DMND_LES_NUMEROS";
         await Comparer("la demande (processus, état, nom, numéros, affaire)", "SELECT DMND_CODE_PROSS, DMND_ETAT_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_LES_NUMEROS, DMND_ID_AFFRE, DMND_EN_COURS" + SurLesDemandes + " WHERE {1} DMND_CODE_PROSS = 'PV_NON_DEPOT'", ids.Count);

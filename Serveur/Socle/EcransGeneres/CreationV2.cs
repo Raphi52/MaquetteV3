@@ -21,13 +21,6 @@ internal static class CreationV2
     internal static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, object>> DefautsRigDev =
         new Dictionary<string, IReadOnlyDictionary<string, object>>(StringComparer.OrdinalIgnoreCase)
         {
-            ["v2.INSTANCE"] = new Dictionary<string, object>
-            {
-                ["INSTN_AVIS_MP"] = false, ["INSTN_DEMAT_TIMBRE_AJ"] = false, ["INSTN_ETAT_TRANSMISSION"] = "F",
-                ["INSTN_EXONERATION_TIMBRE_AJ"] = false, ["INSTN_IP_EUROPEENNE"] = false, ["INSTN_NAT_AFF_PART"] = "0A",
-                ["INSTN_PRESENCE_MP"] = false, ["INSTN_REPRISE_TGI"] = false, ["INSTN_TIMBRE_AJ"] = false,
-                ["INSTN_TOP_EXPERIAN"] = false, ["INSTN_TYPE_INSTANCE"] = "CX",
-            },
             ["v2.PARTIE"] = new Dictionary<string, object>
             {
                 ["PRT_AIDE_JURIDIC_PARTIELLE"] = false, ["PRT_AIDE_JURIDIC_TOTALE"] = false, ["PRT_COPIE_DECISION"] = true,
@@ -140,17 +133,17 @@ internal static class CreationV2
     /// <summary>L'instance creee : son id, ses numeros, son nom courant.</summary>
     internal sealed record InstanceCreee(int Id, string NumRole, string? NumRepGeneral, string NomCourant, string TypeInstance);
 
-    /// <summary>Le code affaire de RIG v2 (v2.CODE_AFFAIRE) : le type de numero de role, le type d'instance, le repertoire.</summary>
+    /// <summary>Le code affaire de RIG v2 (pcol.TypeAffaire) : le type de numero de role, le type d'instance, le repertoire.</summary>
     internal sealed record CodeAffaire(string Valeur, string TypeNumRole, string TypeInstance, bool NumRepertoire, string? NatAffPart, string? IsoActe);
 
     /// <summary>Le code affaire <paramref name="code"/>, et l'ISO de l'acte <paramref name="acte"/> (01 = assignation) ; null s'il n'existe pas.</summary>
     internal static async Task<CodeAffaire?> CodeAffaireAsync(GesteEnCours geste, string code, string acte, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT ca.R_CODEAFFAIR_VALEUR, ca.R_CODEAFFAIR_TYPE_NUM_ROLE, ca.R_CODEAFFAIR_TYPE_INSTANCE,
-                   CONVERT(bit, ISNULL(ca.R_CODEAFFAIR_NUM_REPERTOIRE, 0)) AS Repertoire, ca.R_CODEAFFAIR_NAT_AFF_PART,
+            SELECT ca.Code AS R_CODEAFFAIR_VALEUR, ca.SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE, ca.TypeInstance AS R_CODEAFFAIR_TYPE_INSTANCE,
+                   CONVERT(bit, ISNULL(ca.ANumeroRepertoire, 0)) AS Repertoire, ca.NatureParticuliere AS R_CODEAFFAIR_NAT_AFF_PART,
                    (SELECT TOP (1) ap.CodeActe FROM pcol.TypeActeProcedure AS ap WHERE ap.Code = @acte) AS Iso
-            FROM v2.CODE_AFFAIRE AS ca WHERE ca.R_CODEAFFAIR_VALEUR = @code
+            FROM pcol.TypeAffaire AS ca WHERE ca.Code = @code
             """, ct, new SqlParameter("@code", code), new SqlParameter("@acte", acte));
         if (!await r.ReadAsync(ct)) return null;
         return new CodeAffaire(FormeLigne.Texte(r, "R_CODEAFFAIR_VALEUR"), FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_NUM_ROLE"),
@@ -249,7 +242,7 @@ internal static class CreationV2
     /// <summary>
     /// Ecrit une instance neuve et ses deux parties, comme OPE_INSTANCE.CallPrepSauve (Rig_Etape_Instance\INSTANCE\Saisie\
     /// ETP_INSTANCE\OPE_INSTANCE.cs:1460-1495) et Instance.CreateInstance (Instance.cs:3372-3385) :
-    ///   - INSTN_ID_AFFRE = l'affaire de la demande ; INSTN_ETAT_INSTANCE « 0 », INSTN_ETAT_INFO « 1 » ; INSTN_NAT_AFF_PART et
+    ///   - INSTN_ID_AFFRE = l'affaire de la demande ; INSTN_ETAT_INSTANCE « 0 » ; INSTN_NAT_AFF_PART et
     ///     INSTN_TYPE_INSTANCE copies du code affaire quand ils manquent ; INSTN_NUMERO_SOURCE un GUID en majuscules ;
     ///   - le numero de role : la serie R_CODEAFFAIR_TYPE_NUM_ROLE du code affaire, annee de la saisine du tribunal
     ///     (Numerotation.Generer, :1477) ; le repertoire general JGAFF, meme annee, si R_CODEAFFAIR_NUM_REPERTOIRE (:1491-1494) ;
@@ -273,15 +266,15 @@ internal static class CreationV2
             repertoire = rep;
         }
         var nom = NomCourant(demandeur.Designation, defendeur.Designation);
-        var id = await InsererAsync(geste, "v2.INSTANCE", "INSTN_ID_INSTN", new Dictionary<string, object?>
+        var id = await InsererAsync(geste, "pcol.Instance", "Id", new Dictionary<string, object?>
         {
-            ["INSTN_ID_AFFRE"] = idAffaire, ["INSTN_CODE_AFFAIRE"] = code.Valeur, ["INSTN_NATURE_AFFAIRE"] = i.NatureAffaire,
-            ["INSTN_NAT_AFF_PART"] = i.NatureParticuliere.Length > 0 ? i.NatureParticuliere : code.NatAffPart ?? "0A",
-            ["INSTN_CODE_ACTE_PROCE"] = i.ActeSaisine, ["INSTN_DATE_ACTE"] = i.DateActe, ["INSTN_DATE_SAISINE_GREFFE"] = i.Saisine,
-            ["INSTN_DATE_ENROLEMENT"] = i.Enrolement, ["INSTN_TYPE_INSTANCE"] = code.TypeInstance, ["INSTN_ETAT_INSTANCE"] = "0",
-            ["INSTN_ETAT_INFO"] = "1", ["INSTN_NUM_ROLE"] = role, ["INSTN_NUM_REP_GENERAL"] = repertoire, ["INSTN_NOM_COURANT"] = nom,
-            ["INSTN_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-            ["INSTN_NOTE_AUDIENCE"] = string.IsNullOrWhiteSpace(i.Note) ? null : i.Note,
+            ["IdAffaire"] = idAffaire, ["TypeAffaire"] = code.Valeur, ["NatureAffaire"] = i.NatureAffaire,
+            ["NatureParticuliere"] = i.NatureParticuliere.Length > 0 ? i.NatureParticuliere : code.NatAffPart ?? "0A",
+            ["TypeActeProcedure"] = i.ActeSaisine, ["DateActe"] = i.DateActe, ["DateSaisine"] = i.Saisine,
+            ["DateEnrolement"] = i.Enrolement, ["TypeInstance"] = code.TypeInstance, ["Etat"] = "0",
+            ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire, ["NomCourant"] = nom,
+            ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            ["NoteAudience"] = string.IsNullOrWhiteSpace(i.Note) ? null : i.Note,
         }, ct);
         // Le numero source de chaque partie (Partie.cs:410, :1412) : les editions la designent par lui (PART_D, PART_AVF). Sans lui, une partie sans mandataire n'est destinataire d'aucun
         // courrier (EditionsEvenementV2, « si elle a un numero source ») ; RIG_DEV : 0 partie sans numero source depuis 2025. Lot 37 du plan-9ec7f16d.

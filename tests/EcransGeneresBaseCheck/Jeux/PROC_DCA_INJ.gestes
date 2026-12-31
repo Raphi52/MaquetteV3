@@ -82,7 +82,7 @@ INJONCTION ZETA SAS · SIREN 511 000 306 | Injonction du {J-30} · réclamation 
 INJONCTION DELTA SAS · SIREN 511 000 304 | Injonction du {J-30} · déposé le {J-8} | Dépôts dématérialisés | Validee | [0,1,2,3]
 INJONCTION EPSILON SARL · SIREN 511 000 305 | Injonction du {J-30} · déposé le {J-11} | Dépôts papier | Validee | [0,1,2,3]
 INJONCTION ETA SARL · SIREN 511 000 307 | Injonction du {J-30} · refusé le {J-30} | Réclamations et refus | Rejetee | [0,1,2,3]
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_CODE_AFFAIRE = 'POP18' AND INSTN_NATURE_AFFAIRE = 'OPIDC18' AND INSTN_CODE_ACTE_PROCE = 'SO8' => 3
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_CODE_AFFAIRE = 'POP18' AND INSTN_NATURE_AFFAIRE = 'OPIDC18' AND INSTN_CODE_ACTE_PROCE = 'SO8' => 3
 controle: SELECT STRING_AGG(c.CHFDM_CODE_CHEF + ':' + c.CHFDM_TEXTE_LIBRE, ' / ') WITHIN GROUP (ORDER BY c.CHFDM_TEXTE_LIBRE) FROM v2.CHEF_DEMANDE AS c JOIN rcs.Relance AS r ON r.IdInstance = c.CHFDM_ID_INSTN WHERE r.IdDiligence = 1800662 => INJ18:31/12/2022 / INJ18:31/12/2023
 controle: SELECT STRING_AGG(CAST(r.NumeroOrdre AS varchar(3)) + ':' + r.TypeRelance, ',') WITHIN GROUP (ORDER BY r.NumeroOrdre) FROM rcs.Relance AS r WHERE r.IdDiligence = 1800662 => 1:S,2:IDCA,3:IDCA
 controle: SELECT (SELECT EtatRelance FROM rcs.Diligence WHERE Id = 1800661) + '|' + (SELECT EtatRelance FROM rcs.Diligence WHERE Id = 1800662) => 4|6

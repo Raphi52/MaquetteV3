@@ -61,21 +61,12 @@ internal static class EtapesMjudV2
 
     internal static async Task<InstanceMjud?> InstanceAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
-        var cols = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using (var c = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.INSTANCE')", cn, tx))
-        await using (var r = await c.ExecuteReaderAsync(ct))
-            while (await r.ReadAsync(ct)) cols.Add(r.GetString(0));
-        string C(string col, string type = "int") => cols.Contains(col) ? $"i.{col}" : $"CAST(NULL AS {type})";
-        await using var cmd = new SqlCommand($"""
-            SELECT i.INSTN_NUM_ROLE, {C("INSTN_TYPE_INSTANCE", "varchar(2)")} AS TypeInstance, {C("INSTN_NUMERO_SOURCE", "varchar(36)")} AS Source,
-                   {C("INSTN_ID_PRCLL")} AS Pc, {C("INSTN_ID_PREVE")} AS Prevention
-            FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @id
-            """, cn, tx);
+        await using var cmd = new SqlCommand("SELECT NumeroRole, TypeInstance, NumeroSource AS Source, IdProcedure AS Pc, IdPrevention AS Prevention FROM pcol.Instance WHERE Id = @id", cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
         await using var l = await cmd.ExecuteReaderAsync(ct);
         if (!await l.ReadAsync(ct)) return null;
         int? Id(string col) => l[col] is DBNull ? null : Convert.ToInt32(l[col], CultureInfo.InvariantCulture);
-        return new InstanceMjud(id, FormeLigne.Texte(l, "INSTN_NUM_ROLE").Trim(), FormeLigne.Texte(l, "TypeInstance").Trim(),
+        return new InstanceMjud(id, FormeLigne.Texte(l, "NumeroRole").Trim(), FormeLigne.Texte(l, "TypeInstance").Trim(),
             l["Source"] is string s && s.Trim().Length > 0 ? s.Trim() : null, Id("Pc"), Id("Prevention"));
     }
 
@@ -698,7 +689,7 @@ internal static class EtapesMjudV2
         var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, t.IdDemande, t.Refus ? "O" : "V", ct);
         if (demande is null) return (null, refusDemande, traces);
         string rep;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(INSTN_NUM_REP_GENERAL, '') FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", i.Id)))
+        await using (var r = await geste.LireAsync("SELECT ISNULL(NumeroRepertoire, '') FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", i.Id)))
             rep = await r.ReadAsync(ct) ? r.GetString(0).Trim() : "";
         var nom = t.Refus
             ? $"{t.Nom} - REJET - Num Dossier : {t.NumeroDossier}{(t.ReferenceDossier.Length > 0 ? $" - Ref dossier : {t.ReferenceDossier}" : "")}"
@@ -711,8 +702,8 @@ internal static class EtapesMjudV2
         // l'affaire de leur IP (4291740, 4510952), leur arrivee AUT datee du traitement (A2114600845, A2208700160). L'arrivee, la ligne du rapport
         // general et le verrou de l'affaire : le socle (CreationV2.EnregistrerDemandeAsync) ; aucune categorie pour MJUD_TRIDIG (RIG_DEV : vide).
         var idAffaire = demande.IdAffaire == 0 ? (int?)null : demande.IdAffaire;
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_ID_AFFRE")
-            && await RelancesRsurv.Scalaire(geste, "SELECT INSTN_ID_AFFRE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", i.Id)) is int affaireInstance)
+        if ((await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct)).Contains("IdAffaire")
+            && await RelancesRsurv.Scalaire(geste, "SELECT IdAffaire AS INSTN_ID_AFFRE FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", i.Id)) is int affaireInstance)
         {
             await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @d", ct,
                 new SqlParameter("@a", affaireInstance), new SqlParameter("@d", demande.Id));
@@ -728,11 +719,11 @@ internal static class EtapesMjudV2
             new SqlParameter("@type", t.Refus ? EcrivainInjonctionsDePayer.TypeRejetGreffe : DBNull.Value),
             new SqlParameter("@motif", (object?)t.Motif ?? DBNull.Value), new SqlParameter("@i", i.Id), new SqlParameter("@f", t.IdFormalite));
         // DematOrigine.GetOriginesDemat_TriDig(...).FirstOrDefault() : la premiere origine TRIDIG (OPE_TRIBUNAL_DIGITAL.cs:127-129).
-        if (!t.Refus && (await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct)).Contains("INSTN_DEMAT_ORIGINE")
+        if (!t.Refus && (await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct)).Contains("OrigineInstance")
             && await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_ORIGINE", ct))
             await geste.EcrireAsync("""
-                UPDATE v2.INSTANCE SET INSTN_DEMAT_ORIGINE = (SELECT TOP (1) o.DEMOR_VALEUR FROM v2.DEMAT_ORIGINE AS o WHERE o.DEMOR_TRIDIG = 1 ORDER BY o.DEMOR_VALEUR)
-                WHERE INSTN_ID_INSTN = @i
+                UPDATE pcol.Instance SET OrigineInstance = (SELECT TOP (1) o.DEMOR_VALEUR FROM v2.DEMAT_ORIGINE AS o WHERE o.DEMOR_TRIDIG = 1 ORDER BY o.DEMOR_VALEUR)
+                WHERE Id = @i
                 """, ct, new SqlParameter("@i", i.Id));
         traces.Add(new("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
             new { Numero = demande.Numero, Processus = CodeTribunalDigital, Etat = t.Refus ? "O" : "V", Instance = i.Role, Nom = nom.Trim() }));

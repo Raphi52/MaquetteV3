@@ -110,7 +110,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         // Les colonnes que la base du banc ne porte pas encore (RIG v2 les a : CODE_EVE_PRO.R_CODEEVEPRO_TYPE_EVE_PRO, INSTANCE.INSTN_NUM_REP_GENERAL,
         // DECISION_JUDICIAIRE.DCJDC_NUM_ORDRE). Dans un lot A PART : SQL Server compile un lot entier avant son ALTER (comme Lot20.cs).
         await Sql("""
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUM_REP_GENERAL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUM_REP_GENERAL varchar(20) NULL;
             IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_NUM_ORDRE') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_NUM_ORDRE smallint NULL;
             IF OBJECT_ID(N'v2.CEP_EDITION') IS NULL
                 CREATE TABLE v2.CEP_EDITION (CEPED_ID_CEPED int NOT NULL PRIMARY KEY, CEPED_CODE_EVE_PRO varchar(40) NOT NULL,
@@ -125,19 +124,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.PARTIE', 'PRT_DESIGNATION') IS NULL ALTER TABLE v2.PARTIE ADD PRT_DESIGNATION varchar(255) NULL;
             -- La demande, ses liens (2J instance, 2P PC, 2V évènement) et les éditions d'un évènement : les colonnes qu'ecrivent CreationV2 / EditionsV2 /
             -- EvenementsProcedureV2 / EditionsEvenement (celles du parcours de clôture, Sondes/Cloture.cs).
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_PRCLL') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_PRCLL int NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_AFFAIRE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_AFFAIRE varchar(10) NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ID_AFFRE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ID_AFFRE int NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NOM_COURANT') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NOM_COURANT varchar(250) NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_ENROLEMENT') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_ENROLEMENT datetime NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_SAISINE_GREFFE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_SAISINE_GREFFE datetime NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NUMERO_SOURCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NUMERO_SOURCE varchar(36) NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ETAT_INSTANCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ETAT_INSTANCE varchar(1) NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_ETAT_INFO') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_ETAT_INFO varchar(1) NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_TYPE_INSTANCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_TYPE_INSTANCE varchar(2) NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NAT_AFF_PART') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NAT_AFF_PART varchar(5) NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_NATURE_AFFAIRE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_NATURE_AFFAIRE varchar(10) NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_DATE_ACTE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_DATE_ACTE datetime NULL;
             IF COL_LENGTH('v2.CEP_EDITION', 'CEPED_AUTRE_PARAMETRE') IS NULL ALTER TABLE v2.CEP_EDITION ADD CEPED_AUTRE_PARAMETRE varchar(100) NULL;
             IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
                 CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
@@ -172,16 +158,11 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.PARTIE', 'PRT_ID_DSRCS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_DSRCS int NULL;
             IF COL_LENGTH('v2.PARTIE', 'PRT_ID_NINSC') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_NINSC int NULL;
             IF COL_LENGTH('v2.PARTIE', 'PRT_ID_RPRTR') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_RPRTR int NULL;
-            IF COL_LENGTH('v2.INSTANCE', 'INSTN_CODE_ACTE_PROCE') IS NULL ALTER TABLE v2.INSTANCE ADD INSTN_CODE_ACTE_PROCE varchar(10) NULL;
             -- La requête numérisée (OPE_RESULTATS.cs:676-716) : le code affaire (ses évènements de création), l'acte et son lien d'entité PC,
             -- la pièce VIDIGED de l'évènement (VGIDX_ID_EVNPR) et sa ligne GED. Les colonnes que la base du banc n'a pas encore sont ajoutées.
             -- Le filtre « non jugée et terminée » (RIG v2 JugéeEtTerminée, Instance.cs:1662) lit le type de décision (expertise ou non) et l'avant dire droit.
-            IF OBJECT_ID(N'v2.TYPE_DECISION') IS NULL CREATE TABLE v2.TYPE_DECISION (R_TYPEDECISI_VALEUR varchar(10) NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.TYPE_DECISION', 'R_TYPEDECISI_ADD_EXPERTISE') IS NULL ALTER TABLE v2.TYPE_DECISION ADD R_TYPEDECISI_ADD_EXPERTISE bit NULL;
             IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_TYPE_DECISION') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_TYPE_DECISION varchar(10) NULL;
             IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_AVANT_DIRE_DROIT') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_AVANT_DIRE_DROIT varchar(1) NULL;
-            IF OBJECT_ID(N'v2.CODE_AFFAIRE') IS NULL CREATE TABLE v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR varchar(10) NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_CODE_EVE_PRO_CREA') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_CODE_EVE_PRO_CREA varchar(500) NULL;
             IF OBJECT_ID(N'v2.VIDIGED_INDEX') IS NULL CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int NOT NULL PRIMARY KEY);
             IF COL_LENGTH('v2.VIDIGED_INDEX', 'VGIDX_ID_EVNPR') IS NULL ALTER TABLE v2.VIDIGED_INDEX ADD VGIDX_ID_EVNPR int NULL;
             IF COL_LENGTH('v2.VIDIGED_INDEX', 'VGIDX_LIBELLE') IS NULL ALTER TABLE v2.VIDIGED_INDEX ADD VGIDX_LIBELLE varchar(250) NULL;
@@ -236,8 +217,8 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO)
                 VALUES ('CLOTREQ', N'requête de la clôture (pièce numérisée)', 'I');
             -- Le code affaire de la clôture sur requête crée l'évènement CLOTREQ : la pièce numérisée de la requête y est rattachée.
-            IF NOT EXISTS (SELECT 1 FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = 'FCLOT25')
-                INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_CODE_EVE_PRO_CREA) VALUES ('FCLOT25', 'CLOTREQ');
+            IF NOT EXISTS (SELECT 1 FROM jeu.TypeAffaireV2 WHERE R_CODEAFFAIR_VALEUR = 'FCLOT25')
+                INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_CODE_EVE_PRO_CREA) VALUES ('FCLOT25', 'CLOTREQ');
             -- L'acte DEB a son demandeur au PC, lien existant : sa requête est celle du débiteur, qui n'est pas éditée (OPE_RESULTATS.cs:676-681).
             IF NOT EXISTS (SELECT 1 FROM jeu.TypeActeProcedureV2 WHERE R_CODEACTEPR_VALEUR = 'DEB')
                 INSERT INTO jeu.TypeActeProcedureV2 (R_CODEACTEPR_VALEUR, R_CODEACTEPR_ENTITEPC_DEMANDEUR) VALUES ('DEB', 'PC');
@@ -260,7 +241,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             INSERT INTO jeu.Affaire (Id, CreeLe) VALUES
                 (3500201, @aujourdhui), (3500202, @aujourdhui), (3500203, @aujourdhui), (3500204, @aujourdhui), (3500205, @aujourdhui),
                 (3500206, @aujourdhui), (3500207, @aujourdhui);
-            INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NUM_REP_GENERAL, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE,
+            INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NUM_REP_GENERAL, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE,
                 INSTN_ID_PRCLL, INSTN_DATE_ENROLEMENT, INSTN_DATE_SAISINE_GREFFE) VALUES
                 (3500201, 3500201, '2026J35001', '2026J35001', 'REQUETE UN', 'FCLOT25', 3500101, @enrolement, @enrolement),
                 (3500202, 3500202, '2026J35002', '2026J35002', 'AVANT LIVRAISON', 'FCLOT25', 3500101, @avantLivraison, @avantLivraison),
@@ -268,7 +249,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                 (3500204, 3500204, '2026J35004', '2026J35004', 'AUTRE CODE', 'AUTRE25', 3500101, @enrolement, @enrolement),
                 (3500205, 3500205, '2026J35005', '2026J35005', 'JUGEE', 'FCLOT25', 3500101, @enrolement, @enrolement);
             -- Le DÉBITEUR (3500206, acte DEB : sa requête n'est pas éditée) et la PIÈCE SANS GUID (3500207, le geste la refuse) : listables, comme 3500201.
-            INSERT INTO v2.INSTANCE (INSTN_ID_INSTN, INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NUM_REP_GENERAL, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE,
+            INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NUM_REP_GENERAL, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE,
                 INSTN_CODE_ACTE_PROCE, INSTN_ID_PRCLL, INSTN_DATE_ENROLEMENT, INSTN_DATE_SAISINE_GREFFE) VALUES
                 (3500206, 3500206, '2026J35006', '2026J35006', 'DEBITEUR DE SA REQUETE', 'FCLOT25', 'DEB', 3500101, @enrolement, @enrolement),
                 (3500207, 3500207, '2026J35007', '2026J35007', 'PIECE SANS GUID', 'FCLOT25', NULL, 3500101, @enrolement, @enrolement);
@@ -285,10 +266,10 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE)
                 VALUES (3500301, 3500203, 3500101, 'CLOTCONV3', @enrolement, 1, 0);
             -- Deux types propres au lot : un jugement de fond (J25) et une expertise (X25, R_TYPEDECISI_ADD_EXPERTISE = 1, colonne ajoutée ci-dessus).
-            INSERT INTO v2.TYPE_DECISION (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_ADD_EXPERTISE)
+            INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_ADD_EXPERTISE)
             SELECT v.Code, v.Libelle, v.Expertise FROM (VALUES ('J25', N'Jugement du banc lot 25', 0), ('X25', N'Expertise du banc lot 25', 1))
                 AS v (Code, Libelle, Expertise)
-            WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_DECISION AS t WHERE t.R_TYPEDECISI_VALEUR = v.Code);
+            WHERE NOT EXISTS (SELECT 1 FROM jeu.TypeDecisionV2 AS t WHERE t.R_TYPEDECISI_VALEUR = v.Code);
             -- La décision « jugée et terminée » : DEUX décisions de fond (3500205 est exclue). Le DÉBITEUR (3500206) n'en a qu'une de fond et une
             -- EXPERTISE (type X) : l'expertise ne compte pas, il reste à convoquer (RIG v2 : une seule décision ne sort pas l'instance de la liste).
             INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION)
@@ -583,7 +564,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
 
     /// <summary>Les écritures d'une requête : instances, parties, demandes CLOT, évènements, factures (comptées avant et après un refus).</summary>
     private async Task<string> EcritsRequete() => await Lire(
-        "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.INSTANCE)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.PARTIE)) + '|' + "
+        "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.InstanceV2)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.PARTIE)) + '|' + "
         + "CONVERT(varchar(10), (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CLOT')) + '|' + "
         + "CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.EvenementV2)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.FACTURE))");
 
@@ -609,13 +590,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
     private async Task EnrolementSurRequeteAsync()
     {
         await Sql("""
-            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_TYPE_NUM_ROLE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_TYPE_NUM_ROLE varchar(10) NULL;
-            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_TYPE_INSTANCE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_TYPE_INSTANCE varchar(2) NULL;
-            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NATURE_AFF') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NATURE_AFF varchar(10) NULL;
-            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_CODE_ACTE_PRO') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_CODE_ACTE_PRO varchar(10) NULL;
-            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NUM_REPERTOIRE') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NUM_REPERTOIRE bit NULL;
-            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_NAT_AFF_PART') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_NAT_AFF_PART varchar(5) NULL;
-            IF OBJECT_ID(N'v2.NATURE_AFFAIRE') IS NULL CREATE TABLE v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR varchar(10) NOT NULL PRIMARY KEY);
             IF OBJECT_ID(N'v2.CEP_ARTICLE') IS NULL
                 CREATE TABLE v2.CEP_ARTICLE (CEPAR_ID_CEPAR int NOT NULL PRIMARY KEY, CEPAR_CODE_EVE_PRO varchar(10) NOT NULL, CEPAR_TYPE_EP varchar(1) NOT NULL,
                     CEPAR_CODE_ARTICLE varchar(20) NOT NULL, CEPAR_NOMBRE varchar(20) NULL, CEPAR_CONDITION varchar(255) NULL, CEPAR_NUM_ORDRE smallint NULL);
@@ -627,13 +601,10 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.PARTIE', 'PRT_NUMERO_SOURCE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NUMERO_SOURCE varchar(36) NULL;
             -- Les colonnes des parties possibles d'une PC (GetPartiesPossiblesFromPC), celles de RIG_DEV (copie de dev lue le 09/12/2026).
             -- Les décisions d'une instance (Instance.JugéeEtTerminée : l'instance de clôture « en cours »), aux colonnes de RIG_DEV.
-            IF OBJECT_ID(N'v2.TYPE_DECISION') IS NULL CREATE TABLE v2.TYPE_DECISION (R_TYPEDECISI_VALEUR varchar(10) NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.TYPE_DECISION', 'R_TYPEDECISI_ADD_EXPERTISE') IS NULL ALTER TABLE v2.TYPE_DECISION ADD R_TYPEDECISI_ADD_EXPERTISE bit NULL;
             IF OBJECT_ID(N'v2.DECISION_JUDICIAIRE') IS NULL CREATE TABLE v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC int NOT NULL PRIMARY KEY);
             IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_ID_INSTN') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_ID_INSTN int NULL;
             IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_TYPE_DECISION') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_TYPE_DECISION varchar(10) NULL;
             IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_AVANT_DIRE_DROIT') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_AVANT_DIRE_DROIT varchar(1) NULL;
-            IF COL_LENGTH('v2.CODE_AFFAIRE', 'R_CODEAFFAIR_LIBELLE_ECRAN') IS NULL ALTER TABLE v2.CODE_AFFAIRE ADD R_CODEAFFAIR_LIBELLE_ECRAN varchar(100) NULL;
             IF OBJECT_ID(N'jeu.IntervenantProcedureV2') IS NOT NULL AND COL_LENGTH('jeu.IntervenantProcedureV2', 'INTRP_DATE_FIN') IS NULL ALTER TABLE jeu.IntervenantProcedureV2 ADD INTRP_DATE_FIN datetime NULL;
             IF OBJECT_ID(N'jeu.IntervenantProcedureV2') IS NOT NULL AND COL_LENGTH('jeu.IntervenantProcedureV2', 'INTRP_COMPLEMENT_NOM') IS NULL ALTER TABLE jeu.IntervenantProcedureV2 ADD INTRP_COMPLEMENT_NOM varchar(100) NULL;
             IF OBJECT_ID(N'jeu.IntervenantProcedureV2') IS NOT NULL AND COL_LENGTH('jeu.IntervenantProcedureV2', 'INTRP_ID_ADRBS') IS NULL ALTER TABLE jeu.IntervenantProcedureV2 ADD INTRP_ID_ADRBS int NULL;
@@ -649,13 +620,13 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             -- Le banc du lot 20 a posé CLOT_CODE_AFFAIRE (FCLOT20) : la section le change, puis le remet à sa fin (8g).
             UPDATE soc.Reglage SET Valeur = 'FCLOT36', AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = 'CLOT_CODE_AFFAIRE';
             IF @@ROWCOUNT = 0 INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('CLOT_CODE_AFFAIRE', 'CLOT : code affaire de la clôture sur requête', 'FCLOT36');
-            INSERT INTO v2.CODE_AFFAIRE (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_CODE_EVE_PRO_CREA, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE,
+            INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_CODE_EVE_PRO_CREA, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE,
                 R_CODEAFFAIR_NUM_REPERTOIRE, R_CODEAFFAIR_NAT_AFF_PART) VALUES ('FCLOT36', 'CLOTREQ', 'JRQ36', '08', 1, '0A');
             UPDATE jeu.TypeEvenementV2 SET R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES = 1, R_CODEEVEPRO_NATURE_DOC_GED = 'REQUETE', R_CODEEVEPRO_TYPE_DEPOSANT_GED = 'MANDATAIRE'
                 WHERE R_CODEEVEPRO_VALEUR = 'CLOTREQ';
             INSERT INTO jeu.TypeActeProcedureV2 (R_CODEACTEPR_VALEUR, R_CODEACTEPR_ENTITEPC_DEMANDEUR) VALUES ('QA6', 'ADJ36');
             INSERT INTO jeu.RoleProcedureV2 (LCAPE_CODE, LCAPE_LST_ENTITE_PC, LCAPE_TYPE_DEPOSANT_GED_CODE) VALUES ('ADJ36', NULL, 'ADMINISTRATEUR');
-            INSERT INTO v2.NATURE_AFFAIRE (R_NATUREAFFA_VALEUR) VALUES ('EXAMCLO36');
+            INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR) VALUES ('EXAMCLO36');
             INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_ID_RPRTR, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_CODE_CLOTURE,
                 PRCLL_FORFAIT_FACTURE, PRCLL_DATE_OUVERTURE, PRCLL_ID_CLIEN) VALUES
                 (3600101, 2700001, 2700001, 'P3600101', 'REQUETE BANC', 0, NULL, 1, '2020-01-15', NULL),
@@ -694,7 +665,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             SELECT INSTN_CODE_AFFAIRE + '|' + INSTN_NATURE_AFFAIRE + '|' + INSTN_NAT_AFF_PART + '|' + INSTN_CODE_ACTE_PROCE + '|' + INSTN_TYPE_INSTANCE + '|' +
                    CONVERT(varchar(10), INSTN_DATE_SAISINE_GREFFE, 23) + '|' + CONVERT(varchar(10), INSTN_DATE_ACTE, 23) + '|' + CONVERT(varchar(10), INSTN_DATE_ENROLEMENT, 23) + '|' +
                    CASE WHEN INSTN_NUM_ROLE LIKE 'RQ36%' AND INSTN_NUM_REP_GENERAL IS NOT NULL THEN 'numerotee' ELSE 'NON' END + '|' + CONVERT(varchar(10), INSTN_ID_PRCLL)
-            FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = @i
             """, ("@i", instB));
         string J(int jours) => Jour.AddDays(jours).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         Exiger(instance == $"FCLOT36|EXAMCLO36|0A|QA6|08|{J(-5)}|{J(-6)}|{J(0)}|numerotee|3600101",
@@ -711,9 +682,9 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         var demande = await Lire("""
             SELECT d.Etat + '|' + CASE WHEN d.Nom = i.INSTN_NOM_COURANT THEN 'nom' ELSE 'NON' END + '|' + d.NumeroIndicatif + '|' +
                    (SELECT STRING_AGG(Nature + '=' + Valeur, ',') WITHIN GROUP (ORDER BY Nature) FROM jeu.DemandeObjet WHERE IdDemande = d.Id)
-            FROM v2.INSTANCE AS i JOIN rcs.DemandeLiee AS d ON d.IdAffaire = i.INSTN_ID_AFFRE AND d.CodeFonction = 'CLOT' WHERE i.INSTN_ID_INSTN = @i
+            FROM jeu.InstanceV2 AS i JOIN rcs.DemandeLiee AS d ON d.IdAffaire = i.INSTN_ID_AFFRE AND d.CodeFonction = 'CLOT' WHERE i.INSTN_ID_INSTN = @i
             """, ("@i", instB));
-        var role = await Lire("SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", instB));
+        var role = await Lire("SELECT INSTN_NUM_ROLE FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = @i", ("@i", instB));
         Exiger(demande == $"V|nom|{role}|Instance={instB},Procedure=3600101",
             $"Requête QA6 : la demande CLOT validée, au nom de l'instance, indicatif le rôle, liée à l'instance et à la PC ({demande})");
         var creation = await Lire("""
@@ -768,11 +739,11 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         var rouge = lot.Lignes.FirstOrDefault(l => l.IdPc == 3600106)?.Resultat;
         var parNumero = lot.Lignes.FirstOrDefault(l => l.IdPc == -1)?.Resultat;
         var inconnue = lot.Lignes.FirstOrDefault(l => l.IdPc == -2)?.Resultat;
-        var instancesLot = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL IN (3600105, 3600106)");
+        var instancesLot = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM jeu.InstanceV2 WHERE INSTN_ID_PRCLL IN (3600105, 3600106)");
         Exiger(bonne is { Fait: true } && rouge is { Fait: false } && rouge.Erreurs.Any(e => e.Champ == "Requête › Acte de saisine") && instancesLot == "1",
             $"Par lot (pont, 2 PC) : la bonne enrôlée, la fautive rouge sur « Acte de saisine », une seule instance écrite " +
             $"(bonne « {bonne?.Message} », fautive [{string.Join(", ", rouge?.Erreurs.Select(e => e.Champ) ?? [])}], instances {instancesLot}, écrits {avantLot})");
-        var instanceParNumero = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.INSTANCE WHERE INSTN_ID_PRCLL = 3600107");
+        var instanceParNumero = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM jeu.InstanceV2 WHERE INSTN_ID_PRCLL = 3600107");
         Exiger(parNumero is { Fait: true } && instanceParNumero == "1" && inconnue is { Fait: false }
                && inconnue.Erreurs.Any(e => e.Champ == "Requête › Procédure collective" && e.Message.Contains("PINCONNUE36", StringComparison.Ordinal)),
             $"Par lot, PC par leur numéro : P3600107 enrôlée ({instanceParNumero} instance, « {parNumero?.Message} »), PINCONNUE36 rouge sur « Procédure " +
@@ -805,7 +776,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             var doc = await DocumentDe(numRecap);
             var page = doc.Descendants("item").FirstOrDefault(i => (string?)i.Attribute("key") == "EntetePage")?.Attribute("value")?.Value;
             var lignes = doc.Descendants("sMemoryTraitementsMASSEClotPC").Select(l => $"{(string?)l.Attribute("NumPC")}:{(string?)l.Attribute("NumInstance")}:{(string?)l.Attribute("Defendeurs")}").ToList();
-            var roleC = await Lire("SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ("@i", instC));
+            var roleC = await Lire("SELECT INSTN_NUM_ROLE FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = @i", ("@i", instC));
             Exiger(page == "Résumé des 2  enrôlements sur Saisine d'Office réalisés." && lignes.Count == 2
                    && lignes[0] == $"P3600101:{role}:- REQUETE BANC" && lignes[1] == $"P3600102:{roleC}:",
                 $"Récapitulatif : la page de RIG v2 et une ligne par enrôlement, son rôle et ses défendeurs (« {page} » ; {string.Join(" ; ", lignes)})");

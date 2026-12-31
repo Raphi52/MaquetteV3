@@ -165,10 +165,10 @@ internal static class ListePreparatoireXmlV2
         if (idInstance is { } i)
         {
             await using (var r = await geste.LireAsync("""
-                SELECT i.INSTN_NUM_ROLE, a.DateAudience, a.Heure FROM v2.INSTANCE AS i
+                SELECT i.NumeroRole AS INSTN_NUM_ROLE, a.DateAudience, a.Heure FROM pcol.Instance AS i
                 OUTER APPLY (SELECT TOP (1) au.DateAudience, au.Heure FROM pcol.AppelAffaire AS ap JOIN pcol.Audience AS au ON au.Id = ap.IdAudience
-                             WHERE ap.IdInstance = i.INSTN_ID_INSTN ORDER BY ap.NumeroOrdre, ap.Id) AS a
-                WHERE i.INSTN_ID_INSTN = @i
+                             WHERE ap.IdInstance = i.Id ORDER BY ap.NumeroOrdre, ap.Id) AS a
+                WHERE i.Id = @i
                 """, ct, new SqlParameter("@i", i)))
                 if (await r.ReadAsync(ct))
                 {

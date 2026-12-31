@@ -293,7 +293,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                         UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '1', DCJDC_ETAT_DIFFUSION = '1', DCJDC_ETAT_STABILITE = '1'
                         WHERE DCJDC_ID_DCJDC = @id
                         """, ct, new SqlParameter("@id", d.Id));
-                    await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 0, INSTN_DATE_MAJ_INFOG = @m WHERE INSTN_ID_INSTN = @i", ct,
+                    await geste.EcrireAsync("UPDATE pcol.Instance SET EstEnvoyeeExperian = 0, ModifieeLe = @m WHERE Id = @i", ct,
                         new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
                     reprises.Add(d.Role);
                     traces.Add(new TraceGeste("affaire", $"la rédaction de la décision du rôle {d.Role}", Id(d), "a modifie",
@@ -353,7 +353,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                     DCJDC_ETAT_REDACTION = '3', DCJDC_ETAT_DIFFUSION = '1', DCJDC_ETAT_STABILITE = '2'
                 WHERE DCJDC_ID_DCJDC = @id
                 """, ct, new SqlParameter("@date", date), new SqlParameter("@minute", numero.Numero), new SqlParameter("@id", d.Id));
-            await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_TOP_EXPERIAN = 0, INSTN_DATE_MAJ_INFOG = @m WHERE INSTN_ID_INSTN = @i", ct,
+            await geste.EcrireAsync("UPDATE pcol.Instance SET EstEnvoyeeExperian = 0, ModifieeLe = @m WHERE Id = @i", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
             minutes.Add(numero.Numero);
 
@@ -468,17 +468,17 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
     {
         if (!int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) return null;
         // Le modele par defaut du type, s'il est actif (OPE_LISTE_DJ_REDA_MASSE.cs:438-445) ; une base sans ces colonnes (un banc) n'en a pas.
-        var modeleType = (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_DECISION", ct)).Contains("R_TYPEDECISI_CODE_MODELE_DOC")
+        var modeleType = (await EditionsV2.ColonnesAsync(geste, "pcol.TypeDecision", ct)).Contains("ModeleDocument")
                          && (await EditionsV2.ColonnesAsync(geste, "v2.MODELE_DOCUMENT", ct)).Contains("MDDCM_ACTIF")
-            ? "(SELECT m.MDDCM_CODE_MODELE_DOCUMENT FROM v2.MODELE_DOCUMENT AS m WHERE m.MDDCM_CODE_MODELE_DOCUMENT = td.R_TYPEDECISI_CODE_MODELE_DOC AND m.MDDCM_ACTIF = 1)"
+            ? "(SELECT m.MDDCM_CODE_MODELE_DOCUMENT FROM v2.MODELE_DOCUMENT AS m WHERE m.MDDCM_CODE_MODELE_DOCUMENT = td.ModeleDocument AND m.MDDCM_ACTIF = 1)"
             : "NULL";
         await using var r = await geste.LireAsync($"""
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE, d.DCJDC_ETAT_REDACTION,
-                   d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, td.R_TYPEDECISI_NUM_REPERTOIRE, td.R_TYPEDECISI_CODE_EVE_PRO, doc.DCMDS_CODE_MODELE_DOCUMENT,
+            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.IdAffaire AS INSTN_ID_AFFRE, d.DCJDC_ETAT_REDACTION,
+                   d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, td.SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE, td.TypeEvenement AS R_TYPEDECISI_CODE_EVE_PRO, doc.DCMDS_CODE_MODELE_DOCUMENT,
                    d.DCJDC_ID_APPAF_DELIBERER, d.DCJDC_ID_APPAF_PRONONCER, apr.DateAudience AS Prononce, {modeleType} AS ModeleType
             FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-            LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
             LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
             LEFT JOIN pcol.Audience AS apr ON apr.Id = app.IdAudience
             OUTER APPLY (SELECT TOP (1) x.DCMDS_CODE_MODELE_DOCUMENT FROM v2.DOCUMENT_DOSSIER AS x

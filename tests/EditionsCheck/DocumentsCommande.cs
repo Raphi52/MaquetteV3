@@ -144,7 +144,7 @@ internal static partial class Programme
         foreach (var schema in new[] { "v2", "ref", "rcs" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
         foreach (var table in new[] { "ref.Civilite", "ref.TypeVoie", "ref.Pays", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "v2.PARAM_EDITIONS" }) await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
         var instances = $"SELECT INSTN_ID_INSTN FROM dbo.INSTANCE WHERE INSTN_NUM_ROLE IN ({string.Join(", ", tirees.SelectMany(t => t.Roles).Select(r => $"'{r}'"))})";
-        await RecopierAsync(v2, $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances})", cn, "v2.INSTANCE");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances})", cn, "pcol.Instance");
         await RecopierAsync(v2, $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN IN ({instances})", cn, "v2.PARTIE");
         await RecopierAsync(v2, $"SELECT * FROM dbo.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA IN (SELECT INSTN_ID_CRTRA FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances}))", cn, "v2.CREANCE_TRANSITOIRE");
         await RecopierAsync(v2, AdressesV2($"SELECT PRT_ID_ADRBS FROM dbo.PARTIE WHERE PRT_ID_INSTN IN ({instances})"), cn, "rcs.Adresse");
@@ -156,7 +156,7 @@ internal static partial class Programme
             var creation = (DateTime)(await ScalaireAsync(v2, $"SELECT DMNED_DATE_CREATION FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {id}"))!;
             await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{GreffeDeLEpoque(creation)}'");
             var ids = new List<int>();
-            foreach (var role in roles) ids.Add((int)(await ScalaireAsync(cn, $"SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = '{role}' AND INSTN_ID_CRTRA IS NOT NULL ORDER BY INSTN_ID_INSTN DESC"))!);
+            foreach (var role in roles) ids.Add((int)(await ScalaireAsync(cn, $"SELECT TOP (1) Id FROM pcol.Instance WHERE NumeroRole = '{role}' AND IdCreanceTransitoire IS NOT NULL ORDER BY Id DESC"))!);
             var xmlV3 = await ListeCreancesContestees.FluxAsync(cn, null, ids, CancellationToken.None);
             var ecarts = new List<string>();
             var (attendu, lu) = (Lignes(xmlV2), Lignes(xmlV3));

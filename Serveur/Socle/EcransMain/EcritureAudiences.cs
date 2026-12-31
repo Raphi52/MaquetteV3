@@ -134,7 +134,7 @@ public static partial class EcritureAudiences
         var classements = Valeur(geste, RoutesCreationAudience.ChampClassements)
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal).ToArray();
         foreach (var c in classements)
-            if (await CompterAsync(geste, "SELECT COUNT(*) FROM v2.TYPE_CLASSEMENT WHERE R_TYPECLASSE_VALEUR = @c AND R_TYPECLASSE_UTILISABLE_SAISIE = 1",
+            if (await CompterAsync(geste, "SELECT COUNT(*) FROM pcol.TypeClassement WHERE Code = @c AND EstActif = 1",
                     ct, new SqlParameter("@c", c)) == 0)
                 return IssueGeste.Refuser($"{ClassementIntrouvable} ({c})");
         var admis = classements.Length == 0 ? null : string.Join(";", classements);
@@ -228,8 +228,8 @@ public static partial class EcritureAudiences
     /// </summary>
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, AudienceExistee a, CancellationToken ct)
     {
-        var compositions = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.COMPOSITION')", ct) is null or DBNull ? 0
-            : await CompterAsync(geste, "SELECT COUNT(*) FROM v2.COMPOSITION WHERE CMPST_ID_ADNC = @id", ct, new SqlParameter("@id", a.Id));
+        var compositions = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'pcol.Composition')", ct) is null or DBNull ? 0
+            : await CompterAsync(geste, "SELECT COUNT(*) FROM pcol.Composition WHERE IdAudience = @id", ct, new SqlParameter("@id", a.Id));
         if (a.Appels > 0 || compositions > 0)
             return IssueGeste.Refuser("Il est impossible de supprimer une audience rattachée à un ou plusieurs appels d'affaire ou compositions.");
         await geste.RangerSupprimeeAsync("pcol.Audience", a.Id, ct);

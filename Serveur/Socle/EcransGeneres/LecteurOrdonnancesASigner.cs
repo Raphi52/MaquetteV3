@@ -114,33 +114,33 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
         SELECT TOP (@plafond) o.*, v.NumeroDemande AS Verrou, COUNT(*) OVER () AS Total
         FROM (
             SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_TYPE_DECISION,
-                   td.R_TYPEDECISI_LIBELLE_ECRAN, td.R_TYPEDECISI_NUM_REPERTOIRE,
-                   i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_SAISINE_GREFFE, i.INSTN_CODE_AFFAIRE, CONVERT(bit, ISNULL(/*ipe*/, 0)) AS IpEuropeenne,
+                   td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, td.SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE,
+                   i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.TypeAffaire AS INSTN_CODE_AFFAIRE, CONVERT(bit, ISNULL(/*ipe*/, 0)) AS IpEuropeenne,
                    CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.VIDIGED_INDEX AS gx WHERE gx.VGIDX_ID_DCJDC = d.DCJDC_ID_DCJDC) THEN 1 ELSE 0 END) AS Numerisee,
                    CASE
-                     WHEN i.INSTN_TYPE_INSTANCE = 'RP' AND i.INSTN_ID_PRCLL IS NULL AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dIdca
-                          AND i.INSTN_CODE_AFFAIRE = @cDca AND (@cRbe IS NULL OR i.INSTN_CODE_AFFAIRE <> @cRbe) THEN 7
-                     WHEN i.INSTN_TYPE_INSTANCE = 'RP' AND i.INSTN_ID_PRCLL IS NULL AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dIdbe
-                          AND i.INSTN_CODE_AFFAIRE = @cRbe AND (@cDca IS NULL OR i.INSTN_CODE_AFFAIRE <> @cDca) THEN 8
-                     WHEN i.INSTN_TYPE_INSTANCE = 'RP' AND i.INSTN_ID_PRCLL IS NOT NULL AND i.INSTN_DATE_ENROLEMENT >= @dOp
-                          AND i.INSTN_CODE_AFFAIRE = @cChj AND (@cDca IS NULL OR i.INSTN_CODE_AFFAIRE <> @cDca)
-                          AND (@cRbe IS NULL OR i.INSTN_CODE_AFFAIRE <> @cRbe) THEN 2
-                     WHEN i.INSTN_ID_PRCLL IS NULL AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dIdbe
-                          AND CHARINDEX(',' + i.INSTN_CODE_AFFAIRE + ',', @cJugeCommis) > 0 THEN 9
-                     WHEN i.INSTN_TYPE_INSTANCE = 'RP' AND i.INSTN_ID_PRCLL IS NOT NULL AND i.INSTN_DATE_ENROLEMENT >= @dOp
-                          AND (@cDca IS NULL OR i.INSTN_CODE_AFFAIRE <> @cDca) AND (@cRbe IS NULL OR i.INSTN_CODE_AFFAIRE <> @cRbe)
-                          AND (@cChj IS NULL OR i.INSTN_CODE_AFFAIRE <> @cChj) THEN 1
-                     WHEN i.INSTN_TYPE_INSTANCE = 'RP' AND i.INSTN_ID_PRCLL IS NULL AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dOp
-                          AND (@cDca IS NULL OR i.INSTN_CODE_AFFAIRE <> @cDca) AND (@cRbe IS NULL OR i.INSTN_CODE_AFFAIRE <> @cRbe) THEN 0
-                     WHEN i.INSTN_ID_PREVE IS NOT NULL AND i.INSTN_DATE_ENROLEMENT >= @dPrv THEN 3
-                     WHEN i.INSTN_TYPE_INSTANCE = 'IP' AND i.INSTN_ID_PRCLL IS NULL AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dIp THEN 4
-                     WHEN i.INSTN_TYPE_INSTANCE = 'JC' AND i.INSTN_ID_PREVE IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dJc THEN 5
-                     WHEN i.INSTN_TYPE_INSTANCE = 'RC' AND i.INSTN_ID_PRCLL IS NULL AND i.INSTN_DATE_ENROLEMENT >= @dIp
-                          AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS rr WHERE rr.IdInstance = i.INSTN_ID_INSTN) THEN 6
+                     WHEN i.TypeInstance = 'RP' AND i.IdProcedure IS NULL AND i.IdPrevention IS NULL AND i.DateEnrolement >= @dIdca
+                          AND i.TypeAffaire = @cDca AND (@cRbe IS NULL OR i.TypeAffaire <> @cRbe) THEN 7
+                     WHEN i.TypeInstance = 'RP' AND i.IdProcedure IS NULL AND i.IdPrevention IS NULL AND i.DateEnrolement >= @dIdbe
+                          AND i.TypeAffaire = @cRbe AND (@cDca IS NULL OR i.TypeAffaire <> @cDca) THEN 8
+                     WHEN i.TypeInstance = 'RP' AND i.IdProcedure IS NOT NULL AND i.DateEnrolement >= @dOp
+                          AND i.TypeAffaire = @cChj AND (@cDca IS NULL OR i.TypeAffaire <> @cDca)
+                          AND (@cRbe IS NULL OR i.TypeAffaire <> @cRbe) THEN 2
+                     WHEN i.IdProcedure IS NULL AND i.IdPrevention IS NULL AND i.DateEnrolement >= @dIdbe
+                          AND CHARINDEX(',' + i.TypeAffaire + ',', @cJugeCommis) > 0 THEN 9
+                     WHEN i.TypeInstance = 'RP' AND i.IdProcedure IS NOT NULL AND i.DateEnrolement >= @dOp
+                          AND (@cDca IS NULL OR i.TypeAffaire <> @cDca) AND (@cRbe IS NULL OR i.TypeAffaire <> @cRbe)
+                          AND (@cChj IS NULL OR i.TypeAffaire <> @cChj) THEN 1
+                     WHEN i.TypeInstance = 'RP' AND i.IdProcedure IS NULL AND i.IdPrevention IS NULL AND i.DateEnrolement >= @dOp
+                          AND (@cDca IS NULL OR i.TypeAffaire <> @cDca) AND (@cRbe IS NULL OR i.TypeAffaire <> @cRbe) THEN 0
+                     WHEN i.IdPrevention IS NOT NULL AND i.DateEnrolement >= @dPrv THEN 3
+                     WHEN i.TypeInstance = 'IP' AND i.IdProcedure IS NULL AND i.IdPrevention IS NULL AND i.DateEnrolement >= @dIp THEN 4
+                     WHEN i.TypeInstance = 'JC' AND i.IdPrevention IS NULL AND i.DateEnrolement >= @dJc THEN 5
+                     WHEN i.TypeInstance = 'RC' AND i.IdProcedure IS NULL AND i.DateEnrolement >= @dIp
+                          AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS rr WHERE rr.IdInstance = i.Id) THEN 6
                    END AS Rang
             FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-            LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
             WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain) OR d.DCJDC_ID_DCJDC IN (SELECT ID FROM signees)) /*id*/
         ) AS o
         OUTER APPLY (SELECT TOP (1) dm.NumeroDemande FROM rcs.Demande AS dm
@@ -288,13 +288,13 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
             p.SqlDbType = p.ParameterName.StartsWith("@d", StringComparison.Ordinal) ? System.Data.SqlDbType.DateTime : System.Data.SqlDbType.VarChar;
         bool europeenne;
         // Une base sans la colonne (un banc) n'a pas d'IP europeenne.
-        await using (var colonne = await lire("SELECT COL_LENGTH('v2.INSTANCE', 'INSTN_IP_EUROPEENNE')", []))
+        await using (var colonne = await lire("SELECT COL_LENGTH('pcol.Instance', 'EstInjonctionEuropeenne')", []))
             europeenne = await colonne.ReadAsync(ct) && !colonne.IsDBNull(0);
-        var sql = Liste.Replace("/*ipe*/", europeenne ? "i.INSTN_IP_EUROPEENNE" : "NULL", StringComparison.Ordinal);
+        var sql = Liste.Replace("/*ipe*/", europeenne ? "i.EstInjonctionEuropeenne" : "NULL", StringComparison.Ordinal);
         if (signees)
         {
             sql = sql.Replace("WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain) OR d.DCJDC_ID_DCJDC IN (SELECT ID FROM signees)) /*id*/",
-                              "WHERE d.DCJDC_DATE IS NOT NULL" + (role is null ? "" : " AND i.INSTN_NUM_ROLE = @role") + " /*id*/", StringComparison.Ordinal);
+                              "WHERE d.DCJDC_DATE IS NOT NULL" + (role is null ? "" : " AND i.NumeroRole = @role") + " /*id*/", StringComparison.Ordinal);
             if (role is not null) parametres.Add(new SqlParameter("@role", role));
         }
         if (id is { } un)

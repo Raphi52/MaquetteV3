@@ -184,7 +184,7 @@ internal static partial class BancJudiciaire
         }
         Dictionary<string, object?> Inventee(string type, string numero, string? affaire) => new(StringComparer.OrdinalIgnoreCase)
         { ["DTDCREFO_TYPE_FORMALITE"] = type, ["DTDCREFO_CODE_EMETTEUR"] = "TRIBUNAL_DIGITAL", ["DTDCREFO_NUM_CREFO"] = numero, ["DTDCREFO_NUM_AFFAIRE"] = affaire, ["DMND_CODE_PROSS"] = "", ["ENCMT_MONTANT"] = null };
-        var role = (string)(await Lire(b.Greffe, "SELECT TOP (1) INSTN_NUM_ROLE r FROM v2.INSTANCE WHERE INSTN_NUM_ROLE LIKE '2024J%' ORDER BY INSTN_ID_INSTN"))[0]["r"]!;
+        var role = (string)(await Lire(b.Greffe, "SELECT TOP (1) INSTN_NUM_ROLE r FROM jeu.InstanceV2 WHERE INSTN_NUM_ROLE LIKE '2024J%' ORDER BY INSTN_ID_INSTN"))[0]["r"]!;
         var connue = await Deposer(300, (Inventee("TD_TRANS_DOCUMENT", "900001", role), "BANCA", null));
         var etatConnue = (string)(await Lire(b.Greffe, "SELECT DTDCREFO_ETAT_DEMAT e FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_NUM_CREFO = '900001'"))[0]["e"]!;
         Exiger(connue == (1, "") && etatConnue == "1", "une saisine sur une affaire connue entre, prête à traiter");

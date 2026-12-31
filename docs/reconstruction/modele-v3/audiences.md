@@ -93,8 +93,7 @@ dans la barre de Jarvitel et des onglets (lignes 0 à 171).
 plan (procédures et événements ; instances, parties et décisions ; prévention, créances, mesures et reste). Les plus lues : INSTANCE (79 fichiers), PROCEDURE_COLLECTIVE (65), EVENEMENT_PROCEDURE (52), DECISION_JUDICIAIRE (43),
 PARTIE (33), PREVENTION (31), JUGE (29), TYPE_DECISION (28), CODE_EVE_PRO (27), MANDATAIRE_PC (23), CODE_AFFAIRE (22),
 ETRE_JUGE_COMM (16), GERER_PC (15), TYPE_CLASSEMENT (14), MESURE (12), MANDATAIRE (11), ETABLISSEMENT_PC (11), COMPOSITION (9),
-SIEGER (4)… Liens que ce lot laisse ouverts, sans clé étrangère jusqu'au passage de leur table : `AppelAffaire.IdInstance` (INSTANCE),
-`IdComposition` (COMPOSITION), `IdMesure` (MESURE), `Audience.IdJuge` (JUGE), `IdParquetier` (PARQUETIER). Tables du sous-domaine
+SIEGER (4)… Liens que ce lot laisse ouverts, sans clé étrangère jusqu'au passage de leur table : `AppelAffaire.IdMesure` (MESURE), `Audience.IdJuge` (JUGE), `IdParquetier` (PARQUETIER). Tables du sous-domaine
 sans lecteur, laissées en `v2` : ETAT_AUDIENCE (6 lignes), AUDIENCE_CABINET_INVITATION_MAIL (0), SITE_LOCAL_RETOUR_AUDIENCE (0).
 
 Pour les suivants, en plus de `pilote.md` § 5 et `dossiers-rcs.md` § 5 :

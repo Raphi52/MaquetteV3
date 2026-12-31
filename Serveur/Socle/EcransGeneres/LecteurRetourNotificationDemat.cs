@@ -69,15 +69,15 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
                (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q WHERE q.Niveau = 'Nature' AND q.NatureDiligence = p.Nature
                 AND q.Nom = 'ApresAvise' AND q.TypeParametre = 'CritereMetier' AND q.Ordre IS NULL ORDER BY q.Id) AS ApresAvise
         FROM (
-            SELECT i.INSTN_ID_INSTN AS IdInstance, s.Id AS IdDossier, g.Id AS IdDiligence, g.NatureDiligence AS Nature,
-                   i.INSTN_NUM_ROLE AS Role, s.NumeroGestion, s.IdIdentite, li.LRARI_NUM_LRAR AS Numero, li.LRARI_DATE_RECEPTION AS DateReception,
+            SELECT i.Id AS IdInstance, s.Id AS IdDossier, g.Id AS IdDiligence, g.NatureDiligence AS Nature,
+                   i.NumeroRole AS Role, s.NumeroGestion, s.IdIdentite, li.LRARI_NUM_LRAR AS Numero, li.LRARI_DATE_RECEPTION AS DateReception,
                    li.LRARI_TYPE_DATE AS TypeDate
             FROM v2.LRAR_INFOS AS li
             INNER JOIN v2.LRAR_DEMAT AS ld ON li.LRARI_NUM_LRAR = ld.LRDMT_NUM_LRAR
             INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
             INNER JOIN pcol.Evenement AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.NumeroSource AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
-            INNER JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ev.IdInstance
-            INNER JOIN rcs.Relance AS rr ON rr.IdInstance = i.INSTN_ID_INSTN
+            INNER JOIN pcol.Instance AS i ON i.Id = ev.IdInstance
+            INNER JOIN rcs.Relance AS rr ON rr.IdInstance = i.Id
             INNER JOIN rcs.Diligence AS g ON rr.IdDiligence = g.Id
             INNER JOIN rcs.Action AS a ON g.IdActionRcs = a.Id
             INNER JOIN rcs.Dossier AS s ON a.IdDossier = s.Id

@@ -225,8 +225,6 @@ internal static class Banc
             -- Les modeles de courriel du greffe (v2.EMAIL_MODEL, ceux du tableau des editions), dont un reserve a Amitel.
             CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(40) NOT NULL PRIMARY KEY, EMAILMOD_LIBELLE_ECRAN varchar(255) NULL, EMAILMOD_ONLY_AMITEL bit NULL);
             INSERT INTO v2.EMAIL_MODEL VALUES ('COURRIER_RCS', 'Courrier du registre', 0), ('AMITEL_SEUL', 'Réservé à Amitel', 1);
-            CREATE TABLE v2.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY, INSTN_NUM_ROLE varchar(30) NULL, INSTN_NOM_COURANT varchar(512) NULL,
-                INSTN_DATE_ENROLEMENT datetime NULL, INSTN_NUM_REP_GENERAL varchar(30) NULL, INSTN_ID_PREVE int NULL);
             CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_CIVILITE varchar(100) NULL, MNDTR_NOM varchar(512) NULL);
             CREATE TABLE v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_MODEPRESEN_DEVELOPPE_EDIT varchar(512) NULL);
             CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_INSTN int NOT NULL, PRT_NUM_ORDRE int NULL, PRT_CIVILITE varchar(100) NULL,
@@ -345,7 +343,7 @@ internal static class Banc
                 ('SANSDOCX', 'Sans document Word', 'PARAM_SANSDOCX', 1, 1, 'INSTANCE'),
                 ('SANSPARAM', 'Sans paramètre', NULL, 1, 1, 'INSTANCE'),
                 ('ABSENT', 'Paramètre absent', 'PARAM_ABSENT', 1, 1, 'INSTANCE');
-            INSERT INTO v2.INSTANCE VALUES (3950101, '2025R09001', 'La SAS BANC DEMANDE # Monsieur Jean DUPONT', '20250310', 'RG9001', NULL),
+            INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_PREVE) VALUES (3950101, '2025R09001', 'La SAS BANC DEMANDE # Monsieur Jean DUPONT', '20250310', 'RG9001', NULL),
                 (3950102, '2025R09002', 'PREVENTION BANC', '20250311', NULL, 77), (3950103, '2025R09003', 'SANS PARTIE', NULL, NULL, NULL);
             INSERT INTO v2.MANDATAIRE VALUES (3950601, 'Maître', 'Paul POSTULANT'), (3950602, 'Maître', 'Alain PLAIDANT');
             INSERT INTO v2.MODE_PRESENTATION VALUES ('R', 'représenté par'), ('P', 'comparant en personne');
@@ -390,12 +388,11 @@ internal static class Banc
             """));
         // L'affaire de l'instance (lot 24) : la demande COURRIER d'un courrier de l'instance y est rattachee, comme ses demandes judiciaires.
         await Executer(b.Greffe.Connexion, """
-            ALTER TABLE v2.INSTANCE ADD INSTN_ID_AFFRE int NULL, INSTN_ID_PRCLL int NULL;
             ALTER TABLE v2.GED_RIG ADD GDRG_GUID_VIDIGED uniqueidentifier NULL;
             """);
         await Executer(b.Greffe.Connexion, "SET IDENTITY_INSERT rcs.Affaire ON; INSERT INTO rcs.Affaire (Id, IdV2) VALUES (@a, @a); SET IDENTITY_INSERT rcs.Affaire OFF;", ("@a", AffaireInstance));
         await Executer(b.Greffe.Connexion, "IF NOT EXISTS (SELECT 1 FROM pcol.TypeProcedure WHERE Code = '14') INSERT INTO pcol.TypeProcedure (Code) VALUES ('14'); SET IDENTITY_INSERT pcol.ProcedureCollective ON; INSERT INTO pcol.ProcedureCollective (Id, IdIdentite, NumeroProcedure, Etat, TypeProcedure, NomAffaire) SELECT @p, MIN(Id), '2020RJ9001', '1', '14', 'AFFAIRE DU BANC' FROM rcs.Identite; SET IDENTITY_INSERT pcol.ProcedureCollective OFF;", ("@p", ProcedureDeLInstance));
-        await Executer(b.Greffe.Connexion, "UPDATE v2.INSTANCE SET INSTN_ID_AFFRE = @a, INSTN_ID_PRCLL = @p WHERE INSTN_ID_INSTN = @i;", ("@a", AffaireInstance), ("@p", ProcedureDeLInstance),
+        await Executer(b.Greffe.Connexion, "UPDATE jeu.InstanceV2 SET INSTN_ID_AFFRE = @a, INSTN_ID_PRCLL = @p WHERE INSTN_ID_INSTN = @i;", ("@a", AffaireInstance), ("@p", ProcedureDeLInstance),
             ("@i", Instance));
     }
 
@@ -688,7 +685,7 @@ internal static class Banc
     /// <summary>
     /// Le transport de la session du plan de travail. La LECTURE du dossier RCS et de l'instance (leurs bancs : tests/EcransMainBaseCheck et
     /// tests/DossierReelCheck, sur des dizaines de tables de RIG v2 que la base de ce banc n'a pas) rend ce que la base du banc porte pour eux
-    /// (rec.DossierRcs 3950201 et son adresse, v2.INSTANCE 3950101) ; tout le reste va au VRAI serveur en memoire : la liste des courriers,
+    /// (rec.DossierRcs 3950201 et son adresse, jeu.InstanceV2 3950101) ; tout le reste va au VRAI serveur en memoire : la liste des courriers,
     /// leur ecriture, la lecture de leur document. Les EDITIONS de l'instance se lisent par la vraie lecture (LectureDossierJudiciaire.EditionsAsync).
     /// </summary>
     private sealed class TransportDuPlan(HttpMessageHandler serveur, string baseGreffe) : DelegatingHandler(serveur)
@@ -1181,8 +1178,8 @@ internal static class Banc
             SELECT g.GDRG_NUM_DOCUMENT, g.GDRG_EXTENSION, g.GDRG_FICHIER, g.GDRG_NOM_FICHIER, g.GDRG_REFERENCE, g.GDRG_LOGIN_NT_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE
             FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT IN (SELECT MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE IN ({Maquettes}))
             """, "v2.GED_RIG");
-        await Copier("SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_PREVE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i",
-                     "v2.INSTANCE", ("@i", idInstance));
+        await Copier("SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_PREVE FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = @i",
+                     "jeu.InstanceV2", ("@i", idInstance));
         await Copier("""
             SELECT PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_MODE_PRESENTATION
             FROM v2.PARTIE WHERE PRT_ID_INSTN = @i
@@ -1204,7 +1201,7 @@ internal static class Banc
         await Copier($"SELECT e.* FROM rcs.Identite AS e WHERE e.Id IN (SELECT d.IdIdentite FROM rcs.Dossier AS d WHERE d.Id IN ({Actions}))", "rcs.Identite", ("@j", j));
         await Copier($"SELECT d.* FROM rcs.Dossier AS d WHERE d.Id IN ({Actions})", "rcs.Dossier", ("@j", j));
         await Copier($"SELECT a.* FROM rcs.Action AS a WHERE a.IdInscriptionRegistre IN (SELECT Id {DuJour})", "rcs.Action", ("@j", j));
-        var instance = await Valeur(b.Greffe.Connexion, "SELECT INSTN_NUM_ROLE + ' ' + INSTN_NOM_COURANT FROM v2.INSTANCE");
+        var instance = await Valeur(b.Greffe.Connexion, "SELECT INSTN_NUM_ROLE + ' ' + INSTN_NOM_COURANT FROM jeu.InstanceV2");
         exiger(instance.Length > 0, $"copie de dev : l'instance {idInstance} est lue ({instance})");
 
         await using var app = await ServeurAsync(b);

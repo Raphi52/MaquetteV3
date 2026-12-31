@@ -111,7 +111,7 @@ internal static partial class BancJudiciaire
         await Copier(b, "SELECT * FROM dbo.PROCEDURE_COLLECTIVE", "jeu.ProcedureCollectiveV2");
         await Copier(b, "SELECT * FROM dbo.PREVENTION", "v2.PREVENTION");
         await Copier(b, "SELECT * FROM dbo.MESURE", "v2.MESURE");
-        await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_DATE_ENROLEMENT FROM dbo.INSTANCE", "v2.INSTANCE");
+        await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_DATE_ENROLEMENT FROM dbo.INSTANCE", "jeu.InstanceV2");
         await Copier(b, "SELECT PRT_ID_PRT, PRT_ID_INSTN, PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_DESIGNATION FROM dbo.PARTIE WHERE PRT_NUM_ORDRE <= 3 OR PRT_QUALIF_PARTIE NOT LIKE '%1'", "v2.PARTIE");
         await Copier(b, "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC", "v2.TRIBUNAL_DIGITAL_NATURE_DOC");
         int memesNumeros = 0, memesNoms = 0;
@@ -127,7 +127,7 @@ internal static partial class BancJudiciaire
                     var numeros = ((string)t["n"]!).Split(' ', StringSplitOptions.RemoveEmptyEntries);
                     if (numeros.Contains(role)) { memesNumeros++; parOrigine[(string)t["c"]!] = parOrigine.GetValueOrDefault((string)t["c"]!) + 1; } else refuses.Add($"{t["c"]} {t["i"]} : {role} au lieu de {string.Join(' ', numeros)}");
                     await using var r = await geste.LireAsync("""
-                        SELECT 1 FROM (SELECT INSTN_NOM_COURANT n FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @r UNION ALL SELECT PRCLL_NOM_AFFAIRE FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_NUM_PC = @r
+                        SELECT 1 FROM (SELECT INSTN_NOM_COURANT n FROM jeu.InstanceV2 WHERE INSTN_NUM_ROLE = @r UNION ALL SELECT PRCLL_NOM_AFFAIRE FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_NUM_PC = @r
                             UNION ALL SELECT PREVE_NOM_AFFAIRE FROM v2.PREVENTION WHERE PREVE_NUM_PRV = @r) x WHERE n = @n
                         """, default, new SqlParameter("@r", role), new SqlParameter("@n", nom));
                     if (await r.ReadAsync()) memesNoms++;

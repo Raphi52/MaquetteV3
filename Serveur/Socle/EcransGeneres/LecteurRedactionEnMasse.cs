@@ -46,17 +46,17 @@ internal sealed class LecteurRedactionEnMasse : IRechercheEcran
     // lecture V2 n'admet qu'une requete qui commence par SELECT (LectureV2.ExigerLecture).
     private const string Appels = $$"""
         (SELECT a.Id AS IdAudience, a.DateAudience, {{AudiencesV2.Libelle}} AS Audience, ap.Id, ap.IdInstance, ap.NumeroAppel,
-                CONVERT(bit, ISNULL(tc.R_TYPECLASSE_PRONONCE, 0)) AS Prononce
+                CONVERT(bit, ISNULL(tc.EstPrononce, 0)) AS Prononce
          FROM pcol.Audience AS a
          {{AudiencesV2.Jointures}}
          JOIN pcol.AppelAffaire AS ap ON ap.IdAudience = a.Id
-         LEFT JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = ap.TypeClassement
+         LEFT JOIN pcol.TypeClassement AS tc ON tc.Code = ap.TypeClassement
          WHERE /*filtre*/)
         """;
 
     private const string Requete = $$"""
         SELECT TOP (@plafond) u.DCJDC_ID_DCJDC, u.Audience, u.NumeroAppel, d.DCJDC_ETAT_REDACTION, d.DCJDC_CAT_DECISION, d.DCJDC_NUM_REPERTOIRE,
-               d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, td.R_TYPEDECISI_LIBELLE_ECRAN, er.R_ETATREDACT_LIBELLE_ECRAN,
+               d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, er.R_ETATREDACT_LIBELLE_ECRAN,
                COUNT(*) OVER () AS Total
         FROM (
             SELECT dj.*, ROW_NUMBER() OVER (PARTITION BY dj.DCJDC_ID_DCJDC ORDER BY dj.DateAudience, dj.Prononce DESC, dj.NumeroAppel) AS Rang
@@ -68,12 +68,12 @@ internal sealed class LecteurRedactionEnMasse : IRechercheEcran
                 UNION ALL
                 SELECT ap.*, d.DCJDC_ID_DCJDC FROM {{Appels}} AS ap
                 JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_INSTN = ap.IdInstance AND d.DCJDC_ID_APPAF_PRONONCER IS NULL
-                JOIN v2.TYPE_DECISION AS t ON t.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION AND t.R_TYPEDECISI_DECISION_AVEC_REDACTION = 1
+                JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION AND t.ARedaction = 1
             ) AS dj
         ) AS u
         JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = u.DCJDC_ID_DCJDC
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-        LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
+        JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
         LEFT JOIN v2.ETAT_REDACTION AS er ON er.R_ETATREDACT_VALEUR = d.DCJDC_ETAT_REDACTION
         WHERE u.Rang = 1 /*texte*/
         ORDER BY u.DateAudience, u.IdAudience, u.Prononce DESC, u.NumeroAppel, d.DCJDC_ID_DCJDC
@@ -89,7 +89,7 @@ internal sealed class LecteurRedactionEnMasse : IRechercheEcran
         var sql = Requete.Replace("/*filtre*/", AudiencesV2.Filtre(recherche, CritereDate, CritereChambre, null, true, du, au, parametres), StringComparison.Ordinal);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            sql = sql.Replace("/*texte*/", "AND (i.INSTN_NUM_ROLE LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte)", StringComparison.Ordinal);
+            sql = sql.Replace("/*texte*/", "AND (i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)", StringComparison.Ordinal);
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }
         return await LectureEcran.LireAsync(baseGreffe, sql, Ligne, ct, [.. parametres]);

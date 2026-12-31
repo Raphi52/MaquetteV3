@@ -70,18 +70,18 @@ internal static class ClasseurJudiciaire
     /// (PROC_GED_LIER_DJ.DoInitObject :34-66), en SQL : une liste d'identifiants d'instance.</summary>
     private static string? InstancesSql(string type) => type switch
     {
-        EntitesGed.Instance => "SELECT i.INSTN_ID_INSTN FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @id",
+        EntitesGed.Instance => "SELECT i.Id FROM pcol.Instance AS i WHERE i.Id = @id",
         // pc.GetPCPrincipale.ListeInstances + chaque PC jointe + pc.ListeInstances (ProcedureCollective.cs:1594, :1811-1813, :1841).
         EntitesGed.ProcedureCollective => """
-            SELECT i.INSTN_ID_INSTN FROM v2.INSTANCE AS i
-            WHERE i.INSTN_ID_PRCLL = @id
-               OR i.INSTN_ID_PRCLL IN (SELECT p.IdProcedureJointe FROM pcol.ProcedureCollective AS p WHERE p.Id = @id)
-               OR i.INSTN_ID_PRCLL IN (SELECT p.Id FROM pcol.ProcedureCollective AS p WHERE p.IdProcedureJointe = @id)
+            SELECT i.Id FROM pcol.Instance AS i
+            WHERE i.IdProcedure = @id
+               OR i.IdProcedure IN (SELECT p.IdProcedureJointe FROM pcol.ProcedureCollective AS p WHERE p.Id = @id)
+               OR i.IdProcedure IN (SELECT p.Id FROM pcol.ProcedureCollective AS p WHERE p.IdProcedureJointe = @id)
             """,
         // prevention.ListePreventionsJointes : les preventions dont PREVE_ID_PREVE_JOINTE est elle (Prevention.cs:1748-1756) -- pas les siennes.
         EntitesGed.Prevention => """
-            SELECT i.INSTN_ID_INSTN FROM v2.INSTANCE AS i
-            WHERE i.INSTN_ID_PREVE IN (SELECT p.PREVE_ID_PREVE FROM v2.PREVENTION AS p WHERE p.PREVE_ID_PREVE_JOINTE = @id)
+            SELECT i.Id FROM pcol.Instance AS i
+            WHERE i.IdPrevention IN (SELECT p.PREVE_ID_PREVE FROM v2.PREVENTION AS p WHERE p.PREVE_ID_PREVE_JOINTE = @id)
             """,
         EntitesGed.Mesure => "SELECT m.MSINS_ID_INSTN FROM v2.MESURE AS m WHERE m.MSINS_ID_MSINS = @id AND m.MSINS_ID_INSTN IS NOT NULL",
         _ => null,
@@ -99,17 +99,17 @@ internal static class ClasseurJudiciaire
         if (InstancesSql(d.TypeEntite) is not { } instances || !await GedGreffe.TableAsync(cn, tx, "v2.DECISION_JUDICIAIRE", ct)
             || !await GedGreffe.TableAsync(cn, tx, "v2.VIDIGED_DJ", ct))
             return new DecisionsDuDocument(d.Numero, d.Libelle, [], "Il n'y a aucune décision judicaire pour lier le document.");
-        var typesDecision = await GedGreffe.TableAsync(cn, tx, "v2.TYPE_DECISION", ct);
+        var typesDecision = await GedGreffe.TableAsync(cn, tx, "pcol.TypeDecision", ct);
         var decisions = new List<DecisionGed>();
         await using (var cmd = new SqlCommand($"""
-            SELECT dj.DCJDC_ID_DCJDC, dj.DCJDC_ID_INSTN, ISNULL(i.INSTN_NUM_ROLE, ''),
-                   {(typesDecision ? "ISNULL((SELECT TOP (1) t.R_TYPEDECISI_LIBELLE_ECRAN FROM v2.TYPE_DECISION AS t WHERE t.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION), ISNULL(dj.DCJDC_TYPE_DECISION, ''))" : "ISNULL(dj.DCJDC_TYPE_DECISION, '')")},
+            SELECT dj.DCJDC_ID_DCJDC, dj.DCJDC_ID_INSTN, ISNULL(i.NumeroRole, ''),
+                   {(typesDecision ? "ISNULL((SELECT TOP (1) t.Libelle FROM pcol.TypeDecision AS t WHERE t.Code = dj.DCJDC_TYPE_DECISION), ISNULL(dj.DCJDC_TYPE_DECISION, ''))" : "ISNULL(dj.DCJDC_TYPE_DECISION, '')")},
                    dj.DCJDC_DATE, (SELECT TOP (1) l.VGDDJ_NUM_ORDRE FROM v2.VIDIGED_DJ AS l WHERE l.VGDDJ_ID_DCJDC = dj.DCJDC_ID_DCJDC AND l.VGDDJ_GUID_DOCUMENT = @guid),
                    (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS l WHERE l.VGDDJ_ID_DCJDC = dj.DCJDC_ID_DCJDC AND l.VGDDJ_GUID_DOCUMENT = @guid)
             FROM v2.DECISION_JUDICIAIRE AS dj
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = dj.DCJDC_ID_INSTN
+            JOIN pcol.Instance AS i ON i.Id = dj.DCJDC_ID_INSTN
             WHERE dj.DCJDC_ID_INSTN IN ({instances})
-            ORDER BY i.INSTN_NUM_ROLE, dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC
+            ORDER BY i.NumeroRole, dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC
             """, cn, tx))
         {
             cmd.Parameters.AddWithValue("@id", d.IdEntite.Value);
@@ -319,9 +319,9 @@ internal static class ClasseurJudiciaire
         string? role = null, nom = null, pc = null, prevention = null;
         int? affaire = null;
         await using (var r = await geste.LireAsync("""
-            SELECT i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_ID_AFFRE, p.NumeroProcedure AS PRCLL_NUM_PC, v.PREVE_NUM_PRV
-            FROM v2.INSTANCE AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL LEFT JOIN v2.PREVENTION AS v ON v.PREVE_ID_PREVE = i.INSTN_ID_PREVE
-            WHERE i.INSTN_ID_INSTN = @i
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.IdAffaire AS INSTN_ID_AFFRE, p.NumeroProcedure AS PRCLL_NUM_PC, v.PREVE_NUM_PRV
+            FROM pcol.Instance AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure LEFT JOIN v2.PREVENTION AS v ON v.PREVE_ID_PREVE = i.IdPrevention
+            WHERE i.Id = @i
             """, ct, new SqlParameter("@i", id)))
             if (await r.ReadAsync(ct))
             {

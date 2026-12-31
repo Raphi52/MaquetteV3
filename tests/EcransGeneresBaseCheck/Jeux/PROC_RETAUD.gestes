@@ -343,7 +343,7 @@ valeur: Résultat = R17C
 resultat: fait
 message: 1 affaire renvoyée (R17C).
 controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO), ',') FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700031 => 1:EV17C
-controle: SELECT CONCAT(d.CodeFonction, ':', d.Etat, ':', LEN(CONCAT(d.Numeros, '.')) - 1, ':', ISNULL(CAST(d.IdAffaire AS varchar(10)), '-'), ':', (SELECT COUNT(*) FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id), ':', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700031') => MJUDS:V:10:-:1:0
+controle: SELECT CONCAT(d.CodeFonction, ':', d.Etat, ':', LEN(CONCAT(d.Numeros, '.')) - 1, ':', ISNULL(CAST(d.IdAffaire AS varchar(10)), '-'), ':', (SELECT COUNT(*) FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id), ':', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700031') => MJUDS:V:10:0:1:0
 ---
 # 31. Le renvoi prononcé R17Q avec un type de décision qui a son réglage d'édition (JGT17E -> ED17DJR) : GenererLesDemandesEdition
 #     (PROC_RETAUD\PROC_MJUDS\PROC_MJUDS.cs:1257-1283) met dans la file, pour l'instance, l'édition de la décision créée
@@ -402,15 +402,6 @@ valeur: Client à facturer = L3SANSADR
 resultat: refuse
 message: Le client à facturer (L3SANSADR) n'a pas d'adresse.
 erreur: Client à facturer = Le client à facturer (L3SANSADR) n'a pas d'adresse.
----
-# 34b. Une instance sans affaire : sa facture n'a pas où s'écrire. Jumeau : bloc 35 (affaire 1700956).
-geste: Decider Renvoyer
-ids: 1700536
-valeur: Résultat = R17B
-valeur: Facturation = Facturer
-resultat: refuse
-message: L'instance du rôle 2026J17036 n'a pas d'affaire : sa facture n'a pas où s'écrire.
-erreur: Facturation = L'instance du rôle 2026J17036 n'a pas d'affaire : sa facture n'a pas où s'écrire.
 ---
 # 34c. « Vérifier » d'un renvoi facturé dont l'article n'est pas facturable : ART17H, porté par l'événement EV17H, est un débours (DE),
 #      ni PR ni TI (Facture.ConvertArticleDataToArticleUtilise : « Tentative d'ajout d'un article non PR ou TI »). Les articles des

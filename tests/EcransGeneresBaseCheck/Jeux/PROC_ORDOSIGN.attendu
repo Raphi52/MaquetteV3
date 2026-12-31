@@ -5,8 +5,8 @@
 # nature SDCA), 2000115 (code SDBE, enrolee le 01/05/2021 : la borne ORDOSIGN_DATE_DEBUT_IDBE, retenue), 2000116 (code d'une nature du
 # groupe JugeCommis). Ecartees, chacune avec son jumeau retenu : 2000102 (OP enrolee le 31/12/2020, avant ORDOSIGN_DATE_DEBUT_OP ; jumeau
 # 2000101), 2000104 (rendue l'an dernier ; jumeau 2000105 rendue le jour), 2000109 (prevention enrolee le 31/12/2017, avant
-# ORDOSIGN_DATE_DEBUT_PRV ; jumeau 2000108), 2000113 (RC avec relance RCS, OPE_LISTE_ORDONNANCES.cs:787 ; jumeau 2000112), 2000119 (RP
-# sans code affaire : « <> 'POP20' » ecarte NULL ; jumeau 2000101), 2000120 (code SDBE enrolee le 30/04/2021 ; jumeau 2000115).
+# ORDOSIGN_DATE_DEBUT_PRV ; jumeau 2000108), 2000113 (RC avec relance RCS, OPE_LISTE_ORDONNANCES.cs:787 ; jumeau 2000112),
+# 2000120 (code SDBE enrolee le 30/04/2021 ; jumeau 2000115).
 # 2000121 a 2000124 (lot 10 du plan-0b5d53ce) : quatre OP pour les controles de la case « Décision rendue » (PROC_ORDOSIGN.gestes).
 # 2000125 (lot 10 du plan-0b5d53ce) : OP dont la signature induit un depot RCS DPR (PROC_ORDOSIGN.gestes, dernier bloc).
 # 2000127 (lot 10 du plan-0b5d53ce) : OP de l'affaire IPCAD, signee avec la colonne LRAR (PROC_ORDOSIGN.gestes).

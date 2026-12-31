@@ -208,7 +208,7 @@ internal static class CreationPcV2
             // ISqlLockable.cs:17-19 → SetOldLock) ; puis le setter Instance.procedureCollective ecrit INSTN_ID_PRCLL (Instance.cs:1075-1085).
             await RattacherAsync(geste, demande, instance.NomCourant, instance.Role, $"{instance.Role} {instance.Repertoire}".Trim(),
                 DemandesRcs.Instance, instance.Id.ToString(CultureInfo.InvariantCulture), ct);
-            await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_ID_PRCLL = @pc WHERE INSTN_ID_INSTN = @i", ct,
+            await geste.EcrireAsync("UPDATE pcol.Instance SET IdProcedure = @pc WHERE Id = @i", ct,
                 new SqlParameter("@pc", id), new SqlParameter("@i", instance.Id));
         }
         return (new PcCreee(id, numero, idClient, abrege, existant is not null, demande, copie.Etablissements, copie.Dirigeants), null);

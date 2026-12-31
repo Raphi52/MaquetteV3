@@ -43,7 +43,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     celui de l'entreprise débitrice (Inscription.DossiersRCS, :1172-1186). ÉCART NOMMÉ : plusieurs dossiers -> RIG v2 en fait choisir un
 ///     (PROC_VGED.cs:220-223) ; ici, le plus récent non radié, sinon le plus récent.
 ///
-/// INDEX : les clés primaires exceptées, sont cherchées ou jointes pcol.ProcedureCollective.PRCLL_NUM_PC, v2.INSTANCE.INSTN_NUM_ROLE et .INSTN_ID_PRCLL,
+/// INDEX : les clés primaires exceptées, sont cherchées ou jointes pcol.ProcedureCollective.PRCLL_NUM_PC, pcol.Instance.NumeroRole et .IdProcedure,
 /// rcs.Surete.NumeroInscription, rcs.Dossier.IdIdentite, pcol.JugeDesigne.IdProcedure, pcol.MandataireDesigne.IdProcedure,
 /// v2.DECISION_JUDICIAIRE.DCJDC_ID_INSTN, pcol.Evenement.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
 /// VGIDX_TYPE_ENTITE), v2.PARTIE.PRT_ID_INSTN, rcs.PartieSurete.IdSurete, rcs.FormaliteSurete.IdSurete,
@@ -55,7 +55,7 @@ public static class LectureDossierJudiciaire
     private const string RequeteNature = """
         SELECT TOP (1) n.Nature, n.Id FROM (
             SELECT 1 AS Rang, 'procedure-collective' AS Nature, p.Id AS Id FROM pcol.ProcedureCollective AS p WHERE p.NumeroProcedure = @numero
-            UNION ALL SELECT 2, 'instance', i.INSTN_ID_INSTN FROM v2.INSTANCE AS i WHERE i.INSTN_NUM_ROLE = @numero
+            UNION ALL SELECT 2, 'instance', i.Id FROM pcol.Instance AS i WHERE i.NumeroRole = @numero
             UNION ALL SELECT 3, 'inscription', s.Id FROM rcs.Surete AS s WHERE s.NumeroInscription = @numero) AS n
         ORDER BY n.Rang, n.Id DESC
         """;
@@ -101,16 +101,16 @@ public static class LectureDossierJudiciaire
         """;
 
     private const string RequeteInstance = """
-        SELECT i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, i.INSTN_DATE_ENROLEMENT, i.INSTN_DATE_ACTE, i.INSTN_ID_PRCLL,
-               na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, ap.Libelle AS Acte, g.Civilite AS JUG_CIVILITE, cv.LibelleAbrege AS Abrege,
+        SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.DateEnrolement AS INSTN_DATE_ENROLEMENT, i.DateActe AS INSTN_DATE_ACTE, i.IdProcedure AS INSTN_ID_PRCLL,
+               na.Libelle AS Nature, ap.Libelle AS Acte, g.Civilite AS JUG_CIVILITE, cv.LibelleAbrege AS Abrege,
                g.Patronyme AS JUG_NOM, g.Prenom AS JUG_PRENOM, p.NumeroProcedure AS PRCLL_NUM_PC
-        FROM v2.INSTANCE AS i
-        LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
-        LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.INSTN_CODE_ACTE_PROCE
-        LEFT JOIN pcol.Juge AS g ON g.Id = i.INSTN_ID_JUG
+        FROM pcol.Instance AS i
+        LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
+        LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.TypeActeProcedure
+        LEFT JOIN pcol.Juge AS g ON g.Id = i.IdJuge
         LEFT JOIN ref.Civilite AS cv ON cv.Code = g.Civilite
-        LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
-        WHERE i.INSTN_ID_INSTN = @id
+        LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
+        WHERE i.Id = @id
         """;
 
     private const string RequeteParties = $"""
@@ -126,16 +126,16 @@ public static class LectureDossierJudiciaire
 
     // Les décisions des instances visées (/*instances*/ : la PC, ou l'instance elle-même), la plus récente d'abord.
     private const string RequeteDecisions = """
-        SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_NUM_REPERTOIRE, td.R_TYPEDECISI_LIBELLE_ECRAN AS Type,
-               i.INSTN_NUM_ROLE, na.R_NATUREAFFA_LIBELLE_ECRAN AS Nature, g.Civilite AS JUG_CIVILITE, cv.LibelleAbrege AS Abrege, g.Patronyme AS JUG_NOM, g.Prenom AS JUG_PRENOM
+        SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_NUM_REPERTOIRE, td.Libelle AS Type,
+               i.NumeroRole AS INSTN_NUM_ROLE, na.Libelle AS Nature, g.Civilite AS JUG_CIVILITE, cv.LibelleAbrege AS Abrege, g.Patronyme AS JUG_NOM, g.Prenom AS JUG_PRENOM
         FROM v2.DECISION_JUDICIAIRE AS d
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN
-        LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = d.DCJDC_TYPE_DECISION
-        LEFT JOIN v2.NATURE_AFFAIRE AS na ON na.R_NATUREAFFA_VALEUR = i.INSTN_NATURE_AFFAIRE
+        JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
+        LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
         LEFT JOIN pcol.Juge AS g ON g.Id = d.DCJDC_ID_JUG
         LEFT JOIN ref.Civilite AS cv ON cv.Code = g.Civilite
         WHERE /*instances*/
-        ORDER BY COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, i.INSTN_NUM_ROLE DESC, d.DCJDC_NUM_ORDRE DESC, d.DCJDC_ID_DCJDC DESC
+        ORDER BY COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, i.NumeroRole DESC, d.DCJDC_NUM_ORDRE DESC, d.DCJDC_ID_DCJDC DESC
         """;
 
     // Les événements de l'entité (/*entite*/), survenus puis à venir ; ni sans code, ni à délai expiré.
@@ -275,7 +275,7 @@ public static class LectureDossierJudiciaire
         return new AffaireJudiciaireLue(NaturesAffaire.ProcedureCollective, id, p.T("PRCLL_NUM_PC"), Majuscule(p.T("TypePc")), p.T("PRCLL_NOM_AFFAIRE"), p.T("Siren"),
             p.T("NumeroGestion") is { Length: > 0 } g ? new DossierLie(g, p.T("Designation")) : null,
             cloture is not null || p.T("PRCLL_CODE_CLOTURE").Length > 0 ? Joindre("clôturée", Du(cloture, "le")) : "",
-            Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_PRCLL = @id", id, ct), await EvenementsAsync(cn, "v.IdProcedure = @id", id, ct),
+            Remplis(champs), await DecisionsAsync(cn, "i.IdProcedure = @id", id, ct), await EvenementsAsync(cn, "v.IdProcedure = @id", id, ct),
             await GedAsync(cn, "PROCEDURE_COLLECTIVE", DemandesRcs.Procedure, id, ct)) { Editions = await EditionsAsync(cn, DemandesRcs.Procedure, id, ct) };
     }
 
@@ -299,7 +299,7 @@ public static class LectureDossierJudiciaire
         return new AffaireJudiciaireLue(NaturesAffaire.Instance, id, i.T("INSTN_NUM_ROLE"), Majuscule(i.T("Nature")), i.T("INSTN_NOM_COURANT"),
             avecDossier?.T("Siren") is { Length: > 0 } siren ? siren : parties.Select(x => x.T("PRT_SIREN")).FirstOrDefault(x => x.Length > 0) ?? "",
             avecDossier is null ? null : new DossierLie(avecDossier.T("NumeroGestion"), avecDossier.T("Designation")), "",
-            Remplis(champs), await DecisionsAsync(cn, "i.INSTN_ID_INSTN = @id", id, ct), await EvenementsAsync(cn, "v.IdInstance = @id", id, ct),
+            Remplis(champs), await DecisionsAsync(cn, "i.Id = @id", id, ct), await EvenementsAsync(cn, "v.IdInstance = @id", id, ct),
             await GedAsync(cn, "INSTANCE", DemandesRcs.Instance, id, ct)) { Editions = await EditionsAsync(cn, DemandesRcs.Instance, id, ct) };
     }
 

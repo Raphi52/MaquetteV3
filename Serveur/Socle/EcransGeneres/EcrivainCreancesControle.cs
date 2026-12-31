@@ -327,16 +327,13 @@ internal sealed class LecteurCreancesIntegrees : IRechercheEcran
         var saisie = recherche.Critere(CriterePc) ?? (string.IsNullOrWhiteSpace(recherche.Texte) ? null : recherche.Texte.Trim());
         if (saisie is null) return new LignesLues([], 0);
         var numero = ComptesPcExpresso.NumeroPc(saisie, aujourdhui) ?? saisie.ToUpperInvariant();
-        var instanceCrnpc = await CreancesExpresso.ColonneAsync(baseGreffe, "v2.INSTANCE", "INSTN_ID_CRNPC", ct);
-        var instanceCrtra = await CreancesExpresso.ColonneAsync(baseGreffe, "v2.INSTANCE", "INSTN_ID_CRTRA", ct);
         if (CriteresConsultation.OuiNon(recherche.Critere(CritereContestations)) == true)
         {
-            if (!instanceCrtra) return new LignesLues([], 0);
             var heure = await CreancesExpresso.ColonneAsync(baseGreffe, "v2.CREANCE_TRANSITOIRE", "CRTRA_HEURE_CONVOC", ct) ? "t.CRTRA_HEURE_CONVOC, " : "";
             return await LectureEcran.LireAsync(baseGreffe, $"""
-                SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, t.CRTRA_DATE_ACTE, t.CRTRA_NOM_CR, t.CRTRA_REJETE, COUNT(*) OVER () AS Total
-                FROM v2.INSTANCE AS i INNER JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA
-                INNER JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
+                SELECT TOP (@plafond) i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, t.CRTRA_DATE_ACTE, t.CRTRA_NOM_CR, t.CRTRA_REJETE, COUNT(*) OVER () AS Total
+                FROM pcol.Instance AS i INNER JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
+                INNER JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
                 WHERE p.NumeroProcedure = @pc AND t.CRTRA_CREANCE_IS_CONTESTE = 1
                 ORDER BY t.CRTRA_DATE_ACTE, {heure}t.CRTRA_ID_CRTRA
                 """, r => new LigneLue(FormeLigne.Texte(r, "CRTRA_NOM_CR"),
@@ -345,20 +342,15 @@ internal sealed class LecteurCreancesIntegrees : IRechercheEcran
                     GroupeContestations, "Validee", [])
                 { Id = "C" + FormeLigne.Texte(r, "INSTN_ID_INSTN") }, ct, new SqlParameter("@plafond", plafond), new SqlParameter("@pc", numero));
         }
-        var instance = !instanceCrnpc ? ""
-            : "LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_CRNPC = c.CRNPC_ID_CRNPC" + (instanceCrtra ? " LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA" : "");
-        var colonnesInstance = instanceCrnpc
-            ? "i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, (SELECT TOP (1) e.DateEvenement FROM pcol.Evenement AS e WHERE e.IdInstance = i.INSTN_ID_INSTN ORDER BY e.Id) AS EVNPR_DATE"
-            : "CAST(NULL AS int) AS INSTN_ID_INSTN, CAST(NULL AS varchar(20)) AS INSTN_NUM_ROLE, CAST(NULL AS datetime) AS EVNPR_DATE";
-        var horsContestations = instanceCrnpc && instanceCrtra ? "AND (i.INSTN_ID_CRTRA IS NULL OR ISNULL(t.CRTRA_CREANCE_IS_CONTESTE, 0) = 0)" : "";
         return await LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) c.CRNPC_ID_CRNPC, c.CRNPC_NUM_ORDRE, {colonnesInstance}, cr.CREPC_NOM, c.CRNPC_ADMIS_PRIVI_ECHU, c.CRNPC_ADMIS_PRIVI_NONECHU,
+            SELECT TOP (@plafond) c.CRNPC_ID_CRNPC, c.CRNPC_NUM_ORDRE, i.NumeroRole AS INSTN_NUM_ROLE, cr.CREPC_NOM, c.CRNPC_ADMIS_PRIVI_ECHU, c.CRNPC_ADMIS_PRIVI_NONECHU,
+                   (SELECT TOP (1) e.DateEvenement FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id ORDER BY e.Id) AS EVNPR_DATE,
                    c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_CHIRO_ECHU, c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL,
                    c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE, COUNT(*) OVER () AS Total
             FROM v2.CREANCE_PC AS c INNER JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
             INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
-            {instance}
-            WHERE p.NumeroProcedure = @pc {horsContestations}
+            LEFT JOIN pcol.Instance AS i ON i.IdCreance = c.CRNPC_ID_CRNPC LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
+            WHERE p.NumeroProcedure = @pc AND (i.IdCreanceTransitoire IS NULL OR ISNULL(t.CRTRA_CREANCE_IS_CONTESTE, 0) = 0)
             ORDER BY c.CRNPC_ID_CRNPC
             """, r => new LigneLue(FormeLigne.Texte(r, "CREPC_NOM"),
                 FormeLigne.Joindre($"créance n° {FormeLigne.Texte(r, "CRNPC_NUM_ORDRE")}",
@@ -425,7 +417,6 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
         var faits = new List<string>();
         var faites = new List<string>();
         var avis = new List<(CreancesPcV2.Transitoire T, CreancesPcV2.CreanceIntegree C)>();
-        var instanceCrnpc = await DemandeClotureeV2.ColonneAsync(geste, "v2.INSTANCE", "INSTN_ID_CRNPC", ct);
         foreach (var (cle, creance) in admises)
         {
             int idCreancier, idPc, ordre;
@@ -433,7 +424,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             int? instance;
             await using (var r = await geste.LireAsync($"""
                 SELECT c.CRNPC_ID_CREPC, c.CRNPC_ID_PRCLL, c.CRNPC_NUM_ORDRE, ISNULL(cr.CREPC_NOM, '') AS Nom, p.NumeroProcedure AS PRCLL_NUM_PC,
-                       {(instanceCrnpc ? "(SELECT TOP (1) i.INSTN_ID_INSTN FROM v2.INSTANCE AS i WHERE i.INSTN_ID_CRNPC = c.CRNPC_ID_CRNPC)" : "CAST(NULL AS int)")} AS Instance
+                       (SELECT TOP (1) i.Id FROM pcol.Instance AS i WHERE i.IdCreance = c.CRNPC_ID_CRNPC) AS Instance
                 FROM v2.CREANCE_PC AS c INNER JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
                 INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL WHERE c.CRNPC_ID_CRNPC = @c
                 """, ct, new SqlParameter("@c", creance)))
@@ -474,8 +465,8 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             int? idDemande = null;
             string numeroDemande = "", role = "";
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, i.INSTN_NUM_ROLE FROM v2.INSTANCE AS i
-                LEFT JOIN rcs.Demande AS d ON d.IdAffaire = i.INSTN_ID_AFFRE WHERE i.INSTN_ID_INSTN = @i ORDER BY d.Id DESC
+                SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, i.NumeroRole AS INSTN_NUM_ROLE FROM pcol.Instance AS i
+                LEFT JOIN rcs.Demande AS d ON d.IdAffaire = i.IdAffaire WHERE i.Id = @i ORDER BY d.Id DESC
                 """, ct, new SqlParameter("@i", instance)))
                 if (await r.ReadAsync(ct))
                 {
@@ -512,15 +503,13 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, List<(string Cle, int Creance)> admises, List<(string Cle, int Instance)> contestees,
         List<ChampEnErreur> erreurs, CancellationToken ct)
     {
-        var instanceCrnpc = await DemandeClotureeV2.ColonneAsync(geste, "v2.INSTANCE", "INSTN_ID_CRNPC", ct);
-        var instanceCrtra = await DemandeClotureeV2.ColonneAsync(geste, "v2.INSTANCE", "INSTN_ID_CRTRA", ct);
         var aSupprimer = new List<(string Cle, int? Creance, int? Creancier, int? Instance, int? Transitoire, string Role, string Nom)>();
         foreach (var (cle, creance) in admises)
         {
             await using var r = await geste.LireAsync($"""
-                SELECT c.CRNPC_ID_CREPC, ISNULL(cr.CREPC_NOM, '') AS Nom, {(instanceCrnpc ? "i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE" : "CAST(NULL AS int) AS INSTN_ID_INSTN, CAST(NULL AS varchar(20)) AS INSTN_NUM_ROLE")}
+                SELECT c.CRNPC_ID_CREPC, ISNULL(cr.CREPC_NOM, '') AS Nom, i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE
                 FROM v2.CREANCE_PC AS c LEFT JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-                {(instanceCrnpc ? "LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_CRNPC = c.CRNPC_ID_CRNPC" : "")} WHERE c.CRNPC_ID_CRNPC = @c
+                LEFT JOIN pcol.Instance AS i ON i.IdCreance = c.CRNPC_ID_CRNPC WHERE c.CRNPC_ID_CRNPC = @c
                 """, ct, new SqlParameter("@c", creance));
             if (!await r.ReadAsync(ct)) { erreurs.Add(IssueGeste.Ligne(cle, "Cette créance n'existe plus : relisez la liste.")); continue; }
             aSupprimer.Add((cle, creance, CriteresConsultation.EntierDe(r, "CRNPC_ID_CREPC"), CriteresConsultation.EntierDe(r, "INSTN_ID_INSTN"), null,
@@ -529,8 +518,8 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
         foreach (var (cle, instance) in contestees)
         {
             await using var r = await geste.LireAsync($"""
-                SELECT i.INSTN_NUM_ROLE, {(instanceCrtra ? "i.INSTN_ID_CRTRA, ISNULL(t.CRTRA_NOM_CR, '') AS Nom" : "CAST(NULL AS int) AS INSTN_ID_CRTRA, '' AS Nom")} FROM v2.INSTANCE AS i
-                {(instanceCrtra ? "LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA" : "")} WHERE i.INSTN_ID_INSTN = @i
+                SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.IdCreanceTransitoire AS INSTN_ID_CRTRA, ISNULL(t.CRTRA_NOM_CR, '') AS Nom FROM pcol.Instance AS i
+                LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire WHERE i.Id = @i
                 """, ct, new SqlParameter("@i", instance));
             if (!await r.ReadAsync(ct)) { erreurs.Add(IssueGeste.Ligne(cle, "Cette contestation n'existe plus : relisez la liste.")); continue; }
             aSupprimer.Add((cle, null, null, instance, CriteresConsultation.EntierDe(r, "INSTN_ID_CRTRA"), FormeLigne.Texte(r, "INSTN_NUM_ROLE"), FormeLigne.Texte(r, "Nom")));
@@ -561,7 +550,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
                 await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", i));
                 foreach (var (table, sql) in Dependances)
                     if (await DemandeClotureeV2.TableAsync(geste, table, ct)) await geste.EcrireAsync(sql, ct, new SqlParameter("@i", i));
-                await geste.EcrireAsync("DELETE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", i));
+                await DemandesRcs.SupprimerInstanceAsync(geste, i, ct);
             }
             if (creance is { } c)
             {

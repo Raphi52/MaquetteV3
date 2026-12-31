@@ -90,10 +90,10 @@ fiche: 1200001
 Instance › Saisine tribunal = 2026-01-15
 Instance › Note sur l'affaire = Note du banc, lot 2
 Instance › Date de l'acte = 2026-01-05
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200001 AND INSTN_DATE_MAJ_INFOG > '20250101' AND LEN(INSTN_NUMERO_SOURCE) = 36 => 1
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200001 AND INSTN_DATE_MAJ_INFOG > '20250101' AND LEN(INSTN_NUMERO_SOURCE) = 36 => 1
 # Lot 16 du plan-0b5d53ce : le declencheur T_INSTANCE_MAJ_TOP_EXPERIAN de RIG_DEV -- la date Infogreffe a change, l'instance et ses
 # deux audiences repassent a 0 (« a diffuser »).
-controle: SELECT CONCAT(i.INSTN_TOP_EXPERIAN, '|', (SELECT SUM(CAST(a.EstDiffusee AS int)) FROM pcol.Audience AS a WHERE a.Id IN (1200401, 1200402))) FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = 1200001 => 0|0
+controle: SELECT CONCAT(i.INSTN_TOP_EXPERIAN, '|', (SELECT SUM(CAST(a.EstDiffusee AS int)) FROM pcol.Audience AS a WHERE a.Id IN (1200401, 1200402))) FROM jeu.InstanceV2 AS i WHERE i.INSTN_ID_INSTN = 1200001 => 0|0
 # La demande MJUD validee que RIG v2 cree a chaque modification (PROC_MJUD.cs:125-133 ; RIG_DEV, D2633000157 sur 2022J00002 : MJUD, V,
 # indicatif = le role, numeros = « role repertoire », dossier 2J = l'instance, date de validation, arrivee AUT et ligne du rapport
 # general close a « V ») -- l'instance du banc n'a pas de repertoire general. Le nom est celui des parties, PAS le nom courant
@@ -119,7 +119,7 @@ message: Instance 2026I12007 enregistrée dans la base du greffe : « Saisine tr
 fiche: 1200007
 Instance › IP Européenne = oui
 Instance › Saisine tribunal = 2026-02-01
-controle: SELECT INSTN_NUMERO_SOURCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200007 => SOURCE-1200007
+controle: SELECT INSTN_NUMERO_SOURCE FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200007 => SOURCE-1200007
 ---
 # 10. La meme valeur que la base : rien a enregistrer, rien de trace.
 geste: Enregistrer
@@ -136,5 +136,5 @@ ids: 1200006
 valeur: Instance › Note sur l'affaire = Note du banc, lot 16
 resultat: fait
 message: Instance 2026J12006 enregistrée dans la base du greffe : « Note sur l'affaire » ; demande D{QUANTIEME}00138 validée. Non repris par la V3 : au coffre-fort, la preuve de dépôt (service Infogreffe) et la date d'envoi (base EDI).
-controle: SELECT COUNT(*) FROM v2.INSTANCE WHERE INSTN_ID_INSTN = 1200006 AND DATEDIFF(minute, INSTN_DATE_MAJ_INFOG, GETDATE()) >= 50 AND INSTN_TOP_EXPERIAN = 0 => 1
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200006 AND DATEDIFF(minute, INSTN_DATE_MAJ_INFOG, GETDATE()) >= 50 AND INSTN_TOP_EXPERIAN = 0 => 1
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'MJUD' AND Etat = 'V' AND NumeroIndicatif = '2026J12006' => 1

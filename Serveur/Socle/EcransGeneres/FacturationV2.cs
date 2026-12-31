@@ -1675,7 +1675,7 @@ internal static class FacturationV2
     {
         EditionsEvenementV2.Instance? inst = null;
         await using (var r = await geste.LireAsync("""
-            SELECT INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_CODE_ACTE_PROCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            SELECT NumeroRole AS INSTN_NUM_ROLE, NumeroSource AS INSTN_NUMERO_SOURCE, NatureAffaire AS INSTN_NATURE_AFFAIRE, NatureParticuliere AS INSTN_NAT_AFF_PART, TypeActeProcedure AS INSTN_CODE_ACTE_PROCE FROM pcol.Instance WHERE Id = @i
             """, ct, new SqlParameter("@i", idInstance)))
             if (await r.ReadAsync(ct))
             {
@@ -1751,14 +1751,14 @@ internal static class FacturationV2
 
     private static async Task<FaitsInstance> FaitsInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var col = await EditionsV2.ColonnesAsync(geste, "v2.INSTANCE", ct);
-        var horsForfait = col.Contains("INSTN_ID_PRCLL") && await RelancesRsurv.Scalaire(geste, """
-            SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
-            WHERE i.INSTN_ID_INSTN = @i AND ISNULL(p.EstAuForfait, 0) = 0
+        var col = await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct);
+        var horsForfait = col.Contains("IdProcedure") && await RelancesRsurv.Scalaire(geste, """
+            SELECT COUNT(*) FROM pcol.Instance AS i JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
+            WHERE i.Id = @i AND ISNULL(p.EstAuForfait, 0) = 0
             """, ct, new SqlParameter("@i", idInstance)) is int h && h > 0;
-        var calendrier = col.Contains("INSTN_CALENDRIER") && await DemandeClotureeV2.TableAsync(geste, "ref.Calendrier", ct)
+        var calendrier = col.Contains("Calendrier") && await DemandeClotureeV2.TableAsync(geste, "ref.Calendrier", ct)
             && await RelancesRsurv.Scalaire(geste, """
-            SELECT COUNT(*) FROM v2.INSTANCE AS i JOIN ref.Calendrier AS c ON c.Code = i.INSTN_CALENDRIER WHERE i.INSTN_ID_INSTN = @i
+            SELECT COUNT(*) FROM pcol.Instance AS i JOIN ref.Calendrier AS c ON c.Code = i.Calendrier WHERE i.Id = @i
             """, ct, new SqlParameter("@i", idInstance)) is int k && k > 0;
         var parties = await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is int n ? n : 0;
         return new FaitsInstance(horsForfait, calendrier, parties > 2);
@@ -1974,11 +1974,11 @@ internal static class FacturationV2
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, ReglageFactureDemande, ct) is not { } reglage || idClient is not { } id)
             return $"sans édition de la facture (réglage {ReglageFactureDemande} absent de la base du greffe, comme RIG v2 qui n'en crée pas)";
         // « role repertoire », meme quand la demande porte en plus le numero de la procedure (MPC ; RIG_DEV, demandes 6817694 et 6815233).
-        string nomDemande = "", numeros = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUM_ROLE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is string role
+        string nomDemande = "", numeros = await RelancesRsurv.Scalaire(geste, "SELECT NumeroRole AS INSTN_NUM_ROLE FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", idInstance)) is string role
             ? await EditionsEvenement.RoleEtRepertoireAsync(geste, idInstance, role.Trim(), ct) : "";
         string? numeroSource = null;
         await using (var r = await geste.LireAsync("""
-            SELECT d.Nom AS DMND_NOM, (SELECT i.INSTN_NUMERO_SOURCE FROM v2.INSTANCE AS i WHERE i.INSTN_ID_INSTN = @i) AS NumeroSource
+            SELECT d.Nom AS DMND_NOM, (SELECT i.NumeroSource FROM pcol.Instance AS i WHERE i.Id = @i) AS NumeroSource
             FROM rcs.Demande AS d WHERE d.Id = @d
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@i", idInstance)))
             if (await r.ReadAsync(ct))

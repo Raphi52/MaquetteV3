@@ -42,7 +42,7 @@ internal sealed class LecteurPublicitesEnAttente : IRechercheEcran
     internal const string SansPrononce = "L'appel du prononcé n'a pas d'audience datée : RIG v2 fait choisir l'audience du prononcé, ce que la V3 ne reprend pas. Rien ne sera créé pour cette publicité.";
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) p.Id AS Id, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS NomCourant, pc.NumeroProcedure AS NumPc,
+        SELECT TOP (@plafond) p.Id AS Id, i.NumeroRole AS Role, i.NomCourant AS NomCourant, pc.NumeroProcedure AS NumPc,
                p.TypeEvenement AS Code, ap.DateAudience AS DateEp, p.DatePact AS DatePact,
                CONVERT(bit, CASE WHEN p.TexteMention IS NULL THEN 0 ELSE 1 END) AS Mof,
                CONVERT(bit, CASE WHEN p.TexteBodacc IS NULL THEN 0 ELSE 1 END) AS Bodacc, p.NomJournal AS Jal,
@@ -51,15 +51,15 @@ internal sealed class LecteurPublicitesEnAttente : IRechercheEcran
                COUNT(*) OVER () AS Total
         FROM pcol.EvenementEnAttente AS p
         JOIN pcol.AppelAffaire AS ad ON ad.Id = p.IdAppelDelibere
-        JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = ad.IdInstance
-        JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.INSTN_ID_PRCLL
+        JOIN pcol.Instance AS i ON i.Id = ad.IdInstance
+        JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
         JOIN pcol.Audience AS a ON a.Id = ad.IdAudience
-        LEFT JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = ad.TypeClassement
+        LEFT JOIN pcol.TypeClassement AS tc ON tc.Code = ad.TypeClassement
         LEFT JOIN pcol.AppelAffaire AS apr ON apr.Id = p.IdAppelPrononce
         LEFT JOIN pcol.Audience AS ap ON ap.Id = apr.IdAudience
         {{AudiencesV2.Jointures}}
         WHERE p.TraiteLe IS NULL /*filtre*/
-        ORDER BY a.DateAudience DESC, a.Id, ISNULL(tc.R_TYPECLASSE_PRONONCE, 0), ad.NumeroAppel, i.INSTN_NUM_ROLE, p.Id
+        ORDER BY a.DateAudience DESC, a.Id, ISNULL(tc.EstPrononce, 0), ad.NumeroAppel, i.NumeroRole, p.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -84,7 +84,7 @@ internal sealed class LecteurPublicitesEnAttente : IRechercheEcran
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            filtre += " AND (REPLACE(i.INSTN_NUM_ROLE, ' ', '') LIKE @role OR pc.NumeroProcedure LIKE @texte OR i.INSTN_NOM_COURANT LIKE @texte)";
+            filtre += " AND (REPLACE(i.NumeroRole, ' ', '') LIKE @role OR pc.NumeroProcedure LIKE @texte OR i.NomCourant LIKE @texte)";
             parametres.Add(new SqlParameter("@role", FormeLigne.Contient(recherche.Texte.Replace(" ", "", StringComparison.Ordinal))));
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }

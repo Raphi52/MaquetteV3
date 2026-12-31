@@ -109,6 +109,16 @@ internal static class DemandesRcs
         await geste.EcrireAsync($"DELETE FROM pcol.Evenement WHERE {condition}", ct, new SqlParameter("@id", id));
     }
 
+    /// <summary>
+    /// Supprime une instance, une fois ses parties, ses décisions et ses événements effacés ; les demandes qui la nommaient restent, sans elle, comme pour un événement.
+    /// Tout autre lien (appel, relance, formalité, instance jointe) refuse la suppression.
+    /// </summary>
+    internal static async Task SupprimerInstanceAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        await geste.EcrireAsync("DELETE FROM rcs.DemandeObjet WHERE IdInstance = @id", ct, new SqlParameter("@id", id));
+        await geste.EcrireAsync("DELETE FROM pcol.Instance WHERE Id = @id", ct, new SqlParameter("@id", id));
+    }
+
     /// <summary>Le type d'une demande : celui dont <paramref name="reference"/> est le code de traitement, le plus ancien s'il y en a plusieurs. Aucun : elle garde le sien.</summary>
     internal static Task<int> TyperAsync(GesteEnCours geste, int idDemande, string reference, CancellationToken ct)
         => geste.EcrireAsync("UPDATE rcs.Demande SET IdTypeDemande = ISNULL((SELECT TOP (1) t.Id FROM rcs.TypeDemande AS t WHERE t.Reference = @r ORDER BY t.Id), IdTypeDemande) WHERE Id = @d", ct,

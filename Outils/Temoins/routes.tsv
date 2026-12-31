@@ -4,11 +4,12 @@ GET /ecrans-generes/{greffe}/demandes/{id}/editions	couverte	15	15	12
 GET /ecrans-generes/{greffe}/editions/{id}/document	couverte	64	64	64	
 GET /ecrans-generes/{greffe}/pieces-numerisees/{guid}/document	couverte	6	6	6	
 GET /ecrans-generes/{greffe}/retours-demat/{id}/pieces/{nature}	non couverte	0	0	0	aucun accusé de La Poste dans la base figée (edi.PieceLrar est vide) : rien à demander (banc EcransGeneresBaseCheck)
-GET /ecrans-generes/{greffe}/{procedure}/fiches/{id}	couverte	449	449	449	
-GET /ecrans-generes/{greffe}/{procedure}/lignes	couverte	1019	1019	454	
+GET /ecrans-generes/{greffe}/{procedure}/choix	non couverte	0	0	0	aucun appel
+GET /ecrans-generes/{greffe}/{procedure}/fiches/{id}	couverte	514	514	514	
+GET /ecrans-generes/{greffe}/{procedure}/lignes	couverte	1116	1116	494	
 GET /ecrans-main/{greffe}/acteurs	couverte	1	1	1	
 GET /ecrans-main/{greffe}/actualites	toujours vide	1	1	0	aucune donnée dans la base figée
-GET /ecrans-main/{greffe}/affaires/{numero}	couverte	50	50	47	
+GET /ecrans-main/{greffe}/affaires/{numero}	couverte	51	51	48	
 GET /ecrans-main/{greffe}/alertes	couverte	1	1	1	
 GET /ecrans-main/{greffe}/audiences	couverte	1	1	1	
 GET /ecrans-main/{greffe}/audiences-supprimees	couverte	1	1	1	
@@ -36,6 +37,7 @@ GET /ecrans-main/{greffe}/ged-judiciaire/etats	couverte	1	1	1
 GET /ecrans-main/{greffe}/ged-judiciaire/natures	couverte	1	1	1	
 GET /ecrans-main/{greffe}/juges/{id}	non couverte	0	0	0	aucune clé déclarée dans cles.json pour {id}
 GET /ecrans-main/{greffe}/pieces-dematerialisees	couverte	1	1	1	
+GET /ecrans-main/{greffe}/pieces/sortie	couverte	1	1	1	
 GET /ecrans-main/{greffe}/redaction	couverte	1	1	1	
 GET /ecrans-main/{greffe}/redaction/listes	couverte	1	1	1	
 GET /ecrans-main/{greffe}/scanners	couverte	1	1	1	
@@ -192,6 +194,8 @@ POST /ecrans-main/{greffe}/ged-judiciaire/modifier	écriture	0	0	0
 POST /ecrans-main/{greffe}/imprimantes/declarer	écriture	0	0	0	
 POST /ecrans-main/{greffe}/juges	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 POST /ecrans-main/{greffe}/pieces-dematerialisees/etat	écriture	0	0	0	
+POST /ecrans-main/{greffe}/pieces/envoyer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
+POST /ecrans-main/{greffe}/pieces/imprimer	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 POST /ecrans-main/{greffe}/redaction/minute	non couverte	0	0	0	lecture ou écriture ? à classer dans cles.json (recherches, ecritures ou ecartees)
 POST /ecrans-main/{greffe}/redaction/valider	écriture	0	0	0	
 POST /ecrans-main/{greffe}/requisitions/commande	couverte	16	16	2	
@@ -335,6 +339,7 @@ GET /ecrans-generes/{greffe}/PROC_BE/fiches/{id}	couverte	12	12	12
 GET /ecrans-generes/{greffe}/PROC_BE/lignes	couverte	9	9	5	
 GET /ecrans-generes/{greffe}/PROC_BEN/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_BEN/lignes	couverte	12	12	8	
+GET /ecrans-generes/{greffe}/PROC_BOAP/lignes	couverte	6	6	2	
 GET /ecrans-generes/{greffe}/PROC_BODACCGESTION/lignes	toujours vide	3	3	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_BODCP/lignes	toujours vide	6	6	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_CENTRAVOC/lignes	couverte	4	4	1	
@@ -369,6 +374,8 @@ GET /ecrans-generes/{greffe}/PROC_CREANCECTRL/lignes	toujours vide	5	5	0	aucune 
 GET /ecrans-generes/{greffe}/PROC_CREANCEPC/lignes	toujours vide	5	5	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_CREANCESCLI/lignes	couverte	15	15	3	
 GET /ecrans-generes/{greffe}/PROC_CREANCESREEDIT/lignes	couverte	10	10	3	
+GET /ecrans-generes/{greffe}/PROC_CREANREP/fiches/{id}	couverte	12	12	12	
+GET /ecrans-generes/{greffe}/PROC_CREANREP/lignes	couverte	3	3	3	
 GET /ecrans-generes/{greffe}/PROC_DAS/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_DASBEN/lignes	toujours vide	1	1	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_DBEN_ALERT/lignes	couverte	11	11	7	
@@ -391,6 +398,7 @@ GET /ecrans-generes/{greffe}/PROC_ENCPERDUS/fiches/{id}	couverte	12	12	12
 GET /ecrans-generes/{greffe}/PROC_ENCPERDUS/lignes	couverte	7	7	3	
 GET /ecrans-generes/{greffe}/PROC_EPENATTENTE/lignes	couverte	4	4	2	
 GET /ecrans-generes/{greffe}/PROC_ETATAFFAIRE/lignes	couverte	5	5	2	
+GET /ecrans-generes/{greffe}/PROC_ETATEND/lignes	toujours vide	1	1	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_ETAT_RAPPROCHEMENT/lignes	couverte	7	7	2	
 GET /ecrans-generes/{greffe}/PROC_EXPERTBALANCE/lignes	couverte	10	10	8	
 GET /ecrans-generes/{greffe}/PROC_EXPERTCOMPTES/lignes	couverte	13	13	1	
@@ -439,7 +447,9 @@ GET /ecrans-generes/{greffe}/PROC_JVENTE/lignes	couverte	14	14	1
 GET /ecrans-generes/{greffe}/PROC_LCCLTCPTE/lignes	couverte	5	5	1	
 GET /ecrans-generes/{greffe}/PROC_LCGROUPEES/lignes	toujours vide	6	6	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_LIBAFFAIRE/lignes	couverte	6	6	1	
+GET /ecrans-generes/{greffe}/PROC_LISTEPC/lignes	couverte	5	5	2	
 GET /ecrans-generes/{greffe}/PROC_LISTE_DELIBERES/lignes	couverte	12	12	1	
+GET /ecrans-generes/{greffe}/PROC_MA1/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_MB1/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_MDIL/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_MDIL/lignes	couverte	9	9	6	
@@ -447,8 +457,8 @@ GET /ecrans-generes/{greffe}/PROC_MESIN/fiches/{id}	couverte	12	12	12
 GET /ecrans-generes/{greffe}/PROC_MESIN/lignes	couverte	7	7	1	
 GET /ecrans-generes/{greffe}/PROC_MJUD/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_MJUD/lignes	couverte	8	8	8	
-GET /ecrans-generes/{greffe}/PROC_MMA/fiches/{id}	couverte	7	7	7	
-GET /ecrans-generes/{greffe}/PROC_MMA/lignes	couverte	6	6	3	
+GET /ecrans-generes/{greffe}/PROC_MMA/fiches/{id}	couverte	12	12	12	
+GET /ecrans-generes/{greffe}/PROC_MMA/lignes	couverte	9	9	4	
 GET /ecrans-generes/{greffe}/PROC_MODCREANCE/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_MODCREANCE/lignes	couverte	7	7	4	
 GET /ecrans-generes/{greffe}/PROC_MOF/lignes	couverte	1	1	1	
@@ -479,13 +489,15 @@ GET /ecrans-generes/{greffe}/PROC_PCTPG/lignes	couverte	9	9	5
 GET /ecrans-generes/{greffe}/PROC_PREAUD/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_PREAUD/lignes	couverte	9	9	3	
 GET /ecrans-generes/{greffe}/PROC_RADIATION/lignes	couverte	1	1	1	
-GET /ecrans-generes/{greffe}/PROC_RADINS/fiches/{id}	couverte	7	7	7	
-GET /ecrans-generes/{greffe}/PROC_RADINS/lignes	couverte	11	11	4	
+GET /ecrans-generes/{greffe}/PROC_RADINS/fiches/{id}	couverte	12	12	12	
+GET /ecrans-generes/{greffe}/PROC_RADINS/lignes	couverte	9	9	3	
 GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_RCS_RAPP/lignes	couverte	9	9	9	
 GET /ecrans-generes/{greffe}/PROC_RECAPPCPYEUR/lignes	toujours vide	3	3	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_RECHENC/fiches/{id}	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_RECHENC/lignes	couverte	19	19	9	
+GET /ecrans-generes/{greffe}/PROC_RECHERCHE_INSCRIPTIONS/fiches/{id}	couverte	12	12	12	
+GET /ecrans-generes/{greffe}/PROC_RECHERCHE_INSCRIPTIONS/lignes	couverte	19	19	6	
 GET /ecrans-generes/{greffe}/PROC_REDA_MASSE/lignes	couverte	7	7	3	
 GET /ecrans-generes/{greffe}/PROC_REGENLIGNE/lignes	couverte	7	7	3	
 GET /ecrans-generes/{greffe}/PROC_REGR/lignes	couverte	6	6	2	
@@ -496,8 +508,10 @@ GET /ecrans-generes/{greffe}/PROC_RELCLI/lignes	couverte	1	1	1
 GET /ecrans-generes/{greffe}/PROC_RELCPTEPC/lignes	couverte	13	13	10	
 GET /ecrans-generes/{greffe}/PROC_RELVEBOD/lignes	couverte	4	4	2	
 GET /ecrans-generes/{greffe}/PROC_REMBANQ/lignes	couverte	8	8	1	
-GET /ecrans-generes/{greffe}/PROC_REN/fiches/{id}	couverte	2	2	2	
-GET /ecrans-generes/{greffe}/PROC_REN/lignes	couverte	10	10	3	
+GET /ecrans-generes/{greffe}/PROC_REN/fiches/{id}	couverte	12	12	12	
+GET /ecrans-generes/{greffe}/PROC_REN/lignes	couverte	10	10	4	
+GET /ecrans-generes/{greffe}/PROC_RENTP/fiches/{id}	couverte	1	1	1	
+GET /ecrans-generes/{greffe}/PROC_RENTP/lignes	couverte	12	12	1	
 GET /ecrans-generes/{greffe}/PROC_REPRIPM/lignes	couverte	9	9	1	
 GET /ecrans-generes/{greffe}/PROC_REQUETES/lignes	toujours vide	4	4	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_RETAUD/fiches/{id}	couverte	12	12	12	
@@ -506,16 +520,20 @@ GET /ecrans-generes/{greffe}/PROC_RETOURLRAR/fiches/{id}	couverte	11	11	11
 GET /ecrans-generes/{greffe}/PROC_RETOURLRAR/lignes	couverte	3	3	1	
 GET /ecrans-generes/{greffe}/PROC_RNSURVDEMAT/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_ROF/lignes	couverte	1	1	1	
+GET /ecrans-generes/{greffe}/PROC_RRME/lignes	couverte	4	4	3	
 GET /ecrans-generes/{greffe}/PROC_RSURV/lignes	toujours vide	5	5	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_SDEMATJUD/lignes	toujours vide	1	1	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_SIGNJUD/lignes	couverte	19	19	9	
 GET /ecrans-generes/{greffe}/PROC_SRBE_RAPPEL/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_STATINTERNES/lignes	couverte	7	7	6	
+GET /ecrans-generes/{greffe}/PROC_STATNANTI/lignes	couverte	5	5	4	
 GET /ecrans-generes/{greffe}/PROC_STATS/lignes	couverte	6	6	3	
 GET /ecrans-generes/{greffe}/PROC_SUIVIENCAISS/lignes	couverte	4	4	2	
 GET /ecrans-generes/{greffe}/PROC_SURV/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_SURVIP/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_TRANSDOC/lignes	toujours vide	1	1	0	aucune donnée dans la base figée
+GET /ecrans-generes/{greffe}/PROC_TRA_INS/fiches/{id}	couverte	1	1	1	
+GET /ecrans-generes/{greffe}/PROC_TRA_INS/lignes	couverte	12	12	3	
 GET /ecrans-generes/{greffe}/PROC_TRCJNRET/lignes	couverte	9	9	4	
 GET /ecrans-generes/{greffe}/PROC_TROPPERCU/lignes	couverte	12	12	1	
 GET /ecrans-generes/{greffe}/PROC_VCHIFFRES/fiches/{id}	couverte	12	12	12	
@@ -533,7 +551,13 @@ GET /ecrans-generes/{greffe}/PROC_XACTION/fiches/{id}	couverte	9	9	9
 GET /ecrans-generes/{greffe}/PROC_XACTION/lignes	couverte	8	8	5	
 GET /ecrans-generes/{greffe}/PROC_XAFF/fiches/{id}	couverte	12	12	12	
 GET /ecrans-generes/{greffe}/PROC_XAFF/lignes	couverte	8	8	8	
+GET /ecrans-generes/{greffe}/PROC_XDAS/fiches/{id}	couverte	3	3	3	
+GET /ecrans-generes/{greffe}/PROC_XDAS/lignes	couverte	8	8	5	
+GET /ecrans-generes/{greffe}/PROC_XDCA/fiches/{id}	couverte	11	11	11	
+GET /ecrans-generes/{greffe}/PROC_XDCA/lignes	couverte	8	8	4	
 GET /ecrans-generes/{greffe}/PROC_XEX/fiches/{id}	couverte	2	2	2	
 GET /ecrans-generes/{greffe}/PROC_XEX/lignes	couverte	6	6	6	
-GET /ecrans-generes/{greffe}/PROC_XINS/fiches/{id}	couverte	11	11	11	
-GET /ecrans-generes/{greffe}/PROC_XINS/lignes	couverte	9	9	3	
+GET /ecrans-generes/{greffe}/PROC_XINS/fiches/{id}	couverte	12	12	12	
+GET /ecrans-generes/{greffe}/PROC_XINS/lignes	couverte	9	9	4	
+GET /ecrans-generes/{greffe}/PROC_XXINS/fiches/{id}	couverte	4	4	4	
+GET /ecrans-generes/{greffe}/PROC_XXINS/lignes	couverte	12	12	4	

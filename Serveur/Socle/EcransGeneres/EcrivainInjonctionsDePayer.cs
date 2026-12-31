@@ -61,7 +61,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   5. la facture (FacturationV2.PreparerAsync : client, articles, encaissement -- son champ en rouge) ;
 ///   6. la numérotation donne ses numéros (num.Attribuer : type inconnu ou série pleine = refus, rien d'écrit).
 ///
-/// CE QUI S'ÉCRIT : rcs.Affaire et rcs.Demande IPE VALIDÉE (ou la demande IPE_TRIDIG reprise), son DOSSIER_DEMANDE 2J ; v2.INSTANCE (rôle
+/// CE QUI S'ÉCRIT : rcs.Affaire et rcs.Demande IPE VALIDÉE (ou la demande IPE_TRIDIG reprise), son DOSSIER_DEMANDE 2J ; pcol.Instance (rôle
 /// de la série du code affaire, répertoire JGAFF) ; v2.PARTIE (demandeurs DOIP avec copie de la décision, défendeur FOIP lié à son
 /// dossier) ; v2.DECISION_JUDICIAIRE préparée ; v2.CHEF_DEMANDE ; la facture (articles, facture, encaissement) ; v2.DEMANDE_EDITION du
 /// KBis ou du certificat ; la formalité Tribunal digital traitée. Trace : famille « affaire », « a cree », puis la facture.
@@ -300,8 +300,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         var parametreEdition = lien.IdDossier is not null ? await EditionsV2.ParametreAsync(geste, EditionKbis, ct)
                              : lien.IdNonInscrit is not null ? await EditionsV2.ParametreAsync(geste, EditionCertificat, ct) : null;
         // L'ordonnance de la décision préparée : le paramètre d'édition de son type (R_TYPEDECISI_PARAMETRE_EDITION), lu avant d'écrire.
-        var parametreOrdonnance = (await RelancesRsurv.ColonnesAsync(geste, "v2.TYPE_DECISION", ct)).Contains("R_TYPEDECISI_PARAMETRE_EDITION")
-            && await RelancesRsurv.Scalaire(geste, "SELECT R_TYPEDECISI_PARAMETRE_EDITION FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t", ct,
+        var parametreOrdonnance = await RelancesRsurv.Scalaire(geste, "SELECT ParametreEdition AS R_TYPEDECISI_PARAMETRE_EDITION FROM pcol.TypeDecision WHERE Code = @t", ct,
                                             new SqlParameter("@t", type.Valeur)) is string { Length: > 0 } codeOrdonnance
             ? await EditionsV2.ParametreAsync(geste, codeOrdonnance.Trim(), ct) : null;
 
@@ -323,7 +322,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         if (creeeInstance is null) return IssueGeste.Refuser(refus!);
         var idInstance = creeeInstance.Id;
         var id = idInstance.ToString(CultureInfo.InvariantCulture);
-        await geste.EcrireAsync("UPDATE v2.INSTANCE SET INSTN_ID_JUG = @juge WHERE INSTN_ID_INSTN = @i AND @juge IS NOT NULL", ct,
+        await geste.EcrireAsync("UPDATE pcol.Instance SET IdJuge = @juge WHERE Id = @i AND @juge IS NOT NULL", ct,
             new SqlParameter("@juge", (object?)idJuge ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int }, new SqlParameter("@i", idInstance));
         // La copie de la décision (DOIP oui, FOIP non dans RIG_DEV : 2 088 / 2 048 parties d'IP depuis 2025) ; le lien RCS du défendeur.
         await geste.EcrireAsync("""
@@ -410,7 +409,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         string? edition = null;
         if (parametreEdition is not null)
         {
-            var numeroSource = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_NUMERO_SOURCE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+            var numeroSource = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS INSTN_NUMERO_SOURCE FROM pcol.Instance WHERE Id = @i", ct,
                                                             new SqlParameter("@i", idInstance)) as string;
             edition = lien.IdDossier is not null ? "KBis" : "Certificat de Non-Inscription";
             await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametreEdition, edition, "INSTANCE", numeroSource, null, null, ct);
@@ -511,8 +510,8 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 
     /// <summary>Les événements de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA, codes séparés par « ; ») ; aucun sans la colonne.</summary>
     internal static async Task<List<string>> CodesCreationAsync(GesteEnCours geste, string codeAffaire, CancellationToken ct)
-        => (await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_AFFAIRE", ct)).Contains("R_CODEAFFAIR_CODE_EVE_PRO_CREA")
-           && await RelancesRsurv.Scalaire(geste, "SELECT R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ct,
+        => (await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeAffaire", ct)).Contains("EvenementsCreation")
+           && await RelancesRsurv.Scalaire(geste, "SELECT EvenementsCreation AS R_CODEAFFAIR_CODE_EVE_PRO_CREA FROM pcol.TypeAffaire WHERE Code = @c", ct,
                                            new SqlParameter("@c", codeAffaire)) is string codes
             ? [.. codes.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)]
             : [];
@@ -570,9 +569,9 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
     private static async Task<IpPrecedente?> IpPrecedenteAsync(GesteEnCours geste, string role, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (2) INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_CODE_AFFAIRE, INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_CODE_ACTE_PROCE,
-                   INSTN_DATE_ACTE, INSTN_DATE_SAISINE_GREFFE, INSTN_ID_JUG
-            FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @r AND INSTN_TYPE_INSTANCE = 'IP' ORDER BY INSTN_ID_INSTN DESC
+            SELECT TOP (2) Id AS INSTN_ID_INSTN, NumeroRole AS INSTN_NUM_ROLE, TypeAffaire AS INSTN_CODE_AFFAIRE, NatureAffaire AS INSTN_NATURE_AFFAIRE, NatureParticuliere AS INSTN_NAT_AFF_PART, TypeActeProcedure AS INSTN_CODE_ACTE_PROCE,
+                   DateActe AS INSTN_DATE_ACTE, DateSaisine AS INSTN_DATE_SAISINE_GREFFE, IdJuge AS INSTN_ID_JUG
+            FROM pcol.Instance WHERE NumeroRole = @r AND TypeInstance = 'IP' ORDER BY Id DESC
             """, ct, new SqlParameter("@r", role.Trim()));
         if (!await r.ReadAsync(ct)) return null;
         string? T(string c) => r[c] is string s && s.Trim().Length > 0 ? s.Trim() : null;
@@ -640,34 +639,30 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
     /// <summary>Le type de décision <paramref name="valeur"/> utilisable en saisie, et ce qu'il donne à la décision préparée.</summary>
     private static async Task<TypeDecisionLu?> TypeDecisionAsync(GesteEnCours geste, string valeur, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.TYPE_DECISION", ct);
-        string C(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
-        await using var r = await geste.LireAsync($"""
-            SELECT R_TYPEDECISI_VALEUR, {C("R_TYPEDECISI_ACCEPTE")}, {C("R_TYPEDECISI_RESSORT")}, {C("R_TYPEDECISI_AVANT_DIRE_DROIT")},
-                   {C("R_TYPEDECISI_CONTRADICTOIRE")}, {C("R_TYPEDECISI_AVEC_PIECE_NUMERISE")}, {C("R_TYPEDECISI_NATURE_DOC_GED")},
-                   {C("R_TYPEDECISI_TYPE_DEPOSANT_GED")}, {C("R_TYPEDECISI_NOM_DEPOSANT_GED")}, {C("R_TYPEDECISI_UTILISABLE_SAISIE")}
-            FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @t
+        await using var r = await geste.LireAsync("""
+            SELECT Code, EstAcceptee, Ressort, AvantDireDroit, Contradictoire, APieceNumerisee, NaturePiece, TypeDeposant, NomDeposant, EstActif
+            FROM pcol.TypeDecision WHERE Code = @t
             """, ct, new SqlParameter("@t", valeur));
         if (!await r.ReadAsync(ct)) return null;
-        if (r["R_TYPEDECISI_UTILISABLE_SAISIE"] is bool utilisable && !utilisable) return null;
+        if (r["EstActif"] is bool utilisable && !utilisable) return null;
         string? T(string c) => r[c] is DBNull ? null : Convert.ToString(r[c], CultureInfo.InvariantCulture)!.Trim() switch
         {
             "True" => "1", "False" => "0", var x => x.Length == 0 ? null : x,
         };
-        return new TypeDecisionLu(FormeLigne.Texte(r, "R_TYPEDECISI_VALEUR"), r["R_TYPEDECISI_ACCEPTE"] is bool b ? b : null, T("R_TYPEDECISI_RESSORT"),
-            T("R_TYPEDECISI_AVANT_DIRE_DROIT"), T("R_TYPEDECISI_CONTRADICTOIRE"), r["R_TYPEDECISI_AVEC_PIECE_NUMERISE"] is true,
-            T("R_TYPEDECISI_NATURE_DOC_GED"), T("R_TYPEDECISI_TYPE_DEPOSANT_GED"), T("R_TYPEDECISI_NOM_DEPOSANT_GED"));
+        return new TypeDecisionLu(FormeLigne.Texte(r, "Code"), r["EstAcceptee"] is bool b ? b : null, T("Ressort"),
+            T("AvantDireDroit"), T("Contradictoire"), r["APieceNumerisee"] is true,
+            T("NaturePiece"), T("TypeDeposant"), T("NomDeposant"));
     }
 
-    /// <summary>CODE_AFFAIRE.GetLstCodesTypesDecisionsPossible : le type est dans R_CODEAFFAIR_TYPE_DECISION_OUI (s'il est donné) et hors de
-    /// R_CODEAFFAIR_TYPE_DECISION_NON (s'il est donné).</summary>
+    /// <summary>CODE_AFFAIRE.GetLstCodesTypesDecisionsPossible : le type est dans DecisionsAdmises (s'il est donné) et hors de
+    /// DecisionsExclues (s'il est donné).</summary>
     private static async Task<bool> TypePermisAsync(GesteEnCours geste, string code, string type, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_AFFAIRE", ct);
-        if (!colonnes.Contains("R_CODEAFFAIR_TYPE_DECISION_OUI") || !colonnes.Contains("R_CODEAFFAIR_TYPE_DECISION_NON")) return true;
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeAffaire", ct);
+        if (!colonnes.Contains("DecisionsAdmises") || !colonnes.Contains("DecisionsExclues")) return true;
         string oui, non;
         await using (var r = await geste.LireAsync(
-            "SELECT R_CODEAFFAIR_TYPE_DECISION_OUI, R_CODEAFFAIR_TYPE_DECISION_NON FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @c", ct,
+            "SELECT DecisionsAdmises AS R_CODEAFFAIR_TYPE_DECISION_OUI, DecisionsExclues AS R_CODEAFFAIR_TYPE_DECISION_NON FROM pcol.TypeAffaire WHERE Code = @c", ct,
             new SqlParameter("@c", code)))
         {
             if (!await r.ReadAsync(ct)) return true;

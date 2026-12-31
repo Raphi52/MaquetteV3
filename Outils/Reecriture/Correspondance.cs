@@ -13,7 +13,7 @@ public sealed record ColonneNeuve(string Nom, string Type, bool Obligatoire, boo
 /// <param name="V3">Diligence</param>
 /// <param name="CleV2">La colonne V2 de la clé.</param>
 /// <param name="Colonnes">Colonne V2 -> colonne V3.</param>
-/// <param name="Converties">Les colonnes V2 dont l'import change le type (float -> decimal).</param>
+/// <param name="Converties">Les colonnes V2 dont l'import change le type (float -> decimal) ; un code vide devenu NULL ou un jour sans son heure se lisent comme avant.</param>
 /// <param name="Neuves">Les colonnes de la table V3 d'après Base/migrations ; vide si aucune migration ne la crée.</param>
 /// <param name="LiensChanges">Les colonnes V2 dont la valeur n'est plus la même en V3, avec la raison (<see cref="Correspondance.LienChange"/>).</param>
 public sealed record TableVisee(string V2, string Schema, string V3, string CleV2, IReadOnlyDictionary<string, string> Colonnes,
@@ -153,10 +153,10 @@ public sealed class Correspondance
                 var rendues = carte.Rendues.Keys.ToDictionary(c => c, c => $"valeur changée : v2.{carte.V2}.{c} se lit maintenant par « {carte.Rendues[c]} »", StringComparer.OrdinalIgnoreCase);
                 colonnes.AddRange(carte.Rendues.Keys.Select(c => (carte.V2, c)));
                 var (schema, table) = (vue.Base.Split('.')[0], vue.Base.Split('.')[1]);
-                tables[carte.V2] = new TableVisee(carte.V2, carte.Schema, carte.V3, carte.CleV2, Noms(vue.Colonnes.ContainsKey), carte.Conversions.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase),
+                tables[carte.V2] = new TableVisee(carte.V2, carte.Schema, carte.V3, carte.CleV2, Noms(vue.Colonnes.ContainsKey), TypesChanges(carte),
                                                   vue.Colonnes.ToDictionary(c => c.Key, c => c.Value with { Obligatoire = false }, StringComparer.OrdinalIgnoreCase), rendues)
                 {
-                    Base = vue.EstFiltree ? null : new TableVisee(carte.V2, schema, table, carte.CleV2, Noms(vue.DeLaBase.Contains), carte.Conversions.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), neuves[vue.Base], rendues),
+                    Base = vue.EstFiltree ? null : new TableVisee(carte.V2, schema, table, carte.CleV2, Noms(vue.DeLaBase.Contains), TypesChanges(carte), neuves[vue.Base], rendues),
                 };
                 continue;
             }
@@ -183,7 +183,7 @@ public sealed class Correspondance
                 carte.Colonnes.Where(c => (siennesNeuves.Count == 0 || siennesNeuves.ContainsKey(c.V3)) && !changes.ContainsKey(c.V2))
                               .GroupBy(c => c.V2, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() == 1)
                               .ToDictionary(g => g.Key, g => g.First().V3, StringComparer.OrdinalIgnoreCase),
-                carte.Conversions.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase), siennesNeuves, changes);
+                TypesChanges(carte), siennesNeuves, changes);
         }
         return new Correspondance(tables, aLaMain, colonnes, fautes);
     }
@@ -196,6 +196,9 @@ public sealed class Correspondance
     private static string? LienChange(List<CarteTable> visees, string colonne)
         => visees is [var seule] && seule.Colonnes.Any(c => string.Equals(c.V2, seule.CleV2, StringComparison.OrdinalIgnoreCase) && string.Equals(c.V3, colonne, StringComparison.OrdinalIgnoreCase))
             ? null : string.Join(" ou ", visees.Select(v => v.CleV2).Distinct());
+
+    private static HashSet<string> TypesChanges(CarteTable carte)
+        => carte.Conversions.Where(c => c.Value != Conversion.VideEnNull && c.Value != Conversion.JourSeul).Select(c => c.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Pourquoi le modèle cible demande de refaire cette table à la main ; null si elle passe telle quelle à la table V3 de la carte.</summary>
     private static string? ARefondre(SortCible sort, string cible) => sort switch

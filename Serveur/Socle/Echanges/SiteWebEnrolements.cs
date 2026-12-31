@@ -131,7 +131,7 @@ public static class EnrolementsSiteWeb
             """, id, ct)).FirstOrDefault() ?? throw new InvalidDataException("elle n'est plus sur le site");
         var audience = int.TryParse(a["IDAudience"], NumberStyles.None, CultureInfo.InvariantCulture, out var n)
             ? (await LireAsync(baseGreffe, "SELECT DateAudience FROM pcol.Audience WHERE Id = @id", n, ct)).FirstOrDefault()?["DateAudience"] ?? "" : "";
-        var principale = a["Num_Role_Princ"].Length == 0 ? "" : (await LireAsync(baseGreffe, "SELECT TOP (1) INSTN_ID_INSTN FROM v2.INSTANCE WHERE INSTN_NUM_ROLE = @id", a["Num_Role_Princ"], ct)).FirstOrDefault()?["INSTN_ID_INSTN"] ?? "";
+        var principale = a["Num_Role_Princ"].Length == 0 ? "" : (await LireAsync(baseGreffe, "SELECT TOP (1) Id AS INSTN_ID_INSTN FROM pcol.Instance WHERE NumeroRole = @id", a["Num_Role_Princ"], ct)).FirstOrDefault()?["INSTN_ID_INSTN"] ?? "";
         var doc = new XmlDocument();
         doc.AppendChild(doc.CreateXmlDeclaration("1.0", "utf-8", null));
         XmlElement Sous(XmlNode parent, string nom) { var e = doc.CreateElement(nom); parent.AppendChild(e); return e; }
@@ -246,7 +246,7 @@ public static class EnrolementsSiteWeb
         string Choisi(string champ, string transmis) => (geste.Valeur(TraitementEnrolement.Section, champ) ?? "").Trim() is { Length: > 0 } saisi ? saisi : transmis;
         var (codeAffaire, nature, codeActe) = (Choisi(TraitementEnrolement.CodeAffaire, V("CODE_AFFAIRE")), Choisi(TraitementEnrolement.Nature, V("NATURE_AFFAIRE")), V("CODE_ACTE"));
         var code = await CreationV2.CodeAffaireAsync(geste, codeAffaire, codeActe, ct) ?? throw new AvocatsAcceptation.Impossible($"Le code affaire {codeAffaire} n'existe pas au greffe.");
-        await using (var r = await geste.LireAsync("SELECT 1 FROM v2.NATURE_AFFAIRE WHERE R_NATUREAFFA_VALEUR = @n", ct, new SqlParameter("@n", nature)))
+        await using (var r = await geste.LireAsync("SELECT 1 FROM pcol.NatureAffaire WHERE Code = @n", ct, new SqlParameter("@n", nature)))
             if (!await r.ReadAsync(ct)) throw new AvocatsAcceptation.Impossible($"« {nature} » n'est pas une nature d'affaire du greffe.");
         var texteActe = Choisi(TraitementEnrolement.DateActe, V("DATE_ACTE"));
         var acte = texteActe.Length == 0 ? (DateTime?)null : DateTime.TryParse(texteActe, Francais, DateTimeStyles.None, out var lue) ? lue.Date : throw new AvocatsAcceptation.Impossible($"« {texteActe} » n'est pas une date.");
@@ -380,8 +380,8 @@ public static class EnrolementsSiteWeb
             await using var r = await LectureV2.LireAsync(baseGreffe, sql, ct, new SqlParameter("@v", valeur));
             if (!await r.ReadAsync(ct)) anomalies.Add(sinon);
         }
-        await Verifier("SELECT 1 FROM v2.CODE_AFFAIRE WHERE R_CODEAFFAIR_VALEUR = @v", V("CODE_AFFAIRE"), $"Code affaire inconnu du greffe : {V("CODE_AFFAIRE")}");
-        await Verifier("SELECT 1 FROM v2.NATURE_AFFAIRE WHERE R_NATUREAFFA_VALEUR = @v", V("NATURE_AFFAIRE"), $"Nature d'affaire inconnue du greffe : {V("NATURE_AFFAIRE")}");
+        await Verifier("SELECT 1 FROM pcol.TypeAffaire WHERE Code = @v", V("CODE_AFFAIRE"), $"Code affaire inconnu du greffe : {V("CODE_AFFAIRE")}");
+        await Verifier("SELECT 1 FROM pcol.NatureAffaire WHERE Code = @v", V("NATURE_AFFAIRE"), $"Nature d'affaire inconnue du greffe : {V("NATURE_AFFAIRE")}");
         await Verifier("SELECT 1 FROM pcol.Audience WHERE CONVERT(varchar(12), Id) = @v AND DateAudience IS NOT NULL", V("ID_AUDIENCE"), $"Audience non trouvée : n° {V("ID_AUDIENCE")}");
         foreach (var cote in new[] { "DEMANDEUR", "DEFENDEUR" })
         {
@@ -408,8 +408,8 @@ public static class EnrolementsSiteWeb
     internal static async Task<CourrielCompose?> ConfirmationAsync(SqlConnection baseGreffe, int id, string expediteur, CancellationToken ct)
     {
         await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT w.WDMND_ADRESSE_MAIL AS Mail, w.WDMND_DATE AS Le, i.INSTN_NUM_ROLE AS Role, i.INSTN_NOM_COURANT AS Nom, (SELECT TOP (1) SiteLocal FROM ref.InformationGreffe) AS Site, (SELECT TOP (1) PRMED_DE_NOM_MIN FROM v2.PARAM_EDITIONS) AS DeNom
-            FROM v2.DEMAT_RPJC_ENR AS e JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.RPJCE_ID_INSTN JOIN v2.WEB_DEMANDE AS w ON CONVERT(varchar(12), w.WDMND_ID_WEB) = e.RPJCE_REFERENCE_DEMANDE AND w.WDMND_ID_INSTN = i.INSTN_ID_INSTN
+            SELECT w.WDMND_ADRESSE_MAIL AS Mail, w.WDMND_DATE AS Le, i.NumeroRole AS Role, i.NomCourant AS Nom, (SELECT TOP (1) SiteLocal FROM ref.InformationGreffe) AS Site, (SELECT TOP (1) PRMED_DE_NOM_MIN FROM v2.PARAM_EDITIONS) AS DeNom
+            FROM v2.DEMAT_RPJC_ENR AS e JOIN pcol.Instance AS i ON i.Id = e.RPJCE_ID_INSTN JOIN v2.WEB_DEMANDE AS w ON CONVERT(varchar(12), w.WDMND_ID_WEB) = e.RPJCE_REFERENCE_DEMANDE AND w.WDMND_ID_INSTN = i.Id
             WHERE e.RPJCE_ID_RPJCE = @id AND e.RPJCE_ETAT_TRAITEMENT_RIG = 'A' AND e.RPJCE_NOM_FICHIER_ORIGINE LIKE '%-ETAW-%'
             """, ct, new SqlParameter("@id", SqlDbType.Int) { Value = id });
         if (!await r.ReadAsync(ct)) return null;

@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Clôture » (PROC_CLOT, web/src/ecrans/EcranCloture.tsx) : les procédures collectives dont l'examen de clôture approche,
-/// lues dans la base V3 du greffe (pcol.ProcedureCollective, pcol.Evenement, pcol.MandataireDesigne, v2.INSTANCE recopiée ;
+/// lues dans la base V3 du greffe (pcol.ProcedureCollective, pcol.Evenement, pcol.MandataireDesigne, pcol.Instance ;
 /// rcs.Dossier). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_CLOT\PROC_CLOT\1-4-5 Selection PC\OPE_SELECT_PC.cs,
@@ -65,8 +65,8 @@ public static class LectureCloture
     internal static readonly string AExaminer = $"""
         p.EstExterieure = 0 AND p.MotifCloture IS NULL
           AND EXISTS (SELECT 1 FROM pcol.Evenement AS e WHERE {Evenement4Clo})
-          AND NOT EXISTS (SELECT 1 FROM v2.INSTANCE AS i
-                          WHERE i.INSTN_ID_PRCLL = p.Id AND i.INSTN_CODE_AFFAIRE IN (@code1, @code2, @code3))
+          AND NOT EXISTS (SELECT 1 FROM pcol.Instance AS i
+                          WHERE i.IdProcedure = p.Id AND i.TypeAffaire IN (@code1, @code2, @code3))
         """;
 
     // « Dernier courrier envoyé » (:678-682) : la plus grande date des évènements de la PC au code du courrier aux débiteurs
@@ -201,12 +201,12 @@ public static class LectureCloture
     /// avant dire droit (DCJDC_AVANT_DIRE_DROIT = '1'). Une seule décision ne sort pas l'instance de la liste.
     /// </summary>
     internal const string FiltreConvocations = """
-          AND i.INSTN_CODE_AFFAIRE IN (@code2, @code3)
-          AND i.INSTN_DATE_ENROLEMENT >= @liv
-          AND NOT EXISTS (SELECT 1 FROM pcol.Evenement AS c WHERE c.IdInstance = i.INSTN_ID_INSTN AND c.TypeEvenement IN (@conv1))
+          AND i.TypeAffaire IN (@code2, @code3)
+          AND i.DateEnrolement >= @liv
+          AND NOT EXISTS (SELECT 1 FROM pcol.Evenement AS c WHERE c.IdInstance = i.Id AND c.TypeEvenement IN (@conv1))
           AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS dj
-               LEFT JOIN v2.TYPE_DECISION AS td ON td.R_TYPEDECISI_VALEUR = dj.DCJDC_TYPE_DECISION
-               WHERE dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND ISNULL(td.R_TYPEDECISI_ADD_EXPERTISE, 0) = 0
+               LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION
+               WHERE dj.DCJDC_ID_INSTN = i.Id AND ISNULL(td.AExpertise, 0) = 0
                  AND ISNULL(dj.DCJDC_AVANT_DIRE_DROIT, '') <> '1') <= 1
         """;
 
@@ -236,31 +236,31 @@ public static class LectureCloture
     /// saisine d'office. <paramref name="huissier"/> : l'huissier de la convocation (<see cref="HuissierConvocation"/>).
     /// </summary>
     private static string RequeteEnrolements(string huissier, string filtre) => $"""
-        SELECT TOP (@plafond) i.INSTN_ID_INSTN, i.INSTN_NUM_ROLE, i.INSTN_NUM_REP_GENERAL, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, i.INSTN_DATE_ENROLEMENT,
-               ISNULL(ap.Libelle, ISNULL(i.INSTN_CODE_ACTE_PROCE, '')) AS Acte, dem.Designation AS Demandeur,
+        SELECT TOP (@plafond) i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NumeroRepertoire AS INSTN_NUM_REP_GENERAL, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, i.DateEnrolement AS INSTN_DATE_ENROLEMENT,
+               ISNULL(ap.Libelle, ISNULL(i.TypeActeProcedure, '')) AS Acte, dem.Designation AS Demandeur,
                CASE WHEN def.Nombre > 1 THEN '[' + CONVERT(varchar(10), def.Nombre) + '] ' ELSE '' END + ISNULL(def.Designation, '') AS Defendeur,
                app.DateAudience, app.Heure, app.Chambre, app.TypeClassement, app.HeureAppel,
                conv.TypeEvenement AS Convocation, conv.DateEvenement AS DateConvocation, {huissier} AS HuissierConvocation,
                (SELECT MAX(e.DateEvenement) FROM pcol.Evenement AS e
                 WHERE e.IdProcedure = p.Id AND e.TypeEvenement LIKE '4CLO%' AND e.EstSurvenu = 1) AS ExamenSurvenu,
                COUNT(*) OVER () AS Total
-        FROM v2.INSTANCE AS i
-        JOIN pcol.ProcedureCollective AS p ON p.Id = i.INSTN_ID_PRCLL
-        LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.INSTN_CODE_ACTE_PROCE
+        FROM pcol.Instance AS i
+        JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
+        LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.TypeActeProcedure
         OUTER APPLY (SELECT TOP (1) pr.PRT_DESIGNATION AS Designation FROM v2.PARTIE AS pr
-                     WHERE pr.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pr.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY pr.PRT_NUM_ORDRE, pr.PRT_ID_PRT) AS dem
+                     WHERE pr.PRT_ID_INSTN = i.Id AND pr.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY pr.PRT_NUM_ORDRE, pr.PRT_ID_PRT) AS dem
         OUTER APPLY (SELECT TOP (1) pr.PRT_DESIGNATION AS Designation, COUNT(*) OVER () AS Nombre FROM v2.PARTIE AS pr
-                     WHERE pr.PRT_ID_INSTN = i.INSTN_ID_INSTN AND pr.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY pr.PRT_NUM_ORDRE, pr.PRT_ID_PRT) AS def
+                     WHERE pr.PRT_ID_INSTN = i.Id AND pr.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY pr.PRT_NUM_ORDRE, pr.PRT_ID_PRT) AS def
         OUTER APPLY (SELECT TOP (1) a.DateAudience, a.Heure, a.Chambre, aa.TypeClassement, aa.HeureAppel
                      FROM pcol.AppelAffaire AS aa LEFT JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
-                     WHERE aa.IdInstance = i.INSTN_ID_INSTN ORDER BY aa.NumeroOrdre, aa.Id) AS app
+                     WHERE aa.IdInstance = i.Id ORDER BY aa.NumeroOrdre, aa.Id) AS app
         OUTER APPLY (SELECT TOP (1) e.Id, e.TypeEvenement, e.DateEvenement FROM pcol.Evenement AS e
-                     WHERE e.IdInstance = i.INSTN_ID_INSTN AND e.EstSurvenu = 1 AND e.TypeEvenement IN (@conv1, @conv2, @conv3)
+                     WHERE e.IdInstance = i.Id AND e.EstSurvenu = 1 AND e.TypeEvenement IN (@conv1, @conv2, @conv3)
                      ORDER BY e.DateEvenement DESC, e.Id DESC) AS conv
-        WHERE i.INSTN_CODE_AFFAIRE IN (@code1, @code2, @code3)
-          AND (@du IS NULL OR i.INSTN_DATE_ENROLEMENT >= @du) AND (@au IS NULL OR i.INSTN_DATE_ENROLEMENT < DATEADD(day, 1, @au))
+        WHERE i.TypeAffaire IN (@code1, @code2, @code3)
+          AND (@du IS NULL OR i.DateEnrolement >= @du) AND (@au IS NULL OR i.DateEnrolement < DATEADD(day, 1, @au))
           {filtre}
-        ORDER BY i.INSTN_DATE_ENROLEMENT DESC, i.INSTN_ID_INSTN DESC
+        ORDER BY i.DateEnrolement DESC, i.Id DESC
         """;
 
     /// <summary>Les instances de clôture enrôlées (<see cref="RequeteEnrolements"/>), au plus <paramref name="plafond"/>.</summary>

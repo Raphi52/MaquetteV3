@@ -365,7 +365,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         if (saisir && saisiType.Length > 0)
             foreach (var a in appels)
             {
-                var codeAffaire = await RelancesRsurv.Scalaire(geste, "SELECT INSTN_CODE_AFFAIRE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct, new SqlParameter("@i", a.IdInstance)) as string;
+                var codeAffaire = await RelancesRsurv.Scalaire(geste, "SELECT TypeAffaire AS INSTN_CODE_AFFAIRE FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", a.IdInstance)) as string;
                 cibles[a.Id] = new EtapesInstanceV2.Cible(a.IdInstance, a.Role, a.TypeInstance.Trim(), codeAffaire?.Trim() ?? "", Xaff: false);
                 var erreurs = new List<ChampEnErreur>();
                 await DecisionAsync(cibles[a.Id], erreurs);
@@ -435,8 +435,6 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         {
             var seule = appels[0];
             var instanceFacture = instances[seule.IdInstance];
-            if (instanceFacture.IdAffaire is null)
-                return IssueGeste.Refuser(new ChampEnErreur(ParametreFacturation, $"L'instance du rôle {seule.Role} n'a pas d'affaire : sa facture n'a pas où s'écrire."));
             if (saisiClient.Length > 0)
             {
                 var (lu, refus) = await FacturationV2.ClientSaisiAsync(geste, ParametreClient, saisiClient, ct);
@@ -457,7 +455,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
                 clientFacture = propose;
                 clientDesParties = true;
             }
-            await using (var rs = await geste.LireAsync("SELECT INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+            await using (var rs = await geste.LireAsync("SELECT DateSaisine AS INSTN_DATE_SAISINE_GREFFE FROM pcol.Instance WHERE Id = @i", ct,
                                                         new SqlParameter("@i", seule.IdInstance)))
                 if (await rs.ReadAsync(ct)) saisineFacture = FormeLigne.DateDe(rs, "INSTN_DATE_SAISINE_GREFFE");
             // Les articles de chaque evenement a ecrire, le commentaire « role nom courant » sur le premier de chacun
@@ -582,7 +580,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         {
             var seule = appels[0];
             var demande = demandes[seule.IdInstance];
-            var idAffaire = demande.Instance.IdAffaire!.Value;
+            var idAffaire = demande.Instance.IdAffaire;
             if (articlesFacture.Count == 0) compteRenduFacture = "aucun article à facturer pour l'événement du code";
             else
             {
@@ -617,7 +615,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
             {
                 var demande = demandes[m.Appel.IdInstance];
                 if (m.Motif is not null) { parties.Add($"{m.Appel.Role} sans facture : {m.Motif}"); continue; }
-                var idAffaire = demande.Instance.IdAffaire!.Value;
+                var idAffaire = demande.Instance.IdAffaire;
                 var (facture, idClientCree, motif) = await FacturationV2.FacturerInstanceAsync(geste, saisiFacturation == Tarifer, idAffaire,
                     new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, idAffaire), m.Articles, m.Client!.Choisi, m.DateReference,
                     m.Appel.Role, "", ct);
@@ -717,12 +715,12 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         => geste.EcrireAsync("""
             UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_APPAF_DELIBERER = @appel, DCJDC_ID_APPAF_PRONONCER = (
                 SELECT TOP (1) aa.Id FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS au ON au.Id = aa.IdAudience
-                LEFT JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = aa.TypeClassement
-                LEFT JOIN v2.CODE_PLUMITIF AS cp ON cp.R_CODEPLUMIT_VALEUR = aa.CodePlumitif
-                WHERE aa.IdInstance = @instance AND (tc.R_TYPECLASSE_PRONONCE = 1 OR cp.R_CODEPLUMIT_PRONONCE = 1)
+                LEFT JOIN pcol.TypeClassement AS tc ON tc.Code = aa.TypeClassement
+                LEFT JOIN pcol.TypePlumitif AS cp ON cp.Code = aa.CodePlumitif
+                WHERE aa.IdInstance = @instance AND (tc.EstPrononce = 1 OR cp.EstPrononce = 1)
                   AND NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_APPAF_PRONONCER = aa.Id)
                 ORDER BY au.DateAudience DESC, au.Heure DESC, aa.HeureAppel DESC)
-            WHERE DCJDC_ID_DCJDC = @d AND EXISTS (SELECT 1 FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = DCJDC_TYPE_DECISION AND R_TYPEDECISI_DECISION_AVEC_REDACTION = 1)
+            WHERE DCJDC_ID_DCJDC = @d AND EXISTS (SELECT 1 FROM pcol.TypeDecision WHERE Code = DCJDC_TYPE_DECISION AND ARedaction = 1)
             """, ct, new SqlParameter("@appel", a.Id), new SqlParameter("@instance", a.IdInstance), new SqlParameter("@d", idDecision));
 
     /// <summary>Le code du processus du renvoi en masse (PROC_MJUDS.Designer.cs:242), celui de ses demandes.</summary>
@@ -764,7 +762,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         {
             var instance = instances[a.IdInstance];
             DateTime reference;
-            await using (var r = await geste.LireAsync("SELECT INSTN_DATE_SAISINE_GREFFE FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i", ct,
+            await using (var r = await geste.LireAsync("SELECT DateSaisine AS INSTN_DATE_SAISINE_GREFFE FROM pcol.Instance WHERE Id = @i", ct,
                                                        new SqlParameter("@i", a.IdInstance)))
                 reference = await r.ReadAsync(ct) && FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE") is { } saisine ? saisine : geste.Maintenant.Date;
             // Les articles des evenements SURVENUS (GenererLesArticlesParInstance, :1058-1064) : le premier prevu est le survenu du code.
@@ -777,7 +775,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
                 if (lus is null) return (null, IssueGeste.Refuser(IssueGeste.Ligne(a.Id.ToString(CultureInfo.InvariantCulture), refusArticles!)));
                 articles.AddRange(lus);
             }
-            var clientAffaire = instance.IdAffaire is { } affaire ? await ClientAffaireAsync(geste, affaire, ct) : null;
+            var clientAffaire = await ClientAffaireAsync(geste, instance.IdAffaire, ct);
             var motif = clientAffaire is null ? "aucun client sur l'affaire"
                 : !clientAffaire.Actif ? $"le client {clientAffaire.Designation} de l'affaire n'est pas actif"
                 : articles.Count == 0 ? "aucun article à facturer pour l'événement du code"
@@ -873,21 +871,21 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
 
     /// <summary>L'instance telle que la demande et les editions du renvoi la lisent (et celles de la mise au point des chambres,
     /// EcrivainMiseAuPointChambres.cs).</summary>
-    internal sealed record InstanceRenvoi(int? IdAffaire, string NomCourant, string RepGeneral, int? IdPc, int? IdPrevention,
+    internal sealed record InstanceRenvoi(int IdAffaire, string NomCourant, string RepGeneral, int? IdPc, int? IdPrevention,
                                          EditionsEvenementV2.Instance Editions);
 
     internal static async Task<InstanceRenvoi> LireInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var exterieure = await EditionsEvenement.OppositionExterieureAsync(geste, idInstance, ct);
         await using var r = await geste.LireAsync("""
-            SELECT INSTN_NUM_ROLE, INSTN_ID_AFFRE, INSTN_NOM_COURANT, INSTN_NUM_REP_GENERAL, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_NUMERO_SOURCE,
-                   INSTN_NATURE_AFFAIRE, INSTN_NAT_AFF_PART, INSTN_CODE_ACTE_PROCE
-            FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @i
+            SELECT NumeroRole AS INSTN_NUM_ROLE, IdAffaire AS INSTN_ID_AFFRE, NomCourant AS INSTN_NOM_COURANT, NumeroRepertoire AS INSTN_NUM_REP_GENERAL, IdProcedure AS INSTN_ID_PRCLL, IdPrevention AS INSTN_ID_PREVE, NumeroSource AS INSTN_NUMERO_SOURCE,
+                   NatureAffaire AS INSTN_NATURE_AFFAIRE, NatureParticuliere AS INSTN_NAT_AFF_PART, TypeActeProcedure AS INSTN_CODE_ACTE_PROCE
+            FROM pcol.Instance WHERE Id = @i
             """, ct, new SqlParameter("@i", idInstance));
         await r.ReadAsync(ct);
         string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
         int? Id(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
-        return new InstanceRenvoi(Id("INSTN_ID_AFFRE"), FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.Texte(r, "INSTN_NUM_REP_GENERAL"),
+        return new InstanceRenvoi((int)r["INSTN_ID_AFFRE"], FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.Texte(r, "INSTN_NUM_REP_GENERAL"),
             Id("INSTN_ID_PRCLL"), Id("INSTN_ID_PREVE"),
             new EditionsEvenementV2.Instance(idInstance, FormeLigne.Texte(r, "INSTN_NUM_ROLE"), Texte("INSTN_NUMERO_SOURCE"),
                                              Texte("INSTN_NATURE_AFFAIRE"), Texte("INSTN_NAT_AFF_PART"), Texte("INSTN_CODE_ACTE_PROCE"))
@@ -941,8 +939,8 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
         int? composition = null;
         await using (var r = await geste.LireAsync("""
             SELECT (SELECT COUNT(*) FROM pcol.AppelAffaire WHERE IdInstance = @instance) AS Appels,
-                   (SELECT COUNT(*) FROM v2.COMPOSITION WHERE CMPST_ID_ADNC = @audience) AS Compositions,
-                   (SELECT MIN(CMPST_ID_CMAUD) FROM v2.COMPOSITION WHERE CMPST_ID_ADNC = @audience) AS Composition
+                   (SELECT COUNT(*) FROM pcol.Composition WHERE IdAudience = @audience) AS Compositions,
+                   (SELECT MIN(Id) FROM pcol.Composition WHERE IdAudience = @audience) AS Composition
             """, ct, new SqlParameter("@instance", a.IdInstance), new SqlParameter("@audience", idAudience)))
         {
             await r.ReadAsync(ct);
@@ -1010,14 +1008,14 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT aa.Id, aa.IdInstance, i.INSTN_NUM_ROLE, i.INSTN_TYPE_INSTANCE, aa.CodePlumitif, aa.EtatRetour,
-                   CONVERT(bit, ISNULL(tc.R_TYPECLASSE_PRONONCE, 0)) AS Prononce, a.Id AS IdAudience, a.DateAudience, a.Heure, a.Chambre,
+            SELECT aa.Id, aa.IdInstance, i.NumeroRole AS INSTN_NUM_ROLE, i.TypeInstance AS INSTN_TYPE_INSTANCE, aa.CodePlumitif, aa.EtatRetour,
+                   CONVERT(bit, ISNULL(tc.EstPrononce, 0)) AS Prononce, a.Id AS IdAudience, a.DateAudience, a.Heure, a.Chambre,
                    CONVERT(bit, ISNULL(ch.AComposition, 0)) AS AvecCompo,
-                   (SELECT COUNT(*) FROM v2.COMPOSITION AS c WHERE c.CMPST_ID_ADNC = a.Id) AS Compositions
+                   (SELECT COUNT(*) FROM pcol.Composition AS c WHERE c.IdAudience = a.Id) AS Compositions
             FROM pcol.AppelAffaire AS aa WITH (UPDLOCK, HOLDLOCK)
             JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
-            JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = aa.IdInstance
-            LEFT JOIN v2.TYPE_CLASSEMENT AS tc ON tc.R_TYPECLASSE_VALEUR = aa.TypeClassement
+            JOIN pcol.Instance AS i ON i.Id = aa.IdInstance
+            LEFT JOIN pcol.TypeClassement AS tc ON tc.Code = aa.TypeClassement
             LEFT JOIN pcol.Chambre AS ch ON ch.Code = a.Chambre
             WHERE aa.Id = @id
             """, ct, new SqlParameter("@id", n));
@@ -1031,36 +1029,32 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
 
     internal static async Task<CodePlumitif?> LireCodeAsync(GesteEnCours geste, string code, CancellationToken ct, bool saisieSeulement = false)
     {
-        // Les zones de « Saisir le résultat », NULL sur une base (de banc) qui ne les porte pas.
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_PLUMITIF", ct);
-        string C(string c) => colonnes.Contains(c) ? c : $"NULL AS {c}";
-        await using var r = await geste.LireAsync($"""
-            SELECT {C("R_CODEPLUMIT_TYPE_DECISION_CX")}, {C("R_CODEPLUMIT_TYPE_DECISION_PC")}, {C("R_CODEPLUMIT_TYPE_DECISION_REF")}, {C("R_CODEPLUMIT_DELAI_AUD_CAB")},
-                   {C("R_CODEPLUMIT_TYPE_AUD_CAB")}, {C("R_CODEPLUMIT_CALENDRIER")},
-                   R_CODEPLUMIT_VALEUR, R_CODEPLUMIT_PRONONCE, R_CODEPLUMIT_RENVOI, R_CODEPLUMIT_DELIBERE, R_CODEPLUMIT_DELIBERE_REPOUSSE,
-                   R_CODEPLUMIT_CODE_EVE_PRO, R_CODEPLUMIT_AVEC_AUDIENCE,
-                   R_CODEPLUMIT_TYPE_CLASSEMENT, R_CODEPLUMIT_CHAMBRE, R_CODEPLUMIT_UTILISABLE_SAISIE,
-                   R_CODEPLUMIT_COMPATIBLE_CX, R_CODEPLUMIT_COMPATIBLE_PC, R_CODEPLUMIT_COMPATIBLE_REF, R_CODEPLUMIT_COMPATIBLE_JC,
-                   R_CODEPLUMIT_COMPATIBLE_PRV, R_CODEPLUMIT_COMPATIBLE_OP
-            FROM v2.CODE_PLUMITIF WHERE R_CODEPLUMIT_VALEUR = @c
+        await using var r = await geste.LireAsync("""
+            SELECT TypeDecisionContentieux, TypeDecisionProcedure, TypeDecisionRefere, DelaiSemaines, TypeAudience, EstDeCalendrier,
+                   Code, EstPrononce, EstRenvoi, EstDelibere, EstDelibereRepousse,
+                   TypeEvenement, SuiteAudience,
+                   TypeClassement, Chambre, EstActif,
+                   EstCompatibleContentieux, EstCompatibleProcedure, EstCompatibleRefere, EstCompatibleJugeCommissaire,
+                   EstCompatiblePrevention, EstCompatibleOrdonnance
+            FROM pcol.TypePlumitif WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
-        if (saisieSeulement && r["R_CODEPLUMIT_UTILISABLE_SAISIE"] is not true) return null;
+        if (saisieSeulement && r["EstActif"] is not true) return null;
         string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } s ? s : null;
         // EstCompatibleInstance (CODE_PLUMITIF.cs:76-97) : IP n'est jamais compatible, un type inconnu non plus.
         var compatibles = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var (type, colonne) in new[] { ("CX", "R_CODEPLUMIT_COMPATIBLE_CX"), ("PC", "R_CODEPLUMIT_COMPATIBLE_PC"), ("REF", "R_CODEPLUMIT_COMPATIBLE_REF"),
-                                                ("JC", "R_CODEPLUMIT_COMPATIBLE_JC"), ("PRV", "R_CODEPLUMIT_COMPATIBLE_PRV"), ("OP", "R_CODEPLUMIT_COMPATIBLE_OP") })
+        foreach (var (type, colonne) in new[] { ("CX", "EstCompatibleContentieux"), ("PC", "EstCompatibleProcedure"), ("REF", "EstCompatibleRefere"),
+                                                ("JC", "EstCompatibleJugeCommissaire"), ("PRV", "EstCompatiblePrevention"), ("OP", "EstCompatibleOrdonnance") })
             if (r[colonne] is true) compatibles.Add(type);
-        var prononce = r["R_CODEPLUMIT_PRONONCE"] is true;
-        return new CodePlumitif(FormeLigne.Texte(r, "R_CODEPLUMIT_VALEUR"), prononce, r["R_CODEPLUMIT_RENVOI"] is true,
-            prononce || r["R_CODEPLUMIT_DELIBERE"] is true || r["R_CODEPLUMIT_DELIBERE_REPOUSSE"] is true, Opt("R_CODEPLUMIT_CODE_EVE_PRO"), Opt("R_CODEPLUMIT_AVEC_AUDIENCE"), Opt("R_CODEPLUMIT_TYPE_CLASSEMENT"), Opt("R_CODEPLUMIT_CHAMBRE"), compatibles)
+        var prononce = r["EstPrononce"] is true;
+        return new CodePlumitif(FormeLigne.Texte(r, "Code"), prononce, r["EstRenvoi"] is true,
+            prononce || r["EstDelibere"] is true || r["EstDelibereRepousse"] is true, Opt("TypeEvenement"), Opt("SuiteAudience"), Opt("TypeClassement"), Opt("Chambre"), compatibles)
         {
-            TypeAudience = Opt("R_CODEPLUMIT_TYPE_AUD_CAB"), Calendrier = Convert.ToString(r["R_CODEPLUMIT_CALENDRIER"], CultureInfo.InvariantCulture)?.Trim() is "1" or "True",
-            Delibere = r["R_CODEPLUMIT_DELIBERE"] is true, Repousse = r["R_CODEPLUMIT_DELIBERE_REPOUSSE"] is true,
-            TypesDecision = new[] { "CX", "PC", "REF" }.Select(t => (Type: t, Decision: Opt("R_CODEPLUMIT_TYPE_DECISION_" + t))).Where(x => x.Decision is not null)
+            TypeAudience = Opt("TypeAudience"), Calendrier = r["EstDeCalendrier"] is true,
+            Delibere = r["EstDelibere"] is true, Repousse = r["EstDelibereRepousse"] is true,
+            TypesDecision = new[] { ("CX", "TypeDecisionContentieux"), ("PC", "TypeDecisionProcedure"), ("REF", "TypeDecisionRefere") }.Select(t => (Type: t.Item1, Decision: Opt(t.Item2))).Where(x => x.Decision is not null)
                 .ToDictionary(x => x.Type, x => x.Decision!, StringComparer.Ordinal),
-            Semaines = int.TryParse(Opt("R_CODEPLUMIT_DELAI_AUD_CAB"), NumberStyles.None, CultureInfo.InvariantCulture, out var semaines) ? semaines : null,
+            Semaines = int.TryParse(Opt("DelaiSemaines"), NumberStyles.None, CultureInfo.InvariantCulture, out var semaines) ? semaines : null,
         };
     }
 

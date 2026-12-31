@@ -52,7 +52,7 @@ controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, CASE WHEN a.ARTUT_NUMER
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND WHERE d.Nom = 'GCONV instance 2026J17623' AND de.DMNED_LIBELLE_DOCUMENT = 'Facture' => 0
 controle: SELECT CONCAT(d.CodeFonction, ':', d.Etat, ':', CAST(d.EstFacturee AS int)) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'GCONV instance 2026J17623' => GCONV:V:1
 ---
-# 4. La facture ECHOUE (lot 55 du plan-0b5d53ce, 12/12/2026) : 1706024 n'a pas d'affaire (CreateFactureSimpleFactureOuTarife leve). RIG v2 cite quand
+# 4. La facture ECHOUE (lot 55 du plan-0b5d53ce, 12/12/2026) : l'article de 1706024 est un debours, ni PR ni TI (ConvertArticleDataToArticleUtilise leve). RIG v2 cite quand
 #    meme (le catch de GenererFacture, OPE_CITATIONS.cs:237-243, n'arrete pas la sauvegarde) et envoie « Erreur création facture GCONV »
 #    de et a JudiciaireHotline@amitel.fr ; la V3 le dit dans le message et l'envoie apres la validation (GesteEnCours.EnvoyerApres : hors
 #    production, depose dans la boite de depot, trace dans soc.TraceEnvoi). Jumeau : bloc 3 (la meme diligence tarifee, au tarif).
@@ -61,7 +61,7 @@ ids: 1706024-1706424-1706624-
 valeur: Huissier = 1706901
 resultat: fait
 contient: 1 citation par huissier enregistrée (HUISSIER BANC).
-contient: Facture : 2026J17624 facture non créée : l'instance n'a pas d'affaire.
+contient: Facture : 2026J17624 facture non créée : Tentative d'ajout d'un article non PR ou TI : ART17H
 contient: Courriel « Erreur création facture GCONV » à JudiciaireHotline@amitel.fr : hors production, déposé dans la boîte de dépôt (
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1706024 AND EVNPR_CODE_EVE_PRO = 'CITATION' AND EVNPR_SURVENU = 1 => 1
 controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(CONVERT(varchar(12), d.IdAffaire)), 'sans affaire')) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'GCONV' AND d.NumeroIndicatif = '2026J17624' AND NOT EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande) => 1|sans affaire

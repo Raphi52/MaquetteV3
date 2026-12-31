@@ -62,7 +62,7 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
 
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_TYPE_MESURE, t.R_TYPEMESURE_LIBELLE_ECRAN,
-               m.MSINS_DATE_OUVERTURE, i.INSTN_NUM_ROLE, i.INSTN_NOM_COURANT, v.NumeroDemande AS Verrou,
+               m.MSINS_DATE_OUVERTURE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, v.NumeroDemande AS Verrou,
                CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
                                  WHERE dd.IdMesure = m.MSINS_ID_MSINS
                                    AND d.CodeFonction = 'MESIN' AND d.Etat = 'V')
@@ -71,7 +71,7 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
                     THEN 1 ELSE 0 END AS Modifiee,
                COUNT(*) OVER () AS Total
         FROM v2.MESURE AS m
-        LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MSINS_ID_INSTN
+        LEFT JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
         LEFT JOIN v2.TYPE_MESURE AS t ON t.R_TYPEMESURE_VALEUR = m.MSINS_TYPE_MESURE
         OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
                      JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
@@ -94,7 +94,7 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
         // Le numero de mesure ou le numero de role de son instance (OPE_MESURE_RECHERCHE.cs:76-83), blancs retires.
         void Numero(string valeur)
         {
-            filtres.Add($"(m.MSINS_NUM_MESURE LIKE @n{n} OR i.INSTN_NUM_ROLE LIKE @n{n})");
+            filtres.Add($"(m.MSINS_NUM_MESURE LIKE @n{n} OR i.NumeroRole LIKE @n{n})");
             parametres.Add(new SqlParameter($"@n{n++}", FormeLigne.Contient(valeur.Replace(" ", "", StringComparison.Ordinal))));
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte)) Numero(recherche.Texte);
@@ -171,9 +171,9 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
             SELECT m.MSINS_ID_MSINS, m.MSINS_ID_INSTN, m.MSINS_NUM_MESURE, m.MSINS_TYPE_MESURE, m.MSINS_DATE_OUVERTURE, m.MSINS_DATE_SANS_SUITE,
                    m.MSINS_DATE_CADUCITE, m.MSINS_DATE_LIM_DEPOT_RAPPORT, m.MSINS_DATE_DEPOT_RAPPORT, m.MSINS_DATE_PREV_DEPOT_RAPPORT,
                    m.MSINS_COUT_PREV_EXPERTISE, m.MSINS_DATE_LIM_DEPOT_DILIGENCES, m.MSINS_DATE_DEPOT_DILIGENCES, m.MSINS_INFORMATIONS,
-                   i.INSTN_NOM_COURANT
+                   i.NomCourant AS INSTN_NOM_COURANT
             FROM v2.MESURE AS m {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
-            LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MSINS_ID_INSTN
+            LEFT JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
             WHERE m.MSINS_ID_MSINS = @id
             """;
         LectureV2.ExigerLecture(sql);
