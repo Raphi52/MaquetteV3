@@ -275,7 +275,9 @@ internal static partial class BancJudiciaire
         foreach (var v2 in onze)
         {
             if (await Notee(v2["BRSNTF_IDENTIFIANT_BRIS"]) is not { } v3) { ecarts.Add($"{v2["BRSNTF_ID_BRSNTF"]} (absente)"); continue; }
-            var differents = new[] { "BRSNTF_TYPE_FORMALITE", "DMND_NOM", "DMND_NUM_INDICATIF", "DMND_CODE_PROSS", "AFFRE_LIBELLE", "ARRV_MODE_ARRIVEE" }.Where(c => !Memes(v2[c], v3[c])).ToList();
+            var differents = new[] { "BRSNTF_TYPE_FORMALITE", "DMND_NOM", "DMND_NUM_INDICATIF", "AFFRE_LIBELLE", "ARRV_MODE_ARRIVEE" }.Where(c => !Memes(v2[c], v3[c])).ToList();
+            // RIG v2 cree la demande sous ARRIVEE (EdiBrisEdiEntrant.cs:426) ; MY et MB2, lus aujourd'hui, sont la qualification faite ensuite par l'agent.
+            if ((v3["DMND_CODE_PROSS"] as string)?.Trim() != "ARRIVEE") differents.Add("processus");
             if ((string?)v3["BRSNTF_ETAT_TRAITEMENT"] is not { } etat || etat.Trim() != "1") differents.Add("état");
             if ((await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = UPPER(CONVERT(varchar(40), @g)) AND DATALENGTH(GDRG_FICHIER) > 1000", ("@g", v3["BRSNTF_GUID_BRIS_PDF"])))[0]["n"] is not 1) differents.Add("document");
             // La demande que l'agent a rattachee ensuite : RIG v2 ne connait pas le dossier a l'arrivee (radie, ou nom demande a BRIS).
@@ -297,7 +299,7 @@ internal static partial class BancJudiciaire
         Exiger(apresFichier == onze.Count && await Compter() == onze.Count && string.Join(" ", (await JournalAsync(b)).Skip(deja)).Contains("a déjà été intégré", StringComparison.Ordinal), $"rejouées sans doublon : le même fichier n'entre pas, le même message dans un autre fichier est refusé et dit ({await Compter()} notifications)");
 
         // L'agent decide : les demandes prennent l'etat et le motif que RIG_DEV leur a donnes ; la V3 en tire le code et la reponse.
-        Exiger(!(await TourAsync(echange, catalogue, "aucune")).Contains(EchangeJudiciaire.ChargeEnvoyer, StringComparison.Ordinal), "une notification pas encore traitée n'appelle aucune réponse");
+        Exiger(!await RegistresEuropeens.ReponsesDuesAsync(b.Greffe, default), "une notification pas encore traitée n'appelle aucune réponse");
         foreach (var l in onze)
         {
             var d = (await Lire(b.Rig, "SELECT DMND_ETAT_DEMANDE e FROM DEMANDE WHERE DMND_ID_DMND = @d", ("@d", l["BRSNTF_ID_DMND"])))[0];
@@ -342,7 +344,7 @@ internal static partial class BancJudiciaire
         async Task<Dictionary<string, object?>> Suivi() => (await Lire(b.Commune, "SELECT AccuseRecuLe a, EtatCompteRendu e, Etat s FROM edi.FichierSortant WHERE Nom = @n", ("@n", notre)))[0];
         deja = (await JournalAsync(b)).Count;
         await Rendre(200, "ARGEN", "");
-        await Rendre(201, "CTGEN", "<traitementFichier><accepte/></traitementFichier>");
+        await Rendre(201, "CTGEN", "<traitementFichier><accepte><nombreFormalitesAcceptees>1</nombreFormalitesAcceptees></accepte></traitementFichier>");
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeRecevoir, EchangeJudiciaire.ChargeIntegrer);
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeIntegrer);
         var (suivi, journal) = (await Suivi(), string.Join(" | ", (await JournalAsync(b)).Skip(deja).Select(j => j.Split('\n')[0])));
