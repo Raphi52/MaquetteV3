@@ -229,7 +229,7 @@ internal sealed class EcrivainOrdonnancesJugeCommissaire : IEcrivainEcran
             is null or DBNull)
             return "ce n'est pas une contestation de créance née de l'intégration des créances : son ordonnance se rend dans « Modifier une instance ».";
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) DCJDC_TYPE_DECISION, DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE, DCJDC_ID_DCJDC
+            SELECT TOP (1) TypeDecision AS DCJDC_TYPE_DECISION, DatePrevue AS DCJDC_DATE_PREVUE FROM pcol.Decision WHERE IdInstance = @i ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@i", i.Id));
         if (!await r.ReadAsync(ct)) return null;
         var prevue = FormeLigne.DateDe(r, "DCJDC_DATE_PREVUE");

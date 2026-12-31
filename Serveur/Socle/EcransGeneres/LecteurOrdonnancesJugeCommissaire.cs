@@ -57,7 +57,7 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
                         (SELECT TOP (1) p.PRT_DESIGNATION FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%'
                          ORDER BY p.PRT_ID_PRT)) AS Debiteur,
                cab.DateAudience AS Cabinet, COALESCE(NULLIF(LTRIM(RTRIM(j.Abrege)), ''), j.Patronyme) AS JugeCabinet,
-               na.Libelle AS Nature, rendue.DCJDC_TYPE_DECISION AS TypeRendu
+               na.Libelle AS Nature, rendue.TypeDecision AS TypeRendu
         FROM pcol.Instance AS i
         JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
         JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
@@ -66,14 +66,14 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
         OUTER APPLY (SELECT TOP (1) a.DateAudience, a.IdJuge FROM pcol.AppelAffaire AS ap JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
                      WHERE ap.IdInstance = i.Id ORDER BY a.DateAudience DESC, a.Heure DESC, a.Id DESC) AS cab
         LEFT JOIN pcol.Juge AS j ON j.Id = cab.IdJuge
-        OUTER APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d
-                     JOIN rcs.DemandeObjet AS w ON w.IdDecision = d.DCJDC_ID_DCJDC
+        OUTER APPLY (SELECT TOP (1) d.TypeDecision FROM pcol.Decision AS d
+                     JOIN rcs.DemandeObjet AS w ON w.IdDecision = d.Id
                      JOIN rcs.Demande AS dm ON dm.Id = w.IdDemande
-                     WHERE d.DCJDC_ID_INSTN = i.Id AND dm.CodeFonction = 'MJUD' AND dm.Etat = 'V'
+                     WHERE d.IdInstance = i.Id AND dm.CodeFonction = 'MJUD' AND dm.Etat = 'V'
                        AND dm.CreeLe >= @aujourdhui) AS rendue
         WHERE ca.SerieRole = 'JRJC'
-          AND (rendue.DCJDC_TYPE_DECISION IS NOT NULL
-               OR NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = i.Id))
+          AND (rendue.TypeDecision IS NOT NULL
+               OR NOT EXISTS (SELECT 1 FROM pcol.Decision AS d WHERE d.IdInstance = i.Id))
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

@@ -162,11 +162,11 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
         """;
 
     private const string Decisions = """
-        SELECT d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, COALESCE(t.Libelle, d.DCJDC_TYPE_DECISION) AS Type, d.DCJDC_NUM_REPERTOIRE
-        FROM v2.DECISION_JUDICIAIRE AS d
-        LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
-        WHERE d.DCJDC_ID_INSTN = @id
-        ORDER BY ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, d.DCJDC_ID_DCJDC DESC
+        SELECT d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE, COALESCE(t.Libelle, d.TypeDecision) AS Type, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE
+        FROM pcol.Decision AS d
+        LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.TypeDecision
+        WHERE d.IdInstance = @id
+        ORDER BY ISNULL(d.DateDecision, d.DatePrevue) DESC, d.Id DESC
         """;
 
     // Survenus : EVNPR_DATE ; futurs : sans elle, a leurs dates mini et maxi.

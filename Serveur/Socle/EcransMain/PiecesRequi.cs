@@ -89,9 +89,9 @@ public static class PiecesRequi
     public static async Task<DecisionsRequiLues> LireDecisionsAsync(SqlConnection cn, DecisionsRequiDemandees d, CancellationToken ct)
     {
         await using var r = await LectureV2.LireAsync(cn, """
-            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, j.DCJDC_ID_DCJDC, j.DCJDC_NUM_REPERTOIRE, j.DCJDC_DATE, j.DCJDC_TYPE_DECISION, t.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, j.DCJDC_ETAT_DIFFUSION
-            FROM pcol.Instance AS i LEFT JOIN v2.DECISION_JUDICIAIRE AS j ON j.DCJDC_ID_INSTN = i.Id LEFT JOIN pcol.TypeDecision AS t ON t.Code = j.DCJDC_TYPE_DECISION
-            WHERE i.NumeroRole = @role ORDER BY j.DCJDC_DATE DESC, j.DCJDC_ID_DCJDC DESC
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, j.Id AS DCJDC_ID_DCJDC, j.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, j.DateDecision AS DCJDC_DATE, j.TypeDecision AS DCJDC_TYPE_DECISION, t.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, j.EtatDiffusion AS DCJDC_ETAT_DIFFUSION
+            FROM pcol.Instance AS i LEFT JOIN pcol.Decision AS j ON j.IdInstance = i.Id LEFT JOIN pcol.TypeDecision AS t ON t.Code = j.TypeDecision
+            WHERE i.NumeroRole = @role ORDER BY j.DateDecision DESC, j.Id DESC
             """, ct, new SqlParameter("@role", System.Data.SqlDbType.NVarChar, 20) { Value = Role(d.NumeroRole) });
         var (role, nom) = ("", "");
         var decisions = new List<DecisionRequiLue>();
@@ -208,10 +208,10 @@ public static class PiecesRequi
     internal static async Task<(Decision? Decision, string? Refus)> LireDecisionAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT i.Id AS INSTN_ID_INSTN, i.IdAffaire AS INSTN_ID_AFFRE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, j.DCJDC_NUM_REPERTOIRE, j.DCJDC_ETAT_DIFFUSION,
+            SELECT i.Id AS INSTN_ID_INSTN, i.IdAffaire AS INSTN_ID_AFFRE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, j.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, j.EtatDiffusion AS DCJDC_ETAT_DIFFUSION,
                    t.NaturePieceTribunalDigital AS Nature, t.NaturePieceCoffre AS Coffre
-            FROM v2.DECISION_JUDICIAIRE AS j JOIN pcol.Instance AS i ON i.Id = j.DCJDC_ID_INSTN LEFT JOIN pcol.TypeDecision AS t ON t.Code = j.DCJDC_TYPE_DECISION
-            WHERE j.DCJDC_ID_DCJDC = @id
+            FROM pcol.Decision AS j JOIN pcol.Instance AS i ON i.Id = j.IdInstance LEFT JOIN pcol.TypeDecision AS t ON t.Code = j.TypeDecision
+            WHERE j.Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return (null, $"la décision {id} n'est pas dans la base du greffe");
         string? V(string colonne) => FormeLigne.Texte(r, colonne).Trim() is { Length: > 0 } v ? v : null;

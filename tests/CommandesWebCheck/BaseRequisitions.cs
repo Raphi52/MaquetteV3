@@ -196,8 +196,8 @@ internal static partial class BancRequisitions
                     {
                         valeurs.Remove(Cle(n, RoutesTerminerRequisitions.Dossier));
                         valeurs[Cle(n, RoutesTerminerRequisitions.Decision)] = (await LireAsync("""
-                            DECLARE @d int = (SELECT MIN(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE JOIN pcol.Instance AS n ON n.Id = DCJDC_ID_INSTN WHERE n.NumeroRole <> '');
-                            UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_DIFFUSION = '3' WHERE DCJDC_ID_DCJDC = @d; SELECT @d;
+                            DECLARE @d int = (SELECT MIN(d.Id) FROM pcol.Decision AS d JOIN pcol.Instance AS n ON n.Id = d.IdInstance WHERE n.NumeroRole <> '');
+                            UPDATE pcol.Decision SET EtatDiffusion = '3' WHERE Id = @d; SELECT @d;
                             """))[0][0].ToString()!;
                         valeurs[Cle(n, m.StartsWith("DJCOPIE") ? RoutesTerminerRequisitions.DjCopie : RoutesTerminerRequisitions.DjExpedition)] = quantite.ToString();
                     }

@@ -176,7 +176,7 @@ public static partial class RetoursLrar
             case "PREVENTION": return await ParSource(EntitesGed.Prevention, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", "PREVE_NUMERO_SOURCE");
             case "EVT_PROC": return await Evenement("NumeroSource", valeur);
             case "DECISION_JUD" or "REDA_DECI_JUD" when entier:
-                return await Ligne("SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @v", cle) is [int d] ? await Instance(d) : null;
+                return await Ligne("SELECT IdInstance AS DCJDC_ID_INSTN FROM pcol.Decision WHERE Id = @v", cle) is [int d] ? await Instance(d) : null;
             case "VIDIGED_INDEX" when entier:
                 if (await Ligne("SELECT VGIDX_ID_EVNPR, VGIDX_ID_DCJDC, VGIDX_TYPE_ENTITE, VGIDX_ID_ENTITE FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX = @v", cle) is not { } piece) return null;
                 if (piece[0] is int evenement && await Evenement("Id", evenement) is { } parEvenement) return parEvenement;

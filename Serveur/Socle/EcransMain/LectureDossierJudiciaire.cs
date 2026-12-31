@@ -45,7 +45,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///
 /// INDEX : les clés primaires exceptées, sont cherchées ou jointes pcol.ProcedureCollective.PRCLL_NUM_PC, pcol.Instance.NumeroRole et .IdProcedure,
 /// rcs.Surete.NumeroInscription, rcs.Dossier.IdIdentite, pcol.JugeDesigne.IdProcedure, pcol.MandataireDesigne.IdProcedure,
-/// v2.DECISION_JUDICIAIRE.DCJDC_ID_INSTN, pcol.Evenement.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
+/// pcol.Decision.IdInstance, pcol.Evenement.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
 /// VGIDX_TYPE_ENTITE), v2.PARTIE.PRT_ID_INSTN, rcs.PartieSurete.IdSurete, rcs.FormaliteSurete.IdSurete,
 /// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, rcs.DemandeObjet.DSSDM_VALEUR_SEQUENCEUR (avec DSSDM_CODE_SEQUENCEUR), v2.DEMANDE_EDITION.DMNED_ID_DMND.
 /// </summary>
@@ -126,16 +126,16 @@ public static class LectureDossierJudiciaire
 
     // Les décisions des instances visées (/*instances*/ : la PC, ou l'instance elle-même), la plus récente d'abord.
     private const string RequeteDecisions = """
-        SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_NUM_REPERTOIRE, td.Libelle AS Type,
+        SELECT d.Id AS DCJDC_ID_DCJDC, d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, td.Libelle AS Type,
                i.NumeroRole AS INSTN_NUM_ROLE, na.Libelle AS Nature, g.Civilite AS JUG_CIVILITE, cv.LibelleAbrege AS Abrege, g.Patronyme AS JUG_NOM, g.Prenom AS JUG_PRENOM
-        FROM v2.DECISION_JUDICIAIRE AS d
-        JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-        LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
+        FROM pcol.Decision AS d
+        JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
         LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
-        LEFT JOIN pcol.Juge AS g ON g.Id = d.DCJDC_ID_JUG
+        LEFT JOIN pcol.Juge AS g ON g.Id = d.IdJuge
         LEFT JOIN ref.Civilite AS cv ON cv.Code = g.Civilite
         WHERE /*instances*/
-        ORDER BY COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) DESC, i.NumeroRole DESC, d.DCJDC_NUM_ORDRE DESC, d.DCJDC_ID_DCJDC DESC
+        ORDER BY COALESCE(d.DateDecision, d.DatePrevue) DESC, i.NumeroRole DESC, d.NumeroOrdre DESC, d.Id DESC
         """;
 
     // Les événements de l'entité (/*entite*/), survenus puis à venir ; ni sans code, ni à délai expiré.

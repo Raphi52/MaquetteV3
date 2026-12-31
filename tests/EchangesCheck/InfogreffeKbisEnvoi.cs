@@ -135,10 +135,11 @@ internal static partial class BancInfogreffe
             """);
         await RemplirNonInscritsAsync(rig, bg, string.Join(',', nonInscrits));
         // Rien d'autre a envoyer : les tables des pieces et des decisions, vides.
-        foreach (var table in new[] { "VIDIGED_INDEX", "VIDIGED_PARAMETRAGE", "VIDIGED_DJ", "DEMAT_GEIDE_PARAMETRAGE", "DECISION_JUDICIAIRE", "DEMAT_GEIDE_DDE_EDITION", "DOCUMENT_DOSSIER" })
+        foreach (var table in new[] { "VIDIGED_INDEX", "VIDIGED_PARAMETRAGE", "VIDIGED_DJ", "DEMAT_GEIDE_PARAMETRAGE", "DEMAT_GEIDE_DDE_EDITION", "DOCUMENT_DOSSIER" })
             await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE 1 = 0", bg, "v2." + table);
         await RecopierAsync(rig, "SELECT * FROM dbo.DEPOT_PC WHERE 1 = 0", bg, "pcol.DepotProcedure");
         await RecopierAsync(rig, "SELECT * FROM dbo.INSTANCE WHERE 1 = 0", bg, "pcol.Instance");
+        await RecopierAsync(rig, "SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE 1 = 0", bg, "pcol.Decision");
         // KBIS_XML telle que la base V3 la porte (memes colonnes, cle comptee par la base), avec un dernier Kbis deja transmis pour chaque dossier.
         await Sql(bg, """
             CREATE TABLE v2.KBIS_XML (KBIS_ID_KBIS int IDENTITY(9000, 1), KBIS_XML varchar(max), KBIS_ID_DSRCS int, KBIS_IS_LAST bit, KBIS_DATE_GENERATION datetime, KBIS_PDF varbinary(max), KBIS_DATE_TRANSMISSION datetime, KBIS_IS_VALID bit,

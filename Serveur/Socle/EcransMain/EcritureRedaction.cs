@@ -27,16 +27,16 @@ internal static class EcritureRedaction
     /// <summary>Le nom de l'ecran au journal des gestes.</summary>
     public const string Ecran = "Rédaction d'une décision";
 
-    /// <summary>Une liste de la decision : son champ, sa colonne de DECISION_JUDICIAIRE, la liste ou se lit son code, obligatoire ou non.</summary>
+    /// <summary>Une liste de la decision : son champ, sa colonne de pcol.Decision, la liste ou se lit son code, obligatoire ou non.</summary>
     private sealed record Liste(string Champ, string Colonne, string Table, bool Obligatoire);
 
     private static readonly Liste[] Listes =
     [
-        new(ValidationDecision.SensGeneral, "DCJDC_SENS_GENERAL", ListeDeCodes.Neuves["SENS_GENERAL"], false),
-        new(ValidationDecision.Ressort, "DCJDC_RESSORT", ListeDeCodes.Fermees["RESSORT"] + " AS f", true),
-        new(ValidationDecision.AvantDireDroit, "DCJDC_AVANT_DIRE_DROIT", ListeDeCodes.Neuves["AVANT_DIRE_DROIT"], true),
-        new(ValidationDecision.Contradictoire, "DCJDC_CONTRADICTOIRE", ListeDeCodes.Neuves["CONTRADICTOIRE"], true),
-        new(ValidationDecision.ExecutionProvisoire, "DCJDC_EXECUTION_PROVISOIRE", ListeDeCodes.Neuves["EXECUTION_PROVISOIRE"], true),
+        new(ValidationDecision.SensGeneral, "SensDecision", ListeDeCodes.Neuves["SENS_GENERAL"], false),
+        new(ValidationDecision.Ressort, "Ressort", ListeDeCodes.Fermees["RESSORT"] + " AS f", true),
+        new(ValidationDecision.AvantDireDroit, "AvantDireDroit", ListeDeCodes.Neuves["AVANT_DIRE_DROIT"], true),
+        new(ValidationDecision.Contradictoire, "Contradictoire", ListeDeCodes.Neuves["CONTRADICTOIRE"], true),
+        new(ValidationDecision.ExecutionProvisoire, "ExecutionProvisoire", ListeDeCodes.Neuves["EXECUTION_PROVISOIRE"], true),
     ];
 
     /// <summary>Les gestes ecrits : tout autre type est refuse par la route (GesteFaitMain, rien d'ecrit).</summary>
@@ -66,19 +66,19 @@ internal static class EcritureRedaction
         bool debats, publique;
         string role;
         await using (var r = await geste.LireAsync($"""
-            SELECT d.DCJDC_SENS_GENERAL, d.DCJDC_RESSORT, d.DCJDC_AVANT_DIRE_DROIT, d.DCJDC_CONTRADICTOIRE, d.DCJDC_EXECUTION_PROVISOIRE,
-                   d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, CONVERT(bit, ISNULL(d.DCJDC_DEBAT_PUBLIC, 0)) AS Debats,
-                   CONVERT(bit, ISNULL(d.DCJDC_DECISION_PUBLIQUE, 0)) AS Publique, i.NumeroRole AS INSTN_NUM_ROLE
-            FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+            SELECT d.SensDecision, d.Ressort, d.AvantDireDroit, d.Contradictoire, d.ExecutionProvisoire,
+                   d.DateDecision, d.DatePrevue, d.EstDebatPublic AS Debats,
+                   d.EstPublique AS Publique, i.NumeroRole AS INSTN_NUM_ROLE
+            FROM pcol.Decision AS d
+            JOIN pcol.Instance AS i ON i.Id = d.IdInstance
             JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
-            WHERE d.DCJDC_ID_DCJDC = @id AND ca.SerieRole IN {LectureRedaction.Series}
+            WHERE d.Id = @id AND ca.SerieRole IN {LectureRedaction.Series}
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cette décision n'est plus dans la base du greffe : relisez la liste.");
             foreach (var l in Listes) avant[l.Champ] = FormeLigne.Texte(r, l.Colonne).Trim();
-            date = r["DCJDC_DATE"] as DateTime?;
-            datePrevue = r["DCJDC_DATE_PREVUE"] as DateTime?;
+            date = r["DateDecision"] as DateTime?;
+            datePrevue = r["DatePrevue"] as DateTime?;
             debats = r["Debats"] is true;
             publique = r["Publique"] is true;
             role = FormeLigne.Texte(r, "INSTN_NUM_ROLE").Trim();
@@ -108,13 +108,13 @@ internal static class EcritureRedaction
 
         var parametres = new List<SqlParameter> { new("@id", id), new("@date", (object?)dateApres ?? DBNull.Value),
             new("@prevue", (object?)prevueApres ?? DBNull.Value), new("@debats", debatsApres), new("@publique", publiqueApres) };
-        var champs = new List<string> { "DCJDC_DATE = @date", "DCJDC_DATE_PREVUE = @prevue", "DCJDC_DEBAT_PUBLIC = @debats", "DCJDC_DECISION_PUBLIQUE = @publique" };
+        var champs = new List<string> { "DateDecision = @date", "DatePrevue = @prevue", "EstDebatPublic = @debats", "EstPublique = @publique" };
         for (var k = 0; k < Listes.Length; k++)
         {
             champs.Add($"{Listes[k].Colonne} = @l{k}");
             parametres.Add(new SqlParameter($"@l{k}", apres[Listes[k].Champ] is { Length: > 0 } v ? v : DBNull.Value));
         }
-        await geste.EcrireAsync($"UPDATE v2.DECISION_JUDICIAIRE SET {string.Join(", ", champs)} WHERE DCJDC_ID_DCJDC = @id", ct, [.. parametres]);
+        await geste.EcrireAsync($"UPDATE pcol.Decision SET {string.Join(", ", champs)} WHERE Id = @id", ct, [.. parametres]);
 
         static string? Jour(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit("Décision judiciaire enregistrée.", [id.ToString(CultureInfo.InvariantCulture)],

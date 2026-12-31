@@ -93,7 +93,7 @@ internal static partial class RejouerFormalite
             await Comparer("INSTANCE", [i], [instance]);
             var id = instance["INSTN_ID_INSTN"];
             await Comparer("PARTIE", parties, await LireAsync(v3, "SELECT * FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", id)));
-            await Comparer("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE", ("@i", id)));
+            await Comparer("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE", ("@i", id)));
             await Comparer("ARTICLE_UTILISE", articles, await LireAsync(v3, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE", ("@n", neuve["DMND_NUM_DEMANDE"])));
             // Les editions nees a la validation ; les autres (signature, envoi) viennent ensuite.
             const string ordre = "ORDER BY DMNED_LIBELLE_DOCUMENT, DMNED_CODE_ENTITE_DESTINATAIRE";

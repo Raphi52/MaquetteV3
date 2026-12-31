@@ -544,7 +544,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
                 await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NATURE_ERREUR = 'Supprimée' WHERE CRTRA_ID_CRTRA = @t", ct, new SqlParameter("@t", idTransitoire));
             if (instance is { } i)
             {
-                await geste.EcrireAsync("DELETE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", i));
+                await DemandesRcs.SupprimerDecisionsAsync(geste, i, ct);
                 if (idDepot is { } dep) await geste.EcrireAsync("DELETE FROM pcol.DepotProcedure WHERE Id = @d", ct, new SqlParameter("@d", dep));
                 await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", i, ct);
                 await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", i));
@@ -588,7 +588,5 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
     [
         ("pcol.AppelAffaire", "DELETE FROM pcol.AppelAffaire WHERE IdInstance = @i"),
         ("v2.DESTINATAIRES_EDITIONS_LOT2", "DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i"),
-        ("v2.CHEF_DECISION", "DELETE FROM v2.CHEF_DECISION WHERE CHDCS_ID_CHFDM IN (SELECT CHFDM_ID_CHFDM FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i)"),
-        ("v2.CHEF_DEMANDE", "DELETE FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i"),
     ];
 }

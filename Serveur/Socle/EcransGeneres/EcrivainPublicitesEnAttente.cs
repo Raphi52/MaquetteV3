@@ -266,14 +266,14 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
     private static async Task<(int? Id, string Etat)> DecisionDeLaPubliciteAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) dj.DCJDC_ID_DCJDC, dj.DCJDC_ETAT_REDACTION
+            SELECT TOP (1) dj.Id AS DCJDC_ID_DCJDC, dj.EtatRedaction AS DCJDC_ETAT_REDACTION
             FROM pcol.EvenementEnAttente AS p
             JOIN pcol.AppelAffaire AS ad ON ad.Id = p.IdAppelDelibere
-            JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = ad.IdInstance
-                 AND (dj.DCJDC_ID_APPAF_DELIBERER = p.IdAppelDelibere OR dj.DCJDC_ID_APPAF_PRONONCER = p.IdAppelPrononce)
+            JOIN pcol.Decision AS dj ON dj.IdInstance = ad.IdInstance
+                 AND (dj.IdAppelDelibere = p.IdAppelDelibere OR dj.IdAppelPrononce = p.IdAppelPrononce)
             WHERE p.Id = @id AND p.IdAppelPrononce IS NOT NULL
-            ORDER BY CASE WHEN dj.DCJDC_ID_APPAF_DELIBERER = p.IdAppelDelibere AND dj.DCJDC_ID_APPAF_PRONONCER = p.IdAppelPrononce THEN 0 ELSE 1 END,
-                     dj.DCJDC_ID_DCJDC
+            ORDER BY CASE WHEN dj.IdAppelDelibere = p.IdAppelDelibere AND dj.IdAppelPrononce = p.IdAppelPrononce THEN 0 ELSE 1 END,
+                     dj.Id
             """, ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) ? (Convert.ToInt32(r["DCJDC_ID_DCJDC"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION").Trim()) : (null, "");
     }

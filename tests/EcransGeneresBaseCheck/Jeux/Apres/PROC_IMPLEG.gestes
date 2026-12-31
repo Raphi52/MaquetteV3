@@ -10,8 +10,8 @@ contient: 2 décisions passées « Impression légale effectuée » ; 2026IL2070
 contient: validées ; 5 éditions légales au tableau des éditions, 3 à imprimer. Aucune imprimante n'est appelée : « Visualiser » fait assembler chacune par le Word du poste.
 controle: SELECT CONCAT(COUNT(*), ' ', MIN(Nom)) FROM rcs.DemandeLiee WHERE CodeFonction = 'IMPLEG' AND Etat = 'V' AND NumeroIndicatif IS NULL => 1 Audience du lun. 11/06/1990 à 10h00
 controle: SELECT STRING_AGG(CONCAT(d.NumeroIndicatif, ' ', s.Nature, ' ', s.Valeur), ', ') WITHIN GROUP (ORDER BY d.Id) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS s ON s.IdDemande = d.Id WHERE d.CodeFonction = 'IMPLEG' AND d.Etat = 'V' => 2026IL20701 Instance 2000701, 2026IL20702 Instance 2000702
-controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION + ' / ' + DCJDC_ETAT_STABILITE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000701 => 4 / 2 / 2
-controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000702 => 4 / 1
+controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION + ' / ' + DCJDC_ETAT_STABILITE FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000701 => 4 / 2 / 2
+controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000702 => 4 / 1
 controle: SELECT MSINS_NUM_MESURE + ' / ' + CONVERT(varchar(10), MSINS_DATE_OUVERTURE, 103) FROM v2.MESURE WHERE MSINS_ID_MSINS = 2000701 => 1990X00001 / 11/06/1990
 # Les minutes (lot 4 du plan-e9308773) : une demande d'edition JGTM par decision, sur la demande du processus, sans document (phase C, REDA_EDITION),
 # a imprimer (REDA_MINUTE_IMPLEG absent du banc = imprimer, DocumentREDA.cs:1883) ; « Visualiser » la fait assembler par le Word du poste.
@@ -35,7 +35,7 @@ ids: 2000705,2000703
 resultat: refuse
 message: Décision introuvable parmi celles à imprimer de l'audience (2000703).
 erreur: ligne 2000703 = Décision introuvable parmi celles à imprimer de l'audience (2000703).
-controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000705 => 3 / 3
+controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000705 => 3 / 3
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'IMPLEG' AND Nom LIKE 'Audience du mar. 12/06/1990%' => 0
 ---
 # 2000702 (audience du 11/06, deja a l'etat 4) et 2000705 (audience du 12/06, etat 3), cochees ensemble : deux demandes du processus, chacune
@@ -45,7 +45,7 @@ ids: 2000702,2000705
 resultat: fait
 contient: 2 décisions passées « Impression légale effectuée » ; 2 audiences, une demande du processus chacune ; demandes D
 contient: validées ; 4 éditions légales au tableau des éditions, 2 à imprimer.
-controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION + ' / ' + DCJDC_ETAT_STABILITE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = 2000705 => 4 / 2 / 2
+controle: SELECT DCJDC_ETAT_REDACTION + ' / ' + DCJDC_ETAT_DIFFUSION + ' / ' + DCJDC_ETAT_STABILITE FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC = 2000705 => 4 / 2 / 2
 controle: SELECT STRING_AGG(Nom, ', ') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'IMPLEG' AND Etat = 'V' AND NumeroIndicatif IS NULL AND Nom LIKE '%/06/1990%' => Audience du lun. 11/06/1990 à 10h00, Audience du lun. 11/06/1990 à 10h00, Audience du mar. 12/06/1990 à 10h00
 controle: SELECT STRING_AGG(NumeroIndicatif, ', ') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'IMPLEG' AND Etat = 'V' AND NumeroIndicatif IS NOT NULL => 2026IL20701, 2026IL20702, 2026IL20706, 2026IL20702, 2026IL20705
 controle: SELECT STRING_AGG(CONCAT(de.DMNED_VALEUR_ID_SOURCE, ' ', d.Nom), ', ') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND WHERE de.DMNED_TYPE_DOCUMENT = 'JGTM' AND de.DMNED_VALEUR_ID_SOURCE IN ('2000702', '2000705') => 2000702 Audience du lun. 11/06/1990 à 10h00, 2000702 Audience du lun. 11/06/1990 à 10h00, 2000705 Audience du mar. 12/06/1990 à 10h00

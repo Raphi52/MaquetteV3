@@ -239,7 +239,7 @@ internal sealed partial class ExtractionJudiciaire
             if (ecriteSansInstance)
                 etape.Operation("Instance").Ult("ID_INSTN : ID instance", "").Ult("n° de rôle", "").Ult("Num role", "").Ult("nom courant du dossier", "").Ult("audience future", "").Ult("Dev Edition Contradictoire", "").Ult("Developpe Code Acte Proc", "")
                     .Ult("Date Decision", Tete(DemandesRcs.Procedure) is int pc ? FluxModelesHtml.Texte(await Scalaire("""
-                        SELECT MAX(d.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS d INNER JOIN pcol.Instance AS i ON d.DCJDC_ID_INSTN = i.Id WHERE i.IdProcedure = @p
+                        SELECT MAX(d.DatePrevue) FROM pcol.Decision AS d INNER JOIN pcol.Instance AS i ON d.IdInstance = i.Id WHERE i.IdProcedure = @p
                         """, ("@p", pc))) : "").Ult("Date Audience", dateAudience ?? await DateAudienceDeLaPcAsync());
             return;
         }
@@ -304,7 +304,7 @@ internal sealed partial class ExtractionJudiciaire
         op.Ult("num PRV", FluxModelesHtml.Texte(await Scalaire("""
             SELECT p.PREVE_NUM_PRV FROM pcol.Instance AS i INNER JOIN v2.PREVENTION AS p ON i.IdPrevention = p.PREVE_ID_PREVE WHERE i.Id = @i
             """, ("@i", id))));
-        op.Ult("Date Decision", FluxModelesHtml.Texte(await Scalaire("SELECT MAX(DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i", ("@i", id))));
+        op.Ult("Date Decision", FluxModelesHtml.Texte(await Scalaire("SELECT MAX(DatePrevue) FROM pcol.Decision WHERE IdInstance = @i", ("@i", id))));
         op.Ult("juge du cabinet futur", FluxModelesHtml.Texte(await Scalaire("""
             SELECT TOP 1 ISNULL(Juge.Civilite + ' ', '') + Juge.Patronyme FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id
             INNER JOIN pcol.Juge ON a.IdJuge = Juge.Id WHERE p.IdInstance = @i ORDER BY a.DateAudience DESC, a.Heure DESC
@@ -544,7 +544,7 @@ internal sealed partial class ExtractionJudiciaire
     /// d'EDIT_DJ : ecrite dans EDIT_INS, elle ajoutait une date a G38DBEexeORDASTR1000 (edition 4447961).</summary>
     public async Task DecisionsAsync(int? idInstance, bool coutIp = false, bool premiere = false)
     {
-        var decisions = idInstance is int id ? await Lignes(ColonnesDecision + " WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC", ("@i", id)) : [];
+        var decisions = idInstance is int id ? await Lignes(ColonnesDecision + " WHERE d.IdInstance = @i ORDER BY d.NumeroOrdre, d.Id", ("@i", id)) : [];
         if (premiere) await PremiereDecisionAsync(decisions);
         var derniere = decisions.Count == 0 ? null : decisions[^1];
         var etape = Flux.Etape("décision judiciaire");
@@ -553,8 +553,8 @@ internal sealed partial class ExtractionJudiciaire
         if (coutIp) etape.Dernier.Ult("Cout IP", await CoutIpAsync(derniere));
         // « voie de recours IP » : l'opposition portee devant un autre greffe (I1408), la premiere ; l'operation n'est pas ecrite sans elle.
         if (await Ligne("""
-                SELECT TOP 1 r.VRCRS_TYPE_RECOURS, r.VRCRS_JURIDICTION_EXTERIEURE, x.NomTribunal AS R_JURIDICTIO_NOM_TRIBUNAL FROM v2.VOIE_RECOURS AS r LEFT JOIN ref.Juridiction AS x ON x.Code = r.VRCRS_JURIDICTION_EXTERIEURE
-                WHERE r.VRCRS_ID_DCJDC = @d AND r.VRCRS_TYPE_RECOURS = 'I1408' ORDER BY r.VRCRS_NUM_ORDRE
+                SELECT TOP 1 r.TypeRecours AS VRCRS_TYPE_RECOURS, r.Juridiction AS VRCRS_JURIDICTION_EXTERIEURE, x.NomTribunal AS R_JURIDICTIO_NOM_TRIBUNAL FROM pcol.VoieRecours AS r LEFT JOIN ref.Juridiction AS x ON x.Code = r.Juridiction
+                WHERE r.IdDecision = @d AND r.TypeRecours = 'I1408' ORDER BY r.NumeroOrdre
                 """, ("@d", derniere["DCJDC_ID_DCJDC"]!)) is { } recours && T(recours, "VRCRS_JURIDICTION_EXTERIEURE").Length > 0)
             etape.Operation("voie de recours IP").Ult("type recours", T(recours, "VRCRS_TYPE_RECOURS")).Ult("code juridiction extérieure", T(recours, "VRCRS_JURIDICTION_EXTERIEURE"))
                 .Ult("libellé juridiction extérieure", T(recours, "R_JURIDICTIO_NOM_TRIBUNAL"));
@@ -562,7 +562,7 @@ internal sealed partial class ExtractionJudiciaire
 
     /// <summary>« Premiere Decision » seule (EDIT_DJ, dont « décision judiciaire » est la decision de l'edition).</summary>
     public async Task PremiereDecisionAsync(int? idInstance)
-        => await PremiereDecisionAsync(idInstance is int id ? await Lignes(ColonnesDecision + " WHERE d.DCJDC_ID_INSTN = @i ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC", ("@i", id)) : []);
+        => await PremiereDecisionAsync(idInstance is int id ? await Lignes(ColonnesDecision + " WHERE d.IdInstance = @i ORDER BY d.NumeroOrdre, d.Id", ("@i", id)) : []);
 
     private async Task PremiereDecisionAsync(List<Dictionary<string, object?>> decisions)
     {
@@ -575,14 +575,14 @@ internal sealed partial class ExtractionJudiciaire
     {
         if (idInstance is not int id) return;
         foreach (var c in await Lignes("""
-                SELECT CHFDM_ID_CHFDM, CHFDM_TEXTE_LIBRE, CHFDM_TEXTE_DEMANDE, CHFDM_DATE_1, CHFDM_DATE_2 FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i ORDER BY CHFDM_NUM_ORDRE, CHFDM_ID_CHFDM
+                SELECT Id AS CHFDM_ID_CHFDM, Precisions AS CHFDM_TEXTE_LIBRE, TexteDemande AS CHFDM_TEXTE_DEMANDE, DateDebut AS CHFDM_DATE_1, DateFin AS CHFDM_DATE_2 FROM pcol.ChefDemande WHERE IdInstance = @i ORDER BY NumeroOrdre, Id
                 """, ("@i", id)))
         {
             var etape = Flux.Etape("chef demande décision");
             etape.Operation("chef de demande").Ult("2J2 chef_demande", T(c, "CHFDM_ID_CHFDM")).Ult("texte libre", T(c, "CHFDM_TEXTE_LIBRE"))
                 .Ult("texte demande", T(c, "CHFDM_TEXTE_DEMANDE")).Ult("date 1", T(c, "CHFDM_DATE_1")).Ult("date 2", T(c, "CHFDM_DATE_2"));
             foreach (var d in await Lignes("""
-                    SELECT CHDCS_ID_CHFDC, CHDCS_TEXTE_LIBRE, CHDCS_TEXTE_MOTIF, CHDCS_TEXTE_DISPOSITIF, CHDCS_DATE_1, CHDCS_DATE_2 FROM v2.CHEF_DECISION WHERE CHDCS_ID_CHFDM = @c ORDER BY CHDCS_ID_CHFDC
+                    SELECT Id AS CHDCS_ID_CHFDC, Precisions AS CHDCS_TEXTE_LIBRE, TexteMotif AS CHDCS_TEXTE_MOTIF, TexteDispositif AS CHDCS_TEXTE_DISPOSITIF, DateDebut AS CHDCS_DATE_1, DateFin AS CHDCS_DATE_2 FROM pcol.ChefDecision WHERE IdChefDemande = @c ORDER BY Id
                     """, ("@c", c["CHFDM_ID_CHFDM"]!)))
                 etape.Operation("chef de décision").Ult("2J21 chef_decision", T(d, "CHDCS_ID_CHFDC")).Ult("texte libre", T(d, "CHDCS_TEXTE_LIBRE")).Ult("texte motif", T(d, "CHDCS_TEXTE_MOTIF"))
                     .Ult("texte dispositif", T(d, "CHDCS_TEXTE_DISPOSITIF")).Ult("date 1", T(d, "CHDCS_DATE_1")).Ult("date 2", T(d, "CHDCS_DATE_2"));

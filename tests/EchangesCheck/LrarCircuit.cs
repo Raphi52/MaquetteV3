@@ -120,7 +120,7 @@ internal static partial class BancLrar
             INSERT commun.RIG_PARAMETRE (PARAM_NOM, PARAM_VALEUR_STRING) VALUES (@d, 'ARN;ADD_;BD_');
             UPDATE soc.Reglage SET Valeur = '0', AuteurModif = 'circuit LRAR', DateModif = SYSUTCDATETIME() WHERE Code = 'DELAI_AMIJUD';
             -- L'ordonnance 2026JC00697 (juge-commissaire), signee par RIG v2 le 19/03/2026 avec la vraie lettre EDT0004427122 : elle redevient a signer.
-            UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = NULL, DCJDC_NUM_REPERTOIRE = NULL WHERE DCJDC_ID_DCJDC = 449812;
+            UPDATE pcol.Decision SET DateDecision = NULL, NumeroRepertoire = NULL WHERE Id = 449812;
             """, ("@g", (string)d["greffe"]!), ("@a", Delai), ("@b", Ignorer), ("@d", RetoursLrar.ParametreAttestations));
         // Le scan de la decision (4 pages) est dans VidiGED, hors du poste : quatre pages fictives prennent sa place.
         using (var scan = new PdfSharp.Pdf.PdfDocument())

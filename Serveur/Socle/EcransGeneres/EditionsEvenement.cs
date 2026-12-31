@@ -292,21 +292,19 @@ internal static class EditionsEvenement
     /// <summary>IsIPOppositionGreffeExterieur (Instance.cs:5644-5656) : la 1re decision a une voie de recours I1408 (VoieRecoursIPE,
     /// DecisionJudiciaire.cs:15) devant une juridiction exterieure renseignee. RIG v2 l'exige aussi differente du code du greffe
     /// (Common.CodeGreffeRig) : la base V3 du greffe ne porte pas ce code, la comparaison n'est pas faite (une voie de recours vers
-    /// son propre greffe n'a pas de sens metier). Sans table VOIE_RECOURS : faux.</summary>
+    /// son propre greffe n'a pas de sens metier).</summary>
     internal static async Task<bool> OppositionExterieureAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.VOIE_RECOURS", ct);
-        if (!col.Contains("VRCRS_ID_DCJDC") || !col.Contains("VRCRS_JURIDICTION_EXTERIEURE")) return false;
         return await RelancesRsurv.Scalaire(geste, SqlExterieure, ct, new SqlParameter("@i", idInstance)) is not (null or DBNull);
     }
 
     /// <summary>La requete d'<see cref="OppositionExterieureAsync"/> (@i = l'instance), partagee avec la fiche du suivi des preventions
-    /// (ult_Juridiction_Exterieure, OPE_IPSUIVI.cs:862-864, la meme regle) ; a ne lancer que si v2.VOIE_RECOURS porte ses colonnes.</summary>
+    /// (ult_Juridiction_Exterieure, OPE_IPSUIVI.cs:862-864, la meme regle).</summary>
     internal const string SqlExterieure = """
-        SELECT TOP (1) 1 FROM v2.VOIE_RECOURS AS v
-        WHERE v.VRCRS_ID_DCJDC = (SELECT TOP (1) d.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = @i
-                                  ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC)
-          AND UPPER(v.VRCRS_TYPE_RECOURS) = 'I1408' AND ISNULL(v.VRCRS_JURIDICTION_EXTERIEURE, '') <> ''
+        SELECT TOP (1) 1 FROM pcol.VoieRecours AS v
+        WHERE v.IdDecision = (SELECT TOP (1) d.Id FROM pcol.Decision AS d WHERE d.IdInstance = @i
+                                  ORDER BY d.NumeroOrdre, d.Id)
+          AND UPPER(v.TypeRecours) = 'I1408' AND ISNULL(v.Juridiction, '') <> ''
         """;
 
     // ------------------------------------------------------------------ LE BLOC ADRESSE

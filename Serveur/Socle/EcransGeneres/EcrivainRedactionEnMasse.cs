@@ -270,7 +270,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
             // 1. Le delibere et le prononce, s'ils changent (:216-223).
             var appelsChanges = delibere != d.Delibere || prononce != d.Prononce;
             if (appelsChanges)
-                await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_APPAF_DELIBERER = @del, DCJDC_ID_APPAF_PRONONCER = @pro WHERE DCJDC_ID_DCJDC = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.Decision SET IdAppelDelibere = @del, IdAppelPrononce = @pro WHERE Id = @id", ct,
                     new SqlParameter("@del", (object?)delibere ?? DBNull.Value), new SqlParameter("@pro", (object?)prononce ?? DBNull.Value), new SqlParameter("@id", d.Id));
             if (nom == Enregistrer)
             {
@@ -290,8 +290,8 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                     // UpdateEtats(Brouillon) : redaction 1, diffusion 1 (non diffusable), stabilite 1 (modifiable sans restriction), puis la
                     // centralisation de l'instance (:435-437, :463-464).
                     await geste.EcrireAsync("""
-                        UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '1', DCJDC_ETAT_DIFFUSION = '1', DCJDC_ETAT_STABILITE = '1'
-                        WHERE DCJDC_ID_DCJDC = @id
+                        UPDATE pcol.Decision SET EtatRedaction = '1', EtatDiffusion = '1', EtatStabilite = '1'
+                        WHERE Id = @id
                         """, ct, new SqlParameter("@id", d.Id));
                     await geste.EcrireAsync("UPDATE pcol.Instance SET EstEnvoyeeExperian = 0, ModifieeLe = @m WHERE Id = @i", ct,
                         new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
@@ -337,7 +337,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                 var rendu = await geste.RestituerNumeroAsync(new DemandeRestitution(d.Serie, d.Minute, "Annulation REDA", d.Date!.Value.Year), ct);
                 if (rendu.Code < 0)
                     return IssueGeste.Refuser($"La procédure stockée RESTITUER_NUMERO a renvoyé le code d'erreur {rendu.Code}. Le numéro de minute {d.Minute}n'a pas été restitué");
-                await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_NUM_REPERTOIRE = NULL, DCJDC_DATE = NULL WHERE DCJDC_ID_DCJDC = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.Decision SET NumeroRepertoire = NULL, DateDecision = NULL WHERE Id = @id", ct,
                     new SqlParameter("@id", d.Id));
                 liberees.Add(d.Minute);
             }
@@ -349,9 +349,9 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                 return IssueGeste.Refuser($"Numéro de minute {d.Serie} du rôle {d.Role} : {numero.Message ?? "aucun numéro donné"} (code {numero.Code}).");
             // 3. UpdateEtats(ReviseARendre) et Instance.UpdateCentralisation.
             await geste.EcrireAsync("""
-                UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_DATE = @date, DCJDC_DATE_PREVUE = @date, DCJDC_NUM_REPERTOIRE = @minute,
-                    DCJDC_ETAT_REDACTION = '3', DCJDC_ETAT_DIFFUSION = '1', DCJDC_ETAT_STABILITE = '2'
-                WHERE DCJDC_ID_DCJDC = @id
+                UPDATE pcol.Decision SET DateDecision = @date, DatePrevue = @date, NumeroRepertoire = @minute,
+                    EtatRedaction = '3', EtatDiffusion = '1', EtatStabilite = '2'
+                WHERE Id = @id
                 """, ct, new SqlParameter("@date", date), new SqlParameter("@minute", numero.Numero), new SqlParameter("@id", d.Id));
             await geste.EcrireAsync("UPDATE pcol.Instance SET EstEnvoyeeExperian = 0, ModifieeLe = @m WHERE Id = @i", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
@@ -473,17 +473,17 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
             ? "(SELECT m.MDDCM_CODE_MODELE_DOCUMENT FROM v2.MODELE_DOCUMENT AS m WHERE m.MDDCM_CODE_MODELE_DOCUMENT = td.ModeleDocument AND m.MDDCM_ACTIF = 1)"
             : "NULL";
         await using var r = await geste.LireAsync($"""
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.IdAffaire AS INSTN_ID_AFFRE, d.DCJDC_ETAT_REDACTION,
-                   d.DCJDC_NUM_REPERTOIRE, d.DCJDC_DATE, td.SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE, td.TypeEvenement AS R_TYPEDECISI_CODE_EVE_PRO, doc.DCMDS_CODE_MODELE_DOCUMENT,
-                   d.DCJDC_ID_APPAF_DELIBERER, d.DCJDC_ID_APPAF_PRONONCER, apr.DateAudience AS Prononce, {modeleType} AS ModeleType
-            FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
-            LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
+            SELECT d.Id AS DCJDC_ID_DCJDC, d.IdInstance AS DCJDC_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.IdAffaire AS INSTN_ID_AFFRE, d.EtatRedaction AS DCJDC_ETAT_REDACTION,
+                   d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, d.DateDecision AS DCJDC_DATE, td.SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE, td.TypeEvenement AS R_TYPEDECISI_CODE_EVE_PRO, doc.DCMDS_CODE_MODELE_DOCUMENT,
+                   d.IdAppelDelibere AS DCJDC_ID_APPAF_DELIBERER, d.IdAppelPrononce AS DCJDC_ID_APPAF_PRONONCER, apr.DateAudience AS Prononce, {modeleType} AS ModeleType
+            FROM pcol.Decision AS d
+            JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
+            LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.IdAppelPrononce
             LEFT JOIN pcol.Audience AS apr ON apr.Id = app.IdAudience
             OUTER APPLY (SELECT TOP (1) x.DCMDS_CODE_MODELE_DOCUMENT FROM v2.DOCUMENT_DOSSIER AS x
-                         WHERE x.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC AND x.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' ORDER BY x.DCMDS_ID_DCMDS DESC) AS doc
-            WHERE d.DCJDC_ID_DCJDC = @id AND d.DCJDC_ETAT_REDACTION IN ('0', '1', '2', '3') AND d.DCJDC_TYPE_DECISION IS NOT NULL
+                         WHERE x.DCMDS_VALEUR_ID_METIER = d.Id AND x.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' ORDER BY x.DCMDS_ID_DCMDS DESC) AS doc
+            WHERE d.Id = @id AND d.EtatRedaction IN ('0', '1', '2', '3') AND d.TypeDecision IS NOT NULL
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         int? Entier(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
