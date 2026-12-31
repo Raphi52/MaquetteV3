@@ -67,6 +67,7 @@ import {
 import { PourLeDossier } from '../composants/PourLeDossier'
 import type { ContexteDossierVue } from '../plan/types'
 import { Annonce, RepliLireEcran, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
+import { ChoixArticles, ChoixClient } from './endettement/Personnes'
 import { AvisDeChangement, CARTE_A_RETAPER, avecChamp, sansNumeroDeCarte, useSaisieDepliee } from './guichet/saisie'
 import { Bloc, Mosaique } from '../composants/Mosaique'
 
@@ -274,6 +275,8 @@ interface SaisieFacture {
   encaisse?: { texte: string; valeur: number }
   /** Les articles retires du total. */
   retires?: string[]
+  /** La facture d'une affaire neuve : l'abrege du client, ses articles (« code x quantite » par ligne), gardee sans impression. */
+  nouveauClient?: string; nouveauxArticles?: string; sansImpression?: boolean
 }
 
 /** Le mode de paiement dont le n de titre est un numero de carte. */
@@ -426,6 +429,25 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
     }
   }
 
+  // Ouvert depuis l'accueil, sur la base : l'agent choisit le client et les articles, RIG cree l'affaire, la demande et la facture
+  // (RIG v2 : PROC_FACTURE.cs:400-424 ; Pont/EcranFactures.cs, CreerDansAffaireNeuve).
+  const affaireNeuve = enBase && !dossier
+  const nouveauClient = saisie.nouveauClient ?? ''
+  const nouveauxArticles = saisie.nouveauxArticles ?? ''
+  const imprimer = !(saisie.sansImpression ?? false)
+  async function creerFacture() {
+    setEnvoi(true)
+    try {
+      const r = await appeler<ResultatGesteVue>('EcranFactures.CreerDansAffaireNeuve', nouveauClient, nouveauxArticles, imprimer)
+      setAnnonce(r.fait || r.sansEcrivain ? r.message : { refus: r.message })
+      if (r.fait) setSaisie({})
+    } catch {
+      setAnnonce({ refus: "Le pont n'a pas répondu : rien n'est enregistré." })
+    } finally {
+      setEnvoi(false)
+    }
+  }
+
   // La demonstration : la facture de l'accueil, ou celle d'une affaire tiree du tarif d'exemple. La base : les articles lus, seuls.
   // Une panne : aucun article.
   const articles: readonly ArticleFacture[] = demonstration
@@ -465,7 +487,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   const pourquoiRien = !demonstration && !enBase
     ? 'Aucun article : la base du greffe n\'a pas ete lue (motif ci-dessus).'
     : enBase
-      ? (!dossier ? 'Facture vide : ouverte hors d\'un dossier, elle ne reprend aucune demande (RIG v2 l\'ouvre vide).'
+      ? (!dossier ? 'Aucun article enregistre : choisissez le client et les articles ci-dessus.'
         : !demande?.numero ? 'Aucune demande pour ce dossier dans la base du greffe : rien a facturer.'
         : demande.facture ? `Facture ${demande.facture} : aucun article dans la base du greffe.`
         : `Demande ${demande.numero} : ni facture ni article tarife dans la base du greffe.`)
@@ -633,6 +655,20 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                     onClick={() => { void validerFacture() }}>
               Valider la facture
             </button>
+          </div>
+        )}
+        {affaireNeuve && (
+          <div className="rig-lm-fiche__champs" role="group" aria-label="Nouvelle facture" style={{ padding: '0 var(--rig-esp-3)', display: 'grid', gap: 'var(--rig-esp-3)' }}>
+            <ChoixClient libelle="Client à facturer" abrege={nouveauClient} changer={(v) => saisir('nouveauClient', v, '')} />
+            <ChoixArticles texte={nouveauxArticles} changer={(v) => saisir('nouveauxArticles', v, '')} />
+            <div className="rig-criteres__actions">
+              <label><input type="checkbox" checked={imprimer} onChange={(e) => saisir('sansImpression', !e.target.checked, false)} /> Imprimer la facture</label>{' '}
+              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || nouveauClient === '' || nouveauxArticles.trim() === ''}
+                      title={nouveauClient === '' ? 'Choisissez le client à facturer.' : nouveauxArticles.trim() === '' ? 'Ajoutez au moins un article.' : undefined}
+                      onClick={() => { void creerFacture() }}>
+                Créer la facture
+              </button>
+            </div>
           </div>
         )}
         <Annonce texte={annonce} />

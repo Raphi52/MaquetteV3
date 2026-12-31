@@ -18,6 +18,10 @@ public static class RoutesFactures
 
     /// <summary>Le numéro de la demande à facturer (DMND_NUM_DEMANDE, celui de <see cref="DemandeDuDossier"/>).</summary>
     public const string ChampDemande = "Demande";
+
+    /// <summary>Sans <see cref="ChampDemande"/> : la facture d'une affaire neuve (l'écran ouvert depuis l'accueil). L'abrégé du client, ses articles (un
+    /// code par ligne, « 801 x 2 »), ses références, « à l'attention de », et « Oui » pour ne pas l'imprimer. Ids = [le numéro de la facture, l'affaire].</summary>
+    public const string ChampClient = "Client à facturer", ChampArticles = "Articles", ChampSansImpression = "Garder la facture sans l'imprimer";
 }
 
 /// <summary>

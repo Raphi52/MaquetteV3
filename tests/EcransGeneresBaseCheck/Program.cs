@@ -1075,6 +1075,7 @@ Task JouerChaineMaritimeAsync() => ChaineMaritime.JouerAsync(racine, Greffe, gre
     async (code, geste) => await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), geste, json)).Content.ReadFromJsonAsync<ResultatGeste>(json), Exiger);
 if (seuls.Contains("PROC_CINS")) { await JouerChaineMaritimeAsync(); await JouerLotInscriptionsAsync(); }
 if (seuls.Contains("PROC_DEP")) await JouerDepotPreventionAsync();
+if (seuls.Length == 0 || seuls.Contains("PROC_GCOM")) await JouerFactureAffaireNeuveAsync();
 if (seuls.Length > 0)
 {
     Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
@@ -1905,6 +1906,43 @@ File.Delete(supportVidiged);
 }
 
 // ============================================================ 3g. LE DEPOT SUR UNE PREVENTION (PROC_DEPPRV, DEPPR ; lot 8 du plan-0b5d53ce)
+// « Factures » ouvert depuis l'accueil (PROC_FACTURE.cs:400-424, :646-668 ; lot 24 du plan-30d57fd7) : la facture dans une affaire neuve, par la route de
+// l'écran (RoutesFactures.Facturer). Refusés, rien d'écrit : sans client, sans article, un article inconnu. Jumeau accepté : le même, complet.
+async Task JouerFactureAffaireNeuveAsync()
+{
+    async Task<ResultatGeste?> Creer(string client, string articles, string sansImpression = "Non")
+        => await (await http.PostAsJsonAsync(RigV3.Contrats.EcransMain.RoutesEcransMain.Pour(RigV3.Contrats.EcransMain.RoutesFactures.Facturer, Greffe),
+            new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>
+            {
+                [RigV3.Contrats.EcransMain.RoutesFactures.ChampClient] = client, [RigV3.Contrats.EcransMain.RoutesFactures.ChampArticles] = articles,
+                [RigV3.Contrats.EcransMain.RoutesFactures.ChampSansImpression] = sansImpression,
+            }), json)).Content.ReadFromJsonAsync<ResultatGeste>(json);
+    const string Compte = "SELECT CONCAT((SELECT COUNT(*) FROM v2.FACTURE), '|', (SELECT COUNT(*) FROM rcs.Affaire), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION))";
+    var avant = await Valeur(Compte);
+    var sansClient = await Creer("", "26-2");
+    var sansArticle = await Creer("L22CLIA", "");
+    var inconnu = await Creer("L22CLIA", "ZZ-INCONNU");
+    Exiger(sansClient is { Fait: false } && sansClient.Erreurs.Any(e => e.Champ == "Client à facturer") && sansArticle is { Fait: false } && sansArticle.Erreurs.Any(e => e.Champ == "Articles")
+           && inconnu is { Fait: false } && inconnu.Erreurs.Any(e => e.Champ == "Articles") && await Valeur(Compte) == avant,
+        $"facture d'une affaire neuve, refus sans rien ecrire : « {sansClient?.Message} » ; « {sansArticle?.Message} » ; « {inconnu?.Message} »");
+    foreach (var (sansImpression, imprimee) in new[] { ("Non", "1"), ("Oui", "0") })
+    {
+        var fait = await Creer("L22CLIA", "26-2 x 3 · Article du banc", sansImpression);
+        var numero = fait?.Ids.FirstOrDefault() ?? "";
+        var ecrit = await Valeur($"""
+            SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.Nom, '|', CAST(d.EstFacturee AS int), '|', CASE WHEN d.IdArrivee IS NULL THEN 'sans' ELSE 'avec' END, ' arrivee|',
+                   REPLACE(a.Libelle, CONVERT(char(10), GETDATE(), 105), 'JOUR'), '|', a.IdClient, '|', f.FACTU_ID_CLIEN, '|',
+                   (SELECT STRING_AGG(CONCAT(u.ARTUT_CODE_ARTICLE, ' x ', u.ARTUT_QUANTITE), ',') FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE), '|',
+                   (SELECT STRING_AGG(CONCAT(e.DMNED_CODE_ENTITE_SOURCE, ' ', e.DMNED_VALEUR_ID_SOURCE, ' ', e.DMNED_TYPE_DESTINATAIRE, ' ', CAST(e.DMNED_IMPRESSION AS int), ' ', CAST(e.DMNED_RECTO_VERSO AS int), ' ',
+                           CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CAST(e.DMNED_ID_INFDS AS varchar(20)) THEN 'adressee' ELSE 'sans destinataire' END), ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id))
+            FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire
+            WHERE f.FACTU_NUMERO_FACTURE = '{numero.Replace("'", "''")}'
+            """);
+        Exiger(fait is { Fait: true } && ecrit == $"FACT|V|GCOM ALPHA|0|avec arrivee|Affaire créée le JOUR||2260201|26-2 x 3|FACTURE Facture à numéroter LIBRE {imprimee} 1 adressee",
+            $"facture d'une affaire neuve, impression {imprimee} : « {fait?.Message} » ; lu : {ecrit}");
+    }
+}
+
 // « Dépôts d'événement PC » (PROC_DEP) sur une PREVENTION posee ICI, apres les jeux (aucune liste relue n'en change) : 1519971 (1990V15197,
 // ouverte le 01/10/2026, compte prevention 1400601 de PROC_CHM.sql). RIG v2 : PROC_DEPPRV.cs (meme ETP_EVENEMENT, depot obligatoire, :38-42 ;
 // facture DEPPR au compte prevention, :88-101), OPE_DEPOT.cs:254-256 (certificat DEPOT_PRV « Certificat de dépôt Prévention - n° »),

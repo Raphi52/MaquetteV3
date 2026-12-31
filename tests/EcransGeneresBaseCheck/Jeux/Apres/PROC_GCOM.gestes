@@ -42,11 +42,14 @@ erreur: ligne FACT26-GC22-04 = Vous ne pouvez re-facturer une demande n'ayant pa
 # 26-GC22-06 » (le code de la refacturation de RIG_DEV), les articles recopiés tels quels, la facture de ces articles (8,53) avec la référence.
 geste: Agir Refacturer
 ids: FACT26-GC22-06
+valeur: Garder la facture sans l'imprimer = Oui
 resultat: fait
 contient: Facture n° 26-GC22-06 refacturée : facture n°
 contient: de 8,53 € (demande
 controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', f.FACTU_MONTANT_TTC, '|', f.FACTU_REFERENCES_CLIENT) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => FACT|V|2260307|8.53|Refact de la facture N° 26-GC22-06
 controle: SELECT MAX(CAST(EstFacturee AS int)) FROM rcs.DemandeLiee WHERE Nom = 'Refact de la facture N° 26-GC22-06' => 0
+# L'édition de la refacturation (LOT2_FACTURE, PROC_FACTURE.cs:463-516), gardée sans impression au choix de l'agent ; le bloc 71 est imprimé. Lot 24 du plan-30d57fd7.
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_GENERATION, '|', CAST(e.DMNED_IMPRESSION AS int), '|', CAST(e.DMNED_READ_ONLY AS int), '|', e.DMNED_DESIGNATION_DESTINATAIRE) FROM v2.DEMANDE_EDITION AS e INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => FACTURE|Facture à numéroter|Facture|RIG_LOT_UN|0|1|GCOM ALPHA Anne
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_MONTANT_TTC), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => 26-2 2 2.47 / 26-50 1 6.06
 ---
 # 51. Une seconde refacturation (:4841-4848). Jumeau accepté : bloc 50.
@@ -225,6 +228,7 @@ contient: , 1 article).
 controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', d.IdArrivee, '|', f.FACTU_ID_CLIEN, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_ID_CLIEN), ' / ') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande AND a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE)) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'GCOM ALPHA' AND d.IdAffaire = 2260308 => FACT|V|2260308|2260905|2260201|26-2 2 1.03 2260201
 # La demande d'une facture faite dans l'éditeur n'est pas marquée « facturée » par le moteur (EstFacturee 0 : D2632700090, D2632600005 de RIG_DEV).
 controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(EstFacturee AS int))) FROM rcs.DemandeLiee WHERE Nom = 'GCOM ALPHA' AND IdAffaire = 2260308 => 1|0
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_GENERATION, '|', CAST(e.DMNED_IMPRESSION AS int), '|', CAST(e.DMNED_READ_ONLY AS int), '|', e.DMNED_DESIGNATION_DESTINATAIRE) FROM v2.DEMANDE_EDITION AS e INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'GCOM ALPHA' AND d.IdAffaire = 2260308 => FACTURE|Facture à numéroter|Facture|RIG_LOT_UN|1|1|GCOM ALPHA Anne
 ---
 # 72. « Modifier la tarification » vise une tarification (MnuModiTarif, nœud TARI). Jumeau accepté : bloc 75.
 geste: Agir Modifier la tarification

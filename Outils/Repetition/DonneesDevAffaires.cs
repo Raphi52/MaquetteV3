@@ -38,7 +38,28 @@ public static partial class PreparationDonneesDev
     /// DES DEMANDES JUDICIAIRES A REJOUER (lot 25 du plan-9ec7f16d, 24/12/2026) : les demandes nommees, leurs editions et les entites de leurs sequenceurs
     /// (instance 2J, procedure 2P, prevention 2R, mesure 2F...), avec le document REDA de chaque decision et ses destinataires divers, que rien n'y relie par une cle.
     /// </summary>
-    internal static CasCopie[] DemandesJudiciaires(IReadOnlyCollection<int> demandes)
+    internal static CasCopie[] DemandesJudiciaires(IReadOnlyCollection<int> demandes) => [.. DemandesDuGreffe(demandes), .. RetoursDeRecommandes(demandes)];
+
+    /// <summary>
+    /// LES RETOURS DE RECOMMANDES (RETOURLRAR, lot 24 du plan-30d57fd7) : la demande ne porte aucun lien (DOSSIER_DEMANDE vide), elle nomme son pli dans ses numeros (« EDT...;2025OP01210 »).
+    /// Le pli, son suivi, les editions postees sous ce numero avec leur evenement et leur affaire, la relance et la diligence de l'injonction.
+    /// </summary>
+    private static CasCopie[] RetoursDeRecommandes(IReadOnlyCollection<int> demandes)
+    {
+        var plis = $"SELECT LEFT(d.DMND_LES_NUMEROS, CHARINDEX(';', d.DMND_LES_NUMEROS) - 1) FROM dbo.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'RETOURLRAR' AND d.DMND_LES_NUMEROS LIKE '_%;%' AND d.DMND_ID_DMND IN ({string.Join(", ", demandes.Order())})";
+        var editions = $"SELECT x.DMNED_ID_DMNED FROM dbo.DEMANDE_EDITION AS x WHERE x.DMNED_NUM_LRAR IN ({plis})";
+        var roles = $"SELECT i.INSTN_ID_INSTN FROM dbo.INSTANCE AS i WHERE i.INSTN_NUM_ROLE IN (SELECT d.DMND_NUM_INDICATIF FROM dbo.DEMANDE AS d WHERE d.DMND_CODE_PROSS = 'RETOURLRAR' AND d.DMND_ID_DMND IN ({string.Join(", ", demandes)}))";
+        (string Table, string Filtre)[] tables =
+        [
+            ("LRAR_INFOS", $"LRARI_NUM_LRAR IN ({plis})"), ("LRAR_DEMAT", $"LRDMT_NUM_LRAR IN ({plis})"), ("PARAM_LRAR_INFOS", "1 = 1"), ("DEMANDE_EDITION", $"DMNED_NUM_LRAR IN ({plis})"),
+            ("INSTANCE", $"INSTN_ID_INSTN IN ({roles})"), ("EVENEMENT_PROCEDURE", $"EVNPR_ID_INSTN IN ({roles})"), ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN ({roles})"),
+            ("DILIGENCE_RCS", $"DLGRC_ID_DLGRC IN (SELECT r.RLCRC_ID_DLGRC FROM dbo.RELANCE_RCS AS r WHERE r.RLCRC_ID_INSTN IN ({roles}))"), ("RELANCE_RCS", $"RLCRC_ID_INSTN IN ({roles})"),
+            ("EXERCICE", $"EXRCC_ID_DLGRC IN (SELECT r.RLCRC_ID_DLGRC FROM dbo.RELANCE_RCS AS r WHERE r.RLCRC_ID_INSTN IN ({roles}))"),
+        ];
+        return [.. AffairesDesEditions("retours de recommandes", editions, 20), .. tables.Select(t => new CasCopie($"retours de recommandes : {t.Table}", t.Table, t.Filtre, 100_000))];
+    }
+
+    private static CasCopie[] DemandesDuGreffe(IReadOnlyCollection<int> demandes)
     {
         var nommees = string.Join(", ", demandes.Order());
         // Une signature d'ordonnances (« Décisions rendues (n) ») vient avec les demandes de ses decisions (lot 36 du plan-9ec7f16d : une mere tiree sans ses filles ne se rejouait pas).

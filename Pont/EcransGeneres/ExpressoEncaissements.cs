@@ -160,7 +160,8 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                     "« Faire un avoir partiel » (une facture) : les articles à annuler et leur quantité, au plus ce qui reste à annuler ; ceux qui restent " +
                     "facturés n'y figurent pas. « Consulter la facture » : la facture et ses articles, rien n'est modifié (certification NF525). « Visualiser le document » : le PDF de la facture ou de l'avoir. " +
                     "« Éditer un duplicata » : la ligne d'édition de la facture, créée si elle manque, prête à réimprimer en « Proximité ».", false,
-                    Champ.Zone("Articles"), Champ.Texte("Client à facturer"), Champ.Liste("Mode de facturation", "Tarifer", "Facturer")),
+                    Champ.Zone("Articles"), Champ.Texte("Client à facturer"), Champ.Liste("Mode de facturation", "Tarifer", "Facturer"),
+                    Champ.Case("Garder la facture sans l'imprimer")),
                 Marche("Déplacer une demande", "Vers une autre affaire (son numéro) ou une nouvelle affaire : la demande et ses articles changent " +
                     "d'affaire ; pas une demande d'une facture comptabilisée ou groupée ; une affaire liée à l'INPI exige le droit de comptabilité.", false,
                     "Affaire de destination"),

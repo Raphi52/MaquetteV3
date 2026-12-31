@@ -867,7 +867,7 @@ internal static class Banc
         var demandes = await CompterAsync(b, "rcs.Demande");
         var (s1, c1) = await EcrireAsync(http, courrier with { Avec = [RoutesCourriers.CodeCourrierVide], Canal = RoutesCourriers.CanalLrar, Sans = ["sceau"] });
         var lu1 = await EditionsDeAsync(c1);
-        exiger(s1 == HttpStatusCode.OK && lu1 == "1 : ECOURRIER_1_IMP////, LOT1_CDIV//1//, 3801_JLRAR/8/1/LRAR_" + Agent.ToUpperInvariant() + "/n°" && await CompterAsync(b, "rcs.Demande") == demandes + 1,
+        exiger(s1 == HttpStatusCode.OK && lu1 == "1 : ECOURRIER_1_IMP//1//, LOT1_CDIV//1//, 3801_JLRAR/8/1/LRAR_" + Agent.ToUpperInvariant() + "/n°" && await CompterAsync(b, "rcs.Demande") == demandes + 1,
                $"TRA-013 CA12 : le courrier divers et le courrier vide cochés, en recommandé : une seule demande, les deux courriers et l'imprimé de La Poste numéroté ({lu1} ; « {Resultat(c1)?.Message ?? c1} »)");
 
         // Les refus ; rien n'est ecrit.

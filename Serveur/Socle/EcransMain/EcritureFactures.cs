@@ -27,8 +27,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     (NUM-020 CA02, Base\migrations\NUM-005_reprise.sql:559-560 et :856-858) -- num.Attribuer dans la transaction : un refus ne consomme
 ///     aucun numéro.
 /// LE FLUX XML de la facture, rangé dans la GED (GenererFluxXML / SetFluxXML, :790-800, FACTU_NUMERO_GED_DONNEES_XML) : RangerFluxAsync, lot 35 du plan-9ec7f16d.
-/// NON REPRIS (nommés, compte rendu du lot 12) : la demande d'édition LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:240-329) : l'édition
-/// de la facture ; la ligne d'adresse recomposée d'AdresseBase (type de voie en libellé, BP, CEDEX) -- la V3 recopie les colonnes de
+/// L'ÉDITION LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:463-516) : avec la facture d'une affaire neuve, la « Nouvelle facture » et la
+/// refacturation (GestesGestionCommerciale.DemanderEditionFactureAsync, lot 24 du plan-30d57fd7). NON REPRIS : la ligne d'adresse recomposée d'AdresseBase (type de voie en libellé, BP, CEDEX) -- la V3 recopie les colonnes de
 /// l'adresse par défaut du client (fac.AdresseDeClient) ; les
 /// encaissements saisis sur la facture (OPE_FACTU_ENCAISS : l'écran Encaissements).
 /// ADRESSE DE BASE (lot 47 du plan-0b5d53ce, 11/12/2026) : FACTU_ID_ADRBS = l'adresse de base de la première adresse par défaut du client
@@ -60,6 +60,9 @@ public static class EcritureFactures
     public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var numeroDemande = DemandeClotureeV2.Saisi(geste, RoutesFactures.ChampDemande) ?? "";
+        // Ouverte depuis l'accueil, sans dossier : la facture d'une affaire neuve (GestesGestionCommerciale.FactureNouvelleAffaireAsync).
+        if (numeroDemande.Length == 0 && geste.Demande.Valeurs.ContainsKey(RoutesFactures.ChampClient))
+            return await GestesGestionCommerciale.FactureNouvelleAffaireAsync(geste, ct);
         if (numeroDemande.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(RoutesFactures.ChampDemande));
         var (f, refus) = await FacturerDemandeAsync(geste, numeroDemande, ct);
         if (f is null) return IssueGeste.Refuser(refus!);
