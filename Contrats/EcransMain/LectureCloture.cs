@@ -114,10 +114,12 @@ public sealed record RechercheCloture(DateOnly? Du, DateOnly? Au);
 /// le dossier RCS, la limite de l'examen (l'évènement 4CLO futur), « au forfait » (PRCLL_FORFAIT_FACTURE : jamais facturée)
 /// et ses liquidateurs en mission ; <paramref name="DernierCourrier"/>, la date du dernier évènement du courrier aux débiteurs
 /// (réglage CLOT_EVE_PRO_INCITR : la colonne « Dernier courrier envoyé » de RIG v2, OPE_SELECT_PC.cs:678-682), null sans courrier ;
-/// <paramref name="Huissier"/>, le premier huissier de la PC (colHuissier, :641-664 : INTERVENANT_PC « HUI »), vide sans huissier.
+/// <paramref name="Huissier"/>, le premier huissier de la PC (colHuissier, :641-664 : INTERVENANT_PC « HUI »), vide sans huissier ;
+/// <paramref name="Juges"/>, ses juges-commissaires en mission puis leurs suppléants (colonne « Juges commissaires »), vide sans juge.
 /// </summary>
 public sealed record AffaireClotureLue(int Id, string NumPc, string NomAffaire, string Dossier, DateTime? LimiteExamen,
-                                       bool AuForfait, string Liquidateurs, DateTime? DernierCourrier = null, string Huissier = "");
+                                       bool AuForfait, string Liquidateurs, DateTime? DernierCourrier = null, string Huissier = "",
+                                       string[]? Juges = null);
 
 /// <summary>Les procédures trouvées (au plus le plafond), par numéro de PC, et leur total ; <paramref name="Huissiers"/>, la liste du
 /// champ « Huissier si vide dans la liste du haut » de la grille d'enrôlement.</summary>

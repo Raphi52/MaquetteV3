@@ -15,11 +15,12 @@ namespace RigV3Desktop.Pont;
 /// <summary>Une ligne de l'ecran (web/src/ecrans/EcranCloture.tsx, LigneClot) ; dates aaaa-mm-jj ; vide = non lu.</summary>
 /// <param name="AuForfait">PRCLL_FORFAIT_FACTURE ; null en demonstration (l'ecran garde ses forfaits d'exemple).</param>
 /// <param name="Id">L'identifiant de la PC en base, que le courrier aux debiteurs envoie ; null en demonstration.</param>
+/// <param name="Juges">Les juges-commissaires en mission ; null en demonstration.</param>
 public sealed record LigneCloture(string Role, string Affaire, string Demandeur, string Defendeur, string Chambre, string Audience,
                                   string HeureAppel, string Classement, string LimiteExamen, bool AFacturer, string DernierCourrier,
                                   string Dossier, string NumPc, string HeureDebut, string Dirigeants, string Liquidateurs, string Forfait,
                                   string Huissier, string CodePostalVille, string ActeSaisine, string Depot, string Facturation,
-                                  bool? AuForfait, int? Id = null);
+                                  bool? AuForfait, int? Id = null, string[]? Juges = null);
 
 /// <summary>Une instance de clôture enrôlée (onglet « Enrolement / requete », web/src/ecrans/EcranCloture.tsx, LigneEnrol) ; dates
 /// aaaa-mm-jj, vide = non lu. Les colonnes de l'étape « Résultats » de RIG v2 (OPE_RESULTATS.cs:267-299) et ce que l'enrôlement a posé.</summary>
@@ -265,7 +266,7 @@ public static partial class EcranCloture
         AFacturer: !a.AuForfait, DernierCourrier: a.DernierCourrier?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "",
         Dossier: a.Dossier, NumPc: a.NumPc, HeureDebut: "", Dirigeants: "",
         Liquidateurs: a.Liquidateurs.Length > 0 ? a.Liquidateurs : SansLiquidateur, Forfait: "", Huissier: a.Huissier, CodePostalVille: "",
-        ActeSaisine: "", Depot: "", Facturation: "", AuForfait: a.AuForfait, Id: a.Id);
+        ActeSaisine: "", Depot: "", Facturation: "", AuForfait: a.AuForfait, Id: a.Id, Juges: a.Juges ?? []);
 
     private static DateOnly? Jour(string? iso)
         => DateOnly.TryParseExact(iso ?? "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;

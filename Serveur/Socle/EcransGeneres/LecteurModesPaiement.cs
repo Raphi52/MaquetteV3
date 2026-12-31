@@ -17,8 +17,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// V2 montre le code, le libelle et « actif » (ModePaiementRigDataGridView.cs:15-40) ; le detail lie aussi le type, la banque
 /// (MODE_PAIEMENT_BANQUE, :63, :77), « edition du remis visible » et « groupe pour le transfert en comptabilite »
 /// (OPE_MODEPAIEMENTDETAIL.cs:65-82).
-/// RECHERCHE : le champ cherche le code ou le libelle ; criteres « Code », « Libellé », « Type » (la V2 n'a pas de recherche : sa
-/// liste est complete).
+/// RECHERCHE : le champ cherche le code ou le libelle ; criteres « Code », « Libellé », « Type » et « État » (Tous, Actif, Inactif).
+/// RIG v2 2026.6.6 (lot 24, 31/12/2026) a ajoute a sa liste les filtres Etat et Type et trois colonnes, « Utilisations », « Plus ancien » et
+/// « Plus récent » : le nombre d'encaissements du mode et leurs dates extremes. Ici, la fin des precisions et la fiche « Utilisation ».
 /// GROUPES : « Actifs » / « Inactifs » (R_MODEPAIEME_UTILISABLE_SAISIE, la colonne « Actif » de la grille V2).
 /// ETAT : libelle de moins de 6 caracteres -> AFaire « À compléter » (la V2 refuse de l'enregistrer ainsi, ControlsValidation,
 /// :299-301) ; banque requise mais absente -> EnCours « Banque à associer » (la combo Banque est obligatoire et visible sauf pour
@@ -40,12 +41,18 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
     /// <summary>La banque n'est pas demandee pour ce mode (OPE_MODEPAIEMENTDETAIL.cs:70) : code REG, ou type DIV et code PV.</summary>
     internal static bool SansBanque(string code, string type) => code == "REG" || (type == "DIV" && code == "PV");
 
-    public IReadOnlyCollection<string> Criteres { get; } = [ColCode, ColLibelle, ColType];
+    internal const string CritereEtat = "État", EtatTous = "Tous", EtatActif = "Actif", EtatInactif = "Inactif";
+
+    public IReadOnlyCollection<string> Criteres { get; } = [ColCode, ColLibelle, ColType, CritereEtat];
 
     private const string Requete = """
-        SELECT TOP (@plafond) m.Code, m.Libelle, m.TypeMode, m.EstActif, m.EstRemisVisible, m.EstGroupe, b.Code AS CodeBanque, COUNT(*) OVER () AS Total
+        SELECT TOP (@plafond) m.Code, m.Libelle, m.TypeMode, m.EstActif, m.EstRemisVisible, m.EstGroupe, b.Code AS CodeBanque, COUNT(*) OVER () AS Total,
+               u.Encaissements, u.PlusAncien, u.PlusRecent
         FROM fac.ModePaiement AS m
         LEFT JOIN fac.Banque AS b ON b.Id = m.IdBanque
+        LEFT JOIN (SELECT e.ENCMT_MODE_PAIEMENT AS Mode, COUNT(*) AS Encaissements, MIN(e.ENCMT_DATE_ENCAISSEMENT) AS PlusAncien,
+                          MAX(e.ENCMT_DATE_ENCAISSEMENT) AS PlusRecent
+                   FROM v2.ENCAISSEMENT AS e GROUP BY e.ENCMT_MODE_PAIEMENT) AS u ON u.Mode = m.Code
         WHERE 1 = 1 /*filtres*/
         ORDER BY m.Code
         """;
@@ -61,6 +68,8 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
         if (recherche.Critere(ColCode) is { } code) f.Ajouter("m.Code LIKE @code", ("@code", FormeLigne.Contient(code)));
         if (recherche.Critere(ColLibelle) is { } libelle) f.Ajouter("m.Libelle LIKE @libelle", ("@libelle", FormeLigne.Contient(libelle)));
         if (recherche.Critere(ColType) is { } type) f.Ajouter("m.TypeMode = @type", ("@type", type.Trim()));
+        if (recherche.Critere(CritereEtat) is { } etat && !string.Equals(etat.Trim(), EtatTous, StringComparison.OrdinalIgnoreCase))
+            f.Ajouter("m.EstActif = @actif", ("@actif", string.Equals(etat.Trim(), EtatActif, StringComparison.OrdinalIgnoreCase)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
@@ -69,6 +78,14 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
             f.Parametres(new SqlParameter("@plafond", plafond)));
 
     private static bool Vrai(SqlDataReader r, string colonne) => r[colonne] is not DBNull && Convert.ToBoolean(r[colonne], CultureInfo.InvariantCulture);
+
+    /// <summary>« 12 encaissements du 03/01/2020 au 14/10/2026 » ; null pour un mode que rien n'utilise.</summary>
+    private static string? Utilisation(SqlDataReader r)
+    {
+        if (r["Encaissements"] is DBNull || Convert.ToInt32(r["Encaissements"], CultureInfo.InvariantCulture) is not (> 0 and var n)) return null;
+        var (du, au) = (FormeLigne.Date(FormeLigne.DateDe(r, "PlusAncien")), FormeLigne.Date(FormeLigne.DateDe(r, "PlusRecent")));
+        return $"{n} encaissement{(n > 1 ? "s" : "")} {(du == au ? $"le {du}" : $"du {du} au {au}")}";
+    }
 
     private static LigneLue Ligne(SqlDataReader r)
     {
@@ -84,7 +101,7 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
         var etat = libelle.Length < 6 ? "AFaire" : !sansBanque && banque.Length == 0 ? "EnCours" : "Validee";
         var precisions = FormeLigne.Joindre($"code {code}", type.Length > 0 ? $"type {type}" : null,
             sansBanque ? "sans banque" : banque.Length > 0 ? $"banque {banque}" : "banque à associer",
-            libelle.Length < 6 ? "libellé trop court" : null, actif ? null : "inactif");
+            libelle.Length < 6 ? "libellé trop court" : null, actif ? null : "inactif", Utilisation(r));
         return new LigneLue(libelle.Length > 0 ? libelle : code, precisions, actif ? Actifs : Inactifs, etat, [])
         {
             Id = code,
@@ -96,9 +113,11 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
     {
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT m.Code, m.Libelle, m.TypeMode, m.EstActif, m.EstRemisVisible, m.EstGroupe, b.Code AS CodeBanque, b.Nom AS NomBanque,
-                   (SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e WHERE e.ENCMT_MODE_PAIEMENT = m.Code) AS Encaissements
+                   u.Encaissements, u.PlusAncien, u.PlusRecent
             FROM fac.ModePaiement AS m
             LEFT JOIN fac.Banque AS b ON b.Id = m.IdBanque
+            OUTER APPLY (SELECT COUNT(*) AS Encaissements, MIN(e.ENCMT_DATE_ENCAISSEMENT) AS PlusAncien, MAX(e.ENCMT_DATE_ENCAISSEMENT) AS PlusRecent
+                         FROM v2.ENCAISSEMENT AS e WHERE e.ENCMT_MODE_PAIEMENT = m.Code) AS u
             WHERE m.Code = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
@@ -120,7 +139,7 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
             new("Options", [M(ColActif, FormeLigne.Case(Vrai(r, "EstActif"))), M(ColRemis, FormeLigne.Case(Vrai(r, "EstRemisVisible"))),
                             M(ColGroupe, FormeLigne.Case(Vrai(r, "EstGroupe")))]),
             new("Utilisation", [new ChampFiche("Encaissements", encaissements == 0 ? "aucun : le mode peut être supprimé"
-                : $"{encaissements} encaissement(s) : code et type verrouillés, suppression impossible")]),
+                : $"{Utilisation(r)} : code et type verrouillés, suppression impossible")]),
         ]);
     }
 }

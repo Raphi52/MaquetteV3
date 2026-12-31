@@ -74,7 +74,7 @@ describe('EcranCloture', () => {
     expect(ouvrirDossier).not.toHaveBeenCalled()
     expect([...container.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent)).toEqual([
       'Heure de debut08:30', 'Dernier courrier envoye28/08/2026', 'DirigeantsDUVAL Marc', 'LiquidateursMe LEROY',
-      'HuissierSCP HUISSIERS REIMS', 'Code Postal - Ville51100 Reims'])
+      'Juges commissaires—', 'HuissierSCP HUISSIERS REIMS', 'Code Postal - Ville51100 Reims'])
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le dossier' }))
     expect(ouvrirDossier).toHaveBeenCalledWith('2024B00318')
   })
@@ -482,7 +482,7 @@ describe('EcranCloture : l enrolement sur saisine d office', () => {
   it('la grille d enrolement a une ligne par liquidateur, son audience et son huissier ; l onglet relu montre l huissier de la convocation', async () => {
     const second = { ...pc, role: 'P4100104', affaire: 'SONDE SANS HUISSIER', defendeur: 'SONDE SANS HUISSIER', numPc: 'P4100104',
                      liquidateurs: 'MAITRE SECOND Liquidateur', huissier: '', id: 4100104 }
-    const premier = { ...pc, huissier: 'SONDE HUISSIER' }
+    const premier = { ...pc, huissier: 'SONDE HUISSIER', juges: ['M. SONDE Juge', 'Mme SONDE Suppleante'] }
     const huissiers = [{ id: 4100185, nom: 'SCP SONDE CHOISIE' }, { id: 4100186, nom: 'SCP AUTRE HUISSIER' }]
     let fait = false
     const relues = [
@@ -508,6 +508,10 @@ describe('EcranCloture : l enrolement sur saisine d office', () => {
     expect(rangs.map((tr) => tr.querySelector('td')!.textContent)).toEqual(['1/1', '1/1'])
     expect(rangs[0]!.textContent).toContain('1 affaire sans huissier')
     expect(rangs[1]!.textContent).not.toContain('sans huissier')
+    // Les juges-commissaires (colonne de RIG v2 2026.6.6) : le premier sous l'affaire et le nombre des autres, tous dans la bulle ; rien sans juge lu.
+    const nommee = [...container.querySelectorAll('.rig-lm-identite__objet')].map((o) => o.textContent)
+    expect(nommee.filter((t) => t?.includes('juge M. SONDE Juge (+1)'))).toHaveLength(1)
+    expect(nommee.filter((t) => t?.includes('juge '))).toHaveLength(1)
     // Le choix de l'huissier : les huissiers du répertoire.
     const choix = screen.getByLabelText('Huissier utilisé si vide ci-dessus — MAITRE SECOND Liquidateur') as HTMLSelectElement
     expect([...choix.options].map((o) => o.textContent)).toEqual(['(aucun)', 'SCP SONDE CHOISIE', 'SCP AUTRE HUISSIER'])

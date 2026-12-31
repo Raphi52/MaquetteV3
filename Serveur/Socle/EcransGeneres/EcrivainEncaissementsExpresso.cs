@@ -738,6 +738,9 @@ internal sealed class EcrivainAffairesVerrouillees : IEcrivainEcran
 ///     montant de l'encaissement s'il n'a qu'UNE ventilation (UPDATE VENTILATION SET VENTI_MONTANT, :636-649), sinon « Cet encaissement a
 ///     plusieurs ventilations. La correction automatique est impossible. » (:650-652). Un encaissement sans anomalie est refusé (RIG v2
 ///     ouvre alors la gestion commerciale sur son affaire, :655-668 : la V3 a l'écran « Gestion commerciale » au menu).
+/// RIG v2 2026.6.6 (lot 24, 31/12/2026) : l'export gagne la colonne « Instance » (les numéros de rôle de l'affaire de la ventilation), des
+/// montants en nombres et la ligne « Total général » ; la suppression d'un encaissement rattaché à un reversement INPI, qu'il refuse
+/// désormais, est sans objet ici : aucune suppression, certification NF525 active (ci-dessus).
 /// NON REPRIS (nommé) : « Mise à jour des encaissements externes » (MAJEncaissExterne_Click :343-466), l'outil d'administration qui recopie
 /// la source et l'identifiant des paiements internet, RPVA, IPDEMAT et INPI depuis leur commentaire (ENCMT_EXT_*) -- un rattrapage de
 /// données de RIG v2, pas un geste d'agent du greffe.
@@ -756,7 +759,12 @@ internal sealed class EcrivainRechercheEncaissements : IEcrivainEcran
 
     internal static readonly string[] Entetes =
         ["Date", "Titre", "Mode", "Banque", "Payeur", "N° remis", "Commentaire", "Source", "ID externe", "Date externe", "Utilisateur", "Abrégé",
-         "Client", "T.P.", "Affaire", "Montant", "Ventilation"];
+         "Client", "T.P.", "Affaire", "Montant", "Ventilé", "Date comptabilisation", "Id encaissement", "Id ventilation", "Instance"];
+
+    /// <summary>La derniere ligne de l'export (OPE_RESULTAT.GetExportTotalRow, RIG v2 2026.6.6).</summary>
+    internal const string TotalGeneral = "Total général";
+    private static readonly int ColMontant = Array.IndexOf(Entetes, "Montant"), ColVentile = Array.IndexOf(Entetes, "Ventilé"),
+                                ColId = Array.IndexOf(Entetes, "Id encaissement");
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -774,7 +782,10 @@ internal sealed class EcrivainRechercheEncaissements : IEcrivainEcran
         await using (var r = await geste.LireAsync($"""
             SELECT e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_DESIGNATION_PAYEUR,
                    e.ENCMT_REMIS, e.ENCMT_COMMENTAIRE, e.ENCMT_EXT_SOURCE, e.ENCMT_EXT_ID, e.ENCMT_EXT_DATE, u.CompteWindows, c.Abrege, c.Nom,
-                   CASE WHEN p.EstPrincipal = 0 THEN p.Libelle END AS TiersPayeur, v.VENTI_ID_AFFRE, e.ENCMT_MONTANT, v.VENTI_MONTANT
+                   CASE WHEN p.EstPrincipal = 0 THEN p.Libelle END AS TiersPayeur, v.VENTI_ID_AFFRE, e.ENCMT_MONTANT, v.VENTI_MONTANT,
+                   NULLIF(e.ENCMT_DATE_COMPTABILISATION, '18000101') AS Compta, e.ENCMT_ID_ENCMT,
+                   CASE WHEN v.VENTI_ID_AFFRE IS NOT NULL THEN v.VENTI_ID_VENTI END AS IdVentilation,
+                   {LecteurEncaissements.RolesAffaire} AS Roles
             FROM v2.ENCAISSEMENT AS e
             LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
             LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
@@ -790,11 +801,19 @@ internal sealed class EcrivainRechercheEncaissements : IEcrivainEcran
                 lignes.Add(ligne);
             }
         if (lignes.Count == 0) return IssueGeste.Refuser("Les encaissements cochés ne sont plus dans la base du greffe : relancez la recherche.");
+        // La derniere ligne, « Total général » : la colonne Montant repete l'encaissement sur chacune de ses ventilations, il n'y compte qu'une
+        // fois ; Ventilé est la somme des ventilations.
+        static decimal Somme(IEnumerable<object?[]> l, int colonne) => l.Sum(x => x[colonne] is decimal d ? Math.Round(d, 2) : 0m);
+        var total = new object?[Entetes.Length];
+        Array.Fill(total, DBNull.Value);
+        total[0] = TotalGeneral;
+        var (encaisse, ventile) = (Somme(lignes.DistinctBy(l => l[ColId]), ColMontant), Somme(lignes, ColVentile));
+        (total[ColMontant], total[ColVentile]) = (encaisse, ventile);
         const string nom = "Recherche d'encaissements";
-        var classeur = ClasseurExcel.Ecrire(nom, Entetes, lignes);
+        var classeur = ClasseurExcel.Ecrire(nom, Entetes, [.. lignes, total]);
         const string fichier = "Recherche-encaissements.xlsx";
         var n = lignes.Count;
-        return new IssueGeste.Fait($"« {nom} » : {n} ligne{(n > 1 ? "s" : "")} ({ids.Length} encaissement{(ids.Length > 1 ? "s" : "")}), classeur enregistré sur le poste ({fichier}).",
+        return new IssueGeste.Fait($"« {nom} » : {n} ligne{(n > 1 ? "s" : "")} ({ids.Length} encaissement{(ids.Length > 1 ? "s" : "")}), {CriteresConsultation.Euros(encaisse)} encaissés, {CriteresConsultation.Euros(ventile)} ventilés, classeur enregistré sur le poste ({fichier}).",
             [new TraceGeste("encaissement", $"l'export « {nom} »", null, "a ouvert", null, new { Encaissements = ids.Length, Lignes = n, Fichier = fichier })],
             [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))])
         { Fichier = new FichierGeste(fichier, Convert.ToBase64String(classeur)) { EnBase64 = true } };

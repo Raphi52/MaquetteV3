@@ -67,12 +67,19 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
          CritereSource, CritereIdExterne, CritereUtilisateur, CritereAbrege, CritereClient, CritereTiersPayeur, CritereMin, CritereMax,
          CritereAffaire];
 
-    private const string Requete = """
+    /// <summary>La colonne « Instance » de RIG v2 2026.6.6 (NumRoleInstance) : les numeros de role des instances de l'affaire de la ventilation
+    /// d'alias v, separes par « , » ; NULL si elle n'en porte aucune.</summary>
+    internal const string RolesAffaire = """
+        STUFF((SELECT ', ' + i.NumeroRole FROM pcol.Instance AS i WHERE i.IdAffaire = v.VENTI_ID_AFFRE AND i.NumeroRole <> ''
+               ORDER BY i.NumeroRole FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '')
+        """;
+
+    private const string Requete = $"""
         SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
                e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS,
                COALESCE(mp.Libelle, e.ENCMT_MODE_PAIEMENT) AS Mode,
                v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_ID_AFFRE, c.Abrege AS ClientAbrege, c.Nom AS ClientNom,
-               COUNT(*) OVER () AS Total
+               {RolesAffaire} AS Roles, COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
         LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
         LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
@@ -174,7 +181,8 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
             remise is { } n && n != -1 ? $"remise {n}" : null,
             ventilee ? $"ventilé {CriteresConsultation.Euros(montantVentile)}" : "sans ventilation",
             ventilee && client.Length > 0 && payeur.Length > 0 ? $"client {client}" : null,
-            affaire.Length > 0 ? $"affaire {affaire}" : null);
+            affaire.Length > 0 ? $"affaire {affaire}" : null,
+            FormeLigne.Texte(r, "Roles") is { Length: > 0 } roles ? $"instance {roles}" : null);
         // La regle d'etat (en tete du fichier).
         return new LigneLue(nom, precisions, ventilee ? Ventile : SansVentilation, ventilee ? "Validee" : "AFaire", []) { Id = id };
     }
@@ -197,8 +205,8 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
         WHERE e.ENCMT_ID_ENCMT = @id
         """;
 
-    private const string Ventilations = """
-        SELECT v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_DATE_VENTILATION, v.VENTI_ID_AFFRE, c.Abrege, c.Nom,
+    private const string Ventilations = $"""
+        SELECT v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_DATE_VENTILATION, v.VENTI_ID_AFFRE, c.Abrege, c.Nom, {RolesAffaire} AS Roles,
                p.Libelle AS PYEUR_LIBELLE, p.EstPrincipal AS PYEUR_IS_PRINCIPAL
         FROM v2.VENTILATION AS v
         LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
@@ -240,6 +248,7 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
             // Un payeur non principal est un tiers payeur (OPE_CRITERES.cs:153-160).
             r["PYEUR_IS_PRINCIPAL"] is false ? FormeLigne.Texte(r, "PYEUR_LIBELLE") : "",
             FormeLigne.Texte(r, "VENTI_ID_AFFRE"),
+            FormeLigne.Texte(r, "Roles"),
             CriteresConsultation.Euros(CriteresConsultation.Decimal(r, "VENTI_MONTANT")),
             FormeLigne.Date(FormeLigne.DateDe(r, "VENTI_DATE_VENTILATION")),
         ], ct, new SqlParameter("@id", n));
@@ -247,7 +256,7 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
         [
             new SectionFiche(SectionEncaissement, encaissement),
             new SectionFiche(SectionVentilations,
-                [CriteresConsultation.Tableau(ChampVentilations, ["Client", "Tiers payeur", "Affaire", "Montant ventilé", "Date"], ventilations)]),
+                [CriteresConsultation.Tableau(ChampVentilations, ["Client", "Tiers payeur", "Affaire", "Instance", "Montant ventilé", "Date"], ventilations)]),
         ]);
     }
 }

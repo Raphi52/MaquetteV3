@@ -198,7 +198,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             [
                 // Les sections de la fiche d'un encaissement (LecteurEncaissements.LireFicheAsync) : les colonnes de la grille de RIG v2.
                 Marche("Encaissement", "Les encaissements du jour à l'ouverture, une ligne par ventilation ; un filtre pour chercher ailleurs. " +
-                    "« Exporter vers Excel » rend au poste le classeur des lignes cochées (les 17 colonnes de RIG v2) ; « Corriger l'anomalie » : " +
+                    "« Exporter vers Excel » rend au poste le classeur des lignes cochées (les colonnes de RIG v2, l'instance de l'affaire comprise, et une ligne « Total général ») ; « Corriger l'anomalie » : " +
                     "une ventilation à 0 prend le montant de l'encaissement s'il n'en a qu'une, un encaissement sans ventilation ne se supprime " +
                     "pas (certification NF525).", true,
                     "Numéro de titre", "Date d'encaissement", "Montant", "Mode de paiement", "Banque", "Payeur", "Numéro de remise", "Commentaire",

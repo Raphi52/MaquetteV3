@@ -74,7 +74,8 @@ public static class LectureCloture
     // l'expression du premier huissier de la PC (HuissierPc).
     private static string Requete(string huissier) => $"""
         SELECT TOP (@plafond) p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, d.NumeroGestion,
-               lim.Limite, {OrganesPc.MandatairesEnFonction("p", "'LIQ'")} AS Liquidateurs, COUNT(*) OVER () AS Total,
+               lim.Limite, {OrganesPc.MandatairesEnFonction("p", "'LIQ'")} AS Liquidateurs, {OrganesPc.Juges("p", "JC", false)} AS JugesCommissaires,
+               {OrganesPc.Juges("p", "JCT", false)} AS JugesSuppleants, COUNT(*) OVER () AS Total,
                (SELECT MAX(c.DateEvenement) FROM pcol.Evenement AS c
                 WHERE c.IdProcedure = p.Id AND c.TypeEvenement = @courrier) AS DernierCourrier,
                {huissier} AS Huissier
@@ -115,7 +116,10 @@ public static class LectureCloture
                 lignes.Add(new AffaireClotureLue(Convert.ToInt32(r["PRCLL_ID_PRCLL"], CultureInfo.InvariantCulture),
                     FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim(), FormeLigne.Texte(r, "PRCLL_NOM_AFFAIRE").Trim(),
                     FormeLigne.Texte(r, "NumeroGestion").Trim(), FormeLigne.DateDe(r, "Limite"), r["PRCLL_FORFAIT_FACTURE"] is true,
-                    FormeLigne.Texte(r, "Liquidateurs").Trim(), FormeLigne.DateDe(r, "DernierCourrier"), FormeLigne.Texte(r, "Huissier").Trim()));
+                    FormeLigne.Texte(r, "Liquidateurs").Trim(), FormeLigne.DateDe(r, "DernierCourrier"), FormeLigne.Texte(r, "Huissier").Trim(),
+                    // La colonne « Juges commissaires » de RIG v2 2026.6.6 (OPE_SELECT_PC, colJCT) : les JC en mission, puis les JCT.
+                    [.. new[] { "JugesCommissaires", "JugesSuppleants" }.SelectMany(c => FormeLigne.Texte(r, c).Split('/',
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))]));
             }
         var huissiers = new List<HuissierRepertorie>();
         if (RepertoireLisible(colonnes))

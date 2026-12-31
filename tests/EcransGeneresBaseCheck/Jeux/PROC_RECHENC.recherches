@@ -4,7 +4,7 @@
 critere: Date de début = 10/03/2025
 critere: Date de fin = 10/03/2025
 lignes:
-Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 | Encaissement ventilé | Validee | []
+Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 · instance 2025L00461, 2025L00462 | Encaissement ventilé | Validee | []
 ---
 # Le numero de titre, une partie suffit (LIKE).
 critere: Numéro de titre = L6REM
@@ -14,7 +14,7 @@ Encaissement L6REM005 · PAYEUR OMEGA | Virement · 1 500,00 € · le 11/03/202
 # L'abrege du client de la ventilation (CLIEN_ABREGE).
 critere: Abrégé client = l6delta
 lignes:
-Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 | Encaissement ventilé | Validee | []
+Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 · instance 2025L00461, 2025L00462 | Encaissement ventilé | Validee | []
 ---
 # Le montant minimum, saisi « 1 400 » : 1 500 retenu, 1 200 (le jour) ecarte.
 critere: Montant minimum = 1 400
@@ -49,17 +49,17 @@ Encaissement L6REM005 · PAYEUR OMEGA | Virement · 1 500,00 € · le 11/03/202
 # L'utilisateur par son login (UTLST_LOGIN = soc.Compte.CompteWindows) : ENCMT_ID_UTLST = son IdV2.
 critere: Utilisateur = banc.l6.rechenc
 lignes:
-Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 | Encaissement ventilé | Validee | []
+Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 · instance 2025L00461, 2025L00462 | Encaissement ventilé | Validee | []
 ---
 # Le meme par « nom prénom », le libelle de la liste de la V2 (ULT_COMBO_UTILISATEUR).
 critere: Utilisateur = RECHERCHE Rémi
 lignes:
-Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 | Encaissement ventilé | Validee | []
+Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 · instance 2025L00461, 2025L00462 | Encaissement ventilé | Validee | []
 ---
 # Un payeur principal par son abrege (ULT_COMBO_PAYEUR : VENTI_ID_PYEUR = son id).
 critere: Tiers payeur = L6TPP
 lignes:
-Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 | Encaissement ventilé | Validee | []
+Encaissement L6CHQ004 · PAYEUR DELTA | Chèque · 300,00 € · le 10/03/2025 · BANQUE DELTA · remise 7 · ventilé 300,00 € · client L6DELTA · CLI DELTA · affaire 1600432 · instance 2025L00461, 2025L00462 | Encaissement ventilé | Validee | []
 ---
 # « * DEBITEUR * » (la valeur 0 de la liste) : une ventilation sur un payeur NON principal ; bornee aux dates du jeu -- 1600404 (payeur
 # principal) ecarte, 1600408 retenu.

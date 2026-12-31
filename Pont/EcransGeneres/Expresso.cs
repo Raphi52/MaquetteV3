@@ -104,7 +104,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
             Colonnes = ["Code", "Libellé", Champ.Liste("Type", "CB", "CH", "DIV", "ES", "RBT", "REG", "VI"), "Banque", Champ.Case("Actif"),
                         Champ.Case("Édition du remis visible"), Champ.Case("Groupé pour le transfert en comptabilité")],
             Recherche = "Rechercher un mode de paiement, un code, un libellé…",
-            Criteres = ["Code", "Libellé", "Type"],
+            Criteres = ["Code", "Libellé", "Type", "État"],
             // La V2 masque VALIDER (FORM_GESTMODEPAIEMENT.cs:16-17) : chaque ligne s'enregistre par la barre de son detail.
             Valider = "Valider",
             Rang = 7,
