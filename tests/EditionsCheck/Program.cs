@@ -207,11 +207,10 @@ internal static partial class Programme
             var rang = m.Groups[2].Success ? int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) : 1;
             var creances = new List<int>();
             await using (var cmd = new SqlCommand("""
-                SELECT c.CRNPC_ID_CRNPC FROM v2.CREANCE_PC AS c
-                JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-                JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL AND p.NumeroProcedure = @pc
-                WHERE UPPER(cr.CREPC_NOM) = UPPER(@nom) AND c.CRNPC_DATE_ENVOI BETWEEN DATEADD(MINUTE, -5, @le) AND @le
-                ORDER BY c.CRNPC_NUM_ORDRE
+                SELECT c.Id FROM pcol.CreanceNommee AS c
+                JOIN pcol.ProcedureCollective AS p ON p.Id = c.IdProcedure AND p.NumeroProcedure = @pc
+                WHERE UPPER(c.Denomination) = UPPER(@nom) AND c.EnvoyeeLe BETWEEN DATEADD(MINUTE, -5, @le) AND @le
+                ORDER BY c.Ordre
                 """, v3))
             {
                 cmd.Parameters.AddWithValue("@pc", numPc);

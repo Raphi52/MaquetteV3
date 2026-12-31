@@ -5,15 +5,6 @@
 -- AUCUNE procedure collective neuve (PROC_MPC lit toutes les PC) : les designations et les chiffres se posent sur les PC 1316104,
 -- 1316105, 1316106 de PROC_MPC.sql (non exterieures) ; la date de designation (GRRPC_DATE_DEBUT) prime sur celle de la PC.
 -- Ce qui est retenu ou ecarte, et pourquoi : PROC_TAXESETTOURS.attendu.
-IF OBJECT_ID(N'v2.CHIFFRES_PC') IS NULL
-    CREATE TABLE v2.CHIFFRES_PC (CHFPC_ID_CHFPC int NOT NULL PRIMARY KEY, CHFPC_ID_PRCLL int NOT NULL, CHFPC_CHIFFRE_AFFAIRE money NULL,
-        CHFPC_SALARIES_OUVERTURE int NULL);
-IF OBJECT_ID(N'v2.CODE_CHIFFRE') IS NULL
-    CREATE TABLE v2.CODE_CHIFFRE (R_CODECHIFFR_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_CODECHIFFR_LIBELLE_ECRAN varchar(35) NOT NULL,
-        R_CODECHIFFR_TAXE bit NULL, R_CODECHIFFR_ACOMPTE bit NULL);
-IF OBJECT_ID(N'v2.AUTRE_CHIFFRE') IS NULL
-    CREATE TABLE v2.AUTRE_CHIFFRE (ACHFF_ID_ACHFF int NOT NULL PRIMARY KEY, ACHFF_CODE_CHIFFRE varchar(10) NULL, ACHFF_ABREGE_ORGANE varchar(16) NULL,
-        ACHFF_FONCTION_PC varchar(5) NULL, ACHFF_DATE datetime NULL, ACHFF_MONTANT money NULL);
 
 -- Les conditions « tour » : celles de la copie de dev (soc.Reglage, reprise de PARAMETRAGE), telles quelles.
 -- Mandataires : MA17 « ALPHA MANDATAIRE SELARL », AD17 « BETA ADMINISTRATEUR SCP ».
@@ -44,21 +35,21 @@ INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PR
     (1707601, 1707501, 1316104, 17, ''MDJ'', 0, @aujourdhui), (1707602, 1707501, 1316105, 17, ''LIQ'', 0, @an1),
     (1707603, 1707501, 1316106, 17, ''MDJ'', 0, @avant), (1707604, 1707502, 1316104, 18, ''ADJ'', 0, @aujourdhui),
     (1707605, 1707502, 1316105, 18, ''CEP'', 0, @aujourdhui);
-INSERT INTO v2.CHIFFRES_PC (CHFPC_ID_CHFPC, CHFPC_ID_PRCLL, CHFPC_CHIFFRE_AFFAIRE, CHFPC_SALARIES_OUVERTURE) VALUES
+INSERT INTO jeu.ChiffresProcedureV2 (CHFPC_ID_CHFFP, CHFPC_ID_PRCLL, CHFPC_CHIFFRE_AFFAIRE, CHFPC_SALARIES_OUVERTURE) VALUES
     (1707701, 1316104, 300, 10), (1707702, 1316105, 5000, 20), (1707703, 1316106, 0, 0);
-INSERT INTO v2.CODE_CHIFFRE (R_CODECHIFFR_VALEUR, R_CODECHIFFR_LIBELLE_ECRAN, R_CODECHIFFR_TAXE, R_CODECHIFFR_ACOMPTE) VALUES
+INSERT INTO jeu.TypeChiffreV2 (R_CODECHIFFR_VALEUR, R_CODECHIFFR_LIBELLE_ECRAN, R_CODECHIFFR_TAXE, R_CODECHIFFR_ACOMPTE) VALUES
     (''TX17'', ''Taxe du banc'', 1, 0), (''AC17'', ''Acompte du banc'', 0, 1), (''NX17'', ''Autre chiffre du banc'', 0, 0);
-INSERT INTO v2.AUTRE_CHIFFRE (ACHFF_ID_ACHFF, ACHFF_CODE_CHIFFRE, ACHFF_ABREGE_ORGANE, ACHFF_FONCTION_PC, ACHFF_DATE, ACHFF_MONTANT) VALUES
-    (1707801, ''TX17'', ''MA17'', ''MDJ'', @aujourdhui, 100), (1707802, ''TX17'', ''MA17'', ''MDJ'', @aujourdhui, 20),
-    (1707803, ''TX17'', ''MA17'', ''LIQ'', @an1, 30), (1707804, ''TX17'', ''MA17'', ''LIQ'', @avant, 999),
-    (1707805, ''NX17'', ''MA17'', ''MDJ'', @aujourdhui, 500), (1707806, ''AC17'', ''AD17'', ''ADJ'', @aujourdhui, 75.25),
-    (1707807, ''TX17'', ''AD17'', ''CEP'', @aujourdhui, 10);', N'@aujourdhui datetime', @aujourdhui;
+INSERT INTO jeu.AutreChiffreV2 (ACHFF_ID_ACHFF, ACHFF_ID_CHFFP, ACHFF_NUM_ORDRE, ACHFF_CODE_CHIFFRE, ACHFF_ABREGE_ORGANE, ACHFF_FONCTION_PC, ACHFF_DATE, ACHFF_MONTANT) VALUES
+    (1707801, 1707702, 1, ''TX17'', ''MA17'', ''MDJ'', @aujourdhui, 100), (1707802, 1707702, 2, ''TX17'', ''MA17'', ''MDJ'', @aujourdhui, 20),
+    (1707803, 1707702, 3, ''TX17'', ''MA17'', ''LIQ'', @an1, 30), (1707804, 1707702, 4, ''TX17'', ''MA17'', ''LIQ'', @avant, 999),
+    (1707805, 1707702, 5, ''NX17'', ''MA17'', ''MDJ'', @aujourdhui, 500), (1707806, 1707702, 6, ''AC17'', ''AD17'', ''ADJ'', @aujourdhui, 75.25),
+    (1707807, 1707702, 7, ''TX17'', ''AD17'', ''CEP'', @aujourdhui, 10);', N'@aujourdhui datetime', @aujourdhui;
 
 -- SECOND CONTROLE DU LOT 7 (26/11/2026) : la periode et les cases saisies (OPE_PERIODE, OPE_TYPE_EDITION) partent a la base
 -- (PROC_TAXESETTOURS.recherches). Des chiffres a des dates FIXES de mars 2001, loin de la periode par defaut : MA17 MDJ 40 le
 -- 01/03/2001 (borne de debut retenue ; jumeau ecarte : LIQ 7 le 28/02/2001), AD17 ADJ 12,50 d'acompte le 31/03/2001 (borne de
 -- fin retenue ; jumeau ecarte : CEP 8 le 01/04/2001).
 EXEC sp_executesql N'
-INSERT INTO v2.AUTRE_CHIFFRE (ACHFF_ID_ACHFF, ACHFF_CODE_CHIFFRE, ACHFF_ABREGE_ORGANE, ACHFF_FONCTION_PC, ACHFF_DATE, ACHFF_MONTANT) VALUES
-    (1707811, ''TX17'', ''MA17'', ''MDJ'', ''20010301'', 40), (1707812, ''TX17'', ''MA17'', ''LIQ'', ''20010228'', 7),
-    (1707813, ''AC17'', ''AD17'', ''ADJ'', ''20010331'', 12.50), (1707814, ''TX17'', ''AD17'', ''CEP'', ''20010401'', 8);';
+INSERT INTO jeu.AutreChiffreV2 (ACHFF_ID_ACHFF, ACHFF_ID_CHFFP, ACHFF_NUM_ORDRE, ACHFF_CODE_CHIFFRE, ACHFF_ABREGE_ORGANE, ACHFF_FONCTION_PC, ACHFF_DATE, ACHFF_MONTANT) VALUES
+    (1707811, 1707702, 8, ''TX17'', ''MA17'', ''MDJ'', ''20010301'', 40), (1707812, 1707702, 9, ''TX17'', ''MA17'', ''LIQ'', ''20010228'', 7),
+    (1707813, 1707702, 10, ''AC17'', ''AD17'', ''ADJ'', ''20010331'', 12.50), (1707814, 1707702, 11, ''TX17'', ''AD17'', ''CEP'', ''20010401'', 8);';

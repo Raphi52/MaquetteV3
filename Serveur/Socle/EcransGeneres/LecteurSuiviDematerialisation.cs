@@ -55,7 +55,7 @@ internal sealed class LecteurSuiviDematerialisation : ILecteurEcran
 
     private const string Affaire = """
         LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = e.IdProcedure
-        LEFT JOIN v2.PREVENTION AS pv ON pv.PREVE_ID_PREVE = e.IdPrevention
+        LEFT JOIN pcol.Prevention AS pv ON pv.Id = e.IdPrevention
         """;
 
     // MetierSdematJud.cs:619-635 : un doublon = deux lignes d'une publicité au même document facture, ou au même document de
@@ -72,7 +72,7 @@ internal sealed class LecteurSuiviDematerialisation : ILecteurEcran
               FROM (SELECT r.*, CASE WHEN COUNT(*) OVER (PARTITION BY r.PBLCT_ID_PBLCT, r.IdFacture) > 1
                                        OR COUNT(*) OVER (PARTITION BY r.PBLCT_ID_PBLCT, r.IdJal) > 1 THEN 1 ELSE 0 END AS Doublon
                     FROM (SELECT p.PBLCT_ID_PBLCT, p.PBLCT_DATE_REALISATION, p.PBLCT_DATE_ENVOI_ELECTRONIQUE, p.PBLCT_NUM_PARUTION, e.DateEvenement,
-                                 c.Libelle, pc.NumeroProcedure, pc.NomAffaire, pv.PREVE_NUM_PRV, pv.PREVE_NOM_AFFAIRE,
+                                 c.Libelle, pc.NumeroProcedure, pc.NomAffaire, pv.NumeroPrevention AS PREVE_NUM_PRV, pv.NomAffaire AS PREVE_NOM_AFFAIRE,
                                  bj.BRDRJ_DATE_CREA_XML, d.DTINS_LIBELLE, v.VGIDX_DATE_RECEPTION,
                                  CASE WHEN v.VGIDX_NATURE_DOC = 'JAL' THEN v.VGIDX_ID_VGIDX ELSE 0 END AS IdJal,
                                  CASE WHEN v.VGIDX_NATURE_DOC = 'FACTJAL' THEN v.VGIDX_ID_VGIDX ELSE 0 END AS IdFacture
@@ -93,7 +93,7 @@ internal sealed class LecteurSuiviDematerialisation : ILecteurEcran
         SELECT TOP (@plafond) b.BDCCR_ID_BDCRC, b.BDCCR_DATE_PUBLICITE AS DateParution, b.BDCCR_DATE_ENVOI AS DateEnvoi,
                b.BDCCR_NUM_PARUTION AS NumParution, b.BDCCR_ETAT_BODACC, e.DateEvenement AS DateEvenement,
                c.Libelle AS Evenement, pc.NumeroProcedure AS NumPc, pc.NomAffaire AS NomPc,
-               pv.PREVE_NUM_PRV AS NumPrv, pv.PREVE_NOM_AFFAIRE AS NomPrv, br.BRDRC_DATE_CREA_XML AS DateEdi, COUNT(*) OVER () AS Total
+               pv.NumeroPrevention AS NumPrv, pv.NomAffaire AS NomPrv, br.BRDRC_DATE_CREA_XML AS DateEdi, COUNT(*) OVER () AS Total
         FROM v2.BODACC AS b
         JOIN pcol.Evenement AS e ON e.Id = b.BDCCR_ID_EVNPR
         JOIN pcol.TypeEvenement AS c ON e.TypeEvenement = c.Code

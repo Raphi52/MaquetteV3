@@ -48,14 +48,13 @@ public static class AvisAdmissionCreance
         int idPc;
         Donnees d;
         await using (var cmd = new SqlCommand("""
-            SELECT p.Id AS PRCLL_ID_PRCLL, ISNULL(p.NumeroProcedure, ''), ISNULL(p.NomAffaire, ''), ISNULL(cr.CREPC_NOM, ''), ISNULL(cr.CREPC_REFERENCES, ''),
-                   c.CRNPC_DATE_ENVOI, c.CRNPC_ADMIS_CHIRO_ECHU, c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL, c.CRNPC_ADMIS_PRIVI_ECHU,
-                   c.CRNPC_ADMIS_PRIVI_NONECHU, c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE,
-                   ISNULL(c.CRNPC_NATURE_CREANCE_ADM, '')
-            FROM v2.CREANCE_PC AS c
-            JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-            JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
-            WHERE c.CRNPC_ID_CRNPC = @id
+            SELECT p.Id AS PRCLL_ID_PRCLL, ISNULL(p.NumeroProcedure, ''), ISNULL(p.NomAffaire, ''), ISNULL(c.Denomination, ''), ISNULL(c.ReferencesCreancier, ''),
+                   c.EnvoyeeLe, c.AdmisChirographaireEchu, c.AdmisChirographaireNonEchu, c.AdmisChirographaireProvisionnel, c.AdmisPrivilegieEchu,
+                   c.AdmisPrivilegieNonEchu, c.AdmisPrivilegieProvisionnel, c.AdmisSuperPrivilegie, c.MontantRejete,
+                   ISNULL(c.NatureAdmise, '')
+            FROM pcol.CreanceNommee AS c
+            JOIN pcol.ProcedureCollective AS p ON p.Id = c.IdProcedure
+            WHERE c.Id = @id
             """, cn))
         {
             cmd.Parameters.AddWithValue("@id", idCreance);

@@ -323,8 +323,8 @@ internal static class BodaccRedaction
             FROM pcol.ProcedureCollective WHERE pcol.ProcedureCollective.Id=@pc
             UNION ALL SELECT x.Ordre+1, x.Id, (SELECT dos.Id FROM rcs.Dossier AS dos WHERE dos.Id = x.IdDossier AND dos.Genre = N'Rcs'), (SELECT dos.NumeroNonInscrit FROM rcs.Dossier AS dos WHERE dos.Id = x.IdDossier), x.EstInscritMetiers, x.DepartementMetiers, NULL
             FROM pcol.DebiteurEtendu AS x WHERE x.IdProcedure=@pc AND x.IdDossier IS NOT NULL AND (@extension IS NULL OR x.DateExtension=@extension)
-            UNION ALL SELECT 0, NULL, PREVE_ID_DSRCS, PREVE_ID_NINSC, PREVE_INSCRIT_REGISTRE_METIER, PREVE_DEPARTEMENT_RM, PREVE_ID_ADRBS
-            FROM v2.PREVENTION WHERE PREVE_ID_PREVE=@prevention AND @pc IS NULL
+            UNION ALL SELECT 0, NULL, (SELECT dos.Id FROM rcs.Dossier AS dos WHERE dos.Id = v.IdDossier AND dos.Genre = N'Rcs'), (SELECT dos.NumeroNonInscrit FROM rcs.Dossier AS dos WHERE dos.Id = v.IdDossier), v.EstInscriteMetiers, v.DepartementMetiers, v.IdAdresse
+            FROM pcol.Prevention AS v WHERE v.Id=@prevention AND @pc IS NULL
         ) AS s
         LEFT JOIN rcs.Dossier n ON n.NumeroNonInscrit=s.IdNonInscrit
         LEFT JOIN rcs.Dossier d ON d.Id=ISNULL(n.Id,s.IdRcs)

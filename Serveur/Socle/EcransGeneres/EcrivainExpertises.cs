@@ -45,7 +45,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - TRANSFÉRER (PROC_EXPERTTRANSFERT) : frmExpertTransfert.frm cmdValider_Click (:17-63) et Form_Activate (:66-150).
 /// CONTRÔLES, avant toute écriture, aux messages de RIG v2 et EN ROUGE sur le champ ou la ligne ; un geste sur plusieurs lignes en écrit
 ///   chacune, une ligne refusée est rendue en rouge sans arrêter les autres.
-/// ÉCRITURE : les tables de RIG v2 (v2.COMPTE_MESURE, pcol.Evenement, v2.BANQUE_EXPERTISE) ; CPTME_ACQUITTE et
+/// ÉCRITURE : pcol.OperationMesure, pcol.Evenement, fac.Banque ; CPTME_ACQUITTE et
 ///   EVNPR_AVEC_PIECE_NUMERISE, obligatoires et que RIG v2 laisse à leur défaut, à 0. Les éditions Crystal sont posées dans la file des
 ///   éditions (EditionsEtatsV2.PoserAsync : FUSION_CRYSTAL, le processus = la clé du menu Expresso, titre, état, requête), comme les journaux du lot 22.
 /// NON REPRIS (nommés) : les paramètres ListeExperts et ListeExpertsSuite de MesureEtatCompte.rpt (la file des éditions ne porte que titre,
@@ -131,7 +131,7 @@ internal static class CompteMesure
                    ISNULL(SUM(CASE WHEN t = 'DECONS' THEN m END), 0),
                    ISNULL(SUM(CASE WHEN t IN ('RCI', 'RCC', 'CREDIT') THEN m
                                    WHEN t IN ('DCI', 'DCC', 'TAXE', 'TAXEINF', 'TAXEEGA', 'TAXESUP', 'OP', 'DVA') THEN 0 ELSE -m END), 0)
-            FROM (SELECT CPTME_TYPE_OPERATION AS t, CONVERT(decimal(19, 4), ISNULL(CPTME_MONTANT_TTC, 0)) AS m FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = @m) AS c
+            FROM (SELECT TypeOperationMesure AS t, CONVERT(decimal(19, 4), ISNULL(MontantTtc, 0)) AS m FROM pcol.OperationMesure WHERE IdMesure = @m) AS c
             """, ct, new SqlParameter("@m", idMesure));
         await r.ReadAsync(ct);
         return new Totaux(r.GetDecimal(0), r.GetDecimal(1), r.GetDecimal(2), r.GetDecimal(3), r.GetDecimal(4), r.GetDecimal(5), r.GetDecimal(6), r.GetDecimal(7));
@@ -144,11 +144,11 @@ internal static class CompteMesure
     /// écrit « CPTME_ID_PRTCP = NULL »). Un nom qui n'est pas celui d'un participant de la mesure est rendu en erreur.</summary>
     internal static async Task<(Personne? Expert, string? Erreur)> ExpertAsync(GesteEnCours geste, int idMesure, string numero, string? saisi, CancellationToken ct)
     {
-        var actif = (await EditionsV2.ColonnesAsync(geste, "v2.PARTICIPANT", ct)).Contains("PRTCP_ACTIF");
+        var actif = (await EditionsV2.ColonnesAsync(geste, "pcol.ParticipantNomme", ct)).Contains("EstActif");
         var experts = new List<(Personne P, bool Actif, string Nom)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT PRTCP_ID_PRTCP, PRTCP_CIVILITE, PRTCP_NOM, {(actif ? "CONVERT(bit, ISNULL(PRTCP_ACTIF, 0))" : "CONVERT(bit, 0)")} AS Actif
-            FROM v2.PARTICIPANT WHERE PRTCP_ID_MSINS = @m ORDER BY PRTCP_ID_PRTCP
+            SELECT Id AS PRTCP_ID_PRTCP, Civilite AS PRTCP_CIVILITE, Denomination AS PRTCP_NOM, {(actif ? "CONVERT(bit, ISNULL(EstActif, 0))" : "CONVERT(bit, 0)")} AS Actif
+            FROM pcol.ParticipantNomme WHERE IdMesure = @m ORDER BY Id
             """, ct, new SqlParameter("@m", idMesure)))
             while (await r.ReadAsync(ct))
                 experts.Add((new Personne(r.GetInt32(0), Expertises.Nom(FormeLigne.Texte(r, "PRTCP_CIVILITE"), FormeLigne.Texte(r, "PRTCP_NOM"))), r.GetBoolean(3),
@@ -201,15 +201,15 @@ internal static class CompteMesure
     internal static async Task<Personne?> ExpertAsync(GesteEnCours geste, int? id, CancellationToken ct)
     {
         if (id is null) return null;
-        await using var r = await geste.LireAsync("SELECT PRTCP_ID_PRTCP, PRTCP_CIVILITE, PRTCP_NOM FROM v2.PARTICIPANT WHERE PRTCP_ID_PRTCP = @p", ct, new SqlParameter("@p", id.Value));
+        await using var r = await geste.LireAsync("SELECT Id AS PRTCP_ID_PRTCP, Civilite AS PRTCP_CIVILITE, Denomination AS PRTCP_NOM FROM pcol.ParticipantNomme WHERE Id = @p", ct, new SqlParameter("@p", id.Value));
         return await r.ReadAsync(ct) ? new Personne(r.GetInt32(0), Expertises.Nom(FormeLigne.Texte(r, "PRTCP_CIVILITE"), FormeLigne.Texte(r, "PRTCP_NOM"))) : null;
     }
 
-    /// <summary>La banque d'expertise par défaut (Form_Activate de frmRecConsign, frmMIDeconsignation et frmMIAcompteExpert : 0 sans elle).</summary>
-    internal static async Task<int> BanqueDefautAsync(GesteEnCours geste, CancellationToken ct)
+    /// <summary>La banque d'expertise par défaut (Form_Activate de frmRecConsign, frmMIDeconsignation et frmMIAcompteExpert) ; aucune sans elle.</summary>
+    internal static async Task<int?> BanqueDefautAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) BNQEX_ID_BNQEX FROM v2.BANQUE_EXPERTISE WHERE BNQEX_DEFAUT = 1 ORDER BY BNQEX_ID_BNQEX", ct);
-        return await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
+        await using var r = await geste.LireAsync($"SELECT TOP (1) Id FROM fac.Banque WHERE {Expertises.DesExpertises} AND EstParDefaut = 1 ORDER BY Id", ct);
+        return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
 
     /// <summary>L'évènement de procédure d'une écriture créée (frmExpertComptes.frm m_GererEP :855-918, « C ») : le code du type d'opération
@@ -219,8 +219,8 @@ internal static class CompteMesure
     {
         string? code = null, texte = null;
         await using (var r = await geste.LireAsync("""
-            SELECT t.R_TYPEOPERAT_CODE_EVE_PRO, e.LibelleEdition AS R_CODEEVEPRO_SIMPLIFIE_EDIT FROM v2.TYPE_OPERATION AS t
-            INNER JOIN pcol.TypeEvenement AS e ON e.Code = t.R_TYPEOPERAT_CODE_EVE_PRO WHERE t.R_TYPEOPERAT_VALEUR = @t
+            SELECT t.TypeEvenement AS R_TYPEOPERAT_CODE_EVE_PRO, e.LibelleEdition AS R_CODEEVEPRO_SIMPLIFIE_EDIT FROM pcol.TypeOperationMesure AS t
+            INNER JOIN pcol.TypeEvenement AS e ON e.Code = t.TypeEvenement WHERE t.Code = @t
             """, ct, new SqlParameter("@t", type)))
             if (await r.ReadAsync(ct)) (code, texte) = (FormeLigne.Texte(r, "R_TYPEOPERAT_CODE_EVE_PRO").Trim(), FormeLigne.Texte(r, "R_CODEEVEPRO_SIMPLIFIE_EDIT"));
         if (code is not { Length: > 0 }) return (null, null);
@@ -294,8 +294,8 @@ internal static class CompteMesure
     {
         var lignes = new List<LigneCompte>();
         await using var r = await geste.LireAsync("""
-            SELECT CPTME_ID_CPTME, CPTME_TYPE_OPERATION, CONVERT(decimal(19, 4), ISNULL(CPTME_MONTANT_TTC, 0)), CPTME_ID_CPTME_LIE, CPTME_ID_CPTME_2
-            FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = @m ORDER BY CPTME_DATE, CPTME_ID_CPTME
+            SELECT Id, TypeOperationMesure, ISNULL(MontantTtc, 0), IdOperationLiee, IdSecondeOperationLiee
+            FROM pcol.OperationMesure WHERE IdMesure = @m ORDER BY OpereeLe, Id
             """, ct, new SqlParameter("@m", idMesure));
         while (await r.ReadAsync(ct))
             lignes.Add(new LigneCompte(r.GetInt32(0), r.GetString(1).Trim(), r.GetDecimal(2), r.IsDBNull(3) ? null : r.GetInt32(3), r.IsDBNull(4) ? null : r.GetInt32(4)));
@@ -383,8 +383,8 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
         foreach (var id in ids)
         {
             await using var r = await geste.LireAsync("""
-                SELECT m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT
-                FROM v2.MESURE AS m INNER JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN WHERE m.MSINS_ID_MSINS = @id
+                SELECT m.Id AS MSINS_ID_MSINS, m.NumeroMesure AS MSINS_NUM_MESURE, m.IdInstance AS MSINS_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT
+                FROM pcol.Mesure AS m INNER JOIN pcol.Instance AS i ON i.Id = m.IdInstance WHERE m.Id = @id
                 """, ct, new SqlParameter("@id", id));
             if (await r.ReadAsync(ct))
                 mesures.Add(new Mesure(r.GetInt32(0), FormeLigne.Texte(r, "MSINS_NUM_MESURE"), r.GetInt32(2), FormeLigne.Texte(r, "INSTN_NUM_ROLE"), FormeLigne.Texte(r, "INSTN_NOM_COURANT")));
@@ -464,14 +464,14 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
         foreach (var m in mesures.Where(x => parties.ContainsKey(x.Id)))
         {
             var partie = parties[m.Id];
-            var idCompte = await geste.InsererAsync("v2.COMPTE_MESURE", "CPTME_ID_CPTME", new Dictionary<string, object?>
+            var idCompte = await geste.InsererAsync("pcol.OperationMesure", "Id", new Dictionary<string, object?>
             {
-                ["CPTME_ID_MSINS"] = m.Id, ["CPTME_ID_PRT"] = partie.Id, ["CPTME_DATE"] = date, ["CPTME_MONTANT_TTC"] = montant!.Value,
-                ["CPTME_TYPE_OPERATION"] = type, ["CPTME_LIBELLE"] = GestesExpertises.Couper(GestesExpertises.Saisie(geste, ParamLibelle) ?? "", 255),
-                ["CPTME_NOM_TIREUR"] = GestesExpertises.Couper(GestesExpertises.Saisie(geste, ParamPayeur) ?? "", 100),
-                ["CPTME_BANQUE_TIREUR"] = GestesExpertises.Couper(GestesExpertises.Saisie(geste, ParamBanque) ?? "", 100),
-                ["CPTME_NUM_TITRE"] = GestesExpertises.Couper(GestesExpertises.Saisie(geste, ParamTitre) ?? "", 32),
-                ["CPTME_ID_BANQU"] = banque, ["CPTME_MODE_PAIEMENT"] = mode, ["CPTME_ACQUITTE"] = false,
+                ["IdMesure"] = m.Id, ["IdPartie"] = partie.Id, ["OpereeLe"] = date, ["MontantTtc"] = montant!.Value,
+                ["TypeOperationMesure"] = type, ["Libelle"] = GestesExpertises.Couper(GestesExpertises.Saisie(geste, ParamLibelle) ?? "", 255),
+                ["NomTireur"] = GestesExpertises.Couper(GestesExpertises.Saisie(geste, ParamPayeur) ?? "", 100),
+                ["BanqueTireur"] = GestesExpertises.Couper(GestesExpertises.Saisie(geste, ParamBanque) ?? "", 100),
+                ["NumeroTitre"] = GestesExpertises.Couper(GestesExpertises.Saisie(geste, ParamTitre) ?? "", 32),
+                ["IdBanque"] = banque, ["ModePaiement"] = mode, ["EstAcquittee"] = false,
             }, ct);
             var (codeEve, idEve) = await CompteMesure.EvenementAsync(geste, m.Id, idCompte, type!, date, ct);
             var cle = idCompte.ToString(CultureInfo.InvariantCulture);
@@ -531,7 +531,7 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
             var partie = parties[m.Id];
             if (type == "DCI")
             {
-                await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = @m AND CPTME_ID_PRT = @p AND CPTME_TYPE_OPERATION = 'DCI'",
+                await using var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.OperationMesure WHERE IdMesure = @m AND IdPartie = @p AND TypeOperationMesure = 'DCI'",
                     ct, new SqlParameter("@m", m.Id), new SqlParameter("@p", partie.Id));
                 await r.ReadAsync(ct);
                 if (r.GetInt32(0) > 0) { erreurs.Add(Erreur(m.Id, ParamPartie, "Il existe déjà une demande de consignation pour cette mesure et cette partie.")); continue; }
@@ -540,8 +540,8 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
             {
                 // m_VerifAcquittees : les demandes (DCI, DCC) de la partie moins ses réceptions (RCI, RCC) ; un reste positif se confirme.
                 await using var r = await geste.LireAsync("""
-                    SELECT ISNULL(SUM(CASE WHEN CPTME_TYPE_OPERATION IN ('DCI','DCC') THEN CPTME_MONTANT_TTC ELSE -CPTME_MONTANT_TTC END), 0)
-                    FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = @m AND CPTME_ID_PRT = @p AND CPTME_TYPE_OPERATION IN ('DCI','DCC','RCI','RCC')
+                    SELECT ISNULL(SUM(CASE WHEN TypeOperationMesure IN ('DCI','DCC') THEN MontantTtc ELSE -MontantTtc END), 0)
+                    FROM pcol.OperationMesure WHERE IdMesure = @m AND IdPartie = @p AND TypeOperationMesure IN ('DCI','DCC','RCI','RCC')
                     """, ct, new SqlParameter("@m", m.Id), new SqlParameter("@p", partie.Id));
                 await r.ReadAsync(ct);
                 if (r.GetDecimal(0) > 0m && !malgre)
@@ -551,10 +551,10 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
                     continue;
                 }
             }
-            var idCompte = await geste.InsererAsync("v2.COMPTE_MESURE", "CPTME_ID_CPTME", new Dictionary<string, object?>
+            var idCompte = await geste.InsererAsync("pcol.OperationMesure", "Id", new Dictionary<string, object?>
             {
-                ["CPTME_ID_MSINS"] = m.Id, ["CPTME_ID_PRT"] = partie.Id, ["CPTME_DATE"] = date, ["CPTME_DATE_LIMITE"] = limite, ["CPTME_MONTANT_TTC"] = montant!.Value,
-                ["CPTME_TYPE_OPERATION"] = type, ["CPTME_ACQUITTE"] = acquittee,
+                ["IdMesure"] = m.Id, ["IdPartie"] = partie.Id, ["OpereeLe"] = date, ["LimiteLe"] = limite, ["MontantTtc"] = montant!.Value,
+                ["TypeOperationMesure"] = type, ["EstAcquittee"] = acquittee,
             }, ct);
             var (codeEve, idEve) = await CompteMesure.EvenementAsync(geste, m.Id, idCompte, type!, date, ct);
             var cle = idCompte.ToString(CultureInfo.InvariantCulture);
@@ -694,21 +694,21 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
             if (type == "TAXE") type = CompteMesure.TypeTaxation(t.Taxes + valeur, t.Receptions);
             var colonnes = new Dictionary<string, object?>
             {
-                ["CPTME_ID_MSINS"] = m.Id, ["CPTME_DATE"] = date, ["CPTME_MONTANT_TTC"] = valeur, ["CPTME_TYPE_OPERATION"] = type, ["CPTME_ACQUITTE"] = false,
+                ["IdMesure"] = m.Id, ["OpereeLe"] = date, ["MontantTtc"] = valeur, ["TypeOperationMesure"] = type, ["EstAcquittee"] = false,
             };
-            if (partie is not null) colonnes["CPTME_ID_PRT"] = partie.Id;
-            if (nom is Taxer or Ordonner or DemanderAcompte or VerserAcompte or PayerExpert) colonnes["CPTME_ID_PRTCP"] = expert?.Id;
-            if (nom == Taxer) colonnes["CPTME_MONTANT_TVA"] = tva ?? CompteMesure.Tva(valeur, date);
+            if (partie is not null) colonnes["IdPartie"] = partie.Id;
+            if (nom is Taxer or Ordonner or DemanderAcompte or VerserAcompte or PayerExpert) colonnes["IdParticipant"] = expert?.Id;
+            if (nom == Taxer) colonnes["MontantTva"] = tva ?? CompteMesure.Tva(valeur, date);
             if (nom is VerserAcompte or PayerExpert or Deconsigner or CreerEcriture)
             {
-                colonnes["CPTME_LIBELLE"] = Texte(ParamLibelle, 255);
-                colonnes["CPTME_NOM_TIREUR"] = Texte(ParamPayeur, 100);
-                colonnes["CPTME_BANQUE_TIREUR"] = Texte(ParamBanque, 100);
-                colonnes["CPTME_NUM_TITRE"] = Texte(ParamTitre, 32);
-                colonnes["CPTME_ID_BANQU"] = nom == CreerEcriture ? banqueChoisie!.Value.Id : banqueDefaut;
+                colonnes["Libelle"] = Texte(ParamLibelle, 255);
+                colonnes["NomTireur"] = Texte(ParamPayeur, 100);
+                colonnes["BanqueTireur"] = Texte(ParamBanque, 100);
+                colonnes["NumeroTitre"] = Texte(ParamTitre, 32);
+                colonnes["IdBanque"] = nom == CreerEcriture ? banqueChoisie!.Value.Id : banqueDefaut;
             }
-            if (mode is not null) colonnes["CPTME_MODE_PAIEMENT"] = mode;
-            var idCompte = await geste.InsererAsync("v2.COMPTE_MESURE", "CPTME_ID_CPTME", colonnes, ct);
+            if (mode is not null) colonnes["ModePaiement"] = mode;
+            var idCompte = await geste.InsererAsync("pcol.OperationMesure", "Id", colonnes, ct);
             var (codeEve, _) = await CompteMesure.EvenementAsync(geste, m.Id, idCompte, type, date, ct);
             ecrites.Add(new Ecrite(m, idCompte, type, valeur, partie?.Nom ?? expert?.Nom, codeEve));
         }
@@ -739,8 +739,8 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
             int n;
             decimal total;
             await using (var r = await geste.LireAsync("""
-                SELECT COUNT(*), ISNULL(SUM(CASE WHEN CPTME_TYPE_OPERATION IN ('RCI', 'RCC', 'CREDIT') THEN CPTME_MONTANT_TTC ELSE -CPTME_MONTANT_TTC END), 0)
-                FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = @m AND CPTME_TYPE_OPERATION IN ('RCI','RCC','DECONS','PFEINF','PFEEGA','PFESUP','PFE','VA','DEBIT','CREDIT')
+                SELECT COUNT(*), ISNULL(SUM(CASE WHEN TypeOperationMesure IN ('RCI', 'RCC', 'CREDIT') THEN MontantTtc ELSE -MontantTtc END), 0)
+                FROM pcol.OperationMesure WHERE IdMesure = @m AND TypeOperationMesure IN ('RCI','RCC','DECONS','PFEINF','PFEEGA','PFESUP','PFE','VA','DEBIT','CREDIT')
                 """, ct, new SqlParameter("@m", m.Id)))
             {
                 await r.ReadAsync(ct);
@@ -750,9 +750,9 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
             // La liste des experts liés à la mesure (:933-946), « qualification : nom / ... ».
             var experts = new List<string>();
             await using (var r = await geste.LireAsync("""
-                SELECT q.Libelle, p.PRTCP_CIVILITE, p.PRTCP_NOM FROM v2.PARTICIPANT AS p
-                LEFT JOIN ref.QualificationProfession AS q ON q.Code = p.PRTCP_QUALIF_PROFESSION
-                WHERE p.PRTCP_ID_MSINS = @m AND p.PRTCP_TYPE_PARTICIPANT LIKE 'EXP%'
+                SELECT q.Libelle, p.Civilite AS PRTCP_CIVILITE, p.Denomination AS PRTCP_NOM FROM pcol.ParticipantNomme AS p
+                LEFT JOIN ref.QualificationProfession AS q ON q.Code = p.QualificationProfession
+                WHERE p.IdMesure = @m AND p.TypeParticipant LIKE 'EXP%'
                 """, ct, new SqlParameter("@m", m.Id)))
                 while (await r.ReadAsync(ct))
                 {
@@ -787,9 +787,9 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
         var liste = string.Join(",", mesures.Select(m => $"'{m.Id}'"));
         decimal debit = 0m, credit = 0m;
         await using (var r = await geste.LireAsync($"""
-            SELECT ISNULL(SUM(CASE WHEN CPTME_TYPE_OPERATION IN ({Expertises.Debits}) THEN ROUND(CPTME_MONTANT_TTC, 2) END), 0),
-                   ISNULL(SUM(CASE WHEN CPTME_TYPE_OPERATION IN ({Expertises.Credits}) THEN ROUND(CPTME_MONTANT_TTC, 2) END), 0)
-            FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS IN ({string.Join(",", mesures.Select(m => m.Id))}) AND (CPTME_DATE < @lendemain OR CPTME_DATE IS NULL)
+            SELECT ISNULL(SUM(CASE WHEN TypeOperationMesure IN ({Expertises.Debits}) THEN ROUND(MontantTtc, 2) END), 0),
+                   ISNULL(SUM(CASE WHEN TypeOperationMesure IN ({Expertises.Credits}) THEN ROUND(MontantTtc, 2) END), 0)
+            FROM pcol.OperationMesure WHERE IdMesure IN ({string.Join(",", mesures.Select(m => m.Id))}) AND (OpereeLe < @lendemain OR OpereeLe IS NULL)
             """, ct, new SqlParameter("@lendemain", arrete.Value.AddDays(1))))
             if (await r.ReadAsync(ct)) (debit, credit) = (r.GetDecimal(0), r.GetDecimal(1));
         // La requête de RIG v2 au mot près (:735-748), sur les comptes cochés.
@@ -832,12 +832,12 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
     private static async Task<Ecriture?> EcritureAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT c.CPTME_ID_CPTME, c.CPTME_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, c.CPTME_TYPE_OPERATION, c.CPTME_DATE, c.CPTME_DATE_LIMITE,
-                   CONVERT(decimal(19, 4), ISNULL(c.CPTME_MONTANT_TTC, 0)) AS Montant, CONVERT(decimal(19, 4), c.CPTME_MONTANT_TVA) AS Tva, c.CPTME_ID_PRT, c.CPTME_ID_PRTCP,
-                   c.CPTME_ACQUITTE, c.CPTME_REFERENCE_POINTAGE, c.CPTME_LIBELLE, c.CPTME_NOM_TIREUR, c.CPTME_BANQUE_TIREUR, c.CPTME_NUM_TITRE, c.CPTME_ID_BANQU,
-                   c.CPTME_MODE_PAIEMENT
-            FROM v2.COMPTE_MESURE AS c INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = c.CPTME_ID_MSINS INNER JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
-            WHERE c.CPTME_ID_CPTME = @id
+            SELECT c.Id AS CPTME_ID_CPTME, c.IdMesure AS CPTME_ID_MSINS, m.NumeroMesure AS MSINS_NUM_MESURE, m.IdInstance AS MSINS_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, c.TypeOperationMesure AS CPTME_TYPE_OPERATION, c.OpereeLe AS CPTME_DATE, c.LimiteLe AS CPTME_DATE_LIMITE,
+                   CONVERT(decimal(19, 4), ISNULL(c.MontantTtc, 0)) AS Montant, CONVERT(decimal(19, 4), c.MontantTva) AS Tva, c.IdPartie AS CPTME_ID_PRT, c.IdParticipant AS CPTME_ID_PRTCP,
+                   c.EstAcquittee AS CPTME_ACQUITTE, c.ReferencePointage AS CPTME_REFERENCE_POINTAGE, c.Libelle AS CPTME_LIBELLE, c.NomTireur AS CPTME_NOM_TIREUR, c.BanqueTireur AS CPTME_BANQUE_TIREUR, c.NumeroTitre AS CPTME_NUM_TITRE, c.IdBanque AS CPTME_ID_BANQU,
+                   c.ModePaiement AS CPTME_MODE_PAIEMENT
+            FROM pcol.OperationMesure AS c INNER JOIN pcol.Mesure AS m ON m.Id = c.IdMesure INNER JOIN pcol.Instance AS i ON i.Id = m.IdInstance
+            WHERE c.Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         int? Entier(int i) => r.IsDBNull(i) ? null : r.GetInt32(i);
@@ -948,15 +948,15 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
             var type = premiere.Type == "DCI" ? "RCI" : "RCC";
             var date = jour is { } j ? GestesExpertises.Horodater(j, geste.Maintenant) : geste.Maintenant;
             var source = demandes.MinBy(d => d.Id)!;
-            var idCompte = await geste.InsererAsync("v2.COMPTE_MESURE", "CPTME_ID_CPTME", new Dictionary<string, object?>
+            var idCompte = await geste.InsererAsync("pcol.OperationMesure", "Id", new Dictionary<string, object?>
             {
-                ["CPTME_ID_MSINS"] = premiere.IdMesure, ["CPTME_ID_PRT"] = partie.Id, ["CPTME_DATE"] = date, ["CPTME_MONTANT_TTC"] = valeur, ["CPTME_TYPE_OPERATION"] = type,
-                ["CPTME_LIBELLE"] = Texte(geste, EcrivainComptesExpertises.ParamLibelle, source.Libelle, 255),
-                ["CPTME_NOM_TIREUR"] = Texte(geste, EcrivainComptesExpertises.ParamPayeur, source.Payeur, 100),
-                ["CPTME_BANQUE_TIREUR"] = Texte(geste, EcrivainComptesExpertises.ParamBanque, source.Banque, 100),
-                ["CPTME_NUM_TITRE"] = Texte(geste, EcrivainComptesExpertises.ParamTitre, source.Titre, 32),
-                ["CPTME_ID_BANQU"] = banque, ["CPTME_ID_CPTME_LIE"] = premiere.Id, ["CPTME_ID_CPTME_2"] = demandes.Count > 1 ? demandes[1].Id : null,
-                ["CPTME_MODE_PAIEMENT"] = modeSaisi ?? (source.Mode.Length > 0 ? source.Mode : "CH"), ["CPTME_ACQUITTE"] = false,
+                ["IdMesure"] = premiere.IdMesure, ["IdPartie"] = partie.Id, ["OpereeLe"] = date, ["MontantTtc"] = valeur, ["TypeOperationMesure"] = type,
+                ["Libelle"] = Texte(geste, EcrivainComptesExpertises.ParamLibelle, source.Libelle, 255),
+                ["NomTireur"] = Texte(geste, EcrivainComptesExpertises.ParamPayeur, source.Payeur, 100),
+                ["BanqueTireur"] = Texte(geste, EcrivainComptesExpertises.ParamBanque, source.Banque, 100),
+                ["NumeroTitre"] = Texte(geste, EcrivainComptesExpertises.ParamTitre, source.Titre, 32),
+                ["IdBanque"] = banque, ["IdOperationLiee"] = premiere.Id, ["IdSecondeOperationLiee"] = demandes.Count > 1 ? demandes[1].Id : null,
+                ["ModePaiement"] = modeSaisi ?? (source.Mode.Length > 0 ? source.Mode : "CH"), ["EstAcquittee"] = false,
             }, ct);
             var (codeEve, idEve) = await CompteMesure.EvenementAsync(geste, premiere.IdMesure, idCompte, type, date, ct);
             if (recu) editions.Add(await CompteMesure.RecuAsync(geste, idCompte, valeur, ct));
@@ -1010,15 +1010,15 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
             }
             else expert = await CompteMesure.ExpertAsync(geste, dva.Expert, ct);
             var date = jour is { } j ? GestesExpertises.Horodater(j, geste.Maintenant) : geste.Maintenant;
-            var idCompte = await geste.InsererAsync("v2.COMPTE_MESURE", "CPTME_ID_CPTME", new Dictionary<string, object?>
+            var idCompte = await geste.InsererAsync("pcol.OperationMesure", "Id", new Dictionary<string, object?>
             {
-                ["CPTME_ID_MSINS"] = dva.IdMesure, ["CPTME_ID_PRTCP"] = expert?.Id, ["CPTME_DATE"] = date, ["CPTME_MONTANT_TTC"] = valeur, ["CPTME_TYPE_OPERATION"] = "VA",
-                ["CPTME_LIBELLE"] = Texte(geste, EcrivainComptesExpertises.ParamLibelle, dva.Libelle, 255),
-                ["CPTME_NOM_TIREUR"] = Texte(geste, EcrivainComptesExpertises.ParamPayeur, dva.Payeur, 100),
-                ["CPTME_BANQUE_TIREUR"] = Texte(geste, EcrivainComptesExpertises.ParamBanque, dva.Banque, 100),
-                ["CPTME_NUM_TITRE"] = Texte(geste, EcrivainComptesExpertises.ParamTitre, dva.Titre, 32),
-                ["CPTME_ID_BANQU"] = banque, ["CPTME_ID_CPTME_LIE"] = dva.Id, ["CPTME_MODE_PAIEMENT"] = modeSaisi ?? (dva.Mode.Length > 0 ? dva.Mode : "CH"),
-                ["CPTME_ACQUITTE"] = false,
+                ["IdMesure"] = dva.IdMesure, ["IdParticipant"] = expert?.Id, ["OpereeLe"] = date, ["MontantTtc"] = valeur, ["TypeOperationMesure"] = "VA",
+                ["Libelle"] = Texte(geste, EcrivainComptesExpertises.ParamLibelle, dva.Libelle, 255),
+                ["NomTireur"] = Texte(geste, EcrivainComptesExpertises.ParamPayeur, dva.Payeur, 100),
+                ["BanqueTireur"] = Texte(geste, EcrivainComptesExpertises.ParamBanque, dva.Banque, 100),
+                ["NumeroTitre"] = Texte(geste, EcrivainComptesExpertises.ParamTitre, dva.Titre, 32),
+                ["IdBanque"] = banque, ["IdOperationLiee"] = dva.Id, ["ModePaiement"] = modeSaisi ?? (dva.Mode.Length > 0 ? dva.Mode : "CH"),
+                ["EstAcquittee"] = false,
             }, ct);
             var (codeEve, _) = await CompteMesure.EvenementAsync(geste, dva.IdMesure, idCompte, "VA", date, ct);
             traces.Add(new TraceGeste("affaire", $"le compte de la mesure {dva.Mesure}", Id(idCompte), "a cree", null,
@@ -1087,7 +1087,7 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
             var valeur = montant ?? e.Montant;
             if (valeur <= 0m) { erreurs.Add(Erreur(e.Id, EcrivainComptesExpertises.ParamMontant, "Veuillez saisir un montant valide")); continue; }
             var date = jour is { } j ? GestesExpertises.Horodater(j, e.Date ?? geste.Maintenant) : e.Date;
-            var set = new Dictionary<string, object?> { ["CPTME_DATE"] = date, ["CPTME_MONTANT_TTC"] = valeur };
+            var set = new Dictionary<string, object?> { ["OpereeLe"] = date, ["MontantTtc"] = valeur };
             CompteMesure.Personne? partie = null, expert = null;
             if (avecPartie)
             {
@@ -1099,7 +1099,7 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
                 }
                 else partie = await CompteMesure.PartieAsync(geste, e.Partie, ct);
                 if (partie is null) { erreurs.Add(Erreur(e.Id, EcrivainComptesExpertises.ParamPartie, "Veuillez selectionner une partie valide")); continue; }
-                set["CPTME_ID_PRT"] = partie.Id;
+                set["IdPartie"] = partie.Id;
             }
             if (avecExpert)
             {
@@ -1110,55 +1110,55 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
                     expert = x;
                 }
                 else expert = await CompteMesure.ExpertAsync(geste, e.Expert, ct);
-                set["CPTME_ID_PRTCP"] = expert?.Id;
+                set["IdParticipant"] = expert?.Id;
             }
             var type = e.Type;
             var t = CompteMesure.Sans(await CompteMesure.TotauxAsync(geste, e.IdMesure, ct), e.Type, e.Montant);
             if (e.Type == "DCI" && partie is not null)
             {
                 await using var r = await geste.LireAsync("""
-                    SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME <> @id AND CPTME_ID_MSINS = @m AND CPTME_ID_PRT = @p AND CPTME_TYPE_OPERATION = 'DCI'
+                    SELECT COUNT(*) FROM pcol.OperationMesure WHERE Id <> @id AND IdMesure = @m AND IdPartie = @p AND TypeOperationMesure = 'DCI'
                     """, ct, new SqlParameter("@id", e.Id), new SqlParameter("@m", e.IdMesure), new SqlParameter("@p", partie.Id));
                 await r.ReadAsync(ct);
                 if (r.GetInt32(0) > 0) { erreurs.Add(Erreur(e.Id, EcrivainComptesExpertises.ParamPartie, "Il existe déjà une demande de consignation pour cette mesure et cette partie.")); continue; }
             }
             if (CompteMesure.EstDemande(e.Type))
             {
-                set["CPTME_DATE_LIMITE"] = limite is { } l ? GestesExpertises.Horodater(l, e.DateLimite ?? geste.Maintenant) : e.DateLimite;
-                set["CPTME_ACQUITTE"] = acquitteeSaisie ?? e.Acquitte;
+                set["LimiteLe"] = limite is { } l ? GestesExpertises.Horodater(l, e.DateLimite ?? geste.Maintenant) : e.DateLimite;
+                set["EstAcquittee"] = acquitteeSaisie ?? e.Acquitte;
             }
             else if (CompteMesure.EstTaxation(e.Type))
             {
-                set["CPTME_MONTANT_TVA"] = tva ?? (valeur != e.Montant ? CompteMesure.Tva(valeur, date ?? geste.Maintenant) : e.Tva);
+                set["MontantTva"] = tva ?? (valeur != e.Montant ? CompteMesure.Tva(valeur, date ?? geste.Maintenant) : e.Tva);
                 type = CompteMesure.TypeTaxation(t.Taxes + valeur, t.Receptions);
-                set["CPTME_TYPE_OPERATION"] = type;
+                set["TypeOperationMesure"] = type;
             }
             else if (e.Type is "DEBIT" or "CREDIT")
             {
                 type = sens ?? e.Type;
-                set["CPTME_TYPE_OPERATION"] = type;
-                set["CPTME_ID_BANQU"] = banqueChoisie?.Id ?? e.IdBanque;
-                set["CPTME_MODE_PAIEMENT"] = modeSaisi ?? (e.Mode.Length > 0 ? e.Mode : "CH");
+                set["TypeOperationMesure"] = type;
+                set["IdBanque"] = banqueChoisie?.Id ?? e.IdBanque;
+                set["ModePaiement"] = modeSaisi ?? (e.Mode.Length > 0 ? e.Mode : "CH");
             }
             else if (e.Type is "VA" || CompteMesure.EstPaiement(e.Type))
             {
                 type = e.Type == "VA" ? "VA" : "PFE";
-                set["CPTME_TYPE_OPERATION"] = type;
-                set["CPTME_ID_BANQU"] = banqueDefaut;
-                set["CPTME_MODE_PAIEMENT"] = modeSaisi ?? (e.Mode.Length > 0 ? e.Mode : "CH");
+                set["TypeOperationMesure"] = type;
+                set["IdBanque"] = banqueDefaut;
+                set["ModePaiement"] = modeSaisi ?? (e.Mode.Length > 0 ? e.Mode : "CH");
             }
             else if (e.Type is "RCI" or "RCC")
             {
-                set["CPTME_ID_BANQU"] = banqueDefaut;
-                set["CPTME_MODE_PAIEMENT"] = modeSaisi ?? (e.Mode.Length > 0 ? e.Mode : "CH");
+                set["IdBanque"] = banqueDefaut;
+                set["ModePaiement"] = modeSaisi ?? (e.Mode.Length > 0 ? e.Mode : "CH");
             }
-            else if (e.Type == "DECONS") set["CPTME_ID_BANQU"] = banqueDefaut;
+            else if (e.Type == "DECONS") set["IdBanque"] = banqueDefaut;
             if (avecTireur)
             {
-                set["CPTME_LIBELLE"] = Texte(geste, EcrivainComptesExpertises.ParamLibelle, e.Libelle, 255);
-                set["CPTME_NOM_TIREUR"] = Texte(geste, EcrivainComptesExpertises.ParamPayeur, e.Payeur, 100);
-                set["CPTME_BANQUE_TIREUR"] = Texte(geste, EcrivainComptesExpertises.ParamBanque, e.Banque, 100);
-                set["CPTME_NUM_TITRE"] = Texte(geste, EcrivainComptesExpertises.ParamTitre, e.Titre, 32);
+                set["Libelle"] = Texte(geste, EcrivainComptesExpertises.ParamLibelle, e.Libelle, 255);
+                set["NomTireur"] = Texte(geste, EcrivainComptesExpertises.ParamPayeur, e.Payeur, 100);
+                set["BanqueTireur"] = Texte(geste, EcrivainComptesExpertises.ParamBanque, e.Banque, 100);
+                set["NumeroTitre"] = Texte(geste, EcrivainComptesExpertises.ParamTitre, e.Titre, 32);
             }
             if (CompteMesure.Avertissement(CompteMesure.EstPaiement(type) ? "PFE" : type, valeur, t) is { } avertissement && !malgre)
             {
@@ -1166,7 +1166,7 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
                 continue;
             }
             var colonnes = set.Keys.ToList();
-            await geste.EcrireAsync($"UPDATE v2.COMPTE_MESURE SET {string.Join(", ", colonnes.Select((c, n) => $"{c} = @v{n}"))} WHERE CPTME_ID_CPTME = @id", ct,
+            await geste.EcrireAsync($"UPDATE pcol.OperationMesure SET {string.Join(", ", colonnes.Select((c, n) => $"{c} = @v{n}"))} WHERE Id = @id", ct,
                 [.. colonnes.Select((c, n) => new SqlParameter($"@v{n}", set[c] ?? DBNull.Value)), new SqlParameter("@id", e.Id)]);
             traces.Add(new TraceGeste("affaire", $"le compte de la mesure {e.Mesure}", Id(e.Id), "a modifie",
                 new { Operation = e.Type, Montant = e.Montant, e.Date, e.Partie, e.Expert }, new { Operation = type, Montant = valeur, Date = date, Partie = partie?.Nom, Expert = expert?.Nom }));
@@ -1192,7 +1192,7 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
         foreach (var e in ecritures)
         {
             if (e.Reference.Length > 0) { erreurs.Add(IssueGeste.Ligne(Id(e.Id), $"Ecriture pointée - non modifiable (pointée « {e.Reference} ») : RIG v2 ne propose pas de la supprimer.")); continue; }
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME_LIE = @id OR CPTME_ID_CPTME_2 = @id", ct, new SqlParameter("@id", e.Id)))
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.OperationMesure WHERE IdOperationLiee = @id OR IdSecondeOperationLiee = @id", ct, new SqlParameter("@id", e.Id)))
             {
                 await r.ReadAsync(ct);
                 if (r.GetInt32(0) > 0) { erreurs.Add(IssueGeste.Ligne(Id(e.Id), "Vous ne pouvez pas supprimer cette ligne, car il y a une ligne dans l'état de la mesure.")); continue; }
@@ -1200,7 +1200,7 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
             await geste.EcrireAsync("UPDATE pcol.Evenement SET IdOperationMesure = NULL WHERE IdOperationMesure = @id", ct, new SqlParameter("@id", e.Id));
             if (evenementLie)
                 await geste.EcrireAsync("UPDATE pcol.Evenement SET IdOperationMesureLiee = NULL WHERE IdOperationMesureLiee = @id", ct, new SqlParameter("@id", e.Id));
-            await geste.EcrireAsync("DELETE FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = @id", ct, new SqlParameter("@id", e.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.OperationMesure WHERE Id = @id", ct, new SqlParameter("@id", e.Id));
             traces.Add(new TraceGeste("affaire", $"le compte de la mesure {e.Mesure}", Id(e.Id), "a supprime",
                 new { Operation = e.Type, e.Montant, e.Date, e.Partie, e.Expert }, null));
             ecrits.Add(Id(e.Id));
@@ -1253,8 +1253,8 @@ internal sealed class EcrivainRapprochementExpertises : IEcrivainEcran
         {
             Ecriture? e = null;
             await using (var r = await geste.LireAsync("""
-                SELECT c.CPTME_ID_CPTME, c.CPTME_ID_BANQU, c.CPTME_TYPE_OPERATION, ISNULL(c.CPTME_MONTANT_TTC, 0), c.CPTME_REFERENCE_POINTAGE, c.CPTME_DATE_POINTAGE, m.MSINS_NUM_MESURE
-                FROM v2.COMPTE_MESURE AS c WITH (UPDLOCK) INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = c.CPTME_ID_MSINS WHERE c.CPTME_ID_CPTME = @id
+                SELECT c.Id AS CPTME_ID_CPTME, c.IdBanque AS CPTME_ID_BANQU, c.TypeOperationMesure AS CPTME_TYPE_OPERATION, ISNULL(c.MontantTtc, 0), c.ReferencePointage AS CPTME_REFERENCE_POINTAGE, c.PointeeLe AS CPTME_DATE_POINTAGE, m.NumeroMesure AS MSINS_NUM_MESURE
+                FROM pcol.OperationMesure AS c WITH (UPDLOCK) INNER JOIN pcol.Mesure AS m ON m.Id = c.IdMesure WHERE c.Id = @id
                 """, ct, new SqlParameter("@id", id)))
                 if (await r.ReadAsync(ct))
                     e = new Ecriture(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.GetString(2), r.GetDecimal(3), r.IsDBNull(4) ? null : r.GetString(4),
@@ -1265,10 +1265,10 @@ internal sealed class EcrivainRapprochementExpertises : IEcrivainEcran
             if (geste.Demande.Nom == Pointer && e.Pointage is not null) { erreurs.Add(IssueGeste.Ligne(cle, $"Cette écriture est déjà pointée (« {e.Reference} ») : dépointez-la d'abord.")); continue; }
             if (geste.Demande.Nom == Depointer && e.Pointage is null && e.Reference is null) { erreurs.Add(IssueGeste.Ligne(cle, "Cette écriture n'est pas pointée.")); continue; }
             if (geste.Demande.Nom == Pointer)
-                await geste.EcrireAsync("UPDATE v2.COMPTE_MESURE SET CPTME_REFERENCE_POINTAGE = @ref, CPTME_DATE_POINTAGE = @date WHERE CPTME_ID_CPTME = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.OperationMesure SET ReferencePointage = @ref, PointeeLe = @date WHERE Id = @id", ct,
                     new SqlParameter("@ref", reference), new SqlParameter("@date", date), new SqlParameter("@id", id));
             else
-                await geste.EcrireAsync("UPDATE v2.COMPTE_MESURE SET CPTME_REFERENCE_POINTAGE = NULL, CPTME_DATE_POINTAGE = NULL WHERE CPTME_ID_CPTME = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.OperationMesure SET ReferencePointage = NULL, PointeeLe = NULL WHERE Id = @id", ct,
                     new SqlParameter("@id", id));
             traces.Add(new TraceGeste("affaire", $"l'écriture {e.Type} de la mesure {e.Mesure}", cle, "a modifie",
                 new { Reference = e.Reference, Pointage = e.Pointage }, geste.Demande.Nom == Pointer ? new { Reference = reference, Pointage = (DateTime?)date } : new { Reference = (string?)null, Pointage = (DateTime?)null }));
@@ -1297,7 +1297,7 @@ internal sealed class EcrivainRapprochementExpertises : IEcrivainEcran
         }
         else if (EncaissementsExpresso.Ids(geste) is { Length: > 0 } ids)
         {
-            await using var r = await geste.LireAsync("SELECT b.BNQEX_ID_BNQEX, b.BNQEX_CODE FROM v2.COMPTE_MESURE AS c INNER JOIN v2.BANQUE_EXPERTISE AS b ON b.BNQEX_ID_BNQEX = c.CPTME_ID_BANQU WHERE c.CPTME_ID_CPTME = @id",
+            await using var r = await geste.LireAsync("SELECT b.Id AS BNQEX_ID_BNQEX, b.Code AS BNQEX_CODE FROM pcol.OperationMesure AS c INNER JOIN fac.Banque AS b ON b.Id = c.IdBanque WHERE c.Id = @id",
                 ct, new SqlParameter("@id", ids[0]));
             if (await r.ReadAsync(ct)) banque = (r.GetInt32(0), r.GetString(1));
         }
@@ -1309,15 +1309,15 @@ internal sealed class EcrivainRapprochementExpertises : IEcrivainEcran
         decimal soldeCompta, soldeBancaire, debitsNp, creditsNp;
         int n;
         await using (var r = await geste.LireAsync($"""
-            SELECT ISNULL(SUM(CASE WHEN CPTME_TYPE_OPERATION IN ({Expertises.Credits}) AND CPTME_DATE <= @arreteSoir THEN ROUND(CPTME_MONTANT_TTC, 2)
-                                   WHEN CPTME_TYPE_OPERATION IN ({Expertises.Debits}) AND CPTME_DATE <= @arreteSoir THEN -ROUND(CPTME_MONTANT_TTC, 2) END), 0),
-                   ISNULL(SUM(CASE WHEN CPTME_DATE_POINTAGE IS NOT NULL AND CPTME_TYPE_OPERATION IN ({Expertises.Credits}) THEN ROUND(CPTME_MONTANT_TTC, 2)
-                                   WHEN CPTME_DATE_POINTAGE IS NOT NULL AND CPTME_TYPE_OPERATION IN ({Expertises.Debits}) THEN -ROUND(CPTME_MONTANT_TTC, 2) END), 0),
-                   ISNULL(SUM(CASE WHEN CPTME_DATE_POINTAGE IS NULL AND CPTME_TYPE_OPERATION IN ({Expertises.Debits}) THEN CPTME_MONTANT_TTC END), 0),
-                   ISNULL(SUM(CASE WHEN CPTME_DATE_POINTAGE IS NULL AND CPTME_TYPE_OPERATION IN ({Expertises.Credits}) THEN CPTME_MONTANT_TTC END), 0),
-                   COUNT(CASE WHEN CPTME_DATE <= @arreteSoir AND CPTME_TYPE_OPERATION IN ({Expertises.Credits}, {Expertises.Debits})
-                               AND (@mode = 'T' OR (@mode = 'N' AND (CPTME_DATE_POINTAGE > @arreteSoir OR CPTME_DATE_POINTAGE IS NULL)) OR (@mode = 'P' AND CPTME_DATE_POINTAGE <= @arreteSoir)) THEN 1 END)
-            FROM v2.COMPTE_MESURE WHERE CPTME_ID_BANQU = @banque
+            SELECT ISNULL(SUM(CASE WHEN TypeOperationMesure IN ({Expertises.Credits}) AND OpereeLe <= @arreteSoir THEN ROUND(MontantTtc, 2)
+                                   WHEN TypeOperationMesure IN ({Expertises.Debits}) AND OpereeLe <= @arreteSoir THEN -ROUND(MontantTtc, 2) END), 0),
+                   ISNULL(SUM(CASE WHEN PointeeLe IS NOT NULL AND TypeOperationMesure IN ({Expertises.Credits}) THEN ROUND(MontantTtc, 2)
+                                   WHEN PointeeLe IS NOT NULL AND TypeOperationMesure IN ({Expertises.Debits}) THEN -ROUND(MontantTtc, 2) END), 0),
+                   ISNULL(SUM(CASE WHEN PointeeLe IS NULL AND TypeOperationMesure IN ({Expertises.Debits}) THEN MontantTtc END), 0),
+                   ISNULL(SUM(CASE WHEN PointeeLe IS NULL AND TypeOperationMesure IN ({Expertises.Credits}) THEN MontantTtc END), 0),
+                   COUNT(CASE WHEN OpereeLe <= @arreteSoir AND TypeOperationMesure IN ({Expertises.Credits}, {Expertises.Debits})
+                               AND (@mode = 'T' OR (@mode = 'N' AND (PointeeLe > @arreteSoir OR PointeeLe IS NULL)) OR (@mode = 'P' AND PointeeLe <= @arreteSoir)) THEN 1 END)
+            FROM pcol.OperationMesure WHERE IdBanque = @banque
             """, ct, new SqlParameter("@arreteSoir", arrete.AddHours(23).AddMinutes(59).AddSeconds(59)), new SqlParameter("@banque", banque.Value.Id),
             new SqlParameter("@mode", ecritures.StartsWith("Non", StringComparison.OrdinalIgnoreCase) ? "N" : ecritures.StartsWith("Point", StringComparison.OrdinalIgnoreCase) ? "P" : "T")))
         {
@@ -1424,7 +1424,7 @@ internal sealed class EcrivainBanquesExpertises : IEcrivainEcran
         {
             if (geste.Demande.Ids.Length != 1 || !int.TryParse(geste.Demande.Ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id))
                 return IssueGeste.Refuser("Une seule banque d'expertise se modifie ou se supprime à la fois.");
-            await using var r = await geste.LireAsync("SELECT BNQEX_ID_BNQEX, BNQEX_CODE, BNQEX_NOM, BNQEX_DEFAUT FROM v2.BANQUE_EXPERTISE WITH (UPDLOCK, HOLDLOCK) WHERE BNQEX_ID_BNQEX = @id",
+            await using var r = await geste.LireAsync($"SELECT Id, Code AS BNQEX_CODE, Nom AS BNQEX_NOM, EstParDefaut AS BNQEX_DEFAUT FROM fac.Banque WITH (UPDLOCK, HOLDLOCK) WHERE Id = @id AND {Expertises.DesExpertises}",
                 ct, new SqlParameter("@id", id));
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cette banque d'expertise n'existe plus dans la base du greffe : relisez la liste.");
             avant = new Banque(id, FormeLigne.Texte(r, "BNQEX_CODE"), FormeLigne.Texte(r, "BNQEX_NOM"), CriteresConsultation.Vrai(r, "BNQEX_DEFAUT"));
@@ -1438,7 +1438,7 @@ internal sealed class EcrivainBanquesExpertises : IEcrivainEcran
         else if (code.Length > 10) erreurs.Add(new ChampEnErreur(LecteurBanquesExpertises.ColCode, "Le code : 10 caractères au plus."));
         else
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) BNQEX_ID_BNQEX FROM v2.BANQUE_EXPERTISE WHERE BNQEX_CODE = @code", ct, new SqlParameter("@code", code));
+            await using var r = await geste.LireAsync($"SELECT TOP (1) Id FROM fac.Banque WHERE {Expertises.DesExpertises} AND Code = @code", ct, new SqlParameter("@code", code));
             if (await r.ReadAsync(ct) && r.GetInt32(0) != avant?.Id)
                 erreurs.Add(new ChampEnErreur(LecteurBanquesExpertises.ColCode, "Création ou modification impossible. Ce code existe déjà."));
         }
@@ -1466,34 +1466,34 @@ internal sealed class EcrivainBanquesExpertises : IEcrivainEcran
         if (avant?.Defaut == true) defaut = true;
         if (avant is null)
         {
-            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.BANQUE_EXPERTISE WHERE BNQEX_DEFAUT = 1", ct);
+            await using var r = await geste.LireAsync($"SELECT COUNT(*) FROM fac.Banque WHERE {Expertises.DesExpertises} AND EstParDefaut = 1", ct);
             if (await r.ReadAsync(ct) && r.GetInt32(0) == 0) defaut = true;
         }
-        if (defaut && avant?.Defaut != true) await geste.EcrireAsync("UPDATE v2.BANQUE_EXPERTISE SET BNQEX_DEFAUT = 0", ct);
+        if (defaut && avant?.Defaut != true) await geste.EcrireAsync($"UPDATE fac.Banque SET EstParDefaut = 0 WHERE {Expertises.DesExpertises}", ct);
         // La V2 écrit le modèle de la liste (« Standard » sinon) ; le compteur 1 par défaut (:57).
         if (avant is null)
         {
-            var id = await geste.InsererAsync("v2.BANQUE_EXPERTISE", "BNQEX_ID_BNQEX", new Dictionary<string, object?>
+            var id = await geste.InsererAsync("fac.Banque", "Id", new Dictionary<string, object?>
             {
-                ["BNQEX_CODE"] = code, ["BNQEX_NOM"] = nom, ["BNQEX_LIGNE_ADRESSE"] = Texte(LecteurBanquesExpertises.ColAdresse, 255),
-                ["BNQEX_SUITE_ADRESSE"] = Texte(LecteurBanquesExpertises.ColComplement, 255), ["BNQEX_CODE_POSTAL"] = Texte(LecteurBanquesExpertises.ColCp, 32),
-                ["BNQEX_LOCALITE_POSTALE"] = Texte(LecteurBanquesExpertises.ColVille, 255), ["BNQEX_POUR_LC"] = Case(LecteurBanquesExpertises.ColLc) ?? false,
-                ["BNQEX_LC_COMPTEUR"] = compteur ?? 1, ["BNQEX_LC_MODELE"] = modele ?? "Expresso_LC_Standard", ["BNQEX_DEFAUT"] = defaut,
+                ["Usage"] = Expertises.UsageBanque, ["Code"] = code, ["Nom"] = nom, ["LigneAdresse"] = Texte(LecteurBanquesExpertises.ColAdresse, 255),
+                ["SuiteAdresse"] = Texte(LecteurBanquesExpertises.ColComplement, 255), ["CodePostal"] = Texte(LecteurBanquesExpertises.ColCp, 32),
+                ["Localite"] = Texte(LecteurBanquesExpertises.ColVille, 255), ["EstPourLettreCheque"] = Case(LecteurBanquesExpertises.ColLc) ?? false,
+                ["CompteurLettreCheque"] = compteur ?? 1, ["ModeleLettreCheque"] = modele ?? "Expresso_LC_Standard", ["EstParDefaut"] = defaut,
             }, ct);
             var cle = id.ToString(CultureInfo.InvariantCulture);
             return IssueGeste.Ecrit($"Banque d'expertise {code} créée{(defaut ? ", banque par défaut" : "")}.", [cle],
                 new TraceGeste("reglage", $"la banque d'expertise {code}", cle, "a cree", null, new { Code = code, Nom = nom, Defaut = defaut }));
         }
-        var colonnes = new List<(string Colonne, object? Valeur)> { ("BNQEX_CODE", code), ("BNQEX_NOM", nom), ("BNQEX_DEFAUT", defaut) };
+        var colonnes = new List<(string Colonne, object? Valeur)> { ("Code", code), ("Nom", nom), ("EstParDefaut", defaut) };
         void Si(string libelle, string colonne, object? valeur) { if (V(libelle) is not null) colonnes.Add((colonne, valeur)); }
-        Si(LecteurBanquesExpertises.ColAdresse, "BNQEX_LIGNE_ADRESSE", Texte(LecteurBanquesExpertises.ColAdresse, 255));
-        Si(LecteurBanquesExpertises.ColComplement, "BNQEX_SUITE_ADRESSE", Texte(LecteurBanquesExpertises.ColComplement, 255));
-        Si(LecteurBanquesExpertises.ColCp, "BNQEX_CODE_POSTAL", Texte(LecteurBanquesExpertises.ColCp, 32));
-        Si(LecteurBanquesExpertises.ColVille, "BNQEX_LOCALITE_POSTALE", Texte(LecteurBanquesExpertises.ColVille, 255));
-        Si(LecteurBanquesExpertises.ColLc, "BNQEX_POUR_LC", Case(LecteurBanquesExpertises.ColLc) ?? false);
-        Si(LecteurBanquesExpertises.ColCompteur, "BNQEX_LC_COMPTEUR", compteur ?? 1);
-        if (modele is not null) colonnes.Add(("BNQEX_LC_MODELE", modele));
-        await geste.EcrireAsync($"UPDATE v2.BANQUE_EXPERTISE SET {string.Join(", ", colonnes.Select(c => $"{c.Colonne} = @{c.Colonne}"))} WHERE BNQEX_ID_BNQEX = @id", ct,
+        Si(LecteurBanquesExpertises.ColAdresse, "LigneAdresse", Texte(LecteurBanquesExpertises.ColAdresse, 255));
+        Si(LecteurBanquesExpertises.ColComplement, "SuiteAdresse", Texte(LecteurBanquesExpertises.ColComplement, 255));
+        Si(LecteurBanquesExpertises.ColCp, "CodePostal", Texte(LecteurBanquesExpertises.ColCp, 32));
+        Si(LecteurBanquesExpertises.ColVille, "Localite", Texte(LecteurBanquesExpertises.ColVille, 255));
+        Si(LecteurBanquesExpertises.ColLc, "EstPourLettreCheque", Case(LecteurBanquesExpertises.ColLc) ?? false);
+        Si(LecteurBanquesExpertises.ColCompteur, "CompteurLettreCheque", compteur ?? 1);
+        if (modele is not null) colonnes.Add(("ModeleLettreCheque", modele));
+        await geste.EcrireAsync($"UPDATE fac.Banque SET {string.Join(", ", colonnes.Select(c => $"{c.Colonne} = @{c.Colonne}"))} WHERE Id = @id", ct,
             [.. colonnes.Select(c => new SqlParameter("@" + c.Colonne, c.Valeur ?? DBNull.Value)), new SqlParameter("@id", avant.Id)]);
         var idTexte = avant.Id.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Banque d'expertise {code} modifiée.", [idTexte], new TraceGeste("reglage", $"la banque d'expertise {code}", idTexte, "a modifie",
@@ -1503,11 +1503,11 @@ internal sealed class EcrivainBanquesExpertises : IEcrivainEcran
     // frmLstBanq.frm cmdSupprimer_Click (binExp, :221-280) : refusée si la banque porte des écritures d'expertise.
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, Banque b, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_BANQU = @id", ct, new SqlParameter("@id", b.Id)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.OperationMesure WHERE IdBanque = @id", ct, new SqlParameter("@id", b.Id)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                 return IssueGeste.Refuser(IssueGeste.Ligne(b.Id.ToString(CultureInfo.InvariantCulture),
                     "Impossible de supprimer cette banque car elle est associée à une ou plusieurs écritures d'expertises."));
-        await geste.EcrireAsync("DELETE FROM v2.BANQUE_EXPERTISE WHERE BNQEX_ID_BNQEX = @id", ct, new SqlParameter("@id", b.Id));
+        await geste.EcrireAsync("DELETE FROM fac.Banque WHERE Id = @id", ct, new SqlParameter("@id", b.Id));
         var cle = b.Id.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Banque d'expertise {b.Code} supprimée.", [cle], new TraceGeste("reglage", $"la banque d'expertise {b.Code}", cle, "a supprime", new { b.Code, b.Nom, b.Defaut }, null));
     }
@@ -1529,14 +1529,14 @@ internal sealed class EcrivainTransfertsExpertises : IEcrivainEcran
         string? V(string libelle) => geste.Valeur(Etape, libelle) is { } v && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
         // Form_Activate (:74-107) : au moins deux banques d'expertises ; l'expertise générale (:133-147).
         var banques = new List<(int Id, string Code)>();
-        await using (var r = await geste.LireAsync("SELECT BNQEX_ID_BNQEX, BNQEX_CODE FROM v2.BANQUE_EXPERTISE", ct))
+        await using (var r = await geste.LireAsync($"SELECT Id, Code FROM fac.Banque WHERE {Expertises.DesExpertises} ORDER BY Id", ct))
             while (await r.ReadAsync(ct)) banques.Add((r.GetInt32(0), r.GetString(1)));
         if (banques.Count == 0)
             return IssueGeste.Refuser("Aucune banque d'expertise n'a été trouvée dans votre base de données. Veuillez paramètrer vos banques d'expertises.");
         if (banques.Count == 1)
             return IssueGeste.Refuser("Vous n'avez paramètré qu'une seule banque d'expertise. Aucun transfert n'est donc possible. Veuillez paramètrer au moins 2 banques d'expertises.");
         int? mesure = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) MSINS_ID_MSINS FROM v2.MESURE WHERE MSINS_NUM_MESURE = 'EXPERTISE' ORDER BY MSINS_ID_MSINS", ct))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id AS MSINS_ID_MSINS FROM pcol.Mesure WHERE NumeroMesure = 'EXPERTISE' ORDER BY Id", ct))
             if (await r.ReadAsync(ct)) mesure = r.GetInt32(0);
         if (mesure is null)
             return IssueGeste.Refuser("L'expertise générale est introuvable dans votre base de données. Veuillez contacter AMITEL pour créer cette expertise particulière.");
@@ -1571,11 +1571,11 @@ internal sealed class EcrivainTransfertsExpertises : IEcrivainEcran
         var titre = GestesExpertises.Couper(V(ChampTitre) ?? "", 32);
         var ids = new List<int>();
         foreach (var (type, banque) in new[] { ("DEBIT", depart!.Value.Id), ("CREDIT", destination!.Value.Id) })
-            ids.Add(await geste.InsererAsync("v2.COMPTE_MESURE", "CPTME_ID_CPTME", new Dictionary<string, object?>
+            ids.Add(await geste.InsererAsync("pcol.OperationMesure", "Id", new Dictionary<string, object?>
             {
-                ["CPTME_ID_MSINS"] = mesure.Value, ["CPTME_DATE"] = date, ["CPTME_MONTANT_TTC"] = montant!.Value, ["CPTME_TYPE_OPERATION"] = type,
-                ["CPTME_LIBELLE"] = libelle, ["CPTME_NOM_TIREUR"] = "", ["CPTME_BANQUE_TIREUR"] = "", ["CPTME_NUM_TITRE"] = titre, ["CPTME_ID_BANQU"] = banque,
-                ["CPTME_ACQUITTE"] = false,
+                ["IdMesure"] = mesure.Value, ["OpereeLe"] = date, ["MontantTtc"] = montant!.Value, ["TypeOperationMesure"] = type,
+                ["Libelle"] = libelle, ["NomTireur"] = "", ["BanqueTireur"] = "", ["NumeroTitre"] = titre, ["IdBanque"] = banque,
+                ["EstAcquittee"] = false,
             }, ct));
         var cle = ids[0].ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"L'opération a été correctement enregistrée : transfert de {CriteresConsultation.Euros(montant.Value)} de la banque {depart.Value.Code} vers la banque " +

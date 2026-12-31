@@ -461,7 +461,7 @@ public static class EcritureClients
     internal static async Task<string?> NumeroPcLieAsync(GesteEnCours geste, int idClient, string groupe, CancellationToken ct)
     {
         var sql = groupe == GroupePrevention
-            ? "SELECT TOP (1) ISNULL(PREVE_NUM_PRV, '') FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @id"
+            ? "SELECT TOP (1) ISNULL(NumeroPrevention, '') FROM pcol.Prevention WHERE IdClient = @id"
             : "SELECT TOP (1) ISNULL(NumeroProcedure, '') FROM pcol.ProcedureCollective WHERE IdClient = @id";
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@id", idClient));
         if (!await r.ReadAsync(ct)) return null;
@@ -473,7 +473,7 @@ public static class EcritureClients
     internal static async Task<ProcedureDuClient?> ProcedureDuNumeroAsync(GesteEnCours geste, string numero, string groupe, CancellationToken ct)
     {
         var sql = groupe == GroupePrevention
-            ? "SELECT p.PREVE_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM v2.PREVENTION AS p LEFT JOIN rec.Client AS c ON c.Id = p.PREVE_ID_CLIEN WHERE p.PREVE_NUM_PRV = @numero"
+            ? "SELECT p.IdClient AS PREVE_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM pcol.Prevention AS p LEFT JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.NumeroPrevention = @numero"
             : "SELECT p.IdClient AS PRCLL_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM pcol.ProcedureCollective AS p LEFT JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.NumeroProcedure = @numero";
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@numero", numero));
         if (!await r.ReadAsync(ct)) return null;
@@ -486,7 +486,7 @@ public static class EcritureClients
     internal static async Task LierProcedureAsync(GesteEnCours geste, int idClient, string numero, string groupe, CancellationToken ct)
     {
         if (groupe == GroupePrevention)
-            await geste.EcrireAsync("UPDATE v2.PREVENTION SET PREVE_ID_CLIEN = @client WHERE PREVE_NUM_PRV = @numero", ct,
+            await geste.EcrireAsync("UPDATE pcol.Prevention SET IdClient = @client WHERE NumeroPrevention = @numero", ct,
                 new SqlParameter("@client", idClient), new SqlParameter("@numero", numero));
         else
             await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET IdClient = @client WHERE NumeroProcedure = @numero", ct,

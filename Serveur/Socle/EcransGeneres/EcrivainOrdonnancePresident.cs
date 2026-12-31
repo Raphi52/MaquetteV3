@@ -400,8 +400,8 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
             new SqlParameter("@f", formalite.IdFormalite));
         if (idInstance is { } id)
             await geste.EcrireAsync("""
-                UPDATE pcol.Instance SET OrigineInstance = (SELECT TOP (1) o.DEMOR_VALEUR FROM v2.DEMAT_ORIGINE AS o WHERE o.DEMOR_TRIDIG = 1)
-                WHERE Id = @i AND OBJECT_ID(N'v2.DEMAT_ORIGINE') IS NOT NULL
+                UPDATE pcol.Instance SET OrigineInstance = (SELECT TOP (1) o.Code FROM pcol.OrigineInstance AS o WHERE o.EstTribunalDigital = 1)
+                WHERE Id = @i
                 """, ct, new SqlParameter("@i", id));
     }
 
@@ -421,8 +421,8 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
             (repertoire, var refusRepertoire) = await NumeroAsync(geste, "JGAFF", saisine.Year, ct);
             if (repertoire is null) return (null, refusRepertoire);
         }
-        var idDossier = await geste.InsererAsync("v2.DOSSIER_JUDICIAIRE", "DSJUD_ID_DSJUD",
-            new Dictionary<string, object?> { ["DSJUD_NUM_DOSSIER"] = dossier, ["DSJUD_NOM_DOSSIER"] = nomDossier }, ct);
+        var idDossier = await geste.InsererAsync("pcol.DossierJudiciaire", "Id",
+            new Dictionary<string, object?> { ["Numero"] = dossier, ["Nom"] = nomDossier }, ct);
         var texteActe = await RelancesRsurv.Scalaire(geste, "SELECT LibelleDeveloppe AS R_CODEACTEPR_DEVELOPPE_EDIT FROM pcol.TypeActeProcedure WHERE Code = @a", ct,
                                                      new SqlParameter("@a", acte)) is string developpe && developpe.Trim().Length > 0
             ? developpe.Trim() + (dateActe is { } le ? $" du {FormeLigne.Date(le)}" : "") : null;

@@ -160,9 +160,9 @@ internal static partial class DepotsPcV2
         string nom;
         await using (var r = await geste.LireAsync("SELECT Civilite, Nom, Prenom FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", client)))
             nom = await r.ReadAsync(ct) ? $"{(FormeLigne.Texte(r, "Civilite").Trim() is var c && c is "PM" or "ND" ? "" : c)} {FormeLigne.Texte(r, "Nom").Trim()} {FormeLigne.Texte(r, "Prenom").Trim()}".Trim() : "";
-        var (table, cle, source) = prevention ? ("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUMERO_SOURCE") : ("pcol.ProcedureCollective", "Id", "NumeroSource");
-        var numeroSource = (await EditionsV2.ColonnesAsync(geste, table, ct)).Contains(source)
-            ? await RelancesRsurv.Scalaire(geste, $"SELECT {source} FROM {table} WHERE {cle} = @i", ct, new SqlParameter("@i", pc.Id)) as string : null;
+        var table = prevention ? "pcol.Prevention" : "pcol.ProcedureCollective";
+        var numeroSource = (await EditionsV2.ColonnesAsync(geste, table, ct)).Contains("NumeroSource")
+            ? await RelancesRsurv.Scalaire(geste, $"SELECT NumeroSource FROM {table} WHERE Id = @i", ct, new SqlParameter("@i", pc.Id)) as string : null;
         var e = new EditionsEvenementV2.Edition
         {
             Parametres = new SortedDictionary<string, string>(reglage.Parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN", LibelleImpose = "Facture", SansListeDestinataires = true,

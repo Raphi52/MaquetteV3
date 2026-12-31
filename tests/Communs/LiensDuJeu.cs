@@ -32,7 +32,7 @@ internal static partial class LiensDuJeu
     private const string Suspendre = """
         DECLARE @s nvarchar(max) = N'';
         SELECT @s += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(object_id)) + N'.' + QUOTENAME(name) + N' NOCHECK CONSTRAINT ALL;' FROM sys.tables AS t
-        WHERE SCHEMA_NAME(schema_id) IN (N'rcs', N'pcol') AND EXISTS (SELECT 1 FROM sys.foreign_keys AS k WHERE k.parent_object_id = t.object_id);
+        WHERE SCHEMA_NAME(schema_id) IN (N'rcs', N'pcol', N'fac') AND EXISTS (SELECT 1 FROM sys.foreign_keys AS k WHERE k.parent_object_id = t.object_id);
         EXEC (@s);
         """;
 
@@ -285,7 +285,7 @@ internal static partial class LiensDuJeu
         FROM (SELECT OBJECT_SCHEMA_NAME(k.referenced_object_id) + N'.' + OBJECT_NAME(k.referenced_object_id) AS Visee,
                      OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + OBJECT_NAME(k.parent_object_id) AS Fille, COL_NAME(k.parent_object_id, k.parent_column_id) AS Colonne
               FROM sys.foreign_key_columns AS k
-              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
+              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
         EXEC (@s);
         SET @s = N'';
         SELECT @s += N'INSERT INTO ' + n.Liste + N' (Code' + CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +
@@ -305,10 +305,10 @@ internal static partial class LiensDuJeu
     private const string Clefs = """
         SET @s = N'';
         SELECT @s += N'/*essai*/ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH CHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';/*fin*/'
-        FROM sys.foreign_keys AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol');
+        FROM sys.foreign_keys AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac');
         -- Les regles de valeur (CHECK) aussi : une ligne du jeu peut les ignorer, ce qu'un geste ecrit ensuite, non.
         SELECT @s += N'ALTER TABLE ' + OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH NOCHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';'
-        FROM sys.check_constraints AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol');
+        FROM sys.check_constraints AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac');
         EXEC (@s);
         """;
 
@@ -359,7 +359,7 @@ internal static partial class LiensDuJeu
 
     private static readonly (string V2, string Vue)[] Vues =
         [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
-            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2"))];
+            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2")];
 
     /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit ces tables dans leur vue.</summary>
     public static string SurLesVues(string sql) => Vues.Aggregate(sql, (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));

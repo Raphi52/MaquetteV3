@@ -6,7 +6,7 @@ using RigV3.Serveur.Socle.Greffes;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// « Modifier une créance » (PROC_MODCREANCE) : les creances ADMISES des procedures collectives (v2.CREANCE_PC), une fiche par
+/// « Modifier une créance » (PROC_MODCREANCE) : les creances ADMISES des procedures collectives (pcol.Creance), une fiche par
 /// creance. Mode d'emploi : LecteurEcran.cs ; le geste : EcrivainModificationCreance.cs. Plan « RIG v3 100 % fonctionnel », lot 12,
 /// 27/11/2026.
 ///
@@ -37,18 +37,17 @@ internal sealed class LecteurModificationCreance : IRechercheEcran, IFicheEcran
     // Le verrou de RIG v2 (VerrouDemandeV2.cs, Demande.GetOldLock : DOSSIER_DEMANDE au sequenceur de la PC, demande en cours ou en
     // attente, interrompue, en reclamation) -- ici pour l'etat de la ligne ; la fiche relit le motif par VerrouDemandeV2.MotifAsync.
     private const string Requete = """
-        SELECT TOP (@plafond) c.CRNPC_ID_CRNPC, c.CRNPC_NUM_ORDRE, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.DateOuverture AS PRCLL_DATE_OUVERTURE,
-               cr.CREPC_NOM, c.CRNPC_ADMIS_PRIVI_ECHU, c.CRNPC_ADMIS_PRIVI_NONECHU, c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_CHIRO_ECHU,
-               c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL, c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE,
+        SELECT TOP (@plafond) c.Id AS CRNPC_ID_CRNPC, c.Ordre AS CRNPC_NUM_ORDRE, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.DateOuverture AS PRCLL_DATE_OUVERTURE,
+               c.Denomination AS CREPC_NOM, c.AdmisPrivilegieEchu AS CRNPC_ADMIS_PRIVI_ECHU, c.AdmisPrivilegieNonEchu AS CRNPC_ADMIS_PRIVI_NONECHU, c.AdmisPrivilegieProvisionnel AS CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.AdmisChirographaireEchu AS CRNPC_ADMIS_CHIRO_ECHU,
+               c.AdmisChirographaireNonEchu AS CRNPC_ADMIS_CHIRO_NONECHU, c.AdmisChirographaireProvisionnel AS CRNPC_ADMIS_CHIRO_PROVISIONNEL, c.AdmisSuperPrivilegie AS CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.MontantRejete AS CRNPC_REJETE,
                CASE WHEN EXISTS (SELECT 1 FROM rcs.DemandeObjet AS dd INNER JOIN rcs.Demande AS d ON d.Id = dd.IdDemande
                                  WHERE dd.IdProcedure = p.Id
                                    AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))) THEN 1 ELSE 0 END AS Verrouillee,
                COUNT(*) OVER () AS Total
-        FROM v2.CREANCE_PC AS c
-        INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
-        LEFT JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
+        FROM pcol.CreanceNommee AS c
+        INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.IdProcedure
         WHERE 1 = 1 /*filtres*/
-        ORDER BY p.DateOuverture DESC, p.NumeroProcedure, c.CRNPC_NUM_ORDRE, c.CRNPC_ID_CRNPC
+        ORDER BY p.DateOuverture DESC, p.NumeroProcedure, c.Ordre, c.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -60,7 +59,7 @@ internal sealed class LecteurModificationCreance : IRechercheEcran, IFicheEcran
         if (recherche.Critere(CritereNumero) is { } numero) f.Ajouter("p.NumeroProcedure LIKE @numero", ("@numero", FormeLigne.Contient(numero)));
         if (recherche.Critere(CritereNom) is { } nom) f.Ajouter("p.NomAffaire LIKE @nom", ("@nom", FormeLigne.Contient(nom)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("p.NumeroProcedure LIKE @texte OR p.NomAffaire LIKE @texte OR cr.CREPC_NOM LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("p.NumeroProcedure LIKE @texte OR p.NomAffaire LIKE @texte OR c.Denomination LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
             f.Parametres(new SqlParameter("@plafond", plafond)));
     }
@@ -88,14 +87,13 @@ internal sealed class LecteurModificationCreance : IRechercheEcran, IFicheEcran
         string nom, idPc;
         SectionFiche[] sections;
         await using (var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT c.CRNPC_NUM_ORDRE, c.CRNPC_ETAT_CREANCE, c.CRNPC_NATURE_CREANCE_ADM, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE,
-                   p.DateOuverture AS PRCLL_DATE_OUVERTURE, cr.CREPC_NOM, cr.CREPC_SIREN, c.CRNPC_ADMIS_PRIVI_ECHU, c.CRNPC_ADMIS_PRIVI_NONECHU,
-                   c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_CHIRO_ECHU, c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL,
-                   c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE
-            FROM v2.CREANCE_PC AS c
-            INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
-            LEFT JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-            WHERE c.CRNPC_ID_CRNPC = @id
+            SELECT c.Ordre AS CRNPC_NUM_ORDRE, c.EtatCreance AS CRNPC_ETAT_CREANCE, c.NatureAdmise AS CRNPC_NATURE_CREANCE_ADM, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE,
+                   p.DateOuverture AS PRCLL_DATE_OUVERTURE, c.Denomination AS CREPC_NOM, c.Siren AS CREPC_SIREN, c.AdmisPrivilegieEchu AS CRNPC_ADMIS_PRIVI_ECHU, c.AdmisPrivilegieNonEchu AS CRNPC_ADMIS_PRIVI_NONECHU,
+                   c.AdmisPrivilegieProvisionnel AS CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.AdmisChirographaireEchu AS CRNPC_ADMIS_CHIRO_ECHU, c.AdmisChirographaireNonEchu AS CRNPC_ADMIS_CHIRO_NONECHU, c.AdmisChirographaireProvisionnel AS CRNPC_ADMIS_CHIRO_PROVISIONNEL,
+                   c.AdmisSuperPrivilegie AS CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.MontantRejete AS CRNPC_REJETE
+            FROM pcol.CreanceNommee AS c
+            INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.IdProcedure
+            WHERE c.Id = @id
             """, ct, new SqlParameter("@id", n)))
         {
             if (!await r.ReadAsync(ct)) return null;

@@ -30,8 +30,8 @@ valeur: Payeur = ALPHA
 valeur: N° de titre = CHQ300
 resultat: fait
 message: Compte de la mesure 2001E26011 approvisionné : consignation complémentaire de 300,00 € reçue de M. ALPHA le 01/07/2001 (évènement EXRCC).
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'RCC' AND CPTME_MONTANT_TTC = 300 AND CPTME_ID_PRT = 2626031 AND CPTME_ID_BANQU = 2626051 AND CPTME_MODE_PAIEMENT = 'CH' AND CPTME_NUM_TITRE = 'CHQ300' AND CPTME_NOM_TIREUR = 'ALPHA' AND CPTME_ACQUITTE = 0 AND CONVERT(date, CPTME_DATE) = '20010701' => 1
-controle: SELECT COUNT(*) FROM jeu.EvenementV2 AS e INNER JOIN v2.COMPTE_MESURE AS c ON c.CPTME_ID_CPTME = e.EVNPR_ID_CPTME WHERE e.EVNPR_ID_MSINS = 2626011 AND e.EVNPR_CODE_EVE_PRO = 'EXRCC' AND e.EVNPR_TEXTE = 'Le 01/07/2001, réception d''une consignation complémentaire' AND e.EVNPR_TYPE_EVE_PRO = 'E' AND e.EVNPR_SURVENU = 1 AND e.EVNPR_DATE = '20010701' AND c.CPTME_NUM_TITRE = 'CHQ300' => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'RCC' AND CPTME_MONTANT_TTC = 300 AND CPTME_ID_PRT = 2626031 AND CPTME_ID_BANQU = 2626051 AND CPTME_MODE_PAIEMENT = 'CH' AND CPTME_NUM_TITRE = 'CHQ300' AND CPTME_NOM_TIREUR = 'ALPHA' AND CPTME_ACQUITTE = 0 AND CONVERT(date, CPTME_DATE) = '20010701' => 1
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 AS e INNER JOIN jeu.OperationMesureV2 AS c ON c.CPTME_ID_CPTME = e.EVNPR_ID_CPTME WHERE e.EVNPR_ID_MSINS = 2626011 AND e.EVNPR_CODE_EVE_PRO = 'EXRCC' AND e.EVNPR_TEXTE = 'Le 01/07/2001, réception d''une consignation complémentaire' AND e.EVNPR_TYPE_EVE_PRO = 'E' AND e.EVNPR_SURVENU = 1 AND e.EVNPR_DATE = '20010701' AND c.CPTME_NUM_TITRE = 'CHQ300' => 1
 ---
 # 4. Par lot, deux comptes cochés, la partie GAMMA : 2001E26012 (instance 2001R26002) est approvisionné, 2001E26011 rendu en rouge.
 geste: Agir Approvisionner
@@ -41,8 +41,8 @@ valeur: Montant = 50
 resultat: fait
 contient: Compte de la mesure 2001E26012 approvisionné : consignation initiale de 50,00 € reçue de Mme GAMMA le
 contient: (évènement EXRCI). 1 ligne refusée, en rouge.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626012 AND CPTME_TYPE_OPERATION = 'RCI' AND CPTME_MONTANT_TTC = 50 AND CPTME_ID_PRT = 2626033 => 1
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_MONTANT_TTC = 50 => 0
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626012 AND CPTME_TYPE_OPERATION = 'RCI' AND CPTME_MONTANT_TTC = 50 AND CPTME_ID_PRT = 2626033 => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626011 AND CPTME_MONTANT_TTC = 50 => 0
 ---
 # 5. La partie d'une instance rattachée (« rôle - nom », m_remplirCboPartie :160-176) : OMEGA de 2001R26004.
 geste: Agir Approvisionner
@@ -51,7 +51,7 @@ valeur: Partie = 2001R26004 - M. OMEGA
 valeur: Montant = 10
 resultat: fait
 contient: consignation initiale de 10,00 € reçue de 2001R26004 - M. OMEGA le
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_ID_PRT = 2626034 AND CPTME_MONTANT_TTC = 10 => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626011 AND CPTME_ID_PRT = 2626034 AND CPTME_MONTANT_TTC = 10 => 1
 ---
 # 6. Visualiser un compte sans écriture : « Aucune écriture sur ce compte » (:961-964), la ligne en rouge. Jumeau accepté : bloc 7.
 geste: Agir Visualiser le compte
@@ -97,9 +97,9 @@ valeur: Montant = 1000
 valeur: Date = 2001-07-02
 resultat: fait
 contient: Demande de consignation initiale de 1 000,00 € à M. ALPHA sur la mesure 2001E26011, à consigner avant le
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCI' AND CPTME_MONTANT_TTC = 1000 AND CPTME_ID_PRT = 2626031 AND CPTME_ACQUITTE = 0 AND CONVERT(date, CPTME_DATE) = '20010702' AND DATEDIFF(day, GETDATE(), CPTME_DATE_LIMITE) = 15 => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCI' AND CPTME_MONTANT_TTC = 1000 AND CPTME_ID_PRT = 2626031 AND CPTME_ACQUITTE = 0 AND CONVERT(date, CPTME_DATE) = '20010702' AND DATEDIFF(day, GETDATE(), CPTME_DATE_LIMITE) = 15 => 1
 contient: (évènement EXDCI).
-controle: SELECT COUNT(*) FROM jeu.EvenementV2 AS e INNER JOIN v2.COMPTE_MESURE AS c ON c.CPTME_ID_CPTME = e.EVNPR_ID_CPTME WHERE c.CPTME_TYPE_OPERATION = 'DCI' AND c.CPTME_ID_MSINS = 2626011 AND e.EVNPR_CODE_EVE_PRO = 'EXDCI' AND e.EVNPR_TEXTE = 'Le 02/07/2001, demande de consignation initiale' AND e.EVNPR_DATE = '20010702' => 1
+controle: SELECT COUNT(*) FROM jeu.EvenementV2 AS e INNER JOIN jeu.OperationMesureV2 AS c ON c.CPTME_ID_CPTME = e.EVNPR_ID_CPTME WHERE c.CPTME_TYPE_OPERATION = 'DCI' AND c.CPTME_ID_MSINS = 2626011 AND e.EVNPR_CODE_EVE_PRO = 'EXDCI' AND e.EVNPR_TEXTE = 'Le 02/07/2001, demande de consignation initiale' AND e.EVNPR_DATE = '20010702' => 1
 ---
 # 12. Une seconde demande initiale pour la même mesure et la même partie : refusée en rouge (m_RefusDCI :498-500). Jumeau accepté : bloc 11.
 geste: Agir Demander une consignation
@@ -109,7 +109,7 @@ valeur: Montant = 50
 resultat: refuse
 message: Il existe déjà une demande de consignation pour cette mesure et cette partie.
 erreur: Partie = Il existe déjà une demande de consignation pour cette mesure et cette partie.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCI' => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCI' => 1
 ---
 # 13. Une demande complémentaire de 2 000 à ALPHA, limite au 01/08/2001 : ses demandes (1 000) sont couvertes par ses consignations (1 500 + 300),
 #     elle part sans confirmation (m_VerifAcquittees :553-583).
@@ -121,7 +121,7 @@ valeur: Montant = 2000
 valeur: Date limite = 2001-08-01
 resultat: fait
 message: Demande de consignation complémentaire de 2 000,00 € à M. ALPHA sur la mesure 2001E26011, à consigner avant le 01/08/2001 (évènement EXDCC).
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCC' AND CPTME_MONTANT_TTC = 2000 AND CONVERT(date, CPTME_DATE_LIMITE) = '20010801' => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCC' AND CPTME_MONTANT_TTC = 2000 AND CONVERT(date, CPTME_DATE_LIMITE) = '20010801' => 1
 ---
 # 14. Une autre demande complémentaire : les demandes d'ALPHA (3 000) dépassent ses consignations (1 800), RIG v2 demande confirmation (:330-333) ;
 #     sans la case, refusée en rouge sur elle. Jumeau accepté : bloc 15.
@@ -133,7 +133,7 @@ valeur: Montant = 500
 resultat: refuse
 message: Les demande de consignation précédentes concernant cette partie ne sont pas acquittées. Confirmez-vous la création d'une nouvelle demande de consignation ? Cochez « Confirmer malgré les demandes non acquittées ».
 erreur: Confirmer malgré les demandes non acquittées = Les demande de consignation précédentes concernant cette partie ne sont pas acquittées. Confirmez-vous la création d'une nouvelle demande de consignation ? Cochez « Confirmer malgré les demandes non acquittées ».
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCC' => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCC' => 1
 ---
 # 15. La même, confirmée et cochée « Acquittée » : écrite.
 geste: Agir Demander une consignation
@@ -146,7 +146,7 @@ valeur: Acquittée = oui
 valeur: Confirmer malgré les demandes non acquittées = oui
 resultat: fait
 message: Demande de consignation complémentaire de 500,00 € à M. ALPHA sur la mesure 2001E26011, à consigner avant le 15/08/2001 (évènement EXDCC).
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCC' AND CPTME_MONTANT_TTC = 500 AND CPTME_ACQUITTE = 1 => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DCC' AND CPTME_MONTANT_TTC = 500 AND CPTME_ACQUITTE = 1 => 1
 ---
 # LES AUTRES BOUTONS DE LA GESTION DU COMPTE (frmMesureInstruction.frm :771-843), sur 2001E26015 (2626015) : au départ les demandes DCI 400 et
 # DCC 300 de PROC_EXPERTCOMPTES.sql, aucun crédit ni débit (solde 0), les experts EXPERT DEUX (inactif) et EXPERT TROIS (actif). Les écritures
@@ -167,7 +167,7 @@ valeur: Montant = 600
 valeur: Date = 2001-09-10
 resultat: fait
 message: Taxation des frais de 600,00 € sur la mesure 2001E26015 (TAXESUP, M. EXPERT TROIS) le 10/09/2001, évènement EXORDOTAXE.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626089 AND CPTME_ID_MSINS = 2626015 AND CPTME_TYPE_OPERATION = 'TAXESUP' AND CPTME_MONTANT_TTC = 600 AND CPTME_MONTANT_TVA = 98.33 AND CPTME_ID_PRTCP = 2626043 AND CPTME_ID_PRT IS NULL AND CONVERT(date, CPTME_DATE) = '20010910' => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626089 AND CPTME_ID_MSINS = 2626015 AND CPTME_TYPE_OPERATION = 'TAXESUP' AND CPTME_MONTANT_TTC = 600 AND CPTME_MONTANT_TVA = 98.33 AND CPTME_ID_PRTCP = 2626043 AND CPTME_ID_PRT IS NULL AND CONVERT(date, CPTME_DATE) = '20010910' => 1
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_MSINS = 2626015 AND EVNPR_ID_CPTME = 2626089 AND EVNPR_CODE_EVE_PRO = 'EXORDOTAXE' AND EVNPR_TEXTE = 'Le 10/09/2001, ordonnance de taxe' AND EVNPR_TYPE_EVE_PRO = 'E' AND EVNPR_SURVENU = 1 => 1
 ---
 # 18. Un ordre de paiement sans partie (frmOrdrePaiement.frm CmdValider_Click :226-263) : la partie en rouge. Jumeau accepté : bloc 19.
@@ -185,7 +185,7 @@ valeur: Partie = GAMMA
 valeur: Date = 2001-09-11
 resultat: fait
 message: Ordre de paiement de 600,00 € sur la mesure 2001E26015 (OP, Mme GAMMA) le 11/09/2001.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626090 AND CPTME_TYPE_OPERATION = 'OP' AND CPTME_MONTANT_TTC = 600 AND CPTME_ID_PRT = 2626033 AND CPTME_ID_PRTCP = 2626043 => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626090 AND CPTME_TYPE_OPERATION = 'OP' AND CPTME_MONTANT_TTC = 600 AND CPTME_ID_PRT = 2626033 AND CPTME_ID_PRTCP = 2626043 => 1
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_CPTME = 2626090 => 0
 ---
 # 20. Un second ordre de 100 : consignations 0 + ordres 600 + 100 dépassent les taxations 600, RIG v2 demande confirmation ; sans la case,
@@ -208,8 +208,8 @@ valeur: Date = 2001-09-12
 resultat: fait
 message: Demande de versement d'acompte de 200,00 € sur la mesure 2001E26011 (DVA, M. EXPERT UN) le 12/09/2001, évènement EXDVA. 1 ligne refusée, en rouge.
 erreur: ligne 2626015 = « EXPERT UN » n'est pas un expert de la mesure 2001E26015 : Mme EXPERT DEUX, M. EXPERT TROIS.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626091 AND CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DVA' AND CPTME_ID_PRTCP = 2626041 => 1
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626015 AND CPTME_TYPE_OPERATION = 'DVA' => 0
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626091 AND CPTME_ID_MSINS = 2626011 AND CPTME_TYPE_OPERATION = 'DVA' AND CPTME_ID_PRTCP = 2626041 => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626015 AND CPTME_TYPE_OPERATION = 'DVA' => 0
 ---
 # 22. La demande d'acompte de 200 à EXPERT DEUX sur 2001E26015 : au-delà du solde (0), « Confirmez-vous ? » (frmDVA.frm :206-236). Jumeau : bloc 23.
 geste: Agir Demander le versement d'un acompte
@@ -229,7 +229,7 @@ valeur: Date = 2001-09-12
 valeur: Confirmer le dépassement = oui
 resultat: fait
 message: Demande de versement d'acompte de 200,00 € sur la mesure 2001E26015 (DVA, Mme EXPERT DEUX) le 12/09/2001, évènement EXDVA.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626092 AND CPTME_TYPE_OPERATION = 'DVA' AND CPTME_MONTANT_TTC = 200 AND CPTME_ID_PRTCP = 2626042 => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626092 AND CPTME_TYPE_OPERATION = 'DVA' AND CPTME_MONTANT_TTC = 200 AND CPTME_ID_PRTCP = 2626042 => 1
 ---
 # 24. Une consignation initiale de 1 000 reçue de GAMMA le 15/09/2001 (Approvisionner), pour donner un solde au compte : 2626093.
 geste: Agir Approvisionner
@@ -250,7 +250,7 @@ valeur: Payeur = GREFFE
 valeur: N° de titre = VA26
 resultat: fait
 message: Acompte versé de 250,00 € sur la mesure 2001E26015 (VA, M. EXPERT TROIS) le 20/09/2001, évènement EXVA.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626094 AND CPTME_TYPE_OPERATION = 'VA' AND CPTME_MONTANT_TTC = 250 AND CPTME_ID_PRTCP = 2626043 AND CPTME_ID_BANQU = 2626051 AND CPTME_NOM_TIREUR = 'GREFFE' AND CPTME_NUM_TITRE = 'VA26' AND CPTME_MODE_PAIEMENT = 'CH' AND CPTME_ID_CPTME_LIE IS NULL => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626094 AND CPTME_TYPE_OPERATION = 'VA' AND CPTME_MONTANT_TTC = 250 AND CPTME_ID_PRTCP = 2626043 AND CPTME_ID_BANQU = 2626051 AND CPTME_NOM_TIREUR = 'GREFFE' AND CPTME_NUM_TITRE = 'VA26' AND CPTME_MODE_PAIEMENT = 'CH' AND CPTME_ID_CPTME_LIE IS NULL => 1
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_CPTME = 2626094 AND EVNPR_CODE_EVE_PRO = 'EXVA' AND EVNPR_TEXTE = 'Le 20/09/2001, versement d''un acompte' => 1
 ---
 # 26. Payer les frais de l'expert sans montant, par virement : le montant proposé = taxations 600 - acomptes 250 - paiements 0 = 350, au plus le
@@ -261,7 +261,7 @@ valeur: Date = 2001-09-21
 valeur: Mode de paiement = VI - Virement
 resultat: fait
 message: Paiement des frais d'expert de 350,00 € sur la mesure 2001E26015 (PFE, M. EXPERT TROIS) le 21/09/2001.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626095 AND CPTME_TYPE_OPERATION = 'PFE' AND CPTME_MONTANT_TTC = 350 AND CPTME_MODE_PAIEMENT = 'VI' AND CPTME_ID_BANQU = 2626051 => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626095 AND CPTME_TYPE_OPERATION = 'PFE' AND CPTME_MONTANT_TTC = 350 AND CPTME_MODE_PAIEMENT = 'VI' AND CPTME_ID_BANQU = 2626051 => 1
 ---
 # 27. Encore 100 : acomptes 250 + paiements 350 + 100 dépassent les frais taxés 600 (le quatrième message de CmdValider_Click :325-340). Jumeau
 #     accepté : bloc 26 (à la borne).
@@ -280,7 +280,7 @@ valeur: Partie = GAMMA
 valeur: Date = 2001-09-25
 resultat: fait
 message: Déconsignation de 400,00 € sur la mesure 2001E26015 (DECONS, Mme GAMMA) le 25/09/2001, évènement EXDECONS.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626096 AND CPTME_TYPE_OPERATION = 'DECONS' AND CPTME_MONTANT_TTC = 400 AND CPTME_ID_PRT = 2626033 AND CPTME_ID_BANQU = 2626051 => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626096 AND CPTME_TYPE_OPERATION = 'DECONS' AND CPTME_MONTANT_TTC = 400 AND CPTME_ID_PRT = 2626033 AND CPTME_ID_BANQU = 2626051 => 1
 ---
 # 29. Encore 50 : au-delà du solde (0), « Confirmez-vous ? » (frmMIDeconsignation.frm CmdValider_Click :279-326). Jumeau accepté : bloc 28.
 geste: Agir Déconsigner
@@ -321,7 +321,7 @@ valeur: Banque d'expertise = CAT26
 valeur: Mode de paiement = VI - Virement
 resultat: fait
 message: Écriture au crédit de 10,00 € sur la mesure EXPERTISE (CREDIT) le 31/12/2001.
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626097 AND CPTME_ID_MSINS = 2626013 AND CPTME_TYPE_OPERATION = 'CREDIT' AND CPTME_MONTANT_TTC = 10 AND CPTME_ID_BANQU = 2626052 AND CPTME_LIBELLE = 'Intérêts 26' AND CPTME_MODE_PAIEMENT = 'VI' => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626097 AND CPTME_ID_MSINS = 2626013 AND CPTME_TYPE_OPERATION = 'CREDIT' AND CPTME_MONTANT_TTC = 10 AND CPTME_ID_BANQU = 2626052 AND CPTME_LIBELLE = 'Intérêts 26' AND CPTME_MODE_PAIEMENT = 'VI' => 1
 ---
 # 33. Verser un acompte de 100 sur 2001E26015 : au-delà du solde (0 après le bloc 28), « Confirmez-vous ? » (frmMIAcompteExpert.frm
 #     CmdValider_Click :304-367) ; sans la case, rien n'est écrit (le seul VA du compte reste celui du bloc 25). Jumeau accepté : bloc 25.
@@ -332,4 +332,4 @@ valeur: Date = 2001-09-26
 resultat: refuse
 message: Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
 erreur: Confirmer le dépassement = Le montant saisi est supérieur au solde du compte. Confirmez-vous ? Cochez « Confirmer le dépassement ».
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_MSINS = 2626015 AND CPTME_TYPE_OPERATION = 'VA' => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_MSINS = 2626015 AND CPTME_TYPE_OPERATION = 'VA' => 1

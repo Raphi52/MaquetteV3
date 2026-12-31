@@ -65,7 +65,7 @@ Clés étrangères posées sur les liens qui attendaient ces tables : `pcol.Appe
 | Tables | Lot |
 |---|---|
 | `DOSSIER_JUDICIAIRE`, `INSTANCE_JUGE`, `QUALIF_JURIDICTION`, `QUALIF_PROCEDURE`, `DEMAT_ORIGINE` | aucun : à attribuer |
-| `PREVENTION`, `CREANCE_PC`, `CREANCE_TRANSITOIRE`, `MESURE`, `TYPE_MESURE` | 22 |
+| `PREVENTION`, `CREANCE_PC`, `CREANCE_TRANSITOIRE`, `MESURE`, `TYPE_MESURE` | 22, fait le 31/12/2026 : [procedures.md](procedures.md) § 6 |
 
 La clé étrangère vers la décision se pose avec elle, au lot 31.
 

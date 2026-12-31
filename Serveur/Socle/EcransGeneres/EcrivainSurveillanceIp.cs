@@ -488,14 +488,12 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         // Le dossier judiciaire d'une OP RP sans PC (ValiderInstancesDemandes, :927-944).
         if (code.TypeInstance == "RP")
         {
-            if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.DOSSIER_JUDICIAIRE')", ct) is DBNull or null)
-                return (null, "La table DOSSIER_JUDICIAIRE est absente de la base du greffe : RIG v2 y crée le dossier judiciaire de l'opposition, rien n'est traité.");
             var (numeroDossier, refusDossier) = await CreationV2.NumeroAsync(geste, "JRDSJ", jour.Year, ct);
             if (numeroDossier is null) return (null, refusDossier);
             var nomDossier = premierDefendeur?["Denomination"] is string { Length: > 0 } nd ? nd : "Inconnu";
-            var idDossier = await geste.InsererAsync("v2.DOSSIER_JUDICIAIRE", "DSJUD_ID_DSJUD", new Dictionary<string, object?>
+            var idDossier = await geste.InsererAsync("pcol.DossierJudiciaire", "Id", new Dictionary<string, object?>
             {
-                ["DSJUD_NUM_DOSSIER"] = numeroDossier, ["DSJUD_NOM_DOSSIER"] = nomDossier,
+                ["Numero"] = numeroDossier, ["Nom"] = nomDossier,
             }, ct);
             if (colonnesIns.Contains("IdDossierJudiciaire"))
                 await geste.EcrireAsync("UPDATE pcol.Instance SET IdDossierJudiciaire = @d WHERE Id = @i", ct,

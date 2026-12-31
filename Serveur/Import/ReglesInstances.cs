@@ -35,7 +35,7 @@ public static class Instances
         HorsListe = new(
         [
             new("APPEL_AFFAIRE", "APPAF_TYPE_CLASSEMENT", "APPAF_TYPE_CLASSEMENT <> ''"), new("CODE_AFFAIRE", "R_CODEAFFAIR_TYPE_CLASSEMENT", "R_CODEAFFAIR_TYPE_CLASSEMENT <> ''"),
-            new("CODE_PLUMITIF", "R_CODEPLUMIT_TYPE_CLASSEMENT", "R_CODEPLUMIT_TYPE_CLASSEMENT <> ''"),
+            new("CODE_PLUMITIF", "R_CODEPLUMIT_TYPE_CLASSEMENT", "R_CODEPLUMIT_TYPE_CLASSEMENT <> ''"), .. Preventions.Classements,
         ]),
         Ecartees = EcartsDeListe.Ecarter("R_TYPECLASSE_",
             (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
@@ -80,7 +80,7 @@ public static class Instances
         ("R_TYPEDECISI_PARAMETRE_EDITION_CFEC", "ParametreEditionCoffre"), ("R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC", "NaturePieceTribunalDigital")
     ])
     {
-        EstListe = true, Liens = ["TypeEvenement", "AvantDireDroit", "Contradictoire"],
+        EstListe = true, Liens = ["TypeEvenement", "AvantDireDroit", "Contradictoire", "TypeMesure"],
         HorsListe = new(
         [
             new("CODE_AFFAIRE", "R_CODEAFFAIR_TYPE_DECISION", "R_CODEAFFAIR_TYPE_DECISION <> ''"), new("CODE_PLUMITIF", "R_CODEPLUMIT_TYPE_DECISION_CX", "R_CODEPLUMIT_TYPE_DECISION_CX <> ''"),
@@ -89,7 +89,7 @@ public static class Instances
         ]),
         Conversions = new()
         {
-            ["R_TYPEDECISI_CODE_EVE_PRO"] = Conversion.VideEnNull
+            ["R_TYPEDECISI_CODE_EVE_PRO"] = Conversion.VideEnNull, ["R_TYPEDECISI_TYPE_MESURE_LIE"] = Conversion.VideEnNull
         },
         Ecartees = EcartsDeListe.Ecarter("R_TYPEDECISI_",
             (EcartsDeListe.AncienCode, "SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
@@ -114,12 +114,13 @@ public static class Instances
         ("R_CODEAFFAIR_DEFENDEUR_OBLIGATOIRE", "EstDefendeurObligatoire"), ("R_CODEAFFAIR_INFOGREFFE", "CodesInfogreffe"), ("R_CODEAFFAIR_TEXTES_LEGAUX", "TexteLoi")
     ])
     {
-        EstListe = true, Liens = ["NatureAffaire", "NatureParticuliere", "TypeActeProcedure", "TypeClassement", "TypeDecision", "TypeEvenementRegistre"],
+        EstListe = true, Liens = ["NatureAffaire", "NatureParticuliere", "TypeActeProcedure", "TypeClassement", "TypeDecision", "TypeEvenementRegistre", "QualiteJuridiction", "QualiteProcedure"],
         HorsListe = new([new("INSTANCE", "INSTN_CODE_AFFAIRE", "INSTN_CODE_AFFAIRE <> ''")]),
         Conversions = new()
         {
             ["R_CODEAFFAIR_NATURE_AFF"] = Conversion.VideEnNull, ["R_CODEAFFAIR_NAT_AFF_PART"] = Conversion.VideEnNull, ["R_CODEAFFAIR_CODE_ACTE_PRO"] = Conversion.VideEnNull, ["R_CODEAFFAIR_TYPE_CLASSEMENT"] = Conversion.VideEnNull,
-            ["R_CODEAFFAIR_TYPE_DECISION"] = Conversion.VideEnNull, ["R_CODEAFFAIR_CODE_EVE_RCS"] = Conversion.VideEnNull
+            ["R_CODEAFFAIR_TYPE_DECISION"] = Conversion.VideEnNull, ["R_CODEAFFAIR_CODE_EVE_RCS"] = Conversion.VideEnNull,
+            ["R_CODEAFFAIR_QUALIF_JURIDICTION"] = Conversion.VideEnNull, ["R_CODEAFFAIR_QUALIF_PROCEDURE"] = Conversion.VideEnNull
         },
         Ecartees = EcartsDeListe.Ecarter("R_CODEAFFAIR_",
             (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
@@ -176,11 +177,17 @@ public static class Instances
         ("INSTN_DATE_EXPERIAN", "EnvoyeeExperianLe"), ("INSTN_DATE_MAJ_INFOG", "ModifieeLe")
     ])
     {
-        Liens = ["IdAffaire", "IdProcedure", "IdInstancePrincipale", "IdJuge", "TypeAffaire", "NatureAffaire", "NatureParticuliere", "TypeActeProcedure", "ModeDelivrance", "Calendrier"], Visees = new() { ["IdJuge"] = "JUGE" },
+        Liens = ["IdAffaire", "IdProcedure", "IdPrevention", "IdCreance", "IdCreanceTransitoire", "IdDossierJudiciaire", "IdInstancePrincipale", "IdJuge", "TypeAffaire", "NatureAffaire", "NatureParticuliere",
+            "QualiteJuridiction", "QualiteProcedure", "TypeActeProcedure", "ModeDelivrance", "Calendrier", "OrigineInstance"],
+        Visees = new() { ["IdJuge"] = "JUGE" },
+        // Quinze instances visent une creance recue que RIG v2 a effacee.
+        Jointure = "LEFT JOIN (SELECT rx.CRTRA_ID_CRTRA AS IdCreanceGardee FROM dbo.CREANCE_TRANSITOIRE AS rx) AS crr ON crr.IdCreanceGardee = INSTN_ID_CRTRA",
         Conversions = new()
         {
             // Douze jonctions et trois enrolements portent une heure, que personne ne lit.
             ["INSTN_DATE_JONCTION"] = Conversion.JourSeul, ["INSTN_DATE_ENROLEMENT"] = Conversion.JourSeul,
+            ["INSTN_ID_CRTRA"] = new("la creance recue, si elle existe encore", "crr.IdCreanceGardee") { Vides = "crr.IdCreanceGardee IS NULL" },
+            ["INSTN_QUALIF_JURIDICTION"] = Conversion.VideEnNull, ["INSTN_QUALIF_PROCEDURE"] = Conversion.VideEnNull, ["INSTN_DEMAT_ORIGINE"] = Conversion.VideEnNull,
             ["INSTN_CODE_ACTE_PROCE"] = Conversion.VideEnNull, ["INSTN_DELIVRANCE"] = Conversion.VideEnNull, ["INSTN_CALENDRIER"] = Conversion.VideEnNull,
         },
         Ecartees = EcartsDeListe.Ecarter("INSTN_",

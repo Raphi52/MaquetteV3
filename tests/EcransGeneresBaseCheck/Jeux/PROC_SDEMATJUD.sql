@@ -5,8 +5,6 @@
 -- PROC_FIBEN.sql cree v2.BODACC sur la cle BDCCR_ID_BDCCR : la colonne de RIG_DEV, BDCCR_ID_BDCRC, est ajoutee et les deux
 -- recoivent l'identifiant (comme PROC_SURVBOD.sql). Ces annonces n'ont ni cout ni controle qualite : FIBEN et la surveillance
 -- BODACC ne les voient pas. PROC_XXAFF.sql cree v2.VIDIGED_INDEX APRES ce jeu : ses colonnes sont posees ici aussi.
-IF OBJECT_ID(N'v2.PREVENTION') IS NULL
-    CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_NUM_PRV varchar(10) NULL, PREVE_NOM_AFFAIRE varchar(250) NULL);
 IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
     CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL);
 IF OBJECT_ID(N'v2.PUBLICITE') IS NULL
@@ -117,7 +115,7 @@ IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IMPRIMANTE') IS NULL ALTER TABLE v2.D
 IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LOT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LOT varchar(255) NULL;
 IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DESIGNATION_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL;
 
--- 1908007 (PC 1400103) et 1908008 (prevention 1400201), il y a 3 jours ; 1908009 sur une prevention absente de la base (1908999) :
+-- 1908007 (PC 1400103) et 1908008 (prevention 1400201), il y a 3 jours ; 1908009 sur aucune affaire (la V3 tient la cle vers la prevention) :
 -- RIG v2 n'y cree pas de demande (Prevention.GetPrevention rend null, OPE_RESULTAT_JAL.cs:156-161). Publicites : 1908110 parution
 -- (TIF) et facture (sans extension : « pdf », DemandeEdition.cs:2618-2620) recues le meme jour, sur la PC ; 1908113 une facture,
 -- sur la meme PC (une seule demande pour l'affaire, :152-153) ; 1908111 une parution, sur la prevention ; 1908112 une parution,
@@ -125,7 +123,7 @@ IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DESIGNATION_DESTINATAIRE') IS NULL AL
 EXEC sp_executesql N'
 INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_ID_PRCLL, EVNPR_ID_PREVE) VALUES
     (1908007, ''BANC9DMT'', DATEADD(day, -3, @aujourdhui), 1400103, NULL), (1908008, ''BANC9DMT'', DATEADD(day, -3, @aujourdhui), NULL, 1400201),
-    (1908009, ''BANC9DMT'', DATEADD(day, -3, @aujourdhui), NULL, 1908999);
+    (1908009, ''BANC9DMT'', DATEADD(day, -3, @aujourdhui), NULL, NULL);
 INSERT INTO v2.PUBLICITE (PBLCT_ID_PBLCT, PBLCT_ID_EVNPR, PBLCT_DATE_REALISATION, PBLCT_DATE_ENVOI_ELECTRONIQUE) VALUES
     (1908110, 1908007, DATEADD(day, -2, @aujourdhui), DATEADD(day, -3, @aujourdhui)), (1908111, 1908008, DATEADD(day, -2, @aujourdhui), NULL),
     (1908112, 1908009, NULL, NULL), (1908113, 1908007, NULL, NULL), (1908114, 1908007, NULL, NULL);

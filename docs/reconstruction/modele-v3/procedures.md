@@ -115,3 +115,29 @@ dans la V3 le 03/12 manquait d'abord (décision 16) : il a été reposé avant l
 | LecturesV2Check | 0 lecture des tables du lot ; plafond du domaine 567 → 398. Deux rouges de main : l'état d'endettement (`FluxEtatEndettement.cs`) lit six tables non inscrites |
 | TemoinsCheck | 2 214 réponses, une seule non inscrite : `GET /recherche/visibilite` (503 → 200), le moteur de recherche du poste était éteint à l'enregistrement |
 | EditionsCheck, sections des modèles et des éditions à la demande | 5 rouges sur 1 107, les mêmes sur main : `LOT2_ENVOI_FORMA_RCS`, `LOT2_CDCA_CERTIF_DEP`, `3801_DEPOT_INS` (deux), le compte des lignes « couvert » d'`editions.md`. Les autres sections sont vertes (passage entier de 2 660 contrôles) |
+
+## 6. Les préventions, les créances, les mesures et les chiffres (lot 22, 31/12/2026)
+
+Le domaine « procédures collectives et audiences » ne lit plus rien en `v2` : `LecturesV2Check` 101 → 0, plafond 0.
+
+| Tables | D'où | Migration |
+|---|---|---|
+| les listes de codes (`EtatCreance`, `TypeMesure`, `TypeOperationMesure`, `TypeEtapeCalendrier`…) | dix listes de RIG v2, forme unique | `PCOL-014` |
+| `pcol.Prevention`, le calendrier, les magistrats d'une instance, le dossier judiciaire, les occultations | `PREVENTION`, `ETAPE_CALENDRIER`, `INSTANCE_JUGE`, `DOSSIER_JUDICIAIRE`… | `PCOL-015` |
+| `pcol.Creance`, `pcol.CreanceRecue`, `pcol.ChiffresProcedure`, `pcol.AutreChiffre`, `pcol.ElementActif` | `CREANCE_PC` + `CREANCIER_PC`, `CREANCE_TRANSITOIRE`, `CHIFFRES_PC`, `AUTRE_CHIFFRE`, `ELEMENT_ACTIF` | `PCOL-016` |
+| `pcol.Mesure`, `pcol.OperationMesure`, `pcol.Expert`, `pcol.ParticipantMesure` | `MESURE`, `COMPTE_MESURE`, `EXPERT`, `PARTICIPANT` | `PCOL-017` |
+| `fac.Banque`, `fac.DemandeTresor`, `fac.LigneDemandeTresor` | `BANQUE_EXPERTISE`, `TPG_DEMANDE`, `TPG_ORDONNANCE` | `FAC-001` |
+| `edi.CourrierJudiciaire` | `COURRIER_JUDICIAIRE` | `EDI-220` |
+
+1. **Une créance et son créancier sont une seule ligne** : 155 107 créances, un créancier chacune, jamais partagé. Le créancier a sa propre identité, à la date de la
+   déclaration ; il ne rejoint une société connue que sur un SIREN valide et le même nom. Les 16 créanciers sans créance ne sont pas repris.
+2. **Une ligne du fichier d'un mandataire reste telle qu'il l'envoie** (`pcol.CreanceRecue`) : ses noms ne sont pas ceux d'une personne connue. 13 lignes visent une audience
+   supprimée : le lien est vide.
+3. **Les montants sont en `decimal(19,4)`**, et l'import compare leur somme, colonne par colonne.
+4. **La prévention est confidentielle ; ses droits n'ont pas changé.** `DroitsDesGestes.cs` et les politiques des routes ne sont pas modifiés. La lire demande un agent admis dans le
+   greffe ; la modifier demande `MPC`, `MODPR` ou `MPR`. `SocleDroitsGestesCheck` (CA07) le prouve : un compte étranger au greffe reçoit 403, sans nom ni numéro ; un agent
+   sans la fonction est refusé et rien n'est écrit ; l'agent admis lit la fiche et la liste.
+5. **Des colonnes vides de RIG_DEV et sans lecteur n'ont pas de place** (la catégorie TAE d'une prévention, les prix et les cessions d'un actif…). Un greffe où elles sont
+   remplies arrête l'import, qui nomme la colonne.
+6. **Une prévention n'a pas de seconde clôture** : la suite de sa fiche se lit sans elle.
+7. **`TPG_ECRITURE`, `TPG_EDITION` et `TPG_PAIEMENT` attendent la facturation (lot 7)** : ils visent ses tables, et aucun écran ne les lit. `TYPE_OPERATION_MESURE` est vide, non reprise.

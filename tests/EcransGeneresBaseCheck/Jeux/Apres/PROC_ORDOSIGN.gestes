@@ -65,7 +65,7 @@ resultat: fait
 contient: {J-5}
 controle: SELECT STRING_AGG(CONVERT(varchar(10), DATEDIFF(day, DCJDC_DATE, GETDATE())) + ' ' + CASE WHEN LEFT(DCJDC_NUM_REPERTOIRE, 5) = RIGHT(CONVERT(varchar(4), YEAR(DCJDC_DATE)), 2) + RIGHT('00' + CONVERT(varchar(3), DATEPART(dayofyear, DCJDC_DATE)), 3) THEN 'minute de sa date' ELSE ISNULL('minute ' + DCJDC_NUM_REPERTOIRE, 'sans minute') END, ' ; ') WITHIN GROUP (ORDER BY DCJDC_ID_DCJDC) FROM jeu.DecisionV2 WHERE DCJDC_ID_DCJDC IN (2000171, 2000173) => 5 minute de sa date ; 0 sans minute
 controle: SELECT STRING_AGG(EVNPR_CODE_EVE_PRO + ' ' + CONVERT(varchar(10), DATEDIFF(day, EVNPR_DATE, GETDATE())), ' ; ') WITHIN GROUP (ORDER BY EVNPR_CODE_EVE_PRO) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 2000171 => OSEVE20 0
-controle: SELECT CONVERT(varchar(10), DATEDIFF(day, MSINS_DATE_OUVERTURE, GETDATE())) FROM v2.MESURE WHERE MSINS_ID_DCJDC = 2000171 => 5
+controle: SELECT CONVERT(varchar(10), DATEDIFF(day, MSINS_DATE_OUVERTURE, GETDATE())) FROM jeu.MesureV2 WHERE MSINS_ID_DCJDC = 2000171 => 5
 ---
 # L'exemplaire du greffe d'une ordonnance numerisee qui induit un depot RCS (OPE_LISTE_ORDONNANCES.cs:2896-2901) : « Document interne », de type
 # INTERNE (RIG_DEV, 06/2025 a 03/2026 : les 182). Le depot induit arrive a la date de la decision (la date prevue, il y a 3 jours).

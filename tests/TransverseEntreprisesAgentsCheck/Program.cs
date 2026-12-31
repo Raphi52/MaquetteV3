@@ -129,13 +129,12 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql(b.Connexion, """
     SET IDENTITY_INSERT rcs.Surete OFF;
 
     -- Ce qui cite les entreprises, reste dans sa copie telle quelle (v2.*), aux types de RIG_DEV.
-    CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_ID_DSRCS int NULL, PREVE_ID_RPRTR int NULL);
     CREATE TABLE v2.EDI_IS_DEBITEUR (ISDEB_ID_ISDEB int NOT NULL PRIMARY KEY, ISDEB_ID_RPRTR int NULL);
     CREATE TABLE v2.EDI_IM_DEBITEUR (IMDEB_ID_IMDEB int NOT NULL PRIMARY KEY, IMDEB_ID_RPRTR int NULL);
     -- ALPHA BANC (2) : rapprochee de ALPHA BANC SAS (1). La PC 22 et la prevention 32 la citent sans citer de dossier ; la PC 26 cite
     -- un de ses dossiers mais une autre entreprise. ZETA (7) : dissociee de son dossier 8. THETA (9) : corrigee.
     INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_ID_RPRTR) VALUES (21, 2, 2), (22, NULL, 2), (23, 8, 7), (24, 7, 7), (25, 8, 1), (26, 12, 3);
-    INSERT INTO v2.PREVENTION VALUES (31, 2, 2), (32, NULL, 2), (33, 1, 1);
+    INSERT INTO jeu.PreventionV2 (PREVE_ID_PREVE, PREVE_ID_DSRCS, PREVE_ID_RPRTR) VALUES (31, 2, 2), (32, NULL, 2), (33, 1, 1);
     INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN) VALUES (40);
     INSERT INTO jeu.PartieNommeeV2 (PRT_ID_PRT, PRT_ID_INSTN, PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_ID_RPRTR) VALUES (41, 40, 'D', 1, 2), (42, 40, 'D', 2, 1), (43, 40, 'F', 1, 7);
     INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, Qualite, Ordre) VALUES (51, 2, 61, 'Debiteur', 1), (52, 7, 62, 'Debiteur', 1), (53, 9, 63, 'Debiteur', 1), (54, 9, 64, 'Debiteur', 1);
@@ -275,7 +274,7 @@ Task<string> Nom(int identite) => V3($"SELECT CONCAT(IdPersonne, '|', Denominati
            && cAncienne == HttpStatusCode.OK && parAncien?.Id == 1,
            $"TRA-015 CA03 : relue, ALPHA BANC SAS a les TROIS dossiers ; ALPHA BANC n'existe plus, son nom est un ancien nom de la gardee et son numero y mene ({string.Join(",", relue?.Dossiers.Select(d => d.NumeroGestion) ?? [])})");
     Exiger(await V3("SELECT STRING_AGG(CONCAT(PRCLL_ID_PRCLL, ':', PRCLL_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PRCLL_ID_PRCLL) FROM jeu.ProcedureCollectiveV2") == "21:1,22:1,23:7,24:7,25:1,26:1"
-           && await V3("SELECT STRING_AGG(CONCAT(PREVE_ID_PREVE, ':', PREVE_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PREVE_ID_PREVE) FROM v2.PREVENTION") == "31:1,32:1,33:1",
+           && await V3("SELECT STRING_AGG(CONCAT(PREVE_ID_PREVE, ':', PREVE_ID_RPRTR), ',') WITHIN GROUP (ORDER BY PREVE_ID_PREVE) FROM jeu.PreventionV2") == "31:1,32:1,33:1",
            "TRA-015 CA03 : ses procedures collectives et preventions (par son dossier ou par elle) passent sur ALPHA BANC SAS ; les autres ne bougent pas");
     Exiger(await V3("SELECT CONCAT((SELECT PRT_ID_RPRTR FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 41), '/', (SELECT PRT_ID_RPRTR FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 43), '/', " +
                     "(SELECT i.IdPersonne FROM rcs.PartieSurete AS d JOIN rcs.Identite AS i ON i.Id = d.IdIdentite WHERE d.Id = 51), '/', (SELECT ISDEB_ID_RPRTR FROM v2.EDI_IS_DEBITEUR WHERE ISDEB_ID_ISDEB = 71), '/', " +

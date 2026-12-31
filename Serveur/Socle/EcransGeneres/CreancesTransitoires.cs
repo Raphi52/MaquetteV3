@@ -1,10 +1,11 @@
+using RigV3.Serveur.Import;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// Les CREANCES TRANSITOIRES (v2.CREANCE_TRANSITOIRE) de « Intégrer des créances » (PROC_INTEGCREANCE, une File : celles qui
+/// Les CREANCES TRANSITOIRES (pcol.CreanceRecue) de « Intégrer des créances » (PROC_INTEGCREANCE, une File : celles qui
 /// attendent leur integration), lot 12 du plan « RIG v3 100 % fonctionnel » (27/11/2026). Les gestes : EcrivainIntegrationCreances.cs ;
 /// l'integration : CreancesPcV2.cs. Sortie le 03/12/2026 (conv-2336) de LecteurCreancesTransitoires.cs, supprime avec l'ecran
 /// « Ajouter une créance » retire de la V3.
@@ -22,14 +23,14 @@ internal static class CreancesTransitoires
     internal const string Admission = "Admission", Contestation = "Contestation", DefautReponse = "Défaut de réponse";
 
     internal static string Requete(bool enAttenteSeulement) => $"""
-        SELECT TOP (@plafond) t.CRTRA_ID_CRTRA, t.CRTRA_NUM_PC, t.CRTRA_NOM_CR, t.CRTRA_DATE_CREATION, t.CRTRA_DATE_INSERTION_RIG,
-               t.CRTRA_NATURE_ERREUR, t.CRTRA_CREANCE_IS_CONTESTE, t.CRTRA_DEFAUT_REPONSE, t.CRTRA_NATURE_CREANCE_ADM, t.CRTRA_OBSERVATIONS,
-               t.CRTRA_DATE_ACTE, t.CRTRA_NOM_FICHIER,
-               {string.Join(", ", CreancesPcV2.Montants.Select(m => "t.CRTRA_" + m.Suffixe))},
+        SELECT TOP (@plafond) t.Id AS CRTRA_ID_CRTRA, t.NumeroProcedure AS CRTRA_NUM_PC, t.NomCreancier AS CRTRA_NOM_CR, t.RecueLe AS CRTRA_DATE_CREATION, t.IntegreeLe AS CRTRA_DATE_INSERTION_RIG,
+               t.NatureErreur AS CRTRA_NATURE_ERREUR, t.EstContestee AS CRTRA_CREANCE_IS_CONTESTE, t.ADefautReponse AS CRTRA_DEFAUT_REPONSE, t.NatureAdmise AS CRTRA_NATURE_CREANCE_ADM, t.Observations AS CRTRA_OBSERVATIONS,
+               t.DateActe AS CRTRA_DATE_ACTE, t.NomFichier AS CRTRA_NOM_FICHIER,
+               {string.Join(", ", CreancesPcV2.Montants.Select(m => Preventions.Lue("t", "CRTRA_" + m.Suffixe)))},
                COUNT(*) OVER () AS Total
-        FROM v2.CREANCE_TRANSITOIRE AS t
-        WHERE {(enAttenteSeulement ? "t.CRTRA_DATE_INSERTION_RIG IS NULL" : "1 = 1")}
-        ORDER BY t.CRTRA_DATE_CREATION DESC, t.CRTRA_ID_CRTRA DESC
+        FROM pcol.CreanceRecue AS t
+        WHERE {(enAttenteSeulement ? "t.IntegreeLe IS NULL" : "1 = 1")}
+        ORDER BY t.RecueLe DESC, t.Id DESC
         """;
 
     internal static string Groupe(SqlDataReader r)

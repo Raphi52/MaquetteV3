@@ -14,7 +14,7 @@ public static class Organes
     ])
     {
         EstListe = true,
-        HorsListe = new([new("ETRE_JUGE_COMM", "ETJCM_FONCTION_PC", "ETJCM_FONCTION_PC <> ''"), new("GERER_PC", "GRRPC_FONCTION_PC", "GRRPC_FONCTION_PC <> ''"), new("INTERVENANT_PC", "INTRP_FONCTION_PC", "INTRP_FONCTION_PC <> ''")]),
+        HorsListe = new([new("ETRE_JUGE_COMM", "ETJCM_FONCTION_PC", "ETJCM_FONCTION_PC <> ''"), new("GERER_PC", "GRRPC_FONCTION_PC", "GRRPC_FONCTION_PC <> ''"), new("INTERVENANT_PC", "INTRP_FONCTION_PC", "INTRP_FONCTION_PC <> ''"), new("AUTRE_CHIFFRE", "ACHFF_FONCTION_PC", "ACHFF_FONCTION_PC <> ''")]),
         Ecartees = EcartsDeListe.Ecarter("R_FONCTIONPC_",
             (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
             (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO ETAT"),
@@ -77,7 +77,7 @@ public static class Organes
         ("ETBPC_NUM_GESTION_HORS_RESSORT", "NumeroGestion"),
     ])
     {
-        Liens = ["IdProcedure", "IdDebiteurEtendu", "IdAdresse", "TypeAdresse", "OrigineFonds", "ModeExploitation", "CodeNaf", "CodeGreffe"],
+        Liens = ["IdProcedure", "IdPrevention", "IdDebiteurEtendu", "IdAdresse", "TypeAdresse", "OrigineFonds", "ModeExploitation", "CodeNaf", "CodeGreffe"],
         Visees = new() { ["IdAdresse"] = "ADRESSE_BASE" },
         Numeros = ["Nic"],
         Conversions = new()
@@ -286,11 +286,11 @@ public sealed class ReglesOrganes : IReglesImport
         ("IdIdentite", "MANDATAIRE_PC"), ("IdAdresse", "ADRESSE_BASE"), ("QualificationProfession", null));
 
     private static TableImport JugesNommes => ReglesPersonnes.Regle("pcol.OrganeProcedure", "ETRE_JUGE_COMM", new OrigineV2("ETRE_JUGE_COMM", "ETJCM_ID_ETJCM",
-        [new("ETJCM_ID_ETJCM", "Id"), .. Propres(Organes.JugeNomme)]), ("IdProcedure", null), ("IdMagistrat", "JUGE"), ("FonctionOrgane", null));
+        [new("ETJCM_ID_ETJCM", "Id"), .. Propres(Organes.JugeNomme)]), ("IdProcedure", null), ("IdPrevention", null), ("IdMagistrat", "JUGE"), ("FonctionOrgane", null));
 
     /// <summary>50 571 numeros sur 51 125 sont aussi ceux d'un juge nomme : un mandataire nomme en recoit un neuf. Aucune autre table de RIG v2 ne visait l'ancien.</summary>
     private static TableImport MandatairesNommes => ReglesPersonnes.Regle("pcol.OrganeProcedure", "GERER_PC", new OrigineV2("GERER_PC", "GRRPC_ID_GRRPC",
-        [.. Propres(Organes.MandataireDesigne, "TypeMission")]), ("IdProcedure", null), ("IdMandataireJudiciaire", null), ("FonctionOrgane", null), ("TypeMission", null));
+        [.. Propres(Organes.MandataireDesigne, "TypeMission")]), ("IdProcedure", null), ("IdPrevention", null), ("IdMandataireJudiciaire", null), ("FonctionOrgane", null), ("TypeMission", null));
 
     private static ColonneReprise Qualite(string qualite) => new("", "Qualite", Conversion.Constante(qualite));
 
@@ -303,7 +303,7 @@ public sealed class ReglesOrganes : IReglesImport
             ColonnesEcartees = EcartsDeListe.Ecarter("DRGPC_", (Adresse, DAvant + " LIEU_RATTACHE_1"), (Saisie, "ETAT_INFO"), (Vides, "DATE_EXPIRATION COMMENTAIRES CODE_SITUATION"),
                 ("l'adresse de la fiche d'ou le dirigeant a ete recopie (1 080 sur 7 145 different de la sienne) : la V3 l'ecrivait et ne l'a jamais lue, la sienne est IdAdresse", "ID_ADRESSE_BASE")),
         },
-        ("IdProcedure", null), ("IdDebiteurEtendu", null), ("IdIdentite", "DIRIGEANT_PC"), ("IdAdresse", "ADRESSE_BASE"), ("FonctionDirigeant", null), ("CodeGreffe", null));
+        ("IdProcedure", null), ("IdPrevention", null), ("IdDebiteurEtendu", null), ("IdIdentite", "DIRIGEANT_PC"), ("IdAdresse", "ADRESSE_BASE"), ("FonctionDirigeant", null), ("CodeGreffe", null));
 
     /// <summary>Leurs numeros sont aussi ceux de dirigeants : l'entourage et les intervenants en recoivent un neuf. Aucune autre table de RIG v2 ne visait l'ancien.</summary>
     private static TableImport Entourage => ReglesPersonnes.Regle("pcol.ActeurProcedure", "ENTOURAGE_PC", new OrigineV2("ENTOURAGE_PC", "ERGPC_ID_ERGPC",
@@ -312,7 +312,7 @@ public sealed class ReglesOrganes : IReglesImport
             ColonnesEcartees = EcartsDeListe.Ecarter("ERGPC_", (Adresse, DAvant + " LIEU_RATTACHE_1_X ID_ADRESSE_BASE_X"), (Saisie, "ETAT_INFO"),
                 (Vides, "SIGLE CODE_GREFFE NUM_GESTION TEXTE_ENTOURAGE SUPPRIM_DATE_FIN DATE_ENTOURAGE SENS_DATE_ENTOURAGE")),
         },
-        ("IdProcedure", null), ("IdIdentite", "ENTOURAGE_PC"), ("IdAdresse", "ADRESSE_BASE"), ("RoleEntourage", null));
+        ("IdProcedure", null), ("IdPrevention", null), ("IdIdentite", "ENTOURAGE_PC"), ("IdAdresse", "ADRESSE_BASE"), ("RoleEntourage", null));
 
     private static TableImport Intervenants => ReglesPersonnes.Regle("pcol.ActeurProcedure", "INTERVENANT_PC", new OrigineV2("INTERVENANT_PC", "INTRP_ID_INTRP",
         [Qualite("Intervenant"), SonNom("INTRP_ID_INTRP"), .. Propres(Organes.Intervenant, "FonctionOrgane", "QualificationProfession")])

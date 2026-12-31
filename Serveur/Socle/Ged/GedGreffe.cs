@@ -61,8 +61,8 @@ internal static class GedGreffe
     [
         new(EntitesGed.Instance, "pcol.Instance", "Id", "NumeroRole"),
         new(EntitesGed.ProcedureCollective, "pcol.ProcedureCollective", "Id", "NumeroProcedure"),
-        new(EntitesGed.Prevention, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV"),
-        new(EntitesGed.Mesure, "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE"),
+        new(EntitesGed.Prevention, "pcol.Prevention", "Id", "NumeroPrevention"),
+        new(EntitesGed.Mesure, "pcol.Mesure", "Id", "NumeroMesure"),
         new(EntitesGed.DossierRcs, "rcs.Dossier", "Id", "NumeroGestion"),
     ];
 

@@ -225,6 +225,9 @@ internal static class PersonnesRcs
         ["rcs.PartieHabituelle"] = new("rcs.Repertoire", "Id", "IdIdentite"),
         ["pcol.PartieNommee"] = new("pcol.Partie", "Id", "IdIdentite"),
         ["pcol.AvocatNomme"] = new("pcol.Mandataire", "Id", "IdIdentite"),
+        ["pcol.CreanceNommee"] = new("pcol.Creance", "Id", "IdIdentite"),
+        ["pcol.ExpertNomme"] = new("pcol.Expert", "Id", "IdIdentite"),
+        ["pcol.ParticipantNomme"] = new("pcol.ParticipantMesure", "Id", "IdIdentite"),
     };
 
     /// <summary>

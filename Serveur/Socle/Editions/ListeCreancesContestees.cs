@@ -29,9 +29,9 @@ public static class ListeCreancesContestees
         foreach (var id in instances)
         {
             await using var cmd = new SqlCommand("""
-                SELECT i.NumeroRole AS INSTN_NUM_ROLE, t.CRTRA_TOTAL_DECLARE, t.CRTRA_REJETE, t.CRTRA_OBSERVATIONS, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION, c.LibelleAbrege AS Civilite,
+                SELECT i.NumeroRole AS INSTN_NUM_ROLE, t.TotalDeclare AS CRTRA_TOTAL_DECLARE, t.MontantRejete AS CRTRA_REJETE, t.Observations AS CRTRA_OBSERVATIONS, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION, c.LibelleAbrege AS Civilite,
                        a.*, tv.Libelle AS LibelleVoie, py.Libelle AS LibellePays
-                FROM pcol.Instance AS i LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
+                FROM pcol.Instance AS i LEFT JOIN pcol.CreanceRecue AS t ON t.Id = i.IdCreanceTransitoire
                 OUTER APPLY (SELECT TOP (1) x.Civilite, x.Denomination, x.IdAdresse FROM pcol.PartieNommee AS x WHERE x.IdInstance = i.Id AND x.QualitePartie = 'D' ORDER BY x.Ordre, x.Id) AS p
                 LEFT JOIN ref.Civilite AS c ON c.Code = p.Civilite
                 LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresse LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = a.Pays

@@ -42,6 +42,9 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["AVANT_DIRE_DROIT"] = "pcol.AvantDireDroit", ["CODE_CHEF"] = "pcol.TypeChef", ["CODE_REPONSE"] = "pcol.TypeReponse", ["CONTRADICTOIRE"] = "pcol.Contradictoire", ["DELIVRANCE"] = "pcol.ModeDelivrance",
         ["EXECUTION_PROVISOIRE"] = "pcol.ExecutionProvisoire", ["NAT_AFF_PART"] = "pcol.NatureParticuliere", ["QUALIF_PARTIE"] = "pcol.QualitePartie", ["SENS_GENERAL"] = "pcol.SensDecision",
         ["TYPE_RECOURS"] = "pcol.TypeRecours",
+        ["ETAT_CREANCE"] = "pcol.EtatCreance", ["TYPE_MESURE"] = "pcol.TypeMesure", ["TYPE_OPERATION"] = "pcol.TypeOperationMesure", ["TYPE_PARTICIPANT"] = "pcol.TypeParticipant", ["TYPE_PRV"] = "pcol.TypePrevention",
+        ["CODE_CHIFFRE"] = "pcol.TypeChiffre", ["CODE_ETAPE_CALENDRIER"] = "pcol.TypeEtapeCalendrier", ["MODE_PRESENTATION"] = "pcol.ModePresentation", ["QUALIF_JURIDICTION"] = "pcol.QualiteJuridiction",
+        ["QUALIF_PROCEDURE"] = "pcol.QualiteProcedure", ["DEMAT_ORIGINE"] = "pcol.OrigineInstance",
         ["INTERVENANT"] = "rcs.IntervenantRelance",
     };
 
@@ -76,7 +79,10 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["MODALITE_INSOLVABILITE"] = Fermee(("1", "Non concerné"), ("2", "Principale"), ("3", "Secondaire"), ("4", "Territoriale")),
         // Une decision (PCOL-010).
         ["RESSORT"] = Fermee(("0", "inapplicable ou inconnu"), ("1", "en premier ressort"), ("2", "en dernier ressort")),
+        ["ETAT_REDACTION"] = Fermee(("0", "à créer"), ("1", "brouillon"), ("2", "projet en révision"), ("3", "projet révisé à rendre"), ("4", "jugement rendu avant signature"), ("5", "jugement rendu et signé")),
         ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
+        // L'envoi d'une notification du greffe (Docaposte).
+        ["ETAT_TRAITMENT"] = Fermee(("2", "A envoyer"), ("3", "Envoyé"), ("4", "Réceptionné"), ("5", "Refusé Greffe"), ("6", "Validé Greffe"), ("8", "Erreur envoi"), ("9", "Rejet Docapost"), ("10", "Clôturé")),
     };
 
     public const string QuartierMaritime = "QUARTIER_MARITIME";

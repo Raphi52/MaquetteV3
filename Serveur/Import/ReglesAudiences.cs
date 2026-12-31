@@ -61,7 +61,7 @@ public static class Audiences
         ])
         {
             EstListe = true,
-            HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_CHAMBRE")]),
+            HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_CHAMBRE"), new("LISTE_CODE_ETAPE_CALENDRIER", "LCETPCAL_CHAMBRE", "LCETPCAL_CHAMBRE <> ''")]),
             Ecartees = EcartsDeListe.Ecarter("R_CHAMBRE_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
                 (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN"),
@@ -84,7 +84,7 @@ public static class Audiences
         ])
         {
             EstListe = true,
-            HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_SECTION")]),
+            HorsListe = new([new("AUDIENCE_CABINET", "AUDNC_SECTION"), new("LISTE_CODE_ETAPE_CALENDRIER", "LCETPCAL_SECTION", "LCETPCAL_SECTION <> ''")]),
             Ecartees = EcartsDeListe.Ecarter("R_SECTION_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
                 (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN"),
@@ -142,7 +142,7 @@ public static class Audiences
             ("APPAF_CODE_PLUMITIF", "CodePlumitif"), ("APPAF_NOTE_AUDIENCE", "NoteAudience"), ("APPAF_ID_MSINS", "IdMesure")
         ])
         {
-            Liens = ["IdAudience", "IdInstance", "IdComposition", "TypeClassement", "CodePlumitif"],
+            Liens = ["IdAudience", "IdInstance", "IdComposition", "TypeClassement", "CodePlumitif", "IdMesure"],
             Ecartees = EcartsDeListe.Ecarter("APPAF_",
                 ("texte libre du plumitif : 4 appels sur 436 081 dans RIG_DEV, aucun ecran ne le lit", "TEXTE_PLUMITIF")),
         },

@@ -27,7 +27,7 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''ARRD'') INSERT INTO num
 
 -- Les evenements deja la sur CHM DELTA, a des numeros d'ordre que la renumerotation de RIG v2 corrige (a venir d'abord, puis
 -- par date : ProcedureCollective.cs:567-575) ; les saisies de depot (une validee sur CHM DELTA, une en attente sur une
--- prevention qu'aucun jeu ne pose, une interrompue sans dossier, une supprimee ecartee).
+-- prevention, celle de PROC_ORDOSIGN.sql, une interrompue sans dossier, une supprimee ecartee).
 EXEC sp_executesql N'
 INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_NUM_ORDRE, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU,
     EVNPR_DELAI_EXPIRE, EVNPR_DATE_MAXI) VALUES
@@ -39,7 +39,7 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, Nom,
     (1510323, ''D1515100323'', ''I'', ''DEPPC'', 0, NULL, NULL),
     (1510324, ''D1515100324'', ''X'', ''DEPPC'', 0, ''CHM DELTA'', ''1990P14104'');
 INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES
-    (1510331, 1510321, ''Procedure'', ''1400104''), (1510332, 1510322, ''Prevention'', ''1510399''), (1510334, 1510324, ''Procedure'', ''1400104'');';
+    (1510331, 1510321, ''Procedure'', ''1400104''), (1510332, 1510322, ''Prevention'', ''2000160''), (1510334, 1510324, ''Procedure'', ''1400104'');';
 
 -- ============================================================ LOT 8 du plan-0b5d53ce (03/12/2026) : LA FACTURE, LE CERTIFICAT, L'EVENEMENT A VENIR
 -- (DepotsPcV2.cs, EcritureFactures.TiersPayeurPcAsync). Colonnes aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lues le

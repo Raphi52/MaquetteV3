@@ -56,17 +56,17 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
     internal static readonly string[] Groupes = ["Émises (RCS)", "Émises (judiciaire)", "Reçues"];
 
     // Bloc : 0 emises RCS, 1 emises judiciaires, 2 recues (l'ordre d'affichage, et le groupe de la ligne).
-    private const string Requete = """
+    private static readonly string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (SELECT 0 AS Bloc, n.NTFXML_ID_NTFXML AS Identifiant, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif,
                      CAST(NULL AS varchar(10)) AS NumPc, e.Denomination AS Designation, s.NumeroGestion AS NumGestion,
                      n.NTFXML_CODE_GREFFE AS CodeGreffe, n.NTFXML_DATE_GENERATION AS DateFiltre, n.NTFXML_DATE_ENVOI AS DateEnvoi,
                      n.NTFXML_DATE_RECEPTION AS DateReception, n.NTFXML_ETAT_TRAITMENT AS CodeEtat,
-                     t.R_ETATTRAITM_LIBELLE_ECRAN AS LibelleEtat, LEFT(n.NTFXML_LIBELLE_REJET, 160) AS Rejet
+                     t.Libelle AS LibelleEtat, LEFT(n.NTFXML_LIBELLE_REJET, 160) AS Rejet
               FROM v2.NOTIFICATION_RCS_XML AS n
               JOIN rcs.Action AS a ON a.Id = n.NTFXML_ID_ACTRC
               JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
-              JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = n.NTFXML_ETAT_TRAITMENT
+              JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = n.NTFXML_ETAT_TRAITMENT
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
               WHERE /*etat-rcs*/
                 AND n.NTFXML_DATE_GENERATION >= @debut AND n.NTFXML_DATE_GENERATION < @finExclue /*rcs*/
@@ -75,12 +75,12 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
                      COALESCE(NULLIF(e.Denomination, ''), NULLIF(LTRIM(RTRIM(ni.Denomination)), ''),
                               LTRIM(RTRIM(ISNULL(ni.NomUsage, '') + ' ' + ISNULL(ni.Prenoms, '')))),
                      COALESCE(s.NumeroGestion, ni.Numero), j.NTFJUDXML_CODE_GREFFE, j.NTFJUDXML_DATE_GENERATION,
-                     j.NTFJUDXML_DATE_ENVOI, j.NTFJUDXML_DATE_RECEPTION, j.NTFJUDXML_ETAT_TRAITMENT, t.R_ETATTRAITM_LIBELLE_ECRAN,
+                     j.NTFJUDXML_DATE_ENVOI, j.NTFJUDXML_DATE_RECEPTION, j.NTFJUDXML_ETAT_TRAITMENT, t.Libelle,
                      LEFT(j.NTFJUDXML_ERREUR, 160)
               FROM v2.NOTIFICATION_JUD_XML AS j
               LEFT JOIN rcs.Dossier AS s ON s.Id = j.NTFJUDXML_ID_DSRCS
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-              LEFT JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = j.NTFJUDXML_ETAT_TRAITMENT
+              LEFT JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = j.NTFJUDXML_ETAT_TRAITMENT
               LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = j.NTFJUDXML_ID_PRCLL
               LEFT JOIN rcs.NonInscrit AS ni ON ni.Id = j.NTFJUDXML_ID_NINSC
               WHERE /*etat-jud*/
@@ -138,8 +138,8 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         string etatRcs = EtatsRcs, etatJud = EtatsJud, etatRecue = EtatsRecues;
         if (recherche.Critere(CritereEtat) is { } etat)
         {
-            etatRcs = "t.R_ETATTRAITM_LIBELLE_ECRAN LIKE @etat";
-            etatJud = "t.R_ETATTRAITM_LIBELLE_ECRAN LIKE @etat";
+            etatRcs = "t.Libelle LIKE @etat";
+            etatJud = "t.Libelle LIKE @etat";
             etatRecue = "t.R_ETATDEMATN_LIBELLE_ECRAN LIKE @etat";
             parametres.Add(new SqlParameter("@etat", FormeLigne.Contient(etat)));
         }
@@ -171,30 +171,30 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
                           ChampReception = "Date de réception", ChampDossier = "Dossier", ChampEtat = "État", ChampMotif = "Motif de rejet";
 
     // La fiche d'une notification : son bloc (E emise RCS, J emise judiciaire, R recue) et son numero.
-    private const string FicheRcs = """
+    private static readonly string FicheRcs = $"""
         SELECT n.NTFXML_ID_NTFXML AS Identifiant, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif, n.NTFXML_CODE_GREFFE AS CodeGreffe,
                n.NTFXML_DATE_ENVOI AS DateEnvoi, n.NTFXML_DATE_RECEPTION AS DateReception, s.NumeroGestion AS Dossier,
-               e.Denomination AS Designation, COALESCE(t.R_ETATTRAITM_LIBELLE_ECRAN, n.NTFXML_ETAT_TRAITMENT) AS Etat,
+               e.Denomination AS Designation, COALESCE(t.Libelle, n.NTFXML_ETAT_TRAITMENT) AS Etat,
                n.NTFXML_LIBELLE_REJET AS Motif
         FROM v2.NOTIFICATION_RCS_XML AS n
         LEFT JOIN rcs.Action AS a ON a.Id = n.NTFXML_ID_ACTRC
         LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = n.NTFXML_ETAT_TRAITMENT
+        LEFT JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = n.NTFXML_ETAT_TRAITMENT
         WHERE n.NTFXML_ID_NTFXML = @id
         """;
 
-    private const string FicheJud = """
+    private static readonly string FicheJud = $"""
         SELECT j.NTFJUDXML_ID_NTFJUDXML AS Identifiant, j.NTFJUDXML_TYPE_NOTIFICATION AS TypeNotif, j.NTFJUDXML_CODE_GREFFE AS CodeGreffe,
                j.NTFJUDXML_DATE_ENVOI AS DateEnvoi, j.NTFJUDXML_DATE_RECEPTION AS DateReception,
                COALESCE(s.NumeroGestion, ni.Numero) AS Dossier,
                COALESCE(NULLIF(e.Denomination, ''), NULLIF(LTRIM(RTRIM(ni.Denomination)), '')) AS Designation,
-               COALESCE(t.R_ETATTRAITM_LIBELLE_ECRAN, j.NTFJUDXML_ETAT_TRAITMENT) AS Etat, j.NTFJUDXML_ERREUR AS Motif
+               COALESCE(t.Libelle, j.NTFJUDXML_ETAT_TRAITMENT) AS Etat, j.NTFJUDXML_ERREUR AS Motif
         FROM v2.NOTIFICATION_JUD_XML AS j
         LEFT JOIN rcs.Dossier AS s ON s.Id = j.NTFJUDXML_ID_DSRCS
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN rcs.NonInscrit AS ni ON ni.Id = j.NTFJUDXML_ID_NINSC
-        LEFT JOIN v2.ETAT_TRAITMENT AS t ON t.R_ETATTRAITM_VALEUR = j.NTFJUDXML_ETAT_TRAITMENT
+        LEFT JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = j.NTFJUDXML_ETAT_TRAITMENT
         WHERE j.NTFJUDXML_ID_NTFJUDXML = @id
         """;
 

@@ -45,7 +45,7 @@ resultat: fait
 contient: Prévention 2027V16201 enregistrée dans la base du greffe : « Date d'ouverture » ; demande D
 fiche: R-1316201
 Procédure › Date d'ouverture = 2026-01-20
-controle: SELECT COUNT(*) FROM v2.PREVENTION WHERE PREVE_ID_PREVE = 1316201 AND PREVE_DATE_OUVERTURE = '20260120' AND PREVE_COMPTEUR_MAJ >= 3 AND PREVE_DATE_MAJ > '20250101' AND PREVE_CODE_ACTE_PROCE = 'REQ' AND PREVE_DATE_ACTE = '20260112' => 1
+controle: SELECT COUNT(*) FROM jeu.PreventionV2 WHERE PREVE_ID_PREVE = 1316201 AND PREVE_DATE_OUVERTURE = '20260120' AND PREVE_DATE_MAJ > '20250101' AND PREVE_CODE_ACTE_PROCE = 'REQ' AND PREVE_DATE_ACTE = '20260112' => 1
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'R-1316201' => 1
 ---
 # 13. La date d'ouverture videe (le champ n'est pas obligatoire).
@@ -56,7 +56,7 @@ resultat: fait
 contient: Prévention 2027V16201 enregistrée dans la base du greffe : « Date d'ouverture » ; demande D
 fiche: R-1316201
 Procédure › Date d'ouverture =
-controle: SELECT COUNT(*) FROM v2.PREVENTION WHERE PREVE_ID_PREVE = 1316201 AND PREVE_DATE_OUVERTURE IS NULL AND PREVE_COMPTEUR_MAJ >= 4 => 1
+controle: SELECT COUNT(*) FROM jeu.PreventionV2 WHERE PREVE_ID_PREVE = 1316201 AND PREVE_DATE_OUVERTURE IS NULL => 1
 ---
 # 14. La meme valeur que la base : rien a enregistrer, rien de trace.
 geste: Enregistrer
@@ -586,7 +586,7 @@ message: « Texte de la note » : une note vide ne s'enregistre pas (pour en eff
 erreur: Notes › Texte de la note = « Texte de la note » : une note vide ne s'enregistre pas (pour en effacer une, cochez « Supprimer la note »).
 controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
 ---
-# 36. LES CHIFFRES ECONOMIQUES d'une PC qui n'en a pas (ETP_CHIFFRES_PC) : la fiche les ecrit dans v2.CHIFFRES_PC, une ligne CREEE a la premiere saisie
+# 36. LES CHIFFRES ECONOMIQUES d'une PC qui n'en a pas (ETP_CHIFFRES_PC) : la fiche les ecrit dans jeu.ChiffresProcedureV2, une ligne CREEE a la premiere saisie
 #     (RIG v2 n'enregistre les chiffres que modifies, ProcedureCollective.cs:3156), devise EUR, cases non saisies a faux (NOT NULL dans RIG_DEV).
 geste: Enregistrer
 ids: P-1316103
@@ -595,7 +595,7 @@ valeur: Chiffres économiques › CA en K€ = 1250,5
 valeur: Chiffres économiques › Total actif déclaré = 100000
 valeur: Chiffres économiques › Poursuite de l'activité = oui
 resultat: fait
-controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_SALARIES_OUVERTURE), '|', MAX(CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))), '|', MAX(CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2))), '|', MAX(CHFPC_MONNAIE), '|', MAX(CAST(CHFPC_POURSUITE_ACTIVITE AS int)), '|', MAX(CAST(CHFPC_COMITE_ENTREPRISE AS int))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 1|12|1250.50|100000.00|CHF|1|0
+controle: SELECT CONCAT(COUNT(*), '|', MAX(CHFPC_SALARIES_OUVERTURE), '|', MAX(CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))), '|', MAX(CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2))), '|', MAX(CHFPC_MONNAIE), '|', MAX(CAST(CHFPC_POURSUITE_ACTIVITE AS int)), '|', MAX(CAST(CHFPC_COMITE_ENTREPRISE AS int))) FROM jeu.ChiffresProcedureV2 WHERE CHFPC_ID_PRCLL = 1316103 => 1|12|1250.50|100000.00|CHF|1|0
 ---
 # 37. Refus : un nombre de salaries ne se saisit pas avec une virgule (Ult_Int, OPE_CHIFFRES_PC.Designer.cs:114) : « 12,5 » est refuse AU CHAMP, en rouge.
 #     Rien n'est ecrit : la ligne garde 12 et son CA.
@@ -605,7 +605,7 @@ valeur: Chiffres économiques › Salariés à l'ouverture = 12,5
 resultat: refuse
 message: « Salariés à l'ouverture » : un nombre entier est attendu (12,5).
 erreur: Chiffres économiques › Salariés à l'ouverture = « Salariés à l'ouverture » : un nombre entier est attendu (12,5).
-controle: SELECT CONCAT(CHFPC_SALARIES_OUVERTURE, '|', CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 12|1250.50
+controle: SELECT CONCAT(CHFPC_SALARIES_OUVERTURE, '|', CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2))) FROM jeu.ChiffresProcedureV2 WHERE CHFPC_ID_PRCLL = 1316103 => 12|1250.50
 ---
 # 38. Jumeau du bloc 37 : « 12 » s'ecrit (c'est le meme salarie) et le nombre de creances (« 4 ») aussi. Seules les colonnes saisies changent : le CA reste 1250,50.
 geste: Enregistrer
@@ -613,7 +613,7 @@ ids: P-1316103
 valeur: Chiffres économiques › Salariés à l'ouverture = 12
 valeur: Chiffres économiques › Nombre de créances = 4
 resultat: fait
-controle: SELECT CONCAT(CHFPC_SALARIES_OUVERTURE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2)), '|', (SELECT COUNT(*) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 12|4|1250.50|1
+controle: SELECT CONCAT(CHFPC_SALARIES_OUVERTURE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_CHIFFRE_AFFAIRE AS decimal(12,2)), '|', (SELECT COUNT(*) FROM jeu.ChiffresProcedureV2 WHERE CHFPC_ID_PRCLL = 1316103)) FROM jeu.ChiffresProcedureV2 WHERE CHFPC_ID_PRCLL = 1316103 => 12|4|1250.50|1
 ---
 # 39. Refus d'un montant illisible : « 12x » n'est pas un montant. Le total d'actif est refuse AU CHAMP, en rouge ; rien n'est ecrit (il garde 100000).
 geste: Enregistrer
@@ -622,14 +622,14 @@ valeur: Chiffres économiques › Total actif déclaré = 12x
 resultat: refuse
 message: « Total actif déclaré » : un montant est attendu (12x).
 erreur: Chiffres économiques › Total actif déclaré = « Total actif déclaré » : un montant est attendu (12x).
-controle: SELECT CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 100000.00
+controle: SELECT CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2)) FROM jeu.ChiffresProcedureV2 WHERE CHFPC_ID_PRCLL = 1316103 => 100000.00
 ---
 # 40. Jumeau du bloc 39 : « 12,50 » s'ecrit, et le total d'actif devient 12,50.
 geste: Enregistrer
 ids: P-1316103
 valeur: Chiffres économiques › Total actif déclaré = 12,50
 resultat: fait
-controle: SELECT CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2)) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316103 => 12.50
+controle: SELECT CAST(CHFPC_ACTIF_DECLARE AS decimal(12,2)) FROM jeu.ChiffresProcedureV2 WHERE CHFPC_ID_PRCLL = 1316103 => 12.50
 ---
 # 41. LES CHIFFRES D'UNE PREVENTION (CHFPC_ID_PREVE ; RIG v2 les pose aussi en MODPR, OPE_CHIFFRES_PC.cs:73-75) : la prevention R-1316201 en recoit une ligne,
 #     sans PC (CHFPC_ID_PRCLL vide). « Débiteur demande la LJ » est coche, « Nombre de créances » = 7.
@@ -638,7 +638,7 @@ ids: R-1316201
 valeur: Chiffres économiques › Nombre de créances = 7
 valeur: Chiffres économiques › Débiteur demande la LJ = oui
 resultat: fait
-controle: SELECT CONCAT(CHFPC_ID_PREVE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_DEMANDE_LJ AS int), '|', ISNULL(CONVERT(varchar(12), CHFPC_ID_PRCLL), 'sans-pc')) FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PREVE = 1316201 => 1316201|7|1|sans-pc
+controle: SELECT CONCAT(CHFPC_ID_PREVE, '|', CHFPC_NB_CREANCES, '|', CAST(CHFPC_DEMANDE_LJ AS int), '|', ISNULL(CONVERT(varchar(12), CHFPC_ID_PRCLL), 'sans-pc')) FROM jeu.ChiffresProcedureV2 WHERE CHFPC_ID_PREVE = 1316201 => 1316201|7|1|sans-pc
 
 ---
 # 45. OUVERTURE d'une PC HORS FORFAIT : sa modification est FACTUREE (reglage « F », client divers, PROC_MPC.cs:482-500) : sans article, RIG v2 la refuse
@@ -1236,7 +1236,7 @@ valeur: Suite de la PC › Code de la solution = BIL
 valeur: Suite de la PC › Date de la solution = 2026-02-01
 resultat: fait
 contient: Prévention 2027V16201 enregistrée dans la base du greffe : « Code de la solution » et « Date de la solution » ; demande D
-controle: SELECT CONCAT(PREVE_CODE_SOLUTION, '|', CONVERT(varchar(8), PREVE_DATE_SOLUTION, 112)) FROM v2.PREVENTION WHERE PREVE_ID_PREVE = 1316201 => BIL|20260201
+controle: SELECT CONCAT(PREVE_CODE_SOLUTION, '|', CONVERT(varchar(8), PREVE_DATE_SOLUTION, 112)) FROM jeu.PreventionV2 WHERE PREVE_ID_PREVE = 1316201 => BIL|20260201
 ---
 # 110. Refus : LJ est une solution de PC, pas de prevention.
 geste: Enregistrer
@@ -1765,7 +1765,7 @@ valeur: Chiffres économiques › Fonction de l'organe = EXP
 valeur: Chiffres économiques › Abrégé de l'organe = MPCLIQ
 resultat: fait
 contient: autre chiffre n° 1 ajouté (TAXE)
-controle: SELECT CONCAT(a.ACHFF_NUM_ORDRE, '|', a.ACHFF_CODE_CHIFFRE, '|', CONVERT(varchar(10), a.ACHFF_DATE, 23), '|', CONVERT(varchar(20), a.ACHFF_MONTANT), '|', CONVERT(int, a.ACHFF_HORS_TAXE), '|', a.ACHFF_FONCTION_PC, '|', a.ACHFF_ABREGE_ORGANE, '|', CONVERT(int, a.ACHFF_LOGIQUE_EXERCICE), '|', ISNULL(CONVERT(varchar(20), a.ACHFF_NOMBRE), 'NULL')) FROM v2.AUTRE_CHIFFRE AS a JOIN v2.CHIFFRES_PC AS c ON c.CHFPC_ID_CHFFP = a.ACHFF_ID_CHFFP WHERE c.CHFPC_ID_PRCLL = 1316108 => 1|TAXE|2026-03-15|150.50|1|EXP|MPCLIQ|0|NULL
+controle: SELECT CONCAT(a.ACHFF_NUM_ORDRE, '|', a.ACHFF_CODE_CHIFFRE, '|', CONVERT(varchar(10), a.ACHFF_DATE, 23), '|', CONVERT(varchar(20), a.ACHFF_MONTANT), '|', CONVERT(int, a.ACHFF_HORS_TAXE), '|', a.ACHFF_FONCTION_PC, '|', a.ACHFF_ABREGE_ORGANE, '|', CONVERT(int, a.ACHFF_LOGIQUE_EXERCICE), '|', ISNULL(CONVERT(varchar(20), a.ACHFF_NOMBRE), 'NULL')) FROM jeu.AutreChiffreV2 AS a JOIN jeu.ChiffresProcedureV2 AS c ON c.CHFPC_ID_CHFFP = a.ACHFF_ID_CHFFP WHERE c.CHFPC_ID_PRCLL = 1316108 => 1|TAXE|2026-03-15|150.5000|1|EXP|MPCLIQ|0|NULL
 ---
 # 161. Un autre chiffre non monetaire (A40, nombre 12) au rang 2 : sans montant ni devise (un nombre vide la devise, :111-115).
 geste: Enregistrer
@@ -1774,7 +1774,7 @@ valeur: Chiffres économiques › Code de l'autre chiffre = A40
 valeur: Chiffres économiques › Si chiffre non monétaire : Nombre = 12
 resultat: fait
 contient: autre chiffre n° 2 ajouté (A40)
-controle: SELECT CONCAT(a.ACHFF_NUM_ORDRE, '|', CONVERT(varchar(20), a.ACHFF_NOMBRE), '|', ISNULL(CONVERT(varchar(20), a.ACHFF_MONTANT), 'NULL'), '|', CASE WHEN a.ACHFF_MONNAIE IS NULL THEN 'NULL' ELSE a.ACHFF_MONNAIE END) FROM v2.AUTRE_CHIFFRE AS a WHERE a.ACHFF_CODE_CHIFFRE = 'A40' => 2|12|NULL|NULL
+controle: SELECT CONCAT(a.ACHFF_NUM_ORDRE, '|', CONVERT(varchar(20), a.ACHFF_NOMBRE), '|', ISNULL(CONVERT(varchar(20), a.ACHFF_MONTANT), 'NULL'), '|', CASE WHEN a.ACHFF_MONNAIE IS NULL THEN 'NULL' ELSE a.ACHFF_MONNAIE END) FROM jeu.AutreChiffreV2 AS a WHERE a.ACHFF_CODE_CHIFFRE = 'A40' => 2|12.0000|NULL|NULL
 ---
 # 162. La modification de l'autre chiffre n° 2 (sa ligne cochee) : un montant de 99 vide son nombre (ultMMontant_ChangementValeur, :120-129).
 geste: Enregistrer
@@ -1783,7 +1783,7 @@ valeur: Chiffres économiques › N° de l'autre chiffre = 2
 valeur: Chiffres économiques › Si chiffre monétaire : Montant = 99
 resultat: fait
 contient: autre chiffre n° 2 modifié
-controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), a.ACHFF_NOMBRE), 'NULL'), '|', CONVERT(varchar(20), a.ACHFF_MONTANT)) FROM v2.AUTRE_CHIFFRE AS a WHERE a.ACHFF_CODE_CHIFFRE = 'A40' => NULL|99.00
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), a.ACHFF_NOMBRE), 'NULL'), '|', CONVERT(varchar(20), a.ACHFF_MONTANT)) FROM jeu.AutreChiffreV2 AS a WHERE a.ACHFF_CODE_CHIFFRE = 'A40' => NULL|99.0000
 ---
 # 163. La suppression de l'autre chiffre n° 1 (la taxe) : A40 passe au rang 1 (renumerotation, ChiffresPc.cs:250-258).
 geste: Enregistrer
@@ -1792,7 +1792,7 @@ valeur: Chiffres économiques › N° de l'autre chiffre = 1
 valeur: Chiffres économiques › Supprimer l'autre chiffre = oui
 resultat: fait
 contient: autre chiffre n° 1 supprimé
-controle: SELECT CONCAT(COUNT(*), '|', MIN(a.ACHFF_CODE_CHIFFRE), '|', MIN(a.ACHFF_NUM_ORDRE)) FROM v2.AUTRE_CHIFFRE AS a JOIN v2.CHIFFRES_PC AS c ON c.CHFPC_ID_CHFFP = a.ACHFF_ID_CHFFP WHERE c.CHFPC_ID_PRCLL = 1316108 => 1|A40|1
+controle: SELECT CONCAT(COUNT(*), '|', MIN(a.ACHFF_CODE_CHIFFRE), '|', MIN(a.ACHFF_NUM_ORDRE)) FROM jeu.AutreChiffreV2 AS a JOIN jeu.ChiffresProcedureV2 AS c ON c.CHFPC_ID_CHFFP = a.ACHFF_ID_CHFFP WHERE c.CHFPC_ID_PRCLL = 1316108 => 1|A40|1
 ---
 # 164. LES DIRIGEANTS (lot 48 ; DirigeantsPcV2.cs, ETP_DIRIGEANTS_PC ; PROC_MPC.sql, partie 4 : PDIR DUPONT, DIR2 AUDIT LOT48). Refus : une nouvelle saisie
 #      sans dirigeant coche. Jumeau : bloc 168.

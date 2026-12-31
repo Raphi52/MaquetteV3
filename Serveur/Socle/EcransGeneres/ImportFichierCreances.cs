@@ -33,17 +33,17 @@ internal static class ImportFichierCreances
     // CollecterLesTroncations (CreanceTransitoire.cs:614-660) : les colonnes verifiees, dans l'ordre de la table, leur libelle et leur longueur.
     private static readonly (string Colonne, string Libelle, int Longueur)[] Troncations =
     [
-        ("CRTRA_NATURE_ERREUR", "Nature erreur", 100), ("CRTRA_NUM_PC", "Numéro PC", 10), ("CRTRA_CIVILITE_CR", "Créancier _ Civilité", 7),
-        ("CRTRA_NOM_CR", "Créancier - Nom", 512), ("CRTRA_CP_CR", "Créancier_ Code postal", 32), ("CRTRA_REFERENCES_CR", "Créancier - Références", 32),
-        ("CRTRA_CIVILITE_MAND", "Mandataire - Civilité", 7), ("CRTRA_NOM_MAND", "Mandataire - Nom", 128),
-        ("CRTRA_LIGNE_ADRESSE_MAND", "Mandataire - Ligne adress", 255), ("CRTRA_CP_MAND", "Mandataire - Code postal", 32),
-        ("CRTRA_REF_MAND", "Mandataire - Références", 32), ("CRTRA_NATURE_CREANCE_ADM", "Nature Créance", 128), ("CRTRA_OBSERVATIONS", "Observations", 1000),
-        ("CRTRA_ARTICLE", "Article", 20), ("CRTRA_HEURE_CONVOC", "Heure convocation", 20), ("CRTRA_NATURE_PRIVI", "Nature privilège", 50),
-        ("CRTRA_NATURE_CHIRO", "Nature chirographaire", 50), ("CRTRA_NATURE_PROVI", "Nature provisionnelle", 50),
-        ("CRTRA_NATURE_NONECHU", "Nature non échu", 50), ("CRTRA_NATURE_CONTESTATION", "Nature contestation", 50),
-        ("CRTRA_NOM_DEBITEUR", "Débiteur - Nom", 100), ("CRTRA_NOM_FICHIER", "Nom de fichier", 80),
-        ("CRTRA_LIEU_CONTEST_CREANCE", "Créance - Lieu de contestation", 255), ("CRTRA_PAYS_CR", "Créancier - Pays", 3),
-        ("CRTRA_PAYS_MAND", "Mandataire - Pays", 3), ("CRTRA_SIREN", "Numéro SIREN", 9), ("CRTRA_TYPE_FICHIER", "Type de ce fichier", 10),
+        ("NatureErreur", "Nature erreur", 100), ("NumeroProcedure", "Numéro PC", 10), ("CiviliteCreancier", "Créancier _ Civilité", 7),
+        ("NomCreancier", "Créancier - Nom", 512), ("CodePostalCreancier", "Créancier_ Code postal", 32), ("ReferencesCreancier", "Créancier - Références", 32),
+        ("CiviliteMandataire", "Mandataire - Civilité", 7), ("NomMandataire", "Mandataire - Nom", 128),
+        ("LigneAdresseMandataire", "Mandataire - Ligne adress", 255), ("CodePostalMandataire", "Mandataire - Code postal", 32),
+        ("ReferencesMandataire", "Mandataire - Références", 32), ("NatureAdmise", "Nature Créance", 128), ("Observations", "Observations", 1000),
+        ("Article", "Article", 20), ("HeureConvocation", "Heure convocation", 20), ("NaturePrivilegiee", "Nature privilège", 50),
+        ("NatureChirographaire", "Nature chirographaire", 50), ("NatureProvisionnelle", "Nature provisionnelle", 50),
+        ("NatureNonEchue", "Nature non échu", 50), ("NatureContestation", "Nature contestation", 50),
+        ("NomDebiteur", "Débiteur - Nom", 100), ("NomFichier", "Nom de fichier", 80),
+        ("LieuConvocation", "Créance - Lieu de contestation", 255), ("PaysCreancier", "Créancier - Pays", 3),
+        ("PaysMandataire", "Mandataire - Pays", 3), ("SirenCreancier", "Numéro SIREN", 9), ("TypeFichier", "Type de ce fichier", 10),
     ];
 
     private sealed record Parametres(string CiviliteCreancier, string CiviliteMandataire, string? LieuContestation, string Auteur);
@@ -68,7 +68,7 @@ internal static class ImportFichierCreances
         }
         if (string.IsNullOrWhiteSpace(nom)) return Refuser("Le nom de fichier est vide.");
         // FichierDejaIntegre (CreanceTransitoireStat.cs:139-144).
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = @n", ct, new SqlParameter("@n", nom)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.CreanceRecue WHERE NomFichier = @n", ct, new SqlParameter("@n", nom)))
         {
             await r.ReadAsync(ct);
             if (r.GetInt32(0) > 0) return Refuser("Un fichier ayant le même nom a déjà été intégré.");
@@ -91,7 +91,7 @@ internal static class ImportFichierCreances
         var parametres = new Parametres(await CreationPcV2.ParametreAsync(geste, "ETCREA_CR_CIVILITE_CREANCIER", ct) ?? "",
             await CreationPcV2.ParametreAsync(geste, "ETCREA_CR_CIVILITE_MANDATAIRE", ct) ?? "",
             await CreationPcV2.ParametreAsync(geste, "ETCREA_LIEU_CONTEST", ct), await AuteurAsync(geste, ct));
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.CREANCE_TRANSITOIRE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.CreanceRecue", ct);
         var ids = new List<int>();
         try
         {
@@ -166,16 +166,16 @@ internal static class ImportFichierCreances
 
         var v = new Dictionary<string, object?>
         {
-            ["CRTRA_DATE_CREATION"] = geste.Maintenant, ["CRTRA_NOM_FICHIER"] = Nul(c.NomFichier), ["CRTRA_TYPE_FICHIER"] = type,
-            ["CRTRA_AUTEUR_IMPORT"] = Nul(Couper(p.Auteur, 128)), ["CRTRA_NUM_PC"] = Nul(numero), ["CRTRA_ETAT_CREANCE"] = Nul(c.EtatCreance),
-            ["CRTRA_ARTICLE"] = Nul(c.Article), ["CRTRA_DATE_CONVOCATION"] = DateConvocation(c.DateConvocJuge), ["CRTRA_HEURE_CONVOC"] = Nul(c.HeureConvocJuge),
-            ["CRTRA_NATURE_PRIVI"] = Nul(c.NaturePriviAdmis), ["CRTRA_NATURE_CHIRO"] = Nul(c.NatureChiroAdmis), ["CRTRA_NATURE_PROVI"] = Nul(c.NatureProviAdmis),
-            ["CRTRA_NATURE_NONECHU"] = Nul(c.NatureNonEchu), ["CRTRA_NATURE_CONTESTATION"] = Nul(c.NatureContestation),
-            ["CRTRA_NATURE_CREANCE_ADM"] = Nul(c.NatureCreanceAdmiseVisibleDansEditionRIG), ["CRTRA_NOM_DEBITEUR"] = Nul(c.NomDebiteur),
-            ["CRTRA_CREANCE_IS_CONTESTE"] = c.IsContestation, ["CRTRA_DEFAUT_REPONSE"] = c.IsDefautReponse,
+            ["RecueLe"] = geste.Maintenant, ["NomFichier"] = Nul(c.NomFichier), ["TypeFichier"] = type,
+            ["AuteurImport"] = Nul(Couper(p.Auteur, 128)), ["NumeroProcedure"] = Nul(numero), ["EtatCreance"] = Nul(c.EtatCreance),
+            ["Article"] = Nul(c.Article), ["DateConvocation"] = DateConvocation(c.DateConvocJuge), ["HeureConvocation"] = Nul(c.HeureConvocJuge),
+            ["NaturePrivilegiee"] = Nul(c.NaturePriviAdmis), ["NatureChirographaire"] = Nul(c.NatureChiroAdmis), ["NatureProvisionnelle"] = Nul(c.NatureProviAdmis),
+            ["NatureNonEchue"] = Nul(c.NatureNonEchu), ["NatureContestation"] = Nul(c.NatureContestation),
+            ["NatureAdmise"] = Nul(c.NatureCreanceAdmiseVisibleDansEditionRIG), ["NomDebiteur"] = Nul(c.NomDebiteur),
+            ["EstContestee"] = c.IsContestation, ["ADefautReponse"] = c.IsDefautReponse,
             // bit NOT NULL de RIG_DEV, sans DEFAULT en base : la V2 ecrit son defaut objet, faux (RigBaseGreffe\GREFFE\CREANCE_TRANSITOIRE.cs:494-498,
             // :687). Absent du SSDT lu ; mesure sur la base de dev le 03/12/2026 (erreur SQL 515 sans lui).
-            ["CRTRA_INTEG_APRES"] = false,
+            ["EstIntegreeApres"] = false,
         };
         var observations = c.ObservationCreancier;
 
@@ -189,15 +189,15 @@ internal static class ImportFichierCreances
 
         // Les montants (:936-989) : nuls laisses vides, sauf l'« ordonnance pour 0 » (AllowZeroAmounts).
         object? M(double d) => c.AllowZeroAmounts || d != 0 ? (decimal)d : null;
-        v["CRTRA_TOTAL_DECLARE"] = M(c.TotalDeclare);
-        v["CRTRA_ADMIS_PRIVI_ECHU"] = M(c.PriviEchuAdmis);
-        v["CRTRA_ADMIS_PRIVI_NONECHU"] = M(c.PriviNonEchuAdmis);
-        v["CRTRA_ADMIS_CHIRO_ECHU"] = M(c.ChiroEchuAdmis);
-        v["CRTRA_ADMIS_CHIRO_NONECHU"] = M(c.ChiroNonEchuAdmis);
-        v["CRTRA_ADMIS_CHIRO_PROVISIONNEL"] = M(c.ChiroProviAdmis);
-        v["CRTRA_ADMIS_SUPER_PRIVI_ECHU"] = M(c.SuperPrivi);
-        v["CRTRA_ADMIS_PRIVI_PROVISIONNEL"] = M(c.PriviProviAdmis);
-        v["CRTRA_REJETE"] = M(c.Rejete);
+        v["TotalDeclare"] = M(c.TotalDeclare);
+        v["AdmisPrivilegieEchu"] = M(c.PriviEchuAdmis);
+        v["AdmisPrivilegieNonEchu"] = M(c.PriviNonEchuAdmis);
+        v["AdmisChirographaireEchu"] = M(c.ChiroEchuAdmis);
+        v["AdmisChirographaireNonEchu"] = M(c.ChiroNonEchuAdmis);
+        v["AdmisChirographaireProvisionnel"] = M(c.ChiroProviAdmis);
+        v["AdmisSuperPrivilegie"] = M(c.SuperPrivi);
+        v["AdmisPrivilegieProvisionnel"] = M(c.PriviProviAdmis);
+        v["MontantRejete"] = M(c.Rejete);
         string? natureErreur = null;
         if (!c.AllowZeroAmounts)
         {
@@ -251,27 +251,27 @@ internal static class ImportFichierCreances
             idAdresseCr = await AdresseAsync(geste, l.Trim(), cp.Trim(), vi.Trim(), paysCr, s.Trim(), ct);
         }
 
-        v["CRTRA_CIVILITE_CR"] = Nul(civiliteCr);
-        v["CRTRA_NOM_CR"] = Nul(c.NomCreancier);
-        v["CRTRA_LIGNE_ADRESSE_CR"] = Nul(ligneCr);
-        v["CRTRA_SUITE_ADRESSE_CR"] = Nul(suiteCr);
-        v["CRTRA_CP_CR"] = Nul(cpCr);
-        v["CRTRA_VILLE_CR"] = Nul(villeCr);
-        v["CRTRA_REFERENCES_CR"] = Nul(Couper(c.RefCreancier, 32));
-        v["CRTRA_PAYS_CR"] = Nul(paysCr);
-        v["CRTRA_CIVILITE_MAND"] = civiliteMandFinale;
-        v["CRTRA_NOM_MAND"] = Nul(nomMand);
-        v["CRTRA_LIGNE_ADRESSE_MAND"] = Nul(ligneMand);
-        v["CRTRA_SUITE_ADRESSE_MAND"] = Nul(suiteMand);
-        v["CRTRA_CP_MAND"] = Nul(cpMand);
-        v["CRTRA_VILLE_MAND"] = Nul(villeMand);
-        v["CRTRA_REF_MAND"] = Nul(Couper(c.RefMandataire, 32));
-        v["CRTRA_PAYS_MAND"] = Nul(paysMand);
-        v["CRTRA_OBSERVATIONS"] = Nul(observations);
-        v["CRTRA_NATURE_ERREUR"] = natureErreur;
-        v["CRTRA_ID_ADRBS_CR"] = idAdresseCr;
-        v["CRTRA_ID_MNDTR"] = idMandataire;
-        v["CRTRA_ID_ADRBS_MAND"] = idAdresseMand;
+        v["CiviliteCreancier"] = Nul(civiliteCr);
+        v["NomCreancier"] = Nul(c.NomCreancier);
+        v["LigneAdresseCreancier"] = Nul(ligneCr);
+        v["SuiteAdresseCreancier"] = Nul(suiteCr);
+        v["CodePostalCreancier"] = Nul(cpCr);
+        v["VilleCreancier"] = Nul(villeCr);
+        v["ReferencesCreancier"] = Nul(Couper(c.RefCreancier, 32));
+        v["PaysCreancier"] = Nul(paysCr);
+        v["CiviliteMandataire"] = civiliteMandFinale;
+        v["NomMandataire"] = Nul(nomMand);
+        v["LigneAdresseMandataire"] = Nul(ligneMand);
+        v["SuiteAdresseMandataire"] = Nul(suiteMand);
+        v["CodePostalMandataire"] = Nul(cpMand);
+        v["VilleMandataire"] = Nul(villeMand);
+        v["ReferencesMandataire"] = Nul(Couper(c.RefMandataire, 32));
+        v["PaysMandataire"] = Nul(paysMand);
+        v["Observations"] = Nul(observations);
+        v["NatureErreur"] = natureErreur;
+        v["IdAdresseCreancier"] = idAdresseCr;
+        v["IdMandataire"] = idMandataire;
+        v["IdAdresseMandataire"] = idAdresseMand;
 
         // Sauve (:534-607) : les troncatures (CollecterLesTroncations), le mandataire sans adresse, le nom de fichier par defaut, le lieu
         // de contestation par defaut, puis les erreurs.
@@ -283,10 +283,10 @@ internal static class ImportFichierCreances
                 v[colonne] = t[..longueur];
             }
         if (idMandataire is not null && idAdresseMand is null) Erreur("Mandataire sans adresse!");
-        v["CRTRA_NOM_FICHIER"] ??= FichierParDefaut;
-        if (c.IsContestation && !string.IsNullOrWhiteSpace(p.LieuContestation)) v["CRTRA_LIEU_CONTEST_CREANCE"] = p.LieuContestation;
-        v["CRTRA_ERREUR_INTEGRATION"] = erreurs.Count == 0 ? null : string.Join(" | ", erreurs);
-        return await CreationPcV2.InsererPresentesAsync(geste, "v2.CREANCE_TRANSITOIRE", "CRTRA_ID_CRTRA", colonnes, v, ct);
+        v["NomFichier"] ??= FichierParDefaut;
+        if (c.IsContestation && !string.IsNullOrWhiteSpace(p.LieuContestation)) v["LieuConvocation"] = p.LieuContestation;
+        v["ErreurIntegration"] = erreurs.Count == 0 ? null : string.Join(" | ", erreurs);
+        return await CreationPcV2.InsererPresentesAsync(geste, "pcol.CreanceRecue", "Id", colonnes, v, ct);
     }
 
     /// <summary>
@@ -467,13 +467,13 @@ internal static class ImportFichierCreances
     {
         var lignes = new List<Statistique>();
         await using var r = await geste.LireAsync("""
-            SELECT CONVERT(date, CRTRA_DATE_CREATION) AS DateIntegration, ISNULL(CRTRA_NUM_PC, '') AS NumPC,
-                   SUM(CASE WHEN CRTRA_CREANCE_IS_CONTESTE <> 1 THEN 1 ELSE 0 END) AS NbAdmissions,
-                   SUM(CASE WHEN CRTRA_CREANCE_IS_CONTESTE = 1 THEN 1 ELSE 0 END) AS NbContestations,
-                   SUM(CASE WHEN CRTRA_DEFAUT_REPONSE = 1 THEN 1 ELSE 0 END) AS NbDefauts, COUNT(*) AS NbTotal
-            FROM v2.CREANCE_TRANSITOIRE
-            WHERE CRTRA_DATE_INSERTION_RIG IS NULL AND CRTRA_NOM_FICHIER = @n
-            GROUP BY CONVERT(date, CRTRA_DATE_CREATION), ISNULL(CRTRA_NUM_PC, '')
+            SELECT CONVERT(date, RecueLe) AS DateIntegration, ISNULL(NumeroProcedure, '') AS NumPC,
+                   SUM(CASE WHEN EstContestee <> 1 THEN 1 ELSE 0 END) AS NbAdmissions,
+                   SUM(CASE WHEN EstContestee = 1 THEN 1 ELSE 0 END) AS NbContestations,
+                   SUM(CASE WHEN ADefautReponse = 1 THEN 1 ELSE 0 END) AS NbDefauts, COUNT(*) AS NbTotal
+            FROM pcol.CreanceRecue
+            WHERE IntegreeLe IS NULL AND NomFichier = @n
+            GROUP BY CONVERT(date, RecueLe), ISNULL(NumeroProcedure, '')
             ORDER BY DateIntegration DESC, NumPC
             """, ct, new SqlParameter("@n", nom));
         while (await r.ReadAsync(ct))
@@ -489,8 +489,8 @@ internal static class ImportFichierCreances
         foreach (var id in ids)
         {
             await using var r = await geste.LireAsync("""
-                SELECT ISNULL(CRTRA_NOM_FICHIER, '') AS Nom, ISNULL(CRTRA_NUM_PC, '') AS Pc, CONVERT(date, CRTRA_DATE_CREATION) AS Jour
-                FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = @id AND CRTRA_DATE_INSERTION_RIG IS NULL
+                SELECT ISNULL(NomFichier, '') AS Nom, ISNULL(NumeroProcedure, '') AS Pc, CONVERT(date, RecueLe) AS Jour
+                FROM pcol.CreanceRecue WHERE Id = @id AND IntegreeLe IS NULL
                 """, ct, new SqlParameter("@id", id));
             if (await r.ReadAsync(ct) && !fichiers.Contains((r.GetString(0), r.GetString(1), r.GetDateTime(2))))
                 fichiers.Add((r.GetString(0), r.GetString(1), r.GetDateTime(2)));
@@ -502,9 +502,9 @@ internal static class ImportFichierCreances
         foreach (var (nom, pc, jour) in fichiers)
         {
             var n = await geste.EcrireAsync("""
-                UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NATURE_ERREUR = @motif, CRTRA_DATE_INSERTION_RIG = @maintenant
-                WHERE CRTRA_DATE_INSERTION_RIG IS NULL AND ISNULL(CRTRA_NOM_FICHIER, '') = @nom AND ISNULL(CRTRA_NUM_PC, '') = @pc
-                  AND CONVERT(date, CRTRA_DATE_CREATION) = @jour
+                UPDATE pcol.CreanceRecue SET NatureErreur = @motif, IntegreeLe = @maintenant
+                WHERE IntegreeLe IS NULL AND ISNULL(NomFichier, '') = @nom AND ISNULL(NumeroProcedure, '') = @pc
+                  AND CONVERT(date, RecueLe) = @jour
                 """, ct, new SqlParameter("@motif", motif), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", nom),
                 new SqlParameter("@pc", pc), new SqlParameter("@jour", jour));
             textes.Add($"« {nom} » (PC {(pc.Length > 0 ? pc : "non renseignée")}, intégré le {jour:dd/MM/yyyy}) : {n} créance{S(n)} ignorée{S(n)}");

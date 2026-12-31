@@ -16,9 +16,9 @@ internal static class FluxLrar
             SELECT de.DMNED_NUM_LRAR, ev.TypeEvenement AS EVNPR_CODE_EVE_PRO,
                    COALESCE(NULLIF(u.Initiales,''),UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))) AS Initiales,
                    i.NumeroRole AS INSTN_NUM_ROLE, a.Audience,
-                   CASE WHEN ev.IdInstance IS NOT NULL THEN COALESCE(NULLIF(pc.NumeroProcedure,''),pr.PREVE_NUM_PRV)
+                   CASE WHEN ev.IdInstance IS NOT NULL THEN COALESCE(NULLIF(pc.NumeroProcedure,''),pr.NumeroPrevention)
                         WHEN ev.IdProcedure IS NOT NULL THEN pc.NumeroProcedure
-                        WHEN ev.IdPrevention IS NOT NULL THEN pr.PREVE_NUM_PRV ELSE m.MSINS_NUM_MESURE END AS Numero,
+                        WHEN ev.IdPrevention IS NOT NULL THEN pr.NumeroPrevention ELSE m.NumeroMesure END AS Numero,
                    CASE WHEN ev.IdInstance IS NOT NULL THEN n.Synonyme
                         ELSE ev.TypeEvenement END AS Nature
             FROM v2.DEMANDE_EDITION de JOIN rcs.Demande d ON d.Id=de.DMNED_ID_DMND
@@ -27,8 +27,8 @@ internal static class FluxLrar
             LEFT JOIN pcol.Instance i ON i.Id=ev.IdInstance
             LEFT JOIN pcol.NatureAffaire n ON n.Code=i.NatureAffaire
             LEFT JOIN pcol.ProcedureCollective pc ON pc.Id=CASE WHEN ev.IdInstance IS NULL THEN ev.IdProcedure ELSE i.IdProcedure END
-            LEFT JOIN v2.PREVENTION pr ON pr.PREVE_ID_PREVE=CASE WHEN ev.IdInstance IS NULL THEN ev.IdPrevention ELSE i.IdPrevention END
-            LEFT JOIN v2.MESURE m ON m.MSINS_ID_MSINS=ev.IdMesure
+            LEFT JOIN pcol.Prevention pr ON pr.Id=CASE WHEN ev.IdInstance IS NULL THEN ev.IdPrevention ELSE i.IdPrevention END
+            LEFT JOIN pcol.Mesure m ON m.Id=ev.IdMesure
             OUTER APPLY (SELECT TOP (1) CONVERT(varchar(10),c.DateAudience,103)+ISNULL(' (ch. '+c.Chambre+')','') Audience
                          FROM pcol.AppelAffaire p JOIN pcol.Audience c ON c.Id=p.IdAudience
                          WHERE p.IdInstance=i.Id ORDER BY c.DateAudience DESC) a

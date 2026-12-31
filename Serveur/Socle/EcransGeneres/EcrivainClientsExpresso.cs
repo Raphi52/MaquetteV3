@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   - :591 : seul un compte PC se supprime (IS_PC = rec.Client.EstComptePc), un client standard se passe en sommeil ;
 //   - :599 : refus s'il a une facture (v2.FACTURE.FACTU_ID_CLIEN) ; :611 : un encaissement (v2.VENTILATION.VENTI_ID_CLIEN) ;
 //   - :623 : refus s'il est lié à une PC métier (pcol.ProcedureCollective.PRCLL_ID_CLIEN, avec son numéro) ; :635 : à une prévention
-//     (v2.PREVENTION.PREVE_ID_CLIEN, avec son numéro) ; :648 : répertorié (rcs.PartieHabituelle.IdClient) ;
+//     (pcol.Prevention.IdClient, avec son numéro) ; :648 : répertorié (rcs.PartieHabituelle.IdClient) ;
 //   - :669 les adresses (rec.ClientAdresse), :683 les contacts (rec.ClientContact), :694 les soldes (v2.CLIENT_SOLDE), :697 le client.
 //   La confirmation (« Confirmez-vous la suppression ? », :662) est portée par le descripteur (Confirmations).
 //
@@ -169,7 +169,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         if (await TexteAsync(geste, "SELECT TOP (1) ISNULL(NumeroProcedure, '') FROM pcol.ProcedureCollective WHERE IdClient = @id", c.Id, ct) is { } pc)
             return $"Ce compte PC est associé à une PC métier existante : {pc}";
         // :635-645 : une prévention, avec son numéro.
-        if (await TexteAsync(geste, "SELECT TOP (1) ISNULL(PREVE_NUM_PRV, '') FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @id", c.Id, ct) is { } prevention)
+        if (await TexteAsync(geste, "SELECT TOP (1) ISNULL(NumeroPrevention, '') FROM pcol.Prevention WHERE IdClient = @id", c.Id, ct) is { } prevention)
             return $"Ce compte est associé à une prévention existante : {prevention}";
         // :648-657 : répertorié.
         if (await NombreAsync(geste, "SELECT COUNT(*) FROM rcs.PartieHabituelle WHERE IdClient = @id", c.Id, ct) > 0)

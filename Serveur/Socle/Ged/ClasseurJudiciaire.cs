@@ -78,12 +78,12 @@ internal static class ClasseurJudiciaire
                OR i.IdProcedure IN (SELECT p.IdProcedureJointe FROM pcol.ProcedureCollective AS p WHERE p.Id = @id)
                OR i.IdProcedure IN (SELECT p.Id FROM pcol.ProcedureCollective AS p WHERE p.IdProcedureJointe = @id)
             """,
-        // prevention.ListePreventionsJointes : les preventions dont PREVE_ID_PREVE_JOINTE est elle (Prevention.cs:1748-1756) -- pas les siennes.
+        // prevention.ListePreventionsJointes : les preventions dont IdPreventionJointe est elle (Prevention.cs:1748-1756) -- pas les siennes.
         EntitesGed.Prevention => """
             SELECT i.Id FROM pcol.Instance AS i
-            WHERE i.IdPrevention IN (SELECT p.PREVE_ID_PREVE FROM v2.PREVENTION AS p WHERE p.PREVE_ID_PREVE_JOINTE = @id)
+            WHERE i.IdPrevention IN (SELECT p.Id FROM pcol.Prevention AS p WHERE p.IdPreventionJointe = @id)
             """,
-        EntitesGed.Mesure => "SELECT m.MSINS_ID_INSTN FROM v2.MESURE AS m WHERE m.MSINS_ID_MSINS = @id AND m.MSINS_ID_INSTN IS NOT NULL",
+        EntitesGed.Mesure => "SELECT m.IdInstance FROM pcol.Mesure AS m WHERE m.Id = @id AND m.IdInstance IS NOT NULL",
         _ => null,
     };
 
@@ -207,12 +207,12 @@ internal static class ClasseurJudiciaire
             }
             case EntitesGed.Prevention:
             {
-                var (numero, nom, _, _) = await LireAsync("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", "PREVE_NOM_AFFAIRE");
+                var (numero, nom, _, _) = await LireAsync("pcol.Prevention", "Id", "NumeroPrevention", "NomAffaire");
                 return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, nom, numero, numero, [(DemandesRcs.Prevention, id)], ct);
             }
             case EntitesGed.Mesure:
             {
-                var (numero, instance, _, _) = await LireAsync("v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE", "MSINS_ID_INSTN");
+                var (numero, instance, _, _) = await LireAsync("pcol.Mesure", "Id", "NumeroMesure", "IdInstance");
                 (string, int)[] dossiers = int.TryParse(instance, out var idInstance) ? [(DemandesRcs.Mesure, id), (DemandesRcs.Instance, idInstance)] : [(DemandesRcs.Mesure, id)];
                 return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, null, null, numero, numero, dossiers, ct);
             }
@@ -258,11 +258,11 @@ internal static class ClasseurJudiciaire
             var instance = type == EntitesGed.Instance ? id : (int?)null;
             if (type == EntitesGed.Mesure)
             {
-                await using (var r = await geste.LireAsync("SELECT MSINS_ID_INSTN FROM v2.MESURE WHERE MSINS_ID_MSINS = @id", ct, new SqlParameter("@id", id)))
+                await using (var r = await geste.LireAsync("SELECT IdInstance AS MSINS_ID_INSTN FROM pcol.Mesure WHERE Id = @id", ct, new SqlParameter("@id", id)))
                     instance = await r.ReadAsync(ct) && r[0] is int i ? i : null;
-                await LireAsync(GroupesDestinatairesGed.Affaire, "v2.PARTICIPANT", $"""
-                    SELECT CONVERT(varchar(255), CONCAT(PRTCP_CIVILITE + ' ', PRTCP_NOM)), CONVERT(varchar(1000), PRTCP_ADRESSE_MAIL) FROM v2.PARTICIPANT WHERE PRTCP_ID_MSINS = {id}
-                    """, "PRTCP_ID_PRTCP", "PRTCP_CIVILITE", "PRTCP_NOM", "PRTCP_ADRESSE_MAIL", "PRTCP_ID_MSINS", "PRTCP_ID_PRTCP");
+                await LireAsync(GroupesDestinatairesGed.Affaire, "pcol.ParticipantNomme", $"""
+                    SELECT CONVERT(varchar(255), CONCAT(Civilite + ' ', Denomination)), CONVERT(varchar(1000), Courriel) FROM pcol.ParticipantNomme WHERE IdMesure = {id}
+                    """, "Id", "Civilite", "Denomination", "Courriel", "IdMesure", "Id");
             }
             var acteurs = type switch
             {
@@ -319,8 +319,8 @@ internal static class ClasseurJudiciaire
         string? role = null, nom = null, pc = null, prevention = null;
         int? affaire = null;
         await using (var r = await geste.LireAsync("""
-            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.IdAffaire AS INSTN_ID_AFFRE, p.NumeroProcedure AS PRCLL_NUM_PC, v.PREVE_NUM_PRV
-            FROM pcol.Instance AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure LEFT JOIN v2.PREVENTION AS v ON v.PREVE_ID_PREVE = i.IdPrevention
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.IdAffaire AS INSTN_ID_AFFRE, p.NumeroProcedure AS PRCLL_NUM_PC, v.NumeroPrevention AS PREVE_NUM_PRV
+            FROM pcol.Instance AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure LEFT JOIN pcol.Prevention AS v ON v.Id = i.IdPrevention
             WHERE i.Id = @i
             """, ct, new SqlParameter("@i", id)))
             if (await r.ReadAsync(ct))
@@ -330,7 +330,7 @@ internal static class ClasseurJudiciaire
             }
         if (role is null) return (null, $"L'instance {id} du document n'existe plus.");
         var numeros = new List<string?> { role, pc };
-        await using (var r = await geste.LireAsync("SELECT MSINS_NUM_MESURE FROM v2.MESURE WHERE MSINS_ID_INSTN = @i ORDER BY MSINS_ID_MSINS", ct, new SqlParameter("@i", id)))
+        await using (var r = await geste.LireAsync("SELECT NumeroMesure AS MSINS_NUM_MESURE FROM pcol.Mesure WHERE IdInstance = @i ORDER BY Id", ct, new SqlParameter("@i", id)))
             while (await r.ReadAsync(ct)) numeros.Add(r.IsDBNull(0) ? null : r.GetString(0).Trim());
         numeros.Add(prevention);
         return await SauvegardeInstanceV2.EcrireDemandeAsync(geste, CodeDiffusion, affaire, nom, role, string.Join(" ", numeros.Where(n => !string.IsNullOrEmpty(n))), [(DemandesRcs.Instance, id)], ct);

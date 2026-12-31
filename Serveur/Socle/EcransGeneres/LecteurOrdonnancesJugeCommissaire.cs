@@ -52,15 +52,15 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
     /// geste (EcrivainOrdonnancesJugeCommissaire.HorsDeLaRegleAsync), sur UNE instance.
     /// </summary>
     internal const string Requete = """
-        SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, pc.NumeroProcedure AS PRCLL_NUM_PC, t.CRTRA_NOM_CR, t.CRTRA_TOTAL_DECLARE,
-               COALESCE(NULLIF(LTRIM(RTRIM(t.CRTRA_NOM_DEBITEUR)), ''),
+        SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, pc.NumeroProcedure AS PRCLL_NUM_PC, t.NomCreancier AS CRTRA_NOM_CR, t.TotalDeclare AS CRTRA_TOTAL_DECLARE,
+               COALESCE(NULLIF(LTRIM(RTRIM(t.NomDebiteur)), ''),
                         (SELECT TOP (1) p.Denomination FROM pcol.PartieNommee AS p WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'F%'
                          ORDER BY p.Id)) AS Debiteur,
                cab.DateAudience AS Cabinet, COALESCE(NULLIF(LTRIM(RTRIM(j.Abrege)), ''), j.Patronyme) AS JugeCabinet,
                na.Libelle AS Nature, rendue.TypeDecision AS TypeRendu
         FROM pcol.Instance AS i
         JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
-        JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
+        JOIN pcol.CreanceRecue AS t ON t.Id = i.IdCreanceTransitoire
         LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
         LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
         OUTER APPLY (SELECT TOP (1) a.DateAudience, a.IdJuge FROM pcol.AppelAffaire AS ap JOIN pcol.Audience AS a ON a.Id = ap.IdAudience

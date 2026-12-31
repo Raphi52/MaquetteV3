@@ -100,12 +100,12 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     // les documents de son mode de presentation et les supplements du type de la decision liee.
     private const string ParDefaut = """
         p.QualitePartie AS Qualif, CONVERT(bit, CASE WHEN p.IdPostulant IS NULL THEN 0 ELSE 1 END) AS Postulant,
-        mp.R_MODEPRESEN_DOC_DEMANDEUR AS DocD, mp.R_MODEPRESEN_DOC_MAND_DEMANDEUR AS DocMD, mp.R_MODEPRESEN_DOC_DEFENDEUR AS DocF,
-        mp.R_MODEPRESEN_DOC_MAND_DEFENDEUR AS DocMF, tl.SupplementGrosse AS SuppG, tl.SupplementCopie AS SuppC,
+        mp.DocumentDemandeur AS DocD, mp.DocumentMandataireDemandeur AS DocMD, mp.DocumentDefendeur AS DocF,
+        mp.DocumentMandataireDefendeur AS DocMF, tl.SupplementGrosse AS SuppG, tl.SupplementCopie AS SuppC,
         tl.SupplementExpedition AS SuppE, ins.RoleJoint
         """;
     private const string JointuresParDefaut = """
-        LEFT JOIN v2.MODE_PRESENTATION AS mp ON mp.R_MODEPRESEN_VALEUR = p.ModePresentation
+        LEFT JOIN pcol.ModePresentation AS mp ON mp.Code = p.ModePresentation
         LEFT JOIN pcol.TypeDecision AS tl ON tl.Code = ins.TypeLie
         """;
     private const string SansParDefaut = """
@@ -145,7 +145,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
 
     /// <summary>Les tables que lit la famille des references (une base de banc n'en porte qu'une partie, une base de greffe toutes).</summary>
     private static readonly string[] TablesReferences =
-        ["pcol.Instance", "v2.PREVENTION", "pcol.ProcedureCollective", "pcol.IntervenantProcedure", "ref.Civilite", "v2.MESURE", "v2.PARTICIPANT"];
+        ["pcol.Instance", "pcol.Prevention", "pcol.ProcedureCollective", "pcol.IntervenantProcedure", "ref.Civilite", "pcol.Mesure", "pcol.ParticipantNomme"];
 
     /// <summary>
     /// Les destinataires « references » de l'instance que les supplements du document nomment, comme RIG v2 les ajoute a la grille
@@ -176,15 +176,15 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
         // dbo.FirstUpper(LibelleDeveloppe) + ' ' (premiere lettre en majuscule, le reste en minuscules, comme OrganesPc).
         var civilite = A("ref.Civilite", "LibelleDeveloppe")
             ? "ISNULL(UPPER(LEFT(cv.LibelleDeveloppe, 1)) + LOWER(SUBSTRING(cv.LibelleDeveloppe, 2, 4000)) + ' ', '')" : "''";
-        var prevention = A("pcol.Instance", "IdPrevention") && A("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NOM_AFFAIRE");
+        var prevention = A("pcol.Instance", "IdPrevention") && A("pcol.Prevention", "Id", "NomAffaire");
         var pc = A("pcol.Instance", "IdProcedure") && A("pcol.ProcedureCollective", "Id");
-        var aPrevention = prevention ? "EXISTS (SELECT 1 FROM v2.PREVENTION AS p0 WHERE p0.PREVE_ID_PREVE = ri.IdPrevention)" : "1 = 0";
+        var aPrevention = prevention ? "EXISTS (SELECT 1 FROM pcol.Prevention AS p0 WHERE p0.Id = ri.IdPrevention)" : "1 = 0";
         var aPc = pc ? "EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS c0 WHERE c0.Id = ri.IdProcedure)" : "1 = 0";
         var familles = new List<string>();
         if (prevention)
             familles.Add($"""
-                SELECT 'PRV', {Espaces("pv.PREVE_NOM_AFFAIRE")}, {Adresse("v2.PREVENTION", "pv", "PREVE_ID_ADRBS")}
-                FROM v2.PREVENTION AS pv WHERE pv.PREVE_ID_PREVE = ri.IdPrevention
+                SELECT 'PRV', {Espaces("pv.NomAffaire")}, {Adresse("pcol.Prevention", "pv", "IdAdresse")}
+                FROM pcol.Prevention AS pv WHERE pv.Id = ri.IdPrevention
                 """);
         if (pc && A("pcol.IntervenantProcedure", "IdProcedure", "FonctionOrgane", "Civilite", "Denomination") && A("ref.Civilite", "Code"))
             familles.Add($"""
@@ -194,14 +194,14 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
                 FROM pcol.IntervenantProcedure AS ip JOIN ref.Civilite AS cv ON cv.Code = ip.Civilite
                 WHERE ip.IdProcedure = ri.IdProcedure AND NOT {aPrevention} AND {aPc}
                 """);
-        if (A("v2.PARTICIPANT", "PRTCP_ID_MSINS", "PRTCP_NOM", "PRTCP_COMPLEMENT_NOM", "PRTCP_CIVILITE") && A("v2.MESURE", "MSINS_ID_MSINS", "MSINS_ID_DCJDC", "MSINS_NUM_MESURE")
+        if (A("pcol.ParticipantNomme", "IdMesure", "Denomination", "ComplementDenomination", "Civilite") && A("pcol.Mesure", "Id", "IdDecision", "NumeroMesure")
             && A("ref.Civilite", "Code"))
             // « PRTCP_NOM + ' ' + PRTCP_COMPLEMENT_NOM » sans ISNULL, comme RIG v2 (:177) : un complement vide rend le libelle vide.
             familles.Add($"""
-                SELECT 'EXP', {Espaces($"{civilite} + pa.PRTCP_NOM + ' ' + pa.PRTCP_COMPLEMENT_NOM")}, {Adresse("v2.PARTICIPANT", "pa", "PRTCP_ID_ADRBS")}
-                FROM v2.PARTICIPANT AS pa JOIN ref.Civilite AS cv ON cv.Code = pa.PRTCP_CIVILITE
-                WHERE pa.PRTCP_ID_MSINS = (SELECT TOP (1) m.MSINS_ID_MSINS FROM v2.MESURE AS m JOIN pcol.Decision AS d3 ON d3.Id = m.MSINS_ID_DCJDC
-                                           WHERE d3.IdInstance = ri.Id ORDER BY m.MSINS_NUM_MESURE DESC)
+                SELECT 'EXP', {Espaces($"{civilite} + pa.Denomination + ' ' + pa.ComplementDenomination")}, {Adresse("pcol.ParticipantNomme", "pa", "IdAdresse")}
+                FROM pcol.ParticipantNomme AS pa JOIN ref.Civilite AS cv ON cv.Code = pa.Civilite
+                WHERE pa.IdMesure = (SELECT TOP (1) m.Id FROM pcol.Mesure AS m JOIN pcol.Decision AS d3 ON d3.Id = m.IdDecision
+                                           WHERE d3.IdInstance = ri.Id ORDER BY m.NumeroMesure DESC)
                   AND NOT {aPrevention} AND NOT {aPc}
                 """);
         if (familles.Count == 0) return "";

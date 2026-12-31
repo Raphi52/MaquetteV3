@@ -92,8 +92,8 @@ internal static class GestesEntreprises
         var dossiers = await ReporterAsync(cn, tx, "rcs.Dossier", "Id", "IdIdentite", Citee("IdIdentite"), idAncienne, idGardee, ct);
         var procedures = await ReporterAsync(cn, tx, "pcol.ProcedureCollective", "Id", "IdIdentite",
             $"{Citee("IdIdentite")} OR IdDossier IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
-        var preventions = await ReporterV2Async(cn, tx, "PREVENTION", "PREVE_ID_PREVE", "PREVE_ID_RPRTR",
-            $"{Citee("PREVE_ID_RPRTR")} OR PREVE_ID_DSRCS IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
+        var preventions = await ReporterAsync(cn, tx, "pcol.Prevention", "Id", "IdIdentite",
+            $"{Citee("IdIdentite")} OR IdDossier IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
         // Ses places d'instance et ses dettes visent ses identites, qui passent a la gardee avec elle (PersonnesRcs.ReunirAsync) : le journal les nomme.
         var parties = await LireAsync(cn, tx, $"SELECT Id FROM pcol.Partie WHERE {Citee("IdIdentite")} ORDER BY Id;", idAncienne, idGardee, ct);
         var debiteurs = await LireAsync(cn, tx, $"SELECT Id FROM rcs.PartieSurete WHERE Qualite = N'Debiteur' AND {Citee("IdIdentite")} ORDER BY Id;", idAncienne, idGardee, ct);

@@ -56,12 +56,12 @@ internal static class EtiquettesDuGreffe
         await using var cmd = new SqlCommand($"""
             SELECT i.Id, ISNULL(i.NumeroRole, ''), ISNULL(p.Civilite, ''), ISNULL(p.Denomination, ''),
                    ISNULL(p.QualitePartie, ''), ISNULL(pos.Civilite, ''), ISNULL(pos.Denomination, ''), ISNULL(pla.Civilite, ''),
-                   ISNULL(pla.Denomination, ''), ISNULL(mp.R_MODEPRESEN_DEVELOPPE_EDIT, '')
+                   ISNULL(pla.Denomination, ''), ISNULL(mp.LibelleDeveloppe, '')
             FROM pcol.Instance AS i
             INNER JOIN pcol.PartieNommee AS p ON p.IdInstance = i.Id
             LEFT JOIN pcol.AvocatNomme AS pos ON pos.Id = p.IdPostulant
             LEFT JOIN pcol.AvocatNomme AS pla ON pla.Id = p.IdPlaidant
-            INNER JOIN v2.MODE_PRESENTATION AS mp ON mp.R_MODEPRESEN_VALEUR = p.ModePresentation
+            INNER JOIN pcol.ModePresentation AS mp ON mp.Code = p.ModePresentation
             WHERE i.Id IN ({string.Join(", ", marques)})
             ORDER BY p.Ordre, p.Id
             """, cn);

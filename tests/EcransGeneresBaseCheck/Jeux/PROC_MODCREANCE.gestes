@@ -33,9 +33,9 @@ Montants admis › Privilégié échu = 1300.00
 Montants admis › Chirographaire échu = 250.75
 Montants admis › Rejeté = 34.56
 Créance › Créancier = CREANCIER ATTENTE B
-controle: SELECT CAST(CRNPC_ADMIS_PRIVI_ECHU AS decimal(19,2)) FROM v2.CREANCE_PC WHERE CRNPC_ID_CRNPC = 2202203 => 1300.00
-controle: SELECT CAST(CRNPC_REJETE AS decimal(19,2)) FROM v2.CREANCE_PC WHERE CRNPC_ID_CRNPC = 2202203 => 34.56
-controle: SELECT CAST(CRNPC_ADMIS_PRIVI_ECHU + CRNPC_ADMIS_CHIRO_ECHU AS decimal(19,2)) FROM v2.CREANCE_PC WHERE CRNPC_ID_CRNPC = 2202203 => 1550.75
+controle: SELECT CAST(CRNPC_ADMIS_PRIVI_ECHU AS decimal(19,2)) FROM jeu.CreanceNommeeV2 WHERE CRNPC_ID_CRNPC = 2202203 => 1300.00
+controle: SELECT CAST(CRNPC_REJETE AS decimal(19,2)) FROM jeu.CreanceNommeeV2 WHERE CRNPC_ID_CRNPC = 2202203 => 34.56
+controle: SELECT CAST(CRNPC_ADMIS_PRIVI_ECHU + CRNPC_ADMIS_CHIRO_ECHU AS decimal(19,2)) FROM jeu.CreanceNommeeV2 WHERE CRNPC_ID_CRNPC = 2202203 => 1550.75
 ---
 # 4. Les memes valeurs : rien a enregistrer.
 geste: Enregistrer

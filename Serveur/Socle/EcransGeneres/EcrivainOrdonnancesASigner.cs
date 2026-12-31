@@ -586,8 +586,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             ? "i.NumeroRepertoire" : "CAST(NULL AS varchar(20))";
         var numeroPc = (await EditionsV2.ColonnesAsync(geste, "pcol.ProcedureCollective", ct)).Contains("NumeroProcedure")
             ? "(SELECT pc.NumeroProcedure FROM pcol.ProcedureCollective AS pc WHERE pc.Id = i.IdProcedure)" : "CAST(NULL AS varchar(20))";
-        var numeroPrevention = (await EditionsV2.ColonnesAsync(geste, "v2.PREVENTION", ct)).Contains("PREVE_NUM_PRV")
-            ? "(SELECT pv.PREVE_NUM_PRV FROM v2.PREVENTION AS pv WHERE pv.PREVE_ID_PREVE = i.IdPrevention)" : "CAST(NULL AS varchar(20))";
+        var numeroPrevention = (await EditionsV2.ColonnesAsync(geste, "pcol.Prevention", ct)).Contains("NumeroPrevention")
+            ? "(SELECT pv.NumeroPrevention FROM pcol.Prevention AS pv WHERE pv.Id = i.IdPrevention)" : "CAST(NULL AS varchar(20))";
         await using var r = await geste.LireAsync($"""
             SELECT i.NomCourant AS INSTN_NOM_COURANT, i.IdAffaire AS INSTN_ID_AFFRE, i.IdProcedure AS INSTN_ID_PRCLL, i.IdPrevention AS INSTN_ID_PREVE, i.NumeroSource AS INSTN_NUMERO_SOURCE, i.NatureAffaire AS INSTN_NATURE_AFFAIRE,
                    i.NatureParticuliere AS INSTN_NAT_AFF_PART, i.TypeActeProcedure AS INSTN_CODE_ACTE_PROCE, td.TypeEvenement AS R_TYPEDECISI_CODE_EVE_PRO, ce.TypeEvenementProcedure AS R_CODEEVEPRO_CODE_EVE_PRO_PC,
@@ -711,9 +711,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             || await DepotsPcV2.CodeAsync(geste, c.CodePc, ct, avecDepot: false) is not { } codePc)
             return ([], null);
         var prevention = c.IdPc is null;
-        var (table, cle, numero, sourceDe) = prevention ? ("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", "PREVE_NUMERO_SOURCE")
-            : ("pcol.ProcedureCollective", "Id", "NumeroProcedure", "NumeroSource");
-        var numeroPorteur = await RelancesRsurv.Scalaire(geste, $"SELECT {numero} FROM {table} WHERE {cle} = @p", ct,
+        var (table, numero) = prevention ? ("pcol.Prevention", "NumeroPrevention") : ("pcol.ProcedureCollective", "NumeroProcedure");
+        var numeroPorteur = await RelancesRsurv.Scalaire(geste, $"SELECT {numero} FROM {table} WHERE Id = @p", ct,
                                                          new SqlParameter("@p", idPorteur)) as string ?? "";
         var pc = prevention ? await DepotsPcV2.TrouverPreventionAsync(geste, numeroPorteur, ct) : await DepotsPcV2.TrouverAsync(geste, numeroPorteur, ct);
         if (pc is null) return ([], null);
@@ -740,8 +739,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         string source = "";
         await using (var r = await geste.LireAsync($"""
             SELECT e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.NumeroSource AS EVNPR_NUMERO_SOURCE, e.NumeroOrdre AS EVNPR_NUM_ORDRE, e.DateEvenement AS EVNPR_DATE, CONVERT(bit, ISNULL(e.APieceNumerisee, 0)) AS Piece,
-                   p.{sourceDe} AS Porteur
-            FROM pcol.Evenement AS e CROSS JOIN {table} AS p WHERE e.Id = @e AND p.{cle} = @p
+                   p.NumeroSource AS Porteur
+            FROM pcol.Evenement AS e CROSS JOIN {table} AS p WHERE e.Id = @e AND p.Id = @p
             """, ct, new SqlParameter("@e", idEve.Value), new SqlParameter("@p", idPorteur)))
             if (await r.ReadAsync(ct))
             {
@@ -1449,11 +1448,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     {
         var aTraiter = new List<(int Decision, DateTime Date, string Type, int? Mesure, string Numero, string Role)>();
         await using (var r = await geste.LireAsync("""
-            SELECT d.Id AS DCJDC_ID_DCJDC, d.DateDecision AS DCJDC_DATE, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, i.NumeroRole AS INSTN_NUM_ROLE
+            SELECT d.Id AS DCJDC_ID_DCJDC, d.DateDecision AS DCJDC_DATE, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.Id AS MSINS_ID_MSINS, m.NumeroMesure AS MSINS_NUM_MESURE, i.NumeroRole AS INSTN_NUM_ROLE
             FROM pcol.Decision AS d
             JOIN pcol.Instance AS i ON i.Id = d.IdInstance
             JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
-            OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.Id ORDER BY x.MSINS_ID_MSINS) AS m
+            OUTER APPLY (SELECT TOP (1) x.Id, x.NumeroMesure FROM pcol.Mesure AS x WHERE x.IdDecision = d.Id ORDER BY x.Id) AS m
             WHERE d.IdInstance = @i AND ISNULL(td.TypeMesure, '') <> '' AND d.DateDecision IS NOT NULL
             ORDER BY d.NumeroOrdre, d.Id
             """, ct, new SqlParameter("@i", idInstance)))
@@ -1465,10 +1464,10 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var nouvelles = new List<string>();
         foreach (var (decision, dateDecision, type, mesure, numeroLu, role) in aTraiter)
         {
-            var id = mesure ?? await geste.InsererAsync("v2.MESURE", "MSINS_ID_MSINS", new Dictionary<string, object?>
+            var id = mesure ?? await geste.InsererAsync("pcol.Mesure", "Id", new Dictionary<string, object?>
             {
-                ["MSINS_ID_DCJDC"] = decision, ["MSINS_ID_INSTN"] = idInstance, ["MSINS_NUM_ORDRE"] = (short)1, ["MSINS_TYPE_MESURE"] = type,
-                ["MSINS_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+                ["IdDecision"] = decision, ["IdInstance"] = idInstance, ["Ordre"] = (short)1, ["TypeMesure"] = type,
+                ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             }, ct);
             var numero = numeroLu;
             if (numero.Length == 0)
@@ -1479,7 +1478,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 numero = n.Numero;
                 nouvelles.Add(numero);
             }
-            await geste.EcrireAsync("UPDATE v2.MESURE SET MSINS_DATE_OUVERTURE = @date, MSINS_NUM_MESURE = @num WHERE MSINS_ID_MSINS = @m", ct,
+            await geste.EcrireAsync("UPDATE pcol.Mesure SET DateOuverture = @date, NumeroMesure = @num WHERE Id = @m", ct,
                 new SqlParameter("@date", dateDecision), new SqlParameter("@num", numero), new SqlParameter("@m", id));
         }
         return (nouvelles, null);
@@ -1495,8 +1494,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             """, ct, new SqlParameter("@i", o.IdInstance)))
             while (await r.ReadAsync(ct)) numeros.Add(r.GetString(0));
         await using (var r = await geste.LireAsync("""
-            SELECT m.MSINS_NUM_MESURE FROM v2.MESURE AS m JOIN pcol.Decision AS d ON d.Id = m.MSINS_ID_DCJDC
-            WHERE d.IdInstance = @i AND m.MSINS_NUM_MESURE IS NOT NULL ORDER BY d.NumeroOrdre, m.MSINS_ID_MSINS
+            SELECT m.NumeroMesure AS MSINS_NUM_MESURE FROM pcol.Mesure AS m JOIN pcol.Decision AS d ON d.Id = m.IdDecision
+            WHERE d.IdInstance = @i AND m.NumeroMesure IS NOT NULL ORDER BY d.NumeroOrdre, m.Id
             """, ct, new SqlParameter("@i", o.IdInstance)))
             while (await r.ReadAsync(ct)) numeros.Add(r.GetString(0));
         return string.Join(" ", numeros.Where(x => x.Length > 0));

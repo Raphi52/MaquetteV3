@@ -443,8 +443,8 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     private static async Task<string> ProcedureDeAsync(SqlConnection cn, int instance, CancellationToken ct)
     {
         const string sql = """
-            SELECT COALESCE(p.NumeroProcedure, r.PREVE_NUM_PRV, '') FROM pcol.Instance AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
-            LEFT JOIN v2.PREVENTION AS r ON r.PREVE_ID_PREVE = i.IdPrevention WHERE i.Id = @i
+            SELECT COALESCE(p.NumeroProcedure, r.NumeroPrevention, '') FROM pcol.Instance AS i LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
+            LEFT JOIN pcol.Prevention AS r ON r.Id = i.IdPrevention WHERE i.Id = @i
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn);

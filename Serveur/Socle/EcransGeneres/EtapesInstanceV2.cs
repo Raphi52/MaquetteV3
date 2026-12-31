@@ -476,11 +476,11 @@ internal static partial class EtapesInstanceV2
     /// assistants (R_MODEPRESEN_SAISIE_ASSISTANT, EstAssiste :123-128) ?</summary>
     private static async Task<(bool Representant, bool Assistant)> ModeAsync(GesteEnCours geste, string mode, CancellationToken ct)
     {
-        if (mode.Length == 0 || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MODE_PRESENTATION')", ct) is null or DBNull) return (false, false);
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.MODE_PRESENTATION", ct);
+        if (mode.Length == 0 || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'pcol.ModePresentation')", ct) is null or DBNull) return (false, false);
+        var col = await RelancesRsurv.ColonnesAsync(geste, "pcol.ModePresentation", ct);
         string C(string c) => col.Contains(c) ? $"CONVERT(bit, ISNULL({c}, 0))" : "CONVERT(bit, 0)";
         await using var r = await geste.LireAsync($"""
-            SELECT {C("R_MODEPRESEN_SAISIE_REPRESENTANT")}, {C("R_MODEPRESEN_SAISIE_ASSISTANT")} FROM v2.MODE_PRESENTATION WHERE R_MODEPRESEN_VALEUR = @m
+            SELECT {C("AvecRepresentant")}, {C("AvecAssistant")} FROM pcol.ModePresentation WHERE Code = @m
             """, ct, new SqlParameter("@m", mode));
         return await r.ReadAsync(ct) ? (r.GetBoolean(0), r.GetBoolean(1)) : (false, false);
     }
@@ -641,7 +641,7 @@ internal static partial class EtapesInstanceV2
         // « R » (représenté par) n'est pas à la saisie dans MODE_PRESENTATION : RIG v2 le pose lui-même en choisissant l'avocat (RIG_DEV : 28 parties « R » d'ordonnance,
         // toutes avec leur postulant). Sans cette lecture, toute requête représentée était refusée (7028083 rejouée le 23/12/2026).
         var poseParLAvocat = representation == "R" && V(ChampPostulant, "").Length > 0;
-        if (representation.Length > 0 && !await ExisteAsync(geste, "v2.MODE_PRESENTATION", "R_MODEPRESEN_VALEUR", representation, ct, poseParLAvocat ? null : "R_MODEPRESEN_UTILISABLE_SAISIE"))
+        if (representation.Length > 0 && !await ExisteAsync(geste, "pcol.ModePresentation", "Code", representation, ct, poseParLAvocat ? null : "EstActif"))
             erreurs.Add(Erreur(S, ChampRepresentation, $"« {ChampRepresentation} » : « {representation} » n'est pas un mode de représentation proposé à la saisie (table MODE_PRESENTATION)."));
         if (qualifiant.Length > 0 && (qualifiant[0] != lettre
                                       || !await ExisteAsync(geste, "pcol.QualitePartie", "Code", qualifiant, ct, "EstActif")))
@@ -1178,12 +1178,12 @@ internal static partial class EtapesInstanceV2
 
     private static async Task<List<DecisionLue>> DecisionsAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var mesure = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MESURE')", ct) is not (null or DBNull)
-                     && (await RelancesRsurv.ColonnesAsync(geste, "v2.MESURE", ct)).Contains("MSINS_ID_DCJDC")
-            ? "(SELECT TOP (1) CONVERT(varchar(20), ISNULL(m.MSINS_NUM_MESURE, m.MSINS_ID_MSINS)) FROM v2.MESURE AS m WHERE m.MSINS_ID_DCJDC = d.Id)"
+        var mesure = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'pcol.Mesure')", ct) is not (null or DBNull)
+                     && (await RelancesRsurv.ColonnesAsync(geste, "pcol.Mesure", ct)).Contains("IdDecision")
+            ? "(SELECT TOP (1) CONVERT(varchar(20), ISNULL(m.NumeroMesure, m.Id)) FROM pcol.Mesure AS m WHERE m.IdDecision = d.Id)"
             : "NULL";
-        if (mesure != "NULL" && !(await RelancesRsurv.ColonnesAsync(geste, "v2.MESURE", ct)).Contains("MSINS_NUM_MESURE"))
-            mesure = mesure.Replace("ISNULL(m.MSINS_NUM_MESURE, m.MSINS_ID_MSINS)", "m.MSINS_ID_MSINS", StringComparison.Ordinal);
+        if (mesure != "NULL" && !(await RelancesRsurv.ColonnesAsync(geste, "pcol.Mesure", ct)).Contains("NumeroMesure"))
+            mesure = mesure.Replace("ISNULL(m.NumeroMesure, m.Id)", "m.Id", StringComparison.Ordinal);
         var l = new List<DecisionLue>();
         await using var r = await geste.LireAsync($"""
             SELECT d.Id AS DCJDC_ID_DCJDC, d.TypeDecision AS DCJDC_TYPE_DECISION, d.DatePrevue AS DCJDC_DATE_PREVUE, d.DateDecision AS DCJDC_DATE, d.SensDecision AS Sens,
@@ -1451,11 +1451,11 @@ internal static partial class EtapesInstanceV2
     /// <summary>Le juge principal de l'instance (Instance.ListeJugesInstance, JUGIN_QUALIF_JUGE « PRINC »), null sans lui.</summary>
     private static async Task<int?> JugePrincipalAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.INSTANCE_JUGE')", ct) is null or DBNull) return null;
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE_JUGE", ct);
-        if (!col.Contains("JUGIN_QUALIF_JUGE") || !col.Contains("JUGIN_ID_JUG") || !col.Contains("JUGIN_ID_INSTN")) return null;
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'pcol.InstanceMagistrat')", ct) is null or DBNull) return null;
+        var col = await RelancesRsurv.ColonnesAsync(geste, "pcol.InstanceMagistrat", ct);
+        if (!col.Contains("Qualite") || !col.Contains("IdJuge") || !col.Contains("IdInstance")) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) JUGIN_ID_JUG FROM v2.INSTANCE_JUGE WHERE JUGIN_ID_INSTN = @i AND JUGIN_QUALIF_JUGE = 'PRINC' AND JUGIN_ID_JUG IS NOT NULL
+            SELECT TOP (1) IdJuge AS JUGIN_ID_JUG FROM pcol.InstanceMagistrat WHERE IdInstance = @i AND Qualite = 'PRINC' AND IdJuge IS NOT NULL
             """, ct, new SqlParameter("@i", idInstance));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
@@ -1509,7 +1509,7 @@ internal static partial class EtapesInstanceV2
         }
         foreach (var (champ, table, colonne, nom) in new[]
                  {
-                     (ChampJuridictionExterieure, "ref.Juridiction", "Code", "JURIDICTION_EXTERIEURE"), (ChampQualifJuridiction, "v2.QUALIF_JURIDICTION", "R_QUALIFJURI_VALEUR", "QUALIF_JURIDICTION"),
+                     (ChampJuridictionExterieure, "ref.Juridiction", "Code", "JURIDICTION_EXTERIEURE"), (ChampQualifJuridiction, "pcol.QualiteJuridiction", "Code", "QUALIF_JURIDICTION"),
                      (ChampCodeActeRecours, "pcol.TypeActeProcedure", "Code", "CODE_ACTE_PROCE"), (ChampSensRecours, "pcol.SensDecision", "Code", "SENS_GENERAL"),
                  })
             if (Code(Saisi(champ)) is { Length: > 0 } code && !await ExisteAsync(geste, table, colonne, code, ct))
@@ -1756,7 +1756,7 @@ internal static partial class EtapesInstanceV2
         string actuel = ""; DateTime? depart = null; var etapes = 0;
         if (colI.Contains("Calendrier"))
             await using (var r = await geste.LireAsync("""
-                SELECT ISNULL(Calendrier, '') AS Cal, DateDebutCalendrier AS INSTN_DATE_DEBUT_CAL, (SELECT COUNT(*) FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i) AS N
+                SELECT ISNULL(Calendrier, '') AS Cal, DateDebutCalendrier AS INSTN_DATE_DEBUT_CAL, (SELECT COUNT(*) FROM pcol.EtapeCalendrier WHERE IdInstance = @i) AS N
                 FROM pcol.Instance WHERE Id = @i
                 """, ct, new SqlParameter("@i", i.Id)))
                 if (await r.ReadAsync(ct)) { actuel = r.GetString(0); depart = FormeLigne.DateDe(r, "INSTN_DATE_DEBUT_CAL"); etapes = Convert.ToInt32(r["N"], CultureInfo.InvariantCulture); }
@@ -1766,7 +1766,7 @@ internal static partial class EtapesInstanceV2
             if (etapes == 0 && actuel.Length == 0) { erreurs.Add(Erreur(S, ChampSupprimerCalendrier, $"L'instance {role} n'a pas de calendrier.")); return; }
             plan.Actions.Add(async (g, e, c) =>
             {
-                await g.EcrireAsync("DELETE FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i", c, new SqlParameter("@i", i.Id));
+                await g.EcrireAsync("DELETE FROM pcol.EtapeCalendrier WHERE IdInstance = @i", c, new SqlParameter("@i", i.Id));
                 await g.EcrireAsync("UPDATE pcol.Instance SET Calendrier = NULL, DateDebutCalendrier = NULL, NumeroEtapeCalendrier = NULL WHERE Id = @i", c,
                     new SqlParameter("@i", i.Id));
                 e.Precisions.Add($"calendrier {actuel} supprimé ({etapes} étape{(etapes > 1 ? "s" : "")})");
@@ -1804,9 +1804,9 @@ internal static partial class EtapesInstanceV2
         if (!existe) { erreurs.Add(Erreur(S, ChampCalendrier, $"« {ChampCalendrier} » : « {code} » n'est pas un calendrier de la table CALENDRIER.")); return; }
         var codes = new List<EtapeCodee>();
         await using (var r = await geste.LireAsync("""
-            SELECT LCETPCAL_NUM_ETAPE, LCETPCAL_CODE_ETAPE_CALENDRIER, ISNULL(LCETPCAL_DELAI, 0), ISNULL(LCETPCAL_TYPE_CLASSEMENT, ''), ISNULL(LCETPCAL_CHAMBRE, ''),
-                   ISNULL(LCETPCAL_SECTION, ''), ISNULL(LCETPCAL_NB_JOUR_RECH_AUD, 0)
-            FROM v2.LISTE_CODE_ETAPE_CALENDRIER WHERE LCETPCAL_CALENDRIER = @c ORDER BY LCETPCAL_NUM_ETAPE
+            SELECT NumeroEtape, TypeEtapeCalendrier, ISNULL(Delai, 0), ISNULL(TypeClassement, ''), ISNULL(Chambre, ''),
+                   ISNULL(Section, ''), ISNULL(JoursRechercheAudience, 0)
+            FROM pcol.ModeleCalendrier WHERE Calendrier = @c ORDER BY NumeroEtape
             """, ct, new SqlParameter("@c", code)))
             while (await r.ReadAsync(ct))
                 codes.Add(new(Convert.ToInt32(r[0], CultureInfo.InvariantCulture), r.GetString(1), Convert.ToInt32(r[2], CultureInfo.InvariantCulture), r.GetString(3),
@@ -1838,9 +1838,9 @@ internal static partial class EtapesInstanceV2
                     }
                     else sansAudience = $"Impossible de paramétrer l'audience / le cabinet futur ! Aucune audience / aucun cabinet adéquat n'a été trouvé dans les {x.JoursRecherche} jours qui suivent le {FormeLigne.Date(date)}";
                 }
-                await InsererAsync(g, "v2.ETAPE_CALENDRIER", "ETPCA_ID_ETPCA", new Dictionary<string, object?>
+                await InsererAsync(g, "pcol.EtapeCalendrier", "Id", new Dictionary<string, object?>
                 {
-                    ["ETPCA_ID_INSTN"] = i.Id, ["ETPCA_NUM_ORDRE"] = (short)x.Numero, ["ETPCA_DATE"] = date, ["ETPCA_CODE_ETAPE_CALENDRIER"] = x.Code,
+                    ["IdInstance"] = i.Id, ["Ordre"] = (short)x.Numero, ["DateEtape"] = date, ["TypeEtapeCalendrier"] = x.Code,
                 }, c);
             }
             e.Precisions.Add($"calendrier {code} créé au {FormeLigne.Date(debut)} ({codes.Count} étape{(codes.Count > 1 ? "s" : "")})");
@@ -2314,13 +2314,13 @@ internal static partial class EtapesInstanceV2
         ]);
 
         // Calendrier.
-        var colK = await ColonnesAsync(cn, "v2.ETAPE_CALENDRIER", ct);
+        var colK = await ColonnesAsync(cn, "pcol.EtapeCalendrier", ct);
         var etapes = await LignesAsync(cn, $"""
-            SELECT {C(colK, "e", "ETPCA_NUM_ORDRE")} AS ETPCA_NUM_ORDRE, {C(colK, "e", "ETPCA_DATE")} AS ETPCA_DATE,
-                   {C(colK, "e", "ETPCA_CODE_ETAPE_CALENDRIER")} AS ETPCA_CODE_ETAPE_CALENDRIER
-            FROM v2.ETAPE_CALENDRIER AS e WHERE e.ETPCA_ID_INSTN = @id ORDER BY 1, e.ETPCA_ID_ETPCA
+            SELECT {C(colK, "e", "Ordre")} AS ETPCA_NUM_ORDRE, {C(colK, "e", "DateEtape")} AS ETPCA_DATE,
+                   {C(colK, "e", "TypeEtapeCalendrier")} AS ETPCA_CODE_ETAPE_CALENDRIER
+            FROM pcol.EtapeCalendrier AS e WHERE e.IdInstance = @id ORDER BY 1, e.Id
             """, i.Id, r => [Convert.ToString(r["ETPCA_NUM_ORDRE"], CultureInfo.InvariantCulture) ?? "", FormeLigne.Date(FormeLigne.DateDe(r, "ETPCA_DATE")),
-                              FormeLigne.Texte(r, "ETPCA_CODE_ETAPE_CALENDRIER")], ct, "v2.ETAPE_CALENDRIER");
+                              FormeLigne.Texte(r, "ETPCA_CODE_ETAPE_CALENDRIER")], ct, "pcol.EtapeCalendrier");
         var calendrier = await LignesAsync(cn, "SELECT Calendrier, DateDebutCalendrier FROM pcol.Instance WHERE Id = @id", i.Id,
             r => [FormeLigne.Texte(r, "Calendrier"), FormeLigne.DateFiche(FormeLigne.DateDe(r, "DateDebutCalendrier"))], ct, "pcol.Instance", "Calendrier");
         var cal = calendrier.FirstOrDefault() ?? ["", ""];
@@ -2369,8 +2369,7 @@ internal static partial class EtapesInstanceV2
         if (col.Contains("CFEC_NUM_ENTITE"))
         {
             string C(string c) => col.Contains(c) ? "c." + c : "NULL";
-            var etat = (await ColonnesAsync(cn, "v2.ETAT_TRAITMENT", ct)).Contains("R_ETATTRAITM_LIBELLE_ECRAN")
-                ? $"(SELECT TOP (1) t.R_ETATTRAITM_LIBELLE_ECRAN FROM v2.ETAT_TRAITMENT AS t WHERE t.R_ETATTRAITM_VALEUR = {C("CFEC_ETAT")})" : C("CFEC_ETAT");
+            var etat = $"(SELECT TOP (1) t.Libelle FROM {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t WHERE t.Code = {C("CFEC_ETAT")})";
             var mandataire = (await ColonnesAsync(cn, "pcol.MandataireNomme", ct)).Contains("Denomination")
                 ? $"(SELECT TOP (1) RTRIM(m.Denomination) FROM pcol.MandataireNomme AS m WHERE m.Id = {C("CFEC_ID_DESTINATAIRE")})" : "NULL";
             var institution = (await ColonnesAsync(cn, "v2.DESTINATAIRE_INSTITUTIONNEL", ct)).Contains("DTINS_LIBELLE")

@@ -102,19 +102,6 @@ INSERT INTO jeu.ReponseDefendeurV2 (RPNDF_ID_RPNDF, RPNDF_ID_INSTN, RPNDF_CODE_R
 -- demande, calendrier, evenements). Les colonnes des tables partagees (PARTIE, APPEL_AFFAIRE, DECISION_JUDICIAIRE, TYPE_DECISION...) sont
 -- posees par les jeux joues apres celui-ci (PROC_MPCS.sql, PROC_RETAUD.sql...) avant les gestes ; ici, les lignes et les tables neuves,
 -- aux types de RIG_DEV, colonnes nullables (Retires\PROC_XXAFF.sql insere dans ETAPE_CALENDRIER et CHEF_DEMANDE deux colonnes seulement).
-IF OBJECT_ID(N'v2.MODE_PRESENTATION') IS NULL
-    CREATE TABLE v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_MODEPRESEN_SAISIE_REPRESENTANT bit NULL,
-        R_MODEPRESEN_SAISIE_ASSISTANT bit NULL);
-IF OBJECT_ID(N'v2.LISTE_CODE_ETAPE_CALENDRIER') IS NULL
-    CREATE TABLE v2.LISTE_CODE_ETAPE_CALENDRIER (LCETPCAL_ID_LCETPCAL int NOT NULL PRIMARY KEY, LCETPCAL_CALENDRIER varchar(10) NOT NULL,
-        LCETPCAL_NUM_ETAPE smallint NOT NULL, LCETPCAL_CODE_ETAPE_CALENDRIER varchar(10) NOT NULL, LCETPCAL_DELAI smallint NULL,
-        LCETPCAL_TYPE_CLASSEMENT varchar(5) NULL, LCETPCAL_CODE_EVE_PRO varchar(10) NULL, LCETPCAL_CHAMBRE varchar(5) NULL,
-        LCETPCAL_SECTION varchar(10) NULL, LCETPCAL_NB_JOUR_RECH_AUD smallint NULL);
-IF OBJECT_ID(N'v2.ETAPE_CALENDRIER') IS NULL
-    CREATE TABLE v2.ETAPE_CALENDRIER (ETPCA_ID_ETPCA int NOT NULL PRIMARY KEY, ETPCA_ID_INSTN int NOT NULL);
-IF COL_LENGTH('v2.ETAPE_CALENDRIER', 'ETPCA_NUM_ORDRE') IS NULL ALTER TABLE v2.ETAPE_CALENDRIER ADD ETPCA_NUM_ORDRE smallint NULL;
-IF COL_LENGTH('v2.ETAPE_CALENDRIER', 'ETPCA_DATE') IS NULL ALTER TABLE v2.ETAPE_CALENDRIER ADD ETPCA_DATE datetime NULL;
-IF COL_LENGTH('v2.ETAPE_CALENDRIER', 'ETPCA_CODE_ETAPE_CALENDRIER') IS NULL ALTER TABLE v2.ETAPE_CALENDRIER ADD ETPCA_CODE_ETAPE_CALENDRIER varchar(10) NULL;
 -- Les references : qualifiants D, F, I (ceux de Partie.CreatePartie) et DOIP, FOLD retire de la saisie ; civilites PM et M. ; le mode A
 -- (attente, le defaut de Partie.Sauve ; RA vient de Retires\PROC_MODIF_REPER.sql) ; le classement PL42 ; trois audiences de la chambre CH42 (deux le 15/06/2099, a 14:00 et
 -- 16:00 ; une le 22/06/2099) ; le type JGT42 ; le code chef SOM42 dont le modele porte [Somme] ; le calendrier CAL42 a deux etapes de
@@ -125,22 +112,21 @@ INSERT INTO jeu.QualitePartieV2 (R_QUALIFPART_VALEUR, R_QUALIFPART_LIBELLE_ECRAN
     (''I'', ''intervenant'', 1);
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''PM'', ''PM'');
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''M.'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''M.'', ''M.'');
-IF NOT EXISTS (SELECT 1 FROM v2.MODE_PRESENTATION WHERE R_MODEPRESEN_VALEUR = ''A'') INSERT INTO v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR) VALUES (''A'');
+IF NOT EXISTS (SELECT 1 FROM jeu.ModePresentationV2 WHERE R_MODEPRESEN_VALEUR = ''A'') INSERT INTO jeu.ModePresentationV2 (R_MODEPRESEN_VALEUR) VALUES (''A'');
 INSERT INTO jeu.TypeClassementV2 (R_TYPECLASSE_VALEUR, R_TYPECLASSE_LIBELLE_ECRAN, R_TYPECLASSE_PRONONCE) VALUES (''PL42'', ''Plaidoirie du banc lot 42'', 0);
 SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, Chambre, EstAudience, TypeAudience) VALUES
     (1200411, ''20990615'', ''14:00'', ''CH42'', 1, ''AUD''), (1200412, ''20990615'', ''16:00'', ''CH42'', 1, ''AUD''), (1200413, ''20990622'', NULL, ''CH42'', 1, ''AUD''); SET IDENTITY_INSERT pcol.Audience OFF;
 INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN) VALUES (''JGT42'', ''Jugement du banc lot 42'');
 INSERT INTO jeu.TypeChefV2 (R_CODECHEF_VALEUR, R_CODECHEF_TEXTE_DEMANDE) VALUES (''SOM42'', ''- au paiement de la somme de [Somme] euros.'');
 INSERT INTO ref.Calendrier (Code, Libelle, CodeEvenementProcedureCreation) VALUES (''CAL42'', ''Calendrier du banc'', ''EV12'');
-INSERT INTO v2.LISTE_CODE_ETAPE_CALENDRIER (LCETPCAL_ID_LCETPCAL, LCETPCAL_CALENDRIER, LCETPCAL_NUM_ETAPE, LCETPCAL_CODE_ETAPE_CALENDRIER, LCETPCAL_DELAI,
+INSERT INTO jeu.ModeleCalendrierV2 (LCETPCAL_ID_LCETPCAL, LCETPCAL_CALENDRIER, LCETPCAL_NUM_ETAPE, LCETPCAL_CODE_ETAPE_CALENDRIER, LCETPCAL_DELAI,
     LCETPCAL_TYPE_CLASSEMENT, LCETPCAL_CHAMBRE, LCETPCAL_NB_JOUR_RECH_AUD) VALUES
     (1200451, ''CAL42'', 1, ''CONCL'', 2, ''PL42'', ''CH42'', 7), (1200452, ''CAL42'', 2, ''PLAID'', 3, NULL, NULL, NULL);';
 -- L'evenement EV42, propose a la saisie (R_CODEEVEPRO_UTILISABLE_SAISIE, colonne posee aussi par les jeux suivants : meme type).
 EXEC sp_executesql N'INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_UTILISABLE_SAISIE) VALUES (''EV42'', ''Dépôt du banc lot 42'', 1);';
 -- Le mode A propose a la saisie (R_MODEPRESEN_UTILISABLE_SAISIE, posee aussi par Retires\PROC_MODIF_REPER.sql, joue apres : meme
 -- type) ; le chef de demande et ses zones (OPE_CHEF_DEMANDE.cs:94-109), aux types des jeux PROC_IPE.sql et PROC_DBE_INJ.sql.
-IF COL_LENGTH('v2.MODE_PRESENTATION', 'R_MODEPRESEN_UTILISABLE_SAISIE') IS NULL ALTER TABLE v2.MODE_PRESENTATION ADD R_MODEPRESEN_UTILISABLE_SAISIE bit NULL;
-EXEC sp_executesql N'UPDATE v2.MODE_PRESENTATION SET R_MODEPRESEN_UTILISABLE_SAISIE = 1 WHERE R_MODEPRESEN_VALEUR = ''A'';';
+EXEC sp_executesql N'UPDATE jeu.ModePresentationV2 SET R_MODEPRESEN_UTILISABLE_SAISIE = 1 WHERE R_MODEPRESEN_VALEUR = ''A'';';
 -- Lot 42, 2e passe (10/12/2026) : les autres zones des sous-listes (EtapesInstanceV2.cs, en-tete) -- colonnes aux types de RIG_DEV, nullables :
 -- la partie (avocats, adresse, repertorie, naissance, aide juridictionnelle, assistants, delivrance, copie), l'appel (heure d'appel,
 -- commentaire), la decision (juge, greffier), la voie de recours (posee par PROC_DEST_REDA.sql, joue avant), l'evenement (auteur, texte).
@@ -169,11 +155,8 @@ INSERT INTO v2.CNG_RUBRIQUE_CONTROLE_RIG (CNGRC_ID_CNGRC, CNGRC_ID_CNGRU, CNGRC_
 -- rigv3_rep_RIGDEV_v3_20261204_110028 (lue le 10/12/2026) : COU_LIBRE (8, avec destinataire, COURR_LIBRE) et FICHE_INST (9, sans, FICHE_INSTANCE) ;
 -- et MJUDINACT, inactif, du banc. Les parametres d'edition COURR_LIBRE, MJUD_RECL et MJUD_RECL_LRAR de la meme copie (FICHE_INSTANCE est pose par
 -- Retires/PROC_COURRIERM.sql, JLRAR par PROC_SURVIP.sql).
-IF OBJECT_ID(N'v2.COURRIER_JUDICIAIRE') IS NULL
-    CREATE TABLE v2.COURRIER_JUDICIAIRE (COUJU_ID_COUJU int NOT NULL PRIMARY KEY, COUJU_CODE varchar(20) NOT NULL, COUJU_LIBELLE varchar(100) NOT NULL,
-        COUJU_CODE_PRMED varchar(40) NOT NULL, COUJU_WITH_DEST bit NOT NULL, COUJU_ACTIF bit NOT NULL, COUJU_TYPE_ENTITE varchar(100) NULL);
 EXEC sp_executesql N'
-INSERT INTO v2.COURRIER_JUDICIAIRE (COUJU_ID_COUJU, COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED, COUJU_WITH_DEST, COUJU_ACTIF, COUJU_TYPE_ENTITE) VALUES
+INSERT INTO jeu.CourrierJudiciaireV2 (COUJU_ID_COUJU, COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED, COUJU_WITH_DEST, COUJU_ACTIF, COUJU_TYPE_ENTITE) VALUES
     (8, ''COU_LIBRE'', ''Courrier libre'', ''COURR_LIBRE'', 1, 1, ''INSTANCE''),
     (9, ''FICHE_INST'', ''Fiche Instance'', ''FICHE_INSTANCE'', 0, 1, ''INSTANCE''),
     (1200491, ''MJUDINACT'', ''Courrier inactif du banc'', ''FICHE_INSTANCE'', 0, 0, ''INSTANCE'');

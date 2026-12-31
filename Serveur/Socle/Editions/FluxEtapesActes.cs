@@ -85,11 +85,11 @@ internal sealed partial class ExtractionJudiciaire
           .Ult("code DataMatrixDebut", piece == "1" ? "JUDO" + numero : "").Ult("code DataMatrixFin", piece == "1" ? "END/" + numero : "");
     }
 
-    /// <summary>« MontantDemandeTresor » : ce que l'ordonnance demande au Tresor (TPGOR_TOTAL_DEMANDE), le symbole de la monnaie du greffe a la suite. « MontantLettreDemandeTresor » (classe
+    /// <summary>« MontantDemandeTresor » : ce que l'ordonnance demande au Tresor (fac.LigneDemandeTresor), le symbole de la monnaie du greffe a la suite. « MontantLettreDemandeTresor » (classe
     /// ULT_MNTLETTRE) l'ecrit en lettres ; la production en serie des ordonnances (OTPG) ne joue pas cette classe et laisse le montant en chiffres (RIG_DEV, 4434626 et 4434749).</summary>
     private async Task DemandeAuTresorAsync(FluxXml.Noeud op, int idDecision)
     {
-        if (await Ligne("SELECT TOP (1) TPGOR_TOTAL_DEMANDE FROM v2.TPG_ORDONNANCE WHERE TPGOR_ID_DCJDC = @d", ("@d", idDecision)) is not { } o || o["TPGOR_TOTAL_DEMANDE"] is not { } total) return;
+        if (await Ligne("SELECT TOP (1) TotalDemande FROM fac.LigneDemandeTresor WHERE IdDecision = @d", ("@d", idDecision)) is not { } o || o["TotalDemande"] is not { } total) return;
         var montant = Convert.ToDecimal(total, CultureInfo.InvariantCulture);
         var symbole = FluxModelesHtml.Texte(await Scalaire("SELECT m.Symbole FROM ref.Greffe AS g JOIN ref.Monnaie AS m ON m.Code = g.Monnaie WHERE g.Code = @c", ("@c", await CodeGreffeAsync())));
         var chiffres = montant.ToString("#,##0.00", CultureInfo.InvariantCulture).Replace(',', ' ').Replace('.', ',') + (symbole.Length > 0 ? " " + symbole : "");
@@ -220,8 +220,8 @@ internal sealed partial class ExtractionJudiciaire
     private async Task JugesDeLInstanceAsync(FluxXml.Noeud etape, int idInstance, string operation, string qualite, string libelle)
     {
         foreach (var j in await Lignes("""
-                SELECT i.JUGIN_ID_JUGIN, j.Id AS JUG_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM, j.Statut AS JUG_STATUT
-                FROM v2.INSTANCE_JUGE AS i JOIN pcol.Juge AS j ON j.Id = i.JUGIN_ID_JUG WHERE i.JUGIN_ID_INSTN = @i AND i.JUGIN_QUALIF_JUGE = @q ORDER BY i.JUGIN_NUM_ORDRE, i.JUGIN_ID_JUGIN
+                SELECT i.Id AS JUGIN_ID_JUGIN, j.Id AS JUG_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM, j.Statut AS JUG_STATUT
+                FROM pcol.InstanceMagistrat AS i JOIN pcol.Juge AS j ON j.Id = i.IdJuge WHERE i.IdInstance = @i AND i.Qualite = @q ORDER BY i.Ordre, i.Id
                 """, ("@i", idInstance), ("@q", qualite)))
             etape.Operation(operation).Ult("ID_JUGIN : id juge instance", T(j, "JUGIN_ID_JUGIN")).Ult("qualif juge instance", libelle).Ult("id juge", T(j, "JUG_ID_JUG"))
                 .Ult("civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"))).Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"), "ABREGE_EDIT"))
@@ -252,9 +252,9 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Créance Transitoire");
         if (idInstance is not int id || await Ligne("""
-                SELECT c.CRTRA_ID_CRTRA, c.CRTRA_LIEU_CONTEST_CREANCE, c.CRTRA_OBSERVATIONS, c.CRTRA_REFERENCES_CR, c.CRTRA_REF_MAND, c.CRTRA_NATURE_CHIRO, c.CRTRA_NATURE_CONTESTATION,
-                       c.CRTRA_DATE_INSERTION_RIG, c.CRTRA_DATE_CREATION, c.CRTRA_REJETE, c.CRTRA_TOTAL_DECLARE, c.CRTRA_NATURE_CREANCE_ADM, c.CRTRA_NATURE_NONECHU, c.CRTRA_NATURE_PRIVI, c.CRTRA_NATURE_PROVI
-                FROM pcol.Instance AS i JOIN v2.CREANCE_TRANSITOIRE AS c ON c.CRTRA_ID_CRTRA = i.IdCreanceTransitoire WHERE i.Id = @i
+                SELECT c.Id AS CRTRA_ID_CRTRA, c.LieuConvocation AS CRTRA_LIEU_CONTEST_CREANCE, c.Observations AS CRTRA_OBSERVATIONS, c.ReferencesCreancier AS CRTRA_REFERENCES_CR, c.ReferencesMandataire AS CRTRA_REF_MAND, c.NatureChirographaire AS CRTRA_NATURE_CHIRO, c.NatureContestation AS CRTRA_NATURE_CONTESTATION,
+                       c.IntegreeLe AS CRTRA_DATE_INSERTION_RIG, c.RecueLe AS CRTRA_DATE_CREATION, c.MontantRejete AS CRTRA_REJETE, c.TotalDeclare AS CRTRA_TOTAL_DECLARE, c.NatureAdmise AS CRTRA_NATURE_CREANCE_ADM, c.NatureNonEchue AS CRTRA_NATURE_NONECHU, c.NaturePrivilegiee AS CRTRA_NATURE_PRIVI, c.NatureProvisionnelle AS CRTRA_NATURE_PROVI
+                FROM pcol.Instance AS i JOIN pcol.CreanceRecue AS c ON c.Id = i.IdCreanceTransitoire WHERE i.Id = @i
                 """, ("@i", id)) is not { } c) return;
         // La convocation du creancier (LOT2_CCREAN_CONV_CRE, 4 296 recommandes depuis 2025) imprime les deux montants : la V3 les laissait vides (tirage du 24/12/2026).
         string Clair(string colonne) => c[colonne] is DateTime d ? DateClaire(d) : "";
@@ -274,7 +274,7 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape("Calendrier de procédure");
         if (idInstance is not int id) return;
         foreach (var c in await Lignes("""
-                SELECT ETPCA_ID_ETPCA, ETPCA_NUM_ORDRE, ETPCA_DATE, ETPCA_CODE_ETAPE_CALENDRIER FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i ORDER BY ETPCA_NUM_ORDRE, ETPCA_ID_ETPCA
+                SELECT Id AS ETPCA_ID_ETPCA, Ordre AS ETPCA_NUM_ORDRE, DateEtape AS ETPCA_DATE, TypeEtapeCalendrier AS ETPCA_CODE_ETAPE_CALENDRIER FROM pcol.EtapeCalendrier WHERE IdInstance = @i ORDER BY Ordre, Id
                 """, ("@i", id)))
             etape.Operation("Calendrier de procédure").Ult("ID étape calendrier", T(c, "ETPCA_ID_ETPCA")).Ult("n° ordre", T(c, "ETPCA_NUM_ORDRE")).Ult("date étape", T(c, "ETPCA_DATE"))
                 .Ult("libellé étape", await Reference("CODE_ETAPE_CALENDRIER", "CODEETAPEC", T(c, "ETPCA_CODE_ETAPE_CALENDRIER")));
@@ -283,11 +283,14 @@ internal sealed partial class ExtractionJudiciaire
     // ------------------------------------------------------------------------------------------------------------- LA PROCEDURE COLLECTIVE : CHIFFRES, PUBLICITES
 
     /// <summary>Etapes « Chiffres PC » (2PA) et « Chiffres PR » (d'une prevention) : ses chiffres, ecrits vides quand le greffe n'en a saisi aucun.</summary>
-    public async Task ChiffresPcAsync(int? idEntite, string etape = "Chiffres PC", string colonne = "CHFPC_ID_PRCLL")
+    public async Task ChiffresPcAsync(int? idEntite, string etape = "Chiffres PC", string colonne = "IdProcedure")
     {
-        var c = idEntite is int id ? await Ligne($"SELECT TOP (1) * FROM v2.CHIFFRES_PC WHERE {colonne} = @p ORDER BY CHFPC_ID_CHFFP", ("@p", id)) : null;
+        var c = idEntite is int id ? await Ligne($"""
+            SELECT TOP (1) Id AS CHFPC_ID_CHFFP, ChiffreAffaires AS CHFPC_CHIFFRE_AFFAIRE, SalariesOuverture AS CHFPC_SALARIES_OUVERTURE, SalariesPlan AS CHFPC_SALARIES_PLAN, AgeEntreprise AS CHFPC_AGE_ENTREPRISE, ActifDeclare AS CHFPC_ACTIF_DECLARE, DeclareTotal AS CHFPC_DECLARE_TOTAL, ActifVerifie AS CHFPC_ACTIF_VERIFIE, VerifieTotal AS CHFPC_VERIFIE_TOTAL
+            FROM pcol.ChiffresProcedure WHERE {colonne} = @p ORDER BY Id
+            """, ("@p", id)) : null;
         // Une prevention sans chiffres : l'etape seule, sans operation (fiche 4448347 de RIG_DEV).
-        if (c is null && colonne == "CHFPC_ID_PREVE") { Flux.Etape(etape); return; }
+        if (c is null && colonne == "IdPrevention") { Flux.Etape(etape); return; }
         Flux.Etape(etape).Operation(etape).Ult("ID_CHFFP : ID Chiffre PC", T(c, "CHFPC_ID_CHFFP")).Ult("Chiffre affaire", Montant(c, "CHFPC_CHIFFRE_AFFAIRE"))
             .Ult("Salaries ouverture", T(c, "CHFPC_SALARIES_OUVERTURE")).Ult("Salarie plan", T(c, "CHFPC_SALARIES_PLAN")).Ult("Age entreprise", T(c, "CHFPC_AGE_ENTREPRISE"))
             .Ult("Total Actif Declare", Montant(c, "CHFPC_ACTIF_DECLARE")).Ult("Total Passif Declare", Montant(c, "CHFPC_DECLARE_TOTAL"))

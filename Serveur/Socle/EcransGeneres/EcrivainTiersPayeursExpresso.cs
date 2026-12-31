@@ -145,7 +145,7 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
         await using (var r = await geste.LireAsync("""
                          SELECT
                            (SELECT COUNT(*) FROM pcol.ProcedureCollective WHERE IdPayeur = @id),
-                           (SELECT COUNT(*) FROM v2.PREVENTION WHERE PREVE_ID_PYEUR = @id),
+                           (SELECT COUNT(*) FROM pcol.Prevention WHERE IdPayeur = @id),
                            (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_PYEUR = @id),
                            (SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_PYEUR = @id)
                          """, ct, new SqlParameter("@id", n)))

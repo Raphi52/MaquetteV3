@@ -154,7 +154,7 @@ internal static class ContestationsCreancesV2
         {
             await EcrireAudienceAsync(geste, t.Id, idCabinet!.Value, heure, classement, lieu, ct);
             if (a.DateActe is { } acte)
-                await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_ACTE = @d WHERE CRTRA_ID_CRTRA = @id", ct, new SqlParameter("@d", acte), new SqlParameter("@id", t.Id));
+                await geste.EcrireAsync("UPDATE pcol.CreanceRecue SET DateActe = @d WHERE Id = @id", ct, new SqlParameter("@d", acte), new SqlParameter("@id", t.Id));
             traces.Add(new TraceGeste("affaire", $"l'audience de la créance transitoire n° {t.Id} ({NomDe(t)})", t.Id.ToString(CultureInfo.InvariantCulture),
                 "a modifie", null, new { Cabinet = a.Cabinet, Heure = heure, Classement = classement, Lieu = lieu }));
         }
@@ -518,17 +518,17 @@ internal static class ContestationsCreancesV2
         // La transitoire integree : sa date d'insertion, son erreur effacee, ses fiches, et l'audience saisie (contestation) ou son etat (defaut).
         await CreancesPcV2.SauverProcedureAsync(geste, p.Pc.Id, t.NomDebiteur, ct);
         await geste.EcrireAsync("""
-            UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = @maintenant, CRTRA_NATURE_ERREUR = NULL, CRTRA_DATE_ACTE = ISNULL(@acte, CRTRA_DATE_ACTE),
-                CRTRA_ID_MNDTR = @mandataire, CRTRA_ID_ADRBS_CR = @adresse,
-                CRTRA_ID_ADRBS_MAND = CASE WHEN @mandataire IS NULL THEN CRTRA_ID_ADRBS_MAND ELSE ISNULL(@adresseMand, CRTRA_ID_ADRBS_MAND) END,
-                CRTRA_ETAT_CREANCE = CASE WHEN @defaut = 1 THEN @etat ELSE CRTRA_ETAT_CREANCE END
-            WHERE CRTRA_ID_CRTRA = @id
+            UPDATE pcol.CreanceRecue SET IntegreeLe = @maintenant, NatureErreur = NULL, DateActe = ISNULL(@acte, DateActe),
+                IdMandataire = @mandataire, IdAdresseCreancier = @adresse,
+                IdAdresseMandataire = CASE WHEN @mandataire IS NULL THEN IdAdresseMandataire ELSE ISNULL(@adresseMand, IdAdresseMandataire) END,
+                EtatCreance = CASE WHEN @defaut = 1 THEN @etat ELSE EtatCreance END
+            WHERE Id = @id
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", t.Id),
             new SqlParameter("@mandataire", (object?)idMandataire ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresse", (object?)idAdresse ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresseMand", (object?)idAdresseMand ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@defaut", p.Defaut ? 1 : 0), new SqlParameter("@etat", p.EtatCreance),
-            new SqlParameter("@acte", System.Data.SqlDbType.DateTime) { Value = (object?)t.DateActe ?? DBNull.Value });
+            new SqlParameter("@acte", System.Data.SqlDbType.DateTime2) { Value = (object?)t.DateActe ?? DBNull.Value });
         if (!p.Defaut && p.IdCabinet is { } idCabinetCreance)
             await EcrireAudienceAsync(geste, t.Id, idCabinetCreance, p.Heure, p.Classement, p.Lieu, ct);
 
@@ -577,8 +577,8 @@ internal static class ContestationsCreancesV2
                                                   CancellationToken ct)
     {
         await geste.EcrireAsync("""
-            UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_ID_CAB = @cab, CRTRA_HEURE_CONVOC = @heure, CRTRA_TYPE_CLASSEMENT = @classement,
-                CRTRA_LIEU_CONTEST_CREANCE = @lieu WHERE CRTRA_ID_CRTRA = @id
+            UPDATE pcol.CreanceRecue SET IdAudience = @cab, HeureConvocation = @heure, TypeClassement = @classement,
+                LieuConvocation = @lieu WHERE Id = @id
             """, ct, new SqlParameter("@cab", idCabinet), new SqlParameter("@heure", heure), new SqlParameter("@classement", classement),
             new SqlParameter("@lieu", lieu), new SqlParameter("@id", idCreance));
     }

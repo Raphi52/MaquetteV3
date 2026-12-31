@@ -61,25 +61,25 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereNumero];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_TYPE_MESURE, t.R_TYPEMESURE_LIBELLE_ECRAN,
-               m.MSINS_DATE_OUVERTURE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, v.NumeroDemande AS Verrou,
+        SELECT TOP (@plafond) m.Id AS MSINS_ID_MSINS, m.NumeroMesure AS MSINS_NUM_MESURE, m.TypeMesure AS MSINS_TYPE_MESURE, t.Libelle AS R_TYPEMESURE_LIBELLE_ECRAN,
+               m.DateOuverture AS MSINS_DATE_OUVERTURE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, v.NumeroDemande AS Verrou,
                CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
-                                 WHERE dd.IdMesure = m.MSINS_ID_MSINS
+                                 WHERE dd.IdMesure = m.Id
                                    AND d.CodeFonction = 'MESIN' AND d.Etat = 'V')
                       OR EXISTS (SELECT 1 FROM soc.Journal AS j
-                                 WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), m.MSINS_ID_MSINS))
+                                 WHERE j.Ecran = @ecran AND j.Verbe = 'a modifie' AND j.IdObjet = CONVERT(varchar(40), m.Id))
                     THEN 1 ELSE 0 END AS Modifiee,
                COUNT(*) OVER () AS Total
-        FROM v2.MESURE AS m
-        LEFT JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
-        LEFT JOIN v2.TYPE_MESURE AS t ON t.R_TYPEMESURE_VALEUR = m.MSINS_TYPE_MESURE
+        FROM pcol.Mesure AS m
+        LEFT JOIN pcol.Instance AS i ON i.Id = m.IdInstance
+        LEFT JOIN pcol.TypeMesure AS t ON t.Code = m.TypeMesure
         OUTER APPLY (SELECT TOP (1) d.NumeroDemande FROM rcs.Demande AS d
                      JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = d.Id
-                     WHERE dd.IdMesure = m.MSINS_ID_MSINS
+                     WHERE dd.IdMesure = m.Id
                        AND (d.EstEnCours = 1 OR d.Etat IN ('W', 'I', 'N'))
                      ORDER BY d.Id) AS v
         WHERE 1 = 1 /*recherche*/
-        ORDER BY m.MSINS_ID_MSINS DESC
+        ORDER BY m.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -94,7 +94,7 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
         // Le numero de mesure ou le numero de role de son instance (OPE_MESURE_RECHERCHE.cs:76-83), blancs retires.
         void Numero(string valeur)
         {
-            filtres.Add($"(m.MSINS_NUM_MESURE LIKE @n{n} OR i.NumeroRole LIKE @n{n})");
+            filtres.Add($"(m.NumeroMesure LIKE @n{n} OR i.NumeroRole LIKE @n{n})");
             parametres.Add(new SqlParameter($"@n{n++}", FormeLigne.Contient(valeur.Replace(" ", "", StringComparison.Ordinal))));
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte)) Numero(recherche.Texte);
@@ -168,13 +168,13 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
     internal static async Task<MesureLue?> LireMesureAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         var sql = $"""
-            SELECT m.MSINS_ID_MSINS, m.MSINS_ID_INSTN, m.MSINS_NUM_MESURE, m.MSINS_TYPE_MESURE, m.MSINS_DATE_OUVERTURE, m.MSINS_DATE_SANS_SUITE,
-                   m.MSINS_DATE_CADUCITE, m.MSINS_DATE_LIM_DEPOT_RAPPORT, m.MSINS_DATE_DEPOT_RAPPORT, m.MSINS_DATE_PREV_DEPOT_RAPPORT,
-                   m.MSINS_COUT_PREV_EXPERTISE, m.MSINS_DATE_LIM_DEPOT_DILIGENCES, m.MSINS_DATE_DEPOT_DILIGENCES, m.MSINS_INFORMATIONS,
+            SELECT m.Id AS MSINS_ID_MSINS, m.IdInstance AS MSINS_ID_INSTN, m.NumeroMesure AS MSINS_NUM_MESURE, m.TypeMesure AS MSINS_TYPE_MESURE, m.DateOuverture AS MSINS_DATE_OUVERTURE, m.DateSansSuite AS MSINS_DATE_SANS_SUITE,
+                   m.DateCaducite AS MSINS_DATE_CADUCITE, m.DateLimiteRapport AS MSINS_DATE_LIM_DEPOT_RAPPORT, m.DateDepotRapport AS MSINS_DATE_DEPOT_RAPPORT, m.DatePrevueRapport AS MSINS_DATE_PREV_DEPOT_RAPPORT,
+                   m.CoutPrevu AS MSINS_COUT_PREV_EXPERTISE, m.DateLimiteDiligences AS MSINS_DATE_LIM_DEPOT_DILIGENCES, m.DateDepotDiligences AS MSINS_DATE_DEPOT_DILIGENCES, m.Informations AS MSINS_INFORMATIONS,
                    i.NomCourant AS INSTN_NOM_COURANT
-            FROM v2.MESURE AS m {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
-            LEFT JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
-            WHERE m.MSINS_ID_MSINS = @id
+            FROM pcol.Mesure AS m {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
+            LEFT JOIN pcol.Instance AS i ON i.Id = m.IdInstance
+            WHERE m.Id = @id
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
@@ -185,7 +185,7 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
             FormeLigne.Texte(r, "MSINS_TYPE_MESURE"), FormeLigne.DateDe(r, "MSINS_DATE_OUVERTURE"), FormeLigne.DateDe(r, "MSINS_DATE_SANS_SUITE"),
             FormeLigne.DateDe(r, "MSINS_DATE_CADUCITE"), FormeLigne.DateDe(r, "MSINS_DATE_LIM_DEPOT_RAPPORT"),
             FormeLigne.DateDe(r, "MSINS_DATE_DEPOT_RAPPORT"), FormeLigne.DateDe(r, "MSINS_DATE_PREV_DEPOT_RAPPORT"),
-            r["MSINS_COUT_PREV_EXPERTISE"] is int cout ? cout : null, FormeLigne.DateDe(r, "MSINS_DATE_LIM_DEPOT_DILIGENCES"),
+            r["MSINS_COUT_PREV_EXPERTISE"] is decimal cout ? (int)cout : null, FormeLigne.DateDe(r, "MSINS_DATE_LIM_DEPOT_DILIGENCES"),
             FormeLigne.DateDe(r, "MSINS_DATE_DEPOT_DILIGENCES"), FormeLigne.Texte(r, "MSINS_INFORMATIONS"), FormeLigne.Texte(r, "INSTN_NOM_COURANT"));
     }
 
