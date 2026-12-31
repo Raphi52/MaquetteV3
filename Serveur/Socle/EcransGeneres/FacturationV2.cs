@@ -180,6 +180,24 @@ internal static class FacturationV2
         /// <summary>D'où vient l'adresse d'un client divers à créer, pour le message de « Vérifier » : null, le siège ; « premier dirigeant »
         /// (PremierDirigeantAsync).</summary>
         public string? Origine { get; init; }
+
+        /// <summary>Le client tel que l'agent le nomme : « SOGELEASE FRANCE », « MME DURAND Anne » ; son abrégé seulement s'il n'a pas de nom.</summary>
+        public string EnClair => NomEnClair($"{Civilite} {Nom} {Prenom}") is { Length: > 0 } nom ? nom : Abrege;
+    }
+
+    /// <summary>« Civilité Nom Prénom » sans le « PM » d'une personne morale, qui n'est qu'un code.</summary>
+    private static string NomEnClair(string designation)
+    {
+        var nom = designation.Trim();
+        return nom == "PM" ? "" : nom.StartsWith("PM ", StringComparison.Ordinal) ? nom[3..].Trim() : nom;
+    }
+
+    /// <summary>Le client <paramref name="id"/> en clair, pour un message.</summary>
+    internal static async Task<string> NomClientAsync(GesteEnCours geste, int id, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT CONCAT(RTRIM(Civilite), ' ', RTRIM(Nom), ' ', RTRIM(Prenom)), ISNULL(RTRIM(Abrege), '') FROM rec.Client WHERE Id = @id", ct,
+            new SqlParameter("@id", id));
+        return !await r.ReadAsync(ct) ? $"n° {id}" : NomEnClair(r.GetString(0)) is { Length: > 0 } nom ? nom : r.GetString(1);
     }
 
     /// <summary>Une adresse saisie, pas encore en base (rcs.Adresse : sa voie, son code postal, sa localité en majuscules, son pays).</summary>
@@ -259,7 +277,7 @@ internal static class FacturationV2
         /// (ils se lisent sur la facture). Partie endettement (31/12/2026, conv-3353).</summary>
         public string Clair()
         {
-            var nom = ClientNom.StartsWith("PM ", StringComparison.Ordinal) ? ClientNom[3..] : ClientNom;
+            var nom = NomEnClair(ClientNom);
             var texte = $"facture n° {Facture.Numero} de {CriteresConsultation.Euros(Facture.Ttc)} TTC (dont TVA {CriteresConsultation.Euros(Facture.Tva)})" +
                         (nom.Length == 0 ? "" : ClientCree is null ? $" pour {nom}" : $" pour le nouveau client divers {nom}");
             if (Encaissement is not null) texte += $", encaissement de {CriteresConsultation.Euros(MontantEncaisse ?? 0)} ({Mode})";
@@ -305,6 +323,11 @@ internal static class FacturationV2
             if (Ignores.Count > 0) texte += $" ; non tarifés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", Ignores)}";
             return texte;
         }
+
+        /// <summary>Le même compte rendu, pour l'agent devant l'écran, comme <see cref="Facturation.Clair"/>. Un lot n'a pas d'encaissement.</summary>
+        public string Clair()
+            => $"{CriteresConsultation.Euros(Ttc)} TTC, facturés plus tard à {(NomEnClair(ClientNom) is { Length: > 0 } nom ? nom : ClientAbrege)}" +
+               (Ignores.Count > 0 ? $" ; non tarifés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", Ignores)}" : "");
 
         /// <summary>Le client divers repris en sommeil et remis en activité (Client.cs:505-506) ; null sinon.</summary>
         public (int Id, string Abrege)? Reactive { get; init; }
@@ -529,10 +552,9 @@ internal static class FacturationV2
         geste.Proposer(Etape, ChampArticles, string.Join("\n", lignes.Select(Proposee)));
         if (client.Id is not null && Saisi(geste, ChampClient).Length == 0) geste.Proposer(Etape, ChampClient, client.Abrege);
         if (expedition?.Id is not null && Saisi(geste, ChampExpedition).Length == 0) geste.Proposer(Etape, ChampExpedition, expedition.Abrege);
-        var nomClient = string.Join(" ", new[] { client.Civilite is "PM" ? "" : client.Civilite, client.Nom, client.Prenom ?? "" }.Where(x => x.Length > 0));
         geste.Calculer($"Facture prévue : {lignes.Count} article{(lignes.Count > 1 ? "s" : "")}, {CriteresConsultation.Euros(ttc)} TTC dont " +
                        $"{CriteresConsultation.Euros(tva)} de TVA, pour " +
-                       (client.Id is null ? $"le nouveau client divers {nomClient} (créé à l'enregistrement, adresse du {client.Origine ?? "siège"})" : $"le client {client.Abrege}") +
+                       (client.Id is null ? $"le nouveau client divers {client.EnClair} (créé à l'enregistrement, adresse du {client.Origine ?? "siège"})" : client.EnClair) +
                        (client.Reactiver ? " (en sommeil, remis en activité à l'enregistrement)" : "") +
                        (ignores.Count > 0 ? $" ; non facturés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", ignores)}" : "") +
                        " ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.");

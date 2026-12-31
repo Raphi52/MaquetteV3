@@ -3,6 +3,7 @@ using System.Data;
 using System.Globalization;
 using System.Text;
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
 
@@ -160,7 +161,7 @@ public static class LectureDemandes
                 total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
                 var code = Chaine(lu, "CodeFonction");
                 lignes.Add(new DemandeLue(
-                    Chaine(lu, "NumeroDemande"), Chaine(lu, "Nom"), Chaine(lu, "NumeroIndicatif"), Chaine(lu, "Siren"),
+                    Chaine(lu, "NumeroDemande"), TypesInscription.NomDeDemande(Chaine(lu, "Nom")), Chaine(lu, "NumeroIndicatif"), Chaine(lu, "Siren"),
                     NomClient(Chaine(lu, "ClientCivilite"), Chaine(lu, "ClientNom"), Chaine(lu, "ClientPrenom"), Chaine(lu, "ClientAbrege")),
                     code, Chaine(lu, "ProcessusLibelle") is { Length: > 0 } libelle ? libelle : code,
                     Chaine(lu, "EtatLibelle"), lu["EstEnCours"] is true,

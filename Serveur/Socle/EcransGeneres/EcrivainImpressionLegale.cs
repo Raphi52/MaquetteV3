@@ -137,14 +137,15 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     }
 
     /// <summary>La decision <paramref name="id"/> si elle est a l'impression legale (etat 3 « Révisé à rendre » ou 4 « Rendu avant signature »,
-    /// sur l'appel de son prononce) ; null sinon. Aussi lue par « Publicités en attente » (EcrivainPublicitesEnAttente, case « impression légale »).</summary>
-    internal static async Task<Decision?> DecisionAsync(GesteEnCours geste, int id, CancellationToken ct)
+    /// sur l'appel de son prononce) ; null sinon. Aussi lue par « Publicités en attente » (EcrivainPublicitesEnAttente, case « impression légale ») et par la
+    /// redaction (MinuteRedaction, <paramref name="prononcee"/> faux : elle part de la decision, pas d'une audience ; sans appel, l'audience est 0).</summary>
+    internal static async Task<Decision?> DecisionAsync(GesteEnCours geste, int id, CancellationToken ct, bool prononcee = true)
     {
-        await using var r = await geste.LireAsync("""
-            SELECT d.Id AS DCJDC_ID_DCJDC, d.IdInstance AS DCJDC_ID_INSTN, ap.IdAudience, i.NumeroRole AS INSTN_NUM_ROLE, d.EtatRedaction AS DCJDC_ETAT_REDACTION, ISNULL(d.DateDecision, d.DatePrevue) AS DateDecision,
+        await using var r = await geste.LireAsync($"""
+            SELECT d.Id AS DCJDC_ID_DCJDC, d.IdInstance AS DCJDC_ID_INSTN, ISNULL(ap.IdAudience, 0) AS IdAudience, i.NumeroRole AS INSTN_NUM_ROLE, d.EtatRedaction AS DCJDC_ETAT_REDACTION, ISNULL(d.DateDecision, d.DatePrevue) AS DateDecision,
                    td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
             FROM pcol.Decision AS d
-            JOIN pcol.AppelAffaire AS ap ON ap.Id = d.IdAppelPrononce
+            {(prononcee ? "" : "LEFT ")}JOIN pcol.AppelAffaire AS ap ON ap.Id = d.IdAppelPrononce
             JOIN pcol.Instance AS i ON i.Id = d.IdInstance
             JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
             OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.Id ORDER BY x.MSINS_ID_MSINS) AS m

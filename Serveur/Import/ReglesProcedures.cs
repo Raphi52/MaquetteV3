@@ -196,7 +196,7 @@ public static class Procedures
         ("R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE", "ACasierJudiciaire"), ("R_CODEEVEPRO_CODE_EVENEMENT_RCS", "TypeEvenementRegistre"),
         ("R_CODEEVEPRO_CODE_MENTION", "CodeMention"), ("R_CODEEVEPRO_TYPE_MENTION", "TypeMention"), ("R_CODEEVEPRO_MENTION_AVEC_DUREE", "AMentionDuree"),
         ("R_CODEEVEPRO_DUREE_MENTION", "DureeMention"), ("R_CODEEVEPRO_CODE_JGT_BDF", "CodeJugementBanqueFrance"), ("R_CODEEVEPRO_MASQUE_NARRATIF", "MasqueNarratif"),
-        ("R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES", "APieceNumeriseeInstance"), ("R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV", "APieceNumeriseeProcedure"),
+        ("R_CODEEVEPRO_DEST_COFFRE_FORT", "DestinatairesCoffre"), ("R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES", "APieceNumeriseeInstance"), ("R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV", "APieceNumeriseeProcedure"),
         ("R_CODEEVEPRO_NATURE_DOC_GED", "NaturePiece"), ("R_CODEEVEPRO_TYPE_DEPOSANT_GED", "TypeDeposant"), ("R_CODEEVEPRO_NOM_DEPOSANT_GED", "NomDeposant"),
         ("R_CODEEVEPRO_NOTIF_GREFFE_EXTERIEUR", "ANotificationGreffe"), ("R_CODEEVEPRO_COMPATIBLE_OP", "EstCompatibleOrdonnance"),
         ("R_CODEEVEPRO_COMPATIBLE_IP", "EstCompatibleInjonctionPayer"), ("R_CODEEVEPRO_COMPATIBLE_JC", "EstCompatibleJugeCommissaire"),
@@ -220,7 +220,7 @@ public static class Procedures
             (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
             (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
             (EcartsDeListe.FormeEdition, "GENRE NOMBRE"),
-            ("reglage du moteur des evenements de RIG v2 (destinataires par defaut, etat vise, traitement induit, parametre d'edition) que la V3 n'a pas", "MODELE_STAT_MIN DESTI_MODE_CONVOC AVEC_NOTIF DESTI_MODE_NOTIF AVEC_SIGNI AVEC_ACTE_PROCE CODE_ACTE_PROCE AVEC_PUB_HR AVEC_MENTION_RCS AVEC_MENTION_RCS_HR AVEC_AVIS_RM AVEC_DEPOT_RCS ABREGE_PIECE ETAT_INSTANCE ETAT_MESURE PARAMETRE_EDITION RADIATION_RCS PROC_INDUIT_SURVENU PROC_INDUIT_FUTUR AVEC_PACT MIGRATION MENTION_AVEC_DIRIGEANT DEST_COFFRE_FORT")),
+            ("reglage du moteur des evenements de RIG v2 (destinataires par defaut, etat vise, traitement induit, parametre d'edition) que la V3 n'a pas", "MODELE_STAT_MIN DESTI_MODE_CONVOC AVEC_NOTIF DESTI_MODE_NOTIF AVEC_SIGNI AVEC_ACTE_PROCE CODE_ACTE_PROCE AVEC_PUB_HR AVEC_MENTION_RCS AVEC_MENTION_RCS_HR AVEC_AVIS_RM AVEC_DEPOT_RCS ABREGE_PIECE ETAT_INSTANCE ETAT_MESURE PARAMETRE_EDITION RADIATION_RCS PROC_INDUIT_SURVENU PROC_INDUIT_FUTUR AVEC_PACT MIGRATION MENTION_AVEC_DIRIGEANT")),
     };
 
     private static readonly Audiences.Table EtatProcedure = new("PC_ETAT", "EtatProcedure", "R_PCETAT_VALEUR",

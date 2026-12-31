@@ -98,7 +98,10 @@ public static class LectureRedaction
                     r["DCJDC_DEBAT_PUBLIC"] is true, r["DCJDC_DECISION_PUBLIQUE"] is true,
                     FormeLigne.Texte(r, "R_TYPEDECISI_TYPE_MESURE_LIE").Trim().Length > 0,
                     Convert.ToInt32(r["Documents"], CultureInfo.InvariantCulture), [])
-                    { ReviseARendre = FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION").Trim() == MinuteRedaction.ReviseARendre });
+                    { ReviseARendre = FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION").Trim() == MinuteRedaction.ReviseARendre,
+                      Imprimable = FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION").Trim() is MinuteRedaction.ReviseARendre or MinuteRedaction.RenduAvantSignature,
+                      Remettable = FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION").Trim() is MinuteRedaction.RenduAvantSignature or MinuteRedaction.RenduEtSigne,
+                      Signee = FormeLigne.Texte(r, "DCJDC_ETAT_REDACTION").Trim() == MinuteRedaction.RenduEtSigne });
             }
         }
         if (lignes.Count == 0) return new DecisionsRedactionLues([], total);

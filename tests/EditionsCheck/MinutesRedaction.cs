@@ -27,7 +27,7 @@ internal static partial class Programme
     /// <summary>Les tables et colonnes que MinutesAudience.DemandeMinuteAsync lit, et le lien d'une decision vers elles.</summary>
     private static readonly (string Table, string Colonnes, string Filtre)[] SourcesMinute =
     [
-        ("DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_REPERTOIRE, DCJDC_TYPE_DECISION", "DCJDC_ID_DCJDC IN ({0})"),
+        ("DECISION_JUDICIAIRE", "*", "DCJDC_ID_DCJDC IN ({0})"),
         ("INSTANCE", "*", "INSTN_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0}))"),
         ("TYPE_DECISION", "*", "1 = 1"),
         ("DOCUMENT_DOSSIER", "DCMDS_ID_DCMDS, DCMDS_CODE_ENTITE, DCMDS_VALEUR_ID_METIER, DCMDS_ID_JUG", "DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({0})"),

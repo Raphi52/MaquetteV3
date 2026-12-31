@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
 using static RigV3.Serveur.Socle.EcransMain.LectureDemandes;
@@ -75,7 +76,7 @@ public static class LectureTaches
             while (await lu.ReadAsync(ct))
             {
                 total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
-                lignes.Add(new TacheLue(Chaine(lu, "DMND_NUM_DEMANDE"), Chaine(lu, "DMND_NOM"), Chaine(lu, "DMND_NUM_INDICATIF"), Chaine(lu, "DMND_CODE_PROSS"),
+                lignes.Add(new TacheLue(Chaine(lu, "DMND_NUM_DEMANDE"), TypesInscription.NomDeDemande(Chaine(lu, "DMND_NOM")), Chaine(lu, "DMND_NUM_INDICATIF"), Chaine(lu, "DMND_CODE_PROSS"),
                     Chaine(lu, "ProcessusLibelle") is { Length: > 0 } libelle ? libelle : Chaine(lu, "DMND_CODE_PROSS"),
                     Chaine(lu, "Etat") switch { "C" => GestesTache.Terminer, "I" => GestesTache.Reprendre, "N" => GestesTache.Relancer, "P" => GestesTache.Prendre, _ => GestesTache.Traiter },
                     (DateTime)lu["Depuis"]));

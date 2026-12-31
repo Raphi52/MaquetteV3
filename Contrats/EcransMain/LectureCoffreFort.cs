@@ -18,7 +18,21 @@ public static class RoutesCoffreFort
 
     /// <summary>Le nom du geste : le libellé du bouton de RIG v2 (FORM_COFFRE_FORT.cs:30).</summary>
     public const string Retransmettre = "Re-transmettre";
+
+    /// <summary>GET la liste « À transmettre » (<see cref="DepotsATransmettre"/>) : « ?du=aaaa-mm-jj&amp;au=aaaa-mm-jj », les deux facultatifs. POST le geste <see cref="Transmettre"/> (Type Agir, Ids = les
+    /// <see cref="DepotATransmettre.Cle"/> cochées). Serveur/Socle/EcransMain/TransmissionCoffreFort.cs (lot 20 du plan-30d57fd7).</summary>
+    public const string ATransmettre = "/ecrans-main/{greffe}/coffre-fort/a-transmettre";
+
+    /// <summary>Le nom du geste : le libellé du bouton de RIG v2 (FORM_COFFRE_FORT).</summary>
+    public const string Transmettre = "Transmettre";
 }
+
+/// <summary>Un document du greffe que quelqu'un attend dans son coffre-fort : sa <paramref name="Cle"/> (« pièce|numéro|type de destinataire|numéro du destinataire »), l'affaire, la nature et ce qui la
+/// porte (l'évènement ou la décision), son jour, le destinataire ; <paramref name="Erreur"/> non vide : il ne peut pas partir, et pourquoi.</summary>
+public sealed record DepotATransmettre(string Cle, string Numero, string Affaire, string Nature, string LibelleNature, string Objet, DateTime Jour, string TypeDestinataire, string NomDestinataire, string Coffre, string Erreur);
+
+/// <summary>Les documents à transmettre du <paramref name="Du"/> au <paramref name="Au"/> (au plus le plafond) et leur total ; <paramref name="Du"/> null : aucune transmission n'a jamais eu lieu, la date est à dire.</summary>
+public sealed record DepotsATransmettre(DepotATransmettre[] Lignes, int Total, DateTime? Du, DateTime Au);
 
 /// <summary>
 /// Un dépôt au coffre-fort électronique (DEMAT_CFEC de RIG v2), aux colonnes de l'historique (OPE_RESULTAT_HISTORIQUE) : son
@@ -29,7 +43,17 @@ public static class RoutesCoffreFort
 public sealed record DepotCoffreLu(int Id, string Entite, string TypeEntite, string Nature, string TypeDestinataire, string AbregeDestinataire,
                                    string NomDestinataire, string Etat, string LibelleEtat, string Erreur, string NomDocument,
                                    string IdentifiantDepot, DateTime? TraitementRig, DateTime? ReceptionAr, DateTime? Depot,
-                                   DateTime? AccuseReception, DateTime? Lecture);
+                                   DateTime? AccuseReception, DateTime? Lecture)
+{
+    /// <summary>Le nom du coffre du destinataire ; vide : on ne le connaît pas.</summary>
+    public string Coffre { get; init; } = "";
 
-/// <summary>Les dépôts lus (au plus le plafond), dans l'ordre de RIG v2, et leur total.</summary>
+    /// <summary>Ses envois, du plus récent au plus ancien (base commune, edi.FluxSortant).</summary>
+    public EnvoiDepotCoffre[] Envois { get; init; } = [];
+}
+
+/// <summary>Un envoi du dépôt : le jour où la V3 l'a préparé, le fichier qui le porte et son départ (null : pas encore parti), l'erreur de sa préparation.</summary>
+public sealed record EnvoiDepotCoffre(DateTime PrepareLe, string Fichier, DateTime? PartiLe, string Erreur);
+
+/// <summary>Les dépôts lus (au plus le plafond), du plus récent au plus ancien, et leur total.</summary>
 public sealed record DepotsCoffreLus(DepotCoffreLu[] Lignes, int Total);

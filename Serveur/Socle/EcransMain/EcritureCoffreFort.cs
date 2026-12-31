@@ -139,27 +139,35 @@ public static class EcritureCoffreFort
                 new XAttribute("DESTINATAIRE", destinataire)));
         }
 
-        // Le compte rendu (en tête) : son nom de fichier (:622) et son titre (:548), dans la file des éditions.
-        // fix-ok: pas un correctif à l'aveugle -- décision du chef du plan (lot 16) sur l'écart nommé par le lot 10 (« NON REPRIS : le compte
-        // rendu Word ») ; source V2 lue (OPE_TREEVIEW_RETRANSMETTRE.cs:512-635), banc de la sonde CoffreFort.
-        var fichier = $"Transmission EP_DJ le {maintenant.ToString("yyyyMMdd", CultureInfo.InvariantCulture)} à "
-                      + $"{maintenant.ToString("HH'h'mm'm'ss's'", CultureInfo.InvariantCulture)} par {utilisateur}";
-        var titre = $"Transmission effectuée le {maintenant.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} à "
-                    + $"{maintenant.ToString("HH:mm", CultureInfo.InvariantCulture)} par {utilisateur} ({ids.Length} dépôts)";
-        var parametres = new XElement("PARAMETRES", new XAttribute("ENTETE", "COFFRE FORT"),
-                new XAttribute("TABLEAU", tableau.ToString(SaveOptions.DisableFormatting)), new XAttribute("TITRE", titre))
-            .ToString(SaveOptions.DisableFormatting);
-        var idEdition = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(fichier, "FUSION_ASPOSE"), fichier, null, null, null, null, ct,
-            new Dictionary<string, object?> { ["DMNED_PARAMETRE_GENERATION"] = parametres });
-        var idTexte = EditionsV2.Texte(idEdition);
-        traces.Add(new TraceGeste("demande", $"l'édition « {fichier} »", idTexte, "a cree", null,
-            new { Document = fichier, Titre = titre, Depots = ids.Length, File = "file des éditions" }));
+        var (fichier, compteRendu) = await CompteRenduAsync(geste, tableau, utilisateur, ct);
+        traces.Add(compteRendu);
 
         return IssueGeste.Ecrit((ids.Length == 1
                 ? "1 dépôt re-transmis : il est à l'état « 2 - Traité par le greffe », le service du coffre-fort le reprend."
                 : $"{ids.Length} dépôts re-transmis : ils sont à l'état « 2 - Traité par le greffe », le service du coffre-fort les reprend.")
                 + $" Compte rendu « {fichier} » placé dans la file des éditions.",
             [.. ids.Select(i => i.ToString(CultureInfo.InvariantCulture))], [.. traces]);
+    }
+
+    /// <summary>Le compte rendu d'une transmission ou d'une re-transmission, une LIGNE par dépôt, posé dans la file des éditions : son nom et sa trace.</summary>
+    internal static async Task<(string Fichier, TraceGeste Trace)> CompteRenduAsync(GesteEnCours geste, XElement tableau, string utilisateur, CancellationToken ct)
+    {
+        // Le compte rendu (en tête) : son nom de fichier (:622) et son titre (:548), dans la file des éditions.
+        // fix-ok: pas un correctif à l'aveugle -- décision du chef du plan (lot 16) sur l'écart nommé par le lot 10 (« NON REPRIS : le compte
+        // rendu Word ») ; source V2 lue (OPE_TREEVIEW_RETRANSMETTRE.cs:512-635), banc de la sonde CoffreFort.
+        var (maintenant, nombre) = (geste.Maintenant, tableau.Elements().Count());
+        var fichier = $"Transmission EP_DJ le {maintenant.ToString("yyyyMMdd", CultureInfo.InvariantCulture)} à "
+                      + $"{maintenant.ToString("HH'h'mm'm'ss's'", CultureInfo.InvariantCulture)} par {utilisateur}";
+        var titre = $"Transmission effectuée le {maintenant.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} à "
+                    + $"{maintenant.ToString("HH:mm", CultureInfo.InvariantCulture)} par {utilisateur} ({nombre} dépôts)";
+        var parametres = new XElement("PARAMETRES", new XAttribute("ENTETE", "COFFRE FORT"),
+                new XAttribute("TABLEAU", tableau.ToString(SaveOptions.DisableFormatting)), new XAttribute("TITRE", titre))
+            .ToString(SaveOptions.DisableFormatting);
+        var idEdition = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(fichier, "FUSION_ASPOSE"), fichier, null, null, null, null, ct,
+            new Dictionary<string, object?> { ["DMNED_PARAMETRE_GENERATION"] = parametres });
+        var idTexte = EditionsV2.Texte(idEdition);
+        return (fichier, new TraceGeste("demande", $"l'édition « {fichier} »", idTexte, "a cree", null,
+            new { Document = fichier, Titre = titre, Depots = nombre, File = "file des éditions" }));
     }
 
     private static async Task<Guid?> GuidAsync(GesteEnCours geste, string sql, int entite, CancellationToken ct)

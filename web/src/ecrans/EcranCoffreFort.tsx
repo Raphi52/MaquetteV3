@@ -27,9 +27,11 @@
 //
 // BRANCHE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026) : les depots viennent du pont
 // (Pont/EcranCoffreFortBase.cs). En base, « Deja transmis » est l'HISTORIQUE des depots de RIG v2 (DEMAT_CFEC, requete,
-// colonnes et couleurs d'OPE_RESULTAT_HISTORIQUE : Serveur/Socle/EcransMain/LectureCoffreFort.cs) ; « A transmettre » reste
-// vide et le dit (quatre requetes de RIG v2 non reprises) ; « Date envoi infogreffe » et l'historique des envois sont dans la
-// base EDI du greffe, absente. Le coffre-fort electronique est un service externe, jamais appele.
+// colonnes et couleurs d'OPE_RESULTAT_HISTORIQUE : Serveur/Socle/EcransMain/LectureCoffreFort.cs), du plus recent au plus
+// ancien. « A transmettre » (lot 20 du plan-30d57fd7, 31/12/2026) : les documents que leurs destinataires n'ont pas encore
+// (Serveur/Socle/EcransMain/TransmissionCoffreFort.cs) ; sans dates, depuis la derniere transmission. « Transmettre » en cree les
+// depots ; une ligne qui ne peut pas partir dit pourquoi et ne se coche pas. L'ecran n'appelle jamais le coffre-fort : l'envoi
+// est au service du serveur, eteint par defaut.
 // Sans serveur, les depots d'exemple ci-dessous, marques ; en panne, le motif et aucun depot.
 // GESTE (plan « RIG v3 complet, mesure par le banc du parcours complet », lot 10, 28/11/2026) : un depot de l'historique se
 // « Re-transmet » (le bouton de RIG v2, FORM_COFFRE_FORT.cs:30) depuis sa ligne depliee ; le pont le fait ecrire par le serveur
@@ -75,6 +77,19 @@ interface DepotCoffre {
   nomDocument?: string
   /** Lu en base : faux pour un depot de l'historique (il est parti) ; absent ou null en demonstration. */
   aTransmettre?: boolean | null
+  /** « A transmettre » : le nom de l'affaire et le jour (aaaa-mm-jj) de l'evenement ou de la decision. */
+  affaire?: string
+  jour?: string | null
+}
+
+/** Ce que rend le pont (Pont/EcranCoffreFortBase.cs, VueATransmettre) ; du null : aucune transmission encore. */
+export interface VueATransmettre {
+  mode: ModeLecture
+  message: string | null
+  depots: DepotCoffre[]
+  total: number
+  du: string | null
+  au: string | null
 }
 
 /** Ce que rend le pont (Pont/EcranCoffreFortBase.cs, VueCoffreFort). */
@@ -85,10 +100,6 @@ export interface VueCoffreFort {
   depots: DepotCoffre[]
   total: number
 }
-
-/** Pourquoi « A transmettre » est vide en base. */
-export const ATransmettreNonLu = "« A transmettre » n'est pas encore lu dans la base : RIG v2 le compose de quatre requêtes " +
-  "(évènements, éditions, décisions numérisées) que la V3 ne reprend pas. « Deja transmis » montre l'historique des dépôts."
 
 const Exemples: DepotCoffre[] = [
   {
@@ -120,6 +131,9 @@ const jour = (d: string | null) => (d === null ? '' : dateCourte(d))
 
 /** Colonnes : case, chevron, Destinataire, Etat, Date envoi infogreffe, Code de depot, Erreur. */
 const NbColonnes = 7
+
+/** L'objet d'une ligne : l'affaire et la piece d'un document a transmettre, le code et l'abrege d'un depot. */
+const objetDe = (d: DepotCoffre) => (d.jour ? [d.abrege, d.affaire, d.nomDocument, jour(d.jour)].filter(Boolean).join(' · ') : `${d.code} · ${d.abrege}`)
 
 /** Un depot est « a transmettre » s'il n'est jamais parti ou s'il est en erreur (l'onglet de l'ecran) ; lu en base, il est parti. */
 const aTransmettreLe = (d: DepotCoffre) => d.aTransmettre ?? (d.envoiInfogreffe === null || d.erreur !== '')
@@ -156,11 +170,24 @@ export function EcranCoffreFort() {
     return () => { perime = true }
   }, [relecture])
 
-  async function retransmettre(codes: readonly string[]) {
+  // « A transmettre » : relue quand la periode change et apres chaque geste.
+  const [dues, setDues] = useState<VueATransmettre | null>(null)
+  useEffect(() => {
+    if (vue?.mode !== 'serveur') return
+    let perime = false
+    void appeler<VueATransmettre>('EcranCoffreFort.ATransmettre', dateDebut || null, dateFin || null).then((v) => {
+      if (!perime) setDues(v)
+    }).catch(() => {
+      if (!perime) setDues({ mode: 'erreur', message: "La liste « A transmettre » n'a pas pu être lue.", depots: [], total: 0, du: null, au: null })
+    })
+    return () => { perime = true }
+  }, [vue, dateDebut, dateFin])
+
+  async function envoyer(geste: 'RelancerTransmission' | 'Transmettre', codes: readonly string[]) {
     if (codes.length === 0) return
     setEnvoi(true)
     try {
-      const r = await appeler<ResultatGesteVue>('EcranCoffreFort.RelancerTransmission', [...codes])
+      const r = await appeler<ResultatGesteVue>(`EcranCoffreFort.${geste}`, [...codes])
       setAnnonce(r.message)
       if (r.fait) setRelecture((n) => n + 1)
     } catch {
@@ -171,7 +198,7 @@ export function EcranCoffreFort() {
   }
   const enBase = vue?.mode === 'serveur'
   const aTransmettre = liste === null ? !enBase : liste === 'a-transmettre'
-  const Depots: DepotCoffre[] = vue === null ? [] : enBase ? vue.depots : vue.mode === 'demo' ? Exemples : []
+  const Depots: DepotCoffre[] = vue === null ? [] : enBase ? [...(dues?.depots ?? []), ...vue.depots] : vue.mode === 'demo' ? Exemples : []
   const Coffres = distinctsTries(Depots.map((d) => d.coffre).filter((c) => c !== ''))
 
   function basculerNature(n: string) {
@@ -187,7 +214,11 @@ export function EcranCoffreFort() {
     let trouves = Depots.filter((d) => aTransmettreLe(d) === transmettre)
     if (!estBlanc(recherche)) {
       const t = recherche.trim()
-      trouves = trouves.filter((d) => contientSansCasse(d.code, t) || contientSansCasse(d.destinataire, t))
+      trouves = trouves.filter((d) => contientSansCasse(objetDe(d), t) || contientSansCasse(d.destinataire, t))
+    }
+    // En base, la periode borne aussi l'historique, au jour du traitement par le greffe.
+    if (enBase && !transmettre) {
+      trouves = trouves.filter((d) => (dateDebut === '' || (d.traitementRig ?? '') >= dateDebut) && (dateFin === '' || (d.traitementRig ?? '9') <= dateFin))
     }
     if (coffre !== '') trouves = trouves.filter((d) => d.coffre === coffre)
     if (typeDecision !== '') trouves = trouves.filter((d) => d.typeDecision === typeDecision)
@@ -195,8 +226,10 @@ export function EcranCoffreFort() {
   }
 
   const trouves = filtrer(aTransmettre)
-  const selectionListe = useSelectionListe(trouves.map((d) => d.code))
-  const cochees = trouves.filter((d) => selectionListe.estCochee(d.code))
+  /** Un document a transmettre en erreur (piece non numerisee, redaction en cours) ne part pas : sa case reste fermee. */
+  const bloque = (d: DepotCoffre) => enBase && d.aTransmettre === true && d.erreur !== ''
+  const selectionListe = useSelectionListe(trouves.filter((d) => !bloque(d)).map((d) => d.code))
+  const cochees = trouves.filter((d) => !bloque(d) && selectionListe.estCochee(d.code))
   const s = Depots.find((d) => d.code === montre)
   const enErreur = trouves.filter((d) => d.erreur !== '').length
 
@@ -218,8 +251,10 @@ export function EcranCoffreFort() {
           <span className="rig-saisie-champ__libelle">Type de decision</span>
           <select className="rig-saisie-champ__saisie" value={typeDecision} onChange={(e) => setTypeDecision(e.target.value)}>
             <option value="">Tous</option>
-            <option value="ACAD">Avec code de depot</option>
-            <option value="CD">Sans code de depot</option>
+            {enBase ? distinctsTries(Depots.map((d) => d.typeDecision).filter((t) => t !== '')).map((t) => <option key={t} value={t}>{t}</option>) : <>
+              <option value="ACAD">Avec code de depot</option>
+              <option value="CD">Sans code de depot</option>
+            </>}
           </select>
         </label>
 
@@ -276,7 +311,13 @@ export function EcranCoffreFort() {
                      filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a un depot…',
                                valider: () => { if (trouves.length === 1) setMontre(trouves[0]!.code) } }} />
         <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Depots" />
-        {enBase && aTransmettre && <p className="rig-eg-note" role="note">{ATransmettreNonLu}</p>}
+        {enBase && aTransmettre && dues?.mode === 'erreur' && <ProvenanceEcran mode={dues.mode} message={dues.message} quoi="Documents" />}
+        {enBase && aTransmettre && dues?.mode === 'serveur' && (
+          <p className="rig-eg-note" role="note">
+            {dues.du === null ? 'Aucune transmission encore : choisissez la date « Du » pour voir les documents a transmettre.'
+              : `Documents du ${jour(dues.du)} au ${jour(dues.au)}${dues.total > dues.depots.length ? ` : ${dues.depots.length} affiches sur ${dues.total}, resserrez la periode` : ''}.`}
+          </p>
+        )}
         {annonce !== null && <p className="rig-eg-note" role="status">{annonce}</p>}
 
         {/* Les deux onglets de l'ecran, en puces comptees (decision du lot 7 : onglets de listes differentes). */}
@@ -310,21 +351,24 @@ export function EcranCoffreFort() {
                 return (
                   <Fragment key={dep.code}>
                   <tr className={classes} onClick={() => setMontre(dep.code)}>
-                    <CelluleCase cochee={cochee} basculer={(plage) => selectionListe.basculer(dep.code, plage)} libelle={`Cocher le dépôt ${dep.code}`} />
+                    {bloque(dep) ? <td className="rig-lm-cellule-case" title={dep.erreur}></td>
+                      : <CelluleCase cochee={cochee} basculer={(plage) => selectionListe.basculer(dep.code, plage)} libelle={`Cocher le dépôt ${dep.jour ? objetDe(dep) : dep.code}`} />}
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : dep.code)} />
-                    <CelluleIdentite nom={dep.destinataire} objet={`${dep.code} · ${dep.abrege}`}
-                                     titre={`${dep.destinataire} — ${dep.code} · ${dep.abrege}`} />
+                    <CelluleIdentite nom={dep.destinataire} objet={objetDe(dep)}
+                                     titre={`${dep.destinataire} — ${objetDe(dep)}`} />
                     <td><PointEtat teinte={teinteStatut(dep.statut)}>{dep.etat}</PointEtat></td>
                     <td className="rig-table__mono">{jour(dep.envoiInfogreffe)}</td>
                     <td className="rig-table__mono">{dep.codeDepot}</td>
                     <td title={dep.erreur}>{dep.erreur}</td>
                   </tr>
                   {estOuverte && (
-                    <LigneDetail nom={dep.destinataire} precisions={`${dep.code} · ${dep.abrege}`} fermer={() => setOuverte(null)}
+                    <LigneDetail nom={dep.destinataire} precisions={objetDe(dep)} fermer={() => setOuverte(null)}
                                  colonnes={NbColonnes}
-                                 actions={[{ libelle: 'Voir l\'historique', fort: true, agir: () => setMontre(dep.code) },
-                                           ...(enBase && !aTransmettre
-                                             ? [{ libelle: 'Re-transmettre', desactive: envoi, agir: () => { void retransmettre([dep.code]) } }] : [])]} champs={[
+                                 actions={enBase && aTransmettre
+                                   ? [{ libelle: 'Transmettre', fort: true, desactive: envoi || bloque(dep), agir: () => { void envoyer('Transmettre', [dep.code]) } }]
+                                   : [{ libelle: 'Voir l\'historique', fort: true, agir: () => setMontre(dep.code) },
+                                      ...(enBase ? [{ libelle: 'Re-transmettre', desactive: envoi, agir: () => { void envoyer('RelancerTransmission', [dep.code]) } }] : [])]} champs={[
+                      ...(dep.affaire ? [{ libelle: 'Affaire', valeur: dep.affaire }] : []),
                       { libelle: 'Date AR Infogreffe', valeur: jour(dep.arInfogreffe) },
                       { libelle: 'Date AR destinataire', valeur: jour(dep.arDestinataire) },
                       { libelle: 'Date lecture destinataire', valeur: jour(dep.lectureDestinataire) },
@@ -346,8 +390,9 @@ export function EcranCoffreFort() {
         </div>
 
         <BarreSelection nombre={cochees.length} vider={selectionListe.vider} actions={[
-          ...(enBase && !aTransmettre
-            ? [{ libelle: 'Re-transmettre', fort: true, desactive: envoi, agir: () => { void retransmettre(cochees.map((d) => d.code)) } }]
+          ...(enBase
+            ? [{ libelle: aTransmettre ? 'Transmettre' : 'Re-transmettre', fort: true, desactive: envoi,
+                 agir: () => { void envoyer(aTransmettre ? 'Transmettre' : 'RelancerTransmission', cochees.map((d) => d.code)) } }]
             : []),
           ...actionsExportCopie({
             fichier: 'coffre-fort-selection.csv',
@@ -361,7 +406,7 @@ export function EcranCoffreFort() {
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
             <Mosaique>
-              <Bloc titre={`Historique de ${s.code} (${nbLignes.valeur} ligne(s) au plus)`} teinte="ardoise" sujet="Historique" large>
+              <Bloc titre={`Historique de ${s.jour ? objetDe(s) : s.code} (${nbLignes.valeur} ligne(s) au plus)`} teinte="ardoise" sujet="Historique" large>
                 {s.historique.length === 0 ? <p className="rig-eg-note">Aucune ligne d'historique pour ce depot.</p> : (
                   <ul className="rig-historique__liste">
                     {s.historique.slice(0, Math.max(nbLignes.valeur, 1)).map((h, i) => <li key={i}>{h}</li>)}

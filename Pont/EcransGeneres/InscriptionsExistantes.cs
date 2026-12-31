@@ -129,7 +129,7 @@ public sealed class DomaineInscriptionsExistantes : IDomaineEcrans
     [
         Decision(geste),
         Marche("Facturation", $"Sans client saisi, la facture va au premier créancier de l'inscription ; les éditions suivent le client d'expédition s'il est rempli. {regle} Pour facturer autre chose, saisissez les articles, un par ligne : « code » ou « code x quantité ».", false,
-            "Client à facturer", "Client d'expédition", "Références client", "À l'attention de", "Courriel du client", Champ.Zone("Articles"), Champ.Case("Sans frais postaux"), Champ.Case("Ne pas facturer")),
+            Champ.Client("Client à facturer"), Champ.Client("Client d'expédition"), "Références client", "À l'attention de", "Courriel du client", Champ.Zone("Articles"), Champ.Case("Sans frais postaux"), Champ.Case("Ne pas facturer")),
         Editions(certificat),
     ];
 
@@ -183,7 +183,7 @@ public sealed class DomaineInscriptionsExistantes : IDomaineEcrans
                 Marche("Radiation", "Une date et un texte radient l'inscription ; la case retire une radiation posée à tort.", false,
                     Champ.Date("Date de la radiation"), Champ.Zone("Texte de la radiation"), Champ.Case("Supprimer la radiation")),
                 Marche("Éditions", "Un récépissé de correction part au client. La correction n'est pas facturée.", false, Champ.Case("Sans récépissé")),
-                Marche("Facturation", "Le destinataire du récépissé. Sans client saisi : le premier créancier de l'inscription.", false, "Client à facturer", "Références client"),
+                Marche("Facturation", "Le destinataire du récépissé. Sans client saisi : le premier créancier de l'inscription.", false, Champ.Client("Client à facturer"), "Références client"),
             ],
             Lignes = Exemples,
         },

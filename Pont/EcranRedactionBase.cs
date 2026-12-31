@@ -51,13 +51,36 @@ public static partial class EcranRedaction
 
     /// <summary>« Imprimer la minute seule » de la décision <paramref name="id"/> : sa demande d'édition, rendue pour le tableau des éditions.</summary>
     [JSInvokable("EcranRedaction.ImprimerMinute")]
-    public static Task<ResultatGeste> ImprimerMinute(int id) => ImprimerMinuteAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, id);
+    public static Task<ResultatGeste> ImprimerMinute(int id) => ImprimerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, ValidationDecision.ImprimerMinute, id);
 
-    public static async Task<ResultatGeste> ImprimerMinuteAsync(ClientServeur? serveur, string? greffe, int id)
+    /// <summary>« Impression légale » de la décision <paramref name="id"/> : sa minute et les éditions de tous ses destinataires, au coffre-fort de ceux qui en ont un.</summary>
+    [JSInvokable("EcranRedaction.ImprimerLegale")]
+    public static Task<ResultatGeste> ImprimerLegale(int id) => ImprimerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, ValidationDecision.ImprimerLegale, id);
+
+    public static async Task<ResultatGeste> ImprimerAsync(ClientServeur? serveur, string? greffe, string route, int id, IReadOnlyDictionary<string, string>? valeurs = null)
         => serveur is null || greffe is null
             ? new ResultatGeste(false, $"{EcranGenere.Demonstration} : RIG n'est pas branché sur la base d'un greffe.") { SansEcrivain = true }
-            : await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(ValidationDecision.ImprimerMinute, greffe),
-                new GesteEcran(TypeGeste.Agir, [id.ToString(CultureInfo.InvariantCulture)], new Dictionary<string, string>()));
+            : await EcranGenere.EnvoyerGesteAsync(serveur, greffe, RoutesEcransMain.Pour(route, greffe),
+                new GesteEcran(TypeGeste.Agir, [id.ToString(CultureInfo.InvariantCulture)], valeurs ?? new Dictionary<string, string>()));
+
+    /// <summary>« Remettre la décision » <paramref name="id"/> : le <paramref name="document"/> (RemiseDecision) pour chaque destinataire coché, avec ou sans sa lettre d'envoi.</summary>
+    [JSInvokable("EcranRedaction.Remettre")]
+    public static Task<ResultatGeste> Remettre(int id, string document, string[] destinataires, bool lettre) => ImprimerAsync(ClientServeur.Actif, SessionAgent.CodeGreffe,
+        RemiseDecision.Remettre, id, new Dictionary<string, string>
+        {
+            [GesteEcran.Cle(RemiseDecision.Section, RemiseDecision.Document)] = document,
+            [GesteEcran.Cle(RemiseDecision.Section, RemiseDecision.Destinataires)] = string.Join('\n', destinataires),
+            [GesteEcran.Cle(RemiseDecision.Section, RemiseDecision.Lettre)] = lettre ? "1" : "0",
+        });
+
+    /// <summary>Les destinataires possibles de la décision <paramref name="id"/>. Sans serveur : aucun.</summary>
+    [JSInvokable("EcranRedaction.Destinataires")]
+    public static async Task<VueDestinatairesDecision> Destinataires(int id)
+    {
+        var lu = await LectureEcransMain.LireAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, "les destinataires de la décision", (s, g) =>
+            s.LireAsync<DestinataireDecisionLu[]>(RoutesEcransMain.Pour(RemiseDecision.DestinatairesDe, g).Replace("{id}", id.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)));
+        return new VueDestinatairesDecision(lu.Valeur ?? [], lu.Mode, lu.Message);
+    }
 
     /// <summary>Les valeurs des listes de la fiche (ressort, contradictoire...), lues dans la base pour « Valider ». Sans serveur : aucune
     /// (la démonstration n'a pas de geste).</summary>
@@ -78,6 +101,6 @@ public static partial class EcranRedaction
         static string Jour(DateTime? x) => x is { } j ? j.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "";
         return new DecisionRedaction(d.Id, d.Role, d.Affaire, d.Prononce.Length == 0, d.TypeDecision, d.SensGeneral, d.Ressort,
             Jour(d.Date), Jour(d.DatePrevue), d.MiseEnDelibere, d.Prononce, d.AvantDireDroit, d.Contradictoire, d.ExecutionProvisoire,
-            d.DebatsPublics, d.DecisionPublique, d.MesureInstruction, d.Documents, d.Mesures) { ReviseARendre = d.ReviseARendre };
+            d.DebatsPublics, d.DecisionPublique, d.MesureInstruction, d.Documents, d.Mesures) { ReviseARendre = d.ReviseARendre, Imprimable = d.Imprimable, Remettable = d.Remettable, Signee = d.Signee };
     }
 }

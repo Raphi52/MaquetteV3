@@ -527,4 +527,29 @@ Serveur/Socle/Echanges/RegistresEuropeens.cs	BRIS_NOTIF	1	plan-30d57fd7 lot 19	l
 Serveur/Socle/EcransGeneres/ArticlesInscriptionV2.cs	TYPE_INSCRIPTION	1	0b7f8e42	plan-502d009e lot 2 : article d'origine d'une inscription quand RIG_PARAMETRE n'est pas repris ; rcs.TypeSurete l'ecarte (ReglesSuretes.cs)
 Serveur/Socle/EcransGeneres/ArticlesInscriptionV2.cs	TYPE_CATEGORIE_BIEN	1	0b7f8e42	plan-502d009e lot 2 : article d'origine d'un gage ou de parts quand RIG_PARAMETRE n'est pas repris ; rcs.CategorieBien l'ecarte (ReglesSuretes.cs)
 Serveur/Socle/EcransGeneres/ReglesInscription.cs	MODE_PAIEMENT	1	a1be8b5b	plan-502d009e lot 2 : liste des modes de paiement de la saisie d'une inscription ; aucune table neuve ne les porte encore
+Serveur/Socle/Echanges/CoffreFortDepots.cs	BODACC	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	CHIFFRES_PC	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	DEMAT_CFEC	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	DEMAT_CFEC_DMNED	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	DEMAT_CFEC_PARAMETRAGE	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	DESTINATAIRE_INSTITUTIONNEL	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	GED_RIG	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	MESURE	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	PARTIE	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	PREVENTION	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	PUBLICITE	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	TYPE_CFEC	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	VIDIGED_INDEX	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortDepots.cs	VIDIGED_PARAMETRAGE	1	plan-30d57fd7 lot 20	coffre-fort : dépôts dus, XML et pièce envoyés
+Serveur/Socle/Echanges/CoffreFortRetours.cs	DEMAT_CFEC	1	plan-30d57fd7 lot 20	coffre-fort : les trois retours
+Serveur/Socle/EcransMain/LectureCoffreFort.cs	DESTINATAIRE_INSTITUTIONNEL	1	plan-30d57fd7 lot 20	coffre-fort : nom du destinataire
+Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
+Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	DEMAT_CFEC	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
+Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	DEMAT_CFEC_PARAMETRAGE	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
+Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	DESTINATAIRE_INSTITUTIONNEL	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
+Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	MESURE	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
+Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	PREVENTION	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
+Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	VIDIGED_INDEX	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
+Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	VIDIGED_PARAMETRAGE	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
 Serveur/Socle/EcransGeneres/ArticlesInscriptionV2.cs	ARTICLE	1	fe44b336	plan-502d009e lot 9 : la partie assemblée pour la démonstration

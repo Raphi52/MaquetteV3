@@ -179,6 +179,7 @@ internal static class BancDeNuit
         if (seul is null or "pv")
             foreach (var matin in jour is { } j ? [j] : MatinsDePv)
                 await PvAsync(rig, migrations, matin, (ok, quoi) => exiger(ok, $"PV de non-dépôt du {matin:dd/MM/yyyy} : {quoi}"));
+        if (seul is null or "infogreffe") await InfogreffeAsync(rig, migrations, (ok, quoi) => exiger(ok, "surveillances d'Infogreffe : " + quoi));
         if (seul == "indicateurs") await IndicateursAsync(rig, (ok, quoi) => exiger(ok, "indicateurs des surveillances : " + quoi));
         if (seul is null or "exercices") await ExercicesAsync(rig, migrations, (ok, quoi) => exiger(ok, "exercices manquants : " + quoi));
     }
@@ -289,6 +290,137 @@ internal static class BancDeNuit
         // Les dossiers de RIG_DEV ont bouge depuis mars (radiations, depots, relances) : seule une nature intacte se juge au dossier pres ; les autres sont dites, jamais annoncees justes.
         exiger(dits.Contains("SAGREM RSURV 9/9"), "SAGREM, les 9 dossiers a relancer que RIG v2 a comptes");
         Console.WriteLine("INFO  : comptes de RIG v2 le 24/03/2026 / requete de la V3 sur les donnees d'aujourd'hui : " + string.Join(" ; ", dits));
+    }
+
+    /// <summary>
+    /// Le matin du 24/03/2026 rejoue (lot 20 du plan-30d57fd7) : les cinq jeux qu'Infogreffe a rendus ce jour-la, gardes par RIG v2 (NDILIND_IFG_DATARECORDS), servis par une doublure locale.
+    /// Les diligences que RIG v2 a closes par ce passage depuis le 28/10/2025 sont remises en cours : la V3 doit refaire les memes clotures, et ne toucher a aucune des autres.
+    /// </summary>
+    private static async Task InfogreffeAsync(SqlConnection rig, string migrations, Action<bool, string> exiger)
+    {
+        const string Cinq = "('SADIRPM', 'SDEADPM', 'SDEADBE', 'SDENODI', 'SFORMDIR')";
+        var jour = new DateTime(2026, 3, 24);
+        var jeux = (await LireSur(rig, $"SELECT RTRIM(NDILIND_NATURE_DILIGENCE), NDILIND_IFG_DATARECORDS, NDILIND_NB_DOSSIERS_A_RELANCER, NDILIND_NB_DOSSIERS_A_ENJOINDRE, NDILIND_DATE_LAST_RELANCE FROM dbo.NATURE_DILIGENCE_INDICATEURS WHERE NDILIND_NATURE_DILIGENCE IN {Cinq} ORDER BY 1"))
+            .ToDictionary(l => (string)l[0]!, l => (Json: (string)l[1]!, Relancer: (int?)l[2], Enjoindre: (int?)l[3], Derniere: (DateTime?)l[4]), StringComparer.Ordinal);
+        await using var m = await Monde.CreerAsync(rig, migrations, "Ifg");
+        await LireSur(rig, "CREATE TABLE #sirens (Siren varchar(20) COLLATE DATABASE_DEFAULT)");
+        await LireSur(rig, "INSERT INTO #sirens SELECT DISTINCT RTRIM(value) FROM (" + string.Join(" UNION ALL ", jeux.Keys.Select((_, i) => $"SELECT JSON_VALUE(value, '$.fields.siren') AS value FROM OPENJSON(@j{i})")) + ") AS x WHERE value IS NOT NULL",
+            [.. jeux.Values.Select((j, i) => ($"@j{i}", (object?)j.Json))]);
+        await LireSur(rig, $"SELECT DSSRC_ID_DSRCS AS Id INTO #dossiers FROM dbo.DOSSIER_RCS WHERE RTRIM(DSSRC_SIREN) IN (SELECT Siren FROM #sirens) UNION SELECT ACTRC_ID_DSRCS FROM dbo.ACTION_RCS JOIN dbo.DILIGENCE_RCS ON DLGRC_ID_ACTRC = ACTRC_ID_ACTRC WHERE DLGRC_NATURE_DILIGENCE IN {Cinq} UNION SELECT DLGEX_ID_DSRCS FROM dbo.DILIGENCE_RCS_EXCLUE WHERE DLGEX_NATURE_DILIGENCE IN {Cinq}");
+        await m.Copier("rcs.NatureDiligence", "SELECT R_NATUREDILI_VALEUR Code, R_NATUREDILI_UTILISABLE_SAISIE EstActif, NDILGEST_TYPE_GESTION GestionDiligence, NDILGRP_CODE GroupeDiligence FROM dbo.NATURE_DILIGENCE LEFT JOIN dbo.NATURE_DILIGENCE_GESTION ON NDILGEST_ID_NDILGEST = R_NATUREDILI_ID_NDILGEST LEFT JOIN dbo.NATURE_DILIGENCE_GROUPE ON NDILGRP_ID_NDILGRP = R_NATUREDILI_ID_NDILGRP");
+        await m.Copier("rcs.ReglageDiligence", $"SELECT NADIP_ID_NADIP Id, 'Nature' Niveau, RTRIM(NADIP_NATURE_DILIGENCE) NatureDiligence, NADIP_CODE_PROCESSUS CodeProcessus, NADIP_TYPE_PARAM TypeParametre, NADIP_CODE_PARAM Nom, NADIP_NUM_ORDRE Ordre, ISNULL(NADIP_VALEUR_PARAM, '') Valeur FROM dbo.NATURE_DILIGENCE_PARAM WHERE NADIP_NATURE_DILIGENCE IN {Cinq}");
+        foreach (var t in new[] { "Solution", "MotifCloture", "TypeMention" }) await m.CopierNeuf(ModeleNeuf.DeV3(t)!.V2, "1 = 1");
+        // Le numero de gestion d'un dossier porte aussi son genre.
+        var dossier = ModeleNeuf.DeV3("Dossier")!;
+        await m.Copier("rcs.Dossier", $"SELECT 'Rcs' AS Genre, {string.Join(", ", dossier.Colonnes.Where(c => c.V3 is "Id" or "Siren" or "TypeRcs" or "NumeroGestion" or "DateRadiation" or "DateImmatriculation" or "ProcedureCollective").Select(c => $"{c.V2} AS {c.V3}"))} FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN (SELECT Id FROM #dossiers)");
+        // Un inscrit se pose sur l'entreprise de son dossier (Communs/LiensDuJeu.cs).
+        await m.Sql(m.Base, """
+            UPDATE rcs.Dossier SET IdIdentite = Id;
+            SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) SELECT Id, N'Morale' FROM rcs.Dossier; SET IDENTITY_INSERT rcs.Personne OFF;
+            SET IDENTITY_INSERT rcs.Identite ON; INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante) SELECT Id, Id, 1 FROM rcs.Dossier; SET IDENTITY_INSERT rcs.Identite OFF;
+            """);
+        await LiensDuJeu.SuspendreAsync(m.Base);
+        await m.Copier("jeu.InscritMoral", "SELECT INSPM_ID_INSPM AS IdInscrit, INSPM_ID_DSRCS AS IdDossier, INSPM_DENOMINATION_USAGE AS Denomination, INSPM_EXPIRATION_PM AS DateExpiration FROM dbo.INSCRIT_PM WHERE INSPM_ID_DSRCS IN (SELECT Id FROM #dossiers)");
+        await Choisies("ProcedureCollective", "Id", "IdDossier", "Solution", "MotifCloture");
+        await Choisies("Mention", "Id", "IdDossier", "TypeMention", "EstDiffusable");
+        await m.CopierNeuf("DILIGENCE_RCS", $"DLGRC_NATURE_DILIGENCE IN {Cinq}");
+        await m.CopierNeuf("RELANCE_RCS", $"RLCRC_ID_DLGRC IN (SELECT DLGRC_ID_DLGRC FROM dbo.DILIGENCE_RCS WHERE DLGRC_NATURE_DILIGENCE IN {Cinq})");
+        await m.CopierNeuf("ACTION_RCS", $"ACTRC_ID_ACTRC IN (SELECT DLGRC_ID_ACTRC FROM dbo.DILIGENCE_RCS WHERE DLGRC_NATURE_DILIGENCE IN {Cinq})");
+        await m.CopierNeuf("DILIGENCE_RCS_EXCLUE", $"DLGEX_NATURE_DILIGENCE IN {Cinq}");
+        await m.Copier("jeu.DemandeV2", "SELECT * FROM dbo.DEMANDE WHERE DMND_ETAT_DEMANDE IN ('Q', 'W', 'I', 'N') AND DMND_ID_DSRCS IN (SELECT Id FROM #dossiers)");
+
+        // --- Avant les passages de RIG v2 : ses clotures de SDEADPM (a la seconde du passage) sont defaites, leurs relances de nouveau a facturer.
+        await m.Sql(m.Base, "SELECT Id INTO dbo.ClosesParV2 FROM rcs.Diligence WHERE NatureDiligence = 'SDEADPM' AND EtatDiligence = '9'; SELECT Id, EstFacturee INTO dbo.RelancesDeV2 FROM rcs.Relance");
+        await m.Sql(m.Base, "UPDATE rcs.Relance SET EstFacturee = 0 WHERE IdDiligence IN (SELECT Id FROM dbo.ClosesParV2); UPDATE rcs.Diligence SET EtatDiligence = '1', DateRegularisation = NULL WHERE Id IN (SELECT Id FROM dbo.ClosesParV2)");
+        // Les seules colonnes que la recherche lit ; une autre, obligatoire, est posee vide.
+        async Task Choisies(string table, params string[] colonnes)
+        {
+            var carte = ModeleNeuf.DeV3(table)!;
+            var vides = (await m.Lire(m.Base, "SELECT c.name, TYPE_NAME(c.system_type_id) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(@t) AND c.is_nullable = 0 AND c.default_object_id = 0 AND c.is_computed = 0", ("@t", $"{carte.Schema}.{table}")))
+                .Where(l => !colonnes.Contains((string)l[0]!)).Select(l => ((string)l[1]!).Contains("char", StringComparison.Ordinal) ? $"'' AS {l[0]}" : $"0 AS {l[0]}");
+            await m.Copier($"{carte.Schema}.{table}", $"SELECT {string.Join(", ", colonnes.Select(c => $"{carte.Colonnes.First(x => x.V3 == c).V2} AS {c}").Concat(vides))} FROM dbo.{carte.V2} WHERE {carte.Colonnes.First(c => c.V3 == "IdDossier").V2} IN (SELECT Id FROM #dossiers)");
+        }
+        const string EtatDuGreffe = "SELECT (SELECT COUNT(*) FROM rcs.Diligence WHERE EtatDiligence = '1') * 1000 + (SELECT COUNT(*) FROM rcs.DiligenceExclue) * 10 + (SELECT COUNT(*) FROM rcs.IndicateurNatureDiligence)";
+        var depart = await m.Compte(EtatDuGreffe);
+
+        // --- La doublure d'Infogreffe : elle rend le jeu de la nature que le filtre designe.
+        var (reponses, adresses, statut) = (jeux.ToDictionary(j => j.Key, j => j.Value.Json, StringComparer.Ordinal), new List<string>(), 200);
+        using var ecoute = new System.Net.HttpListener();
+        var prise = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        prise.Start();
+        var port = ((System.Net.IPEndPoint)prise.LocalEndpoint).Port;
+        prise.Stop();
+        ecoute.Prefixes.Add($"http://127.0.0.1:{port}/");
+        ecoute.Start();
+        var service = Task.Run(async () =>
+        {
+            while (true)
+            {
+                System.Net.HttpListenerContext appel;
+                try { appel = await ecoute.GetContextAsync(); } catch (Exception e) when (e is System.Net.HttpListenerException or ObjectDisposedException) { return; }
+                var q = appel.Request.QueryString["q"] ?? "";
+                lock (adresses) adresses.Add(appel.Request.Url!.AbsolutePath + " " + appel.Request.QueryString["dataset"] + " " + appel.Request.QueryString["format"] + " " + q);
+                var nature = q.Contains("cp_attendu", StringComparison.Ordinal) ? "SADIRPM" : q.Contains("dirigeant = ", StringComparison.Ordinal) ? "SDEADPM" : q.Contains("be = ", StringComparison.Ordinal) ? "SDEADBE" : q.Contains("denomination_attendue", StringComparison.Ordinal) ? "SDENODI" : "SFORMDIR";
+                var octets = System.Text.Encoding.UTF8.GetBytes(appel.Request.QueryString["apikey"] == "cle du banc" ? reponses[nature] : "{\"error\": \"API key is not valid\"}");
+                appel.Response.StatusCode = appel.Request.QueryString["apikey"] == "cle du banc" ? statut : 401;
+                await appel.Response.OutputStream.WriteAsync(octets);
+                appel.Response.Close();
+            }
+        });
+        SocleDeNuit Socle(string? greffes, string cle) => m.Socle(("Exploitation:IndicateursInfogreffe:Greffes", greffes), ("Exploitation:IndicateursInfogreffe:Adresse", $"http://127.0.0.1:{port}/api/records/1.0/search/?dataset={{dataset}}"), ("Exploitation:IndicateursInfogreffe:3801:Cle", cle));
+        async Task<IReadOnlyList<string>> Matin(int jours, string? greffes = Greffe, string cle = "cle du banc", int minutes = 525)
+        {
+            var s = Socle(greffes, cle);
+            return await m.Passer(new IndicateursInfogreffe(s), s, jour.AddDays(jours).AddMinutes(minutes));
+        }
+
+        exiger((await Matin(0, null)).Count == 0 && adresses.Count == 0, "éteint par défaut : rien n'est dû, rien n'est appelé");
+        exiger((await Matin(0, minutes: 524)).Count == 0, "avant 08:45, heure du greffe, rien n'est dû");
+        await Matin(-1, cle: "fausse cle");
+        var refus = await m.Passage(IndicateursInfogreffe.NomTraitement);
+        exiger(refus.Erreurs == 5 && await m.Compte(EtatDuGreffe) == depart && !(await m.Journal()).Contains("fausse cle", StringComparison.Ordinal), $"clé refusée : {refus.Erreurs} erreurs dites, rien n'est changé, la clé n'est pas au journal");
+        adresses.Clear();
+
+        await Matin(0);
+        var fait = await m.Passage(IndicateursInfogreffe.NomTraitement);
+        exiger(fait is { Fini: true, Erreurs: 0 }, "le matin du 24/03/2026 est fini, sans erreur : " + fait.Bilan + (fait.Fini ? "" : await m.Journal()));
+        exiger(adresses.Count == 5 && adresses.All(a => a.StartsWith("/api/records/1.0/download/ p", StringComparison.Ordinal) && a.Contains(" json ", StringComparison.Ordinal) && a.EndsWith(" AND (numero_greffe = 3801)", StringComparison.Ordinal)), "cinq téléchargements, un par nature, au filtre de RIG v2 : " + string.Join(" | ", adresses));
+
+        // --- Les clotures. Un dossier clos par RIG v2 un matin d'avant et signale de nouveau le 24/03 n'est pas a clore ce matin-la : le jeu le dit.
+        var signales = System.Text.Json.JsonDocument.Parse(jeux["SDEADPM"].Json).RootElement.EnumerateArray().Select(e => e.GetProperty("fields").GetProperty("siren").GetString()!).ToHashSet(StringComparer.Ordinal);
+        var closes = await m.Lire(m.Base, "SELECT RTRIM(d.Siren), g.EtatDiligence, g.DateRegularisation FROM dbo.ClosesParV2 AS c JOIN rcs.Diligence AS g ON g.Id = c.Id JOIN rcs.Action AS a ON a.Id = g.IdActionRcs JOIN rcs.Dossier AS d ON d.Id = a.IdDossier");
+        var revenus = closes.Count(l => signales.Contains((string)l[0]!));
+        var refaites = closes.Count(l => (string)l[1]! == "9" && l[2] is DateTime d && d.Date == jour);
+        exiger(closes.Count >= 50 && refaites == closes.Count - revenus && revenus <= 5, $"{refaites} des {closes.Count} diligences que RIG v2 a closes sont closes par la V3 ; {revenus} dont le dossier est de nouveau signalé restent en cours");
+        var autres = await m.Compte("SELECT COUNT(*) FROM rcs.Diligence WHERE NatureDiligence IN ('SDEADPM', 'SDEADBE') AND EtatDiligence = '1' AND Id NOT IN (SELECT Id FROM dbo.ClosesParV2)");
+        var encore = Convert.ToInt32((await LireSur(rig, "SELECT COUNT(*) FROM dbo.DILIGENCE_RCS WHERE DLGRC_NATURE_DILIGENCE = 'SDEADPM' AND DLGRC_ETAT_DILIGENCE = '1'"))[0][0], CultureInfo.InvariantCulture);
+        exiger(encore > 500 && autres == encore, $"{autres} des {encore} diligences que RIG v2 a laissées en cours le restent");
+        exiger(await m.Compte("SELECT COUNT(*) FROM rcs.Relance AS r JOIN dbo.RelancesDeV2 AS v ON v.Id = r.Id JOIN rcs.Diligence AS g ON g.Id = r.IdDiligence WHERE r.EstFacturee <> v.EstFacturee AND g.EtatDiligence = '9'") == 0, "leurs relances closes au paiement comme RIG v2 les a laissées");
+        exiger(await m.Compte("SELECT COUNT(*) FROM rcs.DiligenceExclue") == 2, "les 2 exclusions, dont Infogreffe dit toujours la même chose, restent");
+
+        // --- Les comptes et le jeu garde.
+        var dits = new List<string>();
+        var justes = 0;
+        foreach (var l in await m.Lire(m.Base, "SELECT NatureDiligence, NombreARelancer, NombreAEnjoindre, NombreARadier, DerniereRelanceLe, DonneesInfogreffe FROM rcs.IndicateurNatureDiligence ORDER BY 1"))
+        {
+            var v = jeux[(string)l[0]!];
+            dits.Add($"{l[0]} {l[1]}/{l[2]} (RIG v2 {v.Relancer}/{v.Enjoindre})");
+            if (l[1] is int a && l[2] is int b && Math.Abs(a - v.Relancer!.Value) <= v.Relancer.Value * 0.03 && Math.Abs(b - v.Enjoindre!.Value) <= v.Enjoindre.Value * 0.03 && l[3] is null && Equals(l[4], v.Derniere) && (string)l[5]! == v.Json) justes++;
+        }
+        exiger(justes == 5, $"{justes}/5 surveillances : jeu gardé, dernière relance égale, dossiers à relancer et à enjoindre à 3 % près de RIG v2 (les dossiers ont bougé depuis mars) : " + string.Join(" ; ", dits));
+
+        // --- Le lendemain : le meme jeu ne change rien ; une valeur nouvelle retire l'exclusion ; un jeu sans dossier du greffe ne clot rien.
+        var apres = await m.Compte(EtatDuGreffe);
+        await Matin(1);
+        exiger((await m.Passage(IndicateursInfogreffe.NomTraitement)).Fini && await m.Compte(EtatDuGreffe) == apres, "le même jeu le lendemain : rien n'est clos ni retiré de plus");
+        await m.Sql(m.Base, "UPDATE TOP (1) rcs.DiligenceExclue SET ValeurAttendue = 'autre forme'");
+        foreach (var n in new[] { "SDEADPM", "SDEADBE", "SADIRPM", "SDENODI" }) reponses[n] = "[]";
+        await Matin(2);
+        var vide = await m.Passage(IndicateursInfogreffe.NomTraitement);
+        exiger(await m.Compte("SELECT COUNT(*) FROM rcs.DiligenceExclue") == 1, "Infogreffe signale autre chose que ce qui a été exclu : l'exclusion tombe, l'autre reste");
+        exiger(vide.Erreurs == 4 && await m.Compte(EtatDuGreffe) == apres - 10, $"un jeu vide ne clôt rien : {vide.Erreurs} natures laissées et dites");
+        ecoute.Stop();
+        await service;
     }
 
     // ================================================================================================= A. LA FACTURATION DE NUIT

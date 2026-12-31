@@ -96,6 +96,9 @@ public enum TypeChamp
     /// colonnes dans <see cref="ChampEcran.Colonnes"/>. L'ecran envoie un tableau JSON d'objets, une cle par colonne (son titre) et « id »
     /// pour une ligne deja enregistree ; la ligne retiree disparait. Lot 21 du plan-0b5d53ce (07/12/2026) : manque du socle, ajoute ici.</summary>
     ListeEditable,
+    /// <summary>Un CLIENT EN COMPTE du greffe : l'agent le cherche et le lit par son nom, la saisie garde son abrege, que lit FacturationV2 (web/src/ecrans/endettement/Personnes.tsx,
+    /// ChoixClient). Controle final du plan-502d009e (31/12/2026) : en Texte, le champ montrait l'abrege que « Verifier » y posait.</summary>
+    Client,
 }
 
 /// <summary>Un champ nomme par la fiche RIG v2 : son libelle, son type, et les valeurs d'une liste.
@@ -241,6 +244,7 @@ public static class Champ
     public static ChampEcran Tableau(string libelle) => new(libelle, TypeChamp.Tableau);
     /// <summary>Une liste de lignes saisies (TypeChamp.ListeEditable) : ses colonnes, dans l'ordre (leurs titres).</summary>
     public static ChampEcran ListeEditable(string libelle, params string[] colonnes) => new(libelle, TypeChamp.ListeEditable) { Colonnes = colonnes };
+    public static ChampEcran Client(string libelle) => new(libelle, TypeChamp.Client);
     public static ChampEcran Fichier(string libelle) => new(libelle, TypeChamp.Fichier);
     /// <summary>La liste de codes de chaque titre de champ ou de colonne des formalites du registre (InscritsDuDossier.ListesAsync) : l'agent choisit un libelle.</summary>
     private static readonly Dictionary<string, string> CodesDuRegistre = new(StringComparer.Ordinal)

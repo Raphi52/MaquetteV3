@@ -146,7 +146,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                 // fix-ok: correction (lot 28, 07/12/2026) -- cause mesurée : ETP_FACTU_INS.cs:105-120 propose le créancier en client divers, et le poids d'un S
                 // ou d'un T se calcule (PROC_CINS.cs:984-1007) : le texte d'avant disait le contraire. Le client proposé et le poids sont décrits ici.
                 Marche("Facturation", "Les articles sont calculés d'après le type et le montant ; changez-les seulement si besoin.", false,
-                    "Client à facturer", "Client d'expédition", Champ.Zone("Articles"), Champ.Case("Facturer les frais postaux"), Code("Mode de paiement", "modesPaiement"),
+                    Champ.Client("Client à facturer"), Champ.Client("Client d'expédition"), Champ.Zone("Articles"), Champ.Case("Facturer les frais postaux"), Code("Mode de paiement", "modesPaiement"),
                     Champ.Montant("Montant encaissé"), "N° de titre", "Banque", "Payeur"),
                 // Le tableau des éditions de RIG v2 (PROC_CINS.DoGenererLesDemandesEditions), écrit par Serveur/Socle/EcransGeneres/EditionsRcsV2.cs
                 // (lot 4) ; une case « Sans … » par édition, au mot près de EcrivainInscriptionsEndettement.Sans*.

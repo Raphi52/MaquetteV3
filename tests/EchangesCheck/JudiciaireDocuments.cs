@@ -225,7 +225,7 @@ internal static partial class BancJudiciaire
         // --- E. Les accuses renvoyes par le greffe, compares a l'archive (tous greffes, un par fichier recu).
         var accuses = await Lire(edi, """
             SELECT s.FICSOR_NOM_FICHIER n, s.FICSOR_FICHIER f, e.FICENT_NOM_FICHIER r, e.FICENT_DATE_CREATION d, e.FICENT_CODE_EDI c, s.FICSOR_CODE_EDI x FROM FICHIER_SORTANT AS s JOIN FICHIER_ENTRANT AS e ON e.FICENT_ID_FICENT = s.FICSOR_ID_FICENT_AR
-            WHERE s.FICSOR_CODE_EDI IN ('DEMAT_RPJC_AR', 'CREFO_JUD_AR', 'MAJFO_JUD_AR', 'FLUX_TRID_AR') AND s.FICSOR_FICHIER IS NOT NULL ORDER BY s.FICSOR_ID_FICSOR
+            WHERE s.FICSOR_CODE_EDI IN ('DEMAT_RPJC_AR', 'CREFO_JUD_AR', 'MAJFO_JUD_AR', 'FLUX_TRID_AR', 'DEMAT_COFFRE_FORT_AR') AND s.FICSOR_FICHIER IS NOT NULL ORDER BY s.FICSOR_ID_FICSOR
             """);
         (justes, ecarts) = (0, []);
         await using var baseAccuses = await BaseJetable.CreerAsync("JudiciaireAccuses");

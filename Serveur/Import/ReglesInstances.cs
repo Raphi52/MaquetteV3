@@ -76,7 +76,8 @@ public static class Instances
         ("R_TYPEDECISI_PARAMETRE_EDITION", "ParametreEdition"), ("R_TYPEDECISI_TEXTE_LOI", "TexteLoi"), ("R_TYPEDECISI_SUPPLEMENT_GROSSE", "SupplementGrosse"),
         ("R_TYPEDECISI_SUPPLEMENT_COPIE", "SupplementCopie"), ("R_TYPEDECISI_SUPPLEMENT_EXPEDI", "SupplementExpedition"), ("R_TYPEDECISI_AVEC_PIECE_NUMERISE", "APieceNumerisee"),
         ("R_TYPEDECISI_NATURE_DOC_GED", "NaturePiece"), ("R_TYPEDECISI_TYPE_DEPOSANT_GED", "TypeDeposant"), ("R_TYPEDECISI_NOM_DEPOSANT_GED", "NomDeposant"),
-        ("R_TYPEDECISI_TYPE_DECISION_COFFRE", "NaturePieceCoffre"), ("R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC", "NaturePieceTribunalDigital")
+        ("R_TYPEDECISI_TYPE_DECISION_COFFRE", "NaturePieceCoffre"), ("R_TYPEDECISI_DEST_COFFRE_FORT", "DestinatairesCoffre"), ("R_TYPEDECISI_DEST_COFFRE_FORT_NUMERISATION", "DestinatairesCoffreNumerisation"),
+        ("R_TYPEDECISI_PARAMETRE_EDITION_CFEC", "ParametreEditionCoffre"), ("R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC", "NaturePieceTribunalDigital")
     ])
     {
         EstListe = true, Liens = ["TypeEvenement", "AvantDireDroit", "Contradictoire"],
@@ -96,7 +97,7 @@ public static class Instances
             (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
             (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
             (EcartsDeListe.FormeEdition, "GENRE NOMBRE"),
-            ("reglages de la redaction de RIG v2 (tournure, juridiction, liens imposes, chefs lies, coffre-fort) que la V3 n'a pas", "UTILISER_NOUS NOM_JURIDICTION LIER_AUDIENCE LIER_JUGE LIER_GREFFIER JUGE_COMMIS CODE_CHEF_LIE CODE_CHEF_OUI COPIE_EXECUTOIRE_DEMANDEUR PARAMETRE_EDITION_CFEC DEST_COFFRE_FORT DEST_COFFRE_FORT_NUMERISATION TYPE_DECISION_GEIDE")),
+            ("reglages de la redaction de RIG v2 (tournure, juridiction, liens imposes, chefs lies) que la V3 n'a pas", "UTILISER_NOUS NOM_JURIDICTION LIER_AUDIENCE LIER_JUGE LIER_GREFFIER JUGE_COMMIS CODE_CHEF_LIE CODE_CHEF_OUI COPIE_EXECUTOIRE_DEMANDEUR TYPE_DECISION_GEIDE")),
     };
 
     private static readonly Audiences.Table TypeAffaire = new("CODE_AFFAIRE", "TypeAffaire", "R_CODEAFFAIR_VALEUR",

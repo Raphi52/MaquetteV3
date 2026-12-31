@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace RigV3.Contrats.EcransGeneres;
 
 /// <summary>
@@ -24,6 +26,16 @@ public static class TypesInscription
 
     /// <summary>Tous les types, « code · libellé », dans l'ordre des codes : la liste de la saisie sans serveur.</summary>
     public static string[] Choix => [.. Types.OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => $"{t.Key} · {t.Value}")];
+
+    /// <summary>Le nom qu'une demande porte en base, sans les sigles de RIG v2 : « MMA sur l'inscription 1 », « Inscription de type N (INS_FC) en date du… », « DUPONT (INS_GD) »
+    /// (Inscription.NomDemande et NomDemandeValidee, que les demandes reprises de la V2 gardent). La page de saisie a la meme regle (web/src/ecrans/endettement/inscription.ts, nomDeDemande).</summary>
+    public static string NomDeDemande(string nom)
+    {
+        // Une demande reçue par surveillance porte sa référence devant : « MO26TR00000010 - MMA sur l'inscription… ».
+        nom = Regex.Replace(nom, @"\bMMA sur (?=l['’]inscription)", "Mention en marge sur ");
+        nom = Regex.Replace(nom, @"\s*\((?:INS_\w*)?\)", "");
+        return Regex.Replace(nom, @"Inscription de type (\w+)", m => Libelle(m.Groups[1].Value) ?? m.Value);
+    }
 
     /// <summary>Ces types au nom que tous les écrans leur donnent, dans l'ordre alphabétique.</summary>
     public static CodeAChoisir[] Nommer(IEnumerable<CodeAChoisir> types)

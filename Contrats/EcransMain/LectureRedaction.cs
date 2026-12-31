@@ -22,6 +22,15 @@ public sealed record DecisionRedactionLue(int Id, string Role, string Affaire, s
 {
     /// <summary>« Projet révisé à rendre » : le seul etat ou RIG v2 offre « Imprimer la Minute seule ».</summary>
     public bool ReviseARendre { get; init; }
+
+    /// <summary>« Révisé à rendre » ou « rendu avant signature » : les deux etats ou RIG v2 offre « Impression légale ».</summary>
+    public bool Imprimable { get; init; }
+
+    /// <summary>« Rendu avant signature » ou « rendu et signé » : une expedition ou une copie se remet.</summary>
+    public bool Remettable { get; init; }
+
+    /// <summary>« Rendu et signé » : une grosse se delivre.</summary>
+    public bool Signee { get; init; }
 }
 
 /// <summary>Les décisions lues (au plus le plafond), dans l'ordre de RIG v2, et leur total.</summary>
@@ -39,12 +48,38 @@ public sealed record ValeurListeLue(string Valeur, string Libelle);
 /// <summary>Une liste de la decision : le titre de son champ (<see cref="ValidationDecision"/>), obligatoire ou non, et ses valeurs.</summary>
 public sealed record ListeDecisionLue(string Champ, bool Obligatoire, ValeurListeLue[] Valeurs);
 
+/// <summary>Un destinataire possible de la decision : sa cle, son nom, son code (LIQ, PROC, PART_D...) et s'il a un coffre-fort.</summary>
+public sealed record DestinataireDecisionLu(string Cle, string Nom, string Code, bool Coffre);
+
+/// <summary>« Remettre la décision » : POST <see cref="Remettre"/> (GesteEcran Agir, Ids = [l'id de la decision]), un document pour les destinataires coches (leurs cles, une par
+/// ligne), « 1 » pour leur lettre d'envoi. Serveur/Socle/EcransMain/MinuteRedaction.cs (lot 20 du plan-30d57fd7, 31/12/2026).</summary>
+public static class RemiseDecision
+{
+    public const string Remettre = "/ecrans-main/{greffe}/redaction/remise";
+
+    /// <summary>GET, <see cref="DestinataireDecisionLu"/>[] de la decision {id}.</summary>
+    public const string DestinatairesDe = "/ecrans-main/{greffe}/redaction/{id}/destinataires";
+
+    public const string Section = "Remise";
+    public const string Document = "Document";
+    public const string Destinataires = "Destinataires";
+    public const string Lettre = "Lettre d'envoi";
+
+    public const string Expedition = "expedition";
+    public const string Copie = "copie";
+    public const string PremiereGrosse = "premiere-grosse";
+    public const string GrosseSupplementaire = "grosse-supplementaire";
+}
+
 public static class ValidationDecision
 {
     public const string Valider = "/ecrans-main/{greffe}/redaction/valider";
 
     /// <summary>POST, « Imprimer la Minute seule » (GesteEcran Agir, Ids = [l'id de la decision]) : Serveur/Socle/EcransMain/MinuteRedaction.cs.</summary>
     public const string ImprimerMinute = "/ecrans-main/{greffe}/redaction/minute";
+
+    /// <summary>POST, « Impression légale » (meme forme) : la minute, puis les lettres, grosses, copies et expeditions des destinataires, au coffre-fort de ceux qui en ont un.</summary>
+    public const string ImprimerLegale = "/ecrans-main/{greffe}/redaction/impression-legale";
 
     /// <summary>GET, les valeurs des cinq listes de la decision (<see cref="ListeDecisionLue"/>[], une par champ, dans l'ordre de la fiche).</summary>
     public const string Listes = "/ecrans-main/{greffe}/redaction/listes";

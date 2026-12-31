@@ -101,6 +101,10 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<EchangeRegistresEuropeens>();
         services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeRegistresEuropeens>());
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeRegistresEuropeens>());
+        // Lot 20 du plan-30d57fd7 : les dépôts au coffre-fort électronique, éteints par défaut (CoffreFortDepots.cs, CoffreFortRetours.cs).
+        services.AddSingleton<EchangeCoffreFort>();
+        services.AddSingleton<ITraitementDeFond>(sp => sp.GetRequiredService<EchangeCoffreFort>());
+        services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<EchangeCoffreFort>());
         // Lot 15 : les inscriptions et le PDF de leur liasse pour l'INPI, éteintes par défaut (InpiInscriptions.cs).
         Planifier<EnvoiInscriptionsInpi>(services);
         // Lot 6 du plan-30d57fd7 : inscriptions en masse et surveillances reçues par fichier, réponse préparée, éteintes par défaut (InscriptionsRecues.cs).

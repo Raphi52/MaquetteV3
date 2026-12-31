@@ -133,6 +133,8 @@ if (args is ["--judiciaire", "deposer", var ou, var base3]) { await BancJudiciai
 // « --bris » : les notifications des registres européens ; « --bris-temoin » : leur lecture et leurs réponses contre le code de RIG v2, sans base (lot 19 du plan-30d57fd7, RegistresEuropeens.cs).
 if (args is ["--bris"]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, "bris"); return Fin(); }
 if (args is ["--bris-temoin"]) { await BancJudiciaire.TemoinBrisAsync(racine, sourcesV2, Exiger); return Fin(); }
+// « --cfec » : le coffre-fort électronique (lot 20 du plan-30d57fd7, CoffreFort.cs).
+if (args is ["--cfec"]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, "cfec"); return Fin(); }
 if (args is ["--judiciaire", ..]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? (args.ElementAtOrDefault(1) == "casier" ? "300" : "20"))); return Fin(); }   // lot 17 du plan-9ec7f16d
 if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 

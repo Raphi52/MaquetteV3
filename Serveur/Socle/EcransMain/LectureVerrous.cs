@@ -1,4 +1,5 @@
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
@@ -46,7 +47,7 @@ public static class LectureVerrous
             total = Convert.ToInt32(r["Total"], System.Globalization.CultureInfo.InvariantCulture);
             var etat = r["DMND_EN_COURS"] is true ? "En cours"
                 : FormeLigne.Texte(r, "EtatLibelle") is { Length: > 0 } libelle ? libelle : FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
-            lignes.Add(new VerrouLu(FormeLigne.Texte(r, "DMND_NUM_INDICATIF").Trim(), FormeLigne.Texte(r, "DMND_NOM"),
+            lignes.Add(new VerrouLu(FormeLigne.Texte(r, "DMND_NUM_INDICATIF").Trim(), TypesInscription.NomDeDemande(FormeLigne.Texte(r, "DMND_NOM")),
                 FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), FormeLigne.Texte(r, "DMND_CODE_PROSS"), etat,
                 FormeLigne.Texte(r, "DMND_NOM_UTILISATEUR").Trim(), FormeLigne.DateDe(r, "DMND_DATE_CREATION")));
         }

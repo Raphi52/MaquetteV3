@@ -104,8 +104,12 @@ internal sealed class ModuleEcransMain : IModuleServeur
         routes.MapPost(RoutesArchivage.Dossiers, (string greffe, RechercheArchivage recherche, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureArchivage.LireAsync(cn, recherche, ct))))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
-        routes.MapGet(RoutesCoffreFort.Depots, (string greffe, CatalogueGreffes c, CancellationToken ct)
-            => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCoffreFort.LireAsync(cn, ct))))
+        routes.MapGet(RoutesCoffreFort.Depots, (string greffe, CatalogueGreffes c, BaseRig rig, CancellationToken ct)
+            => SurLaBase(c, greffe, ct, async cn =>
+            {
+                await using var commune = await rig.OuvrirAsync(ct);
+                return Results.Ok(await LectureCoffreFort.AvecEnvoisAsync(await LectureCoffreFort.LireAsync(cn, ct), commune, greffe, ct));
+            }))
             .RequireAuthorization(PolitiquesSocle.AgentAdmis);
         routes.MapGet(RoutesCommandesWeb.Commandes, (string greffe, CatalogueGreffes c, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn => Results.Ok(await LectureCommandesWeb.LireAsync(cn, ct))))
