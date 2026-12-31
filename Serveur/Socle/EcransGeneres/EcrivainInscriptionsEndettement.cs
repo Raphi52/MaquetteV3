@@ -893,7 +893,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                 return IssueGeste.Refuser($"Le lot est déjà facturé (facture n°{factureDuLot}) : cette inscription ne s'y ajoute pas. Saisissez-la dans un nouveau lot.");
             if (await ClientDuLotAsync(geste, mere.Numero, ct) is { } clientLot && preparation.Client.Id != clientLot)
                 return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampClient,
-                    $"Ce lot est facturé au client n° {clientLot} ; cette ligne vise {preparation.Client.Abrege}. Un lot ne facture qu'à un seul client : " +
+                    $"Ce lot est facturé au client {await FacturationV2.NomClientAsync(geste, clientLot, ct)} ; cette ligne vise {preparation.Client.EnClair}. Un lot ne facture qu'à un seul client : " +
                     $"corrigez « {FacturationV2.ChampClient} »."));
         }
         if (enLot && (preparation.Encaissement is not null || preparation.Recu is not null))
@@ -1152,10 +1152,10 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                 if (unique is null) return IssueGeste.Refuser(refusUnique!);
                 facture = new FactureDuGeste(unique.Numero, unique.Client,
                     $"facture unique du lot n°{unique.Numero} de {CriteresConsultation.Euros(unique.Ttc)} TTC (dont TVA {CriteresConsultation.Euros(unique.Tva)}) " +
-                    $"pour le client {unique.Abrege}, ses frais tarifés sur la demande mère {mere.Numero}{regroupes}", [.. traces, EcritureFactures.Trace(unique)]);
+                    $"pour {await FacturationV2.NomClientAsync(geste, unique.Client, ct)}, ses frais tarifés sur la demande mère {mere.Numero}{regroupes}", [.. traces, EcritureFactures.Trace(unique)]);
             }
             else
-                facture = new FactureDuGeste(null, clientDuLot, $"frais tarifés sur la demande mère du lot {mere.Numero} ({tarif.Message()}) : " +
+                facture = new FactureDuGeste(null, clientDuLot, $"frais tarifés sur la demande mère du lot {mere.Numero} ({tarif.Clair()}) : " +
                                                                  "la facture unique du lot se fera à sa dernière ligne écrite, quand plus aucune ligne n'est à corriger", traces);
         }
 
@@ -2469,7 +2469,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             : a.Code == "801" && a.Commentaire.StartsWith(CommentaireProvision, StringComparison.Ordinal) ? "provision" : null;
         var restantes = lignes.ToDictionary(a => a.Id);
         var titreGarde = new Dictionary<int, int>();
-        var regroupes = new List<string>();
+        // Le message ne cite aucun code d'article (contrôle final du plan-502d009e) : les lignes regroupées se lisent sur la facture.
+        var regroupes = false;
+        var envoisRetires = new List<string>();
         async Task FusionnerAsync(List<ArticleDuLot> groupe, string commentaire, int? titre)
         {
             var garde = groupe[0];
@@ -2490,7 +2492,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                 restantes.Remove(retire.Id);
             }
             restantes[garde.Id] = garde with { Quantite = quantite, Commentaire = commentaire };
-            regroupes.Add($"{garde.Code} x {quantite}");
+            regroupes = true;
         }
         // L'article du type, le 16-98 et la provision : une ligne par code (et par prix, une version d'article par date).
         foreach (var groupe in lignes.Where(a => Famille(a) is not null).GroupBy(a => (Famille(a)!, a.Code, a.PrixUht, a.Taux)).Select(g => g.ToList()))
@@ -2513,10 +2515,11 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             foreach (var retire in envois.SkipLast(1))
             {
                 await geste.EcrireAsync("DELETE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = @id", ct, new SqlParameter("@id", retire.Id));
-                regroupes.Add($"{retire.Code} « {retire.Commentaire} » retiré (un seul {envoi} par facture)");
+                envoisRetires.Add(retire.Commentaire.Length == 0 ? "sans commentaire" : $"« {retire.Commentaire} »");
             }
         }
-        return regroupes.Count == 0 ? "" : $", articles regroupés ({string.Join(", ", regroupes)})";
+        return (regroupes ? ", articles identiques regroupés" : "") +
+               (envoisRetires.Count == 0 ? "" : $", frais d'envoi en double retirés ({string.Join(", ", envoisRetires)})");
     }
 
     /// <summary>Un article tarifé de la demande mère d'un lot, comme <see cref="RegrouperArticlesDuLotAsync"/> le lit.</summary>

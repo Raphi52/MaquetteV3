@@ -1,6 +1,7 @@
 using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.EcransMain;
 
@@ -152,7 +153,7 @@ public static class ChiffresDuGreffe
             while (await r.ReadAsync(ct))
             {
                 var creation = r.GetDateTime(3);
-                anciennes.Add(new DemandeHorsDelai(r.GetString(0).Trim(), r.GetString(1).Trim(), r.GetString(2).Trim(), creation, (int)(jour - creation.Date).TotalDays));
+                anciennes.Add(new DemandeHorsDelai(r.GetString(0).Trim(), TypesInscription.NomDeDemande(r.GetString(1).Trim()), r.GetString(2).Trim(), creation, (int)(jour - creation.Date).TotalDays));
             }
         }
         return new ChiffresAccueil(jour, tous, [.. familles], traites, aTraiter, horsDelai, [.. anciennes]);

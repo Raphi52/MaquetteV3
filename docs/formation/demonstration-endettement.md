@@ -26,5 +26,5 @@ Rejoué à l'écran le 31/12/2026, sur les données de développement. La date d
 
 - *Inscriptions en masse* et *Surveillances reçues* sont vides : aucun fichier de créancier n'est dans la base de développement. L'écran le dit.
 - Sur l'état, « RCS (Ville) » est suivi d'un point : la base de développement porte le greffe fictif 9995, sans ville. Un vrai greffe y lit la sienne.
-- HOME ADEQUATION porte déjà cinq inscriptions d'essai, toutes radiées (2026C000816 à 2026C000820). La vôtre s'affiche **en haut de la liste**, « En vigueur » : prendre toujours le numéro noté. Chaque répétition en ajoute deux, radiées.
+- HOME ADEQUATION porte déjà sept inscriptions d'essai, toutes radiées (2026C000816 à 2026C000822). La vôtre s'affiche **en haut de la liste**, « En vigueur » : prendre toujours le numéro noté. Chaque répétition en ajoute deux, radiées.
 - Le renouvellement des inscriptions du Trésor et la suppression (réservée aux erreurs de saisie) sont à part, dans **États et registres**.

@@ -289,7 +289,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
       <div className="rig-insm__champs rig-bloc__champs">
         {[CLIENT, CLIENT_EXPEDITION].map((cle) => <div key={cle} data-cle={cle}><ChoixClient libelle={cle.split(' › ')[1]!} abrege={lire(cle).trim()} erreur={rouges.erreurs[cle]} changer={(v) => poser({ [cle]: v })} /></div>)}
       </div>
-      <p className="rig-insc__note">Sans client, la facture va au créancier{propose(CLIENT) ? ` (compte ${propose(CLIENT)})` : ''}.</p>
+      <p className="rig-insc__note">Sans client, la facture va au créancier.</p>
       <div data-cle={ARTICLES}>
         {articles || !propose(ARTICLES) ? <ChoixArticles texte={lire(ARTICLES)} erreur={rouges.erreurs[ARTICLES]} changer={(v) => poser({ [ARTICLES]: v })} />
           : <button type="button" className="rig-lm-outil" onClick={() => poser({ [ARTICLES]: propose(ARTICLES) })}>Modifier les articles calculés</button>}

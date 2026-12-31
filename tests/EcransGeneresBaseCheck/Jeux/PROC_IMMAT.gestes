@@ -39,7 +39,7 @@ valeur: Bénéficiaires effectifs › Date d'effet = 2026-11-25
 valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", "% du capital": "100", "% des droits de vote": "100"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: verifie
-message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 5 articles, 53,16 € TTC dont 8,86 € de TVA, pour le client L11DEPOT ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 5 articles, 53,16 € TTC dont 8,86 € de TVA, pour FORMALITES DU BANC ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
 ---
 # 1 bis. La même sans date d'arrivée : sans demande reçue, rien ne la donne. Jumeau : bloc 1, la date saisie.
 geste: Creer

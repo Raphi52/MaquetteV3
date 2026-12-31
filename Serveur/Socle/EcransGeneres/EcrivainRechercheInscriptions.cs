@@ -67,7 +67,7 @@ internal sealed class EcrivainRechercheInscriptions : IEcrivainEcran
         var neuve = mention == 0;
         if (neuve)
         {
-            var (creee, refus) = await EcrivainMentionsEnMarge.CreerAsync(geste, new(0, "", $"MMA sur l'inscription {i.Numero}", "A", "Arrivée", id, i.Numero), ct);
+            var (creee, refus) = await EcrivainMentionsEnMarge.CreerAsync(geste, new(0, "", EcrivainMentionsEnMarge.NomDe(i.Numero), "A", "Arrivée", id, i.Numero), ct);
             if (creee is null) return IssueGeste.Refuser(refus!);
             mention = creee.Id;
         }

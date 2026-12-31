@@ -63,8 +63,7 @@ formation.
 |---|---|---|---|
 | Tronc commun : ouvrir la V3, l'accueil, le menu par geste et par verbe, les onglets, la recherche (Entrée, F5, F7), l'ancien RIG ouvert depuis la V3 pour une affaire d'avant le passage | tous | 1/2 journée | `ecrans-par-metier.md` (« Tous les métiers »), fiche des touches |
 | Gestes du métier | RCS / judiciaire / endettement | 1/2 journée par métier | `ecrans-par-metier.md` (section du métier) |
-| Ce qui change de nom | tous | inclus | `demonstration-endettement.md` | le déroulé d'une page pour montrer la partie endettement à des greffiers, avec les données de développement | écrit à la main, rejoué à l'écran le 31/12/2026 |
-| `libelles-qui-changent.md` |
+| Ce qui change de nom | tous | inclus | `libelles-qui-changent.md` |
 | Quand ça coupe : la phrase affichée, le bouton « Réessayer », la saisie qui revient seule (gardée 30 jours), le signalement d'un défaut (Ctrl Maj D) | tous | 10 min | `docs/exploitation/mise-en-service.md`, partie 5 |
 | Exercices sur la V3 d'essai du greffe | chaque agent | 1 h | la copie de la base de son greffe |
 

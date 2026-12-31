@@ -92,14 +92,11 @@ internal sealed class EcrivainSuppressionInscription : IEcrivainEcran
             SELECT DISTINCT d.Id, d.NumeroDemande, d.Nom FROM rcs.DemandeObjet AS o JOIN rcs.Demande AS d ON d.Id = o.IdDemande
             WHERE o.IdSurete = @i OR o.IdFormaliteSurete IN (SELECT Id FROM rcs.FormaliteSurete WHERE IdSurete = @i) ORDER BY d.Id
             """, Id()))
-            while (await r.ReadAsync(ct)) reste.Add([$"Demande {FormeLigne.Texte(r, "NumeroDemande")} · {SansCode(FormeLigne.Texte(r, "Nom"))}", "Gardée, sans lien avec l'inscription"]);
+            while (await r.ReadAsync(ct)) reste.Add([$"Demande {FormeLigne.Texte(r, "NumeroDemande")} · {TypesInscription.NomDeDemande(FormeLigne.Texte(r, "Nom"))}", "Gardée, sans lien avec l'inscription"]);
         await using (var r = await lire("SELECT NumeroInscription FROM rcs.Surete WHERE IdSuretePrecedente = @i ORDER BY Id", Id()))
             while (await r.ReadAsync(ct)) reste.Add([$"Inscription {FormeLigne.Texte(r, "NumeroInscription")}, qui la renouvelle", "Gardée, sans inscription précédente"]);
         await using (var r = await lire("SELECT a.NumeroInscription FROM rcs.Surete AS i JOIN rcs.Surete AS a ON a.Id = i.IdSuretePrecedente WHERE i.Id = @i", Id()))
             while (await r.ReadAsync(ct)) reste.Add([$"Inscription {FormeLigne.Texte(r, "NumeroInscription")}, qu'elle renouvelait", "Inchangée : elle reste radiée et non renouvelable"]);
         return (disparait, reste);
-
-        // « … (INS_GD) » : le nom d'une demande de RIG v2 finit par le code de sa procédure.
-        static string SansCode(string nom) => System.Text.RegularExpressions.Regex.Replace(nom, @"\s*\([A-Z]+(_[A-Z0-9]+)*\)\s*$", "");
     }
 }

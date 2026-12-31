@@ -1149,7 +1149,7 @@ await Sql("""
     INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, CodeFonction,
         CreeLe, NomAgent) VALUES
         (1909501, 'D1909501', 'Instance - VERROU ALPHA', 'B9V01', 'Q', 1, 'MJUD', '20261101', 'agent.tiers'),
-        (1909502, 'D1909502', 'Instance - VERROU BETA', 'B9V02', 'I', 0, 'MPC', '20261102', 'agent.tiers'),
+        (1909502, 'D1909502', 'VERROU BETA (INS_GD)', 'B9V02', 'I', 0, 'MPC', '20261102', 'agent.tiers'),
         (1909503, 'D1909503', 'Instance - VERROU GAMMA', 'B9V03', 'N', 0, 'MJUD', '20261103', 'banc.moi'),
         (1909504, 'D1909504', 'Instance - VERROU SANS OBJET', 'B9V04', 'Q', 1, 'MJUD', '20261101', 'agent.tiers'),
         (1909505, 'D1909505', 'Instance - VERROU VALIDE', 'B9V05', 'V', 0, 'MJUD', '20261101', 'agent.tiers'),
@@ -1165,7 +1165,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger(miens.Select(v => v.Demande).SequenceEqual(["D1909501", "D1909502", "D1909503", "D1909506"]) && verrous.Total == verrous.Lignes.Length,
         $"verrous : en cours ou W/I/N ET un objet lie, du plus ancien au plus recent ; 1909504 (sans objet) et 1909505 (validee) ecartees ({string.Join(",", miens.Select(v => v.Demande))})");
     Exiger(miens[0] is { Dossier: "B9V01", Etat: "En cours", Utilisateur: "agent.tiers", Traitement: "MJUD" } && miens[0].Creation == new DateTime(2026, 11, 1)
-           && miens[1].Etat == "Interrompue" && miens[2].Etat == "Réclamation" && miens[3] is { Etat: "En attente", Dossier: "" },
+           && miens[1] is { Etat: "Interrompue", Nom: "VERROU BETA" } && miens[2].Etat == "Réclamation" && miens[3] is { Etat: "En attente", Dossier: "" },
         "verrous : « En cours » si EstEnCours, sinon le libelle de l'etat ; qui la tient : NomAgent");
     var un = await LectureVerrous.LireAsync(cn, CancellationToken.None, plafond: 1);
     Exiger(un.Lignes.Length == 1 && un.Total == verrous.Total, $"verrous : plafond 1 -> une ligne, total {verrous.Total} ({un.Total})");
@@ -1230,8 +1230,8 @@ await Sql("""
         CreeLe, ModifieeLe) VALUES
         (1910001, 'D1910001', 'TACHE QUALIFIEE', 'T01', 'Q', 0, 'DCA', @moi, DATEADD(day, -3, @j), DATEADD(day, -1, @j)),
         (1910002, 'D1910002', 'TACHE ARRIVEE', NULL, 'A', 0, 'INCONNU', @moi, DATEADD(day, -2, @j), NULL),
-        (1910003, 'D1910003', 'TACHE EN COURS', 'T03', 'V', 1, 'IMMAT', @moi, DATEADD(day, -1, @j), NULL),
-        (1910004, 'D1910004', 'TACHE INTERROMPUE', 'T04', 'I', 0, 'IMMAT', @moi, DATEADD(day, -60, @j), DATEADD(day, -10, @j)),
+        (1910003, 'D1910003', 'Inscription de type N (INS_FC) en date du 31/12/2026', 'T03', 'V', 1, 'IMMAT', @moi, DATEADD(day, -1, @j), NULL),
+        (1910004, 'D1910004', 'MO26TR00000010 - MMA sur l''inscription 2026-13701', 'T04', 'I', 0, 'IMMAT', @moi, DATEADD(day, -60, @j), DATEADD(day, -10, @j)),
         (1910005, 'D1910005', 'TACHE RECLAMEE', 'T05', 'N', 0, 'DCA', @moi, DATEADD(day, -90, @j), DATEADD(day, -20, @j)),
         (1910006, 'D1910006', 'TACHE RECLAMEE V3', 'T06', 'N', 0, 'DCA', @moi, DATEADD(day, -16, @j), NULL),
         (1910007, 'D1910007', 'RECLAMEE HIER', 'T07', 'N', 0, 'DCA', @moi, DATEADD(day, -40, @j), DATEADD(day, -1, @j)),
@@ -1261,8 +1261,13 @@ await using (var cn = new SqlConnection(greffe.Connexion))
         $"taches : celles de l'agent qui attendent un geste, la plus ancienne d'abord ; une reclamation compte depuis sa derniere modification ({string.Join(",", miennes.Select(l => l.Demande + " " + l.Geste))})");
     Exiger(miennes[0] is { Nom: "TACHE RECLAMEE", Dossier: "T05", TraitementLibelle: "Depot des comptes annuels" } && miennes.Single(l => l.Demande == "D1910002") is { Dossier: "", TraitementLibelle: "INCONNU" },
         "taches : le traitement par son libelle, son code s'il n'en a pas");
+    Exiger(miennes.Single(l => l.Demande == "D1910004").Nom == "MO26TR00000010 - Mention en marge sur l'inscription 2026-13701"
+           && miennes.Single(l => l.Demande == "D1910003").Nom == "Nantissement de fonds de commerce en date du 31/12/2026",
+        $"taches : une demande d'endettement a son nom en clair, sans sigle de RIG v2 ({string.Join(" ; ", miennes.Select(l => l.Nom))})");
     Exiger(dePersonne.Select(l => l.Demande).SequenceEqual(["D1910013", "D1910014"]) && taches.Total == miennes.Length + 2 + sansAgentAvant && taches.Lignes.SkipWhile(l => l.Geste != GestesTache.Prendre).All(l => l.Geste == GestesTache.Prendre),
         $"taches : deux demandes de personne, apres les siennes, sans la commande web ni la vieille ({taches.Total}, dont {sansAgentAvant} des autres controles)");
+    // « Délais à tenir » et l'écran Demandes lisent la même liste : le même nom.
+    Exiger((await Demandes("D1910004")).Lignes is [{ Nom: "MO26TR00000010 - Mention en marge sur l'inscription 2026-13701" }], "demandes : une mention en marge a son nom en clair");
     var une = await LectureTaches.LireAsync(cn, moi, DateTime.Today, CancellationToken.None, plafond: 1);
     Exiger(une.Lignes.Length == 1 && une.Total == taches.Total && taches.Total == taches.Lignes.Length, $"taches : plafond 1 -> une ligne, total {taches.Total} ({une.Total})");
     Exiger((await LectureTaches.LireAsync(cn, -1, DateTime.Today, CancellationToken.None)) is { Total: > 0 } autre && autre.Lignes.All(l => l.Geste == GestesTache.Prendre), "taches : un compte sans demande n'a que celles de personne");

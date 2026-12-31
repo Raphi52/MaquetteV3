@@ -573,6 +573,7 @@ public static class OutilsJarvitelEcrans
         TypeChamp.Case => "« oui » (cochée) ou vide",
         TypeChamp.Liste => "une des options, telle quelle",
         TypeChamp.Tableau => "sous-liste lue avec l'objet : ne se saisit pas",
+        TypeChamp.Client => "abrégé d'un client du greffe, en compte ou divers",
         TypeChamp.Fichier => "nom|contenu en base64 (un fichier du poste)",
         TypeChamp.ListeEditable => "tableau JSON d'objets, une clé par colonne (et « id » pour une ligne déjà enregistrée)",
         _ => "texte",

@@ -156,7 +156,7 @@ await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql("""
     INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, Etat, CodeFonction, CreeLe) VALUES
         (7830601, NULL, 'D7830601', 'HUIT JOURS', 'A', 'B1', @j8),                -- hors delai
         (7830602, NULL, 'D7830602', 'SEPT JOURS', 'Q', 'B1', @j7),                -- a la borne : a traiter, pas hors delai
-        (7830603, 7830900, 'D7830603', 'TRENTE JOURS', 'I', 'M2', @j30),          -- hors delai, la plus ancienne ; son dossier
+        (7830603, 7830900, 'D7830603', 'TRENTE JOURS (INS_CB)', 'I', 'M2', @j30),          -- hors delai, la plus ancienne ; son dossier ; le sigle de RIG v2 ne se lit pas
         (7830604, NULL, 'D7830604', 'QUATRE-VINGT-ONZE', 'W', 'B1', @j91),        -- hors de la fenetre de 90 jours : ecartee
         (7830605, NULL, 'D7830605', 'EN RECLAMATION', 'N', 'B1', @j30),           -- le declarant doit repondre : ecartee
         (7830606, NULL, 'D7830606', 'COMMANDE WEB', 'A', 'CMD_WEB', @j30),        -- les commandes web ont leur file : ecartee
