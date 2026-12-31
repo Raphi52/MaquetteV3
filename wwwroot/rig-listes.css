@@ -135,7 +135,7 @@
   & .rig-panneau .rig-resultats-proc__entete {
     gap: 8px; flex-wrap: wrap; border-bottom-color: var(--rig-bord-faible);
   }
-  & .rig-panneau :is(.rig-resultats-proc__entete > .rig-kicker, .rig-zone__titre, .rig-lm-titre),
+  & .rig-panneau :is(.rig-resultats-proc__entete > .rig-kicker, .rig-lm-titre),
   & .rig-lm-tete.rig-panneau .rig-lm-titre {
     margin: 0; font: 600 var(--rig-lettre)/1.35 var(--rig-font); text-transform: none; letter-spacing: normal; color: var(--rig-accent);
   }
@@ -988,7 +988,7 @@
 :is(.rig-lm-carte, .rig-lm-vue__icone) > .rig-vignette { width: 24px; height: 24px; }
 .rig-lm-vue__icone:has(> .rig-vignette) { display: inline-flex; align-items: center; }
 .rig-vged__vignette { width: 38px; height: 38px; }
-:is(.rig-zone__titre, .rig-guide__titre, .rig-titre) > .rig-vignette { width: 32px; height: 32px; }
+:is(.rig-guide__titre, .rig-titre) > .rig-vignette { width: 32px; height: 32px; }
 
 /* Une liste vide : son dessin au-dessus du texte ; une ligne seule, devant. ThemeRig.tsx pose l'image, aux couleurs du theme. */
 .rig-table__vide, .rig-lm .rig-table.rig-lm-table tbody td.rig-table__vide {

@@ -2,6 +2,7 @@
    couvre la vue du dossier, sous son entete ; la barre reste en bas. Tout ce qui se lit sur la Terre est une etiquette de papier, fond
    clair et encre sombre (decision de Raphael Vilain : du vrai papier, le futuriste est dans le fonctionnement et la lisibilite).
    LES MESURES sont celles de scene.ts : `--u`, une unite du cadre de 72 x 45 ; `--bord`, ce qu'un panneau large laisse de chaque cote.
+   Une etiquette ne s'ecrit jamais sous 13 px (--rig-lettre-petite, plan-3f307c79, lot 8) ; a plat, `--u` vaut 15,2 px pour la meme raison.
    Un texte pose sur un objet (adresse, titre d'un document, etiquette) recoit son `--u` de la scene, a la taille de l'objet. */
 .rig-vged__editions--scene { grid-row: 2 / -1; grid-column: 1; z-index: 6; max-height: none; padding-top: 10px }
 /* L'arbre, le document et le suivi gardent leur place (et leur etat) dessous, sans se dessiner ni prendre le clavier. */
@@ -39,7 +40,7 @@
 .rig-env__choix { position: absolute; z-index: 1200; left: 50%; top: calc(var(--u)*.6); translate: -50% 0; display: flex; padding: calc(var(--u)*.2); border-radius: 99px }
 .rig-env[data-lit] .rig-env__choix { display: none }
 .rig-env__choix .rig-editions__par { position: static; padding: 0; gap: 0; border-radius: 99px; background: none; box-shadow: none }
-.rig-env__choix .rig-editions__par-choix { height: auto; padding: .12em .8em; border-radius: 99px; box-shadow: none; color: var(--douce); font-size: calc(var(--u)*.86); line-height: 1.4 }
+.rig-env__choix .rig-editions__par-choix { height: auto; padding: .12em .8em; border-radius: 99px; box-shadow: none; color: var(--douce); font-size: max(var(--rig-lettre-petite), calc(var(--u)*.86)); line-height: 1.4 }
 .rig-env__choix .rig-editions__par-choix:hover { color: var(--encre); background: rgb(0 0 0/.05) }
 .rig-env__choix .rig-editions__par-choix--actif, .rig-env__choix .rig-editions__par-choix--actif:hover { background: var(--or); color: #1d1204; box-shadow: none }
 .rig-env__choix .rig-editions__par-nombre { color: inherit; opacity: .85; font-size: .8em; margin-left: .2em }
@@ -63,11 +64,11 @@
   width: calc(var(--w)*var(--u)); height: calc(var(--h)*var(--u)); translate: -50% 0; animation: rig-env-vient .35s ease-out;
 }
 .rig-env:not([data-plat]) [data-bandeau]:not([style]) { visibility: hidden }
-.rig-env .rig-env__astuce { display: flex; align-items: center; justify-content: center; border-radius: 99px; white-space: nowrap; font-size: calc(var(--u)*.86); font-weight: 600; color: var(--douce) }
+.rig-env .rig-env__astuce { display: flex; align-items: center; justify-content: center; border-radius: 99px; white-space: nowrap; font-size: max(var(--rig-lettre-petite), calc(var(--u)*.86)); font-weight: 600; color: var(--douce) }
 /* Ce que la fenetre de la colonne cache de l'escalier, en haut et en bas (scene.ts, placer : ils ne defilent pas) ; devant les bandeaux
    qui passent dessous, et la molette comme les clics les traversent. */
 .rig-env .rig-env__plus {
-  z-index: 1; display: flex; align-items: center; justify-content: center; border-radius: 99px; white-space: nowrap; font-size: calc(var(--u)*.94);
+  z-index: 1; display: flex; align-items: center; justify-content: center; border-radius: 99px; white-space: nowrap; font-size: max(var(--rig-lettre-petite), calc(var(--u)*.94));
   font-weight: 700; pointer-events: none;
 }
 .rig-env__bandeau {
@@ -84,7 +85,7 @@
 .rig-env__bandeau i { font-style: normal; font-size: .9em; color: var(--accent) }
 .rig-env .rig-env__bandeau button {
   height: calc(var(--u)*1.5); padding: 0 .85em; border-radius: calc(var(--u)*.3); background: var(--or); color: #1d1204; font-weight: 700;
-  font-size: calc(var(--u)*.98); white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0/.3);
+  font-size: max(var(--rig-lettre-petite), calc(var(--u)*.98)); white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0/.3);
 }
 .rig-env .rig-env__bandeau button:hover { filter: brightness(1.1) }
 @keyframes rig-env-vient { from { opacity: 0 } }
@@ -184,7 +185,7 @@
 .rig-env .rig-env__adresse { font-size: calc(var(--u)*1.12); margin-top: calc(var(--u)*.15); line-height: 1.22 }
 .rig-env__adresse > span { display: block }
 .rig-env__canaux { display: flex; flex-wrap: wrap; gap: .1em 1.2em; margin-top: calc(var(--u)*.35) }
-.rig-env__canaux > li { display: flex; align-items: center; gap: .5em; min-width: 0; font-size: calc(var(--u)*1.04); font-weight: 600 }
+.rig-env__canaux > li { display: flex; align-items: center; gap: .5em; min-width: 0; font-size: max(var(--rig-lettre-petite), calc(var(--u)*1.04)); font-weight: 600 }
 .rig-env__canaux > li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .rig-env__canaux svg { color: #8c5a12 }
 .rig-env__canaux > [data-erreur], .rig-env__canaux > [data-erreur] svg { color: var(--rouge) }
@@ -224,7 +225,7 @@
 .rig-env .rig-env__cacheter[aria-disabled=true] { background: #6d5a44; color: #efe3cd; filter: none }
 .rig-env__cacheter kbd { font: 600 .72em/1 var(--rig-font); padding: .3em .55em; border-radius: .4em; background: rgb(60 34 4/.2) }
 .rig-env .rig-env__pastille {
-  display: inline-flex; align-items: center; gap: .5em; height: calc(var(--u)*2.6); padding: 0 .95em 0 .7em; border-radius: 99px; font-weight: 700; font-size: calc(var(--u)*1.08);
+  display: inline-flex; align-items: center; gap: .5em; height: calc(var(--u)*2.6); padding: 0 .95em 0 .7em; border-radius: 99px; font-weight: 700; font-size: max(var(--rig-lettre-petite), calc(var(--u)*1.08));
 }
 .rig-env .rig-env__pastille:hover { background: #fff }
 .rig-env .rig-env__pastille[data-ko]:hover { background: var(--rouge); color: #fff }
@@ -245,7 +246,7 @@
   display: grid; grid-template-columns: minmax(180px, 1fr) minmax(260px, 2fr) minmax(160px, 1fr); align-content: start; align-items: start; gap: 10px 16px;
   padding: 12px 14px; overflow-y: auto; background: #ece8df;
 }
-.rig-env[data-plat] > * { --u: 12px; --bord: 0px; grid-column: 2; position: static; translate: none }
+.rig-env[data-plat] > * { --u: 15.2px; --bord: 0px; grid-column: 2; position: static; translate: none }
 .rig-env[data-plat] > canvas { display: none }
 .rig-env[data-plat] > .rig-env__choix { grid-column: 1 / -1; justify-self: start }
 .rig-env[data-plat] > .rig-env__tete { grid-row: 2; justify-self: start }

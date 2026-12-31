@@ -11,7 +11,7 @@ const enfants = (n: Noeud): Noeud[] => Object.values(n).flatMap((v) => (Array.is
 
 type Porteur = 'garde' | 'etat' | 'parametre' | 'crochet' | 'aucun'
 /** `nom` : ce qui porte la valeur ; le libelle du champ si rien ne la porte (porteur « aucun »). */
-export interface Champ { porteur: Porteur; nom: string }
+export interface Champ { porteur: Porteur; nom: string; repere?: true }
 /** Les noms qu'un bloc declare. `rang` : la place dans un crochet qui rend [valeur, poser]. Un parametre dont on sait d'ou il vient
  *  (`lignes.map((l) => …)`) porte cette valeur-la. */
 type Portee = Map<string, { valeur: Noeud | null; parametre: boolean; rang: number }>
@@ -74,7 +74,7 @@ function origines(n: Noeud | null | undefined, portees: Portee[], vus: ReadonlyS
       if (!d) return []
       if (d.parametre && !d.valeur) return [{ porteur: 'parametre', nom }]
       const crochet = d.valeur?.type === 'CallExpression' ? String((d.valeur.callee as Noeud).name) : ''
-      if (GARDE.test(crochet)) return [{ porteur: 'garde', nom }]
+      if (GARDE.test(crochet)) return [{ porteur: 'garde', nom, ...(crochet === 'useRepere' && { repere: true as const }) }]
       if (ETAT.test(crochet)) return d.rang === 0 ? [{ porteur: 'etat', nom }] : []
       if (/^use[A-Z]/.test(crochet) && crochet !== 'useMemo') return [{ porteur: 'crochet', nom }]
       return origines(d.valeur, portees.slice(0, i + 1), suite)
@@ -103,10 +103,15 @@ function origines(n: Noeud | null | undefined, portees: Portee[], vus: ReadonlyS
 }
 
 /** Chaque champ a remplir de ce fichier, avec ce qui porte sa valeur. Un composant (<Champ valeur=…>) compte s'il rend la frappe (changer, onChange). */
-export function champsDe(chemin: string, texte: string): Champ[] {
+export const champsDe = (chemin: string, texte: string): Champ[] => lireChamps(chemin, texte).libres
+
+/** Ou commence, dans le texte, chaque champ que l'agent REMPLIT : sa valeur est gardee (useBrouillon...), pas seulement un repere (un critere, un onglet). */
+export const debutsDesSaisies = (chemin: string, texte: string): ReadonlySet<number> => lireChamps(chemin, texte).saisies
+
+function lireChamps(chemin: string, texte: string): { libres: Champ[]; saisies: Set<number> } {
   const { program, errors } = parseSync(chemin.replace(/^.*\//, ''), texte)
   if (errors.length > 0) throw new Error(`${chemin} ne se lit pas : ${errors[0]!.message}`)
-  const champs: Champ[] = []
+  const champs: Champ[] = [], saisies = new Set<number>()
   const lireBalise = (n: Noeud, portees: Portee[]) => {
     const balise = String((n.name as Noeud).name ?? '')
     const attributs = new Map((n.attributes as Noeud[]).filter((a) => a.type === 'JSXAttribute').map((a) => {
@@ -124,6 +129,7 @@ export function champsDe(chemin: string, texte: string): Champ[] {
       .find((p) => VALEURS.includes(String((p.key as Noeud | undefined)?.name)))
     if (TYPES_LIBRES.includes(String(litteral('type'))) || litteral('readOnly') === true || litteral('disabled') === true) return
     const trouvees = origines(VALEURS.map((v) => attributs.get(v)).find((v) => v) ?? (etalee?.value as Noeud | undefined), portees)
+    if (trouvees.some((o) => o.porteur === 'garde' && !o.repere)) saisies.add(n.start as number)
     if (trouvees.some((o) => o.porteur === 'garde')) return
     // Les etats d'abord : ce sont eux qui se perdent.
     const etats = trouvees.filter((o) => o.porteur === 'etat')
@@ -136,5 +142,5 @@ export function champsDe(chemin: string, texte: string): Champ[] {
     for (const e of enfants(n)) parcourir(e, dedans, n)
   }
   parcourir(program as unknown as Noeud, [])
-  return champs
+  return { libres: champs, saisies }
 }

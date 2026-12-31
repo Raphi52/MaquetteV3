@@ -125,6 +125,10 @@
 @media (max-width: 1100px) {
   .rig-parcours { grid-template-columns: 230px minmax(0, 1fr); }
   .rig-parcours__gauche > .rig-frise { max-height: none; border-bottom: 0; }
+  /* Le compte passe sous le nom : cote a cote dans 230 px, le nom se coupait en plein mot (« Deman/de reçue », vu a 1100 px). */
+  .rig-parcours__gauche .rig-frise__bouton { display: grid; grid-template-columns: auto auto minmax(0, 1fr); row-gap: 3px; }
+  .rig-parcours__gauche .rig-frise__bouton > :is(.rig-frise__libelle, .rig-parcours__dit) { grid-column: 3; }
+  .rig-parcours__gauche .rig-frise__bouton:has(> .rig-parcours__dit) > :not(.rig-frise__libelle, .rig-parcours__dit) { grid-row: 1 / span 2; }
 }
 @media (max-width: 720px) {
   .rig-parcours { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }

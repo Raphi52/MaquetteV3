@@ -274,7 +274,7 @@ describe('EcranMessagerie', () => {
     // fix-ok: lot 16 -- l'expediteur n'est plus une zone ou l'on tape l'etiquette (ce test lisait '[ADRESSE_MAIL_JUDICIAIRE]').
     expect(coche(choix('judiciaire@greffe-banc.example (judiciaire)'))).toBe('true')
     // « À saisir / À lire » (conv-2576) : le nom d'un modele existant ne change plus, il se lit.
-    expect(libellesZone('Modèle de mail', 'à lire')).toEqual(['Nom du modèle', 'Format du texte', 'Adresses pour ce greffe'])
+    expect(libellesZone('Format et adresses', 'à lire')).toEqual(['Nom du modèle', 'Format du texte', 'Adresses pour ce greffe'])
     expect(valeur('Nom du modèle')).toBe('CA')
     expect((bouton('Enregistrer') as HTMLButtonElement).disabled).toBe(true)
     saisir('Texte du modèle', 'Maître,\nLe certificat corrigé.\n$PieceJointe$')
@@ -300,7 +300,8 @@ describe('EcranMessagerie', () => {
     render(<EcranMessagerie />)
     await screen.findByTitle('Aperçu du courriel')
     const requis = [...document.querySelectorAll('.rig-saisie-champ__requis')]
-      .map((m) => (m.parentElement?.textContent ?? '').replace(/requis$/, ''))
+      // Un groupe exige (« Expéditeur ») porte sa marque au bout de son bandeau.
+      .map((m) => ((m.closest('.rig-bloc__tete') ?? m.parentElement)?.textContent ?? '').replace(/requis$/, ''))
     // Le nom d'un modele existant se lit (« À lire », conv-2576) : il n'est exige qu'a l'ajout, teste avec « Nouveau modèle ».
     expect(requis).toEqual(['Libellé écran', 'Sujet', 'Expéditeur', 'Texte du modèle'])
   })
@@ -338,7 +339,7 @@ describe('EcranMessagerie', () => {
     fireEvent.click(bouton('Nouveau modèle'))
     expect(screen.getByText('Ajout d\'un modèle de mail')).toBeTruthy()
     expect(valeur('Nom du modèle')).toBe('')
-    expect(libellesZone('Modèle de mail', 'à saisir')![0]).toBe('Nom du modèle')
+    expect(document.querySelector('.rig-bloc__champs .rig-saisie-champ__libelle')!.textContent).toBe('Nom du modèlerequis')
     expect(screen.getByLabelText('Nom du modèle').parentElement!.querySelector('.rig-saisie-champ__requis')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Désactiver' })).toBeNull()
     fireEvent.click(bouton('Annuler'))

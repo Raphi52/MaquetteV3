@@ -1,4 +1,4 @@
-// « CRÉANCIERS RÉPERTORIÉS » (Procedures RIG v2 : CREANREP et XCREANREP ; lot 6 du plan-502d009e, 30/12/2026) : les creanciers habituels, retrouves par leur abrege. A gauche la
+// « CRÉANCIERS RÉPERTORIÉS » (Procedure RIG v2 : CREANREP et XCREANREP ; lot 6 du plan-502d009e, 30/12/2026) : les creanciers habituels, retrouves par leur abrege. A gauche la
 // liste, cherchee dans la base du greffe ; a droite la fiche, la meme pour creer et pour corriger. Serveur : LecteurCreanciersRepertories.cs, EcrivainCreanciersRepertories.cs.
 // La saisie commencee est gardee creancier par creancier (useBrouillon) : en ouvrir un autre ne la perd pas. Seul ce qui change part au serveur.
 // Les mots et les filets sont ceux du lot d'inscriptions ouvert (rig-insm, rig-ecrans-generes.css) : la meme mise en page, deux panneaux.
