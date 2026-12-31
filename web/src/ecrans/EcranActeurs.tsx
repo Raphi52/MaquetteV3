@@ -329,7 +329,7 @@ function Acteurs() {
                   )}
                 </ZoneLire>
               ) },
-              { titre: 'Fonction', champs: 10, teinte: 'vert', contenu: (
+              { titre: 'Fonction', sujet: 'Acteur', champs: 10, teinte: 'vert', contenu: (
                 <ZoneLire titre="Fonction">
                   <TuileLue libelle="Qualite / profession" valeur={a.qualif} />
                   <TuileLue libelle="Statut" valeur={a.statut} />

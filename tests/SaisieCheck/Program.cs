@@ -408,7 +408,8 @@ Exiger(nonMaqTsx is not null, "l ecran des procedures non portees existe en Reac
 var nonMaq = nonMaqTsx is null ? "" : File.ReadAllText(nonMaqTsx);
 // Depuis 4f34b24f (conv-2917, 20/12/2026), l'ecran est pose dans un panneau : le titre porte aussi
 // rig-zone__titre, et le texte choisit motif ou message par defaut dans une seule expression.
-Exiger(Regex.IsMatch(nonMaq, @"className=""rig-nonmaq__titre(?: [\w-]+)*"">\{libelle\}"),
+// Depuis le lot 7 du plan-3f307c79 (30/12/2026), ce titre est celui du bloc commun.
+Exiger(Regex.IsMatch(nonMaq, @"<Bloc titre=\{libelle\}"),
     "l ecran non maquette affiche le libelle de la procedure ouverte");
 Exiger(Regex.IsMatch(nonMaq, @"<p className=""rig-nonmaq__texte"">\{motif\?\.trim\(\) \? motif : ""Cet ecran n'est pas encore disponible\.""\}</p>"),
     "le motif etabli de l absence d ecran est affiche tel quel quand il est connu");
