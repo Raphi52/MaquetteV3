@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<BR-Notification xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://ec.europa.eu/bris/v2_0/br/GenericNotification">
+  <UpdateParentCompanyNotificationTemplate xmlns="http://ec.europa.eu/bris/v3_0/br/UpdateParentCompanyNotificationTemplate">
+    <NotificationDateTime xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-17T14:47:53.566Z</NotificationDateTime>
+    <IssuanceDateTime xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-17T14:47:53.566Z</IssuanceDateTime>
+    <IssuingOrganisation xmlns="http://ec.europa.eu/bris/v3_0/br/CompanyNotificationTemplate">
+      <BusinessRegisterCode name="Essai name 8" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">B8537</BusinessRegisterCode>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 10</LocalisedBusinessRegisterName>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 11</LocalisedBusinessRegisterName>
+      <BusinessRegisterCountry name="Essai name 12" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</BusinessRegisterCountry>
+    </IssuingOrganisation>
+    <RecipientOrganisation xmlns="http://ec.europa.eu/bris/v3_0/br/CompanyNotificationTemplate">
+      <BusinessRegisterCode name="Essai name 13" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">3801</BusinessRegisterCode>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 15</LocalisedBusinessRegisterName>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 16</LocalisedBusinessRegisterName>
+      <BusinessRegisterCountry name="Essai name 17" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</BusinessRegisterCountry>
+    </RecipientOrganisation>
+    <LegislationReferences xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/LegislationReferences">
+      <LegislationReference languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LegislationReferences 18</LegislationReference>
+      <LegislationReference languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LegislationReferences 19</LegislationReference>
+    </LegislationReferences>
+    <CompanyFinancialDocumentChangeProceedingDataTemplate xmlns="http://ec.europa.eu/bris/v3_0/br/CompanyFinancialDocumentChangeProceedingDataTemplate">
+      <RegistrationDate xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-03</RegistrationDate>
+      <EffectiveDate xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-04</EffectiveDate>
+      <Document period="2025">
+        <AttachmentReference schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AttachmentReference 1</AttachmentReference>
+        <Title languageID="de" xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/CompanyDocument">Essai Title 2</Title>
+      </Document>
+    </CompanyFinancialDocumentChangeProceedingDataTemplate>
+    <CompanyData>
+      <CompanyEUID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DEB8537.HRB100005</CompanyEUID>
+      <AlternateIdentifiers xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/Company">
+        <AlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AlternateIdentifiers 6</AlternateID>
+        <AlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AlternateIdentifiers 7</AlternateID>
+      </AlternateIdentifiers>
+    </CompanyData>
+  </UpdateParentCompanyNotificationTemplate>
+</BR-Notification>

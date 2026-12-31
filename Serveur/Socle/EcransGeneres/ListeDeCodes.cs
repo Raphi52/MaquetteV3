@@ -63,12 +63,16 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         // Une piece attendue d'une forme juridique au depot des comptes, et le domaine de commerce d'un navire (RCS-013).
         ["COMPATIBLE_DCA"] = Fermee(("0", "Jamais"), ("1", "Possible"), ("2", "Possible si CC"), ("3", "Possible si LIQ"), ("4", "Proposée"), ("5", "Proposée si CC"), ("6", "Obligatoire"), ("7", "Obligatoire (erreur)")),
         ["TYPE_DOMAINE_COMMERCE_NAVIRE"] = Fermee(("AQUACULT", "Aquaculture"), ("COMMERCE", "Commerce"), ("NAVIREETAT", "Navire de l'état"), ("PECHE", "Pêche"), ("PLAISANCE", "Plaisance")),
+        // Les ports d'attache d'un navire (QuartiersMaritimes.cs).
+        [QuartierMaritime] = Fermee(QuartiersMaritimes.Valeurs),
         // Une procedure collective (PCOL-003).
         ["ETAT_PC"] = Fermee(("1", "en période d'observation"), ("2", "en cours hors période d'observation"), ("3", "clotûre avec maintien mentions"), ("4", "en cours d'exécution du plan"), ("5", "clotûre extinction"),
             ("8", "indeterminé (ouverture certaine)"), ("9", "indeterminé (ouverture inconnue)"), ("N", "non ouverte"), ("10", "sauvegarde"), ("14", "rétablissement professionnel"), ("15", "traitement de sortie de crise")),
         ["MODALITE_INSOLVABILITE"] = Fermee(("1", "Non concerné"), ("2", "Principale"), ("3", "Secondaire"), ("4", "Territoriale")),
         ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
     };
+
+    public const string QuartierMaritime = "QUARTIER_MARITIME";
 
     private static string Fermee(params (string Code, string Libelle)[] valeurs)
         => $"(SELECT v.Code, v.Libelle FROM (VALUES {string.Join(", ", valeurs.Select(v => $"(N'{v.Code}', N'{v.Libelle.Replace("'", "''")}')"))}) AS v (Code, Libelle))";

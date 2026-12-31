@@ -274,6 +274,7 @@ Serveur/Socle/EcransMain/PiecesRequi.cs	INSTANCE	1	2383d6a9
 Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_DECISION	1	2383d6a9	
 Serveur/Socle/EcransMain/PiecesRequi.cs	TYPE_LIASSE_CFE	1	2383d6a9	
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	BRIS_NOTIF	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
+Serveur/Socle/Demandes/LiasseDemandeV2.cs	BRIS_NOTIF	1	plan-30d57fd7 lot 19	la notification BRIS d'une demande : document et réponse
 Serveur/Socle/Demandes/LiasseDemandeV2.cs	DEMAT_DAS	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/Demandes/LiasseDemandeV2.cs	DEMAT_DCA	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
 Serveur/Socle/Demandes/LiasseDemandeV2.cs	DEMAT_LIASSE_CFE	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
@@ -654,6 +655,7 @@ Serveur/Socle/Editions/FluxEtatEndettement.cs	DEMANDE_EDITION	1	a7297208	etat d'
 Serveur/Socle/Editions/FluxEtatEndettement.cs	INFO_DESTINATAIRE	1	a7297208	etat d'endettement (plan-502d009e) : lignes d'edition, articles et factures de la demande
 Serveur/Socle/Editions/FluxEtatEndettement.cs	LIGNE_EDITION	1	a7297208	etat d'endettement (plan-502d009e) : lignes d'edition, articles et factures de la demande
 Serveur/Socle/Editions/FluxEtatEndettement.cs	PRECISER_SELECTION	1	a7297208	etat d'endettement (plan-502d009e) : lignes d'edition, articles et factures de la demande
+Serveur/Socle/Echanges/RegistresEuropeens.cs	BRIS_NOTIF	1	plan-30d57fd7 lot 19	les notifications des registres européens : réception et réponse
 Serveur/Socle/EcransGeneres/ArticlesInscriptionV2.cs	TYPE_INSCRIPTION	1	0b7f8e42	plan-502d009e lot 2 : article d'origine d'une inscription quand RIG_PARAMETRE n'est pas repris ; rcs.TypeSurete l'ecarte (ReglesSuretes.cs)
 Serveur/Socle/EcransGeneres/ArticlesInscriptionV2.cs	TYPE_CATEGORIE_BIEN	1	0b7f8e42	plan-502d009e lot 2 : article d'origine d'un gage ou de parts quand RIG_PARAMETRE n'est pas repris ; rcs.CategorieBien l'ecarte (ReglesSuretes.cs)
 Serveur/Socle/EcransGeneres/ReglesInscription.cs	MODE_PAIEMENT	1	a1be8b5b	plan-502d009e lot 2 : liste des modes de paiement de la saisie d'une inscription ; aucune table neuve ne les porte encore

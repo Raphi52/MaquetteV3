@@ -139,6 +139,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_ARTGROUPE` | `ARTGROUPE` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:712` |
 | `PROC_ARTICLE` | `ARTICLE` | `RIG\DLL\Processus\PROC_ARTICLE\PROC_ARTICLE.Designer.cs:60` |
 | `PROC_ARTTVA` | `ARTTVA` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:722` |
+| `PROC_BATEAU` | `CNAV`, `XNAV` | `RIG\DLL\Processus\Inscriptions\PROC_BATEAU\PROC_BATEAU\PROC_BATEAU.cs:82` |
 | `PROC_BE` | `CDIBE` | `RIG\DLL\Processus\PROC_BE\FORM_BE.cs:44` |
 | `PROC_CENTRAVOC` | `CENTRAVOC` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:948` |
 | `PROC_CHM` | `CHJCM` | `RIG\DLL\Processus\PROC_CHM\PROC_CHJCM\PROC_CHJCM.Designer.cs:88` |

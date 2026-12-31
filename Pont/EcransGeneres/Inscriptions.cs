@@ -97,6 +97,9 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                         Ajouter = "Ajouter un bien", ListesColonnes = new Dictionary<string, string> { ["Type de bien"] = "typesBien" },
                         ColonnesEnPlus = ["Autres éléments", "Prix du matériel", "Prix des marchandises", "Prix des éléments incorporels"],
                     }),
+                // Le bateau grevé, à la place du bien (hypothèques, saisies et propriété d'un bateau) : EcrivainInscriptionsEndettement.Bateau.cs, au mot près.
+                Marche("Bateau", "Le navire ou le bateau que l'inscription grève : cherchez-le par son nom ou son numéro.", false,
+                    "Numéro du bateau", Champ.Case("Commander l'état des inscriptions du navire")),
                 // Les parts nanties de RIG v2 (OPE_PARTS_NANTIES dans OPEG_BIEN_CONCERNE, un gage G ou un nantissement de parts NP, catégorie de bien 12) : une ligne
                 // par société, écrite en BIEN_CONCERNE de catégorie 12 et PARTS_NANTIES (EcrivainInscriptionsEndettement.LirePartsAsync, ColonnesParts).
                 Marche("Parts nanties", "Les sociétés dont les parts sont données en garantie, une par ligne : le SIREN suffit quand la société est au registre.", false,
@@ -180,14 +183,14 @@ public sealed class DomaineInscriptions : IDomaineEcrans
     ];
 
     /// <summary>Les types d'inscription saisissables (TYPE_INSCRIPTION de RIG_DEV, lue le 03/12/2026 HORS GARDE-FOU : à reconfirmer au lot 17) : « code · libellé » ; l'ecrivain lit le
-    /// code. Sans les inscriptions sur bateau (H, Q, SF, SM, JF), que la V3 ne reprend pas (EcrivainInscriptionsEndettement.cs).</summary>
+    /// code. H, Q, SF, SM et JF portent sur un bateau (EcrivainInscriptionsEndettement.Bateau.cs).</summary>
     internal static readonly string[] TypesInscription =
     [
         "A · Nantissement fonds artisanal", "B · Nantissement fonds agricole", "C · Crédit bail", "D · Déclaration de créance",
-        "E · Certificat de non paiement", "F · Prêt et délai", "G · Gage sans dépossession", "I · Mesure d'inaliénabilité",
-        "J · Nantissement judiciaire", "K · Gage des stocks", "L · Location", "M · Privilège de l'ANAEM", "N · Nantissement fonds de commerce",
-        "NP · Nantissements de parts de sociétés", "O · Nantissement outillage", "P · Protêt", "R · Réserve de propriété",
-        "S · Sécurité sociale", "SP · Saisie pénale de fonds de commerce", "T · Privilège du trésor", "U · Insalubrité",
+        "E · Certificat de non paiement", "F · Prêt et délai", "G · Gage sans dépossession", "H · Hypothèque fluviale", "I · Mesure d'inaliénabilité",
+        "J · Nantissement judiciaire", "JF · Propriété d'un bateau", "K · Gage des stocks", "L · Location", "M · Privilège de l'ANAEM", "N · Nantissement fonds de commerce",
+        "NP · Nantissements de parts de sociétés", "O · Nantissement outillage", "P · Protêt", "Q · Hypothèque maritime", "R · Réserve de propriété",
+        "S · Sécurité sociale", "SF · Saisie d'un bateau", "SM · Saisie d'un navire", "SP · Saisie pénale de fonds de commerce", "T · Privilège du trésor", "U · Insalubrité",
         "V · Privilège de vendeur", "W · Warrant", "WA · Warrants agricoles", "X · Proxénétisme", "Y · Nantissement parts sociales SCI",
         "Z · Nantissement judiciaire parts SCI",
     ];

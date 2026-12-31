@@ -34,8 +34,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      CHAMPS EN ROUGE (lot 1 du plan-0b5d53ce, 03/12/2026) : les controles 3 a 5 refusent CHAMP PAR CHAMP (IssueGeste.Champ) et tous a
 ///      la fois -- une decision et une mention vides mettent « Décision », « Type de mention » et « Mention marginale » en rouge ensemble.
 ///      La mention est exigee quelle que soit la decision : RIG v2 la rend obligatoire des la phase de saisie (PROC_MMA.cs:34-40) ;
-///   6. Valider seulement : une inscription MARITIME (un bateau) est refusee : sa validation suit l'etat de transmission blockchain des hypotheques
-///      maritimes (Inscription.IsInscriptionBlockchain, Inscription.cs:876-879 ; PROC_MMA.cs:122-131), que la V3 ne reprend pas.
+///   6. Une inscription sur un bateau prend ses mentions comme les autres ; une hypotheque maritime attend la fin de son envoi en cours au portail des suretes mobilieres
+///      (PROC_MMA.cs:122-131, EtatMaritimeV2), dans un greffe qui les envoie ; cet envoi est eteint d'office.
 ///
 /// CE QUI S'ECRIT (Valider, DoSauveAfterEtape PROC_MMA.cs:114-139 et Inscription.Sauve, Inscription.cs:1829-1846) :
 ///   - la MENTION (rcs.FormaliteSurete, Nature = Mention) : l'inscription, le type, le texte, la date saisie ou, vide, la date de travail des
@@ -138,7 +138,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     private const string CodeProcessus = "MMA";
 
     /// <summary>La demande décidée et son inscription. Id 0 : pas encore créée (une radiation ou un renouvellement naît de l'inscription, DemandeInscriptionV2.cs).</summary>
-    internal sealed record Demande(int Id, string Numero, string Nom, string Etat, string LibelleEtat, int IdInscription, string NumeroInscription, bool Maritime)
+    internal sealed record Demande(int Id, string Numero, string Nom, string Etat, string LibelleEtat, int IdInscription, string NumeroInscription)
     {
         public string Processus { get; init; } = CodeProcessus;
 
@@ -205,9 +205,9 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         if (decide) return await DeciderAsync(geste, d, decision, motif!, recommande, reception, ct);
 
-        // 6. Une hypotheque maritime suit la blockchain des inscriptions maritimes.
-        if (d.Maritime)
-            return IssueGeste.Refuser($"L'inscription {d.NumeroInscription} porte sur un bateau : sa mention ne se valide pas encore ici.");
+        // 6. Une hypotheque maritime attend la fin de son envoi au portail des suretes mobilieres (EtatMaritimeV2).
+        var mentionnee = (await DemandeInscriptionV2.LireAsync(geste.LireAsync, d.IdInscription, true, ct))!;
+        if (await EtatMaritimeV2.RefusAsync(geste.LireAsync, mentionnee, EtatMaritimeV2.Geste.Modifier, ct) is { } attente) return IssueGeste.Refuser(attente);
 
         // fix-ok: ajout mesure, pas un correctif a l'aveugle (lot 12 du plan-0b5d53ce, reprise du 04/12/2026) -- la validation ne facturait ni
         // n'editait rien et renvoyait l'agent vers RIG v2 ; mesure dans RIG_DEV : chaque MMA validee depuis 2025 a sa facture et ses quatre
@@ -267,6 +267,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         await geste.EcrireAsync($"UPDATE rcs.Surete SET ModifieeLe = @jour{(peremption is null ? "" : ", DatePeremption = @peremption")} WHERE Id = @i", ct,
             new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@peremption", (object?)peremption?.Nouvelle ?? DBNull.Value),
             new SqlParameter("@i", d.IdInscription));
+        await EtatMaritimeV2.ModifieeAsync(geste, mentionnee, ct);
         // La reponse a une reclamation ou a une attente : la date de reception sur le dernier detail, les motifs survenus.
         if (reception is { } recue && evenement is { } evenementRecu) await ReclamationRefusV2.ReceptionAsync(geste, evenementRecu, recue, true, ct);
         var nom = (d.Nom.Length > 0 ? d.Nom : $"MMA sur l'inscription {d.NumeroInscription}") + " - " + debiteurs;
@@ -627,13 +628,13 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
     /// <summary>L'inscription choisie dans la liste, sans demande encore.</summary>
     private static async Task<Demande?> LireInscriptionAsync(GesteEnCours geste, int id, CancellationToken ct)
-        => await DemandeInscriptionV2.LireAsync(geste.LireAsync, id, true, ct) is { } i ? new Demande(0, "", $"MMA sur l'inscription {i.Numero}", "A", "À saisir", i.Id, i.Numero, i.Bateau) : null;
+        => await DemandeInscriptionV2.LireAsync(geste.LireAsync, id, true, ct) is { } i ? new Demande(0, "", $"MMA sur l'inscription {i.Numero}", "A", "À saisir", i.Id, i.Numero) : null;
 
     private static async Task<Demande?> LireDemandeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
             SELECT d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, e.Libelle AS EtatLibelle, i.Id AS IdInscription,
-                   i.NumeroInscription, i.IdNavire
+                   i.NumeroInscription
             FROM rcs.DemandeLiee AS d WITH (UPDLOCK, HOLDLOCK)
             JOIN rcs.Surete AS i WITH (UPDLOCK) ON i.Id = d.IdSurete
             LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
@@ -642,7 +643,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (!await r.ReadAsync(ct)) return null;
         return new Demande(id, FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), FormeLigne.Texte(r, "DMND_NOM"), FormeLigne.Texte(r, "DMND_ETAT_DEMANDE"),
             FormeLigne.Texte(r, "EtatLibelle"), Convert.ToInt32(r["IdInscription"], CultureInfo.InvariantCulture),
-            FormeLigne.Texte(r, "NumeroInscription"), r["IdNavire"] is not DBNull);
+            FormeLigne.Texte(r, "NumeroInscription"));
     }
 
     /// <summary>La date de travail des inscriptions (WINS, active) ; le jour du geste si la base n'en a pas.</summary>

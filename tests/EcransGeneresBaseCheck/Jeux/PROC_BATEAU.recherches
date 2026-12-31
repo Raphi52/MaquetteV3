@@ -1,0 +1,21 @@
+# 1. Un ancien nom remonte la dernière fiche.
+texte: ancien mistral
+lignes:
+MISTRAL DU BANC | BX7001 · La Rochelle · 1 inscription en vigueur | Navires | EnCours | []
+---
+# 2. Les bateaux fluviaux seuls. Jumeau : bloc 3.
+critere: Nature = Bateau fluvial
+lignes:
+L17 MOUETTE | L17BAT · 1 inscription en vigueur | Bateaux fluviaux | EnCours | []
+PENICHE DU BANC | BX000701F · 1 inscription en vigueur | Bateaux fluviaux | EnCours | []
+---
+# 3. Un navire par son numéro : le bateau fluvial du même port n'y est pas.
+texte: BX
+critere: Nature = Navire
+lignes:
+MISTRAL DU BANC | BX7001 · La Rochelle · 1 inscription en vigueur | Navires | EnCours | []
+---
+# 4. Un copropriétaire.
+critere: Copropriétaire = marin
+lignes:
+MISTRAL DU BANC | BX7001 · La Rochelle · 1 inscription en vigueur | Navires | EnCours | []

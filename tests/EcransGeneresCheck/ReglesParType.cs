@@ -14,7 +14,6 @@ static class ReglesParType
     static readonly Dictionary<string, string> Ecarts = new()
     {
         ["GererCreancierResolution"] = "0 pour tous les types de RIG v2 : aucun greffe ne montre ce champ",
-        ["EtatBateau"] = "types sur bateau, non saisissables dans la V3 : lot 7", ["EtatBateauHF"] = "types sur bateau, non saisissables dans la V3 : lot 7",
         ["NbAnneeDeValiditeProv"] = "peremption provisoire d'un nantissement judiciaire : calculee par l'ecrivain, rien a montrer", ["NbMoisDeValiditeProv"] = "idem NbAnneeDeValiditeProv",
         ["NbJourMaxApresActeEndDate"] = "delai entre l'acte et l'inscription, controle de l'ecrivain, rien a montrer", ["NbJoursAvantDiffusion"] = "date de diffusion, calculee par l'ecrivain",
         ["NbMoisAvantDiffusion"] = "date de diffusion, calculee par l'ecrivain", ["IsObliDatePeremption"] = "la peremption est calculee, jamais saisie dans la V3",
@@ -24,12 +23,14 @@ static class ReglesParType
     static readonly string[] Compares =
     [
         "EtatCreancier", "IsObliCreancierAdresse", "EtatDomicileElu", "EtatCreEnd", "IsObliCreEndMontant", "EtatCreEndDateExpiration", "EtatCreEndDateExigibilite", "EtatBienCon",
-        "EtatBienConDescription", "EtatActeEnd", "EtatActeEndReponseImpaye", "EtatActeEndDureeValidite", "EtatWarrant", "EtatActIns", "EtatActInsSiren", "EtatActInsVilleRcs", "EtatActInsAdresse",
+        "EtatBienConDescription", "EtatBateau", "EtatActeEnd", "EtatActeEndReponseImpaye", "EtatActeEndDureeValidite", "EtatWarrant", "EtatActIns", "EtatActInsSiren", "EtatActInsVilleRcs", "EtatActInsAdresse",
         "EtatActInsNumDepot", "EtatActInsDateDepot", "GererCertifInpi", "GererDemandeProvision", "GererCertifMentionMarge", "NbAnneeDeValidite", "NbMoisDeValidite",
         // Les champs du lot 2.
         "EtatDateEffet", "EtatDebEndMatriculeEmplo", "EtatBienConAdresse", "EtatBienConDesignContrat", "EtatBienConImmatBien", "EtatBienConPrix", "EtatBienConAutresElements", "GererBienConDeplacement",
         "GererBienConFactuAnnexBor", "EtatCreEndTauxInteret", "EtatCreEndCreancesFutures", "EtatCreEndDateEcheance", "EtatCreEndActionResol", "EtatCreEndAlienerFongible", "EtatCreEndAlienerParSoc",
         "EtatCreEndConvPartArt244", "EtatCreEndDeplaceFongible", "EtatCreEndDisposPart", "EtatCreEndElementsPropInt", "EtatCreEndExistePacteCom", "GererCreEndSaufMemoire",
+        // Le lot 7 : un navire (EtatBateau) ou un bateau fluvial (EtatBateauHF).
+        "EtatBateau", "EtatBateauHF",
     ];
 
     const string Masque = "Masque", Facultatif = "Facultatif", Obligatoire = "Obligatoire";
@@ -52,6 +53,8 @@ static class ReglesParType
         var prix = A("EtatBienConPrix") == Masque ? Masque : Obligatoire;
         return new()
         {
+            ["Bateau"] = A("EtatBateau") != Masque ? A("EtatBateau") : A("EtatBateauHF"), ["Bateau › Numéro du bateau"] = A("EtatBateau") != Masque ? A("EtatBateau") : A("EtatBateauHF"),
+            ["Bateau › Commander l'état des inscriptions du navire"] = Si(p("EtatBateau") != "0"),
             ["Débiteur"] = Obligatoire, ["Inscription"] = Obligatoire, ["Inscription › N° de l'inscription renouvelée"] = Si(type == "T"),
             ["Créancier"] = creancier, ["Créancier › Nom du créancier"] = Sous(creancier, Obligatoire),
             ["Créancier › Adresse du créancier"] = Sous(creancier, p("IsObliCreancierAdresse") == "1" ? Obligatoire : Facultatif),
@@ -162,5 +165,13 @@ static class ReglesParType
         Cas("ni bien ni parts : refuse", "G", Complete((LActe, "SSP")), $"{LeBien} = « Désignation du bien » est obligatoire pour « Gage sans dépossession ».");
         Cas("parts saisies, sans bien : accepte", "G", Complete((LActe, "SSP"), ("Parts nanties › Sociétés dont les parts sont nanties", "[{\"Société\":\"SCI\"}]")));
         Cas("sans creancier ni creance (il n'en a pas) : accepte", "X", Complete(("Créancier › Nom du créancier", ""), ("Créancier › Adresse du créancier", ""), ("Créancier › Code postal", ""), ("Créancier › Ville", "")));
+
+        // Le palier de l'article, sans barème repris : les bornes de l'hypothèque maritime sont les siennes (Inscription.cs:2194-2196, :2221-2224).
+        foreach (var (type, montant, attendu) in new[] { ("Q", 85_000m, 1), ("Q", 100_000m, 1), ("Q", 100_000.01m, 2), ("Q", 10_000_000m, 2), ("Q", 10_000_000.01m, 3), ("H", 7_799m, 1), ("H", 7_800m, 2), ("H", 41_600m, 4) })
+        {
+            var b = RigV3.Serveur.Socle.EcransGeneres.ArticlesInscriptionV2.BornesDOrigine(type);
+            var lu = RigV3.Serveur.Socle.EcransGeneres.ArticlesInscriptionV2.Palier(type, montant, b[0], b[1], b[2]);
+            exiger(lu == attendu, $"endettement, type {type}, créance de {montant} : palier {attendu}" + (lu == attendu ? "" : $", lu {lu}"));
+        }
     }
 }

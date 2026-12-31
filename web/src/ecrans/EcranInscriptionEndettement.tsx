@@ -11,10 +11,11 @@ import { ChampCommune } from '../composants/SaisieAdresse'
 import { Intitule, Vignette } from '../composants/Vignette'
 import type { ChampEcranVue, DescripteurEcranVue, MarcheEcranVue } from '../plan/types'
 import {
-  AUTRES_CREANCIERS, AUTRES_DEBITEURS, ARTICLES, BIEN, CIVILITE_CREANCIER, CIVILITE_DEBITEUR, CLIENT, CLIENT_EXPEDITION, CREANCE, CREANCIER, DATE_INSCRIPTION, DEBITEUR, DECISION, DEMANDE_RSM, EDITIONS, FACTURATION, GESTION,
-  HORS_RCS, INSCRIPTION, LA_DECISION, MENTION, MENTION_VISIBLE, MONNAIE, MONTANT, NOM_CREANCIER, NOM_DEBITEUR, RECAPITULATIF, REPERTOIRE, SIREN_DEBITEUR, TYPE, TYPES_COURANTS, court, chercher, lireArticles,
+  AUTRES_CREANCIERS, AUTRES_DEBITEURS, ARTICLES, BATEAU, BIEN, CIVILITE_CREANCIER, CIVILITE_DEBITEUR, CLIENT, CLIENT_EXPEDITION, CREANCE, CREANCIER, DATE_INSCRIPTION, DEBITEUR, DECISION, DEMANDE_RSM, EDITIONS, ETAT_NAVIRE, FACTURATION, GESTION,
+  HORS_RCS, INSCRIPTION, LA_DECISION, MENTION, MENTION_VISIBLE, MONNAIE, MONTANT, NOM_CREANCIER, NUMERO_BATEAU, NOM_DEBITEUR, RECAPITULATIF, REPERTOIRE, SIREN_DEBITEUR, TYPE, TYPES_COURANTS, court, chercher, lireArticles,
   lireEditions, lireFiche, manques, montantLisible, sansEspace, nomDeDemande, suiteEcrite, totalFacture, typesDe, type Identite, type TypeInscription,
 } from './endettement/inscription'
+import { ChoixBateau } from './endettement/Bateau'
 import { ChoixArticles, ChoixClient, ChoixPersonne, REGISTRE, REPERTOIRE_CREANCIERS, Recherche, Suivants, creancierDe, estDebiteur, estPhysique, horsRcsDe, identiteDe } from './endettement/Personnes'
 import { ChoixDuDossier, useChoixDuDossier } from './formes/choixDuDossier'
 import { etapesSelon, regleChoisie, saisiesMontrees } from './formes/etapesSelon'
@@ -29,8 +30,8 @@ import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 /** Les etapes qu'on ne remplit pas d'habitude : repliees, leur resume suffit. */
 const REPLIEES = new Set([INSCRIPTION, 'Autres débiteurs', AUTRES_CREANCIERS, MENTION, FACTURATION, EDITIONS, "Commande d'état", DECISION])
 /** Ceux qui portent des recherches, des lignes ou des articles : toute la largeur. */
-const EN_LARGE = new Set([DEBITEUR, CREANCIER, EDITIONS, FACTURATION, DECISION])
-const ORDRE = [DEBITEUR, CREANCIER, CREANCE, BIEN, 'Parts nanties', "Acte d'endettement", 'Warrant', 'Acteur avisé', INSCRIPTION, MENTION, "Commande d'état", EDITIONS, FACTURATION, DECISION]
+const EN_LARGE = new Set([BATEAU, DEBITEUR, CREANCIER, EDITIONS, FACTURATION, DECISION])
+const ORDRE = [BATEAU, DEBITEUR, CREANCIER, CREANCE, BIEN, 'Parts nanties', "Acte d'endettement", 'Warrant', 'Acteur avisé', INSCRIPTION, MENTION, "Commande d'état", EDITIONS, FACTURATION, DECISION]
 const TITRES: Readonly<Record<string, string>> = { [INSCRIPTION]: 'Dates', [DECISION]: 'Dossier incomplet ou irrecevable' }
 const VALIDER: Readonly<Record<string, string>> = { '': 'Valider l’inscription', Réclamer: 'Enregistrer la réclamation', Refuser: 'Enregistrer le refus', 'Mettre en attente': 'Mettre la demande en attente' }
 /** Les documents qui n'ont de sens qu'avec une reclamation ou un refus, et ceux d'une inscription validee. */
@@ -115,6 +116,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
       <Ligne nom="Débiteur">{lire(HORS_RCS) === 'oui' ? [lire(cleChamp(DEBITEUR, 'Prénoms du débiteur')), lire(NOM_DEBITEUR)].join(' ').trim() : identites[lire(GESTION) || lire(SIREN_DEBITEUR)]?.nom || propose(cleChamp(RECAPITULATIF, 'Débiteur')) || lire(GESTION)}
         {plus(lireLignes(lire(cleChamp(AUTRES_DEBITEURS, "Débiteurs d'ordre 2 et suivants"))).length)}</Ligne>
       {(!type || etapeDe(CREANCIER)) && <Ligne nom="Créancier">{[lire(cleChamp(CREANCIER, 'Prénoms du créancier')), lire(NOM_CREANCIER)].join(' ').trim()}{plus(lireLignes(lire(cleChamp(AUTRES_CREANCIERS, "Créanciers d'ordre 2 et suivants"))).length)}</Ligne>}
+      {type && etapeDe(BATEAU) && <Ligne nom="Bateau">{lire(NUMERO_BATEAU)}</Ligne>}
       {(!type || etapeDe(CREANCE)) && <Ligne nom="Montant">{lire(MONTANT) && montantLisible(lire(MONTANT), lire(MONNAIE))}</Ligne>}
       {decision === '' ? <>
         <Ligne nom="Inscrite le">{propose(cleChamp(RECAPITULATIF, "Date d'inscription")) || dateLisible(lire(DATE_INSCRIPTION))}</Ligne>
@@ -307,8 +309,20 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
       {decision === 'Refuser' && <div className="rig-insc__cases">{e.champs.filter((c) => c.type === 'Case').map((c) => champ(e, c))}</div>}</>
       : <><p className="rig-insc__note">Pour répondre à une réclamation, indiquez la date de réception de la réponse.</p>{parmi(e, ['Date de réception'])}</>}
   </>
+  /** Le copropriétaire choisi devient le débiteur, ou le suivant s'il y en a déjà un ; ses champs sont ceux d'un débiteur suivant. */
+  const debiteurDuBateau = (gestion: string, i: Identite, valeurs: LigneEditable) => {
+    if (gestion !== '') retenir(gestion, i)
+    const personne: LigneEditable = gestion !== '' ? { 'Numéro de gestion': gestion } : valeurs
+    if (lire(GESTION) !== '' || lire(SIREN_DEBITEUR) !== '' || lire(NOM_DEBITEUR) !== '') {
+      ouvrirEtape(AUTRES_DEBITEURS)
+      ajouterLigne(cleChamp(AUTRES_DEBITEURS, "Débiteurs d'ordre 2 et suivants"), personne)
+    } else poser(gestion !== '' ? { [GESTION]: gestion } : { [HORS_RCS]: 'oui', ...Object.fromEntries(Object.entries(valeurs).map(([c, v]) => [cleChamp(DEBITEUR, { Nom: 'Dénomination du débiteur', SIREN: 'SIREN' }[c] ?? `${c} du débiteur`), v ?? ''])) })
+  }
   const contenu = (e: MarcheEcranVue) =>
-    e.titre === DEBITEUR ? <>{debiteur(e)}{autresDebiteurs()}</> : e.titre === CREANCIER ? creancier(e) : e.titre === EDITIONS ? editions(e) : e.titre === FACTURATION ? facturation(e) : e.titre === DECISION ? reclamation(e)
+    e.titre === BATEAU ? <div data-cle={NUMERO_BATEAU} className="rig-insc__bateau">
+      <ChoixBateau navire={e.champs.some((c) => c.libelle === ETAT_NAVIRE)} numero={lire(NUMERO_BATEAU)} erreur={rouges.erreurs[NUMERO_BATEAU]} changer={(numero) => poser({ [NUMERO_BATEAU]: numero })} designer={debiteurDuBateau} />
+      {champsDe(e, ['Numéro du bateau'])}
+    </div> : e.titre === DEBITEUR ? <>{debiteur(e)}{autresDebiteurs()}</> : e.titre === CREANCIER ? creancier(e) : e.titre === EDITIONS ? editions(e) : e.titre === FACTURATION ? facturation(e) : e.titre === DECISION ? reclamation(e)
       : e.titre === INSCRIPTION ? champsDe(e, ["Type d'inscription"]) : e.titre === MENTION ? champsDe(e, ['Mention / Commentaire']) : champsDe(e)
 
   const cartes = [...etapes].filter((e) => e.titre !== AUTRES_DEBITEURS && e.titre !== AUTRES_CREANCIERS && (e.titre !== CREANCIER || e.champs.length > 0))

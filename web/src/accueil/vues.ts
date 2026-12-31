@@ -42,6 +42,7 @@ export const RECETTES: Readonly<Record<string, string>> = {
   'corbeille-arrivee': 'm1 s0',
   immeuble: 'm0 e1 s2 s3 s4 s5 s6 s7 s8 s9 s10',
   chariot: 'm2 e0 e1',
+  ancre: 'T0 T1 e2',
   'chemise-plus': 'm0 s1 s2',
   'crayon-ligne': 'l0 m1',
   imprimante: 'p1 m0 p2',

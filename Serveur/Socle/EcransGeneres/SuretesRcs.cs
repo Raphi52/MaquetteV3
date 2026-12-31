@@ -52,6 +52,7 @@ internal static class SuretesRcs
     /// <summary>Ce qui part avec une inscription supprimée, dans l'ordre où cela s'efface (les lignes qui en visent d'autres d'abord) : la table, et ses lignes pour l'inscription « @i ».</summary>
     internal static readonly (string Table, string Lignes)[] Dependances =
     [
+        (EtatMaritimeV2.Table, "IdSurete = @i"),
         ("rcs.CommandeEtatSurete", "IdSurete = @i OR IdPartieSurete IN (SELECT Id FROM rcs.PartieSurete WHERE IdSurete = @i)"),
         ("rcs.ActeSurete", "IdSurete = @i OR IdFormalite IN (SELECT Id FROM rcs.FormaliteSurete WHERE IdSurete = @i)"),
         ("rcs.PartsNanties", "IdBienGreve IN (SELECT Id FROM rcs.BienGreve WHERE IdSurete = @i)"),

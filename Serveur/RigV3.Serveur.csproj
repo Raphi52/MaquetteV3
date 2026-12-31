@@ -28,6 +28,8 @@
     <InternalsVisibleTo Include="RigV3.Repetition" />
     <InternalsVisibleTo Include="EditionsCheck" />
     <InternalsVisibleTo Include="EditionsImpressionCheck" />
+    <InternalsVisibleTo Include="EcransGeneresCheck" />
+    <InternalsVisibleTo Include="EcransGeneresBaseCheck" />
     <Compile Include="../Pont/CourrierLrar.cs" Link="Socle/Editions/WordProtege.cs" />
   </ItemGroup>
 

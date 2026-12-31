@@ -475,7 +475,7 @@ INPI_REVERSEMENTS	reprise	fac.ReversementInpi	7	Une ligne = un reversement reçu
 INPI_TRANS_DEPOT_IMR	fusion	edi.Transmission	24	Envoi d'un acte ou d'une inscription à l'INPI et ses retours : même suivi (envoyé, reçu, rejeté) que les envois à Infogreffe et à Experian, que la V2 répète en colonnes dans des dizaines de tables. [12 col., 9 sans lecteur]
 INPI_TRANS_ETAT	codes	edi.Transmission	24	Liste fermée de 10 codes, portée par 1 241 274 lignes (ACTE_DEPOSE, INSCRIPTION_RCS) ; bornée par un CHECK sur edi.Transmission, libellés dans le code. [5 col., 5 sans lecteur]
 INSAISISSABILITE	reprise	rcs.Insaisissabilite	17	Une ligne = une déclaration publiée. Reçoit aussi les six colonnes de même sujet d'INSCRIT_PP. [4 col., 4 sans lecteur]
-INSCRIPTION	fusion	rcs.Surete	18	Une ligne = une sûreté inscrite (privilège, nantissement, warrant) ; réunie avec sa créance. [26 col., 7 vides]
+INSCRIPTION	fusion	rcs.Surete;rcs.EnvoiHypothequeMaritime	18	Une ligne = une sûreté inscrite (privilège, nantissement, warrant) ; réunie avec sa créance. [26 col., 7 vides]
 INSCRIPTION_GED_ANNEXES	fusion	doc.Piece;doc.Document	9	Annexe d'une sûreté, avec ACTION_RCS_GED_ANNEXES. [16 col., 3 vides, 8 sans lecteur]
 INSCRIPTION_GED_BORDEREAU_REQUISITION	fusion	doc.Piece;doc.Document	9	Bordereau d'une période du registre des sûretés, vide : même forme que les annexes. [15 col., table vide]
 INSCRIPTION_HISTO	fusion	soc.LigneSupprimee	18	23 inscriptions supprimées : table commune des suppressions. [25 col., 6 vides, 19 sans lecteur]

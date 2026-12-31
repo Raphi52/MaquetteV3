@@ -14,7 +14,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - les demandes restent, sans l'inscription ; l'inscription qui la renouvelait perd son lien ; tout le reste est effacé, après copie (RIG v2 l'historise, V3 : soc.LigneSupprimee) ;
 ///   - case « Libérer le numéro » : Numerotation.Restituer, à la série du type et à l'année de l'inscription ; un refus annule toute la suppression ;
 ///   - la trace : une demande XXINS validée, « Suppression de l'inscription N - Avec (ou Sans) libération du numéro N », numéro indicatif N, sans inscription ; ni facture ni édition.
-/// ÉCART : une inscription sur bateau est refusée. RIG v2 la supprime ou non selon son état de transmission au portail des sûretés mobilières (:2056-2085), que la V3 n'a pas encore.
+///   - une hypothèque maritime attend la fin de son envoi au portail des sûretés mobilières (:2056-2085, EtatMaritimeV2) ; RIG v2 ne dit pas la suppression au portail : la requête n'en est pas écrite ;
+///   - toute autre inscription sur bateau se supprime comme les autres ; son bateau garde sa fiche.
 /// </summary>
 internal sealed class EcrivainSuppressionInscription : IEcrivainEcran
 {

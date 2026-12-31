@@ -40,7 +40,7 @@ internal static class ArticlesInscriptionV2
         /// <summary>Ce que l'écran dit du calcul : le palier et ses bornes, le montant retenu.</summary>
         public string Explication => $"article {Code} du barème (" +
             (Palier == 0 ? "sans palier" : $"palier {Palier} pour {Montant.ToString("N2", Format)} aux bornes " +
-                                           string.Join(" / ", Bornes.Select(b => b.ToString("N0", Format)))) + ")";
+                                           string.Join(" / ", Bornes.Where(b => b < int.MaxValue).Select(b => b.ToString("N0", Format)))) + ")";
 
         /// <summary>Les montants comme la fiche des mentions les montre (LecteurMentionsEnMarge.Creance) : espace des milliers, virgule décimale.</summary>
         private static readonly NumberFormatInfo Format = new() { NumberGroupSeparator = " ", NumberDecimalSeparator = ",", NumberGroupSizes = [3] };
@@ -116,8 +116,9 @@ internal static class ArticlesInscriptionV2
         return (new ArticleCalcule(avecCourrier ? code + "C" : code, palier, cle, valeursBornes, montant), null);
     }
 
-    /// <summary>Les bornes d'origine (Inscription.MONTANT_PALIER_1 à _3, Inscription.cs:2187-2191), avant que RIG_PARAMETRE ne les porte.</summary>
-    private static readonly int[] BornesDOrigine = [7800, 20800, 41600];
+    /// <summary>Les bornes d'origine, avant que RIG_PARAMETRE ne les porte (Inscription.cs:2187-2196) : MONTANT_PALIER_1 à _3 ; pour une hypothèque maritime, MONTANT_PALIER_HM_1 et
+    /// _HM_2 seulement, le palier 3 allant sans limite (GetCodeArticlePalier, :2221-2224 ; articles 21-136-1A à 1C du barème).</summary>
+    internal static int[] BornesDOrigine(string typeInscription) => typeInscription == "Q" ? [100_000, 10_000_000, int.MaxValue] : [7800, 20800, 41600];
 
     /// <summary>
     /// SANS LA REPRISE DES BASES COMMUNES (aucun article d'inscription dans RIG_PARAMETRE, comme sur la base de développement) : l'article d'une inscription ou d'un renouvellement que la base DU GREFFE
@@ -131,7 +132,8 @@ internal static class ArticlesInscriptionV2
         if (formalite is not ("C" or "REN")) return null;
         var (table, prefixe) = meuble is null ? ("v2.TYPE_INSCRIPTION", "R_TYPEINSCRI") : ("v2.TYPE_CATEGORIE_BIEN", "R_TYPECATEGO");
         var sansPalier = meuble is null ? $"{prefixe}_ARTICLE_{(formalite == "C" ? "INS" : "REN")}_SANS_PALIER" : null;
-        var palier = Palier(type, montant, BornesDOrigine[0], BornesDOrigine[1], BornesDOrigine[2]);
+        var bornes = BornesDOrigine(type);
+        var palier = Palier(type, montant, bornes[0], bornes[1], bornes[2]);
         var duPalier = formalite == "C" ? $"{prefixe}_ARTICLE_INS_PALIER{palier}" : null;
         foreach (var (colonne, retenu) in new[] { (sansPalier, 0), (duPalier, palier) })
         {
@@ -139,7 +141,7 @@ internal static class ArticlesInscriptionV2
             await using var r = await geste.LireAsync($"SELECT TOP (1) ISNULL(RTRIM({colonne}), '') FROM {table} WHERE {prefixe}_VALEUR = @v", ct,
                 new SqlParameter("@v", meuble is null ? type : meuble == "Corporel" ? "1" : "9"));
             if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code and not "TODO")
-                return new ArticleCalcule(code, retenu, Cle(type, formalite, meuble), retenu == 0 ? [] : BornesDOrigine, montant);
+                return new ArticleCalcule(code, retenu, Cle(type, formalite, meuble), retenu == 0 ? [] : bornes, montant);
         }
         return null;
     }

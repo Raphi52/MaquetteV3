@@ -528,7 +528,10 @@ internal static partial class BancDemat
             var b = i < l3.Length ? l3[i].TrimEnd('\r') : "(fin)";
             if (a != b) return $"ligne {i + 1} : V2 « {Court(a.Trim())} » / V3 « {Court(b.Trim())} »";
         }
-        return $"V2 « {Court(v2)} » / V3 « {Court(v3)} » (fins de ligne)";
+        // Mêmes lignes : le premier caractère qui diffère et ce qui l'entoure, les fins de ligne en clair.
+        var ici = Enumerable.Range(0, Math.Min(v2.Length, v3.Length)).FirstOrDefault(i => v2[i] != v3[i], Math.Min(v2.Length, v3.Length));
+        string Autour(string t) => t[Math.Max(0, ici - 20)..Math.Min(t.Length, ici + 20)].Replace("\r", "\\r").Replace("\n", "\\n");
+        return $"fins de ligne, V2 « {Autour(v2)} » / V3 « {Autour(v3)} »";
     }
 
     /// <summary>Cree dans <paramref name="cible"/> la table <paramref name="table"/> telle qu'elle est dans <paramref name="source"/> (colonnes, types,
@@ -568,7 +571,9 @@ internal static partial class BancDemat
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await using var cnSource = new SqlConnection(source);
         await cnSource.OpenAsync();
-        await using var cmd = new SqlCommand($"SELECT {string.Join(", ", communes.Select(c => "[" + c + "]"))} FROM {table} WHERE {filtre}", cnSource) { CommandTimeout = 300 };
+        // SqlBulkCopy ne range pas un « money » de RIG_DEV dans la colonne decimal du modele neuf : converti a la lecture, sans perte (4 decimales).
+        var monnaies = (await Lignes(source, $"SELECT name FROM sys.columns WHERE TYPE_NAME(system_type_id) IN ('money', 'smallmoney') AND object_id = OBJECT_ID('{table}')")).Select(l => (string)l["name"]!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        await using var cmd = new SqlCommand($"SELECT {string.Join(", ", communes.Select(c => monnaies.Contains(c) ? $"CONVERT(decimal(19, 4), [{c}]) AS [{c}]" : $"[{c}]"))} FROM {table} WHERE {filtre}", cnSource) { CommandTimeout = 300 };
         await using var r = await cmd.ExecuteReaderAsync();
         await using var cnCible = new SqlConnection(cible);
         await cnCible.OpenAsync();

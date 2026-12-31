@@ -30,3 +30,10 @@ contient: Inscription 2018C920008 supprimée
 geste: Confirmer
 ids: I1106001
 resultat: refuse
+---
+# Lot 7 du plan-502d009e. Une inscription sur un bateau se supprime aussi ; le bateau reste.
+geste: Confirmer
+ids: I1102008
+resultat: fait
+contient: Inscription 2022H910008 supprimée
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Surete WHERE Id = 1102008), '|', (SELECT COUNT(*) FROM rcs.Navire WHERE Id = 2307003)) => 0|1
