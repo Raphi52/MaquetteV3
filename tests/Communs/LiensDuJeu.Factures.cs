@@ -45,6 +45,9 @@ internal static partial class LiensDuJeu
             INSERT INTO jeu.Affaire (Id) SELECT x.IdAffaire FROM (SELECT IdAffaire FROM fac.LigneFacture UNION SELECT IdAffaire FROM fac.Ventilation UNION SELECT IdAffaire FROM fac.Lettrage UNION SELECT IdAffaire FROM fac.EncaissementRejete) AS x
             WHERE x.IdAffaire IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Affaire AS a WHERE a.Id = x.IdAffaire);
             INSERT INTO jeu.Arrivee (Id) SELECT DISTINCT e.IdArrivee FROM fac.Encaissement AS e WHERE e.IdArrivee IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Arrivee AS a WHERE a.Id = e.IdArrivee);
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Etat) SELECT x.IdDemande, CONCAT(N'JEU', x.IdDemande), N'X' -- supprimee : aucune liste ne la propose
+            FROM (SELECT IdDemande FROM fac.FraisAFacturer UNION SELECT IdDemande FROM fac.ReversementInpi UNION SELECT IdDemande FROM fac.PaiementEnLigne) AS x
+            WHERE x.IdDemande IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Demande AS d WHERE d.Id = x.IdDemande);
         END;
 
         """;
