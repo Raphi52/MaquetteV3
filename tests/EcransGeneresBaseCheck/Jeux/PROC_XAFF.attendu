@@ -1,16 +1,20 @@
 # « Correction d'instance » (PROC_XAFF) : toutes les instances des types de numero de role de XAFF (JROP, JRIP, JRCT, JRPC, JRREF, JRJC,
 # JRMDE, JRORC), celles des AUTRES jeux (PROC_XAFF.sql n'en ajoute pas), par numero de role decroissant (FormRechercheInstance.cs:633).
-# Ecartees : la prevention 2026P12004 (JRPR, mode PR) -- jumeau retenu : 2026J12003 (JRCT) ; les injonctions de PROC_IPE.sql
+# Les preventions et mandats ad hoc (JRPR, JRMC) y sont depuis le lot 10 du plan-30d57fd7 (geste XAFFPR). Ecartees : les injonctions de PROC_IPE.sql
 # (serie du banc JRI15, hors liste) -- jumeau retenu : 2026I12007 (JRIP). Etats : bloquee par une autre demande 2J (VerrouDemandeV2)
 # -> EnAttente ; corrigee par une demande XAFF validee ou un geste de cet ecran -> Validee (aucune avant les gestes) ; AFaire sinon.
-# Groupe : JRREF -> Référé, les autres -> Fond.
+# Groupe : JRREF -> Référé, JRPR et JRMC -> Prévention, les autres -> Fond.
 XXAFF ZETA | Rôle 2026X14356 · Mesure du banc lot 4 | Fond | AFaire | []
 GAMMA BANC c/ DELTA BANC | Rôle 2026R12002 · Référé du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000002 | Référé | EnAttente | []
+TAU SANS MD | Rôle 2026P13103 · Prévention du banc lot 3 | Prévention | AFaire | []
+OMEGA MD INSTANCE | Rôle 2026P13101 · Prévention du banc lot 3 | Prévention | AFaire | []
+PREVENTION BANC | Rôle 2026P12004 · Prévention du banc · enrôlée le 15/01/2026 | Prévention | AFaire | []
 XXAFF ETA | Rôle 2026M14357 · Mesure du banc lot 4 | Fond | AFaire | []
 XXAFF DELTA | Rôle 2026M14354 · Mesure du banc lot 4 · bloquée par la demande 26014000384 | Fond | EnAttente | []
 XXAFF GAMMA | Rôle 2026M14353 · Mesure du banc lot 4 | Fond | AFaire | []
 XXAFF BETA | Rôle 2026M14352 · Mesure du banc lot 4 | Fond | AFaire | []
 XXAFF ALPHA | Rôle 2026M14351 · Mesure du banc lot 4 | Fond | AFaire | []
+SIGMA MD INSTANCE | Rôle 2026M13102 · Mandat ad hoc du banc lot 3 | Prévention | AFaire | []
 THETA BANC | Rôle 2026J12008 · Contentieux du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000008 | Fond | EnAttente | []
 ZETA BANC | Rôle 2026J12006 · Contentieux du banc · enrôlée le 15/01/2026 | Fond | AFaire | []
 ETA BANC | Rôle 2026J12005 · Contentieux du banc · enrôlée le 15/01/2026 | Fond | AFaire | []
@@ -18,6 +22,7 @@ EPSILON BANC | Rôle 2026J12003 · Contentieux du banc · enrôlée le 15/01/202
 ALPHA BANC c/ BETA BANC | Rôle 2026J12001 · Contentieux du banc · enrôlée le 15/01/2026 | Fond | AFaire | []
 IOTA BANC c/ KAPPA BANC | Rôle 2026I12007 · Injonction du banc · enrôlée le 10/02/2026 | Fond | AFaire | []
 XXAFF EPSILON | Rôle 2025M14355 · Mesure du banc lot 4 | Fond | AFaire | []
+XLIEN DELTA | Rôle 1990R14304 · Prévention du banc lot 4 | Prévention | AFaire | []
 JOIN MERE | Rôle 1990M14401 · Mesure du banc lot 4 | Fond | AFaire | []
 NF BETA Paul | Rôle 1990J20002 · Ouverture du banc lot 5 | Fond | AFaire | []
 NF CREANCIER # NF ALPHA SA | Rôle 1990J20001 · Ouverture du banc lot 5 | Fond | AFaire | []

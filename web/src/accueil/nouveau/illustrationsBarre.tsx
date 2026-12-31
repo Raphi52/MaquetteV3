@@ -178,6 +178,14 @@ export const DESSINS_HAUT: Readonly<Record<string, ReactNode>> = {
     <Perle x={15} y={8.4} r={1.7} />
   </>,
 
+  // Les corrections : le crayon sur la feuille, sa gomme rouge.
+  'Corrections et suppressions': <>
+    <Pave en={[1, 1, 14, 18]} r={2} fond={ivoire} />
+    <Trait d="M4 5.5h7M4 9.5h4" e={1.6} />
+    <path d="M7 16.5l1-4L15 5.5l3 3L11 15.5z" fill={metal} stroke={bord} />
+    <Perle x={17} y={5.5} r={2.4} />
+  </>,
+
   // La comptabilite : la calculatrice, sa grande touche rouge.
   'compta': <>
     <Pave en={[2, 0, 16, 20]} r={2.8} fond={fonce} />

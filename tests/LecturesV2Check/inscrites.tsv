@@ -515,3 +515,19 @@ Serveur/Socle/EcransMain/LecturePiecesDossier.cs	DEPOT_RCS_GED_ANNEXES	1	f47dcb7
 Serveur/Socle/EcransGeneres/ClientInjonctionDca.cs	ENCAISSEMENT	1	827083df8	lot 23 du plan-30d57fd7 : le payeur de l'injonction
 Serveur/Socle/EcransGeneres/ClientInjonctionDca.cs	FACTURE	1	827083df8	lot 23 du plan-30d57fd7 : le payeur de l'injonction
 Serveur/Socle/EcransGeneres/ClientInjonctionDca.cs	VENTILATION	1	827083df8	lot 23 du plan-30d57fd7 : le payeur de l'injonction
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	ARTICLE_UTILISE	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DEMAT_RPJC_ENR	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DEMEURE_RCS	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DESTINATAIRES_EDITIONS_LOT2	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DOCUMENT_DOSSIER	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	FACTURE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	NOTIFICATION_JUD_XML	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	OODRIVE_DOCUMENT_SIGNE	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VENTILATION	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VIDIGED_DJ	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VIDIGED_INDEX	3	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	WEB_DEMANDE	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/RelanceSupprimable.cs	DEMANDE_EDITION	3	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurCorrections.cs	PARAPHE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/EcrivainCorrections.cs	PARAPHE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
+Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	(dynamique)	2	plan-30d57fd7 lot 10	liste des tables v2 encore presentes (sys.tables), pour ne pas effacer une table retiree

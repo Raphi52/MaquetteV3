@@ -397,7 +397,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     public async Task RangerSupprimeeAsync(string table, int id, CancellationToken ct)
     {
         ArreterSiVerification();
-        if (table is not ("pcol.Audience" or "rcs.Depot" or "rcs.ActeDepose") && !SuretesRcs.TablesSupprimees.Contains(table)) throw new InvalidOperationException($"Aucune ligne supprimee ne se range pour {table}.");
+        if (table is not ("pcol.Audience" or "rcs.Depot" or "rcs.ActeDepose") && !SuretesRcs.TablesSupprimees.Contains(table) && !SuppressionEnCascade.TablesRangees.Contains(table)) throw new InvalidOperationException($"Aucune ligne supprimee ne se range pour {table}.");
         await using var ranger = new SqlCommand($"""
             INSERT INTO soc.LigneSupprimee (TableV3, IdLigne, Contenu, SupprimeePar, SupprimeeLe)
             SELECT @t, a.Id, (SELECT x.* FROM {table} AS x WHERE x.Id = a.Id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), @par, @le FROM {table} AS a WHERE a.Id = @id

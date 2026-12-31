@@ -16,3 +16,6 @@ INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, 
     (''CT14'', ''Contentieux N13 du banc'', ''JRCT'', ''07'', ''N13'', 0, NULL, NULL, NULL, 1, NULL, NULL);
 INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES (''N13'', ''Autre nature du banc'');
 INSERT INTO jeu.NatureParticuliereV2 (R_NATAFFPART_VALEUR, R_NATAFFPART_LIBELLE_ECRAN) VALUES (''P12'', ''Nature particulière du banc'');';
+-- Lot 10 du plan-30d57fd7 (31/12/2026) : l'écran corrige aussi une affaire de prévention (XAFFPR) ; le banc ne donne à l'agent que la première fonction de l'écran (XAFF).
+IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'XAFFPR') INSERT INTO soc.Fonction (Code, Libelle, TypeV2, Comptabilite) VALUES ('XAFFPR', N'Correction de prévention', 'DLL', 0);
+IF NOT EXISTS (SELECT 1 FROM soc.RoleFonction WHERE Role = 'BANC' AND Fonction = 'XAFFPR') INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'XAFFPR');

@@ -33,7 +33,7 @@
 // champ remis a sa valeur lue n'est plus une saisie ; LE MEME champ corrige par lui se signale, et rien ne part avant le choix de l'agent
 // (entreTemps.tsx, lot 11). Absente de la liste de travail (trouvee par une recherche), elle est lue par sa route.
 
-import { useContext } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { useBrouillon, useBrouillonCommence, useRepere } from '../../brouillons'
 import { PiedListe, PointEtat } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
@@ -89,6 +89,14 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   const dossier = useContext(DossierDeLEcran)
   const revenir = () => { if (dossier) dossier.arrive = true; fermerOuverteParGeste(); poserOuverte(null); rouges.poser({}) }
   const fermer = () => { revenir(); annoncer(null) }
+  // Un enregistrement qui SUPPRIME l'objet (la case « Supprimer » d'un depot, d'un acte) : la fiche, lue avant lui, ne se relit plus. L'ecran revient a la
+  // liste, le compte rendu du geste avec. fix-ok: cause lue (lot 10 du plan-30d57fd7, 31/12/2026) -- « Fiche figée () » et « Rien ne porte l'identifiant » restaient a l'ecran.
+  const relueApresGeste = useRef(false)
+  useEffect(() => {
+    if (!vueFiche || !relueApresGeste.current) return
+    relueApresGeste.current = false
+    if (vueFiche.mode === 'exemple') revenir()
+  }, [vueFiche])
   // Un geste nomme part avec ce que l'agent VOIT (la saisie, sinon la valeur lue) : un champ rouge « obligatoire » ne peut pas etre un
   // champ affiche rempli. Il part de la fiche ouverte, ou de l'apercu d'une ligne, sans rien saisir.
   const agir = (geste: string, l: LigneTenue, lueIci: FicheVue | null, saisiesIci: Saisies) => {
@@ -181,7 +189,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
     }
     void jouer({ type: 'Enregistrer', groupe: sel.groupe, ids: [sel.id], valeurs: changes },
       refus('Enregistrer', `: « ${nom} » n’est pas modifiée dans la base, la fiche reste ouverte`),
-      () => { poserSaisies(() => ({})); relireFiche(); relire() }).then(montrer)
+      () => { relueApresGeste.current = fiche !== null; poserSaisies(() => ({})); relireFiche(); relire() }).then(montrer)
   }
   // « Vérifier » : les controles de l'ecran, puis ceux de l'ecrivain sur les champs changes ; rien n'est ecrit, la saisie reste.
   const verifier = () => {

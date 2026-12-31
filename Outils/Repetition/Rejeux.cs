@@ -56,6 +56,7 @@ internal static class Rejeux
         new("rejouer-opposition", "opposition a injonction de payer, OIPE (jeu : la demande et sa demande IPSUIVI, demandes-a-soi --judiciaires)", (id, t) => R.OppositionAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-lien-decision", "document lie a une decision, GED_LIER_DJ : --demandes nomme des liens VIDIGED_DJ (jeu : une demande GED_LIER_DJ, demandes-a-soi --judiciaires)", (id, t) => R.LienDecisionAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-impression", "impression depuis la visionneuse du dossier, VGED (jeu : la demande et une demande de son dossier, demandes-a-soi) ; lecture seule", (id, t) => R.ImpressionAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-gestes-rares", "XLIENPC, XLIENPR, CSDA, XXEXE, XAFFPR (jeu : demandes-a-soi --judiciaires)", (id, t) => R.GesteRareAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-creances", "integration des creances recues, INTCREA (jeu : demandes-a-soi --judiciaires)", (id, t) => R.CreanceAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-affaire", "modification d'une affaire, MJUD (jeu : demandes-a-soi --judiciaires)", (id, t) => R.AffaireAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-procedure", "modification d'une procedure collective, MPC (jeu : demandes-a-soi --judiciaires)", (id, t) => R.ProcedureCollectiveAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),

@@ -1728,6 +1728,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         {
             erreur(ChampCodeActe, obligatoire
                 ? $"« {ChampCodeActe} » est obligatoire pour ce type d'inscription."
+                : radiation ? $"« {ChampCodeActe} » est obligatoire : aucune demande d'Infogreffe n'apporte l'acte qui radie."
                 : CreationV2.Obligatoire(ChampCodeActe));
             return null;
         }

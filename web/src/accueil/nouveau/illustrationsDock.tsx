@@ -24,6 +24,7 @@ export const OBJETS_DOCK: Readonly<Record<string, string>> = {
   'Endettement': 'certificat',
   'États et registres': 'echange',
   'Suivis': 'suivis',
+  'Corrections et suppressions': 'crayon',
   'compta': 'comptabilite',
   'feuille': 'feuille',
 }

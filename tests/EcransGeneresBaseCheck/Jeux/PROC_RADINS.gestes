@@ -4,7 +4,7 @@ geste: Enregistrer
 ids: I1102001
 resultat: refuse
 erreur: Décision › Décision = « Décision » est obligatoire.
-erreur: Radiation › Code de l'acte = « Code de l'acte » est obligatoire.
+erreur: Radiation › Code de l'acte = « Code de l'acte » est obligatoire : aucune demande d'Infogreffe n'apporte l'acte qui radie.
 ---
 # 2. Un acte qui inscrit, mais ne radie pas.
 geste: Enregistrer

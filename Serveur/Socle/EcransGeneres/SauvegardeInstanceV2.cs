@@ -158,10 +158,11 @@ internal static class SauvegardeInstanceV2
     /// est a cet instant (apres <see cref="SauverAsync"/>), nommee selon <paramref name="nom"/>. <paramref name="numerosAvecProcedure"/> : les numeros de
     /// Instance.Demande_LesNumeros (Instance.cs:425-436 : « role repertoire » puis le numero de la PC, sinon de la prevention), que
     /// l'etape de selection pose (OPE_SELECT_ENTITE_JUDICIAIRE.cs:116-117, :177-178) quand le processus ne les fixe pas lui-meme ; faux :
-    /// « role repertoire » (PROC_MJUD.cs:130, PROC_MJUDS.cs:993, PROC_MPCS.cs:1031).
+    /// « role repertoire » (PROC_MJUD.cs:130, PROC_MJUDS.cs:993, PROC_MPCS.cs:1031). <paramref name="roleSeul"/> : le role seul, comme les 334
+    /// demandes XAFFPR validees de RIG_DEV depuis 2018, sur 9 affaires qui ont pourtant repertoire et prevention (31/12/2026).
     /// </summary>
     internal static async Task<(DemandeValidee? Demande, string? Refus)> DemandeInstanceAsync(GesteEnCours geste, string codeProcessus, int idInstance,
-        bool numerosAvecProcedure, NomDemande nom, CancellationToken ct, string etat = "V")
+        bool numerosAvecProcedure, NomDemande nom, CancellationToken ct, string etat = "V", bool roleSeul = false)
     {
         string role, rep, nomCourant;
         int? affaire, pc, prevention;
@@ -190,7 +191,7 @@ internal static class SauvegardeInstanceV2
                     procedure = await r.ReadAsync(ct) && r[0] is string num ? num.Trim() : "";
         }
         // DEMANDE.Sauve retire les blancs des numeros (RigBaseGreffe\GREFFE\DEMANDE.cs:674).
-        var numeros = string.Join(" ", role, rep).Trim();
+        var numeros = roleSeul ? role : string.Join(" ", role, rep).Trim();
         if (numerosAvecProcedure && procedure.Length > 0) numeros += " " + procedure;
         var dossiers = new List<(string, int)> { (DemandesRcs.Instance, idInstance) };
         if (pc is { } idPc) dossiers.Add((DemandesRcs.Procedure, idPc));

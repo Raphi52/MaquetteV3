@@ -1,0 +1,39 @@
+# Les recherches de LecteurSuppressions (« Supprimer une affaire, une procédure… », PROC_XXAFF ; lot 10 du plan-30d57fd7). La liste entière mêle les lignes de tous les jeux : elle se contrôle par ses
+# recherches, une par sorte d'objet. Une affaire tenue par une demande en cours est « EnAttente » (jumeau : la même recherche, les autres lignes).
+texte: XXAFF
+lignes:
+XXAFF ETA | Affaire 2026M14357 · Mesure du banc lot 4 · du 07/03/2026 | Affaires | AFaire | []
+XXAFF ZETA | Affaire 2026X14356 · Mesure du banc lot 4 · du 06/03/2026 | Affaires | AFaire | []
+XXAFF EPSILON | Affaire 2025M14355 · Mesure du banc lot 4 · du 05/03/2026 | Affaires | AFaire | []
+XXAFF DELTA | Affaire 2026M14354 · Mesure du banc lot 4 · du 04/03/2026 · tenue par la demande 26014000384 | Affaires | EnAttente | []
+XXAFF GAMMA | Affaire 2026M14353 · Mesure du banc lot 4 · du 03/03/2026 | Affaires | AFaire | []
+XXAFF BETA | Affaire 2026M14352 · Mesure du banc lot 4 · du 02/03/2026 | Affaires | AFaire | []
+XXAFF ALPHA | Affaire 2026M14351 · Mesure du banc lot 4 · du 02/03/2026 | Affaires | AFaire | []
+XXAFF ETA | Mesure M14397 · affaire 2026M14357 | Mesures | AFaire | []
+XXAFF ALPHA | Mesure M14366 · affaire 2026M14351 | Mesures | AFaire | []
+---
+critere: Numéro = 2026P12004
+lignes:
+PREVENTION BANC | Affaire 2026P12004 · Prévention du banc · du 10/01/2026 | Affaires | AFaire | []
+---
+critere: Numéro = 1990P14101
+lignes:
+CHM ALPHA | Procédure 1990P14101 | Procédures collectives | AFaire | []
+---
+critere: Nom = MPC PRV
+lignes:
+MPC PRV ETA | Prévention 2027V16203 · mandat ad hoc | Préventions | AFaire | []
+MPC PRV DELTA | Prévention 2027V16202 · prévention · tenue par la demande 27016000003 | Préventions | EnAttente | []
+MPC PRV GAMMA | Prévention 2027V16201 · prévention · du 15/01/2026 | Préventions | AFaire | []
+---
+critere: Numéro = M14366
+lignes:
+XXAFF ALPHA | Mesure M14366 · affaire 2026M14351 | Mesures | AFaire | []
+---
+critere: Nom = MDIL ALPHA
+lignes:
+MDIL ALPHA SARL | Relance 2027B13001 · relance 2 · Alerte immatriculation A principale · du 05/03/2026 | Relances | AFaire | []
+---
+# Rien ne porte ce nom.
+critere: Nom = PERSONNE DU BANC
+lignes:

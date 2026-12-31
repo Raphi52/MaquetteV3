@@ -1,0 +1,110 @@
+# Les suppressions acceptées de « Supprimer une affaire, une procédure… » (PROC_XXAFF), et les refus qui en sont les jumeaux. Données : Apres/PROC_XXAFF.sql, Retires/PROC_XXAFF.sql (1400351).
+# 1. XXAFF ALPHA porte la mesure M14366 : elle se supprime d'abord.
+geste: Confirmer
+ids: AFF1400351
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: L'affaire 2026M14351 ne peut pas être supprimée. Elle porte une ou plusieurs mesures (M14366) : elles se suppriment d'abord, dans cet écran.
+---
+# 2. XXMESURE : la mesure, sans motif, puis avec.
+geste: Confirmer
+ids: MES1400366
+resultat: refuse
+message: Dites pourquoi vous supprimez : le motif reste au journal.
+erreur: Suppression › Motif = Dites pourquoi vous supprimez : le motif reste au journal.
+---
+geste: Confirmer
+ids: MES1400366
+valeur: Suppression › Motif = Mesure saisie deux fois
+resultat: fait
+contient: La mesure M14366 est supprimée
+controle: SELECT COUNT(*) FROM pcol.Mesure WHERE Id = 1400366 => 0
+---
+# 4. XXAFF, vérifiée : rien d'écrit.
+geste: Confirmer
+ids: AFF1400351
+verifier: oui
+valeur: Suppression › Motif = Saisie deux fois
+resultat: verifie
+contient: Seront libérés
+---
+# 5. XXAFF, supprimée : tout ce qui en dépend part, rangé avant (soc.LigneSupprimee) ; la demande facturée et celle d'une procédure gardent leur état, la troisième passe « Supprimée » ; le document signé est
+#    détaché, pas effacé.
+geste: Confirmer
+ids: AFF1400351
+valeur: Suppression › Motif = Saisie deux fois
+valeur: Suppression › Libérer le numéro = oui
+resultat: fait
+contient: L'affaire 2026M14351 est supprimée
+controle: SELECT COUNT(*) FROM pcol.Instance WHERE Id = 1400351 => 0
+controle: SELECT COUNT(*) FROM pcol.DossierJudiciaire WHERE Id = 1400451 => 0
+controle: SELECT CASE WHEN COUNT(*) > 5 THEN 'rangees' ELSE CONCAT('seulement ', COUNT(*)) END FROM soc.LigneSupprimee WHERE Id >= 0 => rangees
+controle: SELECT COUNT(*) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 1400365 AND OODDS_ID_DCJDC IS NULL => 1
+controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'F14382' => 1
+controle: SELECT STRING_AGG(CONCAT(Etat, ' ', Nom), ' / ') WITHIN GROUP (ORDER BY Id) FROM rcs.Demande WHERE Id IN (1400381, 1400382, 1400383) => X Instance  supprimée : Demande alpha / V Instance  supprimée : Demande facturée / V Instance  supprimée : Demande PC
+---
+# 6. Déjà supprimée.
+geste: Confirmer
+ids: AFF1400351
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: Cet objet n'existe plus : la liste a changé.
+---
+# 7. XXAFFPR : une affaire de prévention, son numéro gardé.
+geste: Confirmer
+ids: AFF9751003
+valeur: Suppression › Motif = Saisie deux fois
+valeur: Suppression › Libérer le numéro =
+resultat: fait
+contient: L'affaire 1992R97513 est supprimée ; 1992R97513 gardé ; demande D
+controle: SELECT TOP (1) CONCAT(CodeFonction, '|', Etat, '|', Nom) FROM rcs.DemandeLiee ORDER BY Id DESC => XXAFFPR|V|Instance 1992R97513 supprimee
+---
+# 8. Une décision dans une demande de paiement au Trésor (RIG v2 2026.6.6, #2242). Jumeau : bloc 5.
+geste: Confirmer
+ids: AFF9751004
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: L'affaire 1992M97514 ne peut pas être supprimée. Une de ses décisions est dans une demande de paiement au Trésor : l'affaire ne peut pas être supprimée.
+---
+# 9. XXPC.
+geste: Confirmer
+ids: PC9751001
+valeur: Suppression › Motif = Ouverte par erreur
+valeur: Suppression › Libérer le numéro = oui
+resultat: fait
+contient: La procédure 1992RJ9751 est supprimée ; 1992RJ9751 libéré ; demande D
+controle: SELECT COUNT(*) FROM pcol.ProcedureCollective WHERE Id = 9751001 => 0
+---
+# 10. XXPRV sans le droit XXPRV : l'agent du banc supprime une affaire, pas une prévention. Jumeau : bloc 11, un agent qui l'a.
+geste: Confirmer
+ids: PRV9751002
+valeur: Suppression › Motif = Ouverte par erreur
+resultat: refuse
+message: Vous n'êtes pas autorisé à exécuter le processus 'XXPRV'.
+---
+geste: Confirmer
+agent: banc.l4.sansdroit
+ids: PRV9751002
+valeur: Suppression › Motif = Ouverte par erreur
+valeur: Suppression › Libérer le numéro = oui
+resultat: fait
+contient: La prévention 1992PR9752 est supprimée ; 1992PR9752 libéré ; demande D
+controle: SELECT COUNT(*) FROM pcol.Prevention WHERE Id = 9751002 => 0
+---
+# 12. XXSURV, première relance sur deux exercices : relances, diligences et action partent ; les exercices reviennent à la surveillance (« 00 ») ; la demande du courrier reste, son nom le dit.
+geste: Confirmer
+ids: REL9751011
+valeur: Suppression › Motif = Relancée à tort
+resultat: fait
+contient: La relance 1 du dossier 1992B97511 est supprimée ; demande D
+controle: SELECT (SELECT COUNT(*) FROM rcs.Relance WHERE Id IN (9751011, 9751012)) + (SELECT COUNT(*) FROM rcs.Diligence WHERE Id IN (9751011, 9751012)) + (SELECT COUNT(*) FROM rcs.Action WHERE Id = 9751011) + (SELECT COUNT(*) FROM rcs.ParametreDiligence WHERE Id = 9751011) => 0
+controle: SELECT STRING_AGG(CONCAT(EtatDca, ISNULL(CONVERT(varchar(10), IdDiligence), '-'), ISNULL(CONVERT(varchar(10), DateRelance), '-')), ' ') FROM rcs.Exercice WHERE Id IN (9751011, 9751012) => 00-- 00--
+controle: SELECT CASE WHEN Nom LIKE N'Relance SDCA supprimée par XXSURV D%' AND Etat = 'V' THEN 1 ELSE 0 END FROM rcs.Demande WHERE Id = 9751011 => 1
+---
+# 13. XXSURV, deuxième relance : la surveillance et son exercice reviennent à la première.
+geste: Confirmer
+ids: REL9751012
+valeur: Suppression › Motif = Relancée à tort
+resultat: fait
+contient: La relance 2 du dossier 1992B97512 est supprimée ; demande D
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Relance WHERE IdDiligence = 9751013), '|', g.EtatRelance, '|', x.EtatDca, '|', CONVERT(varchar(10), x.DateRelance, 23)) FROM rcs.Diligence AS g JOIN rcs.Exercice AS x ON x.IdDiligence = g.Id WHERE g.Id = 9751013 => 1|2|22|1993-06-01
