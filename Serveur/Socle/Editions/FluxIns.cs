@@ -36,11 +36,12 @@ internal static class FluxIns
         await x.ChefsDeDemandeAsync(instance);
         await x.AffichageEpAsync(x.Tete(DemandesRcs.Evenement));
         await x.EvenementsSurvenusAsync(instance);
+        await x.PiecesNumeriseesAsync(pc, instance);
         await x.EvenementAttenduAsync();
         await x.AffichagePcAsync(pc);
         await x.OrganesPcAsync(pc);
         await x.EtablissementsAsync(pc);
-        await x.EvenementsPcAsync(pc);
+        await x.EvenementsPcAsync(pc, instance: instance);
         await x.DirigeantsAsync("Affichage Dirigeant PC", "IdProcedure", pc);
         await x.InfoGeneraleAsync();
     }

@@ -145,6 +145,7 @@ public static class AssemblageMinuteReda
             if (f.DataMatrixDebut is not null) DataMatrixDebut(doc, tete, f.DataMatrixDebut);
             Sections(doc, p);
             if (f.DataMatrixFin is not null) DataMatrixFin(doc, f.DataMatrixFin);
+            NombreDePages(doc);
             if (p.Annexes is null) doc.SaveAs2(f.Sortie, 0, AddToRecentFiles: false);
             else doc.ExportAsFixedFormat(f.Sortie, 17);                  // wdExportFormatPDF, dans ce même Word
         }
@@ -155,6 +156,15 @@ public static class AssemblageMinuteReda
             word.Quit(0);
             Marshal.FinalReleaseComObject(word);
         }
+    }
+
+    /// <summary>« EXPÉDITION sur N pages » : le gabarit de fin porte un champ NUMPAGES dont le resultat garde est celui du gabarit (1). RIG v2 le recalcule sur
+    /// le document entier (macro UpdateDocumentFieldsEx, GenerationReda.cs:410 et :591) ; ici aussi, une fois tout en place.</summary>
+    private static void NombreDePages(dynamic doc)
+    {
+        doc.Repaginate();
+        foreach (dynamic champ in doc.Fields)
+            if ((int)champ.Type == 26) champ.Update();                  // wdFieldNumPages
     }
 
     // ------------------------------------------------------------------------------------------------------------- 1. EN-TETE DE PAGE

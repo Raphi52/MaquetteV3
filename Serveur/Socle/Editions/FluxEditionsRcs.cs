@@ -11,9 +11,9 @@ namespace RigV3.Serveur.Socle.Editions;
 /// (ProcessusLot1\Etape\CaracteristiquesGreffe.cs, enteteEditionRcs.cs, CaracteristiquesDossierRCSandNI.cs, TexteLettreEndettement.cs (TexteLettre),
 /// CaracteristiquesDepotRCS.cs, CaracteristiqueSociete.cs ; Operation\OpeIdentitePM_PP_NI.cs, OpeSiegeSocial.cs, OpeReferencesClient.cs).
 /// La V3 ecrit les etapes, operations et ULT que ces deux modeles lisent, telles que RIG v2 les a ecrites dans RIG_DEV (XML des demandes d'edition
-/// 4450988 et 4450990, 02/12/2026). ECART DE SOURCE NOMME : le RIG v2 qui tourne sur RIG_DEV est plus ancien que D:\RigApplication\Source pour trois
-/// ULT -- il n'ecrit ni DSSRC_SIREN_PROVISOIRE (operation DSSRC_NI), ni simplifie, « Ce dépôt annule », « Texte diffusion confidentielle »
-/// (DEPOT_RCS), ni DCACO (références desti) : la V3 fait comme le RIG v2 qui a produit les documents, ces champs des modeles restent vides.
+/// 4450988 et 4450990, 02/12/2026). ECART DE SOURCE NOMME : le RIG v2 qui a produit ces deux-la etait plus ancien que la source ; il n'ecrit ni
+/// DSSRC_SIREN_PROVISOIRE (operation DSSRC_NI), ni DCACO (références desti), que la V3 n'ecrit donc pas. La publicite restreinte et le depot annule
+/// (DEPOT_RCS) s'ecrivent : les certificats de 2025 et 2026 tires au sort les portent, 18 sur 20 (lot 21 du plan-30d57fd7, 31/12/2026).
 /// Les entites dans la base V3 : la demande (rcs.Demande), son action RCS (rcs.Action, DMND_ID_ACTRC), le dossier (rcs.Dossier), le
 /// depot et l'exercice (rcs.Depot, rcs.Exercice), l'inscrit (rcs.InscritMoral, rcs.InscritPhysique), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
 /// la categorie (rcs.TypeDemande), le client (rec.Client), l'adresse (rcs.Adresse).
@@ -59,7 +59,8 @@ internal static partial class FluxEditionsRcs
         EtapeGreffe(flux, g);
         await EnteteAsync(flux, cn, e, d, dossier, g, ct);
         if (d.IdDepot is { } idDepot
-            && await FluxModelesHtml.LigneAsync(cn, "SELECT NumeroDepot AS DPTRC_NUM_DEPOT, DateDepot AS DPTRC_DATE, IdDepotDemat AS DPTRC_ID_DMTDCA, IdExercice AS DPTRC_ID_EXRCC FROM rcs.Depot WHERE Id = @id",
+            && await FluxModelesHtml.LigneAsync(cn, "SELECT NumeroDepot AS DPTRC_NUM_DEPOT, DateDepot AS DPTRC_DATE, IdDepotDemat AS DPTRC_ID_DMTDCA, IdExercice AS DPTRC_ID_EXRCC, NumeroDepotAnnule, "
+                                                    + "ISNULL(EstConfidentiel, 0) AS Confidentiel, ISNULL(EstResultatConfidentiel, 0) AS ResultatConfidentiel, ISNULL(EstPresentationSimplifiee, 0) AS Simplifiee FROM rcs.Depot WHERE Id = @id",
                                                 ct, ("@id", idDepot)) is { } depot)
         {
             var etape = flux.Etape("caractéristiques depot rcs", false);
@@ -79,8 +80,15 @@ internal static partial class FluxEditionsRcs
                     etape.Operation("EVENEMENT_RCS").Ult("EVNRC_TEXTE_EVENEMENT", FluxModelesHtml.Texte(r[0])).Ult("EVNRC_CODE_EVENEMENT_RCS", FluxModelesHtml.Texte(r[1]))
                         .Ult("Developpe edit", FluxModelesHtml.Texte(r[2]));
             var arrivee = d.DateArrivee;
+            // OPE_DEPOT_RCS : le depot que celui-ci annule (sa date, par son numero) et la publicite que le deposant a restreinte.
+            var annule = FluxModelesHtml.Texte(depot["NumeroDepotAnnule"]);
+            var dateAnnule = annule.Length == 0 ? "" : FluxModelesHtml.Texte((await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) DateDepot FROM rcs.Depot WHERE NumeroDepot = @n", ct, ("@n", annule)))?["DateDepot"]);
+            var restreinte = depot["Confidentiel"] is true || depot["ResultatConfidentiel"] is true ? "" : depot["Simplifiee"] is true ? " alinéa 3" : null;
             etape.Operation("DEPOT_RCS").Ult("DPTRC_NUM_DEPOT", FluxModelesHtml.Texte(depot["DPTRC_NUM_DEPOT"]))
                 .Ult("DPTRC_DATE", FluxModelesHtml.Texte(depot["DPTRC_DATE"]))
+                .Ult("DPTRC_NUM_DEPOT_ANNULE", annule).Ult("DPTRC_DATE_DEPOT_ANNULE", dateAnnule).Ult("simplifie", depot["Simplifiee"] is true ? "SIMPLIFIE" : "")
+                .Ult("Ce dépôt annule", dateAnnule.Length == 0 ? "" : $"Ce dépôt annule et remplace le dépôt N° {annule} du {dateAnnule}.")
+                .Ult("Texte diffusion confidentielle", restreinte is null ? "" : $"Selon votre déclaration ce dépôt de comptes annuels aura une publicité restreinte en application de l'article L.232-25{restreinte} du code de commerce.")
                 .Ult("DATE_ARRIVEE", arrivee?.ToString("dd/MM/yyyy", FluxModelesHtml.Fr) ?? "")
                 .Ult("DATE_HEURE_ARRIVEE", arrivee is not { } a ? "" : a.ToString(a is { Hour: 0, Minute: 0 } ? "dd/MM/yyyy" : "dd/MM/yyyy HH:mm:ss", FluxModelesHtml.Fr));
             if (depot["DPTRC_ID_EXRCC"] is int idExercice
@@ -250,6 +258,8 @@ internal static partial class FluxEditionsRcs
                 ? FluxModelesHtml.Texte(u["Abrege"])
                 : PremieresMajuscules(FluxModelesHtml.Texte(u["Prenom"])) + " " + FluxModelesHtml.Texte(u["Nom"]);
         etape.Operation("interlocuteur").Ult("'Votre interlocuteur :'", "Votre interlocuteur :").Ult("interlocuteur", interlocuteur);
+        var mode = await FluxModelesHtml.LigneAsync(cn, "SELECT DMNED_MODE_ENVOI FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @e", ct, ("@e", e.Id));
+        etape.Operation("Edition").Ult("ModeEnvoi", FluxInscriptions.ModeEnvoi(mode?["DMNED_MODE_ENVOI"] is { } m and not DBNull ? Convert.ToInt32(m, FluxModelesHtml.Fr) : null));
     }
 
     /// <summary>Le type « @p » d'une demande : son libelle d'edition, puis son libelle.</summary>
@@ -272,7 +282,8 @@ internal static partial class FluxEditionsRcs
                    ISNULL(de.DMNED_IMPRESSION, 0), ISNULL(de.DMNED_ENVOI_PAR_MAIL, 0), ISNULL(de.DMNED_NATURE_EDITION, ''), ISNULL(dm.CodeFonction, ''),
                    ISNULL(de.DMNED_NUM_GROUPE, ''), ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
                    (SELECT x.DateCloture FROM rcs.Action AS a JOIN rcs.Depot AS r ON r.Id = a.IdDepot
-                    JOIN rcs.Exercice AS x ON x.Id = r.IdExercice WHERE a.Id = dm.IdAction) AS Cloture
+                    JOIN rcs.Exercice AS x ON x.Id = r.IdExercice WHERE a.Id = dm.IdAction) AS Cloture,
+                   CASE WHEN dm.CodeFonction = 'DAS' AND EXISTS (SELECT 1 FROM v2.DEMAT_DAS AS das WHERE das.DMTDAS_ID_DMND = dm.Id) THEN 1 ELSE 0 END AS DasDemat
             FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.DMNED_ID_DMND
             LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.DMNED_CODE_MAQUETTE
             WHERE de.DMNED_ID_DMND = @d OR dm.IdDemandeMere = @d
@@ -284,9 +295,8 @@ internal static partial class FluxEditionsRcs
         var pieces = new List<(string Modele, string Exemplaires)>();
         while (await r.ReadAsync(ct))
         {
-            // Un DCA dematerialise garde ses editions non imprimees ; un DAS dematerialise aussi dans RIG v2 (DemandeExtensions.GetDematDas),
-            // que la V3 ne distingue pas ici : ses editions non imprimees ni envoyees ne sont pas listees (ecart nomme, aucun banc).
-            if (r.GetString(7) != "DCADEMAT" && !r.GetBoolean(4) && !r.GetBoolean(5)) continue;
+            // Un DCA ou un DAS dematerialise (sa ligne DEMAT_DAS, DemandeExtensions.GetDematDas) garde ses editions non imprimees.
+            if (r.GetString(7) != "DCADEMAT" && r.GetInt32(11) == 0 && !r.GetBoolean(4) && !r.GetBoolean(5)) continue;
             if (r.GetString(6) == "RECLAMATION") continue;
             if (r.GetInt32(0) == e.Id || r.GetString(8) != groupe || r.GetString(9) == "Document interne") continue;
             var modele = r.IsDBNull(2) ? "" : r.GetString(2);

@@ -77,11 +77,24 @@ internal sealed partial class ExtractionJudiciaire
         var piece = T(d, "DCJDC_AVEC_PIECE_NUMERISE");
         var numero = id.ToString(CultureInfo.InvariantCulture);
         op.Ult("Cout IP", await CoutIpAsync(d));
+        await DemandeAuTresorAsync(op, id);
         op.Ult("par délégation du président", delegation).Ult("avec pièce numérisée", piece).Ult("nature doc", T(d, "DCJDC_NATURE_DOC_GED"))
           .Ult("type deposant", T(d, "DCJDC_TYPE_DEPOSANT_GED")).Ult("id deposant GED", T(d, "DCJDC_ID_DEPOSANT_GED"))
           .Ult("nom deposant", await NomDeposantAsync(T(d, "DCJDC_TYPE_DEPOSANT_GED"), T(d, "DCJDC_ID_DEPOSANT_GED"), T(d, "DCJDC_NOM_DEPOSANT_GED")))
           .Ult("code barre", piece == "1" ? "*JUDD" + numero.PadLeft(9, '0') + "*" : "")
           .Ult("code DataMatrixDebut", piece == "1" ? "JUDO" + numero : "").Ult("code DataMatrixFin", piece == "1" ? "END/" + numero : "");
+    }
+
+    /// <summary>« MontantDemandeTresor » : ce que l'ordonnance demande au Tresor (TPGOR_TOTAL_DEMANDE), le symbole de la monnaie du greffe a la suite. « MontantLettreDemandeTresor » (classe
+    /// ULT_MNTLETTRE) l'ecrit en lettres ; la production en serie des ordonnances (OTPG) ne joue pas cette classe et laisse le montant en chiffres (RIG_DEV, 4434626 et 4434749).</summary>
+    private async Task DemandeAuTresorAsync(FluxXml.Noeud op, int idDecision)
+    {
+        if (await Ligne("SELECT TOP (1) TPGOR_TOTAL_DEMANDE FROM v2.TPG_ORDONNANCE WHERE TPGOR_ID_DCJDC = @d", ("@d", idDecision)) is not { } o || o["TPGOR_TOTAL_DEMANDE"] is not { } total) return;
+        var montant = Convert.ToDecimal(total, CultureInfo.InvariantCulture);
+        var symbole = FluxModelesHtml.Texte(await Scalaire("SELECT m.Symbole FROM ref.Greffe AS g JOIN ref.Monnaie AS m ON m.Code = g.Monnaie WHERE g.Code = @c", ("@c", await CodeGreffeAsync())));
+        var chiffres = montant.ToString("#,##0.00", CultureInfo.InvariantCulture).Replace(',', ' ').Replace('.', ',') + (symbole.Length > 0 ? " " + symbole : "");
+        var enSerie = FluxModelesHtml.Texte(await Scalaire("SELECT CodeFonction FROM rcs.DemandeLiee WHERE Id = @d", ("@d", Edition.IdDemande ?? 0))) == "OTPG";
+        op.Ult("MontantDemandeTresor", chiffres).Ult("MontantLettreDemandeTresor", enSerie ? chiffres : NombreEnLettres.Euros(montant).Trim('*', ' '));
     }
 
     /// <summary>« Cout IP » (DecisionJudiciaire.CoutIP) : le tarif d'une injonction sur requete, a la date de saisine de l'instance.</summary>
@@ -203,14 +216,14 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("texte", T(e, "EVNPR_TEXTE")).Ult("texte convoc", T(e, "EVNPR_TEXTE_CONVOC"));
     }
 
-    /// <summary>« Juge en charge » de l'instance (INSTANCE_JUGE de qualite PRINC, « Juge en Charge »), une operation par juge.</summary>
-    private async Task JugesEnChargeAsync(FluxXml.Noeud etape, int idInstance)
+    /// <summary>« Juge en charge » (INSTANCE_JUGE de qualite PRINC) ou « Juge MARD de l'instance » (qualite MARD, le juge d'un reglement amiable), une operation par juge.</summary>
+    private async Task JugesDeLInstanceAsync(FluxXml.Noeud etape, int idInstance, string operation, string qualite, string libelle)
     {
         foreach (var j in await Lignes("""
                 SELECT i.JUGIN_ID_JUGIN, j.Id AS JUG_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM, j.Statut AS JUG_STATUT
-                FROM v2.INSTANCE_JUGE AS i JOIN pcol.Juge AS j ON j.Id = i.JUGIN_ID_JUG WHERE i.JUGIN_ID_INSTN = @i AND i.JUGIN_QUALIF_JUGE = 'PRINC' ORDER BY i.JUGIN_NUM_ORDRE, i.JUGIN_ID_JUGIN
-                """, ("@i", idInstance)))
-            etape.Operation("Juge en charge").Ult("ID_JUGIN : id juge instance", T(j, "JUGIN_ID_JUGIN")).Ult("qualif juge instance", "Juge en Charge").Ult("id juge", T(j, "JUG_ID_JUG"))
+                FROM v2.INSTANCE_JUGE AS i JOIN pcol.Juge AS j ON j.Id = i.JUGIN_ID_JUG WHERE i.JUGIN_ID_INSTN = @i AND i.JUGIN_QUALIF_JUGE = @q ORDER BY i.JUGIN_NUM_ORDRE, i.JUGIN_ID_JUGIN
+                """, ("@i", idInstance), ("@q", qualite)))
+            etape.Operation(operation).Ult("ID_JUGIN : id juge instance", T(j, "JUGIN_ID_JUGIN")).Ult("qualif juge instance", libelle).Ult("id juge", T(j, "JUG_ID_JUG"))
                 .Ult("civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"))).Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(j, "JUG_CIVILITE"), "ABREGE_EDIT"))
                 .Ult("nom", T(j, "JUG_NOM")).Ult("prenom", T(j, "JUG_PRENOM")).Ult("libelle statut juge", await Reference("STATUT", "STATUT", T(j, "JUG_STATUT")));
     }
@@ -336,11 +349,18 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Depot PC");
         if (idDepot is not int id || await Ligne("""
-                SELECT d.NumeroDepot, d.DateDepot, e.Id AS EVNPR_ID_EVNPR, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE
+                SELECT d.NumeroDepot, d.DateDepot, e.Id AS EVNPR_ID_EVNPR, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.APieceNumerisee AS EVNPR_AVEC_PIECE_NUMERISE,
+                       e.Auteur, e.Texte, e.DateFixe, e.TypeDeposant, e.IdDeposant, e.NomDeposant
                 FROM pcol.DepotProcedure AS d LEFT JOIN pcol.Evenement AS e ON e.Id = d.IdEvenement WHERE d.Id = @d
                 """, ("@d", id)) is not { } d) return;
         var piece = T(d, "EVNPR_AVEC_PIECE_NUMERISE");
+        var deposant = await NomDeposantAsync(T(d, "TypeDeposant"), T(d, "IdDeposant"), T(d, "NomDeposant"));
         etape.Operation("Infos Depot PC").Ult("N° du dépôt", T(d, "NumeroDepot")).Ult("Date Dépôt", T(d, "DateDepot")).Ult("Lib Code Eve Pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO")))
-            .Ult("Date", T(d, "EVNPR_DATE")).Ult("avec pièce numérisée", piece).Ult("code barre", piece == "1" ? "*JUDJ" + T(d, "EVNPR_ID_EVNPR").PadLeft(9, '0') + "*" : "");
+            .Ult("Exhaustif edition code eve pro", await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(d, "EVNPR_CODE_EVE_PRO"), "EXHAUSTIF_EDIT"))
+            .Ult("Date", T(d, "EVNPR_DATE")).Ult("Date fixe", T(d, "DateFixe")).Ult("Texte Evenement", T(d, "Texte")).Ult("Auteur", T(d, "Auteur")).Ult("avec pièce numérisée", piece)
+            // Le script « nom deposant ou auteur » : le nom du deposant, sinon l'auteur de l'evenement.
+            .Ult("nom deposant ou auteur", deposant.Length > 0 ? deposant : T(d, "Auteur")).Ult("code barre", piece == "1" ? "*JUDJ" + T(d, "EVNPR_ID_EVNPR").PadLeft(9, '0') + "*" : "");
+        // Le script « test Avec pièce num » : le deposant n'est ecrit que pour une piece numerisee.
+        if (piece == "1") etape.Dernier.Ult("type deposant", T(d, "TypeDeposant")).Ult("id deposant GED", T(d, "IdDeposant")).Ult("nom deposant", deposant);
     }
 }

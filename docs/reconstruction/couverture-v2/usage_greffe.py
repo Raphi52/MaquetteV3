@@ -85,7 +85,9 @@ def selects(greffe, fin=None):
         source = SOURCES[table].format(periode=periode(colonne)) if table in SOURCES else f'dbo.{table} WITH (NOLOCK) WHERE {periode(colonne)}'
         return f"SELECT '{table}' AS code, COUNT(*) AS n FROM {source}"
 
-    code = f"CASE WHEN DMNED_CODE_MAQUETTE <> '' THEN DMNED_CODE_MAQUETTE ELSE '{SANS_CODE}' + ISNULL(DMNED_TYPE_DOCUMENT, '') END"
+    # Sans code de modèle : le type de document (jugements), sinon le processus qui a posé l'édition (pièces émises telles quelles).
+    code = (f"CASE WHEN DMNED_CODE_MAQUETTE <> '' THEN DMNED_CODE_MAQUETTE"
+            f" ELSE '{SANS_CODE}' + ISNULL(NULLIF(DMNED_TYPE_DOCUMENT, ''), ISNULL(DMND_CODE_PROSS, '')) END")
     echanges = ' OR '.join(f"FLUSOR_CODE_EDI LIKE '{p}%'" for t in PARTENAIRES.values() for p, c in t.items() if c is None)
     return {
         'demandes': releve('demandes', "SELECT ISNULL(DMND_CODE_PROSS, '') AS code, COUNT(*) AS n FROM dbo.DEMANDE WITH (NOLOCK)"
@@ -94,6 +96,7 @@ def selects(greffe, fin=None):
                             " AS programme FROM dbo.PROCESSUS_ET_FONCTIONALITE WITH (NOLOCK) WHERE PROCF_DLL LIKE 'PROC[_]%' OR PROCF_EXE LIKE 'PROC[_]%'",
                             'NULL', 'programme'),
         'editions': releve('editions', f'SELECT {code} AS code, COUNT(*) AS n FROM dbo.DEMANDE_EDITION WITH (NOLOCK)'
+                           ' LEFT JOIN dbo.DEMANDE WITH (NOLOCK) ON DMND_ID_DMND = DMNED_ID_DMND'
                            f" WHERE {periode('DMNED_DATE_CREATION')} AND DMNED_ID_DMNED >= (SELECT MIN(DMNED_ID_DMNED) FROM dbo.DEMANDE_EDITION"
                            f" WITH (NOLOCK) WHERE {periode('DMNED_DATE_CREATION')}) GROUP BY {code}"),
         'flux': releve('flux', ' UNION ALL '.join(flux(t, c) for tables in PARTENAIRES.values() for t, c in tables.items() if c)),

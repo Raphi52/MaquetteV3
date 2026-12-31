@@ -34,7 +34,7 @@ internal static class FluxEpi
         await x.AffichagePcAsync(pc);
         await x.OrganesPcAsync(pc);
         await x.EtablissementsAsync(pc);
-        await x.EvenementsPcAsync(pc);
+        await x.EvenementsPcAsync(pc, instance: instance);
         await x.DirigeantsAsync("Affichage Dirigeant PC", "IdProcedure", pc);
         await x.InfoGeneraleAsync();
         return x.Document;

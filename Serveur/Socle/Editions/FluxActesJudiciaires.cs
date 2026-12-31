@@ -35,7 +35,7 @@ internal static class FluxActesJudiciaires
         await PartiesAsync(x, instance);
         await x.AppelAffaireFuturAsync(instance);
         await x.ChefsDeDemandeAsync(instance);
-        await ProcedureAsync(x, pc);
+        await ProcedureAsync(x, pc, instance: instance);
         await x.ChangementJugeAsync(decision);
         await x.InfoGeneraleAsync();
         return x.Document;
@@ -46,7 +46,7 @@ internal static class FluxActesJudiciaires
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PC", maintenant, ct);
         var pc = await x.SourceAsync("SELECT TOP (1) Id AS PRCLL_ID_PRCLL FROM pcol.ProcedureCollective WHERE NumeroSource = @s OR CONVERT(varchar(20), Id) = @s", DemandesRcs.Procedure, "PROC_COLL");
-        await ProcedureAsync(x, pc, tousLesEvenements: true);
+        await ProcedureAsync(x, pc, tousLesEvenements: true, x.Tete(DemandesRcs.Instance));
         await x.ChiffresPcAsync(pc);
         await x.InstanceAsync(x.Tete(DemandesRcs.Instance), ecriteSansInstance: true);
         await x.DestinataireAsync();
@@ -119,7 +119,8 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> RecuAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_RECU", maintenant, ct);
-        await x.EncaissementAsync(e.EntiteSource.Equals("ENCAISSEMENT", StringComparison.OrdinalIgnoreCase) && int.TryParse(e.IdSource, out var encaissement) ? encaissement : x.Tete(DemandesRcs.Encaissement));
+        // L'edition designe son encaissement par son numero ou, presque toujours, par son GUID : une demande en porte parfois plusieurs (editions 4429765 et 4429767).
+        await x.EncaissementAsync(await x.SourceAsync("SELECT TOP (1) ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WHERE ENCMT_GUID = @s OR CONVERT(varchar(20), ENCMT_ID_ENCMT) = @s", DemandesRcs.Encaissement, "ENCAISSEMENT"));
         await x.InstanceAsync(x.Tete(DemandesRcs.Instance));
         await x.InfoGeneraleAsync();
         return x.Document;
@@ -131,7 +132,7 @@ internal static class FluxActesJudiciaires
         if (e.Maquette.Equals("3801_DEPOT_PC", StringComparison.OrdinalIgnoreCase)) return await FluxDepotPc.FluxAsync(cn, e, ct);
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_DEPOT", maintenant, ct);
         var depot = await x.SourceAsync("SELECT TOP (1) Id FROM pcol.DepotProcedure WHERE NumeroSource = @s OR CONVERT(varchar(20), Id) = @s", DemandesRcs.DepotProcedure, "DEPOT_PC");
-        if (depot is null) return null;
+        // Sans depot, RIG v2 ecrit quand meme l'etape vide, l'instance et la procedure (edition 4450594) : l'etape seule.
         var instance = x.Tete(DemandesRcs.Instance) ?? await x.EntierAsync("""
             SELECT e.IdInstance AS EVNPR_ID_INSTN FROM pcol.DepotProcedure AS d JOIN pcol.Evenement AS e ON e.Id = d.IdEvenement WHERE d.Id = @id
             """, depot);
@@ -140,7 +141,12 @@ internal static class FluxActesJudiciaires
         await x.MesureDInstructionAsync(await x.EntierAsync("SELECT e.IdMesure AS EVNPR_ID_MSINS FROM pcol.DepotProcedure AS d JOIN pcol.Evenement AS e ON e.Id = d.IdEvenement WHERE d.Id = @id", depot) ?? x.Tete(DemandesRcs.Mesure));
         await x.InstanceAsync(instance);
         await PartiesAsync(x, instance);
-        await x.AffichagePcAsync(x.Tete(DemandesRcs.Procedure) ?? await x.EntierAsync(PcDeLInstance, instance));
+        var pc = x.Tete(DemandesRcs.Procedure) ?? await x.EntierAsync(PcDeLInstance, instance);
+        await x.AffichagePcAsync(pc);
+        await x.OrganesPcAsync(pc);
+        await x.EtablissementsAsync(pc);
+        await x.DirigeantsAsync("Affichage Dirigeant PC", "IdProcedure", pc);
+        await x.DestinataireAsync();
         await x.InfoGeneraleAsync();
         return x.Document;
     }
@@ -152,12 +158,12 @@ internal static class FluxActesJudiciaires
         await x.PartiesAsync("Partie intervenant", "I", instance);
     }
 
-    internal static async Task ProcedureAsync(ExtractionJudiciaire x, int? pc, bool tousLesEvenements = false)
+    internal static async Task ProcedureAsync(ExtractionJudiciaire x, int? pc, bool tousLesEvenements = false, int? instance = null)
     {
         await x.AffichagePcAsync(pc);
         await x.OrganesPcAsync(pc);
         await x.EtablissementsAsync(pc);
-        await x.EvenementsPcAsync(pc, tousLesEvenements);
+        await x.EvenementsPcAsync(pc, tousLesEvenements, instance);
         await x.DirigeantsAsync("Affichage Dirigeant PC", "IdProcedure", pc);
     }
 }

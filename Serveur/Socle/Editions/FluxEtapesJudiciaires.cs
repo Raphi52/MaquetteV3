@@ -314,7 +314,8 @@ internal sealed partial class ExtractionJudiciaire
             WHERE p.IdInstance = @i ORDER BY a.DateAudience, a.Heure
             """, ("@i", id))));
         op.Ult("code affaire dev", await Reference("CODE_AFFAIRE", "CODEAFFAIR", T(i, "INSTN_CODE_AFFAIRE"))).Ult("texte acte introductif", T(i, "INSTN_TEXTE_ACTE"));
-        await JugesEnChargeAsync(etape, id);
+        await JugesDeLInstanceAsync(etape, id, "Juge en charge", "PRINC", "Juge en Charge");
+        await JugesDeLInstanceAsync(etape, id, "Juge MARD de l'instance", "MARD", "Juge MARD");
     }
 
     /// <summary>« Date Audience » : la derniere audience de l'instance « F » (la procedure elle-meme) la plus recente de la PC (2P) ; vide sans PC.</summary>
@@ -771,7 +772,7 @@ internal sealed partial class ExtractionJudiciaire
 
     /// <summary>Etape « Evenements de procedure », « Fin période observation futur » (ecrite une fois) : la fin de periode d'observation non
     /// survenue et non expiree de la PC (EVNPR_CODE_EVE_PRO 1rjfinpo) ; « Bodacc » : sa premiere parution.</summary>
-    public async Task EvenementsPcAsync(int? idPc, bool tous = false)
+    public async Task EvenementsPcAsync(int? idPc, bool tous = false, int? instance = null)
     {
         var etape = Flux.Etape("Evenements de procedure");
         etape.Operation("Fin période observation futur").Ult("Date Eve", idPc is int id ? FluxModelesHtml.Texte(await Scalaire("""
@@ -794,6 +795,13 @@ internal sealed partial class ExtractionJudiciaire
             """, ("@p", pc))) : "";
         etape.Operation("Bodacc").Ult("Date parution bodacc", parution).Ult("Date Eve", parution);
         await EvenementsRaresAsync(etape, idPc, tous);
+        // « Signif IP » (2J7, filtre « CODE_EVE_PRO = IPSIGNIF ou ISIGNI, SURVENU = 1 ») : les significations de l'INSTANCE, pas de la PC ; aucune operation sans elle.
+        if (instance is not int i) return;
+        foreach (var s in await Lignes("""
+                SELECT Id, DateEvenement, EstSignifieAPersonne FROM pcol.Evenement WHERE IdInstance = @i AND TypeEvenement IN ('IPSIGNIF', 'ISIGNI') AND EstSurvenu = 1 ORDER BY DateEvenement, Id
+                """, ("@i", i)))
+            etape.Operation("Signif IP").Ult("ID_EVNPR : ID évènement procédure", T(s, "Id")).Ult("Date", T(s, "DateEvenement")).Ult("A Personne", T(s, "EstSignifieAPersonne"))
+                .Ult("Texte A personne", T(s, "EstSignifieAPersonne") == "1" ? "à personne" : "non à personne");
     }
 
     /// <summary>« Entreprise de la PC » / « Entreprise de la Prevention » : la macro « Gestion Affichage PP-PM » n'ecrit que la designation pour une
@@ -833,8 +841,33 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(e, "Civilite"), "ABREGE_EDIT"))
                 .Ult("Patronyme", T(e, "Patronyme")).Ult("Prenoms", T(e, "Prenoms")).Ult("Nom usage", T(e, "NomUsage"))
                 .Ult("Adresse", await AdresseLigne(e["IdAdresse"]));
+        foreach (var c in await Lignes("""
+                SELECT Id, FonctionOrgane, Civilite, Denomination, ComplementDenomination, DateDebut, DateFin, IdAdresse
+                FROM pcol.IntervenantProcedure WHERE IdProcedure = @p AND FonctionOrgane = 'CTRL' ORDER BY Ordre, Id
+                """, ("@p", id)))
+            etape.Operation("controleur").Ult("Id intervenant PC", T(c, "Id")).Ult("fonction PC", await Reference("FONCTION_PC", "FONCTIONPC", T(c, "FonctionOrgane")))
+                .Ult("civilité", await Reference("CIVILITE", "CIVILITE", T(c, "Civilite"))).Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(c, "Civilite"), "ABREGE_EDIT"))
+                .Ult("nom", T(c, "Denomination")).Ult("complement nom", T(c, "ComplementDenomination")).Ult("date de debut", T(c, "DateDebut")).Ult("date de fin", T(c, "DateFin"))
+                .Ult("Adresse", await AdresseLigne(c["IdAdresse"])).Ult("AdresseMultiLigne", await AdresseLignes(c["IdAdresse"]));
+        await EntourageAsync("Entourage PC", id);
         await JugesAsync(fin, "Dernier juge titulaire remplace", id, "'JCT', 'JC'", true, true);
         await JugesAsync(fin, "Dernier juge suppleant remplace", id, "'JCS'", true, true);
+    }
+
+    /// <summary>Etape « Entourage PC » (2P8) : les representants des salaries, les delegues du personnel et les autres proches de la procedure, chacun sous son operation ;
+    /// une ligne sans role n'entre dans aucune (le filtre « ROLE_ENTOURAGE different de » de RIG v2 ne retient pas une valeur vide).</summary>
+    private async Task EntourageAsync(string libelle, int idPc)
+    {
+        var etape = Flux.Etape(libelle);
+        foreach (var e in await Lignes("""
+                SELECT Id, RoleEntourage, Civilite, Patronyme, Prenoms, NomUsage, Denomination, IdAdresse
+                FROM pcol.EntourageProcedure WHERE IdProcedure = @p AND RoleEntourage <> '' ORDER BY CASE RoleEntourage WHEN 'RSAL' THEN 0 WHEN 'DELP' THEN 1 ELSE 2 END, Ordre, Id
+                """, ("@p", idPc)))
+            etape.Operation(T(e, "RoleEntourage") switch { "RSAL" => "representant des salaries", "DELP" => "délégué du personnel", _ => "autre entourage" }).Ult("Id entourage", T(e, "Id"))
+                .Ult("Civilite", await Reference("CIVILITE", "CIVILITE", T(e, "Civilite"))).Ult("abrégé civilité", await Reference("CIVILITE", "CIVILITE", T(e, "Civilite"), "ABREGE_EDIT"))
+                .Ult("Nom usage", T(e, "NomUsage")).Ult("Prenoms", T(e, "Prenoms")).Ult("Patronyme", T(e, "Patronyme")).Ult("Dénomination", T(e, "Denomination"))
+                .Ult("Lib Role Entourage", await Reference("ROLE_ENTOURAGE", "ROLEENTOUR", T(e, "RoleEntourage")))
+                .Ult("Adresse", await AdresseLigne(e["IdAdresse"])).Ult("AdresseCadre", await AdresseLignes(e["IdAdresse"], espaceApresVoie: true));
     }
 
     private async Task JugesAsync(FluxXml.Noeud etape, string operation, int idPc, string fonctions, bool finMission, bool dernier, string colonne = "IdProcedure")

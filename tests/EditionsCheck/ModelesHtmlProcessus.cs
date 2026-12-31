@@ -52,6 +52,16 @@ internal static partial class Programme
 
     // ------------------------------------------------------------------------------------------------------------- MODELES REPRIS
 
+    /// <summary>Les modeles que la V3 reprend et que le tirage au sort (lot 21 du plan-30d57fd7, 31/12/2026) laisse « partiel » dans editions.md, avec l'ecart qui reste. Leur edition de
+    /// reference reste jouee et doit rester egale ; un modele repris « partiel » qui n'est pas ici est un echec, comme un nom d'ici dont la ligne n'est plus « partiel ».</summary>
+    private static readonly Dictionary<string, string> ReprisPartiels = new(StringComparer.Ordinal)
+    {
+        ["3801_CONVOC_CX_LRAR"] = "1 édition sur 4 égale : la civilité du demandeur",
+        ["LOT2_JC_TRESPC"] = "1 édition sur 4 égale : la décision judiciaire",
+        ["LOT2_OP_TRESPC"] = "17 éditions sur 44 égales : le numéro de procédure affiché en trop",
+        ["SURV_REGUL_123100"] = "1 édition sur 4 égale : le libellé du chef d'injonction",
+    };
+
     private static async Task ModelesHtmlProcessusAsync(SqlConnection v3, SqlConnection v2, string sortie)
     {
         Console.WriteLine();
@@ -62,9 +72,12 @@ internal static partial class Programme
         var repris = FluxModelesHtml.ModelesRepris.Where(r => ProcessusJudiciaires.Contains(r.Processus) && !references.Contains(r.Modele)).ToList();
         var couverts = lignes.Where(l => l.Statut == "couvert" && !references.Contains(l.Modele)).ToList();
         Exiger(repris.Count > 0, $"la V3 reprend des modèles de {string.Join(", ", ProcessusJudiciaires)} ({repris.Count})");
-        Exiger(couverts.Select(c => c.Modele).OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(repris.Select(r => r.Modele).OrderBy(x => x, StringComparer.Ordinal)),
-            $"les lignes « couvert » de editions.md sont les modèles que la V3 reprend ({couverts.Count} lignes, {repris.Count} modèles"
-            + $"{(couverts.Count == repris.Count ? "" : $" ; en trop dans editions.md : {string.Join(", ", couverts.Select(c => c.Modele).Except(repris.Select(r => r.Modele)))} ; manquent : {string.Join(", ", repris.Select(r => r.Modele).Except(couverts.Select(c => c.Modele)))}")})");
+        foreach (var (modele, ecart) in ReprisPartiels)
+            Exiger(lignes.Any(l => l.Modele == modele) && lignes.Where(l => l.Modele == modele).All(l => l.Statut == "partiel"), $"{modele} : repris, « partiel » dans editions.md ({ecart})");
+        var attendus = couverts.Select(c => c.Modele).Concat(lignes.Where(l => l.Statut == "partiel" && ReprisPartiels.ContainsKey(l.Modele)).Select(l => l.Modele)).ToList();
+        Exiger(attendus.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(repris.Select(r => r.Modele).OrderBy(x => x, StringComparer.Ordinal)),
+            $"les lignes « couvert » de editions.md et les {ReprisPartiels.Count} partiels nommés sont les modèles que la V3 reprend ({attendus.Count} lignes, {repris.Count} modèles"
+            + $"{(attendus.Count == repris.Count ? "" : $" ; en trop dans editions.md : {string.Join(", ", attendus.Except(repris.Select(r => r.Modele)))} ; manquent : {string.Join(", ", repris.Select(r => r.Modele).Except(attendus))}")})");
         // « --rares » : ceux-la seuls, en quelques minutes ; les autres prennent plus d'une heure de Word.
         var seulementRares = Argument("--rares") is not null;
         using var word = new LecteurWord();
@@ -108,7 +121,7 @@ internal static partial class Programme
         return 0;
     }
 
-    private sealed record ResultatProcessus(bool XmlEgal, bool DocumentEgal, int Champs, int Mots, string Ecart);
+    private sealed record ResultatProcessus(bool XmlEgal, bool DocumentEgal, int Champs, int Mots, string Ecart, int Remplis = 0);
 
     /// <summary>Un modele sur sa demande d'edition de reference : le XML de la V3 (base V3) contre celui de RIG v2, champ par champ, puis le document
     /// fabrique depuis ce XML contre celui de RIG v2, mot a mot.</summary>
@@ -117,14 +130,18 @@ internal static partial class Programme
 
     private static async Task<ResultatProcessus> UnModeleAsync(SqlConnection v3, SqlConnection v2, LecteurWord word, LigneProcessus l, string sortie)
     {
-        var e = await MoteurModelesHtml.EditionAsync(v3, l.Edition, CancellationToken.None);
+        // Un etat pose par une commande : son XML est vide, son texte vient des parametres de la demande.
+        var etat = EtatsCommande.Modeles.Contains(l.Modele);
+        var type = etat ? EtatsCommande.TypeGeneration : MoteurModelesHtml.TypeGeneration;
+        var e = await MoteurModelesHtml.EditionAsync(v3, l.Edition, CancellationToken.None, type: type);
         if (e is null) return new(false, false, 0, 0, "demande d'édition absente de la base V3 (copie de dev : .\\donnees-dev.ps1 -Completer)");
-        var e2 = await MoteurModelesHtml.EditionAsync(v2, l.Edition, CancellationToken.None, "dbo");
+        var e2 = await MoteurModelesHtml.EditionAsync(v2, l.Edition, CancellationToken.None, "dbo", type);
         var fluxV2 = await FluxV2Async(v2, l.Edition);
         var docV2 = e2?.NumeroDocument is { } num ? await DocumentV2Async(v2, num) : null;
         if (fluxV2 is null || docV2 is null) return new(false, false, 0, 0, "XML ou document de RIG v2 illisible dans RIG_DEV");
         var m = await MoteurModelesHtml.ModeleAsync(v3, l.Modele, CancellationToken.None, MoteurModelesHtml.Origine);
-        if (m is null) return new(false, false, 0, 0, "modèle absent de la base V3");
+        if (m is not null && etat) m = EtatsCommande.Remplir(m, e.Parametres);
+        if (m is null) return new(false, false, 0, 0, etat ? "état à requête ou à nœuds, que la V3 ne fait pas" : "modèle absent de la base V3");
 
         // 1. Le XML, a la minute ou RIG v2 a range le sien.
         // LOT2_OJRCS nomme le tribunal : son edition de reference date d'avant le nouveau type du greffe d'essai (GreffeDuJourAsync), et celles d'apres n'ont aucune donnee. Le type
@@ -135,7 +152,7 @@ internal static partial class Programme
         try
         {
             if (typeDAlors) await GreffeDuJourAsync(v3, dateFlux);
-            fluxV3 = await FluxModelesHtml.FluxProcessusAsync(v3, e, CancellationToken.None, dateFlux);
+            fluxV3 = etat ? EtatsCommande.Flux(e) : await FluxModelesHtml.FluxProcessusAsync(v3, e, CancellationToken.None, dateFlux);
         }
         finally { if (typeDAlors) await ExecuterV3Async(v3, "IF @@TRANCOUNT > 0 ROLLBACK"); }
         if (fluxV3 is null) return new(false, false, 0, 0, $"pas d'extracteur V3 pour le processus {e.Processus}");
@@ -168,6 +185,10 @@ internal static partial class Programme
         {
             ecarts.Add($"document : manquent à la V3 {string.Join(", ", manquent.Take(6))} ; en trop {string.Join(", ", deTrop.Take(6))}"
                        + (imagesV2 == word.Images ? "" : $" ; images {imagesV2} V2, {word.Images} V3"));
+        }
+        // « --garder » : les documents egaux aussi, pour lire leur page a cote de celle de RIG v2.
+        if (!documentEgal || Argument("--garder") is not null)
+        {
             var dossier = Path.Combine(sortie, "serie-processus");
             Directory.CreateDirectory(dossier);
             await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3{extension}"), octetsV3);
@@ -176,12 +197,12 @@ internal static partial class Programme
             await File.WriteAllLinesAsync(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3.txt"), texteV3);
             fluxV3.Save(Path.Combine(dossier, $"{NomSur(l.Modele)}-{l.Edition}-v3.xml"));
         }
-        else if (docx is not null && EcartsDeMiseEnPage(word, docV2, docx, Path.Combine(sortie, "word"), $"{NomSur(l.Modele)}-{l.Edition}") is { Count: > 0 } page)
+        if (documentEgal && docx is not null && EcartsDeMiseEnPage(word, docV2, docx, Path.Combine(sortie, "word"), $"{NomSur(l.Modele)}-{l.Edition}") is { Count: > 0 } page)
         {
             documentEgal = false;
             ecarts.AddRange(page);
         }
-        return new(xmlEgal, documentEgal, champsV2.Count, total, ecarts.Count == 0 ? $"{champsV2.Count} champs, {total} mots{(docx is null ? "" : ", version Word")}" : string.Join(" ; ", ecarts.Take(5)));
+        return new(xmlEgal, documentEgal, champsV2.Count, total, ecarts.Count == 0 ? $"{champsV2.Count} champs, {total} mots{(docx is null ? "" : ", version Word")}" : string.Join(" ; ", ecarts.Take(5)), etat ? e.Parametres.Count : Remplis(champsV2));
     }
 
     private static string[] CivilitesDeLaListe(string[] lignes) => [.. lignes.Select(l => Regex.Replace(l, @"\b(Mr|Mme|Mlle|Me)\b", m => m.Value.ToUpperInvariant()))];

@@ -94,6 +94,7 @@ internal static partial class Programme
         if (Argument("--a-la-demande") is not null) { await ALaDemandeAsync(v3, v2, sortie); return Bilan(); }
         if (Environment.GetCommandLineArgs().Contains("--copie-conforme")) { CopieConforme(); return Bilan(); }
         if (Argument("--etats-endettement") is not null) { await EtatsEndettementAsync(v3, v2, sortie); return Bilan(); }
+        if (Argument("--minutes-tirees=")?.Split('=', 2)[1] is { } typesReda) { await TirageRedaAsync(v3, v2, typesReda, sortie); return Bilan(); }
         if (Argument("--lettres-envoi") is not null) { await LettresEnvoiAsync(v3, v2, sortie); return Bilan(); }
         if (SeulementProduction) { await ProductionAsync(dev, v2, sortie); return Bilan(); }
         await Section("courrier LRAR", () => CourrierLrarAsync(v3, v2));

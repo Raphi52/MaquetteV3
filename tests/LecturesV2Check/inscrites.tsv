@@ -552,3 +552,8 @@ Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	PREVENTION	1	plan-30d57fd7 lo
 Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	VIDIGED_INDEX	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
 Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	VIDIGED_PARAMETRAGE	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
 Serveur/Socle/EcransGeneres/ArticlesInscriptionV2.cs	ARTICLE	1	fe44b336	plan-502d009e lot 9 : la partie assemblée pour la démonstration
+Serveur/Socle/Editions/FluxEditionsRcs.cs	DEMAT_DAS	1	plan-30d57fd7 lot 21	éditions tirées au sort
+Serveur/Socle/Editions/FluxEtapesActes.cs	TPG_ORDONNANCE	1	plan-30d57fd7 lot 21	éditions tirées au sort
+Serveur/Socle/Editions/FluxEtapesExpertise.cs	VIDIGED_INDEX	1	plan-30d57fd7 lot 21	éditions tirées au sort
+Serveur/Socle/Editions/FluxEditionsRcs.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 21	éditions tirées au sort
+Serveur/Socle/Editions/FluxActesJudiciaires.cs	ENCAISSEMENT	1	plan-30d57fd7 lot 21	éditions tirées au sort

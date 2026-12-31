@@ -55,11 +55,9 @@ internal static partial class Programme
             // Champ par champ : chaque ULT que le modele lit, dans chaque occurrence de son etape et de son operation.
             var champsV2 = Champs(m, fluxV2);
             var champsV3 = Champs(m, fluxV3);
-            Exiger(champsV2.Count > 0 && champsV2.Count == champsV3.Count,
-                $"{modele} : les mêmes champs lus par le modèle ({champsV2.Count} dans le XML de RIG v2, {champsV3.Count} dans celui de la V3)"
-                + (champsV2.Count == champsV3.Count ? "" : $" -- V2 : {string.Join(" ; ", champsV2.Select(c => c.Champ))} -- V3 : {string.Join(" ; ", champsV3.Select(c => c.Champ))}"));
-            foreach (var ((champ, attendu), (_, lu)) in champsV2.Zip(champsV3))
-                Exiger(attendu == lu, $"{modele} : {champ} = « {attendu} » (V3 : « {lu} »)");
+            var ecarts = EcartsDeChamps(champsV2, champsV3);
+            Exiger(champsV2.Count > 0 && ecarts.Count == 0,
+                $"{modele} : les champs lus par le modèle sont ceux de RIG v2 ({champsV2.Count} dans son XML){(ecarts.Count == 0 ? "" : $" -- {ecarts.Count} écart(s) : {string.Join(" ; ", ecarts)}")}");
 
             // Mot a mot : le document de la V3 (depuis SA base) et celui de RIG v2, lus par le meme Word.
             var c = await MoteurModelesHtml.ContexteAsync(v3, e, await DateDocumentV2Async(v2, e.NumeroDocument!), CancellationToken.None);
@@ -88,21 +86,37 @@ internal static partial class Programme
                 await using var r = await cmd.ExecuteReaderAsync();
                 while (await r.ReadAsync()) nonProduites.Add((r.GetInt32(0), r.GetString(1).Trim()));
             }
-            var fabricables = await MaquettesV3.FabricablesAsync(v3, [.. nonProduites.Select(x => x.Id)], CancellationToken.None);
-            // La premiere dont la base V3 porte les entites (la copie de dev n'a pas tous les dossiers : 200 lignes par table).
-            (int Id, string Demande) vue = default;
-            RigV3.Contrats.EcransGeneres.DocumentEdition? docVue = null;
-            foreach (var x in nonProduites.Where(x => fabricables.Contains(x.Id)))
-                if (await MaquettesV3.DocumentEditionAsync(v3, x.Id, DateTime.Now, CancellationToken.None) is { } d) { (vue, docVue) = (x, d); break; }
-            var imprimeDemande = MoteurModelesHtml.References(m).Any(rf => rf.Ult is "NumDemande" or "Numero Demande");
-            var texteVue = docVue?.Contenu is { } octetsVue ? word.Lire(octetsVue, Path.GetExtension(docVue.Nom)) : null;
-            if (docVue?.Contenu is { } o) await File.WriteAllBytesAsync(Path.Combine(sortie, $"{modele}-{vue.Id}-visualiser-v3{Path.GetExtension(docVue.Nom)}"), o);
-            if (nonProduites.Count == 0) { Console.WriteLine($"       ({modele} : aucune édition non produite dans la base V3, « Visualiser » non rejoué)"); continue; }
-            Exiger(docVue is { Type: null, Nom: var nom } && nom.EndsWith(ModelesWord.Repris.Contains(modele) && m.Souple ? ".docx" : ".doc", StringComparison.Ordinal) && texteVue is { Length: > 0 }
-                   && (!imprimeDemande || texteVue.Any(t => t.Contains(vue.Demande, StringComparison.Ordinal))),
-                $"{modele} : « Visualiser » de l'édition non produite {vue.Id} de la base V3 rend le document de la V3 ({docVue?.Nom ?? "rien"}, "
-                + $"{texteVue?.Length ?? 0} paragraphes lus par Word{(imprimeDemande ? $", la demande {vue.Demande} y est imprimée" : "")})");
+            if (await VisualisableAsync(v3, nonProduites) is { } vue) { await VisualiserAsync(vue); continue; }
+            // Les essais du 03/12/2026 ont perdu leur demande dans la copie de dev, partagee : l'edition de reference, remise « non produite » dans une transaction annulee.
+            await AnnuleAsync(v3, async () =>
+            {
+                await SqlAsync(v3, $"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {id}");
+                var demande = await ScalaireAsync(v3, $"SELECT ISNULL(d.NumeroDemande, '') FROM v2.DEMANDE_EDITION AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND WHERE de.DMNED_ID_DMNED = {id}") as string;
+                if (demande is null && nonProduites.Count == 0) Console.WriteLine($"       ({modele} : aucune édition non produite dans la base V3, « Visualiser » non rejoué)");
+                else await VisualiserAsync(demande is null ? null : await VisualisableAsync(v3, [(id, demande.Trim())]));
+            });
+
+            async Task VisualiserAsync((int Id, string Demande, RigV3.Contrats.EcransGeneres.DocumentEdition Document)? rendu)
+            {
+                var imprimeDemande = MoteurModelesHtml.References(m).Any(rf => rf.Ult is "NumDemande" or "Numero Demande");
+                var extension = Path.GetExtension(rendu?.Document.Nom);
+                var texte = rendu?.Document.Contenu is { } octets ? word.Lire(octets, extension!) : null;
+                if (rendu?.Document.Contenu is { } o) await File.WriteAllBytesAsync(Path.Combine(sortie, $"{modele}-{rendu.Value.Id}-visualiser-v3{extension}"), o);
+                Exiger(rendu is { Document.Type: null } && extension == (ModelesWord.Repris.Contains(modele) && m.Souple ? ".docx" : ".doc") && texte is { Length: > 0 }
+                       && (!imprimeDemande || rendu.Value.Demande.Length > 0 && texte.Any(t => t.Contains(rendu.Value.Demande, StringComparison.Ordinal))),
+                    $"{modele} : « Visualiser » de l'édition non produite {rendu?.Id} de la base V3 rend le document de la V3 ({rendu?.Document.Nom ?? "rien"}, "
+                    + $"{texte?.Length ?? 0} paragraphes lus par Word{(imprimeDemande ? $", la demande {rendu?.Demande} y est imprimée" : "")})");
+            }
         }
+    }
+
+    /// <summary>La premiere de ces editions non produites dont la base V3 porte les entites (la copie de dev n'a pas tous les dossiers : 200 lignes par table), et son document.</summary>
+    private static async Task<(int Id, string Demande, RigV3.Contrats.EcransGeneres.DocumentEdition Document)?> VisualisableAsync(SqlConnection v3, List<(int Id, string Demande)> nonProduites)
+    {
+        var fabricables = await MaquettesV3.FabricablesAsync(v3, [.. nonProduites.Select(x => x.Id)], CancellationToken.None);
+        foreach (var (id, demande) in nonProduites.Where(x => fabricables.Contains(x.Id)))
+            if (await MaquettesV3.DocumentEditionAsync(v3, id, DateTime.Now, CancellationToken.None) is { } d) return (id, demande, d);
+        return null;
     }
 
     /// <summary>Les champs qu'un modele lit dans un XML : « etape #j › operation #i › [ult] » et la VALEUR brute, dans l'ordre du modele puis du XML.</summary>

@@ -212,33 +212,34 @@ internal static partial class Programme
     };
 
     /// <summary>La minute d'une decision : V3 et RIG v2 lues par Word, comparees.</summary>
-    private static async Task<PaquetMinuteReda?> MinuteAsync(SqlConnection v3, SqlConnection v2, int dj, string sortie)
+    private static async Task<PaquetMinuteReda?> MinuteAsync(SqlConnection v3, SqlConnection v2, int dj, string sortie, string type = MinutesAudience.TypeDocument)
     {
-        var prefixe = $"minute de la décision {dj}";
+        var prefixe = $"{MinutesAudience.Gabarits[type].ToLowerInvariant()} de la décision {dj}";
         string? numero = null;
         DateTime archivee = default;
         int edition = 0;
         await using (var cmd = new SqlCommand("""
             SELECT TOP (1) de.DMNED_ID_DMNED, de.DMNED_NUM_DOCUMENT_EDITION, g.GDRG_DATE_ARCHIVAGE FROM dbo.DEMANDE_EDITION AS de
             JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = de.DMNED_NUM_DOCUMENT_EDITION
-            WHERE de.DMNED_TYPE_DOCUMENT = 'JGTM' AND de.DMNED_VALEUR_ID_SOURCE = @dj ORDER BY de.DMNED_ID_DMNED DESC
+            WHERE de.DMNED_TYPE_DOCUMENT = @type AND de.DMNED_VALEUR_ID_SOURCE = @dj AND (@type = 'JGTM' OR g.GDRG_NOM_FICHIER LIKE '%.doc' AND DATALENGTH(g.GDRG_FICHIER) > 0) ORDER BY de.DMNED_ID_DMNED DESC
             """, v2))
         {
+            cmd.Parameters.AddWithValue("@type", type);
             cmd.Parameters.AddWithValue("@dj", dj.ToString(CultureInfo.InvariantCulture));
             await using var r = await cmd.ExecuteReaderAsync();
             if (await r.ReadAsync()) { edition = r.GetInt32(0); numero = r.GetString(1); archivee = r.GetDateTime(2); }
         }
-        if (numero is null || await DocumentV2Async(v2, numero) is not { } docV2) { Exiger(false, $"{prefixe} : RIG_DEV porte sa minute JGTM dans GED_RIG"); return null; }
+        if (numero is null || await DocumentV2Async(v2, numero) is not { } docV2) { Exiger(false, $"{prefixe} : RIG_DEV porte son document {type} dans GED_RIG"); return null; }
         prefixe += $" (édition {edition} de RIG v2, rangée le {archivee:dd/MM/yyyy})";
 
-        var preparation = await MinutesAudience.PreparerAsync(v3, dj, CancellationToken.None, reglagesAu: archivee);
+        var preparation = await MinutesAudience.PreparerAsync(v3, dj, CancellationToken.None, reglagesAu: archivee, gabarit: MinutesAudience.Gabarits[type]);
         Exiger(preparation.Paquet is not null, $"{prefixe} : la V3 la prépare depuis sa base ({preparation.Motif ?? "jugement, gabarits, sections, en-tête"})");
         if (preparation.Paquet is not { } paquet) return null;
         byte[] minute;
         try { minute = await AssemblageMinuteReda.AssemblerAsync(paquet); }
         catch (RefusMinuteReda e) { Exiger(false, $"{prefixe} : le Word du poste l'assemble ({e.Message})"); return null; }
-        var fichierV3 = Path.Combine(sortie, $"minute-{dj}-v3.doc");
-        var fichierV2 = Path.Combine(sortie, $"minute-{dj}-v2.doc");
+        var fichierV3 = Path.Combine(sortie, $"{(type == MinutesAudience.TypeDocument ? "minute" : type)}-{dj}-v3.doc");
+        var fichierV2 = Path.Combine(sortie, $"{(type == MinutesAudience.TypeDocument ? "minute" : type)}-{dj}-v2.doc");
         await File.WriteAllBytesAsync(fichierV3, minute);
         await File.WriteAllBytesAsync(fichierV2, docV2);
 
@@ -269,8 +270,8 @@ internal static partial class Programme
             var b = m3.Variables.GetValueOrDefault(champ.ToUpperInvariant());
             Exiger(a == b, $"{prefixe} : champ {champ} = « {a ?? "(non posé)"} » dans les deux (V3 : « {b ?? "(non posé)"} »)");
         }
-        // Les DataMatrix « JUDO<decision> » et « END/<decision> » : la grille de la V3 retrouvee, module par module, dans les images des deux minutes.
-        foreach (var texte in new[] { $"JUDO{dj}", $"END/{dj}" })
+        // Les DataMatrix « JUDO<decision> » et « END/<decision> » : la grille de la V3 retrouvee, module par module, dans les images des deux minutes ; les autres types n'en portent pas.
+        foreach (var texte in type != MinutesAudience.TypeDocument ? [] : new[] { $"JUDO{dj}", $"END/{dj}" })
         {
             var grille = DataMatrix.Grille(texte);
             Exiger(lu2.Images.Any(i => MemeGrille(i, grille)) && lu3.Images.Any(i => MemeGrille(i, grille)),

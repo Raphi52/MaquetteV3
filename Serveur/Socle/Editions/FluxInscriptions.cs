@@ -343,14 +343,15 @@ internal sealed partial class FluxInscriptions
         etape.Operation("dossier RCS");
         (await ReferencesClientAsync(etape, demande)).Ult("adresse destinataire", (_e.Designation + "|" + _e.BlocAdresse).Replace("\r\n", "|", StringComparison.Ordinal));
         await InterlocuteurAsync(etape, demande, principale);
-        // DemandeEditionPourServices.GetLibelleModeEnvoi : un seul mode, la lettre simple n'est pas dite.
-        var mode = (await UneAsync("SELECT DMNED_MODE_ENVOI FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @p", _e.Id))?.N("DMNED_MODE_ENVOI") switch
-        {
-            16 => "Lettre suivie", 32 => "Lettre suivie avec signature", 64 => "Lettre recommandée avec AR", 128 => "Envoi au coffre", 256 => "Envoi au tribunal digital",
-            512 => "Envoi par courriel", 1024 => "Envoi en LR", _ => "",
-        };
-        etape.Operation("Edition").Ult("ModeEnvoi", mode);
+        etape.Operation("Edition").Ult("ModeEnvoi", ModeEnvoi((await UneAsync("SELECT DMNED_MODE_ENVOI FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @p", _e.Id))?.N("DMNED_MODE_ENVOI")));
     }
+
+    /// <summary>DemandeEditionPourServices.GetLibelleModeEnvoi : un seul mode, la lettre simple n'est pas dite.</summary>
+    internal static string ModeEnvoi(int? mode) => mode switch
+    {
+        16 => "Lettre suivie", 32 => "Lettre suivie avec signature", 64 => "Lettre recommandée avec AR", 128 => "Envoi au coffre", 256 => "Envoi au tribunal digital",
+        512 => "Envoi par courriel", 1024 => "Envoi en LR", _ => "",
+    };
 
     private Task<Ligne?> FactureAsync(Ligne demande) => UneAsync("SELECT TOP (1) * FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p ORDER BY FACTU_NUMERO_FACTURE", demande.T("NumeroDemande"));
 

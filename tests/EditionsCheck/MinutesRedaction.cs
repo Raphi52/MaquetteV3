@@ -56,20 +56,33 @@ internal static partial class Programme
         ("soc.Reglage", "SELECT RTRIM(PARAM_CODE) AS Code, RTRIM(PARAM_VALEUR) AS Valeur, PARAM_DATE_CREATION AS DateCreation FROM dbo.PARAMETRAGE WHERE PARAM_CODE LIKE 'REDA[_]%'"),
     ];
 
-    /// <summary>Cinq minutes tirees au sort parmi toutes celles que RIG v2 a rangees en Word depuis 2025, refaites et comparees mot a mot.</summary>
-    private static async Task MinutesTireesAsync(SqlConnection v3, SqlConnection v2, string sortie)
+    /// <summary>« --minutes-tirees=JGTE,JGTC,JGTG [--par-modele=N] [--graine=…] » : les expeditions, copies et grosses, que l'impression legale fait du meme jugement avec l'en-tete et
+    /// la fin de leur type, tirees au sort et comparees comme les minutes (lot 21 du plan-30d57fd7, 31/12/2026).</summary>
+    private static async Task TirageRedaAsync(SqlConnection v3, SqlConnection v2, string types, string sortie)
+    {
+        foreach (var type in types.Split(',')) await MinutesTireesAsync(v3, v2, sortie, type, TirageParModele);
+    }
+
+    /// <summary>Des minutes (ou un autre type de l'impression legale) tirees au sort parmi toutes celles que RIG v2 a rangees en Word depuis 2025, refaites et comparees mot a mot.</summary>
+    private static async Task MinutesTireesAsync(SqlConnection v3, SqlConnection v2, string sortie, string type = MinutesAudience.TypeDocument, int nombre = TirageDocuments)
     {
         var decisions = new List<int>();
         await using (var cmd = new SqlCommand($"""
-            SELECT TOP ({TirageDocuments}) CAST(LTRIM(RTRIM(e.DMNED_VALEUR_ID_SOURCE)) AS int) FROM dbo.DEMANDE_EDITION AS e
+            SELECT TOP ({nombre}) CAST(LTRIM(RTRIM(e.DMNED_VALEUR_ID_SOURCE)) AS int) FROM dbo.DEMANDE_EDITION AS e
             JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION
-            WHERE e.DMNED_TYPE_DOCUMENT = 'JGTM' AND e.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD' AND e.DMNED_DATE_CREATION >= '20250101' AND g.GDRG_NOM_FICHIER LIKE '%.doc' AND DATALENGTH(g.GDRG_FICHIER) > 0
-            ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), e.DMNED_ID_DMNED))
+            WHERE e.DMNED_TYPE_DOCUMENT = @type AND e.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD' AND e.DMNED_DATE_CREATION >= '20250101' AND g.GDRG_NOM_FICHIER LIKE '%.doc' AND DATALENGTH(g.GDRG_FICHIER) > 0
+              AND (@type = 'JGTM' OR EXISTS (SELECT 1 FROM dbo.DOCUMENT_DOSSIER AS dd JOIN dbo.GED_RIG AS j ON j.GDRG_NUM_DOCUMENT = dd.DCMDS_NUM_DOCUMENT_1 AND DATALENGTH(j.GDRG_FICHIER) > 0
+                   WHERE dd.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND dd.DCMDS_VALEUR_ID_METIER = TRY_CONVERT(int, e.DMNED_VALEUR_ID_SOURCE)))
+            ORDER BY HASHBYTES('SHA2_256', @graine + CONVERT(varchar(12), e.DMNED_ID_DMNED))
             """, v2) { CommandTimeout = 300 })
-        await using (var r = await cmd.ExecuteReaderAsync())
-            while (await r.ReadAsync()) decisions.Add(r.GetInt32(0));
+        {
+            cmd.Parameters.AddWithValue("@type", type);
+            cmd.Parameters.Add("@graine", SqlDbType.VarChar, 40).Value = Argument("--graine=")?.Split('=', 2)[1] ?? "";
+            await using var r = await cmd.ExecuteReaderAsync();
+            while (await r.ReadAsync()) if (r.GetInt32(0) is var dj && !decisions.Contains(dj)) decisions.Add(dj);
+        }
         Console.WriteLine();
-        Console.WriteLine($"=== Minutes REDA tirées au sort, document entier : décisions {string.Join(", ", decisions)}");
+        Console.WriteLine($"=== {MinutesAudience.Gabarits[type]} REDA tirées au sort, document entier : décisions {string.Join(", ", decisions)}");
         await using (var cmd = new SqlCommand("""
             SELECT COUNT(*), SUM(CASE WHEN DATALENGTH(g.GDRG_FICHIER) > 0 THEN 1 ELSE 0 END), SUM(CASE WHEN DATALENGTH(j.GDRG_FICHIER) > 0 THEN 1 ELSE 0 END),
                    SUM(CASE WHEN DATALENGTH(g.GDRG_FICHIER) > 0 AND DATALENGTH(j.GDRG_FICHIER) > 0 THEN 1 ELSE 0 END)
@@ -78,10 +91,13 @@ internal static partial class Programme
             OUTER APPLY (SELECT TOP (1) DCMDS_NUM_DOCUMENT_1 FROM dbo.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD'
                          AND DCMDS_VALEUR_ID_METIER = TRY_CONVERT(int, e.DMNED_VALEUR_ID_SOURCE) ORDER BY DCMDS_ID_DCMDS DESC) AS dd
             LEFT JOIN dbo.GED_RIG AS j ON j.GDRG_NUM_DOCUMENT = dd.DCMDS_NUM_DOCUMENT_1
-            WHERE e.DMNED_TYPE_DOCUMENT = 'JGTM' AND e.DMNED_DATE_CREATION >= '20250101'
+            WHERE e.DMNED_TYPE_DOCUMENT = @type AND e.DMNED_DATE_CREATION >= '20250101'
             """, v2) { CommandTimeout = 300 })
-        await using (var r = await cmd.ExecuteReaderAsync())
-            if (await r.ReadAsync()) Console.WriteLine($"INFO  : RIG_DEV, {r[0]} minutes depuis 2025 : {r[1]} ont encore leur document en GED, {r[2]} leur jugement rédigé, {r[3]} les deux");
+        {
+            cmd.Parameters.AddWithValue("@type", type);
+            await using var r = await cmd.ExecuteReaderAsync();
+            if (await r.ReadAsync()) Console.WriteLine($"INFO  : RIG_DEV, {r[0]} documents {type} depuis 2025 : {r[1]} ont encore leur document en GED, {r[2]} leur jugement rédigé, {r[3]} les deux");
+        }
         await using var jetable = await BaseJetable.CreerAsync("MinutesTirees");
         await using var cn = new SqlConnection(jetable.Connexion);
         await cn.OpenAsync();
@@ -93,10 +109,10 @@ internal static partial class Programme
         foreach (var dj in decisions)
         {
             var avant = Echecs.Count;
-            await MinuteAsync(cn, v2, dj, sortie);
+            await MinuteAsync(cn, v2, dj, sortie, type);
             if (Echecs.Count == avant) identiques++;
         }
-        Console.WriteLine($"INFO  : minutes tirées au sort : {identiques}/{decisions.Count} documents identiques à ceux de RIG v2");
+        Console.WriteLine($"INFO  : {type} tirées au sort : {identiques}/{decisions.Count} documents identiques à ceux de RIG v2");
     }
 
     private static async Task MinutesRedactionAsync(SqlConnection v3, SqlConnection v2, string sortie)

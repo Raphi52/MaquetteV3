@@ -41,7 +41,7 @@ internal static partial class Programme
     /// <summary>L'état du greffe au jour où RIG v2 a fait ces éditions, posé avant chacune dans sa transaction annulée. RIG_DEV sert à d'autres et bouge : au
     /// 26/12/2026, la date de travail des inscriptions (WINS) y est au 21/10/2026 au lieu du 20, et la ville du greffe de dev 9995, alors « . » d'un tribunal des activités économiques, est
     /// « Ville Amitel Dev », tribunal de commerce. Le banc suit les documents, pas la copie du jour.</summary>
-    private static readonly string EtatDuGreffe = DatesWins("20261020", "20261020") + "; UPDATE ref.Greffe SET Ville = N'.', TypeGreffe = 'TAE' WHERE Code = '9995'";
+    private static readonly string EtatDuGreffe = DatesWins("20261020", "20261020") + "; " + SansFormalitesV3 + "; UPDATE ref.Greffe SET Ville = N'.', TypeGreffe = 'TAE' WHERE Code = '9995'";
 
     /// <summary>L'état de la base au jour où RIG v2 a fait le document, quand la copie du 01/12/2026 ne l'a plus : (avant le XML, avant le document). Joué dans une
     /// transaction annulée, après <see cref="EtatDuGreffe"/> : la base de dev ne change pas.</summary>
@@ -51,15 +51,16 @@ internal static partial class Programme
         [4434882] = (DatesWins("20260324", "20260323"), "UPDATE ref.InformationGreffe SET CodeGreffe = '3801'"),
         // Le lot de ce bordereau n'était pas encore facturé (il l'est sous 26-019110).
         [4430006] = ("UPDATE v2.EDI_IM_LOT SET IMLOT_NUMERO_FACTURE = NULL WHERE IMLOT_ID_IMLOT = (SELECT IMINS_ID_IMLOT FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = 90667)", ""),
-        [4438074] = (DatesWins("20260324", "20260323"), ""),
-        // Une mention née en V3 (essai d'un autre banc) sur la même inscription : RIG_DEV n'a que la 13039 (sa formalité 235201 dans la V3).
-        [4450578] = (MentionsV3, ""),
-        [4450580] = (MentionsV3, ""),
+        // L'inscription 2017J000012, périmée le 19/10/2020 dans RIG_DEV, a été renouvelée en V3 le 30/12/2026.
+        [4438074] = (DatesWins("20260324", "20260323") + "; UPDATE rcs.Surete SET DatePeremption = '20201019' WHERE Id = 201257", ""),
         // Le motif de la réclamation, encore attendu ce jour-là, a été satisfait depuis.
         [4450577] = ("UPDATE rcs.ReclamationMotif SET EstLeve = 0 WHERE Id = 397841", ""),
     };
 
-    private const string MentionsV3 = "UPDATE rcs.FormaliteSurete SET IdSurete = 170100 WHERE IdSurete = 245789 AND Nature = N'Mention' AND Id <> 235201";
+    /// <summary>La copie de dev sert à tous : les formalités et les actes saisis en V3 (sans identifiant v2) sur une inscription reprise de RIG v2 ne sont pas dans ses documents. Rangés sur la plus ancienne
+    /// inscription, de 1994, qu'aucune édition du banc ne lit.</summary>
+    private const string SansFormalitesV3 = "UPDATE f SET IdSurete = (SELECT MIN(Id) FROM rcs.Surete) FROM rcs.FormaliteSurete AS f JOIN rcs.Surete AS s ON s.Id = f.IdSurete WHERE f.IdV2 IS NULL AND s.IdV2 IS NOT NULL; "
+        + "UPDATE a SET IdSurete = (SELECT MIN(Id) FROM rcs.Surete) FROM rcs.ActeSurete AS a JOIN rcs.Surete AS s ON s.Id = a.IdSurete WHERE a.IdV2 IS NULL AND s.IdV2 IS NOT NULL";
 
     private static string DatesWins(string travail, string fraicheur)
         => $"UPDATE ref.DateTravail SET DateTravail = '{travail}', DateFraicheur = '{fraicheur}', EstAutomatique = 0, EstAutomatiqueFraicheur = 0 WHERE Code = 'WINS'";

@@ -143,6 +143,28 @@ internal sealed partial class ExtractionJudiciaire
         Flux.Etape("Signification LJ").Operation("Signification LJ").Ult("DateSignificationLJ", signifie);
     }
 
+    /// <summary>Etape « Infos GED PC et instance » (EDIT_INS) : les pieces numerisees de la PC (2PK) puis de l'instance (2JW), par date de reception (DICO_CHEMIN) ; la liste de
+    /// chaque entite sort DEUX fois dans RIG v2 (editions 4436422 et 4428676 de RIG_DEV), le document imprime donc les memes lignes que lui.</summary>
+    public async Task PiecesNumeriseesAsync(int? idPc, int? idInstance)
+    {
+        var etape = Flux.Etape("Infos GED PC et instance");
+        foreach (var (type, id, operation) in new[] { ("PROCEDURE_COLLECTIVE", idPc, "Infos GED PC"), ("INSTANCE", idInstance, "Infos GED instance") })
+        {
+            if (id is not int entite) continue;
+            var pieces = await Lignes("""
+                SELECT VGIDX_ID_VGIDX, VGIDX_DATE_RECEPTION, VGIDX_NATURE_DOC, VGIDX_TYPE_DEPOSANT, VGIDX_ID_DEPOSANT, VGIDX_NOM_DEPOSANT, VGIDX_ETAT FROM v2.VIDIGED_INDEX
+                WHERE VGIDX_TYPE_ENTITE = @t AND VGIDX_ID_ENTITE = @e AND VGIDX_DATE_RECEPTION <= @m ORDER BY VGIDX_DATE_RECEPTION, VGIDX_ID_VGIDX
+                """, ("@t", type), ("@e", entite), ("@m", Maintenant));
+            foreach (var p in pieces.Concat(pieces))
+                etape.Operation(operation).Ult("ID_VGIDX - Id de l'index VIDIGED", T(p, "VGIDX_ID_VGIDX"))
+                    .Ult("Date de réception", p["VGIDX_DATE_RECEPTION"] is DateTime le ? le.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture) : "")
+                    .Ult("Nature du document", T(p, "VGIDX_NATURE_DOC")).Ult("Lib Nature du document", await LibelleGedAsync("NATURE_DOC", T(p, "VGIDX_NATURE_DOC")))
+                    .Ult("Type déposant", T(p, "VGIDX_TYPE_DEPOSANT")).Ult("Id Deposant", T(p, "VGIDX_ID_DEPOSANT"))
+                    .Ult("Nom déposant", await NomDeposantAsync(T(p, "VGIDX_TYPE_DEPOSANT"), T(p, "VGIDX_ID_DEPOSANT"), T(p, "VGIDX_NOM_DEPOSANT")))
+                    .Ult("Etat du document", T(p, "VGIDX_ETAT")).Ult("Lib Etat du document", await LibelleGedAsync("ETAT", T(p, "VGIDX_ETAT")));
+        }
+    }
+
     /// <summary>Etape « éditer évènement attendu et motif » (EDIT_INS) : la demande (T), son numero de paiement en ligne et ce qui lui est reclame (TA, TA1 : les motifs non survenus).</summary>
     public async Task EvenementAttenduAsync()
     {

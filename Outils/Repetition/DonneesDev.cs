@@ -1071,6 +1071,7 @@ public static partial class PreparationDonneesDev
             $"SELECT p.PREVE_ID_DSRCS FROM dbo.PREVENTION AS p WHERE p.PREVE_ID_PREVE IN ({preventions}) AND p.PREVE_ID_DSRCS IS NOT NULL",
             Sequence("R"),
         ];
+        var recues = $"{Sequence("3E")} UNION SELECT TRY_CONVERT(int, s.V) FROM ({Sources("'IM_INSCR'")}) AS s(V)";
         var compositions = $"SELECT a.APPAF_ID_CMAUD FROM dbo.APPEL_AFFAIRE AS a WHERE a.APPAF_ID_INSTN IN ({instances}) AND a.APPAF_ID_CMAUD IS NOT NULL";
         var mesures = $"{Sequence("2F")} UNION SELECT e.EVNPR_ID_MSINS FROM dbo.EVENEMENT_PROCEDURE AS e WHERE e.EVNPR_ID_EVNPR IN ({evenements}) AND e.EVNPR_ID_MSINS IS NOT NULL";
         // Une table liee a la PC ou a la prevention : un cas par lien. Un seul filtre avec un OU a pris 139 s sur RIG_DEV (DIRIGEANT_PC ; plus de neuf minutes pour
@@ -1093,9 +1094,14 @@ public static partial class PreparationDonneesDev
             ("CHEF_DECISION", $"CHDCS_ID_CHFDM IN (SELECT c.CHFDM_ID_CHFDM FROM dbo.CHEF_DEMANDE AS c WHERE c.CHFDM_ID_INSTN IN ({instances}))", 3000),
             ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN ({instances})", 3000),
             ("INSTANCE_JUGE", $"JUGIN_ID_INSTN IN ({instances})", 1000),
+            // L'ordonnance d'une demande au Tresor et son montant ; les audiences des autres affaires de la procedure (« Date Audience » d'une fiche PC). Lot 21 du plan-30d57fd7.
+            ("TPG_ORDONNANCE", $"TPGOR_ID_DCJDC IN (SELECT j.DCJDC_ID_DCJDC FROM dbo.DECISION_JUDICIAIRE AS j WHERE j.DCJDC_NUMERO_SOURCE IN ({Sources("'DECI_JUDICIAIRE', 'DECISION_JUD'")}))", 200),
+            ("APPEL_AFFAIRE", $"APPAF_ID_INSTN IN (SELECT i.INSTN_ID_INSTN FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_PRCLL IN ({pcs}) AND i.INSTN_NUM_ROLE LIKE '%F%')", 5000),
             ("GERER_PC", $"GRRPC_ID_PREVE IN ({preventions})", 500),
             .. DePcOuPrevention("DIRIGEANT_PC", "DRGPC", 2000),
             .. DePcOuPrevention("ENTOURAGE_PC", "ERGPC", 2000),
+            // Les contrôleurs de la procédure (« Organes de la PC », lot 21 du plan-30d57fd7).
+            ("INTERVENANT_PC", $"INTRP_ID_PRCLL IN ({pcs})", 2000),
             .. DePcOuPrevention("ETABLISSEMENT_PC", "ETBPC", 2000),
             // Ce que lisent les processus qui partent d'un acte (FluxActesJudiciaires.cs, conv-3072) : aucun ne suit par les liens d'une instance ou d'une PC.
             ("PUBLICITE", $"PBLCT_ID_PBLCT IN ({Sequence("2U")}) OR PBLCT_NUMERO_SOURCE IN ({Sources("'PUBLICITE'")})", 100),
@@ -1136,6 +1142,14 @@ public static partial class PreparationDonneesDev
             ("EVENEMENT_ATTENDU", $"EVNAT_ID_DMND IN ({Sequence("T")} UNION {demandes})", 200),
             ("MOTIF_EVENEMENT", $"MTFEV_ID_EVNAT IN (SELECT a.EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU AS a WHERE a.EVNAT_ID_DMND IN ({Sequence("T")} UNION {demandes}))", 400),
             ("VOIE_RECOURS", $"VRCRS_ID_DCJDC IN (SELECT d.DCJDC_ID_DCJDC FROM dbo.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN IN ({instances}))", 500),
+            // Les pieces numerisees que liste une fiche d'affaire, l'inscription recue en masse d'un bordereau (source IM_INSCR), le depot dematerialise d'une lettre d'envoi (lot 21 du plan-30d57fd7).
+            ("VIDIGED_INDEX", $"VGIDX_TYPE_ENTITE = 'INSTANCE' AND VGIDX_ID_ENTITE IN ({instances})", 3000),
+            ("VIDIGED_INDEX", $"VGIDX_TYPE_ENTITE = 'PROCEDURE_COLLECTIVE' AND VGIDX_ID_ENTITE IN ({pcs})", 6000),
+            ("VIDIGED_PARAMETRAGE", "VGPRM_TYPE IN ('ETAT', 'NATURE_DOC', 'DEPOSANT')", 1000),
+            ("EDI_IM_INSCRIPTION", $"IMINS_ID_IMINS IN ({recues})", 200),
+            ("EDI_IM_ORIGINE", $"IMORI_ID_IMINS IN ({recues})", 200),
+            ("EDI_IM_DEBITEUR", $"IMDEB_ID_IMINS IN ({recues})", 200),
+            ("DEMAT_DAS", $"DMTDAS_ID_DMND IN ({demandes})", 200),
         ];
         return [.. tables.Select(t => new CasCopie($"{nom} : {t.Table}", t.Table, t.Filtre, t.Lignes * ampleur))];
     }

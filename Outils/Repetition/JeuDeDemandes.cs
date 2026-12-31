@@ -24,6 +24,31 @@ public static partial class JeuDeCopie
             .. (editions ?? []).Chunk(150).SelectMany(lot => PreparationDonneesDev.AffairesDesEditions($"editions tirees au sort {lot[0]}", string.Join(", ", lot), 4)),
         ], source, accord, fichier, dossierMigrations, sortie, ct, judiciaires || editions is { Count: > 0 });
 
+    /// <summary>Les demandes du registre que des editions tirees au sort exigent entieres (--registre) : la leur quand elle n'est pas judiciaire, celle qu'une attestation provisoire
+    /// nomme par sa reference, et une demande par inscription du debiteur d'un etat d'endettement commande (l'inscription entiere suit la demande).</summary>
+    internal static async Task<int[]> DemandesDuRegistreAsync(string source, IReadOnlyCollection<int> editions, CancellationToken ct)
+    {
+        await using var cn = new SqlConnection(source);
+        await cn.OpenAsync(ct);
+        await using var cmd = new SqlCommand("""
+            SELECT CONVERT(int, value) AS Id INTO #e FROM STRING_SPLIT(@editions, ',');
+            SELECT d.DMND_ID_DMND FROM dbo.DEMANDE_EDITION AS e JOIN #e ON #e.Id = e.DMNED_ID_DMNED JOIN dbo.DEMANDE AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+            WHERE (d.DMND_ID_ACTRC IS NOT NULL OR d.DMND_ID_DSRCS IS NOT NULL OR d.DMND_ID_INSCR IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM dbo.DOSSIER_DEMANDE AS s WHERE s.DSSDM_ID_DMND = d.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR IN ('2J', '2P', '2V', '2W', '2R'))
+            UNION
+            SELECT d.DMND_ID_DMND FROM dbo.DEMANDE_EDITION AS e JOIN #e ON #e.Id = e.DMNED_ID_DMNED JOIN dbo.DEMANDE AS d ON d.DMND_NUM_DEMANDE = e.DMNED_REFERENCE_DESTINATAIRE
+            WHERE e.DMNED_CODE_MAQUETTE = 'LOT2_ATTES_PROV'
+            UNION
+            SELECT MIN(d.DMND_ID_DMND) FROM dbo.DEMANDE_EDITION AS e JOIN #e ON #e.Id = e.DMNED_ID_DMNED JOIN dbo.COMMANDE_ETAT_ENDETTEMENT AS c ON c.CMDEND_ID_DMND = e.DMNED_ID_DMND
+            JOIN dbo.DEBITEUR_END AS b ON b.DBEND_ID_RPRTR = c.CMDEND_ID_ENTRP JOIN dbo.DEMANDE AS d ON d.DMND_ID_INSCR = b.DBEND_ID_INSCR GROUP BY b.DBEND_ID_INSCR
+            """, cn) { CommandTimeout = 1800 };
+        cmd.Parameters.Add("@editions", System.Data.SqlDbType.VarChar, -1).Value = string.Join(',', editions);
+        List<int> ids = [];
+        await using var lecteur = await cmd.ExecuteReaderAsync(ct);
+        while (await lecteur.ReadAsync(ct)) ids.Add(Convert.ToInt32(lecteur.GetValue(0), System.Globalization.CultureInfo.InvariantCulture));
+        return [.. ids];
+    }
+
     /// <summary>Le meme jeu, complete de <paramref name="cas"/> (les lots recus d'INS_M : RejouerInscriptionsMasse.cs) ; <paramref name="audiences"/> : les audiences se reimportent aussi.</summary>
     internal static async Task<DonneesDev> CasAsync(DonneesDev partage, CasCopie[] cas, string source, string? accord, string fichier, string dossierMigrations, TextWriter sortie, CancellationToken ct, bool audiences = false)
     {

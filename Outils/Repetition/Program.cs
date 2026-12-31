@@ -36,7 +36,7 @@ using RigV3.Repetition;
 //       --essai : de meme, puis tout annuler.
 //   RigV3.Repetition demandes-a-soi --demandes <id>[,<id>...] --fichier <donnees-dev.json a soi> [--affaires : et leur affaire entiere] [--source <chaine V2> --accord <BASE>] [--depuis <donnees-dev.json> : le jeu duplique, seulement lu, au lieu du jeu partage]
 //       --judiciaires : des demandes d'une affaire ou d'une audience (2J, 2P...), leurs editions, l'instance entiere, ses decisions et leurs documents (DonneesDevAffaires.cs).
-//   RigV3.Repetition demandes-a-soi --editions <id>[,<id>...] --fichier <donnees-dev.json a soi>   (des editions judiciaires et leur affaire : « EditionsCheck --tirage --liste » les donne)
+//   RigV3.Repetition demandes-a-soi --editions <id>[,<id>...] --fichier <donnees-dev.json a soi> [--registre : et leurs demandes du registre entieres]   (des editions judiciaires et leur affaire : « EditionsCheck --tirage --liste » les donne)
 //       un jeu de dev a soi (les bases du jeu partage dupliquees) ou ces demandes de RIG_DEV entrent avec tout leur dossier, facture, editions et
 //       annonce (JeuDeDemandes.cs) ; rappele, il y ajoute les suivantes. A supprimer ensuite (RigV3.Repetition supprimer).
 //   RigV3.Repetition surveillances --fichier <donnees-dev.json a soi>
@@ -230,8 +230,15 @@ switch (args.FirstOrDefault())
             Console.Error.WriteLine($"Refuse : --fichier nomme un jeu A SOI, et le jeu de depart ({Opt("depuis") ?? PreparationDonneesDev.FichierParDefaut}) doit exister (donnees-dev.ps1).");
             return 2;
         }
-        var aSoi = await JeuDeCopie.DemandesAsync(partage, Entiers("demandes"),
-            Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev",
+        var baseV2 = Opt("source") ?? "Server=SQL-DEV\\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;Application Name=RigV3.DonneesDev";
+        var nommees = Entiers("demandes");
+        if (o.ContainsKey("registre"))
+        {
+            nommees = [.. nommees.Union(await JeuDeCopie.DemandesDuRegistreAsync(baseV2, Entiers("editions"), CancellationToken.None))];
+            Console.WriteLine($"{nommees.Length} demandes du registre, entieres.");
+        }
+        var aSoi = await JeuDeCopie.DemandesAsync(partage, nommees,
+            baseV2,
             Opt("accord") ?? (Opt("source") is null ? "RIG_DEV" : null), fichierASoi, Opt("migrations") ?? Dossier("Base", "migrations"), Console.Out, CancellationToken.None, o.ContainsKey("affaires"), Entiers("editions"), o.ContainsKey("judiciaires"));
         int[] Entiers(string option) => [.. (Opt(option) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.Parse(x, CultureInfo.InvariantCulture))];
         Console.WriteLine($"Pret : base V3 {aSoi.BaseV3}, copie V2 {aSoi.Copie}, base commune {aSoi.Commune}.");
