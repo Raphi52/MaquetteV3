@@ -142,6 +142,7 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-generes/{greffe}/PROC_GESTBANQEXP/fiches/{id} | * | `nom` | 6 | les banques d'expertise et celles du greffe sont dans une seule table (fac.Banque) : une banque d'expertise a un numéro neuf, son ancien numéro est dans IdV2 ; ce sont les mêmes douze banques | lot 23 |
 | GET /ecrans-generes/{greffe}/PROC_GESTBANQEXP/fiches/{id} | * | `sections[].champs[].valeur` | 26 | les banques d'expertise et celles du greffe sont dans une seule table (fac.Banque) : une banque d'expertise a un numéro neuf, son ancien numéro est dans IdV2 ; ce sont les mêmes douze banques | lot 23 |
 | GET /ecrans-generes/{greffe}/PROC_GESTBANQEXP/fiches/{id} | * | `(statut)` | 6 | les banques d'expertise et celles du greffe sont dans une seule table (fac.Banque) : une banque d'expertise a un numéro neuf, son ancien numéro est dans IdV2 ; ce sont les mêmes douze banques | lot 23 |
+| GET /editions/{greffe}/releve-compte-pc/{client:int} | * | `pdf[][]` | 8 | le relevé imprime l'adresse telle qu'elle est écrite sur la fiche du client (facturation.md, décision 3), au lieu de l'adresse de base liée : même voie, casse ou abréviation différente (« 28 R de Belledonne » pour « 28 R DE BELLEDONNE ») | lot 23 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

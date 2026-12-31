@@ -121,14 +121,14 @@ internal static partial class Programme
         await using var jetable = await BaseJetable.CreerAsync("ImprimesTires");
         await using var v3 = new SqlConnection(jetable.Connexion);
         await v3.OpenAsync();
-        foreach (var schema in new[] { "v2", "soc", "pcol", "ref", "edi", "rcs", "rec" }) await new SqlCommand($"CREATE SCHEMA {schema}", v3).ExecuteNonQueryAsync();
+        foreach (var schema in new[] { "v2", "soc", "pcol", "ref", "edi", "rcs", "rec", "fac" }) await new SqlCommand($"CREATE SCHEMA {schema}", v3).ExecuteNonQueryAsync();
         foreach (var (table, requete) in SourcesImprime) await RecopierAsync(v2, string.Format(CultureInfo.InvariantCulture, requete, string.Join(", ", tires)), v3, table);
         var baseV3 = new SqlCommandBuilder().QuoteIdentifier(copieDev.Database);
         await new SqlCommand($"""
             DECLARE @sql nvarchar(max) = '';
             SELECT @sql += 'CREATE SYNONYM ' + QUOTENAME(s.name) + '.' + QUOTENAME(t.name) + ' FOR {baseV3}.' + QUOTENAME(s.name) + '.' + QUOTENAME(t.name) + ';'
             FROM {baseV3}.sys.objects t JOIN {baseV3}.sys.schemas s ON s.schema_id = t.schema_id
-            WHERE t.type IN ('U', 'V') AND s.name IN ('v2', 'soc', 'pcol', 'ref', 'edi', 'rcs', 'rec')
+            WHERE t.type IN ('U', 'V') AND s.name IN ('v2', 'soc', 'pcol', 'ref', 'edi', 'rcs', 'rec', 'fac')
               AND s.name + '.' + t.name NOT IN ({string.Join(", ", SourcesImprime.Select(x => $"'{x.Table}'"))}, 'rcs.Demande', 'rcs.DemandeLiee', 'rcs.DemandeObjet');
             EXEC sp_executesql @sql;
             """, v3).ExecuteNonQueryAsync();

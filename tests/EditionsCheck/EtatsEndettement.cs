@@ -50,7 +50,7 @@ internal static partial class Programme
 
     private static async Task PreparerEtatsEndettementAsync(SqlConnection v3, SqlConnection v2, SqlConnection cn)
     {
-        foreach (var schema in new[] { "v2", "soc", "rcs", "ref", "rec", "edi" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
+        foreach (var schema in new[] { "v2", "soc", "rcs", "ref", "fac", "edi" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
         const string itreu = "LGEDT_CODE_MODELE_DOC LIKE 'ITREU[_]%[_]___' AND LGEDT_DATE_EDT >= '20090101' AND LGEDT_DATE_EDT < '20110101'";
         const string itreuDuMois = "LGEDT_CODE_MODELE_DOC = 'ITREU_1_IMP' AND LGEDT_DATE_EDT >= '20100301' AND LGEDT_DATE_EDT < '20100401'";
         const string nouveaux = "DMNED_CODE_PROCESSUS = 'ETAT_ENDETTEMENT' AND DMNED_CODE_ENTITE_SOURCE = 'CMD_ETAT_END'";
