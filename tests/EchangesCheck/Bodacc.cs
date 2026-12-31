@@ -982,7 +982,6 @@ internal static class BancBodacc
             await Ajouter(2);
             var jour = heure.GetLocalNow().Date;
             await Sql(g, """
-                CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int, PREVE_ID_DSRCS int, PREVE_NUM_PRV varchar(12));
                 ALTER TABLE v2.BODACC ADD BDCCR_NUMERO_ANNONCE int, BDCCR_NUM_PARUTION varchar(8), BDCCR_DATE_PUBLICITE datetime,
                     BDCCR_NUM_FACTURE varchar(9), BDCCR_TEXTE_BODACC varchar(max);
                 INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC) VALUES (1, NULL, 'PCL-BANC');

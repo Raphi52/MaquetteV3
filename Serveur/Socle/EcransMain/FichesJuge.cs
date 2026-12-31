@@ -239,9 +239,9 @@ internal static class FichesJuge
     /// <summary>Ce qui tient un juge (Juge.HaveLiaisonEntite :496-511), dans l'ordre de RIG v2 : la table, sa condition, son nom.</summary>
     private static readonly (string Table, string Condition, string Quoi)[] Liens =
     [
-        ("pcol.Siege", "IdJuge = @id", "une composition d'audience"), ("v2.AUDIENCE_CABINET", "AUDNC_ID_JUG = @id", "une audience"), ("pcol.Audience", "IdJuge = @id", "une audience"),
+        ("pcol.Siege", "IdJuge = @id", "une composition d'audience"), ("pcol.Audience", "IdJuge = @id", "une audience"),
         ("pcol.Instance", "IdJuge = @id", "une instance"), ("pcol.Decision", "IdJuge = @id OR TypeDeposant = 'JUGE' AND IdDeposant = @id", "une décision"),
-        ("pcol.JugeDesigne", "IdMagistrat = @id", "une procédure collective ou une prévention"), ("v2.MESURE", "MSINS_ID_JUG = @id", "une mesure"), ("v2.INSTANCE_JUGE", "JUGIN_ID_JUG = @id", "une instance"),
+        ("pcol.JugeDesigne", "IdMagistrat = @id", "une procédure collective ou une prévention"), ("pcol.Mesure", "IdJuge = @id", "une mesure"), ("pcol.InstanceMagistrat", "IdJuge = @id", "une instance"),
         ("pcol.Evenement", "TypeDeposant = 'JUGE' AND IdDeposant = @id", "un événement de procédure"),
         ("v2.VIDIGED_INDEX", "VGIDX_TYPE_DEPOSANT = 'JUGE' AND VGIDX_ID_DEPOSANT = @id", "un document numérisé"), ("v2.DOCUMENT_DOSSIER", "DCMDS_ID_JUG = @id", "un document de dossier"),
         ("v2.DEMAT_CFEC_AJMJ_VIDIGED", "CFECAJV_TYPE_DEPOSANT = 'JUGE' AND CFECAJV_ID_DEPOSANT = @id", "un échange dématérialisé"),

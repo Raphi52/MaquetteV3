@@ -86,8 +86,8 @@ internal static partial class BancJudiciaire
         await Copier(b, $"SELECT * FROM dbo.PUBLICITE WHERE PBLCT_ID_PBLCT IN ({ids}) OR PBLCT_ID_PREC_JAL IN ({ids})", "v2.PUBLICITE");
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN (SELECT PBLCT_ID_EVNPR FROM dbo.PUBLICITE WHERE PBLCT_ID_PBLCT IN ({ids}) OR PBLCT_ID_PREC_JAL IN ({ids}))", "jeu.EvenementV2");
         await Copier(b, "SELECT PRCLL_ID_PRCLL, PRCLL_NUM_PC FROM dbo.PROCEDURE_COLLECTIVE", "jeu.ProcedureCollectiveV2");
-        await Copier(b, "SELECT PREVE_ID_PREVE, PREVE_NUM_PRV FROM dbo.PREVENTION", "v2.PREVENTION");
-        await Copier(b, "SELECT MSINS_ID_MSINS, MSINS_NUM_MESURE FROM dbo.MESURE", "v2.MESURE");
+        await Copier(b, "SELECT PREVE_ID_PREVE, PREVE_NUM_PRV FROM dbo.PREVENTION", "jeu.PreventionV2");
+        await Copier(b, "SELECT MSINS_ID_MSINS, MSINS_NUM_MESURE FROM dbo.MESURE", "jeu.MesureV2");
         await Copier(b, "SELECT TOP (1) * FROM dbo.VIDIGED_INDEX ORDER BY VGIDX_ID_VGIDX", "v2.VIDIGED_INDEX");
         if ((await Lire(b.Greffe, "SELECT OBJECT_ID('v2.GED_RIG') c"))[0]["c"] is null) await Copier(b, "SELECT TOP (0) * FROM dbo.GED_RIG", "v2.GED_RIG");
         await Lire(b.Greffe, "UPDATE v2.PUBLICITE SET PBLCT_ETAT_PUBLICITE = '3', PBLCT_NUM_PARUTION = NULL, PBLCT_DATE_REALISATION = NULL, PBLCT_NUM_FACTURE = NULL, PBLCT_DATE_FACTURE = NULL, PBLCT_MONTANT_FACTURE = NULL, PBLCT_DEVISE_FACTURE = NULL");

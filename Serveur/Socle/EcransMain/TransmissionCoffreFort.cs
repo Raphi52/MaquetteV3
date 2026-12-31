@@ -33,12 +33,12 @@ public static class TransmissionCoffreFort
     public const string ReglageDate = "COFFRE_FORT_DATE_ENVOI";
 
     private const string Evenements = """
-        SELECT 'EVENEMENT_PROCEDURE' AS TypeEntite, e.Id AS IdEntite, t.DestinatairesCoffre AS Liste, COALESCE(i.NumeroRole, p.NumeroProcedure, v.PREVE_NUM_PRV, s.MSINS_NUM_MESURE, '') AS Numero,
-               COALESCE(i.NomCourant, p.NomAffaire, v.PREVE_NOM_AFFAIRE, '') AS Affaire, x.VGIDX_NATURE_DOC AS Nature, x.VGIDX_GUID_DOCUMENT AS Document, CONVERT(datetime, e.DateEvenement) AS Jour, 9 AS Redaction,
+        SELECT 'EVENEMENT_PROCEDURE' AS TypeEntite, e.Id AS IdEntite, t.DestinatairesCoffre AS Liste, COALESCE(i.NumeroRole, p.NumeroProcedure, v.NumeroPrevention, s.NumeroMesure, '') AS Numero,
+               COALESCE(i.NomCourant, p.NomAffaire, v.NomAffaire, '') AS Affaire, x.VGIDX_NATURE_DOC AS Nature, x.VGIDX_GUID_DOCUMENT AS Document, CONVERT(datetime, e.DateEvenement) AS Jour, 9 AS Redaction,
                t.Libelle AS Objet, COALESCE(e.IdProcedure, i.IdProcedure) AS IdProcedure, COALESCE(e.IdPrevention, i.IdPrevention) AS IdPrevention, k.VGPRM_EXPERIAN_COFFRE AS NatureCoffre
         FROM pcol.Evenement AS e JOIN pcol.TypeEvenement AS t ON t.Code = e.TypeEvenement
         LEFT JOIN pcol.Instance AS i ON i.Id = e.IdInstance LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = COALESCE(e.IdProcedure, i.IdProcedure)
-        LEFT JOIN v2.PREVENTION AS v ON v.PREVE_ID_PREVE = COALESCE(e.IdPrevention, i.IdPrevention) LEFT JOIN v2.MESURE AS s ON s.MSINS_ID_MSINS = e.IdMesure
+        LEFT JOIN pcol.Prevention AS v ON v.Id = COALESCE(e.IdPrevention, i.IdPrevention) LEFT JOIN pcol.Mesure AS s ON s.Id = e.IdMesure
         OUTER APPLY (SELECT TOP (1) VGIDX_NATURE_DOC, VGIDX_GUID_DOCUMENT FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_EVNPR = e.Id AND VGIDX_TYPE_ENTITE <> 'AUDIENCE' AND VGIDX_TYPE_ENTITE <> 'CABINET' ORDER BY VGIDX_ID_VGIDX DESC) AS x
         OUTER APPLY (SELECT TOP (1) VGPRM_EXPERIAN_COFFRE FROM v2.VIDIGED_PARAMETRAGE WHERE VGPRM_TYPE = 'NATURE_DOC' AND VGPRM_CODE = x.VGIDX_NATURE_DOC) AS k
         WHERE e.APieceNumerisee = 1 AND t.DestinatairesCoffre IS NOT NULL AND 

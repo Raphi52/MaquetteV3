@@ -20,7 +20,7 @@ geste: Agir Valider le contrôle
 ids: 2202104
 resultat: refuse
 contient: Contrôle refusé :
-controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'integree' END FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202104 => en attente
+controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'integree' END FROM jeu.CreanceRecueV2 WHERE CRTRA_ID_CRTRA = 2202104 => en attente
 ---
 # 4. Le jumeau accepté de 2 : la PC corrigée (« N° de PC » = L12PC0001) et l'état « 0 » (ETAT_CREANCE du banc : 0, 2, 6) (« UPDATE CREANCE_TRANSITOIRE SET CRTRA_NUM_PC = …,
 # CRTRA_ETAT_CREANCE = … », :350), puis l'intégration aussitôt (frmGestionCreances m_IntegrationRig) : la créance PC, sa demande, ses avis d'admission.
@@ -31,11 +31,11 @@ valeur: Etat créance = 0 - inapplicable
 resultat: fait
 contient: 1 créance contrôlée et intégrée : créance n°
 contient: de la PC L12PC0001 pour CREANCIER ERREUR C
-controle: SELECT CONCAT(CRTRA_NUM_PC, '|', CRTRA_ETAT_CREANCE, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'integree' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202103 => L12PC0001|0|integree
+controle: SELECT CONCAT(CRTRA_NUM_PC, '|', CRTRA_ETAT_CREANCE, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'integree' END) FROM jeu.CreanceRecueV2 WHERE CRTRA_ID_CRTRA = 2202103 => L12PC0001|0|integree
 ---
 # 5. « Refuser » (la case « Del », :353-357) : 2202106 n'est pas intégrée -- « Créance refusée lors du contrôle », et elle sort de la liste.
 geste: Agir Refuser
 ids: 2202106
 resultat: fait
 message: 1 créance refusée lors du contrôle : elle ne sera pas intégrée dans RIG.
-controle: SELECT CONCAT(CRTRA_NATURE_ERREUR, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'sortie' END) FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA = 2202106 => Créance refusée lors du contrôle|sortie
+controle: SELECT CONCAT(CRTRA_NATURE_ERREUR, '|', CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' ELSE 'sortie' END) FROM jeu.CreanceRecueV2 WHERE CRTRA_ID_CRTRA = 2202106 => Créance refusée lors du contrôle|sortie

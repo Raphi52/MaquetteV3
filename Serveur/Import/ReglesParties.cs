@@ -102,7 +102,7 @@ public sealed class ReglesPersonnesParties : IReglesImport
                 ("vide partout dans RIG_DEV", "GREFFE_RCS ORGANE QUALIF_MANDATAIRE QUALIF_PROFESSION TEXTE FAX PORTABLE"),
                 ("sa profession (3 sur 2 305), et l'exemplaire du jugement (« D » partout) : RIG v2 les recopiait dans la partie, la V3 ne les a jamais lus", "PROFESSION EDITION_JUGEMENT")),
         },
-        ("IdIdentite", Habituelle), ("IdAdresse", "ADRESSE_BASE"), ("IdMandataire", null));
+        ("IdIdentite", Habituelle), ("IdAdresse", "ADRESSE_BASE"), ("IdMandataire", null), ("ModePresentation", null));
 }
 
 /// <summary>LES PLACES : qui est partie a quelle instance, et qui la represente (<see cref="PartiesInstance"/>).</summary>
@@ -143,7 +143,7 @@ public sealed class ReglesParties : IReglesImport
                 (Organes.AdresseAncienne, "SUITE_ADRESSE_X TYPE_LIEU_X LIEU_RATTACHE_1_X LIEU_RATTACHE_2_X BOITE_POSTALE_X CEDEX_X DIVISION_TERRIT_X ID_BASE_ADDRESSE_X TYPE_LIAISON_2EMEADR_X DEUXIEME_ADRESSE_X")),
         },
         ("IdInstance", null), ("QualitePartie", null), ("IdIdentite", "PARTIE"), ("IdAdresse", "ADRESSE_BASE"), ("IdDossier", LienImport.SelonLaLigne), ("IdRepertoire", "REPERTORIE"), ("CodeGreffe", null),
-        ("ModeDelivrance", null));
+        ("ModeDelivrance", null), ("ModePresentation", null));
 
     /// <summary>L'avocat que nomme une partie : une ligne par qualite. L'exemplaire du jugement d'un avocat que la partie n'a pas (89 parties) ne va nulle part.</summary>
     private static TableImport Representants(string qualite, string colonne, string presence) => ReglesPersonnes.Regle("pcol.Representation", $"PARTIE.{qualite}", new OrigineV2("PARTIE", "PRT_ID_PRT",

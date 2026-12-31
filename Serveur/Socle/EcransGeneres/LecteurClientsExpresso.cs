@@ -88,7 +88,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
             SELECT c.Abrege, c.Nom, c.Prenom, c.Siren, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
                    c.BlocNotes, c.EstComptePc, c.EstCompteWeb, c.Groupe, c.Statut,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(p.NumeroProcedure)), ''), '*NA*') FROM pcol.ProcedureCollective AS p WHERE p.IdClient = c.Id) AS NumeroProcedure,
-                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.PREVE_NUM_PRV)), ''), '*NA*') FROM v2.PREVENTION AS v WHERE v.PREVE_ID_CLIEN = c.Id) AS NumeroPrevention,
+                   (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.NumeroPrevention)), ''), '*NA*') FROM pcol.Prevention AS v WHERE v.IdClient = c.Id) AS NumeroPrevention,
                    (SELECT TOP (1) a.LigneAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLigne,
                    (SELECT TOP (1) a.SuiteAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseSuite,
                    (SELECT TOP (1) a.CodePostal FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseCodePostal,

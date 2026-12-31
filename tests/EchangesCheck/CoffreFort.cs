@@ -104,7 +104,7 @@ internal static partial class BancJudiciaire
         {
             await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
             var geste = MessagesExtelia.Geste(b.Greffe, tx, DateTime.Now, new DistributeurNumeros());
-            await DepotsCoffreFort.ExecuterAsync(b.Greffe, tx, "UPDATE pcol.ProcedureCollective SET NumeroProcedure = '' WHERE NumeroProcedure = @n; UPDATE v2.PREVENTION SET PREVE_NUM_PRV = '' WHERE PREVE_NUM_PRV = @n", default, ("@n", numero));
+            await DepotsCoffreFort.ExecuterAsync(b.Greffe, tx, "UPDATE pcol.ProcedureCollective SET NumeroProcedure = '' WHERE NumeroProcedure = @n; UPDATE pcol.Prevention SET NumeroPrevention = '' WHERE NumeroPrevention = @n", default, ("@n", numero));
             return await DepotsCoffreFort.ContenuAsync(geste, await DepotsCoffreFort.LireAsync(geste, id, default), default);
         }
         var sansNumero = 0;
@@ -188,6 +188,11 @@ internal static partial class BancJudiciaire
         // Les non-inscrits se posent par la vue de jeu : une section jouee avant l'a peut-etre deja faite.
         if ((await Lire(b.Greffe, "SELECT OBJECT_ID('jeu.PoserNonInscrit') i"))[0]["i"] is null) await LiensDuJeu.SuspendreAsync(b.ChaineGreffe);
         await Lire(b.Greffe, "DELETE FROM jeu.NonInscrit; DELETE FROM jeu.PartieNommeeV2; DELETE FROM jeu.DecisionV2; DELETE FROM jeu.InstanceV2; DELETE FROM jeu.TypeDecisionV2; DELETE FROM jeu.NatureAffaireV2; DELETE FROM jeu.EvenementV2; DELETE FROM jeu.DepotProcedureV2; DELETE FROM jeu.ProcedureCollectiveV2; DELETE FROM jeu.DemandeV2; DELETE FROM rcs.Mention; DELETE FROM rcs.Dossier; EXEC ('CREATE SCHEMA jeuCfec')");
+        // Les dossiers, inscrits ou non, se posent avant les preventions et les procedures qui les visent.
+        await Copier(b, "SELECT DISTINCT DSSRC_ID_DSRCS Id, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, DSSRC_SIREN Siren, CONVERT(date, '20000101') DateImmatriculation, 'X' MotifImmatriculation, GETDATE() ModifieLe, '1' EtatDossier FROM dbo.DOSSIER_RCS "
+            + "WHERE DSSRC_ID_DSRCS IN (SELECT PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE) OR DSSRC_ID_DSRCS IN (SELECT PREVE_ID_DSRCS FROM dbo.PREVENTION)", "rcs.Dossier");
+        await Copier(b, "SELECT NINSC_ID_NINSC AS Id, NINSC_NUM_SIREN AS Siren, CONVERT(bit, 1) AS EstMorale, 'NON-INSCRIT ' + CONVERT(varchar(12), NINSC_ID_NINSC) AS Denomination FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN (SELECT PRCLL_ID_NINSC FROM dbo.PROCEDURE_COLLECTIVE) "
+            + "OR NINSC_ID_NINSC IN (SELECT PREVE_ID_NINSC FROM dbo.PREVENTION)", "jeu.NonInscrit");
         var liste = string.Join(",", ids);
         const string depots = "dbo.DEMAT_CFEC WHERE CFEC_ID_CFEC IN ({0})";
         string Du(string colonnes) => $"SELECT {colonnes} FROM " + string.Format(CultureInfo.InvariantCulture, depots, liste);
@@ -200,7 +205,7 @@ internal static partial class BancJudiciaire
         await Copier(b, $"SELECT * FROM {editions}", "v2.DEMANDE_EDITION");
         await Copier(b, $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM {editions})", "jeu.DemandeV2");
         foreach (var t in new[] { "DEMAT_CFEC_PARAMETRAGE", "TYPE_CFEC", "DESTINATAIRE_INSTITUTIONNEL", "VIDIGED_PARAMETRAGE", "TYPE_DECISION", "NATURE_AFFAIRE", "PREVENTION", "MESURE" }) await Copier(b, $"SELECT * FROM dbo.{t}", "v2." + t);
-        await Copier(b, "SELECT CHFPC_ID_PRCLL, CHFPC_ID_PREVE, CHFPC_CHIFFRE_AFFAIRE, CHFPC_SALARIES_OUVERTURE FROM dbo.CHIFFRES_PC", "v2.CHIFFRES_PC");
+        await Copier(b, "SELECT CHFPC_ID_PRCLL, CHFPC_ID_PREVE, CHFPC_CHIFFRE_AFFAIRE, CHFPC_SALARIES_OUVERTURE FROM dbo.CHIFFRES_PC", "jeu.ChiffresProcedureV2");
         await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_NATURE_AFFAIRE FROM dbo.INSTANCE", "v2.INSTANCE");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})", "v2.VIDIGED_INDEX");
         await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE IN ({Vers("'DECI_JUDICIAIRE'")}) OR CONVERT(varchar(12), DCJDC_ID_DCJDC) IN ({Vers("'DECISION_JUD', 'REDA_DECI_JUD'")})"
@@ -211,10 +216,6 @@ internal static partial class BancJudiciaire
             + $" OR EVNPR_ID_EVNPR IN (SELECT VGIDX_ID_EVNPR FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})) OR EVNPR_ID_EVNPR IN ({Du("CFEC_ID_ENTITE")}) OR EVNPR_ID_EVNPR IN ({Du("CFEC_ID_EVENEMENT_PROCEDURE")})", "jeu.EvenementV2");
         await Copier(b, "SELECT TOP (0) * FROM dbo.BODACC", "v2.BODACC");
         await Copier(b, "SELECT TOP (0) * FROM dbo.PUBLICITE", "v2.PUBLICITE");
-        await Copier(b, "SELECT DISTINCT DSSRC_ID_DSRCS Id, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, DSSRC_SIREN Siren, CONVERT(date, '20000101') DateImmatriculation, 'X' MotifImmatriculation, GETDATE() ModifieLe, '1' EtatDossier FROM dbo.DOSSIER_RCS "
-            + "WHERE DSSRC_ID_DSRCS IN (SELECT PRCLL_ID_DSRCS FROM dbo.PROCEDURE_COLLECTIVE) OR DSSRC_ID_DSRCS IN (SELECT PREVE_ID_DSRCS FROM dbo.PREVENTION)", "rcs.Dossier");
-        await Copier(b, "SELECT NINSC_ID_NINSC AS Id, NINSC_NUM_SIREN AS Siren, CONVERT(bit, 1) AS EstMorale, 'NON-INSCRIT ' + CONVERT(varchar(12), NINSC_ID_NINSC) AS Denomination FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN (SELECT PRCLL_ID_NINSC FROM dbo.PROCEDURE_COLLECTIVE) "
-            + "OR NINSC_ID_NINSC IN (SELECT PREVE_ID_NINSC FROM dbo.PREVENTION)", "jeu.NonInscrit");
         await Copier(b, "SELECT * FROM dbo.PROCEDURE_COLLECTIVE", "jeu.ProcedureCollectiveV2");
         await Lire(b.Greffe, "DELETE FROM jeu.MandataireNommeV2; DELETE FROM jeu.FonctionOrganeV2; DELETE FROM rcs.CategorieDepot");
         await Copier(b, "SELECT * FROM dbo.MANDATAIRE_PC", "v2.MANDATAIRE_PC");

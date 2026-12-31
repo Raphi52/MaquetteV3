@@ -3,8 +3,6 @@
 -- date du jour : la saisine 2026 prend les compteurs 2026.
 -- Codes affaire : OPA2 (report d'assemblée, OPRAG de RIG_DEV : événement RCS au paramétrage d'opération -> OPREQDAS), OPD2 (défendeur obligatoire,
 -- sans événement RCS -> OPREQ), OPP2 (sur une procédure collective : non proposé), OPM2 (facturation manuelle : aucun article).
-IF OBJECT_ID(N'v2.DOSSIER_JUDICIAIRE') IS NULL
-    CREATE TABLE v2.DOSSIER_JUDICIAIRE (DSJUD_ID_DSJUD int NOT NULL PRIMARY KEY, DSJUD_NUM_DOSSIER varchar(11) NULL, DSJUD_NOM_DOSSIER varchar(255) NULL);
 EXEC sp_executesql N'
 INSERT INTO ref.Motif (Code, Libelle, EstActif, EstJudiciaire) VALUES (''JUKB2'', ''Manque le Kbis'', 1, 1);
 INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''JRO02'', 2026, ''ALC'', 4, ''OB'', 5, 1);

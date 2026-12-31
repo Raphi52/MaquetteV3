@@ -244,8 +244,8 @@ valeur: Résultat = M17P
 valeur: Type de décision = T17M
 resultat: fait
 message: Résultat M17P posé sur 1 affaire ; 1 décision T17M créée avec sa mesure EXP17.
-controle: SELECT STRING_AGG(CONCAT(m.MSINS_ID_INSTN, ':', m.MSINS_NUM_ORDRE, ':', m.MSINS_TYPE_MESURE, ':', CASE WHEN LEN(m.MSINS_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END, ':', d.DCJDC_TYPE_DECISION), ',') FROM v2.MESURE AS m JOIN jeu.DecisionV2 AS d ON d.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC WHERE m.MSINS_ID_INSTN = 1705034 => 1705034:1:EXP17:guid:T17M
-controle: SELECT COUNT(*) FROM v2.MESURE WHERE MSINS_ID_INSTN IN (1705021, 1705022) => 0
+controle: SELECT STRING_AGG(CONCAT(m.MSINS_ID_INSTN, ':', m.MSINS_NUM_ORDRE, ':', m.MSINS_TYPE_MESURE, ':', CASE WHEN LEN(m.MSINS_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END, ':', d.DCJDC_TYPE_DECISION), ',') FROM jeu.MesureV2 AS m JOIN jeu.DecisionV2 AS d ON d.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC WHERE m.MSINS_ID_INSTN = 1705034 => 1705034:1:EXP17:guid:T17M
+controle: SELECT COUNT(*) FROM jeu.MesureV2 WHERE MSINS_ID_INSTN IN (1705021, 1705022) => 0
 ---
 # CONTRÔLE DU LOT 7 (27/11/2026) : l'ÉDITION DE LA DÉCISION et la demande MPCS où elle se rattache (données : fin de PROC_MPCS.sql).
 

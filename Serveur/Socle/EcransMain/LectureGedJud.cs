@@ -42,8 +42,8 @@ public static class LectureGedJud
                x.VGIDX_MOTIF_REJET,
                CASE x.VGIDX_TYPE_ENTITE WHEN 'INSTANCE' THEN (SELECT i.NumeroRole FROM pcol.Instance AS i WHERE i.Id = x.VGIDX_ID_ENTITE)
                     WHEN 'PROCEDURE_COLLECTIVE' THEN (SELECT p.NumeroProcedure FROM pcol.ProcedureCollective AS p WHERE p.Id = x.VGIDX_ID_ENTITE)
-                    WHEN 'PREVENTION' THEN (SELECT p.PREVE_NUM_PRV FROM v2.PREVENTION AS p WHERE p.PREVE_ID_PREVE = x.VGIDX_ID_ENTITE)
-                    WHEN 'MESURE' THEN (SELECT m.MSINS_NUM_MESURE FROM v2.MESURE AS m WHERE m.MSINS_ID_MSINS = x.VGIDX_ID_ENTITE) END AS Numero,
+                    WHEN 'PREVENTION' THEN (SELECT p.NumeroPrevention FROM pcol.Prevention AS p WHERE p.Id = x.VGIDX_ID_ENTITE)
+                    WHEN 'MESURE' THEN (SELECT m.NumeroMesure FROM pcol.Mesure AS m WHERE m.Id = x.VGIDX_ID_ENTITE) END AS Numero,
                (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS l WHERE l.VGDDJ_GUID_DOCUMENT = x.VGIDX_GUID_DOCUMENT) AS DecisionsLiees,
                dj.DateDecision AS DCJDC_DATE, dj.DatePrevue AS DCJDC_DATE_PREVUE, g.Numero AS Document, g.BaseVidiged, COUNT(*) OVER () AS Total
         FROM v2.VIDIGED_INDEX AS x

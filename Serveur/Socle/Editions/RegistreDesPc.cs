@@ -157,7 +157,7 @@ public static partial class RegistreDesPc
                    (SELECT TOP (1) u.DateAudience FROM pcol.Instance AS i JOIN pcol.AppelAffaire AS f ON f.IdInstance = i.Id JOIN pcol.Audience AS u ON u.Id = f.IdAudience
                     WHERE (i.NumeroRole LIKE '%[0-9]J[0-9]%' OR i.NumeroRole LIKE '%F%') AND i.IdProcedure = p.Id AND u.DateAudience > @maintenant ORDER BY u.DateAudience DESC) AS Prochaine
             FROM pcol.ProcedureCollective AS p LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresse
-            OUTER APPLY (SELECT TOP (1) * FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = p.Id) AS h WHERE {filtre} ORDER BY p.NumeroProcedure, p.Id
+            OUTER APPLY (SELECT TOP (1) ch.ChiffreAffaires AS CHFPC_CHIFFRE_AFFAIRE, ch.SalariesOuverture AS CHFPC_SALARIES_OUVERTURE FROM pcol.ChiffresProcedure AS ch WHERE ch.IdProcedure = p.Id) AS h WHERE {filtre} ORDER BY p.NumeroProcedure, p.Id
             """, cn))
         {
             cmd.Parameters.AddRange(memes);

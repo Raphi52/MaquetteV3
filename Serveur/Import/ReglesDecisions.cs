@@ -9,7 +9,7 @@ internal static class Decisions
     private const string SansLecteur = "aucun ecran ni aucune requete ne la lit", Vide = "vide partout dans RIG_DEV";
 
     /// <summary>Une liste de RIG v2 a la forme unique : ses six colonnes communes, puis celles qui ne sont qu'a elle.</summary>
-    private static Audiences.Table Liste(string v2, string v3, string prefixe, CodesHorsListe horsListe, (string V2, string V3)[] aElle, params (string Raison, string Colonnes)[] ecartees)
+    internal static Audiences.Table Liste(string v2, string v3, string prefixe, CodesHorsListe horsListe, (string V2, string V3)[] aElle, params (string Raison, string Colonnes)[] ecartees)
         => new(v2, v3, prefixe + "VALEUR",
         [
             (prefixe + "VALEUR", "Code"), (prefixe + "LIBELLE_ECRAN", "Libelle"), (prefixe + "ABREGE_EDIT", "LibelleAbrege"), (prefixe + "SIMPLIFIE_EDIT", "LibelleEdition"),
@@ -27,7 +27,7 @@ internal static class Decisions
             ]),
         };
 
-    private static CodesHorsListe Nommes(params (string Table, string Colonne)[] sources) => new([.. sources.Select(s => new CodePorte(s.Table, s.Colonne, $"{s.Colonne} <> ''"))]);
+    internal static CodesHorsListe Nommes(params (string Table, string Colonne)[] sources) => new([.. sources.Select(s => new CodePorte(s.Table, s.Colonne, $"{s.Colonne} <> ''"))]);
 
     private static readonly Audiences.Table QualitePartie = Liste("QUALIF_PARTIE", "QualitePartie", "R_QUALIFPART_", Nommes(("PARTIE", "PRT_QUALIF_PARTIE")), [],
         (EcartsDeListe.AncienCode, "SYNO_DEDAL"), ("le camp de la partie : l'application le lit a la premiere lettre du code", "DEMANDEUR DEFENDEUR INTERVENANT"));
@@ -77,7 +77,7 @@ internal static class Decisions
         ("NTPRC_DATE", "DateNote"), ("NTPRC_TEXTE_NOTE", "Texte"), ("NTPRC_ORIGINE_NOTE", "Origine")
     ])
     {
-        Liens = ["IdInstance", "IdProcedure"],
+        Liens = ["IdInstance", "IdProcedure", "IdPrevention"],
         // Cinq notes sur 199 597 portent une heure, que personne ne lit.
         Conversions = new() { ["NTPRC_DATE"] = Conversion.JourSeul },
         Ecartees = EcartsDeListe.Ecarter("NTPRC_", ("case « diffusable », jamais cochee : " + SansLecteur, "DIFFUSABLE"), (Vide, "ID_DCJDC")),
@@ -166,10 +166,10 @@ internal static class Decisions
         ("VRCRS_DATE_DECISION", "DateDecision"), ("VRCRS_SENS_GENERAL", "SensDecision"), ("VRCRS_TEXTE_RECOURS", "TexteRecours")
     ])
     {
-        Liens = ["IdDecision", "TypeRecours", "TypeActeProcedure", "Juridiction", "SensDecision"],
+        Liens = ["IdDecision", "TypeRecours", "TypeActeProcedure", "QualiteJuridiction", "Juridiction", "SensDecision"],
         Conversions = new()
         {
-            ["VRCRS_CODE_ACTE_PROCE"] = Conversion.VideEnNull, ["VRCRS_JURIDICTION_EXTERIEURE"] = Conversion.VideEnNull, ["VRCRS_SENS_GENERAL"] = Conversion.VideEnNull,
+            ["VRCRS_CODE_ACTE_PROCE"] = Conversion.VideEnNull, ["VRCRS_JURIDICTION_EXTERIEURE"] = Conversion.VideEnNull, ["VRCRS_QUALIF_JURIDICTION"] = Conversion.VideEnNull, ["VRCRS_SENS_GENERAL"] = Conversion.VideEnNull,
         },
         Ecartees = EcartsDeListe.Ecarter("VRCRS_", (Vide, "NUM_REPERTOIRE ETAT_RECOURS_X")),
     };

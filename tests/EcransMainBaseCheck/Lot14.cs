@@ -74,8 +74,8 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
             SELECT 2400504, 'L14GRF', 'MME', 'ACTEURGREFFE', 'Ines', 1, Id FROM soc.Compte WHERE IdV2 = 77; SET IDENTITY_INSERT ref.GreffierAssermente OFF;
             INSERT INTO jeu.IntervenantHabituelV2 (INTRPR_ID_INTRPR, INTRPR_ABREGE, INTRPR_CIVILITE, INTRPR_NOM, INTRPR_QUALIF_PROFESSION, INTRPR_NOM_COFFRE)
             VALUES (2400505, 'L14INT', 'ME', 'ACTEURINTERV', 'HUI', 'COFFRE_INT');
-            INSERT INTO v2.EXPERT (EXPRT_ID_EXPRT, EXPRT_ABREGE, EXPRT_CIVILITE, EXPRT_NOM, EXPRT_QUALIF_PROFESSION, EXPRT_DATE_NAISSANCE, EXPRT_EST_ACTIF)
-            VALUES (2400506, 'L14EXP', 'MR', 'ACTEUREXPERT', 'EC', '19700514', 1), (2400507, 'L14EXO', 'MR', 'ACTEURRETIRE', 'EC', NULL, 0);
+            INSERT INTO jeu.ExpertNommeV2 (EXPRT_ID_EXPRT, EXPRT_ABREGE, EXPRT_CIVILITE, EXPRT_NOM, EXPRT_QUALIF_PROFESSION, EXPRT_EST_ACTIF)
+            VALUES (2400506, 'L14EXP', 'MR', 'ACTEUREXPERT', 'EC', 1), (2400507, 'L14EXO', 'MR', 'ACTEURRETIRE', 'EC', 0);
             """);
         var lus = await SurLaBase(cn => LectureActeurs.LireAsync(cn, CancellationToken.None));
         ActeurLu? Un(string type, int id) => lus.Lignes.FirstOrDefault(a => a.Type == type && a.Id == id);

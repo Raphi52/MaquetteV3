@@ -14,7 +14,7 @@ valeur: Référence de pointage = REL01
 valeur: Date de pointage = 2001-02-28
 resultat: fait
 message: 1 écriture pointée « REL01 » le 28/02/2001 : RCI de 200,00 € (mesure 2001E26012).
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626063 AND CPTME_REFERENCE_POINTAGE = 'REL01' AND CPTME_DATE_POINTAGE = '20010228' => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626063 AND CPTME_REFERENCE_POINTAGE = 'REL01' AND CPTME_DATE_POINTAGE = '20010228' => 1
 ---
 # 3. Pointer une écriture déjà pointée (VA 600, REL26) : la ligne en rouge. Jumeau accepté : bloc 2.
 geste: Agir Pointer
@@ -29,7 +29,7 @@ geste: Agir Dépointer
 ids: 2626063
 resultat: fait
 message: 1 écriture dépointée : RCI de 200,00 € (mesure 2001E26012).
-controle: SELECT COUNT(*) FROM v2.COMPTE_MESURE WHERE CPTME_ID_CPTME = 2626063 AND CPTME_REFERENCE_POINTAGE IS NULL AND CPTME_DATE_POINTAGE IS NULL => 1
+controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME = 2626063 AND CPTME_REFERENCE_POINTAGE IS NULL AND CPTME_DATE_POINTAGE IS NULL => 1
 ---
 # 5. Dépointer une écriture non pointée : la ligne en rouge. Jumeau accepté : bloc 4.
 geste: Agir Dépointer

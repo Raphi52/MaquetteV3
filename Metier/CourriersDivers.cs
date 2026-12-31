@@ -23,7 +23,7 @@ namespace RigV3Desktop;
 // les affaires de la demonstration, sans serveur pour les produire, y passent. Les vrais courriers
 // d'un dossier du greffe (TRA-013, lot 9 du plan-78e3a1ea, 20/12/2026) sont lus et ecrits par le
 // serveur, Serveur/Socle/Courriers/CourriersDuDossier.cs (routes RoutesCourriers) : les modeles
-// actifs de v2.COURRIER_JUDICIAIRE, et pour un dossier RCS le courrier divers COURRIER_DIV de
+// actifs de edi.CourrierJudiciaire, et pour un dossier RCS le courrier divers COURRIER_DIV de
 // PROC_COURRIER, produits en PDF par le moteur commun des documents. La barre « Ecrire » d'un
 // dossier du greffe les propose et les fait ecrire par le serveur depuis le lot 23
 // (Pont/PlanTravailActions.cs, docs/reconstruction/transverse-courriers.md).

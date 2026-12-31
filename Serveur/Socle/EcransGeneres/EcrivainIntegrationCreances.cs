@@ -151,7 +151,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
             }
             else if (natureErreur is not null)
             {
-                await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NATURE_ERREUR = @e WHERE CRTRA_ID_CRTRA = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.CreanceRecue SET NatureErreur = @e WHERE Id = @id", ct,
                     new SqlParameter("@e", natureErreur), new SqlParameter("@id", id));
                 erreursEcrites.Add($"{nom} : {natureErreur}");
                 traces.Add(new TraceGeste("affaire", $"la créance transitoire n° {id} ({nom})", id.ToString(CultureInfo.InvariantCulture), "a modifie",

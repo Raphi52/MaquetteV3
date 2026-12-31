@@ -76,13 +76,13 @@ public static class LectureActeurs
                    a.NomCoffre, CAST(1 AS bit) AS Actif, '' AS Siren, '' AS Utilisateur
             FROM rcs.IntervenantHabituel AS a ORDER BY a.Abrege, a.Id
             """),
-        ("Expert", "v2.EXPERT", $"""
-            SELECT TOP (@plafond) a.EXPRT_ID_EXPRT AS Id, a.EXPRT_ABREGE AS Abrege, a.EXPRT_CIVILITE AS Civilite, a.EXPRT_NOM AS Nom, '' AS Prenom,
-                   a.EXPRT_COMPLEMENT_NOM AS ComplementNom, {Adresse("a.EXPRT_ID_ADRBS")} AS Adresse, a.EXPRT_TELEPHONE AS Telephone,
-                   a.EXPRT_FAX AS Fax, a.EXPRT_ADRESSE_MAIL AS Mail, a.EXPRT_QUALIF_PROFESSION AS Qualification, '' AS Statut, '' AS Chambre,
+        ("Expert", "pcol.ExpertNomme", $"""
+            SELECT TOP (@plafond) a.Id AS Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Denomination AS Nom, '' AS Prenom,
+                   a.ComplementDenomination AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone AS Telephone,
+                   a.Fax AS Fax, a.Courriel AS Mail, a.QualificationProfession AS Qualification, '' AS Statut, '' AS Chambre,
                    '' AS Section, CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre,
-                   CAST(a.EXPRT_EST_ACTIF AS bit) AS Actif, '' AS Siren, '' AS Utilisateur
-            FROM v2.EXPERT AS a ORDER BY a.EXPRT_ABREGE, a.EXPRT_ID_EXPRT
+                   CAST(a.EstActif AS bit) AS Actif, '' AS Siren, '' AS Utilisateur
+            FROM pcol.ExpertNomme AS a ORDER BY a.Abrege, a.Id
             """),
     ];
 

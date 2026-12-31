@@ -1,9 +1,6 @@
 -- « Impression légale » (LecteurImpressionLegale, EcrivainImpressionLegale), lot 10 du plan « RIG v3 100 % fonctionnel » (plan-676a4b19).
 -- Identifiants 2 000 7xx, roles 2026IL207xx (instances CX sans code affaire), audiences de juin 1990 : hors des fenetres des autres ecrans
 -- d'audience ; la recherche par leur date les choisit (PROC_IMPLEG.recherches). Ce qui est retenu ou ecarte : PROC_IMPLEG.attendu.
-IF OBJECT_ID(N'v2.MESURE') IS NULL
-    CREATE TABLE v2.MESURE (MSINS_ID_MSINS int NOT NULL PRIMARY KEY, MSINS_ID_INSTN int NOT NULL, MSINS_ID_DCJDC int NOT NULL, MSINS_NUM_MESURE varchar(11) NULL);
-IF COL_LENGTH('v2.MESURE', 'MSINS_DATE_OUVERTURE') IS NULL ALTER TABLE v2.MESURE ADD MSINS_DATE_OUVERTURE datetime NULL;
 
 -- Les types : avec une expertise liee (EXP) ou sans. Le compteur JMEXP de l'annee 1990 (les decisions sont de 1990), s'il manque.
 EXEC sp_executesql N'
@@ -29,7 +26,7 @@ INSERT INTO jeu.DecisionV2 (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJ
     (2000703, 2000703, 1, ''1990-06-11'', NULL, ''ILSANS20'', ''1'', ''1'', ''1'', NULL, 2000703),
     (2000704, 2000704, 1, ''1990-06-11'', ''1990-06-11'', ''ILSANS20'', ''3'', ''3'', ''2'', ''9016200004'', NULL),
     (2000705, 2000705, 1, ''1990-06-12'', ''1990-06-12'', ''ILSANS20'', ''3'', ''3'', ''2'', ''9016300001'', 2000705);
-INSERT INTO v2.MESURE (MSINS_ID_MSINS, MSINS_ID_INSTN, MSINS_ID_DCJDC, MSINS_NUM_MESURE) VALUES (2000701, 2000701, 2000701, NULL);';
+INSERT INTO jeu.MesureV2 (MSINS_ID_MSINS, MSINS_ID_INSTN, MSINS_ID_DCJDC, MSINS_NUM_MESURE) VALUES (2000701, 2000701, 2000701, NULL);';
 
 -- La liste sans recherche (la fenetre de RIG v2, J-3 a J+3) : l'audience 2000703, la veille du jour du banc (hors de la fenetre [J+1 ; J+15] de « Composition », PROC_COMPO), et sa decision 2000706
 -- (minute editee). Le retour d'audience le montre aussi (PROC_RETAUD.attendu).

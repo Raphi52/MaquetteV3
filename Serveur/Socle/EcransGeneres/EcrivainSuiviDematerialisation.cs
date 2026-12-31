@@ -79,14 +79,14 @@ internal sealed class EcrivainSuiviDematerialisation : IEcrivainEcran
     // Un document reçu d'une publicité, de la nature de sa case (JAL : parution, FACTJAL : facture), et l'affaire de son
     // événement ; le libellé de sa nature (VidigedParametrage.RecupLibelle : NULL si la nature n'y est pas).
     private const string Document = """
-        SELECT v.VGIDX_ID_VGIDX, v.VGIDX_GUID_DOCUMENT, v.VGIDX_EXTENSION, pc.Id AS PRCLL_ID_PRCLL, pv.PREVE_ID_PREVE,
-               pc.NumeroProcedure AS PRCLL_NUM_PC, pc.NomAffaire AS PRCLL_NOM_AFFAIRE, pv.PREVE_NUM_PRV, pv.PREVE_NOM_AFFAIRE,
+        SELECT v.VGIDX_ID_VGIDX, v.VGIDX_GUID_DOCUMENT, v.VGIDX_EXTENSION, pc.Id AS PRCLL_ID_PRCLL, pv.Id AS PREVE_ID_PREVE,
+               pc.NumeroProcedure AS PRCLL_NUM_PC, pc.NomAffaire AS PRCLL_NOM_AFFAIRE, pv.NumeroPrevention AS PREVE_NUM_PRV, pv.NomAffaire AS PREVE_NOM_AFFAIRE,
                (SELECT TOP (1) n.VGPRM_LIBELLE FROM v2.VIDIGED_PARAMETRAGE AS n WHERE n.VGPRM_TYPE = 'NATURE_DOC' AND n.VGPRM_CODE = v.VGIDX_NATURE_DOC) AS Nature
         FROM v2.VIDIGED_INDEX AS v
         JOIN v2.PUBLICITE AS p ON p.PBLCT_ID_PBLCT = v.VGIDX_ID_PBLCT
         JOIN pcol.Evenement AS e ON e.Id = p.PBLCT_ID_EVNPR
         LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = e.IdProcedure
-        LEFT JOIN v2.PREVENTION AS pv ON pv.PREVE_ID_PREVE = e.IdPrevention
+        LEFT JOIN pcol.Prevention AS pv ON pv.Id = e.IdPrevention
         WHERE v.VGIDX_ID_VGIDX = @doc AND v.VGIDX_ID_PBLCT = @pub AND v.VGIDX_NATURE_DOC = @nature
         """;
 

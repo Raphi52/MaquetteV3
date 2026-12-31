@@ -1584,6 +1584,9 @@ public static partial class PreparationDonneesDev
             new("CREANCIER_REPERTO", ["CRRPR_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             // La demande d'une saisie en cours, sans cle elle aussi (rcs.SaisieDemande, lot 29).
             new("ETAPE", ["ETP_IDDMD"], "DEMANDE", ["DMND_ID_DMND"]),
+            // Le dossier et l'entreprise d'une prevention, sans cle eux aussi : la V3 en a une (pcol.Prevention, lot 22).
+            new("PREVENTION", ["PREVE_ID_DSRCS"], "DOSSIER_RCS", ["DSSRC_ID_DSRCS"]),
+            new("PREVENTION", ["PREVE_ID_RPRTR"], "ENTREPRISE", ["ENTRP_ID_RPRTR"]),
         ],
         Enfants =
         [

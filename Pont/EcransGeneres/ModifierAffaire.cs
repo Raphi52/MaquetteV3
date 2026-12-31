@@ -283,7 +283,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "(diffusion Minitel), nom du débiteur principal.", false,
                     Champ.Case("Non diffusable"), Champ.Zone("Informations complémentaires"), Champ.Zone("Nom débiteur principal")),
                 // Les chiffres économiques de la PC ou de la prévention (lot 30 du plan-0b5d53ce, 07/12/2026) : ETP_CHIFFRES_PC, libellés et types de
-                // OPE_CHIFFRES_PC.Designer.cs:114-298 ; écrits dans v2.CHIFFRES_PC par EcrivainProceduresCollectives.cs (une ligne, créée à la première saisie).
+                // OPE_CHIFFRES_PC.Designer.cs:114-298 ; écrits dans pcol.ChiffresProcedure par EcrivainProceduresCollectives.cs (une ligne, créée à la première saisie).
                 // La liste « Autre chiffre » (lot 48 du 10/12/2026, AutresChiffresPcV2.cs ; OPE_AUTRE_CHIFFRE) : la ligne cochée désigne l'autre chiffre à modifier.
                 Marche("Chiffres économiques", "Les chiffres de la PC ou de la prévention. Un montant s'écrit « 1250 » ou « 1250,5 » ; un nombre entier s'écrit « 12 ». " +
                     "Autres chiffres : sans ligne cochée, un code chiffre et ses valeurs en ajoutent un ; une ligne cochée le modifie, ou le supprime. Le nombre et le " +

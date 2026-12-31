@@ -9,7 +9,7 @@ public static class RoutesCourriers
 {
     /// <summary>
     /// GET <c>?entite=&amp;id=</c> : les courriers que l'agent peut ecrire a partir de ce dossier (<see cref="CourriersProposes"/>) -- pour une
-    /// affaire judiciaire, les modeles ACTIFS de v2.COURRIER_JUDICIAIRE de son type d'entite (le « Type de courrier » de
+    /// affaire judiciaire, les modeles ACTIFS de edi.CourrierJudiciaire de son type d'entite (le « Type de courrier » de
     /// OPE_COURRIER_RECLAMATION, filtre par SetFiltreEntite) ; pour un dossier RCS, le courrier divers COURRIER_DIV de PROC_COURRIER. Un
     /// courrier que la V3 ne sait pas produire y est, avec son motif (<see cref="ModeleCourrierLu.NonProduit"/>). 404 dossier absent.
     /// </summary>
@@ -51,7 +51,7 @@ public static class RoutesCourriers
     /// <summary>Au plus autant d'instances par planche (RIG v2 : la selection de l'ecran des registres).</summary>
     public const int InstancesAuPlus = 200;
 
-    /// <summary>Le code du courrier libre dans v2.COURRIER_JUDICIAIRE (COUJU_CODE de RIG_DEV : « Courrier libre », parametre COURR_LIBRE).</summary>
+    /// <summary>Le code du courrier libre dans edi.CourrierJudiciaire (COUJU_CODE de RIG_DEV : « Courrier libre », parametre COURR_LIBRE).</summary>
     public const string CodeLibre = "COU_LIBRE";
 
     /// <summary>Le code du courrier divers d'un dossier RCS : le parametre d'edition COURRIER_DIV de PROC_COURRIER.</summary>

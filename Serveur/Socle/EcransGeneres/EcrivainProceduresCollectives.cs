@@ -77,7 +77,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     comme PROC_DEP ; enregistree, jamais envoyee par ce geste) et son certificat aux destinataires choisis (meme lot) ;
 ///   - L'INSTANCE LIEE choisie AVEC d'autres saisies est l'instance de travail : la demande porte son nom, son role et son lien 2J, comme MPC ouvert sur une instance (RIG_DEV : 369 demandes
 ///     depuis 2025 saisissent ainsi un evenement de la procedure) ;
-///   - prevention (v2.PREVENTION) : la date ; et comme Prevention.Sauve (Prevention.cs:2393-2402) : acte de procedure copie de
+///   - prevention (pcol.Prevention) : la date ; et comme Prevention.Sauve (Prevention.cs:2393-2402) : acte de procedure copie de
 ///     la premiere instance s'il est vide, compteur + 1, date de mise a jour ;
 ///   - L'EVENEMENT SURVENU (EVENEMENT_PROCEDURE, son code et sa date, EcrireSurvenuAsync : son texte, l'evenement a venir que son code porte,
 ///     la renumerotation), son ANNONCE BODACC (BODACC, BDCCR_ID_EVNPR = l'evenement : EcrireAnnonceEvenementAsync), et ses EVENEMENTS A VENIR
@@ -85,7 +85,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - les NOTES (pcol.Note) : ajoutee au numero suivant ; modifiee ou supprimee par son n°
 ///     (PreparerNote, RenumeroterNotesAsync), lot 30 (NoteProcedure.Sauve, OPE_NOTE.cs) ;
 ///   - LES CHIFFRES ECONOMIQUES (ETP_CHIFFRES_PC, lot 30, 07/12/2026) : les 20 chiffres de l'etape (libelles et types : OPE_CHIFFRES_PC.Designer.cs:114-298),
-///     saisis dans la section « Chiffres économiques » de la fiche, ecrits dans v2.CHIFFRES_PC (CHFPC_ID_PRCLL, ou CHFPC_ID_PREVE pour une prevention) :
+///     saisis dans la section « Chiffres économiques » de la fiche, ecrits dans pcol.ChiffresProcedure (IdProcedure, ou IdPrevention) :
 ///     seules les colonnes qui changent s'ecrivent ; une ligne se CREE a la premiere saisie (la devise EUR, les cases non saisies a faux), comme RIG v2
 ///     (ProcedureCollective.cs:3156 : chiffres enregistres seulement s'ils sont modifies). Un montant « 1250 » ou « 1250,5 » ; un entier « 12 » ;
 ///     une case « oui » ou vide. Un refus (entier ou montant illisible, hors limites) passe en rouge au champ et n'ecrit rien ;
@@ -112,7 +112,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     ETABLISSEMENT_PC (UPDATE, comme EtablissementPC.Sauve, EtablissementPC.cs:248-257), l'AJOUT au rang suivant, l'effacement d'une valeur, les listes
 ///     de référence, l'adresse prise dans l'annuaire (rcs.Adresse) et recopiée à la PC ou à la prévention par l'établissement d'ordre 1 (UpdateAdressePC),
 ///     écrits AVANT la PC (son recomptage) ; les avertissements BODACC de l'activité au message (EtablissementsPcV2.cs) ;
-///   - LA LISTE « AUTRE CHIFFRE » (lot 48, 10/12/2026 ; OPE_AUTRE_CHIFFRE, v2.AUTRE_CHIFFRE) : ajout, modification, suppression renumérotée (AutresChiffresPcV2.cs) ;
+///   - LA LISTE « AUTRE CHIFFRE » (lot 48, 10/12/2026 ; OPE_AUTRE_CHIFFRE, pcol.AutreChiffre) : ajout, modification, suppression renumérotée (AutresChiffresPcV2.cs) ;
 ///   - LES SUITES EDI DE LA SUPPRESSION D'UN ÉVÈNEMENT (lot 48, 10/12/2026 ; SuitesSuppressionPcV2.cs) : EDI_MOF.EDIMOF_EP_SUPPRIME, l'édition PRCS_SUPM
 ///     d'une mention déjà générée, l'annulation EDI_BDF « A » (débiteurs autres compris), les notifications de suppression aux greffes extérieurs
 ///     (OPE_PROCEDURE_COLLECTIVE.cs:1013-1052, :1121-1172 ; ProcedureCollective.cs:6199-6240 ; OPE_PREVENTION.cs:530-568), écrites avant la suppression ;
@@ -257,7 +257,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     /// devient l'adresse de la PC, UpdateAdressePC). La cellule « Établissement et chiffres › Établissement » du descripteur, que rien ne saisissait, est retirée.</summary>
     private static readonly string ClefEtablissement = GesteEcran.Cle(EtablissementsPcV2.Section, EtablissementsPcV2.ChampAdresse);
 
-    /// <summary>Les saisies de la section « Chiffres économiques » (lot 30) : chacun des chiffres de l'étape ETP_CHIFFRES_PC, écrit dans v2.CHIFFRES_PC.</summary>
+    /// <summary>Les saisies de la section « Chiffres économiques » (lot 30) : chacun des chiffres de l'étape ETP_CHIFFRES_PC, écrit dans pcol.ChiffresProcedure.</summary>
     private static readonly string[] SaisiesChiffres = [.. Chiffres.Select(c => GesteEcran.Cle(SectionChiffres, c.Libelle))];
 
     /// <summary>Le plus grand montant qu'une colonne money de SQL Server accepte (922 337 203 685 477,5807).</summary>
@@ -397,7 +397,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             else if (texte.Length == 0) valeur = null;
             else if (c.Type == TypeChiffre.Texte)
             {
-                // La devise, 3 lettres au plus (CHFPC_MONNAIE varchar(3)). RIG v2 ne vérifie pas qu'elle existe (ComboDevise, MetierValeurInexistanteErreur = false).
+                // La devise, 3 lettres au plus (CHFPC_MONNAIE varchar(3)). Son existence se contrôle à l'écriture (DeviseInconnueAsync).
                 if (texte.Length > 3) return (null, Rouge(cle, $"« {c.Libelle} » : 3 lettres au plus ({texte})."));
                 valeur = texte;
             }
@@ -406,7 +406,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                 if (!int.TryParse(texte, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n))
                     return (null, Rouge(cle, $"« {c.Libelle} » : un nombre entier est attendu ({texte})."));
                 // L'âge est un smallint (BASE CHIFFRES_PC.cs:153) : hors de ses bornes, SQL refuserait l'écriture.
-                if (c.Colonne == "CHFPC_AGE_ENTREPRISE" && n is < short.MinValue or > short.MaxValue)
+                if (c.Colonne == "AgeEntreprise" && n is < short.MinValue or > short.MaxValue)
                     return (null, Rouge(cle, $"« {c.Libelle} » : {texte} est hors limites (de {short.MinValue} à {short.MaxValue})."));
                 valeur = n;
             }
@@ -890,6 +890,10 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         var (autreChiffrePrevu, refusAutreChiffre) = refusChiffres is null ? await AutresChiffresPcV2.PreparerAsync(geste, p, autresChiffresLus, ct) : (null, null);
         if (refusAutreChiffre is not null) return refusAutreChiffre;
         if (refusChiffres is not null) return refusChiffres;
+        var cleDevise = GesteEcran.Cle(SectionChiffres, "Devise");
+        if (geste.Demande.Valeurs.GetValueOrDefault(cleDevise)?.Trim() is { Length: > 0 } devise
+            && await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("MONNAIE"), devise, ct))
+            return Rouge(cleDevise, $"« Devise » : « {devise} » n'est pas une monnaie de la base du greffe.");
 
         // 4 quater bis. Les dirigeants (lot 48 du 10/12/2026, DirigeantsPcV2.cs ; RIG v2 : ETP_DIRIGEANTS_PC) : le dirigeant coché réécrit ou supprimé, des
         //    dirigeants ajoutés. Contrôlés ici, avant toute écriture.
@@ -1196,20 +1200,17 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         else
         {
             var touchees = await geste.EcrireAsync("""
-                UPDATE v2.PREVENTION SET
-                    PREVE_DATE_OUVERTURE = @date,
-                    PREVE_COMPTEUR_MAJ = ISNULL(PREVE_COMPTEUR_MAJ, 0) + 1, PREVE_DATE_MAJ = @maintenant
-                WHERE PREVE_ID_PREVE = @id
+                UPDATE pcol.Prevention SET DateOuverture = @date, ModifieeLe = @maintenant WHERE Id = @id
                 """, ct, [.. parametres]);
             if (touchees != 1) throw new InvalidOperationException($"Prévention {p.Id} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
             // Prevention.Sauve (Prevention.cs:2394-2397) : la premiere instance de la prevention, par date de saisine.
             await geste.EcrireAsync("""
-                UPDATE v2.PREVENTION SET
-                    PREVE_CODE_ACTE_PROCE = (SELECT TOP (1) i.TypeActeProcedure FROM pcol.Instance AS i WHERE i.IdPrevention = @id
+                UPDATE pcol.Prevention SET
+                    TypeActeProcedure = (SELECT TOP (1) i.TypeActeProcedure FROM pcol.Instance AS i WHERE i.IdPrevention = @id
                                              ORDER BY i.DateSaisine, i.Id),
-                    PREVE_DATE_ACTE = (SELECT TOP (1) i.DateActe FROM pcol.Instance AS i WHERE i.IdPrevention = @id
+                    DateActe = (SELECT TOP (1) i.DateActe FROM pcol.Instance AS i WHERE i.IdPrevention = @id
                                        ORDER BY i.DateSaisine, i.Id)
-                WHERE PREVE_ID_PREVE = @id AND PREVE_CODE_ACTE_PROCE IS NULL
+                WHERE Id = @id AND TypeActeProcedure IS NULL
                   AND EXISTS (SELECT 1 FROM pcol.Instance AS i WHERE i.IdPrevention = @id)
                 """, ct, new SqlParameter("@id", p.Id));
             if (suitePrevue is not null) await EcrireSuiteAsync(suitePrevue);
@@ -1455,18 +1456,18 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             }
         }
 
-        // Les chiffres (lot 30) : la ligne de v2.CHIFFRES_PC est mise a jour (seules ses colonnes qui changent), ou creee a la premiere saisie.
+        // Les chiffres (lot 30) : la ligne de pcol.ChiffresProcedure est mise a jour (seules ses colonnes qui changent), ou creee a la premiere saisie.
         // Une case est NOT NULL dans RIG_DEV (BASE CHIFFRES_PC.cs:160-181, defaut faux) : non saisie a la creation, elle vaut faux. La devise EUR
         // comme la creation de PC (EcrivainNouvellesProcedures.cs:451-455) ; RIG v2 la prend du greffe (BASE CHIFFRES_PC.cs:76).
         if (chiffresPrevus is { } cp)
         {
-            var porteurChiffres = p.Pc ? "CHFPC_ID_PRCLL" : "CHFPC_ID_PREVE";
+            var porteurChiffres = p.Pc ? "IdProcedure" : "IdPrevention";
             var objetChiffres = $"les chiffres économiques de {p.EnMots}";
             var nombre = cp.Modifies.Count;
             if (cp.Cible is { } lus)
             {
                 var pares = cp.Nouveaux.ToList();
-                await geste.EcrireAsync($"UPDATE v2.CHIFFRES_PC SET {string.Join(", ", pares.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE CHFPC_ID_CHFFP = @id",
+                await geste.EcrireAsync($"UPDATE pcol.ChiffresProcedure SET {string.Join(", ", pares.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE Id = @id",
                     ct, [.. pares.Select((kv, i) => new SqlParameter($"@v{i}", kv.Value ?? DBNull.Value)), new SqlParameter("@id", lus.Id)]);
                 tracesAjouts.Add(new TraceGeste("affaire", objetChiffres, lus.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                     ValeursChiffres(cp.Modifies, lus.Valeurs), ValeursChiffres(cp.Modifies, cp.Nouveaux)));
@@ -1474,10 +1475,10 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             else
             {
                 // Une ligne créée prend la devise du greffe (ChiffresPc.Sauve, Outils\DLL\RigMetier\JUDICIAIRE\ChiffresPc.cs:235-238), jamais « EUR » en dur.
-                var valeurs = new Dictionary<string, object?> { [porteurChiffres] = p.Id, ["CHFPC_MONNAIE"] = await DeviseGreffeAsync(geste, ct) };
+                var valeurs = new Dictionary<string, object?> { [porteurChiffres] = p.Id, ["Monnaie"] = await DeviseGreffeAsync(geste, ct) };
                 foreach (var c in Chiffres.Where(x => x.Type == TypeChiffre.Case)) valeurs[c.Colonne] = false;
                 foreach (var (colonne, valeur) in cp.Nouveaux) valeurs[colonne] = valeur;
-                var idChiffres = await geste.InsererAsync("v2.CHIFFRES_PC", "CHFPC_ID_CHFFP", valeurs, ct);
+                var idChiffres = await geste.InsererAsync("pcol.ChiffresProcedure", "Id", valeurs, ct);
                 tracesAjouts.Add(new TraceGeste("affaire", objetChiffres, idChiffres.ToString(CultureInfo.InvariantCulture), "a cree", null,
                     ValeursChiffres(cp.Modifies, cp.Nouveaux)));
             }

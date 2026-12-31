@@ -59,7 +59,7 @@ public static class ReleveComptePc
         string numPc;
         await using (var cmd = new SqlCommand(groupePc
             ? "SELECT TOP 1 NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective WHERE IdClient = @c"
-            : "SELECT TOP 1 PREVE_NUM_PRV FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @c", cn))
+            : "SELECT TOP 1 NumeroPrevention AS PREVE_NUM_PRV FROM pcol.Prevention WHERE IdClient = @c", cn))
         {
             cmd.Parameters.AddWithValue("@c", d.Client);
             numPc = Convert.ToString(await cmd.ExecuteScalarAsync(ct))?.Trim() ?? "";

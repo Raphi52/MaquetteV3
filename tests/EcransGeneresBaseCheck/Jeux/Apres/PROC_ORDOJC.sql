@@ -4,8 +4,6 @@
 -- Serveur/Socle/EcransGeneres/EcrivainOrdonnancesJugeCommissaire.cs. Le code affaire KCC7 (JRJC, type d'instance JC) : PROC_INTEGCREANCE.sql.
 -- Les colonnes que les jeux joues avant n'ont pas creees sont ajoutees avec leur type de RIG_DEV (INFORMATION_SCHEMA.COLUMNS, 21/12/2026).
 
-IF COL_LENGTH('v2.CREANCE_TRANSITOIRE', 'CRTRA_NOM_DEBITEUR') IS NULL ALTER TABLE v2.CREANCE_TRANSITOIRE ADD CRTRA_NOM_DEBITEUR varchar(100) NULL;
-IF COL_LENGTH('v2.CREANCE_TRANSITOIRE', 'CRTRA_TOTAL_DECLARE') IS NULL ALTER TABLE v2.CREANCE_TRANSITOIRE ADD CRTRA_TOTAL_DECLARE money NULL;
 -- Le type de decision, tel que CboTypeDecision_ChangementValeur le lit (EtapesInstanceV2.TypeAsync).
 -- Ce que la MJUD ecrit et que le banc compare a RIG_DEV (Apres/PROC_ORDOJC.gestes).
 
@@ -55,7 +53,7 @@ INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (1295051, @aujourdhui, ''Contestation B3 41''), (1295052, @aujourdhui, ''Contestation B3 42''), (1295053, @aujourdhui, ''Contestation B3 43''),
     (1295054, @aujourdhui, ''Contestation B3 44''), (1295055, @aujourdhui, ''Contestation B3 45''), (1295056, @aujourdhui, ''Requete B3 46''),
     (1295057, @aujourdhui, ''Contestation B3 47''), (1295058, @aujourdhui, ''Contestation B3 48''), (1295059, @aujourdhui, ''Contestation B3 49'');
-INSERT INTO v2.CREANCE_TRANSITOIRE (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_NUM_PC, CRTRA_NOM_CR, CRTRA_NOM_DEBITEUR, CRTRA_TOTAL_DECLARE, CRTRA_CREANCE_IS_CONTESTE, CRTRA_DEFAUT_REPONSE) VALUES
+INSERT INTO jeu.CreanceRecueV2 (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_NUM_PC, CRTRA_NOM_CR, CRTRA_NOM_DEBITEUR, CRTRA_TOTAL_DECLARE, CRTRA_CREANCE_IS_CONTESTE, CRTRA_DEFAUT_REPONSE) VALUES
     (1295021, DATEADD(day, -40, @aujourdhui), ''L3PC0010'', ''CREANCIER UN B3'', ''DEBITEUR LOT B3'', 1200.00, 1, 0),
     (1295022, DATEADD(day, -40, @aujourdhui), ''L3PC0010'', ''CREANCIER DEUX B3'', ''DEBITEUR LOT B3'', 2500.00, 1, 0),
     (1295023, DATEADD(day, -40, @aujourdhui), ''L3PC0010'', ''CREANCIER TROIS B3'', ''DEBITEUR LOT B3'', 5000.00, 1, 0),

@@ -72,23 +72,16 @@ internal static class SuitePcV2
         public bool RelanceJuges => Colonnes.ContainsKey("DateSolution");
     }
 
-    /// <summary>La colonne qui porte un champ de la suite : celle de la table neuve pour une PC, celle de RIG v2 pour une prévention.</summary>
-    private static string ColonneDe(ProcedureLue p, string champ) => p.Pc ? Import.Procedures.ColonneV3("PRCLL_" + champ) : "PREVE_" + champ;
+    /// <summary>La colonne qui porte un champ de la suite : celle de pcol.ProcedureCollective ou de pcol.Prevention.</summary>
+    private static string ColonneDe(ProcedureLue p, string champ) => p.Pc ? Import.Procedures.ColonneV3("PRCLL_" + champ) : Import.Preventions.ColonneV3("PREVE_" + champ);
 
-    /// <summary>La suite de la PC ou de la prévention <paramref name="p"/>, dans la transaction <paramref name="tx"/> si elle est donnée. Les colonnes
-    /// absentes (base de banc) se lisent vides.</summary>
+    /// <summary>La suite de la PC ou de la prévention <paramref name="p"/>, dans la transaction <paramref name="tx"/> si elle est donnée. Une
+    /// prévention n'a pas de seconde clôture : elle se lit vide.</summary>
     internal static async Task<Suite> LireAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
     {
-        var (table, cle) = p.Pc ? ("pcol.ProcedureCollective", "Id") : ("v2.PREVENTION", "PREVE_ID_PREVE");
+        var table = p.Pc ? "pcol.ProcedureCollective" : "pcol.Prevention";
         string[] suffixes = ["CODE_SOLUTION", "DATE_SOLUTION", "CODE_CLOTURE", "DATE_CLOTURE", "CODE_SOLUTION_2", "DATE_SOLUTION_2", "CODE_CLOTURE_2", "DATE_CLOTURE_2"];
-        var presentes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using (var c = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t)", cn, tx))
-        {
-            c.Parameters.AddWithValue("@t", table);
-            await using var r = await c.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct)) presentes.Add(r.GetString(0));
-        }
-        var sql = $"SELECT {string.Join(", ", suffixes.Select(s => p.Pc || presentes.Contains(ColonneDe(p, s)) ? ColonneDe(p, s) : "NULL"))} FROM {table} WHERE {cle} = @id";
+        var sql = $"SELECT {string.Join(", ", suffixes.Select(s => p.Pc || !s.EndsWith("CLOTURE_2", StringComparison.Ordinal) ? ColonneDe(p, s) : "NULL"))} FROM {table} WHERE Id = @id";
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.AddWithValue("@id", p.Id);
@@ -206,9 +199,9 @@ internal static class SuitePcV2
     /// <summary>Écrit les seules colonnes de la suite qui changent, dans la transaction du geste.</summary>
     internal static async Task EcrireAsync(GesteEnCours geste, ProcedureLue p, SuitePrevue prevue, CancellationToken ct)
     {
-        var (table, cle) = p.Pc ? ("pcol.ProcedureCollective", "Id") : ("v2.PREVENTION", "PREVE_ID_PREVE");
+        var table = p.Pc ? "pcol.ProcedureCollective" : "pcol.Prevention";
         var paires = prevue.Colonnes.ToList();
-        await geste.EcrireAsync($"UPDATE {table} SET {string.Join(", ", paires.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE {cle} = @id", ct,
+        await geste.EcrireAsync($"UPDATE {table} SET {string.Join(", ", paires.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE Id = @id", ct,
             [.. paires.Select((kv, i) => new SqlParameter($"@v{i}", kv.Value ?? DBNull.Value)), new SqlParameter("@id", p.Id)]);
     }
 

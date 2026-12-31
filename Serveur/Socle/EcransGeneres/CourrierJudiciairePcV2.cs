@@ -156,8 +156,8 @@ internal static class CourrierJudiciairePcV2
         }
 
         string? source = p.NumeroSource.Length > 0 ? p.NumeroSource : null;
-        if (!p.Pc && (await EditionsV2.ColonnesAsync(geste, "v2.PREVENTION", ct)).Contains("PREVE_NUMERO_SOURCE"))
-            await using (var r = await geste.LireAsync("SELECT PREVE_NUMERO_SOURCE FROM v2.PREVENTION WHERE PREVE_ID_PREVE = @id", ct, new SqlParameter("@id", p.Id)))
+        if (!p.Pc && (await EditionsV2.ColonnesAsync(geste, "pcol.Prevention", ct)).Contains("NumeroSource"))
+            await using (var r = await geste.LireAsync("SELECT NumeroSource AS PREVE_NUMERO_SOURCE FROM pcol.Prevention WHERE Id = @id", ct, new SqlParameter("@id", p.Id)))
                 source = await r.ReadAsync(ct) && r[0] is string s && s.Trim().Length > 0 ? s.Trim() : null;
         // Le libellé de la source : le nom de l'affaire de l'entité mère (EntiteMere.NomDemande, :286 ; posé par le tableau des éditions,
         // DemandeEdition.cs:3350-3366), comme l'édition Facture de la modification.

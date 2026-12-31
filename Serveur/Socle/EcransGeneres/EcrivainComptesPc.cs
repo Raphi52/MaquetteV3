@@ -676,8 +676,7 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
         await using (var r = await geste.LireAsync("SELECT TOP (1) IdPayeur AS PRCLL_ID_PYEUR FROM pcol.ProcedureCollective WHERE IdClient = @c AND IdPayeur IS NOT NULL ORDER BY Id", ct,
                          new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.PREVENTION", ct)) return null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) PREVE_ID_PYEUR FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @c AND PREVE_ID_PYEUR IS NOT NULL ORDER BY PREVE_ID_PREVE", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) IdPayeur AS PREVE_ID_PYEUR FROM pcol.Prevention WHERE IdClient = @c AND IdPayeur IS NOT NULL ORDER BY Id", ct,
                          new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
         return null;
@@ -785,7 +784,7 @@ internal sealed class EcrivainTiersPayeurDefautPc : IEcrivainEcran
             payeur = debiteur.Value;
         }
         await geste.EcrireAsync(prevention
-            ? "UPDATE v2.PREVENTION SET PREVE_ID_PYEUR = @p, PREVE_ID_CLIEN = @c WHERE PREVE_ID_PREVE = @id"
+            ? "UPDATE pcol.Prevention SET IdPayeur = @p, IdClient = @c WHERE Id = @id"
             : "UPDATE pcol.ProcedureCollective SET IdPayeur = @p, IdClient = @c WHERE Id = @id", ct,
             new SqlParameter("@p", payeur), new SqlParameter("@c", idClient), new SqlParameter("@id", id.Value));
         var objet = prevention ? $"la prévention {numeroLu}" : $"la PC {numeroLu}";
@@ -805,10 +804,9 @@ internal sealed class EcrivainTiersPayeurDefautPc : IEcrivainEcran
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
                 return (r.GetInt32(0), FormeLigne.Texte(r, "PRCLL_NUM_PC"), CriteresConsultation.EntierDe(r, "PRCLL_ID_CLIEN"), CriteresConsultation.EntierDe(r, "PRCLL_ID_PYEUR"), false);
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.PREVENTION", ct)) return (null, numero, null, null, false);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) p.PREVE_ID_PREVE, p.PREVE_NUM_PRV, p.PREVE_ID_CLIEN, p.PREVE_ID_PYEUR FROM v2.PREVENTION AS p
-            LEFT JOIN rec.Client AS c ON c.Id = p.PREVE_ID_CLIEN WHERE p.PREVE_NUM_PRV = @n OR c.Abrege = @n ORDER BY p.PREVE_ID_PREVE
+            SELECT TOP (1) p.Id AS PREVE_ID_PREVE, p.NumeroPrevention AS PREVE_NUM_PRV, p.IdClient AS PREVE_ID_CLIEN, p.IdPayeur AS PREVE_ID_PYEUR FROM pcol.Prevention AS p
+            LEFT JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.NumeroPrevention = @n OR c.Abrege = @n ORDER BY p.Id
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
                 return (r.GetInt32(0), FormeLigne.Texte(r, "PREVE_NUM_PRV"), CriteresConsultation.EntierDe(r, "PREVE_ID_CLIEN"), CriteresConsultation.EntierDe(r, "PREVE_ID_PYEUR"), true);
@@ -818,7 +816,7 @@ internal sealed class EcrivainTiersPayeurDefautPc : IEcrivainEcran
     /// <summary>NombrePcUtilisantCeCOmpte (:405-420) : les PC (ou préventions) déjà au compte.</summary>
     private static async Task<int> NombreProceduresAsync(GesteEnCours geste, int client, bool prevention, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync(prevention ? "SELECT COUNT(*) FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @c" : "SELECT COUNT(*) FROM pcol.ProcedureCollective WHERE IdClient = @c",
+        await using var r = await geste.LireAsync(prevention ? "SELECT COUNT(*) FROM pcol.Prevention WHERE IdClient = @c" : "SELECT COUNT(*) FROM pcol.ProcedureCollective WHERE IdClient = @c",
             ct, new SqlParameter("@c", client));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
     }

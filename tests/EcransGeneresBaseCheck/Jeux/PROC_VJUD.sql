@@ -6,10 +6,6 @@
 -- PROC_VJUD.recherches est celle de PROC_VNOTIF.sql (1400211, « 2026P00211 »).
 -- Colonnes lues ajoutees aux tables du banc et des jeux precedents, aux types de RIG_DEV (SSDT INSTANCE.sql,
 -- PROCEDURE_COLLECTIVE.sql, PREVENTION.sql, EVENEMENT_PROCEDURE.sql).
-IF OBJECT_ID(N'v2.PREVENTION') IS NULL
-    CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_NUM_PRV varchar(10) NULL, PREVE_NOM_AFFAIRE varchar(250) NULL);
-IF COL_LENGTH('v2.PREVENTION', 'PREVE_DATE_OUVERTURE') IS NULL ALTER TABLE v2.PREVENTION ADD PREVE_DATE_OUVERTURE date NULL;
-IF COL_LENGTH('v2.PREVENTION', 'PREVE_DATE_ACTE') IS NULL ALTER TABLE v2.PREVENTION ADD PREVE_DATE_ACTE datetime NULL;
 -- Les tables de la fiche (parties, decisions) : leurs colonnes lues.
 
 -- Les colonnes viennent peut-etre d'etre ajoutees : insertion compilee a part.

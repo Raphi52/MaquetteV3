@@ -39,8 +39,6 @@ SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Les colonnes que les gestes de TRA-015 lisent et reportent (GestesEntreprises.cs), dans les tables v2.* que les jeux precedents ont
 -- creees sans elles (int NULL, comme dans RIG_DEV). Une table absente compte pour zero (LectureEntreprises.TableV2Async).
-IF OBJECT_ID(N'v2.PREVENTION') IS NOT NULL AND COL_LENGTH('v2.PREVENTION', 'PREVE_ID_RPRTR') IS NULL ALTER TABLE v2.PREVENTION ADD PREVE_ID_RPRTR int NULL;
-IF OBJECT_ID(N'v2.PREVENTION') IS NOT NULL AND COL_LENGTH('v2.PREVENTION', 'PREVE_ID_DSRCS') IS NULL ALTER TABLE v2.PREVENTION ADD PREVE_ID_DSRCS int NULL;
 
 -- Les fonctions des trois boutons (PROCESSUS_ET_FONCTIONALITE de RIG_DEV, PROCVB6) : RCS_RAPP ouvre l'ecran (le banc la donne au role BANC,
 -- DroitsDesGestes.cs) ; RCS_DISS et XENTREP au role BANC ici. Un agent qui n'a QUE RCS_RAPP (banc.l10.rapp, role BANC_L10, admis comme

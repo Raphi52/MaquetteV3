@@ -197,8 +197,6 @@ internal static class Banc
                 DMEER_DATE_ENVOI datetime NULL, DMEER_EMAIL varchar(128) NULL, DMEER_ERREUR varchar(max) NULL, DMEER_DATE_CREATION datetime NULL,
                 DMEER_IS_A_RENVOYER bit NOT NULL);
             -- Les affaires judiciaires et leurs decisions (les colonnes que la GED lit).
-            CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_NUM_PRV varchar(11) NULL, PREVE_ID_PREVE_JOINTE int NULL);
-            CREATE TABLE v2.MESURE (MSINS_ID_MSINS int NOT NULL PRIMARY KEY, MSINS_NUM_MESURE varchar(11) NULL, MSINS_ID_INSTN int NULL);
             -- La GED judiciaire de RIG v2 (VIDIGED_*), colonnes et nullites de RIG_DEV.
             CREATE TABLE v2.VIDIGED_PARAMETRAGE_COPIE_CONFORME (VGPRMCC_ID_VGPRMCC int IDENTITY(1, 1) NOT NULL PRIMARY KEY, VGPRMCC_VALEUR varchar(50) NOT NULL, VGPRMCC_LIBELLE varchar(100) NULL,
                 VGPRMCC_ENTETE_TEXTE varchar(max) NULL, VGPRMCC_ENTETE_POSITION varchar(10) NULL, VGPRMCC_ENTETE_PREMIERE_PAGE bit NULL, VGPRMCC_ENTETE_POLICE varchar(50) NULL, VGPRMCC_ENTETE_TAILLE int NULL,
@@ -231,7 +229,7 @@ internal static class Banc
             VALUES ('GEDJUD', 'Documents du greffe', 'Veuillez trouver les documents du greffe.', 0, 'greffe@banc.example', 'archives@banc.example', 'GED judiciaire');
             -- Une PC et sa PC jointe (chacune son instance et sa decision), une PC d'une autre affaire, une prevention sans prevention jointe.
             INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_ID_PRCLL_PC_JOINTE) VALUES (3970101, '2026PC0001', NULL), (3970102, '2026PC0002', 3970101), (3970103, '2026PC0003', NULL);
-            INSERT INTO v2.PREVENTION VALUES (3970401, '2026PR0001', NULL);
+            INSERT INTO jeu.PreventionV2 (PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_ID_PREVE_JOINTE) VALUES (3970401, '2026PR0001', NULL);
             INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_ID_PRCLL, INSTN_ID_PREVE) VALUES (3970201, '2026J00001', 3970101, NULL), (3970202, '2026J00002', 3970102, NULL), (3970203, '2026J00003', 3970103, NULL),
                 (3970204, '2026J00004', NULL, 3970401);
             INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN) VALUES ('JGOUV', 'Jugement d''ouverture'), ('JGCLO', 'Jugement de clôture');

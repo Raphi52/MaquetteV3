@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// La liste « Autre chiffre » de l'étape des chiffres économiques (lot 48 du plan-0b5d53ce, 10/12/2026) : un autre chiffre de la PC ou de la prévention
-/// (v2.AUTRE_CHIFFRE, rattaché à sa ligne de v2.CHIFFRES_PC par ACHFF_ID_CHFFP) s'ajoute, se modifie ou se supprime, un à la fois, dans la section
+/// (pcol.AutreChiffre, rattaché à sa ligne de pcol.ChiffresProcedure par IdChiffres) s'ajoute, se modifie ou se supprime, un à la fois, dans la section
 /// « Chiffres économiques » de la fiche PROC_MPC. L'autre chiffre à modifier ou supprimer se choisit en cochant sa ligne (ChampFiche.Choix).
 ///
 /// SOURCE (ancien RIG) : OPE_AUTRE_CHIFFRE.cs / .Designer.cs (Rig_Etape_Instance\PROCEDURE_COLLECTIVE\Saisie\ETP_CHIFFRES_PC) ; ChiffresPc.Sauve
@@ -59,14 +59,14 @@ internal static class AutresChiffresPcV2
     internal static async Task<IReadOnlyList<AutreChiffre>> LireAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
     {
         var sql = $"""
-            SELECT a.ACHFF_ID_ACHFF AS Id, a.ACHFF_NUM_ORDRE AS Ordre, RTRIM(a.ACHFF_CODE_CHIFFRE) AS Code, ISNULL(RTRIM(cc.R_CODECHIFFR_LIBELLE_ECRAN), '') AS Libelle,
-                   a.ACHFF_LOGIQUE_EXERCICE AS Logique, a.ACHFF_DATE AS DateChiffre, ISNULL(RTRIM(a.ACHFF_DUREE), '') AS Duree, a.ACHFF_NOMBRE AS Nombre,
-                   a.ACHFF_MONTANT AS Montant, a.ACHFF_HORS_TAXE AS HorsTaxe, ISNULL(RTRIM(a.ACHFF_MONNAIE), '') AS Devise,
-                   a.ACHFF_MONTANT_ANTERIEUR AS MontantAnterieur, ISNULL(RTRIM(a.ACHFF_FONCTION_PC), '') AS Fonction, ISNULL(RTRIM(a.ACHFF_ABREGE_ORGANE), '') AS Organe
-            FROM v2.AUTRE_CHIFFRE AS a
-            JOIN v2.CHIFFRES_PC AS c ON c.CHFPC_ID_CHFFP = a.ACHFF_ID_CHFFP
-            LEFT JOIN v2.CODE_CHIFFRE AS cc ON cc.R_CODECHIFFR_VALEUR = a.ACHFF_CODE_CHIFFRE
-            WHERE c.CHFPC_ID_{(p.Pc ? "PRCLL" : "PREVE")} = @id ORDER BY a.ACHFF_NUM_ORDRE, a.ACHFF_ID_ACHFF
+            SELECT a.Id AS Id, a.Ordre AS Ordre, RTRIM(a.TypeChiffre) AS Code, ISNULL(RTRIM(cc.Libelle), '') AS Libelle,
+                   a.EstLogiqueExercice AS Logique, a.DateChiffre AS DateChiffre, ISNULL(RTRIM(a.Duree), '') AS Duree, a.Nombre AS Nombre,
+                   a.Montant AS Montant, a.EstHorsTaxe AS HorsTaxe, ISNULL(RTRIM(a.Monnaie), '') AS Devise,
+                   a.MontantAnterieur AS MontantAnterieur, ISNULL(RTRIM(a.FonctionOrgane), '') AS Fonction, ISNULL(RTRIM(a.AbregeOrgane), '') AS Organe
+            FROM pcol.AutreChiffre AS a
+            JOIN pcol.ChiffresProcedure AS c ON c.Id = a.IdChiffresProcedure
+            LEFT JOIN pcol.TypeChiffre AS cc ON cc.Code = a.TypeChiffre
+            WHERE c.{(p.Pc ? "IdProcedure" : "IdPrevention")} = @id ORDER BY a.Ordre, a.Id
             """;
         LectureV2.ExigerLecture(sql);
         var liste = new List<AutreChiffre>();
@@ -129,8 +129,8 @@ internal static class AutresChiffresPcV2
         var codeFinal = code.Length > 0 ? code : cible!.Code;
         bool taxeOuAcompte;
         await using (var r = await geste.LireAsync("""
-            SELECT CAST(ISNULL(R_CODECHIFFR_UTILISABLE_SAISIE, 0) AS bit), CAST(ISNULL(R_CODECHIFFR_TAXE, 0) AS bit), CAST(ISNULL(R_CODECHIFFR_ACOMPTE, 0) AS bit)
-            FROM v2.CODE_CHIFFRE WHERE R_CODECHIFFR_VALEUR = @c
+            SELECT CAST(ISNULL(EstActif, 0) AS bit), CAST(ISNULL(EstTaxe, 0) AS bit), CAST(ISNULL(EstAcompte, 0) AS bit)
+            FROM pcol.TypeChiffre WHERE Code = @c
             """, ct, new SqlParameter("@c", codeFinal)))
         {
             if (!await r.ReadAsync(ct)) return (null, Rouge(ChampCode, $"« {codeFinal} » n'est pas un code chiffre de la base du greffe (CODE_CHIFFRE)."));
@@ -146,7 +146,7 @@ internal static class AutresChiffresPcV2
             if (cible is not null) avant[libelle] = avantTexte;
             apres[libelle] = apresTexte;
         }
-        if (code.Length > 0) Poser("ACHFF_CODE_CHIFFRE", ChampCode, code, cible?.Code ?? "", code);
+        if (code.Length > 0) Poser("TypeChiffre", ChampCode, code, cible?.Code ?? "", code);
 
         bool? Case(string libelle, out IssueGeste? refus)
         {
@@ -157,7 +157,7 @@ internal static class AutresChiffresPcV2
             refus = Rouge(libelle, $"« {libelle} » : « oui » ou « non » ({t}).");
             return null;
         }
-        if (Case(ChampLogique, out var refusLogique) is { } logique) Poser("ACHFF_LOGIQUE_EXERCICE", ChampLogique, logique, Oui(cible?.Logique), Oui(logique));
+        if (Case(ChampLogique, out var refusLogique) is { } logique) Poser("EstLogiqueExercice", ChampLogique, logique, Oui(cible?.Logique), Oui(logique));
         if (refusLogique is not null) return (null, refusLogique);
 
         DateTime? date = cible?.Date;
@@ -166,12 +166,12 @@ internal static class AutresChiffresPcV2
             if (!DateTime.TryParseExact(texteDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
                 return (null, Rouge(ChampDate, $"« {ChampDate} » : date illisible ({texteDate})."));
             date = d;
-            Poser("ACHFF_DATE", ChampDate, d, FormeLigne.DateFiche(cible?.Date), FormeLigne.DateFiche(d));
+            Poser("DateChiffre", ChampDate, d, FormeLigne.DateFiche(cible?.Date), FormeLigne.DateFiche(d));
         }
         if (S(ChampDuree) is { Length: > 0 } duree)
         {
             if (duree.Length > 2) return (null, Rouge(ChampDuree, $"« {ChampDuree} » : 2 caractères au plus ({duree})."));
-            Poser("ACHFF_DUREE", ChampDuree, duree, cible?.Duree ?? "", duree);
+            Poser("Duree", ChampDuree, duree, cible?.Duree ?? "", duree);
         }
 
         static bool Lire(string texte, out decimal m) => decimal.TryParse(texte.Replace(" ", "").Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
@@ -188,9 +188,9 @@ internal static class AutresChiffresPcV2
             if (monetaires.FirstOrDefault(c => S(c).Length > 0) is { } cache)
                 return (null, Rouge(cache, $"« {cache} » ne se saisit pas avec un nombre (RIG v2 le cache et le vide) : videz-le."));
             // Le nombre vide le montant, le hors taxe, la devise et le montant antérieur (Reset, :111-115).
-            Poser("ACHFF_NOMBRE", ChampNombre, (double)n, cible?.Nombre?.ToString("0.##", Francais) ?? "", n.ToString("0.##", Francais));
-            foreach (var (colonne, libelle, actuel) in new[] { ("ACHFF_MONTANT", ChampMontant, Montant(cible?.Montant)), ("ACHFF_HORS_TAXE", ChampHorsTaxe, Oui(cible?.HorsTaxe)),
-                                                               ("ACHFF_MONNAIE", ChampDevise, cible?.Devise ?? ""), ("ACHFF_MONTANT_ANTERIEUR", ChampMontantAnterieur, Montant(cible?.MontantAnterieur)) })
+            Poser("Nombre", ChampNombre, (double)n, cible?.Nombre?.ToString("0.##", Francais) ?? "", n.ToString("0.##", Francais));
+            foreach (var (colonne, libelle, actuel) in new[] { ("Montant", ChampMontant, Montant(cible?.Montant)), ("EstHorsTaxe", ChampHorsTaxe, Oui(cible?.HorsTaxe)),
+                                                               ("Monnaie", ChampDevise, cible?.Devise ?? ""), ("MontantAnterieur", ChampMontantAnterieur, Montant(cible?.MontantAnterieur)) })
                 if (cible is null || actuel.Length > 0) Poser(colonne, libelle, null, actuel, "");
             montant = null;
         }
@@ -200,23 +200,25 @@ internal static class AutresChiffresPcV2
             {
                 if (!Lire(montantSaisi, out var m)) return (null, Rouge(ChampMontant, $"« {ChampMontant} » : un montant est attendu ({montantSaisi})."));
                 montant = m;
-                Poser("ACHFF_MONTANT", ChampMontant, m, Montant(cible?.Montant), Montant(m));
+                Poser("Montant", ChampMontant, m, Montant(cible?.Montant), Montant(m));
                 // Le montant vide le nombre (Reset, :125-127).
-                if (cible?.Nombre is not null) Poser("ACHFF_NOMBRE", ChampNombre, null, cible.Nombre.Value.ToString("0.##", Francais), "");
+                if (cible?.Nombre is not null) Poser("Nombre", ChampNombre, null, cible.Nombre.Value.ToString("0.##", Francais), "");
             }
-            if (Case(ChampHorsTaxe, out var refusHt) is { } ht) Poser("ACHFF_HORS_TAXE", ChampHorsTaxe, ht, Oui(cible?.HorsTaxe), Oui(ht));
+            if (Case(ChampHorsTaxe, out var refusHt) is { } ht) Poser("EstHorsTaxe", ChampHorsTaxe, ht, Oui(cible?.HorsTaxe), Oui(ht));
             if (refusHt is not null) return (null, refusHt);
             if (S(ChampDevise).ToUpperInvariant() is { Length: > 0 } devise)
             {
                 if (devise.Length > 3) return (null, Rouge(ChampDevise, $"« {ChampDevise} » : 3 lettres au plus ({devise})."));
-                Poser("ACHFF_MONNAIE", ChampDevise, devise, cible?.Devise ?? "", devise);
+                if (await DepotsPcV2.ValeurInconnueAsync(geste, ListeDeCodes.Referentiel("MONNAIE"), devise, ct))
+                    return (null, Rouge(ChampDevise, $"« {ChampDevise} » : « {devise} » n'est pas une monnaie de la base du greffe."));
+                Poser("Monnaie", ChampDevise, devise, cible?.Devise ?? "", devise);
             }
             else if (cible is null && await EcrivainProceduresCollectives.DeviseGreffeAsync(geste, ct) is { } deviseGreffe)
-                Poser("ACHFF_MONNAIE", ChampDevise, deviseGreffe, "", deviseGreffe);
+                Poser("Monnaie", ChampDevise, deviseGreffe, "", deviseGreffe);
             if (S(ChampMontantAnterieur) is { Length: > 0 } texteAnterieur)
             {
                 if (!Lire(texteAnterieur, out var a)) return (null, Rouge(ChampMontantAnterieur, $"« {ChampMontantAnterieur} » : un montant est attendu ({texteAnterieur})."));
-                Poser("ACHFF_MONTANT_ANTERIEUR", ChampMontantAnterieur, a, Montant(cible?.MontantAnterieur), Montant(a));
+                Poser("MontantAnterieur", ChampMontantAnterieur, a, Montant(cible?.MontantAnterieur), Montant(a));
             }
         }
 
@@ -241,13 +243,13 @@ internal static class AutresChiffresPcV2
             {
                 if (fonction.Length > 5 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM pcol.FonctionOrgane WHERE Code = @v", fonction, ct))
                     return (null, Rouge(ChampFonction, $"« {fonction} » n'est pas une fonction de la base du greffe (FONCTION_PC)."));
-                Poser("ACHFF_FONCTION_PC", ChampFonction, fonction, cible?.Fonction ?? "", fonction);
+                Poser("FonctionOrgane", ChampFonction, fonction, cible?.Fonction ?? "", fonction);
             }
             if (organe.Length > 0)
             {
                 if (organe.Length > 16 || !await ExisteAsync(geste, "SELECT TOP (1) 1 FROM pcol.MandataireJudiciaire WHERE Abrege = @v AND EstActif = 1", organe, ct))
                     return (null, Rouge(ChampOrgane, $"« {organe} » n'est pas l'abrégé d'un mandataire actif de la base du greffe (MANDATAIRE_PC)."));
-                Poser("ACHFF_ABREGE_ORGANE", ChampOrgane, organe, cible?.Organe ?? "", organe);
+                Poser("AbregeOrgane", ChampOrgane, organe, cible?.Organe ?? "", organe);
             }
         }
 
@@ -273,21 +275,21 @@ internal static class AutresChiffresPcV2
             var objet = $"l'autre chiffre n° {rang} ({cible.Code}) de {p.EnMots}";
             if (prevu.Supprimer)
             {
-                await geste.EcrireAsync("DELETE FROM v2.AUTRE_CHIFFRE WHERE ACHFF_ID_ACHFF = @id", ct, new SqlParameter("@id", cible.Id));
+                await geste.EcrireAsync("DELETE FROM pcol.AutreChiffre WHERE Id = @id", ct, new SqlParameter("@id", cible.Id));
                 // Les suivants renumérotés 1..n, en deux temps (rang négatif d'abord : l'unicité du rang par ligne de chiffres, ChiffresPc.cs:250-258).
                 var restants = liste.Where(a => a.Id != cible.Id).Select((a, k) => (a, Rang: (short)(k + 1))).Where(x => x.a.Ordre != x.Rang).ToList();
                 foreach (var (a, nouveau) in restants)
-                    await geste.EcrireAsync("UPDATE v2.AUTRE_CHIFFRE SET ACHFF_NUM_ORDRE = @o WHERE ACHFF_ID_ACHFF = @id", ct,
+                    await geste.EcrireAsync("UPDATE pcol.AutreChiffre SET Ordre = @o WHERE Id = @id", ct,
                         new SqlParameter("@o", (short)-nouveau), new SqlParameter("@id", a.Id));
                 foreach (var (a, nouveau) in restants)
-                    await geste.EcrireAsync("UPDATE v2.AUTRE_CHIFFRE SET ACHFF_NUM_ORDRE = @o WHERE ACHFF_ID_ACHFF = @id", ct,
+                    await geste.EcrireAsync("UPDATE pcol.AutreChiffre SET Ordre = @o WHERE Id = @id", ct,
                         new SqlParameter("@o", nouveau), new SqlParameter("@id", a.Id));
                 traces.Add(new("affaire", objet, cible.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
                     new Dictionary<string, string>(prevu.Avant, StringComparer.Ordinal), null));
                 return (traces, $"autre chiffre n° {rang} supprimé");
             }
             var paires = prevu.Valeurs.ToList();
-            await geste.EcrireAsync($"UPDATE v2.AUTRE_CHIFFRE SET {string.Join(", ", paires.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE ACHFF_ID_ACHFF = @id", ct,
+            await geste.EcrireAsync($"UPDATE pcol.AutreChiffre SET {string.Join(", ", paires.Select((kv, i) => $"{kv.Key} = @v{i}"))} WHERE Id = @id", ct,
                 [.. paires.Select((kv, i) => new SqlParameter($"@v{i}", kv.Value ?? DBNull.Value)), new SqlParameter("@id", cible.Id)]);
             traces.Add(new("affaire", objet, cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new Dictionary<string, string>(prevu.Avant, StringComparer.Ordinal), new Dictionary<string, string>(prevu.Apres, StringComparer.Ordinal)));
@@ -299,21 +301,21 @@ internal static class AutresChiffresPcV2
         var idChiffres = (await ChiffresAsync(geste.Base, geste.Transaction, p, ct))?.Id;
         if (idChiffres is null)
         {
-            var valeursChiffres = new Dictionary<string, object?> { [p.Pc ? "CHFPC_ID_PRCLL" : "CHFPC_ID_PREVE"] = p.Id,
-                                                                    ["CHFPC_MONNAIE"] = await EcrivainProceduresCollectives.DeviseGreffeAsync(geste, ct) };
+            var valeursChiffres = new Dictionary<string, object?> { [p.Pc ? "IdProcedure" : "IdPrevention"] = p.Id,
+                                                                    ["Monnaie"] = await EcrivainProceduresCollectives.DeviseGreffeAsync(geste, ct) };
             foreach (var c in Chiffres.Where(x => x.Type == TypeChiffre.Case)) valeursChiffres[c.Colonne] = false;
-            idChiffres = await geste.InsererAsync("v2.CHIFFRES_PC", "CHFPC_ID_CHFFP", valeursChiffres, ct);
+            idChiffres = await geste.InsererAsync("pcol.ChiffresProcedure", "Id", valeursChiffres, ct);
             traces.Add(new("affaire", $"les chiffres économiques de {p.EnMots}", idChiffres.Value.ToString(CultureInfo.InvariantCulture), "a cree", null, null));
         }
         var nouveauRang = (short)(liste.Count + 1);
         var ligne = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["ACHFF_ID_CHFFP"] = idChiffres.Value, ["ACHFF_NUM_ORDRE"] = nouveauRang, ["ACHFF_LOGIQUE_EXERCICE"] = false,
+            ["IdChiffresProcedure"] = idChiffres.Value, ["Ordre"] = nouveauRang, ["EstLogiqueExercice"] = false,
         };
         foreach (var (colonne, valeur) in prevu.Valeurs) ligne[colonne] = valeur;
-        var id = await geste.InsererAsync("v2.AUTRE_CHIFFRE", "ACHFF_ID_ACHFF", ligne, ct);
+        var id = await geste.InsererAsync("pcol.AutreChiffre", "Id", ligne, ct);
         traces.Add(new("affaire", $"l'autre chiffre n° {nouveauRang} de {p.EnMots}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new Dictionary<string, string>(prevu.Apres, StringComparer.Ordinal)));
-        return (traces, $"autre chiffre n° {nouveauRang} ajouté ({prevu.Valeurs["ACHFF_CODE_CHIFFRE"]})");
+        return (traces, $"autre chiffre n° {nouveauRang} ajouté ({prevu.Valeurs["TypeChiffre"]})");
     }
 }

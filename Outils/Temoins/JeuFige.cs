@@ -92,6 +92,17 @@ public sealed class BasesDuPassage : IAsyncDisposable
                 WHERE i.INSRC_ID_RGAUT IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.REGISTRE_AUTHENTIQUE AS r WHERE r.RGAUT_ID_RGAUT = i.INSRC_ID_RGAUT);
                 SET IDENTITY_INSERT dbo.REGISTRE_AUTHENTIQUE OFF;
                 """, ct);
+            // Meme cause (lot 22 du plan-ed72ac5b) : 148 des 223 preventions y citent un dossier du registre et 138 une entreprise restes sur RIG_DEV, ou aucune n'en manque (2 338 preventions, mesure le
+            // 31/12/2026). pcol.Prevention en fait des cles : le dossier absent est retire du lien (rien a montrer, comme avant), l'entreprise absente devient une fiche sans contenu.
+            await ExecuterAsync(bases.ConnexionCopie, """
+                UPDATE p SET PREVE_ID_DSRCS = NULL FROM dbo.PREVENTION AS p
+                WHERE p.PREVE_ID_DSRCS IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.DOSSIER_RCS AS d WHERE d.DSSRC_ID_DSRCS = p.PREVE_ID_DSRCS);
+                SET IDENTITY_INSERT dbo.ENTREPRISE ON;
+                INSERT dbo.ENTREPRISE (ENTRP_ID_RPRTR, ENTRP_CIVILITE, ENTRP_DESIGNATION, ENTRP_COMPLEMENT_DESIGN, ENTRP_ETAT_INFO)
+                SELECT DISTINCT p.PREVE_ID_RPRTR, 'PM', 'ENTREPRISE HORS DE LA COPIE', '', '1' FROM dbo.PREVENTION AS p
+                WHERE p.PREVE_ID_RPRTR IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.ENTREPRISE AS e WHERE e.ENTRP_ID_RPRTR = p.PREVE_ID_RPRTR);
+                SET IDENTITY_INSERT dbo.ENTREPRISE OFF;
+                """, ct);
             // L'agent des temoins lit TOUT : la fonction « Commandes web », nee dans la V3, n'est donnee a personne dans une base transferee, et
             // ses routes n'ouvrent qu'a un agent DU greffe (AdressesCommandesWeb.AutoriseAsync). Dans la copie du passage seulement.
             await ExecuterAsync(bases.ConnexionV3, """

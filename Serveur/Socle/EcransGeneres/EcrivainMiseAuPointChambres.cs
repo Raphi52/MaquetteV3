@@ -392,10 +392,10 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
         if (mesureLiee is null) return new DecisionCreee(id, numeroSource, [decision]);
         // La mesure du type lie (Mesure.CreateMesure, Mesure.cs:488-496 : numero source neuf, numero d'ordre 1, type) ; l'instance et
         // la decision lui sont posees a la sauvegarde de la decision (DecisionJudiciaire.Sauve, DecisionJudiciaire.cs:1594-1598).
-        var idMesure = await geste.InsererAsync("v2.MESURE", "MSINS_ID_MSINS", new Dictionary<string, object?>
+        var idMesure = await geste.InsererAsync("pcol.Mesure", "Id", new Dictionary<string, object?>
         {
-            ["MSINS_ID_INSTN"] = idInstance, ["MSINS_ID_DCJDC"] = id, ["MSINS_NUM_ORDRE"] = (short)1, ["MSINS_TYPE_MESURE"] = mesureLiee,
-            ["MSINS_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            ["IdInstance"] = idInstance, ["IdDecision"] = id, ["Ordre"] = (short)1, ["TypeMesure"] = mesureLiee,
+            ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
         }, ct);
         return new DecisionCreee(id, numeroSource, [decision, new TraceGeste("affaire", $"la mesure de la décision du rôle {role}",
             idMesure.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Instance = role, Decision = id, Type = mesureLiee })]);

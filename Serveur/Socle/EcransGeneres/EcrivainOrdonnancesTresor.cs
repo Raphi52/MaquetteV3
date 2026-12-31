@@ -427,12 +427,8 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
                 numero = FormeLigne.Texte(r, "DCJDC_NUM_REPERTOIRE").Trim();
                 typeNumero = FormeLigne.Texte(r, "R_TYPEDECISI_NUM_REPERTOIRE").Trim();
             }
-        var bloquee = false;
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.TPG_ORDONNANCE", ct))
-            await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) 1 FROM v2.TPG_ORDONNANCE AS o INNER JOIN pcol.Decision AS d ON d.Id = o.TPGOR_ID_DCJDC WHERE d.IdInstance = @i
-                """, ct, new SqlParameter("@i", instance.Value)))
-                bloquee = await r.ReadAsync(ct);
+        var bloquee = await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) 1 FROM fac.LigneDemandeTresor AS o INNER JOIN pcol.Decision AS d ON d.Id = o.IdDecision WHERE d.IdInstance = @i", ct,
+                                                   new SqlParameter("@i", instance.Value)) is not (null or DBNull);
         static string? Vide(string s) => s.Length == 0 ? null : s;
         return new Ordonnance(instance.Value, role, Vide(typeRole), Vide(repertoire), decision, Vide(numero), Vide(typeNumero), bloquee);
     }

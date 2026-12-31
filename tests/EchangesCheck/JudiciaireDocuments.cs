@@ -106,11 +106,11 @@ internal static partial class BancJudiciaire
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN ({Vers("'EVT_PROC'")}) OR EVNPR_ID_EVNPR IN (SELECT DPTPC_ID_EVNPR FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")}))", "jeu.EvenementV2");
         await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE IN ({Vers("'DECI_JUDICIAIRE'")}) OR CONVERT(varchar(12), DCJDC_ID_DCJDC) IN ({Vers("'DECISION_JUD'")})", "jeu.DecisionV2");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})", "v2.VIDIGED_INDEX");
-        // Une procédure dont le dossier est un non-inscrit : ce dossier se pose avant elle.
-        await Copier(b, "SELECT NINSC_ID_NINSC AS Id, CONVERT(bit, 1) AS EstMorale, 'NON-INSCRIT ' + CONVERT(varchar(12), NINSC_ID_NINSC) AS Denomination FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN (SELECT PRCLL_ID_NINSC FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_DSRCS IS NULL)", "jeu.NonInscrit");
+        // Une procédure ou une prévention dont le dossier est un non-inscrit : ce dossier se pose avant elle.
+        await Copier(b, "SELECT NINSC_ID_NINSC AS Id, CONVERT(bit, 1) AS EstMorale, 'NON-INSCRIT ' + CONVERT(varchar(12), NINSC_ID_NINSC) AS Denomination FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN (SELECT PRCLL_ID_NINSC FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_DSRCS IS NULL) OR NINSC_ID_NINSC IN (SELECT PREVE_ID_NINSC FROM dbo.PREVENTION WHERE PREVE_ID_DSRCS IS NULL)", "jeu.NonInscrit");
         await Copier(b, "SELECT * FROM dbo.PROCEDURE_COLLECTIVE", "jeu.ProcedureCollectiveV2");
-        await Copier(b, "SELECT * FROM dbo.PREVENTION", "v2.PREVENTION");
-        await Copier(b, "SELECT * FROM dbo.MESURE", "v2.MESURE");
+        await Copier(b, "SELECT * FROM dbo.PREVENTION", "jeu.PreventionV2");
+        await Copier(b, "SELECT * FROM dbo.MESURE", "jeu.MesureV2");
         await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_DATE_ENROLEMENT FROM dbo.INSTANCE", "jeu.InstanceV2");
         await Copier(b, "SELECT PRT_ID_PRT, PRT_ID_INSTN, PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_DESIGNATION FROM dbo.PARTIE WHERE PRT_NUM_ORDRE <= 3 OR PRT_QUALIF_PARTIE NOT LIKE '%1'", "jeu.PartieNommeeV2");
         await Copier(b, "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC", "v2.TRIBUNAL_DIGITAL_NATURE_DOC");
@@ -128,7 +128,7 @@ internal static partial class BancJudiciaire
                     if (numeros.Contains(role)) { memesNumeros++; parOrigine[(string)t["c"]!] = parOrigine.GetValueOrDefault((string)t["c"]!) + 1; } else refuses.Add($"{t["c"]} {t["i"]} : {role} au lieu de {string.Join(' ', numeros)}");
                     await using var r = await geste.LireAsync("""
                         SELECT 1 FROM (SELECT INSTN_NOM_COURANT n FROM jeu.InstanceV2 WHERE INSTN_NUM_ROLE = @r UNION ALL SELECT PRCLL_NOM_AFFAIRE FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_NUM_PC = @r
-                            UNION ALL SELECT PREVE_NOM_AFFAIRE FROM v2.PREVENTION WHERE PREVE_NUM_PRV = @r) x WHERE n = @n
+                            UNION ALL SELECT PREVE_NOM_AFFAIRE FROM jeu.PreventionV2 WHERE PREVE_NUM_PRV = @r) x WHERE n = @n
                         """, default, new SqlParameter("@r", role), new SqlParameter("@n", nom));
                     if (await r.ReadAsync()) memesNoms++;
                 }

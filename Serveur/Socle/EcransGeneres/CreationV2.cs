@@ -21,18 +21,10 @@ internal static class CreationV2
     internal static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, object>> DefautsRigDev =
         new Dictionary<string, IReadOnlyDictionary<string, object>>(StringComparer.OrdinalIgnoreCase)
         {
-            ["v2.PREVENTION"] = new Dictionary<string, object>
-            {
-                ["PREVE_PRV_PRINCIPALE"] = false, ["PREVE_TAE"] = false, ["PREVE_TOP_EXPERIAN"] = false,
-            },
             // Lot 54 du plan-0b5d53ce (12/12/2026) : le tiers payeur d'Expresso (frmPayeurFiche.frm:360-362) laisse PYEUR_IS_ACTIF a son DEFAULT
             // (RigDatabase\dbo\Tables\PAYEUR.sql:14, DEFAULT ((1)) ; :10, PYEUR_IS_PRINCIPAL DEFAULT ((0))) ; la copie V3 de la base de dev refusait
             // l'ajout d'un tiers payeur (erreur 515 sur PYEUR_IS_ACTIF, capture e08 et journal du serveur, meme jour).
             ["v2.PAYEUR"] = new Dictionary<string, object> { ["PYEUR_IS_ACTIF"] = true, ["PYEUR_IS_PRINCIPAL"] = false },
-            // Lot 24 du plan-0b5d53ce (10/12/2026, lus dans la copie rigv3_rep_RIGDEV_20261204_110028) : la créance transitoire d'Expresso
-            // (PlugsEtcrea.insertionGenerique) la laisse à
-            // son DEFAULT ; la copie V3 de la base de dev refusait leur insertion (erreur 515 sur CRTRA_INTEG_APRES, mesurée le même jour).
-            ["v2.CREANCE_TRANSITOIRE"] = new Dictionary<string, object> { ["CRTRA_INTEG_APRES"] = false },
             ["rcs.Depot"] = new Dictionary<string, object>
             {
                 ["EstConfidentiel"] = false, ["EstDispenseAnnexe"] = false, ["EstEnvoyeInpi"] = false,

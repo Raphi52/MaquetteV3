@@ -18,3 +18,11 @@ INSERT INTO pcol.FonctionOrgane (Code, Libelle, EstOrgane, TypeFonction, TypeCof
     (N'JCP', N'juge de la prévention', 1, N'3', NULL), (N'JCS', N'juge commissaire suppléant', 1, N'1', NULL), (N'JCT', N'juge commissaire titulaire', 1, N'1', NULL),
     (N'LIQ', N'liquidateur judiciaire', 1, N'2', N'AJMJ'), (N'LQJ', N'RDC - liquidateur judiciaire', 1, N'2', N'AJMJ'), (N'MAH', N'mandataire ad hoc', 1, N'4', N'AJMJ'),
     (N'MDJ', N'mandataire judiciaire', 1, N'2', N'AJMJ'), (N'MJ', N'mandataire de justice - TSC', 0, N'2', NULL), (N'RDC', N'représentant des créanciers', 1, N'2', N'AJMJ'), (N'SYN', N'Syndic', 0, N'0', NULL);
+-- En quelle qualité le tribunal est saisi et selon quelle procédure (QUALIF_JURIDICTION, QUALIF_PROCEDURE de RIG_DEV, lues le 31/12/2026), que PCOL-014 exige de chaque instance.
+INSERT INTO pcol.QualiteJuridiction (Code, Libelle) VALUES (N'C1', N'TC formation collégial ordinaire'), (N'C2', N'TC formation collégial PC'), (N'C3', N'TC formation collégial dérogatoire'), (N'CJC', N'TC Juge Commissaire'), (N'CJD', N'TC Juge Délégué'), (N'CJR', N'TC juge rapporteur ou mise état'), (N'CP', N'Président TC sur requête'), (N'CR', N'TC en référé'), (N'PRE', N'Prévention');
+INSERT INTO pcol.QualiteProcedure (Code, Libelle) VALUES (N'CN', N'contentieuse débats non publics'), (N'CP', N'contentieuse publicité des débats'), (N'CS', N'contentieuse sans débats'), (N'GD', N'gracieuse sans débats'), (N'GS', N'gracieuse sans débats'), (N'IP', N'procédure injonction de payer'), (N'PN', N'en matière PC débats non publics'), (N'PP', N'en matière PC publicité des débats'), (N'PRE', N'en matière Prévention'), (N'PS', N'en matière PC sans débats');
+-- « K » et « 7 » : hors des listes de RIG_DEV, mais portes par ses 19 499 contestations de creances ; l'import les pose inactifs, sans libelle.
+INSERT INTO pcol.QualiteJuridiction (Code, EstActif) VALUES (N'K', 0);
+INSERT INTO pcol.QualiteProcedure (Code, EstActif) VALUES (N'7', 0);
+-- Les etats d'une creance que les gestes ecrivent (ETAT_CREANCE de RIG_DEV) ; « 0 », « 2 » et « 6 » viennent de Jeux\Retires\PROC_ADDCREANCE.sql.
+INSERT INTO pcol.EtatCreance (Code, EstActif) VALUES (N'1', 0), (N'3', 0), (N'4', 0), (N'5', 0);

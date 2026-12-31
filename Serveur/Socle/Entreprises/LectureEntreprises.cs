@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Entreprises;
 /// phase 3 »). L'entreprise est une PERSONNE (rcs.Personne ; ENTREPRISE de RIG v2, RCS-004), montrée sous son identité courante
 /// (rcs.Identite) : le numéro rendu est celui de cette identité, et un ancien numéro de la même personne y mène aussi. Ses dossiers sont
 /// ceux qui visent l'une de ses identités (rcs.Dossier). Ce qui la cite ailleurs est resté dans sa copie telle quelle
-/// (pcol.ProcedureCollective, v2.PREVENTION) ou vise l'une de ses identités (pcol.Partie, rcs.PartieSurete, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
+/// (pcol.ProcedureCollective, pcol.Prevention) ou vise l'une de ses identités (pcol.Partie, rcs.PartieSurete, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
 /// identités de la personne (PersonnesRcs.MemePersonne). Une table v2.* absente de la base (greffe dont le transfert ne l'a pas copiée)
 /// compte pour zéro : elle n'est ni lue ni écrite (<see cref="TableV2Async"/>).
 ///
@@ -88,7 +88,7 @@ public static class LectureEntreprises
         var dossiers = (await DossiersAsync(cn, tx, [id], ct)).TryGetValue(id, out var d) ? d.ToArray() : [];
         var citations = new CitationsEntreprise(
             await CompterIdentitesAsync(cn, tx, "pcol.ProcedureCollective WHERE 1 = 1", id, ct),
-            await CompterAsync(cn, tx, "PREVENTION", "PREVE_ID_RPRTR", id, ct),
+            await CompterIdentitesAsync(cn, tx, "pcol.Prevention WHERE 1 = 1", id, ct),
             await CompterIdentitesAsync(cn, tx, "pcol.Partie WHERE 1 = 1", id, ct),
             await CompterIdentitesAsync(cn, tx, "rcs.PartieSurete WHERE Qualite = N'Debiteur'", id, ct),
             await CompterNonInscritsAsync(cn, tx, id, ct));
@@ -140,16 +140,6 @@ public static class LectureEntreprises
         await using var cmd = new SqlCommand("SELECT OBJECT_ID(@t, N'U');", cn, tx);
         cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 300) { Value = "v2." + table });
         return await cmd.ExecuteScalarAsync(ct) is int;
-    }
-
-    /// <summary>Le nombre de lignes de <c>v2.<paramref name="table"/></c> dont <paramref name="colonne"/> vise l'entreprise
-    /// <paramref name="id"/>, sous n'importe lequel de ses noms ; zéro sans la table.</summary>
-    internal static async Task<int> CompterAsync(SqlConnection cn, SqlTransaction? tx, string table, string colonne, int id, CancellationToken ct)
-    {
-        if (!await TableV2Async(cn, tx, table, ct)) return 0;
-        await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM v2.[{table}] WHERE {PersonnesRcs.MemePersonne(colonne, "@id")};", cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
-        return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
 
     /// <summary>Le nombre de non-inscrits de l'entreprise <paramref name="id"/>, sous n'importe lequel de ses noms.</summary>

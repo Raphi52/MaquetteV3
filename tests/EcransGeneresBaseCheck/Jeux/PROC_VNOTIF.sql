@@ -5,8 +5,6 @@
 -- et 200402 « EDITION BETA SAS » (2020B40402), demande 200421 (dossier 200401). Ses actions (rcs.Action) n'ont
 -- ni depot ni demande qui les vise ; ses procedures collectives n'ont pas de dossier (PRCLL_ID_DSRCS NULL).
 -- Les tables V2 lues, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026), colonnes lues.
-IF OBJECT_ID(N'v2.ETAT_TRAITMENT') IS NULL
-    CREATE TABLE v2.ETAT_TRAITMENT (R_ETATTRAITM_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ETATTRAITM_LIBELLE_ECRAN varchar(128) NOT NULL);
 IF OBJECT_ID(N'v2.ETAT_DEMAT_NOTIF') IS NULL
     CREATE TABLE v2.ETAT_DEMAT_NOTIF (R_ETATDEMATN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ETATDEMATN_LIBELLE_ECRAN varchar(128) NOT NULL);
 IF OBJECT_ID(N'v2.NOTIFICATION_RCS_XML') IS NULL
@@ -27,10 +25,6 @@ IF OBJECT_ID(N'v2.DEMAT_NOTIF') IS NULL
 -- jeu.ProcedureCollectiveV2 est creee par le banc (Program.cs, section 1b), identifiant en IDENTITY : meme forme ici.
 
 -- Les etats, libelles de RIG_DEV.
-INSERT INTO v2.ETAT_TRAITMENT (R_ETATTRAITM_VALEUR, R_ETATTRAITM_LIBELLE_ECRAN)
-SELECT v.c, v.l FROM (VALUES ('2', 'A envoyer'), ('3', 'Envoyé'), ('4', 'Réceptionné'), ('5', 'Refusé Greffe'), ('6', 'Validé Greffe'),
-    ('8', 'Erreur envoi'), ('9', 'Rejet Docapost'), ('10', 'Clôturé')) AS v (c, l)
-WHERE NOT EXISTS (SELECT 1 FROM v2.ETAT_TRAITMENT AS t WHERE t.R_ETATTRAITM_VALEUR = v.c);
 INSERT INTO v2.ETAT_DEMAT_NOTIF (R_ETATDEMATN_VALEUR, R_ETATDEMATN_LIBELLE_ECRAN)
 SELECT v.c, v.l FROM (VALUES ('1', 'En Attente'), ('2', 'Traité Greffe'), ('3', 'Envoyé'), ('4', 'Réceptionné'), ('8', 'Erreur envoi'),
     ('9', 'Rejet Docapost')) AS v (c, l)

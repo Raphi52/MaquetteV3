@@ -106,14 +106,14 @@ internal sealed class LecteurControleCreances : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereFichier, CriterePc];
 
     private const string Requete = """
-        SELECT TOP (@plafond) t.CRTRA_ID_CRTRA, t.CRTRA_NOM_CR, t.CRTRA_NUM_PC, t.CRTRA_NOM_DEBITEUR, t.CRTRA_NOM_FICHIER, t.CRTRA_CREANCE_IS_CONTESTE,
-               t.CRTRA_NATURE_ERREUR, t.CRTRA_ADMIS_PRIVI_ECHU, t.CRTRA_ADMIS_PRIVI_NONECHU, t.CRTRA_ADMIS_PRIVI_PROVISIONNEL, t.CRTRA_ADMIS_CHIRO_ECHU,
-               t.CRTRA_ADMIS_CHIRO_NONECHU, t.CRTRA_ADMIS_CHIRO_PROVISIONNEL, t.CRTRA_ADMIS_SUPER_PRIVI_ECHU, t.CRTRA_REJETE,
+        SELECT TOP (@plafond) t.Id AS CRTRA_ID_CRTRA, t.NomCreancier AS CRTRA_NOM_CR, t.NumeroProcedure AS CRTRA_NUM_PC, t.NomDebiteur AS CRTRA_NOM_DEBITEUR, t.NomFichier AS CRTRA_NOM_FICHIER, t.EstContestee AS CRTRA_CREANCE_IS_CONTESTE,
+               t.NatureErreur AS CRTRA_NATURE_ERREUR, t.AdmisPrivilegieEchu AS CRTRA_ADMIS_PRIVI_ECHU, t.AdmisPrivilegieNonEchu AS CRTRA_ADMIS_PRIVI_NONECHU, t.AdmisPrivilegieProvisionnel AS CRTRA_ADMIS_PRIVI_PROVISIONNEL, t.AdmisChirographaireEchu AS CRTRA_ADMIS_CHIRO_ECHU,
+               t.AdmisChirographaireNonEchu AS CRTRA_ADMIS_CHIRO_NONECHU, t.AdmisChirographaireProvisionnel AS CRTRA_ADMIS_CHIRO_PROVISIONNEL, t.AdmisSuperPrivilegie AS CRTRA_ADMIS_SUPER_PRIVI_ECHU, t.MontantRejete AS CRTRA_REJETE,
                p.Trouvee, p.NomAffaire AS PRCLL_NOM_AFFAIRE, COUNT(*) OVER () AS Total
-        FROM v2.CREANCE_TRANSITOIRE AS t
-        OUTER APPLY (SELECT TOP (1) 1 AS Trouvee, NomAffaire FROM pcol.ProcedureCollective WHERE NumeroProcedure = t.CRTRA_NUM_PC ORDER BY Id) AS p
-        WHERE t.CRTRA_DATE_INSERTION_RIG IS NULL AND ISNULL(t.CRTRA_DEFAUT_REPONSE, 0) = 0 /*filtres*/
-        ORDER BY t.CRTRA_ID_CRTRA
+        FROM pcol.CreanceRecue AS t
+        OUTER APPLY (SELECT TOP (1) 1 AS Trouvee, NomAffaire FROM pcol.ProcedureCollective WHERE NumeroProcedure = t.NumeroProcedure ORDER BY Id) AS p
+        WHERE t.IntegreeLe IS NULL AND ISNULL(t.ADefautReponse, 0) = 0 /*filtres*/
+        ORDER BY t.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -123,10 +123,10 @@ internal sealed class LecteurControleCreances : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (recherche.Critere(CritereFichier) is { } fichier && !fichier.Trim().Equals("* TOUS *", StringComparison.OrdinalIgnoreCase))
-            f.Ajouter("t.CRTRA_NOM_FICHIER = @fichier", ("@fichier", fichier.Trim()));
-        if (recherche.Critere(CriterePc) is { } pc) f.Ajouter("t.CRTRA_NUM_PC = @pc", ("@pc", ComptesPcExpresso.NumeroPc(pc, aujourdhui) ?? pc.Trim().ToUpperInvariant()));
+            f.Ajouter("t.NomFichier = @fichier", ("@fichier", fichier.Trim()));
+        if (recherche.Critere(CriterePc) is { } pc) f.Ajouter("t.NumeroProcedure = @pc", ("@pc", ComptesPcExpresso.NumeroPc(pc, aujourdhui) ?? pc.Trim().ToUpperInvariant()));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(t.CRTRA_NOM_CR LIKE @texte OR t.CRTRA_NUM_PC LIKE @texte OR t.CRTRA_NOM_FICHIER LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("(t.NomCreancier LIKE @texte OR t.NumeroProcedure LIKE @texte OR t.NomFichier LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
             f.Parametres(new SqlParameter("@plafond", plafond)));
     }
@@ -198,7 +198,7 @@ internal sealed class EcrivainControleCreances : IEcrivainEcran
             var tracesRefus = new List<TraceGeste>();
             foreach (var t in lues)
             {
-                await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = @m, CRTRA_NATURE_ERREUR = @e WHERE CRTRA_ID_CRTRA = @id", ct,
+                await geste.EcrireAsync("UPDATE pcol.CreanceRecue SET IntegreeLe = @m, NatureErreur = @e WHERE Id = @id", ct,
                     new SqlParameter("@m", geste.Maintenant), new SqlParameter("@e", RefuseeAuControle), new SqlParameter("@id", t.Id));
                 tracesRefus.Add(new TraceGeste("affaire", $"la créance transitoire n° {t.Id} ({t.Nom})", t.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                     null, new { NatureErreur = RefuseeAuControle }));
@@ -215,7 +215,7 @@ internal sealed class EcrivainControleCreances : IEcrivainEcran
         if (V(ParamEtat) is { Length: > 0 } etatSaisi)
         {
             etat = etatSaisi.Split(" - ", 2)[0].Trim();
-            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ETAT_CREANCE WHERE R_ETATCREANC_VALEUR = @e", ct, new SqlParameter("@e", etat));
+            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.EtatCreance WHERE Code = @e", ct, new SqlParameter("@e", etat));
             if (await r.ReadAsync(ct) && r.GetInt32(0) == 0)
                 return IssueGeste.Refuser($"« {etatSaisi} » n'est pas un état de créance de la base du greffe.",
                     [new ChampEnErreur(ParamEtat, $"« {etatSaisi} » n'est pas un état de créance de la base du greffe.")]);
@@ -256,10 +256,10 @@ internal sealed class EcrivainControleCreances : IEcrivainEcran
         foreach (var (lue, numPc) in retenues)
         {
             await geste.EcrireAsync(lue.Contestee
-                ? "UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NUM_PC = @n, CRTRA_DATE_ACTE = ISNULL(@d, CRTRA_DATE_ACTE) WHERE CRTRA_ID_CRTRA = @id"
-                : "UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NUM_PC = @n, CRTRA_ETAT_CREANCE = ISNULL(@e, CRTRA_ETAT_CREANCE) WHERE CRTRA_ID_CRTRA = @id", ct,
-                new SqlParameter("@n", numPc), new SqlParameter("@d", System.Data.SqlDbType.DateTime) { Value = (object?)dateActe?.Date ?? DBNull.Value },
-                new SqlParameter("@e", System.Data.SqlDbType.VarChar, 1) { Value = (object?)etat ?? DBNull.Value }, new SqlParameter("@id", lue.Id));
+                ? "UPDATE pcol.CreanceRecue SET NumeroProcedure = @n, DateActe = ISNULL(@d, DateActe) WHERE Id = @id"
+                : "UPDATE pcol.CreanceRecue SET NumeroProcedure = @n, EtatCreance = ISNULL(@e, EtatCreance) WHERE Id = @id", ct,
+                new SqlParameter("@n", numPc), new SqlParameter("@d", System.Data.SqlDbType.DateTime2) { Value = (object?)dateActe?.Date ?? DBNull.Value },
+                new SqlParameter("@e", System.Data.SqlDbType.NVarChar, 1) { Value = (object?)etat ?? DBNull.Value }, new SqlParameter("@id", lue.Id));
             var t = await CreancesPcV2.TransitoireAsync(geste, lue.Id, ct)
                 ?? throw new InvalidOperationException($"Créance transitoire {lue.Id} : introuvable juste après son contrôle.");
             if (t.Contestee)
@@ -329,13 +329,13 @@ internal sealed class LecteurCreancesIntegrees : IRechercheEcran
         var numero = ComptesPcExpresso.NumeroPc(saisie, aujourdhui) ?? saisie.ToUpperInvariant();
         if (CriteresConsultation.OuiNon(recherche.Critere(CritereContestations)) == true)
         {
-            var heure = await CreancesExpresso.ColonneAsync(baseGreffe, "v2.CREANCE_TRANSITOIRE", "CRTRA_HEURE_CONVOC", ct) ? "t.CRTRA_HEURE_CONVOC, " : "";
+            var heure = await CreancesExpresso.ColonneAsync(baseGreffe, "pcol.CreanceRecue", "HeureConvocation", ct) ? "t.HeureConvocation, " : "";
             return await LectureEcran.LireAsync(baseGreffe, $"""
-                SELECT TOP (@plafond) i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, t.CRTRA_DATE_ACTE, t.CRTRA_NOM_CR, t.CRTRA_REJETE, COUNT(*) OVER () AS Total
-                FROM pcol.Instance AS i INNER JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
+                SELECT TOP (@plafond) i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, t.DateActe AS CRTRA_DATE_ACTE, t.NomCreancier AS CRTRA_NOM_CR, t.MontantRejete AS CRTRA_REJETE, COUNT(*) OVER () AS Total
+                FROM pcol.Instance AS i INNER JOIN pcol.CreanceRecue AS t ON t.Id = i.IdCreanceTransitoire
                 INNER JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
-                WHERE p.NumeroProcedure = @pc AND t.CRTRA_CREANCE_IS_CONTESTE = 1
-                ORDER BY t.CRTRA_DATE_ACTE, {heure}t.CRTRA_ID_CRTRA
+                WHERE p.NumeroProcedure = @pc AND t.EstContestee = 1
+                ORDER BY t.DateActe, {heure}t.Id
                 """, r => new LigneLue(FormeLigne.Texte(r, "CRTRA_NOM_CR"),
                     FormeLigne.Joindre($"rôle {FormeLigne.Texte(r, "INSTN_NUM_ROLE")}", $"acte du {FormeLigne.Date(FormeLigne.DateDe(r, "CRTRA_DATE_ACTE"))}",
                         CreancesExpresso.Montants(r, "CRTRA_", "CONTESTE", admis: false)),
@@ -343,15 +343,15 @@ internal sealed class LecteurCreancesIntegrees : IRechercheEcran
                 { Id = "C" + FormeLigne.Texte(r, "INSTN_ID_INSTN") }, ct, new SqlParameter("@plafond", plafond), new SqlParameter("@pc", numero));
         }
         return await LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) c.CRNPC_ID_CRNPC, c.CRNPC_NUM_ORDRE, i.NumeroRole AS INSTN_NUM_ROLE, cr.CREPC_NOM, c.CRNPC_ADMIS_PRIVI_ECHU, c.CRNPC_ADMIS_PRIVI_NONECHU,
+            SELECT TOP (@plafond) c.Id AS CRNPC_ID_CRNPC, c.Ordre AS CRNPC_NUM_ORDRE, i.NumeroRole AS INSTN_NUM_ROLE, c.Denomination AS CREPC_NOM, c.AdmisPrivilegieEchu AS CRNPC_ADMIS_PRIVI_ECHU, c.AdmisPrivilegieNonEchu AS CRNPC_ADMIS_PRIVI_NONECHU,
                    (SELECT TOP (1) e.DateEvenement FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id ORDER BY e.Id) AS EVNPR_DATE,
-                   c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.CRNPC_ADMIS_CHIRO_ECHU, c.CRNPC_ADMIS_CHIRO_NONECHU, c.CRNPC_ADMIS_CHIRO_PROVISIONNEL,
-                   c.CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.CRNPC_REJETE, COUNT(*) OVER () AS Total
-            FROM v2.CREANCE_PC AS c INNER JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-            INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
-            LEFT JOIN pcol.Instance AS i ON i.IdCreance = c.CRNPC_ID_CRNPC LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
-            WHERE p.NumeroProcedure = @pc AND (i.IdCreanceTransitoire IS NULL OR ISNULL(t.CRTRA_CREANCE_IS_CONTESTE, 0) = 0)
-            ORDER BY c.CRNPC_ID_CRNPC
+                   c.AdmisPrivilegieProvisionnel AS CRNPC_ADMIS_PRIVI_PROVISIONNEL, c.AdmisChirographaireEchu AS CRNPC_ADMIS_CHIRO_ECHU, c.AdmisChirographaireNonEchu AS CRNPC_ADMIS_CHIRO_NONECHU, c.AdmisChirographaireProvisionnel AS CRNPC_ADMIS_CHIRO_PROVISIONNEL,
+                   c.AdmisSuperPrivilegie AS CRNPC_ADMIS_SUPER_PRIVI_ECHU, c.MontantRejete AS CRNPC_REJETE, COUNT(*) OVER () AS Total
+            FROM pcol.CreanceNommee AS c
+            INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.IdProcedure
+            LEFT JOIN pcol.Instance AS i ON i.IdCreance = c.Id LEFT JOIN pcol.CreanceRecue AS t ON t.Id = i.IdCreanceTransitoire
+            WHERE p.NumeroProcedure = @pc AND (i.IdCreanceTransitoire IS NULL OR ISNULL(t.EstContestee, 0) = 0)
+            ORDER BY c.Id
             """, r => new LigneLue(FormeLigne.Texte(r, "CREPC_NOM"),
                 FormeLigne.Joindre($"créance n° {FormeLigne.Texte(r, "CRNPC_NUM_ORDRE")}",
                     FormeLigne.Texte(r, "INSTN_NUM_ROLE") is { Length: > 0 } role ? $"rôle {role}" : "sans instance",
@@ -419,20 +419,19 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
         var avis = new List<(CreancesPcV2.Transitoire T, CreancesPcV2.CreanceIntegree C)>();
         foreach (var (cle, creance) in admises)
         {
-            int idCreancier, idPc, ordre;
+            int idPc, ordre;
             string nomCreancier, numPc;
             int? instance;
             await using (var r = await geste.LireAsync($"""
-                SELECT c.CRNPC_ID_CREPC, c.CRNPC_ID_PRCLL, c.CRNPC_NUM_ORDRE, ISNULL(cr.CREPC_NOM, '') AS Nom, p.NumeroProcedure AS PRCLL_NUM_PC,
-                       (SELECT TOP (1) i.Id FROM pcol.Instance AS i WHERE i.IdCreance = c.CRNPC_ID_CRNPC) AS Instance
-                FROM v2.CREANCE_PC AS c INNER JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-                INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL WHERE c.CRNPC_ID_CRNPC = @c
+                SELECT c.IdProcedure AS CRNPC_ID_PRCLL, c.Ordre AS CRNPC_NUM_ORDRE, ISNULL(c.Denomination, '') AS Nom, p.NumeroProcedure AS PRCLL_NUM_PC,
+                       (SELECT TOP (1) i.Id FROM pcol.Instance AS i WHERE i.IdCreance = c.Id) AS Instance
+                FROM pcol.CreanceNommee AS c
+                INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.IdProcedure WHERE c.Id = @c
                 """, ct, new SqlParameter("@c", creance)))
             {
                 if (!await r.ReadAsync(ct)) { erreurs.Add(IssueGeste.Ligne(cle, "Cette créance n'existe plus : relisez la liste.")); continue; }
-                idCreancier = r.GetInt32(0);
-                idPc = r.GetInt32(1);
-                ordre = Convert.ToInt32(r.GetValue(2), CultureInfo.InvariantCulture);
+                idPc = r.GetInt32(0);
+                ordre = Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture);
                 nomCreancier = FormeLigne.Texte(r, "Nom");
                 numPc = FormeLigne.Texte(r, "PRCLL_NUM_PC");
                 instance = CriteresConsultation.EntierDe(r, "Instance");
@@ -446,7 +445,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             // CreancesPcV2.AvisAsync ne lit de la transitoire que le nom du créancier, et de la créance ses identifiants et sa PC.
             avis.Add((new CreancesPcV2.Transitoire(0, numPc, nomCreancier, null, null, null, null, null, false, false, "1", null,
                           new Dictionary<string, decimal?>(), new Dictionary<string, decimal?>(), null, null),
-                      new CreancesPcV2.CreanceIntegree(creance, ordre, idCreancier, idPc, numPc, new CreationV2.DemandeCreee(0, "", 0))));
+                      new CreancesPcV2.CreanceIntegree(creance, ordre, idPc, numPc, new CreationV2.DemandeCreee(0, "", 0))));
             faites.Add(cle);
         }
         foreach (var parPc in avis.GroupBy(a => a.C.IdPc))
@@ -503,33 +502,33 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, List<(string Cle, int Creance)> admises, List<(string Cle, int Instance)> contestees,
         List<ChampEnErreur> erreurs, CancellationToken ct)
     {
-        var aSupprimer = new List<(string Cle, int? Creance, int? Creancier, int? Instance, int? Transitoire, string Role, string Nom)>();
+        var aSupprimer = new List<(string Cle, int? Creance, int? Instance, int? Transitoire, string Role, string Nom)>();
         foreach (var (cle, creance) in admises)
         {
             await using var r = await geste.LireAsync($"""
-                SELECT c.CRNPC_ID_CREPC, ISNULL(cr.CREPC_NOM, '') AS Nom, i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE
-                FROM v2.CREANCE_PC AS c LEFT JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-                LEFT JOIN pcol.Instance AS i ON i.IdCreance = c.CRNPC_ID_CRNPC WHERE c.CRNPC_ID_CRNPC = @c
+                SELECT ISNULL(c.Denomination, '') AS Nom, i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE
+                FROM pcol.CreanceNommee AS c
+                LEFT JOIN pcol.Instance AS i ON i.IdCreance = c.Id WHERE c.Id = @c
                 """, ct, new SqlParameter("@c", creance));
             if (!await r.ReadAsync(ct)) { erreurs.Add(IssueGeste.Ligne(cle, "Cette créance n'existe plus : relisez la liste.")); continue; }
-            aSupprimer.Add((cle, creance, CriteresConsultation.EntierDe(r, "CRNPC_ID_CREPC"), CriteresConsultation.EntierDe(r, "INSTN_ID_INSTN"), null,
+            aSupprimer.Add((cle, creance, CriteresConsultation.EntierDe(r, "INSTN_ID_INSTN"), null,
                 FormeLigne.Texte(r, "INSTN_NUM_ROLE"), FormeLigne.Texte(r, "Nom")));
         }
         foreach (var (cle, instance) in contestees)
         {
             await using var r = await geste.LireAsync($"""
-                SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.IdCreanceTransitoire AS INSTN_ID_CRTRA, ISNULL(t.CRTRA_NOM_CR, '') AS Nom FROM pcol.Instance AS i
-                LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire WHERE i.Id = @i
+                SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.IdCreanceTransitoire AS INSTN_ID_CRTRA, ISNULL(t.NomCreancier, '') AS Nom FROM pcol.Instance AS i
+                LEFT JOIN pcol.CreanceRecue AS t ON t.Id = i.IdCreanceTransitoire WHERE i.Id = @i
                 """, ct, new SqlParameter("@i", instance));
             if (!await r.ReadAsync(ct)) { erreurs.Add(IssueGeste.Ligne(cle, "Cette contestation n'existe plus : relisez la liste.")); continue; }
-            aSupprimer.Add((cle, null, null, instance, CriteresConsultation.EntierDe(r, "INSTN_ID_CRTRA"), FormeLigne.Texte(r, "INSTN_NUM_ROLE"), FormeLigne.Texte(r, "Nom")));
+            aSupprimer.Add((cle, null, instance, CriteresConsultation.EntierDe(r, "INSTN_ID_CRTRA"), FormeLigne.Texte(r, "INSTN_NUM_ROLE"), FormeLigne.Texte(r, "Nom")));
         }
         if (aSupprimer.Count == 0) return IssueGeste.Refuser(erreurs.Count == 1 ? erreurs[0].Message : $"{erreurs.Count} créances refusées, en rouge : rien n'est supprimé.", erreurs);
 
         var traces = new List<TraceGeste>();
         var faits = new List<string>();
         var avertissements = new List<string>();
-        foreach (var (cle, creance, creancier, instance, transitoire, role, nomCreancier) in aSupprimer)
+        foreach (var (cle, creance, instance, transitoire, role, nomCreancier) in aSupprimer)
         {
             // 1 - le dépôt de l'instance (:576-589) ; 2 - les suppressions (:592-660).
             int? idDepot = null;
@@ -541,7 +540,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
                     """, ct, new SqlParameter("@i", inst)))
                     if (await r.ReadAsync(ct)) { idDepot = r.GetInt32(0); numDepot = FormeLigne.Texte(r, "NumeroDepot"); }
             if (transitoire is { } idTransitoire)
-                await geste.EcrireAsync("UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_NATURE_ERREUR = 'Supprimée' WHERE CRTRA_ID_CRTRA = @t", ct, new SqlParameter("@t", idTransitoire));
+                await geste.EcrireAsync("UPDATE pcol.CreanceRecue SET NatureErreur = 'Supprimée' WHERE Id = @t", ct, new SqlParameter("@t", idTransitoire));
             if (instance is { } i)
             {
                 await DemandesRcs.SupprimerDecisionsAsync(geste, i, ct);
@@ -553,10 +552,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
                 await DemandesRcs.SupprimerInstanceAsync(geste, i, ct);
             }
             if (creance is { } c)
-            {
-                await geste.EcrireAsync("DELETE FROM v2.CREANCE_PC WHERE CRNPC_ID_CRNPC = @c", ct, new SqlParameter("@c", c));
-                if (creancier is { } cr) await geste.EcrireAsync("DELETE FROM v2.CREANCIER_PC WHERE CREPC_ID_CREPC = @c", ct, new SqlParameter("@c", cr));
-            }
+                await geste.EcrireAsync("DELETE FROM pcol.Creance WHERE Id = @c", ct, new SqlParameter("@c", c));
             // 3 - le numéro de rôle (JRJC) et 4 - le numéro de dépôt (JDOJC), rendus dans leur année (:663-717). Un numéro qui ne se rend pas
             // n'arrête pas la suppression : RIG v2 l'annonce (« Une erreur est survenue lors de la libération du n° de JC … ») et continue.
             if (instance is not null && role.Length >= 4)
@@ -574,7 +570,7 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
             }
             traces.Add(new TraceGeste("affaire", creance is not null ? $"la créance PC de {nomCreancier}" : $"la contestation {role} de {nomCreancier}",
                 (creance ?? instance ?? 0).ToString(CultureInfo.InvariantCulture), "a supprime",
-                new { Creance = creance, Creancier = creancier, Instance = instance, Role = role, Depot = numDepot, Transitoire = transitoire }, null));
+                new { Creance = creance, Instance = instance, Role = role, Depot = numDepot, Transitoire = transitoire }, null));
             faits.Add(creance is not null ? $"créance de {nomCreancier}" + (role.Length > 0 ? $" (rôle {role} rendu)" : "") : $"contestation {role} de {nomCreancier} (rôle rendu)");
         }
         var n = aSupprimer.Count;

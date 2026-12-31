@@ -181,8 +181,8 @@ public static class DepotsCoffreFort
         {
             "INSTANCE" => Par("'I', Id", "pcol.Instance", "Id", "NumeroSource"),
             "PROC_COLL" or "PROCEDURE_COLLECTIVE" => Par("'C', Id", "pcol.ProcedureCollective", "Id", "NumeroSource"),
-            "PREVENTION" => Par("'P', PREVE_ID_PREVE", "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUMERO_SOURCE"),
-            "MESURE" => Par("'M', MSINS_ID_MSINS", "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUMERO_SOURCE"),
+            "PREVENTION" => Par("'P', Id", "pcol.Prevention", "Id", "NumeroSource"),
+            "MESURE" => Par("'M', Id", "pcol.Mesure", "Id", "NumeroSource"),
             "DECI_JUDICIAIRE" => "SELECT TOP (1) 'I', IdInstance FROM pcol.Decision WHERE NumeroSource = @v",
             "DECISION_JUD" or "REDA_DECI_JUD" => "SELECT 'I', IdInstance FROM pcol.Decision WHERE Id = @n",
             "PARTIE" when mere => "SELECT TOP (1) 'I', IdInstance FROM pcol.Partie WHERE NumeroSource = @v",
@@ -229,8 +229,8 @@ public static class DepotsCoffreFort
         {
             'I' => "SELECT NumeroRole, NomCourant FROM pcol.Instance WHERE Id = @id",
             'C' => "SELECT NumeroProcedure, NomAffaire FROM pcol.ProcedureCollective WHERE Id = @id",
-            'P' => "SELECT PREVE_NUM_PRV, PREVE_NOM_AFFAIRE FROM v2.PREVENTION WHERE PREVE_ID_PREVE = @id",
-            _ => "SELECT m.MSINS_NUM_MESURE, i.NomCourant FROM v2.MESURE AS m LEFT JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN WHERE m.MSINS_ID_MSINS = @id",
+            'P' => "SELECT NumeroPrevention AS PREVE_NUM_PRV, NomAffaire AS PREVE_NOM_AFFAIRE FROM pcol.Prevention WHERE Id = @id",
+            _ => "SELECT m.NumeroMesure AS MSINS_NUM_MESURE, i.NomCourant FROM pcol.Mesure AS m LEFT JOIN pcol.Instance AS i ON i.Id = m.IdInstance WHERE m.Id = @id",
         };
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@id", affaire.Id));
         return await r.ReadAsync(ct) ? ((r[0] as string)?.Trim() ?? "", (r[1] as string)?.Trim()) : null;
@@ -277,7 +277,7 @@ public static class DepotsCoffreFort
     }
 
     private const string LigneInstance = "SELECT Id, IdProcedure, IdPrevention, NumeroRole, NomCourant, NatureAffaire FROM pcol.Instance WHERE ",
-        LignePc = "SELECT Id, NumeroProcedure, NomAffaire FROM pcol.ProcedureCollective WHERE ", LignePrevention = "SELECT PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE FROM v2.PREVENTION WHERE ";
+        LignePc = "SELECT Id, NumeroProcedure, NomAffaire FROM pcol.ProcedureCollective WHERE ", LignePrevention = "SELECT Id AS PREVE_ID_PREVE, NumeroPrevention AS PREVE_NUM_PRV, NomAffaire AS PREVE_NOM_AFFAIRE FROM pcol.Prevention WHERE ";
 
     /// <summary>CoffreFortDepotDocXml : l'affaire du depot, son nom, ses donnees, dans l'ordre du XML.</summary>
     internal static async Task<Contenu> ContenuAsync(GesteEnCours geste, Depot d, CancellationToken ct)
@@ -288,10 +288,10 @@ public static class DepotsCoffreFort
         // L'affaire est cherchee par son numero : celle d'une procedure ou d'une prevention quand le role est une instance qui y est liee.
         object?[]? pc, prevention, instance = await LigneAsync(geste, LigneInstance + "NumeroRole = @n", ct, new SqlParameter("@n", d.Numero));
         if (instance is not null)
-            (prevention, pc) = (instance[2] is int p ? await LigneAsync(geste, LignePrevention + "PREVE_ID_PREVE = @i", ct, new SqlParameter("@i", p)) : null,
+            (prevention, pc) = (instance[2] is int p ? await LigneAsync(geste, LignePrevention + "Id = @i", ct, new SqlParameter("@i", p)) : null,
                                 instance[1] is int c ? await LigneAsync(geste, LignePc + "Id = @i", ct, new SqlParameter("@i", c)) : null);
         else
-            (prevention, pc) = (await LigneAsync(geste, LignePrevention + "PREVE_NUM_PRV = @n", ct, new SqlParameter("@n", d.Numero)), await LigneAsync(geste, LignePc + "NumeroProcedure = @n", ct, new SqlParameter("@n", d.Numero)));
+            (prevention, pc) = (await LigneAsync(geste, LignePrevention + "NumeroPrevention = @n", ct, new SqlParameter("@n", d.Numero)), await LigneAsync(geste, LignePc + "NumeroProcedure = @n", ct, new SqlParameter("@n", d.Numero)));
 
         // La nature, telle que le coffre la connait, et s'il faut lui dire l'affaire.
         var nature = d.TypeEntite is "EDITION" or "MIGRATION" ? d.Nature
@@ -396,7 +396,7 @@ public static class DepotsCoffreFort
                 LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier WHERE p.Id = @id
                 """, ct, new SqlParameter("@id", pc)))?[0] as string;
         return e[1] is int prevention ? (await LigneAsync(geste, """
-            SELECT CASE WHEN d.Id IS NOT NULL THEN d.Siren ELSE n.Siren END FROM v2.PREVENTION AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.PREVE_ID_DSRCS LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PREVE_ID_NINSC WHERE p.PREVE_ID_PREVE = @id
+            SELECT CASE WHEN d.Id IS NOT NULL THEN d.Siren ELSE n.Siren END FROM pcol.Prevention AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs' LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier WHERE p.Id = @id
             """, ct, new SqlParameter("@id", prevention)))?[0] as string : null;
     }
 
@@ -407,7 +407,7 @@ public static class DepotsCoffreFort
         if (d.Decision is not null || d.DecisionNumerisee is not null) pc = instance?[1];
         else if (d.Evenement is { } e && await LigneAsync(geste, PcDEvenement, ct, new SqlParameter("@e", e)) is { } x) (pc, prevention) = (x[0], x[1]);
         if (pc is null && prevention is null) return null;
-        return await LigneAsync(geste, $"SELECT TOP (1) CHFPC_CHIFFRE_AFFAIRE, CHFPC_SALARIES_OUVERTURE FROM v2.CHIFFRES_PC WHERE {(pc is null ? "CHFPC_ID_PREVE" : "CHFPC_ID_PRCLL")} = @id", ct, new SqlParameter("@id", pc ?? prevention));
+        return await LigneAsync(geste, $"SELECT TOP (1) ChiffreAffaires AS CHFPC_CHIFFRE_AFFAIRE, SalariesOuverture AS CHFPC_SALARIES_OUVERTURE FROM pcol.ChiffresProcedure WHERE {(pc is null ? "IdPrevention" : "IdProcedure")} = @id", ct, new SqlParameter("@id", pc ?? prevention));
     }
 
     /// <summary>L'element depot, sans l'entete du fichier ; <paramref name="fichier"/> : le nom de la piece jointe.</summary>

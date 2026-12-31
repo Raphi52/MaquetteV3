@@ -225,7 +225,7 @@ internal static class EtapesMjudV2
         {
             "INSTANCE" => ("INSTANCE", i.NumeroSource),
             "PROCEDURE_COLLECTIVE" when i.IdPc is { } pc => ("PROC_COLL", await NumeroSourceAsync("pcol.ProcedureCollective", "Id", "NumeroSource", pc)),
-            "PREVENTION" when i.IdPrevention is { } pv => ("PREVENTION", await NumeroSourceAsync("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUMERO_SOURCE", pv)),
+            "PREVENTION" when i.IdPrevention is { } pv => ("PREVENTION", await NumeroSourceAsync("pcol.Prevention", "Id", "NumeroSource", pv)),
             _ => ("", null),
         };
     }
@@ -720,9 +720,9 @@ internal static class EtapesMjudV2
             new SqlParameter("@motif", (object?)t.Motif ?? DBNull.Value), new SqlParameter("@i", i.Id), new SqlParameter("@f", t.IdFormalite));
         // DematOrigine.GetOriginesDemat_TriDig(...).FirstOrDefault() : la premiere origine TRIDIG (OPE_TRIBUNAL_DIGITAL.cs:127-129).
         if (!t.Refus && (await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct)).Contains("OrigineInstance")
-            && await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_ORIGINE", ct))
+            && await DemandeClotureeV2.TableAsync(geste, "pcol.OrigineInstance", ct))
             await geste.EcrireAsync("""
-                UPDATE pcol.Instance SET OrigineInstance = (SELECT TOP (1) o.DEMOR_VALEUR FROM v2.DEMAT_ORIGINE AS o WHERE o.DEMOR_TRIDIG = 1 ORDER BY o.DEMOR_VALEUR)
+                UPDATE pcol.Instance SET OrigineInstance = (SELECT TOP (1) o.Code FROM pcol.OrigineInstance AS o WHERE o.EstTribunalDigital = 1 ORDER BY o.Code)
                 WHERE Id = @i
                 """, ct, new SqlParameter("@i", i.Id));
         traces.Add(new("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,

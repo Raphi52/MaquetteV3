@@ -86,15 +86,18 @@ internal static class Expertises
         return (t + " " + nom.Trim()).Trim();
     }
 
+    /// <summary>fac.Banque tient plusieurs sortes de banques : celles-ci sont les banques d'expertise.</summary>
+    internal const string UsageBanque = "Expertise", DesExpertises = "Usage = N'" + UsageBanque + "'";
+
     /// <summary>La banque d'expertise par son code (critère « Banque ») ; sans code : la banque par défaut, sinon la première par code
     /// (frmExpertERB.frm Form_Activate :92-108). Null : aucune banque d'expertise.</summary>
     internal static async Task<(int Id, string Code)?> BanqueAsync(SqlConnection baseGreffe, SqlTransaction? transaction, string? code, CancellationToken ct)
     {
         var sql = code is null
-            ? "SELECT TOP (1) BNQEX_ID_BNQEX, BNQEX_CODE FROM v2.BANQUE_EXPERTISE ORDER BY CASE WHEN BNQEX_DEFAUT = 1 THEN 0 ELSE 1 END, BNQEX_ID_BNQEX"
-            : "SELECT TOP (1) BNQEX_ID_BNQEX, BNQEX_CODE FROM v2.BANQUE_EXPERTISE WHERE BNQEX_CODE = @code ORDER BY BNQEX_ID_BNQEX";
+            ? $"SELECT TOP (1) Id, Code FROM fac.Banque WHERE {DesExpertises} ORDER BY CASE WHEN EstParDefaut = 1 THEN 0 ELSE 1 END, Id"
+            : $"SELECT TOP (1) Id, Code FROM fac.Banque WHERE {DesExpertises} AND Code = @code ORDER BY Id";
         await using var cmd = new SqlCommand(sql, baseGreffe, transaction);
-        if (code is not null) cmd.Parameters.Add(new SqlParameter("@code", System.Data.SqlDbType.VarChar, 10) { Value = code });
+        if (code is not null) cmd.Parameters.Add(new SqlParameter("@code", System.Data.SqlDbType.NVarChar, 10) { Value = code });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.GetString(1)) : null;
     }
@@ -118,14 +121,14 @@ internal sealed class LecteurComptesExpertises : IRechercheEcran
 
     // Le débit, le crédit et le solde (crédit moins débit) des écritures datées avant le lendemain de l'arrêté, ou sans date (:478-486).
     private const string Requete = $"""
-        SELECT TOP (@plafond) m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_TYPE_MESURE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, s.Debit, s.Credit,
+        SELECT TOP (@plafond) m.Id AS MSINS_ID_MSINS, m.NumeroMesure AS MSINS_NUM_MESURE, m.TypeMesure AS MSINS_TYPE_MESURE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, s.Debit, s.Credit,
                s.Credit - s.Debit AS Solde, COUNT(*) OVER () AS Total
-        FROM v2.MESURE AS m INNER JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
-        CROSS APPLY (SELECT ISNULL(SUM(CASE WHEN c.CPTME_TYPE_OPERATION IN ({Expertises.Debits}) THEN ROUND(c.CPTME_MONTANT_TTC, 2) END), 0) AS Debit,
-                            ISNULL(SUM(CASE WHEN c.CPTME_TYPE_OPERATION IN ({Expertises.Credits}) THEN ROUND(c.CPTME_MONTANT_TTC, 2) END), 0) AS Credit
-                     FROM v2.COMPTE_MESURE AS c WHERE c.CPTME_ID_MSINS = m.MSINS_ID_MSINS AND (c.CPTME_DATE < @lendemain OR c.CPTME_DATE IS NULL)) AS s
-        WHERE (m.MSINS_DATE_OUVERTURE IS NULL OR m.MSINS_DATE_OUVERTURE < @lendemain) /*filtres*/
-        ORDER BY m.MSINS_NUM_MESURE
+        FROM pcol.Mesure AS m INNER JOIN pcol.Instance AS i ON i.Id = m.IdInstance
+        CROSS APPLY (SELECT ISNULL(SUM(CASE WHEN c.TypeOperationMesure IN ({Expertises.Debits}) THEN ROUND(c.MontantTtc, 2) END), 0) AS Debit,
+                            ISNULL(SUM(CASE WHEN c.TypeOperationMesure IN ({Expertises.Credits}) THEN ROUND(c.MontantTtc, 2) END), 0) AS Credit
+                     FROM pcol.OperationMesure AS c WHERE c.IdMesure = m.Id AND (c.OpereeLe < @lendemain OR c.OpereeLe IS NULL)) AS s
+        WHERE (m.DateOuverture IS NULL OR m.DateOuverture < @lendemain) /*filtres*/
+        ORDER BY m.NumeroMesure
         """;
 
     // RIG v2 ouvre cet écran sans liste (frmExpertComptes.frm Form_Activate :654-677 ne charge rien : « Charger », CmdCharger_Click :449-454) : la liste vient des critères (ChercherAsync).
@@ -148,7 +151,7 @@ internal sealed class LecteurComptesExpertises : IRechercheEcran
         if (Expertises.Coche(recherche.Critere(CritereNonSoldees))) f.Ajouter("s.Credit - s.Debit <> 0");
         else if (CriteresConsultation.Montant(recherche.Critere(CritereSeuil)) is { } seuil) f.Ajouter("s.Credit - s.Debit < @seuil", ("@seuil", seuil));
         var expertise = recherche.Critere(CritereExpertise) is { } e ? Expertises.CompleterNumero(e, aujourdhui) : null;
-        if (expertise is not null) f.Ajouter("m.MSINS_NUM_MESURE = @expertise", ("@expertise", expertise));
+        if (expertise is not null) f.Ajouter("m.NumeroMesure = @expertise", ("@expertise", expertise));
         if (recherche.Critere(CritereInstance) is { } inst)
         {
             // m_TransformerEnSQL : la liste des numéros d'instance séparés par « ; » (ou « , »), chacun complété comme le numéro.
@@ -157,20 +160,20 @@ internal sealed class LecteurComptesExpertises : IRechercheEcran
         }
         // L'année ne vaut que sans numéro d'expertise (txtExpertise_Change :1021-1031 grise la liste).
         if (expertise is null && recherche.Critere(CritereAnnee) is { } annee && !annee.Equals("Tous", StringComparison.OrdinalIgnoreCase))
-            f.Ajouter("LEFT(m.MSINS_NUM_MESURE, 4) = @annee", ("@annee", annee));
+            f.Ajouter("LEFT(m.NumeroMesure, 4) = @annee", ("@annee", annee));
         switch (recherche.Critere(CritereEtat) ?? "En cours")
         {
             case var t when t.Equals("En cours", StringComparison.OrdinalIgnoreCase):
-                f.Ajouter("(m.MSINS_DATE_CLOTURE IS NULL OR m.MSINS_DATE_CLOTURE > @arreteSoir)");
+                f.Ajouter("(m.DateCloture IS NULL OR m.DateCloture > @arreteSoir)");
                 break;
             case var t when t.StartsWith("Cl", StringComparison.OrdinalIgnoreCase):
-                f.Ajouter("m.MSINS_DATE_CLOTURE IS NOT NULL AND m.MSINS_DATE_CLOTURE <= @arreteSoir");
+                f.Ajouter("m.DateCloture IS NOT NULL AND m.DateCloture <= @arreteSoir");
                 break;
         }
         f.Ajouter((recherche.Critere(CritereType) ?? "Expertises").Equals("Autres", StringComparison.OrdinalIgnoreCase)
-            ? "m.MSINS_TYPE_MESURE NOT LIKE 'EXP%'" : "m.MSINS_TYPE_MESURE LIKE 'EXP%'");
+            ? "m.TypeMesure NOT LIKE 'EXP%'" : "m.TypeMesure LIKE 'EXP%'");
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(m.MSINS_NUM_MESURE LIKE @texte OR i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("(m.NumeroMesure LIKE @texte OR i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return (Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal),
             f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@lendemain", arrete.AddDays(1)),
                          new SqlParameter("@arreteSoir", arrete.AddHours(23).AddMinutes(59).AddSeconds(59))));
@@ -210,14 +213,14 @@ internal sealed class LecteurEcrituresExpertises : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereExpertise, CritereInstance];
 
     private const string Requete = """
-        SELECT c.CPTME_ID_CPTME, c.CPTME_ID_MSINS, m.MSINS_NUM_MESURE, c.CPTME_TYPE_OPERATION, c.CPTME_DATE, c.CPTME_DATE_LIMITE,
-               CONVERT(decimal(19, 4), ISNULL(c.CPTME_MONTANT_TTC, 0)) AS Montant, CONVERT(decimal(19, 4), c.CPTME_MONTANT_TVA) AS Tva, c.CPTME_ID_CPTME_LIE,
-               c.CPTME_ID_CPTME_2, c.CPTME_REFERENCE_POINTAGE, c.CPTME_LIBELLE, c.CPTME_NOM_TIREUR, c.CPTME_NUM_TITRE, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION,
-               pc.PRTCP_CIVILITE, pc.PRTCP_NOM
-        FROM v2.COMPTE_MESURE AS c INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = c.CPTME_ID_MSINS INNER JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
-        LEFT JOIN pcol.PartieNommee AS p ON p.Id = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
+        SELECT c.Id AS CPTME_ID_CPTME, c.IdMesure AS CPTME_ID_MSINS, m.NumeroMesure AS MSINS_NUM_MESURE, c.TypeOperationMesure AS CPTME_TYPE_OPERATION, c.OpereeLe AS CPTME_DATE, c.LimiteLe AS CPTME_DATE_LIMITE,
+               CONVERT(decimal(19, 4), ISNULL(c.MontantTtc, 0)) AS Montant, CONVERT(decimal(19, 4), c.MontantTva) AS Tva, c.IdOperationLiee AS CPTME_ID_CPTME_LIE,
+               c.IdSecondeOperationLiee AS CPTME_ID_CPTME_2, c.ReferencePointage AS CPTME_REFERENCE_POINTAGE, c.Libelle AS CPTME_LIBELLE, c.NomTireur AS CPTME_NOM_TIREUR, c.NumeroTitre AS CPTME_NUM_TITRE, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION,
+               pc.Civilite AS PRTCP_CIVILITE, pc.Denomination AS PRTCP_NOM
+        FROM pcol.OperationMesure AS c INNER JOIN pcol.Mesure AS m ON m.Id = c.IdMesure INNER JOIN pcol.Instance AS i ON i.Id = m.IdInstance
+        LEFT JOIN pcol.PartieNommee AS p ON p.Id = c.IdPartie LEFT JOIN pcol.ParticipantNomme AS pc ON pc.Id = c.IdParticipant
         WHERE 1 = 1 /*filtres*/
-        ORDER BY m.MSINS_NUM_MESURE, c.CPTME_DATE, c.CPTME_ID_CPTME
+        ORDER BY m.NumeroMesure, c.OpereeLe, c.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => Task.FromResult(new LignesLues([], 0));
@@ -231,7 +234,7 @@ internal sealed class LecteurEcrituresExpertises : IRechercheEcran
         if (recherche.Critere(CritereExpertise) is { } e)
         {
             var numeros = Expertises.CompleterNumero(e.Replace(',', ';'), aujourdhui).Split(';', StringSplitOptions.RemoveEmptyEntries);
-            f.Ajouter($"m.MSINS_NUM_MESURE IN ({string.Join(", ", numeros.Select((_, n) => $"@mesure{n}"))})", [.. numeros.Select((x, n) => ($"@mesure{n}", (object?)x))]);
+            f.Ajouter($"m.NumeroMesure IN ({string.Join(", ", numeros.Select((_, n) => $"@mesure{n}"))})", [.. numeros.Select((x, n) => ($"@mesure{n}", (object?)x))]);
         }
         if (recherche.Critere(CritereInstance) is { } inst)
         {
@@ -239,7 +242,7 @@ internal sealed class LecteurEcrituresExpertises : IRechercheEcran
             f.Ajouter($"i.NumeroRole IN ({string.Join(", ", roles.Select((_, n) => $"@role{n}"))})", [.. roles.Select((r, n) => ($"@role{n}", (object?)r))]);
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(m.MSINS_NUM_MESURE LIKE @texte OR i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("(m.NumeroMesure LIKE @texte OR i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
         if (f.Vide) return new LignesLues([], 0);
         var lues = new List<Lue>();
         await using (var r = await LectureV2.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), ct, f.Parametres()))
@@ -310,13 +313,13 @@ internal sealed class LecteurRapprochementExpertises : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereExpertise];
 
     private const string Requete = """
-        SELECT TOP (@plafond) c.CPTME_ID_CPTME, c.CPTME_DATE, m.MSINS_NUM_MESURE, c.CPTME_TYPE_OPERATION, c.CPTME_NUM_TITRE, c.CPTME_MONTANT_TTC,
-               c.CPTME_LIBELLE, c.CPTME_DATE_POINTAGE, c.CPTME_REFERENCE_POINTAGE, pc.PRTCP_NOM, p.Denomination AS PRT_DESIGNATION, COUNT(*) OVER () AS Total
-        FROM v2.COMPTE_MESURE AS c INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = c.CPTME_ID_MSINS
-        LEFT JOIN pcol.PartieNommee AS p ON p.Id = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
-        WHERE c.CPTME_TYPE_OPERATION IN ('DECONS', 'PFEINF', 'PFEEGA', 'PFESUP', 'PFE', 'VA', 'DEBIT', 'RCI', 'RCC', 'CREDIT')
-          AND c.CPTME_ID_BANQU = @banque /*filtres*/
-        ORDER BY c.CPTME_DATE, c.CPTME_ID_CPTME
+        SELECT TOP (@plafond) c.Id AS CPTME_ID_CPTME, c.OpereeLe AS CPTME_DATE, m.NumeroMesure AS MSINS_NUM_MESURE, c.TypeOperationMesure AS CPTME_TYPE_OPERATION, c.NumeroTitre AS CPTME_NUM_TITRE, c.MontantTtc AS CPTME_MONTANT_TTC,
+               c.Libelle AS CPTME_LIBELLE, c.PointeeLe AS CPTME_DATE_POINTAGE, c.ReferencePointage AS CPTME_REFERENCE_POINTAGE, pc.Denomination AS PRTCP_NOM, p.Denomination AS PRT_DESIGNATION, COUNT(*) OVER () AS Total
+        FROM pcol.OperationMesure AS c INNER JOIN pcol.Mesure AS m ON m.Id = c.IdMesure
+        LEFT JOIN pcol.PartieNommee AS p ON p.Id = c.IdPartie LEFT JOIN pcol.ParticipantNomme AS pc ON pc.Id = c.IdParticipant
+        WHERE c.TypeOperationMesure IN ('DECONS', 'PFEINF', 'PFEEGA', 'PFESUP', 'PFE', 'VA', 'DEBIT', 'RCI', 'RCC', 'CREDIT')
+          AND c.IdBanque = @banque /*filtres*/
+        ORDER BY c.OpereeLe, c.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -328,12 +331,12 @@ internal sealed class LecteurRapprochementExpertises : IRechercheEcran
         var f = new FiltresRecherche();
         switch (recherche.Critere(CritereEcritures) ?? "Non pointées")
         {
-            case var t when t.StartsWith("Non", StringComparison.OrdinalIgnoreCase): f.Ajouter("c.CPTME_DATE_POINTAGE IS NULL"); break;
-            case var t when t.StartsWith("Point", StringComparison.OrdinalIgnoreCase): f.Ajouter("c.CPTME_DATE_POINTAGE IS NOT NULL"); break;
+            case var t when t.StartsWith("Non", StringComparison.OrdinalIgnoreCase): f.Ajouter("c.PointeeLe IS NULL"); break;
+            case var t when t.StartsWith("Point", StringComparison.OrdinalIgnoreCase): f.Ajouter("c.PointeeLe IS NOT NULL"); break;
         }
-        if (recherche.Critere(CritereExpertise) is { } e) f.Ajouter("m.MSINS_NUM_MESURE = @expertise", ("@expertise", Expertises.CompleterNumero(e, aujourdhui)));
+        if (recherche.Critere(CritereExpertise) is { } e) f.Ajouter("m.NumeroMesure = @expertise", ("@expertise", Expertises.CompleterNumero(e, aujourdhui)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(m.MSINS_NUM_MESURE LIKE @texte OR c.CPTME_NUM_TITRE LIKE @texte OR c.CPTME_LIBELLE LIKE @texte OR p.Denomination LIKE @texte OR pc.PRTCP_NOM LIKE @texte)",
+            f.Ajouter("(m.NumeroMesure LIKE @texte OR c.NumeroTitre LIKE @texte OR c.Libelle LIKE @texte OR p.Denomination LIKE @texte OR pc.Denomination LIKE @texte)",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         return await LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
             f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@banque", banque.Id)));
@@ -393,42 +396,42 @@ internal sealed class LecteurEditionsExpertises : IRechercheEcran
     /// <summary>Le filtre du type de mesure (cboTypeExpertise, :130-136), sur l'alias <paramref name="alias"/>.</summary>
     internal static string FiltreType(string type, string alias) => type switch
     {
-        "Expertises" => $" AND {alias}.MSINS_TYPE_MESURE LIKE 'EXP%'",
-        "Autres" => $" AND {alias}.MSINS_TYPE_MESURE NOT LIKE 'EXP%'",
+        "Expertises" => $" AND {alias}.TypeMesure LIKE 'EXP%'",
+        "Autres" => $" AND {alias}.TypeMesure NOT LIKE 'EXP%'",
         _ => "",
     };
 
     // La balance (:22-128) : le solde avant le début, le débit et le crédit de la période (« (date >= début AND date <= fin 23:59:59) OR
     // date IS NULL »), sur la banque choisie ; non soldées : le solde à la fin <> 0, ou (période) mouvementées dans la période.
     private static string RequeteBalance(Choix c) => $"""
-        SELECT TOP (@plafond) m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, s.Debit, s.Credit, s.SoldePrec, COUNT(*) OVER () AS Total
-        FROM v2.MESURE AS m INNER JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
+        SELECT TOP (@plafond) m.Id AS MSINS_ID_MSINS, m.NumeroMesure AS MSINS_NUM_MESURE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, s.Debit, s.Credit, s.SoldePrec, COUNT(*) OVER () AS Total
+        FROM pcol.Mesure AS m INNER JOIN pcol.Instance AS i ON i.Id = m.IdInstance
         CROSS APPLY (SELECT
-            ISNULL(SUM(CASE WHEN x.CPTME_TYPE_OPERATION IN ({Expertises.Debits}) AND ((x.CPTME_DATE >= @du AND x.CPTME_DATE <= @auSoir) OR x.CPTME_DATE IS NULL) THEN ROUND(x.CPTME_MONTANT_TTC, 2) END), 0) AS Debit,
-            ISNULL(SUM(CASE WHEN x.CPTME_TYPE_OPERATION IN ({Expertises.Credits}) AND ((x.CPTME_DATE >= @du AND x.CPTME_DATE <= @auSoir) OR x.CPTME_DATE IS NULL) THEN ROUND(x.CPTME_MONTANT_TTC, 2) END), 0) AS Credit,
-            ISNULL(SUM(CASE WHEN x.CPTME_TYPE_OPERATION IN ({Expertises.Credits}) AND x.CPTME_DATE < @du THEN ROUND(x.CPTME_MONTANT_TTC, 2) END), 0)
-              - ISNULL(SUM(CASE WHEN x.CPTME_TYPE_OPERATION IN ({Expertises.Debits}) AND x.CPTME_DATE < @du THEN ROUND(x.CPTME_MONTANT_TTC, 2) END), 0) AS SoldePrec,
-            ISNULL(SUM(CASE WHEN x.CPTME_TYPE_OPERATION IN ({Expertises.Credits}) AND (x.CPTME_DATE < @lendemain OR x.CPTME_DATE IS NULL) THEN ROUND(x.CPTME_MONTANT_TTC, 2) END), 0)
-              - ISNULL(SUM(CASE WHEN x.CPTME_TYPE_OPERATION IN ({Expertises.Debits}) AND (x.CPTME_DATE < @lendemain OR x.CPTME_DATE IS NULL) THEN ROUND(x.CPTME_MONTANT_TTC, 2) END), 0) AS SoldeFin,
-            COUNT(CASE WHEN x.CPTME_TYPE_OPERATION IN ({Expertises.Credits}, {Expertises.Debits}) AND x.CPTME_DATE >= @du AND x.CPTME_DATE < @lendemain THEN 1 END) AS Mouvements
-            FROM v2.COMPTE_MESURE AS x WHERE x.CPTME_ID_MSINS = m.MSINS_ID_MSINS{(c.Banque != 0 ? " AND x.CPTME_ID_BANQU = @banque" : "")}) AS s
+            ISNULL(SUM(CASE WHEN x.TypeOperationMesure IN ({Expertises.Debits}) AND ((x.OpereeLe >= @du AND x.OpereeLe <= @auSoir) OR x.OpereeLe IS NULL) THEN ROUND(x.MontantTtc, 2) END), 0) AS Debit,
+            ISNULL(SUM(CASE WHEN x.TypeOperationMesure IN ({Expertises.Credits}) AND ((x.OpereeLe >= @du AND x.OpereeLe <= @auSoir) OR x.OpereeLe IS NULL) THEN ROUND(x.MontantTtc, 2) END), 0) AS Credit,
+            ISNULL(SUM(CASE WHEN x.TypeOperationMesure IN ({Expertises.Credits}) AND x.OpereeLe < @du THEN ROUND(x.MontantTtc, 2) END), 0)
+              - ISNULL(SUM(CASE WHEN x.TypeOperationMesure IN ({Expertises.Debits}) AND x.OpereeLe < @du THEN ROUND(x.MontantTtc, 2) END), 0) AS SoldePrec,
+            ISNULL(SUM(CASE WHEN x.TypeOperationMesure IN ({Expertises.Credits}) AND (x.OpereeLe < @lendemain OR x.OpereeLe IS NULL) THEN ROUND(x.MontantTtc, 2) END), 0)
+              - ISNULL(SUM(CASE WHEN x.TypeOperationMesure IN ({Expertises.Debits}) AND (x.OpereeLe < @lendemain OR x.OpereeLe IS NULL) THEN ROUND(x.MontantTtc, 2) END), 0) AS SoldeFin,
+            COUNT(CASE WHEN x.TypeOperationMesure IN ({Expertises.Credits}, {Expertises.Debits}) AND x.OpereeLe >= @du AND x.OpereeLe < @lendemain THEN 1 END) AS Mouvements
+            FROM pcol.OperationMesure AS x WHERE x.IdMesure = m.Id{(c.Banque != 0 ? " AND x.IdBanque = @banque" : "")}) AS s
         WHERE 1 = 1{(c.NonSoldees || c.NonSoldeesPeriode ? $" AND (s.SoldeFin <> 0{(c.NonSoldeesPeriode ? " OR s.Mouvements > 0" : "")})" : "")}{FiltreType(c.Type, "m")} /*texte*/
-        ORDER BY m.MSINS_NUM_MESURE
+        ORDER BY m.NumeroMesure
         """;
 
     // Le journal (:131-176, par date) et le grand livre (:177-226, par mesure) : les écritures de la période (« CPTME_DATE BETWEEN début AND
     // fin 23:59:59 »), sur la banque choisie, au libellé de leur opération (TYPE_OPERATION.R_TYPEOPERAT_SIMPLIFIE_EDIT).
     private static string RequeteEcritures(Choix c) => $"""
-        SELECT TOP (@plafond) x.CPTME_ID_CPTME, x.CPTME_DATE, m.MSINS_NUM_MESURE, x.CPTME_TYPE_OPERATION, t.R_TYPEOPERAT_SIMPLIFIE_EDIT, x.CPTME_MONTANT_TTC,
-               CASE WHEN x.CPTME_TYPE_OPERATION IN ('RCI', 'RCC') THEN p.Denomination WHEN x.CPTME_TYPE_OPERATION IN ('DEBIT', 'CREDIT') THEN x.CPTME_LIBELLE END AS Payeur,
-               CASE WHEN x.CPTME_TYPE_OPERATION IN ('VA', 'PFE', 'PFEINF', 'PFEEGA', 'PFESUP') THEN pc.PRTCP_NOM WHEN x.CPTME_TYPE_OPERATION = 'DECONS' THEN p.Denomination END AS Beneficiaire,
+        SELECT TOP (@plafond) x.Id AS CPTME_ID_CPTME, x.OpereeLe AS CPTME_DATE, m.NumeroMesure AS MSINS_NUM_MESURE, x.TypeOperationMesure AS CPTME_TYPE_OPERATION, t.LibelleEdition AS R_TYPEOPERAT_SIMPLIFIE_EDIT, x.MontantTtc AS CPTME_MONTANT_TTC,
+               CASE WHEN x.TypeOperationMesure IN ('RCI', 'RCC') THEN p.Denomination WHEN x.TypeOperationMesure IN ('DEBIT', 'CREDIT') THEN x.Libelle END AS Payeur,
+               CASE WHEN x.TypeOperationMesure IN ('VA', 'PFE', 'PFEINF', 'PFEEGA', 'PFESUP') THEN pc.Denomination WHEN x.TypeOperationMesure = 'DECONS' THEN p.Denomination END AS Beneficiaire,
                COUNT(*) OVER () AS Total
-        FROM v2.MESURE AS m INNER JOIN v2.COMPTE_MESURE AS x ON x.CPTME_ID_MSINS = m.MSINS_ID_MSINS
-        INNER JOIN v2.TYPE_OPERATION AS t ON t.R_TYPEOPERAT_VALEUR = x.CPTME_TYPE_OPERATION
-        LEFT JOIN pcol.PartieNommee AS p ON p.Id = x.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = x.CPTME_ID_PRTCP
-        WHERE x.CPTME_DATE BETWEEN @du AND @auSoir AND x.CPTME_TYPE_OPERATION IN ({Expertises.Credits}, {Expertises.Debits})
-          {(c.Banque != 0 ? "AND x.CPTME_ID_BANQU = @banque" : "")}{FiltreType(c.Type, "m")} /*texte*/
-        ORDER BY {(c.Edition == GrandLivre ? "m.MSINS_NUM_MESURE, x.CPTME_DATE" : "x.CPTME_DATE, m.MSINS_NUM_MESURE")}, x.CPTME_ID_CPTME
+        FROM pcol.Mesure AS m INNER JOIN pcol.OperationMesure AS x ON x.IdMesure = m.Id
+        INNER JOIN pcol.TypeOperationMesure AS t ON t.Code = x.TypeOperationMesure
+        LEFT JOIN pcol.PartieNommee AS p ON p.Id = x.IdPartie LEFT JOIN pcol.ParticipantNomme AS pc ON pc.Id = x.IdParticipant
+        WHERE x.OpereeLe BETWEEN @du AND @auSoir AND x.TypeOperationMesure IN ({Expertises.Credits}, {Expertises.Debits})
+          {(c.Banque != 0 ? "AND x.IdBanque = @banque" : "")}{FiltreType(c.Type, "m")} /*texte*/
+        ORDER BY {(c.Edition == GrandLivre ? "m.NumeroMesure, x.OpereeLe" : "x.OpereeLe, m.NumeroMesure")}, x.Id
         """;
 
     /// <summary>La requête des lignes et ses paramètres (au plus <paramref name="plafond"/>) ; partagée avec l'écrivain.</summary>
@@ -443,8 +446,8 @@ internal sealed class LecteurEditionsExpertises : IRechercheEcran
         };
         if (!string.IsNullOrWhiteSpace(texte))
         {
-            sql = sql.Replace("/*texte*/", balance ? "AND (m.MSINS_NUM_MESURE LIKE @texte OR i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)"
-                                                   : "AND (m.MSINS_NUM_MESURE LIKE @texte OR x.CPTME_LIBELLE LIKE @texte)", StringComparison.Ordinal);
+            sql = sql.Replace("/*texte*/", balance ? "AND (m.NumeroMesure LIKE @texte OR i.NumeroRole LIKE @texte OR i.NomCourant LIKE @texte)"
+                                                   : "AND (m.NumeroMesure LIKE @texte OR x.Libelle LIKE @texte)", StringComparison.Ordinal);
             p.Add(new SqlParameter("@texte", FormeLigne.Contient(texte)));
         }
         return (sql, [.. p]);
@@ -515,9 +518,9 @@ internal sealed class LecteurBanquesExpertises : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [ColCode, ColNom];
 
     private const string Colonnes = """
-        b.BNQEX_ID_BNQEX, b.BNQEX_CODE, b.BNQEX_NOM, b.BNQEX_LIGNE_ADRESSE, b.BNQEX_SUITE_ADRESSE, b.BNQEX_CODE_POSTAL, b.BNQEX_LOCALITE_POSTALE,
-        b.BNQEX_POUR_LC, b.BNQEX_LC_COMPTEUR, b.BNQEX_LC_MODELE, b.BNQEX_DEFAUT,
-        (SELECT COUNT(*) FROM v2.COMPTE_MESURE AS c WHERE c.CPTME_ID_BANQU = b.BNQEX_ID_BNQEX) AS Ecritures
+        b.Id AS BNQEX_ID_BNQEX, b.Code AS BNQEX_CODE, b.Nom AS BNQEX_NOM, b.LigneAdresse AS BNQEX_LIGNE_ADRESSE, b.SuiteAdresse AS BNQEX_SUITE_ADRESSE, b.CodePostal AS BNQEX_CODE_POSTAL, b.Localite AS BNQEX_LOCALITE_POSTALE,
+        b.EstPourLettreCheque AS BNQEX_POUR_LC, b.CompteurLettreCheque AS BNQEX_LC_COMPTEUR, b.ModeleLettreCheque AS BNQEX_LC_MODELE, b.EstParDefaut AS BNQEX_DEFAUT,
+        (SELECT COUNT(*) FROM pcol.OperationMesure AS c WHERE c.IdBanque = b.Id) AS Ecritures
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -527,15 +530,15 @@ internal sealed class LecteurBanquesExpertises : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(b.BNQEX_CODE LIKE @texte OR b.BNQEX_NOM LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
-        if (recherche.Critere(ColCode) is { } c) f.Ajouter("b.BNQEX_CODE LIKE @code", ("@code", FormeLigne.Contient(c)));
-        if (recherche.Critere(ColNom) is { } n) f.Ajouter("b.BNQEX_NOM LIKE @nom", ("@nom", FormeLigne.Contient(n)));
+            f.Ajouter("(b.Code LIKE @texte OR b.Nom LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
+        if (recherche.Critere(ColCode) is { } c) f.Ajouter("b.Code LIKE @code", ("@code", FormeLigne.Contient(c)));
+        if (recherche.Critere(ColNom) is { } n) f.Ajouter("b.Nom LIKE @nom", ("@nom", FormeLigne.Contient(n)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe,
-            $"SELECT TOP (@plafond) {Colonnes}, COUNT(*) OVER () AS Total FROM v2.BANQUE_EXPERTISE AS b WHERE 1 = 1 {f.EnSuite} ORDER BY b.BNQEX_CODE, b.BNQEX_ID_BNQEX",
+            $"SELECT TOP (@plafond) {Colonnes}, COUNT(*) OVER () AS Total FROM fac.Banque AS b WHERE b.{Expertises.DesExpertises} {f.EnSuite} ORDER BY b.Code, b.Id",
             Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
 
     private static string[] Valeurs(SqlDataReader r) =>
@@ -560,7 +563,7 @@ internal sealed class LecteurBanquesExpertises : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} FROM v2.BANQUE_EXPERTISE AS b WHERE b.BNQEX_ID_BNQEX = @id", ct, new SqlParameter("@id", n));
+        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} FROM fac.Banque AS b WHERE b.Id = @id AND b.{Expertises.DesExpertises}", ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         var v = Valeurs(r);
         ChampFiche M(string libelle, string valeur) => new(libelle, valeur) { Modifiable = true };
@@ -583,17 +586,17 @@ internal sealed class LecteurTransfertsExpertises : IRechercheEcran
 
     // Le DEBIT, puis le CREDIT du même montant, de la même date, du même libellé et du même titre écrit juste après (cmdValider_Click :31-49).
     private const string Requete = """
-        SELECT TOP (@plafond) d.CPTME_ID_CPTME, d.CPTME_DATE, d.CPTME_MONTANT_TTC, d.CPTME_LIBELLE, d.CPTME_NUM_TITRE, bd.BNQEX_CODE AS Depart, bc.BNQEX_CODE AS Destination,
+        SELECT TOP (@plafond) d.Id AS CPTME_ID_CPTME, d.OpereeLe AS CPTME_DATE, d.MontantTtc AS CPTME_MONTANT_TTC, d.Libelle AS CPTME_LIBELLE, d.NumeroTitre AS CPTME_NUM_TITRE, bd.Code AS Depart, bc.Code AS Destination,
                COUNT(*) OVER () AS Total
-        FROM v2.COMPTE_MESURE AS d INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = d.CPTME_ID_MSINS
-        LEFT JOIN v2.BANQUE_EXPERTISE AS bd ON bd.BNQEX_ID_BNQEX = d.CPTME_ID_BANQU
-        OUTER APPLY (SELECT TOP (1) c.CPTME_ID_BANQU FROM v2.COMPTE_MESURE AS c
-                     WHERE c.CPTME_ID_MSINS = d.CPTME_ID_MSINS AND c.CPTME_TYPE_OPERATION = 'CREDIT' AND c.CPTME_ID_CPTME > d.CPTME_ID_CPTME
-                       AND c.CPTME_MONTANT_TTC = d.CPTME_MONTANT_TTC AND ISNULL(c.CPTME_DATE, 0) = ISNULL(d.CPTME_DATE, 0)
-                     ORDER BY c.CPTME_ID_CPTME) AS cr
-        LEFT JOIN v2.BANQUE_EXPERTISE AS bc ON bc.BNQEX_ID_BNQEX = cr.CPTME_ID_BANQU
-        WHERE m.MSINS_NUM_MESURE = 'EXPERTISE' AND d.CPTME_TYPE_OPERATION = 'DEBIT' /*filtres*/
-        ORDER BY d.CPTME_DATE DESC, d.CPTME_ID_CPTME DESC
+        FROM pcol.OperationMesure AS d INNER JOIN pcol.Mesure AS m ON m.Id = d.IdMesure
+        LEFT JOIN fac.Banque AS bd ON bd.Id = d.IdBanque
+        OUTER APPLY (SELECT TOP (1) c.IdBanque FROM pcol.OperationMesure AS c
+                     WHERE c.IdMesure = d.IdMesure AND c.TypeOperationMesure = 'CREDIT' AND c.Id > d.Id
+                       AND c.MontantTtc = d.MontantTtc AND (c.OpereeLe = d.OpereeLe OR c.OpereeLe IS NULL AND d.OpereeLe IS NULL)
+                     ORDER BY c.Id) AS cr
+        LEFT JOIN fac.Banque AS bc ON bc.Id = cr.IdBanque
+        WHERE m.NumeroMesure = 'EXPERTISE' AND d.TypeOperationMesure = 'DEBIT' /*filtres*/
+        ORDER BY d.OpereeLe DESC, d.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -602,9 +605,9 @@ internal sealed class LecteurTransfertsExpertises : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        if (recherche.Critere(CritereBanque) is { } b) f.Ajouter("(bd.BNQEX_CODE = @banque OR bc.BNQEX_CODE = @banque)", ("@banque", b));
+        if (recherche.Critere(CritereBanque) is { } b) f.Ajouter("(bd.Code = @banque OR bc.Code = @banque)", ("@banque", b));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(d.CPTME_LIBELLE LIKE @texte OR d.CPTME_NUM_TITRE LIKE @texte OR bd.BNQEX_CODE LIKE @texte OR bc.BNQEX_CODE LIKE @texte)",
+            f.Ajouter("(d.Libelle LIKE @texte OR d.NumeroTitre LIKE @texte OR bd.Code LIKE @texte OR bc.Code LIKE @texte)",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
             f.Parametres(new SqlParameter("@plafond", plafond)));

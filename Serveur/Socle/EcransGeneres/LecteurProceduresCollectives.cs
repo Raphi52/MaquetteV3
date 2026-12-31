@@ -138,8 +138,8 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     }
 
     /// <summary>La section « Chiffres économiques » de la fiche (lot 30 du plan-0b5d53ce, 07/12/2026) : les chiffres de la PC ou de la prévention, une
-    /// ligne de v2.CHIFFRES_PC (CHFPC_ID_PRCLL ou CHFPC_ID_PREVE). Libellés : OPE_CHIFFRES_PC.Designer.cs:114-298 ; colonnes : OPE_CHIFFRES_PC.cs:85-108.
-    /// La liste « Autre chiffre » (OPE_AUTRE_CHIFFRE, v2.AUTRE_CHIFFRE) est dans la même section : son tableau et ses saisies (AutresChiffresPcV2.cs, lot 48 du
+    /// ligne de pcol.ChiffresProcedure (IdProcedure ou IdPrevention). Libellés : OPE_CHIFFRES_PC.Designer.cs:114-298 ; colonnes : OPE_CHIFFRES_PC.cs:85-108.
+    /// La liste « Autre chiffre » (OPE_AUTRE_CHIFFRE, pcol.AutreChiffre) est dans la même section : son tableau et ses saisies (AutresChiffresPcV2.cs, lot 48 du
     /// 10/12/2026). La devise l'est aussi (type Texte, ci-dessous).</summary>
     internal const string SectionChiffres = "Chiffres économiques";
 
@@ -147,38 +147,38 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     /// un montant (Ult_Montant pour le CA ; les totaux, Ult_Text, sont des colonnes money : OPE_CHIFFRES_PC.Designer.cs:46), une case (bit : « oui » ou vide).</summary>
     internal enum TypeChiffre { Entier, Montant, Case, Texte }
 
-    /// <summary>Un chiffre : son libellé de RIG v2 (le champ de la fiche), sa colonne de v2.CHIFFRES_PC, son type.</summary>
+    /// <summary>Un chiffre : son libellé de RIG v2 (le champ de la fiche), sa colonne de pcol.ChiffresProcedure, son type.</summary>
     internal sealed record ChiffreChamp(string Libelle, string Colonne, TypeChiffre Type);
 
     /// <summary>Les chiffres de l'étape ETP_CHIFFRES_PC que la fiche lit et écrit (correspondance champ → colonne : OPE_CHIFFRES_PC.cs:83-108).</summary>
     internal static readonly ChiffreChamp[] Chiffres =
     [
-        new("Salariés à l'ouverture", "CHFPC_SALARIES_OUVERTURE", TypeChiffre.Entier),
-        new("Salariés repris (plan ou liquidation)", "CHFPC_SALARIES_PLAN", TypeChiffre.Entier),
-        new("CA en K€", "CHFPC_CHIFFRE_AFFAIRE", TypeChiffre.Montant),
-        new("Age de l'entreprise", "CHFPC_AGE_ENTREPRISE", TypeChiffre.Entier),
-        new("Nombre de créances", "CHFPC_NB_CREANCES", TypeChiffre.Entier),
-        new("Total actif déclaré", "CHFPC_ACTIF_DECLARE", TypeChiffre.Montant),
-        new("Total actif vérifié", "CHFPC_ACTIF_VERIFIE", TypeChiffre.Montant),
-        new("Total passif déclaré", "CHFPC_DECLARE_TOTAL", TypeChiffre.Montant),
-        new("Total passif vérifié", "CHFPC_VERIFIE_TOTAL", TypeChiffre.Montant),
-        new("Passif superprivil. déclaré", "CHFPC_DECLARE_SUPERPRIVI", TypeChiffre.Montant),
-        new("Passif superprivil. vérifié", "CHFPC_VERIFIE_SUPERPRIVI", TypeChiffre.Montant),
-        new("Passif privilégié déclaré", "CHFPC_DECLARE_PRIVI", TypeChiffre.Montant),
-        new("Passif privilégié vérifié", "CHFPC_VERIFIE_PRIVI", TypeChiffre.Montant),
-        new("Passif chirographaire déclaré", "CHFPC_DECLARE_CHIRO", TypeChiffre.Montant),
-        new("Passif chirographaire vérifié", "CHFPC_VERIFIE_CHIRO", TypeChiffre.Montant),
-        new("Poursuite de l'activité", "CHFPC_POURSUITE_ACTIVITE", TypeChiffre.Case),
-        new("Comité d'entreprise", "CHFPC_COMITE_ENTREPRISE", TypeChiffre.Case),
-        new("Comité des créanciers", "CHFPC_COMITE_CREANCIER", TypeChiffre.Case),
-        new("Délégué du personnel", "CHFPC_DELEGUES_PERSONNEL", TypeChiffre.Case),
-        new("Débiteur demande la LJ", "CHFPC_DEMANDE_LJ", TypeChiffre.Case),
+        new("Salariés à l'ouverture", "SalariesOuverture", TypeChiffre.Entier),
+        new("Salariés repris (plan ou liquidation)", "SalariesPlan", TypeChiffre.Entier),
+        new("CA en K€", "ChiffreAffaires", TypeChiffre.Montant),
+        new("Age de l'entreprise", "AgeEntreprise", TypeChiffre.Entier),
+        new("Nombre de créances", "NombreCreances", TypeChiffre.Entier),
+        new("Total actif déclaré", "ActifDeclare", TypeChiffre.Montant),
+        new("Total actif vérifié", "ActifVerifie", TypeChiffre.Montant),
+        new("Total passif déclaré", "DeclareTotal", TypeChiffre.Montant),
+        new("Total passif vérifié", "VerifieTotal", TypeChiffre.Montant),
+        new("Passif superprivil. déclaré", "DeclareSuperPrivilegie", TypeChiffre.Montant),
+        new("Passif superprivil. vérifié", "VerifieSuperPrivilegie", TypeChiffre.Montant),
+        new("Passif privilégié déclaré", "DeclarePrivilegie", TypeChiffre.Montant),
+        new("Passif privilégié vérifié", "VerifiePrivilegie", TypeChiffre.Montant),
+        new("Passif chirographaire déclaré", "DeclareChirographaire", TypeChiffre.Montant),
+        new("Passif chirographaire vérifié", "VerifieChirographaire", TypeChiffre.Montant),
+        new("Poursuite de l'activité", "AvecPoursuiteActivite", TypeChiffre.Case),
+        new("Comité d'entreprise", "AvecComiteEntreprise", TypeChiffre.Case),
+        new("Comité des créanciers", "AvecComiteCreanciers", TypeChiffre.Case),
+        new("Délégué du personnel", "AvecDeleguesPersonnel", TypeChiffre.Case),
+        new("Débiteur demande la LJ", "AvecDemandeLiquidation", TypeChiffre.Case),
         // La devise (ComboDevise, OPE_CHIFFRES_PC.Designer.cs:190-197 ; CHFPC_MONNAIE varchar(3), BASE CHIFFRES_PC.cs:76) : une saisie de 3 lettres
-        // au plus. RIG v2 ne contrôle pas son existence (MetierValeurInexistanteErreur = false) : la V3 ne la contrôle pas non plus.
-        new("Devise", "CHFPC_MONNAIE", TypeChiffre.Texte),
+        // au plus. Elle doit être une monnaie du greffe (ref.Monnaie) : EcrivainProceduresCollectives refuse un code inconnu.
+        new("Devise", "Monnaie", TypeChiffre.Texte),
     ];
 
-    /// <summary>La ligne de v2.CHIFFRES_PC de la PC ou de la prévention : son identifiant (CHFPC_ID_CHFFP) et ses valeurs, par colonne de <see cref="Chiffres"/>
+    /// <summary>La ligne de pcol.ChiffresProcedure de la PC ou de la prévention : son identifiant et ses valeurs, par colonne de <see cref="Chiffres"/>
     /// (null si vide).</summary>
     internal sealed record ChiffresLus(int Id, IReadOnlyDictionary<string, object?> Valeurs);
 
@@ -195,10 +195,10 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         FROM pcol.ProcedureCollective AS p
         LEFT JOIN pcol.TypeProcedure AS tpc ON tpc.Code = p.TypeProcedure
         UNION ALL
-        SELECT 'R', r.PREVE_ID_PREVE, NULL, r.PREVE_ID_PREVE, r.PREVE_NUM_PRV, r.PREVE_NOM_AFFAIRE,
-               COALESCE(tpr.R_TYPEPRV_LIBELLE_ECRAN, r.PREVE_TYPE_PRV), r.PREVE_DATE_OUVERTURE
-        FROM v2.PREVENTION AS r
-        LEFT JOIN v2.TYPE_PRV AS tpr ON tpr.R_TYPEPRV_VALEUR = r.PREVE_TYPE_PRV
+        SELECT 'R', r.Id, NULL, r.Id, r.NumeroPrevention, r.NomAffaire,
+               COALESCE(tpr.Libelle, r.TypePrevention), r.DateOuverture
+        FROM pcol.Prevention AS r
+        LEFT JOIN pcol.TypePrevention AS tpr ON tpr.Code = r.TypePrevention
         """;
 
     private const string Requete = $"""
@@ -377,13 +377,13 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         """;
 
     private const string FichePrevention = """
-        SELECT r.PREVE_NUM_PRV AS Numero, r.PREVE_NOM_AFFAIRE AS Nom, r.PREVE_DATE_CREATION AS Creation, r.PREVE_DATE_OUVERTURE AS Ouverture,
-               r.PREVE_DATE_CESS_PAIEMENT AS Cessation, r.PREVE_DATE_SOLUTION AS Solution, r.PREVE_DATE_CLOTURE AS Cloture,
-               CASE WHEN r.PREVE_ID_ADRBS IS NULL THEN 0 ELSE 1 END AS AvecAdresse,
-               CASE WHEN r.PREVE_ID_DSRCS IS NULL AND r.PREVE_ID_NINSC IS NULL THEN 0 ELSE 1 END AS AvecEntreprise,
-               (SELECT TOP (1) il.NumeroRole FROM pcol.Instance AS il WHERE il.IdPrevention = r.PREVE_ID_PREVE ORDER BY il.Id) AS Instance
-        FROM v2.PREVENTION AS r /*verrou*/
-        WHERE r.PREVE_ID_PREVE = @id
+        SELECT r.NumeroPrevention AS Numero, r.NomAffaire AS Nom, CAST(NULL AS date) AS Creation, r.DateOuverture AS Ouverture,
+               r.DateCessationPaiements AS Cessation, r.DateSolution AS Solution, r.DateCloture AS Cloture,
+               CASE WHEN r.IdAdresse IS NULL THEN 0 ELSE 1 END AS AvecAdresse,
+               CASE WHEN r.IdDossier IS NULL THEN 0 ELSE 1 END AS AvecEntreprise,
+               (SELECT TOP (1) il.NumeroRole FROM pcol.Instance AS il WHERE il.IdPrevention = r.Id ORDER BY il.Id) AS Instance
+        FROM pcol.Prevention AS r /*verrou*/
+        WHERE r.Id = @id
         """;
 
     /// <summary>La PC ou la prevention <paramref name="id"/> (« P-12 », « R-7 », comme LigneLue.Id), lue sur <paramref name="cn"/>
@@ -444,12 +444,12 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         return notes;
     }
 
-    /// <summary>La ligne de v2.CHIFFRES_PC de la PC (CHFPC_ID_PRCLL) ou de la prévention (CHFPC_ID_PREVE), lue dans la transaction du geste si elle y est ;
+    /// <summary>La ligne de pcol.ChiffresProcedure de la PC (IdProcedure) ou de la prévention (IdPrevention), lue dans la transaction du geste si elle y est ;
     /// null si elle n'existe pas : RIG v2 n'en crée une qu'à la première saisie (ProcedureCollective.cs:3156, « isChanged »).</summary>
     internal static async Task<ChiffresLus?> ChiffresAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
     {
-        var porteur = p.Pc ? "CHFPC_ID_PRCLL" : "CHFPC_ID_PREVE";
-        var sql = $"SELECT TOP (1) CHFPC_ID_CHFFP, {string.Join(", ", Chiffres.Select(c => c.Colonne))} FROM v2.CHIFFRES_PC WHERE {porteur} = @id ORDER BY CHFPC_ID_CHFFP";
+        var porteur = p.Pc ? "IdProcedure" : "IdPrevention";
+        var sql = $"SELECT TOP (1) Id, {string.Join(", ", Chiffres.Select(c => c.Colonne))} FROM pcol.ChiffresProcedure WHERE {porteur} = @id ORDER BY Id";
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.AddWithValue("@id", p.Id);
@@ -643,7 +643,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 new(DirigeantsPcV2.ChampSupprimer, FormeLigne.Case(false)) { Modifiable = motif is null },
                 new(DirigeantsPcV2.ChampAjouts, "") { Modifiable = motif is null },
             ]),
-            // Les chiffres (lot 30) : une ligne de v2.CHIFFRES_PC ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).
+            // Les chiffres (lot 30) : une ligne de pcol.ChiffresProcedure ; vides tant qu'elle n'existe pas. Modifiables comme le reste de la fiche (motif absent).
             new SectionFiche(SectionChiffres,
             [
                 .. Chiffres.Select(c => new ChampFiche(c.Libelle, ChiffreAffiche(c, chiffres?.Valeurs.GetValueOrDefault(c.Colonne))) { Modifiable = motif is null }),
@@ -665,7 +665,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                 .. new[] { ChampNumNote, ChampDateNote, ChampOrigineNote, ChampTexteNote, ChampSupprimerNote }
                     .Select(c => new ChampFiche(c, c == ChampSupprimerNote ? FormeLigne.Case(false) : "") { Modifiable = motif is null }),
             ]),
-            // Les éléments d'actif de la PC (lot 30 du plan-0b5d53ce, 07/12/2026) : une ligne de v2.ELEMENT_ACTIF par élément, ses saisies une à la fois
+            // Les éléments d'actif de la PC (lot 30 du plan-0b5d53ce, 07/12/2026) : une ligne de pcol.ElementActif par élément, ses saisies une à la fois
             // (ElementsActifsPcV2.cs ; RIG v2 : ETP_ELEMENTS_ACTIFS, PROC_MPC.cs:332-336). Une prévention n'en a pas : rien n'est modifiable.
             new SectionFiche(ElementsActifsPcV2.Section,
             [

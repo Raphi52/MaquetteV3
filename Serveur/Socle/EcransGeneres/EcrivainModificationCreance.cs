@@ -1,3 +1,4 @@
+using RigV3.Serveur.Import;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
@@ -16,7 +17,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// PROC_MODCREANCE.cs:56-60 ; VerrouDemandeV2, relu dans la transaction) ; un montant illisible -> refus (la cellule montant de la
 /// V2 ne l'accepte pas). La V2 n'a pas d'autre controle sur ces montants (la fiche proc_modcreance.md cite « montant >= 0 » sur
 /// une colonne CRNCE_MONTANT qui n'existe pas : non repris).
-/// CE QUI S'ECRIT : UPDATE v2.CREANCE_PC des seules colonnes changees (montants en decimal exact, 2 decimales). Trace : famille
+/// CE QUI S'ECRIT : UPDATE pcol.Creance des seules colonnes changees (montants en decimal exact, 2 decimales). Trace : famille
 /// « affaire », les montants avant et apres.
 /// NON REPRIS (nomme) : la SUPPRESSION d'une creance (bouton Supprimer de la grille, :586-627 : DELETE de la creance et de son
 /// creancier, Instance.DeleteCascade et numero de role reattribue s'il y a une instance, demande « Admission créance … supprimée »
@@ -39,10 +40,10 @@ internal sealed class EcrivainModificationCreance : IEcrivainEcran
         var avant = new Dictionary<string, decimal?>();
         string numPc, idPc, ordre;
         await using (var r = await geste.LireAsync($"""
-            SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, c.CRNPC_NUM_ORDRE, {string.Join(", ", CreancesPcV2.Montants.Select(m => "c.CRNPC_" + m.Suffixe))}
-            FROM v2.CREANCE_PC AS c WITH (UPDLOCK, HOLDLOCK)
-            INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.CRNPC_ID_PRCLL
-            WHERE c.CRNPC_ID_CRNPC = @id
+            SELECT p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, c.Ordre AS CRNPC_NUM_ORDRE, {string.Join(", ", CreancesPcV2.Montants.Select(m => Preventions.Lue("c", "CRNPC_" + m.Suffixe)))}
+            FROM pcol.Creance AS c WITH (UPDLOCK, HOLDLOCK)
+            INNER JOIN pcol.ProcedureCollective AS p ON p.Id = c.IdProcedure
+            WHERE c.Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Créance introuvable dans la base du greffe ({id}).");
@@ -72,10 +73,10 @@ internal sealed class EcrivainModificationCreance : IEcrivainEcran
         var parametres = new List<SqlParameter> { new("@id", id) };
         var sets = changes.Select((c, k) =>
         {
-            parametres.Add(new SqlParameter($"@m{k}", System.Data.SqlDbType.Money) { Value = (object?)c.Value ?? DBNull.Value });
-            return $"CRNPC_{c.Key} = @m{k}";
+            parametres.Add(new SqlParameter($"@m{k}", System.Data.SqlDbType.Decimal) { Precision = 19, Scale = 4, Value = (object?)c.Value ?? DBNull.Value });
+            return $"{Preventions.ColonneV3("CRNPC_" + c.Key)} = @m{k}";
         }).ToList();
-        await geste.EcrireAsync($"UPDATE v2.CREANCE_PC SET {string.Join(", ", sets)} WHERE CRNPC_ID_CRNPC = @id", ct, [.. parametres]);
+        await geste.EcrireAsync($"UPDATE pcol.Creance SET {string.Join(", ", sets)} WHERE Id = @id", ct, [.. parametres]);
 
         string Libelle(string suffixe) => CreancesPcV2.Montants.First(m => m.Suffixe == suffixe).Libelle;
         var detail = string.Join(", ", changes.Select(c => $"{Libelle(c.Key)} {(c.Value is { } v ? CriteresConsultation.Euros(v) : "vide")}"));

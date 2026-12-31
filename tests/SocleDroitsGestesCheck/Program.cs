@@ -273,6 +273,42 @@ Exiger(cOkLot == HttpStatusCode.OK && okLot?.Lignes is [{ Resultat.Fait: true },
        && await Verrous() == "1=libre,2=libre,3=libre,4=203",
     $"DROITS-GESTES CA06 : avec la fonction, le lot passe ligne par ligne ({(int)cOkLot}, journal +{journalLot - journalGeste}) ; " +
     $"l'affaire 4, jamais envoyee, reste tenue ({await Verrous()})");
+// ============================================================ 6. LA PREVENTION, CONFIDENTIELLE (code de commerce, art. L. 611-15 ; lot 22 du plan-ed72ac5b)
+//
+// Ses droits de lecture sont ceux d'avant le passage au modele cible (pcol.Prevention) : la fiche et la liste exigent un agent admis dans le greffe,
+// un geste exige MPC, MODPR ou MPR. Un compte refuse ne recoit ni le numero ni le nom.
+Console.WriteLine("--- 6. La prevention reste fermee a qui n'a pas le droit");
+const string NomSecret = "PREVENTION SECRETE DU BANC";
+await Sql("""
+    INSERT INTO pcol.TypePrevention (Code, Libelle) SELECT 'BD1', N'prevention du banc' WHERE NOT EXISTS (SELECT 1 FROM pcol.TypePrevention WHERE Code = 'BD1');
+    DECLARE @p int; INSERT INTO rcs.Personne (Nature) VALUES (N'Morale'); SET @p = SCOPE_IDENTITY(); INSERT INTO rcs.Identite (IdPersonne, Denomination) VALUES (@p, @nom);
+    SET IDENTITY_INSERT pcol.Prevention ON;
+    INSERT INTO pcol.Prevention (Id, NumeroPrevention, NomAffaire, IdV2, TypePrevention, IdIdentite) SELECT 901, '2026P00901', @nom, 901, 'BD1', MAX(Id) FROM rcs.Identite WHERE Denomination = @nom;
+    SET IDENTITY_INSERT pcol.Prevention OFF;
+    """, ("@nom", NomSecret));
+async Task<(HttpStatusCode Code, string Brut)> Lire(string route, string compte)
+{
+    var req = new HttpRequestMessage(HttpMethod.Get, route);
+    req.Headers.Add(RoutesIdentite.EnTeteCompte, compte);
+    var r = await http.SendAsync(req);
+    return (r.StatusCode, await r.Content.ReadAsStringAsync());
+}
+const string Etranger = @"AMITEL\banc.inconnu";   // aucun compte dans la base du greffe
+var ficheSecrete = RoutesEcransGeneres.FichePour(Greffe, "PROC_MPC", "R-901");
+var listeSecrete = RoutesEcransGeneres.Pour(Greffe, "PROC_MPC", new RechercheEcran("2026P00901", new Dictionary<string, string>()));
+foreach (var (quoi, route) in new[] { ("la fiche", ficheSecrete), ("la liste", listeSecrete) })
+{
+    var (cNon, bNon) = await Lire(route, Etranger);
+    var (cOui, bOui) = await Lire(route, AvecDroit);
+    Exiger(cNon == HttpStatusCode.Forbidden && !bNon.Contains(NomSecret, StringComparison.Ordinal) && !bNon.Contains("2026P00901", StringComparison.Ordinal),
+        $"DROITS-GESTES CA07 : {quoi} d'une prevention est refusee a un compte sans droit dans le greffe ({(int)cNon}), sans son nom ni son numero");
+    Exiger(cOui == HttpStatusCode.OK && bOui.Contains(NomSecret, StringComparison.Ordinal),
+        $"DROITS-GESTES CA07 : jumeau, {quoi} s'ouvre a un agent admis ({(int)cOui})");
+}
+var (cPrv, bPrv) = await Poster(RoutesEcransGeneres.GestesPour(Greffe, "PROC_MPC"), new GesteEcran(TypeGeste.Enregistrer, ["R-901"], new Dictionary<string, string>()), SansDroit);
+Exiger(cPrv == HttpStatusCode.Forbidden && Motif(bPrv) == "Vous n'êtes pas autorisé à exécuter le processus 'MPC'."
+       && await Val("SELECT NomAffaire FROM pcol.Prevention WHERE Id = 901") == NomSecret,
+    $"DROITS-GESTES CA07 : modifier une prevention sans MPC, MODPR ni MPR est refuse ({(int)cPrv} « {Motif(bPrv)} »), rien n'est ecrit");
 await app.StopAsync();   // arreter le serveur avant de le liberer (comme EcransGeneresBaseCheck) : ses services de fond s'arretent sans erreur
 
 Console.WriteLine();
