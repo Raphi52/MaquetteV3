@@ -85,11 +85,11 @@ internal sealed partial class ExtractionJudiciaire
           .Ult("code DataMatrixDebut", piece == "1" ? "JUDO" + numero : "").Ult("code DataMatrixFin", piece == "1" ? "END/" + numero : "");
     }
 
-    /// <summary>« MontantDemandeTresor » : ce que l'ordonnance demande au Tresor (TPGOR_TOTAL_DEMANDE), le symbole de la monnaie du greffe a la suite. « MontantLettreDemandeTresor » (classe
+    /// <summary>« MontantDemandeTresor » : ce que l'ordonnance demande au Tresor (fac.LigneDemandeTresor), le symbole de la monnaie du greffe a la suite. « MontantLettreDemandeTresor » (classe
     /// ULT_MNTLETTRE) l'ecrit en lettres ; la production en serie des ordonnances (OTPG) ne joue pas cette classe et laisse le montant en chiffres (RIG_DEV, 4434626 et 4434749).</summary>
     private async Task DemandeAuTresorAsync(FluxXml.Noeud op, int idDecision)
     {
-        if (await Ligne("SELECT TOP (1) TPGOR_TOTAL_DEMANDE FROM v2.TPG_ORDONNANCE WHERE TPGOR_ID_DCJDC = @d", ("@d", idDecision)) is not { } o || o["TPGOR_TOTAL_DEMANDE"] is not { } total) return;
+        if (await Ligne("SELECT TOP (1) TotalDemande FROM fac.LigneDemandeTresor WHERE IdDecision = @d", ("@d", idDecision)) is not { } o || o["TotalDemande"] is not { } total) return;
         var montant = Convert.ToDecimal(total, CultureInfo.InvariantCulture);
         var symbole = FluxModelesHtml.Texte(await Scalaire("SELECT m.Symbole FROM ref.Greffe AS g JOIN ref.Monnaie AS m ON m.Code = g.Monnaie WHERE g.Code = @c", ("@c", await CodeGreffeAsync())));
         var chiffres = montant.ToString("#,##0.00", CultureInfo.InvariantCulture).Replace(',', ' ').Replace('.', ',') + (symbole.Length > 0 ? " " + symbole : "");

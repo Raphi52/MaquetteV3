@@ -463,7 +463,6 @@ static class Refonte
         ["fac.DemandeTresor.PaiementAnnuleLe"] = "demande de remboursement au Trésor reprise de TPG_DEMANDE (lot 22) : son écran vient avec la facturation (lot 7)",
         ["fac.DemandeTresor.IdComptePaiementAnnule"] = "demande de remboursement au Trésor reprise de TPG_DEMANDE (lot 22) : son écran vient avec la facturation (lot 7)",
         ["fac.LigneDemandeTresor.IdDemandeTresor"] = "ligne d'une demande au Trésor reprise de TPG_ORDONNANCE (lot 22) : son écran vient avec la facturation (lot 7)",
-        ["fac.LigneDemandeTresor.TotalDemande"] = "ligne d'une demande au Trésor reprise de TPG_ORDONNANCE (lot 22) : son écran vient avec la facturation (lot 7)",
         ["fac.LigneDemandeTresor.TotalPaye"] = "ligne d'une demande au Trésor reprise de TPG_ORDONNANCE (lot 22) : son écran vient avec la facturation (lot 7)",
         ["pcol.CreanceRecue.DeclarePrivilegieEchu"] = "montant déclaré d'une créance reçue : lu sous son nom composé (CreancesPcV2.Declares), que ce relevé ne voit pas",
         ["pcol.CreanceRecue.DeclarePrivilegieNonEchu"] = "montant déclaré d'une créance reçue : lu sous son nom composé (CreancesPcV2.Declares), que ce relevé ne voit pas",
