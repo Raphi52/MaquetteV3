@@ -382,8 +382,7 @@ await Executer(commune.Connexion, """
 
 await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
 {
-    foreach (var (cle, valeur) in new[] { ("CodeNumTransmission", "1"), ("TypeFichier", "RECOM"), ("Plateforme", "COWE"), ("Version", "1.0"), ("CodeDestinataire", "90010000"), (Greffe + ":CodeClient", "9001"), (Greffe + ":CodeAbonne", "9002"), (Greffe + ":CodeGreffeExtelia", Greffe) })
-        s.Configuration["Echanges:Infogreffe:" + cle] = valeur;
+    ReglagesInfogreffe.Poser(s.Configuration, Greffe);
     s.WebHost.UseTestServer();
     s.Logging.SetMinimumLevel(LogLevel.Warning);
     s.Configuration["ConnectionStrings:RigV3"] = commune.Connexion;

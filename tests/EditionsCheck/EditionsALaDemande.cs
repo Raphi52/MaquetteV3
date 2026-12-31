@@ -235,7 +235,7 @@ internal static partial class Programme
         await using var jetable = await BaseJetable.CreerAsync("EditionsDemande");
         await using var cn = new SqlConnection(jetable.Connexion);
         await cn.OpenAsync();
-        foreach (var schema in new[] { "v2", "soc", "rcs", "ref", "rec" }) await new SqlCommand($"CREATE SCHEMA {schema}", cn).ExecuteNonQueryAsync();
+        foreach (var schema in new[] { "v2", "soc", "rcs", "ref", "rec", "fac" }) await new SqlCommand($"CREATE SCHEMA {schema}", cn).ExecuteNonQueryAsync();
         foreach (var (table, requete) in tables) await RecopierAsync(v2, requete, cn, table);
         await RecopierDemandesAsync(v2, cn, $"DMND_ID_DMND IN ({demandes})");
         // Un depot saisi apres l'impression du registre (A2020/007951, enregistre le lendemain a la date de la veille) n'y est pas.

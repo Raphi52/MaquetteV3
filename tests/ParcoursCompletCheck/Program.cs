@@ -155,6 +155,7 @@ try
         s.Logging.AddProvider(erreursServeur);   // la cause d'un 500, rendue dans le tableau
         s.Logging.SetMinimumLevel(LogLevel.Error);
         s.Configuration["ConnectionStrings:RigV3"] = Connexion(cles["commune"]);
+        ReglagesInfogreffe.Poser(s.Configuration, greffe);
         s.Configuration[CatalogueGreffes.CleAuthentification] = authentification.ConnectionString;
     });
     await app.StartAsync();

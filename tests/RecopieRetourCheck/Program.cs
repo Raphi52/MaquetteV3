@@ -632,9 +632,9 @@ var filleAvant = await DemandeV3(modeles[0].Item2, mois[0].Affaire, "Q", null);
 var mereApres = await DemandeV3(modeles[0].Item2, mois[0].Affaire, "Q", null);
 await Executer(v3.Connexion, $"UPDATE v2.DEMANDE SET DMND_ID_DMND_MERE = {mereApres} WHERE DMND_ID_DMND = {filleAvant}");
 // Une ligne complete de la table transferee (lot 5), copie d'une ligne de l'extrait, rattachee a l'affaire de la V3.
-var modeleArticle = (await Texte(v3.Connexion, "SELECT TOP (1) CONVERT(varchar(20), Id) FROM fac.LigneFacture ORDER BY Id"))!;
-await Dupliquer(v3.Connexion, "fac.LigneFacture", "Id", modeleArticle,
-                new() { ["IdAffaire"] = Convert.ToString(mois[1].Affaire, CultureInfo.InvariantCulture)! });
+var modeleArticle = (await Texte(v3.Connexion, "SELECT TOP (1) CONVERT(varchar(20), ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE ORDER BY ARTUT_ID_ARTUT"))!;
+await Dupliquer(v3.Connexion, "v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT", modeleArticle,
+                new() { ["ARTUT_ID_AFFRE"] = Convert.ToString(mois[1].Affaire, CultureInfo.InvariantCulture)! });
 
 // REC-007 CA07, pendant la beta (jumeau du controle d'apres le retour) : le controle de nuit d'un greffe qui cree ses affaires dans la V3 n'alerte
 // pas pour elles. Une affaire ou une demande de la V3 n'a pas de correspondance (REC-010 T02) et ses liens portent des identifiants de la V3
@@ -818,7 +818,7 @@ await using (var cn = new SqlConnection(v3.Connexion)) { await cn.OpenAsync(); i
 var renvoi = await Lire(v2.Connexion, "SELECT IdAffaireV2, TableV3, IdV3, BaseV3 FROM rigv3.RenvoiFactureV3");
 Exiger(changees.Count == 0 && chainesV3Apres.All(kv => kv.Key == "soc.EvenementTechnique" || chainesV3Avant[kv.Key] == kv.Value) && integre
        && await Nombre(v3.Connexion, "SELECT COUNT(*) FROM soc.FactureSignee WHERE Numero = 'FACV3-2026-000001'") == 1
-       && renvoi.Rows.Count == 1 && Convert.ToString(renvoi.Rows[0][0], CultureInfo.InvariantCulture) == await V2De("v2.AFFAIRE", mois[1].Affaire) && (string)renvoi.Rows[0][1] == "fac.LigneFacture"
+       && renvoi.Rows.Count == 1 && Convert.ToString(renvoi.Rows[0][0], CultureInfo.InvariantCulture) == await V2De("v2.AFFAIRE", mois[1].Affaire) && (string)renvoi.Rows[0][1] == "v2.ARTICLE_UTILISE"
        && await Nombre(v2.Connexion, "SELECT COUNT(*) FROM dbo.ARTICLE_UTILISE") == articlesV2Avant,
     $"REC-007 CA04 (T08) : aucune table de la V2 n'a change hors affaires, demandes et renvois ({tablesV2.Count} comparees{(changees.Count > 0 ? ", CHANGEES : " + string.Join(", ", changees) : "")}) -- " +
     $"rien n'entre dans ses chaines signees ; la facture FACV3-2026-000001 de la V3 reste lisible, chaines de la V3 integres ({integre}) ; l'article utilise de la V3 reste dans la V3, " +
