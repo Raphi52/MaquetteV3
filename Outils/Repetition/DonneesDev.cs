@@ -1078,6 +1078,7 @@ public static partial class PreparationDonneesDev
         // BODACC), et l'union des deux y echoue (« the query processor ran out of internal resources », ENTOURAGE_PC), le 22/12/2026.
         (string, string, int)[] DePcOuPrevention(string table, string prefixe, int lignes) =>
             [(table, $"{prefixe}_ID_PRCLL IN ({pcs})", lignes), (table, $"{prefixe}_ID_PREVE IN ({preventions})", lignes)];
+        var commandees = $"SELECT c.CMDEND_ID_ENTRP FROM dbo.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_ID_DMND IN ({demandes})";
         (string Table, string Filtre, int Lignes)[] tables =
         [
             ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 200),
@@ -1149,6 +1150,12 @@ public static partial class PreparationDonneesDev
             ("EDI_IM_INSCRIPTION", $"IMINS_ID_IMINS IN ({recues})", 200),
             ("EDI_IM_ORIGINE", $"IMORI_ID_IMINS IN ({recues})", 200),
             ("EDI_IM_DEBITEUR", $"IMDEB_ID_IMINS IN ({recues})", 200),
+            // La diligence d'une formalite surveillee (« info 123100 » : FluxSurveillancesRcs.SurveillanceAsync) ; le dossier et les etablissements de l'entreprise d'un etat
+            // d'endettement commande (« AdresseSiege » : FluxInscriptions.EnteteEtatAsync). Lot 24 du plan-30d57fd7.
+            ("DILIGENCE_RCS", $"DLGRC_ID_ACTRC IN (SELECT dm.DMND_ID_ACTRC FROM dbo.DEMANDE AS dm WHERE dm.DMND_ID_DMND IN ({demandes}))", 200),
+            ("COMMANDE_ETAT_ENDETTEMENT", $"CMDEND_ID_DMND IN ({demandes})", 200),
+            ("DOSSIER_RCS", $"DSSRC_ID_RPRTR IN ({commandees})", 200),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN (SELECT ds.DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS AS ds WHERE ds.DSSRC_ID_RPRTR IN ({commandees}))", 2000),
             ("DEMAT_DAS", $"DMTDAS_ID_DMND IN ({demandes})", 200),
         ];
         return [.. tables.Select(t => new CasCopie($"{nom} : {t.Table}", t.Table, t.Filtre, t.Lignes * ampleur))];
