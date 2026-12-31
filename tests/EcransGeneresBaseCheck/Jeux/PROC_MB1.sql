@@ -69,8 +69,8 @@ UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''B0003'', Categorie
                                                              WHEN ''TSSEP'' THEN ''Transfert siège social et établissement principal''
                                                              ELSE ''Décision sur la modification du capital social'' END
 WHERE Code IN (''DSTE'', ''TSSEP'', ''CAPI'');
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''3'')
-    INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT, R_CODETARIFB_MONNAIE) VALUES (''3'', ''Modification'', 116.00, ''EUR'');
+IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''3'')
+    INSERT INTO fac.TarifBodacc (Code, Libelle, Montant, Monnaie) VALUES (''3'', ''Modification'', 116.00, ''EUR'');
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''B0003'')
     INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''B0003'', ''3'');
 

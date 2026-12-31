@@ -55,8 +55,8 @@ internal sealed class EcrivainChequesEmis : IEcrivainEcran
         await using (var r = await geste.LireAsync($"""
             SELECT e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, CASE WHEN e.ENCMT_ORIGINE = 'NTF' THEN 1 ELSE 0 END AS Notification
             FROM v2.ENCAISSEMENT AS e
-            INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
-            WHERE e.ENCMT_ID_ENCMT IN ({liste}) AND mp.R_MODEPAIEME_TYPE = 'RBT'
+            INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
+            WHERE e.ENCMT_ID_ENCMT IN ({liste}) AND mp.TypeMode = 'RBT'
               AND EXISTS (SELECT 1 FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
                           INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE INNER JOIN rcs.Demande AS d ON d.IdAffaire = a.Id
                           WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT)

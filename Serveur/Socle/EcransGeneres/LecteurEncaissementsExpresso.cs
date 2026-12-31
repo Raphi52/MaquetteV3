@@ -56,7 +56,7 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
     private const string Requete = """
         SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_NUMERO_TITRE,
                e.ENCMT_MODE_PAIEMENT, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS, e.ENCMT_COMMENTAIRE,
-               mp.R_MODEPAIEME_LIBELLE_ECRAN AS Mode, mp.R_MODEPAIEME_TYPE AS TypeMode,
+               mp.Libelle AS Mode, mp.TypeMode AS TypeMode,
                STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.VENTI_ID_AFFRE) FROM v2.VENTILATION AS v
                       WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND v.VENTI_ID_AFFRE IS NOT NULL FOR XML PATH('')), 1, 2, '') AS Affaires,
                (SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))) FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
@@ -64,7 +64,7 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
                u.CompteWindows AS Utilisateur,
                COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
-        LEFT JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
         LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
         WHERE EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND v.VENTI_ID_AFFRE IS NOT NULL) /*filtres*/
         ORDER BY e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ID_ENCMT
@@ -116,7 +116,7 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
             f.Ajouter("EXISTS (SELECT 1 FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN " +
                       "WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND c.Abrege = @client)", ("@client", client));
         if (recherche.Critere(CritereMode) is { } mode)
-            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.R_MODEPAIEME_LIBELLE_ECRAN = @mode", ("@mode", mode));
+            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.Libelle = @mode", ("@mode", mode));
         Periode(f, recherche.Critere(CritereDu), recherche.Critere(CritereAu));
         return Lire(baseGreffe, f, plafond, ct);
     }

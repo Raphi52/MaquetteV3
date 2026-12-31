@@ -70,13 +70,13 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
     private const string Requete = """
         SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
                e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS,
-               COALESCE(mp.R_MODEPAIEME_LIBELLE_ECRAN, e.ENCMT_MODE_PAIEMENT) AS Mode,
+               COALESCE(mp.Libelle, e.ENCMT_MODE_PAIEMENT) AS Mode,
                v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_ID_AFFRE, c.Abrege AS ClientAbrege, c.Nom AS ClientNom,
                COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
         LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
         LEFT JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
-        LEFT JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
         WHERE 1 = 1 /*filtres*/
         ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_MONTANT, e.ENCMT_NUMERO_TITRE, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI
         """;
@@ -106,7 +106,7 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
         if (recherche.Critere(CritereTitre) is { } titre)
             f.Ajouter("e.ENCMT_NUMERO_TITRE LIKE @titre", ("@titre", FormeLigne.Contient(titre)));
         if (recherche.Critere(CritereMode) is { } mode)
-            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.R_MODEPAIEME_LIBELLE_ECRAN = @mode", ("@mode", mode));
+            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.Libelle = @mode", ("@mode", mode));
         if (recherche.Critere(CritereBanque) is { } banque)
             f.Ajouter("e.ENCMT_DESIGNATION_BANQUE LIKE @banque", ("@banque", FormeLigne.Contient(banque)));
         if (recherche.Critere(CriterePayeur) is { } payeur)
@@ -189,10 +189,10 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
     private const string Fiche = """
         SELECT e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_DESIGNATION_PAYEUR,
                e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS, e.ENCMT_COMMENTAIRE, e.ENCMT_DATE_COMPTABILISATION,
-               COALESCE(mp.R_MODEPAIEME_LIBELLE_ECRAN, e.ENCMT_MODE_PAIEMENT) AS Mode,
+               COALESCE(mp.Libelle, e.ENCMT_MODE_PAIEMENT) AS Mode,
                LTRIM(RTRIM(CONCAT(u.Prenom, ' ', u.Nom))) AS Agent
         FROM v2.ENCAISSEMENT AS e
-        LEFT JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
         LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
         WHERE e.ENCMT_ID_ENCMT = @id
         """;

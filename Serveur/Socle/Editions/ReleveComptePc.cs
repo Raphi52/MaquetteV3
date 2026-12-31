@@ -138,7 +138,7 @@ public static class ReleveComptePc
             WITH L AS (
                 SELECT 2 AS BLOC, V.VENTI_ID_VENTI AS ORDRE, 'E' AS TYPELIGNE, V.VENTI_DATE_VENTILATION AS DATELIGNE, CAST('' AS varchar(30)) AS NUM_FACTURE,
                        LEFT(CASE WHEN ISNULL(DATALENGTH(E.ENCMT_NUMERO_TITRE), 0) = 0 THEN P.LIB
-                                 WHEN MP.R_MODEPAIEME_TYPE = 'CH' THEN P.LIB + ' N° ' + E.ENCMT_NUMERO_TITRE
+                                 WHEN MP.TypeMode = 'CH' THEN P.LIB + ' N° ' + E.ENCMT_NUMERO_TITRE
                                  ELSE LTRIM(RTRIM(P.LIB + ' ' + E.ENCMT_NUMERO_TITRE)) END
                             + CASE WHEN DATALENGTH(E.ENCMT_DESIGNATION_PAYEUR) > 0 THEN ' de ' + E.ENCMT_DESIGNATION_PAYEUR ELSE '' END
                             + CASE WHEN @commentaire = 1 AND DATALENGTH(E.ENCMT_COMMENTAIRE) > 0 THEN ' - ' + E.ENCMT_COMMENTAIRE ELSE '' END, 253) AS LIBELLELIGNE,
@@ -147,11 +147,11 @@ public static class ReleveComptePc
                        CASE WHEN V.VENTI_ID_PYEUR IS NULL THEN '' ELSE ISNULL(Y.PYEUR_ABREGE, '') END AS PAYEUR
                 FROM v2.VENTILATION AS V
                 INNER JOIN v2.ENCAISSEMENT AS E ON V.VENTI_ID_ENCMT = E.ENCMT_ID_ENCMT
-                INNER JOIN v2.MODE_PAIEMENT AS MP ON E.ENCMT_MODE_PAIEMENT = MP.R_MODEPAIEME_VALEUR
+                INNER JOIN fac.ModePaiement AS MP ON E.ENCMT_MODE_PAIEMENT = MP.Code
                 LEFT JOIN v2.PAYEUR AS Y ON V.VENTI_ID_PYEUR = Y.PYEUR_ID_PYEUR
                 OUTER APPLY (SELECT COUNT(*) AS NB FROM v2.VENTILATION AS V2 WHERE V2.VENTI_ID_ENCMT = E.ENCMT_ID_ENCMT) AS NV
-                OUTER APPLY (SELECT CASE WHEN NV.NB > 1 THEN CASE WHEN UPPER(LEFT(ISNULL(MP.R_MODEPAIEME_SIMPLIFIE_EDIT, ''), 1)) IN ('A', 'E', 'I', 'O', 'U', 'Y')
-                                    THEN 'Ventilation de l''' ELSE 'Ventilation du ' END ELSE '' END + ISNULL(MP.R_MODEPAIEME_SIMPLIFIE_EDIT, '') AS LIB) AS P
+                OUTER APPLY (SELECT CASE WHEN NV.NB > 1 THEN CASE WHEN UPPER(LEFT(ISNULL(MP.LibelleEdition, ''), 1)) IN ('A', 'E', 'I', 'O', 'U', 'Y')
+                                    THEN 'Ventilation de l''' ELSE 'Ventilation du ' END ELSE '' END + ISNULL(MP.LibelleEdition, '') AS LIB) AS P
                 WHERE V.VENTI_ID_CLIEN = @c AND CAST(V.VENTI_DATE_VENTILATION AS date) <= @au{filtrePayeurV}
                 UNION ALL
                 SELECT 3, X.RN_TOUT, X.TYPELIGNE, X.FACTU_DATE_CREATION, X.FACTU_NUMERO_FACTURE,

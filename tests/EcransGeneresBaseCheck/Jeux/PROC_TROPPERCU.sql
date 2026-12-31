@@ -12,7 +12,7 @@
 --   2545324 encaissé 20,00, sans demande : 20,00 -- retenue ;
 --   2545325 encaissé 15,00 le 10/01/2019 (HORS période), facturé 5,00 le 15/02/2019 : retenue avec « Recherche étendue » seulement ;
 --   2545326 encaissé 12,00, client L45TPV SANS NOM : 12,00 -- EnCours « Bénéficiaire à compléter ».
--- La banque de remboursement BQ45 (BANQU_POUR_LC = 1, mode L45RBT de type RBT, compteur 7001, modèle Expresso_LC_BQ45) et le mode de passage en
+-- La banque de remboursement BQ45 (EstPourLettreCheque = 1, mode L45RBT de type RBT, compteur 7001, modèle Expresso_LC_BQ45) et le mode de passage en
 -- profit L45PR.
 IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_CLIEN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_CLIEN int NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_PYEUR') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_PYEUR int NULL;
@@ -28,12 +28,14 @@ IF COL_LENGTH('v2.PAYEUR', 'PYEUR_SUITE_ADRESSE') IS NULL ALTER TABLE v2.PAYEUR 
 EXEC sp_executesql N'
 -- Les modes de paiement du lot : L45CH (chèque, utilisable en saisie, le mode des clients de PROC_CLIPROVI), L45RB (remboursement utilisable en
 -- saisie), L45RBT (le mode de la banque de remboursement BQ45), L45PR (le passage en profit).
-INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_UTILISABLE_SAISIE, R_MODEPAIEME_TYPE, R_MODEPAIEME_REMIS_VISIBLE) VALUES
+INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode, EstRemisVisible) VALUES
     (''L45CH'', ''Chèque (banc 45)'', 1, ''CH'', 1), (''L45RB'', ''Remboursement saisi (banc 45)'', 1, ''RBT'', 1),
     (''L45RBT'', ''Remboursement LC (banc 45)'', 0, ''RBT'', 1), (''L45PR'', ''Profit (banc 45)'', 0, ''REG'', 0);
-INSERT INTO v2.BANQUE (BANQU_ID_BANQU, BANQU_CODE, BANQU_NOM, BANQU_POUR_LC, BANQU_LC_COMPTEUR, BANQU_LC_MODELE) VALUES
-    (2545901, ''BQ45'', ''BANQUE DES TROP PERCUS 45'', 1, 7001, ''Expresso_LC_BQ45'');
-INSERT INTO v2.MODE_PAIEMENT_BANQUE (MODBQ_MODE_PAIEMENT, MODBQ_ID_BANQU) VALUES (''L45RBT'', 2545901);
+SET IDENTITY_INSERT fac.Banque ON;
+INSERT INTO fac.Banque (Id, Code, Nom, EstPourLettreCheque, CompteurLettreCheque, ModeleLettreCheque, Usage) VALUES
+    (2545901, ''BQ45'', ''BANQUE DES TROP PERCUS 45'', 1, 7001, ''Expresso_LC_BQ45'', ''Greffe'');
+SET IDENTITY_INSERT fac.Banque OFF;
+UPDATE fac.ModePaiement SET IdBanque = 2545901 WHERE Code = ''L45RBT'';
 
 -- Trop-perçus : les clients divers, leurs affaires, demandes, factures, encaissements et ventilations.
 SET IDENTITY_INSERT rec.Client ON;

@@ -104,28 +104,27 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
     {
         var lignes = new List<Ligne>();
         await using var r = await geste.LireAsync($"""
-            SELECT e.ENCMT_ID_ENCMT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_MODE_PAIEMENT, mp.R_MODEPAIEME_LIBELLE_ECRAN, mp.R_MODEPAIEME_TYPE,
-                   CONVERT(bit, ISNULL(mp.R_MODEPAIEME_REMIS_VISIBLE, 1)) AS Visible, e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE,
-                   e.ENCMT_REMIS, e.ENCMT_DATE_COMPTABILISATION, b.BANQU_ID_BANQU, b.BANQU_CODE, u.CompteWindows AS Login,
+            SELECT e.ENCMT_ID_ENCMT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_MODE_PAIEMENT, mp.Libelle AS LibelleMode, mp.TypeMode,
+                   CONVERT(bit, ISNULL(mp.EstRemisVisible, 1)) AS Visible, e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE,
+                   e.ENCMT_REMIS, e.ENCMT_DATE_COMPTABILISATION, b.Id AS IdBanque, b.Code AS CodeBanque, u.CompteWindows AS Login,
                    ISNULL(STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.VENTI_ID_AFFRE) FROM v2.VENTILATION AS v
                                  WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT FOR XML PATH('')), 1, 2, ''), '') AS Affaires,
                    (SELECT TOP (1) CASE WHEN c.Abrege = 'DGREFFE' THEN LEFT(e.ENCMT_COMMENTAIRE, 100) ELSE LEFT(c.Nom, 100) END
                     FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT) AS Client
             FROM v2.ENCAISSEMENT AS e WITH (UPDLOCK, HOLDLOCK)
-            INNER JOIN v2.MODE_PAIEMENT_BANQUE AS mpb ON mpb.MODBQ_MODE_PAIEMENT = e.ENCMT_MODE_PAIEMENT
-            INNER JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = mpb.MODBQ_ID_BANQU
-            INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+            INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
+            INNER JOIN fac.Banque AS b ON b.Id = mp.IdBanque
             LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
-            WHERE e.ENCMT_ID_ENCMT IN ({string.Join(", ", ids)}) AND mp.R_MODEPAIEME_VALEUR <> 'REG'
-            ORDER BY b.BANQU_CODE, CONVERT(varchar(10), e.ENCMT_DATE_ENCAISSEMENT, 10), u.CompteWindows, e.ENCMT_ID_ENCMT
+            WHERE e.ENCMT_ID_ENCMT IN ({string.Join(", ", ids)}) AND mp.Code <> 'REG'
+            ORDER BY b.Code, CONVERT(varchar(10), e.ENCMT_DATE_ENCAISSEMENT, 10), u.CompteWindows, e.ENCMT_ID_ENCMT
             """, ct);
         while (await r.ReadAsync(ct))
         {
             string? T(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
             lignes.Add(new Ligne(r.GetInt32(0), r.GetDateTime(1), CriteresConsultation.Decimal(r, "ENCMT_MONTANT") ?? 0m, FormeLigne.Texte(r, "ENCMT_MODE_PAIEMENT"),
-                FormeLigne.Texte(r, "R_MODEPAIEME_LIBELLE_ECRAN"), FormeLigne.Texte(r, "R_MODEPAIEME_TYPE"), r["Visible"] is true, T("ENCMT_NUMERO_TITRE"),
+                FormeLigne.Texte(r, "LibelleMode"), FormeLigne.Texte(r, "TypeMode"), r["Visible"] is true, T("ENCMT_NUMERO_TITRE"),
                 T("ENCMT_DESIGNATION_PAYEUR"), T("ENCMT_DESIGNATION_BANQUE"), CriteresConsultation.EntierDe(r, "ENCMT_REMIS"),
-                FormeLigne.DateDe(r, "ENCMT_DATE_COMPTABILISATION"), Convert.ToInt32(r["BANQU_ID_BANQU"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "BANQU_CODE"),
+                FormeLigne.DateDe(r, "ENCMT_DATE_COMPTABILISATION"), Convert.ToInt32(r["IdBanque"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "CodeBanque"),
                 T("Login"), FormeLigne.Texte(r, "Affaires"), T("Client")));
         }
         return lignes;
@@ -279,8 +278,8 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
             DateTime? du = null, au = null;
             await using (var r = await geste.LireAsync("""
                 SELECT e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT FROM v2.ENCAISSEMENT AS e
-                INNER JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = e.ENCMT_ID_BANQU
-                INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+                INNER JOIN fac.Banque AS b ON b.Id = e.ENCMT_ID_BANQU
+                INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
                 WHERE e.ENCMT_REMIS = @remis
                 """, ct, new SqlParameter("@remis", remis)))
                 while (await r.ReadAsync(ct))
@@ -367,10 +366,10 @@ internal sealed class EcrivainBanques : IEcrivainEcran
         {
             if (geste.Demande.Ids.Length != 1 || !int.TryParse(geste.Demande.Ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id))
                 return IssueGeste.Refuser("Une seule banque se modifie ou se supprime à la fois.");
-            await using var r = await geste.LireAsync("SELECT BANQU_ID_BANQU, BANQU_CODE, BANQU_NOM, BANQU_COMPTE FROM v2.BANQUE WITH (UPDLOCK, HOLDLOCK) WHERE BANQU_ID_BANQU = @id",
+            await using var r = await geste.LireAsync("SELECT Id, Code, Nom, NumeroCompte FROM fac.Banque WITH (UPDLOCK, HOLDLOCK) WHERE Usage = 'Greffe' AND Id = @id",
                 ct, new SqlParameter("@id", id));
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cette banque n'existe plus dans la base du greffe : relisez la liste.");
-            avant = new Banque(id, FormeLigne.Texte(r, "BANQU_CODE"), FormeLigne.Texte(r, "BANQU_NOM"), FormeLigne.Texte(r, "BANQU_COMPTE") is { Length: > 0 } c ? c : null);
+            avant = new Banque(id, FormeLigne.Texte(r, "Code"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "NumeroCompte") is { Length: > 0 } c ? c : null);
         }
         if (geste.Demande.Type == TypeGeste.Supprimer) return await SupprimerAsync(geste, avant!, ct);
 
@@ -382,7 +381,7 @@ internal sealed class EcrivainBanques : IEcrivainEcran
         else if (code.Length > 10) erreurs.Add(new ChampEnErreur(LecteurBanques.ColCode, "Le code : 10 caractères au plus."));
         else
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) BANQU_ID_BANQU FROM v2.BANQUE WHERE BANQU_CODE = @code", ct, new SqlParameter("@code", code));
+            await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.Banque WHERE Usage = 'Greffe' AND Code = @code", ct, new SqlParameter("@code", code));
             if (await r.ReadAsync(ct) && r.GetInt32(0) != avant?.Id)
                 erreurs.Add(new ChampEnErreur(LecteurBanques.ColCode, "Création ou modification impossible. Ce code existe déjà."));
         }
@@ -422,30 +421,30 @@ internal sealed class EcrivainBanques : IEcrivainEcran
         bool? Case(string libelle) => V(libelle) is { } t ? CriteresConsultation.OuiNon(t) == true : null;
         if (avant is null)
         {
-            var id = await geste.InsererAsync("v2.BANQUE", "BANQU_ID_BANQU", new Dictionary<string, object?>
+            var id = await geste.InsererAsync("fac.Banque", "Id", new Dictionary<string, object?>
             {
-                ["BANQU_CODE"] = code, ["BANQU_NOM"] = nom, ["BANQU_LIGNE_ADRESSE"] = Texte(LecteurBanques.ColAdresse, 255),
-                ["BANQU_SUITE_ADRESSE"] = Texte(LecteurBanques.ColComplement, 255), ["BANQU_CODE_POSTAL"] = Texte(LecteurBanques.ColCp, 32),
-                ["BANQU_LOCALITE_POSTALE"] = Texte(LecteurBanques.ColVille, 255), ["BANQU_POUR_LC"] = Case(LecteurBanques.ColLc) ?? false,
-                ["BANQU_LC_COMPTEUR"] = compteur ?? 1, ["BANQU_LC_MODELE"] = modele, ["BANQU_COMPTE"] = compte ?? "",
-                ["BANQU_POUR_LC_NOTIF"] = Case(LecteurBanques.ColLcNotif) ?? false, ["BANQU_POUR_LC_FOUR"] = Case(LecteurBanques.ColLcFour) ?? false,
+                ["Usage"] = "Greffe", ["Code"] = code, ["Nom"] = nom, ["LigneAdresse"] = Texte(LecteurBanques.ColAdresse, 255),
+                ["SuiteAdresse"] = Texte(LecteurBanques.ColComplement, 255), ["CodePostal"] = Texte(LecteurBanques.ColCp, 32),
+                ["Localite"] = Texte(LecteurBanques.ColVille, 255), ["EstPourLettreCheque"] = Case(LecteurBanques.ColLc) ?? false,
+                ["CompteurLettreCheque"] = compteur ?? 1, ["ModeleLettreCheque"] = modele, ["NumeroCompte"] = compte,
+                ["EstPourLettreChequeNotification"] = Case(LecteurBanques.ColLcNotif) ?? false, ["EstPourLettreChequeFournisseur"] = Case(LecteurBanques.ColLcFour) ?? false,
             }, ct);
             var cle = id.ToString(CultureInfo.InvariantCulture);
             return IssueGeste.Ecrit($"Banque {code} créée.", [cle], new TraceGeste("reglage", $"la banque {code}", cle, "a cree", null, new { Code = code, Nom = nom, Compte = compte }));
         }
-        var colonnes = new List<(string Colonne, object? Valeur)> { ("BANQU_CODE", code), ("BANQU_NOM", nom) };
+        var colonnes = new List<(string Colonne, object? Valeur)> { ("Code", code), ("Nom", nom) };
         void Si(string libelle, string colonne, object? valeur) { if (V(libelle) is not null) colonnes.Add((colonne, valeur)); }
-        Si(LecteurBanques.ColAdresse, "BANQU_LIGNE_ADRESSE", Texte(LecteurBanques.ColAdresse, 255));
-        Si(LecteurBanques.ColComplement, "BANQU_SUITE_ADRESSE", Texte(LecteurBanques.ColComplement, 255));
-        Si(LecteurBanques.ColCp, "BANQU_CODE_POSTAL", Texte(LecteurBanques.ColCp, 32));
-        Si(LecteurBanques.ColVille, "BANQU_LOCALITE_POSTALE", Texte(LecteurBanques.ColVille, 255));
-        Si(LecteurBanques.ColLc, "BANQU_POUR_LC", Case(LecteurBanques.ColLc) ?? false);
-        Si(LecteurBanques.ColCompteur, "BANQU_LC_COMPTEUR", compteur ?? 1);
-        if (modele is not null) colonnes.Add(("BANQU_LC_MODELE", modele));
-        if (compte is not null) colonnes.Add(("BANQU_COMPTE", compte));
-        Si(LecteurBanques.ColLcNotif, "BANQU_POUR_LC_NOTIF", Case(LecteurBanques.ColLcNotif) ?? false);
-        Si(LecteurBanques.ColLcFour, "BANQU_POUR_LC_FOUR", Case(LecteurBanques.ColLcFour) ?? false);
-        await geste.EcrireAsync($"UPDATE v2.BANQUE SET {string.Join(", ", colonnes.Select(c => $"{c.Colonne} = @{c.Colonne}"))} WHERE BANQU_ID_BANQU = @id", ct,
+        Si(LecteurBanques.ColAdresse, "LigneAdresse", Texte(LecteurBanques.ColAdresse, 255));
+        Si(LecteurBanques.ColComplement, "SuiteAdresse", Texte(LecteurBanques.ColComplement, 255));
+        Si(LecteurBanques.ColCp, "CodePostal", Texte(LecteurBanques.ColCp, 32));
+        Si(LecteurBanques.ColVille, "Localite", Texte(LecteurBanques.ColVille, 255));
+        Si(LecteurBanques.ColLc, "EstPourLettreCheque", Case(LecteurBanques.ColLc) ?? false);
+        Si(LecteurBanques.ColCompteur, "CompteurLettreCheque", compteur ?? 1);
+        if (modele is not null) colonnes.Add(("ModeleLettreCheque", modele));
+        if (compte is not null) colonnes.Add(("NumeroCompte", compte));
+        Si(LecteurBanques.ColLcNotif, "EstPourLettreChequeNotification", Case(LecteurBanques.ColLcNotif) ?? false);
+        Si(LecteurBanques.ColLcFour, "EstPourLettreChequeFournisseur", Case(LecteurBanques.ColLcFour) ?? false);
+        await geste.EcrireAsync($"UPDATE fac.Banque SET {string.Join(", ", colonnes.Select(c => $"{c.Colonne} = @{c.Colonne}"))} WHERE Id = @id", ct,
             [.. colonnes.Select(c => new SqlParameter("@" + c.Colonne, c.Valeur ?? DBNull.Value)), new SqlParameter("@id", avant.Id)]);
         var idTexte = avant.Id.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Banque {code} modifiée.", [idTexte], new TraceGeste("reglage", $"la banque {code}", idTexte, "a modifie",
@@ -454,7 +453,7 @@ internal sealed class EcrivainBanques : IEcrivainEcran
 
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, Banque b, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_ID_BANQU = @id", ct, new SqlParameter("@id", b.Id)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.ModePaiement WHERE IdBanque = @id", ct, new SqlParameter("@id", b.Id)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                 return IssueGeste.Refuser("Impossible de supprimer cette banque car elle est associée à au moins un mode de paiement.");
         if ((await DemandeClotureeV2.ParametreGreffeAsync(geste, "GRPAR_ID_BANQU", ct))?.ToString()?.Trim() == b.Id.ToString(CultureInfo.InvariantCulture))
@@ -462,7 +461,7 @@ internal sealed class EcrivainBanques : IEcrivainEcran
         await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_BANQU = @id", ct, new SqlParameter("@id", b.Id)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                 return IssueGeste.Refuser("Impossible de supprimer cette banque car elle est associée à un ou plusieurs remis.");
-        await geste.EcrireAsync("DELETE FROM v2.BANQUE WHERE BANQU_ID_BANQU = @id", ct, new SqlParameter("@id", b.Id));
+        await geste.EcrireAsync("DELETE FROM fac.Banque WHERE Id = @id", ct, new SqlParameter("@id", b.Id));
         var cle = b.Id.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Banque {b.Code} supprimée.", [cle], new TraceGeste("reglage", $"la banque {b.Code}", cle, "a supprime", new { b.Code, b.Nom, b.Compte }, null));
     }

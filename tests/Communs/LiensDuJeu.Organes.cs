@@ -98,7 +98,7 @@ internal static partial class LiensDuJeu
     private static string EstLaLigne(CarteTable t, string d, string numero) => t == Organes.Parquetier ? $"{d}.EstParquet = 1 AND ISNULL({d}.IdV2, {d}.Id) = {numero}" : $"{d}.{Cle(t)} = {numero}";
 
     /// <summary>Les colonnes de la table du role que la carte ne nomme pas : sa sorte, son identite, son numero V2.</summary>
-    private static (string V3, string Valeur)[] EnPlus(CarteTable t) => t == Banques.DesExpertises ? [("IdV2", $"i.{t.CleV2}"), ("TableV2", $"N'{t.V2}'"), ("Usage", "N'Expertise'")] : t is not Organes.Role r ? [] :
+    private static (string V3, string Valeur)[] EnPlus(CarteTable t) => t == Banques.DesExpertises ? [("Id", $"i.{t.CleV2}"), ("IdV2", $"i.{t.CleV2}"), ("TableV2", $"N'{t.V2}'"), ("Usage", "N'Expertise'")] : t is not Organes.Role r ? [] :
     [
         ("IdV2", $"i.{t.CleV2}"),
         .. EstPersonne(t) ? [("IdIdentite", "CAST(NULL AS int)")] : Array.Empty<(string, string)>(),

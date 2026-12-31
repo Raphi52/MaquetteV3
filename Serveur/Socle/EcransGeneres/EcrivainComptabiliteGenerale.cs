@@ -773,8 +773,8 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
         foreach (var l in saisies.Where(x => x.Fournisseur is { Length: > 0 }))
         {
             if (!l.Compte.StartsWith('5') || l.Credit == 0) { erreurs.Add(Lignes(ChampLignes, $"Ligne {l.Rang} : seule une ligne de banque au crédit paie un fournisseur par lettre-chèque.")); continue; }
-            await using (var r = await geste.LireAsync("SELECT TOP (1) BANQU_POUR_LC_FOUR FROM v2.BANQUE WHERE BANQU_COMPTE = @c", ct, new SqlParameter("@c", l.Compte)))
-                if (await r.ReadAsync(ct) && !CriteresConsultation.Vrai(r, "BANQU_POUR_LC_FOUR"))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) EstPourLettreChequeFournisseur FROM fac.Banque WHERE Usage = 'Greffe' AND NumeroCompte = @c", ct, new SqlParameter("@c", l.Compte)))
+                if (await r.ReadAsync(ct) && !CriteresConsultation.Vrai(r, "EstPourLettreChequeFournisseur"))
                 { erreurs.Add(Lignes(ChampLignes, $"Ligne {l.Rang} : la banque de ce compte n'édite pas de lettres-chèques fournisseurs.")); continue; }
             await using (var r = await geste.LireAsync("SELECT TOP (1) CFOUR_ID_CFOUR FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_CODE_FOURNISSEUR = @f", ct, new SqlParameter("@f", l.Fournisseur)))
                 if (await r.ReadAsync(ct)) fournisseurs[l.Rang] = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
@@ -1030,9 +1030,7 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
     /// « Validée », la plus récente) ; null si aucun.</summary>
     internal static async Task<DateTime?> DerniereTvaValideeAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.PARAMETRE_FACTURATION", ct)) return null;
-        var ordre = await DemandeClotureeV2.ColonneAsync(geste, "v2.PARAMETRE_FACTURATION", "PMFCT_DATE_MISE_A_JOUR", ct) ? "PMFCT_DATE_MISE_A_JOUR DESC, " : "";
-        await using var r = await geste.LireAsync($"SELECT TOP (1) PMFCT_IDENTIFIANT FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_VALEUR = 'Validée' ORDER BY {ordre}PMFCT_ID_PMFCT DESC", ct);
+        await using var r = await geste.LireAsync("SELECT TOP (1) Code FROM fac.ReglageFacturation WHERE Valeur = 'Validée' ORDER BY DateEffet DESC, Id DESC", ct);
         if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
         var t = r.GetString(0).Trim();
         // Mid(PMFCT_IDENTIFIANT, 2, 2) le mois, Mid(…, 4, 4) l'année.
@@ -1087,7 +1085,7 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
             var encaissements = new List<(int Id, decimal Montant, string? Payeur, string? Titre, string? Commentaire, string Mode)>();
             await using (var r = await geste.LireAsync("""
                 SELECT e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_NUMERO_TITRE, e.ENCMT_COMMENTAIRE, e.ENCMT_MODE_PAIEMENT
-                FROM v2.ENCAISSEMENT AS e INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+                FROM v2.ENCAISSEMENT AS e INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
                 WHERE e.ENCMT_REMIS = @n ORDER BY e.ENCMT_NUMERO_TITRE, e.ENCMT_ID_ENCMT
                 """, ct, new SqlParameter("@n", remis.Numero)))
                 while (await r.ReadAsync(ct))
@@ -1109,8 +1107,8 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
         var journalSage = "";
         if (await PiecesComptablesV2.TypeComptaAsync(geste, ct) == "SAGE")
         {
-            await using (var r = await geste.LireAsync("SELECT BANQU_JOURNAL FROM v2.BANQUE WHERE BANQU_COMPTE = @c", ct, new SqlParameter("@c", compteBanque)))
-                if (await r.ReadAsync(ct)) journalSage = FormeLigne.Texte(r, "BANQU_JOURNAL").Trim();
+            await using (var r = await geste.LireAsync("SELECT CodeJournal FROM fac.Banque WHERE Usage = 'Greffe' AND NumeroCompte = @c", ct, new SqlParameter("@c", compteBanque)))
+                if (await r.ReadAsync(ct)) journalSage = FormeLigne.Texte(r, "CodeJournal").Trim();
             if (journalSage.Length == 0) return (null, journal, exercice, $"Le compte de banque utilisé : {compteBanque} n'a pas de code journal SAGE associé.");
         }
         var (piece, refus) = await PiecesComptablesV2.InsererAsync(geste, exercice, journal, lignes, ct, journalSage);
@@ -2408,10 +2406,10 @@ internal sealed class EcrivainLcFournisseurs : IEcrivainEcran
         await using (var r = await geste.LireAsync($"""
             SELECT l.CLECR_ID_LIGNE_ECRITURE, l.CLECR_NUMERO_PIECE, l.CLECR_DATE_COMPTABLE, l.CLECR_REFERENCE, l.CLECR_LIBELLE, l.CLECR_CREDIT,
                    f.CFOUR_CODE_FOURNISSEUR, f.CFOUR_DESIGNATION, f.CFOUR_LIGNE_ADRESSE, f.CFOUR_SUITE_ADRESSE, f.CFOUR_CODE_POSTAL, f.CFOUR_VILLE,
-                   b.BANQU_ID_BANQU, b.BANQU_LC_MODELE, b.BANQU_LC_COMPTEUR
+                   b.Id, b.ModeleLettreCheque, b.CompteurLettreCheque
             FROM v2.COMPTA_LIGNE_ECRITURE AS l WITH (UPDLOCK) INNER JOIN v2.COMPTA_FOURNISSEUR AS f ON l.CLECR_ID_CFOUR_LC = f.CFOUR_ID_CFOUR
-            INNER JOIN v2.BANQUE AS b ON l.CLECR_NUMERO_COMPTE = b.BANQU_COMPTE
-            WHERE l.CLECR_ID_LIGNE_ECRITURE IN ({string.Join(",", ids)}) AND l.CLECR_DATE_EDITION_LC IS NULL AND b.BANQU_POUR_LC_FOUR = 1
+            INNER JOIN fac.Banque AS b ON b.Usage = 'Greffe' AND l.CLECR_NUMERO_COMPTE = b.NumeroCompte
+            WHERE l.CLECR_ID_LIGNE_ECRITURE IN ({string.Join(",", ids)}) AND l.CLECR_DATE_EDITION_LC IS NULL AND b.EstPourLettreChequeFournisseur = 1
             ORDER BY l.CLECR_DATE_COMPTABLE, l.CLECR_ID_LIGNE_ECRITURE
             """, ct))
             while (await r.ReadAsync(ct))
@@ -2464,7 +2462,7 @@ internal sealed class EcrivainLcFournisseurs : IEcrivainEcran
                 new { Numero = n, l.Montant, Fournisseur = l.Code, Reference = reporter ? $"CH N°{n}" : l.Reference }));
             n++;
         }
-        await geste.EcrireAsync("UPDATE v2.BANQUE SET BANQU_LC_COMPTEUR = @n WHERE BANQU_ID_BANQU = @b", ct, new SqlParameter("@n", n), new SqlParameter("@b", banque.Banque));
+        await geste.EcrireAsync("UPDATE fac.Banque SET CompteurLettreCheque = @n WHERE Id = @b", ct, new SqlParameter("@n", n), new SqlParameter("@b", banque.Banque));
         var requeteLc = $"SELECT ID_LIGNE, NOM_FOURNISSEUR, ADRESSE_FOURNISSEUR, LIBELLE, REFERENCE, NUM_CHEQUE, MONTANTCHEQUE, MONTANTLETTRES, DATE, MONTANT FROM (VALUES {string.Join(", ", lignesEtat)}) " +
                         "AS T(ID_LIGNE, NOM_FOURNISSEUR, ADRESSE_FOURNISSEUR, LIBELLE, REFERENCE, NUM_CHEQUE, MONTANTCHEQUE, MONTANTLETTRES, DATE, MONTANT)";
         var editions = new List<EditionGeste>
@@ -2650,7 +2648,7 @@ internal static class ClotureExerciceV2
         {
             // Tous les encaissements de l'exercice remis et comptabilisés (:1462-1475).
             await using (var r = await geste.LireAsync("""
-                SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.MODE_PAIEMENT AS mp ON e.ENCMT_MODE_PAIEMENT = mp.R_MODEPAIEME_VALEUR
+                SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
                 WHERE e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
                   AND (e.ENCMT_DATE_COMPTABILISATION IS NULL OR (e.ENCMT_REMIS IS NULL AND e.ENCMT_MODE_PAIEMENT <> 'PV' AND e.ENCMT_MODE_PAIEMENT <> 'REG'))
                 """, ct, new SqlParameter("@du", exo.Ouverture.Date), new SqlParameter("@au", fermeture.AddDays(1).AddTicks(-1))))

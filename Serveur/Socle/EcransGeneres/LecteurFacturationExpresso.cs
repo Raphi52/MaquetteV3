@@ -110,11 +110,10 @@ internal sealed class LecteurFacturationExpresso : IFicheEcran
             LEFT JOIN soc.ParametreGreffe AS g ON g.Colonne = p.Cle
             UNION ALL
             -- MetierBanques : les modes ACTIFS, par valeur, et leur banque (aucune : la banque nulle de la V2, MetierBanques.cs:40-41)
-            SELECT 1000, @banques, m.R_MODEPAIEME_VALEUR, b.BANQU_CODE, 'banque du mode ' + m.R_MODEPAIEME_LIBELLE_ECRAN
-            FROM v2.MODE_PAIEMENT AS m
-            LEFT JOIN v2.MODE_PAIEMENT_BANQUE AS mb ON mb.MODBQ_MODE_PAIEMENT = m.R_MODEPAIEME_VALEUR
-            LEFT JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = mb.MODBQ_ID_BANQU
-            WHERE m.R_MODEPAIEME_UTILISABLE_SAISIE = 1
+            SELECT 1000, @banques, m.Code, b.Code, 'banque du mode ' + m.Libelle
+            FROM fac.ModePaiement AS m
+            LEFT JOIN fac.Banque AS b ON b.Id = m.IdBanque
+            WHERE m.EstActif = 1
         ) AS l
         WHERE 1 = 1 /*filtre*/
         ORDER BY l.Rang, l.Cle

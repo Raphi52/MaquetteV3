@@ -74,17 +74,16 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
     internal const string Requete = """
         SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_MODE_PAIEMENT, e.ENCMT_NUMERO_TITRE,
                e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS, e.ENCMT_DATE_COMPTABILISATION,
-               b.BANQU_ID_BANQU, b.BANQU_CODE, mp.R_MODEPAIEME_TYPE, mp.R_MODEPAIEME_LIBELLE_ECRAN, u.CompteWindows AS Login,
+               b.Id AS IdBanque, b.Code AS CodeBanque, mp.TypeMode, mp.Libelle AS LibelleMode, u.CompteWindows AS Login,
                STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.VENTI_ID_AFFRE) FROM v2.VENTILATION AS v
                       WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT FOR XML PATH('')), 1, 2, '') AS Affaires,
                COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
-        INNER JOIN v2.MODE_PAIEMENT_BANQUE AS mpb ON mpb.MODBQ_MODE_PAIEMENT = e.ENCMT_MODE_PAIEMENT
-        INNER JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = mpb.MODBQ_ID_BANQU
-        INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+        INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
+        INNER JOIN fac.Banque AS b ON b.Id = mp.IdBanque
         LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
-        WHERE mp.R_MODEPAIEME_VALEUR <> 'REG' /*filtres*/
-        ORDER BY b.BANQU_CODE, CONVERT(varchar(10), e.ENCMT_DATE_ENCAISSEMENT, 10), u.CompteWindows, e.ENCMT_ID_ENCMT
+        WHERE mp.Code <> 'REG' /*filtres*/
+        ORDER BY b.Code, CONVERT(varchar(10), e.ENCMT_DATE_ENCAISSEMENT, 10), u.CompteWindows, e.ENCMT_ID_ENCMT
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -99,9 +98,9 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
         var (du, au) = CriteresBanque.Periode(recherche.Critere(CritereDu), recherche.Critere(CritereAu), aujourdhui);
         f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auExclu", ("@du", du), ("@auExclu", au.AddDays(1)));
         if (recherche.Critere(CritereBanque) is { } banque && !banque.Equals("Toutes", StringComparison.OrdinalIgnoreCase))
-            f.Ajouter("b.BANQU_CODE = @banque", ("@banque", banque));
+            f.Ajouter("b.Code = @banque", ("@banque", banque));
         if (recherche.Critere(CritereMode) is { } mode && !mode.Equals("Tous", StringComparison.OrdinalIgnoreCase))
-            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.R_MODEPAIEME_LIBELLE_ECRAN = @mode", ("@mode", mode));
+            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.Libelle = @mode", ("@mode", mode));
         else f.Ajouter("e.ENCMT_MODE_PAIEMENT <> 'PV'");
         if (CriteresBanque.Utilisateur(recherche.Critere(CritereUtilisateur)) is { } u) f.Ajouter("u.CompteWindows = @login", ("@login", u));
         if (!CriteresBanque.Coche(recherche.Critere(CritereRemis))) f.Ajouter("e.ENCMT_REMIS IS NULL");
@@ -122,11 +121,11 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
         var comptabilise = FormeLigne.DateDe(r, "ENCMT_DATE_COMPTABILISATION") is not null;
         var (etat, suite) = remis is null ? ("AFaire", "à remettre") : comptabilise ? ("Validee", $"remis n° {remis} · comptabilisé") : ("EnCours", $"remis n° {remis}");
         var affaires = FormeLigne.Texte(r, "Affaires");
-        return new LigneLue(LecteurGestionCommerciale.NomEncaissement(FormeLigne.Texte(r, "R_MODEPAIEME_LIBELLE_ECRAN"), FormeLigne.Texte(r, "ENCMT_NUMERO_TITRE"), montant),
-            FormeLigne.Joindre($"banque {FormeLigne.Texte(r, "BANQU_CODE")}", $"encaissé le {FormeLigne.Date(FormeLigne.DateDe(r, "ENCMT_DATE_ENCAISSEMENT"))}",
+        return new LigneLue(LecteurGestionCommerciale.NomEncaissement(FormeLigne.Texte(r, "LibelleMode"), FormeLigne.Texte(r, "ENCMT_NUMERO_TITRE"), montant),
+            FormeLigne.Joindre($"banque {FormeLigne.Texte(r, "CodeBanque")}", $"encaissé le {FormeLigne.Date(FormeLigne.DateDe(r, "ENCMT_DATE_ENCAISSEMENT"))}",
                 FormeLigne.Texte(r, "ENCMT_DESIGNATION_PAYEUR"), affaires.Length > 0 ? (affaires.Contains(',') ? $"affaires {affaires}" : $"affaire {affaires}") : null,
                 FormeLigne.Texte(r, "Login") is { Length: > 0 } l ? $"par {l}" : null, suite),
-            GroupesEncaissement.DuType(FormeLigne.Texte(r, "R_MODEPAIEME_TYPE")), etat, []) { Id = FormeLigne.Texte(r, "ENCMT_ID_ENCMT") };
+            GroupesEncaissement.DuType(FormeLigne.Texte(r, "TypeMode")), etat, []) { Id = FormeLigne.Texte(r, "ENCMT_ID_ENCMT") };
     }
 }
 
@@ -153,9 +152,9 @@ internal sealed class LecteurBanques : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [ColCode, ColNom, ColCompte];
 
     private const string Colonnes = """
-        b.BANQU_ID_BANQU, b.BANQU_CODE, b.BANQU_NOM, b.BANQU_COMPTE, b.BANQU_LIGNE_ADRESSE, b.BANQU_SUITE_ADRESSE, b.BANQU_CODE_POSTAL, b.BANQU_LOCALITE_POSTALE,
-        b.BANQU_POUR_LC, b.BANQU_LC_COMPTEUR, b.BANQU_LC_MODELE, b.BANQU_POUR_LC_NOTIF, b.BANQU_POUR_LC_FOUR,
-        (SELECT COUNT(*) FROM v2.MODE_PAIEMENT_BANQUE AS m WHERE m.MODBQ_ID_BANQU = b.BANQU_ID_BANQU) AS Modes
+        b.Id, b.Code, b.Nom, b.NumeroCompte, b.LigneAdresse, b.SuiteAdresse, b.CodePostal, b.Localite,
+        b.EstPourLettreCheque, b.CompteurLettreCheque, b.ModeleLettreCheque, b.EstPourLettreChequeNotification, b.EstPourLettreChequeFournisseur,
+        (SELECT COUNT(*) FROM fac.ModePaiement AS m WHERE m.IdBanque = b.Id) AS Modes
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -165,41 +164,41 @@ internal sealed class LecteurBanques : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("b.BANQU_CODE LIKE @texte OR b.BANQU_NOM LIKE @texte OR b.BANQU_COMPTE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
-        if (recherche.Critere(ColCode) is { } c) f.Ajouter("b.BANQU_CODE LIKE @code", ("@code", FormeLigne.Contient(c)));
-        if (recherche.Critere(ColNom) is { } n) f.Ajouter("b.BANQU_NOM LIKE @nom", ("@nom", FormeLigne.Contient(n)));
-        if (recherche.Critere(ColCompte) is { } p) f.Ajouter("b.BANQU_COMPTE LIKE @compte", ("@compte", FormeLigne.Contient(p)));
+            f.Ajouter("b.Code LIKE @texte OR b.Nom LIKE @texte OR b.NumeroCompte LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+        if (recherche.Critere(ColCode) is { } c) f.Ajouter("b.Code LIKE @code", ("@code", FormeLigne.Contient(c)));
+        if (recherche.Critere(ColNom) is { } n) f.Ajouter("b.Nom LIKE @nom", ("@nom", FormeLigne.Contient(n)));
+        if (recherche.Critere(ColCompte) is { } p) f.Ajouter("b.NumeroCompte LIKE @compte", ("@compte", FormeLigne.Contient(p)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
-        => LectureEcran.LireAsync(baseGreffe, $"SELECT TOP (@plafond) {Colonnes}, COUNT(*) OVER () AS Total FROM v2.BANQUE AS b WHERE 1 = 1 {f.EnSuite} ORDER BY b.BANQU_CODE, b.BANQU_ID_BANQU",
+        => LectureEcran.LireAsync(baseGreffe, $"SELECT TOP (@plafond) {Colonnes}, COUNT(*) OVER () AS Total FROM fac.Banque AS b WHERE b.Usage = 'Greffe' {f.EnSuite} ORDER BY b.Code, b.Id",
             Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
 
     private static string[] Valeurs(SqlDataReader r) =>
     [
-        FormeLigne.Texte(r, "BANQU_CODE"), FormeLigne.Texte(r, "BANQU_NOM"), FormeLigne.Texte(r, "BANQU_COMPTE"), FormeLigne.Texte(r, "BANQU_LIGNE_ADRESSE"),
-        FormeLigne.Texte(r, "BANQU_SUITE_ADRESSE"), FormeLigne.Texte(r, "BANQU_CODE_POSTAL"), FormeLigne.Texte(r, "BANQU_LOCALITE_POSTALE"),
-        FormeLigne.Case(CriteresConsultation.Vrai(r, "BANQU_POUR_LC")), FormeLigne.Texte(r, "BANQU_LC_COMPTEUR"), ModeleLibelle(FormeLigne.Texte(r, "BANQU_LC_MODELE")),
-        FormeLigne.Case(CriteresConsultation.Vrai(r, "BANQU_POUR_LC_NOTIF")), FormeLigne.Case(CriteresConsultation.Vrai(r, "BANQU_POUR_LC_FOUR")),
+        FormeLigne.Texte(r, "Code"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "NumeroCompte"), FormeLigne.Texte(r, "LigneAdresse"),
+        FormeLigne.Texte(r, "SuiteAdresse"), FormeLigne.Texte(r, "CodePostal"), FormeLigne.Texte(r, "Localite"),
+        FormeLigne.Case(CriteresConsultation.Vrai(r, "EstPourLettreCheque")), FormeLigne.Texte(r, "CompteurLettreCheque"), ModeleLibelle(FormeLigne.Texte(r, "ModeleLettreCheque")),
+        FormeLigne.Case(CriteresConsultation.Vrai(r, "EstPourLettreChequeNotification")), FormeLigne.Case(CriteresConsultation.Vrai(r, "EstPourLettreChequeFournisseur")),
     ];
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var compte = FormeLigne.Texte(r, "BANQU_COMPTE");
+        var compte = FormeLigne.Texte(r, "NumeroCompte");
         var modes = Convert.ToInt32(r["Modes"], CultureInfo.InvariantCulture);
         var etat = compte.Length == 0 ? "AFaire" : modes == 0 ? "EnCours" : "Validee";
-        return new LigneLue(FormeLigne.Texte(r, "BANQU_CODE"),
-            FormeLigne.Joindre(FormeLigne.Texte(r, "BANQU_NOM"), compte.Length > 0 ? $"compte {compte}" : "sans compte",
+        return new LigneLue(FormeLigne.Texte(r, "Code"),
+            FormeLigne.Joindre(FormeLigne.Texte(r, "Nom"), compte.Length > 0 ? $"compte {compte}" : "sans compte",
                 modes == 0 ? "sans mode de paiement" : $"{modes} mode{(modes > 1 ? "s" : "")} de paiement",
-                CriteresConsultation.Vrai(r, "BANQU_POUR_LC") ? $"lettres-chèques n° {FormeLigne.Texte(r, "BANQU_LC_COMPTEUR")}" : null),
-            "Banques", etat, []) { Id = FormeLigne.Texte(r, "BANQU_ID_BANQU"), Valeurs = Valeurs(r) };
+                CriteresConsultation.Vrai(r, "EstPourLettreCheque") ? $"lettres-chèques n° {FormeLigne.Texte(r, "CompteurLettreCheque")}" : null),
+            "Banques", etat, []) { Id = FormeLigne.Texte(r, "Id"), Valeurs = Valeurs(r) };
     }
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} FROM v2.BANQUE AS b WHERE b.BANQU_ID_BANQU = @id", ct, new SqlParameter("@id", n));
+        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} FROM fac.Banque AS b WHERE b.Usage = 'Greffe' AND b.Id = @id", ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         var v = Valeurs(r);
         ChampFiche M(string libelle, string valeur) => new(libelle, valeur) { Modifiable = true };
@@ -225,14 +224,14 @@ internal sealed class LecteurJournalCaisse : IRechercheEcran
     // Une ligne par encaissement, sous les jointures de RIG v2 : au moins une ventilation sur une affaire et un client de la base.
     private const string Requete = """
         SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT,
-               e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS, mp.R_MODEPAIEME_TYPE,
-               CASE mp.R_MODEPAIEME_TYPE WHEN 'RBT' THEN v.ClientNom ELSE e.ENCMT_DESIGNATION_PAYEUR END AS Payeur,
+               e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS, mp.TypeMode,
+               CASE mp.TypeMode WHEN 'RBT' THEN v.ClientNom ELSE e.ENCMT_DESIGNATION_PAYEUR END AS Payeur,
                STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), vt.VENTI_ID_AFFRE) FROM v2.VENTILATION AS vt INNER JOIN rcs.Affaire AS a ON a.Id = vt.VENTI_ID_AFFRE
                       INNER JOIN rec.Client AS c ON c.Id = vt.VENTI_ID_CLIEN WHERE vt.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT FOR XML PATH('')), 1, 2, '') AS Affaires,
                u.CompteWindows AS Login,
                COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
-        INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+        INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
         CROSS APPLY (SELECT TOP (1) c.Nom AS ClientNom FROM v2.VENTILATION AS vt INNER JOIN rcs.Affaire AS a ON a.Id = vt.VENTI_ID_AFFRE
                      INNER JOIN rec.Client AS c ON c.Id = vt.VENTI_ID_CLIEN WHERE vt.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT ORDER BY vt.VENTI_ID_VENTI) AS v
         LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
@@ -274,15 +273,15 @@ internal sealed class LecteurJournalCaisse : IRechercheEcran
         var rbt = CriteresBanque.Coche(recherche.Critere(CritereRbt));
         f.Ajouter((reg, rbt) switch
         {
-            (true, true) => "mp.R_MODEPAIEME_TYPE = 'REG' OR mp.R_MODEPAIEME_TYPE = 'RBT'",
-            (false, false) => "mp.R_MODEPAIEME_TYPE <> 'REG' AND mp.R_MODEPAIEME_TYPE <> 'RBT'",
-            (true, false) => "mp.R_MODEPAIEME_TYPE = 'REG'",
-            _ => "mp.R_MODEPAIEME_TYPE = 'RBT'",
+            (true, true) => "mp.TypeMode = 'REG' OR mp.TypeMode = 'RBT'",
+            (false, false) => "mp.TypeMode <> 'REG' AND mp.TypeMode <> 'RBT'",
+            (true, false) => "mp.TypeMode = 'REG'",
+            _ => "mp.TypeMode = 'RBT'",
         });
         // L'utilisateur par son login ; un login inconnu ne rend rien (« ENCMT_ID_UTLST = -1 », :147-149).
         if (CriteresBanque.Utilisateur(recherche.Critere(CritereUtilisateur)) is { } login)
             f.Ajouter("e.ENCMT_ID_UTLST = ISNULL((SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @login), -1)", ("@login", login));
-        if (CriteresBanque.Coche(recherche.Critere(CritereEspeces)) && !reg && tri is TriUtilisateur or TriMode) f.Ajouter("mp.R_MODEPAIEME_TYPE = 'ES'");
+        if (CriteresBanque.Coche(recherche.Critere(CritereEspeces)) && !reg && tri is TriUtilisateur or TriMode) f.Ajouter("mp.TypeMode = 'ES'");
         return f;
     }
 
@@ -297,7 +296,7 @@ internal sealed class LecteurJournalCaisse : IRechercheEcran
         return new LigneLue($"Encaissement {FormeLigne.Texte(r, "ENCMT_ID_ENCMT")}",
             FormeLigne.Joindre(mode, CriteresConsultation.Euros(montant), $"le {FormeLigne.Date(date)}", FormeLigne.Texte(r, "Payeur"),
                 titre.Length > 0 ? $"titre {titre}" : null, FormeLigne.Texte(r, "Login") is { Length: > 0 } l ? $"par {l}" : null),
-            GroupesEncaissement.DuType(FormeLigne.Texte(r, "R_MODEPAIEME_TYPE")), etat, [])
+            GroupesEncaissement.DuType(FormeLigne.Texte(r, "TypeMode")), etat, [])
         {
             Id = FormeLigne.Texte(r, "ENCMT_ID_ENCMT"),
             Valeurs = [FormeLigne.DateFiche(date), FormeLigne.Texte(r, "Payeur"), CriteresConsultation.MontantFiche(montant), FormeLigne.Texte(r, "ENCMT_DESIGNATION_BANQUE"),
@@ -509,16 +508,16 @@ internal sealed class LecteurSuiviEncaissements : IRechercheEcran, ILectureDeLAg
             SELECT m.Compte, MIN(m.Libelle) AS Libelle, STRING_AGG(m.Mode, ', ') WITHIN GROUP (ORDER BY m.Mode) AS Modes, MAX(m.Prive) AS Prive,
                    SUM(m.Remis) AS Remis, SUM(m.NonRemis) AS NonRemis
             FROM (
-                SELECT b.BANQU_COMPTE AS Compte, cc.CCPTE_LIBELLE AS Libelle, mpb.MODBQ_MODE_PAIEMENT AS Mode, ISNULL(CAST(cc.CCPTE_PRIVE AS int), 0) AS Prive,
+                SELECT b.NumeroCompte AS Compte, cc.CCPTE_LIBELLE AS Libelle, mpb.Code AS Mode, ISNULL(CAST(cc.CCPTE_PRIVE AS int), 0) AS Prive,
                        (SELECT ISNULL(SUM(e.ENCMT_MONTANT), 0) FROM v2.ENCAISSEMENT AS e CROSS JOIN ({Exercice}) AS exo
-                        WHERE e.ENCMT_DATE_COMPTABILISATION IS NULL AND e.ENCMT_REMIS IS NOT NULL AND e.ENCMT_MODE_PAIEMENT = mpb.MODBQ_MODE_PAIEMENT
+                        WHERE e.ENCMT_DATE_COMPTABILISATION IS NULL AND e.ENCMT_REMIS IS NOT NULL AND e.ENCMT_MODE_PAIEMENT = mpb.Code
                           AND e.ENCMT_DATE_ENCAISSEMENT >= CAST(exo.Du AS date) AND e.ENCMT_DATE_ENCAISSEMENT < DATEADD(day, 1, CAST(exo.Au AS date))) AS Remis,
                        (SELECT ISNULL(SUM(e.ENCMT_MONTANT), 0) FROM v2.ENCAISSEMENT AS e CROSS JOIN ({Exercice}) AS exo
-                        WHERE e.ENCMT_DATE_COMPTABILISATION IS NULL AND e.ENCMT_REMIS IS NULL AND e.ENCMT_MODE_PAIEMENT = mpb.MODBQ_MODE_PAIEMENT
+                        WHERE e.ENCMT_DATE_COMPTABILISATION IS NULL AND e.ENCMT_REMIS IS NULL AND e.ENCMT_MODE_PAIEMENT = mpb.Code
                           AND e.ENCMT_DATE_ENCAISSEMENT >= CAST(exo.Du AS date) AND e.ENCMT_DATE_ENCAISSEMENT < DATEADD(day, 1, CAST(exo.Au AS date))) AS NonRemis
-                FROM v2.MODE_PAIEMENT_BANQUE AS mpb
-                INNER JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = mpb.MODBQ_ID_BANQU
-                INNER JOIN v2.COMPTA_COMPTE AS cc ON cc.CCPTE_NUMERO_COMPTE = b.BANQU_COMPTE
+                FROM fac.ModePaiement AS mpb
+                INNER JOIN fac.Banque AS b ON b.Id = mpb.IdBanque
+                INNER JOIN v2.COMPTA_COMPTE AS cc ON cc.CCPTE_NUMERO_COMPTE = b.NumeroCompte
                 WHERE 1 = 1 /*prive*/) AS m
             GROUP BY m.Compte) AS c
         WHERE 1 = 1 /*filtres*/

@@ -43,13 +43,11 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [ColCode, ColLibelle, ColType];
 
     private const string Requete = """
-        SELECT TOP (@plafond) m.R_MODEPAIEME_VALEUR, m.R_MODEPAIEME_LIBELLE_ECRAN, m.R_MODEPAIEME_TYPE, m.R_MODEPAIEME_UTILISABLE_SAISIE,
-               m.R_MODEPAIEME_REMIS_VISIBLE, m.R_MODEPAIEME_GROUPE, b.BANQU_CODE, COUNT(*) OVER () AS Total
-        FROM v2.MODE_PAIEMENT AS m
-        LEFT JOIN v2.MODE_PAIEMENT_BANQUE AS mb ON mb.MODBQ_MODE_PAIEMENT = m.R_MODEPAIEME_VALEUR
-        LEFT JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = mb.MODBQ_ID_BANQU
+        SELECT TOP (@plafond) m.Code, m.Libelle, m.TypeMode, m.EstActif, m.EstRemisVisible, m.EstGroupe, b.Code AS CodeBanque, COUNT(*) OVER () AS Total
+        FROM fac.ModePaiement AS m
+        LEFT JOIN fac.Banque AS b ON b.Id = m.IdBanque
         WHERE 1 = 1 /*filtres*/
-        ORDER BY m.R_MODEPAIEME_VALEUR
+        ORDER BY m.Code
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -59,10 +57,10 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(m.R_MODEPAIEME_VALEUR LIKE @texte OR m.R_MODEPAIEME_LIBELLE_ECRAN LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
-        if (recherche.Critere(ColCode) is { } code) f.Ajouter("m.R_MODEPAIEME_VALEUR LIKE @code", ("@code", FormeLigne.Contient(code)));
-        if (recherche.Critere(ColLibelle) is { } libelle) f.Ajouter("m.R_MODEPAIEME_LIBELLE_ECRAN LIKE @libelle", ("@libelle", FormeLigne.Contient(libelle)));
-        if (recherche.Critere(ColType) is { } type) f.Ajouter("m.R_MODEPAIEME_TYPE = @type", ("@type", type.Trim()));
+            f.Ajouter("(m.Code LIKE @texte OR m.Libelle LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
+        if (recherche.Critere(ColCode) is { } code) f.Ajouter("m.Code LIKE @code", ("@code", FormeLigne.Contient(code)));
+        if (recherche.Critere(ColLibelle) is { } libelle) f.Ajouter("m.Libelle LIKE @libelle", ("@libelle", FormeLigne.Contient(libelle)));
+        if (recherche.Critere(ColType) is { } type) f.Ajouter("m.TypeMode = @type", ("@type", type.Trim()));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
@@ -74,13 +72,13 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var code = FormeLigne.Texte(r, "R_MODEPAIEME_VALEUR");
-        var libelle = FormeLigne.Texte(r, "R_MODEPAIEME_LIBELLE_ECRAN");
-        var type = FormeLigne.Texte(r, "R_MODEPAIEME_TYPE");
-        var banque = FormeLigne.Texte(r, "BANQU_CODE");
-        var actif = Vrai(r, "R_MODEPAIEME_UTILISABLE_SAISIE");
-        var remis = Vrai(r, "R_MODEPAIEME_REMIS_VISIBLE");
-        var groupe = Vrai(r, "R_MODEPAIEME_GROUPE");
+        var code = FormeLigne.Texte(r, "Code");
+        var libelle = FormeLigne.Texte(r, "Libelle");
+        var type = FormeLigne.Texte(r, "TypeMode");
+        var banque = FormeLigne.Texte(r, "CodeBanque");
+        var actif = Vrai(r, "EstActif");
+        var remis = Vrai(r, "EstRemisVisible");
+        var groupe = Vrai(r, "EstGroupe");
         // La regle d'etat (en tete du fichier).
         var sansBanque = SansBanque(code, type);
         var etat = libelle.Length < 6 ? "AFaire" : !sansBanque && banque.Length == 0 ? "EnCours" : "Validee";
@@ -97,23 +95,21 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT m.R_MODEPAIEME_VALEUR, m.R_MODEPAIEME_LIBELLE_ECRAN, m.R_MODEPAIEME_TYPE, m.R_MODEPAIEME_UTILISABLE_SAISIE,
-                   m.R_MODEPAIEME_REMIS_VISIBLE, m.R_MODEPAIEME_GROUPE, b.BANQU_CODE, b.BANQU_NOM,
-                   (SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e WHERE e.ENCMT_MODE_PAIEMENT = m.R_MODEPAIEME_VALEUR) AS Encaissements
-            FROM v2.MODE_PAIEMENT AS m
-            LEFT JOIN v2.MODE_PAIEMENT_BANQUE AS mb ON mb.MODBQ_MODE_PAIEMENT = m.R_MODEPAIEME_VALEUR
-            LEFT JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = mb.MODBQ_ID_BANQU
-            WHERE m.R_MODEPAIEME_VALEUR = @id
+            SELECT m.Code, m.Libelle, m.TypeMode, m.EstActif, m.EstRemisVisible, m.EstGroupe, b.Code AS CodeBanque, b.Nom AS NomBanque,
+                   (SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e WHERE e.ENCMT_MODE_PAIEMENT = m.Code) AS Encaissements
+            FROM fac.ModePaiement AS m
+            LEFT JOIN fac.Banque AS b ON b.Id = m.IdBanque
+            WHERE m.Code = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
-        var code = FormeLigne.Texte(r, "R_MODEPAIEME_VALEUR");
-        var libelle = FormeLigne.Texte(r, "R_MODEPAIEME_LIBELLE_ECRAN");
-        var type = FormeLigne.Texte(r, "R_MODEPAIEME_TYPE");
+        var code = FormeLigne.Texte(r, "Code");
+        var libelle = FormeLigne.Texte(r, "Libelle");
+        var type = FormeLigne.Texte(r, "TypeMode");
         var encaissements = Convert.ToInt32(r["Encaissements"], CultureInfo.InvariantCulture);
         // Code et type en lecture seule des qu'un encaissement porte le code, et pour PV (ControlsUltReadOnly, :322-324).
         var verrouille = encaissements > 0 || code == "PV";
         static ChampFiche M(string libelle, string valeur, bool modifiable = true) => new(libelle, valeur) { Modifiable = modifiable };
-        var banque = FormeLigne.Texte(r, "BANQU_CODE");
+        var banque = FormeLigne.Texte(r, "CodeBanque");
         return new FicheEcran(Procedure, code, libelle.Length > 0 ? libelle : code,
         [
             // Le code est l'identite de la ligne : il ne se change pas dans la grille (EcrivainModesPaiement, en tete).
@@ -121,8 +117,8 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
             new("Libellé", [M(ColLibelle, libelle)]),
             new("Type et banque", [M(ColType, type, modifiable: !verrouille),
                                    M(ColBanque, SansBanque(code, type) ? "" : banque.Length > 0 ? banque : "Aucune", modifiable: !SansBanque(code, type))]),
-            new("Options", [M(ColActif, FormeLigne.Case(Vrai(r, "R_MODEPAIEME_UTILISABLE_SAISIE"))), M(ColRemis, FormeLigne.Case(Vrai(r, "R_MODEPAIEME_REMIS_VISIBLE"))),
-                            M(ColGroupe, FormeLigne.Case(Vrai(r, "R_MODEPAIEME_GROUPE")))]),
+            new("Options", [M(ColActif, FormeLigne.Case(Vrai(r, "EstActif"))), M(ColRemis, FormeLigne.Case(Vrai(r, "EstRemisVisible"))),
+                            M(ColGroupe, FormeLigne.Case(Vrai(r, "EstGroupe")))]),
             new("Utilisation", [new ChampFiche("Encaissements", encaissements == 0 ? "aucun : le mode peut être supprimé"
                 : $"{encaissements} encaissement(s) : code et type verrouillés, suppression impossible")]),
         ]);

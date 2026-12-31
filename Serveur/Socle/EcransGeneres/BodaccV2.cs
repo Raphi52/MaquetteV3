@@ -162,7 +162,6 @@ internal static class BodaccV2
         string code, DateTime dateArrivee, bool inpi, CancellationToken ct)
     {
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
-        var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
         var typeBodacc = TypeDepotActesParDefaut;
         if (await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "RubriqueBodaccMorale", ct))
         {
@@ -178,11 +177,11 @@ internal static class BodaccV2
         var coutNul = await EncaisseeParInpiAsync(geste, inpi, ct);
         Annonce? annonce = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT b.R_TYPEBODACC_VALEUR AS Type, {(types.Contains(colonneTarif) && tarifs.Count > 0 ? "t.R_CODETARIFB_VALEUR" : "NULL")} AS Tarif,
-                   {(types.Contains(colonneTarif) && tarifs.Contains("R_CODETARIFB_MONTANT") ? "t.R_CODETARIFB_MONTANT" : "NULL")} AS Montant,
-                   {(types.Contains(colonneTarif) && tarifs.Contains("R_CODETARIFB_MONNAIE") ? "t.R_CODETARIFB_MONNAIE" : "NULL")} AS Monnaie
+            SELECT b.R_TYPEBODACC_VALEUR AS Type, {(types.Contains(colonneTarif) ? "t.Code" : "NULL")} AS Tarif,
+                   {(types.Contains(colonneTarif) ? "t.Montant" : "NULL")} AS Montant,
+                   {(types.Contains(colonneTarif) ? "t.Monnaie" : "NULL")} AS Monnaie
             FROM v2.TYPE_BODACC AS b
-            {(types.Contains(colonneTarif) && tarifs.Count > 0 ? $"LEFT JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.{colonneTarif}" : "")}
+            {(types.Contains(colonneTarif) ? $"LEFT JOIN fac.TarifBodacc AS t ON t.Code = b.{colonneTarif}" : "")}
             WHERE b.R_TYPEBODACC_VALEUR = @type
             """, ct, new SqlParameter("@type", typeBodacc)))
             if (await r.ReadAsync(ct))
@@ -250,7 +249,6 @@ internal static class BodaccV2
     {
         var evts = await EditionsV2.ColonnesAsync(geste, "rcs.TypeEvenementRegistre", ct);
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
-        var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
         // Une personne physique (l'immatriculation d'un commercant, lot 29) : le type et la categorie PP de l'evenement (ICRE et IRCRE de RIG_DEV :
         // R_CODEEVENEM_BODACC_PP1 = A0010, R_CODEEVENEM_BODACC_CATEGORIE_PP = CPP ; leurs colonnes PM sont vides).
         var (colonneType, colonneCategorie) = personnePhysique ? ("RubriqueBodaccPhysique", "CategorieBodaccPhysique")
@@ -259,16 +257,17 @@ internal static class BodaccV2
         if (colonneDuType is not null) colonneType = colonneDuType;
         if (!evts.Contains(colonneType) || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
             return (null, SansType(evenement));
+        var tarife = types.Contains("R_TYPEBODACC_TARIF_EN_COURS");
         string T(HashSet<string> c, string alias, string nom) => c.Contains(nom) ? $"{alias}.{nom}" : "NULL";
         Annonce? annonce = null;
         await using (var r = await geste.LireAsync($"""
             SELECT RTRIM(e.{colonneType}) AS Type, {T(evts, "e", colonneCategorie)} AS Categorie,
-                   {(types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Count > 0 ? "t.R_CODETARIFB_VALEUR" : "NULL")} AS Tarif,
-                   {(tarifs.Count > 0 ? T(tarifs, "t", "R_CODETARIFB_MONTANT") : "NULL")} AS Montant,
-                   {(tarifs.Count > 0 ? T(tarifs, "t", "R_CODETARIFB_MONNAIE") : "NULL")} AS Monnaie
+                   {(tarife ? "t.Code" : "NULL")} AS Tarif,
+                   {(tarife ? "t.Montant" : "NULL")} AS Montant,
+                   {(tarife ? "t.Monnaie" : "NULL")} AS Monnaie
             FROM rcs.TypeEvenementRegistre AS e
-            {(types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Count > 0
-                ? $"LEFT JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.{colonneType} LEFT JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS"
+            {(tarife
+                ? $"LEFT JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.{colonneType} LEFT JOIN fac.TarifBodacc AS t ON t.Code = b.R_TYPEBODACC_TARIF_EN_COURS"
                 : "")}
             WHERE e.Code = @e
             """, ct, new SqlParameter("@e", evenement)))
@@ -539,12 +538,11 @@ internal static class BodaccV2
     {
         var type = physique ? "A0001" : "A0002";
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
-        var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
         var annonce = new Annonce(type, null, null, null, "", (physique ? "VPPA" : "VPMA") + (principal ? "C" : "S"), "", null, null, null, null, null) { Oppositions = "" };
-        if (types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Contains("R_CODETARIFB_MONTANT") && tarifs.Contains("R_CODETARIFB_MONNAIE"))
+        if (types.Contains("R_TYPEBODACC_TARIF_EN_COURS"))
             await using (var r = await geste.LireAsync("""
-                SELECT RTRIM(t.R_CODETARIFB_VALEUR) AS Tarif, t.R_CODETARIFB_MONTANT AS Montant, RTRIM(t.R_CODETARIFB_MONNAIE) AS Monnaie FROM v2.TYPE_BODACC AS b
-                JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS WHERE b.R_TYPEBODACC_VALEUR = @t
+                SELECT RTRIM(t.Code) AS Tarif, t.Montant AS Montant, RTRIM(t.Monnaie) AS Monnaie FROM v2.TYPE_BODACC AS b
+                JOIN fac.TarifBodacc AS t ON t.Code = b.R_TYPEBODACC_TARIF_EN_COURS WHERE b.R_TYPEBODACC_VALEUR = @t
                 """, ct, new SqlParameter("@t", type)))
                 if (await r.ReadAsync(ct))
                     annonce = annonce with { Cout = r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture), Monnaie = Opt(r, "Monnaie"), Tarif = Opt(r, "Tarif") };

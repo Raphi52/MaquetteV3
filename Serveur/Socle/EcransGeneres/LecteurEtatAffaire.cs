@@ -234,7 +234,7 @@ internal static class EtatAffaireExpresso
     {
         await using var cmd = new SqlCommand("""
             SELECT v.VENTI_ID_VENTI, v.VENTI_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_PAYEUR,
-                   (SELECT TOP (1) mp.R_MODEPAIEME_LIBELLE_ECRAN FROM v2.MODE_PAIEMENT AS mp WHERE mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT) AS Mode
+                   (SELECT TOP (1) mp.Libelle FROM fac.ModePaiement AS mp WHERE mp.Code = e.ENCMT_MODE_PAIEMENT) AS Mode
             FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
             WHERE v.VENTI_ID_AFFRE = @a AND v.VENTI_ID_CLIEN = @c ORDER BY v.VENTI_ID_VENTI
             """, cnx, tx);

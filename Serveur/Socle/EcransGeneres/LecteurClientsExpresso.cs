@@ -1286,7 +1286,7 @@ internal sealed class LecteurCentralisationAvocats : IRechercheEcran
 ///     base) modifiés du « Du » au « Au » (aujourd'hui par défaut, Form_Load :2778-2779), le plus grand nombre d'abord, et le total.
 /// LE TEXTE de la recherche (la V3 en a un sur toute liste) : le nom ou l'abrégé du client ; pour « Créateurs », le nom ou le login de l'agent.
 /// ÉCARTS NOMMÉS : RIG v2 joint CLIENT_ADRESSE sans filtre (« Inutilisés », « Sans mouvement » : une ligne par adresse) -- la V3, une par client,
-/// son adresse par défaut ; sans colonne R_MODEPAIEME_TYPE dans v2.MODE_PAIEMENT (un banc), seul le PV est écarté des encaissements.
+/// son adresse par défaut.
 /// REGLE D'ETAT : client en sommeil -> EnCours « En sommeil » ; les autres lignes de client, de doublon -> AFaire « À traiter » ; un créateur
 ///   -> Validee « Lu seulement » (aucun geste ne le vise). Gestes : EcrivainStatistiquesClientsDivers (EcrivainClientsExpresso.cs).
 /// </summary>
@@ -1473,8 +1473,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
         var f = new FiltresRecherche();
         FiltreTexte(f, texte);
         // Les encaissements qui comptent (:2306-2308) : hors mode de type REG (une régularisation) et hors PV.
-        var mode = await ColonneAsync(cn, "v2.MODE_PAIEMENT", "R_MODEPAIEME_TYPE", ct)
-            ? "INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT AND mp.R_MODEPAIEME_TYPE <> 'REG'" : "";
+        const string mode = "INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT AND mp.TypeMode <> 'REG'";
         return await LectureEcran.LireAsync(cn, $"""
             SELECT TOP (@plafond) c.Id, c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Statut, c.DateDerniereModification,
                    ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite, m.DerniereFacture, m.DernierEncaissement, COUNT(*) OVER () AS Total

@@ -8,7 +8,7 @@ ids: MODE:L15CH
 valeur: Banque du mode › Banque = L15CIC
 resultat: fait
 message: Mode L15CH associé à la banque L15CIC.
-controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CH' => 2500102
+controle: SELECT IdBanque FROM fac.ModePaiement WHERE Code = 'L15CH' => 2500102
 controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', NomAgent) FROM rcs.DemandeLiee WHERE Nom = 'Modification de liaison à la banque pour mode de paiement L15CH' => PARAMEXPRESSO|V|0|RIG v3/banc.ecrans
 ---
 # 3c. « Aucune » : la banque nulle de la V2 (MetierBanques.cs:40-41) -- le lien supprime, « Suppression de liaison … » (:88-92).
@@ -17,7 +17,7 @@ ids: MODE:L15CH
 valeur: Banque du mode › Banque = Aucune
 resultat: fait
 message: Mode L15CH associé à aucune banque.
-controle: SELECT COUNT(*) FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CH' => 0
+controle: SELECT COUNT(*) FROM fac.ModePaiement WHERE Code = 'L15CH' AND IdBanque IS NOT NULL => 0
 ---
 # 3d. La banque d'origine remise : le lien recree, « Ajout d'une liaison … » (:101-106) ; le jeu rend la base comme il l'a trouvee.
 geste: Enregistrer
@@ -25,7 +25,7 @@ ids: MODE:L15CH
 valeur: Banque du mode › Banque = L15LCL
 resultat: fait
 message: Mode L15CH associé à la banque L15LCL.
-controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CH' => 2500101
+controle: SELECT IdBanque FROM fac.ModePaiement WHERE Code = 'L15CH' => 2500101
 controle: SELECT STRING_AGG(Nom, ' / ') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'PARAMEXPRESSO' => Modification de liaison à la banque pour mode de paiement L15CH / Suppression de liaison à la banque pour mode de paiement L15CH / Ajout d'une liaison à la banque pour mode de paiement L15CH
 ---
 # 3e. La meme banque : rien ne change, rien n'est ecrit (ni lien, ni demande). Jumeau : bloc 3d.

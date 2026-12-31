@@ -194,7 +194,7 @@ public static class MoteurImport
                 foreach (var autre in importes.Select(i => i.BaseV2).Where(b => !string.Equals(b, baseV2, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase))
                     refus.Add($"cette base V3 a deja recu la base V2 {autre} (domaines {string.Join(", ", importes.Where(i => i.BaseV2 == autre).Select(i => i.Domaine).Distinct())}) : " +
                               "une base V3 recoit un seul greffe ; repartir d'une base V3 neuve");
-                if (!o.Refaire) refus.AddRange(await LignesEnPlaceAsync(o.ConnexionV3, [.. selection.Where(r => !aCompleter.ContainsKey(r))], catalogue, ct));
+                if (!o.Refaire) refus.AddRange(await LignesEnPlaceAsync(lecture, o.ConnexionV3, [.. selection.Where(r => !aCompleter.ContainsKey(r))], catalogue, ct));
             }
             if (refus.Count > 0) throw new RefusImport(refus);
 
@@ -556,8 +556,9 @@ public static class MoteurImport
     }
 
     /// <summary>Des lignes importees (cle V2 renseignee) deja la sans import fini au journal : refus, plutot que de les doubler. Et une source qui
-    /// reprend ses identifiants V2 dans une table deja remplie : ses numeros y sont peut-etre deja pris.</summary>
-    private static async Task<List<string>> LignesEnPlaceAsync(string connexionV3, IReadOnlyList<RegleImport> selection, IReadOnlyDictionary<string, TableV3> catalogue,
+    /// reprend ses identifiants V2 dans une table deja remplie par une autre : refus si l'un d'eux y est deja pris (les banques des expertises, passees au-dela de 1000 par FAC-003, laissent
+    /// leurs numeros a celles du greffe).</summary>
+    private static async Task<List<string>> LignesEnPlaceAsync(SqlConnection v2, string connexionV3, IReadOnlyList<RegleImport> selection, IReadOnlyDictionary<string, TableV3> catalogue,
                                                              CancellationToken ct)
     {
         var refus = new List<string>();
@@ -568,10 +569,26 @@ public static class MoteurImport
             var t = catalogue[r.Table.Cible];
             if (await CompterAsync(cn, t, r.Table.TableV2, ct) is var n and > 0)
                 refus.Add($"{r.Table.Nom} porte deja {n} ligne(s) importee(s) ({t.Reprise!.Nom} renseigne) : --refaire pour les remplacer");
-            else if (r.Table.ReprendIdentifiant && await CompterAsync(cn, t, null, ct, toutes: true) is var m and > 0)
+            else if (r.Table.ReprendIdentifiant && await CompterAsync(cn, t, null, ct, toutes: true) is var m and > 0 && await PremierAsync(cn, t, ct) <= await DernierRepriseAsync(v2, r, t, ct))
                 refus.Add($"{r.Table.Nom} reprend l'identifiant V2, mais {t.Nom} porte deja {m} ligne(s) : leurs numeros se chevaucheraient ; importer cette source la premiere (--refaire), ou lui donner des identifiants neufs");
         }
         return refus;
+    }
+
+    private static async Task<long> PremierAsync(SqlConnection cn, TableV3 t, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"SELECT CAST(MIN({SqlNom.Q(t.Identite!.Nom)}) AS bigint) FROM {t.NomSql};", cn) { CommandTimeout = 0 };
+        return (long)(await cmd.ExecuteScalarAsync(ct))!;
+    }
+
+    /// <summary>Le plus grand identifiant que la source rend, ou que la V2 a donne.</summary>
+    private static async Task<long> DernierRepriseAsync(SqlConnection v2, RegleImport r, TableV3 t, CancellationToken ct)
+    {
+        var sql = $"SELECT CAST(MAX(s.{SqlNom.Q(t.Identite!.Nom)}) AS bigint) FROM ({r.Table.Source}) AS s";
+        LectureV2.ExigerLecture(sql);
+        await using var cmd = new SqlCommand(sql, v2) { CommandTimeout = 0 };
+        var rendu = await cmd.ExecuteScalarAsync(ct) is long n ? n : 0;
+        return Math.Max(rendu, await ControleEcarts.DernierIdentifiantV2Async(v2, r.Table.Origine!, t.Identite!.Nom, ct));
     }
 
     /// <summary>Un groupe (un domaine, ou des domaines en boucle) : une transaction, ses tables dans l'ordre, les liens du second passage, les

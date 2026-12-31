@@ -583,12 +583,12 @@ internal sealed class CalculTvaV2
         }
         var (resultats, synthese) = Synthese(mois, cumul, autresJours, autresMois);
         // SynthèseMensuelle (:3713-3726) : les lignes du mois remplacées, une par taux.
-        await geste.EcrireAsync("DELETE FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE @t", ct, new SqlParameter("@t", $"T{mois:MMyyyy}%"));
+        await geste.EcrireAsync("DELETE FROM fac.ReglageFacturation WHERE Code LIKE @t", ct, new SqlParameter("@t", $"T{mois:MMyyyy}%"));
         for (var i = 0; i < resultats.Count; i++)
-            await geste.InsererAsync("v2.PARAMETRE_FACTURATION", "PMFCT_ID_PMFCT", new Dictionary<string, object?>
+            await geste.InsererAsync("fac.ReglageFacturation", "Id", new Dictionary<string, object?>
             {
-                ["PMFCT_IDENTIFIANT"] = $"T{mois:MMyyyy}{i + 1}", ["PMFCT_LIBELLE"] = "Récap TVA", ["PMFCT_DATE_MISE_A_JOUR"] = geste.Maintenant.Date,
-                ["PMFCT_VALEUR"] = Valeur(resultats[i]),
+                ["Code"] = $"T{mois:MMyyyy}{i + 1}", ["Libelle"] = "Récap TVA", ["DateEffet"] = geste.Maintenant.Date,
+                ["Valeur"] = Valeur(resultats[i]),
             }, ct);
         return (resultats, synthese, null);
     }
@@ -663,12 +663,11 @@ internal sealed class CalculTvaV2
     /// <paramref name="avecValide"/> faux. Les lignes 1 à 4 sont les taux 18,6, 19,6, 20,6 et principal ; les autres portent leur taux.</summary>
     internal async Task<List<Resultat>> ResultatsAsync(DateTime mois, bool avecValide)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.PARAMETRE_FACTURATION", ct)) return [];
         var t = $"T{mois:MMyyyy}%";
         var lus = await LireAsync($"""
-            SELECT PMFCT_IDENTIFIANT, PMFCT_VALEUR FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE @t
-            {(avecValide ? "" : "AND NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE @t AND PMFCT_VALEUR = 'Validée')")}
-            ORDER BY PMFCT_IDENTIFIANT
+            SELECT Code, Valeur FROM fac.ReglageFacturation WHERE Code LIKE @t
+            {(avecValide ? "" : "AND NOT EXISTS (SELECT 1 FROM fac.ReglageFacturation WHERE Code LIKE @t AND Valeur = 'Validée')")}
+            ORDER BY Code
             """, new SqlParameter("@t", t));
         var res = new List<Resultat>();
         foreach (var l in lus)
@@ -725,8 +724,8 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
             // m_ImprTVA (:2588-2607) : les régularisations REG du mois ne passent pas seules en comptabilité.
             await using (var r = await geste.LireAsync("""
                 SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-                INNER JOIN v2.MODE_PAIEMENT AS mp ON e.ENCMT_MODE_PAIEMENT = mp.R_MODEPAIEME_VALEUR
-                WHERE e.ENCMT_DATE_ENCAISSEMENT <= @fin AND mp.R_MODEPAIEME_VALEUR = 'REG' AND ISNULL(mp.R_MODEPAIEME_TYPE, '') <> 'RBT' AND e.ENCMT_DATE_ENCAISSEMENT >= @debut
+                INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
+                WHERE e.ENCMT_DATE_ENCAISSEMENT <= @fin AND mp.Code = 'REG' AND ISNULL(mp.TypeMode, '') <> 'RBT' AND e.ENCMT_DATE_ENCAISSEMENT >= @debut
                 """, ct, new SqlParameter("@fin", fin), new SqlParameter("@debut", mois)))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) > 0 && !Coche(geste, ParamRegularisations))
                     return IssueGeste.Refuser(Rouge(ParamRegularisations,
@@ -744,9 +743,9 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
             var problemes = new List<(int Mois, int Annee)>();
             await using (var r = await geste.LireAsync("""
                 SELECT MONTH(e.ENCMT_DATE_ENCAISSEMENT), YEAR(e.ENCMT_DATE_ENCAISSEMENT) FROM v2.ENCAISSEMENT AS e
-                INNER JOIN v2.MODE_PAIEMENT AS mp ON e.ENCMT_MODE_PAIEMENT = mp.R_MODEPAIEME_VALEUR
+                INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
                 WHERE e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
-                  AND (e.ENCMT_DATE_COMPTABILISATION IS NULL OR (e.ENCMT_REMIS IS NULL AND e.ENCMT_MODE_PAIEMENT <> 'PV' AND mp.R_MODEPAIEME_VALEUR <> 'REG'))
+                  AND (e.ENCMT_DATE_COMPTABILISATION IS NULL OR (e.ENCMT_REMIS IS NULL AND e.ENCMT_MODE_PAIEMENT <> 'PV' AND mp.Code <> 'REG'))
                 GROUP BY MONTH(e.ENCMT_DATE_ENCAISSEMENT), YEAR(e.ENCMT_DATE_ENCAISSEMENT)
                 ORDER BY YEAR(e.ENCMT_DATE_ENCAISSEMENT), MONTH(e.ENCMT_DATE_ENCAISSEMENT)
                 """, ct, new SqlParameter("@du", (exercice?.Ouverture ?? mois).Date), new SqlParameter("@au", fin.AddDays(1).AddSeconds(-1))))
@@ -920,9 +919,9 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
         var ch = await calcul.ChargerAsync(mois, fin, new CalculTvaV2.AutresTaux(), new CalculTvaV2.AutresTaux());
         if (CalculTvaV2.NonComptabilise(ch) is { } refus) return IssueGeste.Refuser(new ChampEnErreur(LecteurTvaMensuelle.ParamMois, refus));
         await calcul.DaterAsync(ch, fin, true);
-        await geste.InsererAsync("v2.PARAMETRE_FACTURATION", "PMFCT_ID_PMFCT", new Dictionary<string, object?>
+        await geste.InsererAsync("fac.ReglageFacturation", "Id", new Dictionary<string, object?>
         {
-            ["PMFCT_IDENTIFIANT"] = $"T{mois:MMyyyy}9", ["PMFCT_LIBELLE"] = "Récap TVA", ["PMFCT_DATE_MISE_A_JOUR"] = geste.Maintenant.Date, ["PMFCT_VALEUR"] = "Validée",
+            ["Code"] = $"T{mois:MMyyyy}9", ["Libelle"] = "Récap TVA", ["DateEffet"] = geste.Maintenant.Date, ["Valeur"] = "Validée",
         }, ct);
         return null;
     }
@@ -1134,7 +1133,7 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
         var fin = CalculTvaV2.DernierJour(mois);
         DateTime? derniere = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) PMFCT_DATE_MISE_A_JOUR FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE 'T%9' AND PMFCT_IDENTIFIANT <> @t ORDER BY PMFCT_DATE_MISE_A_JOUR DESC
+            SELECT TOP (1) DateEffet FROM fac.ReglageFacturation WHERE Code LIKE 'T%9' AND Code <> @t ORDER BY DateEffet DESC
             """, ct, new SqlParameter("@t", $"T{mois:MMyyyy}9")))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) derniere = r.GetDateTime(0);
         var p = new Dictionary<string, string>();

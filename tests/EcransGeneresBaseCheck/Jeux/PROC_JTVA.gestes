@@ -36,9 +36,9 @@ valeur: Malgré la période précédente non validée = oui
 resultat: fait
 contient: Edition mensuelle : décembre 1899 : TVA de la gestion commerciale 0,00 €.
 contient: -brouillon.xlsx
-controle: SELECT COUNT(*) FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE 'T121899%' AND PMFCT_LIBELLE = 'Récap TVA' => 4
-controle: SELECT LTRIM(PMFCT_VALEUR) FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT = 'T1218993' => 0/ 0/ 0/ 0/ 0/ 0/-1
-controle: SELECT LTRIM(PMFCT_VALEUR) FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT = 'T1218994' => 0/ 0/ 0/ 0/ 0/ 0/-1
+controle: SELECT COUNT(*) FROM fac.ReglageFacturation WHERE Code LIKE 'T121899%' AND Libelle = 'Récap TVA' => 4
+controle: SELECT LTRIM(Valeur) FROM fac.ReglageFacturation WHERE Code = 'T1218993' => 0/ 0/ 0/ 0/ 0/ 0/-1
+controle: SELECT LTRIM(Valeur) FROM fac.ReglageFacturation WHERE Code = 'T1218994' => 0/ 0/ 0/ 0/ 0/ 0/-1
 ---
 # 5. Valider novembre 1899 : aucun brouillon édité (:1786-1792). Jumeau accepté : bloc 6.
 geste: Agir Valider la période
@@ -54,7 +54,7 @@ valeur: Mois = 12/1899
 valeur: Malgré la période précédente non validée = oui
 resultat: fait
 message: TVA de décembre 1899 validée (« T1218999 ») ; TVA de la gestion commerciale 0,00 €.
-controle: SELECT PMFCT_VALEUR FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT = 'T1218999' AND PMFCT_LIBELLE = 'Récap TVA' => Validée
+controle: SELECT Valeur FROM fac.ReglageFacturation WHERE Code = 'T1218999' AND Libelle = 'Récap TVA' => Validée
 ---
 # 7. Le mois validé ne se réédite pas (PeriodeValidee :1723-1750). Jumeau accepté : bloc 4 (avant la validation).
 geste: Agir Visualiser

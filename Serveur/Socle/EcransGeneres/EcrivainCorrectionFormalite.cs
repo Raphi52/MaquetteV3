@@ -346,7 +346,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
 
     private static async Task<(object? Cout, object? Monnaie)> CoutAsync(GesteEnCours geste, string tarif, bool rectifie, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT R_CODETARIFB_MONTANT, R_CODETARIFB_MONTANT_RECTIF, R_CODETARIFB_MONNAIE FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = @t", ct, new SqlParameter("@t", tarif));
+        await using var r = await geste.LireAsync("SELECT Montant, MontantRectificatif, Monnaie FROM fac.TarifBodacc WHERE Code = @t", ct, new SqlParameter("@t", tarif));
         if (!await r.ReadAsync(ct)) return (null, null);
         object? V(int i) => r.IsDBNull(i) ? null : r.GetValue(i);
         return (V(rectifie ? 1 : 0), V(2));

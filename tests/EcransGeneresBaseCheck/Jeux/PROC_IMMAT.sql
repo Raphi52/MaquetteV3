@@ -80,8 +80,8 @@ UPDATE rcs.FonctionDirigeant SET LibelleDeveloppe = ''directeur général'' WHER
 IF NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''CCREB'')
     INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie) VALUES (''CCREB'', NULL);
 UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''A0020'', CategorieBodaccMorale = ''CPMI'' WHERE Code = ''CCREB'';
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''0'')
-    INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT) VALUES (''0'', ''Gratuit'', 0);
+IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''0'')
+    INSERT INTO fac.TarifBodacc (Code, Libelle, Montant) VALUES (''0'', ''Gratuit'', 0);
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0020'')
     INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0020'', ''0'');
 
@@ -103,8 +103,8 @@ SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 -- Le transfert (B1_T, RCSIMPMT1) : sa taxe BODACC et son annonce ITRCB, comme RIG_DEV (demande validee D2608300013, annonce 743814 : type A0024,
 -- tarif 4 = 143 EUR ; ITRCB : categorie IPMT, motif T), son immatriculation principale par transfert 26-40 (le 202 de RIG v2, 44,27 HT) et la
 -- correspondance 21 -> 24 -> 26 de 202 (periodes 5 et 6, regroupement R-202 comme la creation 202BIS). Le depot d''actes 26-52 est deja pose.
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''4'')
-    INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT) VALUES (''4'', ''Création, transfert RCS B/C/D, mutation, vente RCS B payant'', 143);
+IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''4'')
+    INSERT INTO fac.TarifBodacc (Code, Libelle, Montant) VALUES (''4'', ''Création, transfert RCS B/C/D, mutation, vente RCS B payant'', 143);
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0024'')
     INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0024'', ''4'');
 IF NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''ITRCB'')

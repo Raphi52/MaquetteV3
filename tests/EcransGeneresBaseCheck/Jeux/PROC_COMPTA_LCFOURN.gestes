@@ -30,7 +30,7 @@ valeur: Reporter le n° du chèque en référence = oui
 resultat: fait
 message: Lettres-chèques fournisseurs n° 501 à 501 (1, 60,00 €) : écritures marquées éditées le {J+0}, n° du chèque reporté en référence ; prochaine lettre-chèque : n° 502. Les lettres sont dans la file des éditions.
 controle: SELECT CLECR_REFERENCE + '|' + CASE WHEN CONVERT(date, CLECR_DATE_EDITION_LC) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE 'autre' END FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300021 => CH N°501|du jour
-controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2268902 => 502
+controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2268902 => 502
 ---
 # 5. La même, déjà éditée : sa ligne est rouge. Jumeau accepté : bloc 6.
 geste: Agir Imprimer les lettres-chèques
@@ -45,4 +45,4 @@ ids: 2300023
 resultat: fait
 message: Lettres-chèques fournisseurs n° 502 à 502 (1, 25,50 €) : écritures marquées éditées le {J+0} ; prochaine lettre-chèque : n° 503. Les lettres sont dans la file des éditions.
 controle: SELECT ISNULL(CLECR_REFERENCE, 'sans') FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300023 => sans
-controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2268902 => 503
+controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2268902 => 503

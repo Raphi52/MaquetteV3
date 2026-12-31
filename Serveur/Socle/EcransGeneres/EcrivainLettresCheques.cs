@@ -147,7 +147,7 @@ internal sealed class EcrivainLettresChequesGroupees : IEcrivainEcran
         var duplicata = false;
         if (nom == LettreCheque)
         {
-            await geste.EcrireAsync("UPDATE v2.BANQUE SET BANQU_LC_COMPTEUR = @n WHERE BANQU_ID_BANQU = @b", ct,
+            await geste.EcrireAsync("UPDATE fac.Banque SET CompteurLettreCheque = @n WHERE Id = @b", ct,
                 new SqlParameter("@n", numero!.Value + 1), new SqlParameter("@b", banque.Id));
             traces.Add(new TraceGeste("reglage", $"le compteur des lettres-chèques de la banque {banque.Code}", banque.Id.ToString(CultureInfo.InvariantCulture),
                 "a modifie", new { Compteur = banque.Compteur }, new { Compteur = numero.Value + 1 }));
@@ -215,17 +215,16 @@ internal sealed class EcrivainLettresChequesGroupees : IEcrivainEcran
     {
         var banques = new List<BanqueRemboursement>();
         await using var r = await geste.LireAsync("""
-            SELECT b.BANQU_ID_BANQU, b.BANQU_CODE, b.BANQU_NOM, mp.R_MODEPAIEME_VALEUR, b.BANQU_LC_COMPTEUR, b.BANQU_LC_MODELE
-            FROM v2.BANQUE AS b
-            INNER JOIN v2.MODE_PAIEMENT_BANQUE AS mpb ON mpb.MODBQ_ID_BANQU = b.BANQU_ID_BANQU
-            INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = mpb.MODBQ_MODE_PAIEMENT
-            WHERE b.BANQU_POUR_LC = 1 AND mp.R_MODEPAIEME_TYPE = 'RBT'
-            ORDER BY b.BANQU_CODE, mp.R_MODEPAIEME_VALEUR
+            SELECT b.Id, b.Code, b.Nom, mp.Code AS Mode, b.CompteurLettreCheque, b.ModeleLettreCheque
+            FROM fac.Banque AS b
+            INNER JOIN fac.ModePaiement AS mp ON mp.IdBanque = b.Id
+            WHERE b.Usage = 'Greffe' AND b.EstPourLettreCheque = 1 AND mp.TypeMode = 'RBT'
+            ORDER BY b.Code, mp.Code
             """, ct);
         while (await r.ReadAsync(ct))
-            banques.Add(new BanqueRemboursement(Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), FormeLigne.Texte(r, "BANQU_CODE"),
-                FormeLigne.Texte(r, "BANQU_NOM"), FormeLigne.Texte(r, "R_MODEPAIEME_VALEUR"), CriteresConsultation.EntierDe(r, "BANQU_LC_COMPTEUR"),
-                FormeLigne.Texte(r, "BANQU_LC_MODELE") is { Length: > 0 } m ? m : null));
+            banques.Add(new BanqueRemboursement(Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Code"),
+                FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Mode"), CriteresConsultation.EntierDe(r, "CompteurLettreCheque"),
+                FormeLigne.Texte(r, "ModeleLettreCheque") is { Length: > 0 } m ? m : null));
         return banques;
     }
 
@@ -427,7 +426,7 @@ internal sealed class EcrivainLettresChequesComptes : IEcrivainEcran
         if (nom == LettresCheques && lettres.Count > 0)
         {
             var dernier = lettres[^1].Numero;
-            await geste.EcrireAsync("UPDATE v2.BANQUE SET BANQU_LC_COMPTEUR = @n WHERE BANQU_ID_BANQU = @b", ct,
+            await geste.EcrireAsync("UPDATE fac.Banque SET CompteurLettreCheque = @n WHERE Id = @b", ct,
                 new SqlParameter("@n", dernier + 1), new SqlParameter("@b", banque!.Id));
             traces.Add(new TraceGeste("reglage", $"le compteur des lettres-chèques de la banque {banque.Code}", banque.Id.ToString(CultureInfo.InvariantCulture),
                 "a modifie", new { Compteur = banque.Compteur }, new { Compteur = dernier + 1 }));
@@ -710,15 +709,15 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
         var codeBanque = V(LecteurChequesPerdus.ColBanque) ?? "";
         if (codeBanque.Length > 0)
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) BANQU_ID_BANQU, BANQU_CODE FROM v2.BANQUE WHERE BANQU_CODE = @code", ct, new SqlParameter("@code", codeBanque));
-            if (await r.ReadAsync(ct)) banque = (r.GetInt32(0), FormeLigne.Texte(r, "BANQU_CODE"));
+            await using var r = await geste.LireAsync("SELECT TOP (1) Id, Code FROM fac.Banque WHERE Usage = 'Greffe' AND Code = @code", ct, new SqlParameter("@code", codeBanque));
+            if (await r.ReadAsync(ct)) banque = (r.GetInt32(0), FormeLigne.Texte(r, "Code"));
             else erreurs.Add(new ChampEnErreur(LecteurChequesPerdus.ColBanque, $"La banque « {codeBanque} » n'existe pas (Banques)."));
         }
         else if (await DemandeClotureeV2.ParametreGreffeAsync(geste, "GRPAR_ID_BANQU", ct) is { } parDefaut
                  && int.TryParse(parDefaut.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var idBanque))
         {
-            await using var r = await geste.LireAsync("SELECT BANQU_ID_BANQU, BANQU_CODE FROM v2.BANQUE WHERE BANQU_ID_BANQU = @id", ct, new SqlParameter("@id", idBanque));
-            if (await r.ReadAsync(ct)) banque = (r.GetInt32(0), FormeLigne.Texte(r, "BANQU_CODE"));
+            await using var r = await geste.LireAsync("SELECT Id, Code FROM fac.Banque WHERE Usage = 'Greffe' AND Id = @id", ct, new SqlParameter("@id", idBanque));
+            if (await r.ReadAsync(ct)) banque = (r.GetInt32(0), FormeLigne.Texte(r, "Code"));
         }
         if (banque is null && codeBanque.Length == 0)
             erreurs.Add(new ChampEnErreur(LecteurChequesPerdus.ColBanque, "Aucune banque : saisissez son code (les paramètres du greffe n'en donnent pas)."));
@@ -748,14 +747,14 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
     {
         if (geste.Demande.Ids.Length != 1 || !int.TryParse(geste.Demande.Ids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT e.ENCER_ID_ENCER, e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, e.ENCER_ID_AFFAIRE, c.Abrege, b.BANQU_CODE
+            SELECT e.ENCER_ID_ENCER, e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, e.ENCER_ID_AFFAIRE, c.Abrege, b.Code AS CodeBanque
             FROM v2.ENCAISSEMENT_EMIS_RATES AS e WITH (UPDLOCK, HOLDLOCK)
-            LEFT JOIN rec.Client AS c ON c.Id = e.ENCER_ID_CLIENT LEFT JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = e.ENCER_ID_BANQUE
+            LEFT JOIN rec.Client AS c ON c.Id = e.ENCER_ID_CLIENT LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
             WHERE e.ENCER_ID_ENCER = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new ChequePerdu(id, FormeLigne.Texte(r, "ENCER_NUM_TITRE"), r.GetDateTime(2), CriteresConsultation.Decimal(r, "ENCER_MONTANT") ?? 0m,
-            r.IsDBNull(4) ? null : r.GetString(4), FormeLigne.Texte(r, "Abrege"), r.IsDBNull(5) ? null : r.GetInt32(5), FormeLigne.Texte(r, "BANQU_CODE"));
+            r.IsDBNull(4) ? null : r.GetString(4), FormeLigne.Texte(r, "Abrege"), r.IsDBNull(5) ? null : r.GetInt32(5), FormeLigne.Texte(r, "CodeBanque"));
     }
 
     /// <summary>« Imprimer la liste » (cmdImprimer_Click :35-144) : le document Word des lignes cochées, rangé en GED et posé dans la file.</summary>
@@ -767,10 +766,10 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
         var lignes = new List<string[]>();
         // Des entiers relus ci-dessus : la liste IN ne porte aucun texte saisi.
         await using (var r = await geste.LireAsync($"""
-            SELECT e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, c.Abrege, ISNULL(c.Nom, f.CFOUR_DESIGNATION) AS Nom, b.BANQU_CODE
+            SELECT e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, c.Abrege, ISNULL(c.Nom, f.CFOUR_DESIGNATION) AS Nom, b.Code AS CodeBanque
             FROM v2.ENCAISSEMENT_EMIS_RATES AS e
             LEFT JOIN rec.Client AS c ON c.Id = e.ENCER_ID_CLIENT AND e.ENCER_ID_CLIENT <> 0
-            LEFT JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = e.ENCER_ID_BANQUE
+            LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
             OUTER APPLY (SELECT TOP (1) cf.CFOUR_DESIGNATION FROM v2.COMPTA_LIGNE_ECRITURE AS l INNER JOIN v2.COMPTA_FOURNISSEUR AS cf ON cf.CFOUR_ID_CFOUR = l.CLECR_ID_CFOUR_LC
                          WHERE e.ENCER_ID_AFFAIRE IS NULL AND l.CLECR_ID_LIGNE_ECRITURE = e.ENCER_ID_CLECR) AS f
             WHERE e.ENCER_ID_ENCER IN ({string.Join(", ", ids)}) ORDER BY e.ENCER_ID_ENCER
@@ -778,7 +777,7 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
             while (await r.ReadAsync(ct))
                 lignes.Add([FormeLigne.Texte(r, "ENCER_NUM_TITRE"), FormeLigne.Date(FormeLigne.DateDe(r, "ENCER_DATE_CREATION")),
                             (CriteresConsultation.Decimal(r, "ENCER_MONTANT") ?? 0m).ToString("N2", francais), FormeLigne.Texte(r, "ENCER_RAISON_ECHEC"),
-                            FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "BANQU_CODE")]);
+                            FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "CodeBanque")]);
         if (lignes.Count != ids.Length) return IssueGeste.Refuser("Un chèque perdu de la liste n'est plus dans la base du greffe : relisez la liste.");
         var valeurs = new RechercheEcran(null, geste.Demande.Valeurs);
         var (duDefaut, auDefaut) = LecteurChequesPerdus.PeriodeParDefaut(geste.Maintenant);

@@ -161,9 +161,7 @@ internal static class ComptesPcExpresso
     /// « T<mm><aaaa> », la requête de GestesGestionCommerciale.TesterDateAsync) ; null sans période validée.</summary>
     internal static async Task<DateTime?> ApresDerniereTvaAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.PARAMETRE_FACTURATION", ct)) return null;
-        var ordre = await DemandeClotureeV2.ColonneAsync(geste, "v2.PARAMETRE_FACTURATION", "PMFCT_DATE_MISE_A_JOUR", ct) ? "PMFCT_DATE_MISE_A_JOUR DESC, " : "";
-        await using var r = await geste.LireAsync($"SELECT TOP (1) PMFCT_IDENTIFIANT FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE 'T%4' ORDER BY {ordre}PMFCT_ID_PMFCT DESC", ct);
+        await using var r = await geste.LireAsync("SELECT TOP (1) Code FROM fac.ReglageFacturation WHERE Code LIKE 'T%4' ORDER BY DateEffet DESC, Id DESC", ct);
         if (await r.ReadAsync(ct) && r.GetString(0) is { Length: >= 7 } ident
             && int.TryParse(ident.AsSpan(1, 2), CultureInfo.InvariantCulture, out var mois) && int.TryParse(ident.AsSpan(3, 4), CultureInfo.InvariantCulture, out var annee)
             && mois is >= 1 and <= 12)
@@ -243,8 +241,8 @@ internal sealed class EcrivainProvisionMultiComptePc : IEcrivainEcran
         {
             var code = codeMode.Split(" - ", 2)[0].Trim();
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) R_MODEPAIEME_VALEUR, R_MODEPAIEME_TYPE, ISNULL(R_MODEPAIEME_LIBELLE_ECRAN, '') FROM v2.MODE_PAIEMENT
-                WHERE R_MODEPAIEME_VALEUR = @m AND R_MODEPAIEME_TYPE <> 'RBT' AND R_MODEPAIEME_VALEUR <> 'PV' AND R_MODEPAIEME_UTILISABLE_SAISIE = 1
+                SELECT TOP (1) Code, TypeMode, ISNULL(Libelle, '') FROM fac.ModePaiement
+                WHERE Code = @m AND TypeMode <> 'RBT' AND Code <> 'PV' AND EstActif = 1
                 """, ct, new SqlParameter("@m", code));
             if (await r.ReadAsync(ct)) { mode = r.GetString(0).Trim(); typeMode = r.IsDBNull(1) ? "" : r.GetString(1).Trim(); libelleMode = r.GetString(2).Trim(); }
             else Erreur(ChampMode, "Le mode de paiement saisie n'est pas valide.");

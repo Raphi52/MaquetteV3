@@ -132,8 +132,8 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RC5'')
 INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie)
 SELECT v.c, NULL FROM (VALUES (''ITRCA''), (''IEIRL'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
 UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccPhysique = ''A0022'', CategorieBodaccPhysique = ''IPPT'' WHERE Code = ''ITRCA'';
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''2'')
-    INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT) VALUES (''2'', ''Transfert, mutation RCS A'', 70);
+IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''2'')
+    INSERT INTO fac.TarifBodacc (Code, Libelle, Montant) VALUES (''2'', ''Transfert, mutation RCS A'', 70);
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0022'')
     INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0022'', ''2'');
 -- Les articles (prix de RIG_DEV au 22/12/2026) : le 201 (39), la notification (46, 48), la taxe 832, l''EIRL (I1, 78).

@@ -16,7 +16,7 @@ resultat: refuse
 message: L'affaire n° 2545399 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
 erreur: ligne 2545399:2545221 = L'affaire n° 2545399 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
 ---
-# 3. Une banque qui n'est pas de remboursement (cboBanque : BANQU_POUR_LC = 1, mode RBT) : en rouge. Jumeau : bloc 6 (BQ45).
+# 3. Une banque qui n'est pas de remboursement (cboBanque : EstPourLettreCheque = 1, mode RBT) : en rouge. Jumeau : bloc 6 (BQ45).
 geste: Agir Lettres-chèques
 ids: 2545321:2545221
 valeur: Banque de remboursement = XX45
@@ -51,7 +51,7 @@ resultat: fait
 message: 1 lettre-chèque (BQ45 - BANQUE DES TROP PERCUS 45 (L45RBT), n° 7001) pour 30,00 € : un encaissement par affaire. Prochaine lettre-chèque : n° 7002. Les lettres-chèques sont dans la file des éditions. 1 affaire refusée, en rouge.
 erreur: ligne 2545399:2545221 = L'affaire n° 2545399 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
 controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = '7001' AND e.ENCMT_MONTANT = -30 AND e.ENCMT_MODE_PAIEMENT = 'L45RBT' AND e.ENCMT_DESIGNATION_BANQUE = 'BANQUE DES TROP PERCUS 45' AND e.ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_ID_AFFRE = 2545321 AND v.VENTI_ID_CLIEN = 2545221 AND v.VENTI_MONTANT = -30 AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) => 1
-controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2545901 => 7002
+controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2545901 => 7002
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'TROPPERCU' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ45_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TRENTE EUROS%' => 1
 ---
 # 7. Le virement de 2545324 (20,00) : le même encaissement, sans numéro de titre ; le compteur de la banque ne bouge pas.
@@ -61,7 +61,7 @@ valeur: Banque de remboursement = BQ45
 resultat: fait
 message: Virement de 20,00 € (BQ45 - BANQUE DES TROP PERCUS 45 (L45RBT)) : 1 affaire remboursée, un encaissement par affaire.
 controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MONTANT = -20 AND e.ENCMT_MODE_PAIEMENT = 'L45RBT' AND v.VENTI_ID_AFFRE = 2545324 AND v.VENTI_MONTANT = -20 => 1
-controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2545901 => 7002
+controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2545901 => 7002
 ---
 # 8. Le passage en profit de 2545326 (12,00, sans nom) au mode du réglage EXPRESSO_MODE_PAIEMENT_PROFIT (L45PR) : l'encaissement « Passage en profit
 # automatique » de -12,00 et sa ventilation. Jumeau du refus : bloc 9.

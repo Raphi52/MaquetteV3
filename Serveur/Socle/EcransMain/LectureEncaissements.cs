@@ -74,8 +74,8 @@ public static class LectureEncaissements
         VentilationLue[] ventilations = [.. couples.Where(c => c.Montant != 0m)];
         var modes = new List<ModeEncaissement>();
         await using (var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN FROM v2.MODE_PAIEMENT
-            WHERE R_MODEPAIEME_UTILISABLE_SAISIE = 1 ORDER BY R_MODEPAIEME_LIBELLE_ECRAN
+            SELECT Code, Libelle FROM fac.ModePaiement
+            WHERE EstActif = 1 ORDER BY Libelle
             """, ct))
             while (await r.ReadAsync(ct))
                 modes.Add(new(r.GetString(0).Trim().ToUpperInvariant(), r.GetString(1).Trim()));

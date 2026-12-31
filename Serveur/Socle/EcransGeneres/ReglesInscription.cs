@@ -246,7 +246,7 @@ public static class ReglesInscription
             // Le motif d'une reclamation, d'un refus ou d'une attente ; une formalite d'Infogreffe a les siens (ULT_COMBO_CODE_MOTIF.cs:26).
             [MotifsReclamation] = await Codes("ref.Motif", $"{ColonneMotif} <> 0"),
             [MotifsRsm] = await Codes("ref.Motif", $"{ColonneMotifRsm} <> 0"),
-            [ModesPaiement] = await InscritsDuDossier.CodesAsync(cn, "SELECT R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_UTILISABLE_SAISIE = 1 ORDER BY 2", ct),
+            [ModesPaiement] = await InscritsDuDossier.CodesAsync(cn, "SELECT Code, Libelle FROM fac.ModePaiement WHERE EstActif = 1 ORDER BY 2", ct),
             [CategoriesBien] = await Codes("rcs.CategorieBien", "RTRIM(Code) <> '12'"),
         };
         await using var cmd = new SqlCommand("SELECT TypeSurete, TypeActe, EstAdmisInscription, EstAdmisRadiation FROM rcs.ActeParTypeSurete", cn);

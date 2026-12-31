@@ -714,13 +714,8 @@ internal static class EvenementsSaisisPcV2
             table = "BODACC";
             // Le tarif « 7 » d'une modification ou d'une annulation et son montant (OPE_BODACC.cs:726-738 ; 0 EUR à défaut).
             (double Cout, string Monnaie) tarif = (0, "EUR");
-            var colTarif = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
-            if (colTarif.Contains("R_CODETARIFB_MONTANT"))
-                await using (var r = await geste.LireAsync($"""
-                    SELECT CONVERT(float, R_CODETARIFB_MONTANT) AS Montant, {(colTarif.Contains("R_CODETARIFB_MONNAIE") ? "R_CODETARIFB_MONNAIE" : "CAST('EUR' AS varchar(3))")} AS Monnaie
-                    FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = '7'
-                    """, ct))
-                    if (await r.ReadAsync(ct)) tarif = (r["Montant"] as double? ?? 0, (r["Monnaie"] as string ?? "EUR").Trim());
+            await using (var r = await geste.LireAsync("SELECT CONVERT(float, Montant) AS Montant, Monnaie FROM fac.TarifBodacc WHERE Code = '7'", ct))
+                if (await r.ReadAsync(ct)) tarif = (r["Montant"] as double? ?? 0, (r["Monnaie"] as string ?? "EUR").Trim());
             var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
             idAnnonce = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
             {

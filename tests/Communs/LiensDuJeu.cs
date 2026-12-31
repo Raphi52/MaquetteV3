@@ -430,7 +430,7 @@ internal static partial class LiensDuJeu
     }
 
     // Une copie en bloc (SqlBulkCopy) refuse une vue dont une colonne est un IDENTITY : « + 0 » n'en est plus un.
-    private static string SansIdentite(CarteTable t) => t.ColonnesSousNomsV2("f").Replace("f.Id AS ", "f.Id + 0 AS ", StringComparison.Ordinal);
+    private static string SansIdentite(CarteTable t) => (t == Banques.DesExpertises ? $"f.Id AS [{t.CleV2}], " : "") + t.ColonnesSousNomsV2("f").Replace("f.Id AS ", "f.Id + 0 AS ", StringComparison.Ordinal);
     private static string Echappe(string sql) => sql.Replace("'", "''", StringComparison.Ordinal);
     private static string Declencheur(string nom, string vue, string geste, string corps)
         => $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.{nom}') IS NULL EXEC (N'CREATE TRIGGER jeu.{nom} ON jeu.{vue} INSTEAD OF {geste} AS SET NOCOUNT ON; {Echappe(corps)}');";

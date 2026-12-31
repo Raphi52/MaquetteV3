@@ -138,9 +138,8 @@ internal sealed record BancJarvitelEcrans(Action<bool, string> Verifier, string 
         // ------------------------------------------------------------ C. ecran-chercher, SUR LA BASE
         // Le mode du banc : actif, type REG (sans banque exigée, OPE_MODEPAIEMENTDETAIL.cs:70), aucun encaissement.
         await Executer($"""
-            EXEC sp_executesql N'INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_ISO, R_MODEPAIEME_SYNONYME,
-                R_MODEPAIEME_DATE_CREATION, R_MODEPAIEME_AUTEUR_CREATION, R_MODEPAIEME_UTILISABLE_SAISIE, R_MODEPAIEME_GROUPE, R_MODEPAIEME_REMIS_VISIBLE,
-                R_MODEPAIEME_TYPE) VALUES (''{Mode}'', ''Jarvitel banc'', ''{Mode}'', ''{Mode}'', ''20240101'', ''BANC'', 1, 1, 1, ''REG'')';
+            EXEC sp_executesql N'INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, EstGroupe, EstRemisVisible,
+                TypeMode) VALUES (''{Mode}'', ''Jarvitel banc'', 1, 1, 1, ''REG'')';
             """);
         var (codeC, parTexte) = await Lire("ecran-chercher", $$$"""{"code":"{{{Modes}}}","texte":"{{{Mode}}}"}""");
         var ligneMode = Elements(parTexte, "lignes").FirstOrDefault(l => Texte(l, "id") == Mode);
@@ -171,7 +170,7 @@ internal sealed record BancJarvitelEcrans(Action<bool, string> Verifier, string 
 
         // ------------------------------------------------------------ E. ecran-geste : PRÉPARER, REFUSER, CONFIRMER
         Task<string> EtatMode() => Valeur($"""
-            SELECT CONCAT((SELECT R_MODEPAIEME_LIBELLE_ECRAN FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = '{Mode}'), '|', (SELECT COUNT(*) FROM soc.Journal))
+            SELECT CONCAT((SELECT Libelle FROM fac.ModePaiement WHERE Code = '{Mode}'), '|', (SELECT COUNT(*) FROM soc.Journal))
             """);
         var mode0 = await EtatMode();
         foreach (var (corps, attendu, quoi) in new[]

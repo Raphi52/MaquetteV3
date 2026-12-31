@@ -401,17 +401,17 @@ internal sealed class LecteurPassageEnCompta : IRechercheEcran
     /// <summary>La requête de m_RemplirLsv, regroupée par remis, avec le nombre de banques et de modes du remis (ses deux contrôles).</summary>
     internal const string Requete = """
         SELECT e.ENCMT_REMIS AS NoRemis, COUNT(e.ENCMT_ID_ENCMT) AS NbEcriture, SUM(e.ENCMT_MONTANT) AS Montant, MIN(e.ENCMT_MODE_PAIEMENT) AS ModeP,
-               CONVERT(bit, MAX(CONVERT(int, ISNULL(mp.R_MODEPAIEME_GROUPE, 0)))) AS Groupe, MAX(e.ENCMT_DATE_ENCAISSEMENT) AS DateMax, MIN(mp.R_MODEPAIEME_TYPE) AS TypeMode,
+               CONVERT(bit, MAX(CONVERT(int, ISNULL(mp.EstGroupe, 0)))) AS Groupe, MAX(e.ENCMT_DATE_ENCAISSEMENT) AS DateMax, MIN(mp.TypeMode) AS TypeMode,
                COUNT(DISTINCT e.ENCMT_MODE_PAIEMENT) AS Modes,
-               (SELECT COUNT(DISTINCT b.BANQU_NOM) FROM v2.BANQUE AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.BANQU_ID_BANQU
+               (SELECT COUNT(DISTINCT b.Nom) FROM fac.Banque AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.Id
                 WHERE x.ENCMT_REMIS = e.ENCMT_REMIS) AS Banques,
-               (SELECT TOP (1) b.BANQU_NOM FROM v2.BANQUE AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.BANQU_ID_BANQU
+               (SELECT TOP (1) b.Nom FROM fac.Banque AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.Id
                 WHERE x.ENCMT_REMIS = e.ENCMT_REMIS) AS BanqueNom,
-               (SELECT TOP (1) b.BANQU_COMPTE FROM v2.BANQUE AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.BANQU_ID_BANQU
+               (SELECT TOP (1) b.NumeroCompte FROM fac.Banque AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.Id
                 WHERE x.ENCMT_REMIS = e.ENCMT_REMIS) AS Compte,
                COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
-        INNER JOIN v2.MODE_PAIEMENT AS mp ON e.ENCMT_MODE_PAIEMENT = mp.R_MODEPAIEME_VALEUR
+        INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
         WHERE e.ENCMT_DATE_ENCAISSEMENT <= @au AND e.ENCMT_REMIS IS NOT NULL AND e.ENCMT_DATE_COMPTABILISATION IS NULL /*filtres*/
         GROUP BY e.ENCMT_REMIS
         """;
@@ -436,7 +436,7 @@ internal sealed class LecteurPassageEnCompta : IRechercheEcran
         var f = new FiltresRecherche();
         var au = CriteresConsultation.Date(recherche.Critere(CritereAu)) ?? aujourdhui;
         if (recherche.Critere(CritereBanque) is { Length: > 0 } banque)
-            f.Ajouter("EXISTS (SELECT 1 FROM v2.BANQUE AS b WHERE b.BANQU_ID_BANQU = e.ENCMT_ID_BANQU AND (b.BANQU_CODE = @banque OR b.BANQU_NOM LIKE @banqueNom))",
+            f.Ajouter("EXISTS (SELECT 1 FROM fac.Banque AS b WHERE b.Id = e.ENCMT_ID_BANQU AND (b.Code = @banque OR b.Nom LIKE @banqueNom))",
                 ("@banque", banque.Trim()), ("@banqueNom", FormeLigne.Contient(banque)));
         if (CriteresConsultation.Entier(recherche.Texte) is { } numero) f.Ajouter("e.ENCMT_REMIS = @numero", ("@numero", numero));
         return LectureEcran.LireAsync(baseGreffe, $"SELECT TOP (@plafond) * FROM ({Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal)}) AS t ORDER BY t.NoRemis",
@@ -730,8 +730,7 @@ internal sealed class LectureTva(Func<string, SqlParameter[], Task<SqlDataReader
     /// <summary>Le mois qui suit la dernière TVA validée, sinon celui du jour (Form_Load :1030-1036).</summary>
     internal async Task<DateTime> MoisParDefautAsync(DateTime aujourdhui)
     {
-        if ((await LignesAsync("SELECT OBJECT_ID(N'v2.PARAMETRE_FACTURATION')"))[0][0].Length == 0) return new DateTime(aujourdhui.Year, aujourdhui.Month, 1);
-        var t = (await LignesAsync("SELECT TOP (1) PMFCT_IDENTIFIANT FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_VALEUR = 'Validée' ORDER BY PMFCT_ID_PMFCT DESC")).FirstOrDefault()?[0].Trim() ?? "";
+        var t = (await LignesAsync("SELECT TOP (1) Code FROM fac.ReglageFacturation WHERE Valeur = 'Validée' ORDER BY Id DESC")).FirstOrDefault()?[0].Trim() ?? "";
         return t.Length >= 7 && int.TryParse(t.AsSpan(1, 2), NumberStyles.None, CultureInfo.InvariantCulture, out var mois) && mois is >= 1 and <= 12
                && int.TryParse(t.AsSpan(3, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var annee)
             ? new DateTime(annee, mois, 1).AddMonths(1) : new DateTime(aujourdhui.Year, aujourdhui.Month, 1);
@@ -739,8 +738,7 @@ internal sealed class LectureTva(Func<string, SqlParameter[], Task<SqlDataReader
 
     /// <summary>La période validée (PeriodeValidee, FrmEditionTVA.frm : « Tmmaaaa% » et « Validée »).</summary>
     internal async Task<bool> ValideeAsync(DateTime mois)
-        => (await LignesAsync("SELECT OBJECT_ID(N'v2.PARAMETRE_FACTURATION')"))[0][0].Length > 0
-           && (await LignesAsync("SELECT COUNT(*) FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE @t AND PMFCT_VALEUR = 'Validée'",
+        => (await LignesAsync("SELECT COUNT(*) FROM fac.ReglageFacturation WHERE Code LIKE @t AND Valeur = 'Validée'",
                    new SqlParameter("@t", $"T{mois:MMyyyy}%")))[0][0] != "0";
 
     internal async Task<Etat> CalculerAsync(string? moisSaisi, DateTime aujourdhui, CancellationToken ct)
@@ -773,10 +771,10 @@ internal sealed class LectureTva(Func<string, SqlParameter[], Task<SqlDataReader
             """, new SqlParameter("@du", exercice.Ouverture.Date), new SqlParameter("@au", fin.AddDays(1).AddSeconds(-1)), new SqlParameter("@attente", attente));
         // Le résultat de la gestion commerciale d'un brouillon déjà fait, tant que le mois n'est pas validé (RecupResultatTVA).
         var resultats = new Dictionary<string, decimal>(StringComparer.Ordinal);
-        if (!validee && (await LignesAsync("SELECT OBJECT_ID(N'v2.PARAMETRE_FACTURATION')"))[0][0].Length > 0)
+        if (!validee)
         {
             var colonnes = new Dictionary<char, string> { ['1'] = "GRPAR_COMPTA_TVA_186", ['2'] = "GRPAR_COMPTA_TVA_196", ['3'] = "GRPAR_COMPTA_TVA_206", ['4'] = "GRPAR_COMPTA_TVA_20" };
-            foreach (var r in await LignesAsync("SELECT PMFCT_IDENTIFIANT, PMFCT_VALEUR FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE @t ORDER BY PMFCT_IDENTIFIANT",
+            foreach (var r in await LignesAsync("SELECT Code, Valeur FROM fac.ReglageFacturation WHERE Code LIKE @t ORDER BY Code",
                          new SqlParameter("@t", $"T{mois:MMyyyy}%")))
             {
                 var parts = r[1].Split('/');
@@ -843,8 +841,8 @@ internal sealed class LectureJournees(Func<string, SqlParameter[], Task<SqlDataR
             }
         await using (var r = await lire($"""
             SELECT CONVERT(date, e.ENCMT_DATE_ENCAISSEMENT) AS Jour, COUNT(*) AS Nombre, ISNULL(SUM(e.ENCMT_MONTANT), 0) AS Montant
-            FROM v2.ENCAISSEMENT AS e INNER JOIN v2.MODE_PAIEMENT AS mp ON e.ENCMT_MODE_PAIEMENT = mp.R_MODEPAIEME_VALEUR
-            WHERE e.ENCMT_DATE_ENCAISSEMENT <= @maintenant AND e.ENCMT_DATE_COMPTABILISATION IS NULL{(tresorerie ? " AND mp.R_MODEPAIEME_VALEUR = 'REG'" : "")}
+            FROM v2.ENCAISSEMENT AS e INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
+            WHERE e.ENCMT_DATE_ENCAISSEMENT <= @maintenant AND e.ENCMT_DATE_COMPTABILISATION IS NULL{(tresorerie ? " AND mp.Code = 'REG'" : "")}
             GROUP BY CONVERT(date, e.ENCMT_DATE_ENCAISSEMENT)
             """, [new SqlParameter("@maintenant", maintenant)]))
             while (await r.ReadAsync())
@@ -871,9 +869,9 @@ internal sealed class LectureJournees(Func<string, SqlParameter[], Task<SqlDataR
                 SELECT a.Id, CONVERT(date, e.ENCMT_DATE_ENCAISSEMENT), a.IdCompteEnCours
                 FROM rcs.Affaire AS a INNER JOIN v2.VENTILATION AS v ON a.Id = v.VENTI_ID_AFFRE
                 INNER JOIN v2.ENCAISSEMENT AS e ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-                INNER JOIN v2.MODE_PAIEMENT AS mp ON e.ENCMT_MODE_PAIEMENT = mp.R_MODEPAIEME_VALEUR
+                INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
                 WHERE a.IdCompteEnCours IS NOT NULL AND e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @lendemain
-                      {(tresorerie ? "AND mp.R_MODEPAIEME_VALEUR = 'REG'" : "")}
+                      {(tresorerie ? "AND mp.Code = 'REG'" : "")}
             ) AS x LEFT JOIN soc.Compte AS u ON u.Id = x.Agent
             ORDER BY x.Jour, x.Affaire
             """, [new SqlParameter("@du", du.Date), new SqlParameter("@lendemain", au.Date.AddDays(1))]);
@@ -1210,22 +1208,22 @@ internal sealed class LecteurLcFournisseurs : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        if (recherche.Critere(CBanque) is { } b) f.Ajouter("b.BANQU_CODE = @banque", ("@banque", ComptaGenerale.CodeSaisi(b)));
+        if (recherche.Critere(CBanque) is { } b) f.Ajouter("b.Code = @banque", ("@banque", ComptaGenerale.CodeSaisi(b)));
         if (CriteresConsultation.Date(recherche.Critere(CDu)) is { } du) f.Ajouter("l.CLECR_DATE_COMPTABLE >= @du", ("@du", du.Date));
         if (CriteresConsultation.Date(recherche.Critere(CAu)) is { } au) f.Ajouter("l.CLECR_DATE_COMPTABLE <= @au", ("@au", au.Date.AddDays(1).AddTicks(-1)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
             f.Ajouter("l.CLECR_LIBELLE LIKE @t OR l.CLECR_REFERENCE LIKE @t OR f.CFOUR_DESIGNATION LIKE @t OR f.CFOUR_CODE_FOURNISSEUR LIKE @t", ("@t", FormeLigne.Contient(recherche.Texte)));
         return LectureEcran.LireAsync(baseGreffe, $"""
             SELECT TOP (@plafond) l.CLECR_ID_LIGNE_ECRITURE, l.CLECR_NUMERO_PIECE, l.CLECR_DATE_COMPTABLE, l.CLECR_REFERENCE, l.CLECR_LIBELLE, ISNULL(l.CLECR_CREDIT, 0) AS Credit,
-                   f.CFOUR_CODE_FOURNISSEUR, f.CFOUR_DESIGNATION, b.BANQU_CODE, b.BANQU_NOM, COUNT(*) OVER () AS Total
+                   f.CFOUR_CODE_FOURNISSEUR, f.CFOUR_DESIGNATION, b.Code AS CodeBanque, b.Nom AS NomBanque, COUNT(*) OVER () AS Total
             FROM v2.COMPTA_LIGNE_ECRITURE AS l INNER JOIN v2.COMPTA_FOURNISSEUR AS f ON l.CLECR_ID_CFOUR_LC = f.CFOUR_ID_CFOUR
-            INNER JOIN v2.BANQUE AS b ON l.CLECR_NUMERO_COMPTE = b.BANQU_COMPTE
-            WHERE l.CLECR_ID_CFOUR_LC IS NOT NULL AND l.CLECR_ID_CFOUR_LC <> 0 AND l.CLECR_DATE_EDITION_LC IS NULL AND b.BANQU_POUR_LC_FOUR = 1 {f.EnSuite}
+            INNER JOIN fac.Banque AS b ON b.Usage = 'Greffe' AND l.CLECR_NUMERO_COMPTE = b.NumeroCompte
+            WHERE l.CLECR_ID_CFOUR_LC IS NOT NULL AND l.CLECR_ID_CFOUR_LC <> 0 AND l.CLECR_DATE_EDITION_LC IS NULL AND b.EstPourLettreChequeFournisseur = 1 {f.EnSuite}
             ORDER BY l.CLECR_DATE_COMPTABLE, l.CLECR_ID_LIGNE_ECRITURE
             """, r => new LigneLue($"Pièce n° {r["CLECR_NUMERO_PIECE"]} · {FormeLigne.Texte(r, "CFOUR_DESIGNATION").Trim()}",
                 FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_COMPTABLE")), FormeLigne.Texte(r, "CLECR_LIBELLE"), FormeLigne.Texte(r, "CLECR_REFERENCE"),
                     ComptaGenerale.Euros(CriteresConsultation.Decimal(r, "Credit") ?? 0), $"fournisseur {FormeLigne.Texte(r, "CFOUR_CODE_FOURNISSEUR").Trim()}",
-                    $"banque {FormeLigne.Texte(r, "BANQU_CODE").Trim()} - {FormeLigne.Texte(r, "BANQU_NOM").Trim()}"),
+                    $"banque {FormeLigne.Texte(r, "CodeBanque").Trim()} - {FormeLigne.Texte(r, "NomBanque").Trim()}"),
                 // Le groupe du descripteur (« Banques ») : la banque de chaque écriture est dans ses précisions, une banque à la fois s'édite.
                 "Banques", "AFaire", [])
             {

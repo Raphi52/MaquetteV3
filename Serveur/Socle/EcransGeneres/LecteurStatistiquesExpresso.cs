@@ -97,10 +97,10 @@ internal static class StatistiquesExpresso
             {
                 // ImprimRappEncaiss : les modes des clients divers, puis chaque client et affaire ventilés, et les montants de leurs articles.
                 var modes = await LignesAsync(lire, """
-                    SELECT e.ENCMT_MODE_PAIEMENT, mp.R_MODEPAIEME_TYPE FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-                    INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN v2.MODE_PAIEMENT AS mp ON e.ENCMT_MODE_PAIEMENT = mp.R_MODEPAIEME_VALEUR
+                    SELECT e.ENCMT_MODE_PAIEMENT, mp.TypeMode FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
+                    INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
                     WHERE e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auSoir AND c.Type = 'D'
-                    GROUP BY e.ENCMT_MODE_PAIEMENT, mp.R_MODEPAIEME_TYPE ORDER BY e.ENCMT_MODE_PAIEMENT
+                    GROUP BY e.ENCMT_MODE_PAIEMENT, mp.TypeMode ORDER BY e.ENCMT_MODE_PAIEMENT
                     """, Bornes());
                 var details = await LignesAsync(lire, """
                     SELECT e.ENCMT_MODE_PAIEMENT, SUM(v.VENTI_MONTANT), ISNULL(a.Autres, 0), ISNULL(a.Bodacc, 0), ISNULL(a.Inpi, 0), ISNULL(a.Ttc, 0)

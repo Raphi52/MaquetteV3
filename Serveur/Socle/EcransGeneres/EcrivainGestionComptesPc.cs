@@ -457,8 +457,8 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         else
         {
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) R_MODEPAIEME_VALEUR, ISNULL(R_MODEPAIEME_LIBELLE_ECRAN, '') FROM v2.MODE_PAIEMENT
-                WHERE R_MODEPAIEME_VALEUR = @m AND R_MODEPAIEME_TYPE <> 'RBT' AND R_MODEPAIEME_VALEUR <> 'PV' AND R_MODEPAIEME_UTILISABLE_SAISIE = 1
+                SELECT TOP (1) Code, ISNULL(Libelle, '') FROM fac.ModePaiement
+                WHERE Code = @m AND TypeMode <> 'RBT' AND Code <> 'PV' AND EstActif = 1
                 """, ct, new SqlParameter("@m", codeMode.Split(" - ", 2)[0].Trim()));
             if (await r.ReadAsync(ct)) { mode = r.GetString(0).Trim(); libelleMode = r.GetString(1).Trim(); }
             else erreurs.Add(new ChampEnErreur(ParamMode, "Le mode de paiement saisie n'est pas valide."));

@@ -35,11 +35,10 @@ IF COL_LENGTH('v2.BODACC_RCS_XML_DET', 'BDCRCXD_DENOMINATION_USAGE') IS NULL ALT
 IF COL_LENGTH('v2.BODACC_RCS_XML_DET', 'BDCRCXD_PATRONYME') IS NULL ALTER TABLE v2.BODACC_RCS_XML_DET ADD BDCRCXD_PATRONYME varchar(70) NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML_DET', 'BDCRCXD_PRENOMS') IS NULL ALTER TABLE v2.BODACC_RCS_XML_DET ADD BDCRCXD_PRENOMS varchar(62) NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML_DET', 'BDCRCXD_NOM_USAGE') IS NULL ALTER TABLE v2.BODACC_RCS_XML_DET ADD BDCRCXD_NOM_USAGE varchar(70) NULL;
-IF COL_LENGTH('v2.CODE_TARIF_BODACC', 'R_CODETARIFB_MONTANT_RECTIF') IS NULL ALTER TABLE v2.CODE_TARIF_BODACC ADD R_CODETARIFB_MONTANT_RECTIF money NULL;
 EXEC sp_executesql N'
 INSERT INTO v2.ETAT_BODACC (R_ETATBODACC_VALEUR, R_ETATBODACC_LIBELLE_ECRAN) SELECT v.c, v.l FROM (VALUES (''1'', ''A envoyer''), (''5'', ''Publié''), (''8'', ''A envoyer après suspension''), (''14'', ''Suspendu par le greffe'')) AS v(c, l) WHERE NOT EXISTS (SELECT 1 FROM v2.ETAT_BODACC WHERE R_ETATBODACC_VALEUR = v.c);
 UPDATE e SET R_ETATBODACC_LIBELLE_ECRAN = v.l FROM v2.ETAT_BODACC AS e JOIN (VALUES (''1'', ''A envoyer''), (''5'', ''Publié''), (''8'', ''A envoyer après suspension''), (''14'', ''Suspendu par le greffe'')) AS v(c, l) ON v.c = e.R_ETATBODACC_VALEUR;
-INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT, R_CODETARIFB_MONTANT_RECTIF, R_CODETARIFB_MONNAIE) VALUES (''Y'', ''Tarif du banc'', 11, 4, ''EUR''), (''Z'', ''Autre tarif du banc'', 22, 5, ''EUR'');
+INSERT INTO fac.TarifBodacc (Code, Libelle, Montant, MontantRectificatif, Monnaie) VALUES (''Y'', ''Tarif du banc'', 11, 4, ''EUR''), (''Z'', ''Autre tarif du banc'', 22, 5, ''EUR'');
 INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''Y0001'', ''Y''), (''Z0001'', ''Z'');
 INSERT INTO rcs.TypeEvenementRegistre (Code, LibelleEdition) SELECT v.c, v.l FROM (VALUES (''XEVT1'', N''Changement du banc''), (''XEVT2'', N''Autre changement''), (''PTRAT'', N''Projet de transfert'')) AS v(c, l) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = v.c);
 INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis) SELECT ''XMEN1'', ''P'', 1 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''XMEN1'');

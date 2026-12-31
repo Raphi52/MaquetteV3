@@ -424,21 +424,19 @@ internal static partial class DepotsPcV2
         }
 
         var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
-        var tarifs = await EditionsV2.ColonnesAsync(geste, "v2.CODE_TARIF_BODACC", ct);
         var edi = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EDI_BODACC_JUDICIAIRE", ct);
         string T(string nom) => types.Contains(nom) ? $"t.{nom}" : $"CAST(NULL AS varchar(1)) AS {nom}";
-        var avecTarif = types.Contains("R_TYPEBODACC_TARIF_EN_COURS") && tarifs.Contains("R_CODETARIFB_MONTANT");
+        var avecTarif = types.Contains("R_TYPEBODACC_TARIF_EN_COURS");
         var avecEdi = edi.Contains("CEBJU_LIBELLE");
         string masque = "", famille = "", nature = "";
         (double Cout, string Monnaie, string Tarif)? tarif = null;
         await using (var r = await geste.LireAsync($"""
             SELECT {T("R_TYPEBODACC_TEXTE_JUGEMENT")},
-                   {(avecTarif ? "ct.R_CODETARIFB_VALEUR, CONVERT(float, ct.R_CODETARIFB_MONTANT) AS Montant" : "CAST(NULL AS varchar(1)) AS R_CODETARIFB_VALEUR, CAST(NULL AS float) AS Montant")},
-                   {(avecTarif && tarifs.Contains("R_CODETARIFB_MONNAIE") ? "ct.R_CODETARIFB_MONNAIE" : "CAST(NULL AS varchar(3)) AS R_CODETARIFB_MONNAIE")},
+                   {(avecTarif ? "ct.Code AS Tarif, CONVERT(float, ct.Montant) AS Montant, ct.Monnaie" : "CAST(NULL AS nvarchar(1)) AS Tarif, CAST(NULL AS float) AS Montant, CAST(NULL AS nvarchar(3)) AS Monnaie")},
                    {(avecEdi && types.Contains("R_TYPEBODACC_FAMILLE_JUGEMENT") ? "(SELECT TOP (1) e.CEBJU_LIBELLE FROM v2.CODE_EDI_BODACC_JUDICIAIRE AS e WHERE e.CEBJU_CODE = t.R_TYPEBODACC_FAMILLE_JUGEMENT)" : "CAST(NULL AS varchar(1))")} AS Famille,
                    {(avecEdi && types.Contains("R_TYPEBODACC_NATURE_JUGEMENT") ? "(SELECT TOP (1) e.CEBJU_LIBELLE FROM v2.CODE_EDI_BODACC_JUDICIAIRE AS e WHERE e.CEBJU_CODE = t.R_TYPEBODACC_NATURE_JUGEMENT)" : "CAST(NULL AS varchar(1))")} AS Nature
             FROM v2.TYPE_BODACC AS t
-            {(avecTarif ? "LEFT JOIN v2.CODE_TARIF_BODACC AS ct ON ct.R_CODETARIFB_VALEUR = t.R_TYPEBODACC_TARIF_EN_COURS" : "")}
+            {(avecTarif ? "LEFT JOIN fac.TarifBodacc AS ct ON ct.Code = t.R_TYPEBODACC_TARIF_EN_COURS" : "")}
             WHERE t.R_TYPEBODACC_VALEUR = @t
             """, ct, new SqlParameter("@t", code.TypeBodacc)))
             if (await r.ReadAsync(ct))
@@ -446,8 +444,8 @@ internal static partial class DepotsPcV2
                 masque = r["R_TYPEBODACC_TEXTE_JUGEMENT"] as string ?? "";
                 famille = r["Famille"] as string ?? "";
                 nature = r["Nature"] as string ?? "";
-                if (r["Montant"] is double montant && r["R_CODETARIFB_VALEUR"] is string valeur)
-                    tarif = (montant, r["R_CODETARIFB_MONNAIE"] as string ?? "", valeur);
+                if (r["Montant"] is double montant && r["Tarif"] is string valeur)
+                    tarif = (montant, r["Monnaie"] as string ?? "", valeur);
             }
         var (cout, monnaie, valeurTarif) = tarif ?? (14.98, "EUR", "5");
         // Le journal et la date d'envoi de la publicite JAL de l'evenement, s'il en a une (la meme depose dans ce depot) : NOMJAL, DATEENVJAL.

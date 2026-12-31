@@ -10,15 +10,8 @@
 --   2265306 encaissé 10,00, sans demande : à rembourser 10,00 -- retenue (le virement des gestes).
 -- L'intitulé du greffe, payeur de l'encaissement de remboursement (g_Greffe_Intitule, ModGeneral.bas:606-624) : Nom du greffe
 -- 9201 d'INFO_GREFFE (PROC_DEP.sql), ajouté ici s'il manque.
--- La banque de remboursement BQ22 (BANQU_POUR_LC = 1, mode L22RBT de type RBT, compteur 4500, modèle Expresso_LC_BQ22) ; la banque BQ22N
--- (mode L22RBN, de type RBT aussi) n'est pas pour les lettres-chèques (BANQU_POUR_LC = 0) : elle n'est pas proposée (frmLCGroupees.frm:1824-1834).
-IF OBJECT_ID(N'v2.BANQUE') IS NULL
-    CREATE TABLE v2.BANQUE (BANQU_ID_BANQU int NOT NULL PRIMARY KEY, BANQU_CODE varchar(10) NOT NULL, BANQU_NOM varchar(100) NOT NULL);
-IF COL_LENGTH('v2.BANQUE', 'BANQU_POUR_LC') IS NULL ALTER TABLE v2.BANQUE ADD BANQU_POUR_LC bit NULL;
-IF COL_LENGTH('v2.BANQUE', 'BANQU_LC_COMPTEUR') IS NULL ALTER TABLE v2.BANQUE ADD BANQU_LC_COMPTEUR int NULL;
-IF COL_LENGTH('v2.BANQUE', 'BANQU_LC_MODELE') IS NULL ALTER TABLE v2.BANQUE ADD BANQU_LC_MODELE varchar(255) NULL;
-IF OBJECT_ID(N'v2.MODE_PAIEMENT_BANQUE') IS NULL
-    CREATE TABLE v2.MODE_PAIEMENT_BANQUE (MODBQ_MODE_PAIEMENT varchar(8) NOT NULL, MODBQ_ID_BANQU int NOT NULL);
+-- La banque de remboursement BQ22 (EstPourLettreCheque = 1, mode L22RBT de type RBT, compteur 4500, modèle Expresso_LC_BQ22) ; la banque BQ22N
+-- (mode L22RBN, de type RBT aussi) n'est pas pour les lettres-chèques (EstPourLettreCheque = 0) : elle n'est pas proposée (frmLCGroupees.frm:1824-1834).
 IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_DATE_TVA') IS NULL ALTER TABLE v2.ENCAISSEMENT ADD ENCMT_DATE_TVA datetime NULL;
 -- La file NF525 que tout encaissement ecrit ou modifie remplit (SignatureNf525V2.cs, trg_AfterInsertEncaissement de RIG v2) : colonnes
 -- de la copie de dev (sans DEFAULT), et la signature lue (ENCMT_SIGN_ELEC, nvarchar(max) de RIG_DEV). Lot 22 du plan-0b5d53ce.
@@ -34,13 +27,15 @@ IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUMERO_FACTURE') IS NULL ALTER TABLE 
 
 EXEC sp_executesql N'
 UPDATE ref.Greffe SET Nom = ''Greffe du banc 22'' WHERE Code = ''9201'' AND ISNULL(Nom, '''') = '''';
-INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_UTILISABLE_SAISIE, R_MODEPAIEME_TYPE, R_MODEPAIEME_REMIS_VISIBLE) VALUES
+INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode, EstRemisVisible) VALUES
     (''L22RBT'', ''Remboursement LC (banc 22)'', 0, ''RBT'', 1),
     (''L22RBN'', ''Remboursement sans LC (banc 22)'', 0, ''RBT'', 1);
-INSERT INTO v2.BANQUE (BANQU_ID_BANQU, BANQU_CODE, BANQU_NOM, BANQU_POUR_LC, BANQU_LC_COMPTEUR, BANQU_LC_MODELE) VALUES
-    (2265901, ''BQ22'', ''BANQUE DES LETTRES 22'', 1, 4500, ''Expresso_LC_BQ22''),
-    (2265902, ''BQ22N'', ''BANQUE SANS LETTRES 22'', 0, 10, NULL);
-INSERT INTO v2.MODE_PAIEMENT_BANQUE (MODBQ_MODE_PAIEMENT, MODBQ_ID_BANQU) VALUES (''L22RBT'', 2265901), (''L22RBN'', 2265902);
+SET IDENTITY_INSERT fac.Banque ON;
+INSERT INTO fac.Banque (Id, Code, Nom, EstPourLettreCheque, CompteurLettreCheque, ModeleLettreCheque, Usage) VALUES
+    (2265901, ''BQ22'', ''BANQUE DES LETTRES 22'', 1, 4500, ''Expresso_LC_BQ22'', ''Greffe''),
+    (2265902, ''BQ22N'', ''BANQUE SANS LETTRES 22'', 0, 10, NULL, ''Greffe'');
+SET IDENTITY_INSERT fac.Banque OFF;
+UPDATE fac.ModePaiement SET IdBanque = 2265901 WHERE Code = ''L22RBT''; UPDATE fac.ModePaiement SET IdBanque = 2265902 WHERE Code = ''L22RBN'';
 SET IDENTITY_INSERT rec.Client ON;
 INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2265201, ''L22DIV'', ''411L22DIV'', ''TROPPERCU'', ''Paul'', ''M.'', ''D'', ''A'', 0, 0);

@@ -1517,13 +1517,12 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     private static async Task<string?> TaxeBodaccAsync(GesteEnCours geste, string evenement, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "RubriqueBodaccMorale", ct)
-            || !await DemandeClotureeV2.ColonneAsync(geste, "v2.TYPE_BODACC", "R_TYPEBODACC_TARIF_EN_COURS", ct)
-            || !await DemandeClotureeV2.TableAsync(geste, "v2.CODE_TARIF_BODACC", ct))
+            || !await DemandeClotureeV2.ColonneAsync(geste, "v2.TYPE_BODACC", "R_TYPEBODACC_TARIF_EN_COURS", ct))
             return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) RTRIM(t.R_CODETARIFB_VALEUR), ISNULL(t.R_CODETARIFB_MONTANT, 0)
+            SELECT TOP (1) RTRIM(t.Code), ISNULL(t.Montant, 0)
             FROM rcs.TypeEvenementRegistre AS e JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.RubriqueBodaccMorale
-            JOIN v2.CODE_TARIF_BODACC AS t ON t.R_CODETARIFB_VALEUR = b.R_TYPEBODACC_TARIF_EN_COURS
+            JOIN fac.TarifBodacc AS t ON t.Code = b.R_TYPEBODACC_TARIF_EN_COURS
             WHERE e.Code = @e
             """, ct, new SqlParameter("@e", evenement));
         if (!await r.ReadAsync(ct) || r.GetDecimal(1) <= 0) return null;

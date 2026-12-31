@@ -204,13 +204,13 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
 
     private const string Colonnes = """
         e.ENCER_ID_ENCER, e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, e.ENCER_ID_CLIENT, e.ENCER_ID_AFFAIRE,
-        e.ENCER_ID_CLECR, c.Abrege, c.Nom, b.BANQU_CODE, f.CFOUR_DESIGNATION
+        e.ENCER_ID_CLECR, c.Abrege, c.Nom, b.Code AS CodeBanque, f.CFOUR_DESIGNATION
         """;
 
     private const string Jointures = """
         FROM v2.ENCAISSEMENT_EMIS_RATES AS e
         LEFT JOIN rec.Client AS c ON c.Id = e.ENCER_ID_CLIENT AND e.ENCER_ID_CLIENT <> 0
-        LEFT JOIN v2.BANQUE AS b ON b.BANQU_ID_BANQU = e.ENCER_ID_BANQUE
+        LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
         OUTER APPLY (SELECT TOP (1) cf.CFOUR_DESIGNATION FROM v2.COMPTA_LIGNE_ECRITURE AS l
                      INNER JOIN v2.COMPTA_FOURNISSEUR AS cf ON cf.CFOUR_ID_CFOUR = l.CLECR_ID_CFOUR_LC
                      WHERE e.ENCER_ID_AFFAIRE IS NULL AND l.CLECR_ID_LIGNE_ECRITURE = e.ENCER_ID_CLECR) AS f
@@ -270,12 +270,12 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
         return new LigneLue($"Chèque n° {titre} · {CriteresConsultation.Euros(montant)}",
             FormeLigne.Joindre($"perdu le {FormeLigne.Date(date)}", FormeLigne.Texte(r, "ENCER_RAISON_ECHEC"),
                 nom.Length > 0 ? nom : abrege.Length > 0 ? abrege : "client introuvable", fournisseur ? "fournisseur" : $"affaire {affaire}",
-                FormeLigne.Texte(r, "BANQU_CODE") is { Length: > 0 } b ? $"banque {b}" : null),
+                FormeLigne.Texte(r, "CodeBanque") is { Length: > 0 } b ? $"banque {b}" : null),
             fournisseur ? Fournisseurs : Perdus, etat, [])
         {
             Id = FormeLigne.Texte(r, "ENCER_ID_ENCER"),
             Valeurs = [titre, FormeLigne.DateFiche(date), CriteresConsultation.MontantFiche(montant), FormeLigne.Texte(r, "ENCER_RAISON_ECHEC"), abrege, nom,
-                       affaire, FormeLigne.Texte(r, "BANQU_CODE")],
+                       affaire, FormeLigne.Texte(r, "CodeBanque")],
         };
     }
 
@@ -297,7 +297,7 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
                 new ChampFiche(ColAbrege, FormeLigne.Texte(r, "Abrege")),
                 new ChampFiche(ColNom, NomClient(r)),
                 new ChampFiche(ColAffaire, FormeLigne.Texte(r, "ENCER_ID_AFFAIRE")),
-                new ChampFiche(ColBanque, FormeLigne.Texte(r, "BANQU_CODE")),
+                new ChampFiche(ColBanque, FormeLigne.Texte(r, "CodeBanque")),
             ]),
             new SectionFiche(SectionPerte, [new ChampFiche(ColMotif, FormeLigne.Texte(r, "ENCER_RAISON_ECHEC")) { Modifiable = !fournisseur }]),
         ]);

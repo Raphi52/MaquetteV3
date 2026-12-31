@@ -3,7 +3,7 @@
 -- Types : ceux de RIG_DEV (INFORMATION_SCHEMA de SQL-DEV\DEV, lu le 27/11/2026 : ENCAISSEMENT, VENTILATION, MODE_PAIEMENT), colonnes
 -- lues. ENCAISSEMENT et VENTILATION ont la definition de PROC_RECHENC.sql (joue apres) ; VENTI_ID_ENCMT reste nullable pour
 -- PROC_RETAUD.sql, PROC_XPILOTAGE.sql et PROC_XXAFF.sql (des ventilations sans encaissement). MODE_PAIEMENT porte en plus le type
--- (R_MODEPAIEME_TYPE, NOT NULL DEFAULT 'CH' dans RIG_DEV), le groupe du journal. CLIENT est la fiche rec.Client (REC-013),
+-- (TypeMode, NOT NULL DEFAULT 'CH' dans RIG_DEV), le groupe du journal. CLIENT est la fiche rec.Client (REC-013),
 -- UTILISATEUR le compte soc.Compte (IdV2). AFFAIRE a la definition de PROC_CORDJRCS.sql (joue avant).
 IF OBJECT_ID(N'v2.ENCAISSEMENT') IS NULL
     CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY, ENCMT_MONTANT money NOT NULL, ENCMT_DATE_ENCAISSEMENT datetime NOT NULL,
@@ -13,17 +13,13 @@ IF OBJECT_ID(N'v2.ENCAISSEMENT') IS NULL
 IF OBJECT_ID(N'v2.VENTILATION') IS NULL
     CREATE TABLE v2.VENTILATION (VENTI_ID_VENTI int NOT NULL PRIMARY KEY, VENTI_ID_PYEUR int NULL, VENTI_ID_ENCMT int NULL,
         VENTI_ID_AFFRE int NULL, VENTI_ID_CLIEN int NULL, VENTI_MONTANT money NOT NULL, VENTI_DATE_VENTILATION datetime NULL);
-IF OBJECT_ID(N'v2.MODE_PAIEMENT') IS NULL
-    CREATE TABLE v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR varchar(8) NOT NULL PRIMARY KEY, R_MODEPAIEME_LIBELLE_ECRAN varchar(35) NOT NULL);
-IF COL_LENGTH('v2.MODE_PAIEMENT', 'R_MODEPAIEME_TYPE') IS NULL
-    ALTER TABLE v2.MODE_PAIEMENT ADD R_MODEPAIEME_TYPE varchar(3) NOT NULL CONSTRAINT DF_L13_MODE_TYPE DEFAULT ('CH');
 
 -- Les modes de RIG_DEV (valeur, libelle, type), lus le 27/11/2026.
 EXEC sp_executesql N'
-INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_TYPE)
-SELECT v.c, v.l, v.t FROM (VALUES (''CH'', ''Chèque'', ''CH''), (''ES'', ''Espèce'', ''ES''), (''CB'', ''Carte bancaire'', ''CB''),
+INSERT INTO fac.ModePaiement (Code, Libelle, TypeMode, EstActif)
+SELECT v.c, v.l, v.t, 0 FROM (VALUES (''CH'', ''Chèque'', ''CH''), (''ES'', ''Espèce'', ''ES''), (''CB'', ''Carte bancaire'', ''CB''),
     (''VI'', ''Virement LCL'', ''VI''), (''RBT'', ''Remboursement par chèque'', ''RBT'')) AS v (c, l, t)
-WHERE NOT EXISTS (SELECT 1 FROM v2.MODE_PAIEMENT AS m WHERE m.R_MODEPAIEME_VALEUR = v.c);';
+WHERE NOT EXISTS (SELECT 1 FROM fac.ModePaiement AS m WHERE m.Code = v.c);';
 
 INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, Desactive) VALUES
     (2300291, 'banc.l13.caisse1', 'CAISSE', 'Alice', 'L13C1', 'Mme', 0), (2300292, 'banc.l13.caisse2', 'GUICHET', 'Bruno', 'L13C2', 'M.', 0);
@@ -49,7 +45,7 @@ INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEM
     -- du 05 au 07/02/2024 (PROC_JCAISSE.recherches, periode 2024-02-05|2024-02-07) :
     -- especes ventilees DEUX fois : une seule ligne, 50,05 compte une fois ; comptabilise : « Comptabilisé »
     (2300202, 50.05, '20240205 10:00', 'PAYEUR L13 B', NULL, 'ES', NULL, '20240206', 2300291, NULL),
-    -- un remboursement (type RBT) : le payeur est le client (CASE R_MODEPAIEME_TYPE WHEN 'RBT') ; remis : « Remis en banque »
+    -- un remboursement (type RBT) : le payeur est le client (CASE TypeMode WHEN 'RBT') ; remis : « Remis en banque »
     (2300203, -20.00, '20240205 11:00', 'PAYEUR IGNORE', 'L13RBT', 'RBT', NULL, NULL, 2300292, 5),
     -- un virement de 1 234,56 le 06/02/2024, comptabilise
     (2300210, 1234.56, '20240206 10:00', 'PAYEUR L13 MARS', 'L13VIR1', 'VI', 'BANQUE MARS', '20240207', 2300292, NULL),

@@ -504,8 +504,8 @@ internal static class GestesGestionCommerciale
     internal static async Task<(string? Mode, string? Type)> ModeAsync(GesteEnCours geste, string saisi, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) R_MODEPAIEME_VALEUR, R_MODEPAIEME_TYPE FROM v2.MODE_PAIEMENT
-            WHERE (R_MODEPAIEME_VALEUR = @m OR R_MODEPAIEME_LIBELLE_ECRAN = @m) AND R_MODEPAIEME_UTILISABLE_SAISIE = 1
+            SELECT TOP (1) Code, TypeMode FROM fac.ModePaiement
+            WHERE (Code = @m OR Libelle = @m) AND EstActif = 1
             """, ct, new SqlParameter("@m", saisi));
         return await r.ReadAsync(ct) ? (r.GetString(0).Trim(), r.IsDBNull(1) ? null : r.GetString(1).Trim()) : (null, null);
     }
@@ -533,10 +533,8 @@ internal static class GestesGestionCommerciale
     {
         if (date.Date == geste.Maintenant.Date) return null;
         if (date.Date > geste.Maintenant.Date) return new ChampEnErreur(champ, "La date de l'encaissement ne peut être supérieure à la date du jour.");
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.PARAMETRE_FACTURATION", ct))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Code FROM fac.ReglageFacturation WHERE Code LIKE 'T%4' ORDER BY DateEffet DESC, Id DESC", ct))
         {
-            var ordre = await DemandeClotureeV2.ColonneAsync(geste, "v2.PARAMETRE_FACTURATION", "PMFCT_DATE_MISE_A_JOUR", ct) ? "PMFCT_DATE_MISE_A_JOUR DESC, " : "";
-            await using var r = await geste.LireAsync($"SELECT TOP (1) PMFCT_IDENTIFIANT FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE 'T%4' ORDER BY {ordre}PMFCT_ID_PMFCT DESC", ct);
             if (await r.ReadAsync(ct) && r.GetString(0) is { Length: >= 7 } ident
                 && int.TryParse(ident.AsSpan(1, 2), CultureInfo.InvariantCulture, out var mois) && int.TryParse(ident.AsSpan(3, 4), CultureInfo.InvariantCulture, out var annee)
                 && mois is >= 1 and <= 12 && date.Date < new DateTime(annee, mois, 1).AddMonths(1))

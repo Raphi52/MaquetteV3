@@ -1572,19 +1572,13 @@ await Sql("""
     IF OBJECT_ID(N'v2.FILE_TRAITEMENT') IS NULL
         CREATE TABLE v2.FILE_TRAITEMENT (ID_FILE_TRAITEMENT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ID_DOCUMENT nvarchar(25) NOT NULL,
             TABLE_SOURCE nvarchar(15) NOT NULL, DATE_CREATION datetime NOT NULL, STATUT tinyint NOT NULL, DATE_TRAITEMENT datetime NULL);
-    IF OBJECT_ID(N'v2.MODE_PAIEMENT') IS NULL
-        CREATE TABLE v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR varchar(8) NOT NULL PRIMARY KEY, R_MODEPAIEME_LIBELLE_ECRAN varchar(35) NOT NULL,
-            R_MODEPAIEME_TYPE varchar(2) NULL);
-    -- LectureEncaissements lit les modes proposés à la saisie (ParcoursCompletCheck/Sondes/JeuComptable.cs).
-    IF COL_LENGTH('v2.MODE_PAIEMENT', 'R_MODEPAIEME_UTILISABLE_SAISIE') IS NULL
-        ALTER TABLE v2.MODE_PAIEMENT ADD R_MODEPAIEME_UTILISABLE_SAISIE bit NULL;
     """);
 await Sql("""
     UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = '19000101' WHERE FACTU_DATE_COMPTABILISATION IS NULL;
-    INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_TYPE, R_MODEPAIEME_UTILISABLE_SAISIE)
+    INSERT INTO fac.ModePaiement (Code, Libelle, TypeMode, EstActif)
     SELECT v, l, t, saisie FROM (VALUES ('CH13', 'Chèque du banc', 'CH', 1), ('ES13', 'Espèces du banc', 'ES', 1),
                                         ('VI13', 'Virement du banc', 'VI', 1), ('REG', 'Régularisation', 'RG', 0)) AS m(v, l, t, saisie)
-    WHERE NOT EXISTS (SELECT 1 FROM v2.MODE_PAIEMENT AS x WHERE x.R_MODEPAIEME_VALEUR = m.v);
+    WHERE NOT EXISTS (SELECT 1 FROM fac.ModePaiement AS x WHERE x.Code = m.v);
     -- 2313001 en cours (tenue par un agent) ; 2313002 non.
     INSERT INTO jeu.Affaire (Id, Libelle, IdCompteEnCours) VALUES
         (2313001, 'Compta - AFF ALPHA', 5), (2313002, 'Compta - AFF BETA', NULL);
@@ -1628,19 +1622,14 @@ await new BancLot25((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, h
 // non comptabilises de la base, les lignes du lot 12 la fausseraient ; leurs ajouts de colonnes sont donc conditionnels.
 // ============================================================ 21. DONNEES DE L'ANCIENNE SECTION « GESTION DES BANQUES »
 // L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
-// a sa place : les tables BANQUE et MODE_PAIEMENT_BANQUE, que l'encaissement de la section 22 lit.
+// a sa place : les banques, que l'encaissement de la section 22 lit.
 await Sql("""
-    CREATE TABLE v2.BANQUE (BANQU_ID_BANQU int NOT NULL PRIMARY KEY, BANQU_CODE varchar(10) NOT NULL, BANQU_NOM varchar(100) NOT NULL,
-        BANQU_LIGNE_ADRESSE varchar(255) NULL, BANQU_SUITE_ADRESSE varchar(255) NULL, BANQU_CODE_POSTAL varchar(32) NULL,
-        BANQU_LOCALITE_POSTALE varchar(255) NULL, BANQU_COMPTE varchar(8) NULL, BANQU_JOURNAL varchar(8) NULL, BANQU_POUR_LC bit NULL,
-        BANQU_LC_COMPTEUR bigint NULL, BANQU_LC_MODELE varchar(60) NULL, BANQU_POUR_LC_NOTIF bit NULL, BANQU_POUR_LC_FOUR bit NULL);
-    CREATE TABLE v2.MODE_PAIEMENT_BANQUE (MODBQ_ID_MODBQ int NOT NULL PRIMARY KEY, MODBQ_MODE_PAIEMENT varchar(8) NOT NULL, MODBQ_ID_BANQU int NOT NULL);
-    -- 2201902 avant 2201901 a l'insertion : l'ordre lu est celui de la cle, pas de l'insertion ni du code (« ZZ » avant « AA »).
-    INSERT INTO v2.BANQUE VALUES
-        (2201902, 'AA12', 'BANQUE SANS MODE', NULL, NULL, NULL, NULL, '512200', NULL, 0, NULL, NULL, 0, 0),
-        (2201901, 'ZZ12', 'BANQUE DU BANC 12', '1 rue du Banc', 'Batiment B', '80000', 'AMIENS', '512100', 'BQ1', 1, 42, 'LC_BANC', 1, 0);
-    -- les modes de 2201901 dans l'ordre du code (VIR insere avant CHQ) ; un mode d'une autre banque ne lui est pas compte.
-    INSERT INTO v2.MODE_PAIEMENT_BANQUE VALUES (2201951, 'VIR', 2201901), (2201952, 'CHQ', 2201901), (2201953, 'ESP', 2201903);
+    SET IDENTITY_INSERT fac.Banque ON;
+    INSERT INTO fac.Banque (Id, Usage, Code, Nom, LigneAdresse, SuiteAdresse, CodePostal, Localite, NumeroCompte, CodeJournal, EstPourLettreCheque, CompteurLettreCheque, ModeleLettreCheque,
+        EstPourLettreChequeNotification) VALUES
+        (2201902, 'Greffe', 'AA12', 'BANQUE SANS MODE', NULL, NULL, NULL, NULL, '512200', NULL, 0, NULL, NULL, 0),
+        (2201901, 'Greffe', 'ZZ12', 'BANQUE DU BANC 12', '1 rue du Banc', 'Batiment B', '80000', 'AMIENS', '512100', 'BQ1', 1, 42, 'LC_BANC', 1);
+    SET IDENTITY_INSERT fac.Banque OFF;
     """);
 
 // ============================================================ 22. ENCAISSEMENTS ET FACTURES D'UN DOSSIER (lot 12)

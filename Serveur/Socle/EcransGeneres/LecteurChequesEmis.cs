@@ -33,7 +33,7 @@ internal sealed class LecteurChequesEmis : IRechercheEcran
         SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ORIGINE, e.ENCMT_COMMENTAIRE,
                x.Abrege, x.Nom, x.NumeroGestion, COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
-        INNER JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+        INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
         CROSS APPLY (SELECT TOP (1) c.Abrege, c.Nom, s.NumeroGestion
                      FROM v2.VENTILATION AS v
                      INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
@@ -42,7 +42,7 @@ internal sealed class LecteurChequesEmis : IRechercheEcran
                      LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
                      WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
                      ORDER BY s.NumeroGestion DESC, v.VENTI_ID_VENTI) AS x
-        WHERE mp.R_MODEPAIEME_TYPE = 'RBT' AND e.ENCMT_DATE_ENCAISSEMENT >= @debut AND e.ENCMT_DATE_ENCAISSEMENT < @finExclue /*origine*/
+        WHERE mp.TypeMode = 'RBT' AND e.ENCMT_DATE_ENCAISSEMENT >= @debut AND e.ENCMT_DATE_ENCAISSEMENT < @finExclue /*origine*/
         ORDER BY e.ENCMT_ID_ENCMT
         """;
 

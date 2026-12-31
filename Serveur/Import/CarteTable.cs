@@ -162,6 +162,7 @@ public static class ModeleNeuf
         ["INDUIRE"] = "INDUIRE AS (SELECT f.Id AS [X_INDR_ID_X_INDR], f.IdDemande AS [X_INDR_ID_DMND_DEMANDE_INDUITE], f.IdDemandeOrigine AS [X_INDR_ID_DMND_DEMANDE_INDUCTR] " +
             "FROM rcs.LienDemande AS f WHERE f.Nature = N'Induite')",
         ["CREANCIER_PC"] = Preventions.CreancierV2,
+        ["MODE_PAIEMENT_BANQUE"] = "MODE_PAIEMENT_BANQUE AS (SELECT f.Code AS [MODBQ_MODE_PAIEMENT], f.IdBanque AS [MODBQ_ID_BANQU] FROM fac.ModePaiement AS f WHERE f.IdBanque IS NOT NULL)",
     };
 
     /// <summary>Les colonnes V2 que portaient quatre tables de RIG v2 a cote de la mention, et leur nom dans rcs.Mention (ReglesRegistre.cs, Jointure) : la fiche

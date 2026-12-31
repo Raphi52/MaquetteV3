@@ -2,8 +2,8 @@
 -- 22010xx (encaissements), 22019xx (banque). Ce qui est retenu ou ecarte, et pourquoi : PROC_REMBANQ.attendu ; les gestes :
 -- PROC_REMBANQ.gestes. Types : ceux de RIG_DEV (SSDT RigDatabase\dbo\Tables\ENCAISSEMENT.sql, MODE_PAIEMENT.sql,
 -- MODE_PAIEMENT_BANQUE.sql, BANQUE.sql). Les tables ENCAISSEMENT et MODE_PAIEMENT sont partagees avec PROC_RECHENC.sql (lot 6) :
--- meme forme (cle sans IDENTITY), colonnes ajoutees NULLables (RIG_DEV les a NOT NULL a DEFAULT : R_MODEPAIEME_UTILISABLE_SAISIE 0,
--- R_MODEPAIEME_TYPE 'CH', R_MODEPAIEME_REMIS_VISIBLE 1) -- les modes CHQ et VIR de PROC_RECHENC n'ont donc ni saisie ni type, et
+-- meme forme (cle sans IDENTITY), colonnes ajoutees NULLables (RIG_DEV les a NOT NULL a DEFAULT : EstActif 0,
+-- TypeMode 'CH', EstRemisVisible 1) -- les modes CHQ et VIR de PROC_RECHENC n'ont donc ni saisie ni type, et
 -- n'entrent ni dans cet ecran ni dans PROC_REJET (cheques). Les encaissements du jour d'ici entrent dans « Encaissements »
 -- (PROC_RECHENC.attendu les porte).
 IF OBJECT_ID(N'v2.ENCAISSEMENT') IS NULL
@@ -18,30 +18,23 @@ IF OBJECT_ID(N'v2.FILE_TRAITEMENT') IS NULL
     CREATE TABLE v2.FILE_TRAITEMENT (ID_FILE_TRAITEMENT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ID_DOCUMENT nvarchar(25) NOT NULL,
         TABLE_SOURCE nvarchar(15) NOT NULL, DATE_CREATION datetime NOT NULL, STATUT tinyint NOT NULL, DATE_TRAITEMENT datetime NULL);
 IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_SIGN_ELEC') IS NULL ALTER TABLE v2.ENCAISSEMENT ADD ENCMT_SIGN_ELEC nvarchar(max) NULL;
-IF OBJECT_ID(N'v2.MODE_PAIEMENT') IS NULL
-    CREATE TABLE v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR varchar(8) NOT NULL PRIMARY KEY, R_MODEPAIEME_LIBELLE_ECRAN varchar(35) NOT NULL);
-IF COL_LENGTH('v2.MODE_PAIEMENT', 'R_MODEPAIEME_UTILISABLE_SAISIE') IS NULL ALTER TABLE v2.MODE_PAIEMENT ADD R_MODEPAIEME_UTILISABLE_SAISIE bit NULL;
-IF COL_LENGTH('v2.MODE_PAIEMENT', 'R_MODEPAIEME_TYPE') IS NULL ALTER TABLE v2.MODE_PAIEMENT ADD R_MODEPAIEME_TYPE varchar(3) NULL;
-IF COL_LENGTH('v2.MODE_PAIEMENT', 'R_MODEPAIEME_REMIS_VISIBLE') IS NULL ALTER TABLE v2.MODE_PAIEMENT ADD R_MODEPAIEME_REMIS_VISIBLE bit NULL;
-IF OBJECT_ID(N'v2.BANQUE') IS NULL
-    CREATE TABLE v2.BANQUE (BANQU_ID_BANQU int NOT NULL PRIMARY KEY, BANQU_CODE varchar(10) NOT NULL, BANQU_NOM varchar(100) NOT NULL);
-IF OBJECT_ID(N'v2.MODE_PAIEMENT_BANQUE') IS NULL
-    CREATE TABLE v2.MODE_PAIEMENT_BANQUE (MODBQ_MODE_PAIEMENT varchar(8) NOT NULL, MODBQ_ID_BANQU int NOT NULL);
 
 -- Par sp_executesql : les colonnes ajoutees ci-dessus n'existent pas encore quand SQL Server compile le lot.
 EXEC sp_executesql N'
-INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_UTILISABLE_SAISIE, R_MODEPAIEME_TYPE, R_MODEPAIEME_REMIS_VISIBLE) VALUES
-    (''L12ESP'', ''Espèces (banc 12)'', 1, NULL, 1),
-    (''L12CB'', ''Carte (banc 12)'', 1, NULL, 1),
+INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode, EstRemisVisible) VALUES
+    (''L12ESP'', ''Espèces (banc 12)'', 1, ''CH'', 1),
+    (''L12CB'', ''Carte (banc 12)'', 1, ''CH'', 1),
     -- utilisable en saisie, SANS banque (aucune ligne MODE_PAIEMENT_BANQUE) : listee, laissee a remettre par le bordereau
-    (''L12TPE'', ''Terminal sans banque (banc 12)'', 1, NULL, 1),
+    (''L12TPE'', ''Terminal sans banque (banc 12)'', 1, ''CH'', 1),
     -- ECARTE : non utilisable en saisie (OPE_MODEPAIEMENT.cs:43) -- jumeau retenu L12ESP
-    (''L12NS'', ''Non saisissable (banc 12)'', 0, NULL, 1);
+    (''L12NS'', ''Non saisissable (banc 12)'', 0, ''CH'', 1);
 -- ECARTE : PV, hors remise en banque meme utilisable en saisie (OPE_MODEPAIEMENT.cs:43) -- jumeau retenu L12ESP
-INSERT INTO v2.MODE_PAIEMENT (R_MODEPAIEME_VALEUR, R_MODEPAIEME_LIBELLE_ECRAN, R_MODEPAIEME_UTILISABLE_SAISIE)
-SELECT ''PV'', ''Provision'', 1 WHERE NOT EXISTS (SELECT 1 FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = ''PV'');
-INSERT INTO v2.BANQUE (BANQU_ID_BANQU, BANQU_CODE, BANQU_NOM) VALUES (2201901, ''BQ12'', ''BANQUE DU BANC 12'');
-INSERT INTO v2.MODE_PAIEMENT_BANQUE (MODBQ_MODE_PAIEMENT, MODBQ_ID_BANQU) VALUES (''L12ESP'', 2201901), (''L12CB'', 2201901);
+INSERT INTO fac.ModePaiement (Code, Libelle, EstActif)
+SELECT ''PV'', ''Provision'', 1 WHERE NOT EXISTS (SELECT 1 FROM fac.ModePaiement WHERE Code = ''PV'');
+SET IDENTITY_INSERT fac.Banque ON;
+INSERT INTO fac.Banque (Id, Code, Nom, Usage) VALUES (2201901, ''BQ12'', ''BANQUE DU BANC 12'', ''Greffe'');
+SET IDENTITY_INSERT fac.Banque OFF;
+UPDATE fac.ModePaiement SET IdBanque = 2201901 WHERE Code = ''L12ESP''; UPDATE fac.ModePaiement SET IdBanque = 2201901 WHERE Code = ''L12CB'';
 
 INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_NUMERO_TITRE,
     ENCMT_MODE_PAIEMENT, ENCMT_DATE_COMPTABILISATION, ENCMT_REMIS) VALUES

@@ -1171,7 +1171,7 @@ internal sealed class EcrivainTropPercus : IEcrivainEcran
             // Le compteur de la banque : le dernier numéro imprimé + 1 (croissant) ou - 1 (décroissant), :2264-2271.
             var dernier = lettres[^1].Numero;
             var suivant = decroissant ? dernier - 1 : dernier + 1;
-            await geste.EcrireAsync("UPDATE v2.BANQUE SET BANQU_LC_COMPTEUR = @n WHERE BANQU_ID_BANQU = @b", ct, new SqlParameter("@n", suivant), new SqlParameter("@b", banque!.Id));
+            await geste.EcrireAsync("UPDATE fac.Banque SET CompteurLettreCheque = @n WHERE Id = @b", ct, new SqlParameter("@n", suivant), new SqlParameter("@b", banque!.Id));
             traces.Add(new TraceGeste("reglage", $"le compteur des lettres-chèques de la banque {banque.Code}", banque.Id.ToString(CultureInfo.InvariantCulture),
                 "a modifie", new { Compteur = banque.Compteur }, new { Compteur = suivant }));
             var requete = RequeteLettres(lettres, total);

@@ -48,8 +48,8 @@ Virement | code VIR · banque à associer · inactif | Inactifs | EnCours | []
 fiche: L15NW
 Type et banque › Banque = L15CIC
 Utilisation › Encaissements = aucun : le mode peut être supprimé
-controle: SELECT CONCAT(R_MODEPAIEME_ISO, '/', R_MODEPAIEME_SYNONYME, '/', R_MODEPAIEME_ABREGE_EDIT, '/', R_MODEPAIEME_EXHAUSTIF_EDIT, '/', CAST(R_MODEPAIEME_UTILISABLE_SAISIE AS int), CAST(R_MODEPAIEME_GROUPE AS int), CAST(R_MODEPAIEME_REMIS_VISIBLE AS int), '/', R_MODEPAIEME_AUTEUR_CREATION) FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = 'L15NW' => L15NW/L15NW/L15NW/Prélèvement banc/100/banc.ecrans
-controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15NW' => 2500102
+controle: SELECT CONCAT(LibelleAbrege, '/', Libelle, '/', LibelleEdition, '/', LibelleDeveloppe, '/', CAST(EstActif AS int), CAST(EstGroupe AS int), CAST(EstRemisVisible AS int)) FROM fac.ModePaiement WHERE Code = 'L15NW' => L15NW/Prélèvement banc/Prélèvement banc/Prélèvement banc/100
+controle: SELECT IdBanque FROM fac.ModePaiement WHERE Code = 'L15NW' => 2500102
 controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', LEFT(NumeroDemande, 1), '|', NomAgent) FROM rcs.DemandeLiee WHERE Nom = 'Création mode de paiement: L15NW' => GPAIEMENT|V|0|D|RIG v3/banc.ecrans
 # ... et ce que Demande.CreateDemande ecrit autour d'elle (Demande.cs:480-517) : l'arrivee AUT (Arrivee.cs:30), la categorie GPAIEMENT
 # (Metier.CategorieId, :491), l'utilisateur RIG v2 de l'agent (MajUtilisateur, :594-609) et la ligne 1 du rapport general, close a V (Cloturer, :738-752).
@@ -69,7 +69,7 @@ fiche: L15CB
 Type et banque › Type = CH
 Type et banque › Banque = L15LCL
 Options › Actif = 
-controle: SELECT MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15CB' => 2500101
+controle: SELECT IdBanque FROM fac.ModePaiement WHERE Code = 'L15CB' => 2500101
 controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', LEFT(NumeroDemande, 1), '|', NomAgent) FROM rcs.DemandeLiee WHERE Nom = 'Modification mode de paiement: L15CB' => GPAIEMENT|V|0|D|RIG v3/banc.ecrans
 ---
 # Supprime : le lien banque puis le mode (l. 255-259), « Suppression réussie » (l. 264).
@@ -77,6 +77,6 @@ geste: Supprimer
 ids: L15ES
 resultat: fait
 message: Suppression réussie : le mode de paiement L15ES (Espèc) est supprimé.
-controle: SELECT COUNT(*) FROM v2.MODE_PAIEMENT_BANQUE WHERE MODBQ_MODE_PAIEMENT = 'L15ES' => 0
-controle: SELECT COUNT(*) FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = 'L15ES' => 0
+controle: SELECT COUNT(*) FROM fac.ModePaiement WHERE Code = 'L15ES' => 0
+controle: SELECT COUNT(*) FROM fac.ModePaiement WHERE Code = 'L15ES' => 0
 controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', LEFT(NumeroDemande, 1), '|', NomAgent) FROM rcs.DemandeLiee WHERE Nom = 'Suppression mode de paiement: Espèc' => GPAIEMENT|V|0|D|RIG v3/banc.ecrans

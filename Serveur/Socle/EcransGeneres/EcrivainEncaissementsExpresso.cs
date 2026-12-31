@@ -83,10 +83,10 @@ internal static class EncaissementsExpresso
     {
         await using var r = await geste.LireAsync("""
             SELECT e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT,
-                   mp.R_MODEPAIEME_LIBELLE_ECRAN AS ModeLibelle, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS,
+                   mp.Libelle AS ModeLibelle, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS,
                    e.ENCMT_ID_ARRV, e.ENCMT_COMMENTAIRE
             FROM v2.ENCAISSEMENT AS e WITH (UPDLOCK, HOLDLOCK)
-            LEFT JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+            LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
             WHERE e.ENCMT_ID_ENCMT = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
@@ -181,7 +181,7 @@ internal static class EncaissementsExpresso
     internal static async Task<string> ModeContrePassationAsync(GesteEnCours geste, Encaissement e, bool rejet, CancellationToken ct)
     {
         if (!rejet || e.Mode is null) return "REG";
-        await using var r = await geste.LireAsync("SELECT R_MODEPAIEME_VALEUR FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = 'R' + @m AND R_MODEPAIEME_TYPE = 'REG'",
+        await using var r = await geste.LireAsync("SELECT Code FROM fac.ModePaiement WHERE Code = 'R' + @m AND TypeMode = 'REG'",
             ct, new SqlParameter("@m", e.Mode));
         return await r.ReadAsync(ct) ? r.GetString(0) : "REG";
     }

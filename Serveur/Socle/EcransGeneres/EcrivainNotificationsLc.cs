@@ -510,7 +510,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
         {
             // Le compteur : le dernier numéro imprimé, + 1 (- 1 en décroissant) (:2091-2097, :2178-2184).
             var suivant = (decroissant ? numeros.Min() : numeros.Max()) + pas;
-            await geste.EcrireAsync("UPDATE v2.BANQUE SET BANQU_LC_COMPTEUR = @n WHERE BANQU_ID_BANQU = @b", ct,
+            await geste.EcrireAsync("UPDATE fac.Banque SET CompteurLettreCheque = @n WHERE Id = @b", ct,
                 new SqlParameter("@n", suivant), new SqlParameter("@b", banque.Id));
             traces.Add(new TraceGeste("reglage", $"le compteur des lettres-chèques de la banque {banque.Code}", banque.Id.ToString(CultureInfo.InvariantCulture),
                 "a modifie", new { Compteur = banque.Compteur }, new { Compteur = suivant }));

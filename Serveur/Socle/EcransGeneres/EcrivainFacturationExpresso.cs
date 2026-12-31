@@ -86,9 +86,8 @@ internal sealed class EcrivainFacturationExpresso : IEcrivainEcran
     {
         int? avant;
         await using (var r = await geste.LireAsync("""
-            SELECT mb.MODBQ_ID_BANQU FROM v2.MODE_PAIEMENT AS m
-            LEFT JOIN v2.MODE_PAIEMENT_BANQUE AS mb WITH (UPDLOCK) ON mb.MODBQ_MODE_PAIEMENT = m.R_MODEPAIEME_VALEUR
-            WHERE m.R_MODEPAIEME_VALEUR = @m AND m.R_MODEPAIEME_UTILISABLE_SAISIE = 1
+            SELECT m.IdBanque FROM fac.ModePaiement AS m WITH (UPDLOCK)
+            WHERE m.Code = @m AND m.EstActif = 1
             """, ct, new SqlParameter("@m", mode)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Mode de paiement actif introuvable dans la base du greffe ({mode}).");
@@ -100,7 +99,7 @@ internal sealed class EcrivainFacturationExpresso : IEcrivainEcran
         int? apres = null;
         if (code.Length > 0 && code != EcrivainModesPaiement.Aucune)
         {
-            await using var r = await geste.LireAsync("SELECT BANQU_ID_BANQU FROM v2.BANQUE WHERE BANQU_CODE = @c", ct, new SqlParameter("@c", code));
+            await using var r = await geste.LireAsync("SELECT Id FROM fac.Banque WHERE Usage = 'Greffe' AND Code = @c", ct, new SqlParameter("@c", code));
             if (!await r.ReadAsync(ct))
             {
                 var motif = $"« {ChampBanque} » : la banque {code} n'existe pas dans la base du greffe (le code d'une banque, ou « {EcrivainModesPaiement.Aucune} »).";
@@ -151,7 +150,7 @@ internal sealed class EcrivainFacturationExpresso : IEcrivainEcran
                     : (null, $"{{cle}} vaut « GREFFE_PARAMETRE » (adresse saisie) ou « CODE_GREFFE » (adresse du code greffe) : « {texte} » n'est pas un choix de RIG v2. Rien n'est enregistré.");
             case Saisie.Mode:
                 if (texte.Length == 0) return ("", null);
-                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = @m", ct, new SqlParameter("@m", texte)))
+                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.ModePaiement WHERE Code = @m", ct, new SqlParameter("@m", texte)))
                 {
                     await r.ReadAsync(ct);
                     if (r.GetInt32(0) == 0) return (null, $"{{cle}} est un mode de paiement du greffe : « {texte} » n'en est pas un. Rien n'est enregistré.");

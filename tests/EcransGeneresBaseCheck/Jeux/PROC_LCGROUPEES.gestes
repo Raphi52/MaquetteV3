@@ -16,7 +16,7 @@ resultat: refuse
 message: L'affaire n° 2265303 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
 erreur: ligne 2265303:2265201 = L'affaire n° 2265303 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
 ---
-# 3. Une banque qui n'est pas de remboursement (BQ22N : BANQU_POUR_LC = 0, absente de la liste de RIG v2, :1824-1834) : le champ en rouge.
+# 3. Une banque qui n'est pas de remboursement (BQ22N : EstPourLettreCheque = 0, absente de la liste de RIG v2, :1824-1834) : le champ en rouge.
 # Jumeau accepté : bloc 5 (la banque par défaut, BQ22).
 geste: Agir Lettre-chèque
 ids: 2265301:2265201
@@ -55,7 +55,7 @@ controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_MONTANT = -65 AND ENC
 # NF525 : l'encaissement de remboursement entre dans la file de trg_AfterInsertEncaissement (SignatureNf525V2.cs), statut 0.
 controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_MONTANT = -65 AND e.ENCMT_NUMERO_TITRE = '4500' AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' => 1
 controle: SELECT COUNT(*) FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = '4500' AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND v.VENTI_ID_CLIEN = 2265201 AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_ID_PYEUR IS NULL AND ((v.VENTI_ID_AFFRE = 2265301 AND v.VENTI_MONTANT = -40) OR (v.VENTI_ID_AFFRE = 2265304 AND v.VENTI_MONTANT = -25)) => 2
-controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2265901 => 4501
+controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 4501
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCGROUPEES' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ22_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%SOIXANTE CINQ EUROS***%' => 1
 ---
 # 7. Les mêmes affaires, remboursées : plus de trop-perçu, refusées en rouge, rien n'est écrit. Jumeau accepté : bloc 6.
@@ -72,4 +72,4 @@ resultat: fait
 contient: Virement de 10,00 € (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : encaissement n°
 controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_MONTANT = -10 AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND v.VENTI_ID_AFFRE = 2265306 AND v.VENTI_MONTANT = -10 => 1
 controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_MONTANT = -10 AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' => 1
-controle: SELECT BANQU_LC_COMPTEUR FROM v2.BANQUE WHERE BANQU_ID_BANQU = 2265901 => 4501
+controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 4501

@@ -206,8 +206,8 @@ public static class EcritureEncaissements
         byte[] pdf;
         await using (var r = await geste.LireAsync("""
             SELECT e.ENCMT_GUID, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
-                   e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_BANQUE, m.R_MODEPAIEME_LIBELLE_ECRAN, c.Nom, c.Abrege
-            FROM v2.ENCAISSEMENT e JOIN v2.MODE_PAIEMENT m ON m.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+                   e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_BANQUE, m.Libelle AS LibelleMode, c.Nom, c.Abrege
+            FROM v2.ENCAISSEMENT e JOIN fac.ModePaiement m ON m.Code = e.ENCMT_MODE_PAIEMENT
             JOIN rec.Client c ON c.Id = @client WHERE e.ENCMT_ID_ENCMT = @id
             """, ct, new SqlParameter("@client", client), new SqlParameter("@id", id)))
         {
@@ -226,7 +226,7 @@ public static class EcritureEncaissements
             var y = doc.Paragraphe(50, 150, 490, payeur, gras, 17);
             y = doc.Paragraphe(50, y + 3, 490, adresse, normal, 16);
             y = doc.Paragraphe(50, y + 24, 490, $"Client   {T("Abrege")}   {T("Nom")}", normal, 17);
-            y = doc.Paragraphe(50, y + 12, 490, T("R_MODEPAIEME_LIBELLE_ECRAN"), gras, 17);
+            y = doc.Paragraphe(50, y + 12, 490, T("LibelleMode"), gras, 17);
             if (T("ENCMT_NUMERO_TITRE") is { Length: > 0 } titre) y = doc.Paragraphe(50, y, 490, $"Titre n° {titre}", normal, 17);
             if (T("ENCMT_DESIGNATION_BANQUE") is { Length: > 0 } banque) y = doc.Paragraphe(50, y, 490, banque, normal, 17);
             doc.Trait(50, y + 20, 545, y + 20);
@@ -255,7 +255,7 @@ public static class EcritureEncaissements
     {
         string typeMode;
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(RTRIM(R_MODEPAIEME_TYPE), '') FROM v2.MODE_PAIEMENT WHERE R_MODEPAIEME_VALEUR = @mode AND R_MODEPAIEME_UTILISABLE_SAISIE = 1
+            SELECT ISNULL(RTRIM(TypeMode), '') FROM fac.ModePaiement WHERE Code = @mode AND EstActif = 1
             """, ct, new SqlParameter("@mode", mode)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"Le mode de paiement « {mode} » n'est pas dans la liste des modes utilisables en saisie (table MODE_PAIEMENT).");
@@ -301,11 +301,7 @@ public static class EcritureEncaissements
         if (await DemandeClotureeV2.TableAsync(geste, "v2.CLIENT_SOLDE", ct))
             await using (var r = await geste.LireAsync("SELECT MAX(CLISO_DATE_SOLDE) FROM v2.CLIENT_SOLDE", ct))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) mini = r.GetDateTime(0);
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.PARAMETRE_FACTURATION", "PMFCT_DATE_MISE_A_JOUR", ct))
-            await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) PMFCT_IDENTIFIANT FROM v2.PARAMETRE_FACTURATION WHERE PMFCT_IDENTIFIANT LIKE 'T%' AND PMFCT_VALEUR = 'Validée'
-                ORDER BY PMFCT_DATE_MISE_A_JOUR DESC
-                """, ct))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Code FROM fac.ReglageFacturation WHERE Code LIKE 'T%' AND Valeur = 'Validée' ORDER BY DateEffet DESC", ct))
                 if (await r.ReadAsync(ct) && r.GetString(0).Trim() is { Length: >= 5 } t
                     && int.TryParse(t[1..3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var mois)
                     && int.TryParse(t[3..5], NumberStyles.Integer, CultureInfo.InvariantCulture, out var an) && mois is >= 1 and <= 12)

@@ -7,8 +7,8 @@ UPDATE e SET LibelleDeveloppe = v.l, EstObjetDepot = 1, RubriqueBodaccPhysique =
 FROM rcs.TypeEvenementRegistre AS e JOIN (VALUES (''TSPP'', N''Transfert du principal établissement'', ''B0001'', ''A1;A2;AC''), (''DOMI'', N''Modification du domicile personnel'', NULL, ''A1;AC''), (''NOCOP'', N''Modification du nom commercial'', ''B0001'', ''A1;A2;AC''),
     (''CTEM'', N''Cessation temporaire d''''activité avec maintien d''''inscription au RCS'', ''B0001'', ''A1''), (''COLL'', N''Modification relative au conjoint collaborateur'', NULL, ''A1;AC''), (''NUSA'', N''Modification du nom d''''usage'', ''B0001'', ''A1;A2;AC'')) AS v (c, l, b, t) ON v.c = e.Code;
 INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique) SELECT v.c, ''O'', v.k, 1 FROM (VALUES (''TSPP'', 1), (''DOMIP'', 0), (''NOCOP'', 0), (''CTEM'', 1), (''COLL'', 0), (''NUSA'', 0)) AS v (c, k) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = v.c);
-IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''1'')
-    INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT, R_CODETARIFB_MONNAIE) VALUES (''1'', ''Modification RCS A'', 45.00, ''EUR'');
+IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''1'')
+    INSERT INTO fac.TarifBodacc (Code, Libelle, Montant, Monnaie) VALUES (''1'', ''Modification RCS A'', 45.00, ''EUR'');
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''B0001'') INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''B0001'', ''1'');
 -- Les articles de RIG_DEV : 26-RCMPP et 26-43 (32,20 HT), la taxe 831 sans prix ; 26-RCMAC, 26-62 et 26-63 (2,03 HT). Le 802 est celui de PROC_MMA.sql, joué après : posé ici s''il manque, aux mêmes valeurs.
 SET IDENTITY_INSERT fac.Article ON;

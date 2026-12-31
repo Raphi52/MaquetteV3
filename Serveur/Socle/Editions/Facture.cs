@@ -328,8 +328,8 @@ public static class Facture
         var encaissements = new List<(int Id, decimal Montant, string Titre, string Source, string IdExterne, string Payeur, string Mode)>();
         await using (var cmd = cn.Commande("""
             SELECT e.ENCMT_ID_ENCMT, ISNULL(e.ENCMT_MONTANT, 0), ISNULL(e.ENCMT_NUMERO_TITRE, ''), ISNULL(e.ENCMT_EXT_SOURCE, ''), ISNULL(e.ENCMT_EXT_ID, ''),
-                   ISNULL(e.ENCMT_DESIGNATION_PAYEUR, ''), ISNULL(mp.R_MODEPAIEME_LIBELLE_ECRAN, '')
-            FROM v2.ENCAISSEMENT AS e LEFT JOIN v2.MODE_PAIEMENT AS mp ON mp.R_MODEPAIEME_VALEUR = e.ENCMT_MODE_PAIEMENT
+                   ISNULL(e.ENCMT_DESIGNATION_PAYEUR, ''), ISNULL(mp.Libelle, '')
+            FROM v2.ENCAISSEMENT AS e LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
             WHERE e.ENCMT_ID_ENCMT IN (SELECT v.VENTI_ID_ENCMT FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = @a)
             ORDER BY e.ENCMT_ID_ENCMT
             """))

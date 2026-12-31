@@ -1,5 +1,5 @@
 -- « Passage en comptabilité » (lot 23 du plan-0b5d53ce, 10/12/2026) : trois remis de MAI 2011, dans l'exercice L23EX de PROC_CLOTJOURNAUX.sql et
--- hors des périodes des autres jeux (autour du jour). Joué après PROC_GCOM.sql (le mode L22CH, groupé par défaut : R_MODEPAIEME_GROUPE vaut 1,
+-- hors des périodes des autres jeux (autour du jour). Joué après PROC_GCOM.sql (le mode L22CH, groupé par défaut : EstGroupe vaut 1,
 -- PROC_GESTMODEPAIEMENT.sql) et PROC_GESTBANQ.sql (la banque BQ22M, compte 51222000, contrepartie du journal L23BQM, et BQ22S sans compte ;
 -- aucune banque n'est ajoutée : la liste de PROC_GESTBANQ.attendu ne bouge pas). BQ22G n'a AUCUN encaissement ici : PROC_GESTBANQ.gestes
 -- bloc 5 la supprime (« sans remis », frmLstBanq.frm:221-340).
@@ -18,13 +18,13 @@ INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEM
 ';
 -- « LC des fournisseurs » (PROC_COMPTA_LCFOURN, lot 23, 11/12/2026) : ses données sont posées ICI, parce que la banque BQ22M n'existe qu'après
 -- PROC_GESTBANQ.sql et que PROC_COMPTA_LCFOURN.sql passerait avant lui (ordre des noms). BQ22M fait les lettres-chèques fournisseurs
--- (BANQU_POUR_LC_FOUR, une colonne que ni la liste ni les gestes de PROC_GESTBANQ ne lisent) ; deux paiements par lettre-chèque au fournisseur
+-- (EstPourLettreChequeFournisseur, une colonne que ni la liste ni les gestes de PROC_GESTBANQ ne lisent) ; deux paiements par lettre-chèque au fournisseur
 -- F23A (PROC_COMPTAFOURN.sql), au crédit de son compte 51222000, dans l'exercice clôturé L23EC (hors des listes des autres jeux) :
 --   2300021 (pièce 2, 20/06/2009, 60,00, référence FA-23) et 2300023 (pièce 3, 10/07/2009, 25,50, sans référence) : à éditer ;
 --   2300025 (pièce 4, 15/07/2009, 12,00) : déjà éditée le 16/07/2009 -- hors de la liste ;
 --   2300027 (pièce 5, 01/08/2009, 33,00) : à éditer, aucun geste ne l'édite (la liste du banc garde une ligne après les gestes).
 EXEC sp_executesql N'
-UPDATE v2.BANQUE SET BANQU_POUR_LC_FOUR = 1 WHERE BANQU_ID_BANQU = 2268902;
+UPDATE fac.Banque SET EstPourLettreChequeFournisseur = 1 WHERE Id = 2268902;
 INSERT INTO v2.COMPTA_LIGNE_ECRITURE (CLECR_ID_LIGNE_ECRITURE, CLECR_NUMERO_COMPTE, CLECR_CODE_JOURNAL, CLECR_CODE_EXERCICE, CLECR_NUMERO_PIECE, CLECR_LIBELLE,
         CLECR_DEBIT, CLECR_CREDIT, CLECR_MODIFIABLE, CLECR_REFERENCE, CLECR_DATE_COMPTABLE, CLECR_DATE_CREATION, CLECR_ID_CFOUR_LC, CLECR_DATE_EDITION_LC) VALUES
     (2300021, ''51222000'', ''L23BQM'', ''L23EC'', 2, ''Facture F23A juin'', 0, 60, 0, ''FA-23'', ''20090620'', ''20090620'', 2300501, NULL),
