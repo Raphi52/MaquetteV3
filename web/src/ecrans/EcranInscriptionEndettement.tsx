@@ -116,7 +116,7 @@ export function EcranInscriptionEndettement({ descripteur: d }: { descripteur: D
       <Ligne nom="Débiteur">{lire(HORS_RCS) === 'oui' ? [lire(cleChamp(DEBITEUR, 'Prénoms du débiteur')), lire(NOM_DEBITEUR)].join(' ').trim() : identites[lire(GESTION) || lire(SIREN_DEBITEUR)]?.nom || propose(cleChamp(RECAPITULATIF, 'Débiteur')) || lire(GESTION)}
         {plus(lireLignes(lire(cleChamp(AUTRES_DEBITEURS, "Débiteurs d'ordre 2 et suivants"))).length)}</Ligne>
       {(!type || etapeDe(CREANCIER)) && <Ligne nom="Créancier">{[lire(cleChamp(CREANCIER, 'Prénoms du créancier')), lire(NOM_CREANCIER)].join(' ').trim()}{plus(lireLignes(lire(cleChamp(AUTRES_CREANCIERS, "Créanciers d'ordre 2 et suivants"))).length)}</Ligne>}
-      {etapeDe(BATEAU) && <Ligne nom="Bateau">{lire(NUMERO_BATEAU)}</Ligne>}
+      {type && etapeDe(BATEAU) && <Ligne nom="Bateau">{lire(NUMERO_BATEAU)}</Ligne>}
       {(!type || etapeDe(CREANCE)) && <Ligne nom="Montant">{lire(MONTANT) && montantLisible(lire(MONTANT), lire(MONNAIE))}</Ligne>}
       {decision === '' ? <>
         <Ligne nom="Inscrite le">{propose(cleChamp(RECAPITULATIF, "Date d'inscription")) || dateLisible(lire(DATE_INSCRIPTION))}</Ligne>

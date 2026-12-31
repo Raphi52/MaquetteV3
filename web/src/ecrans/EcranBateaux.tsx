@@ -182,13 +182,14 @@ function Bateau({ d, cle, ligne, lues, nature: naturePrevue, annoncer, ouvrir, r
   const fautePart = rouges.erreurs[cleChamp(COPROPRIETE, PARTS)]
   return (
     <div className="rig-insm__recue" ref={rouges.racine} onKeyDown={(e) => { if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); void enregistrer() } }}>
+      {/* Hors de ce qui défile : demandé du bas de la fiche, l’état se voit et s’ouvre sans remonter. */}
+      <TableauEditionsGeste editions={editions} />
       <div className="rig-insm__defile">
         <header>
           <Intitule className="rig-kicker">{neuf ? 'Nouveau bateau' : `${navire ? 'Navire' : 'Bateau fluvial'} ${deLaBase(BATEAU, navire ? "Numéro d'enregistrement" : "Numéro d'immatriculation")}`}</Intitule>
           {v(BATEAU, 'Nom') && <h2>{v(BATEAU, 'Nom')}</h2>}
         </header>
         {lecture && fiche?.motif && <p className="rig-eg-note" role="note">{fiche.motif}</p>}
-        <TableauEditionsGeste editions={editions} />
         <MosaiqueDe groupes={[
           { titre: navire ? NAVIRE : BATEAU, champs: 8, sujet: BATEAU, contenu: <fieldset disabled={occupe || lecture}>
             {neuf && (
