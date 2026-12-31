@@ -120,7 +120,7 @@ geste: Ajouter
 valeur: Code de l'article = L13NEW
 valeur: Libellé = Article neuf banc
 resultat: refuse
-message: « Type d'article » est obligatoire : Article principal (PR) ou Titre composé (TI).
+message: « Type d'article » est obligatoire : Article principal (PR), Titre composé (TI), Charge Bodacc (BO), Charge INPI (IN), Charge débours (DE).
 ---
 # Refus : un titre dont les composants ne sont pas des articles principaux (XX inconnu, L6TI01 est un titre : la combo des composants de
 # RIG v2 ne propose que des principaux, ULT_COMBO_ARTICLE_PERIOD.cs:71), en rouge sur « Composants ». Jumeau accepte : le titre L15TI (lot 15).
@@ -535,7 +535,7 @@ geste: Modifier
 ids: 2315120
 valeur: Composition du titre › Composants = L13PR04, 2 x L6PR01
 resultat: fait
-message: Article L15TI0 enregistré : Titre banc, 24,00 € HT ; composition : 1 x L13PR04, 2 x L6PR01. Attention : La composition du Titre contient des article en sommeil. Cet article ne sera pas facturable.
+message: Article L15TI0 enregistré : Titre banc, 20,00 € HT ; composition : 1 x L13PR04, 2 x L6PR01. Attention : La composition du Titre contient des article en sommeil. Cet article ne sera pas facturable.
 controle: SELECT STRING_AGG(CONCAT(f.CodeArticle, ':', c.Quantite, ':', c.Ordre), ' ') WITHIN GROUP (ORDER BY c.Ordre) FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris WHERE c.IdArticle = 2315120 => L13PR04:1:1 L6PR01:2:2
 controle: SELECT STRING_AGG(Nom, ' | ') FROM rcs.DemandeLiee WHERE CodeFonction = 'ARTICLE' AND Nom LIKE '%L15TI0%' => Modification de la composition de l'article L15TI0 (id 2315120)
 ---

@@ -369,10 +369,10 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         r.IsDBNull(11) ? null : Convert.ToDouble(r.GetValue(11), CultureInfo.InvariantCulture),
         Divers.ToDictionary(d => d.Colonne, d => r[d.Colonne] is string s ? s.Trim() : null), r["IdGroupeArticle"] is int groupe ? groupe : null);
 
-    /// <summary>La version <paramref name="id"/>, un principal ou un titre ; null sinon.</summary>
+    /// <summary>La version <paramref name="id"/>, un principal, un titre ou une charge geree ; null sinon.</summary>
     internal static async Task<ArticleLu?> ArticleAsync(SqlConnection cnx, SqlTransaction? tx, int id, CancellationToken ct)
     {
-        await using var r = await Lire(cnx, tx, $"SELECT {ColonnesArticle} FROM fac.Article WHERE Id = @id AND TypeArticle IN ('PR', 'TI')", ct, new SqlParameter("@id", id));
+        await using var r = await Lire(cnx, tx, $"SELECT {ColonnesArticle} FROM fac.Article WHERE Id = @id AND TypeArticle IN ('PR', 'TI', 'BO', 'IN', 'DE')", ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) ? Article(r) : null;
     }
 

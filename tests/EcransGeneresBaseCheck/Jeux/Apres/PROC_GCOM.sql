@@ -68,8 +68,8 @@ UPDATE c SET Siret = N'55210055400013', TvaIntracommunautaire = N'FR82552100554'
 UPDATE i SET SirenDeclare = '552100554' FROM rcs.Identite AS i INNER JOIN fac.Client AS c ON c.IdIdentite = i.Id INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id WHERE p.Id = 2470107;
 -- « Visualiser le document » (lot 24, VisualisationFacture.cs) : la facture 26-GC22-01 a deux éditions de facture, la dernière s'ouvre ; 26-GC22-02 n'en a pas.
 EXEC sp_executesql N'
-INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_PROCESSUS, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_PHASE_TRAITEMENT)
-SELECT v.Id, d.Id, v.Processus, v.Libelle, ''GCOM ALPHA Anne'', ''E'' FROM rcs.DemandeLiee AS d
+INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_PROCESSUS, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_PHASE_TRAITEMENT, DMNED_HAS_NUMLRAR)
+SELECT v.Id, d.Id, v.Processus, v.Libelle, ''GCOM ALPHA Anne'', ''E'', 0 FROM rcs.DemandeLiee AS d
 CROSS JOIN (VALUES (2260801, ''FACT'', ''Facture''), (2260802, ''FACT'', ''Facture''), (2260803, ''DCA'', ''Récépissé'')) AS v (Id, Processus, Libelle) WHERE d.NumeroDemande = ''D22GC0001'';';
 -- L'édition de la facture (LOT2_FACTURE), sa liste de RIG_DEV comme dans Apres/PROC_DBE_INJ.sql. Lot 24 du plan-30d57fd7.
 IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'LOT2_FACTURE') INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE) VALUES ('LOT2_FACTURE', 'Facture');
