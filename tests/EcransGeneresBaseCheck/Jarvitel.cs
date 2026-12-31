@@ -127,7 +127,7 @@ internal sealed record BancJarvitelEcrans(Action<bool, string> Verifier, string 
         Exiger(codeD == 200 && Texte(decrit, "forme") == "Referentiel" && Texte(decrit, "titre") == "Modes de paiement"
                && gestes.GetValueOrDefault("Ajouter") == "Ajouter" && gestes.GetValueOrDefault("Modifier") == "Modifier" && gestes.GetValueOrDefault("Supprimer") == "Supprimer"
                && Texte(colonneType, "type") == "Liste" && Liste(colonneType, "options").Contains("REG") && Texte(colonneType, "cle") == "Type"
-               && Liste(decrit, "criteres").SequenceEqual(["Code", "Libellé", "Type"])
+               && Liste(decrit, "criteres").SequenceEqual(["Code", "Libellé", "Type", "État"])
                && Elements(decrit, "parties").Any(p => Elements(p, "champs").Any(c => Texte(c, "cle") == "Libellé › Libellé")),
             $"ecran-decrire {Modes} : forme, gestes typés ({string.Join(", ", gestes.Select(g => $"{g.Key}={g.Value}"))}), colonne « Type » en liste, critères, clés des champs "
             + $"({codeD} « {Texte(decrit, "resume")}{Texte(decrit, "erreur")} »)");

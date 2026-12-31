@@ -158,7 +158,8 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Code = "PROC_RELCLI", Titre = "Relevé de compte", Sujet = "comptes clients",
             Forme = FormeEcran.File,
             Recherche = "Rechercher un client, un compte…",
-            Criteres = ["Statut du compte (actifs par défaut)", "Type de compte (standard et greffes par défaut)", "Solde minimum (seuil du greffe)"],
+            // Sans critère : comptes actifs, standard et greffes, au seuil du greffe. « Client » : ce seul compte, quel que soit son type (lot 24, LecteurRelevesClients).
+            Criteres = ["Statut du compte", "Type de compte", "Solde minimum", "Client"],
             // La période de l'étape Édition (OPE_EDITION.cs:96-97, :120, :126) part avec le geste : vide, le mois précédent, comme
             // RIG v2 la pose à l'ouverture (EcrivainRelevesClients, lot 12).
             // Les cases de « Options du relevé » (OPE_EDITION.cs, _opeOptions) : décochées, elles valent les défauts de RIG v2 (un envoi
@@ -172,10 +173,10 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Gestes = ["Éditer les relevés"],
             Rang = 6,
             Etats = EtatsEcran.Trois("À éditer", "Relevé édité", "Soldes validés"),
-            Groupes = ["Standard", "Greffes"],
+            Groupes = ["Standard", "Greffes", "Divers", "Web"],
             Sections =
             [
-                Marche("Filtres", "Statut, type de compte et solde minimum, celui du greffe par défaut. Rien n'est calculé avant Rechercher.", true,
+                Marche("Filtres", "Statut (Actif, Clôturé, Bloqué, Tous), type de compte (Standard, Greffes, Divers, Web, Tous) et solde minimum, celui du greffe par défaut. Un client, par son abrégé ou son compte, se trouve quel que soit son type. Rien n'est calculé avant Rechercher.", true,
                     "Statut", "Type de compte", "Solde minimum"),
                 Marche("Sélection", "Les comptes à valider se cochent. Une nouvelle recherche remet la sélection à zéro.", true,
                     "Case à cocher", "Client", "Compte"),

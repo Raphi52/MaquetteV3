@@ -448,7 +448,9 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             """, [("@jour", Jour), ("@j7", Jour.AddDays(7)), ("@j20", Jour.AddDays(20))]);
         // La colonne « Juges commissaires » de la sélection (RIG v2 2026.6.6 ; lot 24, 31/12/2026) : le JC en mission puis le JCT, le JC hors mission
         // exclu ; jumeau, la PC jointe sans juge.
-        var avecJuges = await SurLaBase(cn => LectureCloture.LireAsync(cn, new RechercheCloture(null, null), CancellationToken.None));
+        await using var cnJuges = new SqlConnection(Connexion);
+        await cnJuges.OpenAsync();
+        var avecJuges = await LectureCloture.LireAsync(cnJuges, new RechercheCloture(null, null), CancellationToken.None);
         string JugesDe(string pc) => string.Join(" | ", avecJuges.Lignes.Single(a => a.NumPc == pc).Juges ?? ["non lus"]);
         Exiger(JugesDe("P3500305") == "M. MARTIN Paul | Mlle DURAND Claire" && JugesDe("P3500306") == "",
             $"Clôture, juges-commissaires : le titulaire puis le suppléant, en mission seulement ({JugesDe("P3500305")}) ; aucun pour la PC jointe ({JugesDe("P3500306")})");
