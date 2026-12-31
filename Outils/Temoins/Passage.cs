@@ -81,7 +81,10 @@ public static class Passage
         var bilanImport = import.IdImport is null ? "aucun domaine nouveau" : string.Join(", ", import.Domaines.Select(d => $"{d.Domaine} ({import.Tables.Count(t => t.Domaine == d.Domaine)} tables)"));
         noter($"migrations nouvelles : {(jouees.Count == 0 ? "aucune" : string.Join(", ", jouees.Distinct()))} ; import : {bilanImport}");
         if (autrePlan)
-            await BasesDuPassage.ExecuterAsync(bases.ConnexionV3, "ALTER DATABASE SCOPED CONFIGURATION SET MAXDOP = 1; ALTER DATABASE SCOPED CONFIGURATION SET LEGACY_CARDINALITY_ESTIMATION = ON;", ct);
+        {
+            await BasesDuPassage.ExecuterAsync(bases.ConnexionV3, "ALTER DATABASE SCOPED CONFIGURATION SET MAXDOP = 1;", ct);
+            await AncienneEstimationAsync(bases, true, ct);
+        }
         var dureeBases = chrono.Elapsed;
 
         await using var app = Serveur(bases.ConnexionCommune);
@@ -104,6 +107,15 @@ public static class Passage
             {
                 file.RemoveFirst();
                 var (reponse, brute) = await AppelerAsync(client, premier.Value, norme, ct);
+                // Une requete lourde peut depasser le delai de lecture du serveur (LectureV2, 120 s) sous l'ancienne estimation seulement : ce n'est pas une
+                // valeur instable. Elle est redemandee avec l'estimation normale, toujours sur un seul fil ; un second echec reste une difference.
+                if (autrePlan && reponse is { Statut: >= 500, Ms: >= DelaiDeLecture })
+                {
+                    noter($"{premier.Value.Route} : délai SQL dépassé sous l'ancienne estimation ({reponse.Ms / 1000} s), redemandée avec l'estimation normale");
+                    await AncienneEstimationAsync(bases, false, ct);
+                    (reponse, brute) = await AppelerAsync(client, premier.Value, norme, ct);
+                    await AncienneEstimationAsync(bases, true, ct);
+                }
                 reponses.Add(reponse);
                 // A l'enregistrement, la premiere liste non vide d'un ecran genere apprend les fiches et les textes a demander : juste apres elle.
                 if (appels is null && premier.Value.Modele == Decouverte.RouteLignes && reponse is { Statut: 200, Vide: false } && apprises.Add(premier.Value.Route))
@@ -115,6 +127,12 @@ public static class Passage
         }
         finally { await app.StopAsync(CancellationToken.None); }
     }
+
+    /// <summary>Le delai d'une lecture du serveur (LectureV2 : CommandTimeout = 120), en millisecondes.</summary>
+    private const int DelaiDeLecture = 120_000;
+
+    private static Task AncienneEstimationAsync(BasesDuPassage bases, bool active, CancellationToken ct) =>
+        BasesDuPassage.ExecuterAsync(bases.ConnexionV3, $"ALTER DATABASE SCOPED CONFIGURATION SET LEGACY_CARDINALITY_ESTIMATION = {(active ? "ON" : "OFF")};", ct);
 
     /// <summary>Les routes du serveur d'ici, sans base : rien n'est appele.</summary>
     public static async Task<IReadOnlyList<RouteDuServeur>> RoutesSansBaseAsync(Cles cles)
