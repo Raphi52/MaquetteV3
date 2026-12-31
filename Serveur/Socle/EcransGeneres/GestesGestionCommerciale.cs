@@ -1076,7 +1076,8 @@ internal static class GestesGestionCommerciale
     }
 
     // ---- Refacturer (MnuRefact_Click FGG:4796-4865 -> m_CreerRefact :4867-4941 -> l'éditeur de facture en mode Refacturation :
-    //      Facture.Refacturer, Facture.cs:548-584). ----
+    //      Facture.Refacturer, Facture.cs:548-584). L'éditeur y laisse changer le client et les articles : dans RIG_DEV, 8 des 11 refacturations tirées
+    //      au sort (lot 24 du plan-30d57fd7) partent au nom d'un autre client ou sur d'autres articles que l'origine. Une saisie vaut pour UNE facture. ----
     internal static async Task<IssueGeste> RefacturerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var (visees, erreurs) = Trier(geste, Noeud.Facture);
@@ -1110,17 +1111,42 @@ internal static class GestesGestionCommerciale
             aEcrire.Add((id, f, lignes));
         }
         if (aEcrire.Count == 0) return Refus(erreurs, "Aucune facture n'est sélectionnée dans la liste.");
+        var (autresArticles, autreClient) = (Saisi(geste, ParamArticles), Saisi(geste, ParamClientFacture));
+        FacturationV2.Preparation? saisie = null;
+        if (autresArticles || autreClient)
+        {
+            if (aEcrire.Count > 1)
+                return IssueGeste.Refuser("Un autre client ou d'autres articles se saisissent pour une seule facture à refacturer : cochez-en une.",
+                    [new ChampEnErreur(autreClient ? ParamClientFacture : ParamArticles, "Cochez une seule facture, ou videz ce champ pour les refacturer telles quelles.")]);
+            // Sans articles saisis, ceux de l'origine : seul le client saisi compte alors.
+            var pour = PourFacturation(geste, aEcrire[0].F.Abrege);
+            if (!autresArticles)
+                pour = geste.Pour(pour.Demande with { Valeurs = new Dictionary<string, string>(pour.Demande.Valeurs)
+                    { [GesteEcran.Cle(FacturationV2.Etape, ParamArticles)] = string.Join("\n", aEcrire[0].Lignes.Select(l => $"{l.Code} x {l.Quantite}")) } });
+            var (p, refusSaisie) = await FacturationV2.PreparerAsync(pour, null, "FACT", [], geste.Maintenant, false, ct);
+            if (p is null) return VersLaListe(refusSaisie!, erreurs);
+            if (p.Client.Id is null)
+                return IssueGeste.Refuser("Le client à facturer doit exister dans la base du greffe.", [new ChampEnErreur(ParamClientFacture, "Saisissez l'abrégé d'un client existant."), .. erreurs]);
+            if (autresArticles && p.Ignores.Count > 0)
+            {
+                var motif = $"Absents ou en sommeil dans les tarifs du greffe : {string.Join(", ", p.Ignores)}.";
+                return IssueGeste.Refuser(motif, [new ChampEnErreur(ParamArticles, motif)]);
+            }
+            await ReactiverAsync(geste, p.Client, ct);
+            saisie = p;
+        }
         var traces = new List<TraceGeste>();
         var faits = new List<string>();
         foreach (var (_, f, lignes) in aEcrire)
         {
             var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "FACT", Rattachement.PrefixeRefact + f.Numero, f.Affaire, ct);
             if (demande is null) return IssueGeste.Refuser(refus ?? "La demande de la refacturation n'a pas pu être écrite.");
-            await EcrireArticlesAsync(geste, lignes, f.Affaire!.Value, demande.Numero, ct);
+            if (autresArticles) await EcrireLignesTarifeesAsync(geste, saisie!.Lignes, f.Affaire!.Value, demande.Numero, saisie.Client.Id!.Value, ct);
+            else await EcrireArticlesAsync(geste, saisie is null ? lignes : [.. lignes.Select(l => l with { Client = saisie.Client.Id })], f.Affaire!.Value, demande.Numero, ct);
             var (facture, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true, marquerFacturee: false);
             if (facture is null) return IssueGeste.Refuser(refusFacture ?? "La refacturation n'a pas pu être écrite.");
             // Refacturer recopie la référence « Refact de la facture N° » et l'adresse de facturation de l'origine (Facture.cs:553-565).
-            await RecopierEnTeteAsync(geste, f.Numero, facture.Numero, Rattachement.PrefixeRefact + f.Numero, ct);
+            await RecopierEnTeteAsync(geste, f.Numero, facture.Numero, Rattachement.PrefixeRefact + f.Numero, ct, memeClient: facture.Client == f.Client);
             await DemanderEditionFactureAsync(geste, demande.Id, demande.Numero, facture.Client, !Coche(geste, ParamSansImpression), ct);
             traces.Add(EcritureFactures.Trace(facture));
             faits.Add($"Facture n° {f.Numero} refacturée : facture n° {facture.Numero} de {CriteresConsultation.Euros(facture.Ttc)} (demande {demande.Numero})");
@@ -1129,14 +1155,15 @@ internal static class GestesGestionCommerciale
     }
 
     /// <summary>L'en-tête que Refacturer recopie de la facture d'origine (Facture.cs:553-565) : la référence, la désignation et l'adresse de
-    /// facturation, le tiers payeur -- les colonnes que la base porte. <paramref name="reference"/> null : celle de l'origine, comme l'avoir (AvoirV2.cs).</summary>
-    internal static async Task RecopierEnTeteAsync(GesteEnCours geste, string origine, string neuve, string? reference, CancellationToken ct)
+    /// facturation, le tiers payeur -- les colonnes que la base porte. <paramref name="reference"/> null : celle de l'origine, comme l'avoir (AvoirV2.cs).
+    /// Un autre client garde les siennes, que sa facture vient de recevoir.</summary>
+    internal static async Task RecopierEnTeteAsync(GesteEnCours geste, string origine, string neuve, string? reference, CancellationToken ct, bool memeClient = true)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.FACTURE", ct);
         // La garde d'écriture du socle lit la table visée après UPDATE (EcrivainEcran.cs, ExigerEcritureV2) : pas d'alias, une sous-requête par colonne.
         var recopiees = new[] { "FACTU_DESIGNATION_FACTURATION", "FACTU_LIGNE_ADRESSE_FACTURATION", "FACTU_SUITE_ADRESSE_FACTURATION", "FACTU_CODE_POSTAL_FACTURATION",
                                 "FACTU_LOCALITE_POSTALE_FACTURATION", "FACTU_PAYS_FACTURATION", "FACTU_ID_PYEUR", "FACTU_ALATTENTION", "FACTU_ID_ADRBS" }
-            .Where(colonnes.Contains).Select(c => $"{c} = (SELECT o.{c} FROM v2.FACTURE AS o WHERE o.FACTU_NUMERO_FACTURE = @origine)").ToList();
+            .Where(c => memeClient && colonnes.Contains(c)).Select(c => $"{c} = (SELECT o.{c} FROM v2.FACTURE AS o WHERE o.FACTU_NUMERO_FACTURE = @origine)").ToList();
         if (colonnes.Contains("FACTU_REFERENCES_CLIENT"))
             recopiees.Add("FACTU_REFERENCES_CLIENT = " + (reference is null ? "(SELECT o.FACTU_REFERENCES_CLIENT FROM v2.FACTURE AS o WHERE o.FACTU_NUMERO_FACTURE = @origine)" : "@ref"));
         if (recopiees.Count == 0) return;

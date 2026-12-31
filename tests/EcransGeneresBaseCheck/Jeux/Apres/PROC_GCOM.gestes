@@ -408,3 +408,35 @@ geste: Agir Visualiser le document
 ids: FACT26-GC22-02
 resultat: refuse
 erreur: ligne FACT26-GC22-02 = Aucune édition n'a été trouvée pour cette facture (n° 26-GC22-02).
+---
+# 94. L'éditeur de facture en mode Refacturation laisse changer le client et les articles (Facture.Refacturer, Facture.cs:548-584 ; 8 des 11 refacturations
+# tirées au sort dans RIG_DEV) : la V3 les prend pour une facture à la fois. Jumeaux acceptés : blocs 96 et 97.
+geste: Agir Refacturer
+ids: FACT26-GC24-03,FACT26-GC24-04
+valeur: Client à facturer = L6ALPHA
+resultat: refuse
+erreur: Client à facturer = Cochez une seule facture, ou videz ce champ pour les refacturer telles quelles.
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom LIKE 'Refact de la facture N° 26-GC24-0%' => 0
+---
+# 95. Un article inconnu du tarif : rien n'est refacturé. Jumeau accepté : bloc 97.
+geste: Agir Refacturer
+ids: FACT26-GC24-04
+valeur: Articles = 26-ZZZ x 1
+resultat: refuse
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom LIKE 'Refact de la facture N° 26-GC24-0%' => 0
+---
+# 96. À un autre client : les articles de l'origine, au nom et à l'adresse du nouveau client ; la référence reste celle de la refacturation.
+geste: Agir Refacturer
+ids: FACT26-GC24-03
+valeur: Client à facturer = L6ALPHA
+resultat: fait
+contient: Facture n° 26-GC24-03 refacturée : facture n°
+controle: SELECT CONCAT(f.FACTU_ID_CLIEN, '|', f.FACTU_REFERENCES_CLIENT, '|', CASE WHEN f.FACTU_DESIGNATION_FACTURATION = 'ADRESSE DE L''ORIGINE' THEN 'son adresse' ELSE 'autre adresse' END, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_ID_CLIEN), ' / ') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC24-03' => 1600421|Refact de la facture N° 26-GC24-03|autre adresse|26-2 2 2.47 1600421
+---
+# 97. D'autres articles, au même client : son adresse de facturation est celle de l'origine.
+geste: Agir Refacturer
+ids: FACT26-GC24-04
+valeur: Articles = 26-50 x 3
+resultat: fait
+contient: Facture n° 26-GC24-04 refacturée : facture n°
+controle: SELECT CONCAT(f.FACTU_ID_CLIEN, '|', f.FACTU_REFERENCES_CLIENT, '|', CASE WHEN f.FACTU_DESIGNATION_FACTURATION = 'ADRESSE DE L''ORIGINE' THEN 'son adresse' ELSE 'autre adresse' END, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_ID_CLIEN), ' / ') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC24-04' => 2260201|Refact de la facture N° 26-GC24-04|son adresse|26-50 3 18.18 2260201

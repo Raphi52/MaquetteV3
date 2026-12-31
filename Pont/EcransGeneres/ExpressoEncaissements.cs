@@ -153,7 +153,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                     "Affaire de l'encaissement"),
                 Marche("Avoir et refacturation", "L'avoir total d'une facture (droit d'avoir, client actif, articles ni introuvables ni en sommeil) : " +
                     "une demande « Avoir de la facture N° … » et la facture de ses articles en négatif, moins ce qu'un avoir précédent a déjà annulé ; plus " +
-                    "rien à annuler, il est refusé. La refacturation d'une facture comptabilisée qui a son avoir, une fois : ses articles recopiés.", false),
+                    "rien à annuler, il est refusé. La refacturation d'une facture comptabilisée qui a son avoir, une fois : ses articles recopiés ; pour une seule facture, « Client à facturer » et « Articles » de l'éditeur de facture ci-dessous les remplacent.", false),
                 Marche("Éditeur de facture", "Les menus qui ouvrent l'éditeur de facture de RIG v2, sur une seule ligne. « Nouvelle facture » (une " +
                     "facture) : une demande neuve dans l'affaire, au client de la facture (ou au client saisi), facturée de ses seuls articles. " +
                     "« Modifier la tarification » (une tarification non facturée) : ses articles remplacés par ceux saisis, puis tarifée ou facturée. " +
