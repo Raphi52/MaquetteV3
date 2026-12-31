@@ -176,6 +176,7 @@ internal static partial class BancJudiciaire
             $"une édition recochée renvoie le même dépôt, une édition sans coffre est écartée une fois et dite ({relance.Crees} créés, {relance.Relances} relancés, {relance.ADire.Count} à dire)");
 
         await CircuitCfecAsync(b, edi, greffes, fichiers, vrais, Cocher, Depots, liens, Exiger);
+        await TransmettreCfecAsync(b, Exiger);
     }
 
     /// <summary>Les tables que le coffre-fort lit, pour ces depots ; jeuCfec.Lien garde leurs editions.</summary>

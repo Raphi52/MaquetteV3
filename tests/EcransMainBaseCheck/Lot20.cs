@@ -255,6 +255,9 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
                 CFEC_DATE_TRAITEMENT_RIG datetime NULL, CFEC_DATE_RECEPTION_AR datetime NULL, CFEC_DATE_DEPOT datetime NULL,
                 CFEC_DATE_ACCUSE_RECEPTION datetime NULL, CFEC_DATE_LECTURE datetime NULL);
             INSERT INTO v2.DEMAT_ETAT VALUES ('3', 'Déposé'), ('8', 'Erreur de dépôt');
+            IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY);
+            IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_LIBELLE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_LIBELLE varchar(255) NULL;
+            IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_NOM_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_NOM_COFFRE varchar(255) NULL;
             INSERT INTO v2.DEMAT_CFEC (CFEC_ID_CFEC, CFEC_NUM_ENTITE, CFEC_TYPE_ENTITE, CFEC_NATURE_DOC, CFEC_TYPE_DE_DESTINATAIRE, CFEC_ID_DESTINATAIRE,
                 CFEC_ETAT, CFEC_ERREUR, CFEC_NOM_DOCUMENT_DS_COFFRE, CFEC_IDENTIFIANT_DEPOT, CFEC_DATE_TRAITEMENT_RIG, CFEC_DATE_RECEPTION_AR,
                 CFEC_DATE_DEPOT, CFEC_DATE_ACCUSE_RECEPTION, CFEC_DATE_LECTURE) VALUES
@@ -264,8 +267,8 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
                 (3000304, '2004J00010', 'INSTANCE', 'CD', 'MANDATAIRE', NULL, '5', NULL, NULL, NULL, '20040401', NULL, NULL, NULL, NULL);
             """, []);
         var lus = await SurLaBase(cn => LectureCoffreFort.LireAsync(cn, CancellationToken.None));
-        Exiger(lus.Lignes.Select(d => d.Id).SequenceEqual([3000302, 3000301, 3000303]) && lus.Total == 3,
-            $"Coffre-fort : l'historique DEMAT_CFEC par date de traitement RIG ; un etat absent de DEMAT_ETAT n'est pas montre " +
+        Exiger(lus.Lignes.Select(d => d.Id).SequenceEqual([3000303, 3000301, 3000302]) && lus.Total == 3,
+            $"Coffre-fort : l'historique DEMAT_CFEC par date de traitement RIG, le plus recent d'abord ; un etat absent de DEMAT_ETAT n'est pas montre " +
             $"({string.Join(",", lus.Lignes.Select(d => d.Id))})");
         Exiger(lus.Lignes[1] is { Entite: "2004J00007", Nature: "ACAD", AbregeDestinataire: "LIQ20", NomDestinataire: "LIQUIDE", LibelleEtat: "Déposé",
                                   NomDocument: "decision.pdf", IdentifiantDepot: "DEP-1" } && lus.Lignes[1].AccuseReception == new DateTime(2004, 6, 3),
@@ -276,10 +279,13 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
             "route Coffre-fort par le serveur : les depots de la base");
         var pont = await EcranCoffreFort.DepotsAsync(Client, Greffe);
         Exiger(pont is { Mode: "serveur", Total: 3 }
-               && pont.Depots[0] is { Code: "3000302", Statut: "alerte", Etat: "8 - Destinataire inconnu", Erreur: "Destinataire inconnu", ATransmettre: false }
+               && pont.Depots[2] is { Code: "3000302", Statut: "alerte", Etat: "8 - Destinataire inconnu", Erreur: "Destinataire inconnu", ATransmettre: false }
                && pont.Depots[1] is { Statut: "ok", Etat: "3 - Déposé", Destinataire: "LIQUIDE", AvisDepotCoffre: "2004-06-02", EnvoiInfogreffe: null, Coffre: "" }
-               && pont.Depots[2] is { Statut: "attente", Destinataire: "TRIBUNAL" },
+               && pont.Depots[0] is { Statut: "attente", Destinataire: "TRIBUNAL" },
             "pont Coffre-fort branche : l'etat et la couleur de RIG v2 (8 rouge, 3 vert, sans depot orange), rien d'invente (envoi Infogreffe, coffre)");
+        Exiger(pont.Depots[1].Historique.SequenceEqual(["03/06/2004 — accusé de réception du destinataire", "02/06/2004 — déposé dans le coffre",
+                   "02/06/2004 — accusé de réception d'Infogreffe", "01/06/2004 — traité par le greffe"]),
+            $"pont Coffre-fort : l'historique du depot, le plus recent d'abord ({string.Join(" | ", pont.Depots[1].Historique)})");
         Exiger((await EcranCoffreFort.DepotsAsync(null, null)) is { Mode: "demo", Depots.Length: 0 },
             "pont Coffre-fort sans serveur : mode « demo », aucun depot (l'ecran garde ses exemples)");
         Exiger((await EcranCoffreFort.DepotsAsync(Client, GreffeAbsent)) is { Mode: "erreur", Depots.Length: 0, Message: not null },

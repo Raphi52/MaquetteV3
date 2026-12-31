@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { ATransmettreNonLu, EcranCoffreFort, type VueCoffreFort } from './EcranCoffreFort'
+import { EcranCoffreFort, type VueATransmettre, type VueCoffreFort } from './EcranCoffreFort'
 import { installerFauxPont, retirerFauxPont } from '../test/faux-pont'
 import { HabitDesListes } from '../composants/ListeModerne'
 
@@ -103,8 +103,8 @@ describe('EcranCoffreFort', () => {
   })
 })
 
-// Branche sur la base (plan « RIG v3 100 % fonctionnel », lot 20) : l'historique des depots de RIG v2 ; « A transmettre » vide
-// et dit pourquoi ; aucun exemple ; en panne, le motif et aucun depot.
+// Branche sur la base (plan « RIG v3 100 % fonctionnel », lot 20) : l'historique des depots de RIG v2 ; « A transmettre »
+// lu lui aussi (lot 20 du plan-30d57fd7) ; aucun exemple ; en panne, le motif et aucun depot.
 describe('EcranCoffreFort branche sur la base', () => {
   const lu = {
     code: '2160001', abrege: '2004J00007', destinataire: 'MANDATAIRE BANC', coffre: '', typeDecision: 'ACAD', etat: '3 - Déposé', statut: 'ok',
@@ -112,8 +112,53 @@ describe('EcranCoffreFort branche sur la base', () => {
     avisDepotCoffre: '2004-06-02', codeDepot: 'DEP-1', erreur: '', historique: [], nomDocument: 'decision.pdf', aTransmettre: false,
   }
 
-  it('s ouvre sur l historique de la base ; « A transmettre » le dit vide ; le nom du document se deplie', async () => {
-    installerFauxPont({ 'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [lu], total: 1 }) })
+  const due = {
+    ...lu, code: 'EVENEMENT_PROCEDURE|7|MJ|12', abrege: '2026J00012', destinataire: 'MANDATAIRE BANC', coffre: '3801_MJ', typeDecision: 'ORDO', etat: 'À transmettre',
+    statut: 'attente', arInfogreffe: null, arDestinataire: null, traitementRig: null, avisDepotCoffre: null, codeDepot: '', nomDocument: 'Ordonnance - Dépôt', aTransmettre: true,
+    affaire: 'AFFAIRE BANC', jour: '2026-03-10',
+  }
+  const dues: VueATransmettre = {
+    mode: 'serveur', message: null, total: 3, du: '2026-03-01', au: '2026-03-31',
+    depots: [due, { ...due, code: 'EVENEMENT_PROCEDURE|8|MJ|12', destinataire: 'MANDATAIRE BLOQUE', etat: 'Ne peut pas partir', statut: 'alerte', erreur: 'Document non numérisé' }],
+  }
+
+  it('« A transmettre » : la periode, une ligne en erreur sans case, « Transmettre » en un appel puis la liste relue', async () => {
+    const pont = installerFauxPont({
+      'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [lu], total: 1 }),
+      'EcranCoffreFort.ATransmettre': () => dues,
+      'EcranCoffreFort.Transmettre': () => ({ fait: true, message: '1 document transmis.', sansEcrivain: false, ids: ['9'] }),
+    })
+    const { container } = render(<EcranCoffreFort />)
+    fireEvent.click(await screen.findByRole('button', { name: /^A transmettre 2/ }))
+    expect(pont.appels).toHaveBeenCalledWith('EcranCoffreFort.ATransmettre', null, null)
+    expect(screen.getByRole('note').textContent).toBe('Documents du 01/03/2026 au 31/03/2026 : 2 affiches sur 3, resserrez la periode.')
+    expect(codes(container)).toEqual(['2026J00012', '2026J00012'])
+    expect(screen.getAllByRole('checkbox', { name: /^Cocher le dépôt/ })).toHaveLength(1)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
+    fireEvent.click(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).querySelector('button.rig-lm-selection__action--fort')!)
+    await screen.findByText('1 document transmis.')
+    expect(pont.appels).toHaveBeenCalledWith('EcranCoffreFort.Transmettre', ['EVENEMENT_PROCEDURE|7|MJ|12'])
+    await vi.waitFor(() => expect(pont.appels.mock.calls.filter(([m]) => m === 'EcranCoffreFort.ATransmettre')).toHaveLength(2))
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-02-01' } })
+    await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranCoffreFort.ATransmettre', '2026-02-01', null))
+  })
+
+  it('« A transmettre » sans transmission passee : la date est a dire ; la periode borne aussi l historique', async () => {
+    installerFauxPont({
+      'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [lu], total: 1 }),
+      'EcranCoffreFort.ATransmettre': () => ({ ...dues, depots: [], total: 0, du: null }),
+    })
+    render(<EcranCoffreFort />)
+    fireEvent.click(await screen.findByRole('button', { name: /^A transmettre/ }))
+    expect((await screen.findByRole('note')).textContent).toMatch(/^Aucune transmission encore/)
+    expect(screen.getByRole('button', { name: /^Deja transmis/ }).textContent).toBe('Deja transmis 1')
+    fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2004-06-02' } })
+    expect(screen.getByRole('button', { name: /^Deja transmis/ }).textContent).toBe('Deja transmis 0')
+  })
+
+  it('s ouvre sur l historique de la base ; « A transmettre » en panne le dit ; le nom du document se deplie', async () => {
+    installerFauxPont({ 'EcranCoffreFort.ATransmettre': () => ({ mode: 'erreur', message: 'La liste ne répond pas.', depots: [], total: 0, du: null, au: null }),
+      'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [lu], total: 1 }) })
     const r = render(<EcranCoffreFort />)
     await screen.findByText('MANDATAIRE BANC')
     expect(screen.getByRole('button', { name: /^Deja transmis/ }).getAttribute('aria-pressed')).toBe('true')
@@ -122,7 +167,7 @@ describe('EcranCoffreFort branche sur la base', () => {
     fireEvent.click(r.container.querySelector('tbody .rig-lm-chevron')!)
     expect(r.container.querySelector('.rig-lm-detail')!.textContent).toContain('decision.pdf')
     fireEvent.click(screen.getByRole('button', { name: /^A transmettre/ }))
-    expect(screen.getByText(ATransmettreNonLu)).toBeTruthy()
+    expect(await screen.findByText(/La liste ne répond pas/)).toBeTruthy()
   })
 
   it('en panne : le motif, aucun depot d exemple', async () => {
@@ -138,6 +183,7 @@ describe('EcranCoffreFort branche sur la base', () => {
     const second = { ...lu, code: '2160002', destinataire: 'MANDATAIRE DEUX' }
     const pont = installerFauxPont({
       'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [lu, second], total: 2 }),
+      'EcranCoffreFort.ATransmettre': () => ({ ...dues, depots: [], total: 0 }),
       'EcranCoffreFort.RelancerTransmission': () => ({ fait: true, message: '2 dépôts remis en file.', sansEcrivain: false, ids: ['2160001', '2160002'] }),
     })
     try {
