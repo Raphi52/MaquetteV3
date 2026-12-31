@@ -314,7 +314,9 @@ public static class MenuAccueil
                 // la huitieme du tribunal replierait toute sa barre du bas en un seul bouton (operations.ts, OPERATIONS_AU_PLUS).
                 new("État d'endettement",     "l'état d'un débiteur, néant compris", "PROC_ETATEND"),
                 new("Registre des réquisitions", "les états délivrés sur une période", "PROC_RRME"),
-                new("Statistiques des nantissements", "inscriptions, radiations, états, par type", "PROC_STATNANTI")
+                new("Statistiques des nantissements", "inscriptions, radiations, états, par type", "PROC_STATNANTI"),
+                // BATEAU, lot 7 du plan-502d009e (Pont/EcransGeneres/Bateaux.cs) : les fiches que greve une inscription sur bateau.
+                new("Bateaux et navires",    "leur fiche, leurs copropriétaires, leur état", "PROC_BATEAU")
             ])
         ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
@@ -598,7 +600,6 @@ public static class MenuAccueil
         "PROC_CORDJRCS", // Ordonnance d'enrolement
         "PROC_RECHAFF", // Mes affaires
         "PROC_REGJUD", // Registres judiciaires
-        "PROC_RECHERCHE_BATEAU", // Navires
         "PROC_RECHERCHE_GED", // Documents
         "PROC_PDF", // Voir un PDF
         "PROC_IMAGE", // Voir une image

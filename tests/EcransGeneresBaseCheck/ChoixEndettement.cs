@@ -13,8 +13,8 @@ static class ChoixEndettement
         CodeAChoisir[] Liste(string nom) => choix!.Listes.GetValueOrDefault(nom) ?? [];
         string Codes(string nom) => string.Join(",", Liste(nom).Select(c => c.Code).Order(StringComparer.Ordinal));
         var types = Liste("typesInscription");
-        exiger(types.Any(c => c is { Code: "L", Libelle: "Location" }) && types.All(c => c.Libelle != c.Code) && !types.Any(c => c.Code is "H" or "SF" or "SM" or "JF")
-            && Liste("typesEtat").Any(c => c.Code == "H") && Liste("ports").Length == 50, $"les types d'inscription se choisissent en clair, sans les types sur bateau ({Codes("typesInscription")}) ; un etat les porte ({Codes("typesEtat")})");
+        exiger(types.Any(c => c is { Code: "L", Libelle: "Location" }) && types.All(c => c.Libelle != c.Code) && new[] { "H", "Q", "SF", "SM", "JF" }.All(b => types.Any(c => c.Code == b))
+            && Liste("typesEtat").Any(c => c.Code == "H"), $"les types d'inscription se choisissent en clair, les cinq types sur bateau compris ({Codes("typesInscription")}) ; un etat les porte ({Codes("typesEtat")})");
         exiger(Codes("actes L") == "NOT,SSP" && Liste("actes").Length >= 2, $"les actes d'une location sont ceux que son type admet, sans CPT ({Codes("actes L")} ; tous : {Codes("actes")})");
         exiger(Liste("typesMention").Any(c => c.Code == "REN1") && choix!.Listes.ContainsKey("motifsRadiation"), $"les types de mention et les motifs de radiation sont servis ({Codes("typesMention")} ; {Codes("motifsRadiation")})");
         var (l, t) = (choix!.Regles.GetValueOrDefault("L"), choix.Regles.GetValueOrDefault("T"));

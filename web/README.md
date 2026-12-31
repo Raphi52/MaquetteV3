@@ -660,7 +660,7 @@ sur un document l'ouvre en page entière (← → et la molette passent au voisi
 
 Voir et essayer, depuis `web/` : `node outils/planche-enveloppes.mjs` joue chaque geste à la souris dans un Chrome invisible et garde
 une image par scène (`--seul glisser,envoi`, `--taille 1100x640`, `--fluide`). Un texte de l'interface (l'étiquette comprise) sous 13 px **à l'écran**, perspective comprise, hors de sa boîte ou sous un
-bandeau fait échouer la scène : après une retouche d'`Enveloppes.css`, la jouer aussi avec `--taille 820x560`. Chaque scène écrit aussi la plus petite taille affichée des textes portés par un
+bandeau, un bouton qui sort de son cadre ou en chevauche un autre, fait échouer la scène (les scènes `plat*` jouent l'affichage sans 3D) : après une retouche d'`Enveloppes.css`, la jouer aussi avec `--taille 820x560`. Chaque scène écrit aussi la plus petite taille affichée des textes portés par un
 objet (`nom`, `cap`) et de l'étiquette.
 
 ## Le nouvel accueil (conv-2630, 16/12/2026)

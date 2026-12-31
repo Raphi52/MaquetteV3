@@ -5,12 +5,12 @@ import { cleChamp, controlerSaisies, type EditionGesteVue, type FicheVue, type S
 import type { ChoixEcranVue } from '../../plan/types'
 
 export const DEBITEUR = 'Débiteur', AUTRES_DEBITEURS = 'Autres débiteurs', INSCRIPTION = 'Inscription', CREANCIER = 'Créancier', AUTRES_CREANCIERS = 'Autres créanciers', CREANCE = 'Créance',
-  BIEN = 'Bien concerné', FACTURATION = 'Facturation', EDITIONS = 'Éditions', MENTION = 'Mention et commentaire', DECISION = 'Réclamation ou refus', RECAPITULATIF = 'Récapitulatif'
+  BIEN = 'Bien concerné', BATEAU = 'Bateau', FACTURATION = 'Facturation', EDITIONS = 'Éditions', MENTION = 'Mention et commentaire', DECISION = 'Réclamation ou refus', RECAPITULATIF = 'Récapitulatif'
 export const TYPE = cleChamp(INSCRIPTION, "Type d'inscription"), GESTION = cleChamp(DEBITEUR, 'Numéro de gestion'), SIREN_DEBITEUR = cleChamp(DEBITEUR, 'SIREN'), HORS_RCS = cleChamp(DEBITEUR, 'Débiteur hors RCS'),
   NOM_DEBITEUR = cleChamp(DEBITEUR, 'Dénomination du débiteur'), CIVILITE_DEBITEUR = cleChamp(DEBITEUR, 'Civilité du débiteur'), NOM_CREANCIER = cleChamp(CREANCIER, 'Nom du créancier'),
   CIVILITE_CREANCIER = cleChamp(CREANCIER, 'Civilité du créancier'), REPERTOIRE = cleChamp(CREANCIER, 'Créancier répertorié'), MONTANT = cleChamp(CREANCE, 'Montant total'), MONNAIE = cleChamp(CREANCE, 'Monnaie'),
   ARTICLES = cleChamp(FACTURATION, 'Articles'), CLIENT = cleChamp(FACTURATION, 'Client à facturer'), CLIENT_EXPEDITION = cleChamp(FACTURATION, "Client d'expédition"), MENTION_VISIBLE = cleChamp(MENTION, 'Mention / Commentaire'), LA_DECISION = cleChamp(DECISION, 'Décision'),
-  DATE_INSCRIPTION = cleChamp(INSCRIPTION, "Date d'inscription"), DEMANDE_RSM = cleChamp(INSCRIPTION, 'Demande reçue par le flux RSM')
+  DATE_INSCRIPTION = cleChamp(INSCRIPTION, "Date d'inscription"), DEMANDE_RSM = cleChamp(INSCRIPTION, 'Demande reçue par le flux RSM'), NUMERO_BATEAU = cleChamp(BATEAU, 'Numéro du bateau'), ETAT_NAVIRE = "Commander l'état des inscriptions du navire"
 
 /** Les types les plus saisis (INSCRIPTION de RIG_DEV depuis 2025 : C 5063, N 1140, L 721, G 194, R 133, NP 122, S 104), avec leur nom complet et ce qu'ils publient. */
 export const TYPES_COURANTS: Readonly<Record<string, string>> = {
@@ -18,7 +18,8 @@ export const TYPES_COURANTS: Readonly<Record<string, string>> = {
   R: 'Un bien vendu, au vendeur jusqu’au paiement.', NP: 'Des parts de société données en garantie.', S: 'Des cotisations sociales impayées.',
 }
 const NOMS: Readonly<Record<string, string>> = {
-  C: 'Crédit-bail', N: 'Nantissement de fonds de commerce', NP: 'Nantissement de parts de sociétés', Q: 'Hypothèque maritime', S: 'Privilège de la Sécurité sociale', T: 'Privilège du Trésor', L: 'Location', A: 'Nantissement de fonds artisanal',
+  H: 'Hypothèque fluviale (bateau)', Q: 'Hypothèque maritime (navire)', SF: 'Saisie d’un bateau fluvial', SM: 'Saisie d’un navire', JF: 'Propriété d’un bateau fluvial',
+  C: 'Crédit-bail', N: 'Nantissement de fonds de commerce', NP: 'Nantissement de parts de sociétés', S: 'Privilège de la Sécurité sociale', T: 'Privilège du Trésor', L: 'Location', A: 'Nantissement de fonds artisanal',
   B: 'Nantissement de fonds agricole', O: 'Nantissement d’outillage', Y: 'Nantissement de parts de SCI', Z: 'Nantissement judiciaire de parts de SCI', V: 'Privilège du vendeur', WA: 'Warrant agricole', K: 'Gage de stocks', SP: 'Saisie pénale de fonds de commerce', E: 'Certificat de non-paiement',
 }
 export interface TypeInscription { code: string; valeur: string; nom: string }

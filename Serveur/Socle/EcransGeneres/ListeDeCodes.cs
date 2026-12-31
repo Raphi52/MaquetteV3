@@ -65,14 +65,8 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         // Une piece attendue d'une forme juridique au depot des comptes, et le domaine de commerce d'un navire (RCS-013).
         ["COMPATIBLE_DCA"] = Fermee(("0", "Jamais"), ("1", "Possible"), ("2", "Possible si CC"), ("3", "Possible si LIQ"), ("4", "Proposée"), ("5", "Proposée si CC"), ("6", "Obligatoire"), ("7", "Obligatoire (erreur)")),
         ["TYPE_DOMAINE_COMMERCE_NAVIRE"] = Fermee(("AQUACULT", "Aquaculture"), ("COMMERCE", "Commerce"), ("NAVIREETAT", "Navire de l'état"), ("PECHE", "Pêche"), ("PLAISANCE", "Plaisance")),
-        // Les ports d'attache d'un navire (RIG v2 : QUARTIER_MARITIME de COMMUN_RIG, valeurs de QuartierMaritime.cs:43-93).
-        [QuartierMaritime] = Fermee(
-            ("AC", "Arcachon"), ("AD", "Audierne"), ("AJ", "Ajaccio"), ("AY", "Auray"), ("BA", "Bayonne"), ("BI", "Bastia"), ("BL", "Boulogne"), ("BR", "Brest"), ("BX", "Bordeaux"),
-            ("BY", "Saint-Barthélemy"), ("CC", "Concarneau"), ("CH", "Cherbourg"), ("CM", "Camaret"), ("CN", "Caen"), ("CY", "Cayenne"), ("DI", "Dzaoudzi"), ("DK", "Dunkerque"), ("DP", "Dieppe"),
-            ("DZ", "Douarnenez"), ("FC", "Fécamp"), ("FF", "Fort-de-France"), ("GV", "Le Guilvinec"), ("IO", "Oléron"), ("LH", "Le Havre"), ("LO", "Lorient"), ("LR", "La Rochelle"), ("LS", "Les Sables-d'Olonne"),
-            ("MA", "Marseille"), ("MN", "Marennes"), ("MT", "Martigues"), ("MX", "Morlaix"), ("NA", "Nantes"), ("NC", "Nouméa"), ("NI", "Nice"), ("NO", "Noirmoutier"), ("PL", "Paimpol"),
-            ("PP", "Pointe-à-Pitre"), ("PV", "Port-Vendres"), ("PY", "Papeete"), ("RO", "Rouen"), ("RU", "La Réunion"), ("SB", "Saint-Brieuc"), ("SM", "Saint-Malo"), ("SN", "Saint-Nazaire"), ("SP", "Saint-Pierre-et-Miquelon"),
-            ("ST", "Sète"), ("SW", "Saint-Martin"), ("TL", "Toulon"), ("VA", "Vannes"), ("YE", "Yeu")),
+        // Les ports d'attache d'un navire (QuartiersMaritimes.cs).
+        [QuartierMaritime] = Fermee(QuartiersMaritimes.Valeurs),
         // Une procedure collective (PCOL-003).
         ["ETAT_PC"] = Fermee(("1", "en période d'observation"), ("2", "en cours hors période d'observation"), ("3", "clotûre avec maintien mentions"), ("4", "en cours d'exécution du plan"), ("5", "clotûre extinction"),
             ("8", "indeterminé (ouverture certaine)"), ("9", "indeterminé (ouverture inconnue)"), ("N", "non ouverte"), ("10", "sauvegarde"), ("14", "rétablissement professionnel"), ("15", "traitement de sortie de crise")),

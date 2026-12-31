@@ -10,7 +10,7 @@ const SUJETS: ReadonlyArray<readonly [RegExp, string]> = [
   [/supprim|suppression|annul|ecarter|radi(ation|er)|cessation|dissolution|perdu|perte\b/, 'corbeille'],
   [/injonctions? de payer|impaye/, 'injonctions'],
   [/erreur|anomalie|conflit|divergence|en rejet|rejete|\brejet|refus|incident|signaler|signalement|malgre|contestation|reclamation/, 'alerte'],
-  [/historique|version|evenement|dernier|chronolog|ancien(ne)? touche|a change/, 'versions'],
+  [/historique|version|evenement|dernier|chronolog|ancien(ne)? touche|fiches? precedente|a change/, 'versions'],
   [/^parametr/, 'reglages'],
   [/etapes?\b(?! de recherche)|premiers pas|avancement|nouveautes?/, 'etapes'],
 
@@ -64,7 +64,7 @@ const SUJETS: ReadonlyArray<readonly [RegExp, string]> = [
   [/surveill|observation|visibilite|voit|voir\b|visualis|vigilance|consultation/, 'surveillances'],
   [/cloture|desactiv|fermeture|verrou|detenteur|retention|sommeil/, 'collegues'],
   [/certificat|endettement|kbis|extrait|diplome|autoris|attestation|justificat|licence/, 'certificat'],
-  [/garantie|nantissement|nanti|privilege|surete|gage|warrant|bateau|liee?s?\b|lier\b|lien/, 'chaine'],
+  [/garantie|nantissement|nanti|privilege|surete|gage|warrant|bateau|navire|liee?s?\b|lier\b|lien/, 'chaine'],
   [/inscription|mention/, 'finale'],
   [/\bregistre|\blivres?\b/, 'registre'],
   [/archiv|historisation|stock|casier/, 'archives'],

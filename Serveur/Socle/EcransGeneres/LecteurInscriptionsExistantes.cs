@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Lot 11 du plan-9ec7f16d, 23/12/2026 ; en colonnes, et les inscriptions en vigueur d'abord, au lot 4 du plan-502d009e, 30/12/2026.
 /// SANS RECHERCHE : les inscriptions EN VIGUEUR (« I&lt;id&gt; ») -- ni radiées, ni périmées à la date de fraîcheur des inscriptions, une inscription sans péremption comprise --, et, dans leur
 /// groupe à elles, les demandes de l'écran. RIG v2 ouvre un champ vide et sa recherche RECH_INS : la liste remplace le numéro à connaître.
-/// UNE RECHERCHE (numéro, débiteur, SIREN, créancier) : les mêmes, plus l'inscription dont le numéro est tapé en entier, radiée, périmée ou sur un bateau : sa fiche s'ouvre et dit pourquoi elle ne
+/// UNE RECHERCHE (numéro, débiteur, SIREN, créancier) : les mêmes, plus l'inscription dont le numéro est tapé en entier, radiée ou périmée : sa fiche s'ouvre et dit pourquoi elle ne
 /// se traite pas. Là où RIG v2 admet une inscription radiée ou périmée (corriger, mentionner), la recherche les rend toutes.
 /// </summary>
 internal static class ListeInscriptions
@@ -50,14 +50,18 @@ internal static class ListeInscriptions
         (SELECT TOP (1) {LecteurRechercheInscriptions.Nom("c")} FROM rcs.PartieSureteNommee AS c WHERE c.IdSurete = i.Id AND c.Qualite = N'Creancier' ORDER BY c.Ordre, c.Id) AS Creancier
         """;
 
+    /// <summary>Le bateau grevé par l'inscription « i » : « navire LE GOÉLAND (AB1234) ».</summary>
+    private static readonly string Bateau = $"""
+        (SELECT CASE WHEN {LecteurBateaux.EstNavire("b")} = 1 THEN CONCAT(N'navire ', b.Nom, N' (', b.NumeroEnregistrement, N')') ELSE CONCAT(N'bateau ', b.Nom, N' (', b.Abrege, N')') END FROM rcs.Navire AS b WHERE b.Id = i.IdNavire)
+        """;
+
     private const string Jointures = "LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete LEFT JOIN ref.Monnaie AS m ON m.Code = i.Monnaie";
 
     internal static async Task<LignesLues> LireAsync(SqlConnection cn, Reglage reglage, RechercheEcran? recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var (filtres, demandes) = (Filtres(recherche, false), Filtres(recherche, true));
         var fraicheur = await DemandeInscriptionV2.FraicheurAsync(LecteurRechercheInscriptions.Hors(cn), ct) ?? aujourdhui.Date;
-        var bateaux = string.Join(", ", TypesBateau.Select(t => $"'{t}'"));
-        var enVigueur = $"NOT {EstRadiee} AND (i.DatePeremption IS NULL OR i.DatePeremption >= @f) AND (i.IdNavire IS NULL OR i.TypeSurete = '{EtatMaritimeV2.Type}') AND i.TypeSurete NOT IN ({bateaux})";
+        var enVigueur = $"NOT {EstRadiee} AND (i.DatePeremption IS NULL OR i.DatePeremption >= @f)";
         if (reglage.ARenouveler) enVigueur += $" AND i.EstRenouvelable = 1 AND i.TypeSurete <> '{TypeTresor}' AND NOT EXISTS (SELECT 1 FROM rcs.Surete AS s WHERE s.IdSuretePrecedente = i.Id)";
         // Le numéro tapé en entier désigne UNE inscription : elle se montre toujours, son état dit pourquoi elle ne se traite pas.
         var exact = recherche?.Critere(CritereNumero) ?? recherche?.Texte?.Trim();
@@ -132,11 +136,11 @@ internal static class ListeInscriptions
     /// <summary>L'inscription visée, dite en clair au-dessus de la fiche : elle reste visible pendant tout le geste.</summary>
     internal static async Task<Visee?> ViseeAsync(SqlConnection cn, int id, CancellationToken ct)
     {
-        await using var r = await LectureV2.LireAsync(cn, $"SELECT {Colonnes}, {EnClair} FROM rcs.Surete AS i {Jointures} WHERE i.Id = @i", ct, new SqlParameter("@i", id));
+        await using var r = await LectureV2.LireAsync(cn, $"SELECT {Colonnes}, {EnClair}, {Bateau} AS Bateau FROM rcs.Surete AS i {Jointures} WHERE i.Id = @i", ct, new SqlParameter("@i", id));
         if (!await r.ReadAsync(ct)) return null;
         var type = LecteurRechercheInscriptions.Clair(FormeLigne.Texte(r, "TypeClair"), FormeLigne.Texte(r, "TypeSurete"));
         var (debiteur, creancier, montant) = (FormeLigne.Texte(r, "Debiteur"), FormeLigne.Texte(r, "Creancier"), CriteresConsultation.Decimal(r, "MontantTotal"));
-        return new Visee(FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "TypeSurete"), type, debiteur, FormeLigne.Joindre(type,
+        return new Visee(FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "TypeSurete"), type, debiteur, FormeLigne.Joindre(type, FormeLigne.Texte(r, "Bateau"),
             creancier.Length > 0 ? $"au profit de {creancier}" : null, montant is null ? null : LecteurRechercheInscriptions.Montant(montant, FormeLigne.Texte(r, "Monnaie") is "EUR" ? "€" : FormeLigne.Texte(r, "MonnaieClaire")),
             $"du {FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription"))}", FormeLigne.DateDe(r, "DatePeremption") is { } p ? $"péremption le {FormeLigne.Date(p)}" : "sans péremption"));
     }
@@ -157,7 +161,7 @@ internal static class ListeInscriptions
 /// LA FICHE de « Radier », « Renouveler » et « Corriger une inscription » (PROC_RADINS, PROC_REN, PROC_XINS). Lot 11 du plan-9ec7f16d, 23/12/2026.
 /// OUVERTE DÉJÀ REMPLIE sur une inscription : son identifiant est « I&lt;id de rcs.Surete&gt; », dans le groupe « Inscriptions » (OuvertureEcran(procédure, GroupeInscriptions, "I…", nom)). Une demande
 /// réclamée ou en attente se reprend par sa ligne (« D&lt;id&gt; »), une demande close se relit.
-/// Une inscription que l'écran ne traite pas (radiée, périmée, sur un bateau, demande en cours...) s'ouvre en lecture seule, avec le refus que l'écrivain lui opposerait.
+/// Une inscription que l'écran ne traite pas (radiée, périmée, demande en cours...) s'ouvre en lecture seule, avec le refus que l'écrivain lui opposerait.
 /// </summary>
 internal abstract class LecteurInscriptionsExistantes(string procedure, string processus) : IRechercheEcran, IFicheEcran, IChoixEcran
 {
@@ -194,7 +198,6 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
             }
         if (await DemandeInscriptionV2.LireAsync(lire, inscription, false, ct) is not { } i || await ListeInscriptions.ViseeAsync(baseGreffe, inscription, ct) is not { } visee) return null;
         var motif = etat is "V" or "T" or "O" ? ListeInscriptions.Close(libelle)
-            : DemandeInscriptionV2.SurBateau(i) ? "cette inscription porte sur un bateau, elle ne se traite pas encore ici"
             : await EtatMaritimeV2.RefusAsync(lire, i, Entree.EnVigueur ? EtatMaritimeV2.Geste.Radier : EtatMaritimeV2.Geste.Modifier, ct) is { } attente ? ListeInscriptions.EnPhrase(attente)
             : Entree.Renouvelable && i.Type == TypeTresor ? "une inscription du Trésor se renouvelle en saisissant la nouvelle, dans « Inscriptions d'endettement »"
             : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, demande, Entree.EnVigueur && etat != "N", Entree.Renouvelable, DemandeInscriptionV2.LibelleTraitement, ct) is { } refus ? ListeInscriptions.EnPhrase(refus) : null;
