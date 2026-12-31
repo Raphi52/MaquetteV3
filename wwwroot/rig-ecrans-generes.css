@@ -529,14 +529,14 @@
 .rig-insm__recue { flex: 1 1 auto; gap: var(--rig-esp-2); }
 .rig-insm__defile { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: var(--rig-esp-3); padding-right: 6px; }
 .rig-insm__recue fieldset { display: grid; gap: var(--rig-esp-2); min-width: 0; margin: 0; padding: 0; border: 0; }
-.rig-insm__entete { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--rig-esp-3); }
-.rig-insm .rig-mosaique > .rig-bloc > .rig-bloc__corps { display: grid; align-content: start; gap: 12px; }
+.rig-insm .rig-mosaique { padding-top: 0; }
+.rig-insm .rig-mosaique > .rig-bloc > .rig-bloc__corps { display: grid; align-content: start; gap: calc(12px * var(--rig-pas, 1)); }
 .rig-insm__recu { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--rig-esp-2) var(--rig-esp-3); margin: 0; }
 .rig-insm__recu dt { color: var(--rig-texte-2); font-size: var(--rig-lettre-petite); }
 .rig-insm__recu dd { margin: 0; overflow-wrap: anywhere; }
-.rig-insm__pleine { grid-column: 1 / -1; max-height: 7.5em; overflow: auto; }
 .rig-insm__champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--rig-esp-2) var(--rig-esp-3); }
-.rig-insm__choix label { padding: 7px 16px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rig-bord); cursor: pointer; }
+.rig-insm .rig-bloc:not(.rig-bloc--large) .rig-bloc__champs { grid-template-columns: repeat(auto-fill, minmax(max(130px, (100% - 28px) / 3), 1fr)); column-gap: 14px; }
+.rig-insm__choix label { padding: calc(7px * var(--rig-pas, 1)) 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--rig-bord); cursor: pointer; }
 .rig-insm__entreprises { display: grid; max-height: 320px; overflow: auto; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--rig-bord); }
 .rig-insm__entreprises--erreur { box-shadow: inset 0 0 0 1.5px var(--rig-erreur); }
 .rig-insm__entreprises label { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(110px, auto) minmax(120px, auto); gap: var(--rig-esp-2) var(--rig-esp-3); align-items: start; padding: 8px 12px; cursor: pointer; }
@@ -545,6 +545,30 @@
 .rig-insm__recherche input { flex: 1 1 240px; border-radius: 999px; }
 .rig-insm__alerte { color: color-mix(in srgb, var(--rig-erreur) 70%, var(--rig-texte)); font-weight: 600; }
 .rig-insm__pied { flex: none; padding-top: 10px; border-top: 1px solid var(--rig-bord-faible); }
+/* La presentation de « Saisir une inscription » (.rig-insc, plus bas), et la liste a traiter a gauche. */
+.rig-proc__corps.rig-eg.rig-insm.rig-insm--masse { grid-template-columns: clamp(220px, 18%, 280px) minmax(0, 1fr) clamp(260px, 21%, 330px); }
+/* Aucune inscription a traiter : la liste et le message seuls. */
+.rig-proc__corps.rig-eg.rig-insm.rig-insm--masse.rig-insm--vide { grid-template-columns: clamp(220px, 18%, 280px) minmax(0, 1fr); }
+.rig-insm__modes { flex: none; align-self: stretch; display: grid; gap: 4px; justify-items: start; }
+.rig-insm__les-lots { display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0; }
+.rig-insm__les-lots > .rig-insc__barre { padding: var(--rig-esp-3) var(--rig-esp-3) 0; }
+.rig-insm__les-lots > .rig-proc__corps { flex: 1 1 auto; min-height: 0; height: auto; }
+.rig-insm__recue--deux { display: contents; }
+.rig-insm--masse fieldset { display: grid; gap: var(--rig-esp-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.rig-insm__choix-lot { flex: none; align-self: stretch; display: grid; gap: var(--rig-esp-2); }
+.rig-insm__choix-lot select { width: 100%; min-width: 0; min-height: 34px; padding: 4px 10px; border-radius: 10px; font-size: var(--rig-lettre); }
+.rig-insm__filtre { flex: none; align-self: stretch; display: flex; gap: 4px; }
+.rig-insm__filtre button { flex: 1 1 0; padding: 6px 8px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--rig-texte) 6%, transparent); color: var(--rig-texte); font: inherit; cursor: pointer; }
+.rig-insm__filtre button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--rig-accent); font-weight: 600; }
+.rig-insm__filtre button:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
+.rig-insm--masse .rig-insm__recues button { padding: calc(8px * var(--rig-pas, 1)) 10px; }
+.rig-insm--masse .rig-insm__entreprises { max-height: 210px; }
+.rig-insm--masse .rig-insm__entreprises label { padding: calc(8px * var(--rig-pas, 1)) 12px; }
+.rig-insm--masse .rig-bloc--large .rig-bloc__champs { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 14px; }
+.rig-insm--masse .rig-insm__adresse, .rig-insm__bien { margin: 0; }
+.rig-insm__bien { max-height: 9em; overflow: auto; white-space: pre-line; overflow-wrap: anywhere; }
+.rig-insm--masse .rig-insm__recu { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.rig-insm--masse .rig-insm__decision { flex: none; }
 /* LE REPERTOIRE DES CREANCIERS (web/src/ecrans/EcranCreanciersRepertories.tsx, lot 6 du plan-502d009e, 30/12/2026) : la mise en page ci-dessus, et ce qu'il a en propre. */
 .rig-proc__corps.rig-eg.rig-crep { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); }
 .rig-crep .rig-insm__lot > .rig-lm-outil, .rig-crep .rig-insm__lot > .rig-crep__recherche, .rig-crep .rig-insm__lot > .rig-crep__filtres { flex: none; }
@@ -556,7 +580,7 @@
 .rig-crep__inscriptions th { padding: 6px 12px 6px 0; color: var(--rig-texte-2); font-size: var(--rig-lettre-petite); font-weight: 500; text-align: left; }
 .rig-crep__inscriptions td { padding: 6px 12px 6px 0; border-top: 1px solid var(--rig-bord-faible); vertical-align: top; overflow-wrap: anywhere; }
 @media (max-width: 900px) {
-  .rig-proc__corps.rig-eg.rig-insm, .rig-proc__corps.rig-eg.rig-crep { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .rig-proc__corps.rig-eg.rig-insm, .rig-proc__corps.rig-eg.rig-insm.rig-insm--masse, .rig-proc__corps.rig-eg.rig-crep { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .rig-insm__recues { max-height: 180px; }
   .rig-insm__defile { overflow: visible; }
 }
@@ -585,7 +609,7 @@
 .rig-proc__corps.rig-eg.rig-insc { grid-template-columns: minmax(0, 1fr) minmax(290px, 350px); }
 .rig-insc__saisie, .rig-insc__recap { display: flex; flex-direction: column; min-height: 0; min-width: 0; gap: var(--rig-esp-2); }
 .rig-insc__barre { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--rig-esp-2); }
-.rig-insc__defile { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: var(--rig-esp-3); padding-right: 6px; }
+.rig-insc__defile { flex: 1 1 auto; min-height: 0; overflow: auto; display: grid; align-content: start; gap: calc(12px * var(--rig-pas, 1)); padding-right: 6px; }
 .rig-insc h2 { margin: 0; }
 .rig-insc__types { display: grid; gap: var(--rig-esp-3); }
 .rig-insc__tuiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--rig-esp-2); }
@@ -596,18 +620,31 @@
 .rig-insc__autres button { padding: 7px 10px; border: 0; border-radius: 10px; background: none; color: var(--rig-texte); font: inherit; text-align: left; cursor: pointer; }
 .rig-insc__autres button:hover { background: color-mix(in srgb, var(--rig-texte) 7%, transparent); }
 .rig-insc__tuiles button[aria-pressed="true"], .rig-insc__autres button[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--rig-accent); }
-.rig-insc__type, .rig-insc__tete, .rig-insc__choisi { display: flex; justify-content: space-between; align-items: center; gap: var(--rig-esp-3); }
-/* Ses etapes sont des blocs (rig-blocs.css) ; celles qu'on ne remplit pas d'habitude se deplient par leur bandeau. */
-.rig-insc__carte--repliable { align-self: start; }
-button.rig-insc__titre { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
-button.rig-insc__titre:hover b { text-decoration: underline; text-underline-offset: 3px; }
-button.rig-insc__titre:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: -4px; border-radius: 16px; }
+.rig-insc h2.rig-insc__type { margin-inline: var(--rig-esp-2); }
+.rig-insc__tete, .rig-insc__choisi { display: flex; justify-content: space-between; align-items: center; gap: var(--rig-esp-3); }
+/* Ses etapes sont des blocs (rig-blocs.css). Celles qu'on ne remplit pas d'habitude : une bande de titres, toute l'inscription tient ainsi dans l'ecran. */
+.rig-insc__plis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: calc(10px * var(--rig-pas, 1)); }
+.rig-insc__pli {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; column-gap: 8px; min-height: 36px; padding: calc(6px * var(--rig-pas, 1)) 10px; border: 0; border-radius: 12px;
+  background: color-mix(in srgb, var(--rig-lm-teinte) 18%, transparent); color: var(--rig-texte); font: inherit; line-height: 1.25; text-align: left; cursor: pointer;
+}
+.rig-insc__pli > .rig-vignette { grid-row: 1 / span 2; width: 26px; height: 26px; }
+.rig-insc__pli > span:last-child { grid-column: 2; color: var(--rig-texte-2); font-size: var(--rig-lettre-petite); }
+.rig-insc__pli:hover { background: color-mix(in srgb, var(--rig-lm-teinte) 30%, transparent); }
+.rig-insc__pli:focus-visible { outline: 2px solid var(--rig-focus); outline-offset: 1px; }
+.rig-insc__pli[aria-expanded="true"] { box-shadow: inset 0 0 0 2px var(--rig-lm-teinte-texte); }
+.rig-insc__pli--erreur { box-shadow: inset 0 0 0 2px var(--rig-erreur); }
 .rig-insc__titre > :is(.rig-insc__resume, .rig-insc__faite) { flex: 0 1 auto; font-size: var(--rig-lettre); text-align: right; }
 .rig-insc__resume, .rig-insc__note, .rig-insc__vide, .rig-insc__recap footer span { color: var(--rig-texte-2); }
 .rig-insc__note { margin: 0; font-size: var(--rig-lettre-libelle); }
 .rig-insc .rig-insc__faite { color: color-mix(in srgb, var(--rig-palier-vide) 55%, var(--rig-texte)); font-weight: 600; }
 .rig-insc__large { grid-column: 1 / -1; }
-.rig-insc__cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px var(--rig-esp-3); }
+.rig-insc__cases { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: calc(8px * var(--rig-pas, 1)) var(--rig-esp-3); align-items: center; }
+/* Dans un bloc, les liens « Ajouter… » se suivent sur une ligne ; un texte long a deux lignes, et grandit avec ce qu'on y ecrit. */
+.rig-insc .rig-mosaique > .rig-bloc > .rig-bloc__corps { display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 24px; }
+.rig-insc .rig-bloc__corps > * { flex: 1 1 100%; min-width: 0; }
+.rig-insc .rig-bloc__corps > :has(> .rig-insc__lien:only-child) { flex: 0 1 auto; }
+.rig-insc .rig-bloc textarea.rig-saisie-champ__saisie { field-sizing: content; min-height: calc(2lh + 14px); max-height: 14lh; }
 .rig-insc__lien { padding: 2px 0; border: 0; background: none; color: color-mix(in srgb, var(--rig-accent) 70%, var(--rig-texte)); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .rig-insc__recherche { display: grid; gap: 4px; }
 .rig-insc__recherche input { width: 100%; border-radius: 999px; padding-inline: 14px; }

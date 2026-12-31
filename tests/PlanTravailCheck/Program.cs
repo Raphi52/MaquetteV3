@@ -379,6 +379,7 @@ internal static partial class Programme
         await principale.Rappeler("geste", Valeur(new { nom = "fondUni", valeur = "#1d4e89" }));
         await sorti.Rappeler("geste", Valeur(new { nom = "favori", valeur = "PROC_DCA" }));
         Exiger(principale.Plan.Vue().Icones == "encre" && sorti.Plan.Vue().Icones == "encre" && sorti.Plan.Vue().FondUni == "#1d4e89"
+               && principale.Plan.Vue().TailleTextes == 80 && sorti.Plan.Vue().TailleTextes == 80
                && AccueilEtat.Charger() is { FondUni: "#1d4e89", Icones: "encre", TailleTextes: 80, TailleIcones: 115 },
             "fenetres : le jeu d'icones habille toute l'application, et l'onglet sorti ne remet pas l'ancien");
         var refus = new IdentiteAgent("inconnu", "test", null, "Refus simule", null);

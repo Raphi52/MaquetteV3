@@ -213,6 +213,7 @@ public sealed class RacineDocumentDetache(DocumentPartage partage, int rang) : R
             ["fondUni"] = Apparence.FondUni,
             ["panneaux"] = Apparence.Panneaux,
             ["icones"] = Apparence.Icones,
+            ["tailleTextes"] = Apparence.TailleTextes,
             ["piece"] = Emplacement is null ? null : DocumentDetacheVue.Vue(Emplacement),
             ["sommaire"] = Emplacement is null ? Array.Empty<GroupeSommaireVue>() : DocumentDetacheVue.Sommaire(Emplacement),
             ["courante"] = Emplacement is null ? null : DocumentDetacheVue.Courante(Emplacement),

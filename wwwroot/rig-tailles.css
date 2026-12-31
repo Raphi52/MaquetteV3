@@ -1,0 +1,19 @@
+/* ============================================================
+   LA TAILLE DES TEXTES CHOISIE DANS « APPARENCE » (31/12/2026, conv-3309 : « ça respecte pas la police que j'ai mis en petit »).
+   La jauge (60 a 120 %) ne reglait que l'accueil. ThemeRig.tsx pose data-rig-textes et --rig-textes (0.75 pour 75 %) sur <html> ; les
+   jetons de rig-charte.css, d'ou viennent les textes des ecrans, sont repris ici a cette taille. A 100 %, l'attribut manque : rien ne change.
+   --rig-pas serre les hauteurs et les marges avec la lettre (rig-blocs.css) ; il ne les agrandit jamais.
+   Plancher : 12 px. Les 13 px de la charte valent pour la taille normale ; ici l'agent a demande plus petit.
+   Chargee APRES rig-listes.css.
+   ============================================================ */
+:root[data-rig-textes] {
+  --rig-pas: clamp(.7, var(--rig-textes), 1);
+  --rig-lettre: max(12.8px, clamp(14px, 9px + .4cqi, 17px) * var(--rig-textes));
+  --rig-lettre-petite: max(12px, var(--rig-lettre) * .93);
+  --rig-lettre-libelle: max(12px, var(--rig-lettre) * .97);
+  --rig-fs-titre: max(14px, 19px * var(--rig-textes));
+}
+/* Les tableaux a beaucoup de colonnes ont leur propre lettre : elle diminue aussi, sans jamais elargir le tableau. */
+:root[data-rig-textes] .rig-lm .rig-table.rig-lm-table:has(thead th:nth-child(8)) { --rig-lettre-table: max(12px, clamp(13px, 10.5px + .15cqi, 15px) * var(--rig-pas)); }
+:root[data-rig-textes] .rig-lm .rig-table.rig-lm-table:has(thead th:nth-child(13)) { --rig-lettre-table: max(12px, 13px * var(--rig-pas)); }
+:root[data-rig-textes] .rig-proc__corps.rig-eg { --rig-pas: clamp(.6, var(--rig-textes) * .8, .9); }

@@ -141,7 +141,7 @@ var lignes = home.Split('\n').Select(l => l.Trim()).ToList();
 var ileTheme = lignes.FindIndex(l => l.StartsWith("<ThemeRig theme="));
 // Avec lui, la matiere des panneaux choisie a cote du theme (AccueilEtat.Panneaux, data-rig-panneaux ; 19/12/2026, plan-206476cf)
 // et le jeu d'icones (AccueilEtat.Icones, data-rig-icones ; 22/12/2026, conv-3066).
-Exiger(ileTheme > 0 && lignes[ileTheme] == "<ThemeRig theme={v.theme} fondUni={v.fondUni} panneaux={v.panneaux} icones={v.icones} />"
+Exiger(ileTheme > 0 && lignes[ileTheme] == "<ThemeRig theme={v.theme} fondUni={v.fondUni} panneaux={v.panneaux} icones={v.icones} tailleTextes={v.tailleTextes} />"
        && !lignes[ileTheme - 1].EndsWith("&&") && !lignes[ileTheme - 1].EndsWith("(") && !lignes[ileTheme - 1].StartsWith("{"),
     "le theme, la matiere des panneaux et le jeu d'icones sont poses dans TOUTES les fenetres, y compris celle d'un onglet sorti");
 Exiger(plan.Contains("case Pont.DemandeAccueil.ThemeChange: Fenetre?.AppliquerFond(Theme, Etat.FondUni);")

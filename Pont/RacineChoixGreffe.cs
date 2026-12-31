@@ -42,6 +42,7 @@ public sealed class RacineChoixGreffe(OuvertureSession ouverture, Func<GreffeDuP
             ["fondUni"] = Apparence.FondUni,
             ["panneaux"] = Apparence.Panneaux,
             ["icones"] = Apparence.Icones,
+            ["tailleTextes"] = Apparence.TailleTextes,
         };
 
     // Le repartiteur ouvre la racine une seule fois, au premier chargement de la page : avant tout choix.

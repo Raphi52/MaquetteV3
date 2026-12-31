@@ -7,7 +7,7 @@
 
 /* --- LE BANDEAU, plus bas que celui d'un formulaire en pleine page : la place va aux champs et au document. --- */
 :is(.rig-infos, .rig-accordeon, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau, .rig-mc-dialogue) .rig-bloc { border-radius: 14px; }
-:is(.rig-infos, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau, .rig-mc-dialogue) .rig-bloc__tete { min-height: 46px; padding: 6px 14px; gap: 10px; }
+:is(.rig-infos, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau, .rig-mc-dialogue) .rig-bloc__tete { min-height: calc(46px * var(--rig-pas, 1)); padding: calc(6px * var(--rig-pas, 1)) 14px; gap: calc(10px * var(--rig-pas, 1)); }
 :is(.rig-infos, .rig-accordeon, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau, .rig-mc-dialogue) .rig-bloc__tete > .rig-vignette,
 .rig-accordeon__ligne > .rig-vignette { width: 30px; height: 30px; flex: none; }
 :is(.rig-infos, .rig-impression, .rig-tcw__dialogue, .rig-tcw__panneau, .rig-mc-dialogue) .rig-bloc__titre { font-size: calc(var(--rig-lettre) * 1.15); }

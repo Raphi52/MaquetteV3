@@ -39,6 +39,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
             // d'un débiteur hors RCS, rares dans un lot, se saisissent en « Un dossier ».
             ChampsParLigne = ["Débiteur › Numéro de gestion", "Débiteur › SIREN", "Débiteur › Débiteur hors RCS", "Débiteur › Dénomination du débiteur",
                               "Débiteur › Matricule employeur", "Créance › Montant total", "Bien concerné › Désignation du bien"],
+            ParFlux = new DomaineInscriptionsMasse().Ecrans().Single(),
             RegleSelon = "Inscription › Type d'inscription",
             Marches =
             [

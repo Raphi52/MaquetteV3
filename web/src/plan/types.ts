@@ -20,6 +20,8 @@ export interface VueApplication {
   panneaux: MatierePanneaux
   /** Le jeu d'icones choisi (AccueilEtat.Icones) : pose sur <html> par ThemeRig, il habille les onglets et l'icone de chaque vue. */
   icones: string
+  /** La taille des textes choisie (AccueilEtat.TailleTextes), en pour cent : posee sur <html> par ThemeRig, tous les ecrans la suivent. */
+  tailleTextes: number
   /** Le numero du dernier geste du plan de travail joue par le C# (voir Application.tsx). */
   geste: number
   /** Faux dans la fenetre d'un onglet sorti : ni barre, ni accueil. */
@@ -348,6 +350,8 @@ export interface DescripteurEcranVue {
   apercuKbis?: string | null
   /** Une File dont une ligne s'ouvre chez elle (ecrans/EcranInscriptionsMasse.tsx) : le mot de ce que le lot contient, « inscription » ou « surveillance ». */
   contenuDuLot?: string | null
+  /** L'ecran des objets recus par flux que montre le mode « Par lot » d'une Saisie. */
+  parFlux?: DescripteurEcranVue | null
   /** Une Saisie dont l'agent lit le document recu avant de decider : le depot au coffre-fort. */
   documentAConsulter?: boolean
   /** Une Saisie ou une Fiche qui se fait aussi PAR LOT (DescripteurEcran.ParLot) : l'ecran offre « Par lot » (formes/SaisieParLot.tsx,
