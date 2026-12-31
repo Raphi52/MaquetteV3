@@ -210,7 +210,7 @@ internal static partial class BancDemat
         await commune.OpenAsync();
         var x = InterJuridictions.Extractions.Single(e => e.Code == nom);
         montre.Restart();
-        var (nombre, erreurs) = await InterJuridictions.ExtraireAsync(commune, cn, Greffe, x, () => DateTime.Now, default);
+        var (nombre, erreurs) = await InterJuridictions.ExtraireAsync(commune, cn, Greffe, x, () => DateTime.Now, _ => { }, default);
         var fichier = await InterJuridictions.ConstruireAsync(commune, Greffe, x, null, erreurs, () => DateTime.Now, default);
         Console.WriteLine($"  {nom} : V3 {nombre} flux en {montre.Elapsed.TotalSeconds:0.0} s, {fichier}");
         exiger(!erreurs.Any(e => e.Contains("n'est pas extraite", StringComparison.Ordinal)), $"{nom} : aucune ligne en échec" + string.Concat(erreurs.Take(5).Select(e => "\n    " + e)));
@@ -256,7 +256,7 @@ internal static partial class BancDemat
         exiger(refait == texteV2, $"{nom} : le fichier de RIG v2 ({texteV2.Length} caractères) refait à l'identique depuis ses flux" + string.Concat(EcartsDeTexte(texteV2, refait).Take(6).Select(e => "\n    " + e)));
 
         // 6. Le même soir, une seconde fois : ce qui reste à envoyer (une décision à venir) ne repart pas.
-        var (encore, _) = await InterJuridictions.ExtraireAsync(commune, cn, Greffe, x, () => DateTime.Now, default);
+        var (encore, _) = await InterJuridictions.ExtraireAsync(commune, cn, Greffe, x, () => DateTime.Now, _ => { }, default);
         exiger(encore == 0 && await InterJuridictions.ConstruireAsync(commune, Greffe, x, null, [], () => DateTime.Now, default) is null, $"{nom} : rejoué, {encore} flux de plus");
     }
 
