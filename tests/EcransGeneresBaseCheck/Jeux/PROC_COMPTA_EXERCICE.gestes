@@ -26,8 +26,8 @@ valeur: Date d'ouverture = 2012-01-01
 valeur: Date de clôture = 2012-12-31
 resultat: fait
 message: Exercice L23E12 ouvert du 01/01/2012 au 31/12/2012, avec ses compteurs (A NOUVEAUX, GENERAL).
-controle: SELECT CONCAT(CEXER_LIBELLE, '/', CEXER_ETAT_COMPTABLE) FROM v2.COMPTA_EXERCICE WHERE CEXER_CODE_EXERCICE = 'L23E12' => EXERCICE 2012 BANC 23/Ouvert
-controle: SELECT COUNT(*) FROM v2.COMPTA_COMPTEUR WHERE CCPTU_CODE_EXERCICE = 'L23E12' AND CCPTU_DERNIER_CHRONO_AFFECTE = 0 AND CCPTU_CODE_COMPTEUR IN ('GENERAL', 'A NOUVEAUX') => 2
+controle: SELECT CONCAT(Libelle, '/', EtatComptable) FROM fac.ExerciceComptable WHERE Code = 'L23E12' => EXERCICE 2012 BANC 23/Ouvert
+controle: SELECT COUNT(*) FROM fac.CompteurPiece WHERE CodeExercice = 'L23E12' AND DernierNumero = 0 AND CodeCompteur IN ('GENERAL', 'A NOUVEAUX') => 2
 ---
 # 4. Modifier le libellé.
 geste: Modifier
@@ -35,4 +35,4 @@ ids: L23E12
 valeur: Libellé = exercice 2012 renommé
 resultat: fait
 message: Exercice L23E12 modifié.
-controle: SELECT CEXER_LIBELLE FROM v2.COMPTA_EXERCICE WHERE CEXER_CODE_EXERCICE = 'L23E12' => EXERCICE 2012 RENOMMÉ
+controle: SELECT Libelle FROM fac.ExerciceComptable WHERE Code = 'L23E12' => EXERCICE 2012 RENOMMÉ

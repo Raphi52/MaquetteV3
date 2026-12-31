@@ -5,7 +5,7 @@
 -- avant ; ses gestes ne le touchent pas). Ses pièces s'écrivent en 2090 (L23E90) : les listes et les numéros de L23EX ne bougent pas.
 SET NOCOUNT ON;
 EXEC sp_executesql N'
-INSERT INTO v2.COMPTA_COMPTE (CCPTE_NUMERO_COMPTE, CCPTE_LIBELLE, CCPTE_NATURE, CCPTE_CENTRALISABLE, CCPTE_POINTABLE, CCPTE_SENS_SAISIE, CCPTE_DATE_SOMMEIL, CCPTE_ID_TVA)
+INSERT INTO fac.Compte (Code, Libelle, Nature, EstCentralisable, EstPointable, SensSaisie, EnSommeilLe, IdTauxTva)
 VALUES (''60623000'', ''Achats avec TVA banc 23'', ''CHA'', 0, 0, ''D'', NULL, 1500101);
 ';
 -- 11/12/2026 : le transfert vers SAGE (PIECE.cls:296-368) : EXPRESSO_TYPE_COMPTA (« EXPRESSO » par défaut) et SAGE_IMPORT_PATH, que les blocs

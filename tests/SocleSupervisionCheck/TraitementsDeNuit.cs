@@ -429,12 +429,12 @@ internal static class BancDeNuit
     /// <summary>Les tables de la comptabilite, vides ou entieres ; les compteurs repris juste avant les pieces a refaire.</summary>
     private static async Task ComptabiliteAsync(Monde m)
     {
-        foreach (var t in new[] { "COMPTA_JOURNAL", "COMPTA_EXERCICE", "COMPTA_COMPTEUR", "MODE_PAIEMENT", "BANQUE" }) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
-        foreach (var t in new[] { "COMPTA_LIGNE_ECRITURE", "COMPTA_MODELE", "COMPTA_LIGNE_MODELE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
-        await m.Sql(m.Base, "UPDATE v2.COMPTA_COMPTEUR SET CCPTU_DERNIER_CHRONO_AFFECTE = 100");
+        foreach (var t in new[] { "COMPTA_COMPTE", "COMPTA_JOURNAL", "COMPTA_EXERCICE", "COMPTA_COMPTEUR", "BANQUE", "MODE_PAIEMENT" }) await m.CopierNeuf(t, "1 = 1");
+        await m.Sql(m.Base, "UPDATE fac.CompteurPiece SET DernierNumero = 100");
     }
 
     private const string LignesEcrites = "SELECT CLECR_CODE_JOURNAL, CLECR_CODE_EXERCICE, CLECR_NUMERO_COMPTE, CONVERT(decimal(19, 2), CLECR_DEBIT), CONVERT(decimal(19, 2), CLECR_CREDIT), CLECR_MODIFIABLE, {0} FROM {1}COMPTA_LIGNE_ECRITURE WHERE {2}";
+    private const string LignesV3 = "SELECT CodeJournal, CodeExercice, NumeroCompte, CONVERT(decimal(19, 2), Debit), CONVERT(decimal(19, 2), Credit), EstModifiable, {0} FROM fac.LigneEcriture WHERE {1}";
 
     private static async Task FacturationAsync(SqlConnection rig, string migrations, DateTime passage, Action<bool, string> exiger)
     {
@@ -473,14 +473,14 @@ internal static class BancDeNuit
 
         // --- D. La coupure : la 4e piece de la nuit tombe (la base lache) ; la nuit reste a finir, ce qui est valide le reste.
         await m.Sql(m.Base, """
-            CREATE TRIGGER v2.CoupureDuBanc ON v2.COMPTA_LIGNE_ECRITURE AFTER INSERT AS
-            IF (SELECT COUNT(DISTINCT CONCAT(CLECR_CODE_JOURNAL, '/', CLECR_NUMERO_PIECE)) FROM v2.COMPTA_LIGNE_ECRITURE) >= 4 THROW 51000, 'coupure du banc', 1;
+            CREATE TRIGGER fac.CoupureDuBanc ON fac.LigneEcriture AFTER INSERT AS
+            IF (SELECT COUNT(DISTINCT CONCAT(CodeJournal, '/', NumeroPiece)) FROM fac.LigneEcriture) >= 4 THROW 51000, 'coupure du banc', 1;
             """);
         await m.Passer(traitement, socle, nuit);
         var coupee = await m.Passage(traitement.Nom);
-        var pieces = await m.Compte("SELECT COUNT(DISTINCT CONCAT(CLECR_CODE_JOURNAL, '/', CLECR_NUMERO_PIECE)) FROM v2.COMPTA_LIGNE_ECRITURE");
+        var pieces = await m.Compte("SELECT COUNT(DISTINCT CONCAT(CodeJournal, '/', NumeroPiece)) FROM fac.LigneEcriture");
         exiger(!coupee.Fini && coupee.Essais == 1 && pieces == 3, $"coupée à la 4e pièce : le passage reste à finir, les {pieces} pièces validées restent ({await m.Journal()})");
-        await m.Sql(m.Base, "DROP TRIGGER v2.CoupureDuBanc");
+        await m.Sql(m.Base, "DROP TRIGGER fac.CoupureDuBanc");
         // Reprise au matin, greffe ouvert.
         await m.Sql(m.Base, "UPDATE jeu.AffaireV2 SET AFFRE_ID_UTLST_EN_COURS = 149 WHERE AFFRE_ID_AFFRE = (SELECT MIN(AFFRE_ID_AFFRE) FROM jeu.AffaireV2)");
         await m.Passer(traitement, socle, passage.AddMinutes(570));
@@ -497,27 +497,30 @@ internal static class BancDeNuit
         exiger(encaissements.Count >= (fige ? 90 : 1) && ne == 0, $"les {encaissements.Count} encaissements passés par RIG v2 le sont par la V3, aucun autre{de}");
         // RIG v2 a passe ce jour-la par l'ecran (Comptabilisation.cs) : son libelle de facture perd un blanc, et sa piece porte la date de la remise ; le programme de nuit date de la nuit.
         const string Texte = "REPLACE(CLECR_LIBELLE, 'Transfert auto. factures', 'Transfert auto.factures'), CASE WHEN LTRIM(CLECR_REFERENCE) LIKE 'Emoluments factur%' THEN 'Emoluments' ELSE CLECR_REFERENCE END";
+        const string TexteV3 = "REPLACE(Libelle, 'Transfert auto. factures', 'Transfert auto.factures'), CASE WHEN LTRIM(Reference) LIKE 'Emoluments factur%' THEN 'Emoluments' ELSE Reference END";
         var v2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, LignesEcrites, Texte, "dbo.", Du19("CLECR_DATE_CREATION") + " AND CLECR_LIBELLE LIKE 'Transfert auto%'"))).Select(Cle).ToList();
-        var v3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, LignesEcrites, Texte, "v2.", "1 = 1"))).Select(Cle).ToList();
+        var v3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, LignesV3, TexteV3, "1 = 1"))).Select(Cle).ToList();
         var (nl, dl) = Ecarts(v2, v3);
         exiger((fige ? v2.Count == 56 : v2.Count > 0) && nl == 0, $"{v2.Count} lignes de comptabilité de RIG v2, {v3.Count} de la V3 : journal, exercice, compte, débit, crédit, libellé, référence, {nl} écart{dl}");
         if (!fige) return;   // la suite (nuits manquees, mode, modele, supervision) ne depend pas du jour : le 19/03/2026 la joue
-        var piecesV3 = await m.Compte("SELECT COUNT(DISTINCT CONCAT(CLECR_CODE_JOURNAL, '/', CLECR_NUMERO_PIECE)) FROM v2.COMPTA_LIGNE_ECRITURE");
-        exiger(piecesV3 == 10 && await m.Compte("SELECT COUNT(*) FROM (SELECT CLECR_CODE_JOURNAL AS J, CLECR_NUMERO_PIECE AS P FROM v2.COMPTA_LIGNE_ECRITURE GROUP BY CLECR_CODE_JOURNAL, CLECR_NUMERO_PIECE HAVING SUM(CLECR_DEBIT) <> SUM(CLECR_CREDIT)) AS x") == 0,
+        var piecesV3 = await m.Compte("SELECT COUNT(DISTINCT CONCAT(CodeJournal, '/', NumeroPiece)) FROM fac.LigneEcriture");
+        exiger(piecesV3 == 10 && await m.Compte("SELECT COUNT(*) FROM (SELECT CodeJournal AS J, NumeroPiece AS P FROM fac.LigneEcriture GROUP BY CodeJournal, NumeroPiece HAVING SUM(Debit) <> SUM(Credit)) AS x") == 0,
             $"dix pièces, comme RIG v2 (les factures, neuf remises), toutes équilibrées, malgré la coupure ({piecesV3})");
         exiger(await m.Compte("SELECT COUNT(*) FROM soc.Journal WHERE Ecran LIKE 'Traitement%'") >= 11, "chaque journée et chaque remise est au journal des gestes du greffe");
         exiger((await m.Passer(traitement, socle, new DateTime(2026, 3, 19, 11, 0, 0))).Count == 0, "la nuit finie n'est plus due");
 
         // --- Une nuit manquee, puis « MANUEL » ; un modele d'ecritures.
         await m.Sql(m.Base, """
-            INSERT INTO v2.COMPTA_MODELE (CMODL_ID_CMODL, CMODL_LIBELLE, CMODL_DATE_PROCHAINE, CMODL_DATE_FIN, CMODL_PERIODE_NOMBRE, CMODL_PERIODE_TYPE) VALUES (1, 'Loyer du banc', '20260321', '20261231', 1, '3');
-            INSERT INTO v2.COMPTA_LIGNE_MODELE (CLMOD_ID_CLMOD, CLMOD_ID_CMODL, CLMOD_NUMERO_COMPTE, CLMOD_CODE_JOURNAL, CLMOD_LIBELLE, CLMOD_DEBIT, CLMOD_CREDIT, CLMOD_REFERENCE)
-            VALUES (1, 1, '61300000', 'OD', 'Loyer', 1000, 0, 'L1'), (2, 1, '51200000', 'OD', 'Loyer', 0, 1000, 'L1');
+            SET IDENTITY_INSERT fac.ModeleEcriture ON;
+            INSERT INTO fac.ModeleEcriture (Id, Libelle, DateProchaine, DateFin, PeriodeNombre, PeriodeType) VALUES (1, 'Loyer du banc', '20260321', '20261231', 1, '3');
+            SET IDENTITY_INSERT fac.ModeleEcriture OFF;
+            INSERT INTO fac.LigneModeleEcriture (IdModeleEcriture, NumeroCompte, CodeJournal, Libelle, Debit, Credit, Reference, CreeLe)
+            VALUES (1, '61300000', 'OD', 'Loyer', 1000, 0, 'L1', '20260319'), (1, '51200000', 'OD', 'Loyer', 0, 1000, 'L1', '20260319');
             """);
         await m.Passer(traitement, socle, new DateTime(2026, 3, 22, 1, 0, 0));   // le serveur etait arrete les 20 et 21
         exiger(await m.Compte("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_DATE_COMPTABILISATION IS NULL") == 0, $"deux nuits manquées : les factures du 19 sont rattrapées ({(await m.Passage(traitement.Nom)).Bilan})");
-        var loyer = (await m.Lire(m.Base, "SELECT CLECR_NUMERO_COMPTE, CONVERT(decimal(19, 2), CLECR_DEBIT), CONVERT(decimal(19, 2), CLECR_CREDIT), CLECR_LIBELLE, CLECR_REFERENCE, CLECR_MODIFIABLE FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_LIBELLE = 'Loyer' ORDER BY 1")).Select(Cle).ToList();
-        var prochaine = (DateTime)(await m.Lire(m.Base, "SELECT CMODL_DATE_PROCHAINE FROM v2.COMPTA_MODELE"))[0][0]!;
+        var loyer = (await m.Lire(m.Base, "SELECT NumeroCompte, CONVERT(decimal(19, 2), Debit), CONVERT(decimal(19, 2), Credit), Libelle, Reference, EstModifiable FROM fac.LigneEcriture WHERE Libelle = 'Loyer' ORDER BY 1")).Select(Cle).ToList();
+        var prochaine = (DateTime)(await m.Lire(m.Base, "SELECT DateProchaine FROM fac.ModeleEcriture"))[0][0]!;
         exiger(loyer.SequenceEqual(["51200000 ; 0.00 ; 1000.00 ; Loyer ; L1 ; False", "61300000 ; 1000.00 ; 0.00 ; Loyer ; L1 ; False"]) && prochaine == new DateTime(2026, 4, 21),
             $"un modèle d'écritures dû la veille passe sa pièce une fois, la prochaine un mois après la date prévue ({prochaine:dd/MM/yyyy}) (RIG_DEV n'a aucun modèle : lu dans ModGene.bas)");
         await m.Sql(m.Base, "UPDATE soc.ParametreGreffe SET Valeur = CONVERT(varchar(20), 'MANUEL') WHERE Colonne = 'GRPAR_MODE_COMPTABILISATION'; UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = NULL WHERE FACTU_DATE_CREATION >= '20260319'");
@@ -553,8 +556,9 @@ internal static class BancDeNuit
         var traitement = new FacturationDeNuit(socle);
         foreach (var j in jours.OrderBy(j => j.Jour)) await m.Passer(traitement, socle, j.Jour.AddDays(1).AddHours(1));
         const string Lu = "CLECR_LIBELLE, CLECR_REFERENCE, CONVERT(varchar(10), CLECR_DATE_COMPTABLE, 120)";
+        const string LuV3 = "Libelle, Reference, CONVERT(varchar(10), DateComptable, 120)";
         var v2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, LignesEcrites, Lu, "dbo.", $"CLECR_LIBELLE LIKE 'Transfert auto. factures du%' AND CLECR_DATE_COMPTABLE >= '{jours[^1].Jour:yyyyMMdd}'"))).Select(Cle).ToList();
-        var v3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, LignesEcrites, Lu, "v2.", "1 = 1"))).Select(Cle).ToList();
+        var v3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, LignesV3, LuV3, "1 = 1"))).Select(Cle).ToList();
         var fautifs = jours.Where(j => { var d = $"{j.Jour:yyyy-MM-dd}"; return Ecarts(v2.Where(l => l.EndsWith(d, StringComparison.Ordinal)), v3.Where(l => l.EndsWith(d, StringComparison.Ordinal))).Ecarts > 0; }).ToList();
         // Une facture modifiee apres son passage n'a plus le montant de la piece de RIG v2 : la journee ou les factures de RIG_DEV elles-memes ne font plus sa piece se juge sur les factures.
         var retouchees = new List<DateTime>();
@@ -562,9 +566,10 @@ internal static class BancDeNuit
         {
             var d = $"{j.Jour:yyyyMMdd}";
             const string Ttc = "SELECT CONVERT(decimal(19, 2), SUM(CLECR_DEBIT)) FROM {0}COMPTA_LIGNE_ECRITURE WHERE CLECR_LIBELLE LIKE 'Transfert auto. factures du%' AND CLECR_REFERENCE LIKE 'TTC%' AND CONVERT(date, CLECR_DATE_COMPTABLE) = '{1}'";
+            const string TtcV3 = "SELECT CONVERT(decimal(19, 2), SUM(Debit)) FROM fac.LigneEcriture WHERE Libelle LIKE 'Transfert auto. factures du%' AND Reference LIKE 'TTC%' AND CONVERT(date, DateComptable) = '{0}'";
             var factureTtc = (await m.Lire(m.Base, $"SELECT CONVERT(decimal(19, 2), SUM(FACTU_MONTANT_TTC)) FROM v2.FACTURE WHERE CONVERT(date, FACTU_DATE_CREATION) = '{d}'"))[0][0];
             var pieceV2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, Ttc, "dbo.", d)))[0][0];
-            var pieceV3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, Ttc, "v2.", d)))[0][0];
+            var pieceV3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, TtcV3, d)))[0][0];
             if (Equals(factureTtc, pieceV3) && !Equals(factureTtc, pieceV2)) { retouchees.Add(j.Jour); fautifs.Remove(j); }
         }
         var (_, dit) = Ecarts(v2, v3);

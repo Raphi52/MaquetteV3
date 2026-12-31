@@ -2058,7 +2058,7 @@ File.Delete(supportVidiged);
             await using var cmd = new SqlCommand(sql, cn);
             return Convert.ToString(await cmd.ExecuteScalarAsync(), System.Globalization.CultureInfo.InvariantCulture) ?? "";
         }
-        // L'agent du banc, admis dans ce greffe (section 0) ; son utilisateur RIG v2 (IdV2, g_IdUtlst) signe les lignes (CLECR_ID_UTILISATEUR).
+        // L'agent du banc, admis dans ce greffe (section 0) ; son utilisateur RIG v2 (IdV2, g_IdUtlst) signe les lignes (fac.LigneEcriture.IdCompte).
         await S("""
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'ECR', N'Ecrans generes');
             INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC', 'Banc EcransGeneresBase');
@@ -2068,8 +2068,7 @@ File.Delete(supportVidiged);
             """, ("@g", Greffe5902), ("@a", Agent));
         await S(DroitsDesEcrans("PROC_FIGER_EXP"));   // la fonction de l'ecran (lot 20 du plan-78e3a1ea, DroitsDesGestes.cs)
         // Les tables v2.* que la comptabilisation lit et écrit : celles du banc, structure seule.
-        string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "MODE_PAIEMENT", "AFFAIRE", "VENTILATION", "ARTICLE_UTILISE", "COMPTA_EXERCICE",
-                             "COMPTA_JOURNAL", "COMPTA_COMPTEUR", "COMPTA_LIGNE_ECRITURE", "FILE_TRAITEMENT"];
+        string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "AFFAIRE", "VENTILATION", "ARTICLE_UTILISE", "FILE_TRAITEMENT"];
         await Sql($"""
             DECLARE @sql nvarchar(max) = N'';
             SELECT @sql += N'SELECT TOP (0) * INTO [{selarl.Nom}].v2.' + QUOTENAME(t.name) + N' FROM v2.' + QUOTENAME(t.name) + N';'
@@ -2096,11 +2095,11 @@ File.Delete(supportVidiged);
                 (5902201, 'S23DIV', '411S23DIV', 'SELARL CLIENT DIVERS', 'D', 'A', 0, 0),
                 (5902202, 'S23CPT', '411S23CPT', 'SELARL CLIENT EN COMPTE', 'C', 'A', 0, 0);
             SET IDENTITY_INSERT rec.Client OFF;
-            INSERT INTO v2.COMPTA_EXERCICE (CEXER_CODE_EXERCICE, CEXER_DATE_OUVERTURE, CEXER_DATE_CLOTURE, CEXER_ETAT_COMPTABLE) VALUES
-                ('E2026', '20260101', '20261231 23:59:59', 'Clôturé');
-            INSERT INTO v2.COMPTA_JOURNAL (CJOUR_CODE_JOURNAL, CJOUR_CODE_COMPTEUR, CJOUR_LIBELLE, CJOUR_DATE_CREATION) VALUES
+            INSERT INTO fac.ExerciceComptable (Code, DateOuverture, DateCloture, EtatComptable) VALUES
+                ('E2026', '20260101', '20261231', 'Clôturé');
+            INSERT INTO fac.JournalComptable (Code, CodeCompteur, Libelle, CreeLe) VALUES
                 ('OD', 'GENERAL', 'OPERATIONS DIVERSES', '20190101'), ('TVA', 'GENERAL', 'TVA', '20190101');
-            INSERT INTO v2.COMPTA_COMPTEUR (CCPTU_CODE_COMPTEUR, CCPTU_CODE_EXERCICE, CCPTU_DERNIER_CHRONO_AFFECTE) VALUES ('GENERAL', 'E2026', 41);
+            INSERT INTO fac.CompteurPiece (CodeCompteur, CodeExercice, DernierNumero) VALUES ('GENERAL', 'E2026', 41);
             INSERT INTO jeu.Affaire (Id, CreeLe, Libelle, IdCompteEnCours) VALUES
                 (5902301, '20190510', 'SELARL TROP PERCU', NULL), (5902302, '20190601', 'SELARL SOLDE NEGATIF', NULL),
                 (5902303, '20190701', 'SELARL DEJA FACTUREE', NULL), (5902304, '20190801', 'SELARL CLIENT EN COMPTE', NULL);
@@ -2127,18 +2126,18 @@ File.Delete(supportVidiged);
                 (5902503, NULL, NULL, 5902303, 5902201, 100.00, '20190701'), (5902504, NULL, NULL, 5902304, 5902202, 100.00, '20190801');
             """, ("@g", Greffe5902)));
         const string LignesSelarl = """
-            SELECT ISNULL(STRING_AGG(CONCAT(CLECR_CODE_JOURNAL, '|', CLECR_CODE_EXERCICE, '|', CLECR_NUMERO_PIECE, '|', CLECR_NUMERO_COMPTE, '|',
-                       CAST(CLECR_DEBIT AS decimal(12, 2)), '|', CAST(CLECR_CREDIT AS decimal(12, 2)), '|', CAST(CLECR_MODIFIABLE AS int), '|', CLECR_REFERENCE, '|',
-                       CONVERT(char(10), CLECR_DATE_COMPTABLE, 23), '|', CLECR_ID_UTILISATEUR, '|', IIF(CLECR_DATE_POINTAGE IS NULL, 'non pointee', 'pointee')), ' / ')
-                       WITHIN GROUP (ORDER BY CLECR_NUMERO_COMPTE), '')
-            FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_LIBELLE = 'Transfert auto. (SELARL)'
+            SELECT ISNULL(STRING_AGG(CONCAT(CodeJournal, '|', CodeExercice, '|', NumeroPiece, '|', NumeroCompte, '|',
+                       CAST(Debit AS decimal(12, 2)), '|', CAST(Credit AS decimal(12, 2)), '|', CAST(EstModifiable AS int), '|', Reference, '|',
+                       CONVERT(char(10), DateComptable, 23), '|', (SELECT IdV2 FROM soc.Compte WHERE Id = IdCompte), '|', IIF(PointeLe IS NULL, 'non pointee', 'pointee')), ' / ')
+                       WITHIN GROUP (ORDER BY NumeroCompte), '')
+            FROM fac.LigneEcriture WHERE Libelle = 'Transfert auto. (SELARL)'
             """;
         const string LignesFactures = """
-            SELECT ISNULL(STRING_AGG(CONCAT(CLECR_CODE_JOURNAL, '|', CLECR_NUMERO_PIECE, '|', CLECR_NUMERO_COMPTE, '|', CAST(CLECR_DEBIT AS decimal(12, 2)), '|',
-                       CAST(CLECR_CREDIT AS decimal(12, 2)), '|', CAST(CLECR_MODIFIABLE AS int), '|', CLECR_REFERENCE), ' / ') WITHIN GROUP (ORDER BY CLECR_NUMERO_COMPTE), '')
-            FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_LIBELLE = 'Transfert auto. factures du 02/03/2026'
+            SELECT ISNULL(STRING_AGG(CONCAT(CodeJournal, '|', NumeroPiece, '|', NumeroCompte, '|', CAST(Debit AS decimal(12, 2)), '|',
+                       CAST(Credit AS decimal(12, 2)), '|', CAST(EstModifiable AS int), '|', Reference), ' / ') WITHIN GROUP (ORDER BY NumeroCompte), '')
+            FROM fac.LigneEcriture WHERE Libelle = 'Transfert auto. factures du 02/03/2026'
             """;
-        const string Ecritures = "SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE";
+        const string Ecritures = "SELECT COUNT(*) FROM fac.LigneEcriture";
         const string FacturesDuJour = "SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE LIKE '26-SL23-%' AND FACTU_DATE_COMPTABILISATION IS NOT NULL";
         const string Journal = "SELECT COUNT(*) FROM soc.Journal";
         var gesteJour = new GesteEcran(TypeGeste.Agir, ["2026-03-02"], new Dictionary<string, string>()) { Nom = "Comptabiliser" };
@@ -2156,7 +2155,7 @@ File.Delete(supportVidiged);
             $"comptabilisées {facturesRefus}, journal des gestes {journalAvantRefus} -> {journalRefus} (attendu : refusé, rien d'écrit)");
 
         // Le jumeau : l'exercice ouvert.
-        await S("UPDATE v2.COMPTA_EXERCICE SET CEXER_ETAT_COMPTABLE = 'Ouvert' WHERE CEXER_CODE_EXERCICE = 'E2026'");
+        await S("UPDATE fac.ExerciceComptable SET EtatComptable = 'Ouvert' WHERE Code = 'E2026'");
         var journalAvant = await V(Journal);
         var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe5902, "PROC_FIGER_EXP"), gesteJour, json);
         var fait = await reponse.Content.ReadFromJsonAsync<ResultatGeste>(json);
@@ -2168,7 +2167,7 @@ File.Delete(supportVidiged);
                                        "TVA|43|70600003|0.00|100.00|0| Emoluments facturés02/03/2026";
         var (selarlLu, facturesLu, factures, compteur, journalApres) =
             (await V(LignesSelarl), await V(LignesFactures), await V(FacturesDuJour),
-             await V("SELECT CCPTU_DERNIER_CHRONO_AFFECTE FROM v2.COMPTA_COMPTEUR WHERE CCPTU_CODE_COMPTEUR = 'GENERAL' AND CCPTU_CODE_EXERCICE = 'E2026'"), await V(Journal));
+             await V("SELECT DernierNumero FROM fac.CompteurPiece WHERE CodeCompteur = 'GENERAL' AND CodeExercice = 'E2026'"), await V(Journal));
         Exiger(reponse.StatusCode == HttpStatusCode.OK && fait is { Fait: true } && fait.Message == MessageFait && selarlLu == SelarlAttendu
                && facturesLu == FacturesAttendu && factures == "4" && compteur == "43" && int.Parse(journalApres) > int.Parse(journalAvant),
             $"PROC_FIGER_EXP, greffe 5902 en SELARL, exercice ouvert : {(int)reponse.StatusCode} « {fait?.Message} » ; pièce SELARL « {selarlLu} » " +

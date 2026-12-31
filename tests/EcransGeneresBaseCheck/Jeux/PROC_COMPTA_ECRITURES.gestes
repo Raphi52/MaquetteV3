@@ -20,9 +20,9 @@ valeur: Lignes › Lignes = 62623000 ; Fournitures banc 23 ; F23 ; 30 ;
 valeur: Lignes › Lignes = 41123000 ; ; F23 ; ; 30
 resultat: fait
 message: Pièce n° 6 enregistrée au journal L23OD (exercice L23EX) : 2 lignes, 30,00 € au débit et au crédit.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_NUMERO_PIECE = 6 AND CLECR_LIBELLE = 'Fournitures banc 23' AND CLECR_REFERENCE = 'F23' AND CLECR_MODIFIABLE = 1 AND CLECR_DATE_COMPTABLE = '20110310' AND CLECR_DATE_POINTAGE IS NULL AND CLECR_ID_CFOUR_LC IS NULL => 2
-controle: SELECT CONVERT(varchar(20), SUM(CLECR_DEBIT)) + '/' + CONVERT(varchar(20), SUM(CLECR_CREDIT)) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_NUMERO_PIECE = 6 AND CLECR_NUMERO_COMPTE = '62623000' => 30.00/0.00
-controle: SELECT CCPTU_DERNIER_CHRONO_AFFECTE FROM v2.COMPTA_COMPTEUR WHERE CCPTU_CODE_COMPTEUR = 'GENERAL' AND CCPTU_CODE_EXERCICE = 'L23EX' => 6
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE CodeExercice = 'L23EX' AND CodeJournal = 'L23OD' AND NumeroPiece = 6 AND Libelle = 'Fournitures banc 23' AND Reference = 'F23' AND EstModifiable = 1 AND DateComptable = '20110310' AND PointeLe IS NULL AND IdFournisseur IS NULL => 2
+controle: SELECT CONVERT(varchar(20), CONVERT(decimal(19, 2), SUM(Debit))) + '/' + CONVERT(varchar(20), CONVERT(decimal(19, 2), SUM(Credit))) FROM fac.LigneEcriture WHERE CodeExercice = 'L23EX' AND NumeroPiece = 6 AND NumeroCompte = '62623000' => 30.00/0.00
+controle: SELECT DernierNumero FROM fac.CompteurPiece WHERE CodeCompteur = 'GENERAL' AND CodeExercice = 'L23EX' => 6
 ---
 # 3. Une pièce non équilibrée (le n° qu'elle aurait : 7). Jumeau accepté : bloc 2.
 geste: Creer
@@ -58,7 +58,7 @@ valeur: Lignes › Compte crédité = 70623000
 valeur: Lignes › Montant = 12,34
 resultat: fait
 message: Pièce n° 7 enregistrée au journal L23BQ (exercice L23EX) : 2 lignes, 12,34 € au débit et au crédit.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_JOURNAL = 'L23BQ' AND CLECR_NUMERO_PIECE = 7 AND CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_LIBELLE = 'Intérêts avril 23' AND CLECR_REFERENCE = 'REL-04' AND ((CLECR_NUMERO_COMPTE = '51203000' AND CLECR_DEBIT = 12.34 AND CLECR_CREDIT = 0) OR (CLECR_NUMERO_COMPTE = '70623000' AND CLECR_CREDIT = 12.34 AND CLECR_DEBIT = 0)) => 2
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE CodeJournal = 'L23BQ' AND NumeroPiece = 7 AND CodeExercice = 'L23EX' AND Libelle = 'Intérêts avril 23' AND Reference = 'REL-04' AND ((NumeroCompte = '51203000' AND Debit = 12.34 AND Credit = 0) OR (NumeroCompte = '70623000' AND Credit = 12.34 AND Debit = 0)) => 2
 ---
 # 6. Un compte interdit au journal (L23OD : 70623002). Jumeau accepté : bloc 2 (70623000, permis).
 geste: Creer
@@ -107,7 +107,7 @@ valeur: Lignes › Montant = 8
 valeur: Lignes › Confirmer les comptes en sommeil = oui
 resultat: fait
 message: Pièce n° 8 enregistrée au journal L23OD (exercice L23EX) : 2 lignes, 8,00 € au débit et au crédit.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_NUMERO_PIECE = 8 AND CLECR_CODE_JOURNAL = 'L23OD' => 2
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE CodeExercice = 'L23EX' AND NumeroPiece = 8 AND CodeJournal = 'L23OD' => 2
 ---
 # 10. Un mouvement bancaire (51423000, une banque 514 pointable) sur l'exercice pré-clôturé L23EP. Jumeau accepté : bloc 5 (L23EX, ouvert).
 geste: Creer
@@ -168,8 +168,8 @@ valeur: Lignes › Lignes = 60623000 ; ; ; 100 ;
 valeur: Lignes › Équilibrer la pièce = oui
 resultat: fait
 message: Pièce n° 1 enregistrée au journal L23CAI (exercice L23E90) : 3 lignes, 120,00 € au débit et au crédit. Équilibrée : TVA 44566000 20,00 € au débit, contrepartie 53023000 120,00 € au crédit.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_CODE_JOURNAL = 'L23CAI' AND CLECR_NUMERO_PIECE = 1 AND CLECR_LIBELLE = 'Achat équilibré 23' AND CLECR_DATE_COMPTABLE = '20900210' AND ((CLECR_NUMERO_COMPTE = '60623000' AND CLECR_DEBIT = 100 AND CLECR_CREDIT = 0) OR (CLECR_NUMERO_COMPTE = '44566000' AND CLECR_DEBIT = 20 AND CLECR_CREDIT = 0) OR (CLECR_NUMERO_COMPTE = '53023000' AND CLECR_CREDIT = 120 AND CLECR_DEBIT = 0)) => 3
-controle: SELECT CCPTU_DERNIER_CHRONO_AFFECTE FROM v2.COMPTA_COMPTEUR WHERE CCPTU_CODE_COMPTEUR = 'GENERAL' AND CCPTU_CODE_EXERCICE = 'L23E90' => 1
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE CodeExercice = 'L23E90' AND CodeJournal = 'L23CAI' AND NumeroPiece = 1 AND Libelle = 'Achat équilibré 23' AND DateComptable = '20900210' AND ((NumeroCompte = '60623000' AND Debit = 100 AND Credit = 0) OR (NumeroCompte = '44566000' AND Debit = 20 AND Credit = 0) OR (NumeroCompte = '53023000' AND Credit = 120 AND Debit = 0)) => 3
+controle: SELECT DernierNumero FROM fac.CompteurPiece WHERE CodeCompteur = 'GENERAL' AND CodeExercice = 'L23E90' => 1
 ---
 # 15. Une charge à 20 % dont la TVA saisie ne fait pas le compte (9,00 au lieu de 10,00) : RIG v2 le demande (m_VerifVentilTVA :3393-3404) ; sans
 # « Confirmer la TVA », la case est en rouge. Jumeau accepté : bloc 16.
@@ -195,7 +195,7 @@ valeur: Lignes › Lignes = 41123000 ; ; ; ; 59
 valeur: Lignes › Confirmer la TVA = oui
 resultat: fait
 message: Pièce n° 2 enregistrée au journal L23OD (exercice L23E90) : 3 lignes, 59,00 € au débit et au crédit.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_NUMERO_PIECE = 2 AND CLECR_LIBELLE = 'Achat ventilé 23' => 3
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE CodeExercice = 'L23E90' AND CodeJournal = 'L23OD' AND NumeroPiece = 2 AND Libelle = 'Achat ventilé 23' => 3
 ---
 # 17. Comptabilité SAGE (EXPRESSO_TYPE_COMPTA, PIECE.cls:297-299) sans dossier d'import (SAGE_IMPORT_PATH vide, TransfertSage :318-321) : rien
 # en base ni dans un fichier. Jumeau accepté : bloc 20.
@@ -208,7 +208,7 @@ valeur: Lignes › Lignes = 62623000 ; Fournitures SAGE 23 ; S23 ; 7 ;
 valeur: Lignes › Lignes = 41123000 ; ; S23 ; ; 7
 resultat: refuse
 message: Le chemin d'import SAGE n'est pas paramétré (SAGE_IMPORT_PATH). Rien n'est écrit.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'S23' => 0
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Reference = 'S23' => 0
 ---
 # 18. SAGE, le dossier d'import introuvable (TransfertSage :323-326). Jumeau accepté : bloc 20.
 geste: Creer
@@ -219,7 +219,7 @@ valeur: Lignes › Lignes = 62623000 ; Fournitures SAGE 23 ; S23 ; 7 ;
 valeur: Lignes › Lignes = 41123000 ; ; S23 ; ; 7
 resultat: refuse
 message: Le chemin d'import SAGE paramètré est introuvable : Z:\rig-v3-banc-23-introuvable. Rien n'est écrit.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'S23' => 0
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Reference = 'S23' => 0
 ---
 # 19. Un autre type (« DUAL ») : PIECE.Insertion n'écrit ni en base (:202) ni vers SAGE (:297). Jumeau accepté : bloc 20.
 geste: Creer
@@ -230,7 +230,7 @@ valeur: Lignes › Lignes = 62623000 ; Fournitures SAGE 23 ; S23 ; 7 ;
 valeur: Lignes › Lignes = 41123000 ; ; S23 ; ; 7
 resultat: refuse
 message: Le type de comptabilité du greffe (EXPRESSO_TYPE_COMPTA « DUAL ») n'écrit la pièce ni dans Expresso ni vers SAGE : RIG v2 ne l'enregistre nulle part. Rien n'est écrit.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'S23' => 0
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Reference = 'S23' => 0
 ---
 # 20. Jumeau : la comptabilité Expresso remise (« EXPRESSO », la valeur par défaut), la même pièce s'écrit en base (en 2090, L23E90 :
 # les numéros de L23EX ne bougent pas).
@@ -242,4 +242,4 @@ valeur: Lignes › Lignes = 62623000 ; Fournitures SAGE 23 ; S23 ; 7 ;
 valeur: Lignes › Lignes = 41123000 ; ; S23 ; ; 7
 resultat: fait
 contient: enregistrée au journal L23OD (exercice L23E90) : 2 lignes, 7,00 € au débit et au crédit.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'S23' AND CLECR_LIBELLE = 'Fournitures SAGE 23' AND CLECR_CODE_JOURNAL = 'L23OD' => 2
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Reference = 'S23' AND Libelle = 'Fournitures SAGE 23' AND CodeJournal = 'L23OD' => 2

@@ -281,7 +281,7 @@ partial class Program
         ["dossiers RCS"] = 0,
         ["procédures collectives et audiences"] = 0,
         ["facturation"] = 349,
-        ["éditions et échanges"] = 345,
+        ["éditions et échanges"] = 344,
         ["documents"] = 81,
         [NonReprise] = 0,
     };
@@ -292,7 +292,7 @@ partial class Program
 
     /// <summary>Occurrences du schéma v2 nommé sans sa table (v2.{table}, préfixe "v2." passé à une requête), relevées le 21/12/2026 (37) ;
     /// 35 après le lot 4 (la fiche du dossier et LectureActeurs lisent les tables de codes du domaine des référentiels dans ref.*) ; 34 après le lot 21.</summary>
-    const int PlafondDynamiques = 32;
+    const int PlafondDynamiques = 27;
 }
 
 /// <summary>Le relevé des lectures du schéma v2 dans le code du dépôt.</summary>

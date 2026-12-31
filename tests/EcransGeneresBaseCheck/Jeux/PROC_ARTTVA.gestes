@@ -52,7 +52,7 @@ valeur: Création des comptes › Créer les comptes absents = oui
 resultat: fait
 message: Taux de TVA L15N25 créé : 25,50 %, applicable depuis le {J+0} ; compte créé en comptabilité : 70600000.
 controle: SELECT CONCAT(Libelle, '/', CAST(Taux AS decimal(5, 2)), '/', NumeroCompteTva, '/', NumeroCompteEmolument, '/', CASE WHEN CAST(DateApplication AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END) FROM fac.TauxTva WHERE Code = 'L15N25' => TVA à 25.5 banc/25.50/44571400/70600000/du jour
-controle: SELECT CONCAT(c.CCPTE_LIBELLE, '/', c.CCPTE_NATURE, '/', c.CCPTE_SENS_SAISIE, '/', CASE WHEN c.CCPTE_ID_TVA = t.Id THEN 'lie' ELSE 'non lie' END, '/', c.CCPTE_BLOC_NOTES) FROM v2.COMPTA_COMPTE AS c JOIN fac.TauxTva AS t ON t.Code = 'L15N25' WHERE c.CCPTE_NUMERO_COMPTE = '70600000' => Emolument HT à 25,5/PRO/C/lie/Création automatique via l'outil des taux de Tva.
+controle: SELECT CONCAT(c.Libelle, '/', c.Nature, '/', c.SensSaisie, '/', CASE WHEN c.IdTauxTva = t.Id THEN 'lie' ELSE 'non lie' END, '/', c.BlocNotes) FROM fac.Compte AS c JOIN fac.TauxTva AS t ON t.Code = 'L15N25' WHERE c.Code = '70600000' => Emolument HT à 25,5/PRO/C/lie/Création automatique via l'outil des taux de Tva.
 controle: SELECT TOP (1) Code FROM fac.TauxTva WHERE DateApplication <= GETDATE() AND Code NOT LIKE 'D%' AND Taux <> 0 ORDER BY DateApplication DESC => L15N25
 ---
 # CREE : un taux plus fort que 100 est ramene a 100 (txtTaux_LostFocus), applicable au 01/01/2031 (jumeau du bloc 2 : date future).

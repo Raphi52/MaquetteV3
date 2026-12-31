@@ -27,15 +27,15 @@ valeur: Localité = LYON
 valeur: Compte = 62623000
 resultat: fait
 message: Fournisseur F23NEW créé.
-controle: SELECT CONCAT(CFOUR_DESIGNATION, '/', CFOUR_LIGNE_ADRESSE, '/', CFOUR_CODE_POSTAL, '/', CFOUR_VILLE, '/', CFOUR_NUMERO_COMPTE_ASSOCIE) FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_CODE_FOURNISSEUR = 'F23NEW' => Fournisseur neuf 23/3 rue du Banc/69000/LYON/62623000
+controle: SELECT CONCAT(f.Designation, '/', a.NomVoie, '/', a.CodePostal, '/', a.Localite, '/', f.NumeroCompte) FROM fac.Fournisseur AS f JOIN rcs.Adresse AS a ON a.Id = f.IdAdresse WHERE f.Code = 'F23NEW' => Fournisseur neuf 23/3 rue du Banc/69000/LYON/62623000
 ---
-# 4. Sans compte associé : CFOUR_NUMERO_COMPTE_ASSOCIE = '' (RIG v2 écrit une chaîne vide : CPRO de RIG_DEV).
+# 4. Sans compte associé : NumeroCompte vide.
 geste: Ajouter
 valeur: Code = F23VIDE
 valeur: Désignation = Sans compte 23
 resultat: fait
 message: Fournisseur F23VIDE créé.
-controle: SELECT COUNT(*) FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_CODE_FOURNISSEUR = 'F23VIDE' AND CFOUR_NUMERO_COMPTE_ASSOCIE = '' => 1
+controle: SELECT COUNT(*) FROM fac.Fournisseur WHERE Code = 'F23VIDE' AND NumeroCompte IS NULL => 1
 ---
 # 5. Modifier la ville de F23B.
 geste: Modifier
@@ -43,7 +43,7 @@ ids: 2300502
 valeur: Localité = ROMANS
 resultat: fait
 message: Fournisseur F23B modifié.
-controle: SELECT CONCAT(CFOUR_CODE_FOURNISSEUR, '/', CFOUR_VILLE, '/', CFOUR_SUITE_ADRESSE) FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_ID_CFOUR = 2300502 => F23B/ROMANS/Bâtiment B
+controle: SELECT CONCAT(f.Code, '/', a.Localite, '/', a.SuiteAdresse) FROM fac.Fournisseur AS f JOIN rcs.Adresse AS a ON a.Id = f.IdAdresse WHERE f.Id = 2300502 => F23B/ROMANS/Bâtiment B
 ---
 # 6. Supprimer un fournisseur payé par lettre-chèque : refusé. Jumeau accepté : bloc 7.
 geste: Supprimer
@@ -56,4 +56,4 @@ geste: Supprimer
 ids: 2300502
 resultat: fait
 message: Fournisseur F23B supprimé.
-controle: SELECT COUNT(*) FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_ID_CFOUR = 2300502 => 0
+controle: SELECT COUNT(*) FROM fac.Fournisseur WHERE Id = 2300502 => 0

@@ -46,7 +46,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["CODE_CHIFFRE"] = "pcol.TypeChiffre", ["CODE_ETAPE_CALENDRIER"] = "pcol.TypeEtapeCalendrier", ["MODE_PRESENTATION"] = "pcol.ModePresentation", ["QUALIF_JURIDICTION"] = "pcol.QualiteJuridiction",
         ["QUALIF_PROCEDURE"] = "pcol.QualiteProcedure", ["DEMAT_ORIGINE"] = "pcol.OrigineInstance",
         ["INTERVENANT"] = "rcs.IntervenantRelance",
-        ["MODE_PAIEMENT"] = "fac.ModePaiement", ["CODE_TARIF_BODACC"] = "fac.TarifBodacc", ["CODE_LC_MODELE"] = "fac.ModeleLettreCheque",
+        ["MODE_PAIEMENT"] = "fac.ModePaiement", ["CODE_TARIF_BODACC"] = "fac.TarifBodacc", ["CODE_LC_MODELE"] = "fac.ModeleLettreCheque", ["COMPTA_COMPTE"] = "fac.Compte", ["COMPTA_JOURNAL"] = "fac.JournalComptable", ["COMPTA_EXERCICE"] = "fac.ExerciceComptable",
     };
 
     /// <summary>Les listes FERMEES (modele-cible.md § 2.3) : ni table ni ligne a ajouter, un CHECK borne le code et son libelle est ici. Une source SQL aux colonnes Code et Libelle.</summary>

@@ -35,8 +35,8 @@ resultat: fait
 message: 1 écriture pointée (REL-02) sur le compte 51203000 ; solde en banque : 750,00 € C. 2 écritures refusées, en rouge.
 erreur: ligne 2300005 = Cette écriture est déjà pointée (05/03/2011).
 erreur: ligne 2300013 = L'exercice L23EP n'est pas ouvert : ses écritures ne se pointent plus.
-controle: SELECT CONCAT(CLECR_REFERENCE_POINTAGE, '/', CONVERT(char(10), CLECR_DATE_POINTAGE, 126)) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300003 => REL-02/2011-02-28
-controle: SELECT CONVERT(varchar(20), CCPTE_SOLDE_EN_BANQUE) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '51203000' => 750.00
+controle: SELECT CONCAT(ReferencePointage, '/', CONVERT(char(10), PointeLe, 126)) FROM fac.LigneEcriture WHERE Id = 2300003 => REL-02/2011-02-28
+controle: SELECT CONVERT(varchar(20), CONVERT(decimal(19, 2), SoldeEnBanque)) FROM fac.Compte WHERE Code = '51203000' => 750.00
 ---
 # 5. Deux comptes dans les lignes cochées : refusé. Jumeau accepté : bloc 4.
 geste: Agir Pointer
@@ -50,8 +50,8 @@ geste: Agir Dépointer
 ids: 2300003
 resultat: fait
 message: 1 écriture dépointée sur le compte 51203000 ; solde en banque : 1 000,00 € C.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300003 AND CLECR_REFERENCE_POINTAGE IS NULL AND CLECR_DATE_POINTAGE IS NULL => 1
-controle: SELECT CONVERT(varchar(20), CCPTE_SOLDE_EN_BANQUE) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '51203000' => 1000.00
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Id = 2300003 AND ReferencePointage IS NULL AND PointeLe IS NULL => 1
+controle: SELECT CONVERT(varchar(20), CONVERT(decimal(19, 2), SoldeEnBanque)) FROM fac.Compte WHERE Code = '51203000' => 1000.00
 ---
 # 7. L'état de rapprochement au 31/12/2011 : Expresso_ERB.rpt dans la file des éditions.
 geste: Agir Éditer l'état de rapprochement

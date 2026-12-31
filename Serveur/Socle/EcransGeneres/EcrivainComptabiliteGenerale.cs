@@ -111,22 +111,22 @@ internal static class PiecesComptablesV2
             return (null, $"Le type de comptabilité du greffe (EXPRESSO_TYPE_COMPTA « {typeCompta} ») n'écrit la pièce ni dans Expresso ni vers SAGE : RIG v2 ne l'enregistre nulle part. Rien n'est écrit.");
         string? compteur = null;
         DateTime? sommeil = null;
-        await using (var r = await geste.LireAsync("SELECT CJOUR_CODE_COMPTEUR, CJOUR_DATE_SOMMEIL FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = @j", ct,
+        await using (var r = await geste.LireAsync("SELECT CodeCompteur, EnSommeilLe FROM fac.JournalComptable WHERE Code = @j AND EstActif = 1", ct,
                          new SqlParameter("@j", journal)))
             if (await r.ReadAsync(ct))
             {
-                compteur = FormeLigne.Texte(r, "CJOUR_CODE_COMPTEUR").Trim();
-                sommeil = FormeLigne.DateDe(r, "CJOUR_DATE_SOMMEIL");
+                compteur = FormeLigne.Texte(r, "CodeCompteur").Trim();
+                sommeil = FormeLigne.DateDe(r, "EnSommeilLe");
             }
         if (compteur is null) return (null, $"Impossible de trouver de journal avec ce code : {journal}.");
         if (sommeil is not null) return (null, $"Impossible d'insérer une ligne d'écriture sur un journal en sommeil : {journal}.");
         long? dernier = null;
         DateTime ouverture = default, cloture = default;
         await using (var r = await geste.LireAsync("""
-            SELECT c.CCPTU_DERNIER_CHRONO_AFFECTE, e.CEXER_DATE_OUVERTURE, e.CEXER_DATE_CLOTURE
-            FROM v2.COMPTA_COMPTEUR AS c WITH (UPDLOCK, HOLDLOCK)
-            INNER JOIN v2.COMPTA_EXERCICE AS e WITH (UPDLOCK, HOLDLOCK) ON e.CEXER_CODE_EXERCICE = c.CCPTU_CODE_EXERCICE
-            WHERE c.CCPTU_CODE_COMPTEUR = @compteur AND c.CCPTU_CODE_EXERCICE = @exercice
+            SELECT c.DernierNumero, e.DateOuverture, e.DateCloture
+            FROM fac.CompteurPiece AS c WITH (UPDLOCK, HOLDLOCK)
+            INNER JOIN fac.ExerciceComptable AS e WITH (UPDLOCK, HOLDLOCK) ON e.Code = c.CodeExercice
+            WHERE c.CodeCompteur = @compteur AND c.CodeExercice = @exercice
             """, ct, new SqlParameter("@compteur", compteur), new SqlParameter("@exercice", exercice)))
             if (await r.ReadAsync(ct))
             {
@@ -140,21 +140,28 @@ internal static class PiecesComptablesV2
             // DateDiff("d", DATE_COMPTABLE, ouverture) > 0 ou DateDiff("d", DATE_COMPTABLE, clôture) < 0 (PIECE.cls:267) : au jour près.
             if (l.DateComptable.Date < ouverture.Date || l.DateComptable.Date > cloture.Date)
                 return (null, $"La pièce a une date comptable ({l.DateComptable:yyyy-MM-dd}) en dehors de l'exercice {exercice}");
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        await AjouterComptesAsync(geste, lignes.Select(l => l.Compte), ct);
         foreach (var l in lignes)
-            await geste.InsererAsync("v2.COMPTA_LIGNE_ECRITURE", "CLECR_ID_LIGNE_ECRITURE", new Dictionary<string, object?>
+            await geste.InsererAsync("fac.LigneEcriture", "Id", new Dictionary<string, object?>
             {
-                ["CLECR_NUMERO_COMPTE"] = l.Compte, ["CLECR_CODE_JOURNAL"] = journal, ["CLECR_CODE_EXERCICE"] = exercice, ["CLECR_NUMERO_PIECE"] = piece,
-                ["CLECR_LIBELLE"] = l.Libelle.Length > 255 ? l.Libelle[..255] : l.Libelle, ["CLECR_DEBIT"] = decimal.Round(l.Debit, 2),
-                ["CLECR_CREDIT"] = decimal.Round(l.Credit, 2), ["CLECR_MODIFIABLE"] = l.Modifiable,
-                ["CLECR_REFERENCE"] = string.IsNullOrEmpty(l.Reference) ? null : l.Reference, ["CLECR_DATE_COMPTABLE"] = l.DateComptable,
-                ["CLECR_DATE_CREATION"] = geste.Maintenant, ["CLECR_DATE_DERNIERE_MODIFICATION"] = geste.Maintenant, ["CLECR_DATE_POINTAGE"] = l.DatePointage,
-                ["CLECR_REFERENCE_POINTAGE"] = l.ReferencePointage, ["CLECR_ID_UTILISATEUR"] = utilisateur, ["CLECR_ID_CFOUR_LC"] = l.FournisseurLc is > 0 ? l.FournisseurLc : null,
-                ["CLECR_DATE_EDITION_LC"] = null, ["CLECR_DATE_ORIGINE"] = l.DateOrigine,
+                ["NumeroCompte"] = l.Compte, ["CodeJournal"] = journal, ["CodeExercice"] = exercice, ["NumeroPiece"] = piece,
+                ["Libelle"] = l.Libelle.Length > 255 ? l.Libelle[..255] : l.Libelle, ["Debit"] = decimal.Round(l.Debit, 2),
+                ["Credit"] = decimal.Round(l.Credit, 2), ["EstModifiable"] = l.Modifiable,
+                ["Reference"] = string.IsNullOrEmpty(l.Reference) ? null : l.Reference, ["DateComptable"] = l.DateComptable,
+                ["CreeLe"] = geste.Maintenant, ["ModifieLe"] = geste.Maintenant, ["PointeLe"] = l.DatePointage,
+                ["ReferencePointage"] = l.ReferencePointage, ["IdCompte"] = geste.Agent.Id, ["IdFournisseur"] = l.FournisseurLc is > 0 ? l.FournisseurLc : null,
+                ["LettreChequeEditeeLe"] = null, ["DateOrigine"] = l.DateOrigine,
             }, ct);
-        await geste.EcrireAsync("UPDATE v2.COMPTA_COMPTEUR SET CCPTU_DERNIER_CHRONO_AFFECTE = @piece WHERE CCPTU_CODE_COMPTEUR = @compteur AND CCPTU_CODE_EXERCICE = @exercice",
+        await geste.EcrireAsync("UPDATE fac.CompteurPiece SET DernierNumero = @piece WHERE CodeCompteur = @compteur AND CodeExercice = @exercice",
             ct, new SqlParameter("@piece", piece), new SqlParameter("@compteur", compteur), new SqlParameter("@exercice", exercice));
         return (piece, null);
+    }
+
+    /// <summary>RIG v2 passe une piece automatique (journee, remise, TVA, SELARL) sur un compte que le plan n'a pas : il entre au plan inactif (Base/migrations/FAC-004), comme a l'import.</summary>
+    internal static async Task AjouterComptesAsync(GesteEnCours geste, IEnumerable<string> comptes, CancellationToken ct)
+    {
+        foreach (var compte in comptes.Distinct(StringComparer.OrdinalIgnoreCase))
+            await geste.EcrireAsync("IF NOT EXISTS (SELECT 1 FROM fac.Compte WITH (UPDLOCK, HOLDLOCK) WHERE Code = @c) INSERT INTO fac.Compte (Code, EstActif) VALUES (@c, 0)", ct, new SqlParameter("@c", compte));
     }
 
     /// <summary>
@@ -223,15 +230,15 @@ internal sealed class EcrivainPlanComptable : IEcrivainEcran
     private static async Task<CompteLu?> LireAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT CCPTE_NUMERO_COMPTE, CCPTE_LIBELLE, CCPTE_NATURE, CCPTE_SENS_SAISIE, CCPTE_CENTRALISABLE, CCPTE_POINTABLE, CCPTE_ID_TVA, CCPTE_DATE_SOMMEIL,
-                   CCPTE_BLOC_NOTES, CCPTE_REPORT_AUTO, CCPTE_PRIVE
-            FROM v2.COMPTA_COMPTE WITH (UPDLOCK) WHERE CCPTE_NUMERO_COMPTE = @n
+            SELECT Code, Libelle, Nature, SensSaisie, EstCentralisable, EstPointable, IdTauxTva, EnSommeilLe,
+                   BlocNotes, EstReportAuto, EstPrive
+            FROM fac.Compte WITH (UPDLOCK) WHERE Code = @n AND EstActif = 1
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return null;
-        return new CompteLu(FormeLigne.Texte(r, "CCPTE_NUMERO_COMPTE").Trim(), FormeLigne.Texte(r, "CCPTE_LIBELLE"), FormeLigne.Texte(r, "CCPTE_NATURE").Trim(),
-            FormeLigne.Texte(r, "CCPTE_SENS_SAISIE").Trim(), CriteresConsultation.Vrai(r, "CCPTE_CENTRALISABLE"), CriteresConsultation.Vrai(r, "CCPTE_POINTABLE"),
-            CriteresConsultation.EntierDe(r, "CCPTE_ID_TVA"), FormeLigne.DateDe(r, "CCPTE_DATE_SOMMEIL"), FormeLigne.Texte(r, "CCPTE_BLOC_NOTES") is { Length: > 0 } n ? n : null,
-            CriteresConsultation.Vrai(r, "CCPTE_REPORT_AUTO"), CriteresConsultation.Vrai(r, "CCPTE_PRIVE"));
+        return new CompteLu(FormeLigne.Texte(r, "Code").Trim(), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "Nature").Trim(),
+            FormeLigne.Texte(r, "SensSaisie").Trim(), CriteresConsultation.Vrai(r, "EstCentralisable"), CriteresConsultation.Vrai(r, "EstPointable"),
+            CriteresConsultation.EntierDe(r, "IdTauxTva"), FormeLigne.DateDe(r, "EnSommeilLe"), FormeLigne.Texte(r, "BlocNotes") is { Length: > 0 } n ? n : null,
+            CriteresConsultation.Vrai(r, "EstReportAuto"), CriteresConsultation.Vrai(r, "EstPrive"));
     }
 
     /// <summary>La nature que RIG v2 propose pour un numéro (cboNature_GotFocus :79-124).</summary>
@@ -304,7 +311,7 @@ internal sealed class EcrivainPlanComptable : IEcrivainEcran
                 if (racine is null) erreurs.Add(new ChampEnErreur(LecteurPlanComptable.ColTva, "Seul un compte de classe 2, 6 ou 7 porte un compte de TVA."));
                 else
                 {
-                    await using var r = await geste.LireAsync("SELECT TOP (1) Id AS ARTTV_ID_ARTTV FROM fac.TauxTva WHERE NumeroCompteTva = @c AND NumeroCompteTva LIKE @racine ORDER BY Id", ct,
+                    await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.TauxTva WHERE NumeroCompteTva = @c AND NumeroCompteTva LIKE @racine ORDER BY Id", ct,
                         new SqlParameter("@c", tvaSaisie), new SqlParameter("@racine", racine + "%"));
                     if (await r.ReadAsync(ct)) idTva = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
                     else erreurs.Add(new ChampEnErreur(LecteurPlanComptable.ColTva, $"Aucun taux de TVA n'a le compte {tvaSaisie} (racine {racine}) : choisissez-en un de « Taux de TVA »."));
@@ -313,16 +320,16 @@ internal sealed class EcrivainPlanComptable : IEcrivainEcran
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser(string.Join(" ; ", erreurs.Select(e => e.Message)), erreurs);
 
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         if (nouveau)
         {
             await geste.EcrireAsync("""
-                INSERT INTO v2.COMPTA_COMPTE (CCPTE_NUMERO_COMPTE, CCPTE_LIBELLE, CCPTE_NATURE, CCPTE_CENTRALISABLE, CCPTE_POINTABLE, CCPTE_SENS_SAISIE, CCPTE_ID_TVA,
-                    CCPTE_ID_UTILISATEUR, CCPTE_DATE_MODIF, CCPTE_BLOC_NOTES, CCPTE_REPORT_AUTO, CCPTE_PRIVE)
-                VALUES (@numero, @libelle, @nature, @centralisable, @pointable, @sens, @tva, @utilisateur, @maintenant, @notes, @report, @prive)
+                IF NOT EXISTS (SELECT 1 FROM fac.Compte WITH (UPDLOCK, HOLDLOCK) WHERE Code = @numero) INSERT INTO fac.Compte (Code) VALUES (@numero);
+                UPDATE fac.Compte SET EstActif = 1, Libelle = @libelle, Nature = @nature, EstCentralisable = @centralisable, EstPointable = @pointable, SensSaisie = @sens, IdTauxTva = @tva,
+                       IdCompte = @utilisateur, ModifieLe = @maintenant, BlocNotes = @notes, EstReportAuto = @report, EstPrive = @prive
+                WHERE Code = @numero
                 """, ct, new SqlParameter("@numero", numero), new SqlParameter("@libelle", libelle), new SqlParameter("@nature", nature),
                 new SqlParameter("@centralisable", centralisable), new SqlParameter("@pointable", pointable), new SqlParameter("@sens", sens),
-                new SqlParameter("@tva", idTva ?? 0), new SqlParameter("@utilisateur", (object?)utilisateur ?? DBNull.Value),
+                new SqlParameter("@tva", (object?)idTva ?? DBNull.Value), new SqlParameter("@utilisateur", geste.Agent.Id),
                 new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@notes", string.IsNullOrEmpty(notes) ? DBNull.Value : notes),
                 new SqlParameter("@report", report), new SqlParameter("@prive", prive));
             var conseil = numero.StartsWith("512", StringComparison.Ordinal) || numero.StartsWith("514", StringComparison.Ordinal) || numero.StartsWith("530", StringComparison.Ordinal)
@@ -331,14 +338,14 @@ internal sealed class EcrivainPlanComptable : IEcrivainEcran
                 new TraceGeste("reglage", $"le compte {numero}", numero, "a cree", null, new { Libelle = libelle, Nature = nature, Sens = sens, Pointable = pointable }));
         }
         await geste.EcrireAsync("""
-            UPDATE v2.COMPTA_COMPTE SET CCPTE_LIBELLE = @libelle, CCPTE_NATURE = @nature, CCPTE_CENTRALISABLE = @centralisable, CCPTE_POINTABLE = @pointable,
-                   CCPTE_SENS_SAISIE = @sens, CCPTE_ID_TVA = @tva, CCPTE_DATE_SOMMEIL = @sommeil, CCPTE_ID_UTILISATEUR = @utilisateur, CCPTE_DATE_MODIF = @maintenant,
-                   CCPTE_BLOC_NOTES = @notes, CCPTE_REPORT_AUTO = @report, CCPTE_PRIVE = @prive
-            WHERE CCPTE_NUMERO_COMPTE = @numero
+            UPDATE fac.Compte SET Libelle = @libelle, Nature = @nature, EstCentralisable = @centralisable, EstPointable = @pointable,
+                   SensSaisie = @sens, IdTauxTva = @tva, EnSommeilLe = @sommeil, IdCompte = @utilisateur, ModifieLe = @maintenant,
+                   BlocNotes = @notes, EstReportAuto = @report, EstPrive = @prive
+            WHERE Code = @numero
             """, ct, new SqlParameter("@numero", numero), new SqlParameter("@libelle", libelle), new SqlParameter("@nature", nature),
             new SqlParameter("@centralisable", centralisable), new SqlParameter("@pointable", pointable), new SqlParameter("@sens", sens),
             new SqlParameter("@tva", idTva is > 0 ? idTva : DBNull.Value), new SqlParameter("@sommeil", actif ? DBNull.Value : geste.Maintenant),
-            new SqlParameter("@utilisateur", (object?)utilisateur ?? DBNull.Value), new SqlParameter("@maintenant", geste.Maintenant),
+            new SqlParameter("@utilisateur", geste.Agent.Id), new SqlParameter("@maintenant", geste.Maintenant),
             new SqlParameter("@notes", string.IsNullOrEmpty(notes) ? DBNull.Value : notes), new SqlParameter("@report", report), new SqlParameter("@prive", prive));
         return IssueGeste.Ecrit($"Compte {numero} modifié.", [numero],
             new TraceGeste("reglage", $"le compte {numero}", numero, "a modifie", new { avant!.Libelle, avant.Nature, avant.Sens, Actif = avant.Sommeil is null },
@@ -360,9 +367,15 @@ internal sealed class EcrivainPlanComptable : IEcrivainEcran
         if (numero is "44551000" or "44571000")
             return IssueGeste.Refuser("Ce compte n'est pas supprimable. Il s'agit d'un compte indispensable au fonctionnement de l'outil de TVA.");
         if (await UtiliseParLesParametresAsync(geste, numero, ct) is not null) return IssueGeste.Refuser("Le compte sélectionné est utilisé dans les paramètres globaux.");
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_NUMERO_COMPTE = @n", ct, new SqlParameter("@n", numero)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.LigneEcriture WHERE NumeroCompte = @n", ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0) return IssueGeste.Refuser("Le compte sélectionné est utilisé dans des écritures.");
-        await geste.EcrireAsync("DELETE FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @n", ct, new SqlParameter("@n", numero));
+        // Un fournisseur, un journal ou un modele qui le designe garde son numero, comme dans RIG v2 : le compte sort alors du plan sans quitter la base.
+        await geste.EcrireAsync("""
+            IF EXISTS (SELECT 1 FROM fac.Fournisseur WHERE NumeroCompte = @n) OR EXISTS (SELECT 1 FROM fac.JournalComptable WHERE NumeroCompteContrepartie = @n)
+               OR EXISTS (SELECT 1 FROM fac.LigneModeleEcriture WHERE NumeroCompte = @n)
+                UPDATE fac.Compte SET EstActif = 0, EnSommeilLe = NULL WHERE Code = @n
+            ELSE DELETE FROM fac.Compte WHERE Code = @n
+            """, ct, new SqlParameter("@n", numero));
         return IssueGeste.Ecrit($"Compte {numero} supprimé.", [numero],
             new TraceGeste("reglage", $"le compte {numero}", numero, "a supprime", new { compte.Libelle, compte.Nature }, null));
     }
@@ -379,7 +392,7 @@ internal sealed class EcrivainPlanComptable : IEcrivainEcran
             { erreurs.Add(IssueGeste.Ligne(numero, "Vous ne pouvez pas mettre ce compte en sommeil. Il s'agit d'un compte indispensable au fonctionnement de l'outil de TVA.")); continue; }
             if (sommeil && await UtiliseParLesParametresAsync(geste, numero, ct) is not null)
             { erreurs.Add(IssueGeste.Ligne(numero, "Le compte sélectionné est utilisé dans les paramètres globaux.")); continue; }
-            await geste.EcrireAsync("UPDATE v2.COMPTA_COMPTE SET CCPTE_DATE_SOMMEIL = @sommeil WHERE CCPTE_NUMERO_COMPTE = @n", ct,
+            await geste.EcrireAsync("UPDATE fac.Compte SET EnSommeilLe = @sommeil WHERE Code = @n", ct,
                 new SqlParameter("@sommeil", sommeil ? geste.Maintenant : DBNull.Value), new SqlParameter("@n", numero));
             traces.Add(new TraceGeste("reglage", $"le compte {numero}", numero, "a modifie", new { Actif = compte.Sommeil is null }, new { Actif = !sommeil }));
             faits.Add(numero);
@@ -393,7 +406,7 @@ internal sealed class EcrivainPlanComptable : IEcrivainEcran
     private static async Task<IssueGeste> ImprimerAsync(GesteEnCours geste, CancellationToken ct)
     {
         int n;
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_COMPTE", ct))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Compte WHERE EstActif = 1", ct))
             n = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
         if (n == 0) return IssueGeste.Refuser(EditionsEtatsV2.AucunElement);
         const string titre = "PLAN COMPTABLE - COMPTES TOUS STATUTS";
@@ -431,15 +444,15 @@ internal sealed class EcrivainJournauxComptables : IEcrivainEcran
     private static async Task<JournalLu?> LireAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT CJOUR_CODE_JOURNAL, CJOUR_LIBELLE, CJOUR_NATURE, CJOUR_COMPTE_CONTREPARTIE, CJOUR_CODE_COMPTEUR, CJOUR_LISTE_COMPTES_FAVORIS,
-                   CJOUR_LISTE_COMPTES_INTERDITS, CJOUR_DATE_SOMMEIL
-            FROM v2.COMPTA_JOURNAL WITH (UPDLOCK) WHERE CJOUR_CODE_JOURNAL = @c
+            SELECT Code, Libelle, Nature, NumeroCompteContrepartie, CodeCompteur, ComptesFavoris,
+                   ComptesInterdits, EnSommeilLe
+            FROM fac.JournalComptable WITH (UPDLOCK) WHERE Code = @c AND EstActif = 1
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
         string? T(string c) => FormeLigne.Texte(r, c).Trim() is { Length: > 0 } t ? t : null;
-        return new JournalLu(FormeLigne.Texte(r, "CJOUR_CODE_JOURNAL").Trim(), FormeLigne.Texte(r, "CJOUR_LIBELLE"), FormeLigne.Texte(r, "CJOUR_NATURE").Trim(),
-            T("CJOUR_COMPTE_CONTREPARTIE"), FormeLigne.Texte(r, "CJOUR_CODE_COMPTEUR").Trim(), T("CJOUR_LISTE_COMPTES_FAVORIS"), T("CJOUR_LISTE_COMPTES_INTERDITS"),
-            FormeLigne.DateDe(r, "CJOUR_DATE_SOMMEIL"));
+        return new JournalLu(FormeLigne.Texte(r, "Code").Trim(), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "Nature").Trim(),
+            T("NumeroCompteContrepartie"), FormeLigne.Texte(r, "CodeCompteur").Trim(), T("ComptesFavoris"), T("ComptesInterdits"),
+            FormeLigne.DateDe(r, "EnSommeilLe"));
     }
 
     private static string[] Comptes(string? liste) => [.. (liste ?? "").Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
@@ -470,21 +483,21 @@ internal sealed class EcrivainJournauxComptables : IEcrivainEcran
                 erreurs.Add(new ChampEnErreur(LecteurJournauxComptables.ColContrepartie, "La sélection d'un compte de contrepartie est obligatoire pour un journal de trésorerie."));
             else
             {
-                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", contrepartie)))
+                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Compte WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", contrepartie)))
                     if (!await r.ReadAsync(ct) || r.GetInt32(0) == 0)
                         erreurs.Add(new ChampEnErreur(LecteurJournauxComptables.ColContrepartie, $"Le compte {contrepartie} n'est pas dans le plan comptable."));
-                await using (var r = await geste.LireAsync("SELECT TOP (1) CJOUR_CODE_JOURNAL FROM v2.COMPTA_JOURNAL WHERE CJOUR_COMPTE_CONTREPARTIE = @c AND CJOUR_CODE_JOURNAL <> @j", ct,
+                await using (var r = await geste.LireAsync("SELECT TOP (1) Code FROM fac.JournalComptable WHERE EstActif = 1 AND NumeroCompteContrepartie = @c AND Code <> @j", ct,
                                  new SqlParameter("@c", contrepartie + " "), new SqlParameter("@j", code)))
                     if (await r.ReadAsync(ct))
                         erreurs.Add(new ChampEnErreur(LecteurJournauxComptables.ColContrepartie,
-                            $"Le compte de contrepartie choisi est déjà associé au journal : {FormeLigne.Texte(r, "CJOUR_CODE_JOURNAL").Trim()}"));
+                            $"Le compte de contrepartie choisi est déjà associé au journal : {FormeLigne.Texte(r, "Code").Trim()}"));
             }
         }
         // Le compteur : imposé par la nature (TRE GENERAL, ANO A NOUVEAUX, OUV OUVERTURE, CLO CLOTURE) ; une OD choisit le sien (GENERAL par défaut).
         var compteurImpose = ComptaGenerale.NaturesJournal.FirstOrDefault(n => n.Code == nature).Compteur;
         var compteur = compteurImpose ?? (Colonne(geste, LecteurJournauxComptables.ColCompteur) is { Length: > 0 } cp ? cp.Trim().ToUpperInvariant() : avant?.Compteur ?? "GENERAL");
         if (compteurImpose is null)
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_COMPTEUR WHERE CCPTU_CODE_COMPTEUR = @c", ct, new SqlParameter("@c", compteur)))
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.CompteurPiece WHERE CodeCompteur = @c", ct, new SqlParameter("@c", compteur)))
                 if (!await r.ReadAsync(ct) || r.GetInt32(0) == 0)
                     erreurs.Add(new ChampEnErreur(LecteurJournauxComptables.ColCompteur, $"Le compteur {compteur} n'existe pour aucun exercice."));
         // Favoris et interdits exclusifs (lvwFavoris_ItemCheck :580-622, lvwInterdits_ItemCheck :624-667), et jamais la contrepartie.
@@ -500,28 +513,26 @@ internal sealed class EcrivainJournauxComptables : IEcrivainEcran
         if (erreurs.Count > 0) return IssueGeste.Refuser(string.Join(" ; ", erreurs.Select(e => e.Message)), erreurs);
 
         object Nul(string s) => s.Length == 0 ? DBNull.Value : s;
-        // Left(cboContrepartie.Text, InStr(texte, " / ")) : le numéro suivi de l'espace (RIG_DEV « 51200000 ») ; sans contrepartie, NULL.
-        var contrepartieV2 = contrepartie.Length == 0 ? (object)DBNull.Value : contrepartie + " ";
         if (nouveau)
         {
-            var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
             await geste.EcrireAsync("""
-                INSERT INTO v2.COMPTA_JOURNAL (CJOUR_CODE_JOURNAL, CJOUR_LIBELLE, CJOUR_NATURE, CJOUR_COMPTE_CONTREPARTIE, CJOUR_CODE_COMPTEUR, CJOUR_DATE_CREATION,
-                    CJOUR_ID_UTILISATEUR, CJOUR_LISTE_COMPTES_FAVORIS, CJOUR_LISTE_COMPTES_INTERDITS)
-                VALUES (@code, @libelle, @nature, @contrepartie, @compteur, @maintenant, @utilisateur, @favoris, @interdits)
+                IF NOT EXISTS (SELECT 1 FROM fac.JournalComptable WITH (UPDLOCK, HOLDLOCK) WHERE Code = @code) INSERT INTO fac.JournalComptable (Code) VALUES (@code);
+                UPDATE fac.JournalComptable SET EstActif = 1, Libelle = @libelle, Nature = @nature, NumeroCompteContrepartie = @contrepartie, CodeCompteur = @compteur, CreeLe = @maintenant,
+                       IdCompte = @utilisateur, ComptesFavoris = @favoris, ComptesInterdits = @interdits
+                WHERE Code = @code
                 """, ct, new SqlParameter("@code", code), new SqlParameter("@libelle", libelle), new SqlParameter("@nature", nature),
-                new SqlParameter("@contrepartie", contrepartieV2), new SqlParameter("@compteur", compteur), new SqlParameter("@maintenant", geste.Maintenant),
-                new SqlParameter("@utilisateur", (object?)utilisateur ?? DBNull.Value), new SqlParameter("@favoris", Nul(string.Join(";", favoris))),
+                new SqlParameter("@contrepartie", Nul(contrepartie)), new SqlParameter("@compteur", compteur), new SqlParameter("@maintenant", geste.Maintenant),
+                new SqlParameter("@utilisateur", geste.Agent.Id), new SqlParameter("@favoris", Nul(string.Join(";", favoris))),
                 new SqlParameter("@interdits", Nul(string.Join(";", interdits))));
             return IssueGeste.Ecrit($"Journal {code} créé.", [code],
                 new TraceGeste("reglage", $"le journal {code}", code, "a cree", null, new { Libelle = libelle, Nature = nature, Contrepartie = contrepartie, Compteur = compteur }));
         }
         await geste.EcrireAsync("""
-            UPDATE v2.COMPTA_JOURNAL SET CJOUR_LIBELLE = @libelle, CJOUR_NATURE = @nature, CJOUR_COMPTE_CONTREPARTIE = @contrepartie, CJOUR_CODE_COMPTEUR = @compteur,
-                   CJOUR_DATE_SOMMEIL = @sommeil, CJOUR_LISTE_COMPTES_FAVORIS = @favoris, CJOUR_LISTE_COMPTES_INTERDITS = @interdits
-            WHERE CJOUR_CODE_JOURNAL = @code
+            UPDATE fac.JournalComptable SET Libelle = @libelle, Nature = @nature, NumeroCompteContrepartie = @contrepartie, CodeCompteur = @compteur,
+                   EnSommeilLe = @sommeil, ComptesFavoris = @favoris, ComptesInterdits = @interdits
+            WHERE Code = @code
             """, ct, new SqlParameter("@code", code), new SqlParameter("@libelle", libelle), new SqlParameter("@nature", nature),
-            new SqlParameter("@contrepartie", contrepartieV2), new SqlParameter("@compteur", compteur), new SqlParameter("@sommeil", actif ? DBNull.Value : geste.Maintenant),
+            new SqlParameter("@contrepartie", Nul(contrepartie)), new SqlParameter("@compteur", compteur), new SqlParameter("@sommeil", actif ? DBNull.Value : geste.Maintenant),
             new SqlParameter("@favoris", Nul(string.Join(";", favoris))), new SqlParameter("@interdits", Nul(string.Join(";", interdits))));
         return IssueGeste.Ecrit($"Journal {code} modifié.", [code],
             new TraceGeste("reglage", $"le journal {code}", code, "a modifie", new { avant!.Libelle, avant.Nature, avant.Contrepartie, Actif = avant.Sommeil is null },
@@ -531,9 +542,12 @@ internal sealed class EcrivainJournauxComptables : IEcrivainEcran
     private async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         if (await LireAsync(geste, code, ct) is not { } journal) return IssueGeste.Refuser($"Le journal {code} est introuvable en base.");
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_JOURNAL = @c", ct, new SqlParameter("@c", code)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.LigneEcriture WHERE CodeJournal = @c", ct, new SqlParameter("@c", code)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0) return IssueGeste.Refuser("Le journal sélectionné comporte des écritures.");
-        await geste.EcrireAsync("DELETE FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = @c", ct, new SqlParameter("@c", code));
+        await geste.EcrireAsync("""
+            IF EXISTS (SELECT 1 FROM fac.LigneModeleEcriture WHERE CodeJournal = @c) UPDATE fac.JournalComptable SET EstActif = 0, EnSommeilLe = NULL WHERE Code = @c
+            ELSE DELETE FROM fac.JournalComptable WHERE Code = @c
+            """, ct, new SqlParameter("@c", code));
         return IssueGeste.Ecrit($"Journal {code} supprimé.", [code],
             new TraceGeste("reglage", $"le journal {code}", code, "a supprime", new { journal.Libelle, journal.Nature }, null));
     }
@@ -546,7 +560,7 @@ internal sealed class EcrivainJournauxComptables : IEcrivainEcran
         foreach (var code in geste.Demande.Ids.Distinct(StringComparer.Ordinal))
         {
             if (await LireAsync(geste, code, ct) is not { } journal) { erreurs.Add(IssueGeste.Ligne(code, $"Le journal {code} est introuvable en base.")); continue; }
-            await geste.EcrireAsync("UPDATE v2.COMPTA_JOURNAL SET CJOUR_DATE_SOMMEIL = @sommeil WHERE CJOUR_CODE_JOURNAL = @c", ct,
+            await geste.EcrireAsync("UPDATE fac.JournalComptable SET EnSommeilLe = @sommeil WHERE Code = @c", ct,
                 new SqlParameter("@sommeil", sommeil ? geste.Maintenant : DBNull.Value), new SqlParameter("@c", code));
             traces.Add(new TraceGeste("reglage", $"le journal {code}", code, "a modifie", new { Actif = journal.Sommeil is null }, new { Actif = !sommeil }));
             faits.Add(code);
@@ -576,17 +590,17 @@ internal sealed class EcrivainExercicesComptables : IEcrivainEcran
         (string Libelle, DateTime Ouverture, DateTime? Cloture, string Etat)? avant = null;
         if (!nouveau)
         {
-            await using var r = await geste.LireAsync("SELECT CEXER_LIBELLE, CEXER_DATE_OUVERTURE, CEXER_DATE_CLOTURE, CEXER_ETAT_COMPTABLE FROM v2.COMPTA_EXERCICE WITH (UPDLOCK) WHERE CEXER_CODE_EXERCICE = @c",
+            await using var r = await geste.LireAsync("SELECT Libelle, DateOuverture, DateCloture, EtatComptable FROM fac.ExerciceComptable WITH (UPDLOCK) WHERE Code = @c",
                 ct, new SqlParameter("@c", code));
             if (await r.ReadAsync(ct))
-                avant = (FormeLigne.Texte(r, "CEXER_LIBELLE"), r.GetDateTime(1), FormeLigne.DateDe(r, "CEXER_DATE_CLOTURE"), FormeLigne.Texte(r, "CEXER_ETAT_COMPTABLE").Trim());
+                avant = (FormeLigne.Texte(r, "Libelle"), r.GetDateTime(1), FormeLigne.DateDe(r, "DateCloture"), FormeLigne.Texte(r, "EtatComptable").Trim());
             else return IssueGeste.Refuser($"L'exercice {code} est introuvable en base.");
         }
         var erreurs = new List<ChampEnErreur>();
         if (nouveau && code.Length == 0) erreurs.Add(new ChampEnErreur(LecteurExercicesComptables.ColCode, "La saisie du code exercice est obligatoire."));
         else if (nouveau && code.Length > 20) erreurs.Add(new ChampEnErreur(LecteurExercicesComptables.ColCode, "Le code exercice compte 20 caractères au plus."));
         else if (nouveau)
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_EXERCICE WHERE CEXER_CODE_EXERCICE = @c", ct, new SqlParameter("@c", code)))
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.ExerciceComptable WHERE Code = @c", ct, new SqlParameter("@c", code)))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                     erreurs.Add(new ChampEnErreur(LecteurExercicesComptables.ColCode, "Il existe déjà un exercice avec le code exercice saisie."));
         var libelle = (Colonne(geste, LecteurExercicesComptables.ColLibelle) ?? avant?.Libelle ?? "").Trim();
@@ -609,25 +623,25 @@ internal sealed class EcrivainExercicesComptables : IEcrivainEcran
             // les prend par code, pour que le message qui les nomme ne dépende pas de l'ordre physique de la table.
             var compteurs = new List<string>();
             await using (var r = await geste.LireAsync("""
-                SELECT CCPTU_CODE_COMPTEUR FROM v2.COMPTA_COMPTEUR
-                WHERE CCPTU_CODE_EXERCICE = (SELECT TOP (1) CEXER_CODE_EXERCICE FROM v2.COMPTA_EXERCICE ORDER BY CEXER_DATE_OUVERTURE DESC)
-                ORDER BY CCPTU_CODE_COMPTEUR
+                SELECT CodeCompteur FROM fac.CompteurPiece
+                WHERE CodeExercice = (SELECT TOP (1) Code FROM fac.ExerciceComptable ORDER BY DateOuverture DESC)
+                ORDER BY CodeCompteur
                 """, ct))
                 while (await r.ReadAsync(ct)) compteurs.Add(r.GetString(0).Trim().ToUpperInvariant());
             await geste.EcrireAsync("""
-                INSERT INTO v2.COMPTA_EXERCICE (CEXER_CODE_EXERCICE, CEXER_LIBELLE, CEXER_DATE_OUVERTURE, CEXER_DATE_CLOTURE, CEXER_ETAT_COMPTABLE)
+                INSERT INTO fac.ExerciceComptable (Code, Libelle, DateOuverture, DateCloture, EtatComptable)
                 VALUES (@code, @libelle, @ouverture, @cloture, 'Ouvert')
                 """, ct, new SqlParameter("@code", code), new SqlParameter("@libelle", libelle.ToUpper(ComptaGenerale.Francais)),
                 new SqlParameter("@ouverture", ouverture!.Value.Date), new SqlParameter("@cloture", cloture!.Value.Date.AddDays(1).AddSeconds(-1)));
             foreach (var c in compteurs.Distinct(StringComparer.Ordinal))
-                await geste.EcrireAsync("INSERT INTO v2.COMPTA_COMPTEUR (CCPTU_CODE_COMPTEUR, CCPTU_CODE_EXERCICE, CCPTU_DERNIER_CHRONO_AFFECTE) VALUES (@c, @e, 0)", ct,
+                await geste.EcrireAsync("INSERT INTO fac.CompteurPiece (CodeCompteur, CodeExercice, DernierNumero) VALUES (@c, @e, 0)", ct,
                     new SqlParameter("@c", c), new SqlParameter("@e", code));
             return IssueGeste.Ecrit($"Exercice {code} ouvert du {FormeLigne.Date(ouverture)} au {FormeLigne.Date(cloture)}" +
                                     (compteurs.Count > 0 ? $", avec ses compteurs ({string.Join(", ", compteurs)})." : "."), [code!],
                 new TraceGeste("reglage", $"l'exercice {code}", code, "a cree", null, new { Libelle = libelle, Ouverture = ouverture, Cloture = cloture, Compteurs = compteurs }));
         }
         // La modification (:220-245) : la date de clôture à 00:00:00, comme RIG v2.
-        await geste.EcrireAsync("UPDATE v2.COMPTA_EXERCICE SET CEXER_LIBELLE = @libelle, CEXER_DATE_OUVERTURE = @ouverture, CEXER_DATE_CLOTURE = @cloture WHERE CEXER_CODE_EXERCICE = @code",
+        await geste.EcrireAsync("UPDATE fac.ExerciceComptable SET Libelle = @libelle, DateOuverture = @ouverture, DateCloture = @cloture WHERE Code = @code",
             ct, new SqlParameter("@code", code), new SqlParameter("@libelle", libelle.ToUpper(ComptaGenerale.Francais)), new SqlParameter("@ouverture", ouverture!.Value.Date),
             new SqlParameter("@cloture", cloture!.Value.Date));
         return IssueGeste.Ecrit($"Exercice {code} modifié.", [code!],
@@ -644,10 +658,10 @@ internal sealed class EcrivainExercicesComptables : IEcrivainEcran
         if (m < 1 || (m == 1 && du.Day > au.Day)) return "La durée d'un exercice comptable ne peut être inférieure à un mois.";
         if (m > 23 || (m == 23 && du.Day < au.Day)) return "La durée maximale d'un exercice comptable ne peut excéder 23 mois.";
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) CEXER_CODE_EXERCICE FROM v2.COMPTA_EXERCICE WHERE CEXER_DATE_OUVERTURE <= @au AND CEXER_DATE_OUVERTURE > @du AND CEXER_CODE_EXERCICE <> @code
+            SELECT TOP (1) Code FROM fac.ExerciceComptable WHERE DateOuverture <= @au AND DateOuverture > @du AND Code <> @code
             """, ct, new SqlParameter("@au", au.Date.AddDays(1).AddSeconds(-1)), new SqlParameter("@du", du.Date), new SqlParameter("@code", code));
         return await r.ReadAsync(ct)
-            ? $"La date de clôture de l'exercice est supérieure à la date d'ouverture de l'exercice {FormeLigne.Texte(r, "CEXER_CODE_EXERCICE").Trim()}." : null;
+            ? $"La date de clôture de l'exercice est supérieure à la date d'ouverture de l'exercice {FormeLigne.Texte(r, "Code").Trim()}." : null;
     }
 }
 
@@ -708,14 +722,14 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
         {
             DateTime? sommeilJournal = null;
             var existe = false;
-            await using (var r = await geste.LireAsync("SELECT CJOUR_COMPTE_CONTREPARTIE, CJOUR_LISTE_COMPTES_INTERDITS, CJOUR_DATE_SOMMEIL FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = @j", ct,
+            await using (var r = await geste.LireAsync("SELECT NumeroCompteContrepartie, ComptesInterdits, EnSommeilLe FROM fac.JournalComptable WHERE Code = @j AND EstActif = 1", ct,
                              new SqlParameter("@j", journal)))
                 if (await r.ReadAsync(ct))
                 {
                     existe = true;
-                    contrepartie = FormeLigne.Texte(r, "CJOUR_COMPTE_CONTREPARTIE").Trim() is { Length: > 0 } c ? c : null;
-                    interdits = [.. FormeLigne.Texte(r, "CJOUR_LISTE_COMPTES_INTERDITS").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
-                    sommeilJournal = FormeLigne.DateDe(r, "CJOUR_DATE_SOMMEIL");
+                    contrepartie = FormeLigne.Texte(r, "NumeroCompteContrepartie").Trim() is { Length: > 0 } c ? c : null;
+                    interdits = [.. FormeLigne.Texte(r, "ComptesInterdits").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+                    sommeilJournal = FormeLigne.DateDe(r, "EnSommeilLe");
                 }
             journalActif = existe && sommeilJournal is null;
             if (!existe) erreurs.Add(Piece(ChampJournal, $"Le journal {journal} est introuvable."));
@@ -723,8 +737,8 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
             else if (exercice is not null)
             {
                 await using var r = await geste.LireAsync("""
-                    SELECT c.CCPTU_DERNIER_CHRONO_AFFECTE FROM v2.COMPTA_COMPTEUR AS c INNER JOIN v2.COMPTA_JOURNAL AS j ON c.CCPTU_CODE_COMPTEUR = j.CJOUR_CODE_COMPTEUR
-                    WHERE j.CJOUR_CODE_JOURNAL = @j AND c.CCPTU_CODE_EXERCICE = @e
+                    SELECT c.DernierNumero FROM fac.CompteurPiece AS c INNER JOIN fac.JournalComptable AS j ON c.CodeCompteur = j.CodeCompteur
+                    WHERE j.EstActif = 1 AND j.Code = @j AND c.CodeExercice = @e
                     """, ct, new SqlParameter("@j", journal), new SqlParameter("@e", exercice.Code));
                 if (await r.ReadAsync(ct)) compteurEnCours = (r.IsDBNull(0) ? 0 : Convert.ToInt64(r.GetValue(0), CultureInfo.InvariantCulture)) + 1;
                 else erreurs.Add(Piece(ChampJournal, "Une erreur dans la base de donnée a été détectée : le compteur de ce journal est introuvable"));
@@ -752,8 +766,8 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
             if (l.Compte.Length == 0) { erreurs.Add(Erreur(ChampDebite, "Vous n'avez pas saisi de compte.")); continue; }
             DateTime? sommeil = null;
             bool trouve = false, pointable = false;
-            await using (var r = await geste.LireAsync("SELECT CCPTE_DATE_SOMMEIL, CCPTE_POINTABLE FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", l.Compte)))
-                if (await r.ReadAsync(ct)) { trouve = true; sommeil = FormeLigne.DateDe(r, "CCPTE_DATE_SOMMEIL"); pointable = CriteresConsultation.Vrai(r, "CCPTE_POINTABLE"); }
+            await using (var r = await geste.LireAsync("SELECT EnSommeilLe, EstPointable FROM fac.Compte WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", l.Compte)))
+                if (await r.ReadAsync(ct)) { trouve = true; sommeil = FormeLigne.DateDe(r, "EnSommeilLe"); pointable = CriteresConsultation.Vrai(r, "EstPointable"); }
             var libelleCompte = l.Rang == 0 ? (l.Debit > 0 ? ChampDebite : ChampCredite) : ChampLignes;
             if (!trouve) { erreurs.Add(Erreur(libelleCompte, "Aucun compte ne correspond à votre saisie.")); continue; }
             if (interdits.Contains(l.Compte)) { erreurs.Add(Erreur(libelleCompte, "Ce compte fait partie de la liste des comptes interdits pour ce journal.")); continue; }
@@ -776,7 +790,7 @@ internal sealed class EcrivainEcrituresComptables : IEcrivainEcran
             await using (var r = await geste.LireAsync("SELECT TOP (1) EstPourLettreChequeFournisseur FROM fac.Banque WHERE Usage = 'Greffe' AND NumeroCompte = @c", ct, new SqlParameter("@c", l.Compte)))
                 if (await r.ReadAsync(ct) && !CriteresConsultation.Vrai(r, "EstPourLettreChequeFournisseur"))
                 { erreurs.Add(Lignes(ChampLignes, $"Ligne {l.Rang} : la banque de ce compte n'édite pas de lettres-chèques fournisseurs.")); continue; }
-            await using (var r = await geste.LireAsync("SELECT TOP (1) CFOUR_ID_CFOUR FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_CODE_FOURNISSEUR = @f", ct, new SqlParameter("@f", l.Fournisseur)))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.Fournisseur WHERE Code = @f", ct, new SqlParameter("@f", l.Fournisseur)))
                 if (await r.ReadAsync(ct)) fournisseurs[l.Rang] = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);
                 else erreurs.Add(Lignes(ChampLignes, $"Ligne {l.Rang} : le fournisseur {l.Fournisseur} est introuvable."));
         }
@@ -912,8 +926,8 @@ internal static class VentilationTvaV2
     internal static async Task<(double Taux, string Compte)?> TauxAsync(GesteEnCours geste, string compte, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT CAST(ISNULL(t.Taux, 0) AS float) AS Taux, t.NumeroCompteTva AS ARTTV_COMPTE FROM v2.COMPTA_COMPTE AS c
-            INNER JOIN fac.TauxTva AS t ON c.CCPTE_ID_TVA = t.Id WHERE c.CCPTE_NUMERO_COMPTE = @c
+            SELECT CAST(ISNULL(t.Taux, 0) AS float) AS Taux, t.NumeroCompteTva AS ARTTV_COMPTE FROM fac.Compte AS c
+            INNER JOIN fac.TauxTva AS t ON c.IdTauxTva = t.Id WHERE c.Code = @c AND c.EstActif = 1
             """, ct, new SqlParameter("@c", compte));
         if (!await r.ReadAsync(ct)) return null;
         return (r.GetDouble(0), FormeLigne.Texte(r, "ARTTV_COMPTE").Trim());
@@ -981,7 +995,7 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
 
         // TransfererRemisDeGestCoVersCompta (:350-368) : le compte d'attente 47199999.
         if (await PiecesComptablesV2.TypeComptaAsync(geste, ct) == "EXPRESSO")
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", CompteAttente)))
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Compte WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", CompteAttente)))
                 if (!await r.ReadAsync(ct) || r.GetInt32(0) == 0)
                     return IssueGeste.Refuser("Erreur le compte d'attente 47199999 n'existe pas ! il m'est impossible de transférer les écritures en compta !");
 
@@ -1046,26 +1060,26 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
         var compteBanque = remis.Compte ?? "";
         // Le journal : celui (actif) dont la banque est la contrepartie ; sinon EXPRESSO_REMIS_JOURNAL_DEFAUT (actif) ; sinon OD.
         string? journal = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) CJOUR_CODE_JOURNAL FROM v2.COMPTA_JOURNAL WHERE (CJOUR_DATE_SOMMEIL IS NULL) AND CJOUR_COMPTE_CONTREPARTIE = @c", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Code FROM fac.JournalComptable WHERE EstActif = 1 AND EnSommeilLe IS NULL AND NumeroCompteContrepartie = @c", ct,
                          new SqlParameter("@c", compteBanque)))
-            if (await r.ReadAsync(ct)) journal = FormeLigne.Texte(r, "CJOUR_CODE_JOURNAL").Trim();
+            if (await r.ReadAsync(ct)) journal = FormeLigne.Texte(r, "Code").Trim();
         var defaut = "";
         if (journal is null)
         {
             defaut = (await FacturationV2.ReglageAsync(geste, "EXPRESSO_REMIS_JOURNAL_DEFAUT", ct))?.Trim() ?? "";
             if (defaut.Length > 0)
-                await using (var r = await geste.LireAsync("SELECT CJOUR_CODE_JOURNAL FROM v2.COMPTA_JOURNAL WHERE (CJOUR_DATE_SOMMEIL IS NULL) AND CJOUR_CODE_JOURNAL = @j", ct,
+                await using (var r = await geste.LireAsync("SELECT Code FROM fac.JournalComptable WHERE EstActif = 1 AND EnSommeilLe IS NULL AND Code = @j", ct,
                                  new SqlParameter("@j", defaut)))
-                    if (await r.ReadAsync(ct)) journal = FormeLigne.Texte(r, "CJOUR_CODE_JOURNAL").Trim();
+                    if (await r.ReadAsync(ct)) journal = FormeLigne.Texte(r, "Code").Trim();
             if (journal is null)
-                await using (var r = await geste.LireAsync("SELECT CJOUR_CODE_JOURNAL FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = 'OD'", ct))
-                    if (await r.ReadAsync(ct)) journal = FormeLigne.Texte(r, "CJOUR_CODE_JOURNAL").Trim();
+                await using (var r = await geste.LireAsync("SELECT Code FROM fac.JournalComptable WHERE Code = 'OD' AND EstActif = 1", ct))
+                    if (await r.ReadAsync(ct)) journal = FormeLigne.Texte(r, "Code").Trim();
             if (journal is null)
                 return (null, null, null, $"Le compte de banque utilisé : {compteBanque} n'est la contre partie d'aucun journal ACTIF, le journal par défaut paramétré ({defaut}) et le journal d'OD sont introuvables !!!");
         }
         // L'exercice de la date (:409-428 : ses dates seules, quel que soit son état ; plus de deux : une anomalie).
         var exercices = new List<string>();
-        await using (var r = await geste.LireAsync("SELECT CEXER_CODE_EXERCICE FROM v2.COMPTA_EXERCICE WHERE CEXER_DATE_OUVERTURE <= @d AND CEXER_DATE_CLOTURE >= @d ORDER BY CEXER_CODE_EXERCICE", ct,
+        await using (var r = await geste.LireAsync("SELECT Code FROM fac.ExerciceComptable WHERE DateOuverture <= @d AND DateCloture >= @d ORDER BY Code", ct,
                          new SqlParameter("@d", jour)))
             while (await r.ReadAsync(ct)) exercices.Add(r.GetString(0).Trim());
         if (exercices.Count == 0) return (null, journal, null, $"Aucun n'exercice ne correpond à la date comptable du {FormeLigne.Date(jour)}, impossible donc de transferer en compta");
@@ -1153,15 +1167,15 @@ internal sealed class EcrivainRapprochementBancaire : IEcrivainEcran
         if (ids.Count == 0) return IssueGeste.Refuser(nom == Editer ? "Cochez une écriture du compte à éditer." : "Aucune écriture n'est sélectionnée dans la liste.");
         var lignes = new List<LigneLue_>();
         await using (var r = await geste.LireAsync($"""
-            SELECT l.CLECR_ID_LIGNE_ECRITURE, l.CLECR_NUMERO_COMPTE, l.CLECR_CODE_EXERCICE, e.CEXER_ETAT_COMPTABLE, l.CLECR_DEBIT, l.CLECR_CREDIT, l.CLECR_REFERENCE_POINTAGE
-            FROM v2.COMPTA_LIGNE_ECRITURE AS l WITH (UPDLOCK) LEFT JOIN v2.COMPTA_EXERCICE AS e ON e.CEXER_CODE_EXERCICE = l.CLECR_CODE_EXERCICE
-            WHERE l.CLECR_ID_LIGNE_ECRITURE IN ({string.Join(", ", ids.Distinct())})
+            SELECT l.Id, l.NumeroCompte, l.CodeExercice, e.EtatComptable, l.Debit, l.Credit, l.ReferencePointage
+            FROM fac.LigneEcriture AS l WITH (UPDLOCK) LEFT JOIN fac.ExerciceComptable AS e ON e.Code = l.CodeExercice
+            WHERE l.Id IN ({string.Join(", ", ids.Distinct())})
             """, ct))
             while (await r.ReadAsync(ct))
-                lignes.Add(new LigneLue_(Convert.ToInt64(r.GetValue(0), CultureInfo.InvariantCulture), FormeLigne.Texte(r, "CLECR_NUMERO_COMPTE").Trim(),
-                    FormeLigne.Texte(r, "CLECR_CODE_EXERCICE").Trim(), FormeLigne.Texte(r, "CEXER_ETAT_COMPTABLE").Trim(),
-                    CriteresConsultation.Decimal(r, "CLECR_DEBIT") ?? 0m, CriteresConsultation.Decimal(r, "CLECR_CREDIT") ?? 0m,
-                    FormeLigne.Texte(r, "CLECR_REFERENCE_POINTAGE") is { Length: > 0 } rf ? rf : null));
+                lignes.Add(new LigneLue_(Convert.ToInt64(r.GetValue(0), CultureInfo.InvariantCulture), FormeLigne.Texte(r, "NumeroCompte").Trim(),
+                    FormeLigne.Texte(r, "CodeExercice").Trim(), FormeLigne.Texte(r, "EtatComptable").Trim(),
+                    CriteresConsultation.Decimal(r, "Debit") ?? 0m, CriteresConsultation.Decimal(r, "Credit") ?? 0m,
+                    FormeLigne.Texte(r, "ReferencePointage") is { Length: > 0 } rf ? rf : null));
         var erreurs = new List<ChampEnErreur>();
         foreach (var id in ids.Distinct().Where(i => lignes.All(l => l.Id != i)))
             erreurs.Add(IssueGeste.Ligne(id.ToString(CultureInfo.InvariantCulture), "Cette écriture n'existe plus : relisez la liste."));
@@ -1182,8 +1196,8 @@ internal sealed class EcrivainRapprochementBancaire : IEcrivainEcran
         if (pointer && reference.Length == 0) return IssueGeste.Refuser(new ChampEnErreur(ParamReference, "Référence de pointage absente."));
         if (reference.Length > 255) return IssueGeste.Refuser(new ChampEnErreur(ParamReference, "La référence de pointage compte 255 caractères au plus."));
         decimal? solde = null;
-        await using (var r = await geste.LireAsync("SELECT CCPTE_SOLDE_EN_BANQUE FROM v2.COMPTA_COMPTE WITH (UPDLOCK) WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", compte)))
-            if (await r.ReadAsync(ct)) solde = CriteresConsultation.Decimal(r, "CCPTE_SOLDE_EN_BANQUE");
+        await using (var r = await geste.LireAsync("SELECT SoldeEnBanque FROM fac.Compte WITH (UPDLOCK) WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", compte)))
+            if (await r.ReadAsync(ct)) solde = CriteresConsultation.Decimal(r, "SoldeEnBanque");
         var soldeSaisi = DemandeClotureeV2.Saisi(geste, ParamSolde);
         if (soldeSaisi is { Length: > 0 })
         {
@@ -1212,12 +1226,12 @@ internal sealed class EcrivainRapprochementBancaire : IEcrivainEcran
         var traces = new List<TraceGeste>();
         foreach (var l in retenues)
         {
-            await geste.EcrireAsync("UPDATE v2.COMPTA_LIGNE_ECRITURE SET CLECR_REFERENCE_POINTAGE = @ref, CLECR_DATE_POINTAGE = @date WHERE CLECR_ID_LIGNE_ECRITURE = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.LigneEcriture SET ReferencePointage = @ref, PointeLe = @date WHERE Id = @id", ct,
                 new SqlParameter("@ref", pointer ? reference : DBNull.Value), new SqlParameter("@date", pointer ? datePointage : DBNull.Value), new SqlParameter("@id", l.Id));
             traces.Add(new TraceGeste("facture", $"l'écriture n° {l.Id} du compte {compte}", l.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Pointage = l.Reference }, new { Pointage = pointer ? reference : null, Date = pointer ? datePointage : (DateTime?)null }));
         }
-        await geste.EcrireAsync("UPDATE v2.COMPTA_COMPTE SET CCPTE_SOLDE_EN_BANQUE = @solde WHERE CCPTE_NUMERO_COMPTE = @c", ct,
+        await geste.EcrireAsync("UPDATE fac.Compte SET SoldeEnBanque = @solde WHERE Code = @c", ct,
             new SqlParameter("@solde", decimal.Round(nouveauSolde, 2)), new SqlParameter("@c", compte));
         var sens = nouveauSolde < 0 ? "D" : "C";
         return new IssueGeste.Fait($"{retenues.Count} écriture{(retenues.Count > 1 ? "s" : "")} {(pointer ? $"pointée{(retenues.Count > 1 ? "s" : "")} ({reference})" : $"dépointée{(retenues.Count > 1 ? "s" : "")}")} " +
@@ -1233,21 +1247,24 @@ internal sealed class EcrivainRapprochementBancaire : IEcrivainEcran
         var dateEdition = CriteresConsultation.Date(DemandeClotureeV2.Saisi(geste, ParamDate)) is { } d ? d.Date.AddDays(1).AddSeconds(-1) : geste.Maintenant;
         string libelle = "";
         decimal soldeBanque = 0m;
-        await using (var r = await geste.LireAsync("SELECT CCPTE_LIBELLE, CCPTE_SOLDE_EN_BANQUE FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", compte)))
-            if (await r.ReadAsync(ct)) { libelle = FormeLigne.Texte(r, "CCPTE_LIBELLE"); soldeBanque = CriteresConsultation.Decimal(r, "CCPTE_SOLDE_EN_BANQUE") ?? 0m; }
+        await using (var r = await geste.LireAsync("SELECT Libelle, SoldeEnBanque FROM fac.Compte WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", compte)))
+            if (await r.ReadAsync(ct)) { libelle = FormeLigne.Texte(r, "Libelle"); soldeBanque = CriteresConsultation.Decimal(r, "SoldeEnBanque") ?? 0m; }
         // GetSoldeCompte (:955-1010) : crédit - débit de l'exercice jusqu'à la date, hors journal CLOTURE.
         decimal soldeComptable = 0m;
         int n;
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(SUM(ISNULL(CLECR_CREDIT, 0) - ISNULL(CLECR_DEBIT, 0)), 0) FROM v2.COMPTA_LIGNE_ECRITURE
-            WHERE CLECR_NUMERO_COMPTE = @c AND CLECR_CODE_EXERCICE = @e AND CLECR_CODE_JOURNAL <> 'CLOTURE' AND CLECR_DATE_COMPTABLE <= @d
+            SELECT ISNULL(SUM(ISNULL(Credit, 0) - ISNULL(Debit, 0)), 0) FROM fac.LigneEcriture
+            WHERE NumeroCompte = @c AND CodeExercice = @e AND CodeJournal <> 'CLOTURE' AND DateComptable <= @d
             """, ct, new SqlParameter("@c", compte), new SqlParameter("@e", exercice), new SqlParameter("@d", dateEdition)))
             if (await r.ReadAsync(ct)) soldeComptable = Convert.ToDecimal(r.GetValue(0), CultureInfo.InvariantCulture);
         var filtre = $"CLECR_NUMERO_COMPTE = '{compte.Replace("'", "''", StringComparison.Ordinal)}' AND CLECR_CODE_JOURNAL <> 'CLOTURE' " +
                      $"AND CLECR_CODE_EXERCICE = '{exercice.Replace("'", "''", StringComparison.Ordinal)}' " +
                      $"AND ISNULL(CLECR_DATE_ORIGINE, CLECR_DATE_COMPTABLE) <= '{dateEdition:yyyy-MM-dd HH:mm:ss}' AND CLECR_DATE_CREATION <= '{dateEdition:yyyy-MM-dd HH:mm:ss}' " +
                      $"AND (CLECR_DATE_POINTAGE > '{dateEdition:yyyy-MM-dd HH:mm:ss}' OR CLECR_DATE_POINTAGE IS NULL)";
-        await using (var r = await geste.LireAsync($"SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE {filtre}", ct))
+        await using (var r = await geste.LireAsync("""
+            SELECT COUNT(*) FROM fac.LigneEcriture WHERE NumeroCompte = @c AND CodeJournal <> 'CLOTURE' AND CodeExercice = @e AND ISNULL(DateOrigine, DateComptable) <= @d AND CreeLe <= @d
+              AND (PointeLe > @d OR PointeLe IS NULL)
+            """, ct, new SqlParameter("@c", compte), new SqlParameter("@e", exercice), new SqlParameter("@d", dateEdition)))
             n = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
         var montantSql = (decimal m) => m.ToString("0.00", CultureInfo.InvariantCulture);
         var requete = $"SELECT {montantSql(soldeComptable)} AS SoldeCompta, CLECR_NUMERO_PIECE, ISNULL(CLECR_DATE_ORIGINE, CLECR_DATE_COMPTABLE) AS DateRecup, CLECR_REFERENCE, " +
@@ -1288,14 +1305,14 @@ internal sealed class EcrivainClotureJournaux : IEcrivainEcran
             var journal = parts[0];
             DateTime? sommeil = null;
             var existe = false;
-            await using (var r = await geste.LireAsync("SELECT CJOUR_DATE_SOMMEIL FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = @j", ct, new SqlParameter("@j", journal)))
-                if (await r.ReadAsync(ct)) { existe = true; sommeil = FormeLigne.DateDe(r, "CJOUR_DATE_SOMMEIL"); }
+            await using (var r = await geste.LireAsync("SELECT EnSommeilLe FROM fac.JournalComptable WHERE Code = @j AND EstActif = 1", ct, new SqlParameter("@j", journal)))
+                if (await r.ReadAsync(ct)) { existe = true; sommeil = FormeLigne.DateDe(r, "EnSommeilLe"); }
             if (!existe || sommeil is not null) { erreurs.Add(IssueGeste.Ligne(id, $"Le journal {journal} n'est plus actif : relisez la liste.")); continue; }
             var (debut, fin) = ComptaGenerale.BornesMois(mois);
             // CLECR_DATE_COMPTABLE BETWEEN CDSup(1er du mois) AND CDInf(dernier jour du mois) : de 00:00:00 à 23:59:59.
             var figees = await geste.EcrireAsync("""
-                UPDATE v2.COMPTA_LIGNE_ECRITURE SET CLECR_MODIFIABLE = 0
-                WHERE CLECR_CODE_JOURNAL = @j AND CLECR_DATE_COMPTABLE BETWEEN @du AND @au AND CLECR_MODIFIABLE = 1
+                UPDATE fac.LigneEcriture SET EstModifiable = 0
+                WHERE CodeJournal = @j AND DateComptable BETWEEN @du AND @au AND EstModifiable = 1
                 """, ct, new SqlParameter("@j", journal), new SqlParameter("@du", debut), new SqlParameter("@au", fin.AddDays(1).AddSeconds(-1)));
             if (figees == 0) { erreurs.Add(IssueGeste.Ligne(id, "Cette période n'a plus d'écriture modifiable : relisez la liste.")); continue; }
             traces.Add(new TraceGeste("facture", $"le journal {journal} de {ComptaGenerale.Mois(mois)}", id, "a valide", null, new { Journal = journal, Mois = mois.ToString("yyyy-MM", CultureInfo.InvariantCulture), Ecritures = figees }));
@@ -1329,6 +1346,7 @@ internal sealed class EcrivainEditionsComptables : IEcrivainEcran
         if (c is null) return IssueGeste.Refuser(new ChampEnErreur(champ!, refus!));
         var journal = edition == LecteurEditionsComptables.Journal;
         // La requête de l'état, celle de RIG v2 (m_ImprJournal :589-604, m_ImprBalance :1478-1490, m_ImprGrandLivre), sur les critères saisis.
+        // Son texte garde les noms de RIG v2, que l'etat Crystal connait ; le compte ci-dessous lit les memes lignes dans le modele neuf.
         var filtre = $"CLECR_CODE_EXERCICE = '{Sql(c.Exercice.Code)}' AND CLECR_DATE_COMPTABLE BETWEEN '{c.Du:yyyy-MM-dd} 00:00:00' AND '{c.Au:yyyy-MM-dd} 23:59:59'" +
                      (journal ? "" : " AND CLECR_CODE_JOURNAL <> 'CLOTURE'") +
                      (c.Journaux.Length > 0 ? $" AND CLECR_CODE_JOURNAL IN ({string.Join(",", c.Journaux.Select(j => $"'{Sql(j)}'"))})" : "") +
@@ -1336,11 +1354,12 @@ internal sealed class EcrivainEditionsComptables : IEcrivainEcran
         int n;
         decimal debit;
         string? libelleJournal = null;
+        var lignes = LecteurEditionsComptables.Filtre(c, sansCloture: !journal);
         await using (var r = await geste.LireAsync($"""
-            SELECT COUNT(*), ISNULL(SUM(ISNULL(CLECR_DEBIT, 0)), 0), MIN(j.CJOUR_LIBELLE), COUNT(DISTINCT CLECR_CODE_JOURNAL)
-            FROM v2.COMPTA_LIGNE_ECRITURE INNER JOIN v2.COMPTA_JOURNAL AS j ON j.CJOUR_CODE_JOURNAL = CLECR_CODE_JOURNAL
-            INNER JOIN v2.COMPTA_COMPTE AS cp ON cp.CCPTE_NUMERO_COMPTE = CLECR_NUMERO_COMPTE WHERE {filtre}
-            """, ct))
+            SELECT COUNT(*), ISNULL(SUM(l.Debit), 0), MIN(j.Libelle), COUNT(DISTINCT l.CodeJournal)
+            FROM fac.LigneEcriture AS l INNER JOIN fac.JournalComptable AS j ON j.Code = l.CodeJournal AND j.EstActif = 1
+            INNER JOIN fac.Compte AS cp ON cp.Code = l.NumeroCompte AND cp.EstActif = 1 WHERE 1 = 1 {lignes.EnSuite}
+            """, ct, lignes.Parametres()))
         {
             await r.ReadAsync(ct);
             n = r.GetInt32(0);
@@ -1533,12 +1552,12 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
     {
         var pieces = new List<int>();
         var finJour = jour.AddDays(1).AddSeconds(-1);
-        // (:303-318) : l'exercice OUVERT du jour ; CDInf : la clôture au plus tôt le jour à 23:59:59.
+        // (:303-318) : l'exercice OUVERT du jour, son dernier jour compris.
         string? exercice = null;
         await using (var r = await geste.LireAsync("""
-            SELECT CEXER_CODE_EXERCICE FROM v2.COMPTA_EXERCICE
-            WHERE CEXER_DATE_OUVERTURE <= @jour AND CEXER_DATE_CLOTURE >= @finJour AND CEXER_ETAT_COMPTABLE = 'Ouvert'
-            """, ct, new SqlParameter("@jour", jour), new SqlParameter("@finJour", finJour)))
+            SELECT Code FROM fac.ExerciceComptable
+            WHERE DateOuverture <= @jour AND DateCloture >= @jour AND EtatComptable = 'Ouvert'
+            """, ct, new SqlParameter("@jour", jour)))
             if (await r.ReadAsync(ct)) exercice = r.GetString(0).Trim();
         if (exercice is null)
             return (pieces, $"Aucun exercice ouvert n'a pu être trouvé au {jour:dd/MM/yyyy}. Le traitement est interrompu. Veuillez vérifier ou ouvrir l'exercice correspondant.");
@@ -1619,7 +1638,7 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
         // L'exercice qui chevauche la période (:166-187), quel que soit son état ; plus de deux : une anomalie.
         var exercices = new List<string>();
         await using (var r = await geste.LireAsync("""
-            SELECT DISTINCT CEXER_CODE_EXERCICE FROM v2.COMPTA_EXERCICE WHERE CEXER_DATE_OUVERTURE <= @debut AND CEXER_DATE_CLOTURE >= @debut
+            SELECT DISTINCT Code FROM fac.ExerciceComptable WHERE DateOuverture <= @debut AND DateCloture >= @debut
             """, ct, new SqlParameter("@debut", debut)))
             while (await r.ReadAsync(ct)) exercices.Add(r.GetString(0).Trim());
         if (exercices.Count == 0) return (null, null, "L'exercice correspondant à la période choisi n'a pu être trouvé. Transfert en comptabilité annulé.");
@@ -1674,13 +1693,13 @@ internal sealed class EcrivainFournisseursCompta : IEcrivainEcran
     private static async Task<Fournisseur?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT CFOUR_CODE_FOURNISSEUR, CFOUR_DESIGNATION, CFOUR_LIGNE_ADRESSE, CFOUR_SUITE_ADRESSE, CFOUR_CODE_POSTAL, CFOUR_VILLE, CFOUR_NUMERO_COMPTE_ASSOCIE
-            FROM v2.COMPTA_FOURNISSEUR WITH (UPDLOCK) WHERE CFOUR_ID_CFOUR = @id
+            SELECT f.Code, f.Designation, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite, f.NumeroCompte
+            FROM fac.Fournisseur AS f WITH (UPDLOCK) LEFT JOIN rcs.Adresse AS a ON a.Id = f.IdAdresse WHERE f.Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         string T(string c) => FormeLigne.Texte(r, c);
-        return new Fournisseur(T("CFOUR_CODE_FOURNISSEUR").Trim(), T("CFOUR_DESIGNATION"), T("CFOUR_LIGNE_ADRESSE"), T("CFOUR_SUITE_ADRESSE"),
-            T("CFOUR_CODE_POSTAL"), T("CFOUR_VILLE"), T("CFOUR_NUMERO_COMPTE_ASSOCIE").Trim());
+        return new Fournisseur(T("Code").Trim(), T("Designation"), T("NomVoie"), T("SuiteAdresse"),
+            T("CodePostal"), T("Localite"), T("NumeroCompte").Trim());
     }
 
     private static async Task<IssueGeste> EnregistrerAsync(GesteEnCours geste, int? id, CancellationToken ct)
@@ -1700,7 +1719,7 @@ internal sealed class EcrivainFournisseursCompta : IEcrivainEcran
         if (code.Length == 0) erreurs.Add(new ChampEnErreur(LecteurFournisseursCompta.ColCode, "Le code du fournisseur est obligatoire."));
         else if (code.Length > 8) erreurs.Add(new ChampEnErreur(LecteurFournisseursCompta.ColCode, "Le code du fournisseur compte 8 caractères au plus."));
         else
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_ID_CFOUR <> @id AND CFOUR_CODE_FOURNISSEUR = @code", ct,
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Fournisseur WHERE Id <> @id AND Code = @code", ct,
                              new SqlParameter("@id", id ?? -1), new SqlParameter("@code", code)))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                     erreurs.Add(new ChampEnErreur(LecteurFournisseursCompta.ColCode, "Ce code fournisseur existe déjà. Veuillez choisir un autre code pour ce fournisseur."));
@@ -1713,29 +1732,32 @@ internal sealed class EcrivainFournisseursCompta : IEcrivainEcran
             if (compte[0] is not ('4' or '6' or '7'))
                 erreurs.Add(new ChampEnErreur(LecteurFournisseursCompta.ColCompte, "Le compte associé est un compte de classe 4, 6 ou 7 du plan comptable."));
             else
-                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", compte)))
+                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Compte WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", compte)))
                     if (await r.ReadAsync(ct) && r.GetInt32(0) == 0)
                         erreurs.Add(new ChampEnErreur(LecteurFournisseursCompta.ColCompte, $"Le compte {compte} n'est pas dans le plan comptable."));
         }
         if (erreurs.Count > 0) return IssueGeste.Refuser(string.Join(" ; ", erreurs.Select(e => e.Message)), erreurs);
         var valeurs = new Dictionary<string, object?>
         {
-            ["CFOUR_CODE_FOURNISSEUR"] = code, ["CFOUR_DESIGNATION"] = designation, ["CFOUR_LIGNE_ADRESSE"] = adresse, ["CFOUR_SUITE_ADRESSE"] = suite,
-            ["CFOUR_CODE_POSTAL"] = codePostal, ["CFOUR_VILLE"] = ville, ["CFOUR_NUMERO_COMPTE_ASSOCIE"] = compte,
+            ["Code"] = code, ["Designation"] = designation, ["NumeroCompte"] = compte.Length == 0 ? null : compte,
         };
+        // Une adresse ne se corrige pas en place (modele-cible.md § 2.2) : changee, elle en donne une neuve.
+        if (avant is null || (avant.Adresse, avant.Suite, avant.CodePostal, avant.Ville) != (adresse, suite, codePostal, ville))
+        {
+            string? Vide(string s) => s.Length == 0 ? null : s;
+            valeurs["IdAdresse"] = $"{adresse}{suite}{codePostal}{ville}".Length == 0 ? null : await geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
+            {
+                ["NomVoie"] = Vide(adresse), ["SuiteAdresse"] = Vide(suite), ["CodePostal"] = Vide(codePostal), ["Localite"] = Vide(ville),
+            }, ct);
+        }
         if (avant is null)
         {
-            var nouveau = await geste.InsererAsync("v2.COMPTA_FOURNISSEUR", "CFOUR_ID_CFOUR", valeurs, ct);
+            var nouveau = await geste.InsererAsync("fac.Fournisseur", "Id", valeurs, ct);
             return IssueGeste.Ecrit($"Fournisseur {code} créé.", [nouveau.ToString(CultureInfo.InvariantCulture)],
                 new TraceGeste("reglage", $"le fournisseur {code}", nouveau.ToString(CultureInfo.InvariantCulture), "a cree", null, valeurs));
         }
-        await geste.EcrireAsync("""
-            UPDATE v2.COMPTA_FOURNISSEUR SET CFOUR_CODE_FOURNISSEUR = @code, CFOUR_DESIGNATION = @designation, CFOUR_LIGNE_ADRESSE = @adresse,
-                   CFOUR_SUITE_ADRESSE = @suite, CFOUR_CODE_POSTAL = @cp, CFOUR_VILLE = @ville, CFOUR_NUMERO_COMPTE_ASSOCIE = @compte
-            WHERE CFOUR_ID_CFOUR = @id
-            """, ct, new SqlParameter("@code", code), new SqlParameter("@designation", designation), new SqlParameter("@adresse", adresse),
-            new SqlParameter("@suite", suite), new SqlParameter("@cp", codePostal), new SqlParameter("@ville", ville), new SqlParameter("@compte", compte),
-            new SqlParameter("@id", id!.Value));
+        await geste.EcrireAsync($"UPDATE fac.Fournisseur SET {string.Join(", ", valeurs.Keys.Select(c => $"{c} = @{c}"))} WHERE Id = @id", ct,
+            [.. valeurs.Select(v => new SqlParameter("@" + v.Key, v.Value ?? DBNull.Value)), new SqlParameter("@id", id!.Value)]);
         return IssueGeste.Ecrit($"Fournisseur {code} modifié.", [id.Value.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("reglage", $"le fournisseur {code}", id.Value.ToString(CultureInfo.InvariantCulture), "a modifie", avant, valeurs));
     }
@@ -1743,14 +1765,14 @@ internal sealed class EcrivainFournisseursCompta : IEcrivainEcran
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         if (await LireAsync(geste, id, ct) is not { } fournisseur) return IssueGeste.Refuser($"Le fournisseur {id} est introuvable en base.");
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_CFOUR_LC = @id", ct, new SqlParameter("@id", id)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.LigneEcriture WHERE IdFournisseur = @id", ct, new SqlParameter("@id", id)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                 return IssueGeste.Refuser("Ce fournisseur est déjà associé à une ou plusieurs lignes d'écritures. Sa suppression est interdite.");
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.COMPTA_LIGNE_MODELE", ct))
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_LIGNE_MODELE WHERE CLMOD_ID_CFOUR_LC = @id", ct, new SqlParameter("@id", id)))
+        if (await DemandeClotureeV2.TableAsync(geste, "fac.LigneModeleEcriture", ct))
+            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.LigneModeleEcriture WHERE IdFournisseur = @id", ct, new SqlParameter("@id", id)))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                     return IssueGeste.Refuser("Ce fournisseur est déjà associé à une ou plusieurs lignes de modèle. Sa suppression est interdite.");
-        await geste.EcrireAsync("DELETE FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_ID_CFOUR = @id", ct, new SqlParameter("@id", id));
+        await geste.EcrireAsync("DELETE FROM fac.Fournisseur WHERE Id = @id", ct, new SqlParameter("@id", id));
         return IssueGeste.Ecrit($"Fournisseur {fournisseur.Code} supprimé.", [id.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("reglage", $"le fournisseur {fournisseur.Code}", id.ToString(CultureInfo.InvariantCulture), "a supprime", fournisseur, null));
     }
@@ -1813,14 +1835,14 @@ internal static class PiecesV2
     {
         var lignes = new List<LigneEnBase>();
         await using var r = await geste.LireAsync("""
-            SELECT CLECR_ID_LIGNE_ECRITURE, CLECR_NUMERO_COMPTE, ISNULL(CLECR_DEBIT, 0), ISNULL(CLECR_CREDIT, 0), CLECR_LIBELLE, CLECR_REFERENCE,
-                   CLECR_DATE_COMPTABLE, CLECR_MODIFIABLE, CLECR_DATE_POINTAGE, CLECR_ID_CFOUR_LC
-            FROM v2.COMPTA_LIGNE_ECRITURE WITH (UPDLOCK, HOLDLOCK)
-            WHERE CLECR_CODE_EXERCICE = @e AND CLECR_CODE_JOURNAL = @j AND CLECR_NUMERO_PIECE = @p ORDER BY CLECR_ID_LIGNE_ECRITURE
+            SELECT Id, NumeroCompte, ISNULL(Debit, 0), ISNULL(Credit, 0), Libelle, Reference,
+                   DateComptable, EstModifiable, PointeLe, IdFournisseur
+            FROM fac.LigneEcriture WITH (UPDLOCK, HOLDLOCK)
+            WHERE CodeExercice = @e AND CodeJournal = @j AND NumeroPiece = @p ORDER BY Id
             """, ct, new SqlParameter("@e", exercice), new SqlParameter("@j", journal), new SqlParameter("@p", piece));
         while (await r.ReadAsync(ct))
-            lignes.Add(new LigneEnBase(Convert.ToInt64(r.GetValue(0), CultureInfo.InvariantCulture), FormeLigne.Texte(r, "CLECR_NUMERO_COMPTE").Trim(),
-                r.GetDecimal(2), r.GetDecimal(3), FormeLigne.Texte(r, "CLECR_LIBELLE"), r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? DateTime.MinValue : r.GetDateTime(6),
+            lignes.Add(new LigneEnBase(Convert.ToInt64(r.GetValue(0), CultureInfo.InvariantCulture), FormeLigne.Texte(r, "NumeroCompte").Trim(),
+                r.GetDecimal(2), r.GetDecimal(3), FormeLigne.Texte(r, "Libelle"), r.IsDBNull(5) ? null : r.GetString(5), r.IsDBNull(6) ? DateTime.MinValue : r.GetDateTime(6),
                 !r.IsDBNull(7) && r.GetBoolean(7), r.IsDBNull(8) ? null : r.GetDateTime(8), r.IsDBNull(9) ? null : Convert.ToInt32(r.GetValue(9), CultureInfo.InvariantCulture)));
         return lignes;
     }
@@ -1902,11 +1924,11 @@ internal sealed class EcrivainPiecesComptables : IEcrivainEcran
         if (saisies.Count == 0) erreurs.Add(Rouge("Cette pièce est déjà enregistrée. Sa suppression est interdite."));
         string? contrepartie = null;
         string[] interdits = [];
-        await using (var r = await geste.LireAsync("SELECT CJOUR_COMPTE_CONTREPARTIE, CJOUR_LISTE_COMPTES_INTERDITS FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = @j", ct, new SqlParameter("@j", journal)))
+        await using (var r = await geste.LireAsync("SELECT NumeroCompteContrepartie, ComptesInterdits FROM fac.JournalComptable WHERE Code = @j AND EstActif = 1", ct, new SqlParameter("@j", journal)))
             if (await r.ReadAsync(ct))
             {
-                contrepartie = FormeLigne.Texte(r, "CJOUR_COMPTE_CONTREPARTIE").Trim() is { Length: > 0 } c ? c : null;
-                interdits = [.. FormeLigne.Texte(r, "CJOUR_LISTE_COMPTES_INTERDITS").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+                contrepartie = FormeLigne.Texte(r, "NumeroCompteContrepartie").Trim() is { Length: > 0 } c ? c : null;
+                interdits = [.. FormeLigne.Texte(r, "ComptesInterdits").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
             }
         var retenues = new List<(Saisie S, LigneEnBase? Base, DateTime Date, decimal Debit, decimal Credit)>();
         var vus = new HashSet<string>(StringComparer.Ordinal);
@@ -1929,7 +1951,7 @@ internal sealed class EcrivainPiecesComptables : IEcrivainEcran
             if (change)
             {
                 bool existe;
-                await using (var r = await geste.LireAsync("SELECT 1 FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", s.Compte)))
+                await using (var r = await geste.LireAsync("SELECT 1 FROM fac.Compte WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", s.Compte)))
                     existe = await r.ReadAsync(ct);
                 if (!existe) { erreurs.Add(Rouge($"Ligne {rang} : Aucun compte ne correspond à votre saisie.")); continue; }
                 if (interdits.Contains(s.Compte)) { erreurs.Add(Rouge($"Ligne {rang} : Ce compte fait partie de la liste des comptes interdits pour ce journal.")); continue; }
@@ -1958,25 +1980,25 @@ internal sealed class EcrivainPiecesComptables : IEcrivainEcran
                                                                 && (b.Reference ?? "") == l.S.Reference && b.Date.Date == l.Date)).ToList();
         var aAjouter = retenues.Where(l => l.Base is null).ToList();
         if (aModifier.Count + aAjouter.Count + supprimees.Count == 0) return IssueGeste.Refuser("Rien n'a changé dans les lignes de la pièce.");
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         var blocage = await PiecesV2.BlocageAsync(geste, ct);
+        await PiecesComptablesV2.AjouterComptesAsync(geste, retenues.Select(l => l.S.Compte), ct);
         foreach (var l in supprimees)
-            await geste.EcrireAsync("DELETE FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = @id", ct, new SqlParameter("@id", l.Id));
+            await geste.EcrireAsync("DELETE FROM fac.LigneEcriture WHERE Id = @id", ct, new SqlParameter("@id", l.Id));
         foreach (var (s, b, date, debit, credit) in aModifier)
             await geste.EcrireAsync("""
-                UPDATE v2.COMPTA_LIGNE_ECRITURE SET CLECR_NUMERO_COMPTE = @c, CLECR_DEBIT = @d, CLECR_CREDIT = @cr, CLECR_LIBELLE = @l, CLECR_REFERENCE = @r,
-                       CLECR_DATE_COMPTABLE = @date, CLECR_DATE_DERNIERE_MODIFICATION = @m, CLECR_ID_UTILISATEUR = @u
-                WHERE CLECR_ID_LIGNE_ECRITURE = @id
+                UPDATE fac.LigneEcriture SET NumeroCompte = @c, Debit = @d, Credit = @cr, Libelle = @l, Reference = @r,
+                       DateComptable = @date, ModifieLe = @m, IdCompte = @u
+                WHERE Id = @id
                 """, ct, new SqlParameter("@c", s.Compte), new SqlParameter("@d", debit), new SqlParameter("@cr", credit), new SqlParameter("@l", s.Libelle),
                 new SqlParameter("@r", s.Reference.Length == 0 ? DBNull.Value : s.Reference), new SqlParameter("@date", date), new SqlParameter("@m", geste.Maintenant),
-                new SqlParameter("@u", (object?)utilisateur ?? DBNull.Value), new SqlParameter("@id", b!.Id));
+                new SqlParameter("@u", geste.Agent.Id), new SqlParameter("@id", b!.Id));
         foreach (var (s, _, date, debit, credit) in aAjouter)
-            await geste.InsererAsync("v2.COMPTA_LIGNE_ECRITURE", "CLECR_ID_LIGNE_ECRITURE", new Dictionary<string, object?>
+            await geste.InsererAsync("fac.LigneEcriture", "Id", new Dictionary<string, object?>
             {
-                ["CLECR_NUMERO_COMPTE"] = s.Compte, ["CLECR_CODE_JOURNAL"] = journal, ["CLECR_CODE_EXERCICE"] = exo.Code, ["CLECR_NUMERO_PIECE"] = piece,
-                ["CLECR_LIBELLE"] = s.Libelle, ["CLECR_DEBIT"] = debit, ["CLECR_CREDIT"] = credit, ["CLECR_MODIFIABLE"] = !blocage,
-                ["CLECR_REFERENCE"] = s.Reference.Length == 0 ? null : s.Reference, ["CLECR_DATE_COMPTABLE"] = date, ["CLECR_DATE_CREATION"] = geste.Maintenant,
-                ["CLECR_DATE_DERNIERE_MODIFICATION"] = geste.Maintenant, ["CLECR_ID_UTILISATEUR"] = utilisateur,
+                ["NumeroCompte"] = s.Compte, ["CodeJournal"] = journal, ["CodeExercice"] = exo.Code, ["NumeroPiece"] = piece,
+                ["Libelle"] = s.Libelle, ["Debit"] = debit, ["Credit"] = credit, ["EstModifiable"] = !blocage,
+                ["Reference"] = s.Reference.Length == 0 ? null : s.Reference, ["DateComptable"] = date, ["CreeLe"] = geste.Maintenant,
+                ["ModifieLe"] = geste.Maintenant, ["IdCompte"] = geste.Agent.Id,
             }, ct);
         var id = $"{exo.Code}|{journal}|{piece}";
         static string N(int n, string mot) => $"{n} {mot}{(n > 1 ? "s" : "")}";
@@ -2025,12 +2047,12 @@ internal sealed class EcrivainPiecesComptables : IEcrivainEcran
         if (titre.Length == 0 || titre == "^")
             return IssueGeste.Refuser(IssueGeste.Champ(SectionModele, ChampTitre, "Le titre du modèle est obligatoire. La création du modèle a été annulée."));
         if (titre.Length > 128) titre = titre[..128];
-        var idModele = await geste.InsererAsync("v2.COMPTA_MODELE", "CMODL_ID_CMODL", new Dictionary<string, object?> { ["CMODL_LIBELLE"] = titre }, ct);
+        var idModele = await geste.InsererAsync("fac.ModeleEcriture", "Id", new Dictionary<string, object?> { ["Libelle"] = titre }, ct);
         foreach (var l in lignes)
-            await geste.InsererAsync("v2.COMPTA_LIGNE_MODELE", "CLMOD_ID_CLMOD", new Dictionary<string, object?>
+            await geste.InsererAsync("fac.LigneModeleEcriture", "Id", new Dictionary<string, object?>
             {
-                ["CLMOD_NUMERO_COMPTE"] = l.Compte, ["CLMOD_CODE_JOURNAL"] = journal, ["CLMOD_LIBELLE"] = l.Libelle, ["CLMOD_DEBIT"] = l.Debit, ["CLMOD_CREDIT"] = l.Credit,
-                ["CLMOD_REFERENCE"] = l.Reference ?? "", ["CLMOD_DATE_CREATION"] = geste.Maintenant, ["CLMOD_ID_CMODL"] = idModele, ["CLMOD_ID_CFOUR_LC"] = l.Fournisseur,
+                ["NumeroCompte"] = l.Compte, ["CodeJournal"] = journal, ["Libelle"] = l.Libelle, ["Debit"] = l.Debit, ["Credit"] = l.Credit,
+                ["Reference"] = l.Reference ?? "", ["CreeLe"] = geste.Maintenant, ["IdModeleEcriture"] = idModele, ["IdFournisseur"] = l.Fournisseur,
             }, ct);
         var id = idModele.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Modèle « {titre} » créé depuis la pièce n° {piece} du journal {journal} : {lignes.Count} lignes.", [id],
@@ -2055,11 +2077,11 @@ internal sealed class EcrivainModelesEcritures : IEcrivainEcran
     {
         if (!int.TryParse(geste.Demande.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return IssueGeste.Refuser("Choisissez un modèle.");
         string? titre = null; DateTime? prochaine = null, fin = null; int? nombre = null; string? periode = null;
-        await using (var r = await geste.LireAsync("SELECT CMODL_LIBELLE, CMODL_DATE_PROCHAINE, CMODL_DATE_FIN, CMODL_PERIODE_NOMBRE, CMODL_PERIODE_TYPE FROM v2.COMPTA_MODELE WITH (UPDLOCK) WHERE CMODL_ID_CMODL = @id",
+        await using (var r = await geste.LireAsync("SELECT Libelle, DateProchaine, DateFin, PeriodeNombre, PeriodeType FROM fac.ModeleEcriture WITH (UPDLOCK) WHERE Id = @id",
                          ct, new SqlParameter("@id", id)))
             if (await r.ReadAsync(ct))
             {
-                titre = FormeLigne.Texte(r, "CMODL_LIBELLE"); prochaine = FormeLigne.DateDe(r, "CMODL_DATE_PROCHAINE"); fin = FormeLigne.DateDe(r, "CMODL_DATE_FIN");
+                titre = FormeLigne.Texte(r, "Libelle"); prochaine = FormeLigne.DateDe(r, "DateProchaine"); fin = FormeLigne.DateDe(r, "DateFin");
                 nombre = r.IsDBNull(3) ? null : Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture);
                 periode = r.IsDBNull(4) ? null : Convert.ToString(r.GetValue(4), CultureInfo.InvariantCulture)?.Trim();
             }
@@ -2068,8 +2090,8 @@ internal sealed class EcrivainModelesEcritures : IEcrivainEcran
         if (geste.Demande.Type == TypeGeste.Supprimer)
         {
             // cmdSuppModele_Click (:428-443) : ses lignes, puis le modèle (et son automatisation avec lui).
-            await geste.EcrireAsync("DELETE FROM v2.COMPTA_LIGNE_MODELE WHERE CLMOD_ID_CMODL = @id", ct, new SqlParameter("@id", id));
-            await geste.EcrireAsync("DELETE FROM v2.COMPTA_MODELE WHERE CMODL_ID_CMODL = @id", ct, new SqlParameter("@id", id));
+            await geste.EcrireAsync("DELETE FROM fac.LigneModeleEcriture WHERE IdModeleEcriture = @id", ct, new SqlParameter("@id", id));
+            await geste.EcrireAsync("DELETE FROM fac.ModeleEcriture WHERE Id = @id", ct, new SqlParameter("@id", id));
             return IssueGeste.Ecrit($"Modèle « {titre} » supprimé, avec son automatisation.", [cle], new TraceGeste("reglage", $"le modèle de pièce « {titre} »", cle, "a supprime", new { Titre = titre }, null));
         }
         if (geste.Demande.Type == TypeGeste.Agir)
@@ -2077,7 +2099,7 @@ internal sealed class EcrivainModelesEcritures : IEcrivainEcran
             if (geste.Demande.Nom != SupprimerAuto) return IssueGeste.Refuser($"Geste « {geste.Demande.Nom} » inconnu des modèles : {SupprimerAuto}.");
             // cmdSuppAuto_Click (:405-426) : seulement s'il en a une.
             if (prochaine is null && fin is null && nombre is null && string.IsNullOrEmpty(periode)) return IssueGeste.Refuser($"Le modèle « {titre} » n'a pas d'automatisation.");
-            await geste.EcrireAsync("UPDATE v2.COMPTA_MODELE SET CMODL_DATE_PROCHAINE = NULL, CMODL_DATE_FIN = NULL, CMODL_PERIODE_NOMBRE = NULL, CMODL_PERIODE_TYPE = NULL WHERE CMODL_ID_CMODL = @id",
+            await geste.EcrireAsync("UPDATE fac.ModeleEcriture SET DateProchaine = NULL, DateFin = NULL, PeriodeNombre = NULL, PeriodeType = NULL WHERE Id = @id",
                 ct, new SqlParameter("@id", id));
             return IssueGeste.Ecrit($"Automatisation du modèle « {titre} » supprimée ; le modèle est gardé.", [cle],
                 new TraceGeste("reglage", $"le modèle de pièce « {titre} »", cle, "a modifie", new { Prochaine = prochaine, Fin = fin, Nombre = nombre, Periode = periode }, new { Automatisation = false }));
@@ -2112,8 +2134,8 @@ internal sealed class EcrivainModelesEcritures : IEcrivainEcran
             erreurs.Add(new ChampEnErreur(ColProchaine, Incomplet));
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs[0].Message, erreurs);
         await geste.EcrireAsync("""
-            UPDATE v2.COMPTA_MODELE SET CMODL_LIBELLE = @t, CMODL_DATE_PROCHAINE = @p, CMODL_DATE_FIN = @f, CMODL_PERIODE_NOMBRE = @n, CMODL_PERIODE_TYPE = @type
-            WHERE CMODL_ID_CMODL = @id
+            UPDATE fac.ModeleEcriture SET Libelle = @t, DateProchaine = @p, DateFin = @f, PeriodeNombre = @n, PeriodeType = @type
+            WHERE Id = @id
             """, ct, new SqlParameter("@t", nouveauTitre.Length > 128 ? nouveauTitre[..128] : nouveauTitre), new SqlParameter("@p", auto ? dProchaine!.Value.Date : DBNull.Value),
             new SqlParameter("@f", auto ? dFin!.Value.Date : DBNull.Value), new SqlParameter("@n", auto ? n!.Value : DBNull.Value),
             new SqlParameter("@type", auto ? typePeriode.ToString(CultureInfo.InvariantCulture) : DBNull.Value), new SqlParameter("@id", id));
@@ -2144,13 +2166,13 @@ internal sealed class EcrivainRechercheEcritures : IEcrivainEcran
             if (ids.Length != 1) return IssueGeste.Refuser("Cochez une seule écriture : sa pièce s'ouvre dans « Pièces comptables ».");
             string? exercice = null, journal = null, etat = null, nature = null; int piece = 0;
             await using (var r = await geste.LireAsync("""
-                SELECT l.CLECR_CODE_EXERCICE, l.CLECR_CODE_JOURNAL, l.CLECR_NUMERO_PIECE, e.CEXER_ETAT_COMPTABLE, j.CJOUR_NATURE FROM v2.COMPTA_LIGNE_ECRITURE AS l
-                LEFT JOIN v2.COMPTA_EXERCICE AS e ON e.CEXER_CODE_EXERCICE = l.CLECR_CODE_EXERCICE LEFT JOIN v2.COMPTA_JOURNAL AS j ON j.CJOUR_CODE_JOURNAL = l.CLECR_CODE_JOURNAL
-                WHERE l.CLECR_ID_LIGNE_ECRITURE = @id
+                SELECT l.CodeExercice, l.CodeJournal, l.NumeroPiece, e.EtatComptable, j.Nature FROM fac.LigneEcriture AS l
+                LEFT JOIN fac.ExerciceComptable AS e ON e.Code = l.CodeExercice LEFT JOIN fac.JournalComptable AS j ON j.Code = l.CodeJournal
+                WHERE l.Id = @id
                 """, ct, new SqlParameter("@id", ids[0])))
                 if (await r.ReadAsync(ct))
                 {
-                    exercice = FormeLigne.Texte(r, "CLECR_CODE_EXERCICE").Trim(); journal = FormeLigne.Texte(r, "CLECR_CODE_JOURNAL").Trim();
+                    exercice = FormeLigne.Texte(r, "CodeExercice").Trim(); journal = FormeLigne.Texte(r, "CodeJournal").Trim();
                     piece = Convert.ToInt32(r.GetValue(2), CultureInfo.InvariantCulture); etat = r.IsDBNull(3) ? null : r.GetString(3).Trim();
                     nature = r.IsDBNull(4) ? "" : r.GetString(4);
                 }
@@ -2166,11 +2188,11 @@ internal sealed class EcrivainRechercheEcritures : IEcrivainEcran
         var lignes = new List<object?[]>();
         foreach (var lot in ids.Chunk(1000))
             await using (var r = await geste.LireAsync($"""
-                SELECT CLECR_NUMERO_PIECE, CLECR_DATE_COMPTABLE, CLECR_CODE_JOURNAL, CLECR_NUMERO_COMPTE, CLECR_REFERENCE, CLECR_LIBELLE,
-                       CASE WHEN CLECR_DEBIT <> 0 THEN CLECR_DEBIT END, CASE WHEN CLECR_CREDIT <> 0 THEN CLECR_CREDIT END, CLECR_CODE_EXERCICE,
-                       CLECR_DATE_POINTAGE, CLECR_DATE_EDITION_LC, CLECR_DATE_CREATION
-                FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE IN ({string.Join(",", lot)})
-                ORDER BY CLECR_DATE_COMPTABLE, CLECR_NUMERO_PIECE, CLECR_NUMERO_COMPTE
+                SELECT NumeroPiece, DateComptable, CodeJournal, NumeroCompte, Reference, Libelle,
+                       CASE WHEN Debit <> 0 THEN Debit END, CASE WHEN Credit <> 0 THEN Credit END, CodeExercice,
+                       PointeLe, LettreChequeEditeeLe, CreeLe
+                FROM fac.LigneEcriture WHERE Id IN ({string.Join(",", lot)})
+                ORDER BY DateComptable, NumeroPiece, NumeroCompte
                 """, ct))
                 while (await r.ReadAsync(ct))
                 {
@@ -2238,7 +2260,7 @@ internal sealed class EcrivainImportEcritures : IEcrivainEcran
             if (C(1).Length == 0) { if (courante.Count > 0) { pieces.Add(courante); courante = []; } continue; }
             var compte = C(4);
             bool connu;
-            await using (var r = await geste.LireAsync("SELECT 1 FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", compte)))
+            await using (var r = await geste.LireAsync("SELECT 1 FROM fac.Compte WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", compte)))
                 connu = await r.ReadAsync(ct);
             if (!connu)
             {
@@ -2356,13 +2378,13 @@ internal sealed class EcrivainImportEcritures : IEcrivainEcran
     /// <summary>CreateJournal (:880-892) : un journal d'OD au compteur GENERAL s'il n'existe pas.</summary>
     private static async Task<bool> CreerJournalAsync(GesteEnCours geste, string code, string libelle, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT 1 FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = @c", ct, new SqlParameter("@c", code)))
+        await using (var r = await geste.LireAsync("SELECT 1 FROM fac.JournalComptable WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", code)))
             if (await r.ReadAsync(ct)) return false;
         await geste.EcrireAsync("""
-            INSERT INTO v2.COMPTA_JOURNAL (CJOUR_CODE_JOURNAL, CJOUR_CODE_COMPTEUR, CJOUR_LIBELLE, CJOUR_COMPTE_CONTREPARTIE, CJOUR_NATURE, CJOUR_DATE_CREATION, CJOUR_ID_UTILISATEUR)
-            VALUES (@c, 'GENERAL', @l, NULL, 'OD', @d, @u)
+            IF NOT EXISTS (SELECT 1 FROM fac.JournalComptable WITH (UPDLOCK, HOLDLOCK) WHERE Code = @c) INSERT INTO fac.JournalComptable (Code) VALUES (@c);
+            UPDATE fac.JournalComptable SET EstActif = 1, CodeCompteur = N'GENERAL', Libelle = @l, Nature = N'OD', CreeLe = @d, IdCompte = @u WHERE Code = @c
             """, ct, new SqlParameter("@c", code), new SqlParameter("@l", libelle.Length > 0 ? libelle : code), new SqlParameter("@d", geste.Maintenant),
-            new SqlParameter("@u", (object?)await DemandeClotureeV2.UtilisateurV2Async(geste, ct) ?? DBNull.Value));
+            new SqlParameter("@u", geste.Agent.Id));
         return true;
     }
 
@@ -2371,11 +2393,11 @@ internal sealed class EcrivainImportEcritures : IEcrivainEcran
     {
         var numero = code.PadRight(8, '0');
         if (numero.Length > 8) numero = numero[..8];
-        await using (var r = await geste.LireAsync("SELECT 1 FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", numero)))
+        await using (var r = await geste.LireAsync("SELECT 1 FROM fac.Compte WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", numero)))
             if (await r.ReadAsync(ct)) return (numero, false);
         await geste.EcrireAsync("""
-            INSERT INTO v2.COMPTA_COMPTE (CCPTE_NUMERO_COMPTE, CCPTE_LIBELLE, CCPTE_NATURE, CCPTE_CENTRALISABLE, CCPTE_POINTABLE, CCPTE_SENS_SAISIE, CCPTE_DATE_MODIF)
-            VALUES (@c, @l, @n, 0, @p, 'M', @d)
+            IF NOT EXISTS (SELECT 1 FROM fac.Compte WITH (UPDLOCK, HOLDLOCK) WHERE Code = @c) INSERT INTO fac.Compte (Code) VALUES (@c);
+            UPDATE fac.Compte SET EstActif = 1, Libelle = @l, Nature = @n, EstPointable = @p, SensSaisie = N'M', ModifieLe = @d WHERE Code = @c
             """, ct, new SqlParameter("@c", numero), new SqlParameter("@l", (libelle.Length > 70 ? libelle[..70] : libelle) is { Length: > 0 } l ? l : numero),
             new SqlParameter("@n", EcrivainPlanComptable.NatureProposee(numero)), new SqlParameter("@p", numero.StartsWith("51", StringComparison.Ordinal)), new SqlParameter("@d", geste.Maintenant));
         return (numero, true);
@@ -2404,13 +2426,13 @@ internal sealed class EcrivainLcFournisseurs : IEcrivainEcran
         if (ids.Length == 0) return IssueGeste.Refuser("Aucune écriture n'est sélectionnée dans la liste.");
         var lues = new List<Ecriture>();
         await using (var r = await geste.LireAsync($"""
-            SELECT l.CLECR_ID_LIGNE_ECRITURE, l.CLECR_NUMERO_PIECE, l.CLECR_DATE_COMPTABLE, l.CLECR_REFERENCE, l.CLECR_LIBELLE, l.CLECR_CREDIT,
-                   f.CFOUR_CODE_FOURNISSEUR, f.CFOUR_DESIGNATION, f.CFOUR_LIGNE_ADRESSE, f.CFOUR_SUITE_ADRESSE, f.CFOUR_CODE_POSTAL, f.CFOUR_VILLE,
+            SELECT l.Id, l.NumeroPiece, l.DateComptable, l.Reference, l.Libelle, l.Credit,
+                   f.Code, f.Designation, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite,
                    b.Id, b.ModeleLettreCheque, b.CompteurLettreCheque
-            FROM v2.COMPTA_LIGNE_ECRITURE AS l WITH (UPDLOCK) INNER JOIN v2.COMPTA_FOURNISSEUR AS f ON l.CLECR_ID_CFOUR_LC = f.CFOUR_ID_CFOUR
-            INNER JOIN fac.Banque AS b ON b.Usage = 'Greffe' AND l.CLECR_NUMERO_COMPTE = b.NumeroCompte
-            WHERE l.CLECR_ID_LIGNE_ECRITURE IN ({string.Join(",", ids)}) AND l.CLECR_DATE_EDITION_LC IS NULL AND b.EstPourLettreChequeFournisseur = 1
-            ORDER BY l.CLECR_DATE_COMPTABLE, l.CLECR_ID_LIGNE_ECRITURE
+            FROM fac.LigneEcriture AS l WITH (UPDLOCK) INNER JOIN fac.Fournisseur AS f ON l.IdFournisseur = f.Id LEFT JOIN rcs.Adresse AS a ON a.Id = f.IdAdresse
+            INNER JOIN fac.Banque AS b ON b.Usage = 'Greffe' AND l.NumeroCompte = b.NumeroCompte
+            WHERE l.Id IN ({string.Join(",", ids)}) AND l.LettreChequeEditeeLe IS NULL AND b.EstPourLettreChequeFournisseur = 1
+            ORDER BY l.DateComptable, l.Id
             """, ct))
             while (await r.ReadAsync(ct))
             {
@@ -2453,7 +2475,7 @@ internal sealed class EcrivainLcFournisseurs : IEcrivainEcran
             lignesEtat.Add($"({l.Id}, '{Sql(l.Nom)}', '{Sql(l.Adresse)}', '{Sql(l.Libelle)}', '{Sql(l.Reference)}', '{n} ', '{Sql(l.Montant.ToString("# ### ###.00", ComptaGenerale.Francais).Trim())}', " +
                             $"'{Sql(NombreEnLettres.Euros(l.Montant))}', '{l.Date:yyyyMMdd}', {Mt(l.Montant)})");
             // MaJCompteur (:844-874).
-            await geste.EcrireAsync($"UPDATE v2.COMPTA_LIGNE_ECRITURE SET CLECR_DATE_EDITION_LC = @d{(reporter ? ", CLECR_REFERENCE = @ref" : "")} WHERE CLECR_ID_LIGNE_ECRITURE = @id", ct,
+            await geste.EcrireAsync($"UPDATE fac.LigneEcriture SET LettreChequeEditeeLe = @d{(reporter ? ", Reference = @ref" : "")} WHERE Id = @id", ct,
                 new SqlParameter("@d", geste.Maintenant.Date), new SqlParameter("@ref", $"CH N°{n}"), new SqlParameter("@id", l.Id));
             if (bodacc)
                 await geste.EcrireAsync("UPDATE v2.BODACC_PAIEMENT SET BODPA_NUM_TITRE = @t WHERE BODPA_NUMERO_PIECE = @p AND BODPA_DATE_PAIEMENT = @d", ct,
@@ -2604,7 +2626,7 @@ internal static class ClotureExerciceV2
         var exercices = await ComptaGenerale.ExercicesAsync(geste, ct);
         if (exercices.FirstOrDefault(e => e.Code == code) is not { } exo) return IssueGeste.Refuser("Choisissez un exercice.");
         bool resultatFait;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = @e AND CLECR_NUMERO_COMPTE = @c AND CLECR_LIBELLE = @l", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM fac.LigneEcriture WHERE CodeExercice = @e AND NumeroCompte = @c AND Libelle = @l", ct,
                          new SqlParameter("@e", exo.Code), new SqlParameter("@c", CompteResultat), new SqlParameter("@l", "Calcul automatique du résultat de l'exercice")))
             resultatFait = await r.ReadAsync(ct);
         if (exo.Etat == ComptaGenerale.Cloture) return IssueGeste.Refuser($"L'exercice {exo.Code} est clôturé.");
@@ -2621,7 +2643,7 @@ internal static class ClotureExerciceV2
                 : $"ATTENTION : Vous n'avez pas effectué les opérations de clôture. Si vous avez effectué manuellement toutes les opérations requises (report à nouveaux des comptes, calcul du résultat...) pour cette clôture, choisissez « {CloturerALaMain} ».");
         // Les contrôles communs (:1383-1460, :1638-1700, :1776-1830).
         var compte = nom == PreCloturer ? CompteBilan : CompteResultat;
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c", ct, new SqlParameter("@c", compte)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Compte WHERE Code = @c AND EstActif = 1", ct, new SqlParameter("@c", compte)))
             if (!await r.ReadAsync(ct) || r.GetInt32(0) != 1)
                 return IssueGeste.Refuser(nom == PreCloturer
                     ? $"Le compte {CompteBilan} nécessaire au report des écritures n'existe pas. Le traitement en cours est annulé."
@@ -2630,7 +2652,7 @@ internal static class ClotureExerciceV2
         if (suivant is null)
             return IssueGeste.Refuser($"Aucun exercice ouvert suivant cet exercice n'a pu être trouvé. Le traitement en cours est annulé. (Vérifiez qu'un exercice ouvert suivant l'exercice {exo.Code} existe.)");
         foreach (var (journal, libelle) in new[] { (JournalANouveau, "Le journal des 'à nouveaux' est introuvable."), (JournalCloture, "Le journal de 'clôture' est introuvable.") })
-            await using (var r = await geste.LireAsync("SELECT 1 FROM v2.COMPTA_JOURNAL WHERE CJOUR_CODE_JOURNAL = @j", ct, new SqlParameter("@j", journal)))
+            await using (var r = await geste.LireAsync("SELECT 1 FROM fac.JournalComptable WHERE Code = @j AND EstActif = 1", ct, new SqlParameter("@j", journal)))
                 if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(libelle + " Le traitement en cours est annulé.");
         var nouveau = fermeture.AddDays(1);
         var pieces = new List<string>();
@@ -2655,7 +2677,7 @@ internal static class ClotureExerciceV2
                 if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                     return IssueGeste.Refuser("Tous les encaissements de l'exercice doivent être remis en banque et comptabilisés. Le traitement en cours est annulé.");
             var banques = new List<string>();
-            await using (var r = await geste.LireAsync("SELECT CCPTE_NUMERO_COMPTE FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE LIKE '5%' AND CCPTE_POINTABLE = 1 ORDER BY CCPTE_NUMERO_COMPTE", ct))
+            await using (var r = await geste.LireAsync("SELECT Code FROM fac.Compte WHERE EstActif = 1 AND Code LIKE '5%' AND EstPointable = 1 ORDER BY Code", ct))
                 while (await r.ReadAsync(ct)) banques.Add(r.GetString(0).Trim());
             foreach (var banque in banques)
             {
@@ -2663,9 +2685,9 @@ internal static class ClotureExerciceV2
                 var report = new List<PiecesComptablesV2.Ligne>();
                 decimal solde = 0;
                 await using (var r = await geste.LireAsync("""
-                    SELECT CLECR_DATE_COMPTABLE, CLECR_REFERENCE, CLECR_LIBELLE, ISNULL(CLECR_DEBIT, 0), ISNULL(CLECR_CREDIT, 0), CLECR_DATE_ORIGINE
-                    FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_NUMERO_COMPTE = @b AND CLECR_REFERENCE_POINTAGE IS NULL AND CLECR_CODE_EXERCICE = @e
-                    ORDER BY CLECR_DATE_COMPTABLE, CLECR_NUMERO_PIECE, CLECR_ID_LIGNE_ECRITURE
+                    SELECT DateComptable, Reference, Libelle, ISNULL(Debit, 0), ISNULL(Credit, 0), DateOrigine
+                    FROM fac.LigneEcriture WHERE NumeroCompte = @b AND ReferencePointage IS NULL AND CodeExercice = @e
+                    ORDER BY DateComptable, NumeroPiece, Id
                     """, ct, new SqlParameter("@b", banque), new SqlParameter("@e", exo.Code)))
                     while (await r.ReadAsync(ct))
                     {
@@ -2678,7 +2700,7 @@ internal static class ClotureExerciceV2
                 Mouvementer(cloture, solde, banque, 'C', "Solde des écritures non pointées", "Report à nouveau automatique", fermeture);
                 decimal pointees = 0;
                 await using (var r = await geste.LireAsync("""
-                    SELECT ISNULL(SUM(CLECR_DEBIT - CLECR_CREDIT), 0) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_NUMERO_COMPTE = @b AND CLECR_REFERENCE_POINTAGE IS NOT NULL AND CLECR_CODE_EXERCICE = @e
+                    SELECT ISNULL(SUM(Debit - Credit), 0) FROM fac.LigneEcriture WHERE NumeroCompte = @b AND ReferencePointage IS NOT NULL AND CodeExercice = @e
                     """, ct, new SqlParameter("@b", banque), new SqlParameter("@e", exo.Code)))
                     if (await r.ReadAsync(ct)) pointees = r.GetDecimal(0);
                 if (pointees > 0)
@@ -2705,7 +2727,7 @@ internal static class ClotureExerciceV2
                 if (await Inserer(exo.Code, JournalCloture, cloture, "Le report automatique") is { } r1) return IssueGeste.Refuser(r1);
                 if (await Inserer(suivant.Code, JournalANouveau, report, "Le report automatique sur le nouvel exercice") is { } r2) return IssueGeste.Refuser(r2);
             }
-            await geste.EcrireAsync("UPDATE v2.COMPTA_EXERCICE SET CEXER_ETAT_COMPTABLE = @etat WHERE CEXER_CODE_EXERCICE = @e", ct,
+            await geste.EcrireAsync("UPDATE fac.ExerciceComptable SET EtatComptable = @etat WHERE Code = @e", ct,
                 new SqlParameter("@etat", ComptaGenerale.PreCloture), new SqlParameter("@e", exo.Code));
         }
         else if (nom == CalculerResultat)
@@ -2714,10 +2736,10 @@ internal static class ClotureExerciceV2
             var piece = new List<PiecesComptablesV2.Ligne>();
             decimal solde = 0;
             await using (var r = await geste.LireAsync("""
-                SELECT l.CLECR_NUMERO_COMPTE, SUM(l.CLECR_DEBIT - l.CLECR_CREDIT), c.CCPTE_LIBELLE FROM v2.COMPTA_LIGNE_ECRITURE AS l INNER JOIN v2.COMPTA_COMPTE AS c ON l.CLECR_NUMERO_COMPTE = c.CCPTE_NUMERO_COMPTE
-                WHERE (l.CLECR_NUMERO_COMPTE LIKE '6%' OR l.CLECR_NUMERO_COMPTE LIKE '7%' OR l.CLECR_NUMERO_COMPTE LIKE '86%' OR l.CLECR_NUMERO_COMPTE LIKE '87%')
-                  AND l.CLECR_DATE_COMPTABLE >= @du AND l.CLECR_DATE_COMPTABLE <= @au
-                GROUP BY l.CLECR_NUMERO_COMPTE, c.CCPTE_LIBELLE HAVING SUM(l.CLECR_DEBIT - l.CLECR_CREDIT) <> 0 ORDER BY l.CLECR_NUMERO_COMPTE
+                SELECT l.NumeroCompte, SUM(l.Debit - l.Credit), c.Libelle FROM fac.LigneEcriture AS l INNER JOIN fac.Compte AS c ON l.NumeroCompte = c.Code AND c.EstActif = 1
+                WHERE (l.NumeroCompte LIKE '6%' OR l.NumeroCompte LIKE '7%' OR l.NumeroCompte LIKE '86%' OR l.NumeroCompte LIKE '87%')
+                  AND l.DateComptable >= @du AND l.DateComptable <= @au
+                GROUP BY l.NumeroCompte, c.Libelle HAVING SUM(l.Debit - l.Credit) <> 0 ORDER BY l.NumeroCompte
                 """, ct, new SqlParameter("@du", exo.Ouverture.Date), new SqlParameter("@au", fermeture)))
                 while (await r.ReadAsync(ct))
                 {
@@ -2735,8 +2757,8 @@ internal static class ClotureExerciceV2
             var report = new List<PiecesComptablesV2.Ligne>();
             decimal solde = 0;
             await using (var r = await geste.LireAsync("""
-                SELECT l.CLECR_NUMERO_COMPTE, c.CCPTE_LIBELLE, SUM(l.CLECR_DEBIT - l.CLECR_CREDIT) FROM v2.COMPTA_COMPTE AS c INNER JOIN v2.COMPTA_LIGNE_ECRITURE AS l ON c.CCPTE_NUMERO_COMPTE = l.CLECR_NUMERO_COMPTE
-                WHERE c.CCPTE_REPORT_AUTO = 1 AND l.CLECR_CODE_EXERCICE = @e AND c.CCPTE_POINTABLE <> 1 GROUP BY l.CLECR_NUMERO_COMPTE, c.CCPTE_LIBELLE ORDER BY l.CLECR_NUMERO_COMPTE
+                SELECT l.NumeroCompte, c.Libelle, SUM(l.Debit - l.Credit) FROM fac.Compte AS c INNER JOIN fac.LigneEcriture AS l ON c.Code = l.NumeroCompte
+                WHERE c.EstActif = 1 AND c.EstReportAuto = 1 AND l.CodeExercice = @e AND c.EstPointable <> 1 GROUP BY l.NumeroCompte, c.Libelle ORDER BY l.NumeroCompte
                 """, ct, new SqlParameter("@e", exo.Code)))
                 while (await r.ReadAsync(ct))
                 {
@@ -2750,7 +2772,7 @@ internal static class ClotureExerciceV2
             Mouvementer(report, solde, CompteBilan, 'C', "Compte de Bilan", "Report à nouveau automatique", nouveau);
             if (await Inserer(exo.Code, JournalCloture, cloture, "Le report automatique") is { } r1) return IssueGeste.Refuser(r1);
             if (await Inserer(suivant.Code, JournalANouveau, report, "Le report automatique sur le nouvel exercice") is { } r2) return IssueGeste.Refuser(r2);
-            await geste.EcrireAsync("UPDATE v2.COMPTA_EXERCICE SET CEXER_ETAT_COMPTABLE = @etat WHERE CEXER_CODE_EXERCICE = @e", ct,
+            await geste.EcrireAsync("UPDATE fac.ExerciceComptable SET EtatComptable = @etat WHERE Code = @e", ct,
                 new SqlParameter("@etat", ComptaGenerale.Cloture), new SqlParameter("@e", exo.Code));
         }
         var quoi = nom switch { PreCloturer => "pré-clôturé", CalculerResultat => "résultat calculé", _ => "clôturé définitivement" };
@@ -2796,10 +2818,10 @@ internal static class PointageFichierV2
         catch (FormatException) { return IssueGeste.Refuser(new ChampEnErreur(ParamFichier, "Le fichier choisi ne semble pas être au format attendu. Intégration impossible.")); }
         var nonPointees = new List<(long Id, int Piece, string Reference, string Libelle, decimal Debit, decimal Credit)>();
         await using (var r = await geste.LireAsync("""
-            SELECT l.CLECR_ID_LIGNE_ECRITURE, l.CLECR_NUMERO_PIECE, ISNULL(l.CLECR_REFERENCE, ''), ISNULL(l.CLECR_LIBELLE, ''), ISNULL(l.CLECR_DEBIT, 0), ISNULL(l.CLECR_CREDIT, 0)
-            FROM v2.COMPTA_LIGNE_ECRITURE AS l WITH (UPDLOCK) INNER JOIN v2.COMPTA_EXERCICE AS e ON e.CEXER_CODE_EXERCICE = l.CLECR_CODE_EXERCICE
-            WHERE l.CLECR_NUMERO_COMPTE = @c AND l.CLECR_REFERENCE_POINTAGE IS NULL AND e.CEXER_ETAT_COMPTABLE <> 'Clôturé'
-            ORDER BY l.CLECR_DATE_COMPTABLE, l.CLECR_NUMERO_PIECE, l.CLECR_ID_LIGNE_ECRITURE
+            SELECT l.Id, l.NumeroPiece, ISNULL(l.Reference, ''), ISNULL(l.Libelle, ''), ISNULL(l.Debit, 0), ISNULL(l.Credit, 0)
+            FROM fac.LigneEcriture AS l WITH (UPDLOCK) INNER JOIN fac.ExerciceComptable AS e ON e.Code = l.CodeExercice
+            WHERE l.NumeroCompte = @c AND l.ReferencePointage IS NULL AND e.EtatComptable <> 'Clôturé'
+            ORDER BY l.DateComptable, l.NumeroPiece, l.Id
             """, ct, new SqlParameter("@c", compte)))
             while (await r.ReadAsync(ct))
                 nonPointees.Add((Convert.ToInt64(r.GetValue(0), CultureInfo.InvariantCulture), Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture), r.GetString(2).Trim(),
@@ -2822,7 +2844,7 @@ internal static class PointageFichierV2
             return IssueGeste.Refuser(new ChampEnErreur(ParamFichier, $"Aucune ligne du fichier ne correspond à une écriture non pointée du compte {compte} ({introuvables} ligne{(introuvables > 1 ? "s" : "")} introuvable{(introuvables > 1 ? "s" : "")})."));
         var date = CriteresConsultation.Date(DemandeClotureeV2.Saisi(geste, EcrivainRapprochementBancaire.ParamDate)) ?? geste.Maintenant;
         foreach (var lot in pointees.Chunk(500))
-            await geste.EcrireAsync($"UPDATE v2.COMPTA_LIGNE_ECRITURE SET CLECR_REFERENCE_POINTAGE = @r, CLECR_DATE_POINTAGE = @d WHERE CLECR_ID_LIGNE_ECRITURE IN ({string.Join(",", lot)})", ct,
+            await geste.EcrireAsync($"UPDATE fac.LigneEcriture SET ReferencePointage = @r, PointeLe = @d WHERE Id IN ({string.Join(",", lot)})", ct,
                 new SqlParameter("@r", reference), new SqlParameter("@d", date));
         return IssueGeste.Ecrit($"Le pointage automatique s'est correctement déroulé. {pointees.Count} lignes ont été pointées (référence {reference})." +
                                 (introuvables > 0 ? $" Attention : {introuvables} lignes n'ont pas pu être pointées (déjà pointées ou introuvables dans la liste)." : ""),

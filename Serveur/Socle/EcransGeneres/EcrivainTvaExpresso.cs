@@ -759,7 +759,7 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
                 if ((await lecture.ParametreAsync(c)).Length == 0)
                     return IssueGeste.Refuser($"Le paramètrage des comptes et journaux utilisés par la TVA est incomplet. La validation est interrompue. ({c} : à compléter dans « Paramètres du greffe ».)");
             if (progCompta != "SAGE")
-                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '44551000' OR CCPTE_NUMERO_COMPTE = '44567000'", ct))
+                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Compte WHERE EstActif = 1 AND Code IN ('44551000', '44567000')", ct))
                     if (!await r.ReadAsync(ct) || r.GetInt32(0) != 2)
                         return IssueGeste.Refuser("Les comptes nécessaires à la TVA (44551000 : TVA à décaisser ou 44567000 : Crédit de TVA) n'existent pas tous. Le traitement en cours est annulé.");
         }
@@ -1043,27 +1043,27 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
         var au = new SqlParameter("@au", fin.AddDays(1).AddTicks(-1));
         var comptes = new List<(string Compte, double Montant)>();
         await using (var r = await geste.LireAsync($"""
-            SELECT CLECR_NUMERO_COMPTE, ISNULL(SUM(CLECR_CREDIT - CLECR_DEBIT), 0) FROM v2.COMPTA_LIGNE_ECRITURE
-            WHERE CLECR_DATE_COMPTABLE BETWEEN @du AND @au AND CLECR_NUMERO_COMPTE LIKE '4457%'{(typeCompta == "SELARL" ? " AND CLECR_NUMERO_COMPTE <> @attente" : "")}
-            GROUP BY CLECR_NUMERO_COMPTE ORDER BY CLECR_NUMERO_COMPTE
+            SELECT NumeroCompte, ISNULL(SUM(Credit - Debit), 0) FROM fac.LigneEcriture
+            WHERE DateComptable BETWEEN @du AND @au AND NumeroCompte LIKE '4457%'{(typeCompta == "SELARL" ? " AND NumeroCompte <> @attente" : "")}
+            GROUP BY NumeroCompte ORDER BY NumeroCompte
             """, ct, du, au, new SqlParameter("@attente", attente)))
             while (await r.ReadAsync(ct)) comptes.Add((r.GetString(0), (double)r.GetDecimal(1)));
         var collectee = comptes.Sum(c => c.Montant);
         foreach (var (c, m) in comptes) if (definitif) Mouvementer(piece, m, c, 'D', $"Solde TVA collect. ({moisRef})", mois, fin);
         if (!definitif) collectee += resultats.Where(r => r.Taux > -1).Sum(r => r.MtTva);
         else
-            await geste.EcrireAsync("UPDATE v2.COMPTA_LIGNE_ECRITURE SET CLECR_MODIFIABLE = 0 WHERE CLECR_DATE_COMPTABLE BETWEEN @du AND @au AND CLECR_NUMERO_COMPTE LIKE '4457%'", ct,
+            await geste.EcrireAsync("UPDATE fac.LigneEcriture SET EstModifiable = 0 WHERE DateComptable BETWEEN @du AND @au AND NumeroCompte LIKE '4457%'", ct,
                 new SqlParameter("@du", exercice.Ouverture.Date), new SqlParameter("@au", fin.AddDays(1).AddTicks(-1)));
         comptes.Clear();
         await using (var r = await geste.LireAsync("""
-            SELECT CLECR_NUMERO_COMPTE, ISNULL(SUM(CLECR_DEBIT - CLECR_CREDIT), 0) FROM v2.COMPTA_LIGNE_ECRITURE
-            WHERE CLECR_DATE_COMPTABLE BETWEEN @du AND @au AND CLECR_NUMERO_COMPTE LIKE '4456%' GROUP BY CLECR_NUMERO_COMPTE ORDER BY CLECR_NUMERO_COMPTE
+            SELECT NumeroCompte, ISNULL(SUM(Debit - Credit), 0) FROM fac.LigneEcriture
+            WHERE DateComptable BETWEEN @du AND @au AND NumeroCompte LIKE '4456%' GROUP BY NumeroCompte ORDER BY NumeroCompte
             """, ct, new SqlParameter("@du", exercice.Ouverture.Date), new SqlParameter("@au", fin.AddDays(1).AddTicks(-1))))
             while (await r.ReadAsync(ct)) comptes.Add((r.GetString(0), (double)r.GetDecimal(1)));
         var deductible = comptes.Sum(c => c.Montant);
         if (!definitif) return (collectee, deductible, null, null);
         foreach (var (c, m) in comptes) Mouvementer(piece, m, c, 'C', $"Solde TVA déduct. ({moisRef})", mois, fin);
-        await geste.EcrireAsync("UPDATE v2.COMPTA_LIGNE_ECRITURE SET CLECR_MODIFIABLE = 0 WHERE CLECR_DATE_COMPTABLE BETWEEN @du AND @au", ct,
+        await geste.EcrireAsync("UPDATE fac.LigneEcriture SET EstModifiable = 0 WHERE DateComptable BETWEEN @du AND @au", ct,
             new SqlParameter("@du", exercice.Ouverture.Date), new SqlParameter("@au", fin.AddDays(1).AddTicks(-1)));
         if (collectee - deductible > 0) Mouvementer(piece, collectee - deductible, "44551000", 'C', $"TVA à décaisser ({moisRef})", mois, fin);
         else Mouvementer(piece, deductible - collectee, "44567000", 'D', $"Crédit de TVA ({moisRef})", mois, fin);
@@ -1092,7 +1092,7 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
         string? alerte = null;
         if (piece.Count > 1 && await DemandeClotureeV2.ParametreGreffeAsync(geste, "GRPAR_LC_SI_PAIE_TVA", ct) is { } lc && Convert.ToBoolean(lc, CultureInfo.InvariantCulture))
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) CFOUR_ID_CFOUR FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_NUMERO_COMPTE_ASSOCIE = '44551000'", ct);
+            await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.Fournisseur WHERE NumeroCompte = '44551000'", ct);
             if (await r.ReadAsync(ct)) piece[1] = piece[1] with { FournisseurLc = Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) };
             else alerte = "Vos paramètres indiquent que vous souhaitez la création automatique d'une lettre-chèque lors du paiement de la TVA. Cependant, aucun fournisseur n'est associé au compte 'TVA à décaisser' (44551000). La validation se poursuit SANS la lettre-chèque.";
         }
@@ -1100,8 +1100,8 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
         var (n, refus) = await PiecesComptablesV2.InsererAsync(geste, exercice.Code, journal, piece, ct);
         if (n is null) return ((refus, null), alerte);
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(SUM(l.CLECR_DEBIT - l.CLECR_CREDIT), 0) FROM v2.COMPTA_LIGNE_ECRITURE AS l INNER JOIN v2.COMPTA_EXERCICE AS e ON e.CEXER_CODE_EXERCICE = l.CLECR_CODE_EXERCICE
-            WHERE l.CLECR_NUMERO_COMPTE = '44551000' AND e.CEXER_ETAT_COMPTABLE <> 'Clôturé'
+            SELECT ISNULL(SUM(l.Debit - l.Credit), 0) FROM fac.LigneEcriture AS l INNER JOIN fac.ExerciceComptable AS e ON e.Code = l.CodeExercice
+            WHERE l.NumeroCompte = '44551000' AND e.EtatComptable <> 'Clôturé'
             """, ct))
             if (await r.ReadAsync(ct) && Math.Abs(decimal.Round(r.GetDecimal(0), 2)) > 1)
                 alerte = (alerte is null ? "" : alerte + " ") + $"Le compte 44551000 TVA à décaisser devrait être soldé après votre paiement. Pourtant, son solde est de {r.GetDecimal(0).ToString("0.00", ComptaGenerale.Francais)}.";
@@ -1142,8 +1142,8 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
             p[c] = await lecture.ParametreAsync(c);
         var comptes = new List<(string Compte, string Libelle, double Taux)>();
         await using (var r = await geste.LireAsync("""
-            SELECT c.CCPTE_NUMERO_COMPTE, c.CCPTE_LIBELLE, ISNULL(t.Taux, 0) FROM v2.COMPTA_COMPTE AS c LEFT OUTER JOIN fac.TauxTva AS t ON c.CCPTE_ID_TVA = t.Id
-            WHERE c.CCPTE_NUMERO_COMPTE LIKE '7%' GROUP BY c.CCPTE_NUMERO_COMPTE, c.CCPTE_LIBELLE, t.Taux ORDER BY c.CCPTE_NUMERO_COMPTE
+            SELECT c.Code, c.Libelle, ISNULL(t.Taux, 0) FROM fac.Compte AS c LEFT OUTER JOIN fac.TauxTva AS t ON c.IdTauxTva = t.Id
+            WHERE c.EstActif = 1 AND c.Code LIKE '7%' GROUP BY c.Code, c.Libelle, t.Taux ORDER BY c.Code
             """, ct))
             while (await r.ReadAsync(ct)) comptes.Add((r.GetString(0).Trim(), r.GetString(1), Convert.ToDouble(r.GetValue(2), CultureInfo.InvariantCulture)));
         CalculTvaV2.Resultat R(int i) => resultats.Count > i ? resultats[i] : new CalculTvaV2.Resultat(0, 0, 0, 0, 0, 0, 0);
@@ -1154,11 +1154,11 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
         {
             double debit = 0, credit = 0;
             await using (var r = await geste.LireAsync($"""
-                SELECT ISNULL(SUM(CLECR_DEBIT), 0), ISNULL(SUM(CLECR_CREDIT), 0) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_NUMERO_COMPTE = @c
-                  AND (((CLECR_DATE_COMPTABLE BETWEEN @du AND @au) OR CLECR_DATE_COMPTABLE IS NULL)
-                       {(derniere is null ? "" : "OR ((CLECR_DATE_COMPTABLE < @du AND CLECR_DATE_CREATION >= @derniere) OR CLECR_DATE_COMPTABLE IS NULL)")})
-                  {(typeCompta == "SELARL" && definitif ? "AND CLECR_LIBELLE NOT LIKE 'Transfert auto.%' AND CLECR_CODE_JOURNAL <> 'CLOTURE'" : "")}
-                GROUP BY CLECR_NUMERO_COMPTE
+                SELECT ISNULL(SUM(Debit), 0), ISNULL(SUM(Credit), 0) FROM fac.LigneEcriture WHERE NumeroCompte = @c
+                  AND (((DateComptable BETWEEN @du AND @au) OR DateComptable IS NULL)
+                       {(derniere is null ? "" : "OR ((DateComptable < @du AND CreeLe >= @derniere) OR DateComptable IS NULL)")})
+                  {(typeCompta == "SELARL" && definitif ? "AND Libelle NOT LIKE 'Transfert auto.%' AND CodeJournal <> 'CLOTURE'" : "")}
+                GROUP BY NumeroCompte
                 """, ct, new SqlParameter("@c", compte), new SqlParameter("@du", mois), new SqlParameter("@au", fin), new SqlParameter("@derniere", (object?)derniere ?? DBNull.Value)))
                 if (await r.ReadAsync(ct)) { debit = (double)r.GetDecimal(0); credit = (double)r.GetDecimal(1); }
             if (avecResultats)

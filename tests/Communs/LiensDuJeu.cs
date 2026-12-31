@@ -285,7 +285,7 @@ internal static partial class LiensDuJeu
         FROM (SELECT OBJECT_SCHEMA_NAME(k.referenced_object_id) + N'.' + OBJECT_NAME(k.referenced_object_id) AS Visee,
                      OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + OBJECT_NAME(k.parent_object_id) AS Fille, COL_NAME(k.parent_object_id, k.parent_column_id) AS Colonne
               FROM sys.foreign_key_columns AS k
-              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
+              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol', N'fac') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
         EXEC (@s);
         SET @s = N'';
         SELECT @s += N'INSERT INTO ' + n.Liste + N' (Code' + CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +

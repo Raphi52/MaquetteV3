@@ -7,13 +7,13 @@ ids:
 resultat: refuse
 message: Veuillez sélectionner au moins une période.
 ---
-# 2. La clôture partielle de L23BQ pour février 2011 : ses 4 écritures modifiables passent CLECR_MODIFIABLE = 0 ; celles de mars restent.
+# 2. La clôture partielle de L23BQ pour février 2011 : ses 4 écritures modifiables passent EstModifiable = 0 ; celles de mars restent.
 geste: Agir Clôturer les périodes
 ids: L23BQ|2011-02
 resultat: fait
 message: Clôturé : L23BQ · février 2011 (4 écritures). Ces écritures ne sont plus modifiables.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE BETWEEN 2300001 AND 2300004 AND CLECR_MODIFIABLE = 0 => 4
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE BETWEEN 2300007 AND 2300012 AND CLECR_MODIFIABLE = 1 => 6
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Id BETWEEN 2300001 AND 2300004 AND EstModifiable = 0 => 4
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Id BETWEEN 2300007 AND 2300012 AND EstModifiable = 1 => 6
 ---
 # 3. La même période encore : plus rien de modifiable (la ligne a quitté la liste de RIG v2). Jumeau accepté : bloc 2.
 geste: Agir Clôturer les périodes

@@ -170,6 +170,13 @@ public sealed class ReglesPersonnes : IReglesImport
         }
     }
 
+    /// <summary>Les adresses que RIG v2 ecrit en toutes lettres sur la ligne de leur porteur (un fournisseur, un payeur) : une adresse neuve par porteur, sa ligne entiere dans NomVoie.
+    /// Le porteur la vise par son propre numero (<see cref="CarteTable.Visees"/> : <paramref name="table"/>).</summary>
+    internal static TableImport AdressesEcrites(string table, string cle, string ligne, string suite, string codePostal, string localite, string ecrite)
+        => Regle("rcs.Adresse", table, new OrigineV2(table, cle,
+            [new(ligne, "NomVoie", Conversion.VideEnNull), new(suite, "SuiteAdresse", Conversion.VideEnNull), new(codePostal, "CodePostal", Conversion.VideEnNull), new(localite, "Localite", Conversion.VideEnNull)])
+            { EstComplement = true, Filtre = ecrite });
+
     private static TableImport Adresses
     {
         get

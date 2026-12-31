@@ -25,14 +25,15 @@ INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEM
 --   2300027 (pièce 5, 01/08/2009, 33,00) : à éditer, aucun geste ne l'édite (la liste du banc garde une ligne après les gestes).
 EXEC sp_executesql N'
 UPDATE fac.Banque SET EstPourLettreChequeFournisseur = 1 WHERE Id = 2268902;
-INSERT INTO v2.COMPTA_LIGNE_ECRITURE (CLECR_ID_LIGNE_ECRITURE, CLECR_NUMERO_COMPTE, CLECR_CODE_JOURNAL, CLECR_CODE_EXERCICE, CLECR_NUMERO_PIECE, CLECR_LIBELLE,
-        CLECR_DEBIT, CLECR_CREDIT, CLECR_MODIFIABLE, CLECR_REFERENCE, CLECR_DATE_COMPTABLE, CLECR_DATE_CREATION, CLECR_ID_CFOUR_LC, CLECR_DATE_EDITION_LC) VALUES
-    (2300021, ''51222000'', ''L23BQM'', ''L23EC'', 2, ''Facture F23A juin'', 0, 60, 0, ''FA-23'', ''20090620'', ''20090620'', 2300501, NULL),
-    (2300022, ''62623000'', ''L23BQM'', ''L23EC'', 2, ''Facture F23A juin'', 60, 0, 0, ''FA-23'', ''20090620'', ''20090620'', NULL, NULL),
-    (2300023, ''51222000'', ''L23BQM'', ''L23EC'', 3, ''Facture F23A juillet'', 0, 25.5, 0, NULL, ''20090710'', ''20090710'', 2300501, NULL),
-    (2300024, ''62623000'', ''L23BQM'', ''L23EC'', 3, ''Facture F23A juillet'', 25.5, 0, 0, NULL, ''20090710'', ''20090710'', NULL, NULL),
-    (2300025, ''51222000'', ''L23BQM'', ''L23EC'', 4, ''Facture F23A éditée'', 0, 12, 0, NULL, ''20090715'', ''20090715'', 2300501, ''20090716''),
-    (2300026, ''62623000'', ''L23BQM'', ''L23EC'', 4, ''Facture F23A éditée'', 12, 0, 0, NULL, ''20090715'', ''20090715'', NULL, NULL),
-    (2300027, ''51222000'', ''L23BQM'', ''L23EC'', 5, ''Facture F23A août'', 0, 33, 0, ''FA-24'', ''20090801'', ''20090801'', 2300501, NULL),
-    (2300028, ''62623000'', ''L23BQM'', ''L23EC'', 5, ''Facture F23A août'', 33, 0, 0, ''FA-24'', ''20090801'', ''20090801'', NULL, NULL);
+SET IDENTITY_INSERT fac.LigneEcriture ON;
+INSERT INTO fac.LigneEcriture (Id, NumeroCompte, CodeJournal, CodeExercice, NumeroPiece, Libelle, Debit, Credit, EstModifiable, Reference, DateComptable, CreeLe, IdFournisseur, LettreChequeEditeeLe, ModifieLe) VALUES
+    (2300021, ''51222000'', ''L23BQM'', ''L23EC'', 2, ''Facture F23A juin'', 0, 60, 0, ''FA-23'', ''20090620'', ''20090620'', 2300501, NULL, ''20090620''),
+    (2300022, ''62623000'', ''L23BQM'', ''L23EC'', 2, ''Facture F23A juin'', 60, 0, 0, ''FA-23'', ''20090620'', ''20090620'', NULL, NULL, ''20090620''),
+    (2300023, ''51222000'', ''L23BQM'', ''L23EC'', 3, ''Facture F23A juillet'', 0, 25.5, 0, NULL, ''20090710'', ''20090710'', 2300501, NULL, ''20090710''),
+    (2300024, ''62623000'', ''L23BQM'', ''L23EC'', 3, ''Facture F23A juillet'', 25.5, 0, 0, NULL, ''20090710'', ''20090710'', NULL, NULL, ''20090710''),
+    (2300025, ''51222000'', ''L23BQM'', ''L23EC'', 4, ''Facture F23A éditée'', 0, 12, 0, NULL, ''20090715'', ''20090715'', 2300501, ''20090716'', ''20090715''),
+    (2300026, ''62623000'', ''L23BQM'', ''L23EC'', 4, ''Facture F23A éditée'', 12, 0, 0, NULL, ''20090715'', ''20090715'', NULL, NULL, ''20090715''),
+    (2300027, ''51222000'', ''L23BQM'', ''L23EC'', 5, ''Facture F23A août'', 0, 33, 0, ''FA-24'', ''20090801'', ''20090801'', 2300501, NULL, ''20090801''),
+    (2300028, ''62623000'', ''L23BQM'', ''L23EC'', 5, ''Facture F23A août'', 33, 0, 0, ''FA-24'', ''20090801'', ''20090801'', NULL, NULL, ''20090801'');
+SET IDENTITY_INSERT fac.LigneEcriture OFF;
 ';

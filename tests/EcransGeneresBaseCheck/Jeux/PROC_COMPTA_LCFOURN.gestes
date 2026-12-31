@@ -20,7 +20,7 @@ geste: Agir Liste des écritures
 ids: 2300021, 2300023
 resultat: fait
 message: « Liste des lettres chèques fournisseurs à éditer » : 2 écritures, dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE IN (2300021, 2300023) AND CLECR_DATE_EDITION_LC IS NULL => 2
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Id IN (2300021, 2300023) AND LettreChequeEditeeLe IS NULL => 2
 ---
 # 4. La lettre-chèque de 2300021 au n° 501, son n° reporté en référence : l'écriture marquée éditée du jour, le compteur de BQ22M à 502.
 geste: Agir Imprimer les lettres-chèques
@@ -29,7 +29,7 @@ valeur: N° de la première lettre-chèque = 501
 valeur: Reporter le n° du chèque en référence = oui
 resultat: fait
 message: Lettres-chèques fournisseurs n° 501 à 501 (1, 60,00 €) : écritures marquées éditées le {J+0}, n° du chèque reporté en référence ; prochaine lettre-chèque : n° 502. Les lettres sont dans la file des éditions.
-controle: SELECT CLECR_REFERENCE + '|' + CASE WHEN CONVERT(date, CLECR_DATE_EDITION_LC) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE 'autre' END FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300021 => CH N°501|du jour
+controle: SELECT Reference + '|' + CASE WHEN CONVERT(date, LettreChequeEditeeLe) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE 'autre' END FROM fac.LigneEcriture WHERE Id = 2300021 => CH N°501|du jour
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2268902 => 502
 ---
 # 5. La même, déjà éditée : sa ligne est rouge. Jumeau accepté : bloc 6.
@@ -44,5 +44,5 @@ geste: Agir Imprimer les lettres-chèques
 ids: 2300023
 resultat: fait
 message: Lettres-chèques fournisseurs n° 502 à 502 (1, 25,50 €) : écritures marquées éditées le {J+0} ; prochaine lettre-chèque : n° 503. Les lettres sont dans la file des éditions.
-controle: SELECT ISNULL(CLECR_REFERENCE, 'sans') FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300023 => sans
+controle: SELECT ISNULL(Reference, 'sans') FROM fac.LigneEcriture WHERE Id = 2300023 => sans
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2268902 => 503

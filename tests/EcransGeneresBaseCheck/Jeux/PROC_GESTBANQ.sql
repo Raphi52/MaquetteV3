@@ -8,9 +8,6 @@
 -- Joué avant PROC_GESTMODEPAIEMENT.sql et PROC_REMBANQ.sql (ordre des noms) : la table est créée ici si elle manque, à leur forme.
 
 EXEC sp_executesql N'
-IF NOT EXISTS (SELECT 1 FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = ''51222000'')
-    INSERT INTO v2.COMPTA_COMPTE (CCPTE_NUMERO_COMPTE, CCPTE_LIBELLE, CCPTE_NATURE, CCPTE_CENTRALISABLE, CCPTE_POINTABLE, CCPTE_SENS_SAISIE)
-    VALUES (''51222000'', ''Banque du banc 22'', ''DIV'', 0, 0, ''D'');
 SET IDENTITY_INSERT fac.Banque ON;
 INSERT INTO fac.Banque (Id, Code, Nom, NumeroCompte, EstPourLettreCheque, CompteurLettreCheque, ModeleLettreCheque, Usage) VALUES
     (2268901, ''BQ22G'', ''BANQUE GESTION 22'', ''51222000'', 0, 1, NULL, ''Greffe''),

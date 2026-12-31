@@ -492,23 +492,23 @@ internal sealed class LecteurSuiviEncaissements : IRechercheEcran, ILectureDeLAg
 
     /// <summary>L'exercice en cours de RIG v2 (m_RecupExoEnCours) : le dernier par code qui contient @maintenant.</summary>
     internal const string Exercice = """
-        SELECT TOP (1) CEXER_CODE_EXERCICE AS Code, CEXER_DATE_OUVERTURE AS Du, CEXER_DATE_CLOTURE AS Au FROM v2.COMPTA_EXERCICE
-        WHERE CEXER_ETAT_COMPTABLE IN ('Ouvert', N'Pré-clôturé') AND @maintenant >= CEXER_DATE_OUVERTURE AND @maintenant <= CEXER_DATE_CLOTURE
-        ORDER BY CEXER_CODE_EXERCICE DESC
+        SELECT TOP (1) Code, DateOuverture AS Du, DateCloture AS Au FROM fac.ExerciceComptable
+        WHERE EtatComptable IN ('Ouvert', N'Pré-clôturé') AND @maintenant >= DateOuverture AND CAST(@maintenant AS date) <= DateCloture
+        ORDER BY Code DESC
         """;
 
     /// <summary>Les comptes et leurs sommes ; /*prive*/ retire les comptes privés, /*filtres*/ porte la recherche. Un SELECT seul, sans WITH :
     /// la lecture d'une base V2 n'accepte que lui (LectureV2) ; l'exercice est une table dérivée (TOP (1)).</summary>
     internal static readonly string Requete = $"""
         SELECT TOP (@plafond) c.Compte, c.Libelle, c.Modes, c.Prive, c.Remis, c.NonRemis,
-               -(SELECT ISNULL(SUM(l.CLECR_CREDIT), 0) - ISNULL(SUM(l.CLECR_DEBIT), 0) FROM v2.COMPTA_LIGNE_ECRITURE AS l CROSS JOIN ({Exercice}) AS exo
-                 WHERE l.CLECR_NUMERO_COMPTE = c.Compte AND l.CLECR_CODE_EXERCICE = exo.Code) AS Solde,
+               -(SELECT ISNULL(SUM(l.Credit), 0) - ISNULL(SUM(l.Debit), 0) FROM fac.LigneEcriture AS l CROSS JOIN ({Exercice}) AS exo
+                 WHERE l.NumeroCompte = c.Compte AND l.CodeExercice = exo.Code) AS Solde,
                COUNT(*) OVER () AS Total
         FROM (
             SELECT m.Compte, MIN(m.Libelle) AS Libelle, STRING_AGG(m.Mode, ', ') WITHIN GROUP (ORDER BY m.Mode) AS Modes, MAX(m.Prive) AS Prive,
                    SUM(m.Remis) AS Remis, SUM(m.NonRemis) AS NonRemis
             FROM (
-                SELECT b.NumeroCompte AS Compte, cc.CCPTE_LIBELLE AS Libelle, mpb.Code AS Mode, ISNULL(CAST(cc.CCPTE_PRIVE AS int), 0) AS Prive,
+                SELECT b.NumeroCompte AS Compte, cc.Libelle AS Libelle, mpb.Code AS Mode, ISNULL(CAST(cc.EstPrive AS int), 0) AS Prive,
                        (SELECT ISNULL(SUM(e.ENCMT_MONTANT), 0) FROM v2.ENCAISSEMENT AS e CROSS JOIN ({Exercice}) AS exo
                         WHERE e.ENCMT_DATE_COMPTABILISATION IS NULL AND e.ENCMT_REMIS IS NOT NULL AND e.ENCMT_MODE_PAIEMENT = mpb.Code
                           AND e.ENCMT_DATE_ENCAISSEMENT >= CAST(exo.Du AS date) AND e.ENCMT_DATE_ENCAISSEMENT < DATEADD(day, 1, CAST(exo.Au AS date))) AS Remis,
@@ -517,7 +517,7 @@ internal sealed class LecteurSuiviEncaissements : IRechercheEcran, ILectureDeLAg
                           AND e.ENCMT_DATE_ENCAISSEMENT >= CAST(exo.Du AS date) AND e.ENCMT_DATE_ENCAISSEMENT < DATEADD(day, 1, CAST(exo.Au AS date))) AS NonRemis
                 FROM fac.ModePaiement AS mpb
                 INNER JOIN fac.Banque AS b ON b.Id = mpb.IdBanque
-                INNER JOIN v2.COMPTA_COMPTE AS cc ON cc.CCPTE_NUMERO_COMPTE = b.NumeroCompte
+                INNER JOIN fac.Compte AS cc ON cc.Code = b.NumeroCompte AND cc.EstActif = 1
                 WHERE 1 = 1 /*prive*/) AS m
             GROUP BY m.Compte) AS c
         WHERE 1 = 1 /*filtres*/
@@ -553,7 +553,7 @@ internal sealed class LecteurSuiviEncaissements : IRechercheEcran, ILectureDeLAg
     }
 
     internal static string AvecPrive(string requete, bool prives) =>
-        requete.Replace("/*prive*/", prives ? "" : " AND ISNULL(CAST(cc.CCPTE_PRIVE AS int), 0) = 0", StringComparison.Ordinal);
+        requete.Replace("/*prive*/", prives ? "" : " AND ISNULL(CAST(cc.EstPrive AS int), 0) = 0", StringComparison.Ordinal);
 
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, bool prives, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, AvecPrive(Requete, prives).Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,

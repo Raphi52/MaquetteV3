@@ -1,5 +1,5 @@
 -- FAC-003 : LES BANQUES DU GREFFE, LES MODES DE PAIEMENT, LE TARIF DU BODACC ET LES REGLAGES DE LA FACTURATION (lot 23 du plan-ed72ac5b, 31/12/2026 ; docs/reconstruction/modele-v3/modele-cible.md § 4.10).
--- apres: FAC-002
+-- apres: FAC-002, PCOL-017
 --
 --     fac.Banque               celles du greffe (BANQUE, Usage = Greffe) rejoignent celles des expertises, avec leur compte et leur journal
 --     fac.ModePaiement         comment un client paie (MODE_PAIEMENT), et la banque qui recoit ce mode (MODE_PAIEMENT_BANQUE : une ligne par mode, donc une colonne)

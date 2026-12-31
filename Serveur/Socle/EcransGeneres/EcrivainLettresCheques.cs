@@ -766,12 +766,12 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
         var lignes = new List<string[]>();
         // Des entiers relus ci-dessus : la liste IN ne porte aucun texte saisi.
         await using (var r = await geste.LireAsync($"""
-            SELECT e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, c.Abrege, ISNULL(c.Nom, f.CFOUR_DESIGNATION) AS Nom, b.Code AS CodeBanque
+            SELECT e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, c.Abrege, ISNULL(c.Nom, f.Designation) AS Nom, b.Code AS CodeBanque
             FROM v2.ENCAISSEMENT_EMIS_RATES AS e
             LEFT JOIN rec.Client AS c ON c.Id = e.ENCER_ID_CLIENT AND e.ENCER_ID_CLIENT <> 0
             LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
-            OUTER APPLY (SELECT TOP (1) cf.CFOUR_DESIGNATION FROM v2.COMPTA_LIGNE_ECRITURE AS l INNER JOIN v2.COMPTA_FOURNISSEUR AS cf ON cf.CFOUR_ID_CFOUR = l.CLECR_ID_CFOUR_LC
-                         WHERE e.ENCER_ID_AFFAIRE IS NULL AND l.CLECR_ID_LIGNE_ECRITURE = e.ENCER_ID_CLECR) AS f
+            OUTER APPLY (SELECT TOP (1) cf.Designation FROM fac.LigneEcriture AS l INNER JOIN fac.Fournisseur AS cf ON cf.Id = l.IdFournisseur
+                         WHERE e.ENCER_ID_AFFAIRE IS NULL AND l.Id = e.ENCER_ID_CLECR) AS f
             WHERE e.ENCER_ID_ENCER IN ({string.Join(", ", ids)}) ORDER BY e.ENCER_ID_ENCER
             """, ct))
             while (await r.ReadAsync(ct))

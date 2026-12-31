@@ -23,7 +23,7 @@ valeur: N° de compte = 62723
 valeur: Libellé = Honoraires banc 23
 resultat: fait
 message: Compte 62723000 créé.
-controle: SELECT CONCAT(CCPTE_LIBELLE, '/', CCPTE_NATURE, '/', CCPTE_SENS_SAISIE, '/', CONVERT(int, CCPTE_POINTABLE), '/', CONVERT(int, CCPTE_REPORT_AUTO), '/', CCPTE_ID_TVA) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '62723000' => Honoraires banc 23/CHA/D/0/0/0
+controle: SELECT CONCAT(Libelle, '/', Nature, '/', SensSaisie, '/', CONVERT(int, EstPointable), '/', CONVERT(int, EstReportAuto), '/', IdTauxTva) FROM fac.Compte WHERE Code = '62723000' => Honoraires banc 23/CHA/D/0/0/
 ---
 # 4. Une banque 512 neuve : nature Banque, pointable d'office, et le conseil de RIG v2 sur le journal associé.
 geste: Ajouter
@@ -31,23 +31,23 @@ valeur: N° de compte = 51273
 valeur: Libellé = Banque neuve 23
 resultat: fait
 message: Compte 51273000 créé. Attention, pour être cohérent, la création de ce type de compte implique la création d'un journal associé.
-controle: SELECT CONCAT(CCPTE_NATURE, '/', CCPTE_SENS_SAISIE, '/', CONVERT(int, CCPTE_POINTABLE)) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '51273000' => BAN/D/1
+controle: SELECT CONCAT(Nature, '/', SensSaisie, '/', CONVERT(int, EstPointable)) FROM fac.Compte WHERE Code = '51273000' => BAN/D/1
 ---
-# 5. Modifier le libellé et décocher « Actif » : le compte passe en sommeil (CCPTE_DATE_SOMMEIL = maintenant).
+# 5. Modifier le libellé et décocher « Actif » : le compte passe en sommeil (EnSommeilLe = maintenant).
 geste: Modifier
 ids: 62723000
 valeur: Libellé = Honoraires renommés 23
 valeur: Actif = non
 resultat: fait
 message: Compte 62723000 modifié.
-controle: SELECT CONCAT(CCPTE_LIBELLE, '/', CASE WHEN CCPTE_DATE_SOMMEIL IS NULL THEN 'actif' ELSE 'sommeil' END) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '62723000' => Honoraires renommés 23/sommeil
+controle: SELECT CONCAT(Libelle, '/', CASE WHEN EnSommeilLe IS NULL THEN 'actif' ELSE 'sommeil' END) FROM fac.Compte WHERE Code = '62723000' => Honoraires renommés 23/sommeil
 ---
 # 6. Réveiller par lot : 62723000 réveillé ; 44551000, compte de l'outil de TVA, n'est pas concerné par le réveil (jumeau : bloc 7).
 geste: Agir Réveiller
 ids: 62723000
 resultat: fait
 message: Compte 62723000 réveillé.
-controle: SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '62723000' AND CCPTE_DATE_SOMMEIL IS NULL => 1
+controle: SELECT COUNT(*) FROM fac.Compte WHERE Code = '62723000' AND EnSommeilLe IS NULL => 1
 ---
 # 7. Mettre en sommeil par lot : 44551000 refusé en rouge (indispensable à la TVA), 51273000 mis en sommeil.
 geste: Agir Mettre en sommeil
@@ -55,7 +55,7 @@ ids: 44551000, 51273000
 resultat: fait
 message: Compte 51273000 mis en sommeil.
 erreur: ligne 44551000 = Vous ne pouvez pas mettre ce compte en sommeil. Il s'agit d'un compte indispensable au fonctionnement de l'outil de TVA.
-controle: SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE IN ('44551000', '51273000') AND CCPTE_DATE_SOMMEIL IS NOT NULL => 1
+controle: SELECT COUNT(*) FROM fac.Compte WHERE Code IN ('44551000', '51273000') AND EnSommeilLe IS NOT NULL => 1
 ---
 # 8. Supprimer un compte mouvementé : refusé. Jumeau accepté : bloc 9.
 geste: Supprimer
@@ -68,7 +68,7 @@ geste: Supprimer
 ids: 51273000
 resultat: fait
 message: Compte 51273000 supprimé.
-controle: SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = '51273000' => 0
+controle: SELECT COUNT(*) FROM fac.Compte WHERE Code = '51273000' => 0
 ---
 # 10. Imprimer le plan : l'état Expresso_PlanComptable.rpt dans la file des éditions.
 geste: Agir Imprimer le plan comptable

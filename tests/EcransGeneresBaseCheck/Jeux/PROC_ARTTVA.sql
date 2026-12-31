@@ -1,19 +1,14 @@
 -- Jeu de LecteurTauxTva / EcrivainTauxTva (« Taux de TVA », PROC_ARTTVA), lot 15 du plan-0b5d53ce (04/12/2026). Identifiants 15001xx,
 -- codes « L15... ». Ce qui est retenu ou ecarte, et pourquoi : PROC_ARTTVA.attendu et .gestes.
 -- Types : ceux de RIG_DEV (INFORMATION_SCHEMA de SQL-DEV\DEV, lu le 04/12/2026) : ARTICLE_TVA (Libelle varchar(60), NumeroCompteTva et
--- NumeroCompteEmolument varchar(15)), COMPTA_COMPTE (cle CCPTE_NUMERO_COMPTE varchar(8), sans identifiant). fac.TauxTva et fac.GroupeArticle
+-- NumeroCompteEmolument varchar(15)), fac.Compte. fac.TauxTva et fac.GroupeArticle
 -- sont crees par PROC_ARTICLE.sql (joue avant) : ce jeu leur ajoute les colonnes que la V2 lit et ecrit.
 -- La grille lit TOUS les taux de la base : les trois de PROC_ARTICLE.sql (L13T19, L13T20, L13T21) entrent dans son .attendu.
 -- AUCUN taux de ce jeu ne devient le taux des factures (le plus recent deja applique, hors « D… », non nul : L13T20 du 01/01/2014) --
 -- les factures des autres jeux (PROC_DCA...) gardent leur TVA : un taux plus ancien, un « D… », un taux nul, un taux a venir.
-IF OBJECT_ID(N'v2.COMPTA_COMPTE') IS NULL
-    CREATE TABLE v2.COMPTA_COMPTE (CCPTE_NUMERO_COMPTE varchar(8) NOT NULL PRIMARY KEY, CCPTE_LIBELLE varchar(70) NOT NULL, CCPTE_NATURE varchar(3) NULL,
-        CCPTE_CENTRALISABLE bit NOT NULL, CCPTE_POINTABLE bit NOT NULL, CCPTE_SENS_SAISIE varchar(1) NOT NULL, CCPTE_ID_TVA int NULL,
-        CCPTE_DATE_SOMMEIL datetime NULL, CCPTE_ID_UTILISATEUR int NULL, CCPTE_DATE_MODIF datetime NULL, CCPTE_BLOC_NOTES varchar(2500) NULL,
-        CCPTE_SOLDE_EN_BANQUE money NULL, CCPTE_REPORT_AUTO bit NULL, CCPTE_PRIVE bit NULL);
 
 -- Le plan comptable : deux comptes de TVA et un d'emoluments existent ; 44570000 et 70600000 n'y sont pas (la creation, .gestes).
-INSERT INTO v2.COMPTA_COMPTE (CCPTE_NUMERO_COMPTE, CCPTE_LIBELLE, CCPTE_NATURE, CCPTE_CENTRALISABLE, CCPTE_POINTABLE, CCPTE_SENS_SAISIE) VALUES
+INSERT INTO fac.Compte (Code, Libelle, Nature, EstCentralisable, EstPointable, SensSaisie) VALUES
     ('44571400', 'TVA collectee 5.5 banc', 'DIV', 0, 0, 'C'), ('44566000', 'TVA deductible banc', 'DIV', 0, 0, 'D'),
     ('70600005', 'Emolument HT a 0 banc', 'PRO', 0, 0, 'C');
 

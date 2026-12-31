@@ -25,9 +25,9 @@ valeur: Grouper les encaissements = non
 resultat: fait
 contient: remis n° 239011 : pièce n°
 erreur: ligne 239012 = Une erreur bloquante s'est produite, impossible de continuer.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'Remis N° 239011' AND CLECR_CODE_JOURNAL = 'L23BQM' AND CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_DATE_COMPTABLE = '20110511' AND CLECR_MODIFIABLE = 0 => 3
-controle: SELECT CONVERT(varchar(20), CLECR_CREDIT) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'Remis N° 239011' AND CLECR_NUMERO_COMPTE = '47199999' AND CLECR_LIBELLE = 'Transfert auto. (remises en banque)' => 200.00
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'Remis N° 239011' AND CLECR_NUMERO_COMPTE = '51222000' AND CLECR_LIBELLE LIKE 'Transfert auto. L22CH N° P23CH0_ - PAYEUR P23_' => 2
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Reference = 'Remis N° 239011' AND CodeJournal = 'L23BQM' AND CodeExercice = 'L23EX' AND DateComptable = '20110511' AND EstModifiable = 0 => 3
+controle: SELECT CONVERT(varchar(20), CONVERT(decimal(19, 2), Credit)) FROM fac.LigneEcriture WHERE Reference = 'Remis N° 239011' AND NumeroCompte = '47199999' AND Libelle = 'Transfert auto. (remises en banque)' => 200.00
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Reference = 'Remis N° 239011' AND NumeroCompte = '51222000' AND Libelle LIKE 'Transfert auto. L22CH N° P23CH0_ - PAYEUR P23_' => 2
 controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_REMIS = 239011 AND ENCMT_DATE_COMPTABILISATION IS NOT NULL => 2
 controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_REMIS = 239012 AND ENCMT_DATE_COMPTABILISATION IS NULL => 2
 ---
@@ -43,4 +43,4 @@ geste: Agir Transférer en comptabilité
 ids: 239013
 resultat: fait
 contient: remis n° 239013 : pièce n°
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_REFERENCE = 'Remis N° 239013' AND CLECR_CODE_JOURNAL = 'L23BQM' AND CLECR_LIBELLE = 'Transfert auto. (remises en banque)' AND ((CLECR_NUMERO_COMPTE = '51222000' AND CLECR_DEBIT = 80) OR (CLECR_NUMERO_COMPTE = '47199999' AND CLECR_CREDIT = 80)) => 2
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Reference = 'Remis N° 239013' AND CodeJournal = 'L23BQM' AND Libelle = 'Transfert auto. (remises en banque)' AND ((NumeroCompte = '51222000' AND Debit = 80) OR (NumeroCompte = '47199999' AND Credit = 80)) => 2

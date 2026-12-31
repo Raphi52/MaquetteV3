@@ -204,16 +204,16 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
 
     private const string Colonnes = """
         e.ENCER_ID_ENCER, e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, e.ENCER_ID_CLIENT, e.ENCER_ID_AFFAIRE,
-        e.ENCER_ID_CLECR, c.Abrege, c.Nom, b.Code AS CodeBanque, f.CFOUR_DESIGNATION
+        e.ENCER_ID_CLECR, c.Abrege, c.Nom, b.Code AS CodeBanque, f.Designation
         """;
 
     private const string Jointures = """
         FROM v2.ENCAISSEMENT_EMIS_RATES AS e
         LEFT JOIN rec.Client AS c ON c.Id = e.ENCER_ID_CLIENT AND e.ENCER_ID_CLIENT <> 0
         LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
-        OUTER APPLY (SELECT TOP (1) cf.CFOUR_DESIGNATION FROM v2.COMPTA_LIGNE_ECRITURE AS l
-                     INNER JOIN v2.COMPTA_FOURNISSEUR AS cf ON cf.CFOUR_ID_CFOUR = l.CLECR_ID_CFOUR_LC
-                     WHERE e.ENCER_ID_AFFAIRE IS NULL AND l.CLECR_ID_LIGNE_ECRITURE = e.ENCER_ID_CLECR) AS f
+        OUTER APPLY (SELECT TOP (1) cf.Designation FROM fac.LigneEcriture AS l
+                     INNER JOIN fac.Fournisseur AS cf ON cf.Id = l.IdFournisseur
+                     WHERE e.ENCER_ID_AFFAIRE IS NULL AND l.Id = e.ENCER_ID_CLECR) AS f
         """;
 
     private static readonly string Requete = $"""
@@ -255,7 +255,7 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
 
     /// <summary>Le nom affiché (:322-346) : le client, sinon le fournisseur d'une lettre-chèque de fournisseur.</summary>
     private static string NomClient(SqlDataReader r) =>
-        FormeLigne.Texte(r, "Nom") is { Length: > 0 } nom ? nom : FormeLigne.Texte(r, "CFOUR_DESIGNATION");
+        FormeLigne.Texte(r, "Nom") is { Length: > 0 } nom ? nom : FormeLigne.Texte(r, "Designation");
 
     private static LigneLue Ligne(SqlDataReader r)
     {

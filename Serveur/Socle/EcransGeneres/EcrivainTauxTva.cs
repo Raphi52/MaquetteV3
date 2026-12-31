@@ -171,9 +171,9 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
         var numero = texte.Length < 8 ? texte.PadRight(8, '0') : texte;
         if (numero.Length != 8 || !numero.All(char.IsAsciiDigit)) { erreurs.Add(new(colonne, HuitChiffres)); return new CompteSaisi(texte, false); }
         if (tva && numero is "44551000" or "44567000") { erreurs.Add(new(colonne, $"Le compte {numero} existe déjà et son usage est réservé.")); return new CompteSaisi(numero, false); }
-        await using (var r = await geste.LireAsync("SELECT OBJECT_ID(N'v2.COMPTA_COMPTE')", ct))
+        await using (var r = await geste.LireAsync("SELECT OBJECT_ID(N'fac.Compte')", ct))
             if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return new CompteSaisi(numero, false); // pas de plan comptable dans la base : la combo de la V2 est vide
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @n", ct, new SqlParameter("@n", numero)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Compte WHERE Code = @n AND EstActif = 1", ct, new SqlParameter("@n", numero)))
         {
             await r.ReadAsync(ct);
             if (r.GetInt32(0) > 0) return new CompteSaisi(numero, false);
@@ -188,16 +188,15 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
                                                           CancellationToken ct)
     {
         var crees = new List<string>();
-        int? agent = await AgentV2Async(geste, ct);
-        // COMPTA_COMPTE n'a pas d'identifiant (cle : CCPTE_NUMERO_COMPTE, INFORMATION_SCHEMA de RIG_DEV) : l'INSERT de la V2, tel quel.
         async Task CreerAsync(string numero, string libelleCompte, string nature, string sens, int? idTva)
         {
             await geste.EcrireAsync("""
-                INSERT INTO v2.COMPTA_COMPTE (CCPTE_NUMERO_COMPTE, CCPTE_LIBELLE, CCPTE_NATURE, CCPTE_CENTRALISABLE, CCPTE_POINTABLE, CCPTE_SENS_SAISIE,
-                    CCPTE_ID_TVA, CCPTE_ID_UTILISATEUR, CCPTE_DATE_MODIF, CCPTE_BLOC_NOTES, CCPTE_REPORT_AUTO)
-                VALUES (@numero, @libelle, @nature, 0, 0, @sens, @tva, @agent, @maintenant, 'Création automatique via l''outil des taux de Tva.', 1)
+                IF NOT EXISTS (SELECT 1 FROM fac.Compte WITH (UPDLOCK, HOLDLOCK) WHERE Code = @numero) INSERT INTO fac.Compte (Code) VALUES (@numero);
+                UPDATE fac.Compte SET EstActif = 1, Libelle = @libelle, Nature = @nature, SensSaisie = @sens, IdTauxTva = @tva, IdCompte = @agent, ModifieLe = @maintenant,
+                       BlocNotes = N'Création automatique via l''outil des taux de Tva.', EstReportAuto = 1
+                WHERE Code = @numero
                 """, ct, new SqlParameter("@numero", numero), new SqlParameter("@libelle", libelleCompte), new SqlParameter("@nature", nature),
-                new SqlParameter("@sens", sens), new SqlParameter("@tva", (object?)idTva ?? DBNull.Value), new SqlParameter("@agent", (object?)agent ?? DBNull.Value),
+                new SqlParameter("@sens", sens), new SqlParameter("@tva", (object?)idTva ?? DBNull.Value), new SqlParameter("@agent", geste.Agent.Id),
                 new SqlParameter("@maintenant", geste.Maintenant));
             crees.Add(numero);
         }

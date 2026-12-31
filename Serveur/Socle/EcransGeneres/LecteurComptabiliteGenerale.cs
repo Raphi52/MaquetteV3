@@ -80,7 +80,7 @@ internal static class ComptaGenerale
     {
         Exercice? trouve = null;
         foreach (var e in exercices)
-            if ((e.Etat == Ouvert || (avecPreCloture && e.Etat == PreCloture)) && e.Ouverture <= jour && jour < (e.Cloture ?? DateTime.MaxValue)) trouve = e;
+            if ((e.Etat == Ouvert || (avecPreCloture && e.Etat == PreCloture)) && e.Ouverture <= jour && jour.Date <= (e.Cloture ?? DateTime.MaxValue)) trouve = e;
         return trouve;
     }
 
@@ -94,10 +94,10 @@ internal static class ComptaGenerale
     }
 
     private const string RequeteExercices =
-        "SELECT CEXER_CODE_EXERCICE, CEXER_LIBELLE, CEXER_DATE_OUVERTURE, CEXER_DATE_CLOTURE, CEXER_ETAT_COMPTABLE FROM v2.COMPTA_EXERCICE ORDER BY CEXER_CODE_EXERCICE";
+        "SELECT Code, Libelle, DateOuverture, DateCloture, EtatComptable FROM fac.ExerciceComptable ORDER BY Code";
 
-    private static Exercice Exercice_(SqlDataReader r) => new(FormeLigne.Texte(r, "CEXER_CODE_EXERCICE").Trim(), FormeLigne.Texte(r, "CEXER_LIBELLE"), r.GetDateTime(2),
-        FormeLigne.DateDe(r, "CEXER_DATE_CLOTURE"), FormeLigne.Texte(r, "CEXER_ETAT_COMPTABLE").Trim());
+    private static Exercice Exercice_(SqlDataReader r) => new(FormeLigne.Texte(r, "Code").Trim(), FormeLigne.Texte(r, "Libelle"), r.GetDateTime(2),
+        FormeLigne.DateDe(r, "DateCloture"), FormeLigne.Texte(r, "EtatComptable").Trim());
 
     internal sealed record Exercice(string Code, string Libelle, DateTime Ouverture, DateTime? Cloture, string Etat);
 
@@ -155,54 +155,55 @@ internal sealed class LecteurPlanComptable : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
+        f.Ajouter("c.EstActif = 1");
         // cboStatutCompte_Click (:161-199) : « Actif », « En Sommeil », « Tous Statut ».
         switch ((recherche.Critere(CritereStatut) ?? "").Trim().ToLowerInvariant())
         {
-            case "actif": f.Ajouter("c.CCPTE_DATE_SOMMEIL IS NULL"); break;
-            case "en sommeil": f.Ajouter("c.CCPTE_DATE_SOMMEIL IS NOT NULL"); break;
+            case "actif": f.Ajouter("c.EnSommeilLe IS NULL"); break;
+            case "en sommeil": f.Ajouter("c.EnSommeilLe IS NOT NULL"); break;
         }
         // La fourchette de cmdRechercherCompte_Click (:284-385) : les numéros entre deux racines.
-        if (recherche.Critere(CritereDu) is { Length: > 0 } du) f.Ajouter("c.CCPTE_NUMERO_COMPTE >= @du", ("@du", du.Trim()));
-        if (recherche.Critere(CritereAu) is { Length: > 0 } au) f.Ajouter("c.CCPTE_NUMERO_COMPTE <= @au", ("@au", au.Trim() + "ZZZZZZZZ"));
+        if (recherche.Critere(CritereDu) is { Length: > 0 } du) f.Ajouter("c.Code >= @du", ("@du", du.Trim()));
+        if (recherche.Critere(CritereAu) is { Length: > 0 } au) f.Ajouter("c.Code <= @au", ("@au", au.Trim() + "ZZZZZZZZ"));
         if (recherche.Critere(CritereNature) is { Length: > 0 } nature
             && ComptaGenerale.NaturesCompte.FirstOrDefault(n => n.Libelle.Equals(nature.Trim(), StringComparison.OrdinalIgnoreCase) || n.Code == nature.Trim()) is { Code: { } code })
-            f.Ajouter("c.CCPTE_NATURE = @nature", ("@nature", code));
+            f.Ajouter("c.Nature = @nature", ("@nature", code));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("c.CCPTE_NUMERO_COMPTE LIKE @texte OR c.CCPTE_LIBELLE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("c.Code LIKE @texte OR c.Libelle LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) c.CCPTE_NUMERO_COMPTE, c.CCPTE_LIBELLE, c.CCPTE_NATURE, c.CCPTE_SENS_SAISIE, c.CCPTE_CENTRALISABLE, c.CCPTE_POINTABLE,
-                   c.CCPTE_DATE_SOMMEIL, c.CCPTE_BLOC_NOTES, c.CCPTE_REPORT_AUTO, c.CCPTE_PRIVE, t.NumeroCompteTva AS ARTTV_COMPTE,
-                   (SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE AS l WHERE l.CLECR_NUMERO_COMPTE = c.CCPTE_NUMERO_COMPTE) AS Ecritures,
+            SELECT TOP (@plafond) c.Code, c.Libelle, c.Nature, c.SensSaisie, c.EstCentralisable, c.EstPointable,
+                   c.EnSommeilLe, c.BlocNotes, c.EstReportAuto, c.EstPrive, t.NumeroCompteTva AS ARTTV_COMPTE,
+                   (SELECT COUNT(*) FROM fac.LigneEcriture AS l WHERE l.NumeroCompte = c.Code) AS Ecritures,
                    COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_COMPTE AS c
-            LEFT JOIN fac.TauxTva AS t ON t.Id = c.CCPTE_ID_TVA
+            FROM fac.Compte AS c
+            LEFT JOIN fac.TauxTva AS t ON t.Id = c.IdTauxTva
             WHERE 1 = 1 {f.EnSuite}
-            ORDER BY c.CCPTE_NUMERO_COMPTE
+            ORDER BY c.Code
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var numero = FormeLigne.Texte(r, "CCPTE_NUMERO_COMPTE").Trim();
-        var nature = FormeLigne.Texte(r, "CCPTE_NATURE");
-        var sommeil = FormeLigne.DateDe(r, "CCPTE_DATE_SOMMEIL");
+        var numero = FormeLigne.Texte(r, "Code").Trim();
+        var nature = FormeLigne.Texte(r, "Nature");
+        var sommeil = FormeLigne.DateDe(r, "EnSommeilLe");
         var ecritures = Convert.ToInt32(r["Ecritures"], CultureInfo.InvariantCulture);
         // ÉTAT : en sommeil -> AFaire ; actif sans écriture -> EnCours ; actif et mouvementé -> Validee.
         var etat = sommeil is not null ? "AFaire" : ecritures == 0 ? "EnCours" : "Validee";
         return new LigneLue(numero,
-            FormeLigne.Joindre(FormeLigne.Texte(r, "CCPTE_LIBELLE"), ComptaGenerale.NatureCompte(nature), ComptaGenerale.Sens(FormeLigne.Texte(r, "CCPTE_SENS_SAISIE")),
-                CriteresConsultation.Vrai(r, "CCPTE_POINTABLE") ? "pointable" : null,
+            FormeLigne.Joindre(FormeLigne.Texte(r, "Libelle"), ComptaGenerale.NatureCompte(nature), ComptaGenerale.Sens(FormeLigne.Texte(r, "SensSaisie")),
+                CriteresConsultation.Vrai(r, "EstPointable") ? "pointable" : null,
                 sommeil is { } s ? $"en sommeil depuis le {FormeLigne.Date(s)}" : null,
                 ecritures == 0 ? "sans écriture" : $"{ecritures} écriture{(ecritures > 1 ? "s" : "")}"),
             ComptaGenerale.GroupeCompte(nature), etat, []) { Id = numero, Valeurs =
             [
-                numero, FormeLigne.Texte(r, "CCPTE_LIBELLE"), ComptaGenerale.NatureCompte(nature), ComptaGenerale.Sens(FormeLigne.Texte(r, "CCPTE_SENS_SAISIE")),
-                FormeLigne.Case(CriteresConsultation.Vrai(r, "CCPTE_CENTRALISABLE")), FormeLigne.Case(CriteresConsultation.Vrai(r, "CCPTE_POINTABLE")),
-                FormeLigne.Texte(r, "ARTTV_COMPTE").Trim(), FormeLigne.Case(CriteresConsultation.Vrai(r, "CCPTE_REPORT_AUTO")),
-                FormeLigne.Case(CriteresConsultation.Vrai(r, "CCPTE_PRIVE")), FormeLigne.Case(sommeil is null), FormeLigne.Texte(r, "CCPTE_BLOC_NOTES"),
+                numero, FormeLigne.Texte(r, "Libelle"), ComptaGenerale.NatureCompte(nature), ComptaGenerale.Sens(FormeLigne.Texte(r, "SensSaisie")),
+                FormeLigne.Case(CriteresConsultation.Vrai(r, "EstCentralisable")), FormeLigne.Case(CriteresConsultation.Vrai(r, "EstPointable")),
+                FormeLigne.Texte(r, "ARTTV_COMPTE").Trim(), FormeLigne.Case(CriteresConsultation.Vrai(r, "EstReportAuto")),
+                FormeLigne.Case(CriteresConsultation.Vrai(r, "EstPrive")), FormeLigne.Case(sommeil is null), FormeLigne.Texte(r, "BlocNotes"),
             ] };
     }
 }
@@ -224,45 +225,46 @@ internal sealed class LecteurJournauxComptables : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
+        f.Ajouter("j.EstActif = 1");
         // cboStatut_Click (:7-48) : « Actif », « En sommeil », tous.
         switch ((recherche.Critere(CritereStatut) ?? "").Trim().ToLowerInvariant())
         {
-            case "actif": f.Ajouter("j.CJOUR_DATE_SOMMEIL IS NULL"); break;
-            case "en sommeil": f.Ajouter("j.CJOUR_DATE_SOMMEIL IS NOT NULL"); break;
+            case "actif": f.Ajouter("j.EnSommeilLe IS NULL"); break;
+            case "en sommeil": f.Ajouter("j.EnSommeilLe IS NOT NULL"); break;
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("j.CJOUR_CODE_JOURNAL LIKE @texte OR j.CJOUR_LIBELLE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("j.Code LIKE @texte OR j.Libelle LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) j.CJOUR_CODE_JOURNAL, j.CJOUR_LIBELLE, j.CJOUR_NATURE, j.CJOUR_COMPTE_CONTREPARTIE, j.CJOUR_CODE_COMPTEUR,
-                   j.CJOUR_LISTE_COMPTES_FAVORIS, j.CJOUR_LISTE_COMPTES_INTERDITS, j.CJOUR_DATE_SOMMEIL,
-                   (SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE AS l WHERE l.CLECR_CODE_JOURNAL = j.CJOUR_CODE_JOURNAL) AS Ecritures,
+            SELECT TOP (@plafond) j.Code, j.Libelle, j.Nature, j.NumeroCompteContrepartie, j.CodeCompteur,
+                   j.ComptesFavoris, j.ComptesInterdits, j.EnSommeilLe,
+                   (SELECT COUNT(*) FROM fac.LigneEcriture AS l WHERE l.CodeJournal = j.Code) AS Ecritures,
                    COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_JOURNAL AS j WHERE 1 = 1 {f.EnSuite}
-            ORDER BY j.CJOUR_CODE_JOURNAL
+            FROM fac.JournalComptable AS j WHERE 1 = 1 {f.EnSuite}
+            ORDER BY j.Code
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var code = FormeLigne.Texte(r, "CJOUR_CODE_JOURNAL").Trim();
-        var nature = FormeLigne.Texte(r, "CJOUR_NATURE");
-        var sommeil = FormeLigne.DateDe(r, "CJOUR_DATE_SOMMEIL");
+        var code = FormeLigne.Texte(r, "Code").Trim();
+        var nature = FormeLigne.Texte(r, "Nature");
+        var sommeil = FormeLigne.DateDe(r, "EnSommeilLe");
         var ecritures = Convert.ToInt32(r["Ecritures"], CultureInfo.InvariantCulture);
-        var contrepartie = FormeLigne.Texte(r, "CJOUR_COMPTE_CONTREPARTIE").Trim();
+        var contrepartie = FormeLigne.Texte(r, "NumeroCompteContrepartie").Trim();
         // ÉTAT : en sommeil -> AFaire ; actif sans écriture -> EnCours ; actif et mouvementé -> Validee.
         var etat = sommeil is not null ? "AFaire" : ecritures == 0 ? "EnCours" : "Validee";
         return new LigneLue(code,
-            FormeLigne.Joindre(FormeLigne.Texte(r, "CJOUR_LIBELLE"), ComptaGenerale.NatureJournal(nature),
-                contrepartie.Length > 0 ? $"contrepartie {contrepartie}" : null, $"compteur {FormeLigne.Texte(r, "CJOUR_CODE_COMPTEUR").Trim()}",
+            FormeLigne.Joindre(FormeLigne.Texte(r, "Libelle"), ComptaGenerale.NatureJournal(nature),
+                contrepartie.Length > 0 ? $"contrepartie {contrepartie}" : null, $"compteur {FormeLigne.Texte(r, "CodeCompteur").Trim()}",
                 sommeil is { } s ? $"en sommeil depuis le {FormeLigne.Date(s)}" : null,
                 ecritures == 0 ? "sans écriture" : $"{ecritures} écriture{(ecritures > 1 ? "s" : "")}"),
             ComptaGenerale.GroupeJournal(nature), etat, []) { Id = code, Valeurs =
             [
-                code, FormeLigne.Texte(r, "CJOUR_LIBELLE"), ComptaGenerale.NatureJournal(nature), contrepartie, FormeLigne.Texte(r, "CJOUR_CODE_COMPTEUR").Trim(),
-                FormeLigne.Texte(r, "CJOUR_LISTE_COMPTES_FAVORIS"), FormeLigne.Texte(r, "CJOUR_LISTE_COMPTES_INTERDITS"), FormeLigne.Case(sommeil is null),
+                code, FormeLigne.Texte(r, "Libelle"), ComptaGenerale.NatureJournal(nature), contrepartie, FormeLigne.Texte(r, "CodeCompteur").Trim(),
+                FormeLigne.Texte(r, "ComptesFavoris"), FormeLigne.Texte(r, "ComptesInterdits"), FormeLigne.Case(sommeil is null),
             ] };
     }
 }
@@ -282,34 +284,34 @@ internal sealed class LecteurExercicesComptables : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        if (recherche.Critere(ColEtat) is { Length: > 0 } etat) f.Ajouter("e.CEXER_ETAT_COMPTABLE = @etat", ("@etat", etat.Trim()));
+        if (recherche.Critere(ColEtat) is { Length: > 0 } etat) f.Ajouter("e.EtatComptable = @etat", ("@etat", etat.Trim()));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("e.CEXER_CODE_EXERCICE LIKE @texte OR e.CEXER_LIBELLE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("e.Code LIKE @texte OR e.Libelle LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, FiltresRecherche f, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) e.CEXER_CODE_EXERCICE, e.CEXER_LIBELLE, e.CEXER_DATE_OUVERTURE, e.CEXER_DATE_CLOTURE, e.CEXER_ETAT_COMPTABLE,
-                   (SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE AS l WHERE l.CLECR_CODE_EXERCICE = e.CEXER_CODE_EXERCICE) AS Ecritures,
+            SELECT TOP (@plafond) e.Code, e.Libelle, e.DateOuverture, e.DateCloture, e.EtatComptable,
+                   (SELECT COUNT(*) FROM fac.LigneEcriture AS l WHERE l.CodeExercice = e.Code) AS Ecritures,
                    COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_EXERCICE AS e WHERE 1 = 1 {f.EnSuite}
-            ORDER BY e.CEXER_DATE_OUVERTURE, e.CEXER_CODE_EXERCICE
+            FROM fac.ExerciceComptable AS e WHERE 1 = 1 {f.EnSuite}
+            ORDER BY e.DateOuverture, e.Code
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var code = FormeLigne.Texte(r, "CEXER_CODE_EXERCICE").Trim();
-        var etatV2 = FormeLigne.Texte(r, "CEXER_ETAT_COMPTABLE").Trim();
+        var code = FormeLigne.Texte(r, "Code").Trim();
+        var etatV2 = FormeLigne.Texte(r, "EtatComptable").Trim();
         var ecritures = Convert.ToInt32(r["Ecritures"], CultureInfo.InvariantCulture);
         // ÉTAT : « Ouvert » -> AFaire ; « Pré-clôturé » -> EnCours ; « Clôturé » -> Validee (FrmComptaExercice1.frm:7-9).
         var etat = etatV2 == ComptaGenerale.Cloture ? "Validee" : etatV2 == ComptaGenerale.PreCloture ? "EnCours" : "AFaire";
-        var ouverture = FormeLigne.DateDe(r, "CEXER_DATE_OUVERTURE");
-        var cloture = FormeLigne.DateDe(r, "CEXER_DATE_CLOTURE");
+        var ouverture = FormeLigne.DateDe(r, "DateOuverture");
+        var cloture = FormeLigne.DateDe(r, "DateCloture");
         return new LigneLue(code,
-            FormeLigne.Joindre(FormeLigne.Texte(r, "CEXER_LIBELLE"), $"du {FormeLigne.Date(ouverture)} au {FormeLigne.Date(cloture)}", etatV2.ToLower(ComptaGenerale.Francais),
+            FormeLigne.Joindre(FormeLigne.Texte(r, "Libelle"), $"du {FormeLigne.Date(ouverture)} au {FormeLigne.Date(cloture)}", etatV2.ToLower(ComptaGenerale.Francais),
                 ecritures == 0 ? "sans écriture" : $"{ecritures} écriture{(ecritures > 1 ? "s" : "")}"),
-            "Exercices", etat, []) { Id = code, Valeurs = [code, FormeLigne.Texte(r, "CEXER_LIBELLE"), FormeLigne.Date(ouverture), FormeLigne.Date(cloture), etatV2] };
+            "Exercices", etat, []) { Id = code, Valeurs = [code, FormeLigne.Texte(r, "Libelle"), FormeLigne.Date(ouverture), FormeLigne.Date(cloture), etatV2] };
     }
 }
 
@@ -334,35 +336,35 @@ internal sealed class LecteurEcrituresComptables : IRechercheEcran
     {
         var f = new FiltresRecherche();
         // Form_Load (:1403-1504) : les exercices « Ouvert » ou « Pré-clôturé » ; par défaut celui du jour.
-        f.Ajouter("e.CEXER_ETAT_COMPTABLE IN ('Ouvert', 'Pré-clôturé')");
+        f.Ajouter("e.EtatComptable IN ('Ouvert', 'Pré-clôturé')");
         var exercice = recherche.Critere(CritereExercice) is { Length: > 0 } saisi ? ComptaGenerale.CodeSaisi(saisi)
                      : (await ComptaGenerale.ExerciceDuJourAsync(baseGreffe, aujourdhui, true, ct))?.Code;
-        if (exercice is not null) f.Ajouter("l.CLECR_CODE_EXERCICE = @exercice", ("@exercice", exercice));
-        if (recherche.Critere(CritereJournal) is { Length: > 0 } journal) f.Ajouter("l.CLECR_CODE_JOURNAL = @journal", ("@journal", ComptaGenerale.CodeSaisi(journal)));
-        if (CriteresConsultation.Entier(recherche.Critere(CriterePiece)) is { } piece) f.Ajouter("l.CLECR_NUMERO_PIECE = @piece", ("@piece", piece));
-        if (CriteresConsultation.Date(recherche.Critere(CritereDu)) is { } du) f.Ajouter("l.CLECR_DATE_COMPTABLE >= @du", ("@du", du.Date));
-        if (CriteresConsultation.Date(recherche.Critere(CritereAu)) is { } au) f.Ajouter("l.CLECR_DATE_COMPTABLE < @au", ("@au", au.Date.AddDays(1)));
+        if (exercice is not null) f.Ajouter("l.CodeExercice = @exercice", ("@exercice", exercice));
+        if (recherche.Critere(CritereJournal) is { Length: > 0 } journal) f.Ajouter("l.CodeJournal = @journal", ("@journal", ComptaGenerale.CodeSaisi(journal)));
+        if (CriteresConsultation.Entier(recherche.Critere(CriterePiece)) is { } piece) f.Ajouter("l.NumeroPiece = @piece", ("@piece", piece));
+        if (CriteresConsultation.Date(recherche.Critere(CritereDu)) is { } du) f.Ajouter("l.DateComptable >= @du", ("@du", du.Date));
+        if (CriteresConsultation.Date(recherche.Critere(CritereAu)) is { } au) f.Ajouter("l.DateComptable < @au", ("@au", au.Date.AddDays(1)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("l.CLECR_LIBELLE LIKE @texte OR l.CLECR_REFERENCE LIKE @texte OR l.CLECR_NUMERO_COMPTE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("l.Libelle LIKE @texte OR l.Reference LIKE @texte OR l.NumeroCompte LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return await LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) l.CLECR_CODE_EXERCICE, l.CLECR_CODE_JOURNAL, l.CLECR_NUMERO_PIECE, j.CJOUR_NATURE, j.CJOUR_LIBELLE,
-                   MIN(l.CLECR_DATE_COMPTABLE) AS Jour, COUNT(*) AS Lignes, SUM(ISNULL(l.CLECR_DEBIT, 0)) AS Debit, SUM(ISNULL(l.CLECR_CREDIT, 0)) AS Credit,
-                   MIN(l.CLECR_LIBELLE) AS Libelle, MIN(CONVERT(int, l.CLECR_MODIFIABLE)) AS Modifiable,
+            SELECT TOP (@plafond) l.CodeExercice, l.CodeJournal, l.NumeroPiece, j.Nature,
+                   MIN(l.DateComptable) AS Jour, COUNT(*) AS Lignes, SUM(ISNULL(l.Debit, 0)) AS Debit, SUM(ISNULL(l.Credit, 0)) AS Credit,
+                   MIN(l.Libelle) AS Libelle, MIN(CONVERT(int, l.EstModifiable)) AS Modifiable,
                    COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_LIGNE_ECRITURE AS l
-            INNER JOIN v2.COMPTA_JOURNAL AS j ON j.CJOUR_CODE_JOURNAL = l.CLECR_CODE_JOURNAL
-            INNER JOIN v2.COMPTA_EXERCICE AS e ON e.CEXER_CODE_EXERCICE = l.CLECR_CODE_EXERCICE
+            FROM fac.LigneEcriture AS l
+            INNER JOIN fac.JournalComptable AS j ON j.Code = l.CodeJournal AND j.EstActif = 1
+            INNER JOIN fac.ExerciceComptable AS e ON e.Code = l.CodeExercice
             WHERE 1 = 1 {f.EnSuite}
-            GROUP BY l.CLECR_CODE_EXERCICE, l.CLECR_CODE_JOURNAL, l.CLECR_NUMERO_PIECE, j.CJOUR_NATURE, j.CJOUR_LIBELLE
-            ORDER BY MIN(l.CLECR_DATE_COMPTABLE) DESC, l.CLECR_CODE_JOURNAL, l.CLECR_NUMERO_PIECE DESC
+            GROUP BY l.CodeExercice, l.CodeJournal, l.NumeroPiece, j.Nature
+            ORDER BY MIN(l.DateComptable) DESC, l.CodeJournal, l.NumeroPiece DESC
             """, ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
     }
 
     internal static LigneLue Ligne(SqlDataReader r)
     {
-        var journal = FormeLigne.Texte(r, "CLECR_CODE_JOURNAL").Trim();
-        var exercice = FormeLigne.Texte(r, "CLECR_CODE_EXERCICE").Trim();
-        var piece = Convert.ToInt32(r["CLECR_NUMERO_PIECE"], CultureInfo.InvariantCulture);
+        var journal = FormeLigne.Texte(r, "CodeJournal").Trim();
+        var exercice = FormeLigne.Texte(r, "CodeExercice").Trim();
+        var piece = Convert.ToInt32(r["NumeroPiece"], CultureInfo.InvariantCulture);
         var debit = CriteresConsultation.Decimal(r, "Debit") ?? 0m;
         var credit = CriteresConsultation.Decimal(r, "Credit") ?? 0m;
         var lignes = Convert.ToInt32(r["Lignes"], CultureInfo.InvariantCulture);
@@ -372,7 +374,7 @@ internal sealed class LecteurEcrituresComptables : IRechercheEcran
         return new LigneLue($"Pièce n° {piece} · {journal}",
             FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "Jour")), FormeLigne.Texte(r, "Libelle"), $"{lignes} ligne{(lignes > 1 ? "s" : "")}",
                 $"débit {ComptaGenerale.Euros(debit)}", $"crédit {ComptaGenerale.Euros(credit)}", $"exercice {exercice}", modifiable ? "modifiable" : "figée"),
-            ComptaGenerale.GroupeJournal(FormeLigne.Texte(r, "CJOUR_NATURE")), "Validee", [0, 1])
+            ComptaGenerale.GroupeJournal(FormeLigne.Texte(r, "Nature")), "Validee", [0, 1])
         {
             Id = $"{exercice}|{journal}|{piece}",
             Erreur = decimal.Round(debit - credit, 2) != 0 ? $"La pièce n°{piece} ne semble pas équilibrée." : null,
@@ -477,7 +479,7 @@ internal sealed class LecteurRapprochementBancaire : IRechercheEcran
     /// <summary>Le compte par défaut : le premier compte de classe 5 du plan (Form_Load :690-715, ORDER BY numéro).</summary>
     internal static async Task<string?> PremierCompteAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
-        await using var r = await LectureV2.LireAsync(baseGreffe, "SELECT TOP (1) CCPTE_NUMERO_COMPTE FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE LIKE '5%' AND CCPTE_POINTABLE = 1 ORDER BY CCPTE_NUMERO_COMPTE", ct);
+        await using var r = await LectureV2.LireAsync(baseGreffe, "SELECT TOP (1) Code FROM fac.Compte WHERE EstActif = 1 AND Code LIKE '5%' AND EstPointable = 1 ORDER BY Code", ct);
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;
     }
 
@@ -494,37 +496,37 @@ internal sealed class LecteurRapprochementBancaire : IRechercheEcran
         var f = new FiltresRecherche();
         switch ((recherche.Critere(CriterePointage) ?? NonPointees).Trim())
         {
-            case Pointees: f.Ajouter("l.CLECR_REFERENCE_POINTAGE IS NOT NULL"); break;
+            case Pointees: f.Ajouter("l.ReferencePointage IS NOT NULL"); break;
             case Toutes: break;
-            default: f.Ajouter("l.CLECR_REFERENCE_POINTAGE IS NULL"); break;
+            default: f.Ajouter("l.ReferencePointage IS NULL"); break;
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("l.CLECR_LIBELLE LIKE @texte OR l.CLECR_REFERENCE LIKE @texte OR l.CLECR_REFERENCE_POINTAGE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("l.Libelle LIKE @texte OR l.Reference LIKE @texte OR l.ReferencePointage LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return await LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) l.CLECR_ID_LIGNE_ECRITURE, l.CLECR_DATE_COMPTABLE, l.CLECR_REFERENCE, l.CLECR_LIBELLE, l.CLECR_DEBIT, l.CLECR_CREDIT,
-                   l.CLECR_REFERENCE_POINTAGE, l.CLECR_DATE_POINTAGE, l.CLECR_NUMERO_PIECE, l.CLECR_CODE_JOURNAL, COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_LIGNE_ECRITURE AS l
-            WHERE l.CLECR_NUMERO_COMPTE = @compte AND l.CLECR_CODE_EXERCICE = @exercice {f.EnSuite}
-            ORDER BY l.CLECR_DATE_COMPTABLE, l.CLECR_NUMERO_PIECE, l.CLECR_LIBELLE
+            SELECT TOP (@plafond) l.Id, l.DateComptable, l.Reference, l.Libelle, l.Debit, l.Credit,
+                   l.ReferencePointage, l.PointeLe, l.NumeroPiece, l.CodeJournal, COUNT(*) OVER () AS Total
+            FROM fac.LigneEcriture AS l
+            WHERE l.NumeroCompte = @compte AND l.CodeExercice = @exercice {f.EnSuite}
+            ORDER BY l.DateComptable, l.NumeroPiece, l.Libelle
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@compte", compte), new SqlParameter("@exercice", exercice)));
     }
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var debit = CriteresConsultation.Decimal(r, "CLECR_DEBIT") ?? 0m;
-        var credit = CriteresConsultation.Decimal(r, "CLECR_CREDIT") ?? 0m;
-        var reference = FormeLigne.Texte(r, "CLECR_REFERENCE_POINTAGE");
+        var debit = CriteresConsultation.Decimal(r, "Debit") ?? 0m;
+        var credit = CriteresConsultation.Decimal(r, "Credit") ?? 0m;
+        var reference = FormeLigne.Texte(r, "ReferencePointage");
         // ÉTAT : non pointée -> AFaire ; pointée (CLECR_REFERENCE_POINTAGE) -> Validee. UN seul groupe : le socle envoie un geste par groupe de
         // lignes cochées (useGesteEnLot), et un pointage de débits et de crédits ensemble doit partir du même solde de relevé
         // (frmComptaRapproch.frm RafraichitMontantDuBas :836-925) -- deux groupes « Débits » / « Crédits » le calculaient deux fois (capture
         // du lot 23 du 11/12/2026 : 750,00 € C au lieu de 850,00 € C).
-        return new LigneLue($"Pièce n° {r["CLECR_NUMERO_PIECE"]} · {FormeLigne.Texte(r, "CLECR_CODE_JOURNAL").Trim()}",
-            FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_COMPTABLE")), FormeLigne.Texte(r, "CLECR_LIBELLE"),
-                FormeLigne.Texte(r, "CLECR_REFERENCE") is { Length: > 0 } rf ? rf : null,
+        return new LigneLue($"Pièce n° {r["NumeroPiece"]} · {FormeLigne.Texte(r, "CodeJournal").Trim()}",
+            FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "DateComptable")), FormeLigne.Texte(r, "Libelle"),
+                FormeLigne.Texte(r, "Reference") is { Length: > 0 } rf ? rf : null,
                 debit != 0 ? $"débit {ComptaGenerale.Euros(debit)}" : $"crédit {ComptaGenerale.Euros(credit)}",
-                reference.Length > 0 ? $"pointée le {FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_POINTAGE"))} ({reference})" : "non pointée"),
+                reference.Length > 0 ? $"pointée le {FormeLigne.Date(FormeLigne.DateDe(r, "PointeLe"))} ({reference})" : "non pointée"),
             LecteurRapprochementBancaire.Groupe, reference.Length > 0 ? "Validee" : "AFaire", [])
-        { Id = Convert.ToInt64(r["CLECR_ID_LIGNE_ECRITURE"], CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) };
+        { Id = Convert.ToInt64(r["Id"], CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) };
     }
 }
 
@@ -546,30 +548,30 @@ internal sealed class LecteurClotureJournaux : IRechercheEcran
                      : await ComptaGenerale.ExerciceDuJourAsync(baseGreffe, aujourdhui, true, ct);
         if (exercice is null || exercice.Etat == ComptaGenerale.Cloture) return new LignesLues([], 0);
         var f = new FiltresRecherche();
-        if (recherche.Critere(CritereJournal) is { Length: > 0 } journal) f.Ajouter("j.CJOUR_CODE_JOURNAL = @journal", ("@journal", ComptaGenerale.CodeSaisi(journal)));
+        if (recherche.Critere(CritereJournal) is { Length: > 0 } journal) f.Ajouter("j.Code = @journal", ("@journal", ComptaGenerale.CodeSaisi(journal)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("j.CJOUR_CODE_JOURNAL LIKE @texte OR j.CJOUR_LIBELLE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("j.Code LIKE @texte OR j.Libelle LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return await LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) j.CJOUR_CODE_JOURNAL, j.CJOUR_LIBELLE, j.CJOUR_NATURE, YEAR(l.CLECR_DATE_COMPTABLE) AS Annee, MONTH(l.CLECR_DATE_COMPTABLE) AS Mois,
+            SELECT TOP (@plafond) j.Code, j.Libelle, j.Nature, YEAR(l.DateComptable) AS Annee, MONTH(l.DateComptable) AS Mois,
                    COUNT(*) AS NbEcritures, COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_LIGNE_ECRITURE AS l
-            INNER JOIN v2.COMPTA_JOURNAL AS j ON j.CJOUR_CODE_JOURNAL = l.CLECR_CODE_JOURNAL
-            WHERE j.CJOUR_DATE_SOMMEIL IS NULL AND l.CLECR_MODIFIABLE = 1 AND l.CLECR_DATE_COMPTABLE >= @du AND l.CLECR_DATE_COMPTABLE <= @au {f.EnSuite}
-            GROUP BY j.CJOUR_CODE_JOURNAL, j.CJOUR_LIBELLE, j.CJOUR_NATURE, YEAR(l.CLECR_DATE_COMPTABLE), MONTH(l.CLECR_DATE_COMPTABLE)
-            ORDER BY j.CJOUR_CODE_JOURNAL, YEAR(l.CLECR_DATE_COMPTABLE), MONTH(l.CLECR_DATE_COMPTABLE)
+            FROM fac.LigneEcriture AS l
+            INNER JOIN fac.JournalComptable AS j ON j.Code = l.CodeJournal AND j.EstActif = 1
+            WHERE j.EnSommeilLe IS NULL AND l.EstModifiable = 1 AND l.DateComptable >= @du AND l.DateComptable <= @au {f.EnSuite}
+            GROUP BY j.Code, j.Libelle, j.Nature, YEAR(l.DateComptable), MONTH(l.DateComptable)
+            ORDER BY j.Code, YEAR(l.DateComptable), MONTH(l.DateComptable)
             """, r => Ligne(r, exercice), ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@du", exercice.Ouverture),
                 new SqlParameter("@au", exercice.Cloture ?? DateTime.MaxValue)));
     }
 
     private static LigneLue Ligne(SqlDataReader r, ComptaGenerale.Exercice exercice)
     {
-        var journal = FormeLigne.Texte(r, "CJOUR_CODE_JOURNAL").Trim();
+        var journal = FormeLigne.Texte(r, "Code").Trim();
         var mois = new DateTime(Convert.ToInt32(r["Annee"], CultureInfo.InvariantCulture), Convert.ToInt32(r["Mois"], CultureInfo.InvariantCulture), 1);
         var n = Convert.ToInt32(r["NbEcritures"], CultureInfo.InvariantCulture);
         // ÉTAT : un mois listé a des écritures modifiables -> AFaire (clôturé, il quitte la liste comme dans RIG v2).
         return new LigneLue($"{journal} · {ComptaGenerale.Mois(mois)}",
-            FormeLigne.Joindre(FormeLigne.Texte(r, "CJOUR_LIBELLE"), $"{n} écriture{(n > 1 ? "s" : "")} modifiable{(n > 1 ? "s" : "")}", $"exercice {exercice.Code}"),
-            ComptaGenerale.GroupeJournal(FormeLigne.Texte(r, "CJOUR_NATURE")), "AFaire", [])
+            FormeLigne.Joindre(FormeLigne.Texte(r, "Libelle"), $"{n} écriture{(n > 1 ? "s" : "")} modifiable{(n > 1 ? "s" : "")}", $"exercice {exercice.Code}"),
+            ComptaGenerale.GroupeJournal(FormeLigne.Texte(r, "Nature")), "AFaire", [])
         { Id = $"{journal}|{mois:yyyy-MM}" };
     }
 }
@@ -606,13 +608,13 @@ internal sealed class LecteurEditionsComptables : IRechercheEcran
     internal static FiltresRecherche Filtre(Criteres_ c, bool sansCloture)
     {
         var f = new FiltresRecherche();
-        f.Ajouter("l.CLECR_CODE_EXERCICE = @exercice", ("@exercice", c.Exercice.Code));
-        f.Ajouter("l.CLECR_DATE_COMPTABLE >= @du AND l.CLECR_DATE_COMPTABLE < @auExclu", ("@du", c.Du), ("@auExclu", c.Au.AddDays(1)));
-        if (sansCloture) f.Ajouter("l.CLECR_CODE_JOURNAL <> 'CLOTURE'");
+        f.Ajouter("l.CodeExercice = @exercice", ("@exercice", c.Exercice.Code));
+        f.Ajouter("l.DateComptable >= @du AND l.DateComptable < @auExclu", ("@du", c.Du), ("@auExclu", c.Au.AddDays(1)));
+        if (sansCloture) f.Ajouter("l.CodeJournal <> 'CLOTURE'");
         if (c.Journaux.Length > 0)
-            f.Ajouter($"l.CLECR_CODE_JOURNAL IN ({string.Join(", ", c.Journaux.Select((_, i) => $"@j{i}"))})", [.. c.Journaux.Select((j, i) => ($"@j{i}", (object?)j))]);
+            f.Ajouter($"l.CodeJournal IN ({string.Join(", ", c.Journaux.Select((_, i) => $"@j{i}"))})", [.. c.Journaux.Select((j, i) => ($"@j{i}", (object?)j))]);
         if (c.Comptes.Length > 0)
-            f.Ajouter(string.Join(" OR ", c.Comptes.Select((_, i) => $"l.CLECR_NUMERO_COMPTE LIKE @c{i}")), [.. c.Comptes.Select((x, i) => ($"@c{i}", (object?)(x + "%")))]);
+            f.Ajouter(string.Join(" OR ", c.Comptes.Select((_, i) => $"l.NumeroCompte LIKE @c{i}")), [.. c.Comptes.Select((x, i) => ($"@c{i}", (object?)(x + "%")))]);
         return f;
     }
 
@@ -625,21 +627,21 @@ internal sealed class LecteurEditionsComptables : IRechercheEcran
         if (c is null) return new LignesLues([], 0);
         var f = Filtre(c, sansCloture: true);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("l.CLECR_NUMERO_COMPTE LIKE @texte OR cp.CCPTE_LIBELLE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("l.NumeroCompte LIKE @texte OR cp.Libelle LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return await LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) l.CLECR_NUMERO_COMPTE, MIN(cp.CCPTE_LIBELLE) AS Libelle, SUM(ISNULL(l.CLECR_DEBIT, 0)) AS Debit, SUM(ISNULL(l.CLECR_CREDIT, 0)) AS Credit,
+            SELECT TOP (@plafond) l.NumeroCompte, MIN(cp.Libelle) AS Libelle, SUM(ISNULL(l.Debit, 0)) AS Debit, SUM(ISNULL(l.Credit, 0)) AS Credit,
                    COUNT(*) AS Lignes, COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_LIGNE_ECRITURE AS l
-            INNER JOIN v2.COMPTA_COMPTE AS cp ON cp.CCPTE_NUMERO_COMPTE = l.CLECR_NUMERO_COMPTE
+            FROM fac.LigneEcriture AS l
+            INNER JOIN fac.Compte AS cp ON cp.Code = l.NumeroCompte AND cp.EstActif = 1
             WHERE 1 = 1 {f.EnSuite}
-            GROUP BY l.CLECR_NUMERO_COMPTE
-            ORDER BY l.CLECR_NUMERO_COMPTE
+            GROUP BY l.NumeroCompte
+            ORDER BY l.NumeroCompte
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
     }
 
     private static LigneLue Ligne(SqlDataReader r)
     {
-        var compte = FormeLigne.Texte(r, "CLECR_NUMERO_COMPTE").Trim();
+        var compte = FormeLigne.Texte(r, "NumeroCompte").Trim();
         var debit = CriteresConsultation.Decimal(r, "Debit") ?? 0m;
         var credit = CriteresConsultation.Decimal(r, "Credit") ?? 0m;
         var solde = debit - credit;
@@ -750,9 +752,9 @@ internal sealed class LectureTva(Func<string, SqlParameter[], Task<SqlDataReader
         var attente = await ParametreAsync("GRPAR_COMPTA_TVA_ATTENTE");
         // m_RetournerCodeExoChoisi(DtpPeriode, True) : l'exercice ouvert ou pré-clôturé qui contient le jour choisi (le 1er du mois).
         var exo = (await LignesAsync("""
-            SELECT TOP (1) CEXER_CODE_EXERCICE, CEXER_LIBELLE, CONVERT(varchar(30), CEXER_DATE_OUVERTURE, 126), CONVERT(varchar(30), CEXER_DATE_CLOTURE, 126), CEXER_ETAT_COMPTABLE
-            FROM v2.COMPTA_EXERCICE WHERE CEXER_DATE_OUVERTURE <= @d AND CEXER_DATE_CLOTURE >= @d AND CEXER_ETAT_COMPTABLE IN ('Ouvert', 'Pré-clôturé')
-            ORDER BY CEXER_CODE_EXERCICE
+            SELECT TOP (1) Code, Libelle, CONVERT(varchar(30), DateOuverture, 126), CONVERT(varchar(30), DateCloture, 126), EtatComptable
+            FROM fac.ExerciceComptable WHERE DateOuverture <= @d AND DateCloture >= @d AND EtatComptable IN ('Ouvert', 'Pré-clôturé')
+            ORDER BY Code
             """, new SqlParameter("@d", mois))).FirstOrDefault();
         var validee = await ValideeAsync(mois);
         if (exo is null) return new Etat(mois, moisTva, null, validee, false, [], typeCompta, attente);
@@ -760,14 +762,14 @@ internal sealed class LectureTva(Func<string, SqlParameter[], Task<SqlDataReader
             exo[3].Length > 0 ? DateTime.Parse(exo[3], CultureInfo.InvariantCulture) : null, exo[4].Trim());
         var sansAttente = typeCompta == "SELARL" && attente.Length > 0;
         var comptes = await LignesAsync($"""
-            SELECT c.CCPTE_NUMERO_COMPTE, MIN(c.CCPTE_LIBELLE),
-                   ISNULL((SELECT SUM(ISNULL(l.CLECR_DEBIT, 0)) FROM v2.COMPTA_LIGNE_ECRITURE AS l WHERE l.CLECR_NUMERO_COMPTE = c.CCPTE_NUMERO_COMPTE
-                           AND l.CLECR_DATE_COMPTABLE BETWEEN @du AND @au), 0),
-                   ISNULL((SELECT SUM(ISNULL(l.CLECR_CREDIT, 0)) FROM v2.COMPTA_LIGNE_ECRITURE AS l WHERE l.CLECR_NUMERO_COMPTE = c.CCPTE_NUMERO_COMPTE
-                           AND l.CLECR_DATE_COMPTABLE BETWEEN @du AND @au), 0)
-            FROM v2.COMPTA_COMPTE AS c
-            WHERE (c.CCPTE_NUMERO_COMPTE LIKE '4456%' OR c.CCPTE_NUMERO_COMPTE LIKE '4457%'){(sansAttente ? " AND c.CCPTE_NUMERO_COMPTE <> @attente" : "")}
-            GROUP BY c.CCPTE_NUMERO_COMPTE ORDER BY c.CCPTE_NUMERO_COMPTE
+            SELECT c.Code, MIN(c.Libelle),
+                   ISNULL((SELECT SUM(ISNULL(l.Debit, 0)) FROM fac.LigneEcriture AS l WHERE l.NumeroCompte = c.Code
+                           AND l.DateComptable BETWEEN @du AND @au), 0),
+                   ISNULL((SELECT SUM(ISNULL(l.Credit, 0)) FROM fac.LigneEcriture AS l WHERE l.NumeroCompte = c.Code
+                           AND l.DateComptable BETWEEN @du AND @au), 0)
+            FROM fac.Compte AS c
+            WHERE c.EstActif = 1 AND (c.Code LIKE '4456%' OR c.Code LIKE '4457%'){(sansAttente ? " AND c.Code <> @attente" : "")}
+            GROUP BY c.Code ORDER BY c.Code
             """, new SqlParameter("@du", exercice.Ouverture.Date), new SqlParameter("@au", fin.AddDays(1).AddSeconds(-1)), new SqlParameter("@attente", attente));
         // Le résultat de la gestion commerciale d'un brouillon déjà fait, tant que le mois n'est pas validé (RecupResultatTVA).
         var resultats = new Dictionary<string, decimal>(StringComparer.Ordinal);
@@ -954,37 +956,36 @@ internal sealed class LecteurFournisseursCompta : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("fo.CFOUR_CODE_FOURNISSEUR LIKE @texte OR fo.CFOUR_DESIGNATION LIKE @texte OR fo.CFOUR_VILLE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
-        if (recherche.Critere(ColCode) is { Length: > 0 } code) f.Ajouter("fo.CFOUR_CODE_FOURNISSEUR LIKE @code", ("@code", FormeLigne.Contient(code.Trim())));
+            f.Ajouter("fo.Code LIKE @texte OR fo.Designation LIKE @texte OR a.Localite LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+        if (recherche.Critere(ColCode) is { Length: > 0 } code) f.Ajouter("fo.Code LIKE @code", ("@code", FormeLigne.Contient(code.Trim())));
         if (recherche.Critere(ColDesignation) is { Length: > 0 } designation)
-            f.Ajouter("fo.CFOUR_DESIGNATION LIKE @designation", ("@designation", FormeLigne.Contient(designation.Trim())));
-        if (recherche.Critere(ColCompte) is { Length: > 0 } compte) f.Ajouter("fo.CFOUR_NUMERO_COMPTE_ASSOCIE LIKE @compte", ("@compte", compte.Trim() + "%"));
+            f.Ajouter("fo.Designation LIKE @designation", ("@designation", FormeLigne.Contient(designation.Trim())));
+        if (recherche.Critere(ColCompte) is { Length: > 0 } compte) f.Ajouter("fo.NumeroCompte LIKE @compte", ("@compte", compte.Trim() + "%"));
         return LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) fo.CFOUR_ID_CFOUR, fo.CFOUR_CODE_FOURNISSEUR, fo.CFOUR_DESIGNATION, fo.CFOUR_LIGNE_ADRESSE, fo.CFOUR_SUITE_ADRESSE,
-                   fo.CFOUR_CODE_POSTAL, fo.CFOUR_VILLE, fo.CFOUR_NUMERO_COMPTE_ASSOCIE,
-                   (SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE AS l WHERE l.CLECR_ID_CFOUR_LC = fo.CFOUR_ID_CFOUR) AS Ecritures,
+            SELECT TOP (@plafond) fo.Id, fo.Code, fo.Designation, a.NomVoie, a.SuiteAdresse, a.CodePostal, a.Localite, fo.NumeroCompte,
+                   (SELECT COUNT(*) FROM fac.LigneEcriture AS l WHERE l.IdFournisseur = fo.Id) AS Ecritures,
                    COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_FOURNISSEUR AS fo WHERE 1 = 1 {f.EnSuite}
-            ORDER BY fo.CFOUR_CODE_FOURNISSEUR
+            FROM fac.Fournisseur AS fo LEFT JOIN rcs.Adresse AS a ON a.Id = fo.IdAdresse WHERE 1 = 1 {f.EnSuite}
+            ORDER BY fo.Code
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
     }
 
     private static LigneLue Ligne(SqlDataReader r)
     {
         string T(string c) => FormeLigne.Texte(r, c).Trim();
-        var id = Convert.ToInt32(r["CFOUR_ID_CFOUR"], CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
+        var id = Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
         var ecritures = Convert.ToInt32(r["Ecritures"], CultureInfo.InvariantCulture);
-        var adresse = string.Join(" ", new[] { T("CFOUR_LIGNE_ADRESSE"), T("CFOUR_SUITE_ADRESSE"), T("CFOUR_CODE_POSTAL"), T("CFOUR_VILLE") }.Where(x => x.Length > 0));
-        var compte = T("CFOUR_NUMERO_COMPTE_ASSOCIE");
+        var adresse = string.Join(" ", new[] { T("NomVoie"), T("SuiteAdresse"), T("CodePostal"), T("Localite") }.Where(x => x.Length > 0));
+        var compte = T("NumeroCompte");
         // ÉTAT : sans compte associé -> AFaire ; avec compte, sans lettre-chèque -> EnCours ; payé par lettre-chèque -> Validee.
         var etat = compte.Length == 0 ? "AFaire" : ecritures == 0 ? "EnCours" : "Validee";
         // Le code est la clé de la liste de RIG v2 ; une ligne sans code (posée hors de cette fenêtre) se nomme par son numéro.
-        return new LigneLue(T("CFOUR_CODE_FOURNISSEUR") is { Length: > 0 } code ? code : $"Fournisseur n° {id}",
-            FormeLigne.Joindre(T("CFOUR_DESIGNATION"), adresse.Length > 0 ? adresse : null, compte.Length > 0 ? $"compte {compte}" : "sans compte associé",
+        return new LigneLue(T("Code") is { Length: > 0 } code ? code : $"Fournisseur n° {id}",
+            FormeLigne.Joindre(T("Designation"), adresse.Length > 0 ? adresse : null, compte.Length > 0 ? $"compte {compte}" : "sans compte associé",
                 ecritures > 0 ? $"{ecritures} écriture{(ecritures > 1 ? "s" : "")} de lettre-chèque" : null),
             "Fournisseurs", etat, [])
         {
-            Id = id, Valeurs = [T("CFOUR_CODE_FOURNISSEUR"), T("CFOUR_DESIGNATION"), T("CFOUR_LIGNE_ADRESSE"), T("CFOUR_SUITE_ADRESSE"), T("CFOUR_CODE_POSTAL"), T("CFOUR_VILLE"), compte],
+            Id = id, Valeurs = [T("Code"), T("Designation"), T("NomVoie"), T("SuiteAdresse"), T("CodePostal"), T("Localite"), compte],
         };
     }
 }
@@ -1027,15 +1028,15 @@ internal sealed class LecteurPiecesComptables : IRechercheEcran, IFicheEcran
         var (exercice, journal, piece) = cle;
         var lignes = new List<Dictionary<string, string>>();
         await using (var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT CLECR_ID_LIGNE_ECRITURE, CLECR_DATE_COMPTABLE, CLECR_NUMERO_COMPTE, CLECR_LIBELLE, CLECR_REFERENCE, ISNULL(CLECR_DEBIT, 0), ISNULL(CLECR_CREDIT, 0)
-            FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = @e AND CLECR_CODE_JOURNAL = @j AND CLECR_NUMERO_PIECE = @p ORDER BY CLECR_ID_LIGNE_ECRITURE
+            SELECT Id, DateComptable, NumeroCompte, Libelle, Reference, ISNULL(Debit, 0), ISNULL(Credit, 0)
+            FROM fac.LigneEcriture WHERE CodeExercice = @e AND CodeJournal = @j AND NumeroPiece = @p ORDER BY Id
             """, ct, new SqlParameter("@e", exercice), new SqlParameter("@j", journal), new SqlParameter("@p", piece)))
             while (await r.ReadAsync(ct))
                 lignes.Add(new Dictionary<string, string>
                 {
-                    ["id"] = Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)!, [EcrivainPiecesComptables.ColDate] = FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_COMPTABLE")),
-                    [EcrivainPiecesComptables.ColCompte] = FormeLigne.Texte(r, "CLECR_NUMERO_COMPTE").Trim(), [EcrivainPiecesComptables.ColLibelle] = FormeLigne.Texte(r, "CLECR_LIBELLE"),
-                    [EcrivainPiecesComptables.ColReference] = FormeLigne.Texte(r, "CLECR_REFERENCE"),
+                    ["id"] = Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture)!, [EcrivainPiecesComptables.ColDate] = FormeLigne.Date(FormeLigne.DateDe(r, "DateComptable")),
+                    [EcrivainPiecesComptables.ColCompte] = FormeLigne.Texte(r, "NumeroCompte").Trim(), [EcrivainPiecesComptables.ColLibelle] = FormeLigne.Texte(r, "Libelle"),
+                    [EcrivainPiecesComptables.ColReference] = FormeLigne.Texte(r, "Reference"),
                     [EcrivainPiecesComptables.ColDebit] = r.GetDecimal(5) != 0 ? ComptaGenerale.Montant(r.GetDecimal(5)) : "",
                     [EcrivainPiecesComptables.ColCredit] = r.GetDecimal(6) != 0 ? ComptaGenerale.Montant(r.GetDecimal(6)) : "",
                 });
@@ -1064,29 +1065,29 @@ internal sealed class LecteurModelesEcritures : ILecteurEcran
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, """
-            SELECT TOP (@plafond) m.CMODL_ID_CMODL, m.CMODL_LIBELLE, m.CMODL_DATE_PROCHAINE, m.CMODL_DATE_FIN, m.CMODL_PERIODE_NOMBRE, m.CMODL_PERIODE_TYPE,
-                   (SELECT TOP (1) l.CLMOD_CODE_JOURNAL FROM v2.COMPTA_LIGNE_MODELE AS l WHERE l.CLMOD_ID_CMODL = m.CMODL_ID_CMODL) AS Journal,
-                   (SELECT COUNT(*) FROM v2.COMPTA_LIGNE_MODELE AS l WHERE l.CLMOD_ID_CMODL = m.CMODL_ID_CMODL) AS Lignes,
-                   (SELECT ISNULL(SUM(l.CLMOD_DEBIT), 0) FROM v2.COMPTA_LIGNE_MODELE AS l WHERE l.CLMOD_ID_CMODL = m.CMODL_ID_CMODL) AS Debit,
+            SELECT TOP (@plafond) m.Id, m.Libelle, m.DateProchaine, m.DateFin, m.PeriodeNombre, m.PeriodeType,
+                   (SELECT TOP (1) l.CodeJournal FROM fac.LigneModeleEcriture AS l WHERE l.IdModeleEcriture = m.Id) AS Journal,
+                   (SELECT COUNT(*) FROM fac.LigneModeleEcriture AS l WHERE l.IdModeleEcriture = m.Id) AS Lignes,
+                   (SELECT ISNULL(SUM(l.Debit), 0) FROM fac.LigneModeleEcriture AS l WHERE l.IdModeleEcriture = m.Id) AS Debit,
                    COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_MODELE AS m ORDER BY m.CMODL_LIBELLE, m.CMODL_ID_CMODL
+            FROM fac.ModeleEcriture AS m ORDER BY m.Libelle, m.Id
             """, r =>
         {
-            var prochaine = FormeLigne.DateDe(r, "CMODL_DATE_PROCHAINE");
-            var fin = FormeLigne.DateDe(r, "CMODL_DATE_FIN");
-            var nombre = r["CMODL_PERIODE_NOMBRE"] is DBNull ? "" : Convert.ToString(r["CMODL_PERIODE_NOMBRE"], CultureInfo.InvariantCulture)!;
-            var type = r["CMODL_PERIODE_TYPE"] is DBNull ? 0 : int.TryParse(Convert.ToString(r["CMODL_PERIODE_TYPE"], CultureInfo.InvariantCulture), out var t) ? t : 0;
+            var prochaine = FormeLigne.DateDe(r, "DateProchaine");
+            var fin = FormeLigne.DateDe(r, "DateFin");
+            var nombre = r["PeriodeNombre"] is DBNull ? "" : Convert.ToString(r["PeriodeNombre"], CultureInfo.InvariantCulture)!;
+            var type = r["PeriodeType"] is DBNull ? 0 : int.TryParse(Convert.ToString(r["PeriodeType"], CultureInfo.InvariantCulture), out var t) ? t : 0;
             var periode = type is > 0 and < 5 ? EcrivainModelesEcritures.Periodes[type] : "";
             var lignes = Convert.ToInt32(r["Lignes"], CultureInfo.InvariantCulture);
             var journal = FormeLigne.Texte(r, "Journal").Trim();
             var auto = prochaine is not null;
-            return new LigneLue(FormeLigne.Texte(r, "CMODL_LIBELLE"),
+            return new LigneLue(FormeLigne.Texte(r, "Libelle"),
                 FormeLigne.Joindre(journal.Length > 0 ? $"journal {journal}" : null, $"{lignes} ligne{(lignes > 1 ? "s" : "")}", $"débit {ComptaGenerale.Euros(CriteresConsultation.Decimal(r, "Debit") ?? 0)}",
                     auto ? $"prochaine écriture le {FormeLigne.Date(prochaine)}, tous les {nombre} {periode.ToLowerInvariant()} jusqu'au {FormeLigne.Date(fin)}" : "sans automatisation"),
                 "Modèles", auto ? (fin is { } f && f.Date < aujourdhui.Date ? "AFaire" : "EnCours") : "AFaire", [])
             {
-                Id = Convert.ToString(r["CMODL_ID_CMODL"], CultureInfo.InvariantCulture),
-                Valeurs = [FormeLigne.Texte(r, "CMODL_LIBELLE"), journal, FormeLigne.Date(prochaine), FormeLigne.Date(fin), nombre, periode],
+                Id = Convert.ToString(r["Id"], CultureInfo.InvariantCulture),
+                Valeurs = [FormeLigne.Texte(r, "Libelle"), journal, FormeLigne.Date(prochaine), FormeLigne.Date(fin), nombre, periode],
             };
         }, ct, new SqlParameter("@plafond", plafond));
 }
@@ -1115,12 +1116,12 @@ internal sealed class LecteurRechercheEcritures : IRechercheEcran
     {
         var f = new FiltresRecherche();
         string? C(string c) => recherche.Critere(c);
-        if (C(CExercice) is { } e) f.Ajouter("l.CLECR_CODE_EXERCICE = @exo", ("@exo", ComptaGenerale.CodeSaisi(e)));
-        if (C(CJournal) is { } j) f.Ajouter("l.CLECR_CODE_JOURNAL = @jou", ("@jou", ComptaGenerale.CodeSaisi(j)));
-        if (C(CCompte) is { } cpt) f.Ajouter("l.CLECR_NUMERO_COMPTE = @cpt", ("@cpt", ComptaGenerale.CodeSaisi(cpt)));
-        if (C(CCommencant) is { } deb) f.Ajouter("l.CLECR_NUMERO_COMPTE LIKE @deb", ("@deb", deb.Trim() + "%"));
-        if (CriteresConsultation.Date(C(CDu)) is { } du) f.Ajouter("l.CLECR_DATE_COMPTABLE >= @du", ("@du", du.Date));
-        if (CriteresConsultation.Date(C(CAu)) is { } au) f.Ajouter("l.CLECR_DATE_COMPTABLE <= @au", ("@au", au.Date.AddDays(1).AddTicks(-1)));
+        if (C(CExercice) is { } e) f.Ajouter("l.CodeExercice = @exo", ("@exo", ComptaGenerale.CodeSaisi(e)));
+        if (C(CJournal) is { } j) f.Ajouter("l.CodeJournal = @jou", ("@jou", ComptaGenerale.CodeSaisi(j)));
+        if (C(CCompte) is { } cpt) f.Ajouter("l.NumeroCompte = @cpt", ("@cpt", ComptaGenerale.CodeSaisi(cpt)));
+        if (C(CCommencant) is { } deb) f.Ajouter("l.NumeroCompte LIKE @deb", ("@deb", deb.Trim() + "%"));
+        if (CriteresConsultation.Date(C(CDu)) is { } du) f.Ajouter("l.DateComptable >= @du", ("@du", du.Date));
+        if (CriteresConsultation.Date(C(CAu)) is { } au) f.Ajouter("l.DateComptable <= @au", ("@au", au.Date));
         var min = CriteresConsultation.Montant(C(CMin));
         var max = CriteresConsultation.Montant(C(CMax));
         if (min is not null || max is not null)
@@ -1129,48 +1130,48 @@ internal sealed class LecteurRechercheEcritures : IRechercheEcran
             var borne = min is 0m ? 0.01m : min;
             string Clause(string col) => borne is not null && max is not null ? $"({col} >= @min AND {col} <= @max)" : borne is not null ? $"{col} >= @min" : $"({col} <= @max AND {col} > 0)";
             var sens = C(CSens) ?? "";
-            var clause = sens.StartsWith("D", StringComparison.OrdinalIgnoreCase) ? Clause("l.CLECR_DEBIT") : sens.StartsWith("C", StringComparison.OrdinalIgnoreCase) ? Clause("l.CLECR_CREDIT")
-                       : $"({Clause("l.CLECR_DEBIT")} OR {Clause("l.CLECR_CREDIT")})";
+            var clause = sens.StartsWith("D", StringComparison.OrdinalIgnoreCase) ? Clause("l.Debit") : sens.StartsWith("C", StringComparison.OrdinalIgnoreCase) ? Clause("l.Credit")
+                       : $"({Clause("l.Debit")} OR {Clause("l.Credit")})";
             f.Ajouter(clause, ("@min", borne), ("@max", max));
         }
-        if (CriteresConsultation.Entier(C(CPieceMin)) is { } pmin) f.Ajouter("l.CLECR_NUMERO_PIECE >= @pmin", ("@pmin", pmin));
-        if (CriteresConsultation.Entier(C(CPieceMax)) is { } pmax) f.Ajouter("l.CLECR_NUMERO_PIECE <= @pmax", ("@pmax", pmax));
+        if (CriteresConsultation.Entier(C(CPieceMin)) is { } pmin) f.Ajouter("l.NumeroPiece >= @pmin", ("@pmin", pmin));
+        if (CriteresConsultation.Entier(C(CPieceMax)) is { } pmax) f.Ajouter("l.NumeroPiece <= @pmax", ("@pmax", pmax));
         if (C(CTexte) is { } texte)
         {
             var dans = C(CDans) ?? "";
-            f.Ajouter(dans.StartsWith("Lib", StringComparison.OrdinalIgnoreCase) ? "l.CLECR_LIBELLE LIKE @txt" : dans.StartsWith("R", StringComparison.OrdinalIgnoreCase) ? "l.CLECR_REFERENCE LIKE @txt"
-                      : "l.CLECR_LIBELLE LIKE @txt OR l.CLECR_REFERENCE LIKE @txt", ("@txt", FormeLigne.Contient(texte)));
+            f.Ajouter(dans.StartsWith("Lib", StringComparison.OrdinalIgnoreCase) ? "l.Libelle LIKE @txt" : dans.StartsWith("R", StringComparison.OrdinalIgnoreCase) ? "l.Reference LIKE @txt"
+                      : "l.Libelle LIKE @txt OR l.Reference LIKE @txt", ("@txt", FormeLigne.Contient(texte)));
         }
         if (C(CFournisseur) is { } fourn)
-            f.Ajouter(fourn.Trim() == "*" ? "l.CLECR_ID_CFOUR_LC IS NOT NULL" : "l.CLECR_ID_CFOUR_LC IN (SELECT CFOUR_ID_CFOUR FROM v2.COMPTA_FOURNISSEUR WHERE CFOUR_CODE_FOURNISSEUR = @four)",
+            f.Ajouter(fourn.Trim() == "*" ? "l.IdFournisseur IS NOT NULL" : "l.IdFournisseur IN (SELECT Id FROM fac.Fournisseur WHERE Code = @four)",
                 ("@four", ComptaGenerale.CodeSaisi(fourn)));
-        if (CriteresConsultation.Date(C(CPointeeDu)) is { } pdu) f.Ajouter("l.CLECR_DATE_POINTAGE >= @pdu", ("@pdu", pdu.Date));
-        if (CriteresConsultation.Date(C(CPointeeAu)) is { } pau) f.Ajouter("l.CLECR_DATE_POINTAGE <= @pau", ("@pau", pau.Date.AddDays(1).AddTicks(-1)));
-        if (CriteresConsultation.Date(C(CCreeeDu)) is { } cdu) f.Ajouter("l.CLECR_DATE_CREATION >= @cdu", ("@cdu", cdu.Date));
-        if (CriteresConsultation.Date(C(CCreeeAu)) is { } cau) f.Ajouter("l.CLECR_DATE_CREATION <= @cau", ("@cau", cau.Date.AddDays(1).AddTicks(-1)));
+        if (CriteresConsultation.Date(C(CPointeeDu)) is { } pdu) f.Ajouter("l.PointeLe >= @pdu", ("@pdu", pdu.Date));
+        if (CriteresConsultation.Date(C(CPointeeAu)) is { } pau) f.Ajouter("l.PointeLe <= @pau", ("@pau", pau.Date.AddDays(1).AddTicks(-1)));
+        if (CriteresConsultation.Date(C(CCreeeDu)) is { } cdu) f.Ajouter("l.CreeLe >= @cdu", ("@cdu", cdu.Date));
+        if (CriteresConsultation.Date(C(CCreeeAu)) is { } cau) f.Ajouter("l.CreeLe <= @cau", ("@cau", cau.Date.AddDays(1).AddTicks(-1)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("l.CLECR_LIBELLE LIKE @libre OR l.CLECR_REFERENCE LIKE @libre OR l.CLECR_NUMERO_COMPTE LIKE @libre", ("@libre", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("l.Libelle LIKE @libre OR l.Reference LIKE @libre OR l.NumeroCompte LIKE @libre", ("@libre", FormeLigne.Contient(recherche.Texte)));
         // :823-827 : « Vous n'avez saisi aucun critère de recherche » -- rien n'est lu.
         if (f.Vide) return new LignesLues([], 0);
         return await LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) l.CLECR_ID_LIGNE_ECRITURE, l.CLECR_NUMERO_PIECE, l.CLECR_DATE_COMPTABLE, l.CLECR_CODE_JOURNAL, l.CLECR_NUMERO_COMPTE, l.CLECR_REFERENCE,
-                   l.CLECR_LIBELLE, ISNULL(l.CLECR_DEBIT, 0) AS Debit, ISNULL(l.CLECR_CREDIT, 0) AS Credit, l.CLECR_CODE_EXERCICE, l.CLECR_DATE_POINTAGE, l.CLECR_MODIFIABLE,
+            SELECT TOP (@plafond) l.Id, l.NumeroPiece, l.DateComptable, l.CodeJournal, l.NumeroCompte, l.Reference,
+                   l.Libelle, ISNULL(l.Debit, 0) AS Debit, ISNULL(l.Credit, 0) AS Credit, l.CodeExercice, l.PointeLe, l.EstModifiable,
                    COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_LIGNE_ECRITURE AS l WHERE 1 = 1 {f.EnSuite}
-            ORDER BY l.CLECR_DATE_COMPTABLE, l.CLECR_NUMERO_PIECE, l.CLECR_NUMERO_COMPTE, l.CLECR_ID_LIGNE_ECRITURE
+            FROM fac.LigneEcriture AS l WHERE 1 = 1 {f.EnSuite}
+            ORDER BY l.DateComptable, l.NumeroPiece, l.NumeroCompte, l.Id
             """, r =>
         {
             var debit = CriteresConsultation.Decimal(r, "Debit") ?? 0;
             var credit = CriteresConsultation.Decimal(r, "Credit") ?? 0;
-            var pointage = FormeLigne.DateDe(r, "CLECR_DATE_POINTAGE");
-            var modifiable = r["CLECR_MODIFIABLE"] is bool b && b;
-            return new LigneLue($"Pièce n° {r["CLECR_NUMERO_PIECE"]} · {FormeLigne.Texte(r, "CLECR_CODE_JOURNAL").Trim()} · {FormeLigne.Texte(r, "CLECR_NUMERO_COMPTE").Trim()}",
-                FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_COMPTABLE")), FormeLigne.Texte(r, "CLECR_LIBELLE"), FormeLigne.Texte(r, "CLECR_REFERENCE"),
+            var pointage = FormeLigne.DateDe(r, "PointeLe");
+            var modifiable = r["EstModifiable"] is bool b && b;
+            return new LigneLue($"Pièce n° {r["NumeroPiece"]} · {FormeLigne.Texte(r, "CodeJournal").Trim()} · {FormeLigne.Texte(r, "NumeroCompte").Trim()}",
+                FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "DateComptable")), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "Reference"),
                     debit != 0 ? $"débit {ComptaGenerale.Euros(debit)}" : null, credit != 0 ? $"crédit {ComptaGenerale.Euros(credit)}" : null,
-                    $"exercice {FormeLigne.Texte(r, "CLECR_CODE_EXERCICE").Trim()}", pointage is null ? null : $"pointée le {FormeLigne.Date(pointage)}"),
+                    $"exercice {FormeLigne.Texte(r, "CodeExercice").Trim()}", pointage is null ? null : $"pointée le {FormeLigne.Date(pointage)}"),
                 LecteurRechercheEcritures.Groupe, pointage is not null ? "Validee" : modifiable ? "AFaire" : "EnCours", [])
             {
-                Id = Convert.ToString(r["CLECR_ID_LIGNE_ECRITURE"], CultureInfo.InvariantCulture),
+                Id = Convert.ToString(r["Id"], CultureInfo.InvariantCulture),
             };
         }, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
     }
@@ -1209,25 +1210,25 @@ internal sealed class LecteurLcFournisseurs : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (recherche.Critere(CBanque) is { } b) f.Ajouter("b.Code = @banque", ("@banque", ComptaGenerale.CodeSaisi(b)));
-        if (CriteresConsultation.Date(recherche.Critere(CDu)) is { } du) f.Ajouter("l.CLECR_DATE_COMPTABLE >= @du", ("@du", du.Date));
-        if (CriteresConsultation.Date(recherche.Critere(CAu)) is { } au) f.Ajouter("l.CLECR_DATE_COMPTABLE <= @au", ("@au", au.Date.AddDays(1).AddTicks(-1)));
+        if (CriteresConsultation.Date(recherche.Critere(CDu)) is { } du) f.Ajouter("l.DateComptable >= @du", ("@du", du.Date));
+        if (CriteresConsultation.Date(recherche.Critere(CAu)) is { } au) f.Ajouter("l.DateComptable <= @au", ("@au", au.Date));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("l.CLECR_LIBELLE LIKE @t OR l.CLECR_REFERENCE LIKE @t OR f.CFOUR_DESIGNATION LIKE @t OR f.CFOUR_CODE_FOURNISSEUR LIKE @t", ("@t", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("l.Libelle LIKE @t OR l.Reference LIKE @t OR f.Designation LIKE @t OR f.Code LIKE @t", ("@t", FormeLigne.Contient(recherche.Texte)));
         return LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) l.CLECR_ID_LIGNE_ECRITURE, l.CLECR_NUMERO_PIECE, l.CLECR_DATE_COMPTABLE, l.CLECR_REFERENCE, l.CLECR_LIBELLE, ISNULL(l.CLECR_CREDIT, 0) AS Credit,
-                   f.CFOUR_CODE_FOURNISSEUR, f.CFOUR_DESIGNATION, b.Code AS CodeBanque, b.Nom AS NomBanque, COUNT(*) OVER () AS Total
-            FROM v2.COMPTA_LIGNE_ECRITURE AS l INNER JOIN v2.COMPTA_FOURNISSEUR AS f ON l.CLECR_ID_CFOUR_LC = f.CFOUR_ID_CFOUR
-            INNER JOIN fac.Banque AS b ON b.Usage = 'Greffe' AND l.CLECR_NUMERO_COMPTE = b.NumeroCompte
-            WHERE l.CLECR_ID_CFOUR_LC IS NOT NULL AND l.CLECR_ID_CFOUR_LC <> 0 AND l.CLECR_DATE_EDITION_LC IS NULL AND b.EstPourLettreChequeFournisseur = 1 {f.EnSuite}
-            ORDER BY l.CLECR_DATE_COMPTABLE, l.CLECR_ID_LIGNE_ECRITURE
-            """, r => new LigneLue($"Pièce n° {r["CLECR_NUMERO_PIECE"]} · {FormeLigne.Texte(r, "CFOUR_DESIGNATION").Trim()}",
-                FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "CLECR_DATE_COMPTABLE")), FormeLigne.Texte(r, "CLECR_LIBELLE"), FormeLigne.Texte(r, "CLECR_REFERENCE"),
-                    ComptaGenerale.Euros(CriteresConsultation.Decimal(r, "Credit") ?? 0), $"fournisseur {FormeLigne.Texte(r, "CFOUR_CODE_FOURNISSEUR").Trim()}",
+            SELECT TOP (@plafond) l.Id, l.NumeroPiece, l.DateComptable, l.Reference, l.Libelle, ISNULL(l.Credit, 0) AS Credit,
+                   f.Code, f.Designation, b.Code AS CodeBanque, b.Nom AS NomBanque, COUNT(*) OVER () AS Total
+            FROM fac.LigneEcriture AS l INNER JOIN fac.Fournisseur AS f ON l.IdFournisseur = f.Id
+            INNER JOIN fac.Banque AS b ON b.Usage = 'Greffe' AND l.NumeroCompte = b.NumeroCompte
+            WHERE l.LettreChequeEditeeLe IS NULL AND b.EstPourLettreChequeFournisseur = 1 {f.EnSuite}
+            ORDER BY l.DateComptable, l.Id
+            """, r => new LigneLue($"Pièce n° {r["NumeroPiece"]} · {FormeLigne.Texte(r, "Designation").Trim()}",
+                FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "DateComptable")), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "Reference"),
+                    ComptaGenerale.Euros(CriteresConsultation.Decimal(r, "Credit") ?? 0), $"fournisseur {FormeLigne.Texte(r, "Code").Trim()}",
                     $"banque {FormeLigne.Texte(r, "CodeBanque").Trim()} - {FormeLigne.Texte(r, "NomBanque").Trim()}"),
                 // Le groupe du descripteur (« Banques ») : la banque de chaque écriture est dans ses précisions, une banque à la fois s'édite.
                 "Banques", "AFaire", [])
             {
-                Id = Convert.ToString(r["CLECR_ID_LIGNE_ECRITURE"], CultureInfo.InvariantCulture),
+                Id = Convert.ToString(r["Id"], CultureInfo.InvariantCulture),
             }, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
     }
 }

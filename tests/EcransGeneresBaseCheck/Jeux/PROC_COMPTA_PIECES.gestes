@@ -17,8 +17,8 @@ ids: L23EX|L23OD|4
 valeur: Lignes › Lignes = [{"id": "2300007", "Date": "31/03/2011", "Compte": "41123000", "Libellé": "Facture 23", "Référence": "", "Débit": "120,00", "Crédit": ""}, {"id": "2300008", "Date": "31/03/2011", "Compte": "70623000", "Libellé": "Facture 23 corrigée", "Référence": "", "Débit": "", "Crédit": "100,00"}, {"id": "2300009", "Date": "31/03/2011", "Compte": "44571023", "Libellé": "Facture 23", "Référence": "", "Débit": "", "Crédit": "20,00"}]
 resultat: fait
 message: Pièce n° 4 du journal L23OD enregistrée : 1 ligne modifiée, 0 ajoutée, 0 supprimée.
-controle: SELECT CLECR_LIBELLE + '|' + CONVERT(varchar(20), CLECR_CREDIT) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_ID_LIGNE_ECRITURE = 2300008 => Facture 23 corrigée|100.00
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_NUMERO_PIECE = 4 => 3
+controle: SELECT Libelle + '|' + CONVERT(varchar(20), CONVERT(decimal(19, 2), Credit)) FROM fac.LigneEcriture WHERE Id = 2300008 => Facture 23 corrigée|100.00
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE CodeExercice = 'L23EX' AND CodeJournal = 'L23OD' AND NumeroPiece = 4 => 3
 ---
 # 3. La pièce n° 3 (L23BQ), figée et pointée : sa ligne ne se modifie pas. Jumeau accepté : bloc 2.
 geste: Enregistrer
@@ -34,8 +34,8 @@ ids: L23EX|L23OD|5
 resultat: fait
 contient: Pièce n° 5 copiée : pièce n° 
 contient: du journal L23OD au 31/12/2011, 3 lignes.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_DATE_COMPTABLE = '20111231' AND CLECR_LIBELLE = 'Achat 23' => 3
-controle: SELECT CONVERT(varchar(20), SUM(CLECR_DEBIT)) + '/' + CONVERT(varchar(20), SUM(CLECR_CREDIT)) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23EX' AND CLECR_DATE_COMPTABLE = '20111231' AND CLECR_LIBELLE = 'Achat 23' => 60.00/60.00
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE CodeExercice = 'L23EX' AND CodeJournal = 'L23OD' AND DateComptable = '20111231' AND Libelle = 'Achat 23' => 3
+controle: SELECT CONVERT(varchar(20), CONVERT(decimal(19, 2), SUM(Debit))) + '/' + CONVERT(varchar(20), CONVERT(decimal(19, 2), SUM(Credit))) FROM fac.LigneEcriture WHERE CodeExercice = 'L23EX' AND DateComptable = '20111231' AND Libelle = 'Achat 23' => 60.00/60.00
 ---
 # 5. Contrepasser la même : L23EX n'est pas l'exercice du jour (:2890-2895). Jumeau accepté : bloc 4 (la copie).
 geste: Enregistrer Contrepasser la pièce
@@ -56,4 +56,4 @@ ids: L23EX|L23OD|4
 valeur: Modèle › Titre du modèle = Modèle facture 23
 resultat: fait
 message: Modèle « Modèle facture 23 » créé depuis la pièce n° 4 du journal L23OD : 3 lignes.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_MODELE AS l INNER JOIN v2.COMPTA_MODELE AS m ON m.CMODL_ID_CMODL = l.CLMOD_ID_CMODL WHERE m.CMODL_LIBELLE = 'Modèle facture 23' AND l.CLMOD_CODE_JOURNAL = 'L23OD' => 3
+controle: SELECT COUNT(*) FROM fac.LigneModeleEcriture AS l INNER JOIN fac.ModeleEcriture AS m ON m.Id = l.IdModeleEcriture WHERE m.Libelle = 'Modèle facture 23' AND l.CodeJournal = 'L23OD' => 3

@@ -26,7 +26,7 @@ valeur: Format = Le Havre
 resultat: refuse
 message: La pièce n°1 n'est pas équilibrée (Solde de la pièce : -2,50. La validation est interrompue.
 erreur: Fichier d'écritures = La pièce n°1 n'est pas équilibrée (Solde de la pièce : -2,50. La validation est interrompue.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_LIBELLE LIKE 'Import Le Havre 23%' => 0
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Libelle LIKE 'Import Le Havre 23%' => 0
 ---
 # 4. « Le Havre » : deux pièces soldées, au compteur du journal L23OD pour l'exercice de leur date (L23E90), non modifiables (CreerPiece).
 geste: Agir Importer le fichier
@@ -34,9 +34,9 @@ valeur: Fichier d'écritures = ecritures-lehavre-23.csv|TDIzT0Q7MTUvMDMvMjA5MDs2
 valeur: Format = Le Havre
 resultat: fait
 contient: L'intégration du fichier ecritures-lehavre-23.csv est terminée : 2 pièces créées.
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_CODE_JOURNAL = 'L23OD' AND CLECR_LIBELLE LIKE 'Import Le Havre 23%' AND CLECR_MODIFIABLE = 0 => 4
-controle: SELECT CONVERT(varchar(20), SUM(CLECR_DEBIT)) + '/' + CONVERT(varchar(20), SUM(CLECR_CREDIT)) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_LIBELLE = 'Import Le Havre 23' => 12.50/12.50
-controle: SELECT COUNT(DISTINCT CLECR_NUMERO_PIECE) FROM v2.COMPTA_LIGNE_ECRITURE WHERE CLECR_CODE_EXERCICE = 'L23E90' AND CLECR_LIBELLE LIKE 'Import Le Havre 23%' => 2
+controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE CodeExercice = 'L23E90' AND CodeJournal = 'L23OD' AND Libelle LIKE 'Import Le Havre 23%' AND EstModifiable = 0 => 4
+controle: SELECT CONVERT(varchar(20), CONVERT(decimal(19, 2), SUM(Debit))) + '/' + CONVERT(varchar(20), CONVERT(decimal(19, 2), SUM(Credit))) FROM fac.LigneEcriture WHERE CodeExercice = 'L23E90' AND Libelle = 'Import Le Havre 23' => 12.50/12.50
+controle: SELECT COUNT(DISTINCT NumeroPiece) FROM fac.LigneEcriture WHERE CodeExercice = 'L23E90' AND Libelle LIKE 'Import Le Havre 23%' => 2
 ---
 # 5. FEC : son nom ne porte pas sa date de clôture (:622-640). Jumeau accepté : bloc 4.
 geste: Agir Importer le fichier

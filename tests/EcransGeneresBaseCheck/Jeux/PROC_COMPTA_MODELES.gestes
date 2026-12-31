@@ -11,7 +11,7 @@ erreur: Date de fin = Tous les paramètres ne sont pas remplis : il est impossib
 erreur: Tous les = De 1 à 12. Tous les paramètres ne sont pas remplis : il est impossible de créer l'automatisation. Pour supprimer une automatisation, utilisez « Supprimer l'automatisation ».
 erreur: Période = Jour(s), Semaine(s), Mois(s) ou Année(s). Tous les paramètres ne sont pas remplis : il est impossible de créer l'automatisation. Pour supprimer une automatisation, utilisez « Supprimer l'automatisation ».
 ---
-# 2. La même, complète : tous les 2 mois du 31/01/2090 au 31/12/2090 (CMODL_PERIODE_TYPE « 3 » = Mois(s), comme RIG v2).
+# 2. La même, complète : tous les 2 mois du 31/01/2090 au 31/12/2090 (PeriodeType « 3 » = Mois(s), comme RIG v2).
 geste: Modifier
 ids: 2300102
 valeur: Prochaine écriture = 2090-01-31
@@ -20,7 +20,7 @@ valeur: Tous les = 2
 valeur: Période = Mois(s)
 resultat: fait
 message: Modèle « Loyer banc 23 » : écrit automatiquement tous les 2 mois(s) du 31/01/2090 au 31/12/2090.
-controle: SELECT CONVERT(varchar(10), CMODL_DATE_PROCHAINE, 103) + '|' + CONVERT(varchar(10), CMODL_DATE_FIN, 103) + '|' + CONVERT(varchar(5), CMODL_PERIODE_NOMBRE) + '|' + CMODL_PERIODE_TYPE FROM v2.COMPTA_MODELE WHERE CMODL_ID_CMODL = 2300102 => 31/01/2090|31/12/2090|2|3
+controle: SELECT CONVERT(varchar(10), DateProchaine, 103) + '|' + CONVERT(varchar(10), DateFin, 103) + '|' + CONVERT(varchar(5), PeriodeNombre) + '|' + PeriodeType FROM fac.ModeleEcriture WHERE Id = 2300102 => 31/01/2090|31/12/2090|2|3
 ---
 # 3. Une prochaine écriture passée (:370-375). Jumeau accepté : bloc 2.
 geste: Modifier
@@ -38,8 +38,8 @@ geste: Agir Supprimer l'automatisation
 ids: 2300101
 resultat: fait
 message: Automatisation du modèle « Abonnement banc 23 » supprimée ; le modèle est gardé.
-controle: SELECT COUNT(*) FROM v2.COMPTA_MODELE WHERE CMODL_ID_CMODL = 2300101 AND CMODL_DATE_PROCHAINE IS NULL AND CMODL_DATE_FIN IS NULL AND CMODL_PERIODE_NOMBRE IS NULL AND CMODL_PERIODE_TYPE IS NULL => 1
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_MODELE WHERE CLMOD_ID_CMODL = 2300101 => 2
+controle: SELECT COUNT(*) FROM fac.ModeleEcriture WHERE Id = 2300101 AND DateProchaine IS NULL AND DateFin IS NULL AND PeriodeNombre IS NULL AND PeriodeType IS NULL => 1
+controle: SELECT COUNT(*) FROM fac.LigneModeleEcriture WHERE IdModeleEcriture = 2300101 => 2
 ---
 # 5. La même, une seconde fois : il n'a plus d'automatisation. Jumeau accepté : bloc 4.
 geste: Agir Supprimer l'automatisation
@@ -52,8 +52,8 @@ geste: Supprimer
 ids: 2300103
 resultat: fait
 message: Modèle « Ancien abonnement 23 » supprimé, avec son automatisation.
-controle: SELECT COUNT(*) FROM v2.COMPTA_MODELE WHERE CMODL_ID_CMODL = 2300103 => 0
-controle: SELECT COUNT(*) FROM v2.COMPTA_LIGNE_MODELE WHERE CLMOD_ID_CMODL = 2300103 => 0
+controle: SELECT COUNT(*) FROM fac.ModeleEcriture WHERE Id = 2300103 => 0
+controle: SELECT COUNT(*) FROM fac.LigneModeleEcriture WHERE IdModeleEcriture = 2300103 => 0
 ---
 # 7. Le même, déjà supprimé. Jumeau accepté : bloc 6.
 geste: Supprimer

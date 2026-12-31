@@ -223,12 +223,12 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
     {
         if (du.Month != au.Month || du.Year != au.Year)
             return "L'utilisation de la comptabilité de trésorerie ne vous permet pas de mettre des encaissements de mois différents sur le même remis.";
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.COMPTA_EXERCICE", ct))
+        if (await DemandeClotureeV2.TableAsync(geste, "fac.ExerciceComptable", ct))
         {
             async Task<string> Exercice(DateTime d)
             {
                 await using var r = await geste.LireAsync("""
-                    SELECT TOP (1) CEXER_CODE_EXERCICE FROM v2.COMPTA_EXERCICE WHERE CEXER_DATE_OUVERTURE <= @d AND CEXER_DATE_CLOTURE >= @d
+                    SELECT TOP (1) Code FROM fac.ExerciceComptable WHERE DateOuverture <= @d AND DateCloture >= CAST(@d AS date)
                     """, ct, new SqlParameter("@d", d));
                 return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture) ?? "" : "";
             }
@@ -395,8 +395,8 @@ internal sealed class EcrivainBanques : IEcrivainEcran
         {
             // La liste des comptes de FrmGestBanq (Form_Activate :210-221) : un numéro du plan, des classes 4 à 7.
             var connu = false;
-            if (await DemandeClotureeV2.TableAsync(geste, "v2.COMPTA_COMPTE", ct))
-                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.COMPTA_COMPTE WHERE CCPTE_NUMERO_COMPTE = @c AND LEFT(CCPTE_NUMERO_COMPTE, 1) IN ('4', '5', '6', '7')",
+            if (await DemandeClotureeV2.TableAsync(geste, "fac.Compte", ct))
+                await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.Compte WHERE Code = @c AND EstActif = 1 AND LEFT(Code, 1) IN ('4', '5', '6', '7')",
                                  ct, new SqlParameter("@c", compte)))
                     connu = await r.ReadAsync(ct) && r.GetInt32(0) > 0;
             if (!connu) erreurs.Add(new ChampEnErreur(LecteurBanques.ColCompte, $"Le compte {compte} n'est pas un compte du plan comptable des classes 4 à 7."));
