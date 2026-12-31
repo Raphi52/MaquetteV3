@@ -1448,12 +1448,17 @@ File.Delete(supportVidiged);
         ("1", 1, "un entier"), ("D", 2, "deux demandeurs"), ("AVD", 1, "un postulant sinon la partie"),
         ("D+AVD", 2, "CREANCIER UN deja compte comme demandeur (EntitesAjoutées)"), ("D-F", 1, "moins le defendeur"),
         ("TRESOR", 1, "un type d'institutionnel : INST_TRESOR"), ("CSE", 1, "CSE absent : le DELP"), ("F-3", 0, "jamais moins de 0"),
-        ("CR25", 0, "les creances d'une PC, rien sur une IP"),
+        ("CR25", 0, "sans creance au-dela de 25"), ("1+CR25", 1, "le reste compte"),
     };
     foreach (var (n, attendu, pourquoi) in attendus)
     {
-        var lu = (int)nombre.Invoke(null, [n, liste, new HashSet<string>(StringComparer.Ordinal) { "TRESOR" }])!;
+        var lu = (int)nombre.Invoke(null, [n, liste, new HashSet<string>(StringComparer.Ordinal) { "TRESOR" }, 0])!;
         Exiger(lu == attendu, $"articles du certificat : nombre « {n} » = {attendu} ({pourquoi}) -- lu {lu}");
+    }
+    foreach (var (creances, attendu) in new[] { (25, 0), (26, 1), (35, 10), (36, 10) })
+    {
+        var lu = (int)nombre.Invoke(null, ["CR25", liste, new HashSet<string>(StringComparer.Ordinal), creances])!;
+        Exiger(lu == attendu, $"articles du certificat : « CR25 » avec {creances} creances = {attendu} -- lu {lu}");
     }
     var condition = editionsType.GetMethod("Condition", Interne, [typeof(string), instType, typeof(IReadOnlyCollection<string>)])!;
     var inst = Activator.CreateInstance(instType, 1801701, "2026IP81701", null, null, null, null)!;

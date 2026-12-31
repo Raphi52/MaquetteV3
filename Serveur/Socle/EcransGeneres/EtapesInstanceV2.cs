@@ -292,8 +292,20 @@ internal static partial class EtapesInstanceV2
             await DateActeAssignationAsync(geste, i, ecrits, ct);
         }
         if (plan.AppelsChanges) await AppelsRenumerotesAsync(geste, i.Id, ct);
+        if (await CivilitesNdAsync(geste, i.Id, ct)) ecrits.Precisions.Add(CiviliteNd);
         return ecrits;
     }
+
+    /// <summary>L'alerte non bloquante de RIG v2 2026.6 (#1652, OPE_PARTIE.MESSAGE_CIVILITE_NON_DETERMINEE).</summary>
+    internal const string CiviliteNd = "attention : cette affaire ne pourra pas être centralisée tant qu'il y a des civilités ND, car Infogreffe les rejette désormais";
+
+    /// <summary>Une partie, ou son avocat plaidant, porte la civilite « ND » (OPE_PARTIE._VerifierCiviliteNonDeterminee ;
+    /// OPE_MANDATAIRE.VerifierCiviliteNonDeterminee, appelee par OPE_PLAIDANT seul).</summary>
+    private static async Task<bool> CivilitesNdAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+        => await RelancesRsurv.Scalaire(geste, """
+            SELECT COUNT(*) FROM pcol.PartieNommee AS p LEFT JOIN pcol.MandataireNomme AS m ON m.Id = p.IdPlaidant
+            WHERE p.IdInstance = @i AND (p.Civilite = 'ND' OR m.Civilite = 'ND')
+            """, ct, new SqlParameter("@i", idInstance)) is int n && n > 0;
 
     /// <summary>Les editions des decisions neuves puis des evenements survenus ecrits, rattachees a la demande du geste (la decision avant
     /// les evenements, PROC_MJUDS.cs:1260-1281 ; DoGenererLesDemandesEditions des etapes). Rend leurs precisions.

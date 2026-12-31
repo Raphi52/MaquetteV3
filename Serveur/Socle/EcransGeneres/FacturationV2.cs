@@ -1827,10 +1827,21 @@ internal static class FacturationV2
                                                      WHERE IdInstance = @i AND QualitePartie IN ('D', 'F', 'I')) AS x GROUP BY QualitePartie
             """, ct, new SqlParameter("@i", idInstance)))
             while (await r.ReadAsync(ct)) parQualite[r.GetString(0).Trim()] = r.GetInt32(1);
-        return NombreArticles(nombre, q => parQualite.GetValueOrDefault(q));
+        var creances = nombre.Contains("CR25", StringComparison.Ordinal) ? await NombreCreancesAsync(geste, idInstance, ct) : 0;
+        return NombreArticles(nombre, q => parQualite.GetValueOrDefault(q), creances);
     }
 
-    private static (int? Nombre, string? Refus) NombreArticles(string nombre, Func<string, int> parties)
+    /// <summary>Les creances de la procedure collective liee a l'instance (EvenementProcedure._GetNombreCreances, #2301, RIG v2 2026.6 :
+    /// CHFPC_NB_CREANCES) ; 0 sans procedure ou sans chiffres.</summary>
+    internal static async Task<int> NombreCreancesAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+        => await RelancesRsurv.Scalaire(geste, """
+            SELECT TOP (1) ISNULL(c.NombreCreances, 0) FROM pcol.Instance AS i JOIN pcol.ChiffresProcedure AS c ON c.IdProcedure = i.IdProcedure WHERE i.Id = @i
+            """, ct, new SqlParameter("@i", idInstance)) is int n ? n : 0;
+
+    /// <summary>Ce que « CR25 » ajoute au nombre d'un article : les creances au-dela de 25, dix au plus ; le signe du terme est ignore.</summary>
+    internal static int ArticlesCr25(int creances) => creances <= 25 ? 0 : Math.Min(creances - 25, 10);
+
+    private static (int? Nombre, string? Refus) NombreArticles(string nombre, Func<string, int> parties, int creances = 0)
     {
         var total = 0;
         foreach (var morceau in nombre.Replace("+", ";+", StringComparison.Ordinal).Replace("-", ";-", StringComparison.Ordinal)
@@ -1839,6 +1850,7 @@ internal static class FacturationV2
             var signe = morceau[0] == '-' ? -1 : 1;
             var valeur = morceau[0] is '+' or '-' ? morceau[1..] : morceau;
             if (int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) { total += signe * n; continue; }
+            if (valeur == "CR25") { total += ArticlesCr25(creances); continue; }
             if (valeur is not ("D" or "F" or "I")) return (null, $"nomme « {valeur} », un destinataire que la V3 ne compte pas pour une instance");
             total += signe * parties(valeur);
         }

@@ -1023,7 +1023,7 @@ internal static partial class DepotsPcV2
             if (parties.Contains(valeur)) continue;
             if (valeur == "CR25")
             {
-                total += p.NbCreances is > 25 and <= 35 ? p.NbCreances - 25 : p.NbCreances > 35 ? 10 : 0;
+                total += FacturationV2.ArticlesCr25(p.NbCreances);
                 continue;
             }
             if (!CodesCalcules.Contains(valeur)) return null;

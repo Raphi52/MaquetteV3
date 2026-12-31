@@ -939,3 +939,29 @@ valeur: Facturation › Mode de facturation = Rien à facturer
 resultat: fait
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee)) => 0
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1338101 AND EVNPR_CODE_EVE_PRO = 'L38ART' => 2
+---
+# 24-1. L'ARTICLE « CR25 » D'UN ÉVÈNEMENT D'INSTANCE (#2301, EvenementProcedure._GetNombreCreances) : la procédure liée a 30 créances, 1 + 5 articles. Avant : refusé.
+geste: Enregistrer
+ids: 1338101
+valeur: Événements › Code évènement de procédure = L24CR25
+valeur: Événements › Date = 2026-05-05
+valeur: Facturation › Client à facturer = L38DIV
+resultat: fait
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ' x', ARTUT_QUANTITE), ', ') FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee)) => 26-23 x6
+---
+# 24-2. LA CIVILITÉ « ND » d'une partie (#1652, OPE_PARTIE._VerifierCiviliteNonDeterminee) : enregistrée, avec l'alerte. Jumeau : 24-3.
+geste: Enregistrer
+ids: 1338101
+valeur: Demandeurs › N° de la partie = 1
+valeur: Demandeurs › Civilité = ND
+resultat: fait
+contient: cette affaire ne pourra pas être centralisée tant qu'il y a des civilités ND
+controle: SELECT PRT_CIVILITE FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 1338301 => ND
+---
+# 24-3. La civilité remise : plus d'alerte.
+geste: Enregistrer
+ids: 1338101
+valeur: Demandeurs › N° de la partie = 1
+valeur: Demandeurs › Civilité = PM
+resultat: fait
+controle: SELECT PRT_CIVILITE FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 1338301 => PM

@@ -895,12 +895,13 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             while (await r.ReadAsync(ct)) codesTete.Add(FormeLigne.Texte(r, "Code").Trim());
         var acteurs = destinataires.Select(d => d.Code).Where(codesTete.Contains).ToList();
         var typesInstitutionnels = await EditionsEvenementV2.TypesInstitutionnelsAsync(geste, ct);
+        var creances = lignes.Any(l => l.Nombre.Contains("CR25", StringComparison.Ordinal)) ? await FacturationV2.NombreCreancesAsync(geste, idIp, ct) : 0;
         foreach (var (article, condition, nombre) in lignes)
         {
             if (EditionsEvenementV2.Condition(condition, inst, acteurs) is not { } remplie)
                 return (liste, $"La condition « {condition.Trim()} » de l'article {article} du certificat (CEP_ARTICLE de IPCERTNOPP) porte un terme que RIG v3 ne lit pas (AnalyseCondition, EvenementProcedure.cs:3586-3960) : saisissez les articles dans « Articles ».");
             if (!remplie) continue;
-            if (NombreArticles(nombre.Length == 0 ? "1" : nombre, destinataires, typesInstitutionnels) is var total and > 0)
+            if (NombreArticles(nombre.Length == 0 ? "1" : nombre, destinataires, typesInstitutionnels, creances) is var total and > 0)
                 liste.Add(new FacturationV2.ArticleDemande(article, total));
         }
         return (liste, null);
@@ -909,8 +910,10 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// <summary>GetNombreArticles (EvenementProcedure.cs:2497-2584) pour une instance : chaque terme signe de <paramref name="nombre"/> est un
     /// entier, ou un code de destinataire compte une fois par destinataire distinct (libelle + adresse) de la liste -- une partie (D, AVD,
     /// POD... : PART_&lt;code&gt;), un acteur de PC, prevention ou mesure (DIR compte aussi PDIR), un type d'institutionnel (INST_&lt;type&gt;), sinon
-    /// le code tel quel ; CSE et DELP l'un pour l'autre s'il manque ; CR25 ne compte que sur une PC (0 ici). Jamais moins de 0.</summary>
-    internal static int NombreArticles(string nombre, IReadOnlyList<EditionsEvenementV2.Destinataire> liste, IReadOnlySet<string> typesInstitutionnels)
+    /// le code tel quel ; CSE et DELP l'un pour l'autre s'il manque ; CR25 les
+    /// creances de la procedure collective liee (FacturationV2.ArticlesCr25, 0 sans elle). Jamais moins de 0.</summary>
+    internal static int NombreArticles(string nombre, IReadOnlyList<EditionsEvenementV2.Destinataire> liste, IReadOnlySet<string> typesInstitutionnels,
+                                       int creances)
     {
         string[] codesParties = ["D", "AVD", "POD", "PLD", "F", "AVF", "POF", "PLF", "I", "AVI", "POI", "PLI", "DJ", "AVDJ", "PODJ", "PLDJ", "FJ", "AVFJ",
                                  "POFJ", "PLFJ", "IJ", "AVIJ", "POIJ", "PLIJ"];
@@ -925,7 +928,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             var signe = terme[0] == '-' ? -1 : 1;
             var code = terme[0] is '+' or '-' ? terme[1..] : terme;
             if (int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) { total += signe * n; continue; }
-            if (code == "CR25") continue;                                                        // le nombre de creances d'une PC (:2536-2546)
+            if (code == "CR25") { total += FacturationV2.ArticlesCr25(creances); continue; }       // _GetNombreCreances, sans le signe
             string type = codesParties.Contains(code) ? "PART_" + code : codesPc.Contains(code) ? code
                         : typesInstitutionnels.Contains(code) ? "INST_" + code : code;
             var type2 = type == "DIR" ? "PDIR" : null;

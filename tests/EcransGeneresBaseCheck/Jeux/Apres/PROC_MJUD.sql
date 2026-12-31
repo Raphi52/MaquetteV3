@@ -81,10 +81,11 @@ INSERT INTO jeu.PartieNommeeV2 (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIV
     (1338301, 1338101, 1, ''PM'', ''ALPHA LOT 38'', ''D'', ''L38-D''), (1338302, 1338101, 2, ''PM'', ''BETA LOT 38'', ''F'', ''L38-F'');
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_DEPOT, R_CODEEVEPRO_CATEGORIE_DEPOT_INS, R_CODEEVEPRO_UTILISABLE_SAISIE) VALUES
     (''L38DEP'', ''Signification du lot 38'', ''1'', 1, ''S5C'', 1), (''L38LET'', ''Convocation du lot 38'', ''1'', 0, NULL, 1), (''L38PRO'', ''Appel de provision du lot 38'', ''1'', 0, NULL, 1),
-    (''L38ART'', ''Acte du lot 38 par demandeur'', ''1'', 0, NULL, 1);
-INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES (''L38ART'')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
+    (''L38ART'', ''Acte du lot 38 par demandeur'', ''1'', 0, NULL, 1), (''L24CR25'', ''Acte du lot 24 par créances'', ''1'', 0, NULL, 1);
+INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES (''L38ART''), (''L24CR25'')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
 SET IDENTITY_INSERT fac.ArticleParEvenement ON;
-INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, CodeArticle, Famille, Nombre, Ordre) VALUES (1338001, ''L38ART'', ''26-23'', ''I'', ''D'', 1);
+INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, CodeArticle, Famille, Nombre, Ordre) VALUES (1338001, ''L38ART'', ''26-23'', ''I'', ''D'', 1), (1338002, ''L24CR25'', ''26-23'', ''I'', ''1+CR25'', 1);
+INSERT INTO jeu.ChiffresProcedureV2 (CHFPC_ID_CHFFP, CHFPC_ID_PRCLL, CHFPC_NB_CREANCES) VALUES (1338001, 1338001, 30);
 SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
 INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI) VALUES
     (1338001, ''L38LET'', ''I'', ''L38LTR'', ''D,LS;F,LS''), (1338002, ''L38PRO'', ''P'', ''L38PRV'', ''PC,LS'');
