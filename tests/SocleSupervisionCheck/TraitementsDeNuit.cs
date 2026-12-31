@@ -84,7 +84,9 @@ internal static class BancDeNuit
         {
             var carte = ModeleNeuf.DeV2(tableV2)!;
             var presentes = (await LireSur(rig, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t)", ("@t", "dbo." + tableV2))).Select(l => (string)l[0]!).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            return await Copier($"{carte.Schema}.{carte.V3}", $"SELECT {string.Join(", ", carte.Colonnes.Where(c => presentes.Contains(c.V2)).Select(c => $"[{c.V2}] AS [{c.V3}]"))} FROM dbo.{tableV2} WHERE {filtre}");
+            // La valeur que l'import range (un oui/non absent devient « non »), pas la valeur brute : la colonne neuve peut refuser NULL.
+            string Valeur(string v2) => (carte.Jointure is null ? carte.Conversions.GetValueOrDefault(v2)?.Sql($"[{v2}]") : null) ?? $"[{v2}]";
+            return await Copier($"{carte.Schema}.{carte.V3}", $"SELECT {string.Join(", ", carte.Colonnes.Where(c => presentes.Contains(c.V2)).Select(c => $"{Valeur(c.V2)} AS [{c.V3}]"))} FROM dbo.{tableV2} WHERE {filtre}");
         }
 
         /// <summary>GREFFE_PARAMETRE de RIG v2 dans soc.ParametreGreffe, une colonne par ligne.</summary>
