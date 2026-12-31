@@ -1393,15 +1393,7 @@ export function Sections(props: ProprietesSections) {
 /** Les sections d'une forme qui n'a pas de parcours (operation, ligne de referentiel, etapes communes d'un lot, fiche sous une ligne), en blocs
  *  teintes : ceux de la Saisie, sans bloc choisi ni liste a gauche. */
 export function SectionsEnBlocs(props: Omit<ProprietesSections, 'mosaique' | 'sansCadre'>) {
-  if (props.sections.length === 0) return null
-  return (
-    <div className="rig-eg-sections">
-      <Sections {...props} mosaique={{
-        active: -1, entrer: () => undefined, teintes: famillesDe(props.sections.map((s) => s.titre)).map((f) => f.teinte),
-        larges: blocsLarges(props.sections.map(tailleDeSection)),
-      }} />
-    </div>
-  )
+  return props.sections.length > 0 && <div className="rig-eg-sections"><Sections {...props} /></div>
 }
 
 /** Un groupe seul, en pleine largeur : le numero d'une operation, une question a confirmer, la zone ou coller une liste. */
@@ -1413,15 +1405,6 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
   const choix = useContext(ChoixDuDossier)
   // Une section en erreur (obligatoire, aucun champ rempli) : son cadre en rouge, son message sous le titre.
   const classeSection = (s: MarcheEcranVue) => `rig-eg-section${erreurs[s.titre] ? ' rig-eg-section--erreur' : ''}`
-  // Le cadre d'une section : son en-tete (titre, puis ce qu'il porte en plus) et son corps.
-  const cadre = (s: MarcheEcranVue, enPlus: ReactNode, corps: ReactNode) => (
-    <section key={s.titre} className={classeSection(s)} aria-label={s.titre}>
-      <header className="rig-eg-section__tete">
-        <Intitule balise="span" className="rig-eg-section__titre">{s.titre}</Intitule>{enPlus}
-      </header>
-      {corps}
-    </section>
-  )
   const bloc = (m: MosaiqueDeSaisie, s: MarcheEcranVue, i: number) => {
     // En lecture, rien n'est exige : ni rang, ni compte. Avec une fiche lue, ce qui est deja rempli dans la base compte.
     const lus = lecture || fiche ? requisDeSection(s, saisies, fiche, lecture) : null
@@ -1500,7 +1483,7 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
   const corps = (s: MarcheEcranVue) => {
     const { champs, valeurs, lireEnRouge } = partager(s)
     return <>
-      {mosaique || sansCadre ? <ConsigneRepliee texte={s.consigne} /> : <p className="rig-eg-section__consigne">{s.consigne}</p>}
+      <ConsigneRepliee texte={s.consigne} />
       {erreurSection(s)}
       {avant?.(s)}
       {champs.length > 0 && (
@@ -1510,13 +1493,10 @@ function SectionsDeLEcran({ sections, saisies, changer, lecture = false, fiche =
       {valeurs.length > 0 && <ZoneLire titre={s.titre} enRouge={lireEnRouge}>{valeurs}</ZoneLire>}
     </>
   }
-  if (mosaique) return <Mosaique>{sections.map((s, i) => bloc(mosaique, s, i))}</Mosaique>
   if (sansCadre) return <>{sections.map((s) => <Fragment key={s.titre}>{corps(s)}</Fragment>)}</>
-  return (
-    <div className="rig-eg-sections">
-      {sections.map((s) => cadre(s, !fiche && s.obligatoire && !lecture && saisissable(s) && <span className="rig-saisie-champ__requis">obligatoire</span>, corps(s)))}
-    </div>
-  )
+  // Sans parcours (operation, ligne de referentiel, fiche sous une ligne) : les memes blocs, sans bloc choisi.
+  const m = mosaique ?? { active: -1, entrer: () => undefined, teintes: famillesDe(sections.map((s) => s.titre)).map((f) => f.teinte), larges: blocsLarges(sections.map(tailleDeSection)) }
+  return <Mosaique>{sections.map((s, i) => bloc(m, s, i))}</Mosaique>
 }
 
 /** Le texte d'une ligne pour la recherche : nom, precisions, groupe et cellules. */

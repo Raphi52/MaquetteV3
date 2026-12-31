@@ -32,6 +32,7 @@ import { Objet } from '../accueil/nouveau/dessins'
 import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { EcranVisible } from '../plan/visibilite'
 import { appeler } from '../pont'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 import { BarreFamilles } from './modelesCourriers/BarreFamilles'
 import { Carte, Geste, LigneModele, ListeModeles, parcourir, pluriel, type ModeleResume } from './modelesCourriers/Cartes'
 import { Editeur, dessinerLettre, type ChampAPoser, type MenuChamps, type StyleAuCurseur } from './modelesCourriers/editeur'
@@ -800,12 +801,12 @@ export function EcranModelesCourriers() {
 
             {creation && (
               <form className="rig-mc-dialogue rig-panneau" role="dialog" aria-label="Nouveau courrier" onSubmit={(e) => { e.preventDefault(); void creer() }}>
-                <label>
-                  <b>Nom du courrier</b>, celui que les agents verront dans leurs dossiers<br />
-                  <input type="text" className="rig-saisie-champ__saisie" autoFocus maxLength={100} value={creation.nom} onChange={(e) => setCreation({ ...creation, nom: e.target.value })} />
-                </label>
-                <fieldset>
-                  <legend><b>Partir de</b></legend>
+                <MosaiqueDe groupes={[
+                { titre: 'Nom du courrier', champs: 1, liste: true, contenu: <label>
+                  Celui que les agents verront dans leurs dossiers<br />
+                  <input type="text" aria-label="Nom du courrier" className="rig-saisie-champ__saisie" autoFocus maxLength={100} value={creation.nom} onChange={(e) => setCreation({ ...creation, nom: e.target.value })} />
+                </label> },
+                { titre: 'Partir de', sujet: 'Modèle', champs: 1, liste: true, contenu: <fieldset aria-label="Partir de">
                   {modele && (
                     <label><input type="radio" name="depart" checked={creation.depart === 'copie'} onChange={() => setCreation({ ...creation, depart: 'copie', entite: creation.entite ?? genreDe(modele) })} />
                       {' '}La copie de « {modele.libelle} », la lettre ouverte{ecarts ? ' (sans vos changements non enregistrés)' : ''}</label>
@@ -813,14 +814,15 @@ export function EcranModelesCourriers() {
                   <label><input type="radio" name="depart" checked={creation.depart === 'entete'} onChange={() => setCreation({ ...creation, depart: 'entete' })} />
                     {' '}Une page à l’en-tête du greffe, avec l’adresse du destinataire et la date</label>
                   <label><input type="radio" name="depart" checked={creation.depart === 'blanche'} onChange={() => setCreation({ ...creation, depart: 'blanche' })} /> Une page blanche</label>
-                </fieldset>
-                <fieldset>
-                  <legend><b>Pour quels dossiers ?</b> Les agents l’y trouveront, et ses champs s’y rempliront.</legend>
+                </fieldset> },
+                { titre: 'Pour quels dossiers ?', sujet: 'Dossiers', champs: 1, liste: true, contenu: <fieldset aria-label="Pour quels dossiers ?">
+                  <div>Les agents l’y trouveront, et ses champs s’y rempliront.</div>
                   {Genres.map((g) => (
                     <label key={g.entite}><input type="radio" name="genre" checked={creation.entite === g.entite} onChange={() => setCreation({ ...creation, entite: g.entite })} />
                       {' '}{g.pluriel[0]!.toUpperCase() + g.pluriel.slice(1)}</label>
                   ))}
-                </fieldset>
+                </fieldset> },
+                ]} />
                 <div className="rig-zone__actions">
                   <button type="submit" className="rig-bouton rig-bouton--fort" disabled={occupe || creation.nom.trim() === '' || !creation.entite}>Créer le courrier</button>
                   <button type="button" className="rig-bouton" onClick={() => setCreation(null)}>Annuler</button>

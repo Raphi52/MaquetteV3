@@ -2502,10 +2502,6 @@ body {
   min-height: 0;
 }
 
-.rig-page {
-  padding: var(--rig-esp-4);
-}
-
 .rig-filet-marque {
   height: 4px;
   background: var(--rig-grad-marque);
@@ -2551,19 +2547,10 @@ body {
 /* ============================================================
    FILET DE STATUT : la signature de la charte
    ============================================================ */
-.rig-filet {
-  height: var(--rig-filet);
-  border-radius: calc(var(--rig-filet) / 2);
-  margin-bottom: var(--rig-esp-2);
-}
 
 /* La couleur VIVE est reservee a ce qui demande une action : seul le filet
    d'alerte reste colore. Action, attente et conforme passent en gris neutre,
    sinon toute la page crie et plus rien ne ressort. */
-.rig-filet--action  { background: var(--rig-bord); }
-.rig-filet--attente { background: var(--rig-bord); }
-.rig-filet--alerte  { background: var(--rig-grad-alerte); }
-.rig-filet--ok      { background: var(--rig-bord); }
 
 .rig-filet-v {
   /* 2026-09-17 : 4px au lieu de 3, et la barre prend TOUTE la hauteur de la
@@ -2637,36 +2624,6 @@ body {
 .rig-actualite__choix .rig-filet-v { height: 14px; }
 
 /* ============================================================
-   CHIFFRE CLE
-   ============================================================ */
-.rig-kpis {
-  display: flex;
-  gap: var(--rig-esp-4);
-  margin-bottom: var(--rig-esp-3);
-}
-
-.rig-kpi {
-  flex: 1;
-}
-
-.rig-kpi__valeur {
-  font-size: var(--rig-fs-kpi);
-  line-height: 1;
-  font-weight: 700;
-  color: var(--rig-texte);
-}
-
-.rig-kpi__valeur--alerte {
-  color: var(--rig-alerte);
-}
-
-.rig-kpi__libelle {
-  font-size: 11px;
-  color: var(--rig-texte-3);
-  margin-top: var(--rig-esp-1);
-}
-
-/* ============================================================
    RECHERCHE UNIVERSELLE
    ============================================================ */
 .rig-recherche {
@@ -2700,73 +2657,6 @@ body {
   border: 1px solid var(--rig-bord);
   border-radius: var(--rig-radius-sm);
   padding: 2px 6px;
-}
-
-/* ============================================================
-   LISTE DE DEMANDES
-   ============================================================ */
-.rig-colonnes {
-  display: flex;
-  gap: var(--rig-esp-5);
-  align-items: flex-start;
-}
-
-.rig-colonne--principale { flex: 1.4; }
-.rig-colonne--laterale   { flex: 1; }
-
-.rig-ligne {
-  display: flex;
-  align-items: center;
-  gap: var(--rig-esp-3);
-  padding: var(--rig-esp-2) 0;
-  border-bottom: 1px solid var(--rig-bord-faible);
-  font-size: var(--rig-fs-dense);
-  color: var(--rig-texte-2);
-}
-
-.rig-ligne:last-child {
-  border-bottom: 0;
-}
-
-.rig-ligne--verrouille {
-  opacity: .45;
-}
-
-.rig-ligne__id {
-  font-weight: 700;
-  color: var(--rig-texte);
-}
-
-.rig-ligne__objet {
-  color: var(--rig-texte-3);
-}
-
-.rig-ligne__droite {
-  margin-left: auto;
-  text-align: right;
-}
-
-.rig-ligne__delai--alerte {
-  color: var(--rig-alerte);
-  font-weight: 700;
-}
-
-/* ============================================================
-   BLOC "REPRENDRE"
-   ============================================================ */
-.rig-reprendre {
-  display: flex;
-  align-items: center;
-  gap: var(--rig-esp-3);
-  background: var(--rig-fond-2);
-  border-left: var(--rig-filet-fin) solid;
-  border-image: linear-gradient(180deg, #4F46E5, #22D3EE) 1;
-  padding: 9px var(--rig-esp-3);
-  margin-bottom: var(--rig-esp-3);
-}
-
-.rig-reprendre__corps {
-  flex: 1;
 }
 
 /* ============================================================
@@ -2810,39 +2700,16 @@ body {
   border-bottom: 2px solid var(--rig-focus);
 }
 
-.rig-champ--erreur {
-  border-bottom: 2px solid var(--rig-alerte);
-}
-
 .rig-champ:disabled {
   opacity: .5;
 }
 
 .rig-code {
-  font: 11px var(--rig-font-mono);
+  font: var(--rig-lettre-petite) var(--rig-font-mono);
   background: var(--rig-fond-2);
   border: 1px solid var(--rig-bord);
   border-radius: 4px;
   padding: 0 5px;
-}
-
-/* ============================================================
-   ETAT DES SERVICES
-   ============================================================ */
-.rig-service {
-  display: flex;
-  align-items: center;
-  gap: var(--rig-esp-2);
-  padding: 2px 0;
-  font-size: var(--rig-fs-dense);
-  color: var(--rig-texte-2);
-}
-
-.rig-service__jauge {
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
-  flex: 0 0 auto;
 }
 
 /* --- Commandes de fenetre (client lourd, barre de titre native supprimee) --- */
