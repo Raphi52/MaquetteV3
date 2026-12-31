@@ -13,7 +13,7 @@ internal static class ClientInjonctionDca
     internal static async Task<FacturationV2.ClientChoisi?> ProposerAsync(GesteEnCours geste, int idAffaire, int? idDemande, CancellationToken ct)
     {
         if (idAffaire <= 0 || (await geste.ColonnesAsync("v2.VENTILATION", ct)).Count == 0) return null;
-        const string pasEnAttente = "v.VENTI_ID_CLIEN > 0 AND NOT EXISTS (SELECT 1 FROM rec.Client AS a WHERE a.Id = v.VENTI_ID_CLIEN AND a.NumeroCompte = '99999999')";
+        const string pasEnAttente = "v.VENTI_ID_CLIEN > 0 AND NOT EXISTS (SELECT 1 FROM fac.Client AS a WHERE a.Id = v.VENTI_ID_CLIEN AND a.NumeroCompte = '99999999')";
         foreach (var sql in new[]
         {
             $"""

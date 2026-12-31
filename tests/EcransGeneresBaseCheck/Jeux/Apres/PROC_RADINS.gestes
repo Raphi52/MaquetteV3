@@ -82,4 +82,4 @@ contient: Infogreffe visait l'inscription 2022C910099
 controle: SELECT CONCAT(d.Etat, '|', d.IdSurete, '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.Id = 1102621 => V|1102021|RAD26FC21 - Radiation de l'inscription 2022C910021 prise à l'encontre de DEBITEUR 21
 controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', a.IdPieceDemat, '|', f.Nature), ' / ') FROM rcs.ActeSurete AS a LEFT JOIN rcs.FormaliteSurete AS f ON f.Id = a.IdFormalite WHERE a.IdSurete = 1102021 => BR|20251215|1102931|Radiation
 controle: SELECT CONCAT(r.DMTRSM_ARCHIVAGE_ETAT, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE)) FROM v2.DEMAT_RSM AS r JOIN v2.DEMAT_MAJFO AS m ON m.MAJFO_ID_DMTRSM = r.DMTRSM_ID_DMTRSM WHERE r.DMTRSM_ID_DMTRSM = 1102921 => 1|IFG_RSM_FIN|1
-controle: SELECT c.Abrege FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUM_DEMANDE = '26911020621' => L3CPT
+controle: SELECT c.Abrege FROM v2.FACTURE AS f JOIN fac.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUM_DEMANDE = '26911020621' => L3CPT

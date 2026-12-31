@@ -70,7 +70,7 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
     private static async Task<string?> ClientNonActifAsync(GesteEnCours geste, int? idClient, CancellationToken ct)
     {
         if (idClient is not { } id) return "Client introuvable";
-        await using var r = await geste.LireAsync("SELECT Statut FROM rec.Client WHERE Id = @id", ct, new Microsoft.Data.SqlClient.SqlParameter("@id", id));
+        await using var r = await geste.LireAsync("SELECT Statut FROM fac.Client WHERE Id = @id", ct, new Microsoft.Data.SqlClient.SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return "Client introuvable";
         return FormeLigne.Texte(r, "Statut").ToUpperInvariant() switch
         {

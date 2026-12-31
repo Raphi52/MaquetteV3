@@ -84,9 +84,10 @@ internal static class BancDeNuit
         {
             var carte = ModeleNeuf.DeV2(tableV2)!;
             var presentes = (await LireSur(rig, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t)", ("@t", "dbo." + tableV2))).Select(l => (string)l[0]!).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            // La valeur que l'import range (un oui/non absent devient « non »), pas la valeur brute : la colonne neuve peut refuser NULL.
-            string Valeur(string v2) => (carte.Jointure is null ? carte.Conversions.GetValueOrDefault(v2)?.Sql($"[{v2}]") : null) ?? $"[{v2}]";
-            return await Copier($"{carte.Schema}.{carte.V3}", $"SELECT {string.Join(", ", carte.Colonnes.Where(c => presentes.Contains(c.V2)).Select(c => $"{Valeur(c.V2)} AS [{c.V3}]"))} FROM dbo.{tableV2} WHERE {filtre}");
+            // Les valeurs que l'import range (un oui/non absent devient « non », l'usage d'une banque), pas les valeurs brutes : la colonne neuve peut refuser NULL.
+            var valeurs = carte.Colonnes.Where(c => presentes.Contains(c.V2)).Select(c => $"{carte.Conversions.GetValueOrDefault(c.V2)?.Sql(c.V2) ?? c.V2} AS [{c.V3}]")
+                .Concat(carte.Complements.Select(c => $"{c.Conversion!.Sql(c.V2)} AS [{c.V3}]"));
+            return await Copier($"{carte.Schema}.{carte.V3}", $"SELECT {string.Join(", ", valeurs)} FROM dbo.{tableV2} {carte.Jointure} WHERE {filtre}");
         }
 
         /// <summary>GREFFE_PARAMETRE de RIG v2 dans soc.ParametreGreffe, une colonne par ligne.</summary>
