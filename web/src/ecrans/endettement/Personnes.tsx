@@ -5,9 +5,10 @@ import { DELAI_RECHERCHE, champLu, type FicheVue, type VueLignesEcran } from '..
 import { Cellule, ecrireLignes, lireLignes, type LigneEditable } from '../formes/ListeEditable'
 import { type Identite, chercher, decouperAdresse, lireFiche, sansEspace, villePropre } from './inscription'
 
-type LigneTrouvee = VueLignesEcran['lignes'][number]
+/** Une ligne trouvee, et l'ecran qui l'a rendue (sa fiche s'y relit). */
+type LigneTrouvee = VueLignesEcran['lignes'][number] & { de?: string }
 
-/** Une recherche dans la base du greffe : l'agent tape, choisit, et l'ecran remplit. Entree prend le premier resultat. */
+/** Une recherche dans la base du greffe, sur un ecran ou plusieurs (« A B ») : l'agent tape, choisit, et l'ecran remplit. Entree prend le premier resultat. */
 export function Recherche({ libelle, invite, procedure, criteres, retenir, choisir, rien, refuse }: {
   libelle: string; invite: string; procedure: string; criteres: Readonly<Record<string, string>>; retenir?: (l: LigneTrouvee) => boolean
   choisir: (l: LigneTrouvee, fiche: FicheVue | null) => void; rien: string
@@ -26,8 +27,9 @@ export function Recherche({ libelle, invite, procedure, criteres, retenir, chois
     if (cherche.length < 2) { poserTrouvees(null); return }
     let actuel = true
     const minuteur = setTimeout(() => {
-      chercher(procedure, cherche, JSON.parse(filtre) as Record<string, string>).then(
-        (v) => { if (actuel) poserTrouvees({ texte: cherche, lignes: v.mode === 'exemple' ? [] : v.lignes.filter((l) => !!l.id && (garder.current?.(l) ?? true)), message: v.message }) },
+      Promise.all(procedure.split(' ').map(async (de) => ({ de, ...await chercher(de, cherche, JSON.parse(filtre) as Record<string, string>) }))).then(
+        (vues) => { if (actuel) poserTrouvees({ texte: cherche, message: vues.find((v) => v.message)?.message ?? null,
+          lignes: vues.flatMap((v) => (v.mode === 'exemple' ? [] : v.lignes.map((l): LigneTrouvee => ({ ...l, de: v.de })).filter((l) => !!l.id && (garder.current?.(l) ?? true)))) }) },
         () => { if (actuel) poserTrouvees({ texte: cherche, lignes: [], message: 'La recherche n’a pas abouti : réessayez.' }) })
     }, DELAI_RECHERCHE)
     return () => { actuel = false; clearTimeout(minuteur) }
@@ -36,7 +38,7 @@ export function Recherche({ libelle, invite, procedure, criteres, retenir, chois
     if (occupe) return
     poserOccupe(true)
     try {
-      const fiche = await lireFiche(procedure, l.groupe, l.id!).catch(() => null)
+      const fiche = await lireFiche(l.de ?? procedure, l.groupe, l.id!).catch(() => null)
       poserTexte(''); poserTrouvees(null)
       choisir(l, fiche)
     } finally { poserOccupe(false) }
@@ -55,7 +57,7 @@ export function Recherche({ libelle, invite, procedure, criteres, retenir, chois
       {lignes.length > 0 && (
         <ul aria-label={`Résultats : ${libelle.toLowerCase()}`}>
           {lignes.slice(0, 30).map((l) => (
-            <li key={`${l.groupe} ${l.id}`}><button type="button" disabled={occupe} onClick={() => void prendre(l)}><b>{l.nom}</b><span>{l.precisions}</span></button></li>
+            <li key={`${l.de} ${l.groupe} ${l.id}`}><button type="button" disabled={occupe} onClick={() => void prendre(l)}><b>{l.nom}</b><span>{l.precisions}</span></button></li>
           ))}
         </ul>
       )}
@@ -90,7 +92,9 @@ export function creancierDe(fiche: FicheVue | null, l: LigneTrouvee, choix: Choi
   }
 }
 
-/** Un client en compte du greffe, cherche par son nom, dont la saisie garde l'abrege : personne ne le tape. */
+/** Un client du greffe, en compte ou divers, cherche par son nom, dont la saisie garde l'abrege : personne ne le tape.
+    fix-ok: cause mesuree (demonstration rejouee le 31/12/2026, etape 5) : le nom ne se lisait que chez les clients en compte, or le creancier
+    propose par « Vérifier » est un client divers (rec.Client, Type D) : son abrege DI… restait a l'ecran. */
 export function ChoixClient({ libelle, abrege, erreur, changer, lecture = false }: { libelle: string; abrege: string; erreur?: ReactNode; changer: (abrege: string) => void; lecture?: boolean }) {
   const [lu, poserLu] = useState({ abrege: '', nom: '' })
   const idErreur = useId()
@@ -98,7 +102,9 @@ export function ChoixClient({ libelle, abrege, erreur, changer, lecture = false 
   useEffect(() => {
     if (abrege === '' || lu.abrege === abrege) return
     let vivant = true
-    chercher(CLIENTS, '', { Abrégé: abrege }).then((v) => { const l = v.lignes.find((x) => x.valeurs?.[0] === abrege); if (vivant) poserLu({ abrege, nom: l?.nom ?? '' }) }, () => {})
+    const nomDe = (v: VueLignesEcran) => v.lignes.find((l) => abregeDe(l) === abrege)?.nom
+    chercher(CLIENTS, '', { Abrégé: abrege }).then(async (v) => nomDe(v) ?? nomDe(await chercher(CLIENTS_DIVERS, abrege, SANS_CRITERE)) ?? '')
+      .then((nom) => { if (vivant) poserLu({ abrege, nom }) }, () => {})
     return () => { vivant = false }
   }, [abrege, lu.abrege])
   return (
@@ -106,8 +112,8 @@ export function ChoixClient({ libelle, abrege, erreur, changer, lecture = false 
       <span className="rig-saisie-champ__libelle">{libelle}</span>
       {abrege !== '' || lecture
         ? <div className="rig-insc__choisi rig-insc__tete"><b>{(lu.abrege === abrege && lu.nom) || abrege || '—'}</b>{!lecture && <button type="button" className="rig-lm-outil" aria-label={`Retirer : ${libelle}`} {...refuse} onClick={() => changer('')}>Retirer</button>}</div>
-        : <Recherche libelle={`Chercher : ${libelle}`} invite="Nom ou abrégé d’un client en compte" procedure={CLIENTS} criteres={SANS_CRITERE} retenir={estActif} rien="Aucun client en compte ne répond."
-                     refuse={refuse} choisir={(l) => { const code = l.valeurs?.[0] ?? ''; poserLu({ abrege: code, nom: l.nom }); changer(code) }} />}
+        : <Recherche libelle={`Chercher : ${libelle}`} invite="Nom ou abrégé d’un client" procedure={`${CLIENTS} ${CLIENTS_DIVERS}`} criteres={SANS_CRITERE} retenir={estActif} rien="Aucun client ne répond."
+                     refuse={refuse} choisir={(l) => { const code = abregeDe(l); poserLu({ abrege: code, nom: l.nom }); changer(code) }} />}
       {erreur && <span className="rig-saisie-champ__erreur" id={idErreur}>{erreur}</span>}
     </div>
   )
@@ -140,8 +146,10 @@ export function ChoixArticles({ texte, erreur, changer }: { texte: string; erreu
   )
 }
 const enVigueur = (l: LigneTrouvee) => l.etat === 'Validee' && !!l.valeurs?.[1]
-const CLIENTS = 'PROC_GCLIENT', SANS_CRITERE = {}
-const estActif = (l: LigneTrouvee) => l.etat === 'Validee' && !!l.valeurs?.[0]
+const CLIENTS = 'PROC_GCLIENT', CLIENTS_DIVERS = 'PROC_CLIDIVERS', SANS_CRITERE = {}
+/** L'abrege d'un client : la premiere colonne des clients en compte ; en tete des precisions d'un client divers, dont la liste n'a pas cette colonne. */
+const abregeDe = (l: LigneTrouvee) => (l.groupe === 'Clients divers' ? /^abrégé (\S+)/.exec(l.precisions)?.[1] : l.valeurs?.[0]) ?? ''
+const estActif = (l: LigneTrouvee) => l.etat === 'Validee' && abregeDe(l) !== ''
 
 const PHYSIQUES = new Set(['MR', 'MME', 'MLLE', 'ME'])
 export const estPhysique = (civilite: string | undefined) => PHYSIQUES.has((civilite ?? '').split(' · ')[0]!.trim().toUpperCase())

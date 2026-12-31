@@ -43,8 +43,10 @@ function monter(descripteur = mma) {
   let appel = 0
   const pont = installerFauxPont({
     'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [ligne], exemples: [] }),
-    'EcranGenere.Chercher': () => ({ mode: 'base', message: null, greffe: '3801', exemples: [],
-      lignes: [{ nom: 'SOGELEASE FRANCE', precisions: '', groupe: 'Divers', etat: 'Validee', faites: [], id: '9', valeurs: ['DIVBANC'] }] }),
+    // Le creancier est un client divers : les clients en compte ne le connaissent pas, et sa liste n'a pas de colonne d'abrege.
+    'EcranGenere.Chercher': (procedure: unknown) => ({ mode: 'base', message: null, greffe: '3801', exemples: [],
+      lignes: procedure !== 'PROC_CLIDIVERS' ? [] : [{ nom: 'SOGELEASE FRANCE', precisions: 'abrégé DIVBANC · 59 AVENUE DE CHATOU', groupe: 'Clients divers',
+        etat: 'Validee', faites: [], id: '9', valeurs: ['', 'SOGELEASE FRANCE', '', 'A'] }] }),
     'EcranGenere.Fiche': () => ({
       mode: 'base', message: null,
       fiche: { procedure: 'PROC_MMA', id: '1317103', nom: ligne.nom, lectureSeule: false, motif: null,
@@ -105,5 +107,14 @@ describe('Fiche : ce que l’écrivain propose se pose dans les champs vides', (
     fireEvent.click(bouton(container, 'Enregistrer'))
     await waitFor(() => expect(container.textContent).toContain('facture 26-000001'))
     expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')[1]![6]).toMatchObject({ 'Facturation › Client à facturer': 'DIVBANC' })
+  })
+
+  it('un client divers se cherche aussi par son nom', async () => {
+    const { container } = monter({ ...mma, sections: mma.sections.map((s) => ({ ...s, champs: s.champs.map((c) => (c.libelle === 'Client à facturer' ? { ...c, type: 'Client' as const } : c)) })) })
+    await ouvrir(container)
+    fireEvent.change(saisieDe(container, 'Chercher : Client à facturer')!, { target: { value: 'SOGELEASE' } })
+    await waitFor(() => expect(container.querySelector('ul[aria-label^="Résultats"] button')?.textContent).toContain('SOGELEASE FRANCE'))
+    fireEvent.click(container.querySelector('ul[aria-label^="Résultats"] button')!)
+    await waitFor(() => expect(container.querySelector('.rig-insc__choisi b')?.textContent).toBe('SOGELEASE FRANCE'))
   })
 })
