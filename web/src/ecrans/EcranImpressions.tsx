@@ -21,6 +21,7 @@ import { avecChamp } from './guichet/saisie'
 import {
   CelluleCase, CelluleIdentite, EnteteCase, EnteteListe, ListeModerne, PiedListe, PointEtat, normaliser, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { Intitule } from '../composants/Vignette'
@@ -234,9 +235,11 @@ export function EcranImpressions() {
           ))}
         </div>
 
+        <div className="rig-cadre-blocs"><Mosaique>
         {partie === 'files' && vue?.files.valeur && (
-          <div className="rig-panneau" style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap', alignItems: 'end', marginBottom: 'var(--rig-esp-2)' }} role="group" aria-label="Mettre en file">
-            <Intitule className="rig-kicker">Accumuler dans une file</Intitule>
+          <div role="group" aria-label="Mettre en file">
+            <Bloc titre="Accumuler dans une file" teinte="orange">
+            <div className="rig-bloc__champs">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">File</span>
               <select className="rig-saisie-champ__saisie" aria-label="File" value={lotChoisi} onChange={(e) => setEnFile((s) => avecChamp(s, 'lot', e.target.value, ''))}>
@@ -249,12 +252,15 @@ export function EcranImpressions() {
                     onClick={() => void mettreEnFile()}>
               Mettre en file
             </button>
+            </div>
+            </Bloc>
           </div>
         )}
 
         {partie === 'imprimantes' && vue?.imprimantes.valeur && (
-          <div className="rig-panneau" style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap', alignItems: 'end', marginBottom: 'var(--rig-esp-2)' }} role="group" aria-label="Déclarer une imprimante">
-            <Intitule className="rig-kicker">Déclarer ou rediriger</Intitule>
+          <div role="group" aria-label="Déclarer une imprimante">
+            <Bloc titre="Déclarer ou rediriger" teinte="bleu">
+            <div className="rig-bloc__champs">
             <datalist id="rig-imp-noms">{aDeclarer.map((n) => <option key={n.nom} value={n.nom} />)}</datalist>
             {champ('Nom utilisé par les documents', saisie.nom, (v) => declarer('nom', v), 'rig-imp-noms')}
             {champ('Imprimante physique', saisie.physique, (v) => declarer('physique', v))}
@@ -263,22 +269,28 @@ export function EcranImpressions() {
                     onClick={() => void enregistrer()}>
               Enregistrer
             </button>
+            </div>
+            </Bloc>
           </div>
         )}
 
         {partie === 'attente' && attente?.actif && (
-          <div className="rig-panneau" style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-2)', flexWrap: 'wrap', alignItems: 'end', marginBottom: 'var(--rig-esp-2)' }} role="group" aria-label="Imprimantes partagées">
-            <Intitule className="rig-kicker">Retenir mes impressions</Intitule>
+          <div role="group" aria-label="Imprimantes partagées">
+            <Bloc titre="Retenir mes impressions" teinte="violet">
+            <div className="rig-bloc__champs">
             {attente.imprimantes.map((i) => (
               <button key={i.physique} type="button" className={`rig-bascule${i.retenir ? ' rig-bascule--actif' : ''}`} aria-pressed={i.retenir} disabled={envoi}
                       onClick={() => void jouer({ action: 'retenir', imprimante: i.physique, retenir: !i.retenir })}>
                 <span className="rig-bascule__temoin"></span><span>{i.physique}</span>{i.enAttente > 0 && <span className="rig-eg-note">{i.enAttente} en attente</span>}
               </button>
             ))}
+            </div>
+            </Bloc>
           </div>
         )}
 
-        <section className="rig-panneau" aria-label="Ligne choisie" style={{ padding: 'var(--rig-esp-3)', display: 'grid', gap: 'var(--rig-esp-2)' }}>
+        <Bloc titre="Ligne choisie" teinte="cyan">
+          <div className="rig-cadre-suite">
           {partie === 'files' && file && (
             <>
               <div><b>{`File ${file.lot}`}</b>{` — ${file.documents} document(s), ouverte le ${dateHeure(file.ouverte)}`}</div>
@@ -330,10 +342,12 @@ export function EcranImpressions() {
             </div>
           )}
           {!choisi && <span className="rig-eg-note">Choisissez une ligne dans la liste.</span>}
-        </section>
+          </div>
+        </Bloc>
 
         {cochees.length > 0 && (
-          <section className="rig-panneau" aria-label="Lignes cochées" style={{ padding: 'var(--rig-esp-3)', display: 'flex', gap: 'var(--rig-esp-2)', alignItems: 'center', flexWrap: 'wrap' }}>
+          <Bloc titre="Lignes cochées" teinte="vert" large>
+            <div className="rig-cadre-gestes">
             <b>{cochees.length}{' ligne(s) cochée(s)'}</b>
             {partie === 'files' && (
               <button type="button" className="rig-bouton" disabled={envoi}
@@ -357,8 +371,10 @@ export function EcranImpressions() {
                 <button type="button" className="rig-bouton" onClick={() => setConfirmer(null)}>Non</button>
               </span>
             )}
-          </section>
+            </div>
+          </Bloc>
         )}
+        </Mosaique></div>
 
         {parties && (
           <p className="rig-eg-note" role="status">Une file pour laquelle vous aviez choisi une imprimante n’est plus en attente : ce choix est oublié.</p>

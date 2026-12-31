@@ -4,7 +4,7 @@
   flex-direction: column;
   background: var(--rig-fond);
   color: var(--rig-texte);
-  font: 14px/1.45 var(--rig-font);
+  font: var(--rig-lettre)/1.45 var(--rig-font);
   overflow-wrap: anywhere;
 }
 .jv * { box-sizing: border-box }
@@ -16,9 +16,9 @@
 .jv button:disabled { cursor: default }
 .jv .jv-titre, .jv-ligne, .jv nav { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px }
 .jv .jv-titre { flex: 1; padding-left: 16px; user-select: none }
-.jv h1 { font-size: 16px; color: var(--rig-accent) }
+.jv h1 { font-size: calc(var(--rig-lettre) * 1.12); color: var(--rig-accent) }
 .jv h2 { font: bold 18px var(--rig-font-mono) }
-.jv h3, .jv legend { font-weight: 650; font-size: 14px; padding: 0; margin-bottom: 5px }
+.jv h3, .jv legend { font-weight: 650; font-size: var(--rig-lettre); padding: 0; margin-bottom: 5px }
 .jv h3, .jv legend, .jv dt { color: var(--rig-accent) }
 .jv :is(time, kbd, small), .jv-titre span, .jv-ligne > span:not(.rig-etat) {
   color: var(--rig-texte-2); font: var(--rig-fs-dense)/1.45 var(--rig-font);
@@ -56,9 +56,10 @@
 .jv-resume { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 5px 0 }
 .jv-espace :is(article, .jv-vide) { padding: 16px clamp(14px, 2vw, 32px) }
 .jv p, .jv-propositions { white-space: pre-wrap; user-select: text }
-.jv .jv-objet { font-size: 16px; margin: 8px 0; font-weight: 600 }
-.jv-espace article > :is(section, form, details) { border-top: 1px solid var(--rig-bord); margin-top: 12px; padding-top: 10px }
-.jv section > p + p { margin-top: 5px }
+.jv .jv-objet { font-size: calc(var(--rig-lettre) * 1.12); margin: 8px 0; font-weight: 600 }
+.jv-espace article > .rig-bloc { margin-top: 14px }
+.jv-espace article > details { border-top: 1px solid var(--rig-bord); margin-top: 12px; padding-top: 10px }
+.jv .rig-bloc__corps > p + p { margin-top: 5px }
 .jv-historique li { border-left: 2px solid var(--rig-bord); padding: 4px 12px 10px; position: relative }
 .jv-historique li::before {
   content: ''; position: absolute; top: 11px; left: -4px; width: 6px; height: 6px;
@@ -75,7 +76,7 @@
 .jv-propositions div, .jv-controles dl { display: grid; grid-template-columns: minmax(112px, 30%) 1fr; gap: 5px 12px }
 .jv-propositions div { border-top: 1px solid var(--rig-bord-faible); padding: 6px 0 }
 .jv-controles { margin-top: 6px; user-select: text }
-.jv-controles dd, .jv-mesure small { font: 12px/1.45 var(--rig-font-mono); display: block }
+.jv-controles dd, .jv-mesure small { font: var(--rig-lettre-libelle)/1.45 var(--rig-font-mono); display: block }
 .jv-mesure { padding-block: 4px; border-top: 1px solid var(--rig-bord) }
 .jv summary { font-weight: 600; padding-block: 6px; color: var(--rig-accent) }
 .jv fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
@@ -84,7 +85,7 @@
 .jv fieldset p { margin: 5px 0 12px; color: var(--rig-texte-2) }
 .jv textarea { margin-block: 5px; resize: vertical; min-height: 60px }
 .jv:not(.jv-carnet) fieldset button { margin-left: auto }
-.jv code { font: 12px/1.45 var(--rig-font-mono); user-select: text }
+.jv code { font: var(--rig-lettre-libelle)/1.45 var(--rig-font-mono); user-select: text }
 @media (max-width: 860px) {
   .jv kbd { display: none }
   .jv nav { gap: 4px; padding: 4px }
@@ -131,13 +132,13 @@
 .jv-carnet .rig-barre { z-index: 3; height: 46px; margin: 4px 10px 0; padding: 0 }
 .jv-carnet .jv-titre { padding-left: 24px; gap: 0 12px; align-self: stretch; flex-wrap: nowrap; white-space: nowrap; min-width: 0; overflow: hidden }
 .jv-carnet h1 { color: var(--rig-texte); font-size: 1.4em; font-weight: 700; letter-spacing: -.03em }
-.jv-carnet .jv-titre span { font-size: .93em; color: var(--jv-doux); overflow: hidden; text-overflow: ellipsis }
+.jv-carnet .jv-titre span { font-size: max(13px, .93em); color: var(--jv-doux); overflow: hidden; text-overflow: ellipsis }
 .jv-recherche {
   flex: 0 1 17.5em; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 17px;
   background: var(--rig-champ); box-shadow: inset 0 0 0 1px var(--rig-bord); color: var(--jv-doux);
 }
 .jv-recherche:focus-within { box-shadow: inset 0 0 0 2px var(--rig-accent) }
-.jv .jv-recherche input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--rig-texte); font-size: .93em }
+.jv .jv-recherche input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--rig-texte); font-size: max(13px, .93em) }
 .jv-recherche input::placeholder { color: var(--jv-doux); opacity: 1 }
 .jv-recherche input::-webkit-search-cancel-button { display: none }
 .jv-relire { width: 38px; height: 34px; margin: 0 4px 0 8px; display: grid; place-items: center; border-radius: 17px; cursor: pointer }
@@ -148,7 +149,7 @@
 .jv-carnet .rig-fenetre__bouton { color: var(--jv-doux) }
 .jv-carnet .rig-fenetre__bouton:not(.rig-fenetre__bouton--fermer):hover { background: var(--rig-survol-ligne); color: var(--rig-texte) }
 .jv-carnet nav { position: relative; z-index: 3; height: 38px; margin: 4px 10px 0; border: 0; padding: 0 16px }
-.jv-carnet nav button { padding: 6px 12px; border-radius: 17px; font-weight: 600; font-size: .93em; color: var(--jv-doux) }
+.jv-carnet nav button { padding: 6px 12px; border-radius: 17px; font-weight: 600; font-size: max(13px, .93em); color: var(--jv-doux) }
 .jv-carnet nav button:hover { color: var(--rig-texte); background: var(--rig-survol-ligne) }
 .jv-carnet nav button[aria-pressed=true] { background: var(--rig-fond-2); color: var(--rig-accent) }
 .jv-carnet nav kbd { color: inherit; opacity: .75 }
@@ -178,7 +179,7 @@
   font-weight: 600; line-height: 1.1; text-shadow: 0 0 10px #0a0806, 0 0 3px #0a0806;
 }
 .jv-soleil b { font-size: max(2.6em, calc(var(--u, 12px)*4.3)); line-height: .92; font-weight: 700; letter-spacing: -.05em }
-.jv-anneau { color: var(--c); font-weight: 650; font-size: .95em; white-space: nowrap; translate: -50% -50%; text-shadow: 0 0 5px #0a0806, 0 0 10px #0a0806 }
+.jv-anneau { color: var(--c); font-weight: 650; font-size: max(13px, .95em); white-space: nowrap; translate: -50% -50%; text-shadow: 0 0 5px #0a0806, 0 0 10px #0a0806 }
 .jv-ciel :is(.jv-planete, .jv-lune) { pointer-events: auto; cursor: pointer; outline: 0 }
 .jv-ciel :is(.jv-planete, .jv-lune) { transition: box-shadow .2s }
 /* Une lune de 10 px se vise mal : sa zone de clic en fait au moins 28. */
@@ -198,11 +199,11 @@
 .jv-planete[aria-pressed=true] b { font-size: 1.22em }
 .jv-planete span { display: flex; justify-content: center; gap: .8em }
 .jv-planete[data-cote=droite] span { justify-content: flex-start }
-.jv-planete i { font-style: normal; font-size: .92em; font-weight: 600; color: var(--c) }
+.jv-planete i { font-style: normal; font-size: max(13px, .92em); font-weight: 600; color: var(--c) }
 .jv-ciel[data-dense]:not([data-plat]) .jv-planete:not([aria-pressed=true], :hover, :focus-visible) span { display: none }
 .jv-lune em {
   position: absolute; left: 50%; bottom: calc(100% + .8em); translate: -50% 0; padding: .3em .9em; border-radius: 2em;
-  background: #13131a; box-shadow: inset 0 0 0 1px var(--c); font-size: .95em; opacity: 0; visibility: hidden; transition: opacity .15s;
+  background: #13131a; box-shadow: inset 0 0 0 1px var(--c); font-size: max(13px, .95em); opacity: 0; visibility: hidden; transition: opacity .15s;
 }
 .jv-lune:is(:hover, :focus-visible) em { opacity: 1; visibility: visible }
 
@@ -238,7 +239,7 @@
 .jv-pastilles i { display: block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #fff -20%, var(--c) 55%); transition: transform .15s }
 .jv-pastilles > button:hover i { transform: scale(1.2) }
 .jv-pastilles > button[aria-pressed=true] i { box-shadow: 0 0 0 2px var(--rig-surface), 0 0 0 4px var(--rig-texte) }
-.jv-pastilles summary { padding: 4px 8px; font-weight: 600; font-size: .93em; list-style: none; border-radius: 14px }
+.jv-pastilles summary { padding: 4px 8px; font-weight: 600; font-size: max(13px, .93em); list-style: none; border-radius: 14px }
 .jv-pastilles summary:hover, .jv-pastilles li button:hover { background: var(--rig-survol-ligne) }
 .jv-pastilles ul { position: absolute; z-index: 5; left: 14px; right: 14px; max-height: min(42vh, 60%); overflow: auto; padding: 6px; border-radius: 12px; background: var(--rig-surface); box-shadow: var(--rig-panneau-ombre) }
 .jv-pastilles li button { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left }
@@ -247,22 +248,24 @@
 .jv-pastilles li i { width: 10px; height: 10px }
 .jv-carnet :is(time, small, code) { font: inherit; color: inherit }
 .jv-carnet time { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums }
-.jv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: .95em; color: var(--jv-doux) }
+.jv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: max(13px, .95em); color: var(--jv-doux) }
 .jv-nature { padding: 1px 12px; border-radius: 20px; background: var(--c); color: #1c1003; font-weight: 700 }
 .jv-carnet h2 {
   margin: 13px 0 9px; font-size: 1.72em; font-weight: 650; line-height: 1.2; letter-spacing: -.018em;
   text-wrap: pretty; white-space: pre-wrap; user-select: text;
 }
 .jv-carnet h2.jv-long { font-size: 1.32em; line-height: 1.26 }
-.jv-source { display: flex; align-items: center; gap: 6px; font-size: .93em; color: var(--jv-pale) }
-.jv-panneau section { margin-top: 15px }
-.jv-panneau section + section { margin-top: 12px }
-.jv-carnet h3 { margin: 0 0 2px; font-size: 1em; font-weight: 650; color: var(--rig-texte) }
-.jv-panneau section p { color: var(--jv-doux) }
+.jv-source { display: flex; align-items: center; gap: 6px; font-size: max(13px, .93em); color: var(--jv-pale) }
+/* Le panneau est etroit : ses blocs (rig-blocs.css) s'empilent, plus serres. */
+.jv-panneau .rig-bloc { margin-top: 12px }
+.jv-panneau .rig-bloc__tete { min-height: 40px; padding: 4px 12px; gap: 9px }
+.jv-panneau .rig-bloc__tete > .rig-vignette { width: 30px; height: 30px }
+.jv-panneau .rig-bloc__corps { padding: 10px 14px 12px }
+.jv-panneau .rig-bloc p { color: var(--jv-doux) }
 .jv-commits p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .jv-commits > li { padding: 2px 0 4px }
 .jv-carnet code { font-family: var(--rig-font-mono); color: var(--rig-accent) }
-.jv-panneau small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88em; color: var(--jv-pale) }
+.jv-panneau small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(13px, .88em); color: var(--jv-pale) }
 .jv-decisions li + li { margin-top: 6px }
 .jv-panneau > :is(form, .jv-etat) { padding: 12px 22px 20px; box-shadow: 0 -1px var(--rig-bord) }
 .jv-panneau textarea {

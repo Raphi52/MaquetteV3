@@ -1,0 +1,50 @@
+/* ============================================================
+   LES ECRANS FAITS MAIN DU REGISTRE ET DU GUICHET, dans l'allure « La coulée nette » (plan-3f307c79, lot 5, 30/12/2026) : ce qui n'est qu'a
+   eux. Les blocs, leurs champs et leurs boutons sont ceux de rig-blocs.css ; leur suite de blocs : web/src/ecrans/guichet/MosaiqueDe.tsx.
+   Textes : les jetons --rig-lettre*, jamais moins de 13 px (web/src/ecrans/guichet/MosaiqueDe.test.tsx).
+   ============================================================ */
+
+/* --- UNE FICHE ET SA LISTE cote a cote (ouverture de dossier, fiche client) : la fiche a plus de place, sa mosaïque tient sur deux colonnes. --- */
+.rig-proc__corps.rig-fiche-et-liste { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+.rig-fiche-et-liste__fiche {
+  display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; overflow-y: auto;
+  margin: var(--rig-esp-3) 0 var(--rig-esp-3) var(--rig-esp-3); padding: 2px 16px 16px;
+}
+.rig-fiche-et-liste__gestes, .rig-registre-gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rig-fiche-et-liste__gestes { flex: none; }
+@media (max-width: 1300px) {
+  /* Plus de quoi tenir deux colonnes lisibles : la fiche passe au-dessus, l'ecran defile. */
+  .rig-proc__corps.rig-fiche-et-liste { display: flex; flex-direction: column; overflow-y: auto; }
+  .rig-proc__corps.rig-fiche-et-liste > * { flex: none; }
+  .rig-proc__corps.rig-fiche-et-liste > .rig-resultats-proc { flex: 1 0 auto; }
+  .rig-fiche-et-liste__fiche { overflow: visible; margin-right: var(--rig-esp-3); }
+}
+
+/* --- LES BLOCS POSES DANS LE PANNEAU D'UNE LISTE, au-dessus ou au-dessous d'elle : ils defilent s'ils sont longs, la liste garde sa place. --- */
+.rig-registre-fiche { flex: none; max-height: 65%; overflow-y: auto; padding: 0 16px 16px; }
+.rig-registre-fiche > .rig-registre-gestes, .rig-registre-fiche > .rig-etat { margin-top: 14px; }
+.rig-registre-pile { display: grid; align-content: start; gap: 14px; min-width: 0; }
+.rig-registre-gestes--question { padding: 10px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px var(--rig-erreur); }
+.rig-bloc__corps > * + .rig-registre-gestes, .rig-bloc__corps > * + .rig-registre-pile { margin-top: 14px; }
+.rig-registre-pleine { grid-column: 1 / -1; }
+@media (max-width: 1100px) { .rig-registre-fiche { max-height: none; overflow: visible; } }
+
+/* --- LES TEXTES --- */
+.rig-registre-dit { margin: 0; font-size: var(--rig-lettre); line-height: 1.5; color: var(--rig-texte); overflow-wrap: anywhere; }
+/* Une phrase entiere, pas une pastille. */
+.rig-etat.rig-etat--phrase { display: block; margin-bottom: 0; padding: 10px 14px; border-radius: 12px; white-space: normal; font: 500 var(--rig-lettre)/1.5 var(--rig-font); letter-spacing: 0; text-transform: none; color: var(--rig-texte); }
+.rig-registre-roles { display: flex; flex-wrap: wrap; gap: 8px; }
+.rig-registre-roles > .rig-chip { font-size: var(--rig-lettre-petite); }
+.rig-registre-sessions { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--rig-lettre); line-height: 1.45; color: var(--rig-texte); }
+
+/* La visionneuse sous les documents produits : une page se lit sans loupe. */
+.rig-registre-visionneuse { flex: none; height: min(70vh, 640px); min-height: 320px; margin-top: 14px; }
+
+/* La consigne d'une fiche, au bord des champs et a leur echelle. */
+.rig-registre-fiche .rig-eg-note, .rig-insm .rig-eg-note, .rig-crep .rig-eg-note { margin: 10px 0; font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); }
+/* « Rattacher à une affaire » vit dans une fenetre au-dessus de la liste, dont les libelles sont plus petits (.rig-impression) : ici, ceux des formulaires. */
+.rig-recherche-affaire { display: grid; align-content: start; gap: 14px; }
+.rig-impression.rig-panneau .rig-recherche-affaire .rig-saisie-champ__libelle { padding-left: 0; font-size: var(--rig-lettre); }
+.rig-recherche-affaire .rig-registre-gestes { align-items: end; }
+.rig-recherche-affaire .rig-registre-gestes .rig-saisie-champ__saisie { min-height: 40px; font-size: var(--rig-lettre); }
+.rig-recherche-affaire .rig-eg-annonce { margin: 0; font-size: var(--rig-lettre-petite); }

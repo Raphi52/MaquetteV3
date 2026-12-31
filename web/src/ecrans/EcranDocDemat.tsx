@@ -27,6 +27,7 @@ import { appeler } from '../pont'
 import { contientSansCasse, dateCourte, estBlanc } from '../criteres'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { TuileLue, ZoneLire, refus, type ResultatGesteVue } from './formes/commun'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 interface Piece {
@@ -202,7 +203,8 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
         </div>
 
         {s ? (
-          <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
+          <div className="rig-cadre-blocs"><Mosaique>
+            <Bloc titre={s.libelle} sujet="Piece dematerialisee" teinte="orange" compte={s.etat} large>
             <ZoneLire titre="Piece dematerialisee">
               <TuileLue libelle="Abrege de la piece" valeur={s.abrege} />
               <TuileLue libelle="Date de la piece" valeur={s.date ? dateCourte(s.date) : ''} />
@@ -216,7 +218,9 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
                 </>
               )}
             </ZoneLire>
+            </Bloc>
 
+            <Bloc titre="Gestes sur la piece" teinte="bleu" large>
             <div className="rig-criteres__actions">
               <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Voir</button>{' '}
               <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus('Modifier'))}>Modifier</button>{' '}
@@ -251,7 +255,8 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
             )}
 
             {action !== null && <p className="rig-nonmaq__texte">{action}</p>}
-          </div>
+            </Bloc>
+          </Mosaique></div>
         ) : (
           <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-4)' }}>
             Choisissez une piece dans l'arbre de gauche.

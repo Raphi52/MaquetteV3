@@ -495,9 +495,9 @@ describe('cellules du tableau', () => {
   // Entree qui ferait echouer ce test : une feuille ou .rig-lm-etat reste en align-items:center.
   it('PointEtat : le point face a la PREMIERE ligne quand le texte revient a la ligne', () => {
     expect(declarations('.rig-lm-etat')['align-items']).toBe('flex-start')
-    // Le point (7 px) centre dans la hauteur d'une ligne : (1lh - 7px) / 2 au-dessus de lui.
-    expect(declarations('.rig-lm-etat i')['margin-top']).toBe('calc((1lh - 7px) / 2)')
-    expect(declarations('.rig-lm-etat i').height).toBe('7px')
+    // Le point (9 px) centre dans la hauteur d'une ligne : (1lh - 9px) / 2 au-dessus de lui.
+    expect(declarations('.rig-lm-etat i')['margin-top']).toBe('calc((1lh - 9px) / 2)')
+    expect(declarations('.rig-lm-etat i').height).toBe('9px')
   })
 
   // Lot 3 (captures orange) : en inline-flex, text-overflow n'a aucun effet, « Recommande » sortait « Recommanc ».
@@ -738,9 +738,9 @@ describe('cellules du tableau', () => {
 // plus de carte par ligne ni d'en-tete noir (conv-2427, dont reste la selection). Entree qui ferait echouer ces tests : le socle du 09/12.
 describe('lignes a un etage', () => {
   const P = '.rig-lm .rig-table.rig-lm-table'
-  it('une ligne tient en 34 px, un filet la separe de la suivante', () => {
+  it('une ligne tient en 40 px, un filet la separe de la suivante', () => {
     expect(declarations(P)).toMatchObject({ 'border-collapse': 'separate', 'border-spacing': '0' })
-    expect(declarations(`${P} tbody td`)).toMatchObject({ 'box-sizing': 'border-box', height: '34px', background: 'transparent',
+    expect(declarations(`${P} tbody td`)).toMatchObject({ 'box-sizing': 'border-box', height: '40px', background: 'transparent',
                                                           'border-bottom': '1px solid var(--rig-bord-faible)' })
     // La rangee qui porte la fiche a droite ne prend aucune hauteur dans le tableau.
     expect(declarations(`${P} tbody tr.rig-lm-detail td`)).toMatchObject({ height: '0', padding: '0', border: '0' })
@@ -754,8 +754,8 @@ describe('lignes a un etage', () => {
     expect(declarations(`${P} tbody td:first-child::before`).background).toBe('var(--rig-lm-trait)')
   })
 
-  it('les titres de colonne sont discrets ; la colonne triee se lit en accent', () => {
-    expect(declarations(`${P} thead th`)).toMatchObject({ background: 'var(--rig-lm-fond)', color: 'var(--rig-texte-3)' })
+  it('les titres de colonne tiennent dans un bandeau à l’accent ; la colonne triee se lit en accent', () => {
+    expect(declarations(`${P} thead th`)).toMatchObject({ background: 'color-mix(in srgb, var(--rig-accent) 13%, var(--rig-lm-fond))', color: 'var(--rig-texte)' })
     expect(declarations(`${P} thead th[aria-sort="ascending"]`).color).toBe('var(--rig-accent)')
     expect(declarations(`${P} thead th[aria-sort="descending"]`).color).toBe('var(--rig-accent)')
   })

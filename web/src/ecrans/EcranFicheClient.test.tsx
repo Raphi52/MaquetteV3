@@ -66,7 +66,7 @@ describe('EcranFicheClient', () => {
     expect(synthese(container)).toBe('1 mouvement · solde actuel 145,00 €')
     const compte = container.querySelector('.rig-lm.rig-panneau--groupe')
     expect(compte?.querySelector('tbody')?.textContent).toContain('145,00')
-    expect(screen.getByLabelText('Choisir un client').closest('.rig-criteres.rig-panneau')).toBeTruthy()
+    expect(screen.getByLabelText('Choisir un client').closest('.rig-fiche-et-liste__fiche.rig-panneau')).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: 'LEROY' } })
     expect(puce(/^Contacts/).textContent).toBe('Contacts 2')

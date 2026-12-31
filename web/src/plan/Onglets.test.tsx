@@ -1,3 +1,4 @@
+import { petitsTextes } from '../test/textes'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -26,16 +27,15 @@ function rendre() {
   return { ...r, plans: () => plan.mock.calls.map(([nom, valeur]) => [nom, valeur ?? null]) }
 }
 
-it('garde les titres en 13 px demi-gras, même sur les onglets inactifs et sans pastille', () => {
+it('garde les titres lisibles (13 px au moins) et demi-gras, même sur les onglets inactifs et sans pastille', () => {
   const css = readFileSync(join(import.meta.dirname, '../../../wwwroot/rig-accueil.css'), 'utf8')
   render(<style>{css}</style>)
   const { getByText } = rendre()
   for (const { libelle } of onglets) {
-    const { fontSize, fontWeight, textOverflow } = getComputedStyle(getByText(libelle))
-    expect({ fontSize, fontWeight, textOverflow }, libelle).toEqual({
-      fontSize: '13px', fontWeight: '600', textOverflow: 'ellipsis',
-    })
+    const { fontWeight, textOverflow } = getComputedStyle(getByText(libelle))
+    expect({ fontWeight, textOverflow }, libelle).toEqual({ fontWeight: '600', textOverflow: 'ellipsis' })
   }
+  expect(petitsTextes(css, ['.rig-vonglet__titre'])).toEqual([])
 })
 
 // 16/12/2026 (conv-2626) : avec 14 onglets, la croix cachee gardait ses 26 px

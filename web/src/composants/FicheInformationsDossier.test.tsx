@@ -84,6 +84,9 @@ describe('FicheInformationsDossier', () => {
     expect(choix[2]!.className).toBe('rig-infos__vue-choix rig-infos__vue-choix--actif')
     const details = container.querySelector('details.rig-infos__section')!
     expect(details.hasAttribute('open')).toBe(true)
+    // Un bloc teinte de la mosaïque, seul donc en pleine ligne ; replie, il ne garde que son bandeau.
+    expect(details.parentElement!.className).toBe('rig-mosaique')
+    expect([...details.classList]).toEqual(['rig-infos__section', 'rig-bloc', 'rig-lm-t-bleu', 'rig-bloc--large'])
     expect(morceaux(details.querySelector('summary.rig-infos__titre'))).toEqual(['<img>', 'Dossier RCS', '<span>', '<span>'])
     const label = details.querySelector('label.rig-saisie-champ.rig-saisie-champ--moitie')!
     expect(label.getAttribute('title')).toBe('REPRIAC')

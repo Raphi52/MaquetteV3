@@ -1,0 +1,55 @@
+/* ============================================================
+   « LA COULÉE NETTE » DANS LES ECRANS A PANNEAU DE GAUCHE ET LES DETAILS SOUS UNE LISTE (plan-3f307c79, lot 6, 30/12/2026) : judiciaire
+   et comptabilite. Les blocs eux-memes sont dans rig-blocs.css ; ici, ce que deviennent un bloc serre dans une colonne, les boutons d'un
+   bloc, et une grille de champs qui porte des champs lies. Chargee apres rig-blocs.css.
+   ============================================================ */
+
+/* --- LA COLONNE DE SAISIE, a gauche d'une liste (Audiences, Factures, Encaissements) : 320 px coupaient une date en deux colonnes. --- */
+@media (min-width: 1101px) {
+  .rig-proc__corps:has(> .rig-criteres .rig-bloc):not(:has(> :is(.rig-lm--criteres-replies, .rig-lm--filtres))) { grid-template-columns: clamp(340px, 27%, 440px) minmax(0, 1fr); }
+}
+.rig-criteres .rig-mosaique { gap: 12px; padding-top: 0; }
+.rig-criteres .rig-bloc__tete { gap: 10px; min-height: 48px; padding: 6px 12px; }
+.rig-criteres .rig-bloc__tete > .rig-vignette { width: 32px; height: 32px; }
+.rig-criteres .rig-bloc__titre { font-size: calc(var(--rig-lettre) * 1.18); }
+.rig-criteres .rig-bloc__corps { padding: 12px 12px 16px; }
+.rig-criteres .rig-bloc :is(.rig-bloc__champs, .rig-champs.rig-eg-saisir) { grid-template-columns: repeat(auto-fill, minmax(max(140px, (100% - 12px) / 2), 1fr)); gap: 12px; }
+
+/* --- CE QUE PORTE UN BLOC --- */
+.rig-bloc__corps > * + * { margin-top: 12px; }
+/* Une grille de champs : un champ long, un groupe, une rangee de champs lies prennent la ligne ; un bouton ou une case s'aligne sur la saisie. */
+.rig-bloc__champs > :is(.rig-saisie-champ--pleine, .rig-saisie-champ__erreur) { grid-column: 1 / -1; }
+.rig-bloc__champs > .rig-bouton { justify-self: start; }
+.rig-bloc .rig-criteres__paire { gap: 14px; align-items: end; }
+.rig-bloc .rig-eg-saisir > .rig-criteres__paire { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.rig-bloc .rig-saisie-champ { min-width: 0; }
+.rig-bloc :is(input:not([type="checkbox"], [type="radio"]), select, textarea).rig-saisie-champ__saisie { box-sizing: border-box; width: 100%; min-width: 0; }
+.rig-bloc .rig-saisie-champ > input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--rig-lm-teinte-texte); }
+/* Les boutons : la taille de ceux d'un parcours. Leur rangee n'a plus de filet : le bloc la tient deja. */
+.rig-bloc .rig-criteres__actions, .rig-lettres__gestes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rig-bloc .rig-criteres__actions { margin-top: 14px; padding-top: 0; border-top: 0; }
+.rig-bloc .rig-criteres__actions:first-child { margin-top: 0; }
+.rig-lettres__gestes { grid-column: 1 / -1; }
+:is(.rig-bloc, .rig-lettres__gestes) .rig-bouton { min-height: 40px; padding: 0 16px; border-radius: 12px; font-size: var(--rig-lettre); white-space: nowrap; flex: none; }
+.rig-bloc td .rig-bouton { min-height: 32px; padding: 0 12px; }
+.rig-bloc :is(.rig-eg-note, .rig-eg-annonce, .rig-nonmaq__texte) { margin-inline: 0; margin-bottom: 0; font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); }
+/* Un tableau de saisie : ses champs gardent la hauteur d'une ligne. */
+.rig-bloc .rig-table :is(input, select, textarea).rig-saisie-champ__saisie { min-height: 2.2em; padding: 4px 9px; font-size: var(--rig-lettre); }
+.rig-bloc .rig-table tbody td { padding-block: 5px; }
+/* Un montant qui se saisit dans sa colonne s'aligne sur les autres. */
+.rig-table .rig-lm-droite > .rig-saisie-champ__saisie { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* La barre d'une liste a choix multiples (« Types de classement admis ») : a l'echelle du bloc qui la porte. */
+.rig-bloc .rig-choix-multiples :is(.rig-choix-multiples__filtre, .rig-choix-multiples__tout) { height: 32px; font-size: var(--rig-lettre-petite); }
+/* Les gestes des lettres recommandees, au-dessus de la liste du jour : meme retrait que les lignes de la liste, et un pied qui respire. */
+.rig-recommandes__geste { padding: 0 14px 14px; }
+/* « Choisir un fichier » : le bouton gris du navigateur prend la surface du theme. */
+.rig-bloc input[type="file"]::file-selector-button { height: 28px; margin-right: 10px; padding: 0 12px; border: 1px solid var(--rig-bord); border-radius: 9px; background: var(--rig-surface-2); color: var(--rig-texte); font: 600 var(--rig-lettre-petite) var(--rig-font); cursor: pointer; }
+/* La grille des requetes de cloture : un code tient dans sa case ; ce qui depasse defile dans le cadre du tableau. */
+.rig-bloc .rig-eg-parlot__grille input[type="text"].rig-saisie-champ__saisie { min-width: 9.5em; }
+.rig-bloc .rig-eg-parlot__grille input[type="text"][aria-label^="Heure"].rig-saisie-champ__saisie { min-width: 5.5em; }
+.rig-bloc .rig-eg-parlot__grille :is(th, td) { padding-inline: 7px; }
+/* Une case entre deux champs : a la hauteur des saisies, sous la ligne des libelles. */
+.rig-bloc :is(.rig-bloc__champs, .rig-eg-saisir) > .rig-eg-case { align-self: end; min-height: 42px; }
+/* Sous une liste, le dernier bloc ne touche pas le bas du panneau. */
+.rig-lm section > .rig-mosaique { padding-bottom: 14px; }

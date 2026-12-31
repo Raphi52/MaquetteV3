@@ -16,6 +16,7 @@ import { IconeGed } from '../composants/IconeGed'
 import { Saisie } from '../session'
 import { Reprise } from './Reprise'
 import type { EcritureCourrierVue, EnvoiMailVue, GestePlan, ImpressionVue, MenuNoeudVue, NouveauVue } from './types'
+import { Bloc } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 function retenir(e: MouseEvent): void { e.stopPropagation() }
@@ -32,38 +33,42 @@ export function Impression({ vue, plan }: { vue: ImpressionVue, plan: GestePlan 
       <div className="rig-impression rig-panneau" onClick={retenir}>
         <Intitule className="rig-kicker">{'Imprimer « '}{vue.libelle}{' »'}</Intitule>{' '}
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">File ou imprimante</span>{' '}
-          <Liste className="rig-saisie-champ__saisie" valeur={vue.imprimante} changer={(v) => plan('imprimante', v)}>
-            {vue.imprimantes.map((i) => <option key={i} value={i}>{i}</option>)}
-          </Liste>
-        </label>{' '}
+        <Bloc titre="Où imprimer" teinte="cyan" sujet="Imprimer">
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">File ou imprimante</span>{' '}
+            <Liste className="rig-saisie-champ__saisie" valeur={vue.imprimante} changer={(v) => plan('imprimante', v)}>
+              {vue.imprimantes.map((i) => <option key={i} value={i}>{i}</option>)}
+            </Liste>
+          </label>{' '}
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">File differee</span>{' '}
-          <Liste className="rig-saisie-champ__saisie" valeur={vue.file} changer={(v) => plan('fileDifferee', v)}>
-            {vue.files.map((f) => <option key={f} value={f}>{f}</option>)}
-          </Liste>
-        </label>{' '}
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">File differee</span>{' '}
+            <Liste className="rig-saisie-champ__saisie" valeur={vue.file} changer={(v) => plan('fileDifferee', v)}>
+              {vue.files.map((f) => <option key={f} value={f}>{f}</option>)}
+            </Liste>
+          </label>
+        </Bloc>{' '}
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Type de papier</span>{' '}
-          <Liste className="rig-saisie-champ__saisie" valeur={vue.papier} changer={(v) => plan('papier', v)}>
-            {vue.papiers.map((t) => <option key={t} value={t}>{t}</option>)}
-          </Liste>
-        </label>{' '}
+        <Bloc titre="Comment" teinte="bleu" sujet="Papier">
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Type de papier</span>{' '}
+            <Liste className="rig-saisie-champ__saisie" valeur={vue.papier} changer={(v) => plan('papier', v)}>
+              {vue.papiers.map((t) => <option key={t} value={t}>{t}</option>)}
+            </Liste>
+          </label>{' '}
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Exemplaires</span>{' '}
-          <Saisie className="rig-saisie-champ__saisie" type="number" min="1" max="99" quand="change"
-                  valeur={String(vue.exemplaires)} changer={(v) => plan('exemplaires', v)} />
-        </label>{' '}
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Exemplaires</span>{' '}
+            <Saisie className="rig-saisie-champ__saisie" type="number" min="1" max="99" quand="change"
+                    valeur={String(vue.exemplaires)} changer={(v) => plan('exemplaires', v)} />
+          </label>{' '}
 
-        <button className={'rig-bascule ' + (vue.rectoVerso ? 'rig-bascule--actif' : '')}
-                onClick={() => plan('rectoVerso')}>
-          <span className="rig-bascule__temoin"></span>{' '}
-          <span>Recto-verso</span>
-        </button>{' '}
+          <button className={'rig-bascule ' + (vue.rectoVerso ? 'rig-bascule--actif' : '')}
+                  onClick={() => plan('rectoVerso')}>
+            <span className="rig-bascule__temoin"></span>{' '}
+            <span>Recto-verso</span>
+          </button>
+        </Bloc>{' '}
 
         <div className="rig-impression__pied">
           <button className="rig-bouton rig-bouton--fort" onClick={() => plan('lancerImpression')}>Imprimer</button>{' '}
@@ -91,62 +96,68 @@ export function EcritureCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan
         <Reprise texte={vue.reprise} repartir={() => plan('courrierRepartir')} className="rig-reprise--dans" />
 
         {vue.elements ? (
-          <fieldset className="rig-saisie-cases">
-            <legend className="rig-saisie-champ__libelle">Le courrier porte</legend>
-            {vue.elements.map((e) => (
-              <label key={e.code}>
-                <input type="checkbox" checked={e.coche} onChange={() => plan('courrierElement', e.code)} /> {e.libelle}
-              </label>
-            ))}
-          </fieldset>
+          <Bloc titre="Le contenu" teinte="orange" sujet="Courrier">
+            <fieldset className="rig-saisie-cases">
+              <legend className="rig-saisie-champ__libelle">Le courrier porte</legend>
+              {vue.elements.map((e) => (
+                <label key={e.code}>
+                  <input type="checkbox" checked={e.coche} onChange={() => plan('courrierElement', e.code)} /> {e.libelle}
+                </label>
+              ))}
+            </fieldset>
+          </Bloc>
         ) : (
           <>
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Destinataire</span>{' '}
-              <Saisie className="rig-saisie-champ__saisie" placeholder="Désignation du destinataire" valeur={vue.destinataire}
-                      changer={(v) => plan('courrierDestinataire', v)} />
-            </label>{' '}
-
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Adresse</span>{' '}
-              <textarea key={'adresse-' + vue.numero} className="rig-saisie-champ__saisie" rows={3} defaultValue={vue.adresse}
-                        placeholder={'Une ligne par ligne d\'adresse\n38000 GRENOBLE'} onChange={(e) => plan('courrierAdresse', e.target.value)} />
-            </label>{' '}
-
-            {vue.libre && (
+            <Bloc titre="À qui" teinte="violet" sujet="Destinataire">
               <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Texte du courrier</span>{' '}
-                <textarea key={'texte-' + vue.numero} className="rig-saisie-champ__saisie" rows={4} defaultValue={vue.texte}
-                          onChange={(e) => plan('courrierTexte', e.target.value)} />
+                <span className="rig-saisie-champ__libelle">Destinataire</span>{' '}
+                <Saisie className="rig-saisie-champ__saisie" placeholder="Désignation du destinataire" valeur={vue.destinataire}
+                        changer={(v) => plan('courrierDestinataire', v)} />
+              </label>{' '}
+
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Adresse</span>{' '}
+                <textarea key={'adresse-' + vue.numero} className="rig-saisie-champ__saisie" rows={3} defaultValue={vue.adresse}
+                          placeholder={'Une ligne par ligne d\'adresse\n38000 GRENOBLE'} onChange={(e) => plan('courrierAdresse', e.target.value)} />
               </label>
-            )}{' '}
+            </Bloc>{' '}
 
-            <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Canal</span>{' '}
-              <Liste className="rig-saisie-champ__saisie" valeur={vue.canal} changer={(v) => plan('courrierCanal', v)}>
-                <option value="courrier">Courrier (imprimé)</option>
-                <option value="courriel">Courriel</option>
-              </Liste>
-            </label>{' '}
-
-            {parCourriel && (
-              <>
+            <Bloc titre={vue.libre ? 'Le texte et l’envoi' : 'L’envoi'} teinte="cyan" sujet="Courrier">
+              {vue.libre && (
                 <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Adresse du courriel</span>{' '}
-                  <Saisie className="rig-saisie-champ__saisie" type="email" placeholder="nom@exemple.fr" valeur={vue.courriel}
-                          changer={(v) => plan('courrierCourriel', v)} />
-                </label>{' '}
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Modèle du courriel</span>{' '}
-                  <Liste className="rig-saisie-champ__saisie" valeur={vue.modeleCourriel} changer={(v) => plan('courrierModeleCourriel', v)}>
-                    <option value="">Choisir un modèle…</option>
-                    {vue.modelesCourriel.map((m) => (
-                      <option key={m.type} value={m.type}>{m.libelle ? m.type + ' — ' + m.libelle : m.type}</option>
-                    ))}
-                  </Liste>
+                  <span className="rig-saisie-champ__libelle">Texte du courrier</span>{' '}
+                  <textarea key={'texte-' + vue.numero} className="rig-saisie-champ__saisie" rows={4} defaultValue={vue.texte}
+                            onChange={(e) => plan('courrierTexte', e.target.value)} />
                 </label>
-              </>
-            )}{' '}
+              )}{' '}
+
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Canal</span>{' '}
+                <Liste className="rig-saisie-champ__saisie" valeur={vue.canal} changer={(v) => plan('courrierCanal', v)}>
+                  <option value="courrier">Courrier (imprimé)</option>
+                  <option value="courriel">Courriel</option>
+                </Liste>
+              </label>{' '}
+
+              {parCourriel && (
+                <>
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Adresse du courriel</span>{' '}
+                    <Saisie className="rig-saisie-champ__saisie" type="email" placeholder="nom@exemple.fr" valeur={vue.courriel}
+                            changer={(v) => plan('courrierCourriel', v)} />
+                  </label>{' '}
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Modèle du courriel</span>{' '}
+                    <Liste className="rig-saisie-champ__saisie" valeur={vue.modeleCourriel} changer={(v) => plan('courrierModeleCourriel', v)}>
+                      <option value="">Choisir un modèle…</option>
+                      {vue.modelesCourriel.map((m) => (
+                        <option key={m.type} value={m.type}>{m.libelle ? m.type + ' — ' + m.libelle : m.type}</option>
+                      ))}
+                    </Liste>
+                  </label>
+                </>
+              )}
+            </Bloc>{' '}
           </>
         )}{' '}
 
@@ -167,24 +178,28 @@ export function EnvoiMail({ vue, plan }: { vue: EnvoiMailVue, plan: GestePlan })
         <Intitule className="rig-kicker">{'Envoyer par mail « '}{vue.libelle}{' »'}</Intitule>{' '}
         <Reprise texte={vue.reprise} repartir={() => plan('mailRepartir')} className="rig-reprise--dans" />
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Destinataire</span>{' '}
-          <Saisie className="rig-saisie-champ__saisie" type="email" list="rig-mail-destinataires"
-                  placeholder="nom@exemple.fr" valeur={vue.destinataire}
-                  changer={(v) => plan('destinataire', v)} />{' '}
-          <datalist id="rig-mail-destinataires">
-            {vue.destinataires.map((d) => <option key={d} value={d}></option>)}
-          </datalist>
-        </label>{' '}
+        <Bloc titre="À qui" teinte="violet" sujet="Destinataire">
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Destinataire</span>{' '}
+            <Saisie className="rig-saisie-champ__saisie" type="email" list="rig-mail-destinataires"
+                    placeholder="nom@exemple.fr" valeur={vue.destinataire}
+                    changer={(v) => plan('destinataire', v)} />{' '}
+            <datalist id="rig-mail-destinataires">
+              {vue.destinataires.map((d) => <option key={d} value={d}></option>)}
+            </datalist>
+          </label>
+        </Bloc>{' '}
 
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Message</span>{' '}
-          <Liste className="rig-saisie-champ__saisie" valeur={String(vue.message)} changer={(v) => plan('message', v)}>
-            {vue.messages.map((titre, i) => <option key={i} value={String(i)}>{titre}</option>)}
-          </Liste>
-        </label>{' '}
+        <Bloc titre="Le message" teinte="cyan" sujet="Courriel">
+          <label className="rig-saisie-champ">
+            <span className="rig-saisie-champ__libelle">Message</span>{' '}
+            <Liste className="rig-saisie-champ__saisie" valeur={String(vue.message)} changer={(v) => plan('message', v)}>
+              {vue.messages.map((titre, i) => <option key={i} value={String(i)}>{titre}</option>)}
+            </Liste>
+          </label>{' '}
 
-        <div className="rig-apercu__message">{vue.corps}</div>{' '}
+          <div className="rig-apercu__message">{vue.corps}</div>
+        </Bloc>{' '}
 
         <div className="rig-impression__pied">
           <button className="rig-bouton rig-bouton--fort" disabled={!vue.peutEnvoyer}

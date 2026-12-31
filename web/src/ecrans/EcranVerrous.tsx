@@ -28,6 +28,7 @@ import {
   teinteStatut, useSelectionListe,
 } from '../composants/ListeModerne'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 export interface LigneVerrou {
@@ -146,8 +147,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
           </button>
         )}
 
-        <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Detenteurs</Intitule>
+        <Mosaique><Bloc titre="Detenteurs" teinte="violet" classe="rig-cadre-bloc" compte={vue?.detenteurs?.length || undefined} large>
           {(vue?.detenteurs ?? []).map((d) => (
             <div className="rig-alerte" key={d.utilisateur}>
               <span className="rig-filet-v rig-filet-v--attente"></span>
@@ -157,7 +157,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
               </span>
             </div>
           ))}
-        </div>
+        </Bloc></Mosaique>
       </aside>
 
       {voirAffaires ? utilisateur !== null && <AffairesTenues utilisateur={utilisateur} moiCompris={moiCompris} /> : (

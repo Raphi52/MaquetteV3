@@ -35,8 +35,8 @@ describe('Archivage', () => {
     return { ...monterAvecSaisie(<EcranArchivage ouvrirDossier={() => {}} />), pont, repondre: (r: unknown) => { reponse = r } }
   }
 
-  it('le bordereau commencé revient avec ses critères, panneau ouvert, sans être relancé ; refusé il reste, préparé il est fini', async () => {
-    const { pont, garde, enCours, rouvrir, tenue, depliee, repondre } = ouvrir()
+  it('le bordereau commencé revient avec ses critères, visible sans rien déplier, sans être relancé ; refusé il reste, préparé il est fini', async () => {
+    const { pont, garde, enCours, rouvrir, tenue, repondre } = ouvrir()
     await screen.findByRole('option', { name: 'B' })
     saisir('Type RCS', 'B')
     saisir('Date mini.', '2014-01-01')
@@ -45,7 +45,7 @@ describe('Archivage', () => {
     saisir('Imprimante', 'PDF (fichier)')
 
     rouvrir()
-    expect([tenue(), depliee()]).toEqual([true, true])
+    expect([tenue(), screen.getByLabelText('Libelle de la liste').closest('.rig-criteres')]).toEqual([true, null])
     await screen.findByRole('option', { name: 'B' })
     expect(['Type RCS', 'Date mini.', 'Libelle de la liste', 'Imprimante'].map(valeur)).toEqual(['B', '2014-01-01', 'Radiations 2014', 'PDF (fichier)'])
     expect(nombre(pont, 'EcranArchivage.Bordereau')).toBe(0)

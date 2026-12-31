@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { appeler } from '../../pont'
 import { Annonce, type CompteRendu, type ResultatGesteVue } from '../formes/commun'
 import { Intitule } from '../../composants/Vignette'
+import { MosaiqueDe } from '../guichet/MosaiqueDe'
 
 export interface AffaireTrouvee {
   id: number
@@ -105,38 +106,40 @@ export function RechercheAffaire({ demande, fermer, rattachee }: ProprietesReche
   return (
     <section className="rig-recherche-affaire" aria-label={`Rattacher la demande ${demande} à une affaire`}>
       <Intitule className="rig-kicker">{`Rattacher la demande ${demande} à une affaire`}</Intitule>
-      <div className="rig-criteres__paire">
-        {champ("N° d'affaire", 'affaire')}
-        {champ('N° de demande', 'demande')}
-      </div>
-      <div className="rig-criteres__paire">
-        {champ('N° de facture', 'facture', '123 ou 25-45')}
-        {champ('N° de titre', 'titre')}
-      </div>
-      <div className="rig-criteres__paire">
-        {champ('Payeur', 'payeur')}
-        {champ('Client (nom ou abrégé)', 'client')}
-      </div>
-      <div className="rig-criteres__paire">
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Affaire créée du</span>
-          <input type="date" className="rig-saisie-champ__saisie" value={c.du ?? ''} onChange={poser('du')} />
-        </label>
-        <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">au</span>
-          <input type="date" className="rig-saisie-champ__saisie" value={c.au ?? ''} onChange={poser('au')} />
-        </label>
-      </div>
-      <div className="rig-criteres__actions">
+      <MosaiqueDe groupes={[
+        { titre: 'Affaire et facture', champs: 4, teinte: 'bleu', contenu: (
+          <div className="rig-bloc__champs">
+            {champ("N° d'affaire", 'affaire')}
+            {champ('N° de demande', 'demande')}
+            {champ('N° de facture', 'facture', '123 ou 25-45')}
+            {champ('N° de titre', 'titre')}
+          </div>
+        ) },
+        { titre: 'Client et dates', champs: 4, teinte: 'violet', contenu: (
+          <div className="rig-bloc__champs">
+            {champ('Payeur', 'payeur')}
+            {champ('Client (nom ou abrégé)', 'client')}
+            <label className="rig-saisie-champ">
+              <span className="rig-saisie-champ__libelle">Affaire créée du</span>
+              <input type="date" className="rig-saisie-champ__saisie" value={c.du ?? ''} onChange={poser('du')} />
+            </label>
+            <label className="rig-saisie-champ">
+              <span className="rig-saisie-champ__libelle">au</span>
+              <input type="date" className="rig-saisie-champ__saisie" value={c.au ?? ''} onChange={poser('au')} />
+            </label>
+          </div>
+        ) },
+      ]} />
+      <div className="rig-registre-gestes rig-gestes-hauts">
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Au plus</span>
           <select className="rig-saisie-champ__saisie" value={c.plafond} onChange={poser('plafond')}>
             {[10, 50, 100, 200].map((n) => <option key={n} value={n}>{`${n} affaires`}</option>)}
           </select>
         </label>
-        <button className="rig-bouton rig-bouton--fort" disabled={enCours} onClick={() => { void rechercher() }}>Rechercher</button>
-        <button className="rig-bouton" onClick={() => { setC(Vides); setVue(null); setAnnonce(null) }}>Effacer</button>
-        <button className="rig-bouton" onClick={fermer}>Fermer</button>
+        <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={enCours} onClick={() => { void rechercher() }}>Rechercher</button>
+        <button type="button" className="rig-lm-outil" onClick={() => { setC(Vides); setVue(null); setAnnonce(null) }}>Effacer</button>
+        <button type="button" className="rig-lm-outil" onClick={fermer}>Fermer</button>
       </div>
 
       <Annonce texte={annonce} />

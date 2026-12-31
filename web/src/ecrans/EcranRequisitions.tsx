@@ -57,6 +57,7 @@ import type { ContexteDossierVue } from '../plan/types'
 import { toucheDeRecherche } from '../plan/clavier'
 import { ChoixClient, ClientsEtEnvoi, type EnvoiCw } from './commandesWeb/ChoixClient'
 import { HorsDossier, PiecesDeLaCommande, type ChoixPieces, type HorsDossierRequi, type PieceCommandeeRequi } from './requisitions/Pieces'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 export interface LigneCommandeWebRequi {
@@ -679,10 +680,14 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
               </table>
             </div>
             {vue.envoi && (
-              <div style={{ padding: '0 var(--rig-esp-4)' }}>
-                <ZoneSaisir titre="Client et envoi">
-                  <ClientsEtEnvoi g={vue.envoi} geste={geste} />
-                </ZoneSaisir>
+              <div style={{ padding: '0 var(--rig-esp-4) var(--rig-esp-3)' }}>
+                <Mosaique>
+                  <Bloc titre="Client et envoi" teinte="violet" large>
+                    <ZoneSaisir titre="Client et envoi">
+                      <ClientsEtEnvoi g={vue.envoi} geste={geste} />
+                    </ZoneSaisir>
+                  </Bloc>
+                </Mosaique>
               </div>
             )}
             {vue.envoi?.choix && <ChoixClient c={vue.envoi.choix} geste={geste} />}
@@ -717,7 +722,8 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
             </Intitule>
 
             {genre !== 'dossier' ? (
-              <ZoneSaisir titre={`Commande ${a.numCommande}`}>
+              <Mosaique><Bloc titre="Exemplaires" teinte="orange" sujet="Document" large>
+              <ZoneSaisir titre="Exemplaires">
                 {(genre === 'decision' ? [['Copies', 'NbDjCopie', a.nbDjCopie], ['Expéditions', 'NbDjExpedition', a.nbDjExpedition]] as const
                                        : [['États des inscriptions du navire', 'NbNavire', a.nbNavire]] as const).map(([libelle, champ, valeur]) => (
                   <label key={champ} className="rig-saisie-champ">
@@ -726,156 +732,186 @@ export function EcranRequisitions({ dossier = null }: ProprietesEcranRequisition
                   </label>
                 ))}
               </ZoneSaisir>
+              </Bloc></Mosaique>
             ) : <>
-            <ZoneSaisir titre={`Commande ${a.numCommande}`}>
-              <div className="rig-criteres__paire">
-                <label className={`rig-saisie-champ ${a.kBisPossible ? '' : 'rig-saisie-champ--refuse'}`}>
-                  <span className="rig-saisie-champ__libelle">KBIS</span>
-                  {nombre('NbKBis', a.nbKBis, !a.kBisPossible)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Histo</span>
-                  {nombre('NbHistorique', a.nbHistorique)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle" title="Liste des actes déposés">Liste des actes</span>
-                  {nombre('NbDAS', a.nbDAS)}
-                </label>
-              </div>
-              {!a.kBisPossible && (
-                <div className="rig-saisie-champ__refus">KBIS interdit : cette ligne n'est pas inscrite au registre.</div>
-              )}
-              <div className="rig-criteres__paire">
-                <label className={`rig-saisie-champ ${a.cnfPossible ? '' : 'rig-saisie-champ--refuse'}`}>
-                  <span className="rig-saisie-champ__libelle">Certif. Non Faillite</span>
-                  {nombre('NbCertifNonFaillite', a.nbCertifNonFaillite, !a.cnfPossible)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Date CNF</span>
-                  {date('DateCnf', a.dateCnf)}
-                </label>
-              </div>
-              {!a.cnfPossible && (
-                <div className="rig-saisie-champ__refus">
-                  Certificat de non faillite bloqué : procédure collective en cours ou dossier radié.
-                </div>
-              )}
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Certif. Non RCS</span>
-                  {nombre('NbCertifNonRcs', a.nbCertifNonRcs)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Date CN RCS</span>
-                  {date('DateCnRcs', a.dateCnRcs)}
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Certif. Non RSAC</span>
-                  {nombre('NbCertifNonRsac', a.nbCertifNonRsac)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Date CN RSAC</span>
-                  {date('DateCnRsac', a.dateCnRsac)}
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle" title="Réduction de capital">Certif. Non Opposition</span>
-                  {nombre('NbCertifNonOppo', a.nbCertifNonOppo)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Date CN Opposition</span>
-                  {date('DateCnOppo', a.dateCnOppo)}
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Non oppo. fusion</span>
-                  {nombre('NbNonOppoFusion', a.nbNonOppoFusion)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Non oppo. TUP</span>
-                  {nombre('NbNonOppoTup', a.nbNonOppoTup)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Non oppo. TUP BODACC</span>
-                  {nombre('NbNonOppoTupBodacc', a.nbNonOppoTupBodacc)}
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">BE Interne</span>
-                  {nombre('NbBeInterne', a.nbBeInterne)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">BE Externe</span>
-                  {nombre('NbBeExterne', a.nbBeExterne)}
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Nom de la SCI</span>
-                  <Saisie className="rig-saisie-champ__saisie" quand="change" valeur={a.nomSci} changer={article('NomSci')} />
-                </label>
-              </div>
-              <div className="rig-criteres__paire">
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Nom du requi</span>
-                  <Saisie className="rig-saisie-champ__saisie" quand="change" valeur={a.nomRequi} changer={article('NomRequi')} />
-                </label>
-                <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Date de travail</span>
-                  {date('DateTravail', a.dateTravail)}
-                </label>
-              </div>
-              {a.piecesPossibles && <PiecesDeLaCommande pieces={a.pieces ?? []} choix={a.choixPieces ?? null} geste={geste} />}
-              <div className="rig-eg-groupe">
-                <Intitule className="rig-kicker">Inscriptions</Intitule>
-                {/* Le filtre ne resserre que les cases montrees : « Tout cocher » et chaque case gardent leur geste. */}
-                <div className="rig-choix-multiples">
-                  <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer…" aria-label="Filtrer les inscriptions"
-                         spellCheck={false} autoComplete="off" value={filtreInscriptions} onChange={(e) => filtrerInscriptions(e.target.value)}
-                         onKeyDown={(e) => {
-                           if (e.key === 'Escape' && filtreInscriptions !== '') { e.preventDefault(); e.stopPropagation(); setFiltreInscriptions('') }
-                         }} />
-                </div>
-                <div className="rig-inscriptions" ref={grilleInscriptions}
-                     style={filtreInscriptions.trim() !== '' && hauteurInscriptions
-                       ? { minHeight: hauteurInscriptions, alignContent: 'start' } : undefined}>
-                  <button className={bascule(a.toutCoche)} onClick={() => geste('ToutCocher')}>
-                    <span className="rig-bascule__temoin"></span><span>Tout cocher</span>
-                  </button>
-                  {a.cases.filter((cas) => filtreInscriptions.trim() === ''
-                    || normaliser(`${cas.libelle} ${cas.titre}`).includes(normaliser(filtreInscriptions.trim()))).map((cas) => (
-                    <button key={cas.libelle} className={bascule(cas.cochee)} title={cas.titre}
-                            onClick={() => geste('BasculerInscription', cas.libelle)}>
-                      <span className="rig-bascule__temoin"></span><span>{cas.libelle}</span>
-                    </button>
-                  ))}
-                </div>
-                {a.cases.some((cas) => cas.cochee) && (
+            <Mosaique>
+              <Bloc titre="Documents" teinte="bleu">
+                <ZoneSaisir titre="Documents">
                   <div className="rig-criteres__paire">
-                    {a.cases.filter((cas) => cas.cochee).map((cas) => (
-                      <label key={cas.libelle} className="rig-saisie-champ">
-                        <span className="rig-saisie-champ__libelle">Qté {cas.libelle}</span>
-                        <Saisie className="rig-saisie-champ__saisie" type="number" min="0" quand="change"
-                                valeur={String(cas.qte)}
-                                changer={(saisie) => geste('ChangerQteInscription', { libelle: cas.libelle, saisie })} />
-                      </label>
-                    ))}
+                    <label className={`rig-saisie-champ ${a.kBisPossible ? '' : 'rig-saisie-champ--refuse'}`}>
+                      <span className="rig-saisie-champ__libelle">KBIS</span>
+                      {nombre('NbKBis', a.nbKBis, !a.kBisPossible)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Histo</span>
+                      {nombre('NbHistorique', a.nbHistorique)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle" title="Liste des actes déposés">Liste des actes</span>
+                      {nombre('NbDAS', a.nbDAS)}
+                    </label>
+                  </div>
+                  {!a.kBisPossible && (
+                    <div className="rig-saisie-champ__refus">KBIS interdit : cette ligne n'est pas inscrite au registre.</div>
+                  )}
+                </ZoneSaisir>
+              </Bloc>
+              <Bloc titre="Certificats" teinte="vert">
+                <ZoneSaisir titre="Certificats">
+                  <div className="rig-criteres__paire">
+                    <label className={`rig-saisie-champ ${a.cnfPossible ? '' : 'rig-saisie-champ--refuse'}`}>
+                      <span className="rig-saisie-champ__libelle">Certif. Non Faillite</span>
+                      {nombre('NbCertifNonFaillite', a.nbCertifNonFaillite, !a.cnfPossible)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Date CNF</span>
+                      {date('DateCnf', a.dateCnf)}
+                    </label>
+                  </div>
+                  {!a.cnfPossible && (
+                    <div className="rig-saisie-champ__refus">
+                      Certificat de non faillite bloqué : procédure collective en cours ou dossier radié.
+                    </div>
+                  )}
+                  <div className="rig-criteres__paire">
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Certif. Non RCS</span>
+                      {nombre('NbCertifNonRcs', a.nbCertifNonRcs)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Date CN RCS</span>
+                      {date('DateCnRcs', a.dateCnRcs)}
+                    </label>
+                  </div>
+                  <div className="rig-criteres__paire">
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Certif. Non RSAC</span>
+                      {nombre('NbCertifNonRsac', a.nbCertifNonRsac)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Date CN RSAC</span>
+                      {date('DateCnRsac', a.dateCnRsac)}
+                    </label>
+                  </div>
+                </ZoneSaisir>
+              </Bloc>
+              <Bloc titre="Non-opposition" teinte="orange">
+                <ZoneSaisir titre="Non-opposition">
+                  <div className="rig-criteres__paire">
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle" title="Réduction de capital">Certif. Non Opposition</span>
+                      {nombre('NbCertifNonOppo', a.nbCertifNonOppo)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Date CN Opposition</span>
+                      {date('DateCnOppo', a.dateCnOppo)}
+                    </label>
+                  </div>
+                  <div className="rig-criteres__paire">
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Non oppo. fusion</span>
+                      {nombre('NbNonOppoFusion', a.nbNonOppoFusion)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Non oppo. TUP</span>
+                      {nombre('NbNonOppoTup', a.nbNonOppoTup)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Non oppo. TUP BODACC</span>
+                      {nombre('NbNonOppoTupBodacc', a.nbNonOppoTupBodacc)}
+                    </label>
+                  </div>
+                </ZoneSaisir>
+              </Bloc>
+              <Bloc titre="BE et SCI" teinte="violet" sujet="Bénéficiaire">
+                <ZoneSaisir titre="BE et SCI">
+                  <div className="rig-criteres__paire">
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">BE Interne</span>
+                      {nombre('NbBeInterne', a.nbBeInterne)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">BE Externe</span>
+                      {nombre('NbBeExterne', a.nbBeExterne)}
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Nom de la SCI</span>
+                      <Saisie className="rig-saisie-champ__saisie" quand="change" valeur={a.nomSci} changer={article('NomSci')} />
+                    </label>
+                  </div>
+                </ZoneSaisir>
+              </Bloc>
+              <Bloc titre="Travail" teinte="cyan">
+                <ZoneSaisir titre="Travail">
+                  <div className="rig-criteres__paire">
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Nom du requi</span>
+                      <Saisie className="rig-saisie-champ__saisie" quand="change" valeur={a.nomRequi} changer={article('NomRequi')} />
+                    </label>
+                    <label className="rig-saisie-champ">
+                      <span className="rig-saisie-champ__libelle">Date de travail</span>
+                      {date('DateTravail', a.dateTravail)}
+                    </label>
+                  </div>
+                </ZoneSaisir>
+              </Bloc>
+              <Bloc titre={`Commande ${a.numCommande}`} teinte="ardoise" sujet="Commande">
+                <ZoneLire titre={`Commande ${a.numCommande}`}>
+                  <TuileLue libelle="Qté inscriptions (total)" valeur={a.nbInscr} />
+                  <TuileLue libelle="Âge du travail" valeur={`${a.ageTravailJours} jour(s), limite ${a.joursFraicheur} jours`} />
+                </ZoneLire>
+                {!a.travailFrais && (
+                  <div className="rig-saisie-champ__refus" style={{ marginTop: 'var(--rig-esp-2)' }}>
+                    Travail périmé : {a.ageTravailJours} jour(s), au-delà des {a.joursFraicheur} jours. Pièces à refaire.
                   </div>
                 )}
-              </div>
-            </ZoneSaisir>
-            <ZoneLire titre={`Commande ${a.numCommande}`}>
-              <TuileLue libelle="Qté inscriptions (total)" valeur={a.nbInscr} />
-              <TuileLue libelle="Âge du travail" valeur={`${a.ageTravailJours} jour(s), limite ${a.joursFraicheur} jours`} />
-            </ZoneLire>
-            {!a.travailFrais && (
-              <div className="rig-saisie-champ__refus" style={{ marginTop: 'var(--rig-esp-2)' }}>
-                Travail périmé : {a.ageTravailJours} jour(s), au-delà des {a.joursFraicheur} jours. Pièces à refaire.
-              </div>
-            )}
+              </Bloc>
+              {a.piecesPossibles && (
+                <Bloc titre="Actes et bilans déposés" teinte="orange" large>
+                  <PiecesDeLaCommande pieces={a.pieces ?? []} choix={a.choixPieces ?? null} geste={geste} />
+                </Bloc>
+              )}
+              <Bloc titre="Inscriptions" teinte="orange" large>
+                <ZoneSaisir titre="Inscriptions">
+                  <div className="rig-eg-groupe">
+                    {/* Le filtre ne resserre que les cases montrees : « Tout cocher » et chaque case gardent leur geste. */}
+                    <div className="rig-choix-multiples">
+                      <input type="text" className="rig-choix-multiples__filtre" placeholder="Filtrer…" aria-label="Filtrer les inscriptions"
+                             spellCheck={false} autoComplete="off" value={filtreInscriptions} onChange={(e) => filtrerInscriptions(e.target.value)}
+                             onKeyDown={(e) => {
+                               if (e.key === 'Escape' && filtreInscriptions !== '') { e.preventDefault(); e.stopPropagation(); setFiltreInscriptions('') }
+                             }} />
+                    </div>
+                    <div className="rig-inscriptions" ref={grilleInscriptions}
+                         style={filtreInscriptions.trim() !== '' && hauteurInscriptions
+                           ? { minHeight: hauteurInscriptions, alignContent: 'start' } : undefined}>
+                      <button className={bascule(a.toutCoche)} onClick={() => geste('ToutCocher')}>
+                        <span className="rig-bascule__temoin"></span><span>Tout cocher</span>
+                      </button>
+                      {a.cases.filter((cas) => filtreInscriptions.trim() === ''
+                        || normaliser(`${cas.libelle} ${cas.titre}`).includes(normaliser(filtreInscriptions.trim()))).map((cas) => (
+                        <button key={cas.libelle} className={bascule(cas.cochee)} title={cas.titre}
+                                onClick={() => geste('BasculerInscription', cas.libelle)}>
+                          <span className="rig-bascule__temoin"></span><span>{cas.libelle}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {a.cases.some((cas) => cas.cochee) && (
+                      <div className="rig-criteres__paire">
+                        {a.cases.filter((cas) => cas.cochee).map((cas) => (
+                          <label key={cas.libelle} className="rig-saisie-champ">
+                            <span className="rig-saisie-champ__libelle">Qté {cas.libelle}</span>
+                            <Saisie className="rig-saisie-champ__saisie" type="number" min="0" quand="change"
+                                    valeur={String(cas.qte)}
+                                    changer={(saisie) => geste('ChangerQteInscription', { libelle: cas.libelle, saisie })} />
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </ZoneSaisir>
+              </Bloc>
+            </Mosaique>
             </>}
           </div>
         )}

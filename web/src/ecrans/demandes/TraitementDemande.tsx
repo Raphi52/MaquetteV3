@@ -19,6 +19,7 @@ import { AvisDeChangement } from '../guichet/saisie'
 import { Annonce, useErreurs, type CompteRendu } from '../formes/commun'
 import { EvenementsAttendus, isoDe, jourDe, LiasseXml, type ComplementModification, type EvenementAttendu } from './EvenementsAttendus'
 import { Intitule } from '../../composants/Vignette'
+import { MosaiqueDe } from '../guichet/MosaiqueDe'
 
 export interface VueTraitement<T> { mode: string; message?: string | null; valeur: T | null }
 export interface EtatPossible { valeur: string; libelle: string }
@@ -68,7 +69,6 @@ export function horodatage(iso: string | null | undefined, jourSeul = false): st
 }
 
 /** La mise en page d'un panneau : ses blocs les uns sous les autres, espaces comme les criteres (aucune feuille de style a part). */
-const Cadre = { display: 'grid', gap: 'var(--rig-esp-2)', padding: 'var(--rig-esp-2) 0' } as const
 
 /** Le compte rendu d'un geste : son message, en refus s'il n'est pas fait. */
 function compteRendu(fait: boolean, message: string): CompteRendu {
@@ -175,7 +175,7 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
     )}</ChampTenu>
   )
   const coche = (libelle: string, cle: 'arriveeSaisie' | 'edition' | 'enCours' | 'inhibee', fige = false) => (
-    <label style={{ display: 'inline-flex', gap: 'var(--rig-esp-2)', alignItems: 'center' }}>
+    <label className="rig-eg-case">
       <input type="checkbox" checked={saisie[cle] ?? false} disabled={!fiche.peutCorriger || fige} onChange={(e) => changer(cle, e.target.checked)} />
       <span>{libelle}</span>
     </label>
@@ -183,7 +183,7 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
   // « Reprise sans sa saisie » (WIN inhibé) : une demande en attente, interrompue ou en reclamation seulement (ULT_0V_ET_DMD).
   const gardable = ['W', 'I', 'N'].includes(saisie.etat)
   return (
-    <div className="rig-demande-traitement" data-saisie-tenue="" style={Cadre} ref={rouges.racine} aria-label={`${titre} ${fiche.numero}`}>
+    <div className="rig-demande-traitement rig-registre-pile" data-saisie-tenue="" ref={rouges.racine} aria-label={`${titre} ${fiche.numero}`}>
       <Intitule className="rig-kicker">{titre}</Intitule>
       {fiche.enCours && <p className="rig-eg-annonce" role="status">{`En cours${fiche.enCoursPar}.`}</p>}
       {fiche.saisieGardee && <p className="rig-eg-annonce" role="status">Une saisie interrompue attend sa reprise (« Traiter »).</p>}
@@ -192,63 +192,65 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
         <AvisDeChangement texte={`Vous aviez choisi ${refuses.join(' et ')} : la demande, maintenant « ${fiche.etatLibelle} », ne le permet plus. Ce choix n’est pas repris.`}
                           verifier={tenue.oublierRefuses} geste="J’ai compris" />
       )}
-      {champ('Nom de la demande', 'nom', 255)}
-      <div className="rig-criteres__paire">
-        {champ('Libellé complet', 'libelle', 70)}
-        {champ('Libellé écran', 'libelleEcran', 35)}
-      </div>
-      <div className="rig-criteres__paire">
-        {champ('N° du dossier affecté', 'dossier', 14)}
-        {champ('N° de liaison', 'liaison', 14)}
-      </div>
-      <div className="rig-criteres__paire">
-        <ChampTenu libelle="Traitement" erreur={enRouge.processus}>{(controle) => (
-          <select {...controle} value={saisie.processus} disabled={!fiche.peutCorriger || !fiche.processusModifiable}
-                  title={fiche.processusModifiable ? undefined : 'Le traitement ne se change qu’à l’arrivée ou qualifiée'}
-                  onChange={(e) => changer('processus', e.target.value)}>
-            {!traitements.includes(fiche.processus) && <option value={fiche.processus}>{fiche.processusLibelle}</option>}
-            {traitements.map((t, i) => <option key={t} value={t}>{libellesTraitements[i] ?? t}</option>)}
-          </select>
-        )}</ChampTenu>
-        <ChampTenu libelle="État de la demande" erreur={enRouge.etat}>{(controle) => (
-          <select {...controle} value={saisie.etat} disabled={!fiche.peutCorriger}
-                  onChange={(e) => changer('etat', e.target.value)}>
-            {fiche.etatsPossibles.map((e) => <option key={e.valeur} value={e.valeur}>{e.libelle}</option>)}
-          </select>
-        )}</ChampTenu>
-      </div>
-      {correction && (
-        <>
-          <div className="rig-criteres__paire">
+      <MosaiqueDe groupes={[
+        { titre: 'La demande', champs: 5, contenu: (
+          <div className="rig-bloc__champs">
+            <div className="rig-registre-pleine">{champ('Nom de la demande', 'nom', 255)}</div>
+            {champ('Libellé complet', 'libelle', 70)}
+            {champ('Libellé écran', 'libelleEcran', 35)}
+            {champ('N° du dossier affecté', 'dossier', 14)}
+            {champ('N° de liaison', 'liaison', 14)}
+          </div>
+        ) },
+        { titre: 'Traitement et état', champs: correction || !complement ? 2 : 5, teinte: 'cyan', contenu: (
+          <div className="rig-bloc__champs">
+            <div className="rig-registre-pleine">
+              <ChampTenu libelle="Traitement" erreur={enRouge.processus}>{(controle) => (
+                <select {...controle} value={saisie.processus} disabled={!fiche.peutCorriger || !fiche.processusModifiable}
+                        title={fiche.processusModifiable ? undefined : 'Le traitement ne se change qu’à l’arrivée ou qualifiée'}
+                        onChange={(e) => changer('processus', e.target.value)}>
+                  {!traitements.includes(fiche.processus) && <option value={fiche.processus}>{fiche.processusLibelle}</option>}
+                  {traitements.map((t, i) => <option key={t} value={t}>{libellesTraitements[i] ?? t}</option>)}
+                </select>
+              )}</ChampTenu>
+            </div>
+            <ChampTenu libelle="État de la demande" erreur={enRouge.etat}>{(controle) => (
+              <select {...controle} value={saisie.etat} disabled={!fiche.peutCorriger}
+                      onChange={(e) => changer('etat', e.target.value)}>
+                {fiche.etatsPossibles.map((e) => <option key={e.valeur} value={e.valeur}>{e.libelle}</option>)}
+              </select>
+            )}</ChampTenu>
+            {complement && <>
+              <ChampTenu libelle="Agent de la demande" erreur={enRouge.idAgent}>{(controle) => (
+                <select {...controle} value={saisie.idAgent ?? ''} disabled={!fiche.peutCorriger} onChange={(e) => changer('idAgent', e.target.value)}>
+                  {fiche.idAgent === '' && <option value="">Aucun</option>}
+                  {fiche.idAgent !== '' && !complement.agents.some((a) => a.valeur === fiche.idAgent) && <option value={fiche.idAgent}>{fiche.idAgent}</option>}
+                  {complement.agents.map((a) => <option key={a.valeur} value={a.valeur}>{a.libelle}</option>)}
+                </select>
+              )}</ChampTenu>
+              {complement.auRegistre && (
+                <ChampTenu libelle="Date d’arrivée au registre" erreur={enRouge.arriveeRegistre}>{(controle) => (
+                  <input {...controle} type="date" value={saisie.arriveeRegistre ?? ''} disabled={!fiche.peutCorriger} onChange={(e) => changer('arriveeRegistre', e.target.value)} />
+                )}</ChampTenu>
+              )}
+              {coche('Demande en cours', 'enCours')}
+            </>}
+          </div>
+        ) },
+        correction && { titre: 'Correction', sujet: 'La demande', champs: 7, teinte: 'orange', contenu: (
+          <div className="rig-bloc__champs">
             {champ('Les numéros', 'lesNumeros', 128)}
             {champ('Utilisateur', 'poste', 255)}
-          </div>
-          <div className="rig-criteres__paire">
             {coche('Demande en cours', 'enCours')}
             {coche('Demande saisie par arrivée', 'arriveeSaisie')}
             {coche('Édition', 'edition')}
             {coche('Reprise sans sa saisie', 'inhibee', !gardable)}
+            {gardable && saisie.inhibee && champ('Raison', 'raisonInhibition', 255)}
           </div>
-          {gardable && saisie.inhibee && champ('Raison', 'raisonInhibition', 255)}
-        </>
-      )}
+        ) },
+      ]} />
       {complement && (
         <>
-          <div className="rig-criteres__paire">
-            <ChampTenu libelle="Agent de la demande" erreur={enRouge.idAgent}>{(controle) => (
-              <select {...controle} value={saisie.idAgent ?? ''} disabled={!fiche.peutCorriger} onChange={(e) => changer('idAgent', e.target.value)}>
-                {fiche.idAgent === '' && <option value="">Aucun</option>}
-                {fiche.idAgent !== '' && !complement.agents.some((a) => a.valeur === fiche.idAgent) && <option value={fiche.idAgent}>{fiche.idAgent}</option>}
-                {complement.agents.map((a) => <option key={a.valeur} value={a.valeur}>{a.libelle}</option>)}
-              </select>
-            )}</ChampTenu>
-            {complement.auRegistre && (
-              <ChampTenu libelle="Date d’arrivée au registre" erreur={enRouge.arriveeRegistre}>{(controle) => (
-                <input {...controle} type="date" value={saisie.arriveeRegistre ?? ''} disabled={!fiche.peutCorriger} onChange={(e) => changer('arriveeRegistre', e.target.value)} />
-              )}</ChampTenu>
-            )}
-          </div>
-          {coche('Demande en cours', 'enCours')}
           {enRouge.evenements && <div className="rig-saisie-champ__erreur">{enRouge.evenements}</div>}
           <EvenementsAttendus evenements={saisie.evenements ?? []} types={complement.typesEvenement} motifs={complement.motifs} fige={!fiche.peutCorriger}
                               changer={(evenements) => changer('evenements', evenements)} />
@@ -256,11 +258,11 @@ export function PanneauModifier({ numero, traitements, libellesTraitements, corr
       )}
       <LiasseXml numero={fiche.numero} correction={correction} quoi={fiche.nom.startsWith('Notification BRIS') ? 'notification BRIS' : 'liasse XML'} />
       <Annonce texte={annonce} />
-      <div className="rig-criteres__actions">
-        <button type="button" className="rig-bouton rig-bouton--fort" disabled={!fiche.peutCorriger || envoi}
+      <div className="rig-registre-gestes rig-gestes-hauts">
+        <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={!fiche.peutCorriger || envoi}
                 title={fiche.peutCorriger ? undefined : correction ? 'Il vous faut la fonction XDEMANDE (Modification d’une demande)' : 'Il vous faut la fonction MDEMANDE (Modifier une demande)'}
                 onClick={() => { void enregistrer() }}>Enregistrer</button>
-        <button type="button" className="rig-bouton" disabled={!modifiee || envoi} onClick={() => { oublier(); setAnnonce(null) }}>Annuler</button>
+        <button type="button" className="rig-lm-outil" disabled={!modifiee || envoi} onClick={() => { oublier(); setAnnonce(null) }}>Annuler</button>
       </div>
     </div>
   )
@@ -279,19 +281,22 @@ export function PanneauRapport({ numero }: { numero: string }) {
   if (vue.valeur === null) return <Annonce texte={{ refus: vue.message ?? 'Le rapport ne se lit pas.' }} />
   const h = vue.valeur
   return (
-    <div className="rig-demande-traitement" style={Cadre} aria-label={`Rapport de la demande ${h.numero}`}>
-      <Intitule className="rig-kicker">{`Rapport général · ${h.lignes.length} session(s) · ${h.etat}`}</Intitule>
+    <div className="rig-demande-traitement rig-registre-pile" aria-label={`Rapport de la demande ${h.numero}`}>
       {/* Une session sur deux lignes : le panneau de la ligne depliee est etroit, un tableau a 7 colonnes y collait ses cellules
           (capture du 18/12/2026, copie de dev, demande D2632000017). */}
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 'var(--rig-esp-2)' }}>
-        {h.lignes.map((l) => (
-          <li key={l.ligne + ':' + (l.debut ?? '')} className="rig-demande-traitement__session">
-            <div><b>{`Session ${l.ligne}`}</b>{` · ${horodatage(l.le, true)} · `}<b>{l.etatSortie === '' ? 'en cours' : l.etatSortieLibelle}</b></div>
-            <div>{`${horodatage(l.debut)}${l.fin ? ` → ${horodatage(l.fin)}` : ''}${l.agent ? ` · ${l.agent}` : ''}${l.poste ? ` · ${l.poste}` : ''}`}</div>
-          </li>
-        ))}
-        {h.lignes.length === 0 && <li>Aucune ligne au rapport général.</li>}
-      </ol>
+      <MosaiqueDe groupes={[
+        { titre: 'Rapport général', champs: h.lignes.length, liste: true, teinte: 'bleu', compte: `${h.lignes.length} session(s) · ${h.etat}`, contenu: (
+          <ol className="rig-registre-sessions">
+            {h.lignes.map((l) => (
+              <li key={l.ligne + ':' + (l.debut ?? '')} className="rig-demande-traitement__session">
+                <div><b>{`Session ${l.ligne}`}</b>{` · ${horodatage(l.le, true)} · `}<b>{l.etatSortie === '' ? 'en cours' : l.etatSortieLibelle}</b></div>
+                <div>{`${horodatage(l.debut)}${l.fin ? ` → ${horodatage(l.fin)}` : ''}${l.agent ? ` · ${l.agent}` : ''}${l.poste ? ` · ${l.poste}` : ''}`}</div>
+              </li>
+            ))}
+            {h.lignes.length === 0 && <li>Aucune ligne au rapport général.</li>}
+          </ol>
+        ) },
+      ]} />
     </div>
   )
 }
@@ -316,22 +321,25 @@ export function lignesSaisie(saisie: string | null): string[] {
 export function PanneauReprise({ reprise, ouvrir, qualifier }: { reprise: RepriseDemande; ouvrir: (dossier: string) => void; qualifier: () => void }) {
   const saisie = lignesSaisie(reprise.saisie)
   return (
-    <div className="rig-demande-traitement" style={Cadre} aria-label="Reprise de la demande">
-      <Intitule className="rig-kicker">Traiter</Intitule>
-      <Annonce texte={compteRendu(reprise.fait, reprise.message)} />
-      {reprise.etape !== null && (
-        <>
-          <p className="rig-eg-annonce">{`Vous en étiez à l’étape ${reprise.etape + 1}` +
-            (reprise.interrompueLe ? `, interrompue le ${horodatage(reprise.interrompueLe)}.` : '.')}</p>
-          {saisie.length > 0 && <ul className="rig-demande-traitement__saisie">{saisie.map((l) => <li key={l}>{l}</li>)}</ul>}
-        </>
-      )}
-      <div className="rig-criteres__actions">
-        {reprise.fait && reprise.dossier !== '' && (
-          <button type="button" className="rig-bouton rig-bouton--fort" onClick={() => ouvrir(reprise.dossier)}>{`Ouvrir le dossier ${reprise.dossier}`}</button>
-        )}
-        {reprise.aQualifier && <button type="button" className="rig-bouton rig-bouton--fort" onClick={qualifier}>Modifier la demande</button>}
-      </div>
+    <div className="rig-demande-traitement rig-registre-pile" aria-label="Reprise de la demande">
+      <MosaiqueDe groupes={[
+        { titre: 'Traiter la demande', champs: 3, teinte: 'bleu', contenu: <>
+          <Annonce texte={compteRendu(reprise.fait, reprise.message)} />
+          {reprise.etape !== null && (
+            <>
+              <p className="rig-eg-annonce">{`Vous en étiez à l’étape ${reprise.etape + 1}` +
+                (reprise.interrompueLe ? `, interrompue le ${horodatage(reprise.interrompueLe)}.` : '.')}</p>
+              {saisie.length > 0 && <ul className="rig-demande-traitement__saisie">{saisie.map((l) => <li key={l}>{l}</li>)}</ul>}
+            </>
+          )}
+          <div className="rig-registre-gestes rig-gestes-hauts">
+            {reprise.fait && reprise.dossier !== '' && (
+              <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={() => ouvrir(reprise.dossier)}>{`Ouvrir le dossier ${reprise.dossier}`}</button>
+            )}
+            {reprise.aQualifier && <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={qualifier}>Modifier la demande</button>}
+          </div>
+        </> },
+      ]} />
     </div>
   )
 }
@@ -361,42 +369,43 @@ export function PanneauActivite({ traitements, libellesTraitements, fermer }: {
 
   const a = vue?.valeur ?? null
   return (
-    <section className="rig-demande-traitement rig-demande-traitement--activite" style={Cadre} aria-label="Activité des agents">
-      <Intitule className="rig-kicker">Activité des agents</Intitule>
-      <div className="rig-criteres__paire">
-        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Du</span>
-          <input className="rig-saisie-champ__saisie" type="date" value={du} onChange={(e) => setDu(e.target.value)} /></label>
-        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Au</span>
-          <input className="rig-saisie-champ__saisie" type="date" value={au} onChange={(e) => setAu(e.target.value)} /></label>
-        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Agent</span>
-          <select className="rig-saisie-champ__saisie" value={agent} onChange={(e) => setAgent(e.target.value)}>
-            <option value="">Tous</option>
-            {(a?.agents ?? []).map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
-          </select></label>
-        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Service</span>
-          <select className="rig-saisie-champ__saisie" value={service} onChange={(e) => setService(e.target.value)}>
-            <option value="">Tous</option>
-            {(a?.services ?? []).map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
-          </select></label>
-      </div>
-      <div className="rig-criteres__paire">
-        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Traitement</span>
-          <select className="rig-saisie-champ__saisie" value={processus} onChange={(e) => setProcessus(e.target.value)}>
-            <option value="">Tous</option>
-            {traitements.map((t, i) => <option key={t} value={t}>{libellesTraitements[i] ?? t}</option>)}
-          </select></label>
-        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">État de la demande</span>
-          <select className="rig-saisie-champ__saisie" value={etat} onChange={(e) => setEtat(e.target.value)}>
-            <option value="">Tous</option>
-            {(a?.etats ?? []).map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
-          </select></label>
-        <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">N° de dossier</span>
-          <input className="rig-saisie-champ__saisie" value={dossier} onChange={(e) => setDossier(e.target.value)} /></label>
-      </div>
-      <div className="rig-criteres__actions">
-        <button type="button" className="rig-bouton rig-bouton--fort" onClick={() => { void controler() }}>Contrôler l’activité</button>
-        <button type="button" className="rig-bouton" onClick={fermer}>Fermer</button>
-      </div>
+    <section className="rig-demande-traitement rig-demande-traitement--activite rig-registre-pile" aria-label="Activité des agents">
+      <MosaiqueDe groupes={[
+        { titre: 'Activité des agents', champs: 9, teinte: 'cyan', contenu: <>
+          <div className="rig-bloc__champs">
+            <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Du</span>
+              <input className="rig-saisie-champ__saisie" type="date" value={du} onChange={(e) => setDu(e.target.value)} /></label>
+            <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Au</span>
+              <input className="rig-saisie-champ__saisie" type="date" value={au} onChange={(e) => setAu(e.target.value)} /></label>
+            <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Agent</span>
+              <select className="rig-saisie-champ__saisie" value={agent} onChange={(e) => setAgent(e.target.value)}>
+                <option value="">Tous</option>
+                {(a?.agents ?? []).map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
+              </select></label>
+            <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Service</span>
+              <select className="rig-saisie-champ__saisie" value={service} onChange={(e) => setService(e.target.value)}>
+                <option value="">Tous</option>
+                {(a?.services ?? []).map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
+              </select></label>
+            <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Traitement</span>
+              <select className="rig-saisie-champ__saisie" value={processus} onChange={(e) => setProcessus(e.target.value)}>
+                <option value="">Tous</option>
+                {traitements.map((t, i) => <option key={t} value={t}>{libellesTraitements[i] ?? t}</option>)}
+              </select></label>
+            <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">État de la demande</span>
+              <select className="rig-saisie-champ__saisie" value={etat} onChange={(e) => setEtat(e.target.value)}>
+                <option value="">Tous</option>
+                {(a?.etats ?? []).map((x) => <option key={x.valeur} value={x.valeur}>{x.libelle}</option>)}
+              </select></label>
+            <label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">N° de dossier</span>
+              <input className="rig-saisie-champ__saisie" value={dossier} onChange={(e) => setDossier(e.target.value)} /></label>
+          </div>
+          <div className="rig-registre-gestes rig-gestes-hauts">
+            <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={() => { void controler() }}>Contrôler l’activité</button>
+            <button type="button" className="rig-lm-outil" onClick={fermer}>Fermer</button>
+          </div>
+        </> },
+      ]} />
       {vue && a === null && <Annonce texte={{ refus: vue.message ?? 'L’activité ne se lit pas.' }} />}
       {a && a.message && <p className="rig-eg-annonce" role="status">{a.message}</p>}
       {a && a.lignes.length > 0 && (

@@ -105,7 +105,7 @@ describe('Application : les gestes du plan de travail', () => {
 
   it('une vue plus ancienne que le dernier geste n\'est pas montree ; celle qui le porte l\'est', () => {
     const { container, rerender, geste, plan } = rendre(vueApplication({ proc: proc({ libelle: 'Factures' }) }))
-    const titre = () => container.querySelector('.rig-proc .rig-nonmaq__titre')!.textContent
+    const titre = () => container.querySelector('.rig-proc .rig-nonmaq .rig-bloc__titre')!.textContent
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent.keyDown(document, { key: 'Escape' })
     // La reponse au 1er geste arrive : le 2e est encore en route, rien ne bouge.
@@ -239,7 +239,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
     montrer(vueApplication({ barre: true, onglets: deux, proc: creances }))
     const ecrans = [...container.querySelectorAll<HTMLElement>('.rig-proc')]
     expect(ecrans.map((e) => e.style.display)).toEqual(['none', ''])
-    expect(ecrans[1]!.querySelector('.rig-nonmaq__titre')!.textContent).toBe('Creances')
+    expect(ecrans[1]!.querySelector('.rig-nonmaq .rig-bloc__titre')!.textContent).toBe('Creances')
 
     // Retour : le meme panneau (meme noeud, rien n'a ete reconstruit), visible.
     montrer(vueApplication({ barre: true, onglets: deux, proc: commandes }))

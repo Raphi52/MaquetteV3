@@ -43,7 +43,7 @@ import {
   actionsExportCopie, normaliser, rouvrirCriteres, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 import { Exemple, ZoneSaisir } from './formes/commun'
-import { Intitule } from '../composants/Vignette'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 
 /** La pastille du type : la teinte la plus proche de la couleur de son filet (rig-charte.css, .rig-actualite__type--…).
  *  Le socle n'a pas de dore : Procedure prend l'orange, comme Panne. Le tableau d'avant les montrait deja en deux
@@ -166,8 +166,8 @@ export function EcranActualites() {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>{edition.titre}</Intitule>
-
+        <Mosaique>
+        <Bloc titre={edition.titre} teinte="bleu" large>
         <ZoneSaisir titre={edition.titre} nombre={branchee ? 6 : 5}>
           <label className="rig-saisie-champ rig-saisie-champ--pleine">
             <span className="rig-saisie-champ__libelle">Titre</span>
@@ -234,11 +234,13 @@ export function EcranActualites() {
         </ZoneSaisir>
 
         {/* « Enregistrer » ecrit la modification en cours ; « Publier », une actualite neuve ou la copie en cours. */}
+        <div className="rig-cadre-gestes rig-cadre-gestes--pied">
         <button className="rig-bouton rig-bouton--fort" disabled={!vue.peutPublier}
                 onClick={() => (edition === Editions.modification ? geste('Enregistrer') : geste('Publier'))}>{edition.bouton}</button>
         {edition !== Editions.ajout && (
           <button className="rig-bouton" onClick={() => geste('Annuler')}>Annuler</button>
         )}
+        </div>
 
         {vue.compteRendu.length > 0 && (
           <div className="rig-alerte">
@@ -249,10 +251,11 @@ export function EcranActualites() {
           </div>
         )}
 
-        <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">{branchee ? 'Source' : 'Source partagee'}</Intitule>
+        </Bloc>
+        <Bloc titre={branchee ? 'Source' : 'Source partagee'} teinte="gris" large>
           <div className="rig-alerte__detail">{vue.cheminPartage}</div>
-        </div>
+        </Bloc>
+        </Mosaique>
       </aside>
 
       <ListeModerne etiquette="Actualites publiees">

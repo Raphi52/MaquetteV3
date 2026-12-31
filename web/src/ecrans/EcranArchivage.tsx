@@ -40,7 +40,7 @@
 import { useEffect, useState } from 'react'
 import { useBrouillon, useFinDeSaisie, useRepere } from '../brouillons'
 import { appeler } from '../pont'
-import { avecChamp, useSaisieDepliee } from './guichet/saisie'
+import { avecChamp } from './guichet/saisie'
 import { Annonce, TuileLue, ZoneLire, ZoneSaisir, type CompteRendu, type ResultatGesteVue } from './formes/commun'
 import { ProvenanceEcran, type ModeLecture } from '../provenance'
 import { contientSansCasse, dateCourte, entierLisible, estBlanc } from '../criteres'
@@ -49,6 +49,7 @@ import {
   actionsExportCopie, useSelectionListe, type Teinte,
 } from '../composants/ListeModerne'
 import { Intitule } from '../composants/Vignette'
+import { MosaiqueDe } from './guichet/MosaiqueDe'
 
 interface LigneArchi {
   dossier: string
@@ -118,7 +119,6 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
   // Le libelle filtre aussi la liste : il reste a l'ecran une fois le bordereau prepare.
   const [saisie, setSaisie] = useBrouillon<SaisieBordereau>('bordereau', {}, { resteApresEcriture: true })
   const finie = useFinDeSaisie()
-  useSaisieDepliee(Object.keys(saisie).length > 0)
   // v2 : ult_TextListe, le libelle associe a la case ult_CBListe.
   const libelleListe = saisie.libelle ?? ''
   const setLibelleListe = (v: string) => setSaisie((s) => avecChamp(s, 'libelle', v, ''))
@@ -241,42 +241,6 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
             </select>
           </label>
         </div>
-
-        <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Bordereau</Intitule>
-          <ZoneSaisir titre="Bordereau" nombre={enBase ? 2 : 3}>
-            <label className="rig-saisie-champ rig-saisie-champ--pleine">
-              <span className="rig-saisie-champ__libelle">Libelle de la liste</span>
-              <input className="rig-saisie-champ__saisie" value={libelleListe} onChange={(e) => setLibelleListe(e.target.value)} />
-            </label>
-            {!enBase && (
-              <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                <span className="rig-saisie-champ__libelle">Nombre de dossiers</span>
-                <input className="rig-saisie-champ__saisie" type="number" min="1" max="999" value={nbDossiersTexte}
-                       onChange={(e) => saisirNbDossiers(e.target.value)} />
-              </label>
-            )}
-            <label className="rig-saisie-champ rig-saisie-champ--pleine">
-              <span className="rig-saisie-champ__libelle">Imprimante</span>
-              <select className="rig-saisie-champ__saisie" value={imprimante} onChange={(e) => setImprimante(e.target.value)}>
-                <option>Greffe - Etage 1</option>
-                <option>Greffe - Accueil</option>
-                <option>PDF (fichier)</option>
-              </select>
-            </label>
-          </ZoneSaisir>
-          {vue !== null && enBase && (
-            // En base, le compte de RIG v2 (ult_NbDossiers, « Nombre de dossiers (max 150) »), en lecture.
-            <ZoneLire titre="Bordereau">
-              <TuileLue libelle="Nombre de dossiers" valeur={vue.total} titre="Le nombre de dossiers de la recherche de RIG v2 (max 150 pour un bordereau)" />
-            </ZoneLire>
-          )}
-        </div>
-
-        <div className="rig-criteres__actions">
-          <button className="rig-bouton rig-bouton--fort" disabled={envoi} onClick={() => void preparer()}>Preparer le bordereau</button>
-        </div>
-        <Annonce texte={compteRendu} />
       </aside>
 
       <ListeModerne etiquette="Formalites retenues">
@@ -290,6 +254,44 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
         {vue !== null && enBase && vue.total >= vue.maxBordereau && (
           <p className="rig-eg-note" role="note">{`${vue.total} dossiers : RIG v2 n'admet le bordereau que pour moins de ${vue.maxBordereau} dossiers.`}</p>
         )}
+
+        <div className="rig-registre-fiche">
+          <MosaiqueDe groupes={[
+            { titre: 'Bordereau', champs: 3, contenu: <>
+              <ZoneSaisir titre="Bordereau" nombre={enBase ? 2 : 3}>
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Libelle de la liste</span>
+                  <input className="rig-saisie-champ__saisie" value={libelleListe} onChange={(e) => setLibelleListe(e.target.value)} />
+                </label>
+                {!enBase && (
+                  <label className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">Nombre de dossiers</span>
+                    <input className="rig-saisie-champ__saisie" type="number" min="1" max="999" value={nbDossiersTexte}
+                           onChange={(e) => saisirNbDossiers(e.target.value)} />
+                  </label>
+                )}
+                <label className="rig-saisie-champ">
+                  <span className="rig-saisie-champ__libelle">Imprimante</span>
+                  <select className="rig-saisie-champ__saisie" value={imprimante} onChange={(e) => setImprimante(e.target.value)}>
+                    <option>Greffe - Etage 1</option>
+                    <option>Greffe - Accueil</option>
+                    <option>PDF (fichier)</option>
+                  </select>
+                </label>
+              </ZoneSaisir>
+              {vue !== null && enBase && (
+                // En base, le compte de RIG v2 (ult_NbDossiers, « Nombre de dossiers (max 150) »), en lecture.
+                <ZoneLire titre="Bordereau">
+                  <TuileLue libelle="Nombre de dossiers" valeur={vue.total} titre="Le nombre de dossiers de la recherche de RIG v2 (max 150 pour un bordereau)" />
+                </ZoneLire>
+              )}
+              <div className="rig-registre-gestes rig-gestes-hauts">
+                <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void preparer()}>Preparer le bordereau</button>
+              </div>
+            </> },
+          ]} />
+          <Annonce texte={compteRendu} />
+        </div>
 
         <VuesListe vues={vuesType.map((v) => ({ cle: v.cle, libelle: v.libelle,
                                                 ...(enBase && v.cle !== typeRcs ? {} : { compte: retenir(v.cle).length }) }))}

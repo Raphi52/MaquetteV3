@@ -21,11 +21,12 @@ describe('EcranOuvertureDossier', () => {
     expect((screen.getByLabelText('N° SIREN') as HTMLInputElement).value).toBe('512345678')
     await waitFor(() => expect((screen.getByLabelText('Date d\'immatriculation') as HTMLInputElement).value).toBe('2026-09-09'))
     // « À saisir / À lire » (conv-2576).
-    expect(libellesZone('Ouverture d\'un dossier', 'à saisir')).toEqual(['D\'ou vient la demande', 'N° SIREN', 'Date d\'immatriculation', 'Denomination',
-      'Forme juridique utilisee', 'Montant du capital', 'Code NAF', 'Monnaie', 'Activites (indiquees sur le Kbis)', 'Adresse du siege', 'Dirigeant', 'Qualite'])
-    expect(document.querySelector('.rig-eg-zone__detail')!.textContent).toBe('12 champs')
+    expect(['La demande', 'La société', 'Le siège', 'Le dirigeant'].map((bloc) => libellesZone(bloc, 'à saisir'))).toEqual([
+      ['D\'ou vient la demande', 'N° SIREN', 'Date d\'immatriculation'],
+      ['Denomination', 'Forme juridique utilisee', 'Montant du capital', 'Code NAF', 'Monnaie', 'Activites (indiquees sur le Kbis)'],
+      ['Adresse du siege'], ['Dirigeant', 'Qualite']])
     expect(synthese()).toBe('0 dossier(s)')
-    expect(screen.getByText('Aucun dossier ouvert pour l\'instant : remplissez la fiche a gauche.')).toBeTruthy()
+    expect(screen.getByText('Aucun dossier ouvert pour l\'instant : remplissez la fiche.')).toBeTruthy()
   })
 
   it('ouvre le dossier par le pont, puis vide la fiche ; un refus la garde', async () => {

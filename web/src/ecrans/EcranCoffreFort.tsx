@@ -50,6 +50,7 @@ import {
   PiedListe, PointEtat, VuesListe, actionsExportCopie, teinteStatut, useSelectionListe,
 } from '../composants/ListeModerne'
 import { avecChamp, useNombreRepere, useSaisieDepliee } from './guichet/saisie'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 interface DepotCoffre {
@@ -359,10 +360,15 @@ export function EcranCoffreFort() {
 
         {s && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
-            <Intitule className="rig-kicker">Historique de {s.code} ({nbLignes.valeur} ligne(s) au plus)</Intitule>
-            <ul className="rig-historique__liste">
-              {s.historique.slice(0, Math.max(nbLignes.valeur, 1)).map((h, i) => <li key={i}>{h}</li>)}
-            </ul>
+            <Mosaique>
+              <Bloc titre={`Historique de ${s.code} (${nbLignes.valeur} ligne(s) au plus)`} teinte="ardoise" sujet="Historique" large>
+                {s.historique.length === 0 ? <p className="rig-eg-note">Aucune ligne d'historique pour ce depot.</p> : (
+                  <ul className="rig-historique__liste">
+                    {s.historique.slice(0, Math.max(nbLignes.valeur, 1)).map((h, i) => <li key={i}>{h}</li>)}
+                  </ul>
+                )}
+              </Bloc>
+            </Mosaique>
           </div>
         )}
 

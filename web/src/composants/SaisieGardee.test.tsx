@@ -517,7 +517,7 @@ describe('Le programme rouvert', () => {
     const geste = vi.fn((..._: unknown[]) => resultat({ fait: true, message: 'Enregistre.' }))
     demarrer(ouvert(ecran(d)), { 'EcranGenere.Lignes': () => base([]), 'EcranGenere.Fiche': ficheA({ ...lue, Ville: 'Beauvais' }), 'EcranGenere.Geste': geste })
     await waitFor(() => expect(screen.getAllByText('Affaire A').length).toBeGreaterThan(0))
-    expect(screen.getByRole('button', { name: /Suite/ }).getAttribute('aria-current')).toBe('true')
+    expect(screen.getByRole('button', { name: /Suite/ }).getAttribute('aria-current')).toBe('step')
     fireEvent.click(screen.getByRole('button', { name: /Demandeur/ }))
     expect([valeur('Nom'), valeur('Ville')]).toEqual(['DUPOND', 'Beauvais'])
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
