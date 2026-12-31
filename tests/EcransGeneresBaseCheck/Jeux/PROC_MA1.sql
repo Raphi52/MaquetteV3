@@ -11,14 +11,18 @@ IF NOT EXISTS (SELECT 1 FROM v2.CODE_TARIF_BODACC WHERE R_CODETARIFB_VALEUR = ''
     INSERT INTO v2.CODE_TARIF_BODACC (R_CODETARIFB_VALEUR, R_CODETARIFB_LIBELLE_ECRAN, R_CODETARIFB_MONTANT, R_CODETARIFB_MONNAIE) VALUES (''1'', ''Modification RCS A'', 45.00, ''EUR'');
 IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''B0001'') INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''B0001'', ''1'');
 -- Les articles de RIG_DEV : 26-RCMPP et 26-43 (32,20 HT), la taxe 831 sans prix ; 26-RCMAC, 26-62 et 26-63 (2,03 HT). Le 802 est celui de PROC_MMA.sql, joué après : posé ici s''il manque, aux mêmes valeurs.
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (9030101, ''26-RCMPP'', ''Modification d''''une personne physique'', 0, ''TI'', ''20260302'', ''A'', ''26-RCMPP'', 2300191), (9030102, ''26-43'', ''Inscriptions modificatives pour les personnes visées au numéro 39'', 32.20, ''PR'', ''20260302'', ''A'', ''26-43'', 2300191),
-    (9030103, ''831'', ''TAXES BODACC (Modification Commerçant)'', 0, ''PR'', ''20070203'', ''A'', ''831'', 2300191), (9030104, ''26-RCMAC'', ''Modification d''''un agent commercial'', 0, ''TI'', ''20260302'', ''A'', ''26-RCMAC'', 2300191),
-    (9030107, ''B260'', ''MODIFICATION COMMERCANT'', 45.00, ''BO'', ''20180101'', ''A'', ''B260'', NULL),
-    (9030105, ''26-62'', ''Inscription modificative'', 2.03, ''PR'', ''20260302'', ''A'', ''26-62'', 2300191), (9030106, ''26-63'', ''Extrait d''''inscription de la déclaration'', 2.03, ''PR'', ''20260302'', ''A'', ''26-63'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (9030103, 9030107, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP)
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (9030101, ''26-RCMPP'', ''Modification d''''une personne physique'', 0, ''TI'', ''20260302'', ''A'', 2300191), (9030102, ''26-43'', ''Inscriptions modificatives pour les personnes visées au numéro 39'', 32.20, ''PR'', ''20260302'', ''A'', 2300191),
+    (9030103, ''831'', ''TAXES BODACC (Modification Commerçant)'', 0, ''PR'', ''20070203'', ''A'', 2300191), (9030104, ''26-RCMAC'', ''Modification d''''un agent commercial'', 0, ''TI'', ''20260302'', ''A'', 2300191),
+    (9030107, ''B260'', ''MODIFICATION COMMERCANT'', 45.00, ''BO'', ''20180101'', ''A'', 1500291),
+    (9030105, ''26-62'', ''Inscription modificative'', 2.03, ''PR'', ''20260302'', ''A'', 2300191), (9030106, ''26-63'', ''Extrait d''''inscription de la déclaration'', 2.03, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (9030103, 9030107, 1);
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
 SELECT 9030100 + ROW_NUMBER() OVER (ORDER BY v.a, p.d), p.de + v.a, p.vers + v.a, p.d, ''R-'' + v.a, p.r FROM (VALUES (''RCMPP''), (''43''), (''RCMAC''), (''62''), (''63'')) AS v (a) CROSS JOIN (VALUES (''21-'', ''24-'', ''20240501'', 5), (''24-'', ''26-'', ''20260302'', 6)) AS p (de, vers, d, r);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''MR''), (''MME'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
 SET IDENTITY_INSERT rcs.Adresse ON;

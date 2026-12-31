@@ -576,9 +576,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
     private async Task EnrolementSurRequeteAsync()
     {
         await Sql("""
-            IF OBJECT_ID(N'v2.CEP_ARTICLE') IS NULL
-                CREATE TABLE v2.CEP_ARTICLE (CEPAR_ID_CEPAR int NOT NULL PRIMARY KEY, CEPAR_CODE_EVE_PRO varchar(10) NOT NULL, CEPAR_TYPE_EP varchar(1) NOT NULL,
-                    CEPAR_CODE_ARTICLE varchar(20) NOT NULL, CEPAR_NOMBRE varchar(20) NULL, CEPAR_CONDITION varchar(255) NULL, CEPAR_NUM_ORDRE smallint NULL);
             -- Les colonnes des parties possibles d'une PC (GetPartiesPossiblesFromPC), celles de RIG_DEV (copie de dev lue le 09/12/2026).
             -- Les décisions d'une instance (Instance.JugéeEtTerminée : l'instance de clôture « en cours »), aux colonnes de RIG_DEV.
             IF OBJECT_ID(N'jeu.IntervenantProcedureV2') IS NOT NULL AND COL_LENGTH('jeu.IntervenantProcedureV2', 'INTRP_DATE_FIN') IS NULL ALTER TABLE jeu.IntervenantProcedureV2 ADD INTRP_DATE_FIN datetime NULL;

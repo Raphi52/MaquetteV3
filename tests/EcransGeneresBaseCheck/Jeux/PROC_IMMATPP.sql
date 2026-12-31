@@ -39,18 +39,23 @@ IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0010'
 
 -- Les articles de la facture d''un commercant (RIG_DEV, facture 26-019280 de D2608300090) : le titre 26-RCIPP sans composition (son
 -- commentaire « PP <NOM> »), l''immatriculation par creation 26-41 (18,12 HT, le 201 BIS de RIG v2 ; libelles de RIG_DEV) ; correspondances 21 -> 24 -> 26.
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (2903101, ''26-RCIPP'', ''Immatriculation d''''une personne physique'', 0, ''TI'', ''20260302'', ''A'', ''26-RCIPP'', 2300191),
-    (2903102, ''26-41'', ''Immatriculation principale par création d''''une entreprise, personne physique'', 18.12, ''PR'', ''20260302'', ''A'', ''26-41'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (2903101, ''26-RCIPP'', ''Immatriculation d''''une personne physique'', 0, ''TI'', ''20260302'', ''A'', 2300191),
+    (2903102, ''26-41'', ''Immatriculation principale par création d''''une entreprise, personne physique'', 18.12, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (2903401, ''21-RCIPP'', ''24-RCIPP'', ''20240501'', ''R-RCIPP'', 5), (2903402, ''24-RCIPP'', ''26-RCIPP'', ''20260302'', ''R-RCIPP'', 6),
     (2903403, ''21-41'', ''24-41'', ''20240501'', ''R-201bis'', 5), (2903404, ''24-41'', ''26-41'', ''20260302'', ''R-201bis'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 -- L''acte de greffe 21-1 (26-1, pose par PROC_IMMAT.sql) que le refus d''une A1_C ou d''une B1_T facture sans le titre en composition (refus
 -- D2607900022 et D2605400965 de RIG_DEV : RCRET, 1, 806) ; correspondances 21 -> 24 -> 26 de RIG_DEV (R-101).
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP)
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
 SELECT v.i, v.b, v.c, v.d, ''R-101'', v.p FROM (VALUES (2903405, ''21-1'', ''24-1'', ''20240501'', 5), (2903406, ''24-1'', ''26-1'', ''20260302'', 6)) AS v (i, b, c, d, p)
-WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP AS x WHERE x.ARTCO_CODE_ARTICLE_BASE = v.b AND x.ARTCO_DATE_DEBUT = v.d);
+WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle AS x WHERE x.CodeArticleRemplace = v.b AND x.DateDebut = v.d);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- Le commercant deja immatricule (demande 2901003) : son SIREN 290100015 est deja porte.
 SET IDENTITY_INSERT rcs.Adresse ON;

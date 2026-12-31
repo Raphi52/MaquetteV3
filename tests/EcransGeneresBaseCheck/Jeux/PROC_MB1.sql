@@ -109,16 +109,19 @@ WHERE Code IN (''GERAN'', ''LIQ'');
 
 -- Les articles de la facture d''une MB1 (factures 26-019364 et 26-019169 de RIG_DEV ; groupe de TVA 2300191 de PROC_ARTICLE.sql) : 26-RCMPM titre sans
 -- composition, 26-44 (42,26 HT), la taxe 833 (25,62 HT dans ARTICLE comme dans RIG_DEV, facturée sans prix : sa charge B630 de 116 seule) ; 26-52 et les titres du refus sont ceux de PROC_IMMAT.sql.
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (3203101, ''26-RCMPM'', ''Modification d''''une personne morale'', 0, ''TI'', ''20260302'', ''A'', ''26-RCMPM'', 2300191),
-    (3203102, ''26-44'', ''Inscriptions modificatives pour les personnes visées au numéro 1'', 42.26, ''PR'', ''20260302'', ''A'', ''26-44'', 2300191),
-    (3203103, ''833'', ''TAXES BODACC (Modification Société)'', 25.62, ''PR'', ''20070203'', ''A'', ''833'', 2300191),
-    (3203104, ''B630'', ''Taxe BODACC de la modification d''''une société'', 116.00, ''BO'', ''20180101'', ''A'', ''B630'', NULL);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (3203103, 3203104, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (3203101, ''26-RCMPM'', ''Modification d''''une personne morale'', 0, ''TI'', ''20260302'', ''A'', 2300191),
+    (3203102, ''26-44'', ''Inscriptions modificatives pour les personnes visées au numéro 1'', 42.26, ''PR'', ''20260302'', ''A'', 2300191),
+    (3203103, ''833'', ''TAXES BODACC (Modification Société)'', 25.62, ''PR'', ''20070203'', ''A'', 2300191),
+    (3203104, ''B630'', ''Taxe BODACC de la modification d''''une société'', 116.00, ''BO'', ''20180101'', ''A'', 1500291);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (3203103, 3203104, 1);
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (3203401, ''21-RCMPM'', ''24-RCMPM'', ''20240501'', ''R-RCMPM'', 5), (3203402, ''24-RCMPM'', ''26-RCMPM'', ''20260302'', ''R-RCMPM'', 6),
     (3203403, ''21-44'', ''24-44'', ''20240501'', ''R-201'', 5), (3203404, ''24-44'', ''26-44'', ''20260302'', ''R-201'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- Les adresses : le siege actuel, le domicile des dirigeants.
 SET IDENTITY_INSERT rcs.Adresse ON;
@@ -301,9 +304,13 @@ INSERT INTO rcs.TypeEvenementRegistre (Code) SELECT v.c FROM (VALUES (''ENSE''),
 UPDATE rcs.TypeEvenementRegistre SET EstObjetDepot = 1, LibelleDeveloppe = CASE Code WHEN ''ENSE'' THEN N''Modification de l''''enseigne'' WHEN ''OETSN'' THEN N''Ouverture établissement secondaire sur notification'' ELSE N''Fermeture ets secondaire sur notification'' END,
     TypesRcs = CASE Code WHEN ''ENSE'' THEN ''A1;A2;AC;B1;B2;C1;C2;D1;D2'' ELSE ''A1;B1;C1;D1'' END WHERE Code IN (''ENSE'', ''OETSN'', ''FETSN'');
 INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique) SELECT v.c, ''O'', 0, 1 FROM (VALUES (''ENSE''), (''OETSN''), (''FETSN'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = v.c);
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (9030201, ''26-MY'', ''Modification sur notification'', 0, ''TI'', ''20260302'', ''A'', ''26-MY'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES (9030201, ''21-MY'', ''24-MY'', ''20240501'', ''R-MY'', 5), (9030202, ''24-MY'', ''26-MY'', ''20260302'', ''R-MY'', 6);
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (9030201, ''26-MY'', ''Modification sur notification'', 0, ''TI'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES (9030201, ''21-MY'', ''24-MY'', ''20240501'', ''R-MY'', 5), (9030202, ''24-MY'', ''26-MY'', ''20260302'', ''R-MY'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (9030201, ''2'', ''R'', ''du Lac'', ''73000'', ''CHAMBERY'', ''FRA''), (9030202, ''6'', ''R'', ''des Ateliers'', ''38000'', ''GRENOBLE'', ''FRA'');
 SET IDENTITY_INSERT rcs.Adresse OFF;

@@ -22,7 +22,7 @@ geste: Ajouter
 valeur: Libellé = ventes PUBLIQUES banc
 resultat: fait
 message: Catégorie « Ventes publiques banc » créée.
-controle: SELECT CONCAT(ARTCA_ID_ARTCA, '/', ARTCA_LIBELLE) FROM v2.ARTICLE_CATEGORIE WHERE ARTCA_LIBELLE LIKE 'Ventes publiques banc' => 2315905/Ventes publiques banc
+controle: SELECT CONCAT(Id, '/', Libelle) FROM fac.CategorieArticle WHERE Libelle LIKE 'Ventes publiques banc' => 2315905/Ventes publiques banc
 ---
 # Refus : renommer en un libelle qu'une AUTRE categorie porte. Jumeau accepte : le bloc suivant.
 geste: Modifier
@@ -32,13 +32,13 @@ resultat: refuse
 message: Une catégorie ayant le même libellé existe déjà dans la base de données.
 erreur: Libellé = Une catégorie ayant le même libellé existe déjà dans la base de données.
 ---
-# RENOMMEE (ARTICLE_CATEGORIE.MiseAJour : « Update ARTICLE_CATEGORIE SET ARTCA_LIBELLE = … »), mise en forme.
+# RENOMMEE (ARTICLE_CATEGORIE.MiseAJour : « Update ARTICLE_CATEGORIE SET Libelle = … »), mise en forme.
 geste: Modifier
 ids: 2315904
 valeur: Libellé = RENOMMÉE banc
 resultat: fait
 message: Catégorie « L15 à renommer » renommée « Renommée banc ».
-controle: SELECT ARTCA_LIBELLE FROM v2.ARTICLE_CATEGORIE WHERE ARTCA_ID_ARTCA = 2315904 => Renommée banc
+controle: SELECT Libelle FROM fac.CategorieArticle WHERE Id = 2315904 => Renommée banc
 ---
 # Refus : supprimer une categorie qu'un article porte (EtatSupprimable : 24-L15V, 26-L15V et la ventilation de 26-L15V), la ligne en rouge.
 # Jumeau accepte : le bloc suivant (2315903, sans article).
@@ -48,12 +48,12 @@ resultat: refuse
 message: Impossible de supprimer cette catégorie car elle est associé à un ou plusieurs articles.
 erreur: ligne 2315901 = Impossible de supprimer cette catégorie car elle est associé à un ou plusieurs articles.
 ---
-# SUPPRIMEE (ARTICLE_CATEGORIE.Suppression : « DELETE ARTICLE_CATEGORIE WHERE ARTCA_ID_ARTCA = … ») : une categorie sans article.
+# SUPPRIMEE (ARTICLE_CATEGORIE.Suppression : « DELETE ARTICLE_CATEGORIE WHERE Id = … ») : une categorie sans article.
 geste: Supprimer
 ids: 2315903
 resultat: fait
 message: Catégorie « L15 sans article » supprimée.
-controle: SELECT COUNT(*) FROM v2.ARTICLE_CATEGORIE WHERE ARTCA_ID_ARTCA = 2315903 => 0
+controle: SELECT COUNT(*) FROM fac.CategorieArticle WHERE Id = 2315903 => 0
 ---
 # La categorie creee au bloc 3, supprimee : les jeux suivants retrouvent les categories d'avant (sauf le renommage).
 geste: Supprimer

@@ -209,15 +209,15 @@ internal static partial class RejouerFormalite
             // Ce que le titre compose dans une autre version : la reference d'une vieille procedure est de sa periode (« 21-PCDEBCREDR24 » a « 21-106 », que RIG v2 n'a pas facture).
             string SansAnnee(string code) => code is [>= '0' and <= '9', >= '0' and <= '9', '-', ..] ? code[3..] : code;
             var autres = (await LireAsync(v3, """
-                SELECT DISTINCT f.ARTCL_CODE_ARTICLE_RIG AS c FROM v2.ARTICLE_COMPOSITION AS x JOIN v2.ARTICLE AS t ON t.ARTCL_ID_ARTCL = x.X_ARTCP_ID_ARTCL_PERE
-                JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = x.X_ARTCP_ID_ARTCL_FILS WHERE t.ARTCL_CODE_ARTICLE_RIG LIKE '__-' + @c
+                SELECT DISTINCT f.CodeArticle AS c FROM fac.ArticleComposant AS x JOIN fac.Article AS t ON t.Id = x.IdArticle
+                JOIN fac.Article AS f ON f.Id = x.IdArticleCompris WHERE t.CodeArticle LIKE '__-' + @c
                 """, ("@c", SansAnnee(T(a, "ARTUT_CODE_ARTICLE"))))).Select(x => T(x, "c"));
             // Le meme article deux fois sous un titre : tous se ressaisissent.
             bool Double(Dictionary<string, object?> x) => composes.Count(y => T(y, "ARTUT_CODE_ARTICLE") == T(x, "ARTUT_CODE_ARTICLE")) > 1;
             if (composes.Count == 0) continue;
             var actuelle = (await LireAsync(v3, """
-                SELECT f.ARTCL_CODE_ARTICLE_RIG AS c, ISNULL(x.X_ARTCP_QUANTITE, 1) AS q FROM v2.ARTICLE_COMPOSITION AS x JOIN v2.ARTICLE AS t ON t.ARTCL_ID_ARTCL = x.X_ARTCP_ID_ARTCL_PERE
-                JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = x.X_ARTCP_ID_ARTCL_FILS WHERE t.ARTCL_CODE_ARTICLE_RIG = @c
+                SELECT f.CodeArticle AS c, ISNULL(x.Quantite, 1) AS q FROM fac.ArticleComposant AS x JOIN fac.Article AS t ON t.Id = x.IdArticle
+                JOIN fac.Article AS f ON f.Id = x.IdArticleCompris WHERE t.CodeArticle = @c
                 """, ("@c", T(a, "ARTUT_CODE_ARTICLE")))).Select(x => (Code: T(x, "c"), Quantite: T(x, "q"))).ToList();
             var corrections = composes.Where(x => Double(x) || !actuelle.Contains((T(x, "ARTUT_CODE_ARTICLE"), T(x, "ARTUT_QUANTITE")))).Select(x => $"= {CodeDuJour(T(x, "ARTUT_CODE_ARTICLE"))} x {T(x, "ARTUT_QUANTITE")}")
                 .Concat(actuelle.Select(x => x.Code).Concat(autres).DistinctBy(SansAnnee).Where(x => composes.All(y => SansAnnee(T(y, "ARTUT_CODE_ARTICLE")) != SansAnnee(x))).Select(x => SansAnnee(x) == x ? x : "26-" + SansAnnee(x)).Select(x => $"= {x} x 0")).ToList();

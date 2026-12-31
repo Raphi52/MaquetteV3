@@ -73,22 +73,21 @@ internal static partial class BancRequisitions
     private static async Task PreparerAsync(string temoins)
     {
         await using var tarifs = new SqlCommand("""
-            SET IDENTITY_INSERT v2.ARTICLE ON;
-            INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-                ARTCL_STATUT, ARTCL_DATE_CREATION, ARTCL_ID_UTLST, ARTCL_ID_ARTGR, ARTCL_HUISSIER, ARTCL_REGROUPE_FACTURE)
-            SELECT j.id, j.code, j.code, j.libelle, j.prix, j.type, j.date, j.statut, j.date, 0, j.groupe, 0, 0
+            SET IDENTITY_INSERT fac.Article ON;
+            INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, CreeLe, IdCompte, IdGroupeArticle, EstHuissier, EstRegroupeEnFacture)
+            SELECT j.id, j.code, j.libelle, j.prix, j.type, j.date, j.statut, j.date, (SELECT Id FROM soc.Compte WHERE IdV2 = 0), j.groupe, 0, 0
             FROM OPENJSON(@json, '$.articles') WITH (id int, code varchar(30), libelle varchar(255), prix money, type varchar(10), date datetime, statut varchar(1), groupe int) AS j
-            WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE AS a WHERE a.ARTCL_ID_ARTCL = j.id);
-            SET IDENTITY_INSERT v2.ARTICLE OFF;
-            INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE, X_ARTCP_CLASSEMENT)
+            WHERE NOT EXISTS (SELECT 1 FROM fac.Article AS a WHERE a.Id = j.id);
+            SET IDENTITY_INSERT fac.Article OFF;
+            INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite, Ordre)
             SELECT j.pere, j.fils, j.quantite, j.classement FROM OPENJSON(@json, '$.compositions') WITH (pere int, fils int, quantite int, classement int) AS j
-            WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_COMPOSITION AS c WHERE c.X_ARTCP_ID_ARTCL_PERE = j.pere AND c.X_ARTCP_ID_ARTCL_FILS = j.fils);
-            SET IDENTITY_INSERT v2.ARTICLE_CORRESP ON;
-            INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP, ARTCO_DATE_DEBUT)
+            WHERE NOT EXISTS (SELECT 1 FROM fac.ArticleComposant AS c WHERE c.IdArticle = j.pere AND c.IdArticleCompris = j.fils);
+            SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+            INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, Regroupement, IdPeriodeTarif, DateDebut)
             SELECT j.id, j.base, j.corresp, j.regroupement, j.periode, '19000101'
             FROM OPENJSON(@json, '$.correspondances') WITH (id int, base varchar(30), corresp varchar(30), regroupement varchar(100), periode int) AS j
-            WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP AS c WHERE c.ARTCO_ID_ARTCO = j.id);
-            SET IDENTITY_INSERT v2.ARTICLE_CORRESP OFF;
+            WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle AS c WHERE c.Id = j.id);
+            SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
             """, _cn, _tx);
         tarifs.Parameters.AddWithValue("@json", File.ReadAllText(Path.Combine(temoins, "requisitions-tarifs.json")));
         await tarifs.ExecuteNonQueryAsync();
@@ -236,7 +235,7 @@ internal static partial class BancRequisitions
             {
                 await PreparerAsync(temoins);
                 foreach (var p in t.Prix?.Split(';') ?? [])
-                    if (p.Split('=') is [var article, var prix]) await LireAsync("UPDATE v2.ARTICLE SET ARTCL_PRIX_UHT = CAST(@p AS money) WHERE ARTCL_CODE_ARTICLE_RIG = @a", ("@p", prix), ("@a", article));
+                    if (p.Split('=') is [var article, var prix]) await LireAsync("UPDATE fac.Article SET PrixUnitaire = CAST(@p AS money) WHERE CodeArticle = @a", ("@p", prix), ("@a", article));
                 var issue = await Terminer(t.Jour, await ValeursAsync(t.Commandes, t.Envoi));
                 if (issue is not IssueGeste.Fait fait) { Exiger(false, $"{t.Numero} ({string.Join(" + ", t.Commandes)}, {t.Envoi}) refusée : {(issue as IssueGeste.Refus)?.Motif}"); continue; }
                 var lues = (await LireAsync(Export, ("@n", fait.Ids[0]))).Select(l => (string)l[0]).ToList();

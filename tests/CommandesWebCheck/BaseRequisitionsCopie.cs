@@ -124,7 +124,7 @@ internal static partial class BancRequisitions
             try
             {
                 await PreparerAsync(temoins);
-                await LireAsync($"UPDATE a SET ARTCL_PRIX_UHT = u.ARTUT_PRIX_UHT FROM v2.ARTICLE AS a JOIN [{v2}].dbo.ARTICLE_UTILISE AS u ON u.ARTUT_CODE_ARTICLE = a.ARTCL_CODE_ARTICLE_RIG WHERE u.ARTUT_NUM_DEMANDE = @n", ("@n", numero));
+                await LireAsync($"UPDATE a SET PrixUnitaire = u.ARTUT_PRIX_UHT FROM fac.Article AS a JOIN [{v2}].dbo.ARTICLE_UTILISE AS u ON u.ARTUT_CODE_ARTICLE = a.CodeArticle WHERE u.ARTUT_NUM_DEMANDE = @n", ("@n", numero));
                 var issue = await EcritureRequisitions.JouerAsync(new GesteEnCours(_cn, _tx, new GesteEcran(TypeGeste.Creer, [], valeurs), ouverte.Agent, jour, new DistributeurNumeros()), default);
                 if (issue is not IssueGeste.Fait fait) { ecarts.Add((numero, "refusée : " + (issue as IssueGeste.Refus)?.Motif)); continue; }
                 var attendues = (await V2(Export.Replace("v2.", "dbo.", StringComparison.Ordinal), ("@n", numero))).Select(x => (string)x[0]).ToList();

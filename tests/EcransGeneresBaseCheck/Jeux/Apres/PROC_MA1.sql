@@ -6,11 +6,15 @@ INSERT INTO rcs.TypeEvenementRegistre (Code) SELECT ''MDAP'' WHERE NOT EXISTS (S
 UPDATE rcs.TypeEvenementRegistre SET LibelleDeveloppe = N''Modification de la déclaration d''''affectation du patrimoine'', EstObjetDepot = 1, TypesRcs = ''A1;A2'' WHERE Code = ''MDAP'';
 INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique) SELECT ''MDAP'', ''O'', 1, 1 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = ''MDAP'');
 UPDATE rcs.TypeMention SET TexteParDefaut = CONCAT(N''Modification d''''une déclaration d''''affectation du patrimoine :'', CHAR(13), CHAR(10), N''Dénomination : [DAP_DENO]'', CHAR(13), CHAR(10), N''à compter du [DATE_EFFET]'') WHERE Code = ''MDAP'';
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR)
-SELECT 9030110, ''26-65'', N''Dépôt de la déclaration modificative d''''affectation du patrimoine'', 32.20, ''PR'', ''20260302'', ''A'', ''26-65'', 2300191 WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = ''26-65'');
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP)
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
+SELECT 9030110, ''26-65'', N''Dépôt de la déclaration modificative d''''affectation du patrimoine'', 32.20, ''PR'', ''20260302'', ''A'', 2300191 WHERE NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = ''26-65'');
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
 SELECT p.i, p.a, p.b, p.d, ''R-65'', p.r FROM (VALUES (9030121, ''21-65'', ''24-65'', ''20240501'', 5), (9030122, ''24-65'', ''26-65'', ''20260302'', 6)) AS p (i, a, b, d, r)
-WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP AS x WHERE x.ARTCO_CODE_ARTICLE_BASE = p.a);
+WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle AS x WHERE x.CodeArticleRemplace = p.a);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 INSERT INTO rcs.PatrimoineAffecte (IdDossier, Ordre, Denomination, Registre) VALUES (9030101, 1, N''LES LAINES DE LUCIE'', N''RCS'');';
 INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, ValideeLe, IdDossier, EstEnCours) VALUES
     (9030106, 'D2690301006', NULL, 'A', 'MA1', DATEADD(day, -1, @aujourdhui), NULL, 9030101, 0), (9030107, 'D2690301007', NULL, 'A', 'MA1', DATEADD(day, -1, @aujourdhui), NULL, 9030102, 0);

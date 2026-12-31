@@ -80,17 +80,20 @@ INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_MSINS, EVNPR_NUM_ORDRE, EV
     EVNPR_DELAI_EXPIRE, EVNPR_NUMERO_SOURCE, EVNPR_TEXTE, EVNPR_TYPE_EVE_PRO, EVNPR_AVEC_PIECE_NUMERISE) VALUES
     (1616931, 1616901, 1, ''EXDEPOTRAP'', NULL, ''20260601'', 0, 0, ''B0000000-0000-0000-0000-000001616931'',
      ''Au plus tard le 01/06/2026, dépot du rapport de l''''expert'', ''E'', 0);
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1616952, ''EXORD'', ''Ordonnance juge aux expertises'', 0, ''TI'', ''20070604'', ''A'', ''EXORD'', 2300191),
-    (1616953, ''26-EXORD'', ''Ordonnance juge aux expertises'', 0, ''TI'', ''20250101'', ''A'', ''26-EXORD'', 2300191),
-    (1616954, ''26-23'', ''Ordonnances autres que référés et injonctions de payer.'', 6.05, ''PR'', ''20250101'', ''A'', ''26-23'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1616952, ''EXORD'', ''Ordonnance juge aux expertises'', 0, ''TI'', ''20070604'', ''A'', 2300191),
+    (1616953, ''26-EXORD'', ''Ordonnance juge aux expertises'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (1616954, ''26-23'', ''Ordonnances autres que référés et injonctions de payer.'', 6.05, ''PR'', ''20250101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1616953, 1500983, 1), (1616953, 1616954, 1), (1616953, 1500918, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1616961, ''EXORD'', ''16-EXORD'', ''20160501'', ''R-EXORD'', 2), (1616962, ''16-EXORD'', ''18-EXORD'', ''20180228'', ''R-EXORD'', 3),
     (1616963, ''18-EXORD'', ''21-EXORD'', ''20200501'', ''R-EXORD'', 4), (1616964, ''21-EXORD'', ''24-EXORD'', ''20240501'', ''R-EXORD'', 5),
-    (1616965, ''24-EXORD'', ''26-EXORD'', ''20260302'', ''R-EXORD'', 6);';
+    (1616965, ''24-EXORD'', ''26-EXORD'', ''20260302'', ''R-EXORD'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;';
 
 -- Le mode de facturation de la mesure (lot 16 du plan-0b5d53ce, 04/12/2026) : les reglages MESIN_TYPE_FACTURATION_CLIENT_EN_COMPTE et
 -- _DIVERS valent « R » (ne rien faire) dans RIG_DEV : l'agent choisit Facturer ou Tarifer (OPE_FACTU_GESTCOM.cs:947-957, :1882-1903).

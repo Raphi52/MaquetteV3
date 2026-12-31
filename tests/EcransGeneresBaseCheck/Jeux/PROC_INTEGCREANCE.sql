@@ -137,9 +137,12 @@ IF NOT EXISTS (SELECT 1 FROM jeu.TypeAffaireV2 WHERE R_CODEAFFAIR_VALEUR = 'KCC8
     INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE,
         R_CODEAFFAIR_NUM_REPERTOIRE, R_CODEAFFAIR_NAT_AFF_PART, R_CODEAFFAIR_CODE_EVE_PRO_CREA)
     VALUES ('KCC8', 'Contestation facturée (banc)', 'JRJC', 'JC', 1, '0A', '2CONCEC8');
-IF NOT EXISTS (SELECT 1 FROM v2.CEP_ARTICLE WHERE CEPAR_ID_CEPAR = 2700201)
-    INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
+INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES ('2CONCEC8')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
+SET IDENTITY_INSERT fac.ArticleParEvenement ON;
+IF NOT EXISTS (SELECT 1 FROM fac.ArticleParEvenement WHERE Id = 2700201)
+    INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, Famille, CodeArticle, Nombre, Condition, Ordre)
     VALUES (2700201, '2CONCEC8', 'I', '26-2', '1', NULL, 1);
+SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
 
 -- Le client de la PC (compte PC, PRCLL_ID_CLIEN) : la facture de la contestation part a ce client (FacturationV2.PreparerAsync, clientParDefaut).
 -- La facture de la contestation part a ce client (EcritureFactures.TiersPayeurPcAsync) : il lui faut une adresse (rec.ClientAdresse, ci-dessus).

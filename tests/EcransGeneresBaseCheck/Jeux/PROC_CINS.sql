@@ -8,10 +8,6 @@ IF OBJECT_ID(N'v2.PSEUDO_VARIABLE') IS NULL
         PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(255) NULL);
 -- ARTICLE_CORRESP a la definition de PROC_DCA.sql (joue apres, qui ne la cree que s'il la trouve absente), pour les correspondances de
 -- l'article de la location ; ARTICLE et ARTICLE_COMPOSITION sont de Retires/PROC_ARTICLE.sql (joue avant), les periodes de PROC_DCA.sql.
-IF OBJECT_ID(N'v2.ARTICLE_CORRESP') IS NULL
-    CREATE TABLE v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO int NOT NULL PRIMARY KEY, ARTCO_CODE_ARTICLE_BASE varchar(18) NULL,
-        ARTCO_CODE_ARTICLE_CORRESP varchar(18) NULL, ARTCO_DATE_DEBUT date NOT NULL, ARTCO_REGROUPEMENT varchar(512) NULL);
-IF COL_LENGTH('v2.ARTICLE_CORRESP', 'ARTCO_ID_ARCOP') IS NULL ALTER TABLE v2.ARTICLE_CORRESP ADD ARTCO_ID_ARCOP int NULL;
 -- PARAMETRE_EDITION : la definition de Retires/PROC_BORDLR.sql (joue avant) si elle manque, et le libelle du document de PROC_DASBEN.sql
 -- (joue apres, qui ne l'ajoute que s'il le trouve absent). Les tables de la reclamation et du refus (EVENEMENT_ATTENDU, son detail,
 -- MOTIF_EVENEMENT, CODE_MOTIF et son motif 9LIB, LETTRE_RECOMMANDEE) sont celles de PROC_DCA.sql, joue avant les gestes.
@@ -49,15 +45,18 @@ SELECT r.c, r.l, r.v FROM (VALUES (''INS_IMPRIMER_BORDEREAU_NUM'', ''Edition des
 WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
 -- Le refus en recommande (RIG_DEV, facture 26-016942 de D2607200492 : 26-PNRET titre, 26-1, 26-9, 807) : 24-PNRET (DoGetArticlesRefus) passe
 -- a 26-PNRET le 02/03/2026 ; leur composition reduite ici a l''avis 9 de la periode.
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1313703, ''24-PNRET'', ''Refus de formalité sur le registre des sûretés mobilières'', 0, ''TI'', ''20240501'', ''A'', ''24-PNRET'', 2300191),
-    (1313704, ''24-9'', ''Convocation ou avis.'', 1.08, ''PR'', ''20240501'', ''A'', ''24-9'', 2300191),
-    (1313705, ''26-PNRET'', ''Refus de formalité sur le registre des sûretés mobilières'', 0, ''TI'', ''20260302'', ''A'', ''26-PNRET'', 2300191),
-    (1313706, ''26-9'', ''Convocation ou avis.'', 1.03, ''PR'', ''20260302'', ''A'', ''26-9'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1313703, 1313704, 1), (1313705, 1313706, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1313703, ''24-PNRET'', ''Refus de formalité sur le registre des sûretés mobilières'', 0, ''TI'', ''20240501'', ''A'', 2300191),
+    (1313704, ''24-9'', ''Convocation ou avis.'', 1.08, ''PR'', ''20240501'', ''A'', 2300191),
+    (1313705, ''26-PNRET'', ''Refus de formalité sur le registre des sûretés mobilières'', 0, ''TI'', ''20260302'', ''A'', 2300191),
+    (1313706, ''26-9'', ''Convocation ou avis.'', 1.03, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1313703, 1313704, 1), (1313705, 1313706, 1);
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1313714, ''24-PNRET'', ''26-PNRET'', ''20260302'', ''R-PNRET'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- Les types d''inscription, aux valeurs de RIG_DEV (lues le 03/12/2026 ; leurs articles sont dans commun.RIG_PARAMETRE) ; les types sur bateau : PROC_BATEAU.sql.
 INSERT INTO rcs.TypeSurete (Code, Libelle, SerieNumero, ValiditeAnnees, EstRenouvelable, EstMontantObligatoire)
@@ -133,14 +132,17 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdSu
 
 -- Le tarif de la location en 2025 (RIG_DEV, facture 26-018767 de D2608200613 : 26-PNLM titre, 26-121-1 a 16,91 TTC) : le code de
 -- TYPE_INSCRIPTION (16-PNLM) passe par ses correspondances jusqu''a la periode 5 (2024 -> 02/03/2026) : 24-PNLM, sa composition 24-121-1.
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1313701, ''24-PNLM'', ''Inscription d''''un contrat de location'', 0, ''TI'', ''20240501'', ''A'', ''24-PNLM'', 2300191),
-    (1313702, ''24-121-1'', ''Inscription des contrats de location'', 14.09, ''PR'', ''20240501'', ''A'', ''24-121-1'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1313701, 1313702, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1313701, ''24-PNLM'', ''Inscription d''''un contrat de location'', 0, ''TI'', ''20240501'', ''A'', 2300191),
+    (1313702, ''24-121-1'', ''Inscription des contrats de location'', 14.09, ''PR'', ''20240501'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1313701, 1313702, 1);
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1313711, ''16-PNLM'', ''21-PNLM'', ''20210101'', ''R-PNLM'', 4), (1313712, ''21-PNLM'', ''24-PNLM'', ''20240501'', ''R-PNLM'', 5),
     (1313713, ''24-PNLM'', ''26-PNLM'', ''20260302'', ''R-PNLM'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- Les series des inscriptions de 2025 : la location (ELM, « 2025L000001 ») et le registre (EAR, « 25e0000001 »), aux structures de RIG_DEV.
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''ELM'' AND Annee = 2025)
@@ -164,14 +166,17 @@ INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, Valeur, DateActivation) VALUES
     (''T'', ''IsObliCreEndMontant'', ''0'', ''18000101'');
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EPT'' AND Annee = 2025)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EPT'', 2025, ''ALC'', 4, ''T'', 6, 1);
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1313707, ''24-PNPTRS'', ''Subrogation d''''une inscription de trésor'', 0, ''TI'', ''20240501'', ''A'', ''24-PNPTRS'', 2300191),
-    (1313708, ''24-86'', ''Inscription suivante, le renouvellement d''''une inscription ou la subrogation'', 2.13, ''PR'', ''20240501'', ''A'', ''24-86'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1313707, 1313708, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1313707, ''24-PNPTRS'', ''Subrogation d''''une inscription de trésor'', 0, ''TI'', ''20240501'', ''A'', 2300191),
+    (1313708, ''24-86'', ''Inscription suivante, le renouvellement d''''une inscription ou la subrogation'', 2.13, ''PR'', ''20240501'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1313707, 1313708, 1);
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1313715, ''16-PNPTRS'', ''21-PNPTRS'', ''20210101'', ''R-PNPTRS'', 4), (1313716, ''21-PNPTRS'', ''24-PNPTRS'', ''20240501'', ''R-PNPTRS'', 5),
     (1313717, ''24-PNPTRS'', ''26-PNPTRS'', ''20260302'', ''R-PNPTRS'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- L''inscription du Tresor a renouveler (comme 2024T000016 de RIG_DEV, renouvelee par D2501401439) : prise contre LOCATAIRE DU BANC,
 -- renouvelable, perimee le 15/01/2027, non radiee ; son registre 23e0000101 sera celui de sa radiation.

@@ -2,16 +2,20 @@
 -- les lignes de PROC_ARTICLE et de PROC_ARTGROUPE.
 IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_TEXTE_PARAMETRE varchar(max) NULL;
 EXEC sp_executesql N'
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR)
-SELECT v.i, v.c, v.l, v.p, v.t, ''20260302'', ''A'', v.c, 2300191 FROM (VALUES (9033101, ''26-39'', ''Immatriculation principale d''''une personne physique'', 36.23, ''PR''),
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
+SELECT v.i, v.c, v.l, v.p, v.t, ''20260302'', ''A'', 2300191 FROM (VALUES (9033101, ''26-39'', ''Immatriculation principale d''''une personne physique'', 36.23, ''PR''),
     (9033102, ''26-46'', ''Mise à jour des renseignements (personne physique)'', 18.12, ''PR''), (9033103, ''26-48'', ''Notification (personne physique)'', 6.05, ''PR''),
     (9033104, ''832'', ''TAXES BODACC (Immatriculation commerçant)'', 0, ''PR''), (9033105, ''26-I1'', ''Immatriculation EIRL'', 0, ''TI''),
     (9033106, ''26-78'', ''Immatriculation (EIRL)'', 36.23, ''PR'')) AS v (i, c, l, p, t)
-WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE AS x WHERE x.ARTCL_CODE_ARTICLE_RIG = v.c);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP)
+WHERE NOT EXISTS (SELECT 1 FROM fac.Article AS x WHERE x.CodeArticle = v.c);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
 SELECT 9033400 + ROW_NUMBER() OVER (ORDER BY v.c, p.a), CONCAT(p.a, ''-'', v.c), CONCAT(p.b, ''-'', v.c), p.d, CONCAT(''R-LOT3-'', v.c), p.p
 FROM (VALUES (''39''), (''46''), (''48''), (''I1''), (''78'')) AS v (c) CROSS JOIN (VALUES (''21'', ''24'', ''20240501'', 5), (''24'', ''26'', ''20260302'', 6)) AS p (a, b, d, p)
-WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP AS x WHERE x.ARTCO_CODE_ARTICLE_BASE = CONCAT(p.a, ''-'', v.c));
+WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle AS x WHERE x.CodeArticleRemplace = CONCAT(p.a, ''-'', v.c));
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 INSERT INTO rcs.TypeOrigineFonds (Code) SELECT ''A'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeOrigineFonds WHERE Code = ''A'');
 INSERT INTO rcs.ModeExploitation (Code) SELECT ''D'' WHERE NOT EXISTS (SELECT 1 FROM rcs.ModeExploitation WHERE Code = ''D'');
 INSERT INTO rcs.NatureActe (Code) SELECT ''SSP'' WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureActe WHERE Code = ''SSP'');
@@ -23,8 +27,11 @@ INSERT INTO rcs.TypeMention (Code, Nature) SELECT ''IACH'', ''O'' WHERE NOT EXIS
 INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi) SELECT ''IACH'', NULL, ''1'', ''1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''IACH'');
 UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccPhysique = ''A0003'', CategorieBodaccPhysique = ''CPP'' WHERE Code = ''IACH'';
 INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) SELECT ''A0003'', ''0'' WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0003'');
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (3403102, ''26-55'', ''Extrait du registre du commerce et des sociétés.'', 2.03, ''PR'', ''20260302'', ''A'', ''26-55'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
-    (3403403, ''21-55'', ''24-55'', ''20240501'', ''R-213'', 5), (3403404, ''24-55'', ''26-55'', ''20260302'', ''R-213'', 6);';
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (3403102, ''26-55'', ''Extrait du registre du commerce et des sociétés.'', 2.03, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+    (3403403, ''21-55'', ''24-55'', ''20240501'', ''R-213'', 5), (3403404, ''24-55'', ''26-55'', ''20260302'', ''R-213'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;';

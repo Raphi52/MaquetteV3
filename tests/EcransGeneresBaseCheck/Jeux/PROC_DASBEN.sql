@@ -59,30 +59,29 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, Nom,
 -- RIG_DEV ; IN38 sans groupe, comme I035 de PROC_DCA.sql. Ces articles entrent dans les grilles Articles et Tarifs (PROC_ARTICLE.attendu,
 -- PROC_TARIFS.attendu) et le 822 dans l'article par defaut des Bornes (PROC_BORNE.gestes). ARTICLE_CORRESP a la definition de
 -- PROC_TARIFS.sql et PROC_DCA.sql (joues apres, qui ne la creent que s'ils la trouvent absente).
-IF OBJECT_ID(N'v2.ARTICLE_CORRESP') IS NULL
-    CREATE TABLE v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO int NOT NULL PRIMARY KEY, ARTCO_CODE_ARTICLE_BASE varchar(18) NULL,
-        ARTCO_CODE_ARTICLE_CORRESP varchar(18) NULL, ARTCO_DATE_DEBUT date NOT NULL, ARTCO_REGROUPEMENT varchar(512) NULL);
-IF COL_LENGTH('v2.ARTICLE_CORRESP', 'ARTCO_ID_ARCOP') IS NULL ALTER TABLE v2.ARTICLE_CORRESP ADD ARTCO_ID_ARCOP int NULL;
 EXEC sp_executesql N'
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1510301, ''26-BENIMM'', ''Dépôt relatif au bénéficiaire effectif lors de l''''immatriculation'', 0, ''TI'', ''20250101'', ''A'', ''26-BENIMM'', 2300191),
-    (1510302, ''26-84-1'', ''Déclaration relative au bénéficiaire effectif mentionné au deuxième alinéa de l''''article L. 561-46 du code monétaire et financier , lors de la demande d''''immatriculation à un registre de publicité légale ou au plus tard dans les quinze jours à compter de la délivrance du récépissé de dépôt de dossier de création d''''entreprise'', 16.11, ''PR'', ''20250101'', ''A'', ''26-84-1'', 2300191),
-    (1510303, ''26-BENMOD'', ''Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif'', 0, ''TI'', ''20250101'', ''A'', ''26-BENMOD'', 2300191),
-    (1510304, ''26-84-2'', ''Déclaration modificative ou complémentaire à la déclaration relative au bénéficiaire effectif mentionnée au deuxième alinéa de l''''article L. 561-46 du code monétaire et financier'', 28.17, ''PR'', ''20250101'', ''A'', ''26-84-2'', 2300191),
-    (1510305, ''822'', ''TAXES INPI (Dépôt Modifications)'', 0, ''PR'', ''20070203'', ''A'', ''822'', 2300191),
-    (1510306, ''IN38'', ''INPI INSCRIPTION MODIFICATIVE'', 5.90, ''IN'', ''20030123'', ''A'', ''IN38'', NULL),
-    (1510307, ''26-902'', ''Remise par voie électronique sécurisée - Art. R 743-140 alinéa 3'', 1.52, ''PR'', ''20250101'', ''A'', ''26-902'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1510301, ''26-BENIMM'', ''Dépôt relatif au bénéficiaire effectif lors de l''''immatriculation'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (1510302, ''26-84-1'', ''Déclaration relative au bénéficiaire effectif mentionné au deuxième alinéa de l''''article L. 561-46 du code monétaire et financier , lors de la demande d''''immatriculation à un registre de publicité légale ou au plus tard dans les quinze jours à compter de la délivrance du récépissé de dépôt de dossier de création d''''entreprise'', 16.11, ''PR'', ''20250101'', ''A'', 2300191),
+    (1510303, ''26-BENMOD'', ''Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (1510304, ''26-84-2'', ''Déclaration modificative ou complémentaire à la déclaration relative au bénéficiaire effectif mentionnée au deuxième alinéa de l''''article L. 561-46 du code monétaire et financier'', 28.17, ''PR'', ''20250101'', ''A'', 2300191),
+    (1510305, ''822'', ''TAXES INPI (Dépôt Modifications)'', 0, ''PR'', ''20070203'', ''A'', 2300191),
+    (1510306, ''IN38'', ''INPI INSCRIPTION MODIFICATIVE'', 5.90, ''IN'', ''20030123'', ''A'', 1500291),
+    (1510307, ''26-902'', ''Remise par voie électronique sécurisée - Art. R 743-140 alinéa 3'', 1.52, ''PR'', ''20250101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1510301, 1510302, 1), (1510303, 1510304, 1), (1510305, 1510306, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1510401, ''18-BENIMM'', ''21-BENIMM'', ''20200501'', ''R-16-BENIMM'', 4), (1510402, ''21-BENIMM'', ''24-BENIMM'', ''20240501'', ''R-16-BENIMM'', 5),
     (1510403, ''24-BENIMM'', ''26-BENIMM'', ''20260302'', ''R-16-BENIMM'', 6),
     (1510404, ''18-BENMOD'', ''21-BENMOD'', ''20200501'', ''R-16-BENMOD'', 4), (1510405, ''21-BENMOD'', ''24-BENMOD'', ''20240501'', ''R-16-BENMOD'', 5),
     (1510406, ''24-BENMOD'', ''26-BENMOD'', ''20260302'', ''R-16-BENMOD'', 6),
     (1510407, ''902'', ''16-902'', ''20160501'', ''R-902'', 2), (1510408, ''16-902'', ''18-902'', ''20180228'', ''R-902'', 3),
     (1510409, ''18-902'', ''21-902'', ''20200501'', ''R-902'', 4), (1510410, ''21-902'', ''24-902'', ''20240501'', ''R-902'', 5),
-    (1510411, ''24-902'', ''26-902'', ''20260302'', ''R-902'', 6);';
+    (1510411, ''24-902'', ''26-902'', ''20260302'', ''R-902'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;';
 -- Reglages de RIG_DEV : DASBEN_EDITION 1, DASBEN_IMP_BNUM 1. Parametres d'edition du DASBEN (_DoGenererLesEditions, :1478-1520) ; le KBis
 -- LOT1_KBISXML_1_PDF est pose par PROC_GCONV.sql (joue apres).
 EXEC sp_executesql N'

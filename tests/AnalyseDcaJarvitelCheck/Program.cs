@@ -416,13 +416,12 @@ internal static class Programme
                    && Erreur(essai.Corps).Contains("Facturation › Articles", StringComparison.Ordinal) && PorteJarvitel.EnAttente().Length == 0,
                    $"un refus des contrôles de RIG v2 au « Vérifier » : erreur de l'outil avec le motif et le champ, aucune carte (« {Court(Erreur(essai.Corps))} »)");
             var poses = await Valeur<int>(v3.Connexion, """
-                INSERT INTO v2.ARTICLE (ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT,
-                                        ARTCL_DATE_CREATION, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_UTLST, ARTCL_ID_ARTGR, ARTCL_HUISSIER, ARTCL_REGROUPE_FACTURE)
-                SELECT c.Code, LEFT('Tarif du banc', COL_LENGTH('v2.ARTICLE', 'ARTCL_LIBELLE')), 10.00, 'PR', '2000-01-01', 'A', SYSDATETIME(), c.Code,
-                       a.ARTCL_ID_UTLST, a.ARTCL_ID_ARTGR, a.ARTCL_HUISSIER, a.ARTCL_REGROUPE_FACTURE
+                INSERT INTO fac.Article (CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, CreeLe, IdCompte, IdGroupeArticle, EstHuissier, EstRegroupeEnFacture)
+                SELECT c.Code, LEFT('Tarif du banc', COL_LENGTH('fac.Article', 'Libelle')), 10.00, 'PR', '2000-01-01', 'A', SYSDATETIME(),
+                       a.IdCompte, a.IdGroupeArticle, a.EstHuissier, a.EstRegroupeEnFacture
                 FROM (VALUES ('21-DCADEMAT'), ('21-50'), ('21-2'), ('21-141'), ('835'), ('801')) AS c (Code)
-                CROSS JOIN (SELECT TOP (1) * FROM v2.ARTICLE WHERE ARTCL_STATUT = 'A' AND ARTCL_TYPE_ARTICLE = 'PR' ORDER BY ARTCL_ID_ARTCL DESC) AS a
-                WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE AS x WHERE x.ARTCL_CODE_ARTICLE_RIG = c.Code AND x.ARTCL_STATUT = 'A');
+                CROSS JOIN (SELECT TOP (1) * FROM fac.Article WHERE Statut = 'A' AND TypeArticle = 'PR' ORDER BY Id DESC) AS a
+                WHERE NOT EXISTS (SELECT 1 FROM fac.Article AS x WHERE x.CodeArticle = c.Code AND x.Statut = 'A');
                 SELECT @@ROWCOUNT;
                 """);
             Console.WriteLine($"   {poses} tarif(s) d'essai posé(s) dans la base jetable (21-DCADEMAT, 21-50, 21-2, 21-141, 835, 801)");

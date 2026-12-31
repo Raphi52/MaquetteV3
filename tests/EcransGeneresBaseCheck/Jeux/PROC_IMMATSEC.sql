@@ -25,11 +25,14 @@ IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_REGLE_DESTINATAIRE') IS NULL ALTER TABL
 EXEC sp_executesql N'
 -- La mise à jour des renseignements au greffe principal 26-47 (le 207 de RIG v2 ; 25,17 HT, libellé de RIG_DEV, facture 26-019153 de la B2
 -- D2608300552) et sa lignée R-207 (21-47 -> 24-47 -> 26-47). Avec 26-40 (44,27) et 26-49 (8,07) : 77,51 HT, 93,01 TTC, comme 26-019153.
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (3403101, ''26-47'', ''Mise à jour des renseignements figurant dans les immatriculations principales aux immatriculations secondaires'', 25.17, ''PR'', ''20260302'', ''A'', ''26-47'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (3403101, ''26-47'', ''Mise à jour des renseignements figurant dans les immatriculations principales aux immatriculations secondaires'', 25.17, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (3403401, ''21-47'', ''24-47'', ''20240501'', ''R-207'', 5), (3403402, ''24-47'', ''26-47'', ''20260302'', ''R-207'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- L''évènement SEPR « Immat secondaire devient ppale » : l''annonce B0003 d''une modification (catégorie MODIF), comme la MB2B1 D2604100459 de
 -- RIG_DEV (annonce 742195, tarif 3, 116 EUR : la taxe 833 de PROC_MB1.sql).

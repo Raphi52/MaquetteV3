@@ -87,15 +87,18 @@ IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0020'
 
 -- Les articles de la facture d''une B1_C (prix, types et regroupements de RIG_DEV, tarif 2026 ; groupe de TVA 2300191 de PROC_DCA.sql) :
 -- 26-RCIPM titre sans composition, 26-42, 26-52 ; correspondances 21 -> 24 -> 26 (periodes 5 et 6 de PROC_DCA.sql).
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1103101, ''26-RCIPM'', ''Immatriculation d''''une personne morale'', 0, ''TI'', ''20260302'', ''A'', ''26-RCIPM'', 2300191),
-    (1103102, ''26-42'', ''Immatriculation principale par création de société'', 22.14, ''PR'', ''20260302'', ''A'', ''26-42'', 2300191),
-    (1103103, ''26-52'', ''Dépôt d''''actes ou de pièces pour la publicité des sociétés'', 6.05, ''PR'', ''20260302'', ''A'', ''26-52'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1103101, ''26-RCIPM'', ''Immatriculation d''''une personne morale'', 0, ''TI'', ''20260302'', ''A'', 2300191),
+    (1103102, ''26-42'', ''Immatriculation principale par création de société'', 22.14, ''PR'', ''20260302'', ''A'', 2300191),
+    (1103103, ''26-52'', ''Dépôt d''''actes ou de pièces pour la publicité des sociétés'', 6.05, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103401, ''21-RCIPM'', ''24-RCIPM'', ''20240501'', ''R-RCIPM'', 5), (1103402, ''24-RCIPM'', ''26-RCIPM'', ''20260302'', ''R-RCIPM'', 6),
     (1103403, ''21-42'', ''24-42'', ''20240501'', ''R-202bis'', 5), (1103404, ''24-42'', ''26-42'', ''20260302'', ''R-202bis'', 6),
     (1103405, ''21-52'', ''24-52'', ''20240501'', ''R-211'', 5), (1103406, ''24-52'', ''26-52'', ''20260302'', ''R-211'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- Le transfert (B1_T, RCSIMPMT1) : sa taxe BODACC et son annonce ITRCB, comme RIG_DEV (demande validee D2608300013, annonce 743814 : type A0024,
 -- tarif 4 = 143 EUR ; ITRCB : categorie IPMT, motif T), son immatriculation principale par transfert 26-40 (le 202 de RIG v2, 44,27 HT) et la
@@ -107,12 +110,15 @@ IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0024'
 IF NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''ITRCB'')
     INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie) VALUES (''ITRCB'', NULL);
 UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''A0024'', CategorieBodaccMorale = ''IPMT'' WHERE Code = ''ITRCB'';
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1103104, ''26-40'', ''Immatriculation principale d''''une personne morale par transfert'', 44.27, ''PR'', ''20260302'', ''A'', ''26-40'', 2300191),
-    (1103105, ''834'', ''TAXES BODACC (Immatriculation Société)'', 0, ''PR'', ''20260302'', ''A'', ''834'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1103104, ''26-40'', ''Immatriculation principale d''''une personne morale par transfert'', 44.27, ''PR'', ''20260302'', ''A'', 2300191),
+    (1103105, ''834'', ''TAXES BODACC (Immatriculation Société)'', 0, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103407, ''21-40'', ''24-40'', ''20240501'', ''R-202'', 5), (1103408, ''24-40'', ''26-40'', ''20260302'', ''R-202'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- Les clients : L11DEPOT (client divers du deposant, adresse 1103501) et L11CPT (client en compte : refuse pour une demande INPI).
 SET IDENTITY_INSERT rcs.Adresse ON;
@@ -185,34 +191,43 @@ UPDATE ref.Motif SET EstReclamationRegistre = 1, EstRefusRegistre = 0 WHERE Code
 
 -- Les articles du refus et de la reclamation (tarif 2026 de RIG_DEV, facture 26-018077 du refus D2607700107) : les titres 26-RCREJ (composition
 -- 26-1) et 26-RCRET (composition 26-1, 806 LRAR, 26-9) ; correspondances 21 -> 24 -> 26.
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1103111, ''26-RCREJ'', ''Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2)'', 0, ''TI'', ''20260302'', ''A'', ''26-RCREJ'', 2300191),
-    (1103112, ''26-RCRET'', ''Décision de refus d''''inscription (R 123-97 al 3) + courrier demande'', 0, ''TI'', ''20260302'', ''A'', ''26-RCRET'', 2300191),
-    (1103113, ''26-1'', ''Acte de greffe.'', 1.03, ''PR'', ''20260302'', ''A'', ''26-1'', 2300191),
-    (1103114, ''806'', ''LRAR < 20g'', 6.82, ''PR'', ''20260302'', ''A'', ''806'', 2300191),
-    (1103115, ''26-9'', ''Convocation ou avis.'', 1.03, ''PR'', ''20260302'', ''A'', ''26-9'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1103111, ''26-RCREJ'', ''Réclamation de renseignement ou pièces manquantes (C. com., R 123-97 al 2)'', 0, ''TI'', ''20260302'', ''A'', 2300191),
+    (1103112, ''26-RCRET'', ''Décision de refus d''''inscription (R 123-97 al 3) + courrier demande'', 0, ''TI'', ''20260302'', ''A'', 2300191),
+    (1103113, ''26-1'', ''Acte de greffe.'', 1.03, ''PR'', ''20260302'', ''A'', 2300191),
+    (1103114, ''806'', ''LRAR < 20g'', 6.82, ''PR'', ''20260302'', ''A'', 2300191),
+    (1103115, ''26-9'', ''Convocation ou avis.'', 1.03, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1103111, 1103113, 1), (1103112, 1103113, 1), (1103112, 1103114, 1), (1103112, 1103115, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103411, ''21-RCREJ'', ''24-RCREJ'', ''20240501'', ''R-RCREJ'', 5), (1103412, ''24-RCREJ'', ''26-RCREJ'', ''20260302'', ''R-RCREJ'', 6),
     (1103413, ''21-RCRET'', ''24-RCRET'', ''20240501'', ''R-RCRET'', 5), (1103414, ''24-RCRET'', ''26-RCRET'', ''20260302'', ''R-RCRET'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 -- La modification des beneficiaires qu''un transfert facture (FactuBE, ULT_ADD_FACTBE.cs:66-104) : le titre 26-BEEMOD, SANS composition comme dans la
 -- copie de RIG_DEV (09/12/2026 : ARTICLE_COMPOSITION n''a rien pour 21-, 24- ni 26-BEEMOD), et les correspondances de RIG_DEV de BEEMOD
 -- (R-18-BEEMOD) et de 84-2 (R-16-44-1) ; 26-84-2 (28,17 HT), 801 et 822 sont poses par PROC_DASBEN.sql et PROC_ARTICLE.sql.
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1103121, ''26-BEEMOD'', ''Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif'', 0, ''TI'', ''20260302'', ''A'', ''26-BEEMOD'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1103121, ''26-BEEMOD'', ''Dépôt modificatif ou complémentaire relatif au bénéficiaire effectif'', 0, ''TI'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103421, ''21-BEEMOD'', ''24-BEEMOD'', ''20240501'', ''R-18-BEEMOD'', 5), (1103422, ''24-BEEMOD'', ''26-BEEMOD'', ''20260302'', ''R-18-BEEMOD'', 6),
     (1103423, ''21-84-2'', ''24-84-2'', ''20240501'', ''R-16-44-1'', 5), (1103424, ''24-84-2'', ''26-84-2'', ''20260302'', ''R-16-44-1'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 -- La notification au greffe d''origine qu''un transfert facture selon son type (ULT_ADD_NOTIFX.cls : MTS -> 209, le 21-49 de la periode 4) : 26-49
 -- (8,07 HT, « Notification des mises a jour... », libelle et prix de la copie de RIG_DEV du 09/12/2026) et la lignee R-209 de RIG_DEV (21-49 -> 24-49 -> 26-49).
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1103122, ''26-49'', ''Notification des mises à jour des immatriculations principales et secondaires des personnes visées au numéro 4'', 8.07, ''PR'', ''20260302'', ''A'', ''26-49'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1103122, ''26-49'', ''Notification des mises à jour des immatriculations principales et secondaires des personnes visées au numéro 4'', 8.07, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103425, ''21-49'', ''24-49'', ''20240501'', ''R-209'', 5), (1103426, ''24-49'', ''26-49'', ''20260302'', ''R-209'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- Les actions d''arrivee des deux demandes de l''INPI (comme l''action 1550492 de la demande 7035482 : B1_C, sans dossier, etat 1).
 SET IDENTITY_INSERT rcs.Action ON;
@@ -239,14 +254,17 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, Num
 EXEC sp_executesql N'
 -- Le titre 26-BEIMM « Dépôt relatif au bénéficiaire effectif lors de l''immatriculation » (TI, composition 26-84-1 de 16,11 HT : tarif 2026
 -- de RIG_DEV, facture de 7029838) ; correspondances 21 -> 24 -> 26 (R-16-BEIMM, R-16-40-1).
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1103116, ''26-BEIMM'', ''Dépôt relatif au bénéficiaire effectif lors de l''''immatriculation'', 0, ''TI'', ''20260302'', ''A'', ''26-BEIMM'', 2300191),
-    (1103117, ''26-84-1'', ''Déclaration relative au bénéficiaire effectif lors de la demande d''''immatriculation'', 16.11, ''PR'', ''20260302'', ''A'', ''26-84-1'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1103116, 1103117, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1103116, ''26-BEIMM'', ''Dépôt relatif au bénéficiaire effectif lors de l''''immatriculation'', 0, ''TI'', ''20260302'', ''A'', 2300191),
+    (1103117, ''26-84-1'', ''Déclaration relative au bénéficiaire effectif lors de la demande d''''immatriculation'', 16.11, ''PR'', ''20260302'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1103116, 1103117, 1);
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1103415, ''21-BEIMM'', ''24-BEIMM'', ''20240501'', ''R-16-BEIMM'', 5), (1103416, ''24-BEIMM'', ''26-BEIMM'', ''20260302'', ''R-16-BEIMM'', 6),
     (1103417, ''21-84-1'', ''24-84-1'', ''20240501'', ''R-16-40-1'', 5), (1103418, ''24-84-1'', ''26-84-1'', ''20260302'', ''R-16-40-1'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 -- Ce que le flux du guichet unique a pose dans la saisie de la demande D2611001002 (IMMAT11 DELTA VOYAGES), a la forme de la demande 7035482
 -- de RIG_DEV : etapes 1RBC (arrivee, SIREN), 2RIPM_1 (inscrit PM, capital), ETB_SIEGE et ETB_PCPEC (siege et etablissement), 2RPAC_2

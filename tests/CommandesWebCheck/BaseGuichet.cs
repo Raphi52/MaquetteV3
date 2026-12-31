@@ -131,13 +131,6 @@ internal static class BancGuichet
                 INFDS_FORMAT_NON_STRUCTURE bit NULL, INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CLIENT bit NULL, INFDS_REFERENCES_CLIENT varchar(35) NULL,
                 INFDS_ALATTENTION varchar(35) NULL, INFDS_ID_ADRBS int NULL, INFDS_ID_CLIEN int NULL, INFDS_TYPE_ADRESSE varchar(1) NULL,
                 INFDS_LOT_PRET bit NULL, INFDS_LOT_TRANSMIS bit NULL);
-            CREATE TABLE v2.ARTICLE (ARTCL_ID_ARTCL int NOT NULL PRIMARY KEY, ARTCL_CODE_ARTICLE_RIG varchar(18) NOT NULL, ARTCL_LIBELLE varchar(512) NOT NULL,
-                ARTCL_PRIX_UHT money NOT NULL, ARTCL_TYPE_ARTICLE varchar(10) NOT NULL, ARTCL_DATE_APPLICATION datetime NOT NULL, ARTCL_STATUT varchar(1) NULL,
-                ARTCL_ID_ARTGR int NULL);
-            CREATE TABLE v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE int NOT NULL, X_ARTCP_ID_ARTCL_FILS int NOT NULL, X_ARTCP_QUANTITE int NULL);
-            CREATE TABLE v2.ARTICLE_TVA (ARTTV_ID_ARTTV int NOT NULL PRIMARY KEY, ARTTV_CODE varchar(10) NOT NULL, ARTTV_TAUX_TVA real NULL,
-                ARTTV_DATE_APPLICATION datetime NULL);
-            CREATE TABLE v2.ARTICLE_GROUPE (ARTGR_ID_ARTGR int NOT NULL PRIMARY KEY, ARTGR_TYPE_ARTICLE varchar(10) NOT NULL, ARTGR_ID_ARTTV int NOT NULL);
             CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NOT NULL,
                 ARTUT_ID_CLIEN int NULL, ARTUT_CODE_ARTICLE varchar(32) NULL, ARTUT_PRIX_UHT money NULL, ARTUT_QUANTITE smallint NULL,
                 ARTUT_MONTANT_INPI money NULL, ARTUT_MONTANT_BODACC money NULL, ARTUT_MONTANT_AUTRE money NULL, ARTUT_DATE_CREATION datetime NULL,
@@ -203,9 +196,14 @@ internal static class BancGuichet
             INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
                 (3190701, '4 rue DU CABINET', '13200', 'ARLES', 1, 'P', 'FRA', 3190804),
                 (3190704, 'PALAIS DE JUSTICE', '13200', 'ARLES', 1, 'T', 'FRA', 3190805);
-            INSERT INTO v2.ARTICLE_TVA VALUES (3192901, 'N20', 20, '20140101');
-            INSERT INTO v2.ARTICLE_GROUPE VALUES (3192801, 'PR', 3192901);
-            INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_ID_ARTGR) VALUES
+            SET IDENTITY_INSERT fac.TauxTva ON;
+            INSERT INTO fac.TauxTva (Id, Code, Taux, DateApplication) VALUES (3192901, 'N20', 20, '20140101');
+            SET IDENTITY_INSERT fac.TauxTva OFF;
+            SET IDENTITY_INSERT fac.GroupeArticle ON;
+            INSERT INTO fac.GroupeArticle (Id, TypeArticle, IdTauxTva) VALUES (3192801, 'PR', 3192901);
+            SET IDENTITY_INSERT fac.GroupeArticle OFF;
+            SET IDENTITY_INSERT fac.Article ON;
+            INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
                 (3192001, 'REQUI', 'Réquisition', 0, 'TI', '20120101', 'A', 3192801),
                 (3192002, '212', 'Certificat de non-inscription', 1.30, 'PR', '20070101', 'A', 3192801),
                 (3192003, '801', 'Frais postaux lettre', 1.05, 'PR', '20200101', 'A', 3192801),
@@ -218,7 +216,8 @@ internal static class BancGuichet
                 (3192010, '24-PCOMPLET', 'État complet', 0, 'TI', '20230101', 'A', 3192801),
                 (3192011, 'PCOMPLET-1', 'Inscriptions de l''état complet', 20.00, 'PR', '20230101', 'A', 3192801),
                 (3192012, 'PNXE', 'État : proxénétisme (en sommeil)', 0, 'TI', '20070101', 'S', 3192801);
-            INSERT INTO v2.ARTICLE_COMPOSITION VALUES (3192008, 3192009, 1), (3192010, 3192011, 1);
+            SET IDENTITY_INSERT fac.Article OFF;
+            INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (3192008, 3192009, 1), (3192010, 3192011, 1);
             """);
         // 55 dossiers « AAA nn SARL » rangés AVANT « ALPHA GUICHET SARL » : lire « SARL » à part (50 lignes au plus) puis croiser les
         // listes perdait ALPHA (mesuré sur la copie de dev le 03/12/2026, « "ALPINS PRIMEURS" + sarl ») ; la recherche par éléments lit

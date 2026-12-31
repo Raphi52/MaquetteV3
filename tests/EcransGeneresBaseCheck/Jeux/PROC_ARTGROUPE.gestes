@@ -67,7 +67,7 @@ valeur: Compte = 706055
 valeur: Intitulé du compte = Emoluments 5,5 banc
 resultat: fait
 message: Groupe « L15 Groupe neuf » créé : PR Articles principaux, TVA L15T55.
-controle: SELECT CONCAT(ARTGR_ID_ARTGR, '/', ARTGR_TYPE_ARTICLE, '/', ARTGR_ID_ARTTV, '/', ARTGR_COMPTE_VENTE, '/', ARTGR_LIBELLE_COMPTE_VENTE) FROM v2.ARTICLE_GROUPE WHERE ARTGR_LIBELLE_GROUPE = 'L15 Groupe neuf' => 2315803/PR/1500103/706055/Emoluments 5,5 banc
+controle: SELECT CONCAT(Id, '/', TypeArticle, '/', IdTauxTva, '/', NumeroCompteVente, '/', LibelleCompteVente) FROM fac.GroupeArticle WHERE Libelle = 'L15 Groupe neuf' => 2315803/PR/1500103/706055/Emoluments 5,5 banc
 ---
 # CREE : un groupe BODACC, sans code de taux : le dernier taux nul, impose (GetTauxZeroValide : L15T00, 1500102) ; sans compte (NULL).
 geste: Ajouter
@@ -75,7 +75,7 @@ valeur: Groupe = L15 Bodacc neuf
 valeur: Type d'article = BO
 resultat: fait
 message: Groupe « L15 Bodacc neuf » créé : BO Bodacc, TVA L15T00.
-controle: SELECT CONCAT(ARTGR_ID_ARTGR, '/', ARTGR_TYPE_ARTICLE, '/', ARTGR_ID_ARTTV, '/', ISNULL(ARTGR_COMPTE_VENTE, 'null')) FROM v2.ARTICLE_GROUPE WHERE ARTGR_LIBELLE_GROUPE = 'L15 Bodacc neuf' => 2315804/BO/1500102/null
+controle: SELECT CONCAT(Id, '/', TypeArticle, '/', IdTauxTva, '/', ISNULL(NumeroCompteVente, 'null')) FROM fac.GroupeArticle WHERE Libelle = 'L15 Bodacc neuf' => 2315804/BO/1500102/null
 ---
 # Refus : le type et le taux d'un groupe enregistre sont grises (lvwDonnees_Click :809-813), chacun en rouge. Jumeau accepte : bloc 11 (le
 # libelle, le compte et l'intitule).
@@ -104,7 +104,7 @@ valeur: Compte = 706155
 valeur: Intitulé du compte = Emoluments à 0 renommés
 resultat: fait
 message: Groupe « L15 Emoluments à 0 » enregistré.
-controle: SELECT CONCAT(ARTGR_LIBELLE_GROUPE, '/', ARTGR_TYPE_ARTICLE, '/', ARTGR_ID_ARTTV, '/', ARTGR_COMPTE_VENTE, '/', ARTGR_LIBELLE_COMPTE_VENTE) FROM v2.ARTICLE_GROUPE WHERE ARTGR_ID_ARTGR = 2315801 => L15 Emoluments à 0/PR/1500102/706155/Emoluments à 0 renommés
+controle: SELECT CONCAT(Libelle, '/', TypeArticle, '/', IdTauxTva, '/', NumeroCompteVente, '/', LibelleCompteVente) FROM fac.GroupeArticle WHERE Id = 2315801 => L15 Emoluments à 0/PR/1500102/706155/Emoluments à 0 renommés
 ---
 # Refus : rien ne change. Jumeau : bloc 11.
 geste: Modifier
@@ -121,12 +121,12 @@ resultat: refuse
 message: Le groupe que vous voulez supprimer est déjà utilisé par des articles et ne peut donc être supprimé.
 erreur: ligne 2300191 = Le groupe que vous voulez supprimer est déjà utilisé par des articles et ne peut donc être supprimé.
 ---
-# SUPPRIME (ARTICLE_GROUPE.Suppression : « DELETE ARTICLE_GROUPE WHERE ARTGR_ID_ARTGR = … ») : un groupe sans article.
+# SUPPRIME (ARTICLE_GROUPE.Suppression : « DELETE ARTICLE_GROUPE WHERE Id = … ») : un groupe sans article.
 geste: Supprimer
 ids: 2315802
 resultat: fait
 message: Groupe « L15 sans article » supprimé.
-controle: SELECT COUNT(*) FROM v2.ARTICLE_GROUPE WHERE ARTGR_ID_ARTGR = 2315802 => 0
+controle: SELECT COUNT(*) FROM fac.GroupeArticle WHERE Id = 2315802 => 0
 ---
 # Les deux groupes crees aux blocs 7 et 8, supprimes : les jeux suivants retrouvent les groupes d'avant (sauf 2315801 renomme).
 geste: Supprimer

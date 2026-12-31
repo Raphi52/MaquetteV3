@@ -3,7 +3,7 @@
 # Joue APRES tous les autres .gestes (convention de Program.cs, section 3c) : fix-ok: cause mesuree au banc du 05/12/2026 -- la demande de la facture,
 # decalait les numeros D{QUANTIEME} que PROC_XAFF attend (4 ECHEC : PROC_XAFF.gestes blocs 4, 7, 11 et 12 de la sortie du banc).
 # fix-ok: cause mesuree au banc du 07/12/2026 -- les blocs 3 et 4 visaient P-1316103 (ouverte le 10/02/2026) : son article 21-42 se corrige en 24-42
-# (v2.ARTICLE_CORRESP du 20240501, PROC_IMMAT.sql:142), et 26-42 n'a de tarif qu'a partir du 02/03/2026 (PROC_IMMAT.sql:138) : rien n'est tarifable a
+# (fac.CorrespondanceArticle du 20240501, PROC_IMMAT.sql:142), et 26-42 n'a de tarif qu'a partir du 02/03/2026 (PROC_IMMAT.sql:138) : rien n'est tarifable a
 # cette date, le refus « Aucun article a facturer ... (24-42) » est juste. Les blocs 3 a 6 passent sur P-1316102, dont la date de reference est posterieure.
 
 # LOT 38 (P5 du plan-9ec7f16d) : la demande MPC nait meme sans facture ni edition, datee, avec son arrivee (RIG_DEV : 100 % des modifications) ; avant, aucune demande.

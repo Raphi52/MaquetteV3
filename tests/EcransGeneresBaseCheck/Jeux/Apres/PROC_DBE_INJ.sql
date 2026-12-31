@@ -10,8 +10,11 @@ INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (1800789, '7', NULL, 'RUE', 'DU SIEGE BETA', '80000', 'AMIENS', 'FRA', NULL, NULL);
 SET IDENTITY_INSERT rcs.Adresse OFF;
 INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime) VALUES (1800789, 1800789, 1100102, 'SPM', 0);
-INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE)
+INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES ('RBEI18')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
+SET IDENTITY_INSERT fac.ArticleParEvenement ON;
+INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, Famille, CodeArticle, Nombre, Condition, Ordre)
 VALUES (2601655, 'RBEI18', 'I', '26-2', '1', NULL, 1);
+SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
 
 -- =====================================================================================================================================
 -- « FACTURER LES ORDONNANCES » des injonctions DBE (lot 4 du plan-2e5c5f29, reprise du 22/12/2026 ; Serveur/Socle/EcransGeneres/
@@ -28,19 +31,23 @@ WHERE PRMED_CODE = 'LOT2_FACTURE' AND NULLIF(CAST(PRMED_LISTE AS nvarchar(max)),
 IF NOT EXISTS (SELECT 1 FROM jeu.TypeDecisionV2 WHERE R_TYPEDECISI_VALEUR = 'OPNPAIDBE')
     INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_ACCEPTE, R_TYPEDECISI_CODE_EVE_PRO)
     VALUES ('OPNPAIDBE', N'Ordo.Prés.retrait du rôle LRAR DBE "NPAI"', 1, 'NPAIDBE');
-IF NOT EXISTS (SELECT 1 FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '24-23')
-    INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-        ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR)
-    VALUES (1296863, '24-23', N'Ordonnances autres que référés et injonctions de payer.', 6.36, 'PR', '20230101', 'A', '24-23', 2300191);
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1297861, '21-DBEINJF_NPAI', N'Process INJDBE : retrait du rôle suite NPAI', 0, 'TI', '20241205', 'A', '21-DBEINJF_NPAI', 2300191),
-    (1297862, '24-DBEINJF_NPAI', N'Process INJDBE : retrait du rôle suite NPAI', 0, 'TI', '20241205', 'A', '24-DBEINJF_NPAI', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE)
-SELECT 1297862, a.ARTCL_ID_ARTCL, c.q FROM (VALUES ('24-23', 1), ('24-9', 1), ('24-902', 1)) AS c(code, q)
-CROSS APPLY (SELECT TOP (1) ARTCL_ID_ARTCL FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = c.code ORDER BY ARTCL_DATE_APPLICATION DESC, ARTCL_ID_ARTCL) AS a;
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+IF NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = '24-23')
+    INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
+    VALUES (1296863, '24-23', N'Ordonnances autres que référés et injonctions de payer.', 6.36, 'PR', '20230101', 'A', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1297861, '21-DBEINJF_NPAI', N'Process INJDBE : retrait du rôle suite NPAI', 0, 'TI', '20241205', 'A', 2300191),
+    (1297862, '24-DBEINJF_NPAI', N'Process INJDBE : retrait du rôle suite NPAI', 0, 'TI', '20241205', 'A', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite)
+SELECT 1297862, a.Id, c.q FROM (VALUES ('24-23', 1), ('24-9', 1), ('24-902', 1)) AS c(code, q)
+CROSS APPLY (SELECT TOP (1) Id FROM fac.Article WHERE CodeArticle = c.code ORDER BY DateApplication DESC, Id) AS a;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1297871, '21-DBEINJF_NPAI', '24-DBEINJF_NPAI', '20210101', 'R-21-DBEINJF_NPAI', 5), (1297872, '24-DBEINJF_NPAI', '26-DBEINJF_NPAI', '20260302', 'R-21-DBEINJF_NPAI', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1297001, 'Morale'), (1297002, 'Morale'), (1297003, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;

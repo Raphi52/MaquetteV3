@@ -21,8 +21,10 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, IdD
     (3200924, 'D2632000924', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0), (3200925, 'D2632000925', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0),
     (3200926, 'D2632000926', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0);
 INSERT INTO rcs.Divergence (IdDossier, Demandeur, Statut, EstErreurMaterielle, CreeLe) VALUES (3200921, N'BANQUE FICTIVE', 0, 1, @aujourdhui);
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR)
-SELECT 3203199, '21-MBEG', 'Modification gratuite des bénéficiaires effectifs', 0, 'TI', '20210101', 'A', '21-MBEG', 2300191 WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '21-MBEG');
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
+SELECT 3203199, '21-MBEG', 'Modification gratuite des bénéficiaires effectifs', 0, 'TI', '20210101', 'A', 2300191 WHERE NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = '21-MBEG');
+SET IDENTITY_INSERT fac.Article OFF;
 INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi) SELECT 'MBEG', NULL, '1', '1' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = 'MBEG');
 -- Lot 14 du plan-30d57fd7 (30/12/2026) : le fonds acheté, la branche, la fusion, les noms de domaine. Identifiants 90314xx. LAMBDA (9031401) exploite ; MU (9031402) est sans activité, son fonds annoncé par un avis
 -- préalable dont l'annonce n'est pas encore parue (établissement « NQ », vendeur « PPRO »). Évènements, mentions et rubriques BODACC : ceux de CODE_EVENEMENT_RCS et CODE_MENTION de RIG_DEV.
@@ -81,8 +83,12 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, IdD
     (9031403, 'D2631400003', NULL, 'A', 'MB1', @aujourdhui, 9031401, 0), (9031404, 'D2631400004', NULL, 'A', 'MB1', @aujourdhui, 9031402, 0),
     (9031405, 'D2631400005', NULL, 'A', 'MB1', @aujourdhui, 9031401, 0), (9031406, 'D2631400006', NULL, 'A', 'MB1', @aujourdhui, 9031401, 0);
 -- L'article 55, celui d'un fonds acheté (PROC_IMMATPP.sql le pose aussi).
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION, ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR)
-SELECT 3403102, '26-55', 'Extrait du registre du commerce et des sociétés.', 2.03, 'PR', '20260302', 'A', '26-55', 2300191 WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = '26-55');
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP)
-SELECT v.i, v.b, v.c, v.d, 'R-213', v.p FROM (VALUES (3403403, '21-55', '24-55', '20240501', 5), (3403404, '24-55', '26-55', '20260302', 6)) AS v (i, b, c, d, p) WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP WHERE ARTCO_CODE_ARTICLE_BASE = v.b);
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
+SELECT 3403102, '26-55', 'Extrait du registre du commerce et des sociétés.', 2.03, 'PR', '20260302', 'A', 2300191 WHERE NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = '26-55');
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif)
+SELECT v.i, v.b, v.c, v.d, 'R-213', v.p FROM (VALUES (3403403, '21-55', '24-55', '20240501', 5), (3403404, '24-55', '26-55', '20260302', 6)) AS v (i, b, c, d, p) WHERE NOT EXISTS (SELECT 1 FROM fac.CorrespondanceArticle WHERE CodeArticleRemplace = v.b);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 

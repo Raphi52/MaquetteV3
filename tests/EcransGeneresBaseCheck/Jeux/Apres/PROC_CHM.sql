@@ -13,11 +13,15 @@ UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_NUMERO_SOURCE = ''14001010-0000-0000-
 IF NOT EXISTS (SELECT 1 FROM jeu.TypeEvenementV2 WHERE R_CODEEVEPRO_VALEUR = ''NJCHJ8'')
     INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES (''NJCHJ8'', ''Changement de JC du banc lot 8'');
 UPDATE jeu.TypeAffaireV2 SET R_CODEAFFAIR_CODE_EVE_PRO_CREA = ''NJCHJ8'' WHERE R_CODEAFFAIR_VALEUR = ''OPCHJ20'';
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1400861, ''CHGTJ8'', N''Changement de juge commissaire par ordonnance présidentielle'', 0, ''TI'', ''20210101'', ''A'', ''CHGTJ8'', 2300191),
-    (1400862, ''21-30J8'', N''Diligences en cas de saisine d''''office'', 3.35, ''PR'', ''20210101'', ''A'', ''21-30J8'', 2300191),
-    (1400863, ''21-23J8'', N''Ordonnances autres que référés et injonctions de payer'', 6.69, ''PR'', ''20210101'', ''A'', ''21-23J8'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1400861, 1400862, 1), (1400861, 1400863, 1);
-INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE) VALUES
-    (1400851, ''NJCHJ8'', ''I'', ''CHGTJ8'', ''1'', ''+HF'', 1);';
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1400861, ''CHGTJ8'', N''Changement de juge commissaire par ordonnance présidentielle'', 0, ''TI'', ''20210101'', ''A'', 2300191),
+    (1400862, ''21-30J8'', N''Diligences en cas de saisine d''''office'', 3.35, ''PR'', ''20210101'', ''A'', 2300191),
+    (1400863, ''21-23J8'', N''Ordonnances autres que référés et injonctions de payer'', 6.69, ''PR'', ''20210101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1400861, 1400862, 1), (1400861, 1400863, 1);
+INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES (''NJCHJ8'')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
+SET IDENTITY_INSERT fac.ArticleParEvenement ON;
+INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, Famille, CodeArticle, Nombre, Condition, Ordre) VALUES
+    (1400851, ''NJCHJ8'', ''I'', ''CHGTJ8'', ''1'', ''+HF'', 1);
+SET IDENTITY_INSERT fac.ArticleParEvenement OFF;';

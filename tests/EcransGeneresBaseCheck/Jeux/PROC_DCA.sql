@@ -85,13 +85,6 @@ INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DelaiAssemblee) VALUES 
 -- definition de PROC_TARIFS.sql, ARTICLE_UTILISE celle de PROC_JVENTE.sql, FACTURE celle de tous les jeux, TYPE_BODACC celle de
 -- PROC_GESTBOD.sql et PROC_SURVBOD.sql (tous joues apres, qui ne la creent que s'ils la trouvent absente), plus les colonnes ecrites ;
 -- ARTICLE_CORRESP_PERIODE et CODE_TARIF_BODACC, qu'aucun autre jeu ne cree, aux types de RIG_DEV.
-IF OBJECT_ID(N'v2.ARTICLE_CORRESP') IS NULL
-    CREATE TABLE v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO int NOT NULL PRIMARY KEY, ARTCO_CODE_ARTICLE_BASE varchar(18) NULL,
-        ARTCO_CODE_ARTICLE_CORRESP varchar(18) NULL, ARTCO_DATE_DEBUT date NOT NULL, ARTCO_REGROUPEMENT varchar(512) NULL);
-IF COL_LENGTH('v2.ARTICLE_CORRESP', 'ARTCO_ID_ARCOP') IS NULL ALTER TABLE v2.ARTICLE_CORRESP ADD ARTCO_ID_ARCOP int NULL;
-IF OBJECT_ID(N'v2.ARTICLE_CORRESP_PERIODE') IS NULL
-    CREATE TABLE v2.ARTICLE_CORRESP_PERIODE (ARCOP_ID_ARCOP int NOT NULL PRIMARY KEY, ARCOP_LIBELLE varchar(255) NULL, ARCOP_DATE_DEBUT datetime NULL,
-        ARCOP_DATE_FIN datetime NULL);
 IF OBJECT_ID(N'v2.ARTICLE_UTILISE') IS NULL
     CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NOT NULL,
         ARTUT_ID_INSTN int NULL, ARTUT_ID_CLIEN int NULL, ARTUT_CODE_ARTICLE varchar(32) NULL, ARTUT_PRIX_UHT money NULL,
@@ -172,28 +165,33 @@ SET IDENTITY_INSERT rec.ClientAdresse OFF;
 
 EXEC sp_executesql N'
 -- Les articles (types, prix et libelles de RIG_DEV ; groupe de TVA 2300191, 20 %, de PROC_ARTICLE.sql) et les charges des taxes.
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (2603101, ''26-DCA'', ''Dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-DCA'', 2300191),
-    (2603102, ''26-50'', ''Dépôt des comptes annuels.'', 5.05, ''PR'', ''20250101'', ''A'', ''26-50'', 2300191),
-    (2603103, ''26-51'', ''Dépôt des comptes annuels assortis d''''une déclaration de confidentialité'', 5.05, ''PR'', ''20250101'', ''A'', ''26-51'', 2300191),
-    (2603104, ''26-2'', ''Certificat.'', 1.03, ''PR'', ''20250101'', ''A'', ''26-2'', 2300191),
-    (2603105, ''26-141'', ''Rédaction des avis d''''insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l''''exercice clos.'', 4.03, ''PR'', ''20250101'', ''A'', ''26-141'', 2300191),
-    (2603106, ''821'', ''TAXES INPI (Depôt Comptes Annuels)'', 0, ''PR'', ''20070203'', ''A'', ''821'', 2300191),
-    (2603107, ''835'', ''TAXES BODACC (Dépôt des Comptes Annuels)'', 0, ''PR'', ''20070203'', ''A'', ''835'', 2300191),
-    (2603108, ''801'', ''Lettre simple < 20g'', 1.05, ''PR'', ''20200101'', ''A'', ''801'', 2300191),
-    (2603111, ''I035'', ''Taxe INPI du dépôt des comptes'', 5.45, ''IN'', ''20030117'', ''A'', ''I035'', NULL),
-    (2603112, ''B132'', ''Taxe BODACC du dépôt des comptes'', 25.00, ''BO'', ''20180101'', ''A'', ''B132'', NULL);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (2603106, 2603111, 1), (2603107, 2603112, 1);
-INSERT INTO v2.ARTICLE_CORRESP_PERIODE (ARCOP_ID_ARCOP, ARCOP_LIBELLE, ARCOP_DATE_DEBUT, ARCOP_DATE_FIN) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (2603101, ''26-DCA'', ''Dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (2603102, ''26-50'', ''Dépôt des comptes annuels.'', 5.05, ''PR'', ''20250101'', ''A'', 2300191),
+    (2603103, ''26-51'', ''Dépôt des comptes annuels assortis d''''une déclaration de confidentialité'', 5.05, ''PR'', ''20250101'', ''A'', 2300191),
+    (2603104, ''26-2'', ''Certificat.'', 1.03, ''PR'', ''20250101'', ''A'', 2300191),
+    (2603105, ''26-141'', ''Rédaction des avis d''''insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l''''exercice clos.'', 4.03, ''PR'', ''20250101'', ''A'', 2300191),
+    (2603106, ''821'', ''TAXES INPI (Depôt Comptes Annuels)'', 0, ''PR'', ''20070203'', ''A'', 2300191),
+    (2603107, ''835'', ''TAXES BODACC (Dépôt des Comptes Annuels)'', 0, ''PR'', ''20070203'', ''A'', 2300191),
+    (2603108, ''801'', ''Lettre simple < 20g'', 1.05, ''PR'', ''20200101'', ''A'', 2300191),
+    (2603111, ''I035'', ''Taxe INPI du dépôt des comptes'', 5.45, ''IN'', ''20030117'', ''A'', 1500291),
+    (2603112, ''B132'', ''Taxe BODACC du dépôt des comptes'', 25.00, ''BO'', ''20180101'', ''A'', 1500291);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (2603106, 2603111, 1), (2603107, 2603112, 1);
+SET IDENTITY_INSERT fac.PeriodeTarif ON;
+INSERT INTO fac.PeriodeTarif (Id, Libelle, DateDebut, DateFin) VALUES
     (1, ''Tarif origine'', NULL, ''20160501''), (2, ''Tarif 2016'', ''20160501'', ''20180501''), (3, ''Tarif 2018'', ''20180501'', ''20210101''),
     (4, ''Tarif 2021'', ''20210101'', ''20240501''), (5, ''Tarif 2024'', ''20240501'', ''20260302''), (6, ''Tarif 2026'', ''20260302'', NULL);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.PeriodeTarif OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (2603401, ''21-DCA'', ''24-DCA'', ''20240501'', ''R-DCA'', 5), (2603402, ''24-DCA'', ''26-DCA'', ''20260302'', ''R-DCA'', 6),
     (2603403, ''21-50'', ''24-50'', ''20240501'', ''R-210'', 5), (2603404, ''24-50'', ''26-50'', ''20260302'', ''R-210'', 6),
     (2603405, ''21-51'', ''24-51'', ''20240501'', ''R-210bis'', 5), (2603406, ''24-51'', ''26-51'', ''20260302'', ''R-210bis'', 6),
     (2603407, ''21-2'', ''24-2'', ''20240501'', ''R-102'', 5), (2603408, ''24-2'', ''26-2'', ''20260302'', ''R-102'', 6),
     (2603409, ''21-141'', ''24-141'', ''20240501'', ''R-605'', 5), (2603410, ''24-141'', ''26-141'', ''20260302'', ''R-605'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 IF NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''DCA'')
     INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie) VALUES (''DCA'', NULL);
 UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''C0331'' WHERE Code = ''DCA'';
@@ -379,16 +377,19 @@ SET IDENTITY_INSERT rcs.Exercice ON;
 INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, Ordre, TypeExercice, EstDepose, EtatDca, IdDiligence, IdDemandeReclamation) VALUES
     (2606101, ''20251231'', 2606001, 1, ''2'', 0, ''00'', 2606201, NULL);
 SET IDENTITY_INSERT rcs.Exercice OFF;
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (2606121, ''26-RCSDCA1'', ''Relance n° 1 pour non dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCSDCA1'', 2300191),
-    (2606122, ''26-RCSDCA2'', ''Relance n° 2 pour non dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCSDCA2'', 2300191),
-    (2606123, ''26-RCDCARET'', ''Refus d''''un dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCDCARET'', 2300191),
-    (2606124, ''804'', ''Lettre simple 100g < x < 250g'', 5.15, ''PR'', ''20210107'', ''A'', ''804'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (2606121, ''26-RCSDCA1'', ''Relance n° 1 pour non dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (2606122, ''26-RCSDCA2'', ''Relance n° 2 pour non dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (2606123, ''26-RCDCARET'', ''Refus d''''un dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (2606124, ''804'', ''Lettre simple 100g < x < 250g'', 5.15, ''PR'', ''20210107'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (2606401, ''21-RCSDCA1'', ''24-RCSDCA1'', ''20240501'', ''R-RCSDCA1'', 5), (2606402, ''24-RCSDCA1'', ''26-RCSDCA1'', ''20260302'', ''R-RCSDCA1'', 6),
     (2606403, ''21-RCSDCA2'', ''24-RCSDCA2'', ''20240501'', ''R-RCSDCA2'', 5), (2606404, ''24-RCSDCA2'', ''26-RCSDCA2'', ''20260302'', ''R-RCSDCA2'', 6),
-    (2606405, ''21-RCDCARET'', ''24-RCDCARET'', ''20240501'', ''R-RCDCARET'', 5), (2606406, ''24-RCDCARET'', ''26-RCDCARET'', ''20260302'', ''R-RCDCARET'', 6);';
+    (2606405, ''21-RCDCARET'', ''24-RCDCARET'', ''20240501'', ''R-RCDCARET'', 5), (2606406, ''24-RCDCARET'', ''26-RCDCARET'', ''20260302'', ''R-RCDCARET'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;';
 
 -- ============================================================ LECTURE DU TABLEAU ET REFUS NON FACTURES (2e controle final du lot 3, 03/12/2026)
 --   LAMBDA 2606004 : le meme cas que THETA (exercice du 31/12/2025, diligence SDCA 2606204 relancee deux fois, un refus de DCA non
@@ -438,13 +439,16 @@ SET IDENTITY_INSERT rcs.Exercice ON;
 INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, Ordre, TypeExercice, EstDepose, EtatDca, IdDiligence, IdDemandeReclamation) VALUES
     (2606104, ''20251231'', 2606004, 1, ''2'', 0, ''00'', 2606204, NULL);
 SET IDENTITY_INSERT rcs.Exercice OFF;
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (2606125, ''26-RCDCAREC'', ''Réclamation sur un dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', ''26-RCDCAREC'', 2300191),
-    (2606126, ''26-REFX'', ''Partie supplémentaire ordonnance de référé'', 0, ''TI'', ''20250101'', ''A'', ''26-REFX'', 2300191),
-    (2606127, ''26-REF4'', ''Prov; sur ordonnance de référé 4 parties'', 0, ''TI'', ''20250101'', ''A'', ''26-REF4'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
-    (2606407, ''21-RCDCAREC'', ''24-RCDCAREC'', ''20240501'', ''R-RCDCAREC'', 5), (2606408, ''24-RCDCAREC'', ''26-RCDCAREC'', ''20260302'', ''R-RCDCAREC'', 6);';
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (2606125, ''26-RCDCAREC'', ''Réclamation sur un dépôt des comptes annuels'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (2606126, ''26-REFX'', ''Partie supplémentaire ordonnance de référé'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (2606127, ''26-REF4'', ''Prov; sur ordonnance de référé 4 parties'', 0, ''TI'', ''20250101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
+    (2606407, ''21-RCDCAREC'', ''24-RCDCAREC'', ''20240501'', ''R-RCDCAREC'', 5), (2606408, ''24-RCDCAREC'', ''26-RCDCAREC'', ''20260302'', ''R-RCDCAREC'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;';
 
 -- ============================================================ LES REFUS NON FACTURES COMME RIG v2 (3e controle final du lot 3, 03/12/2026)
 --   NU 2606006 : un refus de DCA non facture (2606330, lettre simple) et la reclamation faite sur lui (2606331), sur la demande 2606930 ;
@@ -604,12 +608,6 @@ IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_DOCUMENT_EDITION') IS NULL ALTER 
 --   2601016 RHO     : retrait par MENTION (RETMD18, article 26-141) -- evenement survenu, appel RET / MD, facture judiciaire EMISE.
 -- Les tables que des jeux joues APRES celui-ci creent (EVENEMENT_PROCEDURE : PROC_DEP.sql ; CEP_ARTICLE : PROC_RETAUD.sql) le sont ici a
 -- l'identique, leurs IF OBJECT_ID les sautent ensuite ; les colonnes lues sont ajoutees nullables, aux types de RIG_DEV.
-IF OBJECT_ID(N'v2.CEP_ARTICLE') IS NULL
-    CREATE TABLE v2.CEP_ARTICLE (CEPAR_ID_CEPAR int NOT NULL PRIMARY KEY, CEPAR_CODE_EVE_PRO varchar(10) NULL, CEPAR_CODE_ARTICLE varchar(20) NULL,
-        CEPAR_NUM_ORDRE smallint NULL);
-IF COL_LENGTH('v2.CEP_ARTICLE', 'CEPAR_TYPE_EP') IS NULL ALTER TABLE v2.CEP_ARTICLE ADD CEPAR_TYPE_EP varchar(1) NULL;
-IF COL_LENGTH('v2.CEP_ARTICLE', 'CEPAR_NOMBRE') IS NULL ALTER TABLE v2.CEP_ARTICLE ADD CEPAR_NOMBRE varchar(100) NULL;
-IF COL_LENGTH('v2.CEP_ARTICLE', 'CEPAR_CONDITION') IS NULL ALTER TABLE v2.CEP_ARTICLE ADD CEPAR_CONDITION varchar(250) NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_REFERENCES_CLIENT') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_REFERENCES_CLIENT varchar(100) NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_COMMENTAIRE') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_COMMENTAIRE varchar(255) NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_ALATTENTION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ALATTENTION varchar(100) NULL;
@@ -640,9 +638,12 @@ SELECT v.c, v.l FROM (VALUES (''PRET18'', ''Retrait du role DCA lot 5''), (''RET
                              (''INJOKHD'', ''Depot hors delai''), (''PVNON'', ''PV de non depot'')) AS v (c, l)
 WHERE NOT EXISTS (SELECT 1 FROM jeu.TypeEvenementV2 AS x WHERE x.R_CODEEVEPRO_VALEUR = v.c);
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION) VALUES (''RET18'', ''Ord. retrait du rôle injonction'', ''FUSION_RIG'');
-INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE) VALUES
+INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES (''PRET18''), (''RETMD18''), (''INJOKHD'')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
+SET IDENTITY_INSERT fac.ArticleParEvenement ON;
+INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, Famille, CodeArticle, Nombre, Condition, Ordre) VALUES
     (2601651, ''PRET18'', ''I'', ''26-2'', ''1'', NULL, 1), (2601652, ''RETMD18'', ''I'', ''26-141'', ''1'', NULL, 1),
     (2601653, ''INJOKHD'', ''I'', ''26-2'', ''1'', NULL, 2);
+SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
 SET IDENTITY_INSERT rcs.ParametreDiligence ON; INSERT INTO rcs.ParametreDiligence (Id, RetraitRole, RetraitRoleMentionNpai, RetraitRoleMentionDepot,
     RetraitRoleOrdonnanceNpai, RetraitRoleOrdonnanceDepot, EstTarifee) VALUES
     (2601281, ''ORDO'', NULL, NULL, ''OPNPAI18'', ''OPRET18'', 0), (2601282, ''ORDO'', NULL, NULL, ''OPNPAI18'', ''OPRET18'', 0),

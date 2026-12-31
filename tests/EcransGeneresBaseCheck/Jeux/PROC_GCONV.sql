@@ -239,18 +239,24 @@ INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction, IdAdress
 INSERT INTO jeu.DirigeantPhysique (Id, Civilite, Patronyme, NomUsage, Prenom) VALUES
     (1706780, ''MR'', ''COMMISSAIRE'', ''COMMISSAIRE'', ''Paul''), (1706781, ''MR'', ''ANCIEN'', ''ANCIEN'', ''Jean''),
     (1706782, ''MR'', ''BOUZRIBA'', ''BOUZRIBA'', ''Driss'');
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1706861, ''21-INJCIT'', N''Citation d''''une injonction de faire sur ordonnance'', 0, ''TI'', ''20210318'', ''A'', ''21-INJCIT'', 2300191),
-    (1706862, ''24-INJCIT'', N''Citation d''''une injonction de faire sur ordonnance'', 0, ''TI'', ''20230101'', ''A'', ''24-INJCIT'', 2300191),
-    (1706863, ''24-35'', N''Diligences relatives à la notification des jugements'', 6.36, ''PR'', ''20230101'', ''A'', ''24-35'', 2300191),
-    (1706864, ''24-12'', N''Copie certifiée conforme d''''une ordonnance'', 2.13, ''PR'', ''20230101'', ''A'', ''24-12'', 2300191),
-    (1706865, ''24-902'', N''Remise par voie électronique sécurisée'', 1.60, ''PR'', ''20230101'', ''A'', ''24-902'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (1706862, 1706864, 1), (1706862, 1706863, 1), (1706862, 1706865, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1706861, ''21-INJCIT'', N''Citation d''''une injonction de faire sur ordonnance'', 0, ''TI'', ''20210318'', ''A'', 2300191),
+    (1706862, ''24-INJCIT'', N''Citation d''''une injonction de faire sur ordonnance'', 0, ''TI'', ''20230101'', ''A'', 2300191),
+    (1706863, ''24-35'', N''Diligences relatives à la notification des jugements'', 6.36, ''PR'', ''20230101'', ''A'', 2300191),
+    (1706864, ''24-12'', N''Copie certifiée conforme d''''une ordonnance'', 2.13, ''PR'', ''20230101'', ''A'', 2300191),
+    (1706865, ''24-902'', N''Remise par voie électronique sécurisée'', 1.60, ''PR'', ''20230101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (1706862, 1706864, 1), (1706862, 1706863, 1), (1706862, 1706865, 1);
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1706871, ''21-INJCIT'', ''24-INJCIT'', ''20240501'', ''R-INJCIT'', 5), (1706872, ''24-INJCIT'', ''26-INJCIT'', ''20260302'', ''R-INJCIT'', 6);
-INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_TYPE_EP, CEPAR_CODE_ARTICLE, CEPAR_NOMBRE, CEPAR_CONDITION, CEPAR_NUM_ORDRE) VALUES
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
+INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES (''CITATION'')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
+SET IDENTITY_INSERT fac.ArticleParEvenement ON;
+INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, Famille, CodeArticle, Nombre, Condition, Ordre) VALUES
     (1706851, ''CITATION'', ''I'', ''21-INJCIT'', ''1'', ''+NAFAC17'', 1), (1706852, ''CITATION'', ''I'', ''ART17H'', ''1'', ''+NAFAC18'', 2);
+SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_NOMBRE_EXEMPLAIRES, PRMED_READ_ONLY, PRMED_CODE_DOCUMENT, PRMED_IMPRESSION)
 SELECT ''LOT2_FACTURE'', ''Facture pour impression en mode LOT2'', ''<PARAMETRES NON_SUPPRESSIBLE="0" GROUPAGE_AUTOMATIQUE="0" NE_PAS_GENERER="0" AGRAFAGE="0" READ_ONLY="0" LIBELLE_DOCUMENT="Facture" AFFICHER_AVANT_IMPRESSION="0" IMPRESSION="1" NOMBRE_EXEMPLAIRES="1" TYPE_GENERATION="RIG_LOT_UN" RECTO_VERSO="0" CODE_MAQUETTE="FACT_3_IMP" CODE_PROCESSUS="FACT" />'', 1, 0, NULL, 1
 WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_FACTURE'');';

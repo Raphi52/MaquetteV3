@@ -210,10 +210,10 @@ internal static partial class RejouerFormalite
     {
         foreach (var (pere, fils, rang) in new[] { ("RCSDCA1", "1", 1), ("RCSDCA1", "801", 2), ("RCSDCA2", "1", 1), ("RCSDCA2", "801", 2), ("RCSDCA3", "1", 1), ("RCSDCA3", "801", 2), ("RCDCAREC", "1", 1), ("DCAINJF_DEPO", "801", 9) })
             await ExecuterSqlAsync(v3, """
-                INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE, X_ARTCP_CLASSEMENT)
-                SELECT p.ARTCL_ID_ARTCL, f.ARTCL_ID_ARTCL, 1, @r FROM v2.ARTICLE AS p JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = (SELECT MAX(u.ARTCL_ID_ARTCL) FROM v2.ARTICLE AS u WHERE u.ARTCL_CODE_ARTICLE_RIG = CASE WHEN @f = '801' THEN @f ELSE LEFT(p.ARTCL_CODE_ARTICLE_RIG, 3) + @f END)
-                WHERE p.ARTCL_CODE_ARTICLE_RIG IN ('24-' + @p, '26-' + @p)
-                  AND NOT EXISTS (SELECT 1 FROM v2.ARTICLE_COMPOSITION AS c WHERE c.X_ARTCP_ID_ARTCL_PERE = p.ARTCL_ID_ARTCL AND c.X_ARTCP_ID_ARTCL_FILS = f.ARTCL_ID_ARTCL)
+                INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite, Ordre)
+                SELECT p.Id, f.Id, 1, @r FROM fac.Article AS p JOIN fac.Article AS f ON f.Id = (SELECT MAX(u.Id) FROM fac.Article AS u WHERE u.CodeArticle = CASE WHEN @f = '801' THEN @f ELSE LEFT(p.CodeArticle, 3) + @f END)
+                WHERE p.CodeArticle IN ('24-' + @p, '26-' + @p)
+                  AND NOT EXISTS (SELECT 1 FROM fac.ArticleComposant AS c WHERE c.IdArticle = p.Id AND c.IdArticleCompris = f.Id)
                 """, ("@p", pere), ("@f", fils), ("@r", rang));
         await ExecuterSqlAsync(v3, "UPDATE v2.PARAMETRE_EDITION SET PRMED_IMPRESSION = @i WHERE PRMED_CODE IN ('LOT2_ENVOI_FORMA_RCS_DEMAT', 'DCA_FACTURE_DCA_DEMAT', 'LOT2_CDCA_CERTIF_DEP_DEMAT', 'LOT1_AMCLOT2_DEMAT')", ("@i", jour < new DateTime(2025, 7, 29)));
         await ExecuterSqlAsync(v3, "UPDATE v2.PARAMETRE_EDITION SET PRMED_IMPRESSION = 1, PRMED_NOMBRE_EXEMPLAIRES = 2 WHERE PRMED_CODE = 'LOT1_ARECLAREJ_6_IMP'");

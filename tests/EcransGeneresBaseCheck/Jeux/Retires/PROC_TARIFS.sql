@@ -2,47 +2,40 @@
 -- retenu ou ecarte, et pourquoi : PROC_TARIFS.attendu et .recherches. Aucun autre jeu ne touche ces tables.
 -- Types : ceux de RIG_DEV (SSDT, RigDatabase\dbo\Tables\ARTICLE.sql, ARTICLE_COMPOSITION.sql, ARTICLE_CATEGORIE.sql,
 -- CEP_ARTICLE.sql, ARTICLE_CORRESP.sql, ARTICLE_CORRESP_INCOHERENCE_JUSTIF.sql), colonnes lues.
-IF OBJECT_ID(N'v2.ARTICLE') IS NULL
-    CREATE TABLE v2.ARTICLE (ARTCL_ID_ARTCL int NOT NULL PRIMARY KEY, ARTCL_CODE_ARTICLE_RIG varchar(18) NOT NULL, ARTCL_LIBELLE varchar(512) NOT NULL,
-        ARTCL_PRIX_UHT money NOT NULL, ARTCL_TYPE_ARTICLE varchar(10) NOT NULL, ARTCL_DATE_APPLICATION datetime NOT NULL, ARTCL_STATUT varchar(1) NULL,
-        ARTCL_CODE_ARTICLE_GREFFE varchar(18) NOT NULL, ARTCL_ID_ARTCA int NULL);
-IF OBJECT_ID(N'v2.ARTICLE_COMPOSITION') IS NULL
-    CREATE TABLE v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE int NOT NULL, X_ARTCP_ID_ARTCL_FILS int NOT NULL, X_ARTCP_QUANTITE int NULL,
-        X_ARTCP_CLASSEMENT int NULL);
-IF OBJECT_ID(N'v2.ARTICLE_CATEGORIE') IS NULL
-    CREATE TABLE v2.ARTICLE_CATEGORIE (ARTCA_ID_ARTCA int NOT NULL PRIMARY KEY, ARTCA_LIBELLE varchar(50) NULL);
-IF OBJECT_ID(N'v2.CEP_ARTICLE') IS NULL
-    CREATE TABLE v2.CEP_ARTICLE (CEPAR_ID_CEPAR int NOT NULL PRIMARY KEY, CEPAR_CODE_EVE_PRO varchar(10) NULL, CEPAR_CODE_ARTICLE varchar(20) NULL,
-        CEPAR_NUM_ORDRE smallint NULL);
-IF OBJECT_ID(N'v2.ARTICLE_CORRESP') IS NULL
-    CREATE TABLE v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO int NOT NULL PRIMARY KEY, ARTCO_CODE_ARTICLE_BASE varchar(18) NULL,
-        ARTCO_CODE_ARTICLE_CORRESP varchar(18) NULL, ARTCO_DATE_DEBUT date NOT NULL, ARTCO_REGROUPEMENT varchar(512) NULL);
 IF OBJECT_ID(N'v2.ARTICLE_CORRESP_INCOHERENCE_JUSTIF') IS NULL
     CREATE TABLE v2.ARTICLE_CORRESP_INCOHERENCE_JUSTIF (ARCIN_ID_ARCIN int NOT NULL PRIMARY KEY, ARCIN_REGROUPEMENT varchar(512) NOT NULL,
         ARCIN_DATE_MODIFICATION datetime NOT NULL, ARCIN_ID_UTLST int NOT NULL);
 
-INSERT INTO v2.ARTICLE_CATEGORIE (ARTCA_ID_ARTCA, ARTCA_LIBELLE) VALUES (1600821, 'L6 RCS');
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTCA) VALUES
+SET IDENTITY_INSERT fac.CategorieArticle ON;
+INSERT INTO fac.CategorieArticle (Id, Libelle) VALUES (1600821, 'L6 RCS');
+SET IDENTITY_INSERT fac.CategorieArticle OFF;
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdCategorieArticle, IdGroupeArticle) VALUES
     -- un titre (TI) actif : son prix est celui de ses principaux (2 x 10,00 + 1 x 5,50)
-    (1600801, 'L6TI01', 'Inscription banc', 0, 'TI', '20250101', 'A', 'L6TI01', NULL),
+    (1600801, 'L6TI01', 'Inscription banc', 0, 'TI', '20250101', 'A', NULL, 1500291),
     -- ECARTE : une version plus ancienne du meme article (ROW_NUMBER par code greffe) -- jumeau retenu 1600801
-    (1600802, 'L6TI01', 'Inscription banc 2024', 0, 'TI', '20240101', 'A', 'L6TI01', NULL),
+    (1600802, 'L6TI01', 'Inscription banc 2024', 0, 'TI', '20240101', 'A', NULL, 1500291),
     -- ECARTE a l'ouverture : en sommeil (S) -- jumeau retenu 1600801 (A) ; retrouve par « Statut = tous »
-    (1600803, 'L6TI03', 'Copie banc', 0, 'TI', '20250101', 'S', 'L6TI03', NULL),
+    (1600803, 'L6TI03', 'Copie banc', 0, 'TI', '20250101', 'S', NULL, 1500291),
     -- un titre derive de L6TI01 (ARTICLE_CORRESP) : « Article dérivé »
-    (1600804, 'L6TI04', 'Inscription derivee', 0, 'TI', '20250101', 'A', 'L6TI04', NULL),
+    (1600804, 'L6TI04', 'Inscription derivee', 0, 'TI', '20250101', 'A', NULL, 1500291),
     -- un titre d'une categorie, avec deux codes evenement
-    (1600805, 'L6TI05', 'Recherche banc', 0, 'TI', '20250101', 'A', 'L6TI05', 1600821),
+    (1600805, 'L6TI05', 'Recherche banc', 0, 'TI', '20250101', 'A', 1600821, 1500291),
     -- ECARTES a l'ouverture : des articles principaux (PR) -- jumeau retenu 1600801 (TI) ; retrouves par « Type d'article = PR »
-    (1600811, 'L6PR01', 'Principal un', 10, 'PR', '20250101', 'A', 'L6PR01', NULL),
-    (1600812, 'L6PR02', 'Principal deux', 5.5, 'PR', '20250101', 'A', 'L6PR02', NULL);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE, X_ARTCP_CLASSEMENT) VALUES
-    (1600801, 1600811, 2, 1), (1600801, 1600812, 1, 2), (1600803, 1600811, 1, 1), (1600805, 1600812, 4, 1);
-INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_CODE_ARTICLE, CEPAR_NUM_ORDRE) VALUES
+    (1600811, 'L6PR01', 'Principal un', 10, 'PR', '20250101', 'A', NULL, 1500291),
+    (1600812, 'L6PR02', 'Principal deux', 5.5, 'PR', '20250101', 'A', NULL, 1500291);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite, Ordre) VALUES
+    (1600801, 1600811, 2, 1), (1600801, 1600812, 1, 2), (2315120, 1600812, 1, 1), (1600803, 1600811, 1, 1), (1600805, 1600812, 4, 1);
+INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES ('E1'), ('E2')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
+SET IDENTITY_INSERT fac.ArticleParEvenement ON;
+INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, CodeArticle, Ordre) VALUES
     (1600831, 'E1', 'L6TI05', 1), (1600832, 'E2', 'L6TI05', 2);
+SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
 -- La famille L6TI01 -> L6TI04, dont l'incoherence est justifiee : les deux articles sont « Incohérence justifiée ».
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT) VALUES
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement) VALUES
     (1600841, 'L6TI01', 'L6TI04', '20250101', 'L6FAMILLE');
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 INSERT INTO v2.ARTICLE_CORRESP_INCOHERENCE_JUSTIF (ARCIN_ID_ARCIN, ARCIN_REGROUPEMENT, ARCIN_DATE_MODIFICATION, ARCIN_ID_UTLST) VALUES
     (1600851, 'L6FAMILLE', '20250115', 1);

@@ -10,8 +10,11 @@
 EXEC sp_executesql N'
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_UTILISABLE_SAISIE) VALUES
     (''EV60'', ''Jugement du banc lot 60'', 1), (''EV60X'', ''Ordonnance du banc lot 60'', 1);
-INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_CODE_ARTICLE, CEPAR_TYPE_EP, CEPAR_NOMBRE, CEPAR_NUM_ORDRE) VALUES
-    (1260001, ''EV60'', ''26-23'', ''I'', ''1'', 1), (1260002, ''EV60X'', ''24-EXORD'', ''I'', ''1'', 1);';
+INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES (''EV60''), (''EV60X'')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
+SET IDENTITY_INSERT fac.ArticleParEvenement ON;
+INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, CodeArticle, Famille, Nombre, Ordre) VALUES
+    (1260001, ''EV60'', ''26-23'', ''I'', ''1'', 1), (1260002, ''EV60X'', ''24-EXORD'', ''I'', ''1'', 1);
+SET IDENTITY_INSERT fac.ArticleParEvenement OFF;';
 
 -- 2. LA PIÈCE SCANNÉE D'UNE DÉCISION NEUVE (OPE_SCAN, « Import. » ; OPE_PREP_DECISION.DoAfterSauve, :612-627) : le type JGP60 porte une pièce
 --    numérisée (R_TYPEDECISI_AVEC_PIECE_NUMERISE, sa nature GED et son déposant, comme IPAT de PROC_IPE.sql) ; 1260011 est un PDF marqué pour
@@ -81,7 +84,10 @@ INSERT INTO jeu.PartieNommeeV2 (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIV
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_DEPOT, R_CODEEVEPRO_CATEGORIE_DEPOT_INS, R_CODEEVEPRO_UTILISABLE_SAISIE) VALUES
     (''L38DEP'', ''Signification du lot 38'', ''1'', 1, ''S5C'', 1), (''L38LET'', ''Convocation du lot 38'', ''1'', 0, NULL, 1), (''L38PRO'', ''Appel de provision du lot 38'', ''1'', 0, NULL, 1),
     (''L38ART'', ''Acte du lot 38 par demandeur'', ''1'', 0, NULL, 1);
-INSERT INTO v2.CEP_ARTICLE (CEPAR_ID_CEPAR, CEPAR_CODE_EVE_PRO, CEPAR_CODE_ARTICLE, CEPAR_TYPE_EP, CEPAR_NOMBRE, CEPAR_NUM_ORDRE) VALUES (1338001, ''L38ART'', ''26-23'', ''I'', ''D'', 1);
+INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES (''L38ART'')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
+SET IDENTITY_INSERT fac.ArticleParEvenement ON;
+INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, CodeArticle, Famille, Nombre, Ordre) VALUES (1338001, ''L38ART'', ''26-23'', ''I'', ''D'', 1);
+SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
 INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI) VALUES
     (1338001, ''L38LET'', ''I'', ''L38LTR'', ''D,LS;F,LS''), (1338002, ''L38PRO'', ''P'', ''L38PRV'', ''PC,LS'');
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_CODE_PROCESSUS, PRMED_TYPE_GENERATION) VALUES

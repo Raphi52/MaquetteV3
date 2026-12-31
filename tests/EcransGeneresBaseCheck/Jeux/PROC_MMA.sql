@@ -171,21 +171,24 @@ INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_AR
     (3600401, 0, ''24-PNVFMMC'', 0, 1, ''20260310'', ''26017000001'', ''26-990001'', NULL),
     (3600402, 3.83, ''24-98'', 3.19, 1, ''20260310'', ''26017000001'', ''26-990001'', 3600401);
 
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (3600501, ''24-PNVFMMC'', ''Mention en marge de vendeur de fonds de commerce par courrier'', 0, ''TI'', ''20230101'', ''A'', ''24-PNVFMMC'', 2300191),
-    (3600502, ''26-PNVFMMC'', ''Mention en marge de vendeur de fonds de commerce par courrier'', 0, ''TI'', ''20250101'', ''A'', ''26-PNVFMMC'', 2300191),
-    (3600503, ''24-101'', ''Mention de changement de siège de fonds'', 1.08, ''PR'', ''20230101'', ''A'', ''24-101'', 2300191),
-    (3600504, ''26-101'', ''Mention de changement de siège de fonds'', 1.03, ''PR'', ''20250101'', ''A'', ''26-101'', 2300191),
-    (3600505, ''21-98'', ''Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription'', 3.35, ''PR'', ''20200101'', ''A'', ''21-98'', 2300191),
-    (3600506, ''24-98'', ''Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription'', 3.19, ''PR'', ''20230101'', ''A'', ''24-98'', 2300191),
-    (3600507, ''26-98'', ''Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription'', 3.04, ''PR'', ''20250101'', ''A'', ''26-98'', 2300191),
-    (3600508, ''802'', ''Lettre simple 20g < x < 50g'', 2.16, ''PR'', ''20210107'', ''A'', ''802'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (3600501, ''24-PNVFMMC'', ''Mention en marge de vendeur de fonds de commerce par courrier'', 0, ''TI'', ''20230101'', ''A'', 2300191),
+    (3600502, ''26-PNVFMMC'', ''Mention en marge de vendeur de fonds de commerce par courrier'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (3600503, ''24-101'', ''Mention de changement de siège de fonds'', 1.08, ''PR'', ''20230101'', ''A'', 2300191),
+    (3600504, ''26-101'', ''Mention de changement de siège de fonds'', 1.03, ''PR'', ''20250101'', ''A'', 2300191),
+    (3600505, ''21-98'', ''Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription'', 3.35, ''PR'', ''20200101'', ''A'', 2300191),
+    (3600506, ''24-98'', ''Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription'', 3.19, ''PR'', ''20230101'', ''A'', 2300191),
+    (3600507, ''26-98'', ''Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription'', 3.04, ''PR'', ''20250101'', ''A'', 2300191),
+    (3600508, ''802'', ''Lettre simple 20g < x < 50g'', 2.16, ''PR'', ''20210107'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (3600501, 3600508, 1), (3600501, 3600503, 1), (3600502, 3600508, 1), (3600502, 3600504, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (3600511, ''24-PNVFMMC'', ''26-PNVFMMC'', ''20260302'', ''R-PNVFMMC'', 6), (3600512, ''21-98'', ''24-98'', ''20240501'', ''R-327'', 5),
     (3600513, ''24-98'', ''26-98'', ''20260302'', ''R-327'', 6), (3600514, ''24-101'', ''26-101'', ''20260302'', ''R-330'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
 IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_CMMA_1_IMP'')
     INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
@@ -253,10 +256,11 @@ INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_AR
     (3600415, 2.59, ''802'', 2.16, 1, ''20260210'', ''26017000014'', ''26-990014'', 3600414),
     (3600416, 1.30, ''24-101'', 1.08, 1, ''20260210'', ''26017000014'', ''26-990014'', 3600414),
     (3600417, 3.83, ''24-98'', 3.19, 1, ''20260210'', ''26017000014'', ''26-990014'', NULL);
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (3600521, ''24-PNGDMMC'', ''Mention en marge de gage sans dépossession par courrier'', 0, ''TI'', ''20230101'', ''A'', ''24-PNGDMMC'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES (3600521, 3600508, 1), (3600521, 3600503, 1);';
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (3600521, ''24-PNGDMMC'', ''Mention en marge de gage sans dépossession par courrier'', 0, ''TI'', ''20230101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (3600521, 3600508, 1), (3600521, 3600503, 1);';
 
 -- ============================================================ LOT 39 (plan-0b5d53ce, 09/12/2026) : L'ARTICLE CALCULE, LES FRAIS POSTAUX, LA PEREMPTION NJD
 -- EcrivainMentionsEnMarge (en-tete) et ArticlesInscriptionV2 : l'article de la mention se CALCULE depuis commun.RIG_PARAMETRE (REC-016). Ses lignes ici
@@ -284,11 +288,12 @@ INSERT INTO commun.RIG_PARAMETRE (PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_STR
     (''INSCRIPTION_CODE_ARTICLE'', NULL, ''24-PNFCMM'', 0, ''TypeInscr=N;TypeForma=MM'', ''INSCRIPTION_CODE_ARTICLE''),
     (''INSCRIPTION_CODE_ARTICLE'', NULL, ''24-PNGDMM'', 0, ''TypeInscr=G;TypeForma=MM;TypeMeuble=Corporel'', ''INSCRIPTION_CODE_ARTICLE'');
 
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (3600531, ''24-PNVFMM'', ''Mention en marge de vendeur de fonds de commerce'', 0, ''TI'', ''20230101'', ''A'', ''24-PNVFMM'', 2300191),
-    (3600532, ''24-PNFCMMC'', ''Mention en marge d''''un nantissement de fonds de commerce par courrier'', 0, ''TI'', ''20230101'', ''A'', ''24-PNFCMMC'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (3600531, ''24-PNVFMM'', ''Mention en marge de vendeur de fonds de commerce'', 0, ''TI'', ''20230101'', ''A'', 2300191),
+    (3600532, ''24-PNFCMMC'', ''Mention en marge d''''un nantissement de fonds de commerce par courrier'', 0, ''TI'', ''20230101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (3600531, 3600503, 1), (3600532, 3600508, 1), (3600532, 3600503, 1);
 
 SET IDENTITY_INSERT rcs.Surete ON;
@@ -328,11 +333,14 @@ SELECT v.Code, v.Libelle, v.Document, v.Code, ''FUSION_RIG'', ''ALL_INSCRIPTIONS
     (''LOT2_CERTI_TRANSF_WA'', ''certificat de transfert de WA'', ''certificat de transfert de WA'', 1, 0)) AS v (Code, Libelle, Document, RectoVerso, Avant)
 WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS p WHERE p.PRMED_CODE = v.Code);
 
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (3900501, ''26-REQUI'', ''Commande de pièces diverses'', 0, ''TI'', ''20250101'', ''A'', ''26-REQUI'', 2300191);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (3900501, ''26-REQUI'', ''Commande de pièces diverses'', 0, ''TI'', ''20250101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (3900605, ''16-98'', ''18-98'', ''20180228'', ''R-327'', 3);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''EFA'' AND Annee = 2025)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''EFA'', 2025, ''ALC'', 4, ''A'', 6, 1);';
 

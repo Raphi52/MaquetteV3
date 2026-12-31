@@ -105,22 +105,25 @@ SELECT ''LOT1_KBISXML_1_PDF'', ''KBiX'', ''RIG_LOT_UN'' WHERE NOT EXISTS (SELECT
 -- 24- -> 26- (regroupements R-IPREQ, R-IPREQSUP, periodes de PROC_DCA.sql). PROC_ARTICLE et PROC_TARIFS listent tout article : leurs
 -- .attendu et .recherches portent ces sept-la (lot 9). IPREQREFUS et JRECLAM (requete refusee du tribunal digital) : fin de ce jeu.
 EXEC sp_executesql N'
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1500911, ''26-IPREQ'', ''Injonction sur requête'', 0, ''TI'', ''20250101'', ''A'', ''26-IPREQ'', 2300191),
-    (1500912, ''26-IPREQSUP'', ''Avis communication ou notification supplémentaire de l''''injonction'', 0, ''TI'', ''20250101'', ''A'', ''26-IPREQSUP'', 2300191),
-    (1500914, ''26-14'', ''Ordonnance d''''injonction de payer.'', 9.07, ''PR'', ''20250101'', ''A'', ''26-14'', 2300191),
-    (1500915, ''26-15'', ''Forfait de transmission des ordonnances d''''injonction de payer.'', 7.05, ''PR'', ''20250101'', ''A'', ''26-15'', 2300191),
-    (1500916, ''26-16'', ''Diligences relatives à l''''ordonnance, y compris l''''extrait d''''immatriculation (K bis ou L bis) ou un certificat de non-inscription, réception et conservation de la requête.'', 9.07, ''PR'', ''20250101'', ''A'', ''26-16'', 2300191),
-    (1500917, ''26-12'', ''Copie certifiée conforme d''''une ordonnance'', 2.03, ''PR'', ''20250101'', ''A'', ''26-12'', 2300191),
-    (1500918, ''26-9'', ''Convocation ou avis.'', 1.03, ''PR'', ''20250101'', ''A'', ''26-9'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1500911, ''26-IPREQ'', ''Injonction sur requête'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (1500912, ''26-IPREQSUP'', ''Avis communication ou notification supplémentaire de l''''injonction'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (1500914, ''26-14'', ''Ordonnance d''''injonction de payer.'', 9.07, ''PR'', ''20250101'', ''A'', 2300191),
+    (1500915, ''26-15'', ''Forfait de transmission des ordonnances d''''injonction de payer.'', 7.05, ''PR'', ''20250101'', ''A'', 2300191),
+    (1500916, ''26-16'', ''Diligences relatives à l''''ordonnance, y compris l''''extrait d''''immatriculation (K bis ou L bis) ou un certificat de non-inscription, réception et conservation de la requête.'', 9.07, ''PR'', ''20250101'', ''A'', 2300191),
+    (1500917, ''26-12'', ''Copie certifiée conforme d''''une ordonnance'', 2.03, ''PR'', ''20250101'', ''A'', 2300191),
+    (1500918, ''26-9'', ''Convocation ou avis.'', 1.03, ''PR'', ''20250101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1500911, 1500914, 1), (1500911, 1500915, 1), (1500911, 1500916, 1), (1500912, 1500917, 1), (1500912, 1500918, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1500921, ''18-IPREQ'', ''21-IPREQ'', ''20200501'', ''R-IPREQ'', 4), (1500922, ''21-IPREQ'', ''24-IPREQ'', ''20240501'', ''R-IPREQ'', 5),
     (1500923, ''24-IPREQ'', ''26-IPREQ'', ''20260302'', ''R-IPREQ'', 6),
     (1500924, ''18-IPREQSUP'', ''21-IPREQSUP'', ''20200501'', ''R-IPREQSUP'', 4), (1500925, ''21-IPREQSUP'', ''24-IPREQSUP'', ''20240501'', ''R-IPREQSUP'', 5),
-    (1500926, ''24-IPREQSUP'', ''26-IPREQSUP'', ''20260302'', ''R-IPREQSUP'', 6);';
+    (1500926, ''24-IPREQSUP'', ''26-IPREQSUP'', ''20260302'', ''R-IPREQSUP'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;';
 
 -- Le client avocat en compte IPEAVOCAT (adresse 1500931) ; le defendeur IPE DOSSIER SA, SIREN 515009001 : son dossier RCS 1500941
 -- (entreprise 1500941, adresse 1500932) -- le KBis ; un SIREN sans dossier ni non-inscrit (515009999) : aucun lien, jumeau.
@@ -199,15 +202,18 @@ INSERT INTO rcs.Reclamation (IdDemande, TypeReclamation, EstSurvenue) VALUES (15
 DECLARE @jureclam int = SCOPE_IDENTITY();
 INSERT INTO rcs.ReclamationSuite (IdReclamation, TraiteeLe, EtatDemande) VALUES
     (@jureclam, ''20260311'', ''O''), (@jureclam, ''20260312'', ''O'');
-INSERT INTO v2.ARTICLE (ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_PRIX_UHT, ARTCL_TYPE_ARTICLE, ARTCL_DATE_APPLICATION,
-    ARTCL_STATUT, ARTCL_CODE_ARTICLE_GREFFE, ARTCL_ID_ARTGR) VALUES
-    (1500981, ''26-IPREQREFUS'', ''Injonction sur requête refusée'', 0, ''TI'', ''20250101'', ''A'', ''26-IPREQREFUS'', 2300191),
-    (1500982, ''26-JRECLAM'', ''Frais de réclamation'', 0, ''TI'', ''20250101'', ''A'', ''26-JRECLAM'', 2300191),
-    (1500983, ''26-1'', ''Acte de greffe.'', 1.03, ''PR'', ''20250101'', ''A'', ''26-1'', 2300191);
-INSERT INTO v2.ARTICLE_COMPOSITION (X_ARTCP_ID_ARTCL_PERE, X_ARTCP_ID_ARTCL_FILS, X_ARTCP_QUANTITE) VALUES
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
+    (1500981, ''26-IPREQREFUS'', ''Injonction sur requête refusée'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (1500982, ''26-JRECLAM'', ''Frais de réclamation'', 0, ''TI'', ''20250101'', ''A'', 2300191),
+    (1500983, ''26-1'', ''Acte de greffe.'', 1.03, ''PR'', ''20250101'', ''A'', 2300191);
+SET IDENTITY_INSERT fac.Article OFF;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES
     (1500981, 1500983, 1), (1500981, 1500918, 1), (1500982, 1500983, 1);
-INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP) VALUES
+SET IDENTITY_INSERT fac.CorrespondanceArticle ON;
+INSERT INTO fac.CorrespondanceArticle (Id, CodeArticle, CodeArticleRemplace, DateDebut, Regroupement, IdPeriodeTarif) VALUES
     (1500984, ''18-IPREQREFUS'', ''21-IPREQREFUS'', ''20200501'', ''R-IPREQREFUS'', 4), (1500985, ''21-IPREQREFUS'', ''24-IPREQREFUS'', ''20240501'', ''R-IPREQREFUS'', 5),
     (1500986, ''24-IPREQREFUS'', ''26-IPREQREFUS'', ''20260302'', ''R-IPREQREFUS'', 6),
     (1500987, ''18-JRECLAM'', ''21-JRECLAM'', ''20200501'', ''R-JRECLAM'', 4), (1500988, ''21-JRECLAM'', ''24-JRECLAM'', ''20240501'', ''R-JRECLAM'', 5),
-    (1500989, ''24-JRECLAM'', ''26-JRECLAM'', ''20260302'', ''R-JRECLAM'', 6);', N'@aujourdhui datetime', @aujourdhui;
+    (1500989, ''24-JRECLAM'', ''26-JRECLAM'', ''20260302'', ''R-JRECLAM'', 6);
+SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;', N'@aujourdhui datetime', @aujourdhui;
