@@ -344,6 +344,9 @@ internal static partial class BancDemat
         foreach (var t in Inscrits.Where(lues.Contains)) await BancBanqueDeFrance.CopierAsync(source, null, cn, t, "1 = 1");
         // VerserRegleAsync vise un non-inscrit par son numéro de RIG v2 décalé ; jeu.NonInscrit lui en a donné un autre.
         await Jouer(cn, "UPDATE p SET IdDossier = d.Id FROM pcol.ProcedureCollective AS p JOIN rcs.Dossier AS d ON d.Genre = N'NonInscrit' AND d.IdV2 = p.IdDossier - 1500000000 WHERE p.IdDossier > 1500000000");
+        // Un parquetier de même : la règle garde son numéro de RIG v2, jeu.ParquetierV2 l'a rangé sous un autre (Communs/LiensDuJeu.Organes.cs).
+        foreach (var (cible, lien) in regles.SelectMany(r => r.Liens.Where(l => l.TableV2Visee == Organes.Parquetier.V2).Select(l => (r.Cible, l.Colonne))))
+            await Jouer(cn, $"UPDATE x SET {lien} = q.Id FROM {cible} AS x JOIN pcol.Parquetier AS q ON q.Numero = x.{lien}");
         // Les réglages du greffe se reprennent hors des règles d'import (Reprise).
         foreach (var l in await Lignes(source, "SELECT PARAM_CODE c, MIN(PARAM_VALEUR) v FROM dbo.PARAMETRAGE WHERE PARAM_CODE = 'DJ_OCCULTATION_PAR_DEFAUT' GROUP BY PARAM_CODE"))
             await Jouer(cn, $"DELETE FROM soc.Reglage WHERE Code = N'{l["c"]}'; INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (N'{l["c"]}', N'', N'{((string?)l["v"] ?? "").Replace("'", "''", StringComparison.Ordinal)}')");
