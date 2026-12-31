@@ -49,7 +49,7 @@ internal static partial class RejouerFormalite
         var decision = await Lie("2W") is { } idDecision ? (await LireAsync(v2, "SELECT x.*, j.JUG_ABREGE FROM dbo.DECISION_JUDICIAIRE AS x LEFT JOIN dbo.JUGE AS j ON j.JUG_ID_JUG = x.DCJDC_ID_JUG WHERE x.DCJDC_ID_DCJDC = @j", ("@j", idDecision))).SingleOrDefault() : null;
         if (decision is not null)
         {
-            await ExecuterSqlAsync(v3, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_INSTN = (SELECT TOP (1) Id FROM pcol.Instance WHERE Id <> @i ORDER BY Id) WHERE DCJDC_ID_DCJDC = @j; UPDATE pcol.Magistrat SET EstActif = 1 WHERE Id = @u",
+            await ExecuterSqlAsync(v3, "UPDATE pcol.Decision SET IdInstance = (SELECT TOP (1) Id FROM pcol.Instance WHERE Id <> @i ORDER BY Id) WHERE Id = @j; UPDATE pcol.Magistrat SET EstActif = 1 WHERE Id = @u",
                 ("@i", instance), ("@j", decision["DCJDC_ID_DCJDC"]), ("@u", decision["DCJDC_ID_JUG"]));
             Saisir("Décision judiciaire", "Type de décision", T(decision, "DCJDC_TYPE_DECISION"));
             Saisir("Décision judiciaire", "Date prévue", Decalee(decision["DCJDC_DATE_PREVUE"], jour));
@@ -126,7 +126,7 @@ internal static partial class RejouerFormalite
         await ExecuterSqlAsync(v3, """
             UPDATE rcs.Demande SET EstEnCours = 0, Etat = CASE WHEN Etat IN ('W', 'I', 'N') THEN 'V' ELSE Etat END WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance = @i)
             """, ("@i", instance));
-        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(Id) FROM pcol.Evenement) AS e, (SELECT MAX(DCJDC_ID_DCJDC) FROM v2.DECISION_JUDICIAIRE) AS j, (SELECT MAX(DPTPC_ID_DPTPC) FROM {DEPOT_PC}) AS p")).Single();
+        var borne = (await LireAsync(v3, "SELECT (SELECT MAX(DMND_ID_DMND) FROM {DEMANDE}) AS d, (SELECT MAX(Id) FROM pcol.Evenement) AS e, (SELECT MAX(DCJDC_ID_DCJDC) FROM {DECISION_JUDICIAIRE}) AS j, (SELECT MAX(DPTPC_ID_DPTPC) FROM {DEPOT_PC}) AS p")).Single();
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
@@ -151,7 +151,7 @@ internal static partial class RejouerFormalite
         {
             // Ce que la redaction, la signature et la diffusion ecrivent ensuite.
             foreach (var c in decision.Keys.Where(c => c.Contains("ETAT", StringComparison.Ordinal) || c is "DCJDC_DATE" or "DCJDC_NUM_REPERTOIRE" or "JUG_ABREGE" || c.Contains("COPIE", StringComparison.Ordinal) || c.Contains("DATE_MAJ", StringComparison.Ordinal)).ToList()) decision.Remove(c);
-            var neuves = await LireAsync(v3, "SELECT * FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC > @j", ("@j", borne["j"]));
+            var neuves = await LireAsync(v3, "SELECT * FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_DCJDC > @j", ("@j", borne["j"]));
             foreach (var x in neuves.Append(decision)) if (x["DCJDC_DATE_PREVUE"] is DateTime p) x["DCJDC_DATE_PREVUE"] = $"JOUR{(p.Date - (x == decision ? jour : DateTime.Today)).Days:+0;-0;+0}";
             ecarts += await ComparerLignesAsync(v2, v3, jour, "DECISION_JUDICIAIRE", [decision], neuves, sortie);
         }

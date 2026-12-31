@@ -324,9 +324,9 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         if (!await EcransMain.DemandeClotureeV2.TableAsync(geste, "v2.VIDIGED_INDEX", ct)) return null;
         return await RelancesRsurv.Scalaire(geste, """
             SELECT TOP (1) v.VGIDX_ID_VGIDX
-            FROM (SELECT TOP (1) d.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_INSTN = @i
-                  ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS dj
-            JOIN v2.VIDIGED_INDEX AS v ON v.VGIDX_ID_DCJDC = dj.DCJDC_ID_DCJDC
+            FROM (SELECT TOP (1) d.Id FROM pcol.Decision AS d WHERE d.IdInstance = @i
+                  ORDER BY d.NumeroOrdre, d.Id) AS dj
+            JOIN v2.VIDIGED_INDEX AS v ON v.VGIDX_ID_DCJDC = dj.Id
             ORDER BY v.VGIDX_ID_VGIDX
             """, ct, new SqlParameter("@i", idInstance)) is int idVidiged ? idVidiged : null;
     }
@@ -546,14 +546,14 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         var decision = (await EcrivainMiseAuPointChambres.CreerDecisionAsync(geste, idOp, role, code.TypeDecision, datePrevue, null, ct)).Traces[0];
         var idDecision = int.Parse(decision.IdObjet!, CultureInfo.InvariantCulture);
         await geste.EcrireAsync("""
-            UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_JUG = @juge, DCJDC_ID_GRASS = @greffier, DCJDC_RESSORT = '0', DCJDC_CONTRADICTOIRE = '0',
-                   DCJDC_AVANT_DIRE_DROIT = '0', DCJDC_ETAT_ARCHIVAGE = '0', DCJDC_MODE_ARCHIVAGE = '0'
-            WHERE DCJDC_ID_DCJDC = @id
+            UPDATE pcol.Decision SET IdJuge = @juge, IdGreffierAssermente = @greffier, Ressort = '0', Contradictoire = '0',
+                   AvantDireDroit = '0'
+            WHERE Id = @id
             """, ct, new SqlParameter("@juge", juge.Id), new SqlParameter("@greffier", (object?)idGreffier ?? DBNull.Value), new SqlParameter("@id", idDecision));
         string? ordonnance = null;
         if (code.ParametreEdition is { } parametre)
         {
-            var source = await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_NUMERO_SOURCE FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @id", ct,
+            var source = await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS DCJDC_NUMERO_SOURCE FROM pcol.Decision WHERE Id = @id", ct,
                                                       new SqlParameter("@id", idDecision)) as string ?? "";
             ordonnance = await RelancesRsurv.EditionAsync(geste, demande.Id, parametre, " " + ip.Role, "DECI_JUDICIAIRE", source, null, null, ct);
             // Un juge qui signe en demat les instances de ce type : l'ordonnance n'est pas imprimee (Instance.cs:3517-3519,

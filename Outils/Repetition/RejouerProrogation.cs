@@ -61,7 +61,7 @@ internal static partial class RejouerFormalite
         // Un depot posterieur sur le meme exercice remet dans RIG v2 le delai ordinaire : l'etat d'aujourd'hui n'est plus celui du geste. La V3 se compare alors aux dates demandees au juge (chef PROAG).
         if ((await LireAsync(v3, """
                 SELECT x.DateLimiteAssemblee AS ago, x.DateLimiteDepot AS dep, c.CHFDM_DATE_2 AS voulue FROM rcs.Exercice AS x JOIN rcs.Depot AS p ON p.IdExercice = x.Id JOIN rcs.Action AS a ON a.IdDepot = p.Id
-                CROSS JOIN v2.CHEF_DEMANDE AS c WHERE a.IdInstance = @i AND c.CHFDM_ID_INSTN = @i AND c.CHFDM_CODE_CHEF = 'PROAG'
+                CROSS JOIN {CHEF_DEMANDE} AS c WHERE a.IdInstance = @i AND c.CHFDM_ID_INSTN = @i AND c.CHFDM_CODE_CHEF = 'PROAG'
                 """, ("@i", instance))).SingleOrDefault() is { } x3 && x3["ago"] is DateTime ago && x3["dep"] is DateTime limite && x3["voulue"] is DateTime voulue
             && (await LireAsync(rigDev, """
                 SELECT TOP (1) l.DPTRC_ID_DPTRC AS n, y.EXRCC_DATE_LIMITE_AGO AS ago, y.EXRCC_LIMITE_DEPOT AS dep FROM dbo.ACTION_RCS AS a JOIN dbo.DEPOT_RCS AS p ON p.DPTRC_ID_DPTRC = a.ACTRC_ID_DPTRC

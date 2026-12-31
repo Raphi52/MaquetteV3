@@ -18,7 +18,6 @@
 --   - EPA IOTA (7201939) : sa decision 7201945 « Révisé à rendre » (3), l'impression legale decochee (« Aucune »).
 -- Les quatre dernieres ont leurs evenements deja crees (comme BETA) : le geste ne cree que la demande, le traitement et l'impression legale.
 -- Toutes sur la PC BETA 1400102 : le bloc 3 compte les evenements EPA72 de la PC EPSILON 1400105.
-IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_ID_APPAF_DELIBERER') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_ID_APPAF_DELIBERER int NULL;
 EXEC sp_executesql N'
 SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, DateAudience, Heure, EstAudience, TypeAudience) VALUES
     (7201951, DATEADD(day, -370, @aujourdhui), ''09:30'', 1, ''AUD''), (7201952, DATEADD(day, -368, @aujourdhui), ''14:00'', 1, ''AUD''),
@@ -52,7 +51,7 @@ INSERT INTO jeu.EvenementEnAttenteV2 (EVNPA_ID_EVNPA, EVNPA_ID_APPAF_DELIBERER, 
     (7201938, 7201915, 7201916, ''EPA72'', NULL, 0, 7201927, 7201928),
     (7201939, 7201917, 7201918, ''EPA72'', NULL, 0, 7201929, 7201930);
 UPDATE jeu.InstanceV2 SET INSTN_TYPE_INSTANCE = ''CX'' WHERE INSTN_ID_INSTN IN (7202101, 7202102);
-INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION,
+INSERT INTO jeu.DecisionV2 (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_ETAT_REDACTION,
                                     DCJDC_ETAT_DIFFUSION, DCJDC_ETAT_STABILITE, DCJDC_NUM_REPERTOIRE, DCJDC_ID_APPAF_DELIBERER, DCJDC_ID_APPAF_PRONONCER) VALUES
     (7201941, 7202101, 1, DATEADD(day, -390, @aujourdhui), DATEADD(day, -390, @aujourdhui), ''ILSANS20'', ''3'', ''3'', ''2'', ''2507250001'', 7202401, 7202402),
     (7201942, 7202102, 1, DATEADD(day, -290, @aujourdhui), DATEADD(day, -290, @aujourdhui), ''ILSANS20'', ''4'', ''1'', ''2'', ''2507250002'', 7202403, 7202404),

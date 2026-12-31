@@ -123,7 +123,7 @@ public sealed record FichierGedLu(string Nom, string? Type, byte[]? Contenu, int
 /// judiciaire (vide : celle par defaut du greffe).</summary>
 public sealed record DepotDocumentGed(string TypeEntite, int IdEntite, string Nom, byte[] Contenu, string? Libelle = null, string? Nature = null);
 
-/// <summary>Une decision judiciaire (v2.DECISION_JUDICIAIRE) d'une instance de l'affaire du document.</summary>
+/// <summary>Une decision judiciaire (pcol.Decision) d'une instance de l'affaire du document.</summary>
 /// <param name="Ordre">Son rang parmi les decisions liees (VGDDJ_NUM_ORDRE) ; null si le document n'y est pas lie.</param>
 public sealed record DecisionGed(int Id, int IdInstance, string Role, string Libelle, DateTime? Date, int? Ordre);
 

@@ -756,21 +756,11 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             instance, ct);
 
         // Les chefs de demande de l'IP (ChefDemande.DupliquerChefDemande, :3121-3124).
-        var colChef = await RelancesRsurv.ColonnesAsync(geste, "v2.CHEF_DEMANDE", ct);
-        if (colChef.Contains("CHFDM_ID_INSTN"))
-        {
-            var autres = colChef.Where(c => c is not ("CHFDM_ID_CHFDM" or "CHFDM_ID_INSTN")).ToArray();
-            var chefs = new List<Dictionary<string, object?>>();
-            await using (var r = await geste.LireAsync($"SELECT {string.Join(", ", autres)} FROM v2.CHEF_DEMANDE WHERE CHFDM_ID_INSTN = @i ORDER BY CHFDM_ID_CHFDM",
-                                                       ct, new SqlParameter("@i", idIp)))
-                while (await r.ReadAsync(ct))
-                    chefs.Add(autres.ToDictionary(c => c, c => r[c] is DBNull ? null : r[c], StringComparer.OrdinalIgnoreCase));
-            foreach (var chef in chefs)
-            {
-                chef["CHFDM_ID_INSTN"] = idJ;
-                await CreationV2.InsererAsync(geste, "v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", chef.Where(c => c.Value is not null).ToDictionary(c => c.Key, c => c.Value), ct);
-            }
-        }
+        await geste.EcrireAsync("""
+            INSERT INTO pcol.ChefDemande (IdInstance, NumeroOrdre, TypeChef, Montant, MontantSecond, DateDebut, DateFin, TypeInteret, TauxInteret, Precisions, TexteDemande)
+            SELECT @neuve, NumeroOrdre, TypeChef, Montant, MontantSecond, DateDebut, DateFin, TypeInteret, TauxInteret, Precisions, TexteDemande
+            FROM pcol.ChefDemande WHERE IdInstance = @i ORDER BY Id
+            """, ct, new SqlParameter("@neuve", idJ), new SqlParameter("@i", idIp));
 
         // Les parties dupliquees (Partie.DupliquerPartie, numero source neuf, Partie.cs:1412) : « DOIP », « FOIP » (:3126-3136).
         foreach (var (qualite, valeurs) in parties)

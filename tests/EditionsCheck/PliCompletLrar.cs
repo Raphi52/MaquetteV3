@@ -125,8 +125,8 @@ internal static partial class Programme
             JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.NumeroDemande
             JOIN pcol.Evenement ev ON ev.NumeroSource=@source
             JOIN pcol.Instance i ON i.Id=ev.IdInstance
-            JOIN v2.DECISION_JUDICIAIRE d ON d.DCJDC_ID_INSTN=i.Id
-            JOIN v2.VIDIGED_INDEX x ON x.VGIDX_ID_DCJDC=d.DCJDC_ID_DCJDC
+            JOIN pcol.Decision d ON d.IdInstance=i.Id
+            JOIN v2.VIDIGED_INDEX x ON x.VGIDX_ID_DCJDC=d.Id
             LEFT JOIN soc.Compte u ON u.Id=l.IdCompte
             WHERE l.Id=@id AND x.VGIDX_ID_VGIDX=278395 AND origine.Id=7023433
             """, cn);

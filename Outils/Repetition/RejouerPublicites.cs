@@ -46,7 +46,7 @@ internal static partial class RejouerFormalite
         foreach (var p in publicites)
             await ExecuterSqlAsync(v3, """
                 UPDATE pcol.EvenementEnAttente SET TraiteLe = NULL, IdCompte = NULL, IdEvenementInstance = NULL, IdEvenementProcedure = NULL WHERE Id = @p;
-                UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '3' WHERE DCJDC_ID_DCJDC = @dj;
+                UPDATE pcol.Decision SET EtatRedaction = '3' WHERE Id = @dj;
                 """, ("@p", p["EVNPA_ID_EVNPA"]), ("@dj", p["Decision"]));
         var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d")).Single()["d"];
 

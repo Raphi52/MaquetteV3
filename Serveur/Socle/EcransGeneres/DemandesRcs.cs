@@ -115,8 +115,18 @@ internal static class DemandesRcs
     /// </summary>
     internal static async Task SupprimerInstanceAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        foreach (var table in new[] { "rcs.DemandeObjet", "pcol.Note", "pcol.ReponseDefendeur" }) await geste.EcrireAsync($"DELETE FROM {table} WHERE IdInstance = @id", ct, new SqlParameter("@id", id));
+        await SupprimerDecisionsAsync(geste, id, ct);
+        await geste.EcrireAsync("DELETE FROM pcol.ChefDecision WHERE IdChefDemande IN (SELECT Id FROM pcol.ChefDemande WHERE IdInstance = @id)", ct, new SqlParameter("@id", id));
+        foreach (var table in new[] { "rcs.DemandeObjet", "pcol.Note", "pcol.ReponseDefendeur", "pcol.ChefDemande" }) await geste.EcrireAsync($"DELETE FROM {table} WHERE IdInstance = @id", ct, new SqlParameter("@id", id));
         await geste.EcrireAsync("DELETE FROM pcol.Instance WHERE Id = @id", ct, new SqlParameter("@id", id));
+    }
+
+    /// <summary>Supprime les décisions d'une instance, avec ce qui ne tient qu'à elles : recours, annotations, destinataires, changement de juge ordonné, liens de demande.</summary>
+    internal static async Task SupprimerDecisionsAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    {
+        foreach (var table in new[] { "pcol.VoieRecours", "pcol.Annotation", "pcol.DestinataireDecision", "pcol.ChangementJuge", "rcs.DemandeObjet" })
+            await geste.EcrireAsync($"DELETE FROM {table} WHERE IdDecision IN (SELECT Id FROM pcol.Decision WHERE IdInstance = @id)", ct, new SqlParameter("@id", idInstance));
+        await geste.EcrireAsync("DELETE FROM pcol.Decision WHERE IdInstance = @id", ct, new SqlParameter("@id", idInstance));
     }
 
     /// <summary>Le type d'une demande : celui dont <paramref name="reference"/> est le code de traitement, le plus ancien s'il y en a plusieurs. Aucun : elle garde le sien.</summary>

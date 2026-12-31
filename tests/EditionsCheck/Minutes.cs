@@ -190,8 +190,8 @@ internal static partial class Programme
 
         // Jumeau : 448842 (type REF.PROJET, sans nature Tribunal digital) -- la minute non imprimee n'est pas gardee.
         await using (var cmd = new SqlCommand("""
-            SELECT td.NaturePieceTribunalDigital FROM v2.DECISION_JUDICIAIRE AS dj
-            JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION WHERE dj.DCJDC_ID_DCJDC = 448842
+            SELECT td.NaturePieceTribunalDigital FROM pcol.Decision AS dj
+            JOIN pcol.TypeDecision AS td ON td.Code = dj.TypeDecision WHERE dj.Id = 448842
             """, v3))
         {
             var nature = await cmd.ExecuteScalarAsync(ct);

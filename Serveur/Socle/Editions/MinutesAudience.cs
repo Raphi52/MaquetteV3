@@ -202,15 +202,15 @@ public static class MinutesAudience
     private static readonly Dictionary<string, Refonte> Requetes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["ENTETE_EDITION"] = new("518316361f614342", """
-            SELECT dj.DCJDC_NUM_REPERTOIRE AS [$NumMinute], pe.PRMED_NOM_MAJ AS [$VilleGreffe], td.NomDecision AS [$NomDecision],
+            SELECT dj.NumeroRepertoire AS [$NumMinute], pe.PRMED_NOM_MAJ AS [$VilleGreffe], td.NomDecision AS [$NomDecision],
                    CONVERT(varchar(10), a.DateAudience, 103) AS [$DateEntete], CONVERT(varchar(10), a.DateAudience, 103) AS [$DateEnteteEnLettres]
-            FROM v2.DECISION_JUDICIAIRE AS dj
-            INNER JOIN pcol.AppelAffaire AS ap ON dj.DCJDC_ID_APPAF_PRONONCER = ap.Id
+            FROM pcol.Decision AS dj
+            INNER JOIN pcol.AppelAffaire AS ap ON dj.IdAppelPrononce = ap.Id
             INNER JOIN pcol.Audience AS a ON ap.IdAudience = a.Id
-            INNER JOIN pcol.TypeDecision AS td ON dj.DCJDC_TYPE_DECISION = td.Code
+            INNER JOIN pcol.TypeDecision AS td ON dj.TypeDecision = td.Code
             CROSS JOIN v2.PARAM_EDITIONS AS pe
-            WHERE dj.DCJDC_ID_DCJDC = @dj
-            GROUP BY a.DateAudience, pe.PRMED_NOM_MAJ, dj.DCJDC_NUM_REPERTOIRE, td.NomDecision
+            WHERE dj.Id = @dj
+            GROUP BY a.DateAudience, pe.PRMED_NOM_MAJ, dj.NumeroRepertoire, td.NomDecision
             """),
         ["FIN_EDITION"] = new("d090c11f9b3e693e", """
             SELECT (SELECT PRMED_VILLE_MAJ FROM v2.PARAM_EDITIONS) AS [$VilleGreffe],
@@ -229,9 +229,9 @@ public static class MinutesAudience
                 INNER JOIN pcol.Composition ON Siege.IdComposition = Composition.Id
                 INNER JOIN pcol.Juge ON Siege.IdJuge = Juge.Id
                 INNER JOIN pcol.AppelAffaire AS aa ON Composition.Id = aa.IdComposition
-                INNER JOIN v2.DECISION_JUDICIAIRE ON aa.Id = DCJDC_ID_APPAF_DELIBERER
+                INNER JOIN pcol.Decision ON aa.Id = Decision.IdAppelDelibere
                 LEFT OUTER JOIN ref.Civilite AS cv ON Juge.Civilite = cv.Code
-                WHERE DCJDC_ID_DCJDC = @dj AND Siege.TitreSiegeant = 'PAU'
+                WHERE Decision.Id = @dj AND Siege.TitreSiegeant = 'PAU'
             ELSE
                 SELECT NULL AS Prenom, DCMDS_SIGNATAIRE_1 AS Nom, CAST(0 AS bit) AS Siege FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd
             """),
@@ -242,8 +242,8 @@ public static class MinutesAudience
                 INNER JOIN ref.Civilite AS cv ON cv.Code = ga.Civilite
                 INNER JOIN pcol.Composition ON ga.Id = Composition.IdGreffierAssermente
                 INNER JOIN pcol.AppelAffaire AS aa ON Composition.Id = aa.IdComposition
-                INNER JOIN v2.DECISION_JUDICIAIRE ON aa.Id = DCJDC_ID_APPAF_DELIBERER
-                WHERE DCJDC_ID_DCJDC = @dj
+                INNER JOIN pcol.Decision ON aa.Id = Decision.IdAppelDelibere
+                WHERE Decision.Id = @dj
             ELSE
                 SELECT NULL AS Prenom, DCMDS_SIGNATAIRE_2 AS Nom, CAST(0 AS bit) AS Siege FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd
             """),
@@ -252,12 +252,12 @@ public static class MinutesAudience
             FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd
             """),
         ["ANNOTATION"] = new("fb8161a8ef371361", """
-            SELECT '* ANNOTATION DU ' + CONVERT(varchar(10), ANNOT_DATE, 103) AS [$DateAnnotation], ANNOT_TEXTE AS [$LibelleAnnotation]
-            FROM v2.ANNOTATION WHERE ANNOT_ID_DCJDC = @dj AND ANNOT_TYPE_ANNOTATION = 'U' ORDER BY ANNOT_DATE
+            SELECT '* ANNOTATION DU ' + CONVERT(varchar(10), AnnoteeLe, 103) AS [$DateAnnotation], Texte AS [$LibelleAnnotation]
+            FROM pcol.Annotation WHERE IdDecision = @dj AND Nature = 'U' ORDER BY AnnoteeLe
             """),
         ["COPIE_EXECUTOIRE"] = new("0894f44d589aa21c", """
-            SELECT N'Copie exécutoire envoyée le ' + CONVERT(varchar(10), ANNOT_DATE, 103) + N' à ' + ANNOT_TEXTE AS [$TexteCopieExecutoire]
-            FROM v2.ANNOTATION WHERE ANNOT_ID_DCJDC = @dj AND ANNOT_TYPE_ANNOTATION = 'E' ORDER BY ANNOT_DATE
+            SELECT N'Copie exécutoire envoyée le ' + CONVERT(varchar(10), AnnoteeLe, 103) + N' à ' + Texte AS [$TexteCopieExecutoire]
+            FROM pcol.Annotation WHERE IdDecision = @dj AND Nature = 'E' ORDER BY AnnoteeLe
             """),
     };
 
@@ -282,8 +282,8 @@ public static class MinutesAudience
         string numRole, numMinute;
         bool avecPieceNumerisee;
         await using (var cmd = new SqlCommand("""
-            SELECT dj.DCJDC_ID_INSTN, ISNULL(i.NumeroRole, ''), ISNULL(dj.DCJDC_NUM_REPERTOIRE, ''), ISNULL(dj.DCJDC_AVEC_PIECE_NUMERISE, 0)
-            FROM v2.DECISION_JUDICIAIRE AS dj LEFT JOIN pcol.Instance AS i ON i.Id = dj.DCJDC_ID_INSTN WHERE dj.DCJDC_ID_DCJDC = @dj
+            SELECT dj.IdInstance AS DCJDC_ID_INSTN, ISNULL(i.NumeroRole, ''), ISNULL(dj.NumeroRepertoire, ''), ISNULL(dj.APieceNumerisee, 0)
+            FROM pcol.Decision AS dj LEFT JOIN pcol.Instance AS i ON i.Id = dj.IdInstance WHERE dj.Id = @dj
             """, cn))
         {
             cmd.Parameters.AddWithValue("@dj", idDecision);
@@ -478,10 +478,10 @@ public static class MinutesAudience
     {
         var ids = new List<int>();
         await using var cmd = new SqlCommand("""
-            SELECT DISTINCT dj.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS dj
-            JOIN pcol.AppelAffaire AS ap ON ap.Id = dj.DCJDC_ID_APPAF_PRONONCER
-            JOIN v2.DOCUMENT_DOSSIER AS dd ON dd.DCMDS_CODE_ENTITE = @e AND dd.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC
-            WHERE ap.IdAudience = @a ORDER BY dj.DCJDC_ID_DCJDC
+            SELECT DISTINCT dj.Id AS DCJDC_ID_DCJDC FROM pcol.Decision AS dj
+            JOIN pcol.AppelAffaire AS ap ON ap.Id = dj.IdAppelPrononce
+            JOIN v2.DOCUMENT_DOSSIER AS dd ON dd.DCMDS_CODE_ENTITE = @e AND dd.DCMDS_VALEUR_ID_METIER = dj.Id
+            WHERE ap.IdAudience = @a ORDER BY dj.Id
             """, cn);
         cmd.Parameters.AddWithValue("@e", CodeEntite);
         cmd.Parameters.AddWithValue("@a", idAudience);
@@ -581,28 +581,27 @@ public static class MinutesAudience
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using (var cmd = new SqlCommand("""
             SELECT OBJECT_SCHEMA_NAME(object_id) + '.' + OBJECT_NAME(object_id) + '.' + name FROM sys.columns
-            WHERE object_id IN (OBJECT_ID(N'v2.DECISION_JUDICIAIRE'), OBJECT_ID(N'v2.DOCUMENT_DOSSIER'))
+            WHERE object_id = OBJECT_ID(N'v2.DOCUMENT_DOSSIER')
             """, cn, tx))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
-        string Col(string table, string alias, string colonne) => colonnes.Contains($"v2.{table}.{colonne}") ? $"{alias}.{colonne}" : $"CAST(NULL AS varchar(10))";
         var avecDocument = colonnes.Contains("v2.DOCUMENT_DOSSIER.DCMDS_ID_JUG");
         string role = "", repertoire = "", typeInstance = "";
         object? natureTd = null, coffre = null;
         int? juge = null;
         string signatures = "";
         await using (var cmd = new SqlCommand($"""
-            SELECT i.NumeroRole, {Col("DECISION_JUDICIAIRE", "dj", "DCJDC_NUM_REPERTOIRE")} AS Repertoire, i.TypeInstance,
+            SELECT i.NumeroRole, dj.NumeroRepertoire AS Repertoire, i.TypeInstance,
                    td.NaturePieceTribunalDigital AS NatureTd, td.NaturePieceCoffre AS Coffre,
                    {(avecDocument ? "dd.DCMDS_ID_JUG, j.TypesInstanceSignes AS JUG_SIGNATURE_DEMAT_TYPE_INSTANCES" : "CAST(NULL AS int) AS DCMDS_ID_JUG, CAST(NULL AS varchar(10)) AS JUG_SIGNATURE_DEMAT_TYPE_INSTANCES")}
-            FROM v2.DECISION_JUDICIAIRE AS dj
-            LEFT JOIN pcol.Instance AS i ON i.Id = dj.DCJDC_ID_INSTN
-            LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION
+            FROM pcol.Decision AS dj
+            LEFT JOIN pcol.Instance AS i ON i.Id = dj.IdInstance
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.TypeDecision
             {(avecDocument ? """
-            OUTER APPLY (SELECT TOP (1) x.DCMDS_ID_JUG FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_CODE_ENTITE = @c AND x.DCMDS_VALEUR_ID_METIER = dj.DCJDC_ID_DCJDC ORDER BY x.DCMDS_ID_DCMDS DESC) AS dd
+            OUTER APPLY (SELECT TOP (1) x.DCMDS_ID_JUG FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_CODE_ENTITE = @c AND x.DCMDS_VALEUR_ID_METIER = dj.Id ORDER BY x.DCMDS_ID_DCMDS DESC) AS dd
             LEFT JOIN pcol.Juge AS j ON j.Id = dd.DCMDS_ID_JUG
             """ : "")}
-            WHERE dj.DCJDC_ID_DCJDC = @dj
+            WHERE dj.Id = @dj
             """, cn, tx))
         {
             cmd.Parameters.AddWithValue("@dj", idDecision);

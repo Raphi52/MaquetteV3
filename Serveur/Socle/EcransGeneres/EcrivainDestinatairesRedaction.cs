@@ -158,10 +158,10 @@ internal sealed class EcrivainDestinatairesRedaction : IEcrivainEcran
             // DestinatairePlus, decision), DestinataireREDA.cs:389-396 -- DTDIV_TYPE = son code tel quel (PRV, EXPPC, CTRL...), sa designation,
             // son adresse (vide : NULL, comme l'ajout), l'edition.
             var type = d.CodeInstitutionnel;
-            var idDivers = await geste.InsererAsync("v2.DESTINATAIRE_DIVERS", "DTDIV_ID_DTDIV", new Dictionary<string, object?>
+            var idDivers = await geste.InsererAsync("pcol.DestinataireDecision", "Id", new Dictionary<string, object?>
             {
-                ["DTDIV_ID_DCJDC"] = d.IdDecision, ["DTDIV_TYPE"] = type, ["DTDIV_DESIGNATION"] = d.Nom,
-                ["DTDIV_BLOC_ADRESSE"] = d.Adresse.Length == 0 ? null : d.Adresse, ["DTDIV_EDITION_JUGEMENT"] = edition,
+                ["IdDecision"] = d.IdDecision, ["Nature"] = type, ["Designation"] = d.Nom,
+                ["BlocAdresse"] = d.Adresse.Length == 0 ? null : d.Adresse, ["PresenceJugement"] = edition,
             }, ct);
             if (documentChange) await EcrireDocumentAsync(geste, d.IdDocument, apres, ct);
             var idLigne = "D-" + idDivers.ToString(CultureInfo.InvariantCulture);
@@ -174,7 +174,7 @@ internal sealed class EcrivainDestinatairesRedaction : IEcrivainEcran
         {
             var (table, colonne, cle) = d.Sorte switch
             {
-                'D' => ("v2.DESTINATAIRE_DIVERS", "DTDIV_EDITION_JUGEMENT", "DTDIV_ID_DTDIV"),
+                'D' => ("pcol.DestinataireDecision", "PresenceJugement", "Id"),
                 'M' => ("v2.PARTIE", "PRT_MANDATAIRE_EDITION_JUGEMENT", "PRT_ID_PRT"),
                 'L' => ("v2.PARTIE", "PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT", "PRT_ID_PRT"),
                 _ => ("v2.PARTIE", "PRT_EDITION_JUGEMENT", "PRT_ID_PRT"),
@@ -221,8 +221,8 @@ internal sealed class EcrivainDestinatairesRedaction : IEcrivainEcran
 
         // Le doublon (FormAjouterDestinataire._Existe, :136-143 : meme code, libelle et adresse) parmi les destinataires divers de la decision.
         await using (var r = await geste.LireAsync("""
-            SELECT COUNT(*) FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = @dj AND ISNULL(DTDIV_TYPE, '') = @t AND DTDIV_DESIGNATION = @l
-                AND REPLACE(ISNULL(DTDIV_BLOC_ADRESSE, ''), CHAR(13), '') = REPLACE(@a, CHAR(13), '')
+            SELECT COUNT(*) FROM pcol.DestinataireDecision WHERE IdDecision = @dj AND ISNULL(Nature, '') = @t AND Designation = @l
+                AND REPLACE(ISNULL(BlocAdresse, ''), CHAR(13), '') = REPLACE(@a, CHAR(13), '')
             """, ct, new SqlParameter("@dj", decision), new SqlParameter("@t", type ?? ""), new SqlParameter("@l", libelle), new SqlParameter("@a", adresse)))
         {
             await r.ReadAsync(ct);
@@ -250,11 +250,11 @@ internal sealed class EcrivainDestinatairesRedaction : IEcrivainEcran
                                  string.IsNullOrWhiteSpace(Cellule(geste, ColExpeditions)) ? avant.Expeditions : lu!.Expeditions);
         }
 
-        var id = await geste.InsererAsync("v2.DESTINATAIRE_DIVERS", "DTDIV_ID_DTDIV", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("pcol.DestinataireDecision", "Id", new Dictionary<string, object?>
         {
             // Une entite sans adresse (un juge sans JUG_ID_ADRBS) laisse la colonne NULL, comme RIG v2 (RIG_DEV : les lignes JCT, lu le 03/12/2026).
-            ["DTDIV_ID_DCJDC"] = decision, ["DTDIV_TYPE"] = type, ["DTDIV_DESIGNATION"] = libelle, ["DTDIV_BLOC_ADRESSE"] = adresse.Length == 0 ? null : adresse,
-            ["DTDIV_EDITION_JUGEMENT"] = edition,
+            ["IdDecision"] = decision, ["Nature"] = type, ["Designation"] = libelle, ["BlocAdresse"] = adresse.Length == 0 ? null : adresse,
+            ["PresenceJugement"] = edition,
         }, ct);
         if (apres is not null && apres != avant) await EcrireDocumentAsync(geste, idDocument, apres, ct);
 
@@ -304,7 +304,7 @@ internal sealed class EcrivainDestinatairesRedaction : IEcrivainEcran
     /// </summary>
     private static async Task<List<Candidat>> CandidatsAsync(GesteEnCours geste, int decision, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT DCJDC_ID_INSTN FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @dj", ct,
+        if (await RelancesRsurv.Scalaire(geste, "SELECT IdInstance AS DCJDC_ID_INSTN FROM pcol.Decision WHERE Id = @dj", ct,
                 new SqlParameter("@dj", decision)) is not int instance)
             return [];
         var liste = (await EditionsEvenementV2.ActeursInstanceAsync(geste, instance, ct)).Where(e => !e.Code.StartsWith("PART_", StringComparison.Ordinal)).ToList();
@@ -319,7 +319,7 @@ internal sealed class EcrivainDestinatairesRedaction : IEcrivainEcran
         if (await DestinataireAsync((sql, p) => geste.LireAsync(sql, ct, p), id, ct) is not { } d)
             return IssueGeste.Refuser($"Destinataire introuvable parmi ceux des décisions rédigées ({id}).");
         if (d.Sorte != 'D') return IssueGeste.Refuser("Impossible de supprimer les destinataires de l'instance");
-        await geste.EcrireAsync("DELETE FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DTDIV = @id", ct, new SqlParameter("@id", d.IdDestinataire));
+        await geste.EcrireAsync("DELETE FROM pcol.DestinataireDecision WHERE Id = @id", ct, new SqlParameter("@id", d.IdDestinataire));
         var trace = new TraceGeste("affaire", $"le destinataire {d.Nom} de la décision du rôle {d.Role}", d.Id, "a supprime",
             new { Destinataire = d.Nom, Adresse = d.Adresse, Edition = d.Edition }, null);
         return IssueGeste.Ecrit($"Destinataire {d.Nom} supprimé de la décision du rôle {d.Role}.", [d.Id], trace);

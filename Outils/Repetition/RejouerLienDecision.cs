@@ -20,7 +20,7 @@ internal static partial class RejouerFormalite
         const string ligne = "SELECT VGDDJ_GUID_DOCUMENT AS g, VGDDJ_ID_INSTN AS i, VGDDJ_ID_DCJDC AS d, VGDDJ_NUM_ORDRE AS o FROM {0}.VIDIGED_DJ WHERE ";
         var l = (await LireAsync(v2, string.Format(CultureInfo.InvariantCulture, ligne, "dbo") + "VGDDJ_ID_VGDDJ = @l", ("@l", idLien))).SingleOrDefault();
         if (l is null || (await LireAsync(v3, "SELECT 1 AS n FROM v2.VIDIGED_INDEX WHERE VGIDX_GUID_DOCUMENT = @g", ("@g", l["g"]))).Count == 0
-            || (await LireAsync(v3, "SELECT 1 AS n FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC = @d", ("@d", l["d"]))).Count == 0)
+            || (await LireAsync(v3, "SELECT 1 AS n FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_DCJDC = @d", ("@d", l["d"]))).Count == 0)
         { sortie.WriteLine($"Refuse : le lien {idLien}, son document ou sa decision n'est pas dans le jeu (demandes-a-soi --judiciaires, avec une demande GED_LIER_DJ)."); return 2; }
 
         // L'AVANT : la decision sans ce lien ni les suivants, le document range dans la GED de la V3.

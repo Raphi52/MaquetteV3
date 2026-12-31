@@ -70,7 +70,7 @@ public static class LettreEnvoiReda
         int idInstance;
         string nom;
         await using (var cmd = new SqlCommand("""
-            SELECT e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE, e.DMNED_DATE_CREATION, dj.DCJDC_ID_DCJDC, dj.DCJDC_ID_INSTN, dj.DCJDC_DATE,
+            SELECT e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE, e.DMNED_DATE_CREATION, dj.Id AS DCJDC_ID_DCJDC, dj.IdInstance AS DCJDC_ID_INSTN, dj.DateDecision AS DCJDC_DATE,
                    i.NumeroRole AS INSTN_NUM_ROLE, td.NomDecision AS R_TYPEDECISI_NOM_DECISION, td.LibelleDeveloppe AS R_TYPEDECISI_DEVELOPPE_EDIT, pe.PRMED_DE_NOM_MAJ, pe.PRMED_NOM_MAJ, pe.PRMED_ADRESSE_MIN,
                    (SELECT STRING_AGG(RTRIM(x.DMNED_TYPE_DOCUMENT), ' ') FROM v2.DEMANDE_EDITION AS x
                     WHERE x.DMNED_ID_DMND = e.DMNED_ID_DMND AND x.DMNED_VALEUR_ID_SOURCE = e.DMNED_VALEUR_ID_SOURCE AND x.DMNED_CODE_ENTITE_SOURCE = e.DMNED_CODE_ENTITE_SOURCE
@@ -78,9 +78,9 @@ public static class LettreEnvoiReda
                       AND ISNULL(x.DMNED_VALEUR_ID_DESTINATAIRE, '') = ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '')
                       AND ISNULL(x.DMNED_DESIGNATION_DESTINATAIRE, '') = ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '')) AS Pli
             FROM v2.DEMANDE_EDITION AS e
-            JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_DCJDC = TRY_CONVERT(int, e.DMNED_VALEUR_ID_SOURCE)
-            JOIN pcol.Instance AS i ON i.Id = dj.DCJDC_ID_INSTN
-            LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION
+            JOIN pcol.Decision AS dj ON dj.Id = TRY_CONVERT(int, e.DMNED_VALEUR_ID_SOURCE)
+            JOIN pcol.Instance AS i ON i.Id = dj.IdInstance
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.TypeDecision
             OUTER APPLY (SELECT TOP (1) p.PRMED_DE_NOM_MAJ, p.PRMED_NOM_MAJ, p.PRMED_ADRESSE_MIN FROM v2.PARAM_EDITIONS AS p) AS pe
             WHERE e.DMNED_ID_DMNED = @id AND e.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD'
             """, cn))

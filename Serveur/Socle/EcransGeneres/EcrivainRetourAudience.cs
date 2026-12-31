@@ -713,14 +713,14 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
     /// l'instance qu'aucune autre decision ne tient (DecisionJudiciaire.CalculProchainAppelAffairePrononce, DecisionJudiciaire.cs:1804-1828).</summary>
     private static Task<int> RelierDelibereAsync(GesteEnCours geste, Appel a, int idDecision, CancellationToken ct)
         => geste.EcrireAsync("""
-            UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ID_APPAF_DELIBERER = @appel, DCJDC_ID_APPAF_PRONONCER = (
+            UPDATE pcol.Decision SET IdAppelDelibere = @appel, IdAppelPrononce = (
                 SELECT TOP (1) aa.Id FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS au ON au.Id = aa.IdAudience
                 LEFT JOIN pcol.TypeClassement AS tc ON tc.Code = aa.TypeClassement
                 LEFT JOIN pcol.TypePlumitif AS cp ON cp.Code = aa.CodePlumitif
                 WHERE aa.IdInstance = @instance AND (tc.EstPrononce = 1 OR cp.EstPrononce = 1)
-                  AND NOT EXISTS (SELECT 1 FROM v2.DECISION_JUDICIAIRE AS dj WHERE dj.DCJDC_ID_APPAF_PRONONCER = aa.Id)
+                  AND NOT EXISTS (SELECT 1 FROM pcol.Decision AS dj WHERE dj.IdAppelPrononce = aa.Id)
                 ORDER BY au.DateAudience DESC, au.Heure DESC, aa.HeureAppel DESC)
-            WHERE DCJDC_ID_DCJDC = @d AND EXISTS (SELECT 1 FROM pcol.TypeDecision WHERE Code = DCJDC_TYPE_DECISION AND ARedaction = 1)
+            WHERE Id = @d AND EXISTS (SELECT 1 FROM pcol.TypeDecision AS t WHERE t.Code = pcol.Decision.TypeDecision AND t.ARedaction = 1)
             """, ct, new SqlParameter("@appel", a.Id), new SqlParameter("@instance", a.IdInstance), new SqlParameter("@d", idDecision));
 
     /// <summary>Le code du processus du renvoi en masse (PROC_MJUDS.Designer.cs:242), celui de ses demandes.</summary>
@@ -896,7 +896,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
     /// DCJDC_ID_APPAF_DELIBERER = l'appel).</summary>
     private static async Task<int> DelibereesAsync(GesteEnCours geste, int idAppel, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_APPAF_DELIBERER = @a", ct,
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.Decision WHERE IdAppelDelibere = @a", ct,
                                                   new SqlParameter("@a", idAppel));
         await r.ReadAsync(ct);
         return r.GetInt32(0);

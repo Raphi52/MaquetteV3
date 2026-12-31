@@ -69,13 +69,13 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     // Les decisions REDA (le filtre se pose a la place de /*filtre*/, dans chacune des quatre branches). Pas de WITH : la porte de lecture
     // V2 n'admet qu'une requete qui commence par SELECT (LectureV2.ExigerLecture).
     internal const string Decisions = """
-        (SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, d.DCJDC_TYPE_DECISION, i.NumeroRole AS INSTN_NUM_ROLE, ISNULL(td.Libelle, ISNULL(d.DCJDC_TYPE_DECISION, '')) AS TypeDecision,
+        (SELECT d.Id AS DCJDC_ID_DCJDC, d.IdInstance AS DCJDC_ID_INSTN, d.TypeDecision AS DCJDC_TYPE_DECISION, i.NumeroRole AS INSTN_NUM_ROLE, ISNULL(td.Libelle, ISNULL(d.TypeDecision, '')) AS TypeDecision,
                 doc.DCMDS_ID_DCMDS, doc.DCMDS_DATE_IMPRESSION_MINUTE, doc.DCMDS_SUPPLEMENT_GROSSE, doc.DCMDS_SUPPLEMENT_COPIE, doc.DCMDS_SUPPLEMENT_EXPEDI
-         FROM v2.DECISION_JUDICIAIRE AS d
-         JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-         LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
+         FROM pcol.Decision AS d
+         JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+         LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
          CROSS APPLY (SELECT TOP (1) x.DCMDS_ID_DCMDS, x.DCMDS_DATE_IMPRESSION_MINUTE, x.DCMDS_SUPPLEMENT_GROSSE, x.DCMDS_SUPPLEMENT_COPIE, x.DCMDS_SUPPLEMENT_EXPEDI
-                      FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC AND x.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD'
+                      FROM v2.DOCUMENT_DOSSIER AS x WHERE x.DCMDS_VALEUR_ID_METIER = d.Id AND x.DCMDS_CODE_ENTITE = 'REDA_DECI_JUD'
                       ORDER BY x.DCMDS_ID_DCMDS DESC) AS doc
          WHERE 1 = 1 /*filtre*/)
         """;
@@ -88,8 +88,8 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     private const string Instances = """
         CROSS APPLY (SELECT x.Id AS IdInst, CASE WHEN x.Id = dj.DCJDC_ID_INSTN THEN NULL ELSE x.NumeroRole END AS RoleJoint,
                             CASE WHEN x.Id = dj.DCJDC_ID_INSTN THEN dj.DCJDC_TYPE_DECISION
-                                 ELSE (SELECT TOP (1) d2.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d2 WHERE d2.DCJDC_ID_INSTN = x.Id
-                                       ORDER BY d2.DCJDC_NUM_ORDRE, d2.DCJDC_ID_DCJDC) END AS TypeLie
+                                 ELSE (SELECT TOP (1) d2.TypeDecision FROM pcol.Decision AS d2 WHERE d2.IdInstance = x.Id
+                                       ORDER BY d2.NumeroOrdre, d2.Id) END AS TypeLie
                      FROM pcol.Instance AS x WHERE x.Id = dj.DCJDC_ID_INSTN OR x.IdInstancePrincipale = dj.DCJDC_ID_INSTN) AS ins
         """;
 
@@ -136,8 +136,8 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
             FROM {{Decisions}} AS dj {{Instances}} JOIN v2.PARTIE AS p ON p.PRT_ID_INSTN = ins.IdInst AND {{PartiesRetenues}}
             JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_PLAI {{JointuresParDefaut}}
             UNION ALL
-            SELECT dj.*, 2, 'D', dv.DTDIV_ID_DTDIV, dv.DTDIV_DESIGNATION, dv.DTDIV_EDITION_JUGEMENT, dv.DTDIV_BLOC_ADRESSE, dv.DTDIV_TYPE, {{SansParDefaut}}
-            FROM {{Decisions}} AS dj JOIN v2.DESTINATAIRE_DIVERS AS dv ON dv.DTDIV_ID_DCJDC = dj.DCJDC_ID_DCJDC
+            SELECT dj.*, 2, 'D', dv.Id, dv.Designation, dv.PresenceJugement, dv.BlocAdresse, dv.Nature, {{SansParDefaut}}
+            FROM {{Decisions}} AS dj JOIN pcol.DestinataireDecision AS dv ON dv.IdDecision = dj.DCJDC_ID_DCJDC
             /*references*/
         ) AS dest /*id*/
         ORDER BY dest.DCJDC_ID_DCJDC DESC, dest.Rang, dest.Sorte, dest.IdDestinataire, dest.CodeInst
@@ -200,8 +200,8 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
             familles.Add($"""
                 SELECT 'EXP', {Espaces($"{civilite} + pa.PRTCP_NOM + ' ' + pa.PRTCP_COMPLEMENT_NOM")}, {Adresse("v2.PARTICIPANT", "pa", "PRTCP_ID_ADRBS")}
                 FROM v2.PARTICIPANT AS pa JOIN ref.Civilite AS cv ON cv.Code = pa.PRTCP_CIVILITE
-                WHERE pa.PRTCP_ID_MSINS = (SELECT TOP (1) m.MSINS_ID_MSINS FROM v2.MESURE AS m JOIN v2.DECISION_JUDICIAIRE AS d3 ON d3.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC
-                                           WHERE d3.DCJDC_ID_INSTN = ri.Id ORDER BY m.MSINS_NUM_MESURE DESC)
+                WHERE pa.PRTCP_ID_MSINS = (SELECT TOP (1) m.MSINS_ID_MSINS FROM v2.MESURE AS m JOIN pcol.Decision AS d3 ON d3.Id = m.MSINS_ID_DCJDC
+                                           WHERE d3.IdInstance = ri.Id ORDER BY m.MSINS_NUM_MESURE DESC)
                   AND NOT {aPrevention} AND NOT {aPc}
                 """);
         if (familles.Count == 0) return "";
@@ -221,7 +221,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
                                FROM ({{string.Join("\nUNION ALL\n", familles)}}) AS x(Code, Libelle, Adresse)) AS u
                          WHERE u.Rg = 1 AND ISNULL(u.Code, '') <> '') AS ref
             WHERE ({{Nomme("dj.DCMDS_SUPPLEMENT_GROSSE", "ref.Code")}} OR {{Nomme("dj.DCMDS_SUPPLEMENT_COPIE", "ref.Code")}} OR {{Nomme("dj.DCMDS_SUPPLEMENT_EXPEDI", "ref.Code")}})
-              AND NOT EXISTS (SELECT 1 FROM v2.DESTINATAIRE_DIVERS AS dv WHERE dv.DTDIV_ID_DCJDC = dj.DCJDC_ID_DCJDC AND dv.DTDIV_DESIGNATION = ref.Libelle)
+              AND NOT EXISTS (SELECT 1 FROM pcol.DestinataireDecision AS dv WHERE dv.IdDecision = dj.DCJDC_ID_DCJDC AND dv.Designation = ref.Libelle)
 
             """;
     }
@@ -340,7 +340,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     /// <summary>Les destinataires de la decision <paramref name="idDecision"/>, dans l'ordre de RIG v2 : ce que l'impression legale imprime (EditionsLegalesV2).</summary>
     internal static async Task<List<Destinataire>> DeLaDecisionAsync(Func<string, SqlParameter[], Task<SqlDataReader>> lire, int idDecision, CancellationToken ct)
     {
-        var sql = (await DestinatairesAsync(lire, ct)).Replace("/*filtre*/", " AND d.DCJDC_ID_DCJDC = @dj", StringComparison.Ordinal).Replace("/*id*/", "", StringComparison.Ordinal);
+        var sql = (await DestinatairesAsync(lire, ct)).Replace("/*filtre*/", " AND d.Id = @dj", StringComparison.Ordinal).Replace("/*id*/", "", StringComparison.Ordinal);
         return (await LireDestinatairesAsync(lire, sql, [new("@plafond", 1000), new("@dj", idDecision)], ct)).Item1;
     }
 
@@ -352,7 +352,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
             && int.TryParse(morceaux[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var rang))
         {
             // « I-<decision>-<rang> » : la reference de l'instance que les supplements de la decision nomment (References).
-            var sqlI = (await DestinatairesAsync(lire, ct)).Replace("/*filtre*/", " AND d.DCJDC_ID_DCJDC = @dj", StringComparison.Ordinal)
+            var sqlI = (await DestinatairesAsync(lire, ct)).Replace("/*filtre*/", " AND d.Id = @dj", StringComparison.Ordinal)
                                                          .Replace("/*id*/", "WHERE dest.Sorte = 'I' AND dest.IdDestinataire = @rang", StringComparison.Ordinal);
             var (lignesI, _) = await LireDestinatairesAsync(lire, sqlI, [new("@plafond", 1), new("@dj", decisionI), new("@rang", rang)], ct);
             return lignesI.FirstOrDefault();
@@ -360,7 +360,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
         if (morceaux.Length < 2 || morceaux[0] is not ("P" or "M" or "L" or "D") || !int.TryParse(morceaux[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
             return null;
         int? dj = morceaux.Length > 2 && int.TryParse(morceaux[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var d) ? d : null;
-        var filtre = morceaux[0] == "D" ? "" : dj is null ? null : " AND d.DCJDC_ID_DCJDC = @dj";
+        var filtre = morceaux[0] == "D" ? "" : dj is null ? null : " AND d.Id = @dj";
         if (filtre is null) return null;
         var parametres = new List<SqlParameter> { new("@plafond", 1), new("@sorte", morceaux[0]), new("@dest", n) };
         if (dj is { } x) parametres.Add(new SqlParameter("@dj", x));

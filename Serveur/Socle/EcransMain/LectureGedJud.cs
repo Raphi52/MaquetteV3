@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « GED judiciaire » (PROC_GEDJUD, web/src/ecrans/EcranGedJud.tsx) : les documents de la GED judiciaire du greffe, lus dans la
-/// base V3 (v2.VIDIGED_INDEX, v2.VIDIGED_PARAMETRAGE, v2.VIDIGED_DJ, v2.DECISION_JUDICIAIRE et les entités recopiées). LECTURE
+/// base V3 (v2.VIDIGED_INDEX, v2.VIDIGED_PARAMETRAGE, v2.VIDIGED_DJ, pcol.Decision et les entités recopiées). LECTURE
 /// SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 11, 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : PROC_GEDJUD, OPE_RECHERCHE_DOC.Rechercher (D:\RigApplication\Source\RIG\DLL\Processus\PROC_GEDJUD\
@@ -45,14 +45,14 @@ public static class LectureGedJud
                     WHEN 'PREVENTION' THEN (SELECT p.PREVE_NUM_PRV FROM v2.PREVENTION AS p WHERE p.PREVE_ID_PREVE = x.VGIDX_ID_ENTITE)
                     WHEN 'MESURE' THEN (SELECT m.MSINS_NUM_MESURE FROM v2.MESURE AS m WHERE m.MSINS_ID_MSINS = x.VGIDX_ID_ENTITE) END AS Numero,
                (SELECT COUNT(*) FROM v2.VIDIGED_DJ AS l WHERE l.VGDDJ_GUID_DOCUMENT = x.VGIDX_GUID_DOCUMENT) AS DecisionsLiees,
-               dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE, g.Numero AS Document, g.BaseVidiged, COUNT(*) OVER () AS Total
+               dj.DateDecision AS DCJDC_DATE, dj.DatePrevue AS DCJDC_DATE_PREVUE, g.Numero AS Document, g.BaseVidiged, COUNT(*) OVER () AS Total
         FROM v2.VIDIGED_INDEX AS x
         OUTER APPLY (SELECT TOP (1) p.VGPRM_LIBELLE FROM v2.VIDIGED_PARAMETRAGE AS p
                      WHERE p.VGPRM_CODE = x.VGIDX_NATURE_DOC AND p.VGPRM_TYPE = 'NATURE_DOC' ORDER BY p.VGPRM_ID_VGPRM) AS n
         OUTER APPLY (SELECT TOP (1) p.VGPRM_LIBELLE FROM v2.VIDIGED_PARAMETRAGE AS p
                      WHERE p.VGPRM_CODE = x.VGIDX_ETAT AND p.VGPRM_TYPE = 'ETAT' ORDER BY p.VGPRM_ID_VGPRM) AS e
-        OUTER APPLY (SELECT TOP (1) d.DCJDC_DATE, d.DCJDC_DATE_PREVUE FROM v2.VIDIGED_DJ AS l
-                     JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = l.VGDDJ_ID_DCJDC
+        OUTER APPLY (SELECT TOP (1) d.DateDecision, d.DatePrevue FROM v2.VIDIGED_DJ AS l
+                     JOIN pcol.Decision AS d ON d.Id = l.VGDDJ_ID_DCJDC
                      WHERE l.VGDDJ_GUID_DOCUMENT = x.VGIDX_GUID_DOCUMENT ORDER BY l.VGDDJ_NUM_ORDRE, l.VGDDJ_ID_VGDDJ) AS dj
         OUTER APPLY (SELECT TOP (1) d.Numero, d.BaseVidiged FROM sed.DocumentGed AS d
                      WHERE d.Numero = CONVERT(varchar(36), x.VGIDX_GUID_DOCUMENT) OR d.GuidVidiged = x.VGIDX_GUID_DOCUMENT ORDER BY d.Id) AS g

@@ -575,9 +575,9 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             {
                 Colonnes = ["Date", "Type de décision"],
                 Lignes = await LignesAsync(cn, """
-                    SELECT ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS Quand, d.DCJDC_TYPE_DECISION, t.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN
-                    FROM v2.DECISION_JUDICIAIRE AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION
-                    WHERE d.DCJDC_ID_INSTN = @id ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC
+                    SELECT ISNULL(d.DateDecision, d.DatePrevue) AS Quand, d.TypeDecision AS DCJDC_TYPE_DECISION, t.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN
+                    FROM pcol.Decision AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.TypeDecision
+                    WHERE d.IdInstance = @id ORDER BY d.NumeroOrdre, d.Id
                     """, id, r => [FormeLigne.Date(FormeLigne.DateDe(r, "Quand")),
                                    FormeLigne.Joindre(FormeLigne.Texte(r, "DCJDC_TYPE_DECISION"), FormeLigne.Texte(r, "R_TYPEDECISI_LIBELLE_ECRAN"))], ct),
             },

@@ -142,7 +142,7 @@ internal static partial class RejouerFormalite
         await Comparer("INSTANCE", [i], [instance]);
         var id = instance["INSTN_ID_INSTN"];
         await Comparer("PARTIE", parties, await LireAsync(v3, "SELECT * FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", id)));
-        await Comparer("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE", ("@i", id)));
+        await Comparer("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE", ("@i", id)));
         await Comparer("EVENEMENT_PROCEDURE", evenements, await LireAsync(v3, "SELECT * FROM {EVENEMENT_PROCEDURE} WHERE EVNPR_ID_INSTN = @i ORDER BY EVNPR_ID_EVNPR", ("@i", id)));
         var factures = await LireAsync(v3, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE", ("@n", neuve["DMND_NUM_DEMANDE"]));
         // L'affranchissement 802 a change de prix (1,97 en 2025, 2,16 en 2026) : chacun au sien.

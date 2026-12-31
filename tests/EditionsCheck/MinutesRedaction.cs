@@ -37,7 +37,7 @@ internal static partial class Programme
     /// <summary>Ce que MinutesAudience.PreparerAsync lit de plus, au modele de la V3.</summary>
     private static readonly (string Table, string Requete)[] SourcesDocument =
     [
-        ("v2.DECISION_JUDICIAIRE", "SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0})"),
+        ("pcol.Decision", "SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0})"),
         ("pcol.Instance", "SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({0}))"),
         ("pcol.TypeDecision", "SELECT * FROM dbo.TYPE_DECISION"),
         ("v2.DOCUMENT_DOSSIER", "SELECT * FROM dbo.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({0})"),
@@ -45,7 +45,7 @@ internal static partial class Programme
                        + "WHERE GDRG_NUM_DOCUMENT IN (SELECT DCMDS_NUM_DOCUMENT_1 FROM dbo.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({0}))"),
         ("v2.SECTION_MAQUETTE", "SELECT * FROM dbo.SECTION_MAQUETTE"), ("v2.PARAM_EDITIONS", "SELECT * FROM dbo.PARAM_EDITIONS"),
         ("v2.PARAMETRE_EDITION", "SELECT PRMED_CODE, PRMED_CODE_MAQUETTE FROM dbo.PARAMETRE_EDITION"), ("v2.MAQUETTE", "SELECT MQTT_CODE_MAQUETTE, MQTT_NUM_DOCUMENT FROM dbo.MAQUETTE"),
-        ("v2.ANNOTATION", "SELECT * FROM dbo.ANNOTATION WHERE ANNOT_ID_DCJDC IN ({0})"),
+        ("pcol.Annotation", "SELECT * FROM dbo.ANNOTATION WHERE ANNOT_ID_DCJDC IN ({0})"),
         ("pcol.Juge", "SELECT * FROM dbo.JUGE"), ("pcol.Siege", "SELECT * FROM dbo.SIEGER"), ("pcol.Composition", "SELECT * FROM dbo.COMPOSITION"),
         ("v2.VIDIGED_DJ", "SELECT * FROM dbo.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC IN ({0})"),
         ("v2.VIDIGED_INDEX", "SELECT VGIDX_GUID_DOCUMENT, VGIDX_NB_PAGES FROM dbo.VIDIGED_INDEX WHERE VGIDX_GUID_DOCUMENT IN (SELECT VGDDJ_GUID_DOCUMENT FROM dbo.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC IN ({0}))"),
@@ -174,9 +174,9 @@ internal static partial class Programme
         const string jugement = "(SELECT DCMDS_NUM_DOCUMENT_1 FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER = @e)";
         var avant = await Minutes();
 
-        await Ecrire(cn, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '4' WHERE DCJDC_ID_DCJDC = @e", decision);
+        await Ecrire(cn, "UPDATE pcol.Decision SET EtatRedaction = '4' WHERE Id = @e", decision);
         var rendue = await Jouer(decision);
-        await Ecrire(cn, "UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '3' WHERE DCJDC_ID_DCJDC = @e", decision);
+        await Ecrire(cn, "UPDATE pcol.Decision SET EtatRedaction = '3' WHERE Id = @e", decision);
         await Ecrire(cn, $"UPDATE v2.GED_RIG SET GDRG_LOGIN_NT_EXTRACTION = 'UN AGENT' WHERE GDRG_NUM_DOCUMENT IN {jugement}", decision);
         var ouverte = await Jouer(decision);
         await Ecrire(cn, $"UPDATE v2.GED_RIG SET GDRG_LOGIN_NT_EXTRACTION = NULL WHERE GDRG_NUM_DOCUMENT IN {jugement}", decision);
@@ -192,7 +192,7 @@ internal static partial class Programme
         Exiger((string)demande!["DMND_CODE_PROSS"]! == "REDA" && (string)demande["DMND_ETAT_DEMANDE"]! == "V" && Regex.IsMatch((string)demande["DMND_LES_NUMEROS"]!, @"^\S+ \S+")
                && ((string)dossier!["DSSDM_CODE_SEQUENCEUR"]!).Trim() == "2J",
             $"{prefixe} : sur une demande REDA validée de l'instance, rôle et minute dans ses numéros (« {demande["DMND_LES_NUMEROS"]} »)");
-        Exiger(await LigneAsync(cn, "v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", decision) is { } d && ((string)d["DCJDC_ETAT_REDACTION"]!).Trim() == "3", $"{prefixe} : la décision garde son état");
+        Exiger(await LigneAsync(cn, "pcol.Decision", "Id", decision) is { } d && ((string)d["EtatRedaction"]!).Trim() == "3", $"{prefixe} : la décision garde son état");
         var vue = await EditionsV2.DocumentAsync(cn, edition, DateTime.Now, default);
         Exiger(vue is { Type: PaquetMinuteReda.Type, Contenu.Length: > 0 }, $"{prefixe} : « Visualiser » donne la minute au Word du poste ({vue?.Motif ?? "paquet complet"})");
     }

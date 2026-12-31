@@ -251,16 +251,15 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
 
             // La decision (Ordonnance.cs:274-283 ; les valeurs du constructeur comme EcrivainMiseAuPointChambres).
             var numeroSourceDecision = Guid.NewGuid().ToString().ToUpperInvariant();
-            var idDecision = await geste.InsererAsync("v2.DECISION_JUDICIAIRE", "DCJDC_ID_DCJDC", new Dictionary<string, object?>
+            var idDecision = await geste.InsererAsync("pcol.Decision", "Id", new Dictionary<string, object?>
             {
-                ["DCJDC_ID_INSTN"] = instance.Id, ["DCJDC_NUM_ORDRE"] = (short)1, ["DCJDC_TYPE_DECISION"] = typeDecision, ["DCJDC_DATE_PREVUE"] = datePrevue,
-                ["DCJDC_NUMERO_SOURCE"] = numeroSourceDecision, ["DCJDC_ID_JUG"] = jugeDecision?.Id, ["DCJDC_ID_GRASS"] = greffierDecision, ["DCJDC_SENS_GENERAL"] = sensGeneral,
-                ["DCJDC_AVEC_PIECE_NUMERISE"] = true, ["DCJDC_NATURE_DOC_GED"] = S(SectionDecision, ChampNatureGed),
-                ["DCJDC_TYPE_DEPOSANT_GED"] = "AUTRE", ["DCJDC_NOM_DEPOSANT_GED"] = S(SectionDecision, ChampDeposantGed),
-                ["DCJDC_CAT_DECISION"] = "I", ["DCJDC_EXECUTION_PROVISOIRE"] = "0", ["DCJDC_RESSORT"] = "0", ["DCJDC_AVANT_DIRE_DROIT"] = "0",
-                ["DCJDC_CONTRADICTOIRE"] = "0", ["DCJDC_ETAT_REDACTION"] = "0", ["DCJDC_ETAT_DIFFUSION"] = "0", ["DCJDC_ETAT_STABILITE"] = "0",
-                ["DCJDC_ETAT_VALIDITE"] = "0", ["DCJDC_POST_DECISION"] = false, ["DCJDC_REDIGEE_GREFFE"] = true,
-                ["DCJDC_COPIE_EXECUTOIRE_DEMANDEUR"] = false, ["DCJDC_DECISION_PUBLIQUE"] = false, ["DCJDC_DEBAT_PUBLIC"] = false,
+                ["IdInstance"] = instance.Id, ["NumeroOrdre"] = (short)1, ["TypeDecision"] = typeDecision, ["DatePrevue"] = datePrevue,
+                ["NumeroSource"] = numeroSourceDecision, ["IdJuge"] = jugeDecision?.Id, ["IdGreffierAssermente"] = greffierDecision, ["SensDecision"] = sensGeneral,
+                ["APieceNumerisee"] = true, ["NaturePiece"] = S(SectionDecision, ChampNatureGed),
+                ["TypeDeposant"] = "AUTRE", ["NomDeposant"] = S(SectionDecision, ChampDeposantGed),
+                ["Categorie"] = "I", ["ExecutionProvisoire"] = "0", ["Ressort"] = "0", ["AvantDireDroit"] = "0",
+                ["Contradictoire"] = "0", ["EtatRedaction"] = "0", ["EtatDiffusion"] = "0", ["EtatStabilite"] = "0",
+                ["ACopieExecutoireDemandeur"] = false, ["EstPublique"] = false, ["EstDebatPublic"] = false,
             }, ct);
 
             // Les evenements de creation du code affaire, survenus au jour, et leurs editions.

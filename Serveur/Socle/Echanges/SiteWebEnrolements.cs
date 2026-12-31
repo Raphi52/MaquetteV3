@@ -271,9 +271,9 @@ public static class EnrolementsSiteWeb
             ["IdInstance"] = instance.Id, ["NumeroOrdre"] = (short)1, ["IdAudience"] = audience.Id, ["TypeClassement"] = V("AUDIENCE_TYPE_CLASSEMENT") is { Length: > 0 } classement ? classement : null,
             ["EtatPreparation"] = "0", ["EtatRetour"] = "0",
         }, ct);
-        await CreationV2.InsererAsync(geste, "v2.CHEF_DEMANDE", "CHFDM_ID_CHFDM", new Dictionary<string, object?>
+        await CreationV2.InsererAsync(geste, "pcol.ChefDemande", "Id", new Dictionary<string, object?>
         {
-            ["CHFDM_ID_INSTN"] = instance.Id, ["CHFDM_NUM_ORDRE"] = (short)1, ["CHFDM_CODE_CHEF"] = V("CODE_CHEF_DEMANDE") is { Length: > 0 } chef ? chef : ChefWeb,
+            ["IdInstance"] = instance.Id, ["NumeroOrdre"] = (short)1, ["TypeChef"] = V("CODE_CHEF_DEMANDE") is { Length: > 0 } chef ? chef : ChefWeb,
         }, ct);
         await geste.EcrireAsync("UPDATE v2.WEB_DEMANDE SET WDMND_ID_INSTN = @i, WDMND_ETAT = 'V' WHERE WDMND_ID_WEB = @w", ct,
             new SqlParameter("@i", instance.Id), new SqlParameter("@w", int.Parse(recu.Reference, CultureInfo.InvariantCulture)));

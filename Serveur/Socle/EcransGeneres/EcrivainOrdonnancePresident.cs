@@ -280,9 +280,9 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
                    new SqlParameter("@i", instance.Id), new SqlParameter("@q", clientDefendeur ? "F" : "D")) is int adresseClient)
             facturation = facturation with { Client = divers with { IdAdresseSiege = adresseClient, Adresse = null } };
         if (copieExecutoire)
-            await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_COPIE_EXECUTOIRE_DEMANDEUR = 1 WHERE DCJDC_ID_INSTN = @i", ct, new SqlParameter("@i", instance.Id));
+            await geste.EcrireAsync("UPDATE pcol.Decision SET ACopieExecutoireDemandeur = 1 WHERE IdInstance = @i", ct, new SqlParameter("@i", instance.Id));
         if (copies > 0)
-            await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_NB_COPIE_FACT_INTERV = @n WHERE DCJDC_ID_INSTN = @i", ct,
+            await geste.EcrireAsync("UPDATE pcol.Decision SET NombreCopies = @n WHERE IdInstance = @i", ct,
                 new SqlParameter("@n", copies), new SqlParameter("@i", instance.Id));
         await SauvegardeInstanceV2.SauverAsync(geste, instance.Id, [], [], ct);
 

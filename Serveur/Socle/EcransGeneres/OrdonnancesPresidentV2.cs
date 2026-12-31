@@ -99,8 +99,8 @@ internal static class OrdonnancesPresidentV2
               JOIN rcs.Action AS a ON a.Id = g.IdActionRcs
               WHERE r.TypeRelance = '{relance}' AND r.IdInstance IS NOT NULL) AS inj
         JOIN pcol.Instance AS i ON i.Id = inj.IdInstance
-        CROSS APPLY (SELECT TOP (1) d.DCJDC_TYPE_DECISION, d.DCJDC_DATE_PREVUE FROM v2.DECISION_JUDICIAIRE AS d
-                     WHERE d.DCJDC_ID_INSTN = i.Id ORDER BY d.DCJDC_ID_DCJDC DESC) AS od
+        CROSS APPLY (SELECT TOP (1) d.TypeDecision AS DCJDC_TYPE_DECISION, d.DatePrevue AS DCJDC_DATE_PREVUE FROM pcol.Decision AS d
+                     WHERE d.IdInstance = i.Id ORDER BY d.Id DESC) AS od
         WHERE inj.Rang = 1
           AND od.DCJDC_TYPE_DECISION <> (SELECT TOP (1) p.Valeur FROM rcs.ReglageDiligence AS p
                                          WHERE p.Niveau = 'Nature' AND p.NatureDiligence = '{nature}' AND p.CodeProcessus = 'ISURV' AND p.Ordre IS NULL

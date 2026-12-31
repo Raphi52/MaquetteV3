@@ -107,16 +107,16 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
     // « <> @code » laisse de cote un code affaire NULL, comme le SQL de RIG v2 (« INSTN_CODE_AFFAIRE <> 'X' »).
     private const string Liste = """
         WITH signees AS (
-            SELECT (SELECT TOP (1) x.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_INSTN = ds.IdInstance
-                    AND x.DCJDC_DATE IS NOT NULL ORDER BY x.DCJDC_DATE DESC, x.DCJDC_ID_DCJDC DESC) AS ID
+            SELECT (SELECT TOP (1) x.Id FROM pcol.Decision AS x WHERE x.IdInstance = ds.IdInstance
+                    AND x.DateDecision IS NOT NULL ORDER BY x.DateDecision DESC, x.Id DESC) AS ID
             FROM rcs.Demande AS s JOIN rcs.DemandeObjet AS ds ON ds.IdDemande = s.Id AND ds.IdInstance IS NOT NULL
             WHERE s.CodeFonction = 'ORDOSIGN' AND s.Etat = 'V' AND s.CreeLe >= @jour AND s.CreeLe < @lendemain)
         SELECT TOP (@plafond) o.*, v.NumeroDemande AS Verrou, COUNT(*) OVER () AS Total
         FROM (
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_NUM_REPERTOIRE, d.DCJDC_TYPE_DECISION,
+            SELECT d.Id AS DCJDC_ID_DCJDC, d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, d.TypeDecision AS DCJDC_TYPE_DECISION,
                    td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, td.SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE,
                    i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.TypeAffaire AS INSTN_CODE_AFFAIRE, CONVERT(bit, ISNULL(/*ipe*/, 0)) AS IpEuropeenne,
-                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.VIDIGED_INDEX AS gx WHERE gx.VGIDX_ID_DCJDC = d.DCJDC_ID_DCJDC) THEN 1 ELSE 0 END) AS Numerisee,
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.VIDIGED_INDEX AS gx WHERE gx.VGIDX_ID_DCJDC = d.Id) THEN 1 ELSE 0 END) AS Numerisee,
                    CASE
                      WHEN i.TypeInstance = 'RP' AND i.IdProcedure IS NULL AND i.IdPrevention IS NULL AND i.DateEnrolement >= @dIdca
                           AND i.TypeAffaire = @cDca AND (@cRbe IS NULL OR i.TypeAffaire <> @cRbe) THEN 7
@@ -138,10 +138,10 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
                      WHEN i.TypeInstance = 'RC' AND i.IdProcedure IS NULL AND i.DateEnrolement >= @dIp
                           AND NOT EXISTS (SELECT 1 FROM rcs.Relance AS rr WHERE rr.IdInstance = i.Id) THEN 6
                    END AS Rang
-            FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
-            WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain) OR d.DCJDC_ID_DCJDC IN (SELECT ID FROM signees)) /*id*/
+            FROM pcol.Decision AS d
+            JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
+            WHERE (d.DateDecision IS NULL OR (d.DateDecision >= @jour AND d.DateDecision < @lendemain) OR d.Id IN (SELECT ID FROM signees)) /*id*/
         ) AS o
         OUTER APPLY (SELECT TOP (1) dm.NumeroDemande FROM rcs.Demande AS dm
                      JOIN rcs.DemandeObjet AS dd ON dd.IdDemande = dm.Id
@@ -293,13 +293,13 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
         var sql = Liste.Replace("/*ipe*/", europeenne ? "i.EstInjonctionEuropeenne" : "NULL", StringComparison.Ordinal);
         if (signees)
         {
-            sql = sql.Replace("WHERE (d.DCJDC_DATE IS NULL OR (d.DCJDC_DATE >= @jour AND d.DCJDC_DATE < @lendemain) OR d.DCJDC_ID_DCJDC IN (SELECT ID FROM signees)) /*id*/",
-                              "WHERE d.DCJDC_DATE IS NOT NULL" + (role is null ? "" : " AND i.NumeroRole = @role") + " /*id*/", StringComparison.Ordinal);
+            sql = sql.Replace("WHERE (d.DateDecision IS NULL OR (d.DateDecision >= @jour AND d.DateDecision < @lendemain) OR d.Id IN (SELECT ID FROM signees)) /*id*/",
+                              "WHERE d.DateDecision IS NOT NULL" + (role is null ? "" : " AND i.NumeroRole = @role") + " /*id*/", StringComparison.Ordinal);
             if (role is not null) parametres.Add(new SqlParameter("@role", role));
         }
         if (id is { } un)
         {
-            sql = sql.Replace("/*id*/", "AND d.DCJDC_ID_DCJDC = @id", StringComparison.Ordinal);
+            sql = sql.Replace("/*id*/", "AND d.Id = @id", StringComparison.Ordinal);
             parametres.Add(new SqlParameter("@id", un));
         }
         var lignes = new List<Ordonnance>();

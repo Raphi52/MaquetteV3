@@ -55,28 +55,28 @@ internal sealed class LecteurRedactionEnMasse : IRechercheEcran
         """;
 
     private const string Requete = $$"""
-        SELECT TOP (@plafond) u.DCJDC_ID_DCJDC, u.Audience, u.NumeroAppel, d.DCJDC_ETAT_REDACTION, d.DCJDC_CAT_DECISION, d.DCJDC_NUM_REPERTOIRE,
-               d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, er.R_ETATREDACT_LIBELLE_ECRAN,
+        SELECT TOP (@plafond) u.DCJDC_ID_DCJDC, u.Audience, u.NumeroAppel, d.EtatRedaction AS DCJDC_ETAT_REDACTION, d.Categorie AS DCJDC_CAT_DECISION, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE,
+               d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, er.R_ETATREDACT_LIBELLE_ECRAN,
                COUNT(*) OVER () AS Total
         FROM (
             SELECT dj.*, ROW_NUMBER() OVER (PARTITION BY dj.DCJDC_ID_DCJDC ORDER BY dj.DateAudience, dj.Prononce DESC, dj.NumeroAppel) AS Rang
             FROM (
-                SELECT ap.*, d.DCJDC_ID_DCJDC FROM {{Appels}} AS ap
-                JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_APPAF_PRONONCER = ap.Id
-                WHERE d.DCJDC_ETAT_REDACTION IN ('0', '1', '2', '3') AND d.DCJDC_TYPE_DECISION IS NOT NULL
-                  AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS x WHERE x.DCJDC_ID_APPAF_PRONONCER = ap.Id) = 1
+                SELECT ap.*, d.Id AS DCJDC_ID_DCJDC FROM {{Appels}} AS ap
+                JOIN pcol.Decision AS d ON d.IdAppelPrononce = ap.Id
+                WHERE d.EtatRedaction IN ('0', '1', '2', '3') AND d.TypeDecision IS NOT NULL
+                  AND (SELECT COUNT(*) FROM pcol.Decision AS x WHERE x.IdAppelPrononce = ap.Id) = 1
                 UNION ALL
-                SELECT ap.*, d.DCJDC_ID_DCJDC FROM {{Appels}} AS ap
-                JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_INSTN = ap.IdInstance AND d.DCJDC_ID_APPAF_PRONONCER IS NULL
-                JOIN pcol.TypeDecision AS t ON t.Code = d.DCJDC_TYPE_DECISION AND t.ARedaction = 1
+                SELECT ap.*, d.Id FROM {{Appels}} AS ap
+                JOIN pcol.Decision AS d ON d.IdInstance = ap.IdInstance AND d.IdAppelPrononce IS NULL
+                JOIN pcol.TypeDecision AS t ON t.Code = d.TypeDecision AND t.ARedaction = 1
             ) AS dj
         ) AS u
-        JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = u.DCJDC_ID_DCJDC
-        JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-        LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
-        LEFT JOIN v2.ETAT_REDACTION AS er ON er.R_ETATREDACT_VALEUR = d.DCJDC_ETAT_REDACTION
+        JOIN pcol.Decision AS d ON d.Id = u.DCJDC_ID_DCJDC
+        JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
+        LEFT JOIN v2.ETAT_REDACTION AS er ON er.R_ETATREDACT_VALEUR = d.EtatRedaction
         WHERE u.Rang = 1 /*texte*/
-        ORDER BY u.DateAudience, u.IdAudience, u.Prononce DESC, u.NumeroAppel, d.DCJDC_ID_DCJDC
+        ORDER BY u.DateAudience, u.IdAudience, u.Prononce DESC, u.NumeroAppel, d.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)

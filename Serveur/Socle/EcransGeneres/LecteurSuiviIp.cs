@@ -158,7 +158,7 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
                i.IdAffaire AS Affaire,
                i.NoteAudience AS Note,
                CAST(ISNULL(i.EstInjonctionEuropeenne, 0) AS bit) AS Europeenne,
-               dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE, CAST(ISNULL(td.EstAcceptee, 0) AS bit) AS Accepte,
+               dj.DateDecision AS DCJDC_DATE, dj.DatePrevue AS DCJDC_DATE_PREVUE, CAST(ISNULL(td.EstAcceptee, 0) AS bit) AS Accepte,
                CAST(CASE WHEN {Nb(Survenu, "'IPDESIN'")} > 0 THEN 1 ELSE 0 END AS bit) AS Desiste,
                CAST(CASE WHEN {Nb(Survenu, "'ICAUSEFIN','IDESIN','IPDESIN'")} > 0 THEN 1 ELSE 0 END AS bit) AS Fin,
                (SELECT TOP (1) o.NumeroRole FROM pcol.Instance AS o WHERE o.IdInstancePrincipale = i.Id AND o.TypeAffaire = 'TIP1' ORDER BY o.Id DESC) AS Tip1,
@@ -181,9 +181,9 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
                (SELECT COUNT(*) FROM pcol.Evenement AS e WHERE e.IdInstance = i.Id AND {Survenu}
                 AND e.TypeEvenement LIKE 'IPEXECU2%') AS NbExecutoire2
         FROM pcol.Instance AS i{(verrouiller ? " WITH (UPDLOCK, HOLDLOCK)" : "")}
-        OUTER APPLY (SELECT TOP (1) d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_TYPE_DECISION FROM v2.DECISION_JUDICIAIRE AS d
-                     WHERE d.DCJDC_ID_INSTN = i.Id ORDER BY d.DCJDC_NUM_ORDRE, d.DCJDC_ID_DCJDC) AS dj
-        LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION
+        OUTER APPLY (SELECT TOP (1) d.DateDecision, d.DatePrevue, d.TypeDecision FROM pcol.Decision AS d
+                     WHERE d.IdInstance = i.Id ORDER BY d.NumeroOrdre, d.Id) AS dj
+        LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.TypeDecision
         WHERE i.Id = @id AND i.TypeInstance = 'IP'
         """;
 
@@ -285,8 +285,8 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
 
     private static readonly string Colonnes = $"""
         i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT,
-        (SELECT TOP (1) COALESCE(dj.DCJDC_DATE, dj.DCJDC_DATE_PREVUE) FROM v2.DECISION_JUDICIAIRE AS dj
-         WHERE dj.DCJDC_ID_INSTN = i.Id ORDER BY dj.DCJDC_NUM_ORDRE, dj.DCJDC_ID_DCJDC) AS DateIp,
+        (SELECT TOP (1) COALESCE(dj.DateDecision, dj.DatePrevue) FROM pcol.Decision AS dj
+         WHERE dj.IdInstance = i.Id ORDER BY dj.NumeroOrdre, dj.Id) AS DateIp,
         (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
          WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
         (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
@@ -361,8 +361,8 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
         if (etat is not null)
         {
             var exterieure = false;
-            var colVr = await Colonnes("v2.VOIE_RECOURS");
-            if (colVr.Contains("VRCRS_ID_DCJDC") && colVr.Contains("VRCRS_JURIDICTION_EXTERIEURE"))
+            var colVr = await Colonnes("pcol.VoieRecours");
+            if (colVr.Contains("IdDecision") && colVr.Contains("Juridiction"))
                 await using (var rx = await LectureV2.LireAsync(baseGreffe, EditionsEvenement.SqlExterieure, ct, new SqlParameter("@i", n)))
                     exterieure = await rx.ReadAsync(ct);
             etat = etat with { Exterieure = exterieure };

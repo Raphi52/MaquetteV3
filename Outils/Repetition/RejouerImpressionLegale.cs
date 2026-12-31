@@ -46,10 +46,10 @@ internal static partial class RejouerFormalite
             ORDER BY x.DMND_NUM_INDICATIF
             """, ("@u", d["DMND_ID_UTLST"]), ("@c", d["DMND_DATE_CREATION"]), ("@v", d["DMND_DATE_VALIDATION"]));
 
-        await ExecuterSqlAsync(v3, $"UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '3', DCJDC_ETAT_DIFFUSION = '3', DCJDC_ETAT_STABILITE = '1' WHERE DCJDC_ID_DCJDC IN ({liste})");
+        await ExecuterSqlAsync(v3, $"UPDATE pcol.Decision SET EtatRedaction = '3', EtatDiffusion = '3', EtatStabilite = '1' WHERE Id IN ({liste})");
         // Le numero d'expertise que la demande a attribue (cite a la suite du role de l'instance) se retire : la V3 l'attribue a son tour.
         foreach (var i in instances.Where(i => T(i, "DMND_LES_NUMEROS").Contains(' ')))
-            await ExecuterSqlAsync(v3, $"UPDATE v2.MESURE SET MSINS_NUM_MESURE = NULL WHERE MSINS_ID_DCJDC IN (SELECT j.DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE AS j JOIN pcol.Instance AS n ON n.Id = j.DCJDC_ID_INSTN WHERE n.NumeroRole = @r AND j.DCJDC_ID_DCJDC IN ({liste}))",
+            await ExecuterSqlAsync(v3, $"UPDATE v2.MESURE SET MSINS_NUM_MESURE = NULL WHERE MSINS_ID_DCJDC IN (SELECT j.DCJDC_ID_DCJDC FROM {{DECISION_JUDICIAIRE}} AS j JOIN pcol.Instance AS n ON n.Id = j.DCJDC_ID_INSTN WHERE n.NumeroRole = @r AND j.DCJDC_ID_DCJDC IN ({liste}))",
                 ("@r", i["DMND_NUM_INDICATIF"]));
         var borne = (await LireAsync(v3, "SELECT (SELECT ISNULL(MAX(DMND_ID_DMND), 0) FROM {DEMANDE}) AS d")).Single()["d"];
 
@@ -73,7 +73,7 @@ internal static partial class RejouerFormalite
             await LireAsync(v2, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND IN ({idDemande},{Ids(instances)}) ORDER BY 1, 2"),
             await LireAsync(v3, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM {{DOSSIER_DEMANDE}} WHERE DSSDM_ID_DMND IN ({Ids(neuves)}) ORDER BY 1, 2"), sortie);
         // RIG v2 rend chaque decision « avant signature » (UpdateEtats, DocumentREDA.cs:428-470) ; son etat d'aujourd'hui dans la copie est celui d'apres la signature.
-        var restees = await LireAsync(v3, $"SELECT DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({liste}) AND NOT (DCJDC_ETAT_REDACTION = '4' AND DCJDC_ETAT_DIFFUSION = '2' AND DCJDC_ETAT_STABILITE = '2')");
+        var restees = await LireAsync(v3, $"SELECT DCJDC_ID_DCJDC FROM {{DECISION_JUDICIAIRE}} WHERE DCJDC_ID_DCJDC IN ({liste}) AND NOT (DCJDC_ETAT_REDACTION = '4' AND DCJDC_ETAT_DIFFUSION = '2' AND DCJDC_ETAT_STABILITE = '2')");
         if (restees.Count > 0) { ecarts++; sortie.WriteLine($"  ECART DECISION_JUDICIAIRE : {restees.Count} decision(s) non rendue(s) avant signature"); }
 
         // Les editions, decision par decision : deux decisions d'une audience ecrivent parfois au meme avocat.

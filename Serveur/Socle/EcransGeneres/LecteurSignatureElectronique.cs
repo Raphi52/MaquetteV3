@@ -87,9 +87,9 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
     internal const string Requete = """
         SELECT TOP (@plafond) x.*, COUNT(*) OVER () AS Total
         FROM (
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.TypeInstance AS INSTN_TYPE_INSTANCE, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN,
-                   COALESCE(d.DCJDC_DATE, apr.DateAudience, d.DCJDC_DATE_PREVUE, ade.DateAudience) AS DATE_DECISION, d.DCJDC_DATE_PREVUE, d.DCJDC_DATE,
-                   CONVERT(bit, CASE WHEN dd.DCMDS_VALEUR_ID_METIER IS NULL THEN 0 ELSE 1 END) AS Reda, d.DCJDC_ETAT_REDACTION,
+            SELECT d.Id AS DCJDC_ID_DCJDC, d.IdInstance AS DCJDC_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.TypeInstance AS INSTN_TYPE_INSTANCE, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN,
+                   COALESCE(d.DateDecision, apr.DateAudience, d.DatePrevue, ade.DateAudience) AS DATE_DECISION, d.DatePrevue AS DCJDC_DATE_PREVUE, d.DateDecision AS DCJDC_DATE,
+                   CONVERT(bit, CASE WHEN dd.DCMDS_VALEUR_ID_METIER IS NULL THEN 0 ELSE 1 END) AS Reda, d.EtatRedaction AS DCJDC_ETAT_REDACTION,
                    o.OODDS_ETAT, oe.OODDS_LIBELLE, o.OODDS_ID_OODDS, CONVERT(varchar(36), o.OODDS_GUID_DOSSIER_OO_JUGE) AS GuidJuge, o.OODDS_MOTIF_REJET,
                    COALESCE(jr.Id, jd.Id) AS IdJuge,
                    LTRIM(RTRIM(COALESCE(jr.Patronyme, jd.Patronyme, '') + ' ' + COALESCE(jr.Prenom, jd.Prenom, ''))) AS Juge,
@@ -98,37 +98,37 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
                    COALESCE(gr.Id, gd.Id) AS IdGreffier,
                    LTRIM(RTRIM(COALESCE(gr.Nom, gd.Nom, '') + ' ' + COALESCE(gr.Prenom, gd.Prenom, ''))) AS Greffier,
                    COALESCE(gr.Abrege, gd.Abrege, '') AS AbregeGreffier, (SELECT cu.IdV2 FROM soc.Compte AS cu WHERE cu.Id = COALESCE(gr.IdCompte, gd.IdCompte)) AS UtilisateurGreffier,
-                   d.DCJDC_AVEC_PIECE_NUMERISE,
+                   d.APieceNumerisee AS DCJDC_AVEC_PIECE_NUMERISE,
                    CONVERT(bit, CASE WHEN jr.Id IS NOT NULL AND jd.Id IS NOT NULL AND jr.Id <> jd.Id THEN 1 ELSE 0 END) AS DeuxJuges,
                    CONVERT(bit, CASE WHEN gr.Id IS NOT NULL AND gd.Id IS NOT NULL AND gr.Id <> gd.Id THEN 1 ELSE 0 END) AS DeuxGreffiers,
                    ISNULL(ap.CodeActe, '') AS ActeSaisineIso,
                    (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gi JOIN v2.VIDIGED_PARAMETRAGE AS gp ON gi.VGIDX_NATURE_DOC = gp.VGPRM_CODE AND gp.VGPRM_TYPE = 'NATURE_DOC'
                     WHERE gi.VGIDX_ID_ENTITE = i.Id AND gi.VGIDX_TYPE_ENTITE = 'INSTANCE' AND gp.VGPRM_EXPERIAN_GEIDE IN ('REQ_IP', 'REQ_JC', 'REQUETE', 'REQ_PRSDT')) AS RequetesGed,
-                   ISNULL(dd.DCMDS_POUR_LE_PRESIDENT, 0) AS JugeRemplacant, ISNULL(d.DCJDC_NUM_ORDRE, 1) AS NumOrdre,
-                   (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gd WHERE gd.VGIDX_ID_DCJDC = d.DCJDC_ID_DCJDC) AS DocumentsGed,
+                   ISNULL(dd.DCMDS_POUR_LE_PRESIDENT, 0) AS JugeRemplacant, ISNULL(d.NumeroOrdre, 1) AS NumOrdre,
+                   (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gd WHERE gd.VGIDX_ID_DCJDC = d.Id) AS DocumentsGed,
                    COALESCE(jr.Prenom, jd.Prenom, '') + ' ' + COALESCE(jr.Patronyme, jd.Patronyme, '') AS PrenomNomJuge,
-                   (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = d.DCJDC_NUMERO_SOURCE AND e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE'
+                   (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = d.NumeroSource AND e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE'
                       AND e.DMNED_CODE_MAQUETTE NOT LIKE '%[_]CODE[_]BARRE[_]DJ') AS EditionsHorsReda,
-                   (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = CAST(d.DCJDC_ID_DCJDC AS varchar(40)) AND e.DMNED_TYPE_DOCUMENT = 'JGTM') AS EditionsReda,
+                   (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = CAST(d.Id AS varchar(40)) AND e.DMNED_TYPE_DOCUMENT = 'JGTM') AS EditionsReda,
                    CASE WHEN o.OODDS_ETAT IN ('SIGNE_JUGE', 'EN_COURS_GREFFIER', 'SIGNE_GREFFIER') THEN 1 ELSE 0 END AS Onglet /*tri*/
-            FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
-            LEFT JOIN pcol.AppelAffaire AS ape ON ape.Id = d.DCJDC_ID_APPAF_DELIBERER
+            FROM pcol.Decision AS d
+            JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+            LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
+            LEFT JOIN pcol.AppelAffaire AS ape ON ape.Id = d.IdAppelDelibere
             LEFT JOIN pcol.Audience AS ade ON ade.Id = ape.IdAudience
-            LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER
+            LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.IdAppelPrononce
             LEFT JOIN pcol.Audience AS apr ON apr.Id = app.IdAudience
             LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.TypeActeProcedure
             OUTER APPLY (SELECT TOP (1) dm.DCMDS_VALEUR_ID_METIER, dm.DCMDS_ID_JUG, dm.DCMDS_ID_GRASS, dm.DCMDS_POUR_LE_PRESIDENT FROM v2.DOCUMENT_DOSSIER AS dm
-                         WHERE dm.DCMDS_VALEUR_ID_METIER = d.DCJDC_ID_DCJDC ORDER BY dm.DCMDS_ID_DCMDS DESC) AS dd
+                         WHERE dm.DCMDS_VALEUR_ID_METIER = d.Id ORDER BY dm.DCMDS_ID_DCMDS DESC) AS dd
             LEFT JOIN pcol.Juge AS jr ON jr.Id = dd.DCMDS_ID_JUG
-            LEFT JOIN pcol.Juge AS jd ON jd.Id = d.DCJDC_ID_JUG
+            LEFT JOIN pcol.Juge AS jd ON jd.Id = d.IdJuge
             LEFT JOIN ref.GreffierAssermente AS gr ON gr.Id = dd.DCMDS_ID_GRASS
-            LEFT JOIN ref.GreffierAssermente AS gd ON gd.Id = d.DCJDC_ID_GRASS
-            LEFT JOIN v2.OODRIVE_DOCUMENT_SIGNE AS o ON o.OODDS_ID_DCJDC = d.DCJDC_ID_DCJDC
+            LEFT JOIN ref.GreffierAssermente AS gd ON gd.Id = d.IdGreffierAssermente
+            LEFT JOIN v2.OODRIVE_DOCUMENT_SIGNE AS o ON o.OODDS_ID_DCJDC = d.Id
             LEFT JOIN v2.OODRIVE_DOCUMENT_SIGNE_ETAT AS oe ON oe.OODDS_ETAT = o.OODDS_ETAT
-            WHERE ((dd.DCMDS_VALEUR_ID_METIER IS NULL AND d.DCJDC_DATE IS NULL AND td.ARedaction = 0)
-                   OR (dd.DCMDS_VALEUR_ID_METIER IS NOT NULL AND d.DCJDC_ETAT_REDACTION = '3')
+            WHERE ((dd.DCMDS_VALEUR_ID_METIER IS NULL AND d.DateDecision IS NULL AND td.ARedaction = 0)
+                   OR (dd.DCMDS_VALEUR_ID_METIER IS NOT NULL AND d.EtatRedaction = '3')
                    OR o.OODDS_ETAT IS NOT NULL)
               AND (o.OODDS_ETAT IS NULL OR o.OODDS_ETAT <> 'SIGNE_GREFFIER' OR (o.OODDS_DATE_MAJ_GREFFIER >= @jour AND o.OODDS_DATE_MAJ_GREFFIER < @lendemain)
                    /*signees*/)
@@ -165,7 +165,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
     {
         var t when t.StartsWith("déli", StringComparison.Ordinal) || t.StartsWith("deli", StringComparison.Ordinal) => "ade.DateAudience",
         var t when t.StartsWith("pron", StringComparison.Ordinal) => "apr.DateAudience",
-        _ => "COALESCE(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE)",
+        _ => "COALESCE(d.DateDecision, d.DatePrevue)",
     };
 
     /// <summary>Le filtre de <paramref name="recherche"/> (en tete), ajoute a la requete ; ses parametres dans <paramref name="parametres"/>.
@@ -213,7 +213,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
             {
                 var champ = ChampDate(recherche.Critere(CritereTypeDate));
                 var plage = $"{champ} >= @dateDu AND {champ} < @dateAuLendemain";
-                filtres.Add(champ.StartsWith("COALESCE", StringComparison.Ordinal) ? $"(({plage}) OR d.DCJDC_DATE_PREVUE IS NULL)" : $"({plage})");
+                filtres.Add(champ.StartsWith("COALESCE", StringComparison.Ordinal) ? $"(({plage}) OR d.DatePrevue IS NULL)" : $"({plage})");
                 parametres.Add(new SqlParameter("@dateDu", (du ?? au)!.Value));
                 parametres.Add(new SqlParameter("@dateAuLendemain", (au ?? du)!.Value.AddDays(1)));
             }
@@ -321,7 +321,7 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
         }
         if (id is { } n)
         {
-            sql = sql.Replace("/*id*/", "AND d.DCJDC_ID_DCJDC = @id", StringComparison.Ordinal);
+            sql = sql.Replace("/*id*/", "AND d.Id = @id", StringComparison.Ordinal);
             parametres.Add(new SqlParameter("@id", n));
         }
         static int? Entier(SqlDataReader r, string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);

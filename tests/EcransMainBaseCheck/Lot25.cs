@@ -110,7 +110,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         // Les colonnes que la base du banc ne porte pas encore (RIG v2 les a : CODE_EVE_PRO.R_CODEEVEPRO_TYPE_EVE_PRO, INSTANCE.INSTN_NUM_REP_GENERAL,
         // DECISION_JUDICIAIRE.DCJDC_NUM_ORDRE). Dans un lot A PART : SQL Server compile un lot entier avant son ALTER (comme Lot20.cs).
         await Sql("""
-            IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_NUM_ORDRE') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_NUM_ORDRE smallint NULL;
             IF OBJECT_ID(N'v2.CEP_EDITION') IS NULL
                 CREATE TABLE v2.CEP_EDITION (CEPED_ID_CEPED int NOT NULL PRIMARY KEY, CEPED_CODE_EVE_PRO varchar(40) NOT NULL,
                     CEPED_TYPE_EP varchar(1) NOT NULL, CEPED_CODE_EDITION varchar(40) NOT NULL, CEPED_DESTI_MODE_ENVOI varchar(10) NULL,
@@ -161,8 +160,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             -- La requête numérisée (OPE_RESULTATS.cs:676-716) : le code affaire (ses évènements de création), l'acte et son lien d'entité PC,
             -- la pièce VIDIGED de l'évènement (VGIDX_ID_EVNPR) et sa ligne GED. Les colonnes que la base du banc n'a pas encore sont ajoutées.
             -- Le filtre « non jugée et terminée » (RIG v2 JugéeEtTerminée, Instance.cs:1662) lit le type de décision (expertise ou non) et l'avant dire droit.
-            IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_TYPE_DECISION') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_TYPE_DECISION varchar(10) NULL;
-            IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_AVANT_DIRE_DROIT') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_AVANT_DIRE_DROIT varchar(1) NULL;
             IF OBJECT_ID(N'v2.VIDIGED_INDEX') IS NULL CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int NOT NULL PRIMARY KEY);
             IF COL_LENGTH('v2.VIDIGED_INDEX', 'VGIDX_ID_EVNPR') IS NULL ALTER TABLE v2.VIDIGED_INDEX ADD VGIDX_ID_EVNPR int NULL;
             IF COL_LENGTH('v2.VIDIGED_INDEX', 'VGIDX_LIBELLE') IS NULL ALTER TABLE v2.VIDIGED_INDEX ADD VGIDX_LIBELLE varchar(250) NULL;
@@ -272,7 +269,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             WHERE NOT EXISTS (SELECT 1 FROM jeu.TypeDecisionV2 AS t WHERE t.R_TYPEDECISI_VALEUR = v.Code);
             -- La décision « jugée et terminée » : DEUX décisions de fond (3500205 est exclue). Le DÉBITEUR (3500206) n'en a qu'une de fond et une
             -- EXPERTISE (type X) : l'expertise ne compte pas, il reste à convoquer (RIG v2 : une seule décision ne sort pas l'instance de la liste).
-            INSERT INTO v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION)
+            INSERT INTO jeu.DecisionV2 (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION)
                 VALUES (3500401, 3500205, 1, @enrolement, @enrolement, 'J25'), (3500402, 3500205, 2, @enrolement, @enrolement, 'J25'),
                        (3500403, 3500206, 1, @enrolement, @enrolement, 'J25'), (3500404, 3500206, 2, @enrolement, @enrolement, 'X25');
             -- La requête de chaque instance : son évènement CLOTREQ (créé par le code affaire), et la pièce numérisée rattachée à cet évènement.
@@ -601,10 +598,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.PARTIE', 'PRT_NUMERO_SOURCE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NUMERO_SOURCE varchar(36) NULL;
             -- Les colonnes des parties possibles d'une PC (GetPartiesPossiblesFromPC), celles de RIG_DEV (copie de dev lue le 09/12/2026).
             -- Les décisions d'une instance (Instance.JugéeEtTerminée : l'instance de clôture « en cours »), aux colonnes de RIG_DEV.
-            IF OBJECT_ID(N'v2.DECISION_JUDICIAIRE') IS NULL CREATE TABLE v2.DECISION_JUDICIAIRE (DCJDC_ID_DCJDC int NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_ID_INSTN') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_ID_INSTN int NULL;
-            IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_TYPE_DECISION') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_TYPE_DECISION varchar(10) NULL;
-            IF COL_LENGTH('v2.DECISION_JUDICIAIRE', 'DCJDC_AVANT_DIRE_DROIT') IS NULL ALTER TABLE v2.DECISION_JUDICIAIRE ADD DCJDC_AVANT_DIRE_DROIT varchar(1) NULL;
             IF OBJECT_ID(N'jeu.IntervenantProcedureV2') IS NOT NULL AND COL_LENGTH('jeu.IntervenantProcedureV2', 'INTRP_DATE_FIN') IS NULL ALTER TABLE jeu.IntervenantProcedureV2 ADD INTRP_DATE_FIN datetime NULL;
             IF OBJECT_ID(N'jeu.IntervenantProcedureV2') IS NOT NULL AND COL_LENGTH('jeu.IntervenantProcedureV2', 'INTRP_COMPLEMENT_NOM') IS NULL ALTER TABLE jeu.IntervenantProcedureV2 ADD INTRP_COMPLEMENT_NOM varchar(100) NULL;
             IF OBJECT_ID(N'jeu.IntervenantProcedureV2') IS NOT NULL AND COL_LENGTH('jeu.IntervenantProcedureV2', 'INTRP_ID_ADRBS') IS NULL ALTER TABLE jeu.IntervenantProcedureV2 ADD INTRP_ID_ADRBS int NULL;

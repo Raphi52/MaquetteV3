@@ -107,13 +107,13 @@ public static partial class TransmissionsInfogreffe
         LEFT JOIN v2.DEMAT_GEIDE_PARAMETRAGE ON GEIDE_VALEUR = VGPRM_EXPERIAN_GEIDE
         LEFT JOIN pcol.Evenement ON pcol.Evenement.Id = VGIDX_ID_EVNPR
         LEFT JOIN pcol.DepotProcedure AS dep ON dep.IdEvenement = pcol.Evenement.Id
-        LEFT JOIN v2.DECISION_JUDICIAIRE ON DCJDC_ID_DCJDC = VGIDX_ID_DCJDC
+        LEFT JOIN pcol.Decision ON Decision.Id = VGIDX_ID_DCJDC
         WHERE VGIDX_ETAT IN ('V', 'VR') AND ISNULL(VGIDX_ETAT_DEMAT_GEID, 1) = 1
           AND ((Instance.EstEnvoyeeExperian = 1 AND Instance.EnvoyeeExperianLe <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND dep.Id IS NULL) OR GEIDE_EST_DEPOT = 0))
                OR (pcol.ProcedureCollective.EstEnvoyeeExperian = 1 AND pcol.ProcedureCollective.EnvoyeeExperianLe <= DATEADD(hour, -4, @le) AND ((GEIDE_EST_DEPOT = 1 AND dep.Id IS NULL) OR GEIDE_EST_DEPOT = 0))
                OR (dep.EstEnvoyeExperian = 1 AND dep.EnvoyeExperianLe <= DATEADD(hour, -4, @le) AND GEIDE_EST_DEPOT = 1 AND dep.Id IS NOT NULL))
           AND (GEIDE_DONNEES_DECISION = 0 OR (GEIDE_DONNEES_DECISION = 1 AND VGIDX_ID_DCJDC IS NOT NULL
-               AND ISNULL(ISNULL(DCJDC_DATE, DCJDC_DATE_PREVUE), '20990101') < CAST(@le AS date)))
+               AND ISNULL(ISNULL(Decision.DateDecision, Decision.DatePrevue), '20990101') < CAST(@le AS date)))
         """;
 
     /// <summary>GEIDEDeCIxJudDEEdiSortant._DematsGEIDAExtraire : les decisions redigees (etat 5) d'une affaire, sans piece jointe ni document numerise qui les porte deja.</summary>
@@ -121,11 +121,11 @@ public static partial class TransmissionsInfogreffe
         SELECT GEIDEDE_ID_GEIDEDE FROM v2.DEMAT_GEIDE_DDE_EDITION
         JOIN pcol.Instance ON Instance.Id = GEIDEDE_ID_ENTITE
         JOIN v2.DOCUMENT_DOSSIER ON GEIDEDE_ID_DCJDC = DCMDS_VALEUR_ID_METIER
-        JOIN v2.DECISION_JUDICIAIRE ON GEIDEDE_ID_DCJDC = DCJDC_ID_DCJDC
+        JOIN pcol.Decision ON GEIDEDE_ID_DCJDC = Decision.Id
         LEFT JOIN v2.VIDIGED_INDEX ON GEIDEDE_ID_DCJDC = VGIDX_ID_DCJDC
         LEFT JOIN v2.VIDIGED_PARAMETRAGE ON VGIDX_NATURE_DOC = VGPRM_CODE AND VGPRM_TYPE = 'NATURE_DOC' AND ISNULL(VGPRM_EXPERIAN_GEIDE, '') <> ''
         WHERE ISNULL(GEIDEDE_ETAT_DEMAT_GEID, 1) = 1 AND Instance.EnvoyeeExperianLe <= DATEADD(hour, -4, @le) AND Instance.EstEnvoyeeExperian = 1 AND DCMDS_PIECES_JOINTES = 0
-          AND NOT EXISTS (SELECT 1 FROM v2.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC = GEIDEDE_ID_DCJDC) AND DCJDC_ETAT_REDACTION = 5 AND VGPRM_EXPERIAN_GEIDE IS NULL
+          AND NOT EXISTS (SELECT 1 FROM v2.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC = GEIDEDE_ID_DCJDC) AND Decision.EtatRedaction = 5 AND VGPRM_EXPERIAN_GEIDE IS NULL
         """;
 
     /// <summary>Ce qui reste a extraire pour un EDI : les lignes du greffe a l'etat « a envoyer », chacune une fois.</summary>
@@ -316,7 +316,7 @@ public static partial class TransmissionsInfogreffe
         {
             // La seule decision de l'affaire rendue avant l'arrivee de la piece est la sienne.
             var rendues = await EntiersAsync(cn, """
-                SELECT DCJDC_ID_DCJDC FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = @id AND DCJDC_TYPE_DECISION IS NOT NULL AND ISNULL(DCJDC_DATE, DCJDC_DATE_PREVUE) <= @le
+                SELECT Id AS DCJDC_ID_DCJDC FROM pcol.Decision WHERE IdInstance = @id AND TypeDecision IS NOT NULL AND ISNULL(DateDecision, DatePrevue) <= @le
                 """, ct, ("@id", entite), ("@le", recue));
             if (rendues.Count == 1) decision = rendues[0];
         }
@@ -328,8 +328,8 @@ public static partial class TransmissionsInfogreffe
     private static async Task<IndexCompose> IndexDecisionAsync(SqlConnection cn, string greffe, GreffeInfogreffe codes, int id, DateTime le, CancellationToken ct)
     {
         var l = await LigneAsync(cn, """
-            SELECT d.*, i.NumeroRole AS INSTN_NUM_ROLE, j.DCJDC_TYPE_DECISION, j.DCJDC_DATE, g.GEIDE_DONNEES_DECISION, h.EXPHC_ID_EXPHC FROM v2.DEMAT_GEIDE_DDE_EDITION AS d
-            LEFT JOIN pcol.Instance AS i ON i.Id = d.GEIDEDE_ID_ENTITE LEFT JOIN v2.DECISION_JUDICIAIRE AS j ON j.DCJDC_ID_DCJDC = d.GEIDEDE_ID_DCJDC
+            SELECT d.*, i.NumeroRole AS INSTN_NUM_ROLE, j.TypeDecision AS DCJDC_TYPE_DECISION, j.DateDecision AS DCJDC_DATE, g.GEIDE_DONNEES_DECISION, h.EXPHC_ID_EXPHC FROM v2.DEMAT_GEIDE_DDE_EDITION AS d
+            LEFT JOIN pcol.Instance AS i ON i.Id = d.GEIDEDE_ID_ENTITE LEFT JOIN pcol.Decision AS j ON j.Id = d.GEIDEDE_ID_DCJDC
             LEFT JOIN v2.DEMAT_GEIDE_PARAMETRAGE AS g ON g.GEIDE_VALEUR = d.GEIDEDE_NATURE_DOC
             LEFT JOIN v2.EXPERIAN_HISTO_CENTRALISATION AS h ON h.EXPHC_INSTN_ID_INSTN = d.GEIDEDE_ID_ENTITE AND h.EXPHC_DCJDC_ID_DCJDC = d.GEIDEDE_ID_DCJDC
             WHERE d.GEIDEDE_ID_GEIDEDE = @id

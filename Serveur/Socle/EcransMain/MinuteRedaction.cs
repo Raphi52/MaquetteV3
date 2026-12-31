@@ -44,11 +44,11 @@ internal static class MinuteRedaction
         int? affaire;
         string role, nom, minute, general, etat;
         await using (var r = await geste.LireAsync($"""
-            SELECT d.DCJDC_ID_INSTN, i.IdAffaire AS INSTN_ID_AFFRE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, d.DCJDC_NUM_REPERTOIRE, {repGeneral} AS General, d.DCJDC_ETAT_REDACTION
-            FROM v2.DECISION_JUDICIAIRE AS d WITH (UPDLOCK)
-            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
+            SELECT d.IdInstance AS DCJDC_ID_INSTN, i.IdAffaire AS INSTN_ID_AFFRE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, {repGeneral} AS General, d.EtatRedaction AS DCJDC_ETAT_REDACTION
+            FROM pcol.Decision AS d WITH (UPDLOCK)
+            JOIN pcol.Instance AS i ON i.Id = d.IdInstance
             JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
-            WHERE d.DCJDC_ID_DCJDC = @id AND ca.SerieRole IN {LectureRedaction.Series}
+            WHERE d.Id = @id AND ca.SerieRole IN {LectureRedaction.Series}
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cette décision n'est plus dans la base du greffe : relisez la liste.");

@@ -97,7 +97,7 @@ valeur: Date prévue = 2001-10-01
 resultat: fait
 message: Résultat M17P posé sur 2 affaires ; 2 décisions T17 créées.
 controle: SELECT STRING_AGG(CONCAT(Id, ':', CodePlumitif, ':', EtatRetour), ',') WITHIN GROUP (ORDER BY Id) FROM pcol.AppelAffaire WHERE Id IN (1705521, 1705522) => 1705521:M17P:P,1705522:M17P:P
-controle: SELECT STRING_AGG(CONCAT(DCJDC_ID_INSTN, ':', DCJDC_NUM_ORDRE, ':', DCJDC_TYPE_DECISION, ':', CONVERT(varchar(10), DCJDC_DATE_PREVUE, 23), ':', DCJDC_CAT_DECISION, ':', CAST(DCJDC_REDIGEE_GREFFE AS int), ':', DCJDC_ETAT_REDACTION, ':', CASE WHEN LEN(DCJDC_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END), ',') WITHIN GROUP (ORDER BY DCJDC_ID_INSTN, DCJDC_NUM_ORDRE) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN IN (1705021, 1705022) AND DCJDC_ID_DCJDC <> 1705402 => 1705021:1:T17:2001-10-01:I:1:0:guid,1705022:4:T17:2001-10-01:I:1:0:guid
+controle: SELECT STRING_AGG(CONCAT(DCJDC_ID_INSTN, ':', DCJDC_NUM_ORDRE, ':', DCJDC_TYPE_DECISION, ':', CONVERT(varchar(10), DCJDC_DATE_PREVUE, 23), ':', DCJDC_CAT_DECISION, ':', DCJDC_ETAT_REDACTION, ':', CASE WHEN LEN(DCJDC_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END), ',') WITHIN GROUP (ORDER BY DCJDC_ID_INSTN, DCJDC_NUM_ORDRE) FROM jeu.DecisionV2 WHERE DCJDC_ID_INSTN IN (1705021, 1705022) AND DCJDC_ID_DCJDC <> 1705402 => 1705021:1:T17:2001-10-01:I:0:guid,1705022:4:T17:2001-10-01:I:0:guid
 # T17 n'a pas de réglage d'édition (R_TYPEDECISI_PARAMETRE_EDITION vide, DecisionJudiciaire.cs:1661) : aucune édition, donc aucune
 # demande MPCS (le journal des gestes la remplace). Jumeau : bloc 27 (T17E, réglage ED17DJ).
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'MPCS' AND NumeroIndicatif IN ('2026P17521', '2026P17522') => 0
@@ -118,7 +118,7 @@ valeur: Type de décision = T17
 resultat: fait
 message: Résultat M17N posé sur 1 affaire ; aucune décision ajoutée (déjà délibérées).
 controle: SELECT CONCAT(CodePlumitif, ':', EtatRetour) FROM pcol.AppelAffaire WHERE Id = 1705526 => M17N:M
-controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1705026 => 1
+controle: SELECT COUNT(*) FROM jeu.DecisionV2 WHERE DCJDC_ID_INSTN = 1705026 => 1
 # La fiche de l'affaire dépliée (FichesAudienceV2.cs) : le résultat posé, et la décision déjà délibérée à cet appel (1705401,
 # DecisionsJudiciairesDeliberés, AppelAffaire.cs:315-322 ; sans date ni date prévue). L'instance n'a pas de PC dans le jeu.
 # fix-ok: contrôle final du lot 7 (27/11/2026) -- la fiche n'était lue par aucun écran d'audience (ModuleEcransGeneres.cs:55-56) ;
@@ -244,7 +244,7 @@ valeur: Résultat = M17P
 valeur: Type de décision = T17M
 resultat: fait
 message: Résultat M17P posé sur 1 affaire ; 1 décision T17M créée avec sa mesure EXP17.
-controle: SELECT STRING_AGG(CONCAT(m.MSINS_ID_INSTN, ':', m.MSINS_NUM_ORDRE, ':', m.MSINS_TYPE_MESURE, ':', CASE WHEN LEN(m.MSINS_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END, ':', d.DCJDC_TYPE_DECISION), ',') FROM v2.MESURE AS m JOIN v2.DECISION_JUDICIAIRE AS d ON d.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC WHERE m.MSINS_ID_INSTN = 1705034 => 1705034:1:EXP17:guid:T17M
+controle: SELECT STRING_AGG(CONCAT(m.MSINS_ID_INSTN, ':', m.MSINS_NUM_ORDRE, ':', m.MSINS_TYPE_MESURE, ':', CASE WHEN LEN(m.MSINS_NUMERO_SOURCE) = 36 THEN 'guid' ELSE '-' END, ':', d.DCJDC_TYPE_DECISION), ',') FROM v2.MESURE AS m JOIN jeu.DecisionV2 AS d ON d.DCJDC_ID_DCJDC = m.MSINS_ID_DCJDC WHERE m.MSINS_ID_INSTN = 1705034 => 1705034:1:EXP17:guid:T17M
 controle: SELECT COUNT(*) FROM v2.MESURE WHERE MSINS_ID_INSTN IN (1705021, 1705022) => 0
 ---
 # CONTRÔLE DU LOT 7 (27/11/2026) : l'ÉDITION DE LA DÉCISION et la demande MPCS où elle se rattache (données : fin de PROC_MPCS.sql).
@@ -269,7 +269,7 @@ resultat: fait
 message: Résultat M17P posé sur 2 affaires ; 2 décisions T17E créées ; 2 éditions placées dans la file des éditions.
 controle: SELECT STRING_AGG(CONCAT(CodeFonction, ':', Etat, ':', NumeroIndicatif, ':', Numeros, ':', Nom), ',') WITHIN GROUP (ORDER BY NumeroIndicatif) FROM rcs.DemandeLiee WHERE CodeFonction = 'MPCS' AND NumeroIndicatif IN ('2026P17541', '2026P17542') => MPCS:V:2026P17541:2026P17541 2001000041:PC EDITION UN,MPCS:V:2026P17542:2026P17542 2001000042:PC EDITION DEUX
 controle: SELECT STRING_AGG(CONCAT(dd.Nature, '=', dd.Valeur), ',') WITHIN GROUP (ORDER BY dd.IdObjet) FROM jeu.DemandeObjet AS dd JOIN rcs.DemandeLiee AS d ON d.Id = dd.IdDemande WHERE d.CodeFonction = 'MPCS' AND d.NumeroIndicatif = '2026P17541' => Instance=1705041,Procedure=1705941
-controle: SELECT STRING_AGG(CONCAT(d.NumeroIndicatif, '|', de.DMNED_LIBELLE_DOCUMENT, '|', de.DMNED_PHASE_TRAITEMENT, '|', de.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN de.DMNED_VALEUR_ID_SOURCE = dj.DCJDC_NUMERO_SOURCE THEN 'decision' ELSE ISNULL(de.DMNED_VALEUR_ID_SOURCE, '-') END, '|', de.DMNED_LIBELLE_SOURCE, '|', de.DMNED_CODE_MAQUETTE, '|', de.DMNED_NOMBRE_EXEMPLAIRE, '|', CAST(de.DMNED_GROUPAGE_AUTOMATIQUE AS int), CAST(de.DMNED_IMPRESSION AS int), '|', de.DMNED_TYPE_GENERATION, '|', ISNULL(de.DMNED_CODE_CFECP, '-'), '|', ISNULL(de.DMNED_ADRESSE_MAIL_DESTINATAIRE, '-')), ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND JOIN jeu.InstanceV2 AS i ON i.INSTN_NUM_ROLE = d.NumeroIndicatif LEFT JOIN v2.DECISION_JUDICIAIRE AS dj ON dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND dj.DCJDC_TYPE_DECISION = 'T17E' WHERE d.CodeFonction = 'MPCS' AND d.NumeroIndicatif IN ('2026P17541', '2026P17542') => 2026P17541|ORDONNANCE PC 17|C|DECI_JUDICIAIRE|decision|T17E|ORD17DJ|2|11|FUSION_RIG|CFE17|-,2026P17542|ORDONNANCE PC 17|C|DECI_JUDICIAIRE|decision|T17E|ORD17DJ|2|11|FUSION_RIG|CFE17|-
+controle: SELECT STRING_AGG(CONCAT(d.NumeroIndicatif, '|', de.DMNED_LIBELLE_DOCUMENT, '|', de.DMNED_PHASE_TRAITEMENT, '|', de.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN de.DMNED_VALEUR_ID_SOURCE = dj.DCJDC_NUMERO_SOURCE THEN 'decision' ELSE ISNULL(de.DMNED_VALEUR_ID_SOURCE, '-') END, '|', de.DMNED_LIBELLE_SOURCE, '|', de.DMNED_CODE_MAQUETTE, '|', de.DMNED_NOMBRE_EXEMPLAIRE, '|', CAST(de.DMNED_GROUPAGE_AUTOMATIQUE AS int), CAST(de.DMNED_IMPRESSION AS int), '|', de.DMNED_TYPE_GENERATION, '|', ISNULL(de.DMNED_CODE_CFECP, '-'), '|', ISNULL(de.DMNED_ADRESSE_MAIL_DESTINATAIRE, '-')), ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND JOIN jeu.InstanceV2 AS i ON i.INSTN_NUM_ROLE = d.NumeroIndicatif LEFT JOIN jeu.DecisionV2 AS dj ON dj.DCJDC_ID_INSTN = i.INSTN_ID_INSTN AND dj.DCJDC_TYPE_DECISION = 'T17E' WHERE d.CodeFonction = 'MPCS' AND d.NumeroIndicatif IN ('2026P17541', '2026P17542') => 2026P17541|ORDONNANCE PC 17|C|DECI_JUDICIAIRE|decision|T17E|ORD17DJ|2|11|FUSION_RIG|CFE17|-,2026P17542|ORDONNANCE PC 17|C|DECI_JUDICIAIRE|decision|T17E|ORD17DJ|2|11|FUSION_RIG|CFE17|-
 # La liste des destinataires de l'édition (LISTE_ENTITE_DESTINATION dans DMNED_PARAMETRE_GENERATION) : le document interne en tête,
 # seul coché (SetDocumentInterneVisibility(true), DestinatairesEditionsLot2.cs:147-156), les autres décochés.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND CROSS APPLY (SELECT CONVERT(xml, CONVERT(xml, de.DMNED_PARAMETRE_GENERATION).value('(/PARAMETRES/@LISTE_ENTITE_DESTINATION)[1]', 'nvarchar(max)')) AS x) AS l WHERE d.CodeFonction = 'MPCS' AND d.NumeroIndicatif IN ('2026P17541', '2026P17542') AND l.x.value('(/LISTE_ENTITES/ENTITE/@PAR_DEFAUT)[1]', 'varchar(1)') = '1' AND l.x.value('(/LISTE_ENTITES/ENTITE/@CODE)[1]', 'varchar(20)') = '' AND l.x.value('count(/LISTE_ENTITES/ENTITE[@PAR_DEFAUT="1"])', 'int') = 1 => 2
@@ -282,5 +282,5 @@ valeur: Résultat = M17P
 valeur: Type de décision = T17R
 resultat: fait
 message: Résultat M17P posé sur 1 affaire ; 1 décision T17R créée.
-controle: SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE WHERE DCJDC_ID_INSTN = 1705043 AND DCJDC_TYPE_DECISION = 'T17R' => 1
+controle: SELECT COUNT(*) FROM jeu.DecisionV2 WHERE DCJDC_ID_INSTN = 1705043 AND DCJDC_TYPE_DECISION = 'T17R' => 1
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'MPCS' AND NumeroIndicatif = '2026P17543' => 0

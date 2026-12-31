@@ -141,14 +141,14 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     internal static async Task<Decision?> DecisionAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT d.DCJDC_ID_DCJDC, d.DCJDC_ID_INSTN, ap.IdAudience, i.NumeroRole AS INSTN_NUM_ROLE, d.DCJDC_ETAT_REDACTION, ISNULL(d.DCJDC_DATE, d.DCJDC_DATE_PREVUE) AS DateDecision,
+            SELECT d.Id AS DCJDC_ID_DCJDC, d.IdInstance AS DCJDC_ID_INSTN, ap.IdAudience, i.NumeroRole AS INSTN_NUM_ROLE, d.EtatRedaction AS DCJDC_ETAT_REDACTION, ISNULL(d.DateDecision, d.DatePrevue) AS DateDecision,
                    td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
-            FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
-            JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
-            JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
-            OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.DCJDC_ID_DCJDC ORDER BY x.MSINS_ID_MSINS) AS m
-            WHERE d.DCJDC_ID_DCJDC = @id AND (d.DCJDC_ETAT_REDACTION = '3' OR d.DCJDC_ETAT_REDACTION = '4')
+            FROM pcol.Decision AS d
+            JOIN pcol.AppelAffaire AS ap ON ap.Id = d.IdAppelPrononce
+            JOIN pcol.Instance AS i ON i.Id = d.IdInstance
+            JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
+            OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.Id ORDER BY x.MSINS_ID_MSINS) AS m
+            WHERE d.Id = @id AND (d.EtatRedaction = '3' OR d.EtatRedaction = '4')
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new Decision(id, Convert.ToInt32(r["DCJDC_ID_INSTN"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "INSTN_NUM_ROLE"),
@@ -181,7 +181,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         }
         if (d.Etat == "3")
         {
-            await geste.EcrireAsync("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = '4', DCJDC_ETAT_DIFFUSION = '2', DCJDC_ETAT_STABILITE = '2' WHERE DCJDC_ID_DCJDC = @id",
+            await geste.EcrireAsync("UPDATE pcol.Decision SET EtatRedaction = '4', EtatDiffusion = '2', EtatStabilite = '2' WHERE Id = @id",
                 ct, new SqlParameter("@id", d.Id));
             await geste.EcrireAsync("UPDATE pcol.Instance SET EstEnvoyeeExperian = 0, ModifieeLe = @m WHERE Id = @i", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));
@@ -201,11 +201,11 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         await using var r = await geste.LireAsync($"""
             SELECT a.EstAudience, a.DateAudience, a.Heure, se.Libelle AS Section, ch.Libelle AS Chambre,
                    jc.Patronyme AS JUG_NOM, {civilite} AS Civilite
-            FROM v2.DECISION_JUDICIAIRE AS d
-            JOIN pcol.AppelAffaire AS ap ON ap.Id = d.DCJDC_ID_APPAF_PRONONCER
+            FROM pcol.Decision AS d
+            JOIN pcol.AppelAffaire AS ap ON ap.Id = d.IdAppelPrononce
             JOIN pcol.Audience AS a ON a.Id = ap.IdAudience
             {AudiencesV2.Jointures}
-            WHERE d.DCJDC_ID_DCJDC = @d
+            WHERE d.Id = @d
             """, ct, new SqlParameter("@d", idDecision));
         if (!await r.ReadAsync(ct) || FormeLigne.DateDe(r, "DateAudience") is not { } date) return null;
         var heure = FormeLigne.Texte(r, "Heure").Replace(':', 'h');

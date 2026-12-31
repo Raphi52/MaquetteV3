@@ -77,7 +77,7 @@ ids: D-2000601
 valeur: Édition = EC
 resultat: fait
 message: Destinataire HUISSIER DIVERS BANC enregistré : copie + expédition.
-controle: SELECT DTDIV_EDITION_JUGEMENT FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DTDIV = 2000601 => CE
+controle: SELECT DTDIV_EDITION_JUGEMENT FROM jeu.DestinataireDecisionV2 WHERE DTDIV_ID_DTDIV = 2000601 => CE
 ---
 # AJOUTER. Refus : le libelle ET l'adresse sont obligatoires (FormAjouterDestinataire.rigBtnAjouter_Click, :119 : sans eux, rien n'est
 # ajoute). Jumeau accepte : bloc 9, les deux remplis.
@@ -117,7 +117,7 @@ DEFENDEUR JOINT SAS | Rôle 2026DR20601 · partie de l'instance jointe 2026DR206
 CHANTELLE Olga | Rôle 2026DR20601 · mandataire plaidant · aucune édition · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
 ARDOISE Irène | Rôle 2026DR20601 · mandataire postulant · grosse + copie · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
 HUISSIER DIVERS BANC | Rôle 2026DR20601 · destinataire divers · copie + expédition · grosses délivrées le 20/03/1990 | Destinataires divers | EnCours | []
-controle: SELECT ISNULL(DTDIV_TYPE, 'sans code') + ' / ' + DTDIV_EDITION_JUGEMENT + ' / ' + REPLACE(DTDIV_BLOC_ADRESSE, CHAR(13) + CHAR(10), ' + ') + ' / ' + CONVERT(varchar(10), DTDIV_ID_DCJDC) FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_DESIGNATION = 'HUISSIER AJOUTE BANC' => sans code / X / 3 place du Palais + 75001 PARIS / 2000602
+controle: SELECT ISNULL(DTDIV_TYPE, 'sans code') + ' / ' + DTDIV_EDITION_JUGEMENT + ' / ' + REPLACE(DTDIV_BLOC_ADRESSE, CHAR(13) + CHAR(10), ' + ') + ' / ' + CONVERT(varchar(10), DTDIV_ID_DCJDC) FROM jeu.DestinataireDecisionV2 WHERE DTDIV_DESIGNATION = 'HUISSIER AJOUTE BANC' => sans code / X / 3 place du Palais + 75001 PARIS / 2000602
 ---
 # Refus : le meme destinataire (meme libelle et adresse) est deja dans la liste (FormAjouterDestinataire, :120-128). Jumeau accepte : bloc 9.
 geste: Ajouter
@@ -150,7 +150,7 @@ DEFENDEUR JOINT SAS | Rôle 2026DR20601 · partie de l'instance jointe 2026DR206
 CHANTELLE Olga | Rôle 2026DR20601 · mandataire plaidant · aucune édition · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
 ARDOISE Irène | Rôle 2026DR20601 · mandataire postulant · grosse + copie · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
 HUISSIER DIVERS BANC | Rôle 2026DR20601 · destinataire divers · copie + expédition · grosses délivrées le 20/03/1990 | Destinataires divers | EnCours | []
-controle: SELECT COUNT(*) FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_DESIGNATION = 'HUISSIER AJOUTE BANC' => 0
+controle: SELECT COUNT(*) FROM jeu.DestinataireDecisionV2 WHERE DTDIV_DESIGNATION = 'HUISSIER AJOUTE BANC' => 0
 ---
 # Lot 10 du plan-0b5d53ce : « Ajouter » un destinataire DE L'INSTANCE, nomme par son code (FormAjouterDestinataire, :55-90, la liste
 # hors parties) : B3PARQ, le procureur institutionnel actif de PROC_GDEST_INST.sql -- son libelle et son adresse sont repris, DTDIV_TYPE
@@ -161,7 +161,7 @@ valeur: Numéro de rôle = 2026DR20601
 valeur: Édition = C
 resultat: fait
 message: Destinataire Parquet du tribunal judiciaire ajouté à la décision du rôle 2026DR20601 : copie.
-controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + DTDIV_BLOC_ADRESSE + ' / ' + DTDIV_EDITION_JUGEMENT FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000601 AND DTDIV_TYPE = 'INST_PROC' => INST_PROC / Parquet du tribunal judiciaire / 1 place du Palais 38000 Grenoble / C
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + DTDIV_BLOC_ADRESSE + ' / ' + DTDIV_EDITION_JUGEMENT FROM jeu.DestinataireDecisionV2 WHERE DTDIV_ID_DCJDC = 2000601 AND DTDIV_TYPE = 'INST_PROC' => INST_PROC / Parquet du tribunal judiciaire / 1 place du Palais 38000 Grenoble / C
 ---
 # 6e passage du lot 10 : « Modifier » (enregistrer) la reference de l'instance que les supplements de 2000602 nomment, l'intervenant CTRL de
 # la PC liee (LecteurDestinatairesRedaction.References) : RIG v2 l'enregistre a la validation de la grille en destinataire divers de la
@@ -172,8 +172,8 @@ geste: Modifier
 ids: I-2000602-1
 resultat: fait
 message: Destinataire CONTROLEUR Banc (CTRL) enregistré pour la décision du rôle 2026DR20602 : grosse + copie + lettre de notification. La date de délivrance des grosses est obligatoire pour continuer.
-controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + DTDIV_EDITION_JUGEMENT + ' / ' + ISNULL(DTDIV_BLOC_ADRESSE, 'NULL') FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'CTRL' => CTRL / CONTROLEUR Banc / GCL / NULL
-controle: SELECT COUNT(*) FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE IN ('JCT', 'DDFP', 'INST_DDFP', 'EXPPC') => 0
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + DTDIV_EDITION_JUGEMENT + ' / ' + ISNULL(DTDIV_BLOC_ADRESSE, 'NULL') FROM jeu.DestinataireDecisionV2 WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'CTRL' => CTRL / CONTROLEUR Banc / GCL / NULL
+controle: SELECT COUNT(*) FROM jeu.DestinataireDecisionV2 WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE IN ('JCT', 'DDFP', 'INST_DDFP', 'EXPPC') => 0
 fiche: I-2000602-2
 Destinataire › Qualité = destinataire de l'instance (EXPPC)
 Édition du jugement › Édition = CL
@@ -204,7 +204,7 @@ valeur: Destinataire = DIR/DIR-662
 valeur: Numéro de rôle = 2026DR20602
 resultat: fait
 message: Destinataire HOLDING DEST SAS ajouté à la décision du rôle 2026DR20602 : aucune édition.
-controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + DTDIV_EDITION_JUGEMENT FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'DIR' => DIR / HOLDING DEST SAS / X
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + DTDIV_EDITION_JUGEMENT FROM jeu.DestinataireDecisionV2 WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'DIR' => DIR / HOLDING DEST SAS / X
 ---
 # La juridiction exterieure de la voie de recours de la decision (VREXT, :1414-1462) : libelle de JURIDICTION_EXTERIEURE, adresse composee
 # comme RIG v2 (n° et type de voie -- « BD », absent de TYPE_VOIE, garde son code --, « BP », code postal et localite, :1438-1455).
@@ -215,7 +215,7 @@ valeur: Édition = E
 resultat: fait
 message: Destinataire Cour d appel du banc ajouté à la décision du rôle 2026DR20602 : expédition.
 # RIG v2 laisse l'espace devant le code postal et le retour a la ligne final (ses Trim et Replace, :1450-1455) : la V3 aussi.
-controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + REPLACE(DTDIV_BLOC_ADRESSE, CHAR(13) + CHAR(10), ' + ') + ' / ' + DTDIV_EDITION_JUGEMENT FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'VREXT' => VREXT / Cour d appel du banc / 4 BD DE LA COUR + BP 12 +  38000 GRENOBLE +  / E
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + REPLACE(DTDIV_BLOC_ADRESSE, CHAR(13) + CHAR(10), ' + ') + ' / ' + DTDIV_EDITION_JUGEMENT FROM jeu.DestinataireDecisionV2 WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'VREXT' => VREXT / Cour d appel du banc / 4 BD DE LA COUR + BP 12 +  38000 GRENOBLE +  / E
 ---
 # Le juge-commissaire titulaire EN MISSION de la PC liee, code = sa fonction « JCT » (ETRE_JUGE_COMM, :1607-1626) ; nom de
 # Outils.FormerNomComplet (civilite abregee, nom, prenom).
@@ -225,7 +225,7 @@ valeur: Numéro de rôle = 2026DR20602
 resultat: fait
 message: Destinataire M. JUGEUN Jean ajouté à la décision du rôle 2026DR20602 : aucune édition.
 # Un juge sans adresse : la colonne reste NULL, comme les lignes JCT de RIG_DEV (« M. GONON Bernard », adresse NULL).
-controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + ISNULL(DTDIV_BLOC_ADRESSE, 'NULL') FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'JCT' => JCT / M. JUGEUN Jean / NULL
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION + ' / ' + ISNULL(DTDIV_BLOC_ADRESSE, 'NULL') FROM jeu.DestinataireDecisionV2 WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'JCT' => JCT / M. JUGEUN Jean / NULL
 ---
 # Le mandataire judiciaire en mission « MDJ » (GERER_PC, :1628-1677).
 geste: Ajouter
@@ -233,7 +233,7 @@ valeur: Destinataire = MDJ
 valeur: Numéro de rôle = 2026DR20602
 resultat: fait
 message: Destinataire Me MANDAUN Selarl ajouté à la décision du rôle 2026DR20602 : aucune édition.
-controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION FROM v2.DESTINATAIRE_DIVERS WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'MDJ' => MDJ / Me MANDAUN Selarl
+controle: SELECT DTDIV_TYPE + ' / ' + DTDIV_DESIGNATION FROM jeu.DestinataireDecisionV2 WHERE DTDIV_ID_DCJDC = 2000602 AND DTDIV_TYPE = 'MDJ' => MDJ / Me MANDAUN Selarl
 ---
 # « PC » designe trois destinataires de la liste : la PC elle-meme et ses deux debiteurs d'extension (DEBITEUR_AUTRE 1400801, 1400802,
 # Jeux/Retires/PROC_DEBITEURS_MULTIPLES.sql ; RecupDestEditLot2FROMProcedureCollective :1569-1604, code « PC » aussi) : la cellule en

@@ -204,10 +204,10 @@ public static class LectureCloture
           AND i.TypeAffaire IN (@code2, @code3)
           AND i.DateEnrolement >= @liv
           AND NOT EXISTS (SELECT 1 FROM pcol.Evenement AS c WHERE c.IdInstance = i.Id AND c.TypeEvenement IN (@conv1))
-          AND (SELECT COUNT(*) FROM v2.DECISION_JUDICIAIRE AS dj
-               LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.DCJDC_TYPE_DECISION
-               WHERE dj.DCJDC_ID_INSTN = i.Id AND ISNULL(td.AExpertise, 0) = 0
-                 AND ISNULL(dj.DCJDC_AVANT_DIRE_DROIT, '') <> '1') <= 1
+          AND (SELECT COUNT(*) FROM pcol.Decision AS dj
+               LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.TypeDecision
+               WHERE dj.IdInstance = i.Id AND ISNULL(td.AExpertise, 0) = 0
+                 AND ISNULL(dj.AvantDireDroit, '') <> '1') <= 1
         """;
 
     /// <summary>
