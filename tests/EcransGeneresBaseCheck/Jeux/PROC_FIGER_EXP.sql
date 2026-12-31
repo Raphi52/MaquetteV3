@@ -13,7 +13,7 @@ INSERT INTO jeu.Affaire (Id, CreeLe, Libelle, IdCompteEnCours) VALUES
     (2300401, ''19000102'', ''FIGEAGE 23 LIBRE'', NULL), (2300402, ''20000201'', ''FIGEAGE 23 TENUE'', (SELECT Id FROM soc.Compte WHERE CompteWindows = ''banc.ecrans''));
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire) VALUES
     (2300411, ''D23FG0001'', ''V'', ''XFG23'', 2300401), (2300412, ''D23FG0002'', ''V'', ''XFG23'', 2300402);
-INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION) VALUES
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, MontantTtc, DateFacture) VALUES
     (''00-FG23-001'', ''D23FG0001'', 12.00, ''19000102 10:00''), (''00-FG23-002'', ''D23FG0001'', 6.00, ''19000102 11:00''),
     (''00-FG23-003'', ''D23FG0002'', 24.00, ''20000201 09:00'');
 ';

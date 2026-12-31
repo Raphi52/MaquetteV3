@@ -6,18 +6,6 @@
 -- TypeMode 'CH', EstRemisVisible 1) -- les modes CHQ et VIR de PROC_RECHENC n'ont donc ni saisie ni type, et
 -- n'entrent ni dans cet ecran ni dans PROC_REJET (cheques). Les encaissements du jour d'ici entrent dans « Encaissements »
 -- (PROC_RECHENC.attendu les porte).
-IF OBJECT_ID(N'v2.ENCAISSEMENT') IS NULL
-    CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY, ENCMT_MONTANT money NOT NULL, ENCMT_DATE_ENCAISSEMENT datetime NOT NULL,
-        ENCMT_DESIGNATION_PAYEUR varchar(100) NULL, ENCMT_NUMERO_TITRE varchar(32) NULL, ENCMT_MODE_PAIEMENT varchar(8) NULL,
-        ENCMT_DESIGNATION_BANQUE varchar(100) NULL, ENCMT_DATE_COMPTABILISATION datetime NULL, ENCMT_ID_UTLST int NULL,
-        ENCMT_REMIS int NULL, ENCMT_COMMENTAIRE varchar(255) NULL);
-IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_ID_BANQU') IS NULL ALTER TABLE v2.ENCAISSEMENT ADD ENCMT_ID_BANQU int NULL;
--- La file NF525 que tout encaissement ecrit ou modifie remplit (SignatureNf525V2.cs, trg_AfterInsertEncaissement de RIG v2) : colonnes
--- de la copie de dev (sans DEFAULT), et la signature lue (ENCMT_SIGN_ELEC, nvarchar(max) de RIG_DEV). Lot 22 du plan-0b5d53ce.
-IF OBJECT_ID(N'v2.FILE_TRAITEMENT') IS NULL
-    CREATE TABLE v2.FILE_TRAITEMENT (ID_FILE_TRAITEMENT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ID_DOCUMENT nvarchar(25) NOT NULL,
-        TABLE_SOURCE nvarchar(15) NOT NULL, DATE_CREATION datetime NOT NULL, STATUT tinyint NOT NULL, DATE_TRAITEMENT datetime NULL);
-IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_SIGN_ELEC') IS NULL ALTER TABLE v2.ENCAISSEMENT ADD ENCMT_SIGN_ELEC nvarchar(max) NULL;
 
 -- Par sp_executesql : les colonnes ajoutees ci-dessus n'existent pas encore quand SQL Server compile le lot.
 EXEC sp_executesql N'
@@ -36,8 +24,8 @@ INSERT INTO fac.Banque (Id, Code, Nom, Usage) VALUES (2201901, ''BQ12'', ''BANQU
 SET IDENTITY_INSERT fac.Banque OFF;
 UPDATE fac.ModePaiement SET IdBanque = 2201901 WHERE Code = ''L12ESP''; UPDATE fac.ModePaiement SET IdBanque = 2201901 WHERE Code = ''L12CB'';
 
-INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_NUMERO_TITRE,
-    ENCMT_MODE_PAIEMENT, ENCMT_DATE_COMPTABILISATION, ENCMT_REMIS) VALUES
+INSERT INTO jeu.Encaissement (Id, Montant, DateEncaissement, NomPayeur, NumeroTitre,
+    ModePaiement, DateComptabilisation, NumeroRemise) VALUES
     -- a remettre, du jour : AFaire
     (2201001, 120.50, DATEADD(HOUR, 8, @aujourdhui), ''PAYEUR R12A'', ''R12ESP01'', ''L12ESP'', NULL, NULL),
     (2201002, 79.50, DATEADD(HOUR, 9, @aujourdhui), ''PAYEUR R12B'', ''R12ESP02'', ''L12ESP'', NULL, NULL),
@@ -57,6 +45,6 @@ INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEM
     -- hors liste (le mois precedent), a remettre : sert au refus « mois differents » du bordereau (PROC_REMBANQ.gestes, bloc 2)
     (2201013, 5.00, DATEADD(HOUR, 8, DATEADD(MONTH, -1, @aujourdhui)), ''PAYEUR R12M'', ''R12MOIS13'', ''L12ESP'', NULL, NULL);
 -- Les encaissements du remis 41 et 42 ont leur banque (le bordereau la pose).
-UPDATE v2.ENCAISSEMENT SET ENCMT_ID_BANQU = 2201901 WHERE ENCMT_ID_ENCMT IN (2201009, 2201010);
+UPDATE fac.Encaissement SET IdBanque = 2201901 WHERE Id IN (2201009, 2201010);
 ',
     N'@aujourdhui datetime', @aujourdhui;

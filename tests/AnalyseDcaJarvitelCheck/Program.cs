@@ -347,8 +347,8 @@ internal static class Programme
             dossiers[id] = lu.Valeur!.NumeroGestion;
             await Executer(v3.Connexion, """
                 UPDATE rcs.Demande SET Etat = 'Q' WHERE Id = @d;
-                UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = CONCAT('BANC-', FACTU_NUM_DEMANDE)
-                WHERE FACTU_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = @d);
+                UPDATE fac.Facture SET NumeroDemande = CONCAT('BANC-', NumeroDemande)
+                WHERE NumeroDemande = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = @d);
                 UPDATE rcs.Exercice SET EstDepose = 0
                 WHERE IdDossier = (SELECT IdDossier FROM rcs.DemandeLiee WHERE Id = @d) AND CONVERT(date, DateCloture) = @c;
                 """, ("@d", f.IdDemande), ("@c", DateTime.Parse(f.Cloture, System.Globalization.CultureInfo.InvariantCulture)));

@@ -95,10 +95,6 @@ await Sql("""
         DMTLCF_ID_DMND int NULL, DMTLCF_ID_DMND_PJ int NULL, DMTLCF_XML varchar(max) NULL, DMTLCF_XMLT varchar(max) NULL, DMTLCF_XML_PAIEMENT varchar(max) NULL,
         DMTLCF_XML_COMPLEMENT varchar(max) NULL);
     CREATE TABLE v2.DEMAT_MAJFO (MAJFO_ID_MAJFO int IDENTITY(1, 1) NOT NULL PRIMARY KEY, MAJFO_ID_DMTLCF int NULL, MAJFO_XML_FONCTIONNEL varchar(max) NULL, MAJFO_XML_TECHNIQUE varchar(max) NULL);
-    CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
-        FACTU_DATE_CREATION datetime NULL);
-    CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY);
-    CREATE TABLE v2.VENTILATION (VENTI_ID_VENTI int NOT NULL PRIMARY KEY, VENTI_ID_ENCMT int NULL, VENTI_ID_AFFRE int NULL);
     CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL);
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
     INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
@@ -136,8 +132,8 @@ string Id(string numero) => $"(SELECT Id FROM rcs.DemandeLiee WHERE NumeroDemand
 await Sql($"""
     -- D2600000004 : une formalite dematerialisee (DEMAT_DCA) ; D2600000012 : un encaissement a elle seule ; 13 et 14 : un encaissement partage.
     INSERT INTO v2.DEMAT_DCA VALUES (1, {Id("D2600000004")});
-    INSERT INTO v2.ENCAISSEMENT VALUES (1), (2);
-    INSERT INTO v2.VENTILATION VALUES (1, 1, 12), (2, 2, 13), (3, 2, 14);
+    INSERT INTO jeu.Encaissement (Id) VALUES (1), (2);
+    INSERT INTO jeu.Ventilation (Id, IdEncaissement, IdAffaire) VALUES (1, 1, 12), (2, 2, 13), (3, 2, 14);
     -- D2600000007 : en cours chez MARTIN Paul, sa session ouverte ; D2600000009 : une saisie gardee (mais la demande est inhibee).
     INSERT INTO jeu.DemandePassage (IdDemande, IdCompte, DateEffective, Ordre, DebuteLe, EtatSortie, Poste)
     VALUES ({Id("D2600000007")}, 102, '20260310', 1, '20260310 08:00', '', 'PCMARTIN/paul.martin');
@@ -432,7 +428,7 @@ await Demande("D2600000108", "Mere", "I", false, "MB1", null, 101, 19);
 await Demande("D2600000109", "Fille", "Q", false, "MB1", null, 101, 19);
 await Demande("D2600000110", "Qualifiee facturee", "Q", false, "MB1", null, 101, 20);
 await Sql("""
-    INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES ('26-000103', 'D2600000103'), ('26-000110', 'D2600000110');
+    INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES ('26-000103', 'D2600000103'), ('26-000110', 'D2600000110');
     INSERT INTO v2.DEMAT_LIASSE_CFE (DMTLCF_ORIGINE, DMTLCF_CODE_EMETTEUR, DMTLCF_ID_DMND)
     SELECT 'INPI_FORMA', 'J0001', Id FROM rcs.DemandeLiee WHERE NumeroDemande IN ('D2600000105', 'D2600000106');
     UPDATE jeu.Demande SET IdDemandeMere = (SELECT Id FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2600000108') WHERE NumeroDemande = 'D2600000109';

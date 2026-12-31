@@ -21,7 +21,7 @@ Procédure › Date d'ouverture = 2026-03-03
 controle: SELECT COUNT(*) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316106 AND PRCLL_DATE_CESS_PAIEMENT = '20260220' AND PRCLL_DATE_MAJ > '20250101' AND PRCLL_DEPARTEMENT_RM = '62' AND PRCLL_NUM_RM = 'RM6' AND PRCLL_JURIDICTION_EXTERIEURE = 'JUREX' AND PRCLL_ETAT_PC = '1' AND PRCLL_TYPE_PC = '1' => 1
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316106' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
 controle: SELECT CONVERT(varchar(5), PRCLL_NOMBRE_ETABLISSEMENT) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316106 => 2
-controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.IdArrivee IS NULL THEN 'sans arrivee' ELSE 'arrivee' END, '|', d.NumeroIndicatif, '|', d.Numeros, '|', (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(d2.Id) FROM rcs.DemandeLiee AS d2) => MPC|V|datee|arrivee|2027P16106|2027P16106|0
+controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', CASE WHEN d.ValideeLe IS NULL THEN 'sans date' ELSE 'datee' END, '|', CASE WHEN d.IdArrivee IS NULL THEN 'sans arrivee' ELSE 'arrivee' END, '|', d.NumeroIndicatif, '|', d.Numeros, '|', (SELECT COUNT(*) FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(d2.Id) FROM rcs.DemandeLiee AS d2) => MPC|V|datee|arrivee|2027P16106|2027P16106|0
 ---
 # 11. PC hors forfait mais NON facturee (client en compte, reglage « N ») : ecrite. Comme DoPreparerSauvegarde puis Sauve :
 #     registre des metiers et juridiction exterieure vides (cases decochees), etat 9 -> 1 et type 0 -> 1 (recalcules), etat
@@ -66,7 +66,7 @@ resultat: refuse
 message: Aucun champ n'est modifié : la prévention 2027V16201 garde ses valeurs.
 ---
 # 16. La modification FACTUREE (PROC_MPC.cs:482-500) : PC hors forfait au compte de la PC (client 1316601, EstComptePc = 1), reglage « F ».
-#     Sa demande MPC validee (DOSSIER_DEMANDE 2P), sa facture au compte de la PC (FACTU_ID_CLIEN = 1316601, tiers payeur FACTU_ID_PYEUR :
+#     Sa demande MPC validee (DOSSIER_DEMANDE 2P), sa facture au compte de la PC (IdClient = 1316601, tiers payeur IdPayeur :
 #     EcritureFactures.TiersPayeurPcAsync), ses articles tarifes (21-42 x 2 -> 26-42 a 22,14 ; 21-52 -> 26-52 a 6,05, PROC_IMMAT.sql), TVA 20 % :
 #     50,33 HT, 10,07 de TVA, 60,40 TTC. Jumeau du bloc 3 (la meme date, sans article). La PC passe « Modifiée » (journal des gestes).
 geste: Enregistrer
@@ -83,8 +83,8 @@ Facturation › Facturation de la modification = Facturée au compte de la PC (M
 # fix-ok: cause mesuree au banc du 05/12/2026 -- le controle de ce bloc portait « CONVERT(int, … IS NOT NULL) » : SQL invalide (« Incorrect syntax
 #     near the keyword 'IS' », exception non geree, le banc s'arrete avant les jeux suivants) ; corrige en CASE WHEN. Les articles 26-MPC1/26-MPC2
 #     (ARTICLE ajoutes par PROC_MPC.sql) sont remplaces par 26-42/26-52 de PROC_IMMAT.sql (ajouter un ARTICLE casse PROC_ARTICLE.attendu).
-controle: SELECT CONCAT(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', CAST(f.FACTU_MONTANT_TVA AS decimal(9,2)), '|', f.FACTU_ID_CLIEN, '|', CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 0 ELSE 1 END) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'MPC' AND f.FACTU_ID_CLIEN = 1316601 => 60.40|10.07|1316601|1
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'MPC' AND d.NumeroIndicatif = '2027P16102' => 26-42 x2 22.14, 26-52 x1 6.05
+controle: SELECT CONCAT(CAST(f.MontantTtc AS decimal(9,2)), '|', CAST(f.MontantTva AS decimal(9,2)), '|', f.IdClient, '|', CASE WHEN f.IdPayeur IS NULL THEN 0 ELSE 1 END) FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.CodeFonction = 'MPC' AND f.IdClient = 1316601 => 60.40|10.07|1316601|1
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' x', a.Quantite, ' ', CAST(a.PrixUnitaire AS decimal(9,2))), ', ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN fac.Facture AS f ON f.NumeroFacture = a.NumeroFacture JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.CodeFonction = 'MPC' AND d.NumeroIndicatif = '2027P16102' => 26-42 x2 22.14, 26-52 x1 6.05
 controle: SELECT COUNT(*) FROM jeu.DemandeObjet AS dd JOIN rcs.DemandeLiee AS d ON d.Id = dd.IdDemande WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Etat = 'V' => 2
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102 => 20260120
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Procedure collective' AND IdObjet = 'P-1316102' AND Famille = 'affaire' AND Verbe = 'a modifie' => 1
@@ -105,7 +105,7 @@ valeur: Facturation › Articles = 21-42
 verifier: oui
 resultat: verifie
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102 => 20260120
-controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
+controle: SELECT COUNT(*) FROM fac.Facture WHERE IdClient = 1316601 => 1
 ---
 # 3. TARIFEE par le reglage (« T » : PROC_MPC.cs:496 active l'etape ; OPE_FACTU_GESTCOM.cs:887-897 : son mode par defaut est « Tarifer »). Le reglage
 #    DIVERS passe a « T » pour ce bloc seulement (le bloc 5 le remet a « F ») : la PC 1316102 (client 1316601) voit ses articles 21-42 x 2 TARIFES sur son
@@ -122,9 +122,9 @@ contient: frais tarifés
 fiche: P-1316102
 Procédure › Date de cessation des paiements = 2026-02-07
 Facturation › Facturation de la modification = Tarifée au compte de la PC (MPC_TYPE_FACTURATION_CLIENT_DIVERS = « T ») : ses articles restent sur le compte, sans facture.
-controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
+controle: SELECT COUNT(*) FROM fac.Facture WHERE IdClient = 1316601 => 1
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' => 1
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', ISNULL(a.ARTUT_NUMERO_FACTURE, '-'), ' ', a.ARTUT_ID_CLIEN), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.ARTUT_ID_AFFRE WHERE d.Id = (SELECT MAX(d2.Id) FROM rcs.DemandeLiee AS d2 JOIN jeu.DemandeObjet AS dd2 ON dd2.IdDemande = d2.Id WHERE dd2.Nature = 'Procedure' AND dd2.Valeur = '1316102' AND d2.CodeFonction = 'MPC') => 26-42 x2 - 1316601
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' x', a.Quantite, ' ', ISNULL(a.NumeroFacture, '-'), ' ', a.IdClient), ', ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.IdAffaire WHERE d.Id = (SELECT MAX(d2.Id) FROM rcs.DemandeLiee AS d2 JOIN jeu.DemandeObjet AS dd2 ON dd2.IdDemande = d2.Id WHERE dd2.Nature = 'Procedure' AND dd2.Valeur = '1316102' AND d2.CodeFonction = 'MPC') => 26-42 x2 - 1316601
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102 => 20260207
 ---
 # 4. Jumeau du bloc 3 : la meme PC tarifee, SANS article. RIG v2 refuse « Aucun article facturé » (OPE_FACTURE_ARTICLES.cs:110) pour la tarification
@@ -147,7 +147,7 @@ valeur: Facturation › Mode de facturation = Tarifer
 valeur: Facturation › Articles = 21-52
 resultat: fait
 contient: frais tarifés
-controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601 => 1
+controle: SELECT COUNT(*) FROM fac.Facture WHERE IdClient = 1316601 => 1
 ---
 # 6. Un mode qui n'existe pas (« Gratuit ») : refus, le champ « Mode de facturation » en rouge ; rien n'est ecrit (son jumeau : le bloc 5, « Tarifer »).
 geste: Enregistrer
@@ -448,7 +448,7 @@ contient: et son certificat de dépôt.
 controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', CONVERT(varchar(10), d.DPTPC_DATE, 23), '|', LEFT(d.DPTPC_NUM_DEPOT, 4)) FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => S5C|2026-03-11|DC15
 controle: SELECT CONCAT(m.CodeFonction, '|', m.Etat, '|', dd.Nature) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Valeur = '1316106' AND m.CodeFonction = 'MPC' => MPC|V|Procedure
 controle: SELECT CONCAT(REPLACE(de.DMNED_LIBELLE_DOCUMENT, d.DPTPC_NUM_DEPOT, 'N-DU-DEPOT'), '|', de.DMNED_CODE_ENTITE_SOURCE, '|', de.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), de.DMNED_ENVOI_AU_COFFRE), '|', m.CodeFonction) FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE JOIN rcs.DemandeLiee AS m ON m.Id = de.DMNED_ID_DMND WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => Certificat de dépôt PC - N-DU-DEPOT|DEPOT_PC|Document interne|0|MPC
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS m ON m.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Valeur = '1316106' AND m.CodeFonction = 'MPC' => 0
+controle: SELECT COUNT(*) FROM fac.Facture AS f JOIN rcs.DemandeLiee AS m ON m.NumeroDemande = f.NumeroDemande JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Valeur = '1316106' AND m.CodeFonction = 'MPC' => 0
 ---
 # 29 quinquies. LE COURRIER JUDICIAIRE (lot 30, 09/12/2026 ; CourrierJudiciairePcV2.cs, RIG v2 : ETP_COURRIER_RECLAMATION). Refus : MPCINACT est un modele
 #     INACTIF (COUJU_ACTIF = 0) : la liste de RIG v2 ne le propose pas (SetFiltreEntite). Le champ passe en rouge avec les courriers proposes pour la PC
@@ -529,7 +529,7 @@ valeur: Facturation › Articles = 21-42
 resultat: fait
 contient: PC 2027P16102 enregistrée dans la base du greffe : « Date de cessation des paiements » ; facture n°
 contient: pour le client MPCCPT
-controle: SELECT CONCAT(CAST(f.FACTU_ID_CLIEN AS varchar(12)), '|', COUNT(*)) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND m.CodeFonction = 'MPC') GROUP BY f.FACTU_ID_CLIEN => 1316602|1
+controle: SELECT CONCAT(CAST(f.IdClient AS varchar(12)), '|', COUNT(*)) FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND m.CodeFonction = 'MPC') GROUP BY f.IdClient => 1316602|1
 controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(e.DMNED_IMPRESSION AS int)), '|', MAX(e.DMNED_LIBELLE_DOCUMENT)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = m.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 1|0|Facture
 ---
 # 31. LOT 30 (MPC) : la note n° 2 de P-1316103 se MODIFIE par son n° (une note a la fois, comme l'instance) : seul le texte saisi change ;
@@ -709,7 +709,7 @@ contient: facture n°
 fiche: P-1316102
 Facturation › Client à facturer =
 Facturation › Tiers-payeur de la facture =
-controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 2400206
+controle: SELECT CASE WHEN f.IdPayeur IS NULL THEN 'NULL' ELSE CAST(f.IdPayeur AS varchar(12)) END FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 2400206
 controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102 => 2400201
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
 ---
@@ -723,7 +723,7 @@ valeur: Facturation › Tiers-payeur de la facture = L14E
 resultat: refuse
 erreur: Facturation › Tiers-payeur de la facture = « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
 message: « L14E » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
-controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 2400206
+controle: SELECT CASE WHEN f.IdPayeur IS NULL THEN 'NULL' ELSE CAST(f.IdPayeur AS varchar(12)) END FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 2400206
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
 ---
 # 52. Jumeau refuse : « INCONNU » n'existe pas parmi les payeurs du greffe : refus au meme champ, meme message ; rien n'est ecrit (bloc 50 inchange).
@@ -735,10 +735,10 @@ valeur: Facturation › Tiers-payeur de la facture = INCONNU
 resultat: refuse
 erreur: Facturation › Tiers-payeur de la facture = « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
 message: « INCONNU » n'est pas un tiers payeur principal du greffe : choisissez-en un dans la liste, ou laissez vide pour celui de la PC.
-controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 2400206
+controle: SELECT CASE WHEN f.IdPayeur IS NULL THEN 'NULL' ELSE CAST(f.IdPayeur AS varchar(12)) END FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => 2400206
 controle: SELECT CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102 => 20260305
 ---
-# 53. « DEBITEUR » (le « * DEBITEUR * » de RIG v2, valeur 0 du combo) : la facture n'a pas de tiers payeur (NULL : RIG_DEV n'a jamais FACTU_ID_PYEUR = 0) ;
+# 53. « DEBITEUR » (le « * DEBITEUR * » de RIG v2, valeur 0 du combo) : la facture n'a pas de tiers payeur (NULL : RIG_DEV n'a jamais IdPayeur = 0) ;
 #     la PC garde L14A et sa date passe au 08/03/2026.
 geste: Enregistrer
 ids: P-1316102
@@ -747,7 +747,7 @@ valeur: Facturation › Articles = 21-42
 valeur: Facturation › Tiers-payeur de la facture = DEBITEUR
 resultat: fait
 contient: PC 2027P16102 enregistrée dans la base du greffe
-controle: SELECT CASE WHEN f.FACTU_ID_PYEUR IS NULL THEN 'NULL' ELSE CAST(f.FACTU_ID_PYEUR AS varchar(12)) END FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => NULL
+controle: SELECT CASE WHEN f.IdPayeur IS NULL THEN 'NULL' ELSE CAST(f.IdPayeur AS varchar(12)) END FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Nature = 'Procedure' AND dd.Valeur = '1316102' AND d.CodeFonction = 'MPC' AND d.Id = (SELECT MAX(m.Id) FROM rcs.DemandeLiee AS m JOIN jeu.DemandeObjet AS x ON x.IdDemande = m.Id WHERE x.Nature = 'Procedure' AND x.Valeur = '1316102' AND m.CodeFonction = 'MPC') => NULL
 controle: SELECT CAST(ISNULL(PRCLL_ID_PYEUR, 0) AS varchar(12)) FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102 => 2400201
 ---
 # 54. Établissement n° 1 de la PC 2027P16106 (ETBPC 1316601) : sa date de fin passe au 31/12/2026, son nombre de salariés de 12 à 15, son NIC de 00011 à 00012.
@@ -1968,7 +1968,7 @@ ids: P-1316102
 valeur: Procédure › Date de cessation des paiements = 2026-02-09
 valeur: Facturation › Rien à facturer = oui
 resultat: fait
-controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = NumeroDemande)) FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee) => MPC|V|0
+controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = rcs.DemandeLiee.NumeroDemande)) FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee) => MPC|V|0
 ---
 # 184. P3 : l'auteur et le texte que l'agent donne a l'evenement ; le certificat a deux destinataires.
 geste: Enregistrer

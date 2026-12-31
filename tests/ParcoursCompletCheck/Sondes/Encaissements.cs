@@ -42,12 +42,12 @@ public sealed class SondeEncaissements : ISondeEcran
         INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (4200202, @aujourdhui, 'SONDE 12 SECONDE AFFAIRE');
         INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, IdAffaire, NumeroIndicatif, Nom)
         VALUES (4200201, 'S12E0000001', 'V', 'IMM', DATEADD(day, -1, @aujourdhui), 4200201, '{Dossier}', 'SONDE 12 ENCAISSEMENT');
-        INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_MONTANT_TVA, FACTU_DATE_CREATION, FACTU_ID_CLIEN,
-                                FACTU_DESIGNATION_FACTURATION, FACTU_DATE_COMPTABILISATION)
+        INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, MontantTtc, MontantTva, DateFacture, IdClient,
+                                NomFacturation, DateComptabilisation)
         VALUES ('{Facture}', 'S12E0000001', 240.00, 40.00, DATEADD(day, -1, @aujourdhui), {JeuComptable.Client}, 'PM CLIENT SONDE COMPTA', NULL);
-        INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_CODE_ARTICLE, ARTUT_LIBELLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_TAUX_TVA, ARTUT_MONTANT_BODACC,
-                                        ARTUT_MONTANT_INPI, ARTUT_MONTANT_AUTRE, ARTUT_MONTANT_TTC, ARTUT_ID_AFFRE, ARTUT_ID_CLIEN, ARTUT_NUM_DEMANDE,
-                                        ARTUT_NUMERO_FACTURE, ARTUT_DATE_CREATION)
+        INSERT INTO jeu.LigneFacture (Id, CodeArticle, Libelle, Quantite, PrixUnitaire, TauxTva, MontantBodacc,
+                                        MontantInpi, MontantAutre, MontantTtc, IdAffaire, IdClient, NumeroDemande,
+                                        NumeroFacture, CreeLe)
         VALUES (4200201, 'S12EMOL', 'Emolument encaissé par la sonde 12', 1, 200.00, 20, 0, 0, 0, 240.00, 4200201, {JeuComptable.Client}, 'S12E0000001',
                 '{Facture}', DATEADD(day, -1, @aujourdhui));
         """);
@@ -71,7 +71,7 @@ public sealed class SondeEncaissements : ISondeEcran
             saisie.AffaireInitiale, saisie.Ventilations, RecuDemande = true, AdresseRecu = Adresse,
         }))!;
         const string Comptes = """
-            SELECT CONCAT((SELECT COUNT(*) FROM v2.ENCAISSEMENT), '/', (SELECT COUNT(*) FROM v2.VENTILATION), '/',
+            SELECT CONCAT((SELECT COUNT(*) FROM fac.Encaissement), '/', (SELECT COUNT(*) FROM fac.Ventilation), '/',
               (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'ENCAISS'), '/',
               (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.GED_RIG))
             """;
@@ -96,9 +96,9 @@ public sealed class SondeEncaissements : ISondeEcran
         if (!r.Fait || r.Ids is not [var id]) return new(false, false, $"Valider l'encaissement de 100,00 : refusé « {r.Message} »");
 
         var relu = await EcranEncaissements.DepartAsync(client, c.Greffe, Dossier);
-        var montant = await c.Valeur($"SELECT CAST(ENCMT_MONTANT AS decimal(19, 2)) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = {id}");
-        var ventile = await c.Valeur($"SELECT CAST(SUM(VENTI_MONTANT) AS decimal(19, 2)) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = {id} AND VENTI_ID_AFFRE = {v.IdAffaire} AND VENTI_ID_CLIEN = {v.IdClient}");
-        var mode = await c.Valeur($"SELECT ENCMT_MODE_PAIEMENT FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = {id}");
+        var montant = await c.Valeur($"SELECT CAST(Montant AS decimal(19, 2)) FROM fac.Encaissement WHERE Id = {id}");
+        var ventile = await c.Valeur($"SELECT CAST(SUM(Montant) AS decimal(19, 2)) FROM fac.Ventilation WHERE IdEncaissement = {id} AND IdAffaire = {v.IdAffaire} AND IdClient = {v.IdClient}");
+        var mode = await c.Valeur($"SELECT ModePaiement FROM fac.Encaissement WHERE Id = {id}");
         async Task<bool> RefuseAsync(string total, string ligne)
         {
             var geste = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>
@@ -117,9 +117,9 @@ public sealed class SondeEncaissements : ISondeEcran
                      && await RefuseAsync("1,00", "100.00") && await RefuseAsync("100.", "100.00");
         var nombre = await c.Valeur($"""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION m
-            JOIN v2.ENCAISSEMENT e ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID
-            WHERE e.ENCMT_ID_ENCMT = {id} AND m.DMNED_BLOC_ADRESSE_DESTINATAIRE = '7 rue du Banc|38000 TEST'
-              AND m.DMNED_DESIGNATION_DESTINATAIRE = e.ENCMT_DESIGNATION_PAYEUR
+            JOIN fac.Encaissement e ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.Guid
+            WHERE e.Id = {id} AND m.DMNED_BLOC_ADRESSE_DESTINATAIRE = '7 rue du Banc|38000 TEST'
+              AND m.DMNED_DESIGNATION_DESTINATAIRE = e.NomPayeur
               AND m.DMNED_TYPE_GENERATION = 'EMISSION_SIMPLE' AND m.DMNED_IMPRESSION = 0
             """);
         if (!strict || nombre != "1" || r.Editions is not [{ Produite: true } edition])
@@ -142,8 +142,8 @@ public sealed class SondeEncaissements : ISondeEcran
         if (!sans.Fait || sans.Ids is not [var second] || sans.Editions.Length != 0
             || await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") != editionsAvant
             || await c.Valeur($"""
-                SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = {second} AND
-                  ((VENTI_ID_AFFRE = {v.IdAffaire} AND VENTI_MONTANT = 140.00) OR (VENTI_ID_AFFRE = 4200202 AND VENTI_MONTANT = 39.99))
+                SELECT COUNT(*) FROM fac.Ventilation WHERE IdEncaissement = {second} AND
+                  ((IdAffaire = {v.IdAffaire} AND Montant = 140.00) OR (IdAffaire = 4200202 AND Montant = 39.99))
                 """) != "2" || (await EcranEncaissements.DepartAsync(client, c.Greffe, Dossier)) is not { Mode: "serveur", Montant: 0, Ventilations.Length: 0 })
             return new(true, false, $"Deux lignes sans reçu, solde attendu nul : {sans.Message}");
         var preuve = $"encaissement n°{id} ; SELECT : montant {montant}, ventilé {ventile} sur l'affaire {v.IdAffaire}, mode {mode} ; relu par le pont sur {Dossier} : " +

@@ -91,10 +91,6 @@ IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_TYPE_FORMALITE') IS NULL ALTER TABLE 
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONTANT') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONTANT money NULL;
 IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONNAIE') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONNAIE varchar(3) NULL;
 -- Le refus facture plus tard (ReclamationRefusV2.cs) : la table a l'IDENTIQUE du CREATE de PROC_DCA.sql (lot 5 du plan-0b5d53ce), joue apres.
-IF OBJECT_ID(N'v2.RECLAMATION_REFUS_A_FACTURER') IS NULL
-    CREATE TABLE v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA int IDENTITY NOT NULL PRIMARY KEY, RRAFA_DATE_CREATION datetime NOT NULL,
-        RRAFA_ID_DSRCS int NULL, RRAFA_ID_DMND int NOT NULL, RRAFA_ID_EXRCC int NULL, RRAFA_CODE_PROSS varchar(40) NULL, RRAFA_CODE_ETAT varchar(1) NULL,
-        RRAFA_NUMERO_FACTURE varchar(25) NULL, RRAFA_ID_NINSC int NULL, RRAFA_MODE_ENVOI varchar(4) NOT NULL);
 -- La liste des codes de l'etape (OPE_EVENEMENT.FiltrerComboEvenement) et le depot gratuit d'office (_GestionDepotInpiGratuit).
 -- Le type BODACC du code (ETP_DEPOT._GestionOperationExerciceBodacc, ETP_DEPOT.cs:750-754 : R_CODEEVENEM_BODACC_PM1, sinon A0107) : la
 -- colonne, a la definition de PROC_DCA.sql (joue apres celui-ci).
@@ -236,7 +232,7 @@ INSERT INTO rcs.ReclamationSuite (IdReclamation, TraiteeLe, EtatDemande, FraisRe
 INSERT INTO rcs.ReclamationMotif (IdReclamation, Motif, Ordre, Texte, EstLeve) VALUES (@e, ''LIB15'', 1, ''Veuillez (banc 1517104)'', 0);
 -- Lot 49 : la ligne « a facturer » que RIG v2 pose a chaque reclamation (AddReclamationRefus, ETP_DEPOT.cs:56-71 : lettre simple, non
 -- facturee), pour les deux demandes reclamees ; leur reponse (bloc 18) et leur refus (bloc 21) la facturent (PROC_DAS.cs:927, :988-991).
-INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_CODE_PROSS, RRAFA_CODE_ETAT, RRAFA_MODE_ENVOI)
+INSERT INTO jeu.FraisAFacturer (CreeLe, IdDossier, IdDemande, CodeProcessus, Etat, ModeEnvoi)
 VALUES (''19910301'', 1510102, 1517103, ''DAS'', ''N'', ''LS''), (''19910302'', 1510102, 1517104, ''DAS'', ''N'', ''LS'');
 INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE,
     PRMED_CODE_PROCESSUS, PRMED_IMPRESSION, PRMED_RECTO_VERSO, PRMED_TYPE_PAPIER, PRMED_CODE_ENTITE_SOURCE, PRMED_NATURE_EDITION)

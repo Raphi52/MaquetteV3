@@ -40,7 +40,7 @@ ids: 2265301:2265201,2265304:2265201
 resultat: fait
 message: Liste des trop perçus (2 affaires, 65,00 €) dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCGROUPEES' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="65.00"%' => 1
-controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE IN (2265301, 2265304) AND VENTI_MONTANT < 0 => 0
+controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdAffaire IN (2265301, 2265304) AND Montant < 0 => 0
 ---
 # 6. UNE lettre-chèque pour 2265301 (40,00) et 2265304 (25,00) : le numéro = le compteur de BQ22 (4500), l'encaissement de -65,00 (date du
 # jour sans heure, banque = nom de la banque, payeur = l'intitulé du greffe, arrivée de la demande de 2265301, mode L22RBT), une ventilation
@@ -51,10 +51,10 @@ ids: 2265301:2265201,2265304:2265201
 resultat: fait
 contient: Lettre-chèque n° 4500 de 65,00 € (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : encaissement n°
 contient: , 2 affaires remboursées. Prochaine lettre-chèque : n° 4501.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_MONTANT = -65 AND ENCMT_NUMERO_TITRE = '4500' AND ENCMT_MODE_PAIEMENT = 'L22RBT' AND ENCMT_DESIGNATION_BANQUE = 'BANQUE DES LETTRES 22' AND ENCMT_DESIGNATION_PAYEUR = 'Greffe du banc 22' AND ENCMT_ID_ARRV = 2265801 AND ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND ENCMT_REMIS IS NULL AND ENCMT_COMMENTAIRE IS NULL => 1
+controle: SELECT COUNT(*) FROM fac.Encaissement WHERE Montant = -65 AND NumeroTitre = '4500' AND ModePaiement = 'L22RBT' AND NomBanque = 'BANQUE DES LETTRES 22' AND NomPayeur = 'Greffe du banc 22' AND IdArrivee = 2265801 AND DateEncaissement = CAST(CAST(GETDATE() AS date) AS datetime) AND NumeroRemise IS NULL AND Commentaire IS NULL => 1
 # NF525 : l'encaissement de remboursement entre dans la file de trg_AfterInsertEncaissement (SignatureNf525V2.cs), statut 0.
-controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_MONTANT = -65 AND e.ENCMT_NUMERO_TITRE = '4500' AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' => 1
-controle: SELECT COUNT(*) FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = '4500' AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND v.VENTI_ID_CLIEN = 2265201 AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_ID_PYEUR IS NULL AND ((v.VENTI_ID_AFFRE = 2265301 AND v.VENTI_MONTANT = -40) OR (v.VENTI_ID_AFFRE = 2265304 AND v.VENTI_MONTANT = -25)) => 2
+controle: SELECT COUNT(*) FROM soc.FileTraitement AS f INNER JOIN fac.Encaissement AS e ON CONVERT(nvarchar(25), e.Id) = JSON_VALUE(f.Charge, '$.Document') WHERE f.Traitement = N'signature-nf525' AND JSON_VALUE(f.Charge, '$.Source') = 'ENCAISSEMENT' AND f.Etat = N'en attente' AND e.Montant = -65 AND e.NumeroTitre = '4500' AND e.ModePaiement = 'L22RBT' => 1
+controle: SELECT COUNT(*) FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE e.NumeroTitre = '4500' AND e.ModePaiement = 'L22RBT' AND v.IdClient = 2265201 AND v.DateVentilation = CAST(CAST(GETDATE() AS date) AS datetime) AND v.IdPayeur IS NULL AND ((v.IdAffaire = 2265301 AND v.Montant = -40) OR (v.IdAffaire = 2265304 AND v.Montant = -25)) => 2
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 4501
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCGROUPEES' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ22_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%SOIXANTE CINQ EUROS***%' => 1
 ---
@@ -70,6 +70,6 @@ geste: Agir Virement
 ids: 2265306:2265201
 resultat: fait
 contient: Virement de 10,00 € (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : encaissement n°
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_MONTANT = -10 AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND v.VENTI_ID_AFFRE = 2265306 AND v.VENTI_MONTANT = -10 => 1
-controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_MONTANT = -10 AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' => 1
+controle: SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE e.Montant = -10 AND e.NumeroTitre IS NULL AND e.ModePaiement = 'L22RBT' AND v.IdAffaire = 2265306 AND v.Montant = -10 => 1
+controle: SELECT COUNT(*) FROM soc.FileTraitement AS f INNER JOIN fac.Encaissement AS e ON CONVERT(nvarchar(25), e.Id) = JSON_VALUE(f.Charge, '$.Document') WHERE f.Traitement = N'signature-nf525' AND JSON_VALUE(f.Charge, '$.Source') = 'ENCAISSEMENT' AND f.Etat = N'en attente' AND e.Montant = -10 AND e.NumeroTitre IS NULL AND e.ModePaiement = 'L22RBT' => 1
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 4501

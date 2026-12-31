@@ -1573,7 +1573,7 @@ File.Delete(supportVidiged);
         var lotImmat = new LotGestes(TypeGeste.Creer, communesImmat,
             [LigneImmat("L1", "D2611001014"), LigneImmat("L2", "D2611001007"), LigneImmat("L3", "D2611001003")]);
         var journalAvantImmat = await Valeur("SELECT COUNT(*) FROM soc.Journal");
-        var facturesAvantImmat = await Valeur("SELECT COUNT(*) FROM v2.FACTURE");
+        var facturesAvantImmat = await Valeur("SELECT COUNT(*) FROM fac.Facture");
         var (statutVerifImmat, verifImmat) = await JouerLot(lotImmat with { Verifier = true }, "PROC_IMMAT");
         var unitairesImmat = new List<ResultatGeste?>();
         foreach (var l in lotImmat.Lignes)
@@ -1582,14 +1582,14 @@ File.Delete(supportVidiged);
         Exiger(statutVerifImmat == HttpStatusCode.OK && verifImmat?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
                && verifImmat.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(unitairesImmat.Select(Resume))
                && verifImmat.Lignes.All(l => l.Resultat is { Fait: false })
-               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM v2.FACTURE") == facturesAvantImmat,
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM fac.Facture") == facturesAvantImmat,
             $"PROC_IMMAT, « Vérifier » le lot : chaque ligne rend ce que rend son geste unitaire, rien d'écrit -- {Lignes(verifImmat)}");
 
         var (statutEcritImmat, ecritImmat) = await JouerLot(lotImmat, "PROC_IMMAT");
         Exiger(statutEcritImmat == HttpStatusCode.OK && ecritImmat?.Lignes.Select(l => l.Cle).SequenceEqual(["L1", "L2", "L3"]) == true
                && ecritImmat.Lignes.All(l => l.Resultat is { Fait: false })
                && ecritImmat.Lignes.Select(l => Resume(l.Resultat)).SequenceEqual(verifImmat!.Lignes.Select(l => Resume(l.Resultat)))
-               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM v2.FACTURE") == facturesAvantImmat,
+               && await Valeur("SELECT COUNT(*) FROM soc.Journal") == journalAvantImmat && await Valeur("SELECT COUNT(*) FROM fac.Facture") == facturesAvantImmat,
             $"PROC_IMMAT, « Valider le lot » : trois refus, chacun nommé sur sa ligne, rien d'écrit (journal et factures inchangés) -- {Lignes(ecritImmat)}");
     }
 
@@ -1732,12 +1732,12 @@ File.Delete(supportVidiged);
     ]);
     // Les factures du client 1316601 AVANT le lot : les blocs 50 a 53 de Apres/PROC_MPC.gestes (tiers payeur de la facture) en ajoutent, joues avant
     // cette section. Le lot doit en ecrire UNE de plus : la regle est « avant + 1 », pas un nombre fixe.
-    var facturesAvantLot = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
+    var facturesAvantLot = await Valeur("SELECT COUNT(*) FROM fac.Facture WHERE IdClient = 1316601");
     var (statutMpc, ecritMpc) = await JouerLotMpc(lotMpc);
     var dateA = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316104");
     var dateB = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316106");
     var dateD = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316102");
-    var facturesD = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
+    var facturesD = await Valeur("SELECT COUNT(*) FROM fac.Facture WHERE IdClient = 1316601");
     Exiger(statutMpc == HttpStatusCode.OK && ecritMpc?.Lignes is [{ Cle: "A", Resultat.Fait: false }, { Cle: "B", Resultat.Fait: true }, { Cle: "D", Resultat.Fait: true }]
            && ecritMpc.Lignes[0].Resultat.Message == AdresseMpc
            && ecritMpc.Lignes[0].Resultat.Erreurs is [{ Champ: "Établissements de la PC › Nouvelle adresse", Message: AdresseMpc }]
@@ -1751,7 +1751,7 @@ File.Delete(supportVidiged);
     var (statutVerif, verif) = await JouerLotMpc(new LotGestes(TypeGeste.Enregistrer, new Dictionary<string, string> { [CleDateMpc] = "2026-02-26" },
         lotMpc.Lignes) { Verifier = true });
     var dateBVerif = await Valeur("SELECT ISNULL(CONVERT(varchar(8), PRCLL_DATE_CESS_PAIEMENT, 112), '-') FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 1316106");
-    var facturesVerif = await Valeur("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 1316601");
+    var facturesVerif = await Valeur("SELECT COUNT(*) FROM fac.Facture WHERE IdClient = 1316601");
     Exiger(statutVerif == HttpStatusCode.OK && verif?.Lignes is [{ Cle: "A", Resultat.Fait: false }, { Cle: "B", Resultat.ControlesPasses: true, Resultat.Fait: false }, { Cle: "D", Resultat.ControlesPasses: true, Resultat.Fait: false }]
            && dateBVerif == "20260225" && facturesVerif == facturesD,
         $"PC par lot, « Vérifier » : {LignesMpc(verif)} ; cessation de B relue {dateBVerif} (rien d'ecrit), factures MPCDIV {facturesVerif} (inchangees : {facturesD})");
@@ -1759,7 +1759,7 @@ File.Delete(supportVidiged);
 
 // ============================================================ 3e. LA FACTURE DU COURRIER AUX DEBITEURS DE LA CLOTURE (lot 8 du plan-0b5d53ce)
 // fix-ok: mesure le 03/12/2026 (lot 8) -- le controle de l'article lisait v2.LIGNE_FACTURE, que ni RIG v2 ni la V3 n'ecrivent (le banc a
-// leve « Invalid object name 'v2.LIGNE_FACTURE' ») : les articles factures sont dans v2.ARTICLE_UTILISE (ARTUT_NUMERO_FACTURE,
+// leve « Invalid object name 'v2.LIGNE_FACTURE' ») : les articles factures sont dans fac.LigneFacture (NumeroFacture,
 // EcritureFactures.cs) ; puis le message du refus sans client, rendu propre a l'ecran de la cloture (il n'a pas de champ client).
 // « Clôture » (PROC_CLOT, ecran fait main, EcritureCloture.JouerAsync joue par le socle comme sa route) : FACTURATION enfoncé, chaque PC hors
 // forfait est facturee sur sa demande CLOT (GenererFacture, OPE_SELECT_PC.cs:2352-2398) : les articles « P » de l'evenement (D15CLO : 26-2,
@@ -1792,8 +1792,8 @@ File.Delete(supportVidiged);
         agent, DateTime.Now, new RigV3.Serveur.Numerotation.Compteur.DistributeurNumeros(), CancellationToken.None);
     const string DemandesClot = "SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CLOT'";
     const string FactureClot = """
-        SELECT CONCAT(COUNT(*), '|', MAX(f.FACTU_ID_CLIEN), '|', MAX(d.NumeroIndicatif), '|', (SELECT COUNT(*) FROM fac.PayeurNomme WHERE IdClient = 1400601))
-        FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'CLOT'
+        SELECT CONCAT(COUNT(*), '|', MAX(f.IdClient), '|', MAX(d.NumeroIndicatif), '|', (SELECT COUNT(*) FROM fac.PayeurNomme WHERE IdClient = 1400601))
+        FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.CodeFonction = 'CLOT'
         """;
     var clotAvant = int.Parse(await Valeur(DemandesClot));
     var sansClient = await Courrier(1519902, facturer: true);
@@ -1803,8 +1803,8 @@ File.Delete(supportVidiged);
     var facturee = await Courrier(1519901, facturer: true);
     var factureApres = await Valeur(FactureClot);
     var article = await Valeur("""
-        SELECT MAX(RTRIM(a.ARTUT_CODE_ARTICLE)) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
-        JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'CLOT'
+        SELECT MAX(RTRIM(a.CodeArticle)) FROM fac.LigneFacture AS a JOIN fac.Facture AS f ON f.NumeroFacture = a.NumeroFacture
+        JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.CodeFonction = 'CLOT'
         """);
     // Les deux courriers ecrits : chaque demande a son lien 2P (la PC) ET son lien 2V a SON evenement D15CLO (le second DOSSIER_DEMANDE
     // des demandes 4201573 et 4201574 de RIG_DEV, lu le 03/12/2026).
@@ -1960,9 +1960,9 @@ async Task JouerDepotPreventionAsync()
         FROM jeu.DepotProcedureV2 AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1519971
         """);
     var facturePrv = await Valeur("""
-        SELECT CONCAT(f.FACTU_ID_CLIEN, '|', a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, '|', a.ARTUT_COMMENTAIRE)
-        FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-        JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE d.CodeFonction = 'DEPPR' AND d.NumeroIndicatif = '1990V15197'
+        SELECT CONCAT(f.IdClient, '|', a.CodeArticle, ' x', a.Quantite, '|', a.Commentaire)
+        FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande
+        JOIN fac.LigneFacture AS a ON a.NumeroFacture = f.NumeroFacture WHERE d.CodeFonction = 'DEPPR' AND d.NumeroIndicatif = '1990V15197'
         """);
     var certificatPrv = await Valeur("""
         SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CONVERT(int, e.DMNED_ENVOI_AU_COFFRE), '|',
@@ -2031,13 +2031,13 @@ await JouerDepotPreventionAsync();
     var demandeRecu = await Valeur("SELECT TOP (1) Id FROM rcs.DemandeLiee WHERE IdDossier = 2601006 AND CodeFonction = 'DCA' ORDER BY Id DESC");
     var lu = await Valeur($"""
         SELECT CONCAT(m.DMNED_LIBELLE_DOCUMENT, '|', m.DMNED_CODE_MAQUETTE, '|', m.DMNED_CODE_PROCESSUS, '|', m.DMNED_TYPE_GENERATION, '|', m.DMNED_MEDIA,
-                      '|', m.DMNED_DESIGNATION_DESTINATAIRE, '|', REPLACE(m.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', ' / '), '|', e.ENCMT_RECU_ID_ADRBS,
-                      '|', IIF(m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID, 'guid de l encaissement', 'autre source'),
+                      '|', m.DMNED_DESIGNATION_DESTINATAIRE, '|', REPLACE(m.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', ' / '), '|', e.IdAdresseRecu,
+                      '|', IIF(m.DMNED_VALEUR_ID_SOURCE = e.Guid, 'guid de l encaissement', 'autre source'),
                       '|', IIF(m.DMNED_ID_DMND = d.Id, 'demande du depot', 'autre demande'))
         FROM rcs.DemandeLiee AS d
-        JOIN v2.VENTILATION AS v ON v.VENTI_ID_AFFRE = d.IdAffaire
-        JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-        JOIN v2.DEMANDE_EDITION AS m ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.ENCMT_GUID
+        JOIN fac.Ventilation AS v ON v.IdAffaire = d.IdAffaire
+        JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement
+        JOIN v2.DEMANDE_EDITION AS m ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.Guid
         WHERE d.Id = {demandeRecu}
         """);
     const string RecuAttendu = "Reçu de provision|LOT2_RECU|EDIT_RECU|FUSION_RIG|IMPR|CABINET DU BANC LOT3|4 place du Compte / 38000 GRENOBLE|2603504|guid de l encaissement|demande du depot";
@@ -2096,15 +2096,6 @@ await JouerDepotPreventionAsync();
             INSERT INTO soc.CompteRole (IdCompte, Role) SELECT Id, 'BANC' FROM soc.Compte;
             """, ("@g", Greffe5902), ("@a", Agent));
         await S(DroitsDesEcrans("PROC_FIGER_EXP"));   // la fonction de l'ecran (lot 20 du plan-78e3a1ea, DroitsDesGestes.cs)
-        // Les tables v2.* que la comptabilisation lit et écrit : celles du banc, structure seule.
-        string[] tablesV2 = ["FACTURE", "ENCAISSEMENT", "AFFAIRE", "VENTILATION", "ARTICLE_UTILISE", "FILE_TRAITEMENT"];
-        await Sql($"""
-            DECLARE @sql nvarchar(max) = N'';
-            SELECT @sql += N'SELECT TOP (0) * INTO [{selarl.Nom}].v2.' + QUOTENAME(t.name) + N' FROM v2.' + QUOTENAME(t.name) + N';'
-            FROM sys.tables AS t WHERE t.schema_id = SCHEMA_ID('v2') AND t.name IN ({string.Join(", ", tablesV2.Select(t => $"'{t}'"))})
-              AND OBJECT_ID(N'[{selarl.Nom}].v2.' + QUOTENAME(t.name)) IS NULL;
-            EXEC sp_executesql @sql;
-            """);
         await LiensDuJeu.PoserAsync(selarl.Connexion, () => S("""
             INSERT INTO commun.Reprise (TableV2, Source, CodeGreffe, Lues, Ecrites, Issue, Detail, Auteur)
             VALUES ('GREFFE_PARAMETRE', N'RIG_BANC_5902', @g, 1, 1, 'reprise', NULL, N'banc lot 23');
@@ -2135,20 +2126,20 @@ await JouerDepotPreventionAsync();
                 (5902321, 'D59SL0003', 'V', 'XSL23', 5902302), (5902322, 'D59SL0004', 'V', 'XSL23', 5902302),
                 (5902331, 'D59SL0005', 'V', 'XSL23', 5902303), (5902332, 'D59SL0006', 'V', 'XSL23', 5902303),
                 (5902342, 'D59SL0007', 'V', 'XSL23', 5902304);
-            INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION,
-                                    FACTU_NIVEAU_RELANCE) VALUES
+            INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient, MontantTtc, DateFacture, DateComptabilisation,
+                                    NiveauRelance) VALUES
                 ('19-SL23-001', 'D59SL0001', 5902201, 60.00, '20190510 10:00', '20190511', 0), ('26-SL23-001', 'D59SL0002', 5902201, 30.00, '20260302 10:00', NULL, 0),
                 ('19-SL23-002', 'D59SL0003', 5902201, 80.00, '20190601 10:00', '20190602', 0), ('26-SL23-002', 'D59SL0004', 5902201, 30.00, '20260302 11:00', NULL, 0),
                 ('21-SL23-003', 'D59SL0005', 5902201, 25.00, '20210110 10:00', '20210111', 0), ('26-SL23-003', 'D59SL0006', 5902201, 30.00, '20260302 12:00', NULL, 0),
                 ('26-SL23-004', 'D59SL0007', 5902202, 30.00, '20260302 13:00', NULL, 0);
-            INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE,
-                                            ARTUT_DATE_CREATION, ARTUT_NUMERO_FACTURE, ARTUT_NUM_DEMANDE, ARTUT_MONTANT_INPI, ARTUT_MONTANT_BODACC, ARTUT_MONTANT_AUTRE) VALUES
+            INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc, IdClient, CodeArticle, PrixUnitaire, Quantite,
+                                            CreeLe, NumeroFacture, NumeroDemande, MontantInpi, MontantBodacc, MontantAutre) VALUES
                 (5902401, 5902303, 25.00, 5902201, '26-2', 20.83, 1, '20210110', '21-SL23-003', 'D59SL0005', 0, 0, 0),
                 (5902402, 5902301, 30.00, 5902201, '26-2', 25.00, 1, '20260302', '26-SL23-001', 'D59SL0002', 0, 0, 0),
                 (5902403, 5902302, 30.00, 5902201, '26-2', 25.00, 1, '20260302', '26-SL23-002', 'D59SL0004', 0, 0, 0),
                 (5902404, 5902303, 30.00, 5902201, '26-2', 25.00, 1, '20260302', '26-SL23-003', 'D59SL0006', 0, 0, 0),
                 (5902405, 5902304, 30.00, 5902202, '26-2', 25.00, 1, '20260302', '26-SL23-004', 'D59SL0007', 0, 0, 0);
-            INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_PYEUR, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENTI_ID_CLIEN, VENTI_MONTANT, VENTI_DATE_VENTILATION) VALUES
+            INSERT INTO jeu.Ventilation (Id, IdPayeur, IdEncaissement, IdAffaire, IdClient, Montant, DateVentilation) VALUES
                 (5902501, NULL, NULL, 5902301, 5902201, 160.01, '20190510'), (5902502, NULL, NULL, 5902302, 5902201, 50.00, '20190601'),
                 (5902503, NULL, NULL, 5902303, 5902201, 100.00, '20190701'), (5902504, NULL, NULL, 5902304, 5902202, 100.00, '20190801');
             """, ("@g", Greffe5902)));
@@ -2165,7 +2156,7 @@ await JouerDepotPreventionAsync();
             FROM fac.LigneEcriture WHERE Libelle = 'Transfert auto. factures du 02/03/2026'
             """;
         const string Ecritures = "SELECT COUNT(*) FROM fac.LigneEcriture";
-        const string FacturesDuJour = "SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE LIKE '26-SL23-%' AND FACTU_DATE_COMPTABILISATION IS NOT NULL";
+        const string FacturesDuJour = "SELECT COUNT(*) FROM fac.Facture WHERE NumeroFacture LIKE '26-SL23-%' AND DateComptabilisation IS NOT NULL";
         const string Journal = "SELECT COUNT(*) FROM soc.Journal";
         var gesteJour = new GesteEcran(TypeGeste.Agir, ["2026-03-02"], new Dictionary<string, string>()) { Nom = "Comptabiliser" };
 
@@ -3292,7 +3283,7 @@ async Task JouerLotInscriptionsAsync()
                                    Ligne("L4", new() { [Envoi] = "true" }), Ligne("L5", new() { [Envoi] = "true" }));
     var idMere = int.TryParse(await Valeur($"SELECT TOP (1) JSON_VALUE(Apres, '$.idDemandeLot') FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiantLot}'"), out var lueMere) ? lueMere : 0;
     var numeroMere = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {idMere}");
-    var facturesApres1 = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
+    var facturesApres1 = await Valeur($"SELECT COUNT(*) FROM fac.Facture WHERE NumeroDemande = '{numeroMere}'");
     var envoi2 = await EnvoyerCins(Ligne("L2"));
     var envoi3 = await EnvoyerCins(Ligne("L7"));
 
@@ -3301,23 +3292,23 @@ async Task JouerLotInscriptionsAsync()
     var meres = await Valeur($"SELECT COUNT(*) FROM soc.Journal WHERE JSON_VALUE(Apres, '$.identifiantLot') = '{identifiantLot}'");
     var filles = await Valeur($"SELECT COUNT(*) FROM rcs.DemandeLiee WHERE IdDemandeMere = {idMere}");
     var numeros = (await Valeur($"SELECT STRING_AGG(NumeroIndicatif, ',') WITHIN GROUP (ORDER BY Id) FROM rcs.DemandeLiee WHERE IdDemandeMere = {idMere}")).Split(',');
-    var factures = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
-    var facture = await Valeur($"SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroMere}'");
-    var articles = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_NUMERO_FACTURE = '{facture}'");
-    var nonFactures = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL");
-    var envois = await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE IN ('801', '802')");
+    var factures = await Valeur($"SELECT COUNT(*) FROM fac.Facture WHERE NumeroDemande = '{numeroMere}'");
+    var facture = await Valeur($"SELECT TOP (1) NumeroFacture FROM fac.Facture WHERE NumeroDemande = '{numeroMere}'");
+    var articles = await Valeur($"SELECT COUNT(*) FROM fac.LigneFacture WHERE NumeroDemande = '{numeroMere}' AND NumeroFacture = '{facture}'");
+    var nonFactures = await Valeur($"SELECT COUNT(*) FROM fac.LigneFacture WHERE NumeroDemande = '{numeroMere}' AND NULLIF(NumeroFacture, '') IS NULL");
+    var envois = await Valeur($"SELECT COUNT(*) FROM fac.LigneFacture WHERE NumeroDemande = '{numeroMere}' AND CodeArticle IN ('801', '802')");
     // Le titre de la location (24-PNLM) une fois, sa quantité 5 et le n° de chaque inscription ; sa composition (24-121-1) une fois, liée à lui, quantité 5,
     // son TTC recalculé sur la quantité (pas la somme de cinq TTC arrondis).
-    var titre = await Valeur($"SELECT CONCAT(COUNT(*), '|', MAX(ARTUT_QUANTITE), '|', MAX(ARTUT_ID_ARTUT)) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-PNLM'");
-    var commentaireTitre = await Valeur($"SELECT MAX(ARTUT_COMMENTAIRE) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{numeroMere}' AND ARTUT_CODE_ARTICLE = '24-PNLM'");
+    var titre = await Valeur($"SELECT CONCAT(COUNT(*), '|', MAX(Quantite), '|', MAX(Id)) FROM fac.LigneFacture WHERE NumeroDemande = '{numeroMere}' AND CodeArticle = '24-PNLM'");
+    var commentaireTitre = await Valeur($"SELECT MAX(Commentaire) FROM fac.LigneFacture WHERE NumeroDemande = '{numeroMere}' AND CodeArticle = '24-PNLM'");
     var composition = await Valeur($"""
-        SELECT CONCAT(COUNT(*), '|', MAX(c.ARTUT_QUANTITE), '|', SUM(CASE WHEN c.ARTUT_ID_TITRE_LIE = t.ARTUT_ID_ARTUT THEN 1 ELSE 0 END), '|',
-                      SUM(CASE WHEN ABS(c.ARTUT_MONTANT_TTC - (ROUND(c.ARTUT_PRIX_UHT * c.ARTUT_QUANTITE * (1 + CAST(c.ARTUT_TAUX_TVA AS decimal(9, 4)) / 100), 2)
-                          + ISNULL(c.ARTUT_MONTANT_BODACC, 0) + ISNULL(c.ARTUT_MONTANT_INPI, 0) + ISNULL(c.ARTUT_MONTANT_AUTRE, 0))) < 0.005 THEN 1 ELSE 0 END))
-        FROM v2.ARTICLE_UTILISE AS c JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_NUM_DEMANDE = c.ARTUT_NUM_DEMANDE AND t.ARTUT_CODE_ARTICLE = '24-PNLM'
-        WHERE c.ARTUT_NUM_DEMANDE = '{numeroMere}' AND c.ARTUT_CODE_ARTICLE = '24-121-1'
+        SELECT CONCAT(COUNT(*), '|', MAX(c.Quantite), '|', SUM(CASE WHEN c.IdLigneLiee = t.Id THEN 1 ELSE 0 END), '|',
+                      SUM(CASE WHEN ABS(CAST(c.MontantTtc AS money) - (ROUND(CAST(c.PrixUnitaire AS money) * c.Quantite * (1 + CAST(c.TauxTva AS decimal(9, 4)) / 100), 2)
+                          + ISNULL(CAST(c.MontantBodacc AS money), 0) + ISNULL(CAST(c.MontantInpi AS money), 0) + ISNULL(CAST(c.MontantAutre AS money), 0))) < 0.005 THEN 1 ELSE 0 END))
+        FROM fac.LigneFacture AS c JOIN fac.LigneFacture AS t ON t.NumeroDemande = c.NumeroDemande AND t.CodeArticle = '24-PNLM'
+        WHERE c.NumeroDemande = '{numeroMere}' AND c.CodeArticle = '24-121-1'
         """);
-    var facturesDesFilles = await Valeur($"SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.IdDemandeMere = {idMere}");
+    var facturesDesFilles = await Valeur($"SELECT COUNT(*) FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.IdDemandeMere = {idMere}");
     var cinsApres = await Valeur("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CINS'");
     // Le commentaire de RIG v2 (PROC_CINSM.cs:537-546, « - » entre les inscriptions sans le réglage CINS_FACT_DEBITEURS) : « |N° <n> : <débiteur sur 20> ».
     var debiteur20 = commentaireTitre.Split(" - ")[0].Split(" : ", 2) is [_, var d] ? d : "?";

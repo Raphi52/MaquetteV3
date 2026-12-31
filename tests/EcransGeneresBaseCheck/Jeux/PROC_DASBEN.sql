@@ -133,8 +133,6 @@ SELECT c, ''Banc EcransGeneresBase lot 47 (plan-0b5d53ce)'', v FROM (VALUES (''D
     -- Lot 49 : le refus et la reclamation du DBE (EcrivainDepotsBeneficiaires.RefuserOuReclamerAsync), aux valeurs de RIG_DEV (copie du 04/12/2026).
     (''DASBEN_GENERE_FACTURE_REFUS'', ''0''), (''DASBEN_REFUS_LRAR'', ''0''), (''DASBEN_RECLAM_LRAR'', ''0'')) AS r (c, v)
 WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);';
-SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER ON;
-INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA, RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_ID_EXRCC, RRAFA_CODE_PROSS,
-    RRAFA_CODE_ETAT, RRAFA_NUMERO_FACTURE, RRAFA_ID_NINSC, RRAFA_MODE_ENVOI) VALUES
+INSERT INTO jeu.FraisAFacturer (Id, CreeLe, IdDossier, IdDemande, IdExercice, CodeProcessus,
+    Etat, NumeroFacture, IdNonInscrit, ModeEnvoi) VALUES
     (1510291, '20261110', 2601006, 1510223, NULL, 'DASBEN', 'O', NULL, NULL, 'LS');
-SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER OFF;

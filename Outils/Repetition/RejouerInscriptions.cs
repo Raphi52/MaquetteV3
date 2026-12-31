@@ -314,8 +314,8 @@ internal static partial class RejouerFormalite
         if (Convert.ToInt32((await LireAsync(v3, "SELECT COUNT(*) AS N FROM commun.RIG_PARAMETRE WHERE PARAM_TYPE = 'INSCRIPTION_CODE_ARTICLE'")).Single()["N"], CultureInfo.InvariantCulture) == 0)
             s["Facturation › Articles"] = string.Join('\n', articles.Where(a => a["L"] is null && T(a, "C") is not ("801" or "802")).Select(a => T(a, "C")));
         // RIG v2 refuse un client en sommeil : il etait donc actif ce jour-la.
-        await ExecuterSqlAsync(v3, "UPDATE fac.Client SET Statut = 'A' WHERE Statut <> 'A' AND Id IN (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]));
-        var client = (await LireAsync(v3, "SELECT c.Abrege, c.Type, c.Statut FROM fac.ClientNomme AS c WHERE c.Id = (SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault();
+        await ExecuterSqlAsync(v3, "UPDATE fac.Client SET Statut = 'A' WHERE Statut <> 'A' AND Id IN (SELECT IdClient FROM fac.Facture WHERE NumeroDemande = @n)", ("@n", d["DMND_NUM_DEMANDE"]));
+        var client = (await LireAsync(v3, "SELECT c.Abrege, c.Type, c.Statut FROM fac.ClientNomme AS c WHERE c.Id = (SELECT TOP (1) fac.Facture.IdClient FROM fac.Facture WHERE fac.Facture.NumeroDemande = @n)", ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault();
         if (client is not null && T(client, "Abrege") is { Length: > 0 } abrege && abrege[0] != '@') s["Facturation › Client à facturer"] = abrege;
         if (d["DMND_ID_CLIENT_EXPEDITION"] is int expedition && (await LireAsync(v3, "SELECT Abrege FROM fac.ClientNomme WHERE Id = @c", ("@c", expedition))).SingleOrDefault() is { } autre)
             s["Facturation › Client d'expédition"] = T(autre, "Abrege");
@@ -379,10 +379,10 @@ internal static partial class RejouerFormalite
     /// </summary>
     private static async Task<int> ComparerFactureAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, int neuve, string titre, TextWriter sortie, Dictionary<string, int> parColonne)
     {
-        const string articles = "SELECT ARTUT_CODE_ARTICLE AS C, ARTUT_QUANTITE AS Q, ARTUT_COMMENTAIRE AS T, ARTUT_ID_TITRE_LIE AS L, ARTUT_PRIX_UHT AS P FROM {0}.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_ID_ARTUT";
-        const string facture = "SELECT FACTU_ID_CLIEN AS I FROM {0}.FACTURE WHERE FACTU_NUM_DEMANDE = @n";
+        const string articles = "SELECT ARTUT_CODE_ARTICLE AS C, ARTUT_QUANTITE AS Q, ARTUT_COMMENTAIRE AS T, ARTUT_ID_TITRE_LIE AS L, ARTUT_PRIX_UHT AS P FROM {0} WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_ID_ARTUT";
+        const string facture = "SELECT FACTU_ID_CLIEN AS I FROM {0} WHERE FACTU_NUM_DEMANDE = @n";
         var n = (await LireAsync(v3, "SELECT DMND_NUM_DEMANDE AS N FROM {DEMANDE} WHERE DMND_ID_DMND = @d", ("@d", neuve))).Single()["N"];
-        var (a, b) = (await LireAsync(v2, string.Format(CultureInfo.InvariantCulture, articles, "dbo"), ("@n", d["DMND_NUM_DEMANDE"])), await LireAsync(v3, string.Format(CultureInfo.InvariantCulture, articles, "v2"), ("@n", n)));
+        var (a, b) = (await LireAsync(v2, string.Format(CultureInfo.InvariantCulture, articles, "dbo.ARTICLE_UTILISE"), ("@n", d["DMND_NUM_DEMANDE"])), await LireAsync(v3, string.Format(CultureInfo.InvariantCulture, articles, Cote("ARTICLE_UTILISE")), ("@n", n)));
         var ecarts = 0;
         void Ecart(string colonne, string detail) { ecarts++; parColonne[colonne] = parColonne.GetValueOrDefault(colonne) + 1; sortie.WriteLine($"  ECART {titre} {colonne} : {detail}"); }
         var attendus = new List<string>();
@@ -411,7 +411,7 @@ internal static partial class RejouerFormalite
                 if (y.StartsWith(x, StringComparison.OrdinalIgnoreCase) || long_.StartsWith(court.TrimEnd(), StringComparison.OrdinalIgnoreCase)) _excuses["commentaire de l'article d'une version d'avant (20 caractères, sans SIREN)"] = _excuses.GetValueOrDefault("commentaire de l'article d'une version d'avant (20 caractères, sans SIREN)") + 1;
                 else Ecart("FACTURE.COMMENTAIRE", $"V2 « {x} », V3 « {y} »");
         }
-        var (fa, fb) = (await LireAsync(v2, string.Format(CultureInfo.InvariantCulture, facture, "dbo"), ("@n", d["DMND_NUM_DEMANDE"])), await LireAsync(v3, string.Format(CultureInfo.InvariantCulture, facture, "v2"), ("@n", n)));
+        var (fa, fb) = (await LireAsync(v2, string.Format(CultureInfo.InvariantCulture, facture, "dbo.FACTURE"), ("@n", d["DMND_NUM_DEMANDE"])), await LireAsync(v3, string.Format(CultureInfo.InvariantCulture, facture, Cote("FACTURE")), ("@n", n)));
         if (fa.Count != fb.Count) Ecart("FACTURE", $"{fa.Count} en V2, {fb.Count} en V3");
         else if (fa.Count == 1 && !Equals(fa[0]["I"], fb[0]["I"])) Ecart("FACTURE.CLIENT", $"V2 {fa[0]["I"]}, V3 {fb[0]["I"]}");
         _comparees["ARTICLE_UTILISE"] = _comparees.GetValueOrDefault("ARTICLE_UTILISE") + Math.Min(a.Count, b.Count);

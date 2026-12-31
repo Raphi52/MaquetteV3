@@ -17,16 +17,6 @@
 --   2269206 L22CPF, standard : dernier solde +12,00 -- retenu, et jamais remboursé par les gestes (le contrôle du lecteur contre son
 --           descripteur relit les recherches APRÈS les gestes : il lui reste une ligne).
 -- Aucune PC ni payeur : l'ordre est le client (« civilité nom prénom », sans « PM »).
-IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_CLIEN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_CLIEN int NULL;
-IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;
-IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_CREATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_CREATION datetime NULL;
-IF COL_LENGTH('v2.VENTILATION', 'VENTI_ID_PYEUR') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_ID_PYEUR int NULL;
--- La file NF525 que tout encaissement ecrit ou modifie remplit (SignatureNf525V2.cs, trg_AfterInsertEncaissement de RIG v2) : colonnes
--- de la copie de dev (sans DEFAULT), et la signature lue (ENCMT_SIGN_ELEC, nvarchar(max) de RIG_DEV). Lot 22 du plan-0b5d53ce.
-IF OBJECT_ID(N'v2.FILE_TRAITEMENT') IS NULL
-    CREATE TABLE v2.FILE_TRAITEMENT (ID_FILE_TRAITEMENT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ID_DOCUMENT nvarchar(25) NOT NULL,
-        TABLE_SOURCE nvarchar(15) NOT NULL, DATE_CREATION datetime NOT NULL, STATUT tinyint NOT NULL, DATE_TRAITEMENT datetime NULL);
-IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_SIGN_ELEC') IS NULL ALTER TABLE v2.ENCAISSEMENT ADD ENCMT_SIGN_ELEC nvarchar(max) NULL;
 
 EXEC sp_executesql N'
 INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
@@ -53,16 +43,16 @@ INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2269301, DATEADD(DAY, -400, @aujourdhui), ''LCC22 A'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire) VALUES
     (2269401, ''26226940001'', ''V'', ''XLC22'', 2269301);
-INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_MONTANT_TTC, FACTU_DATE_CREATION) VALUES
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient, MontantTtc, DateFacture) VALUES
     (''26-LCC22-001'', ''26226940001'', 2269201, 20.00, DATEADD(DAY, -20, @aujourdhui)),
     (''26-LCC22-002'', ''26226940001'', 2269201, 70.00, DATEADD(DAY, -100, @aujourdhui)),
     (''26-LCC22-003'', ''26226940001'', 2269205, 25.00, DATEADD(DAY, -380, @aujourdhui));
-INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_NUMERO_TITRE, ENCMT_MODE_PAIEMENT) VALUES
+INSERT INTO jeu.Encaissement (Id, Montant, DateEncaissement, NomPayeur, NumeroTitre, ModePaiement) VALUES
     (2269001, 30.00, DATEADD(DAY, -30, @aujourdhui), ''PAYEUR LCC22A'', ''LCC22CH01'', ''L22CH''),
     (2269002, 500.00, DATEADD(DAY, -90, @aujourdhui), ''PAYEUR LCC22B'', ''LCC22CH02'', ''L22CH''),
     (2269003, 40.00, DATEADD(DAY, -30, @aujourdhui), ''PAYEUR LCC22D'', ''LCC22CH03'', ''L22CH''),
     (2269004, 70.00, DATEADD(DAY, -400, @aujourdhui), ''PAYEUR LCC22E'', ''LCC22CH04'', ''L22CH'');
-INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENTI_ID_CLIEN, VENTI_MONTANT, VENTI_DATE_VENTILATION) VALUES
+INSERT INTO jeu.Ventilation (Id, IdEncaissement, IdAffaire, IdClient, Montant, DateVentilation) VALUES
     (2269101, 2269001, 2269301, 2269201, 30.00, DATEADD(DAY, -30, @aujourdhui)),
     (2269102, 2269002, 2269301, 2269201, 500.00, DATEADD(DAY, -90, @aujourdhui)),
     (2269103, 2269003, 2269301, 2269204, 40.00, DATEADD(DAY, -30, @aujourdhui)),

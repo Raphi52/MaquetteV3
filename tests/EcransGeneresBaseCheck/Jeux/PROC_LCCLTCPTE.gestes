@@ -45,4 +45,4 @@ valeur: Montant minimum = 1
 resultat: fait
 message: Liste des remboursements de clients en compte (2 comptes, 105,00 €) dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCCLTCPTE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LCCpteRecap.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="105.00"%' => 1
-controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN IN (2269201, 2269205) AND VENTI_MONTANT < 0 => 0
+controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdClient IN (2269201, 2269205) AND Montant < 0 => 0

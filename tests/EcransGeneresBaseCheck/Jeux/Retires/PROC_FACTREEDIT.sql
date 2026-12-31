@@ -2,11 +2,6 @@
 -- 22084xx (demandes), 22085xx (demandes d'edition) ; factures « F12E* ». Types : RIG_DEV (SSDT FACTURE.sql, DEMANDE.sql,
 -- DEMANDE_EDITION.sql) ; FACTURE a la forme minimale des autres jeux (voir PROC_GINPI.sql), DEMANDE_EDITION celle de PROC_COURRIERM.sql.
 -- Les demandes d'edition d'ici entrent aussi dans « File des éditions » (toutes les demandes d'edition) : son .attendu les porte.
-IF OBJECT_ID(N'v2.FACTURE') IS NULL
-    CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NOT NULL);
-IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;
-IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_CREATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_CREATION datetime NULL;
-IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_CLIEN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_CLIEN int NULL;
 IF OBJECT_ID(N'v2.DEMANDE_EDITION') IS NULL
     CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_ID_DSRCS int NULL,
         DMNED_LOT varchar(255) NULL, DMNED_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNED_DATE_PRE_EMISSION datetime NULL,
@@ -21,7 +16,7 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe) VALUES
     (2208401, ''D12FACT001'', ''V'', ''IMM'', DATEADD(DAY, -10, @aujourdhui)), (2208402, ''D12FACT002'', ''V'', ''IMM'', DATEADD(DAY, -5, @aujourdhui)),
     (2208403, ''D12FACT003'', ''V'', ''IMM'', DATEADD(DAY, -3, @aujourdhui)), (2208404, ''D12FACT004'', ''V'', ''IMM'', DATEADD(DAY, -2, @aujourdhui)),
     (2208405, ''D12FACT005'', ''V'', ''IMM'', DATEADD(DAY, 1, @aujourdhui));
-INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_ID_CLIEN) VALUES
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, MontantTtc, DateFacture, IdClient) VALUES
     -- editee (FACT, phase E) : retenue
     (''F12E001'', ''D12FACT001'', 125.00, DATEADD(DAY, -10, @aujourdhui), 2208201),
     -- deux editions FACT (GT et P) : retenue UNE fois

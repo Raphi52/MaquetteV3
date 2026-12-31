@@ -2,7 +2,7 @@
 # après les autres jeux (une affaire, une arrivée et une demande FACT de plus décaleraient les numéros qu'ils attendent ; lot 16).
 # 1. 180,00 € du TPG ventilés sur trois comptes PC : 26RJ7401 (100,00, soldé et clôturé), 26RJ7402 (50,00), 26RJ7403 (30,00). RIG v2 écrit
 # l'affaire « VENTILATION du mandataire : TPG », sa demande FACT validée, l'encaissement (désignation du payeur, titre, mode), une ventilation par
-# compte (date de demande au Trésor = aujourd'hui pour le TPG ; RIG_DEV, affaire 579176 : VENTI_DATE_DEMANDE_TPG = VENTI_DATE_VENTILATION =
+# compte (date de demande au Trésor = aujourd'hui pour le TPG ; RIG_DEV, affaire 579176 : DateDemandeTresor = DateVentilation =
 # le jour, à minuit) et met le compte clôturé en sommeil.
 geste: Creer
 valeur: Encaissement › Tiers payeur = TPG
@@ -14,7 +14,7 @@ valeur: Encaissement › N° de titre = L24T03
 valeur: Ventilation › Comptes PC = [{"Compte":"26RJ7401","Montant":"100.00","À clôturer":"oui"},{"Compte":"26RJ7402","Montant":"50.00"},{"Compte":"26RJ7403","Montant":"30.00"}]
 resultat: fait
 contient: de 180,00 € (L15CH) ventilé sur 3 comptes PC du tiers payeur TPG : 26RJ7401 100,00 €, 26RJ7402 50,00 €, 26RJ7403 30,00 € ; mis en sommeil : 26RJ7401.
-controle: SELECT COUNT(*) FROM v2.VENTILATION AS v JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE WHERE a.Libelle = 'VENTILATION du mandataire : TPG' AND v.VENTI_ID_PYEUR = 2400206 AND v.VENTI_ID_CLIEN IN (2470001, 2470002, 2470003) AND v.VENTI_DATE_DEMANDE_TPG = CAST(GETDATE() AS date) AND v.VENTI_DATE_VENTILATION = CAST(GETDATE() AS date) => 3
-controle: SELECT CONCAT(e.ENCMT_MONTANT, '|', e.ENCMT_MODE_PAIEMENT, '|', e.ENCMT_NUMERO_TITRE, '|', e.ENCMT_DESIGNATION_PAYEUR, '|', ISNULL(e.ENCMT_COMMENTAIRE, '-')) FROM v2.ENCAISSEMENT AS e WHERE e.ENCMT_NUMERO_TITRE = 'L24T03' => 180.00|L15CH|L24T03|TRESOR PUBLIC|TPG
+controle: SELECT COUNT(*) FROM fac.Ventilation AS v JOIN rcs.Affaire AS a ON a.Id = v.IdAffaire WHERE a.Libelle = 'VENTILATION du mandataire : TPG' AND v.IdPayeur = 2400206 AND v.IdClient IN (2470001, 2470002, 2470003) AND v.DateDemandeTresor = CAST(GETDATE() AS date) AND v.DateVentilation = CAST(GETDATE() AS date) => 3
+controle: SELECT CONCAT(CAST(e.Montant AS money), '|', e.ModePaiement, '|', e.NumeroTitre, '|', e.NomPayeur, '|', ISNULL(e.Commentaire, '-')) FROM fac.Encaissement AS e WHERE e.NumeroTitre = 'L24T03' => 180.00|L15CH|L24T03|TRESOR PUBLIC|TPG
 controle: SELECT CONCAT(d.Nom, '|', d.Etat, '|', d.CodeFonction, '|', CONVERT(int, d.EstFacturee), '|', CASE WHEN d.ValideeLe IS NULL THEN 'non' ELSE 'validee' END) FROM rcs.DemandeLiee AS d JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire WHERE a.Libelle = 'VENTILATION du mandataire : TPG' AND a.Id <> 2470402 => VENTILATION du mandataire TPG|V|FACT|0|validee
 controle: SELECT Statut FROM fac.ClientNomme WHERE Id = 2470001 => S

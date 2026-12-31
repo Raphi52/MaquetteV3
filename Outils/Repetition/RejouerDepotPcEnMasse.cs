@@ -58,7 +58,7 @@ internal static partial class RejouerFormalite
         if (articles.Count > 0)
         {
             await ExecuterSqlAsync(v3, "UPDATE pcol.ProcedureCollective SET EstAuForfait = 0 WHERE Id = @p", ("@p", pc));
-            await ExecuterSqlAsync(v3, "UPDATE fac.Client SET Statut = 'A' WHERE Statut <> 'A' AND Id IN (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]));
+            await ExecuterSqlAsync(v3, "UPDATE fac.Client SET Statut = 'A' WHERE Statut <> 'A' AND Id IN (SELECT IdClient FROM fac.Facture WHERE NumeroDemande = @n)", ("@n", d["DMND_NUM_DEMANDE"]));
         }
         else if (Environment.GetEnvironmentVariable("RIGV3_REJEU_SANS_CHOIX") != "1") valeurs[GesteEcran.Cle("Facturation", "Sans facture")] = "oui";
 

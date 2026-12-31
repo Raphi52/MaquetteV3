@@ -85,11 +85,11 @@ internal static partial class RejouerFormalite
         if (demat || ouverte)
             await ExecuterSqlAsync(v3, """
                 DECLARE @autre int = (SELECT MIN(Id) FROM rcs.Demande);
-                UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUM_DEMANDE = 'D0000000000' WHERE ARTUT_NUM_DEMANDE = @n;
-                UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = 'D0000000000' WHERE FACTU_NUM_DEMANDE = @n;
+                UPDATE fac.LigneFacture SET NumeroDemande = 'D0000000000' WHERE NumeroDemande = @n;
+                UPDATE fac.Facture SET NumeroDemande = 'D0000000000' WHERE NumeroDemande = @n;
                 UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMND = @autre WHERE DMNED_ID_DMND = @d;
                 UPDATE rcs.Demande SET IdClient = NULL, ReferenceClient = NULL, AttentionClient = NULL WHERE Id = @d AND @etat <> 'I' AND CodeFonction = 'DCADEMAT';
-                DELETE FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DMND = @d;
+                DELETE FROM fac.FraisAFacturer WHERE IdDemande = @d;
                 UPDATE rcs.Reclamation SET IdDemande = @autre WHERE IdDemande = @d;
                 UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = NULL WHERE DMTDCA_ID_DMND = @d;
                 UPDATE rcs.Demande SET Etat = @etat, CreeLe = @cree, Numeros = NULL, EstFacturee = 0, ValideeLe = NULL, ModifieeLe = NULL,

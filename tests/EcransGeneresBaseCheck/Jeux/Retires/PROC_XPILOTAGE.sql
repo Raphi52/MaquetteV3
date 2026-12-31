@@ -45,26 +45,18 @@ INSERT INTO rcs.Action (Id, IdDossier, CodeProcessus, DateArrivee, EtatAction) V
 SET IDENTITY_INSERT rcs.Action OFF;
 
 -- ENCAISS (TraiterEncaiss, OPE_GENERER.cs:365-407) : ARTICLE_UTILISE et VENTILATION sont des tables V2 (colonnes de RIG_DEV, lu le
--- 27/11/2026 ; ARTUT_CODE_ARTICLE et ARTUT_QUANTITE y sont NOT NULL, laissees nulles ici pour les jeux qui creent la table sans
+-- 27/11/2026 ; CodeArticle et Quantite y sont NOT NULL, laissees nulles ici pour les jeux qui creent la table sans
 -- elles). Un client « C » compte son emolument : 40 x 2 + 20 = 100. Les clients divers, le reste de leur ventilation apres leurs
 -- debours, au plus l'emolument : C02 ventile 80, debours 5 + 3 + 2 -> 70, plafonne a 50 ; C03 ventile 30, debours 10 -> 20 ; C04
 -- ventile 10, debours 15 -> rien (reste negatif). Periode : 100 + 50 + 20 + 0 = 170. Jumeaux : 1 000 le 1er du mois courant (hors
 -- periode) ; un an plus tot, le client C : 7. Les debours d'un client divers sont a 0, jamais NULL : la somme de RIG v2
 -- (artut_montant_inpi + artut_montant_bodacc + artut_montant_autre, :386) vaut NULL des qu'un montant l'est (mesure au banc : 190).
-IF OBJECT_ID(N'v2.ARTICLE_UTILISE') IS NULL
-    CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NOT NULL,
-        ARTUT_ID_INSTN int NULL, ARTUT_ID_CLIEN int NULL, ARTUT_CODE_ARTICLE varchar(32) NULL, ARTUT_PRIX_UHT money NULL,
-        ARTUT_QUANTITE smallint NULL, ARTUT_MONTANT_INPI money NULL, ARTUT_MONTANT_BODACC money NULL, ARTUT_MONTANT_AUTRE money NULL,
-        ARTUT_DATE_CREATION datetime NULL);
-IF OBJECT_ID(N'v2.VENTILATION') IS NULL
-    CREATE TABLE v2.VENTILATION (VENTI_ID_VENTI int NOT NULL PRIMARY KEY, VENTI_ID_PYEUR int NULL, VENTI_ID_ENCMT int NULL,
-        VENTI_ID_AFFRE int NULL, VENTI_ID_CLIEN int NULL, VENTI_MONTANT money NOT NULL, VENTI_DATE_VENTILATION datetime NULL);
 INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
     (1900601, 'B9COMPTE', '411B9COMPTE', 'BANC9 COMPTE', 'C', 0, 0), (1900602, 'B9DIV1', '411B9DIV1', 'BANC9 DIVERS UN', 'D', 0, 0),
     (1900603, 'B9DIV2', '411B9DIV2', 'BANC9 DIVERS DEUX', 'D', 0, 0), (1900604, 'B9DIV3', '411B9DIV3', 'BANC9 DIVERS TROIS', 'D', 0, 0);
 DECLARE @dixieme datetime = DATEADD(hour, 10, CAST(DATEADD(day, 9, @debut) AS datetime));
-INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT,
-    ARTUT_QUANTITE, ARTUT_MONTANT_INPI, ARTUT_MONTANT_BODACC, ARTUT_MONTANT_AUTRE, ARTUT_DATE_CREATION) VALUES
+INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc, IdClient, CodeArticle, PrixUnitaire,
+    Quantite, MontantInpi, MontantBodacc, MontantAutre, CreeLe) VALUES
     (1900601, 1900611, 96, 1900601, 'BANC9', 40, 2, NULL, NULL, NULL, @dixieme),
     (1900602, 1900611, 24, 1900601, 'BANC9', 20, 1, NULL, NULL, NULL, @dixieme),
     (1900603, 1900612, 60, 1900602, 'BANC9', 50, 1, 5, 3, 2, @dixieme),
@@ -72,7 +64,7 @@ INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TT
     (1900605, 1900614, 48, 1900604, 'BANC9', 40, 1, 0, 0, 15, @dixieme),
     (1900606, 1900611, 1200, 1900601, 'BANC9', 1000, 1, NULL, NULL, NULL, CAST(DATEADD(month, 1, @debut) AS datetime)),
     (1900607, 1900611, 8.4, 1900601, 'BANC9', 7, 1, NULL, NULL, NULL, DATEADD(year, -1, @dixieme));
-INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_AFFRE, VENTI_ID_CLIEN, VENTI_MONTANT) VALUES
+INSERT INTO jeu.Ventilation (Id, IdAffaire, IdClient, Montant) VALUES
     (1900601, 1900612, 1900602, 80), (1900602, 1900613, 1900603, 30), (1900603, 1900614, 1900604, 10);
 
 -- Les cellules. 1900603, 1900604, 1900611 : des fiches rec.* lues sous leurs noms V2 (1900611 : avec alias) ; 1900612 : une

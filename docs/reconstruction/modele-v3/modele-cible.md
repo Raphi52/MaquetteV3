@@ -1861,7 +1861,7 @@ erDiagram
 
 | Cible principale | Tables V2 | Ce que ça apporte | Fichiers |
 |---|---|---|---:|
-| `fac.LigneFacture` | `ARTICLE_UTILISE`, `ARTICLE_UTILISE_CHARGE` | Charge et texte d'une ligne (vide, un lecteur) : deux colonnes de la ligne. | 30 |
+| `fac.LigneFacture` | `ARTICLE_UTILISE` | Une ligne facturée ou à facturer ; `ARTICLE_UTILISE_CHARGE`, vide, n'est pas reprise (lot 7). | 30 |
 | `fac.EncaissementRejete` | `ENCAISSEMENT_EMIS_RATES`, `ENCAISSEMENT_RECUS_REJETES` | Paiement émis ou reçu qui a échoué : même forme (titre, date, montant, raison), Sens = Emis. | 6 |
 | `fac.Banque` | `BANQUE_EXPERTISE`, `BANQUE` | Mêmes colonnes que BANQUE (code, nom, adresse, lettre-chèque) : fac.Banque avec Usage = Expertise. | 14 |
 | `fac.ModePaiement` | `MODE_PAIEMENT_BANQUE` | La banque proposée pour un mode de paiement (18 lignes, une par mode) : une colonne du mode. | 7 |

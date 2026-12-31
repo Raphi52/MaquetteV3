@@ -32,7 +32,7 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Pièce manquante.
 resultat: fait
 contient: gratuite
-controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120009 => N|2|ARECLAREJ_9_IMP 1x2|0
+controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120009 => N|2|ARECLAREJ_9_IMP 1x2|0
 ---
 # Puis refusée, faute de réponse : la lettre et son recommandé, sans facture (RY refusées de RIG_DEV : 46 sur 46).
 geste: Creer
@@ -42,7 +42,7 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Sans réponse.
 valeur: Réclamation ou refus › Lettre de refus = Réclamation non régularisée
 resultat: fait
-controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120009 => O|2|ARECLAREJ_9_IMP 1x2, ARECLARET_23_IMP 1x2, ILRARRET_1_IMP 7x1|0
+controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120009 => O|2|ARECLAREJ_9_IMP 1x2, ARECLARET_23_IMP 1x2, ILRARRET_1_IMP 7x1|0
 ---
 # Le refus direct : une seule lettre, sans recommandé (37 sur 37 depuis août 2025).
 geste: Creer
@@ -52,7 +52,7 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Dossier déjà radié.
 valeur: Réclamation ou refus › Lettre de refus = Non-conformité
 resultat: fait
-controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120010 => O|2|ARECLARET_24_IMP 5x1|0
+controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120010 => O|2|ARECLARET_24_IMP 5x1|0
 ---
 # ROSS sur l'avis de l'URSSAF (90P, le plus récent) : l'avis fait une seconde mention, hors de l'extrait ; l'évènement est sans texte (29 ROSS sur 29 du tirage au sort du lot 23, 0 avant).
 geste: Creer

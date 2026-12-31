@@ -94,7 +94,7 @@ internal static partial class RejouerFormalite
             var id = instance["INSTN_ID_INSTN"];
             await Comparer("PARTIE", parties, await LireAsync(v3, "SELECT * FROM {PARTIE} WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", id)));
             await Comparer("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_NUM_ORDRE", ("@i", id)));
-            await Comparer("ARTICLE_UTILISE", articles, await LireAsync(v3, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE", ("@n", neuve["DMND_NUM_DEMANDE"])));
+            await Comparer("ARTICLE_UTILISE", articles, await LireAsync(v3, $"SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM {Cote("ARTICLE_UTILISE")} WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE", ("@n", neuve["DMND_NUM_DEMANDE"])));
             // Les editions nees a la validation ; les autres (signature, envoi) viennent ensuite.
             const string ordre = "ORDER BY DMNED_LIBELLE_DOCUMENT, DMNED_CODE_ENTITE_DESTINATAIRE";
             var nees = await LireAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION < DATEADD(minute, 30, @j) {ordre}", ("@d", idDemande), ("@j", d["DMND_DATE_VALIDATION"]));

@@ -96,7 +96,7 @@ internal static partial class RejouerFormalite
     };
 
     private static string Liens(string s) => $"d.DMND_ID_CTGR AS CATEGORIE, CASE WHEN d.DMND_ID_ARRV = o.DMND_ID_ARRV THEN 1 ELSE 0 END AS MEME_ARRIVEE FROM {(s == "v2" ? "{DEMANDE}" : s + ".DEMANDE")} AS d " +
-        $"JOIN {s}.FACTURE AS f ON EXISTS (SELECT 1 FROM {s}.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND a.ARTUT_COMMENTAIRE = 'Avoir de la facture N° ' + f.FACTU_NUMERO_FACTURE) JOIN {(s == "v2" ? "{DEMANDE}" : s + ".DEMANDE")} AS o ON o.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = @d";
+        $"JOIN {(s == "v2" ? "{FACTURE}" : s + ".FACTURE")} AS f ON EXISTS (SELECT 1 FROM {(s == "v2" ? "{ARTICLE_UTILISE}" : s + ".ARTICLE_UTILISE")} AS a WHERE a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE AND a.ARTUT_COMMENTAIRE = 'Avoir de la facture N° ' + f.FACTU_NUMERO_FACTURE) JOIN {(s == "v2" ? "{DEMANDE}" : s + ".DEMANDE")} AS o ON o.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE d.DMND_ID_DMND = @d";
 
     /// <summary>Rend 0 sans ecart, 4 avec, 1 si la V3 refuse, 2 pour une demande ou un jeu inutilisable.</summary>
     internal static async Task<int> GuichetAsync(IReadOnlyCollection<int> demandes, string adresse, string fichier, TextWriter sortie, string? source)
@@ -176,7 +176,7 @@ internal static partial class RejouerFormalite
         var facture = m.Groups[1].Value;
         await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET Nom = CONCAT('Rejoue : ', Nom) WHERE Nom = @nom AND Id >= @d", ("@nom", nom), ("@d", id));
         // RIG v2 refuse un client en sommeil (FrmGestionGene.frm:3186-3197) : il etait donc actif ce jour-la ; mis en sommeil depuis (une procedure close), il l'est de nouveau ici.
-        var reveil = await LireAsync(v3, "UPDATE fac.Client SET Statut = 'A' OUTPUT deleted.Abrege WHERE Statut <> 'A' AND Id = (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = @f)", ("@f", facture));
+        var reveil = await LireAsync(v3, "UPDATE fac.Client SET Statut = 'A' OUTPUT deleted.Abrege WHERE Statut <> 'A' AND Id = (SELECT IdClient FROM fac.Facture WHERE NumeroFacture = @f)", ("@f", facture));
         Task<List<Dictionary<string, object?>>> Articles(string filtre, object valeur) => LireAsync(v2, $"SELECT ARTUT_CODE_ARTICLE AS c, SUM(ABS(ARTUT_QUANTITE)) AS q FROM dbo.ARTICLE_UTILISE WHERE {filtre} = @v GROUP BY ARTUT_CODE_ARTICLE ORDER BY 1", ("@v", valeur));
         var (origine, annules) = (await Articles("ARTUT_NUMERO_FACTURE", facture), await Articles("ARTUT_NUM_DEMANDE", T(d, "DMND_NUM_DEMANDE")));
         string Texte(List<Dictionary<string, object?>> a) => string.Join("\n", a.Select(x => $"{T(x, "c")} x {T(x, "q")}"));
@@ -197,7 +197,7 @@ internal static partial class RejouerFormalite
             var commentaire = T((await LireAsync(v2, "SELECT FACTU_COMMENTAIRE AS c FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]))).Single(), "c");
             if (commentaire.Length > 0)
             {
-                var neuve = T((await LireAsync(v3, "SELECT FACTU_NUMERO_FACTURE AS n FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ("@n", ecrite[0]["n"]))).Single(), "n");
+                var neuve = T((await LireAsync(v3, "SELECT NumeroFacture AS n FROM fac.Facture WHERE NumeroDemande = @n", ("@n", ecrite[0]["n"]))).Single(), "n");
                 var note = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(greffe, "PROC_GCOM"), new GesteEcran(TypeGeste.Agir, ["AVOI" + neuve], new Dictionary<string, string> { ["Nouveau commentaire"] = commentaire }) { Nom = "Modifier le commentaire" }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
                 sortie.WriteLine($"  commentaire de l'agent « {commentaire} » : {(int)note.StatusCode}{(note.IsSuccessStatusCode ? "" : " " + await note.Content.ReadAsStringAsync())}");
             }
@@ -322,8 +322,8 @@ internal static partial class RejouerFormalite
             DECLARE @z varchar(11) = (SELECT 'Z' + RIGHT(CONCAT('0000000000', Id), 10) FROM rcs.Demande WHERE NumeroDemande = @n);
             IF @z IS NOT NULL
             BEGIN
-                UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = @z WHERE FACTU_NUM_DEMANDE = @n;
-                UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUM_DEMANDE = @z WHERE ARTUT_NUM_DEMANDE = @n;
+                UPDATE fac.Facture SET NumeroDemande = @z WHERE NumeroDemande = @n;
+                UPDATE fac.LigneFacture SET NumeroDemande = @z WHERE NumeroDemande = @n;
                 UPDATE rcs.Demande SET NumeroDemande = @z WHERE NumeroDemande = @n;
             END
             """, ("@n", numero));

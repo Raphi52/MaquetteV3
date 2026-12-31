@@ -11,4 +11,4 @@ controle: SELECT STRING_AGG(CONCAT(p.Id, ':', i.IdPersonne, ':', i.Denomination,
 controle: SELECT CONCAT(COUNT(*), '|', MAX(Denomination)) FROM rcs.Identite WHERE IdPersonne = 1106302 AND EstCourante = 1 => 1|ARRIVEE DU BANC
 controle: SELECT COUNT(*) FROM rcs.Surete WHERE Id IN (1106006, 1106007, 1106008) AND ModifieeLe = CAST(GETDATE() AS date) => 3
 controle: SELECT CONCAT(COUNT(*), '|', MAX(Etat), '|', MAX(Nom), '|', MAX(Numeros)) FROM rcs.Demande WHERE CodeFonction = 'TRA_INS' => 1|V|Transfert de 3 inscriptions de DEPART DU BANC à ARRIVEE DU BANC|2026C920006,2026C920007,2018C920008
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'TRA_INS' => 0
+controle: SELECT COUNT(*) FROM fac.Facture AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.CodeFonction = 'TRA_INS' => 0

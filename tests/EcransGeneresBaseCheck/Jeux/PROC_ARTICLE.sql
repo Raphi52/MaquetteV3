@@ -39,11 +39,6 @@ SET IDENTITY_INSERT fac.Article OFF;', N'@aujourdhui datetime', @aujourdhui;
 -- des versions, categories, ventilations, evenements et utilisations, a la definition du premier jeu qui les cree (PROC_CINS.sql,
 -- PROC_DCA.sql, Retires/PROC_TARIFS.sql : ce jeu passe avant eux, leurs IF OBJECT_ID les sautent puis leurs ALTER completent). Les
 -- periodes tarifaires 1 a 6 sont celles de PROC_DCA.sql (celles de RIG_DEV). Identifiants 2315xxx, codes « L15… ».
-IF OBJECT_ID(N'v2.ARTICLE_UTILISE') IS NULL
-    CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NOT NULL,
-        ARTUT_ID_INSTN int NULL, ARTUT_ID_CLIEN int NULL, ARTUT_CODE_ARTICLE varchar(32) NULL, ARTUT_PRIX_UHT money NULL,
-        ARTUT_QUANTITE smallint NULL, ARTUT_MONTANT_INPI money NULL, ARTUT_MONTANT_BODACC money NULL, ARTUT_MONTANT_AUTRE money NULL,
-        ARTUT_DATE_CREATION datetime NULL);
 
 EXEC sp_executesql N'
 SET IDENTITY_INSERT fac.CategorieArticle ON;
@@ -77,5 +72,5 @@ INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 0 FROM (VALUES (''L1
 SET IDENTITY_INSERT fac.ArticleParEvenement ON;
 INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, CodeArticle, Ordre) VALUES (2315701, ''L15EV'', ''24-L15V'', 1);
 SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
-INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE, ARTUT_DATE_CREATION) VALUES
+INSERT INTO jeu.LigneFacture (Id, MontantTtc, CodeArticle, PrixUnitaire, Quantite, CreeLe) VALUES
     (2315801, 3.60, ''24-L15V'', 3.00, 1, ''20250301''), (2315802, 4.80, ''L15USE'', 4.00, 1, ''20250301'');';

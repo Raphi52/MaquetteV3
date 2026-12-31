@@ -165,7 +165,6 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
         INSERT INTO v2.GED_RIG VALUES ('D1', 'maquette.html', @m1), ('D2', 'maquette.html', @m2), ('D3', 'maquette.html', @m3), ('D4', 'maquette.doc', 0x0102), ('SC', 'sceau.gif', @gif), ('FX', 'flux.xml', @flux);
         INSERT INTO v2.ELEMENT_FUSION VALUES (1, 'SCEAU', '', 1, 'SC');
         -- Un dossier du registre, pour remplir un courrier cree dans l'application.
-        CREATE TABLE v2.FACTURE (FACTU_NUM_DEMANDE varchar(20) NULL, FACTU_NUMERO_FACTURE varchar(20) NULL);
         SET IDENTITY_INSERT rcs.Demande ON;
         INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction) VALUES (10, 'D2612200001', 'V', '20261201', 'BANC');
         SET IDENTITY_INSERT rcs.Demande OFF;

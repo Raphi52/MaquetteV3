@@ -20,7 +20,7 @@ valeur: Adresse de l'ordre = Résidence Les Saisies
 valeur: Adresse de l'ordre = 38200 VIENNE
 resultat: fait
 contient: Lettre-chèque n° 7801 (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 1 compte remboursé, 50,00 €. Prochaine lettre-chèque : n° 7802.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE INNER JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.Id WHERE e.ENCMT_NUMERO_TITRE = '7801' AND e.ENCMT_MONTANT = -50 AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND e.ENCMT_DESIGNATION_BANQUE = 'BANQUE DES LETTRES 22' AND e.ENCMT_DESIGNATION_PAYEUR = 'Greffe du banc 22' AND e.ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND e.ENCMT_REMIS IS NULL AND e.ENCMT_ID_ARRV = d.IdArrivee AND v.VENTI_ID_CLIEN = 2269201 AND v.VENTI_MONTANT = -50 AND v.VENTI_ID_PYEUR IS NULL AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) AND a.Libelle = 'LC Comptes' AND d.CodeFonction = 'FACT' AND d.Etat = 'V' AND d.Nom = 'LC Comptes' => 1
+controle: SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id INNER JOIN rcs.Affaire AS a ON a.Id = v.IdAffaire INNER JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.Id WHERE e.NumeroTitre = '7801' AND e.Montant = -50 AND e.ModePaiement = 'L22RBT' AND e.NomBanque = 'BANQUE DES LETTRES 22' AND e.NomPayeur = 'Greffe du banc 22' AND e.DateEncaissement = CAST(CAST(GETDATE() AS date) AS datetime) AND e.NumeroRemise IS NULL AND e.IdArrivee = d.IdArrivee AND v.IdClient = 2269201 AND v.Montant = -50 AND v.IdPayeur IS NULL AND v.DateVentilation = CAST(CAST(GETDATE() AS date) AS datetime) AND a.Libelle = 'LC Comptes' AND d.CodeFonction = 'FACT' AND d.Etat = 'V' AND d.Nom = 'LC Comptes' => 1
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 7802
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCCLTCPTE' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ22_Comptes.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%M. Payeur Saisi%' AND DMNED_PARAMETRE_GENERATION LIKE '%38200 VIENNE%' AND DMNED_PARAMETRE_GENERATION LIKE '%CINQUANTE EUROS***%' => 1
 ---
@@ -31,7 +31,7 @@ valeur: Montant minimum = 1
 valeur: Banque de remboursement = BQ22
 resultat: fait
 message: Virement (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 1 compte remboursé, 45,00 €.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_MONTANT = -45 AND e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MODE_PAIEMENT = 'L22RBT' AND v.VENTI_ID_CLIEN = 2269205 AND v.VENTI_MONTANT = -45 => 1
+controle: SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE e.Montant = -45 AND e.NumeroTitre IS NULL AND e.ModePaiement = 'L22RBT' AND v.IdClient = 2269205 AND v.Montant = -45 => 1
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 7802
 ---
 # 8. L22CPE remboursé : plus de crédit, refusé en rouge, rien n'est écrit. Jumeau accepté : bloc 7.
@@ -51,13 +51,13 @@ valeur: Banque de remboursement = BQ22
 valeur: N° de la première lettre-chèque = 7810
 resultat: fait
 contient: Lettres-chèques n° 7810 à 7811 (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 2 comptes remboursés, 15,00 €. Prochaine lettre-chèque : n° 7812.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE (e.ENCMT_NUMERO_TITRE = '7810' AND v.VENTI_ID_CLIEN = 2269201 AND e.ENCMT_MONTANT = -10) OR (e.ENCMT_NUMERO_TITRE = '7811' AND v.VENTI_ID_CLIEN = 2269202 AND e.ENCMT_MONTANT = -5) => 2
+controle: SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE (e.NumeroTitre = '7810' AND v.IdClient = 2269201 AND e.Montant = -10) OR (e.NumeroTitre = '7811' AND v.IdClient = 2269202 AND e.Montant = -5) => 2
 # NF525 : chaque lettre-chèque est un encaissement qui entre dans la file de trg_AfterInsertEncaissement (SignatureNf525V2.cs).
-controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS f INNER JOIN v2.ENCAISSEMENT AS e ON CONVERT(nvarchar(25), e.ENCMT_ID_ENCMT) = f.ID_DOCUMENT WHERE f.TABLE_SOURCE = 'ENCAISSEMENT' AND f.STATUT = 0 AND e.ENCMT_NUMERO_TITRE IN ('7810', '7811') => 2
+controle: SELECT COUNT(*) FROM soc.FileTraitement AS f INNER JOIN fac.Encaissement AS e ON CONVERT(nvarchar(25), e.Id) = JSON_VALUE(f.Charge, '$.Document') WHERE f.Traitement = N'signature-nf525' AND JSON_VALUE(f.Charge, '$.Source') = 'ENCAISSEMENT' AND f.Etat = N'en attente' AND e.NumeroTitre IN ('7810', '7811') => 2
 # NF525 des FACTURES (lot 22, SignatureNf525V2.cs) : ce jeu passe après tous les autres ; chaque facture que la V3 a écrite pendant le banc
 # (série FACV3, « V3-… ») avec ses articles est UNE fois dans la file de trg_AfterInsertFacture (FACTURE.sql, « @Cpt <> 0 », au base.Sauve
 # qui suit SaveArticleUtilise, Facture.cs:1092-1115) ; et il y en a (sinon le premier contrôle serait vrai sans rien prouver).
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE LIKE 'V3-%' AND EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE) AND (SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS t WHERE t.TABLE_SOURCE = 'FACTURE' AND t.STATUT = 0 AND t.ID_DOCUMENT = f.FACTU_NUMERO_FACTURE) <> 1 => 0
-controle: SELECT CASE WHEN COUNT(*) >= 10 THEN 'oui' ELSE 'non' END FROM v2.FILE_TRAITEMENT AS t INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = t.ID_DOCUMENT WHERE t.TABLE_SOURCE = 'FACTURE' AND f.FACTU_NUMERO_FACTURE LIKE 'V3-%' => oui
+controle: SELECT COUNT(*) FROM fac.Facture AS f WHERE f.NumeroFacture LIKE 'V3-%' AND EXISTS (SELECT 1 FROM fac.LigneFacture AS a WHERE a.NumeroFacture = f.NumeroFacture) AND (SELECT COUNT(*) FROM soc.FileTraitement AS t WHERE t.Traitement = N'signature-nf525' AND JSON_VALUE(t.Charge, '$.Source') = 'FACTURE' AND t.Etat = N'en attente' AND JSON_VALUE(t.Charge, '$.Document') = f.NumeroFacture) <> 1 => 0
+controle: SELECT CASE WHEN COUNT(*) >= 10 THEN 'oui' ELSE 'non' END FROM soc.FileTraitement AS t INNER JOIN fac.Facture AS f ON f.NumeroFacture = JSON_VALUE(t.Charge, '$.Document') WHERE t.Traitement = N'signature-nf525' AND JSON_VALUE(t.Charge, '$.Source') = 'FACTURE' AND f.NumeroFacture LIKE 'V3-%' => oui
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 7812
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom = 'LC Comptes' AND CodeFonction = 'FACT' AND Etat = 'V' => 4

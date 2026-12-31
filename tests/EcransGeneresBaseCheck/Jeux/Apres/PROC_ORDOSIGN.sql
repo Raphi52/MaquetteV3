@@ -51,4 +51,4 @@ INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC, 
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, EstEnCours, IdAffaire,
                         ValideeLe, Nom) VALUES
     (2000170, ''D2620017000'', ''V'', ''MJUD'', ''2026-03-06'', 0, 2000170, ''2026-03-06T15:53:13'', ''MISE AU ROLE DATE PC'');
-INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES (''26-020170'', ''D2620017000'');', N'@aujourdhui datetime', @aujourdhui;
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES (''26-020170'', ''D2620017000'');', N'@aujourdhui datetime', @aujourdhui;

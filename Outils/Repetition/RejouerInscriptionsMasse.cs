@@ -87,7 +87,7 @@ internal static partial class RejouerFormalite
         Pareil("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"), Pareil("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_ID_ARTUT"),
         // Le lot est rouvert des deux cotes a l'etat « émis » de RIG v2 : l'envoi au concentrateur n'est pas un geste de cet ecran.
         ("EDI_IM_LOT", "SELECT IMLOT_NUMERO_EDI, IIF(IMLOT_ETAT_TRAITEMENT = 'E', 'F', IMLOT_ETAT_TRAITEMENT) AS IMLOT_ETAT_TRAITEMENT, IMLOT_DATE_ARRIVEE, IMLOT_NUMERO_FACTURE FROM dbo.EDI_IM_LOT WHERE IMLOT_ID_DMND = @d ORDER BY IMLOT_NUMERO_EDI",
-            "SELECT IMLOT_NUMERO_EDI, IMLOT_ETAT_TRAITEMENT, IMLOT_DATE_ARRIVEE, (SELECT FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n) AS IMLOT_NUMERO_FACTURE FROM v2.EDI_IM_LOT WHERE IMLOT_ID_DMND = @d ORDER BY IMLOT_NUMERO_EDI", ""),
+            "SELECT IMLOT_NUMERO_EDI, IMLOT_ETAT_TRAITEMENT, IMLOT_DATE_ARRIVEE, (SELECT fac.Facture.NumeroFacture FROM fac.Facture WHERE fac.Facture.NumeroDemande = @n) AS IMLOT_NUMERO_FACTURE FROM v2.EDI_IM_LOT WHERE IMLOT_ID_DMND = @d ORDER BY IMLOT_NUMERO_EDI", ""),
     ];
 
     /// <summary>Ce que l'edition devient une fois demandee (l'imprimante, la generation), et ce qu'un autre service pose : hors du geste.</summary>
@@ -147,7 +147,7 @@ internal static partial class RejouerFormalite
             var (avant, apres) = (await LireAsync(v2, t.V2, a.P), await LireAsync(v3, t.V3, b.P));
             var autreTarif = false;
             if (t.Nom is "FACTURE" or "ARTICLE_UTILISE" && Periode((await LireAsync(v2, "SELECT TOP (1) ARTUT_CODE_ARTICLE AS C FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n", a.P)).FirstOrDefault())
-                != Periode((await LireAsync(v3, "SELECT TOP (1) ARTUT_CODE_ARTICLE AS C FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n", b.P)).FirstOrDefault()))
+                != Periode((await LireAsync(v3, "SELECT TOP (1) CodeArticle AS C FROM fac.LigneFacture WHERE NumeroDemande = @n", b.P)).FirstOrDefault()))
             {
                 // Une facture au tarif d'avant (« 24-116 » ; « 26-116 » depuis mars 2026) : la V3 applique celui d'aujourd'hui. Le prix V3 se compare au prix que RIG v2 donne au MEME article aujourd'hui
                 // (la table ARTICLE de RIG_DEV) ; les totaux de la facture en decoulent.

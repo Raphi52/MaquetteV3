@@ -72,7 +72,7 @@ controle: SELECT COUNT(*) FROM fac.SoldeClient WHERE IdClient = 2207213 => 1
 controle: SELECT COUNT(*) FROM fac.SoldeClient WHERE IdClient IN (2207214, 2207215, 2207216) => 3
 # Le solde relu tombe juste : le relevé du compte 2207211 au 01/02/2000 = son solde du 01/11/1999 + toutes ses ventilations - toutes
 # ses factures d'avant le 01/02/2000.
-controle: SELECT CAST(-50.00 + (SELECT SUM(VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = 2207211 AND VENTI_DATE_VENTILATION < '20000201') - (SELECT SUM(FACTU_MONTANT_TTC) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = 2207211 AND FACTU_DATE_CREATION >= '19991101' AND FACTU_DATE_CREATION < '20000201') - (SELECT Montant FROM fac.SoldeClient WHERE IdClient = 2207211 AND DateSolde = '20000201') AS decimal(19,2)) => 0.00
+controle: SELECT CAST(-50.00 + (SELECT SUM(fac.Ventilation.Montant) FROM fac.Ventilation WHERE fac.Ventilation.IdClient = 2207211 AND fac.Ventilation.DateVentilation < '20000201') - (SELECT SUM(fac.Facture.MontantTtc) FROM fac.Facture WHERE fac.Facture.IdClient = 2207211 AND fac.Facture.DateFacture >= '19991101' AND fac.Facture.DateFacture < '20000201') - (SELECT Montant FROM fac.SoldeClient WHERE IdClient = 2207211 AND DateSolde = '20000201') AS decimal(19,2)) => 0.00
 # Aucun solde parti de 1800 (DBDateTime.ValeurNull de la V2, pour un compte sans aucune date) : la V3 ne le reprend pas.
 controle: SELECT COUNT(*) FROM fac.SoldeClient WHERE DateSolde < '19000101' => 0
 ---

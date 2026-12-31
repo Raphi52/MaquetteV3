@@ -47,7 +47,7 @@ ids: 2470006
 valeur: Tiers payeur = L14A
 resultat: fait
 message: Écritures passées au tiers payeur L14A, qui devient le payeur par défaut de la PC : 26RJ7406 (1 facture, 1 encaissement).
-controle: SELECT CONCAT((SELECT FACTU_ID_PYEUR FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '24-PCM-006'), '|', (SELECT VENTI_ID_PYEUR FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2470601), '|', (SELECT PRCLL_ID_PYEUR FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 2470106)) => 2400201|2400201|2400201
+controle: SELECT CONCAT((SELECT fac.Facture.IdPayeur FROM fac.Facture WHERE fac.Facture.NumeroFacture = '24-PCM-006'), '|', (SELECT fac.Ventilation.IdPayeur FROM fac.Ventilation WHERE fac.Ventilation.Id = 2470601), '|', (SELECT PRCLL_ID_PYEUR FROM jeu.ProcedureCollectiveV2 WHERE PRCLL_ID_PRCLL = 2470106)) => 2400201|2400201|2400201
 ---
 # 6. « Provisionner » 26RJ7403 (AjoutProvision :4222-4380) : l'affaire « VENTILATION du compte client : 26RJ7403 », sa demande, l'encaissement de 30,00
 # en chèque (L15CH) ventilé sur le compte, au payeur de sa PC (TPG).
@@ -59,7 +59,7 @@ valeur: Payeur = CORDAGE BANC
 resultat: fait
 contient: Provision ajoutée avec succès : encaissement n°
 contient: de 30,00 € (L15CH) ventilé sur le compte 26RJ7403.
-controle: SELECT CONCAT(a.Libelle, '|', d.Nom, '|', CAST(v.VENTI_MONTANT AS decimal(19,2)), '|', v.VENTI_ID_PYEUR, '|', e.ENCMT_DESIGNATION_PAYEUR) FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.Id WHERE a.Libelle = 'VENTILATION du compte client : 26RJ7403' => VENTILATION du compte client : 26RJ7403|VENTILATION du Cmpt 26RJ7403|30.00|2400206|CORDAGE BANC
+controle: SELECT CONCAT(a.Libelle, '|', d.Nom, '|', CAST(v.Montant AS decimal(19,2)), '|', v.IdPayeur, '|', e.NomPayeur) FROM fac.Ventilation AS v JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement JOIN rcs.Affaire AS a ON a.Id = v.IdAffaire JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.Id WHERE a.Libelle = 'VENTILATION du compte client : 26RJ7403' => VENTILATION du compte client : 26RJ7403|VENTILATION du Cmpt 26RJ7403|30.00|2400206|CORDAGE BANC
 ---
 # 7. « Porter une facture » sur 26RJ7404 (m_NouvelleFactTotal) : la facture de la saisie rapide (article principal L13PR01), au payeur de sa PC.
 geste: Agir Porter une facture
@@ -74,7 +74,7 @@ geste: Agir Avoir global
 ids: 2470004
 resultat: fait
 contient: pour le compte 26RJ7404 :
-controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS u JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE WHERE f.FACTU_ID_CLIEN = 2470004 AND u.ARTUT_CODE_ARTICLE = 'LIBRE' AND u.ARTUT_QUANTITE = -1 AND f.FACTU_MONTANT_TTC < 0 AND u.ARTUT_LIBELLE LIKE 'Avoir global à %' => 2
+controle: SELECT COUNT(*) FROM fac.LigneFacture AS u JOIN fac.Facture AS f ON f.NumeroFacture = u.NumeroFacture WHERE f.IdClient = 2470004 AND u.CodeArticle = 'LIBRE' AND u.Quantite = -1 AND f.MontantTtc < 0 AND u.Libelle LIKE 'Avoir global à %' => 2
 ---
 # 9. « Avoir global hors débours » d'un compte en sommeil (26RJ7409) : le refus de RIG v2 (mnuAvoirGlobalEmol_Click :3394-3397), sur sa ligne.
 geste: Agir Avoir global hors débours

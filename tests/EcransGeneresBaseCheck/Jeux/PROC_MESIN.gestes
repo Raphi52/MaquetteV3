@@ -157,8 +157,8 @@ valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = EXORD · commentaire : 26E16901 ordonnance de taxe
 resultat: fait
 message: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}00134 validée ; facture n°V3-26-000051 de 9,73 € TTC (dont TVA 1,62 €) pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
-controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.NumeroIndicatif = '2026M16901' AND d.EstFacturee = 1 AND a.ARTUT_ID_AFFRE = 1616921 AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND ((a.ARTUT_CODE_ARTICLE = '26-EXORD' AND a.ARTUT_ID_TITRE_LIE IS NULL AND a.ARTUT_COMMENTAIRE = '26E16901 ordonnance de taxe') OR (a.ARTUT_CODE_ARTICLE IN ('26-1', '26-23', '26-9') AND a.ARTUT_ID_TITRE_LIE IS NOT NULL)) => 4
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_REFERENCES_CLIENT = '2026M16901' AND f.FACTU_NUMERO_FACTURE IN (SELECT a.ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_CODE_ARTICLE = '26-EXORD') => 1
+controle: SELECT COUNT(*) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.NumeroIndicatif = '2026M16901' AND d.EstFacturee = 1 AND a.IdAffaire = 1616921 AND ISNULL(a.NumeroFacture, '') <> '' AND ((a.CodeArticle = '26-EXORD' AND a.IdLigneLiee IS NULL AND a.Commentaire = '26E16901 ordonnance de taxe') OR (a.CodeArticle IN ('26-1', '26-23', '26-9') AND a.IdLigneLiee IS NOT NULL)) => 4
+controle: SELECT COUNT(*) FROM fac.Facture AS f WHERE f.ReferenceClient = '2026M16901' AND f.NumeroFacture IN (SELECT a.NumeroFacture FROM fac.LigneFacture AS a WHERE a.CodeArticle = '26-EXORD') => 1
 ---
 # 12. Une mesure dont l'instance n'a ni nom ni affaire (1500904), type AUT15 : le code des diligences est celui de l'operation DEPOTDIL (EXDEPOTDIL),
 #     TYPE_OPERATION_MESURE, vide dans RIG_DEV, n'etant pas reprise (lot 22 du plan-ed72ac5b) ; sa demande a deux dossiers, la mesure (2F) et son instance, sur une affaire neuve.

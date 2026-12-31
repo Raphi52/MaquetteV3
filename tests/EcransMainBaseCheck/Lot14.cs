@@ -125,10 +125,10 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
             INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES
                 ('20260101', 10, 2400701, NULL), ('20260201', 20, 2400701, NULL), ('20260301', 30, 2400701, NULL), ('20260401', 40, 2400701, NULL),
                 ('20260501', 50, 2400701, NULL), ('20260601', 60, 2400701, NULL), ('20260701', 70.5, 2400701, NULL);
-            INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_ID_CLIEN, FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION) VALUES
+            INSERT INTO jeu.Facture (NumeroFacture, IdClient, DateFacture, DateComptabilisation) VALUES
                 ('F14-1', 2400701, '20260105', '19000101'), ('F14-2', 2400701, '20260905', '19000101');
-            INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DATE_COMPTABILISATION) VALUES (2400721, '20260310', '19000101');
-            INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_CLIEN, VENTI_ID_ENCMT, VENTI_MONTANT) VALUES (2400731, 2400701, 2400721, 12);
+            INSERT INTO jeu.Encaissement (Id, DateEncaissement, DateComptabilisation) VALUES (2400721, '20260310', '19000101');
+            INSERT INTO jeu.Ventilation (Id, IdClient, IdEncaissement, Montant) VALUES (2400731, 2400701, 2400721, 12);
             INSERT INTO fac.ClientContact (IdClient, Nom, Prenom, Fonction, Portable, Email)
             VALUES (2400701, 'CONTACT', 'Jean', 'Associe', '0600000001', 'jean@banc.fr');
             """);

@@ -15,7 +15,7 @@ controle: SELECT Etat FROM rcs.DemandeLiee WHERE Id = 9030101 => V
 controle: SELECT CONCAT(a.NumeroVoie, ' ', a.NomVoie, ' ', a.CodePostal) FROM rcs.DossierPhysique AS p JOIN rcs.Adresse AS a ON a.Id = p.IdAdresseDomicile WHERE p.IdDossier = 9030101 => 9 des Lilas 38100
 controle: SELECT NomCommercial FROM rcs.Etablissement WHERE IdDossier = 9030101 AND TypeAdresse = 'EPP' AND EstSupprime = 0 => LA MERCERIE
 controle: SELECT STRING_AGG(RTRIM(v.TypeEvenement), ',') WITHIN GROUP (ORDER BY v.Ordre) FROM rcs.EvenementRegistre AS v JOIN rcs.DemandeLiee AS d ON d.IdAction = v.IdAction WHERE d.Id = 9030101 => DOMI,NOCOP
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2690301001' => 26-RCMPP,26-43,831
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2690301001' => 26-RCMPP,26-43,831
 controle: SELECT b.BDCCR_TYPE_BODACC FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc WHERE d.Id = 9030101 => B0001
 ---
 # Un micro-entrepreneur arrête pour un temps : le dossier est en sommeil, son établissement reste ouvert, rien n'est facturé.
@@ -26,7 +26,7 @@ valeur: Commerçant › Cessation temporaire d'activité (CTEM) = oui
 resultat: fait
 controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(10), DateCessation, 23)) FROM rcs.Dossier WHERE Id = 9030102 => 2|2026-11-20
 controle: SELECT CAST(EstSupprime AS int) FROM rcs.Etablissement WHERE Id = 9030102 => 0
-controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2690301002' => 0
+controle: SELECT COUNT(*) FROM fac.LigneFacture WHERE NumeroDemande = 'D2690301002' => 0
 ---
 # Un agent commercial prend un nom d'usage et déclare son conjoint : ses articles à lui, sans annonce.
 geste: Creer
@@ -41,7 +41,7 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT CONCAT(i.NomUsage, '|', CAST(p.EstConjointCollaborateur AS int)) FROM rcs.InscritPhysique AS i JOIN rcs.DossierPhysique AS p ON p.IdDossier = i.IdDossier WHERE i.IdDossier = 9030103 => Vasseur-Blin|1
 controle: SELECT STRING_AGG(RTRIM(v.TypeEvenement), ',') WITHIN GROUP (ORDER BY v.Ordre) FROM rcs.EvenementRegistre AS v JOIN rcs.DemandeLiee AS d ON d.IdAction = v.IdAction WHERE d.Id = 9030103 => NUSA,COLL
-controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_QUANTITE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2690301003' => 26-RCMAC:1,26-62:1,26-63:4,802:1
+controle: SELECT STRING_AGG(CONCAT(CodeArticle, ':', Quantite), ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2690301003' => 26-RCMAC:1,26-62:1,26-63:4,802:1
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = 9030103 AND a.IdAnnonceBodacc IS NOT NULL => 0
 ---
 # Sa déclaration d'affectation du patrimoine modifiée, avec un nom d'usage : la mention nomme le patrimoine, l'article 65 s'ajoute au 43, et l'annonce dit le changement de nom.
@@ -53,7 +53,7 @@ valeur: Autres évènements › Autres évènements = [{"Évènement": "MDAP"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT REPLACE(REPLACE(m.Texte, CHAR(13), ''), CHAR(10), '/') FROM rcs.Mention AS m JOIN rcs.DemandeLiee AS d ON d.IdAction = m.IdAction WHERE d.Id = 9030106 AND m.TypeMention = 'MDAP' => Modification d'une déclaration d'affectation du patrimoine :/Dénomination : LES LAINES DE LUCIE/à compter du 20/11/2026
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2690301006' => 26-RCMPP,26-43,26-65,831
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2690301006' => 26-RCMPP,26-43,26-65,831
 controle: SELECT CASE WHEN x.BDCRCX_DESCRIPTIF LIKE '%Modification du nom d''usage.%' THEN 'dit' ELSE 'tu' END FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9030106 => dit
 ---
 # Sans patrimoine affecté au dossier, il n'y a pas de déclaration à modifier.

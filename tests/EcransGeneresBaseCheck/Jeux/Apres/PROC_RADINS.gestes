@@ -10,7 +10,7 @@ contient: Inscription 2022C910001 radiée le 10/02/2026
 controle: SELECT CONCAT(CONVERT(varchar(10), r.DateEffet, 23), '|', r.Texte, '|', r.NumeroRegistre, '|', a.TypeActe, '|', f.NumeroRegistre) FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Radiation') AS r JOIN rcs.ActeSurete AS a ON a.IdFormalite = r.Id AND a.IdSurete = r.IdSurete JOIN (SELECT * FROM rcs.FormaliteSurete WHERE DateFormalite IS NOT NULL) AS f ON f.Id = r.Id WHERE r.IdSurete = 1102001 => 2026-02-10|Radiation entière et définitive suivant bordereau de radiation en date du 01/02/2026|22e0910001|BR|22e0910001
 controle: SELECT CONCAT(Etat, '|', Nom, '|', NumeroIndicatif, '|', Numeros) FROM rcs.DemandeLiee WHERE CodeFonction = 'RAD_INS' AND IdSurete = 1102001 => V|Radiation de l'inscription 2022C910001 prise à l'encontre de DEBITEUR 1|2022C910001|22e0910001
 controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.CodeFonction = 'RAD_INS' AND d.IdSurete = 1102001 => LETTRE_ENVOI_ENDETTE,FACT_3_IMP,LOT2_CRADINS_1_IMP,BORDACTE_1_IMP
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'RAD_INS' AND d.IdSurete = 1102001 => 1
+controle: SELECT COUNT(*) FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.CodeFonction = 'RAD_INS' AND d.IdSurete = 1102001 => 1
 ---
 # 2. La même, une seconde fois : refusée.
 geste: Enregistrer
@@ -29,7 +29,7 @@ valeur: Radiation › Texte de la radiation = Texte de l'agent
 valeur: Facturation › Ne pas facturer = oui
 resultat: fait
 contient: non facturée
-controle: SELECT CONCAT(d.Etat, '|', r.Texte, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d JOIN (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Radiation') AS r ON r.IdSurete = d.IdSurete WHERE d.Id = 1102602 => V|Texte de l'agent|0
+controle: SELECT CONCAT(d.Etat, '|', r.Texte, '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = d.NumeroDemande)) FROM rcs.DemandeLiee AS d JOIN (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Radiation') AS r ON r.IdSurete = d.IdSurete WHERE d.Id = 1102602 => V|Texte de l'agent|0
 ---
 # Lot 7 du plan-502d009e. Une hypothèque fluviale (PENICHE DU BANC, données fabriquées) se radie comme une autre ; elle garde son bateau.
 geste: Enregistrer
@@ -82,4 +82,4 @@ contient: Infogreffe visait l'inscription 2022C910099
 controle: SELECT CONCAT(d.Etat, '|', d.IdSurete, '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.Id = 1102621 => V|1102021|RAD26FC21 - Radiation de l'inscription 2022C910021 prise à l'encontre de DEBITEUR 21
 controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', a.IdPieceDemat, '|', f.Nature), ' / ') FROM rcs.ActeSurete AS a LEFT JOIN rcs.FormaliteSurete AS f ON f.Id = a.IdFormalite WHERE a.IdSurete = 1102021 => BR|20251215|1102931|Radiation
 controle: SELECT CONCAT(r.DMTRSM_ARCHIVAGE_ETAT, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE)) FROM v2.DEMAT_RSM AS r JOIN v2.DEMAT_MAJFO AS m ON m.MAJFO_ID_DMTRSM = r.DMTRSM_ID_DMTRSM WHERE r.DMTRSM_ID_DMTRSM = 1102921 => 1|IFG_RSM_FIN|1
-controle: SELECT c.Abrege FROM v2.FACTURE AS f JOIN fac.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUM_DEMANDE = '26911020621' => L3CPT
+controle: SELECT c.Abrege FROM fac.Facture AS f JOIN fac.Client AS c ON c.Id = f.IdClient WHERE f.NumeroDemande = '26911020621' => L3CPT

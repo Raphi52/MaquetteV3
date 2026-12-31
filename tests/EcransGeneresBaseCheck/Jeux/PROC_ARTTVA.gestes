@@ -51,7 +51,7 @@ valeur: Compte d'émoluments = 706
 valeur: Création des comptes › Créer les comptes absents = oui
 resultat: fait
 message: Taux de TVA L15N25 créé : 25,50 %, applicable depuis le {J+0} ; compte créé en comptabilité : 70600000.
-controle: SELECT CONCAT(CAST(ARTUT_PRIX_UHT AS decimal(9, 2)), '/', CAST(ARTUT_MONTANT_TTC AS decimal(9, 2))) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = 2100951 => 350.00/840.00
+controle: SELECT CONCAT(CAST(PrixUnitaire AS decimal(9, 2)), '/', CAST(MontantTtc AS decimal(9, 2))) FROM fac.LigneFacture WHERE Id = 2100951 => 350.00/840.00
 controle: SELECT CONCAT(Libelle, '/', CAST(Taux AS decimal(5, 2)), '/', NumeroCompteTva, '/', NumeroCompteEmolument, '/', CASE WHEN CAST(DateApplication AS date) = CAST(GETDATE() AS date) THEN 'du jour' ELSE 'autre' END) FROM fac.TauxTva WHERE Code = 'L15N25' => TVA à 25.5 banc/25.50/44571400/70600000/du jour
 controle: SELECT CONCAT(c.Libelle, '/', c.Nature, '/', c.SensSaisie, '/', CASE WHEN c.IdTauxTva = t.Id THEN 'lie' ELSE 'non lie' END, '/', c.BlocNotes) FROM fac.Compte AS c JOIN fac.TauxTva AS t ON t.Code = 'L15N25' WHERE c.Code = '70600000' => Emolument HT à 25,5/PRO/C/lie/Création automatique via l'outil des taux de Tva.
 controle: SELECT TOP (1) Code FROM fac.TauxTva WHERE DateApplication <= GETDATE() AND Code NOT LIKE 'D%' AND Taux <> 0 ORDER BY DateApplication DESC => L15N25
