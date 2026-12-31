@@ -185,7 +185,7 @@ public static class DepotsCoffreFort
             "MESURE" => Par("'M', MSINS_ID_MSINS", "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUMERO_SOURCE"),
             "DECI_JUDICIAIRE" => "SELECT TOP (1) 'I', IdInstance FROM pcol.Decision WHERE NumeroSource = @v",
             "DECISION_JUD" or "REDA_DECI_JUD" => "SELECT 'I', IdInstance FROM pcol.Decision WHERE Id = @n",
-            "PARTIE" when mere => "SELECT TOP (1) 'I', PRT_ID_INSTN FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v",
+            "PARTIE" when mere => "SELECT TOP (1) 'I', IdInstance FROM pcol.Partie WHERE NumeroSource = @v",
             "MDJ" when mere => "SELECT TOP (1) 'C', IdProcedure FROM pcol.MandataireDesigne WHERE IdMandataireJudiciaire = @n AND IdProcedure IS NOT NULL ORDER BY Id",
             "MAH" when mere => "SELECT TOP (1) 'P', IdPrevention FROM pcol.MandataireDesigne WHERE IdMandataireJudiciaire = @n AND IdPrevention IS NOT NULL ORDER BY Id",
             "ADJ" when mere => "SELECT TOP (1) 'C', d.IdProcedure FROM pcol.MandataireDesigne AS d JOIN pcol.MandataireNomme AS m ON m.Id = d.IdMandataireJudiciaire WHERE m.Abrege = @v AND d.IdProcedure IS NOT NULL ORDER BY d.Id",
