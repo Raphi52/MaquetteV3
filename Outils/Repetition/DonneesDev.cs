@@ -1582,6 +1582,10 @@ public static partial class PreparationDonneesDev
             // L'adresse d'un creancier et celle d'un creancier du repertoire, sans cle elles aussi : la V3 en a une (rcs.PartieSurete, rcs.Identite, lot 28).
             new("CREANCIER", ["CREND_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             new("CREANCIER_REPERTO", ["CRRPR_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            // Les adresses d'une creance recue d'un mandataire, sans cle elles aussi : la V3 en a une (pcol.CreanceRecue). Mesure le 01/01/2027 : 32 creances et
+            // 12 contestations rejetees a l'import, le jeu entier refuse (lot 24 du plan-30d57fd7).
+            new("CREANCE_TRANSITOIRE", ["CRTRA_ID_ADRBS_CR"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            new("CREANCE_TRANSITOIRE", ["CRTRA_ID_ADRBS_MAND"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             // La demande d'une saisie en cours, sans cle elle aussi (rcs.SaisieDemande, lot 29).
             new("ETAPE", ["ETP_IDDMD"], "DEMANDE", ["DMND_ID_DMND"]),
             // Le dossier et l'entreprise d'une prevention, sans cle eux aussi : la V3 en a une (pcol.Prevention, lot 22).

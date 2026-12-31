@@ -952,8 +952,9 @@ controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ' x', ARTUT_QUANTITE), ',
 # 24-2. LA CIVILITÉ « ND » d'une partie (#1652, OPE_PARTIE._VerifierCiviliteNonDeterminee) : enregistrée, avec l'alerte. Jumeau : 24-3.
 geste: Enregistrer
 ids: 1338101
-valeur: Demandeurs › N° de la partie = 1
-valeur: Demandeurs › Civilité = ND
+valeur: Parties › Partie = Demandeur
+valeur: Parties › N° de la partie = 1
+valeur: Parties › Civilité = ND
 resultat: fait
 contient: cette affaire ne pourra pas être centralisée tant qu'il y a des civilités ND
 controle: SELECT PRT_CIVILITE FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 1338301 => ND
@@ -961,7 +962,8 @@ controle: SELECT PRT_CIVILITE FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 1338301
 # 24-3. La civilité remise : plus d'alerte.
 geste: Enregistrer
 ids: 1338101
-valeur: Demandeurs › N° de la partie = 1
-valeur: Demandeurs › Civilité = PM
+valeur: Parties › Partie = Demandeur
+valeur: Parties › N° de la partie = 1
+valeur: Parties › Civilité = PM
 resultat: fait
 controle: SELECT PRT_CIVILITE FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 1338301 => PM
