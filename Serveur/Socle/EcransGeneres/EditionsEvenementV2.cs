@@ -1762,12 +1762,20 @@ internal static class EditionsEvenementV2
     /// </summary>
     internal static async Task<int?> ModeEnvoiAsync(GesteEnCours geste, bool impression, string? mode, bool coffre, bool courriel, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'commun.RIG_PARAMETRE')", ct) is DBNull or null
-            || await RelancesRsurv.Scalaire(geste, """
-                SELECT TOP (1) PARAM_VALEUR_BOOL FROM commun.RIG_PARAMETRE WHERE PARAM_NOM = 'MODE_ENVOI_LRAR_ACTIF'
-                  AND (PARAM_CODE_GREFFE IS NULL OR PARAM_CODE_GREFFE = (SELECT TOP (1) CodeGreffe FROM ref.InformationGreffe)) ORDER BY PARAM_CODE_GREFFE DESC, PARAM_ID DESC
-                """, ct) is not true) return null;
+        if (!await ModeEnvoiActifAsync(geste.Base, geste.Transaction, ct)) return null;
         return (impression ? mode switch { "LRAR" => 64, "LR" => 1024, _ => 8 } : 0) + (coffre ? 128 : 0) + (courriel ? 512 : 0);
+    }
+
+    /// <summary>Le parametre MODE_ENVOI_LRAR_ACTIF du greffe : le sien, sinon le commun ; table absente, inactif.</summary>
+    internal static async Task<bool> ModeEnvoiActifAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
+    {
+        await using (var table = new SqlCommand("SELECT OBJECT_ID(N'commun.RIG_PARAMETRE')", cn, tx))
+            if (await table.ExecuteScalarAsync(ct) is DBNull or null) return false;
+        await using var reglage = new SqlCommand("""
+            SELECT TOP (1) PARAM_VALEUR_BOOL FROM commun.RIG_PARAMETRE WHERE PARAM_NOM = 'MODE_ENVOI_LRAR_ACTIF'
+              AND (PARAM_CODE_GREFFE IS NULL OR PARAM_CODE_GREFFE = (SELECT TOP (1) CodeGreffe FROM ref.InformationGreffe)) ORDER BY PARAM_CODE_GREFFE DESC, PARAM_ID DESC
+            """, cn, tx);
+        return await reglage.ExecuteScalarAsync(ct) is true;
     }
 
     /// <summary>EntiteXML.DOCUMENT_INTERNE : la designation d'une edition au document interne.</summary>

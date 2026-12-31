@@ -789,6 +789,7 @@ internal static class Banc
         var (_, sansSceau) = await EcrireAsync(http, new DemandeCourrier("DOSSIER_RCS", "3950201", RoutesCourriers.CodeCourrierVide) { Sans = ["sceau", "villeDate", "autre"] });
         var retires = await Valeur(b.Greffe.Connexion, "SELECT MAX(CONVERT(nvarchar(200), DMNED_PARAMETRE_GENERATION)) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ("@d", Resultat(sansSceau)?.Ids.FirstOrDefault() ?? "0"));
         exiger(retires == "<PARAMETRES SANS=\"villeDate,sceau\" />", $"TRA-013 CA11 : le courrier vide sans la ville ni le sceau garde les cases décochées ({retires} ; {Resultat(sansSceau)?.Message ?? sansSceau})");
+        await PlusieursEtRecommandeAsync(exiger, http, b);
         await Valeur(b.Greffe.Connexion, "DELETE FROM edi.ModeleLotUn WHERE Origine = 'banc'; SELECT 1");
 
         // CA09 : le CANAL. Les modeles de courriel du greffe sont proposes (sans ceux d'Amitel pour un autre agent) ; par courriel, les regles du
@@ -841,6 +842,55 @@ internal static class Banc
         var demandeI = await DemandeDeLEditionAsync(b, Resultat(cI)?.Editions.FirstOrDefault()?.IdEdition ?? 0);
         exiger(sI == HttpStatusCode.OK && demandeI.StartsWith($"COURRIER|V|0||{AffaireInstance}|2025R09001|La SAS BANC DEMANDE # Monsieur Jean DUPONT|validee|", StringComparison.Ordinal),
                $"TRA-013 CA08 : le courrier d'une instance crée sa demande COURRIER close, rattachée à l'affaire de l'instance, son n° de rôle en indicatif ({demandeI})");
+    }
+
+    /// <summary>TRA-013 CA12 (lot 24 du plan-30d57fd7, 31/12/2026) : PROC_COURRIER de RIG v2 au tag 2026.6.6 -- plusieurs courriers sur une seule demande, au meme destinataire, l'imprime de La Poste avec eux,
+    /// et la lettre recommandee qu'Amitel poste (mode 64, imprimee, file des recommandes du parametre) ; ses refus (PROC_COURRIER._VerifierParametrageEditions, _VerifierLrarPremium), chacun avec son jumeau accepte.</summary>
+    private static async Task PlusieursEtRecommandeAsync(Action<bool, string> exiger, HttpClient http, Bases b)
+    {
+        await MaquetteAsync(b.Greffe.Connexion, "3801_JLRAR", MaquetteReelle("3801_JLRAR"));
+        await Executer(b.Greffe.Connexion, "ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LOT_LRAR varchar(255) NULL; ALTER TABLE v2.LRAR_INFOS ADD LRARI_TYPE varchar(10) NULL;");
+        await Executer(b.Greffe.Connexion, """
+            INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE, PRMED_CODE_ENTITE_SOURCE, PRMED_CODE_PROCESSUS, PRMED_IMPRESSION, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_LOT)
+            VALUES ('JLRAR', 'Imprimé LRAR La Poste', 'FUSION_RIG', '3801_JLRAR', 'EVT_PROC', 'EDIT_LRAR', 1, 0, 'LRAR_USER');
+            INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, TailleChrono, Debut, Chrono, GestionRendus) VALUES
+                ('LRARN', 2000, 0, N'Lettre recommandée nationale avec AR', 'LC', 4, '2C', 10, 347092931, 347399334, 1);
+            IF NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = 'BEL') INSERT INTO ref.Pays (Code, Libelle) VALUES ('BEL', 'BELGIQUE');
+            UPDATE ref.Pays SET Libelle = 'BELGIQUE' WHERE Code = 'BEL';
+            """);
+        const string Rcs = "12 RUE DU BANC\n38000 GRENOBLE";
+        var courrier = new DemandeCourrier("DOSSIER_RCS", "3950201", "COURRIER_DIV", "BANC RCS", Rcs);
+        Task<string> EditionsDeAsync(string corps) => Valeur(b.Greffe.Connexion, """
+            SELECT CONCAT(COUNT(DISTINCT DMNED_ID_DMND), ' : ', STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '/', DMNED_MODE_ENVOI, '/', DMNED_IMPRESSION, '/', DMNED_LOT, '/', CASE WHEN DMNED_NUM_LRAR LIKE '2C%' THEN 'n°' END), ', ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED))
+            FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN (SELECT TRY_CONVERT(int, value) FROM STRING_SPLIT(@ids, ','))
+            """, ("@ids", string.Join(",", Resultat(corps)?.Editions.Select(e => e.IdEdition) ?? [])));
+        var demandes = await CompterAsync(b, "rcs.Demande");
+        var (s1, c1) = await EcrireAsync(http, courrier with { Avec = [RoutesCourriers.CodeCourrierVide], Canal = RoutesCourriers.CanalLrar, Sans = ["sceau"] });
+        var lu1 = await EditionsDeAsync(c1);
+        exiger(s1 == HttpStatusCode.OK && lu1 == "1 : ECOURRIER_1_IMP////, LOT1_CDIV//1//, 3801_JLRAR/8/1/LRAR_" + Agent.ToUpperInvariant() + "/n°" && await CompterAsync(b, "rcs.Demande") == demandes + 1,
+               $"TRA-013 CA12 : le courrier divers et le courrier vide cochés, en recommandé : une seule demande, les deux courriers et l'imprimé de La Poste numéroté ({lu1} ; « {Resultat(c1)?.Message ?? c1} »)");
+
+        // Les refus ; rien n'est ecrit.
+        demandes = await CompterAsync(b, "rcs.Demande");
+        string Refus((HttpStatusCode Statut, string Corps) r) => r.Statut == HttpStatusCode.UnprocessableEntity ? string.Join(" / ", Resultat(r.Corps)?.Erreurs.Select(e => e.Message) ?? []) : r.Statut + " " + r.Corps;
+        var etranger = Refus(await EcrireAsync(http, courrier with { Adresse = "1 GRAND PLACE\n1000 BRUXELLES\nBelgique", Canal = RoutesCourriers.CanalLrar }));
+        exiger(etranger == "Impossible de générer un recommandé pour une adresse à l'étranger.", $"TRA-013 CA12 : une adresse à l'étranger est refusée en recommandé ({etranger})");
+        var (sSimple, _) = await EcrireAsync(http, courrier with { Adresse = "1 GRAND PLACE\n1000 BRUXELLES\nBelgique" });
+        exiger(sSimple == HttpStatusCode.OK && await CompterAsync(b, "rcs.Demande") == demandes + 1, $"TRA-013 CA12 : la même adresse passe en courrier simple, et le refus n'avait rien écrit ({sSimple})");
+        var inactif = Refus(await EcrireAsync(http, courrier with { Canal = RoutesCourriers.CanalLrarAmitel }));
+        exiger(inactif.Contains("MODE_ENVOI_LRAR_ACTIF", StringComparison.Ordinal) && (await ModelesAsync(http, "DOSSIER_RCS", DossierRcs))?.EnvoiAmitel == false,
+               $"TRA-013 CA12 : sans le réglage du greffe, le recommandé d'Amitel n'est ni proposé ni accepté ({inactif})");
+        await Executer(b.Greffe.Connexion, "INSERT commun.RIG_PARAMETRE (PARAM_NOM, PARAM_CODE_GREFFE, PARAM_VALEUR_BOOL) VALUES ('MODE_ENVOI_LRAR_ACTIF', NULL, 1);");
+        var sansFile = Refus(await EcrireAsync(http, courrier with { Canal = RoutesCourriers.CanalLrarAmitel }));
+        exiger(sansFile.Contains("n'a pas de file Amitel", StringComparison.Ordinal), $"TRA-013 CA12 : sans file Amitel au paramètre d'édition, refusé ({sansFile})");
+        await Executer(b.Greffe.Connexion, "UPDATE v2.PARAMETRE_EDITION SET PRMED_LOT_LRAR = 'AMILRAR', PRMED_IMPRESSION = 0 WHERE PRMED_CODE = 'COURRIER_DIV';");
+        var avecVide = Refus(await EcrireAsync(http, courrier with { Canal = RoutesCourriers.CanalLrarAmitel, Avec = [RoutesCourriers.CodeCourrierVide] }));
+        exiger(avecVide.Contains("« Courrier vide » n'a pas de paramètre d'édition", StringComparison.Ordinal), $"TRA-013 CA12 : le courrier vide ne part pas par Amitel ({avecVide})");
+        var (sA, cA) = await EcrireAsync(http, courrier with { Canal = RoutesCourriers.CanalLrarAmitel });
+        var luA = await EditionsDeAsync(cA);
+        exiger(sA == HttpStatusCode.OK && luA == "1 : LOT1_CDIV/64/1/AMILRAR/" && (await ModelesAsync(http, "DOSSIER_RCS", DossierRcs))?.EnvoiAmitel == true,
+               $"TRA-013 CA12 : posté par Amitel, le courrier est en mode 64, imprimé, dans la file des recommandés, sans imprimé de La Poste ({luA} ; « {Resultat(cA)?.Message ?? cA} »)");
+        await Executer(b.Greffe.Connexion, "DELETE commun.RIG_PARAMETRE WHERE PARAM_NOM = 'MODE_ENVOI_LRAR_ACTIF'; UPDATE v2.PARAMETRE_EDITION SET PRMED_LOT_LRAR = NULL, PRMED_IMPRESSION = 1 WHERE PRMED_CODE = 'COURRIER_DIV';");
     }
 
     /// <summary>
