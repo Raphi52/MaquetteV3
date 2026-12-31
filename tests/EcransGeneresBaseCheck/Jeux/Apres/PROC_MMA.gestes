@@ -74,3 +74,28 @@ valeur: Facturation › Articles = 24-98
 resultat: fait
 contient: enregistrée sur l'inscription 2026-13702
 controle: SELECT TOP (1) Texte FROM rcs.FormaliteSurete WHERE IdSurete = 1317002 AND Nature = 'Mention' ORDER BY Id DESC => Changement de port du bateau
+---
+# LES DEMANDES DE MENTION REÇUES D'INFOGREFFE (DemandeRsmV2, lot 23 du plan-30d57fd7). Une pièce d'acte qui ne se reprend pas, et un type qui diffère : refusé (PROC_MMA.DoVerifier). Jumeau : le suivant.
+geste: Enregistrer
+ids: I1317305
+valeur: Mention en marge › Type de mention = ADR · Changement d'adresse
+valeur: Mention en marge › Mention marginale = Transfert du siège
+valeur: Décision › Décision = Valider
+valeur: Décision › Demande reçue par le flux RSM = 26017000122
+resultat: refuse
+erreur: Décision › Demande reçue par le flux RSM = La mention ne peut pas reprendre 1 pièce(s) d'acte reçue(s) : divers.pdf : le type de pièce RSM-SANSNATURE n'est rattaché à aucune nature d'acte. La formalité concerne le type d'inscription L et l'inscription désignée est de type V : vérifiez l'inscription désignée. Sinon, requalifiez les pièces dans la visualisation des pièces ou réclamez la formalité.
+---
+# Acceptée : l'acte reçu et celui de l'agent sont rattachés à la MENTION (ACEND_ID_MNMRG, #2957 de RIG v2), la facture va au compte du déclarant, Infogreffe reçoit la fin d'échange.
+geste: Enregistrer
+ids: I1317305
+valeur: Mention en marge › Type de mention = ADR · Changement d'adresse
+valeur: Mention en marge › Mention marginale = Transfert du siège
+valeur: Acte de la mention › Code de l'acte = SSP
+valeur: Acte de la mention › Date de l'acte = 2025-12-19
+valeur: Décision › Décision = Valider
+valeur: Décision › Demande reçue par le flux RSM = 26017000121
+resultat: fait
+contient: 2 actes rattachés à la mention
+controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', ISNULL(CONVERT(varchar(12), a.IdPieceDemat), 'agent'), '|', f.TypeMention), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM rcs.ActeSurete AS a JOIN rcs.FormaliteSurete AS f ON f.Id = a.IdFormalite WHERE a.IdSurete = 1317305 => SSP|20251220|1317931|ADR / SSP|20251219|agent|ADR
+controle: SELECT CONCAT(d.Etat, '|', d.IdSurete, '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.Id = 1317121 => V|1317305|MO26FC121 - Mention en marge sur l'inscription 2026V013305 - JUGE DU BANC 5 (513173305)
+controle: SELECT CONCAT(r.DMTRSM_ARCHIVAGE_ETAT, '|', m.MAJFO_EMETTEUR, '|', c.Abrege) FROM v2.DEMAT_RSM AS r JOIN v2.DEMAT_MAJFO AS m ON m.MAJFO_ID_DMTRSM = r.DMTRSM_ID_DMTRSM JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = '26017000121' JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE r.DMTRSM_ID_DMTRSM = 1317921 => 1|IFG_RSM_FIN|L3CPT
