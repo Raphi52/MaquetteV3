@@ -1587,6 +1587,10 @@ public static partial class PreparationDonneesDev
             // Le dossier et l'entreprise d'une prevention, sans cle eux aussi : la V3 en a une (pcol.Prevention, lot 22).
             new("PREVENTION", ["PREVE_ID_DSRCS"], "DOSSIER_RCS", ["DSSRC_ID_DSRCS"]),
             new("PREVENTION", ["PREVE_ID_RPRTR"], "ENTREPRISE", ["ENTRP_ID_RPRTR"]),
+            // Le client d'une facture et la facture d'une lettre de reclamation, sans cle eux aussi : la V3 en a une (fac.Facture, fac.FraisAFacturer, lot 7). 0 orphelin dans RIG_DEV ; la
+            // copie reduite avait 11 factures sans leur client et 160 lettres sans leur facture (31/12/2026).
+            new("FACTURE", ["FACTU_ID_CLIEN"], "CLIENT", ["CLIEN_ID_CLIEN"]),
+            new("RECLAMATION_REFUS_A_FACTURER", ["RRAFA_NUMERO_FACTURE"], "FACTURE", ["FACTU_NUMERO_FACTURE"]),
         ],
         Enfants =
         [
