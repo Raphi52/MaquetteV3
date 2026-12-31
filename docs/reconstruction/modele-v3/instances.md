@@ -1,7 +1,7 @@
 # Les instances, ceux qui y siègent et leurs codes
 
 Lot 21 du plan-ed72ac5b (30/12/2026). Une affaire portée devant le tribunal, la formation qui la juge et leurs codes sont dans le schéma
-`pcol`. Les parties, les demandes, les décisions et les voies de recours restent en `v2` jusqu'au lot 31 (§ 5).
+`pcol`. Le lot 31 y ajoute ce qui se passe dans l'instance (§ 6) ; ce qui reste en `v2` est au § 5.
 
 ## 1. Ce qui est en place
 
@@ -55,7 +55,7 @@ Clés étrangères posées sur les liens qui attendaient ces tables : `pcol.Appe
 | Contrôle | Ce qu'il prouve |
 |---|---|
 | `ImportCheck` | chaque colonne reprise, comparée valeur par valeur à RIG v2, jours compris |
-| `LecturesV2Check` | plus aucune lecture des tables de V2 remplacées ; plafond des procédures collectives 398 → 232 |
+| `LecturesV2Check` | plus aucune lecture des tables de V2 remplacées ; plafond des procédures collectives 398 → 232, puis 202 au lot 31 |
 | `ModeleV3Check` | noms, clés étrangères, colonnes que rien ne lit |
 | `TemoinsCheck` | les réponses du serveur, dont celles de 16 instances, avant et après |
 | `EchangesCheck` (`--judiciaire`, `--interjct`, `--infogreffe`, `--lrar`, `--decisions`), `EditionsCheck` | les flux et les documents comparés à ceux de RIG v2 |
@@ -64,7 +64,26 @@ Clés étrangères posées sur les liens qui attendaient ces tables : `pcol.Appe
 
 | Tables | Lot |
 |---|---|
-| `PARTIE`, `CHEF_DEMANDE`, `DECISION_JUDICIAIRE`, `VOIE_RECOURS`, `NOTE_PROCEDURE`, `DOSSIER_JUDICIAIRE`, `INSTANCE_JUGE` ; les listes `NAT_AFF_PART`, `QUALIF_*`, `DELIVRANCE`, `DEMAT_ORIGINE`, `RESSORT`, `CONTRADICTOIRE`, `AVANT_DIRE_DROIT` | 31 |
+| `PARTIE`, `MANDATAIRE`, `REPERTORIE`, `CHEF_DEMANDE`, `CHEF_DECISION`, `DECISION_JUDICIAIRE`, `ANNOTATION`, `DESTINATAIRE_DIVERS`, `VOIE_RECOURS` | 31, sous-groupes suivants (§ 6) |
+| `DOSSIER_JUDICIAIRE`, `INSTANCE_JUGE`, `QUALIF_JURIDICTION`, `QUALIF_PROCEDURE`, `DEMAT_ORIGINE` | aucun : à attribuer |
 | `PREVENTION`, `CREANCE_PC`, `CREANCE_TRANSITOIRE`, `MESURE`, `TYPE_MESURE` | 22 |
 
 La clé étrangère vers la décision se pose avec elle, au lot 31.
+
+## 6. Ce qui se passe dans l'instance (lot 31, 31/12/2026)
+
+Règles d'import : `Serveur/Import/ReglesDecisions.cs`.
+
+### 6.1 Les codes, les notes et les réponses
+
+| Table de RIG v2 | Table V3 | Migration |
+|---|---|---|
+| `QUALIF_PARTIE`, `NAT_AFF_PART`, `SENS_GENERAL`, `CODE_CHEF`, `DELIVRANCE` | `pcol.QualitePartie`, `NatureParticuliere`, `SensDecision`, `TypeChef`, `ModeDelivrance` | `PCOL-010` |
+| `TYPE_RECOURS`, `AVANT_DIRE_DROIT`, `CONTRADICTOIRE`, `EXECUTION_PROVISOIRE`, `CODE_REPONSE` | `pcol.TypeRecours`, `AvantDireDroit`, `Contradictoire`, `ExecutionProvisoire`, `TypeReponse` | `PCOL-010` |
+| `RESSORT` | liste fermée : un CHECK, et `ListeDeCodes.Fermees` | `PCOL-010` |
+| `NOTE_PROCEDURE`, `REPONSE_DEFENDEUR` | `pcol.Note`, `pcol.ReponseDefendeur` | `PCOL-011` |
+
+1. **Le camp d'une partie se lit à la première lettre de son code** (D, F ou I) : c'est ce que fait l'application. Les trois cases de `QUALIF_PARTIE` ne sont pas reprises.
+2. **Les motifs et dispositifs tout prêts de RIG v2 ne sont pas repris** (`CODE_CHEF`, `SENS_GENERAL`) : ils servaient sa rédaction automatique. La V3 rédige par ses modèles.
+3. **La case « diffusable » d'une note n'est pas reprise** : jamais cochée, jamais lue.
+4. **Une note est d'un jour** : cinq sur 199 597 portent une heure, que rien ne lit.

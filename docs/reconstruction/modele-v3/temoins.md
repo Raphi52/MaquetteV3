@@ -70,6 +70,8 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 |---|---|---|---|---|---|
 | GET /ecrans-main/{greffe}/audiences | * | `(ordre) classements[]` | 1 | les classements d'audience sont triés par libellé dans une table au format Unicode (pcol.TypeClassement) : tirets et apostrophes s'y rangent autrement ; ce sont les mêmes classements | lot 21 |
 | GET /ecrans-main/{greffe}/audiences | * | `(ordre) options[]` | 1 | les classements d'audience sont triés par libellé dans une table au format Unicode (pcol.TypeClassement) : tirets et apostrophes s'y rangent autrement ; ce sont les mêmes classements | lot 21 |
+| GET /ecrans-main/{greffe}/redaction/listes | * | `(ordre) [].valeurs[]` | 1 | les huit sens d'une décision sont triés par code dans une table au format Unicode (pcol.SensDecision) : le tiret de « AC-DI » s'y range autrement ; ce sont les mêmes codes | lot 31 |
+| GET /socle/supervision/etat | * | `planifies[]` | 2 | deux traitements ajoutés après la référence, qui n'ont rien à voir avec la base : la notification BRIS et l'envoi des hypothèques maritimes | commits ba9da6ed et 1cd72a79 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

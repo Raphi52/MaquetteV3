@@ -96,7 +96,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     //   - Courrier : une edition de source INSTANCE autre que la facture (DMNED_CODE_MAQUETTE FACT_3_IMP) et la lettre de reclamation ;
     //   - Réclamation ou refus : une edition MJUD_RECL% (et aucune MJUD en reclamation depuis 2025 : etats V 15 964, Q 76, X 28, I 2) ;
     //   - Tribunal digital : une ligne DEMAT_TRIBUNAL_DIGITAL_CREFO de la demande (DTDCREFO_ID_DMND = id) ;
-    //   - Note sur l'instance : une NOTE_PROCEDURE de l'instance datee (NTPRC_DATE) entre du et au, ou creee pendant la demande ;
+    //   - Note sur l'instance : une note de l'instance datee entre du et au, ou creee pendant la demande ;
     //   - Parties, Appels d'affaire, Chef de demande, Calendrier de procédure (ETAPE_CALENDRIER), Réponse du défendeur : une ligne de
     //     l'instance creee pendant la demande ; pour Parties, aussi une ADRESSE_BASE neuve d'une partie (un changement d'adresse en insere une) ;
     //   - Coffre-fort : jamais, RIG v2 n'y ecrit rien (EtapesInstanceV2.CoffreFortAsync).
@@ -190,47 +190,44 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
                           ChampArguments = "Arguments", ChampSupprimerReponse = "Supprimer la réponse";
     internal static readonly string[] ChampsReponse = [ChampNumReponse, ChampCodeReponse, ChampArguments, ChampSupprimerReponse];
 
-    /// <summary>Une note de l'instance (NOTE_PROCEDURE) ; son n° est son rang dans l'ordre NTPRC_NUM_ORDRE.</summary>
+    /// <summary>Une note de l'instance (NOTE_PROCEDURE) ; son n° est son rang dans l'ordre NumeroOrdre.</summary>
     internal sealed record NoteLue(int Id, DateTime? Date, string Origine, string Texte);
 
-    /// <summary>Une reponse du defendeur (REPONSE_DEFENDEUR) ; son n° est son rang dans l'ordre de creation (RPNDF_ID_RPNDF,
+    /// <summary>Une reponse du defendeur (REPONSE_DEFENDEUR) ; son n° est son rang dans l'ordre de creation (Id,
     /// ReponseDefendeur.GetListReponseDefendeurByInstance, ReponseDefendeur.cs:92, sans ORDER BY : l'ordre de la cle).</summary>
     internal sealed record ReponseLue(int Id, string Code, string Arguments);
 
-    /// <summary>Les notes de l'instance, dans l'ordre de RIG v2 (NoteProcedure.cs:152 : ORDER BY NTPRC_NUM_ORDRE) ; aucune si la base
-    /// n'a pas la table.</summary>
+    /// <summary>Les notes de l'instance, dans l'ordre de RIG v2 (NoteProcedure.cs:152 : ORDER BY NumeroOrdre).</summary>
     internal static async Task<IReadOnlyList<NoteLue>> NotesAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         var notes = new List<NoteLue>();
-        if (!await TableAsync(cn, tx, "v2.NOTE_PROCEDURE", ct)) return notes;
         const string sql = """
-            SELECT NTPRC_ID_NTPRC, NTPRC_DATE, NTPRC_ORIGINE_NOTE, NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE
-            WHERE NTPRC_ID_INSTN = @id ORDER BY NTPRC_NUM_ORDRE, NTPRC_ID_NTPRC
+            SELECT Id, DateNote, Origine, Texte FROM pcol.Note
+            WHERE IdInstance = @id ORDER BY NumeroOrdre, Id
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
-            notes.Add(new(r.GetInt32(0), FormeLigne.DateDe(r, "NTPRC_DATE"), FormeLigne.Texte(r, "NTPRC_ORIGINE_NOTE"), FormeLigne.Texte(r, "NTPRC_TEXTE_NOTE")));
+            notes.Add(new(r.GetInt32(0), FormeLigne.DateDe(r, "DateNote"), FormeLigne.Texte(r, "Origine"), FormeLigne.Texte(r, "Texte")));
         return notes;
     }
 
-    /// <summary>Les reponses du defendeur de l'instance, dans l'ordre de leur cle ; aucune si la base n'a pas la table.</summary>
+    /// <summary>Les reponses du defendeur de l'instance, dans l'ordre de leur cle.</summary>
     internal static async Task<IReadOnlyList<ReponseLue>> ReponsesAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         var reponses = new List<ReponseLue>();
-        if (!await TableAsync(cn, tx, "v2.REPONSE_DEFENDEUR", ct)) return reponses;
         const string sql = """
-            SELECT RPNDF_ID_RPNDF, RPNDF_CODE_REPONSE, RPNDF_ARGUMENT_DEFENSE FROM v2.REPONSE_DEFENDEUR
-            WHERE RPNDF_ID_INSTN = @id ORDER BY RPNDF_ID_RPNDF
+            SELECT Id, TypeReponse, Argumentation FROM pcol.ReponseDefendeur
+            WHERE IdInstance = @id ORDER BY Id
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
-            reponses.Add(new(r.GetInt32(0), FormeLigne.Texte(r, "RPNDF_CODE_REPONSE"), FormeLigne.Texte(r, "RPNDF_ARGUMENT_DEFENSE")));
+            reponses.Add(new(r.GetInt32(0), FormeLigne.Texte(r, "TypeReponse"), FormeLigne.Texte(r, "Argumentation")));
         return reponses;
     }
 
@@ -409,7 +406,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
         var sql = $"""
             SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.TypeInstance AS INSTN_TYPE_INSTANCE, i.TypeAffaire AS INSTN_CODE_AFFAIRE,
                    ca.Libelle AS R_CODEAFFAIR_LIBELLE_ECRAN, ca.SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE, na.Libelle AS R_NATUREAFFA_LIBELLE_ECRAN, ac.Libelle AS R_CODEACTEPR_LIBELLE_ECRAN, ac.CodeActe AS R_CODEACTEPR_ISO,
-                   i.DateActe AS INSTN_DATE_ACTE, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.DateEnrolement AS INSTN_DATE_ENROLEMENT, dl.R_DELIVRANCE_LIBELLE_ECRAN,
+                   i.DateActe AS INSTN_DATE_ACTE, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.DateEnrolement AS INSTN_DATE_ENROLEMENT, dl.Libelle AS Delivrance,
                    i.EstInjonctionEuropeenne AS INSTN_IP_EUROPEENNE, i.NoteAudience AS INSTN_NOTE_AUDIENCE,
                    (SELECT COUNT(*) FROM pcol.AppelAffaire AS a WHERE a.IdInstance = i.Id) AS NbAppels,
                    (SELECT MIN(p.PRT_DATE_ACTE) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%') AS ActeDefendeurs
@@ -417,7 +414,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
             LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
             LEFT JOIN pcol.TypeActeProcedure AS ac ON ac.Code = i.TypeActeProcedure
-            LEFT JOIN v2.DELIVRANCE AS dl ON dl.R_DELIVRANCE_VALEUR = i.ModeDelivrance
+            LEFT JOIN pcol.ModeDelivrance AS dl ON dl.Code = i.ModeDelivrance
             WHERE i.Id = @id AND ca.SerieRole IN {TypesMjud}
             """;
         LectureV2.ExigerLecture(sql);
@@ -432,7 +429,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
             FormeLigne.Texte(r, "R_NATUREAFFA_LIBELLE_ECRAN"), FormeLigne.Texte(r, "R_CODEACTEPR_LIBELLE_ECRAN"),
             Assignation: iso == "01",
             FormeLigne.DateDe(r, "INSTN_DATE_ACTE"), FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE"), FormeLigne.DateDe(r, "INSTN_DATE_ENROLEMENT"),
-            FormeLigne.Texte(r, "R_DELIVRANCE_LIBELLE_ECRAN"), r["INSTN_IP_EUROPEENNE"] is true,
+            FormeLigne.Texte(r, "Delivrance"), r["INSTN_IP_EUROPEENNE"] is true,
             r["INSTN_NOTE_AUDIENCE"] is string note ? note : null,
             Convert.ToInt32(r["NbAppels"], CultureInfo.InvariantCulture), FormeLigne.DateDe(r, "ActeDefendeurs"))
         {

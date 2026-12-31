@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     saisine = le jour de la demande, enrolement = aujourd'hui ; origine « RPVA » ; role et repertoire general numerotes ;
 ///   - v2.PARTIE : les defendeurs « F » puis les demandeurs « D », avec leur avocat (postulant ou plaidant), leur adresse, leur assignation ;
 ///   - pcol.AppelAffaire : la premiere audience, classement « REF » pour un refere (type 09), « ANL » sinon ;
-///   - v2.NOTE_PROCEDURE : le paiement (note 1) et les tarifs (note 2), au texte de RIG v2 ;
+///   - pcol.Note : le paiement (note 1) et les tarifs (note 2), au texte de RIG v2 ;
 ///   - v2.DEMAT_RPJC_ENR : accepte, a renvoyer a la plateforme ; la demande validee, au role de l'affaire.
 /// Un code que la V3 ne sait pas traduire, une audience introuvable, une partie sans nom : REFUSE, rien d'ecrit ; RIG v2 ouvre sa saisie pour que
 /// l'agent complete ; la V3 offre le code affaire, la nature et la date de l'acte : depuis 2025, 509 audiences sur 509 et tous les codes transmis etaient connus du greffe.
@@ -123,9 +123,9 @@ internal static class AcceptationEnrolement
         var ordre = 0;
         foreach (var note in new[] { await PaiementAsync(geste, racine.SelectSingleNode("paiement"), ct), Tarifs(racine) })
             if (note.Length > 0)
-                await InsererAsync(geste, "v2.NOTE_PROCEDURE", "NTPRC_ID_NTPRC", new Dictionary<string, object?>
+                await InsererAsync(geste, "pcol.Note", "Id", new Dictionary<string, object?>
                 {
-                    ["NTPRC_ID_INSTN"] = instance.Id, ["NTPRC_NUM_ORDRE"] = (short)++ordre, ["NTPRC_TEXTE_NOTE"] = note, ["NTPRC_DIFFUSABLE"] = false,
+                    ["IdInstance"] = instance.Id, ["NumeroOrdre"] = (short)++ordre, ["Texte"] = note,
                 }, ct);
 
         await CloreAsync(geste, id, idDemande, instance, AvocatsRpva.EtatTraite, ct);
@@ -184,7 +184,6 @@ internal static class AcceptationEnrolement
         var requete = table switch
         {
             "CODE_AFFAIRE" => "SELECT TOP (1) Code FROM pcol.TypeAffaire WHERE CHARINDEX(@s + @c + @s, @s + CodesInfogreffe + @s) > 0 ORDER BY Code",
-            "DELIVRANCE" => "SELECT TOP (1) R_DELIVRANCE_VALEUR FROM v2.DELIVRANCE WHERE CHARINDEX(@s + @c + @s, @s + R_DELIVRANCE_INFOGREFFE + @s) > 0 ORDER BY R_DELIVRANCE_VALEUR",
             _ => $"SELECT TOP (1) Code FROM {ListeDeCodes.Referentiel(table).Table} WHERE CHARINDEX(@s + @c + @s, @s + CodeInfogreffe + @s) > 0 ORDER BY Code",
         };
         await using var r = await geste.LireAsync(requete, ct, new SqlParameter("@c", code), new SqlParameter("@s", Separateur));

@@ -218,18 +218,13 @@ public static class AnomaliesEnrolement
         {
             string? anomalie = null;
             if (table == ComplementVoie && code is [>= 'A' and <= 'Z' or >= 'a' and <= 'z']) return (code.ToUpperInvariant(), null);
-            var colonnes = table.Replace("_", "", StringComparison.Ordinal);
-            var prefixe = "R_" + colonnes[..Math.Min(colonnes.Length, 10)] + "_";
-            // Une liste du modele cible (CIVILITE, PAYS, TYPE_VOIE, FORME_JURIDIQUE_UTI) se lit dans sa table neuve ; les autres (DELIVRANCE)
-            // restent dans v2.* jusqu'a leur domaine.
-            var (source, valeurCol, infogreffeCol) = ListeDeCodes.Neuves.TryGetValue(table, out var neuve) ? (neuve, "Code", table == "CODE_AFFAIRE" ? "CodesInfogreffe" : "CodeInfogreffe")
-                : ($"v2.{table}", prefixe + "VALEUR", prefixe + "INFOGREFFE");
+            var infogreffe = table == "CODE_AFFAIRE" ? "CodesInfogreffe" : "CodeInfogreffe";
             try
             {
                 var valeurs = new List<string>();
                 await using (var r = await LectureV2.LireAsync(cn, $"""
-                    SELECT TOP (2) {valeurCol} AS Valeur FROM {source}
-                    WHERE @pv + {infogreffeCol} + @pv LIKE @motif ORDER BY {valeurCol}
+                    SELECT TOP (2) Code AS Valeur FROM {ListeDeCodes.Referentiel(table).Table}
+                    WHERE @pv + {infogreffe} + @pv LIKE @motif ORDER BY Code
                     """, ct, new SqlParameter("@motif", "%;" + code + ";%"), new SqlParameter("@pv", ";")))
                     while (await r.ReadAsync(ct)) valeurs.Add(r["Valeur"] is string v ? v : "");
                 var valeur = code;

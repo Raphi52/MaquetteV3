@@ -45,7 +45,7 @@ internal static partial class FluxEditionsRcs
         EtapeGreffe(flux, g);
         await EnteteAsync(flux, cn, e, d, dossier, g, ct);
         var diligence = d.IdAction is { } action ? await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) dl.NatureDiligence, (SELECT TOP (1) c.R_CODECHEF_TEXTE_DEMANDE FROM rcs.ReglageDiligence AS p JOIN v2.CODE_CHEF AS c ON c.R_CODECHEF_VALEUR = p.Valeur
+            SELECT TOP (1) dl.NatureDiligence, (SELECT TOP (1) c.TexteDemande FROM rcs.ReglageDiligence AS p JOIN pcol.TypeChef AS c ON c.Code = p.Valeur
                                                 WHERE p.Niveau = 'Nature' AND p.NatureDiligence = dl.NatureDiligence AND p.Nom = 'CodeChef' AND p.TypeParametre = 'CritereMetier') AS Demande
             FROM rcs.Diligence AS dl WHERE dl.IdActionRcs = @a ORDER BY dl.Id
             """, ct, ("@a", action)) : null;

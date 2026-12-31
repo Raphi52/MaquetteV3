@@ -82,7 +82,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - L'EVENEMENT SURVENU (EVENEMENT_PROCEDURE, son code et sa date, EcrireSurvenuAsync : son texte, l'evenement a venir que son code porte,
 ///     la renumerotation), son ANNONCE BODACC (BODACC, BDCCR_ID_EVNPR = l'evenement : EcrireAnnonceEvenementAsync), et ses EVENEMENTS A VENIR
 ///     (EcrireAVenirAsync), lot 30 du plan-0b5d53ce, 07/12/2026 ; sans demande, sans facture (un evenement n'a pas d'article ici) ;
-///   - les NOTES (NOTE_PROCEDURE, NTPRC_ID_PRCLL ou NTPRC_ID_PREVE) : ajoutee au numero suivant, non diffusable ; modifiee ou supprimee par son n°
+///   - les NOTES (pcol.Note) : ajoutee au numero suivant ; modifiee ou supprimee par son n°
 ///     (PreparerNote, RenumeroterNotesAsync), lot 30 (NoteProcedure.Sauve, OPE_NOTE.cs) ;
 ///   - LES CHIFFRES ECONOMIQUES (ETP_CHIFFRES_PC, lot 30, 07/12/2026) : les 20 chiffres de l'etape (libelles et types : OPE_CHIFFRES_PC.Designer.cs:114-298),
 ///     saisis dans la section « Chiffres économiques » de la fiche, ecrits dans v2.CHIFFRES_PC (CHFPC_ID_PRCLL, ou CHFPC_ID_PREVE pour une prevention) :
@@ -360,7 +360,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
     {
         foreach (var (note, k) in notes.Select((x, k) => (x, k)))
             await geste.EcrireAsync("""
-                UPDATE v2.NOTE_PROCEDURE SET NTPRC_NUM_ORDRE = @o WHERE NTPRC_ID_NTPRC = @id AND (NTPRC_NUM_ORDRE IS NULL OR NTPRC_NUM_ORDRE <> @o)
+                UPDATE pcol.Note SET NumeroOrdre = @o WHERE Id = @id AND NumeroOrdre <> @o
                 """, ct, new SqlParameter("@o", (short)(k + 1)), new SqlParameter("@id", note.Id));
     }
 
@@ -1417,16 +1417,16 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
         }
 
         // La note (lot 30), comme l'instance (EcrivainInstanceJudiciaire.EcrireNoteAsync) : ajoutee a la suite (NoteProcedure.Sauve, son numero =
-        // le suivant, non diffusable), modifiee, ou supprimee avec renumerotation des suivantes (OPE_NOTE.cs:108-150). Le porteur : la PC ou la prevention.
+        // le suivant), modifiee, ou supprimee avec renumerotation des suivantes (OPE_NOTE.cs:108-150). Le porteur : la PC ou la prevention.
         if (notePrevue is { } np)
         {
-            var porteurNote = p.Pc ? "NTPRC_ID_PRCLL" : "NTPRC_ID_PREVE";
+            var porteurNote = p.Pc ? "IdProcedure" : "IdPrevention";
             var objetNote = $"la note n° {np.Numero} de {p.EnMots}";
             if (np.Supprimer)
             {
-                await geste.EcrireAsync("DELETE FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_NTPRC = @id", ct, new SqlParameter("@id", np.Cible!.Id));
+                await geste.EcrireAsync("DELETE FROM pcol.Note WHERE Id = @id", ct, new SqlParameter("@id", np.Cible!.Id));
                 // fix-ok: cause mesuree au banc du 07/12/2026 (Apres/PROC_MPC bloc 21 : la note n° 2 devait prendre le n° 1) : sans cette renumerotation
-                // (OPE_NOTE.cs:121-130), la note restante gardait NTPRC_NUM_ORDRE = 2 ; defaut reinjecte : blocs 21, 23 et 24 en ECHEC (exit 1).
+                // (OPE_NOTE.cs:121-130), la note restante gardait NumeroOrdre = 2 ; defaut reinjecte : blocs 21, 23 et 24 en ECHEC (exit 1).
                 await RenumeroterNotesAsync(geste, np.Toutes.Where(x => x.Id != np.Cible.Id), ct);
                 tracesAjouts.Add(new TraceGeste("affaire", objetNote, np.Cible.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
                     ValeursNote(np.Cible.Date, np.Cible.Origine, np.Cible.Texte), null));
@@ -1435,7 +1435,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             else if (np.Cible is { } cibleNote)
             {
                 await geste.EcrireAsync("""
-                    UPDATE v2.NOTE_PROCEDURE SET NTPRC_DATE = @d, NTPRC_ORIGINE_NOTE = @o, NTPRC_TEXTE_NOTE = @t WHERE NTPRC_ID_NTPRC = @id
+                    UPDATE pcol.Note SET DateNote = @d, Origine = @o, Texte = @t WHERE Id = @id
                     """, ct, new SqlParameter("@d", (object?)np.Date?.Date ?? DBNull.Value), new SqlParameter("@o", np.Origine.Length == 0 ? DBNull.Value : np.Origine),
                     new SqlParameter("@t", np.Texte.Length == 0 ? DBNull.Value : np.Texte), new SqlParameter("@id", cibleNote.Id));
                 tracesAjouts.Add(new TraceGeste("affaire", objetNote, cibleNote.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
@@ -1444,11 +1444,10 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             }
             else
             {
-                var idNote = await geste.InsererAsync("v2.NOTE_PROCEDURE", "NTPRC_ID_NTPRC", new Dictionary<string, object?>
+                var idNote = await geste.InsererAsync("pcol.Note", "Id", new Dictionary<string, object?>
                 {
-                    [porteurNote] = p.Id, ["NTPRC_NUM_ORDRE"] = (short)np.Numero, ["NTPRC_DATE"] = np.Date?.Date,
-                    ["NTPRC_ORIGINE_NOTE"] = np.Origine.Length == 0 ? null : np.Origine, ["NTPRC_TEXTE_NOTE"] = np.Texte.Length == 0 ? null : np.Texte,
-                    ["NTPRC_DIFFUSABLE"] = false,
+                    [porteurNote] = p.Id, ["NumeroOrdre"] = (short)np.Numero, ["DateNote"] = np.Date?.Date,
+                    ["Origine"] = np.Origine.Length == 0 ? null : np.Origine, ["Texte"] = np.Texte.Length == 0 ? null : np.Texte,
                 }, ct);
                 tracesAjouts.Add(new TraceGeste("affaire", objetNote, idNote.ToString(CultureInfo.InvariantCulture), "a cree", null,
                     ValeursNote(np.Date, np.Origine, np.Texte)));

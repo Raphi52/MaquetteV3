@@ -5,7 +5,7 @@ namespace RigV3.Serveur.Import;
 /// mesures et decisions : docs/reconstruction/modele-v3/instances.md.
 ///
 /// Mesure sur RIG_DEV entier le 30/12/2026 (lecture seule) : 495 005 instances, toutes d'une affaire, aucun lien orphelin ; 9 456 compositions et 25 836 sieges. L'instance garde l'identifiant
-/// de la V2 : ses parties, ses decisions et ses mesures, encore en v2 (lots 22 et 31), la visent par lui.
+/// de la V2 : ses parties, ses decisions et ses mesures, encore en v2 pour partie (lots 22 et 31), la visent par lui.
 /// </summary>
 public sealed class ReglesInstances : IReglesImport
 {
@@ -79,7 +79,7 @@ public static class Instances
         ("R_TYPEDECISI_TYPE_DECISION_COFFRE", "NaturePieceCoffre"), ("R_TYPEDECISI_TRIBUNAL_DIGITAL_NATURE_DOC", "NaturePieceTribunalDigital")
     ])
     {
-        EstListe = true, Liens = ["TypeEvenement"],
+        EstListe = true, Liens = ["TypeEvenement", "AvantDireDroit", "Contradictoire"],
         HorsListe = new(
         [
             new("CODE_AFFAIRE", "R_CODEAFFAIR_TYPE_DECISION", "R_CODEAFFAIR_TYPE_DECISION <> ''"), new("CODE_PLUMITIF", "R_CODEPLUMIT_TYPE_DECISION_CX", "R_CODEPLUMIT_TYPE_DECISION_CX <> ''"),
@@ -113,11 +113,11 @@ public static class Instances
         ("R_CODEAFFAIR_DEFENDEUR_OBLIGATOIRE", "EstDefendeurObligatoire"), ("R_CODEAFFAIR_INFOGREFFE", "CodesInfogreffe"), ("R_CODEAFFAIR_TEXTES_LEGAUX", "TexteLoi")
     ])
     {
-        EstListe = true, Liens = ["NatureAffaire", "TypeActeProcedure", "TypeClassement", "TypeDecision", "TypeEvenementRegistre"],
+        EstListe = true, Liens = ["NatureAffaire", "NatureParticuliere", "TypeActeProcedure", "TypeClassement", "TypeDecision", "TypeEvenementRegistre"],
         HorsListe = new([new("INSTANCE", "INSTN_CODE_AFFAIRE", "INSTN_CODE_AFFAIRE <> ''")]),
         Conversions = new()
         {
-            ["R_CODEAFFAIR_NATURE_AFF"] = Conversion.VideEnNull, ["R_CODEAFFAIR_CODE_ACTE_PRO"] = Conversion.VideEnNull, ["R_CODEAFFAIR_TYPE_CLASSEMENT"] = Conversion.VideEnNull,
+            ["R_CODEAFFAIR_NATURE_AFF"] = Conversion.VideEnNull, ["R_CODEAFFAIR_NAT_AFF_PART"] = Conversion.VideEnNull, ["R_CODEAFFAIR_CODE_ACTE_PRO"] = Conversion.VideEnNull, ["R_CODEAFFAIR_TYPE_CLASSEMENT"] = Conversion.VideEnNull,
             ["R_CODEAFFAIR_TYPE_DECISION"] = Conversion.VideEnNull, ["R_CODEAFFAIR_CODE_EVE_RCS"] = Conversion.VideEnNull
         },
         Ecartees = EcartsDeListe.Ecarter("R_CODEAFFAIR_",
@@ -175,12 +175,12 @@ public static class Instances
         ("INSTN_DATE_EXPERIAN", "EnvoyeeExperianLe"), ("INSTN_DATE_MAJ_INFOG", "ModifieeLe")
     ])
     {
-        Liens = ["IdAffaire", "IdProcedure", "IdInstancePrincipale", "IdJuge", "TypeAffaire", "NatureAffaire", "TypeActeProcedure", "Calendrier"], Visees = new() { ["IdJuge"] = "JUGE" },
+        Liens = ["IdAffaire", "IdProcedure", "IdInstancePrincipale", "IdJuge", "TypeAffaire", "NatureAffaire", "NatureParticuliere", "TypeActeProcedure", "ModeDelivrance", "Calendrier"], Visees = new() { ["IdJuge"] = "JUGE" },
         Conversions = new()
         {
             // Douze jonctions et trois enrolements portent une heure, que personne ne lit.
             ["INSTN_DATE_JONCTION"] = Conversion.JourSeul, ["INSTN_DATE_ENROLEMENT"] = Conversion.JourSeul,
-            ["INSTN_CODE_ACTE_PROCE"] = Conversion.VideEnNull, ["INSTN_CALENDRIER"] = Conversion.VideEnNull,
+            ["INSTN_CODE_ACTE_PROCE"] = Conversion.VideEnNull, ["INSTN_DELIVRANCE"] = Conversion.VideEnNull, ["INSTN_CALENDRIER"] = Conversion.VideEnNull,
         },
         Ecartees = EcartsDeListe.Ecarter("INSTN_",
             ("etat de saisie et de transmission de RIG v2, archive (modele-cible.tsv)", "ETAT_INFO ETAT_VAX ETAT_TRANSMISSION DATE_MAJ_INTERG"),
@@ -208,5 +208,5 @@ public static class Instances
         Liens = ["IdComposition", "IdJuge"], Visees = new() { ["IdJuge"] = "JUGE" },
     };
 
-    public static readonly Audiences.Table[] Tables = [TypeClassement, NatureAffaire, TypeDecision, TypeAffaire, TypePlumitif, Instance, Composition, Siege];
+    public static readonly Audiences.Table[] Tables = [.. Decisions.Listes, TypeClassement, NatureAffaire, TypeDecision, TypeAffaire, TypePlumitif, Instance, Composition, Siege, .. Decisions.DeLInstance];
 }

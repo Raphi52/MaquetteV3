@@ -15,7 +15,7 @@ INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChr
     WHERE NOT EXISTS (SELECT 1 FROM num.Compteur AS c WHERE c.Type = v.t AND c.Annee = 2025);
 
 SET IDENTITY_INSERT rcs.Adresse ON;
-INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite, Pays) VALUES (2307101, '6 avenue du Banc', '38000', 'GRENOBLE', 'FRA'), (2307102, '2 quai des Essais', '33000', 'BORDEAUX', 'FRA');
+INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite, Pays) VALUES (2307101, '7 avenue du Banc', '38000', 'GRENOBLE', 'FRA'), (2307102, '2 quai des Essais', '33000', 'BORDEAUX', 'FRA');
 SET IDENTITY_INSERT rcs.Adresse OFF;
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) VALUES (2307001, 'Morale', 0), (2307002, 'Physique', 0);

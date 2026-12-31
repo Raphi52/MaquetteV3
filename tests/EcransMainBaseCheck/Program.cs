@@ -730,7 +730,6 @@ Exiger((await EcranConsultationJud.XmlAsync(client, Greffe, "1640001")) == new X
 // (Instance.cs:3750-3752), qui ne l'affiche pas : sa saisie s'arrete sur l'instance nulle (PROC_CJUD.cs:462) -- l'ecran le dit ; un XML
 // illisible aussi.
 await Sql("""
-    CREATE TABLE v2.DELIVRANCE (R_DELIVRANCE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_DELIVRANCE_INFOGREFFE varchar(255) NULL);
     CREATE TABLE v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE varchar(20) NOT NULL, EXPCE_CODE varchar(20) NOT NULL, EXPCE_LIBELLE varchar(100) NOT NULL,
         EXPCE_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1);
     CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_ABREGE varchar(16) NULL, MNDTR_NOM varchar(70) NULL,
@@ -740,7 +739,7 @@ await Sql("""
     INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_INFOGREFFE) VALUES ('CA64', 'JRCT', 'XX;AS64');
     INSERT INTO ref.Civilite (Code) SELECT x.Code FROM (VALUES ('M'), ('MME')) AS x (Code) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite AS c WHERE c.Code = x.Code);
     UPDATE ref.Civilite SET CodeInfogreffe = Code WHERE Code IN ('M', 'MME');
-    INSERT INTO v2.DELIVRANCE VALUES ('D1', 'SIG1'), ('D2', 'XX;SIG1');
+    INSERT INTO jeu.ModeDelivranceV2 (R_DELIVRANCE_VALEUR, R_DELIVRANCE_INFOGREFFE) VALUES ('D1', 'SIG1'), ('D2', 'XX;SIG1');
     INSERT INTO ref.Pays (Code, CodeInfogreffe) VALUES ('FRA', 'FR');
     INSERT INTO v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE, EXPCE_CODE, EXPCE_LIBELLE) VALUES ('FORME_JURIDIQUE_UTI', 'FJ99', 'Forme du banc');
     INSERT INTO v2.MANDATAIRE VALUES (1640301, 'MARTIN', 'MARTIN Paul', 1, 'CNBF64'), (1640302, 'DURAND', 'DURAND Pierre', 1, 'CNBF64'),
@@ -1278,7 +1277,7 @@ Exiger(widgets.Taches is { Mode: "serveur" } && widgets.Taches.Lignes.Any(l => l
 // ============================================================ 11. REDACTION D'UNE DECISION (LectureRedaction.cs, lot 10)
 // « Rédaction d'une décision » (PROC_REDA), branchee au lot 10 du plan : les decisions des instances des series JRCT, JRPC, JRREF
 // (PROC_REDA.InitParam), sans date d'abord puis « date ou date prevue » decroissante puis id decroissant (PROC_REDA.cs:106-110) ;
-// les listes par leur libelle (le code sans libelle) ; le titre des appels (AppelAffaire.TitreSimplifieREDA, :162-172) ; le
+// les listes par leur libelle ; le titre des appels (AppelAffaire.TitreSimplifieREDA, :162-172) ; le
 // nombre de documents VIDIGED_DJ ; les mesures (MESURE.MSINS_ID_DCJDC, titrees comme DecisionJudiciaire.cs:167-174). Aucune
 // decision avant cette section : toutes sont du jeu. Identifiants du lot 10 : 2 000 000 a 2 099 999.
 await Sql("""
@@ -1287,11 +1286,6 @@ await Sql("""
         DCJDC_EXECUTION_PROVISOIRE varchar(1) NOT NULL DEFAULT ('0'), DCJDC_DATE datetime NULL, DCJDC_DATE_PREVUE datetime NULL,
         DCJDC_DECISION_PUBLIQUE bit NOT NULL DEFAULT (0), DCJDC_DEBAT_PUBLIC bit NOT NULL DEFAULT (0),
         DCJDC_ID_APPAF_DELIBERER int NULL, DCJDC_ID_APPAF_PRONONCER int NULL, DCJDC_ETAT_REDACTION varchar(1) NULL);
-    CREATE TABLE v2.SENS_GENERAL (R_SENSGENERA_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_SENSGENERA_LIBELLE_ECRAN varchar(35) NOT NULL);
-    CREATE TABLE v2.RESSORT (R_RESSORT_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_RESSORT_LIBELLE_ECRAN varchar(35) NOT NULL);
-    CREATE TABLE v2.AVANT_DIRE_DROIT (R_AVANTDIRED_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_AVANTDIRED_LIBELLE_ECRAN varchar(35) NOT NULL);
-    CREATE TABLE v2.CONTRADICTOIRE (R_CONTRADICT_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CONTRADICT_LIBELLE_ECRAN varchar(35) NOT NULL);
-    CREATE TABLE v2.EXECUTION_PROVISOIRE (R_EXECUTIONP_VALEUR varchar(1) NOT NULL PRIMARY KEY, R_EXECUTIONP_LIBELLE_ECRAN varchar(35) NOT NULL);
     CREATE TABLE v2.VIDIGED_DJ (VGDDJ_ID_VGDDJ int NOT NULL PRIMARY KEY, VGDDJ_ID_DCJDC int NULL);
     CREATE TABLE v2.MESURE (MSINS_ID_MSINS int NOT NULL PRIMARY KEY, MSINS_ID_DCJDC int NULL, MSINS_NUM_MESURE varchar(11) NULL, MSINS_NUM_ORDRE int NULL);
     """);
@@ -1306,11 +1300,10 @@ await Sql("""
         (2000103, '2024J10103', 'REDA GAMMA - PC', 'PC10'), (2000104, '2026J10104', 'REDA OPPOSITION', 'OP10'),
         (2000105, '2026P10105', 'REDA PREVENTION', 'PR10');
     INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_TYPE_MESURE_LIE) VALUES ('TD10E', 'Jugement avec expertise', 'EXP'), ('TD10S', 'Jugement simple', NULL);
-    INSERT INTO v2.SENS_GENERAL VALUES ('F10', 'Favorable du banc');
-    INSERT INTO v2.RESSORT VALUES ('1', 'Premier ressort du banc');
-    INSERT INTO v2.AVANT_DIRE_DROIT VALUES ('0', 'Non (banc)');
-    INSERT INTO v2.CONTRADICTOIRE VALUES ('1', 'Contradictoire (banc)');
-    INSERT INTO v2.EXECUTION_PROVISOIRE VALUES ('1', 'De droit (banc)');
+    INSERT INTO jeu.SensDecisionV2 (R_SENSGENERA_VALEUR, R_SENSGENERA_LIBELLE_ECRAN) VALUES ('F10', 'Favorable du banc');
+    INSERT INTO jeu.AvantDireDroitV2 (R_AVANTDIRED_VALEUR, R_AVANTDIRED_LIBELLE_ECRAN) VALUES ('0', 'Non (banc)');
+    INSERT INTO jeu.ContradictoireV2 (R_CONTRADICT_VALEUR, R_CONTRADICT_LIBELLE_ECRAN) VALUES ('1', 'Contradictoire (banc)');
+    INSERT INTO jeu.ExecutionProvisoireV2 (R_EXECUTIONP_VALEUR, R_EXECUTIONP_LIBELLE_ECRAN) VALUES ('1', 'De droit (banc)');
     SET IDENTITY_INSERT pcol.Audience ON; INSERT INTO pcol.Audience (Id, EstAudience, TypeAudience, DateAudience, Heure, EstPublique, Chambre,
         EstNonDisponibleWeb) VALUES (2000401, 1, 'AUD', '19900220', '14:00', 1, '2', 0), (2000402, 1, 'AUD', '19900101', NULL, 1, NULL, 0); SET IDENTITY_INSERT pcol.Audience OFF;
     -- Un appel vise toujours une audience (FK_AppelAffaire_Audience, PCOL-001 ; RIG v2 l'exigeait aussi) : 2000302 est sur 2000402.
@@ -1322,7 +1315,7 @@ await Sql("""
         (2000201, 2000101, 'TD10E', 'F10', '1', '0', '1', '1', '20260306', '20260305', 0, 1, 2000301, NULL),
         (2000202, 2000101, NULL, NULL, NULL, NULL, NULL, '0', NULL, NULL, 0, 0, NULL, NULL),
         (2000203, 2000101, 'TD10S', NULL, NULL, NULL, NULL, '0', NULL, '20260401', 0, 0, NULL, NULL),
-        (2000204, 2000101, 'TD10S', NULL, '9', NULL, NULL, '0', '20260306', NULL, 1, 0, NULL, 2000302),
+        (2000204, 2000101, 'TD10S', NULL, '2', NULL, NULL, '0', '20260306', NULL, 1, 0, NULL, 2000302),
         (2000205, 2000102, 'TD10S', NULL, NULL, NULL, NULL, '0', '20250101', NULL, 0, 0, NULL, 2000303),
         (2000206, 2000104, 'TD10S', NULL, NULL, NULL, NULL, '0', '20260310', NULL, 0, 0, NULL, NULL),
         (2000207, 2000105, 'TD10S', NULL, NULL, NULL, NULL, '0', '20260310', NULL, 0, 0, NULL, NULL),
@@ -1339,7 +1332,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
         + $"decroissant ({string.Join(",", reda.Lignes.Select(d => d.Id))}, total {reda.Total})");
     var alpha = reda.Lignes.Single(d => d.Id == 2000201);
     Exiger(alpha is { Role: "2026J10101", Affaire: "REDA ALPHA - ouverture", TypeDecision: "Jugement avec expertise", SensGeneral: "Favorable du banc",
-                      Ressort: "Premier ressort du banc", AvantDireDroit: "Non (banc)", Contradictoire: "Contradictoire (banc)",
+                      Ressort: "en premier ressort", AvantDireDroit: "Non (banc)", Contradictoire: "Contradictoire (banc)",
                       ExecutionProvisoire: "De droit (banc)", DebatsPublics: true, DecisionPublique: false, MesureInstruction: true, Documents: 2,
                       MiseEnDelibere: "20/02/1990 14:00 - Chambre 2", Prononce: "" }
            && alpha.Date == new DateTime(2026, 3, 6) && alpha.DatePrevue == new DateTime(2026, 3, 5)
@@ -1348,10 +1341,10 @@ await using (var cn = new SqlConnection(greffe.Connexion))
         + $"mesures par numero d'ordre ({alpha})");
     var sansAudience = reda.Lignes.Single(d => d.Id == 2000204);
     var sansRien = reda.Lignes.Single(d => d.Id == 2000202);
-    Exiger(sansAudience is { Prononce: "01/01/1990", MiseEnDelibere: "", Ressort: "9", MesureInstruction: false, Documents: 0, Mesures.Length: 0 }
+    Exiger(sansAudience is { Prononce: "01/01/1990", MiseEnDelibere: "", Ressort: "en dernier ressort", MesureInstruction: false, Documents: 0, Mesures.Length: 0 }
            && reda.Lignes.Single(d => d.Id == 2000205) is { Prononce: "01/01/1990", Documents: 1 }
            && sansRien is { TypeDecision: "", Ressort: "", ExecutionProvisoire: "0", MiseEnDelibere: "", Prononce: "" },
-        "redaction : audience sans heure ni chambre -> la date seule (un appel sans audience n'existe plus : cle etrangere) ; code sans libelle -> le code ; "
+        "redaction : audience sans heure ni chambre -> la date seule (un appel sans audience n'existe plus : cle etrangere) ; "
         + "sans appel -> vide");
     await new SqlCommand("UPDATE v2.DECISION_JUDICIAIRE SET DCJDC_ETAT_REDACTION = CASE DCJDC_ID_DCJDC WHEN 2000201 THEN '3' ELSE '4' END WHERE DCJDC_ID_DCJDC IN (2000201, 2000204)", cn).ExecuteNonQueryAsync();
     Exiger((await LectureRedaction.LireAsync(cn, CancellationToken.None)).Lignes.Where(l => l.ReviseARendre).Select(l => l.Id).SequenceEqual([2000201]),

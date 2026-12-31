@@ -31,7 +31,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     la ligne de RIG_DEV (IPE validée 7032256 : DCJDC 450327, lue le 03/12/2026) : catégorie I, états 0, rédigée au greffe, copie
 ///     exécutoire au demandeur ;
 ///   - LES CHEFS DE DEMANDE (JUDICIAIRE\ChefDemande.cs:368-383, ConstruireTexteDemande) : CHEF_DEMANDE par code (CODE_CHEF utilisable en
-///     saisie), sa somme en euros et son texte R_CODECHEF_TEXTE_DEMANDE où « [Somme] » est la somme (« 1 500 », « 1 686,96 » : séparateur
+///     saisie), sa somme en euros et son texte pcol.TypeChef.TexteDemande où « [Somme] » est la somme (« 1 500 », « 1 686,96 » : séparateur
 ///     de milliers insécable, lu dans RIG_DEV) ;
 ///   - LA FACTURE (DoGenererLesArticles, PROC_IPE.cs:261-299) : IPREQ commenté du nom courant, puis IPREQSUP par partie facturée au-delà
 ///     de la première (demandeurs + défendeurs avec copie de la décision - 1), préfixés « 16- » ou « 18- » selon la saisine
@@ -701,7 +701,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             string? modele;
             bool utilisable;
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) R_CODECHEF_TEXTE_DEMANDE, CONVERT(bit, ISNULL(R_CODECHEF_UTILISABLE_SAISIE, 1)) FROM v2.CODE_CHEF WHERE R_CODECHEF_VALEUR = @c
+                SELECT TOP (1) TexteDemande, CONVERT(bit, ISNULL(EstActif, 1)) FROM pcol.TypeChef WHERE Code = @c
                 """, ct, new SqlParameter("@c", morceaux[0])))
             {
                 if (!await r.ReadAsync(ct)) return (null, $"Code chef inconnu dans la base du greffe : « {morceaux[0]} ».");

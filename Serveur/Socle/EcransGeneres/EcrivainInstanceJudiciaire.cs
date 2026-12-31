@@ -45,10 +45,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (Instance.CommentaireFacturation, :380-387) sur le PREMIER ARTICLE ; l'edition « Facture » FACT_3_IMP (24/24 hors JROP), la meme que le
 ///     geste par lot des ordonnances (FacturationV2.EditionFactureInstanceAsync).
 ///   - LA NOTE SUR L'INSTANCE (etape ETP_NOTE_INSTANCE, PROC_MJUD.Designer.cs:29, :81-88 ; Rig_Etape_Instance\INSTANCE\Saisie\
-///     ETP_NOTE_INSTANCE) : une note ajoutee, modifiee ou supprimee dans v2.NOTE_PROCEDURE (Instance.Sauve, Instance.cs:4063-4070), voir
+///     ETP_NOTE_INSTANCE) : une note ajoutee, modifiee ou supprimee dans pcol.Note (Instance.Sauve, Instance.cs:4063-4070), voir
 ///     PreparerNoteAsync et EcrireNoteAsync (lot 16 du plan-0b5d53ce, 04/12/2026) ;
 ///   - LA REPONSE DU DEFENDEUR (etape ETP_REPONSE_DEFENDEUR, PROC_MJUD.Designer.cs:33, :128-134) : une reponse ajoutee, modifiee ou
-///     supprimee dans v2.REPONSE_DEFENDEUR (Instance.cs:4091-4098), son code dans CODE_REPONSE, voir PreparerReponseAsync et
+///     supprimee dans pcol.ReponseDefendeur (Instance.cs:4091-4098), son code dans CODE_REPONSE, voir PreparerReponseAsync et
 ///     EcrireReponseAsync (meme lot) ;
 ///   - LES SIX SOUS-LISTES DE L'INSTANCE (lot 42 du plan-0b5d53ce, 09-10/12/2026 : le « MJUD complet » des lots 16 et 30) : parties
 ///     (demandeurs, defendeurs, intervenants : leurs zones d'OPE_PARTIE, avocats postulant et plaidant, adresse, partie repertoriee et
@@ -586,9 +586,9 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
 
     /// <summary>
     /// La reponse saisie (ETP_REPONSE_DEFENDEUR ; OPE_REPONSE_DEFENDEUR.cs:37-121), controlee : le n° d'une reponse de l'instance ; un code
-    /// que RIG v2 propose a la saisie (CODE_REPONSE, R_CODEREPONS_UTILISABLE_SAISIE) ; un code choisi donne ses arguments
-    /// (SetArgumentsValeur, :109-113 : R_CODEREPONS_TEXTE_REPONSE), que l'agent peut remplacer ; les arguments obligatoires
-    /// (txtmlArguments.MetierObligatoire, OPE_REPONSE_DEFENDEUR.Designer.cs:91), 8 000 caracteres au plus (RPNDF_ARGUMENT_DEFENSE
+    /// que RIG v2 propose a la saisie (pcol.TypeReponse, EstActif) ; un code choisi donne ses arguments
+    /// (SetArgumentsValeur, :109-113 : TexteReponse), que l'agent peut remplacer ; les arguments obligatoires
+    /// (txtmlArguments.MetierObligatoire, OPE_REPONSE_DEFENDEUR.Designer.cs:91), 8 000 caracteres au plus (ARGUMENT_DEFENSE de RIG v2
     /// varchar(8000) de RIG_DEV). Null : rien a ecrire.
     /// </summary>
     private static async Task<ReponsePrevue?> PreparerReponseAsync(GesteEnCours geste, int idInstance, string role, Dictionary<string, string> saisie,
@@ -645,15 +645,14 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
     /// <summary>Le texte de reponse du code <paramref name="code"/> si RIG v2 le propose a la saisie, sinon null.</summary>
     private static async Task<string?> TexteCodeReponseAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CODE_REPONSE')", ct) is null or DBNull) return null;
         await using var r = await geste.LireAsync("""
-            SELECT ISNULL(R_CODEREPONS_TEXTE_REPONSE, '') FROM v2.CODE_REPONSE
-            WHERE R_CODEREPONS_VALEUR = @c AND R_CODEREPONS_UTILISABLE_SAISIE = 1
+            SELECT ISNULL(TexteReponse, '') FROM pcol.TypeReponse
+            WHERE Code = @c AND EstActif = 1
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? r.GetString(0) : null;
     }
 
-    /// <summary>La note ecrite comme Instance.Sauve : ajoutee a la suite (NTPRC_NUM_ORDRE, non diffusable : NOTE_PROCEDURE.cs:120), modifiee,
+    /// <summary>La note ecrite comme Instance.Sauve : ajoutee a la suite (NumeroOrdre), modifiee,
     /// ou supprimee (DoDelete) ; un ajout ou une suppression renumerote les notes 1, 2, 3... (NumOrdreReel, OPE_NOTE_INSTANCE.cs:92-101).</summary>
     private static async Task<(string Precision, TraceGeste Trace)> EcrireNoteAsync(GesteEnCours geste, int idInstance, string role, NotePrevue p,
                                                                                     CancellationToken ct)
@@ -662,7 +661,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         object Valeurs(DateTime? date, string origine, string texte) => new { Date = FormeLigne.DateFiche(date), Origine = origine, Texte = texte };
         if (p.Supprimer)
         {
-            await geste.EcrireAsync("DELETE FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_NTPRC = @id", ct, new SqlParameter("@id", p.Cible!.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.Note WHERE Id = @id", ct, new SqlParameter("@id", p.Cible!.Id));
             await RenumeroterNotesAsync(geste, p.Toutes.Where(x => x.Id != p.Cible.Id), ct);
             return ($"note n° {p.Numero} supprimée", new("affaire", objet, p.Cible.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
                 Valeurs(p.Cible.Date, p.Cible.Origine, p.Cible.Texte), null));
@@ -670,18 +669,17 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         if (p.Cible is { } cible)
         {
             await geste.EcrireAsync("""
-                UPDATE v2.NOTE_PROCEDURE SET NTPRC_DATE = @d, NTPRC_ORIGINE_NOTE = @o, NTPRC_TEXTE_NOTE = @t WHERE NTPRC_ID_NTPRC = @id
+                UPDATE pcol.Note SET DateNote = @d, Origine = @o, Texte = @t WHERE Id = @id
                 """, ct, new SqlParameter("@d", (object?)p.Date ?? DBNull.Value), new SqlParameter("@o", Nul(p.Origine)),
                 new SqlParameter("@t", Nul(p.Texte)), new SqlParameter("@id", cible.Id));
             return ($"note n° {p.Numero} modifiée", new("affaire", objet, cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 Valeurs(cible.Date, cible.Origine, cible.Texte), Valeurs(p.Date, p.Origine, p.Texte)));
         }
         await RenumeroterNotesAsync(geste, p.Toutes, ct);
-        var idNote = await geste.InsererAsync("v2.NOTE_PROCEDURE", "NTPRC_ID_NTPRC", new Dictionary<string, object?>
+        var idNote = await geste.InsererAsync("pcol.Note", "Id", new Dictionary<string, object?>
         {
-            ["NTPRC_ID_INSTN"] = idInstance, ["NTPRC_NUM_ORDRE"] = (short)p.Numero, ["NTPRC_DATE"] = p.Date,
-            ["NTPRC_ORIGINE_NOTE"] = p.Origine.Length == 0 ? null : p.Origine, ["NTPRC_TEXTE_NOTE"] = p.Texte.Length == 0 ? null : p.Texte,
-            ["NTPRC_DIFFUSABLE"] = false,
+            ["IdInstance"] = idInstance, ["NumeroOrdre"] = (short)p.Numero, ["DateNote"] = p.Date?.Date,
+            ["Origine"] = p.Origine.Length == 0 ? null : p.Origine, ["Texte"] = p.Texte.Length == 0 ? null : p.Texte,
         }, ct);
         return ($"note n° {p.Numero} ajoutée", new("affaire", objet, idNote.ToString(CultureInfo.InvariantCulture), "a cree", null,
             Valeurs(p.Date, p.Origine, p.Texte)));
@@ -691,7 +689,7 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
     {
         foreach (var (note, k) in notes.Select((x, k) => (x, k)))
             await geste.EcrireAsync("""
-                UPDATE v2.NOTE_PROCEDURE SET NTPRC_NUM_ORDRE = @o WHERE NTPRC_ID_NTPRC = @id AND (NTPRC_NUM_ORDRE IS NULL OR NTPRC_NUM_ORDRE <> @o)
+                UPDATE pcol.Note SET NumeroOrdre = @o WHERE Id = @id AND NumeroOrdre <> @o
                 """, ct, new SqlParameter("@o", (short)(k + 1)), new SqlParameter("@id", note.Id));
     }
 
@@ -703,20 +701,20 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
         var code = p.Code.Length == 0 ? "" : $" ({p.Code})";
         if (p.Supprimer)
         {
-            await geste.EcrireAsync("DELETE FROM v2.REPONSE_DEFENDEUR WHERE RPNDF_ID_RPNDF = @id", ct, new SqlParameter("@id", p.Cible!.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.ReponseDefendeur WHERE Id = @id", ct, new SqlParameter("@id", p.Cible!.Id));
             return ($"réponse du défendeur n° {p.Numero} supprimée{code}", new("affaire", objet, p.Cible.Id.ToString(CultureInfo.InvariantCulture),
                 "a supprime", new { p.Cible.Code, p.Cible.Arguments }, null));
         }
         if (p.Cible is { } cible)
         {
-            await geste.EcrireAsync("UPDATE v2.REPONSE_DEFENDEUR SET RPNDF_CODE_REPONSE = @c, RPNDF_ARGUMENT_DEFENSE = @a WHERE RPNDF_ID_RPNDF = @id", ct,
+            await geste.EcrireAsync("UPDATE pcol.ReponseDefendeur SET TypeReponse = @c, Argumentation = @a WHERE Id = @id", ct,
                 new SqlParameter("@c", Nul(p.Code)), new SqlParameter("@a", p.Arguments), new SqlParameter("@id", cible.Id));
             return ($"réponse du défendeur n° {p.Numero} modifiée{code}", new("affaire", objet, cible.Id.ToString(CultureInfo.InvariantCulture),
                 "a modifie", new { cible.Code, cible.Arguments }, new { p.Code, p.Arguments }));
         }
-        var idReponse = await geste.InsererAsync("v2.REPONSE_DEFENDEUR", "RPNDF_ID_RPNDF", new Dictionary<string, object?>
+        var idReponse = await geste.InsererAsync("pcol.ReponseDefendeur", "Id", new Dictionary<string, object?>
         {
-            ["RPNDF_ID_INSTN"] = idInstance, ["RPNDF_CODE_REPONSE"] = p.Code.Length == 0 ? null : p.Code, ["RPNDF_ARGUMENT_DEFENSE"] = p.Arguments,
+            ["IdInstance"] = idInstance, ["TypeReponse"] = p.Code.Length == 0 ? null : p.Code, ["Argumentation"] = p.Arguments,
         }, ct);
         return ($"réponse du défendeur n° {p.Numero} ajoutée{code}", new("affaire", objet, idReponse.ToString(CultureInfo.InvariantCulture), "a cree",
             null, new { p.Code, p.Arguments }));

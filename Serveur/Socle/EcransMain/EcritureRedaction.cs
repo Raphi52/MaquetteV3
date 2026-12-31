@@ -27,31 +27,30 @@ internal static class EcritureRedaction
     /// <summary>Le nom de l'ecran au journal des gestes.</summary>
     public const string Ecran = "Rédaction d'une décision";
 
-    /// <summary>Une liste de la decision : son champ, sa colonne de DECISION_JUDICIAIRE, sa table et sa colonne de valeur, obligatoire ou non.</summary>
-    private sealed record Liste(string Champ, string Colonne, string Table, string Valeur, bool Obligatoire);
+    /// <summary>Une liste de la decision : son champ, sa colonne de DECISION_JUDICIAIRE, la liste ou se lit son code, obligatoire ou non.</summary>
+    private sealed record Liste(string Champ, string Colonne, string Table, bool Obligatoire);
 
     private static readonly Liste[] Listes =
     [
-        new(ValidationDecision.SensGeneral, "DCJDC_SENS_GENERAL", "v2.SENS_GENERAL", "R_SENSGENERA_VALEUR", false),
-        new(ValidationDecision.Ressort, "DCJDC_RESSORT", "v2.RESSORT", "R_RESSORT_VALEUR", true),
-        new(ValidationDecision.AvantDireDroit, "DCJDC_AVANT_DIRE_DROIT", "v2.AVANT_DIRE_DROIT", "R_AVANTDIRED_VALEUR", true),
-        new(ValidationDecision.Contradictoire, "DCJDC_CONTRADICTOIRE", "v2.CONTRADICTOIRE", "R_CONTRADICT_VALEUR", true),
-        new(ValidationDecision.ExecutionProvisoire, "DCJDC_EXECUTION_PROVISOIRE", "v2.EXECUTION_PROVISOIRE", "R_EXECUTIONP_VALEUR", true),
+        new(ValidationDecision.SensGeneral, "DCJDC_SENS_GENERAL", ListeDeCodes.Neuves["SENS_GENERAL"], false),
+        new(ValidationDecision.Ressort, "DCJDC_RESSORT", ListeDeCodes.Fermees["RESSORT"] + " AS f", true),
+        new(ValidationDecision.AvantDireDroit, "DCJDC_AVANT_DIRE_DROIT", ListeDeCodes.Neuves["AVANT_DIRE_DROIT"], true),
+        new(ValidationDecision.Contradictoire, "DCJDC_CONTRADICTOIRE", ListeDeCodes.Neuves["CONTRADICTOIRE"], true),
+        new(ValidationDecision.ExecutionProvisoire, "DCJDC_EXECUTION_PROVISOIRE", ListeDeCodes.Neuves["EXECUTION_PROVISOIRE"], true),
     ];
 
     /// <summary>Les gestes ecrits : tout autre type est refuse par la route (GesteFaitMain, rien d'ecrit).</summary>
     public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Enregistrer];
 
-    /// <summary>Les valeurs des cinq listes de la fiche, lues dans leurs tables (ULT_COMBO_*, Outils.makeSqlStandard : VALEUR et
-    /// LIBELLE_ECRAN), LECTURE SEULE ; par valeur (RIG v2 n'en donne pas l'ordre). Le libelle est la colonne _LIBELLE_ECRAN de la table.</summary>
+    /// <summary>Les valeurs des cinq listes de la fiche, lues dans leurs tables (ULT_COMBO_*, Outils.makeSqlStandard : le code et son
+    /// libelle), LECTURE SEULE ; par valeur (RIG v2 n'en donne pas l'ordre).</summary>
     public static async Task<ListeDecisionLue[]> ListesAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
         var listes = new List<ListeDecisionLue>();
         foreach (var l in Listes)
         {
-            var libelle = l.Valeur.Replace("_VALEUR", "_LIBELLE_ECRAN", StringComparison.Ordinal);
             var valeurs = new List<ValeurListeLue>();
-            await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {l.Valeur} AS Valeur, {libelle} AS Libelle FROM {l.Table} ORDER BY {l.Valeur}", ct);
+            await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT Code AS Valeur, Libelle FROM {l.Table} ORDER BY Code", ct);
             while (await r.ReadAsync(ct)) valeurs.Add(new ValeurListeLue(FormeLigne.Texte(r, "Valeur").Trim(), FormeLigne.Texte(r, "Libelle").Trim()));
             listes.Add(new ListeDecisionLue(l.Champ, l.Obligatoire, [.. valeurs]));
         }
@@ -96,7 +95,7 @@ internal static class EcritureRedaction
                 if (l.Obligatoire) return IssueGeste.Refuser(Obligatoire(l.Champ));
                 continue;
             }
-            await using var r = await geste.LireAsync($"SELECT COUNT(*) FROM {l.Table} WHERE {l.Valeur} = @v", ct, new SqlParameter("@v", v));
+            await using var r = await geste.LireAsync($"SELECT COUNT(*) FROM {l.Table} WHERE Code = @v", ct, new SqlParameter("@v", v));
             await r.ReadAsync(ct);
             if (r.GetInt32(0) == 0) return IssueGeste.Refuser($"« {v} » n'est pas une valeur de la liste « {l.Champ} ».");
         }

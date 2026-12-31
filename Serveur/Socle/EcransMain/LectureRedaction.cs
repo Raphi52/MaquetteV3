@@ -45,14 +45,16 @@ public static class LectureRedaction
     /// <summary>Le titre d'un appel sans audience (AppelAffaire.cs:164, au mot près).</summary>
     public const string AppelSansAudience = "<Aucune audience ni cabinet selectionné>";
 
-    private const string Requete = $$"""
+    private static readonly string Ressorts = ListeDeCodes.Fermees["RESSORT"];
+
+    private static readonly string Requete = $$"""
         SELECT TOP (@plafond) d.DCJDC_ID_DCJDC, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT,
                ISNULL(td.Libelle, ISNULL(d.DCJDC_TYPE_DECISION, '')) AS TypeDecision,
-               ISNULL(sg.R_SENSGENERA_LIBELLE_ECRAN, ISNULL(d.DCJDC_SENS_GENERAL, '')) AS SensGeneral,
-               ISNULL(rs.R_RESSORT_LIBELLE_ECRAN, ISNULL(d.DCJDC_RESSORT, '')) AS Ressort,
-               ISNULL(ad.R_AVANTDIRED_LIBELLE_ECRAN, ISNULL(d.DCJDC_AVANT_DIRE_DROIT, '')) AS AvantDireDroit,
-               ISNULL(co.R_CONTRADICT_LIBELLE_ECRAN, ISNULL(d.DCJDC_CONTRADICTOIRE, '')) AS Contradictoire,
-               ISNULL(ep.R_EXECUTIONP_LIBELLE_ECRAN, ISNULL(d.DCJDC_EXECUTION_PROVISOIRE, '')) AS ExecutionProvisoire,
+               ISNULL(sg.Libelle, ISNULL(d.DCJDC_SENS_GENERAL, '')) AS SensGeneral,
+               ISNULL(rs.Libelle, ISNULL(d.DCJDC_RESSORT, '')) AS Ressort,
+               ISNULL(ad.Libelle, ISNULL(d.DCJDC_AVANT_DIRE_DROIT, '')) AS AvantDireDroit,
+               ISNULL(co.Libelle, ISNULL(d.DCJDC_CONTRADICTOIRE, '')) AS Contradictoire,
+               ISNULL(ep.Libelle, ISNULL(d.DCJDC_EXECUTION_PROVISOIRE, '')) AS ExecutionProvisoire,
                d.DCJDC_DATE, d.DCJDC_DATE_PREVUE, d.DCJDC_DEBAT_PUBLIC, d.DCJDC_DECISION_PUBLIQUE, d.DCJDC_ETAT_REDACTION, td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE,
                d.DCJDC_ID_APPAF_DELIBERER, aud.Id AS AudienceDelibere, aud.DateAudience AS DateDelibere, aud.Heure AS HeureDelibere, aud.Chambre AS ChambreDelibere,
                d.DCJDC_ID_APPAF_PRONONCER, aup.Id AS AudiencePrononce, aup.DateAudience AS DatePrononce, aup.Heure AS HeurePrononce, aup.Chambre AS ChambrePrononce,
@@ -62,11 +64,11 @@ public static class LectureRedaction
         JOIN pcol.Instance AS i ON i.Id = d.DCJDC_ID_INSTN
         JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
         LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.DCJDC_TYPE_DECISION
-        LEFT JOIN v2.SENS_GENERAL AS sg ON sg.R_SENSGENERA_VALEUR = d.DCJDC_SENS_GENERAL
-        LEFT JOIN v2.RESSORT AS rs ON rs.R_RESSORT_VALEUR = d.DCJDC_RESSORT
-        LEFT JOIN v2.AVANT_DIRE_DROIT AS ad ON ad.R_AVANTDIRED_VALEUR = d.DCJDC_AVANT_DIRE_DROIT
-        LEFT JOIN v2.CONTRADICTOIRE AS co ON co.R_CONTRADICT_VALEUR = d.DCJDC_CONTRADICTOIRE
-        LEFT JOIN v2.EXECUTION_PROVISOIRE AS ep ON ep.R_EXECUTIONP_VALEUR = d.DCJDC_EXECUTION_PROVISOIRE
+        LEFT JOIN pcol.SensDecision AS sg ON sg.Code = d.DCJDC_SENS_GENERAL
+        LEFT JOIN {{Ressorts}} AS rs ON rs.Code = d.DCJDC_RESSORT
+        LEFT JOIN pcol.AvantDireDroit AS ad ON ad.Code = d.DCJDC_AVANT_DIRE_DROIT
+        LEFT JOIN pcol.Contradictoire AS co ON co.Code = d.DCJDC_CONTRADICTOIRE
+        LEFT JOIN pcol.ExecutionProvisoire AS ep ON ep.Code = d.DCJDC_EXECUTION_PROVISOIRE
         LEFT JOIN pcol.AppelAffaire AS apd ON apd.Id = d.DCJDC_ID_APPAF_DELIBERER
         LEFT JOIN pcol.Audience AS aud ON aud.Id = apd.IdAudience
         LEFT JOIN pcol.AppelAffaire AS app ON app.Id = d.DCJDC_ID_APPAF_PRONONCER

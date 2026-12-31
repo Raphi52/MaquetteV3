@@ -162,10 +162,10 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
         }
         // 7. et 8. Les tables de la nature particuliere et de la delivrance.
         if (saisis.TryGetValue(ChampNatureParticuliere, out var part) && part.Length > 0
-            && !await ExisteAsync(geste, "SELECT COUNT(*) FROM v2.NAT_AFF_PART WHERE R_NATAFFPART_VALEUR = @v", part, ct))
+            && !await ExisteAsync(geste, "SELECT COUNT(*) FROM pcol.NatureParticuliere WHERE Code = @v", part, ct))
             erreurs.Add(Erreur(ChampNatureParticuliere, $"« {ChampNatureParticuliere} » : « {part} » n'est pas une nature particulière de la table NAT_AFF_PART."));
         if (saisis.TryGetValue(ChampDelivrance, out var delivrance) && delivrance.Length > 0
-            && !await ExisteAsync(geste, "SELECT COUNT(*) FROM v2.DELIVRANCE WHERE R_DELIVRANCE_VALEUR = @v", delivrance, ct))
+            && !await ExisteAsync(geste, "SELECT COUNT(*) FROM pcol.ModeDelivrance WHERE Code = @v", delivrance, ct))
             erreurs.Add(Erreur(ChampDelivrance, $"« {ChampDelivrance} » : « {delivrance} » n'est pas une délivrance de la table DELIVRANCE."));
         // Les sous-listes, controlees avant toute ecriture.
         var cible = new EtapesInstanceV2.Cible(n, i.Role, i.TypeInstance, Code(code), Xaff: true);
