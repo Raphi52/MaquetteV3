@@ -179,7 +179,7 @@ public static class DepotsCoffreFort
         string Par(string choix, string table, string id, string source) => $"SELECT TOP (1) {choix} FROM {table} WHERE " + (mere && n is not null ? $"{id} = @n" : $"{source} = @v");
         var sql = code switch
         {
-            "INSTANCE" => Par("'I', INSTN_ID_INSTN", "v2.INSTANCE", "INSTN_ID_INSTN", "INSTN_NUMERO_SOURCE"),
+            "INSTANCE" => Par("'I', Id", "pcol.Instance", "Id", "NumeroSource"),
             "PROC_COLL" or "PROCEDURE_COLLECTIVE" => Par("'C', Id", "pcol.ProcedureCollective", "Id", "NumeroSource"),
             "PREVENTION" => Par("'P', PREVE_ID_PREVE", "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUMERO_SOURCE"),
             "MESURE" => Par("'M', MSINS_ID_MSINS", "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUMERO_SOURCE"),
@@ -227,10 +227,10 @@ public static class DepotsCoffreFort
     {
         var sql = affaire.Type switch
         {
-            'I' => "SELECT INSTN_NUM_ROLE, INSTN_NOM_COURANT FROM v2.INSTANCE WHERE INSTN_ID_INSTN = @id",
+            'I' => "SELECT NumeroRole, NomCourant FROM pcol.Instance WHERE Id = @id",
             'C' => "SELECT NumeroProcedure, NomAffaire FROM pcol.ProcedureCollective WHERE Id = @id",
             'P' => "SELECT PREVE_NUM_PRV, PREVE_NOM_AFFAIRE FROM v2.PREVENTION WHERE PREVE_ID_PREVE = @id",
-            _ => "SELECT m.MSINS_NUM_MESURE, i.INSTN_NOM_COURANT FROM v2.MESURE AS m LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = m.MSINS_ID_INSTN WHERE m.MSINS_ID_MSINS = @id",
+            _ => "SELECT m.MSINS_NUM_MESURE, i.NomCourant FROM v2.MESURE AS m LEFT JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN WHERE m.MSINS_ID_MSINS = @id",
         };
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@id", affaire.Id));
         return await r.ReadAsync(ct) ? ((r[0] as string)?.Trim() ?? "", (r[1] as string)?.Trim()) : null;
@@ -276,7 +276,7 @@ public static class DepotsCoffreFort
         return await r.ReadAsync(ct) ? [.. Enumerable.Range(0, r.FieldCount).Select(i => r.IsDBNull(i) ? null : r.GetValue(i) is string s ? s.Trim() : r.GetValue(i))] : null;
     }
 
-    private const string LigneInstance = "SELECT INSTN_ID_INSTN, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_NATURE_AFFAIRE FROM v2.INSTANCE WHERE ",
+    private const string LigneInstance = "SELECT Id, IdProcedure, IdPrevention, NumeroRole, NomCourant, NatureAffaire FROM pcol.Instance WHERE ",
         LignePc = "SELECT Id, NumeroProcedure, NomAffaire FROM pcol.ProcedureCollective WHERE ", LignePrevention = "SELECT PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE FROM v2.PREVENTION WHERE ";
 
     /// <summary>CoffreFortDepotDocXml : l'affaire du depot, son nom, ses donnees, dans l'ordre du XML.</summary>
@@ -286,7 +286,7 @@ public static class DepotsCoffreFort
         var audience = d.TypeEntite is "AUDIENCE" or "CABINET";
 
         // L'affaire est cherchee par son numero : celle d'une procedure ou d'une prevention quand le role est une instance qui y est liee.
-        object?[]? pc, prevention, instance = await LigneAsync(geste, LigneInstance + "INSTN_NUM_ROLE = @n", ct, new SqlParameter("@n", d.Numero));
+        object?[]? pc, prevention, instance = await LigneAsync(geste, LigneInstance + "NumeroRole = @n", ct, new SqlParameter("@n", d.Numero));
         if (instance is not null)
             (prevention, pc) = (instance[2] is int p ? await LigneAsync(geste, LignePrevention + "PREVE_ID_PREVE = @i", ct, new SqlParameter("@i", p)) : null,
                                 instance[1] is int c ? await LigneAsync(geste, LignePc + "Id = @i", ct, new SqlParameter("@i", c)) : null);
@@ -296,7 +296,7 @@ public static class DepotsCoffreFort
         // La nature, telle que le coffre la connait, et s'il faut lui dire l'affaire.
         var nature = d.TypeEntite is "EDITION" or "MIGRATION" ? d.Nature
             : d.TypeEntite == "DECISION_JUDICIAIRE" || d.TypeEntite is not ("AUDIENCE" or "CABINET" or "EVENEMENT_PROCEDURE" or "DECISION_JUDICIAIRE_NUM") && d.Decision is not null
-                ? (await LigneAsync(geste, "SELECT R_TYPEDECISI_TYPE_DECISION_COFFRE FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @n", ct, new SqlParameter("@n", d.Nature)))?[0] as string ?? ""
+                ? (await LigneAsync(geste, "SELECT NaturePieceCoffre FROM pcol.TypeDecision WHERE Code = @n", ct, new SqlParameter("@n", d.Nature)))?[0] as string ?? ""
                 : (await LigneAsync(geste, "SELECT TOP (1) VGPRM_EXPERIAN_COFFRE FROM v2.VIDIGED_PARAMETRAGE WHERE VGPRM_TYPE = 'NATURE_DOC' AND VGPRM_CODE = @n", ct, new SqlParameter("@n", d.Nature)))?[0] as string ?? "";
         var parametre = await LigneAsync(geste, "SELECT TOP (1) CFECP_LIBELLE, CFECP_NUM_AFFAIRE_OBLIGATOIRE FROM v2.DEMAT_CFEC_PARAMETRAGE WHERE CFECP_CODE = @n", ct, new SqlParameter("@n", nature));
         var libelle = parametre?[0] as string;
@@ -333,7 +333,7 @@ public static class DepotsCoffreFort
     /// <summary>Le nom du document dans le coffre : l'affaire, la nature et, pour un certificat de depot seul, la categorie du depot ; 150 caracteres au plus.</summary>
     private static async Task<string> NomDocumentAsync(GesteEnCours geste, Depot d, string nature, object?[]? pc, object?[]? prevention, object?[]? instance, CancellationToken ct)
     {
-        var affaire = instance is null ? null : (await LigneAsync(geste, "SELECT R_NATUREAFFA_LIBELLE_ECRAN FROM v2.NATURE_AFFAIRE WHERE R_NATUREAFFA_VALEUR = @v", ct, new SqlParameter("@v", instance[5] ?? DBNull.Value)))?[0] as string;
+        var affaire = instance is null ? null : (await LigneAsync(geste, "SELECT Libelle FROM pcol.NatureAffaire WHERE Code = @v", ct, new SqlParameter("@v", instance[5] ?? DBNull.Value)))?[0] as string;
         string nom;
         if ((pc ?? prevention) is { } liee)
         {
@@ -383,7 +383,7 @@ public static class DepotsCoffreFort
         return code is "DECI_JUDICIAIRE" or "DECISION_JUD" or "INSTANCE" or "MESURE" or "PREVENTION" or "PROC_COLL" or "VIDIGED_INDEX" ? NomInconnu : null;
     }
 
-    private const string PcDEvenement = "SELECT COALESCE(e.IdProcedure, i.INSTN_ID_PRCLL), COALESCE(e.IdPrevention, i.INSTN_ID_PREVE) FROM pcol.Evenement AS e LEFT JOIN v2.INSTANCE AS i ON i.INSTN_ID_INSTN = e.IdInstance WHERE e.Id = @e";
+    private const string PcDEvenement = "SELECT COALESCE(e.IdProcedure, i.IdProcedure), COALESCE(e.IdPrevention, i.IdPrevention) FROM pcol.Evenement AS e LEFT JOIN pcol.Instance AS i ON i.Id = e.IdInstance WHERE e.Id = @e";
 
     /// <summary>GetSIREN prend l'entite du depot pour un evenement, MEME quand c'est une edition : le SIREN peut etre celui d'une autre affaire, dont l'evenement porte le numero de l'edition.
     /// C'est ce que le portail recoit de RIG v2 ; la V3 l'ecrit donc aussi (compare aux depots envoyes).</summary>
@@ -507,7 +507,7 @@ public static class DepotsCoffreFort
         {
             var decision = d.TypeEntite == "DECISION_JUDICIAIRE" || d.Decision is not null;
             var reglage = decision
-                ? await LigneAsync(geste, "SELECT NULL, R_TYPEDECISI_PARAMETRE_EDITION_CFEC FROM v2.TYPE_DECISION WHERE R_TYPEDECISI_VALEUR = @n", ct, new SqlParameter("@n", d.Nature))
+                ? await LigneAsync(geste, "SELECT NULL, ParametreEditionCoffre FROM pcol.TypeDecision WHERE Code = @n", ct, new SqlParameter("@n", d.Nature))
                 : await LigneAsync(geste, "SELECT TOP (1) VGPRM_COPIE_CONFORME_CENTRALISATION, VGPRM_PARAMETRE_EDITION_CFEC FROM v2.VIDIGED_PARAMETRAGE WHERE VGPRM_TYPE = 'NATURE_DOC' AND VGPRM_CODE = @n", ct, new SqlParameter("@n", d.Nature));
             if (reglage?[1] is string { Length: > 0 } lettre) throw new InvalidOperationException($"La lettre d'accompagnement « {lettre} » n'a pas pu être générée");
             return await PdfAsync(geste, d.Document, reglage?[0] as string, ct);

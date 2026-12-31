@@ -181,12 +181,12 @@ internal static partial class BancJudiciaire
     /// <summary>Les tables que le coffre-fort lit, pour ces depots ; jeuCfec.Lien garde leurs editions.</summary>
     private static async Task PreparerCfecAsync(Banc b, IReadOnlyCollection<int> ids)
     {
-        foreach (var t in new[] { "INSTANCE", "DEMANDE_EDITION", "DEMAT_CFEC", "DEMAT_CFEC_DMNED", "DEMAT_CFEC_PARAMETRAGE", "TYPE_CFEC", "DESTINATAIRE_INSTITUTIONNEL", "VIDIGED_PARAMETRAGE", "TYPE_DECISION", "NATURE_AFFAIRE", "CHIFFRES_PC",
+        foreach (var t in new[] { "DEMANDE_EDITION", "DEMAT_CFEC", "DEMAT_CFEC_DMNED", "DEMAT_CFEC_PARAMETRAGE", "TYPE_CFEC", "DESTINATAIRE_INSTITUTIONNEL", "VIDIGED_PARAMETRAGE", "CHIFFRES_PC",
                      "VIDIGED_INDEX", "DECISION_JUDICIAIRE", "PREVENTION", "MESURE", "BODACC", "PUBLICITE", "PARTIE", "GED_RIG" })
             await Lire(b.Greffe, $"DROP TABLE IF EXISTS v2.{t}");
         // Les non-inscrits se posent par la vue de jeu : une section jouee avant l'a peut-etre deja faite.
         if ((await Lire(b.Greffe, "SELECT OBJECT_ID('jeu.PoserNonInscrit') i"))[0]["i"] is null) await LiensDuJeu.SuspendreAsync(b.ChaineGreffe);
-        await Lire(b.Greffe, "DELETE FROM jeu.NonInscrit; DELETE FROM jeu.EvenementV2; DELETE FROM jeu.DepotProcedureV2; DELETE FROM jeu.ProcedureCollectiveV2; DELETE FROM jeu.DemandeV2; DELETE FROM rcs.Mention; DELETE FROM rcs.Dossier; EXEC ('CREATE SCHEMA jeuCfec')");
+        await Lire(b.Greffe, "DELETE FROM jeu.NonInscrit; DELETE FROM jeu.InstanceV2; DELETE FROM jeu.TypeDecisionV2; DELETE FROM jeu.NatureAffaireV2; DELETE FROM jeu.EvenementV2; DELETE FROM jeu.DepotProcedureV2; DELETE FROM jeu.ProcedureCollectiveV2; DELETE FROM jeu.DemandeV2; DELETE FROM rcs.Mention; DELETE FROM rcs.Dossier; EXEC ('CREATE SCHEMA jeuCfec')");
         var liste = string.Join(",", ids);
         const string depots = "dbo.DEMAT_CFEC WHERE CFEC_ID_CFEC IN ({0})";
         string Du(string colonnes) => $"SELECT {colonnes} FROM " + string.Format(CultureInfo.InvariantCulture, depots, liste);
