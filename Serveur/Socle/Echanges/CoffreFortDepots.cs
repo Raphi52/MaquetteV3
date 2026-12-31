@@ -76,8 +76,8 @@ public static class DepotsCoffreFort
                     }
                     // Deja deposee : le meme depot repart.
                     var repris = await geste.EcrireAsync("""
-                        UPDATE c SET CFEC_ETAT = '2', CFEC_DATE_TRAITEMENT_RIG = @le, CFEC_USER_TRAITEMENT_RIG = ISNULL(@qui, c.CFEC_USER_TRAITEMENT_RIG)
-                        FROM v2.DEMAT_CFEC AS c WHERE c.CFEC_NATURE_DOC = @n AND c.CFEC_ID_CFEC IN (SELECT l.DCNED_ID_CFEC FROM v2.DEMAT_CFEC_DMNED AS l WHERE l.DCNED_ID_DMNED = @e)
+                        UPDATE v2.DEMAT_CFEC SET CFEC_ETAT = '2', CFEC_DATE_TRAITEMENT_RIG = @le, CFEC_USER_TRAITEMENT_RIG = ISNULL(@qui, CFEC_USER_TRAITEMENT_RIG)
+                        WHERE CFEC_NATURE_DOC = @n AND CFEC_ID_CFEC IN (SELECT l.DCNED_ID_CFEC FROM v2.DEMAT_CFEC_DMNED AS l WHERE l.DCNED_ID_DMNED = @e)
                         """, ct, new SqlParameter("@le", geste.Maintenant), new SqlParameter("@qui", (object?)lue.Agent ?? DBNull.Value), new SqlParameter("@n", lue.Nature), new SqlParameter("@e", lue.Id));
                     if (repris > 0)
                     {
