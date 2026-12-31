@@ -4,7 +4,7 @@
 //
 // Joue chaque scène de SCENES sur une page neuve (souris et clavier de Chrome, comme un agent), vérifie ce que le panneau a demandé,
 // et garde une image. Sur chaque image, un texte de l'interface (étiquette comprise) qui sort de sa boîte, passe sous 13 px À L'ÉCRAN
-// (perspective comprise : la feuille de style seule ne le dit pas) ou se pose sur un autre bandeau
+// (perspective comprise : la feuille de style seule ne le dit pas) ou se pose sur un autre bandeau, un bouton qui sort de son cadre ou en chevauche un autre
 // fait échouer la scène : à jouer aussi en petite fenêtre (--taille 820x560). --fluide mesure aussi les images par seconde pendant un cachet.
 // Code de sortie : 0 tout passe, 1 une scène échoue ou une erreur est dans la console, 2 usage.
 
@@ -49,6 +49,10 @@ const ILLISIBLES = `(()=>{const taille=${TAILLE},fautes=[],vu=(e)=>e.checkVisibi
       const d=Math.max(z.left-t.left,t.right-z.right,z.top-t.top-3,t.bottom-z.bottom-3);if(d>1.5)fautes.push([dit(e),'sort de '+Math.round(d)+' px'])}}
   const mot=document.querySelector('.rig-env__mot'),m=mot&&mot.textContent.trim()&&vu(mot)&&mot.getBoundingClientRect()
   if(m)for(const e of document.querySelectorAll('.rig-editions__par-nombre button, .rig-env__tete, .rig-env__bandeau')){const r=e.getBoundingClientRect();if(vu(e)&&Math.min(r.right,m.right)-Math.max(r.left,m.left)>2&&Math.min(r.bottom,m.bottom)-Math.max(r.top,m.top)>2)fautes.push([dit(mot),'sur '+dit(e)])}
+  const cadre='.rig-env__bandeau, .rig-env__etiquette, .rig-env__choix, .rig-env__lecture, li',boutons=[...document.querySelectorAll('.rig-env button')].filter(e=>vu(e)&&!e.closest('.rig-env__zones, .rig-env__caps'))
+  for(const e of boutons){const c=e.parentElement.closest(cadre);if(!c)continue;const r=e.getBoundingClientRect(),z=c.getBoundingClientRect(),d=Math.max(z.left-r.left,r.right-z.right,z.top-r.top,r.bottom-z.bottom);if(d>1.5)fautes.push([dit(e),'bouton hors de son cadre de '+Math.round(d)+' px'])}
+  const blocs=[...boutons,...document.querySelectorAll('.rig-env[data-plat] :is(.rig-env__bandeau, .rig-env__tete, .rig-env__etiquette, .rig-env__lecture, .rig-env__apercu)')]
+  blocs.forEach((e,i)=>{const r=e.getBoundingClientRect();for(const f of blocs.slice(i+1)){if(e.contains(f)||f.contains(e))continue;const m=f.getBoundingClientRect();if(Math.min(r.right,m.right)-Math.max(r.left,m.left)>2&&Math.min(r.bottom,m.bottom)-Math.max(r.top,m.top)>2)fautes.push([dit(e),'chevauche '+dit(f)])}})
   return [...new Set(fautes.map(f=>f.join(' : ')))]})()`
 const SCENES = {
   ouverture: async (p) => { await p.voir(FICHE('Me SERRANO Philippe')); await p.voir(VU('BODACC')); await p.pause(700) },
@@ -84,6 +88,10 @@ const SCENES = {
   tableau: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('.rig-env__etiquette .rig-env__lien'); await p.voir(`!document.querySelector('.rig-env')&&document.querySelector('.rig-editions__doc').textContent==='Me SERRANO Philippe'`); await p.photo('tableau-vu'); await p.cliquer('.rig-editions__par-choix:last-child'); await p.voir(VU('BODACC')) },
   // Sans WebGL : tout a plat, le premier document entier sous l'etiquette.
   plat: async (p) => { await p.voir(`!!document.querySelector('.rig-env[data-plat] .rig-env__documents')`); await p.voir(`document.querySelector('.rig-env__documents').getBoundingClientRect().top>=document.querySelector('.rig-env__etiquette').getBoundingClientRect().bottom`, 1500) },
+  // Les memes colonnes a plat, une fois remplies : la pile a droite, une lecture au milieu, puis vingt-quatre destinataires, le bas de la page montre.
+  'plat-pile': async (p) => { await p.dire(`document.querySelector('[data-categorie=simple]').scrollIntoView({block:'center'})`); await p.cliquer('.rig-env__bandeau[data-categorie=simple] button'); await p.voir(COMPTE(2)); await p.dire(`document.querySelector('.rig-env').scrollTo(0,150)`) },
+  'plat-lecture': async (p) => { await p.cliquer('.rig-env__document'); await p.voir(BOUTON('Reposer')); await p.pause(500); await p.dire(`document.querySelector('.rig-env').scrollTo(0,9999)`) },
+  'plat-foule': async (p) => { await p.voir(FICHE('Creancier numero 1')); await p.dire(`document.querySelector('.rig-env').scrollTo(0,150)`) },
   foule: async (p) => { await p.voir(FICHE('Creancier numero 1')); await p.voir(VU('numero 9')) },
 }
 const voulues = opt('seul', '') ? opt('seul', '').split(',') : Object.keys(SCENES)
@@ -156,8 +164,8 @@ try {
     plaintes = []
     const debut = Date.now()
     try {
-      await cdp('Page.navigate', { url: base + (nom === 'foule' || nom === 'plat' ? `&${nom}` : '') + `&n=${nom}` })
-      await page.voir(`document.readyState==='complete'&&location.search.includes('n=${nom}')&&!!document.querySelector('${nom === 'plat' ? '.rig-env' : '.rig-env canvas'}')`, 20000)
+      await cdp('Page.navigate', { url: base + ['foule', 'plat'].filter((x) => nom.split('-').includes(x)).map((x) => `&${x}`).join('') + `&n=${nom}` })
+      await page.voir(`document.readyState==='complete'&&location.search.includes('n=${nom}')&&!!document.querySelector('${nom.startsWith('plat') ? '.rig-env[data-plat]' : '.rig-env canvas'}')`, 20000)
       await SCENES[nom](page)
     } catch (e) { plaintes.push(e.message) }
     await page.photo(nom)
