@@ -297,7 +297,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Code = "PROC_REMBANQ", Titre = "Remise en banque", Sujet = "encaissements à remettre",
             Forme = FormeEcran.File,
             Recherche = "Rechercher un payeur, un numéro de chèque, une affaire…",
-            Criteres = ["Encaissé du", "Encaissé au", "Banque", "Mode de paiement", "Utilisateur", "Déjà remis inclus"],
+            Criteres = ["Encaissé du", "Encaissé au", "Banque", "Mode de paiement", "Utilisateur", "Déjà remis inclus", "N° de remis"],
             Valider = "Bordereau définitif",
             Gestes = ["Bordereau définitif", "Brouillon", "Rééditer le remis", "Annuler le remis"],
             Confirmations = new Dictionary<string, string>
@@ -320,7 +320,8 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Sections =
             [
                 Marche("Filtres", "Les encaissements du jour, de tous les utilisateurs, de toutes les banques, hors régularisations (REG) et " +
-                    "provisions reprises (PV), d'un mode associé à une banque ; « Déjà remis inclus » (oui) ajoute ceux qui ont un remis.", true,
+                    "provisions reprises (PV) ; ceux dont le mode n'a pas de banque sont en fin de liste et le disent. « Déjà remis inclus » (oui) " +
+                    "ajoute ceux qui ont un remis, avec le total du remis ; « N° de remis » le trouve quelle que soit la période.", true,
                     "Encaissé du", "Encaissé au", "Banque", "Mode de paiement", "Utilisateur"),
                 Marche("Bordereau définitif", "Un numéro de remis par banque et par mode (le suivant du plus grand), coupé tous les " +
                     "EXPRESSO_REMISELIMITE encaissements (1000 par défaut) ; la banque du mode est posée sur l'encaissement. Le bordereau " +

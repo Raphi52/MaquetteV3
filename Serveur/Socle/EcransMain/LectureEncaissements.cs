@@ -52,6 +52,17 @@ public static class LectureEncaissements
         ORDER BY f.FACTU_NUMERO_FACTURE
         """;
 
+    /// <summary>Payeur.GetTiersPayeurPC (Payeur.cs:108-120 du tag 2026.6.6) : le payeur de la procédure la plus récente du client, sinon celui par
+    /// défaut du greffe ; rien pour un client sans procédure.</summary>
+    private const string RequeteTiersPayeur = """
+        SELECT p.Libelle FROM fac.PayeurNomme AS p WHERE p.Id = (
+            SELECT TOP (1) COALESCE(NULLIF(NULLIF(pc.IdPayeur, 0), -1),
+                   (SELECT TOP (1) TRY_CONVERT(int, CONVERT(nvarchar(50), g.Valeur)) FROM soc.ParametreGreffe AS g WHERE g.Colonne = 'GRPAR_ID_PAYEUR_DEFAUT'))
+            FROM pcol.ProcedureCollective AS pc WHERE pc.IdClient = @c
+            ORDER BY CASE WHEN COALESCE(pc.DateOuverture, pc.DateSauvegarde, pc.DateRetablissementProfessionnel) IS NULL THEN 1 ELSE 0 END,
+                     COALESCE(pc.DateOuverture, pc.DateSauvegarde, pc.DateRetablissementProfessionnel) DESC, pc.Id DESC)
+        """;
+
     /// <summary>L'encaissement de départ des factures du dossier <paramref name="dossier"/> (aucune facture : payeur vide, montant 0).</summary>
     public static async Task<EncaissementDeDepart> LireAsync(SqlConnection baseGreffe, string dossier, DateTime maintenant, CancellationToken ct)
     {
@@ -72,6 +83,10 @@ public static class LectureEncaissements
                     Convert.ToDecimal(r["SoldeAffaire"], CultureInfo.InvariantCulture), Convert.ToDecimal(r["SoldeClient"], CultureInfo.InvariantCulture)));
             }
         VentilationLue[] ventilations = [.. couples.Where(c => c.Montant != 0m)];
+        // #3058 (OPE_FORM_SAISIE.DoInitZoneSaisie, tag 2026.6.6) : le tiers payeur de la procédure du premier client ventilé prime.
+        if (ventilations.Length > 0)
+            await using (var r = await LectureV2.LireAsync(baseGreffe, RequeteTiersPayeur, ct, new SqlParameter("@c", ventilations[0].IdClient)))
+                if (await r.ReadAsync(ct) && FormeLigne.Texte(r, "Libelle").Trim() is { Length: > 0 } tiers) payeur = tiers;
         var modes = new List<ModeEncaissement>();
         await using (var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT Code, Libelle FROM fac.ModePaiement

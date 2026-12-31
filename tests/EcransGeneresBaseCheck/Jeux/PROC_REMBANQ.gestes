@@ -68,3 +68,12 @@ contient: Brouillon (rien n'est écrit) : n° -
 controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2201001, 2201002) AND ENCMT_REMIS IS NULL => 2
 # Le brouillon n'écrit rien : la file NF525 ne bouge pas (jumeau : bloc 6).
 controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE TABLE_SOURCE = 'ENCAISSEMENT' AND ID_DOCUMENT IN ('2201001', '2201002') => 4
+---
+# 9. Un encaissement dont le mode n'a pas de banque (2201004, L12TPE) coché avec un autre qui en a une (2201001) : rien n'est remis
+# (OPE_MODEPAIEMENT.ControlModePaiementBanque du tag 2026.6.6, #2585). Jumeau accepté : bloc 3.
+geste: Agir Bordereau définitif
+ids: 2201001,2201004
+resultat: refuse
+message: Le mode de paiement choisi : L12TPE n'a pas de banque associée dans les paramètres globaux !
+erreur: ligne 2201004 = Le mode L12TPE n'a pas de banque associée.
+controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2201001, 2201004) AND ENCMT_REMIS IS NOT NULL => 0
