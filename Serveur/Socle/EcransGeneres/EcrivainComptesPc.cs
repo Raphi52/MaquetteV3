@@ -635,12 +635,12 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
         string codeGreffe, type, libelle;
         decimal prix;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) Id AS ARTCL_ID_ARTCL, ISNULL(NULLIF(LTRIM(RTRIM(CodeArticle)), ''), LTRIM(RTRIM(CodeArticle))),
+            SELECT TOP (1) Id AS Id, LTRIM(RTRIM(CodeArticle)),
                    LTRIM(RTRIM(TypeArticle)), ISNULL(Libelle, ''), ISNULL(PrixUnitaire, 0)
             FROM fac.Article
-            WHERE {(parCodeRig ? "CodeArticle = @c" : "(CodeArticle = @c OR CodeArticle = @c)")}
+            WHERE CodeArticle = @c
               AND Statut = 'A' AND DateApplication <= @le {(parCodeRig ? "" : "AND TypeArticle IN ('PR', 'TI')")}
-            ORDER BY CASE WHEN CodeArticle = @c THEN 0 ELSE 1 END, DateApplication DESC
+            ORDER BY DateApplication DESC
             """, ct, new SqlParameter("@c", code.Trim()), new SqlParameter("@le", geste.Maintenant.Date.AddDays(1).AddSeconds(-1))))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -659,9 +659,9 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
     private static async Task<List<(string Code, int Quantite)>> CompositionAsync(GesteEnCours geste, int idTitre, CancellationToken ct)
     {
         var composition = new List<(string, int)>();
-        var classement = await DemandeClotureeV2.ColonneAsync(geste, "v2.ARTICLE_COMPOSITION", "X_ARTCP_CLASSEMENT", ct);
+        var classement = await DemandeClotureeV2.ColonneAsync(geste, "fac.ArticleComposant", "Ordre", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT f.CodeArticle AS ARTCL_CODE_ARTICLE_RIG, ISNULL(c.Quantite, 1) FROM fac.ArticleComposant AS c
+            SELECT f.CodeArticle AS CodeArticle, ISNULL(c.Quantite, 1) FROM fac.ArticleComposant AS c
             INNER JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
             WHERE c.IdArticle = @t ORDER BY {(classement ? "c.Ordre, " : "")}f.CodeArticle
             """, ct, new SqlParameter("@t", idTitre));

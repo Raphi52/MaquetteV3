@@ -428,7 +428,7 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
     /// <summary>La composition de l'article <paramref name="code"/> (Article.LitComposition) contient-elle l'article 822 ?</summary>
     private static async Task<bool> Contient822Async(GesteEnCours geste, string code, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_COMPOSITION", ct)) return false;
+        if (!await DemandeClotureeV2.TableAsync(geste, "fac.ArticleComposant", ct)) return false;
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) 1 FROM fac.Article AS p
             JOIN fac.ArticleComposant AS c ON c.IdArticle = p.Id

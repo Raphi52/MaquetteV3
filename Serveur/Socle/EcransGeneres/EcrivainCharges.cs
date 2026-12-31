@@ -64,7 +64,7 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         var erreurs = new List<ChampEnErreur>();
         var code = Cellule(geste, ColCode)?.Trim() ?? "";
         if (code.Length == 0) erreurs.Add(new(ColCode, CodeVide));
-        else if (code.Length > 18) erreurs.Add(new(ColCode, $"Le code d'une charge a 18 caractères au plus (ARTCL_CODE_ARTICLE_RIG) : « {code} »."));
+        else if (code.Length > 18) erreurs.Add(new(ColCode, $"Le code d'une charge a 18 caractères au plus (CodeArticle) : « {code} »."));
         else if (await CodeExisteAsync(geste, code, ct)) erreurs.Add(new(ColCode, CodeExiste));
         var libelle = Cellule(geste, ColLibelle)?.Trim() ?? "";
         if (libelle.Length == 0) erreurs.Add(new(ColLibelle, LibelleVide));
@@ -80,11 +80,11 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
 
         var agent = await AgentV2Async(geste, ct);
-        var id = await geste.InsererAsync("v2.ARTICLE", "ARTCL_ID_ARTCL", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("fac.Article", "Id", new Dictionary<string, object?>
         {
-            ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_LIBELLE"] = libelle, ["ARTCL_PRIX_UHT"] = prix!.Value,
-            ["ARTCL_DATE_CREATION"] = geste.Maintenant, ["ARTCL_ID_ARTGR"] = groupe!.Id, ["ARTCL_DATE_APPLICATION"] = application, ["ARTCL_ID_UTLST"] = agent,
-            ["ARTCL_TYPE_ARTICLE"] = groupe.Type, ["ARTCL_STATUT"] = "A", ["ARTCL_HUISSIER"] = false, ["ARTCL_REGROUPE_FACTURE"] = false,
+            ["CodeArticle"] = code, ["Libelle"] = libelle, ["PrixUnitaire"] = prix!.Value,
+            ["CreeLe"] = geste.Maintenant, ["IdGroupeArticle"] = groupe!.Id, ["DateApplication"] = application, ["IdCompte"] = agent,
+            ["TypeArticle"] = groupe.Type, ["Statut"] = "A", ["EstHuissier"] = false, ["EstRegroupeEnFacture"] = false,
         }, ct);
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
         var trace = new TraceGeste("reglage", $"la charge {code}", idTexte, "a cree", null,
@@ -144,11 +144,11 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
 
         var agent = await AgentV2Async(geste, ct);
-        var id = await geste.InsererAsync("v2.ARTICLE", "ARTCL_ID_ARTCL", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("fac.Article", "Id", new Dictionary<string, object?>
         {
-            ["ARTCL_CODE_ARTICLE_RIG"] = c.Code, ["ARTCL_CODE_ARTICLE_RIG"] = c.Code, ["ARTCL_LIBELLE"] = libelle, ["ARTCL_PRIX_UHT"] = prix!.Value,
-            ["ARTCL_DATE_CREATION"] = geste.Maintenant, ["ARTCL_ID_ARTGR"] = groupe?.Id, ["ARTCL_DATE_APPLICATION"] = application, ["ARTCL_ID_UTLST"] = agent,
-            ["ARTCL_TYPE_ARTICLE"] = groupe?.Type ?? c.Type, ["ARTCL_STATUT"] = "A", ["ARTCL_HUISSIER"] = false, ["ARTCL_REGROUPE_FACTURE"] = false,
+            ["CodeArticle"] = c.Code, ["Libelle"] = libelle, ["PrixUnitaire"] = prix!.Value,
+            ["CreeLe"] = geste.Maintenant, ["IdGroupeArticle"] = groupe?.Id, ["DateApplication"] = application, ["IdCompte"] = agent,
+            ["TypeArticle"] = groupe?.Type ?? c.Type, ["Statut"] = "A", ["EstHuissier"] = false, ["EstRegroupeEnFacture"] = false,
         }, ct);
         // m_RepercuterChargeModif : chaque pere de l'ancienne version porte aussi la nouvelle.
         var peres = await geste.EcrireAsync("""
@@ -161,8 +161,8 @@ internal sealed class EcrivainCharges : IEcrivainEcran
             ventilation = await r.ReadAsync(ct) && r.GetInt32(0) == 1;
         if (ventilation)
             await geste.EcrireAsync("""
-                INSERT INTO v2.ARTICLE_VENTIL_CATEGORIE (X_ARTVC_ID_ARTCL, X_ARTVC_ID_ARTCA)
-                SELECT @nouveau, X_ARTVC_ID_ARTCA FROM v2.ARTICLE_VENTIL_CATEGORIE WHERE X_ARTVC_ID_ARTCL = @ancien
+                INSERT INTO fac.ArticleVentilation (IdArticle, IdCategorieArticle, Taux)
+                SELECT @nouveau, IdCategorieArticle, Taux FROM fac.ArticleVentilation WHERE IdArticle = @ancien
                 """, ct, new SqlParameter("@nouveau", id), new SqlParameter("@ancien", c.Id));
         var nouvelId = id.ToString(CultureInfo.InvariantCulture);
         var trace = new TraceGeste("reglage", $"la charge {c.Code}", nouvelId, "a modifie",
@@ -188,11 +188,11 @@ internal sealed class EcrivainCharges : IEcrivainEcran
         var texte = (saisie ?? "").Trim();
         if (texte.Length == 0) { erreurs.Add(new(ColGroupe, GroupeVide)); return null; }
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) Id AS ARTGR_ID_ARTGR, TypeArticle AS ARTGR_TYPE_ARTICLE, Libelle AS ARTGR_LIBELLE_GROUPE FROM fac.GroupeArticle
+            SELECT TOP (1) Id AS Id, TypeArticle AS TypeArticle, Libelle AS Libelle FROM fac.GroupeArticle
             WHERE TypeArticle <> 'PR' AND (Libelle = @g OR CAST(Id AS varchar(12)) = @g)
             ORDER BY Id
             """, ct, new SqlParameter("@g", texte));
-        if (await r.ReadAsync(ct)) return new Groupe(r.GetInt32(0), FormeLigne.Texte(r, "ARTGR_TYPE_ARTICLE"), FormeLigne.Texte(r, "ARTGR_LIBELLE_GROUPE"));
+        if (await r.ReadAsync(ct)) return new Groupe(r.GetInt32(0), FormeLigne.Texte(r, "TypeArticle"), FormeLigne.Texte(r, "Libelle"));
         erreurs.Add(new(ColGroupe, $"« {texte} » n'est pas un groupe de charge du greffe (ARTICLE_GROUPE hors articles principaux) : {GroupeVide}"));
         return null;
     }
@@ -207,14 +207,14 @@ internal sealed class EcrivainCharges : IEcrivainEcran
     private static async Task<Charge?> ChargeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT a.Id AS ARTCL_ID_ARTCL, a.CodeArticle AS ARTCL_CODE_ARTICLE_RIG, a.Libelle AS ARTCL_LIBELLE, a.TypeArticle AS ARTCL_TYPE_ARTICLE, a.PrixUnitaire AS ARTCL_PRIX_UHT, a.DateApplication AS ARTCL_DATE_APPLICATION, a.Statut AS ARTCL_STATUT,
-                   a.IdGroupeArticle AS ARTCL_ID_ARTGR, g.Libelle AS ARTGR_LIBELLE_GROUPE
+            SELECT a.Id AS Id, a.CodeArticle AS CodeArticle, a.Libelle AS Libelle, a.TypeArticle AS TypeArticle, a.PrixUnitaire AS PrixUnitaire, a.DateApplication AS DateApplication, a.Statut AS Statut,
+                   a.IdGroupeArticle AS IdGroupeArticle, g.Libelle AS LibelleGroupe
             FROM fac.Article AS a WITH (UPDLOCK) LEFT JOIN fac.GroupeArticle AS g ON g.Id = a.IdGroupeArticle
             WHERE a.Id = @id AND a.TypeArticle NOT IN ('PR', 'TI')
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
-        return new Charge(r.GetInt32(0), FormeLigne.Texte(r, "ARTCL_CODE_ARTICLE_RIG"), FormeLigne.Texte(r, "ARTCL_LIBELLE"), FormeLigne.Texte(r, "ARTCL_TYPE_ARTICLE"),
-            r.GetDecimal(4), r.GetDateTime(5), FormeLigne.Texte(r, "ARTCL_STATUT"), r.IsDBNull(7) ? null : r.GetInt32(7), FormeLigne.Texte(r, "ARTGR_LIBELLE_GROUPE"));
+        return new Charge(r.GetInt32(0), FormeLigne.Texte(r, "CodeArticle"), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "TypeArticle"),
+            r.GetDecimal(4), r.GetDateTime(5), FormeLigne.Texte(r, "Statut"), r.IsDBNull(7) ? null : r.GetInt32(7), FormeLigne.Texte(r, "LibelleGroupe"));
     }
 
     /// <summary>L'utilisateur RIG v2 de l'agent (soc.Compte.IdV2) : ARTCL_ID_UTLST = g_IdUtlst.</summary>

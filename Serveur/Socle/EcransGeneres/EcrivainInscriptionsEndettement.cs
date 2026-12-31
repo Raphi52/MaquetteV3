@@ -2900,7 +2900,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <paramref name="titre"/> est pris à sa version de <paramref name="date"/>, comme GetCodeArticle le rend.</summary>
     private static async Task<bool> DansCompositionAsync(GesteEnCours geste, string titre, string code, DateTime date, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_COMPOSITION", ct)) return false;
+        if (!await DemandeClotureeV2.TableAsync(geste, "fac.ArticleComposant", ct)) return false;
         var version = await FacturationV2.CorrespondanceAsync(geste, titre, date, ct) ?? titre;
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) 1 FROM fac.ArticleComposant AS c

@@ -242,7 +242,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         var faits = new List<string>();
         if (renomme is not null)
         {
-            await geste.EcrireAsync("UPDATE fac.Article SET CodeArticle = @c, CodeArticle = @c WHERE Id = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Article SET CodeArticle = @c WHERE Id = @id", ct,
                 new SqlParameter("@c", renomme), new SqlParameter("@id", a.Id));
             faits.Add($"code {renomme} (période « {maPeriode!.Libelle} »)");
         }
@@ -263,25 +263,25 @@ internal sealed class EcrivainArticles : IEcrivainEcran
                                       || (reglages.Groupe is { } gr2 && gr2 != a.IdGroupe));
             if (nouveauLibelle == v.Libelle && nouveauCompl == v.LibelleCompl && nouveauStatut == v.Statut && !categorieChange && diversChanges.Count == 0 && !propre
                 && !(ouverte && renomme is not null)) continue;
-            var sets = new List<string> { "ARTCL_LIBELLE = @libelle", "ARTCL_DATE_CREATION = @maintenant", "ARTCL_ID_UTLST = ISNULL(@agent, ARTCL_ID_UTLST)" };
+            var sets = new List<string> { "Libelle = @libelle", "CreeLe = @maintenant", "IdCompte = ISNULL(@agent, IdCompte)" };
             var p = new List<SqlParameter>
             {
                 new("@libelle", nouveauLibelle), new("@maintenant", geste.Maintenant), new("@agent", (object?)agent ?? DBNull.Value), new("@id", v.Id),
             };
-            if (nouveauCompl != v.LibelleCompl) { sets.Add("ARTCL_LIBELLE_COMPL = @compl"); p.Add(new("@compl", nouveauCompl.Length > 0 ? nouveauCompl : DBNull.Value)); }
-            if (nouveauStatut != v.Statut) { sets.Add("ARTCL_STATUT = @statut"); p.Add(new("@statut", nouveauStatut)); }
-            if (categorieChange) { sets.Add("ARTCL_ID_ARTCA = @categorie"); p.Add(new("@categorie", (object?)reglages.Categorie ?? DBNull.Value)); }
+            if (nouveauCompl != v.LibelleCompl) { sets.Add("LibelleComplementaire = @compl"); p.Add(new("@compl", nouveauCompl.Length > 0 ? nouveauCompl : DBNull.Value)); }
+            if (nouveauStatut != v.Statut) { sets.Add("Statut = @statut"); p.Add(new("@statut", nouveauStatut)); }
+            if (categorieChange) { sets.Add("IdCategorieArticle = @categorie"); p.Add(new("@categorie", (object?)reglages.Categorie ?? DBNull.Value)); }
             foreach (var (colonne, valeur) in diversChanges) { sets.Add($"{colonne} = @{colonne}"); p.Add(new($"@{colonne}", (object?)valeur ?? DBNull.Value)); }
             if (ouverte)
             {
-                sets.AddRange(["ARTCL_PRIX_UHT = @prix", "ARTCL_DATE_APPLICATION = @application"]);
+                sets.AddRange(["PrixUnitaire = @prix", "DateApplication = @application"]);
                 p.AddRange([new("@prix", prix), new("@application", application)]);
-                if (reglages.Nomenclature is { } nm3) { sets.Add("ARTCL_NOMENCLATURE = @nomenclature"); p.Add(new("@nomenclature", nm3.Length > 0 ? nm3 : DBNull.Value)); }
-                if (reglages.NbTxChange) { sets.Add("ARTCL_NB_TX_BASE = @nbtx"); p.Add(new("@nbtx", (object?)reglages.NbTx ?? DBNull.Value)); }
-                if (reglages.NbTxFraisChange) { sets.Add("ARTCL_NB_TX_BASE_FRAIS = @nbtxf"); p.Add(new("@nbtxf", (object?)reglages.NbTxFrais ?? DBNull.Value)); }
-                if (reglages.Groupe is { } gr3 && gr3 != a.IdGroupe) { sets.Add("ARTCL_ID_ARTGR = @groupe"); p.Add(new("@groupe", gr3)); }
+                if (reglages.Nomenclature is { } nm3) { sets.Add("Nomenclature = @nomenclature"); p.Add(new("@nomenclature", nm3.Length > 0 ? nm3 : DBNull.Value)); }
+                if (reglages.NbTxChange) { sets.Add("NombreTauxBase = @nbtx"); p.Add(new("@nbtx", (object?)reglages.NbTx ?? DBNull.Value)); }
+                if (reglages.NbTxFraisChange) { sets.Add("NombreTauxBaseFrais = @nbtxf"); p.Add(new("@nbtxf", (object?)reglages.NbTxFrais ?? DBNull.Value)); }
+                if (reglages.Groupe is { } gr3 && gr3 != a.IdGroupe) { sets.Add("IdGroupeArticle = @groupe"); p.Add(new("@groupe", gr3)); }
             }
-            await geste.EcrireAsync($"UPDATE v2.ARTICLE SET {string.Join(", ", sets)} WHERE ARTCL_ID_ARTCL = @id", ct, [.. p]);
+            await geste.EcrireAsync($"UPDATE fac.Article SET {string.Join(", ", sets)} WHERE Id = @id", ct, [.. p]);
             if (categorieChange) await EffacerVentilationAsync(geste, v.Id, ct);
             demandes.Add($"Modification de l'article {(ouverte ? codeOuvert : v.Code)}");
         }
@@ -332,11 +332,11 @@ internal sealed class EcrivainArticles : IEcrivainEcran
                 demandes.Add($"Création de l'article {ajout.Code}");
             }
             var (baseLien, corresp) = avant ? (ajout.Code, voisine.Code) : (voisine.Code, ajout.Code);
-            await geste.InsererAsync("v2.ARTICLE_CORRESP", "ARTCO_ID_ARTCO", new Dictionary<string, object?>
+            await geste.InsererAsync("fac.CorrespondanceArticle", "Id", new Dictionary<string, object?>
             {
-                ["ARTCO_CODE_ARTICLE_BASE"] = baseLien, ["ARTCO_CODE_ARTICLE_CORRESP"] = corresp,
-                ["ARTCO_DATE_DEBUT"] = (ajout.Periode.Debut ?? ajout.Periode.Fin)!.Value.Date, ["ARTCO_DATE_FIN"] = null,
-                ["ARTCO_REGROUPEMENT"] = regroupement, ["ARTCO_ID_ARCOP"] = ajout.Periode.Id + (avant ? 1 : 0),
+                ["CodeArticleRemplace"] = baseLien, ["CodeArticle"] = corresp,
+                ["DateDebut"] = (ajout.Periode.Debut ?? ajout.Periode.Fin)!.Value.Date, ["DateFin"] = null,
+                ["Regroupement"] = regroupement, ["IdPeriodeTarif"] = ajout.Periode.Id + (avant ? 1 : 0),
             }, ct);
             demandesLiens.Add($"Création du lien entre articles {baseLien} -> {corresp}");
             if (ajout.Orphelin is null)
@@ -498,7 +498,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
                 erreurs.Add(IssueGeste.Champ(SecHistorisation, ChCodeNouvelle, $"Le code proposé, \"{code}\", doit obligatoirement commencer par le préfixe \"{p.Prefixe}\"."));
                 continue;
             }
-            if (code.Length > 18) { erreurs.Add(IssueGeste.Champ(SecHistorisation, ChCodeNouvelle, $"« {code} » : 18 caractères au plus (ARTCL_CODE_ARTICLE_RIG).")); continue; }
+            if (code.Length > 18) { erreurs.Add(IssueGeste.Champ(SecHistorisation, ChCodeNouvelle, $"« {code} » : 18 caractères au plus (CodeArticle).")); continue; }
             if (!await CodeExisteAsync(geste, code, ct)) { retenues.Add(new(p, code, null)); continue; }
             // Le code existe : la recuperation d'un orphelin (GetUniqueCodeArticle :946-1019).
             var actif = await VersionActiveAsync(geste, code, ct);
@@ -572,7 +572,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         if (groupe is null)
         {
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) g.Id AS ARTGR_ID_ARTGR FROM fac.GroupeArticle AS g INNER JOIN fac.TauxTva AS t ON g.IdTauxTva = t.Id
+                SELECT TOP (1) g.Id AS Id FROM fac.GroupeArticle AS g INNER JOIN fac.TauxTva AS t ON g.IdTauxTva = t.Id
                 WHERE g.TypeArticle = 'PR' ORDER BY t.DateApplication DESC
                 """, ct);
             if (await r.ReadAsync(ct)) groupe = r.GetInt32(0);
@@ -581,23 +581,23 @@ internal sealed class EcrivainArticles : IEcrivainEcran
             return IssueGeste.Refuser(IssueGeste.Champ(SecVersions, ChGroupe, "Aucun groupe de TVA des articles principaux (ARTICLE_GROUPE) : RIG v2 ne peut pas rattacher l'article à sa TVA. Créez-en un dans « Groupes d'articles » (type PR)."));
         var agent = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         if (agent is null && erreurs.Count == 0 && await AuteurObligatoireAsync(geste, ct))
-            return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : l'article ne peut pas porter son auteur (ARTCL_ID_UTLST).");
+            return IssueGeste.Refuser("Votre compte n'a pas d'utilisateur RIG v2 : l'article ne peut pas porter son auteur (IdCompte).");
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
 
         var valeurs = new Dictionary<string, object?>
         {
-            ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_CODE_ARTICLE_RIG"] = code, ["ARTCL_LIBELLE"] = libelle, ["ARTCL_PRIX_UHT"] = prix,
-            ["ARTCL_TYPE_ARTICLE"] = type, ["ARTCL_DATE_APPLICATION"] = application, ["ARTCL_STATUT"] = "A",
-            ["ARTCL_DATE_CREATION"] = geste.Maintenant, ["ARTCL_ID_UTLST"] = agent, ["ARTCL_ID_ARTGR"] = groupe,
-            ["ARTCL_HUISSIER"] = false, ["ARTCL_REGROUPE_FACTURE"] = false,
+            ["CodeArticle"] = code, ["Libelle"] = libelle, ["PrixUnitaire"] = prix,
+            ["TypeArticle"] = type, ["DateApplication"] = application, ["Statut"] = "A",
+            ["CreeLe"] = geste.Maintenant, ["IdCompte"] = agent, ["IdGroupeArticle"] = groupe,
+            ["EstHuissier"] = false, ["EstRegroupeEnFacture"] = false,
         };
-        if (reglages.LibelleCompl is { Length: > 0 } compl) valeurs["ARTCL_LIBELLE_COMPL"] = compl;
-        if (reglages.Nomenclature is { Length: > 0 } nomenclature) valeurs["ARTCL_NOMENCLATURE"] = nomenclature;
-        if (reglages.CategorieChange) valeurs["ARTCL_ID_ARTCA"] = reglages.Categorie;
+        if (reglages.LibelleCompl is { Length: > 0 } compl) valeurs["LibelleComplementaire"] = compl;
+        if (reglages.Nomenclature is { Length: > 0 } nomenclature) valeurs["Nomenclature"] = nomenclature;
+        if (reglages.CategorieChange) valeurs["IdCategorieArticle"] = reglages.Categorie;
         foreach (var (colonne, valeur) in reglages.Divers) valeurs[colonne] = valeur;
-        if (reglages.NbTxChange) valeurs["ARTCL_NB_TX_BASE"] = reglages.NbTx;
-        if (reglages.NbTxFraisChange) valeurs["ARTCL_NB_TX_BASE_FRAIS"] = reglages.NbTxFrais;
-        var nouveau = await geste.InsererAsync("v2.ARTICLE", "ARTCL_ID_ARTCL", valeurs, ct);
+        if (reglages.NbTxChange) valeurs["NombreTauxBase"] = reglages.NbTx;
+        if (reglages.NbTxFraisChange) valeurs["NombreTauxBaseFrais"] = reglages.NbTxFrais;
+        var nouveau = await geste.InsererAsync("fac.Article", "Id", valeurs, ct);
         if (charges.Length > 0) await LierChargesAsync(geste, nouveau, charges.Select(c => (c.Id, 1)).ToArray(), remplacer: false, ct);
         if (reglages.Composants is { Count: > 0 } composants) await ComposerAsync(geste, nouveau, composants.Select(c => (c.Article.Id, c.Quantite)).ToArray(), remplacer: false, ct);
         // Une seule demande en creation : la composition et les charges d'un article neuf n'en ecrivent pas (« if (!ModeCreation) », :382, :399).
@@ -668,7 +668,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         if (geste.Valeur(SecIdentification, ChNomenclature) is { } nomenclature && nomenclature.Trim() != (a?.Nomenclature ?? ""))
         {
             if (titre && nomenclature.Trim().Length > 0) erreurs.Add(IssueGeste.Champ(SecIdentification, ChNomenclature, "Un titre composé n'a pas de nomenclature : RIG v2 ne la montre que pour un article principal."));
-            else if (nomenclature.Trim().Length > 18) erreurs.Add(IssueGeste.Champ(SecIdentification, ChNomenclature, $"« {ChNomenclature} » : 18 caractères au plus (ARTCL_NOMENCLATURE)."));
+            else if (nomenclature.Trim().Length > 18) erreurs.Add(IssueGeste.Champ(SecIdentification, ChNomenclature, $"« {ChNomenclature} » : 18 caractères au plus (Nomenclature)."));
             else r.Nomenclature = nomenclature.Trim();
         }
 
@@ -771,7 +771,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
         if (v.Length == 0 || v.Equals(AucuneCategorie, StringComparison.OrdinalIgnoreCase)) return (null, null);
         if (!await TableAsync(geste.Base, geste.Transaction, "fac.CategorieArticle", ct)) return (null, "La base du greffe n'a pas de catégories d'articles (ARTICLE_CATEGORIE).");
         var toutes = new List<(int Id, string Libelle)>();
-        await using (var r = await geste.LireAsync("SELECT Id AS ARTCA_ID_ARTCA, ISNULL(Libelle, '') FROM fac.CategorieArticle ORDER BY Id", ct))
+        await using (var r = await geste.LireAsync("SELECT Id AS Id, ISNULL(Libelle, '') FROM fac.CategorieArticle ORDER BY Id", ct))
             while (await r.ReadAsync(ct)) toutes.Add((r.GetInt32(0), r.GetString(1).Trim()));
         var t = toutes.FirstOrDefault(c => c.Libelle.Equals(v, StringComparison.OrdinalIgnoreCase) || c.Id.ToString(CultureInfo.InvariantCulture) == v);
         if (t.Libelle is not null) return (t.Id, null);
@@ -784,7 +784,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         if (Divers.All(d => d.Colonne != colonne)) throw new ArgumentException($"Colonne inconnue : {colonne}.", nameof(colonne));
         var valeurs = new List<string>();
-        await using var r = await geste.LireAsync($"SELECT DISTINCT RTRIM({colonne}) FROM v2.ARTICLE WHERE {colonne} IS NOT NULL AND RTRIM({colonne}) <> '' ORDER BY 1", ct);
+        await using var r = await geste.LireAsync($"SELECT DISTINCT RTRIM({colonne}) FROM fac.Article WHERE {colonne} IS NOT NULL AND RTRIM({colonne}) <> '' ORDER BY 1", ct);
         while (await r.ReadAsync(ct)) valeurs.Add(r.GetString(0));
         return valeurs;
     }
@@ -810,7 +810,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     private static async Task<int?> ChargeDisponibleAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) Id AS ARTCL_ID_ARTCL FROM fac.Article
+            SELECT TOP (1) Id AS Id FROM fac.Article
             WHERE CodeArticle = @code AND (TypeArticle IN ('BO', 'IN') OR TypeArticle LIKE 'D%') AND Statut = 'A'
             ORDER BY DateApplication DESC, Id DESC
             """, ct, new SqlParameter("@code", code));
@@ -823,7 +823,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         var liens = new List<(int Fils, int Quantite, string Code)>();
         await using (var r = await geste.LireAsync("""
-            SELECT c.IdArticleCompris AS X_ARTCP_ID_ARTCL_FILS, c.Quantite AS X_ARTCP_QUANTITE, f.CodeArticle AS ARTCL_CODE_ARTICLE_RIG FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            SELECT c.IdArticleCompris AS IdArticleCompris, c.Quantite AS Quantite, f.CodeArticle AS CodeArticle FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
             WHERE c.IdArticle = @id AND f.TypeArticle NOT IN ('PR', 'TI') ORDER BY f.DateApplication DESC, ISNULL(c.Ordre, 0)
             """, ct, new SqlParameter("@id", id)))
             while (await r.ReadAsync(ct)) liens.Add((r.GetInt32(0), r.IsDBNull(1) ? 1 : r.GetInt32(1), r.GetString(2).Trim()));
@@ -872,18 +872,17 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     private static async Task<int> CloneAsync(GesteEnCours geste, int idVoisine, string code, int? agent, CancellationToken ct)
     {
         var valeurs = new Dictionary<string, object?>(StringComparer.Ordinal);
-        await using (var r = await geste.LireAsync("SELECT * FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = @id", ct, new SqlParameter("@id", idVoisine)))
+        await using (var r = await geste.LireAsync("SELECT * FROM fac.Article WHERE Id = @id", ct, new SqlParameter("@id", idVoisine)))
         {
             await r.ReadAsync(ct);
             for (var i = 0; i < r.FieldCount; i++)
-                if (r.GetName(i) != "ARTCL_ID_ARTCL") valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
+                if (r.GetName(i) is not ("Id" or "IdV2")) valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
         }
-        valeurs["ARTCL_CODE_ARTICLE_RIG"] = code;
-        valeurs["ARTCL_CODE_ARTICLE_RIG"] = code;
-        valeurs["ARTCL_DATE_APPLICATION"] = geste.Maintenant.Date;
-        valeurs["ARTCL_DATE_CREATION"] = geste.Maintenant;
-        if (agent is not null) valeurs["ARTCL_ID_UTLST"] = agent;
-        return await geste.InsererAsync("v2.ARTICLE", "ARTCL_ID_ARTCL", valeurs, ct);
+        valeurs["CodeArticle"] = code;
+        valeurs["DateApplication"] = geste.Maintenant.Date;
+        valeurs["CreeLe"] = geste.Maintenant;
+        if (agent is not null) valeurs["IdCompte"] = agent;
+        return await geste.InsererAsync("fac.Article", "Id", valeurs, ct);
     }
 
     /// <summary>La version d'un composant pour la periode <paramref name="p"/> (Article.GetCorrectVersion, Article.cs:886-908) : hors lignee, sa
@@ -904,7 +903,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         int? id = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) Id AS ARTCL_ID_ARTCL FROM fac.Article WHERE CodeArticle = @c AND DateApplication <= @m AND Statut = 'A'
+            SELECT TOP (1) Id AS Id FROM fac.Article WHERE CodeArticle = @c AND DateApplication <= @m AND Statut = 'A'
             ORDER BY DateApplication DESC, Id DESC
             """, ct, new SqlParameter("@c", code), new SqlParameter("@m", geste.Maintenant)))
             if (await r.ReadAsync(ct)) id = r.GetInt32(0);
@@ -949,8 +948,8 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     {
         if (await TableAsync(geste.Base, geste.Transaction, "fac.ArticleVentilation", ct))
             await geste.EcrireAsync("""
-                INSERT INTO v2.ARTICLE_VENTIL_CATEGORIE (X_ARTVC_ID_ARTCL, X_ARTVC_ID_ARTCA, X_ARTVC_TAUX_IMPUTATION)
-                SELECT @cible, X_ARTVC_ID_ARTCA, X_ARTVC_TAUX_IMPUTATION FROM v2.ARTICLE_VENTIL_CATEGORIE WHERE X_ARTVC_ID_ARTCL = @source
+                INSERT INTO fac.ArticleVentilation (IdArticle, IdCategorieArticle, Taux)
+                SELECT @cible, IdCategorieArticle, Taux FROM fac.ArticleVentilation WHERE IdArticle = @source
                 """, ct, new SqlParameter("@cible", cible), new SqlParameter("@source", source));
     }
 
@@ -963,7 +962,7 @@ internal sealed class EcrivainArticles : IEcrivainEcran
     private static async Task<string?> TitreDeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) p.CodeArticle AS ARTCL_CODE_ARTICLE_RIG FROM fac.ArticleComposant AS c JOIN fac.Article AS p ON p.Id = c.IdArticle
+            SELECT TOP (1) p.CodeArticle AS CodeArticle FROM fac.ArticleComposant AS c JOIN fac.Article AS p ON p.Id = c.IdArticle
             WHERE c.IdArticleCompris = @id ORDER BY p.CodeArticle
             """, ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;

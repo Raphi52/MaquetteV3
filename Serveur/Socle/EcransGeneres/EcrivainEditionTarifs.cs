@@ -74,7 +74,7 @@ internal sealed class EcrivainEditionTarifs : IEcrivainEcran
         {
             (titre, nomRpt) = ($"Relations Articles - Processus au {jour}", "Expresso_EditionTarifArtProc.rpt");
             string[] codes = [.. articles.Select(a => a.Code)];
-            requete = LecteurEditionTarifs.RequeteArticlesProcessus("v2.", codes);
+            requete = LecteurEditionTarifs.RequeteArticlesProcessus(codes);
         }
         else
         {
@@ -86,9 +86,9 @@ internal sealed class EcrivainEditionTarifs : IEcrivainEcran
                 (titre, nomRpt) = ($"Edition du tarif en vigueur le {jour}",
                                    tauxDeBase ? "Expresso_EditionTarifParArtclTxbase.rpt" : "Expresso_EditionTarifParArtcl.rpt");
             }
-            var categories = await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_CATEGORIE", ct)
-                             && await DemandeClotureeV2.TableAsync(geste, "v2.ARTICLE_VENTIL_CATEGORIE", ct);
-            requete = LecteurEditionTarifs.PourEtat(LecteurEditionTarifs.RequeteEtat("v2.", criteres, ids, parProcessus, categories), criteres);
+            var categories = await DemandeClotureeV2.TableAsync(geste, "fac.CategorieArticle", ct)
+                             && await DemandeClotureeV2.TableAsync(geste, "fac.ArticleVentilation", ct);
+            requete = LecteurEditionTarifs.PourEtat(LecteurEditionTarifs.RequeteEtat(criteres, ids, parProcessus, categories), criteres);
         }
         // 4. Les lignes de l'etat : la requete posee, relue telle quelle dans la base du greffe (la table ##EDITION_TARIF de RIG v2).
         var lignes = 0;

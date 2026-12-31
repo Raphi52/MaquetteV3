@@ -85,8 +85,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     /// <summary>Les cinq parametres divers : libelle du champ -> colonne (OPE_DONNEES_ADDITIONNELLES.cs:24-30), varchar(50) dans RIG_DEV.</summary>
     internal static readonly (string Libelle, string Colonne)[] Divers =
     [
-        ("Service", "ARTCL_SERVICE"), ("Type de réquisition", "ARTCL_TYPE_REQUISITION"), ("Type RCS", "ARTCL_TYPE_RCS"),
-        ("Registre", "ARTCL_REGISTRE"), ("Type judiciaire", "ARTCL_TYPE_JUDICIAIRE"),
+        ("Service", "Service"), ("Type de réquisition", "TypeRequisition"), ("Type RCS", "TypeRcs"),
+        ("Registre", "Registre"), ("Type judiciaire", "TypeJudiciaire"),
     ];
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereType, CritereStatut];
@@ -103,27 +103,27 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     };
 
     private const string Requete = """
-        SELECT TOP (@plafond) n.ARTCL_ID_ARTCL, n.ARTCL_CODE_ARTICLE_RIG, n.ARTCL_LIBELLE, n.ARTCL_TYPE_ARTICLE, n.ARTCL_STATUT,
-               n.ARTCL_DATE_APPLICATION,
-               CASE WHEN n.ARTCL_TYPE_ARTICLE <> 'TI' THEN n.ARTCL_PRIX_UHT
-                    ELSE ISNULL((SELECT SUM(c.X_ARTCP_QUANTITE * p.ARTCL_PRIX_UHT) FROM v2.ARTICLE_COMPOSITION AS c
-                                 JOIN v2.ARTICLE AS p ON p.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-                                 WHERE c.X_ARTCP_ID_ARTCL_PERE = n.ARTCL_ID_ARTCL), 0) END AS PrixHt,
+        SELECT TOP (@plafond) n.Id, n.CodeArticle, n.Libelle, n.TypeArticle, n.Statut,
+               n.DateApplication,
+               CASE WHEN n.TypeArticle <> 'TI' THEN n.PrixUnitaire
+                    ELSE ISNULL((SELECT SUM(c.Quantite * p.PrixUnitaire) FROM fac.ArticleComposant AS c
+                                 JOIN fac.Article AS p ON p.Id = c.IdArticleCompris
+                                 WHERE c.IdArticle = n.Id), 0) END AS PrixHt,
                (SELECT STRING_AGG(x.Code, ', ') WITHIN GROUP (ORDER BY x.Code)
-                FROM (SELECT DISTINCT f.ARTCL_CODE_ARTICLE_RIG AS Code FROM v2.ARTICLE_COMPOSITION AS c
-                      JOIN v2.ARTICLE AS f ON f.ARTCL_ID_ARTCL = c.X_ARTCP_ID_ARTCL_FILS
-                      WHERE c.X_ARTCP_ID_ARTCL_PERE = n.ARTCL_ID_ARTCL AND f.ARTCL_TYPE_ARTICLE NOT IN ('PR', 'TI')) AS x) AS Charges,
+                FROM (SELECT DISTINCT f.CodeArticle AS Code FROM fac.ArticleComposant AS c
+                      JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+                      WHERE c.IdArticle = n.Id AND f.TypeArticle NOT IN ('PR', 'TI')) AS x) AS Charges,
                COUNT(*) OVER () AS Total
-        FROM (SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.ARTCL_CODE_ARTICLE_RIG ORDER BY a.ARTCL_DATE_APPLICATION DESC, a.ARTCL_ID_ARTCL DESC) AS Rang
-              FROM v2.ARTICLE AS a) AS n
-        WHERE n.Rang = 1 AND n.ARTCL_TYPE_ARTICLE IN ('PR', 'TI') /*filtres*/
-        ORDER BY n.ARTCL_CODE_ARTICLE_RIG, n.ARTCL_ID_ARTCL
+        FROM (SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.CodeArticle ORDER BY a.DateApplication DESC, a.Id DESC) AS Rang
+              FROM fac.Article AS a) AS n
+        WHERE n.Rang = 1 AND n.TypeArticle IN ('PR', 'TI') /*filtres*/
+        ORDER BY n.CodeArticle, n.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        f.Ajouter("n.ARTCL_STATUT = 'A'");
+        f.Ajouter("n.Statut = 'A'");
         return Lire(baseGreffe, f, aujourdhui, plafond, ct);
     }
 
@@ -131,13 +131,13 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("n.ARTCL_CODE_ARTICLE_RIG LIKE @texte OR n.ARTCL_LIBELLE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("n.CodeArticle LIKE @texte OR n.Libelle LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         var statut = (recherche.Critere(CritereStatut) ?? "A").Trim();
         if (!statut.Equals("tous", StringComparison.OrdinalIgnoreCase))
-            f.Ajouter("n.ARTCL_STATUT = @statut", ("@statut", statut.ToUpperInvariant() switch { "ACTIF" => "A", "EN SOMMEIL" or "SOMMEIL" => "S", var s => s }));
+            f.Ajouter("n.Statut = @statut", ("@statut", statut.ToUpperInvariant() switch { "ACTIF" => "A", "EN SOMMEIL" or "SOMMEIL" => "S", var s => s }));
         if (recherche.Critere(CritereType) is { } type)
         {
-            if (CodeType(type) is { } code) f.Ajouter("n.ARTCL_TYPE_ARTICLE = @type", ("@type", code));
+            if (CodeType(type) is { } code) f.Ajouter("n.TypeArticle = @type", ("@type", code));
             else f.Ajouter("1 = 0");
         }
         return Lire(baseGreffe, f, aujourdhui, plafond, ct);
@@ -149,19 +149,19 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
 
     private static LigneLue Ligne(SqlDataReader r, DateTime aujourdhui)
     {
-        var titre = FormeLigne.Texte(r, "ARTCL_TYPE_ARTICLE") == "TI";
-        var code = FormeLigne.Texte(r, "ARTCL_CODE_ARTICLE_RIG");
-        var libelle = FormeLigne.Texte(r, "ARTCL_LIBELLE");
-        var application = FormeLigne.DateDe(r, "ARTCL_DATE_APPLICATION");
+        var titre = FormeLigne.Texte(r, "TypeArticle") == "TI";
+        var code = FormeLigne.Texte(r, "CodeArticle");
+        var libelle = FormeLigne.Texte(r, "Libelle");
+        var application = FormeLigne.DateDe(r, "DateApplication");
         var prix = CriteresConsultation.Decimal(r, "PrixHt");
         var charges = FormeLigne.Texte(r, "Charges");
-        var (etat, libelleEtat) = FormeLigne.Texte(r, "ARTCL_STATUT") == "S" ? ("AFaire", "en sommeil")
+        var (etat, libelleEtat) = FormeLigne.Texte(r, "Statut") == "S" ? ("AFaire", "en sommeil")
             : application > aujourdhui.Date.AddDays(1).AddTicks(-1) ? ("EnCours", "à venir") : ("Validee", "en vigueur");
         var precisions = FormeLigne.Joindre($"Article {code}", titre ? Titre : Principal, $"{CriteresConsultation.Euros(prix)} HT",
             Periode(application), charges.Length > 0 ? $"charges {charges}" : "", libelleEtat);
         return new LigneLue(libelle, precisions, titre ? Titres : Principaux, etat, [])
         {
-            Id = FormeLigne.Texte(r, "ARTCL_ID_ARTCL"),
+            Id = FormeLigne.Texte(r, "Id"),
             Valeurs = [libelle, code, titre ? Titre : Principal, Periode(application), charges, CriteresConsultation.MontantFiche(prix)],
         };
     }
@@ -235,7 +235,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         var groupes = new List<(int, string, string)>();
         if (!await TableAsync(cnx, tx, "fac.GroupeArticle", ct)) return groupes;
         await using var r = await Lire(cnx, tx, """
-            SELECT g.Id AS ARTGR_ID_ARTGR, g.Libelle AS ARTGR_LIBELLE_GROUPE, t.Code AS ARTTV_CODE, CAST(t.Taux AS float) FROM fac.GroupeArticle AS g
+            SELECT g.Id AS Id, g.Libelle AS Libelle, t.Code AS Code, CAST(t.Taux AS float) FROM fac.GroupeArticle AS g
             LEFT JOIN fac.TauxTva AS t ON t.Id = g.IdTauxTva
             WHERE g.TypeArticle = 'PR' ORDER BY g.Libelle, g.Id
             """, ct);
@@ -253,17 +253,17 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         if (!await TableAsync(cnx, null, "fac.CategorieArticle", ct)) return a.IdCategorie?.ToString(CultureInfo.InvariantCulture) ?? AucuneCategorie;
         var ventilation = await TableAsync(cnx, null, "fac.ArticleVentilation", ct);
         var sql = a.IdCategorie is null && ventilation
-            ? "SELECT TOP (1) c.Libelle AS ARTCA_LIBELLE FROM fac.ArticleVentilation AS v JOIN fac.CategorieArticle AS c ON c.Id = v.IdCategorieArticle WHERE v.IdArticle = @id ORDER BY v.Taux DESC"
-            : "SELECT Libelle AS ARTCA_LIBELLE FROM fac.CategorieArticle WHERE Id = @c";
+            ? "SELECT TOP (1) c.Libelle AS Libelle FROM fac.ArticleVentilation AS v JOIN fac.CategorieArticle AS c ON c.Id = v.IdCategorieArticle WHERE v.IdArticle = @id ORDER BY v.Taux DESC"
+            : "SELECT Libelle AS Libelle FROM fac.CategorieArticle WHERE Id = @c";
         await using var r = await Lire(cnx, null, sql, ct, new SqlParameter("@id", a.Id), new SqlParameter("@c", (object?)a.IdCategorie ?? DBNull.Value));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : AucuneCategorie;
     }
 
     private static async Task<string[][]> TitresComposesAsync(SqlConnection cnx, int id, CancellationToken ct)
         => await CriteresConsultation.SousListeAsync(cnx, """
-            SELECT DISTINCT p.CodeArticle AS ARTCL_CODE_ARTICLE_RIG, p.Libelle AS ARTCL_LIBELLE, p.Statut AS ARTCL_STATUT FROM fac.ArticleComposant AS c
+            SELECT DISTINCT p.CodeArticle AS CodeArticle, p.Libelle AS Libelle, p.Statut AS Statut FROM fac.ArticleComposant AS c
             JOIN fac.Article AS p ON p.Id = c.IdArticle WHERE c.IdArticleCompris = @id AND p.TypeArticle = 'TI'
-            """, r => [FormeLigne.Texte(r, "ARTCL_CODE_ARTICLE_RIG"), FormeLigne.Texte(r, "ARTCL_LIBELLE"), FormeLigne.Texte(r, "ARTCL_STATUT") == "S" ? "en sommeil" : "actif"],
+            """, r => [FormeLigne.Texte(r, "CodeArticle"), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "Statut") == "S" ? "en sommeil" : "actif"],
             ct, new SqlParameter("@id", id));
 
     /// <summary>Les codes evenement du regroupement de l'article (OPE_DONNEES_COMMUNES_EVENEMENTS_JUDICIAIRES.cs:50-61), sinon de son code.</summary>
@@ -314,7 +314,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         var periodes = new List<PeriodeTarifaire>();
         if (await TableAsync(cnx, tx, "fac.PeriodeTarif", ct))
         {
-            await using var r = await Lire(cnx, tx, "SELECT Id, Libelle, DateDebut, DateFin AS ARCOP_DATE_FIN FROM fac.PeriodeTarif ORDER BY Id", ct);
+            await using var r = await Lire(cnx, tx, "SELECT Id, Libelle, DateDebut, DateFin AS DateFin FROM fac.PeriodeTarif ORDER BY Id", ct);
             while (await r.ReadAsync(ct))
                 periodes.Add(new(r.GetInt32(0), r.GetString(1).Trim(), r.IsDBNull(2) ? null : r.GetDateTime(2), r.IsDBNull(3) ? null : r.GetDateTime(3)));
         }
@@ -322,7 +322,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         if (await TableAsync(cnx, tx, "fac.CorrespondanceArticle", ct))
         {
             await using var r = await Lire(cnx, tx, """
-                SELECT ac.Id AS ARTCO_ID_ARTCO, ac.CodeArticleRemplace AS ARTCO_CODE_ARTICLE_BASE, ac.CodeArticle AS ARTCO_CODE_ARTICLE_CORRESP, ac.Regroupement AS ARTCO_REGROUPEMENT, ac.IdPeriodeTarif AS ARTCO_ID_ARCOP FROM fac.CorrespondanceArticle AS ac
+                SELECT ac.Id AS Id, ac.CodeArticleRemplace AS CodeArticleRemplace, ac.CodeArticle AS CodeArticle, ac.Regroupement AS Regroupement, ac.IdPeriodeTarif AS IdPeriodeTarif FROM fac.CorrespondanceArticle AS ac
                 WHERE ac.Regroupement = (SELECT TOP (1) x.Regroupement FROM fac.CorrespondanceArticle AS x WHERE x.CodeArticle = @c OR x.CodeArticleRemplace = @c)
                 ORDER BY ac.IdPeriodeTarif, ac.Id
                 """, ct, new SqlParameter("@c", code));
@@ -341,28 +341,28 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     }
 
     private const string ColonnesArticle = """
-        ARTCL_ID_ARTCL, ARTCL_CODE_ARTICLE_RIG, ARTCL_LIBELLE, ARTCL_LIBELLE_COMPL, ARTCL_TYPE_ARTICLE, ARTCL_PRIX_UHT, ARTCL_DATE_APPLICATION, ARTCL_STATUT,
-        ARTCL_NOMENCLATURE, ARTCL_ID_ARTCA, ARTCL_NB_TX_BASE, ARTCL_NB_TX_BASE_FRAIS, ARTCL_SERVICE, ARTCL_TYPE_REQUISITION, ARTCL_TYPE_RCS, ARTCL_REGISTRE, ARTCL_TYPE_JUDICIAIRE,
-        ARTCL_ID_ARTGR
+        Id, CodeArticle, Libelle, LibelleComplementaire, TypeArticle, PrixUnitaire, DateApplication, Statut,
+        Nomenclature, IdCategorieArticle, NombreTauxBase, NombreTauxBaseFrais, Service, TypeRequisition, TypeRcs, Registre, TypeJudiciaire,
+        IdGroupeArticle
         """;
 
-    private static ArticleLu Article(SqlDataReader r) => new(r.GetInt32(0), FormeLigne.Texte(r, "ARTCL_CODE_ARTICLE_RIG"), FormeLigne.Texte(r, "ARTCL_LIBELLE"),
-        FormeLigne.Texte(r, "ARTCL_LIBELLE_COMPL"), FormeLigne.Texte(r, "ARTCL_TYPE_ARTICLE"), r.GetDecimal(5), r.GetDateTime(6), FormeLigne.Texte(r, "ARTCL_STATUT"),
-        FormeLigne.Texte(r, "ARTCL_NOMENCLATURE"), r.IsDBNull(9) ? null : r.GetInt32(9), r.IsDBNull(10) ? null : Convert.ToDouble(r.GetValue(10), CultureInfo.InvariantCulture),
+    private static ArticleLu Article(SqlDataReader r) => new(r.GetInt32(0), FormeLigne.Texte(r, "CodeArticle"), FormeLigne.Texte(r, "Libelle"),
+        FormeLigne.Texte(r, "LibelleComplementaire"), FormeLigne.Texte(r, "TypeArticle"), r.GetDecimal(5), r.GetDateTime(6), FormeLigne.Texte(r, "Statut"),
+        FormeLigne.Texte(r, "Nomenclature"), r.IsDBNull(9) ? null : r.GetInt32(9), r.IsDBNull(10) ? null : Convert.ToDouble(r.GetValue(10), CultureInfo.InvariantCulture),
         r.IsDBNull(11) ? null : Convert.ToDouble(r.GetValue(11), CultureInfo.InvariantCulture),
-        Divers.ToDictionary(d => d.Colonne, d => r[d.Colonne] is string s ? s.Trim() : null), r["ARTCL_ID_ARTGR"] is int groupe ? groupe : null);
+        Divers.ToDictionary(d => d.Colonne, d => r[d.Colonne] is string s ? s.Trim() : null), r["IdGroupeArticle"] is int groupe ? groupe : null);
 
     /// <summary>La version <paramref name="id"/>, un principal ou un titre ; null sinon.</summary>
     internal static async Task<ArticleLu?> ArticleAsync(SqlConnection cnx, SqlTransaction? tx, int id, CancellationToken ct)
     {
-        await using var r = await Lire(cnx, tx, $"SELECT {ColonnesArticle} FROM v2.ARTICLE WHERE ARTCL_ID_ARTCL = @id AND ARTCL_TYPE_ARTICLE IN ('PR', 'TI')", ct, new SqlParameter("@id", id));
+        await using var r = await Lire(cnx, tx, $"SELECT {ColonnesArticle} FROM fac.Article WHERE Id = @id AND TypeArticle IN ('PR', 'TI')", ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) ? Article(r) : null;
     }
 
     /// <summary>La derniere version d'un code (PROC_ARTICLE.cs:103 : « order by ARTCL_DATE_APPLICATION desc »), tout statut.</summary>
     internal static async Task<ArticleLu?> DerniereVersionAsync(SqlConnection cnx, SqlTransaction? tx, string code, CancellationToken ct)
     {
-        await using var r = await Lire(cnx, tx, $"SELECT TOP (1) {ColonnesArticle} FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @c ORDER BY ARTCL_DATE_APPLICATION DESC, ARTCL_ID_ARTCL DESC",
+        await using var r = await Lire(cnx, tx, $"SELECT TOP (1) {ColonnesArticle} FROM fac.Article WHERE CodeArticle = @c ORDER BY DateApplication DESC, Id DESC",
             ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? Article(r) : null;
     }
@@ -379,8 +379,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         {
             if (code == ouvert.Code) { versions.Add(ouvert); continue; }
             await using var r = await Lire(cnx, tx, $"""
-                SELECT TOP (1) {ColonnesArticle} FROM v2.ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG = @c AND ARTCL_DATE_APPLICATION <= @m AND ARTCL_STATUT = 'A'
-                ORDER BY ARTCL_DATE_APPLICATION DESC, ARTCL_ID_ARTCL DESC
+                SELECT TOP (1) {ColonnesArticle} FROM fac.Article WHERE CodeArticle = @c AND DateApplication <= @m AND Statut = 'A'
+                ORDER BY DateApplication DESC, Id DESC
                 """, ct, new SqlParameter("@c", code), new SqlParameter("@m", maintenant));
             if (await r.ReadAsync(ct)) versions.Add(Article(r));
         }
@@ -404,7 +404,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         var codes = new List<string>();
         await using var r = await Lire(cnx, tx, """
-            SELECT DISTINCT f.CodeArticle AS ARTCL_CODE_ARTICLE_RIG FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            SELECT DISTINCT f.CodeArticle AS CodeArticle FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
             WHERE c.IdArticle = @id AND f.TypeArticle NOT IN ('PR', 'TI')
             """, ct, new SqlParameter("@id", id));
         while (await r.ReadAsync(ct)) codes.Add(r.GetString(0).Trim());
@@ -418,7 +418,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         var lus = new List<Composant>();
         await using var r = await Lire(cnx, tx, """
-            SELECT f.Id AS ARTCL_ID_ARTCL, f.CodeArticle AS ARTCL_CODE_ARTICLE_RIG, f.Libelle AS ARTCL_LIBELLE, c.Quantite, f.PrixUnitaire AS ARTCL_PRIX_UHT, f.Statut AS ARTCL_STATUT
+            SELECT f.Id AS Id, f.CodeArticle AS CodeArticle, f.Libelle AS Libelle, c.Quantite, f.PrixUnitaire AS PrixUnitaire, f.Statut AS Statut
             FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
             WHERE c.IdArticle = @id AND f.TypeArticle IN ('PR', 'TI') ORDER BY ISNULL(c.Ordre, 0), f.CodeArticle
             """, ct, new SqlParameter("@id", id));

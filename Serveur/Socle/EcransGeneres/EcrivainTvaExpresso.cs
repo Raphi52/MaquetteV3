@@ -958,14 +958,14 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
         // Les comptes des autres taux (RecupCompteTVA, ModGestionTva.bas:1020-1037).
         async Task<string> CompteTaux(double taux, string colonne)
         {
-            await using var r = await geste.LireAsync($"SELECT TOP (1) {colonne} FROM v2.ARTICLE_TVA WHERE ARTTV_TAUX_TVA = @t AND (ARTTV_COMPTE IS NOT NULL OR ARTTV_COMPTE_EMOL IS NOT NULL)", ct,
+            await using var r = await geste.LireAsync($"SELECT TOP (1) {colonne} FROM fac.TauxTva WHERE Taux = @t AND (NumeroCompteTva IS NOT NULL OR NumeroCompteEmolument IS NOT NULL)", ct,
                 new SqlParameter("@t", taux));
             return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : "";
         }
         foreach (var a in autres)
         {
-            if ((await CompteTaux(a.Taux, "ARTTV_COMPTE")).Length == 0 && a.Taux > 0) return ($"Compte de TVA associé au taux {Taux(a.Taux)} introuvable.", []);
-            if ((await CompteTaux(a.Taux, "ARTTV_COMPTE_EMOL")).Length == 0) return ($"Compte d'émolument associé au taux {Taux(a.Taux)} introuvable.", []);
+            if ((await CompteTaux(a.Taux, "NumeroCompteTva")).Length == 0 && a.Taux > 0) return ($"Compte de TVA associé au taux {Taux(a.Taux)} introuvable.", []);
+            if ((await CompteTaux(a.Taux, "NumeroCompteEmolument")).Length == 0) return ($"Compte d'émolument associé au taux {Taux(a.Taux)} introuvable.", []);
         }
         var taux = new[] { ("18,6", 1.186, "186"), ("19,6", 1.196, "196"), ("20,6", 1.206, "206"), ("20", 1.2, "20") };
         var pieces = new List<List<PiecesComptablesV2.Ligne>>();
@@ -986,7 +986,7 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
             foreach (var a in autres)
             {
                 Mouvementer(piece, a.MtTva, param["GRPAR_COMPTA_TVA_ATTENTE"], 'D', $"TVA à {Taux(a.Taux)}% ({moisRef})", mois, fin);
-                Mouvementer(piece, a.MtTva, await CompteTaux(a.Taux, "ARTTV_COMPTE"), 'C', $"TVA à {Taux(a.Taux)}% ({moisRef})", mois, fin);
+                Mouvementer(piece, a.MtTva, await CompteTaux(a.Taux, "NumeroCompteTva"), 'C', $"TVA à {Taux(a.Taux)}% ({moisRef})", mois, fin);
             }
         }
         else
@@ -1001,14 +1001,14 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
             foreach (var a in autres)
             {
                 var t = Taux(a.Taux);
-                var emol = await CompteTaux(a.Taux, "ARTTV_COMPTE_EMOL");
+                var emol = await CompteTaux(a.Taux, "NumeroCompteEmolument");
                 Mouvementer(piece, a.RecetteTtc, "47199999", 'D', $"Recette TVA à {t}% ({moisRef})", mois, fin);
                 Mouvementer(piece, a.EmolTtc / (1 + a.Taux / 100), emol, 'C', $"Emol. HT à {t}% ({moisRef})", mois, fin);
                 Mouvementer(piece, a.ProvNUtil / (1 + a.Taux / 100), emol, 'C', $"Prov. non util. à {t}% ({moisRef})", mois, fin);
                 Mouvementer(piece, a.Bodacc, param["GRPAR_COMPTA_DEB_BODACC"], 'C', $"BODACC à {t}% ({moisRef})", mois, fin);
                 Mouvementer(piece, a.Inpi, param["GRPAR_COMPTA_DEB_INPI"], 'C', $"INPI à {t}% ({moisRef})", mois, fin);
                 Mouvementer(piece, a.Debours, param["GRPAR_COMPTA_DEB_AUTRE_EXO"], 'C', $"Débours autres à {t}% ({moisRef})", mois, fin);
-                Mouvementer(piece, a.MtTva, await CompteTaux(a.Taux, "ARTTV_COMPTE"), 'C', $"TVA à {t}% ({moisRef})", mois, fin);
+                Mouvementer(piece, a.MtTva, await CompteTaux(a.Taux, "NumeroCompteTva"), 'C', $"TVA à {t}% ({moisRef})", mois, fin);
             }
         }
         // L'équilibre de la DERNIÈRE pièce (:3121-3146) : un écart de 10 centimes au plus se porte au débit de sa première ligne.
@@ -1143,8 +1143,8 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
             p[c] = await lecture.ParametreAsync(c);
         var comptes = new List<(string Compte, string Libelle, double Taux)>();
         await using (var r = await geste.LireAsync("""
-            SELECT c.CCPTE_NUMERO_COMPTE, c.CCPTE_LIBELLE, ISNULL(t.ARTTV_TAUX_TVA, 0) FROM v2.COMPTA_COMPTE AS c LEFT OUTER JOIN v2.ARTICLE_TVA AS t ON c.CCPTE_ID_TVA = t.ARTTV_ID_ARTTV
-            WHERE c.CCPTE_NUMERO_COMPTE LIKE '7%' GROUP BY c.CCPTE_NUMERO_COMPTE, c.CCPTE_LIBELLE, t.ARTTV_TAUX_TVA ORDER BY c.CCPTE_NUMERO_COMPTE
+            SELECT c.CCPTE_NUMERO_COMPTE, c.CCPTE_LIBELLE, ISNULL(t.Taux, 0) FROM v2.COMPTA_COMPTE AS c LEFT OUTER JOIN fac.TauxTva AS t ON c.CCPTE_ID_TVA = t.Id
+            WHERE c.CCPTE_NUMERO_COMPTE LIKE '7%' GROUP BY c.CCPTE_NUMERO_COMPTE, c.CCPTE_LIBELLE, t.Taux ORDER BY c.CCPTE_NUMERO_COMPTE
             """, ct))
             while (await r.ReadAsync(ct)) comptes.Add((r.GetString(0).Trim(), r.GetString(1), Convert.ToDouble(r.GetValue(2), CultureInfo.InvariantCulture)));
         CalculTvaV2.Resultat R(int i) => resultats.Count > i ? resultats[i] : new CalculTvaV2.Resultat(0, 0, 0, 0, 0, 0, 0);
@@ -1180,7 +1180,7 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
                 else
                     foreach (var a in autres)
                     {
-                        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroCompteEmolument AS ARTTV_COMPTE_EMOL FROM fac.TauxTva WHERE Taux = @t AND (NumeroCompteTva IS NOT NULL OR NumeroCompteEmolument IS NOT NULL)", ct,
+                        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroCompteEmolument AS NumeroCompteEmolument FROM fac.TauxTva WHERE Taux = @t AND (NumeroCompteTva IS NOT NULL OR NumeroCompteEmolument IS NOT NULL)", ct,
                             new SqlParameter("@t", a.Taux));
                         if (await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0).Trim() == compte) Ajouter(a.EmolTtc + a.ProvNUtil, 1 + a.Taux / 100);
                     }

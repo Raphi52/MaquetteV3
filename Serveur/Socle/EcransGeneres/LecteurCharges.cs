@@ -36,21 +36,21 @@ internal sealed class LecteurCharges : IRechercheEcran
     };
 
     private const string Requete = """
-        SELECT TOP (@plafond) n.ARTCL_ID_ARTCL, n.ARTCL_CODE_ARTICLE_RIG, n.ARTCL_LIBELLE, n.ARTCL_TYPE_ARTICLE, n.ARTCL_STATUT, n.ARTCL_PRIX_UHT,
-               n.ARTCL_DATE_APPLICATION, g.ARTGR_LIBELLE_GROUPE,
-               (SELECT COUNT(DISTINCT c.X_ARTCP_ID_ARTCL_PERE) FROM v2.ARTICLE_COMPOSITION AS c WHERE c.X_ARTCP_ID_ARTCL_FILS = n.ARTCL_ID_ARTCL) AS Articles,
+        SELECT TOP (@plafond) n.Id, n.CodeArticle, n.Libelle, n.TypeArticle, n.Statut, n.PrixUnitaire,
+               n.DateApplication, g.Libelle AS LibelleGroupe,
+               (SELECT COUNT(DISTINCT c.IdArticle) FROM fac.ArticleComposant AS c WHERE c.IdArticleCompris = n.Id) AS Articles,
                COUNT(*) OVER () AS Total
-        FROM (SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.ARTCL_CODE_ARTICLE_RIG ORDER BY a.ARTCL_DATE_APPLICATION DESC, a.ARTCL_ID_ARTCL DESC) AS Rang
-              FROM v2.ARTICLE AS a WHERE a.ARTCL_TYPE_ARTICLE NOT IN ('PR', 'TI')) AS n
-        LEFT JOIN v2.ARTICLE_GROUPE AS g ON g.ARTGR_ID_ARTGR = n.ARTCL_ID_ARTGR
+        FROM (SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a.CodeArticle ORDER BY a.DateApplication DESC, a.Id DESC) AS Rang
+              FROM fac.Article AS a WHERE a.TypeArticle NOT IN ('PR', 'TI')) AS n
+        LEFT JOIN fac.GroupeArticle AS g ON g.Id = n.IdGroupeArticle
         WHERE n.Rang = 1 /*filtres*/
-        ORDER BY n.ARTCL_TYPE_ARTICLE, n.ARTCL_CODE_ARTICLE_RIG, n.ARTCL_ID_ARTCL
+        ORDER BY n.TypeArticle, n.CodeArticle, n.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        f.Ajouter("n.ARTCL_STATUT = 'A'");
+        f.Ajouter("n.Statut = 'A'");
         return Lire(baseGreffe, f, aujourdhui, plafond, ct);
     }
 
@@ -58,12 +58,12 @@ internal sealed class LecteurCharges : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("n.ARTCL_CODE_ARTICLE_RIG LIKE @texte OR n.ARTCL_LIBELLE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("n.CodeArticle LIKE @texte OR n.Libelle LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         var statut = (recherche.Critere(CritereStatut) ?? "A").Trim();
         if (!statut.Equals("tous", StringComparison.OrdinalIgnoreCase))
-            f.Ajouter("n.ARTCL_STATUT = @statut", ("@statut", statut.ToUpperInvariant() switch { "ACTIVE" or "ACTIF" => "A", "EN SOMMEIL" or "SOMMEIL" => "S", var s => s }));
+            f.Ajouter("n.Statut = @statut", ("@statut", statut.ToUpperInvariant() switch { "ACTIVE" or "ACTIF" => "A", "EN SOMMEIL" or "SOMMEIL" => "S", var s => s }));
         if (recherche.Critere(CritereType)?.Trim() is { Length: > 0 } type)
-            f.Ajouter("n.ARTCL_TYPE_ARTICLE = @type", ("@type", type.ToUpperInvariant()));
+            f.Ajouter("n.TypeArticle = @type", ("@type", type.ToUpperInvariant()));
         return Lire(baseGreffe, f, aujourdhui, plafond, ct);
     }
 
@@ -73,21 +73,21 @@ internal sealed class LecteurCharges : IRechercheEcran
 
     private static LigneLue Ligne(SqlDataReader r, DateTime aujourdhui)
     {
-        var code = FormeLigne.Texte(r, "ARTCL_CODE_ARTICLE_RIG");
-        var libelle = FormeLigne.Texte(r, "ARTCL_LIBELLE");
-        var type = FormeLigne.Texte(r, "ARTCL_TYPE_ARTICLE");
-        var groupe = FormeLigne.Texte(r, "ARTGR_LIBELLE_GROUPE");
-        var prix = CriteresConsultation.Decimal(r, "ARTCL_PRIX_UHT");
-        var application = FormeLigne.DateDe(r, "ARTCL_DATE_APPLICATION");
+        var code = FormeLigne.Texte(r, "CodeArticle");
+        var libelle = FormeLigne.Texte(r, "Libelle");
+        var type = FormeLigne.Texte(r, "TypeArticle");
+        var groupe = FormeLigne.Texte(r, "LibelleGroupe");
+        var prix = CriteresConsultation.Decimal(r, "PrixUnitaire");
+        var application = FormeLigne.DateDe(r, "DateApplication");
         var articles = CriteresConsultation.EntierDe(r, "Articles") ?? 0;
-        var sommeil = FormeLigne.Texte(r, "ARTCL_STATUT") == "S";
+        var sommeil = FormeLigne.Texte(r, "Statut") == "S";
         var (etat, libelleEtat) = sommeil ? ("AFaire", "en sommeil")
             : application > aujourdhui.Date.AddDays(1).AddTicks(-1) ? ("EnCours", "à venir") : ("Validee", "en vigueur");
         var precisions = FormeLigne.Joindre($"Charge {code}", $"type {type}", groupe.Length > 0 ? $"groupe {groupe}" : "", $"{CriteresConsultation.Euros(prix)} HT",
             application is { } d ? $"depuis le {FormeLigne.Date(d)}" : "", articles > 0 ? $"liée à {articles} article{(articles > 1 ? "s" : "")}" : "", libelleEtat);
         return new LigneLue(libelle.Length > 0 ? libelle : code, precisions, Onglet(type), etat, [])
         {
-            Id = FormeLigne.Texte(r, "ARTCL_ID_ARTCL"),
+            Id = FormeLigne.Texte(r, "Id"),
             Valeurs = [code, libelle, groupe, CriteresConsultation.MontantFiche(prix), application is { } j ? FormeLigne.Date(j) : "", sommeil ? "" : "oui"],
         };
     }

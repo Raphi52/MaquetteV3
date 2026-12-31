@@ -19,7 +19,7 @@ internal static class ArticlesTarifaires
     private static async Task<ArticleLu?> ArticleAsync(SqlConnection cnx, SqlTransaction? tx, DateTime le, string code, CancellationToken ct)
     {
         await using var r = await LecteurArticles.Lire(cnx, tx, """
-            SELECT TOP (1) Id AS ARTCL_ID_ARTCL, TypeArticle AS ARTCL_TYPE_ARTICLE, PrixUnitaire AS ARTCL_PRIX_UHT FROM fac.Article
+            SELECT TOP (1) Id AS Id, TypeArticle AS TypeArticle, PrixUnitaire AS PrixUnitaire FROM fac.Article
             WHERE CodeArticle = @code AND DateApplication <= @le AND Statut = 'A'
             ORDER BY DateApplication DESC
             """, ct, new SqlParameter("@code", code), new SqlParameter("@le", le));
@@ -34,7 +34,7 @@ internal static class ArticlesTarifaires
     private static async Task<double> ChargeAsync(SqlConnection cnx, SqlTransaction? tx, DateTime le, int id, string type, CancellationToken ct)
     {
         await using var r = await LecteurArticles.Lire(cnx, tx, """
-            SELECT TOP (1) a.PrixUnitaire AS ARTCL_PRIX_UHT FROM fac.Article AS a INNER JOIN fac.ArticleComposant AS c ON a.Id = c.IdArticleCompris
+            SELECT TOP (1) a.PrixUnitaire AS PrixUnitaire FROM fac.Article AS a INNER JOIN fac.ArticleComposant AS c ON a.Id = c.IdArticleCompris
             WHERE c.IdArticle = @id AND a.TypeArticle = @type AND a.DateApplication <= @le AND a.Statut = 'A'
             ORDER BY a.Id DESC
             """, ct, new SqlParameter("@id", id), new SqlParameter("@type", type), new SqlParameter("@le", le));
@@ -49,18 +49,18 @@ internal static class ArticlesTarifaires
     {
         double taux = 0;
         await using (var r = await LecteurArticles.Lire(cnx, tx, """
-                         SELECT TOP (1) t.ARTTV_TAUX_TVA FROM v2.ARTICLE_TVA AS t
-                         INNER JOIN v2.ARTICLE_GROUPE AS g ON t.ARTTV_ID_ARTTV = g.ARTGR_ID_ARTTV
-                         INNER JOIN v2.ARTICLE AS a ON g.ARTGR_ID_ARTGR = a.ARTCL_ID_ARTGR
-                         WHERE a.ARTCL_ID_ARTCL = @id AND t.ARTTV_DATE_APPLICATION <= @le
-                         ORDER BY t.ARTTV_ID_ARTTV DESC
+                         SELECT TOP (1) t.Taux FROM fac.TauxTva AS t
+                         INNER JOIN fac.GroupeArticle AS g ON t.Id = g.IdTauxTva
+                         INNER JOIN fac.Article AS a ON g.Id = a.IdGroupeArticle
+                         WHERE a.Id = @id AND t.DateApplication <= @le
+                         ORDER BY t.Id DESC
                          """, ct, new SqlParameter("@id", id), new SqlParameter("@le", le)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) taux = Convert.ToDouble(r.GetValue(0), CultureInfo.InvariantCulture);
         if (taux <= 0) return taux;
         await using (var r = await LecteurArticles.Lire(cnx, tx, """
-                         SELECT TOP (1) ARTTV_TAUX_TVA FROM v2.ARTICLE_TVA
-                         WHERE ARTTV_DATE_APPLICATION <= @le AND ARTTV_CODE NOT LIKE 'D%' AND ARTTV_TAUX_TVA <> 0
-                         ORDER BY ARTTV_DATE_APPLICATION DESC
+                         SELECT TOP (1) Taux FROM fac.TauxTva
+                         WHERE DateApplication <= @le AND Code NOT LIKE 'D%' AND Taux <> 0
+                         ORDER BY DateApplication DESC
                          """, ct, new SqlParameter("@le", le)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) taux = Convert.ToDouble(r.GetValue(0), CultureInfo.InvariantCulture);
         return taux;
@@ -82,7 +82,7 @@ internal static class ArticlesTarifaires
             if (article.Type == "TI")
             {
                 await using var r = await LecteurArticles.Lire(cnx, null, """
-                    SELECT f.Id AS ARTCL_ID_ARTCL, ISNULL(f.PrixUnitaire, 0), CONVERT(int, ISNULL(c.Quantite, 1)) FROM fac.ArticleComposant AS c
+                    SELECT f.Id AS Id, ISNULL(f.PrixUnitaire, 0), CONVERT(int, ISNULL(c.Quantite, 1)) FROM fac.ArticleComposant AS c
                     JOIN fac.Article AS f ON f.Id = c.IdArticleCompris WHERE c.IdArticle = @t AND f.Statut = 'A'
                     """, ct, new SqlParameter("@t", article.Id));
                 while (await r.ReadAsync(ct)) composants.Add((r.GetInt32(0), r.GetDecimal(1), r.GetInt32(2)));

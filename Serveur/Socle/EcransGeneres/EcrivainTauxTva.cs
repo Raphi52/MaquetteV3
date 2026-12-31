@@ -74,10 +74,10 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
         var erreurs = new List<ChampEnErreur>();
         var code = Cellule(geste, ColCode)?.Trim() ?? "";
         if (code.Length == 0) erreurs.Add(new(ColCode, CodeVide));
-        else if (code.Length > 10) erreurs.Add(new(ColCode, $"Le code de TVA a 10 caractères au plus (ARTTV_CODE) : « {code} » en a {code.Length}."));
+        else if (code.Length > 10) erreurs.Add(new(ColCode, $"Le code de TVA a 10 caractères au plus (Code) : « {code} » en a {code.Length}."));
         else if (await CodeExisteAsync(geste, code, ct)) erreurs.Add(new(ColCode, CodeExiste));
         var libelle = Cellule(geste, ColLibelle)?.Trim() ?? "";
-        if (libelle.Length > 60) erreurs.Add(new(ColLibelle, $"Le libellé d'un taux a 60 caractères au plus (ARTTV_LIBELLE) : il en a {libelle.Length}."));
+        if (libelle.Length > 60) erreurs.Add(new(ColLibelle, $"Le libellé d'un taux a 60 caractères au plus (Libelle) : il en a {libelle.Length}."));
         double? taux = null;
         if (Cellule(geste, ColTaux)?.Trim() is not { Length: > 0 } saisie) erreurs.Add(new(ColTaux, TauxVide));
         else if (CriteresConsultation.Montant(saisie) is not { } lu || lu < 0)
@@ -94,10 +94,10 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
         var emol = await CompteAsync(geste, Cellule(geste, ColCompteEmol), ColCompteEmol, erreurs, ct);
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
 
-        var id = await geste.InsererAsync("v2.ARTICLE_TVA", "ARTTV_ID_ARTTV", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("fac.TauxTva", "Id", new Dictionary<string, object?>
         {
-            ["ARTTV_CODE"] = code, ["ARTTV_LIBELLE"] = libelle, ["ARTTV_TAUX_TVA"] = (float)taux!.Value, ["ARTTV_DATE_APPLICATION"] = application,
-            ["ARTTV_COMPTE"] = compte.Numero, ["ARTTV_COMPTE_EMOL"] = emol.Numero,
+            ["Code"] = code, ["Libelle"] = libelle, ["Taux"] = taux!.Value, ["DateApplication"] = application,
+            ["NumeroCompteTva"] = compte.Numero, ["NumeroCompteEmolument"] = emol.Numero,
         }, ct);
         var crees = await CreerComptesAsync(geste, id, libelle, taux.Value, compte, emol, ct);
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
@@ -121,7 +121,7 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
         if (Cellule(geste, ColDate) is { } date && CriteresConsultation.Date(date)?.Date != t.Application?.Date)
             erreurs.Add(new(ColDate, $"La date d'application d'un taux existant ne se modifie pas (RIG v2) : elle reste le {FormeLigne.Date(t.Application)}."));
         var libelle = Cellule(geste, ColLibelle)?.Trim() ?? t.Libelle;
-        if (libelle.Length > 60) erreurs.Add(new(ColLibelle, $"Le libellé d'un taux a 60 caractères au plus (ARTTV_LIBELLE) : il en a {libelle.Length}."));
+        if (libelle.Length > 60) erreurs.Add(new(ColLibelle, $"Le libellé d'un taux a 60 caractères au plus (Libelle) : il en a {libelle.Length}."));
         var compte = Cellule(geste, ColCompte) is { } c ? await CompteAsync(geste, c, ColCompte, erreurs, ct) : new CompteSaisi(t.Compte, false);
         var emol = Cellule(geste, ColCompteEmol) is { } e ? await CompteAsync(geste, e, ColCompteEmol, erreurs, ct) : new CompteSaisi(t.CompteEmol, false);
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
@@ -218,12 +218,12 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
     private static async Task<Taux?> TauxAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT Id AS ARTTV_ID_ARTTV, Code AS ARTTV_CODE, Libelle AS ARTTV_LIBELLE, CAST(Taux AS float) AS Taux, DateApplication AS ARTTV_DATE_APPLICATION, NumeroCompteTva AS ARTTV_COMPTE, NumeroCompteEmolument AS ARTTV_COMPTE_EMOL
+            SELECT Id AS Id, Code AS Code, Libelle AS Libelle, CAST(Taux AS float) AS Taux, DateApplication AS DateApplication, NumeroCompteTva AS NumeroCompteTva, NumeroCompteEmolument AS NumeroCompteEmolument
             FROM fac.TauxTva WITH (UPDLOCK) WHERE Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
-        return new Taux(r.GetInt32(0), FormeLigne.Texte(r, "ARTTV_CODE"), FormeLigne.Texte(r, "ARTTV_LIBELLE"), r.IsDBNull(3) ? 0 : r.GetDouble(3),
-            FormeLigne.DateDe(r, "ARTTV_DATE_APPLICATION"), FormeLigne.Texte(r, "ARTTV_COMPTE"), FormeLigne.Texte(r, "ARTTV_COMPTE_EMOL"));
+        return new Taux(r.GetInt32(0), FormeLigne.Texte(r, "Code"), FormeLigne.Texte(r, "Libelle"), r.IsDBNull(3) ? 0 : r.GetDouble(3),
+            FormeLigne.DateDe(r, "DateApplication"), FormeLigne.Texte(r, "NumeroCompteTva"), FormeLigne.Texte(r, "NumeroCompteEmolument"));
     }
 
     /// <summary>L'utilisateur RIG v2 de l'agent (soc.Compte.IdV2) : l'auteur d'un compte cree (CCPTE_ID_UTILISATEUR = g_IdUtlst).</summary>

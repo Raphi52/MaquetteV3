@@ -215,13 +215,13 @@ internal static class NotificationsLcV2
         if (!cache.TryGetValue(code, out var p))
         {
             await using (var r = await LecteurArticles.Lire(cnx, tx, $"""
-                SELECT v.ARTCL_TYPE_ARTICLE, pv.Ht, pv.Bo, pv.Inpi, pv.De
+                SELECT v.TypeArticle, pv.Ht, pv.Bo, pv.Inpi, pv.De
                 FROM (SELECT @code AS Code) AS o
-                CROSS APPLY {LecteurEditionTarifs.EnVigueur("v2.", "o.Code")} AS v
-                {LecteurEditionTarifs.Prix("v2.", "v", "pv")}
+                CROSS APPLY {LecteurEditionTarifs.EnVigueur("o.Code")} AS v
+                {LecteurEditionTarifs.Prix("v", "pv")}
                 """, ct, new SqlParameter("@code", code), new SqlParameter("@le", System.Data.SqlDbType.DateTime) { Value = aujourdhui.Date.AddDays(1).AddSeconds(-1) }))
                 p = await r.ReadAsync(ct)
-                    ? new Prix(FormeLigne.Texte(r, "ARTCL_TYPE_ARTICLE").Trim(), CriteresConsultation.Decimal(r, "Ht") ?? 0m, CriteresConsultation.Decimal(r, "Bo") ?? 0m,
+                    ? new Prix(FormeLigne.Texte(r, "TypeArticle").Trim(), CriteresConsultation.Decimal(r, "Ht") ?? 0m, CriteresConsultation.Decimal(r, "Bo") ?? 0m,
                                CriteresConsultation.Decimal(r, "Inpi") ?? 0m, CriteresConsultation.Decimal(r, "De") ?? 0m)
                     : null;
             cache[code] = p;

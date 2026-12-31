@@ -1048,7 +1048,7 @@ internal static partial class DepotsPcV2
         ContextePc p, CancellationToken ct)
     {
         var lignes = new List<(string Article, string Nombre, string Condition)>();
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.CEP_ARTICLE", ct))
+        if (await DemandeClotureeV2.TableAsync(geste, "fac.ArticleParEvenement", ct))
             await using (var r = await geste.LireAsync("""
                 SELECT RTRIM(CodeArticle), ISNULL(RTRIM(Nombre), ''), ISNULL(Condition, '') FROM fac.ArticleParEvenement
                 WHERE TypeEvenement = @c AND Famille = 'P' ORDER BY Ordre, Id

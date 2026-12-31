@@ -74,10 +74,10 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
         var (compte, intitule) = Compte(geste, null, erreurs);
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());
 
-        var nouveau = await geste.InsererAsync("v2.ARTICLE_GROUPE", "ARTGR_ID_ARTGR", new Dictionary<string, object?>
+        var nouveau = await geste.InsererAsync("fac.GroupeArticle", "Id", new Dictionary<string, object?>
         {
-            ["ARTGR_LIBELLE_GROUPE"] = libelle, ["ARTGR_COMPTE_VENTE"] = compte, ["ARTGR_LIBELLE_COMPTE_VENTE"] = intitule,
-            ["ARTGR_TYPE_ARTICLE"] = type, ["ARTGR_ID_ARTTV"] = tva!.Value.Id,
+            ["Libelle"] = libelle, ["NumeroCompteVente"] = compte, ["LibelleCompteVente"] = intitule,
+            ["TypeArticle"] = type, ["IdTauxTva"] = tva!.Value.Id,
         }, ct);
         var id = nouveau.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Groupe « {libelle} » créé : {TypeEnClair(type!)}, TVA {tva.Value.Code}.", [id],
@@ -127,7 +127,7 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
     private static async Task<string> LibelleAsync(GesteEnCours geste, string saisi, int? sauf, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
         if (saisi.Length == 0) { erreurs.Add(new(ColGroupe, LibelleVide)); return ""; }
-        if (saisi.Length > 50) { erreurs.Add(new(ColGroupe, $"« {ColGroupe} » : 50 caractères au plus (ARTGR_LIBELLE_GROUPE), la saisie en a {saisi.Length}.")); return ""; }
+        if (saisi.Length > 50) { erreurs.Add(new(ColGroupe, $"« {ColGroupe} » : 50 caractères au plus (Libelle), la saisie en a {saisi.Length}.")); return ""; }
         await using var r = await geste.LireAsync("""
             SELECT COUNT(*) FROM fac.GroupeArticle WHERE UPPER(LTRIM(RTRIM(Libelle))) = UPPER(@l) AND (@sauf IS NULL OR Id <> @sauf)
             """, ct, new SqlParameter("@l", saisi), new SqlParameter("@sauf", (object?)sauf ?? DBNull.Value));
@@ -143,8 +143,8 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
         var intitule = Cellule(geste, ColIntitule) ?? g?.Intitule ?? "";
         if (compte.Length > 0 && !compte.All(char.IsAsciiDigit))
             erreurs.Add(new(ColCompte, $"« {ColCompte} » se saisit en chiffres (RIG v2 refuse toute autre touche) : « {compte} »."));
-        else if (compte.Length > 10) erreurs.Add(new(ColCompte, $"« {ColCompte} » : 10 chiffres au plus (ARTGR_COMPTE_VENTE)."));
-        if (intitule.Length > 35) erreurs.Add(new(ColIntitule, $"« {ColIntitule} » : 35 caractères au plus (ARTGR_LIBELLE_COMPTE_VENTE), la saisie en a {intitule.Length}."));
+        else if (compte.Length > 10) erreurs.Add(new(ColCompte, $"« {ColCompte} » : 10 chiffres au plus (NumeroCompteVente)."));
+        if (intitule.Length > 35) erreurs.Add(new(ColIntitule, $"« {ColIntitule} » : 35 caractères au plus (LibelleCompteVente), la saisie en a {intitule.Length}."));
         return (NullSiVide(compte), NullSiVide(intitule));
     }
 
@@ -153,7 +153,7 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
     {
         if (type is "BO" or "DE" or "IN")
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) Id AS ARTTV_ID_ARTTV, Code AS ARTTV_CODE FROM fac.TauxTva WHERE Taux = 0 ORDER BY DateApplication DESC", ct);
+            await using var r = await geste.LireAsync("SELECT TOP (1) Id AS Id, Code AS Code FROM fac.TauxTva WHERE Taux = 0 ORDER BY DateApplication DESC", ct);
             if (!await r.ReadAsync(ct)) { erreurs.Add(new(ColCodeTva, $"Le type {type} impose un taux de TVA à 0 % : la base du greffe n'en a aucun. Créez-le dans « Taux de TVA ».")); return null; }
             var zero = (r.GetInt32(0), r.GetString(1).Trim());
             if (saisi.Length > 0 && !saisi.Equals(zero.Item2, StringComparison.OrdinalIgnoreCase))
@@ -167,7 +167,7 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
         var tresorerie = await DemandeClotureeV2.TresorerieAsync(geste, ct);
         var proposes = new List<(int Id, string Code)>();
         await using (var r = await geste.LireAsync("""
-            SELECT Id AS ARTTV_ID_ARTTV, Code AS ARTTV_CODE FROM fac.TauxTva
+            SELECT Id AS Id, Code AS Code FROM fac.TauxTva
             WHERE @tous = 1 OR LEFT(ISNULL(NumeroCompteTva, ''), 4) = '4457' OR Code = 'OOOO'
             ORDER BY Code
             """, ct, new SqlParameter("@tous", !tresorerie)))
@@ -180,12 +180,12 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
     private static async Task<GroupeLu?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT g.Id AS ARTGR_ID_ARTGR, g.Libelle AS ARTGR_LIBELLE_GROUPE, g.TypeArticle AS ARTGR_TYPE_ARTICLE, g.IdTauxTva AS ARTGR_ID_ARTTV, t.Code AS ARTTV_CODE, g.NumeroCompteVente AS ARTGR_COMPTE_VENTE, g.LibelleCompteVente AS ARTGR_LIBELLE_COMPTE_VENTE
+            SELECT g.Id AS Id, g.Libelle AS Libelle, g.TypeArticle AS TypeArticle, g.IdTauxTva AS IdTauxTva, t.Code AS Code, g.NumeroCompteVente AS NumeroCompteVente, g.LibelleCompteVente AS LibelleCompteVente
             FROM fac.GroupeArticle AS g WITH (UPDLOCK) LEFT JOIN fac.TauxTva AS t ON t.Id = g.IdTauxTva
             WHERE g.Id = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
-        return new GroupeLu(r.GetInt32(0), FormeLigne.Texte(r, "ARTGR_LIBELLE_GROUPE"), FormeLigne.Texte(r, "ARTGR_TYPE_ARTICLE"), r.GetInt32(3),
-            FormeLigne.Texte(r, "ARTTV_CODE"), FormeLigne.Texte(r, "ARTGR_COMPTE_VENTE"), FormeLigne.Texte(r, "ARTGR_LIBELLE_COMPTE_VENTE"));
+        return new GroupeLu(r.GetInt32(0), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "TypeArticle"), r.GetInt32(3),
+            FormeLigne.Texte(r, "Code"), FormeLigne.Texte(r, "NumeroCompteVente"), FormeLigne.Texte(r, "LibelleCompteVente"));
     }
 }

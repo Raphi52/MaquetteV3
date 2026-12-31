@@ -327,20 +327,20 @@ internal sealed class LecteurJournalVente : IRechercheEcran
     // Les colonnes de m_PreparerRecordset (:383-428), groupées comme lui (:470-481) : un article par ligne. /*quantite*/, /*ttc*/ et /*ht*/ :
     // l'article tel quel, ou -- éditions par titre -- un TITRE (TI) qui porte la SOMME des articles qui lui sont liés (Montants).
     private const string Requete = """
-        SELECT TOP (@plafond) au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ISNULL(ar.ARTCL_CODE_ARTICLE_RIG, au.ARTUT_CODE_ARTICLE) AS Code,
+        SELECT TOP (@plafond) au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ISNULL(ar.CodeArticle, au.ARTUT_CODE_ARTICLE) AS Code,
                au.ARTUT_LIBELLE, /*quantite*/ AS ARTUT_QUANTITE, au.ARTUT_PRIX_UHT, /*ttc*/ AS ARTUT_MONTANT_TTC, /*ht*/ AS HtLigne, f.FACTU_MONTANT_TTC,
                au.ARTUT_TAUX_TVA, c.Nom AS ClientNom,
-               f.FACTU_DATE_COMPTABILISATION, ar.ARTCL_TYPE_ARTICLE, ar.ARTCL_NOMENCLATURE,
+               f.FACTU_DATE_COMPTABILISATION, ar.TypeArticle, ar.Nomenclature,
                COUNT(*) OVER () AS Total
         FROM v2.ARTICLE_UTILISE AS au
         INNER JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN
-        LEFT JOIN v2.ARTICLE AS ar ON ar.ARTCL_CODE_ARTICLE_RIG = au.ARTUT_CODE_ARTICLE/*version*/
+        LEFT JOIN fac.Article AS ar ON ar.CodeArticle = au.ARTUT_CODE_ARTICLE/*version*/
         LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
         INNER JOIN rcs.Affaire AS a ON a.Id = au.ARTUT_ID_AFFRE
         WHERE /*periode*/ /*filtres*/
-        GROUP BY au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ar.ARTCL_CODE_ARTICLE_RIG, au.ARTUT_CODE_ARTICLE,
+        GROUP BY au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ar.CodeArticle, au.ARTUT_CODE_ARTICLE,
                  au.ARTUT_LIBELLE, au.ARTUT_QUANTITE, au.ARTUT_PRIX_UHT, au.ARTUT_MONTANT_TTC, f.FACTU_MONTANT_TTC, au.ARTUT_TAUX_TVA, c.Nom,
-                 f.FACTU_DATE_COMPTABILISATION, ar.ARTCL_TYPE_ARTICLE, ar.ARTCL_NOMENCLATURE
+                 f.FACTU_DATE_COMPTABILISATION, ar.TypeArticle, ar.Nomenclature
         ORDER BY /*tri*/
         """;
 
@@ -381,8 +381,8 @@ internal sealed class LecteurJournalVente : IRechercheEcran
     {
         var a = article is null ? "" : article + ".";
         var u = utilise is null ? "" : utilise + ".";
-        return $" AND {a}ARTCL_DATE_APPLICATION = (SELECT MAX(v.ARTCL_DATE_APPLICATION) FROM {(article is null ? "ARTICLE" : "v2.ARTICLE")} AS v " +
-               $"WHERE v.ARTCL_CODE_ARTICLE_RIG = {u}ARTUT_CODE_ARTICLE AND v.ARTCL_DATE_APPLICATION < GETDATE())";
+        var (table, code, date) = article is null ? ("ARTICLE", "ARTCL_CODE_ARTICLE_RIG", "ARTCL_DATE_APPLICATION") : ("fac.Article", "CodeArticle", "DateApplication");
+        return $" AND {a}{date} = (SELECT MAX(v.{date}) FROM {table} AS v WHERE v.{code} = {u}ARTUT_CODE_ARTICLE AND v.{date} < GETDATE())";
     }
 
     /// <summary>
@@ -395,8 +395,8 @@ internal sealed class LecteurJournalVente : IRechercheEcran
         if (!ParTitre(edition)) return ("au.ARTUT_QUANTITE", "au.ARTUT_MONTANT_TTC", "au.ARTUT_PRIX_UHT * au.ARTUT_QUANTITE");
         const string lies = "FROM v2.ARTICLE_UTILISE AS x WHERE x.ARTUT_ID_TITRE_LIE = au.ARTUT_ID_ARTUT AND x.ARTUT_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE";
         return (edition == EditionTitre ? "1" : "au.ARTUT_QUANTITE",
-                $"CASE WHEN ar.ARTCL_TYPE_ARTICLE = 'TI' THEN ISNULL((SELECT SUM(x.ARTUT_MONTANT_TTC) {lies}), 0) ELSE au.ARTUT_MONTANT_TTC END",
-                $"CASE WHEN ar.ARTCL_TYPE_ARTICLE = 'TI' THEN ISNULL((SELECT SUM(x.ARTUT_PRIX_UHT * x.ARTUT_QUANTITE) {lies}), 0) ELSE au.ARTUT_PRIX_UHT * au.ARTUT_QUANTITE END");
+                $"CASE WHEN ar.TypeArticle = 'TI' THEN ISNULL((SELECT SUM(x.ARTUT_MONTANT_TTC) {lies}), 0) ELSE au.ARTUT_MONTANT_TTC END",
+                $"CASE WHEN ar.TypeArticle = 'TI' THEN ISNULL((SELECT SUM(x.ARTUT_PRIX_UHT * x.ARTUT_QUANTITE) {lies}), 0) ELSE au.ARTUT_PRIX_UHT * au.ARTUT_QUANTITE END");
     }
 
     /// <summary>La période (articles facturés, et tarifés si coché), les filtres et l'ordre de m_PreparerRecordset ; partagés avec l'écrivain.</summary>
@@ -432,7 +432,7 @@ internal sealed class LecteurJournalVente : IRechercheEcran
             f.Ajouter("au.ARTUT_PRIX_UHT <> 0");
         }
         var ordre = edition == EditionFacture ? "au.ARTUT_NUMERO_FACTURE, au.ARTUT_ID_ARTUT"
-            : edition == EditionAnalytique ? "ar.ARTCL_TYPE_ARTICLE, ar.ARTCL_NOMENCLATURE, au.ARTUT_CODE_ARTICLE, au.ARTUT_ID_ARTUT"
+            : edition == EditionAnalytique ? "ar.TypeArticle, ar.Nomenclature, au.ARTUT_CODE_ARTICLE, au.ARTUT_ID_ARTUT"
             : recherche.Critere(CritereTri) == "Par article" ? "au.ARTUT_CODE_ARTICLE, au.ARTUT_NUMERO_FACTURE, au.ARTUT_ID_ARTUT"
             : "au.ARTUT_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, au.ARTUT_ID_ARTUT";
         return (periode, f, ordre);
