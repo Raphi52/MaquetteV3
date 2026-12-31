@@ -30,6 +30,8 @@ const PALIER = LOUPE / 3
 const CRAN = 60
 /** Au-dela, les types les moins pressants du volet se reunissent en une ligne. */
 const TYPES_AU_PLUS = 5
+/** Le blanc garde entre deux noms du dock, et le plus petit nom lisible, en pixels. */
+const ECART = 7, NOM_MIN = 13
 const borner = (min: number, x: number, max: number) => Math.min(max, Math.max(min, x))
 
 /** TRA-019 : un ecran que l'agent n'a pas le droit d'ouvrir reste au dock, grise comme au menu (meme source : `menu.interdites`) ;
@@ -137,6 +139,26 @@ export function Dock({ vue, interdites = [], ecranScanners, couvert, agir }: {
       b.querySelector<HTMLElement>('.na-touche__rond')!.style.transform = x === null ? '' : `scale(${(1 + grossis[i]!).toFixed(3)})`
     })
   }, [])
+
+  /** Les noms tiennent sans se toucher : leur taille suit la place (--na-nom). Sous 13 px ils se cachent, sauf celui de la pastille visee. */
+  useLayoutEffect(() => {
+    const element = dock.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const ajuster = () => {
+      const l = [...element.querySelectorAll<HTMLElement>('.na-touche')], style = getComputedStyle(element)
+      if (!l[0]) return
+      const place = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), mini = parseFloat(getComputedStyle(l[0]).minWidth), zone = document.createRange()
+      // La largeur de chaque nom, en parts de sa taille : elle ne depend pas de la taille du moment.
+      const parts = l.map((b) => { const nom = b.lastElementChild!; zone.selectNodeContents(nom); return zone.getBoundingClientRect().width / parseFloat(getComputedStyle(nom).fontSize) })
+      let taille = parseFloat(getComputedStyle(l[0]).fontSize)
+      while (taille > NOM_MIN && parts.reduce((t, p) => t + Math.max(mini, p * taille + ECART), 0) > place) taille -= .25
+      element.style.setProperty('--na-nom', `${Math.max(NOM_MIN, taille)}px`)
+      element.toggleAttribute('data-serre', parts.reduce((t, p) => t + Math.max(mini, p * NOM_MIN + ECART), 0) > place)
+    }
+    const regard = new ResizeObserver(ajuster)
+    regard.observe(element)
+    return () => regard.disconnect()
+  }, [boutons])
 
   const fermer = useCallback(() => { renoncer(); poser(null); loupe(null) }, [loupe, renoncer])
   const viser = (rang: number) => poser((o) => o && { ...o, choix: rang })

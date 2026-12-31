@@ -78,7 +78,7 @@ html[data-rig-panneaux="verre"]:has(.rig-jarvitel):is(
 }
 .rig-jarvitel .rig-fenetre__bouton {
   width: 34px; height: 34px;
-  font-size: 13px;
+  font-size: var(--rig-lettre);
   color: var(--rig-texte-2);
   background: linear-gradient(145deg, color-mix(in srgb, var(--rig-verre-surf) 82%, transparent), color-mix(in srgb, var(--rig-verre-surf) 68%, transparent));
   backdrop-filter: blur(16px) saturate(1.25);
@@ -134,7 +134,7 @@ html[data-rig-panneaux="verre"]:has(.rig-jarvitel):is(
   border: 0; outline: 0;
   background: transparent;
   color: var(--rig-texte);
-  font: 13px / 1 var(--rig-font);
+  font: var(--rig-lettre) / 1 var(--rig-font);
 }
 .rig-jarvitel__saisie::placeholder { color: var(--rig-texte-2); opacity: .78; }
 
@@ -174,7 +174,7 @@ html[data-rig-panneaux="verre"]:has(.rig-jarvitel):is(
   backdrop-filter: blur(16px) saturate(1.25);
   box-shadow: inset 0 1px 0 var(--rig-verre-spec), inset 0 0 0 1px var(--rig-verre-bord), 0 5px 14px var(--rig-verre-ombre);
   color: var(--rig-texte);
-  font: 600 12.5px / 1 var(--rig-font);
+  font: 600 var(--rig-lettre-libelle) / 1 var(--rig-font);
   cursor: pointer;
   transition: box-shadow .14s ease, background .14s ease, color .14s ease;
 }
@@ -258,7 +258,7 @@ html[data-rig-panneaux="verre"]:has(.rig-jarvitel):is(
 .rig-chat__titre .rig-chat__marque { width: 26px; height: 26px; }
 .rig-chat__fil {
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
-  font: 11px / 1.35 var(--rig-font-mono);
+  font: var(--rig-lettre-petite) / 1.35 var(--rig-font-mono);
   color: var(--rig-texte-3);
 }
 .rig-chat__fermer {

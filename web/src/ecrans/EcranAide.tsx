@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from 'react'
 import { appeler } from '../pont'
+import { Bloc, Mosaique } from '../composants/Mosaique'
 import { Intitule } from '../composants/Vignette'
 
 export interface GesteAide {
@@ -55,7 +56,7 @@ export function EcranAide({ ouvrir }: ProprietesEcranAide) {
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres rig-panneau">
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Bienvenue dans la V3</Intitule>
+        <Mosaique><Bloc titre="Bienvenue dans la V3" teinte="bleu" large>
         {vue.premiereFois && (
           <p style={{ margin: 0 }} role="status">
             <span className="rig-etat rig-etat--action">Première ouverture</span>
@@ -73,6 +74,7 @@ export function EcranAide({ ouvrir }: ProprietesEcranAide) {
         <p style={Aide}>
           Pour chaque touche de l'ancien RIG, la fiche donne la touche ou le geste de la V3, écran par écran.
         </p>
+        </Bloc></Mosaique>
       </aside>
 
       <section className="rig-resultats-proc rig-panneau">

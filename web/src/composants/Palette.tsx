@@ -530,7 +530,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
   if (ancree) {
     return (
       <div ref={barre} className="rig-recherche rig-recherche--fixe rig-recherche--palette" onKeyDown={surTouche}>
-        <span style={{ font: '13px var(--rig-font-mono)', color: 'var(--rig-focus)' }}>{'⌕'}</span>
+        <span style={{ font: 'var(--rig-lettre) var(--rig-font-mono)', color: 'var(--rig-focus)' }}>{'⌕'}</span>
         {' '}
         {fil}
         {saisieChamp}

@@ -72,9 +72,9 @@
   --rig-font-mono: ui-monospace, Consolas, "Cascadia Mono", monospace;
   --rig-fs-kpi: 34px;
   --rig-fs-titre: 19px;
-  --rig-fs-corps: 14px;
-  --rig-fs-dense: 12px;
-  --rig-fs-kicker: 10px;
+  --rig-fs-corps: var(--rig-lettre);
+  --rig-fs-dense: var(--rig-lettre-petite);
+  --rig-fs-kicker: var(--rig-lettre-petite);
   /* L'echelle des textes (« La coulée nette », plan-3f307c79) : --rig-lettre suit la place, 14 px dans une petite fenetre, 17 sur un grand
      ecran, et le reste en est une part ; jamais sous 13 px. Le cqi se resout la ou le jeton SERT : sur le conteneur le plus proche s'il y en
      a un, sinon sur la fenetre. Ne pas declarer ces jetons par @property : ils se figeraient ici. */
@@ -84,7 +84,7 @@
   --rig-lettre-bloc: calc(var(--rig-lettre) * 1.36);
   --rig-lettre-ecran: calc(var(--rig-lettre) * 1.6);
   --rig-lh: 1.5;
-  --rig-ls-kicker: .12em;
+  --rig-ls-kicker: .05em;
 
   /* --- Echelle d'espacement (multiples de 4) --- */
   --rig-esp-1: 4px;
@@ -2518,10 +2518,8 @@ body {
 :root { --rig-bandeau-h: 39px; }
 
 .rig-kicker {
-  font: var(--rig-fs-kicker) / 1.3 var(--rig-font-mono);
-  letter-spacing: var(--rig-ls-kicker);
-  text-transform: uppercase;
-  color: var(--rig-texte-3);
+  font: 650 var(--rig-lettre) / 1.3 var(--rig-font);
+  color: var(--rig-texte-2);
 }
 
 .rig-titre {
@@ -2611,7 +2609,7 @@ body {
    couleur que le filet : le lecteur relie la teinte a un mot, sinon le
    code couleur reste a deviner. Pas de fond : seul le texte est colore. */
 .rig-actualite__type {
-  font: 600 10px/1.4 var(--rig-font-mono);
+  font: 600 var(--rig-lettre-petite)/1.4 var(--rig-font-mono);
   letter-spacing: .08em;
   text-transform: uppercase;
   margin-right: 6px;
