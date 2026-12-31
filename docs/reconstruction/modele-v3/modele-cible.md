@@ -1645,7 +1645,7 @@ erDiagram
 
 | Table | Une ligne = | Clé métier | Liens | Statuts et codes | Ce qui est daté |
 |---|---|---|---|---|---|
-| `fac.Client` | un compte client | `Abrege` | IdPersonne → `rcs.Personne`, IdIdentite → `rcs.Identite`, IdCompte → `soc.Compte`? | Statut borné ; GroupeClient, ModePaiement ; EstComptePc, EstCompteWeb, EstAssujettiTva | ModifieLe |
+| `fac.Client` | un compte client | `Abrege` | IdIdentite → `rcs.Identite` (qui dit la personne), IdCompte → `soc.Compte`? | Statut borné ; GroupeClient, ModePaiement ; EstComptePc, EstCompteWeb, EstAssujettiTva | ModifieLe |
 | `fac.ClientAdresse` | une adresse d'un client | `IdClient`, `TypeAdresse` | IdClient → `fac.Client`, IdAdresse → `rcs.Adresse` | TypeAdresse ; EstParDefaut | — |
 | `fac.ClientContact` | une personne à joindre chez un client | `IdClient`, `Nom` | IdClient → `fac.Client` | — | — |
 | `fac.SoldeClient` | un solde de client arrêté à une date | `IdClient`, `DateSolde` | IdClient → `fac.Client`, IdCompte → `soc.Compte`? | — | DateSolde ; Montant decimal(19,4) |
@@ -1667,6 +1667,8 @@ erDiagram
 | `fac.Client` | `CLIENT` | Une ligne = un compte client. Son nom devient une identité ; 6 093 portent un SIREN, donc une Personne commune avec le registre. Le mot de passe ne passe pas. | 55 |
 | `fac.ClientAdresse` | `CLIENT_ADRESSE` | Le texte de l'adresse doublonne l'adresse partagée ; quand ils diffèrent (ville : 59 129 lignes), c'est le texte du client qui fait foi et crée une adresse. | 22 |
 | `fac.Payeur` | `PAYEUR` | Une ligne = celui qui paie pour un client ; nom et adresse à leur place. | 15 |
+
+Fait au lot 23, écarts compris : [facturation.md](facturation.md).
 
 ### 4.11 Factures, encaissements, Trésor
 
@@ -1928,6 +1930,7 @@ erDiagram
 |---|---|---|---|---|---|
 | `fac.Compte` | un compte du plan comptable | `NumeroCompte` | — | Nature ; EstPointable, EstCentralisable | EnSommeilLe |
 | `fac.ExerciceComptable` | un exercice comptable du greffe | `Code` | — | Etat borné | DateOuverture, DateCloture |
+| `fac.CompteurPiece` | le dernier numéro donné par un compteur dans un exercice | `CodeCompteur`, `CodeExercice` | CodeExercice → `fac.ExerciceComptable` | — | — |
 | `fac.JournalComptable` | un journal comptable | `Code` | IdCompteContrepartie → `fac.Compte`? | Nature | EnSommeilLe |
 | `fac.LigneEcriture` | un débit ou un crédit sur un compte | `IdExercice`, `IdJournal`, `NumeroPiece`, `Ordre` | IdCompte → `fac.Compte`, IdJournal → `fac.JournalComptable`, IdExercice → `fac.ExerciceComptable`, IdFournisseur → `fac.Fournisseur`? | EstModifiable | DateComptable, DatePointage ; Debit, Credit decimal(19,4) |
 | `fac.Fournisseur` | un fournisseur du greffe | `Code` | IdCompte → `fac.Compte`?, IdAdresse → `rcs.Adresse`? | — | — |
@@ -2835,7 +2838,7 @@ erDiagram
 | `imp.AncienNumero` | `CORRESP_GAGI_RIG`, `CORRESP_MIGRATION_RIG`, `CORRESP_ORACLE_RIG`, `MIGRATION_ID` | Anciens numéros d'avant la V2 : quatre tables de même forme, déjà réunies par REC-009 ; passent de rec à imp quand rec disparaît. | 0 |
 | `num.Archive` | `NUMERO_METIER_SAVE_CDU` | Déjà reprise (NUM-005). | 0 |
 | `num.CodeLiaison` | `GREFFE_NUMERO_LIAISON` | Déjà reprise par la numérotation (NUM-005). | 0 |
-| `num.Compteur` | `NUMERO_METIER`, `COMPTA_COMPTEUR` | Déjà reprise : dernier numéro donné par série (NUM-001). La table visée par chaque compteur prend son nom V3 dans la migration qui la renomme. | 1 |
+| `num.Compteur` | `NUMERO_METIER` | Déjà reprise : dernier numéro donné par série (NUM-001). La table visée par chaque compteur prend son nom V3 dans la migration qui la renomme. | 1 |
 | `num.Signalement` | `NUMERO_CHRONO_MANQUANT` | Déjà reprise : trous de numérotation déclarés (NUM-005). | 0 |
 | `soc.CodeEvenement` | `CODE_JET` | Codes du journal technique : la V3 a déjà les siens (SOC-018). | 1 |
 | `soc.Compte` | `UTILISATEUR` | Déjà reprise : comptes des agents (SOC-001). | 59 |
@@ -3481,7 +3484,7 @@ sont dans `inventaire.md`, colonne « Lue par ».
 - `doc.Signature` (2) : EcrivainSignatureElectronique.cs, LecteurSignatureElectronique.cs
 - `ref.InformationGreffe` (26) : BodaccV2.cs, BordereauNumerisation.cs, ChampsPcV2.cs, CourrierJudiciairePcV2.cs, DecisionsCommandesWeb.cs, DepotsPcV2.cs, DestinataireDossierV2.cs, DossierDca.cs, EcrivainConsoleSurveillances.cs, EcrivainFibenExpresso.cs, EcrivainInscriptionsEndettement.cs, EcrivainLettresCheques.cs, EcrivainNotificationsLc.cs, EcrivainOrdonnancesASigner.cs, EcrivainTvaExpresso.cs, Facture.cs, FluxEtapesJudiciaires.cs, GreffeEditions.cs, InpiImr.cs, LectureExtraitKbis.cs, MentionsOfficeV2.cs, MinutesAudience.cs, MoteurModelesHtml.cs, ReglesDca.cs, RelancesRsurv.cs, ValeursGreffe.cs
 - `soc.LigneSupprimee` (2) : EcrivainEditionsAttente.cs, LectureGestionAudiences.cs
-- `num.Compteur` (1) : EcrivainComptabiliteGenerale.cs
+- `fac.CompteurPiece` (1) : EcrivainComptabiliteGenerale.cs
 - `soc.CodeEvenement` (1) : SignatureNf525V2.cs
 - `soc.Compte` (59) : AdressesCommandesWeb.cs, ArbreGestionCommerciale.cs, AuteurReglage.cs, AutomateCommandesWeb.cs, CreancesPcV2.cs, CreationV2.cs, DemandeClotureeV2.cs, DematComptesAnnuels.cs, DocumentsAgents.cs, EcritureClients.cs, EcritureCommandesWeb.cs, EcritureDemandes.cs, EcritureInformationsDossier.cs, EcritureRequisitions.cs, EcrivainBilansRejetes.cs, EcrivainChangementJuge.cs, EcrivainCharges.cs, EcrivainClientsExpresso.cs, EcrivainDemandesFnig.cs, EcrivainDroitsExpresso.cs, EcrivainEcran.cs, EcrivainEncaissementsExpresso.cs, EcrivainInscriptionsEndettement.cs, EcrivainNotificationsLc.cs, EcrivainOrdonnancesASigner.cs, EcrivainPublicitesEnAttente.cs, EcrivainRelancesFactures.cs, EcrivainRelevesClients.cs, EcrivainRemisesBanque.cs, EcrivainRequetesMetier.cs, EcrivainRetourNotificationDemat.cs, EcrivainSignatureElectronique.cs, EcrivainTauxTva.cs, Facture.cs, FluxEditionsRcs.cs, FluxLrar.cs, GuichetCommandesWeb.cs, ImportFichierCreances.cs, InpiFormalites.cs, LecteurClientsExpresso.cs, LecteurComptabiliteGenerale.cs, LecteurDroitsExpresso.cs, LecteurEncaissements.cs, LecteurEncaissementsExpresso.cs, LecteurRelancesFactures.cs, LecteurRemisesBanque.cs, LecteurRequetesMetier.cs, LectureArrivees.cs, LectureDemandes.cs, LectureTaches.cs, ListePreparatoireXmlV2.cs, LrarEnvoi.cs, RepriseDroits.cs, ReprisePreferences.cs, SauvegardeInstanceV2.cs, ServiceComptes.cs, ServiceDroits.cs, ServiceIdentite.cs, SuitesSuppressionPcV2.cs
 - `soc.CourrielEnvoye` (6) : EcrivainEditionsAttente.cs, EcrivainRelevesClients.cs, EnvoisCommandesWeb.cs, LectureAlertes.cs, LectureCommandesWeb.cs, TracesCourriels.cs
