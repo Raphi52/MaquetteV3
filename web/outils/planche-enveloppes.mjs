@@ -3,7 +3,8 @@
 //   node outils/planche-enveloppes.mjs [--taille 1500x860] [--theme clair] [--sortie <dossier>] [--seul <nom,nom>] [--fluide]
 //
 // Joue chaque scène de SCENES sur une page neuve (souris et clavier de Chrome, comme un agent), vérifie ce que le panneau a demandé,
-// et garde une image. --fluide mesure aussi les images par seconde pendant un cachet.
+// et garde une image. Sur chaque image, un texte de l'interface qui sort de sa boîte, passe sous 13 px ou se pose sur un autre bandeau
+// fait échouer la scène : à jouer aussi en petite fenêtre (--taille 820x560). --fluide mesure aussi les images par seconde pendant un cachet.
 // Code de sortie : 0 tout passe, 1 une scène échoue ou une erreur est dans la console, 2 usage.
 
 import { spawn } from 'node:child_process'
@@ -24,6 +25,20 @@ const VU = (cle) => `!!document.querySelector('[data-feuille*=${JSON.stringify(c
 const BOUTON = (texte) => `[...document.querySelectorAll('.rig-env button')].some((b)=>b.textContent===${JSON.stringify(texte)})`
 /** Cachette tout d'un clic sur Cacheter, sauf la facture, dont on choisit d'abord le modèle. */
 const TOUT = `(async()=>{for(let i=0;i<12&&!document.querySelector('[aria-label="Toutes les enveloppes sont cachetées"]');i++){const s=document.querySelector('.rig-env__erreurs select');if(s){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'Facture');s.dispatchEvent(new Event('change',{bubbles:true}))}else document.querySelector('${CACHETER}').click();await new Promise(r=>setTimeout(r,60))}})()`
+/** Les textes posés sur le papier (étiquette, enveloppe, timbre) : ils suivent l'échelle de la scène, comme une image. */
+const PAPIER = '.rig-env__nom, .rig-env__cap, .rig-env__etiquette, .rig-env__apercu-mot, .rig-env__timbres'
+/** Ce qui ne se lit pas : [texte, défaut]. Un texte coupé par « … », ou passé en entier à la ligne masquée, est voulu ; la boîte d'un texte en ligne est celle de son parent. */
+const ILLISIBLES = `(()=>{const fautes=[],vu=(e)=>e.checkVisibility({opacityProperty:true,visibilityProperty:true}),dit=(e)=>e.textContent.trim().slice(0,40)
+  for(const e of document.querySelectorAll('.rig-env, .rig-env *')){
+    const textes=[...e.childNodes].filter(n=>n.nodeType===3&&n.data.trim());if(!textes.length||!vu(e)||e.closest('option, canvas, .rig-env__feuille, .rig-env__lecture'))continue
+    const s=getComputedStyle(e);if(!e.closest('${PAPIER}')&&parseFloat(s.fontSize)<12.95)fautes.push([dit(e),s.fontSize])
+    if(s.textOverflow==='ellipsis'||s.webkitLineClamp!=='none')continue
+    let b=e;while(getComputedStyle(b).display.startsWith('inline')&&!/flex|block/.test(getComputedStyle(b).display))b=b.parentElement
+    const c=b.closest('.rig-env__astuce, button')??b,z=c.getBoundingClientRect();for(const n of textes){const g=document.createRange();g.selectNodeContents(n);const t=g.getBoundingClientRect();if(getComputedStyle(c).overflowY==='hidden'&&t.top>z.bottom-3)continue
+      const d=Math.max(z.left-t.left,t.right-z.right,z.top-t.top-3,t.bottom-z.bottom-3);if(d>1.5)fautes.push([dit(e),'sort de '+Math.round(d)+' px'])}}
+  const mot=document.querySelector('.rig-env__mot'),m=mot&&mot.textContent.trim()&&vu(mot)&&mot.getBoundingClientRect()
+  if(m)for(const e of document.querySelectorAll('.rig-editions__par-nombre button, .rig-env__tete, .rig-env__bandeau')){const r=e.getBoundingClientRect();if(vu(e)&&Math.min(r.right,m.right)-Math.max(r.left,m.left)>2&&Math.min(r.bottom,m.bottom)-Math.max(r.top,m.top)>2)fautes.push([dit(mot),'sur '+dit(e)])}
+  return [...new Set(fautes.map(f=>f.join(' : ')))]})()`
 const SCENES = {
   ouverture: async (p) => { await p.voir(FICHE('Me SERRANO Philippe')); await p.voir(VU('BODACC')) },
   cacheter: async (p) => { await p.voir(VU('BODACC')); await p.cliquer(CACHETER); await p.voir(COMPTE(1)); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES')); await p.voir(VU('Procureur')) },
@@ -56,6 +71,8 @@ const SCENES = {
   tout: async (p) => { await p.dire(TOUT); await p.voir(`document.querySelector('.rig-env__fini h3')?.textContent==='Tout est cacheté'`); await p.pause(1800) },
   envoi: async (p) => { await p.dire(TOUT); await p.pause(1500); await p.cliquer('.rig-editions__valider'); await p.pause(1900); await p.photo('envoi-vol'); await p.voir(`!!document.querySelector('.rig-env__parties')`); await p.pause(500); await p.photo('envoi-arrive'); await p.cliquer('.rig-env__parties button'); await p.voir(COMPTE(0)); await p.voir(VU('BODACC')) },
   tableau: async (p) => { await p.voir(VU('BODACC')); await p.cliquer('.rig-env__etiquette .rig-env__lien'); await p.voir(`!document.querySelector('.rig-env')&&document.querySelector('.rig-editions__doc').textContent==='Me SERRANO Philippe'`); await p.photo('tableau-vu'); await p.cliquer('.rig-editions__par-choix:last-child'); await p.voir(VU('BODACC')) },
+  // Sans WebGL : tout a plat, le premier document entier sous l'etiquette.
+  plat: async (p) => { await p.voir(`!!document.querySelector('.rig-env[data-plat] .rig-env__documents')`); await p.voir(`document.querySelector('.rig-env__documents').getBoundingClientRect().top>=document.querySelector('.rig-env__etiquette').getBoundingClientRect().bottom`, 1500) },
   foule: async (p) => { await p.voir(FICHE('Creancier numero 1')); await p.voir(VU('numero 9')) },
 }
 const voulues = opt('seul', '') ? opt('seul', '').split(',') : Object.keys(SCENES)
@@ -128,12 +145,14 @@ try {
     plaintes = []
     const debut = Date.now()
     try {
-      await cdp('Page.navigate', { url: base + (nom === 'foule' ? '&foule' : '') + `&n=${nom}` })
-      await page.voir(`document.readyState==='complete'&&location.search.includes('n=${nom}')&&!!document.querySelector('.rig-env canvas')`, 20000)
+      await cdp('Page.navigate', { url: base + (nom === 'foule' || nom === 'plat' ? `&${nom}` : '') + `&n=${nom}` })
+      await page.voir(`document.readyState==='complete'&&location.search.includes('n=${nom}')&&!!document.querySelector('${nom === 'plat' ? '.rig-env' : '.rig-env canvas'}')`, 20000)
       await SCENES[nom](page)
     } catch (e) { plaintes.push(e.message) }
     await page.photo(nom)
     await page.lacher()
+    const illisibles = await dire(ILLISIBLES)
+    if (illisibles.length) plaintes.push(`illisible : ${illisibles.join(' ; ')}`)
     if (plaintes.length) fautes++
     console.log(`${plaintes.length ? 'ECHEC' : 'ok   '} ${nom} ${Date.now() - debut} ms ${plaintes.join(' | ').slice(0, 700)}`)
   }

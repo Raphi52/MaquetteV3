@@ -37,7 +37,7 @@ function couper(texte: string, separateur: string): string[] {
 }
 
 /** La plus petite taille qu'une valeur puisse prendre, en px ; null si elle ne se lit pas. */
-function auPire(valeur: string, jetons: ReadonlyMap<string, string>): number | null {
+function auPire(valeur: string, jetons: ReadonlyMap<string, readonly string[]>): number | null {
   const v = valeur.trim()
   const px = /^(\d*\.?\d+)px$/.exec(v)
   if (px) return Number(px[1])
@@ -46,8 +46,12 @@ function auPire(valeur: string, jetons: ReadonlyMap<string, string>): number | n
   const [, nom, dedans] = appel as unknown as [string, string, string]
   if (nom === 'var') {
     const [jeton, repli] = couper(dedans, ',')
-    const suite = jetons.get(jeton!) ?? repli
-    return suite === undefined ? null : auPire(suite, jetons)
+    // Un jeton pose plusieurs fois (l'echelle --u d'une scene et de son affichage a plat) vaut sa pire valeur : ne garder que la derniere
+    // laissait passer 8,6 px dans une petite fenetre d'enveloppes (31/12/2026). Une valeur illisible rend le tout illisible.
+    // Un jeton redefini d'apres un autre qui revient a lui ne tourne pas en rond : sorti de la carte, il est illisible a ce second passage.
+    const autres = new Map(jetons); autres.delete(jeton!)
+    const suites = (jetons.get(jeton!) ?? (repli === undefined ? [] : [repli])).map((suite) => auPire(suite, autres))
+    return suites.length === 0 || suites.includes(null) ? null : Math.min(...(suites as number[]))
   }
   if (nom === 'calc') {
     const facteurs = couper(dedans, '*')
@@ -75,7 +79,8 @@ function tailleEcrite(declaration: string): string | null {
 
 /** Les textes sous `plancher` px d'un css (« selecteur : taille »), une taille illisible comprise. */
 export function petitsTextes(css: string, selecteurs?: readonly (string | RegExp)[], plancher = 13): string[] {
-  const jetons = new Map([...`${lireDepot('wwwroot/rig-charte.css')}\n${css}`.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[\w-]+)\s*:\s*([^;{}]+);/g)].map((m) => [m[1]!, m[2]!]))
+  const jetons = new Map<string, string[]>()
+  for (const m of `${lireDepot('wwwroot/rig-charte.css')}\n${css}`.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(--[\w-]+)\s*:\s*([^;{}]+);/g)) jetons.set(m[1]!, [...(jetons.get(m[1]!) ?? []), m[2]!])
   const choisies = regles(css).filter((r) => !selecteurs || selecteurs.some((s) => (typeof s === 'string' ? r.selecteur.includes(s) : s.test(r.selecteur))))
   const tailles = choisies.flatMap((r) => r.declarations.map(tailleEcrite).filter((t) => t !== null).map((ecrite) => ({ selecteur: r.selecteur, ecrite, px: auPire(ecrite, jetons) })))
   // Un controle qui ne lit rien serait vert pour toujours.

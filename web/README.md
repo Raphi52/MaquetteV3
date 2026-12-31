@@ -45,7 +45,7 @@ ancien n'est pas une référence de style, même s'il marche. Ce qu'un écran fa
 
    **Sans liste**, habiller les résultats avec `rig-resultats-proc rig-panneau` (entête `rig-resultats-proc__entete`,
    titre `rig-kicker`, compteur `rig-resultats-proc__compte`). Pour une zone libre, employer `rig-zone rig-panneau`
-   avec `rig-zone__titre` et `rig-zone__actions`. Ajouter `rig-zone--defile` si la zone défile, en gardant les menus
+   avec un `Intitule` et `rig-zone__actions`. Ajouter `rig-zone--defile` si la zone défile, en gardant les menus
    hors de la partie qui coupe le contenu. Pour une seule colonne, ajouter `rig-proc__corps--simple` au corps.
    Une attente ou un message autonome prend `rig-vide rig-panneau` ou `rig-message rig-panneau` et `role="alert"`
    en cas d’erreur. Les styles communs sont dans `rig-listes.css`.
@@ -105,6 +105,10 @@ const larges = blocsLarges([{ champs: 3 }, { champs: 2, liste: true }]) // plein
   le plus proche s'il y en a un, sinon la fenêtre. Ne pas en poser un exprès autour d'un écran.
 - **Preuves** : `petitsTextesDe('wwwroot/<feuille>.css', ['.rig-mon-ecran'])` (`src/test/textes.ts` ; `petitsTextes(css)` pour un texte)
   rend les textes sous 13 px, à comparer à `[]`. `.\tests.ps1 CharteCheck` mesure chaque `color` de `rig-blocs.css`.
+- **Garde-fous de toutes les vues** (`src/test/allure.test.ts`) : aucun texte sous 13 px dans aucune feuille (`PETITS_PERMIS`), aucun champ à
+  remplir hors d'un bloc, d'un tableau ou du volet de critères (`HORS_BLOC_PERMIS`, lu par `src/test/champs-en-bloc.ts` à travers les fonctions
+  et les composants). Un refus se corrige dans l'écran ; une exception s'y écrit avec sa raison (papier, pastille, icône, agencement gardé), et
+  celle qui ne sert plus rougit aussi.
 
 ## Une saisie commencée ne se perd pas
 
@@ -655,7 +659,8 @@ sur un document l'ouvre en page entière (← → et la molette passent au voisi
 - **Sans WebGL** (et dans les tests), les mêmes boutons à plat, et un clic cachette.
 
 Voir et essayer, depuis `web/` : `node outils/planche-enveloppes.mjs` joue chaque geste à la souris dans un Chrome invisible et garde
-une image par scène (`--seul glisser,envoi`, `--taille 1100x640`, `--fluide`).
+une image par scène (`--seul glisser,envoi`, `--taille 1100x640`, `--fluide`). Un texte de l'interface sous 13 px, hors de sa boîte ou sous un
+bandeau fait échouer la scène : après une retouche d'`Enveloppes.css`, la jouer aussi avec `--taille 820x560`.
 
 ## Le nouvel accueil (conv-2630, 16/12/2026)
 

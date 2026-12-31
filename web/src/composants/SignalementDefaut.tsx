@@ -201,6 +201,7 @@ function BoiteSignalement({ ecran: ouvert, fermer }: { ecran: EcranOuvert, ferme
         ) : (
           <>
             <RepriseDeLaSaisie />
+            <Bloc titre="Votre signalement" sujet="Message" teinte="orange" large>
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Ce que vous avez constaté, en une phrase</span>
               <textarea className="rig-saisie-champ__saisie" rows={3} maxLength={PHRASE_AU_PLUS} value={phrase} autoFocus
@@ -210,6 +211,7 @@ function BoiteSignalement({ ecran: ouvert, fermer }: { ecran: EcranOuvert, ferme
                           setPhrase(e.target.value)
                         }} />
             </label>
+            </Bloc>
             {c.mode === 'demo' && (
               <p style={Aide}>
                 <span className="rig-etat rig-etat--attente">Démonstration</span>

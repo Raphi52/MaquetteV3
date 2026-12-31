@@ -559,26 +559,10 @@
   letter-spacing: var(--rig-ls-kicker); text-transform: uppercase;
   color: var(--rig-texte);
 }
-.rig-widget__fermer {
-  margin-left: auto; background: none; border: 0; cursor: pointer;
-  color: var(--rig-texte-3); font: var(--rig-lettre-libelle) var(--rig-font-mono); padding: 0 4px;
-}
-.rig-widget__fermer:hover { color: var(--rig-texte); }
 .rig-widget__corps {
   min-height: 0; overflow: auto; flex: 1 1 auto;
   /* Air entre le contenu et la barre de defilement. */
   padding-right: var(--rig-esp-3);
-}
-
-/* Bouton d'action dans l'entete d'une tuile (« Voir toutes les affaires »).
-   Pose a droite du titre, l'engrenage de reglages restant en bout de ligne. */
-.rig-bouton--tuile {
-  margin-left: auto;
-  padding: 2px 8px;
-  font-size: 11px;
-  letter-spacing: var(--rig-ls-kicker);
-  text-transform: uppercase;
-  cursor: pointer;
 }
 
 /* ---------- Panneau des tuiles (allumer / eteindre) ---------- */
@@ -755,7 +739,6 @@
   border-bottom: 1px solid var(--rig-bord-faible);
 }
 .rig-alerte:last-child { border-bottom: 0; }
-.rig-alerte--eteinte { opacity: .38; }
 .rig-alerte__corps { min-width: 0; }
 /* Les alertes de la tuile « A traiter » sont groupees par CATEGORIE :
    un intertitre discret, puis ses lignes. Le groupe ne pose aucun fond,
@@ -1150,10 +1133,6 @@
 .rig-widget__reglages--ouvert { color: var(--rig-focus); }
 
 .rig-reglages { display: flex; flex-direction: column; gap: 2px; }
-.rig-reglages__filet {
-  height: 1px; margin: var(--rig-esp-2) 0;
-  background: var(--rig-bord-faible);
-}
 .rig-vide { font-size: var(--rig-lettre-petite); color: var(--rig-texte-3); padding: var(--rig-esp-2) 0; }
 
 /* ---------- Poignee de redimensionnement (coin bas-droit) ---------- */
@@ -1209,34 +1188,6 @@
   z-index: 90;
   background: transparent;
 }
-
-/* ---------- Validation hierarchique des modifications ---------- */
-/* Bouton texte de la barre : contrairement aux boutons d'icone, il doit
-   respirer et porter sa pastille de compte. */
-.rig-validations-bouton {
-  width: auto; padding: 0 10px; gap: 6px;
-  font-size: 12px; letter-spacing: .02em;
-}
-.rig-pastille {
-  min-width: 16px; height: 16px; padding: 0 4px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 999px; font-size: 11px; font-weight: 600;
-  background: var(--rig-focus); color: var(--rig-fond);
-}
-.rig-validations { min-width: 320px; max-width: 420px; max-height: 60vh; overflow: auto; }
-.rig-validation {
-  padding: var(--rig-esp-2) 0;
-  border-top: 1px solid var(--rig-bord);
-}
-.rig-validation:first-of-type { border-top: 0; }
-.rig-validation__quoi { font-size: 13px; color: var(--rig-texte); }
-.rig-validation__meta { font-size: 11px; color: var(--rig-texte-3); margin-top: 2px; }
-.rig-validation__etat { font-size: 11px; margin-top: 4px; text-transform: uppercase; letter-spacing: .04em; }
-.rig-validation__etat--attente { color: var(--rig-focus); }
-.rig-validation__etat--ok { color: #16C47F; }
-.rig-validation__etat--refus { color: #F04438; }
-.rig-validation__actions { display: flex; gap: var(--rig-esp-2); margin-top: var(--rig-esp-2); }
-.rig-validation__vide { font-size: 12px; color: var(--rig-texte-3); }
 
 /* L'entete du plan ne porte plus les commandes : elle ne fait plus
    que presenter la journee. */
@@ -1584,11 +1535,11 @@
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 50%;
   border: 1px solid var(--rig-bord);
-  font: 11px var(--rig-font-mono); color: var(--rig-texte-3);
+  font: var(--rig-lettre-petite) var(--rig-font-mono); color: var(--rig-texte-3);
   transition: background .16s ease, color .16s ease, border-color .16s ease;
 }
 .rig-frise__libelle { flex: 1 1 auto; }
-.rig-frise__compte { font: 10px var(--rig-font-mono); color: var(--rig-texte-3); }
+.rig-frise__compte { font: var(--rig-lettre-petite) var(--rig-font-mono); color: var(--rig-texte-3); }
 
 .rig-frise__pas--partiel .rig-frise__pastille { border-color: var(--rig-texte-3); color: var(--rig-texte-2); }
 .rig-frise__pas--complet .rig-frise__pastille {
@@ -1682,11 +1633,6 @@
   max-height: 32vh;
   border-bottom: 1px solid var(--rig-bord);
 }
-.rig-cmdweb__entete {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: var(--rig-esp-3);
-  padding: var(--rig-esp-3) var(--rig-esp-4) var(--rig-esp-2);
-}
 
 /* Les criteres sont la MEME carte que la liste d'a cote (.rig-lm, rig-listes.css) : surface, coins de 12 px, filet
    fin, posee sur le fond de l'ecran. Ils etaient a meme ce fond, champs gris sur gris, a cote d'une liste blanche
@@ -1738,14 +1684,6 @@
 .rig-criteres__bloc .rig-kicker { margin-bottom: var(--rig-esp-2); }
 .rig-criteres__paire {
   display: grid; grid-template-columns: 1fr 1fr; gap: var(--rig-esp-2);
-}
-/* « Pour le dossier » (web/src/composants/PourLeDossier.tsx) : l'affaire deja choisie
-   d'un ecran ouvert depuis sa page, en tete, separee par un filet des criteres propres
-   a l'ecran -- sans lui, le titre qui suit collait au dernier champ (capture du 20/11/2026). */
-.rig-criteres__dossier {
-  display: flex; flex-direction: column; gap: var(--rig-esp-3);
-  padding-bottom: var(--rig-esp-3);
-  border-bottom: 1px solid var(--rig-bord-faible);
 }
 .rig-criteres__actions {
   margin-top: auto; padding-top: var(--rig-esp-3);
@@ -1894,6 +1832,10 @@
     margin: var(--rig-esp-3) var(--rig-esp-3) 0;
     max-height: max(40vh, calc(100vh - 420px));
   }
+  /* Sur toute la largeur, les bascules se rangent cote a cote : empilees, elles rognaient le bouton du bas (Messagerie, 1100x720). */
+  .rig-criteres__bloc:has(> .rig-bascule) { flex-flow: row wrap; }
+  .rig-criteres__bloc:has(> .rig-bascule) > :not(.rig-bascule) { flex: 1 0 100%; }
+  .rig-criteres__bloc > .rig-bascule { width: auto; }
   .rig-resultats-proc .rig-table-cadre { min-height: 240px; }
 }
 
@@ -1940,7 +1882,7 @@
 .rig-fiches__retrait:hover { color: var(--rig-alerte); border-color: var(--rig-alerte); }
 
 .rig-frise__libelle { display: flex; flex-direction: column; gap: 1px; }
-.rig-frise__pas--complet .rig-frise__pastille { font-size: 9px; font-weight: 700; }
+.rig-frise__pas--complet .rig-frise__pastille { font-weight: 700; }
 
 /* ---------- Controle de validite ----------------------------------
    Deux niveaux distincts : une valeur REFUSEE se voit tout de suite,
@@ -1993,21 +1935,6 @@
 }
 .rig-bouton--fort:disabled { border-color: var(--rig-bord); }
 
-/* ---------- Un dossier valide, vu depuis la file ----------
-   Il reste lisible mais se retire du premier plan : ce qui appelle une
-   action doit ressortir, pas ce qui est fini. */
-.rig-ligne--valide .rig-ligne__objet,
-.rig-ligne--valide .rig-ligne__id { opacity: .55; }
-.rig-ligne__valide {
-  font: 10px var(--rig-font-mono);
-  letter-spacing: var(--rig-ls-kicker);
-  text-transform: uppercase;
-  color: var(--rig-texte-3);
-  border: 1px solid var(--rig-bord);
-  border-radius: 10px;
-  padding: 1px 8px;
-}
-
 /* Une arrivee sans demande rattachee ne mene nulle part : la ligne ne doit
    pas faire croire au contraire. */
 /* Aussi precis que les regles generales (.rig-table tbody tr, .rig-table tbody tr:hover td), sinon elles
@@ -2021,23 +1948,6 @@
    HISTORIQUE VGED — commande « Historique VGED » de RIG v2.
    Lignes horodatees a l instant de l action, pas reconstituees.
    ============================================================ */
-.rig-historique {
-  margin: 0 var(--rig-esp-4) var(--rig-esp-3);
-  padding: var(--rig-esp-3);
-  border: 1px solid var(--rig-bord-faible);
-  border-radius: var(--rig-radius-sm);
-  background: var(--rig-fond-2);
-}
-.rig-historique__titre {
-  display: flex; align-items: baseline; gap: var(--rig-esp-2);
-  font-size: var(--rig-fs-kicker);
-  letter-spacing: var(--rig-ls-kicker);
-  text-transform: uppercase;
-  color: var(--rig-texte-3);
-  margin-bottom: var(--rig-esp-2);
-}
-.rig-historique__compte { margin-left: auto; font-family: var(--rig-font-mono); }
-.rig-historique__vide { font-size: var(--rig-fs-dense); color: var(--rig-texte-3); }
 .rig-historique__liste { list-style: none; margin: 0; padding: 0; }
 .rig-historique__liste li {
   font: var(--rig-lettre-petite)/1.7 var(--rig-font-mono);
@@ -2046,7 +1956,6 @@
   border-left: 2px solid var(--rig-bord);
 }
 .rig-historique__liste li:first-child { color: var(--rig-texte); border-left-color: var(--rig-focus); }
-.rig-bouton--enfonce { border-color: var(--rig-focus); color: var(--rig-texte); }
 
 /* ============================================================
    PROCEDURE NON MAQUETTEE — un ecran qui se nomme plutot qu un
@@ -2057,11 +1966,6 @@
   font-size: var(--rig-fs-titre);
   color: var(--rig-texte);
   margin-top: var(--rig-esp-1);
-}
-.rig-nonmaq__code {
-  font: var(--rig-fs-dense)/1.6 var(--rig-font-mono);
-  color: var(--rig-focus);
-  margin-bottom: var(--rig-esp-4);
 }
 .rig-nonmaq__texte {
   font-size: var(--rig-fs-corps);
@@ -2228,7 +2132,7 @@
 .rig-frise--h .rig-frise__libelle {
   flex: none; align-items: flex-start;
   max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font-size: 10px; line-height: 1.3;
+  font-size: var(--rig-lettre-petite); line-height: 1.3;
 }
 .rig-frise--h .rig-frise__libelle { color: var(--rig-texte-3); }
 .rig-frise--h .rig-frise__pas--partiel .rig-frise__libelle,
@@ -2250,17 +2154,9 @@
   padding: var(--rig-esp-4);
 }
 .rig-voile--haut { z-index: 93; background: rgba(0, 0, 0, .35); }
-/* Visionneuse ANCREE AU BORD DROIT (choix du 10/09) : le document n'est plus
-   une boite centree, il occupe un volet plein-hauteur cale a droite. */
-.rig-voile--droite {
-  justify-content: flex-end; align-items: stretch; padding: 0;
-  background: rgba(0, 0, 0, .28);
-}
-.rig-voile--droite .rig-apercu {
-  width: min(760px, 96vw); height: 100%;
-  border-radius: 0; border-width: 0 0 0 1px;
-  box-shadow: -18px 0 48px rgba(0, 0, 0, .5);
-}
+/* Ouvert DANS un ecran plein, le voile reste dans son calque (88), donc sous la barre des onglets : il commence sous elle,
+   sinon elle cache le titre des fenetres hautes (« Client a facturer », 1500 x 900, 31/12/2026). */
+.rig-proc .rig-voile { top: var(--rig-bandeau-h, 39px); }
 .rig-apercu {
   display: flex; flex-direction: column; min-height: 0;
   width: min(900px, 92vw); height: min(88vh, 100%);
@@ -2802,7 +2698,6 @@
 .rig-frise--h .rig-frise__pastille {
   grid-column: 1; grid-row: 1;
   width: 20px; height: 20px;
-  font-size: 10px;
 }
 .rig-frise--h .rig-frise__compte {
   grid-column: 2; grid-row: 1;
@@ -3473,7 +3368,7 @@
   text-transform: uppercase; color: var(--rig-alerte);
 }
 .rig-guidee__saisie--requis { border-bottom-color: var(--rig-alerte); }
-.rig-frise__requis-restants { font: 10px var(--rig-font-mono); color: var(--rig-alerte); }
+.rig-frise__requis-restants { font: var(--rig-lettre-petite) var(--rig-font-mono); color: var(--rig-alerte); }
 
 /* ---------- Widgets METIER : un par categorie de la feuille metier ----------
    Maquette du 17/09/2026 : deux panneaux cote a cote dans la tuile. A gauche
@@ -4569,7 +4464,7 @@
 /* Les deux dialogues autonomes prennent la matière des fenêtres du dossier.
    Ceux du guichet sont déjà dans le panneau de la commande. */
 .rig-tcw__dialogue {
-  width: min(780px, 96vw); max-height: 90vh; overflow: auto;
+  width: min(780px, 96vw); max-height: 100%; overflow: auto;
   display: flex; flex-direction: column; gap: var(--rig-esp-3);
   padding: var(--rig-esp-4); border-radius: 18px;
   color: var(--rig-texte); font-size: var(--rig-lettre);
@@ -4582,7 +4477,6 @@
 .rig-tcw__dialogue-titre { font: 600 var(--rig-fs-titre) var(--rig-font); }
 .rig-tcw__dialogue-corps { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: var(--rig-esp-4); }
 .rig-tcw__adresse { display: grid; grid-template-columns: 1fr 1fr; gap: var(--rig-esp-2) var(--rig-esp-3); }
-.rig-tcw__enveloppe-apercu { display: flex; flex-direction: column; gap: var(--rig-esp-2); }
 .rig-tcw__fenetre-enveloppe {
   min-height: 130px; padding: var(--rig-esp-3);
   border: 1px dashed var(--rig-bord); border-radius: var(--rig-radius-sm);
@@ -4590,6 +4484,11 @@
   font: var(--rig-lettre-libelle)/1.5 var(--rig-font-mono);
 }
 .rig-tcw__dialogue-pied { display: flex; justify-content: flex-end; gap: var(--rig-esp-2); }
+/* Les blocs defilent, les gestes de la fenetre restent en vue. */
+.rig-tcw__dialogue > .rig-tcw__dialogue-pied {
+  position: sticky; bottom: calc(-1 * var(--rig-esp-4)); z-index: 4; flex-wrap: wrap;
+  margin-bottom: calc(-1 * var(--rig-esp-4)); padding: var(--rig-esp-2) 0 var(--rig-esp-4); background: linear-gradient(var(--rig-panneau-fond, var(--rig-surface)) 0 0), var(--rig-surface);
+}
 
 @media (max-width: 1200px) {
   .rig-tcw__dialogue-corps { grid-template-columns: minmax(0, 1fr); }
@@ -5059,9 +4958,9 @@
   flex: 1 1 auto; min-width: 0; width: 100%; min-height: 32px; box-sizing: border-box; padding: 4px 30px 4px 10px;
   border: 1.5px solid var(--rig-accent); border-radius: var(--rig-radius-sm); outline: 0; cursor: pointer; text-overflow: ellipsis;
   background: color-mix(in srgb, var(--rig-accent) 6%, var(--rig-surface)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-accent) 16%, transparent);
-  font: 600 12.5px var(--rig-font-mono); color: var(--rig-accent);
+  font: 600 var(--rig-lettre-petite) var(--rig-font-mono); color: var(--rig-accent);
 }
-.rig-probable__champ::placeholder { font: 12.5px var(--rig-font); color: var(--rig-texte-3); }
+.rig-probable__champ::placeholder { font: var(--rig-lettre-petite) var(--rig-font); color: var(--rig-texte-3); }
 .rig-probable__champ:hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-accent) 28%, transparent); }
 .rig-probable__champ[aria-expanded="true"] { cursor: text; background: var(--rig-surface); font-family: var(--rig-font); color: var(--rig-texte); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rig-accent) 34%, transparent); }
 .rig-probable__fleche {

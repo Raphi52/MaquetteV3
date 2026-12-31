@@ -37,8 +37,14 @@ describe('chaque titre a son dessin', () => {
 
   it('les intertitres des ecrans ecrits a la main', () => {
     const titres = lire('web/src', '.tsx').flatMap(([, t]) => tous(t, /<Intitule\b[^>]*>([^<{]*[a-zà-ÿ][^<{]*)</gi))
-    expect(titres.length).toBeGreaterThan(120)
+    expect(titres.length).toBeGreaterThan(110)
     expect(sansSujet(titres.map((t) => t.trim()))).toEqual([])
+  })
+
+  it('les blocs des ecrans ecrits a la main (MosaiqueDe) : leur titre, ou le sujet qu\'ils donnent', () => {
+    const sujets = lire('web/src/ecrans', '.tsx').flatMap(([, t]) => [...t.matchAll(/\btitre: (['"])(.+?)\1(?:, sujet: '([^']+)')?, champs:/g)].map((m) => m[3] ?? m[2]!))
+    expect(sujets.length).toBeGreaterThan(35)
+    expect(sansSujet(sujets)).toEqual([])
   })
 
   it('un intertitre passe par Intitule : aucun n\'est ecrit sans son dessin', () => {

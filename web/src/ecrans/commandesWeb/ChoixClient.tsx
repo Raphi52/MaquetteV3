@@ -9,6 +9,7 @@
 
 import { Saisie, type Geste } from '../../session'
 import { Intitule } from '../../composants/Vignette'
+import { MosaiqueDe } from '../guichet/MosaiqueDe'
 
 export interface OptionGuichetCw { valeur: string; libelle: string }
 export interface ClientRetenuCw {
@@ -195,55 +196,58 @@ export function ChoixClient({ c, geste }: { c: ChoixClientCw; geste: Geste }) {
         </div>
         {c.erreur && <div className="rig-tcw__ligne-statut rig-tcw__ligne-statut--attente" role="alert">{c.erreur}</div>}
 
-        <Intitule className="rig-tcw__section">Personnes de la commande</Intitule>
-        {c.interesse && personne("L'intéressé", c.interesse, 'RetenirInteresse')}
-        {c.dirigeant && personne('Le dirigeant', c.dirigeant, 'RetenirDirigeant')}
-        {c.sansPersonne && <div className="rig-tcw__discret">{c.sansPersonne}</div>}
-        {c.sansDirigeant && <div className="rig-tcw__discret">{c.sansDirigeant}</div>}
-
-        <Intitule className="rig-tcw__section">Client existant</Intitule>
-        <div className="rig-tcw__client-ligne">
-          <Saisie className="rig-saisie-champ__saisie" aria-label="Nom ou abrégé du client" placeholder="Nom ou abrégé du client"
-                  valeur={c.recherche} changer={champ('Recherche')}
-                  onKeyDown={(e) => { if (e.key === 'Enter') geste('ChercherClient') }} />
-          <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('ChercherClient')}>Chercher</button>
-        </div>
-        {c.messageRecherche && <div className="rig-tcw__discret">{c.messageRecherche}</div>}
-        {c.trouves.length > 0 && (
-          <table className="rig-table rig-tcw__table">
-            <thead><tr><th>Nom</th><th>Abrégé</th><th>Type</th><th>Adresse par défaut</th></tr></thead>
-            <tbody>
-              {c.trouves.map((t) => (
-                <tr key={t.id} className={t.selectionne ? 'rig-tcw__ligne-active' : undefined} aria-selected={t.selectionne}
-                    onClick={() => geste('SelectionnerClient', t.id)}
-                    onDoubleClick={() => geste('RetenirClientSelectionne', t.id)}>
-                  <td>{t.nom}</td><td>{t.abrege}</td><td>{t.type}</td><td>{t.adresse}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <div className="rig-tcw__dialogue-pied">
-          <button className="rig-bouton" disabled={!choisi} onClick={() => geste('RetenirClientSelectionne')}>Retenir le client sélectionné</button>
-        </div>
-
-        <Intitule className="rig-tcw__section">Nouveau client divers</Intitule>
-        <div className="rig-tcw__adresse">
-          <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Civilité</span>
-            <select className="rig-saisie-champ__saisie" value={c.nouveau.civilite} onChange={(e) => champ('Civilite')(e.currentTarget.value)}>
-              {c.civilites.map((o) => <option key={o.valeur} value={o.valeur}>{o.libelle}</option>)}
-            </select>
-          </label>
-          {([['Nom', 'Nom ou dénomination', c.nouveau.nom], ['Prenom', 'Prénom', c.nouveau.prenom], ['Voie', 'Voie', c.nouveau.voie],
-             ['Complement', 'Complément', c.nouveau.complement], ['CodePostal', 'Code postal', c.nouveau.codePostal], ['Ville', 'Ville', c.nouveau.ville]] as const)
-            .map(([cle, libelle, valeur]) => (
-              <label key={cle} className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">{libelle}</span>
-                <Saisie className="rig-saisie-champ__saisie" valeur={valeur} changer={champ(cle)} />
+        <MosaiqueDe groupes={[
+          { titre: 'Personnes de la commande', champs: 2, liste: true, contenu: <>
+            {c.interesse && personne("L'intéressé", c.interesse, 'RetenirInteresse')}
+            {c.dirigeant && personne('Le dirigeant', c.dirigeant, 'RetenirDirigeant')}
+            {c.sansPersonne && <div className="rig-tcw__discret">{c.sansPersonne}</div>}
+            {c.sansDirigeant && <div className="rig-tcw__discret">{c.sansDirigeant}</div>}
+          </> },
+          { titre: 'Client existant', champs: 1, liste: true, contenu: <>
+            <div className="rig-tcw__client-ligne">
+              <Saisie className="rig-saisie-champ__saisie" aria-label="Nom ou abrégé du client" placeholder="Nom ou abrégé du client"
+                      valeur={c.recherche} changer={champ('Recherche')}
+                      onKeyDown={(e) => { if (e.key === 'Enter') geste('ChercherClient') }} />
+              <button className="rig-bouton rig-tcw__bouton" onClick={() => geste('ChercherClient')}>Chercher</button>
+            </div>
+            {c.messageRecherche && <div className="rig-tcw__discret">{c.messageRecherche}</div>}
+            {c.trouves.length > 0 && (
+              <table className="rig-table rig-tcw__table">
+                <thead><tr><th>Nom</th><th>Abrégé</th><th>Type</th><th>Adresse par défaut</th></tr></thead>
+                <tbody>
+                  {c.trouves.map((t) => (
+                    <tr key={t.id} className={t.selectionne ? 'rig-tcw__ligne-active' : undefined} aria-selected={t.selectionne}
+                        onClick={() => geste('SelectionnerClient', t.id)}
+                        onDoubleClick={() => geste('RetenirClientSelectionne', t.id)}>
+                      <td>{t.nom}</td><td>{t.abrege}</td><td>{t.type}</td><td>{t.adresse}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <div className="rig-tcw__dialogue-pied">
+              <button className="rig-bouton" disabled={!choisi} onClick={() => geste('RetenirClientSelectionne')}>Retenir le client sélectionné</button>
+            </div>
+          </> },
+          { titre: 'Nouveau client divers', champs: 7, liste: true, contenu: (
+            <div className="rig-tcw__adresse rig-bloc__champs">
+              <label className="rig-saisie-champ">
+                <span className="rig-saisie-champ__libelle">Civilité</span>
+                <select className="rig-saisie-champ__saisie" value={c.nouveau.civilite} onChange={(e) => champ('Civilite')(e.currentTarget.value)}>
+                  {c.civilites.map((o) => <option key={o.valeur} value={o.valeur}>{o.libelle}</option>)}
+                </select>
               </label>
-            ))}
-        </div>
+              {([['Nom', 'Nom ou dénomination', c.nouveau.nom], ['Prenom', 'Prénom', c.nouveau.prenom], ['Voie', 'Voie', c.nouveau.voie],
+                 ['Complement', 'Complément', c.nouveau.complement], ['CodePostal', 'Code postal', c.nouveau.codePostal], ['Ville', 'Ville', c.nouveau.ville]] as const)
+                .map(([cle, libelle, valeur]) => (
+                  <label key={cle} className="rig-saisie-champ">
+                    <span className="rig-saisie-champ__libelle">{libelle}</span>
+                    <Saisie className="rig-saisie-champ__saisie" valeur={valeur} changer={champ(cle)} />
+                  </label>
+                ))}
+            </div>
+          ) },
+        ]} />
         <div className="rig-tcw__dialogue-pied">
           <button className="rig-bouton rig-bouton--fort" onClick={() => geste('CreerClient')}>Créer et retenir</button>
           <button className="rig-bouton" onClick={() => geste('FermerChoixClient')}>Fermer</button>

@@ -319,7 +319,7 @@ export function Enveloppes({ editions, erreurs, figees, modeles, affaire, releve
       {!partie && <p className="rig-env__tete" data-cote="droite">Traitées <b>{pile.length}</b></p>}
 
       <div className="rig-env__gauche" role="group" aria-label="À traiter">
-        {gauche.length > 0 && <p className="rig-env__astuce" data-bandeau="astuce">Glissez sur la pile pour cacheter →</p>}
+        {gauche.length > 0 && <p className="rig-env__astuce" data-bandeau="astuce"><span>Glissez sur la pile</span><span>{' pour cacheter →'}</span></p>}
         {/* L'escalier ne tient plus dans la colonne : la molette le fait defiler, ces reperes disent ce qui est cache. */}
         {!plat && cache.haut > 0 && <p className="rig-env__plus" data-bandeau="plus-haut">{cache.haut} de plus plus haut</p>}
         {!plat && cache.bas > 0 && <p className="rig-env__plus" data-bandeau="plus-bas">{cache.bas} de plus plus bas</p>}
