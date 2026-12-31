@@ -34,7 +34,7 @@ Lire un nom ou une adresse : `fac.ClientNomme`, `fac.AdresseDeClient`, `fac.Paye
 ## 3. Décisions
 
 1. **Les numéros de RIG v2 sont gardés** : factures et encaissements, encore en `v2`, visent l'article, le client et le payeur par eux.
-   Les banques d'expertise sont décalées de 1 000, pour ne pas heurter celles du greffe. Tout lecteur de `fac.Banque` filtre sur `Usage`.
+   Les banques d'expertise prennent un numéro neuf, pour ne pas heurter celles du greffe ; l'ancien est dans `IdV2`. Tout lecteur de `fac.Banque` filtre sur `Usage`.
 2. **Un client est une personne.** Il rejoint une personne déjà connue seulement si son SIREN est valide et que le nom est le même ; jamais
    sur une ressemblance. Il vise son identité (`IdIdentite`), qui dit sa personne : `IdPersonne` n'est pas répété.
 3. **L'adresse d'un client** est l'adresse partagée quand le texte est identique, la sienne sinon : le texte du client fait foi. Les vues rendent

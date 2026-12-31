@@ -155,7 +155,6 @@ internal sealed class LecteurPlanComptable : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        f.Ajouter("c.EstActif = 1");
         // cboStatutCompte_Click (:161-199) : « Actif », « En Sommeil », « Tous Statut ».
         switch ((recherche.Critere(CritereStatut) ?? "").Trim().ToLowerInvariant())
         {
@@ -181,7 +180,7 @@ internal sealed class LecteurPlanComptable : IRechercheEcran
                    COUNT(*) OVER () AS Total
             FROM fac.Compte AS c
             LEFT JOIN fac.TauxTva AS t ON t.Id = c.IdTauxTva
-            WHERE 1 = 1 {f.EnSuite}
+            WHERE c.EstActif = 1 {f.EnSuite}
             ORDER BY c.Code
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
 
@@ -225,7 +224,6 @@ internal sealed class LecteurJournauxComptables : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        f.Ajouter("j.EstActif = 1");
         // cboStatut_Click (:7-48) : « Actif », « En sommeil », tous.
         switch ((recherche.Critere(CritereStatut) ?? "").Trim().ToLowerInvariant())
         {
@@ -243,7 +241,7 @@ internal sealed class LecteurJournauxComptables : IRechercheEcran
                    j.ComptesFavoris, j.ComptesInterdits, j.EnSommeilLe,
                    (SELECT COUNT(*) FROM fac.LigneEcriture AS l WHERE l.CodeJournal = j.Code) AS Ecritures,
                    COUNT(*) OVER () AS Total
-            FROM fac.JournalComptable AS j WHERE 1 = 1 {f.EnSuite}
+            FROM fac.JournalComptable AS j WHERE j.EstActif = 1 {f.EnSuite}
             ORDER BY j.Code
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
 

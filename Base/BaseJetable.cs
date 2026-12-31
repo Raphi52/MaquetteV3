@@ -86,10 +86,7 @@ public sealed class BaseJetable : IAsyncDisposable
         var serveur = Environment.GetEnvironmentVariable(VariableServeur);
         if (string.IsNullOrWhiteSpace(serveur)) serveur = ServeurDeveloppement;
         ExigerServeurLocal(serveur);
-        // fix-ok: mesure le 31/12/2026 : six fenetres de bancs sur le serveur partage, et des lectures d'ecran saines y depassaient les 30 s par
-        // defaut (EcransGeneresBaseCheck, CommandesWebCheck et EchangesCheck arretes en plein passage ; verts seuls). Un banc mesure un resultat,
-        // pas une duree : l'application garde son delai, PerfCheck ses mesures.
-        return new SqlConnectionStringBuilder(serveur) { CommandTimeout = 180 }.ConnectionString;
+        return serveur;
     }
 
     /// <summary>Cree une base vide et neuve pour le banc <paramref name="banc"/>.</summary>

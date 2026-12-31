@@ -75,7 +75,7 @@ public static class ReleveComptePc
             }
         if (idPayeur is { } idp)
             await using (var cmd = new SqlCommand("""
-                SELECT ISNULL(Denomination, ''), ISNULL(LigneAdresse, ''), ISNULL(SuiteAdresse, ''), ISNULL(CodePostal, ''),
+                SELECT ISNULL(Libelle, ''), ISNULL(LigneAdresse, ''), ISNULL(SuiteAdresse, ''), ISNULL(CodePostal, ''),
                        ISNULL(Localite, '')
                 FROM fac.PayeurNomme WHERE Id = @p
                 """, cn))
