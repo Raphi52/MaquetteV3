@@ -19,16 +19,14 @@ IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''MME'') INSERT INTO ref.
 IF NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'') INSERT INTO ref.Civilite (Code, LibelleAbrege) VALUES (''PM'', '''');
 UPDATE ref.Civilite SET LibelleAbrege = CASE Code WHEN ''M.'' THEN ''M.'' ELSE ''Mme'' END WHERE Code IN (''M.'', ''MME'') AND LibelleAbrege IS NULL;
 UPDATE ref.Civilite SET EstActif = 1 WHERE Code IN (''M.'', ''MME'', ''PM'');
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, DateDerniereModification) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, DateDerniereModification) VALUES
     (2545201, ''DI45A'', ''41100100'', ''BANCQCINQ'', ''Jean'', ''M.'', ''D'', ''A'', 0, 0, ''2020-05-04T10:00:00''),
     (2545202, ''DI45B'', ''41100100'', ''BANCQCINQUE'', ''Jeanne'', ''MME'', ''D'', ''S'', 0, 0, ''2020-05-04T11:00:00''),
     (2545203, ''DI45C'', ''41100100'', ''BANC45 SARL'', NULL, ''PM'', ''D'', ''A'', 0, 0, ''2020-05-05T09:00:00''),
     (2545204, ''DI45D'', ''41100100'', ''BANKCINQ'', ''Jean'', ''M.'', ''D'', ''A'', 0, 0, ''2020-05-06T09:00:00''),
     (2545205, ''DI45E'', ''41100100'', ''ZYGOMAR45'', ''Xavier'', ''M.'', ''D'', ''A'', 0, 0, ''2020-05-06T10:00:00''),
     (2545206, ''DI45G'', ''41100100'', ''QWERTZ45'', ''Yves'', ''M.'', ''D'', ''A'', 0, 0, ''2020-05-07T10:00:00'');
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse) VALUES
     (2545201, ''1 rue du Banc 45'', NULL, ''38000'', ''GRENOBLE'', 1, ''P''),
     (2545202, ''2 rue du Banc 45'', NULL, ''38000'', ''GRENOBLE'', 1, ''P''),
     (2545204, ''1 rue du Banc 45'', NULL, ''38000'', ''GRENOBLE'', 1, ''P''),

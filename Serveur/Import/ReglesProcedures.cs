@@ -262,13 +262,15 @@ public static class Procedures
         ("PRCLL_DATE_CENTRA_INFOG", "EnvoyeeInfogreffeLe"), ("PRCLL_NUMERO_SOURCE", "NumeroSource"), ("PRCLL_DATE_MAJ", "ModifieeLe"),
     ])
     {
-        Liens = ["IdDossier", "IdIdentite", "IdAdresse", "IdProcedureJointe", "TypeProcedure", "RegimeOuverture", "RegimeProcedure", "TypeActeProcedure", "Solution", "SecondeSolution", "MotifCloture",
+        Jointure = $"{Clients.ClientConnu("PRCLL_ID_CLIEN")} {Clients.PayeurConnu("PRCLL_ID_PYEUR")}",
+        Liens = ["IdDossier", "IdIdentite", "IdAdresse", "IdClient", "IdPayeur", "IdProcedureJointe", "TypeProcedure", "RegimeOuverture", "RegimeProcedure", "TypeActeProcedure", "Solution", "SecondeSolution", "MotifCloture",
             "SecondMotifCloture", "LienProcedure", "CategorieJuridique", "TypePatrimoine", "CategorieTae", "JuridictionExterieure"],
         Visees = new() { ["IdDossier"] = LienImport.SelonLaLigne, ["IdIdentite"] = "ENTREPRISE", ["IdAdresse"] = "ADRESSE_BASE" },
         Numeros = ["NumeroProcedure"],
         Conversions = new()
         {
             ["PRCLL_ID_DSRCS"] = LeDebiteur with { Vides = "PRCLL_ID_DSRCS IS NULL AND PRCLL_ID_NINSC IS NULL" }, ["PRCLL_TC_SPECIALISE"] = Non,
+            ["PRCLL_ID_CLIEN"] = Clients.LeClient, ["PRCLL_ID_PYEUR"] = Clients.LePayeur,
             ["PRCLL_REGIME_PC_OUV"] = Conversion.VideEnNull, ["PRCLL_REGIME_PC"] = Conversion.VideEnNull, ["PRCLL_CODE_ACTE_PROCE"] = Conversion.VideEnNull, ["PRCLL_CODE_SOLUTION"] = Conversion.VideEnNull,
             ["PRCLL_CODE_SOLUTION_2"] = Conversion.VideEnNull, ["PRCLL_CODE_CLOTURE"] = Conversion.VideEnNull, ["PRCLL_CODE_CLOTURE_2"] = Conversion.VideEnNull, ["PRCLL_LIEN_PRINCIPALE"] = Conversion.VideEnNull,
             ["PRCLL_CATEGORIE_JURIDIQUE"] = Conversion.VideEnNull, ["PRCLL_TYPE_PATRIMOINE_EI"] = Conversion.VideEnNull, ["PRCLL_CATEGORIE_TAE"] = Conversion.VideEnNull,

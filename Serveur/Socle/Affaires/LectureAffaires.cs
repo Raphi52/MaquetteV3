@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Affaires;
 /// <summary>
 /// LES LECTURES DES AFFAIRES (lot 7 du plan « Reconstruction de RIG — phase 3 » ; contrat : Contrats/Socle/Affaires.cs). LECTURE SEULE
 /// (LectureV2) dans la base V3 du greffe : rcs.Affaire, rcs.Demande, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT, v2.ARTICLE_UTILISE,
-/// pcol.Instance, pcol.ProcedureCollective recopiees ; CLIENT = rec.Client, UTILISATEUR = soc.Compte (IdV2).
+/// pcol.Instance, pcol.ProcedureCollective recopiees ; CLIENT = fac.ClientNomme, UTILISATEUR = soc.Compte (IdV2).
 /// </summary>
 public static partial class LectureAffaires
 {
@@ -76,9 +76,9 @@ public static partial class LectureAffaires
             const string leClient = "(c.Nom LIKE @clientNom OR c.Abrege = @clientAbrege)";
             var voies = new List<string>
             {
-                $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN rec.Client AS c ON c.Id = d.IdClient WHERE d.IdAffaire = a.Id AND {leClient})",
-                $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.IdAffaire = a.Id AND {leClient})",
-                $"EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN WHERE au.ARTUT_ID_AFFRE = a.Id AND {leClient})",
+                $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN fac.ClientNomme AS c ON c.Id = d.IdClient WHERE d.IdAffaire = a.Id AND {leClient})",
+                $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.IdAffaire = a.Id AND {leClient})",
+                $"EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN fac.ClientNomme AS c ON c.Id = au.ARTUT_ID_CLIEN WHERE au.ARTUT_ID_AFFRE = a.Id AND {leClient})",
             };
             conditions.Add("(" + string.Join(" OR ", voies) + ")");
             p.Add(new SqlParameter("@clientNom", FormeLigne.Contient(client)));

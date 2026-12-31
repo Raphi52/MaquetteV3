@@ -173,7 +173,7 @@ internal static class CreationPcV2
         var abrege = source.Length >= 8 ? source[^8..] : $"ID:{demande.Id}";
         int? existant = null;
         if (numero is not null)
-            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = @a ORDER BY Id", ct,
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.ClientNomme WHERE Abrege = @a ORDER BY Id", ct,
                              new SqlParameter("@a", abrege)))
                 if (await r.ReadAsync(ct)) existant = r.GetInt32(0);
         var idClient = existant ?? await CreerClientAsync(geste, s.Debiteur, abrege, demande.Numero, idAdresse, ct);
@@ -264,7 +264,7 @@ internal static class CreationPcV2
 
         var abrege = numero.Length >= 8 ? numero[^8..] : numero;
         int? existant = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = @a ORDER BY Id", ct, new SqlParameter("@a", abrege)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.ClientNomme WHERE Abrege = @a ORDER BY Id", ct, new SqlParameter("@a", abrege)))
             if (await r.ReadAsync(ct)) existant = r.GetInt32(0);
         var idClient = existant ?? await CreerClientAsync(geste, s.Debiteur, abrege, demande.Numero, adresse, ct, groupe: "PR");
         var (payeur, refusPayeur) = await RigV3.Serveur.Socle.EcransMain.EcritureFactures.PayeurDuClientAsync(geste, idClient, ct);
@@ -489,7 +489,7 @@ internal static class CreationPcV2
                                                     CancellationToken ct, string groupe = "PC")
     {
         var nom = d.Civilite == "PM" ? d.Designation : $"{d.Civilite.Trim()} {d.Designation}";
-        var id = await geste.InsererAsync("rec.Client", "Id", new Dictionary<string, object?>
+        var id = await ClientsFac.CreerAsync(geste, new Dictionary<string, object?>
         {
             ["Abrege"] = abrege, ["NumeroCompte"] = "41100199", ["Nom"] = nom.Length > 255 ? nom[..255] : nom, ["Type"] = "C",
             ["Civilite"] = "", ["Statut"] = "A", ["Groupe"] = groupe, ["ModePaiement"] = "CH", ["AssujettiTva"] = true,
@@ -511,11 +511,7 @@ internal static class CreationPcV2
     // pour le client divers de la facture d'un depot (lot 3, plan-0b5d53ce, 03/12/2026) ; trois editions pour un seul deplacement. Puis
     // (controle final du lot 3) ses lignes lues a part, AdresseClientAsync : la reprise normalisee du client divers les compare sans ecrire.
     internal static async Task AjouterAdresseClientAsync(GesteEnCours geste, int idClient, int idAdresse, CancellationToken ct)
-    {
-        var adresse = await AdresseClientAsync(geste, idAdresse, ct);
-        adresse["IdClient"] = idClient;
-        await geste.InsererAsync("rec.ClientAdresse", "Id", adresse, ct);
-    }
+        => await ClientsFac.AdresserAsync(geste, idClient, await AdresseClientAsync(geste, idAdresse, ct), ct);
 
     /// <summary>Les colonnes de l'adresse de client que <see cref="AjouterAdresseClientAsync"/> ecrit pour l'adresse <paramref name="idAdresse"/>
     /// (CreateClientAdresse, ClientAdresse.cs:22-47), sans IdClient ; rien n'est ecrit.</summary>

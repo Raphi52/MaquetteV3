@@ -195,7 +195,7 @@ internal static class FacturationV2
     /// <summary>Le client <paramref name="id"/> en clair, pour un message.</summary>
     internal static async Task<string> NomClientAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT CONCAT(RTRIM(Civilite), ' ', RTRIM(Nom), ' ', RTRIM(Prenom)), ISNULL(RTRIM(Abrege), '') FROM rec.Client WHERE Id = @id", ct,
+        await using var r = await geste.LireAsync("SELECT CONCAT(RTRIM(Civilite), ' ', RTRIM(Nom), ' ', RTRIM(Prenom)), ISNULL(RTRIM(Abrege), '') FROM fac.ClientNomme WHERE Id = @id", ct,
             new SqlParameter("@id", id));
         return !await r.ReadAsync(ct) ? $"n° {id}" : NomEnClair(r.GetString(0)) is { Length: > 0 } nom ? nom : r.GetString(1);
     }
@@ -787,7 +787,7 @@ internal static class FacturationV2
     {
         if (client.Id is { } existant) return (existant, null);
         var nom = client.Nom.Length > 255 ? client.Nom[..255] : client.Nom;
-        var idClient = await geste.InsererAsync("rec.Client", "Id", new Dictionary<string, object?>
+        var idClient = await ClientsFac.CreerAsync(geste, new Dictionary<string, object?>
         {
             ["Abrege"] = Client.AbregeTempo, ["NumeroCompte"] = "41100100", ["Nom"] = nom, ["Prenom"] = client.Prenom, ["Type"] = "D",
             // ReleveFacture : le defaut de RIG v2 (DF_CLIENT_CLIEN_RELEVE_FACTURE DEFAULT ('1'), RigDatabase\dbo\Tables\CLIENT.sql:16 ;
@@ -797,7 +797,7 @@ internal static class FacturationV2
             ["EstComptePc"] = false, ["EstCompteWeb"] = false, ["DateDerniereModification"] = geste.Maintenant,
         }, ct);
         var cree = "DI" + idClient.ToString("D8", CultureInfo.InvariantCulture);
-        await geste.EcrireAsync("UPDATE rec.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", cree), new SqlParameter("@id", idClient));
+        await geste.EcrireAsync("UPDATE fac.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", cree), new SqlParameter("@id", idClient));
         var idAdresse = client.IdAdresseSiege ?? await InsererAdresseAsync(geste, client.Adresse!, ct);
         await CreationPcV2.AjouterAdresseClientAsync(geste, idClient, idAdresse, ct);
         return (idClient, cree);
@@ -836,8 +836,8 @@ internal static class FacturationV2
         string statut;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) c.Id, RTRIM(c.Abrege), RTRIM(c.Type), ISNULL(RTRIM(c.Civilite), ''), RTRIM(c.Nom), RTRIM(c.Prenom), ISNULL(c.Statut, 'A'),
-                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id) THEN 1 ELSE 0 END), c.EstComptePc
-            FROM rec.Client AS c WHERE c.Abrege = @a ORDER BY c.Id
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id) THEN 1 ELSE 0 END), c.EstComptePc
+            FROM fac.ClientNomme AS c WHERE c.Abrege = @a ORDER BY c.Id
             """, ct, new SqlParameter("@a", abrege)))
         {
             if (!await r.ReadAsync(ct)) return (null, Erreur(champ, $"Aucun client n'a l'abrégé « {abrege} » dans la base du greffe."));
@@ -972,7 +972,7 @@ internal static class FacturationV2
             return (null, Erreur(ChampAttention, $"{attention.Length} caractères : la facture n'en garde que 100 (« à l'attention de »)."));
         string? actuel = null;
         if (client.Id is { } id)
-            await using (var r = await geste.LireAsync("SELECT RTRIM(Email) FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", id)))
+            await using (var r = await geste.LireAsync("SELECT RTRIM(Email) FROM fac.ClientNomme WHERE Id = @c", ct, new SqlParameter("@c", id)))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) actuel = r.GetString(0);
         if (courriel.Length == 0)
         {
@@ -996,7 +996,7 @@ internal static class FacturationV2
     private static async Task<ClientChoisi?> ClientActifAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT RTRIM(Abrege), RTRIM(Type), ISNULL(RTRIM(Civilite), ''), RTRIM(Nom), RTRIM(Prenom), EstComptePc FROM rec.Client
+            SELECT RTRIM(Abrege), RTRIM(Type), ISNULL(RTRIM(Civilite), ''), RTRIM(Nom), RTRIM(Prenom), EstComptePc FROM fac.ClientNomme
             WHERE Id = @id AND ISNULL(Statut, 'A') = 'A'
             """, ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct)
@@ -1043,10 +1043,10 @@ internal static class FacturationV2
         if (civilite.Length == 0) civilite = "PM";
         if (nom.Length == 0) nom = ".";
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) c.Id, RTRIM(c.Abrege), ISNULL(c.Statut, 'A') FROM rec.Client AS c
+            SELECT TOP (1) c.Id, RTRIM(c.Abrege), ISNULL(c.Statut, 'A') FROM fac.ClientNomme AS c
             WHERE c.Type <> 'C' AND ISNULL(c.NumeroCompte, '') <> @attente
                   AND ISNULL(RTRIM(c.Civilite), '') = @civ AND RTRIM(c.Nom) = @nom AND ISNULL(RTRIM(c.Prenom), '') = @prenom
-                  AND EXISTS (SELECT 1 FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.IdAdresse = @adresse)
+                  AND EXISTS (SELECT 1 FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.IdAdresse = @adresse)
             ORDER BY c.Id
             """, ct, new SqlParameter("@attente", Client.CompteAttente), new SqlParameter("@civ", civilite), new SqlParameter("@nom", nom),
             new SqlParameter("@prenom", prenom ?? ""), new SqlParameter("@adresse", idAdresse)))
@@ -1090,7 +1090,7 @@ internal static class FacturationV2
         static string N(string colonne) =>
             $"REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(ISNULL({colonne}, ''))) COLLATE SQL_Latin1_General_CP1_CI_AI, '-', ''), ' ', ''), '.', ''), ',', '')";
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) c.Id, RTRIM(c.Abrege), ISNULL(c.Statut, 'A') FROM rec.Client AS c JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id
+            SELECT TOP (1) c.Id, RTRIM(c.Abrege), ISNULL(c.Statut, 'A') FROM fac.ClientNomme AS c JOIN fac.AdresseDeClient AS a ON a.IdClient = c.Id
             WHERE {N("c.Nom")} = @nom AND {N("c.Prenom")} = @prenom AND {N("c.Civilite")} = @civ
                   AND {N("a.LigneAdresse")} = @ligne AND {N("a.SuiteAdresse")} = @suite AND {N("a.Localite")} = @localite
                   AND {N("a.Pays")} = @pays AND {N("a.CodePostal")} = @cp
@@ -1266,7 +1266,7 @@ internal static class FacturationV2
     /// effectifs -- les codes du réglage séparés par « ; » ; en recommandé, un titre (TI) prend sa variante « -LRAR » quand elle existe ; un
     /// code que la composition d'un autre contient est retiré (une fois) ; chacun à sa correspondance à la date de dépôt, quantité 1,
     /// <paramref name="commentaire"/> (« numéro désignation », _commentaireArticle). RIG_DEV (la copie de dev, lue le 11/12/2026) : 18-DASBENRET
-    /// et 18-DASBENREC, que la correspondance NE MÈNE PAS au code 26 : la première ligne de v2.ARTICLE_CORRESP qui les nomme (5021, 5030) n'a
+    /// et 18-DASBENREC, que la correspondance NE MÈNE PAS au code 26 : la première ligne de fac.CorrespondanceArticle qui les nomme (5021, 5030) n'a
     /// pas de regroupement, et aucune ne mène 18-DASBENRET à 21-DASBENRET ; ils sont donc facturés tels quels, avec leur composition de 2018
     /// (18-1 et 18-9) -- comme la requête de RIG v2 (ArticleCorresp.GetArticleCorrespByCodeArticle), à confirmer sur RIG_DEV (demandé au
     /// chef). RIG v2 ne facture rien quand le réglage
@@ -1450,7 +1450,7 @@ internal static class FacturationV2
             await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ALATTENTION = @a WHERE FACTU_NUMERO_FACTURE = @f", ct,
                 new SqlParameter("@a", attention), new SqlParameter("@f", numeroFacture));
         if (i.Courriel is { } courriel)
-            await geste.EcrireAsync("UPDATE rec.Client SET Email = @m, DateDerniereModification = @le WHERE Id = @c", ct,
+            await geste.EcrireAsync("UPDATE fac.Client SET Courriel = @m, ModifieLe = @le WHERE Id = @c", ct,
                 new SqlParameter("@m", courriel), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@c", idClient));
     }
 
@@ -1474,7 +1474,7 @@ internal static class FacturationV2
         // Le courriel saisi devient celui du client, quel que soit le mode (OPE_FACTU_GESTCOM.cs:1234) ; sans facture, ni references ni
         // « a l'attention de » ne s'ecrivent.
         if (p.Interlocuteur is { Courriel: { } courriel })
-            await geste.EcrireAsync("UPDATE rec.Client SET Email = @m, DateDerniereModification = @le WHERE Id = @c", ct,
+            await geste.EcrireAsync("UPDATE fac.Client SET Courriel = @m, ModifieLe = @le WHERE Id = @c", ct,
                 new SqlParameter("@m", courriel), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@c", idClient));
         await EcritureFactures.MarquerFactureeAsync(geste, d.IdDemande, ct);
         var (reactive, encaissement, montant) = await ClientEtEncaissementAsync(geste, p, d, idClient, idClient, p.Ttc, ct);
@@ -1493,7 +1493,7 @@ internal static class FacturationV2
         (int Id, string Abrege)? reactive = null;
         if (p.Client.Reactiver && p.Client.Id is { } enSommeil)
         {
-            await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'A', DateDerniereModification = @m WHERE Id = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Client SET Statut = 'A', ModifieLe = @m WHERE Id = @id", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", enSommeil));
             reactive = (enSommeil, p.Client.Abrege);
         }
@@ -1539,7 +1539,7 @@ internal static class FacturationV2
 
     internal const string RequeteAdresseClient = """
         SELECT TOP (1) ca.IdAdresse, ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite, ca.Pays
-        FROM rec.ClientAdresse AS ca WHERE ca.IdClient = @c ORDER BY ca.ParDefaut DESC, ca.Id
+        FROM fac.AdresseDeClient AS ca WHERE ca.IdClient = @c ORDER BY ca.ParDefaut DESC, ca.Id
         """;
 
     internal static string BlocAdresseClient(SqlDataReader r)
@@ -1638,7 +1638,7 @@ internal static class FacturationV2
         const string boite = "CONVERT(bit, CASE WHEN ISNULL(a.TypeSpecial, '') IN ('B', 'C', 'T', 'O') OR LEN(ISNULL(a.ValeurSpecial, '')) > 0 THEN 1 ELSE 0 END)";
         await using var r = idClient is { } c
             ? await geste.LireAsync($"""
-                SELECT TOP (1) {boite} FROM rec.ClientAdresse AS ca JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
+                SELECT TOP (1) {boite} FROM fac.AdresseDeClient AS ca JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
                 WHERE ca.IdClient = @c ORDER BY ca.ParDefaut DESC, ca.Id
                 """, ct, new SqlParameter("@c", c))
             : await geste.LireAsync($"SELECT {boite} FROM rcs.Adresse AS a WHERE a.Id = @a", ct, new SqlParameter("@a", idAdresseSiege ?? 0));
@@ -1865,11 +1865,10 @@ internal static class FacturationV2
                     // blocs 34c et 34d rouges avant le changement). D'ou « recopier », et le controle des tarifs partage avec la facture
                     // (MotifFactureInstanceAsync, LignesInstanceAsync : les lignes de FacturerInstanceAsync, extraites telles quelles).
                     if (recopier)
-                        await geste.EcrireAsync("""
-                            UPDATE rec.Client SET Email = @mail, Telephone = @tel, Siren = @siren, DateNaissance = @naissance, DateDerniereModification = @m WHERE Id = @id
-                            """, ct, new SqlParameter("@mail", (object?)partie.Courriel ?? DBNull.Value), new SqlParameter("@tel", (object?)partie.Telephone ?? DBNull.Value),
-                            new SqlParameter("@siren", (object?)partie.Siren ?? DBNull.Value), new SqlParameter("@naissance", (object?)partie.Naissance ?? DBNull.Value),
-                            new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", existant));
+                        await ClientsFac.ChangerAsync(geste, existant, new Dictionary<string, object?>
+                        {
+                            ["Email"] = partie.Courriel, ["Telephone"] = partie.Telephone, ["Siren"] = partie.Siren, ["DateNaissance"] = partie.Naissance, ["DateDerniereModification"] = geste.Maintenant,
+                        }, ct);
                     return (await ClientActifAsync(geste, existant, ct) ?? new ClientChoisi(existant, "", "", "", partie.Designation, null, null), false);
                 }
                 var (civilite, nom) = await NomEntrepriseAsync(geste, partie.Dossier, partie.NonInscrit, partie.Entreprise, ct) ?? (partie.Civilite, partie.Designation);
@@ -2023,8 +2022,8 @@ internal static class FacturationV2
             ? (await EditionsEvenementV2.ListeAsync(geste, new EditionsEvenementV2.Instance(idInstance, "", null, null, null, null), new EditionsEvenementV2.Acteurs(true), ct))
                 .FirstOrDefault(d => d.Code.StartsWith("PART_", StringComparison.Ordinal) && d.Libelle.Trim().Equals(designation, StringComparison.OrdinalIgnoreCase)) : null;
         // Son courriel : celui de l'avocat (OPE_FACTU_GESTCOM.cs, MNDTR_ADRESSE_MAIL), de la partie, sinon celui du client (ClientAFacturer.EMAIL, OPE_FACTU_JUD.cs:426-441 ; RIG_DEV : 240 factures d'instance).
-        var courriel = avocat is not null ? avocat.Courriel : partie is not null ? partie.Email : (await EditionsV2.ColonnesAsync(geste, "rec.Client", ct)).Contains("Email")
-            ? await RelancesRsurv.Scalaire(geste, "SELECT RTRIM(Email) FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", id)) as string : null;
+        var courriel = avocat is not null ? avocat.Courriel : partie is not null ? partie.Email : (await EditionsV2.ColonnesAsync(geste, "fac.ClientNomme", ct)).Contains("Email")
+            ? await RelancesRsurv.Scalaire(geste, "SELECT RTRIM(Email) FROM fac.ClientNomme WHERE Id = @c", ct, new SqlParameter("@c", id)) as string : null;
         var e = new EditionsEvenementV2.Edition
         {
             Parametres = new SortedDictionary<string, string>(reglage.Parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN",

@@ -27,8 +27,7 @@ INSERT INTO rcs.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays) VA
     (2545611, ''8'', ''rue Crea 45'', ''59000'', ''LILLE'', ''FRA'');
 SET IDENTITY_INSERT rcs.Adresse OFF;
 DECLARE @agent int = (SELECT Id FROM soc.Compte WHERE CompteWindows = ''banc.ecrans'');
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, DateDerniereModification, IdCompteRattachement, Email) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, DateDerniereModification, IdCompteRattachement, Email) VALUES
     (2545601, ''DI45S01'', ''41100100'', ''STATQCINQ'', ''Paul'', ''M.'', ''D'', ''A'', 0, 0, ''2026-11-02T10:00:00'', NULL, ''paul@stat45.example''),
     (2545602, ''DI45S02'', ''41100100'', ''STATQCINQ'', ''Paul'', ''M.'', ''D'', ''A'', 0, 0, ''2026-11-03T10:00:00'', NULL, NULL),
     (2545603, ''DI45S03'', ''41100100'', ''STATQCINQ'', ''Paul'', ''M.'', ''D'', ''A'', 0, 0, ''2026-11-04T10:00:00'', NULL, NULL),
@@ -39,8 +38,7 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, S
     (2545610, ''DI45S10'', ''41100100'', ''STATQCREA'', ''Ana'', ''MME'', ''D'', ''S'', 0, 0, ''2019-03-11T10:00:00'', @agent, NULL),
     (2545611, ''DI45S11'', ''41100100'', ''STATQCREB'', ''Eva'', ''MME'', ''D'', ''S'', 0, 0, ''2019-03-11T11:00:00'', @agent, NULL),
     (2545612, ''DI45S12'', ''41100100'', ''STATQCREC'', ''Ida'', ''MME'', ''D'', ''S'', 0, 0, ''2019-03-12T09:00:00'', @agent, NULL);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, IdAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, IdAdresse) VALUES
     (2545601, ''12 rue Stat 45'', NULL, ''38000'', ''GRENOBLE'', 1, ''P'', 2545601),
     (2545601, ''12 rue Stat 45'', NULL, ''38000'', ''GRENOBLE'', 0, ''P'', 2545601),
     (2545602, ''12 rue Stat 45'', NULL, ''38000'', ''GRENOBLE'', 1, ''P'', 2545602),

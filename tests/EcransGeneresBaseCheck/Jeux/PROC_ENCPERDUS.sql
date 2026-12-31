@@ -1,8 +1,8 @@
 -- Jeu de LecteurChequesPerdus et EcrivainChequesPerdus (« Chèques émis perdus », PROC_ENCPERDUS), lot 22 du plan-0b5d53ce (09/12/2026).
--- Identifiants 22670xx (chèques perdus), 22671xx (clients rec.Client), 22672xx (affaires), 22673xx (banque), 22674xx (fournisseur et ligne
+-- Identifiants 22670xx (chèques perdus), 22671xx (clients fac.ClientNomme), 22672xx (affaires), 22673xx (banque), 22674xx (fournisseur et ligne
 -- d'écriture). Types : RIG_DEV (ENCAISSEMENT_EMIS_RATES : ENCER_ID_ENCER identité, titre varchar(32), montant money, motif varchar(150)).
 --   2267001 du jour à 0 h, client 2267101 et affaire 2267201 : Validee « Enregistré » ;
---   2267002 du jour à 1 h, son client 2267199 absent de rec.Client (196 des 200 lignes de la copie de RIG_DEV) : AFaire « Sans client » ;
+--   2267002 du jour à 1 h, son client 2267199 absent de fac.ClientNomme (196 des 200 lignes de la copie de RIG_DEV) : AFaire « Sans client » ;
 --   2267003 du jour à 2 h, une lettre-chèque de fournisseur (sans affaire, ligne d'écriture 2267401 du fournisseur 2267402) : EnCours ;
 -- ECARTE de la liste à l'ouverture (du 1er janvier à aujourd'hui, frmEncRemisRates.frm:269-270) : 2267004, il y a un an (l'année d'avant) --
 -- jumeau retenu 2267001 (du jour) ; la recherche par son numéro de titre le retrouve (PROC_ENCPERDUS.recherches).
@@ -16,10 +16,8 @@ SET IDENTITY_INSERT fac.Banque ON;
 INSERT INTO fac.Banque (Id, Code, Nom, Usage) VALUES (2267301, ''L22PERD'', ''BANQUE PERTES 22'', ''Greffe'');
 SET IDENTITY_INSERT fac.Banque OFF;
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2267201, DATEADD(DAY, -60, @aujourdhui), ''AFF PERDUS 22'');
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2267101, ''L22PER1'', ''411L22PER1'', ''PERDU ALPHA'', ''Paul'', ''D'', ''A'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 SET IDENTITY_INSERT fac.Fournisseur ON;
 INSERT INTO fac.Fournisseur (Id, Code, Designation) VALUES (2267402, ''L22PERD'', ''FOURNISSEUR PERDU 22'');
 SET IDENTITY_INSERT fac.Fournisseur OFF;

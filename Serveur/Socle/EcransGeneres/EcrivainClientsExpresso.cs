@@ -11,19 +11,19 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // « CLIENTS EN COMPTE » DE L'EXPRESSO (PROC_GCLIENT, lot 21 du plan-0b5d53ce, « Expresso 2/6 », 05/12/2026) : la liste et la fiche
 // d'un client en compte. Lecteur : LecteurClientsExpresso.cs ; descripteur : Pont/EcransGeneres/ExpressoClients.cs.
 //
-// AJOUTER et MODIFIER (Ajouter, Modifier) : la fiche client PARTAGEE, Serveur/Socle/EcransMain/EcritureClients.cs (tables rec.Client et
-// v2.CLIENT_SOLDE, demande GCLIENT, trace « client »). Ce fichier ne recopie AUCUNE règle de cette fiche. Il fait deux choses :
+// AJOUTER et MODIFIER (Ajouter, Modifier) : la fiche client PARTAGEE, Serveur/Socle/EcransMain/EcritureClients.cs (tables fac.ClientNomme et
+// fac.SoldeClient, demande GCLIENT, trace « client »). Ce fichier ne recopie AUCUNE règle de cette fiche. Il fait deux choses :
 //   1. TRADUIT les clés de l'écran (« Identité › Prénom », « Paramétrage › Provision ») en libellés nus, la clé que lit EcritureClients ;
 //   2. RAMÈNE chaque champ fautif sur la clé de l'écran qui le porte, en rouge : EcritureClients rend ses erreurs PAR CHAMP (un libellé nu
 //      par erreur, tous ensemble) ; ClesFiche les range sous « Section › libellé ». Un refus sans champ (client inconnu, client d'attente,
 //      aucune modification) met la LIGNE du client en rouge.
 //
 // SUPPRIMER (Supprimer, une ligne) : frmListeClients.frm, cmdSupprimer_Click (:566-699), dans son ordre :
-//   - :591 : seul un compte PC se supprime (IS_PC = rec.Client.EstComptePc), un client standard se passe en sommeil ;
+//   - :591 : seul un compte PC se supprime (IS_PC = fac.ClientNomme.EstComptePc), un client standard se passe en sommeil ;
 //   - :599 : refus s'il a une facture (v2.FACTURE.FACTU_ID_CLIEN) ; :611 : un encaissement (v2.VENTILATION.VENTI_ID_CLIEN) ;
 //   - :623 : refus s'il est lié à une PC métier (pcol.ProcedureCollective.PRCLL_ID_CLIEN, avec son numéro) ; :635 : à une prévention
 //     (pcol.Prevention.IdClient, avec son numéro) ; :648 : répertorié (rcs.PartieHabituelle.IdClient) ;
-//   - :669 les adresses (rec.ClientAdresse), :683 les contacts (rec.ClientContact), :694 les soldes (v2.CLIENT_SOLDE), :697 le client.
+//   - :669 les adresses (fac.AdresseDeClient), :683 les contacts (fac.ClientContact), :694 les soldes (fac.SoldeClient), :697 le client.
 //   La confirmation (« Confirmez-vous la suppression ? », :662) est portée par le descripteur (Confirmations).
 //
 // PAR LOT (à l'écran) : « Enregistrer le lot », « Vérifier le lot », « Supprimer le lot » et les lignes neuves se jouent ligne par ligne
@@ -33,7 +33,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // lot. ReferentielParLot.tsx le donne (ReferentielParLot.test.tsx : 4 tests verts ; FormeReferentiel sans le mode, 3 tests sur 4 rouges).
 //
 // FAIT dans ce lot : le compte PC et son numéro, section « Procédure » (règles de frmClient.frm, m_MAJ_PC : EcritureClients.cs) ; l'adresse PAR
-// DÉFAUT, section « Adresse » (rec.ClientAdresse, ParDefaut = 1 : contrôles en rouge, écriture dans la transaction : EcritureClients.cs) ; la TOQUE
+// DÉFAUT, section « Adresse » (fac.AdresseDeClient, ParDefaut = 1 : contrôles en rouge, écriture dans la transaction : EcritureClients.cs) ; la TOQUE
 // et la BOÎTE GREFFE, sections « Toque » et « Boîte greffe » (types T et B, ParDefaut = 0 ; « Supprimer » retire l'adresse).
 // FAIT (lot 45, 11/12/2026) : l'indicateur « Compte WEB », section « Procédure » (EcritureClients.cs, COMPTE WEB). NON REPRIS (décision de
 // sécurité, voir EcritureClients.cs) : « Générer les mots de passe » (frmListeClients.frm:709-740) et le mot de passe de la fiche (SOC-001 CA08). FAIT ensuite : les CONTACTS, section « Contacts » (liste éditable, EcritureClients.cs).
@@ -144,10 +144,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         if (await MotifAsync(geste, client, ct) is { } motif) return Ligne(texte, motif);
 
         // frmListeClients.frm:669-697 : adresses, contacts, soldes, puis le client.
-        await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE IdClient = @id", ct, new SqlParameter("@id", id));
-        await geste.EcrireAsync("DELETE FROM rec.ClientContact WHERE IdClient = @id", ct, new SqlParameter("@id", id));
-        await geste.EcrireAsync("DELETE FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = @id", ct, new SqlParameter("@id", id));
-        await geste.EcrireAsync("DELETE FROM rec.Client WHERE Id = @id", ct, new SqlParameter("@id", id));
+        await ClientsFac.SupprimerAsync(geste, id, ct);
 
         return IssueGeste.Ecrit($"Suppression réussie : le client {client.Abrege} ({client.Nom}) est supprimé.", [texte],
             new TraceGeste("client", $"le client {client.Abrege}", texte, "a supprime",
@@ -194,7 +191,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
     private static async Task<ClientEnCompte?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT c.Id, c.Abrege, c.Nom, c.NumeroCompte, c.EstComptePc FROM rec.Client AS c WITH (UPDLOCK)
+            SELECT c.Id, c.Abrege, c.Nom, c.NumeroCompte, c.EstComptePc FROM fac.ClientNomme AS c WITH (UPDLOCK)
             WHERE c.Id = @id AND c.Type = 'C'
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
@@ -273,7 +270,7 @@ internal static class EditionsPosees
 /// :825-994) puis Expresso_ListeClientsAdresse.rpt (:972) ; le titre : m_ConstruitTitreEtat (:996). Critères et requêtes : CriteresListeClients.
 /// CONTRÔLES, avant toute écriture (un refus rougit son critère) :
 ///   1. chaque liste porte un de ses choix ;
-///   2. chaque groupe saisi est au référentiel des groupes (v2.CLIENT_GROUPE_REF) -- dans RIG v2, la fenêtre ne coche que des groupes de ce
+///   2. chaque groupe saisi est au référentiel des groupes (fac.GroupeClient) -- dans RIG v2, la fenêtre ne coche que des groupes de ce
 ///      référentiel (Form_Load :595-606) ; la V3, qui les fait saisir, refuse un code inconnu en rouge ;
 ///   3. au moins une ligne : sinon « Aucun élément trouvé » (EditionsEtatsV2.AucunElement) ;
 ///   4. les lignes à l'écran sont la liste ENTIÈRE (EditionsPosees.HorsListe).
@@ -300,8 +297,8 @@ internal sealed class EcrivainListeClientsExpresso : IEcrivainEcran
         if (criteres.Groupes.Count > 0)
         {
             var connus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            await using (var r = await geste.LireAsync("SELECT R_CLIENTGROU_VALEUR FROM v2.CLIENT_GROUPE_REF", ct))
-                while (await r.ReadAsync(ct)) connus.Add(FormeLigne.Texte(r, "R_CLIENTGROU_VALEUR").Trim());
+            await using (var r = await geste.LireAsync("SELECT Code FROM fac.GroupeClient", ct))
+                while (await r.ReadAsync(ct)) connus.Add(r.GetString(0).Trim());
             var inconnus = criteres.Groupes.Where(g => !connus.Contains(g)).ToArray();
             if (inconnus.Length > 0)
             {
@@ -463,8 +460,8 @@ internal sealed class EcrivainEvolutionCaClients : IEcrivainEcran
 // LOT 45 du plan-0b5d53ce (« Expresso 2c », 11/12/2026) : les gestes des fenêtres clients que le lot 21 a laissées. Lecteurs :
 // LecteurClientsExpresso.cs (fin du fichier) ; descripteurs : Pont/EcransGeneres/ExpressoClients.cs. Mode d'emploi : EcrivainEcran.cs (une
 // transaction par geste, tous les contrôles avant la première écriture, le journal des gestes). SOURCE FAISANT FOI : le programme VB6 Expresso,
-// D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso. Les tables écrites sont celles de RIG v2 (v2.*), et ses fiches reprises (rec.Client =
-// CLIENT, rec.ClientAdresse = CLIENT_ADRESSE, rcs.Adresse = ADRESSE_BASE). PAR LOT : une Saisie et un Référentiel se jouent par lot sans rien
+// D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso. Les tables écrites sont celles de RIG v2 (v2.*), et ses fiches reprises (fac.ClientNomme =
+// CLIENT, fac.AdresseDeClient = CLIENT_ADRESSE, rcs.Adresse = ADRESSE_BASE). PAR LOT : une Saisie et un Référentiel se jouent par lot sans rien
 // ajouter (route /lots et ReferentielParLot.tsx : une transaction par ligne) ; une File écrit ses lignes bonnes et rend les autres en rouge
 // (IssueGeste.Fait.Erreurs), comme la décision du lot 2.
 // ============================================================
@@ -545,8 +542,8 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT c.Id, c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Statut, c.Email, c.Siren, c.DateNaissance, c.Groupe, c.ReleveFacture,
                    ad.Id AS IdAdresseClient, ad.IdAdresse, ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite
-            FROM rec.Client AS c WITH (UPDLOCK)
-            OUTER APPLY (SELECT TOP (1) a.Id, a.IdAdresse, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
+            FROM fac.ClientNomme AS c WITH (UPDLOCK)
+            OUTER APPLY (SELECT TOP (1) a.Id, a.IdAdresse, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
                          WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
             WHERE c.Id = @id AND c.Type = 'D'
             """, ct, new SqlParameter("@id", id));
@@ -604,37 +601,19 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     private static object Nul(string s) => s.Length == 0 ? DBNull.Value : s;
 
     /// <summary>Le client (CLIENT.MiseAJour) : ses champs, groupe DS et relevé pour un client spécial, date et auteur de la modification.</summary>
-    private static Task<int> EcrireClientAsync(GesteEnCours geste, int id, Fiche f, CancellationToken ct)
-        => geste.EcrireAsync("""
-            UPDATE rec.Client SET Civilite = @civ, Nom = @nom, Prenom = @prenom, Email = @mail, Siren = @siren, DateNaissance = @naissance, Statut = @statut,
-                   Groupe = @groupe, ReleveFacture = @releve, DateDerniereModification = @maintenant, IdCompteRattachement = @agent
-            WHERE Id = @id
-            """, ct, new SqlParameter("@civ", Nul(f.Civilite)), new SqlParameter("@nom", f.Nom), new SqlParameter("@prenom", Nul(f.Prenom)),
-            new SqlParameter("@mail", Nul(f.Mail)), new SqlParameter("@siren", Nul(f.Siren)),
-            new SqlParameter("@naissance", (object?)f.Naissance ?? DBNull.Value), new SqlParameter("@statut", f.Statut),
-            new SqlParameter("@groupe", f.Special ? "DS" : DBNull.Value), new SqlParameter("@releve", f.Special),
-            new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@agent", geste.Agent.Id), new SqlParameter("@id", id));
+    private static Task EcrireClientAsync(GesteEnCours geste, int id, Fiche f, CancellationToken ct)
+        => ClientsFac.ChangerAsync(geste, id, new Dictionary<string, object?>
+        {
+            ["Civilite"] = f.Civilite, ["Nom"] = f.Nom, ["Prenom"] = f.Prenom, ["Siren"] = f.Siren, ["DateNaissance"] = f.Naissance, ["Email"] = f.Mail.Length == 0 ? null : f.Mail,
+            ["Statut"] = f.Statut, ["Groupe"] = f.Special ? "DS" : null, ["ReleveFacture"] = f.Special, ["DateDerniereModification"] = geste.Maintenant, ["IdCompteRattachement"] = geste.Agent.Id,
+        }, ct);
 
-    /// <summary>L'adresse (OpenAdresse :3238-3263 puis :1944-1965) : une ADRESSE_BASE neuve, et le lien du client (le premier, sinon un neuf).</summary>
+    /// <summary>L'adresse (OpenAdresse :3238-3263 puis :1944-1965) : une adresse neuve, sur le lien du client (le premier, sinon un neuf).</summary>
     private static async Task EcrireAdresseAsync(GesteEnCours geste, int idClient, int? idAdresseClient, Fiche f, CancellationToken ct)
     {
-        var idAdresse = await geste.InsererAsync("rcs.Adresse", "Id", new Dictionary<string, object?>
-        {
-            ["NomVoie"] = f.Ligne, ["SuiteAdresse"] = f.Suite.Length == 0 ? null : f.Suite, ["CodePostal"] = f.CodePostal.Length == 0 ? null : f.CodePostal,
-            ["Localite"] = f.Ville.Length == 0 ? null : f.Ville, ["Pays"] = "FRA",
-        }, ct);
-        if (idAdresseClient is { } lien)
-            await geste.EcrireAsync("""
-                UPDATE rec.ClientAdresse SET IdAdresse = @a, LigneAdresse = @l, SuiteAdresse = @s, CodePostal = @cp, Localite = @v WHERE Id = @id
-                """, ct, new SqlParameter("@a", idAdresse), new SqlParameter("@l", f.Ligne), new SqlParameter("@s", Nul(f.Suite)),
-                new SqlParameter("@cp", Nul(f.CodePostal)), new SqlParameter("@v", Nul(f.Ville)), new SqlParameter("@id", lien));
-        else
-            await geste.InsererAsync("rec.ClientAdresse", "Id", new Dictionary<string, object?>
-            {
-                ["IdClient"] = idClient, ["LigneAdresse"] = f.Ligne, ["SuiteAdresse"] = f.Suite.Length == 0 ? null : f.Suite,
-                ["CodePostal"] = f.CodePostal.Length == 0 ? null : f.CodePostal, ["Localite"] = f.Ville.Length == 0 ? null : f.Ville, ["ParDefaut"] = true,
-                ["TypeAdresse"] = "P", ["Pays"] = "FRA", ["IdAdresse"] = idAdresse,
-            }, ct);
+        var adresse = new Dictionary<string, object?> { ["LigneAdresse"] = f.Ligne, ["SuiteAdresse"] = f.Suite, ["CodePostal"] = f.CodePostal, ["Localite"] = f.Ville, ["Pays"] = "FRA" };
+        if (idAdresseClient is { } lien) await ClientsFac.ChangerAdresseAsync(geste, lien, adresse, ct);
+        else await ClientsFac.AdresserAsync(geste, idClient, new Dictionary<string, object?>(adresse) { ["ParDefaut"] = true, ["TypeAdresse"] = "P" }, ct);
     }
 
     private static async Task<IssueGeste> ModifierAsync(GesteEnCours geste, string texte, ClientDivers c, CancellationToken ct)
@@ -663,9 +642,6 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
             return IssueGeste.Refuser(new ChampEnErreur(LecteurClientsDivers.ChampNom,
                 $"Ce client divers existe déjà à cette adresse (abrégé {choisi.Abrege}) : recherchez-le pour le mettre à jour."));
         var (id, cree) = await FacturationV2.ClientAsync(geste, choisi, ct);
-        // Le complément du lien du client (CLIAD_SUITE_ADRESSE) ; celui de l'adresse est écrit avec elle (une adresse ne se modifie jamais : rcs.Adresse).
-        if (f.Suite.Length > 0)
-            await geste.EcrireAsync("UPDATE rec.ClientAdresse SET SuiteAdresse = @s WHERE IdClient = @c", ct, new SqlParameter("@s", f.Suite), new SqlParameter("@c", id));
         await EcrireClientAsync(geste, id, f with { Civilite = choisi.Civilite }, ct);
         var cle = id.ToString(CultureInfo.InvariantCulture);
         var nom = LecteurClientsDivers.Designation(choisi.Civilite, f.Nom, f.Prenom);
@@ -814,7 +790,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         const string F = LecteurClientsDivers.SectionFusion;
         (int Id, string Nom, string Statut)? maitre = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) c.Id, LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))), ISNULL(c.Statut, '') FROM rec.Client AS c WITH (UPDLOCK)
+            SELECT TOP (1) c.Id, LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))), ISNULL(c.Statut, '') FROM fac.ClientNomme AS c WITH (UPDLOCK)
             WHERE c.Abrege = @a AND c.Type = 'D' ORDER BY c.Id
             """, ct, new SqlParameter("@a", abregeMaitre)))
             if (await r.ReadAsync(ct)) maitre = (r.GetInt32(0), r.GetString(1), r.GetString(2));
@@ -847,12 +823,12 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     {
         // Les statuts relus à chaque fusion (:3807-3812) : une fusion précédente du même lot a pu réactiver le maître.
         string statutMaitre = "", statutCopie = "";
-        await using (var r = await geste.LireAsync("SELECT Id, ISNULL(Statut, '') FROM rec.Client WITH (UPDLOCK) WHERE Id IN (@m, @c)", ct,
+        await using (var r = await geste.LireAsync("SELECT Id, ISNULL(Statut, '') FROM fac.ClientNomme WITH (UPDLOCK) WHERE Id IN (@m, @c)", ct,
                          new SqlParameter("@m", idMaitre), new SqlParameter("@c", idCopie)))
             while (await r.ReadAsync(ct))
                 if (r.GetInt32(0) == idMaitre) statutMaitre = r.GetString(1); else statutCopie = r.GetString(1);
         if (statutMaitre == "S" && statutCopie == "A")
-            await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'A' WHERE Id = @m", ct, new SqlParameter("@m", idMaitre));
+            await geste.EcrireAsync("UPDATE fac.Client SET Statut = 'A' WHERE Id = @m", ct, new SqlParameter("@m", idMaitre));
         var reprises = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var (table, colonne) in Reprises)
             if (await DemandeClotureeV2.ColonneAsync(geste, table, colonne, ct))
@@ -865,8 +841,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
             traces.Add(modifie.Trace);
         // Le client choisi dans une demande encore ouverte (:3818).
         reprises["rcs.SaisieDemande"] = await geste.EcrireAsync($"UPDATE rcs.SaisieDemande SET Valeur = @m WHERE Valeur = @c AND TableVisee IN {LecteurStatistiquesClientsDivers.ClientsEnCours}", ct, new SqlParameter("@m", idMaitre.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@c", idCopie.ToString(CultureInfo.InvariantCulture)));
-        await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE IdClient = @c", ct, new SqlParameter("@c", idCopie));
-        await geste.EcrireAsync("DELETE FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", idCopie));
+        await ClientsFac.SupprimerAsync(geste, idCopie, ct);
         return (reprises, traces);
     }
 
@@ -1325,8 +1300,8 @@ internal sealed class EcrivainComptesMandataires : IEcrivainEcran
         {
             (string Abrege, string Libelle, string Ligne, string Suite, string Ville, string Cp) payeur = ("", "", "", "", "", "");
             await using (var r = await geste.LireAsync("""
-                SELECT ISNULL(PYEUR_ABREGE, ''), ISNULL(PYEUR_LIBELLE, ''), ISNULL(PYEUR_LIGNE_ADRESSE, ''), ISNULL(PYEUR_SUITE_ADRESSE, ''),
-                       ISNULL(PYEUR_LOCALITE_POSTALE, ''), ISNULL(PYEUR_CODE_POSTAL, '') FROM v2.PAYEUR WHERE PYEUR_ID_PYEUR = @p
+                SELECT ISNULL(Abrege, ''), ISNULL(Libelle, ''), ISNULL(LigneAdresse, ''), ISNULL(SuiteAdresse, ''),
+                       ISNULL(Localite, ''), ISNULL(CodePostal, '') FROM fac.PayeurNomme WHERE Id = @p
                 """, ct, new SqlParameter("@p", p.Id)))
                 if (await r.ReadAsync(ct)) payeur = (r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5));
             var comptes = new List<(string Abrege, string NumPc, string Nom, decimal Ht, decimal Tva, decimal Debours, decimal Encaisse)>();
@@ -1338,7 +1313,7 @@ internal sealed class EcrivainComptesMandataires : IEcrivainEcran
                        (SELECT ISNULL(SUM(au.ARTUT_MONTANT_INPI + au.ARTUT_MONTANT_BODACC + au.ARTUT_MONTANT_AUTRE), 0) FROM v2.ARTICLE_UTILISE AS au
                         INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE WHERE au.ARTUT_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND au.ARTUT_DATE_CREATION < @fin) AS Debours,
                        (SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = @p AND v.VENTI_DATE_VENTILATION < @fin) AS Encaisse
-                FROM pcol.ProcedureCollective AS pc INNER JOIN rec.Client AS c ON c.Id = pc.IdClient
+                FROM pcol.ProcedureCollective AS pc INNER JOIN fac.ClientNomme AS c ON c.Id = pc.IdClient
                 WHERE c.Statut <> 'S' AND c.EstComptePc = 1{filtre}
                   AND (EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND f.FACTU_DATE_CREATION < @fin)
                        OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = @p AND v.VENTI_DATE_VENTILATION < @fin))
@@ -1459,7 +1434,7 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
         var avocat = V(ParamAvocat) is var a && (a.Length == 0 || a == "* TOUS *") ? null : V(ParamAvocat);
         if (avocat is not null)
         {
-            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM rec.Client WHERE Abrege = @a AND Groupe = 'AV' AND NumeroCompte <> @c", ct,
+            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.ClientNomme WHERE Abrege = @a AND Groupe = 'AV' AND NumeroCompte <> @c", ct,
                 new SqlParameter("@a", avocat), new SqlParameter("@c", p.Compte));
             if (!await r.ReadAsync(ct) || r.GetInt32(0) == 0)
                 erreurs.Add(new ChampEnErreur(ParamAvocat, $"« {avocat} » n'est pas un avocat (client du groupe AV hors compte central) : videz le champ pour tous."));
@@ -1489,7 +1464,7 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
 
     /// <summary>m_calcul_solde (:322-335) : le dernier solde du compte central jusqu'au <paramref name="premier"/>, sinon 0.</summary>
     private static Task<decimal> SoldeAsync(GesteEnCours geste, int central, DateTime premier, CancellationToken ct)
-        => SommeAsync(geste, "SELECT TOP (1) CLISO_MONTANT FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = @c AND CLISO_DATE_SOLDE <= @d ORDER BY CLISO_DATE_SOLDE DESC", ct,
+        => SommeAsync(geste, "SELECT TOP (1) Montant FROM fac.SoldeClient WHERE IdClient = @c AND DateSolde <= @d ORDER BY DateSolde DESC", ct,
             new SqlParameter("@c", central), new SqlParameter("@d", premier));
 
     private static async Task<IssueGeste> ValiderAsync(GesteEnCours geste, LecteurCentralisationAvocats.Parametrage p, int central, DateTime mois, CancellationToken ct)
@@ -1510,24 +1485,23 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
         var avant = new SqlParameter("@avant", dernierJour.AddHours(23).AddMinutes(59).AddSeconds(59));
         var solde = await SoldeAsync(geste, central, mois, ct);
         var provisions = await SommeAsync(geste, """
-            SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+            SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
             WHERE c.NumeroCompte = @compte AND v.VENTI_DATE_VENTILATION > @apres AND v.VENTI_DATE_VENTILATION < @avant
             """, ct, new SqlParameter("@compte", p.Compte), apres, avant);
         decimal? factures;
         await using (var r = await geste.LireAsync("""
-            SELECT SUM(f.FACTU_MONTANT_TTC) FROM rec.Client AS c INNER JOIN v2.FACTURE AS f ON f.FACTU_ID_CLIEN = c.Id
+            SELECT SUM(f.FACTU_MONTANT_TTC) FROM fac.ClientNomme AS c INNER JOIN v2.FACTURE AS f ON f.FACTU_ID_CLIEN = c.Id
             WHERE c.Groupe = 'AV' AND f.FACTU_DATE_CREATION > @apres AND f.FACTU_DATE_CREATION < @avant
             """, ct, new SqlParameter("@apres", mois), new SqlParameter("@avant", avant.Value)))
             factures = await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToDecimal(r.GetValue(0), CultureInfo.InvariantCulture) : null;
         var montant = factures is null ? solde - provisions : provisions - factures.Value + solde;
         montant += await SommeAsync(geste, """
-            SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM rec.Client AS c INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id
+            SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM fac.ClientNomme AS c INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id
             WHERE c.Groupe = 'AV' AND v.VENTI_DATE_VENTILATION > @apres AND v.VENTI_DATE_VENTILATION < @avant AND c.NumeroCompte <> @compte
             """, ct, new SqlParameter("@apres", mois), new SqlParameter("@avant", avant.Value), new SqlParameter("@compte", p.Compte));
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
-        var id = await geste.InsererAsync("v2.CLIENT_SOLDE", "CLISO_ID_CLISO", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("fac.SoldeClient", "Id", new Dictionary<string, object?>
         {
-            ["CLISO_DATE_SOLDE"] = mois.AddMonths(1), ["CLISO_MONTANT"] = montant, ["CLISO_ID_CLIEN"] = central, ["CLISO_ID_UTLST"] = utilisateur,
+            ["DateSolde"] = mois.AddMonths(1), ["Montant"] = montant, ["IdClient"] = central, ["IdCompte"] = geste.Agent.Id,
         }, ct);
         var libelle = mois.ToString("MMMM yyyy", Francais);
         return IssueGeste.Ecrit($"Le mois de {libelle} est validé : solde du compte central {p.Compte} au {mois.AddMonths(1):dd/MM/yyyy} = {CriteresConsultation.Euros(montant)}.",
@@ -1546,16 +1520,16 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
         if (periode)
         {
             solde -= await SommeAsync(geste, """
-                SELECT ISNULL(SUM(f.FACTU_MONTANT_TTC), 0) FROM rec.Client AS c INNER JOIN v2.FACTURE AS f ON f.FACTU_ID_CLIEN = c.Id
+                SELECT ISNULL(SUM(f.FACTU_MONTANT_TTC), 0) FROM fac.ClientNomme AS c INNER JOIN v2.FACTURE AS f ON f.FACTU_ID_CLIEN = c.Id
                 WHERE c.Groupe = 'AV' AND f.FACTU_DATE_CREATION >= @d AND f.FACTU_DATE_CREATION < @du
                 """, ct, new SqlParameter("@d", debut), new SqlParameter("@du", du));
             solde += await SommeAsync(geste, """
-                SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+                SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
                 WHERE c.NumeroCompte = @compte AND v.VENTI_DATE_VENTILATION > @d AND v.VENTI_DATE_VENTILATION < @du
                 """, ct, new SqlParameter("@compte", p.Compte), new SqlParameter("@d", debut), new SqlParameter("@du", du));
         }
         var provisions = await SommeAsync(geste, """
-            SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+            SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
             WHERE c.NumeroCompte = @compte AND v.VENTI_DATE_VENTILATION >= @du AND v.VENTI_DATE_VENTILATION < @au
             """, ct, new SqlParameter("@compte", p.Compte), new SqlParameter("@du", du), new SqlParameter("@au", auExclu));
         var filtre = avocat is null ? "" : " AND c.Abrege = @avocat";
@@ -1566,7 +1540,7 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
         await using (var r = await geste.LireAsync($"""
             SELECT f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE, f.FACTU_MONTANT_TTC, f.FACTU_MONTANT_TVA, c.Abrege, c.Nom, c.Prenom, c.Civilite, c.NumeroCompte,
                    au.ARTUT_LIBELLE, au.ARTUT_COMMENTAIRE, au.ARTUT_PRIX_UHT, au.ARTUT_QUANTITE, au.ARTUT_MONTANT_INPI, au.ARTUT_MONTANT_BODACC, au.ARTUT_MONTANT_AUTRE
-            FROM v2.ARTICLE_UTILISE AS au INNER JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN
+            FROM v2.ARTICLE_UTILISE AS au INNER JOIN fac.ClientNomme AS c ON c.Id = au.ARTUT_ID_CLIEN
             INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
             WHERE c.Groupe = 'AV' AND f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @au{filtre}
             ORDER BY c.Abrege, f.FACTU_NUMERO_FACTURE
@@ -1588,7 +1562,7 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
                                               : "Aucun mouvement n'a été trouvé sur la période. Impression annulée.");
         await using (var r = await geste.LireAsync($"""
             SELECT c.Abrege, c.Nom, c.Prenom, c.Civilite, c.NumeroCompte, e.ENCMT_MODE_PAIEMENT, e.ENCMT_NUMERO_TITRE, v.VENTI_DATE_VENTILATION, v.VENTI_MONTANT
-            FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN v2.ENCAISSEMENT AS e ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
+            FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN v2.ENCAISSEMENT AS e ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
             WHERE c.Groupe = 'AV' AND c.NumeroCompte <> @compte AND v.VENTI_DATE_VENTILATION >= @du AND v.VENTI_DATE_VENTILATION < @au{filtre}
             ORDER BY v.VENTI_ID_VENTI
             """, ct, Par(encDu, encAuExclu, true)))
@@ -1694,9 +1668,9 @@ internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
     {
         int clients = 0, actifs = 0, dernier = 0;
         await using (var r = await geste.LireAsync("""
-            SELECT (SELECT COUNT(Id) FROM rec.Client WHERE Type IN ('D', 'I')),
-                   (SELECT COUNT(Id) FROM rec.Client WHERE Type IN ('D', 'I') AND Statut <> 'S'),
-                   ISNULL((SELECT TOP (1) Id FROM rec.Client ORDER BY Id DESC), 0)
+            SELECT (SELECT COUNT(Id) FROM fac.ClientNomme WHERE Type IN ('D', 'I')),
+                   (SELECT COUNT(Id) FROM fac.ClientNomme WHERE Type IN ('D', 'I') AND Statut <> 'S'),
+                   ISNULL((SELECT TOP (1) Id FROM fac.ClientNomme ORDER BY Id DESC), 0)
             """, ct))
             if (await r.ReadAsync(ct)) (clients, actifs, dernier) = (r.GetInt32(0), r.GetInt32(1), r.GetInt32(2));
         return new IssueGeste.Fait($"Nombre de clients divers : {Nombre(clients)} · dont actifs : {Nombre(actifs)} · Dernier ID en base : {Nombre(dernier)}.",
@@ -1720,8 +1694,8 @@ internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
                 SELECT c.Id, c.Abrege, c.Civilite, c.Prenom, c.Nom, ad.LigneAdresse, ad.SuiteAdresse, ISNULL(b.CodePostal, ad.CodePostal) AS CodePostal,
                        ISNULL(b.Localite, ad.Localite) AS Localite, b.TypeSpecial, b.ValeurSpecial, u.Civilite AS CiviliteAgent, u.Nom AS NomAgent,
                        c.DateDerniereModification, c.Email
-                FROM rec.Client AS c
-                OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite, a.IdAdresse FROM rec.ClientAdresse AS a
+                FROM fac.ClientNomme AS c
+                OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite, a.IdAdresse FROM fac.AdresseDeClient AS a
                              WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
                 LEFT JOIN rcs.Adresse AS b ON b.Id = ad.IdAdresse
                 LEFT JOIN soc.Compte AS u ON u.Id = c.IdCompteRattachement
@@ -1771,7 +1745,7 @@ internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
             }
             var clients = new Dictionary<int, (string Abrege, string Nom, string Type)>();
             await using (var r = await geste.LireAsync($"""
-                SELECT Id, ISNULL(Abrege, ''), LTRIM(RTRIM(CONCAT(Civilite, ' ', Nom, ' ', Prenom))), Type FROM rec.Client WITH (UPDLOCK)
+                SELECT Id, ISNULL(Abrege, ''), LTRIM(RTRIM(CONCAT(Civilite, ' ', Nom, ' ', Prenom))), Type FROM fac.ClientNomme WITH (UPDLOCK)
                 WHERE Id IN ({string.Join(", ", ids)}) AND Type IN ('D', 'I')
                 """, ct))
                 while (await r.ReadAsync(ct)) clients[r.GetInt32(0)] = (r.GetString(1), r.GetString(2), r.GetString(3));
@@ -1789,11 +1763,11 @@ internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
                 {
                     int? garde = null;
                     await using (var r = await geste.LireAsync("""
-                        SELECT TOP (1) MAX(Id) FROM rec.ClientAdresse WHERE IdClient = @c GROUP BY IdClient, IdAdresse HAVING COUNT(*) > 1
+                        SELECT TOP (1) MAX(Id) FROM fac.AdresseDeClient WHERE IdClient = @c GROUP BY IdClient, IdAdresse HAVING COUNT(*) > 1
                         """, ct, new SqlParameter("@c", id)))
                         if (await r.ReadAsync(ct)) garde = r.GetInt32(0);
                     if (garde is { } g)
-                        await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE IdClient = @c AND Id <> @g", ct, new SqlParameter("@c", id), new SqlParameter("@g", g));
+                        await geste.EcrireAsync("DELETE FROM fac.ClientAdresse WHERE IdClient = @c AND Id <> @g", ct, new SqlParameter("@c", id), new SqlParameter("@g", g));
                 }
                 if (id == maitre) continue;
                 var (reprises, autres) = await EcrivainClientsDivers.FusionClientDiversAsync(geste, maitre, id, ct);
@@ -1818,7 +1792,7 @@ internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
             (string Abrege, string Nom)? client = null;
             if (CriteresConsultation.Entier(cle) is { } id)
                 await using (var r = await geste.LireAsync($"""
-                    SELECT ISNULL(c.Abrege, ''), LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom, ' ', c.Prenom))) FROM rec.Client AS c WITH (UPDLOCK)
+                    SELECT ISNULL(c.Abrege, ''), LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom, ' ', c.Prenom))) FROM fac.ClientNomme AS c WITH (UPDLOCK)
                     WHERE c.Id = @id AND c.Type IN ('D', 'I') {inutilise}
                     """, ct, new SqlParameter("@id", id)))
                     if (await r.ReadAsync(ct)) client = (r.GetString(0), r.GetString(1));
@@ -1827,8 +1801,7 @@ internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
                 erreurs.Add(IssueGeste.Ligne(ligne, "Ce client n'est plus inutilisé (une ligne le cite depuis la recherche) ou n'est plus dans la base : il n'est pas supprimé."));
                 continue;
             }
-            await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE IdClient = @c", ct, new SqlParameter("@c", idClient));
-            await geste.EcrireAsync("DELETE FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", idClient));
+            await ClientsFac.SupprimerAsync(geste, idClient, ct);
             traces.Add(new TraceGeste("client", $"le client divers {cl.Abrege}", cle, "a supprime", new { cl.Abrege, cl.Nom }, null));
             faites.Add(ligne);
         }
@@ -1844,7 +1817,7 @@ internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
         {
             (string Abrege, string Statut)? client = null;
             if (CriteresConsultation.Entier(cle) is { } id)
-                await using (var r = await geste.LireAsync("SELECT ISNULL(Abrege, ''), ISNULL(Statut, '') FROM rec.Client WITH (UPDLOCK) WHERE Id = @id AND Type = 'D'", ct,
+                await using (var r = await geste.LireAsync("SELECT ISNULL(Abrege, ''), ISNULL(Statut, '') FROM fac.ClientNomme WITH (UPDLOCK) WHERE Id = @id AND Type = 'D'", ct,
                                  new SqlParameter("@id", id)))
                     if (await r.ReadAsync(ct)) client = (r.GetString(0), r.GetString(1));
             if (client is not { } cl || CriteresConsultation.Entier(cle) is not { } idClient)
@@ -1852,7 +1825,7 @@ internal sealed class EcrivainStatistiquesClientsDivers : IEcrivainEcran
                 erreurs.Add(IssueGeste.Ligne(ligne, "Ce client divers n'est plus dans la base du greffe : relancez la recherche."));
                 continue;
             }
-            await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'S' WHERE Id = @c", ct, new SqlParameter("@c", idClient));
+            await geste.EcrireAsync("UPDATE fac.Client SET Statut = 'S' WHERE Id = @c", ct, new SqlParameter("@c", idClient));
             traces.Add(new TraceGeste("client", $"le client divers {cl.Abrege}", cle, "a modifie", new { Statut = cl.Statut }, new { Statut = "S" }));
             faites.Add(ligne);
         }

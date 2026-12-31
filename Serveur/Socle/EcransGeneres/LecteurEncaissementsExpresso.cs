@@ -26,7 +26,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   - « Libérer une affaire » (PROC_LIBAFFAIRE) : FrmLibereAffaire.frm, m_RemplirLsv (:181-240) : les affaires dont AFFRE_ID_UTLST_EN_COURS
 //     est renseigné, INNER JOIN UTILISATEUR (soc.Compte par IdV2 dans la V3), leurs demandes « N1, N2 » ; ligne « Affaire n° X par
 //     CIVILITE PRENOM NOM » (:98). REGLE D'ETAT : une demande au moins -> AFaire, aucune -> EnCours (Validee « Libérée » : sortie de la liste).
-// Dans la base V3, CLIENT est rec.Client (Id = CLIEN_ID_CLIEN) et UTILISATEUR soc.Compte (IdV2 = UTLST_ID_UTLST).
+// Dans la base V3, CLIENT est fac.ClientNomme (Id = CLIEN_ID_CLIEN) et UTILISATEUR soc.Compte (IdV2 = UTLST_ID_UTLST).
 // ============================================================
 
 /// <summary>Le groupe d'un encaissement : le type de son mode de paiement (descripteur, DomaineExpressoEncaissements.GroupesModes).</summary>
@@ -59,7 +59,7 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
                mp.Libelle AS Mode, mp.TypeMode AS TypeMode,
                STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.VENTI_ID_AFFRE) FROM v2.VENTILATION AS v
                       WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND v.VENTI_ID_AFFRE IS NOT NULL FOR XML PATH('')), 1, 2, '') AS Affaires,
-               (SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))) FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+               (SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
                 WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT ORDER BY v.VENTI_ID_VENTI) AS Client,
                u.CompteWindows AS Utilisateur,
                COUNT(*) OVER () AS Total
@@ -113,7 +113,7 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
             else f.Ajouter("1 = 0");
         }
         if (recherche.Critere(CritereClient) is { } client)
-            f.Ajouter("EXISTS (SELECT 1 FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN " +
+            f.Ajouter("EXISTS (SELECT 1 FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN " +
                       "WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND c.Abrege = @client)", ("@client", client));
         if (recherche.Critere(CritereMode) is { } mode)
             f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.Libelle = @mode", ("@mode", mode));
@@ -420,11 +420,11 @@ internal sealed class LecteurEncaissementsNonUtilises : IRechercheEcran
             FROM (SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, SUM(v.VENTI_MONTANT) AS SommeVentil,
                          ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
                                  WHERE d.IdAffaire = v.VENTI_ID_AFFRE AND f.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN), 0) AS SommeFact
-                  FROM v2.VENTILATION AS v INNER JOIN rec.Client AS cg ON cg.Id = v.VENTI_ID_CLIEN
+                  FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS cg ON cg.Id = v.VENTI_ID_CLIEN
                   WHERE {periode} AND v.VENTI_ID_AFFRE IS NOT NULL AND (cg.Type <> 'C' OR cg.NumeroCompte = '99999999')
                   GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN) AS g
             INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_AFFRE = g.Affaire AND v.VENTI_ID_CLIEN = g.Client
-            INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+            INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
             INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
             WHERE g.SommeVentil - g.SommeFact > @rompu
             ORDER BY g.Affaire, g.Client, v.VENTI_DATE_VENTILATION, v.VENTI_ID_ENCMT, v.VENTI_ID_VENTI

@@ -21,9 +21,6 @@
 -- Les INSERT des tables v2 passent par EXEC sp_executesql : une colonne ajoutee par ALTER dans CE jeu n'est resolue qu'a l'execution (comme
 -- PROC_RELCLI.sql), sinon le lot entier echoue a la compilation (« Invalid column name », mesure au banc du 05/12/2026).
 
-IF OBJECT_ID(N'v2.CLIENT_SOLDE') IS NULL
-    CREATE TABLE v2.CLIENT_SOLDE (CLISO_ID_CLISO int IDENTITY PRIMARY KEY, CLISO_DATE_SOLDE datetime NOT NULL, CLISO_MONTANT money NOT NULL,
-        CLISO_ID_CLIEN int NOT NULL, CLISO_ID_UTLST int NOT NULL);
 IF OBJECT_ID(N'v2.FACTURE') IS NULL
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NOT NULL);
 IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;
@@ -59,8 +56,7 @@ IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_MONTANT_AUTRE') IS NULL ALTER TABLE v
 IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_DATE_CREATION') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_DATE_CREATION datetime NULL;
 
 -- Les clients (Id explicites, plage 2309xxx : aucun autre jeu ne l'emploie). Colonnes comme PROC_GCLIENT.sql.
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, Groupe, ModePaiement, SeuilCompte, ReleveFacture,
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, Groupe, ModePaiement, SeuilCompte, ReleveFacture,
                         EstComptePc, EstCompteWeb, Siren, Email, BlocNotes, EtatEdi, CodeGreffe, DateDerniereModification) VALUES
     (2309001, 'BALA',   '41973001', 'ALPHA BALANCE',   NULL, 'C', 'PM', 'A', 'STD', 'CH', NULL, 0,0, 0, NULL, NULL, NULL, NULL, NULL, '1973-01-01'),
     (2309002, 'BALB',   '41973002', 'BETA BALANCE',    NULL, 'C', 'PM', 'A', 'STD', 'CH', NULL, 0,0, 0, NULL, NULL, NULL, NULL, NULL, '1973-01-01'),
@@ -75,16 +71,15 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, S
     (2309011, 'BALGR',  '41973011', 'LAMBDA GREFFE',   NULL, 'C', 'PM', 'A', 'GR',  'CH', NULL, 0,0, 0, NULL, NULL, NULL, NULL, '1234', '1973-01-01'),
     (2309012, 'BALSO',  '41973012', 'MU SOMMEIL',      NULL, 'C', 'PM', 'S', 'STD', 'CH', NULL, 0,0, 0, NULL, NULL, NULL, NULL, NULL, '1966-01-01'),
     (2309013, 'BALNU',  '41973013', 'NU SOMMEIL RECENT', NULL, 'C', 'PM', 'S', 'STD', 'CH', NULL, 0,0, 0, NULL, NULL, NULL, NULL, NULL, '1973-03-05');
-SET IDENTITY_INSERT rec.Client OFF;
 
 -- Les soldes precedents (CLIENT_SOLDE, au 15/02/1973 : avant la periode).
-INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) VALUES
-    ('1973-02-15', 100.00, 2309001, 1),
-    ('1973-02-15', -40.00, 2309003, 1),
-    ('1973-02-15', 250.00, 2309004, 1),
-    ('1973-02-15', -80.00, 2309005, 1),
-    ('1973-02-15', 30.00, 2309012, 1),
-    ('1973-02-15', 10.00, 2309013, 1);
+INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES
+    ('1973-02-15', 100.00, 2309001, NULL),
+    ('1973-02-15', -40.00, 2309003, NULL),
+    ('1973-02-15', 250.00, 2309004, NULL),
+    ('1973-02-15', -80.00, 2309005, NULL),
+    ('1973-02-15', 30.00, 2309012, NULL),
+    ('1973-02-15', 10.00, 2309013, NULL);
 
 -- Les factures de mars (TVA et TTC par facture), les articles des factures, les encaissements et leurs ventilations.
 EXEC sp_executesql N'

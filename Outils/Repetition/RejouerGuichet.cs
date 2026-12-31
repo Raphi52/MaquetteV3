@@ -176,7 +176,7 @@ internal static partial class RejouerFormalite
         var facture = m.Groups[1].Value;
         await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET Nom = CONCAT('Rejoue : ', Nom) WHERE Nom = @nom AND Id >= @d", ("@nom", nom), ("@d", id));
         // RIG v2 refuse un client en sommeil (FrmGestionGene.frm:3186-3197) : il etait donc actif ce jour-la ; mis en sommeil depuis (une procedure close), il l'est de nouveau ici.
-        var reveil = await LireAsync(v3, "UPDATE rec.Client SET Statut = 'A' OUTPUT deleted.Abrege WHERE Statut <> 'A' AND Id = (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = @f)", ("@f", facture));
+        var reveil = await LireAsync(v3, "UPDATE fac.Client SET Statut = 'A' OUTPUT deleted.Abrege WHERE Statut <> 'A' AND Id = (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = @f)", ("@f", facture));
         Task<List<Dictionary<string, object?>>> Articles(string filtre, object valeur) => LireAsync(v2, $"SELECT ARTUT_CODE_ARTICLE AS c, SUM(ABS(ARTUT_QUANTITE)) AS q FROM dbo.ARTICLE_UTILISE WHERE {filtre} = @v GROUP BY ARTUT_CODE_ARTICLE ORDER BY 1", ("@v", valeur));
         var (origine, annules) = (await Articles("ARTUT_NUMERO_FACTURE", facture), await Articles("ARTUT_NUM_DEMANDE", T(d, "DMND_NUM_DEMANDE")));
         string Texte(List<Dictionary<string, object?>> a) => string.Join("\n", a.Select(x => $"{T(x, "c")} x {T(x, "q")}"));
@@ -253,8 +253,8 @@ internal static partial class RejouerFormalite
         async Task<string> Client(object? c)
         {
             // Mis en sommeil depuis, il etait actif ce jour-la.
-            await ExecuterSqlAsync(v3, "UPDATE rec.Client SET Statut = 'A' WHERE Id = @c AND Statut <> 'A'", ("@c", c));
-            return T((await LireAsync(v3, "SELECT Abrege AS a FROM rec.Client WHERE Id = @c", ("@c", c))).FirstOrDefault() ?? d, "a");
+            await ExecuterSqlAsync(v3, "UPDATE fac.Client SET Statut = 'A' WHERE Id = @c AND Statut <> 'A'", ("@c", c));
+            return T((await LireAsync(v3, "SELECT Abrege AS a FROM fac.ClientNomme WHERE Id = @c", ("@c", c))).FirstOrDefault() ?? d, "a");
         }
         // Le client de la demande (EXPRIMER) : celui de la facture a pu etre change ensuite par la Gestion commerciale.
         var choisi = (await LireAsync(v2, "SELECT X_EXPRM_ID_CLIEN AS c FROM dbo.EXPRIMER WHERE X_EXPRM_ID_DMND = @d", ("@d", id))).Single()["c"];

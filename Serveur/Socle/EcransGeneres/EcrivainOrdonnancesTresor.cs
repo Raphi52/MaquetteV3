@@ -69,7 +69,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
         if (ids.Count == 0) return IssueGeste.Refuser("Aucune procédure n'est sélectionnée dans la liste. Sélectionnez au moins une procédure.");
 
         int idTpg;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) PYEUR_ID_PYEUR FROM v2.PAYEUR WHERE PYEUR_ABREGE = 'TPG' ORDER BY PYEUR_ID_PYEUR", ct))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id AS PYEUR_ID_PYEUR FROM fac.PayeurNomme WHERE Abrege = 'TPG' ORDER BY Id", ct))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Aucun tiers payeur « TPG » dans la base du greffe : aucune demande au Trésor n'est possible.");
             idTpg = r.GetInt32(0);
@@ -227,7 +227,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
         string? nomGreffe = null;
         if (await BodaccV2.CodeGreffeAsync(geste, ct) is { Length: > 0 } codeGreffe)
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) c.Nom, ca.IdAdresse FROM rec.Client AS c INNER JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id
+                SELECT TOP (1) c.Nom, ca.IdAdresse FROM fac.ClientNomme AS c INNER JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id
                 WHERE c.CodeGreffe = @g ORDER BY c.Id, ca.Id
                 """, ct, new SqlParameter("@g", codeGreffe)))
                 if (await r.ReadAsync(ct)) { nomGreffe = FormeLigne.Texte(r, "Nom"); adresseGreffe = CriteresConsultation.EntierDe(r, "IdAdresse"); }
@@ -258,13 +258,13 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
     private static async Task<string?> AutrePayeurAsync(GesteEnCours geste, int client, CancellationToken ct)
     {
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) 1 FROM v2.FACTURE AS f LEFT JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = @c AND p.PYEUR_ABREGE <> 'TPG'
+            SELECT TOP (1) 1 FROM v2.FACTURE AS f LEFT JOIN fac.PayeurNomme AS p ON p.Id = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = @c AND p.Abrege <> 'TPG'
             """, ct, new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct))
                 return "Cette procédure a au moins une facture attribuée à un tiers payeur autre que TPG. Vous ne pouvez pas faire de demande pour cette procédure " +
                        "en utilisant la gestion simplifée des tiers-payeurs.";
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) 1 FROM v2.VENTILATION AS v LEFT JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR WHERE v.VENTI_ID_CLIEN = @c AND p.PYEUR_ABREGE <> 'TPG'
+            SELECT TOP (1) 1 FROM v2.VENTILATION AS v LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR WHERE v.VENTI_ID_CLIEN = @c AND p.Abrege <> 'TPG'
             """, ct, new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct))
                 return "Cette procédure a au moins un encaissment attribué à un tiers payeur autre que TPG. Vous ne pouvez pas faire de demande pour cette procédure " +

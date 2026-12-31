@@ -74,12 +74,12 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                     "Le numéro de compte ne change plus une fois le client créé.", false,
                     Champ.Texte(RoutesClients.ChampAbrege), Champ.Texte(RoutesClients.ChampNom), Champ.Texte(RoutesClients.ChampGroupe),
                     Champ.Liste(RoutesClients.ChampEtat, "A", "B", "S"), Champ.Texte("Prénom"), Champ.Texte("SIREN")),
-                // L'adresse PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 : celle que prend la facture, EcritureFactures.cs:141).
+                // L'adresse PAR DÉFAUT (fac.AdresseDeClient, ParDefaut = 1 : celle que prend la facture, EcritureFactures.cs:141).
                 Marche("Adresse", "L'adresse par défaut, celle que prennent les factures du client. La ligne est obligatoire dès qu'une autre case de " +
                     "l'adresse est remplie, et une adresse existante ne se vide pas.", false,
                     Champ.Texte(RoutesClients.ChampLigneAdresse), Champ.Texte(RoutesClients.ChampComplementAdresse),
                     Champ.Texte(RoutesClients.ChampCodePostal), Champ.Texte(RoutesClients.ChampVille)),
-                // La TOQUE et la BOÎTE GREFFE (rec.ClientAdresse, types T et B, ParDefaut = 0 ; frmClient.frm, lvwAdresse) : une par type, facultatives.
+                // La TOQUE et la BOÎTE GREFFE (fac.AdresseDeClient, types T et B, ParDefaut = 0 ; frmClient.frm, lvwAdresse) : une par type, facultatives.
                 // « Supprimer » retire l'adresse (cmdAdresse(2)) ; sans adresse à retirer, c'est un refus en rouge.
                 Marche("Toque", "L'adresse de la toque, facultative. Si une case est remplie, la ligne l'est aussi. Cocher « Supprimer la toque » retire l'adresse.",
                     false, Champ.Texte(RoutesClients.ChampLigneToque), Champ.Texte(RoutesClients.ChampComplementToque),
@@ -95,7 +95,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                     Champ.Case("Compte PC"), Champ.Case("Compte WEB"), Champ.Texte("N° de PC")),
                 Marche("Communication", "Le courriel, le téléphone fixe et le portable.", false,
                     Champ.Texte("Courriel"), Champ.Texte("Téléphone"), Champ.Texte("Portable")),
-                // Les CONTACTS (frmClient.frm, « Informations Contacts », lvwContacts ; rec.ClientContact) : une ligne par personne, un nom ou un
+                // Les CONTACTS (frmClient.frm, « Informations Contacts », lvwContacts ; fac.ClientContact) : une ligne par personne, un nom ou un
                 // prénom au moins. Ajout, correction et retrait dans la liste ; écrits par EcritureClients (LireContactsSaisisAsync). Lot 21, 07/12/2026.
                 Marche("Contacts", "Les personnes à joindre chez le client. Une ligne par personne : un nom ou un prénom au moins ; une ligne retirée disparaît.",
                     false, Champ.ListeEditable(RoutesClients.ChampContacts, RoutesClients.ColonnesContacts)),

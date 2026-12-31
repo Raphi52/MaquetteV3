@@ -17,9 +17,6 @@
 --   2269206 L22CPF, standard : dernier solde +12,00 -- retenu, et jamais remboursé par les gestes (le contrôle du lecteur contre son
 --           descripteur relit les recherches APRÈS les gestes : il lui reste une ligne).
 -- Aucune PC ni payeur : l'ordre est le client (« civilité nom prénom », sans « PM »).
-IF OBJECT_ID(N'v2.CLIENT_SOLDE') IS NULL
-    CREATE TABLE v2.CLIENT_SOLDE (CLISO_ID_CLISO int IDENTITY PRIMARY KEY, CLISO_DATE_SOLDE datetime NOT NULL, CLISO_MONTANT money NOT NULL,
-        CLISO_ID_CLIEN int NOT NULL, CLISO_ID_UTLST int NOT NULL);
 IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_CLIEN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_CLIEN int NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;
 IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_CREATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_CREATION datetime NULL;
@@ -32,29 +29,27 @@ IF OBJECT_ID(N'v2.FILE_TRAITEMENT') IS NULL
 IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_SIGN_ELEC') IS NULL ALTER TABLE v2.ENCAISSEMENT ADD ENCMT_SIGN_ELEC nvarchar(max) NULL;
 
 EXEC sp_executesql N'
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2269201, ''L22CPA'', ''411L22CPA'', ''COMPTE CREDITEUR A'', NULL, ''M.'', ''C'', ''A'', 0, 0),
     (2269202, ''L22CPB'', ''411L22CPB'', ''COMPTE CREDITEUR B'', NULL, ''M.'', ''C'', ''A'', 0, 0),
     (2269203, ''L22CPC'', ''411L22CPC'', ''COMPTE EN SOMMEIL C'', NULL, ''M.'', ''C'', ''S'', 0, 0),
     (2269204, ''L22CPD'', ''411L22CPD'', ''COMPTE SANS SOLDE D'', NULL, ''M.'', ''C'', ''A'', 0, 0),
     (2269205, ''L22CPE'', ''411L22CPE'', ''PC EN COMPTE E'', NULL, NULL, ''C'', ''A'', 1, 0),
     (2269206, ''L22CPF'', ''411L22CPF'', ''COMPTE CREDITEUR F'', NULL, ''M.'', ''C'', ''A'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2269201, ''5 rue du Crédit'', NULL, ''38000'', ''GRENOBLE'', 1),
     (2269202, ''6 rue du Crédit'', ''Bâtiment B'', ''38000'', ''GRENOBLE'', 1),
     (2269203, ''7 rue du Crédit'', NULL, ''38000'', ''GRENOBLE'', 1),
     (2269204, ''8 rue du Crédit'', NULL, ''38000'', ''GRENOBLE'', 1),
     (2269205, ''9 rue du Crédit'', NULL, ''38100'', ''GRENOBLE'', 1),
     (2269206, ''10 rue du Crédit'', NULL, ''38000'', ''GRENOBLE'', 1);
-INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) VALUES
-    (DATEADD(HOUR, 15, DATEADD(DAY, -200, @aujourdhui)), -999.00, 2269201, 1),
-    (DATEADD(HOUR, 15, DATEADD(DAY, -60, @aujourdhui)), 50.00, 2269201, 1),
-    (DATEADD(DAY, -60, @aujourdhui), 5.00, 2269202, 1),
-    (DATEADD(DAY, -60, @aujourdhui), 100.00, 2269203, 1),
-    (DATEADD(DAY, -60, @aujourdhui), 999.00, 2269205, 1),
-    (DATEADD(DAY, -60, @aujourdhui), 12.00, 2269206, 1);
+INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES
+    (DATEADD(HOUR, 15, DATEADD(DAY, -200, @aujourdhui)), -999.00, 2269201, NULL),
+    (DATEADD(HOUR, 15, DATEADD(DAY, -60, @aujourdhui)), 50.00, 2269201, NULL),
+    (DATEADD(DAY, -60, @aujourdhui), 5.00, 2269202, NULL),
+    (DATEADD(DAY, -60, @aujourdhui), 100.00, 2269203, NULL),
+    (DATEADD(DAY, -60, @aujourdhui), 999.00, 2269205, NULL),
+    (DATEADD(DAY, -60, @aujourdhui), 12.00, 2269206, NULL);
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2269301, DATEADD(DAY, -400, @aujourdhui), ''LCC22 A'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire) VALUES
     (2269401, ''26226940001'', ''V'', ''XLC22'', 2269301);

@@ -393,8 +393,8 @@ internal static partial class RejouerFormalite
         if (code is "B1_A" or "B1_L" or "B1_TA" or "B1_TL" or "A1_A" or "A1_L") await FondsAsync(v2, s, principal, action);
         // Un client du jeu, actif, sans compte (une demande de l'INPI ne se facture pas a un client en compte).
         s["Facturation › Client à facturer"] = T((await LireAsync(v3, """
-            SELECT TOP (1) c.Abrege FROM rec.Client AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
-              AND EXISTS (SELECT 1 FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
+            SELECT TOP (1) c.Abrege FROM fac.ClientNomme AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
+              AND EXISTS (SELECT 1 FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
             """)).Single(), "Abrege");
         return s;
     }

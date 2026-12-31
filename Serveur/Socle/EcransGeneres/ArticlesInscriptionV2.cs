@@ -153,7 +153,7 @@ internal static class ArticlesInscriptionV2
         return formalite == "MM" ? [racine + "MM"] : palier.Length == 0 ? [inscription] : [$"{racine}RT{palier}", $"{racine}R{palier}", inscription];
     }
 
-    /// <summary>Le premier de ces articles que le catalogue du greffe porte (v2.ARTICLE).</summary>
+    /// <summary>Le premier de ces articles que le catalogue du greffe porte (fac.Article).</summary>
     private static async Task<string?> PremierAuCatalogueAsync(GesteEnCours geste, string[] codes, CancellationToken ct)
     {
         foreach (var code in codes)

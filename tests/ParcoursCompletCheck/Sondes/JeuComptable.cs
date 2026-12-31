@@ -98,26 +98,21 @@ internal static class JeuComptable
         IF COL_LENGTH('v2.VENTILATION', 'VENTI_ID_AFFRE') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_ID_AFFRE int NULL;
         IF COL_LENGTH('v2.VENTILATION', 'VENTI_ID_CLIEN') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_ID_CLIEN int NULL;
         IF COL_LENGTH('v2.VENTILATION', 'VENTI_DATE_VENTILATION') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_DATE_VENTILATION datetime NULL;
-        IF OBJECT_ID(N'v2.CLIENT_SOLDE') IS NULL
-            CREATE TABLE v2.CLIENT_SOLDE (CLISO_DATE_SOLDE datetime NOT NULL, CLISO_MONTANT money NOT NULL, CLISO_ID_CLIEN int NOT NULL,
-                CLISO_ID_UTLST int NOT NULL, CLISO_ID_CLISO int IDENTITY(4200001, 1) NOT NULL PRIMARY KEY);
         IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'FACV3')
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, CodeGreffe, Debut,
                                       Chrono, GestionRendus, Redirection, TableCible, ColonneCible)
             VALUES ('FACV3', YEAR(@aujourdhui), 0, 'Factures de la V3 (NUM-020)', 'LA-C', 2, 'V3-', NULL, 6, NULL, 1, NULL, 0, NULL, 'FACTURE', 'NUMERO_FACTURE');
         """;
 
-    /// <summary>Le client en compte des sondes comptables (rec.Client : IDENTITY, l'id est posé) et son adresse par défaut ; le mode de
+    /// <summary>Le client en compte des sondes comptables (fac.ClientNomme : IDENTITY, l'id est posé) et son adresse par défaut ; le mode de
     /// paiement des sondes. À jouer par sp_executesql (JeuSonde.EnDeuxTemps), après la structure.</summary>
     internal static readonly string Donnees = $"""
-        IF NOT EXISTS (SELECT 1 FROM rec.Client WHERE Id = {Client})
+        IF NOT EXISTS (SELECT 1 FROM fac.ClientNomme WHERE Id = {Client})
         BEGIN
-            SET IDENTITY_INSERT rec.Client ON;
-            INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, Groupe, ModePaiement, SeuilCompte, ReleveFacture,
+            INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, Groupe, ModePaiement, SeuilCompte, ReleveFacture,
                                     DateDerniereModification, EstComptePc, EstCompteWeb)
             VALUES ({Client}, '{AbregeClient}', '41142001', 'CLIENT SONDE COMPTA', NULL, 'C', 'PM', 'A', 'CL', 'CH', 0, 0, @aujourdhui, 0, 0);
-            SET IDENTITY_INSERT rec.Client OFF;
-            INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, Pays)
+            INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, Pays)
             VALUES ({Client}, '12 rue du Bilan', 'Bâtiment S', '80000', 'AMIENS', 1, 'FRA');
         END;
         IF NOT EXISTS (SELECT 1 FROM fac.ModePaiement WHERE Code = '{Mode}')

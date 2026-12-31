@@ -65,10 +65,10 @@ ids: D-2545601+2545601+2545602+2545603, D-2545698+2545699
 resultat: fait
 message: La fusion de clients s'est correctement terminée. 2 ligne(s) client ont été supprimée(s). 1 ligne en rouge, non traitée.
 erreur: ligne D-2545698+2545699 = Incohérence dans le nombre de duplications trouvées : un client du groupe n'est plus un client divers. Relancez la recherche.
-controle: SELECT COUNT(*) FROM rec.Client WHERE Id IN (2545602, 2545603) => 0
-controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient IN (2545602, 2545603) => 0
-controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2545601 => 1
-controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545601 AND Statut = 'A' => 1
+controle: SELECT COUNT(*) FROM fac.ClientNomme WHERE Id IN (2545602, 2545603) => 0
+controle: SELECT COUNT(*) FROM fac.AdresseDeClient WHERE IdClient IN (2545602, 2545603) => 0
+controle: SELECT COUNT(*) FROM fac.AdresseDeClient WHERE IdClient = 2545601 => 1
+controle: SELECT COUNT(*) FROM fac.ClientNomme WHERE Id = 2545601 AND Statut = 'A' => 1
 ---
 # 8. « Supprimer » DI45S07, que cite une ventilation : la V3 recontrôle sous verrou, en rouge. Jumeau accepté : bloc 9.
 geste: Agir Supprimer
@@ -82,8 +82,8 @@ geste: Agir Supprimer
 ids: I-2545606
 resultat: fait
 message: La suppression de clients s'est correctement terminée. 1 ligne(s) client ont été supprimée(s).
-controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545606 => 0
-controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2545606 => 0
+controle: SELECT COUNT(*) FROM fac.ClientNomme WHERE Id = 2545606 => 0
+controle: SELECT COUNT(*) FROM fac.AdresseDeClient WHERE IdClient = 2545606 => 0
 ---
 # 10. « Mettre en sommeil » une ligne de la recherche des clients : en rouge. Jumeau accepté : bloc 11.
 geste: Agir Mettre en sommeil
@@ -97,4 +97,4 @@ geste: Agir Mettre en sommeil
 ids: S-2545608
 resultat: fait
 message: La mise en sommeil des clients sélectionnés s'est correctement terminée. 1 client a été mis en sommeil.
-controle: SELECT Statut FROM rec.Client WHERE Id = 2545608 => S
+controle: SELECT Statut FROM fac.ClientNomme WHERE Id = 2545608 => S

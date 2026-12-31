@@ -297,7 +297,7 @@ internal static partial class RejouerFormalite
                 return "case « Imprimer » cochee par l'agent : au coffre, RIG v2 ne l'imprime pas (RIG_DEV, pieces de la GED au coffre)";
             return await ExcuserSignatureAsync(rigDev, colonne, nee, ecrite, T(d, "DMND_CODE_PROSS"));
         };
-        var sansCivilite = (await LireAsync(v3, "SELECT c.Nom AS n FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUM_DEMANDE = @n AND ISNULL(c.Civilite, '') = ''", ("@n", d["DMND_NUM_DEMANDE"]))).Count > 0;
+        var sansCivilite = (await LireAsync(v3, "SELECT c.Nom AS n FROM v2.FACTURE AS f JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUM_DEMANDE = @n AND ISNULL(c.Civilite, '') = ''", ("@n", d["DMND_NUM_DEMANDE"]))).Count > 0;
         _excuserAffaire = (colonne, p, q, _) => colonne switch
         {
             "FACTU_NUMERO_GED_DONNEES_XML" when p.Length == 0 && jour < new DateTime(2026, 3, 9) => "RIG v2 range le XML des factures depuis le 09/03/2026",

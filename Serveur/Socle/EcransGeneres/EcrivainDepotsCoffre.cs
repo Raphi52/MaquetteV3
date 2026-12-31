@@ -158,7 +158,7 @@ internal static partial class DepotsPcV2
     {
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, EcrivainChangementJuge.ReglageFacture, ct) is not { } reglage) return null;
         string nom;
-        await using (var r = await geste.LireAsync("SELECT Civilite, Nom, Prenom FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", client)))
+        await using (var r = await geste.LireAsync("SELECT Civilite, Nom, Prenom FROM fac.ClientNomme WHERE Id = @c", ct, new SqlParameter("@c", client)))
             nom = await r.ReadAsync(ct) ? $"{(FormeLigne.Texte(r, "Civilite").Trim() is var c && c is "PM" or "ND" ? "" : c)} {FormeLigne.Texte(r, "Nom").Trim()} {FormeLigne.Texte(r, "Prenom").Trim()}".Trim() : "";
         var table = prevention ? "pcol.Prevention" : "pcol.ProcedureCollective";
         var numeroSource = (await EditionsV2.ColonnesAsync(geste, table, ct)).Contains("NumeroSource")

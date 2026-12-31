@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Encaissements » (PROC_ENCAISS, web/src/ecrans/EcranEncaissements.tsx) ouvert pour un dossier : l'encaissement de départ de ses
-/// factures, lu dans la base V3 du greffe (rcs.Demande, v2.FACTURE, v2.ARTICLE_UTILISE, v2.VENTILATION, v2.CLIENT_SOLDE, rec.Client,
+/// factures, lu dans la base V3 du greffe (rcs.Demande, v2.FACTURE, v2.ARTICLE_UTILISE, v2.VENTILATION, fac.SoldeClient, fac.ClientNomme,
 /// rcs.Dossier). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 12, 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : le constructeur de PROC_ENCAISS, mode « encaissement multi-factures » (PROC_ENCAISS.cs:89-111 ;
@@ -42,11 +42,11 @@ public static class LectureEncaissements
                                - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION < @maintenant), 0) END, 2) AS SoldeClient
         FROM v2.FACTURE AS f
         JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-        JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+        JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
         LEFT JOIN rcs.Affaire AS af ON af.Id = d.IdAffaire
         LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.IdDossier
-        OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
-                     WHERE CLISO_ID_CLIEN = c.Id AND CLISO_DATE_SOLDE <= @maintenant ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC) AS s
+        OUTER APPLY (SELECT TOP (1) DateSolde AS CLISO_DATE_SOLDE, Montant AS CLISO_MONTANT FROM fac.SoldeClient
+                     WHERE IdClient = c.Id AND DateSolde <= @maintenant ORDER BY DateSolde DESC, Id DESC) AS s
         WHERE (ds.NumeroGestion = @dossier OR d.NumeroIndicatif = @dossier OR d.IdAffaire = TRY_CONVERT(int, @dossier))
           AND d.IdAffaire IS NOT NULL
         ORDER BY f.FACTU_NUMERO_FACTURE

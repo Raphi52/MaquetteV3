@@ -9,7 +9,7 @@ ids: {LIGNE 1}
 resultat: fait
 contient: Relevé de compte PC : 1 compte,
 contient: placé dans la file des éditions (détaillé, avec lettre d'envoi).
-controle: SELECT TOP (1) CASE WHEN EXISTS (SELECT 1 FROM v2.PAYEUR AS p JOIN rec.Client AS c ON c.Id = p.PYEUR_ID_CLIEN AND c.EstComptePc = 1 WHERE p.PYEUR_IS_PRINCIPAL = 0 AND d.DMNED_PARAMETRE_GENERATION LIKE CONCAT('%(', c.Id, ', ', p.PYEUR_ID_PYEUR, ')%')) THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION AS d WHERE d.DMNED_CODE_PROCESSUS = 'RELCPTEPC' ORDER BY d.DMNED_ID_DMNED DESC => oui
+controle: SELECT TOP (1) CASE WHEN EXISTS (SELECT 1 FROM fac.PayeurNomme AS p JOIN fac.ClientNomme AS c ON c.Id = p.IdClient AND c.EstComptePc = 1 WHERE p.EstPrincipal = 0 AND d.DMNED_PARAMETRE_GENERATION LIKE CONCAT('%(', c.Id, ', ', p.Id, ')%')) THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION AS d WHERE d.DMNED_CODE_PROCESSUS = 'RELCPTEPC' ORDER BY d.DMNED_ID_DMNED DESC => oui
 ---
 # 2. « Imprimer la sélection » (cmdImpSelect_Click :425-567) : le document Word du détail, rendu sur le poste, sans écriture en base.
 geste: Agir Imprimer la sélection

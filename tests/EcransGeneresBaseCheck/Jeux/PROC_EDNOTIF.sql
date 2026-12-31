@@ -65,12 +65,10 @@ INSERT INTO ref.Greffe (Code, Libelle, NomGreffe, TauxTva, NumeroVoie,
 INSERT INTO v2.TYPE_NOTIFICATION (R_TYPENOTIFI_VALEUR, R_TYPENOTIFI_LIBELLE_ECRAN, R_TYPENOTIFI_MONTANT, R_TYPENOTIFI_CODE_TARIF) VALUES
     (''N24'', ''notification payante (banc 24)'', 4.02, ''21-98''),
     (''G24'', ''notification gratuite (banc 24)'', 0, NULL);
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, CodeGreffe, Groupe) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, CodeGreffe, Groupe) VALUES
     (2476901, ''L24DEPOS'', ''411L24DEPOS'', ''DEPOSANT NOTIF'', ''M.'', ''D'', ''A'', 0, 0, NULL, NULL),
     (2476902, ''L24GREST'', ''411L24GREST'', ''TC DE BANC EST'', ''PM'', ''D'', ''A'', 0, 0, ''E243'', NULL);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2476902, ''8 rue de l Est'', NULL, ''67000'', ''STRASBOURG'', 1);
 INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''M.''), (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);
 SET IDENTITY_INSERT rcs.Personne ON;

@@ -73,8 +73,8 @@ internal static partial class FluxEditionsRcs
         // CaracteristiquesClientDemande : le client qui a exprime la demande, sa designation et son adresse.
         var client = "";
         if (d["IdClient"] is int idClient && await FluxModelesHtml.LigneAsync(cn, """
-                SELECT TOP (1) c.Civilite, c.Nom, c.Prenom, cv.LibelleAbrege, a.IdAdresse FROM rec.Client AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite
-                LEFT JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id WHERE c.Id = @c ORDER BY a.ParDefaut DESC, a.Id
+                SELECT TOP (1) c.Civilite, c.Nom, c.Prenom, cv.LibelleAbrege, a.IdAdresse FROM fac.ClientNomme AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite
+                LEFT JOIN fac.AdresseDeClient AS a ON a.IdClient = c.Id WHERE c.Id = @c ORDER BY a.ParDefaut DESC, a.Id
                 """, ct, ("@c", idClient)) is { } c)
         {
             var civilite = FluxModelesHtml.Texte(c["Civilite"]) is "" or "PM" ? "" : FluxModelesHtml.Texte(c["LibelleAbrege"]) + " ";

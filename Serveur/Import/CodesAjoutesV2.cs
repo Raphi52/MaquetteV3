@@ -16,7 +16,8 @@ internal static class CodesAjoutesV2
     public static async Task<IReadOnlyList<CodeAjoute>> LireAsync(SqlConnection v2, OrigineV2 o, CancellationToken ct)
     {
         var h = o.HorsListe!;
-        var liste = $"FROM {o.De} AS l WHERE l.{SqlNom.Q(o.Cle)}";
+        // La table seule : une liste qui a une jointure (les modes de paiement et leur banque) ne s'aliase pas d'un bloc.
+        var liste = $"FROM dbo.{SqlNom.Q(o.Table)} AS l WHERE l.{SqlNom.Q(o.Cle)}";
         var ajoutes = new List<CodeAjoute>();
         foreach (var connu in h.Connus)
         {

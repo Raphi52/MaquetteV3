@@ -25,11 +25,12 @@ public static class Affaires
         ("AFFRE_ID_UTLST_EN_COURS", "IdCompteEnCours"), ("AFFRE_INPI_MONTANT_TTC", "MontantInpi"), ("AFFRE_WALLI_MONTANT_TTC", "MontantPortefeuille"), ("AFFRE_DATE_CREATION", "CreeLe"),
     ])
     {
-        Liens = ["IdCompteCreateur", "IdCompteEnCours"], Sommes = ["MontantInpi", "MontantPortefeuille"],
-        Jointure = "LEFT JOIN (SELECT utl.UTLST_ID_UTLST AS Id FROM dbo.UTILISATEUR AS utl) AS createur ON createur.Id = AFFRE_ID_UTLST_CREATION",
+        Liens = ["IdClient", "IdCompteCreateur", "IdCompteEnCours"], Sommes = ["MontantInpi", "MontantPortefeuille"],
+        Jointure = "LEFT JOIN (SELECT utl.UTLST_ID_UTLST AS Id FROM dbo.UTILISATEUR AS utl) AS createur ON createur.Id = AFFRE_ID_UTLST_CREATION " + Clients.ClientConnu("AFFRE_ID_CLIEN"),
         Conversions = new()
         {
             ["AFFRE_ID_UTLST_CREATION"] = new("l'agent, si RIG v2 l'a encore", "CASE WHEN createur.Id IS NOT NULL THEN {0} END") { Vides = "createur.Id IS NULL" },
+            ["AFFRE_ID_CLIEN"] = Clients.LeClient,
         },
         Rendues = new() { ["AFFRE_ID_UTLST_CREATION"] = AgentV2("IdCompteCreateur"), ["AFFRE_ID_UTLST_EN_COURS"] = AgentV2("IdCompteEnCours") },
     };

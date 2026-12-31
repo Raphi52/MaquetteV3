@@ -18,7 +18,7 @@ public static partial class TransmissionsInfogreffe
 
     /// <summary>EdiCpteClientEdiSortant._ClientsAExtraire : les clients en compte « à envoyer », hors comptes de procédure, comptes d'un autre greffe et comptes de service.</summary>
     private const string ComptesAEnvoyer = """
-        SELECT Id FROM rec.Client WHERE EtatEdi = '1' AND Type = 'C' AND EstComptePc = 0 AND CodeGreffe IS NULL AND Abrege NOT LIKE 'g.%' ORDER BY Id
+        SELECT Id FROM fac.ClientNomme WHERE EtatEdi = '1' AND Type = 'C' AND EstComptePc = 0 AND CodeGreffe IS NULL AND Abrege NOT LIKE 'g.%' ORDER BY Id
         """;
 
     /// <summary>ExtraireRig(greffe, client) : le compte, son numéro d'envoi, son nom et son état. RIG v2 colle la civilité au nom, sans espace.</summary>
@@ -31,7 +31,7 @@ public static partial class TransmissionsInfogreffe
 
     private static async Task<string?> ExtraireCompteAsync(SqlConnection baseGreffe, SqlConnection commune, string greffe, int id, string schemas, DateTime le, CancellationToken ct)
     {
-        var c = await LigneAsync(baseGreffe, "SELECT Abrege, Nom, Prenom, Civilite, Statut, NumeroEdi FROM rec.Client WHERE Id = @id AND EtatEdi = '1'", id, ct);
+        var c = await LigneAsync(baseGreffe, "SELECT Abrege, Nom, Prenom, Civilite, Statut, NumeroEdi FROM fac.ClientNomme WHERE Id = @id AND EtatEdi = '1'", id, ct);
         if (c is null) return null;   // envoyé depuis la lecture de la liste
         var (abrege, civilite, nom, envoi) = (c.Texte("Abrege").Trim(), c.Texte("Civilite").Trim(), c.Texte("Nom").Trim(), (c.Entier("NumeroEdi") ?? 0) + 1);
         var octets = FluxDuCompte(greffe, abrege, envoi, civilite, nom, c.Texte("Statut").Trim());
@@ -42,7 +42,7 @@ public static partial class TransmissionsInfogreffe
         var designation = $"{(civilite is "PM" or "" ? "" : civilite + " ")}{nom} {c.Texte("Prenom").Trim()}".Trim();
         await FluxSortants.EcrireAsync(commune, tx, CodeComptesClients, greffe, id, erreur is null ? EtatsFluxSortant.Extrait : EtatsFluxSortant.ErreurExtraction, octets, "XML",
             FluxEntrants.Couper($"{abrege} / {(designation.Length > 0 ? designation : "???")}", FluxEntrants.LongueurReference), erreur, le, ct);
-        await ExecuterAsync(baseGreffe, txGreffe, "UPDATE rec.Client SET EtatEdi = '2', NumeroEdi = @n, DateEdi = @le WHERE Id = @id;", ct, ("@n", envoi), ("@le", le), ("@id", id));
+        await ExecuterAsync(baseGreffe, txGreffe, "UPDATE fac.Client SET EtatEdi = '2', NumeroEdi = @n, DateEdi = @le WHERE Id = @id;", ct, ("@n", envoi), ("@le", le), ("@id", id));
         await tx.CommitAsync(ct);
         await txGreffe.CommitAsync(ct);
         return erreur;

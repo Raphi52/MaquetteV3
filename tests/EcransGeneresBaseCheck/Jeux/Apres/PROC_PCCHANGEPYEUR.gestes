@@ -55,5 +55,5 @@ valeur: N° PC = 26RJ7408
 valeur: Tiers payeur = DEBITEUR
 resultat: fait
 message: PC 2026RJ7408 : 3 factures et 0 encaissement affectés au tiers payeur DEBITEUR, qui devient le payeur par défaut de la PC.
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = 2470008 AND p.PYEUR_ID_CLIEN = 2470008 => 4
-controle: SELECT COUNT(*) FROM jeu.ProcedureCollectiveV2 AS pc JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = pc.PRCLL_ID_PYEUR WHERE pc.PRCLL_ID_PRCLL = 2470108 AND p.PYEUR_ID_CLIEN = 2470008 => 1
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN fac.PayeurNomme AS p ON p.Id = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = 2470008 AND p.IdClient = 2470008 => 4
+controle: SELECT COUNT(*) FROM jeu.ProcedureCollectiveV2 AS pc JOIN fac.PayeurNomme AS p ON p.Id = pc.PRCLL_ID_PYEUR WHERE pc.PRCLL_ID_PRCLL = 2470108 AND p.IdClient = 2470008 => 1

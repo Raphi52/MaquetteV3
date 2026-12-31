@@ -25,7 +25,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
             Duplication = true,
             // La grille : la dernière version de chaque article (LecteurArticles.cs, lot 13) ; Ajouter un principal ou un titre et sa
             // composition, Modifier toute la fenêtre de PROC_ARTICLE (versions par période, catégorie, paramètres divers, propagation) et
-            // Supprimer un article jamais facturé écrivent v2.ARTICLE, ARTICLE_COMPOSITION, ARTICLE_CORRESP et la demande close de RIG v2
+            // Supprimer un article jamais facturé écrivent fac.Article, ArticleComposant, CorrespondanceArticle et la demande close de RIG v2
             // (EcrivainArticles.cs, DoSauveAfterEtape ; lot 15 du plan-0b5d53ce). Son taux de TVA est celui de son groupe, remplacé par le
             // taux normal en vigueur (« Taux de TVA »).
             // « Période de validité » se devine en deux dates (Champ.Deviner) : la grille ouvrait deux champs date vides pour

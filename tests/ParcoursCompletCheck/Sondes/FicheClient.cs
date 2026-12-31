@@ -7,7 +7,7 @@ namespace ParcoursCompletCheck;
 /// (« Client 0 introuvable », 28/11/2026) -- la sonde ouvre la fiche du client de son Jeu et la compare à la base. Son GESTE : « Valider »
 /// la fiche modifiée (PROC_FCLIENT.DoSauveBeforeEtape de RIG v2 ; écriture : Serveur/Socle/EcransMain/EcritureClients.cs), joué par le
 /// pont (EnregistrerAsync) puis relu par la fiche et la liste : nom, prénom, téléphone, provision et courriel ; comparé à un SELECT de
-/// rec.Client et à la demande close à Q « Modification du client … » ; le jumeau refusé : changer le numéro de compte d'un client enregistré
+/// fac.ClientNomme et à la demande close à Q « Modification du client … » ; le jumeau refusé : changer le numéro de compte d'un client enregistré
 /// (OPE_IDENTIFICATION.cs:95, un champ figé).
 ///
 /// LE JEU : un nom composé avec prénom (S12FICHE), deux soldes validés, un particulier sans prénom et une personne morale.
@@ -20,8 +20,7 @@ public sealed class SondeFicheClient : ISondeEcran
     public string Code => "PROC_FCLIENT";
 
     public string? Jeu => JeuSonde.EnDeuxTemps(JeuComptable.Structure, JeuComptable.Donnees + $"""
-        SET IDENTITY_INSERT rec.Client ON;
-        INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, Groupe, ModePaiement, SeuilCompte, ReleveFacture, Email,
+        INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, Groupe, ModePaiement, SeuilCompte, ReleveFacture, Email,
                                 Telephone, Siren, DateDerniereModification, EstComptePc, EstCompteWeb, BlocNotes)
         VALUES ({Id}, 'S12FICHE', '41142002', 'DE LA ROCHE', 'Anne Marie', 'C', 'Mme', 'A', 'CL', 'VI', 150.00, 1, 'fiche12@greffe.example',
                 '0322000002', '412000002', '20260101', 0, 0, 'Client de la sonde du lot 12'),
@@ -29,10 +28,9 @@ public sealed class SondeFicheClient : ISondeEcran
                 '0322000002', '412000003', '20260101', 0, 0, NULL),
                ({Id + 2}, 'S12SANS', '41142004', 'DU VAL', NULL, 'C', 'M', 'A', 'CL', 'VI', 150.00, 1, NULL,
                 '0322000002', NULL, '20260101', 0, 0, NULL);
-        SET IDENTITY_INSERT rec.Client OFF;
-        INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, Pays)
+        INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, Pays)
         VALUES ({Id}, '3 place du Greffe', NULL, '80000', 'AMIENS', 1, 'FRA');
-        INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST)
+        INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte)
         VALUES ('20260101', 0, {Id}, 4200001), ('20260201', -42.50, {Id}, 4200001);
         """);
 
@@ -41,8 +39,8 @@ public sealed class SondeFicheClient : ISondeEcran
     private static async Task<PreuveSonde> DonneesFicheAsync(ContexteSonde c)
     {
         var vue = await EcranFicheClient.FicheAsync(c.ClientDe(JeuComptable.Agent), c.Greffe, Id);
-        var nom = await c.Valeur($"SELECT CONCAT(Nom, ' ', Prenom) FROM rec.Client WHERE Id = {Id}");
-        var soldes = await c.Valeur($"SELECT COUNT(*) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = {Id}");
+        var nom = await c.Valeur($"SELECT CONCAT(Nom, ' ', Prenom) FROM fac.ClientNomme WHERE Id = {Id}");
+        var soldes = await c.Valeur($"SELECT COUNT(*) FROM fac.SoldeClient WHERE IdClient = {Id}");
         return vue is { Mode: "serveur", Fiche: { Abrege: "S12FICHE", NomBrut: "DE LA ROCHE", Prenom: "Anne Marie" } f }
                && f.Nom == nom && f.Compte == "41142002" && f.Provision == 15000
                && vue.Mouvements.Length.ToString() == soldes && vue.Mouvements[^1].Solde == -4250
@@ -96,7 +94,7 @@ public sealed class SondeFicheClient : ISondeEcran
                 var complet = (attendu + " " + prenom).Trim();
                 var colonnes = await c.Valeur($"""
                     SELECT CONCAT(Nom, '|', COALESCE(Prenom, '(nul)'), '|', Telephone, '|', CAST(SeuilCompte * 100 AS bigint), '|', NumeroCompte, '|', Email)
-                    FROM rec.Client WHERE Id = {id}
+                    FROM fac.ClientNomme WHERE Id = {id}
                     """);
                 var mail = saisie.Mail ?? fiche.Mail;
                 if (relue is not { Mode: "serveur", Fiche: { TelPrincipal: "0322999912", Provision: 25000 } f }

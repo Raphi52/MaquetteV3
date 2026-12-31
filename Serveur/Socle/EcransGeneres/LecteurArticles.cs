@@ -286,7 +286,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     // ------------------------------------------------------------------------------------------------ LES ARTICLES ET LEUR LIGNEE
     // Lus par la fiche (sans transaction) et par EcrivainArticles (dans celle du geste) : une seule lecture des memes regles.
 
-    /// <summary>Une version d'article (une ligne de v2.ARTICLE) : ce que la fiche montre et que le geste reecrit.</summary>
+    /// <summary>Une version d'article (une ligne de fac.Article) : ce que la fiche montre et que le geste reecrit.</summary>
     internal sealed record ArticleLu(int Id, string Code, string Libelle, string LibelleCompl, string Type, decimal Prix, DateTime Application, string Statut,
                                      string Nomenclature, int? IdCategorie, double? NbTxBase, double? NbTxBaseFrais, IReadOnlyDictionary<string, string?> Divers,
                                      int? IdGroupe);

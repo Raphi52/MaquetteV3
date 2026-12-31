@@ -145,22 +145,18 @@ IF NOT EXISTS (SELECT 1 FROM fac.ArticleParEvenement WHERE Id = 2700201)
 SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
 
 -- Le client de la PC (compte PC, PRCLL_ID_CLIEN) : la facture de la contestation part a ce client (FacturationV2.PreparerAsync, clientParDefaut).
--- La facture de la contestation part a ce client (EcritureFactures.TiersPayeurPcAsync) : il lui faut une adresse (rec.ClientAdresse, ci-dessus).
-IF NOT EXISTS (SELECT 1 FROM rec.Client WHERE Id = 990301)
+-- La facture de la contestation part a ce client (EcritureFactures.TiersPayeurPcAsync) : il lui faut une adresse (fac.AdresseDeClient, ci-dessus).
+IF NOT EXISTS (SELECT 1 FROM fac.ClientNomme WHERE Id = 990301)
 BEGIN
-    SET IDENTITY_INSERT rec.Client ON;
-    INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, EstComptePc, EstCompteWeb, AssujettiTva) VALUES
+    INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, EstComptePc, EstCompteWeb, AssujettiTva) VALUES
         (990301, '27EX0301', '41100301', N'CLIENT PC LOT 27', 'C', 'A', 'PC', 1, 0, 0);
-    SET IDENTITY_INSERT rec.Client OFF;
     -- L'adresse du client : sans elle, la creation du tiers payeur de la PC refuse la facture (EcritureFactures.TiersPayeurPcAsync).
     SET IDENTITY_INSERT rcs.Adresse ON;
     INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, TypeSpecial, ValeurSpecial) VALUES
         (2700301, '2', NULL, NULL, 'rue du Facture', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
     SET IDENTITY_INSERT rcs.Adresse OFF;
-    SET IDENTITY_INSERT rec.ClientAdresse ON;
-    INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+    INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
         (2700302, 990301, '2 rue du Facture', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 2700301);
-    SET IDENTITY_INSERT rec.ClientAdresse OFF;
 END
 
 -- La contestation 2202111 (facture) : une creance de contestation de la PC L12PC0001, 250,00 EUR rejetes, avec une adresse de creancier.

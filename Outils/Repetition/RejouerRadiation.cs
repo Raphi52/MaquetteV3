@@ -123,8 +123,8 @@ internal static partial class RejouerFormalite
                 saisie["Éditions › Sans annonce BODACC"] = action["ACTRC_ID_BDCRC"] is null ? "true" : "";
                 reclamations = Convert.ToInt32((await Q("SELECT ISNULL(MAX(ARTUT_QUANTITE), 0) AS n FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n AND ARTUT_CODE_ARTICLE LIKE '%RCREJ'")).Single()["n"], CultureInfo.InvariantCulture);
                 saisie["Facturation › Client à facturer"] = T((await LireAsync(v3, """
-                    SELECT TOP (1) c.Abrege FROM rec.Client AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
-                      AND EXISTS (SELECT 1 FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
+                    SELECT TOP (1) c.Abrege FROM fac.ClientNomme AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
+                      AND EXISTS (SELECT 1 FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
                     """)).Single(), "Abrege");
             }
             else

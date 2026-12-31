@@ -186,14 +186,12 @@ internal static class BancGuichet
             INSERT INTO jeu.DirigeantPhysique (Id, Civilite, NomUsage, Prenom, Patronyme, Prenoms) VALUES (3191001, 'M', 'MARTIN', 'Jean', 'MARTIN-ETAT-CIVIL', 'Jean Pierre'),
                                                (3191002, 'MME', 'SUPPRIMEE', 'Anne', NULL, NULL), (3191004, 'M', 'DURAND', 'Paul', NULL, NULL);
             INSERT INTO jeu.DirigeantMoral (Id, Denomination) VALUES (3191003, 'HOLDING BETA');
-            SET IDENTITY_INSERT rec.Client ON;
-            INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, EstComptePc, EstCompteWeb) VALUES
+            INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, EstComptePc, EstCompteWeb) VALUES
                 (3190701, 'CABG', '41100001', 'CABINET GUICHET', NULL, 'C', 'PM', 'A', 'CH', 0, 0),
                 (3190702, 'SANSADR', '41100002', 'CLIENT SANS ADRESSE', NULL, 'C', 'PM', 'A', 'CH', 0, 0),
                 (3190703, 'CABDORT', '41100003', 'CABINET ENDORMI', NULL, 'C', 'PM', 'S', 'CH', 0, 0),
                 (3190704, 'TOQUE', '41100004', 'AVOCAT A LA TOQUE', NULL, 'C', 'PM', 'A', 'CH', 0, 0);
-            SET IDENTITY_INSERT rec.Client OFF;
-            INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+            INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
                 (3190701, '4 rue DU CABINET', '13200', 'ARLES', 1, 'P', 'FRA', 3190804),
                 (3190704, 'PALAIS DE JUSTICE', '13200', 'ARLES', 1, 'T', 'FRA', 3190805);
             SET IDENTITY_INSERT fac.TauxTva ON;
@@ -336,29 +334,29 @@ internal static class BancGuichet
             $"ajouter à un groupement inconnu : refusé au mot près (GroupementManuelIntrouvable) (lu : « {rGi.Message} »)");
 
         // --- 2. LE CLIENT : l'intéressé (créé, puis repris), le dirigeant (le premier non supprimé, « prénom nom »), un client tapé.
-        var clients0 = await Compter("rec.Client");
+        var clients0 = await Compter("fac.ClientNomme");
         var (sI, rI) = await Client(new() { [RoutesGuichetCommandesWeb.ChampMode] = "Interesse", [RoutesGuichetCommandesWeb.ChampDossier] = "3190001" });
         var interesse = Id(rI);
         Exiger(sI == HttpStatusCode.OK && rI.Ids[1] == "DI" + interesse.ToString("D8", CultureInfo.InvariantCulture)
-               && await Valeur($"SELECT CONCAT(Type, '|', Nom, '|', Civilite, '|', Statut, '|', ModePaiement, '|', NumeroCompte, '|', Abrege) FROM rec.Client WHERE Id = {interesse}")
+               && await Valeur($"SELECT CONCAT(Type, '|', Nom, '|', Civilite, '|', Statut, '|', ModePaiement, '|', NumeroCompte, '|', Abrege) FROM fac.ClientNomme WHERE Id = {interesse}")
                   == $"D|ALPHA GUICHET SARL|PM|A|CH|41100999|DI{interesse:D8}"
-               && await Valeur($"SELECT CONCAT(IdAdresse, '|', ParDefaut, '|', TypeAdresse, '|', LigneAdresse) FROM rec.ClientAdresse WHERE IdClient = {interesse}")
+               && await Valeur($"SELECT CONCAT(IdAdresse, '|', ParDefaut, '|', TypeAdresse, '|', LigneAdresse) FROM fac.AdresseDeClient WHERE IdClient = {interesse}")
                   == "3190801|1|P|1 rue DES GUICHETS",
             $"retenir l'intéressé : client divers créé (D, « PM », CH, compte du greffe 41100999, abrégé DI + 8 chiffres), adresse par défaut du siège "
             + $"(lu : « {rI.Message} »)");
         var (_, rI2) = await Client(new() { [RoutesGuichetCommandesWeb.ChampMode] = "Interesse", [RoutesGuichetCommandesWeb.ChampDossier] = "3190001" });
-        Exiger(rI2.Fait && Id(rI2) == interesse && await Compter("rec.Client") == (int.Parse(clients0, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture),
+        Exiger(rI2.Fait && Id(rI2) == interesse && await Compter("fac.ClientNomme") == (int.Parse(clients0, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture),
             $"retenir l'intéressé une seconde fois : le client divers identique est REPRIS, pas dupliqué (ClientDiversRepository.ReprendreAsync) (lu : « {rI2.Message} »)");
         var (sD, rD) = await Client(new() { [RoutesGuichetCommandesWeb.ChampMode] = "Dirigeant", [RoutesGuichetCommandesWeb.ChampDossier] = "3190001" });
         var dirigeant = Id(rD);
-        Exiger(sD == HttpStatusCode.OK && await Valeur($"SELECT CONCAT(Nom, '|', Civilite, '|', ISNULL(Prenom, '-')) FROM rec.Client WHERE Id = {dirigeant}") == "Jean MARTIN|M|-"
-               && await Valeur($"SELECT IdAdresse FROM rec.ClientAdresse WHERE IdClient = {dirigeant}") == "3190802",
+        Exiger(sD == HttpStatusCode.OK && await Valeur($"SELECT CONCAT(Nom, '|', Civilite, '|', ISNULL(Prenom, '-')) FROM fac.ClientNomme WHERE Id = {dirigeant}") == "Jean MARTIN|M|-"
+               && await Valeur($"SELECT IdAdresse FROM fac.AdresseDeClient WHERE IdClient = {dirigeant}") == "3190802",
             $"retenir le dirigeant : le premier NON supprimé par n° d'ordre, « prénom nom » d'usage, sa civilité et son adresse (lu : « {rD.Message} »)");
         async Task RefusClient(string quoi, Dictionary<string, string> valeurs, string message)
         {
-            var avant = await Compter("rec.Client");
+            var avant = await Compter("fac.ClientNomme");
             var (s, r) = await Client(valeurs);
-            Exiger(s == HttpStatusCode.UnprocessableEntity && r.Message == message && await Compter("rec.Client") == avant,
+            Exiger(s == HttpStatusCode.UnprocessableEntity && r.Message == message && await Compter("fac.ClientNomme") == avant,
                 $"client, {quoi} : refusé au mot près de NéoRIG, aucun client écrit (lu : « {r.Message} »)");
         }
         await RefusClient("dirigeant d'un dossier A1", new() { [RoutesGuichetCommandesWeb.ChampMode] = "Dirigeant", [RoutesGuichetCommandesWeb.ChampDossier] = "3190003" },
@@ -379,7 +377,7 @@ internal static class BancGuichet
         var dupont = Id(rN);
         var (_, rN2) = await Client(nouveau);
         Exiger(sN == HttpStatusCode.OK && Id(rN2) == dupont
-               && await Valeur($"SELECT CONCAT(Type, '|', Nom, '|', Prenom, '|', Civilite) FROM rec.Client WHERE Id = {dupont}") == "D|DUPONT|Pierre|M"
+               && await Valeur($"SELECT CONCAT(Type, '|', Nom, '|', Prenom, '|', Civilite) FROM fac.ClientNomme WHERE Id = {dupont}") == "D|DUPONT|Pierre|M"
                && await Compter("rcs.Adresse") == (int.Parse(adresses0, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture),
             "nouveau client divers : créé avec son adresse (une seule), puis REPRIS à l'identique (même civilité, nom, prénom, adresse)");
         Exiger(GuichetCommandesWeb.AucunDirigeant == "Ce dossier n'a pas de dirigeant à retenir comme client."

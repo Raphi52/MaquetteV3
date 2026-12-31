@@ -183,7 +183,7 @@ internal static class EditionsRcsV2
     {
         string designation;
         string? courriel;
-        await using (var r = await geste.LireAsync("SELECT LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))) AS Designation, c.Email FROM rec.Client AS c WHERE c.Id = @c",
+        await using (var r = await geste.LireAsync("SELECT LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))) AS Designation, c.Email FROM fac.ClientNomme AS c WHERE c.Id = @c",
                          ct, new SqlParameter("@c", idClient)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -194,7 +194,7 @@ internal static class EditionsRcsV2
         var toque = false;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) a.Id, CONVERT(bit, CASE WHEN ISNULL(a.TypeSpecial, '') IN ('B', 'C', 'T', 'O') OR LEN(ISNULL(a.ValeurSpecial, '')) > 0 THEN 1 ELSE 0 END) AS Toque
-            FROM rec.ClientAdresse AS ca JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
+            FROM fac.AdresseDeClient AS ca JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             WHERE ca.IdClient = @c AND ca.ParDefaut = 1 ORDER BY ca.Id
             """, ct, new SqlParameter("@c", idClient)))
             if (await r.ReadAsync(ct))
@@ -513,7 +513,7 @@ internal static class EditionsRcsV2
     /// <summary>Le client actif d'abrege <paramref name="abrege"/> (TabEditLot2Destinataires : la recherche d'un client) ; null sinon.</summary>
     private static async Task<int?> ClientParAbregeAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) c.Id FROM rec.Client AS c WHERE c.Abrege = @a AND ISNULL(c.Statut, 'A') <> 'S' ORDER BY c.Id", ct,
+        await using var r = await geste.LireAsync("SELECT TOP (1) c.Id FROM fac.ClientNomme AS c WHERE c.Abrege = @a AND ISNULL(c.Statut, 'A') <> 'S' ORDER BY c.Id", ct,
             new SqlParameter("@a", abrege));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }

@@ -44,22 +44,23 @@ internal static partial class BancJudiciaire
         foreach (var p in await Lire(b.Rig, "SELECT PARAM_CODE c, PARAM_VALEUR v FROM PARAMETRAGE WHERE PARAM_CODE LIKE 'CJUD%'"))
             await Lire(b.Greffe, "INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (@c, @c, @v)", ("@c", p["c"]), ("@v", p["v"]));
         // Les clients : en compte, ceux que RIG v2 a factures, ceux au nom d'un avocat ; leurs adresses et celles des avocats.
-        await Lire(b.Greffe, "DELETE FROM rec.ClientAdresse; DELETE FROM rec.Client; DELETE FROM rcs.Adresse;");
+        await Lire(b.Greffe, "DELETE FROM fac.ClientAdresse; DELETE FROM fac.Client; DELETE FROM rcs.Adresse;");
         var factures = string.Join(",", (await Lire(b.Rig, $"SELECT DISTINCT a.ARTUT_ID_CLIEN c FROM dbo.DEMAT_RPJC_ENR e JOIN dbo.DEMANDE d ON d.DMND_ID_DMND = e.RPJCE_ID_DMND JOIN dbo.ARTICLE_UTILISE a ON a.ARTUT_NUM_DEMANDE = d.DMND_NUM_DEMANDE WHERE e.RPJCE_ID_RPJCE IN ({ids})")).Select(l => l["c"]));
         var clients = $"""
             SELECT c.CLIEN_ID_CLIEN FROM dbo.CLIENT c WHERE c.CLIEN_TYPE = 'C' OR c.CLIEN_NUMERO_COMPTE = '99999999' OR (c.CLIEN_TYPE = 'D' AND c.CLIEN_NOM IN (SELECT MNDTR_NOM FROM dbo.MANDATAIRE WHERE MNDTR_ACTIF = 1))
                 OR c.CLIEN_ID_CLIEN IN ({(factures.Length == 0 ? "0" : factures)})
             """;
-        foreach (var (table, cible, cle, ou) in new[] { ("CLIENT", "rec.Client", "CLIEN_ID_CLIEN", $"CLIEN_ID_CLIEN IN ({clients})"), ("CLIENT_ADRESSE", "rec.ClientAdresse", "CLIAD_ID_CLIAD", $"CLIAD_ID_CLIEN IN ({clients})") })
-        {
-            var regle = ReglesFichesV3.Fiches.Single(f => f.Recopie.TableV3 == cible).Recopie;
-            await Copier(b, $"SELECT {cle} AS Id, {string.Join(", ", regle.Correspondance!.Where(c => c.V3 != "IdCompteRattachement").Select(c => $"{c.V2} AS [{c.V3}]"))}{(table == "CLIENT" ? ", CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM dbo.CLIENT x WHERE x.CLIEN_ABREGE = CLIENT.CLIEN_ABREGE AND x.CLIEN_ID_CLIEN < CLIENT.CLIEN_ID_CLIEN) THEN 1 ELSE 0 END) DoublonHerite" : "")} FROM dbo.{table} WHERE {ou}", cible);
-        }
+        // Les adresses d'abord : celle d'un client les nomme (jeu.ClientAdresse).
         await Copier(b, $"""
             SELECT ADRBS_ID_ADRBS Id, ADRBS_NUM_VOIE NumeroVoie, ADRBS_COMPLEMENT_NO ComplementNumero, ADRBS_TYPE_VOIE TypeVoie, ADRBS_NOM_VOIE NomVoie, ADRBS_CODE_POSTAL CodePostal, ADRBS_LOCALITE_POSTALE Localite, ADRBS_CEDEX Cedex, ADRBS_BOITE_POSTALE BoitePostale,
                    ADRBS_PAYS Pays, ADRBS_PRE_ADRESSE PreAdresse, ADRBS_SUITE_ADRESSE SuiteAdresse, ADRBS_TYPE_SPECIAL TypeSpecial, ADRBS_VALEUR_SPECIAL ValeurSpecial, CONVERT(bit, 0) EstInconnue
             FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS IN (SELECT CLIAD_ID_ADRBS FROM dbo.CLIENT_ADRESSE WHERE CLIAD_ID_CLIEN IN ({clients})) OR ADRBS_ID_ADRBS IN (SELECT MNDTR_ID_ADRBS FROM dbo.MANDATAIRE)
             """, "rcs.Adresse");
+        foreach (var (table, cible, cle, ou) in new[] { ("CLIENT", "jeu.Client", "CLIEN_ID_CLIEN", $"CLIEN_ID_CLIEN IN ({clients})"), ("CLIENT_ADRESSE", "jeu.ClientAdresse", "CLIAD_ID_CLIAD", $"CLIAD_ID_CLIEN IN ({clients})") })
+        {
+            var regle = ReglesFichesV3.Fiches.Single(f => f.Recopie.TableV3 == cible.Replace("jeu.", "rec.", StringComparison.Ordinal)).Recopie;
+            await Copier(b, $"SELECT {cle} AS Id, {string.Join(", ", regle.Correspondance!.Where(c => c.V3 != "IdCompteRattachement").Select(c => $"{c.V2} AS [{c.V3}]"))} FROM dbo.{table} WHERE {ou}", cible);
+        }
     }
 
     private static readonly byte[] PdfFabrique = Fabriquer();
@@ -203,9 +204,9 @@ internal static partial class BancJudiciaire
             foreach (var (quoi, v2, v3) in new (string, string, string)[]
             {
                 ("article", "SELECT a.ARTUT_CODE_ARTICLE, a.ARTUT_QUANTITE, a.ARTUT_PRIX_UHT, a.ARTUT_TAUX_TVA, a.ARTUT_MONTANT_TTC, a.ARTUT_LIBELLE, a.ARTUT_COMMENTAIRE, a.ARTUT_ID_AFFRE, a.ARTUT_MONTANT_INPI, a.ARTUT_MONTANT_BODACC, a.ARTUT_MONTANT_AUTRE, c.CLIEN_ABREGE client, (SELECT x.ARTUT_CODE_ARTICLE FROM ARTICLE_UTILISE x WHERE x.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE) titre FROM ARTICLE_UTILISE a JOIN CLIENT c ON c.CLIEN_ID_CLIEN = a.ARTUT_ID_CLIEN WHERE a.ARTUT_NUM_DEMANDE = @d AND a.ARTUT_DATE_CREATION <= @fin ORDER BY a.ARTUT_ID_ARTUT",
-                            "SELECT a.ARTUT_CODE_ARTICLE, a.ARTUT_QUANTITE, a.ARTUT_PRIX_UHT, a.ARTUT_TAUX_TVA, a.ARTUT_MONTANT_TTC, a.ARTUT_LIBELLE, a.ARTUT_COMMENTAIRE, a.ARTUT_ID_AFFRE, a.ARTUT_MONTANT_INPI, a.ARTUT_MONTANT_BODACC, a.ARTUT_MONTANT_AUTRE, c.Abrege client, (SELECT x.ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE x WHERE x.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE) titre FROM v2.ARTICLE_UTILISE a JOIN rec.Client c ON c.Id = a.ARTUT_ID_CLIEN WHERE a.ARTUT_NUM_DEMANDE = @d ORDER BY a.ARTUT_ID_ARTUT"),
+                            "SELECT a.ARTUT_CODE_ARTICLE, a.ARTUT_QUANTITE, a.ARTUT_PRIX_UHT, a.ARTUT_TAUX_TVA, a.ARTUT_MONTANT_TTC, a.ARTUT_LIBELLE, a.ARTUT_COMMENTAIRE, a.ARTUT_ID_AFFRE, a.ARTUT_MONTANT_INPI, a.ARTUT_MONTANT_BODACC, a.ARTUT_MONTANT_AUTRE, c.Abrege client, (SELECT x.ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE x WHERE x.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE) titre FROM v2.ARTICLE_UTILISE a JOIN fac.ClientNomme c ON c.Id = a.ARTUT_ID_CLIEN WHERE a.ARTUT_NUM_DEMANDE = @d ORDER BY a.ARTUT_ID_ARTUT"),
                 ("facture", $"SELECT FACTU_MONTANT_TTC, FACTU_MONTANT_TVA, FACTU_REFERENCES_CLIENT, FACTU_COMMENTAIRE, FACTU_ALATTENTION, FACTU_DESIGNATION_FACTURATION, FACTU_LIGNE_ADRESSE_FACTURATION, FACTU_SUITE_ADRESSE_FACTURATION, FACTU_CODE_POSTAL_FACTURATION, FACTU_LOCALITE_POSTALE_FACTURATION, FACTU_TYPE_PIECE, (SELECT CLIEN_ABREGE FROM CLIENT WHERE CLIEN_ID_CLIEN = FACTU_ID_CLIEN) client FROM FACTURE WHERE FACTU_NUMERO_FACTURE = '{V(t["facture"])}'",
-                            "SELECT FACTU_MONTANT_TTC, FACTU_MONTANT_TVA, FACTU_REFERENCES_CLIENT, FACTU_COMMENTAIRE, FACTU_ALATTENTION, FACTU_DESIGNATION_FACTURATION, FACTU_LIGNE_ADRESSE_FACTURATION, FACTU_SUITE_ADRESSE_FACTURATION, FACTU_CODE_POSTAL_FACTURATION, FACTU_LOCALITE_POSTALE_FACTURATION, FACTU_TYPE_PIECE, (SELECT Abrege FROM rec.Client WHERE Id = FACTU_ID_CLIEN) client FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @d"),
+                            "SELECT FACTU_MONTANT_TTC, FACTU_MONTANT_TVA, FACTU_REFERENCES_CLIENT, FACTU_COMMENTAIRE, FACTU_ALATTENTION, FACTU_DESIGNATION_FACTURATION, FACTU_LIGNE_ADRESSE_FACTURATION, FACTU_SUITE_ADRESSE_FACTURATION, FACTU_CODE_POSTAL_FACTURATION, FACTU_LOCALITE_POSTALE_FACTURATION, FACTU_TYPE_PIECE, (SELECT Abrege FROM fac.ClientNomme WHERE Id = FACTU_ID_CLIEN) client FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @d"),
                 ("événement", Evenement("dbo."), Evenement("v2.")),
                 ("édition", Editions("dbo."), Editions("v2.")),
                 ("pièce classée", Piece("dbo.", piece), Piece("v2.", piece)),

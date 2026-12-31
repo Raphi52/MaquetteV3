@@ -79,7 +79,7 @@ internal sealed class EcrivainLettresChequesGroupees : IEcrivainEcran
         // Un seul client divers par liste (CmdCharger_Click) : celui de la première ligne cochée.
         var client = cochees[0].Client;
         string? abrege;
-        await using (var r = await geste.LireAsync("SELECT Abrege FROM rec.Client WHERE Id = @c AND Type = 'D'", ct, new SqlParameter("@c", client)))
+        await using (var r = await geste.LireAsync("SELECT Abrege FROM fac.ClientNomme WHERE Id = @c AND Type = 'D'", ct, new SqlParameter("@c", client)))
             abrege = await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : null;
         var erreurs = new List<ChampEnErreur>();
         if (abrege is null) return IssueGeste.Refuser(IssueGeste.Ligne(cochees[0].Id, "Le type de client selectionné est incorrect."));
@@ -698,7 +698,7 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
             var (colonne, valeur, refus) = abrege.Length > 0
                 ? ("Abrege", abrege, (LecteurChequesPerdus.ColAbrege, "Aucun client ne correspond à cet abrégé !"))
                 : ("Nom", nom, (LecteurChequesPerdus.ColNom, "Aucun client ne correspond à ce nom !"));
-            await using var r = await geste.LireAsync($"SELECT TOP (1) Id, Abrege, Nom FROM rec.Client WHERE {colonne} = @valeur ORDER BY Id", ct, new SqlParameter("@valeur", valeur));
+            await using var r = await geste.LireAsync($"SELECT TOP (1) Id, Abrege, Nom FROM fac.ClientNomme WHERE {colonne} = @valeur ORDER BY Id", ct, new SqlParameter("@valeur", valeur));
             if (await r.ReadAsync(ct)) client = (r.GetInt32(0), FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Nom"));
             else erreurs.Add(new ChampEnErreur(refus.Item1, refus.Item2));
         }
@@ -749,7 +749,7 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
         await using var r = await geste.LireAsync("""
             SELECT e.ENCER_ID_ENCER, e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, e.ENCER_ID_AFFAIRE, c.Abrege, b.Code AS CodeBanque
             FROM v2.ENCAISSEMENT_EMIS_RATES AS e WITH (UPDLOCK, HOLDLOCK)
-            LEFT JOIN rec.Client AS c ON c.Id = e.ENCER_ID_CLIENT LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
+            LEFT JOIN fac.ClientNomme AS c ON c.Id = e.ENCER_ID_CLIENT LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
             WHERE e.ENCER_ID_ENCER = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
@@ -768,7 +768,7 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
         await using (var r = await geste.LireAsync($"""
             SELECT e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, c.Abrege, ISNULL(c.Nom, f.Designation) AS Nom, b.Code AS CodeBanque
             FROM v2.ENCAISSEMENT_EMIS_RATES AS e
-            LEFT JOIN rec.Client AS c ON c.Id = e.ENCER_ID_CLIENT AND e.ENCER_ID_CLIENT <> 0
+            LEFT JOIN fac.ClientNomme AS c ON c.Id = e.ENCER_ID_CLIENT AND e.ENCER_ID_CLIENT <> 0
             LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
             OUTER APPLY (SELECT TOP (1) cf.Designation FROM fac.LigneEcriture AS l INNER JOIN fac.Fournisseur AS cf ON cf.Id = l.IdFournisseur
                          WHERE e.ENCER_ID_AFFAIRE IS NULL AND l.Id = e.ENCER_ID_CLECR) AS f

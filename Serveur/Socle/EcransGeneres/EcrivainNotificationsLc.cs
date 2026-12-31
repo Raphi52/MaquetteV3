@@ -111,7 +111,7 @@ internal static class NotificationsLcV2
     }
 
     // La requête de ChargementDonnees (:820-860) dans la base V3 : ACTION_RCS = rcs.Action, DOSSIER_RCS = rcs.Dossier, ENTREPRISE =
-    // rcs.Identite, CLIENT = rec.Client, UTILISATEUR = soc.Compte (IdV2) ; les autres tables sont celles de RIG v2 (v2.*). Rang 1 : la ligne
+    // rcs.Identite, CLIENT = fac.ClientNomme, UTILISATEUR = soc.Compte (IdV2) ; les autres tables sont celles de RIG v2 (v2.*). Rang 1 : la ligne
     // gardée d'une notification (strIDPrec, :872-875).
     private const string Requete = """
         SELECT l.* FROM (
@@ -120,7 +120,7 @@ internal static class NotificationsLcV2
                    s.NumeroGestion, s.Siren, t.R_TYPENOTIFI_CODE_TARIF AS CodeTarif, a.DateArrivee, p.DateCfe, cn.Abrege AS AbregeClient,
                    cg.Libelle AS Greffe, cg.NomGreffe AS NomGreffe, cg.TauxTva AS TauxTva,
                    d.Nom AS NomDemande, e.Denomination, e.Civilite, n.NTFXML_ID_ENCMT AS Encaissement,
-                   CASE WHEN EXISTS (SELECT 1 FROM rec.Client AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
+                   CASE WHEN EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
                    LTRIM(RTRIM(CONCAT(u.Civilite, ' ', u.Nom))) AS Contact,
                    ROW_NUMBER() OVER (PARTITION BY n.NTFXML_ID_NTFXML ORDER BY f.FACTU_NUMERO_FACTURE DESC, cn.Abrege, d.NumeroDemande) AS Rang
             FROM v2.NOTIFICATION_RCS_XML AS n
@@ -129,7 +129,7 @@ internal static class NotificationsLcV2
             INNER JOIN v2.TYPE_NOTIFICATION AS t ON t.R_TYPENOTIFI_VALEUR = n.NTFXML_TYPE_NOTIFICATION
             INNER JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
             INNER JOIN rcs.Dossier AS s ON s.Id = a.IdDossier AND s.Id = d.IdDossier
-            INNER JOIN rec.Client AS cn ON cn.Id = d.IdClient
+            INNER JOIN fac.ClientNomme AS cn ON cn.Id = d.IdClient
             INNER JOIN ref.Greffe AS cg ON cg.Code = n.NTFXML_CODE_GREFFE
             INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUM_DEMANDE = d.NumeroDemande
             INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
@@ -160,9 +160,9 @@ internal static class NotificationsLcV2
             if (c.Payees || tous) etats.Add("n.NTFXML_ID_ENCMT > 1");
             filtres.Add("(" + string.Join(" OR ", etats) + ")");
             filtres.Add(c.Edi
-                ? "EXISTS (SELECT 1 FROM rec.Client AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A')"
-                : "(EXISTS (SELECT 1 FROM rec.Client AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut <> 'A') " +
-                  "OR NOT EXISTS (SELECT 1 FROM rec.Client AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE))");
+                ? "EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A')"
+                : "(EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut <> 'A') " +
+                  "OR NOT EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE))");
             if (c.Edi && c.Greffe is not null) { filtres.Add("n.NTFXML_CODE_GREFFE = @greffe"); parametres.Add(new SqlParameter("@greffe", c.Greffe)); }
             // CDSup / CDInf : du début du jour à 23:59:59 (:863).
             filtres.Add("f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION <= @au");
@@ -431,7 +431,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
         if (edi)
         {
             // Solde_FacturesEDI (:2004-2014) : le client spécial des notifications EDI.
-            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = 'DGREFFE' ORDER BY Id", ct))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.ClientNomme WHERE Abrege = 'DGREFFE' ORDER BY Id", ct))
                 if (await r.ReadAsync(ct)) dgreffe = r.GetInt32(0);
             if (dgreffe is null) return IssueGeste.Refuser("Le client spécial pour les notifications EDI 'DGREFFE' est introuvable. Veuillez contacter AMITEL pour demander la création de ce client.");
         }
@@ -547,7 +547,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
     {
         int? idClient = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) c.Id FROM rec.Client AS c INNER JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id
+            SELECT TOP (1) c.Id FROM fac.ClientNomme AS c INNER JOIN fac.AdresseDeClient AS a ON a.IdClient = c.Id
             WHERE c.Nom = @nom AND c.BlocNotes = @bloc ORDER BY c.Id
             """, ct, new SqlParameter("@nom", n.Greffe), new SqlParameter("@bloc", NotificationsLcV2.BlocNotes)))
             if (await r.ReadAsync(ct)) idClient = r.GetInt32(0);
@@ -579,27 +579,26 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
         };
         if (idClient is null)
         {
-            var id = await geste.InsererAsync("rec.Client", "Id", new Dictionary<string, object?>
+            var id = await ClientsFac.CreerAsync(geste, new Dictionary<string, object?>
             {
                 ["Abrege"] = "TEMPO", ["NumeroCompte"] = "41100100", ["Nom"] = n.Greffe, ["Type"] = "D", ["Statut"] = "A", ["ModePaiement"] = "CH",
                 ["AssujettiTva"] = true, ["ReleveFacture"] = true, ["BlocNotes"] = NotificationsLcV2.BlocNotes, ["EstComptePc"] = false, ["EstCompteWeb"] = false,
                 ["DateDerniereModification"] = geste.Maintenant, ["IdCompteRattachement"] = geste.Agent.Id,
             }, ct);
             var abrege = "DI" + id.ToString("D8", CultureInfo.InvariantCulture);
-            await geste.EcrireAsync("UPDATE rec.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", abrege), new SqlParameter("@id", id));
+            await geste.EcrireAsync("UPDATE fac.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", abrege), new SqlParameter("@id", id));
             if (trouve)
-                await geste.InsererAsync("rec.ClientAdresse", "Id", new Dictionary<string, object?>(valeurs) { ["IdClient"] = id, ["ParDefaut"] = true, ["TypeAdresse"] = "P" }, ct);
+                await ClientsFac.AdresserAsync(geste, id, new Dictionary<string, object?>(valeurs) { ["ParDefaut"] = true, ["TypeAdresse"] = "P" }, ct);
             traces.Add(new TraceGeste("client", $"le client {abrege} ({n.Greffe})", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Abrege = abrege, Nom = n.Greffe, Greffe = n.CodeGreffe }));
             idClient = id;
         }
         else if (trouve)
         {
-            await geste.EcrireAsync("""
-                UPDATE rec.ClientAdresse SET LigneAdresse = @ligne, CodePostal = @cp, Localite = @localite, SuiteAdresse = @suite, Pays = 'FRA', IdAdresse = @adresse
-                WHERE Id = (SELECT TOP (1) x.Id FROM rec.ClientAdresse AS x WHERE x.IdClient = @c ORDER BY x.Id)
-                """, ct, new SqlParameter("@ligne", ligne), new SqlParameter("@cp", cp ?? ""), new SqlParameter("@localite", ville), new SqlParameter("@suite", suite ?? ""),
-                new SqlParameter("@adresse", (object?)idAdresse ?? DBNull.Value), new SqlParameter("@c", idClient.Value));
+            int? premiere = null;
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.ClientAdresse WHERE IdClient = @c ORDER BY Id", ct, new SqlParameter("@c", idClient.Value)))
+                if (await r.ReadAsync(ct)) premiere = r.GetInt32(0);
+            if (premiere is { } p) await ClientsFac.ChangerAdresseAsync(geste, p, valeurs, ct);
             traces.Add(new TraceGeste("client", $"l'adresse du client du greffe {n.Greffe}", idClient.Value.ToString(CultureInfo.InvariantCulture), "a modifie", null,
                 new { Ligne = ligne, CodePostal = cp, Localite = ville }));
         }
@@ -640,7 +639,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
     private static async Task<string> AdresseClientGreffeAsync(GesteEnCours geste, string codeGreffe, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.Client AS c INNER JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id
+            SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.ClientNomme AS c INNER JOIN fac.AdresseDeClient AS a ON a.IdClient = c.Id
             WHERE c.CodeGreffe = @g ORDER BY c.Id, a.Id
             """, ct, new SqlParameter("@g", codeGreffe));
         if (!await r.ReadAsync(ct)) return "\r\n ";

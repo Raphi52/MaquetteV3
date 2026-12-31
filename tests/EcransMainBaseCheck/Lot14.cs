@@ -109,43 +109,33 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
 
     // ============================================================ C-D. CLIENTS ET FICHE CLIENT (LectureClients.cs)
     // 2400701 « en compte » actif (groupe AV), sept soldes, deux factures, une ventilation et son encaissement, un contact ;
-    // 2400702 web bloque ; 2400703 de type « A » (pas un client en compte) et 2400704 d'un groupe absent de CLIENT_GROUPE_REF : ecartes.
+    // 2400702 web bloque ; 2400703 de type « D » (pas un client en compte) et 2400704 sans groupe : ecartes.
     private async Task ClientsAsync()
     {
         await Sql("""
-            IF OBJECT_ID(N'v2.CLIENT_GROUPE_REF') IS NULL
-                CREATE TABLE v2.CLIENT_GROUPE_REF (R_CLIENTGROU_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_CLIENTGROU_LIBELLE_ECRAN varchar(35) NOT NULL);
-            IF OBJECT_ID(N'v2.CLIENT_CONTACT') IS NULL
-                CREATE TABLE v2.CLIENT_CONTACT (CLICO_ID_CLICO int NOT NULL PRIMARY KEY, CLICO_ID_CLIEN int NULL, CLICO_NOM varchar(70) NULL,
-                    CLICO_PRENOM varchar(70) NULL, CLICO_TELEPHONE varchar(20) NULL, CLICO_FONCTION varchar(70) NULL, CLICO_SERVICE varchar(70) NULL,
-                    CLICO_FAX varchar(20) NULL, CLICO_EMAIL varchar(100) NULL, CLICO_PORTABLE varchar(20) NULL);
-            """);
-        await Sql("""
-            INSERT INTO v2.CLIENT_GROUPE_REF VALUES ('AV', 'Avocats'), ('WB', 'Web');
-            SET IDENTITY_INSERT rec.Client ON;
-            INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb, Groupe, Statut, Siren, Email,
+            INSERT INTO fac.GroupeClient (Code, Libelle) VALUES ('AV', 'Avocats'), ('WB', 'Web');
+            INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb, Groupe, Statut, Siren, Email,
                                     Telephone, ModePaiement, SeuilCompte, ReleveFacture, EtatEdi, DateEdi, BlocNotes, DateDerniereModification)
             VALUES (2400701, 'L14CLA', '411240701', 'CLIENT BANC', 'Alpha', 'C', 'MR', 0, 0, 'AV', 'A', '240070100', 'alpha@banc.fr', '0476000002', 'CH',
                     150.25, 1, '2', '20261015', 'Notes du banc', '20261020'),
                    (2400702, 'L14CLB', '411240702', 'CLIENT WEB', NULL, 'C', 'PM', 0, 1, 'WB', 'B', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL),
-                   (2400703, 'L14CLC', '411240703', 'PAS EN COMPTE', NULL, 'A', 'PM', 0, 0, 'AV', 'A', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL),
-                   (2400704, 'L14CLD', '411240704', 'SANS GROUPE', NULL, 'C', 'PM', 0, 0, 'ZZ', 'A', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL);
-            SET IDENTITY_INSERT rec.Client OFF;
-            INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES (2400701, '5 RUE DU CLIENT', '38000', 'GRENOBLE', 1);
-            INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) VALUES
-                ('20260101', 10, 2400701, 1), ('20260201', 20, 2400701, 1), ('20260301', 30, 2400701, 1), ('20260401', 40, 2400701, 1),
-                ('20260501', 50, 2400701, 1), ('20260601', 60, 2400701, 1), ('20260701', 70.5, 2400701, 1);
+                   (2400703, 'L14CLC', '411240703', 'PAS EN COMPTE', NULL, 'D', 'PM', 0, 0, 'AV', 'A', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL),
+                   (2400704, 'L14CLD', '411240704', 'SANS GROUPE', NULL, 'C', 'PM', 0, 0, NULL, 'A', NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL);
+            INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES (2400701, '5 RUE DU CLIENT', '38000', 'GRENOBLE', 1);
+            INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES
+                ('20260101', 10, 2400701, NULL), ('20260201', 20, 2400701, NULL), ('20260301', 30, 2400701, NULL), ('20260401', 40, 2400701, NULL),
+                ('20260501', 50, 2400701, NULL), ('20260601', 60, 2400701, NULL), ('20260701', 70.5, 2400701, NULL);
             INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_ID_CLIEN, FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION) VALUES
                 ('F14-1', 2400701, '20260105', '19000101'), ('F14-2', 2400701, '20260905', '19000101');
             INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DATE_COMPTABILISATION) VALUES (2400721, '20260310', '19000101');
             INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_CLIEN, VENTI_ID_ENCMT, VENTI_MONTANT) VALUES (2400731, 2400701, 2400721, 12);
-            INSERT INTO v2.CLIENT_CONTACT (CLICO_ID_CLICO, CLICO_ID_CLIEN, CLICO_NOM, CLICO_PRENOM, CLICO_FONCTION, CLICO_PORTABLE, CLICO_EMAIL)
-            VALUES (2400741, 2400701, 'CONTACT', 'Jean', 'Associe', '0600000001', 'jean@banc.fr');
+            INSERT INTO fac.ClientContact (IdClient, Nom, Prenom, Fonction, Portable, Email)
+            VALUES (2400701, 'CONTACT', 'Jean', 'Associe', '0600000001', 'jean@banc.fr');
             """);
         var lus = await SurLaBase(cn => LectureClients.LireAsync(cn, CancellationToken.None));
         var miens = lus.Lignes.Where(c => c.Abrege.StartsWith("L14", StringComparison.Ordinal)).ToArray();
         Exiger(miens.Select(c => c.Id).SequenceEqual([2400701, 2400702]),
-            $"Clients : CLIEN_TYPE = 'C' (2400703 ecarte) et INNER JOIN CLIENT_GROUPE_REF (2400704, groupe absent, ecarte) ({string.Join(",", miens.Select(c => c.Id))})");
+            $"Clients : CLIEN_TYPE = 'C' (2400703 ecarte) et INNER JOIN CLIENT_GROUPE_REF (2400704, sans groupe, ecarte) ({string.Join(",", miens.Select(c => c.Id))})");
         Exiger(miens[0] is { Nom: "CLIENT BANC Alpha", Groupe: "Avocats", Statut: "A", Type: "En compte", Compte: "411240701" }
                && miens[1] is { Type: "Web", Statut: "B", Groupe: "Web" },
             "Clients : « nom prénom », le libelle du groupe, le statut V2 et le type de DgvRow.GetTypeClient");
@@ -172,7 +162,7 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
         Exiger(fiche is { Contacts: [{ Nom: "CONTACT Jean", Fonction: "Associe", Telephone: "0600000001", Mail: "jean@banc.fr" }] },
             "Fiche client : ses contacts (CLIENT_CONTACT), le portable a defaut du telephone");
         Exiger(await SurLaBase(cn => LectureClients.FicheAsync(cn, 2400703, CancellationToken.None)) is null,
-            "Fiche client : un client hors compte (type A) n'a pas de fiche ici");
+            "Fiche client : un client hors compte (type D) n'a pas de fiche ici");
         Exiger((await Http.GetFromJsonAsync<FicheClientLue>(RoutesEcransMain.Pour(RoutesClients.Fiche, Greffe).Replace("{id}", "2400701"), Json)) is { NbFactures: 2 }
                && (await Http.GetAsync(RoutesEcransMain.Pour(RoutesClients.Fiche, Greffe).Replace("{id}", "2400703"))).StatusCode == System.Net.HttpStatusCode.NotFound,
             "route Fiche client par le serveur : la fiche ; un client absent : 404 et son motif");

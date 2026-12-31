@@ -38,4 +38,4 @@ valeur: Facture › Code article = L13PR01
 valeur: Facture › T. Payeur = DEBITEUR
 resultat: fait
 contient: Compte 26RJ7402 : facture n° V3-
-controle: SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = 2470002 => 1
+controle: SELECT COUNT(*) FROM fac.PayeurNomme WHERE IdClient = 2470002 => 1

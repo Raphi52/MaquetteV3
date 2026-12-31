@@ -992,7 +992,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var (lus, _) = await EditionsRcsV2.ParametresAsync(geste, [new EditionsRcsV2.EditionPrevue("Facture", "LOT2_FACTURE", 0, default, null, null)], ct);
         if (lus?.GetValueOrDefault("LOT2_FACTURE") is not { } reglage)
             return (null, $"Le paramètre d'édition LOT2_FACTURE n'existe pas : la facture {numero} de l'affaire du rôle {o.Role} ne peut pas être rééditée, rien n'est enregistré.");
-        var comptePc = client is { } idClient && await RelancesRsurv.Scalaire(geste, "SELECT CONVERT(int, ISNULL(EstComptePc, 0)) FROM rec.Client WHERE Id = @c", ct,
+        var comptePc = client is { } idClient && await RelancesRsurv.Scalaire(geste, "SELECT CONVERT(int, ISNULL(EstComptePc, 0)) FROM fac.ClientNomme WHERE Id = @c", ct,
                                                                                 new SqlParameter("@c", idClient)) is 1;
         // L'impression (:2828-2849) : au compte de la PC ou de la prevention, le reglage GRPAR_EDIT_FACT_COMPTE_PC du greffe ; sinon imprimee.
         var impression = true;

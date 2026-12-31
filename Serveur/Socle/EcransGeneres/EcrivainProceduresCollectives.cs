@@ -995,7 +995,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             else
             {
                 var principaux = new List<int>();
-                await using (var r = await geste.LireAsync("SELECT TOP (2) PYEUR_ID_PYEUR FROM v2.PAYEUR WHERE PYEUR_IS_PRINCIPAL = 1 AND PYEUR_ABREGE = @a ORDER BY PYEUR_ID_PYEUR",
+                await using (var r = await geste.LireAsync("SELECT TOP (2) Id FROM fac.PayeurNomme WHERE EstPrincipal = 1 AND Abrege = @a ORDER BY Id",
                                  ct, new SqlParameter("@a", tiersSaisi)))
                     while (await r.ReadAsync(ct)) principaux.Add(r.GetInt32(0));
                 if (principaux.Count == 0)

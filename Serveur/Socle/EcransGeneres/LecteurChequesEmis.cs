@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// developpement n'a aucun remboursement du jour : la recherche par periode les retrouve.
 /// RECHERCHE (IRechercheEcran) : les Parametres du descripteur (« Période », « Trop-perçus », « Notifications »). Une case cochee
 /// (« oui ») restreint a son origine ; aucune case cochee = les deux (le defaut de la V2, qui interdit de tout decocher : 0 element).
-/// Dans la base V3, CLIENT est rec.Client, DOSSIER_RCS rcs.Dossier. GROUPES : « Trop-perçus » (origine vide) / « Notifications »
+/// Dans la base V3, CLIENT est fac.ClientNomme, DOSSIER_RCS rcs.Dossier. GROUPES : « Trop-perçus » (origine vide) / « Notifications »
 /// (NTF). ETAT : AFaire « À contrôler ». CELLULES : remboursement, montant (decimal exact).
 /// </summary>
 internal sealed class LecteurChequesEmis : IRechercheEcran
@@ -36,7 +36,7 @@ internal sealed class LecteurChequesEmis : IRechercheEcran
         INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
         CROSS APPLY (SELECT TOP (1) c.Abrege, c.Nom, s.NumeroGestion
                      FROM v2.VENTILATION AS v
-                     INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+                     INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
                      INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
                      INNER JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.Id
                      LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier

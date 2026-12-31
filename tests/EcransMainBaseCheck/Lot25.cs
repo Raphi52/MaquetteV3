@@ -692,7 +692,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         // 8d. LA FACTURE (bouton FACTURATION, PC hors forfait) : sans compte PC, rouge sur « Client à facturer » ; avec un compte PC mais sans article
         // paramétré sur les évènements de l'enrôlement et sans article saisi, rouge sur « Articles » ; rien d'écrit. Facturation relâchée : enrôlée.
         await RefusRequete(3600104, RequeteValable("QA6", "2019B27001", facturer: true), "facture sans compte PC", "Facturation › Client à facturer");
-        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_CLIEN = (SELECT TOP (1) Id FROM rec.Client ORDER BY Id) WHERE PRCLL_ID_PRCLL = 3600104", []);
+        await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_CLIEN = (SELECT TOP (1) Id FROM fac.ClientNomme ORDER BY Id) WHERE PRCLL_ID_PRCLL = 3600104", []);
         await RefusRequete(3600104, RequeteValable("QA6", "2019B27001", facturer: true), "facture sans article", "Facturation › Articles");
         var (statutD, rD) = await Requete(3600104, RequeteValable("QA6", "2019B27001"));
         Exiger(statutD == HttpStatusCode.OK && rD is { Fait: true } && (rD.Message ?? "").Contains("sans facture (FACTURATION relâché)", StringComparison.Ordinal),

@@ -105,7 +105,7 @@ foreach (var (code, nomBase) in new[] { (Greffe, greffe.Nom), (GreffeMuet, $"{Ba
 
 // Les tables V2 lues : les colonnes lues, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le
 // 26/11/2026). DOSSIER_RCS, ENTREPRISE, CLIENT, UTILISATEUR et PROCESSUS_ET_FONCTIONALITE sont les fiches des migrations
-// (rec.DossierRcs, rcs.Identite, rec.Client, soc.Compte, soc.Fonction : Serveur/Recopie/FichesV3.cs, ReprisesPhase1.cs).
+// (rec.DossierRcs, rcs.Identite, fac.ClientNomme, soc.Compte, soc.Fonction : Serveur/Recopie/FichesV3.cs, ReprisesPhase1.cs).
 await Sql("""
     CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
@@ -139,11 +139,9 @@ async Task Dossier(int id, string nom, string siren, string gestion, DateTime im
 await Dossier(2700001, "ALPHA BASE SARL", "412700001", "2019B27001", new DateTime(2019, 3, 12), "RL");
 await Dossier(2700002, "BETA BASE SAS", "412700002", "2021B27002", new DateTime(2021, 6, 1), "ZZ");
 await Sql("""
-    SET IDENTITY_INSERT rec.Client ON;
-    INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb)
+    INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb)
     VALUES (2700001, 'CALPHA', '411270001', 'CABINET ALPHA', 'Jean', 'C', 'M.', 0, 0),
            (2700002, 'BCONS', '411270002', 'BETA CONSEIL', NULL, 'C', NULL, 0, 0);
-    SET IDENTITY_INSERT rec.Client OFF;
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('DCA', 'Depot des comptes annuels', 'DLL'), ('IMMAT', 'Immatriculation', 'EXE'),
         ('ANCIEN', 'Procedure VB6', 'PROCVB6'), ('XFONC', 'Une fonction', 'FONC'), ('VBFONC', 'Une fonction VB6', 'FONCVB6');
     INSERT INTO ref.FormeJuridique (Code) SELECT 'RL' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'RL');
@@ -1658,9 +1656,6 @@ await Sql("""
     IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_COMMENTAIRE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_COMMENTAIRE varchar(8000) NULL;
     IF COL_LENGTH('v2.VENTILATION', 'VENTI_ID_CLIEN') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_ID_CLIEN int NULL;
     IF COL_LENGTH('v2.VENTILATION', 'VENTI_DATE_VENTILATION') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_DATE_VENTILATION datetime NULL;
-    IF OBJECT_ID(N'v2.CLIENT_SOLDE') IS NULL
-        CREATE TABLE v2.CLIENT_SOLDE (CLISO_ID_CLISO int IDENTITY PRIMARY KEY, CLISO_DATE_SOLDE datetime NOT NULL, CLISO_MONTANT money NOT NULL,
-            CLISO_ID_CLIEN int NOT NULL, CLISO_ID_UTLST int NOT NULL);
     """);
 await Sql("""
     SET IDENTITY_INSERT rcs.Personne ON;
@@ -1673,12 +1668,10 @@ await Sql("""
     INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
         (2201201, 2201201, 'B1', '2026B12001', '522012001', '20260101', 'C', 0, '20260101', '1', 0, 0, 0, 0, 0);
     SET IDENTITY_INSERT rcs.Dossier OFF;
-    SET IDENTITY_INSERT rec.Client ON;
-    INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb) VALUES
+    INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb) VALUES
         (2201301, 'L12ENC', '411L12ENC', 'CLIENT ENC A', '', 'C', '', 0, 0), (2201302, 'L12ENB', '411L12ENB', 'CLIENT ENC B', '', 'C', '', 0, 0);
-    SET IDENTITY_INSERT rec.Client OFF;
     -- l'adresse par defaut d'abord ; une seconde adresse, pas par defaut, n'est pas lue
-    INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES
+    INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES
         (2201301, '9 rue Secondaire', '80100', 'ABBEVILLE', 0), (2201301, '1 rue Enc', '80000', 'AMIENS', 1);
     INSERT INTO jeu.Affaire (Id, Libelle, CreeLe) VALUES (2201101, 'Affaire enc A', '20260101'), (2201102, 'Affaire enc B', '20260101');
     INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
@@ -1695,7 +1688,7 @@ await Sql("""
     INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_AFFRE, VENTI_MONTANT, VENTI_ID_CLIEN, VENTI_DATE_VENTILATION) VALUES
         (2201501, 2201101, 7.50, 2201301, DATEADD(DAY, -5, CAST(GETDATE() AS date))), (2201502, 2201101, 40.00, 2201302, DATEADD(DAY, -5, CAST(GETDATE() AS date)));
     -- 2201302 a un solde valide il y a 30 jours (-5,00) : Client.SoldeClient part de lui
-    INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) VALUES (DATEADD(DAY, -30, CAST(GETDATE() AS date)), -5.00, 2201302, 1);
+    INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES (DATEADD(DAY, -30, CAST(GETDATE() AS date)), -5.00, 2201302, NULL);
     -- le detail des articles (colonnes NOT NULL de RIG v2 remplies) : TTC = PUHT x (1 + TVA) x quantite + debours (36,75 x 1,2 + 105,90 = 150,00)
     UPDATE v2.ARTICLE_UTILISE SET ARTUT_CODE_ARTICLE = 'IMM01', ARTUT_LIBELLE = 'Immatriculation societe', ARTUT_QUANTITE = 1, ARTUT_PRIX_UHT = 36.75,
         ARTUT_TAUX_TVA = 20, ARTUT_MONTANT_BODACC = 105.90, ARTUT_NUM_DEMANDE = 'D12E001', ARTUT_ID_CLIEN = 2201301 WHERE ARTUT_ID_ARTUT = 2201401;
@@ -1727,11 +1720,9 @@ await Sql("""
 // des clients des sections ci-dessus ne bougent pas. fix-ok: rouge mesure le 01/12/2026 avant la lecture d'Encaisse et AutresFactures
 // (LectureFactures.cs) : « (0 ; 0) » sur les trois lignes ci-dessous ; l'ecran disait « reste a encaisser 13,39 € » de 26-022834 reglee.
 await Sql("""
-    SET IDENTITY_INSERT rec.Client ON;
-    INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb) VALUES
+    INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb) VALUES
         (2201303, 'ATTENTE', '99999999', 'CLIENT ATTENTE', '', 'C', '', 0, 0), (2201304, 'L12SYN', '411L12SYN', 'CLIENT SYNTHESE', '', 'C', '', 0, 0),
         (2201305, 'L12AUT', '411L12AUT', 'CLIENT AUTRE', '', 'C', '', 0, 0);
-    SET IDENTITY_INSERT rec.Client OFF;
     INSERT INTO jeu.Affaire (Id, Libelle, CreeLe) VALUES (2201104, 'Affaire synthese', '20260101'), (2201105, 'Affaire voisine', '20260101');
     INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
         (2201005, NULL, 'D12E005', 'Synthese - EPSILON', 'L12DOS05', 'V', 0, 2201104),
@@ -1870,7 +1861,7 @@ await new BancAlertes(Exiger, racine, commune.Connexion, client, http, json, Age
 // s'arrete (code 3) et SUPPRIME ses bases (await using). Sans la variable : rien ne change.
 // fix-ok: pas un correctif a l'aveugle -- les retouches du lot 12 sur ce banc sont quatre AJOUTS (banques, encaissements et factures
 // d'un dossier, articles de la facture, ce mode), chacun vert ici et rouge sur son defaut reinjecte (modes non filtres : 2 echecs,
-// couple a solde nul garde : 1, client tarife non filtre : 1) ; seule correction : l'adresse d'un client est rec.ClientAdresse
+// couple a solde nul garde : 1, client tarife non filtre : 1) ; seule correction : l'adresse d'un client est fac.AdresseDeClient
 // (FichesV3.cs:158, CLIENT_ADRESSE), pas rcs.Adresse.
 if (Environment.GetEnvironmentVariable("RIGV3_BANC_GARDER") is { Length: > 0 } garde)
 {

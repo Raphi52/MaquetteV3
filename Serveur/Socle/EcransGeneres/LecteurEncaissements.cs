@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   ENCAISSEMENT LEFT JOIN VENTILATION (VENTI_ID_ENCMT) LEFT JOIN CLIENT (VENTI_ID_CLIEN) LEFT JOIN PAYEUR (VENTI_ID_PYEUR)
 ///   INNER JOIN UTILISATEUR (ENCMT_ID_UTLST), ORDER BY ENCMT_DATE_ENCAISSEMENT DESC, ENCMT_MONTANT, ENCMT_NUMERO_TITRE.
 /// Une ligne par couple encaissement x ventilation, comme la grille de la V2 (proc_rechenc.md:274). Dans la base V3, CLIENT est
-/// la fiche rec.Client (REC-013) et UTILISATEUR le compte soc.Compte (IdV2 = UTLST_ID_UTLST, SOC-001) : il est lu en LEFT JOIN,
+/// la fiche fac.ClientNomme (REC-013) et UTILISATEUR le compte soc.Compte (IdV2 = UTLST_ID_UTLST, SOC-001) : il est lu en LEFT JOIN,
 /// pour qu'un encaissement dont l'agent n'est pas repris reste visible (la V2 ne le montrait pas, faute d'utilisateur valide).
 ///
 /// LA LISTE A L'OUVERTURE : la V2 refuse une recherche sans critere (« Veuillez renseigner au moins un critere »,
@@ -75,7 +75,7 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
                COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
         LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-        LEFT JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
         LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
         WHERE 1 = 1 /*filtres*/
         ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_MONTANT, e.ENCMT_NUMERO_TITRE, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI
@@ -133,10 +133,10 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
         if (recherche.Critere(CritereTiersPayeur) is { } tiers)
         {
             if (tiers.Trim().Trim('*').Trim().Equals("DEBITEUR", StringComparison.OrdinalIgnoreCase))
-                f.Ajouter("v.VENTI_ID_PYEUR IS NOT NULL AND EXISTS (SELECT 1 FROM v2.PAYEUR AS p WHERE p.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR AND p.PYEUR_IS_PRINCIPAL = 0)");
+                f.Ajouter("v.VENTI_ID_PYEUR IS NOT NULL AND EXISTS (SELECT 1 FROM fac.PayeurNomme AS p WHERE p.Id = v.VENTI_ID_PYEUR AND p.EstPrincipal = 0)");
             else
-                f.Ajouter("v.VENTI_ID_PYEUR IN (SELECT p.PYEUR_ID_PYEUR FROM v2.PAYEUR AS p WHERE p.PYEUR_IS_PRINCIPAL = 1 " +
-                          "AND (p.PYEUR_ABREGE = @tiers OR p.PYEUR_LIBELLE = @tiers))", ("@tiers", tiers.Trim()));
+                f.Ajouter("v.VENTI_ID_PYEUR IN (SELECT p.Id FROM fac.PayeurNomme AS p WHERE p.EstPrincipal = 1 " +
+                          "AND (p.Abrege = @tiers OR p.Libelle = @tiers))", ("@tiers", tiers.Trim()));
         }
         return Lire(baseGreffe, f, plafond, ct);
     }
@@ -199,10 +199,10 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
 
     private const string Ventilations = """
         SELECT v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_DATE_VENTILATION, v.VENTI_ID_AFFRE, c.Abrege, c.Nom,
-               p.PYEUR_LIBELLE, p.PYEUR_IS_PRINCIPAL
+               p.Libelle AS PYEUR_LIBELLE, p.EstPrincipal AS PYEUR_IS_PRINCIPAL
         FROM v2.VENTILATION AS v
-        LEFT JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
-        LEFT JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
+        LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR
         WHERE v.VENTI_ID_ENCMT = @id
         ORDER BY v.VENTI_ID_VENTI
         """;

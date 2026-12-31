@@ -53,20 +53,20 @@ public sealed class ReglesDemandes : IReglesImport
                 "CASE WHEN {0} IN ('A', 'Q', 'I', 'N', 'W', 'V', 'T', 'O', 'R', 'X') THEN {0} WHEN DMND_DATE_VALIDATION IS NOT NULL THEN 'V' ELSE 'X' END")),
             new("DMND_EN_COURS", "EstEnCours"), new("DMND_INHIBEE", "EstBloquee"), new("DMND_TEXTE_INHIBITEUR", "MotifBlocage"), new("DMND_NOM", "Nom"), new("DMND_NUM_INDICATIF", "NumeroIndicatif"),
             new("DMND_LES_NUMEROS", "Numeros"), new("DMND_NUM_LIAISON", "NumeroLiaison"), new("DMND_LIBELLE", "Libelle"), new("DMND_LIBELLE_ECRAN", "LibelleEcran"), new("DMND_ID_UTLST", "IdCompte"),
-            new("DMND_NOM_UTILISATEUR", "NomAgent"), new("DMND_ID_CLIENT_EXPEDITION", "IdClientExpedition"),
-            new("", "IdClient", new Conversion("son client (EXPRIMER)", "X_EXPRM_ID_CLIEN")), new("", "ReferenceClient", new Conversion("sa reference (EXPRIMER)", "NULLIF(X_EXPRM_REFERENCES, '')")),
+            new("DMND_NOM_UTILISATEUR", "NomAgent"), new("DMND_ID_CLIENT_EXPEDITION", "IdClientExpedition", Clients.SiConnu("exp", "le client, si RIG v2 l'a encore")),
+            new("", "IdClient", new Conversion("son client (EXPRIMER), si RIG v2 l'a encore", "CASE WHEN cli.Id IS NOT NULL THEN X_EXPRM_ID_CLIEN END")), new("", "ReferenceClient", new Conversion("sa reference (EXPRIMER)", "NULLIF(X_EXPRM_REFERENCES, '')")),
             new("", "AttentionClient", new Conversion("à l'attention de (EXPRIMER)", "NULLIF(X_EXPRM_ALATTENTION, '')")),
             new("DMND_ARRIVEE_SAISIE", "EstArriveeSaisie"), new("DMND_EDITION", "EstEditee"),
             new("DMND_FACTURE", "EstFacturee"), new("DMND_TEXTE_PARAMETRE", "Parametre"), new("DMND_INTERROMPU", "SaisieInterrompue"), new("DMND_DATE_CREATION", "CreeLe"),
             new("DMND_DATE_MODIFICATION", "ModifieeLe"), new("DMND_DATE_VALIDATION", "ValideeLe"),
         ])
         {
-            Jointure = "LEFT JOIN dbo.EXPRIMER ON X_EXPRM_ID_DMND = DMND_ID_DMND", Jointes = [Demandeur],
+            Jointure = $"LEFT JOIN dbo.EXPRIMER ON X_EXPRM_ID_DMND = DMND_ID_DMND {Clients.ClientConnu("X_EXPRM_ID_CLIEN")} {Clients.ClientConnu("DMND_ID_CLIENT_EXPEDITION", "exp")}", Jointes = [Demandeur],
             ColonnesEcartees = EcartsDeListe.Ecarter("DMND_",
                 ("ou en etait l'ecran de RIG v2 (son curseur, son moteur) : la V3 l'ecrivait sans le relire", "FOCUS ETAT_PROSS"),
                 ("l'adresse du dossier ce jour-la, que la V3 ecrivait sans la relire : l'adresse envoyee est sur le courrier", "ID_ADRBS"),
                 ("code du partenaire d'une demande recue (17 134 sur 5 084 090), qu'aucun ecran ne lit : l'echange recu le porte", "CODE_PARTENAIRE")),
-        }, ("IdCompte", null))
+        }, ("IdCompte", null), ("IdClient", null), ("IdClientExpedition", null))
         with { Numeros = [new("NumeroDemande", $"SELECT DMND_NUM_DEMANDE FROM dbo.{Demande}")] };
 
     // ------------------------------------------------------------------------------------------------ Ce qu'elle concerne

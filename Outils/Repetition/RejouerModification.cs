@@ -284,8 +284,8 @@ internal static partial class RejouerFormalite
         s["Éditions › Autres greffes à notifier (nombre)"] = !EstSecondaire(code) && (await Q("SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n")).FirstOrDefault(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-47", StringComparison.Ordinal)) is { } notifie ? T(notifie, "ARTUT_QUANTITE") : "";
         s["Éditions › Sans annonce BODACC"] = action["ACTRC_ID_BDCRC"] is null ? "true" : "";
         s["Facturation › Client à facturer"] = T((await LireAsync(v3, """
-            SELECT TOP (1) c.Abrege FROM rec.Client AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
-              AND EXISTS (SELECT 1 FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
+            SELECT TOP (1) c.Abrege FROM fac.ClientNomme AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
+              AND EXISTS (SELECT 1 FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
             """)).Single(), "Abrege");
         // Le rang des mentions suit celles du dossier : celles de cette action et des suivantes n'existaient pas encore.
         await ExecuterSqlAsync(v3, "UPDATE rcs.Mention SET Ordre = 0 WHERE IdDossier = @s AND Ordre >= (SELECT MIN(Ordre) FROM rcs.Mention WHERE IdAction = @a)", ("@s", dossier), ("@a", d["DMND_ID_ACTRC"]));

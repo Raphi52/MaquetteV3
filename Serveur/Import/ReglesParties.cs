@@ -102,7 +102,7 @@ public sealed class ReglesPersonnesParties : IReglesImport
                 ("vide partout dans RIG_DEV", "GREFFE_RCS ORGANE QUALIF_MANDATAIRE QUALIF_PROFESSION TEXTE FAX PORTABLE"),
                 ("sa profession (3 sur 2 305), et l'exemplaire du jugement (« D » partout) : RIG v2 les recopiait dans la partie, la V3 ne les a jamais lus", "PROFESSION EDITION_JUGEMENT")),
         },
-        ("IdIdentite", Habituelle), ("IdAdresse", "ADRESSE_BASE"), ("IdMandataire", null), ("ModePresentation", null));
+        ("IdIdentite", Habituelle), ("IdAdresse", "ADRESSE_BASE"), ("IdClient", null), ("IdMandataire", null), ("ModePresentation", null));
 }
 
 /// <summary>LES PLACES : qui est partie a quelle instance, et qui la represente (<see cref="PartiesInstance"/>).</summary>
@@ -124,7 +124,7 @@ public sealed class ReglesParties : IReglesImport
     private static TableImport Avocats => ReglesPersonnes.Regle("pcol.Mandataire", null, new OrigineV2("MANDATAIRE", "MNDTR_ID_MNDTR",
         [new("MNDTR_ID_MNDTR", "Id"), SonNom("MNDTR_ID_MNDTR"), .. Propres(PartiesInstance.Avocat, "QualificationProfession")])
         { ColonnesEcartees = EcartsDeListe.Ecarter("MNDTR_", ("un complement libre (19 sur 83 039) et un numero de fax (12), qu'aucun ecran ni etat de la V3 ne lit", "TEXTE FAX")) },
-        ("IdIdentite", "MANDATAIRE"), ("IdAdresse", "ADRESSE_BASE"), ("QualificationProfession", null));
+        ("IdIdentite", "MANDATAIRE"), ("IdAdresse", "ADRESSE_BASE"), ("IdClient", null), ("QualificationProfession", null));
 
     private static TableImport Parties => ReglesPersonnes.Regle("pcol.Partie", null, new OrigineV2("PARTIE", "PRT_ID_PRT",
         [
@@ -142,7 +142,7 @@ public sealed class ReglesParties : IReglesImport
                 ("vide partout dans RIG_DEV", "IDEM_PRESENTATION TEXTE_COMPLEMENTAIRE FAX PORTABLE DATE_EFFET DATE_FIN"),
                 (Organes.AdresseAncienne, "SUITE_ADRESSE_X TYPE_LIEU_X LIEU_RATTACHE_1_X LIEU_RATTACHE_2_X BOITE_POSTALE_X CEDEX_X DIVISION_TERRIT_X ID_BASE_ADDRESSE_X TYPE_LIAISON_2EMEADR_X DEUXIEME_ADRESSE_X")),
         },
-        ("IdInstance", null), ("QualitePartie", null), ("IdIdentite", "PARTIE"), ("IdAdresse", "ADRESSE_BASE"), ("IdDossier", LienImport.SelonLaLigne), ("IdRepertoire", "REPERTORIE"), ("CodeGreffe", null),
+        ("IdInstance", null), ("QualitePartie", null), ("IdIdentite", "PARTIE"), ("IdClient", null), ("IdAdresse", "ADRESSE_BASE"), ("IdDossier", LienImport.SelonLaLigne), ("IdRepertoire", "REPERTORIE"), ("CodeGreffe", null),
         ("ModeDelivrance", null), ("ModePresentation", null));
 
     /// <summary>L'avocat que nomme une partie : une ligne par qualite. L'exemplaire du jugement d'un avocat que la partie n'a pas (89 parties) ne va nulle part.</summary>

@@ -3,7 +3,7 @@
 -- Types : ceux de RIG_DEV (INFORMATION_SCHEMA de SQL-DEV\DEV, lu le 27/11/2026 : ENCAISSEMENT, VENTILATION, MODE_PAIEMENT), colonnes
 -- lues. ENCAISSEMENT et VENTILATION ont la definition de PROC_RECHENC.sql (joue apres) ; VENTI_ID_ENCMT reste nullable pour
 -- PROC_RETAUD.sql, PROC_XPILOTAGE.sql et PROC_XXAFF.sql (des ventilations sans encaissement). MODE_PAIEMENT porte en plus le type
--- (TypeMode, NOT NULL DEFAULT 'CH' dans RIG_DEV), le groupe du journal. CLIENT est la fiche rec.Client (REC-013),
+-- (TypeMode, NOT NULL DEFAULT 'CH' dans RIG_DEV), le groupe du journal. CLIENT est la fiche fac.ClientNomme (REC-013),
 -- UTILISATEUR le compte soc.Compte (IdV2). AFFAIRE a la definition de PROC_CORDJRCS.sql (joue avant).
 IF OBJECT_ID(N'v2.ENCAISSEMENT') IS NULL
     CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY, ENCMT_MONTANT money NOT NULL, ENCMT_DATE_ENCAISSEMENT datetime NOT NULL,
@@ -23,10 +23,8 @@ WHERE NOT EXISTS (SELECT 1 FROM fac.ModePaiement AS m WHERE m.Code = v.c);';
 
 INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, Desactive) VALUES
     (2300291, 'banc.l13.caisse1', 'CAISSE', 'Alice', 'L13C1', 'Mme', 0), (2300292, 'banc.l13.caisse2', 'GUICHET', 'Bruno', 'L13C2', 'M.', 0);
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
     (2300271, 'L13CLIA', '411L13CLIA', 'CLIENT CAISSE A', 'C', 0, 0), (2300272, 'L13CLIB', '411L13CLIB', 'CLIENT CAISSE B', 'D', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2300281, '20250101', 'AFFAIRE CAISSE L13');
 
 -- Le jour du banc : DEUX encaissements seulement -- ils entrent aussi dans la liste a l'ouverture des « Encaissements »

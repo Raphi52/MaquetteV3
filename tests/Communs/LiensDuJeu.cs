@@ -25,7 +25,7 @@ namespace RigV3.Bancs;
 /// UNE AFFAIRE, UNE ARRIVEE, UN PASSAGE (lot 29, 28/12/2026) : jeu.Affaire, jeu.Arrivee, jeu.DemandePassage (<see cref="Simples"/>), aux colonnes de leur table, au numero du jeu ou au suivant. L'affaire et
 /// l'arrivee qu'une demande nomme sans que le jeu les ait posees entrent vides, comme son type ; le jeu qui les pose ensuite les complete. LE DEMANDEUR (EXPRIMER) est a la demande : jeu.Demande, ou jeu.DemandeurV2.
 /// UNE PROCEDURE COLLECTIVE, ses evenements, ses etats et leurs listes de codes (lot 20, 29/12/2026) : LiensDuJeu.Procedures.cs.
-/// UN JUGE, UN PARQUETIER, UN MANDATAIRE, et qui est nomme dans une procedure (lot 30, 30/12/2026) : LiensDuJeu.Organes.cs.
+/// UN JUGE, UN PARQUETIER, UN MANDATAIRE, et qui est nomme dans une procedure (lot 30, 30/12/2026) : LiensDuJeu.Organes.cs. UN CLIENT, son adresse, un payeur (lot 23) : LiensDuJeu.Clients.cs.
 /// </summary>
 internal static partial class LiensDuJeu
 {
@@ -343,7 +343,7 @@ internal static partial class LiensDuJeu
     {
         foreach (var (_, table) in Simples) await ExecuterAsync(connexion, Simple.Replace("{0}", table, StringComparison.Ordinal));
         await ExecuterAsync(connexion, Demandes);
-        foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(SousNomsV2)).Concat(ProceduresSousNomsV2())) await ExecuterAsync(connexion, ordre);
+        foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(SousNomsV2)).Concat(ProceduresSousNomsV2()).Concat(LesClients)) await ExecuterAsync(connexion, ordre);
     }
 
     /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>

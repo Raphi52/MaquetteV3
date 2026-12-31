@@ -113,7 +113,6 @@ CREATE TABLE fac.LigneEcriture (
     PointeLe datetime2(3) NULL,
     ReferencePointage nvarchar(255) NULL,
     DateOrigine date NULL,                  -- une ligne reportee d'un exercice a l'autre garde la date de la premiere
-    TexteValidationTva nvarchar(50) NULL,
     IdFournisseur int NULL CONSTRAINT FK_LigneEcriture_Fournisseur REFERENCES fac.Fournisseur (Id),   -- a payer par lettre-cheque
     LettreChequeEditeeLe datetime2(3) NULL,
     CreeLe datetime2(3) NOT NULL,

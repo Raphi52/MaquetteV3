@@ -1768,7 +1768,7 @@ File.Delete(supportVidiged);
         agent, DateTime.Now, new RigV3.Serveur.Numerotation.Compteur.DistributeurNumeros(), CancellationToken.None);
     const string DemandesClot = "SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CLOT'";
     const string FactureClot = """
-        SELECT CONCAT(COUNT(*), '|', MAX(f.FACTU_ID_CLIEN), '|', MAX(d.NumeroIndicatif), '|', (SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = 1400601))
+        SELECT CONCAT(COUNT(*), '|', MAX(f.FACTU_ID_CLIEN), '|', MAX(d.NumeroIndicatif), '|', (SELECT COUNT(*) FROM fac.PayeurNomme WHERE IdClient = 1400601))
         FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'CLOT'
         """;
     var clotAvant = int.Parse(await Valeur(DemandesClot));
@@ -2090,11 +2090,9 @@ File.Delete(supportVidiged);
                 ('GRPAR_COMPTA_DEB_AUTRE_EXO', CAST(CAST('70660000' AS varchar(8)) AS sql_variant), 'varchar'),
                 ('GRPAR_COMPTA_JOURNAL_ECRITURE_AUTO_TVA', CAST(CAST('TVA' AS varchar(8)) AS sql_variant), 'varchar'),
                 ('GRPAR_COMPTE_COLLECTIF_CLT', CAST(CAST('41100000' AS varchar(8)) AS sql_variant), 'varchar');
-            SET IDENTITY_INSERT rec.Client ON;
-            INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+            INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
                 (5902201, 'S23DIV', '411S23DIV', 'SELARL CLIENT DIVERS', 'D', 'A', 0, 0),
                 (5902202, 'S23CPT', '411S23CPT', 'SELARL CLIENT EN COMPTE', 'C', 'A', 0, 0);
-            SET IDENTITY_INSERT rec.Client OFF;
             INSERT INTO fac.ExerciceComptable (Code, DateOuverture, DateCloture, EtatComptable) VALUES
                 ('E2026', '20260101', '20261231', 'Clôturé');
             INSERT INTO fac.JournalComptable (Code, CodeCompteur, Libelle, CreeLe) VALUES

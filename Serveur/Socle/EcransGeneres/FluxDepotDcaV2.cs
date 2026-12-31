@@ -88,7 +88,7 @@ internal static class FluxDepotDcaV2
     /// </summary>
     internal static async Task<FacturationV2.ClientChoisi?> ClientAsync(GesteEnCours geste, Payeur p, CancellationToken ct)
     {
-        const string client = "SELECT TOP (1) c.Id, RTRIM(c.Abrege), RTRIM(c.Type), ISNULL(RTRIM(c.Civilite), ''), RTRIM(c.Nom), RTRIM(c.Prenom), c.EstComptePc FROM rec.Client AS c ";
+        const string client = "SELECT TOP (1) c.Id, RTRIM(c.Abrege), RTRIM(c.Type), ISNULL(RTRIM(c.Civilite), ''), RTRIM(c.Nom), RTRIM(c.Prenom), c.EstComptePc FROM fac.ClientNomme AS c ";
         async Task<FacturationV2.ClientChoisi?> Lire(string suite, params SqlParameter[] parametres)
         {
             await using var r = await geste.LireAsync(client + suite, ct, parametres);
@@ -99,7 +99,7 @@ internal static class FluxDepotDcaV2
             return await Lire("WHERE c.Statut = 'A' AND @c IN (c.Abrege, c.NumeroCompte) ORDER BY CASE WHEN c.Abrege = @c THEN 0 ELSE 1 END, c.Id", new SqlParameter("@c", p.Compte));
         if (p.Adresse is null || await AdresseAsync(geste, p.Adresse, ct) is not { } a) return null;
         return await Lire("""
-            JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
+            JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             WHERE c.Nom COLLATE French_CI_AI = @nom AND ISNULL(c.Civilite, '') = @civilite AND ISNULL(c.Statut, 'A') = 'A'
               AND ISNULL(a.NumeroVoie, '') = @numero AND ISNULL(a.ComplementNumero, '') = @complement AND ISNULL(a.TypeVoie, '') = @type AND ISNULL(a.NomVoie, '') = @voie
               AND ISNULL(a.SuiteAdresse, '') = @suite AND ISNULL(a.CodePostal, '') = @cp AND ISNULL(a.Localite, '') = @localite

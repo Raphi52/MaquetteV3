@@ -142,7 +142,7 @@ public static class ModeleNeuf
     /// dirigeants, beneficiaires et divergences (rcs, lot 26 : des VUES, <see cref="Inscrits"/>, <see cref="Dirigeants"/>, <see cref="Beneficiaires"/>), etablissements, casier et passages au CFE (rcs, lot 27), suretes (rcs, lot 28), demandes du guichet (rcs, lot 19 : la vue rcs.DemandeLiee), affaires, arrivees et passages (rcs, lot 29), instances (pcol, lot 21).</summary>
     public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables, .. Inscrits.Tables, .. Dirigeants.Tables, .. Beneficiaires.Tables,
         .. Etablissements.Tables, .. Casiers.Tables, .. Passages.Tables, .. Suretes.Tables, .. Demandes.Tables, .. Affaires.Tables, .. Reclamations.Tables, .. Commandes.Tables, .. Saisies.Tables, .. Procedures.Tables, .. Organes.Roles, .. PartiesInstance.Roles, .. Instances.Tables,
-        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, .. Tarifs.Tables, .. Comptabilite.Tables, CourriersJudiciaires.Modele];
+        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, .. Tarifs.Tables, .. Comptabilite.Tables, .. Clients.Tables, CourriersJudiciaires.Modele];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));

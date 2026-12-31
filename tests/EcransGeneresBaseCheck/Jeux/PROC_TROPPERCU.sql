@@ -1,6 +1,6 @@
 -- Jeu de LecteurTropPercus et EcrivainTropPercus (« Trop-perçus », PROC_TROPPERCU), lot 45 du plan-0b5d53ce (11/12/2026), ET les lignes v2.* des autres
 -- jeux du lot (PROC_CLIDIVERS, PROC_CLIPROVI, PROC_CPTEMANDATAIRE, PROC_CENTRAVOC) : leurs tables (AFFAIRE, EXPRIMER, MODE_PAIEMENT, BANQUE, PAYEUR,
--- CLIENT_SOLDE...) naissent dans des jeux joués avant celui-ci et après les leurs (ordre des noms) ; leurs clients (rec.Client) sont dans leurs jeux.
+-- CLIENT_SOLDE...) naissent dans des jeux joués avant celui-ci et après les leurs (ordre des noms) ; leurs clients (fac.ClientNomme) sont dans leurs jeux.
 -- Identifiants 25450xx (encaissements), 25451xx (ventilations), 25452xx (clients), 25453xx (affaires), 25454xx (demandes), 25455xx (articles),
 -- 25459xx (banques, payeurs). Les dates sont fixes (2019-2020), loin des autres jeux.
 --
@@ -23,7 +23,6 @@ IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUM_DEMANDE') IS NULL ALTER TABLE v2.
 IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_LIBELLE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_LIBELLE varchar(255) NULL;
 IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_COMMENTAIRE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_COMMENTAIRE varchar(max) NULL;
 IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_COMMENTAIRE') IS NULL ALTER TABLE v2.ENCAISSEMENT ADD ENCMT_COMMENTAIRE varchar(255) NULL;
-IF COL_LENGTH('v2.PAYEUR', 'PYEUR_SUITE_ADRESSE') IS NULL ALTER TABLE v2.PAYEUR ADD PYEUR_SUITE_ADRESSE varchar(255) NULL;
 
 EXEC sp_executesql N'
 -- Les modes de paiement du lot : L45CH (chèque, utilisable en saisie, le mode des clients de PROC_CLIPROVI), L45RB (remboursement utilisable en
@@ -38,12 +37,10 @@ SET IDENTITY_INSERT fac.Banque OFF;
 UPDATE fac.ModePaiement SET IdBanque = 2545901 WHERE Code = ''L45RBT'';
 
 -- Trop-perçus : les clients divers, leurs affaires, demandes, factures, encaissements et ventilations.
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2545221, ''L45TPD'', ''41100100'', ''TROPQCINQ'', ''Luc'', ''M.'', ''D'', ''A'', 0, 0),
     (2545222, ''L45TPV'', ''41100100'', '''', NULL, NULL, ''D'', ''A'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse) VALUES
     (2545221, ''5 rue du Trop Perçu'', NULL, ''38000'', ''GRENOBLE'', 1, ''P'');
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2545321, ''2019-02-01'', ''TP45 A''), (2545322, ''2019-02-02'', ''TP45 B''), (2545323, ''2019-02-03'', ''TP45 C''),
@@ -93,14 +90,12 @@ INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENT
 --   26PC4531 (2545231), PC OUVERTE : facture de 120,00 (TVA 20,00 ; article 80,00 HT et 20,00 de débours), encaissé 50,00 -- solde -70,00 ;
 --   26PC4532 (2545232), PC CLÔTURÉE : facture de 60,00 (TVA 10,00 ; article 50,00 HT), encaissé 60,00 -- solde 0,00.
 -- Le payeur 2545932 (PAYEUR PC 45, principal) de la procédure du compte PC 26PC0045 de PROC_CLIPROVI.
-INSERT INTO v2.PAYEUR (PYEUR_ID_PYEUR, PYEUR_ABREGE, PYEUR_LIBELLE, PYEUR_LIGNE_ADRESSE, PYEUR_SUITE_ADRESSE, PYEUR_CODE_POSTAL, PYEUR_LOCALITE_POSTALE, PYEUR_IS_PRINCIPAL) VALUES
+INSERT INTO jeu.Payeur (Id, Abrege, Libelle, LigneAdresse, SuiteAdresse, CodePostal, Localite, EstPrincipal) VALUES
     (2545931, ''MAND45'', ''MAITRE MANDATAIRE 45'', ''8 boulevard des Mandats'', NULL, ''38000'', ''GRENOBLE'', 1),
     (2545932, ''PAYPC45'', ''PAYEUR PC 45'', NULL, NULL, NULL, NULL, 1);
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2545231, ''26PC4531'', ''26PC4531'', ''DEBITEUR UN 45'', NULL, ''PM'', ''C'', ''A'', 1, 0),
     (2545232, ''26PC4532'', ''26PC4532'', ''DEBITEUR DEUX 45'', NULL, ''PM'', ''C'', ''A'', 1, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_CLIEN, PRCLL_ID_PYEUR, PRCLL_NUM_PC, PRCLL_DATE_CLOTURE) VALUES
     (2545931, 2545231, 2545931, ''2026PC4531'', NULL), (2545932, 2545232, 2545931, ''2026PC4532'', ''2020-01-05''),
     (2545933, 2545215, 2545932, ''2026PC0045'', NULL);
@@ -119,7 +114,7 @@ INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_ENCMT, VENTI_ID_CLIEN, VENT
 -- PROC_CENTRAVOC : le compte central 45450000 (CENTRAL45, 2545241) validé au 01/03/2020 (solde 100,00, février 2020 validé) ; mars 2020 : les
 -- factures 20-AV45-001 (AV45A, 120,00 TTC dont 20,00 de TVA ; un article de 80,00 HT et 20,00 de débours) et 20-AV45-002 (AV45B, 60,00 TTC dont
 -- 10,00 de TVA ; un article de 50,00 HT), la provision du compte central (200,00 le 15/03/2020) et l encaissement de AV45A (120,00 le 20/03/2020).
-INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) VALUES (''2020-03-01'', 100.00, 2545241, 2000901);
+INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES (''2020-03-01'', 100.00, 2545241, (SELECT MIN(Id) FROM soc.Compte WHERE IdV2 = 2000901));
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_MONTANT_TTC, FACTU_MONTANT_TVA, FACTU_DATE_CREATION) VALUES
     (''20-AV45-001'', ''20454540041'', 2545242, 120.00, 20.00, ''2020-03-05T10:00:00''),
     (''20-AV45-002'', ''20454540042'', 2545243, 60.00, 10.00, ''2020-03-12T10:00:00'');

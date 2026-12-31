@@ -68,11 +68,9 @@ INSERT INTO ref.Greffe (Code) SELECT '6901' WHERE NOT EXISTS (SELECT 1 FROM ref.
 --    ecrit a la PC (source PROC_COLL, comme la demande de provision PROVPC) ; L38ART porte un article par demandeur (« D », GetNombreArticles).
 IF COL_LENGTH('v2.VIDIGED_INDEX', 'VGIDX_LIBELLE') IS NULL ALTER TABLE v2.VIDIGED_INDEX ADD VGIDX_LIBELLE varchar(255) NULL;
 IF COL_LENGTH('v2.VIDIGED_INDEX', 'VGIDX_ETAT') IS NULL ALTER TABLE v2.VIDIGED_INDEX ADD VGIDX_ETAT varchar(1) NULL;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb, Email) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb, Email) VALUES
     (1338601, 'L38CPT', '1338601', 'COMPTE DE LA PC DU LOT 38', 'C', 1, 0, NULL), (1338602, 'L38DIV', '1338602', 'ALPHA LOT 38', 'D', 0, 0, 'compta@banc.example');
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Pays, ParDefaut) VALUES (1338602, '1 rue du banc', '38000', 'GRENOBLE', 'FRA', 1);
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Pays, ParDefaut) VALUES (1338602, '1 rue du banc', '38000', 'GRENOBLE', 'FRA', 1);
 EXEC sp_executesql N'
 INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_TYPE_PC, PRCLL_ETAT_PC, PRCLL_ETAT_INFO, PRCLL_DATE_CREATION, PRCLL_DATE_OUVERTURE, PRCLL_FORFAIT_FACTURE,
     PRCLL_ID_CLIEN, PRCLL_ID_ADRBS, PRCLL_ID_RPRTR, PRCLL_COMPTEUR_MAJ, PRCLL_INSCRIT_REGISTRE_METIER, PRCLL_EXTERIEUR, PRCLL_NUMERO_SOURCE) VALUES

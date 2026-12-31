@@ -44,9 +44,9 @@ valeur: Identification › Date de naissance = 12/03/1970
 valeur: Paramétrage › Client spécial = oui
 resultat: fait
 message: Le client divers DI45A (M. BANCQCINQ Jean-Paul) est mis à jour.
-controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545201 AND Prenom = 'Jean-Paul' AND Groupe = 'DS' AND ReleveFacture = 1 AND Email = 'jp@banc45.example' AND DateNaissance = '1970-03-12' AND Statut = 'A' AND Civilite = 'M.' AND DateDerniereModification > '2026-01-01' => 1
-controle: SELECT COUNT(*) FROM rec.ClientAdresse AS a INNER JOIN rcs.Adresse AS b ON b.Id = a.IdAdresse WHERE a.IdClient = 2545201 AND a.LigneAdresse = '10 rue Neuve 45' AND a.CodePostal = '38100' AND a.Localite = 'GRENOBLE' AND b.NomVoie = '10 rue Neuve 45' AND b.CodePostal = '38100' AND b.Localite = 'GRENOBLE' AND b.Pays = 'FRA' => 1
-controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2545201 => 1
+controle: SELECT COUNT(*) FROM fac.ClientNomme WHERE Id = 2545201 AND Prenom = 'Jean-Paul' AND Groupe = 'DS' AND ReleveFacture = 1 AND Email = 'jp@banc45.example' AND DateNaissance = '1970-03-12' AND Statut = 'A' AND Civilite = 'M.' AND DateDerniereModification > '2026-01-01' => 1
+controle: SELECT COUNT(*) FROM fac.AdresseDeClient AS a INNER JOIN rcs.Adresse AS b ON b.Id = a.IdAdresse WHERE a.IdClient = 2545201 AND a.LigneAdresse = '10 rue Neuve 45' AND a.CodePostal = '38100' AND a.Localite = 'GRENOBLE' AND b.NomVoie = '10 rue Neuve 45' AND b.CodePostal = '38100' AND b.Localite = 'GRENOBLE' AND b.Pays = 'FRA' => 1
+controle: SELECT COUNT(*) FROM fac.AdresseDeClient WHERE IdClient = 2545201 => 1
 ---
 # 5. Rien de changé (RIG v2 n'active « Mettre à jour » qu'après une modification, m_ModifDetectee :3597-3600) : la ligne en rouge. Jumeau : bloc 4.
 geste: Modifier
@@ -81,8 +81,8 @@ valeur: Fusion › Client maître = DI45A
 resultat: fait
 contient: Le client divers DI45D est fusionné sur le client maître DI45A
 contient: puis supprimé.
-controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545204 => 0
-controle: SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = 2545204 => 0
+controle: SELECT COUNT(*) FROM fac.ClientNomme WHERE Id = 2545204 => 0
+controle: SELECT COUNT(*) FROM fac.AdresseDeClient WHERE IdClient = 2545204 => 0
 controle: SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '20-CD45-001' => 2545201
 controle: SELECT VENTI_ID_CLIEN FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2545101 => 2545201
 controle: SELECT IdClientExpedition FROM rcs.DemandeLiee WHERE Id = 2545401 => 2545201
@@ -94,7 +94,7 @@ valeur: Fusion › Client maître = DI45A
 valeur: Fusion › Fusionner malgré des noms très différents = oui
 resultat: fait
 contient: Le client divers DI45G est fusionné sur le client maître DI45A
-controle: SELECT COUNT(*) FROM rec.Client WHERE Id = 2545206 => 0
+controle: SELECT COUNT(*) FROM fac.ClientNomme WHERE Id = 2545206 => 0
 ---
 # 10. « Détail des utilisations » (cmdDetailUtilisation_Click :2549-2696) de DI45A, qui porte depuis le bloc 8 la facture, l'encaissement et la
 # demande expédiée de DI45D : l'affaire 2545301, sa facture puis son encaissement, « SOLDEE » ; aucune demande tarifée ; la demande qu'il expédie.

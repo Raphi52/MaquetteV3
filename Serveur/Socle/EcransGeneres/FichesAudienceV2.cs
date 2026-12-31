@@ -299,9 +299,9 @@ internal static class FichesAudienceV2
                CASE WHEN EXISTS (SELECT 1 FROM pcol.EvenementEnAttente AS e
                                  WHERE e.IdAppelDelibere = aa.Id OR e.IdAppelPrononce = aa.Id)
                     THEN 1 ELSE 0 END AS Publicite,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN rec.Client AS cl ON cl.Id = au.ARTUT_ID_CLIEN AND cl.Type = 'C'
+               CASE WHEN EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN fac.ClientNomme AS cl ON cl.Id = au.ARTUT_ID_CLIEN AND cl.Type = 'C'
                                  WHERE au.ARTUT_ID_AFFRE = i.IdAffaire)
-                      OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v JOIN rec.Client AS cl ON cl.Id = v.VENTI_ID_CLIEN AND cl.Type = 'C'
+                      OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v JOIN fac.ClientNomme AS cl ON cl.Id = v.VENTI_ID_CLIEN AND cl.Type = 'C'
                                    AND cl.NumeroCompte <> '99999999' WHERE v.VENTI_ID_AFFRE = i.IdAffaire)
                     THEN NULL
                     ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = i.IdAffaire), 0)

@@ -53,7 +53,7 @@ valeur: Événement › Date = 2026-11-07
 resultat: fait
 message: Dépôt DC1500003 créé dans la base du greffe pour la PC 1990P14101 (D15FAC du 07/11/2026), événement à venir D15FUT créé ; facture n°V3-26-000039 de 3,76 € TTC (dont TVA 0,63 €) pour le client CHMCPT, articles 26-2, 801 x 2 ; certificat de dépôt PC - DC1500003 et liste des dépôts PC créés sur la demande du lot dans la file des éditions.
 controle: SELECT CONCAT(COUNT(*), '|', COUNT(DISTINCT f.FACTU_ID_PYEUR), '|', SUM(CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)))) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = 1400601 AND d.CodeFonction IN ('DEPPC', 'DEPPCM') => 2|1|7.52
-controle: SELECT COUNT(*) FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = 1400601 => 1
+controle: SELECT COUNT(*) FROM fac.PayeurNomme WHERE IdClient = 1400601 => 1
 controle: SELECT CONCAT(d.CodeFonction, '|', CASE WHEN d.IdDemandeMere IS NULL THEN 'lot' ELSE 'fille' END) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = 1400601 AND d.CodeFonction = 'DEPPCM' => DEPPCM|fille
 ---
 # 6. Lot 8 : le meme depot une seconde fois (meme PC, meme code, meme date) : RIG v2 l'AVERTIT (PROC_DEPPCM.cs:144-150, Warning) et

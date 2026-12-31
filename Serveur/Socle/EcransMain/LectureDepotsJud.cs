@@ -36,7 +36,7 @@ public static class LectureDepotsJud
                ev.Evenement, ev.DateEvenement AS EVNPR_DATE, v.NumeroDemande AS Verrou,
                CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d
                                               JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
-                                              JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN
+                                              JOIN fac.ClientNomme AS cl ON cl.Id = fa.FACTU_ID_CLIEN
                                               WHERE d.IdAffaire = i.IdAffaire)
                                  THEN 0 ELSE 1 END) AS AFacturer,
                COUNT(*) OVER () AS Total

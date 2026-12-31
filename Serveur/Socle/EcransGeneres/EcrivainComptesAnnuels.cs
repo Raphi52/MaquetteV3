@@ -1037,7 +1037,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             geste.Proposer(FacturationV2.Etape, FacturationV2.ChampCourriel, duFlux);
             string? actuel = null;
             if (client.Id is { } id)
-                await using (var r = await geste.LireAsync("SELECT RTRIM(Email) FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", id)))
+                await using (var r = await geste.LireAsync("SELECT RTRIM(Email) FROM fac.ClientNomme WHERE Id = @c", ct, new SqlParameter("@c", id)))
                     if (await r.ReadAsync(ct) && !r.IsDBNull(0)) actuel = r.GetString(0);
             if (!string.Equals(actuel, duFlux, StringComparison.OrdinalIgnoreCase)) courriel = duFlux;
         }

@@ -181,16 +181,12 @@ SET IDENTITY_INSERT rcs.Dossier ON;
 INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
     (1510102, 1510102, 'B1', '2001B15102', '515102000', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (1516601, 'DAS6CLI', '411DAS6', 'CABINET DU BANC LOT6', NULL, 'C', 'PM', 'A', 'CH', 1, 1, 0, 0),
     (1516602, 'DAS6DIV', '41100100', 'CLIENT DIVERS DU BANC LOT6', NULL, 'D', 'PM', 'A', 'CH', 1, 0, 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-SET IDENTITY_INSERT rec.ClientAdresse ON;
-INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (1516701, 1516601, '16 avenue du Banc', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1516502),
     (1516702, 1516602, '16 avenue du Banc', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1516502);
-SET IDENTITY_INSERT rec.ClientAdresse OFF;
 EXEC sp_executesql N'
 SET IDENTITY_INSERT rcs.Exercice ON;
 INSERT INTO rcs.Exercice (Id, DateCloture, IdDossier, EstDepose, EstNonApprouve, TypeExercice, Ordre, EtatDca)

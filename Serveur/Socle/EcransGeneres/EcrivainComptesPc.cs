@@ -96,8 +96,8 @@ internal static class ComptesPcExpresso
     internal static async Task<Payeur?> PayeurPrincipalAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) PYEUR_ID_PYEUR, PYEUR_ABREGE, ISNULL(PYEUR_LIBELLE, '') FROM v2.PAYEUR
-            WHERE PYEUR_IS_PRINCIPAL = 1 AND UPPER(LTRIM(RTRIM(PYEUR_ABREGE))) = UPPER(@a) ORDER BY PYEUR_ID_PYEUR
+            SELECT TOP (1) Id, Abrege, ISNULL(Libelle, '') FROM fac.PayeurNomme
+            WHERE EstPrincipal = 1 AND UPPER(LTRIM(RTRIM(Abrege))) = UPPER(@a) ORDER BY Id
             """, ct, new SqlParameter("@a", abrege.Trim()));
         return await r.ReadAsync(ct) ? new Payeur(r.GetInt32(0), r.GetString(1).Trim(), r.GetString(2).Trim()) : null;
     }
@@ -112,7 +112,7 @@ internal static class ComptesPcExpresso
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) Id, Abrege, LTRIM(RTRIM(CONCAT(ISNULL(RTRIM(Civilite), ''), ' ', ISNULL(RTRIM(Nom), ''), ' ', ISNULL(RTRIM(Prenom), '')))),
                    Civilite, Groupe, Statut, Type, NumeroCompte
-            FROM rec.Client WHERE {(id is null ? "Abrege = @x AND EstComptePc = 1" : "Id = @x")} ORDER BY Id
+            FROM fac.ClientNomme WHERE {(id is null ? "Abrege = @x AND EstComptePc = 1" : "Id = @x")} ORDER BY Id
             """, ct, new SqlParameter("@x", (object?)id ?? abrege ?? ""));
         if (!await r.ReadAsync(ct)) return null;
         string? T(int i) => r.IsDBNull(i) ? null : r.GetString(i).Trim() is { Length: > 0 } t ? t : null;
@@ -351,7 +351,7 @@ internal sealed class EcrivainProvisionMultiComptePc : IEcrivainEcran
             }, ct);
             if (cloturer)
             {
-                await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'S', DateDerniereModification = @m WHERE Id = @id", ct,
+                await geste.EcrireAsync("UPDATE fac.Client SET Statut = 'S', ModifieLe = @m WHERE Id = @id", ct,
                     new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", compte.Client));
                 traces.Add(new TraceGeste("client", $"le compte PC {compte.Abrege}", compte.Client.ToString(CultureInfo.InvariantCulture), "a modifie",
                     new { Statut = "A" }, new { Statut = "S", Geste = "clôture à la provision multi-compte" }));
@@ -394,7 +394,7 @@ internal sealed class EcrivainProvisionMultiComptePc : IEcrivainEcran
                    - ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = pc.Id AND f.FACTU_DATE_CREATION <= @fin), 0) AS SoldeGlobal
             FROM (
                 SELECT DISTINCT p.NumeroProcedure, c.Id, c.Abrege
-                FROM pcol.ProcedureCollective AS p INNER JOIN rec.Client AS c ON p.IdClient = c.Id
+                FROM pcol.ProcedureCollective AS p INNER JOIN fac.ClientNomme AS c ON p.IdClient = c.Id
                 LEFT JOIN v2.FACTURE AS f ON f.FACTU_ID_CLIEN = c.Id
                 LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id
                 WHERE c.Statut = 'A' AND c.EstComptePc = 1
@@ -684,9 +684,9 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
     /// (CreateDebiteur) après les contrôles, par EcritureFactures.PayeurDuClientAsync. Sans adresse du client, le refus de RIG v2.</summary>
     private static async Task<(int? Id, string? Refus)> PayeurDebiteurPrevuAsync(GesteEnCours geste, int client, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT TOP (1) PYEUR_ID_PYEUR FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = @c ORDER BY PYEUR_ID_PYEUR", ct, new SqlParameter("@c", client)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.PayeurNomme WHERE IdClient = @c ORDER BY Id", ct, new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct)) return (r.GetInt32(0), null);
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = @c", ct, new SqlParameter("@c", client)))
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.AdresseDeClient WHERE IdClient = @c", ct, new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) == 0)
                 return (null, "Erreur lors de la création du tiers payeur de la PC à partir de son client ! L'adresse du client n'a pas été trouvé !");
         return (0, null);
@@ -694,13 +694,13 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
 
     private static async Task<bool> AdresseParDefautAsync(GesteEnCours geste, int client, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM rec.ClientAdresse WHERE IdClient = @c AND ParDefaut = 1", ct, new SqlParameter("@c", client));
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.AdresseDeClient WHERE IdClient = @c AND ParDefaut = 1", ct, new SqlParameter("@c", client));
         return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
     }
 
     private static async Task<string> AbregePayeurAsync(GesteEnCours geste, int payeur, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT ISNULL(PYEUR_ABREGE, '') FROM v2.PAYEUR WHERE PYEUR_ID_PYEUR = @p", ct, new SqlParameter("@p", payeur));
+        await using var r = await geste.LireAsync("SELECT ISNULL(Abrege, '') FROM fac.PayeurNomme WHERE Id = @p", ct, new SqlParameter("@p", payeur));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : payeur.ToString(CultureInfo.InvariantCulture);
     }
 }
@@ -798,13 +798,13 @@ internal sealed class EcrivainTiersPayeurDefautPc : IEcrivainEcran
     {
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.IdClient AS PRCLL_ID_CLIEN, p.IdPayeur AS PRCLL_ID_PYEUR FROM pcol.ProcedureCollective AS p
-            LEFT JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.NumeroProcedure = @n OR c.Abrege = @n ORDER BY p.Id
+            LEFT JOIN fac.ClientNomme AS c ON c.Id = p.IdClient WHERE p.NumeroProcedure = @n OR c.Abrege = @n ORDER BY p.Id
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
                 return (r.GetInt32(0), FormeLigne.Texte(r, "PRCLL_NUM_PC"), CriteresConsultation.EntierDe(r, "PRCLL_ID_CLIEN"), CriteresConsultation.EntierDe(r, "PRCLL_ID_PYEUR"), false);
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) p.Id AS PREVE_ID_PREVE, p.NumeroPrevention AS PREVE_NUM_PRV, p.IdClient AS PREVE_ID_CLIEN, p.IdPayeur AS PREVE_ID_PYEUR FROM pcol.Prevention AS p
-            LEFT JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.NumeroPrevention = @n OR c.Abrege = @n ORDER BY p.Id
+            LEFT JOIN fac.ClientNomme AS c ON c.Id = p.IdClient WHERE p.NumeroPrevention = @n OR c.Abrege = @n ORDER BY p.Id
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
                 return (r.GetInt32(0), FormeLigne.Texte(r, "PREVE_NUM_PRV"), CriteresConsultation.EntierDe(r, "PREVE_ID_CLIEN"), CriteresConsultation.EntierDe(r, "PREVE_ID_PYEUR"), true);

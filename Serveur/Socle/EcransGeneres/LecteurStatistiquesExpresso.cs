@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      critères saisis. » ; Expresso_STAT_VENTE_CATEGORIE.rpt ;
 ///   6. « Évolution du CA » (ImprimVenteParJour :469-599) : le nombre et le TTC des factures par jour ou par mois, et l'année précédente ;
 ///      Expresso_Stat_VteParJour.rpt.
-/// La V2 lit la base de l'Expresso (InitConnexion) : ici la base du greffe, ses tables v2.* ; le client : rec.Client (Type = CLIEN_TYPE, Groupe =
+/// La V2 lit la base de l'Expresso (InitConnexion) : ici la base du greffe, ses tables v2.* ; le client : fac.ClientNomme (Type = CLIEN_TYPE, Groupe =
 /// CLIEN_GROUPE). L'ÉTAT : sa requête (REQUETE de la file des éditions) relit EXACTEMENT les lignes de la table de travail de la V2, aux noms et dans
 /// l'ordre de ses colonnes, écrites en constantes (la table ##STAT_* n'existe que le temps de l'édition).
 /// LIGNES (règle écrite) : une ligne sans nombre ni montant -> AFaire ; les évolutions (comparées à l'année précédente) -> Validee ; les autres -> EnCours.
@@ -98,13 +98,13 @@ internal static class StatistiquesExpresso
                 // ImprimRappEncaiss : les modes des clients divers, puis chaque client et affaire ventilés, et les montants de leurs articles.
                 var modes = await LignesAsync(lire, """
                     SELECT e.ENCMT_MODE_PAIEMENT, mp.TypeMode FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-                    INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
+                    INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
                     WHERE e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auSoir AND c.Type = 'D'
                     GROUP BY e.ENCMT_MODE_PAIEMENT, mp.TypeMode ORDER BY e.ENCMT_MODE_PAIEMENT
                     """, Bornes());
                 var details = await LignesAsync(lire, """
                     SELECT e.ENCMT_MODE_PAIEMENT, SUM(v.VENTI_MONTANT), ISNULL(a.Autres, 0), ISNULL(a.Bodacc, 0), ISNULL(a.Inpi, 0), ISNULL(a.Ttc, 0)
-                    FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+                    FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
                     OUTER APPLY (SELECT SUM(u.ARTUT_MONTANT_AUTRE) AS Autres, SUM(u.ARTUT_MONTANT_BODACC) AS Bodacc, SUM(u.ARTUT_MONTANT_INPI) AS Inpi, SUM(u.ARTUT_MONTANT_TTC) AS Ttc
                                  FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_ID_AFFRE = v.VENTI_ID_AFFRE AND u.ARTUT_ID_CLIEN = v.VENTI_ID_CLIEN) AS a
                     WHERE e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auSoir AND c.Type = 'D'
@@ -174,7 +174,7 @@ internal static class StatistiquesExpresso
                 var lues = await LignesAsync(lire, """
                     SELECT c.Type, COUNT(*), SUM(u.ARTUT_PRIX_UHT), SUM(u.ARTUT_PRIX_UHT * (u.ARTUT_TAUX_TVA / 100)), SUM(u.ARTUT_MONTANT_BODACC), SUM(u.ARTUT_MONTANT_INPI),
                            SUM(u.ARTUT_MONTANT_AUTRE)
-                    FROM v2.ARTICLE_UTILISE AS u INNER JOIN rec.Client AS c ON c.Id = u.ARTUT_ID_CLIEN
+                    FROM v2.ARTICLE_UTILISE AS u INNER JOIN fac.ClientNomme AS c ON c.Id = u.ARTUT_ID_CLIEN
                     WHERE u.ARTUT_DATE_CREATION >= @du AND u.ARTUT_DATE_CREATION < @auSoir GROUP BY c.Type ORDER BY c.Type
                     """, Bornes());
                 int tous;
@@ -200,7 +200,7 @@ internal static class StatistiquesExpresso
                     FROM v2.ARTICLE_UTILISE AS u LEFT JOIN fac.Article AS a ON u.ARTUT_CODE_ARTICLE = a.CodeArticle
                     LEFT JOIN fac.CategorieArticle AS k ON a.IdCategorieArticle = k.Id
                     INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
-                    {(internes ? "INNER JOIN rec.Client AS c ON u.ARTUT_ID_CLIEN = c.Id" : "")}
+                    {(internes ? "INNER JOIN fac.ClientNomme AS c ON u.ARTUT_ID_CLIEN = c.Id" : "")}
                     WHERE f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION <= @auSoir
                       AND (a.DateApplication = (SELECT MAX(x.DateApplication) FROM fac.Article AS x WHERE x.CodeArticle = a.CodeArticle
                                                        AND x.DateApplication <= @maintenant) OR a.Id IS NULL)

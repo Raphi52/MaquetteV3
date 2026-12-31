@@ -322,11 +322,11 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
                    p.CLISO_DATE_SOLDE AS DatePremier, p.CLISO_MONTANT AS MontantPremier,
                    (SELECT MIN(x.D) FROM (SELECT MIN(FACTU_DATE_CREATION) AS D FROM v2.FACTURE WHERE FACTU_ID_CLIEN = cl.Id
                                           UNION ALL SELECT MIN(VENTI_DATE_VENTILATION) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = cl.Id) AS x) AS PremiereEcriture
-            FROM rec.Client AS cl
-            OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
-                         WHERE CLISO_ID_CLIEN = cl.Id AND CLISO_DATE_SOLDE <= @aujourdhui ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC) AS d
-            OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
-                         WHERE CLISO_ID_CLIEN = cl.Id ORDER BY CLISO_DATE_SOLDE, CLISO_ID_CLISO) AS p
+            FROM fac.ClientNomme AS cl
+            OUTER APPLY (SELECT TOP (1) DateSolde AS CLISO_DATE_SOLDE, Montant AS CLISO_MONTANT FROM fac.SoldeClient
+                         WHERE IdClient = cl.Id AND DateSolde <= @aujourdhui ORDER BY DateSolde DESC, Id DESC) AS d
+            OUTER APPLY (SELECT TOP (1) DateSolde AS CLISO_DATE_SOLDE, Montant AS CLISO_MONTANT FROM fac.SoldeClient
+                         WHERE IdClient = cl.Id ORDER BY DateSolde, Id) AS p
             WHERE {filtre}
             ORDER BY cl.Abrege, cl.Id
             """, ct, new SqlParameter("@aujourdhui", aujourdhui));
@@ -356,8 +356,8 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
     {
         decimal? solde = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) CLISO_MONTANT FROM v2.CLIENT_SOLDE
-            WHERE CLISO_ID_CLIEN = @client AND CLISO_DATE_SOLDE <= @fin ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC
+            SELECT TOP (1) Montant AS CLISO_MONTANT FROM fac.SoldeClient
+            WHERE IdClient = @client AND DateSolde <= @fin ORDER BY DateSolde DESC, Id DESC
             """, ct, new SqlParameter("@client", client.Id), new SqlParameter("@fin", fin)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) solde = r.GetDecimal(0);
         if (solde is not { } montant || montant < 0) return false;   // pas de photo, ou debiteur : rien a exclure (:1139)
@@ -378,8 +378,8 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
     private static async Task<DateTime?> DerniereDateSoldeAsync(GesteEnCours geste, int client, DateTime date, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) CLISO_DATE_SOLDE FROM v2.CLIENT_SOLDE
-            WHERE CLISO_ID_CLIEN = @client AND CLISO_DATE_SOLDE <= @date ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC
+            SELECT TOP (1) DateSolde AS CLISO_DATE_SOLDE FROM fac.SoldeClient
+            WHERE IdClient = @client AND DateSolde <= @date ORDER BY DateSolde DESC, Id DESC
             """, ct, new SqlParameter("@client", client), new SqlParameter("@date", date));
         return await r.ReadAsync(ct) ? r.GetDateTime(0) : null;
     }
@@ -396,10 +396,10 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
                    WHERE f.FACTU_ID_CLIEN = @client AND f.FACTU_DATE_CREATION >= ISNULL(P.CLISO_DATE_SOLDE, '1900-01-01') AND f.FACTU_DATE_CREATION < @finPeriode)
                 AS money) AS Solde
             FROM (SELECT 1 AS Un) AS U
-            LEFT JOIN (SELECT TOP (1) s.CLISO_MONTANT, s.CLISO_DATE_SOLDE FROM v2.CLIENT_SOLDE AS s
-                       WHERE s.CLISO_ID_CLIEN = @client AND s.CLISO_DATE_SOLDE <= @finPeriode
-                         AND EXISTS (SELECT 1 FROM rec.Client AS c WHERE c.Id = @client AND c.Type = 'C' AND c.EstComptePc = 0)
-                       ORDER BY s.CLISO_DATE_SOLDE DESC, s.CLISO_ID_CLISO DESC) AS P ON 1 = 1
+            LEFT JOIN (SELECT TOP (1) s.Montant AS CLISO_MONTANT, s.DateSolde AS CLISO_DATE_SOLDE FROM fac.SoldeClient AS s
+                       WHERE s.IdClient = @client AND s.DateSolde <= @finPeriode
+                         AND EXISTS (SELECT 1 FROM fac.ClientNomme AS c WHERE c.Id = @client AND c.Type = 'C' AND c.EstComptePc = 0)
+                       ORDER BY s.DateSolde DESC, s.Id DESC) AS P ON 1 = 1
             """, ct, new SqlParameter("@client", client.Id), new SqlParameter("@finPeriode", fin.AddDays(1)));
         return await r.ReadAsync(ct) && Math.Round(r.GetDecimal(0), 2) == 0;
     }
@@ -513,33 +513,21 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
         return (facture, encaissement);
     }
 
-    /// <summary>Les soldes d'un compte dans v2.CLIENT_SOLDE (ClientSolde.CreateClientSolde, ClientSolde.cs:20-29), par paquets : la cle
-    /// CLISO_ID_CLISO est l'IDENTITY de RIG_DEV (SSDT CLIENT_SOLDE.sql) ; sans elle (base d'un banc), MAX + 1 sous verrou.</summary>
+    /// <summary>Les soldes d'un compte (ClientSolde.CreateClientSolde, ClientSolde.cs:20-29), par paquets.</summary>
     private static async Task InsererSoldesAsync(GesteEnCours geste, int client, List<(DateTime Date, decimal Montant)> soldes, int agent, CancellationToken ct)
     {
         if (soldes.Count == 0) return;
-        bool identite;
-        await using (var r = await geste.LireAsync("SELECT COLUMNPROPERTY(OBJECT_ID('v2.CLIENT_SOLDE'), 'CLISO_ID_CLISO', 'IsIdentity')", ct))
-            identite = await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetInt32(0) == 1;
-        var suivant = 0;
-        if (!identite)
-            await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(CLISO_ID_CLISO), 0) + 1 FROM v2.CLIENT_SOLDE WITH (UPDLOCK, HOLDLOCK)", ct))
-            {
-                await r.ReadAsync(ct);
-                suivant = r.GetInt32(0);
-            }
         foreach (var paquet in soldes.Chunk(400))
         {
             var valeurs = new List<string>();
             var parametres = new List<SqlParameter> { new("@client", client), new("@agent", agent) };
             for (var k = 0; k < paquet.Length; k++)
             {
-                valeurs.Add(identite ? $"(@d{k}, @m{k}, @client, @agent)" : $"(@i{k}, @d{k}, @m{k}, @client, @agent)");
+                valeurs.Add($"(@d{k}, @m{k}, @client, @agent)");
                 parametres.Add(new SqlParameter($"@d{k}", paquet[k].Date));
-                parametres.Add(new SqlParameter($"@m{k}", System.Data.SqlDbType.Money) { Value = paquet[k].Montant });
-                if (!identite) parametres.Add(new SqlParameter($"@i{k}", suivant++));
+                parametres.Add(new SqlParameter($"@m{k}", System.Data.SqlDbType.Decimal) { Value = paquet[k].Montant });
             }
-            await geste.EcrireAsync($"INSERT INTO v2.CLIENT_SOLDE ({(identite ? "" : "CLISO_ID_CLISO, ")}CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) " +
+            await geste.EcrireAsync("INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) " +
                                     $"VALUES {string.Join(", ", valeurs)}", ct, [.. parametres]);
         }
     }

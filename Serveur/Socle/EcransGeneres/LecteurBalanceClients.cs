@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// « d 23:59:59 » (:30). Les criteres et leurs defauts : m_dtpInitialiser (du 1er du mois a aujourd'hui), chkNonSoldees coche (:130 du designer),
 /// chkPV coche (:102).
 ///
-/// LE CALCUL, en une requete (la base V3 : rec.Client pour la fiche, v2.* pour les mouvements) :
+/// LE CALCUL, en une requete (la base V3 : fac.ClientNomme pour la fiche, v2.* pour les mouvements) :
 ///   - ARTICLES (:324-357) : par client, HT = somme(prix x quantite), INPI, BODACC, AUTRES des articles des factures datees dans la periode
 ///     (CDSup a CDInf). TVA et TTC = la somme des factures du client dans la periode (:329, MAX(FT.TVA / FT.TTC)) -- seulement si le client a
 ///     un article dans la periode (Insere_Article, :948-978 ; un client sans article n'a ni TVA ni TTC, Insere_Prov :916-946).
@@ -212,7 +212,7 @@ internal sealed class LecteurBalanceClients : IRechercheEcran
                                       OR EXISTS (SELECT 1 FROM v2.VENTILATION vx
                                                  WHERE vx.VENTI_ID_CLIEN = c.Id AND vx.VENTI_DATE_VENTILATION >= {d0} AND vx.VENTI_DATE_VENTILATION <= {d1})
                                     THEN 1 ELSE 0 END AS MvPeriode
-                        FROM rec.Client c
+                        FROM fac.ClientNomme c
                         LEFT JOIN (SELECT a.ARTUT_ID_CLIEN AS Cid, SUM(a.ARTUT_PRIX_UHT * a.ARTUT_QUANTITE) AS HT,
                                           SUM(a.ARTUT_MONTANT_INPI) AS INPI, SUM(a.ARTUT_MONTANT_BODACC) AS BODACC, SUM(a.ARTUT_MONTANT_AUTRE) AS AUTRE
                                    FROM v2.ARTICLE_UTILISE a
@@ -230,10 +230,10 @@ internal sealed class LecteurBalanceClients : IRechercheEcran
                                    GROUP BY v.VENTI_ID_CLIEN) prov ON prov.Cid = c.Id
                         LEFT JOIN (SELECT z.CLISO_ID_CLIEN AS Cid, z.CLISO_MONTANT AS Montant,
                                           CONVERT(DATETIME, CONVERT(DATE, z.CLISO_DATE_SOLDE)) AS SoldeJour
-                                   FROM (SELECT s.CLISO_ID_CLIEN, s.CLISO_MONTANT, s.CLISO_DATE_SOLDE,
-                                                ROW_NUMBER() OVER (PARTITION BY s.CLISO_ID_CLIEN ORDER BY s.CLISO_DATE_SOLDE DESC, s.CLISO_ID_CLISO DESC) AS rn
-                                         FROM v2.CLIENT_SOLDE s
-                                         WHERE s.CLISO_DATE_SOLDE <= {dd}) z
+                                   FROM (SELECT s.IdClient AS CLISO_ID_CLIEN, s.Montant AS CLISO_MONTANT, s.DateSolde AS CLISO_DATE_SOLDE,
+                                                ROW_NUMBER() OVER (PARTITION BY s.IdClient ORDER BY s.DateSolde DESC, s.Id DESC) AS rn
+                                         FROM fac.SoldeClient s
+                                         WHERE s.DateSolde <= {dd}) z
                                    WHERE z.rn = 1{soldesBase}) ls ON ls.Cid = c.Id
                         WHERE {Population(c.Type)}
                           AND (((art.Cid IS NOT NULL OR prov.Cid IS NOT NULL) AND ({attente})) OR {sansMouvement})
@@ -253,7 +253,7 @@ internal sealed class LecteurBalanceClients : IRechercheEcran
     private static string PrecedenteDivers(string d0, string d1)
     {
         var debiteurs = $"""
-            SELECT d.Id FROM rec.Client d WHERE d.Type = 'D'
+            SELECT d.Id FROM fac.ClientNomme d WHERE d.Type = 'D'
               AND NOT EXISTS (SELECT 1 FROM v2.FACTURE x WHERE x.FACTU_ID_CLIEN = d.Id AND x.FACTU_DATE_CREATION >= {d0} AND x.FACTU_DATE_CREATION < {d1})
               AND NOT EXISTS (SELECT 1 FROM v2.VENTILATION y WHERE y.VENTI_ID_CLIEN = d.Id AND y.VENTI_DATE_VENTILATION >= {d0} AND y.VENTI_DATE_VENTILATION < {d1})
             """;

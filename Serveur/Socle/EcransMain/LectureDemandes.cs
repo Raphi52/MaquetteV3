@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   fiche rcs.Dossier) ; etat = ETAT_DEMANDE.R_ETATDEMAND_LIBELLE_ECRAN (:72-75) ; utilisateur = UTLST_NOM + ' ' +
 ///   UTLST_PRENOM par DMND_ID_UTLST (:70, :268-270 ; fiche soc.Compte, IdV2 = UTLST_ID_UTLST) ; client = civilite, nom,
 ///   prenom et (abrege) du client de la FACTURE de la demande (SQLSelectChampNomClient :93-100 ; jointures :276, :285 ; fiche
-///   rec.Client). Une demande a plusieurs factures donnait une ligne par facture dans RIG v2 (LEFT JOIN) : ici une ligne,
+///   fac.ClientNomme). Une demande a plusieurs factures donnait une ligne par facture dans RIG v2 (LEFT JOIN) : ici une ligne,
 ///   avec le client de la derniere facture creee. Le libelle du traitement est celui de la liste « Processus »
 ///   (OPE_SEARCH_BLOC_2.cs:51, PROCF_LIBELLE ; fiche soc.Fonction).
 ///
@@ -74,7 +74,7 @@ public static class LectureDemandes
         LEFT JOIN soc.Fonction AS f ON f.Code = x.CodeFonction
         LEFT JOIN soc.Compte AS u ON u.Id = x.IdCompte
         OUTER APPLY (SELECT TOP (1) cl.Civilite, cl.Nom, cl.Prenom, cl.Abrege
-                     FROM v2.FACTURE AS fa JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN
+                     FROM v2.FACTURE AS fa JOIN fac.ClientNomme AS cl ON cl.Id = fa.FACTU_ID_CLIEN
                      WHERE fa.FACTU_NUM_DEMANDE = x.NumeroDemande
                      ORDER BY fa.FACTU_DATE_CREATION DESC, fa.FACTU_NUMERO_FACTURE DESC) AS c
         ORDER BY x.Id DESC
@@ -82,7 +82,7 @@ public static class LectureDemandes
 
     /// <summary>Le client de RIG v2 (filtre :705-728), sur toute facture de la demande (la jointure LEFT de RIG v2, :285).</summary>
     private const string ClientDeLaDemande =
-        " AND EXISTS (SELECT 1 FROM v2.FACTURE AS fa JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN" +
+        " AND EXISTS (SELECT 1 FROM v2.FACTURE AS fa JOIN fac.ClientNomme AS cl ON cl.Id = fa.FACTU_ID_CLIEN" +
         " WHERE fa.FACTU_NUM_DEMANDE = d.NumeroDemande AND ";
 
     /// <summary>Les demandes qui repondent a <paramref name="r"/>, et les listes de choix de l'ecran.</summary>

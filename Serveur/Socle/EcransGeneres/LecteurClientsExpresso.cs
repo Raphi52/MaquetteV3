@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ETAT : sans nom -> AFaire « Sans nom » ; statut A -> Validee « Actif » ; B ou S -> EnCours « Compte bloqué ou en sommeil ».
 /// LA FICHE : les champs hors colonnes, par section (Identité, Adresse, Toque, Boîte greffe, Procédure, Communication, Paramétrage, Informations) ;
 /// les colonnes (abrégé, nom, compte, groupe, état) sont dans la ligne. Procédure : le compte PC et le numéro de sa procédure ou prévention reliée.
-/// Adresse : la PAR DÉFAUT (rec.ClientAdresse, ParDefaut = 1 ; lot 21). Toque et boîte greffe : les types T et B (ParDefaut = 0). Contacts : rec.ClientContact,
+/// Adresse : la PAR DÉFAUT (fac.AdresseDeClient, ParDefaut = 1 ; lot 21). Toque et boîte greffe : les types T et B (ParDefaut = 0). Contacts : fac.ClientContact,
 /// une liste éditable (section Contacts), lue ici en JSON comme EcritureClients l'attend (lot 21, 07/12/2026).
 /// </summary>
 internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
@@ -48,7 +48,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         => LectureEcran.LireAsync(baseGreffe, $"""
             SELECT TOP (@plafond) c.Id, c.NumeroCompte, c.Abrege, c.Nom, c.Prenom, c.Groupe, c.Statut, c.EstCompteWeb, c.EstComptePc, c.CodeGreffe,
                    COUNT(*) OVER () AS Total
-            FROM rec.Client AS c
+            FROM fac.ClientNomme AS c
             WHERE c.Type = 'C' {f.EnSuite}
             ORDER BY c.Abrege, c.Id
             """, Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
@@ -78,7 +78,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (CriteresConsultation.Entier(id) is not { } n) return null;
-        // fix-ok: cause MESUREE (fiche client) : la toque (type T) et la boîte greffe (type B) de rec.ClientAdresse n'étaient pas lues. Lues AVANT la
+        // fix-ok: cause MESUREE (fiche client) : la toque (type T) et la boîte greffe (type B) de fac.AdresseDeClient n'étaient pas lues. Lues AVANT la
         // fiche : une connexion n'ouvre qu'un lecteur à la fois.
         var secondaires = await LireSecondairesAsync(baseGreffe, n, ct);
         var contacts = await LireContactsAsync(baseGreffe, n, ct);
@@ -89,11 +89,11 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
                    c.BlocNotes, c.EstComptePc, c.EstCompteWeb, c.Groupe, c.Statut,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(p.NumeroProcedure)), ''), '*NA*') FROM pcol.ProcedureCollective AS p WHERE p.IdClient = c.Id) AS NumeroProcedure,
                    (SELECT TOP (1) ISNULL(NULLIF(LTRIM(RTRIM(v.NumeroPrevention)), ''), '*NA*') FROM pcol.Prevention AS v WHERE v.IdClient = c.Id) AS NumeroPrevention,
-                   (SELECT TOP (1) a.LigneAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLigne,
-                   (SELECT TOP (1) a.SuiteAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseSuite,
-                   (SELECT TOP (1) a.CodePostal FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseCodePostal,
-                   (SELECT TOP (1) a.Localite FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLocalite
-            FROM rec.Client AS c
+                   (SELECT TOP (1) a.LigneAdresse FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLigne,
+                   (SELECT TOP (1) a.SuiteAdresse FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseSuite,
+                   (SELECT TOP (1) a.CodePostal FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseCodePostal,
+                   (SELECT TOP (1) a.Localite FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS AdresseLocalite
+            FROM fac.ClientNomme AS c
             WHERE c.Id = @id AND c.Type = 'C'
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
@@ -118,7 +118,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
                              M(RoutesClients.ChampEtat, FormeLigne.Texte(r, "Statut")),
                              M(RoutesClients.ChampPrenom, prenom), M(RoutesClients.ChampSiren, FormeLigne.Texte(r, "Siren"))]),
             // fix-ok: cause MESUREE (lecture de LireFicheAsync avant ce lot : la fiche n'avait aucune section Adresse et sa requête ne lisait pas
-            // rec.ClientAdresse) : l'adresse PAR DÉFAUT (ParDefaut = 1) est lue ici, comme EcritureClients l'écrit.
+            // fac.AdresseDeClient) : l'adresse PAR DÉFAUT (ParDefaut = 1) est lue ici, comme EcritureClients l'écrit.
             new("Adresse", [M(RoutesClients.ChampLigneAdresse, FormeLigne.Texte(r, "AdresseLigne")), M(RoutesClients.ChampComplementAdresse, FormeLigne.Texte(r, "AdresseSuite")),
                             M(RoutesClients.ChampCodePostal, FormeLigne.Texte(r, "AdresseCodePostal")), M(RoutesClients.ChampVille, FormeLigne.Texte(r, "AdresseLocalite"))]),
             new("Toque", [M(RoutesClients.ChampLigneToque, toque?.Ligne ?? ""), M(RoutesClients.ChampComplementToque, toque?.Complement ?? ""),
@@ -143,7 +143,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
     }
 
     /// <summary>
-    /// Les contacts du client (rec.ClientContact) en JSON, la forme que lit EcritureClients (LireContactsSaisisAsync) : une ligne par contact, une
+    /// Les contacts du client (fac.ClientContact) en JSON, la forme que lit EcritureClients (LireContactsSaisisAsync) : une ligne par contact, une
     /// clé par titre de colonne (RoutesClients.ColonnesContacts, même ordre que les colonnes SQL ci-dessous) et « id » pour la ligne enregistrée.
     /// Lue AVANT la fiche : une connexion n'ouvre qu'un lecteur à la fois.
     /// </summary>
@@ -151,7 +151,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
     {
         var lignes = new List<Dictionary<string, string>>();
         await using (var r = await LectureV2.LireAsync(baseGreffe,
-            "SELECT Id, Nom, Prenom, Fonction, Service, Telephone, Fax, Email, Portable FROM rec.ClientContact WHERE IdClient = @id ORDER BY Id",
+            "SELECT Id, Nom, Prenom, Fonction, Service, Telephone, Fax, Email, Portable FROM fac.ClientContact WHERE IdClient = @id ORDER BY Id",
             ct, new SqlParameter("@id", id)))
         {
             string[] colonnesSql = ["Nom", "Prenom", "Fonction", "Service", "Telephone", "Fax", "Email", "Portable"];
@@ -165,17 +165,17 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
         return JsonSerializer.Serialize(lignes, new JsonSerializerOptions(JsonSerializerDefaults.Web));
     }
 
-    /// <summary>Une adresse secondaire lue : la ligne, le complément, le code postal et la ville de rec.ClientAdresse.</summary>
+    /// <summary>Une adresse secondaire lue : la ligne, le complément, le code postal et la ville de fac.AdresseDeClient.</summary>
     private sealed record Lue(string Ligne, string Complement, string CodePostal, string Ville);
 
-    /// <summary>La toque (« T ») et la boîte greffe (« B ») du client : la première ligne de chaque type (rec.ClientAdresse, ParDefaut = 0 ;
+    /// <summary>La toque (« T ») et la boîte greffe (« B ») du client : la première ligne de chaque type (fac.AdresseDeClient, ParDefaut = 0 ;
     /// frmClient.frm, lvwAdresse). Une seule par type, comme la VB6 : une seconde ligne du même type n'est pas lue.</summary>
     private static async Task<Dictionary<string, Lue>> LireSecondairesAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
     {
         var lues = new Dictionary<string, Lue>(StringComparer.Ordinal);
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT a.TypeAdresse, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite
-            FROM rec.ClientAdresse AS a WHERE a.IdClient = @id AND a.ParDefaut = 0 AND a.TypeAdresse IN ('T', 'B') ORDER BY a.Id
+            FROM fac.AdresseDeClient AS a WHERE a.IdClient = @id AND a.ParDefaut = 0 AND a.TypeAdresse IN ('T', 'B') ORDER BY a.Id
             """, ct, new SqlParameter("@id", id));
         while (await r.ReadAsync(ct))
         {
@@ -210,7 +210,7 @@ internal sealed class LecteurClientsExpresso : IRechercheEcran, IFicheEcran
 /// adresse ne sort pas), avec son statut, son groupe, son téléphone, son fax et son courriel (la table ##LISTE_CLIENT_COMPTE, :852-870).
 /// LE TITRE (m_ConstruitTitreEtat :996-1059), AU CARACTÈRE PRÈS : « Liste des clients en compte- Actif - Triée par Numéro de compte client »
 /// (les espaces de RIG v2 compris : « tout type » et « en compte et PC » finissent par une espace, les autres non).
-/// ÉCART NOMMÉ : la ligne d'adresse est celle de rec.ClientAdresse (CLIAD_LIGNE_ADRESSE) ; RIG v2 la recompose d'ADRESSE_BASE
+/// ÉCART NOMMÉ : la ligne d'adresse est celle de fac.AdresseDeClient (CLIAD_LIGNE_ADRESSE) ; RIG v2 la recompose d'ADRESSE_BASE
 /// (ConstruireLigneAdresse) et n'en garde que les adresses reliées à ADRESSE_BASE (INNER JOIN, :889).
 /// </summary>
 internal sealed record CriteresListeClients(IReadOnlyList<string> Groupes, bool Actifs, bool EnSommeil, bool Standard, bool Pc, bool Web,
@@ -278,7 +278,7 @@ internal sealed record CriteresListeClients(IReadOnlyList<string> Groupes, bool 
         }
     }
 
-    /// <summary>Les filtres de m_PreparerCritere (:737-821), en SQL de la V3 (rec.Client AS c), valeurs écrites en clair : la requête de
+    /// <summary>Les filtres de m_PreparerCritere (:737-821), en SQL de la V3 (fac.ClientNomme AS c), valeurs écrites en clair : la requête de
     /// l'état (REQUETE) se relit seule, comme celle de RIG v2.</summary>
     private string Filtres()
     {
@@ -303,20 +303,20 @@ internal sealed record CriteresListeClients(IReadOnlyList<string> Groupes, bool 
     internal string Core() => AvecAdresse
         ? $"""
             SELECT CONCAT(c.Id, '-', a.Id) AS Cle, c.Id AS IdClient, a.Id AS IdAdresse, c.NumeroCompte, c.Abrege, c.Nom, c.Statut, c.Groupe,
-                   g.R_CLIENTGROU_LIBELLE_ECRAN AS LibelleGroupe, c.EstComptePc, c.EstCompteWeb, a.LigneAdresse, a.SuiteAdresse, a.CodePostal,
+                   g.Libelle AS LibelleGroupe, c.EstComptePc, c.EstCompteWeb, a.LigneAdresse, a.SuiteAdresse, a.CodePostal,
                    a.Localite, a.ParDefaut, a.Pays, c.Telephone, c.Fax, c.Email
-            FROM rec.Client AS c
-            INNER JOIN v2.CLIENT_GROUPE_REF AS g ON g.R_CLIENTGROU_VALEUR = c.Groupe
-            INNER JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id
+            FROM fac.ClientNomme AS c
+            INNER JOIN fac.GroupeClient AS g ON g.Code = c.Groupe
+            INNER JOIN fac.AdresseDeClient AS a ON a.IdClient = c.Id
             WHERE {Filtres()}
             """
         : $"""
             SELECT CAST(c.Id AS varchar(20)) AS Cle, c.Id AS IdClient, 0 AS IdAdresse, c.NumeroCompte, c.Abrege, c.Nom, c.Statut, c.Groupe,
-                   g.R_CLIENTGROU_LIBELLE_ECRAN AS LibelleGroupe, c.EstComptePc, c.EstCompteWeb, CAST(NULL AS varchar(255)) AS LigneAdresse,
+                   g.Libelle AS LibelleGroupe, c.EstComptePc, c.EstCompteWeb, CAST(NULL AS varchar(255)) AS LigneAdresse,
                    CAST(NULL AS varchar(255)) AS SuiteAdresse, CAST(NULL AS varchar(32)) AS CodePostal, CAST(NULL AS varchar(255)) AS Localite,
                    CAST(NULL AS bit) AS ParDefaut, CAST(NULL AS varchar(32)) AS Pays, c.Telephone, c.Fax, c.Email
-            FROM v2.CLIENT_GROUPE_REF AS g
-            INNER JOIN rec.Client AS c ON g.R_CLIENTGROU_VALEUR = c.Groupe
+            FROM fac.GroupeClient AS g
+            INNER JOIN fac.ClientNomme AS c ON g.Code = c.Groupe
             WHERE {Filtres()}
             """;
 
@@ -416,11 +416,11 @@ internal sealed class LecteurEtiquettesClients : IRechercheEcran
     /// clients COCHÉS reçoivent une étiquette, comme dans RIG v2.</summary>
     public IReadOnlyCollection<string> Criteres { get; } = [RoutesClients.ChampAbrege, RoutesClients.ChampNom, RoutesClients.ChampCompte];
 
-    /// <summary>La population de ChargeList (:177) ; l'adresse par défaut : la première (rec.ClientAdresse, ParDefaut = 1, plus petit identifiant).</summary>
+    /// <summary>La population de ChargeList (:177) ; l'adresse par défaut : la première (fac.AdresseDeClient, ParDefaut = 1, plus petit identifiant).</summary>
     internal const string Clients = """
         SELECT c.Id, c.NumeroCompte, c.Abrege, c.Nom, c.Prenom, c.Civilite, ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite
-        FROM rec.Client AS c
-        OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
+        FROM fac.ClientNomme AS c
+        OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
                      WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS ad
         WHERE c.Type = 'C' AND c.Statut = 'A' AND c.EstComptePc = 0
         """;
@@ -535,7 +535,7 @@ internal sealed record CriteresEvolutionCa(DateTime Debut, DateTime Fin, string 
         FROM (SELECT c.Abrege AS CLIEN_ABREGE, c.Nom AS CLIEN_NOM, c.Prenom AS CLIEN_PRENOM, c.Civilite AS CLIEN_CIVILITE,
                      YEAR(a.ARTUT_DATE_CREATION) AS annee, MONTH(a.ARTUT_DATE_CREATION) AS Mois, SUM(a.ARTUT_MONTANT_TTC) AS SommeMensuelle,
                      c.EstCompteWeb AS CLIEN_IS_COMPTE_WEB
-              FROM rec.Client AS c INNER JOIN v2.ARTICLE_UTILISE AS a ON c.Id = a.ARTUT_ID_CLIEN
+              FROM fac.ClientNomme AS c INNER JOIN v2.ARTICLE_UTILISE AS a ON c.Id = a.ARTUT_ID_CLIEN
               WHERE {Population} AND a.ARTUT_DATE_CREATION >= CAST('{Debut:yyyy-MM-dd}T00:00:00' AS datetime)
                 AND a.ARTUT_DATE_CREATION <= CAST('{FinDuMois:yyyy-MM-dd}T23:59:59' AS datetime)
               GROUP BY c.Abrege, c.Nom, c.Prenom, c.Civilite, YEAR(a.ARTUT_DATE_CREATION), MONTH(a.ARTUT_DATE_CREATION), c.EstCompteWeb) AS q
@@ -593,8 +593,8 @@ internal sealed class LecteurEvolutionCaClients : IRechercheEcran
 // ============================================================
 // LOT 45 du plan-0b5d53ce (« Expresso 2c », 11/12/2026) : les lecteurs des fenêtres clients que le lot 21 a laissées. Descripteurs :
 // Pont/EcransGeneres/ExpressoClients.cs ; gestes : EcrivainClientsExpresso.cs (fin du fichier). SOURCE FAISANT FOI : le programme VB6 Expresso,
-// D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso. Dans la base V3, CLIENT est rec.Client (Id = CLIEN_ID_CLIEN), CLIENT_ADRESSE
-// rec.ClientAdresse, PARAMETRAGE soc.Reglage, GREFFE_PARAMETRE soc.ParametreGreffe et UTILISATEUR soc.Compte (IdV2 = UTLST_ID_UTLST).
+// D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso. Dans la base V3, CLIENT est fac.ClientNomme (Id = CLIEN_ID_CLIEN), CLIENT_ADRESSE
+// fac.AdresseDeClient, PARAMETRAGE soc.Reglage, GREFFE_PARAMETRE soc.ParametreGreffe et UTILISATEUR soc.Compte (IdV2 = UTLST_ID_UTLST).
 // ============================================================
 
 /// <summary>
@@ -662,8 +662,8 @@ internal sealed class LecteurClientsDivers : IRechercheEcran, IFicheEcran
         return LectureEcran.LireAsync(baseGreffe, $"""
             SELECT TOP (@plafond) c.Id, c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Statut, ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite,
                    COUNT(*) OVER () AS Total
-            FROM rec.Client AS c
-            OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
+            FROM fac.ClientNomme AS c
+            OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
                          WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
             WHERE c.Type = 'D' {f.EnSuite}
             ORDER BY c.Nom, c.Abrege, c.Id
@@ -713,8 +713,8 @@ internal sealed class LecteurClientsDivers : IRechercheEcran, IFicheEcran
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Email, c.Siren, c.DateNaissance, c.Groupe, c.ReleveFacture,
                    ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite
-            FROM rec.Client AS c
-            OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
+            FROM fac.ClientNomme AS c
+            OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
                          WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
             WHERE c.Id = @id AND c.Type = 'D'
             """, ct, new SqlParameter("@id", n));
@@ -782,7 +782,7 @@ internal sealed class LecteurProvisionsClients : IRechercheEcran
             SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.CreeLe AS DMND_DATE_CREATION, c.Abrege, c.NumeroCompte, c.EstComptePc,
                    e.ENCMT_MONTANT, e.ENCMT_MODE_PAIEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, COUNT(*) OVER () AS Total
             FROM rcs.Demande AS d
-            INNER JOIN rec.Client AS c ON c.Id = d.IdClient
+            INNER JOIN fac.ClientNomme AS c ON c.Id = d.IdClient
             OUTER APPLY (SELECT TOP (1) en.ENCMT_MONTANT, en.ENCMT_MODE_PAIEMENT, en.ENCMT_NUMERO_TITRE, en.ENCMT_DATE_ENCAISSEMENT
                          FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS en ON en.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
                          WHERE v.VENTI_ID_AFFRE = d.IdAffaire AND v.VENTI_ID_CLIEN = c.Id ORDER BY v.VENTI_ID_VENTI) AS e
@@ -937,7 +937,7 @@ internal sealed class LecteurTropPercus : IRechercheEcran
                 SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, a.CreeLe AS Creation, SUM(v.VENTI_MONTANT) AS Encaisse,
                        MAX(ISNULL(ft.SommeFact, 0)) AS Facture
                 FROM v2.VENTILATION AS v
-                INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+                INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
                 INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
                 LEFT JOIN (SELECT d.IdAffaire, fa.FACTU_ID_CLIEN, SUM(fa.FACTU_MONTANT_TTC) AS SommeFact FROM v2.FACTURE AS fa
                            INNER JOIN rcs.Demande AS d ON d.NumeroDemande = fa.FACTU_NUM_DEMANDE GROUP BY d.IdAffaire, fa.FACTU_ID_CLIEN) AS ft
@@ -949,7 +949,7 @@ internal sealed class LecteurTropPercus : IRechercheEcran
                 SELECT d.IdAffaire, fa.FACTU_ID_CLIEN, a.CreeLe, 0, ISNULL(SUM(fa.FACTU_MONTANT_TTC), 0)
                 FROM rcs.Demande AS d INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
                 INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire
-                INNER JOIN rec.Client AS c ON c.Id = fa.FACTU_ID_CLIEN
+                INNER JOIN fac.ClientNomme AS c ON c.Id = fa.FACTU_ID_CLIEN
                 WHERE NOT EXISTS (SELECT 1 FROM v2.VENTILATION AS vx WHERE vx.VENTI_ID_AFFRE = d.IdAffaire AND vx.VENTI_ID_CLIEN = c.Id)
                       AND d.IdAffaire IN ({facturees}) AND c.Type <> 'C'
                 GROUP BY d.IdAffaire, fa.FACTU_ID_CLIEN, a.CreeLe
@@ -964,9 +964,9 @@ internal sealed class LecteurTropPercus : IRechercheEcran
                      - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = s.Client), 0) AS SoldeClient,
                    ISNULL((SELECT sc.CompteWindows FROM soc.Compte AS sc WHERE sc.Id = {agentAffaire}), '') AS Utilisateur
             FROM s
-            INNER JOIN rec.Client AS c ON c.Id = s.Client
+            INNER JOIN fac.ClientNomme AS c ON c.Id = s.Client
             INNER JOIN rcs.Affaire AS a2 ON a2.Id = s.Affaire
-            OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM rec.ClientAdresse AS ca
+            OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM fac.AdresseDeClient AS ca
                          WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS ad
             OUTER APPLY (SELECT TOP (1) f.FACTU_ID_UTLST AS Utlst FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
                          WHERE d.IdAffaire = s.Affaire ORDER BY f.FACTU_DATE_CREATION DESC) AS dern
@@ -1072,29 +1072,29 @@ internal sealed class LecteurComptesMandataires : IRechercheEcran
         IReadOnlyCollection<int>? ids, CancellationToken ct)
     {
         var filtre = FiltreCloture(cloture, "pc");
-        var cibles = ids is null ? "" : ids.Count == 0 ? " AND 1 = 0" : $" AND p.PYEUR_ID_PYEUR IN ({string.Join(", ", ids)})";
+        var cibles = ids is null ? "" : ids.Count == 0 ? " AND 1 = 0" : $" AND p.Id IN ({string.Join(", ", ids)})";
         var sql = $"""
-            SELECT p.PYEUR_ID_PYEUR, ISNULL(p.PYEUR_ABREGE, '') AS Abrege, ISNULL(p.PYEUR_LIBELLE, '') AS Libelle,
-                   (SELECT COUNT(DISTINCT c.Id) FROM rec.Client AS c INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
+            SELECT p.Id, ISNULL(p.Abrege, '') AS Abrege, ISNULL(p.Libelle, '') AS Libelle,
+                   (SELECT COUNT(DISTINCT c.Id) FROM fac.ClientNomme AS c INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
                     WHERE c.EstComptePc = 1 AND c.Statut <> 'S'{filtre}
-                      AND (EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND f.FACTU_DATE_CREATION < @finExclu)
-                           OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = p.PYEUR_ID_PYEUR AND v.VENTI_DATE_VENTILATION < @finExclu))) AS ComptesPc,
-                   (SELECT ISNULL(SUM(f.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS f INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                      AND (EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = p.Id AND f.FACTU_DATE_CREATION < @finExclu)
+                           OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = p.Id AND v.VENTI_DATE_VENTILATION < @finExclu))) AS ComptesPc,
+                   (SELECT ISNULL(SUM(f.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS f INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
                     INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
-                    WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Facture,
-                   (SELECT ISNULL(SUM(f.FACTU_MONTANT_TVA), 0) FROM v2.FACTURE AS f INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                    WHERE f.FACTU_ID_PYEUR = p.Id AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Facture,
+                   (SELECT ISNULL(SUM(f.FACTU_MONTANT_TVA), 0) FROM v2.FACTURE AS f INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
                     INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
-                    WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Tva,
+                    WHERE f.FACTU_ID_PYEUR = p.Id AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Tva,
                    (SELECT ISNULL(SUM(au.ARTUT_MONTANT_BODACC + au.ARTUT_MONTANT_INPI + au.ARTUT_MONTANT_AUTRE), 0) FROM v2.ARTICLE_UTILISE AS au
-                    INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                    INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
                     INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
-                    WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Debours,
-                   (SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+                    WHERE f.FACTU_ID_PYEUR = p.Id AND c.Statut <> 'S' AND c.EstComptePc = 1 AND f.FACTU_DATE_CREATION < @finExclu{filtre}) AS Debours,
+                   (SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
                     INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
-                    WHERE v.VENTI_ID_PYEUR = p.PYEUR_ID_PYEUR AND c.Statut <> 'S' AND c.EstComptePc = 1 AND v.VENTI_DATE_VENTILATION < @finExclu{filtre}) AS Encaisse
-            FROM v2.PAYEUR AS p
-            WHERE p.PYEUR_IS_PRINCIPAL = 1{cibles}
-            ORDER BY p.PYEUR_ABREGE, p.PYEUR_ID_PYEUR
+                    WHERE v.VENTI_ID_PYEUR = p.Id AND c.Statut <> 'S' AND c.EstComptePc = 1 AND v.VENTI_DATE_VENTILATION < @finExclu{filtre}) AS Encaisse
+            FROM fac.PayeurNomme AS p
+            WHERE p.EstPrincipal = 1{cibles}
+            ORDER BY p.Abrege, p.Id
             """;
         await using var cmd = new SqlCommand(sql, cnx, tx) { CommandTimeout = 120 };
         cmd.Parameters.AddWithValue("@finExclu", arrete.Date.AddDays(1));
@@ -1155,8 +1155,8 @@ internal sealed class LecteurCentralisationAvocats : IRechercheEcran
         if (compte.Length > 0)
         {
             await using var c2 = new SqlCommand("""
-                SELECT TOP (1) c.Id, (SELECT TOP (1) s.CLISO_DATE_SOLDE FROM v2.CLIENT_SOLDE AS s WHERE s.CLISO_ID_CLIEN = c.Id ORDER BY s.CLISO_DATE_SOLDE DESC)
-                FROM rec.Client AS c WHERE c.NumeroCompte = @compte ORDER BY c.Id
+                SELECT TOP (1) c.Id, (SELECT TOP (1) s.DateSolde FROM fac.SoldeClient AS s WHERE s.IdClient = c.Id ORDER BY s.DateSolde DESC)
+                FROM fac.ClientNomme AS c WHERE c.NumeroCompte = @compte ORDER BY c.Id
                 """, cnx, tx);
             c2.Parameters.AddWithValue("@compte", compte);
             await using var r = await c2.ExecuteReaderAsync(ct);
@@ -1201,7 +1201,7 @@ internal sealed class LecteurCentralisationAvocats : IRechercheEcran
     /// <summary>PeriodeValidée (:1004-1017) : un solde du compte central daté du 1er de <paramref name="premier"/>.</summary>
     internal static async Task<bool> PeriodeValideeAsync(SqlConnection cnx, SqlTransaction? tx, int central, DateTime premier, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = @c AND CLISO_DATE_SOLDE = @d", cnx, tx);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM fac.SoldeClient WHERE IdClient = @c AND DateSolde = @d", cnx, tx);
         cmd.Parameters.AddWithValue("@c", central);
         cmd.Parameters.AddWithValue("@d", premier.Date);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
@@ -1223,7 +1223,7 @@ internal sealed class LecteurCentralisationAvocats : IRechercheEcran
                    SUM(ISNULL(au.ARTUT_PRIX_UHT, 0) * ISNULL(au.ARTUT_QUANTITE, 0)) AS FraisGreffe, MAX(ISNULL(f.FACTU_MONTANT_TVA, 0)) AS Tva,
                    SUM(ISNULL(au.ARTUT_MONTANT_INPI, 0)) AS Inpi, SUM(ISNULL(au.ARTUT_MONTANT_BODACC, 0)) AS Bodacc, SUM(ISNULL(au.ARTUT_MONTANT_AUTRE, 0)) AS Debours,
                    MAX(ISNULL(f.FACTU_MONTANT_TTC, 0)) AS Ttc, 0 AS Credit
-            FROM v2.ARTICLE_UTILISE AS au INNER JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN
+            FROM v2.ARTICLE_UTILISE AS au INNER JOIN fac.ClientNomme AS c ON c.Id = au.ARTUT_ID_CLIEN
             INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
             WHERE c.Groupe = 'AV' AND f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @auExclu{filtre}
             GROUP BY f.FACTU_DATE_CREATION, c.Abrege, c.Civilite, c.Prenom, c.Nom, c.NumeroCompte, f.FACTU_NUMERO_FACTURE, c.Id
@@ -1231,7 +1231,7 @@ internal sealed class LecteurCentralisationAvocats : IRechercheEcran
             SELECT 1, v.VENTI_DATE_VENTILATION, c.Abrege, LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Prenom, ' ', c.Nom))), c.NumeroCompte, '',
                    'Encaissement ' + ISNULL(e.ENCMT_MODE_PAIEMENT, '') + CASE WHEN ISNULL(e.ENCMT_NUMERO_TITRE, '') <> '' THEN ' n°' + e.ENCMT_NUMERO_TITRE ELSE '' END,
                    0, 0, 0, 0, 0, 0, v.VENTI_MONTANT
-            FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
+            FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
             WHERE c.Groupe = 'AV' AND c.NumeroCompte <> @central AND v.VENTI_DATE_VENTILATION >= @du AND v.VENTI_DATE_VENTILATION < @auExclu{filtre}
             ORDER BY 3, 6, 2
             """, cnx, tx) { CommandTimeout = 120 };
@@ -1381,7 +1381,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
     internal const string ClauseSaisies = $" AND NOT EXISTS (SELECT 1 FROM rcs.SaisieDemande AS u WHERE u.TableVisee IN {ClientsEnCours} AND u.Valeur = CAST(c.Id AS nvarchar(10)))";
 
     private const string AdresseParDefaut = """
-        OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
+        OUTER APPLY (SELECT TOP (1) a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
                      WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
         """;
 
@@ -1407,8 +1407,8 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
                    a.NumeroVoie, a.ComplementNumero, MIN({typeVoie}) AS LibelleVoie, MIN(a.NomVoie) AS NomVoie, a.CodePostal, MIN(a.Localite) AS Localite,
                    MIN(a.PreAdresse) AS PreAdresse, MIN(a.SuiteAdresse) AS SuiteAdresse, a.BoitePostale, a.Cedex, a.TypeSpecial, a.ValeurSpecial,
                    STRING_AGG(CONVERT(varchar(12), c.Id), '+') WITHIN GROUP (ORDER BY c.Id) AS Ids, MIN(c.Id) AS Premier, COUNT(*) OVER () AS Total
-            FROM rec.Client AS c
-            INNER JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id
+            FROM fac.ClientNomme AS c
+            INNER JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id
             LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             {jointureVoie}
             WHERE c.Nom <> ' ' AND c.Nom <> '' AND c.Type IN ('D', 'I') AND ca.IdAdresse IS NOT NULL {f.EnSuite}
@@ -1460,7 +1460,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
         return await LectureEcran.LireAsync(cn, $"""
             SELECT TOP (@plafond) c.Id, c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Statut, c.DateDerniereModification,
                    ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite, COUNT(*) OVER () AS Total
-            FROM rec.Client AS c
+            FROM fac.ClientNomme AS c
             {AdresseParDefaut}
             WHERE c.Type IN ('D', 'I') AND LTRIM(RTRIM(c.Nom)) <> @annulation {inutilise} {f.EnSuite}
             ORDER BY c.DateDerniereModification, c.Id
@@ -1477,7 +1477,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
         return await LectureEcran.LireAsync(cn, $"""
             SELECT TOP (@plafond) c.Id, c.Abrege, c.Civilite, c.Nom, c.Prenom, c.Statut, c.DateDerniereModification,
                    ad.LigneAdresse, ad.SuiteAdresse, ad.CodePostal, ad.Localite, m.DerniereFacture, m.DernierEncaissement, COUNT(*) OVER () AS Total
-            FROM rec.Client AS c
+            FROM fac.ClientNomme AS c
             {AdresseParDefaut}
             CROSS APPLY (SELECT (SELECT MAX(fa.FACTU_DATE_CREATION) FROM v2.FACTURE AS fa WHERE fa.FACTU_ID_CLIEN = c.Id) AS DerniereFacture,
                                 (SELECT MAX(v.VENTI_DATE_VENTILATION) FROM v2.VENTILATION AS v
@@ -1508,9 +1508,9 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
         if (texte.Length > 0) f.Ajouter("u.Nom LIKE @texte OR u.CompteWindows LIKE @texte", ("@texte", FormeLigne.Contient(texte)));
         return LectureEcran.LireAsync(cn, $"""
             SELECT TOP (@plafond) u.Id, u.CompteWindows, u.Civilite, u.Nom, u.Prenom, COUNT(*) AS Nb, SUM(COUNT(*)) OVER () AS Somme, COUNT(*) OVER () AS Total
-            FROM rec.Client AS c
+            FROM fac.ClientNomme AS c
             INNER JOIN soc.Compte AS u ON u.Id = c.IdCompteRattachement
-            INNER JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id
+            INNER JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id
             WHERE c.DateDerniereModification >= @du AND c.DateDerniereModification < @auExclu AND c.Type = 'D' AND ca.IdAdresse IS NOT NULL {f.EnSuite}
             GROUP BY u.Id, u.CompteWindows, u.Civilite, u.Nom, u.Prenom
             ORDER BY Nb DESC, u.Id

@@ -665,7 +665,7 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("NomGreffeExterieur", nomGreffe).Ult("JugementGreffeExterieur", jugement).Ult("PhraseJgt", phrase)
                 .Ult("NomTribunalGreffeExterieur", nomTribunal).Ult("Nom PC jointe", nomJointe)
                 .Ult("AbregeClient", pc["PRCLL_ID_CLIEN"] is int client
-                    ? FluxModelesHtml.Texte(await Scalaire("SELECT Abrege FROM rec.Client WHERE Id = @c", ("@c", client))) : "")
+                    ? FluxModelesHtml.Texte(await Scalaire("SELECT Abrege FROM fac.ClientNomme WHERE Id = @c", ("@c", client))) : "")
                 .Ult("Nom Affaire", T(pc, "PRCLL_NOM_AFFAIRE")).Ult("Adresse", await AdresseLignes(pc["PRCLL_ID_ADRBS"]))
                 .Ult("Adresse Ligne", await AdresseLigne(pc["PRCLL_ID_ADRBS"])).Ult("Date Ouverture", ouverture).Ult("Date Solution", solution)
                 .Ult("Date Sauvegarde", sauvegarde).Ult("Date Cloture", T(pc, "PRCLL_DATE_CLOTURE")).Ult("Date Acte", T(pc, "PRCLL_DATE_ACTE"))
@@ -965,7 +965,7 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("Num RM", T(p, "PREVE_NUM_RM")).Ult("Nombre etablissements", T(p, "PREVE_NOMBRE_ETABLISSEMENT"))
                 .Ult("Dernière NP", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) Texte FROM pcol.Note WHERE IdPrevention = @p ORDER BY NumeroOrdre DESC", ("@p", p["PREVE_ID_PREVE"]!))))
                 .Ult("Lib Liquidation Redressement", code.StartsWith("LIJI", StringComparison.Ordinal) || code.StartsWith("LJ", StringComparison.Ordinal) ? "liquidation" : "redressement")
-                .Ult("AbregeClient", p["PREVE_ID_CLIEN"] is int client ? FluxModelesHtml.Texte(await Scalaire("SELECT Abrege FROM rec.Client WHERE Id = @c", ("@c", client))) : "");
+                .Ult("AbregeClient", p["PREVE_ID_CLIEN"] is int client ? FluxModelesHtml.Texte(await Scalaire("SELECT Abrege FROM fac.ClientNomme WHERE Id = @c", ("@c", client))) : "");
         }
         var siren = await EntrepriseAsync(etape.Operation("Entreprise de la Prevention"), p?.GetValueOrDefault("PREVE_ID_RPRTR"));
         await DossierRcsAsync(etape.Operation("Infos Dossier RCS"), p, siren, "PREVE");

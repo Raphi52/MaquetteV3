@@ -29,10 +29,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// LE FLUX XML de la facture, rangé dans la GED (GenererFluxXML / SetFluxXML, :790-800, FACTU_NUMERO_GED_DONNEES_XML) : RangerFluxAsync, lot 35 du plan-9ec7f16d.
 /// NON REPRIS (nommés, compte rendu du lot 12) : la demande d'édition LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:240-329) : l'édition
 /// de la facture ; la ligne d'adresse recomposée d'AdresseBase (type de voie en libellé, BP, CEDEX) -- la V3 recopie les colonnes de
-/// l'adresse par défaut du client (rec.ClientAdresse) ; les
+/// l'adresse par défaut du client (fac.AdresseDeClient) ; les
 /// encaissements saisis sur la facture (OPE_FACTU_ENCAISS : l'écran Encaissements).
 /// ADRESSE DE BASE (lot 47 du plan-0b5d53ce, 11/12/2026) : FACTU_ID_ADRBS = l'adresse de base de la première adresse par défaut du client
-/// (Facture.UpdateInfoClient, RigMetier\Facture\Facture.cs:754-764, et :621-625 ; CLIAD_ID_ADRBS = rec.ClientAdresse.IdAdresse). Mesuré le
+/// (Facture.UpdateInfoClient, RigMetier\Facture\Facture.cs:754-764, et :621-625 ; CLIAD_ID_ADRBS = fac.AdresseDeClient.IdAdresse). Mesuré le
 /// 11/12/2026 sur la copie de dev : 399 des 400 dernières factures RIG v2 la portent égale à celle du client ; vide quand la ligne n'en a pas
 /// (un client recopié par la V3 sans adresse de base).
 /// NF525 (lot 22 du plan-0b5d53ce, 09/12/2026) : la facture écrite avec ses articles entre dans la file FILE_TRAITEMENT, comme la pose le
@@ -137,7 +137,7 @@ public static class EcritureFactures
         bool comptePc;
         await using (var r = await geste.LireAsync("""
             SELECT LTRIM(RTRIM(CONCAT(ISNULL(RTRIM(c.Civilite), ''), ' ', ISNULL(RTRIM(c.Nom), ''), ' ', ISNULL(RTRIM(c.Prenom), '')))), ISNULL(RTRIM(c.Abrege), ''), c.EstComptePc
-            FROM rec.Client AS c WHERE c.Id = @client
+            FROM fac.ClientNomme AS c WHERE c.Id = @client
             """, ct, new SqlParameter("@client", client)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"Le client n° {client} des articles tarifés n'existe pas dans la base de ce greffe.");
@@ -160,7 +160,7 @@ public static class EcritureFactures
                                 THEN STUFF(ca.LigneAdresse, LEN(a.NumeroVoie) + 1, 1, '')
                                 WHEN ca.LigneAdresse = '.' AND a.Id IS NOT NULL AND ISNULL(a.NomVoie, '') = '' THEN '' ELSE ca.LigneAdresse END,
                    ca.SuiteAdresse, ca.CodePostal, ca.Localite, ca.Pays, ca.IdAdresse
-            FROM rec.ClientAdresse AS ca LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse WHERE ca.IdClient = @client ORDER BY ca.ParDefaut DESC, ca.Id
+            FROM fac.AdresseDeClient AS ca LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse WHERE ca.IdClient = @client ORDER BY ca.ParDefaut DESC, ca.Id
             """, ct, new SqlParameter("@client", client)))
             // Facture._setAdresseFacture (Facture.cs:833-857) : le complement se colle au numero (« 570A », :842 : (" " + complement).Trim()) ; la ligne finit toujours par « " " + nom de voie » (:847), donc une voie saisie dans le complement
             // laisse un blanc, jamais le « . » de :849 qu'elle n'atteint pas ; un client sans adresse (:836) laisse l'adresse de la facture vide.
@@ -269,7 +269,7 @@ public static class EcritureFactures
         async Task<int?> ExisteAsync(int? id)
         {
             if (id is not { } i) return null;
-            await using var r = await geste.LireAsync("SELECT 1 FROM v2.PAYEUR WHERE PYEUR_ID_PYEUR = @p", ct, new SqlParameter("@p", i));
+            await using var r = await geste.LireAsync("SELECT 1 FROM fac.PayeurNomme WHERE Id = @p", ct, new SqlParameter("@p", i));
             return await r.ReadAsync(ct) ? i : null;
         }
         var payeur = await ExisteAsync(payeurPc);
@@ -297,30 +297,29 @@ public static class EcritureFactures
     /// </summary>
     internal static async Task<(int? Payeur, string? Refus)> PayeurDuClientAsync(GesteEnCours geste, int client, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT TOP (1) PYEUR_ID_PYEUR FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = @c ORDER BY PYEUR_ID_PYEUR", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.Payeur WHERE IdClient = @c ORDER BY Id", ct,
                          new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct)) return (r.GetInt32(0), null);
         string libelle;
         await using (var r = await geste.LireAsync("""
             SELECT LTRIM(CONCAT(CASE WHEN ISNULL(RTRIM(c.Civilite), '') IN ('', 'PM') THEN '' ELSE ISNULL(RTRIM(cv.LibelleAbrege), '') + ' ' END,
                                 RTRIM(c.Nom), CASE WHEN c.Prenom IS NULL THEN '' ELSE ' ' + RTRIM(c.Prenom) END))
-            FROM rec.Client AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite WHERE c.Id = @c
+            FROM fac.ClientNomme AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite WHERE c.Id = @c
             """, ct, new SqlParameter("@c", client)))
         {
             await r.ReadAsync(ct);
             libelle = r.IsDBNull(0) ? "" : r.GetString(0);
         }
         (string? Ligne, string? Suite, string? CodePostal, string? Localite)? adresse = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite FROM rec.ClientAdresse WHERE IdClient = @c ORDER BY Id", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite FROM fac.AdresseDeClient WHERE IdClient = @c ORDER BY Id", ct,
                          new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct)) adresse = (Texte(r, 0, 255), Texte(r, 1, 255), Texte(r, 2, 32), Texte(r, 3, 255));
         if (adresse is not { } a)
             return (null, "Erreur lors de la création du tiers payeur de la PC à partir de son client ! L'adresse du client n'a pas été trouvé !");
-        var id = await geste.InsererAsync("v2.PAYEUR", "PYEUR_ID_PYEUR", new Dictionary<string, object?>
+        var id = await ClientsFac.CreerPayeurAsync(geste, new Dictionary<string, object?>
         {
-            ["PYEUR_ID_CLIEN"] = client, ["PYEUR_ABREGE"] = "DEBITEUR", ["PYEUR_LIBELLE"] = libelle.Length > 100 ? libelle[..100] : libelle,
-            ["PYEUR_LIGNE_ADRESSE"] = a.Ligne, ["PYEUR_SUITE_ADRESSE"] = a.Suite, ["PYEUR_CODE_POSTAL"] = a.CodePostal,
-            ["PYEUR_LOCALITE_POSTALE"] = a.Localite, ["PYEUR_IS_PRINCIPAL"] = false, ["PYEUR_IS_ACTIF"] = true, ["PYEUR_DATE_CREATION"] = geste.Maintenant,
+            ["IdClient"] = client, ["Abrege"] = "DEBITEUR", ["Libelle"] = libelle.Length > 100 ? libelle[..100] : libelle, ["EstPrincipal"] = false,
+            ["LigneAdresse"] = a.Ligne, ["SuiteAdresse"] = a.Suite, ["CodePostal"] = a.CodePostal, ["Localite"] = a.Localite,
         }, ct);
         return (id, null);
     }

@@ -45,7 +45,7 @@ public static class Banques
         ("R_MODEPAIEME_GROUPE", "EstGroupe"),
     ])
     {
-        EstListe = true, Liens = ["IdBanque"], Visees = new() { ["IdBanque"] = "BANQUE" },
+        EstListe = true, Liens = ["IdBanque"], Visees = new() { ["IdBanque"] = "BANQUE" }, HorsListe = new([new("CLIENT", "CLIEN_MODE_PAIEMENT", "CLIEN_MODE_PAIEMENT <> ''")]),
         Jointure = "LEFT JOIN dbo.MODE_PAIEMENT_BANQUE AS mbq ON mbq.MODBQ_MODE_PAIEMENT = R_MODEPAIEME_VALEUR",
         Complements = [new("", "IdBanque", new Conversion("la banque du mode (MODE_PAIEMENT_BANQUE)", "mbq.MODBQ_ID_BANQU"))],
         Ecartees = EcartsDeListe.Ecarter("R_MODEPAIEME_",

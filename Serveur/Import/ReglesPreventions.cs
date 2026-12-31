@@ -202,12 +202,14 @@ public static class Preventions
         ("PREVE_NUMERO_SOURCE", "NumeroSource"), ("PREVE_DATE_MAJ", "ModifieeLe"),
     ])
     {
-        Liens = ["TypePrevention", "IdDossier", "IdIdentite", "IdAdresse", "IdPreventionJointe", "LienProcedure", "TypeActeProcedure", "Solution", "SecondeSolution", "MotifCloture", "CategorieJuridique"],
+        Jointure = $"{Clients.ClientConnu("PREVE_ID_CLIEN")} {Clients.PayeurConnu("PREVE_ID_PYEUR")}",
+        Liens = ["TypePrevention", "IdDossier", "IdIdentite", "IdAdresse", "IdClient", "IdPayeur", "IdPreventionJointe", "LienProcedure", "TypeActeProcedure", "Solution", "SecondeSolution", "MotifCloture", "CategorieJuridique"],
         Visees = new() { ["IdDossier"] = LienImport.SelonLaLigne, ["IdIdentite"] = "ENTREPRISE", ["IdAdresse"] = "ADRESSE_BASE" },
         Numeros = ["NumeroPrevention"],
         Conversions = new(Vides("PREVE_LIEN_PRINCIPALE", "PREVE_CODE_ACTE_PROCE", "PREVE_CODE_SOLUTION", "PREVE_CODE_SOLUTION_2", "PREVE_CODE_CLOTURE", "PREVE_CATEGORIE_JURIDIQUE"))
         {
             ["PREVE_ID_DSRCS"] = Conversion.LUnOuLAutre(("DOSSIER_RCS", "PREVE_ID_DSRCS"), ("NON_INSCRIT", "PREVE_ID_NINSC")) with { Vides = "PREVE_ID_DSRCS IS NULL AND PREVE_ID_NINSC IS NULL" },
+            ["PREVE_ID_CLIEN"] = Clients.LeClient, ["PREVE_ID_PYEUR"] = Clients.LePayeur,
         },
         Rendues = new()
         {

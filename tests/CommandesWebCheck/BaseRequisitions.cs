@@ -167,10 +167,10 @@ internal static partial class BancRequisitions
             SELECT TOP (2) n.Id FROM rcs.NonInscrit AS n JOIN rcs.Identite AS e ON e.Id = n.IdIdentite WHERE e.IdAdresse IS NOT NULL ORDER BY n.Id
             """);
         const string Client = """
-            SELECT TOP (1) c.Id FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id AND ca.ParDefaut = 1 JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
+            SELECT TOP (1) c.Id FROM fac.ClientNomme AS c JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id AND ca.ParDefaut = 1 JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             WHERE c.EstComptePc = 0 AND a.CodePostal IS NOT NULL AND
             """;
-        var postal = await Ids(Client + " ISNULL(a.TypeSpecial, '') = '' AND NOT EXISTS (SELECT 1 FROM rec.ClientAdresse AS t WHERE t.IdClient = c.Id AND t.TypeAdresse IN ('T', 'B')) ORDER BY c.Id");
+        var postal = await Ids(Client + " ISNULL(a.TypeSpecial, '') = '' AND NOT EXISTS (SELECT 1 FROM fac.AdresseDeClient AS t WHERE t.IdClient = c.Id AND t.TypeAdresse IN ('T', 'B')) ORDER BY c.Id");
         var toque = await Ids(Client + " ISNULL(a.TypeSpecial, '') <> '' ORDER BY c.Id");
         if (dossiers.Length < 2 || nonInscrits.Length < 2 || postal.Length == 0 || toque.Length == 0)
         {

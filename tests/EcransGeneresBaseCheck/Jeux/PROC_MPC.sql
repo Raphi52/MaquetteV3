@@ -25,12 +25,10 @@ INSERT INTO pcol.TypePrevention (Code, EstActif) SELECT N'3', 0 WHERE NOT EXISTS
 INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES
     ('MPC_TYPE_FACTURATION_CLIENT_DIVERS', 'Banc EcransGeneresBase lot 3', 'F'),
     ('MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE', 'Banc EcransGeneresBase lot 3', 'N');
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
     -- Le compte de la PC 1316102 (EstComptePc = 1 : la facture de sa modification porte son tiers payeur, TiersPayeurPcAsync, lot 30).
     (1316601, 'MPCDIV', '1316601', 'CLIENT DIVERS MPC', 'D', 1, 0),
     (1316602, 'MPCCPT', '1316602', 'CLIENT EN COMPTE MPC', 'C', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 
 -- Les PC (etat et type aux codes de RIG_DEV, recupEtatPC / recupTypePC).
 --   1316101 tenue par une demande MPC EN COURS sur 2P (PROC_MPC.cs:141, Demande.cs:1290-1297), au forfait : le verrou refuse ;
@@ -97,10 +95,8 @@ SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
     (1316611, '3', NULL, 'rue de la Procédure', '38000', 'GRENOBLE', 'FRA');
 SET IDENTITY_INSERT rcs.Adresse OFF;
-SET IDENTITY_INSERT rec.ClientAdresse ON;
-INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (1316621, 1316601, '3 rue de la Procédure', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1316611);
-SET IDENTITY_INSERT rec.ClientAdresse OFF;
 -- Le client EN COMPTE MPCCPT (1316602) peut etre choisi comme client facture d'une modification (Apres/PROC_MPC.gestes, bloc 30) : son
 -- adresse, sans laquelle sa facture refuse. GRPAR_EDIT_FACT_COMPTE_PC n'est PAS pose ici : absent, il vaut faux (OPE_FACTU_GESTCOM.cs:1537-1546),
 -- et PROC_PARAMEXPRESSO.attendu attend « non renseigne ».
@@ -108,10 +104,8 @@ SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
     (1316612, '5', NULL, 'rue du Compte en compte', '38000', 'GRENOBLE', 'FRA');
 SET IDENTITY_INSERT rcs.Adresse OFF;
-SET IDENTITY_INSERT rec.ClientAdresse ON;
-INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (1316622, 1316602, '5 rue du Compte en compte', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1316612);
-SET IDENTITY_INSERT rec.ClientAdresse OFF;
 
 -- Lot 30 (chiffres economiques de la PC ou de la prevention, ETP_CHIFFRES_PC) : jeu.ChiffresProcedureV2 porte, dans RIG_DEV, toutes les colonnes que la fiche
 -- lit et ecrit (BASE CHIFFRES_PC.cs ; OPE_CHIFFRES_PC.cs:83-108). PROC_NPC.sql n'en cree que les colonnes de la creation, et ce jeu passe AVANT lui (ordre des
@@ -184,8 +178,6 @@ IF NOT EXISTS (SELECT 1 FROM ref.Monnaie WHERE Code = 'EUR')
 EXEC (N'UPDATE ref.Greffe SET Monnaie = ''CHF'' WHERE Code = ''9201''');
 -- Lot 30 (tiers payeur de la FACTURE MPC, blocs 50-53 de Apres/PROC_MPC.gestes) : la PC 1316102 a pour payeur L14A (2400201, principal, GESTTIERS).
 -- Les payeurs du choix sont ceux de GESTTIERS (PROC_GESTTIERSPAYEURS.sql) : TPG 2400206 (principal), L14E 2400205 (non principal).
-IF OBJECT_ID(N'v2.PAYEUR') IS NULL CREATE TABLE v2.PAYEUR (PYEUR_ID_PYEUR int NOT NULL PRIMARY KEY, PYEUR_LIBELLE varchar(100) NULL, PYEUR_IS_PRINCIPAL bit NOT NULL);
-IF COL_LENGTH('v2.PAYEUR', 'PYEUR_ABREGE') IS NULL ALTER TABLE v2.PAYEUR ADD PYEUR_ABREGE varchar(10) NOT NULL CONSTRAINT DF_L30_PYEUR_ABREGE DEFAULT ('');
 EXEC (N'UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_PYEUR = 2400201 WHERE PRCLL_ID_PRCLL = 1316102 AND PRCLL_ID_PYEUR IS NULL;');
 -- Lot 30 (établissements de la PC, EtablissementsPcV2.cs) : les colonnes que la fiche lit et modifie, aux types de RIG_DEV (dbo.ETABLISSEMENT_PC).
 -- Les quatre établissements de la PC 1316106 (posés plus haut) : rangs 1 à 4 ; le premier a une date de début, des salariés, un NIC et une enseigne.

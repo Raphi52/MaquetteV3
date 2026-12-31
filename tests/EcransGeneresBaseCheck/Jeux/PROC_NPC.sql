@@ -49,10 +49,8 @@ EXEC sp_executesql N'
 INSERT INTO jeu.NonInscrit (Id, Numero, IdIdentite) VALUES (1516102, ''NI16102'', 1516102);';
 
 -- Le client qui porte deja l'abrege 26EX0002 : la deuxieme PC numerotee le prend (OPE_PROCEDURE_COLLECTIVE.cs:1101-1102).
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, EstComptePc, EstCompteWeb) VALUES
     (1516201, '26EX0002', '41100199', N'NPC CLIENT EXISTANT', 'C', 'A', 'PC', 1, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 
 -- Les saisies : une PC enregistree (V, sur sa PC en 2P, indicatif = numero de PC) ; une refusee (O, notification CFEC refusee,
 -- sans PC) ; une prevention interrompue (NPR, sur sa prevention en 2R) ; une PC enregistree sans numero (V, 2P, sans

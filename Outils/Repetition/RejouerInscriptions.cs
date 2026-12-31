@@ -280,10 +280,10 @@ internal static partial class RejouerFormalite
         if (Convert.ToInt32((await LireAsync(v3, "SELECT COUNT(*) AS N FROM commun.RIG_PARAMETRE WHERE PARAM_TYPE = 'INSCRIPTION_CODE_ARTICLE'")).Single()["N"], CultureInfo.InvariantCulture) == 0)
             s["Facturation › Articles"] = string.Join('\n', articles.Where(a => a["L"] is null && T(a, "C") is not ("801" or "802")).Select(a => T(a, "C")));
         // RIG v2 refuse un client en sommeil : il etait donc actif ce jour-la.
-        await ExecuterSqlAsync(v3, "UPDATE rec.Client SET Statut = 'A' WHERE Statut <> 'A' AND Id IN (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]));
-        var client = (await LireAsync(v3, "SELECT c.Abrege, c.Type, c.Statut FROM rec.Client AS c WHERE c.Id = (SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault();
+        await ExecuterSqlAsync(v3, "UPDATE fac.Client SET Statut = 'A' WHERE Statut <> 'A' AND Id IN (SELECT FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]));
+        var client = (await LireAsync(v3, "SELECT c.Abrege, c.Type, c.Statut FROM fac.ClientNomme AS c WHERE c.Id = (SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n)", ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault();
         if (client is not null && T(client, "Abrege") is { Length: > 0 } abrege && abrege[0] != '@') s["Facturation › Client à facturer"] = abrege;
-        if (d["DMND_ID_CLIENT_EXPEDITION"] is int expedition && (await LireAsync(v3, "SELECT Abrege FROM rec.Client WHERE Id = @c", ("@c", expedition))).SingleOrDefault() is { } autre)
+        if (d["DMND_ID_CLIENT_EXPEDITION"] is int expedition && (await LireAsync(v3, "SELECT Abrege FROM fac.ClientNomme WHERE Id = @c", ("@c", expedition))).SingleOrDefault() is { } autre)
             s["Facturation › Client d'expédition"] = T(autre, "Abrege");
     }
 

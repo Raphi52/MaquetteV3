@@ -146,19 +146,15 @@ SET IDENTITY_INSERT rcs.Dossier ON;
 INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
 VALUES (2601006, 2601006, 'B1', '2001B26006', '526010006', '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (2603601, 'DI02603601', '41100100', 'DCA26 ALPHA SARL', NULL, 'D', 'PM', 'A', 'CH', 1, 0, 0, 0),
     (2603602, 'L3CPT', '411L3CPT', 'CABINET DU BANC LOT3', NULL, 'C', 'PM', 'A', 'CH', 1, 1, 0, 0),
     (2603603, 'L3SANSADR', '41100100', 'CLIENT SANS ADRESSE', NULL, 'D', 'MR', 'A', 'CH', 1, 0, 0, 0),
     (2603604, 'L3EXPE', '41100100', 'AVOCAT EN TOQUE', NULL, 'D', 'ME', 'A', 'CH', 1, 0, 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-SET IDENTITY_INSERT rec.ClientAdresse ON;
-INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (2603701, 2603601, '1 rue Alpha', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 2603501),
     (2603702, 2603602, '4 place du Compte', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 2603504),
     (2603704, 2603604, 'Palais de justice', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 2603505);
-SET IDENTITY_INSERT rec.ClientAdresse OFF;
 
 EXEC sp_executesql N'
 -- Les articles (types, prix et libelles de RIG_DEV ; groupe de TVA 2300191, 20 %, de PROC_ARTICLE.sql) et les charges des taxes.
@@ -349,16 +345,12 @@ SET IDENTITY_INSERT rcs.Dossier ON;
 INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
 SELECT v.Id, v.Id, 'B1', v.Numero, v.Siren, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0 FROM (VALUES (2606001, '2001B26601', '526066001'), (2606002, '2001B26602', '526066002'), (2606003, '2001B26603', '526066003')) AS v (Id, Numero, Siren);
 SET IDENTITY_INSERT rcs.Dossier OFF;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (2606602, 'DI02606602', '41100100', 'dca26 iota s.a.r.l.', NULL, 'D', 'PM', 'S', 'CH', 1, 0, 0, 0),
     (2606603, 'ATTENTE26', '99999999', 'DCA26 KAPPA SARL', NULL, 'D', 'PM', 'A', 'CH', 1, 0, 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-SET IDENTITY_INSERT rec.ClientAdresse ON;
-INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (2606702, 2606602, '9, RUE IOTA', NULL, '38000', 'Grenoble', 1, 'P', 'FRA', 2606512),
     (2606703, 2606603, '3 rue Kappa', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 2606503);
-SET IDENTITY_INSERT rec.ClientAdresse OFF;
 SET IDENTITY_INSERT v2.RECLAMATION_REFUS_A_FACTURER ON;
 INSERT INTO v2.RECLAMATION_REFUS_A_FACTURER (RRAFA_ID_RRAFA, RRAFA_DATE_CREATION, RRAFA_ID_DSRCS, RRAFA_ID_DMND, RRAFA_ID_EXRCC, RRAFA_CODE_PROSS,
     RRAFA_CODE_ETAT, RRAFA_NUMERO_FACTURE, RRAFA_ID_NINSC, RRAFA_MODE_ENVOI) VALUES

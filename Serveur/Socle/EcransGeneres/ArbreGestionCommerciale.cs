@@ -139,7 +139,7 @@ internal static class ArbreGestionCommerciale
                  - ISNULL((SELECT SUM(x.Ttc) FROM (SELECT DISTINCT f.FACTU_NUMERO_FACTURE, ISNULL(f.FACTU_MONTANT_TTC, 0) AS Ttc FROM v2.FACTURE AS f
                            INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
                            WHERE au.ARTUT_ID_AFFRE = @a AND f.FACTU_ID_CLIEN = c.Id) AS x), 0) AS Solde
-            FROM rec.Client AS c
+            FROM fac.ClientNomme AS c
             WHERE c.Id IN (SELECT v.VENTI_ID_CLIEN FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = @a
                            UNION SELECT au.ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_ID_AFFRE = @a)
             ORDER BY c.Abrege, c.Id
@@ -158,7 +158,7 @@ internal static class ArbreGestionCommerciale
                    cf.Abrege AS ClientFacture, LTRIM(RTRIM(CONCAT(cf.Civilite, ' ', cf.Nom))) AS DesignationFacture, uf.CompteWindows AS UtilisateurFacture,
                    (SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.NumeroDemande AND au.ARTUT_NUMERO_FACTURE IS NULL) AS Tarif,
                    (SELECT MIN(au.ARTUT_DATE_CREATION) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.NumeroDemande AND au.ARTUT_NUMERO_FACTURE IS NULL) AS DateTarif,
-                   (SELECT TOP (1) CONCAT(c.Abrege, ' / ', LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom)))) FROM v2.ARTICLE_UTILISE AS au INNER JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN
+                   (SELECT TOP (1) CONCAT(c.Abrege, ' / ', LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom)))) FROM v2.ARTICLE_UTILISE AS au INNER JOIN fac.ClientNomme AS c ON c.Id = au.ARTUT_ID_CLIEN
                     WHERE au.ARTUT_NUM_DEMANDE = d.NumeroDemande AND au.ARTUT_NUMERO_FACTURE IS NULL ORDER BY au.ARTUT_DATE_CREATION) AS ClientTarif,
                    (SELECT TOP (1) au.ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUM_DEMANDE = d.NumeroDemande AND au.ARTUT_NUMERO_FACTURE IS NOT NULL
                     ORDER BY au.ARTUT_DATE_CREATION) AS FactureAutre,
@@ -167,7 +167,7 @@ internal static class ArbreGestionCommerciale
             FROM rcs.Demande AS d
             LEFT JOIN {DemandesRcs.Etats} AS e ON e.Code = d.Etat
             LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
-            LEFT JOIN rec.Client AS cf ON cf.Id = f.FACTU_ID_CLIEN
+            LEFT JOIN fac.ClientNomme AS cf ON cf.Id = f.FACTU_ID_CLIEN
             LEFT JOIN soc.Compte AS uf ON uf.IdV2 = f.FACTU_ID_UTLST
             WHERE d.IdAffaire = @a AND d.NumeroDemande <> 'X'
             ORDER BY d.NumeroDemande, f.FACTU_NUMERO_FACTURE
@@ -216,7 +216,7 @@ internal static class ArbreGestionCommerciale
         var noms = ids.Select((_, k) => "@e" + k.ToString(CultureInfo.InvariantCulture)).ToArray();
         await using var r = await LectureV2.LireAsync(baseGreffe, $"""
             SELECT v.VENTI_ID_VENTI, v.VENTI_ID_ENCMT, v.VENTI_ID_AFFRE, v.VENTI_MONTANT, c.Abrege, LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom))) AS Designation
-            FROM v2.VENTILATION AS v LEFT JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+            FROM v2.VENTILATION AS v LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
             WHERE v.VENTI_ID_ENCMT IN ({string.Join(", ", noms)})
             ORDER BY v.VENTI_ID_ENCMT, v.VENTI_ID_AFFRE, v.VENTI_ID_VENTI
             """, ct, [.. ids.Select((id, k) => new SqlParameter(noms[k], id))]);

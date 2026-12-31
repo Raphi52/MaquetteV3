@@ -87,7 +87,7 @@ internal static class EcritureDepotsJud
                    COALESCE(NULLIF(LTRIM(RTRIM(i.TypeInstance)), ''), ca.TypeInstance) AS TypeInstance,
                    CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d
                                                   JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
-                                                  JOIN rec.Client AS cl ON cl.Id = fa.FACTU_ID_CLIEN
+                                                  JOIN fac.ClientNomme AS cl ON cl.Id = fa.FACTU_ID_CLIEN
                                                   WHERE d.IdAffaire = i.IdAffaire)
                                      THEN 1 ELSE 0 END) AS AvecClient
             FROM pcol.Instance AS i

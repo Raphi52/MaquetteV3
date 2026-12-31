@@ -132,14 +132,10 @@ INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (1500931, '9', NULL, NULL, 'rue du Palais', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
     (1500932, '12', NULL, NULL, 'avenue du Dossier', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
 SET IDENTITY_INSERT rcs.Adresse OFF;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (1500933, 'IPEAVOCAT', '411IPEAV', 'CABINET DU BANC IPE', NULL, 'C', 'ME', 'A', 'CH', 1, 1, 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-SET IDENTITY_INSERT rec.ClientAdresse ON;
-INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (1500934, 1500933, '9 rue du Palais', NULL, '38000', 'GRENOBLE', 1, 'P', 'FRA', 1500931);
-SET IDENTITY_INSERT rec.ClientAdresse OFF;
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (1500941, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;

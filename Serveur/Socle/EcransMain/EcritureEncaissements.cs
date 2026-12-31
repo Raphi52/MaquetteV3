@@ -137,7 +137,7 @@ public static class EcritureEncaissements
             await using (var r = await geste.LireAsync("SELECT 1 FROM rcs.Affaire WHERE Id = @a", ct, new SqlParameter("@a", v.Affaire)))
                 if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Une ou plusieurs ventilations ne sont pas liées à une Affaire, Demande, Facture ou Instance");
             if (clients.ContainsKey(v.Client)) continue;
-            await using var c = await geste.LireAsync("SELECT ISNULL(RTRIM(Abrege), ''), ISNULL(Statut, ''), EstComptePc FROM rec.Client WHERE Id = @c", ct, new SqlParameter("@c", v.Client));
+            await using var c = await geste.LireAsync("SELECT ISNULL(RTRIM(Abrege), ''), ISNULL(Statut, ''), EstComptePc FROM fac.ClientNomme WHERE Id = @c", ct, new SqlParameter("@c", v.Client));
             if (!await c.ReadAsync(ct)) return IssueGeste.Refuser("Une ou plusieurs ventilations ne sont pas liées à un Client");
             clients[v.Client] = (c.GetString(0), c.GetString(1), c.GetBoolean(2));
         }
@@ -147,12 +147,12 @@ public static class EcritureEncaissements
             return IssueGeste.Refuser($"Le client {pc.Abrege} est un compte de procédure collective : son tiers payeur (Encaissement.appliquerTiersPayeur) " +
                                       "n'est pas repris par la V3. Rien n'est enregistré.");
         // PROC_ENCAISS.DoVerifier (:123-138) : le dernier relevé validé d'un client ventilé, à la date de l'encaissement ou après.
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.CLIENT_SOLDE", ct))
+        if (await DemandeClotureeV2.TableAsync(geste, "fac.SoldeClient", ct))
         {
             DateTime? releve = null;
             foreach (var idClient in clients.Keys)
                 await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) CLISO_DATE_SOLDE FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = @c AND CLISO_DATE_SOLDE <= @jour ORDER BY CLISO_DATE_SOLDE DESC
+                    SELECT TOP (1) DateSolde FROM fac.SoldeClient WHERE IdClient = @c AND DateSolde <= @jour ORDER BY DateSolde DESC
                     """, ct, new SqlParameter("@c", idClient), new SqlParameter("@jour", geste.Maintenant.Date)))
                     if (await r.ReadAsync(ct) && r.GetDateTime(0) is var d && d >= date && (releve is null || d > releve)) releve = d;
             if (releve is { } dernier)
@@ -208,7 +208,7 @@ public static class EcritureEncaissements
             SELECT e.ENCMT_GUID, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
                    e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_BANQUE, m.Libelle AS LibelleMode, c.Nom, c.Abrege
             FROM v2.ENCAISSEMENT e JOIN fac.ModePaiement m ON m.Code = e.ENCMT_MODE_PAIEMENT
-            JOIN rec.Client c ON c.Id = @client WHERE e.ENCMT_ID_ENCMT = @id
+            JOIN fac.ClientNomme c ON c.Id = @client WHERE e.ENCMT_ID_ENCMT = @id
             """, ct, new SqlParameter("@client", client), new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return [];
@@ -298,8 +298,8 @@ public static class EcritureEncaissements
     private static async Task<DateTime> DateVirementMiniAsync(GesteEnCours geste, CancellationToken ct)
     {
         var mini = DateTime.MinValue;
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.CLIENT_SOLDE", ct))
-            await using (var r = await geste.LireAsync("SELECT MAX(CLISO_DATE_SOLDE) FROM v2.CLIENT_SOLDE", ct))
+        if (await DemandeClotureeV2.TableAsync(geste, "fac.SoldeClient", ct))
+            await using (var r = await geste.LireAsync("SELECT MAX(DateSolde) FROM fac.SoldeClient", ct))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) mini = r.GetDateTime(0);
         await using (var r = await geste.LireAsync("SELECT TOP (1) Code FROM fac.ReglageFacturation WHERE Code LIKE 'T%' AND Valeur = 'Validée' ORDER BY DateEffet DESC", ct))
                 if (await r.ReadAsync(ct) && r.GetString(0).Trim() is { Length: >= 5 } t

@@ -166,8 +166,8 @@ internal static class EncaissementsExpresso
     internal static async Task<(int? Attente, int? Annulation)> ClientsAnnulationAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT (SELECT TOP (1) Id FROM rec.Client WHERE NumeroCompte = '99999999' ORDER BY Id),
-                   (SELECT TOP (1) Id FROM rec.Client WHERE Nom = 'Client Divers Special ANNULATION' AND Type = 'D' ORDER BY Id)
+            SELECT (SELECT TOP (1) Id FROM fac.ClientNomme WHERE NumeroCompte = '99999999' ORDER BY Id),
+                   (SELECT TOP (1) Id FROM fac.ClientNomme WHERE Nom = 'Client Divers Special ANNULATION' AND Type = 'D' ORDER BY Id)
             """, ct);
         await r.ReadAsync(ct);
         return (r.IsDBNull(0) ? null : r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1));
@@ -400,7 +400,7 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
         if (ventilations.FirstOrDefault()?.Client is not { } client) return (null, null);
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) c.Nom, c.Prenom, ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite
-            FROM rec.Client AS c LEFT JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id
+            FROM fac.ClientNomme AS c LEFT JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id
             WHERE c.Id = @c ORDER BY ca.ParDefaut DESC, ca.Id
             """, ct, new SqlParameter("@c", client));
         if (!await r.ReadAsync(ct)) return (null, null);
@@ -471,7 +471,7 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
             if (await EncaissementsExpresso.LireAsync(geste, id, ct) is not { } e) { erreurs.Add(IssueGeste.Ligne(cle, "L'encaissement choisi n'a pas pu être trouvé.")); continue; }
             string? client = null;
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom, ' ', c.Prenom))) FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+                SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom, ' ', c.Prenom))) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
                 WHERE v.VENTI_ID_ENCMT = @id ORDER BY v.VENTI_ID_VENTI
                 """, ct, new SqlParameter("@id", id)))
                 if (await r.ReadAsync(ct)) client = r.IsDBNull(0) ? "" : r.GetString(0);
@@ -774,11 +774,11 @@ internal sealed class EcrivainRechercheEncaissements : IEcrivainEcran
         await using (var r = await geste.LireAsync($"""
             SELECT e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_DESIGNATION_PAYEUR,
                    e.ENCMT_REMIS, e.ENCMT_COMMENTAIRE, e.ENCMT_EXT_SOURCE, e.ENCMT_EXT_ID, e.ENCMT_EXT_DATE, u.CompteWindows, c.Abrege, c.Nom,
-                   CASE WHEN p.PYEUR_IS_PRINCIPAL = 0 THEN p.PYEUR_LIBELLE END AS TiersPayeur, v.VENTI_ID_AFFRE, e.ENCMT_MONTANT, v.VENTI_MONTANT
+                   CASE WHEN p.EstPrincipal = 0 THEN p.Libelle END AS TiersPayeur, v.VENTI_ID_AFFRE, e.ENCMT_MONTANT, v.VENTI_MONTANT
             FROM v2.ENCAISSEMENT AS e
             LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-            LEFT JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
-            LEFT JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR
+            LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
+            LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR
             LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
             WHERE e.ENCMT_ID_ENCMT IN ({string.Join(", ", ids)})
             ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_MONTANT, e.ENCMT_NUMERO_TITRE, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI

@@ -75,7 +75,7 @@ internal static class EtatsEndettement
             LEFT JOIN rcs.Identite AS i ON i.Id = COALESCE(c.IdIdentite, d.IdEntreprise)
             OUTER APPLY (SELECT TOP (1) CONCAT(N'Bateau ', RTRIM(v.Nom), CASE WHEN v.Abrege <> '' THEN CONCAT(N' (', RTRIM(v.Abrege), N')') END) AS Navire FROM rcs.Navire AS v
                          WHERE v.NumeroEnregistrement = c.NumeroNavire AND c.NumeroNavire <> '' ORDER BY v.Id DESC) AS n
-            LEFT JOIN rec.Client AS cl ON cl.Id = d.IdClient
+            LEFT JOIN fac.ClientNomme AS cl ON cl.Id = d.IdClient
             LEFT JOIN v2.INFO_DESTINATAIRE AS f ON f.INFDS_ID_INFDS = s.Info
             ORDER BY s.Le, s.Cle
             """, ct, Bornes(du, au, borneV2));

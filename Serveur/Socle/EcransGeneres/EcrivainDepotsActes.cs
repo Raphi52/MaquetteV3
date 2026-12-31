@@ -715,7 +715,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
     {
         if (Saisi(geste, FacturationV2.Etape, champ) is not { Length: > 0 } abrege) return null;
         int id;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = @a ORDER BY Id", ct, new SqlParameter("@a", abrege)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.ClientNomme WHERE Abrege = @a ORDER BY Id", ct, new SqlParameter("@a", abrege)))
         {
             if (!await r.ReadAsync(ct)) return null;
             id = r.GetInt32(0);

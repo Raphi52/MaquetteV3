@@ -1133,7 +1133,7 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
     private static async Task<string> ClientAsync(GesteEnCours geste, int encaissement, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) c.Abrege, c.Nom, c.Prenom, e.ENCMT_COMMENTAIRE FROM rec.Client AS c INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id
+            SELECT TOP (1) c.Abrege, c.Nom, c.Prenom, e.ENCMT_COMMENTAIRE FROM fac.ClientNomme AS c INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id
             INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_ENCMT = @e
             """, ct, new SqlParameter("@e", encaissement));
         if (!await r.ReadAsync(ct)) return "";
@@ -1561,7 +1561,7 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
             if (await r.ReadAsync(ct)) exercice = r.GetString(0).Trim();
         if (exercice is null)
             return (pieces, $"Aucun exercice ouvert n'a pu être trouvé au {jour:dd/MM/yyyy}. Le traitement est interrompu. Veuillez vérifier ou ouvrir l'exercice correspondant.");
-        // (:322-340) : la requête de RIG v2 (CD = la date à 00:00:00, CDInf = à 23:59:59, CDSup = à 00:00:00) ; CLIENT de RIG v2 est rec.Client
+        // (:322-340) : la requête de RIG v2 (CD = la date à 00:00:00, CDInf = à 23:59:59, CDSup = à 00:00:00) ; CLIENT de RIG v2 est fac.ClientNomme
         // dans la base V3 (CLIEN_ID_CLIEN = Id, CLIEN_TYPE = Type).
         var cas = new List<(int Affaire, decimal Solde)>();
         await using (var r = await geste.LireAsync("""
@@ -1570,7 +1570,7 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
                     AND VENTI_ID_AFFRE = myDmnd.IdAffaire) AS EncaissAvSELARL,
                    (SELECT ISNULL(SUM(SFact.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS SFact INNER JOIN rcs.Demande AS sDem ON sDem.NumeroDemande = SFact.FACTU_NUM_DEMANDE
                     WHERE sDem.IdAffaire = myDmnd.IdAffaire AND SFact.FACTU_DATE_CREATION < @selarl AND SFact.FACTU_ID_CLIEN = myFact.FACTU_ID_CLIEN) AS FactAvSELARL
-            FROM v2.FACTURE AS myFact INNER JOIN rec.Client AS c ON c.Id = myFact.FACTU_ID_CLIEN
+            FROM v2.FACTURE AS myFact INNER JOIN fac.ClientNomme AS c ON c.Id = myFact.FACTU_ID_CLIEN
             INNER JOIN rcs.Demande AS myDmnd ON myDmnd.NumeroDemande = myFact.FACTU_NUM_DEMANDE
             WHERE myFact.FACTU_DATE_COMPTABILISATION IS NULL AND myFact.FACTU_DATE_CREATION <= @finJour AND myFact.FACTU_DATE_CREATION >= @jour
               AND c.Type = 'D'
@@ -2526,7 +2526,7 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
     {
         // Form_Load (:634-641) : le client « N_AFFECT » vaut « sans compte ».
         var nonAffecte = 0;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = 'N_AFFECT'", ct))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.ClientNomme WHERE Abrege = 'N_AFFECT'", ct))
             if (await r.ReadAsync(ct)) nonAffecte = r.GetInt32(0);
         var erreurs = new List<ChampEnErreur>();
         var traces = new List<TraceGeste>();
@@ -2551,7 +2551,7 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
             if (adresse is null) { erreurs.Add(IssueGeste.Ligne(cle, $"Impossible de trouver l'adresse de la PC, pas d'adresse dans l'entreprise. NumPC : {numeroPc}")); continue; }
             var nomClient = civilite!.ToUpperInvariant() == "PM" ? designation : $"{civilite} {designation}".Trim();
             var abrege = numeroPc.Length > 8 ? numeroPc[^8..] : numeroPc;
-            var id = await geste.InsererAsync("rec.Client", "Id", new Dictionary<string, object?>
+            var id = await ClientsFac.CreerAsync(geste, new Dictionary<string, object?>
             {
                 ["Abrege"] = abrege, ["NumeroCompte"] = "41100199", ["Nom"] = nomClient.Length > 255 ? nomClient[..255] : nomClient, ["Type"] = "C", ["Civilite"] = "",
                 ["Statut"] = "A", ["Groupe"] = "PC", ["ModePaiement"] = "CH", ["AssujettiTva"] = true, ["ReleveFacture"] = true, ["EstComptePc"] = true,

@@ -1,7 +1,7 @@
 -- Jeu du LOT 24 du plan-0b5d53ce (« Expresso 5/6 » : comptes des PC, créances, Trésor ; 10/12/2026). Ses lignes servent les sept écrans du lot :
 -- ce fichier, le DERNIER des jeux du lot dans l'ordre des noms (PROC_CREANCEPC, PROC_FACTPCMASSE*, PROC_PAYEURAFFECT, PROC_PCENCAISS,
 -- PROC_PCLENCAISS le précèdent), les pose toutes ; les autres jeux du lot n'ont que leur commentaire. Identifiants 247xxxx (lot 24) :
--- 24700xx clients (rec.Client), 24701xx PC, 24702xx entreprises, 24704xx affaires, 24705xx encaissements, 24706xx ventilations, 24707xx demandes,
+-- 24700xx clients (fac.ClientNomme), 24701xx PC, 24702xx entreprises, 24704xx affaires, 24705xx encaissements, 24706xx ventilations, 24707xx demandes,
 -- 24709xx articles utilisés ; les créances transitoires 2247001-2247002, SOUS 2400901, la plus haute des jeux : les gestes de PROC_INTEGCREANCE
 -- prennent MAX + 1 et attendent 2400903 (mesuré au banc du 10/12/2026 avec 2471001 : son bloc 19 rouge). Types : RIG_DEV
 -- (SSDT FACTURE.sql, INSTANCE.sql, DECISION_JUDICIAIRE.sql, PARTIE.sql) ; PROCEDURE_COLLECTIVE a son IDENTITY sur le banc, comme dans les autres jeux.
@@ -42,8 +42,7 @@ IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUM_DEMANDE') IS NULL ALTER TABLE v2.
 IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_DATE_COMPTABILISATION') IS NULL ALTER TABLE v2.ENCAISSEMENT ADD ENCMT_DATE_COMPTABILISATION datetime NULL;
 
 EXEC sp_executesql N'
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, Groupe) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, Groupe) VALUES
     (2470001, ''26RJ7401'', ''41126RJ7401'', ''ANCRE BATIMENT'', NULL, ''PM'', ''C'', ''A'', 1, 0, ''PC''),
     (2470002, ''26RJ7402'', ''41126RJ7402'', ''BALISE TRANSPORTS'', NULL, ''PM'', ''C'', ''A'', 1, 0, ''PC''),
     (2470003, ''26RJ7403'', ''41126RJ7403'', ''CORDAGE SERVICES'', NULL, ''PM'', ''C'', ''A'', 1, 0, ''PC''),
@@ -53,8 +52,7 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, S
     (2470007, ''26RJ7407'', ''41126RJ7407'', ''GREEMENT FOURNITURES'', NULL, ''PM'', ''C'', ''A'', 1, 0, ''PC''),
     (2470008, ''26RJ7408'', ''41126RJ7408'', ''HAUBAN BOIS'', NULL, ''PM'', ''C'', ''A'', 1, 0, ''PC''),
     (2470009, ''26RJ7409'', ''41126RJ7409'', ''ISSAS SOMMEIL'', NULL, ''PM'', ''C'', ''S'', 1, 0, ''PC'');
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2470001, ''1 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1), (2470002, ''2 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1),
     (2470003, ''3 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1), (2470004, ''4 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1),
     (2470005, ''5 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1), (2470006, ''6 rue des Comptes'', NULL, ''38000'', ''GRENOBLE'', 1),

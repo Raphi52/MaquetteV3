@@ -148,7 +148,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     //     seuil par défaut du greffe (EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0) : une facture réglée depuis la recherche est refusée en rouge.
     // ÉCARTS NOMMÉS : le reste dû de RIG v2 est celui de la liste chargée (au « Montant minimum » saisi) ; la V3, qui ne reçoit pas les critères
     // de la recherche avec le geste, le recalcule au seuil par défaut. Le numéro de e-paiement (FACTU_EPAIEMENT, EncrypteSHA1 de RigMetierCom,
-    // :1630-1634) n'est pas calculé (NUM_EPAIEMENT vide). La ligne d'adresse est celle de rec.ClientAdresse (RIG v2 la recompose d'ADRESSE_BASE :
+    // :1630-1634) n'est pas calculé (NUM_EPAIEMENT vide). La ligne d'adresse est celle de fac.AdresseDeClient (RIG v2 la recompose d'ADRESSE_BASE :
     // toque, pré-adresse, boîte postale, CEDEX, :996-1000). L'envoi par courriel : voir l'en-tête du fichier. RIG v2 imprime TOUTES les lettres
     // en un seul état Crystal, sans titre (LancerEditionCrystal rst, "", :1811) ; la V3 en pose une édition PAR CLIENT, titrée « Lettres de relance
     // - abrégé nom » : la file des éditions montre ainsi le document de chaque client (ses lettres dans l'ordre des lignes, comme ##RELFACTIMPAY).
@@ -225,7 +225,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
                 SELECT ISNULL(f.FACTU_NIVEAU_RELANCE, 0) AS Niveau, f.FACTU_ID_CLIEN AS IdClient,
                        (SELECT TOP (1) d.IdAffaire FROM rcs.Demande AS d WHERE d.NumeroDemande = f.FACTU_NUM_DEMANDE AND d.IdAffaire IS NOT NULL
                         ORDER BY d.Id) AS Affaire
-                FROM v2.FACTURE AS f WITH (UPDLOCK) JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN AND c.Type <> 'C'
+                FROM v2.FACTURE AS f WITH (UPDLOCK) JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN AND c.Type <> 'C'
                 WHERE f.FACTU_NUMERO_FACTURE = @n
                 """, ct, new SqlParameter("@n", numero));
             if (!await r.ReadAsync(ct) || r["Affaire"] is DBNull) { cochees.Add(new FactureCochee(numero, 0, 0, -1, [ligne])); continue; }
@@ -346,8 +346,8 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
                    CONVERT(bit, CASE WHEN f.FACTU_ID_UTLST IS NOT NULL AND f.FACTU_ID_UTLST = (SELECT TOP (1) m.IdV2 FROM soc.Compte AS m
                        WHERE m.CompteWindows = 'Moulinette' AND m.IdV2 IS NOT NULL) THEN 1 ELSE 0 END) AS Migration
             FROM v2.FACTURE AS f
-            JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
-            OUTER APPLY (SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM rec.ClientAdresse AS a
+            JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
+            OUTER APPLY (SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
                          WHERE a.IdClient = c.Id ORDER BY a.Id) AS ad
             OUTER APPLY (SELECT TOP (1) k.Id, k.Civilite, k.Nom, k.Prenom FROM soc.Compte AS k WHERE k.IdV2 = f.FACTU_ID_UTLST ORDER BY k.Id) AS ag
             WHERE f.FACTU_NUMERO_FACTURE = @n

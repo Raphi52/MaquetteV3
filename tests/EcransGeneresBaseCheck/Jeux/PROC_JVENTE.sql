@@ -3,7 +3,7 @@
 -- Types : ceux de RIG_DEV (INFORMATION_SCHEMA de SQL-DEV\DEV, lu le 27/11/2026 : ARTICLE_UTILISE, FACTURE), colonnes lues. Les deux
 -- tables ont ici la definition de PROC_ORDOSIGN.sql, PROC_RECHERCHE_GED.sql, PROC_RETAUD.sql, PROC_XPILOTAGE.sql et PROC_XXAFF.sql
 -- (joues apres), plus les colonnes que le journal lit -- nullables : ces jeux y inserent sans elles (une facture sans date n'entre
--- dans aucune periode). CLIENT est la fiche rec.Client (REC-013).
+-- dans aucune periode). CLIENT est la fiche fac.ClientNomme (REC-013).
 IF OBJECT_ID(N'v2.ARTICLE_UTILISE') IS NULL
     CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NOT NULL,
         ARTUT_ID_INSTN int NULL, ARTUT_ID_CLIEN int NULL, ARTUT_CODE_ARTICLE varchar(32) NULL, ARTUT_PRIX_UHT money NULL,
@@ -23,10 +23,8 @@ IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TVA') IS NULL ALTER TABLE v2.FACTURE 
 
 INSERT INTO soc.Compte (IdV2, CompteWindows, Nom, Prenom, Abrege, Civilite, Desactive) VALUES
     (2300491, 'banc.l13.vente1', 'VENDEUR', 'Carla', 'L13V1', 'Mme', 0);
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
     (2300471, 'L13VTA', '411L13VTA', 'CLIENT VENTE A', 'C', 0, 0), (2300472, 'L13VTB', '411L13VTB', 'CLIENT VENTE B', 'D', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 
 EXEC sp_executesql N'
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION, FACTU_ID_CLIEN, FACTU_MONTANT_TTC) VALUES

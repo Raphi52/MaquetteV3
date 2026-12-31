@@ -6,20 +6,18 @@
 -- autres jeux dans la liste de PROC_MPC (numero decroissant), qui les montre toutes (PROC_MPC.attendu, PROC_MPC.gestes).
 
 -- Les juges : J1 a remplacer (titulaire), J2 suppleant, J3 juge en fin de mission.
--- Les clients (rec.Client, REC-013 ; CLIEN_TYPE, CLIEN_STATUT, CLIEN_IS_COMPTE_PC de RIG v2) :
+-- Les clients (fac.ClientNomme, REC-013 ; CLIEN_TYPE, CLIEN_STATUT, CLIEN_IS_COMPTE_PC de RIG v2) :
 --   1400601 en compte (C), actif (A), compte PC, avec une adresse ; 1400602 divers (D), pas en compte PC ;
 --   1400603 en compte, en sommeil (S), compte PC, avec une adresse.
 EXEC sp_executesql N'
 INSERT INTO jeu.JugeV2 (JUG_ID_JUG, JUG_ABREGE, JUG_CIVILITE, JUG_NOM, JUG_PRENOM) VALUES
     (1400501, ''JUN14'', ''MR'', ''JUGEUN'', ''Jean''), (1400502, ''JDE14'', ''MME'', ''JUGEDEUX'', ''Paule''), (1400503, ''JTR14'', ''MR'', ''JUGETROIS'', ''Luc'');
 INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM) VALUES (1400551, ''ME'', ''MANDAUN'', ''Selarl'');
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (1400601, ''CHMCPT'', ''1400601'', ''CLIENT EN COMPTE CHM'', ''C'', ''A'', 1, 0),
     (1400602, ''CHMDIV'', ''1400602'', ''CLIENT DIVERS CHM'', ''D'', ''A'', 0, 0),
     (1400603, ''CHMSOM'', ''1400603'', ''CLIENT EN SOMMEIL CHM'', ''C'', ''S'', 1, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, ParDefaut) VALUES (1400601, ''1 rue du banc'', 1), (1400603, ''3 rue du banc'', 1);
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, ParDefaut) VALUES (1400601, ''1 rue du banc'', 1), (1400603, ''3 rue du banc'', 1);
 INSERT INTO jeu.SolutionV2 (R_CODESOLUTI_VALEUR, R_CODESOLUTI_SURVEILLANCE_RCS, R_CODESOLUTI_LIBELLE_ECRAN) VALUES (''S14'', 0, ''plan du banc'');
 
 -- Les PC (MetierChangementJuge.cs:183-262, ChangementJugeCommissairePc.cs:191-232) :

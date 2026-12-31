@@ -7,8 +7,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Clients » (PROC_GCLIENT, web/src/ecrans/EcranClients.tsx) et « Fiche client » (PROC_FCLIENT, web/src/ecrans/EcranFicheClient.tsx) :
-/// les clients en compte du greffe et la fiche de l'un d'eux, lus dans la base V3 du greffe (rec.Client recopie CLIENT ; rec.ClientAdresse,
-/// v2.CLIENT_SOLDE, v2.CLIENT_CONTACT, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT). Les écritures passent par EcritureClients.
+/// les clients en compte du greffe et la fiche de l'un d'eux, lus dans la base V3 du greffe (fac.ClientNomme recopie CLIENT ; fac.AdresseDeClient,
+/// fac.SoldeClient, fac.ClientContact, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT). Les écritures passent par EcritureClients.
 /// Plan « RIG v3 100 % fonctionnel », lot 14, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) :
@@ -53,11 +53,11 @@ public static class LectureClients
     /// <summary>Les clients en compte (CLIEN_TYPE = 'C'), par abrege ; le groupe par son libelle quand la base a CLIENT_GROUPE_REF.</summary>
     public static async Task<ClientsLus> LireAsync(SqlConnection baseGreffe, CancellationToken ct, int plafond = Plafond)
     {
-        var avecGroupes = await TableAsync(baseGreffe, "v2.CLIENT_GROUPE_REF", ct);
+        var avecGroupes = await TableAsync(baseGreffe, "fac.GroupeClient", ct);
         var sql = $"""
             SELECT TOP (@plafond) c.Id, c.NumeroCompte, c.Abrege, c.Nom, c.Prenom, c.Groupe, c.Statut, c.EstCompteWeb, c.EstComptePc, c.CodeGreffe,
-                   {(avecGroupes ? "g.R_CLIENTGROU_LIBELLE_ECRAN" : "c.Groupe")} AS LibelleGroupe, COUNT(*) OVER () AS Total
-            FROM rec.Client AS c {(avecGroupes ? "INNER JOIN v2.CLIENT_GROUPE_REF AS g ON g.R_CLIENTGROU_VALEUR = c.Groupe" : "")}
+                   {(avecGroupes ? "g.Libelle" : "c.Groupe")} AS LibelleGroupe, COUNT(*) OVER () AS Total
+            FROM fac.ClientNomme AS c {(avecGroupes ? "INNER JOIN fac.GroupeClient AS g ON g.Code = c.Groupe" : "")}
             WHERE c.Type = 'C'
             ORDER BY c.Abrege, c.Id
             """;
@@ -77,23 +77,23 @@ public static class LectureClients
     /// <summary>La fiche du client <paramref name="id"/> (en compte) ; null s'il n'existe pas.</summary>
     public static async Task<FicheClientLue?> FicheAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
     {
-        var avecGroupes = await TableAsync(baseGreffe, "v2.CLIENT_GROUPE_REF", ct);
+        var avecGroupes = await TableAsync(baseGreffe, "fac.GroupeClient", ct);
         var avecFactures = await TableAsync(baseGreffe, "v2.FACTURE", ct);
         var avecEncaissements = await TableAsync(baseGreffe, "v2.VENTILATION", ct) && await TableAsync(baseGreffe, "v2.ENCAISSEMENT", ct);
         var sql = $"""
             SELECT c.Id, c.Abrege, c.Nom, c.Prenom, c.NumeroCompte, c.Siren, c.Groupe, c.Statut, c.EstCompteWeb, c.EstComptePc, c.CodeGreffe,
                    c.DateNaissance, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
                    c.DateDerniereModification, c.EtatEdi, c.DateEdi, c.BlocNotes,
-                   {(avecGroupes ? "(SELECT TOP (1) g.R_CLIENTGROU_LIBELLE_ECRAN FROM v2.CLIENT_GROUPE_REF AS g WHERE g.R_CLIENTGROU_VALEUR = c.Groupe)" : "c.Groupe")} AS LibelleGroupe,
+                   {(avecGroupes ? "(SELECT TOP (1) g.Libelle FROM fac.GroupeClient AS g WHERE g.Code = c.Groupe)" : "c.Groupe")} AS LibelleGroupe,
                    (SELECT TOP (1) CONCAT_WS(' ', NULLIF(a.LigneAdresse, ''), NULLIF(CONCAT_WS(' ', a.CodePostal, a.Localite), ''))
-                    FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS Adresse,
+                    FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS Adresse,
                    {(avecFactures ? "(SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id)" : "0")} AS NbFactures,
                    {(avecFactures ? "(SELECT MIN(f.FACTU_DATE_CREATION) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id)" : "NULL")} AS FactuPremiere,
                    {(avecFactures ? "(SELECT MAX(f.FACTU_DATE_CREATION) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id)" : "NULL")} AS FactuDerniere,
                    {(avecEncaissements ? "(SELECT COUNT(*) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id)" : "0")} AS NbEncaissements,
                    {(avecEncaissements ? "(SELECT MIN(e.ENCMT_DATE_ENCAISSEMENT) FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = c.Id)" : "NULL")} AS EncaissPremier,
                    {(avecEncaissements ? "(SELECT MAX(e.ENCMT_DATE_ENCAISSEMENT) FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = c.Id)" : "NULL")} AS EncaissDernier
-            FROM rec.Client AS c WHERE c.Id = @id AND c.Type = 'C'
+            FROM fac.ClientNomme AS c WHERE c.Id = @id AND c.Type = 'C'
             """;
         static string Jour(object v) => v is DateTime d ? d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "";
         FicheClientLue? fiche;
@@ -112,19 +112,19 @@ public static class LectureClients
                 Jour(r["DateDerniereModification"]), synchro, T(r, "BlocNotes"), [], []);
         }
         var soldes = new List<SoldeClientLu>();
-        if (await TableAsync(baseGreffe, "v2.CLIENT_SOLDE", ct))
+        if (await TableAsync(baseGreffe, "fac.SoldeClient", ct))
             await using (var r = await LectureV2.LireAsync(baseGreffe, """
-                             SELECT TOP (6) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = @id
-                             ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC
+                             SELECT TOP (6) DateSolde, Montant FROM fac.SoldeClient WHERE IdClient = @id
+                             ORDER BY DateSolde DESC, Id DESC
                              """, ct, new SqlParameter("@id", id)))
                 while (await r.ReadAsync(ct))
                     soldes.Add(new SoldeClientLu(r.GetDateTime(0).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                         r.IsDBNull(1) ? 0 : (long)Math.Round(Convert.ToDecimal(r.GetValue(1), CultureInfo.InvariantCulture) * 100m)));
         var contacts = new List<ContactClientLu>();
-        if (await TableAsync(baseGreffe, "v2.CLIENT_CONTACT", ct))
+        if (await TableAsync(baseGreffe, "fac.ClientContact", ct))
             await using (var r = await LectureV2.LireAsync(baseGreffe, """
-                             SELECT CLICO_NOM, CLICO_PRENOM, CLICO_FONCTION, CLICO_TELEPHONE, CLICO_PORTABLE, CLICO_EMAIL FROM v2.CLIENT_CONTACT
-                             WHERE CLICO_ID_CLIEN = @id ORDER BY CLICO_ID_CLICO
+                             SELECT Nom AS CLICO_NOM, Prenom AS CLICO_PRENOM, Fonction AS CLICO_FONCTION, Telephone AS CLICO_TELEPHONE, Portable AS CLICO_PORTABLE, Email AS CLICO_EMAIL FROM fac.ClientContact
+                             WHERE IdClient = @id ORDER BY Id
                              """, ct, new SqlParameter("@id", id)))
                 while (await r.ReadAsync(ct))
                 {

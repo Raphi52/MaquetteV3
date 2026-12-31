@@ -177,6 +177,42 @@ public sealed class ReglesPersonnes : IReglesImport
             [new(ligne, "NomVoie", Conversion.VideEnNull), new(suite, "SuiteAdresse", Conversion.VideEnNull), new(codePostal, "CodePostal", Conversion.VideEnNull), new(localite, "Localite", Conversion.VideEnNull)])
             { EstComplement = true, Filtre = ecrite });
 
+    /// <summary>
+    /// L'adresse que RIG v2 recopie en toutes lettres sur chaque adresse d'un client, a cote de son lien vers ADRESSE_BASE. Quand les deux disent la meme chose, lettre pour lettre, c'est
+    /// l'adresse partagee ; sinon le texte du client fait foi, et fait une adresse neuve (modele-cible.md, CLIENT_ADRESSE). « . » dans RIG v2 : pas de voie.
+    /// </summary>
+    internal static TableImport AdressesDesClients => Regle("rcs.Adresse", "CLIENT_ADRESSE", new OrigineV2("CLIENT_ADRESSE", "CLIAD_ID_CLIAD",
+        [
+            new("CLIAD_LIGNE_ADRESSE", "NomVoie", new Conversion("« . » : pas de voie", "NULLIF({0}, '.')") { Vides = "{0} = '.'" }), new("CLIAD_SUITE_ADRESSE", "SuiteAdresse"), new("CLIAD_CODE_POSTAL", "CodePostal"),
+            new("CLIAD_LOCALITE_POSTALE", "Localite"), new("CLIAD_PAYS", "Pays", new Conversion("le code du pays ; quelques lignes portent son nom", "pay.Code")),
+        ])
+        {
+            EstComplement = true, Reunions = [MemeAdresse],
+            Jointure = "OUTER APPLY (SELECT TOP (1) pyc.R_PAYS_VALEUR AS Code FROM dbo.PAYS AS pyc WHERE CLIAD_PAYS IN (pyc.R_PAYS_VALEUR, pyc.R_PAYS_LIBELLE_ECRAN) " +
+                "ORDER BY CASE WHEN pyc.R_PAYS_VALEUR = CLIAD_PAYS THEN 0 ELSE 1 END, pyc.R_PAYS_VALEUR) AS pay",
+        }, ("Pays", null));
+
+    private static Reunion MemeAdresse
+    {
+        get
+        {
+            static string Meme(string client, string partagee) => $"ISNULL({client}, '') COLLATE Latin1_General_BIN2 = ISNULL({partagee}, '') COLLATE Latin1_General_BIN2";
+            // La meme mise en forme que la vue fac.AdresseDeClient.
+            string ligne = "ISNULL(NULLIF(CONCAT_WS(' ', NULLIF(adr.ADRBS_NUM_VOIE, ''), NULLIF(adr.ADRBS_COMPLEMENT_NO, ''), voi.R_TYPEVOIE_LIBELLE_ECRAN, adr.ADRBS_NOM_VOIE), ''), '.') + ISNULL(' BP ' + COALESCE(NULLIF(adr.ADRBS_BOITE_POSTALE, ''), cpa.Bp), '')",
+                ville = "ISNULL(adr.ADRBS_LOCALITE_POSTALE, '') + ISNULL(' CEDEX ' + COALESCE(NULLIF(adr.ADRBS_CEDEX, ''), cpa.Cdx), '')";
+            return new Reunion("SELECT cad.CLIAD_ID_CLIAD AS IdReunie, adr.ADRBS_ID_ADRBS AS IdGardee FROM dbo.CLIENT_ADRESSE AS cad JOIN dbo.ADRESSE_BASE AS lie ON lie.ADRBS_ID_ADRBS = cad.CLIAD_ID_ADRBS " +
+                $"CROSS JOIN ({AdresseInconnueGardee}) AS inc JOIN dbo.ADRESSE_BASE AS adr ON adr.ADRBS_ID_ADRBS = CASE WHEN lie.{Inconnue} THEN inc.Gardee ELSE lie.ADRBS_ID_ADRBS END " +
+                $"LEFT JOIN dbo.TYPE_VOIE AS voi ON voi.R_TYPEVOIE_VALEUR = adr.ADRBS_TYPE_VOIE LEFT JOIN ({UnComplement}) AS cpa ON cpa.Adr = adr.ADRBS_ID_ADRBS " +
+                $"WHERE {Meme("cad.CLIAD_LIGNE_ADRESSE", ligne)} AND {Meme("cad.CLIAD_SUITE_ADRESSE", "COALESCE(NULLIF(adr.ADRBS_SUITE_ADRESSE, ''), cpa.Suite)")} " +
+                $"AND {Meme("cad.CLIAD_CODE_POSTAL", "adr.ADRBS_CODE_POSTAL")} AND {Meme("cad.CLIAD_LOCALITE_POSTALE", ville)} AND {Meme("cad.CLIAD_PAYS", "adr.ADRBS_PAYS")}",
+                "l'adresse partagee qu'elle vise, qui dit la meme chose") { TableV2Gardee = "ADRESSE_BASE" };
+        }
+    }
+
+    /// <summary>(Gardee) : celle des adresses inconnues que la V3 garde ; NULL si le greffe n'en a pas.</summary>
+    private static string AdresseInconnueGardee => "SELECT CAST(MIN(s.Rang) % 1000000000 AS int) AS Gardee FROM (SELECT CAST(ADRBS_ID_ADRBS AS bigint) + " +
+        $"{EnPlace.Rang("rcs.Adresse", "ADRESSE_BASE", "ADRBS_ID_ADRBS", 1_000_000_000)} AS Rang FROM dbo.ADRESSE_BASE WHERE {Inconnue}) AS s";
+
     private static TableImport Adresses
     {
         get
@@ -197,8 +233,7 @@ public sealed class ReglesPersonnes : IReglesImport
                 Ecartees = [new("vise.Id IS NULL", "aucune fiche de RIG v2 ne la vise")],
                 Reunions =
                 [
-                    new("SELECT a.ADRBS_ID_ADRBS, g.Gardee FROM dbo.ADRESSE_BASE AS a CROSS JOIN (SELECT CAST(MIN(s.Rang) % 1000000000 AS int) AS Gardee FROM (SELECT CAST(ADRBS_ID_ADRBS AS bigint) + " +
-                        $"{EnPlace.Rang("rcs.Adresse", "ADRESSE_BASE", "ADRBS_ID_ADRBS", 1_000_000_000)} AS Rang FROM dbo.ADRESSE_BASE WHERE {Inconnue}) AS s) AS g " +
+                    new($"SELECT a.ADRBS_ID_ADRBS, g.Gardee FROM dbo.ADRESSE_BASE AS a CROSS JOIN ({AdresseInconnueGardee}) AS g " +
                         $"WHERE a.{Inconnue} AND a.ADRBS_ID_ADRBS <> g.Gardee", "la meme adresse inconnue, recopiee a chaque reprise de 2017"),
                 ],
                 ColonnesEcartees =

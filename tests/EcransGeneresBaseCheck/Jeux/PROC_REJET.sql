@@ -1,5 +1,5 @@
 -- Jeu de LecteurRejetsEncaissement et EcrivainRejetsEncaissement (« Rejets d'encaissement », PROC_REJET), lot 12 du plan-676a4b19.
--- Identifiants 22040xx (encaissements), 22041xx (ventilations), 22042xx (clients rec.Client), 22043xx (affaires), 22044xx (rejets).
+-- Identifiants 22040xx (encaissements), 22041xx (ventilations), 22042xx (clients fac.ClientNomme), 22043xx (affaires), 22044xx (rejets).
 -- Types : RIG_DEV (SSDT RigDatabase\dbo\Tables\ENCAISSEMENT.sql, VENTILATION.sql, ENCAISSEMENT_RECUS_REJETES.sql, MODE_PAIEMENT.sql,
 -- INPI_REVERSEMENTS.sql) ; les tables ENCAISSEMENT, VENTILATION et MODE_PAIEMENT sont partagees avec PROC_RECHENC.sql et
 -- PROC_REMBANQ.sql (meme forme, colonnes ajoutees NULLables). Les encaissements d'ici sont DATES DANS LE PASSE : ils n'entrent ni
@@ -34,14 +34,12 @@ INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode) VALUES
     (''L12ESPJ'', ''Espèces rejet (banc 12)'', 0, NULL);
 -- Les clients : un actif (son adresse client pre-remplit le destinataire), un en sommeil (statut S), le client d attente
 -- (compte 99999999) et le client des annulations (Client.cs:176-215).
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Email, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Email, EstComptePc, EstCompteWeb) VALUES
     (2204201, ''L12CLIA'', ''411L12CLIA'', ''CLI REJET A'', ''C'', ''A'', ''cli.a@banc12.test'', 0, 0),
     (2204202, ''L12CLIS'', ''411L12CLIS'', ''CLI SOMMEIL'', ''C'', ''S'', NULL, 0, 0),
     (2204203, ''L12ATT'', ''99999999'', ''CLIENT ATTENTE BANC'', ''C'', ''A'', NULL, 0, 0),
     (2204204, ''L12ANN'', ''411L12ANN'', ''Client Divers Special ANNULATION'', ''D'', ''A'', NULL, 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES (2204201, ''5 rue du Rejet'', ''69001'', ''LYON'', 1);
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, ParDefaut) VALUES (2204201, ''5 rue du Rejet'', ''69001'', ''LYON'', 1);
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle, IdCompteEnCours) VALUES
     (2204301, DATEADD(DAY, -40, @aujourdhui), ''AFF REJET 12'', NULL),
     -- tenue par un utilisateur : l encaissement qui y est ventile ne se supprime pas (MenuEncaissement.cs:255-259)

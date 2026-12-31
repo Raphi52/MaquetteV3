@@ -12,10 +12,8 @@ SET IDENTITY_INSERT rcs.Dossier ON;
 INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
 VALUES (9710001, 9710001, ''B1'', ''2020B97101'', ''597100019'', ''20200101'', ''C'', 0, ''20200101'', ''1'', 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES (9710001, ''PARACPT'', ''9710001'', ''CONSEIL PARAPHE'', ''PM'', ''C'', ''A'', 0, 0), (9710002, ''PARAEXP'', ''9710002'', ''EXPEDITION PARAPHE'', ''PM'', ''C'', ''A'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Pays, ParDefaut, IdAdresse) VALUES (9710001, ''9 Rue du Conseil'', ''38100'', ''GRENOBLE'', ''FRA'', 1, 9710002), (9710002, ''7 Rue des Registres'', ''38000'', ''GRENOBLE'', ''FRA'', 1, 9710001);
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES (9710001, ''PARACPT'', ''9710001'', ''CONSEIL PARAPHE'', ''PM'', ''C'', ''A'', 0, 0), (9710002, ''PARAEXP'', ''9710002'', ''EXPEDITION PARAPHE'', ''PM'', ''C'', ''A'', 0, 0);
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Pays, ParDefaut, IdAdresse) VALUES (9710001, ''9 Rue du Conseil'', ''38100'', ''GRENOBLE'', ''FRA'', 1, 9710002), (9710002, ''7 Rue des Registres'', ''38000'', ''GRENOBLE'', ''FRA'', 1, 9710001);
 SET IDENTITY_INSERT fac.Article ON;
 INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
 SELECT v.i, v.c, v.l, v.p, v.t, ''20260302'', ''A'', 2300191 FROM (VALUES (9710001, ''26-PARAPH'', ''Paraphe d''''un livre'', 0, ''TI''), (9710002, ''26-10'', ''Visa, cote et paraphe des livres.'', 2.03, ''PR'')) AS v (i, c, l, p, t)

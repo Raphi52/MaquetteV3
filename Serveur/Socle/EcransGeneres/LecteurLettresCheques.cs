@@ -21,7 +21,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     Les services : ADM, ENDETT, LEGAL, JUDIC, PROCOLL, RCS, séparés par des virgules ; vide = tous (le défaut de la fenêtre).
 //     REGLE D'ETAT : un bénéficiaire nommé -> AFaire « À rembourser » ; sans nom -> EnCours « Bénéficiaire à compléter » (l'avertissement
 //     « Nom client vide », :697-700). Une affaire remboursée sort de la liste (son solde tombe sous le rompu). Id = « affaire:client ».
-// Dans la base V3, CLIENT est rec.Client (Id = CLIEN_ID_CLIEN) et CLIENT_ADRESSE rec.ClientAdresse.
+// Dans la base V3, CLIENT est fac.ClientNomme (Id = CLIEN_ID_CLIEN) et CLIENT_ADRESSE fac.AdresseDeClient.
 // ============================================================
 
 /// <summary>« Lettres-chèques groupées » (PROC_LCGROUPEES) : les affaires d'un client divers à rembourser (voir l'en-tête).</summary>
@@ -128,7 +128,7 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
                        ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
                                WHERE d.IdAffaire = v.VENTI_ID_AFFRE AND f.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN), 0) AS Facture
                 FROM v2.VENTILATION AS v
-                INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+                INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
                 INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
                 WHERE c.Abrege = @abrege AND c.Type = 'D' {string.Concat(filtres.Select(x => " AND " + x))}
                 GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN, a.CreeLe)
@@ -139,8 +139,8 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
                    ISNULL(STUFF((SELECT ', ' + f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
                                  WHERE d.IdAffaire = s.Affaire AND f.FACTU_ID_CLIEN = s.Client ORDER BY f.FACTU_NUMERO_FACTURE FOR XML PATH('')), 1, 2, ''), '') AS Factures
             FROM s
-            INNER JOIN rec.Client AS c ON c.Id = s.Client
-            OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM rec.ClientAdresse AS ca
+            INNER JOIN fac.ClientNomme AS c ON c.Id = s.Client
+            OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM fac.AdresseDeClient AS ca
                          WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS ad
             WHERE s.Encaisse - s.Facture >= @rompu AND {finAffaire}{service}
             ORDER BY s.Affaire, s.Client
@@ -185,7 +185,7 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
 /// ENCER_DATE_CREATION &lt;= &lt;au&gt; », du 1er janvier de l'année à maintenant (Form_Load :269-270), sans ORDER BY (la V3 : par identifiant).
 /// Chaque ligne : le numéro de titre, la date, le montant, le motif (ENCER_RAISON_ECHEC), l'abrégé et le nom du client (ENCER_ID_CLIENT
 /// non vide et non 0), l'affaire, sinon -- une lettre-chèque de fournisseur -- le fournisseur de la ligne d'écriture (COMPTA_FOURNISSEUR par
-/// CLECR_ID_CFOUR_LC, :336-346), et le code de la banque (:350-357). Dans la base V3, CLIENT est rec.Client (Id = CLIEN_ID_CLIEN) : un client
+/// CLECR_ID_CFOUR_LC, :336-346), et le code de la banque (:350-357). Dans la base V3, CLIENT est fac.ClientNomme (Id = CLIEN_ID_CLIEN) : un client
 /// que la reprise n'a pas recopié laisse son nom vide (196 des 200 lignes de la copie de RIG_DEV, toutes de 2004-2005).
 /// GROUPES : « Chèques perdus » (une affaire) / « Lettres-chèques fournisseurs » (sans affaire : RIG v2 n'en permet pas la modification,
 /// :402-405). ETAT : fournisseur -> EnCours ; client introuvable -> AFaire « Sans client » ; sinon Validee « Enregistré ».
@@ -209,7 +209,7 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
 
     private const string Jointures = """
         FROM v2.ENCAISSEMENT_EMIS_RATES AS e
-        LEFT JOIN rec.Client AS c ON c.Id = e.ENCER_ID_CLIENT AND e.ENCER_ID_CLIENT <> 0
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = e.ENCER_ID_CLIENT AND e.ENCER_ID_CLIENT <> 0
         LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
         OUTER APPLY (SELECT TOP (1) cf.Designation FROM fac.LigneEcriture AS l
                      INNER JOIN fac.Fournisseur AS cf ON cf.Id = l.IdFournisseur
@@ -418,7 +418,7 @@ internal sealed class LecteurLettresChequesComptes : IRechercheEcran
         // Les tables des PC, des préventions et des payeurs : une base qui ne les a pas (un banc) n'a ni payeur ni ordre de payeur.
         var pc = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "pcol.ProcedureCollective", ct);
         var prevention = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "pcol.Prevention", ct);
-        var payeurs = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.PAYEUR", ct)
+        var payeurs = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "fac.PayeurNomme", ct)
                       && await DemandeClotureeV2ColonneAsync(cnx, tx, "v2.FACTURE", "FACTU_ID_PYEUR", ct);
         var applyPc = pc ? "OUTER APPLY (SELECT TOP (1) 1 AS Existe, pcl.IdPayeur AS Payeur FROM pcol.ProcedureCollective AS pcl WHERE pcl.IdClient = c.Id) AS ppc"
                          : "OUTER APPLY (SELECT CAST(NULL AS int) AS Existe, CAST(NULL AS int) AS Payeur) AS ppc";
@@ -426,10 +426,10 @@ internal sealed class LecteurLettresChequesComptes : IRechercheEcran
                                    : "OUTER APPLY (SELECT CAST(NULL AS int) AS Payeur) AS ppr";
         var applyOrdre = payeurs
             ? """
-              OUTER APPLY (SELECT TOP (1) p.PYEUR_LIBELLE, p.PYEUR_LIGNE_ADRESSE, p.PYEUR_SUITE_ADRESSE, p.PYEUR_CODE_POSTAL, p.PYEUR_LOCALITE_POSTALE
-                           FROM v2.PAYEUR AS p WHERE p.PYEUR_ID_PYEUR = ppc.Payeur AND p.PYEUR_IS_PRINCIPAL = 1
-                             AND (EXISTS (SELECT 1 FROM v2.FACTURE AS fo WHERE fo.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR AND fo.FACTU_ID_CLIEN = c.Id)
-                                  OR EXISTS (SELECT 1 FROM v2.VENTILATION AS vo WHERE vo.VENTI_ID_PYEUR = p.PYEUR_ID_PYEUR AND vo.VENTI_ID_CLIEN = c.Id))) AS op
+              OUTER APPLY (SELECT TOP (1) p.Libelle AS PYEUR_LIBELLE, p.LigneAdresse AS PYEUR_LIGNE_ADRESSE, p.SuiteAdresse AS PYEUR_SUITE_ADRESSE, p.CodePostal AS PYEUR_CODE_POSTAL, p.Localite AS PYEUR_LOCALITE_POSTALE
+                           FROM fac.PayeurNomme AS p WHERE p.Id = ppc.Payeur AND p.EstPrincipal = 1
+                             AND (EXISTS (SELECT 1 FROM v2.FACTURE AS fo WHERE fo.FACTU_ID_PYEUR = p.Id AND fo.FACTU_ID_CLIEN = c.Id)
+                                  OR EXISTS (SELECT 1 FROM v2.VENTILATION AS vo WHERE vo.VENTI_ID_PYEUR = p.Id AND vo.VENTI_ID_CLIEN = c.Id))) AS op
               """
             : "OUTER APPLY (SELECT CAST(NULL AS varchar(255)) AS PYEUR_LIBELLE, CAST(NULL AS varchar(255)) AS PYEUR_LIGNE_ADRESSE, CAST(NULL AS varchar(255)) AS PYEUR_SUITE_ADRESSE, " +
               "CAST(NULL AS varchar(20)) AS PYEUR_CODE_POSTAL, CAST(NULL AS varchar(255)) AS PYEUR_LOCALITE_POSTALE) AS op";
@@ -443,11 +443,11 @@ internal sealed class LecteurLettresChequesComptes : IRechercheEcran
                    CASE WHEN c.EstComptePc = 1 AND ppc.Existe = 1 THEN ISNULL(ppc.Payeur, 0) WHEN c.EstComptePc = 1 THEN ISNULL(ppr.Payeur, 0) ELSE 0 END AS Payeur,
                    op.PYEUR_LIBELLE, op.PYEUR_LIGNE_ADRESSE, op.PYEUR_SUITE_ADRESSE,
                    LTRIM(RTRIM(ISNULL(op.PYEUR_CODE_POSTAL, '') + ' ' + ISNULL(op.PYEUR_LOCALITE_POSTALE, ''))) AS PayeurCodePostalVille
-            FROM rec.Client AS c
-            CROSS APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM rec.ClientAdresse AS ca
+            FROM fac.ClientNomme AS c
+            CROSS APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM fac.AdresseDeClient AS ca
                          WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS ad
-            OUTER APPLY (SELECT TOP (1) cs.CLISO_DATE_SOLDE AS DateSolde, cs.CLISO_MONTANT AS Montant FROM v2.CLIENT_SOLDE AS cs
-                         WHERE cs.CLISO_ID_CLIEN = c.Id ORDER BY cs.CLISO_DATE_SOLDE DESC) AS so
+            OUTER APPLY (SELECT TOP (1) cs.DateSolde AS DateSolde, cs.Montant AS Montant FROM fac.SoldeClient AS cs
+                         WHERE cs.IdClient = c.Id ORDER BY cs.DateSolde DESC) AS so
             OUTER APPLY (SELECT SUM(v.VENTI_MONTANT) AS Total FROM v2.VENTILATION AS v
                          WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION >= CAST(CAST(so.DateSolde AS date) AS datetime)) AS pv
             OUTER APPLY (SELECT SUM(f.FACTU_MONTANT_TTC) AS Total FROM v2.FACTURE AS f

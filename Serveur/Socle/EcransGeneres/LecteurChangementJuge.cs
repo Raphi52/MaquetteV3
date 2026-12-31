@@ -15,8 +15,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// JOIN CLIENT, ou le juge a remplacer tient la fonction (titulaire : 'JCT','JC' ; suppleant : 'JCS', :190-200), ETJCM_FIN_MISSION =
 /// 0 ; « autre juge » facultatif dans l'autre fonction (:203-205) ; ORDER BY PRCLL_NUM_PC ; une ligne par PC (:261-264). RIG v2 exige
 /// le juge (_VerifierSaisieCritereRecherche, OPE_RECHERCHE_CHJCM.cs:99-104) : sans lui, la V3 montre la meme recherche pour tout
-/// juge titulaire (la fonction par defaut, OPE_CRITERE.cs:68). CLIENT est reprise en rec.Client (REC-013), ses adresses en
-/// rec.ClientAdresse.
+/// juge titulaire (la fonction par defaut, OPE_CRITERE.cs:68). CLIENT est reprise en fac.ClientNomme (REC-013), ses adresses en
+/// fac.AdresseDeClient.
 ///
 /// CRITERES (IRechercheEcran) : « Juge à remplacer » et « Juge de l'autre fonction » (nom, prenom ou abrege : les combos de juges
 /// de RIG v2), « Statut titulaire ou suppléant » (« titulaire » par defaut ; « suppléant »).
@@ -75,7 +75,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
     private static string Requete(string fonctions, string juge, string filtres) => $"""
         SELECT TOP (@plafond) p.Id AS Id, p.NumeroProcedure AS NumPc, p.NomAffaire AS Nom, p.EstExterieure AS Exterieur,
                p.EstAuForfait AS Forfait, c.Type AS TypeClient, c.Statut AS StatutClient, c.EstComptePc,
-               (SELECT COUNT(*) FROM rec.ClientAdresse AS ca WHERE ca.IdClient = c.Id) AS AdressesClient,
+               (SELECT COUNT(*) FROM fac.AdresseDeClient AS ca WHERE ca.IdClient = c.Id) AS AdressesClient,
                {OrganesPc.Juges("p", "JCT", justeNom: false)} AS Jct, {OrganesPc.Juges("p", "JCS", justeNom: false)} AS Jcs,
                CASE WHEN EXISTS (SELECT 1 FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
                                  WHERE ej.IdProcedure = p.Id AND ej.EstMissionTerminee = 0 AND ej.FonctionOrgane IN {fonctions} {juge}
@@ -87,7 +87,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
                                    AND ej.EstMissionTerminee = 0 AND ej.FonctionOrgane IN {fonctions} {juge}) THEN 1 ELSE 0 END AS EnAttente,
                COUNT(*) OVER () AS Total
         FROM pcol.ProcedureCollective AS p
-        JOIN rec.Client AS c ON c.Id = p.IdClient
+        JOIN fac.ClientNomme AS c ON c.Id = p.IdClient
         WHERE EXISTS (SELECT 1 FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
                       WHERE ej.IdProcedure = p.Id AND ej.EstMissionTerminee = 0 AND ej.FonctionOrgane IN {fonctions} {juge})
           {filtres}

@@ -36,11 +36,9 @@ INSERT INTO fac.Banque (Id, Code, Nom, EstPourLettreCheque, CompteurLettreCheque
     (2265902, ''BQ22N'', ''BANQUE SANS LETTRES 22'', 0, 10, NULL, ''Greffe'');
 SET IDENTITY_INSERT fac.Banque OFF;
 UPDATE fac.ModePaiement SET IdBanque = 2265901 WHERE Code = ''L22RBT''; UPDATE fac.ModePaiement SET IdBanque = 2265902 WHERE Code = ''L22RBN'';
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2265201, ''L22DIV'', ''411L22DIV'', ''TROPPERCU'', ''Paul'', ''M.'', ''D'', ''A'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2265201, ''3 place du Remboursement'', NULL, ''38100'', ''GRENOBLE'', 1);
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2265301, DATEADD(DAY, -30, @aujourdhui), ''LC22 A''), (2265302, DATEADD(DAY, -29, @aujourdhui), ''LC22 B''),

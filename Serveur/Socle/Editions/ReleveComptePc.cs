@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// L, les lignes : les ventilations du client (bloc 2) et les articles de ses factures (bloc 3), arretees au jour du releve, du seul payeur
 /// pour un releve partiel ; T, « AUCUNE ECRITURE » sans ligne ; triees par date puis par bloc et ordre), et le haut et le pied de page des
 /// etats de l'Expresso (GreffeEditions.PiedExpressoAsync). La V3 lit les memes donnees dans sa base : le client et ses adresses dans leurs
-/// fiches (rec.Client, rec.ClientAdresse, rcs.Adresse), le reste dans les tables reprises (v2.*), les reglages dans soc.Reglage.
+/// fiches (fac.ClientNomme, fac.AdresseDeClient, rcs.Adresse), le reste dans les tables reprises (v2.*), les reglages dans soc.Reglage.
 /// CE QUE LE DOCUMENT IMPRIME (releve 4438116 du 16/10/2026, compte 23RJ0576 KERIA, releve partiel du payeur TPG, 7 encaissements) : avec
 /// la lettre d'envoi (1re page) -- le payeur destinataire, « ., le 16 octobre 2026 » (la ville du greffe), le compte, l'objet, le solde
 /// crediteur ou debiteur, le coupon « A payer » ; puis le releve -- client et payeur, les lignes (date, facture, libelle, affectation, HT,
@@ -48,7 +48,7 @@ public static class ReleveComptePc
     public static async Task<Releve?> LireAsync(SqlConnection cn, Demande d, CancellationToken ct)
     {
         string abrege, nom, groupe;
-        await using (var cmd = new SqlCommand("SELECT ISNULL(Abrege, ''), ISNULL(Nom, ''), ISNULL(Groupe, '') FROM rec.Client WHERE Id = @c", cn))
+        await using (var cmd = new SqlCommand("SELECT ISNULL(Abrege, ''), ISNULL(Nom, ''), ISNULL(Groupe, '') FROM fac.ClientNomme WHERE Id = @c", cn))
         {
             cmd.Parameters.AddWithValue("@c", d.Client);
             await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -75,9 +75,9 @@ public static class ReleveComptePc
             }
         if (idPayeur is { } idp)
             await using (var cmd = new SqlCommand("""
-                SELECT ISNULL(PYEUR_LIBELLE, ''), ISNULL(PYEUR_LIGNE_ADRESSE, ''), ISNULL(PYEUR_SUITE_ADRESSE, ''), ISNULL(PYEUR_CODE_POSTAL, ''),
-                       ISNULL(PYEUR_LOCALITE_POSTALE, '')
-                FROM v2.PAYEUR WHERE PYEUR_ID_PYEUR = @p
+                SELECT ISNULL(Denomination, ''), ISNULL(LigneAdresse, ''), ISNULL(SuiteAdresse, ''), ISNULL(CodePostal, ''),
+                       ISNULL(Localite, '')
+                FROM fac.PayeurNomme WHERE Id = @p
                 """, cn))
             {
                 cmd.Parameters.AddWithValue("@p", idp);
@@ -106,7 +106,7 @@ public static class ReleveComptePc
                    ISNULL(ca.TypeAdresse, ''), ISNULL(a.TypeSpecial, ''), ISNULL(a.ValeurSpecial, ''), ISNULL(a.PreAdresse, ''),
                    LTRIM(RTRIM(LTRIM(RTRIM(LTRIM(RTRIM(ISNULL(a.NumeroVoie, '') + ' ' + ISNULL(a.ComplementNumero, ''))) + ' ' + ISNULL(tv.Libelle, ''))) + ' ' + ISNULL(a.NomVoie, ''))),
                    ISNULL(a.BoitePostale, ''), ISNULL(a.SuiteAdresse, ''), ISNULL(a.Localite, ''), ISNULL(a.Cedex, ''), ISNULL(a.CodePostal, '')
-            FROM rec.ClientAdresse AS ca
+            FROM fac.AdresseDeClient AS ca
             LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
             WHERE ca.IdClient = @c AND ca.ParDefaut = 1 ORDER BY ca.Id
@@ -144,11 +144,11 @@ public static class ReleveComptePc
                             + CASE WHEN @commentaire = 1 AND DATALENGTH(E.ENCMT_COMMENTAIRE) > 0 THEN ' - ' + E.ENCMT_COMMENTAIRE ELSE '' END, 253) AS LIBELLELIGNE,
                        CAST(NULL AS money) AS FRAISGREFFE, CAST(NULL AS money) AS BODACC, CAST(NULL AS money) AS INPI, CAST(NULL AS money) AS AUTRESDEBOURS,
                        CAST(NULL AS money) AS TVA, CAST(0 AS money) AS DEBIT, ROUND(V.VENTI_MONTANT, 2) AS CREDIT, ROUND(V.VENTI_MONTANT, 2) AS SOLDELIGNE,
-                       CASE WHEN V.VENTI_ID_PYEUR IS NULL THEN '' ELSE ISNULL(Y.PYEUR_ABREGE, '') END AS PAYEUR
+                       CASE WHEN V.VENTI_ID_PYEUR IS NULL THEN '' ELSE ISNULL(Y.Abrege, '') END AS PAYEUR
                 FROM v2.VENTILATION AS V
                 INNER JOIN v2.ENCAISSEMENT AS E ON V.VENTI_ID_ENCMT = E.ENCMT_ID_ENCMT
                 INNER JOIN fac.ModePaiement AS MP ON E.ENCMT_MODE_PAIEMENT = MP.Code
-                LEFT JOIN v2.PAYEUR AS Y ON V.VENTI_ID_PYEUR = Y.PYEUR_ID_PYEUR
+                LEFT JOIN fac.PayeurNomme AS Y ON V.VENTI_ID_PYEUR = Y.Id
                 OUTER APPLY (SELECT COUNT(*) AS NB FROM v2.VENTILATION AS V2 WHERE V2.VENTI_ID_ENCMT = E.ENCMT_ID_ENCMT) AS NV
                 OUTER APPLY (SELECT CASE WHEN NV.NB > 1 THEN CASE WHEN UPPER(LEFT(ISNULL(MP.LibelleEdition, ''), 1)) IN ('A', 'E', 'I', 'O', 'U', 'Y')
                                     THEN 'Ventilation de l''' ELSE 'Ventilation du ' END ELSE '' END + ISNULL(MP.LibelleEdition, '') AS LIB) AS P
@@ -165,12 +165,12 @@ public static class ReleveComptePc
                        CASE WHEN X.RN_FACTURE = 1 THEN ROUND(-X.FACTU_MONTANT_TTC, 2) ELSE 0 END, ISNULL(X.PYEUR_ABREGE, '')
                 FROM (SELECT F.FACTU_NUMERO_FACTURE, F.FACTU_DATE_CREATION, F.FACTU_ID_PYEUR, F.FACTU_COMMENTAIRE, F.FACTU_MONTANT_TVA, F.FACTU_MONTANT_TTC,
                              A.ARTUT_CODE_ARTICLE, A.ARTUT_LIBELLE, A.ARTUT_COMMENTAIRE, A.ARTUT_QUANTITE, A.ARTUT_PRIX_UHT, A.ARTUT_MONTANT_BODACC, A.ARTUT_MONTANT_INPI,
-                             A.ARTUT_MONTANT_AUTRE, PY.PYEUR_ABREGE,
+                             A.ARTUT_MONTANT_AUTRE, PY.Abrege AS PYEUR_ABREGE,
                              CASE WHEN EXISTS (SELECT 1 FROM fac.Article AS R WHERE R.CodeArticle = A.ARTUT_CODE_ARTICLE AND R.TypeArticle = 'TI') THEN 'T' ELSE 'A' END AS TYPELIGNE,
                              ROW_NUMBER() OVER (PARTITION BY F.FACTU_NUMERO_FACTURE ORDER BY A.ARTUT_ID_ARTUT) AS RN_FACTURE,
                              ROW_NUMBER() OVER (ORDER BY F.FACTU_NUMERO_FACTURE, A.ARTUT_ID_ARTUT) AS RN_TOUT
                       FROM v2.FACTURE AS F INNER JOIN v2.ARTICLE_UTILISE AS A ON F.FACTU_NUMERO_FACTURE = A.ARTUT_NUMERO_FACTURE
-                      LEFT JOIN v2.PAYEUR AS PY ON F.FACTU_ID_PYEUR = PY.PYEUR_ID_PYEUR WHERE F.FACTU_ID_CLIEN = @c) AS X
+                      LEFT JOIN fac.PayeurNomme AS PY ON F.FACTU_ID_PYEUR = PY.Id WHERE F.FACTU_ID_CLIEN = @c) AS X
                 WHERE CAST(X.FACTU_DATE_CREATION AS date) <= @au{filtrePayeurF})
             SELECT TYPELIGNE, DATELIGNE, NUM_FACTURE, ISNULL(LIBELLELIGNE, ''), FRAISGREFFE, BODACC, INPI, AUTRESDEBOURS, TVA, DEBIT, CREDIT, SOLDELIGNE, ISNULL(PAYEUR, '')
             FROM (SELECT *, ROW_NUMBER() OVER (ORDER BY BLOC, ORDRE) AS ID FROM L) AS T

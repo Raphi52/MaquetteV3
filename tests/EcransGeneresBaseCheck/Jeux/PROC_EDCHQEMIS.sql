@@ -1,5 +1,5 @@
 -- Jeu de LecteurChequesEmis (« Cheques emis », PROC_EDCHQEMIS), lot 12 du plan-676a4b19. Identifiants 22007xx (encaissements),
--- 22008xx (ventilations), 22092xx (clients rec.Client), 22093xx (affaires), 22094xx (demandes). Types : RIG_DEV (SSDT ENCAISSEMENT.sql,
+-- 22008xx (ventilations), 22092xx (clients fac.ClientNomme), 22093xx (affaires), 22094xx (demandes). Types : RIG_DEV (SSDT ENCAISSEMENT.sql,
 -- VENTILATION.sql, MODE_PAIEMENT.sql) ; tables partagees avec PROC_RECHENC.sql (colonnes ajoutees NULLables). Les deux
 -- remboursements du jour entrent aussi dans « Encaissements » (PROC_RECHENC.attendu les porte) ; leur mode n'est pas utilisable en
 -- saisie (pas dans « Remise en banque ») et n'est pas un cheque (pas dans « Rejets »).
@@ -18,12 +18,10 @@ INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode) VALUES
     (''L12RBT'', ''Remboursement (banc 12)'', 0, ''RBT''),
     -- pas un remboursement : son encaissement 2200704 n entre pas
     (''L12AUT'', ''Autre (banc 12)'', 0, NULL);
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
     (2209201, ''L12RBTC'', ''411L12RBTC'', ''CLI REMBOURSE'', ''C'', 0, 0),
     -- le compte technique des notifications : le beneficiaire est le commentaire de l encaissement (EmisTropPercus.cs:137-141)
     (2209202, ''DGREFFE'', ''411DGREFFE'', ''DIVERS GREFFE'', ''D'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2209301, ''20250601'', ''AFF REMBOURSEMENT 12'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, IdAffaire) VALUES
     (2209401, ''D12RBT001'', ''V'', ''IMM'', ''20250601'', 2209301);

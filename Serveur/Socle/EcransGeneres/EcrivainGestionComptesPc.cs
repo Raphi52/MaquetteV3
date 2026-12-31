@@ -52,7 +52,8 @@ internal static class RelevesComptesPc
     internal static string Requete(IReadOnlyList<Compte> comptes, Options o, bool v2, string? top = null)
     {
         string s = v2 ? "" : "v2.", client = v2 ? "(SELECT CLIEN_ID_CLIEN AS ID, CLIEN_ABREGE AS ABREGE, CLIEN_NOM AS NOM, CLIEN_SEUIL_COMPTE AS SEUIL FROM CLIENT)"
-                                                  : "(SELECT Id AS ID, Abrege AS ABREGE, Nom AS NOM, SeuilCompte AS SEUIL FROM rec.Client)";
+                                                  : "(SELECT Id AS ID, Abrege AS ABREGE, Nom AS NOM, SeuilCompte AS SEUIL FROM fac.ClientNomme)",
+               payeurs = v2 ? "PAYEUR" : "(SELECT Id AS PYEUR_ID_PYEUR, Abrege AS PYEUR_ABREGE FROM fac.Payeur)";
         string I(int n) => n.ToString(CultureInfo.InvariantCulture);
         var valeurs = string.Join(", ", comptes.Select(c => $"({I(c.Client)}, {(c.Payeur is { } p ? I(p) : "NULL")})"));
         var fin = $"'{o.Au:yyyy-MM-dd} 23:59:59'";
@@ -77,7 +78,7 @@ internal static class RelevesComptesPc
             FROM (VALUES {valeurs}) AS l(CLIENT, PAYEUR)
             INNER JOIN {client} AS c ON c.ID = l.CLIENT
             OUTER APPLY (SELECT TOP (1) p.PRCLL_NUM_PC AS NUM_PC, p.PRCLL_ID_PYEUR FROM {LecteurEtatComptesPc.Procedures(v2)} AS p WHERE p.PRCLL_ID_CLIEN = l.CLIENT ORDER BY p.PRCLL_ID_PRCLL) AS pc
-            LEFT JOIN {s}PAYEUR AS pd ON pd.PYEUR_ID_PYEUR = ISNULL(l.PAYEUR, pc.PRCLL_ID_PYEUR)
+            LEFT JOIN {payeurs} AS pd ON pd.PYEUR_ID_PYEUR = ISNULL(l.PAYEUR, pc.PRCLL_ID_PYEUR)
             CROSS APPLY (
             {solde}
                 SELECT CASE WHEN ar.TypeArticle = 'TI' THEN 'T' ELSE 'A' END, f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE,
@@ -89,7 +90,7 @@ internal static class RelevesComptesPc
                        ISNULL(pf.PYEUR_ABREGE, '')
                 FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY ARTUT_NUMERO_FACTURE ORDER BY ARTUT_ID_ARTUT) AS RANG FROM {s}ARTICLE_UTILISE) AS u
                 INNER JOIN {s}FACTURE AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
-                LEFT JOIN {s}PAYEUR AS pf ON pf.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR
+                LEFT JOIN {payeurs} AS pf ON pf.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR
                 OUTER APPLY (SELECT TOP (1) {(v2 ? "ARTCL_TYPE_ARTICLE AS TypeArticle FROM ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG" : "TypeArticle FROM fac.Article WHERE CodeArticle")} = u.ARTUT_CODE_ARTICLE) AS ar
                 WHERE f.FACTU_ID_CLIEN = l.CLIENT{payeurFacture}{periodeFacture}
                 UNION ALL
@@ -98,7 +99,7 @@ internal static class RelevesComptesPc
                        + CASE WHEN ISNULL(e.ENCMT_MODE_PAIEMENT, '') = '' THEN '' ELSE ' (' + e.ENCMT_MODE_PAIEMENT + ')' END,
                        NULL, NULL, NULL, NULL, NULL, 0, v.VENTI_MONTANT, v.VENTI_MONTANT, ' ', ISNULL(pv.PYEUR_ABREGE, '')
                 FROM {s}VENTILATION AS v INNER JOIN {s}ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-                LEFT JOIN {s}PAYEUR AS pv ON pv.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR
+                LEFT JOIN {payeurs} AS pv ON pv.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR
                 WHERE v.VENTI_ID_CLIEN = l.CLIENT{payeurVentil}{periodeVentil}
                 UNION ALL
                 SELECT 'R', CAST({fin} AS datetime), '', 'AUCUNE ECRITURE', NULL, NULL, NULL, NULL, NULL,
@@ -155,12 +156,12 @@ internal sealed class LecteurGestionComptesPc : IRechercheEcran
     /// <summary>La requête des comptes, et la date d'arrêté (23:59:59) : relue par l'écran et par les gestes (le solde des comptes cochés).</summary>
     internal static string Requete(string filtres) => $"""
         SELECT TOP (@plafond) x.*, COUNT(*) OVER () AS Total FROM (
-            SELECT c.Id, c.Abrege, c.Nom, c.Statut, ISNULL(c.SeuilCompte, 0) AS Seuil, p.NumeroProcedure AS PRCLL_NUM_PC, p.Id AS PRCLL_ID_PRCLL, py.PYEUR_ABREGE,
+            SELECT c.Id, c.Abrege, c.Nom, c.Statut, ISNULL(c.SeuilCompte, 0) AS Seuil, p.NumeroProcedure AS PRCLL_NUM_PC, p.Id AS PRCLL_ID_PRCLL, py.Abrege AS PYEUR_ABREGE,
                    ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION <= @arrete), 0)
                    - ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_DATE_CREATION <= @arrete), 0) AS Solde
-            FROM rec.Client AS c
+            FROM fac.ClientNomme AS c
             OUTER APPLY (SELECT TOP (1) NumeroProcedure, Id, IdPayeur, IdIdentite FROM pcol.ProcedureCollective WHERE IdClient = c.Id ORDER BY Id) AS p
-            LEFT JOIN v2.PAYEUR AS py ON py.PYEUR_ID_PYEUR = p.IdPayeur
+            LEFT JOIN fac.PayeurNomme AS py ON py.Id = p.IdPayeur
             WHERE c.EstComptePc = 1 AND c.Groupe = 'PC' AND c.ReleveFacture = 1 {filtres}
         ) AS x WHERE 1 = 1 /*solde*/
         ORDER BY x.Abrege
@@ -179,8 +180,8 @@ internal sealed class LecteurGestionComptesPc : IRechercheEcran
         if (recherche.Critere(CritereAu) is { } au) f.Ajouter("c.Abrege <= @au", ("@au", ComptesPcExpresso.AbregeCompte(au, aujourdhui)));
         if (recherche.Critere(CritereTiers)?.Trim() is { Length: > 0 } tiers)
         {
-            if (tiers.Equals("Pas de payeur", StringComparison.OrdinalIgnoreCase)) f.Ajouter("py.PYEUR_ID_PYEUR IS NULL");
-            else f.Ajouter("py.PYEUR_ABREGE = @tiers", ("@tiers", tiers.ToUpperInvariant()));
+            if (tiers.Equals("Pas de payeur", StringComparison.OrdinalIgnoreCase)) f.Ajouter("py.Id IS NULL");
+            else f.Ajouter("py.Abrege = @tiers", ("@tiers", tiers.ToUpperInvariant()));
         }
         if (recherche.Critere(CritereSiren)?.Trim() is { Length: > 0 } siren)
             f.Ajouter("p.IdIdentite IN (SELECT Id FROM rcs.Identite WHERE SirenDeclare LIKE @siren)", ("@siren", FormeLigne.Contient(siren)));
@@ -341,7 +342,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         var traces = new List<TraceGeste>();
         foreach (var c in soldes)
         {
-            await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'S', DateDerniereModification = @m, IdCompteRattachement = @agent WHERE Id = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Client SET Statut = 'S', ModifieLe = @m, IdCompte = @agent WHERE Id = @id", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", geste.Agent.Id), new SqlParameter("@id", c.Id));
             traces.Add(new TraceGeste("client", $"le compte PC {c.Abrege}", c.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Statut = c.Statut }, new { Statut = "S" }));
         }
@@ -432,7 +433,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         var traces = new List<TraceGeste>();
         foreach (var c in comptes)
         {
-            await geste.EcrireAsync("UPDATE rec.Client SET SeuilCompte = @s, DateDerniereModification = @m, IdCompteRattachement = @agent WHERE Id = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Client SET SeuilCompte = @s, ModifieLe = @m, IdCompte = @agent WHERE Id = @id", ct,
                 new SqlParameter("@s", decimal.Round(montant, 2)), new SqlParameter("@m", geste.Maintenant), new SqlParameter("@agent", geste.Agent.Id), new SqlParameter("@id", c.Id));
             traces.Add(new TraceGeste("client", $"le compte PC {c.Abrege}", c.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null, new { SeuilCompte = decimal.Round(montant, 2) }));
         }
@@ -631,7 +632,7 @@ internal sealed class LecteurAffectationEcrituresPc : IRechercheEcran
     internal static async Task<(int Client, string Statut, int IdPc, string NumPc)?> PcAsync(SqlConnection cn, SqlTransaction? tx, string saisie, DateTime aujourdhui, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) c.Id, ISNULL(c.Statut, ''), p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective AS p INNER JOIN rec.Client AS c ON c.Id = p.IdClient
+            SELECT TOP (1) c.Id, ISNULL(c.Statut, ''), p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective AS p INNER JOIN fac.ClientNomme AS c ON c.Id = p.IdClient
             WHERE p.NumeroProcedure = @n OR c.Abrege = @a ORDER BY CASE WHEN p.NumeroProcedure = @n THEN 0 ELSE 1 END, p.Id
             """, cn, tx);
         cmd.Parameters.AddWithValue("@n", ComptesPcExpresso.NumeroPc(saisie, aujourdhui) ?? saisie.Trim().ToUpperInvariant());
@@ -644,12 +645,12 @@ internal sealed class LecteurAffectationEcrituresPc : IRechercheEcran
         SELECT TOP (@plafond) x.*, COUNT(*) OVER () AS Total FROM (
             SELECT 'F' + f.FACTU_NUMERO_FACTURE AS Cle, f.FACTU_DATE_CREATION AS Jour, 'Facture n° ' + f.FACTU_NUMERO_FACTURE
                    + CASE WHEN f.FACTU_REFERENCES_CLIENT IS NULL THEN '' ELSE ' (' + f.FACTU_REFERENCES_CLIENT + ')' END AS Libelle,
-                   f.FACTU_MONTANT_TTC AS Facture, CAST(NULL AS money) AS Encaisse, py.PYEUR_ABREGE, f.FACTU_ID_PYEUR AS Payeur, f.FACTU_DATE_DEMANDE_TPG AS DemandeTpg, 0 AS Ordre
-            FROM v2.FACTURE AS f LEFT JOIN v2.PAYEUR AS py ON py.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = @c
+                   f.FACTU_MONTANT_TTC AS Facture, CAST(NULL AS money) AS Encaisse, py.Abrege, f.FACTU_ID_PYEUR AS Payeur, f.FACTU_DATE_DEMANDE_TPG AS DemandeTpg, 0 AS Ordre
+            FROM v2.FACTURE AS f LEFT JOIN fac.PayeurNomme AS py ON py.Id = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = @c
             UNION ALL
             SELECT 'V' + CONVERT(varchar(12), v.VENTI_ID_VENTI), v.VENTI_DATE_VENTILATION, CASE WHEN e.ENCMT_NUMERO_TITRE IS NULL THEN 'Encaissement' ELSE 'Encaissement n° ' + e.ENCMT_NUMERO_TITRE END,
-                   NULL, v.VENTI_MONTANT, py.PYEUR_ABREGE, v.VENTI_ID_PYEUR, v.VENTI_DATE_DEMANDE_TPG, 1
-            FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT LEFT JOIN v2.PAYEUR AS py ON py.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR
+                   NULL, v.VENTI_MONTANT, py.Abrege, v.VENTI_ID_PYEUR, v.VENTI_DATE_DEMANDE_TPG, 1
+            FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT LEFT JOIN fac.PayeurNomme AS py ON py.Id = v.VENTI_ID_PYEUR
             WHERE v.VENTI_ID_CLIEN = @c
         ) AS x ORDER BY x.Jour, x.Ordre, x.Cle
         """;
@@ -766,7 +767,7 @@ internal sealed class EcrivainAffectationEcrituresPc : IEcrivainEcran
         // payeur DEBITEUR déjà créé pour le client) n'est pas comptée.
         int? cible = principal?.Id;
         if (principal is null)
-            await using (var r = await geste.LireAsync("SELECT TOP (1) PYEUR_ID_PYEUR FROM v2.PAYEUR WHERE PYEUR_ID_CLIEN = @c ORDER BY PYEUR_ID_PYEUR", ct, new SqlParameter("@c", pc.Client)))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id AS PYEUR_ID_PYEUR FROM fac.PayeurNomme WHERE IdClient = @c ORDER BY Id", ct, new SqlParameter("@c", pc.Client)))
                 if (await r.ReadAsync(ct)) cible = r.GetInt32(0);
         if (cible is { } dejaCible) retenues = retenues.Where(e => e.Payeur != dejaCible).ToList();
         if (retenues.Count == 0)
@@ -816,7 +817,7 @@ internal sealed class LecteurRecapTiersPayeursPc : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDebitrices, CritereSeuil];
 
     internal const string Requete = """
-        SELECT TOP (@plafond) c.Id AS Client, c.Abrege, pc.NumeroProcedure AS PRCLL_NUM_PC, py.PYEUR_ID_PYEUR, py.PYEUR_ABREGE, ISNULL(py.PYEUR_LIBELLE, '') AS PYEUR_LIBELLE,
+        SELECT TOP (@plafond) c.Id AS Client, c.Abrege, pc.NumeroProcedure AS PRCLL_NUM_PC, py.Id AS PYEUR_ID_PYEUR, py.Abrege AS PYEUR_ABREGE, ISNULL(py.Libelle, '') AS PYEUR_LIBELLE,
                x.Facture, x.Encaisse, x.Encaisse - x.Facture AS SoldePayeur,
                ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id), 0)
                - ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id), 0) AS SoldeCompte,
@@ -825,18 +826,18 @@ internal sealed class LecteurRecapTiersPayeursPc : IRechercheEcran
             SELECT COALESCE(fa.Client, ve.Client) AS Client, COALESCE(fa.Payeur, ve.Payeur) AS Payeur, ISNULL(fa.Somme, 0) AS Facture, ISNULL(ve.Somme, 0) AS Encaisse,
                    CASE WHEN fa.Client IS NULL THEN 0 ELSE 1 END AS AFacture, CASE WHEN ve.Client IS NULL THEN 0 ELSE 1 END AS AVentil
             FROM (SELECT f.FACTU_ID_CLIEN AS Client, f.FACTU_ID_PYEUR AS Payeur, SUM(f.FACTU_MONTANT_TTC) AS Somme FROM v2.FACTURE AS f
-                  INNER JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR WHERE p.PYEUR_IS_PRINCIPAL = 0 GROUP BY f.FACTU_ID_CLIEN, f.FACTU_ID_PYEUR) AS fa
+                  INNER JOIN fac.PayeurNomme AS p ON p.Id = f.FACTU_ID_PYEUR WHERE p.EstPrincipal = 0 GROUP BY f.FACTU_ID_CLIEN, f.FACTU_ID_PYEUR) AS fa
             FULL OUTER JOIN (SELECT v.VENTI_ID_CLIEN AS Client, v.VENTI_ID_PYEUR AS Payeur, SUM(v.VENTI_MONTANT) AS Somme FROM v2.VENTILATION AS v
-                  INNER JOIN v2.PAYEUR AS p ON p.PYEUR_ID_PYEUR = v.VENTI_ID_PYEUR WHERE p.PYEUR_IS_PRINCIPAL = 0 GROUP BY v.VENTI_ID_CLIEN, v.VENTI_ID_PYEUR) AS ve
+                  INNER JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR WHERE p.EstPrincipal = 0 GROUP BY v.VENTI_ID_CLIEN, v.VENTI_ID_PYEUR) AS ve
                 ON ve.Client = fa.Client AND ve.Payeur = fa.Payeur
         ) AS x
-        INNER JOIN rec.Client AS c ON c.Id = x.Client
+        INNER JOIN fac.ClientNomme AS c ON c.Id = x.Client
         CROSS APPLY (SELECT TOP (1) NumeroProcedure FROM pcol.ProcedureCollective WHERE IdClient = c.Id ORDER BY Id) AS pc
-        INNER JOIN v2.PAYEUR AS py ON py.PYEUR_ID_PYEUR = x.Payeur
+        INNER JOIN fac.PayeurNomme AS py ON py.Id = x.Payeur
         WHERE c.EstComptePc = 1 AND ISNULL(c.Statut, '') <> 'S'
           AND ((x.AFacture = 1 AND x.AVentil = 1 AND (@debitrices = 0 OR x.Facture - x.Encaisse > 0)) OR (x.AFacture = 1 AND x.AVentil = 0) OR (x.AFacture = 0 AND @debitrices = 0))
           AND (@seuil IS NULL OR x.Encaisse - x.Facture <= @seuil) /*filtres*/
-        ORDER BY c.Abrege, py.PYEUR_ABREGE
+        ORDER BY c.Abrege, py.Abrege
         """;
 
     /// <summary>« Seulement les débitrices » (coché par défaut) et le seuil (un seuil positif décoche « débitrices », txtSeuil_Validate :862).</summary>
@@ -853,7 +854,7 @@ internal sealed class LecteurRecapTiersPayeursPc : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var (debitrices, seuil) = Options(recherche);
-        var texte = string.IsNullOrWhiteSpace(recherche.Texte) ? "" : "AND (c.Abrege LIKE @texte OR pc.NumeroProcedure LIKE @texte OR py.PYEUR_ABREGE LIKE @texte OR py.PYEUR_LIBELLE LIKE @texte)";
+        var texte = string.IsNullOrWhiteSpace(recherche.Texte) ? "" : "AND (c.Abrege LIKE @texte OR pc.NumeroProcedure LIKE @texte OR py.Abrege LIKE @texte OR py.Libelle LIKE @texte)";
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", texte, StringComparison.Ordinal), Ligne, ct,
             new SqlParameter("@plafond", plafond), new SqlParameter("@debitrices", debitrices ? 1 : 0),
             new SqlParameter("@seuil", System.Data.SqlDbType.Money) { Value = (object?)seuil ?? DBNull.Value }, new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte ?? "")));
@@ -915,7 +916,7 @@ internal sealed class EcrivainRecapTiersPayeursPc : IEcrivainEcran
         string M(decimal m) => m.ToString("#,##0.00", francais).Replace('\u202F', ' ').Replace('\u00A0', ' ');
         foreach (var (_, client, payeur) in paires)
         {
-            await using var r = await geste.LireAsync(LecteurRecapTiersPayeursPc.Requete.Replace("/*filtres*/", "AND c.Id = @c AND py.PYEUR_ID_PYEUR = @p", StringComparison.Ordinal), ct,
+            await using var r = await geste.LireAsync(LecteurRecapTiersPayeursPc.Requete.Replace("/*filtres*/", "AND c.Id = @c AND py.Id = @p", StringComparison.Ordinal), ct,
                 new SqlParameter("@plafond", 1), new SqlParameter("@debitrices", System.Data.SqlDbType.Int) { Value = 0 }, new SqlParameter("@seuil", System.Data.SqlDbType.Money) { Value = DBNull.Value },
                 new SqlParameter("@c", client), new SqlParameter("@p", payeur));
             if (!await r.ReadAsync(ct)) continue;
@@ -993,7 +994,7 @@ internal sealed class LecteurVentilationCoutPc : IRechercheEcran
     /// <summary>La requête de RIG v2 (:250-328), sur ses tables (<paramref name="v2"/>, celle que l'état relit) ou celles de la V3.</summary>
     internal static string Requete(Options o, bool v2, string? top = null)
     {
-        string s = v2 ? "" : "v2.", client = v2 ? "CLIENT AS c" : "rec.Client AS c", id = v2 ? "c.CLIEN_ID_CLIEN" : "c.Id", nom = v2 ? "c.CLIEN_NOM" : "c.Nom",
+        string s = v2 ? "" : "v2.", client = v2 ? "CLIENT AS c" : "fac.ClientNomme AS c", id = v2 ? "c.CLIEN_ID_CLIEN" : "c.Id", nom = v2 ? "c.CLIEN_NOM" : "c.Nom",
                abrege = v2 ? "c.CLIEN_ABREGE" : "c.Abrege", pc = v2 ? "c.CLIEN_IS_COMPTE_PC = 1" : "c.EstComptePc = 1", groupe = v2 ? "c.CLIEN_GROUPE" : "c.Groupe",
                statut = v2 ? "c.CLIEN_STATUT" : "c.Statut";
         var periode = o.Periode ? $" and ff.FACTU_DATE_CREATION > '{o.Du:yyyy-MM-dd} 00:00:00' and ff.FACTU_DATE_CREATION < '{o.Au:yyyy-MM-dd} 23:59:59'" : "";

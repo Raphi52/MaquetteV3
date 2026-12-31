@@ -157,7 +157,7 @@ internal sealed class EcrivainParaphes : IEcrivainEcran
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) c.Civilite, c.Nom, c.Prenom, a.Id, a.NumeroVoie, a.ComplementNumero, tv.Libelle AS Voie, a.NomVoie, a.SuiteAdresse, a.BoitePostale, a.CodePostal, a.Localite, a.Cedex, a.Pays,
                    ca.CodePostal AS CpClient, ca.Localite AS LocaliteClient, ca.Pays AS PaysClient, ca.TypeAdresse
-            FROM rec.Client AS c LEFT JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
+            FROM fac.ClientNomme AS c LEFT JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie
             WHERE c.Id = @c ORDER BY ca.ParDefaut DESC, ca.Id
             """, ct, new SqlParameter("@c", client)))
         {

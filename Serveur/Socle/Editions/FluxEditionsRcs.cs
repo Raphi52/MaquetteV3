@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// (DEPOT_RCS) s'ecrivent : les certificats de 2025 et 2026 tires au sort les portent, 18 sur 20 (lot 21 du plan-30d57fd7, 31/12/2026).
 /// Les entites dans la base V3 : la demande (rcs.Demande), son action RCS (rcs.Action, DMND_ID_ACTRC), le dossier (rcs.Dossier), le
 /// depot et l'exercice (rcs.Depot, rcs.Exercice), l'inscrit (rcs.InscritMoral, rcs.InscritPhysique), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
-/// la categorie (rcs.TypeDemande), le client (rec.Client), l'adresse (rcs.Adresse).
+/// la categorie (rcs.TypeDemande), le client (fac.ClientNomme), l'adresse (rcs.Adresse).
 /// NON REPRIS (le document n'est pas fabrique, RIG v2 reste necessaire) : une demande sans dossier RCS (non-inscrit), et pour le certificat un siege
 /// qui n'est pas l'etablissement SPM/HRM d'un dossier de societe principal (dossier secondaire, personne physique, siege a l'etranger).
 /// </summary>
@@ -312,9 +312,9 @@ internal static partial class FluxEditionsRcs
     {
         // OpeALattentionDe : le client d'expedition, sinon celui de la facture ; sans civilite ou PM : la civilite « ND ».
         var civilite = "";
-        if (d.IdClientExpedition is { } idCli) civilite = await ScalaireAsync(cn, "SELECT Civilite FROM rec.Client WHERE Id = @p", idCli, ct);
+        if (d.IdClientExpedition is { } idCli) civilite = await ScalaireAsync(cn, "SELECT Civilite FROM fac.ClientNomme WHERE Id = @p", idCli, ct);
         else if (await ScalaireAsync(cn, "SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", d.Numero, ct) is { Length: > 0 } idClient)
-            civilite = await ScalaireAsync(cn, "SELECT Civilite FROM rec.Client WHERE Id = @p", int.Parse(idClient, CultureInfo.InvariantCulture), ct);
+            civilite = await ScalaireAsync(cn, "SELECT Civilite FROM fac.ClientNomme WHERE Id = @p", int.Parse(idClient, CultureInfo.InvariantCulture), ct);
         if (civilite is "" or "PM") civilite = "ND";
         var cv = await FluxModelesHtml.LigneAsync(cn, "SELECT LibelleDeveloppe, PolitesseSimple FROM ref.Civilite WHERE Code = @c",
                                                   ct, ("@c", civilite));

@@ -31,7 +31,7 @@ geste: Agir Valider la période
 valeur: Période = 03/2020
 resultat: fait
 message: Le mois de mars 2020 est validé : solde du compte central 45450000 au 01/04/2020 = 240,00 €.
-controle: SELECT COUNT(*) FROM v2.CLIENT_SOLDE WHERE CLISO_ID_CLIEN = 2545241 AND CLISO_DATE_SOLDE = '2020-04-01' AND CLISO_MONTANT = 240 AND CLISO_ID_UTLST = 2000901 => 1
+controle: SELECT COUNT(*) FROM fac.SoldeClient WHERE IdClient = 2545241 AND DateSolde = '2020-04-01' AND Montant = 240 AND IdCompte = (SELECT MIN(Id) FROM soc.Compte WHERE IdV2 = 2000901) => 1
 ---
 # 5. Mars 2020 une seconde fois : déjà validé (:781-785).
 geste: Agir Valider la période

@@ -37,7 +37,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     internes (groupe IN) si coché ; « Articles WEB seulement » (ARTUT_CODE_ARTICLE = 'WEB') ; le taux de TVA (et un prix non nul) ;
 //     l'utilisateur (ARTUT_ID_UTLST, FACTU_ID_UTLST pour l'édition par facture) ; ordre : par facture, analytique, par article ou par date.
 //     REGLE D'ETAT : facture comptabilisée -> Validee ; facturé -> EnCours ; tarifé non facturé -> AFaire. GROUPES : facturés, tarifés.
-// Dans la base V3, CLIENT est rec.Client, UTILISATEUR soc.Compte (IdV2 ; UTLST_LOGIN = CompteWindows).
+// Dans la base V3, CLIENT est fac.ClientNomme, UTILISATEUR soc.Compte (IdV2 ; UTLST_LOGIN = CompteWindows).
 // ============================================================
 
 /// <summary>Ce que les lecteurs de la banque partagent : la période et l'utilisateur des critères.</summary>
@@ -227,13 +227,13 @@ internal sealed class LecteurJournalCaisse : IRechercheEcran
                e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS, mp.TypeMode,
                CASE mp.TypeMode WHEN 'RBT' THEN v.ClientNom ELSE e.ENCMT_DESIGNATION_PAYEUR END AS Payeur,
                STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), vt.VENTI_ID_AFFRE) FROM v2.VENTILATION AS vt INNER JOIN rcs.Affaire AS a ON a.Id = vt.VENTI_ID_AFFRE
-                      INNER JOIN rec.Client AS c ON c.Id = vt.VENTI_ID_CLIEN WHERE vt.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT FOR XML PATH('')), 1, 2, '') AS Affaires,
+                      INNER JOIN fac.ClientNomme AS c ON c.Id = vt.VENTI_ID_CLIEN WHERE vt.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT FOR XML PATH('')), 1, 2, '') AS Affaires,
                u.CompteWindows AS Login,
                COUNT(*) OVER () AS Total
         FROM v2.ENCAISSEMENT AS e
         INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
         CROSS APPLY (SELECT TOP (1) c.Nom AS ClientNom FROM v2.VENTILATION AS vt INNER JOIN rcs.Affaire AS a ON a.Id = vt.VENTI_ID_AFFRE
-                     INNER JOIN rec.Client AS c ON c.Id = vt.VENTI_ID_CLIEN WHERE vt.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT ORDER BY vt.VENTI_ID_VENTI) AS v
+                     INNER JOIN fac.ClientNomme AS c ON c.Id = vt.VENTI_ID_CLIEN WHERE vt.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT ORDER BY vt.VENTI_ID_VENTI) AS v
         LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
         WHERE e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auExclu /*filtres*/
         ORDER BY /*tri*/
@@ -332,7 +332,7 @@ internal sealed class LecteurJournalVente : IRechercheEcran
                f.FACTU_DATE_COMPTABILISATION, ar.TypeArticle, ar.Nomenclature,
                COUNT(*) OVER () AS Total
         FROM v2.ARTICLE_UTILISE AS au
-        INNER JOIN rec.Client AS c ON c.Id = au.ARTUT_ID_CLIEN
+        INNER JOIN fac.ClientNomme AS c ON c.Id = au.ARTUT_ID_CLIEN
         LEFT JOIN fac.Article AS ar ON ar.CodeArticle = au.ARTUT_CODE_ARTICLE/*version*/
         LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
         INNER JOIN rcs.Affaire AS a ON a.Id = au.ARTUT_ID_AFFRE

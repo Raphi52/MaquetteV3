@@ -211,7 +211,7 @@ valeur: Acte d'endettement › Date de l'acte = 2025-07-01
 valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
 resultat: fait
 controle: SELECT COUNT(*) FROM rcs.ActeSurete AS a JOIN rcs.Surete AS i ON i.Id = a.IdSurete WHERE i.TypeSurete = 'L' AND a.TypeActe = 'NOT' AND a.Auteur = 'Maître DUPONT' AND CONVERT(varchar(8), a.DateActe, 112) = '20250701' => 1
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.CodeFonction = 'CINS' AND c.Nom = 'PEAC (FRANCE)' => 1
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.CodeFonction = 'CINS' AND c.Nom = 'PEAC (FRANCE)' => 1
 ---
 # Lot 28 (B2). Jumeau accepte de (B1) : un DEUXIEME debiteur, un autre dossier RCS (2013B60001, SIREN 523006010), ecrit a la validation en DEBITEUR_END d'ordre 2
 #   (Inscription.cs:1792-1827), avec le premier d'ordre 1 (2013B13301).
@@ -243,7 +243,7 @@ valeur: Créance › Montant total = 1234,56
 valeur: Facturation › Facturer les frais postaux = true
 resultat: fait
 contient: Frais postaux au poids : 801 facturé.
-controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE c.Nom = 'BANQUE TEST LOT28' AND a.ARTUT_CODE_ARTICLE = '801' => 1
+controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN WHERE c.Nom = 'BANQUE TEST LOT28' AND a.ARTUT_CODE_ARTICLE = '801' => 1
 ---
 # CNF-A1. Le certificat de non-faillite d'un débiteur SANS procédure collective ni mention (LOCATAIRE DU BANC, 2013B13301) : accepté, la commande
 #     EN ATTENTE porte le certificat. Jumeau des refus CNF-1 et CNF-4 (PROC_CINS.gestes). Écrit une demande : joué ici.
@@ -319,7 +319,7 @@ controle: SELECT d.Nom FROM rcs.DemandeLiee AS d WHERE d.IdSurete = (SELECT MAX(
 controle: SELECT STRING_AGG(CONCAT(d.Ordre, '|', CONVERT(int, c.AvecKbis), '|', c.TypesSurete, '|', c.Etat), ' / ') FROM rcs.CommandeEtatSurete AS c JOIN (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d ON d.Id = c.IdPartieSurete WHERE c.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 2|1|G|1
 controle: SELECT STRING_AGG(CONCAT(b.Ordre, '|', b.CategorieBien, '|', b.Description, '|', p.Siren, '|', p.Denomination, '|', p.FormeJuridique, '|', p.CodeGreffe, '|', p.Nombre, '|', FORMAT(p.ValeurNominale, '0.00', 'en-US'), '|', p.Monnaie, '|', p.Numeros, '|', CONVERT(int, p.EstCreancierAgree), '|', p.IdAdresse), ' / ') FROM rcs.BienGreve AS b JOIN rcs.PartsNantiesNommees AS p ON p.IdBienGreve = b.Id WHERE b.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 1|12|Parts sociales de la SELARL PARTS DU BANC|513133100|PARTS DU BANC|RL_EL|3801|250|15.24|EUR|1 à 250|1|1313510
 controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', ISNULL(a.Auteur, '-'), '|', ISNULL(CONVERT(varchar(12), a.IdPieceDemat), 'saisi')), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM rcs.ActeSurete AS a WHERE a.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => NOT|20250701|Maître GAGE|saisi / SSP|20250702|-|saisi / NOT|20250703|Maître SUIVANT|saisi
-controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS cr ON cr.IdAdresse = ca.IdAdresse WHERE c.Nom = 'BANQUE PREMIERE LOT38' AND c.Type = 'D' AND cr.Ordre = 1 AND cr.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 1
+controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id JOIN (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS cr ON cr.IdAdresse = ca.IdAdresse WHERE c.Nom = 'BANQUE PREMIERE LOT38' AND c.Type = 'D' AND cr.Ordre = 1 AND cr.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'G') => 1
 ---
 # Lot 38 (B). Un NANTISSEMENT DE PARTS (NP) : ses parts (PARTS DU BANC), et sur son débiteur la société ÉMETTRICE -- le SIREN, la dénomination et le dossier
 #   RCS des premières parts (FT 17851, Inscription.cs:1815-1833) ; son numéro de la série ENPS (« 2025NP00001 »). Jumeau du refus (R4).
@@ -383,7 +383,7 @@ controle: SELECT DMTRSM_ARCHIVAGE_ETAT FROM v2.DEMAT_RSM WHERE DMTRSM_ID_DMTRSM 
 #   état V, sur sa ligne (comme 298747, 298775 et 298780 de la copie de RIG_DEV).
 controle: SELECT STRING_AGG(CONCAT(m.MAJFO_NUM_ORDRE, '|', m.MAJFO_INDICE_TRANS, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE), '|', CASE WHEN m.MAJFO_ID_EVATDT IS NULL THEN 'sans detail' ELSE 'detail' END), ' / ') FROM v2.DEMAT_MAJFO AS m WHERE m.MAJFO_ID_DMTRSM = 1313930 => 1|1|IFG_RSM_FIN|1|detail
 controle: SELECT STRING_AGG(CONCAT(l.DMTLOG_TYPE_MOUVEMENT, '|', l.DMTLOG_ETAT_DEMANDE, '|', CASE WHEN l.DMTLOG_ID_MAJFO IS NULL THEN 'sans ligne' ELSE 'ligne' END), ' / ') WITHIN GROUP (ORDER BY l.DMTLOG_ID_DMTLOG) FROM v2.DEMAT_RSM_LOG AS l WHERE l.DMTLOG_ID_DMTRSM = 1313930 => Reclamation|N|ligne / Validation|V|ligne
-controle: SELECT c.Abrege FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = 1313204 => L3CPT
+controle: SELECT c.Abrege FROM v2.FACTURE AS f JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.Id = 1313204 => L3CPT
 ---
 # Lot 38 (D). Une RÉCLAMATION sans « Client à facturer » : le créancier saisi est proposé en client divers, comme à la validation (ETP_FACTU_INS : l'étape de
 #   facturation est traitée pour une réclamation, :197-203, et propose le créancier, :174-182) ; il est créé avec son adresse, que la lettre de réclamation suit.
@@ -400,7 +400,7 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Pièce manquante
 resultat: fait
 contient: Réclamation de l'inscription (Location) sur LOCATAIRE DU BANC (513133010) enregistrée
-controle: SELECT CONCAT(c.Type, '|', ad.NomVoie, '|', ad.CodePostal, '|', ad.Localite) FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN rcs.Adresse AS ad ON ad.Id = ca.IdAdresse WHERE c.Nom = 'CREANCIER RECLAM LOT38' => D|9 quai du Rhône|69002|LYON
+controle: SELECT CONCAT(c.Type, '|', ad.NomVoie, '|', ad.CodePostal, '|', ad.Localite) FROM fac.ClientNomme AS c JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id JOIN rcs.Adresse AS ad ON ad.Id = ca.IdAdresse WHERE c.Nom = 'CREANCIER RECLAM LOT38' => D|9 quai du Rhône|69002|LYON
 ---
 # Lot 39 (E1). LES ÉDITIONS SUR DEMANDE d'une location validée (plan-0b5d53ce, 09/12/2026 ; OPEG_EDITIONS, PROC_INSCRIPTION_GENERIQUE.DoGenererEditions,
 #     :891-952) : le certificat INPI, le certificat de dépôt annexé au bordereau, la demande de provision et la réquisition de mention en marge, cochés --

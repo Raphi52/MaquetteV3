@@ -1607,7 +1607,7 @@ public static partial class PreparationDonneesDev
             // depot ne reconnait pas le client divers du siege et en cree un second (FacturationV2.SiegeAsync, Client.Sauve de RIG v2 :
             // GetClientTypeClientAutreQueC lit CLIENT_ADRESSE) -- mesure le 03/12/2026, lot 3 du plan-0b5d53ce : DI00571350 (NVO RH)
             // copie sans son adresse 864223, un DCA valide sur la copie a cree DI00578736.
-            // fix-ok: cause mesuree par l'ecran Factures (GET /ecrans-main/3801/factures/2023B01379, qui lit rec.ClientAdresse) : copie du
+            // fix-ok: cause mesuree par l'ecran Factures (GET /ecrans-main/3801/factures/2023B01379, qui lit fac.AdresseDeClient) : copie du
             // 03/12 06:37 sans cette regle, DI00571350 « adresse: "" » ; copie du 03/12 11:10 avec elle, « 10 Rue du Louvasset 38500 VOIRON »,
             // et le DCA de NVO RH y facture DI00571350, le client de la facture RIG v2 26-022773.
             new("CLIENT_ADRESSE", ["CLIAD_ID_CLIEN"], "CLIENT", ["CLIEN_ID_CLIEN"]),

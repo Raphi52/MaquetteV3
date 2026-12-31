@@ -73,12 +73,10 @@ INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (1297032, '2', NULL, 'RUE', 'DU RETOUR', '80000', 'AMIENS', 'FRA', NULL, NULL),
     (1297033, '3', NULL, 'RUE', 'DU RETOUR', '80000', 'AMIENS', 'FRA', NULL, NULL);
 SET IDENTITY_INSERT rcs.Adresse OFF;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (1297051, 'NPA41', '1297051', N'NPAI UN SAS', 'D', 'A', 0, 0), (1297052, 'NPA42', '1297052', N'NPAI DEUX SAS', 'D', 'A', 0, 0),
     (1297053, 'NPA43', '1297053', N'NPAI TROIS SAS', 'D', 'A', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Pays, ParDefaut) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Pays, ParDefaut) VALUES
     (1297051, N'1 RUE DU RETOUR', '80000', 'AMIENS', 'FRA', 1), (1297052, N'2 RUE DU RETOUR', '80000', 'AMIENS', 'FRA', 1),
     (1297053, N'3 RUE DU RETOUR', '80000', 'AMIENS', 'FRA', 1);
 -- rcs.Diligence et rcs.Relance ont une cle IDENTITY depuis RCS-002 (main d224b6df) : leurs numeros sont poses par IDENTITY_INSERT.

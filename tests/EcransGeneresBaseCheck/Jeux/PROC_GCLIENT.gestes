@@ -206,7 +206,7 @@ resultat: refuse
 message: Un client ne peut être à la fois compte PC et compte WEB : décochez l'une des deux cases.
 erreur: Procédure › Compte WEB = Un client ne peut être à la fois compte PC et compte WEB : décochez l'une des deux cases.
 ---
-# Refus : une adresse saisie sans sa ligne (« Ligne d'adresse » obligatoire, rec.ClientAdresse.LigneAdresse NOT NULL), en champ rouge de la
+# Refus : une adresse saisie sans sa ligne (« Ligne d'adresse » obligatoire, fac.AdresseDeClient.LigneAdresse NOT NULL), en champ rouge de la
 # section Adresse, sans rien ecrire. Jumeau accepte : Apres/PROC_GCLIENT.gestes, BCLI09 (ligne et ville saisies).
 geste: Ajouter
 valeur: Abrégé = BCLI10

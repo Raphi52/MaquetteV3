@@ -17,7 +17,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     dans RIG_DEV, DF_GREFFE_PARAMETRE_GRPAR_ROMPU) ; ordre : code abrege. La V3 n'a pas de v2.GREFFE_PARAMETRE : ses colonnes
 ///     sont reprises une par ligne dans soc.ParametreGreffe (RepriseReglages.cs:14, SOC-003). fix-ok: mesure sur la copie de dev
 ///     (27/11/2026, « Invalid object name v2.GREFFE_PARAMETRE », erreur 500 a l'ecran) -- le rompu se lit dans soc.ParametreGreffe.
-/// Dans la base V3, CLIENT est la fiche rec.Client (REC-013). GROUPES : Standard / Greffes. ETAT : AFaire « À éditer » (l'edition et
+/// Dans la base V3, CLIENT est la fiche fac.ClientNomme (REC-013). GROUPES : Standard / Greffes. ETAT : AFaire « À éditer » (l'edition et
 /// la validation des soldes n'ont pas de trace lue ici).
 /// NON REPRIS (nomme) : l'apercu et l'edition des releves (etats Crystal, envoi par courriel) -- la raison en tete
 /// d'EcrivainRelevesClients.cs.
@@ -35,10 +35,10 @@ internal sealed class LecteurRelevesClients : ILecteurEcran
         FROM (SELECT cl.Id, cl.Abrege, cl.Nom, cl.NumeroCompte, cl.Groupe, ls.CLISO_DATE_SOLDE, ls.CLISO_MONTANT,
                      ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = cl.Id AND f.FACTU_DATE_CREATION > ls.CLISO_DATE_SOLDE), 0) AS Factures,
                      ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = cl.Id AND v.VENTI_DATE_VENTILATION > ls.CLISO_DATE_SOLDE), 0) AS Ventilations
-              FROM rec.Client AS cl
-              INNER JOIN (SELECT CLISO_ID_CLIEN, CLISO_DATE_SOLDE, CLISO_MONTANT,
-                                 ROW_NUMBER() OVER (PARTITION BY CLISO_ID_CLIEN ORDER BY CLISO_DATE_SOLDE DESC) AS rn
-                          FROM v2.CLIENT_SOLDE) AS ls ON ls.CLISO_ID_CLIEN = cl.Id AND ls.rn = 1
+              FROM fac.ClientNomme AS cl
+              INNER JOIN (SELECT IdClient AS CLISO_ID_CLIEN, DateSolde AS CLISO_DATE_SOLDE, Montant AS CLISO_MONTANT,
+                                 ROW_NUMBER() OVER (PARTITION BY IdClient ORDER BY DateSolde DESC) AS rn
+                          FROM fac.SoldeClient) AS ls ON ls.CLISO_ID_CLIEN = cl.Id AND ls.rn = 1
               WHERE cl.EstComptePc = 0 AND cl.ReleveFacture = 1 AND cl.Statut = 'A'
                 AND ((cl.Type = 'C' AND cl.Groupe <> 'GR' AND cl.EstCompteWeb = 0) OR (cl.Type = 'C' AND cl.Groupe = 'GR'))) AS c
         WHERE c.CLISO_MONTANT + c.Ventilations - c.Factures <= -ISNULL((SELECT TOP (1) CONVERT(money, Valeur) FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_ROMPU'), 1.52)

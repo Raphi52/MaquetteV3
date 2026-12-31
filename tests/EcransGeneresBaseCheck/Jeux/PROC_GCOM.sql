@@ -1,5 +1,5 @@
 -- Jeu de LecteurGestionCommerciale et EcrivainGestionCommerciale (« Gestion commerciale », PROC_GCOM), lot 22 du plan-0b5d53ce (09/12/2026).
--- Identifiants 22600xx (encaissements), 22601xx (ventilations), 22602xx (clients rec.Client), 22603xx (affaires). Types : RIG_DEV (SSDT
+-- Identifiants 22600xx (encaissements), 22601xx (ventilations), 22602xx (clients fac.ClientNomme), 22603xx (affaires). Types : RIG_DEV (SSDT
 -- RigDatabase\dbo\Tables\ENCAISSEMENT.sql, VENTILATION.sql, ENCAISSEMENT_RECUS_REJETES.sql, MODE_PAIEMENT.sql) ; les tables sont partagées
 -- avec PROC_CLIBALANCE.sql, PROC_EDCHQEMIS.sql, PROC_REJET.sql, PROC_REMBANQ.sql (même forme, colonnes ajoutées NULLables).
 --   2260001 chèque du JOUR, ventilé sur l'affaire libre 2260301 : la ligne d'ici de la liste du jour (gestes : reçu, commentaire) ;
@@ -47,11 +47,9 @@ INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode, EstRemisVisible
     (''L22CH'', ''Chèque (banc 22)'', 0, ''CH'', 1),
     (''RL22CH'', ''Rejet chèque (banc 22)'', 0, ''REG'', 0),
     (''L22ES'', ''Espèces (banc 22)'', 0, ''ES'', 1);
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2260201, ''L22CLIA'', ''411L22CLIA'', ''GCOM ALPHA'', ''Anne'', ''D'', ''A'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2260201, ''12 rue des Encaissements'', ''Bâtiment B'', ''38000'', ''GRENOBLE'', 1);
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle, IdCompteEnCours) VALUES
     (2260301, DATEADD(DAY, -40, @aujourdhui), ''AFF GCOM 22'', NULL),

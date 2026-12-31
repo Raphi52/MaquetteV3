@@ -1,10 +1,7 @@
--- Jeu de LecteurRelevesClients (« Releve de compte », PROC_RELCLI), lot 12 du plan-676a4b19. Identifiants 22072xx (clients rec.Client),
+-- Jeu de LecteurRelevesClients (« Releve de compte », PROC_RELCLI), lot 12 du plan-676a4b19. Identifiants 22072xx (clients fac.ClientNomme),
 -- 22073xx (ventilations) ; factures « F12R* ». Types : RIG_DEV (SSDT CLIENT_SOLDE.sql, FACTURE.sql, VENTILATION.sql) ; CLIENT est la
--- fiche rec.Client (REC-013). FACTURE a la forme minimale des autres jeux (voir PROC_GINPI.sql). Le rompu (GRPAR_ROMPU) n'est pas pose
+-- fiche fac.ClientNomme (REC-013). FACTURE a la forme minimale des autres jeux (voir PROC_GINPI.sql). Le rompu (GRPAR_ROMPU) n'est pas pose
 -- dans soc.ParametreGreffe : le lecteur prend 1,52 €, le DEFAULT de RIG_DEV.
-IF OBJECT_ID(N'v2.CLIENT_SOLDE') IS NULL
-    CREATE TABLE v2.CLIENT_SOLDE (CLISO_ID_CLISO int IDENTITY PRIMARY KEY, CLISO_DATE_SOLDE datetime NOT NULL, CLISO_MONTANT money NOT NULL,
-        CLISO_ID_CLIEN int NOT NULL, CLISO_ID_UTLST int NOT NULL);
 IF OBJECT_ID(N'v2.FACTURE') IS NULL
     CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NOT NULL);
 IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;
@@ -15,8 +12,7 @@ IF OBJECT_ID(N'v2.VENTILATION') IS NULL
         VENTI_ID_AFFRE int NULL, VENTI_ID_CLIEN int NULL, VENTI_MONTANT money NOT NULL, VENTI_DATE_VENTILATION datetime NULL);
 
 EXEC sp_executesql N'
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     -- compte standard, debiteur de 150 (solde -50, +100 de ventilations, -200 de factures, apres le dernier solde)
     (2207201, ''L12RELA'', ''411L12RELA'', ''CLI RELEVE A'', ''C'', ''A'', ''ST'', 1, 0, 0),
     -- compte greffe (groupe GR), debiteur de 10
@@ -31,13 +27,12 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, Rel
     (2207206, ''L12RELW'', ''411L12RELW'', ''CLI RELEVE WEB'', ''C'', ''A'', ''ST'', 1, 0, 1),
     -- ECARTE : aucun solde valide (CLIENT_SOLDE, INNER JOIN) -- jumeau retenu 2207201
     (2207207, ''L12RELX'', ''411L12RELX'', ''CLI SANS SOLDE'', ''C'', ''A'', ''ST'', 1, 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) VALUES
+INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES
     -- le plus ancien n est pas le dernier : il ne compte pas
-    (DATEADD(DAY, -120, @aujourdhui), -999.00, 2207201, 1), (DATEADD(DAY, -60, @aujourdhui), -50.00, 2207201, 1),
-    (DATEADD(DAY, -60, @aujourdhui), -10.00, 2207202, 1), (DATEADD(DAY, -60, @aujourdhui), -1.00, 2207203, 1),
-    (DATEADD(DAY, -60, @aujourdhui), -80.00, 2207204, 1), (DATEADD(DAY, -60, @aujourdhui), -80.00, 2207205, 1),
-    (DATEADD(DAY, -60, @aujourdhui), -80.00, 2207206, 1);
+    (DATEADD(DAY, -120, @aujourdhui), -999.00, 2207201, NULL), (DATEADD(DAY, -60, @aujourdhui), -50.00, 2207201, NULL),
+    (DATEADD(DAY, -60, @aujourdhui), -10.00, 2207202, NULL), (DATEADD(DAY, -60, @aujourdhui), -1.00, 2207203, NULL),
+    (DATEADD(DAY, -60, @aujourdhui), -80.00, 2207204, NULL), (DATEADD(DAY, -60, @aujourdhui), -80.00, 2207205, NULL),
+    (DATEADD(DAY, -60, @aujourdhui), -80.00, 2207206, NULL);
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_ID_CLIEN) VALUES
     (''F12R001'', ''D12REL001'', 200.00, DATEADD(DAY, -30, @aujourdhui), 2207201),
     -- avant le dernier solde : deja compte dans le solde, il ne compte pas
@@ -75,8 +70,7 @@ IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = ''EXPCOMPTA'')
 IF NOT EXISTS (SELECT 1 FROM soc.RoleFonction WHERE Role = ''BANC'' AND Fonction = ''EXPCOMPTA'')
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES (''BANC'', ''EXPCOMPTA'');
 UPDATE soc.Compte SET IdV2 = 2000901 WHERE CompteWindows = ''banc.ecrans'' AND IdV2 IS NULL;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb, DateDerniereModification) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb, DateDerniereModification) VALUES
     (2207211, ''L12VALA'', ''411L12VALA'', ''CLI VALIDATION A'', ''C'', ''A'', ''ST'', 0, 0, 0, ''19991105''),
     (2207212, ''L12VALB'', ''411L12VALB'', ''CLI COMPLETION B'', ''C'', ''A'', ''ST'', 1, 0, 0, ''19991105''),
     (2207213, ''L12VALF'', ''411L12VALF'', ''CLI PIECE BLOQUANTE'', ''C'', ''A'', ''ST'', 1, 0, 0, ''20000214''),
@@ -85,10 +79,9 @@ INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, Rel
     (2207216, ''L12VALD'', ''411L12VALD'', ''CLI VALIDATION DIVERS'', ''D'', ''A'', ''ST'', 1, 0, 0, ''19991105''),
     (2207217, ''L12VALM'', ''411L12VALM'', ''CLI SANS ECRITURE'', ''C'', ''A'', ''ST'', 1, 0, 0, ''19991215''),
     (2207218, ''L12VALN'', ''411L12VALN'', ''CLI SANS SOLDE'', ''C'', ''A'', ''ST'', 1, 0, 0, ''19991105'');
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) VALUES
-    (''19991101'', -50.00, 2207211, 1), (''20000301'', 100.00, 2207212, 1),
-    (''19991101'', -50.00, 2207214, 1), (''19991101'', -50.00, 2207215, 1), (''19991101'', -50.00, 2207216, 1);
+INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES
+    (''19991101'', -50.00, 2207211, NULL), (''20000301'', 100.00, 2207212, NULL),
+    (''19991101'', -50.00, 2207214, NULL), (''19991101'', -50.00, 2207215, NULL), (''19991101'', -50.00, 2207216, NULL);
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_ID_CLIEN, FACTU_DATE_COMPTABILISATION) VALUES
     (''F12V001'', ''D12VAL001'', 100.00, ''19991110'', 2207211, ''19991231''), (''F12V002'', ''D12VAL002'', 30.25, ''19991205'', 2207211, ''19991231''),
     (''F12V003'', ''D12VAL003'', 10.00, ''20000120'', 2207211, ''20000131''),
@@ -135,17 +128,15 @@ EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = ''RELCLI'')
     INSERT INTO v2.EMAIL_MODEL (EMAILMOD_TYPE, EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_CORPS_HTML, EMAILMOD_COPY_TO)
     VALUES (''RELCLI'', ''Votre releve de compte'', ''Bonjour, veuillez trouver votre releve pour le compte * (piece jointe).'', ''noreply@exemple.fr'', 1, '''');
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb, Email) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb, Email) VALUES
     (2207231, ''L12EDMAIL'', ''411L12EDMAIL'', ''CLI EDITION MAIL'', ''C'', ''S'', ''ST'', 1, 0, 0, ''releve.edition@exemple.fr''),
     (2207232, ''L12EDPAP'', ''411L12EDPAP'', ''CLI EDITION PAP'', ''C'', ''S'', ''ST'', 1, 0, 0, NULL),
     (2207233, ''L12EDBAD'', ''411L12EDBAD'', ''CLI EDITION BAD'', ''C'', ''S'', ''ST'', 1, 0, 0, ''pas-un-courriel''),
     (2207234, ''L12EDCRE'', ''411L12EDCRE'', ''CLI EDITION CRE'', ''C'', ''S'', ''ST'', 1, 0, 0, ''credit.releve@exemple.fr''),
     (2207235, ''L12EDSOL'', ''411L12EDSOL'', ''CLI EDITION SOL'', ''C'', ''S'', ''ST'', 1, 0, 0, NULL);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO v2.CLIENT_SOLDE (CLISO_DATE_SOLDE, CLISO_MONTANT, CLISO_ID_CLIEN, CLISO_ID_UTLST) VALUES
-    (''1999-06-01'', -30.00, 2207231, 1), (''1999-06-01'', -20.00, 2207232, 1), (''1999-06-01'', -25.00, 2207233, 1),
-    (''1999-06-01'', 50.00, 2207234, 1), (''1999-06-01'', 30.00, 2207235, 1);
+INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES
+    (''1999-06-01'', -30.00, 2207231, NULL), (''1999-06-01'', -20.00, 2207232, NULL), (''1999-06-01'', -25.00, 2207233, NULL),
+    (''1999-06-01'', 50.00, 2207234, NULL), (''1999-06-01'', 30.00, 2207235, NULL);
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_ID_CLIEN) VALUES
     (''F21ED001'', ''D21ED001'', 40.00, ''2000-02-10'', 2207231), (''F21ED002'', ''D21ED002'', 10.00, ''2000-02-05'', 2207232),
     (''F21ED003'', ''D21ED003'', 15.00, ''2000-02-06'', 2207233), (''F21ED004'', ''D21ED004'', 30.00, ''2000-02-01'', 2207235);

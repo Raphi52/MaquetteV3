@@ -614,7 +614,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
     private static async Task<string?> CourrielFactureAsync(GesteEnCours geste, PartiePrevue? partie, CancellationToken ct)
     {
         if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient) is { Length: > 0 } abrege)
-            return await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) Email FROM rec.Client WHERE Abrege = @a ORDER BY Id", ct, new SqlParameter("@a", CodeSeul(abrege))) as string;
+            return await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) Email FROM fac.ClientNomme WHERE Abrege = @a ORDER BY Id", ct, new SqlParameter("@a", CodeSeul(abrege))) as string;
         if (partie?.Avocat is { } avocat)
             return await RelancesRsurv.Scalaire(geste, "SELECT Courriel FROM pcol.Mandataire WHERE Id = @i", ct, new SqlParameter("@i", avocat)) as string;
         return partie?.Saisie.GetValueOrDefault(Etapes.ChampCourriel);

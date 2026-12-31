@@ -56,7 +56,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     EcritureClients.CompteClientAttente), réactivé s'il dormait ; sinon créé comme la V2 et comme la facture d'un dépôt de la V3
 ///     (FacturationV2.EcrireAsync) : type « D », abrégé TEMPO puis « DI » + identifiant sur 8 chiffres, mode « CH », compte du greffe
 ///     (GRPAR_COMPTE_CLT_DIVERS, sinon 41100100), adresse par défaut recopiée (CreationPcV2.AjouterAdresseClientAsync), l'agent rattaché
-///     (rec.Client.IdCompteRattachement, comme EcritureClients) ; la RECHERCHE (RechercherClientsService.cs, ClientRepository.cs) : deux
+///     (fac.ClientNomme.IdCompteRattachement, comme EcritureClients) ; la RECHERCHE (RechercherClientsService.cs, ClientRepository.cs) : deux
 ///     caractères au moins, début du nom ou abrégé égal, clients actifs, 30 au plus.
 ///   - LES ÉDITIONS (EditionValidationCommandeWeb.EditerLotAsync) : les documents sur chaque LPLURI, la lettre et la facture sur la REQUI, par
 ///     l'écrivain du REQUI que la saisie partage avec « Réquisitions » (EcritureDocumentsRequi.cs) ; un échec ne défait pas la validation et se dit.
@@ -624,7 +624,7 @@ public static class GuichetCommandesWeb
 
     /// <summary>
     /// DestinataireClient.LireAsync (DestinataireClient.cs:15-50) : l'INFO_DESTINATAIRE du client destinataire, tirée de son adresse par
-    /// défaut structurée (rec.ClientAdresse -> rcs.Adresse) ; null sans adresse. Et la règle des frais postaux (EcrireClientsAsync :208-220) :
+    /// défaut structurée (fac.AdresseDeClient -> rcs.Adresse) ; null sans adresse. Et la règle des frais postaux (EcrireClientsAsync :208-220) :
     /// le destinataire servi par toque ou boîte (adresse de type T ou B, ou adresse par défaut à type spécial).
     /// </summary>
     internal static async Task<(int? Id, bool Toque)> DestinataireAsync(GesteEnCours geste, ClientChoisiGuichet client, CancellationToken ct)
@@ -635,7 +635,7 @@ public static class GuichetCommandesWeb
             SELECT TOP (1) c.Civilite, c.Nom, c.Prenom, a.Id AS IdAdresse, a.TypeSpecial, a.ValeurSpecial, a.PreAdresse, a.NumeroVoie, a.ComplementNumero,
                    {(typesVoie ? "(SELECT TOP (1) tv.Libelle FROM ref.TypeVoie AS tv WHERE tv.Code = a.TypeVoie)" : "a.TypeVoie")} AS LibelleVoie,
                    a.NomVoie, a.SuiteAdresse, a.BoitePostale, a.CodePostal, a.Localite, a.Cedex, a.Pays
-            FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id AND ca.ParDefaut = 1 JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
+            FROM fac.ClientNomme AS c JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id AND ca.ParDefaut = 1 JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             WHERE c.Id = @c ORDER BY ca.Id
             """, ct, new SqlParameter("@c", client.Id)))
             if (await r.ReadAsync(ct))
@@ -679,8 +679,8 @@ public static class GuichetCommandesWeb
             }
         bool toque;
         await using (var r = await geste.LireAsync("""
-            SELECT CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rec.ClientAdresse WHERE IdClient = @c AND TypeAdresse IN ('T', 'B'))
-                                       OR EXISTS (SELECT 1 FROM rec.ClientAdresse AS ca JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
+            SELECT CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM fac.AdresseDeClient WHERE IdClient = @c AND TypeAdresse IN ('T', 'B'))
+                                       OR EXISTS (SELECT 1 FROM fac.AdresseDeClient AS ca JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
                                                   WHERE ca.IdClient = @c AND ca.ParDefaut = 1 AND LTRIM(RTRIM(ISNULL(a.TypeSpecial, ''))) <> '')
                                      THEN 1 ELSE 0 END)
             """, ct, new SqlParameter("@c", client.Id)))
@@ -863,9 +863,9 @@ public static class GuichetCommandesWeb
         int? repris = null;
         string? statut = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) c.Id, c.Statut FROM rec.Client AS c
+            SELECT TOP (1) c.Id, c.Statut FROM fac.ClientNomme AS c
             WHERE c.Type <> 'C' AND c.NumeroCompte <> @attente AND RTRIM(c.Nom) = @nom
-                  AND EXISTS (SELECT 1 FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.IdAdresse = @adresse)
+                  AND EXISTS (SELECT 1 FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.IdAdresse = @adresse)
                   {(identiteComplete ? "AND ISNULL(RTRIM(c.Civilite), '') = @civilite AND ISNULL(RTRIM(c.Prenom), '') = @prenom" : "")}
             ORDER BY c.Id DESC
             """, ct, new SqlParameter("@attente", EcritureClients.CompteClientAttente), new SqlParameter("@nom", identite.Nom),
@@ -881,7 +881,7 @@ public static class GuichetCommandesWeb
         {
             id = existant;
             // Repris (réactivé s'il dormait) : le journal le dit « a modifie » s'il est réactivé, « a valide » (retenu tel quel) sinon.
-            if (statut == "S") await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'A' WHERE Id = @id", ct, new SqlParameter("@id", id));
+            if (statut == "S") await geste.EcrireAsync("UPDATE fac.Client SET Statut = 'A' WHERE Id = @id", ct, new SqlParameter("@id", id));
             verbe = statut == "S" ? "a modifie" : "a valide";
         }
         else
@@ -889,19 +889,19 @@ public static class GuichetCommandesWeb
             // ClientDiversRepository.CreerAsync : abrégé TEMPO, puis « DI » + l'identifiant ; l'adresse par défaut recopiée.
             var compte = await DemandeClotureeV2.ParametreGreffeAsync(geste, "GRPAR_COMPTE_CLT_DIVERS", ct) is { } c && Convert.ToString(c, CultureInfo.InvariantCulture)?.Trim() is { Length: > 0 } lu
                 ? lu : "41100100";
-            id = await geste.InsererAsync("rec.Client", "Id", new Dictionary<string, object?>
+            id = await ClientsFac.CreerAsync(geste, new Dictionary<string, object?>
             {
                 ["Abrege"] = "TEMPO", ["NumeroCompte"] = compte, ["Nom"] = identite.Nom, ["Prenom"] = identite.Prenom, ["Type"] = "D",
                 ["Civilite"] = identite.Civilite, ["Statut"] = "A", ["ModePaiement"] = "CH", ["AssujettiTva"] = true, ["ReleveFacture"] = false,
                 ["EstComptePc"] = false, ["EstCompteWeb"] = false, ["DateDerniereModification"] = geste.Maintenant, ["IdCompteRattachement"] = geste.Agent.Id,
             }, ct);
             var abrege = id <= 99_999_999 ? "DI" + id.ToString("D8", CultureInfo.InvariantCulture) : "D" + id.ToString(CultureInfo.InvariantCulture);
-            await geste.EcrireAsync("UPDATE rec.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", abrege), new SqlParameter("@id", id));
+            await geste.EcrireAsync("UPDATE fac.Client SET Abrege = @a WHERE Id = @id", ct, new SqlParameter("@a", abrege), new SqlParameter("@id", id));
             await CreationPcV2.AjouterAdresseClientAsync(geste, id, adresse, ct);
             verbe = "a cree";
         }
         string abregeLu;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(Abrege), '') FROM rec.Client WHERE Id = @id", ct, new SqlParameter("@id", id)))
+        await using (var r = await geste.LireAsync("SELECT ISNULL(RTRIM(Abrege), '') FROM fac.ClientNomme WHERE Id = @id", ct, new SqlParameter("@id", id)))
             abregeLu = await r.ReadAsync(ct) ? r.GetString(0) : "";
         var idTexte = id.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Client {abregeLu} ({identite.Nom}) {(verbe == "a cree" ? "créé comme client divers et retenu" : "repris et retenu")}.", [idTexte, abregeLu],
@@ -945,8 +945,8 @@ public static class GuichetCommandesWeb
         await using (var r = await LectureV2.LireAsync(cn, """
             SELECT TOP (@max) c.Id, ISNULL(RTRIM(c.Abrege), '') AS Abrege, LTRIM(RTRIM(CONCAT(RTRIM(c.Nom), ' ', RTRIM(c.Prenom)))) AS Nom, c.Type,
                    a.LigneAdresse, a.CodePostal, a.Localite, a.TypeAdresse
-            FROM rec.Client AS c
-            OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.CodePostal, ca.Localite, ca.TypeAdresse FROM rec.ClientAdresse AS ca
+            FROM fac.ClientNomme AS c
+            OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.CodePostal, ca.Localite, ca.TypeAdresse FROM fac.AdresseDeClient AS ca
                          WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS a
             WHERE c.Statut = 'A' AND (c.Nom LIKE @motif ESCAPE '!' OR c.Abrege = @critere)
             ORDER BY c.Nom, c.Id

@@ -709,7 +709,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         {
             var idClient = Convert.ToInt32(c, CultureInfo.InvariantCulture);
             await using var r = await geste.LireAsync("""
-                SELECT RTRIM(Abrege), RTRIM(Type), ISNULL(RTRIM(Civilite), ''), RTRIM(Nom), RTRIM(Prenom) FROM rec.Client WHERE Id = @id AND ISNULL(Statut, 'A') = 'A'
+                SELECT RTRIM(Abrege), RTRIM(Type), ISNULL(RTRIM(Civilite), ''), RTRIM(Nom), RTRIM(Prenom) FROM fac.ClientNomme WHERE Id = @id AND ISNULL(Statut, 'A') = 'A'
                 """, ct, new SqlParameter("@id", idClient));
             if (await r.ReadAsync(ct))
                 return new FacturationV2.ClientChoisi(idClient, r.IsDBNull(0) ? "" : r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3),

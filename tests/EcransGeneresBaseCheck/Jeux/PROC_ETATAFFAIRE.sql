@@ -19,12 +19,10 @@ IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_COMMENTAIRE') IS NULL ALTER TABLE v2.
 IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_TAUX_TVA') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_TAUX_TVA real NULL;
 
 EXEC sp_executesql N'
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2272201, ''L22EAA'', ''411L22EAA'', ''ETAT ALPHA'', ''Jean'', ''M.'', ''D'', ''A'', 0, 0),
     (2272202, ''L22EAB'', ''411L22EAB'', ''ETAT BETA'', NULL, NULL, ''D'', ''A'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2272201, ''3 rue de l''''Etat'', ''Bâtiment A'', ''38000'', ''GRENOBLE'', 1);
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2272301, ''20160501'', ''EA22 A''), (2272302, ''20160501'', ''EA22 VIDE'');

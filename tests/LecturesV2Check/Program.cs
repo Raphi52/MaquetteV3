@@ -274,13 +274,15 @@ partial class Program
     /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; 567 avec le lot 20 (PCOL-003), 398
     /// depuis le lot 30 (30/12/2026 : les juges, les mandataires, les dirigeants, l'entourage, les intervenants, les établissements et les dépôts d'une procédure,
     /// PCOL-004 à PCOL-007, RCS-219) ; 232 depuis le lot 21 (30/12/2026 : les instances, leurs compositions et leurs codes, PCOL-008, PCOL-009, RCS-019 ; docs/reconstruction/modele-v3/instances.md), 202 avec les codes des parties et des décisions, les notes et les réponses du défendeur (31/12/2026, lot 31, PCOL-010 et PCOL-011), 145 avec les demandes, les décisions et les recours (PCOL-012), 101 avec les parties, leurs avocats et les parties habituelles (PCOL-013, RCS-221) ; 0 depuis le lot 22 (31/12/2026 : les préventions, les créances, les mesures et les chiffres, PCOL-014 à PCOL-017, FAC-001, EDI-220).
+    /// Facturation : 349 au relevé ; 163 depuis la première moitié du lot 23 (31/12/2026 : les tarifs et la TVA, les banques et les modes de paiement, les réglages, la comptabilité, les clients et les payeurs,
+    /// FAC-002 à FAC-005 ; docs/reconstruction/modele-v3/facturation.md). Il n'y reste que les factures, les encaissements et les ventilations.
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
         ["dossiers RCS"] = 0,
         ["procédures collectives et audiences"] = 0,
-        ["facturation"] = 349,
+        ["facturation"] = 163,
         ["éditions et échanges"] = 344,
         ["documents"] = 81,
         [NonReprise] = 0,

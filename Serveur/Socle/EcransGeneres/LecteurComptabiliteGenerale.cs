@@ -1256,7 +1256,7 @@ internal sealed class LecteurCorrectionErreur : IRechercheEcran
         var pc = await LectureEcran.LireAsync(baseGreffe, """
             SELECT TOP (@plafond) p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, e.Denomination, COUNT(*) OVER () AS Total
             FROM pcol.ProcedureCollective AS p LEFT JOIN rcs.Identite AS e ON e.Id = p.IdIdentite
-            WHERE (p.IdClient IS NULL OR p.IdClient = (SELECT TOP (1) c.Id FROM rec.Client AS c WHERE c.Abrege = 'N_AFFECT'))
+            WHERE (p.IdClient IS NULL OR p.IdClient = (SELECT TOP (1) c.Id FROM fac.ClientNomme AS c WHERE c.Abrege = 'N_AFFECT'))
               AND (@texte IS NULL OR p.NumeroProcedure LIKE @texte OR e.Denomination LIKE @texte)
             ORDER BY p.NumeroProcedure
             """, r => new LigneLue($"PC {FormeLigne.Texte(r, "PRCLL_NUM_PC").Trim()}", FormeLigne.Joindre(FormeLigne.Texte(r, "Denomination"), "sans compte client"),

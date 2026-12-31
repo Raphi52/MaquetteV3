@@ -63,12 +63,13 @@ public static class Comptabilite
     [
         ("CLECR_ID_LIGNE_ECRITURE", "Id"), ("CLECR_CODE_EXERCICE", "CodeExercice"), ("CLECR_CODE_JOURNAL", "CodeJournal"), ("CLECR_NUMERO_PIECE", "NumeroPiece"), ("CLECR_NUMERO_COMPTE", "NumeroCompte"),
         ("CLECR_DATE_COMPTABLE", "DateComptable"), ("CLECR_LIBELLE", "Libelle"), ("CLECR_DEBIT", "Debit"), ("CLECR_CREDIT", "Credit"), ("CLECR_REFERENCE", "Reference"), ("CLECR_MODIFIABLE", "EstModifiable"),
-        ("CLECR_DATE_POINTAGE", "PointeLe"), ("CLECR_REFERENCE_POINTAGE", "ReferencePointage"), ("CLECR_DATE_ORIGINE", "DateOrigine"), ("CLECR_TEXTE_VALIDATION_TVA", "TexteValidationTva"),
+        ("CLECR_DATE_POINTAGE", "PointeLe"), ("CLECR_REFERENCE_POINTAGE", "ReferencePointage"), ("CLECR_DATE_ORIGINE", "DateOrigine"),
         ("CLECR_ID_CFOUR_LC", "IdFournisseur"), ("CLECR_DATE_EDITION_LC", "LettreChequeEditeeLe"), ("CLECR_DATE_CREATION", "CreeLe"), ("CLECR_DATE_DERNIERE_MODIFICATION", "ModifieLe"),
         ("CLECR_ID_UTILISATEUR", "IdCompte"),
     ])
     {
         Liens = ["CodeExercice", "CodeJournal", "NumeroCompte", "IdFournisseur", "IdCompte"], Sommes = ["Debit", "Credit"],
+        Ecartees = EcartsDeListe.Ecarter("CLECR_", ("texte d'une ancienne declaration de TVA, qu'aucun ecran ni etat de la V3 ne lit", "TEXTE_VALIDATION_TVA")),
         Conversions = new()
         {
             ["CLECR_DATE_COMPTABLE"] = Conversion.JourSeul, ["CLECR_DATE_ORIGINE"] = Conversion.JourSeul, ["CLECR_DEBIT"] = Zero, ["CLECR_CREDIT"] = Zero, ["CLECR_ID_CFOUR_LC"] = ZeroEnNull,

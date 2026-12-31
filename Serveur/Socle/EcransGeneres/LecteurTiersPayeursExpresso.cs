@@ -39,12 +39,12 @@ internal sealed class LecteurTiersPayeurs : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [ColAbrege, ColDesignation, ColVille];
 
     private const string Requete = """
-        SELECT TOP (@plafond) p.PYEUR_ID_PYEUR, p.PYEUR_ABREGE, p.PYEUR_LIBELLE, p.PYEUR_LIGNE_ADRESSE, p.PYEUR_SUITE_ADRESSE,
-               p.PYEUR_CODE_POSTAL, p.PYEUR_LOCALITE_POSTALE, p.PYEUR_EMAIL, m.Abrege AS MNDPC_ABREGE, COUNT(*) OVER () AS Total
-        FROM v2.PAYEUR AS p
-        LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.PYEUR_ID_MNDPC
-        WHERE p.PYEUR_IS_PRINCIPAL = 1 /*filtres*/
-        ORDER BY p.PYEUR_ABREGE, p.PYEUR_ID_PYEUR
+        SELECT TOP (@plafond) p.Id AS PYEUR_ID_PYEUR, p.Abrege AS PYEUR_ABREGE, p.Libelle AS PYEUR_LIBELLE, p.LigneAdresse AS PYEUR_LIGNE_ADRESSE, p.SuiteAdresse AS PYEUR_SUITE_ADRESSE,
+               p.CodePostal AS PYEUR_CODE_POSTAL, p.Localite AS PYEUR_LOCALITE_POSTALE, p.Courriel AS PYEUR_EMAIL, m.Abrege AS MNDPC_ABREGE, COUNT(*) OVER () AS Total
+        FROM fac.PayeurNomme AS p
+        LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.IdMandataireJudiciaire
+        WHERE p.EstPrincipal = 1 /*filtres*/
+        ORDER BY p.Abrege, p.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -54,11 +54,11 @@ internal sealed class LecteurTiersPayeurs : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(p.PYEUR_ABREGE LIKE @texte OR p.PYEUR_LIBELLE LIKE @texte OR p.PYEUR_LOCALITE_POSTALE LIKE @texte)",
+            f.Ajouter("(p.Abrege LIKE @texte OR p.Libelle LIKE @texte OR p.Localite LIKE @texte)",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
-        if (recherche.Critere(ColAbrege) is { } abrege) f.Ajouter("p.PYEUR_ABREGE LIKE @abrege", ("@abrege", FormeLigne.Contient(abrege)));
-        if (recherche.Critere(ColDesignation) is { } libelle) f.Ajouter("p.PYEUR_LIBELLE LIKE @libelle", ("@libelle", FormeLigne.Contient(libelle)));
-        if (recherche.Critere(ColVille) is { } ville) f.Ajouter("p.PYEUR_LOCALITE_POSTALE LIKE @ville", ("@ville", FormeLigne.Contient(ville)));
+        if (recherche.Critere(ColAbrege) is { } abrege) f.Ajouter("p.Abrege LIKE @abrege", ("@abrege", FormeLigne.Contient(abrege)));
+        if (recherche.Critere(ColDesignation) is { } libelle) f.Ajouter("p.Libelle LIKE @libelle", ("@libelle", FormeLigne.Contient(libelle)));
+        if (recherche.Critere(ColVille) is { } ville) f.Ajouter("p.Localite LIKE @ville", ("@ville", FormeLigne.Contient(ville)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
@@ -87,12 +87,12 @@ internal sealed class LecteurTiersPayeurs : IRechercheEcran, IFicheEcran
     {
         if (CriteresConsultation.Entier(id) is not { } n) return null;
         await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT p.PYEUR_ABREGE, p.PYEUR_LIBELLE, p.PYEUR_LIGNE_ADRESSE, p.PYEUR_SUITE_ADRESSE, p.PYEUR_CODE_POSTAL, p.PYEUR_LOCALITE_POSTALE,
-                   p.PYEUR_EMAIL, m.Abrege AS Mandataire,
-                   (SELECT COUNT(*) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_PYEUR = p.PYEUR_ID_PYEUR) AS Ventilations,
-                   (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_ID_PYEUR = p.PYEUR_ID_PYEUR) AS Factures
-            FROM v2.PAYEUR AS p LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.PYEUR_ID_MNDPC
-            WHERE p.PYEUR_ID_PYEUR = @id AND p.PYEUR_IS_PRINCIPAL = 1
+            SELECT p.Abrege AS PYEUR_ABREGE, p.Libelle AS PYEUR_LIBELLE, p.LigneAdresse AS PYEUR_LIGNE_ADRESSE, p.SuiteAdresse AS PYEUR_SUITE_ADRESSE, p.CodePostal AS PYEUR_CODE_POSTAL, p.Localite AS PYEUR_LOCALITE_POSTALE,
+                   p.Courriel AS PYEUR_EMAIL, m.Abrege AS Mandataire,
+                   (SELECT COUNT(*) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_PYEUR = p.Id) AS Ventilations,
+                   (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_ID_PYEUR = p.Id) AS Factures
+            FROM fac.PayeurNomme AS p LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.IdMandataireJudiciaire
+            WHERE p.Id = @id AND p.EstPrincipal = 1
             """, ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         static ChampFiche Modifiable(string libelle, string valeur) => new(libelle, valeur) { Modifiable = true };

@@ -252,12 +252,12 @@ internal static class PassageCfeV2
         return (string.Join(' ', new[] { Civilite(Texte(0)), Texte(1), Texte(2) }.Where(m => m.Length > 0)), adresse);
     }
 
-    /// <summary>Le client (le mandataire, ULT_COPIADRSIG.cls:154-189) : « civilite nom prenom » et son adresse par defaut (rec.ClientAdresse).</summary>
+    /// <summary>Le client (le mandataire, ULT_COPIADRSIG.cls:154-189) : « civilite nom prenom » et son adresse par defaut (fac.AdresseDeClient).</summary>
     private static async Task<(string? Nom, int? Adresse)> ClientAsync(GesteEnCours geste, int? idClient, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) ISNULL(RTRIM(c.Civilite), ''), ISNULL(RTRIM(c.Nom), ''), ISNULL(RTRIM(c.Prenom), ''), a.IdAdresse
-            FROM rec.Client AS c LEFT JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id AND a.IdAdresse IS NOT NULL
+            FROM fac.ClientNomme AS c LEFT JOIN fac.AdresseDeClient AS a ON a.IdClient = c.Id AND a.IdAdresse IS NOT NULL
             WHERE c.Id = @c ORDER BY CASE WHEN a.ParDefaut = 1 THEN 0 ELSE 1 END, a.Id
             """, ct, new SqlParameter("@c", (object?)idClient ?? DBNull.Value));
         if (!await r.ReadAsync(ct)) return (null, null);

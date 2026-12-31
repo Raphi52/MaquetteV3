@@ -10,11 +10,9 @@ IF NOT EXISTS (SELECT 1 FROM soc.ParametreGreffe WHERE Colonne = 'GRPAR_CENTRALI
     INSERT INTO soc.ParametreGreffe (Colonne, Valeur, TypeV2) VALUES ('GRPAR_CENTRALISATION_COMPTE', CAST(CAST('45450000' AS varchar(15)) AS sql_variant), 'varchar');
 ELSE UPDATE soc.ParametreGreffe SET Valeur = CAST(CAST('45450000' AS varchar(15)) AS sql_variant) WHERE Colonne = 'GRPAR_CENTRALISATION_COMPTE';
 EXEC sp_executesql N'
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, Groupe, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, Groupe, EstComptePc, EstCompteWeb) VALUES
     (2545241, ''CENTRAL45'', ''45450000'', ''CENTRALISATION AVOCATS 45'', NULL, ''PM'', ''C'', ''A'', ''AV'', 0, 0),
     (2545242, ''AV45A'', ''41145042'', ''ALPHA45'', ''Anne'', ''ME'', ''C'', ''A'', ''AV'', 0, 0),
     (2545243, ''AV45B'', ''41145043'', ''BETA45'', ''Bruno'', ''ME'', ''C'', ''A'', ''AV'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 ',
     N'@aujourdhui datetime', @aujourdhui;

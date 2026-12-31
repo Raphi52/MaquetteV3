@@ -301,7 +301,7 @@ internal static class GestesGestionCommerciale
             SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE, d.IdArrivee AS DMND_ID_ARRV, f.FACTU_ID_CLIEN, c.Type, f.FACTU_DATE_COMPTABILISATION,
                    f.FACTU_MONTANT_TTC, d.Nom AS DMND_NOM, c.Abrege
             FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-            INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+            INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
             WHERE f.FACTU_NUMERO_FACTURE = @n
             """, ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return null;
@@ -390,7 +390,7 @@ internal static class GestesGestionCommerciale
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) Id, Abrege, Type, Statut, NumeroCompte, ModePaiement, EstComptePc,
                    LTRIM(RTRIM(CONCAT(Civilite, ' ', Nom, ' ', Prenom))) AS Designation
-            FROM rec.Client WHERE {(id is null ? "Abrege = @x" : "Id = @x")}
+            FROM fac.ClientNomme WHERE {(id is null ? "Abrege = @x" : "Id = @x")}
             """, ct, new SqlParameter("@x", (object?)id ?? abrege ?? ""));
         if (!await r.ReadAsync(ct)) return null;
         string? T(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
@@ -540,12 +540,12 @@ internal static class GestesGestionCommerciale
                 && mois is >= 1 and <= 12 && date.Date < new DateTime(annee, mois, 1).AddMonths(1))
                 return new ChampEnErreur(champ, "La date de l'encaissement ne peut être inférieure à la dernière période de TVA validée.");
         }
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.CLIENT_SOLDE", ct))
+        if (await DemandeClotureeV2.TableAsync(geste, "fac.SoldeClient", ct))
             foreach (var client in clients.Distinct())
             {
                 await using var r = await geste.LireAsync("""
-                    SELECT TOP (1) c.Abrege, s.CLISO_DATE_SOLDE FROM v2.CLIENT_SOLDE AS s INNER JOIN rec.Client AS c ON c.Id = s.CLISO_ID_CLIEN
-                    WHERE s.CLISO_ID_CLIEN = @c ORDER BY s.CLISO_DATE_SOLDE DESC
+                    SELECT TOP (1) c.Abrege, s.DateSolde AS CLISO_DATE_SOLDE FROM fac.SoldeClient AS s INNER JOIN fac.ClientNomme AS c ON c.Id = s.IdClient
+                    WHERE s.IdClient = @c ORDER BY s.DateSolde DESC
                     """, ct, new SqlParameter("@c", client));
                 if (await r.ReadAsync(ct) && FormeLigne.DateDe(r, "CLISO_DATE_SOLDE") is { } solde && date.Date < solde.Date)
                     return new ChampEnErreur(champ, $"La date de l'encaissement ne peut être inférieure à date du dernier relevé validé (client {FormeLigne.Texte(r, "Abrege")}).");
@@ -1308,7 +1308,7 @@ internal static class GestesGestionCommerciale
     private static async Task ReactiverAsync(GesteEnCours geste, FacturationV2.ClientChoisi client, CancellationToken ct)
     {
         if (client.Reactiver && client.Id is { } id)
-            await geste.EcrireAsync("UPDATE rec.Client SET Statut = 'A', DateDerniereModification = @m WHERE Id = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Client SET Statut = 'A', ModifieLe = @m WHERE Id = @id", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", id));
     }
 
@@ -1550,7 +1550,7 @@ internal static class GestesGestionCommerciale
             await using (var r = await geste.LireAsync("""
                 SELECT f.FACTU_NUM_DEMANDE, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, ISNULL(f.FACTU_MONTANT_TTC, 0), ISNULL(f.FACTU_MONTANT_TVA, 0),
                        f.FACTU_COMMENTAIRE, c.Abrege
-                FROM v2.FACTURE AS f LEFT JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUMERO_FACTURE = @n
+                FROM v2.FACTURE AS f LEFT JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUMERO_FACTURE = @n
                 """, ct, new SqlParameter("@n", numero)))
                 if (await r.ReadAsync(ct))
                 {
@@ -1657,7 +1657,7 @@ internal static class GestesGestionCommerciale
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) c.Civilite, c.Nom, c.Prenom, ca.IdAdresse, a.TypeSpecial, a.ValeurSpecial, ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal,
                    ca.Localite, ca.Pays
-            FROM rec.Client AS c INNER JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
+            FROM fac.ClientNomme AS c INNER JOIN fac.AdresseDeClient AS ca ON ca.IdClient = c.Id LEFT JOIN rcs.Adresse AS a ON a.Id = ca.IdAdresse
             WHERE c.Id = @c AND ca.ParDefaut = 1 ORDER BY ca.Id
             """, ct, new SqlParameter("@c", client)))
         {

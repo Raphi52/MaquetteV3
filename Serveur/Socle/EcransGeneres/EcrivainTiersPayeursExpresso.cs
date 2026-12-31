@@ -86,12 +86,10 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
         if (await ControlesAsync(geste, p, null, ct) is { } refus) return refus;
         p = p with { IdMandataire = await MandataireAsync(geste, p.Mandataire, ct) };
 
-        // Les DEFAULT de RIG_DEV (PYEUR_IS_ACTIF, PAYEUR.sql:14) que la base V3 ne porte pas : CreationV2.InsererAsync (lot 54).
-        var nouveau = await CreationV2.InsererAsync(geste, "v2.PAYEUR", "PYEUR_ID_PYEUR", new Dictionary<string, object?>
+        var nouveau = await ClientsFac.CreerPayeurAsync(geste, new Dictionary<string, object?>
         {
-            ["PYEUR_ABREGE"] = p.Abrege, ["PYEUR_LIBELLE"] = p.Libelle, ["PYEUR_LIGNE_ADRESSE"] = Dq(p.Adresse), ["PYEUR_SUITE_ADRESSE"] = Dq(p.Complement),
-            ["PYEUR_CODE_POSTAL"] = Dq(p.CodePostal), ["PYEUR_LOCALITE_POSTALE"] = Dq(p.Ville), ["PYEUR_DATE_CREATION"] = geste.Maintenant,
-            ["PYEUR_IS_PRINCIPAL"] = true, ["PYEUR_ID_MNDPC"] = p.IdMandataire, ["PYEUR_EMAIL"] = Dq(p.Courriel),
+            ["Abrege"] = p.Abrege, ["Libelle"] = p.Libelle, ["LigneAdresse"] = p.Adresse, ["SuiteAdresse"] = p.Complement, ["CodePostal"] = p.CodePostal, ["Localite"] = p.Ville,
+            ["EstPrincipal"] = true, ["IdMandataireJudiciaire"] = p.IdMandataire, ["Courriel"] = Dq(p.Courriel),
         }, ct);
         var id = nouveau.ToString(CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit($"Tiers payeur {p.Abrege} créé : {p.Libelle}.", [id],
@@ -120,15 +118,11 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
         if (await ControlesAsync(geste, apres, n, ct) is { } refus) return refus;
         apres = apres with { IdMandataire = await MandataireAsync(geste, apres.Mandataire, ct) };
 
-        await geste.EcrireAsync("""
-            UPDATE v2.PAYEUR SET PYEUR_ABREGE = @abrege, PYEUR_LIBELLE = @libelle, PYEUR_LIGNE_ADRESSE = @adresse, PYEUR_SUITE_ADRESSE = @complement,
-                PYEUR_CODE_POSTAL = @cp, PYEUR_LOCALITE_POSTALE = @ville, PYEUR_IS_PRINCIPAL = 1, PYEUR_EMAIL = @courriel, PYEUR_ID_MNDPC = @mandataire
-            WHERE PYEUR_ID_PYEUR = @id
-            """, ct, new SqlParameter("@abrege", apres.Abrege), new SqlParameter("@libelle", apres.Libelle),
-            new SqlParameter("@adresse", (object?)Dq(apres.Adresse) ?? DBNull.Value), new SqlParameter("@complement", (object?)Dq(apres.Complement) ?? DBNull.Value),
-            new SqlParameter("@cp", (object?)Dq(apres.CodePostal) ?? DBNull.Value), new SqlParameter("@ville", (object?)Dq(apres.Ville) ?? DBNull.Value),
-            new SqlParameter("@courriel", (object?)Dq(apres.Courriel) ?? DBNull.Value),
-            new SqlParameter("@mandataire", (object?)apres.IdMandataire ?? DBNull.Value), new SqlParameter("@id", n));
+        await ClientsFac.ChangerPayeurAsync(geste, n, new Dictionary<string, object?>
+        {
+            ["Abrege"] = apres.Abrege, ["Libelle"] = apres.Libelle, ["LigneAdresse"] = apres.Adresse, ["SuiteAdresse"] = apres.Complement, ["CodePostal"] = apres.CodePostal, ["Localite"] = apres.Ville,
+            ["Courriel"] = Dq(apres.Courriel), ["IdMandataireJudiciaire"] = apres.IdMandataire,
+        }, ct);
         return IssueGeste.Ecrit($"Tiers payeur {apres.Abrege} enregistré.", [id],
             new TraceGeste("client", $"le tiers payeur {apres.Abrege}", id, "a modifie", avant with { IdMandataire = null }, apres with { IdMandataire = null }));
     }
@@ -156,7 +150,7 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
             if (r.GetInt32(2) > 0) return IssueGeste.Refuser("Impossible de supprimer ce mandataire car il est associé à au moins une facture.");
             if (r.GetInt32(3) > 0) return IssueGeste.Refuser("Impossible de supprimer ce mandataire car il est associée à au moins une ventilation.");
         }
-        await geste.EcrireAsync("DELETE FROM v2.PAYEUR WHERE PYEUR_ID_PYEUR = @id", ct, new SqlParameter("@id", n));
+        await geste.EcrireAsync("DELETE FROM fac.Payeur WHERE Id = @id", ct, new SqlParameter("@id", n));
         return IssueGeste.Ecrit($"Suppression réussie : le tiers payeur {p.Abrege} ({p.Libelle}) est supprimé.", [id],
             new TraceGeste("client", $"le tiers payeur {p.Abrege}", id, "a supprime", p with { IdMandataire = null }, null));
     }
@@ -189,7 +183,7 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
     private static async Task<bool> AbregePrisAsync(GesteEnCours geste, string abrege, int? idActuel, CancellationToken ct)
     {
         // frmPayeurFiche.frm:346 : l'abrégé est unique sur toute la table PAYEUR, payeurs non principaux compris.
-        await using var r = await geste.LireAsync("SELECT PYEUR_ID_PYEUR FROM v2.PAYEUR WHERE PYEUR_ABREGE = @a", ct, new SqlParameter("@a", abrege));
+        await using var r = await geste.LireAsync("SELECT Id FROM fac.Payeur WHERE Abrege = @a", ct, new SqlParameter("@a", abrege));
         while (await r.ReadAsync(ct))
             if (r.GetInt32(0) != idActuel) return true;
         return false;
@@ -206,10 +200,10 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
     private static async Task<Payeur?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT p.PYEUR_ID_PYEUR, p.PYEUR_ABREGE, p.PYEUR_LIBELLE, p.PYEUR_LIGNE_ADRESSE, p.PYEUR_SUITE_ADRESSE, p.PYEUR_CODE_POSTAL,
-                   p.PYEUR_LOCALITE_POSTALE, p.PYEUR_EMAIL, p.PYEUR_ID_MNDPC, m.Abrege AS MNDPC_ABREGE
-            FROM v2.PAYEUR AS p WITH (UPDLOCK) LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.PYEUR_ID_MNDPC
-            WHERE p.PYEUR_ID_PYEUR = @id AND p.PYEUR_IS_PRINCIPAL = 1
+            SELECT p.Id AS PYEUR_ID_PYEUR, p.Abrege AS PYEUR_ABREGE, p.Libelle AS PYEUR_LIBELLE, p.LigneAdresse AS PYEUR_LIGNE_ADRESSE, p.SuiteAdresse AS PYEUR_SUITE_ADRESSE, p.CodePostal AS PYEUR_CODE_POSTAL,
+                   p.Localite AS PYEUR_LOCALITE_POSTALE, p.Courriel AS PYEUR_EMAIL, p.IdMandataireJudiciaire AS PYEUR_ID_MNDPC, m.Abrege AS MNDPC_ABREGE
+            FROM fac.PayeurNomme AS p WITH (UPDLOCK) LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.IdMandataireJudiciaire
+            WHERE p.Id = @id AND p.EstPrincipal = 1
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         return new Payeur(id, FormeLigne.Texte(r, "PYEUR_ABREGE"), FormeLigne.Texte(r, "PYEUR_LIBELLE"), FormeLigne.Texte(r, "MNDPC_ABREGE"),

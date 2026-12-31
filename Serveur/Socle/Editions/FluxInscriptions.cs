@@ -475,7 +475,7 @@ internal sealed partial class FluxInscriptions
         {
             attention = (await UneAsync("SELECT AttentionClient FROM rcs.Demande WHERE Id = @p", principale.N("Id")))?.T("AttentionClient") ?? "";
             var idClient = principale["IdClientExpedition"] ?? (await FactureAsync(principale))?["FACTU_ID_CLIEN"];
-            if (idClient is not null) client = await UneAsync("SELECT Civilite FROM rec.Client WHERE Id = @p", idClient);
+            if (idClient is not null) client = await UneAsync("SELECT Civilite FROM fac.ClientNomme WHERE Id = @p", idClient);
         }
         var civilite = await ReferenceAsync("ref.Civilite", "Code", client?.T("Civilite") is { Length: > 0 } c && c != "PM" ? c : "ND");
         etape.Operation("a l’attention de").Ult("R_CIVILITE_DEVELOPPE_EDIT", civilite?.T("LibelleDeveloppe")).Ult("R_CIVILITE_POLITESSE_SIMPLE", civilite?.T("PolitesseSimple"))

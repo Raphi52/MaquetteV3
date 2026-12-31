@@ -110,7 +110,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
                    ISNULL(STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.VENTI_ID_AFFRE) FROM v2.VENTILATION AS v
                                  WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT FOR XML PATH('')), 1, 2, ''), '') AS Affaires,
                    (SELECT TOP (1) CASE WHEN c.Abrege = 'DGREFFE' THEN LEFT(e.ENCMT_COMMENTAIRE, 100) ELSE LEFT(c.Nom, 100) END
-                    FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT) AS Client
+                    FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT) AS Client
             FROM v2.ENCAISSEMENT AS e WITH (UPDLOCK, HOLDLOCK)
             INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
             INNER JOIN fac.Banque AS b ON b.Id = mp.IdBanque
@@ -589,7 +589,7 @@ internal sealed class EcrivainJournalVente : IEcrivainEcran
         // La TVA réelle des factures de la période (:328-356), sur les mêmes clients et le même utilisateur.
         decimal tvaReelle = 0m;
         await using (var r = await geste.LireAsync($"""
-            SELECT ISNULL(SUM(f.FACTU_MONTANT_TVA), 0) FROM v2.FACTURE AS f INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+            SELECT ISNULL(SUM(f.FACTU_MONTANT_TVA), 0) FROM v2.FACTURE AS f INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
             WHERE f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @auExclu
               {(pc ? "AND c.EstComptePc = 1" : clients == "WEB" ? "AND c.EstCompteWeb = 1" : clients == "Hors PC" ? "AND c.EstComptePc = 0" : "")}
               {(CriteresBanque.Coche(valeurs.Critere(LecteurJournalVente.CritereInternes)) ? "AND ISNULL(c.Groupe, '') <> 'IN'" : "")}

@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///      RigGreffe.GetMaquetteLot1) par ce flux (FusionDocx.FusionnerFactureXmlDocx : chaque ETAPE est une region, chaque OPERATION une
 ///      sous-region, chaque ULT un champ ; la valeur est decodee comme une URL, « | » y passe a la ligne, les blancs sont reduits) ;
 ///   4. le document Word passe en PDF (PlugIn_G_RIG_LOT_UN.cs:84-95), range en GED.
-/// La V3 refait 2 a l'identique depuis SA base (<see cref="FluxAsync"/> : tables reprises v2.*, le client rec.Client, l'adresse rcs.Adresse,
+/// La V3 refait 2 a l'identique depuis SA base (<see cref="FluxAsync"/> : tables reprises v2.*, le client fac.ClientNomme, l'adresse rcs.Adresse,
 /// l'auteur soc.Compte, les reglages soc.Reglage et soc.ParametreGreffe), et 3-4 en dessinant en PDF la mise en page de la maquette Commun du
 /// 16/10/2026 (<see cref="Pdf"/> : la maquette n'est pas un modele « RIG .html », le moteur du lot 1 ne s'y applique pas).
 /// NON REPRIS, NOMMES : le logo ISO du pied (une image, aucun mot) ; l'espacement des lettres du titre du greffe ; les maquettes propres a un
@@ -579,7 +579,7 @@ public static class Facture
 
     private static async Task<(string Type, string Abrege, string NumeroCompte)?> ClientAsync(Lecture cn, int id, CancellationToken ct)
     {
-        await using var cmd = cn.Commande("SELECT ISNULL(Type, ''), ISNULL(Abrege, ''), ISNULL(NumeroCompte, '') FROM rec.Client WHERE Id = @id");
+        await using var cmd = cn.Commande("SELECT ISNULL(Type, ''), ISNULL(Abrege, ''), ISNULL(NumeroCompte, '') FROM fac.ClientNomme WHERE Id = @id");
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1), r.GetString(2)) : null;

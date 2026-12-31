@@ -71,7 +71,7 @@ controle: SELECT Nom FROM rcs.DemandeLiee WHERE Id = 1317103 => Mention en marge
 controle: SELECT Numeros FROM rcs.DemandeLiee WHERE Id = 1317103 => 123456789
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Mentions en marge' AND IdObjet = '1317103' AND Famille = 'dossier' AND Verbe = 'a modifie' => 1
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000003' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-PNVFMMC:|N° 2026-13701 : Alpha Banc SARL (123:titre / 24-101::lie / 802::lie / 24-98::lie
-controle: SELECT c.Nom + '|' + c.Type + '|' + CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'avec affaire' END FROM v2.FACTURE AS f JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE f.FACTU_NUM_DEMANDE = '26017000003' => BANQUE DU BANC MMA|D|avec affaire
+controle: SELECT c.Nom + '|' + c.Type + '|' + CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'avec affaire' END FROM v2.FACTURE AS f JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE f.FACTU_NUM_DEMANDE = '26017000003' => BANQUE DU BANC MMA|D|avec affaire
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', ISNULL(e.DMNED_TYPE_DESTINATAIRE, '-'), '|', ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '')), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = 1317103 => lettre d'envoi des endettements|INSCRIPTION|1317001|2026-13701|LIBRE|BANQUE DU BANC MMA / Facture|-|-|Inscriptions|LIBRE|BANQUE DU BANC MMA / certificat de mention en marge|INSCRIPTION|1317001|2026-13701|LIBRE|BANQUE DU BANC MMA / Bordereau de numérisation|INSCRIPTION|1317001|2026-13701|ENTITE|Document interne
 ---
 # 3. Valider sans texte : obligatoire (ultTexte.MetierObligatoire, OPE_MENTION_MARGINALE.Designer.cs:97). Jumeau accepte : bloc 2.
@@ -207,7 +207,7 @@ resultat: fait
 contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000002, du 13/03/2026) ; demande 26017000005 validée ; facture
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 2
 # Le creancier facture une seconde fois : son client divers du bloc 2 est repris, pas recree (GetPseudoClientWithNameAndAdresse).
-controle: SELECT COUNT(*) FROM rec.Client WHERE Nom = 'BANQUE DU BANC MMA' => 1
+controle: SELECT COUNT(*) FROM fac.ClientNomme WHERE Nom = 'BANQUE DU BANC MMA' => 1
 ---
 # 12. METTRE EN ATTENTE (lot 12 du plan-0b5d53ce ; le bouton « Attendre » d'etpReclamRefus, PROC_MMA.cs:27) la demande de l'inscription
 #     maritime 2026-13702 -- la blockchain ne concerne que la validation (PROC_MMA.cs:122-131) : la demande en attente (W), plus en cours,

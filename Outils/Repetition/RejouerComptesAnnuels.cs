@@ -341,9 +341,9 @@ internal static partial class RejouerFormalite
     private static async Task<string> ClientDuJeuAsync(SqlConnection v3, object? id, TextWriter sortie)
     {
         if (id is null) return "";
-        var c = (await LireAsync(v3, "SELECT Abrege, Statut FROM rec.Client WHERE Id = @i", ("@i", id))).SingleOrDefault();
+        var c = (await LireAsync(v3, "SELECT Abrege, Statut FROM fac.ClientNomme WHERE Id = @i", ("@i", id))).SingleOrDefault();
         if (c is null) { sortie.WriteLine($"  client {id} absent du jeu : la V3 propose le sien"); return ""; }
-        if (T(c, "Statut") != "A") await ExecuterSqlAsync(v3, "UPDATE rec.Client SET Statut = 'A' WHERE Id = @i", ("@i", id));
+        if (T(c, "Statut") != "A") await ExecuterSqlAsync(v3, "UPDATE fac.Client SET Statut = 'A' WHERE Id = @i", ("@i", id));
         return T(c, "Abrege");
     }
 

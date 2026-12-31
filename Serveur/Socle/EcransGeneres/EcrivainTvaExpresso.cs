@@ -41,7 +41,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // Les états Crystal se posent dans la file des éditions (EditionsEtatsV2.PoserAsync) ; le classeur Excel du brouillon de RIG v2
 // (« <ville><mm><aaaa>-brouillon.xls », :1690-1694) est rendu sur le poste en .xlsx (ClasseurExcel) : une ligne par taux et par jour, puis le
 // résultat mensuel, les colonnes de la synthèse de RIG v2. Les questions de RIG v2 sont les cases de l'écran : sans elles, la case est en rouge.
-// Dans la base V3, CLIENT est rec.Client (Id, Abrege, NumeroCompte, Type, AssujettiTva, Groupe) et GREFFE_PARAMETRE soc.ParametreGreffe.
+// Dans la base V3, CLIENT est fac.ClientNomme (Id, Abrege, NumeroCompte, Type, AssujettiTva, Groupe) et GREFFE_PARAMETRE soc.ParametreGreffe.
 // ÉCARTS NOMMÉS : le classeur de RIG v2 détaille aussi chaque encaissement et chaque facture du jour (feuille « Détail TVA ») ; celui de la V3
 // porte la synthèse (les montants écrits). Les journaux de caisse, de régularisation, de remboursement et des ventes cochés avec la TVA
 // (:2941-2997) s'éditent depuis « Journal de caisse » et « Journal des ventes » (lot 22). Le cas « Toulon » (cmdCalculRegulToulon, :318-592)
@@ -168,7 +168,7 @@ internal sealed class CalculTvaV2
         foreach (var r in await LireAsync("""
             SELECT v.VENTI_ID_AFFRE, v.VENTI_MONTANT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ORIGINE, e.ENCMT_ID_ENCMT,
                    e.ENCMT_DATE_COMPTABILISATION, c.Abrege
-            FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN rec.Client AS c ON v.VENTI_ID_CLIEN = c.Id
+            FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN fac.ClientNomme AS c ON v.VENTI_ID_CLIEN = c.Id
             WHERE e.ENCMT_MODE_PAIEMENT <> 'PV' AND c.Type IN ('D', 'I') AND c.AssujettiTva = 1 AND e.ENCMT_DATE_TVA IS NULL
               AND e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
             ORDER BY v.VENTI_ID_AFFRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI
@@ -190,7 +190,7 @@ internal sealed class CalculTvaV2
                 SELECT d.IdAffaire AS DMND_ID_AFFRE, SUM(a.ARTUT_MONTANT_INPI), SUM(a.ARTUT_MONTANT_BODACC), SUM(a.ARTUT_MONTANT_AUTRE), f.FACTU_DATE_CREATION,
                        f.FACTU_DATE_COMPTABILISATION, ISNULL(f.FACTU_MONTANT_TTC, 0), ISNULL(f.FACTU_MONTANT_TVA, 0), f.FACTU_NUMERO_FACTURE, MAX(a.ARTUT_TAUX_TVA)
                 FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.FACTURE AS f ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
-                INNER JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                INNER JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
                 WHERE d.IdAffaire IN ({liste}) AND d.Etat NOT IN ('Q', 'A') AND c.Type <> 'C' AND f.FACTU_DATE_CREATION <= @fin
                   AND a.ARTUT_DATE_TVA IS NULL
                 GROUP BY d.IdAffaire, d.NumeroDemande, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, f.FACTU_MONTANT_TTC, f.FACTU_MONTANT_TVA,
@@ -200,7 +200,7 @@ internal sealed class CalculTvaV2
                 ch.FactDivers.Add(FactureLue(r, Convert.ToString(r[0], CultureInfo.InvariantCulture) ?? "", false));
             // Les articles d'un autre taux de ces affaires (:344-357).
             foreach (var r in await LireAsync(AutresTauxSql($"""
-                INNER JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande INNER JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN
+                INNER JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
                 WHERE d.IdAffaire IN ({liste}) AND d.Etat NOT IN ('Q', 'A') AND c.Type <> 'C' AND f.FACTU_DATE_CREATION <= @fin
                   AND a.ARTUT_DATE_TVA IS NULL
                 """), new SqlParameter("@fin", finFacture), new SqlParameter("@principal", TauxPrincipal)))
@@ -218,7 +218,7 @@ internal sealed class CalculTvaV2
                    f.FACTU_DATE_COMPTABILISATION, ISNULL(f.FACTU_MONTANT_TTC, 0), ISNULL(f.FACTU_MONTANT_TVA, 0), f.FACTU_NUMERO_FACTURE, MAX(a.ARTUT_TAUX_TVA),
                    d.Etat AS DMND_ETAT_DEMANDE, a.ARTUT_ID_CLIEN, v.VENTI_ID_CLIEN
             FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.FACTURE AS f ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
-            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN v2.VENTILATION AS v ON a.ARTUT_ID_AFFRE = v.VENTI_ID_AFFRE
+            INNER JOIN fac.ClientNomme AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN v2.VENTILATION AS v ON a.ARTUT_ID_AFFRE = v.VENTI_ID_AFFRE
             INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
             WHERE a.ARTUT_DATE_TVA IS NULL AND f.FACTU_DATE_CREATION > e.ENCMT_DATE_ENCAISSEMENT AND e.ENCMT_DATE_ENCAISSEMENT < @debut
               AND f.FACTU_DATE_CREATION BETWEEN @debut AND @fin AND c.Type IN ('D', 'I')
@@ -238,7 +238,7 @@ internal sealed class CalculTvaV2
         // Les autres taux de ces factures (:462-505), hors celles déjà comptées.
         var autresDejaVues = ch.AutresFactures.ToHashSet(StringComparer.Ordinal);
         foreach (var r in await LireAsync(AutresTauxSql("""
-            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
+            INNER JOIN fac.ClientNomme AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
             WHERE a.ARTUT_DATE_TVA IS NULL
               AND EXISTS (SELECT 1 FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
                           WHERE f.FACTU_DATE_CREATION > e.ENCMT_DATE_ENCAISSEMENT AND e.ENCMT_DATE_ENCAISSEMENT < @debut AND v.VENTI_ID_AFFRE = a.ARTUT_ID_AFFRE)
@@ -254,7 +254,7 @@ internal sealed class CalculTvaV2
         // Charger_ClientCompte (:688-730) : les encaissements des clients en compte (hors comptes en 8 et groupe IN), hors PV.
         foreach (var r in await LireAsync("""
             SELECT c.Abrege, c.Id, v.VENTI_MONTANT, e.ENCMT_MONTANT, e.ENCMT_ORIGINE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ID_ENCMT, e.ENCMT_DATE_COMPTABILISATION
-            FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+            FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
             WHERE c.Type = 'C' AND e.ENCMT_MODE_PAIEMENT <> 'PV' AND c.NumeroCompte NOT LIKE '8%' AND ISNULL(c.Groupe, '') <> 'IN'
               AND e.ENCMT_DATE_TVA IS NULL AND e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
             ORDER BY c.Abrege, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI
@@ -271,7 +271,7 @@ internal sealed class CalculTvaV2
         // Les clients encaissés plus tôt dans le mois : leurs factures sont déjà prises (:758-786).
         var exclus = (await LireAsync("""
             SELECT DISTINCT c.Abrege FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-            INNER JOIN rec.Client AS c ON v.VENTI_ID_CLIEN = c.Id
+            INNER JOIN fac.ClientNomme AS c ON v.VENTI_ID_CLIEN = c.Id
             WHERE e.ENCMT_DATE_ENCAISSEMENT >= @debutMois AND e.ENCMT_DATE_ENCAISSEMENT < @debut
             """, new SqlParameter("@debutMois", debutMois), new SqlParameter("@debut", Debut(debut)))).Select(r => r[0] as string ?? "").ToHashSet(StringComparer.Ordinal);
         // Les factures d'avant le mois (le greffe 3902 : du mois aussi, :746-752).
@@ -281,7 +281,7 @@ internal sealed class CalculTvaV2
             SELECT c.Abrege, SUM(a.ARTUT_MONTANT_INPI), SUM(a.ARTUT_MONTANT_BODACC), SUM(a.ARTUT_MONTANT_AUTRE), f.FACTU_DATE_CREATION,
                    f.FACTU_DATE_COMPTABILISATION, ISNULL(f.FACTU_MONTANT_TTC, 0), ISNULL(f.FACTU_MONTANT_TVA, 0), f.FACTU_NUMERO_FACTURE, MAX(a.ARTUT_TAUX_TVA)
             FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.FACTURE AS f ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
-            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN rcs.Demande AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE
+            INNER JOIN fac.ClientNomme AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN rcs.Demande AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE
             WHERE c.Id IN ({clients}){clauseDate}AND d.Etat NOT IN ('Q', 'A') AND a.ARTUT_DATE_TVA IS NULL
             GROUP BY d.IdAffaire, d.NumeroDemande, f.FACTU_DATE_CREATION, f.FACTU_DATE_COMPTABILISATION, c.NumeroCompte, c.Abrege, f.FACTU_ID_CLIEN,
                      ISNULL(f.FACTU_MONTANT_TTC, 0), ISNULL(f.FACTU_MONTANT_TVA, 0), f.FACTU_NUMERO_FACTURE, c.EstComptePc
@@ -298,7 +298,7 @@ internal sealed class CalculTvaV2
             SELECT a.ARTUT_NUMERO_FACTURE, a.ARTUT_TAUX_TVA, SUM(a.ARTUT_MONTANT_TTC), SUM(a.ARTUT_MONTANT_BODACC), SUM(a.ARTUT_MONTANT_INPI),
                    SUM(a.ARTUT_MONTANT_AUTRE), c.Abrege
             FROM v2.ARTICLE_UTILISE AS a INNER JOIN v2.FACTURE AS f ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE
-            INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN rcs.Demande AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE
+            INNER JOIN fac.ClientNomme AS c ON c.Id = a.ARTUT_ID_CLIEN INNER JOIN rcs.Demande AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE
             WHERE c.Id IN ({clients}){clauseDate}AND d.Etat NOT IN ('Q', 'A') AND a.ARTUT_DATE_TVA IS NULL
               AND a.ARTUT_TAUX_TVA NOT IN (@principal, 19.6, 18.6, 20.6)
               AND (a.ARTUT_MONTANT_TTC <> 0 OR a.ARTUT_MONTANT_BODACC <> 0 OR a.ARTUT_MONTANT_INPI <> 0 OR a.ARTUT_MONTANT_AUTRE <> 0) AND a.ARTUT_PRIX_UHT <> 0
@@ -403,7 +403,7 @@ internal sealed class CalculTvaV2
     {
         var avant = Convert.ToInt32((await LireAsync("""
             SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-            INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+            INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
             WHERE e.ENCMT_DATE_ENCAISSEMENT < @jour AND MONTH(e.ENCMT_DATE_ENCAISSEMENT) = @m AND YEAR(e.ENCMT_DATE_ENCAISSEMENT) = @a AND c.Abrege = @c
             """, new SqlParameter("@jour", jour.Date), new SqlParameter("@m", jour.Month), new SqlParameter("@a", jour.Year), new SqlParameter("@c", compte)))[0][0],
             CultureInfo.InvariantCulture);
@@ -877,7 +877,7 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
         })
         {
             await using var r = await geste.LireAsync($"""
-                SELECT TOP (1) 1 FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT INNER JOIN rec.Client AS c ON v.VENTI_ID_CLIEN = c.Id
+                SELECT TOP (1) 1 FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT INNER JOIN fac.ClientNomme AS c ON v.VENTI_ID_CLIEN = c.Id
                 WHERE {filtre} AND e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
                 """, ct, new SqlParameter("@du", mois), new SqlParameter("@au", suivant));
             if (!await r.ReadAsync(ct)) continue;

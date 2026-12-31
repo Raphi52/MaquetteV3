@@ -355,7 +355,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     }
 
     // RIG v2 n'a la date de creation d'aucune PC (PRCLL_DATE_CREATION vide sur les 28 423 de RIG_DEV, 29/12/2026) : seule une prevention en a une.
-    // Lu sur la PC : son client (rec.Client, reprise REC-013 de CLIENT) et le reglage du greffe (soc.Reglage, reprise SOC-003 de
+    // Lu sur la PC : son client (fac.ClientNomme, reprise REC-013 de CLIENT) et le reglage du greffe (soc.Reglage, reprise SOC-003 de
     // PARAMETRAGE) qui decident de la facturation, comme PROC_MPC.cs:482-500.
     private const string FichePc = """
         SELECT p.NumeroProcedure AS Numero, p.NomAffaire AS Nom, CAST(NULL AS date) AS Creation, p.DateOuverture AS Ouverture,
@@ -372,7 +372,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
                p.DateSortieCrise AS SortieDeCrise,
                (SELECT TOP (1) il.NumeroRole FROM pcol.Instance AS il WHERE il.IdProcedure = p.Id ORDER BY il.Id) AS Instance
         FROM pcol.ProcedureCollective AS p /*verrou*/
-        LEFT JOIN rec.Client AS c ON c.Id = p.IdClient
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = p.IdClient
         WHERE p.Id = @id
         """;
 

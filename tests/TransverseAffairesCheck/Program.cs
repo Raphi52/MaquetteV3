@@ -116,14 +116,14 @@ await Demande("D2600000008", "Inscription - ZETA", 6);
 await Demande("D2600000009", "Radiation - ETA", 7);
 await Demande("D2600000010", "Assignation - KAPPA", 10, "2019B00001");
 await Demande("D2600000011", "Modification - LAMBDA", 11, "2020B00011");
-// Les clients (rec.Client) : ALPHA SARL facturee sur D01, BETA CONSEIL intervenante de D03, GAMMA AUDIT cliente d'un article de l'affaire 11.
+// Les clients (fac.ClientNomme) : ALPHA SARL facturee sur D01, BETA CONSEIL intervenante de D03, GAMMA AUDIT cliente d'un article de l'affaire 11.
 await Sql("""
-    INSERT INTO rec.Client (Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
+    INSERT INTO jeu.Client (Abrege, NumeroCompte, Nom, Type, EstComptePc, EstCompteWeb) VALUES
         ('ALPH', '411ALPH', 'ALPHA SARL', 'D', 0, 0), ('BETC', '411BETC', 'BETA CONSEIL', 'D', 0, 0), ('GAMA', '411GAMA', 'GAMMA AUDIT', 'D', 0, 0);
     """);
-var idAlpha = await Val("SELECT Id FROM rec.Client WHERE Abrege = 'ALPH'");
-var idBeta = await Val("SELECT Id FROM rec.Client WHERE Abrege = 'BETC'");
-var idGamma = await Val("SELECT Id FROM rec.Client WHERE Abrege = 'GAMA'");
+var idAlpha = await Val("SELECT Id FROM fac.ClientNomme WHERE Abrege = 'ALPH'");
+var idBeta = await Val("SELECT Id FROM fac.ClientNomme WHERE Abrege = 'BETC'");
+var idGamma = await Val("SELECT Id FROM fac.ClientNomme WHERE Abrege = 'GAMA'");
 await Sql($"""
     INSERT INTO v2.FACTURE VALUES ('{aa}-000123', 'D2600000001', {idAlpha}, 30), ('25-000045', 'D2600000004', NULL, 12);
     INSERT INTO jeu.DemandeurV2 (X_EXPRM_ID_DMND, X_EXPRM_ID_CLIEN) VALUES ((SELECT Id FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2600000003'), {idBeta});

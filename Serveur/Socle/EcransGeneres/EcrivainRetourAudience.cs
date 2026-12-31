@@ -813,8 +813,8 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
             SELECT RTRIM(c.Abrege) AS Abrege, RTRIM(c.Type) AS Type, ISNULL(RTRIM(c.Civilite), '') AS Civilite, RTRIM(c.Nom) AS Nom, RTRIM(c.Prenom) AS Prenom,
                    ISNULL(c.Statut, 'A') AS Statut, CONVERT(bit, ISNULL(c.EstComptePc, 0)) AS ComptePc, ISNULL(RTRIM(c.Email), '') AS Email,
                    (SELECT TOP (1) ISNULL(RTRIM(cv.LibelleAbrege), '') FROM ref.Civilite AS cv WHERE cv.Code = c.Civilite) AS AbregeEdit,
-                   (SELECT TOP (1) a.IdAdresse FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS IdAdresse
-            FROM rec.Client AS c WHERE c.Id = @c
+                   (SELECT TOP (1) a.IdAdresse FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS IdAdresse
+            FROM fac.ClientNomme AS c WHERE c.Id = @c
             """, ct, new SqlParameter("@c", idClient));
         if (!await r.ReadAsync(ct)) return null;
         string? Opt(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;

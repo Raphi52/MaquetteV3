@@ -29,7 +29,7 @@ ids: 2470004
 valeur: Provision = 120
 resultat: fait
 message: 1 comptes ont été mis à jour (provision à demander : 120,00 €).
-controle: SELECT CAST(SeuilCompte AS decimal(19,2)) FROM rec.Client WHERE Id = 2470004 => 120.00
+controle: SELECT CAST(SeuilCompte AS decimal(19,2)) FROM fac.ClientNomme WHERE Id = 2470004 => 120.00
 ---
 # 4. « Mettre en sommeil » 26RJ7407 (soldé : 15,00 facturé, 15,00 encaissé) et 26RJ7404 (créditeur de 35,00) : le compte soldé s'endort (« UPDATE
 # CLIENT SET CLIEN_STATUT = 'S' … »), le non soldé est ignoré, en rouge (cmdSommeil_Click :2240-2321).
@@ -38,7 +38,7 @@ ids: 2470007,2470004
 resultat: fait
 message: 1 comptes ont été mis en sommeil : 26RJ7407.
 erreur: ligne 2470004 = Le compte 26RJ7404 n'est pas soldé (35,00 €) : il est ignoré.
-controle: SELECT CONCAT((SELECT Statut FROM rec.Client WHERE Id = 2470007), '|', (SELECT Statut FROM rec.Client WHERE Id = 2470004)) => S|A
+controle: SELECT CONCAT((SELECT Statut FROM fac.ClientNomme WHERE Id = 2470007), '|', (SELECT Statut FROM fac.ClientNomme WHERE Id = 2470004)) => S|A
 ---
 # 5. « Passer toutes les écritures à » L14A (cmdToutTPG_Click :2323-2443) : la facture 24-PCM-006 et la ventilation 2470601 de 26RJ7406, non demandées
 # au Trésor, et le payeur par défaut de sa PC.

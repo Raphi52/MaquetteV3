@@ -121,13 +121,11 @@ INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, Co
     (1296034, '4', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL),
     (1296035, '5', NULL, 'RUE', 'DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', NULL, NULL);
 SET IDENTITY_INSERT rcs.Adresse OFF;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (1296051, 'AST41', '1296051', N'ASTREINTE UN SAS', 'D', 'A', 0, 0), (1296052, 'AST42', '1296052', N'ASTREINTE DEUX SAS', 'D', 'A', 0, 0),
     (1296053, 'AST43', '1296053', N'ASTREINTE TROIS SAS', 'D', 'A', 0, 0), (1296054, 'INJ44', '1296054', N'INJONCTION QUATRE SAS', 'D', 'A', 0, 0),
     (1296055, 'AST45', '1296055', N'ASTREINTE CINQ SAS', 'D', 'A', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-INSERT INTO rec.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Pays, ParDefaut) VALUES
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, CodePostal, Localite, Pays, ParDefaut) VALUES
     (1296051, N'1 RUE DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', 1), (1296052, N'2 RUE DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', 1),
     (1296053, N'3 RUE DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', 1), (1296054, N'4 RUE DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', 1),
     (1296055, N'5 RUE DE L''ASTREINTE', '38000', 'GRENOBLE', 'FRA', 1);

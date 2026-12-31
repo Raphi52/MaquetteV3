@@ -228,6 +228,8 @@ internal static class PersonnesRcs
         ["pcol.CreanceNommee"] = new("pcol.Creance", "Id", "IdIdentite"),
         ["pcol.ExpertNomme"] = new("pcol.Expert", "Id", "IdIdentite"),
         ["pcol.ParticipantNomme"] = new("pcol.ParticipantMesure", "Id", "IdIdentite"),
+        ["fac.ClientNomme"] = new("fac.Client", "Id", "IdIdentite"),
+        ["fac.PayeurNomme"] = new("fac.Payeur", "Id", "IdIdentite"),
     };
 
     /// <summary>

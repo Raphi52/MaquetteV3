@@ -79,8 +79,8 @@ internal static partial class RejouerFormalite
             ["Ancien propriétaire › Nom de naissance"] = T(ancien, "ENTRG_PATRONYME"), ["Ancien propriétaire › Prénoms"] = T(ancien, "ENTRG_PRENOMS"), ["Ancien propriétaire › Nom d'usage"] = T(ancien, "ENTRG_NOM_USAGE"),
             ["Ancien propriétaire › SIREN"] = T(ancien, "ENTRG_NUM_SIREN"), ["Ancien propriétaire › Code du greffe"] = T(ancien, "ENTRG_CODE_GREFFE"), ["Ancien propriétaire › Numéro de gestion"] = T(ancien, "ENTRG_NUM_GESTION"),
             ["Facturation › Client à facturer"] = T((await LireAsync(v3, """
-                SELECT TOP (1) c.Abrege FROM rec.Client AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
-                  AND EXISTS (SELECT 1 FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
+                SELECT TOP (1) c.Abrege FROM fac.ClientNomme AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
+                  AND EXISTS (SELECT 1 FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
                 """)).Single(), "Abrege"),
         };
         await Lieu(saisie, "Fonds acheté › ", fonds["ETBLS_ID_ADRBS"]);

@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// <summary>
 /// « Factures » (PROC_FACTURE, web/src/ecrans/EcranFactures.tsx) ouvert pour un dossier : la demande de ce dossier que sa facture
 /// reprend, le client de sa facture et ses articles, lus dans la base V3 du greffe (rcs.Demande, v2.FACTURE, v2.ARTICLE_UTILISE,
-/// rec.Client, rec.ClientAdresse, v2.CLIENT_SOLDE, v2.VENTILATION). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 12,
+/// fac.ClientNomme, fac.AdresseDeClient, fac.SoldeClient, v2.VENTILATION). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 12,
 /// 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE : la règle de l'écran (Pont/EcranFactures.cs, DemandeDe) -- la PREMIÈRE demande portée par le dossier ; dans la base, par le
@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     GetArticleUtiliseTarifesByIdAffaireClient, ArticleUtilise.cs:194-226 : par ARTUT_NUM_DEMANDE) ;
 ///   - sinon, une facture vide (CreateEmptyFacture, PROC_FACTURE.cs:400-424) : aucun client, aucun article.
 /// Le bloc client de RIG v2 (OPE_FACTURE_CLIENT : abrégé, nom, adresse, ult_lblSolde) -- l'adresse par défaut du client
-/// (rec.ClientAdresse, CLIENT_ADRESSE de RIG v2, ParDefaut), le solde Client.SoldeClient (Client.cs:1181-1195, la formule de
+/// (fac.AdresseDeClient, CLIENT_ADRESSE de RIG v2, ParDefaut), le solde Client.SoldeClient (Client.cs:1181-1195, la formule de
 /// LectureEncaissements.cs).
 /// La synthèse que RIG v2 ouvre sur une facture émise (PROC_FACTURE.cs:383-386 ; Facture.GetSynthesisTab(false), Facture.cs:1091-1236),
 /// pour le client de la facture : le CRÉDIT, ventilations de l'affaire de ce client ou du client d'attente (compte 99999999,
@@ -38,7 +38,7 @@ public static class LectureFactures
     private const string Requete = """
         SELECT TOP (1) d.NumeroDemande AS DMND_NUM_DEMANDE, c.Id, c.Abrege, c.Nom,
                (SELECT TOP (1) CONCAT_WS(' ', NULLIF(a.LigneAdresse, ''), NULLIF(CONCAT_WS(' ', a.CodePostal, a.Localite), ''))
-                FROM rec.ClientAdresse AS a WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS Adresse,
+                FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS Adresse,
                ROUND(CASE WHEN c.Type = 'C' AND c.EstComptePc = 0 AND s.CLISO_DATE_SOLDE IS NOT NULL
                           THEN s.CLISO_MONTANT
                                + ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION >= s.CLISO_DATE_SOLDE AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
@@ -46,7 +46,7 @@ public static class LectureFactures
                           ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
                                - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION < @maintenant), 0) END, 2) AS Solde,
                fa.FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE,
-               CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v LEFT JOIN rec.Client AS ca ON ca.Id = v.VENTI_ID_CLIEN
+               CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v LEFT JOIN fac.ClientNomme AS ca ON ca.Id = v.VENTI_ID_CLIEN
                                                           WHERE v.VENTI_ID_AFFRE = d.IdAffaire AND (v.VENTI_ID_CLIEN = c.Id OR ca.NumeroCompte = @attente)), 0) END AS Encaisse,
                CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(ISNULL(f2.FACTU_MONTANT_TTC, 0)) FROM v2.FACTURE AS f2
                                                           JOIN rcs.Demande AS d2 ON d2.NumeroDemande = f2.FACTU_NUM_DEMANDE
@@ -60,9 +60,9 @@ public static class LectureFactures
                      WHERE fa.FACTU_NUMERO_FACTURE IS NULL AND t.ARTUT_ID_AFFRE = d.IdAffaire AND t.ARTUT_NUM_DEMANDE = d.NumeroDemande
                        AND NULLIF(t.ARTUT_NUMERO_FACTURE, '') IS NULL AND t.ARTUT_ID_CLIEN IS NOT NULL
                      ORDER BY t.ARTUT_ID_ARTUT) AS ta
-        LEFT JOIN rec.Client AS c ON c.Id = COALESCE(fa.FACTU_ID_CLIEN, ta.ARTUT_ID_CLIEN)
-        OUTER APPLY (SELECT TOP (1) CLISO_DATE_SOLDE, CLISO_MONTANT FROM v2.CLIENT_SOLDE
-                     WHERE CLISO_ID_CLIEN = c.Id AND CLISO_DATE_SOLDE <= @maintenant ORDER BY CLISO_DATE_SOLDE DESC, CLISO_ID_CLISO DESC) AS s
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = COALESCE(fa.FACTU_ID_CLIEN, ta.ARTUT_ID_CLIEN)
+        OUTER APPLY (SELECT TOP (1) DateSolde AS CLISO_DATE_SOLDE, Montant AS CLISO_MONTANT FROM fac.SoldeClient
+                     WHERE IdClient = c.Id AND DateSolde <= @maintenant ORDER BY DateSolde DESC, Id DESC) AS s
         WHERE ds.NumeroGestion = @dossier OR d.NumeroIndicatif = @dossier OR d.IdAffaire = TRY_CONVERT(int, @dossier)
         ORDER BY d.Id
         """;

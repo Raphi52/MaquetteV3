@@ -451,6 +451,7 @@ static class Refonte
         ["soc.PassageEtape.Detail"] = "trace du passage pour l'exploitant : ce que l'etape a constate",
         ["edi.BodaccAnterieur.ReleveLe"] = "date du relevé, posée par la base (DEFAULT) : trace d'une reprise faite une fois",
         ["edi.ModeleLotUn.ReprisLe"] = "date de reprise du modèle, posée par la base (DEFAULT) : trace de l'import",
+        ["fac.Client.EstDoublon"] = "un code abrégé que RIG v2 donnait à deux clients : écrit par le seul import, lu par l'index qui refuse d'en ajouter un autre (UX_Client_Abrege, FAC-005)",
         ["fac.DemandeTresor.Id"] = "demande de remboursement au Trésor reprise de TPG_DEMANDE (lot 22) : son écran vient avec la facturation (lot 7)",
         ["fac.DemandeTresor.NumeroDemande"] = "demande de remboursement au Trésor reprise de TPG_DEMANDE (lot 22) : son écran vient avec la facturation (lot 7)",
         ["fac.DemandeTresor.Etat"] = "demande de remboursement au Trésor reprise de TPG_DEMANDE (lot 22) : son écran vient avec la facturation (lot 7)",

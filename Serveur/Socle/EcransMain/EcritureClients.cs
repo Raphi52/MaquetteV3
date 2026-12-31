@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// EcranFicheClient.tsx : le geste « Valider » de la fiche client de RIG v2, qui CRÉE un client en compte (bouton « Nouveau » de la
 /// liste, FORM_GCLIENT.cs:24-28, la fiche ouverte vide) ou MODIFIE celui qu'on a ouvert (menu « Ouvrir » de la liste, OPE_RESULTAT.cs:
 /// 183-192). Joué par la route POST RoutesClients.Enregistrer (ModuleClients.cs) dans la transaction et le journal des gestes du socle
-/// (EcrivainsEcrans.JouerAsync) : écritures dans rec.Client (la fiche partagée CLIENT, REC-013) et v2.* seulement. Plan « RIG v3 complet,
+/// (EcrivainsEcrans.JouerAsync) : écritures dans fac.ClientNomme (la fiche partagée CLIENT, REC-013) et v2.* seulement. Plan « RIG v3 complet,
 /// mesuré par le banc du parcours complet », lot 12, 28/11/2026 ; la lecture : LectureClients.cs.
 ///
 /// SOURCE (ancien RIG, D:\RigApplication\Source) :
@@ -27,10 +27,10 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     (CLIEN_ETAT_EDI ni vide ni « 1 », :92) ;
 ///   - RigMetier\Facture\Client.cs, Sauve (:454-570) : le type ne se change jamais (:469-473), le client d'attente (compte 99999999,
 ///     :22, :205-217) ne se modifie pas (:475-480) ; mode de paiement « CH », civilité « PM », nom « . » quand ils sont vides
-///     (:482-484) ; date de dernière modification et utilisateur courant à chaque sauvegarde (:521-523, ici rec.Client.IdCompteRattachement
+///     (:482-484) ; date de dernière modification et utilisateur courant à chaque sauvegarde (:521-523, ici fac.ClientNomme.IdCompteRattachement
 ///     = le compte de l'agent, REC-013 CA02) ;
 ///   - LE PREMIER SOLDE (lot 54 du plan-0b5d53ce, 12/12/2026) : un client « C » NEUF hors compte PC reçoit un solde à 0 daté du solde le plus
-///     récent de v2.CLIENT_SOLDE, tous clients confondus, le premier jour du mois si la table est vide (Client.cs:586-596 ; la VB6 de même,
+///     récent de fac.SoldeClient, tous clients confondus, le premier jour du mois si la table est vide (Client.cs:586-596 ; la VB6 de même,
 ///     Bin Client Serveur Local\RIG_CliSerL_FactMet\CLIENT.cls:472-485), à son utilisateur V2 (soc.Compte.IdV2 ; un agent sans identifiant V2
 ///     est refusé, comme EcrivainRelevesClients.cs). UN COMPTE PC N'EN REÇOIT PAS (Client.cs:570) : la VB6 l'appellerait pour tout client
 ///     (frmClient.frm:4224-4225), mais RIG_DEV tranche -- sur les 3 000 derniers clients en compte, 0 des 2 980 comptes PC a un solde, les 20
@@ -43,24 +43,24 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// la montre en rouge ; (c) le numéro se saisit tel quel : la mise en forme automatique (ModGeneral.bas:1267, m_AutoCreeNumPC) n'est pas
 /// portée ; (d) le groupe PR désigne une prévention : VB6 le teste à l'ouverture (frmClient.frm:2973) et à la sauvegarde (m_MAJ_PC), la V3 le
 /// teste partout.
-/// ADRESSE PAR DÉFAUT (lot 21, 07/12/2026) : la ligne, le complément, le code postal et la ville de rec.ClientAdresse ParDefaut = 1, celle que la
+/// ADRESSE PAR DÉFAUT (lot 21, 07/12/2026) : la ligne, le complément, le code postal et la ville de fac.AdresseDeClient ParDefaut = 1, celle que la
 /// facture prend (EcritureFactures.cs:141). Contrôlée en rouge AVANT toute écriture, écrite dans la transaction du client (type P, comme la
 /// principale de frmClient.frm). Pays : non saisi par cette fiche. Lien à rcs.Adresse (IdAdresse, le dialogue oAdresse) : non fait, écart nommé.
-/// ADRESSES SECONDAIRES (lot 21, même fiche) : la TOQUE (type T) et la BOÎTE GREFFE (type B) de rec.ClientAdresse, ParDefaut = 0, une par type
+/// ADRESSES SECONDAIRES (lot 21, même fiche) : la TOQUE (type T) et la BOÎTE GREFFE (type B) de fac.AdresseDeClient, ParDefaut = 0, une par type
 /// (lvwAdresse, frmClient.frm:1463 « Toq », :1525 « Bg ») : mêmes contrôles en rouge que l'adresse par défaut, écrites dans la transaction du client ;
 /// « Supprimer » retire l'adresse (cmdAdresse(2)). Les types T et B : GuichetCommandesWeb.cs:74 et :643.
-/// CONTACTS (lot 21, 07/12/2026 ; frmClient.frm, lvwContacts :699, cmdAddContact_Click :1769) : rec.ClientContact, une liste saisie
+/// CONTACTS (lot 21, 07/12/2026 ; frmClient.frm, lvwContacts :699, cmdAddContact_Click :1769) : fac.ClientContact, une liste saisie
 /// (TypeChamp.ListeEditable, socle) : ajout, correction, retrait ; un nom ou un prénom par contact (:1797) ; écrits dans la transaction du client.
 /// COMPLÉTER (lot 21, 07/12/2026 ; cmdCompleteCompte :2006) : le numéro d'un NOUVEAU client se complète à 8 chiffres. Un préfixe plus court
 /// est refusé en rouge, et le refus REMPLACE le préfixe par le numéro proposé (ResultatGeste.Remplacements, socle) : il n'est jamais enregistré.
 /// COMPTE WEB (tranché au lot 45, 11/12/2026 ; frmClient.frm, chkWeb_Click :1708-1760, chkCptePC_Click :1636-1645, :4197 et :4429 IS_WEB =
-/// CLIEN_IS_COMPTE_WEB) : la case « Compte WEB » écrit rec.Client.EstCompteWeb. Un compte PC déjà relié à sa procédure ne devient pas WEB (:1714-1718,
+/// CLIEN_IS_COMPTE_WEB) : la case « Compte WEB » écrit fac.ClientNomme.EstCompteWeb. Un compte PC déjà relié à sa procédure ne devient pas WEB (:1714-1718,
 /// le message de RIG v2, en rouge) ; un compte ne peut être PC et WEB à la fois (RIG v2 décoche l'autre case : la V3 le montre en rouge). La
 /// question « Vous allez faire de ce client un client WEB / standard » (:1724, :1745) n'est pas posée : le changement se lit sur la case cochée.
 /// NON REPRIS (décision de sécurité, pas un oubli) : le MOT DE PASSE du client (CLIEN_MDP, cmdGenereMdP :2086, GenrereMdP ModGeneral.bas:2375 :
 /// 6 caractères tirés au sort, posé à tout client standard ni PC ni WEB, :4182 et :4431). Il sert à identifier le client à la borne de commande
 /// (RIG_FactExterne/FactService.cs:735, CommandeBorneLyon.cs:416, comparé en clair). La V3 ne garde aucun mot de passe (SOC-001 CA08, colonne
-/// retirée de rec.Client, REC-012_fiches-partagees.sql:157) : un client créé par la V3 n'en a pas et ne s'identifie pas à la borne. RIG_DEV
+/// retirée de fac.ClientNomme, REC-012_fiches-partagees.sql:157) : un client créé par la V3 n'en a pas et ne s'identifie pas à la borne. RIG_DEV
 /// (copie du 04/12/2026) : 174 clients standard en ont un, 1 compte WEB, 2 340 comptes PC ; EXPRESSO_CLIENT_MDP absent (champ masqué).
 /// Hors VB6 (vérifié) : le remplissage par un registre d'entreprises, absent de frmClient.frm.
 /// TRACE : famille « client », « a cree » ou « a modifie ».
@@ -86,7 +86,7 @@ public static class EcritureClients
     {
         string? plusGrand = null;
         await using (var r = await geste.LireAsync(
-            "SELECT MAX(NumeroCompte) FROM rec.Client WHERE Type = 'C' AND LEN(NumeroCompte) = @largeur AND NumeroCompte NOT LIKE '%[^0-9]%' AND NumeroCompte LIKE @prefixe + '%'",
+            "SELECT MAX(NumeroCompte) FROM fac.ClientNomme WHERE Type = 'C' AND LEN(NumeroCompte) = @largeur AND NumeroCompte NOT LIKE '%[^0-9]%' AND NumeroCompte LIKE @prefixe + '%'",
             ct, new SqlParameter("@largeur", LongueurCompte), new SqlParameter("@prefixe", prefixe)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) plusGrand = r.GetString(0);
         if (plusGrand is null)
@@ -116,7 +116,7 @@ public static class EcritureClients
     /// <summary>Les gestes écrits : tout autre type est refusé par la route (rien d'écrit).</summary>
     public static readonly IReadOnlyCollection<TypeGeste> Gestes = [TypeGeste.Enregistrer];
 
-    // Les champs de la fiche et leur colonne de rec.Client (REC-012_fiches-partagees.sql:129-171), leur longueur.
+    // Les champs de la fiche et leur colonne de fac.ClientNomme (REC-012_fiches-partagees.sql:129-171), leur longueur.
     private static readonly (string Champ, string Colonne, int Longueur)[] Textes =
     [
         (RoutesClients.ChampAbrege, "Abrege", 10), (RoutesClients.ChampNom, "Nom", 255), (RoutesClients.ChampPrenom, "Prenom", 60),
@@ -141,7 +141,7 @@ public static class EcritureClients
         var avant = new Dictionary<string, object?>(StringComparer.Ordinal);
         if (id is { } idClient)
         {
-            await using var r = await geste.LireAsync($"SELECT {string.Join(", ", colonnes)} FROM rec.Client WITH (UPDLOCK) WHERE Id = @id", ct, new SqlParameter("@id", idClient));
+            await using var r = await geste.LireAsync($"SELECT {string.Join(", ", colonnes)} FROM fac.ClientNomme WITH (UPDLOCK) WHERE Id = @id", ct, new SqlParameter("@id", idClient));
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Le client n° {idClient} n'existe pas dans la base de ce greffe.");
             for (var i = 0; i < r.FieldCount; i++) avant[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i) is string s ? s.Trim() : r.GetValue(i);
             if (avant["Type"] as string != "C") return IssueGeste.Refuser("Seuls les clients en compte (type C) se modifient par cette fiche.");
@@ -190,11 +190,11 @@ public static class EcritureClients
             erreurs.Add(new ChampEnErreur(RoutesClients.ChampCompte, "Le numéro du compte d'un client enregistré ne se modifie pas."));
         if (id is not null && Texte("Abrege").Length > 0 && Texte("Abrege") != (avant["Abrege"] as string ?? "") && avant["EtatEdi"] is string edi && edi.Length > 0 && edi != "1")
             erreurs.Add(new ChampEnErreur(RoutesClients.ChampAbrege, "L'abrégé d'un client transmis à Infogreffe ne se modifie pas."));
-        if (Texte("Groupe").Length > 0 && await DemandeClotureeV2.TableAsync(geste, "v2.CLIENT_GROUPE_REF", ct))
-            await using (var r = await geste.LireAsync("SELECT 1 FROM v2.CLIENT_GROUPE_REF WHERE R_CLIENTGROU_VALEUR = @g", ct, new SqlParameter("@g", Texte("Groupe"))))
+        if (Texte("Groupe").Length > 0 && await DemandeClotureeV2.TableAsync(geste, "fac.GroupeClient", ct))
+            await using (var r = await geste.LireAsync("SELECT 1 FROM fac.GroupeClient WHERE Code = @g", ct, new SqlParameter("@g", Texte("Groupe"))))
                 if (!await r.ReadAsync(ct)) erreurs.Add(new ChampEnErreur(RoutesClients.ChampGroupe, $"Le groupe « {Texte("Groupe")} » n'est pas dans la liste des groupes de clients (CLIENT_GROUPE_REF)."));
         if (Texte("Abrege").Length > 0)
-            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = @a AND (@id IS NULL OR Id <> @id)", ct,
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.ClientNomme WHERE Abrege = @a AND (@id IS NULL OR Id <> @id)", ct,
                              new SqlParameter("@a", Texte("Abrege")), new SqlParameter("@id", (object?)id ?? DBNull.Value)))
                 if (await r.ReadAsync(ct)) erreurs.Add(new ChampEnErreur(RoutesClients.ChampAbrege, AbregeDejaPris));
 
@@ -238,12 +238,12 @@ public static class EcritureClients
             if (!string.Equals(huit, Texte("Abrege"), StringComparison.OrdinalIgnoreCase))
                 erreurs.Add(new ChampEnErreur(RoutesClients.ChampAbrege, $"Le nom abrégé d'un compte PC est les 8 derniers caractères de son numéro de PC : « {huit} »."));
         }
-        // L'adresse par défaut (rec.ClientAdresse, ParDefaut = 1) : lue et contrôlée AVANT toute écriture, comme le reste de la fiche.
+        // L'adresse par défaut (fac.AdresseDeClient, ParDefaut = 1) : lue et contrôlée AVANT toute écriture, comme le reste de la fiche.
         var adresseAvant = id is { } idAdresse ? await AdresseParDefautAsync(geste, idAdresse, ct) : null;
         var adresse = AdresseDemandee(geste, adresseAvant, erreurs);
         var adresseChangee = adresse is not null && (adresseAvant is null || adresse.Ligne != adresseAvant.Ligne
             || adresse.Complement != adresseAvant.Complement || adresse.CodePostal != adresseAvant.CodePostal || adresse.Ville != adresseAvant.Ville);
-        // fix-ok: cause MESUREE (fiche client) : la fiche n'écrit que l'adresse par défaut ; les types T (toque) et B (boîte greffe) de rec.ClientAdresse
+        // fix-ok: cause MESUREE (fiche client) : la fiche n'écrit que l'adresse par défaut ; les types T (toque) et B (boîte greffe) de fac.AdresseDeClient
         // n'ont aucun écrivain (GuichetCommandesWeb.cs:643 les lit). Lues et contrôlées ici, une par type, AVANT toute écriture.
         var toqueAvant = id is { } idToque ? await SecondaireAsync(geste, idToque, CasesToque, ct) : null;
         var toque = SecondaireDemandee(geste, CasesToque, toqueAvant, erreurs);
@@ -276,7 +276,7 @@ public static class EcritureClients
         foreach (var c in colonnes) ecrites[c] = apres.GetValueOrDefault(c);
         ecrites["DateDerniereModification"] = geste.Maintenant;
         ecrites["IdCompteRattachement"] = geste.Agent.Id;
-        // Une adresse seule qui change ne touche pas rec.Client : pas de UPDATE, mais la fiche est modifiée (verbe, demande, trace).
+        // Une adresse seule qui change ne touche pas fac.ClientNomme : pas de UPDATE, mais la fiche est modifiée (verbe, demande, trace).
         var verbe = "a modifie";
         if (id is null)
         {
@@ -284,21 +284,18 @@ public static class EcritureClients
             // (RIG_DEV : 0 solde sur 2 980 comptes PC, requêtes R2-R3 du lot 54).
             // fix-ok: cause mesurée (lot 54 du plan-0b5d53ce) -- la V3 datait le solde du 1er du mois ; la VB6 (CLIENT.cls:472-485) et le .NET
             // (Client.cs:586-596) le datent du solde LE PLUS RÉCENT de la table, tous clients confondus, le 1er du mois seulement si la table est vide.
-            var utilisateur = estPc ? null : await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
-            if (!estPc && utilisateur is null)
-                return IssueGeste.Refuser("Votre compte n'a pas d'identifiant RIG v2 (soc.Compte.IdV2) : le premier solde du client porte son utilisateur. Rien n'est enregistré.");
             // frmClient.frm:5355 (« Nouveau Client SEULEMENT ») : un client neuf est assujetti à la TVA (chkAssujetiTva = Checked). CreationPcV2
-            // et FacturationV2 le posent aussi. Sans cette ligne, rec.Client.AssujettiTva restait NULL (mesuré : client C21R9A, base de dev, 08/12/2026).
+            // et FacturationV2 le posent aussi. Sans cette ligne, fac.ClientNomme.AssujettiTva restait NULL (mesuré : client C21R9A, base de dev, 08/12/2026).
             ecrites["AssujettiTva"] = true;
-            id = await geste.InsererAsync("rec.Client", "Id", ecrites, ct);
-            if (utilisateur is { } utilisateurV2)
+            id = await ClientsFac.CreerAsync(geste, ecrites, ct);
+            if (!estPc)
             {
                 DateTime dateSolde;
-                await using (var r = await geste.LireAsync("SELECT MAX(CLISO_DATE_SOLDE) FROM v2.CLIENT_SOLDE", ct))
+                await using (var r = await geste.LireAsync("SELECT MAX(DateSolde) FROM fac.SoldeClient", ct))
                     dateSolde = await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetDateTime(0) : new DateTime(geste.Maintenant.Year, geste.Maintenant.Month, 1);
-                await geste.InsererAsync("v2.CLIENT_SOLDE", "CLISO_ID_CLISO", new Dictionary<string, object?>
+                await geste.InsererAsync("fac.SoldeClient", "Id", new Dictionary<string, object?>
                 {
-                    ["CLISO_DATE_SOLDE"] = dateSolde, ["CLISO_MONTANT"] = 0m, ["CLISO_ID_CLIEN"] = id.Value, ["CLISO_ID_UTLST"] = utilisateurV2,
+                    ["DateSolde"] = dateSolde, ["Montant"] = 0m, ["IdClient"] = id.Value, ["IdCompte"] = geste.Agent.Id,
                 }, ct);
             }
             verbe = "a cree";
@@ -306,28 +303,25 @@ public static class EcritureClients
         else if (changees.Count > 0)
         {
             var modifiees = ecrites.Keys.Where(c => c is "DateDerniereModification" or "IdCompteRattachement" || !Equals(ecrites[c], avant.GetValueOrDefault(c))).ToArray();
-            await geste.EcrireAsync($"UPDATE rec.Client SET {string.Join(", ", modifiees.Select(c => $"{c} = @{c}"))} WHERE Id = @id", ct,
-                [.. modifiees.Select(c => new SqlParameter("@" + c, ecrites[c] ?? DBNull.Value)), new SqlParameter("@id", id.Value)]);
+            await ClientsFac.ChangerAsync(geste, id.Value, modifiees.ToDictionary(c => c, c => ecrites[c]), ct);
         }
 
         // m_MAJ_PC (frmClient.frm:6291-6312) : la procédure ou la prévention saisie se relie au client, une fois, à la création ou au passage en compte PC.
         if (estPc && pcLie is null && numeroPc.Length > 0 && numeroPc != SansProcedure)
             await LierProcedureAsync(geste, id.Value, numeroPc, Texte("Groupe"), ct);
 
-        // fix-ok: cause MESUREE (lecture de la fiche, Textes plus haut : seules les colonnes de rec.Client y sont écrites) : l'adresse par défaut
-        // (rec.ClientAdresse, ParDefaut = 1, lue par la facture à EcritureFactures.cs:141) n'était ni lue ni écrite par la fiche. Écrite ici, dans
+        // fix-ok: cause MESUREE (lecture de la fiche, Textes plus haut : seules les colonnes de fac.ClientNomme y sont écrites) : l'adresse par défaut
+        // (fac.AdresseDeClient, ParDefaut = 1, lue par la facture à EcritureFactures.cs:141) n'était ni lue ni écrite par la fiche. Écrite ici, dans
         // la transaction du client : la ligne existante se corrige, sinon une ligne neuve (type P, ParDefaut).
         if (adresseChangee && adresse is not null)
         {
             if (adresse.Id is { } idLigne)
-                await geste.EcrireAsync("UPDATE rec.ClientAdresse SET LigneAdresse = @ligne, SuiteAdresse = @complement, CodePostal = @cp, Localite = @ville WHERE Id = @id", ct,
-                    new SqlParameter("@ligne", adresse.Ligne), new SqlParameter("@complement", (object?)Vide(adresse.Complement) ?? DBNull.Value),
-                    new SqlParameter("@cp", (object?)Vide(adresse.CodePostal) ?? DBNull.Value), new SqlParameter("@ville", (object?)Vide(adresse.Ville) ?? DBNull.Value),
-                    new SqlParameter("@id", idLigne));
+                await ClientsFac.ChangerAdresseAsync(geste, idLigne, new Dictionary<string, object?>
+                    { ["LigneAdresse"] = adresse.Ligne, ["SuiteAdresse"] = adresse.Complement, ["CodePostal"] = adresse.CodePostal, ["Localite"] = adresse.Ville }, ct);
             else
-                await geste.InsererAsync("rec.ClientAdresse", "Id", new Dictionary<string, object?>
+                await ClientsFac.AdresserAsync(geste, id.Value, new Dictionary<string, object?>
                 {
-                    ["IdClient"] = id.Value, ["LigneAdresse"] = adresse.Ligne, ["SuiteAdresse"] = Vide(adresse.Complement),
+                    ["LigneAdresse"] = adresse.Ligne, ["SuiteAdresse"] = Vide(adresse.Complement),
                     ["CodePostal"] = Vide(adresse.CodePostal), ["Localite"] = Vide(adresse.Ville), ["ParDefaut"] = true, ["TypeAdresse"] = "P",
                 }, ct);
         }
@@ -356,7 +350,7 @@ public static class EcritureClients
     /// <summary>Un contact saisi : son Id (null pour une ligne neuve) et ses huit colonnes, dans l'ordre de <see cref="RoutesClients.ColonnesContacts"/>.</summary>
     internal sealed record ContactSaisi(int? Id, string Nom, string Prenom, string Fonction, string Service, string Telephone, string Fax, string Email, string Portable);
 
-    /// <summary>Longueur maximale de chaque colonne de rec.ClientContact (REC-012), dans l'ordre de <see cref="RoutesClients.ColonnesContacts"/>.</summary>
+    /// <summary>Longueur maximale de chaque colonne de fac.ClientContact (REC-012), dans l'ordre de <see cref="RoutesClients.ColonnesContacts"/>.</summary>
     private static readonly int[] LongueursContacts = [100, 100, 50, 50, 20, 20, 100, 20];
 
     /// <summary>
@@ -378,7 +372,7 @@ public static class EcritureClients
         var existants = new Dictionary<int, string[]>();
         if (idClient is { } client)
         {
-            await using var r = await geste.LireAsync("SELECT Id, Nom, Prenom, Fonction, Service, Telephone, Fax, Email, Portable FROM rec.ClientContact WHERE IdClient = @id", ct,
+            await using var r = await geste.LireAsync("SELECT Id, Nom, Prenom, Fonction, Service, Telephone, Fax, Email, Portable FROM fac.ClientContact WHERE IdClient = @id", ct,
                 new SqlParameter("@id", client));
             while (await r.ReadAsync(ct))
                 existants[r.GetInt32(0)] = Enumerable.Range(1, 8).Select(i => r.IsDBNull(i) ? "" : r.GetString(i).Trim()).ToArray();
@@ -426,30 +420,30 @@ public static class EcritureClients
         };
 
     /// <summary>
-    /// Écrit la liste des contacts du client dans la transaction du geste : une ligne retirée est supprimée (DELETE rec.ClientContact), une ligne
-    /// avec un « id » est corrigée, une ligne neuve est insérée (rec.ClientContact, IdClient). Les colonnes vides s'écrivent NULL, comme la fiche V2.
+    /// Écrit la liste des contacts du client dans la transaction du geste : une ligne retirée est supprimée (DELETE fac.ClientContact), une ligne
+    /// avec un « id » est corrigée, une ligne neuve est insérée (fac.ClientContact, IdClient). Les colonnes vides s'écrivent NULL, comme la fiche V2.
     /// </summary>
     internal static async Task EcrireContactsAsync(GesteEnCours geste, int idClient, IReadOnlyList<ContactSaisi> voulus, CancellationToken ct)
     {
         var existants = new List<int>();
-        await using (var r = await geste.LireAsync("SELECT Id FROM rec.ClientContact WHERE IdClient = @id", ct, new SqlParameter("@id", idClient)))
+        await using (var r = await geste.LireAsync("SELECT Id FROM fac.ClientContact WHERE IdClient = @id", ct, new SqlParameter("@id", idClient)))
             while (await r.ReadAsync(ct)) existants.Add(r.GetInt32(0));
         var gardes = voulus.Where(v => v.Id is not null).Select(v => v.Id!.Value).ToHashSet();
         foreach (var retire in existants.Where(e => !gardes.Contains(e)))
-            await geste.EcrireAsync("DELETE FROM rec.ClientContact WHERE Id = @id AND IdClient = @client", ct,
+            await geste.EcrireAsync("DELETE FROM fac.ClientContact WHERE Id = @id AND IdClient = @client", ct,
                 new SqlParameter("@id", retire), new SqlParameter("@client", idClient));
         foreach (var v in voulus)
         {
             var colonnes = new (string Colonne, string Valeur)[] { ("Nom", v.Nom), ("Prenom", v.Prenom), ("Fonction", v.Fonction), ("Service", v.Service),
                 ("Telephone", v.Telephone), ("Fax", v.Fax), ("Email", v.Email), ("Portable", v.Portable) };
             if (v.Id is { } idContact)
-                await geste.EcrireAsync($"UPDATE rec.ClientContact SET {string.Join(", ", colonnes.Select(c => $"{c.Colonne} = @{c.Colonne}"))} WHERE Id = @id AND IdClient = @client", ct,
+                await geste.EcrireAsync($"UPDATE fac.ClientContact SET {string.Join(", ", colonnes.Select(c => $"{c.Colonne} = @{c.Colonne}"))} WHERE Id = @id AND IdClient = @client", ct,
                     [.. colonnes.Select(c => new SqlParameter("@" + c.Colonne, (object?)Vide(c.Valeur) ?? DBNull.Value)), new SqlParameter("@id", idContact), new SqlParameter("@client", idClient)]);
             else
             {
                 var donnees = new Dictionary<string, object?> { ["IdClient"] = idClient };
                 foreach (var c in colonnes) donnees[c.Colonne] = Vide(c.Valeur);
-                await geste.InsererAsync("rec.ClientContact", "Id", donnees, ct);
+                await geste.InsererAsync("fac.ClientContact", "Id", donnees, ct);
             }
         }
     }
@@ -473,8 +467,8 @@ public static class EcritureClients
     internal static async Task<ProcedureDuClient?> ProcedureDuNumeroAsync(GesteEnCours geste, string numero, string groupe, CancellationToken ct)
     {
         var sql = groupe == GroupePrevention
-            ? "SELECT p.IdClient AS PREVE_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM pcol.Prevention AS p LEFT JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.NumeroPrevention = @numero"
-            : "SELECT p.IdClient AS PRCLL_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM pcol.ProcedureCollective AS p LEFT JOIN rec.Client AS c ON c.Id = p.IdClient WHERE p.NumeroProcedure = @numero";
+            ? "SELECT p.IdClient AS PREVE_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM pcol.Prevention AS p LEFT JOIN fac.ClientNomme AS c ON c.Id = p.IdClient WHERE p.NumeroPrevention = @numero"
+            : "SELECT p.IdClient AS PRCLL_ID_CLIEN, ISNULL(c.Abrege, ''), ISNULL(c.NumeroCompte, '') FROM pcol.ProcedureCollective AS p LEFT JOIN fac.ClientNomme AS c ON c.Id = p.IdClient WHERE p.NumeroProcedure = @numero";
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@numero", numero));
         if (!await r.ReadAsync(ct)) return null;
         return new ProcedureDuClient(r.IsDBNull(0) ? null : r.GetInt32(0), r.GetString(1), r.GetString(2));
@@ -504,7 +498,7 @@ public static class EcritureClients
     /// <summary>La procédure ou la prévention d'un numéro de PC et son client : IdClient null = libre ; CompteClient = le compte d'attente est libre aussi.</summary>
     internal sealed record ProcedureDuClient(int? IdClient, string AbregeClient, string CompteClient);
 
-    /// <summary>L'adresse par défaut d'un client : Id = sa ligne de rec.ClientAdresse (null : le client n'en a pas encore une).</summary>
+    /// <summary>L'adresse par défaut d'un client : Id = sa ligne de fac.AdresseDeClient (null : le client n'en a pas encore une).</summary>
     private sealed record AdresseDefaut(int? Id, string Ligne, string Complement, string CodePostal, string Ville);
 
     /// <summary>L'adresse par défaut du client (ParDefaut = 1), null s'il n'en a pas.</summary>
@@ -512,7 +506,7 @@ public static class EcritureClients
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite
-            FROM rec.ClientAdresse AS a WITH (UPDLOCK) WHERE a.IdClient = @id AND a.ParDefaut = 1 ORDER BY a.Id
+            FROM fac.AdresseDeClient AS a WITH (UPDLOCK) WHERE a.IdClient = @id AND a.ParDefaut = 1 ORDER BY a.Id
             """, ct, new SqlParameter("@id", idClient));
         if (!await r.ReadAsync(ct)) return null;
         return new AdresseDefaut(r.GetInt32(0), FormeLigne.Texte(r, "LigneAdresse"), FormeLigne.Texte(r, "SuiteAdresse"),
@@ -520,7 +514,7 @@ public static class EcritureClients
     }
 
     /// <summary>L'adresse que la demande porte, champ par champ (un champ absent garde la base) ; null : ni saisie ni existante. Contrôles en
-    /// rouge, avant toute écriture : la ligne est obligatoire (rec.ClientAdresse.LigneAdresse, NOT NULL) et une adresse existante ne se vide pas ;
+    /// rouge, avant toute écriture : la ligne est obligatoire (fac.AdresseDeClient.LigneAdresse, NOT NULL) et une adresse existante ne se vide pas ;
     /// longueurs de la table (ligne 255, complément 255, code postal 32, ville 255).</summary>
     private static AdresseDefaut? AdresseDemandee(GesteEnCours geste, AdresseDefaut? avant, List<ChampEnErreur> erreurs)
     {
@@ -543,11 +537,11 @@ public static class EcritureClients
         return new AdresseDefaut(avant?.Id, ligne, complement, codePostal, ville);
     }
 
-    /// <summary>Une adresse secondaire du client telle que la demande la porte : Id = sa ligne de rec.ClientAdresse (null : pas encore écrite) ;
+    /// <summary>Une adresse secondaire du client telle que la demande la porte : Id = sa ligne de fac.AdresseDeClient (null : pas encore écrite) ;
     /// Supprimer = la case « Supprimer » ; Modifie = à écrire ou à retirer (adresse neuve, champ changé, case cochée).</summary>
     private sealed record AdresseSecondaire(int? Id, string Ligne, string Complement, string CodePostal, string Ville, bool Supprimer, bool Modifie);
 
-    /// <summary>Les libellés de la fiche d'une adresse secondaire, et son type dans rec.ClientAdresse (TypeAdresse, ParDefaut = 0).</summary>
+    /// <summary>Les libellés de la fiche d'une adresse secondaire, et son type dans fac.AdresseDeClient (TypeAdresse, ParDefaut = 0).</summary>
     private sealed record CasesSecondaire(string Type, string Nom, string Ligne, string Complement, string CodePostal, string Ville, string Supprimer);
 
     /// <summary>La toque : TypeAdresse « T » (GuichetCommandesWeb.cs:74 et :643 ; frmClient.frm:1463, « Toq »).</summary>
@@ -563,7 +557,7 @@ public static class EcritureClients
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite
-            FROM rec.ClientAdresse AS a WITH (UPDLOCK) WHERE a.IdClient = @id AND a.ParDefaut = 0 AND a.TypeAdresse = @type ORDER BY a.Id
+            FROM fac.AdresseDeClient AS a WITH (UPDLOCK) WHERE a.IdClient = @id AND a.ParDefaut = 0 AND a.TypeAdresse = @type ORDER BY a.Id
             """, ct, new SqlParameter("@id", idClient), new SqlParameter("@type", cases.Type));
         if (!await r.ReadAsync(ct)) return null;
         return new AdresseSecondaire(r.GetInt32(0), FormeLigne.Texte(r, "LigneAdresse"), FormeLigne.Texte(r, "SuiteAdresse"),
@@ -571,7 +565,7 @@ public static class EcritureClients
     }
 
     /// <summary>L'adresse secondaire que la demande porte, champ par champ (un champ absent garde la base). Contrôles en rouge, avant toute écriture.
-    /// « Supprimer » retire une adresse existante ; sans adresse à retirer, c'est un refus. La ligne est obligatoire (rec.ClientAdresse.LigneAdresse,
+    /// « Supprimer » retire une adresse existante ; sans adresse à retirer, c'est un refus. La ligne est obligatoire (fac.AdresseDeClient.LigneAdresse,
     /// NOT NULL) ; une adresse existante ne se vide pas sans « Supprimer ». Longueurs de la table : 255, 255, 32, 255.</summary>
     private static AdresseSecondaire? SecondaireDemandee(GesteEnCours geste, CasesSecondaire cases, AdresseSecondaire? avant, List<ChampEnErreur> erreurs)
     {
@@ -609,16 +603,14 @@ public static class EcritureClients
     private static async Task EcrireSecondaireAsync(GesteEnCours geste, int idClient, CasesSecondaire cases, AdresseSecondaire adresse, CancellationToken ct)
     {
         if (adresse.Supprimer)
-            await geste.EcrireAsync("DELETE FROM rec.ClientAdresse WHERE Id = @id", ct, new SqlParameter("@id", adresse.Id!.Value));
+            await geste.EcrireAsync("DELETE FROM fac.ClientAdresse WHERE Id = @id", ct, new SqlParameter("@id", adresse.Id!.Value));
         else if (adresse.Id is { } idLigne)
-            await geste.EcrireAsync("UPDATE rec.ClientAdresse SET LigneAdresse = @ligne, SuiteAdresse = @complement, CodePostal = @cp, Localite = @ville WHERE Id = @id", ct,
-                new SqlParameter("@ligne", adresse.Ligne), new SqlParameter("@complement", (object?)Vide(adresse.Complement) ?? DBNull.Value),
-                new SqlParameter("@cp", (object?)Vide(adresse.CodePostal) ?? DBNull.Value), new SqlParameter("@ville", (object?)Vide(adresse.Ville) ?? DBNull.Value),
-                new SqlParameter("@id", idLigne));
+            await ClientsFac.ChangerAdresseAsync(geste, idLigne, new Dictionary<string, object?>
+                    { ["LigneAdresse"] = adresse.Ligne, ["SuiteAdresse"] = adresse.Complement, ["CodePostal"] = adresse.CodePostal, ["Localite"] = adresse.Ville }, ct);
         else
-            await geste.InsererAsync("rec.ClientAdresse", "Id", new Dictionary<string, object?>
+            await ClientsFac.AdresserAsync(geste, idClient, new Dictionary<string, object?>
             {
-                ["IdClient"] = idClient, ["LigneAdresse"] = adresse.Ligne, ["SuiteAdresse"] = Vide(adresse.Complement),
+                ["LigneAdresse"] = adresse.Ligne, ["SuiteAdresse"] = Vide(adresse.Complement),
                 ["CodePostal"] = Vide(adresse.CodePostal), ["Localite"] = Vide(adresse.Ville), ["ParDefaut"] = false, ["TypeAdresse"] = cases.Type,
             }, ct);
     }

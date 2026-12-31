@@ -22,7 +22,7 @@ public static class RoutesFactures
 
 /// <summary>
 /// La demande d'un dossier, ce que sa facture reprend : le numéro de la demande, et le client de sa facture s'il en a une (code abrégé,
-/// nom, adresse par défaut rec.ClientAdresse, solde Client.SoldeClient -- vide et null sans client) ; le numéro de sa facture (vide si
+/// nom, adresse par défaut fac.AdresseDeClient, solde Client.SoldeClient -- vide et null sans client) ; le numéro de sa facture (vide si
 /// elle n'est que tarifée ou sans facture) et ses articles, ceux que la grille de RIG v2 charge (OPE_FACTURE_ARTICLES). Avec un client,
 /// la synthèse de l'affaire que RIG v2 ouvre sur une facture émise (Facture.GetSynthesisTab(false), OPE_ENCAISSEMENT_SYNTHESE) :
 /// <paramref name="Encaisse"/>, le crédit -- les ventilations de l'affaire pour ce client ou le client d'attente (« Total

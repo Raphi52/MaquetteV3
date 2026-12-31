@@ -110,10 +110,10 @@ internal static partial class BancRequisitions
             var guichet = (await V2("SELECT TOP (1) CMMDE_GUICHET FROM dbo.COMMANDE WHERE CMMDE_ID_DMND = @d", ("@d", id))).FirstOrDefault()?[0] is true;
             var client = (await V2("SELECT TOP (1) X_EXPRM_ID_CLIEN FROM dbo.EXPRIMER WHERE X_EXPRM_ID_DMND = @d", ("@d", id))).FirstOrDefault()?[0] as int?;
             // Un client que la copie n'a pas : un autre, à adresse postale (seule sa présence se compare).
-            if (client is not null && (await LireAsync("SELECT 1 FROM rec.Client WHERE Id = @c", ("@c", client))).Count == 0)
+            if (client is not null && (await LireAsync("SELECT 1 FROM fac.ClientNomme WHERE Id = @c", ("@c", client))).Count == 0)
                 client = (int)(await LireAsync("""
-                    SELECT TOP (1) c.Id FROM rec.Client AS c JOIN rec.ClientAdresse AS a ON a.IdClient = c.Id AND a.ParDefaut = 1 AND a.TypeAdresse = 'P' JOIN rcs.Adresse AS b ON b.Id = a.IdAdresse
-                    WHERE ISNULL(b.TypeSpecial, '') = '' AND NOT EXISTS (SELECT 1 FROM rec.ClientAdresse WHERE IdClient = c.Id AND TypeAdresse <> 'P') ORDER BY c.Id
+                    SELECT TOP (1) c.Id FROM fac.ClientNomme AS c JOIN fac.AdresseDeClient AS a ON a.IdClient = c.Id AND a.ParDefaut = 1 AND a.TypeAdresse = 'P' JOIN rcs.Adresse AS b ON b.Id = a.IdAdresse
+                    WHERE ISNULL(b.TypeSpecial, '') = '' AND NOT EXISTS (SELECT 1 FROM fac.AdresseDeClient WHERE IdClient = c.Id AND TypeAdresse <> 'P') ORDER BY c.Id
                     """))[0][0];
             var facturee = (await V2("SELECT TOP (1) 1 FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n", ("@n", numero))).Count > 0;
             valeurs[RoutesTerminerRequisitions.ChampGuichet] = guichet ? "1" : "0";

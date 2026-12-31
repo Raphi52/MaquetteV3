@@ -33,7 +33,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - L'ÉTAT (:597-630) : plusieurs clients -> « Expresso_Etat_AffaireMulti.rpt », lignes rangées par client ; un seul ->
 ///     « Expresso_Etat_Affaire.rpt » (avec prénom et civilité) ; titre « Etat de l'affaire n° &lt;affaire&gt; ». La V3 le pose dans la file des
 ///     éditions (EditionsEtatsV2.PoserAsync), comme les autres états de l'Expresso.
-/// ÉCARTS NOMMÉS : rec.ClientAdresse n'a ni pré-adresse, ni boîte postale, ni cedex, ni toque (RenvoieTexteToque) : l'adresse est la ligne,
+/// ÉCARTS NOMMÉS : fac.AdresseDeClient n'a ni pré-adresse, ni boîte postale, ni cedex, ni toque (RenvoieTexteToque) : l'adresse est la ligne,
 /// la suite, le code postal et la localité de l'adresse par défaut ; un client sans adresse par défaut a des champs d'adresse vides (RIG v2
 /// reprend l'index d'adresse du client précédent, :307-311) ; les clients se comparent par identifiant (RIG v2 cherche « id » dans « id;id; »
 /// par InStr, où 12 se trouve dans 112) ; l'ordre des factures (numéro) et des ventilations (identifiant), que RIG v2 ne fixe pas.
@@ -116,8 +116,8 @@ internal static class EtatAffaireExpresso
         var clients = new List<Client>();
         foreach (var source in new[]
                  {
-                     "SELECT DISTINCT c.Abrege, c.Id FROM rec.Client AS c INNER JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_ID_CLIEN = c.Id WHERE a.ARTUT_ID_AFFRE = @a ORDER BY c.Abrege",
-                     "SELECT DISTINCT c.Abrege, c.Id FROM rec.Client AS c INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id WHERE v.VENTI_ID_AFFRE = @a ORDER BY c.Abrege",
+                     "SELECT DISTINCT c.Abrege, c.Id FROM fac.ClientNomme AS c INNER JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_ID_CLIEN = c.Id WHERE a.ARTUT_ID_AFFRE = @a ORDER BY c.Abrege",
+                     "SELECT DISTINCT c.Abrege, c.Id FROM fac.ClientNomme AS c INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id WHERE v.VENTI_ID_AFFRE = @a ORDER BY c.Abrege",
                  })
         {
             await using var cmd = new SqlCommand(source, cnx, tx);
@@ -142,9 +142,9 @@ internal static class EtatAffaireExpresso
         var origine = await ColonneAsync(cnx, tx, "v2.ENCAISSEMENT", "ENCMT_ORIGINE", ct) ? " AND ISNULL(e.ENCMT_ORIGINE, '') <> 'NTF'" : "";
         var hors = new List<int>();
         await using (var cmd = new SqlCommand($"""
-            SELECT a.ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE AS a INNER JOIN rec.Client AS c ON c.Id = a.ARTUT_ID_CLIEN WHERE a.ARTUT_ID_AFFRE = @a
+            SELECT a.ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE AS a INNER JOIN fac.ClientNomme AS c ON c.Id = a.ARTUT_ID_CLIEN WHERE a.ARTUT_ID_AFFRE = @a
             UNION
-            SELECT v.VENTI_ID_CLIEN FROM v2.VENTILATION AS v INNER JOIN rec.Client AS c ON c.Id = v.VENTI_ID_CLIEN
+            SELECT v.VENTI_ID_CLIEN FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
             INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_AFFRE = @a{origine}
             """, cnx, tx))
         {
@@ -325,8 +325,8 @@ internal static class EtatAffaireExpresso
         await using var cmd = new SqlCommand("""
             SELECT c.Abrege, c.Nom, c.Prenom, c.Civilite, c.NumeroCompte, c.Type, ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite, ca.TypeAdresse,
                    CASE WHEN ca.Id IS NULL THEN 0 ELSE 1 END AS AvecAdresse
-            FROM rec.Client AS c
-            OUTER APPLY (SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite, a.TypeAdresse FROM rec.ClientAdresse AS a
+            FROM fac.ClientNomme AS c
+            OUTER APPLY (SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite, a.TypeAdresse FROM fac.AdresseDeClient AS a
                          WHERE a.IdClient = c.Id AND a.ParDefaut = 1 ORDER BY a.Id) AS ca
             WHERE c.Id = @id
             """, cnx, tx);

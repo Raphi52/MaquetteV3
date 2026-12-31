@@ -13,10 +13,8 @@ IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE 
 IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_CREATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_CREATION datetime NULL;
 
 EXEC sp_executesql N'
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (2271201, ''L22NUD'', ''411L22NUD'', ''DIVERS NON UTILISE'', NULL, NULL, ''D'', ''A'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2271301, ''20170101'', ''NU22 A''), (2271302, ''20170101'', ''NU22 B''), (2271303, ''20170101'', ''NU22 C''), (2271304, ''20170101'', ''NU22 D'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire) VALUES

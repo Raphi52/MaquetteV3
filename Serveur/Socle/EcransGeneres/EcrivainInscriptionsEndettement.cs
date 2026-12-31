@@ -2273,7 +2273,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         }
         int? idCompte = null;
         if (abrege is not null)
-            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = @a AND ISNULL(Statut, 'A') = 'A' ORDER BY Id", ct,
+            await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.ClientNomme WHERE Abrege = @a AND ISNULL(Statut, 'A') = 'A' ORDER BY Id", ct,
                              new SqlParameter("@a", abrege)))
                 if (await r.ReadAsync(ct)) idCompte = r.GetInt32(0);
         return new DemandeRsm(idDemande, numero, idDemat, actes, idCompte, uuid);

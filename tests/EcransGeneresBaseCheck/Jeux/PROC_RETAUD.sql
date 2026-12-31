@@ -197,10 +197,8 @@ INSERT INTO jeu.DecisionV2 (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJ
     (1700702, 1700004, 1, ''JGT17R'', 1700504, ''17M0001'', ''4''), (1700703, 1700002, 1, ''JGT17R'', 1700502, ''17M0002'', ''4'');
 INSERT INTO v2.DOCUMENT_DOSSIER (DCMDS_ID_DCMDS, DCMDS_VALEUR_ID_METIER, DCMDS_CODE_ENTITE, DCMDS_CODE_MODELE_DOCUMENT) VALUES
     (1700704, 1700702, ''REDA_DECI_JUD'', ''MOD17'');
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (1700961, ''AUD17C'', ''1700961'', ''CLIENT EN COMPTE AUD'', ''C'', ''A'', 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_AFFRE, VENTI_MONTANT) VALUES (1700971, 1700951, 100);
 INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN) VALUES
     (1700981, 1700951, 30, NULL), (1700982, 1700952, 30, 1700961);';
@@ -384,10 +382,8 @@ SET IDENTITY_INSERT pcol.AppelAffaire ON; INSERT INTO pcol.AppelAffaire (Id, IdI
 -- propre a ce jeu : celui de PROC_DCA.sql est reactive par sa facture). Le reglage d'edition LOT2_FACTURE : PROC_GCONV.sql.
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'MJUDS_FACTURATION_MASSE')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('MJUDS_FACTURATION_MASSE', 'Facturation en masse du renvoi (banc)', '0');
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (1700981, 'L55SOMMEIL', '41100100', 'RENVOI SOMMEIL SARL', NULL, 'D', 'PM', 'S', 'CH', 1, 0, 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 EXEC sp_executesql N'
 INSERT INTO jeu.Affaire (Id, CreeLe, IdClient) VALUES
     (1700960, ''20260227'', 2603602), (1700961, ''20260227'', NULL), (1700962, ''20260227'', 1700981);

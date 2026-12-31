@@ -127,16 +127,12 @@ INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite
     (1103502, ''9'', NULL, ''place du Compte'', ''38000'', ''GRENOBLE'', ''FRA''),
     (1103503, ''5'', ''R'', ''de la Création'', ''38000'', ''GRENOBLE'', ''FRA'');
 SET IDENTITY_INSERT rcs.Adresse OFF;
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, Statut, ModePaiement, AssujettiTva, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (1103601, ''L11DEPOT'', ''41100100'', ''FORMALITES DU BANC'', NULL, ''D'', ''PM'', ''A'', ''CH'', 1, 0, 0, 0),
     (1103602, ''L11CPT'', ''411L11CPT'', ''CABINET EN COMPTE LOT11'', NULL, ''C'', ''PM'', ''A'', ''CH'', 1, 1, 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
-SET IDENTITY_INSERT rec.ClientAdresse ON;
-INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
+INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut, TypeAdresse, Pays, IdAdresse) VALUES
     (1103701, 1103601, ''7 rue du Déposant'', NULL, ''38000'', ''GRENOBLE'', 1, ''P'', ''FRA'', 1103501),
     (1103702, 1103602, ''9 place du Compte'', NULL, ''38000'', ''GRENOBLE'', 1, ''P'', ''FRA'', 1103502);
-SET IDENTITY_INSERT rec.ClientAdresse OFF;
 
 -- Le dossier deja immatricule (demande 1101003) : son SIREN 111001020 est deja porte (le refus « Siren disponible » de RIG v2).
 INSERT INTO ref.Civilite (Code) SELECT v.c FROM (VALUES (''PM'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = v.c);

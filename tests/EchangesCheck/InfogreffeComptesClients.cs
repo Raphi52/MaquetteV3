@@ -8,11 +8,12 @@ using RigV3.Serveur.Socle.Echanges;
 // depuis RIG_DEV. Aucun nom n'est affiché.
 internal static partial class BancInfogreffe
 {
-    /// <summary>La fiche client telle que l'envoi la lit (rec.Client, REC-012), vide.</summary>
+    /// <summary>La fiche client telle que l'envoi la lit (fac.ClientNomme, FAC-005), vide : une table, et la vue qui la rend.</summary>
     private static Task ClientsAsync(SqlConnection bg) => Sql(bg, """
-        IF SCHEMA_ID('rec') IS NULL EXEC('CREATE SCHEMA rec');
-        IF OBJECT_ID('rec.Client') IS NULL CREATE TABLE rec.Client (Id int PRIMARY KEY, Abrege nvarchar(20) NULL, Nom nvarchar(80) NULL, Prenom nvarchar(80) NULL, Civilite nvarchar(8) NULL, Statut nvarchar(2) NULL, Type nvarchar(2) NULL,
+        IF SCHEMA_ID('fac') IS NULL EXEC('CREATE SCHEMA fac');
+        IF OBJECT_ID('fac.Client') IS NULL CREATE TABLE fac.Client (Id int PRIMARY KEY, Abrege nvarchar(20) NULL, Nom nvarchar(80) NULL, Prenom nvarchar(80) NULL, Civilite nvarchar(8) NULL, Statut nvarchar(2) NULL, Type nvarchar(2) NULL,
             EstComptePc bit NOT NULL DEFAULT 0, CodeGreffe nvarchar(8) NULL, EtatEdi nvarchar(2) NULL, NumeroEdi int NULL, DateEdi datetime2 NULL);
+        IF OBJECT_ID('fac.ClientNomme') IS NULL EXEC('CREATE VIEW fac.ClientNomme AS SELECT * FROM fac.Client');
         """);
 
     /// <summary>Un soir : trois comptes à dire, quatre qui ne se disent pas ; un seul zip, puis plus rien ; un compte suspendu le lendemain repart avec le numéro d'envoi suivant.</summary>
@@ -20,7 +21,7 @@ internal static partial class BancInfogreffe
     {
         const string envoi = EchangesInfogreffe.PrefixeEnvoyer + TransmissionsInfogreffe.CodeComptesClients;
         await Sql(bg, """
-            INSERT INTO rec.Client (Id, Abrege, Nom, Civilite, Statut, Type, EstComptePc, CodeGreffe, EtatEdi, NumeroEdi) VALUES (1, 'ALPHA', 'ALPHA ET FILS', 'PM', 'A', 'C', 0, NULL, '1', NULL), (2, 'BETA', 'BETA', 'ME', 'B', 'C', 0, NULL, '1', 3),
+            INSERT INTO fac.Client (Id, Abrege, Nom, Civilite, Statut, Type, EstComptePc, CodeGreffe, EtatEdi, NumeroEdi) VALUES (1, 'ALPHA', 'ALPHA ET FILS', 'PM', 'A', 'C', 0, NULL, '1', NULL), (2, 'BETA', 'BETA', 'ME', 'B', 'C', 0, NULL, '1', 3),
                 (3, 'GAMMA', 'GAMMA & CO', '', 'S', 'C', 0, NULL, '1', 1), (4, 'PC', 'PC', 'PM', 'A', 'C', 1, NULL, '1', NULL), (5, 'g.1', 'SERVICE', 'PM', 'A', 'C', 0, NULL, '1', NULL), (6, 'AUTRE', 'AUTRE', 'PM', 'A', 'C', 0, '6601', '1', NULL),
                 (7, 'STANDARD', 'STANDARD', 'PM', 'A', 'S', 0, NULL, '1', NULL), (8, 'DIT', 'DIT', 'PM', 'A', 'C', 0, NULL, '2', 1);
             """);
@@ -31,10 +32,10 @@ internal static partial class BancInfogreffe
         var document = "";
         if (zips.Count == 1) using (var a = ZipFile.OpenRead(zips[0])) document = Encoding.UTF8.GetString(OctetsDe(a.Entries.Single(e => e.FullName.Contains("TPIJTXS002"))));
         string Vu(string balise) => string.Join(" ", Regex.Matches(document, $"<infogreffe:{balise}>([^<]*)<").Select(m => m.Groups[1].Value));
-        var etats = string.Join(" ", (await Lignes(bg, "SELECT CONCAT(EtatEdi, ':', NumeroEdi) FROM rec.Client ORDER BY Id")).Select(l => l[0]));
+        var etats = string.Join(" ", (await Lignes(bg, "SELECT CONCAT(EtatEdi, ':', NumeroEdi) FROM fac.ClientNomme ORDER BY Id")).Select(l => l[0]));
         Exiger(du == envoi && zips.Count == 1 && Vu("NumeroCompte") == "ALPHA BETA GAMMA" && Vu("NumeroEnvoi") == "1 4 2" && Vu("Etat") == "A I R" && Vu("Denomination") == "ALPHA ET FILS MEBETA GAMMA &amp; CO" && etats == "2:1 2:4 2:2 1: 1: 1: 1: 2:1" && await dues() == "",
             $"comptes clients, un soir : un zip de trois comptes ; compte de procédure, de service, d'un autre greffe et client au comptant restent ({du} ; {etats})");
-        await Sql(bg, "UPDATE rec.Client SET Statut = 'S', EtatEdi = '1' WHERE Id = 1");
+        await Sql(bg, "UPDATE fac.Client SET Statut = 'S', EtatEdi = '1' WHERE Id = 1");
         await soir();
         var second = (await Lignes(cn, "SELECT Flux FROM edi.FluxSortant WHERE CodeEdi = 'COMPTE_CLIENT' AND RigId = 1 ORDER BY Id")).Select(l => Encoding.UTF8.GetString((byte[])l[0]!)).ToList();
         Exiger(second.Count == 2 && second[1].Contains("<NumeroEnvoi>2</NumeroEnvoi>") && second[1].Contains("<Etat>R</Etat>"), "comptes clients : un compte suspendu repart, avec le numéro d'envoi suivant");

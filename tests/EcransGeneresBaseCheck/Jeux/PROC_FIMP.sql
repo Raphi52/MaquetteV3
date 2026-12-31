@@ -35,14 +35,12 @@ IF OBJECT_ID(N'v2.VENTILATION') IS NULL
 -- sp_executesql ne prend pas d'expression en paramètre : la date du jour passe par une variable (@jourDu).
 DECLARE @jourDu datetime = CAST(@aujourdhui AS datetime);
 EXEC sp_executesql N'
-SET IDENTITY_INSERT rec.Client ON;
-INSERT INTO rec.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
     (2100601, ''FIMPA'', ''411FIMPA'', ''DIVERS RELANCE A'', ''D'', ''A'', ''ST'', 0, 0, 0),
     (2100602, ''FIMPB'', ''411FIMPB'', ''DIVERS RELANCE B'', ''D'', ''A'', ''ST'', 0, 0, 0),
     (2100603, ''FIMPC'', ''411FIMPC'', ''EN COMPTE R'', ''C'', ''A'', ''ST'', 0, 0, 0),
     (2100604, ''FIMPD'', ''411FIMPD'', ''DIVERS RELANCE D'', ''D'', ''A'', ''ST'', 0, 0, 0),
     (2100605, ''FIMPE'', ''411FIMPE'', ''DIVERS RELANCE E'', ''D'', ''A'', ''ST'', 0, 0, 0);
-SET IDENTITY_INSERT rec.Client OFF;
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdSurete, Nom,
     CreeLe, ValideeLe, IdDemandeMere, IdAffaire) VALUES
     (2100801, ''DFIMP0001'', ''V'', ''FIMP'', 0, NULL, ''RELANCE A'', ''20260101'', ''20260101'', NULL, 2100701),
@@ -98,11 +96,9 @@ UPDATE v2.FACTURE SET FACTU_DESIGNATION_FACTURATION = ''PM SOCIETE RELANCE A'', 
     FACTU_SUITE_ADRESSE_FACTURATION = ''ESCALIER B'', FACTU_CODE_POSTAL_FACTURATION = ''38000'', FACTU_LOCALITE_POSTALE_FACTURATION = ''GRENOBLE''
 WHERE FACTU_NUMERO_FACTURE IN (''FIMPF1'', ''FIMPF2'');
 UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = ''REF-A1'' WHERE FACTU_NUMERO_FACTURE = ''FIMPF1'';
-UPDATE rec.Client SET Civilite = ''M.'', Prenom = ''Luc'' WHERE Id = 2100604;
-SET IDENTITY_INSERT rec.ClientAdresse ON;
-INSERT INTO rec.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
+UPDATE jeu.Client SET Civilite = ''M.'', Prenom = ''Luc'' WHERE Id = 2100604;
+INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2100611, 2100604, ''4 PLACE DES RELANCES'', NULL, ''69002'', ''LYON'', 1);
-SET IDENTITY_INSERT rec.ClientAdresse OFF;
 INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_NUMERO_FACTURE, ARTUT_LIBELLE, ARTUT_COMMENTAIRE, ARTUT_PRIX_UHT, ARTUT_QUANTITE,
     ARTUT_MONTANT_BODACC, ARTUT_MONTANT_INPI, ARTUT_MONTANT_AUTRE, ARTUT_MONTANT_TTC) VALUES
     (2100951, ''FIMPF1'', ''Dépôt des comptes annuels'', ''exercice 2025'', 350.00, 2, 0, 0, 0, 840.00),

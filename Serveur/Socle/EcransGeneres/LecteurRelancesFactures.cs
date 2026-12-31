@@ -296,7 +296,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
                f.FACTU_ID_CLIEN AS IdClient, ISNULL(f.FACTU_NIVEAU_RELANCE, 0) AS Niveau, f.FACTU_ID_UTLST AS IdUtilisateur,
                c.Abrege, c.Nom, d.IdAffaire AS Affaire
         FROM v2.FACTURE AS f
-        JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN AND c.Type <> 'C'
+        JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN AND c.Type <> 'C'
         JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE AND d.IdAffaire IS NOT NULL
         """;
 
