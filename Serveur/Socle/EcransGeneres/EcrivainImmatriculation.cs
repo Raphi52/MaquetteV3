@@ -1309,6 +1309,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             articles.AddRange([new("21-BEEMOD", 1) { TraiterCodeTitre = false }, new("21-84-2", 1), new(demande?.Inpi == true ? "801" : "822", 1)]);
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, formalite.Code, articles, arrivee!.Value, demande?.Inpi ?? false, ct);
         if (facturation is null) return refusFacturation!;
+        var interroges = new List<Fnig.ConsultationFnig.Personne>();
+        foreach (var d in dirigeants)
+            if (await AuCasierAsync(geste, d.Fonction, ct)) interroges.Add(new(d.Civilite, d.Nom, d.Prenoms, d.Naissance, d.Lieu, d.Pays));
+        await Fnig.ConsultationFnig.SignalerAsync(geste, interroges, ct);
 
         // ------------------------------------------------ LES ECRITURES (9RMJ01, R9VSQ)
         // La demande d'une formalite neuve du guichet : numerotee DMD avec son affaire (CreationV2.CreerDemandeAsync, Demande.cs:493).

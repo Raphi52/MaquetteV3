@@ -383,7 +383,7 @@ internal static class FacturationV2
         string codeProcessus, IReadOnlyList<ArticleDemande> calcules, DateTime dateReference, bool inpi, CancellationToken ct,
         IReadOnlyList<ArticleDemande>? fraisUnRefus = null, ClientChoisi? clientPropose = null, int? clientParDefaut = null,
         IReadOnlyList<ArticleDemande>? fraisUneReclamation = null, int? idDemandeEnCours = null, bool casesInpi = false,
-        IReadOnlyList<ArticleDemande>? apresFrais = null, bool demat = false, bool demandeReclamee = false)
+        IReadOnlyList<ArticleDemande>? apresFrais = null, bool demat = false, bool demandeReclamee = false, ClientChoisi? clientDeLAffaire = null)
     {
         // Les articles du tableau de facturation, tels que l'agent les voit (proposés par « Vérifier », modifiés ou tapés) : une ligne par
         // article, seules les fins de ligne séparent (un libellé de RIG_DEV contient « ; » : 26-REF4 « Prov; sur ordonnance... »).
@@ -395,7 +395,7 @@ internal static class FacturationV2
         }
 
         // Le client et le client d'expédition.
-        var (client, expedition, refusClient) = await ClientsAsync(geste, entite, codeProcessus, ct, clientPropose, clientParDefaut, demat || inpi);
+        var (client, expedition, refusClient) = await ClientsAsync(geste, entite, codeProcessus, ct, clientPropose, clientParDefaut, demat || inpi, clientDeLAffaire);
         if (client is null) return (null, refusClient);
         // OPE_FACTU_GESTCOM.cs:333-338 : une demande venue de l'INPI ne se facture pas à un client en compte. Un compte PC reçoit son tiers
         // payeur à l'écriture de la facture (EcritureFactures.TiersPayeurPcAsync, Facture.Sauve).
@@ -731,7 +731,7 @@ internal static class FacturationV2
     /// ListeClient.Add(procedureCollective.client)).
     internal static async Task<(ClientChoisi? Client, ClientChoisi? Expedition, IssueGeste? Refus)> ClientsAsync(GesteEnCours geste,
         DepotsRcsV2.EntiteRcs? entite, string codeProcessus, CancellationToken ct, ClientChoisi? clientPropose = null, int? clientParDefaut = null,
-        bool demat = false)
+        bool demat = false, ClientChoisi? clientDeLAffaire = null)
     {
         ClientChoisi? client, expedition = null;
         if (Saisi(geste, ChampClient) is { Length: > 0 } abrege)
@@ -762,7 +762,8 @@ internal static class FacturationV2
             // le premier de la liste est proposé.
             // Un dépôt dématérialisé propose d'abord son PAYEUR (OPE_FACTU_RCS.cs:140-147 : _CreateClientFromInfosDemat, sans client d'expédition, FT 15336).
             var (dernier, expeDernier) = clientPropose is not null ? (null, null) : await DernierClientAsync(geste, entite, codeProcessus, demat, ct);
-            client = clientPropose ?? dernier ?? await SiegeAsync(geste, entite, ct) ?? await PremierDirigeantAsync(geste, entite, ct);
+            // clientDeLAffaire (ClientInjonctionDca.cs) ne remplace qu'un client a creer, jamais un client enregistre.
+            client = clientPropose is { Id: not null } ? clientPropose : dernier ?? clientDeLAffaire ?? clientPropose ?? await SiegeAsync(geste, entite, ct) ?? await PremierDirigeantAsync(geste, entite, ct);
             expedition = expeDernier;
             if (client is null)
                 return (null, null, Erreur(ChampClient, "Le mode de facturation doit être sélectionné dans l'étape 'Facturation -> Gestion Commerciale' ou la facturation " +
@@ -993,7 +994,7 @@ internal static class FacturationV2
                                 courriel.Length == 0 || string.Equals(courriel, actuel?.Trim(), StringComparison.OrdinalIgnoreCase) ? null : courriel), null);
     }
 
-    private static async Task<ClientChoisi?> ClientActifAsync(GesteEnCours geste, int id, CancellationToken ct)
+    internal static async Task<ClientChoisi?> ClientActifAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT RTRIM(Abrege), RTRIM(Type), ISNULL(RTRIM(Civilite), ''), RTRIM(Nom), RTRIM(Prenom), EstComptePc FROM rec.Client

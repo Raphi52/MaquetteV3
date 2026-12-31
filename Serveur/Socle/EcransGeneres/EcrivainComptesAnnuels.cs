@@ -484,7 +484,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, dossier, s.Code, articles, s.Arrivee, inpiDemande, ct,
             fraisUnRefus: await ArticlesRefusAsync(geste, s, lrarRefus, ct), fraisUneReclamation: await ArticlesReclamationAsync(geste, s, ct),
             idDemandeEnCours: s.Flux?.IdDemande ?? s.Reclamee?.Id, casesInpi: inpiDemande, demat: s.Flux is not null,
-            demandeReclamee: s.Reclamee is not null, clientPropose: await ClientDuFluxAsync(geste, s, ct));
+            demandeReclamee: s.Reclamee is not null, clientPropose: await ClientDuFluxAsync(geste, s, ct),
+            clientDeLAffaire: s.Injonction is { AuDepot: true } payee ? await ClientInjonctionDca.ProposerAsync(geste, payee.IdAffaire, s.Flux?.IdDemande ?? s.Reclamee?.Id, ct) : null);
         if (facturation is null) return refusFacturation!;
         facturation = facturation with { Interlocuteur = await InterlocuteurDuFluxAsync(geste, s, facturation.Client, facturation.Interlocuteur, apresReclamation: await DejaReclameeAsync(geste, s, ct), ct) };
         var courriel = inpiDemande ? await FluxDepotDcaV2.ModeleAsync(geste, "INPI_MODELE_EMAIL_DCA", ct) : null;
@@ -885,7 +886,9 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             if (abregeCree is not null) idClientCree = idClient;
         }
         // La reclamation ou le refus a facturer plus tard (ETP_EXERCICES.cs:404-473).
-        var mode = s.Flux is not null ? "D" : lrar ? "LRAR" : "LS";
+        // Un refus parti par courriel (DCA_MAIL_REFUS) ne laisse aucun frais d'envoi au depot suivant (RIG v2, fiche 2694, ETP_EXERCICES.cs:464-472).
+        var parCourriel = refus && s.Flux is null && await FacturationV2.ReglageAsync(geste, "DCA_MAIL_REFUS", ct) == "1";
+        var mode = s.Flux is not null ? "D" : parCourriel ? "MAIL" : lrar ? "LRAR" : "LS";
         int? aFacturer = null;
         // ETP_EXERCICES.cs:423-438 : une reclamation de l'INPI sans frais n'est pas a facturer.
         if (!refus && !(inpi && fraisInpi is null or 0))

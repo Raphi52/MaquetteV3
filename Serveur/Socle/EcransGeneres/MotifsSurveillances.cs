@@ -45,7 +45,7 @@ internal static class MotifsSurveillances
             {(greffe && nature.DivergenceBe ? """
             OUTER APPLY (SELECT (SELECT MIN(v.CreeLe) FROM rcs.Divergence AS v JOIN rcs.Action AS a ON a.Id = v.IdAction WHERE a.IdDossier = s.Id AND v.Statut = 0) AS Divergence,
                                 (SELECT MAX(e.DateEffet) FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.TypeEvenementRegistre AS t ON t.Code = e.TypeEvenement AND t.EstBeneficiaire = 1
-                                 WHERE a.IdDossier = s.Id AND a.IdInscription IS NOT NULL) AS Formalite) AS be
+                                 WHERE a.IdDossier = s.Id AND a.IdInscriptionRegistre IS NOT NULL) AS Formalite) AS be
             """ : "")}
             {(greffe && nature.Code == "S123-125" ? """
             OUTER APPLY (SELECT (SELECT MAX(1) FROM rcs.Action AS a JOIN rcs.Diligence AS g ON g.IdActionRcs = a.Id WHERE a.IdDossier = s.Id AND g.NatureDiligence = 'S123-125' AND g.EtatDiligence = '8') AS Decochee,

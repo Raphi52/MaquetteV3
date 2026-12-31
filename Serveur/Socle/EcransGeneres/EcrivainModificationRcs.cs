@@ -1032,6 +1032,10 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             .. demande.Etat == "N" && evenementEnAttente is not null ? EcrivainImmatriculation.FraisReclamations(await EcrivainImmatriculation.NombreReclamationsAsync(geste, evenementEnAttente.Value, ct)) : Array.Empty<FacturationV2.ArticleDemande>(),
         ], arrivee!.Value, demande.Inpi, ct);
         if (facturee && facturation is null) return refusFacturation!;
+        var interroges = new List<Fnig.ConsultationFnig.Personne>();
+        foreach (var d in nouveaux)
+            if (await EcrivainImmatriculation.AuCasierAsync(geste, d.Fonction, ct)) interroges.Add(new(d.Civilite, d.Nom, d.Prenoms, d.Naissance, d.Lieu, d.Pays));
+        await Fnig.ConsultationFnig.SignalerAsync(geste, interroges, ct);
 
         // ------------------------------------------------ LES ÉCRITURES (4R1, 9VAL_RCS)
         var (numArrivee, r1) = demande.IdAction is { } actionArrivee ? (await NumeroArriveeAsync(geste, actionArrivee, ct), null)

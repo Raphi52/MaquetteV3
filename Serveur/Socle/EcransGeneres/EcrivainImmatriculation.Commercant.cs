@@ -488,6 +488,7 @@ internal sealed partial class EcrivainImmatriculation
                 var (client, _, refusClient) = await FacturationV2.ClientsAsync(geste, entite, formalite.Code, ct);
                 if (client is null) return refusClient!;
             }
+            if (!transfert && !eirl) await Fnig.ConsultationFnig.SignalerAsync(geste, [new(civilite, nom, prenoms, naissance, lieu, pays)], ct);
 
             // ------------------------------------------------ LES ECRITURES (9RMJ01)
             var demandeNeuve = demande is null;
