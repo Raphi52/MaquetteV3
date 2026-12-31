@@ -80,13 +80,12 @@ public static class MenuAccueil
                 new("Immatriculation d'un commerçant", "un commerçant naît au registre", "PROC_IMMATPP"),
                 new("Commandes web",          "traiter les commandes reçues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une société arrive au registre",     "OUVERTURE_DOSSIER"),
-                new("Mentions en marge",      "porter une mention sur une inscription", "PROC_MMA"),
                 new("Édition interne d'un Kbis", "extrait Kbis à usage interne",     "PROC_XEX")
             ])
         ]),
         // MB1 (lot 32 du plan-0b5d53ce, 07/12/2026) : « Formalités » etait a huit ecrans, le maximum de MenuGestesCheck, et une operation n'a
         // qu'une liste (EcransGeneresCheck) ; comme les Surveillances du lot 14, une operation a elles : les ecrans d'un dossier deja
-        // immatricule -- le voir, le modifier (MB1), ses diligences. Les Mentions en marge restent aux Formalites (EcransGeneresCheck).
+        // immatricule -- le voir, le modifier (MB1), ses diligences.
         new("Dossiers RCS", "rcs", "M",
         [
             new("",
@@ -282,41 +281,36 @@ public static class MenuAccueil
                 new("Ordonnances d'injonction de payer", "les instances d'IP, une à une", "PROC_MJUD", "Injonctions de payer")
             ])
         ]),
-        // L'endettement a son operation depuis le lot 11 du plan-9ec7f16d (23/12/2026) : CINS et CINSM (Pont/EcransGeneres/Inscriptions.cs, lot 13 du
-        // plan-0b5d53ce) etaient ranges avec les injonctions de payer, qui passaient a neuf ecrans.
+        // L'ENDETTEMENT, deux boutons de huit ecrans (lot 9 du plan-502d009e, 31/12/2026), dans l'ordre du travail. Huit ecrans par operation (MenuGestesCheck) et sept
+        // operations du tribunal au plus (operations.ts, OPERATIONS_AU_PLUS) : pas de troisieme. Les sources V2 de chaque ecran sont en tete de son descripteur.
+        // D'abord l'inscription : la saisir, la retrouver, la faire vivre ; puis les lots recus par fichier.
         new("Endettement", "jud", "E",
         [
             new("",
             [
-                new("Inscriptions d'endettement", "saisir une inscription ou un lot",  "PROC_CINS"),
+                new("Saisir une inscription", "nantissement, crédit-bail, gage, privilège…", "PROC_CINS"),
                 new("Rechercher une inscription", "sa fiche et son historique",      "PROC_RECHERCHE_INSCRIPTIONS"),
-                // INS_M, lot 11 du plan-9ec7f16d : les lots recus par fichier (Pont/EcransGeneres/InscriptionsMasse.cs).
-                new("Inscriptions en masse",  "contrôler et valider les lots reçus", "PROC_INS_M"),
-                // INS_S, lot 6 du plan-30d57fd7 : les surveillances demandees par fichier (Pont/EcransGeneres/SurveillancesRecues.cs).
-                new("Surveillances reçues",   "accepter ou rejeter les demandes de surveillance", "PROC_INS_S"),
-                // RAD_INS, REN et XINS, lot 11 du plan-9ec7f16d : une inscription qui existe deja (Pont/EcransGeneres/InscriptionsExistantes.cs).
-                new("Radier une inscription", "radiation totale sur un acte",       "PROC_RADINS"),
                 new("Renouveler une inscription", "avant sa péremption",            "PROC_REN"),
+                new("Radier une inscription", "radiation totale sur un acte",       "PROC_RADINS"),
                 new("Corriger une inscription", "tout son contenu, sa radiation",   "PROC_XINS"),
-                // CREANREP et XCREANREP, lot 6 du plan-502d009e : retire du menu le 03/12/2026, rouvert le 30/12/2026 (Pont/EcransGeneres/CreanciersRepertories.cs).
-                new("Créanciers répertoriés", "créer, corriger, désactiver un créancier habituel", "PROC_CREANREP")
+                new("Mentions en marge",      "porter une mention sur une inscription", "PROC_MMA"),
+                new("Inscriptions en masse",  "contrôler et valider les lots reçus", "PROC_INS_M"),
+                new("Surveillances reçues",   "accepter ou rejeter les demandes de surveillance", "PROC_INS_S")
             ])
         ]),
-        // XXINS, TRA_INS et RENTP, lot 5 du plan-502d009e (Pont/EcransGeneres/GestesInscriptions.cs) : « Endettement » a deja six ecrans, le maximum est huit.
-        new("Endettement, cas particuliers", "jud", "N",
+        // Puis ce qui se delivre et ce qui se tient a jour ; les gestes rares (Tresor, transfert, suppression) a la fin, la suppression en dernier.
+        new("États et registres", "jud", "N",
         [
             new("",
             [
-                new("Supprimer une inscription", "saisie par erreur",               "PROC_XXINS"),
-                new("Transférer des inscriptions", "d'un débiteur à un autre",      "PROC_TRA_INS"),
-                new("Renouveler le privilège du Trésor", "les inscriptions d'un débiteur", "PROC_RENTP"),
-                // ETAT_ENDETTEMENT, RRME et STATNANTI, lot 8 du plan-502d009e (Pont/EcransGeneres/EtatsEndettement.cs) : ici et pas dans une operation a eux,
-                // la huitieme du tribunal replierait toute sa barre du bas en un seul bouton (operations.ts, OPERATIONS_AU_PLUS).
                 new("État d'endettement",     "l'état d'un débiteur, néant compris", "PROC_ETATEND"),
                 new("Registre des réquisitions", "les états délivrés sur une période", "PROC_RRME"),
                 new("Statistiques des nantissements", "inscriptions, radiations, états, par type", "PROC_STATNANTI"),
-                // BATEAU, lot 7 du plan-502d009e (Pont/EcransGeneres/Bateaux.cs) : les fiches que greve une inscription sur bateau.
-                new("Bateaux et navires",    "leur fiche, leurs copropriétaires, leur état", "PROC_BATEAU")
+                new("Créanciers répertoriés", "créer, corriger, désactiver un créancier habituel", "PROC_CREANREP"),
+                new("Bateaux et navires",    "leur fiche, leurs copropriétaires, leur état", "PROC_BATEAU"),
+                new("Renouveler le privilège du Trésor", "les inscriptions d'un débiteur", "PROC_RENTP"),
+                new("Transférer des inscriptions", "d'un débiteur à un autre",      "PROC_TRA_INS"),
+                new("Supprimer une inscription", "saisie par erreur",               "PROC_XXINS")
             ])
         ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
@@ -679,6 +673,27 @@ public static class MenuAccueil
         "PROC_IMP_WIN", // Imprimantes du greffe
         "PROC_SUPERVISION", // Supervision
     };
+
+    /// <summary>LES MOTS DU GREFFIER pour un ecran que son nom ne porte pas (lot 9 du plan-502d009e, 31/12/2026) : Ctrl K « nantissement » doit ouvrir la saisie
+    /// et la recherche d'une inscription. Le nom reste premier : ces mots s'ajoutent a la recherche des ecrans (PlanTravail.TraitementsPour).</summary>
+    public static readonly IReadOnlyDictionary<string, string[]> MotsDuGreffier = new Dictionary<string, string[]>
+    {
+        ["PROC_CINS"] = [.. Suretes, "nouvelle inscription", "bordereau"],
+        ["PROC_RECHERCHE_INSCRIPTIONS"] = [.. Suretes, "consulter une inscription", "historique"],
+        ["PROC_ETATEND"] = ["état des inscriptions", "certificat de nantissement", "nantissement", "crédit-bail", "gage", "privilège", "état néant"],
+        ["PROC_RADINS"] = ["radiation", "mainlevée"],
+        ["PROC_REN"] = ["renouvellement", "péremption"],
+        ["PROC_XINS"] = ["correction d'inscription", "rectifier une inscription"],
+        ["PROC_MMA"] = ["mention marginale", "mention en marge", "subrogation", "cession de rang", "antériorité"],
+        ["PROC_INS_M"] = ["lots d'inscriptions"],
+        ["PROC_CREANREP"] = ["créancier habituel"],
+        ["PROC_BATEAU"] = ["hypothèque maritime", "hypothèque fluviale", "navire"],
+        ["PROC_XXINS"] = ["suppression d'inscription"],
+        ["PROC_TRA_INS"] = ["transfert d'inscriptions"],
+    };
+
+    private static string[] Suretes =>
+        ["nantissement", "crédit-bail", "gage", "privilège", "sûreté", "warrant", "location", "réserve de propriété", "hypothèque", "protêt", "sécurité sociale", "inaliénabilité"];
 
     /// <summary>Toutes les entrees : les ecrans des operations, puis les ecrans hors operation, puis les
     /// entrees qui ouvrent un ecran sur un groupe (<see cref="EntreeMenu.Groupe"/>). C'est ce qu'on cherche

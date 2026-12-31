@@ -1,67 +1,67 @@
 # Le nom du débiteur, sans la casse ; la plus récente d'abord (date, puis numéro). La base n'a aucun débiteur sur 008 : la ligne le dit.
 critere: Nom du débiteur = menuiserie rabot
 lignes:
-MENUISERIE RABOT | Inscription 2018N950007 · Nantissement fonds de commerce · du 02/06/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950007 ; Nantissement fonds de commerce ; 2018-06-02 ; En vigueur ;  ; 2099-01-02 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 2018N950006 · Nantissement fonds de commerce · du 01/06/2018 | Inscriptions | EnCours | [] | valeurs: 2018N950006 ; Nantissement fonds de commerce ; 2018-06-01 ; Périmée ;  ; 2099-01-01 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 2018N950002 · Nantissement fonds de commerce · du 05/05/2018 | Inscriptions | Validee | [] | valeurs: 2018N950002 ; Nantissement fonds de commerce ; 2018-05-05 ; Radiée ; 2020-01-10 ; 2100-05-05 ; 2000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 2018N950001 · Nantissement fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 2008N950005 · Nantissement fonds de commerce · du 01/05/2008 | Inscriptions | AFaire | [] | valeurs: 2008N950005 ; Nantissement fonds de commerce ; 2008-05-01 ; Sans péremption ;  ;  ; 5 000,00 FRF ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 1998N950004 · Nantissement fonds de commerce · du 07/05/1998 | Inscriptions | Validee | [] | valeurs: 1998N950004 ; Nantissement fonds de commerce ; 1998-05-07 ; Radiée ; 2005-01-10 ; 2008-05-07 ; 4000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 1998N950003 · Nantissement fonds de commerce · du 06/05/1998 | Inscriptions | EnCours | [] | valeurs: 1998N950003 ; Nantissement fonds de commerce ; 1998-05-06 ; Périmée ;  ; 2008-05-06 ; 3000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950007 · Nantissement de fonds de commerce · du 02/06/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950007 ; Nantissement de fonds de commerce ; 2018-06-02 ; En vigueur ;  ; 2099-01-02 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950006 · Nantissement de fonds de commerce · du 01/06/2018 | Inscriptions | EnCours | [] | valeurs: 2018N950006 ; Nantissement de fonds de commerce ; 2018-06-01 ; Périmée ;  ; 2099-01-01 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950002 · Nantissement de fonds de commerce · du 05/05/2018 | Inscriptions | Validee | [] | valeurs: 2018N950002 ; Nantissement de fonds de commerce ; 2018-05-05 ; Radiée ; 2020-01-10 ; 2100-05-05 ; 2000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950001 · Nantissement de fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement de fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2008N950005 · Nantissement de fonds de commerce · du 01/05/2008 | Inscriptions | AFaire | [] | valeurs: 2008N950005 ; Nantissement de fonds de commerce ; 2008-05-01 ; Sans péremption ;  ;  ; 5 000,00 FRF ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 1998N950004 · Nantissement de fonds de commerce · du 07/05/1998 | Inscriptions | Validee | [] | valeurs: 1998N950004 ; Nantissement de fonds de commerce ; 1998-05-07 ; Radiée ; 2005-01-10 ; 2008-05-07 ; 4000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 1998N950003 · Nantissement de fonds de commerce · du 06/05/1998 | Inscriptions | EnCours | [] | valeurs: 1998N950003 ; Nantissement de fonds de commerce ; 1998-05-06 ; Périmée ;  ; 2008-05-06 ; 3000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
 ---
 # En vigueur : ni radiée, ni périmée au jour de fraîcheur (007 y est, 006 qui périme ce jour-là n'y est pas).
 critere: Nom du débiteur = menuiserie rabot
 critere: État = En vigueur
 lignes:
-MENUISERIE RABOT | Inscription 2018N950007 · Nantissement fonds de commerce · du 02/06/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950007 ; Nantissement fonds de commerce ; 2018-06-02 ; En vigueur ;  ; 2099-01-02 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 2018N950001 · Nantissement fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950007 · Nantissement de fonds de commerce · du 02/06/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950007 ; Nantissement de fonds de commerce ; 2018-06-02 ; En vigueur ;  ; 2099-01-02 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950001 · Nantissement de fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement de fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
 ---
 # Radiées : même périmées.
 critere: Nom du débiteur = menuiserie rabot
 critere: État = Radiées
 lignes:
-MENUISERIE RABOT | Inscription 2018N950002 · Nantissement fonds de commerce · du 05/05/2018 | Inscriptions | Validee | [] | valeurs: 2018N950002 ; Nantissement fonds de commerce ; 2018-05-05 ; Radiée ; 2020-01-10 ; 2100-05-05 ; 2000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 1998N950004 · Nantissement fonds de commerce · du 07/05/1998 | Inscriptions | Validee | [] | valeurs: 1998N950004 ; Nantissement fonds de commerce ; 1998-05-07 ; Radiée ; 2005-01-10 ; 2008-05-07 ; 4000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950002 · Nantissement de fonds de commerce · du 05/05/2018 | Inscriptions | Validee | [] | valeurs: 2018N950002 ; Nantissement de fonds de commerce ; 2018-05-05 ; Radiée ; 2020-01-10 ; 2100-05-05 ; 2000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 1998N950004 · Nantissement de fonds de commerce · du 07/05/1998 | Inscriptions | Validee | [] | valeurs: 1998N950004 ; Nantissement de fonds de commerce ; 1998-05-07 ; Radiée ; 2005-01-10 ; 2008-05-07 ; 4000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
 ---
 # Périmées : la radiée 004 aussi, comme RIG v2 (péremption passée), et 006 le jour même.
 critere: Nom du débiteur = menuiserie rabot
 critere: État = Périmées
 lignes:
-MENUISERIE RABOT | Inscription 2018N950006 · Nantissement fonds de commerce · du 01/06/2018 | Inscriptions | EnCours | [] | valeurs: 2018N950006 ; Nantissement fonds de commerce ; 2018-06-01 ; Périmée ;  ; 2099-01-01 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 1998N950004 · Nantissement fonds de commerce · du 07/05/1998 | Inscriptions | Validee | [] | valeurs: 1998N950004 ; Nantissement fonds de commerce ; 1998-05-07 ; Radiée ; 2005-01-10 ; 2008-05-07 ; 4000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 1998N950003 · Nantissement fonds de commerce · du 06/05/1998 | Inscriptions | EnCours | [] | valeurs: 1998N950003 ; Nantissement fonds de commerce ; 1998-05-06 ; Périmée ;  ; 2008-05-06 ; 3000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950006 · Nantissement de fonds de commerce · du 01/06/2018 | Inscriptions | EnCours | [] | valeurs: 2018N950006 ; Nantissement de fonds de commerce ; 2018-06-01 ; Périmée ;  ; 2099-01-01 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 1998N950004 · Nantissement de fonds de commerce · du 07/05/1998 | Inscriptions | Validee | [] | valeurs: 1998N950004 ; Nantissement de fonds de commerce ; 1998-05-07 ; Radiée ; 2005-01-10 ; 2008-05-07 ; 4000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 1998N950003 · Nantissement de fonds de commerce · du 06/05/1998 | Inscriptions | EnCours | [] | valeurs: 1998N950003 ; Nantissement de fonds de commerce ; 1998-05-06 ; Périmée ;  ; 2008-05-06 ; 3000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
 ---
 # Le SIREN, avec ses espaces ; celui du second débiteur retrouve aussi l'inscription.
 critere: SIREN du débiteur = 515 020 028
 lignes:
-MENUISERIE RABOT | Inscription 2018N950001 · Nantissement fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950001 · Nantissement de fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement de fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
 ---
 # Le numéro de gestion du dossier, avec ses espaces.
 critere: Numéro de gestion = 2018 B 15021
 critere: État = En vigueur
 lignes:
-MENUISERIE RABOT | Inscription 2018N950007 · Nantissement fonds de commerce · du 02/06/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950007 ; Nantissement fonds de commerce ; 2018-06-02 ; En vigueur ;  ; 2099-01-02 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 2018N950001 · Nantissement fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950007 · Nantissement de fonds de commerce · du 02/06/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950007 ; Nantissement de fonds de commerce ; 2018-06-02 ; En vigueur ;  ; 2099-01-02 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950001 · Nantissement de fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement de fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
 ---
 # Le numéro d'inscription.
 critere: Numéro d'inscription = 2008N950005
 lignes:
-MENUISERIE RABOT | Inscription 2008N950005 · Nantissement fonds de commerce · du 01/05/2008 | Inscriptions | AFaire | [] | valeurs: 2008N950005 ; Nantissement fonds de commerce ; 2008-05-01 ; Sans péremption ;  ;  ; 5 000,00 FRF ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2008N950005 · Nantissement de fonds de commerce · du 01/05/2008 | Inscriptions | AFaire | [] | valeurs: 2008N950005 ; Nantissement de fonds de commerce ; 2008-05-01 ; Sans péremption ;  ;  ; 5 000,00 FRF ; MENUISERIE RABOT ; BANQUE DU RABOT
 ---
 # Le créancier et les types cochés.
 critere: Créancier = banque du rabot
 critere: Type = L
 lignes:
-Débiteur non renseigné | Inscription 2018L950008 · Location · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018L950008 ; Location ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ;  ; Non renseigné ; BANQUE DU RABOT
+Débiteur non renseigné | Inscription 2018L950008 · Location · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018L950008 ; Location ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ;  ; Sans débiteur ; BANQUE DU RABOT
 ---
 # Deux types cochés, et la période : ses deux bornes sont comprises.
 critere: Créancier = banque du rabot
 critere: Type = L,N
 critere: Date d'inscription = 2018-05-04|2018-05-05
 lignes:
-MENUISERIE RABOT | Inscription 2018N950002 · Nantissement fonds de commerce · du 05/05/2018 | Inscriptions | Validee | [] | valeurs: 2018N950002 ; Nantissement fonds de commerce ; 2018-05-05 ; Radiée ; 2020-01-10 ; 2100-05-05 ; 2000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 2018N950001 · Nantissement fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
-Débiteur non renseigné | Inscription 2018L950008 · Location · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018L950008 ; Location ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ;  ; Non renseigné ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950002 · Nantissement de fonds de commerce · du 05/05/2018 | Inscriptions | Validee | [] | valeurs: 2018N950002 ; Nantissement de fonds de commerce ; 2018-05-05 ; Radiée ; 2020-01-10 ; 2100-05-05 ; 2000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950001 · Nantissement de fonds de commerce · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950001 ; Nantissement de fonds de commerce ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ; 1502.50 ; MENUISERIE RABOT ; BANQUE DU RABOT
+Débiteur non renseigné | Inscription 2018L950008 · Location · du 04/05/2018 | Inscriptions | AFaire | [] | valeurs: 2018L950008 ; Location ; 2018-05-04 ; En vigueur ;  ; 2100-05-04 ;  ; Sans débiteur ; BANQUE DU RABOT
 ---
 # Jumeau : un jour de moins à la fin, 002 sort... une période d'un seul jour (du = au) est refusée comme dans RIG v2.
 critere: Nom du débiteur = menuiserie rabot
@@ -72,8 +72,8 @@ lignes:
 critere: Nom du débiteur = menuiserie rabot
 critere: Date d'inscription = 2018-06-01|
 lignes:
-MENUISERIE RABOT | Inscription 2018N950007 · Nantissement fonds de commerce · du 02/06/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950007 ; Nantissement fonds de commerce ; 2018-06-02 ; En vigueur ;  ; 2099-01-02 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 2018N950006 · Nantissement fonds de commerce · du 01/06/2018 | Inscriptions | EnCours | [] | valeurs: 2018N950006 ; Nantissement fonds de commerce ; 2018-06-01 ; Périmée ;  ; 2099-01-01 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950007 · Nantissement de fonds de commerce · du 02/06/2018 | Inscriptions | AFaire | [] | valeurs: 2018N950007 ; Nantissement de fonds de commerce ; 2018-06-02 ; En vigueur ;  ; 2099-01-02 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950006 · Nantissement de fonds de commerce · du 01/06/2018 | Inscriptions | EnCours | [] | valeurs: 2018N950006 ; Nantissement de fonds de commerce ; 2018-06-01 ; Périmée ;  ; 2099-01-01 ;  ; MENUISERIE RABOT ; BANQUE DU RABOT
 ---
 # Une date qui ne se lit pas ne retrouve rien.
 critere: Nom du débiteur = menuiserie rabot
@@ -84,5 +84,5 @@ lignes:
 texte: 2018B15021
 critere: État = Radiées
 lignes:
-MENUISERIE RABOT | Inscription 2018N950002 · Nantissement fonds de commerce · du 05/05/2018 | Inscriptions | Validee | [] | valeurs: 2018N950002 ; Nantissement fonds de commerce ; 2018-05-05 ; Radiée ; 2020-01-10 ; 2100-05-05 ; 2000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
-MENUISERIE RABOT | Inscription 1998N950004 · Nantissement fonds de commerce · du 07/05/1998 | Inscriptions | Validee | [] | valeurs: 1998N950004 ; Nantissement fonds de commerce ; 1998-05-07 ; Radiée ; 2005-01-10 ; 2008-05-07 ; 4000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 2018N950002 · Nantissement de fonds de commerce · du 05/05/2018 | Inscriptions | Validee | [] | valeurs: 2018N950002 ; Nantissement de fonds de commerce ; 2018-05-05 ; Radiée ; 2020-01-10 ; 2100-05-05 ; 2000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT
+MENUISERIE RABOT | Inscription 1998N950004 · Nantissement de fonds de commerce · du 07/05/1998 | Inscriptions | Validee | [] | valeurs: 1998N950004 ; Nantissement de fonds de commerce ; 1998-05-07 ; Radiée ; 2005-01-10 ; 2008-05-07 ; 4000.00 ; MENUISERIE RABOT ; BANQUE DU RABOT

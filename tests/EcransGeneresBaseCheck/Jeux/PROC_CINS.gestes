@@ -1,4 +1,4 @@
-# Les gestes de EcrivainInscriptionsEndettement (« Inscriptions d'endettement », PROC_CINS), joues dans l'ordre par la route POST, sur les lignes de
+# Les gestes de EcrivainInscriptionsEndettement (« Saisir une inscription », PROC_CINS), joues dans l'ordre par la route POST, sur les lignes de
 # PROC_CINS.sql. Format : en tete de tests/EcransGeneresBaseCheck/Program.cs (section 3c). Un refus n'ecrit rien ; chaque refus a son jumeau
 # accepte (meme borne, autre cote) : le bloc 4. Les inscriptions sont datees de 2025 (series ELM et EAR 2025 de PROC_CINS.sql).
 
@@ -50,9 +50,9 @@ valeur: Créancier › Nom du créancier = PEAC (FRANCE)
 valeur: Facturation › Client à facturer = L3CPT
 resultat: refuse
 erreur: Débiteur › Numéro de gestion = Aucun dossier RCS ne porte le numéro de gestion 2013B99999.
-erreur: Créancier › Adresse du créancier = « Adresse du créancier » est obligatoire pour « Nantissement fonds de commerce ».
-erreur: Créance › Montant total = « Montant total » est obligatoire pour « Nantissement fonds de commerce ».
-erreur: Bien concerné › Désignation du bien = L'étape « Bien concerné » est obligatoire pour « Nantissement fonds de commerce » : remplissez au moins un de ses champs.
+erreur: Créancier › Adresse du créancier = « Adresse du créancier » est obligatoire pour « Nantissement de fonds de commerce ».
+erreur: Créance › Montant total = « Montant total » est obligatoire pour « Nantissement de fonds de commerce ».
+erreur: Bien concerné › Désignation du bien = L'étape « Bien concerné » est obligatoire pour « Nantissement de fonds de commerce » : remplissez au moins un de ses champs.
 ---
 # 4. Une location de LOCATAIRE DU BANC au profit de PEAC (FRANCE) : la creance, l'inscription (ELM 2025, registre EAR 2025, peremption a 5 ans,
 #    renouvelable), le creancier et son domicile elu, le bien, le debiteur repris du dossier, la formalite, la demande CINS validee nommee
@@ -84,7 +84,7 @@ controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN (SELECT * FROM rcs.Form
 controle: SELECT Nom FROM rcs.DemandeLiee WHERE NumeroIndicatif = '2025L000001' => LOCATAIRE DU BANC (513133010) (INS_LM)
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + ISNULL(a.ARTUT_COMMENTAIRE, '') + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.NumeroIndicatif = '2025L000001' => 24-PNLM:| : LOCATAIRE DU BANC (513133010):titre / 24-121-1::lie
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.NumeroIndicatif = '2025L000001' AND f.FACTU_ID_CLIEN = 2603602 => 1
-controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Inscriptions d''endettement' AND Famille = 'dossier' AND Verbe = 'a cree' => 2
+controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Saisir une inscription' AND Famille = 'dossier' AND Verbe = 'a cree' => 2
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), '|', ISNULL(e.DMNED_VALEUR_ID_SOURCE, '-'), '|', e.DMNED_LIBELLE_SOURCE, '|', ISNULL(e.DMNED_LES_NUMEROS, '-'), '|', e.DMNED_TYPE_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(CONVERT(varchar(10), e.DMNED_ID_INFDS), 'sans info'), '|', e.DMNED_PHASE_TRAITEMENT), ' / ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.NumeroIndicatif = '2025L000001' => lettre d'envoi des endettements|INSCRIPTION|-1|Inscriptions|-|LIBRE|CABINET DU BANC LOT3|sans info|C / Récépissé d'inscription|INSCRIPTION|-1|Inscriptions|-|LIBRE|CABINET DU BANC LOT3|sans info|C / Facture|-|-|Inscriptions|-|LIBRE|CABINET DU BANC LOT3|sans info|C / Bordereau de numérisation|INSCRIPTION|-1|Inscriptions|-|ENTITE|Document interne|sans info|C
 ---
 # 5. « Réclamer » sans code du motif : RIG v2 n'active « Réclamer » et « Refuser » qu'avec un motif (ETP_RECLAM_REFUS.cs:443) -- EN ROUGE sur
@@ -111,7 +111,7 @@ valeur: Réclamation ou refus › Décision = Réclamer
 valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
 resultat: fait
-contient: Réclamation de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée, demande
+contient: Réclamation de l'inscription (Location) sur LOCATAIRE DU BANC (513133010) enregistrée, demande
 contient: motif 9LIB : Veuillez joindre le contrat de location ; non facturée ; éditions mises dans la file : Lettre de réclam - inscriptions.
 controle: SELECT CONCAT(d.Etat, '|', CONVERT(int, d.EstEnCours), '|', ISNULL(CONVERT(varchar(20), d.IdSurete), 'sans inscription'), '|', CASE WHEN d.ValideeLe IS NULL THEN 'non validee' ELSE 'datee' END, '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS' AND d.NumeroIndicatif = '513133010' => N|0|sans inscription|datee|Inscription de type L (INS_LM) en date du 13/06/2025 à l'encontre de LOCATAIRE DU BANC 513133010
 controle: SELECT STRING_AGG(CONCAT(e.TypeReclamation, ':', CONVERT(int, e.EstSurvenue), ':', CAST(e.FraisReclamation AS decimal(9,2)), ':', dt.EtatDemande, ':', ISNULL(CONVERT(varchar(20), dt.RecueLe, 112), 'sans reception'), ':', m.Motif, ':', m.Ordre, ':', CONVERT(int, m.EstLeve), ':', m.Texte), ',') FROM rcs.DemandeLiee AS d JOIN rcs.Reclamation AS e ON e.IdDemande = d.Id JOIN rcs.ReclamationSuite AS dt ON dt.IdReclamation = e.Id JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = e.Id WHERE d.CodeFonction = 'CINS' AND d.NumeroIndicatif = '513133010' => EIMQPIE:1:0.00:N:sans reception:9LIB:1:0:Veuillez joindre le contrat de location
@@ -182,7 +182,7 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Le contrat n'est pas signé
 valeur: Réclamation ou refus › Envoi en recommandé = true
 resultat: fait
-contient: Refus de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistré, demande
+contient: Refus de l'inscription (Location) sur LOCATAIRE DU BANC (513133010) enregistré, demande
 contient: motif 9LIB : Le contrat n'est pas signé
 controle: SELECT CONCAT(d.Etat, '|', CONVERT(int, d.EstEnCours), '|', ISNULL(CONVERT(varchar(20), d.IdSurete), 'sans inscription'), '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS' AND d.Etat = 'O' AND d.NumeroIndicatif = '513133010' => O|0|sans inscription|Inscription de type L (INS_LM) en date du 14/06/2025 à l'encontre de LOCATAIRE DU BANC 513133010
 controle: SELECT STRING_AGG(CONCAT(e.TypeReclamation, ':', CONVERT(int, e.EstSurvenue), ':', ISNULL(dt.EtatDemande, '-'), ':', ISNULL(m.Motif, '-'), ':', CASE WHEN e.FraisRefus IS NULL THEN 'sans frais de refus' ELSE 'frais' END), ',') WITHIN GROUP (ORDER BY e.Id) FROM rcs.DemandeLiee AS d JOIN rcs.Reclamation AS e ON e.IdDemande = d.Id LEFT JOIN rcs.ReclamationSuite AS dt ON dt.IdReclamation = e.Id LEFT JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = e.Id WHERE d.CodeFonction = 'CINS' AND d.Etat = 'O' AND d.NumeroIndicatif = '513133010' => EIMQPIE:1:O:9LIB:sans frais de refus,RETOURNER:1:-:-:sans frais de refus
@@ -271,9 +271,9 @@ valeur: Créance › Montant total = 1234,56
 valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = 24-PNPTRS · commentaire : | : LOCATAIRE DU BANC (513133010)
 resultat: fait
-contient: Inscription 2025T000001 (Privilège du trésor) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de POLE DE RECOUVREMENT SPECIALISE DE L'ISERE (registre 25e0000003, péremption le 16/06/2029)
+contient: Inscription 2025T000001 (Privilège du Trésor) du 16/06/2025 enregistrée sur LOCATAIRE DU BANC (513133010) au profit de POLE DE RECOUVREMENT SPECIALISE DE L'ISERE (registre 25e0000003, péremption le 16/06/2029)
 contient: elle renouvelle l'inscription 2023T000101, radiée le 16/06/2025 et devenue non renouvelable, une mention en marge sur chacune
-contient: Frais postaux au poids du type T : le greffe facture 801
+contient: Frais postaux au poids : le greffe facture 801
 controle: SELECT CONCAT(n.TypeSurete, '|', n.NumeroRegistre, '|', CONVERT(varchar(8), n.DatePeremption, 112), '|', CONVERT(int, n.EstRenouvelable), '|', CASE WHEN n.IdSuretePrecedente = 1313104 THEN 'renouvelle 1313104' ELSE 'sans lien' END) FROM rcs.Surete AS n WHERE n.NumeroInscription = '2025T000001' => T|25e0000003|20290616|1|renouvelle 1313104
 controle: SELECT CONCAT(CONVERT(int, o.EstRenouvelable), '|', CASE WHEN o.ModifieeLe = CAST(GETDATE() AS date) THEN 'maj du jour' ELSE 'pas mise a jour' END) FROM rcs.Surete AS o WHERE o.Id = 1313104 => 0|maj du jour
 controle: SELECT STRING_AGG(CONCAT(r.IdSurete, '|', CONVERT(varchar(8), r.DateEffet, 112), '|', r.NumeroRegistre, '|', ISNULL(r.Texte, 'sans texte')), ' / ') FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Radiation') AS r WHERE r.IdSurete = 1313104 => 1313104|20250616|23e0000101|sans texte
@@ -649,7 +649,7 @@ valeur: Acte d'endettement › Code de l'acte = NOT
 valeur: Acte d'endettement › Date de l'acte = 2025-07-01
 valeur: Acte d'endettement › Auteur de l'acte = Maître DUPONT
 resultat: refuse
-erreur: Acte d'endettement › Code de l'acte = « Privilège du trésor » n'a pas d'acte d'endettement : retirez l'acte.
+erreur: Acte d'endettement › Code de l'acte = « Privilège du Trésor » n'a pas d'acte d'endettement : retirez l'acte.
 ---
 # Lot 28 (D1). Une date d'inscription ILLISIBLE : EN ROUGE sur la date, rien d'ecrit, et PAS une erreur technique (500) : les parametres du type (EtatActeEnd,
 #   EtatWarrant...) se lisent a une date que la saisie n'a pas donnee. Jumeau accepte : Apres/PROC_CINS.gestes, bloc (A2) (la meme saisie, date lisible).
@@ -855,7 +855,7 @@ valeur: Créancier › Adresse du créancier = 29 rue du Louvre
 valeur: Créancier › Code postal = 75002
 valeur: Créancier › Ville = Paris
 resultat: refuse
-erreur: Inscription › Type d'inscription = La formalité RSM D2601313204 porte une inscription de type L (catégorie de sûreté CL) : choisissez ce type.
+erreur: Inscription › Type d'inscription = La demande d'Infogreffe D2601313204 porte une inscription « Location » : choisissez ce type.
 ---
 # Lot 38 (R9), revu au lot 52. Une RÉCLAMATION de la formalité RSM au motif 9LIB, qui n'a pas de code Infogreffe : une formalité RSM ne prend que les motifs
 #   traduisibles vers Infogreffe (ULT_COMBO_CODE_MOTIF.cs:26, MotifInfogreffe) -- EN ROUGE sur le code du motif. Jumeau : Apres « Lot 52 (S1) », le motif RSMPIECE.
@@ -884,7 +884,7 @@ valeur: Créancier › Code postal = 69002
 valeur: Créancier › Ville = Lyon
 resultat: verifie
 contient: Facture prévue :
-contient: pour le nouveau client divers PM CREANCIER VERIFIER LOT38
+contient: pour le nouveau client divers CREANCIER VERIFIER LOT38
 ---
 # Lot 38 (R10). Le PREMIER créancier tenu aux mêmes contrôles que les « Autres créanciers » (colonnes de CREANCIER : forme 10, SIREN, ville du RCS = code
 #   du greffe sur 4) : une ville en toutes lettres, une forme trop longue et un SIREN de 7 chiffres, EN ROUGE sur leurs champs, rien d'écrit. Avant ce bloc,

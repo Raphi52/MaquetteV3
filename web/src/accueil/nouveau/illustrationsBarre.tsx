@@ -159,8 +159,8 @@ export const DESSINS_HAUT: Readonly<Record<string, ReactNode>> = {
     <Perle x={14.5} y={11.5} r={4} />
   </>,
 
-  // Les cas particuliers de l'endettement : deux certificats, l'un passe a l'autre.
-  'Endettement, cas particuliers': <>
+  // Les etats et registres de l'endettement : deux certificats, l'un passe a l'autre.
+  'États et registres': <>
     <Pave en={[0, 1, 12, 9]} r={1.4} fond={metal} />
     <Trait d="M2.5 4h6M2.5 6.5h4" />
     <Pave en={[8, 9, 12, 10]} r={1.4} fond={ivoire} />

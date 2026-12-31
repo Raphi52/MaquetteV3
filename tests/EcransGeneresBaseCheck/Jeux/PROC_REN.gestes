@@ -3,7 +3,7 @@ geste: Enregistrer
 ids: I1102006
 valeur: Décision › Décision = Renouveler
 resultat: refuse
-contient: type T
+contient: privilège du Trésor
 ---
 geste: Enregistrer
 ids: I1102007

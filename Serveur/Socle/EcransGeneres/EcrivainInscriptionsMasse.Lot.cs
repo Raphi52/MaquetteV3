@@ -15,7 +15,7 @@ internal sealed partial class EcrivainInscriptionsMasse
     private const int BordereauxMax = 60;
 
     /// <summary>Les quatre cases « Impression des bordereaux » (ListeTypeImpression.vb), dans l'ordre du reglage IM_EDITER_BORDEREAU.</summary>
-    internal const string BordereauxEnAttente = "Inscriptions en attente de validation dans RIG", BordereauxAcceptees = "Inscriptions validées acceptées",
+    internal const string BordereauxEnAttente = "Inscriptions en attente de validation", BordereauxAcceptees = "Inscriptions validées acceptées",
         BordereauxRejetees = "Inscriptions validées rejetées", BordereauxReservees = "Inscriptions réservées";
 
     private static async Task<(List<Lot> Lots, IssueGeste? Refus)> LotsVisesAsync(GesteEnCours geste, CancellationToken ct)
@@ -77,8 +77,8 @@ internal sealed partial class EcrivainInscriptionsMasse
         var bons = new List<Lot>();
         foreach (var lot in lots)
         {
-            var motif = lot.Fige ? "Le lot en cours de validation a déjà été validé dans RIG. Il ne peut pas être revalidé."
-                : lot.Etat != "T" || recues[lot.Id].Any(i => i.Etat is not ("V" or "N" or "R")) ? "Le lot en cours de validation n'a pas été traité. Traiter toutes les inscriptions du lot avant de valider dans RIG."
+            var motif = lot.Fige ? "Le lot a déjà été validé : il ne peut plus l'être."
+                : lot.Etat != "T" || recues[lot.Id].Any(i => i.Etat is not ("V" or "N" or "R")) ? "Le lot n'est pas entièrement traité : acceptez ou rejetez toutes ses inscriptions, puis validez-le."
                 : lot.NomCreancier.Length == 0 ? "Aucun créancier n'est associé au lot." : null;
             foreach (var i in recues[lot.Id])
             {
@@ -127,7 +127,7 @@ internal sealed partial class EcrivainInscriptionsMasse
             traces.Add(new TraceGeste("demande", $"le lot d'inscriptions {lot.Numero}", Texte(lot.Id), "a modifie", new { Etat = LibelleEtat(lot.Etat) },
                 new { Etat = LibelleEtat("V"), Demande = globale.Numero, Inscriptions = creees }));
         }
-        var message = $"{Nommer("", bons, " validé" + (bons.Count > 1 ? "s" : "") + " dans RIG :")} -- {acceptees} inscription{(acceptees > 1 ? "s" : "")} créée{(acceptees > 1 ? "s" : "")}, {rejetees} rejetée{(rejetees > 1 ? "s" : "")}."
+        var message = $"{Nommer("", bons, " validé" + (bons.Count > 1 ? "s" : ""))} : {acceptees} inscription{(acceptees > 1 ? "s" : "")} créée{(acceptees > 1 ? "s" : "")}, {rejetees} rejetée{(rejetees > 1 ? "s" : "")}."
                       + (sansBordereaux > 0 ? " Le lot contient plus de 60 inscriptions : ses bordereaux ne sont pas édités, imprimez-les depuis la liste." : "");
         return new IssueGeste.Fait(message, [.. traces], [.. bons.Select(Cle)]) { Erreurs = [.. rouges], Editions = await EditionsV2.DuGesteAsync(geste, demandes, ct) };
     }
@@ -137,7 +137,7 @@ internal sealed partial class EcrivainInscriptionsMasse
     {
         if (i.Type.Length == 0) return "le type d'inscription est vide.";
         if (i.Date is null) return "la date d'inscription est vide.";
-        if (regles is null || regles.Serie.Length == 0) return $"la file de numérotation du type {i.Type} est vide.";
+        if (regles is null || regles.Serie.Length == 0) return $"la numérotation « {Contrats.EcransGeneres.TypesInscription.Libelle(i.Type) ?? i.Type} » n'est pas réglée : prévenez votre informaticien.";
         if (i.Etat == "N") return i.LibelleMotif.Length == 0 ? "le motif du rejet est vide." : null;
         if (i.Debiteurs.Length == 0) return "aucun débiteur.";
         foreach (var d in i.Debiteurs)

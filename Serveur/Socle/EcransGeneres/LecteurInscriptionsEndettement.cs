@@ -4,7 +4,7 @@ using RigV3.Contrats.EcransGeneres;
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// La liste de « Inscriptions d'endettement » (PROC_CINS) : les demandes CINS du greffe, avec leur inscription et son premier débiteur. Plan-0b5d53ce,
+/// La liste de « Saisir une inscription » (PROC_CINS) : les demandes CINS du greffe, avec leur inscription et son premier débiteur. Plan-0b5d53ce,
 /// lot 13 (03/12/2026). L'écrivain : EcrivainInscriptionsEndettement.cs.
 ///
 /// SOURCE (ancien RIG) : la grille de la saisie en masse, PROC_CINSM.MetierGridData (PROC_CINSM.cs:92-130) -- le numéro et la date de l'inscription,

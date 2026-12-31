@@ -406,7 +406,8 @@ export interface ChampEcranVue {
 export interface GesteInscritVue { source: string; libelle: string; remplit: Record<string, string>; coche?: string | null; cumule?: string | null; si?: string[] | null; demande?: string[] | null }
 /** Ce qui est inscrit au dossier d'une saisie, et ses listes de codes (Contrats/EcransGeneres/ChoixEcran.cs). */
 export interface InscritVue { qualite: string; nom: string; detail: string; donnees: Record<string, string> }
-export interface CodeVue { code: string; libelle: string }
+/** libelleSeul : l'ecran ne montre pas le code (« Acte notarié »). */
+export interface CodeVue { code: string; libelle: string; libelleSeul?: boolean }
 export interface ChoixEcranVue { dossier: string | null; motif?: string | null; inscrits: Record<string, InscritVue[]>; listes: Record<string, CodeVue[]>; regles?: Record<string, RegleDeSaisieVue> }
 /** Ce qu'une valeur choisie impose a la saisie (RegleDeSaisie) ; champs : par etape ou par cle « Étape › Champ ». */
 export interface RegleDeSaisieVue { libelle: string; validite?: string | null; multiples: string[]; champs: Record<string, RegleDeChampVue> }

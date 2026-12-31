@@ -10,6 +10,7 @@ les gestes au clavier sont dans la fiche « Ancienne touche, nouvelle touche » 
 |---|---|---|
 | `PROC_ACTREJ` | Actes rejetes par Infogreffe | Actes rejetés |
 | `PROC_ACTREJ_CMD_WEB` | Commandes web rejetees | Actes web non transmis |
+| `PROC_BATEAU` | Navires | Bateaux et navires |
 | `PROC_BEN` | Beneficiaires effectifs | Rechercher un bénéficiaire |
 | `PROC_FACTURE` | Facture | Factures |
 | `PROC_FCLIENT` | Fiche client | Fiches clients |

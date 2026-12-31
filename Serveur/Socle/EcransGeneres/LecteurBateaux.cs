@@ -84,12 +84,12 @@ internal sealed class LecteurBateaux : IRechercheEcran, IFicheEcran, IChoixEcran
         await using (var r = await LectureV2.LireAsync(baseGreffe, Part.Requete, ct, new SqlParameter("@id", cle)))
             while (await r.ReadAsync(ct)) parts.Add(Part.Lire(r));
         var inscriptions = await CriteresConsultation.SousListeAsync(baseGreffe, $"""
-            SELECT s.Id, s.NumeroInscription, s.DateInscription, COALESCE(NULLIF(RTRIM(t.Libelle), ''), s.TypeSurete) AS Type,
+            SELECT s.Id, s.NumeroInscription, s.DateInscription, s.TypeSurete AS Type, t.Libelle AS TypeClair,
                    (SELECT STRING_AGG(COALESCE(NULLIF(p.Denomination, ''), p.Designation), ', ') WITHIN GROUP (ORDER BY p.Ordre, p.Id) FROM rcs.PartieSureteNommee AS p WHERE p.IdSurete = s.Id AND p.Qualite = N'Debiteur') AS Debiteurs,
                    CASE WHEN {Radiee} THEN N'Radiée' WHEN s.DatePeremption < @jour THEN N'Périmée' ELSE N'En vigueur' END AS Situation
             FROM rcs.Navire AS b JOIN rcs.Navire AS a ON {MemeBateau("a")} JOIN rcs.Surete AS s ON s.IdNavire = a.Id LEFT JOIN rcs.TypeSurete AS t ON t.Code = s.TypeSurete
             WHERE b.Id = @id ORDER BY s.DateInscription DESC, s.Id DESC
-            """, r => [FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription")), FormeLigne.Texte(r, "Type"), FormeLigne.Texte(r, "Debiteurs"),
+            """, r => [FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription")), LecteurRechercheInscriptions.Clair(FormeLigne.Texte(r, "TypeClair"), FormeLigne.Texte(r, "Type")), FormeLigne.Texte(r, "Debiteurs"),
                        FormeLigne.Texte(r, "Situation"), FormeLigne.Texte(r, "Id")],
             ct, new SqlParameter("@id", cle), new SqlParameter("@jour", maintenant.Date));
         var anciennes = await CriteresConsultation.SousListeAsync(baseGreffe, $"""
@@ -114,7 +114,7 @@ internal sealed class LecteurBateaux : IRechercheEcran, IFicheEcran, IChoixEcran
         var listes = (await InscritsDuDossier.ListesAsync(baseGreffe, ct)).Where(l => l.Key is "civilites" or "formes" or "nationalites").ToDictionary(l => l.Key, l => l.Value);
         listes["ports"] = QuartiersMaritimes.Choix();
         listes["domaines"] = await InscritsDuDossier.CodesAsync(baseGreffe, $"SELECT Code, Libelle FROM {ListeDeCodes.Fermees["TYPE_DOMAINE_COMMERCE_NAVIRE"]} AS f ORDER BY 2", ct);
-        return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes);
+        return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), CodeAChoisir.SansCodes(listes));
     }
 }
 

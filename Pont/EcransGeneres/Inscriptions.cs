@@ -19,7 +19,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
     [
         new DescripteurEcran
         {
-            Code = "PROC_CINS", Titre = "Inscriptions d'endettement", Sujet = "inscriptions d'endettement",
+            Code = "PROC_CINS", Titre = "Saisir une inscription", Sujet = "inscriptions d'endettement",
             Forme = FormeEcran.Saisie,
             Recherche = "Rechercher un débiteur, un SIREN, un numéro d'inscription…",
             Criteres = ["Numéro de gestion ou SIREN du débiteur", "Type d'inscription", "Créancier"],
@@ -184,16 +184,7 @@ public sealed class DomaineInscriptions : IDomaineEcrans
 
     /// <summary>Les types d'inscription saisissables (TYPE_INSCRIPTION de RIG_DEV, lue le 03/12/2026 HORS GARDE-FOU : à reconfirmer au lot 17) : « code · libellé » ; l'ecrivain lit le
     /// code. H, Q, SF, SM et JF portent sur un bateau (EcrivainInscriptionsEndettement.Bateau.cs).</summary>
-    internal static readonly string[] TypesInscription =
-    [
-        "A · Nantissement fonds artisanal", "B · Nantissement fonds agricole", "C · Crédit bail", "D · Déclaration de créance",
-        "E · Certificat de non paiement", "F · Prêt et délai", "G · Gage sans dépossession", "H · Hypothèque fluviale", "I · Mesure d'inaliénabilité",
-        "J · Nantissement judiciaire", "JF · Propriété d'un bateau", "K · Gage des stocks", "L · Location", "M · Privilège de l'ANAEM", "N · Nantissement fonds de commerce",
-        "NP · Nantissements de parts de sociétés", "O · Nantissement outillage", "P · Protêt", "Q · Hypothèque maritime", "R · Réserve de propriété",
-        "S · Sécurité sociale", "SF · Saisie d'un bateau", "SM · Saisie d'un navire", "SP · Saisie pénale de fonds de commerce", "T · Privilège du trésor", "U · Insalubrité",
-        "V · Privilège de vendeur", "W · Warrant", "WA · Warrants agricoles", "X · Proxénétisme", "Y · Nantissement parts sociales SCI",
-        "Z · Nantissement judiciaire parts SCI",
-    ];
+    internal static readonly string[] TypesInscription = RigV3.Contrats.EcransGeneres.TypesInscription.Choix;
 
     /// <summary>Les greffes de la liste « Ville du RCS » (RIG v2 : ULT_COMBO_CODE_GREFFE, CODE_GREFFE où R_CODEGREFFE_UTILISABLE_SAISIE = 1, ULT_COMBO_CODE_GREFFE.cs:9-10),
     /// « code · libellé » par libellé : les 155 de la copie de RIG_DEV (rigv3_rep_RIGDEV_v3_20261204_110028, lue le 12/12/2026) ; l'écrivain lit le code et le contrôle

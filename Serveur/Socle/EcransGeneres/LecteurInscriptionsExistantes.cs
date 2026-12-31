@@ -199,7 +199,7 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
         if (await DemandeInscriptionV2.LireAsync(lire, inscription, false, ct) is not { } i || await ListeInscriptions.ViseeAsync(baseGreffe, inscription, ct) is not { } visee) return null;
         var motif = etat is "V" or "T" or "O" ? ListeInscriptions.Close(libelle)
             : await EtatMaritimeV2.RefusAsync(lire, i, Entree.EnVigueur ? EtatMaritimeV2.Geste.Radier : EtatMaritimeV2.Geste.Modifier, ct) is { } attente ? ListeInscriptions.EnPhrase(attente)
-            : Entree.Renouvelable && i.Type == TypeTresor ? "une inscription du Trésor se renouvelle en saisissant la nouvelle, dans « Inscriptions d'endettement »"
+            : Entree.Renouvelable && i.Type == TypeTresor ? "une inscription du Trésor se renouvelle en saisissant la nouvelle, dans « Saisir une inscription »"
             : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, demande, Entree.EnVigueur && etat != "N", Entree.Renouvelable, DemandeInscriptionV2.LibelleTraitement, ct) is { } refus ? ListeInscriptions.EnPhrase(refus) : null;
         var travail = await EcrivainMentionsEnMarge.DateTravailAsync(lire, maintenant, ct);
         (DateTime? Date, string Texte) radiation = (null, "");
@@ -274,6 +274,9 @@ internal sealed class LecteurRenouvellementInscription() : LecteurInscriptionsEx
             effet = $"Décision « {EcrivainRenouvellementInscription.Renouveler} » : une nouvelle inscription est créée ({clair.ToLowerInvariant()}){(jusque.Length > 0 ? $", valable jusqu'au {jusque}" : "")}, et {i.Numero} est radiée par caducité au {FormeLigne.Date(travail)}. " +
                     "Éditions produites : la lettre d'envoi, la facture, le certificat de mention en marge et le bordereau de numérisation.";
         }
+        // Radiée ou périmée : rien ne sera créé, la section le dit au lieu de « Non lu dans la base par la V3 » (vu à l'écran le 31/12/2026).
+        else neuve.Add(new SectionFiche(EcrivainRenouvellementInscription.SectionNouvelle,
+            [new("Type", ""), new("Date d'inscription", ""), new("Nouvelle péremption", ""), new("Ancienne inscription", $"{i.Numero}, qui ne se renouvelle plus")]));
         return ([
             .. neuve,
             .. Decision(ouverte, SansLettreEnvoi, SansFacture, EcrivainMentionsEnMarge.SansCertificat, SansBordereau, SansLettreDecision, SansLettreRecommandee),

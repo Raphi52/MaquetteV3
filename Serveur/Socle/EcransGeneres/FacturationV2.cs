@@ -255,9 +255,21 @@ internal static class FacturationV2
             return texte;
         }
 
+        /// <summary>Le même compte rendu, pour l'agent devant l'écran : le client par son nom, sans abrégé ni codes d'articles
+        /// (ils se lisent sur la facture). Partie endettement (31/12/2026, conv-3353).</summary>
+        public string Clair()
+        {
+            var nom = ClientNom.StartsWith("PM ", StringComparison.Ordinal) ? ClientNom[3..] : ClientNom;
+            var texte = $"facture n° {Facture.Numero} de {CriteresConsultation.Euros(Facture.Ttc)} TTC (dont TVA {CriteresConsultation.Euros(Facture.Tva)})" +
+                        (nom.Length == 0 ? "" : ClientCree is null ? $" pour {nom}" : $" pour le nouveau client divers {nom}");
+            if (Encaissement is not null) texte += $", encaissement de {CriteresConsultation.Euros(MontantEncaisse ?? 0)} ({Mode})";
+            if (Recu) texte += ", son reçu dans la file des éditions";
+            if (Ignores.Count > 0) texte += $" ; non facturés (absents ou en sommeil dans les tarifs du greffe) : {string.Join(", ", Ignores)}";
+            return texte;
+        }
+
         /// <summary>Le client divers repris en sommeil et remis en activité (Client.cs:505-506) ; null sinon.</summary>
         public (int Id, string Abrege)? Reactive { get; init; }
-
         /// <summary>Vrai : le reçu de l'encaissement est mis dans la file des éditions (« Éditer un reçu », EcrireRecuAsync).</summary>
         public bool Recu { get; init; }
 
@@ -296,7 +308,6 @@ internal static class FacturationV2
 
         /// <summary>Le client divers repris en sommeil et remis en activité (Client.cs:505-506) ; null sinon.</summary>
         public (int Id, string Abrege)? Reactive { get; init; }
-
         /// <summary>Vrai : le reçu de l'encaissement est mis dans la file des éditions.</summary>
         public bool Recu { get; init; }
 
@@ -518,7 +529,7 @@ internal static class FacturationV2
         geste.Proposer(Etape, ChampArticles, string.Join("\n", lignes.Select(Proposee)));
         if (client.Id is not null && Saisi(geste, ChampClient).Length == 0) geste.Proposer(Etape, ChampClient, client.Abrege);
         if (expedition?.Id is not null && Saisi(geste, ChampExpedition).Length == 0) geste.Proposer(Etape, ChampExpedition, expedition.Abrege);
-        var nomClient = string.Join(" ", new[] { client.Civilite, client.Nom, client.Prenom ?? "" }.Where(x => x.Length > 0));
+        var nomClient = string.Join(" ", new[] { client.Civilite is "PM" ? "" : client.Civilite, client.Nom, client.Prenom ?? "" }.Where(x => x.Length > 0));
         geste.Calculer($"Facture prévue : {lignes.Count} article{(lignes.Count > 1 ? "s" : "")}, {CriteresConsultation.Euros(ttc)} TTC dont " +
                        $"{CriteresConsultation.Euros(tva)} de TVA, pour " +
                        (client.Id is null ? $"le nouveau client divers {nomClient} (créé à l'enregistrement, adresse du {client.Origine ?? "siège"})" : $"le client {client.Abrege}") +
@@ -622,8 +633,7 @@ internal static class FacturationV2
     /// [· commentaire : texte] » -- relue telle quelle par « Créer » (code, quantité, commentaire).</summary>
     internal static string Proposee(LigneTarifee l)
     {
-        var libelle = l.Libelle.Length > 60 ? l.Libelle[..59].TrimEnd() + "…" : l.Libelle;
-        return $"{(l.Composant ? Compose + " " : "")}{l.Code}{(l.Quantite == 1 ? "" : $" x {l.Quantite}")} · {libelle} · {CriteresConsultation.Euros(l.PrixUht)} HT · " +
+        return $"{(l.Composant ? Compose + " " : "")}{l.Code}{(l.Quantite == 1 ? "" : $" x {l.Quantite}")} · {l.Libelle} · {CriteresConsultation.Euros(l.PrixUht)} HT · " +
                $"TVA {l.Taux.ToString("0.##", CultureInfo.GetCultureInfo("fr-FR"))} % · {CriteresConsultation.Euros(l.Ttc)} TTC" +
                (l.DeboursLibre ? $" · débours : {l.Autre.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"))}" : "") + (l.Commentaire is { Length: > 0 } commentaire ? SeparateurCommentaire + commentaire : "");
     }

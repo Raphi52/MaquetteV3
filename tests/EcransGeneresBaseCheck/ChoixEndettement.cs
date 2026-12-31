@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using RigV3.Contrats.EcransGeneres;
 
-/// <summary>LES LISTES ET LES REGLES DE L'ENDETTEMENT, par la vraie route (plan-502d009e, lot 1, 30/12/2026) : ce que l'ecran « Inscriptions d'endettement » recoit de la base du greffe
+/// <summary>LES LISTES ET LES REGLES DE L'ENDETTEMENT, par la vraie route (plan-502d009e, lot 1, 30/12/2026) : ce que l'ecran « Saisir une inscription » recoit de la base du greffe
 /// (EcranGenere.Choix) : les listes de choix en clair et la regle de chaque type. La regle elle-meme est comparee a RIG v2 dans tests/EcransGeneresCheck/ReglesParType.cs.</summary>
 static class ChoixEndettement
 {

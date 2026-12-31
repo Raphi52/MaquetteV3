@@ -76,7 +76,7 @@ valeur: Réclamation ou refus › Décision = Mettre en attente
 valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Demande de pièces au client
 resultat: fait
-contient: Mise en attente de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée, demande
+contient: Mise en attente de l'inscription (Location) sur LOCATAIRE DU BANC (513133010) enregistrée, demande
 contient: motif 9LIB : Demande de pièces au client ; non facturée
 controle: SELECT STRING_AGG(CONCAT(d.Etat, '|', CONVERT(int, d.EstEnCours), '|', ISNULL(CONVERT(varchar(20), d.IdSurete), 'sans inscription'), '|', d.NumeroIndicatif), ' / ') FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS' AND d.Etat = 'W' => W|0|sans inscription|513133010
 controle: SELECT STRING_AGG(CONCAT(e.TypeReclamation, ':', dt.EtatDemande, ':', m.Motif, ':', CONVERT(int, m.EstLeve)), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Reclamation AS e ON e.IdDemande = d.Id JOIN rcs.ReclamationSuite AS dt ON dt.IdReclamation = e.Id JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = e.Id WHERE d.CodeFonction = 'CINS' AND d.Etat = 'W' => EIMQPIE:W:9LIB:0
@@ -242,7 +242,7 @@ valeur: Créancier › Ville = Grenoble
 valeur: Créance › Montant total = 1234,56
 valeur: Facturation › Facturer les frais postaux = true
 resultat: fait
-contient: Frais postaux au poids du type T : 801 facturé.
+contient: Frais postaux au poids : 801 facturé.
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = a.ARTUT_NUM_DEMANDE JOIN rec.Client AS c ON c.Id = f.FACTU_ID_CLIEN WHERE c.Nom = 'BANQUE TEST LOT28' AND a.ARTUT_CODE_ARTICLE = '801' => 1
 ---
 # CNF-A1. Le certificat de non-faillite d'un débiteur SANS procédure collective ni mention (LOCATAIRE DU BANC, 2013B13301) : accepté, la commande
@@ -335,7 +335,7 @@ valeur: Parts nanties › Sociétés dont les parts sont nanties = [{"SIREN":"51
 valeur: Facturation › Articles = 24-PNLM
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
-contient: Inscription 2025NP00001 (Nantissements de parts de sociétés) du 11/07/2025
+contient: Inscription 2025NP00001 (Nantissement de parts de sociétés) du 11/07/2025
 contient: ; parts nanties de PARTS DU BANC, émettrice de chaque débiteur ;
 controle: SELECT CONCAT(e.Siren, '|', e.Denomination, '|', e.IdDossier) FROM rcs.PartieSureteNommee AS e WHERE e.Qualite = 'SocieteEmettrice' AND e.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'NP') => 513133100|PARTS DU BANC|1313310
 controle: SELECT CONCAT(b.CategorieBien, '|', b.Description, '|', p.Nombre, '|', p.Monnaie, '|', CONVERT(int, p.EstCreancierAgree)) FROM rcs.BienGreve AS b JOIN rcs.PartsNantiesNommees AS p ON p.IdBienGreve = b.Id WHERE b.IdSurete = (SELECT MAX(i.Id) FROM rcs.Surete AS i WHERE i.TypeSurete = 'NP') => 12|Parts sociales de la SELARL PARTS DU BANC|100|EUR|0
@@ -399,7 +399,7 @@ valeur: Réclamation ou refus › Décision = Réclamer
 valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Pièce manquante
 resultat: fait
-contient: Réclamation de l'inscription de type L (Location) sur LOCATAIRE DU BANC (513133010) enregistrée
+contient: Réclamation de l'inscription (Location) sur LOCATAIRE DU BANC (513133010) enregistrée
 controle: SELECT CONCAT(c.Type, '|', ad.NomVoie, '|', ad.CodePostal, '|', ad.Localite) FROM rec.Client AS c JOIN rec.ClientAdresse AS ca ON ca.IdClient = c.Id JOIN rcs.Adresse AS ad ON ad.Id = ca.IdAdresse WHERE c.Nom = 'CREANCIER RECLAM LOT38' => D|9 quai du Rhône|69002|LYON
 ---
 # Lot 39 (E1). LES ÉDITIONS SUR DEMANDE d'une location validée (plan-0b5d53ce, 09/12/2026 ; OPEG_EDITIONS, PROC_INSCRIPTION_GENERIQUE.DoGenererEditions,
@@ -469,7 +469,7 @@ valeur: Commande d'état › Certificat de non-faillite = true
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: certificat d'endettement commandé
-contient: articles 24-PNLM, 24-121-1, 26-REQUI ; non facturés (absents ou en sommeil dans les tarifs du greffe) : 24-1, 24-2, 21-PNLR
+contient: non facturés (absents ou en sommeil dans les tarifs du greffe) : 24-1, 24-2, 21-PNLR
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + RTRIM(ISNULL(a.ARTUT_COMMENTAIRE, '')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = (SELECT d.NumeroDemande FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(x.Id) FROM rcs.DemandeLiee AS x WHERE x.CodeFonction = 'CINS')) => 24-PNLM:| : LOCATAIRE DU BANC (513133010) / 24-121-1: / 26-REQUI:LOCATAIRE DU BANC
 controle: SELECT CONCAT(c.TypesSurete, '|', CONVERT(int, c.AvecCertificatNonFaillite), '|', CASE WHEN LEN(c.NumeroFacture) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM rcs.CommandeEtatSurete AS c WHERE c.IdDemande = (SELECT MAX(d.Id) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS') => L|1|facturee
 ---
@@ -507,7 +507,7 @@ valeur: Réclamation ou refus › Décision = Réclamer
 valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Veuillez joindre le contrat de location
 resultat: fait
-contient: Réclamation de l'inscription de type L (Location) sur HORS RCS DU BANC LOT52 (513152001) enregistrée
+contient: Réclamation de l'inscription (Location) sur HORS RCS DU BANC LOT52 (513152001) enregistrée
 controle: SELECT CONCAT(d.Etat, '|', ISNULL(CONVERT(varchar(20), d.IdSurete), 'sans inscription'), '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS' AND d.NumeroIndicatif = '513152001' => N|sans inscription|Inscription de type L (INS_LM) en date du 13/06/2025 à l'encontre de HORS RCS DU BANC LOT52 513152001
 controle: SELECT COUNT(*) FROM rcs.Identite WHERE SirenDeclare = '513152001' => 0
 ---
@@ -587,7 +587,7 @@ valeur: Créance › Montant total = 4200
 valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = 24-PNLM
 resultat: refuse
-erreur: Débiteur › Matricule employeur = « Matricule employeur » est obligatoire pour « Privilège de la sécurité sociale ».
+erreur: Débiteur › Matricule employeur = « Matricule employeur » est obligatoire pour « Privilège de la Sécurité sociale ».
 ---
 # Lot 7 du plan-502d009e (H). Une hypothèque FLUVIALE sur PENICHE DU BANC (données fabriquées, PROC_BATEAU.sql) : l'inscription porte le bateau, sa péremption est à 10 ans. Jumeau refusé : PROC_CINS.gestes, bloc 2.
 geste: Creer

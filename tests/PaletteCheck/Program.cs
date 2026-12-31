@@ -268,11 +268,13 @@ internal static class Programme
         // --- 11. La BARRE de l'accueil est la porte de la palette (19/11/2026) :
         // la lettre tapee y part, et la palette trouve ce que l'ancienne liste
         // trouvait -- les ecrans du menu, les elements de l'arbre.
+        // fix-ok: « trans » trouvait les deux tant que peu d'ecrans le portaient ; « Transférer des inscriptions » a pris la place des Teletransmissions dans la courte liste.
         plan.SurGesteAccueil(new GesteIle("palette", Valeur("trans")));
         p = P();
-        Exiger(p.Texte == "trans" && p.Ecrans.Any(e => e is { Code: "PROC_TELETRANS", Libelle: "Teletransmissions (EDI)" })
-               && p.Travail.Any(t => t.Numero == "004151"),
+        Exiger(p.Texte == "trans" && p.Ecrans.Any(e => e.Code == "PROC_TRA_INS") && p.Travail.Any(t => t.Numero == "004151"),
             "une frappe dans la barre de l'accueil ouvre la palette avec ce texte : ecrans du menu et travail");
+        Agir("paletteTexte", "teletrans");
+        Exiger(P().Ecrans.Any(e => e is { Code: "PROC_TELETRANS", Libelle: "Teletransmissions (EDI)" }), "« teletrans » trouve les Teletransmissions");
         Agir("paletteTexte", "2024 0141");
         p = P();
         var depot = p.Elements.FirstOrDefault(e => e.Libelle == "Depot n 2024/0141");
@@ -311,6 +313,17 @@ internal static class Programme
         Agir("paletteTexte", "Mentions en marge");
         Exiger(P().Ecrans.Any(e => e.Code == "PROC_MMA"),
             "Ctrl K « Mentions en marge » trouve l'ecran du menu par son libelle");
+        // LES MOTS DU GREFFIER (MenuAccueil.MotsDuGreffier, lot 9 du plan-502d009e, 31/12/2026) : aucun nom d'ecran ne porte « gage » ni « crédit-bail ».
+        foreach (var mot in new[] { "nantissement", "crédit-bail", "credit bail", "gage", "privilège", "nantis" })
+        {
+            Agir("paletteTexte", mot);
+            Exiger(P().Ecrans.Take(2).Select(e => e.Code).SequenceEqual(["PROC_CINS", "PROC_RECHERCHE_INSCRIPTIONS"]),
+                $"Ctrl K « {mot} » propose d'abord la saisie puis la recherche d'une inscription ({string.Join(", ", P().Ecrans.Select(e => e.Code))})");
+        }
+        Agir("paletteTexte", "mainlevée");
+        Exiger(P().Ecrans.FirstOrDefault()?.Code == "PROC_RADINS", "Ctrl K « mainlevée » ouvre la radiation");
+        Agir("paletteTexte", "ga");
+        Exiger(!P().Ecrans.Any(e => e.Code == "PROC_CINS"), "jumeau : deux lettres ne suffisent pas a un mot du greffier");
         Agir("paletteTexte", "Commandes web");
         Exiger(P().Ecrans.Count(e => e.Code == "PROC_COMMANDES_WEB") == 1,
             "Ctrl K « Commandes web » reste trouve, et une seule fois");

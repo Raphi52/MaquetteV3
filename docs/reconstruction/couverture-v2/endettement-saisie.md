@@ -53,7 +53,7 @@ O = obligatoire, F = facultatif, — = absent pour ce type, dans RIG v2 **et** d
 - **Faculté de déplacer les choses fongibles** : le réglage existe dans RIG v2 sans champ derrière ; la V3 l'offre aux types qui l'activent (gage).
 - **Choses fongibles, parts sociales, action résolutoire, pacte commissoire, échéance, convention de l'article 244, prix, matériel déplacé, facture annexée** : absents de C, N et S dans RIG v2 comme ici ; la V3 les montre aux types que RIG v2 désigne.
 - **Bateaux et navires** : voir ci-dessous (lot 7).
-- **Article facturé** : la V3 le lit dans `RIG_PARAMETRE` comme RIG v2. Quand la base commune n'est pas reprise (base de développement), une inscription ou un renouvellement prend l'article que `TYPE_INSCRIPTION` et `TYPE_CATEGORIE_BIEN` portent, aux bornes d'origine 7 800, 20 800 et 41 600 € (`Inscription.cs:2187-2191`). Les mentions en marge n'ont pas ce repli.
+- **Article facturé** : la V3 le lit dans `RIG_PARAMETRE` comme RIG v2. Quand la base commune n'est pas reprise (base de développement), une inscription ou un renouvellement prend l'article que `TYPE_INSCRIPTION` et `TYPE_CATEGORIE_BIEN` portent, aux bornes d'origine 7 800, 20 800 et 41 600 € (`Inscription.cs:2187-2191`). Une mention en marge, un renouvellement ou une radiation prend l'article qui en dérive, s'il est au catalogue (« 16-PNCB » donne « 16-PNCBMM » pour les deux premiers et « 16-PNCB » pour la radiation) ; les parts de société et l'hypothèque maritime n'ont pas ce repli.
 - **Hors du ressort** : jugé sur `CodeGreffePourAdresse` (`DataEntreprise.cs:880`), pas sur le code du greffe : 3801 pour la base de développement 9995.
 - **Récapitulatif** : une ligne d'article montre son montant hors taxes, composants compris. La TVA s'arrondit sur toute la facture, des lignes TTC n'en feraient pas toujours le total.
 
@@ -74,7 +74,7 @@ Repris de RIG v2 : l'étape suit les réglages `EtatBateau` et `EtatBateauHF` (`
 - **Le débiteur copropriétaire** est reconnu par son SIREN, sinon par son nom ; RIG v2 le faisait cliquer. Une part inférieure à 100 % est dite avant d'inscrire.
 - **L'état par bateau** n'existe que pour un navire (`Bateau.cs:354-385`) : un bateau fluvial sort dans l'état de son débiteur.
 - **Le numéro d'enregistrement dans le détail de l'état** : le modèle `LOT2_ETAT_END_BATEAU_HM` demande `BTEAU_NUM_ENREGISTREMENT`, que `OPE_BATEAU.cs` ne fournit pas ; RIG v2 y laisse un blanc, la V3 l'écrit.
-- **Article de l'hypothèque maritime** : paliers de 100 000 € et 10 000 000 € (`Inscription.cs:2187-2224`), au lieu de ceux des autres inscriptions. L'article d'une mention ou d'une radiation se choisit à la main, comme pour les autres types.
+- **Article de l'hypothèque maritime** : paliers de 100 000 € et 10 000 000 € (`Inscription.cs:2187-2224`), au lieu de ceux des autres inscriptions. L'article d'une mention, d'un renouvellement ou d'une radiation d'hypothèque maritime se choisit à la main : seule la base commune le porte.
 - **Données fabriquées** : la base de développement n'a ni bateau ni inscription sur bateau. Le jeu `tests/EcransGeneresBaseCheck/Jeux/PROC_BATEAU.sql` est inventé ; aucune comparaison avec une vraie inscription de RIG v2 n'a été possible.
 
 ## Parcours joués à l'écran (30/12/2026, copie de RIG_DEV)

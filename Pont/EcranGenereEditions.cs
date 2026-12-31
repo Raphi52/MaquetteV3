@@ -86,7 +86,7 @@ public static partial class EcranGenere
         var chemin = Path.Combine(dossier, $"{prefixe}-{Path.GetFileName(document.Nom)}");
         await File.WriteAllBytesAsync(chemin, contenu);
         ouvrir(chemin);
-        return new VueDocumentEdition("word", $"« {document.Nom} » est ouvert dans son logiciel (Word pour un document .doc, comme RIG v2).", null);
+        return new VueDocumentEdition("word", $"« {document.Nom} » est ouvert dans une fenêtre à part.", null);
     }
 
     /// <summary>Ouvre <paramref name="chemin"/> dans le logiciel que Windows lui associe (Word pour un .doc).</summary>

@@ -227,7 +227,7 @@ foreach (var (libelle, code) in toutesProcedures)
 // premiere ouverture. PROC_FICHES_CONFLIT (REC-004) est NEUVE : l'ancien logiciel n'a pas de recopie.
 // PROC_IMMAT (« Immatriculation d'une société », plan-0b5d53ce lot 11) saisit le processus B1_C, une formalite du MOTEUR VB6 de RIG v2
 // (PROCESSUS_ET_FONCTIONALITE.PROCF_TYPE = PROCVB6) : ni dossier PROC_* ni fiche proc_*.md, son modele est MODELE_PROCESSUS (Pont/EcransGeneres/Formalites.cs).
-// PROC_CINS (« Inscriptions d'endettement », plan-0b5d53ce lot 13) existe dans RIG v2 sans fiche : ses sources sont
+// PROC_CINS (« Saisir une inscription », plan-0b5d53ce lot 13) existe dans RIG v2 sans fiche : ses sources sont
 // D:\RigApplication\Source\RIG\DLL\Processus\Inscriptions\PROC_CINS (et PROC_CINSM pour la saisie en masse, meme ecran).
 // PROC_MB1 (« Modification d'une société », plan-0b5d53ce lot 32) saisit le processus MB1, formalite du MOTEUR VB6 comme B1_C (MODELE_PROCESSUS 1181
 // de RIG_DEV, 44 etapes) : ni dossier PROC_* ni fiche proc_*.md (Pont/EcransGeneres/Formalites.cs).

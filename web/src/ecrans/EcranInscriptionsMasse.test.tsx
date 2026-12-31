@@ -12,9 +12,9 @@ afterEach(() => { cleanup(); retirerFauxPont(); localStorage.clear() })
 const champ = (libelle: string, type: TypeChampVue = 'Texte'): ChampEcranVue => ({ libelle, type, options: [] })
 const DEBITEUR = ['Entreprise retenue', 'Adresse retenue', 'Nouvelle entreprise', 'Civilité', 'Dénomination', 'Désignation', 'Patronyme', 'Prénoms', "Nom d'usage", 'SIREN', 'Forme juridique', 'Activité']
 const descripteur = {
-  code: 'PROC_INS_M', titre: 'Inscriptions en masse', forme: 'File', contenuDuLot: 'inscription', sujet: 'lots', recherche: 'Rechercher…', criteres: [], valider: 'Valider le lot dans RIG', rang: 1,
+  code: 'PROC_INS_M', titre: 'Inscriptions en masse', forme: 'File', contenuDuLot: 'inscription', sujet: 'lots', recherche: 'Rechercher…', criteres: [], valider: 'Valider le lot', rang: 1,
   etats: [{ code: 'AFaire', libelle: 'À traiter', icone: 'a-traiter' }, { code: 'EnCours', libelle: 'Traité, à valider', icone: 'saisie-manuelle' }, { code: 'Validee', libelle: 'Validé', icone: 'validee' }],
-  groupes: ['Lots d\'inscriptions'], marches: [], colonnes: [], parametres: [], lignes: [], gestes: ['Valider le lot dans RIG'],
+  groupes: ['Lots d\'inscriptions'], marches: [], colonnes: [], parametres: [], lignes: [], gestes: ['Valider le lot'],
   sections: [
     { titre: 'Lot', consigne: '', obligatoire: false, champs: [champ('N° lot'), champ('Créancier'), champ("Date d'arrivée", 'Date'), champ('Date de travail', 'Date'), champ('État')] },
     { titre: 'Inscription reçue', consigne: '', obligatoire: false, champs: ['Montant', "Date d'expiration", 'Référence du contrat', 'Adresse reçue', 'Forme juridique reçue', 'Description du bien'].map((l) => champ(l)) },
@@ -51,7 +51,7 @@ function lot(refus: (valeurs: Record<string, string>) => { champ: string; messag
     },
     'EcranGenere.Geste': (...args: unknown[]) => {
       const geste = gesteDe(args)
-      if (geste.nom === 'Valider le lot dans RIG') { valide = true; return { sansEcrivain: false, ids: [], fait: true, message: '2 inscriptions créées.', erreurs: [] } }
+      if (geste.nom === 'Valider le lot') { valide = true; return { sansEcrivain: false, ids: [], fait: true, message: '2 inscriptions créées.', erreurs: [] } }
       const erreurs = refus(geste.valeurs)
       if (erreurs.length > 0) return { sansEcrivain: false, ids: [], fait: false, message: erreurs[0]!.message, erreurs: erreurs.map((e) => ({ id: null, ...e })) }
       etats[geste.ids[0]!] = geste.valeurs['Décision › Décision']!
@@ -92,12 +92,12 @@ describe('Inscriptions en masse', () => {
     fireEvent.keyDown(zone(), { key: 'Enter', ctrlKey: true })
     await e.findByRole('heading', { name: 'DEBITEUR I2' })
     expect(e.etats).toEqual({ I1: 'Rejetée', I2: 'En attente' })
-    expect((e.getByRole('button', { name: 'Valider le lot dans RIG' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((e.getByRole('button', { name: 'Valider le lot' }) as HTMLButtonElement).disabled).toBe(true)
 
     // La seconde acceptée avec l'entreprise choisie : le lot peut se valider.
     fireEvent.click(e.getByRole('radio', { name: /1 rue A/ }))
     fireEvent.keyDown(zone(), { key: 'Enter', ctrlKey: true })
-    await waitFor(() => expect((e.getByRole('button', { name: 'Valider le lot dans RIG' }) as HTMLButtonElement).disabled).toBe(false))
+    await waitFor(() => expect((e.getByRole('button', { name: 'Valider le lot' }) as HTMLButtonElement).disabled).toBe(false))
     // La dernière décidée reste ouverte : sa fiche est relue APRÈS le geste, elle montre l'entreprise retenue.
     await waitFor(() => {
       const noms = e.pont.appels.mock.calls.map((x) => `${String(x[0])} ${JSON.stringify(x.slice(1))}`)
@@ -106,8 +106,8 @@ describe('Inscriptions en masse', () => {
     })
     const decision = gestes(e.pont).at(-1)!
     expect([decision.ids, decision.valeurs['Décision › Décision'], decision.valeurs['Débiteur › Entreprise retenue']]).toEqual([['I2'], 'Acceptée', 'D10'])
-    fireEvent.click(e.getByRole('button', { name: 'Valider le lot dans RIG' }))
-    await waitFor(() => expect(gestes(e.pont).at(-1)).toMatchObject({ nom: 'Valider le lot dans RIG', ids: ['L1'] }))
+    fireEvent.click(e.getByRole('button', { name: 'Valider le lot' }))
+    await waitFor(() => expect(gestes(e.pont).at(-1)).toMatchObject({ nom: 'Valider le lot', ids: ['L1'] }))
   })
 
   it('la saisie commencée survit à une fermeture de l’écran, inscription par inscription', async () => {
