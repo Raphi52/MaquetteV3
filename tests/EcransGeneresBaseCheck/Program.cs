@@ -1062,7 +1062,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
 // L'hypotheque maritime, de l'ecran a ses trois envois (lot 19 du plan-30d57fd7) : ici en mise au point, sinon tout a la fin (elle prend un numero de demande).
 Task JouerChaineMaritimeAsync() => ChaineMaritime.JouerAsync(racine, Greffe, greffe.Connexion, commune.Connexion,
     async (code, geste) => await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), geste, json)).Content.ReadFromJsonAsync<ResultatGeste>(json), Exiger);
-if (seuls.Contains("PROC_CINS")) await JouerChaineMaritimeAsync();
+if (seuls.Contains("PROC_CINS")) { await JouerChaineMaritimeAsync(); await JouerLotInscriptionsAsync(); }
 if (seuls.Length > 0)
 {
     Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
@@ -3231,6 +3231,9 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
 // fix-ok: correction (lot 52, 12/12/2026, refus du chef) -- cause mesurée : une ligne rouge corrigée puis revalidée partait dans une NOUVELLE mère
 // (Pont/EcranGenere.cs:89, un identifiant par clic) ou était refusée « déjà facturé » (la case « Facturer le lot » facturait avant elle) ; et la facture
 // portait une ligne d'article par inscription. Défaut réinjecté (FinDuLot sans la garde des lignes refusées, EcrivainEcran.JouerLotAsync) : rouge.
+// Joué ici, et en mise au point avec RIGV3_BANC_SEUL=PROC_CINS (comme la chaîne maritime).
+await JouerLotInscriptionsAsync();
+async Task JouerLotInscriptionsAsync()
 {
     var communesCins = new Dictionary<string, string>
     {
@@ -3295,7 +3298,8 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && l1[4].Resultat.Message.Contains("se fera à sa dernière ligne écrite", StringComparison.Ordinal) && facturesApres1 == "0"
            && envoi2.Lignes is [{ Resultat: { Fait: true } r2 }] && r2.Message.Contains("facture unique du lot", StringComparison.Ordinal) && r2.Message.Contains(" pour CABINET DU BANC LOT3, ses frais", StringComparison.Ordinal)
            // Contrôle final du plan-502d009e : ces messages nomment le client et ne citent aucun code, ni client ni article.
-           && !l1.Select(x => x.Resultat.Message).Append(r2.Message).Any(m => m.Contains("L3CPT", StringComparison.Ordinal) || m.Contains("24-PNLM", StringComparison.Ordinal))
+           && !l1.Select(x => x.Resultat.Message).Append(r2.Message).Any(m => m.Contains("L3CPT", StringComparison.Ordinal) || m.Contains("24-PNLM", StringComparison.Ordinal) || m.Contains("24-121-1", StringComparison.Ordinal))
+           && r2.Message.Contains(", articles identiques regroupés", StringComparison.Ordinal)
            && envoi3.Lignes is [{ Resultat: { Fait: false } r3 }] && r3.Message.Contains("déjà facturé", StringComparison.Ordinal)
            && nomMere.StartsWith("Inscriptions en masse du ", StringComparison.Ordinal)
            && filles == "5" && numeros.Length == 5 && factures == "1" && facturesDesFilles == "0" && nonFactures == "0" && envois == "1" && articles == "3"

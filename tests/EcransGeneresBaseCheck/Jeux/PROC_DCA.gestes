@@ -1028,7 +1028,7 @@ valeur: Dossier RCS › Numéro de gestion = 2001B26021
 valeur: Exercices › Date de clôture = 2025-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-04
 resultat: verifie
-contient: pour le client L3CPT
+contient: pour CABINET DU BANC LOT3
 proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 TAU SARL - 31/12/2025
 proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
 proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
