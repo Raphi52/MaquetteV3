@@ -260,7 +260,7 @@ controle: SELECT CONCAT(d.Etat, '|', d.Nom, '|', (SELECT COUNT(*) FROM rcs.Deman
 controle: SELECT STRING_AGG(CONVERT(int, e.EstObjetDepot), ',') FROM rcs.EvenementRegistre AS e JOIN rcs.DemandeLiee AS d ON d.IdAction = e.IdAction WHERE d.Id = 2635101 => 0
 controle: SELECT CONCAT(LigneAdresse, '|', ISNULL(SuiteAdresse, 'NULL'), '|', Localite) FROM fac.Facture WHERE NumeroDemande = 'D2635101' => 570A avenue des Comptes|NULL|GRENOBLE
 # Le XML de la facture en GED (D14 ; toutes les factures de RIG v2 depuis le 11/03/2026) ; avant : aucun.
-controle: SELECT CONCAT(g.GDRG_EXTENSION, '|', g.GDRG_REFERENCE) FROM fac.Facture AS f JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = f.NumeroDocument WHERE f.NumeroDemande = 'D2635101' => xml|FACTURE.NumeroDocument
+controle: SELECT CONCAT(g.GDRG_EXTENSION, '|', g.GDRG_REFERENCE) FROM fac.Facture AS f JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = f.NumeroDocument WHERE f.NumeroDemande = 'D2635101' => xml|FACTURE.FACTU_NUMERO_GED_DONNEES_XML
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_READ_ONLY), ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = 2635101 AND e.DMNED_CODE_MAQUETTE LIKE 'FACT[_]%' => FACT_3_IMP:1
 controle: SELECT CONCAT(COUNT(*), '|', MAX(CASE WHEN x.X_EXPRM_ID_CLIEN = f.IdClient THEN 'client de la facture' END)) FROM jeu.DemandeurV2 AS x JOIN fac.Facture AS f ON f.NumeroDemande = 'D2635101' WHERE x.X_EXPRM_ID_DMND = 2635101 => 1|client de la facture
 ---

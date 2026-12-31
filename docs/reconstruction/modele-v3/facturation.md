@@ -81,3 +81,31 @@ jeux d'essai `tests/Communs/LiensDuJeu.Factures.cs` (`jeu.Facture`, `jeu.Encaiss
    Le journal technique (`JET_P`, `JET_NP`) est `soc.EvenementTechnique`.
 6. **`ARTICLE_UTILISE_CHARGE` n'a pas de table V3** : la table est vide dans la base de dev, et aucun écran ne la lit.
 7. **Le contrôle de l'import** compare au centime les sommes par facture, par exercice et par encaissement.
+
+## 5. Même facture, même encaissement, avant et après
+
+Avant = le serveur du code d'avant le lot (tables `v2`) ; après = le serveur du lot (tables `fac`). Même base (une restauration de la base de dev), même
+application, même agent. Facture **26-018280** (86,26 €) et l'encaissement **1048832** qui la règle (virement, 86,26 €).
+
+| | Avant | Après |
+|---|---|---|
+| Facture | ![avant](facturation/avant-facture.png) | ![après](facturation/apres-facture.png) |
+| Encaissement | ![avant](facturation/avant-virement.png) | ![après](facturation/apres-virement.png) |
+
+**0 pixel différent** sous la barre de recherche (les noms des agents sont masqués).
+
+**Ligne à ligne, sur toute la base restaurée** : aucun montant ne diffère.
+
+| | Lignes | Total avant | Total après |
+|---|---|---|---|
+| Factures (TTC) | 2 355 | 146 274,47 € | 146 274,47 € |
+| Lignes de facture (TTC) | 11 945 | 144 502,86 € | 144 502,86 € |
+| Encaissements | 329 | 4 956 186,98 € | 4 956 186,98 € |
+| Ventilations | 91 647 | 4 956 283,15 € | 4 956 283,15 € |
+
+**Les écrans** : les 182 écrans générés répondent des deux côtés. 92 recherches par numéro de facture, d'affaire, de demande, montant, mode de paiement ou date
+donnent 86 réponses identiques. Les six autres viennent des données, pas des lecteurs : des clients, des procédures et un article **créés ou modifiés dans
+l'application de dev** (la base de RIG v2 ne les a pas), et le numéro interne des chèques rejetés, deux tables de RIG v2 étant réunies en une.
+
+**À savoir** : la base de dev porte 107 factures d'essai (577,35 €), 139 lignes, 1 encaissement et 1 ventilation saisis dans l'application et absents de RIG v2.
+L'import part de RIG v2 : elles ne passent pas dans `fac`. Elles restent dans les tables `v2`.

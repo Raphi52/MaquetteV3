@@ -1006,7 +1006,7 @@ internal static class GestesGestionCommerciale
             }
             // Le libellé facturé, pas celui du catalogue d'aujourd'hui (m_CreerAvoir, FrmGestionGene.frm:3560 ; lot 7 du plan-9ec7f16d).
             for (var i = 0; i < lignes.Count; i++)
-                lignes[i] = lignes[i] with { Libelle = lignes[i].Libelle ?? await LibelleArticleAsync(geste, lignes[i].Code, ct), Commentaire = reference };
+                lignes[i] = lignes[i] with { Libelle = lignes[i].Libelle is { Length: > 0 } l ? l : await LibelleArticleAsync(geste, lignes[i].Code, ct), Commentaire = reference };
             aEcrire.Add((id, f, lignes));
         }
         if (aEcrire.Count == 0) return Refus(erreurs, "Aucune facture n'est sélectionnée dans la liste.");
@@ -1492,7 +1492,7 @@ internal static class GestesGestionCommerciale
                 {
                     Code = codeAvoir, Quantite = -prise, Ttc = -decimal.Round(a.Ttc * ratio, 2), Inpi = -decimal.Round(a.Inpi * ratio, 2),
                     Bodacc = -decimal.Round(a.Bodacc * ratio, 2), Autre = -decimal.Round(a.Autre * ratio, 2), Client = a.Client ?? f.Client,
-                    Libelle = a.Libelle ?? await LibelleArticleAsync(geste, codeAvoir, ct), Commentaire = reference,
+                    Libelle = a.Libelle is { Length: > 0 } l ? l : await LibelleArticleAsync(geste, codeAvoir, ct), Commentaire = reference,
                 });
             }
         }

@@ -159,11 +159,11 @@ public static class ReleveComptePc
                             + CASE WHEN LEFT(LTRIM(RTRIM(ISNULL(X.CodeArticle, ''))), 1) IN ('8', '9') OR X.TYPELIGNE = 'T' THEN LTRIM(RTRIM(ISNULL(X.Libelle, '')))
                                    ELSE LTRIM(RTRIM(ISNULL(X.CodeArticle, ''))) + ' - ' + LTRIM(RTRIM(ISNULL(X.Libelle, ''))) END
                             + CASE WHEN LTRIM(RTRIM(ISNULL(X.Commentaire, ''))) = '' THEN '' ELSE ' - ' + LTRIM(RTRIM(X.Commentaire)) END
-                            + CASE WHEN X.RN_TOUT = 1 AND LTRIM(RTRIM(ISNULL(X.Commentaire, ''))) <> '' THEN ' - ' + LTRIM(RTRIM(X.Commentaire)) ELSE '' END, 512),
+                            + CASE WHEN X.RN_TOUT = 1 AND LTRIM(RTRIM(ISNULL(X.CommentaireFacture, ''))) <> '' THEN ' - ' + LTRIM(RTRIM(X.CommentaireFacture)) ELSE '' END, 512),
                        ROUND(X.PrixUnitaire * X.Quantite, 2), ROUND(X.MontantBodacc, 2), ROUND(X.MontantInpi, 2), ROUND(X.MontantAutre, 2),
                        CASE WHEN X.RN_FACTURE = 1 THEN ROUND(X.MontantTva, 2) ELSE 0 END, CASE WHEN X.RN_FACTURE = 1 THEN ROUND(X.MontantTtc, 2) ELSE 0 END, 0,
                        CASE WHEN X.RN_FACTURE = 1 THEN ROUND(-X.MontantTtc, 2) ELSE 0 END, ISNULL(X.PYEUR_ABREGE, '')
-                FROM (SELECT F.NumeroFacture, F.DateFacture, F.IdPayeur, F.Commentaire, F.MontantTva, F.MontantTtc,
+                FROM (SELECT F.NumeroFacture, F.DateFacture, F.IdPayeur, F.Commentaire AS CommentaireFacture, F.MontantTva, F.MontantTtc,
                              A.CodeArticle, A.Libelle, A.Commentaire, A.Quantite, A.PrixUnitaire, A.MontantBodacc, A.MontantInpi,
                              A.MontantAutre, PY.Abrege AS PYEUR_ABREGE,
                              CASE WHEN EXISTS (SELECT 1 FROM fac.Article AS R WHERE R.CodeArticle = A.CodeArticle AND R.TypeArticle = 'TI') THEN 'T' ELSE 'A' END AS TYPELIGNE,
