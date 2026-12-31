@@ -60,8 +60,6 @@ export const FENETRE = { haut: 2.9, bas: COLONNE.bas, fondu: 1.8 }
  *  .rig-env__nom[data-ecrit=bas] : 2 x 1,26 x 1,13 unites, 0,5 dessous) et un peu d'air dessus. Choix de Raphael Vilain (18/12) : jamais
  *  moins ; ce qui ne tient plus dans la fenetre defile (la maquette serrait les bandes jusqu'a 0,6 et coupait le nom sur une ligne). */
 export const BANDE = 3.75
-/** L'etiquette collee sur l'enveloppe ouverte : 31,4 x 10,2 unites quand l'enveloppe en vaut 33,6 ; sa place sur la poche. */
-const ETIQUETTE = { large: 31.4, haut: 10.2, unite: LARGE / 33.6, y: -.452, z: .0362 }
 /** Ou une cachetee frappee de cire rebondit, et la teinte de ses eclats. */
 const ACCENT = '#ffcf87', BRAISE = '#ff5a12', GOUTTE = '#c01a12'
 
@@ -345,8 +343,6 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
   let tire: { cle: string, x: number, y: number } | null = null
   const souris = { x: 0, y: 0, vx: 0, vy: 0 }
   let dessus: Element | null = null
-  /** L'etiquette : ce qu'elle disait a sa derniere mesure, et la taille de son texte pour tenir dans son cadre. */
-  const etiquette = { mesuree: '', taille: 1 }
 
   // --- La place des choses : (x, y) dans le cadre de 72 x 45, a la distance d ; une largeur du cadre, a la distance d. ---
   const ecran = (x: number, y: number, d: number, vers = V()) => camera.localToWorld(vers.set((x - CADRE.large / 2) * d / DISTANCE, (CADRE.haut / 2 - y) * d / DISTANCE, -d))
@@ -395,7 +391,6 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     camera.updateProjectionMatrix()
     poussiere.ajuster(rendu.getPixelRatio() * u)
     terre.mesurer(large / haut)
-    etiquette.mesuree = ''
     disposer()
     reveiller()
   }
@@ -509,7 +504,6 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
       feuilles.splice(0, feuilles.length, ...autres, ...siennes)
     }
     terre.part(vue.part, premiere)
-    etiquette.mesuree = ''
     premiere = false
     reveiller(3500)
   }
@@ -753,33 +747,13 @@ export function creerScene(racine: HTMLElement, suites: Suites): SceneEnveloppes
     }
   }
 
-  /** L'etiquette de l'ouverte, collee sur sa poche ; son texte se reduit pour tenir dans son cadre. Elle se montre pendant l'ouverture,
-   *  comme sur la maquette (t8/moteur.js : son image parait de t = 0,5 a 1) : des que la poche est tournee vers nous et que le rabat qui
-   *  se leve ne la couvre plus (sa pointe descend a y = -0,22, le haut de l'etiquette est a -0,10), en fondu. */
+  /** L'etiquette de l'ouverte : la feuille de style la pose, droite et a la taille de l'interface ; la scene la montre, en fondu, quand la
+   *  poche est tournee vers nous et que le rabat qui se leve l'a decouverte. */
   function avancerEtiquette() {
     const el = racine.querySelector<HTMLElement>('[data-etiquette]'), x = el && envs.get(el.dataset.etiquette ?? '')
     if (!el || !x) return
-    const vu = x.cle === vue.choisie && x.t > PARAIT && vue.lue === null && !vue.partie
-    el.hidden = !vu
-    if (!vu) return
+    el.hidden = !(x.cle === vue.choisie && x.t > PARAIT && vue.lue === null && !vue.partie)
     el.style.opacity = x.t < PARAIT + .4 ? lisse(PARAIT, PARAIT + .4, x.t).toFixed(3) : ''
-    const texte = `${el.textContent}|${u}`
-    if (etiquette.mesuree !== texte) {
-      etiquette.mesuree = texte
-      const s = el.style
-      s.visibility = 'hidden'
-      s.transform = 'none'
-      s.width = `${ETIQUETTE.large * u}px`
-      s.height = `${ETIQUETTE.haut * u}px`
-      for (etiquette.taille = 1; ; etiquette.taille -= .03) {
-        s.setProperty('--u', `${u * etiquette.taille}px`)
-        if (etiquette.taille < .7 || ![el, ...el.children].some((y) => y.scrollHeight > y.clientHeight + 1)) break
-      }
-      s.visibility = ''
-    }
-    x.corps.updateMatrixWorld()
-    const k = ETIQUETTE.unite
-    poser(el, ETIQUETTE.large, ETIQUETTE.haut, coins(x.corps.matrixWorld, ETIQUETTE.large * k, ETIQUETTE.haut * k, ETIQUETTE.y, ETIQUETTE.z), etiquette.taille)
   }
 
   /** Les bandeaux de la colonne de gauche suivent leurs enveloppes, a la meme vitesse qu'elles, et s'effacent comme elles au bord de la

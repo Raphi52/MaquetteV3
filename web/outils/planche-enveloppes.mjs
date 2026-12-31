@@ -3,7 +3,8 @@
 //   node outils/planche-enveloppes.mjs [--taille 1500x860] [--theme clair] [--sortie <dossier>] [--seul <nom,nom>] [--fluide]
 //
 // Joue chaque scène de SCENES sur une page neuve (souris et clavier de Chrome, comme un agent), vérifie ce que le panneau a demandé,
-// et garde une image. Sur chaque image, un texte de l'interface qui sort de sa boîte, passe sous 13 px ou se pose sur un autre bandeau
+// et garde une image. Sur chaque image, un texte de l'interface (étiquette comprise) qui sort de sa boîte, passe sous 13 px À L'ÉCRAN
+// (perspective comprise : la feuille de style seule ne le dit pas) ou se pose sur un autre bandeau
 // fait échouer la scène : à jouer aussi en petite fenêtre (--taille 820x560). --fluide mesure aussi les images par seconde pendant un cachet.
 // Code de sortie : 0 tout passe, 1 une scène échoue ou une erreur est dans la console, 2 usage.
 
@@ -25,13 +26,23 @@ const VU = (cle) => `!!document.querySelector('[data-feuille*=${JSON.stringify(c
 const BOUTON = (texte) => `[...document.querySelectorAll('.rig-env button')].some((b)=>b.textContent===${JSON.stringify(texte)})`
 /** Cachette tout d'un clic sur Cacheter, sauf la facture, dont on choisit d'abord le modèle. */
 const TOUT = `(async()=>{for(let i=0;i<12&&!document.querySelector('[aria-label="Toutes les enveloppes sont cachetées"]');i++){const s=document.querySelector('.rig-env__erreurs select');if(s){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'Facture');s.dispatchEvent(new Event('change',{bubbles:true}))}else document.querySelector('${CACHETER}').click();await new Promise(r=>setTimeout(r,60))}})()`
-/** Les textes posés sur le papier (étiquette, enveloppe, timbre) : ils suivent l'échelle de la scène, comme une image. */
-const PAPIER = '.rig-env__nom, .rig-env__cap, .rig-env__etiquette, .rig-env__apercu-mot, .rig-env__timbres'
+/** Les textes écrits sur un objet de la scène (adresse d'une enveloppe, titre d'un document, motif d'une page) : ils suivent sa taille.
+ *  L'étiquette n'en est pas : elle porte des commandes. Leur plus petite taille est imprimée, jamais tue. */
+const PAPIER = ['.rig-env__nom', '.rig-env__cap', '.rig-env__apercu-mot']
+/** La taille d'un texte À L'ÉCRAN : celle de la feuille de style, fois ce que la perspective (matrix3d) lui fait au milieu de l'élément. */
+const TAILLE = `(e)=>{let b=e;while(b&&getComputedStyle(b).transform==='none')b=b.parentElement
+  let k=1;if(b){let x=e.offsetWidth/2,y=e.offsetHeight/2;for(let o=e;o&&o!==b;o=o.offsetParent){x+=o.offsetLeft;y+=o.offsetTop}
+    const m=new DOMMatrix(getComputedStyle(b).transform),p=(a,c)=>{const q=m.transformPoint(new DOMPoint(a,c));return[q.x/q.w,q.y/q.w]},h=p(x,y-1),d=p(x,y+1);k=Math.hypot(d[0]-h[0],d[1]-h[1])/2}
+  return parseFloat(getComputedStyle(e).fontSize)*k}`
+/** Pour chaque sorte de texte sur papier, et pour l'étiquette : le plus petit à l'écran, « sorte : N px (texte) ». */
+const TAILLES = `(()=>{const taille=${TAILLE},vus=[];for(const q of ${JSON.stringify([...PAPIER, '.rig-env__etiquette'])}){let mini=null
+  for(const e of document.querySelectorAll(q+','+q+' *')){if(![...e.childNodes].some(n=>n.nodeType===3&&n.data.trim())||e.closest('option')||!e.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;const px=taille(e);if(!mini||px<mini[0])mini=[px,e.textContent.trim().slice(0,24)]}
+  if(mini)vus.push(q.replace('.rig-env__','')+' '+mini[0].toFixed(1)+' px ('+mini[1]+')')}return vus.join(', ')})()`
 /** Ce qui ne se lit pas : [texte, défaut]. Un texte coupé par « … », ou passé en entier à la ligne masquée, est voulu ; la boîte d'un texte en ligne est celle de son parent. */
-const ILLISIBLES = `(()=>{const fautes=[],vu=(e)=>e.checkVisibility({opacityProperty:true,visibilityProperty:true}),dit=(e)=>e.textContent.trim().slice(0,40)
+const ILLISIBLES = `(()=>{const taille=${TAILLE},fautes=[],vu=(e)=>e.checkVisibility({opacityProperty:true,visibilityProperty:true}),dit=(e)=>e.textContent.trim().slice(0,40)
   for(const e of document.querySelectorAll('.rig-env, .rig-env *')){
     const textes=[...e.childNodes].filter(n=>n.nodeType===3&&n.data.trim());if(!textes.length||!vu(e)||e.closest('option, canvas, .rig-env__feuille, .rig-env__lecture'))continue
-    const s=getComputedStyle(e);if(!e.closest('${PAPIER}')&&parseFloat(s.fontSize)<12.95)fautes.push([dit(e),s.fontSize])
+    const s=getComputedStyle(e);if(!e.closest('${PAPIER.join()}')&&taille(e)<12.95)fautes.push([dit(e),taille(e).toFixed(1)+' px'])
     if(s.textOverflow==='ellipsis'||s.webkitLineClamp!=='none')continue
     let b=e;while(getComputedStyle(b).display.startsWith('inline')&&!/flex|block/.test(getComputedStyle(b).display))b=b.parentElement
     const c=b.closest('.rig-env__astuce, button')??b,z=c.getBoundingClientRect();for(const n of textes){const g=document.createRange();g.selectNodeContents(n);const t=g.getBoundingClientRect();if(getComputedStyle(c).overflowY==='hidden'&&t.top>z.bottom-3)continue
@@ -40,7 +51,7 @@ const ILLISIBLES = `(()=>{const fautes=[],vu=(e)=>e.checkVisibility({opacityProp
   if(m)for(const e of document.querySelectorAll('.rig-editions__par-nombre button, .rig-env__tete, .rig-env__bandeau')){const r=e.getBoundingClientRect();if(vu(e)&&Math.min(r.right,m.right)-Math.max(r.left,m.left)>2&&Math.min(r.bottom,m.bottom)-Math.max(r.top,m.top)>2)fautes.push([dit(mot),'sur '+dit(e)])}
   return [...new Set(fautes.map(f=>f.join(' : ')))]})()`
 const SCENES = {
-  ouverture: async (p) => { await p.voir(FICHE('Me SERRANO Philippe')); await p.voir(VU('BODACC')) },
+  ouverture: async (p) => { await p.voir(FICHE('Me SERRANO Philippe')); await p.voir(VU('BODACC')); await p.pause(700) },
   cacheter: async (p) => { await p.voir(VU('BODACC')); await p.cliquer(CACHETER); await p.voir(COMPTE(1)); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES')); await p.voir(VU('Procureur')) },
   clavier: async (p) => {
     await p.voir(VU('BODACC')); await p.touche('Enter'); await p.voir(COMPTE(1)); await p.voir(FICHE('Monsieur le Procureur Guillaume GEORGES'))
@@ -154,7 +165,7 @@ try {
     const illisibles = await dire(ILLISIBLES)
     if (illisibles.length) plaintes.push(`illisible : ${illisibles.join(' ; ')}`)
     if (plaintes.length) fautes++
-    console.log(`${plaintes.length ? 'ECHEC' : 'ok   '} ${nom} ${Date.now() - debut} ms ${plaintes.join(' | ').slice(0, 700)}`)
+    console.log(`${plaintes.length ? 'ECHEC' : 'ok   '} ${nom} ${Date.now() - debut} ms ${plaintes.join(' | ').slice(0, 700)}\n        à l'écran, au plus petit : ${await dire(TAILLES) || 'aucun texte sur papier'}`)
   }
   if (args.includes('--fluide')) {
     await page.voir(`!!document.querySelector('${CACHETER}')`)
