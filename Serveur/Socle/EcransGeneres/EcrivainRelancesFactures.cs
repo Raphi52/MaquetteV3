@@ -335,22 +335,22 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         DateTime date;
         decimal ttc;
         await using (var r = await geste.LireAsync("""
-            SELECT f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC, f.FACTU_ID_UTLST, ISNULL(f.FACTU_DESIGNATION_FACTURATION, '') AS Designation,
-                   ISNULL(f.FACTU_LIGNE_ADRESSE_FACTURATION, '') AS LigneF, ISNULL(f.FACTU_SUITE_ADRESSE_FACTURATION, '') AS SuiteF,
-                   ISNULL(f.FACTU_CODE_POSTAL_FACTURATION, '') AS CpF, ISNULL(f.FACTU_LOCALITE_POSTALE_FACTURATION, '') AS VilleF,
-                   ISNULL(f.FACTU_REFERENCES_CLIENT, '') AS Refs, ISNULL(f.FACTU_ALATTENTION, '') AS AlAttention,
+            SELECT f.DateFacture AS FACTU_DATE_CREATION, f.MontantTtc AS FACTU_MONTANT_TTC, f.IdCompte, ISNULL(f.NomFacturation, '') AS Designation,
+                   ISNULL(f.LigneAdresse, '') AS LigneF, ISNULL(f.SuiteAdresse, '') AS SuiteF,
+                   ISNULL(f.CodePostal, '') AS CpF, ISNULL(f.Localite, '') AS VilleF,
+                   ISNULL(f.ReferenceClient, '') AS Refs, ISNULL(f.AttentionClient, '') AS AlAttention,
                    ISNULL(c.Abrege, '') AS Abrege, ISNULL(c.NumeroCompte, '') AS Compte, ISNULL(c.Civilite, '') AS Civilite, ISNULL(c.Nom, '') AS Nom,
                    ISNULL(c.Prenom, '') AS Prenom, ad.Id AS IdAdresse, ISNULL(ad.LigneAdresse, '') AS LigneA, ISNULL(ad.SuiteAdresse, '') AS SuiteA,
                    ISNULL(ad.CodePostal, '') AS CpA, ISNULL(ad.Localite, '') AS VilleA,
                    ag.Id AS IdAgent, ISNULL(ag.Civilite, '') AS CivAgent, ISNULL(ag.Nom, '') AS NomAgent, ISNULL(ag.Prenom, '') AS PrenomAgent,
-                   CONVERT(bit, CASE WHEN f.FACTU_ID_UTLST IS NOT NULL AND f.FACTU_ID_UTLST = (SELECT TOP (1) m.IdV2 FROM soc.Compte AS m
+                   CONVERT(bit, CASE WHEN f.IdCompte IS NOT NULL AND f.IdCompte = (SELECT TOP (1) m.IdV2 FROM soc.Compte AS m
                        WHERE m.CompteWindows = 'Moulinette' AND m.IdV2 IS NOT NULL) THEN 1 ELSE 0 END) AS Migration
-            FROM v2.FACTURE AS f
-            JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
+            FROM fac.Facture AS f
+            JOIN fac.ClientNomme AS c ON c.Id = f.IdClient
             OUTER APPLY (SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
                          WHERE a.IdClient = c.Id ORDER BY a.Id) AS ad
-            OUTER APPLY (SELECT TOP (1) k.Id, k.Civilite, k.Nom, k.Prenom FROM soc.Compte AS k WHERE k.IdV2 = f.FACTU_ID_UTLST ORDER BY k.Id) AS ag
-            WHERE f.FACTU_NUMERO_FACTURE = @n
+            OUTER APPLY (SELECT TOP (1) k.Id, k.Civilite, k.Nom, k.Prenom FROM soc.Compte AS k WHERE k.IdV2 = f.IdCompte ORDER BY k.Id) AS ag
+            WHERE f.NumeroFacture = @n
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Facture {numero} disparue pendant la relance.");

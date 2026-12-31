@@ -326,20 +326,20 @@ internal sealed class LecteurJournalVente : IRechercheEcran
     // Les colonnes de m_PreparerRecordset (:383-428), groupées comme lui (:470-481) : un article par ligne. /*quantite*/, /*ttc*/ et /*ht*/ :
     // l'article tel quel, ou -- éditions par titre -- un TITRE (TI) qui porte la SOMME des articles qui lui sont liés (Montants).
     private const string Requete = """
-        SELECT TOP (@plafond) au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ISNULL(ar.CodeArticle, au.ARTUT_CODE_ARTICLE) AS Code,
-               au.ARTUT_LIBELLE, /*quantite*/ AS ARTUT_QUANTITE, au.ARTUT_PRIX_UHT, /*ttc*/ AS ARTUT_MONTANT_TTC, /*ht*/ AS HtLigne, f.FACTU_MONTANT_TTC,
-               au.ARTUT_TAUX_TVA, c.Nom AS ClientNom,
-               f.FACTU_DATE_COMPTABILISATION, ar.TypeArticle, ar.Nomenclature,
+        SELECT TOP (@plafond) au.Id AS ARTUT_ID_ARTUT, au.CreeLe AS ARTUT_DATE_CREATION, f.DateFacture, au.NumeroFacture AS ARTUT_NUMERO_FACTURE, ISNULL(ar.CodeArticle, au.CodeArticle) AS Code,
+               au.Libelle AS ARTUT_LIBELLE, /*quantite*/ AS ARTUT_QUANTITE, au.PrixUnitaire AS ARTUT_PRIX_UHT, /*ttc*/ AS ARTUT_MONTANT_TTC, /*ht*/ AS HtLigne, f.MontantTtc,
+               au.TauxTva, c.Nom AS ClientNom,
+               f.DateComptabilisation AS FACTU_DATE_COMPTABILISATION, ar.TypeArticle, ar.Nomenclature,
                COUNT(*) OVER () AS Total
-        FROM v2.ARTICLE_UTILISE AS au
-        INNER JOIN fac.ClientNomme AS c ON c.Id = au.ARTUT_ID_CLIEN
-        LEFT JOIN fac.Article AS ar ON ar.CodeArticle = au.ARTUT_CODE_ARTICLE/*version*/
-        LEFT JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
-        INNER JOIN rcs.Affaire AS a ON a.Id = au.ARTUT_ID_AFFRE
+        FROM fac.LigneFacture AS au
+        INNER JOIN fac.ClientNomme AS c ON c.Id = au.IdClient
+        LEFT JOIN fac.Article AS ar ON ar.CodeArticle = au.CodeArticle/*version*/
+        LEFT JOIN fac.Facture AS f ON f.NumeroFacture = au.NumeroFacture
+        INNER JOIN rcs.Affaire AS a ON a.Id = au.IdAffaire
         WHERE /*periode*/ /*filtres*/
-        GROUP BY au.ARTUT_ID_ARTUT, au.ARTUT_DATE_CREATION, f.FACTU_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, ar.CodeArticle, au.ARTUT_CODE_ARTICLE,
-                 au.ARTUT_LIBELLE, au.ARTUT_QUANTITE, au.ARTUT_PRIX_UHT, au.ARTUT_MONTANT_TTC, f.FACTU_MONTANT_TTC, au.ARTUT_TAUX_TVA, c.Nom,
-                 f.FACTU_DATE_COMPTABILISATION, ar.TypeArticle, ar.Nomenclature
+        GROUP BY au.Id, au.CreeLe, f.DateFacture, au.NumeroFacture, ar.CodeArticle, au.CodeArticle,
+                 au.Libelle, au.Quantite, au.PrixUnitaire, au.MontantTtc, f.MontantTtc, au.TauxTva, c.Nom,
+                 f.DateComptabilisation, ar.TypeArticle, ar.Nomenclature
         ORDER BY /*tri*/
         """;
 
@@ -359,7 +359,7 @@ internal sealed class LecteurJournalVente : IRechercheEcran
         var (du, au) = CriteresBanque.Periode(recherche.Critere(CriterePeriode), aujourdhui);
         var (periode, f, ordre) = Requetes(recherche);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("au.ARTUT_CODE_ARTICLE LIKE @texte OR au.ARTUT_LIBELLE LIKE @texte OR au.ARTUT_NUMERO_FACTURE LIKE @texte OR c.Nom LIKE @texte",
+            f.Ajouter("au.ARTUT_CODE_ARTICLE LIKE @texte OR au.Libelle LIKE @texte OR au.NumeroFacture LIKE @texte OR c.Nom LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         var (quantite, ttc, ht) = Montants(recherche.Critere(CritereEdition));
         var sql = Requete.Replace("/*periode*/", periode, StringComparison.Ordinal).Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal)
@@ -392,18 +392,18 @@ internal sealed class LecteurJournalVente : IRechercheEcran
     internal static (string Quantite, string Ttc, string Ht) Montants(string? edition)
     {
         if (!ParTitre(edition)) return ("au.ARTUT_QUANTITE", "au.ARTUT_MONTANT_TTC", "au.ARTUT_PRIX_UHT * au.ARTUT_QUANTITE");
-        const string lies = "FROM v2.ARTICLE_UTILISE AS x WHERE x.ARTUT_ID_TITRE_LIE = au.ARTUT_ID_ARTUT AND x.ARTUT_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE";
+        const string lies = "FROM fac.LigneFacture AS x WHERE x.IdLigneLiee = au.Id AND x.NumeroFacture = au.ARTUT_NUMERO_FACTURE";
         return (edition == EditionTitre ? "1" : "au.ARTUT_QUANTITE",
-                $"CASE WHEN ar.TypeArticle = 'TI' THEN ISNULL((SELECT SUM(x.ARTUT_MONTANT_TTC) {lies}), 0) ELSE au.ARTUT_MONTANT_TTC END",
-                $"CASE WHEN ar.TypeArticle = 'TI' THEN ISNULL((SELECT SUM(x.ARTUT_PRIX_UHT * x.ARTUT_QUANTITE) {lies}), 0) ELSE au.ARTUT_PRIX_UHT * au.ARTUT_QUANTITE END");
+                $"CASE WHEN ar.TypeArticle = 'TI' THEN ISNULL((SELECT SUM(x.MontantTtc) {lies}), 0) ELSE au.MontantTtc END",
+                $"CASE WHEN ar.TypeArticle = 'TI' THEN ISNULL((SELECT SUM(x.PrixUnitaire * x.Quantite) {lies}), 0) ELSE au.PrixUnitaire * au.Quantite END");
     }
 
     /// <summary>La période (articles facturés, et tarifés si coché), les filtres et l'ordre de m_PreparerRecordset ; partagés avec l'écrivain.</summary>
     internal static (string Periode, FiltresRecherche Filtres, string Ordre) Requetes(RechercheEcran recherche)
     {
-        var facture = "(f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @auExclu AND au.ARTUT_NUMERO_FACTURE IS NOT NULL)";
+        var facture = "(f.DateFacture >= @du AND f.DateFacture < @auExclu AND au.NumeroFacture IS NOT NULL)";
         var periode = CriteresBanque.Coche(recherche.Critere(CritereTarifes))
-            ? $"({facture} OR (au.ARTUT_DATE_CREATION >= @du AND au.ARTUT_DATE_CREATION < @auExclu AND au.ARTUT_NUMERO_FACTURE IS NULL))"
+            ? $"({facture} OR (au.CreeLe >= @du AND au.CreeLe < @auExclu AND au.NumeroFacture IS NULL))"
             : facture;
         var edition = recherche.Critere(CritereEdition) ?? EditionDetaillee;
         var f = new FiltresRecherche();
@@ -431,9 +431,9 @@ internal sealed class LecteurJournalVente : IRechercheEcran
             f.Ajouter("au.ARTUT_PRIX_UHT <> 0");
         }
         var ordre = edition == EditionFacture ? "au.ARTUT_NUMERO_FACTURE, au.ARTUT_ID_ARTUT"
-            : edition == EditionAnalytique ? "ar.TypeArticle, ar.Nomenclature, au.ARTUT_CODE_ARTICLE, au.ARTUT_ID_ARTUT"
-            : recherche.Critere(CritereTri) == "Par article" ? "au.ARTUT_CODE_ARTICLE, au.ARTUT_NUMERO_FACTURE, au.ARTUT_ID_ARTUT"
-            : "au.ARTUT_DATE_CREATION, au.ARTUT_NUMERO_FACTURE, au.ARTUT_ID_ARTUT";
+            : edition == EditionAnalytique ? "ar.TypeArticle, ar.Nomenclature, au.CodeArticle, au.ARTUT_ID_ARTUT"
+            : recherche.Critere(CritereTri) == "Par article" ? "au.ARTUT_CODE_ARTICLE, au.NumeroFacture, au.ARTUT_ID_ARTUT"
+            : "au.ARTUT_DATE_CREATION, au.NumeroFacture, au.ARTUT_ID_ARTUT";
         return (periode, f, ordre);
     }
 
@@ -509,12 +509,12 @@ internal sealed class LecteurSuiviEncaissements : IRechercheEcran, ILectureDeLAg
                    SUM(m.Remis) AS Remis, SUM(m.NonRemis) AS NonRemis
             FROM (
                 SELECT b.NumeroCompte AS Compte, cc.Libelle AS Libelle, mpb.Code AS Mode, ISNULL(CAST(cc.EstPrive AS int), 0) AS Prive,
-                       (SELECT ISNULL(SUM(e.ENCMT_MONTANT), 0) FROM v2.ENCAISSEMENT AS e CROSS JOIN ({Exercice}) AS exo
-                        WHERE e.ENCMT_DATE_COMPTABILISATION IS NULL AND e.ENCMT_REMIS IS NOT NULL AND e.ENCMT_MODE_PAIEMENT = mpb.Code
-                          AND e.ENCMT_DATE_ENCAISSEMENT >= CAST(exo.Du AS date) AND e.ENCMT_DATE_ENCAISSEMENT < DATEADD(day, 1, CAST(exo.Au AS date))) AS Remis,
-                       (SELECT ISNULL(SUM(e.ENCMT_MONTANT), 0) FROM v2.ENCAISSEMENT AS e CROSS JOIN ({Exercice}) AS exo
-                        WHERE e.ENCMT_DATE_COMPTABILISATION IS NULL AND e.ENCMT_REMIS IS NULL AND e.ENCMT_MODE_PAIEMENT = mpb.Code
-                          AND e.ENCMT_DATE_ENCAISSEMENT >= CAST(exo.Du AS date) AND e.ENCMT_DATE_ENCAISSEMENT < DATEADD(day, 1, CAST(exo.Au AS date))) AS NonRemis
+                       (SELECT ISNULL(SUM(e.Montant), 0) FROM fac.Encaissement AS e CROSS JOIN ({Exercice}) AS exo
+                        WHERE e.DateComptabilisation IS NULL AND e.NumeroRemise IS NOT NULL AND e.ModePaiement = mpb.Code
+                          AND e.DateEncaissement >= CAST(exo.Du AS date) AND e.DateEncaissement < DATEADD(day, 1, CAST(exo.Au AS date))) AS Remis,
+                       (SELECT ISNULL(SUM(e.Montant), 0) FROM fac.Encaissement AS e CROSS JOIN ({Exercice}) AS exo
+                        WHERE e.DateComptabilisation IS NULL AND e.NumeroRemise IS NULL AND e.ModePaiement = mpb.Code
+                          AND e.DateEncaissement >= CAST(exo.Du AS date) AND e.DateEncaissement < DATEADD(day, 1, CAST(exo.Au AS date))) AS NonRemis
                 FROM fac.ModePaiement AS mpb
                 INNER JOIN fac.Banque AS b ON b.Id = mpb.IdBanque
                 INNER JOIN fac.Compte AS cc ON cc.Code = b.NumeroCompte AND cc.EstActif = 1

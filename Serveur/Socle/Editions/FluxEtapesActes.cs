@@ -159,7 +159,7 @@ internal sealed partial class ExtractionJudiciaire
             SELECT ISNULL(SUM(ISNULL(ARTUT_PRIX_UHT, 0) * ISNULL(ARTUT_QUANTITE, 0)), 0) AS Ht,
                    ISNULL(SUM(ISNULL(ARTUT_MONTANT_AUTRE, 0) + ISNULL(ARTUT_MONTANT_BODACC, 0) + ISNULL(ARTUT_MONTANT_INPI, 0)), 0) AS Debours,
                    ROUND(SUM(ARTUT_PRIX_UHT * ARTUT_QUANTITE * ARTUT_TAUX_TVA / 100), 2) AS Tva
-            FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a
+            FROM fac.LigneFacture WHERE IdAffaire = @a
             """, ("@a", affaire));
         var (ht, debours) = (Convert.ToDecimal(frais!["Ht"], CultureInfo.InvariantCulture), Convert.ToDecimal(frais["Debours"], CultureInfo.InvariantCulture));
         decimal? tva = frais["Tva"] is null ? null : Convert.ToDecimal(frais["Tva"], CultureInfo.InvariantCulture);

@@ -257,10 +257,10 @@ internal static class EtatAffaireExpresso
     {
         var articles = new List<(string Demande, DateTime? Date, double Taux, double Ht, decimal Debours)>();
         await using (var cmd = new SqlCommand("""
-            SELECT a.ARTUT_NUM_DEMANDE, a.ARTUT_DATE_CREATION, a.ARTUT_TAUX_TVA, a.ARTUT_PRIX_UHT, a.ARTUT_QUANTITE,
-                   ISNULL(a.ARTUT_MONTANT_BODACC, 0) + ISNULL(a.ARTUT_MONTANT_INPI, 0) + ISNULL(a.ARTUT_MONTANT_AUTRE, 0) AS Debours
-            FROM v2.ARTICLE_UTILISE AS a
-            WHERE a.ARTUT_ID_AFFRE = @a AND a.ARTUT_ID_CLIEN = @c AND a.ARTUT_NUMERO_FACTURE IS NULL ORDER BY a.ARTUT_NUM_DEMANDE, a.ARTUT_ID_ARTUT
+            SELECT a.NumeroDemande AS ARTUT_NUM_DEMANDE, a.CreeLe AS ARTUT_DATE_CREATION, a.TauxTva AS ARTUT_TAUX_TVA, a.PrixUnitaire AS ARTUT_PRIX_UHT, a.Quantite AS ARTUT_QUANTITE,
+                   ISNULL(a.MontantBodacc, 0) + ISNULL(a.MontantInpi, 0) + ISNULL(a.MontantAutre, 0) AS Debours
+            FROM fac.LigneFacture AS a
+            WHERE a.IdAffaire = @a AND a.IdClient = @c AND a.NumeroFacture IS NULL ORDER BY a.NumeroDemande, a.Id
             """, cnx, tx))
         {
             cmd.Parameters.AddRange([new SqlParameter("@a", affaire), new SqlParameter("@c", client.Id)]);

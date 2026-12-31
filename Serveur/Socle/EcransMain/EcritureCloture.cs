@@ -1465,7 +1465,7 @@ public static class EcritureCloture
     /// OPE_ENROLEMENT_REQUETE.cs:1177 ; le n° de la PC en mode 1, OPE_SELECT_PC.cs:2398), quand la base porte la colonne.</summary>
     private static async Task ReferencesFactureAsync(GesteEnCours geste, string numeroFacture, string references, CancellationToken ct)
     {
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
+        if (await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "ReferenceClient", ct))
             await geste.EcrireAsync("UPDATE fac.Facture SET ReferenceClient = @r WHERE NumeroFacture = @f", ct,
                 new SqlParameter("@r", references.Length > 100 ? references[..100] : references), new SqlParameter("@f", numeroFacture));
     }

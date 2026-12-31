@@ -344,10 +344,10 @@ internal sealed class EcrivainProvisionMultiComptePc : IEcrivainEcran
         var traces = new List<TraceGeste>();
         foreach (var (compte, montantLigne, cloturer) in ventilees)
         {
-            await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
+            await geste.InsererAsync("fac.Ventilation", "Id", new Dictionary<string, object?>
             {
-                ["VENTI_ID_PYEUR"] = tiers.Id, ["VENTI_ID_ENCMT"] = encaissement, ["VENTI_ID_AFFRE"] = demande.IdAffaire, ["VENTI_ID_CLIEN"] = compte.Client,
-                ["VENTI_MONTANT"] = montantLigne, ["VENTI_DATE_DEMANDE_TPG"] = tpg ? geste.Maintenant.Date : null, ["VENTI_DATE_VENTILATION"] = date,
+                ["IdPayeur"] = tiers.Id, ["IdEncaissement"] = encaissement, ["IdAffaire"] = demande.IdAffaire, ["IdClient"] = compte.Client,
+                ["Montant"] = montantLigne, ["DateDemandeTresor"] = tpg ? geste.Maintenant.Date : null, ["DateVentilation"] = date,
             }, ct);
             if (cloturer)
             {

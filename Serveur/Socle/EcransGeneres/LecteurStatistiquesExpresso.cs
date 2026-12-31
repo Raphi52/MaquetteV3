@@ -143,7 +143,7 @@ internal static class StatistiquesExpresso
             case 2 or 5:
             {
                 var encaissements = rang == 2;
-                var (table, date, mesure) = encaissements ? ("v2.ENCAISSEMENT", "ENCMT_DATE_ENCAISSEMENT", "ENCMT_MONTANT") : ("v2.FACTURE", "FACTU_DATE_CREATION", "FACTU_MONTANT_TTC");
+                var (table, date, mesure) = encaissements ? ("fac.Encaissement", "DateEncaissement", "Montant") : ("fac.Facture", "DateFacture", "MontantTtc");
                 var cle = parMois ? $"YEAR(p.{date}), MONTH(p.{date})" : $"CONVERT(date, p.{date})";
                 var n1 = parMois
                     ? $"MONTH(q.{date}) = MONTH(MIN(p.{date})) AND YEAR(q.{date}) = YEAR(MIN(p.{date})) - 1"
@@ -172,10 +172,10 @@ internal static class StatistiquesExpresso
             case 3:
             {
                 var lues = await LignesAsync(lire, """
-                    SELECT c.Type, COUNT(*), SUM(u.ARTUT_PRIX_UHT), SUM(u.ARTUT_PRIX_UHT * (u.ARTUT_TAUX_TVA / 100)), SUM(u.ARTUT_MONTANT_BODACC), SUM(u.ARTUT_MONTANT_INPI),
-                           SUM(u.ARTUT_MONTANT_AUTRE)
-                    FROM v2.ARTICLE_UTILISE AS u INNER JOIN fac.ClientNomme AS c ON c.Id = u.ARTUT_ID_CLIEN
-                    WHERE u.ARTUT_DATE_CREATION >= @du AND u.ARTUT_DATE_CREATION < @auSoir GROUP BY c.Type ORDER BY c.Type
+                    SELECT c.Type, COUNT(*), SUM(u.PrixUnitaire), SUM(u.PrixUnitaire * (u.TauxTva / 100)), SUM(u.MontantBodacc), SUM(u.MontantInpi),
+                           SUM(u.MontantAutre)
+                    FROM fac.LigneFacture AS u INNER JOIN fac.ClientNomme AS c ON c.Id = u.IdClient
+                    WHERE u.CreeLe >= @du AND u.CreeLe < @auSoir GROUP BY c.Type ORDER BY c.Type
                     """, Bornes());
                 int tous;
                 await using (var r = await lire("SELECT COUNT(*) FROM fac.LigneFacture WHERE CreeLe >= @du AND CreeLe < @auSoir", Bornes()))
@@ -195,17 +195,17 @@ internal static class StatistiquesExpresso
             case 4:
             {
                 var lues = await LignesAsync(lire, $"""
-                    SELECT u.ARTUT_PRIX_UHT * u.ARTUT_QUANTITE, u.ARTUT_PRIX_UHT * u.ARTUT_QUANTITE * (u.ARTUT_TAUX_TVA / 100), u.ARTUT_MONTANT_BODACC, u.ARTUT_MONTANT_INPI,
-                           u.ARTUT_MONTANT_AUTRE, u.ARTUT_MONTANT_TTC, a.TypeArticle AS ARTCL_TYPE_ARTICLE, u.ARTUT_QUANTITE, u.ARTUT_NUMERO_FACTURE, k.Libelle AS ARTCA_LIBELLE, u.ARTUT_ID_ARTUT
-                    FROM v2.ARTICLE_UTILISE AS u LEFT JOIN fac.Article AS a ON u.ARTUT_CODE_ARTICLE = a.CodeArticle
+                    SELECT u.PrixUnitaire * u.Quantite, u.PrixUnitaire * u.Quantite * (u.TauxTva / 100), u.MontantBodacc, u.MontantInpi,
+                           u.MontantAutre, u.MontantTtc, a.TypeArticle AS ARTCL_TYPE_ARTICLE, u.Quantite, u.NumeroFacture, k.Libelle AS ARTCA_LIBELLE, u.Id
+                    FROM fac.LigneFacture AS u LEFT JOIN fac.Article AS a ON u.CodeArticle = a.CodeArticle
                     LEFT JOIN fac.CategorieArticle AS k ON a.IdCategorieArticle = k.Id
-                    INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
-                    {(internes ? "INNER JOIN fac.ClientNomme AS c ON u.ARTUT_ID_CLIEN = c.Id" : "")}
-                    WHERE f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION <= @auSoir
+                    INNER JOIN fac.Facture AS f ON f.NumeroFacture = u.NumeroFacture
+                    {(internes ? "INNER JOIN fac.ClientNomme AS c ON u.IdClient = c.Id" : "")}
+                    WHERE f.DateFacture >= @du AND f.DateFacture <= @auSoir
                       AND (a.DateApplication = (SELECT MAX(x.DateApplication) FROM fac.Article AS x WHERE x.CodeArticle = a.CodeArticle
                                                        AND x.DateApplication <= @maintenant) OR a.Id IS NULL)
                       {(internes ? "AND ISNULL(c.Groupe, '') <> 'IN'" : "")}
-                    ORDER BY u.ARTUT_NUMERO_FACTURE, u.ARTUT_ID_ARTUT
+                    ORDER BY u.NumeroFacture, u.Id
                     """, [.. Bornes(), new SqlParameter("@maintenant", maintenant)]);
                 // ImprimReparVtesCategorie2 :933-1000 : une ligne par facture dans ##STAT_VENTE_CAT, puis la somme par catégorie.
                 var parFacture = new List<(string Categorie, decimal Emol, decimal Tva, decimal Bodacc, decimal Inpi, decimal Autres, decimal Ttc, int Nombre)>();

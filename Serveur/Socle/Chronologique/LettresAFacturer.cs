@@ -27,7 +27,7 @@ internal static class LettresAFacturer
 
     /// <summary>La condition SQL « la demande <paramref name="idDemande"/> porte une lettre encore a facturer » (la purge l'emploie).</summary>
     internal static string Garde(string idDemande)
-        => $"EXISTS (SELECT 1 FROM v2.RECLAMATION_REFUS_A_FACTURER AS rr WHERE rr.RRAFA_ID_DMND = {idDemande} AND NULLIF(RTRIM(rr.RRAFA_NUMERO_FACTURE), '') IS NULL)";
+        => $"EXISTS (SELECT 1 FROM fac.FraisAFacturer AS rr WHERE rr.IdDemande = {idDemande} AND NULLIF(RTRIM(rr.NumeroFacture), '') IS NULL)";
 
     /// <summary>
     /// Les lettres du greffe (ou du dossier de numero de gestion <paramref name="dossier"/>) encore a facturer, et aussi les facturees si
@@ -37,15 +37,15 @@ internal static class LettresAFacturer
     {
         if (!await LecteurArticles.TableAsync(cn, null, "fac.FraisAFacturer", ct)) return [];
         await using var cmd = new SqlCommand("""
-            SELECT x.RRAFA_ID_RRAFA, RTRIM(ISNULL(x.RRAFA_CODE_ETAT, '')), RTRIM(ISNULL(x.RRAFA_MODE_ENVOI, '')), x.RRAFA_DATE_CREATION,
-                   NULLIF(RTRIM(x.RRAFA_CODE_PROSS), ''), RTRIM(d.NumeroDemande), RTRIM(d.Etat),
-                   g.NumeroGestion, x.RRAFA_ID_NINSC, NULLIF(RTRIM(x.RRAFA_NUMERO_FACTURE), '')
-            FROM v2.RECLAMATION_REFUS_A_FACTURER AS x
-            LEFT JOIN rcs.Demande AS d ON d.Id = x.RRAFA_ID_DMND
-            LEFT JOIN rcs.Dossier AS g ON g.Id = x.RRAFA_ID_DSRCS
-            WHERE (@toutes = 1 OR NULLIF(RTRIM(x.RRAFA_NUMERO_FACTURE), '') IS NULL)
+            SELECT x.Id, RTRIM(ISNULL(x.Etat, '')), RTRIM(ISNULL(x.ModeEnvoi, '')), x.CreeLe,
+                   NULLIF(RTRIM(x.CodeProcessus), ''), RTRIM(d.NumeroDemande), RTRIM(d.Etat),
+                   g.NumeroGestion, x.RRAFA_ID_NINSC, NULLIF(RTRIM(x.NumeroFacture), '')
+            FROM fac.FraisAFacturer AS x
+            LEFT JOIN rcs.Demande AS d ON d.Id = x.IdDemande
+            LEFT JOIN rcs.Dossier AS g ON g.Id = x.IdDossier
+            WHERE (@toutes = 1 OR NULLIF(RTRIM(x.NumeroFacture), '') IS NULL)
               AND (@dossier IS NULL OR g.NumeroGestion = @dossier)
-            ORDER BY x.RRAFA_DATE_CREATION, x.RRAFA_ID_RRAFA
+            ORDER BY x.CreeLe, x.Id
             """, cn) { CommandTimeout = 120 };
         cmd.Parameters.AddWithValue("@toutes", toutes);
         cmd.Parameters.AddWithValue("@dossier", string.IsNullOrWhiteSpace(dossier) ? DBNull.Value : dossier.Trim());

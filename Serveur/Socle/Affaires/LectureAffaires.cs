@@ -56,8 +56,8 @@ public static partial class LectureAffaires
         if (Plein(q.Facture) is { } facture)
         {
             conditions.Add("""
-                EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
-                        WHERE d.IdAffaire = a.Id AND f.FACTU_NUMERO_FACTURE = @facture)
+                EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande
+                        WHERE d.IdAffaire = a.Id AND f.NumeroFacture = @facture)
                 """);
             p.Add(new SqlParameter("@facture", NumeroFacture(facture, aujourdhui)));
         }
@@ -65,9 +65,9 @@ public static partial class LectureAffaires
         var payeur = Plein(q.Payeur);
         if (titre is not null || payeur is not null)
         {
-            conditions.Add("EXISTS (SELECT 1 FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT " +
-                           "WHERE v.VENTI_ID_AFFRE = a.Id" + (titre is null ? "" : " AND e.ENCMT_NUMERO_TITRE = @titre") +
-                           (payeur is null ? "" : " AND e.ENCMT_DESIGNATION_PAYEUR LIKE @payeur") + ")");
+            conditions.Add("EXISTS (SELECT 1 FROM fac.Ventilation AS v JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement " +
+                           "WHERE v.IdAffaire = a.Id" + (titre is null ? "" : " AND e.NumeroTitre = @titre") +
+                           (payeur is null ? "" : " AND e.NomPayeur LIKE @payeur") + ")");
             if (titre is not null) p.Add(new SqlParameter("@titre", titre));
             if (payeur is not null) p.Add(new SqlParameter("@payeur", FormeLigne.Contient(payeur)));
         }
@@ -77,8 +77,8 @@ public static partial class LectureAffaires
             var voies = new List<string>
             {
                 $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN fac.ClientNomme AS c ON c.Id = d.IdClient WHERE d.IdAffaire = a.Id AND {leClient})",
-                $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN WHERE d.IdAffaire = a.Id AND {leClient})",
-                $"EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS au JOIN fac.ClientNomme AS c ON c.Id = au.ARTUT_ID_CLIEN WHERE au.ARTUT_ID_AFFRE = a.Id AND {leClient})",
+                $"EXISTS (SELECT 1 FROM rcs.Demande AS d JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande JOIN fac.ClientNomme AS c ON c.Id = f.IdClient WHERE d.IdAffaire = a.Id AND {leClient})",
+                $"EXISTS (SELECT 1 FROM fac.LigneFacture AS au JOIN fac.ClientNomme AS c ON c.Id = au.IdClient WHERE au.IdAffaire = a.Id AND {leClient})",
             };
             conditions.Add("(" + string.Join(" OR ", voies) + ")");
             p.Add(new SqlParameter("@clientNom", FormeLigne.Contient(client)));
@@ -101,11 +101,11 @@ public static partial class LectureAffaires
         p.Add(new SqlParameter("@plafond", plafond));
         var sql = $"""
             SELECT TOP (@plafond) a.Id, a.Libelle, a.CreeLe,
-                   ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = a.Id), 0)
-                 - ISNULL((SELECT SUM(au.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_ID_AFFRE = a.Id), 0) AS Solde,
+                   ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdAffaire = a.Id), 0)
+                 - ISNULL((SELECT SUM(au.MontantTtc) FROM fac.LigneFacture AS au WHERE au.IdAffaire = a.Id), 0) AS Solde,
                    STUFF((SELECT ',' + d.NumeroDemande FROM rcs.Demande AS d WHERE d.IdAffaire = a.Id
                           ORDER BY d.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, '') AS Demandes,
-                   STUFF((SELECT DISTINCT ',' + f.FACTU_NUMERO_FACTURE FROM rcs.Demande AS d JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
+                   STUFF((SELECT DISTINCT ',' + f.NumeroFacture FROM rcs.Demande AS d JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande
                           WHERE d.IdAffaire = a.Id FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 1, '') AS Factures,
                    {TenuePar} AS TenuePar
             FROM rcs.Affaire AS a

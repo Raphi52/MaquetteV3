@@ -132,46 +132,46 @@ public static class ReleveComptePc
     private static async Task<List<Ligne>> LignesAsync(SqlConnection cn, Demande d, int? payeur, CancellationToken ct)
     {
         var commentaire = await GreffeEditions.ReglageAsync(cn, "EXPRESSO_RELCPTPC_COMMENTAIRE", ct) == "1";
-        var filtrePayeurV = d.Partiel && payeur is not null ? " AND V.VENTI_ID_PYEUR = @p" : "";
-        var filtrePayeurF = d.Partiel && payeur is not null ? " AND X.FACTU_ID_PYEUR = @p" : "";
+        var filtrePayeurV = d.Partiel && payeur is not null ? " AND V.IdPayeur = @p" : "";
+        var filtrePayeurF = d.Partiel && payeur is not null ? " AND X.IdPayeur = @p" : "";
         await using var cmd = new SqlCommand($"""
             WITH L AS (
-                SELECT 2 AS BLOC, V.VENTI_ID_VENTI AS ORDRE, 'E' AS TYPELIGNE, V.VENTI_DATE_VENTILATION AS DATELIGNE, CAST('' AS varchar(30)) AS NUM_FACTURE,
-                       LEFT(CASE WHEN ISNULL(DATALENGTH(E.ENCMT_NUMERO_TITRE), 0) = 0 THEN P.LIB
-                                 WHEN MP.TypeMode = 'CH' THEN P.LIB + ' N° ' + E.ENCMT_NUMERO_TITRE
-                                 ELSE LTRIM(RTRIM(P.LIB + ' ' + E.ENCMT_NUMERO_TITRE)) END
-                            + CASE WHEN DATALENGTH(E.ENCMT_DESIGNATION_PAYEUR) > 0 THEN ' de ' + E.ENCMT_DESIGNATION_PAYEUR ELSE '' END
-                            + CASE WHEN @commentaire = 1 AND DATALENGTH(E.ENCMT_COMMENTAIRE) > 0 THEN ' - ' + E.ENCMT_COMMENTAIRE ELSE '' END, 253) AS LIBELLELIGNE,
+                SELECT 2 AS BLOC, V.Id AS ORDRE, 'E' AS TYPELIGNE, V.DateVentilation AS DATELIGNE, CAST('' AS varchar(30)) AS NUM_FACTURE,
+                       LEFT(CASE WHEN ISNULL(DATALENGTH(E.NumeroTitre), 0) = 0 THEN P.LIB
+                                 WHEN MP.TypeMode = 'CH' THEN P.LIB + ' N° ' + E.NumeroTitre
+                                 ELSE LTRIM(RTRIM(P.LIB + ' ' + E.NumeroTitre)) END
+                            + CASE WHEN DATALENGTH(E.NomPayeur) > 0 THEN ' de ' + E.NomPayeur ELSE '' END
+                            + CASE WHEN @commentaire = 1 AND DATALENGTH(E.Commentaire) > 0 THEN ' - ' + E.Commentaire ELSE '' END, 253) AS LIBELLELIGNE,
                        CAST(NULL AS money) AS FRAISGREFFE, CAST(NULL AS money) AS BODACC, CAST(NULL AS money) AS INPI, CAST(NULL AS money) AS AUTRESDEBOURS,
-                       CAST(NULL AS money) AS TVA, CAST(0 AS money) AS DEBIT, ROUND(V.VENTI_MONTANT, 2) AS CREDIT, ROUND(V.VENTI_MONTANT, 2) AS SOLDELIGNE,
-                       CASE WHEN V.VENTI_ID_PYEUR IS NULL THEN '' ELSE ISNULL(Y.Abrege, '') END AS PAYEUR
-                FROM v2.VENTILATION AS V
-                INNER JOIN v2.ENCAISSEMENT AS E ON V.VENTI_ID_ENCMT = E.ENCMT_ID_ENCMT
-                INNER JOIN fac.ModePaiement AS MP ON E.ENCMT_MODE_PAIEMENT = MP.Code
-                LEFT JOIN fac.PayeurNomme AS Y ON V.VENTI_ID_PYEUR = Y.Id
-                OUTER APPLY (SELECT COUNT(*) AS NB FROM v2.VENTILATION AS V2 WHERE V2.VENTI_ID_ENCMT = E.ENCMT_ID_ENCMT) AS NV
+                       CAST(NULL AS money) AS TVA, CAST(0 AS money) AS DEBIT, ROUND(V.Montant, 2) AS CREDIT, ROUND(V.Montant, 2) AS SOLDELIGNE,
+                       CASE WHEN V.IdPayeur IS NULL THEN '' ELSE ISNULL(Y.Abrege, '') END AS PAYEUR
+                FROM fac.Ventilation AS V
+                INNER JOIN fac.Encaissement AS E ON V.IdEncaissement = E.Id
+                INNER JOIN fac.ModePaiement AS MP ON E.ModePaiement = MP.Code
+                LEFT JOIN fac.PayeurNomme AS Y ON V.IdPayeur = Y.Id
+                OUTER APPLY (SELECT COUNT(*) AS NB FROM fac.Ventilation AS V2 WHERE V2.IdEncaissement = E.Id) AS NV
                 OUTER APPLY (SELECT CASE WHEN NV.NB > 1 THEN CASE WHEN UPPER(LEFT(ISNULL(MP.LibelleEdition, ''), 1)) IN ('A', 'E', 'I', 'O', 'U', 'Y')
                                     THEN 'Ventilation de l''' ELSE 'Ventilation du ' END ELSE '' END + ISNULL(MP.LibelleEdition, '') AS LIB) AS P
-                WHERE V.VENTI_ID_CLIEN = @c AND CAST(V.VENTI_DATE_VENTILATION AS date) <= @au{filtrePayeurV}
+                WHERE V.IdClient = @c AND CAST(V.DateVentilation AS date) <= @au{filtrePayeurV}
                 UNION ALL
-                SELECT 3, X.RN_TOUT, X.TYPELIGNE, X.FACTU_DATE_CREATION, X.FACTU_NUMERO_FACTURE,
-                       LEFT(CASE WHEN ABS(X.ARTUT_QUANTITE) > 1 THEN CAST(X.ARTUT_QUANTITE AS varchar(10)) + ' x ' ELSE '' END
-                            + CASE WHEN LEFT(LTRIM(RTRIM(ISNULL(X.ARTUT_CODE_ARTICLE, ''))), 1) IN ('8', '9') OR X.TYPELIGNE = 'T' THEN LTRIM(RTRIM(ISNULL(X.ARTUT_LIBELLE, '')))
-                                   ELSE LTRIM(RTRIM(ISNULL(X.ARTUT_CODE_ARTICLE, ''))) + ' - ' + LTRIM(RTRIM(ISNULL(X.ARTUT_LIBELLE, ''))) END
-                            + CASE WHEN LTRIM(RTRIM(ISNULL(X.ARTUT_COMMENTAIRE, ''))) = '' THEN '' ELSE ' - ' + LTRIM(RTRIM(X.ARTUT_COMMENTAIRE)) END
-                            + CASE WHEN X.RN_TOUT = 1 AND LTRIM(RTRIM(ISNULL(X.FACTU_COMMENTAIRE, ''))) <> '' THEN ' - ' + LTRIM(RTRIM(X.FACTU_COMMENTAIRE)) ELSE '' END, 512),
-                       ROUND(X.ARTUT_PRIX_UHT * X.ARTUT_QUANTITE, 2), ROUND(X.ARTUT_MONTANT_BODACC, 2), ROUND(X.ARTUT_MONTANT_INPI, 2), ROUND(X.ARTUT_MONTANT_AUTRE, 2),
-                       CASE WHEN X.RN_FACTURE = 1 THEN ROUND(X.FACTU_MONTANT_TVA, 2) ELSE 0 END, CASE WHEN X.RN_FACTURE = 1 THEN ROUND(X.FACTU_MONTANT_TTC, 2) ELSE 0 END, 0,
-                       CASE WHEN X.RN_FACTURE = 1 THEN ROUND(-X.FACTU_MONTANT_TTC, 2) ELSE 0 END, ISNULL(X.PYEUR_ABREGE, '')
-                FROM (SELECT F.FACTU_NUMERO_FACTURE, F.FACTU_DATE_CREATION, F.FACTU_ID_PYEUR, F.FACTU_COMMENTAIRE, F.FACTU_MONTANT_TVA, F.FACTU_MONTANT_TTC,
-                             A.ARTUT_CODE_ARTICLE, A.ARTUT_LIBELLE, A.ARTUT_COMMENTAIRE, A.ARTUT_QUANTITE, A.ARTUT_PRIX_UHT, A.ARTUT_MONTANT_BODACC, A.ARTUT_MONTANT_INPI,
-                             A.ARTUT_MONTANT_AUTRE, PY.Abrege AS PYEUR_ABREGE,
-                             CASE WHEN EXISTS (SELECT 1 FROM fac.Article AS R WHERE R.CodeArticle = A.ARTUT_CODE_ARTICLE AND R.TypeArticle = 'TI') THEN 'T' ELSE 'A' END AS TYPELIGNE,
-                             ROW_NUMBER() OVER (PARTITION BY F.FACTU_NUMERO_FACTURE ORDER BY A.ARTUT_ID_ARTUT) AS RN_FACTURE,
-                             ROW_NUMBER() OVER (ORDER BY F.FACTU_NUMERO_FACTURE, A.ARTUT_ID_ARTUT) AS RN_TOUT
-                      FROM v2.FACTURE AS F INNER JOIN v2.ARTICLE_UTILISE AS A ON F.FACTU_NUMERO_FACTURE = A.ARTUT_NUMERO_FACTURE
-                      LEFT JOIN fac.PayeurNomme AS PY ON F.FACTU_ID_PYEUR = PY.Id WHERE F.FACTU_ID_CLIEN = @c) AS X
-                WHERE CAST(X.FACTU_DATE_CREATION AS date) <= @au{filtrePayeurF})
+                SELECT 3, X.RN_TOUT, X.TYPELIGNE, X.DateFacture, X.NumeroFacture,
+                       LEFT(CASE WHEN ABS(X.Quantite) > 1 THEN CAST(X.Quantite AS varchar(10)) + ' x ' ELSE '' END
+                            + CASE WHEN LEFT(LTRIM(RTRIM(ISNULL(X.CodeArticle, ''))), 1) IN ('8', '9') OR X.TYPELIGNE = 'T' THEN LTRIM(RTRIM(ISNULL(X.Libelle, '')))
+                                   ELSE LTRIM(RTRIM(ISNULL(X.CodeArticle, ''))) + ' - ' + LTRIM(RTRIM(ISNULL(X.Libelle, ''))) END
+                            + CASE WHEN LTRIM(RTRIM(ISNULL(X.Commentaire, ''))) = '' THEN '' ELSE ' - ' + LTRIM(RTRIM(X.Commentaire)) END
+                            + CASE WHEN X.RN_TOUT = 1 AND LTRIM(RTRIM(ISNULL(X.Commentaire, ''))) <> '' THEN ' - ' + LTRIM(RTRIM(X.Commentaire)) ELSE '' END, 512),
+                       ROUND(X.PrixUnitaire * X.Quantite, 2), ROUND(X.MontantBodacc, 2), ROUND(X.MontantInpi, 2), ROUND(X.MontantAutre, 2),
+                       CASE WHEN X.RN_FACTURE = 1 THEN ROUND(X.MontantTva, 2) ELSE 0 END, CASE WHEN X.RN_FACTURE = 1 THEN ROUND(X.MontantTtc, 2) ELSE 0 END, 0,
+                       CASE WHEN X.RN_FACTURE = 1 THEN ROUND(-X.MontantTtc, 2) ELSE 0 END, ISNULL(X.PYEUR_ABREGE, '')
+                FROM (SELECT F.NumeroFacture, F.DateFacture, F.IdPayeur, F.Commentaire, F.MontantTva, F.MontantTtc,
+                             A.CodeArticle, A.Libelle, A.Commentaire, A.Quantite, A.PrixUnitaire, A.MontantBodacc, A.MontantInpi,
+                             A.MontantAutre, PY.Abrege AS PYEUR_ABREGE,
+                             CASE WHEN EXISTS (SELECT 1 FROM fac.Article AS R WHERE R.CodeArticle = A.CodeArticle AND R.TypeArticle = 'TI') THEN 'T' ELSE 'A' END AS TYPELIGNE,
+                             ROW_NUMBER() OVER (PARTITION BY F.NumeroFacture ORDER BY A.Id) AS RN_FACTURE,
+                             ROW_NUMBER() OVER (ORDER BY F.NumeroFacture, A.Id) AS RN_TOUT
+                      FROM fac.Facture AS F INNER JOIN fac.LigneFacture AS A ON F.NumeroFacture = A.NumeroFacture
+                      LEFT JOIN fac.PayeurNomme AS PY ON F.IdPayeur = PY.Id WHERE F.IdClient = @c) AS X
+                WHERE CAST(X.DateFacture AS date) <= @au{filtrePayeurF})
             SELECT TYPELIGNE, DATELIGNE, NUM_FACTURE, ISNULL(LIBELLELIGNE, ''), FRAISGREFFE, BODACC, INPI, AUTRESDEBOURS, TVA, DEBIT, CREDIT, SOLDELIGNE, ISNULL(PAYEUR, '')
             FROM (SELECT *, ROW_NUMBER() OVER (ORDER BY BLOC, ORDRE) AS ID FROM L) AS T
             ORDER BY DATELIGNE, ID

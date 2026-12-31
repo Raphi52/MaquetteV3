@@ -171,7 +171,7 @@ internal sealed class LecteurBalanceClients : IRechercheEcran
         var d0 = Instant(c.Debut, "00:00:00");
         var d1 = Instant(c.Fin, "23:59:59");
         var dd = Instant(c.Debut, "23:59:59");
-        var pv = c.PvInclus ? "" : " AND e.ENCMT_MODE_PAIEMENT <> 'PV'";
+        var pv = c.PvInclus ? "" : " AND e.ModePaiement <> 'PV'";
         var attente = c.Attente ? "1 = 1" : "c.NumeroCompte <> '99999999'";
         var sommeil = c.Sommeil ? "1 = 1" : $"(c.Statut <> 'S' OR (c.Statut = 'S' AND c.DateDerniereModification > {d0}))";
         // Les divers n'ont pas de clients sans mouvement (frmBalanceClients.frm:482) : leur ligne « * Préc. * » en tient lieu.
@@ -201,33 +201,33 @@ internal sealed class LecteurBalanceClients : IRechercheEcran
                                CASE WHEN art.Cid IS NULL THEN 0 ELSE ISNULL(ft.TTC, 0) END AS TTC,
                                ISNULL(prov.Montant, 0) AS PROV,
                                ISNULL(ls.Montant, 0)
-                                 + ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION v
-                                           WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION < {d0}
-                                             AND (ls.SoldeJour IS NULL OR v.VENTI_DATE_VENTILATION >= ls.SoldeJour)), 0)
-                                 - ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE f
-                                           WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_DATE_CREATION < {d0}
-                                             AND (ls.SoldeJour IS NULL OR f.FACTU_DATE_CREATION >= ls.SoldeJour)), 0) AS PREC,
-                               CASE WHEN EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE au
-                                                 WHERE au.ARTUT_ID_CLIEN = c.Id AND au.ARTUT_DATE_CREATION >= {d0} AND au.ARTUT_DATE_CREATION <= {d1})
-                                      OR EXISTS (SELECT 1 FROM v2.VENTILATION vx
-                                                 WHERE vx.VENTI_ID_CLIEN = c.Id AND vx.VENTI_DATE_VENTILATION >= {d0} AND vx.VENTI_DATE_VENTILATION <= {d1})
+                                 + ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation v
+                                           WHERE v.IdClient = c.Id AND v.DateVentilation < {d0}
+                                             AND (ls.SoldeJour IS NULL OR v.DateVentilation >= ls.SoldeJour)), 0)
+                                 - ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture f
+                                           WHERE f.IdClient = c.Id AND f.DateFacture < {d0}
+                                             AND (ls.SoldeJour IS NULL OR f.DateFacture >= ls.SoldeJour)), 0) AS PREC,
+                               CASE WHEN EXISTS (SELECT 1 FROM fac.LigneFacture au
+                                                 WHERE au.IdClient = c.Id AND au.CreeLe >= {d0} AND au.CreeLe <= {d1})
+                                      OR EXISTS (SELECT 1 FROM fac.Ventilation vx
+                                                 WHERE vx.IdClient = c.Id AND vx.DateVentilation >= {d0} AND vx.DateVentilation <= {d1})
                                     THEN 1 ELSE 0 END AS MvPeriode
                         FROM fac.ClientNomme c
-                        LEFT JOIN (SELECT a.ARTUT_ID_CLIEN AS Cid, SUM(a.ARTUT_PRIX_UHT * a.ARTUT_QUANTITE) AS HT,
-                                          SUM(a.ARTUT_MONTANT_INPI) AS INPI, SUM(a.ARTUT_MONTANT_BODACC) AS BODACC, SUM(a.ARTUT_MONTANT_AUTRE) AS AUTRE
-                                   FROM v2.ARTICLE_UTILISE a
-                                   INNER JOIN v2.FACTURE f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
-                                   WHERE f.FACTU_DATE_CREATION >= {d0} AND f.FACTU_DATE_CREATION < {d1}
-                                   GROUP BY a.ARTUT_ID_CLIEN) art ON art.Cid = c.Id
-                        LEFT JOIN (SELECT f.FACTU_ID_CLIEN AS Cid, SUM(ISNULL(f.FACTU_MONTANT_TVA, 0)) AS TVA, SUM(ISNULL(f.FACTU_MONTANT_TTC, 0)) AS TTC
-                                   FROM v2.FACTURE f
-                                   WHERE f.FACTU_DATE_CREATION >= {d0} AND f.FACTU_DATE_CREATION < {d1}
-                                   GROUP BY f.FACTU_ID_CLIEN) ft ON ft.Cid = c.Id
-                        LEFT JOIN (SELECT v.VENTI_ID_CLIEN AS Cid, SUM(v.VENTI_MONTANT) AS Montant
-                                   FROM v2.VENTILATION v
-                                   INNER JOIN v2.ENCAISSEMENT e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-                                   WHERE v.VENTI_DATE_VENTILATION >= {d0} AND v.VENTI_DATE_VENTILATION < {d1}{pv}
-                                   GROUP BY v.VENTI_ID_CLIEN) prov ON prov.Cid = c.Id
+                        LEFT JOIN (SELECT a.IdClient AS Cid, SUM(a.PrixUnitaire * a.Quantite) AS HT,
+                                          SUM(a.MontantInpi) AS INPI, SUM(a.MontantBodacc) AS BODACC, SUM(a.MontantAutre) AS AUTRE
+                                   FROM fac.LigneFacture a
+                                   INNER JOIN fac.Facture f ON f.NumeroFacture = a.NumeroFacture
+                                   WHERE f.DateFacture >= {d0} AND f.DateFacture < {d1}
+                                   GROUP BY a.IdClient) art ON art.Cid = c.Id
+                        LEFT JOIN (SELECT f.IdClient AS Cid, SUM(ISNULL(f.MontantTva, 0)) AS TVA, SUM(ISNULL(f.MontantTtc, 0)) AS TTC
+                                   FROM fac.Facture f
+                                   WHERE f.DateFacture >= {d0} AND f.DateFacture < {d1}
+                                   GROUP BY f.IdClient) ft ON ft.Cid = c.Id
+                        LEFT JOIN (SELECT v.IdClient AS Cid, SUM(v.Montant) AS Montant
+                                   FROM fac.Ventilation v
+                                   INNER JOIN fac.Encaissement e ON e.Id = v.IdEncaissement
+                                   WHERE v.DateVentilation >= {d0} AND v.DateVentilation < {d1}{pv}
+                                   GROUP BY v.IdClient) prov ON prov.Cid = c.Id
                         LEFT JOIN (SELECT z.CLISO_ID_CLIEN AS Cid, z.CLISO_MONTANT AS Montant,
                                           CONVERT(DATETIME, CONVERT(DATE, z.CLISO_DATE_SOLDE)) AS SoldeJour
                                    FROM (SELECT s.IdClient AS CLISO_ID_CLIEN, s.Montant AS CLISO_MONTANT, s.DateSolde AS CLISO_DATE_SOLDE,
@@ -254,18 +254,18 @@ internal sealed class LecteurBalanceClients : IRechercheEcran
     {
         var debiteurs = $"""
             SELECT d.Id FROM fac.ClientNomme d WHERE d.Type = 'D'
-              AND NOT EXISTS (SELECT 1 FROM v2.FACTURE x WHERE x.FACTU_ID_CLIEN = d.Id AND x.FACTU_DATE_CREATION >= {d0} AND x.FACTU_DATE_CREATION < {d1})
-              AND NOT EXISTS (SELECT 1 FROM v2.VENTILATION y WHERE y.VENTI_ID_CLIEN = d.Id AND y.VENTI_DATE_VENTILATION >= {d0} AND y.VENTI_DATE_VENTILATION < {d1})
+              AND NOT EXISTS (SELECT 1 FROM fac.Facture x WHERE x.IdClient = d.Id AND x.DateFacture >= {d0} AND x.DateFacture < {d1})
+              AND NOT EXISTS (SELECT 1 FROM fac.Ventilation y WHERE y.IdClient = d.Id AND y.DateVentilation >= {d0} AND y.DateVentilation < {d1})
             """;
         return $"""
             SELECT CAST({LignePrecedente} AS int) AS Id, CAST(N'* Préc. *' AS varchar(10)) AS Abrege, CAST('' AS varchar(15)) AS NumeroCompte,
                    CAST(0 AS money) AS HT, CAST(0 AS money) AS INPI, CAST(0 AS money) AS BODACC, CAST(0 AS money) AS AUTRE,
                    CAST(0 AS money) AS TVA, CAST(0 AS money) AS TTC, CAST(0 AS money) AS PROV, p.Montant AS PREC, CAST(0 AS int) AS MvPeriode,
                    p.Montant AS X
-            FROM (SELECT ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION v
-                                 WHERE v.VENTI_ID_CLIEN IN ({debiteurs}) AND v.VENTI_DATE_VENTILATION < {d0}), 0)
-                         - ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE f
-                                   WHERE f.FACTU_ID_CLIEN IN ({debiteurs}) AND f.FACTU_DATE_CREATION < {d0}), 0) AS Montant) p
+            FROM (SELECT ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation v
+                                 WHERE v.IdClient IN ({debiteurs}) AND v.DateVentilation < {d0}), 0)
+                         - ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture f
+                                   WHERE f.IdClient IN ({debiteurs}) AND f.DateFacture < {d0}), 0) AS Montant) p
             """;
     }
 

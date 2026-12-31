@@ -322,8 +322,8 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
             // Un état par mandataire et par compte (:1184-1215) : les payeurs des factures, puis ceux des ventilations.
             var payeurs = new List<int>();
             await using (var r = await geste.LireAsync("""
-                SELECT DISTINCT FACTU_ID_PYEUR FROM v2.FACTURE WHERE FACTU_ID_CLIEN = @c AND FACTU_ID_PYEUR IS NOT NULL
-                UNION SELECT DISTINCT VENTI_ID_PYEUR FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @c AND VENTI_ID_PYEUR IS NOT NULL
+                SELECT DISTINCT IdPayeur FROM fac.Facture WHERE IdClient = @c AND IdPayeur IS NOT NULL
+                UNION SELECT DISTINCT IdPayeur FROM fac.Ventilation WHERE IdClient = @c AND IdPayeur IS NOT NULL
                 """, ct, new SqlParameter("@c", c.Id)))
                 while (await r.ReadAsync(ct)) payeurs.Add(r.GetInt32(0));
             liste.AddRange(payeurs.Count == 0 ? [new RelevesComptesPc.Compte(c.Id, null)] : payeurs.Select(p => new RelevesComptesPc.Compte(c.Id, p)));
@@ -543,7 +543,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         await using (var r = await geste.LireAsync("""
             SELECT ARTUT_NUMERO_FACTURE, CASE ARTUT_PRIX_UHT WHEN 0 THEN 0 ELSE ISNULL(ARTUT_TAUX_TVA, 0) END AS TAUX, ISNULL(ARTUT_PRIX_UHT * ARTUT_QUANTITE, 0) AS HT,
                    ISNULL(ARTUT_MONTANT_INPI, 0) AS INPI, ISNULL(ARTUT_MONTANT_BODACC, 0) AS BODACC, ISNULL(ARTUT_MONTANT_AUTRE, 0) AS AUTRES
-            FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_CLIEN = @c AND ARTUT_MONTANT_TTC <> 0 AND ARTUT_NUMERO_FACTURE IS NOT NULL
+            FROM fac.LigneFacture WHERE IdClient = @c AND MontantTtc <> 0 AND NumeroFacture IS NOT NULL
             ORDER BY TAUX, ARTUT_NUMERO_FACTURE
             """, ct, new SqlParameter("@c", c.Id)))
             while (await r.ReadAsync(ct))
@@ -643,15 +643,15 @@ internal sealed class LecteurAffectationEcrituresPc : IRechercheEcran
 
     internal const string Requete = """
         SELECT TOP (@plafond) x.*, COUNT(*) OVER () AS Total FROM (
-            SELECT 'F' + f.FACTU_NUMERO_FACTURE AS Cle, f.FACTU_DATE_CREATION AS Jour, 'Facture n° ' + f.FACTU_NUMERO_FACTURE
-                   + CASE WHEN f.FACTU_REFERENCES_CLIENT IS NULL THEN '' ELSE ' (' + f.FACTU_REFERENCES_CLIENT + ')' END AS Libelle,
-                   f.FACTU_MONTANT_TTC AS Facture, CAST(NULL AS money) AS Encaisse, py.Abrege AS PYEUR_ABREGE, f.FACTU_ID_PYEUR AS Payeur, f.FACTU_DATE_DEMANDE_TPG AS DemandeTpg, 0 AS Ordre
-            FROM v2.FACTURE AS f LEFT JOIN fac.PayeurNomme AS py ON py.Id = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = @c
+            SELECT 'F' + f.NumeroFacture AS Cle, f.DateFacture AS Jour, 'Facture n° ' + f.NumeroFacture
+                   + CASE WHEN f.ReferenceClient IS NULL THEN '' ELSE ' (' + f.ReferenceClient + ')' END AS Libelle,
+                   f.MontantTtc AS Facture, CAST(NULL AS money) AS Encaisse, py.Abrege AS PYEUR_ABREGE, f.IdPayeur AS Payeur, f.DateDemandeTresor AS DemandeTpg, 0 AS Ordre
+            FROM fac.Facture AS f LEFT JOIN fac.PayeurNomme AS py ON py.Id = f.IdPayeur WHERE f.IdClient = @c
             UNION ALL
-            SELECT 'V' + CONVERT(varchar(12), v.VENTI_ID_VENTI), v.VENTI_DATE_VENTILATION, CASE WHEN e.ENCMT_NUMERO_TITRE IS NULL THEN 'Encaissement' ELSE 'Encaissement n° ' + e.ENCMT_NUMERO_TITRE END,
-                   NULL, v.VENTI_MONTANT, py.Abrege, v.VENTI_ID_PYEUR, v.VENTI_DATE_DEMANDE_TPG, 1
-            FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT LEFT JOIN fac.PayeurNomme AS py ON py.Id = v.VENTI_ID_PYEUR
-            WHERE v.VENTI_ID_CLIEN = @c
+            SELECT 'V' + CONVERT(varchar(12), v.Id), v.DateVentilation, CASE WHEN e.NumeroTitre IS NULL THEN 'Encaissement' ELSE 'Encaissement n° ' + e.NumeroTitre END,
+                   NULL, v.Montant, py.Abrege, v.IdPayeur, v.DateDemandeTresor, 1
+            FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement LEFT JOIN fac.PayeurNomme AS py ON py.Id = v.IdPayeur
+            WHERE v.IdClient = @c
         ) AS x ORDER BY x.Jour, x.Ordre, x.Cle
         """;
 
@@ -819,16 +819,16 @@ internal sealed class LecteurRecapTiersPayeursPc : IRechercheEcran
     internal const string Requete = """
         SELECT TOP (@plafond) c.Id AS Client, c.Abrege, pc.NumeroProcedure AS PRCLL_NUM_PC, py.Id AS PYEUR_ID_PYEUR, py.Abrege AS PYEUR_ABREGE, ISNULL(py.Libelle, '') AS PYEUR_LIBELLE,
                x.Facture, x.Encaisse, x.Encaisse - x.Facture AS SoldePayeur,
-               ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id), 0)
-               - ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id), 0) AS SoldeCompte,
+               ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = c.Id), 0)
+               - ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture AS f WHERE f.IdClient = c.Id), 0) AS SoldeCompte,
                COUNT(*) OVER () AS Total
         FROM (
             SELECT COALESCE(fa.Client, ve.Client) AS Client, COALESCE(fa.Payeur, ve.Payeur) AS Payeur, ISNULL(fa.Somme, 0) AS Facture, ISNULL(ve.Somme, 0) AS Encaisse,
                    CASE WHEN fa.Client IS NULL THEN 0 ELSE 1 END AS AFacture, CASE WHEN ve.Client IS NULL THEN 0 ELSE 1 END AS AVentil
-            FROM (SELECT f.FACTU_ID_CLIEN AS Client, f.FACTU_ID_PYEUR AS Payeur, SUM(f.FACTU_MONTANT_TTC) AS Somme FROM v2.FACTURE AS f
-                  INNER JOIN fac.PayeurNomme AS p ON p.Id = f.FACTU_ID_PYEUR WHERE p.EstPrincipal = 0 GROUP BY f.FACTU_ID_CLIEN, f.FACTU_ID_PYEUR) AS fa
-            FULL OUTER JOIN (SELECT v.VENTI_ID_CLIEN AS Client, v.VENTI_ID_PYEUR AS Payeur, SUM(v.VENTI_MONTANT) AS Somme FROM v2.VENTILATION AS v
-                  INNER JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR WHERE p.EstPrincipal = 0 GROUP BY v.VENTI_ID_CLIEN, v.VENTI_ID_PYEUR) AS ve
+            FROM (SELECT f.IdClient AS Client, f.IdPayeur AS Payeur, SUM(f.MontantTtc) AS Somme FROM fac.Facture AS f
+                  INNER JOIN fac.PayeurNomme AS p ON p.Id = f.IdPayeur WHERE p.EstPrincipal = 0 GROUP BY f.IdClient, f.IdPayeur) AS fa
+            FULL OUTER JOIN (SELECT v.IdClient AS Client, v.IdPayeur AS Payeur, SUM(v.Montant) AS Somme FROM fac.Ventilation AS v
+                  INNER JOIN fac.PayeurNomme AS p ON p.Id = v.IdPayeur WHERE p.EstPrincipal = 0 GROUP BY v.IdClient, v.IdPayeur) AS ve
                 ON ve.Client = fa.Client AND ve.Payeur = fa.Payeur
         ) AS x
         INNER JOIN fac.ClientNomme AS c ON c.Id = x.Client
@@ -997,23 +997,23 @@ internal sealed class LecteurVentilationCoutPc : IRechercheEcran
         string s = v2 ? "" : "v2.", client = v2 ? "CLIENT AS c" : "fac.ClientNomme AS c", id = v2 ? "c.CLIEN_ID_CLIEN" : "c.Id", nom = v2 ? "c.CLIEN_NOM" : "c.Nom",
                abrege = v2 ? "c.CLIEN_ABREGE" : "c.Abrege", pc = v2 ? "c.CLIEN_IS_COMPTE_PC = 1" : "c.EstComptePc = 1", groupe = v2 ? "c.CLIEN_GROUPE" : "c.Groupe",
                statut = v2 ? "c.CLIEN_STATUT" : "c.Statut";
-        var periode = o.Periode ? $" and ff.FACTU_DATE_CREATION > '{o.Du:yyyy-MM-dd} 00:00:00' and ff.FACTU_DATE_CREATION < '{o.Au:yyyy-MM-dd} 23:59:59'" : "";
+        var periode = o.Periode ? $" and ff.DateFacture > '{o.Du:yyyy-MM-dd} 00:00:00' and ff.DateFacture < '{o.Au:yyyy-MM-dd} 23:59:59'" : "";
         string Somme(string colonne, string filtre, string alias)
-            => $"(select isnull(sum({colonne}),0) from {s}ARTICLE_UTILISE AS u inner join {s}FACTURE AS ff on ff.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE where u.ARTUT_ID_CLIEN = {id}{filtre}{periode}) as {alias}";
+            => $"(select isnull(sum({colonne}),0) from {s}ARTICLE_UTILISE AS u inner join {s}FACTURE AS ff on ff.NumeroFacture = u.NumeroFacture where u.IdClient = {id}{filtre}{periode}) as {alias}";
         string Case(string c) => o.Colonnes.GetValueOrDefault(c) ? "1" : "0";
         return $"""
             select {top}p.PRCLL_NUM_PC as num_pc, {nom} as clien_nom, {abrege} as clien_abrege, {Case("Huissier")} as chkHuis, {Case("Journal")} as chkJour,
                    {Case("Notification")} as chkNotif, {Case("Autre")} as chkAutre, {Case("BODACC")} as chkBODACC, {Case("INPI")} as chkINPI,
-                   isnull(sum(f.FACTU_MONTANT_TTC),0) as montant_TTC,
-                   {Somme("u.ARTUT_MONTANT_AUTRE", " and (u.ARTUT_CODE_ARTICLE like 'HUIS%' or u.ARTUT_CODE_ARTICLE like '%826')", "montant_HUIS")},
-                   {Somme("u.ARTUT_MONTANT_AUTRE", " and u.ARTUT_CODE_ARTICLE like 'JOUR%'", "montant_JOUR")},
-                   {Somme("u.ARTUT_MONTANT_AUTRE", " and u.ARTUT_CODE_ARTICLE like 'NOTI%'", "montant_NOTI")},
-                   {Somme("u.ARTUT_MONTANT_AUTRE", " and left(u.ARTUT_CODE_ARTICLE,4) not in ('HUIS','JOUR','NOTI','826','W826')", "montant_AUTRE")},
+                   isnull(sum(f.MontantTtc),0) as montant_TTC,
+                   {Somme("u.ARTUT_MONTANT_AUTRE", " and (u.CodeArticle like 'HUIS%' or u.CodeArticle like '%826')", "montant_HUIS")},
+                   {Somme("u.ARTUT_MONTANT_AUTRE", " and u.CodeArticle like 'JOUR%'", "montant_JOUR")},
+                   {Somme("u.ARTUT_MONTANT_AUTRE", " and u.CodeArticle like 'NOTI%'", "montant_NOTI")},
+                   {Somme("u.ARTUT_MONTANT_AUTRE", " and left(u.CodeArticle,4) not in ('HUIS','JOUR','NOTI','826','W826')", "montant_AUTRE")},
                    {Somme("u.ARTUT_MONTANT_BODACC", "", "bodacc")}, {Somme("u.ARTUT_MONTANT_INPI", "", "inpi")}, {Somme("u.ARTUT_PRIX_UHT * u.ARTUT_QUANTITE", "", "HT")},
-                   isnull(sum(f.FACTU_MONTANT_TVA),0) as TVA
-            from {LecteurEtatComptesPc.Procedures(v2)} AS p inner join {client} on {id} = p.PRCLL_ID_CLIEN inner join {s}FACTURE AS f on f.FACTU_ID_CLIEN = {id}
-            where {pc} and {groupe} = 'PC'{(o.Periode ? $" and f.FACTU_DATE_CREATION > '{o.Du:yyyy-MM-dd} 00:00:00' and f.FACTU_DATE_CREATION < '{o.Au:yyyy-MM-dd} 23:59:59'" : $" AND {statut} <> 'S'")}
-              and f.FACTU_MONTANT_TTC <> 0
+                   isnull(sum(f.MontantTva),0) as TVA
+            from {LecteurEtatComptesPc.Procedures(v2)} AS p inner join {client} on {id} = p.PRCLL_ID_CLIEN inner join {s}FACTURE AS f on f.IdClient = {id}
+            where {pc} and {groupe} = 'PC'{(o.Periode ? $" and f.DateFacture > '{o.Du:yyyy-MM-dd} 00:00:00' and f.DateFacture < '{o.Au:yyyy-MM-dd} 23:59:59'" : $" AND {statut} <> 'S'")}
+              and f.MontantTtc <> 0
             group by p.PRCLL_NUM_PC, {nom}, {abrege}, {id}
             {(top is null ? $"order by {abrege}" : "")}
             """;

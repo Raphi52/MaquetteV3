@@ -192,12 +192,12 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDemande];
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.Id, d.NumeroDemande, f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, c.Nom,
+        SELECT TOP (@plafond) d.Id, d.NumeroDemande, f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.DateFacture AS FACTU_DATE_CREATION, c.Nom,
                CASE WHEN EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP') THEN 1 ELSE 0 END AS Ligne,
                COUNT(*) OVER () AS Total
-        FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE LEFT JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
+        FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande LEFT JOIN fac.ClientNomme AS c ON c.Id = f.IdClient
         WHERE /*filtres*/
-        ORDER BY f.FACTU_DATE_CREATION DESC, d.NumeroDemande
+        ORDER BY f.DateFacture DESC, d.NumeroDemande
         """;
 
     // RIG v2 ouvre cet écran sans liste (frmGenererLigneEdition.frm : un numéro de demande et « OK ») : la liste vient des critères (ChercherAsync).

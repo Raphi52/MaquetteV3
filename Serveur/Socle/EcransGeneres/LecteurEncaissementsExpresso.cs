@@ -177,22 +177,22 @@ internal sealed class LecteurChequesRejetes : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [ColTitre, ColPayeur, ColMotif, ColClient];
 
     private const string Colonnes = """
-        r.ENCRR_ID_ENCRR, r.ENCRR_NUM_TITRE, r.ENCRR_DATE_ENCMT, r.ENCRR_MONTANT, r.ENCRR_RAISON_REJET, r.ENCRR_DESIGNATION_PAYEUR,
-        r.ENCRR_DESIGNATION_BANQUE, r.ENCRR_CLIENT, r.ENCRR_CLIENT_ADRESSE, r.ENCRR_DATE_CREATION
+        r.ENCRR_ID_ENCRR, r.NumeroTitre, r.DateEncaissement, r.Montant, r.Raison, r.NomPayeur,
+        r.NomBanque, r.NomClient, r.AdresseClient, r.CreeLe
         """;
 
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) {Colonnes}, COUNT(*) OVER () AS Total
-        FROM v2.ENCAISSEMENT_RECUS_REJETES AS r
+        FROM fac.EncaissementRejete AS r
         WHERE 1 = 1 /*filtres*/
-        ORDER BY r.ENCRR_DATE_ENCMT, r.ENCRR_ID_ENCRR
+        ORDER BY r.DateEncaissement, r.ENCRR_ID_ENCRR
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         // Du 1er janvier de l'année à aujourd'hui (frmListeEncmtRejet.frm:440-466), bornes comprises.
         var f = new FiltresRecherche();
-        f.Ajouter("r.ENCRR_DATE_ENCMT >= @du AND r.ENCRR_DATE_ENCMT < @auExclu",
+        f.Ajouter("r.ENCRR_DATE_ENCMT >= @du AND r.DateEncaissement < @auExclu",
             ("@du", new DateTime(aujourdhui.Year, 1, 1)), ("@auExclu", aujourdhui.Date.AddDays(1)));
         return Lire(baseGreffe, f, plafond, ct);
     }
@@ -201,7 +201,7 @@ internal sealed class LecteurChequesRejetes : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("r.ENCRR_NUM_TITRE LIKE @texte OR r.ENCRR_DESIGNATION_PAYEUR LIKE @texte OR r.ENCRR_RAISON_REJET LIKE @texte OR r.ENCRR_CLIENT LIKE @texte",
+            f.Ajouter("r.ENCRR_NUM_TITRE LIKE @texte OR r.NomPayeur LIKE @texte OR r.Raison LIKE @texte OR r.NomClient LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         if (recherche.Critere(ColTitre) is { } t) f.Ajouter("r.ENCRR_NUM_TITRE LIKE @titre", ("@titre", FormeLigne.Contient(t)));
         if (recherche.Critere(ColPayeur) is { } p) f.Ajouter("r.ENCRR_DESIGNATION_PAYEUR LIKE @payeur", ("@payeur", FormeLigne.Contient(p)));
@@ -238,7 +238,7 @@ internal sealed class LecteurChequesRejetes : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} FROM v2.ENCAISSEMENT_RECUS_REJETES AS r WHERE r.ENCRR_ID_ENCRR = @id", ct,
+        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} FROM fac.EncaissementRejete AS r WHERE r.ENCRR_ID_ENCRR = @id", ct,
             new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         return new FicheEcran(Procedure, id, $"Chèque {FormeLigne.Texte(r, "ENCRR_NUM_TITRE")}",

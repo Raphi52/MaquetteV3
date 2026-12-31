@@ -546,7 +546,7 @@ public static class Facture
                    ISNULL(FACTU_DESIGNATION_FACTURATION, ''), ISNULL(FACTU_LIGNE_ADRESSE_FACTURATION, ''), ISNULL(FACTU_SUITE_ADRESSE_FACTURATION, ''),
                    ISNULL(FACTU_CODE_POSTAL_FACTURATION, ''), ISNULL(FACTU_LOCALITE_POSTALE_FACTURATION, ''), ISNULL(FACTU_PAYS_FACTURATION, ''),
                    ISNULL(FACTU_REFERENCES_CLIENT, ''), ISNULL(FACTU_ALATTENTION, ''), ISNULL(FACTU_ID_CLIEN, 0), FACTU_ID_ADRBS, FACTU_ID_UTLST
-            FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = @n
+            FROM fac.Facture WHERE NumeroFacture = @n
             """);
         cmd.Parameters.AddWithValue("@n", numero);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -614,7 +614,7 @@ public static class Facture
             SELECT ARTUT_ID_ARTUT, ISNULL(ARTUT_CODE_ARTICLE, ''), ISNULL(ARTUT_LIBELLE, ''), ISNULL(ARTUT_COMMENTAIRE, ''), ISNULL(ARTUT_PRIX_UHT, 0),
                    ISNULL(ARTUT_QUANTITE, 0), ISNULL(ARTUT_TAUX_TVA, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_BODACC, 0),
                    ISNULL(ARTUT_MONTANT_AUTRE, 0), ARTUT_DATE_CREATION, ISNULL(ARTUT_NUM_DEMANDE, '')
-            FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = @n ORDER BY ARTUT_ID_ARTUT
+            FROM fac.LigneFacture WHERE NumeroFacture = @n ORDER BY Id
             """);
         cmd.Parameters.AddWithValue("@n", numero);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -1117,7 +1117,7 @@ public static class Facture
         await using var cmd = new SqlCommand($"""
             SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
             WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
-              AND EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande)
+              AND EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande)
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);

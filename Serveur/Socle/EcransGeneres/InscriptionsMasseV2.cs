@@ -52,8 +52,8 @@ internal static class InscriptionsMasseV2
     /// <summary>Le numero de la facture d'un lot « l ». IMLOT_NUMERO_FACTURE ne tient que 9 signes (« 26-019110 ») : un numero V3 plus long (la serie provisoire « V3-26-000123 ») n'y
     /// entre pas, il se lit sur la facture de la demande du lot, que RIG v2 pose aussi (IMLOT_ID_DMND).</summary>
     internal const string FactureDuLot = """
-        COALESCE(NULLIF(RTRIM(l.IMLOT_NUMERO_FACTURE), ''), (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM rcs.Demande AS df JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = df.NumeroDemande
-            WHERE df.Id = l.IMLOT_ID_DMND ORDER BY f.FACTU_NUMERO_FACTURE), '')
+        COALESCE(NULLIF(RTRIM(l.IMLOT_NUMERO_FACTURE), ''), (SELECT TOP (1) f.NumeroFacture FROM rcs.Demande AS df JOIN fac.Facture AS f ON f.NumeroDemande = df.NumeroDemande
+            WHERE df.Id = l.IMLOT_ID_DMND ORDER BY f.NumeroFacture), '')
         """;
 
     /// <summary>L'ordre de la liste de RIG v2 (EdiImChargerLot.sql) : c'est aussi l'ordre des lots d'une facture.</summary>

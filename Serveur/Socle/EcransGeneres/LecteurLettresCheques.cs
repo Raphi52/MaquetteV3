@@ -106,8 +106,8 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
             // :727-748 : ventilées dans la période, OU facturées dans la période (FACTU_DATE_CREATION).
             var ventile = string.Join(" AND ", new[] { du is null ? null : "vp.VENTI_DATE_VENTILATION >= @du", au is null ? null : "vp.VENTI_DATE_VENTILATION < @auExclu" }.OfType<string>());
             var facture = string.Join(" AND ", new[] { du is null ? null : "fp.FACTU_DATE_CREATION >= @du", au is null ? null : "fp.FACTU_DATE_CREATION < @auExclu" }.OfType<string>());
-            filtres.Add($"(v.VENTI_ID_AFFRE IN (SELECT vp.VENTI_ID_AFFRE FROM v2.VENTILATION AS vp WHERE {ventile}) " +
-                        $"OR v.VENTI_ID_AFFRE IN (SELECT dp.IdAffaire FROM rcs.Demande AS dp INNER JOIN v2.FACTURE AS fp ON fp.FACTU_NUM_DEMANDE = dp.NumeroDemande WHERE {facture}))");
+            filtres.Add($"(v.IdAffaire IN (SELECT vp.IdAffaire FROM fac.Ventilation AS vp WHERE {ventile}) " +
+                        $"OR v.IdAffaire IN (SELECT dp.IdAffaire FROM rcs.Demande AS dp INNER JOIN fac.Facture AS fp ON fp.NumeroDemande = dp.NumeroDemande WHERE {facture}))");
             if (du is not null) parametres.Add(new SqlParameter("@du", du.Value.Date));
             if (au is not null) parametres.Add(new SqlParameter("@auExclu", au.Value.Date.AddDays(1)));
         }
@@ -115,29 +115,29 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
         // non facturé du client -> l'affaire n'est pas terminée.
         var articles = await TableAsync(cnx, tx, "fac.LigneFacture", ct);
         var finAffaire = articles
-            ? "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd LEFT JOIN v2.ARTICLE_UTILISE AS au2 ON au2.ARTUT_ID_AFFRE = dd.IdAffaire " +
+            ? "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd LEFT JOIN fac.LigneFacture AS au2 ON au2.IdAffaire = dd.IdAffaire " +
               "WHERE dd.IdAffaire = s.Affaire AND (ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X') " +
-              "OR (au2.ARTUT_NUMERO_FACTURE IS NULL AND au2.ARTUT_ID_CLIEN = s.Client)))"
+              "OR (au2.NumeroFacture IS NULL AND au2.IdClient = s.Client)))"
             : "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd WHERE dd.IdAffaire = s.Affaire AND ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X'))";
         // m_VerifService : seulement si tous les services ne sont pas choisis.
         var service = "";
         if (services.Count < Services.Length) service = " AND " + DemandesRcs.DUnService("s.Affaire", services);
         var sql = $"""
             WITH s AS (
-                SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, a.CreeLe AS Creation, SUM(v.VENTI_MONTANT) AS Encaisse,
-                       ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-                               WHERE d.IdAffaire = v.VENTI_ID_AFFRE AND f.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN), 0) AS Facture
-                FROM v2.VENTILATION AS v
-                INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-                INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
+                SELECT v.IdAffaire AS Affaire, v.IdClient AS Client, a.CreeLe AS Creation, SUM(v.Montant) AS Encaisse,
+                       ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+                               WHERE d.IdAffaire = v.IdAffaire AND f.IdClient = v.IdClient), 0) AS Facture
+                FROM fac.Ventilation AS v
+                INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+                INNER JOIN rcs.Affaire AS a ON a.Id = v.IdAffaire
                 WHERE c.Abrege = @abrege AND c.Type = 'D' {string.Concat(filtres.Select(x => " AND " + x))}
-                GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN, a.CreeLe)
+                GROUP BY v.IdAffaire, v.IdClient, a.CreeLe)
             SELECT s.Affaire, s.Client, s.Creation, s.Encaisse, s.Facture,
                    LTRIM(RTRIM(CONCAT(CASE WHEN LTRIM(RTRIM(ISNULL(c.Civilite, ''))) IN ('', 'PM') THEN '' ELSE c.Civilite + ' ' END, c.Nom, ' ', c.Prenom))) AS Beneficiaire,
                    ISNULL(ad.LigneAdresse, '') AS LigneAdresse, ISNULL(ad.SuiteAdresse, '') AS SuiteAdresse, ISNULL(ad.CodePostal, '') AS CodePostal,
                    ISNULL(ad.Localite, '') AS Ville,
-                   ISNULL(STUFF((SELECT ', ' + f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-                                 WHERE d.IdAffaire = s.Affaire AND f.FACTU_ID_CLIEN = s.Client ORDER BY f.FACTU_NUMERO_FACTURE FOR XML PATH('')), 1, 2, ''), '') AS Factures
+                   ISNULL(STUFF((SELECT ', ' + f.NumeroFacture FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+                                 WHERE d.IdAffaire = s.Affaire AND f.IdClient = s.Client ORDER BY f.NumeroFacture FOR XML PATH('')), 1, 2, ''), '') AS Factures
             FROM s
             INNER JOIN fac.ClientNomme AS c ON c.Id = s.Client
             OUTER APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM fac.AdresseDeClient AS ca
@@ -203,24 +203,24 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDu, CritereAu, ColTitre, ColMotif, ColAbrege];
 
     private const string Colonnes = """
-        e.ENCER_ID_ENCER, e.ENCER_NUM_TITRE, e.ENCER_DATE_CREATION, e.ENCER_MONTANT, e.ENCER_RAISON_ECHEC, e.ENCER_ID_CLIENT, e.ENCER_ID_AFFAIRE,
-        e.ENCER_ID_CLECR, c.Abrege, c.Nom, b.Code AS CodeBanque, f.Designation
+        e.Id, e.NumeroTitre, e.CreeLe, e.Montant, e.Raison, e.IdClient, e.IdAffaire,
+        e.IdEcriture, c.Abrege, c.Nom, b.Code AS CodeBanque, f.Designation
         """;
 
     private const string Jointures = """
-        FROM v2.ENCAISSEMENT_EMIS_RATES AS e
-        LEFT JOIN fac.ClientNomme AS c ON c.Id = e.ENCER_ID_CLIENT AND e.ENCER_ID_CLIENT <> 0
-        LEFT JOIN fac.Banque AS b ON b.Id = e.ENCER_ID_BANQUE
+        FROM fac.EncaissementRejete AS e
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = e.IdClient AND e.IdClient <> 0
+        LEFT JOIN fac.Banque AS b ON b.Id = e.IdBanque
         OUTER APPLY (SELECT TOP (1) cf.Designation FROM fac.LigneEcriture AS l
                      INNER JOIN fac.Fournisseur AS cf ON cf.Id = l.IdFournisseur
-                     WHERE e.ENCER_ID_AFFAIRE IS NULL AND l.Id = e.ENCER_ID_CLECR) AS f
+                     WHERE e.IdAffaire IS NULL AND l.Id = e.IdEcriture) AS f
         """;
 
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) {Colonnes}, COUNT(*) OVER () AS Total
         {Jointures}
         WHERE 1 = 1 /*filtres*/
-        ORDER BY e.ENCER_ID_ENCER
+        ORDER BY e.Id
         """;
 
     /// <summary>La période de RIG v2 (Form_Load :269-270) : du 1er janvier de l'année à maintenant.</summary>
@@ -230,7 +230,7 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
     {
         var (du, au) = PeriodeParDefaut(aujourdhui);
         var f = new FiltresRecherche();
-        f.Ajouter("e.ENCER_DATE_CREATION >= @du AND e.ENCER_DATE_CREATION < @auExclu", ("@du", du), ("@auExclu", au.AddDays(1)));
+        f.Ajouter("e.ENCER_DATE_CREATION >= @du AND e.CreeLe < @auExclu", ("@du", du), ("@auExclu", au.AddDays(1)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
@@ -238,7 +238,7 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("e.ENCER_NUM_TITRE LIKE @texte OR e.ENCER_RAISON_ECHEC LIKE @texte OR c.Abrege LIKE @texte OR c.Nom LIKE @texte",
+            f.Ajouter("e.ENCER_NUM_TITRE LIKE @texte OR e.Raison LIKE @texte OR c.Abrege LIKE @texte OR c.Nom LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         // Une borne saisie cherche à partir d'elle (ou jusqu'à elle) ; aucune : toutes les années, comme une recherche texte.
         if (CriteresConsultation.Date(recherche.Critere(CritereDu)) is { } du) f.Ajouter("e.ENCER_DATE_CREATION >= @du", ("@du", du.Date));
@@ -284,7 +284,7 @@ internal sealed class LecteurChequesPerdus : IRechercheEcran, IFicheEcran
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return null;
-        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} {Jointures} WHERE e.ENCER_ID_ENCER = @id", ct, new SqlParameter("@id", n));
+        await using var r = await LectureV2.LireAsync(baseGreffe, $"SELECT {Colonnes} {Jointures} WHERE e.Id = @id", ct, new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
         var fournisseur = FormeLigne.Texte(r, "ENCER_ID_AFFAIRE").Length == 0;
         return new FicheEcran(Procedure, id, $"Chèque n° {FormeLigne.Texte(r, "ENCER_NUM_TITRE")}",
@@ -428,8 +428,8 @@ internal sealed class LecteurLettresChequesComptes : IRechercheEcran
             ? """
               OUTER APPLY (SELECT TOP (1) p.Libelle AS PYEUR_LIBELLE, p.LigneAdresse AS PYEUR_LIGNE_ADRESSE, p.SuiteAdresse AS PYEUR_SUITE_ADRESSE, p.CodePostal AS PYEUR_CODE_POSTAL, p.Localite AS PYEUR_LOCALITE_POSTALE
                            FROM fac.PayeurNomme AS p WHERE p.Id = ppc.Payeur AND p.EstPrincipal = 1
-                             AND (EXISTS (SELECT 1 FROM v2.FACTURE AS fo WHERE fo.FACTU_ID_PYEUR = p.Id AND fo.FACTU_ID_CLIEN = c.Id)
-                                  OR EXISTS (SELECT 1 FROM v2.VENTILATION AS vo WHERE vo.VENTI_ID_PYEUR = p.Id AND vo.VENTI_ID_CLIEN = c.Id))) AS op
+                             AND (EXISTS (SELECT 1 FROM fac.Facture AS fo WHERE fo.IdPayeur = p.Id AND fo.IdClient = c.Id)
+                                  OR EXISTS (SELECT 1 FROM fac.Ventilation AS vo WHERE vo.IdPayeur = p.Id AND vo.IdClient = c.Id))) AS op
               """
             : "OUTER APPLY (SELECT CAST(NULL AS varchar(255)) AS PYEUR_LIBELLE, CAST(NULL AS varchar(255)) AS PYEUR_LIGNE_ADRESSE, CAST(NULL AS varchar(255)) AS PYEUR_SUITE_ADRESSE, " +
               "CAST(NULL AS varchar(20)) AS PYEUR_CODE_POSTAL, CAST(NULL AS varchar(255)) AS PYEUR_LOCALITE_POSTALE) AS op";
@@ -448,12 +448,12 @@ internal sealed class LecteurLettresChequesComptes : IRechercheEcran
                          WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS ad
             OUTER APPLY (SELECT TOP (1) cs.DateSolde AS DateSolde, cs.Montant AS Montant FROM fac.SoldeClient AS cs
                          WHERE cs.IdClient = c.Id ORDER BY cs.DateSolde DESC) AS so
-            OUTER APPLY (SELECT SUM(v.VENTI_MONTANT) AS Total FROM v2.VENTILATION AS v
-                         WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION >= CAST(CAST(so.DateSolde AS date) AS datetime)) AS pv
-            OUTER APPLY (SELECT SUM(f.FACTU_MONTANT_TTC) AS Total FROM v2.FACTURE AS f
-                         WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_DATE_CREATION >= CAST(CAST(so.DateSolde AS date) AS datetime)) AS pf
-            OUTER APPLY (SELECT SUM(v.VENTI_MONTANT) AS Total FROM v2.VENTILATION AS v WHERE c.EstComptePc = 1 AND v.VENTI_ID_CLIEN = c.Id) AS tv
-            OUTER APPLY (SELECT SUM(f.FACTU_MONTANT_TTC) AS Total FROM v2.FACTURE AS f WHERE c.EstComptePc = 1 AND f.FACTU_ID_CLIEN = c.Id) AS tf
+            OUTER APPLY (SELECT SUM(v.Montant) AS Total FROM fac.Ventilation AS v
+                         WHERE v.IdClient = c.Id AND v.DateVentilation >= CAST(CAST(so.DateSolde AS date) AS datetime)) AS pv
+            OUTER APPLY (SELECT SUM(f.MontantTtc) AS Total FROM fac.Facture AS f
+                         WHERE f.IdClient = c.Id AND f.DateFacture >= CAST(CAST(so.DateSolde AS date) AS datetime)) AS pf
+            OUTER APPLY (SELECT SUM(v.Montant) AS Total FROM fac.Ventilation AS v WHERE c.EstComptePc = 1 AND v.IdClient = c.Id) AS tv
+            OUTER APPLY (SELECT SUM(f.MontantTtc) AS Total FROM fac.Facture AS f WHERE c.EstComptePc = 1 AND f.IdClient = c.Id) AS tf
             {applyPc}
             {applyPrev}
             {applyOrdre}

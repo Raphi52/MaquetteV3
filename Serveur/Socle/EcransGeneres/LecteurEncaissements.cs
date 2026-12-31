@@ -68,24 +68,24 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
          CritereAffaire];
 
     private const string Requete = """
-        SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
-               e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS,
-               COALESCE(mp.Libelle, e.ENCMT_MODE_PAIEMENT) AS Mode,
-               v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_ID_AFFRE, c.Abrege AS ClientAbrege, c.Nom AS ClientNom,
+        SELECT TOP (@plafond) e.Id AS ENCMT_ID_ENCMT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT,
+               e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.NomBanque AS ENCMT_DESIGNATION_BANQUE, e.NumeroRemise AS ENCMT_REMIS,
+               COALESCE(mp.Libelle, e.ModePaiement) AS Mode,
+               v.Id, v.Montant AS VENTI_MONTANT, v.IdAffaire AS VENTI_ID_AFFRE, c.Abrege AS ClientAbrege, c.Nom AS ClientNom,
                COUNT(*) OVER () AS Total
-        FROM v2.ENCAISSEMENT AS e
-        LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
+        FROM fac.Encaissement AS e
+        LEFT JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
         WHERE 1 = 1 /*filtres*/
-        ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_MONTANT, e.ENCMT_NUMERO_TITRE, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI
+        ORDER BY e.DateEncaissement DESC, e.Montant, e.NumeroTitre, e.Id, v.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         // Les dates pre-remplies de la V2 : aujourd'hui, de 0 h a 24 h (en tete du fichier).
         var f = new FiltresRecherche();
-        f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @debut AND e.ENCMT_DATE_ENCAISSEMENT < @finExclue",
+        f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @debut AND e.DateEncaissement < @finExclue",
             ("@debut", aujourdhui.Date), ("@finExclue", aujourdhui.Date.AddDays(1)));
         return Lire(baseGreffe, f, plafond, ct);
     }
@@ -94,8 +94,8 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("e.ENCMT_NUMERO_TITRE LIKE @texte OR e.ENCMT_DESIGNATION_PAYEUR LIKE @texte OR e.ENCMT_DESIGNATION_BANQUE LIKE @texte " +
-                      "OR e.ENCMT_COMMENTAIRE LIKE @texte OR c.Nom LIKE @texte OR c.Abrege LIKE @texte",
+            f.Ajouter("e.ENCMT_NUMERO_TITRE LIKE @texte OR e.NomPayeur LIKE @texte OR e.NomBanque LIKE @texte " +
+                      "OR e.Commentaire LIKE @texte OR c.Nom LIKE @texte OR c.Abrege LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         // Les dates : 0 h pour le debut, 24 h pour la fin (proc_rechenc.md:112-118 ; la V2 inverse la borne de la fin seule, un
         // defaut qu'elle corrige elle-meme a la ligne suivante).
@@ -133,7 +133,7 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
         if (recherche.Critere(CritereTiersPayeur) is { } tiers)
         {
             if (tiers.Trim().Trim('*').Trim().Equals("DEBITEUR", StringComparison.OrdinalIgnoreCase))
-                f.Ajouter("v.VENTI_ID_PYEUR IS NOT NULL AND EXISTS (SELECT 1 FROM fac.PayeurNomme AS p WHERE p.Id = v.VENTI_ID_PYEUR AND p.EstPrincipal = 0)");
+                f.Ajouter("v.VENTI_ID_PYEUR IS NOT NULL AND EXISTS (SELECT 1 FROM fac.PayeurNomme AS p WHERE p.Id = v.IdPayeur AND p.EstPrincipal = 0)");
             else
                 f.Ajouter("v.VENTI_ID_PYEUR IN (SELECT p.Id FROM fac.PayeurNomme AS p WHERE p.EstPrincipal = 1 " +
                           "AND (p.Abrege = @tiers OR p.Libelle = @tiers))", ("@tiers", tiers.Trim()));

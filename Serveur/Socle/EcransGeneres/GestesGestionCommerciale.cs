@@ -317,13 +317,13 @@ internal static class GestesGestionCommerciale
         string? payeur, string? commentaire, int? arrivee, int? utilisateur, CancellationToken ct)
     {
         static object? Dq(string? s, int n) => string.IsNullOrWhiteSpace(s) ? null : EncaissementsExpresso.Couper(s.Trim(), n);
-        var id = await geste.InsererAsync("v2.ENCAISSEMENT", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("fac.Encaissement", "Id", new Dictionary<string, object?>
         {
-            ["ENCMT_ID_ARRV"] = arrivee is null or 0 ? null : arrivee, ["ENCMT_MONTANT"] = montant, ["ENCMT_DATE_ENCAISSEMENT"] = date,
-            ["ENCMT_COMPTE_BANCAIRE_REMIS"] = null, ["ENCMT_NUMERO_TITRE"] = Dq(titre, 32), ["ENCMT_DESIGNATION_BANQUE"] = Dq(banque, 99),
-            ["ENCMT_DESIGNATION_PAYEUR"] = Dq(payeur, 99), ["ENCMT_ID_UTLST"] = utilisateur, ["ENCMT_MODE_PAIEMENT"] = mode, ["ENCMT_ORIGINE"] = null,
-            ["ENCMT_DATE_TVA"] = null, ["ENCMT_REMIS"] = null, ["ENCMT_ID_BANQU"] = null, ["ENCMT_COMMENTAIRE"] = Dq(commentaire, 255),
-            ["ENCMT_RECU_ID_ADRBS"] = null, ["ENCMT_GUID"] = null,
+            ["IdArrivee"] = arrivee is null or 0 ? null : arrivee, ["Montant"] = montant, ["DateEncaissement"] = date,
+            ["CompteBancaireRemis"] = null, ["NumeroTitre"] = Dq(titre, 32), ["NomBanque"] = Dq(banque, 99),
+            ["NomPayeur"] = Dq(payeur, 99), ["IdCompte"] = utilisateur, ["ModePaiement"] = mode, ["Origine"] = null,
+            ["DateTva"] = null, ["NumeroRemise"] = null, ["IdBanque"] = null, ["Commentaire"] = Dq(commentaire, 255),
+            ["IdAdresseRecu"] = null, ["Guid"] = null,
         }, ct);
         await SignatureNf525V2.NouvelEncaissementAsync(geste, id, ct);
         return id;
@@ -332,10 +332,10 @@ internal static class GestesGestionCommerciale
     /// <summary>Insère une ventilation comme VENTILATION.Insertion (:115-190).</summary>
     internal static Task<int> InsererVentilationAsync(GesteEnCours geste, int encaissement, int affaire, int client, int? payeur, decimal montant, DateTime date,
         CancellationToken ct)
-        => geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
+        => geste.InsererAsync("fac.Ventilation", "Id", new Dictionary<string, object?>
         {
-            ["VENTI_ID_PYEUR"] = payeur, ["VENTI_ID_ENCMT"] = encaissement, ["VENTI_ID_AFFRE"] = affaire, ["VENTI_ID_CLIEN"] = client,
-            ["VENTI_MONTANT"] = montant, ["VENTI_DATE_DEMANDE_TPG"] = null, ["VENTI_DATE_VENTILATION"] = date,
+            ["IdPayeur"] = payeur, ["IdEncaissement"] = encaissement, ["IdAffaire"] = affaire, ["IdClient"] = client,
+            ["Montant"] = montant, ["DateDemandeTresor"] = null, ["DateVentilation"] = date,
         }, ct);
 
     // ---- Passer en perte ou en profit (SolderPerteProfit FGG:5049-5132, AffichageMenuPerteProfit :5858-5923). ----
@@ -736,7 +736,7 @@ internal static class GestesGestionCommerciale
         if (await EncaissementsExpresso.LireAsync(geste, idEncaissement, ct) is not { } e)
             return IssueGeste.Refuser(new[] { IssueGeste.Ligne(idLigne, $"L'encaissement n° {idEncaissement} n'existe plus dans la base du greffe : relisez la liste.") });
         // ValideActionEncaissExterieur (FGG:5304-5319) : un encaissement d'une source extérieure ne se modifie pas.
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.ENCAISSEMENT", "ENCMT_EXT_SOURCE", ct))
+        if (await DemandeClotureeV2.ColonneAsync(geste, "fac.Encaissement", "SourceExterne", ct))
         {
             await using var r = await geste.LireAsync("SELECT SourceExterne AS ENCMT_EXT_SOURCE FROM fac.Encaissement WHERE Id = @e", ct, new SqlParameter("@e", idEncaissement));
             if (await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0).Trim() is { Length: > 0 } source)
@@ -880,14 +880,14 @@ internal static class GestesGestionCommerciale
 
     private static async Task<List<ArticleFacture>> ArticlesFactureAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ARTICLE_UTILISE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.LigneFacture", ct);
         string Col(string c, string defaut) => colonnes.Contains(c) ? c : defaut;
         var articles = new List<ArticleFacture>();
         await using var r = await geste.LireAsync($"""
             SELECT ARTUT_ID_ARTUT, ISNULL(ARTUT_CODE_ARTICLE, 'LIBRE'), ISNULL(ARTUT_QUANTITE, 0), ISNULL(ARTUT_PRIX_UHT, 0), ISNULL({Col("ARTUT_TAUX_TVA", "0")}, 0),
                    ISNULL(ARTUT_MONTANT_TTC, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_BODACC, 0), ISNULL(ARTUT_MONTANT_AUTRE, 0), ARTUT_ID_CLIEN,
                    {Col("ARTUT_COMMENTAIRE", "NULL")}, {Col("ARTUT_LIBELLE", "NULL")}
-            FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = @n ORDER BY ARTUT_ID_ARTUT
+            FROM fac.LigneFacture WHERE NumeroFacture = @n ORDER BY Id
             """, ct, new SqlParameter("@n", numero));
         while (await r.ReadAsync(ct))
             articles.Add(new ArticleFacture(r.GetInt32(0), r.GetString(1).Trim(), Convert.ToInt32(r.GetValue(2), CultureInfo.InvariantCulture), r.GetDecimal(3),
@@ -916,15 +916,15 @@ internal static class GestesGestionCommerciale
         {
             var valeurs = new Dictionary<string, object?>
             {
-                ["ARTUT_ID_AFFRE"] = affaire, ["ARTUT_NUM_DEMANDE"] = demande, ["ARTUT_CODE_ARTICLE"] = l.Code, ["ARTUT_DATE_CREATION"] = geste.Maintenant,
-                ["ARTUT_ID_CLIEN"] = l.Client, ["ARTUT_QUANTITE"] = (short)l.Quantite, ["ARTUT_PRIX_UHT"] = l.PrixUht, ["ARTUT_MONTANT_BODACC"] = l.Bodacc,
-                ["ARTUT_MONTANT_INPI"] = l.Inpi, ["ARTUT_MONTANT_AUTRE"] = l.Autre, ["ARTUT_MONTANT_TTC"] = l.Ttc,
+                ["IdAffaire"] = affaire, ["NumeroDemande"] = demande, ["CodeArticle"] = l.Code, ["CreeLe"] = geste.Maintenant,
+                ["IdClient"] = l.Client, ["Quantite"] = (short)l.Quantite, ["PrixUnitaire"] = l.PrixUht, ["MontantBodacc"] = l.Bodacc,
+                ["MontantInpi"] = l.Inpi, ["MontantAutre"] = l.Autre, ["MontantTtc"] = l.Ttc,
             };
-            if (colonnes.Contains("TauxTva")) valeurs["ARTUT_TAUX_TVA"] = (float)l.Taux;
-            if (colonnes.Contains("Libelle")) valeurs["ARTUT_LIBELLE"] = l.Libelle;
-            if (colonnes.Contains("Commentaire") && l.Commentaire is { Length: > 0 } c) valeurs["ARTUT_COMMENTAIRE"] = c;
-            if (colonnes.Contains("IdCompte")) valeurs["ARTUT_ID_UTLST"] = utilisateur;
-            await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT", valeurs, ct);
+            if (colonnes.Contains("TauxTva")) valeurs["TauxTva"] = (float)l.Taux;
+            if (colonnes.Contains("Libelle")) valeurs["Libelle"] = l.Libelle;
+            if (colonnes.Contains("Commentaire") && l.Commentaire is { Length: > 0 } c) valeurs["Commentaire"] = c;
+            if (colonnes.Contains("IdCompte")) valeurs["IdCompte"] = utilisateur;
+            await geste.InsererAsync("fac.LigneFacture", "Id", valeurs, ct);
         }
     }
 
@@ -1049,7 +1049,7 @@ internal static class GestesGestionCommerciale
     private static async Task<Dictionary<string, decimal>> DejaAnnuleAsync(GesteEnCours geste, FactureLue f, string reference, CancellationToken ct)
     {
         var deja = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-        var references = await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct);
+        var references = await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "ReferenceClient", ct);
         await using var r = await geste.LireAsync($"""
             SELECT ISNULL(au.CodeArticle, ''), ABS(ISNULL(au.Quantite, 0))
             FROM fac.Facture AS a INNER JOIN rcs.Demande AS d ON d.NumeroDemande = a.NumeroDemande
@@ -1127,15 +1127,15 @@ internal static class GestesGestionCommerciale
     /// facturation, le tiers payeur -- les colonnes que la base porte. <paramref name="reference"/> null : celle de l'origine, comme l'avoir (AvoirV2.cs).</summary>
     internal static async Task RecopierEnTeteAsync(GesteEnCours geste, string origine, string neuve, string? reference, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.FACTURE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.Facture", ct);
         // La garde d'écriture du socle lit la table visée après UPDATE (EcrivainEcran.cs, ExigerEcritureV2) : pas d'alias, une sous-requête par colonne.
         var recopiees = new[] { "FACTU_DESIGNATION_FACTURATION", "FACTU_LIGNE_ADRESSE_FACTURATION", "FACTU_SUITE_ADRESSE_FACTURATION", "FACTU_CODE_POSTAL_FACTURATION",
                                 "FACTU_LOCALITE_POSTALE_FACTURATION", "FACTU_PAYS_FACTURATION", "FACTU_ID_PYEUR", "FACTU_ALATTENTION", "FACTU_ID_ADRBS" }
-            .Where(colonnes.Contains).Select(c => $"{c} = (SELECT o.{c} FROM v2.FACTURE AS o WHERE o.FACTU_NUMERO_FACTURE = @origine)").ToList();
+            .Where(colonnes.Contains).Select(c => $"{c} = (SELECT o.{c} FROM fac.Facture AS o WHERE o.NumeroFacture = @origine)").ToList();
         if (colonnes.Contains("FACTU_REFERENCES_CLIENT"))
-            recopiees.Add("FACTU_REFERENCES_CLIENT = " + (reference is null ? "(SELECT o.FACTU_REFERENCES_CLIENT FROM v2.FACTURE AS o WHERE o.FACTU_NUMERO_FACTURE = @origine)" : "@ref"));
+            recopiees.Add("FACTU_REFERENCES_CLIENT = " + (reference is null ? "(SELECT o.ReferenceClient AS FACTU_REFERENCES_CLIENT FROM fac.Facture AS o WHERE o.NumeroFacture = @origine)" : "@ref"));
         if (recopiees.Count == 0) return;
-        await geste.EcrireAsync($"UPDATE v2.FACTURE SET {string.Join(", ", recopiees)} WHERE FACTU_NUMERO_FACTURE = @neuve", ct,
+        await geste.EcrireAsync($"UPDATE fac.Facture SET {string.Join(", ", recopiees)} WHERE NumeroFacture = @neuve", ct,
             new SqlParameter("@ref", (object?)reference ?? DBNull.Value), new SqlParameter("@neuve", neuve), new SqlParameter("@origine", origine));
     }
 
@@ -1290,16 +1290,16 @@ internal static class GestesGestionCommerciale
         {
             var valeurs = new Dictionary<string, object?>
             {
-                ["ARTUT_ID_AFFRE"] = affaire, ["ARTUT_NUM_DEMANDE"] = demande, ["ARTUT_CODE_ARTICLE"] = l.Code, ["ARTUT_DATE_CREATION"] = geste.Maintenant,
-                ["ARTUT_ID_CLIEN"] = client, ["ARTUT_QUANTITE"] = (short)l.Quantite, ["ARTUT_PRIX_UHT"] = l.PrixUht, ["ARTUT_MONTANT_BODACC"] = l.Bodacc,
-                ["ARTUT_MONTANT_INPI"] = l.Inpi, ["ARTUT_MONTANT_AUTRE"] = l.Autre, ["ARTUT_MONTANT_TTC"] = l.Ttc,
+                ["IdAffaire"] = affaire, ["NumeroDemande"] = demande, ["CodeArticle"] = l.Code, ["CreeLe"] = geste.Maintenant,
+                ["IdClient"] = client, ["Quantite"] = (short)l.Quantite, ["PrixUnitaire"] = l.PrixUht, ["MontantBodacc"] = l.Bodacc,
+                ["MontantInpi"] = l.Inpi, ["MontantAutre"] = l.Autre, ["MontantTtc"] = l.Ttc,
             };
-            if (colonnes.Contains("TauxTva")) valeurs["ARTUT_TAUX_TVA"] = (float)l.Taux;
-            if (colonnes.Contains("Libelle")) valeurs["ARTUT_LIBELLE"] = l.Libelle;
-            if (colonnes.Contains("Commentaire") && l.Commentaire is { Length: > 0 } c) valeurs["ARTUT_COMMENTAIRE"] = c;
-            if (colonnes.Contains("IdCompte")) valeurs["ARTUT_ID_UTLST"] = utilisateur;
-            if (colonnes.Contains("IdLigneLiee") && l.Type != "TI" && titre is { } lie) valeurs["ARTUT_ID_TITRE_LIE"] = lie;
-            var id = await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT", valeurs, ct);
+            if (colonnes.Contains("TauxTva")) valeurs["TauxTva"] = (float)l.Taux;
+            if (colonnes.Contains("Libelle")) valeurs["Libelle"] = l.Libelle;
+            if (colonnes.Contains("Commentaire") && l.Commentaire is { Length: > 0 } c) valeurs["Commentaire"] = c;
+            if (colonnes.Contains("IdCompte")) valeurs["IdCompte"] = utilisateur;
+            if (colonnes.Contains("IdLigneLiee") && l.Type != "TI" && titre is { } lie) valeurs["IdLigneLiee"] = lie;
+            var id = await geste.InsererAsync("fac.LigneFacture", "Id", valeurs, ct);
             if (l.Type == "TI") titre = id;
         }
     }
