@@ -247,3 +247,29 @@ FROM DOSSIER_RCS INNER JOIN INSCRIT_PM ON INSPM_ID_DSRCS = DSSRC_ID_DSRCS INNER 
 WHERE DSSRC_DATE_RADIATION IS NULL AND EXRCC_DEPOSE = 0 AND EXRCC_LIMITE_DEPOT < GETDATE() AND DSSRC_ID_DSRCS BETWEEN 1431001 AND 1431099'),
     (1431038, 'Nature', 'SDCA', 'RSURV', NULL, 'Sql', 'Select', N'DSSRC_ID_DSRCS, EXRCC_ID_EXRCC');
 SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
+-- ExclureDossierEnRjOuPlan (RIG v2 2026.6.6, lot 23 du plan-30d57fd7) sur S123-125, procedures collectives INCLUSES comme dans RIG_DEV : 1431015 en plan (PL), 1431016 en sauvegarde non
+-- resolue, ecartes ; le jumeau 1431017, en liquidation (LJ23), reste a relancer.
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (1431015, 'Morale'), (1431016, 'Morale'), (1431017, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, NomVoie, CodePostal, Localite, Pays) SELECT n, '15', 'Rue du Banc', '38000', 'GRENOBLE', 'FRA' FROM (VALUES (1431015), (1431016), (1431017)) AS v (n);
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (Id, IdPersonne, SirenDeclare, Denomination) VALUES (1431015, 1431015, '514310150', N'EN PLAN SAS'), (1431016, 1431016, '514310168', N'EN SAUVEGARDE SAS'), (1431017, 1431017, '514310176', N'EN LIQUIDATION SAS');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT Id, Id, 'B1', CONCAT('2001B', Id - 1400000), SirenDeclare, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0 FROM rcs.Identite WHERE Id BETWEEN 1431015 AND 1431017;
+SET IDENTITY_INSERT rcs.Dossier OFF;
+INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, Denomination) SELECT Id, 'SAS43', Denomination FROM rcs.Identite WHERE Id BETWEEN 1431015 AND 1431017;
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre) SELECT Id, Id, Id, 'SPM', 0, 1 FROM rcs.Identite WHERE Id BETWEEN 1431015 AND 1431017;
+INSERT INTO jeu.Dirigeant (Id, IdDossier, Ordre, EstSupprime, Fonction, IdAdresse, EstPhysique, Civilite, Patronyme, NomUsage, Prenom, Prenoms, DateNaissance, LieuNaissance)
+SELECT Id, Id, 1, 0, 'PRPM', Id, 1, 'MR', 'DURAND17', 'DURAND17', 'Paul', 'Paul Louis', '19400512', 'LYON' FROM rcs.Identite WHERE Id BETWEEN 1431015 AND 1431017;
+INSERT INTO jeu.SolutionV2 (R_CODESOLUTI_VALEUR, R_CODESOLUTI_SURVEILLANCE_RCS, R_CODESOLUTI_LIBELLE_ECRAN) SELECT v.c, 0, v.l FROM (VALUES ('PL23', 'plan'), ('LJ23', 'liquidation')) AS v (c, l);
+INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_FORFAIT_FACTURE, PRCLL_EXTERIEUR, PRCLL_ID_DSRCS, PRCLL_CODE_SOLUTION, PRCLL_DATE_SOLUTION, PRCLL_DATE_OUVERTURE, PRCLL_DATE_SAUVEGARDE) VALUES
+    (1431015, '2025P14315', 'EN PLAN SAS', 0, 0, 1431015, 'PL23', '20250901', '20250301', NULL),
+    (1431016, '2025P14316', 'EN SAUVEGARDE SAS', 0, 0, 1431016, NULL, NULL, NULL, '20250301'),
+    (1431017, '2025P14317', 'EN LIQUIDATION SAS', 0, 0, 1431017, 'LJ23', '20250901', '20250301', NULL);
+INSERT INTO rcs.ReglageDiligence (Niveau, NatureDiligence, CodeProcessus, TypeParametre, Nom, Valeur) VALUES
+    ('Nature', 'S123-125', 'RSURV', 'CritereRecherche', 'InclureDossierAvecProcedure', N'1'), ('Nature', 'S123-125', 'RSURV', 'CritereRecherche', 'ExclureDossierEnRjOuPlan', N'1');

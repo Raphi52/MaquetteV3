@@ -50,7 +50,9 @@ internal static partial class RejouerFormalite
 
     private static (string Nom, string V2, string V3, string Ordre)[] TablesInscription =>
     [
-        .. TablesDemande.Where(t => !t.Nom.StartsWith("EDI_IM", StringComparison.Ordinal) && t.Nom is not ("FACTURE" or "ARTICLE_UTILISE" or "DEMANDE_EDITION")),
+        .. TablesDemande.Where(t => !t.Nom.StartsWith("EDI_IM", StringComparison.Ordinal) && t.Nom is not ("FACTURE" or "ARTICLE_UTILISE" or "DEMANDE_EDITION" or "DOSSIER_DEMANDE")),
+        // L'inscription de la demande (« E ») est la colonne DMND_ID_INSCR, deja comparee : le modele neuf la range avec les autres objets.
+        ("DOSSIER_DEMANDE", "SELECT * FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d ORDER BY DSSDM_ID_DSSDM", $"SELECT * FROM {Cote("DOSSIER_DEMANDE")} WHERE DSSDM_ID_DMND = @d AND DSSDM_CODE_SEQUENCEUR <> 'E' ORDER BY DSSDM_ID_DSSDM", ""),
         // La reedition d'une facture (source FACTURE) vient d'un autre geste ; « GenDoc » est un essai de l'editeur dans RIG_DEV.
         Pareil("DEMANDE_EDITION", "DMNED_ID_DMND = @d AND ISNULL(DMNED_OBSERVATION, '') NOT LIKE 'GenDoc%' AND ISNULL(DMNED_CODE_ENTITE_SOURCE, '') <> 'FACTURE'", "DMNED_LIBELLE_DOCUMENT, DMNED_ID_DMNED"),
         Pareil("ACTE_ENDETTEMENT", "ACEND_ID_INSCR = @i", "ACEND_ID_ACEND"), Pareil("MENTION_MARGINALE", "MNMRG_ID_INSCR = @i", "MNMRG_DATE, MNMRG_TYPE_MMA, MNMRG_ID_MNMRG"),
@@ -90,7 +92,7 @@ internal static partial class RejouerFormalite
         foreach (var id in demandes)
         {
             var d = (await LireAsync(v2, "SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", id))).SingleOrDefault();
-            if (d is null || d["DMND_ID_INSCR"] is not int inscription || T(d, "DMND_CODE_PROSS") is not ("RAD_INS" or "REN" or "XINS")) { sortie.WriteLine($"  NON REJOUEE {id} : pas une demande d'inscription du jeu."); continue; }
+            if (d is null || d["DMND_ID_INSCR"] is not int inscription || T(d, "DMND_CODE_PROSS") is not ("RAD_INS" or "REN" or "XINS" or "CINS")) { sortie.WriteLine($"  NON REJOUEE {id} : pas une demande d'inscription du jeu."); continue; }
             var code = T(d, "DMND_CODE_PROSS");
             var jour = ((DateTime)d["DMND_DATE_VALIDATION"]!).Date;
             var titre = $"{code} {T(d, "DMND_NUM_DEMANDE")}";
@@ -104,14 +106,31 @@ internal static partial class RejouerFormalite
             DateTime travail;
             if (code == "RAD_INS") travail = await AvantRadiationAsync(v2, v3, inscription, valeurs);
             else if (code == "REN") (ancienne, travail) = await AvantRenouvellementAsync(v2, v3, inscription, valeurs);
+            else if (code == "CINS") { await SaisieInscriptionAsync(v2, v3, inscription, valeurs); travail = jour; }
             else travail = await AvantCorrectionAsync(v2, v3, inscription, jour, valeurs);
             // La demande de RIG v2 est deja dans le jeu : elle ne doit pas passer pour une demande en cours.
             await ExecuterSqlAsync(v3, "UPDATE rcs.Demande SET EstEnCours = 0 WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdSurete IN (@i, @o)); UPDATE ref.DateTravail SET DateTravail = @t, DateFraicheur = @t WHERE Code = 'WINS';", ("@i", inscription), ("@o", ancienne), ("@t", travail));
-            if (code != "XINS") await FactureAsync(v2, v3, d, code, valeurs);
+            // Une fille de saisie en masse : RIG v2 facture sa mere (PROC_CINSM), l'ecran la joue comme une ligne d'un lot encore ouvert.
+            var fille = code == "CINS" && d["DMND_ID_DMND_MERE"] is not null;
+            if (code != "XINS" && !fille) await FactureAsync(v2, v3, d, code, valeurs);
+            // La saisie facture l'envoi des documents a la demande de l'agent, la radiation et le renouvellement d'office.
+            if (code == "CINS" && !fille && !valeurs.Remove("Facturation › Sans frais postaux")) valeurs["Facturation › Facturer les frais postaux"] = "true";
+            // Des articles tapes remplacent tout le calcul de l'ecran (l'envoi, le commentaire) : la saisie calcule d'abord les siens, l'outil ne les tape que si elle ne trouve pas l'article du type.
+            var articlesTapes = code == "CINS" && valeurs.Remove("Facturation › Articles", out var tapes) ? tapes : null;
             if ((await LireAsync(v2, "SELECT TOP (1) DMNED_REFERENCE_DESTINATAIRE AS R FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_REFERENCE_DESTINATAIRE <> ''", ("@d", id))).SingleOrDefault() is { } references)
                 valeurs["Facturation › Références client"] = T(references, "R");
             async Task<ResultatGeste> Jouer(string ligne, Dictionary<string, string> v)
             {
+                if (fille)
+                {
+                    var lot = await http.PostAsJsonAsync(RoutesEcransGeneres.LotsPour(bases.Greffe, "PROC_CINS"), new LotGestes(TypeGeste.Creer, v, [new("1", [], new Dictionary<string, string>())]) { Identifiant = $"rejeu-{id}", Fin = false }, json);
+                    return lot.IsSuccessStatusCode ? (await lot.Content.ReadFromJsonAsync<ResultatLot>(json))!.Lignes[0].Resultat : new ResultatGeste(false, $"{(int)lot.StatusCode} {await lot.Content.ReadAsStringAsync()}");
+                }
+                if (code == "CINS")
+                {
+                    var c = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(bases.Greffe, "PROC_CINS"), new GesteEcran(TypeGeste.Creer, [], v), json);
+                    return c.StatusCode is System.Net.HttpStatusCode.OK or System.Net.HttpStatusCode.UnprocessableEntity ? (await c.Content.ReadFromJsonAsync<ResultatGeste>(json))! : new ResultatGeste(false, $"{(int)c.StatusCode}");
+                }
                 var r = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(bases.Greffe, code == "RAD_INS" ? "PROC_RADINS" : "PROC_" + code), new GesteEcran(TypeGeste.Enregistrer, [ligne], v), json);
                 return r.StatusCode is System.Net.HttpStatusCode.OK or System.Net.HttpStatusCode.UnprocessableEntity ? (await r.Content.ReadFromJsonAsync<ResultatGeste>(json))! : new ResultatGeste(false, $"{(int)r.StatusCode}");
             }
@@ -133,6 +152,21 @@ internal static partial class RejouerFormalite
                 reclamees++;
             }
             if (issue is not { Fait: false }) issue = await Jouer(ligne, valeurs);
+            // Une zone que l'ecran ne montre pas pour ce type (la date d'expiration, que RIG v2 calcule) : l'agent ne la tape pas, l'outil non plus.
+            for (var essai = 0; essai < 3 && code == "CINS" && issue is { Fait: false, Erreurs: { } masques } && masques.Where(e => e.Message.Contains("avec les choix faits : videz", StringComparison.Ordinal)).Select(e => e.Champ).ToArray() is { Length: > 0 } caches; essai++)
+            {
+                // Pour ces types la zone s'appelle « Date d'exigibilité » : RIG v2 relie les deux a la meme colonne (OPE_CREANCE_ENDETTEMENT.cs:90-91).
+                foreach (var cache in caches)
+                    if (valeurs.Remove(cache, out var tapee) && cache.EndsWith("Date d'expiration", StringComparison.Ordinal)) valeurs[cache.Replace("Date d'expiration", "Date d'exigibilité", StringComparison.Ordinal)] = tapee;
+                sortie.WriteLine($"  NON TAPE {titre} : {string.Join(", ", caches)} (zone masquee pour ce type)");
+                issue = await Jouer(ligne, valeurs);
+            }
+            if (articlesTapes is not null && issue is { Fait: false, Erreurs: { } sansArticle } && sansArticle.Any(e => e.Champ == "Facturation › Articles"))
+            {
+                valeurs["Facturation › Articles"] = articlesTapes + (valeurs.ContainsKey("Facturation › Facturer les frais postaux") ? "\n802 · commentaire : Envoi des documents" : "");
+                sortie.WriteLine($"  ARTICLES TAPES {titre} : {articlesTapes.Replace('\n', ' ')}");
+                issue = await Jouer(ligne, valeurs);
+            }
             var b = bilan.GetValueOrDefault(code);
             if (issue is not { Fait: true })
             {
@@ -154,7 +188,7 @@ internal static partial class RejouerFormalite
             if (reclamees > reclameesAvant) sauf = [.. sauf, "EVNAT_DATE_TRANSMIS"];
             var ecarts = await ComparerDemandeAsync(v2, v3, id, neuve, travail, travail, titre, sortie, parColonne, TablesInscription, jour,
                 (colonne, a, b, x, y) => Task.FromResult(Excusee(colonne, a, x, y, client is null ? null : T(client, "N"), client is null ? null : T(client, "M"), reeditee)), sauf);
-            if (code != "XINS") ecarts += await ComparerFactureAsync(v2, v3, d, neuve, titre, sortie, parColonne);
+            if (code != "XINS" && !fille) ecarts += await ComparerFactureAsync(v2, v3, d, neuve, titre, sortie, parColonne);
             if (code == "REN") ecarts += await ComparerAncienneAsync(v2, v3, ancienne, titre, travail, sortie, parColonne);
             bilan[code] = (b.Rejouees + 1, b.Identiques + (ecarts == 0 ? 1 : 0), b.Refusees);
             sortie.WriteLine($"  {(ecarts == 0 ? "IDENTIQUE" : $"{ecarts} ECART(S)")} {titre} -> {issue.Message}");
@@ -369,7 +403,9 @@ internal static partial class RejouerFormalite
                 || Convert.ToDecimal(prix, CultureInfo.InvariantCulture) != Convert.ToDecimal(l["P"], CultureInfo.InvariantCulture)) Ecart("FACTURE.PRIX", $"{T(l, "C")} {T(l, "P")}");
         if (a.Count > 0 && b.Count > 0)
         {
-            var (x, y) = (T(a[0], "T"), T(b[0], "T"));
+            // L'article de l'inscription : le premier qui porte un commentaire de debiteurs (« | : » ; « |N°  : » dans les versions d'avant), ou qu'il soit dans la facture.
+            static string DuType(List<Dictionary<string, object?>> l) => T(l.FirstOrDefault(x => T(x, "T").StartsWith('|')) ?? l[0], "T").Replace("|N°  : ", "| : ", StringComparison.Ordinal);
+            var (x, y) = (DuType(a), DuType(b));
             var (court, long_) = (System.Text.RegularExpressions.Regex.Replace(x, @" \(\d{9}\)", ""), System.Text.RegularExpressions.Regex.Replace(y, @" \(\d{9}\)", ""));
             if (!string.Equals(x, y, StringComparison.OrdinalIgnoreCase))
                 if (y.StartsWith(x, StringComparison.OrdinalIgnoreCase) || long_.StartsWith(court.TrimEnd(), StringComparison.OrdinalIgnoreCase)) _excuses["commentaire de l'article d'une version d'avant (20 caractères, sans SIREN)"] = _excuses.GetValueOrDefault("commentaire de l'article d'une version d'avant (20 caractères, sans SIREN)") + 1;

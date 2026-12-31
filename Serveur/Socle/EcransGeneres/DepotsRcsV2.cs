@@ -215,10 +215,11 @@ internal static class DepotsRcsV2
                 ["Texte"] = string.IsNullOrWhiteSpace(evenements[i].Texte) ? null : evenements[i].Texte,
             }, ct);
         if (s.Actes is { } actes)
+            // Nombre « 1 » et commandable d'office : le bordereau de numerisation ne prend que les actes commandables (OPE_ACTE_DEPOSE.cs:124-125).
             for (var i = 0; i < actes.Count; i++)
                 await InsererAsync(geste, "rcs.ActeDepose", "Id", new Dictionary<string, object?>
                 {
-                    ["IdDepot"] = depot, ["Ordre"] = i + 1, ["TypeActe"] = actes[i].Abrege, ["DateActe"] = actes[i].Date,
+                    ["IdDepot"] = depot, ["Ordre"] = i + 1, ["TypeActe"] = actes[i].Abrege, ["DateActe"] = actes[i].Date, ["Nombre"] = "1", ["EstCommandable"] = true,
                     ["Description"] = string.IsNullOrWhiteSpace(actes[i].Description) ? null : actes[i].Description,
                 }, ct);
         else if (s.Pieces is null)

@@ -514,6 +514,9 @@ public sealed record LigneEcran(string Nom, string Precisions, string Groupe, st
 {
     public string[]? PiecesLrar { get; init; }
 
+    /// <summary>LigneLue.Rapide : le bouton « Validation rapide » d'une ligne ouverte.</summary>
+    public string? Rapide { get; init; }
+
     /// <summary>Les cellules de la ligne, dans l'ordre des <see cref="DescripteurEcran.Colonnes"/> (Referentiel, Etat) ;
     /// vide (toute ligne lue dans la base, LigneLue) : le nom dans la premiere colonne, ses precisions sur les autres
     /// (web/src/ecrans/formes/FormeReferentiel.tsx, CasesSansValeurs). Un montant s'ecrit en

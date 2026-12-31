@@ -41,7 +41,7 @@ internal static class EditionsV2
 
     /// <summary>Le parametre d'edition <paramref name="code"/> : son libelle et ce qu'il donne a la demande d'edition ; null s'il
     /// n'existe pas (CreateDemandeEditionByParametreGeneration rend null, DemandeEdition.cs:2580-2584).</summary>
-    internal sealed record ParametreEdition(string Code, string Libelle, string TypeGeneration, object? Cfecp, object? NatureTribunalDigital);
+    internal sealed record ParametreEdition(string Code, string Libelle, string TypeGeneration, object? Cfecp, object? NatureTribunalDigital, string Maquette = "");
 
     internal static async Task<ParametreEdition?> ParametreAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
@@ -50,14 +50,14 @@ internal static class EditionsV2
         string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         await using var r = await geste.LireAsync($"""
             SELECT PRMED_CODE, PRMED_LIBELLE, {Colonne("PRMED_TYPE_GENERATION")}, {Colonne("PRMED_LISTE")}, {Colonne("PRMED_CODE_CFECP")},
-                   {Colonne("PRMED_TRIBUNAL_DIGITAL_NATURE_DOC")}
+                   {Colonne("PRMED_TRIBUNAL_DIGITAL_NATURE_DOC")}, {Colonne("PRMED_CODE_MAQUETTE")}
             FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
             """, ct, new SqlParameter("@code", code));
         if (!await r.ReadAsync(ct)) return null;
         return new ParametreEdition(FormeLigne.Texte(r, "PRMED_CODE"), FormeLigne.Texte(r, "PRMED_LIBELLE"),
             RelancesRsurv.TypeGeneration(FormeLigne.Texte(r, "PRMED_TYPE_GENERATION"), FormeLigne.Texte(r, "PRMED_LISTE")),
             r["PRMED_CODE_CFECP"] is DBNull ? null : r["PRMED_CODE_CFECP"],
-            r["PRMED_TRIBUNAL_DIGITAL_NATURE_DOC"] is DBNull ? null : r["PRMED_TRIBUNAL_DIGITAL_NATURE_DOC"]);
+            r["PRMED_TRIBUNAL_DIGITAL_NATURE_DOC"] is DBNull ? null : r["PRMED_TRIBUNAL_DIGITAL_NATURE_DOC"], FormeLigne.Texte(r, "PRMED_CODE_MAQUETTE").Trim());
     }
 
     /// <summary>L'objet d'une demande (Instance / ProcedureCollective / Prevention.CreateDemande) : son affaire, son nom, son

@@ -48,6 +48,8 @@ internal static class Rejeux
         new("rejouer-diffusion-judiciaire", "envoi de documents judiciaires par courriel, GEDJUD_EDITION (jeu : demandes-a-soi --judiciaires)", (id, t) => R.DiffusionJudiciaireAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-dates", "changement de la date de travail de l'endettement, GESTDATE", (id, t) => R.DatesAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-juge", "creation ou modification de la fiche d'un juge, GJUGE", (id, t) => R.JugeAsync(id, t.Serveur, t.Jeu, t.Sortie)),
+        new("rejouer-depot-actes", "depot d'actes, DAS (guichet ou INPI)", (id, t) => R.DepotActesAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-depot-pc-en-masse", "depot PC en masse, DEPPCM (jeu : demandes-a-soi --judiciaires)", (id, t) => R.DepotPcEnMasseAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-comptes-annuels", "depot de comptes annuels, DCA et DCADEMAT", (id, t) => R.ComptesAnnuelsAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-signature", "signature des ordonnances en masse, ORDOSIGN (jeu : demandes-a-soi --judiciaires)", (id, t) => R.SignatureAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-prorogation", "prorogation du delai d'assemblee, DPR (jeu : la demande et sa signature, demandes-a-soi puis --judiciaires)", (id, t) => R.ProrogationAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),

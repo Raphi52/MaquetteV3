@@ -259,3 +259,5 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdAf
 INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES (1296094, 1296093, ''Instance'', ''1296047'');
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION) VALUES
     (''BANC-2696300093'', ''D2696300093'', 1296055, 35.33, ''20260310'', ''20260311'');';
+-- Le juge JGB18 signe en dematerialise les instances RP, le type du code affaire POP18 (lot 23 du plan-30d57fd7) : l'ordonnance de 1800613 ne s'imprime pas.
+UPDATE pcol.Juge SET TypesInstanceSignes = 'JC;RP;' WHERE Id = 1800062;

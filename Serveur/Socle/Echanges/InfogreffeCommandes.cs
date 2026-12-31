@@ -186,7 +186,7 @@ public static class CommandesInfogreffe
             try { commande = CommandeInfogreffe.Lire(f.Flux ?? []); }
             catch (InvalidOperationException e) { await ErreurAsync(f, $"flux illisible : {e.InnerException?.Message ?? e.Message}", le); continue; }
             var document = commande.document![0];
-            var siteLocal = await SiteLocalAsync(commune, f.Id, ct);
+            var siteLocal = await SiteLocalAsync(commune, null, f.Id, ct);
             Issue? issue = null;
             string? refus = null;
             await using (var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct))
@@ -230,12 +230,12 @@ public static class CommandesInfogreffe
         return new Appelant(await cmd.ExecuteScalarAsync(ct) is int id ? id : 0, AgentEdi, "RIG v3/" + AgentEdi, false, false, false);
     }
 
-    private static async Task<bool> SiteLocalAsync(SqlConnection commune, int idFlux, CancellationToken ct)
+    internal static async Task<bool> SiteLocalAsync(SqlConnection commune, SqlTransaction? tx, int idFlux, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
             SELECT CASE WHEN CHARINDEX(CONVERT(varbinary(100), @e), r.Contenu) > 0 THEN 1 ELSE 0 END
             FROM edi.FluxEntrant AS f JOIN edi.FichierEntrant AS r ON r.Id = f.IdFichier WHERE f.Id = @id
-            """, commune);
+            """, commune, tx);
         cmd.Parameters.Add(new SqlParameter("@e", SqlDbType.VarChar, 100) { Value = EmetteurSiteLocal });
         cmd.Parameters.AddWithValue("@id", idFlux);
         return await cmd.ExecuteScalarAsync(ct) is 1;
@@ -613,7 +613,7 @@ public static class CommandesInfogreffe
         await tx.CommitAsync(ct);
     }
 
-    private static GreffeInfogreffe Codes(ReglagesInfogreffe reglages, string greffe)
+    internal static GreffeInfogreffe Codes(ReglagesInfogreffe reglages, string greffe)
         => reglages.Greffes.TryGetValue(greffe, out var g) ? g : throw new InvalidOperationException($"Le greffe {greffe} n'a pas ses codes Extelia (section Echanges:Infogreffe:{greffe}).");
 
     private const string ARepondre = """
@@ -720,22 +720,24 @@ public sealed class ReceptionCommandesInfogreffe(CatalogueGreffes catalogue, Bas
 
     public bool EstActif(string code) => greffes.Contains("*") || greffes.Contains(code, StringComparer.OrdinalIgnoreCase);
 
-    private string Exige(string cle) => configuration[cle] is { } v && !string.IsNullOrWhiteSpace(v) ? v.Trim()
+    private static string Exige(IConfiguration configuration, string cle) => configuration[cle] is { } v && !string.IsNullOrWhiteSpace(v) ? v.Trim()
         : throw new InvalidOperationException($"{cle} est vide alors que {CleGreffes} = « {configuration[CleGreffes]} » : il vient de la base EDI de RIG v2 (traitements.md, ligne EdiCmdWeb).");
 
     /// <summary>Les reglages, sans defaut pour un code Extelia : il vient de la base EDI de RIG v2.</summary>
-    public ReglagesInfogreffe Reglages()
+    public ReglagesInfogreffe Reglages() => ReglagesDe(configuration);
+
+    internal static ReglagesInfogreffe ReglagesDe(IConfiguration configuration)
     {
         var codes = configuration.GetSection("Echanges:Infogreffe").GetChildren().Where(s => s.Key.All(char.IsDigit))
             .ToDictionary(s => s.Key, s => new GreffeInfogreffe(s["CodeClient"] ?? "", s["CodeAbonne"] ?? "", s["CodeGreffeExtelia"] ?? ""), StringComparer.OrdinalIgnoreCase);
-        return new ReglagesInfogreffe(Exige("Echanges:Infogreffe:CodeNumTransmission"), Exige("Echanges:Infogreffe:TypeFichier"), Exige("Echanges:Infogreffe:Plateforme"),
-            Exige("Echanges:Infogreffe:Version"), Exige("Echanges:Infogreffe:CodeDestinataire"), configuration["Echanges:Infogreffe:IdfCft"], codes);
+        return new ReglagesInfogreffe(Exige(configuration, "Echanges:Infogreffe:CodeNumTransmission"), Exige(configuration, "Echanges:Infogreffe:TypeFichier"), Exige(configuration, "Echanges:Infogreffe:Plateforme"),
+            Exige(configuration, "Echanges:Infogreffe:Version"), Exige(configuration, "Echanges:Infogreffe:CodeDestinataire"), configuration["Echanges:Infogreffe:IdfCft"], codes);
     }
 
     /// <summary>Les fichiers du dossier de reception de ce greffe ; un nom que personne ne reconnait est rendu a tout greffe actif, pour etre refuse et dit.</summary>
     private IReadOnlyList<(string Chemin, bool Connu)> EnAttente(string greffe, ReglagesInfogreffe reglages)
     {
-        var dossier = Exige(CleDossierReception);
+        var dossier = Exige(configuration, CleDossierReception);
         if (!Directory.Exists(dossier)) return [];
         return [.. Directory.EnumerateFiles(dossier, "*.xml", SearchOption.TopDirectoryOnly).Order(StringComparer.OrdinalIgnoreCase)
             .Select(f => (Chemin: f, Greffe: CommandesInfogreffe.GreffeDuFichier(Path.GetFileName(f), reglages.Greffes)))
@@ -782,14 +784,14 @@ public sealed class ReceptionCommandesInfogreffe(CatalogueGreffes catalogue, Bas
                     erreurs.AddRange(await AlertesCommandesWeb.EnvoyerAsync(baseGreffe, cn, greffe, (await catalogue.LireAsync(greffe, ct))?.Nom ?? greffe, configuration, courriels, DateTime.Now, ct));
                 else if (element.Charge == ChargePreparer)
                 {
-                    var bilan = await PlisInfogreffe.PreparerAsync(baseGreffe, greffe, Path.Combine(Exige(EnvoiAvisRcsBanqueDeFrance.CleDossierSortie), PlisInfogreffe.SousDossier), DateTime.Now, ct);
+                    var bilan = await PlisInfogreffe.PreparerAsync(baseGreffe, greffe, Path.Combine(Exige(configuration, EnvoiAvisRcsBanqueDeFrance.CleDossierSortie), PlisInfogreffe.SousDossier), DateTime.Now, ct);
                     if (bilan.Prets > 0) log.LogInformation("Commandes Infogreffe, greffe {Greffe} : {Prets} plis prêts à imprimer, aucun envoyé", greffe, bilan.Prets);
                     erreurs.AddRange(bilan.Erreurs);
                 }
                 else
                 {
                     await CommandesInfogreffe.RepondreDecideesAsync(cn, baseGreffe, greffe, reglages, DateTime.Now, ct);
-                    foreach (var f in await CommandesInfogreffe.ConstruireAsync(cn, commune.OuvrirAsync, greffe, reglages, Exige(EnvoiAvisRcsBanqueDeFrance.CleDossierSortie), DateTime.Now, ct))
+                    foreach (var f in await CommandesInfogreffe.ConstruireAsync(cn, commune.OuvrirAsync, greffe, reglages, Exige(configuration, EnvoiAvisRcsBanqueDeFrance.CleDossierSortie), DateTime.Now, ct))
                         log.LogInformation("Commandes Infogreffe : {Nom} construit ({Reponses} réponses), déposé dans {Chemin}, non envoyé", f.Nom, f.Reponses, f.Chemin);
                 }
             }

@@ -37,3 +37,12 @@ ids: I1102008
 resultat: fait
 contient: Inscription 2022H910008 supprimée
 controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Surete WHERE Id = 1102008), '|', (SELECT COUNT(*) FROM rcs.Navire WHERE Id = 2307003)) => 0|1
+---
+# RIG v2 2026.6.6 (#2430, lot 23 du plan-30d57fd7) : la date d'inscription a été corrigée en 2025 après numérotation ; le numéro retourne dans la série de 2026, celle qu'il porte
+# (OPE_OPTIONS_SUPPR._GetAnneeNumeroInscription, :59-98). Avec l'année de la date, aucun compteur de 2025 : la suppression était refusée. Jumeau : bloc 1, même année.
+geste: Confirmer
+ids: I1106012
+valeur: Suppression › Libérer le numéro d'inscription = true
+resultat: fait
+contient: Inscription 2026Z000015 supprimée, numéro libéré
+controle: SELECT CONCAT(Annee, '|', Evenement) FROM num.Journal WHERE Serie = 'EZZ' AND Numero = '2026Z000015' => 2026|restitution

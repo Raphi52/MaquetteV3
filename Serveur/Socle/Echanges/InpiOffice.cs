@@ -79,7 +79,7 @@ public sealed class InpiOffice(CatalogueGreffes catalogue, BaseRig commune, Jour
     internal static readonly string[] Codes = [Mof, Rof, Lrof];   // l'ordre du soir de RIG v2 : 18 h, 20 h, 22 h
 
     // _MentionsLrof et _EvenementsLrof (InpiInscriptionsOfficeLRofEdiSortant.cs:19-28).
-    private const string MentionsLevee = "'MORAP', 'MORCE', 'MORDI', 'MORBE', 'MORBD'", TypesRcs = "'B1', 'C1', 'D1'", Attente = "AEnvoyer";
+    private const string MentionsLevee = "'MORAP', 'MORCE', 'MORDI', 'MORBE', 'MORBD', 'MORNR', 'MORBI'", TypesRcs = "'B1', 'C1', 'D1'", Attente = "AEnvoyer";
 
     private readonly InpiApi? api = string.Equals(configuration[CleEnvoyer], "oui", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(configuration[CleGreffes])
         ? RecuperationInpi.Connexion(configuration, null) : null;

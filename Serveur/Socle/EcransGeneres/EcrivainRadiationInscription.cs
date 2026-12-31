@@ -34,7 +34,11 @@ internal sealed class EcrivainRadiationInscription : IEcrivainEcran
         if (choix.Decide)
             return erreurs.Count > 0 ? IssueGeste.Refuser([.. erreurs]) : await EcrivainMentionsEnMarge.DeciderAsync(geste, d, choix.Decision, choix.Motif!, choix.Recommande, choix.Reception, ct);
         // L'acte de radiation, un seul, exigé (OPE_ACTE_ENDETTEMENT.cs:75-84 : le code parmi ceux qui radient ce type).
-        var acte = await EcrivainInscriptionsEndettement.LireActeAsync(geste, i.Type, false, c => CreationV2.Saisi(geste, SectionRadiation, c),
+        // Une formalité d'Infogreffe apporte les siens par ses pièces : celui de l'agent s'y ajoute s'il le saisit.
+        var (actesRecus, refusActes) = await DemandeRsmV2.ActesAsync(geste, d, i.Type, i.Date, null, "", ct);
+        if (refusActes is not null) return refusActes;
+        var sansSaisie = actesRecus.Count > 0 && EcrivainMentionsEnMarge.ChampsActe.All(c => CreationV2.Saisi(geste, SectionRadiation, c).Length == 0);
+        var acte = sansSaisie ? actesRecus[0] : await EcrivainInscriptionsEndettement.LireActeAsync(geste, i.Type, false, c => CreationV2.Saisi(geste, SectionRadiation, c),
             (c, message) => erreurs.Add(IssueGeste.Champ(SectionRadiation, c, message)), ct, radiation: true);
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         var texte = CreationV2.Saisi(geste, SectionRadiation, ChampTexte) is { Length: > 0 } saisi ? saisi : TexteParDefaut(acte!);
@@ -51,7 +55,7 @@ internal sealed class EcrivainRadiationInscription : IEcrivainEcran
             if (!DemandeInscriptionV2.Coche(geste.Valeur(FacturationV2.Etape, EcrivainMentionsEnMarge.SansFraisPostaux)))
                 articles.Add(new(i.Type switch { "S" or "T" => await EcrivainInscriptionsEndettement.CodeFraisAuPoidsAsync(geste, i.Date, ct), "C" or "L" => "801", _ => "802" }, 1, EcrivainInscriptionsEndettement.EnvoiDocuments));
         }
-        var (facturation, refusFacture) = await DemandeInscriptionV2.PreparerAsync(geste, Processus, i.Id, articles, travail, ct);
+        var (facturation, refusFacture) = await DemandeInscriptionV2.PreparerAsync(geste, Processus, i.Id, articles, travail, ct, d.Rsm?.Demande.IdCompteDeclarant);
         if (facturation is null) return refusFacture!;
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? client)
             => DemandeInscriptionV2.Editions(idDemande, client, DemandeInscriptionV2.Source(i.Id), i.Numero, SansCertificat, "LOT2_CRADINS_1_IMP", facturation.Preparation is not null);
@@ -60,7 +64,7 @@ internal sealed class EcrivainRadiationInscription : IEcrivainEcran
 
         // ---------------------------------------------------------------- Écritures (aucun contrôle après).
         var radiation = await DemandeInscriptionV2.RadierAsync(geste, i, travail, texte, ct);
-        await EcrivainInscriptionsEndettement.EcrireActeAsync(geste, i.Id, acte!, ct, radiation);
+        foreach (var a in sansSaisie ? actesRecus : [.. actesRecus, acte!]) await EcrivainInscriptionsEndettement.EcrireActeAsync(geste, i.Id, a, ct, radiation);
         await SuretesRcs.ToucherAsync(geste, i.Id, ct);
         await EtatMaritimeV2.RadieeAsync(geste, i, ct);
         if (choix is { Reception: { } recue, Evenement: { } evenement }) await ReclamationRefusV2.ReceptionAsync(geste, evenement, recue, true, ct);
@@ -69,8 +73,9 @@ internal sealed class EcrivainRadiationInscription : IEcrivainEcran
         var (client, messageFacture, traces, refusEcriture) = await DemandeInscriptionV2.FacturerAsync(geste, facturation, demande, ct);
         if (refusEcriture is not null) return IssueGeste.Refuser(refusEcriture);
         var editions = await DemandeInscriptionV2.EcrireEditionsAsync(geste, Prevues(demande.Id, await EcrivainInscriptionsEndettement.DestinataireAsync(geste, client, ct)), parametres, demande.Numero, ct);
+        var reponse = await DemandeRsmV2.RepondreAsync(geste, d, "V", null, ct);
         return await EcrivainInscriptionsEndettement.AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(
-            $"Inscription {i.Numero} radiée le {FormeLigne.Date(travail)}, demande {demande.Numero} validée ; {messageFacture} ; {EditionsRcsV2.Message(editions)}.",
+            $"Inscription {i.Numero} radiée le {FormeLigne.Date(travail)}, demande {demande.Numero} validée{reponse} ; {messageFacture} ; {EditionsRcsV2.Message(editions)}.",
             [new TraceGeste("dossier", $"l'inscription {i.Numero}", i.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Radiee = "" }, new { Radiee = FormeLigne.Date(travail), Texte = texte, Demande = demande.Numero }),
              .. traces, .. EditionsRcsV2.Traces(editions)],
             [$"I{i.Id.ToString(CultureInfo.InvariantCulture)}"]));

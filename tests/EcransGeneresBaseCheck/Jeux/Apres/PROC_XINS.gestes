@@ -22,3 +22,18 @@ valeur: Radiation › Supprimer la radiation = oui
 resultat: fait
 contient: radiation retirée
 controle: SELECT COUNT(*) FROM (SELECT * FROM rcs.FormaliteSurete WHERE Nature = 'Radiation') AS x WHERE IdSurete = 1102003 => 0
+---
+# 3. Un acte rattaché à une mention qui n'existe pas (RIG v2 2026.6.6 : l'acte se choisit parmi les mentions enregistrées). Jumeau : bloc 4.
+geste: Enregistrer
+ids: I1102003
+valeur: Actes › Actes d'endettement = [{"Code de l'acte":"SSP","Date de l'acte":"2026-01-10","Rang de sa mention":"9"}]
+resultat: refuse
+contient: Ligne 1 : « Rang de sa mention » : l'inscription n'a pas de mention enregistrée au rang 9.
+controle: SELECT COUNT(*) FROM rcs.ActeSurete WHERE IdSurete = 1102003 AND IdFormalite IS NOT NULL => 0
+---
+# 4. Jumeau : la mention ADR du bloc 1, au rang 1 : l'acte porte sa formalité.
+geste: Enregistrer
+ids: I1102003
+valeur: Actes › Actes d'endettement = [{"Code de l'acte":"SSP","Date de l'acte":"2026-01-10","Rang de sa mention":"1"}]
+resultat: fait
+controle: SELECT CONCAT(f.Nature, '|', f.TypeMention) FROM rcs.ActeSurete AS a JOIN rcs.FormaliteSurete AS f ON f.Id = a.IdFormalite WHERE a.IdSurete = 1102003 => Mention|ADR

@@ -142,3 +142,20 @@ controle: SELECT CONCAT(g.EtatDiligence, g.EtatRelance, ' ', r.NumeroOrdre, r.Au
 controle: SELECT CONCAT(d.Nom, '|', d.Etat, '|', m.Nom) FROM rcs.DemandeLiee AS d JOIN rcs.DemandeLiee AS m ON m.Id = d.IdDemandeMere WHERE d.IdDossier = 1431014 AND d.CodeFonction = 'RSURV' => Relance 1 SDCA (30/09/2024) : COMPTES EN RETARD SAS|V|Relances du groupe Surveillances Président - 1 occurence(s)
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LOT, '|', e.DMNED_MODE_ENVOI, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', REPLACE(REPLACE(e.DMNED_DESIGNATION_DESTINATAIRE, CHAR(13), ''), CHAR(10), '/'), '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.IdDossier = 1431014 AND d.CodeFonction = 'RSURV' => Relance Greffe RG DCA SDCA||AMIRCSRBE||DOSSIER_RCS|COMPTES EN RETARD SAS/M. DURAND14 Paul|14 Rue du Banc|38000 GRENOBLE
 controle: SELECT STRING_AGG(CONCAT(YEAR(DateCloture), ' ', EtatDca), ', ') WITHIN GROUP (ORDER BY DateCloture) FROM rcs.Exercice WHERE IdDossier = 1431014 => 2004 00, 2024 22
+---
+# RIG v2 2026.6.6 (lot 23 du plan-30d57fd7) : S123-125 inclut les procédures collectives mais écarte sauvegarde, redressement et plan (ExclureDossierEnRjOuPlan, NatureDiligence.parametre.cs).
+# Jumeau : 1431017, en liquidation, au dernier bloc.
+geste: Agir Relancer
+ids: S123-125:1431015
+resultat: refuse
+message: Ce dossier n'est plus à relancer pour la surveillance S123-125 : la recherche de RIG v2 ne le propose plus.
+---
+geste: Agir Relancer
+ids: S123-125:1431016
+resultat: refuse
+message: Ce dossier n'est plus à relancer pour la surveillance S123-125 : la recherche de RIG v2 ne le propose plus.
+---
+geste: Agir Relancer
+ids: S123-125:1431017
+resultat: fait
+contient: S123-125 (1 dossier)

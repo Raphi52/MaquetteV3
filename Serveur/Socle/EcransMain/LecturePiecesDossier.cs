@@ -24,6 +24,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     adresse, les éditions VB6 d'un modèle R_CODEMODELE_VDAS.
 ///   - INSCRIPTIONS (FolderInscriptions.FindInscriptions, .FindDocuments) : celles dont la personne du dossier est débitrice (rcs.PartieSurete),
 ///     par date décroissante ; la formalité d'endettement de l'inscription, de chaque mention en marge et de la radiation, et leurs annexes.
+///     Leurs annexes à leur libellé (DocInscriptionGedAnnexe.Libelle, DocFormaliteEndettementGedAnnexe.Libelle).
+///   - PIÈCES JOINTES D'UN DÉPÔT (DEPOT_RCS_GED_ANNEXES, RIG v2 2026.6.6) : dans la chemise du dépôt, voir RequeteJointesDepot.
 ///   - PIÈCES JOINTES (_RechercherPJ) : ACTION_RCS_GED_ANNEXES sans type, la plus récemment ajoutée d'abord.
 ///   - ÉDITIONS (_GetIEditionsVGED, _Algo2RechercheIEditionVGED, _AutresEditions) : DEMANDE_EDITION et LIGNE_EDITION des demandes du dossier (hors
 ///     inscriptions), de ses formalités et de ses inscriptions. La catégorie du traitement (soc.Fonction.CategorieGed) dit la rubrique ; dans la
@@ -40,7 +42,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///
 /// INDEX : les clés primaires exceptées, sont cherchées ou jointes rcs.Dossier.NumeroGestion (comme LectureDossier), rcs.Action.IdDossier
 /// et, dans v2 : ACTE_DEPOSE.ACTDP_ID_DPTRC, ACTION_RCS_GED_ANNEXES.ACRGA_ID_ACTRC, PASSAGE_CFE_GED_ANNEXES.PSSDT_ID_PSSCF, DEMANDE.DMND_ID_ACTRC,
-/// .DMND_ID_DSRCS et .DMND_ID_INSCR, DEMANDE_EDITION.DMNED_ID_DMND, LIGNE_EDITION.LGEDT_ID_DMND, INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR,
+/// .DMND_ID_DSRCS et .DMND_ID_INSCR, DEMANDE_EDITION.DMNED_ID_DMND, LIGNE_EDITION.LGEDT_ID_DMND, INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, DEPOT_RCS_GED_ANNEXES.DPTGA_ID_DPTRC,
 /// FORMALITE_ENDETTEMENT_GED_ANNEXES.FMEGA_ID_FMEDT ; rcs.PartieSurete (IdIdentite, Qualite) et rcs.FormaliteSurete.IdSurete.
 /// </summary>
 public static class LecturePiecesDossier
@@ -74,6 +76,16 @@ public static class LecturePiecesDossier
         FROM v2.ACTION_RCS_GED_ANNEXES AS x
         WHERE x.ACRGA_ID_ACTRC IN (SELECT a.Id FROM rcs.Action AS a WHERE a.IdDossier = @id)
         ORDER BY CONVERT(date, x.ACRGA_DATE_CREATION) DESC, x.ACRGA_ID_ACRGA DESC
+        """;
+
+    /// <summary>Les pièces jointes d'un dépôt (DEPOT_RCS_GED_ANNEXES, RIG v2 2026.6.6) : celles de son type, la plus récemment ajoutée d'abord
+    /// (OPE_VGED._RechercherPJBilan :2241 et _RechercherPJActe :2250, _OrderPiecesJointesAffichage :2992 ; DocPJDepot.Libelle et .DateCreation).</summary>
+    private const string RequeteJointesDepot = """
+        SELECT x.DPTGA_ID_DPTGA, x.DPTGA_ID_DPTRC, x.DPTGA_LIBELLE_PIECE, ISNULL(x.DPTGA_DATE_PIECE, x.DPTGA_DATE_CREATION) AS DatePiece, x.DPTGA_VIDI_GUID, x.DPTGA_VIDI_NB_PAGE,
+               UPPER(LTRIM(RTRIM(ISNULL(x.DPTGA_TYPE_PIECE, '')))) AS TypePiece
+        FROM v2.DEPOT_RCS_GED_ANNEXES AS x
+        WHERE x.DPTGA_ID_DPTRC IN (SELECT a.IdDepot FROM rcs.Action AS a WHERE a.IdDossier = @id)
+        ORDER BY CONVERT(date, ISNULL(x.DPTGA_DATE_CREATION, x.DPTGA_DATE_PIECE)) DESC, x.DPTGA_ID_DPTGA DESC
         """;
 
     // Nom, Mere : la premiere demande au traitement de l'action, et le traitement de sa demande mere ; Liaison : la premiere demande qui en a un.
@@ -117,14 +129,14 @@ public static class LecturePiecesDossier
         """;
 
     private static readonly string RequeteAnnexesInscriptions = $"""
-        SELECT x.INSGA_ID_INSGA AS Id, x.INSGA_ID_INSCR AS Objet, 0 AS DeFormalite, x.INSGA_DATE_PIECE AS DatePiece, x.INSGA_VIDI_GUID AS Guid, x.INSGA_VIDI_NB_PAGE AS Pages
+        SELECT x.INSGA_ID_INSGA AS Id, x.INSGA_ID_INSCR AS Objet, 0 AS DeFormalite, NULLIF(x.INSGA_LIBELLE_PIECE, '') AS Libelle, CONVERT(date, ISNULL(x.INSGA_DATE_CREATION, x.INSGA_DATE_PIECE)) AS Ajout, -x.INSGA_ID_INSGA AS Ordre, x.INSGA_DATE_PIECE AS DatePiece, x.INSGA_VIDI_GUID AS Guid, x.INSGA_VIDI_NB_PAGE AS Pages
         FROM v2.INSCRIPTION_GED_ANNEXES AS x
         WHERE x.INSGA_ID_INSCR IN {DebiteurDe}
         UNION ALL
-        SELECT y.FMEGA_ID_FMEGA, y.FMEGA_ID_FMEDT, 1, y.FMEGA_DATE_PIECE, y.FMEGA_VIDI_GUID, y.FMEGA_VIDI_NB_PAGE
+        SELECT y.FMEGA_ID_FMEGA, y.FMEGA_ID_FMEDT, 1, NULLIF(y.FMEGA_LIBELLE_PIECE, ''), CONVERT(date, NULL), y.FMEGA_ID_FMEGA, y.FMEGA_DATE_PIECE, y.FMEGA_VIDI_GUID, y.FMEGA_VIDI_NB_PAGE
         FROM v2.FORMALITE_ENDETTEMENT_GED_ANNEXES AS y
         WHERE y.FMEGA_ID_FMEDT IN (SELECT n.Id FROM ({FormalitesEndettement}) AS n)
-        ORDER BY DeFormalite, Id
+        ORDER BY DeFormalite, Ajout DESC, Ordre
         """;
 
     // Un document « lot 1 » que la V3 fabrique a sa ligne d'edition ET sa demande d'edition (EditionsALaDemande.PoserAsync) : une seule piece, celle qui s'ouvre (vu a l'ecran le 24/12/2026, lot 24).
@@ -178,7 +190,7 @@ public static class LecturePiecesDossier
         public void Ranger(string cleDeLaPiece, string titre, DateTime? du, DocumentLu document, string? origineDeLaPiece = null)
         {
             // Folder.IsConfidentiel de RIG v2 (Nodes\SubfolderDepotRCS.cs:40), et les pièces que leur libellé dit non diffusables.
-            var protegee = confidentielle || titre is NonDiffusable or JustificatifNonDiffusable;
+            var protegee = confidentielle || titre is NonDiffusable or JustificatifNonDiffusable || titre.EndsWith(MentionNonDiffusable, StringComparison.Ordinal);
             var piece = new ElementLu(cleDeLaPiece, titre, du ?? date, origineDeLaPiece ?? origine, document with { Confidentiel = protegee }, []);
             _contenu.Add(() => piece);
         }
@@ -222,6 +234,7 @@ public static class LecturePiecesDossier
         // ---- Les dépôts, leurs actes, les pièces jointes des actions.
         var depots = new Dictionary<int, Chemise>();
         var depotDeLAction = new Dictionary<int, Chemise>();
+        var comptesDeposes = new HashSet<Chemise>();
         var bordereaux = new List<(Chemise Depot, int Id, int? Pages, Guid Guid)>();
         await PourChaque(RequeteDepots, r =>
         {
@@ -233,6 +246,7 @@ public static class LecturePiecesDossier
                 var origine = FormeLigne.Joindre($"Dépôt n°{T(r, "DPTRC_NUM_DEPOT")} du {FormeLigne.Date(du)}", MentionsDuDepot(r));
                 depots[idDepot] = depot = (bilan ? comptes : actes).Ranger(new Chemise($"depot-{idDepot}", TitreDuDepot(r, bilan), du, origine,
                     CriteresConsultation.Vrai(r, "DPTRC_DIFFUSABILITE_CONFIDENTIELLE")));
+                if (bilan) comptesDeposes.Add(depot);
                 if (r["DPTRC_GUID_VIDIGED_BordereauMandataire"] is Guid gb) bordereaux.Add((depot, idDepot, CriteresConsultation.EntierDe(r, "DPTRC_VIDI_NB_PAGE"), gb));
             }
             depotDeLAction.TryAdd(Entier(r, "IdAction"), depot);
@@ -250,6 +264,14 @@ public static class LecturePiecesDossier
             var rangement = T(r, "TypePiece").Length > 0 ? depotDeLAction.GetValueOrDefault(Entier(r, "ACRGA_ID_ACTRC"), jointes) : jointes;
             rangement.Ranger($"jointe-{Entier(r, "ACRGA_ID_ACRGA")}", T(r, "ACRGA_LIBELLE_PIECE") is { Length: > 0 } l ? l : "Pièce sans nom", FormeLigne.DateDe(r, "DatePiece"),
                              Numerise(r, "ACRGA_VIDI_GUID", "ACRGA_VIDI_NB_PAGE"));
+        });
+
+        await PourChaque(RequeteJointesDepot, r =>
+        {
+            // Une chemise de comptes montre les pièces « BILAN », une chemise d'actes les pièces « ACTE » : l'autre type ne se voit pas (IsTypePiece).
+            if (!depots.TryGetValue(Entier(r, "DPTGA_ID_DPTRC"), out var depot) || T(r, "TypePiece") != (comptesDeposes.Contains(depot) ? "BILAN" : "ACTE")) return;
+            depot.Ranger($"jointe-depot-{Entier(r, "DPTGA_ID_DPTGA")}", T(r, "DPTGA_LIBELLE_PIECE") is { Length: > 0 } l ? l : "Pièce sans nom", FormeLigne.DateDe(r, "DatePiece"),
+                         Numerise(r, "DPTGA_VIDI_GUID", "DPTGA_VIDI_NB_PAGE"));
         });
 
         // ---- Les formalités et les pièces de leur passage CFE.
@@ -292,9 +314,9 @@ public static class LecturePiecesDossier
             var (n, du) = (T(r, "NumeroInscription"), FormeLigne.DateDe(r, "DateInscription"));
             lesInscriptions[Entier(r, "Id")] = inscriptions.Ranger(new Chemise($"inscription-{Entier(r, "Id")}", $"Inscription n°{n}", du, $"Inscription n°{n} du {FormeLigne.Date(du)}"));
         });
-        var annexes = new List<(int Objet, bool DeFormalite, int Id, DateTime? Du, DocumentLu Document)>();
+        var annexes = new List<(int Objet, bool DeFormalite, int Id, string Libelle, DateTime? Du, DocumentLu Document)>();
         await PourChaque(RequeteAnnexesInscriptions, r
-            => annexes.Add((Entier(r, "Objet"), Entier(r, "DeFormalite") == 1, Entier(r, "Id"), FormeLigne.DateDe(r, "DatePiece"), Numerise(r, "Guid", "Pages"))));
+            => annexes.Add((Entier(r, "Objet"), Entier(r, "DeFormalite") == 1, Entier(r, "Id"), T(r, "Libelle"), FormeLigne.DateDe(r, "DatePiece"), Numerise(r, "Guid", "Pages"))));
         var visees = new HashSet<(int, int)>();
         await PourChaque(FormalitesEndettement + "\nORDER BY Rang, Objet, Id", r =>
         {
@@ -308,7 +330,7 @@ public static class LecturePiecesDossier
             chemise.Ranger($"endettement-{f}", "Formalité endettement", null, Numerise(r, "GuidDocument", "PagesDocument"));
             if (r["GuidPieces"] is Guid) chemise.Ranger($"endettement-{f}-justificatif", JustificatifNonDiffusable, null, Numerise(r, "GuidPieces", "PagesPieces"));
             foreach (var x in annexes.Where(x => x.DeFormalite ? x.Objet == f : rang == 0 && x.Objet == objet))
-                chemise.Ranger((x.DeFormalite ? "annexe-endettement-" : "annexe-inscription-") + x.Id, x.DeFormalite ? "Annexe formalité endettement" : "Annexe inscription", x.Du, x.Document);
+                chemise.Ranger((x.DeFormalite ? "annexe-endettement-" : "annexe-inscription-") + x.Id, x.Libelle.Length > 0 ? x.Libelle : x.DeFormalite ? "Annexe formalité endettement" : "Annexe inscription", x.Du, x.Document);
         });
 
         // ---- Les éditions, dans la rubrique de leur catégorie, au plus près de ce qui les a produites.
@@ -349,6 +371,9 @@ public static class LecturePiecesDossier
 
     /// <summary>DocBordereauMandataire.Libelle : « ce n'est pas forcément un bordereau mandataire ».</summary>
     private const string NonDiffusable = "Pièce non diffusable";
+
+    /// <summary>DocPJDepot.MENTION_NON_DIFFUSABLE : ce que RIG v2 ajoute au nom d'une pièce jointe, seule trace de son choix.</summary>
+    private const string MentionNonDiffusable = " (Pièce non diffusable)";
 
     private const string JustificatifNonDiffusable = "Pièce justificative non diffusable";
 

@@ -124,7 +124,7 @@ internal static partial class RejouerFormalite
     {
         async Task<(Dictionary<string, object?> Ligne, (string, object?)[] P)> Lue(SqlConnection cn, string schema, int id)
         {
-            var d = (await LireAsync(cn, $"SELECT * FROM {schema}.DEMANDE WHERE DMND_ID_DMND = @d", ("@d", id))).Single();
+            var d = (await LireAsync(cn, (schema == "dbo" ? "SELECT * FROM dbo.DEMANDE" : "SELECT * FROM {DEMANDE}") + " WHERE DMND_ID_DMND = @d", ("@d", id))).Single();
             return (d, [("@d", id), ("@i", d["DMND_ID_INSCR"]), ("@n", d["DMND_NUM_DEMANDE"]), ("@affaire", d["DMND_ID_AFFRE"]), ("@arrivee", d["DMND_ID_ARRV"])]);
         }
         var (a, b) = (await Lue(v2, "dbo", demandeV2), await Lue(v3, "v2", demandeV3));

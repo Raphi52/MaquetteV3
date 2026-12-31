@@ -45,6 +45,8 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
                d.Id AS DMND_ID_DMND, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, e.Denomination, x.DateCloture AS EXRCC_DATE_CLOTURE,
                m.DMTDCA_ORIGINE, m.DMTDCA_EXERCICE_MILLESIME, m.DMTDCA_DATE_CLOTURE, m.DMTDCA_CONFIDENTIALITE, m.DMTDCA_RESULTAT_CONFI, m.DMTDCA_PRESENTATION_SIMPLIFIEE, m.DMTDCA_XML,
+               CASE WHEN d.CodeFonction = 'DCADEMAT' AND d.Etat = 'N' AND EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'DCADEMAT_VALIDATION_RAPIDE' AND LTRIM(RTRIM(Valeur)) = '1')
+                    THEN 1 ELSE 0 END AS Rapide, reclame.DateCloture AS ClotureReclamee,
                COUNT(*) OVER () AS Total
         FROM rcs.DemandeLiee AS d
         LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
@@ -56,6 +58,7 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
                             dm.DMTDCA_PRESENTATION_SIMPLIFIEE, CONVERT(nvarchar(max), dm.DMTDCA_XML) AS DMTDCA_XML
                      FROM v2.DEMAT_DCA AS dm WHERE dm.DMTDCA_ID_DMND = d.Id
                      ORDER BY dm.DMTDCA_ID_DMTDCA DESC) AS m
+        OUTER APPLY (SELECT TOP (1) DateCloture FROM rcs.Exercice WHERE d.Etat = 'N' AND IdDemandeReclamation = d.Id ORDER BY Id DESC) AS reclame
         WHERE d.CodeFonction IN ('DCA', 'DCADEMAT') AND d.Etat <> 'X'
         ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
                       WHEN d.Etat = 'N' THEN 2
@@ -93,12 +96,16 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         };
         var inconnu = etatV2 is "A" or "Q" or "R" or "I" or "W" or "N" or "V" or "T" or "O" ? "" : $"état « {etatV2} » de l'ancien RIG";
 
+        // La regularisation d'un depot dematerialise s'ouvre remplie, avec le bouton « Validation rapide » si le greffe l'a (ValidationRapideDca).
+        var gestion = FormeLigne.Texte(r, "NumeroGestion");
+        var rapide = Convert.ToInt32(r["Rapide"], System.Globalization.CultureInfo.InvariantCulture) == 1 && gestion.Length > 0;
         return new LigneLue(Nom(r), FormeLigne.Joindre(demat ? Origine(FormeLigne.Texte(r, "DMTDCA_ORIGINE")) : null, demat ? Publicite(r) : null, exercice, quand, inconnu),
                             demat ? Dematerialise : Guichet, etat, faites)
         {
             // La demande : la ligne rouvre le tableau de ses editions (RoutesEcransGeneres.EditionsDemande, lot 5 du plan-0b5d53ce).
             Id = FormeLigne.Texte(r, "DMND_ID_DMND"),
-            Saisies = Saisies(r, demat),
+            Saisies = rapide ? ValidationRapideDca.Saisies(gestion, FormeLigne.DateDe(r, "ClotureReclamee")) : Saisies(r, demat),
+            Rapide = rapide ? GesteEcran.Cle(EcrivainComptesAnnuels.EtapeReclamation, ValidationRapideDca.Champ) : null,
         };
     }
 

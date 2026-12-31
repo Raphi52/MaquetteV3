@@ -1181,6 +1181,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             }
             parts.Add(part);
         }
+        avertissements.AddRange(await AlertesDroitsVoteAsync(geste, forme, beneficiaires.Select((b, i) => (b.Dirigeant is { } k && k < dirigeants.Count ? $"{dirigeants[k].Nom} {dirigeants[k].Prenoms}" : $"{b.Nom} {b.Prenoms}",
+            b.Dirigeant is { } n && n < dirigeants.Count ? dirigeants[n].Naissance : b.Naissance, (DateTime?)(b.Effet ?? dateEffet ?? jour), b.Capital, b.Votes, (IReadOnlyList<Detention>)(detentions.TryGetValue(i, out var ses) ? ses : []))), ct));
 
         // 6. Les actes et le premier exercice.
         // Les autres pièces (2RACT), une ligne chacune : décision, procès-verbal, rapport du commissaire aux apports... leur description est le libellé
@@ -1307,6 +1309,10 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             articles.AddRange([new("21-BEEMOD", 1) { TraiterCodeTitre = false }, new("21-84-2", 1), new(demande?.Inpi == true ? "801" : "822", 1)]);
         var (facturation, refusFacturation) = await FacturationV2.PreparerAsync(geste, entite, formalite.Code, articles, arrivee!.Value, demande?.Inpi ?? false, ct);
         if (facturation is null) return refusFacturation!;
+        var interroges = new List<Fnig.ConsultationFnig.Personne>();
+        foreach (var d in dirigeants)
+            if (await AuCasierAsync(geste, d.Fonction, ct)) interroges.Add(new(d.Civilite, d.Nom, d.Prenoms, d.Naissance, d.Lieu, d.Pays));
+        await Fnig.ConsultationFnig.SignalerAsync(geste, interroges, ct);
 
         // ------------------------------------------------ LES ECRITURES (9RMJ01, R9VSQ)
         // La demande d'une formalite neuve du guichet : numerotee DMD avec son affaire (CreationV2.CreerDemandeAsync, Demande.cs:493).
@@ -1527,7 +1533,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             jetons["[GREFFE_SIEGE_TRA]"] = await NomGreffeAsync(geste, origine.Greffe, ct);
         }
         // « Occultation de l'adresse du dirigeant » chacun (TexteOccultation) ; les actes confidentiels, par leur rang et leur libellé.
-        jetons["[TEXTE_OCCULTATION]"] = string.Concat(dirigeants.Select(d => $"\r\nOccultation de l'adresse du dirigeant {d.Prenoms} {d.NomUsage ?? d.Nom}"));
+        jetons["[TEXTE_OCCULTATION]"] = string.Concat(dirigeants.Select(d => $"\r\nOccultation de l'adresse du dirigeant {NomOccultation(d.Nom, d.Prenoms, d.NomUsage)}"));
         var confidentiels = string.Join(". Dépôt substitué n°", autresActes.Where(a => a.Type.Nature is not null).Select((a, n) => $"{n + 1} {a.Description.ToLowerInvariant().Replace("(confidentiel)", "confidentiel", StringComparison.Ordinal)}"));
         foreach (var (codeMention, ordreMention, diffusable) in mentions)
             await EcrireMentionAsync(geste, idDossier, idAction, codeMention, ordreMention, diffusable, chrono, jour, jetons,
@@ -2698,6 +2704,23 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             """, ct, new SqlParameter("@f", forme));
         return await r.ReadAsync(ct) ? new RegleForme(FormeLigne.Texte(r, "FileGestion").Trim(), FormeLigne.Texte(r, "Dca") == "1", FormeLigne.Texte(r, "Etranger") == "1", r["AgoVariable"] is true)
                                      : new RegleForme("", false, false, false);
+    }
+
+    /// <summary>Celui dont l'adresse devient confidentielle, son nom de naissance d'abord (ULT_CMPMNTOBS) : « DUPONT Anne nom d'usage : MARTIN ».</summary>
+    internal static string NomOccultation(string? nom, string? prenoms, string? nomUsage) =>
+        $"{nom} {prenoms}{(string.IsNullOrWhiteSpace(nomUsage) ? "" : $" nom d'usage : {nomUsage.Trim()}")}".Trim();
+
+    /// <summary>Les bénéficiaires à signaler (ULT_AVBECODEEV._AlerterDroitVoteNonRenseigne) : dans une SARL (forme INSEE 54xx), chaque part donne une voix (L. 223-28 du code de commerce) ; un majeur à la date
+    /// d'effet qui détient du capital en direct et en pleine propriété sans aucun droit de vote est sans doute mal saisi. Le reste ne se vérifie pas (indivision, nue-propriété, mineur) : rien n'est dit.</summary>
+    internal static async Task<IEnumerable<string>> AlertesDroitsVoteAsync(GesteEnCours geste, string forme, IEnumerable<(string Nom, DateTime? Naissance, DateTime? Effet, double? Capital, double? Votes, IReadOnlyList<Detention> Parts)> beneficiaires, CancellationToken ct)
+    {
+        var suspects = beneficiaires.Where(b => b is { Naissance: { } ne, Effet: { } effet } && ne <= effet.AddYears(-18) && !(b.Votes > 0) && !b.Parts.Any(p => p.Votes > 0)
+                                               && LigneModalites(b.Capital, b.Votes, b.Parts)["CapitalDirectPlein"] is double and > 0).ToList();
+        if (suspects.Count == 0 || forme.Length == 0) return [];
+        await using (var r = await geste.LireAsync("SELECT 1 FROM edi.EquivalenceCode WHERE Partenaire = @p AND Liste = 'ref.FormeJuridique' AND CodeGreffe = @f AND CodePartenaire LIKE '54%'", ct,
+            new SqlParameter("@p", Import.ReglesEquivalences.Nfeai), new SqlParameter("@f", forme)))
+            if (!await r.ReadAsync(ct)) return [];
+        return suspects.Select(b => $"Le bénéficiaire effectif {b.Nom} détient des parts de SARL sans droit de vote déclaré : la saisie des droits de vote est peut-être manquante.");
     }
 
     /// <summary>Le NIC du premier établissement d'une entreprise : « 0001 » et la clé qui rend le SIRET divisible par dix (somme de Luhn). Vérifié sur les

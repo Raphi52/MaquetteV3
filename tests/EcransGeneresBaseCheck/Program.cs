@@ -373,8 +373,17 @@ await Executer(echanges.Connexion, """
     INSERT INTO dbo.FLUX_ENTRANT (FLUENT_ID_FLUENT, FLUENT_CODE_GREFFE, FLUENT_FLUX) VALUES (5001, @g, @x);
     """, ("@g", Greffe), ("@x", new System.Text.UTF8Encoding(false).GetBytes(CommandeWebBanc)));
 
+// Le flux 5002 de l'acte 200112 est, lui, une commande que la V3 a recue (edi.FluxEntrant) : « Annuler » l'annule et prepare le refus d'Infogreffe.
+await Executer(commune.Connexion, """
+    SET IDENTITY_INSERT edi.FluxEntrant ON;
+    INSERT INTO edi.FluxEntrant (Id, CodeEdi, CodeGreffe, Etat, Flux, Type, Reference, CreeLe) VALUES (5002, 'CMD_WEB', @g, 1, @x, 'XML', 'CMD-BANC-5002', GETDATE());
+    SET IDENTITY_INSERT edi.FluxEntrant OFF;
+    """, ("@g", Greffe), ("@x", new System.Text.UTF8Encoding(false).GetBytes("<documentParIdentifiantCommande><identifiantCommande><referenceCommande>CMD-BANC-5002</referenceCommande><dateHeureCommande>2026-12-03T10:00:00</dateHeureCommande></identifiantCommande><document><identifiantSuiviCommande>SUIVI-5002</identifiantSuiviCommande></document></documentParIdentifiantCommande>")));
+
 await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
 {
+    foreach (var (cle, valeur) in new[] { ("CodeNumTransmission", "1"), ("TypeFichier", "RECOM"), ("Plateforme", "COWE"), ("Version", "1.0"), ("CodeDestinataire", "90010000"), (Greffe + ":CodeClient", "9001"), (Greffe + ":CodeAbonne", "9002"), (Greffe + ":CodeGreffeExtelia", Greffe) })
+        s.Configuration["Echanges:Infogreffe:" + cle] = valeur;
     s.WebHost.UseTestServer();
     s.Logging.SetMinimumLevel(LogLevel.Warning);
     s.Configuration["ConnectionStrings:RigV3"] = commune.Connexion;
@@ -878,6 +887,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
     {
         try { await LiensDuJeu.PoserAsync(greffe.Connexion, () => Sql(File.ReadAllText(sqlApres), ("@aujourdhui", jour))); Exiger(true, $"jeu Apres/{Path.GetFileName(sqlApres)} joue"); }
         catch (SqlException e) { Exiger(false, $"jeu Apres/{Path.GetFileName(sqlApres)} : {e.Message}"); continue; }
+        if (code == "PROC_RSURV") { await using var cnListe = new SqlConnection(greffe.Connexion); await cnListe.OpenAsync(); await ListeColleeSurveillances.Controler(cnListe, jour, Exiger); }
     }
     var rang = 0;
     foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))
@@ -1064,6 +1074,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
 Task JouerChaineMaritimeAsync() => ChaineMaritime.JouerAsync(racine, Greffe, greffe.Connexion, commune.Connexion,
     async (code, geste) => await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), geste, json)).Content.ReadFromJsonAsync<ResultatGeste>(json), Exiger);
 if (seuls.Contains("PROC_CINS")) { await JouerChaineMaritimeAsync(); await JouerLotInscriptionsAsync(); }
+if (seuls.Contains("PROC_DEP")) await JouerDepotPreventionAsync();
 if (seuls.Length > 0)
 {
     Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
@@ -1210,6 +1221,18 @@ if (seuls.Length > 0)
                             + "E-mail : commande@exemple.fr ; Adresse livraison : Société Acheteuse, 12 rue des Dépôts, 75001 PARIS FR."
            && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == int.Parse(journalRefusWeb) + 1,
         $"{ProcedureWeb}, {DetailWeb}, jumeau : la commande remise se lit par la route, une trace « a ouvert » ({(int)statutLu} « {lu?.Message} »)");
+}
+
+// « Annuler » de l'acte 200112 (PROC_ACTREJ_CMD_WEB.gestes) a annule son flux et prepare le refus, dans la base commune.
+{
+    await using var cn = new SqlConnection(commune.Connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand("""
+        SELECT CONCAT((SELECT CONCAT(Etat, '|', LEFT(Erreur, 32)) FROM edi.FluxEntrant WHERE Id = 5002), '|',
+                      (SELECT STRING_AGG(CONCAT(Etat, '|', Reference, '|', CASE WHEN CONVERT(varchar(max), Flux) LIKE '%>KO<%' THEN 'KO' ELSE '' END), ';') FROM edi.FluxSortant WHERE CodeEdi = 'CMD_WEB' AND RigId = 5002))
+        """, cn);
+    var annulee = (string)(await cmd.ExecuteScalarAsync())!;
+    Exiger(annulee == "0|Motif d'annulation : Annulé par |1|CMD-BANC-5002 (SUIVI-5002)|KO", $"PROC_ACTREJ_CMD_WEB, Annuler : le flux est annule, un refus attend Infogreffe ({annulee})");
 }
 
 // Le PONT (Pont/EcranGenere.cs) : un geste sans serveur est une demonstration ; sur une ligne d'« Instance judiciaire »
@@ -1884,6 +1907,8 @@ File.Delete(supportVidiged);
 // article 26-2 « +HF »), D15PRVX (article a condition « +PM », que la V3 ne lit pas sur une prevention), D15PRVB (avec BODACC, que la V3 ne
 // redige pas pour une prevention). Refus en rouge, rien d'ecrit : D15PRVB (le code), D15PRVX (Facturation › Articles), un texte de mention
 // saisi (une prevention n'a pas de mention d'office, OPE_EVENEMENT.cs:1876). Jumeau accepte : D15PRV.
+// En fonction pour jouer aussi en mise au point avec RIGV3_BANC_SEUL=PROC_DEP (comme la chaine maritime).
+async Task JouerDepotPreventionAsync()
 {
     await Sql("""
         INSERT INTO jeu.PreventionV2 (PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_DATE_OUVERTURE, PREVE_ID_CLIEN) VALUES
@@ -1924,9 +1949,10 @@ File.Delete(supportVidiged);
     var apresRefus = await Valeur(EvenementsPrv);
     var depot = await DeposerPrv("D15PRV", "2026-11-12");
     var demandePrv = await Valeur("""
-        SELECT CONCAT(d.Etat, '|', RTRIM(d.NumeroIndicatif), '|', dd.Nature, '|', CONVERT(int, d.EstFacturee))
-        FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id
-        WHERE d.CodeFonction = 'DEPPR' AND d.NumeroIndicatif = '1990V15197'
+        -- Deux liens comme RIG v2 : la prevention, et le depot que cite le certificat (66 DEPPR sur 67 depuis juin 2025, RIG_DEV).
+        SELECT CONCAT(d.Etat, '|', RTRIM(d.NumeroIndicatif), '|', (SELECT STRING_AGG(dd.Nature, ',') WITHIN GROUP (ORDER BY dd.Nature) FROM jeu.DemandeObjet AS dd WHERE dd.IdDemande = d.Id),
+                      '|', CONVERT(int, d.EstFacturee))
+        FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'DEPPR' AND d.NumeroIndicatif = '1990V15197'
         """);
     var evenementPrv = await Valeur("""
         SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', ISNULL(CONVERT(varchar(10), e.EVNPR_ID_PRCLL), '-'), '|', e.EVNPR_ID_PREVE, '|', p.DPTPC_NUM_DEPOT, '|',
@@ -1952,13 +1978,15 @@ File.Delete(supportVidiged);
            && texteMention is { Fait: false } && texteMention.Erreurs is [{ Champ: ChampTexteMof }] && apresRefus == avant
            && depot is { Fait: true } && depot.Message.StartsWith("Dépôt DR1500001 enregistré dans la base du greffe sur la prévention 1990V15197 (D15PRV du 12/11/2026)", StringComparison.Ordinal)
            && depot.Message.Contains("certificat de dépôt Prévention - DR1500001 dans la file des éditions", StringComparison.Ordinal)
-           && demandePrv == "V|1990V15197|Prevention|1"
+           && demandePrv == "V|1990V15197|DepotProcedure,Prevention|1"
            && evenementPrv == "D15PRV|-|1519971|DR1500001|S5P|Le 12/11/2026, rapport du conciliateur du banc"
            && facturePrv == "1400601|26-2 x1|1990V15197 PRV DEPOT BANC"
            && certificatPrv == "Certificat de dépôt Prévention - DR1500001|DEPOT_PC|0|interne",
         $"PROC_DEP sur une prevention : BODACC {LuPrv(bodacc)} ; condition +PM {LuPrv(conditionPm)} ; texte de mention {LuPrv(texteMention)} (evenements " +
         $"{avant} -> {apresRefus}) ; D15PRV {LuPrv(depot)} -- demande {demandePrv}, evenement {evenementPrv}, facture {facturePrv}, certificat {certificatPrv}");
-
+}
+await JouerDepotPreventionAsync();
+{
     // (h) Une AUDIENCE par lot (lot 16 du plan-0b5d53ce, web/src/ecrans/formes/FormeAudience.tsx) : les audiences cochees de la preparation
     // d'audience partent une par ligne par le pont, chacune dans sa transaction, « Recalculer » en valeur commune -- l'audience absente
     // refusee SEULE, en rouge avec son message (la ligne), les deux autres renumerotees et tracees. Jumeau du refus : PROC_PREAUD.gestes,

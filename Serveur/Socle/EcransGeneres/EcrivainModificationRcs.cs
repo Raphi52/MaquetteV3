@@ -1032,6 +1032,10 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             .. demande.Etat == "N" && evenementEnAttente is not null ? EcrivainImmatriculation.FraisReclamations(await EcrivainImmatriculation.NombreReclamationsAsync(geste, evenementEnAttente.Value, ct)) : Array.Empty<FacturationV2.ArticleDemande>(),
         ], arrivee!.Value, demande.Inpi, ct);
         if (facturee && facturation is null) return refusFacturation!;
+        var interroges = new List<Fnig.ConsultationFnig.Personne>();
+        foreach (var d in nouveaux)
+            if (await EcrivainImmatriculation.AuCasierAsync(geste, d.Fonction, ct)) interroges.Add(new(d.Civilite, d.Nom, d.Prenoms, d.Naissance, d.Lieu, d.Pays));
+        await Fnig.ConsultationFnig.SignalerAsync(geste, interroges, ct);
 
         // ------------------------------------------------ LES ÉCRITURES (4R1, 9VAL_RCS)
         var (numArrivee, r1) = demande.IdAction is { } actionArrivee ? (await NumeroArriveeAsync(geste, actionArrivee, ct), null)
@@ -1064,7 +1068,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 ["NumeroChrono"] = chrono, ["TypeInscription"] = enTete ? "B" : textes.Any(t => Ouvertures.Contains(t.Code)) ? "C" : "M", ["DateFormalite"] = geste.Maintenant,
                 // Une notification n'y part pas non plus : 351 MB2 et MY sur 351 depuis le 01/09/2025.
                 // La mention d'office rapportée part par son avis (AINPI_1), pas par le flux (7026476, 7014068, 7029348).
-                ["EstEnvoyeeInpi"] = !textes.Any(t => t.Code is "MORCA" or "MORAP" or "MORCE") && (demande.Inpi || !dossier.Physique && !Secondaire(demande.Code)),
+                ["EstEnvoyeeInpi"] = !textes.Any(t => EstRapportOffice(t.Code)) && (demande.Inpi || !dossier.Physique && !Secondaire(demande.Code)),
                 ["EtatInpi"] = "0",
             }), ct);
         int? idDepot = numDepot is null ? null : await InsererAsync(geste, "rcs.Depot", "Id", new Dictionary<string, object?>
@@ -1508,7 +1512,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             await FraisReclamationAsync(geste, evenementReclame, facture.Articles, ct);
         var editions = new List<string>();
         foreach (var (code, rang, nombre, sceau, bac, sans, libelle) in Secondaire(demande.Code) ? EditionsSecondaire(demande.Code, demande.Liaison.StartsWith('G'))
-                     : EditionsValidation(enTete, beneficiaires is not null, demande.Inpi, textes.Any(t => t.Code is "MORCA" or "MORAP" or "MORCE"), micro, demande.Code == LecteurModificationCommercant.CodeCommercant))
+                     : EditionsValidation(enTete, beneficiaires is not null, demande.Inpi, textes.Any(t => EstRapportOffice(t.Code)), micro, demande.Code == LecteurModificationCommercant.CodeCommercant))
             if ((facture is not null || code != "FACT_3_IMP") && !Coche(S(EditionsRcsV2.Etape, sans)) && (sans != SansCertificat || depotActes))
             {
                 await LignesEditionV2.AjouterAsync(geste, demande.Id, code, rang, null, sceau, ct, nombre, bac, rectoVerso: !(Secondaire(demande.Code) && code is AvisNotification or AvisSecondaire or "AINPI_1_IMP"), differe: true);
@@ -1829,15 +1833,14 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
     /// <summary>Les articles de la modification elle-même (RCSMOPMP22 ; RIG_DEV, demandes d'un seul évènement depuis 2025) : aucun pour des bénéficiaires seuls, sauf le dépôt ; le titre RCMPM ;
     /// l'inscription modificative 44, ou 40 pour un établissement ouvert (246 sur 246), aucune pour une rue renommée (74 sur 76, gratuite) ni pour des actes substitués seuls (4 sur 4, 6968652) ; 45 pour une forme changée ; la taxe
-    /// BODACC ; le dépôt 52 ; pour une mention d'office rapportée, 44 deux fois, 806, 1 et 822 (307 des 309 MORCA).</summary>
+    /// BODACC ; le dépôt 52 ; une mention d'office rapportée a les siens (ArticlesRapportOffice).</summary>
     private static IEnumerable<FacturationV2.ArticleDemande> ArticlesModification(string[] codes, string origineFonds, bool beneficiairesSeuls, string? taxe, bool depot, bool inpi, string denomination)
     {
         if (!beneficiairesSeuls)
         {
             yield return new("21-RCMPM", 1, denomination);
-            var rapportee = codes.Any(c => c is "MORCA" or "MORAP");
             if (codes.All(Ouvertures.Contains)) yield return new("21-40", 1);
-            else if (rapportee) { yield return new("21-44", 2); yield return new("806", 1); yield return new("21-1", 1); if (!inpi) yield return new("822", 1) { TauxGarde = true }; }
+            else if (codes.Any(EstRapportOffice)) { foreach (var a in ArticlesRapportOffice(codes, inpi)) yield return a; }
             else if (!codes.All(c => c is "RUE" or "RUEDI" or "SUBRP")) yield return new("21-44", 1);
             if (codes.Any(c => c is "FORM" or "GAEAR")) yield return new("21-45", 1);
             if (FactureFonds(codes, origineFonds)) yield return new("21-55", 1);

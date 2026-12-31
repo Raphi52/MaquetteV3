@@ -152,7 +152,9 @@ internal static partial class DepotsPcV2
     internal static async Task<(DepotEcrit? Depot, string? Refus)> EcrireAsync(GesteEnCours geste, string codeProcessus, Pc pc,
         CodeAvecDepot code, DateTime date, int? mere, CancellationToken ct, string porteur = PorteurPc, DocumentRecu? recu = null)
     {
-        var dateDepot = recu?.DateDepot ?? geste.Maintenant.Date;
+        // fix-ok: cause mesuree (rejeu DEPPCM du 31/12/2026, 7 demandes sur 14) -- la V3 datait tout depot du jour de la saisie ; RIG v2 le date de l'evenement (OPE_DEPOT.cs:193). RIG_DEV
+        // depuis 2025, evenement d'un autre jour : DEPPC 9 sur 9, DEPPR 84 sur 84, MPC 4 086 sur 4 091 ; DEPPCM 3 253 sur 5 275, l'agent qui tape la date avant le code gardant le jour (:192).
+        var dateDepot = recu?.DateDepot ?? date.Date;
         if (code.SerieDepot is null)
             return (null, $"La catégorie de dépôt « {code.Categorie} » du code « {code.Code} » n'a pas de série de numéros dans la base du greffe.");
         var (numero, refus) = await NumeroAsync(geste, code.SerieDepot, dateDepot.Year, ct);

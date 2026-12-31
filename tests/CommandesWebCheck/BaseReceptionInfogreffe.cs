@@ -273,6 +273,33 @@ internal static class BancReceptionInfogreffe
             b = await Integrer();
             Exiger(b.Servies == 1 && await Un(g, "SELECT COUNT(*) FROM rcs.ActeDepose WHERE IdFluxCommandeWeb IS NOT NULL") == "0", "son image arrivée : la commande est servie, l'attente effacée");
 
+            // L'agent annule la commande d'un acte sans image (RIG v2, AnnulerCommande) : un seul refus part, et l'intégration ne la reprend plus.
+            await Lire(g, "UPDATE rcs.ActeDepose SET GuidDocument = NULL WHERE Id = 900000002");
+            await Recevoir(8, Fichier([Commande("BANC-ANN", "x", liv, Document("S50", "AC-DE", Acte(Gestion, "2026-03-01", "42", "2")))]));
+            await Integrer();
+            var aAnnuler = int.Parse(await Un(g, "SELECT IdFluxCommandeWeb FROM rcs.ActeDepose WHERE Id = 900000002"));
+            Task<BilanAnnulationInfogreffe> Annuler(int flux) => AnnulationCommandeInfogreffe.AnnulerAsync(cn, Greffe, flux, () => Reglages, "Annulé par le banc", DateTime.Now, default);
+            var (n1, n2) = (await Annuler(aAnnuler), await Annuler(aAnnuler));
+            await Lire(g, "UPDATE rcs.ActeDepose SET IdFluxCommandeWeb = NULL, CommandeWebLe = NULL WHERE Id = 900000002");
+            Exiger(n1 is { Trouve: true, Refus: true, Erreur: null } && n2 is { Trouve: false } && (await Integrer()).EnAttente == 0 && await Un(g, "SELECT COUNT(*) FROM rcs.ActeDepose WHERE IdFluxCommandeWeb IS NOT NULL") == "0"
+                   && await Un(cn, "SELECT CONCAT(Etat, '|', Erreur) FROM edi.FluxEntrant WHERE Id = @i", ("@i", aAnnuler)) == "0|Annulé par le banc",
+                "une commande annulée : son flux l'est, l'acte ne revient pas dans la liste");
+            var refusEnvoye = ReponseInfogreffe.Lire((byte[])(await Lire(cn, "SELECT Flux FROM edi.FluxSortant WHERE RigId = @i AND Etat = 1", ("@i", aAnnuler))).Single()[0]).document!.Single();
+            Exiger((refusEnvoye.identifiantSuiviCommande, refusEnvoye.referenceCommande, refusEnvoye.etatCommande!.codeEtatTraitement, refusEnvoye.etatCommande.libelleComplementaireEtatTraitement) == ("S50", "BANC-ANN", "KO", AnnulationCommandeInfogreffe.Libelle),
+                "son refus, un seul, au libellé de RIG v2");
+            // Jumeau : une commande du site du greffe s'annule sans refus ; sans ses codes Extelia, rien n'est annulé.
+            await Recevoir(9, Fichier([Commande("BANC-ANL", "x", liv, Document("S51", "AC-DE", Acte(Gestion, "2026-03-01", "42", "2")))], "00000000"));
+            await Recevoir(10, Fichier([Commande("BANC-ANE", "x", liv, Document("S52", "AC-DE", Acte(Gestion, "2026-03-01", "42", "2")))]));
+            async Task<int> FluxDe(string reference) => int.Parse(await Un(cn, "SELECT Id FROM edi.FluxEntrant WHERE Etat = 1 AND Reference LIKE @r", ("@r", reference + "%")));
+            var (local, sansCodes) = (await FluxDe("BANC-ANL"), await FluxDe("BANC-ANE"));
+            var n3 = await Annuler(local);
+            var n4 = await AnnulationCommandeInfogreffe.AnnulerAsync(cn, Greffe, sansCodes, () => Reglages with { Greffes = new Dictionary<string, GreffeInfogreffe>() }, "x", DateTime.Now, default);
+            Exiger(n3 is { Trouve: true, Refus: false } && n4 is { Trouve: true, Erreur: not null } && await Un(cn, "SELECT Etat FROM edi.FluxEntrant WHERE Id = @i", ("@i", sansCodes)) == "1"
+                   && await Un(cn, "SELECT COUNT(*) FROM edi.FluxSortant WHERE RigId IN (@a, @b)", ("@a", local), ("@b", sansCodes)) == "0",
+                $"site du greffe : annulée sans refus ; codes absents : rien n'est annulé (« {n4.Erreur} »)");
+            await Annuler(sansCodes);
+            await Lire(g, "UPDATE rcs.ActeDepose SET GuidDocument = NEWID(), IdFluxCommandeWeb = NULL, CommandeWebLe = NULL WHERE Id = 900000002");
+
             // Le site du greffe n'attend pas de reponse ; un bilan simplifie sans sa piece est refuse.
             var sortants = await Un(cn, "SELECT COUNT(*) FROM edi.FluxSortant");
             await Recevoir(6, Fichier([Commande("BANC-SL", "x", liv, Document("S40", "EX-CP", Simple(Gestion)), Document("S41", "ET-CP", new XElement("identifiantPrivilegeNantissement", new XElement("siren", "999000001"), new XElement("typePrivilege", "01"))))], "00000000"));

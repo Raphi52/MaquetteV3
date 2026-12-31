@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Recopie;
+using RigV3.Serveur.Socle.Echanges;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -19,13 +20,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      le motif « Motif d'annulation : Annulé par <compte> le <date> » (l. 88-98) ;
 ///   2. l'acte quitte la commande : « update ACTE_DEPOSE SET ACTDP_CMDWEB_FLUX_ID = null » (l. 101-106), et la liste le perd (le lecteur
 ///      ne garde que les actes d'une commande web).
-/// CE QUE LA V3 ÉCRIT : le 2, l'état V2 de la ligne, dans la base du greffe. Le 1 est la PARTIE EXTERNE : la base EDI n'est pas dans la
-/// base V3 (FLUX_ENTRANT n'est pas une table de RIG_DEV, lu le 27/11/2026) -- le flux n'est pas annulé d'ici, et le message le dit.
-/// Relu au lot 49 du plan-0b5d53ce (12/12/2026) : la V2 d'aujourd'hui (_isRefusInfogreffeActif = true, l. 20 et 101-108) DEMANDE d'abord
-/// « Annuler la commande et envoyer un refus à Infogreffe ? », puis écrit la réponse KO de la commande à Infogreffe -- un FLUX_SORTANT
-/// « T_CMD_WEB_ANNULATION » de la même base EDI (CmdWebReponseEdiSortant.AnnulerCommande, Edi\DLL\EdiMetier\EdiCmdWeb\
-/// CmdWebReponseEdiSortant.cs:442-490). Ce refus est, lui aussi, dans la base EDI, que la V3 n'atteint pas : il n'est pas envoyé d'ici (dit
-/// au chef) ; seule la ligne de la base du greffe change.
+/// CE QUE LA V3 ÉCRIT : le 2, dans la base du greffe. Le 1, si c'est elle qui a reçu la commande (edi.FluxEntrant, base commune) : le flux
+/// passe à Annulé et le refus est préparé pour Infogreffe (Release/2026.6.6, _isRefusInfogreffeActif = true ; AnnulationCommandeInfogreffe).
+/// Une commande reçue par RIG v2 est dans sa base EDI, que la V3 n'atteint pas : seule la ligne du greffe change, et le message le dit.
 /// « Afficher le détail de la commande... » (OPE_RESULTATS.Designer.cs:142 ; _tsmiDisplayInfoCommande_Click l. 118-121 et le double-clic
 /// _dgvActs_CellDoubleClick l. 130-135, tous deux _DisplayInfosCommande l. 200-246) : LECTURE SEULE. Le XML du flux (FLUENT_FLUX lu par
 /// FluxEntrant.GetXmlFonctionnel, Edi\DLL\EdiTools\FluxEntrant.cs:265-270 : UTF-8) est une commande « documentParIdentifiantCommande »
@@ -82,7 +79,16 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
     /// <summary>La chaîne de la base des échanges (ModuleHistorique.ReglageEchanges), donnée au démarrage ; null : non réglée.</summary>
     private string? _baseEchanges;
 
-    public void Regler(IConfiguration configuration) => _baseEchanges = configuration[ModuleHistorique.ReglageEchanges];
+    /// <summary>La base commune (edi.FluxEntrant : les commandes que la V3 reçoit) et les réglages d'Infogreffe ; null : non réglés.</summary>
+    private BaseRig? _commune;
+    private Func<ReglagesInfogreffe>? _reglages;
+
+    public void Regler(IConfiguration configuration)
+    {
+        _baseEchanges = configuration[ModuleHistorique.ReglageEchanges];
+        _commune = new BaseRig(configuration.GetConnectionString(BaseRig.NomConnexion));
+        _reglages = () => ReceptionCommandesInfogreffe.ReglagesDe(configuration);
+    }
 
     private sealed record Acte(int Id, int Flux, string Depot, string Numero, int? IdDossier)
     {
@@ -103,8 +109,17 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
         if (nom == Detail) return await DetailAsync(a, ct);
         if (nom == EnvoyerVged) return Vged(a);
 
-        // _tsmiAnnuler_Click, l. 104-106.
+        // _tsmiAnnuler_Click : l'acte quitte la commande, puis le flux et le refus -- la base commune n'est validee que si l'acte a pu l'etre.
         await geste.EcrireAsync("UPDATE rcs.ActeDepose SET IdFluxCommandeWeb = NULL WHERE Id = @id", ct, new SqlParameter("@id", a.Id));
+        var flux = a.Flux.ToString(CultureInfo.InvariantCulture);
+        var annule = await AnnulerFluxAsync(geste, a, ct);
+        if (annule.Erreur is { } erreur) return IssueGeste.Refuser($"Commande non annulée : {erreur}");
+        if (annule.Trouve)
+            return IssueGeste.Ecrit(
+                $"Commande web de l'acte du dépôt {a.Depot} annulée : l'acte quitte la liste. " + (annule.Refus ? "Le refus est prêt à partir à Infogreffe." : "Aucun refus à envoyer : cette commande n'attend pas de réponse."),
+                [a.Id.ToString(CultureInfo.InvariantCulture)],
+                new TraceGeste("dossier", a.Objet, a.IdTrace, "a modifie", new Dictionary<string, string> { ["Commande web (flux)"] = flux },
+                    new Dictionary<string, string> { ["Commande web (flux)"] = annule.Refus ? "(aucune : commande annulée, refus préparé pour Infogreffe)" : "(aucune : commande annulée, sans réponse attendue)" }));
         return IssueGeste.Ecrit(
             $"Commande web de l'acte du dépôt {a.Depot} annulée : l'acte quitte la liste. Le flux EDI n° {a.Flux.ToString(CultureInfo.InvariantCulture)} " +
             "(base EDI du greffe, hors de la V3) n'est pas annulé d'ici, ni le refus de la commande envoyé à Infogreffe.",
@@ -112,6 +127,16 @@ internal sealed class EcrivainActesWebNonTransmis : IEcrivainEcran, IEcrivainReg
             new TraceGeste("dossier", a.Objet, a.IdTrace, "a modifie",
                 new Dictionary<string, string> { ["Commande web (flux)"] = a.Flux.ToString(CultureInfo.InvariantCulture) },
                 new Dictionary<string, string> { ["Commande web (flux)"] = "(aucune : commande annulée ; flux EDI non annulé, hors V3)" }));
+    }
+
+    /// <summary>AnnulerCommande de RIG v2, sur le flux que la V3 a reçu ; une commande reçue par RIG v2 n'est pas dans la base commune.</summary>
+    private async Task<BilanAnnulationInfogreffe> AnnulerFluxAsync(GesteEnCours geste, Acte a, CancellationToken ct)
+    {
+        if (_commune?.Connexion is null || _reglages is null || geste.Demande.Verifier || await BodaccV2.CodeGreffeAsync(geste, ct) is not { Length: > 0 } greffe)
+            return new BilanAnnulationInfogreffe(false, false);
+        await using var commune = await _commune.OuvrirAsync(ct);
+        return await AnnulationCommandeInfogreffe.AnnulerAsync(commune, greffe, a.Flux, _reglages,
+            $"Motif d'annulation : Annulé par {geste.Agent.CompteWindows} le {geste.Maintenant.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}", geste.Maintenant, ct);
     }
 
     /// <summary>_tsmiSendToVged_Click (OPE_RESULTATS.cs:62-80) : la GED du dépôt de <paramref name="a"/> s'ouvre dans l'onglet « Dossier RCS »,

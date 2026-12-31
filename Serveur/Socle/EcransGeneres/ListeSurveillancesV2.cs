@@ -16,8 +16,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     cours sur le dossier, une mise a jour du dossier posterieure a sa derniere relance ;
 ///   - l'effet de la radiation, de la cessation et de la dissolution se regle par nature (MotifDateRadiation, MotifDateCessation, MotifDateDissolution :
 ///     BLOCAGE, AVERTISSEMENT, AUCUN) ; aucun de ces reglages n'est pose dans RIG_DEV, les defauts ci-dessus valent.
-/// NON REPRIS (nomme) : l'avertissement « dernier depot des comptes posterieur a la relance » du groupe Greffe (GetAvertissementsRadiation, DossierRCS.cs:3543), et le
-/// rechargement des dossiers exclus a cote des autres (« Inclure »).
+/// RIG v2 2026.6.6 (lot 23 du plan-30d57fd7, 31/12/2026) : en radiation, un destinataire injoignable (dirigeants, adresses) avertit au lieu de bloquer ; les autres motifs ajoutes
+/// (notification hors ressort, radiation levee, dernier depot des comptes, divergence, S123-125) : MotifsSurveillances.
+/// NON REPRIS (nomme) : le rechargement des dossiers exclus a cote des autres (« Inclure »).
 /// </summary>
 internal static class ListeSurveillancesV2
 {
@@ -30,6 +31,12 @@ internal static class ListeSurveillancesV2
     internal sealed record Ligne(Surveillance Surveillance, int Relance, RechercheSurveillancesV2.Trouve Trouve, string Nom, string? Siren, string Blocage, string Avertissement)
     {
         public bool CocheeDOffice => Blocage.Length == 0 && Avertissement.Length == 0;
+
+        /// <summary>Une demande en cours ou une radiation deja levee : « Tout cocher » de RIG v2 la laisse de cote, elle se coche a l'unite (EstExcluDeToutCocher, TreeViewDossiersRCS.cs:848-852).</summary>
+        public bool AUnite { get; init; }
+
+        /// <summary>« Tout cocher » de RIG v2 la prend.</summary>
+        public bool ToutCocher => Blocage.Length == 0 && !AUnite;
         public string Id => $"{Surveillance.Nature}:{Trouve.IdDossier.ToString(CultureInfo.InvariantCulture)}";
     }
 
@@ -57,20 +64,23 @@ internal static class ListeSurveillancesV2
         var relance = RechercheSurveillancesV2.CriteresParDefaut(nature, processus, maintenant.Date, nbMax).NumRelance;
         var resultat = await RechercheSurveillancesV2.RechercherAsync(lire, maintenant, nature, processus, nbMax, ct, depuis);
         var lignes = new List<Ligne>();
-        foreach (var lot in resultat.Dossiers.Where(d => seulement?.Contains(d.IdDossier) != false).Chunk(500)) lignes.AddRange(await MotifsAsync(cn, tx, lire, s, nature, relance, lot, ct));
+        foreach (var lot in resultat.Dossiers.Where(d => seulement?.Contains(d.IdDossier) != false).Chunk(500)) lignes.AddRange(await MotifsAsync(cn, tx, lire, s, nature, processus, relance, lot, ct));
         return new Liste(lignes, resultat.Compte, resultat.Refus, nature, relance);
     }
 
-    private static string Ajouter(string motifs, string motif) => motifs.Length == 0 ? motif : $"{motifs}. {motif}";
+    internal static string Ajouter(string motifs, string motif) => motifs.Length == 0 ? motif : $"{motifs}. {motif}";
 
     private static async Task<List<Ligne>> MotifsAsync(SqlConnection cn, SqlTransaction? tx, RechercheSurveillancesV2.Lecture lire, Surveillance s, RechercheSurveillancesV2.Nature nature,
-        int relance, IReadOnlyList<RechercheSurveillancesV2.Trouve> trouves, CancellationToken ct)
+        string processus, int relance, IReadOnlyList<RechercheSurveillancesV2.Trouve> trouves, CancellationToken ct)
     {
         var greffe = s.CodeGroupe == Greffe;
         var ids = string.Join(",", trouves.Select(t => t.IdDossier));
         // Le reglage d'une date (GetMotifDate, NatureDiligence.parametre.cs:560-600) : le code de la nature, sinon le defaut de RIG v2.
         string Effet(string code, string defaut) => nature.Parametres.FirstOrDefault(p => p.Code == code)?.Valeur.Trim().ToUpperInvariant() is { } v && v is ("BLOCAGE" or "AVERTISSEMENT" or "AUCUN") ? v : defaut;
-        string radiation = Effet("MotifDateRadiation", "BLOCAGE"), cessation = Effet("MotifDateCessation", "AVERTISSEMENT"), dissolution = Effet("MotifDateDissolution", "AVERTISSEMENT");
+        string radiation = Effet("MotifDateRadiation", "BLOCAGE"), cessation = Effet("MotifDateCessation", "AVERTISSEMENT"), dissolution = Effet("MotifDateDissolution", "AVERTISSEMENT"),
+            dernierDepot = Effet("MotifDernierDepotComptes", "AVERTISSEMENT");
+        var radie = processus == RechercheSurveillancesV2.Radiation;
+        var ajoutes = await MotifsSurveillances.LireAsync(lire, nature, processus, greffe, ids, ct);
 
         var memeMois = new Dictionary<int, string>();
         var exercices = trouves.SelectMany(t => t.Exercices).ToList();
@@ -84,7 +94,7 @@ internal static class ListeSurveillancesV2
                     memeMois[r.GetInt32(0)] = Ajouter(memeMois.GetValueOrDefault(r.GetInt32(0), ""),
                         $"Exercice déposé clos le {FormeLigne.Date(r.GetDateTime(1))}, même mois que l'exercice relancé du {FormeLigne.Date(r.GetDateTime(2))}");
 
-        var lus = new Dictionary<int, (string Nom, string? Siren, bool Pm, bool SiegeSur, string Blocage, string Avertissement)>();
+        var lus = new Dictionary<int, (string Nom, string? Siren, bool Pm, bool SiegeSur, string Injoignable, string Blocage, string Avertissement, bool EnCours)>();
         await using (var r = await lire($"""
             SELECT s.Id, s.Siren, s.TypeRcs, s.DateRadiation, s.DateCessation, pm.DateDissolution, e.Denomination, e.Civilite, e.Patronyme, e.NomUsage, e.Prenom,
                    CASE WHEN pm.IdDossier IS NULL THEN 0 ELSE 1 END AS Pm, dg.Vivants, dg.Legaux, dg.SansAdresse, pc.Numero AS PcEnCours,
@@ -115,12 +125,12 @@ internal static class ListeSurveillancesV2
             while (await r.ReadAsync(ct))
             {
                 int Nombre(string colonne) => r[colonne] is DBNull ? 0 : Convert.ToInt32(r[colonne], CultureInfo.InvariantCulture);
-                string blocage = "", avertissement = FormeLigne.Texte(r, "Demande");
+                string injoignable = "", blocage = "", avertissement = FormeLigne.Texte(r, "Demande");
                 var pm = Nombre("Pm") == 1;
                 if (FormeLigne.Texte(r, "TypeRcs").EndsWith('2')) avertissement = Ajouter(avertissement, "Établissement secondaire");
-                if (pm && Nombre("Vivants") == 0) blocage = "! absence dirigeants !";
-                else if (pm && Nombre("Legaux") == 0) blocage = "! absence dirigeants représentants légaux !";
-                else if (pm && Nombre("SansAdresse") > 0) blocage = "Pb de récupération d'adresse dirigeant";
+                if (pm && Nombre("Vivants") == 0) injoignable = "! absence dirigeants !";
+                else if (pm && Nombre("Legaux") == 0) injoignable = "! absence dirigeants représentants légaux !";
+                else if (pm && Nombre("SansAdresse") > 0) injoignable = "Pb de récupération d'adresse dirigeant";
                 foreach (var (colonne, libelle, effet) in new[] { ("DateRadiation", "Radié le", radiation), ("DateCessation", "Cessation le", cessation), ("DateDissolution", "Dissolution le", dissolution) })
                     if (FormeLigne.DateDe(r, colonne) is { } d)
                     {
@@ -132,21 +142,32 @@ internal static class ListeSurveillancesV2
                 if (FormeLigne.Texte(r, "PcEnCours") is { Length: > 0 } enCours) avertissement = Ajouter(avertissement, $"Procédure collective en cours : {enCours}");
                 var nom = FormeLigne.Texte(r, "Patronyme") is { Length: > 0 } patronyme
                     ? $"{(FormeLigne.Texte(r, "NomUsage") is { Length: > 0 } usage ? usage : patronyme)} {FormeLigne.Texte(r, "Prenom")}".Trim() : FormeLigne.Texte(r, "Denomination");
-                lus[r.GetInt32(0)] = (nom, FormeLigne.Texte(r, "Siren") is { Length: > 0 } siren ? siren : null, pm, FormeLigne.Texte(r, "TypeRcs").EndsWith('1') && pm && Nombre("SiegeSur") == 1, blocage, avertissement);
+                lus[r.GetInt32(0)] = (nom, FormeLigne.Texte(r, "Siren") is { Length: > 0 } siren ? siren : null, pm, FormeLigne.Texte(r, "TypeRcs").EndsWith('1') && pm && Nombre("SiegeSur") == 1, injoignable, blocage, avertissement, FormeLigne.Texte(r, "Demande").Length > 0);
             }
 
         var lignes = new List<Ligne>();
         foreach (var t in trouves)
         {
             if (!lus.TryGetValue(t.IdDossier, out var l)) continue;
-            var blocage = l.Blocage;
+            string injoignable = l.Injoignable, blocage = l.Blocage, avertissement = l.Avertissement;
             // L'adresse de l'etablissement referent : le siege en France d'une personne morale suffit ; les autres (personne physique, siege etranger, sans siege) un a un.
             if (!l.SiegeSur && (await DestinataireDossierV2.ReferentAsync(cn, tx, t.IdDossier, ct))?.IdAdresse is null)
-                blocage = Ajouter(blocage, "Pb de récupération adresse établissement référent");
-            var avertissement = l.Avertissement;
+                injoignable = Ajouter(injoignable, "Pb de récupération adresse établissement référent");
+            if (injoignable.Length > 0)
+            {
+                if (radie) avertissement = Ajouter(avertissement, injoignable);
+                else blocage = blocage.Length == 0 ? injoignable : $"{injoignable}. {blocage}";
+            }
+            if (ajoutes.TryGetValue(t.IdDossier, out var plus))
+            {
+                if (plus.Blocage.Length > 0) blocage = Ajouter(blocage, plus.Blocage);
+                if (plus.Avertissement.Length > 0) avertissement = Ajouter(avertissement, plus.Avertissement);
+                if (plus.Depot.Length > 0 && dernierDepot == "BLOCAGE") blocage = Ajouter(blocage, plus.Depot);
+                else if (plus.Depot.Length > 0 && dernierDepot == "AVERTISSEMENT") avertissement = Ajouter(avertissement, plus.Depot);
+            }
             if (memeMois.TryGetValue(t.IdDossier, out var depose)) avertissement = Ajouter(avertissement, depose);
             if (t.Avertissement.Length > 0) avertissement = Ajouter(avertissement, t.Avertissement);
-            lignes.Add(new Ligne(s, relance, t, l.Nom, l.Siren, blocage, avertissement));
+            lignes.Add(new Ligne(s, relance, t, l.Nom, l.Siren, blocage, avertissement) { AUnite = l.EnCours || plus?.Levee == true });
         }
         return lignes;
     }

@@ -43,7 +43,8 @@ internal static class DemandeInscriptionV2
         await using (var r = await geste.LireAsync($"SELECT TOP (1) COALESCE(NULLIF(Denomination, ''), Designation, '') AS Nom FROM {SuretesRcs.Parties} WHERE IdSurete = @i AND Qualite = N'{SuretesRcs.Debiteur}' ORDER BY Ordre, Id", ct,
                          new SqlParameter("@i", i.Id)))
             if (await r.ReadAsync(ct)) debiteur = FormeLigne.Texte(r, "Nom");
-        return (new Cible(i, new(idDemande, numero, nom(i, debiteur), etat, libelle.Length > 0 ? libelle : "À saisir", i.Id, i.Numero) { Processus = processus, Quoi = quoi }), null);
+        var (d, refus) = await DemandeRsmV2.LireAsync(geste, new(idDemande, numero, nom(i, debiteur), etat, libelle.Length > 0 ? libelle : "À saisir", i.Id, i.Numero) { Processus = processus, Quoi = quoi }, ct);
+        return d is null ? (null, refus) : (new Cible(i, d), null);
     }
 
     /// <param name="verrou">Vrai : l'inscription est tenue jusqu'à la fin de la transaction du geste.</param>
@@ -116,7 +117,7 @@ internal static class DemandeInscriptionV2
         if (demande is null) return (null, refusReprise);
         await geste.EcrireAsync($"""
             UPDATE rcs.Demande SET ValideeLe = @maintenant, Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@indicatif, 14), Numeros = LEFT(@numeros, 128) WHERE Id = @id;{DemandesRcs.Lier("IdSurete", "@i", "@id")}{DemandesRcs.Lier("IdFormaliteSurete", "@formalite", "@id")}
-            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", nom), new SqlParameter("@i", idInscription), new SqlParameter("@indicatif", indicatif),
+            """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@nom", DemandeRsmV2.Nom(d, nom)), new SqlParameter("@i", idInscription), new SqlParameter("@indicatif", indicatif),
             new SqlParameter("@numeros", (object?)numeros ?? DBNull.Value), new SqlParameter("@formalite", (object?)formalite ?? DBNull.Value), new SqlParameter("@id", d.Id));
         return (demande, null);
     }
@@ -136,15 +137,15 @@ internal static class DemandeInscriptionV2
     internal sealed record Facturation(FacturationV2.Preparation? Preparation, FacturationV2.ClientChoisi? Client, FacturationV2.ClientChoisi? Expedition);
 
     internal static async Task<(Facturation? Facturation, IssueGeste? Refus)> PreparerAsync(GesteEnCours geste, string processus, int idInscription, IReadOnlyList<FacturationV2.ArticleDemande> articles, DateTime travail,
-        CancellationToken ct)
+        CancellationToken ct, int? compteDeclarant = null)
     {
         var creancier = await EcrivainMentionsEnMarge.CreancierAsync(geste, idInscription, ct);
         if (Coche(geste.Valeur(FacturationV2.Etape, NePasFacturer)))
         {
-            var (client, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, null, processus, ct, creancier);
+            var (client, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, null, processus, ct, creancier, compteDeclarant);
             return client is null ? (null, refusClient) : (new Facturation(null, client, expedition), null);
         }
-        var (preparee, refus) = await FacturationV2.PreparerAsync(geste, null, processus, articles, travail, false, ct, clientPropose: creancier);
+        var (preparee, refus) = await FacturationV2.PreparerAsync(geste, null, processus, articles, travail, false, ct, clientPropose: creancier, clientParDefaut: compteDeclarant);
         return preparee is null ? (null, refus) : (new Facturation(preparee, null, preparee.Expedition), null);
     }
 
@@ -153,14 +154,14 @@ internal static class DemandeInscriptionV2
     /// radiation D2526900440 : facturée à CA SRA, ses quatre éditions à la caisse de Grenoble). Leur rang, leurs paramètres et leur envoi au poste (8), comme RIG v2 les pose sur chacune.
     /// </summary>
     internal static async Task<IReadOnlyList<EditionsRcsV2.EditionEcrite>> EcrireEditionsAsync(GesteEnCours geste, IEnumerable<EditionsRcsV2.EditionPrevue> prevues,
-        IReadOnlyDictionary<string, EditionsRcsV2.ParametreLu> parametres, string numeroDemande, CancellationToken ct)
+        IReadOnlyDictionary<string, EditionsRcsV2.ParametreLu> parametres, string numeroDemande, CancellationToken ct, Func<EditionsRcsV2.EditionPrevue, int, (int Rang, string Numero)>? dansLeLot = null)
         => await EditionsRcsV2.EcrireAsync(geste, null, [.. EditionsRcsV2.Retenues(geste, prevues).Select((p, n) => p with
         {
             Colonnes = new Dictionary<string, object?>
             {
-                ["DMNED_NUM_ORDRE_GROUPE"] = n + 1, ["DMNED_MODE_ENVOI"] = 8, ["DMNED_READ_ONLY"] = p.Parametre == "LOT2_FACTURE",
+                ["DMNED_NUM_ORDRE_GROUPE"] = dansLeLot?.Invoke(p, n).Rang ?? n + 1, ["DMNED_MODE_ENVOI"] = 8, ["DMNED_READ_ONLY"] = p.Parametre == "LOT2_FACTURE",
                 ["DMNED_REFERENCE_DESTINATAIRE"] = p.TypeDestinataire is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampReferences) is { Length: > 0 } references ? references : null,
-                ["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES HAS_OBSERVATION=\"{(p.Parametre == "LOT2_FACTURE" ? 1 : 0)}\" NUM_DEMANDE=\"{numeroDemande}\" />",
+                ["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES HAS_OBSERVATION=\"{(p.Parametre == "LOT2_FACTURE" ? 1 : 0)}\" NUM_DEMANDE=\"{dansLeLot?.Invoke(p, n).Numero ?? numeroDemande}\" />",
             },
         })], parametres, "", ct);
 

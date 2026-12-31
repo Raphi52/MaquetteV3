@@ -388,11 +388,11 @@ internal static class CreationV2
     /// Un refus de la numerotation d'arrivee rend (null, refus) : le geste est annule en entier.
     /// </summary>
     internal static async Task<(DemandeCreee? Demande, string? Refus)> CreerDemandeAvecArriveeAsync(GesteEnCours geste, string codeProcessus,
-        string etat, CancellationToken ct)
+        string etat, CancellationToken ct, bool sansArrivee = false)
     {
         var (demande, refus) = await CreerDemandeAsync(geste, codeProcessus, etat, ct);
         if (demande is null) return (null, refus);
-        var (_, refusArrivee) = await EnregistrerDemandeAsync(geste, demande.Id, codeProcessus, EtatSortieDeCreation(etat), ct);
+        var (_, refusArrivee) = await EnregistrerDemandeAsync(geste, demande.Id, codeProcessus, EtatSortieDeCreation(etat), ct, sansArrivee: sansArrivee);
         return refusArrivee is null ? (demande, null) : (null, refusArrivee);
     }
 
@@ -448,7 +448,7 @@ internal static class CreationV2
     /// <paramref name="categorieDe"/> : le processus dont la categorie est prise, quand ce n'est pas celui de la demande.
     /// </summary>
     internal static async Task<(string? Arrivee, string? Refus)> EnregistrerDemandeAsync(GesteEnCours geste, int idDemande, string codeProcessus,
-        string? etatSortie, CancellationToken ct, int? arriveeReprise = null, string? categorieDe = null, string modeArrivee = "AUT")
+        string? etatSortie, CancellationToken ct, int? arriveeReprise = null, string? categorieDe = null, string modeArrivee = "AUT", bool sansArrivee = false)
     {
         var maintenant = geste.Maintenant;
         string? numeroArrivee = null;
@@ -457,7 +457,7 @@ internal static class CreationV2
         {
             await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct, new SqlParameter("@a", arriveeReprise), new SqlParameter("@d", idDemande));
         }
-        else if (colArrivee.Count > 0)
+        else if (colArrivee.Count > 0 && !sansArrivee)
         {
             var n = await geste.AttribuerNumeroAsync(new DemandeNumero("ARRD", maintenant.Year, maintenant.DayOfYear), ct);
             if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))

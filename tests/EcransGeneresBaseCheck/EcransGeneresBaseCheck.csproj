@@ -22,6 +22,7 @@
     <Compile Include="../Communs/SourcesV2.cs" />
     <Compile Include="Blocs.cs" />
     <Compile Include="ChoixEndettement.cs" />
+    <Compile Include="ListeColleeSurveillances.cs" />
     <Compile Include="ChaineMaritime.cs" />
     <Compile Include="../EchangesCheck/TemoinMaritime.cs" />
     <Compile Include="ClasseurLu.cs" />

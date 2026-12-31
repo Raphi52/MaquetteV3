@@ -192,7 +192,9 @@ public static class MenuAccueil
                 // Lot 4 du plan-30d57fd7 : XDCA de RIG v2 ; « DCA » a déjà ses huit écrans, le maximum.
                 new("Correction d'un dépôt de comptes", "exercice, chiffres, confidentialité", "PROC_XDCA"),
                 // TRA-014 (lot 37 du plan-78e3a1ea, Pont/EcranEtiquettes.cs) : RETIQ1 de RIG v2, menu RCS. Une édition sans dossier ouvert, donc ici depuis que « Dossiers RCS » a ses huit écrans avec MA1.
-                new("Étiquettes des déclarations", "une étiquette par inscription du jour", "PROC_RETIQ1")
+                new("Étiquettes des déclarations", "une étiquette par inscription du jour", "PROC_RETIQ1"),
+                // Lot 23 du plan-30d57fd7 : SURV_PARAM de RIG v2 ; « Surveillances » a déjà ses huit écrans, le maximum.
+                new("Réglages des surveillances", "console, relances, radiations d'office", "PROC_SURV_PARAM")
             ])
         ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.

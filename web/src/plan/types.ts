@@ -430,6 +430,8 @@ export interface LigneEcranVue {
   nom: string; precisions: string; groupe: string; etat: string; faites: number[]; valeurs?: string[]; id?: string | null
   erreur?: string | null
   saisies?: Record<string, string>
+  /** Le bouton « Validation rapide » de la ligne ouverte (LigneLue.Rapide) : la cle du champ que le geste porte. */
+  rapide?: string | null
   /** Les valeurs qu'une saisie de la ligne (saisiesDeLigne, une liste) offre sur cette ligne : les beneficiaires de SON dossier. Absent : celles du descripteur. */
   choix?: Record<string, string[]>
   filtres?: Record<string, string>

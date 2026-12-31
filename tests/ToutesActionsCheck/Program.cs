@@ -146,7 +146,7 @@ Exiger(De(NatureDossier.Aucune).Length == 0, "un numero que la base ne connait p
 Exiger((EcranSurDossier.Champ("PROC_DAS", NatureDossier.Rcs), EcranSurDossier.Champ("PROC_DASBEN", NatureDossier.Rcs), EcranSurDossier.Champ("PROC_DEP", NatureDossier.ProcedureCollective),
         EcranSurDossier.Champ("PROC_IMMAT", NatureDossier.Rcs), EcranSurDossier.Champ("PROC_DCA", NatureDossier.ProcedureCollective), EcranSurDossier.Champ("PROC_BE", NatureDossier.Rcs))
        == ("Dossier › N° de gestion ou de non-inscrit", "Entreprise › Entreprise", "Procédure › Numéro de procédure", null, null, null),
-    "le champ d'une saisie : par son libelle, ou par la consigne de son etape ; aucun pour une immatriculation, une autre nature, une fiche");
+    "le champ d'une saisie : par son libelle, ou par la consigne de son etape ; aucun pour une immatriculation, une autre nature, une fiche" + (EcranSurDossier.Champ("PROC_IMMAT", NatureDossier.Rcs) is { } champ ? $" (rendu pour l'immatriculation : {champ})" : ""));
 var champsFaux = CatalogueGenere.Tous.SelectMany(d => new[] { NatureDossier.Rcs, NatureDossier.ProcedureCollective }
     .Select(n => (d, Cle: EcranSurDossier.Champ(d.Code, n))).Where(x => x.Cle is not null && !d.Marches.SelectMany(m => m.Champs.Select(c => $"{m.Titre} › {c.Libelle}")).Contains(x.Cle)));
 Exiger(!champsFaux.Any(), "chaque champ rendu existe dans la saisie de son ecran");

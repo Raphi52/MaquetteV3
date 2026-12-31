@@ -212,6 +212,7 @@ public static class DroitsDesGestes
         ["PROC_ISURV"] = new(["ISURV"], @"RIG\DLL\Processus\SURVEILLANCES\PROC_ISURV\PROC_ISURV.Designer.cs:32"),
         ["PROC_RSURV"] = new(["RSURV"], @"RIG\DLL\Processus\SURVEILLANCES\PROC_RSURV\PROC_RSURV.Designer.cs:32"),
         ["PROC_SURV"] = new(["SURV"], @"RIG\DLL\Processus\SURVEILLANCES\PROC_SURV\PROC_SURV.Designer.cs:55"),
+        ["PROC_SURV_PARAM"] = new(["SURV_PARAM"], @"RIG\DLL\Processus\SURVEILLANCES\PROC_SURV_PARAM\PROC_SURV_PARAM.Designer.cs:97"),
         ["PROC_SURVIP"] = new(["SURVIP"], @"RIG\DLL\Processus\PROC_SURVIP\PROC_SURVIP.Designer.cs:75"),
         ["PROC_TRANSDOC"] = new(["TRANSDOC", "DCOFFRE", "DCOFFRE_GED", "DOC_TRIDIG", "DOC_TRIDIG_GED"], @"RIG\DLL\Processus\PROC_TRANSDOC\PROC_TRANSDOC\PROC_TRANSDOC.Designer.cs:53"),
         ["PROC_TROPPERCU"] = new(["TROPPERCU"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:754"),

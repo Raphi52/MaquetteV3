@@ -125,6 +125,9 @@ internal static partial class RechercheSurveillancesV2
         public int NumRelance { get; init; } = 1;
         public bool SeulementDejaRelance { get; init; }
         public bool InclureProcedure { get; init; }
+        /// <summary>ExclureDossierEnRjOuPlan (CritereRecherche) : écarte les dossiers en sauvegarde, en redressement ou en plan, même quand
+        /// les procédures collectives sont incluses.</summary>
+        public bool ExclureRjOuPlan { get; init; }
         public ModeDates ModeDates { get; init; }
         public int NbDernierExer { get; init; }
         public bool RelancerExerPrecedantDepose { get; init; }
@@ -194,6 +197,7 @@ internal static partial class RechercheSurveillancesV2
             SeulementDejaRelance = dejaRelance,
             NumRelance = numRelance,
             InclureProcedure = Critere("InclureDossierAvecProcedure") == "1",
+            ExclureRjOuPlan = Critere("ExclureDossierEnRjOuPlan") == "1",
             NombreMax = nombreMax,
         };
     }
@@ -310,6 +314,15 @@ internal static partial class RechercheSurveillancesV2
                                  and R_CODECLOTUR_SURVEILLANCE_{ext} = 0 where PRCLL_ID_DSRCS = DSSRC_ID_DSRCS)))
                     """).Append(nl);
             }
+            // Les dossiers en sauvegarde, redressement ou plan (NatureDiligence.parametre.cs, RIG v2 2026.6.6) : s'ajoute au filtre precedent, quel que soit InclureProcedure.
+            if (c.ExclureRjOuPlan)
+                w.Append("""
+                    AND NOT EXISTS (SELECT 1 FROM PROCEDURE_COLLECTIVE PCRJPLAN WITH (NOLOCK)
+                         WHERE PCRJPLAN.PRCLL_ID_DSRCS = DSSRC_ID_DSRCS AND PCRJPLAN.PRCLL_DATE_CLOTURE IS NULL
+                         AND ((PCRJPLAN.PRCLL_DATE_SOLUTION IS NULL AND PCRJPLAN.PRCLL_DATE_TRAITEMENT_SORTIE_CRISE IS NULL AND PCRJPLAN.PRCLL_DATE_OUVERTURE IS NULL AND PCRJPLAN.PRCLL_DATE_SAUVEGARDE IS NOT NULL)
+                              OR PCRJPLAN.PRCLL_CODE_SOLUTION LIKE 'CS%' OR PCRJPLAN.PRCLL_CODE_SOLUTION LIKE 'CT%' OR PCRJPLAN.PRCLL_CODE_SOLUTION LIKE 'PL%'
+                              OR (PCRJPLAN.PRCLL_DATE_SOLUTION IS NULL AND PCRJPLAN.PRCLL_DATE_OUVERTURE IS NOT NULL)))
+                    """).Append(nl);
             // La prevention non cloturee (:1105-1108), toujours.
             w.Append("AND not exists (select 1 from PREVENTION WITH (NOLOCK) where PREVE_ID_DSRCS = DSSRC_ID_DSRCS and PREVE_DATE_CLOTURE is null)").Append(nl);
             // L'injonction deja faite (:1109-1131).
@@ -530,7 +543,7 @@ internal static partial class RechercheSurveillancesV2
             """, ct, new SqlParameter("@d", idDivergence), new SqlParameter("@n", nature)) is not null;
 
     /// <summary>Parametrage.GetValeursParametrage("CodeMentionLeveeRadiation") : les codes, separes par des points-virgules (:1127-1129).</summary>
-    private static async Task<IReadOnlyList<string>> CodesLeveeRadiationAsync(Lecture lire, CancellationToken ct)
+    internal static async Task<IReadOnlyList<string>> CodesLeveeRadiationAsync(Lecture lire, CancellationToken ct)
         => (await ScalaireAsync(lire, "SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = 'CodeMentionLeveeRadiation'", ct) as string ?? "")
                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 

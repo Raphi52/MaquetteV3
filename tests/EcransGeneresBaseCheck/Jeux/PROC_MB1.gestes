@@ -459,7 +459,7 @@ valeur: Évènements › Date d'effet = 2026-12-01
 valeur: Autres évènements › Autres évènements = [{"Évènement": "COLPM"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: refuse
-erreur: Autres évènements › Autres évènements = Ligne 1 : « COLPM » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : MSTA, CPAR, DONA, DEVO, PART, APPO, RMAND, PERT, RECP, SUBST, SUBRP, RCAP, ACAP, EURO, SCISS, VENTE, RESLG, AESS, MISSI, RLUNI, UNIRL, NAGE, PROR, MORCA, MORAP, REPAC, ATIT, MORCE, RACT, MDAP.
+erreur: Autres évènements › Autres évènements = Ligne 1 : « COLPM » ne s'inscrit pas encore dans la V3 : il change le dossier. Ceux qui s'inscrivent ici : MSTA, CPAR, DONA, DEVO, PART, APPO, RMAND, PERT, RECP, SUBST, SUBRP, RCAP, ACAP, EURO, SCISS, VENTE, RESLG, AESS, MISSI, RLUNI, UNIRL, NAGE, PROR, MORCA, MORAP, REPAC, ATIT, MORCE, RACT, MDAP, MORNR, MORBI, MOSNR, MORDI, MORBE, MORBD.
 ---
 # La clôture est un jour, la forme un code de RIG v2, l'établissement fermé un établissement ouvert : trois champs rouges à la fois (jumeaux : 30/06 et le principal, Apres).
 geste: Creer

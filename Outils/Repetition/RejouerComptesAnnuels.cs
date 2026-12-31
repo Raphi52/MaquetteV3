@@ -92,10 +92,10 @@ internal static partial class RejouerFormalite
                 DELETE FROM v2.RECLAMATION_REFUS_A_FACTURER WHERE RRAFA_ID_DMND = @d;
                 UPDATE rcs.Reclamation SET IdDemande = @autre WHERE IdDemande = @d;
                 UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = NULL WHERE DMTDCA_ID_DMND = @d;
-                UPDATE rcs.Demande SET Etat = @etat, CreeLe = DATEADD(day, @age, CreeLe), Numeros = NULL, EstFacturee = 0, ValideeLe = NULL, ModifieeLe = NULL,
+                UPDATE rcs.Demande SET Etat = @etat, CreeLe = @cree, Numeros = NULL, EstFacturee = 0, ValideeLe = NULL, ModifieeLe = NULL,
                        Parametre = NULL, IdClientExpedition = NULL, NomAgent = CASE WHEN CodeFonction = 'DCADEMAT' THEN 'AMISERVICE' ELSE NomAgent END WHERE Id = @d;
                 DELETE FROM rcs.DemandeObjet WHERE IdDemande = @d AND Nature = 'Action' AND Role = 'Principal';
-                """, ("@n", d["DMND_NUM_DEMANDE"]), ("@d", idDemande), ("@etat", demat || arrivee1 ? "Q" : "I"), ("@age", ouverte ? (DateTime.Today - jour).Days : 0));
+                """, ("@n", d["DMND_NUM_DEMANDE"]), ("@d", idDemande), ("@etat", demat || arrivee1 ? "Q" : "I"), ("@cree", Convert.ToDateTime(d["DMND_DATE_CREATION"], CultureInfo.InvariantCulture).AddDays(ouverte ? (DateTime.Today - jour).Days : 0)));
 
         // Les confidentialites de DEMAT_DCA restent telles que RIG v2 les laisse, a 0 : la V3 relit le flux (FluxDepotDcaV2, lot 35).
         // LA SAISIE.
@@ -222,13 +222,19 @@ internal static partial class RejouerFormalite
     }
 
     /// <summary>Ce qui explique les ecarts d'un depot de comptes sans venir de l'ecran : son origine, son jour, un client modifie depuis. Null pour les autres rejeux : rien n'y est excuse.</summary>
-    private sealed record ExcuseComptes(bool Demat, DateTime Jour, bool ClientModifie, bool Renumerote, string FormeActuelle, string NomActuel, bool FactureRefaite, bool CourrielAuDepot)
+    private sealed record ExcuseComptes(bool Demat, DateTime Jour, bool ClientModifie, bool Renumerote, string FormeActuelle, string NomActuel, bool FactureRefaite, bool CourrielAuDepot, bool Depot = false)
     {
         /// <summary>La raison de l'ecart de la colonne <paramref name="c"/> (<paramref name="p"/> en V2, <paramref name="q"/> en V3) sur la ligne <paramref name="ligne"/> de RIG v2 ; null : un vrai ecart.</summary>
         public string? Raison(string c, string p, string q, Dictionary<string, object?> ligne) => c switch
         {
             // DossierRCS.AddDCA la cree non commandable (RESUL, false) ; les 11 depots faits sur RIG_DEV sans numerisation l'ont a 0, 2 770 depots du greffe sur 2 776 a 1.
             "ACTDP_COMMANDABLE" when p == "1" && T(ligne, "ACTDP_ABREGE_PIECE") == "RESUL" => "la numerisation du resultat l'a rendu commandable apres le depot",
+            "EVNAT_FRAIS_RECLAMATION" or "EVATDT_FRAIS_RECLAMATION" when Depot && p.Length > 0 && q.Length > 0 => "tarif de l'annee du depot",
+            // Mesure du 31/12/2026 sur les 1 676 factures et 663 lettres de reclamation des depots d'actes de l'INPI valides depuis janvier 2025 (RIG_DEV).
+            "DMNED_RECTO_VERSO" when Depot && q == "1" && p.Length == 0 && Jour < new DateTime(2025, 8, 1) && T(ligne, "DMNED_CODE_PROCESSUS") == "FACT" => "la facture est en recto verso depuis juillet 2025 seulement",
+            "DMNED_NATURE_EDITION" when Depot && q == "RECLAMATION" && p.Length == 0 && Jour < new DateTime(2026, 12, 1) => "RIG v2 n'ecrit la nature de la lettre d'un depot d'actes que depuis decembre 2026",
+            "DMNED_EMAIL_TYPE" or "DMNED_EMAIL_SUJET" or "DMNED_EMAIL_CORPS" or "DMNED_MAIL_ENVOYE_VALIDATION" or "DMNED_MODE_ENVOI" when Depot && p.Length == 0 && Jour < new DateTime(2025, 8, 1) && T(ligne, "DMNED_CODE_PROCESSUS") == "ARECLAREJ"
+                => "la reclamation d'un depot d'actes part par courriel depuis juillet 2025 seulement",
             "DMNED_AGRAFAGE" => "reglage PRMED_AGRAFAGE passe a 0 dans RIG_DEV depuis ; RIG v2 agrafait tous les bordereaux du guichet (production a verifier)",
             "DMNED_IMPRESSION" => "case « Imprimer » du tableau des editions, changee par l'agent",
             "DMNED_NOMBRE_EXEMPLAIRE" => "nombre d'exemplaires du tableau des editions, change par l'agent",
@@ -247,6 +253,9 @@ internal static partial class RejouerFormalite
                 => "societe renommee depuis",
             "DMND_FACTURE" when FactureRefaite && p.Length == 0 => "facture refaite apres coup par un agent (126 des 150 depots factures sans la marque depuis juin 2025)",
             "DMNED_ADRESSE_MAIL_DESTINATAIRE" when CourrielAuDepot && p.Length == 0 && T(ligne, "DMNED_CODE_PROCESSUS") == "ARECLAREJ" => "courriel du client saisi entre la reclamation et le depot",
+            // Les 5 depots valides entre avril et le 8 novembre 2026 n'ont aucun commentaire ; avant et depuis, tous l'ont comme la V3 l'ecrit (ExerciceDca.cs:336-353).
+            "ARTUT_COMMENTAIRE" when p.Length == 0 && Jour >= new DateTime(2026, 4, 1) && Jour < new DateTime(2026, 11, 9) => "une version intermediaire de RIG v2 n'ecrivait pas ce commentaire (avril au 8 novembre 2026)",
+            "FACTU_EDITEE" when p == "1" => "posee par la premiere impression de la facture (Facture.cs:848-871), pas par la validation",
             "FACTU_NUMERO_GED_DONNEES_XML" when p.Length == 0 && Jour < new DateTime(2026, 3, 17) => "RIG v2 ne range le XML de ses factures que depuis mars 2026",
             _ when ClientModifie && c is "FACTU_DESIGNATION_FACTURATION" or "FACTU_LIGNE_ADRESSE_FACTURATION" or "FACTU_SUITE_ADRESSE_FACTURATION" or "FACTU_CODE_POSTAL_FACTURATION" or "FACTU_LOCALITE_POSTALE_FACTURATION"
                 or "DMNED_DESIGNATION_DESTINATAIRE" or "DMNED_BLOC_ADRESSE_DESTINATAIRE" => "fiche du client modifiee depuis",

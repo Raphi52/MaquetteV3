@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal static class ContenuInscriptionV2
 {
-    internal enum Nature { Texte, Date, Montant, Entier, Case, Voie, CodePostal, Ville }
+    internal enum Nature { Texte, Date, Montant, Entier, Case, Voie, CodePostal, Ville, Mention }
 
     /// <summary>Une colonne : son titre à l'écran, sa colonne dans la base (pour une adresse : la clé étrangère qui la porte), sa nature.</summary>
     internal sealed record Colonne(string Titre, string Nom, Nature Nature = Nature.Texte)
@@ -124,6 +124,10 @@ internal static class ContenuInscriptionV2
         new("Durée de validité", "DureeValidite"),
     ]);
 
+    /// <summary>Les actes que la CORRECTION montre : ceux d'une mention en marge disent laquelle, par son rang dans la liste des mentions, et un acte s'y rattache (ACEND_ID_MNMRG, version 2026.6.6 de
+    /// RIG v2 : OPE_MENTION_MARGINALE.cs, _ChargerActesEndettement, « mention enregistrée, en XINS : ses actes, modifiables »). Le renouvellement ne le montre pas, comme lui.</summary>
+    internal static readonly Liste ActesEtMention = Actes with { Colonnes = [.. Actes.Colonnes, new("Rang de sa mention", "IdFormalite", Nature.Mention)] };
+
     internal static readonly Liste Mentions = new("Mentions et commentaires", "Mentions marginales", "rcs.FormaliteSurete", "IdSurete",
     [
         new("Type de mention", "TypeMention") { Reference = "rcs.TypeMentionSurete", Requise = true }, new("Texte de la mention", "Texte") { Requise = true },
@@ -151,12 +155,15 @@ internal static class ContenuInscriptionV2
     ]) { Presence = "EstProprietaireAvise", Defauts = [("EstProprietaireAvise", false)] };
 
     /// <summary>Tout ce qui se corrige, dans l'ordre d'écriture : les biens avant leurs parts.</summary>
-    internal static readonly Liste[] Toutes = [Inscription, Creance, Creanciers, Debiteurs, Biens, Parts, Actes, Mentions, Commentaires, Acteurs, Warrant];
+    internal static readonly Liste[] Toutes = [Inscription, Creance, Creanciers, Debiteurs, Biens, Parts, ActesEtMention, Mentions, Commentaires, Acteurs, Warrant];
 
     // ------------------------------------------------------------------------------------------------------------------ LECTURE
 
     /// <summary>Une ligne lue : son identifiant et ses cellules au format de l'écran, par titre.</summary>
     internal sealed record Rangee(int Id, Dictionary<string, string> Cellules);
+
+    /// <summary>Le rang de chaque mention de l'inscription « @i », dans l'ordre où l'écran les liste.</summary>
+    private const string RangsMentions = $"(SELECT Id, ROW_NUMBER() OVER (ORDER BY Ordre, Id) AS Rang FROM rcs.FormaliteSurete WHERE IdSurete = @i AND Nature = N'{SuretesRcs.Mention}')";
 
     /// <summary>Les lignes de la liste, dans l'ordre de RIG v2.</summary>
     internal static async Task<List<Rangee>> LireAsync(SqlConnection cn, SqlTransaction? tx, Liste liste, int idInscription, CancellationToken ct)
@@ -164,7 +171,8 @@ internal static class ContenuInscriptionV2
         var champs = liste.Colonnes.Select(c => c.Nature switch
         {
             Nature.Voie => $"LTRIM(RTRIM(CONCAT(a_{c.Nom}.NumeroVoie + ' ', a_{c.Nom}.ComplementNumero + ' ', a_{c.Nom}.TypeVoie + ' ', a_{c.Nom}.NomVoie)))",
-            Nature.CodePostal => $"a_{c.Nom}.CodePostal", Nature.Ville => $"a_{c.Nom}.Localite", _ => $"x.{c.Nom}",
+            Nature.CodePostal => $"a_{c.Nom}.CodePostal", Nature.Ville => $"a_{c.Nom}.Localite",
+            Nature.Mention => $"(SELECT m.Rang FROM {RangsMentions} AS m WHERE m.Id = x.{c.Nom})", _ => $"x.{c.Nom}",
         });
         var adresses = liste.Colonnes.Where(c => c.Nature == Nature.Voie).Select(c => $"LEFT JOIN rcs.Adresse AS a_{c.Nom} ON a_{c.Nom}.Id = x.{c.Nom}");
         var sql = $"SELECT x.Id, {string.Join(", ", champs)} FROM (SELECT * FROM {liste.Table} WHERE {liste.Filtre}) AS x {string.Join(" ", adresses)} ORDER BY {(liste.Ordonnee ? "x.Ordre, " : "")}x.Id";
@@ -269,6 +277,11 @@ internal static class ContenuInscriptionV2
                     var max = c.Nature switch { Nature.CodePostal => 10, Nature.Ville => 50, _ => tailles.GetValueOrDefault(c.Nom) };
                     if (objet is string t && max > 0 && t.Length > max) { Erreur(c, $"« {c.Titre} » : {max} caractères au plus."); continue; }
                     if (c.Titre == "SIREN" && valeur.Length > 0 && !(valeur.Length == 9 && valeur.All(char.IsAsciiDigit))) { Erreur(c, $"« SIREN » : {valeur} n'a pas neuf chiffres."); continue; }
+                    if (c.Nature == Nature.Mention && objet is int rangMention)
+                    {
+                        objet = await MentionAsync(geste, idInscription, rangMention, ct);
+                        if (objet is null) { Erreur(c, $"« {c.Titre} » : l'inscription n'a pas de mention enregistrée au rang {rangMention}."); continue; }
+                    }
                     ligne.Cellules[c.Titre] = valeur;
                     if (!c.Adresse) ligne.Colonnes[c.Nom] = objet;
                 }
@@ -326,13 +339,20 @@ internal static class ContenuInscriptionV2
                 return DateTime.TryParseExact(valeur, ["yyyy-MM-dd", "dd/MM/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? (d, true) : (null, false);
             case Nature.Montant:
                 return decimal.TryParse(valeur.Replace(" ", "", StringComparison.Ordinal).Replace("\u00a0", "", StringComparison.Ordinal).Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var m) ? (m, true) : (null, false);
-            case Nature.Entier:
+            case Nature.Entier or Nature.Mention:
                 return int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? (n, true) : (null, false);
             case Nature.Case:
                 return valeur.ToLowerInvariant() switch { "oui" or "true" or "1" => (true, true), "non" or "false" or "0" => (false, true), _ => (null, false) };
             default:
                 return (valeur, true);
         }
+    }
+
+    /// <summary>La mention enregistrée à ce rang de la liste ; null s'il n'y en a pas.</summary>
+    private static async Task<object?> MentionAsync(GesteEnCours geste, int idInscription, int rang, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync($"SELECT m.Id FROM {RangsMentions} AS m WHERE m.Rang = @r", ct, new SqlParameter("@i", idInscription), new SqlParameter("@r", rang));
+        return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
 
     private static async Task<bool> CodeAsync(GesteEnCours geste, string reference, string valeur, CancellationToken ct)

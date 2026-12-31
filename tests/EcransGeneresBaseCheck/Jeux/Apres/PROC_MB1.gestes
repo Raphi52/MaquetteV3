@@ -419,7 +419,7 @@ valeur: Évènements › Date d'effet = 2026-12-14
 valeur: Adresse d'un dirigeant › Adresses confidentielles (OCDOM) = [{"Fonction": "PRPM", "Nom": "MB1 HOLDING", "Représentant permanent": "Brun"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-controle: SELECT CONCAT(CONVERT(int, r.EstAdresseOccultee), r.ModificationCfe, '|', CONVERT(int, g.EstAdresseOccultee), g.ModificationCfe, '|', CONVERT(char(10), g.DateEffetModification, 103), '|', RIGHT(m.Texte, 56)) FROM rcs.DemandeLiee AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.IdAction JOIN rcs.RepresentantNomme AS r ON r.IdDirigeant = g.Id AND r.EstSupprime = 0 JOIN rcs.Mention AS m ON m.IdAction = d.IdAction AND m.TypeMention = 'OCDOM' WHERE d.Id = 3200923 => 1M|0M|13/12/2026|Occultation de l'adresse du représentant Odile Rose VERT
+controle: SELECT CONCAT(CONVERT(int, r.EstAdresseOccultee), r.ModificationCfe, '|', CONVERT(int, g.EstAdresseOccultee), g.ModificationCfe, '|', CONVERT(char(10), g.DateEffetModification, 103), '|', SUBSTRING(m.Texte, CHARINDEX('Occultation', m.Texte), 200)) FROM rcs.DemandeLiee AS d JOIN rcs.Dirigeant AS g ON g.IdAction = d.IdAction JOIN rcs.RepresentantNomme AS r ON r.IdDirigeant = g.Id AND r.EstSupprime = 0 JOIN rcs.Mention AS m ON m.IdAction = d.IdAction AND m.TypeMention = 'OCDOM' WHERE d.Id = 3200923 => 1M|0M|13/12/2026|Occultation de l'adresse du représentant BRUN Odile Rose nom d'usage : VERT
 ---
 # LOT 16 du plan-30d57fd7 (25/12/2026) -- L'ANCIEN SIÈGE RESTE UN ÉTABLISSEMENT SECONDAIRE (« SEC », 21 transferts sur 874 depuis le 01/09/2025, comme les MB1 6986503 et 6983492) : l'ancien principal se ferme
 # et un secondaire « C » « ES » garde son adresse ; « Emploie des salariés » et « Même activité » sont les réponses de l'agent. ROUGE avant : la V3 écrivait toujours « F » et ne gardait rien.
@@ -603,3 +603,45 @@ controle: SELECT STRING_AGG(CONCAT(n.Role, '|', n.Denomination, '|', n.Ordre, '|
 controle: SELECT CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', RTRIM(e.Destination)) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.IdAction WHERE d.Id = 9031406 => AEPM|M|
 controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031406 => MLOG:Modification du locataire gérant : Locataire gérant partant : LE PREMIER LOCATAIRE Nouveau locataire gérant : LE SECOND LOCATAIRE à compter du 30/11/2026
 controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400006' => 26-RCMPM,26-44
+---
+# LOT 23 du plan-30d57fd7 (31/12/2026) -- LES MENTIONS D'OFFICE RAPPORTÉES DE 2026 (#1895, ULT_ART_MOF.cs) : MORNR lève la radiation d'office « dossier non régularisé » (ROREG) ; le dossier redevient actif, son
+# principal rouvre ; 44 deux fois et la taxe 822, plus de lettre 806 ni d'acte 1. ROUGE avant : « MORNR » ne s'inscrit pas encore dans la V3.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632003701
+valeur: Évènements › Date d'effet = 2026-12-15
+valeur: Autres évènements › Autres évènements = [{"Évènement": "MORNR"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(10), DateRadiation, 103), '|', CONVERT(char(10), DateCessation, 103), '|', (SELECT STRING_AGG(CONCAT(TypeAdresse, CAST(EstSupprime AS int)), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = d.Id)) FROM rcs.Dossier AS d WHERE d.Id = 3203701 => 1|||SPM0,AEPM1,EPM0
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_QUANTITE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632003701' => 26-RCMPM:1,26-44:2,822:1
+---
+# MOSNR rapporte la seule mention d'office (MOREG) : la cessation s'efface, l'établissement était resté ouvert.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632003702
+valeur: Évènements › Date d'effet = 2026-12-15
+valeur: Autres évènements › Autres évènements = [{"Évènement": "MOSNR"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(10), DateRadiation, 103), '|', CONVERT(char(10), DateCessation, 103), '|', (SELECT STRING_AGG(CONCAT(TypeAdresse, CAST(EstSupprime AS int)), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = d.Id)) FROM rcs.Dossier AS d WHERE d.Id = 3203702 => 1|||SPM0,EPM0
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_QUANTITE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632003702' => 26-RCMPM:1,26-44:2,822:1
+---
+# MORBE lève la radiation pour bénéficiaires effectifs non déclarés : 44 une fois, l'acte 1 et la lettre 806 ; l'activité cessée avant la radiation le reste.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632003703
+valeur: Évènements › Date d'effet = 2026-12-15
+valeur: Autres évènements › Autres évènements = [{"Évènement": "MORBE"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(10), DateRadiation, 103), '|', CONVERT(char(10), DateCessation, 103), '|', (SELECT STRING_AGG(CONCAT(TypeAdresse, CAST(EstSupprime AS int)), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = d.Id)) FROM rcs.Dossier AS d WHERE d.Id = 3203703 => 2||01/03/2026|SPM0,EPM0
+controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_QUANTITE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632003703' => 26-RCMPM:1,26-44:1,26-1:1,806:1,822:1
+---
+# UNE PART DE SARL SANS DROIT DE VOTE (ULT_AVBECODEEV, forme INSEE 54xx) : l'alerte dit le bénéficiaire majeur dont les droits de vote manquent ; un mineur, et celui qui les a, ne sont pas cités.
+geste: Creer
+valeur: Demande reçue › N° de la demande = D2632003704
+valeur: Évènements › Date d'effet = 2026-12-15
+valeur: Bénéficiaires effectifs › Date d'effet = 2026-12-15
+valeur: Bénéficiaires effectifs › Nouveaux bénéficiaires = [{"Civilité": "MME", "Nom": "Oubli", "Prénoms": "Ana", "Date de naissance": "04/05/1980", "Lieu de naissance": "Lyon", "Voie": "2 rue Haute", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "30"}, {"Civilité": "MR", "Nom": "Mineur", "Prénoms": "Tom", "Date de naissance": "04/05/2015", "Lieu de naissance": "Lyon", "Voie": "2 rue Haute", "Code postal": "38000", "Commune": "Grenoble", "% du capital": "30"}]
+valeur: Facturation › Client à facturer = L11DEPOT
+resultat: fait
+contient: Le bénéficiaire effectif OUBLI Ana détient des parts de SARL sans droit de vote déclaré : la saisie des droits de vote est peut-être manquante.
+controle: SELECT COUNT(*) FROM rcs.BeneficiaireNomme WHERE IdDossier = 3200921 AND Patronyme IN ('OUBLI', 'MINEUR') AND EstSupprime = 0 => 2

@@ -168,6 +168,10 @@ public sealed record LigneLue(string Nom, string Precisions, string Groupe, stri
     /// DCA ne montre que le SIREN, cocher ses dossiers n'apportait pas leur numero de gestion.</summary>
     public IReadOnlyDictionary<string, string> Saisies { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>Le bouton « Validation rapide » d'une ligne ouverte dans la saisie (un DCA reclame) : la cle du champ que l'ecran envoie avec le
+    /// geste. Null : pas de bouton. Lot 23 du plan-30d57fd7 (31/12/2026).</summary>
+    public string? Rapide { get; init; }
+
     /// <summary>Les valeurs qu'une saisie de la ligne (DescripteurEcran.SaisiesDeLigne, de type Liste) offre sur CETTE ligne, par libelle : les beneficiaires du dossier d'un signalement de
     /// divergence. Vide : les valeurs du descripteur. Lot 32 du plan-9ec7f16d (25/12/2026).</summary>
     public IReadOnlyDictionary<string, string[]> Choix { get; init; } = new Dictionary<string, string[]>();

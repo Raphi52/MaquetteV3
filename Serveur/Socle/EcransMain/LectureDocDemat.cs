@@ -21,6 +21,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     lue, marquée « Supprimée » ;
 ///   - l'ordre dans une démat : DMCOPJ_NUM_ORDRE, que la validation réaffecte après le tri de RIG v2 (:104-110), puis l'identifiant ;
 ///     les démats, de la plus récemment créée (DMTLCF_DATE_CREATION, DMTDAS_DATE_CREATION) à la plus ancienne.
+///   - depuis la version 2026.6.6, les pièces d'une formalité d'inscription reçue d'Infogreffe (flux RSM, DMCOPJ_ID_DMTRSM vers DEMAT_RSM,
+///     ViewModelDocuments.cs, IdDematRsm) s'ouvrent aussi ici ; elle n'a pas de liasse. Une base sans cette table n'en a aucune.
 /// ÉCART NOMMÉ : RIG v2 ouvre les pièces d'UNE demande, reçue en paramètre (IdendifiantDemande, OPE_DOC_DEMAT.cs:67-75) ; l'écran
 /// V3, ouvert depuis le menu, montre les pièces des démats les plus récentes (au plus le plafond), groupées par dossier.
 /// </summary>
@@ -29,16 +31,18 @@ public static class LectureDocDemat
     /// <summary>Au plus autant de pièces (le plafond des écrans faits main).</summary>
     public const int Plafond = 500;
 
-    private const string Requete = """
-        SELECT TOP (@plafond) p.DMCOPJ_ID_DMCOPJ, p.DMCOPJ_ID_DMTLCF, p.DMCOPJ_ID_DMTDAS, p.DMCOPJ_NOM_FICHIER, p.DMCOPJ_DATE_PIECE,
+    private static string Requete(bool rsm) => $"""
+        SELECT TOP (@plafond) p.DMCOPJ_ID_DMCOPJ, {(rsm ? "p.DMCOPJ_ID_DMTRSM" : "CAST(NULL AS int)")} AS DMCOPJ_ID_DMTRSM, p.DMCOPJ_ID_DMTLCF, p.DMCOPJ_ID_DMTDAS, p.DMCOPJ_NOM_FICHIER, p.DMCOPJ_DATE_PIECE,
                p.DMCOPJ_SUPPRIME, p.DMCOPJ_ETAT_INFOGREFFE, p.DMCOPJ_TYPE_PJ_CREFO, t.R_TYPEPJCREF_ABREGE_PIECE, t.R_TYPEPJCREF_LIBELLE_ECRAN,
                d.NumeroIndicatif AS DMND_NUM_INDICATIF, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, COUNT(*) OVER () AS Total
         FROM v2.DEMAT_CREFO_PJ AS p
         LEFT JOIN v2.TYPE_PJ_CREFO AS t ON t.R_TYPEPJCREF_VALEUR = p.DMCOPJ_TYPE_PJ_CREFO
         LEFT JOIN v2.DEMAT_LIASSE_CFE AS l ON l.DMTLCF_ID_DMTLCF = p.DMCOPJ_ID_DMTLCF
         LEFT JOIN v2.DEMAT_DAS AS s ON s.DMTDAS_ID_DMTDAS = p.DMCOPJ_ID_DMTDAS
-        LEFT JOIN rcs.Demande AS d ON d.Id = COALESCE(l.DMTLCF_ID_DMND, s.DMTDAS_ID_DMND)
-        ORDER BY COALESCE(l.DMTLCF_DATE_CREATION, s.DMTDAS_DATE_CREATION) DESC, p.DMCOPJ_ID_DMTLCF DESC, p.DMCOPJ_ID_DMTDAS DESC,
+        {(rsm ? "LEFT JOIN v2.DEMAT_RSM AS f ON f.DMTRSM_ID_DMTRSM = p.DMCOPJ_ID_DMTRSM" : "")}
+        LEFT JOIN rcs.Demande AS d ON d.Id = COALESCE(l.DMTLCF_ID_DMND, s.DMTDAS_ID_DMND{(rsm ? ", f.DMTRSM_ID_DMND" : "")})
+        ORDER BY COALESCE(l.DMTLCF_DATE_CREATION, s.DMTDAS_DATE_CREATION{(rsm ? ", f.DMTRSM_DATE_CREATION" : "")}) DESC,
+                 p.DMCOPJ_ID_DMTLCF DESC, p.DMCOPJ_ID_DMTDAS DESC, {(rsm ? "p.DMCOPJ_ID_DMTRSM DESC," : "")}
                  p.DMCOPJ_NUM_ORDRE, p.DMCOPJ_ID_DMCOPJ
         """;
 
@@ -47,14 +51,17 @@ public static class LectureDocDemat
     {
         var lignes = new List<PieceDematLue>();
         var total = 0;
-        await using var r = await LectureV2.LireAsync(baseGreffe, Requete, ct, new SqlParameter("@plafond", plafond));
+        var rsm = await LectureV2.ValeurAsync(baseGreffe,
+            "SELECT CASE WHEN COL_LENGTH('v2.DEMAT_CREFO_PJ', 'DMCOPJ_ID_DMTRSM') IS NULL OR OBJECT_ID('v2.DEMAT_RSM') IS NULL THEN 0 ELSE 1 END", ct) is 1;
+        await using var r = await LectureV2.LireAsync(baseGreffe, Requete(rsm), ct, new SqlParameter("@plafond", plafond));
         while (await r.ReadAsync(ct))
         {
             total = Convert.ToInt32(r["Total"], System.Globalization.CultureInfo.InvariantCulture);
             var indicatif = FormeLigne.Texte(r, "DMND_NUM_INDICATIF").Trim();
             var demande = FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim();
             var demat = r["DMCOPJ_ID_DMTLCF"] is not DBNull ? $"Liasse CFE {r["DMCOPJ_ID_DMTLCF"]}"
-                      : r["DMCOPJ_ID_DMTDAS"] is not DBNull ? $"DAS {r["DMCOPJ_ID_DMTDAS"]}" : "Sans démat";
+                      : r["DMCOPJ_ID_DMTDAS"] is not DBNull ? $"DAS {r["DMCOPJ_ID_DMTDAS"]}"
+                      : r["DMCOPJ_ID_DMTRSM"] is not DBNull ? $"Inscription {r["DMCOPJ_ID_DMTRSM"]}" : "Sans démat";
             var abrege = FormeLigne.Texte(r, "R_TYPEPJCREF_ABREGE_PIECE").Trim();
             var libelle = FormeLigne.Texte(r, "R_TYPEPJCREF_LIBELLE_ECRAN").Trim();
             var type = FormeLigne.Texte(r, "DMCOPJ_TYPE_PJ_CREFO").Trim();

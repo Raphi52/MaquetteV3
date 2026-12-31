@@ -133,6 +133,8 @@ export interface ResultatGesteVue {
   editions?: EditionGesteVue[]
   /** L'ecran qu'un geste fait ouvre dans son onglet, sur une fiche (Contrats ResultatGeste.Ouvrir, lot 19 du plan-0b5d53ce). */
   ouvrir?: OuvrirEcranVue | null
+  /** La saisie qu'un geste fait enchaine (Contrats ResultatGeste.Suivante) : la regularisation suivante d'une validation rapide. */
+  suivante?: { nom: string; saisies: Record<string, string> } | null
 }
 
 /** Un ecran a ouvrir sur une fiche (Contrats OuvertureEcran) : son code, et la fiche (groupe et identifiant d'une ligne de son lecteur, nom). */

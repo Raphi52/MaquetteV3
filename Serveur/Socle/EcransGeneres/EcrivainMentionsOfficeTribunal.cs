@@ -195,7 +195,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
         var (idDemande, numero, refusDemande) = await RelancesRsurv.DemandeAsync(geste, d.Id, "EDI_" + a.Processus, l.Gestion, null, null, null, ct, a.Processus);
         if (idDemande is null) return (null, null, refusDemande);
         var (f, refus) = await FormaliteOfficeV2.CreerAsync(geste, new FormaliteOfficeV2.Parametres(idDemande.Value, a.Mention, new Dictionary<string, string>(), a.Processus,
-            a.Type, a.Type == "R" || a.Mention is "MORAP" or "MORCE" or "MORDI" or "MORBE" or "MORBD", a.Evenement, l.Effet, true, FormaliteOfficeV2.Correspondance.Dossier)
+            a.Type, a.Type == "R" || a.Mention is "MORAP" or "MORCE" or "MORDI" or "MORBE" or "MORBD" or "MORNR" or "MORBI", a.Evenement, l.Effet, true, FormaliteOfficeV2.Correspondance.Dossier)
         {
             // Le texte passe par la liasse XML : ses fins de ligne en ressortent en deux caractères.
             Texte = a.Texte.ReplaceLineEndings("\r\n"), DuMoteur = true, TexteAuCfe = true, Jugement = l.Jugement is { } jugement ? (jugement, l.Mois) : null,

@@ -52,14 +52,14 @@ internal sealed partial class EcrivainModificationRcs
     };
 
     /// <summary>Les evenements de « Autres evenements » dont l'effet sur le dossier se deduit de leur code seul.</summary>
-    private static readonly string[] Automatiques = ["RLUNI", "UNIRL", "NAGE", "PROR", "MORCA", "MORAP", "REPAC", "ATIT", "MORCE", "RACT", "MDAP"];
+    private static readonly string[] Automatiques = ["RLUNI", "UNIRL", "NAGE", "PROR", "MORCA", "MORAP", "REPAC", "ATIT", "MORCE", "RACT", "MDAP", .. RapportsOfficeRecents];
 
     /// <summary>Les evenements que RIG v2 depose rarement ou jamais, bien que leur code soit « objet du depot » (RIG_DEV, demandes d'un seul evenement depuis 2025 : OETSC 1
     /// sur 246, FETS 0 sur 129, MORCA 0 sur 309, RLUNI 15 sur 146, AACT 3 sur 48, TETS 5 sur 75, OCDOM 0 sur 55, MDDA 0 sur 36, ENSE 0 sur 19, MBE 23 sur 891) : ils
     /// n'ont un depot que si l'agent saisit les actes deposes. Les autres en ont un, sauf « Sans depot d'actes ».</summary>
     private static readonly HashSet<string> SansDepotHabituel =
         ["OETSC", "FETS", "TETS", "ENSE", "NOCOM", "MDDA", "AACT", "SACT", "AACTS", "MORCA", "MORAP", "RLUNI", "UNIRL", "OCDOM", "RUEDI", "DACR", "REPAC", "PROR", "ASCI", "MBE", "BEFH", "BEF", "SIGL",
-         "DOMI", "RUEPP", "TSPP", "NOCOP", "SNCOP", "NODET", "CTEM", "COLL", "NUSA", "NOPA", "RACT", "MORCE", "RUE", "MDAP",
+         "DOMI", "RUEPP", "TSPP", "NOCOP", "SNCOP", "NODET", "CTEM", "COLL", "NUSA", "NOPA", "RACT", "MORCE", "RUE", "MDAP", .. RapportsOfficeRecents,
          "DAAC", "DAAP", "DALG", "OETSA", "OETSL", "ABDA", "ABDAC", "ACHA", "AFDC", "AFDCC", "MLGE", "MLOG", "TEPMH", "RELG", "RALG", "NODOM", "VENTE", "RESLG"];
 
     private sealed record LigneEtablissement(int Rang, string[] Codes, string Designation, AdresseSaisie? Adresse, string Nic, string Activite, string Enseigne, string NomCommercial, DateTime? Debut, string Naf, string Nature,
@@ -765,10 +765,14 @@ internal sealed partial class EcrivainModificationRcs
         if (codes.Contains("MORCE"))
             // La radiation d'office rapportée (R123-130) : le dossier revient à ce qu'il était, en sommeil si son activité avait cessé (547428 : état 2).
             await geste.EcrireAsync("UPDATE rcs.Dossier SET DateRadiation = NULL, EtatDossier = CASE WHEN DateCessation IS NULL THEN '1' ELSE '2' END WHERE Id = @d", ct, new SqlParameter("@d", dossier.Id));
-        if (codes.FirstOrDefault(c => c is "MORCA" or "MORAP" or "REPAC" or "RACT") is { } reprise)
+        if (codes.FirstOrDefault(c => c is "MORCA" or "MORAP" or "REPAC" or "RACT" || RapportsOfficeRecents.Contains(c)) is { } reprise)
         {
-            await geste.EcrireAsync($"UPDATE rcs.Dossier SET EtatDossier = '1', DateCessation = NULL, DateFormaliteCessation = NULL{(reprise == "MORAP" ? ", DateRadiation = NULL" : "")} WHERE Id = @d", ct, new SqlParameter("@d", dossier.Id));
-            if (dossier.Physique) { if (reprise is "MORCA" or "MORAP") await RouvrirCommercantAsync(geste, dossier.Id, reprise == "MORAP" ? null : idAction, ct); }
+            // MOSNR rapporte la seule mention d'office (MOREG : état 2 et cessation) ; les autres, une radiation : l'activité cessée avant elle le reste, comme pour MORCE.
+            var radiation = reprise != "MOSNR" && RapportsOfficeRecents.Contains(reprise);
+            await geste.EcrireAsync(radiation ? "UPDATE rcs.Dossier SET DateRadiation = NULL, EtatDossier = CASE WHEN DateCessation IS NULL THEN '1' ELSE '2' END WHERE Id = @d"
+                : $"UPDATE rcs.Dossier SET EtatDossier = '1', DateCessation = NULL, DateFormaliteCessation = NULL{(reprise == "MORAP" ? ", DateRadiation = NULL" : "")} WHERE Id = @d", ct, new SqlParameter("@d", dossier.Id));
+            radiation |= reprise == "MORAP";
+            if (dossier.Physique) { if (radiation || reprise is "MORCA" or "MOSNR") await RouvrirCommercantAsync(geste, dossier.Id, radiation ? null : idAction, ct); }
             else if ((await ActifsAsync(geste, dossier.Id, ct)).All(e => e.Type != "EPM"))
             {
                 (int Id, int? Activite)? dernier = null;
@@ -798,7 +802,7 @@ internal sealed partial class EcrivainModificationRcs
                         """, ct, new SqlParameter("@a", idAction), new SqlParameter("@e", effetOccultation), new SqlParameter("@i", d.Id));
                     // Celui qui change de fonction dans la meme modification a deux lignes au dossier, l'ancienne et la nouvelle : RIG v2 l'ecrit deux fois (6960744).
                     var fois = nouvelles.Contains(d.Id) ? 2 : 1;
-                    texte += string.Concat(Enumerable.Repeat($"\r\nOccultation de l'adresse du dirigeant {d.Prenoms} {d.NomUsage ?? d.Patronyme}", fois));
+                    texte += string.Concat(Enumerable.Repeat($"\r\nOccultation de l'adresse du dirigeant {EcrivainImmatriculation.NomOccultation(d.Patronyme, d.Prenoms, d.NomUsage)}", fois));
                 }
             s.Jeton("OCDOM", "[TEXTE_OCCULTATION]", texte);
         }

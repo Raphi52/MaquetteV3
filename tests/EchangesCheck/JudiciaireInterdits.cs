@@ -6,10 +6,13 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using RigV3.Bancs;
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur;
 using RigV3.Serveur.Import;
 using RigV3.Serveur.Numerotation.Compteur;
+using RigV3.Serveur.Socle.Comptes;
 using RigV3.Serveur.Socle.Echanges;
+using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Fnig;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
@@ -65,6 +68,7 @@ internal static partial class BancJudiciaire
         var commune = new BaseRig(b.ChaineCommune);
         await LiensDuJeu.SuspendreAsync(b.ChaineGreffe);
         await FnigAsync(b, edi, commune, racine, sourcesV2, (ok, quoi) => exigerBrut(ok, "FNIG : " + quoi));
+        await ConsultationAsync(b, (ok, quoi) => exigerBrut(ok, "FNIG consulté : " + quoi));
         await EchuesAsync(b, edi, commune, (ok, quoi) => exigerBrut(ok, "Interdictions échues : " + quoi));
         await CasierAsync(b, edi, commune, (ok, quoi) => exigerBrut(ok, "Casier judiciaire : " + quoi));
     }
@@ -142,6 +146,42 @@ internal static partial class BancJudiciaire
         exiger(incomplete == ("Erreur", "Adresse non renseignée", 0), "une demande sans adresse n'est pas envoyée, au message de RIG v2");
         var bonne = await Envoyer(", Ville = 'GRENOBLE'", (201, "{\"id\":\"X\"}"));
         exiger(bonne == ("Envoye", null, 1), "la même, complétée, part");
+    }
+
+    /// <summary>« Vérifier » d'une immatriculation consulte le fichier (ConsultationFnig) : sur la base du greffe, contre le faux service. RIG v2 : ULT_DIRI_FNIG.cs, FnigService.GetPersonneJugements.</summary>
+    private static async Task ConsultationAsync(Banc b, Action<bool, string> exiger)
+    {
+        using var faux = new FauxFnig();
+        const string jugement = "[{\"judgments\":[{\"active\":true,\"cancel\":false,\"prohibitionTypeLabel\":\"Interdiction de gérer\",\"prohibitionStartDate\":\"2024-02-01\",\"prohibitionEndDate\":\"2029-02-01\",\"sanction\":\"5 ans\"}]}]";
+        async Task<string> Verifier(string prenoms, bool verifier = true, string lieu = "ST BANC", DateTime? naissance = null, bool allumee = true)
+        {
+            ConsultationFnig.Service = new(Configuration((ConsultationFnig.CleGreffes, allumee ? Greffe : ""), (ConsultationFnig.CleUrl, faux.Url)));
+            faux.Requetes.Clear();
+            await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
+            var geste = new GesteEnCours(b.Greffe, tx, new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()) { Verifier = verifier }, new Appelant(0, "agent.banc", "banc", false, false, false), DateTime.Now, new DistributeurNumeros());
+            await using (var pose = new SqlCommand("DELETE FROM ref.InformationGreffe; INSERT INTO ref.InformationGreffe (CodeGreffe) VALUES ('" + Greffe + "'); UPDATE ref.Pays SET CodeInfogreffe = 'FR' WHERE Code = 'FRA'; IF @@ROWCOUNT = 0 INSERT INTO ref.Pays (Code, Libelle, CodeInfogreffe) VALUES ('FRA', 'France', 'FR');", b.Greffe, tx))
+                await pose.ExecuteNonQueryAsync();
+            await ConsultationFnig.SignalerAsync(geste, [new("M", "FICTIF", prenoms, naissance ?? new DateTime(1970, 3, 9), lieu, "FRA")], default);
+            await tx.RollbackAsync();
+            ConsultationFnig.Service = null;
+            return string.Join(" / ", geste.Calcule.Calculs);
+        }
+        faux.Repondre = _ => (200, jugement);
+        exiger(await Verifier("Jean", allumee: false) == "" && faux.Requetes.Count == 0, "consultation éteinte par défaut : « Vérifier » n'appelle personne");
+        exiger(await Verifier("Jean", verifier: false) == "" && faux.Requetes.Count == 0, "un enregistrement n'appelle personne");
+        exiger(await Verifier("Jean", lieu: "") == "" && faux.Requetes.Count == 0, "né en France sans commune : rien n'est demandé");
+        var dit = await Verifier("Jean");
+        exiger(dit == "Attention : interdiction de gérer sur M FICTIF Jean. Jugement de type Interdiction de gérer sur la période du 01/02/2024 au 01/02/2029 5 ans", $"une interdiction en cours avertit ({dit})");
+        exiger(faux.Requetes is [var une] && une.StartsWith("GET /api/judgments?firstnames=Jean&lastname=FICTIF&birthday[day]=9&birthday[month]=3&birthday[year]=1970&countryBirthplace=FR&cityBirthplace=Saint%20Banc | agent.banc |", StringComparison.Ordinal), $"la demande de RIG v2, au nom de l'agent ({string.Join(" ; ", faux.Requetes)})");
+        faux.Repondre = _ => (200, jugement.Replace("\"active\":true", "\"active\":false"));
+        exiger(await Verifier("Jean") == "" && faux.Requetes.Count == 1, "un jugement qui n'est plus en cours n'avertit pas");
+        faux.Repondre = r => r.Contains("firstnames=Jean&", StringComparison.Ordinal) ? (200, "\"Plusieurs personnes : affinez votre recherche\"") : (200, jugement);
+        exiger((await Verifier("Jean Paul")).Contains("Jean Paul. Jugement", StringComparison.Ordinal) && faux.Requetes.Count == 2, "plusieurs inscrits : un prénom de plus, puis l'interdiction");
+        exiger((await Verifier("Jean")).StartsWith("Il existe plusieurs inscrits au FNIG", StringComparison.Ordinal), "plusieurs inscrits et plus de prénom : l'agent complète");
+        faux.Repondre = _ => (500, "{}");
+        exiger(await Verifier("Jean") == "La consultation du Fichier National des Interdits de Gérer n'a pas abouti.", "service en panne : un avertissement, aucun blocage");
+        faux.Repondre = _ => (204, "");
+        exiger(await Verifier("Jean") == "" && faux.Requetes.Count == 1, "personne inconnue du fichier : rien n'est dit");
     }
 
     private static async Task EchuesAsync(Banc b, SqlConnection edi, BaseRig commune, Action<bool, string> exiger)

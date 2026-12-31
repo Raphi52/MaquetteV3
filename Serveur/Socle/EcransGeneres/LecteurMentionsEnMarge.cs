@@ -126,13 +126,15 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran, ICh
                 M(ChampDate, datePortee, ouverte), M(ChampHorsCertificat, horsCertificat ? "oui" : "", ouverte),
                 CriteresConsultation.Tableau(ChampPortees, ["Date", "Type de mention", "Texte", "N° au registre"], portees),
             ]),
+            new SectionFiche(EcrivainMentionsEnMarge.SectionActe,
+                [.. EcrivainMentionsEnMarge.ChampsActe.Select(c => c == EcrivainInscriptionsEndettement.ChampCodeActe ? M(c, "", ouverte) with { ListeDeCodes = $"{ReglesInscription.Actes} {i.Type}" } : M(c, "", ouverte))]),
             JugementDefinitifV2.SectionFiche(jugement, ouverte && jugement is not null, travail),
             // La decision et son motif (lot 12) : saisis sur une demande ouverte ; le dernier motif se relit sur une demande close.
             new SectionFiche(SectionDecision,
             [
                 M(ChampDecision, Decision(etat), ouverte), M(ReclamationRefusV2.ChampCodeMotif, ouverte ? "" : decide.Code, ouverte),
                 M(ReclamationRefusV2.ChampMotif, ouverte ? "" : decide.Texte, ouverte), M(ReclamationRefusV2.ChampDateReception, "", ouverte),
-                M(EcrivainMentionsEnMarge.ChampRecommande, "", ouverte),
+                M(EcrivainMentionsEnMarge.ChampRecommande, "", ouverte), M(EcrivainInscriptionsEndettement.ChampDemandeRsm, "", ouverte),
             ]),
             new SectionFiche(FacturationV2.Etape, [M(FacturationV2.ChampClient, "", ouverte), M(FacturationV2.ChampArticles, "", ouverte), M(EcrivainMentionsEnMarge.SansFraisPostaux, "", ouverte)]),
             new SectionFiche(EditionsRcsV2.Etape, [.. CasesEditions.Select(c => M(c, "", ouverte))]),
@@ -155,7 +157,7 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran, ICh
         {
             LectureSeule = !ouverte, Motif = motif, Precisions = visee.Precisions, GestesInactifs = inactifs,
             Effet = ouverte ? await EffetAsync(baseGreffe, i, visee, travail, ct) : null,
-            SectionsUtiles = [SectionMention, .. jugement is null ? Array.Empty<string>() : [JugementDefinitifV2.Section], SectionDecision, FacturationV2.Etape, EditionsRcsV2.Etape, SectionDebiteursBiens, SectionCreance,
+            SectionsUtiles = [SectionMention, EcrivainMentionsEnMarge.SectionActe, .. jugement is null ? Array.Empty<string>() : [JugementDefinitifV2.Section], SectionDecision, FacturationV2.Etape, EditionsRcsV2.Etape, SectionDebiteursBiens, SectionCreance,
                 .. i.Bateau ? [SectionBateau] : Array.Empty<string>()],
         };
     }

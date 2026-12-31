@@ -643,6 +643,12 @@ internal static class InjonctionsIsurv
                 edition.Courriel = null;
                 edition.LibelleSource = await RelancesRsurv.Scalaire(geste, "SELECT Libelle FROM ref.Entite WHERE Code = 'DECI_JUDICIAIRE'", ct)
                                         as string ?? "Aucune source";                            // GetLibelleSource, DemandeEdition.cs:3394
+                // Le juge signe ce type d'instance en dematerialise : l'ordonnance ne s'imprime pas (PROC_ISURV.cs:456-467, RIG v2 2026.6.6).
+                if (c.Code.TypeInstance is { Length: > 0 } typeInstance && await EtapesInstanceV2.SigneEnDematerialiseAsync(geste, c.Saisie.IdJuge, typeInstance, ct))
+                {
+                    edition.Impression = false;
+                    if (edition.Parametres.ContainsKey("IMPRESSION")) edition.Parametres["IMPRESSION"] = "0";
+                }
                 await EditionsEvenementV2.DeposerAsync(geste, demande.Id, edition, ct);
                 ordonnance = edition.Libelle;
                 editionsDeposees++;

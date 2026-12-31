@@ -137,5 +137,6 @@ public sealed class ModuleEchanges : IModuleServeur
         services.AddSingleton<ITachePlanifiee>(sp => sp.GetRequiredService<T>());
     }
 
-    public void Brancher(IEndpointRouteBuilder routes) { }
+    // La consultation des interdits de gerer par « Vérifier » (Fnig\ConsultationFnig.cs) : eteinte tant que son reglage est vide.
+    public void Brancher(IEndpointRouteBuilder routes) => Fnig.ConsultationFnig.Service = new(routes.ServiceProvider.GetRequiredService<IConfiguration>());
 }

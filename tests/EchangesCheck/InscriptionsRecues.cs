@@ -157,6 +157,22 @@ internal static partial class BancDemat
         var apres = await Compte();
         exiger(refus > 0 && refus == reprises && avant == apres, $"reçus deux fois : {refus} fichiers identiques refusés, {reprises} renommés relus sans rien ajouter ({apres})");
 
+        // Un caractère interdit en XML dans un fichier de surveillances devient une espace (#2432) ; avant, le fichier entier était refusé. Celui des inscriptions en masse le refuse toujours, comme RIG v2.
+        foreach (var (code, attendu) in new[] { (InscriptionsRecues.CodeSurveillance, true), (InscriptionsRecues.CodeMasse, false) })
+        {
+            var sain = (byte[])(await Lignes(cxEdi, $"SELECT TOP (1) Contenu x FROM edi.FichierEntrant WHERE CodeEdi = '{code}' AND Etat = {EtatsFichierEntrant.Traite} ORDER BY Id"))[0]["x"]!;
+            var abime = (byte[])sain.Clone();
+            // Une espace de milieu de fichier : la lecture d'une surveillance ne doit rien changer.
+            var place = Array.FindIndex(abime, abime.Length / 2, o => o == (byte)' ');
+            abime[place] = 0x01;
+            const string dernier = "SELECT Flux x FROM edi.FluxEntrant WHERE IdFichier = (SELECT MAX(Id) FROM edi.FichierEntrant) ORDER BY Id";
+            await InscriptionsRecues.RecevoirAsync(edi, code, "sain_" + code, [.. sain, (byte)'\n', (byte)'\n'], null, [Greffe], DateTime.Now, default);
+            var voulu = (await Lignes(cxEdi, dernier)).Select(l => Encoding.UTF8.GetString((byte[])l["x"]!)).ToList();
+            var (pris, dits) = await InscriptionsRecues.RecevoirAsync(edi, code, "abime_" + code, abime, null, [Greffe], DateTime.Now, default);
+            var lu = (await Lignes(cxEdi, dernier)).Select(l => Encoding.UTF8.GetString((byte[])l["x"]!)).ToList();
+            exiger(pris == attendu && (!attendu || voulu.Count > 0 && voulu.SequenceEqual(lu)), $"caractère interdit en XML, {code} : {(pris ? $"reçu, {lu.Count} flux" : "refusé")} {string.Join(" ; ", dits)}");
+        }
+
         await ReponsesReellesAsync(racine, cxEdi, cn, edi, bg, exiger);
     }
 

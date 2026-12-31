@@ -1,0 +1,13 @@
+# « Réglages des surveillances » (LecteurReglagesSurveillances) sur PROC_SURV_PARAM.sql : une ligne par nature de surveillance, cachées comprises
+# (PROC_SURV_PARAM de RIG v2 règle aussi ce que la console ne montre pas), par groupe dans l'ordre de la console.
+Activité réglementée | SAGREM | Surveillances Président | Validee | []
+SDBE | SDBE | Surveillances Président | Validee | []
+SDCA | SDCA | Surveillances Président | Validee | []
+Surveillance cachée du banc 14 | SNONVIS · cachée de la console | Surveillances Président | AFaire | []
+SPERT | SPERT | Surveillances Président | Validee | []
+Durée de la société expirée | SDUREE | Surveillances Juge Commis | Validee | []
+Commerçant décédé | S123-124 · relances désactivées | Surveillances Greffe | Validee | []
+Commerçant à l'adresse inconnue | S123-125 | Surveillances Greffe | Validee | []
+Personne morale dissoute | S123-136 | Surveillances Greffe | Validee | []
+Divergence du banc 23 | SDIVBE48 · cachée de la console | Surveillances Greffe | AFaire | []
+Surveillance réglée du banc 23 | SREGLA · cachée de la console | Surveillances Greffe | AFaire | []
