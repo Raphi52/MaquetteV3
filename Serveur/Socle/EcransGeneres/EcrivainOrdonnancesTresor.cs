@@ -110,8 +110,8 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
             if (creerOrdonnance)
             {
                 await using var r = await geste.LireAsync("""
-                    SELECT TOP (1) a.ARTUT_ID_AFFRE FROM v2.ARTICLE_UTILISE AS a INNER JOIN pcol.ProcedureCollective AS p ON a.ARTUT_ID_CLIEN = p.IdClient
-                    WHERE p.Id = @pc AND a.ARTUT_ID_AFFRE IS NOT NULL ORDER BY a.ARTUT_ID_ARTUT DESC
+                    SELECT TOP (1) a.IdAffaire AS ARTUT_ID_AFFRE FROM fac.LigneFacture AS a INNER JOIN pcol.ProcedureCollective AS p ON a.IdClient = p.IdClient
+                    WHERE p.Id = @pc AND a.IdAffaire IS NOT NULL ORDER BY a.Id DESC
                     """, ct, new SqlParameter("@pc", pc.IdPc));
                 if (await r.ReadAsync(ct)) affaire = r.GetInt32(0);
                 else { erreurs.Add(IssueGeste.Ligne(cle, $"Il est impossible de trouver un id affaire pour la PC avec l'id {pc.IdPc}")); continue; }
@@ -139,9 +139,9 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
             }
             // m_ValiderArticle et m_ValiderVenti : les écritures TPG du compte passent demandées au Trésor à cet instant.
             var factures = await geste.EcrireAsync($"""
-                UPDATE v2.FACTURE SET FACTU_DATE_DEMANDE_TPG = @maintenant
-                WHERE FACTU_ID_CLIEN = @c AND FACTU_ID_PYEUR = @tpg {(globale ? "" : "AND FACTU_DATE_DEMANDE_TPG IS NULL")}
-                  AND EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUMERO_FACTURE = FACTU_NUMERO_FACTURE)
+                UPDATE fac.Facture SET DateDemandeTresor = @maintenant
+                WHERE IdClient = @c AND IdPayeur = @tpg {(globale ? "" : "AND DateDemandeTresor IS NULL")}
+                  AND EXISTS (SELECT 1 FROM fac.LigneFacture AS a WHERE a.NumeroFacture = Facture.NumeroFacture)
                 """, ct, new SqlParameter("@maintenant", maintenant), new SqlParameter("@c", pc.Client), new SqlParameter("@tpg", idTpg));
             var ventilations = await geste.EcrireAsync($"""
                 UPDATE v2.VENTILATION SET VENTI_DATE_DEMANDE_TPG = @maintenant
@@ -258,13 +258,13 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
     private static async Task<string?> AutrePayeurAsync(GesteEnCours geste, int client, CancellationToken ct)
     {
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) 1 FROM v2.FACTURE AS f LEFT JOIN fac.PayeurNomme AS p ON p.Id = f.FACTU_ID_PYEUR WHERE f.FACTU_ID_CLIEN = @c AND p.Abrege <> 'TPG'
+            SELECT TOP (1) 1 FROM fac.Facture AS f LEFT JOIN fac.PayeurNomme AS p ON p.Id = f.IdPayeur WHERE f.IdClient = @c AND p.Abrege <> 'TPG'
             """, ct, new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct))
                 return "Cette procédure a au moins une facture attribuée à un tiers payeur autre que TPG. Vous ne pouvez pas faire de demande pour cette procédure " +
                        "en utilisant la gestion simplifée des tiers-payeurs.";
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) 1 FROM v2.VENTILATION AS v LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR WHERE v.VENTI_ID_CLIEN = @c AND p.Abrege <> 'TPG'
+            SELECT TOP (1) 1 FROM fac.Ventilation AS v LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.IdPayeur WHERE v.IdClient = @c AND p.Abrege <> 'TPG'
             """, ct, new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct))
                 return "Cette procédure a au moins un encaissment attribué à un tiers payeur autre que TPG. Vous ne pouvez pas faire de demande pour cette procédure " +
@@ -277,8 +277,8 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
     private static async Task<DateTime?> DemandeEnCoursAsync(GesteEnCours geste, int client, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT (SELECT MAX(FACTU_DATE_DEMANDE_TPG) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = @c AND FACTU_DATE_DEMANDE_TPG IS NOT NULL),
-                   (SELECT MAX(VENTI_DATE_DEMANDE_TPG) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @c AND VENTI_DATE_DEMANDE_TPG IS NOT NULL)
+            SELECT (SELECT MAX(DateDemandeTresor) FROM fac.Facture WHERE IdClient = @c AND DateDemandeTresor IS NOT NULL),
+                   (SELECT MAX(DateDemandeTresor) FROM fac.Ventilation WHERE IdClient = @c AND DateDemandeTresor IS NOT NULL)
             """, ct, new SqlParameter("@c", client));
         if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return null;
         var facture = r.GetDateTime(0);
@@ -337,8 +337,8 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
             int ecritures = 0;
             await using (var r = await geste.LireAsync("""
                 SELECT TOP (1) p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC,
-                       (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = @c AND FACTU_DATE_DEMANDE_TPG = @d)
-                       + (SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @c AND VENTI_DATE_DEMANDE_TPG = @d)
+                       (SELECT COUNT(*) FROM fac.Facture WHERE IdClient = @c AND DateDemandeTresor = @d)
+                       + (SELECT COUNT(*) FROM fac.Ventilation WHERE IdClient = @c AND DateDemandeTresor = @d)
                 FROM pcol.ProcedureCollective AS p WHERE p.IdClient = @c ORDER BY p.Id
                 """, ct, new SqlParameter("@c", id.Client), new SqlParameter("@d", id.Demande)))
                 if (await r.ReadAsync(ct)) { idPc = r.GetInt32(0); numPc = FormeLigne.Texte(r, "PRCLL_NUM_PC"); ecritures = r.GetInt32(2); }
@@ -360,9 +360,9 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         var faits = new List<string>();
         foreach (var (cle, client, demande, idPc, numPc, ordo) in aRefaire)
         {
-            var factures = await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_DATE_DEMANDE_TPG = NULL WHERE FACTU_ID_CLIEN = @c AND FACTU_DATE_DEMANDE_TPG = @d", ct,
+            var factures = await geste.EcrireAsync("UPDATE fac.Facture SET DateDemandeTresor = NULL WHERE IdClient = @c AND DateDemandeTresor = @d", ct,
                 new SqlParameter("@c", client), new SqlParameter("@d", demande));
-            var ventilations = await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_DATE_DEMANDE_TPG = NULL WHERE VENTI_ID_CLIEN = @c AND VENTI_DATE_DEMANDE_TPG = @d", ct,
+            var ventilations = await geste.EcrireAsync("UPDATE fac.Ventilation SET DateDemandeTresor = NULL WHERE IdClient = @c AND DateDemandeTresor = @d", ct,
                 new SqlParameter("@c", client), new SqlParameter("@d", demande));
             traces.Add(new TraceGeste("facture", $"les écritures de la PC {numPc} demandées au Trésor le {ComptesPcExpresso.Jour(demande)}", cle, "a modifie",
                 new { DemandeTpg = demande }, new { DemandeTpg = (DateTime?)null, Factures = factures, Ventilations = ventilations }));

@@ -96,7 +96,7 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
     {
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT m.Code, m.Libelle, m.TypeMode, m.EstActif, m.EstRemisVisible, m.EstGroupe, b.Code AS CodeBanque, b.Nom AS NomBanque,
-                   (SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e WHERE e.ENCMT_MODE_PAIEMENT = m.Code) AS Encaissements
+                   (SELECT COUNT(*) FROM fac.Encaissement AS e WHERE e.ModePaiement = m.Code) AS Encaissements
             FROM fac.ModePaiement AS m
             LEFT JOIN fac.Banque AS b ON b.Id = m.IdBanque
             WHERE m.Code = @id

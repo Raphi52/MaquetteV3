@@ -54,26 +54,26 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
         [CritereAffaire, CritereFacture, CritereDemande, CriterePayeur, CritereCheque, CritereMontant, CritereClient, CritereMode, CritereDu, CritereAu];
 
     private const string Requete = """
-        SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_NUMERO_TITRE,
-               e.ENCMT_MODE_PAIEMENT, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS, e.ENCMT_COMMENTAIRE,
+        SELECT TOP (@plafond) e.Id AS ENCMT_ID_ENCMT, e.Montant AS ENCMT_MONTANT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.NumeroTitre AS ENCMT_NUMERO_TITRE,
+               e.ModePaiement AS ENCMT_MODE_PAIEMENT, e.NomBanque AS ENCMT_DESIGNATION_BANQUE, e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION, e.NumeroRemise AS ENCMT_REMIS, e.Commentaire AS ENCMT_COMMENTAIRE,
                mp.Libelle AS Mode, mp.TypeMode AS TypeMode,
-               STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.VENTI_ID_AFFRE) FROM v2.VENTILATION AS v
-                      WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND v.VENTI_ID_AFFRE IS NOT NULL FOR XML PATH('')), 1, 2, '') AS Affaires,
-               (SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-                WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT ORDER BY v.VENTI_ID_VENTI) AS Client,
+               STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.IdAffaire) FROM fac.Ventilation AS v
+                      WHERE v.IdEncaissement = e.Id AND v.IdAffaire IS NOT NULL FOR XML PATH('')), 1, 2, '') AS Affaires,
+               (SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))) FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+                WHERE v.IdEncaissement = e.Id ORDER BY v.Id) AS Client,
                u.CompteWindows AS Utilisateur,
                COUNT(*) OVER () AS Total
-        FROM v2.ENCAISSEMENT AS e
-        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
-        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
-        WHERE EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND v.VENTI_ID_AFFRE IS NOT NULL) /*filtres*/
-        ORDER BY e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ID_ENCMT
+        FROM fac.Encaissement AS e
+        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
+        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+        WHERE EXISTS (SELECT 1 FROM fac.Ventilation AS v WHERE v.IdEncaissement = e.Id AND v.IdAffaire IS NOT NULL) /*filtres*/
+        ORDER BY e.DateEncaissement, e.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
-        f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auExclu", ("@du", aujourdhui.Date), ("@auExclu", aujourdhui.Date.AddDays(1)));
+        f.Ajouter("e.DateEncaissement >= @du AND e.DateEncaissement < @auExclu", ("@du", aujourdhui.Date), ("@auExclu", aujourdhui.Date.AddDays(1)));
         return Lire(baseGreffe, f, plafond, ct);
     }
 
@@ -93,30 +93,30 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("e.ENCMT_DESIGNATION_PAYEUR LIKE @texte OR e.ENCMT_NUMERO_TITRE LIKE @texte OR e.ENCMT_DESIGNATION_BANQUE LIKE @texte " +
-                      "OR e.ENCMT_COMMENTAIRE LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("e.NomPayeur LIKE @texte OR e.NumeroTitre LIKE @texte OR e.NomBanque LIKE @texte " +
+                      "OR e.Commentaire LIKE @texte", ("@texte", FormeLigne.Contient(recherche.Texte)));
         if (CriteresConsultation.Entier(recherche.Critere(CritereAffaire)) is { } affaire)
-            f.Ajouter("EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND v.VENTI_ID_AFFRE = @affaire)", ("@affaire", affaire));
+            f.Ajouter("EXISTS (SELECT 1 FROM fac.Ventilation AS v WHERE v.IdEncaissement = e.Id AND v.IdAffaire = @affaire)", ("@affaire", affaire));
         else if (recherche.Critere(CritereAffaire) is not null) f.Ajouter("1 = 0");
         if (recherche.Critere(CritereFacture) is { } facture)
-            f.Ajouter("EXISTS (SELECT 1 FROM v2.VENTILATION AS v INNER JOIN rcs.Demande AS d ON d.IdAffaire = v.VENTI_ID_AFFRE " +
-                      "INNER JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND fa.FACTU_NUMERO_FACTURE = @facture)",
+            f.Ajouter("EXISTS (SELECT 1 FROM fac.Ventilation AS v INNER JOIN rcs.Demande AS d ON d.IdAffaire = v.IdAffaire " +
+                      "INNER JOIN fac.Facture AS fa ON fa.NumeroDemande = d.NumeroDemande WHERE v.IdEncaissement = e.Id AND fa.NumeroFacture = @facture)",
                 ("@facture", CompletionNumeroFacture.Completer(facture, aujourdhui.Year)));
         if (recherche.Critere(CritereDemande) is { } demande)
-            f.Ajouter("EXISTS (SELECT 1 FROM v2.VENTILATION AS v INNER JOIN rcs.Demande AS d ON d.IdAffaire = v.VENTI_ID_AFFRE " +
-                      "WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND d.NumeroDemande = @demande)", ("@demande", demande));
-        if (recherche.Critere(CriterePayeur) is { } payeur) f.Ajouter("e.ENCMT_DESIGNATION_PAYEUR LIKE @payeur", ("@payeur", FormeLigne.Contient(payeur)));
-        if (recherche.Critere(CritereCheque) is { } cheque) f.Ajouter("e.ENCMT_NUMERO_TITRE LIKE @cheque", ("@cheque", FormeLigne.Contient(cheque)));
+            f.Ajouter("EXISTS (SELECT 1 FROM fac.Ventilation AS v INNER JOIN rcs.Demande AS d ON d.IdAffaire = v.IdAffaire " +
+                      "WHERE v.IdEncaissement = e.Id AND d.NumeroDemande = @demande)", ("@demande", demande));
+        if (recherche.Critere(CriterePayeur) is { } payeur) f.Ajouter("e.NomPayeur LIKE @payeur", ("@payeur", FormeLigne.Contient(payeur)));
+        if (recherche.Critere(CritereCheque) is { } cheque) f.Ajouter("e.NumeroTitre LIKE @cheque", ("@cheque", FormeLigne.Contient(cheque)));
         if (recherche.Critere(CritereMontant) is { } texteMontant)
         {
-            if (CriteresConsultation.Montant(texteMontant) is { } montant) f.Ajouter("e.ENCMT_MONTANT = @montant", ("@montant", montant));
+            if (CriteresConsultation.Montant(texteMontant) is { } montant) f.Ajouter("e.Montant = @montant", ("@montant", montant));
             else f.Ajouter("1 = 0");
         }
         if (recherche.Critere(CritereClient) is { } client)
-            f.Ajouter("EXISTS (SELECT 1 FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN " +
-                      "WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND c.Abrege = @client)", ("@client", client));
+            f.Ajouter("EXISTS (SELECT 1 FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient " +
+                      "WHERE v.IdEncaissement = e.Id AND c.Abrege = @client)", ("@client", client));
         if (recherche.Critere(CritereMode) is { } mode)
-            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.Libelle = @mode", ("@mode", mode));
+            f.Ajouter("e.ModePaiement = @mode OR mp.Libelle = @mode", ("@mode", mode));
         Periode(f, recherche.Critere(CritereDu), recherche.Critere(CritereAu));
         return Lire(baseGreffe, f, plafond, ct);
     }
@@ -127,12 +127,12 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
     {
         if (du is not null)
         {
-            if (CriteresConsultation.Date(du) is { } d) f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @du", ("@du", d));
+            if (CriteresConsultation.Date(du) is { } d) f.Ajouter("e.DateEncaissement >= @du", ("@du", d));
             else f.Ajouter("1 = 0");
         }
         if (au is not null)
         {
-            if (CriteresConsultation.Date(au) is { } a) f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT < @auExclu", ("@auExclu", a.AddDays(1)));
+            if (CriteresConsultation.Date(au) is { } a) f.Ajouter("e.DateEncaissement < @auExclu", ("@auExclu", a.AddDays(1)));
             else f.Ajouter("1 = 0");
         }
     }
@@ -404,30 +404,30 @@ internal sealed class LecteurEncaissementsNonUtilises : IRechercheEcran
         decimal rompu, bool pasARembourser, CancellationToken ct)
     {
         var periode = surDateAffaire
-            ? "v.VENTI_ID_AFFRE IN (SELECT DISTINCT dp.IdAffaire FROM rcs.Demande AS dp INNER JOIN v2.FACTURE AS fp ON fp.FACTU_NUM_DEMANDE = dp.NumeroDemande " +
-              "WHERE fp.FACTU_DATE_CREATION >= @du AND fp.FACTU_DATE_CREATION < @auExclu)"
-            : "v.VENTI_DATE_VENTILATION >= @du AND v.VENTI_DATE_VENTILATION < @auExclu";
+            ? "v.IdAffaire IN (SELECT DISTINCT dp.IdAffaire FROM rcs.Demande AS dp INNER JOIN fac.Facture AS fp ON fp.NumeroDemande = dp.NumeroDemande " +
+              "WHERE fp.DateFacture >= @du AND fp.DateFacture < @auExclu)"
+            : "v.DateVentilation >= @du AND v.DateVentilation < @auExclu";
         // VerifFinAffaire (ModGeneral.bas:2455-2457), mot pour mot : une demande hors V/T/R/O/X, ou un article non facturé du client.
-        var articles = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.ARTICLE_UTILISE", ct);
+        var articles = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "fac.LigneFacture", ct);
         var enCours = articles
-            ? "EXISTS (SELECT 1 FROM rcs.Demande AS dd LEFT JOIN v2.ARTICLE_UTILISE AS au2 ON au2.ARTUT_ID_AFFRE = dd.IdAffaire WHERE dd.IdAffaire = g.Affaire " +
-              "AND (dd.Etat NOT IN ('V', 'T', 'R', 'O', 'X') OR (au2.ARTUT_NUMERO_FACTURE IS NULL AND au2.ARTUT_ID_CLIEN = g.Client)))"
+            ? "EXISTS (SELECT 1 FROM rcs.Demande AS dd LEFT JOIN fac.LigneFacture AS au2 ON au2.IdAffaire = dd.IdAffaire WHERE dd.IdAffaire = g.Affaire " +
+              "AND (dd.Etat NOT IN ('V', 'T', 'R', 'O', 'X') OR (au2.NumeroFacture IS NULL AND au2.IdClient = g.Client)))"
             : "EXISTS (SELECT 1 FROM rcs.Demande AS dd WHERE dd.IdAffaire = g.Affaire AND dd.Etat NOT IN ('V', 'T', 'R', 'O', 'X'))";
         var sql = $"""
             SELECT g.Affaire, g.Client, g.SommeFact, CASE WHEN {enCours} THEN 0 ELSE 1 END AS FinAffaire,
                    CASE WHEN c.NumeroCompte = '99999999' THEN 1 ELSE 0 END AS Attente, c.Nom, c.NumeroCompte,
-                   v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_DATE_VENTILATION, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT, e.ENCMT_DESIGNATION_PAYEUR
-            FROM (SELECT v.VENTI_ID_AFFRE AS Affaire, v.VENTI_ID_CLIEN AS Client, SUM(v.VENTI_MONTANT) AS SommeVentil,
-                         ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-                                 WHERE d.IdAffaire = v.VENTI_ID_AFFRE AND f.FACTU_ID_CLIEN = v.VENTI_ID_CLIEN), 0) AS SommeFact
-                  FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS cg ON cg.Id = v.VENTI_ID_CLIEN
-                  WHERE {periode} AND v.VENTI_ID_AFFRE IS NOT NULL AND (cg.Type <> 'C' OR cg.NumeroCompte = '99999999')
-                  GROUP BY v.VENTI_ID_AFFRE, v.VENTI_ID_CLIEN) AS g
-            INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_AFFRE = g.Affaire AND v.VENTI_ID_CLIEN = g.Client
-            INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-            INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
+                   v.Id AS VENTI_ID_VENTI, v.Montant AS VENTI_MONTANT, v.DateVentilation AS VENTI_DATE_VENTILATION, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.ModePaiement AS ENCMT_MODE_PAIEMENT, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR
+            FROM (SELECT v.IdAffaire AS Affaire, v.IdClient AS Client, SUM(v.Montant) AS SommeVentil,
+                         ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+                                 WHERE d.IdAffaire = v.IdAffaire AND f.IdClient = v.IdClient), 0) AS SommeFact
+                  FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS cg ON cg.Id = v.IdClient
+                  WHERE {periode} AND v.IdAffaire IS NOT NULL AND (cg.Type <> 'C' OR cg.NumeroCompte = '99999999')
+                  GROUP BY v.IdAffaire, v.IdClient) AS g
+            INNER JOIN fac.Ventilation AS v ON v.IdAffaire = g.Affaire AND v.IdClient = g.Client
+            INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+            INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement
             WHERE g.SommeVentil - g.SommeFact > @rompu
-            ORDER BY g.Affaire, g.Client, v.VENTI_DATE_VENTILATION, v.VENTI_ID_ENCMT, v.VENTI_ID_VENTI
+            ORDER BY g.Affaire, g.Client, v.DateVentilation, v.IdEncaissement, v.Id
             """;
         var couples = new List<(int Affaire, int Client, decimal Fact, bool Fin, bool Attente, List<(int Id, decimal Montant, DateTime? Date, string Nom, string Compte, string Titre, string Mode)> Ventils)>();
         await using (var cmd = new SqlCommand(sql, cnx, tx))

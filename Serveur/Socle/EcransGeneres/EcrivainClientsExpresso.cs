@@ -157,10 +157,10 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         // frmListeClients.frm:591-596 : un client standard ne se supprime pas, il se passe en sommeil.
         if (!c.EstComptePc) return "Ce client n'est pas un compte PC. Il ne peut être supprimé. Passez ce client en sommeil pour le rendre inactif.";
         // :599-608 : une facture.
-        if (await NombreAsync(geste, "SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_CLIEN = @id", c.Id, ct) > 0)
+        if (await NombreAsync(geste, "SELECT COUNT(*) FROM fac.Facture WHERE IdClient = @id", c.Id, ct) > 0)
             return "Ce compte PC ne peut être supprimé car il est associé à une ou plusieurs factures.";
         // :611-620 : un encaissement.
-        if (await NombreAsync(geste, "SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @id", c.Id, ct) > 0)
+        if (await NombreAsync(geste, "SELECT COUNT(*) FROM fac.Ventilation WHERE IdClient = @id", c.Id, ct) > 0)
             return "Ce compte PC ne peut être supprimé car il est associé à un ou plusieurs encaissements.";
         // :623-632 : une PC métier, avec son numéro.
         if (await TexteAsync(geste, "SELECT TOP (1) ISNULL(NumeroProcedure, '') FROM pcol.ProcedureCollective WHERE IdClient = @id", c.Id, ct) is { } pc)
@@ -683,11 +683,11 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
             Ligne();
         }
         await using (var r = await geste.LireAsync("""
-            SELECT 'F' AS Type, f.FACTU_NUMERO_FACTURE AS Id, d.IdAffaire, f.FACTU_MONTANT_TTC AS Montant, f.FACTU_DATE_CREATION AS DateCreation
-            FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = @c
+            SELECT 'F' AS Type, f.NumeroFacture AS Id, d.IdAffaire, f.MontantTtc AS Montant, f.DateFacture AS DateCreation
+            FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande WHERE f.IdClient = @c
             UNION
-            SELECT 'E', e.ENCMT_MODE_PAIEMENT + ISNULL(' ' + e.ENCMT_NUMERO_TITRE, ''), v.VENTI_ID_AFFRE, v.VENTI_MONTANT, e.ENCMT_DATE_ENCAISSEMENT
-            FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = @c
+            SELECT 'E', e.ModePaiement + ISNULL(' ' + e.NumeroTitre, ''), v.IdAffaire, v.Montant, e.DateEncaissement
+            FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE v.IdClient = @c
             ORDER BY IdAffaire, Type DESC, DateCreation
             """, ct, p()))
             while (await r.ReadAsync(ct))
@@ -708,7 +708,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         Ligne();
         Ligne("-- DEMANDES TARIFEES --");
         await using (var r = await geste.LireAsync("""
-            SELECT DISTINCT ARTUT_NUM_DEMANDE FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE IS NULL AND ARTUT_ID_CLIEN = @c ORDER BY ARTUT_NUM_DEMANDE
+            SELECT DISTINCT NumeroDemande AS ARTUT_NUM_DEMANDE FROM fac.LigneFacture WHERE NumeroFacture IS NULL AND IdClient = @c ORDER BY NumeroDemande
             """, ct, p()))
             while (await r.ReadAsync(ct)) Ligne(null, FormeLigne.Texte(r, "ARTUT_NUM_DEMANDE"));
         async Task DemandesAsync(string titre, string? sql)
@@ -731,8 +731,8 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         await DemandesAsync("-- CLIENTS PAR DEFAUT --", """
             SELECT d.IdAffaire AS DMND_ID_AFFRE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande AS d
             WHERE d.IdClient = @c
-              AND d.Id NOT IN (SELECT d2.Id FROM rcs.Demande AS d2 INNER JOIN v2.FACTURE AS f ON d2.NumeroDemande = f.FACTU_NUM_DEMANDE
-                                           WHERE f.FACTU_ID_CLIEN = @c)
+              AND d.Id NOT IN (SELECT d2.Id FROM rcs.Demande AS d2 INNER JOIN fac.Facture AS f ON d2.NumeroDemande = f.NumeroDemande
+                                           WHERE f.IdClient = @c)
             ORDER BY d.Id
             """);
         var f = c.Fiche;
@@ -755,11 +755,11 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         var lignes = new List<IReadOnlyList<string>>();
         decimal solde = 0;
         await using (var r = await geste.LireAsync("""
-            SELECT f.FACTU_DATE_CREATION AS DateMvt, 'Facture' AS Type, f.FACTU_NUMERO_FACTURE AS Libelle, f.FACTU_MONTANT_TTC AS Montant, f.FACTU_ID_CLIEN AS Cle
-            FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = @c
+            SELECT f.DateFacture AS DateMvt, 'Facture' AS Type, f.NumeroFacture AS Libelle, f.MontantTtc AS Montant, f.IdClient AS Cle
+            FROM fac.Facture AS f WHERE f.IdClient = @c
             UNION
-            SELECT v.VENTI_DATE_VENTILATION, 'Encaissement', e.ENCMT_DESIGNATION_PAYEUR, v.VENTI_MONTANT, v.VENTI_ID_VENTI
-            FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = @c
+            SELECT v.DateVentilation, 'Encaissement', e.NomPayeur, v.Montant, v.Id
+            FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE v.IdClient = @c
             ORDER BY 1, 2, 3
             """, ct, new SqlParameter("@c", c.Id)))
             while (await r.ReadAsync(ct))
@@ -1311,16 +1311,16 @@ internal sealed class EcrivainComptesMandataires : IEcrivainEcran
             var comptes = new List<(string Abrege, string NumPc, string Nom, decimal Ht, decimal Tva, decimal Debours, decimal Encaisse)>();
             await using (var r = await geste.LireAsync($"""
                 SELECT DISTINCT pc.NumeroProcedure AS PRCLL_NUM_PC, c.Id, c.Nom, c.Abrege,
-                       (SELECT ISNULL(SUM(au.ARTUT_PRIX_UHT * au.ARTUT_QUANTITE), 0) FROM v2.ARTICLE_UTILISE AS au INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
-                        WHERE au.ARTUT_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND au.ARTUT_DATE_CREATION < @fin) AS Ht,
-                       (SELECT ISNULL(SUM(ISNULL(f.FACTU_MONTANT_TVA, 0)), 0) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND f.FACTU_DATE_CREATION < @fin) AS Tva,
-                       (SELECT ISNULL(SUM(au.ARTUT_MONTANT_INPI + au.ARTUT_MONTANT_BODACC + au.ARTUT_MONTANT_AUTRE), 0) FROM v2.ARTICLE_UTILISE AS au
-                        INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE WHERE au.ARTUT_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND au.ARTUT_DATE_CREATION < @fin) AS Debours,
-                       (SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = @p AND v.VENTI_DATE_VENTILATION < @fin) AS Encaisse
+                       (SELECT ISNULL(SUM(au.PrixUnitaire * au.Quantite), 0) FROM fac.LigneFacture AS au INNER JOIN fac.Facture AS f ON f.NumeroFacture = au.NumeroFacture
+                        WHERE au.IdClient = c.Id AND f.IdPayeur = @p AND au.CreeLe < @fin) AS Ht,
+                       (SELECT ISNULL(SUM(ISNULL(f.MontantTva, 0)), 0) FROM fac.Facture AS f WHERE f.IdClient = c.Id AND f.IdPayeur = @p AND f.DateFacture < @fin) AS Tva,
+                       (SELECT ISNULL(SUM(au.MontantInpi + au.MontantBodacc + au.MontantAutre), 0) FROM fac.LigneFacture AS au
+                        INNER JOIN fac.Facture AS f ON f.NumeroFacture = au.NumeroFacture WHERE au.IdClient = c.Id AND f.IdPayeur = @p AND au.CreeLe < @fin) AS Debours,
+                       (SELECT ISNULL(SUM(v.Montant), 0) FROM fac.Ventilation AS v WHERE v.IdClient = c.Id AND v.IdPayeur = @p AND v.DateVentilation < @fin) AS Encaisse
                 FROM pcol.ProcedureCollective AS pc INNER JOIN fac.ClientNomme AS c ON c.Id = pc.IdClient
                 WHERE c.Statut <> 'S' AND c.EstComptePc = 1{filtre}
-                  AND (EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_ID_PYEUR = @p AND f.FACTU_DATE_CREATION < @fin)
-                       OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_ID_PYEUR = @p AND v.VENTI_DATE_VENTILATION < @fin))
+                  AND (EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.IdClient = c.Id AND f.IdPayeur = @p AND f.DateFacture < @fin)
+                       OR EXISTS (SELECT 1 FROM fac.Ventilation AS v WHERE v.IdClient = c.Id AND v.IdPayeur = @p AND v.DateVentilation < @fin))
                 ORDER BY pc.NumeroProcedure
                 """, ct, new SqlParameter("@p", p.Id), new SqlParameter("@fin", finExclu)))
                 while (await r.ReadAsync(ct))
@@ -1489,19 +1489,19 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
         var avant = new SqlParameter("@avant", dernierJour.AddHours(23).AddMinutes(59).AddSeconds(59));
         var solde = await SoldeAsync(geste, central, mois, ct);
         var provisions = await SommeAsync(geste, """
-            SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-            WHERE c.NumeroCompte = @compte AND v.VENTI_DATE_VENTILATION > @apres AND v.VENTI_DATE_VENTILATION < @avant
+            SELECT ISNULL(SUM(v.Montant), 0) FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+            WHERE c.NumeroCompte = @compte AND v.DateVentilation > @apres AND v.DateVentilation < @avant
             """, ct, new SqlParameter("@compte", p.Compte), apres, avant);
         decimal? factures;
         await using (var r = await geste.LireAsync("""
-            SELECT SUM(f.FACTU_MONTANT_TTC) FROM fac.ClientNomme AS c INNER JOIN v2.FACTURE AS f ON f.FACTU_ID_CLIEN = c.Id
-            WHERE c.Groupe = 'AV' AND f.FACTU_DATE_CREATION > @apres AND f.FACTU_DATE_CREATION < @avant
+            SELECT SUM(f.MontantTtc) FROM fac.ClientNomme AS c INNER JOIN fac.Facture AS f ON f.IdClient = c.Id
+            WHERE c.Groupe = 'AV' AND f.DateFacture > @apres AND f.DateFacture < @avant
             """, ct, new SqlParameter("@apres", mois), new SqlParameter("@avant", avant.Value)))
             factures = await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToDecimal(r.GetValue(0), CultureInfo.InvariantCulture) : null;
         var montant = factures is null ? solde - provisions : provisions - factures.Value + solde;
         montant += await SommeAsync(geste, """
-            SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM fac.ClientNomme AS c INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id
-            WHERE c.Groupe = 'AV' AND v.VENTI_DATE_VENTILATION > @apres AND v.VENTI_DATE_VENTILATION < @avant AND c.NumeroCompte <> @compte
+            SELECT ISNULL(SUM(v.Montant), 0) FROM fac.ClientNomme AS c INNER JOIN fac.Ventilation AS v ON v.IdClient = c.Id
+            WHERE c.Groupe = 'AV' AND v.DateVentilation > @apres AND v.DateVentilation < @avant AND c.NumeroCompte <> @compte
             """, ct, new SqlParameter("@apres", mois), new SqlParameter("@avant", avant.Value), new SqlParameter("@compte", p.Compte));
         var id = await geste.InsererAsync("fac.SoldeClient", "Id", new Dictionary<string, object?>
         {
@@ -1524,17 +1524,17 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
         if (periode)
         {
             solde -= await SommeAsync(geste, """
-                SELECT ISNULL(SUM(f.FACTU_MONTANT_TTC), 0) FROM fac.ClientNomme AS c INNER JOIN v2.FACTURE AS f ON f.FACTU_ID_CLIEN = c.Id
-                WHERE c.Groupe = 'AV' AND f.FACTU_DATE_CREATION >= @d AND f.FACTU_DATE_CREATION < @du
+                SELECT ISNULL(SUM(f.MontantTtc), 0) FROM fac.ClientNomme AS c INNER JOIN fac.Facture AS f ON f.IdClient = c.Id
+                WHERE c.Groupe = 'AV' AND f.DateFacture >= @d AND f.DateFacture < @du
                 """, ct, new SqlParameter("@d", debut), new SqlParameter("@du", du));
             solde += await SommeAsync(geste, """
-                SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-                WHERE c.NumeroCompte = @compte AND v.VENTI_DATE_VENTILATION > @d AND v.VENTI_DATE_VENTILATION < @du
+                SELECT ISNULL(SUM(v.Montant), 0) FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+                WHERE c.NumeroCompte = @compte AND v.DateVentilation > @d AND v.DateVentilation < @du
                 """, ct, new SqlParameter("@compte", p.Compte), new SqlParameter("@d", debut), new SqlParameter("@du", du));
         }
         var provisions = await SommeAsync(geste, """
-            SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-            WHERE c.NumeroCompte = @compte AND v.VENTI_DATE_VENTILATION >= @du AND v.VENTI_DATE_VENTILATION < @au
+            SELECT ISNULL(SUM(v.Montant), 0) FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+            WHERE c.NumeroCompte = @compte AND v.DateVentilation >= @du AND v.DateVentilation < @au
             """, ct, new SqlParameter("@compte", p.Compte), new SqlParameter("@du", du), new SqlParameter("@au", auExclu));
         var filtre = avocat is null ? "" : " AND c.Abrege = @avocat";
         SqlParameter[] Par(DateTime d1, DateTime d2, bool compte) => [new SqlParameter("@du", d1), new SqlParameter("@au", d2),
@@ -1542,12 +1542,12 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
         var lignes = new List<object?[]>();
         var numeroEnCours = "";
         await using (var r = await geste.LireAsync($"""
-            SELECT f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE, f.FACTU_MONTANT_TTC, f.FACTU_MONTANT_TVA, c.Abrege, c.Nom, c.Prenom, c.Civilite, c.NumeroCompte,
-                   au.ARTUT_LIBELLE, au.ARTUT_COMMENTAIRE, au.ARTUT_PRIX_UHT, au.ARTUT_QUANTITE, au.ARTUT_MONTANT_INPI, au.ARTUT_MONTANT_BODACC, au.ARTUT_MONTANT_AUTRE
-            FROM v2.ARTICLE_UTILISE AS au INNER JOIN fac.ClientNomme AS c ON c.Id = au.ARTUT_ID_CLIEN
-            INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
-            WHERE c.Groupe = 'AV' AND f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @au{filtre}
-            ORDER BY c.Abrege, f.FACTU_NUMERO_FACTURE
+            SELECT f.DateFacture AS FACTU_DATE_CREATION, f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.MontantTtc AS FACTU_MONTANT_TTC, f.MontantTva AS FACTU_MONTANT_TVA, c.Abrege, c.Nom, c.Prenom, c.Civilite, c.NumeroCompte,
+                   au.Libelle AS ARTUT_LIBELLE, au.Commentaire AS ARTUT_COMMENTAIRE, au.PrixUnitaire AS ARTUT_PRIX_UHT, au.Quantite AS ARTUT_QUANTITE, au.MontantInpi AS ARTUT_MONTANT_INPI, au.MontantBodacc AS ARTUT_MONTANT_BODACC, au.MontantAutre AS ARTUT_MONTANT_AUTRE
+            FROM fac.LigneFacture AS au INNER JOIN fac.ClientNomme AS c ON c.Id = au.IdClient
+            INNER JOIN fac.Facture AS f ON f.NumeroFacture = au.NumeroFacture
+            WHERE c.Groupe = 'AV' AND f.DateFacture >= @du AND f.DateFacture < @au{filtre}
+            ORDER BY c.Abrege, f.NumeroFacture
             """, ct, Par(du, auExclu, false)))
             while (await r.ReadAsync(ct))
             {
@@ -1565,10 +1565,10 @@ internal sealed class EcrivainCentralisationAvocats : IEcrivainEcran
             return IssueGeste.Refuser(periode ? "Aucun mouvement n'a été trouvé sur la période choisie. Impression annulée."
                                               : "Aucun mouvement n'a été trouvé sur la période. Impression annulée.");
         await using (var r = await geste.LireAsync($"""
-            SELECT c.Abrege, c.Nom, c.Prenom, c.Civilite, c.NumeroCompte, e.ENCMT_MODE_PAIEMENT, e.ENCMT_NUMERO_TITRE, v.VENTI_DATE_VENTILATION, v.VENTI_MONTANT
-            FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN v2.ENCAISSEMENT AS e ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-            WHERE c.Groupe = 'AV' AND c.NumeroCompte <> @compte AND v.VENTI_DATE_VENTILATION >= @du AND v.VENTI_DATE_VENTILATION < @au{filtre}
-            ORDER BY v.VENTI_ID_VENTI
+            SELECT c.Abrege, c.Nom, c.Prenom, c.Civilite, c.NumeroCompte, e.ModePaiement AS ENCMT_MODE_PAIEMENT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, v.DateVentilation AS VENTI_DATE_VENTILATION, v.Montant AS VENTI_MONTANT
+            FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient INNER JOIN fac.Encaissement AS e ON v.IdEncaissement = e.Id
+            WHERE c.Groupe = 'AV' AND c.NumeroCompte <> @compte AND v.DateVentilation >= @du AND v.DateVentilation < @au{filtre}
+            ORDER BY v.Id
             """, ct, Par(encDu, encAuExclu, true)))
             while (await r.ReadAsync(ct))
             {

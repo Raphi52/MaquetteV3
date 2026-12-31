@@ -187,24 +187,24 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
                           ChampVentilations = "Ventilations";
 
     private const string Fiche = """
-        SELECT e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_DESIGNATION_PAYEUR,
-               e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS, e.ENCMT_COMMENTAIRE, e.ENCMT_DATE_COMPTABILISATION,
-               COALESCE(mp.Libelle, e.ENCMT_MODE_PAIEMENT) AS Mode,
+        SELECT e.Id AS ENCMT_ID_ENCMT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR,
+               e.NomBanque AS ENCMT_DESIGNATION_BANQUE, e.NumeroRemise AS ENCMT_REMIS, e.Commentaire AS ENCMT_COMMENTAIRE, e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION,
+               COALESCE(mp.Libelle, e.ModePaiement) AS Mode,
                LTRIM(RTRIM(CONCAT(u.Prenom, ' ', u.Nom))) AS Agent
-        FROM v2.ENCAISSEMENT AS e
-        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
-        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
-        WHERE e.ENCMT_ID_ENCMT = @id
+        FROM fac.Encaissement AS e
+        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
+        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+        WHERE e.Id = @id
         """;
 
     private const string Ventilations = """
-        SELECT v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_DATE_VENTILATION, v.VENTI_ID_AFFRE, c.Abrege, c.Nom,
+        SELECT v.Id AS VENTI_ID_VENTI, v.Montant AS VENTI_MONTANT, v.DateVentilation AS VENTI_DATE_VENTILATION, v.IdAffaire AS VENTI_ID_AFFRE, c.Abrege, c.Nom,
                p.Libelle AS PYEUR_LIBELLE, p.EstPrincipal AS PYEUR_IS_PRINCIPAL
-        FROM v2.VENTILATION AS v
-        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-        LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR
-        WHERE v.VENTI_ID_ENCMT = @id
-        ORDER BY v.VENTI_ID_VENTI
+        FROM fac.Ventilation AS v
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+        LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.IdPayeur
+        WHERE v.IdEncaissement = @id
+        ORDER BY v.Id
         """;
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)

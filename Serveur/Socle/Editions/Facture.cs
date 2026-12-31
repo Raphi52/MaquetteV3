@@ -307,10 +307,10 @@ public static class Facture
         debit += montant;
         // Les autres factures de l'affaire pour le meme client (Affaire.Factures : FACTURE jointe a DEMANDE par son numero, DMND_ID_AFFRE).
         await using (var cmd = cn.Commande("""
-            SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, ISNULL(f.FACTU_MONTANT_TTC, 0)
-            FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-            WHERE d.IdAffaire = @a AND f.FACTU_ID_CLIEN = @c AND f.FACTU_NUMERO_FACTURE <> @n
-            ORDER BY f.FACTU_NUMERO_FACTURE
+            SELECT f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.DateFacture AS FACTU_DATE_CREATION, ISNULL(f.MontantTtc, 0)
+            FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+            WHERE d.IdAffaire = @a AND f.IdClient = @c AND f.NumeroFacture <> @n
+            ORDER BY f.NumeroFacture
             """))
         {
             cmd.Parameters.AddWithValue("@a", idAffaire);
@@ -327,11 +327,11 @@ public static class Facture
         // Les encaissements de l'affaire, et de chacun ses ventilations sur l'affaire pour le client de la facture.
         var encaissements = new List<(int Id, decimal Montant, string Titre, string Source, string IdExterne, string Payeur, string Mode)>();
         await using (var cmd = cn.Commande("""
-            SELECT e.ENCMT_ID_ENCMT, ISNULL(e.ENCMT_MONTANT, 0), ISNULL(e.ENCMT_NUMERO_TITRE, ''), ISNULL(e.ENCMT_EXT_SOURCE, ''), ISNULL(e.ENCMT_EXT_ID, ''),
-                   ISNULL(e.ENCMT_DESIGNATION_PAYEUR, ''), ISNULL(mp.Libelle, '')
-            FROM v2.ENCAISSEMENT AS e LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
-            WHERE e.ENCMT_ID_ENCMT IN (SELECT v.VENTI_ID_ENCMT FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = @a)
-            ORDER BY e.ENCMT_ID_ENCMT
+            SELECT e.Id AS ENCMT_ID_ENCMT, ISNULL(e.Montant, 0), ISNULL(e.NumeroTitre, ''), ISNULL(e.SourceExterne, ''), ISNULL(e.IdExterne, ''),
+                   ISNULL(e.NomPayeur, ''), ISNULL(mp.Libelle, '')
+            FROM fac.Encaissement AS e LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
+            WHERE e.Id IN (SELECT v.IdEncaissement FROM fac.Ventilation AS v WHERE v.IdAffaire = @a)
+            ORDER BY e.Id
             """))
         {
             cmd.Parameters.AddWithValue("@a", idAffaire);
@@ -343,8 +343,8 @@ public static class Facture
         {
             var ventilations = new List<(int Affaire, int Client, decimal Montant, DateTime Date)>();
             await using (var cmd = cn.Commande("""
-                SELECT ISNULL(VENTI_ID_AFFRE, 0), ISNULL(VENTI_ID_CLIEN, 0), ISNULL(VENTI_MONTANT, 0), VENTI_DATE_VENTILATION
-                FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = @e ORDER BY VENTI_ID_VENTI
+                SELECT ISNULL(IdAffaire, 0), ISNULL(IdClient, 0), ISNULL(Montant, 0), DateVentilation AS VENTI_DATE_VENTILATION
+                FROM fac.Ventilation WHERE IdEncaissement = @e ORDER BY Id
                 """))
             {
                 cmd.Parameters.AddWithValue("@e", e.Id);
@@ -415,7 +415,7 @@ public static class Facture
                 if (await r.ReadAsync(ct)) (walli, inpi) = (r.IsDBNull(0) ? null : r.GetDecimal(0), r.IsDBNull(1) ? null : r.GetDecimal(1));
             }
             var ventilationsInpi = await CompterAsync(cn, """
-                SELECT COUNT(*) FROM v2.VENTILATION AS v INNER JOIN v2.INPI_REVERSEMENTS AS i ON i.INPIRV_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_AFFRE = @a
+                SELECT COUNT(*) FROM fac.Ventilation AS v INNER JOIN fac.ReversementInpi AS i ON i.IdEncaissement = v.IdEncaissement WHERE v.IdAffaire = @a
                 """, idAffaire, ct);
             var montantWalli = walli is { } w ? (double)w : 0;
             var montantInpi = inpi is not { } ip || ventilationsInpi > 0 ? 0 : (double)ip;
@@ -471,7 +471,7 @@ public static class Facture
                             texte = "En attente d'un versement de " + Montant(Math.Abs(montantInpi > solde ? solde : montantInpi)) + " par guichet-unique.inpi.fr"
                                     + Environment.NewLine + "Vous n'avez rien à payer" + Environment.NewLine;
                             if (Math.Abs(montantInpi - solde) > 0.05
-                                && ventilationsInpi == await CompterAsync(cn, "SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = @a", idAffaire, ct))
+                                && ventilationsInpi == await CompterAsync(cn, "SELECT COUNT(*) FROM fac.Ventilation WHERE IdAffaire = @a", idAffaire, ct))
                                 texte += "Le remboursement vous sera reversé par le site guichet-unique.inpi.fr";
                         }
                         else
@@ -1130,7 +1130,7 @@ public static class Facture
     private static async Task<string?> NumeroFactureAsync(SqlConnection cn, string? numeroDemande, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(numeroDemande)) return null;
-        await using var cmd = new SqlCommand("SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @d ORDER BY FACTU_NUMERO_FACTURE", cn);
+        await using var cmd = new SqlCommand("SELECT TOP (1) NumeroFacture AS FACTU_NUMERO_FACTURE FROM fac.Facture WHERE NumeroDemande = @d ORDER BY NumeroFacture", cn);
         cmd.Parameters.AddWithValue("@d", numeroDemande);
         return await cmd.ExecuteScalarAsync(ct) as string;
     }

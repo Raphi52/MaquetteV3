@@ -152,9 +152,9 @@ internal static class EncaissementsExpresso
             foreach (var v in ventilations.Where(v => v.Affaire is not null && v.Client is not null).DistinctBy(v => v.Affaire))
             {
                 await using var r = await geste.LireAsync("""
-                    SELECT ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-                                   WHERE d.IdAffaire = @a AND f.FACTU_ID_CLIEN = @c), 0)
-                         - ISNULL((SELECT SUM(VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = @a AND VENTI_ID_ENCMT <> @e AND VENTI_ID_CLIEN = @c), 0)
+                    SELECT ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+                                   WHERE d.IdAffaire = @a AND f.IdClient = @c), 0)
+                         - ISNULL((SELECT SUM(Montant) FROM fac.Ventilation WHERE IdAffaire = @a AND IdEncaissement <> @e AND IdClient = @c), 0)
                     """, ct, new SqlParameter("@a", v.Affaire), new SqlParameter("@c", v.Client), new SqlParameter("@e", e.Id));
                 if (await r.ReadAsync(ct) && Convert.ToDecimal(r.GetValue(0), CultureInfo.InvariantCulture) > 0m)
                     return $"Vous n'avez pas le droit de {action.Verbe} un encaissement déjà utilisé.";
@@ -225,7 +225,7 @@ internal static class EncaissementsExpresso
             if (clients.Attente is { } attente && v.Client == attente && clients.Annulation is { } annulation)
             {
                 client = annulation;
-                await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_CLIEN = @c WHERE VENTI_ID_VENTI = @v", ct,
+                await geste.EcrireAsync("UPDATE fac.Ventilation SET IdClient = @c WHERE Id = @v", ct,
                     new SqlParameter("@c", annulation), new SqlParameter("@v", v.Id));
             }
             await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
@@ -441,7 +441,7 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
             return IssueGeste.Refuser(erreurs.Count > 0 && lus.Count == 0 ? erreurs[0].Message : "Le commentaire est déjà celui-là : rien n'est modifié.", erreurs);
         foreach (var e in changes)
         {
-            await geste.EcrireAsync("UPDATE v2.ENCAISSEMENT SET ENCMT_COMMENTAIRE = @c WHERE ENCMT_ID_ENCMT = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Encaissement SET Commentaire = @c WHERE Id = @id", ct,
                 new SqlParameter("@c", commentaire.Length == 0 ? DBNull.Value : commentaire), new SqlParameter("@id", e.Id));
             var cle = e.Id.ToString(CultureInfo.InvariantCulture);
             ecrits.Add(cle);
@@ -471,8 +471,8 @@ internal sealed class EcrivainGestionCommerciale : IEcrivainEcran
             if (await EncaissementsExpresso.LireAsync(geste, id, ct) is not { } e) { erreurs.Add(IssueGeste.Ligne(cle, "L'encaissement choisi n'a pas pu être trouvé.")); continue; }
             string? client = null;
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom, ' ', c.Prenom))) FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-                WHERE v.VENTI_ID_ENCMT = @id ORDER BY v.VENTI_ID_VENTI
+                SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Civilite, ' ', c.Nom, ' ', c.Prenom))) FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+                WHERE v.IdEncaissement = @id ORDER BY v.Id
                 """, ct, new SqlParameter("@id", id)))
                 if (await r.ReadAsync(ct)) client = r.IsDBNull(0) ? "" : r.GetString(0);
             if (client is null) { erreurs.Add(IssueGeste.Ligne(cle, "Le client lié à cet encaissement n'a pas pu être trouvé.")); continue; }
@@ -772,16 +772,16 @@ internal sealed class EcrivainRechercheEncaissements : IEcrivainEcran
         var lignes = new List<object?[]>();
         // Des entiers relus ci-dessus : la liste IN ne porte aucun texte saisi. L'ordre de la recherche (LecteurEncaissements.Requete).
         await using (var r = await geste.LireAsync($"""
-            SELECT e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_DESIGNATION_PAYEUR,
-                   e.ENCMT_REMIS, e.ENCMT_COMMENTAIRE, e.ENCMT_EXT_SOURCE, e.ENCMT_EXT_ID, e.ENCMT_EXT_DATE, u.CompteWindows, c.Abrege, c.Nom,
-                   CASE WHEN p.EstPrincipal = 0 THEN p.Libelle END AS TiersPayeur, v.VENTI_ID_AFFRE, e.ENCMT_MONTANT, v.VENTI_MONTANT
-            FROM v2.ENCAISSEMENT AS e
-            LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-            LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-            LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR
-            LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
-            WHERE e.ENCMT_ID_ENCMT IN ({string.Join(", ", ids)})
-            ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_MONTANT, e.ENCMT_NUMERO_TITRE, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI
+            SELECT e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.ModePaiement AS ENCMT_MODE_PAIEMENT, e.NomBanque AS ENCMT_DESIGNATION_BANQUE, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR,
+                   e.NumeroRemise AS ENCMT_REMIS, e.Commentaire AS ENCMT_COMMENTAIRE, e.SourceExterne AS ENCMT_EXT_SOURCE, e.IdExterne, e.DateExterne, u.CompteWindows, c.Abrege, c.Nom,
+                   CASE WHEN p.EstPrincipal = 0 THEN p.Libelle END AS TiersPayeur, v.IdAffaire AS VENTI_ID_AFFRE, e.Montant AS ENCMT_MONTANT, v.Montant AS VENTI_MONTANT
+            FROM fac.Encaissement AS e
+            LEFT JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+            LEFT JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+            LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.IdPayeur
+            LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+            WHERE e.Id IN ({string.Join(", ", ids)})
+            ORDER BY e.DateEncaissement DESC, e.Montant, e.NumeroTitre, e.Id, v.Id
             """, ct))
             while (await r.ReadAsync(ct))
             {
@@ -811,9 +811,9 @@ internal sealed class EcrivainRechercheEncaissements : IEcrivainEcran
             decimal? montant = null;
             var ventilations = new List<(int Id, decimal Montant)>();
             await using (var r = await geste.LireAsync("""
-                SELECT e.ENCMT_MONTANT, v.VENTI_ID_VENTI, v.VENTI_MONTANT FROM v2.ENCAISSEMENT AS e WITH (UPDLOCK, HOLDLOCK)
-                LEFT JOIN v2.VENTILATION AS v WITH (UPDLOCK, HOLDLOCK) ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-                WHERE e.ENCMT_ID_ENCMT = @id ORDER BY v.VENTI_ID_VENTI
+                SELECT e.Montant AS ENCMT_MONTANT, v.Id AS VENTI_ID_VENTI, v.Montant AS VENTI_MONTANT FROM fac.Encaissement AS e WITH (UPDLOCK, HOLDLOCK)
+                LEFT JOIN fac.Ventilation AS v WITH (UPDLOCK, HOLDLOCK) ON v.IdEncaissement = e.Id
+                WHERE e.Id = @id ORDER BY v.Id
                 """, ct, new SqlParameter("@id", id)))
                 while (await r.ReadAsync(ct))
                 {
@@ -826,7 +826,7 @@ internal sealed class EcrivainRechercheEncaissements : IEcrivainEcran
             if (ventilations.All(v => v.Montant != 0m)) { erreurs.Add(IssueGeste.Ligne(cle, SansAnomalie)); continue; }
             if (ventilations.Count > 1) { erreurs.Add(IssueGeste.Ligne(cle, Multiples)); continue; }
             var (idVenti, avant) = ventilations[0];
-            await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_MONTANT = @montant WHERE VENTI_ID_ENCMT = @id", ct,
+            await geste.EcrireAsync("UPDATE fac.Ventilation SET Montant = @montant WHERE IdEncaissement = @id", ct,
                 new SqlParameter("@montant", montant.Value), new SqlParameter("@id", id));
             traces.Add(new TraceGeste("encaissement", $"la ventilation n° {idVenti} de l'encaissement n° {id}", idVenti.ToString(CultureInfo.InvariantCulture),
                 "a modifie", new { Montant = avant }, new { Montant = montant.Value }));

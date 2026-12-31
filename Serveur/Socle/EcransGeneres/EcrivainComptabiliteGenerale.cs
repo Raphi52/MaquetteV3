@@ -1023,11 +1023,11 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
             var (piece, journal, exercice, refus) = await TransfererAsync(geste, remis, jour, grouper, ct);
             if (piece is null) { erreurs.Add(IssueGeste.Ligne(cle, refus!)); continue; }
             var ids = new List<int>();
-            await using (var r = await geste.LireAsync("SELECT ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WHERE ENCMT_REMIS = @n AND ENCMT_DATE_COMPTABILISATION IS NULL", ct,
+            await using (var r = await geste.LireAsync("SELECT Id AS ENCMT_ID_ENCMT FROM fac.Encaissement WHERE NumeroRemise = @n AND DateComptabilisation IS NULL", ct,
                              new SqlParameter("@n", numero)))
                 while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
             // Lancertransfert (:381-385) : tous les encaissements du remis, à maintenant.
-            await geste.EcrireAsync("UPDATE v2.ENCAISSEMENT SET ENCMT_DATE_COMPTABILISATION = @maintenant WHERE ENCMT_REMIS = @n", ct,
+            await geste.EcrireAsync("UPDATE fac.Encaissement SET DateComptabilisation = @maintenant WHERE NumeroRemise = @n", ct,
                 new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@n", numero));
             await SignatureNf525V2.EncaissementsModifiesAsync(geste, [.. ids], ct);
             traces.Add(new TraceGeste("encaissement", $"le remis n° {numero}", cle, "a valide", null,
@@ -1098,9 +1098,9 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
         {
             var encaissements = new List<(int Id, decimal Montant, string? Payeur, string? Titre, string? Commentaire, string Mode)>();
             await using (var r = await geste.LireAsync("""
-                SELECT e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_NUMERO_TITRE, e.ENCMT_COMMENTAIRE, e.ENCMT_MODE_PAIEMENT
-                FROM v2.ENCAISSEMENT AS e INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
-                WHERE e.ENCMT_REMIS = @n ORDER BY e.ENCMT_NUMERO_TITRE, e.ENCMT_ID_ENCMT
+                SELECT e.Id AS ENCMT_ID_ENCMT, e.Montant AS ENCMT_MONTANT, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.Commentaire AS ENCMT_COMMENTAIRE, e.ModePaiement AS ENCMT_MODE_PAIEMENT
+                FROM fac.Encaissement AS e INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
+                WHERE e.NumeroRemise = @n ORDER BY e.NumeroTitre, e.Id
                 """, ct, new SqlParameter("@n", remis.Numero)))
                 while (await r.ReadAsync(ct))
                 {
@@ -1133,8 +1133,8 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
     private static async Task<string> ClientAsync(GesteEnCours geste, int encaissement, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) c.Abrege, c.Nom, c.Prenom, e.ENCMT_COMMENTAIRE FROM fac.ClientNomme AS c INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id
-            INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_ENCMT = @e
+            SELECT TOP (1) c.Abrege, c.Nom, c.Prenom, e.Commentaire AS ENCMT_COMMENTAIRE FROM fac.ClientNomme AS c INNER JOIN fac.Ventilation AS v ON v.IdClient = c.Id
+            INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE v.IdEncaissement = @e
             """, ct, new SqlParameter("@e", encaissement));
         if (!await r.ReadAsync(ct)) return "";
         return FormeLigne.Texte(r, "Abrege").Trim() == "DGREFFE" ? " - " + FormeLigne.Texte(r, "ENCMT_COMMENTAIRE")
@@ -1517,20 +1517,20 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
     {
         var (debut, fin) = (jour, jour.AddDays(1).AddSeconds(-1));
         var factures = await geste.EcrireAsync("""
-            UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = @maintenant
-            WHERE FACTU_DATE_COMPTABILISATION IS NULL AND FACTU_DATE_CREATION <= @fin AND FACTU_DATE_CREATION >= @debut
+            UPDATE fac.Facture SET DateComptabilisation = @maintenant
+            WHERE DateComptabilisation IS NULL AND DateFacture <= @fin AND DateFacture >= @debut
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@debut", debut), new SqlParameter("@fin", fin));
         // Les encaissements (:44-58) : ceux du jour ; en trésorerie, les REG et PV encaissés au plus tard ce jour.
         var filtre = tresorerie
-            ? "ENCMT_DATE_COMPTABILISATION IS NULL AND ENCMT_DATE_ENCAISSEMENT <= @fin AND (ENCMT_MODE_PAIEMENT = 'REG' OR ENCMT_MODE_PAIEMENT = 'PV')"
-            : "ENCMT_DATE_COMPTABILISATION IS NULL AND ENCMT_DATE_ENCAISSEMENT <= @fin AND ENCMT_DATE_ENCAISSEMENT >= @debut";
+            ? "DateComptabilisation IS NULL AND DateEncaissement <= @fin AND (ModePaiement = 'REG' OR ModePaiement = 'PV')"
+            : "DateComptabilisation IS NULL AND DateEncaissement <= @fin AND DateEncaissement >= @debut";
         var ids = new List<int>();
-        await using (var r = await geste.LireAsync($"SELECT ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WITH (UPDLOCK) WHERE {filtre}", ct,
+        await using (var r = await geste.LireAsync($"SELECT Id AS ENCMT_ID_ENCMT FROM fac.Encaissement WITH (UPDLOCK) WHERE {filtre}", ct,
                          new SqlParameter("@debut", debut), new SqlParameter("@fin", fin)))
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
         if (ids.Count > 0)
         {
-            await geste.EcrireAsync($"UPDATE v2.ENCAISSEMENT SET ENCMT_DATE_COMPTABILISATION = @maintenant WHERE {filtre}", ct,
+            await geste.EcrireAsync($"UPDATE fac.Encaissement SET DateComptabilisation = @maintenant WHERE {filtre}", ct,
                 new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@debut", debut), new SqlParameter("@fin", fin));
             // Le déclencheur NF525 de RIG v2 (AFTER UPDATE) : un encaissement modifié et pas encore signé entre dans la file.
             await SignatureNf525V2.EncaissementsModifiesAsync(geste, [.. ids], ct);
@@ -1566,19 +1566,19 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
         var cas = new List<(int Affaire, decimal Solde)>();
         await using (var r = await geste.LireAsync("""
             SELECT DISTINCT myDmnd.IdAffaire AS DMND_ID_AFFRE,
-                   (SELECT ISNULL(SUM(VENTI_MONTANT), 0) FROM v2.VENTILATION WHERE VENTI_DATE_VENTILATION < @selarl AND VENTI_ID_CLIEN = myFact.FACTU_ID_CLIEN
-                    AND VENTI_ID_AFFRE = myDmnd.IdAffaire) AS EncaissAvSELARL,
-                   (SELECT ISNULL(SUM(SFact.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS SFact INNER JOIN rcs.Demande AS sDem ON sDem.NumeroDemande = SFact.FACTU_NUM_DEMANDE
-                    WHERE sDem.IdAffaire = myDmnd.IdAffaire AND SFact.FACTU_DATE_CREATION < @selarl AND SFact.FACTU_ID_CLIEN = myFact.FACTU_ID_CLIEN) AS FactAvSELARL
-            FROM v2.FACTURE AS myFact INNER JOIN fac.ClientNomme AS c ON c.Id = myFact.FACTU_ID_CLIEN
-            INNER JOIN rcs.Demande AS myDmnd ON myDmnd.NumeroDemande = myFact.FACTU_NUM_DEMANDE
-            WHERE myFact.FACTU_DATE_COMPTABILISATION IS NULL AND myFact.FACTU_DATE_CREATION <= @finJour AND myFact.FACTU_DATE_CREATION >= @jour
+                   (SELECT ISNULL(SUM(Montant), 0) FROM fac.Ventilation WHERE DateVentilation < @selarl AND IdClient = myFact.IdClient
+                    AND IdAffaire = myDmnd.IdAffaire) AS EncaissAvSELARL,
+                   (SELECT ISNULL(SUM(SFact.MontantTtc), 0) FROM fac.Facture AS SFact INNER JOIN rcs.Demande AS sDem ON sDem.NumeroDemande = SFact.NumeroDemande
+                    WHERE sDem.IdAffaire = myDmnd.IdAffaire AND SFact.DateFacture < @selarl AND SFact.IdClient = myFact.IdClient) AS FactAvSELARL
+            FROM fac.Facture AS myFact INNER JOIN fac.ClientNomme AS c ON c.Id = myFact.IdClient
+            INNER JOIN rcs.Demande AS myDmnd ON myDmnd.NumeroDemande = myFact.NumeroDemande
+            WHERE myFact.DateComptabilisation IS NULL AND myFact.DateFacture <= @finJour AND myFact.DateFacture >= @jour
               AND c.Type = 'D'
-              AND NOT EXISTS (SELECT * FROM v2.ARTICLE_UTILISE INNER JOIN v2.FACTURE AS f2 ON f2.FACTU_NUM_DEMANDE = ARTUT_NUM_DEMANDE
-                              WHERE ARTUT_NUMERO_FACTURE IS NOT NULL AND ARTUT_ID_AFFRE = myDmnd.IdAffaire
-                                AND f2.FACTU_DATE_CREATION < @jour AND f2.FACTU_DATE_CREATION >= @selarl)
-              AND EXISTS (SELECT * FROM v2.VENTILATION WHERE VENTI_DATE_VENTILATION < @selarl AND VENTI_ID_CLIEN = myFact.FACTU_ID_CLIEN
-                          AND VENTI_ID_AFFRE = myDmnd.IdAffaire)
+              AND NOT EXISTS (SELECT * FROM fac.LigneFacture INNER JOIN fac.Facture AS f2 ON f2.NumeroDemande = LigneFacture.NumeroDemande
+                              WHERE LigneFacture.NumeroFacture IS NOT NULL AND LigneFacture.IdAffaire = myDmnd.IdAffaire
+                                AND f2.DateFacture < @jour AND f2.DateFacture >= @selarl)
+              AND EXISTS (SELECT * FROM fac.Ventilation WHERE DateVentilation < @selarl AND IdClient = myFact.IdClient
+                          AND IdAffaire = myDmnd.IdAffaire)
             """, ct, new SqlParameter("@selarl", PassageSelarl5902), new SqlParameter("@jour", jour), new SqlParameter("@finJour", finJour)))
             while (await r.ReadAsync(ct))
                 cas.Add((Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture),
@@ -1612,12 +1612,12 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
         var (debut, fin) = (jour, jour.AddDays(1).AddSeconds(-1));
         decimal ttc = 0, emol = 0, inpi = 0, bodacc = 0, autres = 0;
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM v2.FACTURE WHERE FACTU_DATE_COMPTABILISATION IS NULL AND FACTU_DATE_CREATION <= @fin
-                           AND FACTU_DATE_CREATION >= @debut), 0) AS Ttc,
-                   ISNULL(SUM(a.ARTUT_PRIX_UHT * a.ARTUT_QUANTITE), 0) AS Emol, ISNULL(SUM(a.ARTUT_MONTANT_INPI), 0) AS Inpi,
-                   ISNULL(SUM(a.ARTUT_MONTANT_BODACC), 0) AS Bodacc, ISNULL(SUM(a.ARTUT_MONTANT_AUTRE), 0) AS Autre
-            FROM v2.FACTURE AS f INNER JOIN v2.ARTICLE_UTILISE AS a ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
-            WHERE f.FACTU_DATE_COMPTABILISATION IS NULL AND f.FACTU_DATE_CREATION <= @fin AND f.FACTU_DATE_CREATION >= @debut
+            SELECT ISNULL((SELECT SUM(MontantTtc) FROM fac.Facture WHERE DateComptabilisation IS NULL AND DateFacture <= @fin
+                           AND DateFacture >= @debut), 0) AS Ttc,
+                   ISNULL(SUM(a.PrixUnitaire * a.Quantite), 0) AS Emol, ISNULL(SUM(a.MontantInpi), 0) AS Inpi,
+                   ISNULL(SUM(a.MontantBodacc), 0) AS Bodacc, ISNULL(SUM(a.MontantAutre), 0) AS Autre
+            FROM fac.Facture AS f INNER JOIN fac.LigneFacture AS a ON f.NumeroFacture = a.NumeroFacture
+            WHERE f.DateComptabilisation IS NULL AND f.DateFacture <= @fin AND f.DateFacture >= @debut
             """, ct, new SqlParameter("@debut", debut), new SqlParameter("@fin", fin)))
             if (await r.ReadAsync(ct))
             {
@@ -2580,8 +2580,8 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
             int? affaire = null;
             var trouvee = false;
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) a.ARTUT_ID_AFFRE FROM v2.FACTURE AS f WITH (UPDLOCK) INNER JOIN v2.ARTICLE_UTILISE AS a ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE
-                LEFT JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE f.FACTU_NUMERO_FACTURE = @n AND d.NumeroDemande IS NULL
+                SELECT TOP (1) a.IdAffaire AS ARTUT_ID_AFFRE FROM fac.Facture AS f WITH (UPDLOCK) INNER JOIN fac.LigneFacture AS a ON f.NumeroFacture = a.NumeroFacture
+                LEFT JOIN rcs.Demande AS d ON f.NumeroDemande = d.NumeroDemande WHERE f.NumeroFacture = @n AND d.NumeroDemande IS NULL
                 """, ct, new SqlParameter("@n", numero)))
                 if (await r.ReadAsync(ct)) { trouvee = true; affaire = r.IsDBNull(0) ? null : Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture); }
             if (!trouvee) { erreurs.Add(IssueGeste.Ligne(numero, $"La facture {numero} a déjà une demande, ou n'a pas d'article : relisez la liste.")); continue; }
@@ -2594,8 +2594,8 @@ internal sealed class EcrivainCorrectionErreur : IEcrivainEcran
             };
             var (idDemande, refus) = await CreationV2.InsererDemandeAvecArriveeAsync(geste, "FACT", "V", valeurs, ct);
             if (idDemande is null) return IssueGeste.Refuser("Votre demande n'a pu aboutir : une incompatibilité a été détectée dans la base de donnée. " + refus);
-            await geste.EcrireAsync("UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUM_DEMANDE = @d WHERE ARTUT_NUMERO_FACTURE = @n", ct, new SqlParameter("@d", num), new SqlParameter("@n", numero));
-            await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_NUM_DEMANDE = @d WHERE FACTU_NUMERO_FACTURE = @n", ct, new SqlParameter("@d", num), new SqlParameter("@n", numero));
+            await geste.EcrireAsync("UPDATE fac.LigneFacture SET NumeroDemande = @d WHERE NumeroFacture = @n", ct, new SqlParameter("@d", num), new SqlParameter("@n", numero));
+            await geste.EcrireAsync("UPDATE fac.Facture SET NumeroDemande = @d WHERE NumeroFacture = @n", ct, new SqlParameter("@d", num), new SqlParameter("@n", numero));
             await SignatureNf525V2.FacturesModifieesAsync(geste, [numero], ct);
             faites.Add(numero);
             traces.Add(new TraceGeste("demande", $"la demande {num} de la facture {numero}", num, "a cree", null, new { Facture = numero, Affaire = affaire, Demande = num }));
@@ -2670,9 +2670,9 @@ internal static class ClotureExerciceV2
         {
             // Tous les encaissements de l'exercice remis et comptabilisés (:1462-1475).
             await using (var r = await geste.LireAsync("""
-                SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
-                WHERE e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
-                  AND (e.ENCMT_DATE_COMPTABILISATION IS NULL OR (e.ENCMT_REMIS IS NULL AND e.ENCMT_MODE_PAIEMENT <> 'PV' AND e.ENCMT_MODE_PAIEMENT <> 'REG'))
+                SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.ModePaiement AS mp ON e.ModePaiement = mp.Code
+                WHERE e.DateEncaissement BETWEEN @du AND @au
+                  AND (e.DateComptabilisation IS NULL OR (e.NumeroRemise IS NULL AND e.ModePaiement <> 'PV' AND e.ModePaiement <> 'REG'))
                 """, ct, new SqlParameter("@du", exo.Ouverture.Date), new SqlParameter("@au", fermeture.AddDays(1).AddTicks(-1))))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                     return IssueGeste.Refuser("Tous les encaissements de l'exercice doivent être remis en banque et comptabilisés. Le traitement en cours est annulé.");

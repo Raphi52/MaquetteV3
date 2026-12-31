@@ -338,7 +338,7 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Encaissement");
         if (idEncaissement is not int id || await Ligne("""
-                SELECT ENCMT_ID_ENCMT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_MONTANT, ENCMT_MODE_PAIEMENT, ENCMT_NUMERO_TITRE FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = @e
+                SELECT Id AS ENCMT_ID_ENCMT, DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, NomPayeur AS ENCMT_DESIGNATION_PAYEUR, Montant AS ENCMT_MONTANT, ModePaiement AS ENCMT_MODE_PAIEMENT, NumeroTitre AS ENCMT_NUMERO_TITRE FROM fac.Encaissement WHERE Id = @e
                 """, ("@e", id)) is not { } e) return;
         var titre = T(e, "ENCMT_NUMERO_TITRE");
         etape.Operation("Encaissement").Ult("5E - Encaissement", T(e, "ENCMT_ID_ENCMT")).Ult("date encaissement", T(e, "ENCMT_DATE_ENCAISSEMENT")).Ult("payeur", T(e, "ENCMT_DESIGNATION_PAYEUR"))

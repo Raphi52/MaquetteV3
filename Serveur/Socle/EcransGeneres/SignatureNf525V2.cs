@@ -52,8 +52,8 @@ internal static class SignatureNf525V2
         if (ids.Count == 0 || !await DemandeClotureeV2.TableAsync(geste, Table, ct)) return 0;
         var nonSignes = new List<int>();
         await using (var r = await geste.LireAsync($"""
-            SELECT ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN ({string.Join(", ", ids.Distinct().Select(i => i.ToString(CultureInfo.InvariantCulture)))})
-              AND (ENCMT_SIGN_ELEC IS NULL OR ENCMT_SIGN_ELEC = '') ORDER BY ENCMT_ID_ENCMT
+            SELECT Id AS ENCMT_ID_ENCMT FROM fac.Encaissement WHERE Id IN ({string.Join(", ", ids.Distinct().Select(i => i.ToString(CultureInfo.InvariantCulture)))})
+              AND (SignatureV2 IS NULL OR SignatureV2 = '') ORDER BY Id
             """, ct))
             while (await r.ReadAsync(ct)) nonSignes.Add(r.GetInt32(0));
         foreach (var id in nonSignes) await PoserAsync(geste, id.ToString(CultureInfo.InvariantCulture), SourceEncaissement, ct);
@@ -71,8 +71,8 @@ internal static class SignatureNf525V2
         foreach (var numero in numeros.Distinct())
         {
             await using var r = await geste.LireAsync($"""
-                SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = @n
-                  AND EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = @n{(signature ? " AND (f.FACTU_SIGN_ELEC IS NULL OR f.FACTU_SIGN_ELEC = '')" : "")})
+                SELECT COUNT(*) FROM fac.LigneFacture WHERE NumeroFacture = @n
+                  AND EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.NumeroFacture = @n{(signature ? " AND (f.SignatureV2 IS NULL OR f.SignatureV2 = '')" : "")})
                 """, ct, new Microsoft.Data.SqlClient.SqlParameter("@n", numero));
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0) aPoser.Add(numero);
         }

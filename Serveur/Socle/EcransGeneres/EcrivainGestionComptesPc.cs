@@ -157,8 +157,8 @@ internal sealed class LecteurGestionComptesPc : IRechercheEcran
     internal static string Requete(string filtres) => $"""
         SELECT TOP (@plafond) x.*, COUNT(*) OVER () AS Total FROM (
             SELECT c.Id, c.Abrege, c.Nom, c.Statut, ISNULL(c.SeuilCompte, 0) AS Seuil, p.NumeroProcedure AS PRCLL_NUM_PC, p.Id AS PRCLL_ID_PRCLL, py.Abrege AS PYEUR_ABREGE,
-                   ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION <= @arrete), 0)
-                   - ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id AND f.FACTU_DATE_CREATION <= @arrete), 0) AS Solde
+                   ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = c.Id AND v.DateVentilation <= @arrete), 0)
+                   - ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture AS f WHERE f.IdClient = c.Id AND f.DateFacture <= @arrete), 0) AS Solde
             FROM fac.ClientNomme AS c
             OUTER APPLY (SELECT TOP (1) NumeroProcedure, Id, IdPayeur, IdIdentite FROM pcol.ProcedureCollective WHERE IdClient = c.Id ORDER BY Id) AS p
             LEFT JOIN fac.PayeurNomme AS py ON py.Id = p.IdPayeur
@@ -376,9 +376,9 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
                 if (debiteur is null) return IssueGeste.Refuser($"Impossible de créer le tiers-payeur 'DEBITEUR' pour le compte {c.Abrege}. {refus}");
                 payeur = debiteur.Value;
             }
-            var factures = await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_PYEUR = @p WHERE FACTU_ID_CLIEN = @c AND FACTU_DATE_DEMANDE_TPG IS NULL", ct,
+            var factures = await geste.EcrireAsync("UPDATE fac.Facture SET IdPayeur = @p WHERE IdClient = @c AND DateDemandeTresor IS NULL", ct,
                 new SqlParameter("@p", payeur), new SqlParameter("@c", c.Id));
-            var ventilations = await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_PYEUR = @p WHERE VENTI_ID_CLIEN = @c AND VENTI_DATE_DEMANDE_TPG IS NULL", ct,
+            var ventilations = await geste.EcrireAsync("UPDATE fac.Ventilation SET IdPayeur = @p WHERE IdClient = @c AND DateDemandeTresor IS NULL", ct,
                 new SqlParameter("@p", payeur), new SqlParameter("@c", c.Id));
             await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET IdPayeur = @p WHERE IdClient = @c", ct, new SqlParameter("@p", payeur), new SqlParameter("@c", c.Id));
             traces.Add(new TraceGeste("facture", $"les écritures du compte PC {c.Abrege}", c.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
@@ -598,7 +598,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
                 new FacturationV2.DemandeAFacturer(demande.Id, demande.Numero, demande.IdAffaire), ct, payeurFacture: payeur);
             if (facturation is null) return IssueGeste.Refuser(refusFacture ?? "L'avoir n'a pas pu être créé : rien n'est enregistré.");
             var designation = compte.Designation.StartsWith("PM ", StringComparison.OrdinalIgnoreCase) ? compte.Designation[3..] : compte.Designation;
-            await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_DESIGNATION_FACTURATION = LEFT(@d, 255) WHERE FACTU_NUMERO_FACTURE = @n", ct,
+            await geste.EcrireAsync("UPDATE fac.Facture SET NomFacturation = LEFT(@d, 255) WHERE NumeroFacture = @n", ct,
                 new SqlParameter("@d", designation), new SqlParameter("@n", facturation.Facture.Numero));
             await GestesGestionCommerciale.LigneEditionFactureAsync(geste, demande.Id, destinataire.Value, ct);
             traces.AddRange(facturation.Traces(null));
@@ -784,7 +784,7 @@ internal sealed class EcrivainAffectationEcrituresPc : IEcrivainEcran
         }
         var derniere = ecritures.Count > 0 ? ecritures[^1] : null;
         foreach (var e in retenues)
-            await geste.EcrireAsync(e.Facture ? "UPDATE v2.FACTURE SET FACTU_ID_PYEUR = @p WHERE FACTU_NUMERO_FACTURE = @k" : "UPDATE v2.VENTILATION SET VENTI_ID_PYEUR = @p WHERE VENTI_ID_VENTI = @k", ct,
+            await geste.EcrireAsync(e.Facture ? "UPDATE fac.Facture SET IdPayeur = @p WHERE NumeroFacture = @k" : "UPDATE fac.Ventilation SET IdPayeur = @p WHERE Id = @k", ct,
                 new SqlParameter("@p", payeur), new SqlParameter("@k", e.Facture ? e.Cle[1..] : int.Parse(e.Cle[1..], CultureInfo.InvariantCulture)));
         // Le payeur par défaut de la PC (:535-556) : celui des boutons globaux ; écriture par écriture, celui de la dernière écriture si elle a changé.
         var defaut = nom != Affecter || (derniere is not null && retenues.Any(e => e.Cle == derniere.Cle) && derniere.Payeur != payeur);

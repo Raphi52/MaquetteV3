@@ -184,7 +184,7 @@ internal sealed partial class ExtractionJudiciaire
     /// <summary>Operation « Paiement site local » de l'etape « Encaissement » (5E1) : la carte bancaire du site, son courriel et l'heure de la banque.</summary>
     private async Task PaiementEnLigneAsync(FluxXml.Noeud etape, int idEncaissement)
     {
-        if (await Ligne("SELECT TOP (1) TRSCT_ID_PAYBOX, TRSCT_ADRESSE_EMAIL, TRSCT_HEURE_RETOUR_BANQUE FROM v2.TRANSACTION_BANQUE WHERE TRSCT_ID_ENCMT = @e ORDER BY TRSCT_ID_TRSCT", ("@e", idEncaissement)) is not { } t) return;
+        if (await Ligne("SELECT TOP (1) IdPaybox AS TRSCT_ID_PAYBOX, Courriel AS TRSCT_ADRESSE_EMAIL, HeureRetour AS TRSCT_HEURE_RETOUR_BANQUE FROM fac.PaiementEnLigne WHERE IdEncaissement = @e ORDER BY Id", ("@e", idEncaissement)) is not { } t) return;
         etape.Operation("Paiement site local").Ult("Id Paybox", T(t, "TRSCT_ID_PAYBOX")).Ult("Courriel", T(t, "TRSCT_ADRESSE_EMAIL")).Ult("Paiement en ligne", "Paiement en ligne")
             .Ult("afficher heure retour banque", T(t, "TRSCT_HEURE_RETOUR_BANQUE"));
     }

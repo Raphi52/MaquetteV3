@@ -102,7 +102,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             var avant = niveaux[numero]!.Value;
             var apres = NiveauAbaisse(avant);
             var ecrites = await geste.EcrireAsync(
-                "UPDATE v2.FACTURE SET FACTU_NIVEAU_RELANCE = @apres WHERE FACTU_NUMERO_FACTURE = @n AND ISNULL(FACTU_NIVEAU_RELANCE, 0) = @avant",
+                "UPDATE fac.Facture SET NiveauRelance = @apres WHERE NumeroFacture = @n AND ISNULL(NiveauRelance, 0) = @avant",
                 ct, new SqlParameter("@apres", apres), new SqlParameter("@n", numero), new SqlParameter("@avant", avant));
             // Sous verrou, la ligne est toujours là au niveau lu : une autre valeur annule le geste (rien n'est gardé à moitié).
             if (ecrites != 1)
@@ -222,11 +222,11 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             if (cochees.FirstOrDefault(f => f.Numero == numero) is { } deja) { deja.Lignes.Add(ligne); continue; }
             var parts = ligne.Split('|');
             await using var r = await geste.LireAsync("""
-                SELECT ISNULL(f.FACTU_NIVEAU_RELANCE, 0) AS Niveau, f.FACTU_ID_CLIEN AS IdClient,
-                       (SELECT TOP (1) d.IdAffaire FROM rcs.Demande AS d WHERE d.NumeroDemande = f.FACTU_NUM_DEMANDE AND d.IdAffaire IS NOT NULL
+                SELECT ISNULL(f.NiveauRelance, 0) AS Niveau, f.IdClient AS IdClient,
+                       (SELECT TOP (1) d.IdAffaire FROM rcs.Demande AS d WHERE d.NumeroDemande = f.NumeroDemande AND d.IdAffaire IS NOT NULL
                         ORDER BY d.Id) AS Affaire
-                FROM v2.FACTURE AS f WITH (UPDLOCK) JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN AND c.Type <> 'C'
-                WHERE f.FACTU_NUMERO_FACTURE = @n
+                FROM fac.Facture AS f WITH (UPDLOCK) JOIN fac.ClientNomme AS c ON c.Id = f.IdClient AND c.Type <> 'C'
+                WHERE f.NumeroFacture = @n
                 """, ct, new SqlParameter("@n", numero));
             if (!await r.ReadAsync(ct) || r["Affaire"] is DBNull) { cochees.Add(new FactureCochee(numero, 0, 0, -1, [ligne])); continue; }
             var affaire = parts.Length > 1 && CriteresConsultation.Entier(parts[1]) is { } a ? a : Convert.ToInt32(r["Affaire"], CultureInfo.InvariantCulture);
@@ -268,7 +268,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         {
             var apres = f.Niveau + 1;
             var ecrites = await geste.EcrireAsync(
-                "UPDATE v2.FACTURE SET FACTU_NIVEAU_RELANCE = @apres WHERE FACTU_NUMERO_FACTURE = @n AND ISNULL(FACTU_NIVEAU_RELANCE, 0) = @avant",
+                "UPDATE fac.Facture SET NiveauRelance = @apres WHERE NumeroFacture = @n AND ISNULL(NiveauRelance, 0) = @avant",
                 ct, new SqlParameter("@apres", apres), new SqlParameter("@n", f.Numero), new SqlParameter("@avant", f.Niveau));
             if (ecrites != 1)
                 throw new InvalidOperationException($"Facture {f.Numero} : niveau de relance modifié pendant la relance ({ecrites} ligne(s) touchée(s)).");
@@ -383,9 +383,9 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         decimal ht = 0m, bodacc = 0m, inpi = 0m, debours = 0m;
         int? affaireArticle = null;
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(ARTUT_LIBELLE, '') AS Libelle, ISNULL(ARTUT_COMMENTAIRE, '') AS Commentaire, ISNULL(ARTUT_PRIX_UHT, 0) * ISNULL(ARTUT_QUANTITE, 0) AS HT,
-                   ISNULL(ARTUT_MONTANT_BODACC, 0) AS BODACC, ISNULL(ARTUT_MONTANT_INPI, 0) AS INPI, ISNULL(ARTUT_MONTANT_AUTRE, 0) AS Debours, ARTUT_ID_AFFRE
-            FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = @n ORDER BY ARTUT_ID_ARTUT
+            SELECT ISNULL(Libelle, '') AS Libelle, ISNULL(Commentaire, '') AS Commentaire, ISNULL(PrixUnitaire, 0) * ISNULL(Quantite, 0) AS HT,
+                   ISNULL(MontantBodacc, 0) AS BODACC, ISNULL(MontantInpi, 0) AS INPI, ISNULL(MontantAutre, 0) AS Debours, IdAffaire AS ARTUT_ID_AFFRE
+            FROM fac.LigneFacture WHERE NumeroFacture = @n ORDER BY Id
             """, ct, new SqlParameter("@n", numero)))
             while (await r.ReadAsync(ct))
             {
@@ -461,7 +461,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     /// <summary>Le niveau de relance, lu sous verrou (UPDLOCK) ; null si la facture n'existe plus.</summary>
     private static async Task<int?> NiveauAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT ISNULL(FACTU_NIVEAU_RELANCE, 0) FROM v2.FACTURE WITH (UPDLOCK) WHERE FACTU_NUMERO_FACTURE = @n",
+        await using var r = await geste.LireAsync("SELECT ISNULL(NiveauRelance, 0) FROM fac.Facture WITH (UPDLOCK) WHERE NumeroFacture = @n",
             ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return null;
         return Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);

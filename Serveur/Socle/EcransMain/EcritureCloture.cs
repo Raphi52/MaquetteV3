@@ -1466,7 +1466,7 @@ public static class EcritureCloture
     private static async Task ReferencesFactureAsync(GesteEnCours geste, string numeroFacture, string references, CancellationToken ct)
     {
         if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
-            await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = @r WHERE FACTU_NUMERO_FACTURE = @f", ct,
+            await geste.EcrireAsync("UPDATE fac.Facture SET ReferenceClient = @r WHERE NumeroFacture = @f", ct,
                 new SqlParameter("@r", references.Length > 100 ? references[..100] : references), new SqlParameter("@f", numeroFacture));
     }
 

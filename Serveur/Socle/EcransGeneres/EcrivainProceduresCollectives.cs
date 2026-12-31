@@ -1186,7 +1186,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     tracesFacture.AddRange(facturation.Traces(idClientCree));
                     // RefClient = le numero de la procedure (OPE_FACTU_GESTCOM.cs:1048-1055 ; RIG_DEV : toutes les factures MPC).
                     if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
-                        await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = @v WHERE FACTU_NUMERO_FACTURE = @f", ct, new SqlParameter("@v", p.Numero), new SqlParameter("@f", facturation.Facture.Numero));
+                        await geste.EcrireAsync("UPDATE fac.Facture SET ReferenceClient = @v WHERE NumeroFacture = @f", ct, new SqlParameter("@v", p.Numero), new SqlParameter("@f", facturation.Facture.Numero));
                     // L'edition Facture (LOT2_FACTURE), au client facture (OPE_FACTU_GESTCOM.cs:1441, :1555-1575).
                     var destinataire = await EditionsRcsV2.DestinataireAsync(geste, facturation.Facture.Client, null, ct);
                     // fix-ok: cause mesuree au banc du 07/12/2026 (Apres/PROC_MPC bloc 19, client en compte MPCCPT) : l'impression suivait le compte

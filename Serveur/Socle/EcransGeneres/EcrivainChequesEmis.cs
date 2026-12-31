@@ -53,13 +53,13 @@ internal sealed class EcrivainChequesEmis : IEcrivainEcran
         var total = 0m;
         int notifications = 0;
         await using (var r = await geste.LireAsync($"""
-            SELECT e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, CASE WHEN e.ENCMT_ORIGINE = 'NTF' THEN 1 ELSE 0 END AS Notification
-            FROM v2.ENCAISSEMENT AS e
-            INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
-            WHERE e.ENCMT_ID_ENCMT IN ({liste}) AND mp.TypeMode = 'RBT'
-              AND EXISTS (SELECT 1 FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-                          INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE INNER JOIN rcs.Demande AS d ON d.IdAffaire = a.Id
-                          WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT)
+            SELECT e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT, CASE WHEN e.Origine = 'NTF' THEN 1 ELSE 0 END AS Notification
+            FROM fac.Encaissement AS e
+            INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
+            WHERE e.Id IN ({liste}) AND mp.TypeMode = 'RBT'
+              AND EXISTS (SELECT 1 FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+                          INNER JOIN rcs.Affaire AS a ON a.Id = v.IdAffaire INNER JOIN rcs.Demande AS d ON d.IdAffaire = a.Id
+                          WHERE v.IdEncaissement = e.Id)
             """, ct))
         {
             while (await r.ReadAsync(ct))

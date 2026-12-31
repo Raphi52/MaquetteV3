@@ -78,8 +78,8 @@ public static class LectureClients
     public static async Task<FicheClientLue?> FicheAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
     {
         var avecGroupes = await TableAsync(baseGreffe, "fac.GroupeClient", ct);
-        var avecFactures = await TableAsync(baseGreffe, "v2.FACTURE", ct);
-        var avecEncaissements = await TableAsync(baseGreffe, "v2.VENTILATION", ct) && await TableAsync(baseGreffe, "v2.ENCAISSEMENT", ct);
+        var avecFactures = await TableAsync(baseGreffe, "fac.Facture", ct);
+        var avecEncaissements = await TableAsync(baseGreffe, "fac.Ventilation", ct) && await TableAsync(baseGreffe, "fac.Encaissement", ct);
         var sql = $"""
             SELECT c.Id, c.Abrege, c.Nom, c.Prenom, c.NumeroCompte, c.Siren, c.Groupe, c.Statut, c.EstCompteWeb, c.EstComptePc, c.CodeGreffe,
                    c.DateNaissance, c.Email, c.Telephone, c.TelephonePortable, c.ModePaiement, c.SeuilCompte, c.ReleveFacture,
@@ -87,12 +87,12 @@ public static class LectureClients
                    {(avecGroupes ? "(SELECT TOP (1) g.Libelle FROM fac.GroupeClient AS g WHERE g.Code = c.Groupe)" : "c.Groupe")} AS LibelleGroupe,
                    (SELECT TOP (1) CONCAT_WS(' ', NULLIF(a.LigneAdresse, ''), NULLIF(CONCAT_WS(' ', a.CodePostal, a.Localite), ''))
                     FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS Adresse,
-                   {(avecFactures ? "(SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id)" : "0")} AS NbFactures,
-                   {(avecFactures ? "(SELECT MIN(f.FACTU_DATE_CREATION) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id)" : "NULL")} AS FactuPremiere,
-                   {(avecFactures ? "(SELECT MAX(f.FACTU_DATE_CREATION) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = c.Id)" : "NULL")} AS FactuDerniere,
-                   {(avecEncaissements ? "(SELECT COUNT(*) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id)" : "0")} AS NbEncaissements,
-                   {(avecEncaissements ? "(SELECT MIN(e.ENCMT_DATE_ENCAISSEMENT) FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = c.Id)" : "NULL")} AS EncaissPremier,
-                   {(avecEncaissements ? "(SELECT MAX(e.ENCMT_DATE_ENCAISSEMENT) FROM v2.VENTILATION AS v JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = c.Id)" : "NULL")} AS EncaissDernier
+                   {(avecFactures ? "(SELECT COUNT(*) FROM fac.Facture AS f WHERE f.IdClient = c.Id)" : "0")} AS NbFactures,
+                   {(avecFactures ? "(SELECT MIN(f.DateFacture) FROM fac.Facture AS f WHERE f.IdClient = c.Id)" : "NULL")} AS FactuPremiere,
+                   {(avecFactures ? "(SELECT MAX(f.DateFacture) FROM fac.Facture AS f WHERE f.IdClient = c.Id)" : "NULL")} AS FactuDerniere,
+                   {(avecEncaissements ? "(SELECT COUNT(*) FROM fac.Ventilation AS v WHERE v.IdClient = c.Id)" : "0")} AS NbEncaissements,
+                   {(avecEncaissements ? "(SELECT MIN(e.DateEncaissement) FROM fac.Ventilation AS v JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE v.IdClient = c.Id)" : "NULL")} AS EncaissPremier,
+                   {(avecEncaissements ? "(SELECT MAX(e.DateEncaissement) FROM fac.Ventilation AS v JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE v.IdClient = c.Id)" : "NULL")} AS EncaissDernier
             FROM fac.ClientNomme AS c WHERE c.Id = @id AND c.Type = 'C'
             """;
         static string Jour(object v) => v is DateTime d ? d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "";

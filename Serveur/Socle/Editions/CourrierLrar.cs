@@ -184,10 +184,10 @@ internal static class CourrierLrar
         var demande = MoteurModelesHtml.ListeParametres(a.Parametres).GetValueOrDefault("NUM_DEMANDE");
         if (string.IsNullOrWhiteSpace(demande)) throw new InvalidDataException("Demande facturée absente.");
         await using var cmd = new SqlCommand("""
-            SELECT f.FACTU_NUMERO_FACTURE FROM v2.DEMANDE_EDITION l
+            SELECT f.NumeroFacture AS FACTU_NUMERO_FACTURE FROM v2.DEMANDE_EDITION l
             JOIN rcs.Demande d ON d.Id=l.DMNED_ID_DMND
             JOIN rcs.Demande origine ON origine.IdAffaire=d.IdAffaire AND origine.NumeroDemande=@demande
-            JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.NumeroDemande
+            JOIN fac.Facture f ON f.NumeroDemande=origine.NumeroDemande
             WHERE l.DMNED_ID_DMNED=@id
             """, cn);
         cmd.Parameters.AddWithValue("@id", id);

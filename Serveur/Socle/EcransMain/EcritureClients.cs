@@ -489,9 +489,9 @@ public static class EcritureClients
         var lu = await DemandeClotureeV2.ParametreGreffeAsync(geste, "GRPAR_ID_PAYEUR_DEFAUT", ct);
         if (lu is null || !int.TryParse(Convert.ToString(lu, CultureInfo.InvariantCulture)?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var payeur))
             return;
-        await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_PYEUR = @payeur WHERE FACTU_ID_CLIEN = @client AND FACTU_ID_PYEUR IS NULL", ct,
+        await geste.EcrireAsync("UPDATE fac.Facture SET IdPayeur = @payeur WHERE IdClient = @client AND IdPayeur IS NULL", ct,
             new SqlParameter("@payeur", payeur), new SqlParameter("@client", idClient));
-        await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_PYEUR = @payeur WHERE VENTI_ID_CLIEN = @client AND VENTI_ID_PYEUR IS NULL", ct,
+        await geste.EcrireAsync("UPDATE fac.Ventilation SET IdPayeur = @payeur WHERE IdClient = @client AND IdPayeur IS NULL", ct,
             new SqlParameter("@payeur", payeur), new SqlParameter("@client", idClient));
     }
 

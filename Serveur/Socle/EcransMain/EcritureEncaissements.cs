@@ -205,10 +205,10 @@ public static class EcritureEncaissements
         string guid, payeur;
         byte[] pdf;
         await using (var r = await geste.LireAsync("""
-            SELECT e.ENCMT_GUID, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
-                   e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_BANQUE, m.Libelle AS LibelleMode, c.Nom, c.Abrege
-            FROM v2.ENCAISSEMENT e JOIN fac.ModePaiement m ON m.Code = e.ENCMT_MODE_PAIEMENT
-            JOIN fac.ClientNomme c ON c.Id = @client WHERE e.ENCMT_ID_ENCMT = @id
+            SELECT e.Guid AS ENCMT_GUID, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT,
+                   e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.NomBanque AS ENCMT_DESIGNATION_BANQUE, m.Libelle AS LibelleMode, c.Nom, c.Abrege
+            FROM fac.Encaissement e JOIN fac.ModePaiement m ON m.Code = e.ModePaiement
+            JOIN fac.ClientNomme c ON c.Id = @client WHERE e.Id = @id
             """, ct, new SqlParameter("@client", client), new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return [];

@@ -221,7 +221,7 @@ internal static partial class FluxEditionsRcs
         else if (d.IdInscriptionRcs is { } idInsRcs)
             particulier = (d.IdPassageCfe is { } idCfe ? await ScalaireAsync(cn, "SELECT NumeroLiaison FROM rcs.PassageCfe WHERE Id = @p", idCfe, ct) + " / " : "")
                           + await ScalaireAsync(cn, "SELECT NumeroChrono AS INSRC_NUM_CHRONO FROM rcs.InscriptionRegistre WHERE Id = @p", idInsRcs, ct);
-        var facture = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ct, ("@n", d.Numero));
+        var facture = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) NumeroFacture AS FACTU_NUMERO_FACTURE FROM fac.Facture WHERE NumeroDemande = @n", ct, ("@n", d.Numero));
         etape.Operation("coordonnees").Ult("MailRCS", FluxModelesHtml.Texte((await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) CourrielRcs FROM ref.InformationGreffe", ct))?["CourrielRcs"]));
         var demande = etape.Operation("demande").Ult("NumDemande", d.Numero);
         // Une demande sans inscription, ni depot, ni inscription au registre n'a pas de numero particulier (GetOpeDemande : nul, donc pas ecrit).
@@ -242,8 +242,8 @@ internal static partial class FluxEditionsRcs
         // OpeReferencesClient : les references de la premiere facture de l'affaire, sinon celles du destinataire, sinon « non indiquées ».
         var references = d.IdAffaire is { } idAffaire
             ? await ScalaireAsync(cn, """
-                SELECT TOP (1) f.FACTU_REFERENCES_CLIENT FROM v2.FACTURE AS f JOIN rcs.Demande AS dm ON dm.NumeroDemande = f.FACTU_NUM_DEMANDE
-                WHERE dm.IdAffaire = @p ORDER BY f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
+                SELECT TOP (1) f.ReferenceClient AS FACTU_REFERENCES_CLIENT FROM fac.Facture AS f JOIN rcs.Demande AS dm ON dm.NumeroDemande = f.NumeroDemande
+                WHERE dm.IdAffaire = @p ORDER BY f.DateFacture, f.NumeroFacture
                 """, idAffaire, ct)
             : "";
         if (references == "") references = e.Reference;
@@ -313,7 +313,7 @@ internal static partial class FluxEditionsRcs
         // OpeALattentionDe : le client d'expedition, sinon celui de la facture ; sans civilite ou PM : la civilite « ND ».
         var civilite = "";
         if (d.IdClientExpedition is { } idCli) civilite = await ScalaireAsync(cn, "SELECT Civilite FROM fac.ClientNomme WHERE Id = @p", idCli, ct);
-        else if (await ScalaireAsync(cn, "SELECT TOP (1) FACTU_ID_CLIEN FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", d.Numero, ct) is { Length: > 0 } idClient)
+        else if (await ScalaireAsync(cn, "SELECT TOP (1) IdClient AS FACTU_ID_CLIEN FROM fac.Facture WHERE NumeroDemande = @p", d.Numero, ct) is { Length: > 0 } idClient)
             civilite = await ScalaireAsync(cn, "SELECT Civilite FROM fac.ClientNomme WHERE Id = @p", int.Parse(idClient, CultureInfo.InvariantCulture), ct);
         if (civilite is "" or "PM") civilite = "ND";
         var cv = await FluxModelesHtml.LigneAsync(cn, "SELECT LibelleDeveloppe, PolitesseSimple FROM ref.Civilite WHERE Code = @c",

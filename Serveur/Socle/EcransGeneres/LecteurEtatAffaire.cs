@@ -92,8 +92,8 @@ internal static class EtatAffaireExpresso
         {
             var numero = CompletionNumeroFacture.Completer(texte, aujourdhui.Year);
             await using var cmd = new SqlCommand("""
-                SELECT TOP (1) a.ARTUT_ID_AFFRE, f.FACTU_ID_CLIEN FROM v2.FACTURE AS f
-                INNER JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE f.FACTU_NUMERO_FACTURE = @n
+                SELECT TOP (1) a.IdAffaire AS ARTUT_ID_AFFRE, f.IdClient AS FACTU_ID_CLIEN FROM fac.Facture AS f
+                INNER JOIN fac.LigneFacture AS a ON a.NumeroFacture = f.NumeroFacture WHERE f.NumeroFacture = @n
                 """, cnx, tx);
             cmd.Parameters.AddWithValue("@n", numero);
             await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -116,8 +116,8 @@ internal static class EtatAffaireExpresso
         var clients = new List<Client>();
         foreach (var source in new[]
                  {
-                     "SELECT DISTINCT c.Abrege, c.Id FROM fac.ClientNomme AS c INNER JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_ID_CLIEN = c.Id WHERE a.ARTUT_ID_AFFRE = @a ORDER BY c.Abrege",
-                     "SELECT DISTINCT c.Abrege, c.Id FROM fac.ClientNomme AS c INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id WHERE v.VENTI_ID_AFFRE = @a ORDER BY c.Abrege",
+                     "SELECT DISTINCT c.Abrege, c.Id FROM fac.ClientNomme AS c INNER JOIN fac.LigneFacture AS a ON a.IdClient = c.Id WHERE a.IdAffaire = @a ORDER BY c.Abrege",
+                     "SELECT DISTINCT c.Abrege, c.Id FROM fac.ClientNomme AS c INNER JOIN fac.Ventilation AS v ON v.IdClient = c.Id WHERE v.IdAffaire = @a ORDER BY c.Abrege",
                  })
         {
             await using var cmd = new SqlCommand(source, cnx, tx);
@@ -139,13 +139,13 @@ internal static class EtatAffaireExpresso
     /// </summary>
     internal static async Task<List<int>> ClientsGestionCommercialeAsync(SqlConnection cnx, SqlTransaction? tx, int affaire, CancellationToken ct)
     {
-        var origine = await ColonneAsync(cnx, tx, "v2.ENCAISSEMENT", "ENCMT_ORIGINE", ct) ? " AND ISNULL(e.ENCMT_ORIGINE, '') <> 'NTF'" : "";
+        var origine = await ColonneAsync(cnx, tx, "fac.Encaissement", "Origine", ct) ? " AND ISNULL(e.Origine, '') <> 'NTF'" : "";
         var hors = new List<int>();
         await using (var cmd = new SqlCommand($"""
-            SELECT a.ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE AS a INNER JOIN fac.ClientNomme AS c ON c.Id = a.ARTUT_ID_CLIEN WHERE a.ARTUT_ID_AFFRE = @a
+            SELECT a.IdClient AS ARTUT_ID_CLIEN FROM fac.LigneFacture AS a INNER JOIN fac.ClientNomme AS c ON c.Id = a.IdClient WHERE a.IdAffaire = @a
             UNION
-            SELECT v.VENTI_ID_CLIEN FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-            INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_AFFRE = @a{origine}
+            SELECT v.IdClient FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+            INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE v.IdAffaire = @a{origine}
             """, cnx, tx))
         {
             cmd.Parameters.AddWithValue("@a", affaire);
@@ -179,8 +179,8 @@ internal static class EtatAffaireExpresso
         // Le client de la dernière facture de l'affaire, sinon le dernier de la liste (:287-300).
         int? idFacture = null;
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (1) f.FACTU_ID_CLIEN FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-            WHERE d.IdAffaire = @a ORDER BY f.FACTU_NUMERO_FACTURE DESC
+            SELECT TOP (1) f.IdClient AS FACTU_ID_CLIEN FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+            WHERE d.IdAffaire = @a ORDER BY f.NumeroFacture DESC
             """, cnx, tx))
         {
             cmd.Parameters.AddWithValue("@a", affaire);
@@ -188,7 +188,7 @@ internal static class EtatAffaireExpresso
         }
         idFacture ??= clients.Count > 0 ? clients[^1] : null;
         var clientFacture = idFacture is { } cf ? await ClientEtatAsync(cnx, tx, cf, ct) : null;
-        var commentaires = await ColonneAsync(cnx, tx, "v2.ARTICLE_UTILISE", "ARTUT_COMMENTAIRE", ct);
+        var commentaires = await ColonneAsync(cnx, tx, "fac.LigneFacture", "Commentaire", ct);
 
         var lignes = new List<LigneEtat>();
         foreach (var idClient in clients)
@@ -206,12 +206,12 @@ internal static class EtatAffaireExpresso
         List<LigneEtat> lignes, CancellationToken ct)
     {
         var commentaire = commentaires
-            ? "(SELECT TOP (1) au.ARTUT_COMMENTAIRE FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE)" : "CAST(NULL AS varchar(255))";
+            ? "(SELECT TOP (1) au.Commentaire FROM fac.LigneFacture AS au WHERE au.NumeroFacture = f.NumeroFacture)" : "CAST(NULL AS varchar(255))";
         await using var cmd = new SqlCommand($"""
-            SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC, d.ReferenceClient AS Ref, CASE WHEN d.IdClient IS NULL THEN 0 ELSE 1 END AS AvecRef, {commentaire} AS Comm,
-                   (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE) AS AvecComm
-            FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-            WHERE d.IdAffaire = @a AND f.FACTU_ID_CLIEN = @c ORDER BY f.FACTU_NUMERO_FACTURE
+            SELECT f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.DateFacture AS FACTU_DATE_CREATION, f.MontantTtc AS FACTU_MONTANT_TTC, d.ReferenceClient AS Ref, CASE WHEN d.IdClient IS NULL THEN 0 ELSE 1 END AS AvecRef, {commentaire} AS Comm,
+                   (SELECT COUNT(*) FROM fac.LigneFacture AS au WHERE au.NumeroFacture = f.NumeroFacture) AS AvecComm
+            FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+            WHERE d.IdAffaire = @a AND f.IdClient = @c ORDER BY f.NumeroFacture
             """, cnx, tx);
         cmd.Parameters.AddRange([new SqlParameter("@a", affaire), new SqlParameter("@c", client.Id)]);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -233,10 +233,10 @@ internal static class EtatAffaireExpresso
     private static async Task LireVentilationsAsync(SqlConnection cnx, SqlTransaction? tx, int affaire, ClientEtat client, List<LigneEtat> lignes, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT v.VENTI_ID_VENTI, v.VENTI_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_PAYEUR,
-                   (SELECT TOP (1) mp.Libelle FROM fac.ModePaiement AS mp WHERE mp.Code = e.ENCMT_MODE_PAIEMENT) AS Mode
-            FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-            WHERE v.VENTI_ID_AFFRE = @a AND v.VENTI_ID_CLIEN = @c ORDER BY v.VENTI_ID_VENTI
+            SELECT v.Id AS VENTI_ID_VENTI, v.Montant AS VENTI_MONTANT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR,
+                   (SELECT TOP (1) mp.Libelle FROM fac.ModePaiement AS mp WHERE mp.Code = e.ModePaiement) AS Mode
+            FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement
+            WHERE v.IdAffaire = @a AND v.IdClient = @c ORDER BY v.Id
             """, cnx, tx);
         cmd.Parameters.AddRange([new SqlParameter("@a", affaire), new SqlParameter("@c", client.Id)]);
         await using var r = await cmd.ExecuteReaderAsync(ct);

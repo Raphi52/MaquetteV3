@@ -12,12 +12,12 @@ internal sealed class LecteurParaphes : ILecteurEcran
     public string Procedure => "PROC_PARAPH";
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, d.Nom AS DMND_NOM, p.Designation, p.Numeros, p.Livres, f.FACTU_NUMERO_FACTURE, COUNT(*) OVER () AS Total
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, d.Nom AS DMND_NOM, p.Designation, p.Numeros, p.Livres, f.NumeroFacture AS FACTU_NUMERO_FACTURE, COUNT(*) OVER () AS Total
         FROM rcs.Demande AS d
         OUTER APPLY (SELECT MAX(x.PRPH_DESIGNATION) AS Designation, STRING_AGG(x.PRPH_NUM_PARAPHE, ', ') WITHIN GROUP (ORDER BY x.PRPH_ID_PRPH) AS Numeros,
                             STRING_AGG(CONVERT(varchar(max), x.PRPH_LIBELLE), ', ') WITHIN GROUP (ORDER BY x.PRPH_ID_PRPH) AS Livres
                      FROM v2.PARAPHE AS x WHERE x.PRPH_ID_DMND = d.Id) AS p
-        OUTER APPLY (SELECT TOP (1) y.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS y WHERE y.FACTU_NUM_DEMANDE = d.NumeroDemande) AS f
+        OUTER APPLY (SELECT TOP (1) y.NumeroFacture FROM fac.Facture AS y WHERE y.NumeroDemande = d.NumeroDemande) AS f
         WHERE d.CodeFonction = 'PARAPH' AND d.Etat <> 'X'
         ORDER BY d.CreeLe DESC, d.Id DESC
         """;

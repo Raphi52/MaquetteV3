@@ -636,8 +636,8 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         if (facture is null) return ("", [], refus);
         if (role.Length > 0)
             await geste.EcrireAsync("""
-                UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = CASE WHEN ISNULL(FACTU_REFERENCES_CLIENT, '') = '' THEN @r ELSE LEFT(@r + ' - ' + FACTU_REFERENCES_CLIENT, 100) END
-                WHERE FACTU_NUMERO_FACTURE = @f
+                UPDATE fac.Facture SET ReferenceClient = CASE WHEN ISNULL(ReferenceClient, '') = '' THEN @r ELSE LEFT(@r + ' - ' + ReferenceClient, 100) END
+                WHERE NumeroFacture = @f
                 """, ct, new SqlParameter("@r", role), new SqlParameter("@f", facture.Facture.Numero));
         var edition = await FacturationV2.EditionFactureInstanceAsync(geste, idInstance ?? 0, demande.Id, demande.Numero, facture.Facture.Numero, facture.Facture.Client, preparation.Client, ct);
         // L'edition de la facture ne passe pas par le tableau (absente, en-tete) : groupee, en lecture seule, sans mode d'envoi (RIG_DEV, 7019581, 7021723 et 7021735).

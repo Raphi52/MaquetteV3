@@ -41,26 +41,26 @@ public static class LectureFactures
                 FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS Adresse,
                ROUND(CASE WHEN c.Type = 'C' AND c.EstComptePc = 0 AND s.CLISO_DATE_SOLDE IS NOT NULL
                           THEN s.CLISO_MONTANT
-                               + ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION >= s.CLISO_DATE_SOLDE AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
-                               - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION >= s.CLISO_DATE_SOLDE AND ff.FACTU_DATE_CREATION < @maintenant), 0)
-                          ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
-                               - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION < @maintenant), 0) END, 2) AS Solde,
-               fa.FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE,
-               CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v LEFT JOIN fac.ClientNomme AS ca ON ca.Id = v.VENTI_ID_CLIEN
-                                                          WHERE v.VENTI_ID_AFFRE = d.IdAffaire AND (v.VENTI_ID_CLIEN = c.Id OR ca.NumeroCompte = @attente)), 0) END AS Encaisse,
-               CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(ISNULL(f2.FACTU_MONTANT_TTC, 0)) FROM v2.FACTURE AS f2
-                                                          JOIN rcs.Demande AS d2 ON d2.NumeroDemande = f2.FACTU_NUM_DEMANDE
-                                                          WHERE d2.IdAffaire = d.IdAffaire AND f2.FACTU_ID_CLIEN = c.Id
-                                                            AND f2.FACTU_NUMERO_FACTURE <> ISNULL(fa.FACTU_NUMERO_FACTURE, '')), 0) END AS AutresFactures
+                               + ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = c.Id AND v.DateVentilation >= s.CLISO_DATE_SOLDE AND v.DateVentilation < @maintenant), 0)
+                               - ISNULL((SELECT SUM(ff.MontantTtc) FROM fac.Facture AS ff WHERE ff.IdClient = c.Id AND ff.DateFacture >= s.CLISO_DATE_SOLDE AND ff.DateFacture < @maintenant), 0)
+                          ELSE ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = c.Id AND v.DateVentilation < @maintenant), 0)
+                               - ISNULL((SELECT SUM(ff.MontantTtc) FROM fac.Facture AS ff WHERE ff.IdClient = c.Id AND ff.DateFacture < @maintenant), 0) END, 2) AS Solde,
+               fa.NumeroFacture AS FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE,
+               CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v LEFT JOIN fac.ClientNomme AS ca ON ca.Id = v.IdClient
+                                                          WHERE v.IdAffaire = d.IdAffaire AND (v.IdClient = c.Id OR ca.NumeroCompte = @attente)), 0) END AS Encaisse,
+               CASE WHEN c.Id IS NULL THEN 0 ELSE ISNULL((SELECT SUM(ISNULL(f2.MontantTtc, 0)) FROM fac.Facture AS f2
+                                                          JOIN rcs.Demande AS d2 ON d2.NumeroDemande = f2.NumeroDemande
+                                                          WHERE d2.IdAffaire = d.IdAffaire AND f2.IdClient = c.Id
+                                                            AND f2.NumeroFacture <> ISNULL(fa.NumeroFacture, '')), 0) END AS AutresFactures
         FROM rcs.DemandeLiee AS d
         LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.IdDossier
-        OUTER APPLY (SELECT TOP (1) f.FACTU_NUMERO_FACTURE, f.FACTU_ID_CLIEN FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande
-                     ORDER BY f.FACTU_NUMERO_FACTURE) AS fa
-        OUTER APPLY (SELECT TOP (1) t.ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE AS t
-                     WHERE fa.FACTU_NUMERO_FACTURE IS NULL AND t.ARTUT_ID_AFFRE = d.IdAffaire AND t.ARTUT_NUM_DEMANDE = d.NumeroDemande
-                       AND NULLIF(t.ARTUT_NUMERO_FACTURE, '') IS NULL AND t.ARTUT_ID_CLIEN IS NOT NULL
-                     ORDER BY t.ARTUT_ID_ARTUT) AS ta
-        LEFT JOIN fac.ClientNomme AS c ON c.Id = COALESCE(fa.FACTU_ID_CLIEN, ta.ARTUT_ID_CLIEN)
+        OUTER APPLY (SELECT TOP (1) f.NumeroFacture, f.IdClient FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande
+                     ORDER BY f.NumeroFacture) AS fa
+        OUTER APPLY (SELECT TOP (1) t.IdClient FROM fac.LigneFacture AS t
+                     WHERE fa.NumeroFacture IS NULL AND t.IdAffaire = d.IdAffaire AND t.NumeroDemande = d.NumeroDemande
+                       AND NULLIF(t.NumeroFacture, '') IS NULL AND t.IdClient IS NOT NULL
+                     ORDER BY t.Id) AS ta
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = COALESCE(fa.IdClient, ta.IdClient)
         OUTER APPLY (SELECT TOP (1) DateSolde AS CLISO_DATE_SOLDE, Montant AS CLISO_MONTANT FROM fac.SoldeClient
                      WHERE IdClient = c.Id AND DateSolde <= @maintenant ORDER BY DateSolde DESC, Id DESC) AS s
         WHERE ds.NumeroGestion = @dossier OR d.NumeroIndicatif = @dossier OR d.IdAffaire = TRY_CONVERT(int, @dossier)
@@ -70,13 +70,13 @@ public static class LectureFactures
     // Les articles : ceux de la facture (@facture non vide), sinon les articles tarifés de l'affaire pour le client (@client). Le taux
     // de TVA est un REAL dans RIG v2 : converti en décimal par SQL, jamais par un flottant côté C#.
     private const string RequeteArticles = """
-        SELECT a.ARTUT_ID_ARTUT, a.ARTUT_CODE_ARTICLE, a.ARTUT_LIBELLE, a.ARTUT_QUANTITE, ISNULL(a.ARTUT_PRIX_UHT, 0) AS PrixUht,
-               CAST(ROUND(a.ARTUT_TAUX_TVA, 2) AS decimal(9, 2)) AS TauxTva, ISNULL(a.ARTUT_MONTANT_BODACC, 0) AS Bodacc,
-               ISNULL(a.ARTUT_MONTANT_INPI, 0) AS Inpi, ISNULL(a.ARTUT_MONTANT_AUTRE, 0) AS Autre, a.ARTUT_MONTANT_TTC, a.ARTUT_COMMENTAIRE
-        FROM v2.ARTICLE_UTILISE AS a
-        WHERE (@facture <> '' AND a.ARTUT_NUMERO_FACTURE = @facture)
-           OR (@facture = '' AND a.ARTUT_ID_AFFRE = @affaire AND a.ARTUT_ID_CLIEN = @client AND NULLIF(a.ARTUT_NUMERO_FACTURE, '') IS NULL)
-        ORDER BY CASE WHEN @facture = '' THEN a.ARTUT_NUM_DEMANDE END, a.ARTUT_ID_ARTUT
+        SELECT a.Id AS ARTUT_ID_ARTUT, a.CodeArticle AS ARTUT_CODE_ARTICLE, a.Libelle AS ARTUT_LIBELLE, a.Quantite AS ARTUT_QUANTITE, ISNULL(a.PrixUnitaire, 0) AS PrixUht,
+               CAST(ROUND(a.TauxTva, 2) AS decimal(9, 2)) AS TauxTva, ISNULL(a.MontantBodacc, 0) AS Bodacc,
+               ISNULL(a.MontantInpi, 0) AS Inpi, ISNULL(a.MontantAutre, 0) AS Autre, a.MontantTtc AS ARTUT_MONTANT_TTC, a.Commentaire AS ARTUT_COMMENTAIRE
+        FROM fac.LigneFacture AS a
+        WHERE (@facture <> '' AND a.NumeroFacture = @facture)
+           OR (@facture = '' AND a.IdAffaire = @affaire AND a.IdClient = @client AND NULLIF(a.NumeroFacture, '') IS NULL)
+        ORDER BY CASE WHEN @facture = '' THEN a.NumeroDemande END, a.Id
         """;
 
     /// <summary>La demande du dossier <paramref name="dossier"/>, null s'il n'en porte aucune.</summary>

@@ -35,7 +35,7 @@ internal static class LettresAFacturer
     /// </summary>
     internal static async Task<LettreAFacturer[]> ListeAsync(SqlConnection cn, string? dossier, bool toutes, CancellationToken ct)
     {
-        if (!await LecteurArticles.TableAsync(cn, null, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return [];
+        if (!await LecteurArticles.TableAsync(cn, null, "fac.FraisAFacturer", ct)) return [];
         await using var cmd = new SqlCommand("""
             SELECT x.RRAFA_ID_RRAFA, RTRIM(ISNULL(x.RRAFA_CODE_ETAT, '')), RTRIM(ISNULL(x.RRAFA_MODE_ENVOI, '')), x.RRAFA_DATE_CREATION,
                    NULLIF(RTRIM(x.RRAFA_CODE_PROSS), ''), RTRIM(d.NumeroDemande), RTRIM(d.Etat),

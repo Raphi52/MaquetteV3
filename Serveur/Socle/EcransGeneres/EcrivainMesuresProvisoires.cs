@@ -274,7 +274,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
                 if (ecrite is null) return IssueGeste.Refuser(refusFacture!);
                 // RefClient = le numero de la mesure (OPE_FACTU_GESTCOM.cs:1049-1050).
                 if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
-                    await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = @r WHERE FACTU_NUMERO_FACTURE = @f", ct,
+                    await geste.EcrireAsync("UPDATE fac.Facture SET ReferenceClient = @r WHERE NumeroFacture = @f", ct,
                         new SqlParameter("@r", m.Numero), new SqlParameter("@f", ecrite.Facture.Numero));
                 facture = ecrite.Message();
                 traces.AddRange(ecrite.Traces(idClientCree));

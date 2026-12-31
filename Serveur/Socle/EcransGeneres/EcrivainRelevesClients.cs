@@ -347,10 +347,10 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
 
         var depuis = await DerniereDateSoldeAsync(geste, client.Id, debut, ct) ?? SqlDateTime.MinValue.Value;   // GetRealBeginDate (:1181-1200)
         await using var m = await geste.LireAsync("""
-            SELECT CASE WHEN EXISTS (SELECT 1 FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-                                     WHERE v.VENTI_ID_CLIEN = @client AND v.VENTI_DATE_VENTILATION >= @depuis AND v.VENTI_DATE_VENTILATION < @apres)
-                          OR EXISTS (SELECT 1 FROM v2.FACTURE AS f
-                                     WHERE f.FACTU_ID_CLIEN = @client AND f.FACTU_DATE_CREATION >= @depuis AND f.FACTU_DATE_CREATION < @apres)
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+                                     WHERE v.IdClient = @client AND v.DateVentilation >= @depuis AND v.DateVentilation < @apres)
+                          OR EXISTS (SELECT 1 FROM fac.Facture AS f
+                                     WHERE f.IdClient = @client AND f.DateFacture >= @depuis AND f.DateFacture < @apres)
                    THEN 1 ELSE 0 END
             """, ct, new SqlParameter("@client", client.Id), new SqlParameter("@depuis", depuis), new SqlParameter("@apres", fin.AddDays(1)));
         return await m.ReadAsync(ct) && m.GetInt32(0) == 0;
@@ -373,10 +373,10 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
     {
         await using var r = await geste.LireAsync("""
             SELECT CAST(ISNULL(P.CLISO_MONTANT, 0)
-                + (SELECT ISNULL(SUM(v.VENTI_MONTANT), 0) FROM v2.VENTILATION AS v
-                   WHERE v.VENTI_ID_CLIEN = @client AND v.VENTI_DATE_VENTILATION >= ISNULL(P.CLISO_DATE_SOLDE, '1900-01-01') AND v.VENTI_DATE_VENTILATION < @finPeriode)
-                - (SELECT ISNULL(SUM(f.FACTU_MONTANT_TTC), 0) FROM v2.FACTURE AS f
-                   WHERE f.FACTU_ID_CLIEN = @client AND f.FACTU_DATE_CREATION >= ISNULL(P.CLISO_DATE_SOLDE, '1900-01-01') AND f.FACTU_DATE_CREATION < @finPeriode)
+                + (SELECT ISNULL(SUM(v.Montant), 0) FROM fac.Ventilation AS v
+                   WHERE v.IdClient = @client AND v.DateVentilation >= ISNULL(P.CLISO_DATE_SOLDE, '1900-01-01') AND v.DateVentilation < @finPeriode)
+                - (SELECT ISNULL(SUM(f.MontantTtc), 0) FROM fac.Facture AS f
+                   WHERE f.IdClient = @client AND f.DateFacture >= ISNULL(P.CLISO_DATE_SOLDE, '1900-01-01') AND f.DateFacture < @finPeriode)
                 AS money) AS Solde
             FROM (SELECT 1 AS Un) AS U
             LEFT JOIN (SELECT TOP (1) s.Montant AS CLISO_MONTANT, s.DateSolde AS CLISO_DATE_SOLDE FROM fac.SoldeClient AS s
@@ -411,11 +411,11 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
         var mois = new SortedDictionary<DateTime, (decimal, decimal)>();
         await using var r = await geste.LireAsync("""
             SELECT x.Mois, SUM(x.F), SUM(x.V) FROM (
-                SELECT DATEFROMPARTS(YEAR(FACTU_DATE_CREATION), MONTH(FACTU_DATE_CREATION), 1) AS Mois, CAST(FACTU_MONTANT_TTC AS money) AS F, CAST(0 AS money) AS V
-                FROM v2.FACTURE WHERE FACTU_ID_CLIEN = @client AND FACTU_DATE_CREATION >= @depuis AND FACTU_DATE_CREATION < @jusqua
+                SELECT DATEFROMPARTS(YEAR(DateFacture), MONTH(DateFacture), 1) AS Mois, CAST(MontantTtc AS money) AS F, CAST(0 AS money) AS V
+                FROM fac.Facture WHERE IdClient = @client AND DateFacture >= @depuis AND DateFacture < @jusqua
                 UNION ALL
-                SELECT DATEFROMPARTS(YEAR(VENTI_DATE_VENTILATION), MONTH(VENTI_DATE_VENTILATION), 1), CAST(0 AS money), CAST(VENTI_MONTANT AS money)
-                FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = @client AND VENTI_DATE_VENTILATION >= @depuis AND VENTI_DATE_VENTILATION < @jusqua) AS x
+                SELECT DATEFROMPARTS(YEAR(DateVentilation), MONTH(DateVentilation), 1), CAST(0 AS money), CAST(Montant AS money)
+                FROM fac.Ventilation WHERE IdClient = @client AND DateVentilation >= @depuis AND DateVentilation < @jusqua) AS x
             GROUP BY x.Mois
             """, ct, new SqlParameter("@client", client), new SqlParameter("@depuis", depuis), new SqlParameter("@jusqua", jusqua));
         while (await r.ReadAsync(ct))
@@ -483,14 +483,14 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
     {
         Piece? facture = null, encaissement = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) FACTU_NUMERO_FACTURE, FACTU_DATE_CREATION FROM v2.FACTURE
-            WHERE FACTU_DATE_COMPTABILISATION IS NULL AND FACTU_DATE_CREATION <= @fin ORDER BY FACTU_DATE_CREATION, FACTU_NUMERO_FACTURE
+            SELECT TOP (1) NumeroFacture AS FACTU_NUMERO_FACTURE, DateFacture AS FACTU_DATE_CREATION FROM fac.Facture
+            WHERE DateComptabilisation IS NULL AND DateFacture <= @fin ORDER BY DateFacture, NumeroFacture
             """, ct, new SqlParameter("@fin", fin)))
             if (await r.ReadAsync(ct)) facture = new Piece(FormeLigne.Texte(r, "FACTU_NUMERO_FACTURE").Trim(), r.GetDateTime(1));
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) ENCMT_ID_ENCMT, ENCMT_DATE_ENCAISSEMENT FROM v2.ENCAISSEMENT
-            WHERE ENCMT_DATE_COMPTABILISATION IS NULL AND ENCMT_REMIS IS NULL AND ENCMT_DATE_ENCAISSEMENT <= @fin
-            ORDER BY ENCMT_DATE_ENCAISSEMENT, ENCMT_ID_ENCMT
+            SELECT TOP (1) Id AS ENCMT_ID_ENCMT, DateEncaissement AS ENCMT_DATE_ENCAISSEMENT FROM fac.Encaissement
+            WHERE DateComptabilisation IS NULL AND NumeroRemise IS NULL AND DateEncaissement <= @fin
+            ORDER BY DateEncaissement, Id
             """, ct, new SqlParameter("@fin", fin)))
             if (await r.ReadAsync(ct)) encaissement = new Piece(r.GetInt32(0).ToString(CultureInfo.InvariantCulture), r.GetDateTime(1));
         return (facture, encaissement);

@@ -35,8 +35,8 @@ public static class LectureDepotsJud
                COALESCE(na.Libelle, i.NatureAffaire) AS Nature,
                ev.Evenement, ev.DateEvenement AS EVNPR_DATE, v.NumeroDemande AS Verrou,
                CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d
-                                              JOIN v2.FACTURE AS fa ON fa.FACTU_NUM_DEMANDE = d.NumeroDemande
-                                              JOIN fac.ClientNomme AS cl ON cl.Id = fa.FACTU_ID_CLIEN
+                                              JOIN fac.Facture AS fa ON fa.NumeroDemande = d.NumeroDemande
+                                              JOIN fac.ClientNomme AS cl ON cl.Id = fa.IdClient
                                               WHERE d.IdAffaire = i.IdAffaire)
                                  THEN 0 ELSE 1 END) AS AFacturer,
                COUNT(*) OVER () AS Total

@@ -120,7 +120,7 @@ internal static class FluxActesJudiciaires
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_RECU", maintenant, ct);
         // L'edition designe son encaissement par son numero ou, presque toujours, par son GUID : une demande en porte parfois plusieurs (editions 4429765 et 4429767).
-        await x.EncaissementAsync(await x.SourceAsync("SELECT TOP (1) ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WHERE ENCMT_GUID = @s OR CONVERT(varchar(20), ENCMT_ID_ENCMT) = @s", DemandesRcs.Encaissement, "ENCAISSEMENT"));
+        await x.EncaissementAsync(await x.SourceAsync("SELECT TOP (1) Id AS ENCMT_ID_ENCMT FROM fac.Encaissement WHERE Guid = @s OR CONVERT(varchar(20), Id) = @s", DemandesRcs.Encaissement, "ENCAISSEMENT"));
         await x.InstanceAsync(x.Tete(DemandesRcs.Instance));
         await x.InfoGeneraleAsync();
         return x.Document;

@@ -104,19 +104,19 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
     {
         var lignes = new List<Ligne>();
         await using var r = await geste.LireAsync($"""
-            SELECT e.ENCMT_ID_ENCMT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_MODE_PAIEMENT, mp.Libelle AS LibelleMode, mp.TypeMode,
-                   CONVERT(bit, ISNULL(mp.EstRemisVisible, 1)) AS Visible, e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE,
-                   e.ENCMT_REMIS, e.ENCMT_DATE_COMPTABILISATION, b.Id AS IdBanque, b.Code AS CodeBanque, u.CompteWindows AS Login,
-                   ISNULL(STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.VENTI_ID_AFFRE) FROM v2.VENTILATION AS v
-                                 WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT FOR XML PATH('')), 1, 2, ''), '') AS Affaires,
-                   (SELECT TOP (1) CASE WHEN c.Abrege = 'DGREFFE' THEN LEFT(e.ENCMT_COMMENTAIRE, 100) ELSE LEFT(c.Nom, 100) END
-                    FROM v2.VENTILATION AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT) AS Client
-            FROM v2.ENCAISSEMENT AS e WITH (UPDLOCK, HOLDLOCK)
-            INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
+            SELECT e.Id AS ENCMT_ID_ENCMT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT, e.ModePaiement AS ENCMT_MODE_PAIEMENT, mp.Libelle AS LibelleMode, mp.TypeMode,
+                   CONVERT(bit, ISNULL(mp.EstRemisVisible, 1)) AS Visible, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.NomBanque AS ENCMT_DESIGNATION_BANQUE,
+                   e.NumeroRemise AS ENCMT_REMIS, e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION, b.Id AS IdBanque, b.Code AS CodeBanque, u.CompteWindows AS Login,
+                   ISNULL(STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.IdAffaire) FROM fac.Ventilation AS v
+                                 WHERE v.IdEncaissement = e.Id FOR XML PATH('')), 1, 2, ''), '') AS Affaires,
+                   (SELECT TOP (1) CASE WHEN c.Abrege = 'DGREFFE' THEN LEFT(e.Commentaire, 100) ELSE LEFT(c.Nom, 100) END
+                    FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient WHERE v.IdEncaissement = e.Id) AS Client
+            FROM fac.Encaissement AS e WITH (UPDLOCK, HOLDLOCK)
+            INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
             INNER JOIN fac.Banque AS b ON b.Id = mp.IdBanque
-            LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
-            WHERE e.ENCMT_ID_ENCMT IN ({string.Join(", ", ids)}) AND mp.Code <> 'REG'
-            ORDER BY b.Code, CONVERT(varchar(10), e.ENCMT_DATE_ENCAISSEMENT, 10), u.CompteWindows, e.ENCMT_ID_ENCMT
+            LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+            WHERE e.Id IN ({string.Join(", ", ids)}) AND mp.Code <> 'REG'
+            ORDER BY b.Code, CONVERT(varchar(10), e.DateEncaissement, 10), u.CompteWindows, e.Id
             """, ct);
         while (await r.ReadAsync(ct))
         {
@@ -157,7 +157,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
         var limite = int.TryParse(await FacturationV2.ReglageAsync(geste, "EXPRESSO_REMISELIMITE", ct), NumberStyles.Integer, CultureInfo.InvariantCulture, out var lim) && lim > 0 ? lim : 1000;
         var remis = 0;
         if (definitif)
-            await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(ENCMT_REMIS), 0) FROM v2.ENCAISSEMENT WITH (UPDLOCK, HOLDLOCK)", ct))
+            await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(NumeroRemise), 0) FROM fac.Encaissement WITH (UPDLOCK, HOLDLOCK)", ct))
                 if (await r.ReadAsync(ct)) remis = Math.Max(0, Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture));
         var numeros = new Dictionary<int, int>();
         string? banque = null, mode = null;
@@ -249,7 +249,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
     private static async Task<Dictionary<int, List<int>>> RemisDesLignesAsync(GesteEnCours geste, int[] ids, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
         var parRemis = new Dictionary<int, List<int>>();
-        await using var r = await geste.LireAsync($"SELECT ENCMT_ID_ENCMT, ENCMT_REMIS FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN ({string.Join(", ", ids)})", ct);
+        await using var r = await geste.LireAsync($"SELECT Id AS ENCMT_ID_ENCMT, NumeroRemise AS ENCMT_REMIS FROM fac.Encaissement WHERE Id IN ({string.Join(", ", ids)})", ct);
         var vus = new HashSet<int>();
         while (await r.ReadAsync(ct))
         {
@@ -319,7 +319,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
         var annulables = new List<(int Remis, List<int> Lignes)>();
         foreach (var (remis, lignes) in parRemis.OrderBy(p => p.Key))
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) ENCMT_DATE_COMPTABILISATION FROM v2.ENCAISSEMENT WITH (UPDLOCK, HOLDLOCK) WHERE ENCMT_REMIS = @remis",
+            await using var r = await geste.LireAsync("SELECT TOP (1) DateComptabilisation AS ENCMT_DATE_COMPTABILISATION FROM fac.Encaissement WITH (UPDLOCK, HOLDLOCK) WHERE NumeroRemise = @remis",
                 ct, new SqlParameter("@remis", remis));
             if (!await r.ReadAsync(ct))
                 erreurs.AddRange(lignes.Select(i => IssueGeste.Ligne(i.ToString(CultureInfo.InvariantCulture), $"Le remis n° {remis} est introuvable.")));
@@ -333,7 +333,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
         foreach (var (remis, _) in annulables)
         {
             var duRemis = new List<int>();
-            await using (var r = await geste.LireAsync("SELECT ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WHERE ENCMT_REMIS = @remis", ct, new SqlParameter("@remis", remis)))
+            await using (var r = await geste.LireAsync("SELECT Id AS ENCMT_ID_ENCMT FROM fac.Encaissement WHERE NumeroRemise = @remis", ct, new SqlParameter("@remis", remis)))
                 while (await r.ReadAsync(ct)) duRemis.Add(r.GetInt32(0));
             var n = await geste.EcrireAsync("UPDATE v2.ENCAISSEMENT SET ENCMT_REMIS = NULL, ENCMT_ID_BANQU = NULL WHERE ENCMT_REMIS = @remis", ct,
                 new SqlParameter("@remis", remis));
@@ -589,8 +589,8 @@ internal sealed class EcrivainJournalVente : IEcrivainEcran
         // La TVA réelle des factures de la période (:328-356), sur les mêmes clients et le même utilisateur.
         decimal tvaReelle = 0m;
         await using (var r = await geste.LireAsync($"""
-            SELECT ISNULL(SUM(f.FACTU_MONTANT_TVA), 0) FROM v2.FACTURE AS f INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
-            WHERE f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @auExclu
+            SELECT ISNULL(SUM(f.MontantTva), 0) FROM fac.Facture AS f INNER JOIN fac.ClientNomme AS c ON c.Id = f.IdClient
+            WHERE f.DateFacture >= @du AND f.DateFacture < @auExclu
               {(pc ? "AND c.EstComptePc = 1" : clients == "WEB" ? "AND c.EstCompteWeb = 1" : clients == "Hors PC" ? "AND c.EstComptePc = 0" : "")}
               {(CriteresBanque.Coche(valeurs.Critere(LecteurJournalVente.CritereInternes)) ? "AND ISNULL(c.Groupe, '') <> 'IN'" : "")}
             """, ct, new SqlParameter("@du", du), new SqlParameter("@auExclu", au.AddDays(1))))
@@ -762,9 +762,9 @@ internal sealed class EcrivainSuiviEncaissements : IEcrivainEcran
             var siens = lus[c].Modes.Split(", ", StringSplitOptions.RemoveEmptyEntries);
             var noms = siens.Select(m => "@m" + Array.IndexOf(modesV3, m).ToString(CultureInfo.InvariantCulture));
             await using var r = await geste.LireAsync($"""
-                SELECT COUNT(*), ISNULL(SUM(x.ENCMT_MONTANT), 0) FROM (
-                    SELECT DISTINCT e.ENCMT_ID_ENCMT, v.VENTI_ID_AFFRE, e.ENCMT_MONTANT FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-                    WHERE e.ENCMT_MODE_PAIEMENT IN ({string.Join(", ", noms)}) AND e.ENCMT_REMIS IS NULL AND e.ENCMT_DATE_COMPTABILISATION IS NULL) AS x
+                SELECT COUNT(*), ISNULL(SUM(x.Montant), 0) FROM (
+                    SELECT DISTINCT e.Id, v.IdAffaire, e.Montant FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+                    WHERE e.ModePaiement IN ({string.Join(", ", noms)}) AND e.NumeroRemise IS NULL AND e.DateComptabilisation IS NULL) AS x
                 """, ct, [.. parametres.Select(p => new SqlParameter(p.ParameterName, p.Value))]);
             if (await r.ReadAsync(ct)) { n += r.GetInt32(0); total += Convert.ToDecimal(r.GetValue(1), CultureInfo.InvariantCulture); }
         }

@@ -2485,8 +2485,8 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// </summary>
     private static async Task<string> RegrouperArticlesDuLotAsync(GesteEnCours geste, CreationV2.DemandeCreee mere, DateTime dateInscription, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ARTICLE_UTILISE", ct);
-        bool avecCommentaire = colonnes.Contains("ARTUT_COMMENTAIRE"), avecTitre = colonnes.Contains("ARTUT_ID_TITRE_LIE");
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.LigneFacture", ct);
+        bool avecCommentaire = colonnes.Contains("Commentaire"), avecTitre = colonnes.Contains("IdLigneLiee");
         var lignes = new List<ArticleDuLot>();
         await using (var r = await geste.LireAsync($"""
             SELECT ARTUT_ID_ARTUT, ARTUT_CODE_ARTICLE, ISNULL(ARTUT_QUANTITE, 0), ISNULL(ARTUT_PRIX_UHT, 0), ISNULL(ARTUT_TAUX_TVA, 0),
@@ -2521,15 +2521,15 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             var ttc = decimal.Round(garde.PrixUht * quantite * (decimal)(1 + garde.Taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
             if (commentaire.Length > 8000) commentaire = commentaire[..7997] + "...";
             await geste.EcrireAsync($"""
-                UPDATE v2.ARTICLE_UTILISE SET ARTUT_QUANTITE = @q, ARTUT_MONTANT_BODACC = @b, ARTUT_MONTANT_INPI = @i, ARTUT_MONTANT_AUTRE = @a, ARTUT_MONTANT_TTC = @t
-                    {(avecCommentaire ? ", ARTUT_COMMENTAIRE = NULLIF(@c, '')" : "")}{(avecTitre && titre is not null ? ", ARTUT_ID_TITRE_LIE = @titre" : "")}
-                WHERE ARTUT_ID_ARTUT = @id
+                UPDATE fac.LigneFacture SET Quantite = @q, MontantBodacc = @b, MontantInpi = @i, MontantAutre = @a, MontantTtc = @t
+                    {(avecCommentaire ? ", Commentaire = NULLIF(@c, '')" : "")}{(avecTitre && titre is not null ? ", IdLigneLiee = @titre" : "")}
+                WHERE Id = @id
                 """, ct, new SqlParameter("@q", (short)quantite), new SqlParameter("@b", bodacc), new SqlParameter("@i", inpi), new SqlParameter("@a", autre),
                 new SqlParameter("@t", ttc), new SqlParameter("@c", commentaire), new SqlParameter("@titre", (object?)titre ?? DBNull.Value),
                 new SqlParameter("@id", garde.Id));
             foreach (var retire in groupe.Skip(1))
             {
-                await geste.EcrireAsync("DELETE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = @id", ct, new SqlParameter("@id", retire.Id));
+                await geste.EcrireAsync("DELETE FROM fac.LigneFacture WHERE Id = @id", ct, new SqlParameter("@id", retire.Id));
                 restantes.Remove(retire.Id);
             }
             restantes[garde.Id] = garde with { Quantite = quantite, Commentaire = commentaire };
@@ -2555,7 +2555,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                 .OrderBy(a => a.Commentaire.StartsWith(PrefixeProvision, StringComparison.Ordinal) ? 0 : a.Commentaire == EnvoiDocuments ? 1 : 2).ThenBy(a => a.Id).ToList();
             foreach (var retire in envois.SkipLast(1))
             {
-                await geste.EcrireAsync("DELETE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = @id", ct, new SqlParameter("@id", retire.Id));
+                await geste.EcrireAsync("DELETE FROM fac.LigneFacture WHERE Id = @id", ct, new SqlParameter("@id", retire.Id));
                 envoisRetires.Add(retire.Commentaire.Length == 0 ? "sans commentaire" : $"« {retire.Commentaire} »");
             }
         }
@@ -2603,7 +2603,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// article non facturé de l'affaire) ; null : aucun article encore.</summary>
     private static async Task<int?> ClientDuLotAsync(GesteEnCours geste, string numeroMere, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT TOP (1) ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @m AND ARTUT_ID_CLIEN IS NOT NULL ORDER BY ARTUT_ID_ARTUT",
+        await using (var r = await geste.LireAsync("SELECT TOP (1) IdClient AS ARTUT_ID_CLIEN FROM fac.LigneFacture WHERE NumeroDemande = @m AND IdClient IS NOT NULL ORDER BY Id",
                                                    ct, new SqlParameter("@m", numeroMere)))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
         return null;
@@ -2612,7 +2612,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Vrai : la demande mère porte déjà un envoi (801 ou 802) sur ses articles. Un lot n'en porte qu'un (PROC_CINSM, FT 13429).</summary>
     private static async Task<bool> EnvoiDejaDuLotAsync(GesteEnCours geste, string numeroMere, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @m AND ARTUT_CODE_ARTICLE IN ('801', '802')",
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM fac.LigneFacture WHERE NumeroDemande = @m AND CodeArticle IN ('801', '802')",
                                                    ct, new SqlParameter("@m", numeroMere)))
             return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
     }
@@ -2621,7 +2621,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// est écrite une fois, EcritureFactures.FacturerDemandeAsync : « il n'en crée pas une seconde »).</summary>
     private static async Task<string?> FactureDuLotAsync(GesteEnCours geste, string numeroMere, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @m", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) NumeroFacture AS FACTU_NUMERO_FACTURE FROM fac.Facture WHERE NumeroDemande = @m", ct,
                                                    new SqlParameter("@m", numeroMere)))
             if (await r.ReadAsync(ct)) return r.GetString(0).Trim();
         return null;

@@ -166,12 +166,12 @@ internal sealed class CalculTvaV2
 
         // Charger_ClientDivers (:193-216) : les encaissements des clients divers et internes assujettis, hors PV.
         foreach (var r in await LireAsync("""
-            SELECT v.VENTI_ID_AFFRE, v.VENTI_MONTANT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ORIGINE, e.ENCMT_ID_ENCMT,
-                   e.ENCMT_DATE_COMPTABILISATION, c.Abrege
-            FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN fac.ClientNomme AS c ON v.VENTI_ID_CLIEN = c.Id
-            WHERE e.ENCMT_MODE_PAIEMENT <> 'PV' AND c.Type IN ('D', 'I') AND c.AssujettiTva = 1 AND e.ENCMT_DATE_TVA IS NULL
-              AND e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
-            ORDER BY v.VENTI_ID_AFFRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI
+            SELECT v.IdAffaire AS VENTI_ID_AFFRE, v.Montant AS VENTI_MONTANT, e.Montant AS ENCMT_MONTANT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Origine AS ENCMT_ORIGINE, e.Id AS ENCMT_ID_ENCMT,
+                   e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION, c.Abrege
+            FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id INNER JOIN fac.ClientNomme AS c ON v.IdClient = c.Id
+            WHERE e.ModePaiement <> 'PV' AND c.Type IN ('D', 'I') AND c.AssujettiTva = 1 AND e.DateTva IS NULL
+              AND e.DateEncaissement BETWEEN @du AND @au
+            ORDER BY v.IdAffaire, e.DateEncaissement, e.Id, v.Id
             """, new SqlParameter("@du", Debut(debut)), new SqlParameter("@au", Fin(fin))))
             ch.Divers.Add(new Encaissement
             {
@@ -253,11 +253,11 @@ internal sealed class CalculTvaV2
 
         // Charger_ClientCompte (:688-730) : les encaissements des clients en compte (hors comptes en 8 et groupe IN), hors PV.
         foreach (var r in await LireAsync("""
-            SELECT c.Abrege, c.Id, v.VENTI_MONTANT, e.ENCMT_MONTANT, e.ENCMT_ORIGINE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ID_ENCMT, e.ENCMT_DATE_COMPTABILISATION
-            FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-            WHERE c.Type = 'C' AND e.ENCMT_MODE_PAIEMENT <> 'PV' AND c.NumeroCompte NOT LIKE '8%' AND ISNULL(c.Groupe, '') <> 'IN'
-              AND e.ENCMT_DATE_TVA IS NULL AND e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
-            ORDER BY c.Abrege, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI
+            SELECT c.Abrege, c.Id, v.Montant AS VENTI_MONTANT, e.Montant AS ENCMT_MONTANT, e.Origine AS ENCMT_ORIGINE, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Id AS ENCMT_ID_ENCMT, e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION
+            FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+            WHERE c.Type = 'C' AND e.ModePaiement <> 'PV' AND c.NumeroCompte NOT LIKE '8%' AND ISNULL(c.Groupe, '') <> 'IN'
+              AND e.DateTva IS NULL AND e.DateEncaissement BETWEEN @du AND @au
+            ORDER BY c.Abrege, e.DateEncaissement, e.Id, v.Id
             """, new SqlParameter("@du", Debut(debut)), new SqlParameter("@au", Fin(fin))))
             ch.Compte.Add(new Encaissement
             {
@@ -270,9 +270,9 @@ internal sealed class CalculTvaV2
         var debutMois = new DateTime(debut.Year, debut.Month, 1);
         // Les clients encaissés plus tôt dans le mois : leurs factures sont déjà prises (:758-786).
         var exclus = (await LireAsync("""
-            SELECT DISTINCT c.Abrege FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-            INNER JOIN fac.ClientNomme AS c ON v.VENTI_ID_CLIEN = c.Id
-            WHERE e.ENCMT_DATE_ENCAISSEMENT >= @debutMois AND e.ENCMT_DATE_ENCAISSEMENT < @debut
+            SELECT DISTINCT c.Abrege FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON e.Id = v.IdEncaissement
+            INNER JOIN fac.ClientNomme AS c ON v.IdClient = c.Id
+            WHERE e.DateEncaissement >= @debutMois AND e.DateEncaissement < @debut
             """, new SqlParameter("@debutMois", debutMois), new SqlParameter("@debut", Debut(debut)))).Select(r => r[0] as string ?? "").ToHashSet(StringComparer.Ordinal);
         // Les factures d'avant le mois (le greffe 3902 : du mois aussi, :746-752).
         var clauseDate = greffe3902 ? " AND YEAR(f.FACTU_DATE_CREATION) * 100 + MONTH(f.FACTU_DATE_CREATION) <= @annee * 100 + @mois "
@@ -392,8 +392,8 @@ internal sealed class CalculTvaV2
     {
         if (!notifications) return null;
         var lus = await LireAsync("""
-            SELECT TOP (1) cg.TauxTva FROM v2.ENCAISSEMENT AS e INNER JOIN v2.NOTIFICATION_RCS_XML AS n ON n.NTFXML_ID_ENCMT = e.ENCMT_ID_ENCMT
-            INNER JOIN ref.Greffe AS cg ON n.NTFXML_CODE_GREFFE = cg.Code WHERE e.ENCMT_ORIGINE = 'NTF' AND e.ENCMT_ID_ENCMT = @id
+            SELECT TOP (1) cg.TauxTva FROM fac.Encaissement AS e INNER JOIN v2.NOTIFICATION_RCS_XML AS n ON n.NTFXML_ID_ENCMT = e.Id
+            INNER JOIN ref.Greffe AS cg ON n.NTFXML_CODE_GREFFE = cg.Code WHERE e.Origine = 'NTF' AND e.Id = @id
             """, new SqlParameter("@id", idEncaissement));
         return lus.Count == 0 ? null : lus[0][0];
     }
@@ -402,9 +402,9 @@ internal sealed class CalculTvaV2
     private async Task<bool> EstPremierDansCompteAsync(Chargement ch, string compte, DateTime jour)
     {
         var avant = Convert.ToInt32((await LireAsync("""
-            SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-            INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-            WHERE e.ENCMT_DATE_ENCAISSEMENT < @jour AND MONTH(e.ENCMT_DATE_ENCAISSEMENT) = @m AND YEAR(e.ENCMT_DATE_ENCAISSEMENT) = @a AND c.Abrege = @c
+            SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+            INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+            WHERE e.DateEncaissement < @jour AND MONTH(e.DateEncaissement) = @m AND YEAR(e.DateEncaissement) = @a AND c.Abrege = @c
             """, new SqlParameter("@jour", jour.Date), new SqlParameter("@m", jour.Month), new SqlParameter("@a", jour.Year), new SqlParameter("@c", compte)))[0][0],
             CultureInfo.InvariantCulture);
         var compteur = ch.Compte.Count(e => e.Compte == compte);
@@ -542,7 +542,7 @@ internal sealed class CalculTvaV2
         var factures = ch.FactDivers.Skip(1).Concat(ch.FactCompte.Skip(1)).Where(f => !f.Vide && (toutes || f.Affiche)).Select(f => f.Numero)
                          .Concat(ch.AutresFactures).Where(n => n.Length > 0).Distinct(StringComparer.Ordinal).ToList();
         foreach (var lot in encaissements.Chunk(500))
-            await geste.EcrireAsync($"UPDATE v2.ENCAISSEMENT SET ENCMT_DATE_TVA = @d WHERE ENCMT_ID_ENCMT IN ({string.Join(",", lot.Select(i => i.ToString(CultureInfo.InvariantCulture)))})",
+            await geste.EcrireAsync($"UPDATE fac.Encaissement SET DateTva = @d WHERE Id IN ({string.Join(",", lot.Select(i => i.ToString(CultureInfo.InvariantCulture)))})",
                 ct, new SqlParameter("@d", dateTva.Date));
         foreach (var lot in factures.Chunk(500))
         {
@@ -559,8 +559,8 @@ internal sealed class CalculTvaV2
     internal async Task EffacerDatesAsync(DateTime mois)
     {
         var fin = DernierJour(mois);
-        await geste.EcrireAsync("UPDATE v2.ARTICLE_UTILISE SET ARTUT_DATE_TVA = NULL WHERE ARTUT_DATE_TVA = @d", ct, new SqlParameter("@d", fin));
-        await geste.EcrireAsync("UPDATE v2.ENCAISSEMENT SET ENCMT_DATE_TVA = NULL WHERE ENCMT_DATE_TVA = @d", ct, new SqlParameter("@d", fin));
+        await geste.EcrireAsync("UPDATE fac.LigneFacture SET DateTva = NULL WHERE DateTva = @d", ct, new SqlParameter("@d", fin));
+        await geste.EcrireAsync("UPDATE fac.Encaissement SET DateTva = NULL WHERE DateTva = @d", ct, new SqlParameter("@d", fin));
     }
 
     /// <summary>Le mois entier, jour par jour (CmdImpMois_Click), puis SynthèseMensuelle : les lignes « Tmmaaaa<n> » écrites, les résultats par taux et la
@@ -723,9 +723,9 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
         {
             // m_ImprTVA (:2588-2607) : les régularisations REG du mois ne passent pas seules en comptabilité.
             await using (var r = await geste.LireAsync("""
-                SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-                INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
-                WHERE e.ENCMT_DATE_ENCAISSEMENT <= @fin AND mp.Code = 'REG' AND ISNULL(mp.TypeMode, '') <> 'RBT' AND e.ENCMT_DATE_ENCAISSEMENT >= @debut
+                SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON e.Id = v.IdEncaissement
+                INNER JOIN fac.ModePaiement AS mp ON e.ModePaiement = mp.Code
+                WHERE e.DateEncaissement <= @fin AND mp.Code = 'REG' AND ISNULL(mp.TypeMode, '') <> 'RBT' AND e.DateEncaissement >= @debut
                 """, ct, new SqlParameter("@fin", fin), new SqlParameter("@debut", mois)))
                 if (await r.ReadAsync(ct) && r.GetInt32(0) > 0 && !Coche(geste, ParamRegularisations))
                     return IssueGeste.Refuser(Rouge(ParamRegularisations,
@@ -742,12 +742,12 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
             // Tous les encaissements de l'exercice jusqu'à la fin du mois remis et comptabilisés (:2633-2647).
             var problemes = new List<(int Mois, int Annee)>();
             await using (var r = await geste.LireAsync("""
-                SELECT MONTH(e.ENCMT_DATE_ENCAISSEMENT), YEAR(e.ENCMT_DATE_ENCAISSEMENT) FROM v2.ENCAISSEMENT AS e
-                INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
-                WHERE e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
-                  AND (e.ENCMT_DATE_COMPTABILISATION IS NULL OR (e.ENCMT_REMIS IS NULL AND e.ENCMT_MODE_PAIEMENT <> 'PV' AND mp.Code <> 'REG'))
-                GROUP BY MONTH(e.ENCMT_DATE_ENCAISSEMENT), YEAR(e.ENCMT_DATE_ENCAISSEMENT)
-                ORDER BY YEAR(e.ENCMT_DATE_ENCAISSEMENT), MONTH(e.ENCMT_DATE_ENCAISSEMENT)
+                SELECT MONTH(e.DateEncaissement), YEAR(e.DateEncaissement) FROM fac.Encaissement AS e
+                INNER JOIN fac.ModePaiement AS mp ON e.ModePaiement = mp.Code
+                WHERE e.DateEncaissement BETWEEN @du AND @au
+                  AND (e.DateComptabilisation IS NULL OR (e.NumeroRemise IS NULL AND e.ModePaiement <> 'PV' AND mp.Code <> 'REG'))
+                GROUP BY MONTH(e.DateEncaissement), YEAR(e.DateEncaissement)
+                ORDER BY YEAR(e.DateEncaissement), MONTH(e.DateEncaissement)
                 """, ct, new SqlParameter("@du", (exercice?.Ouverture ?? mois).Date), new SqlParameter("@au", fin.AddDays(1).AddSeconds(-1))))
                 while (await r.ReadAsync(ct)) problemes.Add((r.GetInt32(0), r.GetInt32(1)));
             if (problemes.Count > 0)
@@ -861,10 +861,10 @@ internal sealed class EcrivainTvaMensuelle : IEcrivainEcran
                 $"La période précédente ({mois.AddMonths(-1).ToString("MMMM yyyy", ComptaGenerale.Francais)}) n'a pas été validée. Le résultat du calcul peut en être faussé. Cochez cette case pour le lancer quand même."));
         var suivant = mois.AddMonths(1);
         // Les factures et les encaissements de la période figés (:1373-1391).
-        await using (var r = await geste.LireAsync("SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_DATE_COMPTABILISATION IS NULL AND FACTU_DATE_CREATION < @s", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) NumeroFacture AS FACTU_NUMERO_FACTURE FROM fac.Facture WHERE DateComptabilisation IS NULL AND DateFacture < @s", ct,
                          new SqlParameter("@s", suivant)))
             if (await r.ReadAsync(ct)) return IssueGeste.Refuser(new ChampEnErreur(LecteurTvaMensuelle.ParamMois, "Toutes les factures de la période doivent être figées."));
-        await using (var r = await geste.LireAsync("SELECT TOP (1) ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WHERE ENCMT_DATE_COMPTABILISATION IS NULL AND ENCMT_DATE_ENCAISSEMENT < @s", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id AS ENCMT_ID_ENCMT FROM fac.Encaissement WHERE DateComptabilisation IS NULL AND DateEncaissement < @s", ct,
                          new SqlParameter("@s", suivant)))
             if (await r.ReadAsync(ct)) return IssueGeste.Refuser(new ChampEnErreur(LecteurTvaMensuelle.ParamMois, "Tous les encaissements de la période doivent être figées."));
         // Les comptes clients en 8 et les clients non assujettis (:1393-1437) : refusés en comptabilité de trésorerie, confirmés sinon.

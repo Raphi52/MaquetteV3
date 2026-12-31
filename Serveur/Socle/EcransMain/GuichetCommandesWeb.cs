@@ -802,7 +802,7 @@ public static class GuichetCommandesWeb
     internal static async Task EcrireArticlesAsync(GesteEnCours geste, List<LigneArticle> lignes, int affaire, string numeroRequi, int client, int? operateur,
                                                   CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ARTICLE_UTILISE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.LigneFacture", ct);
         var ids = new int?[lignes.Count];
         for (var i = 0; i < lignes.Count; i++)
         {

@@ -27,29 +27,29 @@ namespace RigV3.Serveur.Socle.EcransMain;
 public static class LectureEncaissements
 {
     private const string Requete = """
-        SELECT f.FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE, af.Libelle, f.FACTU_ID_CLIEN, c.Nom, c.Abrege,
-               ROUND(ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = d.IdAffaire AND v.VENTI_ID_CLIEN = f.FACTU_ID_CLIEN), 0)
-                     - ISNULL((SELECT SUM(x.FACTU_MONTANT_TTC) FROM (SELECT DISTINCT ff.FACTU_NUMERO_FACTURE, ISNULL(ff.FACTU_MONTANT_TTC, 0) AS FACTU_MONTANT_TTC
-                                                                     FROM v2.FACTURE AS ff JOIN v2.ARTICLE_UTILISE AS u ON u.ARTUT_NUMERO_FACTURE = ff.FACTU_NUMERO_FACTURE
-                                                                     WHERE u.ARTUT_ID_AFFRE = d.IdAffaire AND ff.FACTU_ID_CLIEN = f.FACTU_ID_CLIEN) AS x), 0), 2) AS SoldeAffaireClient,
-               ROUND(ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = d.IdAffaire), 0)
-                     - ISNULL((SELECT SUM(u.ARTUT_MONTANT_TTC) FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_ID_AFFRE = d.IdAffaire), 0), 2) AS SoldeAffaire,
+        SELECT f.NumeroFacture AS FACTU_NUMERO_FACTURE, d.IdAffaire AS DMND_ID_AFFRE, af.Libelle, f.IdClient AS FACTU_ID_CLIEN, c.Nom, c.Abrege,
+               ROUND(ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdAffaire = d.IdAffaire AND v.IdClient = f.IdClient), 0)
+                     - ISNULL((SELECT SUM(x.FACTU_MONTANT_TTC) FROM (SELECT DISTINCT ff.NumeroFacture, ISNULL(ff.MontantTtc, 0) AS FACTU_MONTANT_TTC
+                                                                     FROM fac.Facture AS ff JOIN fac.LigneFacture AS u ON u.NumeroFacture = ff.NumeroFacture
+                                                                     WHERE u.IdAffaire = d.IdAffaire AND ff.IdClient = f.IdClient) AS x), 0), 2) AS SoldeAffaireClient,
+               ROUND(ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdAffaire = d.IdAffaire), 0)
+                     - ISNULL((SELECT SUM(u.MontantTtc) FROM fac.LigneFacture AS u WHERE u.IdAffaire = d.IdAffaire), 0), 2) AS SoldeAffaire,
                ROUND(CASE WHEN c.Type = 'C' AND c.EstComptePc = 0 AND s.CLISO_DATE_SOLDE IS NOT NULL
                           THEN s.CLISO_MONTANT
-                               + ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION >= s.CLISO_DATE_SOLDE AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
-                               - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION >= s.CLISO_DATE_SOLDE AND ff.FACTU_DATE_CREATION < @maintenant), 0)
-                          ELSE ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = c.Id AND v.VENTI_DATE_VENTILATION < @maintenant), 0)
-                               - ISNULL((SELECT SUM(ff.FACTU_MONTANT_TTC) FROM v2.FACTURE AS ff WHERE ff.FACTU_ID_CLIEN = c.Id AND ff.FACTU_DATE_CREATION < @maintenant), 0) END, 2) AS SoldeClient
-        FROM v2.FACTURE AS f
-        JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-        JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
+                               + ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = c.Id AND v.DateVentilation >= s.CLISO_DATE_SOLDE AND v.DateVentilation < @maintenant), 0)
+                               - ISNULL((SELECT SUM(ff.MontantTtc) FROM fac.Facture AS ff WHERE ff.IdClient = c.Id AND ff.DateFacture >= s.CLISO_DATE_SOLDE AND ff.DateFacture < @maintenant), 0)
+                          ELSE ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = c.Id AND v.DateVentilation < @maintenant), 0)
+                               - ISNULL((SELECT SUM(ff.MontantTtc) FROM fac.Facture AS ff WHERE ff.IdClient = c.Id AND ff.DateFacture < @maintenant), 0) END, 2) AS SoldeClient
+        FROM fac.Facture AS f
+        JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande
+        JOIN fac.ClientNomme AS c ON c.Id = f.IdClient
         LEFT JOIN rcs.Affaire AS af ON af.Id = d.IdAffaire
         LEFT JOIN rcs.Dossier AS ds ON ds.Id = d.IdDossier
         OUTER APPLY (SELECT TOP (1) DateSolde AS CLISO_DATE_SOLDE, Montant AS CLISO_MONTANT FROM fac.SoldeClient
                      WHERE IdClient = c.Id AND DateSolde <= @maintenant ORDER BY DateSolde DESC, Id DESC) AS s
         WHERE (ds.NumeroGestion = @dossier OR d.NumeroIndicatif = @dossier OR d.IdAffaire = TRY_CONVERT(int, @dossier))
           AND d.IdAffaire IS NOT NULL
-        ORDER BY f.FACTU_NUMERO_FACTURE
+        ORDER BY f.NumeroFacture
         """;
 
     /// <summary>L'encaissement de départ des factures du dossier <paramref name="dossier"/> (aucune facture : payeur vide, montant 0).</summary>

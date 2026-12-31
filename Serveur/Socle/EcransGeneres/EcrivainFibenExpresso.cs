@@ -242,8 +242,8 @@ internal sealed class EcrivainRegenerationLigne : IEcrivainEcran
         DateTime? creee = null;
         string facture = "";
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id AS DMND_ID_DMND, f.FACTU_ID_CLIEN, f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
-            FROM rcs.Demande AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.NumeroDemande = @n
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, f.IdClient AS FACTU_ID_CLIEN, f.DateFacture AS FACTU_DATE_CREATION, f.NumeroFacture AS FACTU_NUMERO_FACTURE
+            FROM rcs.Demande AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.NumeroDemande = @n
             """, ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct))
             {

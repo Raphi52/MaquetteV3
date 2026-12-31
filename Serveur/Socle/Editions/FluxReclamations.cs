@@ -251,7 +251,7 @@ internal static partial class FluxEditionsRcs
     {
         string V(string c) => FluxModelesHtml.Texte(d[c]).Trim();
         string D(string c) => FluxModelesHtml.Texte(dest?[c]).Trim();
-        var references = dest is not null ? D("Refs") : await ScalaireAsync(cn, "SELECT TOP (1) FACTU_REFERENCES_CLIENT FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", V("DMND_NUM_DEMANDE"), ct);
+        var references = dest is not null ? D("Refs") : await ScalaireAsync(cn, "SELECT TOP (1) ReferenceClient AS FACTU_REFERENCES_CLIENT FROM fac.Facture WHERE NumeroDemande = @p", V("DMND_NUM_DEMANDE"), ct);
         var bloc = (dest is not null ? D("Bloc") : bordereau ? "" : e.Designation + "|" + e.BlocAdresse).Replace("\r\n", "|", StringComparison.Ordinal);
 
         var etape = flux.Etape("références", false);
@@ -430,7 +430,7 @@ internal static partial class FluxEditionsRcs
             List<string> codes = ["16-2", "16-50", "821", "835"];
             if (postaux) codes.Add("801");
             if (postaux || await ScalaireAsync(cn, "SELECT EstEirl FROM rcs.Dossier WHERE Id = @p", idDossier, ct) == "0") codes.Add("16-141");
-            if (await ScalaireAsync(cn, "SELECT TOP (1) 1 FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @p", numero, ct) != "1")
+            if (await ScalaireAsync(cn, "SELECT TOP (1) 1 FROM fac.Facture WHERE NumeroDemande = @p", numero, ct) != "1")
             {
                 codes.Add("16-1");
                 if (postaux) codes.Add(await GreffeEditions.ReglageAsync(cn, "DCA_LRAR_REFUS", ct) == "1" ? "809" : "804");
@@ -461,7 +461,7 @@ internal static partial class FluxEditionsRcs
         public async Task<string> RemboursementAsync(CancellationToken ct)
         {
             if (d["DMND_ID_AFFRE"] is not int affaire || await FluxModelesHtml.LigneAsync(cn, """
-                    SELECT TOP (1) c.Id, c.Type FROM v2.FACTURE AS f JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUM_DEMANDE = @n
+                    SELECT TOP (1) c.Id, c.Type FROM fac.Facture AS f JOIN fac.ClientNomme AS c ON c.Id = f.IdClient WHERE f.NumeroDemande = @n
                     """, ct, ("@n", numero)) is not { } client || FluxModelesHtml.Texte(client["Type"]).Trim() == "C") return "";
             var solde = await GestesGestionCommerciale.SoldeAsync(cn, null, affaire, (int)client["Id"]!, ct);
             return solde <= 0 ? "" : $"NB : un chèque de remboursement de {solde.ToString(".##", FluxModelesHtml.Fr)} euros après déduction des frais de réclamation et du présent refus vous sera adressé dans un délai d'un mois.";

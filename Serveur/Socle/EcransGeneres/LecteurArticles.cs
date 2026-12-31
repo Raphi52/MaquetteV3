@@ -431,10 +431,10 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     /// ARTICLE_UTILISE jointe a FACTURE) ; sans ces tables, aucune.</summary>
     internal static async Task<(int Nombre, DateTime? Derniere)> FacturesAsync(SqlConnection cnx, SqlTransaction? tx, string code, CancellationToken ct)
     {
-        if (!await TableAsync(cnx, tx, "v2.ARTICLE_UTILISE", ct) || !await TableAsync(cnx, tx, "v2.FACTURE", ct)) return (0, null);
+        if (!await TableAsync(cnx, tx, "fac.LigneFacture", ct) || !await TableAsync(cnx, tx, "fac.Facture", ct)) return (0, null);
         await using var r = await Lire(cnx, tx, """
-            SELECT COUNT(*), MAX(f.FACTU_DATE_CREATION) FROM v2.ARTICLE_UTILISE AS u JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
-            WHERE u.ARTUT_CODE_ARTICLE = @c
+            SELECT COUNT(*), MAX(f.DateFacture) FROM fac.LigneFacture AS u JOIN fac.Facture AS f ON f.NumeroFacture = u.NumeroFacture
+            WHERE u.CodeArticle = @c
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetDateTime(1)) : (0, null);
     }
@@ -443,8 +443,8 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     /// ARTUT_CODE_ARTICLE = … ») : une version utilisee ne se supprime pas (:406-409).</summary>
     internal static async Task<int> UtilisationsAsync(SqlConnection cnx, SqlTransaction? tx, string code, CancellationToken ct)
     {
-        if (!await TableAsync(cnx, tx, "v2.ARTICLE_UTILISE", ct)) return 0;
-        await using var r = await Lire(cnx, tx, "SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_CODE_ARTICLE = @c", ct, new SqlParameter("@c", code));
+        if (!await TableAsync(cnx, tx, "fac.LigneFacture", ct)) return 0;
+        await using var r = await Lire(cnx, tx, "SELECT COUNT(*) FROM fac.LigneFacture WHERE CodeArticle = @c", ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
     }
 

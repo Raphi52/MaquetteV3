@@ -89,8 +89,8 @@ internal sealed class LecteurTiersPayeurs : IRechercheEcran, IFicheEcran
         await using var r = await LectureV2.LireAsync(baseGreffe, """
             SELECT p.Abrege AS PYEUR_ABREGE, p.Libelle AS PYEUR_LIBELLE, p.LigneAdresse AS PYEUR_LIGNE_ADRESSE, p.SuiteAdresse AS PYEUR_SUITE_ADRESSE, p.CodePostal AS PYEUR_CODE_POSTAL, p.Localite AS PYEUR_LOCALITE_POSTALE,
                    p.Courriel AS PYEUR_EMAIL, m.Abrege AS Mandataire,
-                   (SELECT COUNT(*) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_PYEUR = p.Id) AS Ventilations,
-                   (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_ID_PYEUR = p.Id) AS Factures
+                   (SELECT COUNT(*) FROM fac.Ventilation AS v WHERE v.IdPayeur = p.Id) AS Ventilations,
+                   (SELECT COUNT(*) FROM fac.Facture AS f WHERE f.IdPayeur = p.Id) AS Factures
             FROM fac.PayeurNomme AS p LEFT JOIN pcol.MandataireJudiciaire AS m ON m.Id = p.IdMandataireJudiciaire
             WHERE p.Id = @id AND p.EstPrincipal = 1
             """, ct, new SqlParameter("@id", n));

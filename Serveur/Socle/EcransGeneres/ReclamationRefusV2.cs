@@ -251,7 +251,7 @@ internal static class ReclamationRefusV2
         string codeProcessus, string etat, string modeEnvoi, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.TableAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "fac.FraisAFacturer", ct);
         return await geste.InsererAsync("v2.RECLAMATION_REFUS_A_FACTURER", "RRAFA_ID_RRAFA", new Dictionary<string, object?>
         {
             [entite.EstDossier ? "RRAFA_ID_DSRCS" : "RRAFA_ID_NINSC"] = entite.Id, ["RRAFA_ID_DMND"] = idDemande, ["RRAFA_ID_EXRCC"] = idExercice,

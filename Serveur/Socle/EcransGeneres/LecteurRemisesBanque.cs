@@ -72,18 +72,18 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
 
     /// <summary>La liste de frmRemiseBanq (CmdCharger_Click), une ligne par encaissement, dans son ordre ; partagée avec l'écrivain.</summary>
     internal const string Requete = """
-        SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_MODE_PAIEMENT, e.ENCMT_NUMERO_TITRE,
-               e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS, e.ENCMT_DATE_COMPTABILISATION,
+        SELECT TOP (@plafond) e.Id AS ENCMT_ID_ENCMT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT, e.ModePaiement AS ENCMT_MODE_PAIEMENT, e.NumeroTitre AS ENCMT_NUMERO_TITRE,
+               e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.NomBanque AS ENCMT_DESIGNATION_BANQUE, e.NumeroRemise AS ENCMT_REMIS, e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION,
                b.Id AS IdBanque, b.Code AS CodeBanque, mp.TypeMode, mp.Libelle AS LibelleMode, u.CompteWindows AS Login,
-               STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.VENTI_ID_AFFRE) FROM v2.VENTILATION AS v
-                      WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT FOR XML PATH('')), 1, 2, '') AS Affaires,
+               STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.IdAffaire) FROM fac.Ventilation AS v
+                      WHERE v.IdEncaissement = e.Id FOR XML PATH('')), 1, 2, '') AS Affaires,
                COUNT(*) OVER () AS Total
-        FROM v2.ENCAISSEMENT AS e
-        INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
+        FROM fac.Encaissement AS e
+        INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
         INNER JOIN fac.Banque AS b ON b.Id = mp.IdBanque
-        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
+        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
         WHERE mp.Code <> 'REG' /*filtres*/
-        ORDER BY b.Code, CONVERT(varchar(10), e.ENCMT_DATE_ENCAISSEMENT, 10), u.CompteWindows, e.ENCMT_ID_ENCMT
+        ORDER BY b.Code, CONVERT(varchar(10), e.DateEncaissement, 10), u.CompteWindows, e.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -96,17 +96,17 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
     {
         var f = new FiltresRecherche();
         var (du, au) = CriteresBanque.Periode(recherche.Critere(CritereDu), recherche.Critere(CritereAu), aujourdhui);
-        f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auExclu", ("@du", du), ("@auExclu", au.AddDays(1)));
+        f.Ajouter("e.DateEncaissement >= @du AND e.DateEncaissement < @auExclu", ("@du", du), ("@auExclu", au.AddDays(1)));
         if (recherche.Critere(CritereBanque) is { } banque && !banque.Equals("Toutes", StringComparison.OrdinalIgnoreCase))
             f.Ajouter("b.Code = @banque", ("@banque", banque));
         if (recherche.Critere(CritereMode) is { } mode && !mode.Equals("Tous", StringComparison.OrdinalIgnoreCase))
-            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.Libelle = @mode", ("@mode", mode));
-        else f.Ajouter("e.ENCMT_MODE_PAIEMENT <> 'PV'");
+            f.Ajouter("e.ModePaiement = @mode OR mp.Libelle = @mode", ("@mode", mode));
+        else f.Ajouter("e.ModePaiement <> 'PV'");
         if (CriteresBanque.Utilisateur(recherche.Critere(CritereUtilisateur)) is { } u) f.Ajouter("u.CompteWindows = @login", ("@login", u));
-        if (!CriteresBanque.Coche(recherche.Critere(CritereRemis))) f.Ajouter("e.ENCMT_REMIS IS NULL");
+        if (!CriteresBanque.Coche(recherche.Critere(CritereRemis))) f.Ajouter("e.NumeroRemise IS NULL");
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("e.ENCMT_DESIGNATION_PAYEUR LIKE @texte OR e.ENCMT_NUMERO_TITRE LIKE @texte OR EXISTS (SELECT 1 FROM v2.VENTILATION AS v " +
-                      "WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT AND CONVERT(varchar(12), v.VENTI_ID_AFFRE) LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
+            f.Ajouter("e.NomPayeur LIKE @texte OR e.NumeroTitre LIKE @texte OR EXISTS (SELECT 1 FROM fac.Ventilation AS v " +
+                      "WHERE v.IdEncaissement = e.Id AND CONVERT(varchar(12), v.IdAffaire) LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
         return f;
     }
 
@@ -223,19 +223,19 @@ internal sealed class LecteurJournalCaisse : IRechercheEcran
 
     // Une ligne par encaissement, sous les jointures de RIG v2 : au moins une ventilation sur une affaire et un client de la base.
     private const string Requete = """
-        SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT,
-               e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS, mp.TypeMode,
-               CASE mp.TypeMode WHEN 'RBT' THEN v.ClientNom ELSE e.ENCMT_DESIGNATION_PAYEUR END AS Payeur,
-               STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), vt.VENTI_ID_AFFRE) FROM v2.VENTILATION AS vt INNER JOIN rcs.Affaire AS a ON a.Id = vt.VENTI_ID_AFFRE
-                      INNER JOIN fac.ClientNomme AS c ON c.Id = vt.VENTI_ID_CLIEN WHERE vt.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT FOR XML PATH('')), 1, 2, '') AS Affaires,
+        SELECT TOP (@plafond) e.Id AS ENCMT_ID_ENCMT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT, e.NomBanque AS ENCMT_DESIGNATION_BANQUE, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.ModePaiement AS ENCMT_MODE_PAIEMENT,
+               e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION, e.NumeroRemise AS ENCMT_REMIS, mp.TypeMode,
+               CASE mp.TypeMode WHEN 'RBT' THEN v.ClientNom ELSE e.NomPayeur END AS Payeur,
+               STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), vt.IdAffaire) FROM fac.Ventilation AS vt INNER JOIN rcs.Affaire AS a ON a.Id = vt.IdAffaire
+                      INNER JOIN fac.ClientNomme AS c ON c.Id = vt.IdClient WHERE vt.IdEncaissement = e.Id FOR XML PATH('')), 1, 2, '') AS Affaires,
                u.CompteWindows AS Login,
                COUNT(*) OVER () AS Total
-        FROM v2.ENCAISSEMENT AS e
-        INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
-        CROSS APPLY (SELECT TOP (1) c.Nom AS ClientNom FROM v2.VENTILATION AS vt INNER JOIN rcs.Affaire AS a ON a.Id = vt.VENTI_ID_AFFRE
-                     INNER JOIN fac.ClientNomme AS c ON c.Id = vt.VENTI_ID_CLIEN WHERE vt.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT ORDER BY vt.VENTI_ID_VENTI) AS v
-        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
-        WHERE e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auExclu /*filtres*/
+        FROM fac.Encaissement AS e
+        INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
+        CROSS APPLY (SELECT TOP (1) c.Nom AS ClientNom FROM fac.Ventilation AS vt INNER JOIN rcs.Affaire AS a ON a.Id = vt.IdAffaire
+                     INNER JOIN fac.ClientNomme AS c ON c.Id = vt.IdClient WHERE vt.IdEncaissement = e.Id ORDER BY vt.Id) AS v
+        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.IdCompte
+        WHERE e.DateEncaissement >= @du AND e.DateEncaissement < @auExclu /*filtres*/
         ORDER BY /*tri*/
         """;
 
@@ -256,11 +256,11 @@ internal sealed class LecteurJournalCaisse : IRechercheEcran
         var tri = recherche.Critere(CritereTri) ?? TriUtilisateur;
         var f = Filtres(recherche, tri);
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("e.ENCMT_DESIGNATION_PAYEUR LIKE @texte OR e.ENCMT_NUMERO_TITRE LIKE @texte OR e.ENCMT_DESIGNATION_BANQUE LIKE @texte",
+            f.Ajouter("e.NomPayeur LIKE @texte OR e.NumeroTitre LIKE @texte OR e.NomBanque LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         var ordre = tri == TriDate
-            ? "YEAR(e.ENCMT_DATE_ENCAISSEMENT), MONTH(e.ENCMT_DATE_ENCAISSEMENT), DAY(e.ENCMT_DATE_ENCAISSEMENT), e.ENCMT_MONTANT, e.ENCMT_ID_ENCMT"
-            : "e.ENCMT_MONTANT, e.ENCMT_ID_ENCMT";
+            ? "YEAR(e.DateEncaissement), MONTH(e.DateEncaissement), DAY(e.DateEncaissement), e.Montant, e.Id"
+            : "e.Montant, e.Id";
         return (Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal).Replace("/*tri*/", ordre, StringComparison.Ordinal),
             f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@du", du), new SqlParameter("@auExclu", au.AddDays(1))));
     }
@@ -280,7 +280,7 @@ internal sealed class LecteurJournalCaisse : IRechercheEcran
         });
         // L'utilisateur par son login ; un login inconnu ne rend rien (« ENCMT_ID_UTLST = -1 », :147-149).
         if (CriteresBanque.Utilisateur(recherche.Critere(CritereUtilisateur)) is { } login)
-            f.Ajouter("e.ENCMT_ID_UTLST = ISNULL((SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @login), -1)", ("@login", login));
+            f.Ajouter("e.IdCompte = ISNULL((SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @login), -1)", ("@login", login));
         if (CriteresBanque.Coche(recherche.Critere(CritereEspeces)) && !reg && tri is TriUtilisateur or TriMode) f.Ajouter("mp.TypeMode = 'ES'");
         return f;
     }

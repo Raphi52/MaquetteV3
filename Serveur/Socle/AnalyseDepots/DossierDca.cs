@@ -107,7 +107,7 @@ public sealed record DossierDca
     /// <summary>Les articles de relance (RCSDCA1, 26-RCSDCA2...) factures par la demande du flux : facturees a sa validation, ces relances
     /// etaient dues a son arrivee (ULT_DCARLCFACT.cs:50-57 marque facturee la relance de l'article RCSDCA facture).</summary>
     private const string RequeteArticlesRelance = """
-        SELECT u.ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_NUM_DEMANDE = @demande AND u.ARTUT_CODE_ARTICLE LIKE '%RCSDCA%'
+        SELECT u.CodeArticle AS ARTUT_CODE_ARTICLE FROM fac.LigneFacture AS u WHERE u.NumeroDemande = @demande AND u.CodeArticle LIKE '%RCSDCA%'
         """;
 
     /// <summary>Le reglage SDCA_FACTURER_RELANCE : soc.Reglage dans une base V3 (le PARAMETRAGE de RIG v2 y est repris, RepriseReglages.cs:63),

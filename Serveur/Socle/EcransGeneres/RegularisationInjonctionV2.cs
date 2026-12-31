@@ -135,7 +135,7 @@ internal static class RegularisationInjonctionV2
         if (auDepot)
         {
             await using (var r = await geste.LireAsync("""
-                SELECT ARTUT_ID_ARTUT FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL ORDER BY ARTUT_ID_ARTUT
+                SELECT Id AS ARTUT_ID_ARTUT FROM fac.LigneFacture WHERE IdAffaire = @a AND NULLIF(NumeroFacture, '') IS NULL ORDER BY Id
                 """, ct, new SqlParameter("@a", idAffaire)))
                 while (await r.ReadAsync(ct)) tarifes.Add(r.GetInt32(0));
             if (modalite != Modalite.Aucune && code is not null)

@@ -113,7 +113,7 @@ internal sealed class LecteurLettresChequesGroupees : IRechercheEcran
         }
         // VerifFinAffaire (ModGeneral.bas:2455-2457) : DEMANDE LEFT JOIN ARTICLE_UTILISE de l'affaire, une demande hors V/T/R/O/X ou un article
         // non facturé du client -> l'affaire n'est pas terminée.
-        var articles = await TableAsync(cnx, tx, "v2.ARTICLE_UTILISE", ct);
+        var articles = await TableAsync(cnx, tx, "fac.LigneFacture", ct);
         var finAffaire = articles
             ? "NOT EXISTS (SELECT 1 FROM rcs.Demande AS dd LEFT JOIN v2.ARTICLE_UTILISE AS au2 ON au2.ARTUT_ID_AFFRE = dd.IdAffaire " +
               "WHERE dd.IdAffaire = s.Affaire AND (ISNULL(dd.Etat, '') NOT IN ('V', 'T', 'R', 'O', 'X') " +
@@ -419,7 +419,7 @@ internal sealed class LecteurLettresChequesComptes : IRechercheEcran
         var pc = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "pcol.ProcedureCollective", ct);
         var prevention = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "pcol.Prevention", ct);
         var payeurs = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "fac.PayeurNomme", ct)
-                      && await DemandeClotureeV2ColonneAsync(cnx, tx, "v2.FACTURE", "FACTU_ID_PYEUR", ct);
+                      && await DemandeClotureeV2ColonneAsync(cnx, tx, "fac.Facture", "IdPayeur", ct);
         var applyPc = pc ? "OUTER APPLY (SELECT TOP (1) 1 AS Existe, pcl.IdPayeur AS Payeur FROM pcol.ProcedureCollective AS pcl WHERE pcl.IdClient = c.Id) AS ppc"
                          : "OUTER APPLY (SELECT CAST(NULL AS int) AS Existe, CAST(NULL AS int) AS Payeur) AS ppc";
         var applyPrev = prevention ? "OUTER APPLY (SELECT TOP (1) pre.IdPayeur AS Payeur FROM pcol.Prevention AS pre WHERE pre.IdClient = c.Id) AS ppr"
