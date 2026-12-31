@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     siege du dossier, l'etablissement SPM ou HRM vivant de TablesExtrait.Siege (DossierRCS.cs:909) ;
 ///   - les relances pour non-depot de chaque exercice (lot 10, verification_frais_dca) : sa diligence (EXRCC_ID_DLGRC, v2.DILIGENCE_RCS) et
 ///     ses relances (v2.RELANCE_RCS, l'injonction IDCA porte son instance, pcol.Instance), comme Exercice.DiligenceRcs de RIG v2
-///     (RigMetier\Depot\Exercice.cs:219-231) ; les articles RCSDCA* factures par la demande du flux (v2.ARTICLE_UTILISE, ARTUT_NUM_DEMANDE) ;
+///     (RigMetier\Depot\Exercice.cs:219-231) ; les articles RCSDCA* factures par la demande du flux (fac.LigneFacture, NumeroDemande) ;
 ///     le reglage SDCA_FACTURER_RELANCE du greffe (Exercice.cs:339 ; soc.Reglage en V3, PARAMETRAGE dans RIG v2).
 /// Toutes passent par LectureV2 (ExigerLecture refuse tout ordre qui ecrit) ; <see cref="Requetes"/> les expose au banc, qui le verifie.
 ///

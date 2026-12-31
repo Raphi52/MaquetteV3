@@ -15,7 +15,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// DSSRC_SIREN_PROVISOIRE (operation DSSRC_NI), ni DCACO (références desti), que la V3 n'ecrit donc pas. La publicite restreinte et le depot annule
 /// (DEPOT_RCS) s'ecrivent : les certificats de 2025 et 2026 tires au sort les portent, 18 sur 20 (lot 21 du plan-30d57fd7, 31/12/2026).
 /// Les entites dans la base V3 : la demande (rcs.Demande), son action RCS (rcs.Action, DMND_ID_ACTRC), le dossier (rcs.Dossier), le
-/// depot et l'exercice (rcs.Depot, rcs.Exercice), l'inscrit (rcs.InscritMoral, rcs.InscritPhysique), la facture (v2.FACTURE), l'agent (soc.Compte, IdV2),
+/// depot et l'exercice (rcs.Depot, rcs.Exercice), l'inscrit (rcs.InscritMoral, rcs.InscritPhysique), la facture (fac.Facture), l'agent (soc.Compte, IdV2),
 /// la categorie (rcs.TypeDemande), le client (fac.ClientNomme), l'adresse (rcs.Adresse).
 /// NON REPRIS (le document n'est pas fabrique, RIG v2 reste necessaire) : une demande sans dossier RCS (non-inscrit), et pour le certificat un siege
 /// qui n'est pas l'etablissement SPM/HRM d'un dossier de societe principal (dossier secondaire, personne physique, siege a l'etranger).

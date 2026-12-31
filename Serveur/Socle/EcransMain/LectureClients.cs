@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// <summary>
 /// « Clients » (PROC_GCLIENT, web/src/ecrans/EcranClients.tsx) et « Fiche client » (PROC_FCLIENT, web/src/ecrans/EcranFicheClient.tsx) :
 /// les clients en compte du greffe et la fiche de l'un d'eux, lus dans la base V3 du greffe (fac.ClientNomme recopie CLIENT ; fac.AdresseDeClient,
-/// fac.SoldeClient, fac.ClientContact, v2.FACTURE, v2.VENTILATION, v2.ENCAISSEMENT). Les écritures passent par EcritureClients.
+/// fac.SoldeClient, fac.ClientContact, fac.Facture, fac.Ventilation, fac.Encaissement). Les écritures passent par EcritureClients.
 /// Plan « RIG v3 100 % fonctionnel », lot 14, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) :

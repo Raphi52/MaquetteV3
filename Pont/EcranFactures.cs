@@ -5,7 +5,7 @@ namespace RigV3Desktop.Pont;
 /// <summary>La demande RCS d'une affaire, ce qu'une facture en reprend : son numero et l'abrege de son client (colonnes Numero et
 /// Client de JeuDemo.Demandes) ; branche sur la base (lot 12), aussi le nom, l'adresse et le solde DU du client de sa facture (le
 /// solde de RIG v2 change de signe : positif = ce que le client doit, la convention de l'ecran), le numero de sa facture, SES
-/// articles (v2.ARTICLE_UTILISE ; null en demonstration : l'ecran garde son tarif d'exemple), et d'ou vient la demande. Lue dans la
+/// articles (fac.LigneFacture ; null en demonstration : l'ecran garde son tarif d'exemple), et d'ou vient la demande. Lue dans la
 /// base, la synthese de RIG v2 pour le client de sa facture (DemandeDuDossier) : ce qui est deja encaisse sur l'affaire et le TTC de
 /// ses autres factures sur l'affaire -- l'ecran en tire « Encaisse » et le reste (null hors base).</summary>
 public sealed record DemandeFacturee(string Numero, string Client, string? Nom = null, string? Adresse = null, decimal? Solde = null,

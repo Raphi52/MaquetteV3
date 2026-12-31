@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // :1326-1331 : « update FACTURE set FACTU_NIVEAU_RELANCE = n where ... »). Le bouton « Abaisser le niveau de relance des factures
 // sélectionnées » est le geste ; RIG v2 n'abaisse que depuis un niveau supérieur à 0 (menu contextuel, proc_fimp.md, « Abaisser le niveau »).
 //
-// ÉCRITURES : v2.FACTURE.FACTU_NIVEAU_RELANCE, seule colonne que le VB6 écrit pour cet écran. Dans la transaction du geste (EcrivainEcran.cs,
+// ÉCRITURES : fac.Facture.NiveauRelance, seule colonne que le VB6 écrit pour cet écran. Dans la transaction du geste (EcrivainEcran.cs,
 // JouerAsync) ; une trace au journal des gestes par facture (famille « facture », verbe « a modifie »).
 //
 // LIGNE PAR LIGNE (lot 45, 11/12/2026) : les factures bonnes sont abaissées, chaque facture refusée reste en rouge sur sa ligne (IssueGeste.Ligne
@@ -124,7 +124,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     // :1152-1198) : m_RemplirCrystal (:1332-1849) remplit ##RELFACTIMPAY d'une ligne par facture cochée, puis l'état Expresso_RelFactImpay.rpt
     // (:1785-1815) en imprime les lignes des niveaux « 1er », « 2ème », « 3ème » ; ensuite m_AugmenterNiveau (:1200-1260) passe chaque facture
     // cochée au niveau suivant (0 -> 1, 1 -> 2, 2 -> 3, au-delà 3 : UPDATE FACTURE SET FACTU_NIVEAU_RELANCE, m_MajNiveauLot :1326-1331).
-    // CE QUE LA V3 ÉCRIT, dans la transaction du geste : v2.FACTURE.FACTU_NIVEAU_RELANCE (comme RIG v2), et, la V3 n'ayant pas de générateur
+    // CE QUE LA V3 ÉCRIT, dans la transaction du geste : fac.Facture.NiveauRelance (comme RIG v2), et, la V3 n'ayant pas de générateur
     // Crystal, les lettres POSÉES dans la file des éditions (v2.DEMANDE_EDITION, EditionsEtatsV2.PoserAsync, processus RELFACIMP -- le code du
     // menu Expresso, frmLeft.frm:914) : UNE édition par client, ses lettres dans l'ordre des lignes cochées, sa REQUETE relisant les colonnes de
     // ##RELFACTIMPAY (:1400-1431) écrites en clair (TableEtat.Requete). TRACES : « facture ... a modifie » (le niveau), « demande ... a cree ».

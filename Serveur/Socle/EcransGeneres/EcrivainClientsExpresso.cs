@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //
 // SUPPRIMER (Supprimer, une ligne) : frmListeClients.frm, cmdSupprimer_Click (:566-699), dans son ordre :
 //   - :591 : seul un compte PC se supprime (IS_PC = fac.ClientNomme.EstComptePc), un client standard se passe en sommeil ;
-//   - :599 : refus s'il a une facture (v2.FACTURE.FACTU_ID_CLIEN) ; :611 : un encaissement (v2.VENTILATION.VENTI_ID_CLIEN) ;
+//   - :599 : refus s'il a une facture (fac.Facture.IdClient) ; :611 : un encaissement (fac.Ventilation.IdClient) ;
 //   - :623 : refus s'il est lié à une PC métier (pcol.ProcedureCollective.PRCLL_ID_CLIEN, avec son numéro) ; :635 : à une prévention
 //     (pcol.Prevention.IdClient, avec son numéro) ; :648 : répertorié (rcs.PartieHabituelle.IdClient) ;
 //   - :669 les adresses (fac.AdresseDeClient), :683 les contacts (fac.ClientContact), :694 les soldes (fac.SoldeClient), :697 le client.

@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Encaissements » (PROC_ENCAISS, web/src/ecrans/EcranEncaissements.tsx) ouvert pour un dossier : l'encaissement de départ de ses
-/// factures, lu dans la base V3 du greffe (rcs.Demande, v2.FACTURE, v2.ARTICLE_UTILISE, v2.VENTILATION, fac.SoldeClient, fac.ClientNomme,
+/// factures, lu dans la base V3 du greffe (rcs.Demande, fac.Facture, fac.LigneFacture, fac.Ventilation, fac.SoldeClient, fac.ClientNomme,
 /// rcs.Dossier). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 12, 27/11/2026, sur la marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : le constructeur de PROC_ENCAISS, mode « encaissement multi-factures » (PROC_ENCAISS.cs:89-111 ;
