@@ -93,8 +93,8 @@ internal static class RelevesComptesPc
                     CAST(NULL AS decimal(13,3)) AS BODACC, CAST(NULL AS decimal(13,3)) AS INPI, CAST(NULL AS decimal(13,3)) AS AUTRESDEBOURS, CAST(NULL AS decimal(13,3)) AS TVA,
                     CASE WHEN so.SOLDE < 0 THEN -so.SOLDE ELSE 0 END AS DEBIT, CASE WHEN so.SOLDE < 0 THEN 0 ELSE so.SOLDE END AS CREDIT, so.SOLDE AS SOLDELIGNE,
                     ' ' AS REFERENCE, ISNULL(pd.PYEUR_ABREGE, '') AS PAYEUR
-             FROM (SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM {ventilations} WHERE VENTI_ID_CLIEN = l.CLIENT AND VENTI_DATE_VENTILATION < {debut}), 0)
-                        - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM {factures} WHERE FACTU_ID_CLIEN = l.CLIENT AND FACTU_DATE_CREATION < {debut}), 0) AS SOLDE) AS so
+             FROM (SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM {ventilations} AS vs WHERE VENTI_ID_CLIEN = l.CLIENT AND VENTI_DATE_VENTILATION < {debut}), 0)
+                        - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM {factures} AS fs WHERE FACTU_ID_CLIEN = l.CLIENT AND FACTU_DATE_CREATION < {debut}), 0) AS SOLDE) AS so
              UNION ALL
             """;
         return $"""
@@ -114,7 +114,7 @@ internal static class RelevesComptesPc
                        CASE WHEN u.RANG = 1 THEN -f.FACTU_MONTANT_TTC ELSE 0 END,
                        CASE WHEN LTRIM(RTRIM(ISNULL(f.FACTU_REFERENCES_CLIENT, ''))) = '' THEN ' ' ELSE ' (' + LTRIM(RTRIM(f.FACTU_REFERENCES_CLIENT)) + ')' END,
                        ISNULL(pf.PYEUR_ABREGE, '')
-                FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY ARTUT_NUMERO_FACTURE ORDER BY ARTUT_ID_ARTUT) AS RANG FROM {articles}) AS u
+                FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY ARTUT_NUMERO_FACTURE ORDER BY ARTUT_ID_ARTUT) AS RANG FROM {articles} AS arts) AS u
                 INNER JOIN {factures} AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
                 LEFT JOIN {payeurs} AS pf ON pf.PYEUR_ID_PYEUR = f.FACTU_ID_PYEUR
                 OUTER APPLY (SELECT TOP (1) {(v2 ? "ARTCL_TYPE_ARTICLE AS TypeArticle FROM ARTICLE WHERE ARTCL_CODE_ARTICLE_RIG" : "TypeArticle FROM fac.Article WHERE CodeArticle")} = u.ARTUT_CODE_ARTICLE) AS ar
@@ -130,8 +130,8 @@ internal static class RelevesComptesPc
                 UNION ALL
                 SELECT 'R', CAST({fin} AS datetime), '', 'AUCUNE ECRITURE', NULL, NULL, NULL, NULL, NULL,
                        CASE WHEN sv.SOLDE < 0 THEN -sv.SOLDE ELSE 0 END, CASE WHEN sv.SOLDE < 0 THEN 0 ELSE sv.SOLDE END, sv.SOLDE, ' ', ISNULL(pd.PYEUR_ABREGE, '')
-                FROM (SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM {ventilations} WHERE VENTI_ID_CLIEN = l.CLIENT), 0)
-                           - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM {factures} WHERE FACTU_ID_CLIEN = l.CLIENT), 0) AS SOLDE) AS sv
+                FROM (SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM {ventilations} AS vs WHERE VENTI_ID_CLIEN = l.CLIENT), 0)
+                           - ISNULL((SELECT SUM(FACTU_MONTANT_TTC) FROM {factures} AS fs WHERE FACTU_ID_CLIEN = l.CLIENT), 0) AS SOLDE) AS sv
                 WHERE NOT EXISTS (SELECT 1 FROM {factures} AS f WHERE f.FACTU_ID_CLIEN = l.CLIENT{payeurFacture}{periodeFacture})
                   AND NOT EXISTS (SELECT 1 FROM {ventilations} AS v WHERE v.VENTI_ID_CLIEN = l.CLIENT{payeurVentil}{periodeVentil})
             ) AS x(TYPELIGNE, DATELIGNE, NUM_FACTURE, LIBELLELIGNE, FRAISGREFFE, BODACC, INPI, AUTRESDEBOURS, TVA, DEBIT, CREDIT, SOLDELIGNE, REFERENCE, PAYEUR)

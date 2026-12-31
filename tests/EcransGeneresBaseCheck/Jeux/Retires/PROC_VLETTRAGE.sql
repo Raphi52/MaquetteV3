@@ -25,7 +25,7 @@ INSERT INTO jeu.Lettrage (IdAffaire, IdClient, DateLettrage, MontantFacture, Mon
     (NULL, 2300571, ''20190101'', 100, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, NULL),
     -- PC : une facture de 30 et son reglement, le 01/03/2025 : « Soldé »
     (NULL, 2300573, ''20250301'', 30, 0, 25, 5, 0, 0, 0, 0, 0, 0, 0, 0, ''L13LF09'', NULL),
-    (NULL, 2300573, ''20250302'', 0, 30, 0, 0, 0, 0, 0, 25, 5, 0, 0, 0, NULL, 2300599),
+    (NULL, 2300573, ''20250302'', 0, 30, 0, 0, 0, 0, 0, 25, 5, 0, 0, 0, NULL, NULL),
     -- ECARTE : le client d''attente (CLIEN_NUMERO_COMPTE 99999999), que la V2 ne lettre pas -- jumeau retenu 2300573
     (NULL, 2300574, ''20250301'', 10, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, NULL, NULL),
     -- ECARTE de la periode du banc : le 31/12/2024 -- jumeau retenu 2300573 (01/03/2025)

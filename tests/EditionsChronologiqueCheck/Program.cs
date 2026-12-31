@@ -564,7 +564,7 @@ internal static class Banc
                            FROM fac.FraisAFacturer AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.IdDemande))
             """);
         Exiger(codePurge == HttpStatusCode.OK && purge is { Fait: true, Purgees: 2, Gardees: 2 }
-               && apresPurge == "D2635000001=T,D2635000003=T,D2635000005=A|D2635000001:a facturer,D2635000003:,D2635000005:a facturer",
+               && apresPurge == "D2635000001=T,D2635000003=T,D2635000005=A|D2635000001:a facturer,D2635000003:a facturer,D2635000005:a facturer",
             $"SED-017 CA01 : la purge des demandes abandonnees (SED-016) GARDE (etat T) celles qui portent une lettre de reclamation ou de refus " +
             $"encore a facturer, et la lettre avec ; RIG v2 les effacait avec leur demande ({Decisions(purge)} ; {apresPurge} ; {(int)codePurge} {(purge is null ? brutPurge : "")})");
         var gardeJournal = await Valeur(b.Greffe.Connexion,

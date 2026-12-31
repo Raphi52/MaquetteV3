@@ -20,7 +20,9 @@ internal static partial class LiensDuJeu
     private static string VueDeLaPiece(string table) => EcrireSimple("fac", table)
         .Replace("/*avant*/", table switch
         {
-            "Facture" => "UPDATE l SET Id = t.Id FROM #lFacture AS l JOIN fac.Facture AS t ON t.NumeroFacture = l.NumeroFacture WHERE l.Id IS NULL;",
+            "Facture" => "UPDATE l SET Id = t.Id FROM #lFacture AS l JOIN fac.Facture AS t ON t.NumeroFacture = l.NumeroFacture WHERE l.Id IS NULL;" +
+                         // Sans date dans le jeu : aucune cloture ni liste par date ne la propose, comme une facture sans date de RIG v2.
+                         "UPDATE #lFacture SET DateFacture = '18000101', DateComptabilisation = ISNULL(DateComptabilisation, '18000101') WHERE DateFacture IS NULL;",
             "FraisAFacturer" => "UPDATE l SET IdDossier = n.Id FROM #lFraisAFacturer AS l JOIN rcs.Dossier AS n ON n.NumeroNonInscrit = l.IdNonInscrit;",
             _ => "",
         }, StringComparison.Ordinal)

@@ -73,6 +73,14 @@ public sealed record TableImport(string Cible, string Source, string Lignes)
 
     /// <summary>Le nom de la regle dans les messages : la cible, et sa table V2 s'il y en a plusieurs.</summary>
     public string Nom => TableV2 is null ? Cible : $"{Cible} ({TableV2})";
+
+    /// <summary>La table V2 est arrivee tard dans RIG v2 : une base plus ancienne ne l'a pas, et la table neuve y reste vide (<see cref="TablesRecentes"/>). Sans cette marque, une table absente est refusee.</summary>
+    public bool EstRecente { get; init; }
+
+    /// <summary>Les colonnes V2 arrivees tard dans RIG v2, et la regle sans celles qui manquent a une base plus ancienne : la colonne neuve prend alors sa valeur par defaut.</summary>
+    public IReadOnlyList<string> ColonnesRecentes { get; init; } = [];
+
+    internal Func<IReadOnlyCollection<string>, TableImport>? SansColonnes { get; init; }
 }
 
 /// <summary>Un controle sur une colonne de la cible : <paramref name="SourceV2"/> rend ce que la V2 dit qu'elle doit porter.</summary>

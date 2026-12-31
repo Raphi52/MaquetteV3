@@ -475,7 +475,7 @@ internal static class BancGuichet
                   == $"{dirigeant}|Jean MARTIN|M|DEST-1|Mme Y|3190802|M Jean MARTIN|8 place DES DIRIGEANTS|13990 FONTVIEILLE",
             $"les clients sur la REQUI : le facturé sur la demande, le destinataire dans INFO_DESTINATAIRE (son adresse par défaut, ses références)");
         var articles = await Lignes($"""
-            SELECT CONCAT(a.CodeArticle, ' x', a.Quantite, ' ', CONVERT(varchar(20), a.MontantTtc), ISNULL(' <' + t.CodeArticle, ''),
+            SELECT CONCAT(a.CodeArticle, ' x', a.Quantite, ' ', CAST(a.MontantTtc AS decimal(19,2)), ISNULL(' <' + t.CodeArticle, ''),
                           ISNULL(' «' + a.Commentaire + '»', ''))
             FROM fac.LigneFacture AS a LEFT JOIN fac.LigneFacture AS t ON t.Id = a.IdLigneLiee
             WHERE a.NumeroDemande = '{numeroRequi}' AND a.IdAffaire = {affaire} AND a.IdClient = 3190701 AND a.NumeroFacture = '{numeroFacture}'
@@ -487,7 +487,7 @@ internal static class BancGuichet
         Exiger(articles.SequenceEqual(attendus),
             $"les articles sur la REQUI et son affaire, au client facturé, rattachés à la facture : les familles de certificats (REQUI, 212, 801 ; "
             + $"REQUI, 24-1, 24-2, 801), puis le titre de l'état (PNVFE et sa composition) et son 802, chacun lié à son titre (lu : {string.Join(" ; ", articles)})");
-        Exiger(await Valeur($"SELECT CONCAT(IdClient, '|', CONVERT(varchar(20), MontantTtc), '|', CONVERT(varchar(20), MontantTva), '|', NomFacturation) "
+        Exiger(await Valeur($"SELECT CONCAT(IdClient, '|', CAST(MontantTtc AS decimal(19,2)), '|', CAST(MontantTva AS decimal(19,2)), '|', NomFacturation) "
                             + $"FROM fac.Facture WHERE NumeroFacture = '{numeroFacture}'") == "3190701|21.46|3.58|PM CABINET GUICHET"
                && numeroFacture.StartsWith("V3-", StringComparison.Ordinal)
                && await Valeur($"SELECT CAST(EstFacturee AS int) FROM rcs.DemandeLiee WHERE Id = {requi}") == "1"

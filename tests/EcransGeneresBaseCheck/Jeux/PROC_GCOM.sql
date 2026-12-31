@@ -149,12 +149,12 @@ INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc, IdClient, CodeArticle, 
 -- 1. LA TRACE NF525 DU REÇU (TracerJET "156", FrmGestionGene.frm:4399 -> SP_INSERT_JET) : soc.EvenementTechnique, le code 156 du catalogue soc.CodeEvenement (SOC-018).
 -- 2. L'ENCAISSEMENT REPRIS (mode PV, FrmSaisieEncmtEvol.frm txtNumTitre_Validate :3562-3612) : le mode PV de RIG_DEV (« utilisable en saisie »,
 --    type DIV) sous le libellé « Provision » que lui donne PROC_REMBANQ.sql (joué après, qui ne le recrée pas) ; trois provisions reprises
---    (rec.ProvisionReprise = ENCAISSEMENT_REPRIS, REC-013) : L23PV001 en euros, L23PV002 en francs (655,957 F = 100,00 €), L23PV003 déjà consommée.
+--    (fac.ProvisionReprise = ENCAISSEMENT_REPRIS, FAC-006) : L23PV001 en euros, L23PV002 en francs (655,957 F = 100,00 €), L23PV003 déjà consommée.
 EXEC sp_executesql N'
 INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode)
 SELECT ''PV'', ''Provision'', 1, ''DIV'' WHERE NOT EXISTS (SELECT 1 FROM fac.ModePaiement WHERE Code = ''PV'');
 ';
-INSERT INTO rec.ProvisionReprise (NumeroTitre, Libelle, Montant, NomDossier, Banque, Devise, Date, Consommee) VALUES
-    ('L23PV001', 'PROVISION REPRISE 1', '120,50', 'DOSSIER REPRIS L23  ', 'BANQUE REPRISE L23', 'EUR', NULL, 0),
-    ('L23PV002', 'PROVISION REPRISE 2', '655,957', 'DOSSIER FRANCS L23', 'CREDIT FRANCS', 'FRF', NULL, 0),
-    ('L23PV003', 'PROVISION REPRISE 3', '40,00', 'DOSSIER CONSOMME L23', NULL, 'EUR', '20240102', 1);
+INSERT INTO fac.ProvisionReprise (NumeroTitre, Libelle, Montant, NomDossier, NomBanque, Devise, DateProvision, EstConsommee) VALUES
+    ('L23PV001', 'PROVISION REPRISE 1', 120.50, 'DOSSIER REPRIS L23  ', 'BANQUE REPRISE L23', 'EUR', NULL, 0),
+    ('L23PV002', 'PROVISION REPRISE 2', 655.957, 'DOSSIER FRANCS L23', 'CREDIT FRANCS', 'FRF', NULL, 0),
+    ('L23PV003', 'PROVISION REPRISE 3', 40, 'DOSSIER CONSOMME L23', NULL, 'EUR', '20240102', 1);

@@ -44,7 +44,8 @@ public static class Factures
         ("FACTU_ID_UTLST", "IdCompte"), ("FACTU_SIGN_ELEC", "SignatureV2"), ("FACTU_SIGN_SEQ", "RangSignatureV2"),
     ])
     {
-        Liens = ["IdClient", "IdPayeur", "Pays", "IdAdresse", "IdCompte"], Numeros = ["NumeroFacture"], Sommes = ["MontantTtc", "MontantTva"],
+        ColonnesRecentes = ["FACTU_TYPE_PIECE"],     // RIG_DEV la porte depuis le 21/12/2026 ; avant elle, toute piece est une facture (la valeur par defaut)
+        Liens = ["IdClient", "IdPayeur", "Pays", "IdAdresse", "IdCompte"], Visees = new() { ["IdAdresse"] = "ADRESSE_BASE" }, Numeros = ["NumeroFacture"], Sommes = ["MontantTtc", "MontantTva"],
         SommesParGroupe = [ParExercice("FACTU_DATE_CREATION", "DateFacture")],
         Jointure = $"{Clients.PayeurConnu("FACTU_ID_PYEUR")} {Agent("FACTU_ID_UTLST")} {Connu("adr", "ADRESSE_BASE", "ADRBS_ID_ADRBS", "FACTU_ID_ADRBS")}",
         Conversions = new()
@@ -78,7 +79,7 @@ public static class Factures
 
     public static readonly Table Avoir = new("FACTURE_AVOIR", "FactureAvoir", "FACAV_ID_FACAV",
         [("FACAV_ID_FACAV", "Id"), ("FACAV_NUMERO_FACTURE", "NumeroFacture"), ("FACAV_NUMERO_AVOIR", "NumeroAvoir"), ("FACAV_MONTANT_TTC", "MontantTtc"), ("FACAV_DATE_CREATION", "CreeLe"), ("FACAV_ID_UTLST", "IdCompte")])
-    { Liens = ["NumeroFacture", "NumeroAvoir", "IdCompte"], Sommes = ["MontantTtc"], Jointure = Agent("FACAV_ID_UTLST"), Conversions = new() { ["FACAV_ID_UTLST"] = LAgent } };
+    { EstRecente = true, Liens = ["NumeroFacture", "NumeroAvoir", "IdCompte"], Sommes = ["MontantTtc"], Jointure = Agent("FACAV_ID_UTLST"), Conversions = new() { ["FACAV_ID_UTLST"] = LAgent } };
 
     public static readonly Table Entete = new("ENTETES_FACTURES_DUPLICATA", "EnteteFacture", "EFD_ID_EFD",
     [
@@ -95,7 +96,7 @@ public static class Factures
         ("ENCMT_DATE_SAISIE", "SaisiLe"), ("ENCMT_ID_UTLST", "IdCompte"), ("ENCMT_SIGN_ELEC", "SignatureV2"), ("ENCMT_SIGN_SEQ", "RangSignatureV2"),
     ])
     {
-        Liens = ["ModePaiement", "IdBanque", "IdArrivee", "IdAdresseRecu", "IdCompte"], Visees = new() { ["IdBanque"] = "BANQUE" }, Sommes = ["Montant"],
+        Liens = ["ModePaiement", "IdBanque", "IdArrivee", "IdAdresseRecu", "IdCompte"], Visees = new() { ["IdBanque"] = "BANQUE", ["IdAdresseRecu"] = "ADRESSE_BASE" }, Sommes = ["Montant"],
         SommesParGroupe = [ParExercice("ENCMT_DATE_ENCAISSEMENT", "DateEncaissement") with { Colonne = "Montant" }],
         Jointure = $"{Agent("ENCMT_ID_UTLST")} {Connu("adr", "ADRESSE_BASE", "ADRBS_ID_ADRBS", "ENCMT_RECU_ID_ADRBS")} {Connu("arr", "ARRIVEE", "ARRV_ID_ARRV", "ENCMT_ID_ARRV")}",
         Conversions = new()

@@ -418,7 +418,7 @@ message: 1 état d'affaire (2260303) dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%2260303 AS NUM_AFFAIRE%' => 1
 ---
 # 46. L'ENCAISSEMENT REPRIS (mode PV, lot 23 : FrmSaisieEncmtEvol.frm txtNumTitre_Validate :3562-3612) sans numéro de titre : le titre désigne la
-# provision reprise (rec.ProvisionReprise = ENCAISSEMENT_REPRIS) -- le champ en rouge. Jumeau accepté : bloc 48.
+# provision reprise (fac.ProvisionReprise = ENCAISSEMENT_REPRIS) -- le champ en rouge. Jumeau accepté : bloc 48.
 geste: Agir Ajouter un encaissement
 ids: FACT26-GC22-02
 valeur: Mode de paiement = PV
@@ -450,7 +450,7 @@ valeur: Banque = BANQUE SAISIE
 resultat: fait
 contient: de 120,50 € (PV) ventilé sur l'affaire 2260303, client L22CLIA ; la provision reprise L23PV001 est consommée.
 controle: SELECT CONCAT(CAST(e.Montant AS money), '|', e.NomPayeur, '|', e.NomBanque, '|', e.ModePaiement, '|', CAST(v.Montant AS money), '|', v.IdAffaire, '|', v.IdClient) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE e.NumeroTitre = 'L23PV001' => 120.50|DOSSIER REPRIS L23|BANQUE REPRISE L23|PV|120.50|2260303|2260201
-controle: SELECT CONCAT(Consommee, '|', Montant) FROM rec.ProvisionReprise WHERE NumeroTitre = 'L23PV001' => 1|120,50
+controle: SELECT CONCAT(EstConsommee, '|', CAST(Montant AS money)) FROM fac.ProvisionReprise WHERE NumeroTitre = 'L23PV001' => 1|120.50
 controle: SELECT COUNT(*) FROM soc.FileTraitement AS f INNER JOIN fac.Encaissement AS e ON CONVERT(nvarchar(25), e.Id) = JSON_VALUE(f.Charge, '$.Document') WHERE f.Traitement = N'signature-nf525' AND JSON_VALUE(f.Charge, '$.Source') = 'ENCAISSEMENT' AND e.NumeroTitre = 'L23PV001' => 1
 ---
 # 49. La même provision une seconde fois : consommée au bloc 48, elle est refusée comme L23PV003 ; un seul encaissement L23PV001.
@@ -471,4 +471,4 @@ valeur: N° de titre = L23PV002
 resultat: fait
 contient: de 100,00 € (PV) ventilé sur l'affaire 2260303, client L22CLIA ; la provision reprise L23PV002 est consommée.
 controle: SELECT CONCAT(CAST(e.Montant AS money), '|', e.NomPayeur, '|', e.NomBanque) FROM fac.Encaissement AS e WHERE e.NumeroTitre = 'L23PV002' => 100.00|DOSSIER FRANCS L23|CREDIT FRANCS
-controle: SELECT Consommee FROM rec.ProvisionReprise WHERE NumeroTitre = 'L23PV002' => 1
+controle: SELECT CAST(EstConsommee AS int) FROM fac.ProvisionReprise WHERE NumeroTitre = 'L23PV002' => 1
