@@ -30,13 +30,14 @@ void Note(string quoi) => Console.WriteLine("NOTE : " + quoi);
 
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 
-// RIGV3_CW_SEUL=requisitions, recherche-requi, guichet, types, infogreffe ou requisitions-copie (BaseRequisitionsCopie.cs) : cette partie seule, pour travailler dessus (le banc entier prend plus de cinq minutes).
+// RIGV3_CW_SEUL=requisitions, recherche-requi, guichet, types, infogreffe, volume ou requisitions-copie (BaseRequisitionsCopie.cs) : cette partie seule, pour travailler dessus (le banc entier prend plus de cinq minutes).
 if (Environment.GetEnvironmentVariable("RIGV3_CW_SEUL") is { Length: > 0 } seul)
 {
     if (seul == "requisitions-copie") return await BancRequisitions.RejouerLaCopieAsync(racine);
     if (seul is "tirage-LPLURI" or "tirage-LDEC") return await BancRequisitions.RejouerLaCopieAsync(racine, seul["tirage-".Length..]);
     if (seul == "recherche-requi") await BancRequisitions.ChercherCommeRigAsync(Exiger, Note, 60);
     else if (seul == "guichet") await BancGuichet.JouerAsync(Exiger, racine);
+    else if (seul == "volume") await BancVolume.JouerAsync(Exiger, racine);
     else if (seul == "types") await BancTypesRecus.JouerAsync(Exiger, Note);
     else if (seul == "infogreffe") await BancReceptionInfogreffe.JouerAsync(Exiger, Note, racine);
     else await BancRequisitions.JouerAsync(Exiger, Note, racine);

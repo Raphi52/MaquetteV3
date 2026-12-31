@@ -116,7 +116,7 @@ public sealed class BaseJetable : IAsyncDisposable
             WHERE d.source_database_id IS NULL
               AND (d.name LIKE N'rigv3[_]banc[_]%' OR d.name LIKE N'rigv3[_]rep[_]rigv3banc%')
               AND NOT EXISTS (SELECT 1 FROM sys.dm_exec_sessions s WHERE s.database_id = d.database_id);
-            """, master))
+            """, master) { CommandTimeout = 0 })   // la liste attend une base en cours de creation ou de suppression : plus de 30 s le 31/12/2026, deux bancs coupes
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) candidats.Add(r.GetString(0));
 
