@@ -150,3 +150,33 @@ ids: 1402536
 valeur: Résultat = DEL2
 resultat: fait
 controle: SELECT CONCAT(RPJCR_ETAT, RPJCR_ETAT_TRAITEMENT_RIG, '|', RPJCR_CODE_REJET_RIG) FROM v2.DEMAT_RPJC_REN WHERE RPJCR_ID_RPJCR = 1402552 => 2R|MISEDELIBERE
+---
+# S10. LA COPIE EXÉCUTOIRE DU PREMIER DEMANDEUR (lot 24) : une décision neuve prend le réglage de son type. Jumeau : S11 (retirée à la saisie).
+geste: Decider Saisir le résultat
+ids: 1402537
+valeur: Type de décision = CEX24
+resultat: fait
+controle: SELECT CONCAT(TypeDecision, '|', ACopieExecutoireDemandeur) FROM pcol.Decision WHERE IdInstance = 1402527 => CEX24|1
+---
+# S11a. Une ordonnance éditée en deux exemplaires n'offre pas la case ; S11b. ni une affaire du contentieux. Jumeau : S11.
+geste: Decider Saisir le résultat
+ids: 1402538
+valeur: Type de décision = CEX24D
+valeur: Copie exécutoire au premier demandeur = Oui
+resultat: refuse
+erreur: Copie exécutoire au premier demandeur = « Copie exécutoire au premier demandeur » vaut pour une ordonnance du président éditée en un seul exemplaire : le type de décision CEX24D n'en est pas une.
+---
+geste: Decider Saisir le résultat
+ids: 1402539
+valeur: Type de décision = CEX24
+valeur: Copie exécutoire au premier demandeur = Oui
+resultat: refuse
+erreur: Copie exécutoire au premier demandeur = « Copie exécutoire au premier demandeur » vaut pour une ordonnance du président éditée en un seul exemplaire : le type de décision CEX24 n'en est pas une.
+---
+# S11. L'agent retire la copie que le type donne d'office.
+geste: Decider Saisir le résultat
+ids: 1402538
+valeur: Type de décision = CEX24
+valeur: Copie exécutoire au premier demandeur = Non
+resultat: fait
+controle: SELECT CONCAT(TypeDecision, '|', ACopieExecutoireDemandeur) FROM pcol.Decision WHERE IdInstance = 1402528 => CEX24|0

@@ -162,7 +162,8 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
     /// <summary>Les parametres du descripteur que « Renvoyer » lit.</summary>
     internal const string ParametreResultat = "Résultat", ParametreProchaine = "Prochaine audience", ParametreType = "Type de décision",
                           ParametreDatePrevue = "Date prévue", ParametreFacturation = "Facturation", ParametreClient = "Client à facturer",
-                          ParametreImprimer = "Imprimer les factures", ParametreJuge = "Juge", ParametreGreffier = "Greffier", ParametrePiece = "Pièce numérisée";
+                          ParametreImprimer = "Imprimer les factures", ParametreJuge = "Juge", ParametreGreffier = "Greffier", ParametrePiece = "Pièce numérisée",
+                          ParametreCopieDemandeur = EtapesInstanceV2.ChampCopieDemandeur;
 
     /// <summary>Les deux choix de « Facturation » : le mode du tableau de facturation de RIG v2 (facture ou tarification).</summary>
     internal const string Facturer = "Facturer", Tarifer = "Tarifer";
@@ -355,6 +356,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
             if (datePrevue is { } prevue) valeurs[EtapesInstanceV2.ChampDatePrevue] = prevue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (Parametre(ParametreJuge) is { Length: > 0 } juge) valeurs[EtapesInstanceV2.ChampJuge] = juge;
             if (Parametre(ParametreGreffier) is { Length: > 0 } greffier) valeurs[EtapesInstanceV2.ChampGreffier] = greffier;
+            if (Parametre(ParametreCopieDemandeur) is { Length: > 0 } copieDemandeur) valeurs[EtapesInstanceV2.ChampCopieDemandeur] = copieDemandeur;
             var plan = await EtapesInstanceV2.PreparerAsync(geste, cible, new Dictionary<string, Dictionary<string, string>> { [EtapesInstanceV2.SectionDecision] = valeurs }, erreurs, ct);
             var prefixe = GesteEcran.Cle(EtapesInstanceV2.SectionDecision, "");
             for (var k = 0; k < erreurs.Count; k++)

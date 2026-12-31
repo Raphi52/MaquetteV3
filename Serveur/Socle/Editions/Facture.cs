@@ -470,9 +470,7 @@ public static class Facture
                         {
                             texte = "En attente d'un versement de " + Montant(Math.Abs(montantInpi > solde ? solde : montantInpi)) + " par guichet-unique.inpi.fr"
                                     + Environment.NewLine + "Vous n'avez rien à payer" + Environment.NewLine;
-                            if (Math.Abs(montantInpi - solde) > 0.05
-                                && ventilationsInpi == await CompterAsync(cn, "SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = @a", idAffaire, ct))
-                                texte += "Le remboursement vous sera reversé par le site guichet-unique.inpi.fr";
+                            // « Le remboursement vous sera reversé par le site guichet-unique.inpi.fr » : masquée dans tous les cas (tag 2026.6.6, #2439).
                         }
                         else
                         {
@@ -492,8 +490,7 @@ public static class Facture
             }
             else
             {
-                texte = "Facture soldée";
-                if (montantInpi > 0 && ventilationsInpi == 0) texte += Environment.NewLine + "Le remboursement vous sera reversé par le site guichet-unique.inpi.fr";
+                texte = "Facture soldée"; // sans la phrase de remboursement de l'INPI (#2439, ci-dessus)
                 // Inverse dans RIG v2 (Facture.cs:1793-1794) : « 0 » en euros, « 0,00 » en francs. Repris tel quel.
                 Poser(racine, "FACTURE/BAS/MONTANT", (franc ? "0,00 " : "0 ") + symbole);
             }

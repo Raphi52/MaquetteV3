@@ -60,3 +60,9 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 UPDATE pcol.ProcedureCollective SET DateOuverture = ''20250110'' WHERE Id = 2470107;
 ';
+-- Le SIREN, le SIRET et la TVA du client, repris sur sa facture (Facture._ReprendreIdentiteClient, #2677) : le client de la PC 2026RJ7407 les a, le client divers non.
+IF COL_LENGTH('v2.FACTURE', 'FACTU_CLIEN_SIREN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_CLIEN_SIREN varchar(9) NULL;
+IF COL_LENGTH('v2.FACTURE', 'FACTU_CLIEN_SIRET') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_CLIEN_SIRET nvarchar(14) NULL;
+IF COL_LENGTH('v2.FACTURE', 'FACTU_CLIEN_TVA_INTRA') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_CLIEN_TVA_INTRA nvarchar(20) NULL;
+UPDATE c SET Siret = N'55210055400013', TvaIntracommunautaire = N'FR82552100554' FROM fac.Client AS c INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id WHERE p.Id = 2470107;
+UPDATE i SET SirenDeclare = '552100554' FROM rcs.Identite AS i INNER JOIN fac.Client AS c ON c.IdIdentite = i.Id INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id WHERE p.Id = 2470107;

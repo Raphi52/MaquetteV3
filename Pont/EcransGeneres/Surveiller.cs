@@ -246,6 +246,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Liste("Mode", "Audience", "Cabinet"), "Résultat", Champ.Date("Prochaine audience"), "Audience choisie",
                           "Calendrier de procédure", Champ.Date("Départ du calendrier"), "Événements ajoutés",
                           "Type de décision", Champ.Date("Date prévue"), "Juge", "Greffier", Champ.Liste("Pièce numérisée", "Oui", "Non"),
+                          Champ.Liste("Copie exécutoire au premier demandeur", "Oui", "Non"),
                           Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer",
                           Champ.Case("Imprimer les factures")],
             Recherche = "Rechercher une affaire, un numéro de rôle, un nom…",

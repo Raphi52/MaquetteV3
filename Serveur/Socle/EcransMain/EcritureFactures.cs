@@ -193,6 +193,16 @@ public static class EcritureFactures
             new SqlParameter("@suite", (object?)adresse.Suite ?? DBNull.Value), new SqlParameter("@cp", (object?)adresse.CodePostal ?? DBNull.Value),
             new SqlParameter("@localite", (object?)adresse.Localite ?? DBNull.Value), new SqlParameter("@pays", (object?)adresse.Pays ?? DBNull.Value),
             new SqlParameter("@tva", tva));
+        // Facture._ReprendreIdentiteClient (Facture.cs:1165-1178 du tag 2026.6.6, #2677) : SIREN, SIRET et TVA du client, avec sa désignation. Rien
+        // chez le client : NULL (les factures de RIG_DEV sans eux). Un greffe dont la base n'a pas les trois colonnes : rien, comme RIG v2.
+        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_CLIEN_SIREN", ct)
+            && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_CLIEN_SIRET", ct)
+            && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_CLIEN_TVA_INTRA", ct))
+            await geste.EcrireAsync("""
+                UPDATE f SET FACTU_CLIEN_SIREN = NULLIF(LEFT(LTRIM(RTRIM(c.Siren)), 9), ''), FACTU_CLIEN_SIRET = NULLIF(LEFT(LTRIM(RTRIM(c.Siret)), 14), ''),
+                    FACTU_CLIEN_TVA_INTRA = NULLIF(LEFT(LTRIM(RTRIM(c.TvaIntracommunautaire)), 20), '')
+                FROM v2.FACTURE AS f INNER JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN WHERE f.FACTU_NUMERO_FACTURE = @numero
+                """, ct, new SqlParameter("@numero", numero));
         // Facture.UpdateInfoClient (:754-764) : l'adresse de base de la facture. Une base de banc peut ne pas porter la colonne (RIG_DEV la porte).
         if (adresse.IdAdresse is { } idAdresseBase && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_ID_ADRBS", ct))
             await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_ADRBS = @a WHERE FACTU_NUMERO_FACTURE = @numero", ct,
