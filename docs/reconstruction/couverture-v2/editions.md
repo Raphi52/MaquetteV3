@@ -6,8 +6,8 @@ Relevé du 19/12/2026 (lot 1 du plan-72560f4a, fil conv-2849). Famille reprise p
 
 ## Comment ce fichier est fait
 
-- **Éléments** (section 1) : chaque maquette Crystal (`.rpt`) de `D:\RigApplication\Source\Maquette Crystal`, sous-dossiers compris,
-  nommée par son chemin relatif : **548 maquettes**. Le banc refait ce relevé : une maquette absente d'ici le rend rouge.
+- **Éléments** (section 1) : chaque maquette Crystal (`.rpt`) de `Maquette Crystal` (sources de RIG v2 2026.6.6, `tests/Communs/SourcesV2.cs`), sous-dossiers compris,
+  nommée par son chemin relatif : **635 maquettes** (548 au premier relevé, 87 ajoutées au recalage du 31/12/2026, lot 22 du plan-30d57fd7). Le banc refait ce relevé : une maquette absente d'ici le rend rouge.
   (`Maquette Crystal V11` est l'ancienne version de ces maquettes ; les `.ttx` sont leurs définitions de champs.)
 - **Section 2, autres éditions** : les modèles de la table `MAQUETTE` de RIG_DEV (modèles HTML du service d'édition, modèles Word de
   rédaction, Crystal, Excel, Aspose) : **1096 modèles**. **Section 3** : les codes demandés depuis 2025 dans `DEMANDE_EDITION` sans fiche
@@ -57,7 +57,7 @@ traitements.md) transforme en documents, puis elle sait les montrer (`Pont/Aperc
   l'extraction garde un écart nommé), 62 dont la fusion diffère encore du document de RIG v2, 6 listes Aspose
   (`Serveur/Socle/Editions/FusionAspose.cs`, comparées au seul flux de RIG v2), 33 que la V3 nomme sans les fabriquer (demande posée ou
   état générique) ; 743 `absent`, que la V3 ne nomme nulle part ;
-- **section 1 : 545 maquettes Crystal sur 548** (1 P1, 544 P4 sans usage mesuré) ;
+- **section 1 : 632 maquettes Crystal sur 635** (4 P1, dont 3 maquettes de relevé GPC ajoutées le 31/12/2026, et 628 P4 sans usage mesuré) ;
 - **section 3 : 57 des 59 codes demandés sans fiche MAQUETTE** (tous P1). 10 sont `partiel` : 9 où la V3 pose la demande et RIG v2 fait
   le document (ACNF_1_IMP, ACNF_2_IMP, CHISTO_1_IMP, CNIRC_1_IMP, EFORMA1_3_IMP, ETCREA_BORD_3801, LDAS_1_IMP, LRNRBE_1_IMP,
   LRNRBE_3_IMP), et **l'impression des minutes d'audience REDA**, que la V3 fabrique depuis le lot 4 (gabarits REDA repris en base V3,
@@ -151,6 +151,7 @@ passée de `absent` à `partiel`.
 | CONTESTCREA_Debiteur_7106.rpt | maquette Crystal | absent | recherche : « CONTESTCREA_DEBITEUR_7106 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | CONTESTCREA_Placet.rpt | maquette Crystal | absent | recherche : « CONTESTCREA_PLACET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | ETCREA Créances/ETCREA_Avis/ETCREA_Avis.rpt | maquette Crystal | couvert | la V3 fabrique l'avis depuis sa base (`Serveur/Socle/Editions/AvisAdmissionCreance.cs`) ; « Visualiser » sur un avis posé par `Serveur/Socle/EcransGeneres/CreancesPcV2.cs` rend ce document au lieu du tableau générique (`Serveur/Socle/Editions/MaquettesV3.cs`) ; banc `tests/EditionsCheck/Program.cs` (lot 4 du plan-72560f4a, 19/12/2026) : les 6 avis ETCREA_Avis_3801 de la demande 7024783 (PC 2023RJ0279, 20/03/2026) comparés champ par champ et mot à mot au PDF de RIG v2 ; mise en page de la variante 3801 (écart nommé : les variantes des autres greffes ne sont pas reprises) | DEMANDE_EDITION : 68 997, dernière 20/03/2026, 19 877 depuis 2025 | — |
+| ETCREA Créances/ETCREA_Avis/ETCREA_Avis_0101.rpt | maquette Crystal | absent | recherche : « ETCREA_AVIS_0101 » cité nulle part dans le code V3 ; seule la variante 3801 de l'avis d'admission est fabriquée (`Serveur/Socle/Editions/AvisAdmissionCreance.cs`) | aucune demande d'édition à ce nom | 0 (P4) |
 | ETCREA Créances/ETCREA_Avis/ETCREA_Avis_0203.rpt | maquette Crystal | absent | recherche : « ETCREA_AVIS_0203 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | ETCREA Créances/ETCREA_Avis/ETCREA_Avis_0501.rpt | maquette Crystal | absent | recherche : « ETCREA_AVIS_0501 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | ETCREA Créances/ETCREA_Avis/ETCREA_Avis_0901.rpt | maquette Crystal | absent | recherche : « ETCREA_AVIS_0901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
@@ -261,6 +262,7 @@ passée de `absent` à `partiel`.
 | Expresso_EtatCptesPCParPayeur.rpt | maquette Crystal | partiel | nommée par la V3 (`Serveur/Socle/EcransGeneres/EcrivainComptesPc.cs`, `Serveur/Socle/EcransGeneres/LecteurComptesPc.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_EtatTresor.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_EtatTresor_0203.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_0203 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_0501.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_0501 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_EtatTresor_0702.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_0702 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_EtatTresor_2602.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_2602 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_EtatTresor_3003.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_3003 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
@@ -272,6 +274,22 @@ passée de `absent` à `partiel`.
 | Expresso_EtatTresor_7106.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_7106 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_EtatTresor_7401.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_7401 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_EtatTresor_8002.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_8002 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_8101.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_8101 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_0203.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_0203 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_0501.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_0501 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_0702.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_0702 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_2602.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_2602 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_3003.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_3003 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_3102.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_3102 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_3801.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_3801 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_3902.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_3902 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_6901.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_6901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_6903.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_6903 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_7106.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_7106 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_7401.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_7401 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_8002.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_8002 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_EtatTresor_NET_8101.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ETATTRESOR_NET_8101 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_ExpertBalance.rpt | maquette Crystal | partiel | nommée par la V3 (`Pont/EcransGeneres/ExpressoExpertises.cs`, `Serveur/Socle/EcransGeneres/EcrivainExpertises.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_ExpertiseGL.rpt | maquette Crystal | partiel | nommée par la V3 (`Pont/EcransGeneres/ExpressoExpertises.cs`, `Serveur/Socle/EcransGeneres/EcrivainExpertises.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_Expertises.rpt | maquette Crystal | partiel | nommée par la V3 (`Pont/EcransGeneres/ExpressoExpertises.cs`, `Serveur/Socle/EcransGeneres/EcrivainExpertises.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
@@ -442,6 +460,7 @@ passée de `absent` à `partiel`.
 | Expresso_OrdonnTresorOld_3003.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ORDONNTRESOROLD_3003 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_OrdonnTresorOld_6901.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ORDONNTRESOROLD_6901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_OrdoTPG_Chorus.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ORDOTPG_CHORUS » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_OrdoTPG_Chorus_NET.rpt | maquette Crystal | absent | recherche : « EXPRESSO_ORDOTPG_CHORUS_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_PCListeEncaiss.rpt | maquette Crystal | partiel | nommée par la V3 (`Pont/EcransGeneres/ExpressoPc.cs`, `Serveur/Socle/EcransGeneres/EcrivainComptesPc.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_PCRepart.rpt | maquette Crystal | partiel | nommée par la V3 (`Pont/EcransGeneres/ExpressoPc.cs`, `Serveur/Socle/EcransGeneres/EcrivainGestionComptesPc.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_PlanComptable.rpt | maquette Crystal | partiel | nommée par la V3 (`Pont/EcransGeneres/ExpressoComptabilite.cs`, `Serveur/Socle/EcransGeneres/EcrivainComptabiliteGenerale.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
@@ -450,6 +469,11 @@ passée de `absent` à `partiel`.
 | Expresso_RecapDetailTresor_3801.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPDETAILTRESOR_3801 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RecapDetailTresor_6901.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPDETAILTRESOR_6901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RecapDetailTresor_7401.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPDETAILTRESOR_7401 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapDetailTresor_NET.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPDETAILTRESOR_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapDetailTresor_NET_3003.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPDETAILTRESOR_NET_3003 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapDetailTresor_NET_3801.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPDETAILTRESOR_NET_3801 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapDetailTresor_NET_6901.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPDETAILTRESOR_NET_6901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapDetailTresor_NET_7401.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPDETAILTRESOR_NET_7401 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RecapFactMasse.rpt | maquette Crystal | partiel | nommée par la V3 (`Serveur/Socle/EcransGeneres/EcrivainComptesPc.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RecapTresor.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RecapTresor_0702.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR_0702 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
@@ -457,6 +481,11 @@ passée de `absent` à `partiel`.
 | Expresso_RecapTresor_3902.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR_3902 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RecapTresor_6601 - Copie.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR_6601 - COPIE » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RecapTresor_6601.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR_6601 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapTresor_NET.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapTresor_NET_0702.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR_NET_0702 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapTresor_NET_3801.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR_NET_3801 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapTresor_NET_3902.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR_NET_3902 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_RecapTresor_NET_6601.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RECAPTRESOR_NET_6601 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_Recu_Prov.rpt | maquette Crystal | partiel | nommée par la V3 (`Serveur/Socle/EcransGeneres/EcrivainEncaissementsExpresso.cs`, `Serveur/Socle/EcransGeneres/EcrivainExpertises.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_Rejet.rpt | maquette Crystal | partiel | nommée par la V3 (`Pont/EcransGeneres/ExpressoEncaissements.cs`, `Serveur/Socle/EcransGeneres/EcrivainEncaissementsExpresso.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RelCptePC.rpt | maquette Crystal | couvert | la V3 fabrique le relevé (lettre d'envoi au client ou au payeur, puis le relevé) depuis sa base (`Serveur/Socle/Editions/ReleveComptePc.cs`, route GET /editions/{greffe}/releve-compte-pc/{client}, `Serveur/Socle/Editions/ModuleEditions.cs`) ; banc `tests/EditionsCheck/Program.cs` (lot 4 du plan-72560f4a, 19/12/2026) : comparé champ par champ, ligne par ligne et mot à mot au relevé Expresso_RelCptePC_NET 4438116 de RIG v2 (16/10/2026, compte 23RJ0576, relevé partiel du payeur TPG) ; non repris, nommés : lettre au liquidateur, à l'administrateur, au CEP ; relevé synthétique (Expresso_RelCptePCMini.rpt) ; le « Visualiser » de Gestion des comptes PC montre encore le tableau générique | DEMANDE_EDITION : 18, dernière 10/11/2026, 18 depuis 2025 | — |
@@ -493,10 +522,27 @@ passée de `absent` à `partiel`.
 | Expresso_ReleveCompte_6901.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_6901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_ReleveCompte_7401.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_7401 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_ReleveCompte_8002.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_8002 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_0702.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_0702 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_1403.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_1403 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_2601.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_2601 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_2602.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_2602 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_3102.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_3102 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_3802.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_3802 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_3902.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_3902 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_5902.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_5902 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_6901.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_6901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_7401.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_7401 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompte_NET_8002.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTE_NET_8002 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_ReleveCompteWeb.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTEWEB » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_ReleveCompteWeb_3902.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTEWEB_3902 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_ReleveCompteWeb_6901.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTEWEB_6901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_ReleveCompteWeb_7401.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTEWEB_7401 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompteWeb_NET.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTEWEB_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompteWeb_NET_3902.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTEWEB_NET_3902 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompteWeb_NET_6901.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTEWEB_NET_6901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveCompteWeb_NET_7401.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVECOMPTEWEB_NET_7401 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| Expresso_ReleveDivers_NET.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELEVEDIVERS_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RelFactImpay.rpt | maquette Crystal | partiel | nommée par la V3 (`Serveur/Socle/EcransGeneres/EcrivainRelancesFactures.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RelFactImpay_1403.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELFACTIMPAY_1403 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_RelFactImpay_2601.rpt | maquette Crystal | absent | recherche : « EXPRESSO_RELFACTIMPAY_2601 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
@@ -527,6 +573,47 @@ passée de `absent` à `partiel`.
 | Expresso_TropPercu.rpt | maquette Crystal | partiel | nommée par la V3 (`Pont/EcransGeneres/ExpressoEncaissements.cs`, `Serveur/Socle/EcransGeneres/EcrivainClientsExpresso.cs`, `Serveur/Socle/EcransGeneres/EcrivainLettresCheques.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_TVAControle.rpt | maquette Crystal | partiel | nommée par la V3 (`Serveur/Socle/EcransGeneres/EcrivainTvaExpresso.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
 | Expresso_TVAEtat.rpt | maquette Crystal | partiel | nommée par la V3 (`Pont/EcransGeneres/ExpressoComptabilite.cs`, `Serveur/Socle/EcransGeneres/EcrivainTvaExpresso.cs`, `Serveur/Socle/EcransGeneres/LecteurComptabiliteGenerale.cs`) : la V3 pose la demande ou rend un état générique ; le document à cette maquette est fabriqué par RIG v2 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_EtatRecapitulatif_NET.rpt | maquette Crystal | absent | recherche : « FIMP_ETATRECAPITULATIF_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_EtatRecapitulatifMontants_NET.rpt | maquette Crystal | absent | recherche : « FIMP_ETATRECAPITULATIFMONTANTS_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_LettreRelance_NET.rpt | maquette Crystal | absent | recherche : « FIMP_LETTRERELANCE_NET » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_LettreRelance_NET_0501.rpt | maquette Crystal | absent | recherche : « FIMP_LETTRERELANCE_NET_0501 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_LettreRelance_NET_1403.rpt | maquette Crystal | absent | recherche : « FIMP_LETTRERELANCE_NET_1403 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_LettreRelance_NET_2601.rpt | maquette Crystal | absent | recherche : « FIMP_LETTRERELANCE_NET_2601 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_LettreRelance_NET_2602.rpt | maquette Crystal | absent | recherche : « FIMP_LETTRERELANCE_NET_2602 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_LettreRelance_NET_2801.rpt | maquette Crystal | absent | recherche : « FIMP_LETTRERELANCE_NET_2801 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_LettreRelance_NET_3102.rpt | maquette Crystal | absent | recherche : « FIMP_LETTRERELANCE_NET_3102 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_LettreRelance_NET_3902.rpt | maquette Crystal | absent | recherche : « FIMP_LETTRERELANCE_NET_3902 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| FIMP_LettreRelance_NET_4302.rpt | maquette Crystal | absent | recherche : « FIMP_LETTRERELANCE_NET_4302 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_DetSelPC_NET.rpt | maquette Crystal | absent | recherche : « GPC_DETSELPC_NET » cité nulle part dans le code V3 | 11 demandes sous le code GPC_DetSelPC_NET | 6 (P1) |
+| GPC_RelCptePC_NET.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET » cité nulle part dans le code V3 | 12 demandes sous le code GPC_RelCptePC_NET | 6 (P1) |
+| GPC_RelCptePC_NET_0101.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_0101 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_0601.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_0601 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_1801.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_1801 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_2602.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_2602 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_3003.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_3003 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_3102.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_3102 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_3802.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_3802 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_3902.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_3902 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_4302.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_4302 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_5401.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_5401 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_5501.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_5501 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_5802.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_5802 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_6601.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_6601 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_6901.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_6901 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_6903.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_6903 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_7106.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_7106 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_7193.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_7193 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_7606.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_7606 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_8002.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_8002 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_9721.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_9721 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_9871.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_9871 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePC_NET_9888.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPC_NET_9888 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePCMini_NET.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPCMINI_NET » cité nulle part dans le code V3 | 1 demande | 6 (P1) |
+| GPC_RelCptePCMini_NET_0101.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPCMINI_NET_0101 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePCMini_NET_3802.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPCMINI_NET_3802 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePCMini_NET_6903.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPCMINI_NET_6903 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePCMini_NET_9721.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPCMINI_NET_9721 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
+| GPC_RelCptePCMini_NET_9871.rpt | maquette Crystal | absent | recherche : « GPC_RELCPTEPCMINI_NET_9871 » cité nulle part dans le code V3 ; ajoutée par RIG v2 2026.6.6 (#3316, francs Pacifique sans décimales) | aucune demande d'édition à ce nom | 0 (P4) |
 | HonorairesExpertises.rpt | maquette Crystal | absent | recherche : « HONORAIRESEXPERTISES » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | InstanceEtiquette.rpt | maquette Crystal | absent | recherche : « INSTANCEETIQUETTE » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
 | InstanceEtiquette_3802.rpt | maquette Crystal | absent | recherche : « INSTANCEETIQUETTE_3802 » cité nulle part dans le code V3 | aucune demande d'édition à ce nom | 0 (P4) |
