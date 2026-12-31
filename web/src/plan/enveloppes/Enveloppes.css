@@ -265,6 +265,9 @@
 .rig-env[data-plat] > .rig-env__depot[data-depot=cacheter] { grid-column: 3 }
 .rig-env[data-plat] > .rig-env__depot[data-depot=rouvrir] { grid-column: 1 }
 .rig-env[data-plat] [data-bandeau] { position: static; width: auto; height: auto; min-height: 2.2em; translate: none; animation: none }
+/* fix-ok: sur une seule rangee, « Cacheter les N » sortait du bandeau des que la colonne passait sous 230 px : son bouton glissait sous
+   « Cacheter » et sur les documents. Il passe a la ligne, dans son bandeau. */
+.rig-env[data-plat] .rig-env__bandeau { flex-wrap: wrap; padding-block: .25em }
 .rig-env[data-plat] .rig-env__astuce { padding: .3em .8em }
 .rig-env[data-plat] .rig-env__etiquette { width: auto; max-height: none; animation: none }
 .rig-env[data-plat] .rig-env__bas { flex-wrap: wrap }
@@ -291,4 +294,6 @@
 .rig-env__lecture dt { display: flex; align-items: center; gap: .5em; color: var(--douce) }
 .rig-env__lecture dd { font-weight: 600; overflow-wrap: anywhere }
 .rig-env__aussi { display: flex; flex-direction: column; align-items: flex-start; color: var(--douce) }
+/* Un destinataire long passe a la ligne dans la fiche, au lieu d'en sortir (le lien des autres places reste d'un seul tenant). */
+.rig-env .rig-env__aussi .rig-env__lien { max-width: 100%; white-space: normal; overflow-wrap: anywhere }
 .rig-env .rig-env__note { font-size: .92em; color: var(--douce) }
