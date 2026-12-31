@@ -57,6 +57,9 @@ public sealed class DomaineInscriptionsExistantes : IDomaineEcrans
         },
     ];
 
+    /// <summary>À la correction, un acte dit la mention en marge dont il relève : son rang dans la liste des mentions (RIG v2, version 2026.6.6, OPE_MENTION_MARGINALE.cs).</summary>
+    private static readonly ChampEcran[] ActesEtMention = [Actes[0] with { Colonnes = [.. Actes[0].Colonnes, "Rang de sa mention"] }];
+
     private static readonly ChampEcran[] Mentions =
     [
         Champ.ListeEditable("Mentions marginales", "Type de mention", "Texte de la mention", "Date de la mention", "Ne pas éditer dans le certificat (oui)") with
@@ -178,7 +181,7 @@ public sealed class DomaineInscriptionsExistantes : IDomaineEcrans
             [
                 Marche("Inscription", "Seul ce que vous changez est enregistré. Le numéro et le type ne se corrigent pas.", false, Inscription), Marche("Créance", "", false, Creance),
                 Marche("Créanciers", Listes, false, Creanciers), Marche("Débiteurs", Listes + " Un débiteur ajouté se retrouve par son SIREN.", false, Debiteurs),
-                Marche("Biens concernés", Listes, false, [.. Biens, .. Parts]), Marche("Actes", Listes, false, Actes),
+                Marche("Biens concernés", Listes, false, [.. Biens, .. Parts]), Marche("Actes", Listes + " Pour rattacher un acte à une mention déjà enregistrée, donnez le rang de la mention dans la liste suivante (1 pour la première).", false, ActesEtMention),
                 Marche("Mentions et commentaires", Listes + " Une mention sans date prend la date de travail.", false, [.. Mentions, .. Commentaires]),
                 Marche("Acteurs et warrant", Listes, false, [.. Acteurs, .. Warrant]),
                 Marche("Radiation", "Une date et un texte radient l'inscription ; la case retire une radiation posée à tort.", false,

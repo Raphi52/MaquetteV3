@@ -272,6 +272,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_TRCJNRET: 'bouclier-barre',
   // Surveillances
   PROC_SURV: 'jauge',
+  PROC_SURV_PARAM: 'curseurs',
   PROC_RSURV: 'reveil',
   PROC_ISURV: 'marteau',
   PROC_RNSURVDEMAT: 'enveloppe-cochee',

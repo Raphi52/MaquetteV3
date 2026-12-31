@@ -1545,6 +1545,27 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger(parId[2151003] is { Dossier: "D2150802", Abrege: "PJ_INCONNU_B11", Libelle: "PJ_INCONNU_B11" } && parId[2151004] is { Dossier: "DAS 2150951", Demat: "DAS 2150951" },
         "pieces demat : sans numero indicatif, le numero de demande ; sans demande, la demat ; un type inconnu garde son code");
 }
+// Les pieces d'une formalite d'inscription recue d'Infogreffe (RIG v2 2026.6.6, ViewModelDocuments.cs, IdDematRsm) : la demat dit la
+// demande, donc le dossier. La piece est retiree ensuite : les comptes d'apres restent ceux du jeu.
+await Sql("""
+    IF COL_LENGTH('v2.DEMAT_CREFO_PJ', 'DMCOPJ_ID_DMTRSM') IS NULL ALTER TABLE v2.DEMAT_CREFO_PJ ADD DMCOPJ_ID_DMTRSM int NULL;
+    IF OBJECT_ID(N'v2.DEMAT_RSM') IS NULL CREATE TABLE v2.DEMAT_RSM (DMTRSM_ID_DMTRSM int NOT NULL PRIMARY KEY, DMTRSM_ID_DMND int NULL,
+        DMTRSM_DATE_CREATION datetime NULL);
+    """);
+await Sql("""
+    INSERT INTO v2.DEMAT_RSM (DMTRSM_ID_DMTRSM, DMTRSM_ID_DMND, DMTRSM_DATE_CREATION)
+        SELECT 2150971, DMTLCF_ID_DMND, '20240901' FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMTLCF = 2150901;
+    INSERT INTO v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMCOPJ, DMCOPJ_ID_DMTRSM, DMCOPJ_TYPE_PJ_CREFO, DMCOPJ_NUM_ORDRE, DMCOPJ_NOM_FICHIER, DMCOPJ_SUPPRIME)
+        VALUES (2151009, 2150971, 'PJ_INCONNU_B11', 1, 'bordereau.pdf', 0);
+    """);
+await using (var cn = new SqlConnection(greffe.Connexion))
+{
+    await cn.OpenAsync();
+    var recues = await LectureDocDemat.LireAsync(cn, CancellationToken.None);
+    Exiger(recues.Total == 5 && recues.Lignes[0] is { Id: 2151009, Dossier: "B11D01", Demat: "Inscription 2150971" },
+        "pieces demat : une inscription recue d'Infogreffe ouvre ses pieces sous le dossier de sa demande");
+}
+await Sql("DELETE FROM v2.DEMAT_CREFO_PJ WHERE DMCOPJ_ID_DMCOPJ = 2151009; DELETE FROM v2.DEMAT_RSM WHERE DMTRSM_ID_DMTRSM = 2150971;");
 var dematPont = await EcranDocDemat.PiecesAsync(client, Greffe);
 Exiger(dematPont is { Mode: "serveur", Message: null, Total: 4 }
        && dematPont.Pieces.Single(p => p.Id == "2151002") is { Etat: "Supprimée", Date: "" }

@@ -262,6 +262,8 @@ Console.WriteLine(RigV3.Bancs.SourcesV2.DuDossier);
 sansFiche = [.. sansFiche, "PROC_SURV", "PROC_RNSURVDEMAT", "PROC_CJRECT"];
 // PROC_XACTION (« Correction d'une formalité ») : un processus VB6 (MODELE_PROCESSUS 1499 de RIG_DEV), sans fiche. Lot 2 du plan-30d57fd7, Pont/EcransGeneres/CorrectionFormalite.cs.
 sansFiche = [.. sansFiche, "PROC_XACTION"];
+// PROC_SURV_PARAM (Source\RIG\DLL\Processus\SURVEILLANCES\PROC_SURV_PARAM) : des sources, pas de fiche. Lot 23 du plan-30d57fd7, Pont/EcransGeneres/ReglagesSurveillances.cs.
+sansFiche = [.. sansFiche, "PROC_SURV_PARAM"];
 // PROC_XDAS et PROC_XDCA : les corrections d'un dépôt, deux processus VB6 sans fiche (MODELE_PROCESSUS 1503 et 1506 de RIG_DEV). Lot 4 du plan-30d57fd7.
 sansFiche = [.. sansFiche, "PROC_XDAS", "PROC_XDCA"];
 // PROC_MA1 (« Modification d'un commerçant ») : MA1 et MAC, deux processus VB6 sans fiche, comme PROC_MB1. Même lot.
