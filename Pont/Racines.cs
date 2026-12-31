@@ -52,6 +52,12 @@ public abstract class RacineWeb : IAsyncDisposable
         init => locale = value;
     }
 
+    /// <summary>La taille des textes montree par la fenetre, en pour cent : l'agrandissement de la page la suit (PageWeb).</summary>
+    public virtual int TailleTextes => Apparence.TailleTextes;
+
+    /// <summary>L'agent a le panneau « Apparence » sous les yeux : l'agrandissement attend qu'il le ferme.</summary>
+    public virtual bool ApparenceEnReglage => false;
+
     private static (string, string, string, string, int, int) LireApparence()
     {
         var etat = AccueilEtat.Charger();
@@ -124,6 +130,9 @@ public sealed class RacinePlanTravail(FenetreInterop? fenetre, DocumentPartage? 
     public string? VueInitiale => vueInitiale;
 
     public override string Composant => "Application";
+
+    public override int TailleTextes => Plan.Apparence.TailleTextes;
+    public override bool ApparenceEnReglage => Plan.ApparenceEnReglage;
 
     public override string[] Rappels => ["geste", "plan"];
 

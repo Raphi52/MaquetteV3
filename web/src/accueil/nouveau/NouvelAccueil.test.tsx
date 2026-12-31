@@ -100,10 +100,10 @@ describe('le nouvel accueil', () => {
     const { container, un, gestes, redessiner } = rendre('clair', vue(100))
     const jauge = un('.na-taille--textes input') as HTMLInputElement, retour = un('.na-taille--textes button') as HTMLButtonElement
     const lettre = () => un('.rig-na').style.getPropertyValue('--na-lettre'), pleines = () => container.querySelectorAll('.na-taille--textes .na-taille__pleine').length
-    expect([jauge.min, jauge.max, jauge.step, jauge.value, jauge.getAttribute('aria-valuetext')]).toEqual(['60', '120', '5', '100', '100 %'])
-    expect([container.querySelectorAll('.na-taille--textes .na-taille__jauge i').length, pleines(), lettre(), retour.disabled]).toEqual([13, 9, '1', true])
+    expect([jauge.min, jauge.max, jauge.step, jauge.value, jauge.getAttribute('aria-valuetext')]).toEqual(['50', '200', '5', '100', '100 %'])
+    expect([container.querySelectorAll('.na-taille--textes .na-taille__jauge i').length, pleines(), lettre(), retour.disabled]).toEqual([16, 6, '1', true])
     fireEvent.change(jauge, { target: { value: '75' } })
-    expect([lettre(), pleines(), retour.textContent, gestes()]).toEqual(['0.75', 4, '75 %', [['tailleTextes', 75]]])
+    expect([lettre(), pleines(), retour.textContent, gestes()]).toEqual(['0.75', 3, '75 %', [['tailleTextes', 75]]])
     // Une vue partie avant le choix ne le defait pas ; celle qui le porte le confirme, et la suivante a la main.
     redessiner(vue(100))
     expect(lettre()).toBe('0.75')
@@ -121,10 +121,13 @@ describe('le nouvel accueil', () => {
     const { un, gestes } = rendre('clair', vue)
     const jauge = un('.na-taille--icones input') as HTMLInputElement, page = (nom: string) => un('.rig-na').style.getPropertyValue(nom)
     const dessin = () => Number(un('.na-w').style.getPropertyValue('--na-dessin')), avant = dessin()
-    expect([jauge.min, jauge.max, jauge.value, page('--na-icones')]).toEqual(['60', '120', '100', '1'])
+    expect([jauge.min, jauge.max, jauge.value, page('--na-icones')]).toEqual(['50', '200', '100', '1'])
     fireEvent.change(jauge, { target: { value: '120' } })
     expect([page('--na-icones'), page('--na-lettre'), gestes()]).toEqual(['1.2', '0.8', [['tailleIcones', 120]]])
-    expect(dessin()).toBeCloseTo(avant * 1.2)
+    expect([dessin(), un('.na-milieu').className]).toEqual([expect.closeTo(avant * 1.2), 'na-milieu'])
+    // Tres grandes : les cartes s'allongent, et la grille defile au lieu de les couper.
+    fireEvent.change(jauge, { target: { value: '200' } })
+    expect(un('.na-milieu').className).toBe('na-milieu na-milieu--ample')
   })
 
   it('les jeux d\'icones, sept par ligne, se choisissent comme un fond : les survoler ne change rien, un clic garde', async () => {

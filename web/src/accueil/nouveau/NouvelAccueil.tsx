@@ -41,6 +41,8 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
   const fond = useFondUni(nouveau.fondUni, geste), habit = habitDe(theme, nouveau.panneaux, fond.couleur), grille = useGrille(nouveau, geste), note = useNote(nouveau, geste), maintenant = useMaintenant()
   const textes = useTaille('tailleTextes', nouveau.tailleTextes, geste), lettre = textes.valeur / 100
   const tailleIcones = useTaille('tailleIcones', nouveau.tailleIcones, geste), icone = tailleIcones.valeur / 100
+  // Au-dela de 120 %, les cartes s'allongent avec ce qu'elles portent, et la grille defile.
+  const ampleur = 1 + .4 * (Math.max(0, lettre - 1.2) + Math.max(0, icone - 1.2))
 
   // `agir` ne change jamais d'un rendu a l'autre : un widget dont rien n'a change ne se redessine pas.
   const gesteCourant = useRef(geste)
@@ -64,7 +66,7 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
             {/* TRA-019 : l'ecran demande est interdit a l'agent ; le message de RIG v2. */}
             {menu.refus && <small className="na-refus" role="alert">{menu.refus}</small>}
             <div className="na-droite">
-              <BoutonsGrille grille={grille} />
+              <BoutonsGrille grille={grille} lettre={lettre} />
               <span className="na-outils">
                 {/* TRA-018 : les alertes adressees a l'agent, sous une cloche qui compte les non lues (la marque de l'onglet de RIG v2). */}
                 {chiffres.alertes && (
@@ -84,8 +86,8 @@ export function NouvelAccueil({ vue: { entete, comptes, chiffres, menu }, nouvea
             </div>
           </div>
         </div>
-        <main className="na-milieu"><Widgets vue={nouveau} grille={grille} note={note} maintenant={maintenant} lettre={lettre} icone={icone} agir={agir} /></main>
-        <Dock vue={nouveau} interdites={menu.interdites} ecranScanners={ecranScanners} couvert={couvert} agir={agir} />
+        <main className={'na-milieu' + (ampleur > 1 ? ' na-milieu--ample' : '')} style={{ '--na-ampleur': ampleur } as CSSProperties}><Widgets vue={nouveau} grille={grille} note={note} maintenant={maintenant} lettre={lettre} icone={icone} agir={agir} /></main>
+        <Dock vue={nouveau} interdites={menu.interdites} ecranScanners={ecranScanners} couvert={couvert} lettre={lettre} icone={icone} agir={agir} />
       </div>}
       <Sonnerie note={note} maintenant={maintenant} style={habit.style} />
     </div>

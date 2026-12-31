@@ -14,7 +14,7 @@
 
 /* --- LE PARCOURS : la liste de sections a gauche, le formulaire qui defile a droite, le pied en place. Il lui faut une hauteur. --- */
 .rig-parcours {
-  display: grid; grid-template-columns: clamp(250px, 21%, 350px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  display: grid; grid-template-columns: clamp(250px * max(1, var(--rig-textes, 1)), 21%, 350px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
   flex: 1 1 auto; min-height: 0; border-top: 1px solid var(--rig-bord-faible);
   container: rig-parcours / inline-size;
 }

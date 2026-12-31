@@ -355,16 +355,21 @@ try
     Exiger(Vue().Nouveau!.TailleTextes == 80 && AccueilEtat.Charger().TailleTextes == 80
            && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.TailleTextes)), "80 % est montre, retenu, et suit l'agent d'un poste a l'autre");
     Agir("tailleTextes", 5);
-    Exiger(AccueilEtat.Charger().TailleTextes == 60, "une taille hors de la jauge s'arrete a son bout");
+    Exiger(AccueilEtat.Charger().TailleTextes == 50, "une taille hors de la jauge s'arrete a son bout");
     Agir("tailleTextes", 100);
+
+    // --- Au-dela de 120 %, la page entiere s'agrandit, dans la place de la fenetre (conv-3365)
+    Exiger(PageWeb.Agrandissement(50, 1920, 1080) == 1 && PageWeb.Agrandissement(120, 1920, 1080) == 1, "jusqu'a 120 %, la page garde son echelle");
+    Exiger(Math.Abs(PageWeb.Agrandissement(200, 1920, 1080) * 1.2 - 2) < 1e-9, "200 % sur un ecran courant : deux fois plus grand");
+    Exiger(PageWeb.Agrandissement(200, 1366, 768) == 768 / 600.0 && PageWeb.Agrandissement(200, 800, 500) == 1, "une fenetre plus petite borne l'agrandissement, sans jamais rapetisser");
 
     // --- La taille des icones, a sa propre jauge (conv-3288)
     Exiger(Vue().Nouveau!.TailleIcones == 100, "par defaut, les icones ont leur taille normale");
-    Agir("tailleIcones", 120);
-    Exiger(Vue().Nouveau is { TailleIcones: 120, TailleTextes: 100 } && AccueilEtat.Charger().TailleIcones == 120
-           && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.TailleIcones)), "120 % est montre, retenu, suit l'agent d'un poste a l'autre, et laisse les textes a leur taille");
+    Agir("tailleIcones", 200);
+    Exiger(Vue().Nouveau is { TailleIcones: 200, TailleTextes: 100 } && AccueilEtat.Charger().TailleIcones == 200
+           && AccueilEtat.Preferences.Contains(nameof(AccueilEtat.TailleIcones)), "200 % est montre, retenu, suit l'agent d'un poste a l'autre, et laisse les textes a leur taille");
     Agir("tailleIcones", 500);
-    Exiger(AccueilEtat.Charger().TailleIcones == 120, "une taille d'icones hors de la jauge s'arrete a son bout");
+    Exiger(AccueilEtat.Charger().TailleIcones == 200, "une taille d'icones hors de la jauge s'arrete a son bout");
     Agir("tailleIcones", 100);
 
     if (args is ["--vue", var fichier])

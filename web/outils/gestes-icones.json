@@ -11,13 +11,13 @@
   {"exige": "gestes.length === 1 && gestes[0].nom === 'icones' && gestes[0].valeur === 'encre' && getComputedStyle(document.querySelector('.na-themes')).opacity === '1'", "quoi": "un clic sur Encre et or le garde, le panneau reste", "vaut": "gestes"},
   {"clic": ".na-taille--icones input"},
   {"touche": "End", "pause": 700, "image": "3-grandes"},
-  {"exige": "gestes.at(-1).nom === 'tailleIcones' && gestes.at(-1).valeur === 120 && getComputedStyle(document.querySelector('.na-dessin')).scale === '1.2'", "quoi": "la jauge au bout : des icones a 120 %", "vaut": "gestes"},
-  {"exige": "document.querySelector('.rig-tuiles-panneau').getBoundingClientRect().bottom <= Math.min(...[...document.querySelectorAll('.na-dessin')].map(i => i.getBoundingClientRect().top))", "quoi": "la barre reste visible, icones a 120 %"},
+  {"exige": "gestes.at(-1).nom === 'tailleIcones' && gestes.at(-1).valeur === 200 && document.querySelector('.na-dock').dataset.rangees !== undefined", "quoi": "la jauge au bout : des icones a 200 %, sur deux rangees", "vaut": "gestes"},
+  {"exige": "document.querySelector('.rig-tuiles-panneau').getBoundingClientRect().bottom <= Math.min(...[...document.querySelectorAll('.na-dessin')].map(i => i.getBoundingClientRect().top))", "quoi": "la barre reste visible, icones a 200 %"},
   {"touche": "Home", "pause": 700, "image": "4-petites"},
-  {"exige": "gestes.at(-1).valeur === 60 && getComputedStyle(document.querySelector('.na-dessin')).scale === '0.6'", "quoi": "l'autre bout : 60 %", "vaut": "gestes"},
+  {"exige": "gestes.at(-1).valeur === 50 && document.querySelector('.na-dock').dataset.rangees === undefined", "quoi": "l'autre bout : 50 %, une seule rangee", "vaut": "gestes"},
   {"clic": ".na-taille--textes input"},
   {"touche": "End", "pause": 700},
   {"clic": ".na-taille--icones input"},
   {"touche": "End", "pause": 700, "image": "5-tout-grand"},
-  {"exige": "document.querySelector('.rig-tuiles-panneau').getBoundingClientRect().bottom <= Math.min(...[...document.querySelectorAll('.na-dessin')].map(i => i.getBoundingClientRect().top))", "quoi": "textes et icones a 120 % : la barre reste visible"}
+  {"exige": "document.querySelector('.rig-tuiles-panneau').getBoundingClientRect().bottom <= Math.min(...[...document.querySelectorAll('.na-dessin')].map(i => i.getBoundingClientRect().top))", "quoi": "textes et icones a 200 % : la barre reste visible"}
 ]

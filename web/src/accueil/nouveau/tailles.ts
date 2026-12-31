@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import type { GesteAccueil } from '../types'
 
-export const TAILLE = { min: 60, max: 120, pas: 5, normale: 100 } as const
+export const TAILLE = { min: 50, max: 200, pas: 5, normale: 100 } as const
 
 export interface Taille { valeur: number, changer: (taille: number) => void }
 

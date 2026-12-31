@@ -101,7 +101,7 @@ const larges = blocsLarges([{ champs: 3 }, { champs: 2, liste: true }]) // plein
   `.rig-parcours`, `__gauche`, `__droite`, `__defile`, `__avancement`, `__famille`, `__dit` ; `.rig-gestes-hauts` sur une rangée de
   `.rig-lm-outil` hors d'un parcours. Teintes : `.rig-lm-t-bleu|vert|violet|orange|cyan|ardoise|rouge|gris`.
 - **Textes** (jetons de `rig-charte.css`, 14 à 17 px selon la place) : `--rig-lettre` (corps), `--rig-lettre-libelle`,
-  `--rig-lettre-petite` (jamais sous 13 px ; 12 si l'agent a baissé la taille des textes, `rig-tailles.css`), `--rig-lettre-bloc`, `--rig-lettre-ecran`. Ils servent partout, sans conteneur : ils suivent
+  `--rig-lettre-petite` (jamais sous 13 px ; 12, puis 11 à 50 %, si l'agent a baissé la taille des textes, `rig-tailles.css` ; au-delà de 120 %, la page entière s'agrandit, `PageWeb.Agrandissement`), `--rig-lettre-bloc`, `--rig-lettre-ecran`. Ils servent partout, sans conteneur : ils suivent
   le plus proche s'il y en a un, sinon la fenêtre. Ne pas en poser un exprès autour d'un écran.
 - **Preuves** : `petitsTextesDe('wwwroot/<feuille>.css', ['.rig-mon-ecran'])` (`src/test/textes.ts` ; `petitsTextes(css)` pour un texte)
   rend les textes sous 13 px, à comparer à `[]`. `.\tests.ps1 CharteCheck` mesure chaque `color` de `rig-blocs.css`.
@@ -711,7 +711,9 @@ un bord ou un coin l'agrandit, et ses voisins s'écartent pendant le geste.
   `outils/decouper-objets.py` les découpe dans une planche, au même poids à l'œil. `dessins.test.tsx` refuse une carte sans image
   et une image sans carte, dans chaque jeu.
 - **Les jeux d'icônes** (conv-3066) : vingt-huit, choisis dans la popup des thèmes, sept par ligne ; comme un fond : un clic le garde,
-  le panneau reste entier et la barre du bas visible sous lui (`AccueilEtat.Icones`, geste « icones », qui suit l'agent). Leur taille a sa jauge à côté de celle des textes (`tailles.ts`). La liste et leurs couleurs sont dans `jeux.ts` : un jeu
+  le panneau reste entier et la barre du bas visible sous lui (`AccueilEtat.Icones`, geste « icones », qui suit l'agent). Leur taille a sa jauge à côté de celle des textes, de 50 à 200 %
+  (`tailles.ts`). Une carte borne ces tailles à sa place (`carte.ts`), la barre du bas passe sur deux rangées (`Dock.tsx`), la grille défile au-delà de
+  120 %. Après une retouche : `npm run fonds -- --themes dunes --gestes outils/gestes-tailles.json --textes 200 --dessins 200`, puis 50 et 50. La liste et leurs couleurs sont dans `jeux.ts` : un jeu
   prend les couleurs du thème (`teinte.ts`). Les dix derniers, sobres, sont plats et sans ombre (`sansOmbre`, conv-3324). Six sont des dessins en traits, refaits par
   `node outils/icones-anciennes.mjs` ; les autres viennent de ChatGPT, leurs consignes sont dans `outils/planches-icones.md`.
   Ajouter un jeu : son dossier, sa ligne dans `JEUX`, ses matières dans `MATIERES` et son code dans `AccueilEtat.JeuxIcones`. Les

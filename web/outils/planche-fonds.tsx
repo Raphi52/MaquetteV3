@@ -6,6 +6,7 @@
 import { createRoot } from 'react-dom/client'
 import { Accueil } from '../src/composants/Accueil'
 import { FondTheme } from '../src/accueil/FondTheme'
+import { LETTRE_MAX } from '../src/composants/ThemeRig'
 import { FONDS } from '../src/accueil/fond/themes'
 import { nouvelAccueil, panneauTuiles, vuePlan } from '../src/test/accueil'
 import type { GesteIle, MatierePanneaux, VuePlanAccueil } from '../src/accueil/types'
@@ -19,6 +20,9 @@ document.documentElement.setAttribute('data-rig-theme', theme)
 // Sans la matiere des panneaux, la popup restait blanche ici et sombre dans l'application (conv-3324).
 const panneaux = (demande.get('panneaux') ?? reelle?.nouveau?.panneaux ?? 'theme') as MatierePanneaux, icones = demande.get('icones') ?? reelle?.nouveau?.icones ?? 'or'
 Object.assign(document.documentElement.dataset, { rigPanneaux: panneaux, rigIcones: icones })
+// --textes et --dessins : les deux tailles, en pour cent (ThemeRig pose celle des textes sur la page).
+const tailles = { tailleTextes: Number(demande.get('textes') ?? 100), tailleIcones: Number(demande.get('dessins') ?? 100) }
+if (tailles.tailleTextes !== 100) { document.documentElement.dataset.rigTextes = String(tailles.tailleTextes); document.documentElement.style.setProperty('--rig-textes', String(Math.min(LETTRE_MAX, tailles.tailleTextes / 100))) }
 
 const attente = (nom: string, nombre: number, gravite: number) => ({ id: nom, nom, nombre, gravite })
 const familles = [
@@ -35,7 +39,7 @@ const familles = [
 function Page() {
   if (!demande.has('accueil')) return <div style={{ position: 'fixed', inset: 0, isolation: 'isolate' }}><FondTheme theme={theme} visible /></div>
   const vue = reelle ?? vuePlan({ nouveau: nouvelAccueil({ familles }) })
-  if (vue.nouveau) Object.assign(vue.nouveau, { panneaux, icones })
+  if (vue.nouveau) Object.assign(vue.nouveau, { panneaux, icones, ...tailles })
   if (reelle) reelle.entete.panneauOuvert = demande.has('reglages')
   else if (demande.has('reglages')) {
     vue.entete.panneauOuvert = true
