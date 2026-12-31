@@ -170,7 +170,7 @@ valeur: Décision › Décision = Valider
 valeur: Facturation › Articles = 24-PNVFMMC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
 valeur: Facturation › Articles = 24-98
 resultat: verifie
-contient: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 4 articles, 7,72 € TTC dont 1,29 € de TVA, pour MR MARTIN Paul
+contient: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 4 articles, 7,72 € TTC dont 1,29 € de TVA, pour BANQUE DU BANC MMA
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 1
 controle: SELECT Etat + '/' + CONVERT(varchar(1), EstEnCours) FROM rcs.DemandeLiee WHERE Id = 1317105 => Q/1
 ---

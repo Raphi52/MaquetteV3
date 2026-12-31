@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using System.Text;
 using Microsoft.Data.SqlClient;
+using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.Greffes;
 using static RigV3.Serveur.Socle.EcransMain.LectureDemandes;
@@ -152,7 +153,7 @@ public static class LectureArrivees
                     Chaine(lu, "NumeroDemande"), Chaine(lu, "LibelleEcran"),
                     string.Join(" ", new[] { Chaine(lu, "UtilisateurNom"), Chaine(lu, "UtilisateurPrenom") }.Where(m => m.Length > 0)),
                     Numerise: Convert.ToInt32(lu["ANumeriser"], CultureInfo.InvariantCulture) == 0,
-                    Attestation: Convert.ToInt32(lu["Attestation"], CultureInfo.InvariantCulture) == 1) { NomDemande = Chaine(lu, "NomDemande") });
+                    Attestation: Convert.ToInt32(lu["Attestation"], CultureInfo.InvariantCulture) == 1) { NomDemande = TypesInscription.NomDeDemande(Chaine(lu, "NomDemande")) });
             }
         }
         return new ArriveesLues([.. lignes], total, lignes.Count(a => !a.Numerise), [.. modes]);
