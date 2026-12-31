@@ -124,6 +124,9 @@ public abstract record IssueGeste
         /// <see cref="OuvrirEcran"/>). Lot 19 du plan-0b5d53ce.</summary>
         public OuvertureEcran? Ouvrir { get; init; }
 
+        /// <summary>La saisie que l'ecran enchaine (ResultatGeste.Suivante).</summary>
+        public SaisieSuivante? Suivante { get; init; }
+
         /// <summary>Les lignes cochees que le geste N'A PAS ecrites, chacune en rouge avec son message (ResultatGeste.Erreurs, par Id), alors
         /// que les autres sont ecrites dans la meme transaction : une ligne refusee n'empeche plus les autres (File « Agir », lot 18 du
         /// plan-0b5d53ce, comme la route /lots). Vide : toutes les lignes sont ecrites, ou le geste n'a pas de ligne refusee.</summary>
@@ -708,7 +711,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
                 var message = f.Message;
                 foreach (var c in enCours.CourrielsApres)
                     message += " " + (courriels is null ? $"Courriel « {c.Sujet} » : non envoyé, aucun service de courriels ici." : await courriels(c, ct));
-                return new ResultatGeste(true, message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = editions, Ouvrir = f.Ouvrir, Erreurs = f.Erreurs };
+                return new ResultatGeste(true, message) { Ids = f.Ids, Fichier = f.Fichier, Avertissement = f.Avertissement, Editions = editions, Ouvrir = f.Ouvrir, Erreurs = f.Erreurs, Suivante = f.Suivante };
             case IssueGeste.Refus r:
                 await tx.RollbackAsync(CancellationToken.None);
                 return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions, Remplacements = r.Remplacements };

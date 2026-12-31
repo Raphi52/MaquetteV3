@@ -151,6 +151,37 @@ describe('Par lot : les lignes cochées apportent ce que leur lecteur donne (Lig
   })
 })
 
+// ------------------------------------------------------------------ 2 bis. La validation rapide d'une régularisation (lot 23, plan-30d57fd7)
+describe('« Validation rapide » d’un DCA réclamé (LigneLue.Rapide, ResultatGeste.Suivante)', () => {
+  const cle = 'Réclamation ou refus › Validation rapide'
+  const reclame = { ...depot('5', 'EPSILON SAS', '900 300 005', gestion('2005B00505')), etat: 'EnAttente' }
+  const ouvrir = async (l: LigneEcranVue, reponse: unknown = {}) => {
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base([l]), 'EcranGenere.Geste': () => reponse,
+      'EcranGenere.Verifier': () => ({ fait: false, sansEcrivain: false, ids: [], message: '' }), 'EcranGenere.EditionsDemande': () => [] })
+    const { container } = render(<EcranGenere descripteur={dca} />)
+    await waitFor(() => expect(container.querySelector('.rig-lm-identite__nom')).not.toBeNull())
+    fireEvent.click(container.querySelector('.rig-lm-identite__nom')!)
+    return { container, pont }
+  }
+
+  it('la ligne s’ouvre remplie ; le bouton envoie la saisie sans exiger les dates, puis la régularisation suivante s’ouvre', async () => {
+    const { container, pont } = await ouvrir({ ...reclame, rapide: cle }, { fait: true, sansEcrivain: false, ids: ['5'],
+      message: 'Dépôt enregistré. Suivante : demande D26.', suivante: { nom: 'demande D26', saisies: gestion('2006B00606') } })
+    await waitFor(() => expect(bouton(container, 'Validation rapide')).toBeTruthy())
+    fireEvent.click(bouton(container, 'Validation rapide'))
+    await waitFor(() => expect(container.innerHTML).toContain('2006B00606'))
+    expect(appelsA(pont, 'EcranGenere.Geste')[0]!.at(-1)).toEqual({ ...gestion('2005B00505'), [cle]: 'oui' })
+    expect(bouton(container, 'Validation rapide')).toBeTruthy()
+    expect(container.textContent).toContain('Suivante : demande D26')
+  })
+
+  it('jumeau : sans la clé du serveur (réglage du greffe éteint), aucun bouton', async () => {
+    const { container } = await ouvrir(reclame)
+    await waitFor(() => expect(bouton(container, 'Créer')).toBeTruthy())
+    expect(bouton(container, 'Validation rapide')).toBeUndefined()
+  })
+})
+
 // ------------------------------------------------------------------ 3. La tuile « À corriger » compte les lignes rouges
 // Comme « Signature électronique » (PROC_SIGNJUD, ModifierEnvois.cs) : un état « À corriger » (A_CORRIGER d'Oodrive).
 const signature: DescripteurEcranVue = {

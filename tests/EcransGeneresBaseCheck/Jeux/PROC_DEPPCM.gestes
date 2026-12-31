@@ -86,3 +86,22 @@ valeur: Événement › Déposant de la pièce numérisée = MDJ
 resultat: fait
 message: Dépôt DG1500003 créé dans la base du greffe pour la PC 1990P14101 (D15GED du 18/11/2026) ; sans facture (l'événement D15GED n'a pas d'article à facturer) ; certificat de dépôt PC - DG1500003 et liste des dépôts PC créés sur la demande du lot dans la file des éditions.
 controle: SELECT CONCAT(CONVERT(int, e.EVNPR_AVEC_PIECE_NUMERISE), '|', e.EVNPR_TYPE_DEPOSANT_GED, '|', e.EVNPR_ID_DEPOSANT_GED, '|', d.DMNED_CODE_ENTITE_DESTINATAIRE, '|', d.DMNED_VALEUR_ID_DESTINATAIRE, '|', d.DMNED_DESIGNATION_DESTINATAIRE) FROM jeu.EvenementV2 AS e JOIN jeu.DepotProcedureV2 AS p ON p.DPTPC_ID_EVNPR = e.EVNPR_ID_EVNPR JOIN v2.DEMANDE_EDITION AS d ON d.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE e.EVNPR_ID_PRCLL = 1400101 AND e.EVNPR_CODE_EVE_PRO = 'D15GED' AND CONVERT(date, e.EVNPR_DATE) = '20261118' => 1|MANDATAIRE_PC|1400551|MDJ|1400551|Me MANDAUN Selarl
+---
+# 9. RIG v2 2026.6.6 (lot 23 du plan-30d57fd7) : le client de CHM DELTA (1400603) est en sommeil, un dépôt facturé est refusé (PROC_DEPPCM._VerifierEtatClientActif, :126-164).
+#    Jumeaux : bloc 5 (client actif, facturé) ; bloc 10 (le même, « Sans facture »).
+geste: Creer
+valeur: Numéro de PC › Numéro de PC = 1990P14104
+valeur: Événement › Code événement = D15FAC
+valeur: Événement › Date = 2026-11-07
+resultat: refuse
+message: PC 1990P14104 (étape 1/1) : Client en sommeil. Seuls les clients actifs peuvent être facturés.
+erreur: Facturation › Sans facture = PC 1990P14104 (étape 1/1) : Client en sommeil. Seuls les clients actifs peuvent être facturés.
+---
+# 10. Le même dépôt sans facture : RIG v2 ne regarde le client que si « Facturer » est coché.
+geste: Creer
+verifier: oui
+valeur: Numéro de PC › Numéro de PC = 1990P14104
+valeur: Événement › Code événement = D15FAC
+valeur: Événement › Date = 2026-11-07
+valeur: Facturation › Sans facture = true
+resultat: verifie

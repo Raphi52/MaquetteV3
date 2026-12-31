@@ -190,6 +190,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         GesteEcran.Cle(EtapeExercices, ChampConsolides), GesteEcran.Cle(EtapeExercices, ChampArrivee), GesteEcran.Cle(EtapeExercices, ChampMalgre),
         .. FacturationV2.Saisies, GesteEcran.Cle(FacturationV2.Etape, FacturationV2.ChampModeFacturation),
         GesteEcran.Cle(EditionsRcsV2.Etape, EditionsRcsV2.ChampTableau), .. ReclamationRefusV2.Saisies, GesteEcran.Cle(EtapeReclamation, ChampFluxAnalyse),
+        GesteEcran.Cle(EtapeReclamation, ValidationRapideDca.Champ),
     ];
 
     internal static string SaisieNonLue(string cle) =>
@@ -228,7 +229,9 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// <summary>Le geste ; un refus rend aussi les cases que le flux coche (<see cref="GesteEnCours.Proposer"/>) : la confidentialite se voit des le premier « Vérifier ».</summary>
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
+        if (await ValidationRapideDca.RefusAsync(geste, ct) is { } refusRapide) return refusRapide;
         var issue = await JouerSaisieAsync(geste, ct);
+        if (issue is IssueGeste.Fait fait && ValidationRapideDca.Demandee(geste)) return await ValidationRapideDca.AvecLaSuivanteAsync(geste, fait, ct);
         if (issue is not IssueGeste.Refus { Propositions.Count: 0 } refus) return issue;
         string[] cases = [.. new[] { ChampBilanConfidentiel, ChampResultatConfidentiel, ChampSimplifiee, ChampConsolides }.Select(c => GesteEcran.Cle(EtapeExercices, c))];
         return refus with { Propositions = geste.Calcule.Propositions.Where(p => cases.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value) };
@@ -236,7 +239,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
     private async Task<IssueGeste> JouerSaisieAsync(GesteEnCours geste, CancellationToken ct)
     {
-        string S(string etape, string champ) => Saisi(geste, etape, champ);
+        string S(string etape, string champ) => ValidationRapideDca.Saisi(geste, etape, champ);
         ChampEnErreur E(string etape, string champ, string message) => IssueGeste.Champ(etape, champ, message);
 
         // 0. Les saisies non lues, les pieces saisies a la main.
@@ -335,6 +338,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                        ?? (flux is not null ? await ReclameeAsync(geste, flux.IdDemande, ct) : null);
         var (ouverte, refusOuverte) = await DemandeOuverteAsync(geste, dossier.Id, flux is null && reclamee is null, ct);
         if (refusOuverte is not null) return IssueGeste.Refuser(E(EtapeDossier, ChampDemande, refusOuverte));
+        if (ValidationRapideDca.Demandee(geste) && (flux is null || reclamee?.Id != flux.IdDemande)) return IssueGeste.Refuser(ValidationRapideDca.PasUneRegularisation);
 
         // 4. Un exercice deja depose a la meme date (ETP_EXERCICES.cs:161-180).
         var deposes = exercices.Where(e => e.Depose && e.Cloture == dateCloture).Select(e => e.Id).ToArray();
@@ -448,7 +452,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         DateTime? reception = null;
         if (s.Reclamee is not null)
         {
-            var texte = Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampDateReception);
+            var texte = ValidationRapideDca.Saisi(geste, EtapeReclamation, ReclamationRefusV2.ChampDateReception);
             if (texte.Length == 0)
                 return IssueGeste.Refuser(IssueGeste.Champ(EtapeReclamation, ReclamationRefusV2.ChampDateReception,
                     $"L'exercice clos le {cloture:dd/MM/yyyy} est en réclamation : la date de réception de la réponse est obligatoire pour valider le dépôt."));

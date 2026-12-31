@@ -86,3 +86,32 @@ SELECT 3403102, '26-55', 'Extrait du registre du commerce et des sociétés.', 2
 INSERT INTO v2.ARTICLE_CORRESP (ARTCO_ID_ARTCO, ARTCO_CODE_ARTICLE_BASE, ARTCO_CODE_ARTICLE_CORRESP, ARTCO_DATE_DEBUT, ARTCO_REGROUPEMENT, ARTCO_ID_ARCOP)
 SELECT v.i, v.b, v.c, v.d, 'R-213', v.p FROM (VALUES (3403403, '21-55', '24-55', '20240501', 5), (3403404, '24-55', '26-55', '20260302', 6)) AS v (i, b, c, d, p) WHERE NOT EXISTS (SELECT 1 FROM v2.ARTICLE_CORRESP WHERE ARTCO_CODE_ARTICLE_BASE = v.b);
 
+-- Lot 23 du plan-30d57fd7 (31/12/2026) : les mentions d'office rapportees de 2026 (MORNR, MOSNR, MORBE) et l'alerte d'une part de SARL sans droit de vote. 3203701 : radiee d'office, etablissement ferme ;
+-- 3203702 : la seule mention d'office (etat 2, cessation) ; 3203703 : radiee pour ses beneficiaires effectifs, son activite cessee avant.
+EXEC sp_executesql N'
+SET IDENTITY_INSERT rcs.Adresse ON;
+INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (3203701, ''7'', ''R'', ''des Radiations'', ''38000'', ''GRENOBLE'', ''FRA'');
+SET IDENTITY_INSERT rcs.Adresse OFF;
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (3203701, ''Morale''), (3203702, ''Morale''), (3203703, ''Morale'');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, SirenDeclare, Civilite, Denomination, FormeJuridique) VALUES (3203701, 3203701, 3203701, ''320370114'', ''PM'', N''MB1 NU'', ''SAS''),
+    (3203702, 3203702, 3203701, ''320370213'', ''PM'', N''MB1 XI'', ''SAS''), (3203703, 3203703, 3203701, ''320370312'', ''PM'', N''MB1 OMICRON'', ''SAS'');
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, DateRadiation, DateCessation, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
+    (3203701, 3203701, ''B1'', ''2023B93701'', ''320370114'', ''20230115'', ''C'', 0, ''20230115'', ''5'', ''20260901'', NULL, 0, 0, 0, 0, 0), (3203702, 3203702, ''B1'', ''2023B93702'', ''320370213'', ''20230115'', ''C'', 0, ''20230115'', ''2'', NULL, ''20260901'', 0, 0, 0, 0, 0),
+    (3203703, 3203703, ''B1'', ''2023B93703'', ''320370312'', ''20230115'', ''C'', 0, ''20230115'', ''5'', ''20260901'', ''20260301'', 0, 0, 0, 0, 0);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+INSERT INTO jeu.InscritMoral (IdDossier, Denomination, FormeJuridique, PublicationBodacc) VALUES (3203701, ''MB1 NU'', ''SAS'', 1), (3203702, ''MB1 XI'', ''SAS'', 1), (3203703, ''MB1 OMICRON'', ''SAS'', 1);
+INSERT INTO jeu.Capital (IdInscrit, MonnaieCapital, MontantCapital, EstCapitalVariable) SELECT IdInscrit, ''EUR'', 1000, 0 FROM rcs.InscritMoral WHERE IdDossier IN (3203701, 3203702, 3203703);
+INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre, Nic) VALUES (3203701, 3203701, 3203701, ''SPM'', 0, 1, ''00011''), (3203702, 3203701, 3203701, ''AEPM'', 1, 100001, ''00011''),
+    (3203703, 3203701, 3203702, ''SPM'', 0, 1, ''00012''), (3203704, 3203701, 3203702, ''EPM'', 0, 1, ''00012''), (3203705, 3203701, 3203703, ''SPM'', 0, 1, ''00013''), (3203706, 3203701, 3203703, ''EPM'', 0, 1, ''00013'');
+INSERT INTO rcs.TypeEvenementRegistre (Code, EstObjetDepot, TypesRcs) SELECT v.c, 0, ''B1;C1;D1'' FROM (VALUES (''MORNR''), (''MOSNR''), (''MORBE'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = v.c);
+INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique, LibelleDeveloppe) SELECT v.c, ''O'', 0, 1, N''Rapport de la mention d''''office'' FROM (VALUES (''MORNR''), (''MOSNR''), (''MORBE'')) AS v (c)
+    WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = v.c);
+INSERT INTO edi.EquivalenceCode (Partenaire, Liste, CodeGreffe, CodePartenaire) SELECT N''NfeaiEmission'', N''ref.FormeJuridique'', N''SARL'', N''5499''
+    WHERE NOT EXISTS (SELECT 1 FROM edi.EquivalenceCode WHERE Partenaire = N''NfeaiEmission'' AND Liste = N''ref.FormeJuridique'' AND CodeGreffe = N''SARL'');';
+INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, IdDossier, EstEnCours) VALUES (3203701, 'D2632003701', NULL, 'A', 'MB1', @aujourdhui, 3203701, 0), (3203702, 'D2632003702', NULL, 'A', 'MB1', @aujourdhui, 3203702, 0),
+    (3203703, 'D2632003703', NULL, 'A', 'MB1', @aujourdhui, 3203703, 0), (3203704, 'D2632003704', NULL, 'A', 'MB1', @aujourdhui, 3200921, 0);

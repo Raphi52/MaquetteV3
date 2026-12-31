@@ -45,3 +45,29 @@ INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTD
     (2635204, 2635104, ''INPI_DCA'', ''2024'', ''20240229'', ''INPI'', 0, 0, 0, ''bilan-chi.pdf'', ''confi-chi.pdf'', NULL, ''DCA'', N''<depot><infoDepot><confidentialite>true</confidentialite></infoDepot></depot>'', @carte),
     (2635205, 2635106, ''INPI_DCA'', ''2022'', ''20221231'', ''INPI'', 0, 0, 0, ''bilan-ro.pdf'', NULL, NULL, NULL, N''<depot><infoDepot/></depot>'', @carte),
     (2635206, 2635107, ''INPI_DCA'', ''2024'', ''20241231'', ''INPI'', 0, 0, 0, ''bilan-tau.pdf'', NULL, NULL, NULL, N''<depot><identifiantDepot><typeDeCompte>CONSO</typeDeCompte></identifiantDepot><infoDepot/></depot>'', @carte);';
+
+-- VALIDATION RAPIDE (lot 23 du plan-30d57fd7) : deux depots INPI au 31/12/2020, de UPSILON (2635007) et de XI (2635008), que PROC_DCA.gestes reclame puis valide ;
+-- la reponse du deposant (DEMAT_MAJFO_DCA, sens E) les met dans l'alerte 59, « Régularisations de DCA démat ».
+IF OBJECT_ID('v2.DEMAT_MAJFO_DCA') IS NULL CREATE TABLE v2.DEMAT_MAJFO_DCA (MAJFO_ID_DMND int NULL, MAJFO_SENS varchar(1) NOT NULL, MAJFO_DATE_CREATION datetime NOT NULL);
+INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('DCADEMAT_VALIDATION_RAPIDE', 'Validation rapide des régularisations', '0');
+SET IDENTITY_INSERT rcs.Personne ON;
+INSERT INTO rcs.Personne (Id, Nature) VALUES (2635007, 'Morale'), (2635008, 'Morale');
+SET IDENTITY_INSERT rcs.Personne OFF;
+SET IDENTITY_INSERT rcs.Identite ON;
+INSERT INTO rcs.Identite (IdPersonne, Id, SirenDeclare, Civilite, Denomination, IdAdresse) VALUES
+    (2635007, 2635007, '526035007', NULL, N'LOT23 UPSILON SAS', 2635501), (2635008, 2635008, '526035008', NULL, N'LOT23 XI SAS', 2635501);
+SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Dossier ON;
+INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
+SELECT v.Id, v.Id, 'B1', '2001B35' + RIGHT(CAST(v.Id AS varchar(7)), 3), v.Siren, '20010101', 'C', 0, '20010101', '1', 0, 0, 0, 0, 0
+FROM (VALUES (2635007, '526035007'), (2635008, '526035008')) AS v (Id, Siren);
+SET IDENTITY_INSERT rcs.Dossier OFF;
+EXEC sp_executesql N'
+INSERT INTO jeu.Affaire (Id, CreeLe) VALUES (2635307, ''20261020''), (2635308, ''20261020'');
+INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe, IdAffaire, EstArriveeSaisie) VALUES
+    (2635108, 2635007, ''D2635108'', ''Q'', ''DCADEMAT'', ''20261020'', 2635307, NULL), (2635109, 2635008, ''D2635109'', ''Q'', ''DCADEMAT'', ''20261020'', 2635308, NULL);
+INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE, DMTDCA_DEPOT_EMETTEUR,
+    DMTDCA_CONFIDENTIALITE, DMTDCA_RESULTAT_CONFI, DMTDCA_PRESENTATION_SIMPLIFIEE, DMTDCA_NOM_FICHIER, DMTDCA_TYPE_COMPTE, DMTDCA_XML) VALUES
+    (2635207, 2635108, ''INPI_DCA'', ''2020'', ''20201231'', ''INPI'', 0, 0, 0, ''bilan-upsilon.pdf'', ''DCA'', N''<depot><infoDepot/></depot>''),
+    (2635208, 2635109, ''INPI_DCA'', ''2020'', ''20201231'', ''INPI'', 0, 0, 0, ''bilan-xi.pdf'', ''DCA'', N''<depot><infoDepot/></depot>'');
+INSERT INTO v2.DEMAT_MAJFO_DCA (MAJFO_ID_DMND, MAJFO_SENS, MAJFO_DATE_CREATION) VALUES (2635108, ''E'', ''20990101''), (2635109, ''E'', ''20990101'');';

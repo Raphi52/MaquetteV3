@@ -176,7 +176,14 @@ public sealed record ResultatGeste(bool Fait, string Message)
     /// <see cref="OuvertureEcran.Code"/> s'ouvre sur la fiche <see cref="OuvertureEcran.Id"/> (web/src/ecrans/formes/commun.tsx, useGeste et
     /// useFicheOuverte). Null : rien a ouvrir. Lot 19 du plan-0b5d53ce (04/12/2026).</summary>
     public OuvertureEcran? Ouvrir { get; init; }
+
+    /// <summary>La saisie qu'un geste FAIT enchaine, comme la validation rapide d'un DCA dans RIG v2 ouvre la regularisation suivante : l'ecran
+    /// l'ouvre a la place du recapitulatif. Null : rien a enchainer. Lot 23 du plan-30d57fd7 (31/12/2026).</summary>
+    public SaisieSuivante? Suivante { get; init; }
 }
+
+/// <summary>La saisie qui suit : ce qu'elle est (« demande D2600001 »), et ce qu'elle apporte, comme <see cref="LigneLue.Saisies"/>.</summary>
+public sealed record SaisieSuivante(string Nom, IReadOnlyDictionary<string, string> Saisies);
 
 /// <summary>Un ecran a ouvrir apres un geste, sur une fiche : son code (un descripteur de Pont/EcransGeneres/, « PROC_VDOSSIER »), le groupe et
 /// l'identifiant d'une ligne de SON lecteur (LigneLue.Groupe et LigneLue.Id : « Dossier RCS », « D-123 » chez LecteurDossierRcs), lue par la

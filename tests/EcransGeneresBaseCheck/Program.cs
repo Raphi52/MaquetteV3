@@ -372,8 +372,17 @@ await Executer(echanges.Connexion, """
     INSERT INTO dbo.FLUX_ENTRANT (FLUENT_ID_FLUENT, FLUENT_CODE_GREFFE, FLUENT_FLUX) VALUES (5001, @g, @x);
     """, ("@g", Greffe), ("@x", new System.Text.UTF8Encoding(false).GetBytes(CommandeWebBanc)));
 
+// Le flux 5002 de l'acte 200112 est, lui, une commande que la V3 a recue (edi.FluxEntrant) : « Annuler » l'annule et prepare le refus d'Infogreffe.
+await Executer(commune.Connexion, """
+    SET IDENTITY_INSERT edi.FluxEntrant ON;
+    INSERT INTO edi.FluxEntrant (Id, CodeEdi, CodeGreffe, Etat, Flux, Type, Reference, CreeLe) VALUES (5002, 'CMD_WEB', @g, 1, @x, 'XML', 'CMD-BANC-5002', GETDATE());
+    SET IDENTITY_INSERT edi.FluxEntrant OFF;
+    """, ("@g", Greffe), ("@x", new System.Text.UTF8Encoding(false).GetBytes("<documentParIdentifiantCommande><identifiantCommande><referenceCommande>CMD-BANC-5002</referenceCommande><dateHeureCommande>2026-12-03T10:00:00</dateHeureCommande></identifiantCommande><document><identifiantSuiviCommande>SUIVI-5002</identifiantSuiviCommande></document></documentParIdentifiantCommande>")));
+
 await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
 {
+    foreach (var (cle, valeur) in new[] { ("CodeNumTransmission", "1"), ("TypeFichier", "RECOM"), ("Plateforme", "COWE"), ("Version", "1.0"), ("CodeDestinataire", "90010000"), (Greffe + ":CodeClient", "9001"), (Greffe + ":CodeAbonne", "9002"), (Greffe + ":CodeGreffeExtelia", Greffe) })
+        s.Configuration["Echanges:Infogreffe:" + cle] = valeur;
     s.WebHost.UseTestServer();
     s.Logging.SetMinimumLevel(LogLevel.Warning);
     s.Configuration["ConnectionStrings:RigV3"] = commune.Connexion;
@@ -1209,6 +1218,18 @@ if (seuls.Length > 0)
                             + "E-mail : commande@exemple.fr ; Adresse livraison : Société Acheteuse, 12 rue des Dépôts, 75001 PARIS FR."
            && int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == int.Parse(journalRefusWeb) + 1,
         $"{ProcedureWeb}, {DetailWeb}, jumeau : la commande remise se lit par la route, une trace « a ouvert » ({(int)statutLu} « {lu?.Message} »)");
+}
+
+// « Annuler » de l'acte 200112 (PROC_ACTREJ_CMD_WEB.gestes) a annule son flux et prepare le refus, dans la base commune.
+{
+    await using var cn = new SqlConnection(commune.Connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand("""
+        SELECT CONCAT((SELECT CONCAT(Etat, '|', LEFT(Erreur, 32)) FROM edi.FluxEntrant WHERE Id = 5002), '|',
+                      (SELECT STRING_AGG(CONCAT(Etat, '|', Reference, '|', CASE WHEN CONVERT(varchar(max), Flux) LIKE '%>KO<%' THEN 'KO' ELSE '' END), ';') FROM edi.FluxSortant WHERE CodeEdi = 'CMD_WEB' AND RigId = 5002))
+        """, cn);
+    var annulee = (string)(await cmd.ExecuteScalarAsync())!;
+    Exiger(annulee == "0|Motif d'annulation : Annulé par |1|CMD-BANC-5002 (SUIVI-5002)|KO", $"PROC_ACTREJ_CMD_WEB, Annuler : le flux est annule, un refus attend Infogreffe ({annulee})");
 }
 
 // Le PONT (Pont/EcranGenere.cs) : un geste sans serveur est une demonstration ; sur une ligne d'« Instance judiciaire »

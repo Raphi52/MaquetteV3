@@ -118,8 +118,9 @@ public sealed class DomaineInscriptionsExistantes : IDomaineEcrans
 
     /// <summary>La décision d'une demande sur une inscription, la même aux trois écrans qui en prennent une.</summary>
     internal static MarcheEcran Decision(string geste) =>
-        Marche("Décision", $"« {geste} » enregistre tout de suite. Pour réclamer, mettre en attente ou refuser, choisissez le motif : la demande part avec sa lettre et se reprend ensuite dans « Demandes », avec la date de réception de la réponse.", true,
-            Champ.Liste("Décision", geste, "Réclamer", "Refuser", "Mettre en attente").Requis(), Champ.Liste("Code du motif") with { ListeDeCodes = "motifsDecision" }, Champ.Zone("Motif"), Champ.Date("Date de réception"), Champ.Case("Envoi en recommandé"));
+        Marche("Décision", $"« {geste} » enregistre tout de suite. Pour réclamer, mettre en attente ou refuser, choisissez le motif. Une demande reçue d'Infogreffe se reprend par son numéro : ses pièces, son client et sa réponse suivent. La demande part avec sa lettre et se reprend ensuite dans « Demandes », avec la date de réception de la réponse.", true,
+            Champ.Liste("Décision", geste, "Réclamer", "Refuser", "Mettre en attente").Requis(), Champ.Liste("Code du motif") with { ListeDeCodes = "motifsDecision" }, Champ.Zone("Motif"), Champ.Date("Date de réception"), Champ.Case("Envoi en recommandé"),
+            Champ.Texte("Demande reçue par le flux RSM"));
 
     internal static MarcheEcran Editions(string certificat) =>
         Marche("Éditions", "Elles sont toutes produites ; cochez celles dont vous ne voulez pas.", false,
@@ -143,8 +144,8 @@ public sealed class DomaineInscriptionsExistantes : IDomaineEcrans
             Recherche = "Numéro d'inscription, débiteur, SIREN, créancier…", Criteres = Criteres, Etats = Etats("Radiée"), Groupes = Groupes, Colonnes = Colonnes,
             Sections =
             [
-                Marche("Radiation", "Choisissez l'acte qui radie. Sans texte saisi, il se compose depuis l'acte. La radiation porte sur toute l'inscription : une mainlevée partielle se porte dans « Mentions en marge ».", true,
-                    (Champ.Liste("Code de l'acte") with { ListeDeCodes = "motifsRadiation" }).Requis(), Champ.Date("Date de l'acte"), Champ.Texte("Auteur de l'acte"), Champ.Texte("Localisation de l'auteur"), Champ.Date("Date d'enregistrement"),
+                Marche("Radiation", "Choisissez l'acte qui radie, obligatoire sauf si une demande d'Infogreffe l'apporte par ses pièces. Sans texte saisi, il se compose depuis l'acte. La radiation porte sur toute l'inscription : une mainlevée partielle se porte dans « Mentions en marge ».", true,
+                    Champ.Liste("Code de l'acte") with { ListeDeCodes = "motifsRadiation" }, Champ.Date("Date de l'acte"), Champ.Texte("Auteur de l'acte"), Champ.Texte("Localisation de l'auteur"), Champ.Date("Date d'enregistrement"),
                     Champ.Texte("Lieu d'enregistrement"), Champ.Zone("Texte de la radiation"), Champ.Texte("Date de radiation")),
                 .. Suite("Radier", "Sans certificat de radiation", "L'article de la radiation se calcule d'après le type et le montant de l'inscription."),
                 Marche("Inscription", "", false, Inscription), Marche("Créance", "", false, Creance), Marche("Créanciers", "", false, Creanciers),

@@ -388,3 +388,79 @@ valeur: Exercices › Date d'arrivée = 2026-11-04
 resultat: fait
 contient: Dépôt des comptes consolidés
 controle: SELECT e.TypeEvenement FROM rcs.EvenementRegistre AS e JOIN rcs.DemandeLiee AS d ON d.IdAction = e.IdAction WHERE d.Id = 2635107 => DCACO
+---
+# 25. VALIDATION RAPIDE (RIG v2 2026.6.6, FORM_DCA.cs:275-300) : les deux depots a regulariser sont d'abord reclames.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35007
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2020-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+resultat: fait
+---
+# 26. Le second.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35008
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2020-12-31
+valeur: Exercices › Date d'arrivée = 2026-11-04
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Réclamation ou refus › Décision = Réclamer
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+resultat: fait
+---
+# 27. Le greffe n'a pas ouvert la validation rapide (reglage a 0, comme par defaut dans RIG v2) : refus.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35008
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2020-12-31
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Réclamation ou refus › Validation rapide = oui
+resultat: refuse
+message: La validation rapide n'est pas ouverte dans ce greffe (paramètre DCADEMAT_VALIDATION_RAPIDE).
+---
+# 28. Un nouveau motif saisi l'interdit, au mot pres de RIG v2.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35008
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2020-12-31
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Réclamation ou refus › Validation rapide = oui
+valeur: Réclamation ou refus › Code du motif = INPMANQ
+reglage: DCADEMAT_VALIDATION_RAPIDE = 1
+resultat: refuse
+message: Validation rapide impossible : un nouveau motif de réclamation a été saisi.
+controle: SELECT Etat FROM rcs.DemandeLiee WHERE Id = 2635109 => N
+---
+# 29. Accepte sans aucune date : reception et arrivee du jour, element reclame recu, demande validee et facturee ; la regularisation d'un numero plus petit suit.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35008
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2020-12-31
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Réclamation ou refus › Validation rapide = oui
+resultat: fait
+contient: Suivante : demande D2635108.
+controle: SELECT CONCAT(d.Etat, '|', CASE WHEN MAX(t.RecueLe) = CONVERT(date, MAX(d.ValideeLe)) THEN 'jour' END, '|', MIN(CONVERT(int, m.EstLeve))) FROM rcs.DemandeLiee AS d JOIN rcs.Reclamation AS e ON e.IdDemande = d.Id JOIN rcs.ReclamationSuite AS t ON t.IdReclamation = e.Id JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = e.Id WHERE d.Id = 2635109 GROUP BY d.Etat => V|jour|1
+---
+# 30. La derniere : RIG v2 dit que l'alerte est vide.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35007
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2020-12-31
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Réclamation ou refus › Validation rapide = oui
+resultat: fait
+contient: Aucune autre demande de l'alerte « Régularisations de DCA démat » n'est à traiter.
+controle: SELECT CONCAT(d.Etat, '|', CASE WHEN MAX(t.RecueLe) = CONVERT(date, MAX(d.ValideeLe)) THEN 'jour' END, '|', MIN(CONVERT(int, m.EstLeve))) FROM rcs.DemandeLiee AS d JOIN rcs.Reclamation AS e ON e.IdDemande = d.Id JOIN rcs.ReclamationSuite AS t ON t.IdReclamation = e.Id JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = e.Id WHERE d.Id = 2635108 GROUP BY d.Etat => V|jour|1
+---
+# 31. La demande est validee : plus aucun depot n'attend pour cet exercice, la validation rapide est refusee comme la validation ordinaire.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2001B35008
+valeur: Dossier RCS › Origine = Dématérialisé (INPI, CREFO)
+valeur: Exercices › Date de clôture = 2020-12-31
+valeur: Exercices › Malgré les avertissements = oui
+valeur: Réclamation ou refus › Validation rapide = oui
+resultat: refuse

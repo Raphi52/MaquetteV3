@@ -33,6 +33,8 @@ internal static class BancPieces
     private const string Tables = """
         CREATE TABLE v2.ACTION_RCS_GED_ANNEXES (ACRGA_ID_ACRGA int NOT NULL PRIMARY KEY, ACRGA_ID_ACTRC int NOT NULL, ACRGA_DATE_CREATION datetime NOT NULL, ACRGA_LIBELLE_PIECE varchar(256) NOT NULL,
             ACRGA_DATE_PIECE datetime NULL, ACRGA_VIDI_GUID uniqueidentifier NULL, ACRGA_VIDI_NB_PAGE int NULL, ACRGA_TYPE_PIECE nvarchar(100) NULL);
+        CREATE TABLE v2.DEPOT_RCS_GED_ANNEXES (DPTGA_ID_DPTGA int NOT NULL PRIMARY KEY, DPTGA_ID_DPTRC int NOT NULL, DPTGA_TYPE_PIECE varchar(20) NULL, DPTGA_DATE_CREATION datetime NULL,
+            DPTGA_LIBELLE_PIECE varchar(256) NULL, DPTGA_DATE_PIECE datetime NULL, DPTGA_VIDI_GUID uniqueidentifier NULL, DPTGA_VIDI_NB_PAGE int NULL);
         CREATE TABLE v2.TYPE_LIASSE_CFE (R_TYPELIASSE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPELIASSE_LIBELLE_ECRAN varchar(35) NOT NULL);
         CREATE TABLE v2.PASSAGE_CFE_GED_ANNEXES (PSSDT_ID_PSSDT int NOT NULL PRIMARY KEY, PSSDT_ID_PSSCF int NOT NULL, PSSDT_LIBELLE_PIECE varchar(256) NOT NULL, PSSDT_DATE_PIECE datetime NULL,
             PSSDT_VIDI_GUID uniqueidentifier NULL, PSSDT_VIDI_NB_PAGE int NULL);
@@ -46,8 +48,10 @@ internal static class BancPieces
         CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL, R_CODEMODELE_VDAS bit NOT NULL);
         CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int NOT NULL PRIMARY KEY, INFDS_NOM_DESTINATAIRE varchar(255) NULL);
         CREATE TABLE v2.CATEGORIE_VGED (CTGVG_NOM_CAT_VGED varchar(100) NOT NULL PRIMARY KEY, CTGVG_NOM_DOSSIER varchar(100) NULL, CTGVG_GROUPE varchar(100) NULL);
-        CREATE TABLE v2.INSCRIPTION_GED_ANNEXES (INSGA_ID_INSGA int NOT NULL PRIMARY KEY, INSGA_ID_INSCR int NOT NULL, INSGA_DATE_PIECE datetime NULL, INSGA_VIDI_GUID uniqueidentifier NULL, INSGA_VIDI_NB_PAGE int NULL);
-        CREATE TABLE v2.FORMALITE_ENDETTEMENT_GED_ANNEXES (FMEGA_ID_FMEGA int NOT NULL PRIMARY KEY, FMEGA_ID_FMEDT int NOT NULL, FMEGA_DATE_PIECE datetime NULL, FMEGA_VIDI_GUID uniqueidentifier NULL, FMEGA_VIDI_NB_PAGE int NULL);
+        CREATE TABLE v2.INSCRIPTION_GED_ANNEXES (INSGA_ID_INSGA int NOT NULL PRIMARY KEY, INSGA_ID_INSCR int NOT NULL, INSGA_DATE_PIECE datetime NULL, INSGA_VIDI_GUID uniqueidentifier NULL, INSGA_VIDI_NB_PAGE int NULL,
+            INSGA_LIBELLE_PIECE varchar(256) NULL, INSGA_DATE_CREATION datetime NULL);
+        CREATE TABLE v2.FORMALITE_ENDETTEMENT_GED_ANNEXES (FMEGA_ID_FMEGA int NOT NULL PRIMARY KEY, FMEGA_ID_FMEDT int NOT NULL, FMEGA_DATE_PIECE datetime NULL, FMEGA_VIDI_GUID uniqueidentifier NULL, FMEGA_VIDI_NB_PAGE int NULL,
+            FMEGA_LIBELLE_PIECE varchar(256) NULL);
         """;
 
     // Le dossier 1 est lu ; le 2, d'une autre entreprise, porte les jumelles écartées (leurs libellés commencent par « AUTRE ») ; le 3 n'a rien, pas même
@@ -102,6 +106,11 @@ internal static class BancPieces
             (62, 3, '20260602', 'Bilan joint', NULL, @g, 5, 'BILAN'), (63, 7, '20260111', 'Acte sans dépôt', NULL, @g, 1, 'ACTE'), (64, 6, '20260902', 'AUTRE jointe', NULL, @g, 1, NULL),
             (65, 2, '20260502', 'Note pas numérisée', NULL, NULL, NULL, '');
 
+        -- Les pièces jointes des dépôts : l'autre type (76, 77) et l'autre dossier (78) ne se voient pas.
+        INSERT INTO v2.DEPOT_RCS_GED_ANNEXES VALUES (72, 10, 'ACTE', '20260303', 'Annexe des statuts (Pièce non diffusable)', NULL, @g, 2), (73, 10, 'ACTE', '20260304', 'Pouvoir signé (Pièce diffusable)', '20260301', @g, 1),
+            (74, 12, 'BILAN', '20260602', NULL, NULL, NULL, NULL), (75, 14, 'bilan', '20250302', 'Rapport du commissaire', NULL, @g, 3), (76, 10, 'BILAN', '20260303', 'AUTRE type', NULL, @g, 1),
+            (77, 12, 'ACTE', '20260602', 'AUTRE type', NULL, @g, 1), (78, 15, 'ACTE', '20260902', 'AUTRE dossier', NULL, @g, 1);
+
         INSERT INTO soc.Fonction (Code, Libelle, TypeV2, CategorieGed) VALUES ('DEPOT', 'Dépôt d''actes', 'PROC', 'DEPOT_ACTES'), ('COMPTES', 'Dépôt des comptes', 'PROC', 'DEPOT_COMPTES_ANNUELS'),
             ('FORM', 'Formalité', 'PROC', 'FORMALITE'), ('CORR', 'Correction', 'PROC', 'CORRECTIONS'), ('CACHE', 'Interne', 'PROC', 'IGNORE'), ('LETTRE', 'Courrier libre', 'PROC', 'COURRIER'),
             ('SURV', 'Surveillance du capital', 'PROC', 'SURVEILLANCE'), ('INSC', 'Inscription', 'PROC', 'INSCRIPTION');
@@ -139,8 +148,8 @@ internal static class BancPieces
             (90, 80, 'Inscription', 1, '20240501', NULL, @g, 2, @g, 1), (91, 80, 'Mention', 1, '20240601', '20240601', @g, 3, NULL, NULL), (92, 81, 'Radiation', 1, '20250901', '20250901', NULL, NULL, NULL, NULL),
             (93, 82, 'Inscription', 1, '20260101', NULL, @g, 1, NULL, NULL), (99, 82, 'Mention', 1, NULL, '20260201', NULL, NULL, NULL, NULL);
         SET IDENTITY_INSERT rcs.FormaliteSurete OFF;
-        INSERT INTO v2.INSCRIPTION_GED_ANNEXES VALUES (97, 80, NULL, @g, 1), (197, 82, NULL, @g, 1);
-        INSERT INTO v2.FORMALITE_ENDETTEMENT_GED_ANNEXES VALUES (98, 91, '20240602', @g, 1), (198, 93, NULL, @g, 1);
+        INSERT INTO v2.INSCRIPTION_GED_ANNEXES VALUES (96, 80, '20240503', @g, 2, 'Acte de nantissement', '20240504'), (97, 80, NULL, @g, 1, NULL, NULL), (197, 82, NULL, @g, 1, 'AUTRE annexe', NULL);
+        INSERT INTO v2.FORMALITE_ENDETTEMENT_GED_ANNEXES VALUES (95, 91, '20240603', @g, 1, 'Acte de cession'), (98, 91, '20240602', @g, 1, ''), (198, 93, NULL, @g, 1, NULL);
         """;
 
     // L'arbre du dossier 1, ligne à ligne : clé, libellé, date, où est le document, ses pages.
@@ -167,6 +176,8 @@ internal static class BancPieces
                 acte-23 | XXX | 01/03/2026 | NonNumerisable
                 depot-10-bordereau | Pièce non diffusable | 01/03/2026 | VidiGed | 2 p.
                 jointe-61 | Acte joint | 02/03/2026 | VidiGed | 4 p.
+                jointe-depot-73 | Pouvoir signé (Pièce diffusable) | 01/03/2026 | VidiGed | 1 p.
+                jointe-depot-72 | Annexe des statuts (Pièce non diffusable) | 03/03/2026 | VidiGed | 2 p.
                 depot-10-editions | Éditions
                   edition-200 | Facture du dépôt | 03/03/2026 | Base | 1 p.
               actes-reclamations | Réclamations
@@ -176,9 +187,11 @@ internal static class BancPieces
             comptes | Dépôts des comptes annuels
               depot-12 | Bilans du dépôt n°B2026/000003 (date clôture : 31/12/2025 sur 12 mois) | 01/06/2026
                 jointe-62 | Bilan joint | 02/06/2026 | VidiGed | 5 p.
+                jointe-depot-74 | Pièce sans nom | 02/06/2026 | NonNumerise
                 depot-12-editions | Éditions
                   edition-202 | Certificat de dépôt | 03/06/2026 | Absent
               depot-14 | Bilans du dépôt n°A2025/000005 (date clôture : 31/12/2024 sur 12 mois) | 01/03/2025
+                jointe-depot-75 | Rapport du commissaire | 02/03/2025 | VidiGed | 3 p.
               depot-13 | Ordonnance n°O2025/000004 (date limite AGO : 30/06/2025) | 01/02/2025
               comptes-refus | Refus
                 edition-213 | Lettre de refus | 04/06/2026 | Base | 1 p.
@@ -211,9 +224,11 @@ internal static class BancPieces
               inscription-80 | Inscription n°24/00080 | 01/05/2024
                 endettement-90 | Formalité endettement | 01/05/2024 | VidiGed | 2 p.
                 endettement-90-justificatif | Pièce justificative non diffusable | 01/05/2024 | VidiGed | 1 p.
+                annexe-inscription-96 | Acte de nantissement | 03/05/2024 | VidiGed | 2 p.
                 annexe-inscription-97 | Annexe inscription | 01/05/2024 | VidiGed | 1 p.
                 mention-91 | Mention en marge du 01/06/2024 | 01/06/2024
                   endettement-91 | Formalité endettement | 01/06/2024 | VidiGed | 3 p.
+                  annexe-endettement-95 | Acte de cession | 03/06/2024 | VidiGed | 1 p.
                   annexe-endettement-98 | Annexe formalité endettement | 02/06/2024 | VidiGed | 1 p.
                 inscription-80-editions | Éditions
                   edition-210 | Bordereau d'inscription | 02/05/2024 | Base | 1 p.

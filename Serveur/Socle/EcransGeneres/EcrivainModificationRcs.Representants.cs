@@ -103,7 +103,7 @@ internal sealed partial class EcrivainModificationRcs
                 await geste.EcrireAsync("UPDATE rcs.RepresentantPermanent SET EstAdresseOccultee = 1, ModificationCfe = CASE WHEN ModificationCfe = N'N' AND IdDirigeant IN (SELECT Id FROM rcs.Dirigeant WHERE IdAction = @a) THEN N'N' ELSE N'M' END WHERE Id = @i",
                     ct, new SqlParameter("@a", idAction), new SqlParameter("@i", id));
                 await geste.EcrireAsync("UPDATE rcs.Dirigeant SET ModificationCfe = CASE WHEN IdAction = @a THEN ModificationCfe ELSE N'M' END, IdAction = @a WHERE Id = @i", ct, new SqlParameter("@a", idAction), new SqlParameter("@i", d.Id));
-                texte += $"\r\nOccultation de l'adresse du représentant {qui.Prenoms} {qui.NomUsage ?? qui.Nom}";
+                texte += $"\r\nOccultation de l'adresse du représentant {EcrivainImmatriculation.NomOccultation(qui.Nom, qui.Prenoms, qui.NomUsage)}";
             }
         return texte;
     }

@@ -219,7 +219,7 @@ internal abstract class LecteurInscriptionsExistantes(string procedure, string p
     private protected static IEnumerable<SectionFiche> Decision(bool ouverte, params string[] editions) =>
     [
         new(LecteurMentionsEnMarge.SectionDecision, [M(LecteurMentionsEnMarge.ChampDecision, "", ouverte), M(ReclamationRefusV2.ChampCodeMotif, "", ouverte), M(ReclamationRefusV2.ChampMotif, "", ouverte),
-            M(ReclamationRefusV2.ChampDateReception, "", ouverte), M(EcrivainMentionsEnMarge.ChampRecommande, "", ouverte)]),
+            M(ReclamationRefusV2.ChampDateReception, "", ouverte), M(EcrivainMentionsEnMarge.ChampRecommande, "", ouverte), M(EcrivainInscriptionsEndettement.ChampDemandeRsm, "", ouverte)]),
         new(FacturationV2.Etape, [M(FacturationV2.ChampClient, "", ouverte), M(FacturationV2.ChampExpedition, "", ouverte), M(FacturationV2.ChampReferences, "", ouverte), M(FacturationV2.ChampAttention, "", ouverte), M(FacturationV2.ChampCourriel, "", ouverte), M(FacturationV2.ChampArticles, "", ouverte), M(EcrivainMentionsEnMarge.SansFraisPostaux, "", ouverte), M(DemandeInscriptionV2.NePasFacturer, "", ouverte)]),
         new(EditionsRcsV2.Etape, [.. editions.Select(c => M(c, "", ouverte))]),
     ];

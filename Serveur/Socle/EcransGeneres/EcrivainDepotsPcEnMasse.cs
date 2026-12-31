@@ -65,6 +65,19 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
     public string Ecran => NomEcran;
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Creer];
 
+    /// <summary>L'état du client de la PC quand il n'est pas actif, sinon null (OPE_FACTU_MASSE.GetLibelleEtatClient, RIG v2 2026.6.6 ; contrôle de
+    /// PROC_DEPPCM._VerifierEtatClientActif, :126-164) : le client de la PC, même si un autre est saisi, et seulement si le dépôt est facturé.</summary>
+    private static async Task<string?> ClientNonActifAsync(GesteEnCours geste, int? idClient, CancellationToken ct)
+    {
+        if (idClient is not { } id) return "Client introuvable";
+        await using var r = await geste.LireAsync("SELECT Statut FROM rec.Client WHERE Id = @id", ct, new Microsoft.Data.SqlClient.SqlParameter("@id", id));
+        if (!await r.ReadAsync(ct)) return "Client introuvable";
+        return FormeLigne.Texte(r, "Statut").ToUpperInvariant() switch
+        {
+            "A" => null, "S" => "Client en sommeil", "B" => "Client bloqué", _ => "Statut client inconnu",
+        };
+    }
+
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         string S(string etape, string champ) => Saisi(geste, etape, champ);
@@ -86,6 +99,10 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
         var (code, refusCategorie) = await DepotsPcV2.CategorieAsync(geste, codeLu, S(EtapeEvenement, DepotsPcV2.ChampCategorie), ct);
         if (code is null) return Rouge(EtapeEvenement, DepotsPcV2.ChampCategorie, refusCategorie!);
         var (facture, refusFacture) = await DepotsPcV2.PreparerFactureAsync(geste, pc, code.Code, "DEPPCM", ct);
+        // Avant le refus de la facturation : le meme client l'arrete aussi, sans le nommer comme RIG v2 (« saisir l'abrégé », que RIG v2 n'admet pas ici).
+        if (facture is not { Preparation: null } && await ClientNonActifAsync(geste, pc.IdClient, ct) is { } nonActif)
+            return Rouge(FacturationV2.Etape, DepotsPcV2.ChampSansFacture,
+                $"PC {pc.Numero} (étape 1/1) : {nonActif}. Seuls les clients actifs peuvent être facturés.");
         if (facture is null) return refusFacture!;
         var (certificat, refusCertificat) = await DepotsPcV2.CertificatPrevuAsync(geste, EtapeEvenement, code, ct);
         if (refusCertificat is not null) return refusCertificat;

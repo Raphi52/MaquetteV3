@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - refusée si elle vient des inscriptions en masse, au message de RIG v2 (:2052-2055) ; une demande en cours sur elle la refuse aussi (OPE_NUM_INSCRIPTION.cs:149-186) ;
 ///   - radiée ou périmée, elle se supprime : IsSupprimable ne le regarde pas ;
 ///   - les demandes restent, sans l'inscription ; l'inscription qui la renouvelait perd son lien ; tout le reste est effacé, après copie (RIG v2 l'historise, V3 : soc.LigneSupprimee) ;
-///   - case « Libérer le numéro » : Numerotation.Restituer, à la série du type et à l'année de l'inscription ; un refus annule toute la suppression ;
+///   - case « Libérer le numéro » : Numerotation.Restituer, à la série du type et à l'année écrite en tête du numéro (OPE_OPTIONS_SUPPR._GetAnneeNumeroInscription, RIG v2 2026.6.6, #2430), sinon celle de l'inscription ; un refus annule toute la suppression ;
 ///   - la trace : une demande XXINS validée, « Suppression de l'inscription N - Avec (ou Sans) libération du numéro N », numéro indicatif N, sans inscription ; ni facture ni édition.
 ///   - une hypothèque maritime attend la fin de son envoi au portail des sûretés mobilières (:2056-2085, EtatMaritimeV2) ; RIG v2 ne dit pas la suppression au portail : la requête n'en est pas écrite ;
 ///   - toute autre inscription sur bateau se supprime comme les autres ; son bateau garde sa fiche.
@@ -45,6 +45,9 @@ internal sealed class EcrivainSuppressionInscription : IEcrivainEcran
             return IssueGeste.Refuser(IssueGeste.Champ(Section, ChampLiberer, "La série de numéros de ce type d'inscription n'est pas réglée pour ce greffe : le numéro ne peut pas être libéré. Décochez la case."));
         var (disparait, _) = await ConsequencesAsync((sql, p) => geste.LireAsync(sql, ct, p), inscription.Id, inscription.Numero, ct);
         geste.Calculer($"L'inscription {inscription.Numero} sera supprimée, son numéro {(liberer ? "libéré" : "gardé")}.{(liberer ? " Si ce numéro ne peut pas être libéré, rien ne sera supprimé." : "")}");
+        var annee = liberer ? await AnneeDuNumeroAsync(geste, serie!, inscription.Numero, ct) ?? inscription.Date.Year : inscription.Date.Year;
+        if (annee != inscription.Date.Year)
+            geste.Calculer($"Le numéro {inscription.Numero} a été attribué en {annee}, alors que la date d'inscription est en {inscription.Date.Year}. Il sera libéré dans les numéros de {annee}.");
 
         var (creee, refusDemande) = await DemandeInscriptionV2.ValiderAsync(geste, demande, demande.Nom, inscription.Id, inscription.Numero, null, null, ct);
         if (creee is null) return IssueGeste.Refuser(refusDemande!);
@@ -52,7 +55,7 @@ internal sealed class EcrivainSuppressionInscription : IEcrivainEcran
         var numero = "numéro gardé";
         if (liberer)
         {
-            var rendu = await geste.RestituerNumeroAsync(new DemandeRestitution(serie!, inscription.Numero, MotifLiberation, inscription.Date.Year), ct);
+            var rendu = await geste.RestituerNumeroAsync(new DemandeRestitution(serie!, inscription.Numero, MotifLiberation, annee), ct);
             if (rendu.Code != 0) return IssueGeste.Refuser(IssueGeste.Champ(Section, ChampLiberer, $"Le numéro {inscription.Numero} n'a pas pu être libéré, l'inscription n'est donc pas supprimée : {(rendu.Issue == IssuesRestitution.JamaisDonne ? "la numérotation du greffe ne l'a pas donné" : "la numérotation du greffe ne le reconnaît pas")}. Décochez la case pour supprimer l'inscription en gardant son numéro."));
             numero = rendu.Issue switch { IssuesRestitution.Rendu => "numéro libéré", IssuesRestitution.DejaRendu => "numéro déjà libéré", _ => "numéro perdu : ce greffe ne redonne pas ceux de cette série" };
         }
@@ -60,6 +63,18 @@ internal sealed class EcrivainSuppressionInscription : IEcrivainEcran
             new TraceGeste("dossier", $"l'inscription {inscription.Numero}", inscription.Id.ToString(CultureInfo.InvariantCulture), "a supprime",
                 new { inscription.Numero, inscription.Type, Date = FormeLigne.Date(inscription.Date), Contenu = string.Join(", ", disparait.Select(l => $"{l[0]} : {l[1]}")) },
                 new { NumeroLibere = liberer, Demande = creee.Numero }));
+    }
+
+    /// <summary>L'année écrite en tête du numéro, quand la série la met en tête sur 4 chiffres ; null si la série ne le fait pas ou si l'année n'est pas
+    /// plausible (OPE_OPTIONS_SUPPR.cs:76-98).</summary>
+    private static async Task<int?> AnneeDuNumeroAsync(GesteEnCours geste, string serie, string numero, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) c.Structure, c.CodageAnnee FROM num.Compteur AS s JOIN num.Compteur AS c ON c.Type = ISNULL(NULLIF(RTRIM(s.Redirection), ''), s.Type)
+            WHERE s.Type = @serie ORDER BY c.Annee DESC
+            """, ct, new SqlParameter("@serie", serie));
+        if (!await r.ReadAsync(ct) || !FormeLigne.Texte(r, "Structure").StartsWith('A') || Convert.ToInt32(r["CodageAnnee"], CultureInfo.InvariantCulture) != 4) return null;
+        return numero.Length > 4 && int.TryParse(numero[..4], NumberStyles.None, CultureInfo.InvariantCulture, out var annee) && annee is >= 1900 and <= 2100 ? annee : null;
     }
 
     /// <summary>L'inscription vient d'un lot reçu par fichier (Inscription.IsFromInscriptionEnMasse, Inscription.cs:836).</summary>

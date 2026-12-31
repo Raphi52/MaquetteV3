@@ -276,7 +276,7 @@ public static class ReglesInscription
         var listes = await ListesAsync(cn, ct);
         foreach (var type in listes[TypesEtat])
             listes[$"{TypesMention} {type.Code}"] = [.. listes[TypesMention].Where(m => !TypesDeLaMention.TryGetValue(m.Code, out var admis) || admis.Split(';').Contains(type.Code))];
-        listes[MotifsDecision] = await Codes("ref.Motif", $"{EcrivainInscriptionsEndettement.ColonneMotif} = 1");
+        listes[MotifsDecision] = await Codes("ref.Motif", $"{EcrivainInscriptionsEndettement.ColonneMotif} = 1 OR {ColonneMotifRsm} <> 0");
         listes["monnaies"] = await Codes("ref.Monnaie");
         listes["categoriesBien"] = await Codes("rcs.CategorieBien");
         listes["typesBien"] = await Codes("rcs.TypeBien");

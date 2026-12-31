@@ -77,6 +77,8 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const [proposees, poserProposees] = useRepere<Saisies>('valeurs proposées', {})
   // Ce que la ligne ouverte a apporte (« reprendre ») : ce n'est pas une saisie de l'agent.
   const [reprise, poserReprise] = useRepere<Saisies>('ligne reprise', {})
+  // Le bouton « Validation rapide » de la ligne ouverte (LigneLue.Rapide) : la cle du champ que le geste porte ; vide, pas de bouton.
+  const [rapide, poserRapide] = useRepere('validation rapide', '')
   // Le recapitulatif de la derniere saisie creee (lecture seule), jusqu'a « Nouvelle saisie ».
   const [recap, poserRecap] = useState<{ saisies: Saisies; message: string; editions: EditionGesteVue[] } | null>(null)
   const etape = etapes[courante]
@@ -122,12 +124,16 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   }
   // UN OBJET RECU, A TRAITER (lot 7 du plan-9ec7f16d) : sa ligne apporte ce que RIG v2 remplit en l'ouvrant (LigneLue.Saisies : la demande d'un document du coffre-fort, sa procedure,
   // son evenement) ; l'ecrivain propose le reste. Une saisie deja commencee n'est pas effacee : l'agent la termine ou la vide d'abord.
-  const reprendre = (apportees: Saisies) => {
+  const reprendre = (apportees: Saisies, cleRapide = '') => {
     if (Object.entries(saisies).some(([c, v]) => v.trim() !== '' && v !== reprise[c] && v !== proposees[c])) {
       annoncer({ refus: 'Une saisie est commencée : terminez-la, ou videz ses champs, avant d’ouvrir une autre ligne.' })
       return
     }
-    poserRecap(null); rouges.poser({}); annoncer(null); mosaique.mener(0)
+    annoncer(null)
+    ouvrirSaisie(apportees, cleRapide)
+  }
+  const ouvrirSaisie = (apportees: Saisies, cleRapide: string) => {
+    poserRecap(null); rouges.poser({}); poserRapide(cleRapide); mosaique.mener(0)
     poserSaisies({ ...apportees }); poserReprise({ ...apportees }); poserProposees({})
     const g = { type: 'Creer' as const, groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: apportees, verifier: true }
     if (versLaBase(vue, g)) void envoyerGeste(d, g).then((r) => {
@@ -147,12 +153,22 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
     const g = { type: 'Creer' as const, groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: remplies(), verifier: true }
     if (versLaBase(vue, g)) void envoyerGeste(d, g).then(proposer)
   }
+  // « VALIDATION RAPIDE » (RIG v2, FORM_DCA.cs:275-300) : le geste porte la cle du bouton, le serveur complete les dates ; la saisie suivante
+  // s'ouvre aussitot. Les champs exiges encore vides ne la bloquent pas : c'est le serveur qui les remplit ou les refuse.
+  const validerRapide = () => {
+    void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs: { ...remplies(), [rapide]: 'oui' } },
+      refus('Validation rapide', ': rien n’est enregistré, la saisie reste à l’écran'), relire).then((r) => {
+      if (!r?.fait) { montrer(erreursDeChamps(r)); return }
+      if (r.suivante) { ouvrirSaisie(r.suivante.saisies, rapide); return }
+      poserSaisies({}); poserProposees({}); poserRapide(''); poserRecap({ saisies: remplies(), message: r.message, editions: r.editions ?? [] })
+    })
+  }
   const creer = () => {
     if (bloque()) return
     const valeurs = remplies()
     void jouer({ type: 'Creer', groupe: d.groupes[0] ?? d.titre, ids: [], valeurs },
       refus('Créer', ': rien n’est créé dans la base, la saisie reste à l’écran'),
-      () => { poserSaisies({}); poserProposees({}); demandees.current = ''; poserCourante(0); relire() }).then((r) => {
+      () => { poserSaisies({}); poserProposees({}); poserRapide(''); demandees.current = ''; poserCourante(0); relire() }).then((r) => {
       if (r?.fait) { poserRecap({ saisies: valeurs, message: r.message, editions: r.editions ?? [] }); return }
       montrer(erreursDeChamps(r))
       proposer(r)
@@ -275,6 +291,9 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
               {/* Le recapitulatif est en lecture seule : rien a verifier ni a creer avant « Nouvelle saisie ». */}
               <button type="button" className="rig-lm-outil" onClick={verifier} disabled={recap !== null}
                       title="Joue les contrôles de RIG v2 sur la saisie, sans rien créer">Vérifier</button>
+              {rapide !== '' && recap === null &&
+                <button type="button" className="rig-lm-outil" onClick={validerRapide} accessKey="l"
+                        title="Valider la régularisation (Alt+L) : date de réception du jour, éléments réclamés cochés reçus, sans tableau de facturation">Validation rapide</button>}
               <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={creer} disabled={recap !== null}
                       title={`Dans RIG v2 : « ${d.valider} »`}>Créer</button>
             </PiedListe>
@@ -289,6 +308,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
         <TableLignes d={d} vue={vue} lignes={lignes} total={lignes.length}
                      ouvrir={(l) => {
                        if (!l.id || vue === null || vue.mode === 'exemple' || vue.exemples.includes(l.groupe)) return
+                       if (l.rapide && l.saisies) { reprendre(l.saisies, l.rapide); return }
                        if ((l.etat === 'AFaire' || l.etat === 'EnCours') && l.saisies && Object.keys(l.saisies).length > 0) { reprendre(l.saisies); return }
                        void appeler<EditionGesteVue[]>('EcranGenere.EditionsDemande', l.id)
                          .then((editions) => poserRecap({ saisies: {}, message: `${l.nom} — ${l.precisions}`, editions: editions ?? [] }))

@@ -134,6 +134,14 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
     /// <summary>La longueur des debiteurs dans le commentaire de l'article (_SIZE_DEBITEURS_FACT, PROC_CINSM.cs:20).</summary>
     private const int TailleDebiteursFacture = 20;
 
+    /// <summary>L'acte que la mention apporte (#2957 de RIG v2) : facultatif, rattaché à elle et non à l'inscription.</summary>
+    internal const string SectionActe = "Acte de la mention";
+    internal static readonly string[] ChampsActe =
+    [
+        EcrivainInscriptionsEndettement.ChampCodeActe, EcrivainInscriptionsEndettement.ChampDateActe, EcrivainInscriptionsEndettement.ChampAuteur, EcrivainInscriptionsEndettement.ChampLocalisation,
+        EcrivainInscriptionsEndettement.ChampDateEnregistrement, EcrivainInscriptionsEndettement.ChampLieuEnregistrement,
+    ];
+
     /// <summary>Le code processus des demandes de cet ecran.</summary>
     private const string CodeProcessus = "MMA";
 
@@ -147,6 +155,9 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
 
         /// <summary>Vrai : les lettres ont pour source la copie pas encore enregistrée (« -1 », « Inscriptions »), pas l'inscription : un renouvellement réclamé (mesuré : D2528903723).</summary>
         public bool SourceNeuve { get; init; }
+
+        /// <summary>La formalité d'Infogreffe que la demande porte (DemandeRsmV2.cs) ; null : une demande saisie au greffe.</summary>
+        public DemandeRsmV2.Formalite? Rsm { get; init; }
     }
 
     /// <summary>La décision saisie, contrôlée (étapes 3 à 4 bis) : partagée par les demandes d'une inscription existante (MMA, RAD_INS, REN).</summary>
@@ -173,6 +184,11 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (d.Etat is "V" or "T" or "O") return IssueGeste.Refuser($"La demande {d.Numero} est close (« {d.LibelleEtat} ») : elle se relit, rien ne s'y enregistre.");
         if (d.Id == 0 && await DemandeInscriptionV2.LireAsync(geste.LireAsync, d.IdInscription, false, ct) is { } visee
             && await DemandeInscriptionV2.RefusEntreeAsync(geste.LireAsync, visee, 0, false, false, DemandeInscriptionV2.LibelleTraitement, ct) is { } tenue) return IssueGeste.Refuser(tenue);
+
+        // 2 bis. La demande reçue d'Infogreffe que cette mention reprend.
+        var (lue, refusRsm) = await DemandeRsmV2.LireAsync(geste, d, ct);
+        if (lue is null) return refusRsm!;
+        d = lue;
 
         // fix-ok: pas un correctif -- lot 1 du plan-0b5d53ce (03/12/2026), lu avant : chaque controle rendait IssueGeste.Refuser(phrase) au
         // premier champ vide, aucun champ ne pouvait passer en rouge ; ils rendent maintenant leurs champs, tous a la fois (PROC_MMA.gestes).
@@ -232,8 +248,18 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
                     $"{motifArticle} Saisissez les articles de la validation (« code » ou « code x quantité », une ligne par article), certificat 21-98 compris s'il est dû."));
             calcul = lu;
         }
+        // 8 bis. Les actes de la mention (ACEND_ID_MNMRG, #2957 de RIG v2) : ceux des pièces reçues, puis celui que l'agent saisit.
+        var (actes, refusActes) = await DemandeRsmV2.ActesAsync(geste, d, mentionnee.Type, travail, "La mention", "désignée", ct);
+        if (refusActes is not null) return refusActes;
+        if (ChampsActe.Any(c => CreationV2.Saisi(geste, SectionActe, c).Length > 0))
+        {
+            var acte = await EcrivainInscriptionsEndettement.LireActeAsync(geste, mentionnee.Type, false, c => CreationV2.Saisi(geste, SectionActe, c),
+                (c, message) => erreurs.Add(IssueGeste.Champ(SectionActe, c, message)), ct);
+            if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+            actes = [.. actes, acte!];
+        }
         var (facturation, refusFacture) = await FacturationV2.PreparerAsync(geste, null, CodeProcessus, calcul?.Articles ?? [], travail, false, ct,
-            clientPropose: await CreancierAsync(geste, d.IdInscription, ct));
+            clientPropose: await CreancierAsync(geste, d.IdInscription, ct), clientParDefaut: d.Rsm?.Demande.IdCompteDeclarant);
         if (facturation is null) return refusFacture!;
         var source = new EditionsRcsV2.SourceEdition("INSCRIPTION", d.IdInscription.ToString(CultureInfo.InvariantCulture));
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? client)
@@ -257,11 +283,13 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             if (creee is null) return IssueGeste.Refuser(refusCreation!);
             d = creee;
         }
+        else await DemandeRsmV2.RattacherAsync(geste, d, ct);
         var dateMention = date ?? travail;
         var (registre, refusNumero) = await CreationV2.NumeroAsync(geste, SerieRegistre, dateMention.Year, ct);
         if (registre is null) return IssueGeste.Refuser(refusNumero!);
         var idFormalite = await SuretesRcs.AjouterFormaliteAsync(geste, d.IdInscription, SuretesRcs.Mention, travail, registre, ct, dateMention, texte, type,
             editee: Coche(geste.Valeur(SectionMention, ChampHorsCertificat)));
+        foreach (var apporte in actes) await EcrivainInscriptionsEndettement.EcrireActeAsync(geste, d.IdInscription, apporte, ct, idFormalite);
         // L'inscription enregistree avec sa mention (Inscription.Sauve, PROC_MMA.cs:139) : sa date de mise a jour du jour (Inscription.cs:1748-1749) et,
         // pour une mention NJD, sa nouvelle date de peremption (7 bis).
         await geste.EcrireAsync($"UPDATE rcs.Surete SET ModifieeLe = @jour{(peremption is null ? "" : ", DatePeremption = @peremption")} WHERE Id = @i", ct,
@@ -271,6 +299,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         // La reponse a une reclamation ou a une attente : la date de reception sur le dernier detail, les motifs survenus.
         if (reception is { } recue && evenement is { } evenementRecu) await ReclamationRefusV2.ReceptionAsync(geste, evenementRecu, recue, true, ct);
         var nom = (d.Nom.Length > 0 ? TypesInscription.NomDeDemande(d.Nom) : NomDe(d.NumeroInscription)) + " - " + debiteurs;
+        nom = DemandeRsmV2.Nom(d, nom);
         if (nom.Length > 255) nom = nom[..255];
         var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, d.Id, "V", ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
@@ -284,12 +313,14 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         var editions = await EditionsRcsV2.EcrireAsync(geste, null,
             [.. EditionsRcsV2.Retenues(geste, Prevues(d.Id, await EcrivainInscriptionsEndettement.DestinataireAsync(geste, facture.Facture.Client, ct)))],
             parametres, "", ct);
+        var reponse = await DemandeRsmV2.RepondreAsync(geste, d, "V", null, ct);
 
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
         return await EcrivainInscriptionsEndettement.AvecEditionsAsync(geste, d.Id, ct, new IssueGeste.Fait(
             $"Mention en marge « {libelleType} » enregistrée sur l'inscription {d.NumeroInscription} (registre {registre}, du {FormeLigne.Date(dateMention)}) ; " +
             $"demande {d.Numero} validée{(reception is { } recueLe ? $" (réponse reçue le {FormeLigne.Date(recueLe)})" : "")}" +
             (peremption is { } p ? $" ; péremption de l'inscription portée au {FormeLigne.Date(p.Nouvelle)} (nantissement judiciaire définitif, {p.Explication})" : "") +
+            (actes.Count == 0 ? "" : $" ; {actes.Count} acte{(actes.Count > 1 ? "s" : "")} rattaché{(actes.Count > 1 ? "s" : "")} à la mention") + reponse +
             $" ; {facture.Clair()} ; {EditionsRcsV2.Message(editions)}.",
             [new TraceGeste("dossier", $"la demande MMA {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
                 new { Etat = d.LibelleEtat, Nom = d.Nom },
@@ -316,8 +347,9 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         ReclamationRefusV2.MotifSaisi? motif = null;
         if (decide)
         {
-            var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, EcrivainInscriptionsEndettement.ColonneMotif,
-                EcrivainInscriptionsEndettement.ColonneMotif, ct, attenteAdmise: true, etape: SectionDecision);
+            // Une formalité d'Infogreffe ne prend que les motifs qu'Infogreffe sait lire (_SetTypeMotifRSM).
+            var colonne = d.Rsm is null ? EcrivainInscriptionsEndettement.ColonneMotif : EcrivainInscriptionsEndettement.ColonneMotifRsm;
+            var (lu, erreursMotif) = await ReclamationRefusV2.MotifAsync(geste, colonne, colonne, ct, attenteAdmise: true, etape: SectionDecision);
             erreurs.AddRange(erreursMotif);
             motif = lu;
         }
@@ -501,7 +533,8 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         if (refus)
         {
             List<FacturationV2.ArticleDemande> articles = recommande ? [new("24-PNRET", 1, $"|N° {d.NumeroInscription} : {debiteurs}")] : [];
-            var (preparee, refusFacture) = await FacturationV2.PreparerAsync(geste, null, d.Processus, articles, dateTravail, false, ct, clientPropose: creancier);
+            var (preparee, refusFacture) = await FacturationV2.PreparerAsync(geste, null, d.Processus, articles, dateTravail, false, ct, clientPropose: creancier,
+                clientParDefaut: d.Rsm?.Demande.IdCompteDeclarant);
             if (preparee is null) return refusFacture!;
             facturation = preparee;
             destinataire = preparee.Expedition;
@@ -512,7 +545,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
                 return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, champFacture,
                     $"{(decision == Attendre ? "Une mise en attente" : "Une réclamation")} n'est pas facturée : " +
                     "seul le client à facturer sert, sa lettre lui est adressée."));
-            var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, null, d.Processus, ct, creancier);
+            var (lu, expedition, refusClient) = await FacturationV2.ClientsAsync(geste, null, d.Processus, ct, creancier, d.Rsm?.Demande.IdCompteDeclarant);
             if (lu is null) return refusClient!;
             client = lu;
             destinataire = expedition;
@@ -559,7 +592,11 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
             if (creee is null) return IssueGeste.Refuser(refusCreation!);
             d = creee;
         }
-        else await DemandeInscriptionV2.RapportAsync(geste, d.Id, etat, ct);
+        else
+        {
+            await DemandeRsmV2.RattacherAsync(geste, d, ct);
+            await DemandeInscriptionV2.RapportAsync(geste, d.Id, etat, ct);
+        }
         var (demande, refusDemande) = await DepotsRcsV2.ReprendreDemandeAsync(geste, d.Id, etat, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
         await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroIndicatif = LEFT(@numero, 14) WHERE Id = @id", ct,
@@ -584,11 +621,12 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         }
         var editions = await DemandeInscriptionV2.EcrireEditionsAsync(geste, Prevues(d.Id, await EcrivainInscriptionsEndettement.DestinataireAsync(geste, destinataire?.Id ?? idClient, ct)), parametres, d.Numero, ct);
 
+        var reponse = await DemandeRsmV2.RepondreAsync(geste, d, etat, ecrite.IdDetail, ct);
         var quoi = refus ? "Refus" : decision == Attendre ? "Mise en attente" : "Réclamation";
         var idTexte = d.Id.ToString(CultureInfo.InvariantCulture);
         var message = $"{quoi} {d.Quoi} {d.NumeroInscription} {(refus ? "enregistré" : "enregistrée")}, demande {d.Numero}, " +
                       $"motif {motif.Code} : {motif.Texte}" + (reception is null ? "" : $" ; réponse reçue le {FormeLigne.Date(reception.Value)}") +
-                      (facture is null ? " ; non facturée" : $" ; {facture.Clair()}") + $" ; {EditionsRcsV2.Message(editions)}.";
+                      (facture is null ? " ; non facturée" : $" ; {facture.Clair()}") + reponse + $" ; {EditionsRcsV2.Message(editions)}.";
         return await EcrivainInscriptionsEndettement.AvecEditionsAsync(geste, d.Id, ct, new IssueGeste.Fait(message,
             [new TraceGeste("dossier", $"la demande {d.Processus} {d.Numero} (inscription {d.NumeroInscription})", idTexte, "a modifie",
                 new { Etat = d.LibelleEtat },

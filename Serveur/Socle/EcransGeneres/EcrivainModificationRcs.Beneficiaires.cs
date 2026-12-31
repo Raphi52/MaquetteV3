@@ -121,10 +121,31 @@ internal sealed partial class EcrivainModificationRcs
             if (qui[0].Parts.Any(p => p.Mode == mode && p.Nature == natureDetention)) { RougePart("cette détention est saisie deux fois : saisissez leur total sur une ligne."); continue; }
             qui[0].Parts.Add(new Detention(mode.Value, natureDetention.Value, capital, votes));
         }
+        if (await FormeInscriteAsync(geste, dossier.Id, ct) is { Length: > 0 } forme)
+        {
+            var majeurs = new List<(string, DateTime?, DateTime?, double?, double?, IReadOnlyList<Detention>)>();
+            foreach (var (id, x) in b.Nouveaux.Select(n => ((int?)null, n)).Concat(b.Modifies.Select(m => ((int?)m.Id, m.Saisie))))
+                majeurs.Add(($"{x.Nom} {x.Prenoms}", x.Naissance ?? await NaissanceAsync(geste, id, x.Dirigeant, ct), x.Effet ?? b.Effet ?? jour, x.Capital, x.Votes, x.Parts));
+            avertissements.AddRange(await EcrivainImmatriculation.AlertesDroitsVoteAsync(geste, forme, majeurs, ct));
+        }
         // Une declaration peut ne rien changer aux beneficiaires inscrits (MBE 7020965 : un seul des deux est touche) ; une regularisation en nomme.
         if (b.Code is "BEFH" or "BEF" && b.Nouveaux.Count == 0 && erreurs.Count == 0) Rouge(ChampNouveauxBe, "Une première déclaration ou une régularisation nomme au moins un bénéficiaire effectif.");
         await LireDivergencesAsync(geste, dossier.Id, b, Coche(S(ChampDivergences)), Rouge, avertissements, ct);
         return b;
+    }
+
+    private static async Task<string?> FormeInscriteAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("SELECT FormeJuridique FROM rcs.InscritMoral WHERE IdDossier = @d", ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : null;
+    }
+
+    /// <summary>La naissance d'un bénéficiaire déjà inscrit, ou du dirigeant qui le devient, que l'agent ne ressaisit pas.</summary>
+    private static async Task<DateTime?> NaissanceAsync(GesteEnCours geste, int? beneficiaire, int? dirigeant, CancellationToken ct)
+    {
+        if ((beneficiaire ?? dirigeant) is not { } id) return null;
+        await using var r = await geste.LireAsync($"SELECT DateNaissance FROM {(beneficiaire is null ? "rcs.DirigeantNomme" : "rcs.BeneficiaireNomme")} WHERE Id = @i", ct, new SqlParameter("@i", id));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetDateTime(0) : null;
     }
 
     /// <summary>Les signalements de divergence en cours du dossier : regles si la case le dit, sinon signales a l'agent sans le bloquer (ULT_9BEDIVWARN.cs).</summary>

@@ -116,6 +116,9 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
     /// <summary>La case de la console : la lettre au procureur (le bouton LETTRE_ENVOI de la barre de RIG v2, PROC_ROFSURV.cs:742).</summary>
     internal const string LettreProcureur = "Lettre au procureur";
 
+    /// <summary>« Radiations d'office » prend aussi les dossiers que RIG v2 decoche d'office mais laisse cocher (« Tout cocher ») ; jamais un dossier bloque.</summary>
+    internal const string AVerifier = "Radier aussi les dossiers à vérifier";
+
     internal static string RienATraiter(string geste) => $"Aucun dossier à traiter pour « {geste} » sur les surveillances cochées : rien n'est enregistré.";
 
     /// <summary>Une surveillance de la console ; <paramref name="Groupe"/> : le libelle de son groupe (NDILGRP_LIBELLE), un lot de relances par groupe.</summary>
@@ -255,21 +258,28 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
             var trouves = new List<(RadiationNature R, IReadOnlyList<RechercheSurveillancesV2.Trouve> Dossiers)>();
             foreach (var r in radiations)
             {
-                var resultat = await RechercheSurveillancesV2.RechercherAsync(geste, r.Nature, RechercheSurveillancesV2.Radiation, r.S.NbMax, ct);
-                if (resultat.Dossiers.Count == 0)
+                // Les dossiers que RIG v2 coche d'office : un dossier bloque ou decoche (procedure en cours, siege hors ressort, demande en cours...) ne se radie pas sans l'agent.
+                var liste = await ListeSurveillancesV2.LireAsync(geste.Base, geste.Transaction, geste.Maintenant, listees[r.S.Nature], RechercheSurveillancesV2.Radiation, r.S.NbMax, ct);
+                // « Dossiers a verifier » = Oui : le « Tout cocher » de RIG v2. Une radiation sur dissolution (S123-131) ou cessation (S123-130) en a besoin : ces dates decochent d'office.
+                var tout = EditionsRcsV2.Coche(geste.Demande.Valeurs.GetValueOrDefault(AVerifier));
+                var cochees = liste.Lignes.Where(l => tout ? l.ToutCocher : l.CocheeDOffice).ToList();
+                if (liste.Lignes.Count > cochees.Count)
+                    messages.Add($"{r.S.Nature} : {liste.Lignes.Count - cochees.Count} dossier(s) à vérifier ou bloqué(s), non radié(s) : {string.Join(" ; ", liste.Lignes.Except(cochees).Take(EcartesDits).Select(l => $"{l.Trouve.NumeroGestion} ({(l.Blocage.Length > 0 ? l.Blocage : l.Avertissement)})"))}{(liste.Lignes.Count - cochees.Count > EcartesDits ? "…" : "")} (écran « Radiation d'office »).");
+                if (cochees.Count == 0)
                 {
-                    messages.Add(resultat.Refus is { } sansRequete ? $"{r.S.Nature} : aucun dossier à radier. {sansRequete}" : $"{r.S.Nature} : aucun dossier à radier.");
+                    messages.Add(liste.Refus is { } sansRequete ? $"{r.S.Nature} : aucun dossier à radier. {sansRequete}" : $"{r.S.Nature} : aucun dossier à radier.");
                     continue;
                 }
-                trouves.Add((r, resultat.Dossiers));
+                trouves.Add((r, [.. cochees.Select(l => l.Trouve)]));
             }
             // 1 500 dossiers au plus (DoVerifier, PROC_ROFSURV.cs:75-81).
             if (trouves.Sum(t => t.Dossiers.Count) > EcrivainRelancesComptesAnnuels.RelancesMax)
                 return IssueGeste.Refuser(EcrivainRelancesComptesAnnuels.MessageVolume,
                     [.. trouves.Select(t => IssueGeste.Ligne(t.R.S.Nature, $"{t.R.S.Nature} : {t.Dossiers.Count} dossiers à radier. {EcrivainRelancesComptesAnnuels.MessageVolume}"))]);
-            var procureur = EditionsRcsV2.Coche(geste.Demande.Valeurs.GetValueOrDefault(LettreProcureur));
             foreach (var groupe in trouves.GroupBy(t => t.R.S.Groupe))
             {
+                // Sans choix de l'agent, le reglage du groupe (LettreProcureurParDefaut, FORM_ROFSURV.cs ; sans lui, pas de lettre).
+                var procureur = geste.Demande.Valeurs.GetValueOrDefault(LettreProcureur) is { Length: > 0 } choix ? EditionsRcsV2.Coche(choix) : await LettreProcureurParDefautAsync(geste, groupe.First().R.S.Nature, ct);
                 var ecrit = await RadierGroupeAsync(geste, [.. groupe], procureur, ct);
                 if (ecrit is IssueGeste.Refus r)
                     return IssueGeste.Refuser(r.Motif, [.. groupe.Select(t => IssueGeste.Ligne(t.R.S.Nature, $"{t.R.S.Nature} : {r.Motif}"))]);
@@ -311,6 +321,15 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
     /// <summary>Une nature a radier : ses codes d'office, son numero de relance (criteres par defaut) et si c'est une mention d'office.</summary>
     private sealed record RadiationNature(Surveillance S, RechercheSurveillancesV2.Nature Nature, int Relance, string CodeMention, string CodeEvenement,
         bool MentionOffice);
+
+    /// <summary>Les dossiers ecartes que le message nomme ; au-dela, seul leur nombre.</summary>
+    private const int EcartesDits = 5;
+
+    private static async Task<bool> LettreProcureurParDefautAsync(GesteEnCours geste, string nature, CancellationToken ct)
+        => EstVrai((await RelancesRsurv.Scalaire(geste, """
+            SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q JOIN rcs.NatureDiligence AS n ON n.GroupeDiligence = q.GroupeDiligence
+            WHERE n.Code = @n AND q.Niveau = 'Groupe' AND q.Nom = 'LettreProcureurParDefaut'
+            """, ct, new SqlParameter("@n", nature))) as string);
 
     private static bool EstVrai(string? valeur) => valeur?.Trim() is "1" or "true" or "True";
 

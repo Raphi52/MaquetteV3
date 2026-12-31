@@ -31,7 +31,7 @@ internal sealed partial class EcrivainModificationRcs
     private static string[] ChampsCommercant => [.. ChampsAdresse, ChampParDecision, ChampNouvelUsage, ChampNouveauPatronyme, ChampConjoint, ChampConjointCivilite, ChampConjointNom, ChampConjointPrenoms, ChampCtem];
 
     /// <summary>Les codes que l'ecran « Modification d'un commerçant » propose dans « Autres évènements » : ceux qui se deduisent de leur code, et ceux dont l'agent precise la date ou le texte.</summary>
-    internal static string[] CodesAutresCommercant => ["MORCA", "MORAP", "MORCE", "RACT", "RUEDI", "DOMI", "RUEPP", "NUSA", "NOPA", "COLL", "CTEM", "MDAP", .. CodesEtablissementCommercant];
+    internal static string[] CodesAutresCommercant => ["MORCA", "MORAP", "MORCE", .. RapportsOfficeRecents, "RACT", "RUEDI", "DOMI", "RUEPP", "NUSA", "NOPA", "COLL", "CTEM", "MDAP", .. CodesEtablissementCommercant];
     internal static string[] CodesEtablissementCommercant => ["AACT", "SACT", "AACTS", "TSPP", "NOCOP", "SNCOP", "ENSE", "NODET", "MDDA", "OETSC", "TETS", "FETS", "RUE"];
 
     /// <summary>La mention d'un evenement porte son code, sauf le domicile d'un commercant (CODE_MENTION « DOMIP »).</summary>
@@ -203,13 +203,13 @@ internal sealed partial class EcrivainModificationRcs
     /// <summary>Les articles d'une personne physique : aucun, et donc pas de facture, pour une rue renommee, ni pour un micro-entrepreneur qui n'ouvre pas d'etablissement (ses reclamations restent dues).</summary>
     private static List<FacturationV2.ArticleDemande> ArticlesCommercant(string demande, string[] codes, bool micro, bool reclamee, string? taxe, bool depot, bool inpi, string nomme)
     {
-        var rapportee = codes.Any(c => c is "MORCA" or "MORAP" or "MORCE");
+        var rapportee = codes.Any(EstRapportOffice);
         List<FacturationV2.ArticleDemande> articles = [];
         if (demande == LecteurModificationCommercant.CodeAgent)
         {
             if (codes.All(c => c is "RUE" or "RUEDI") && !reclamee) return articles;
             articles.Add(new("21-RCMAC", 1, nomme));
-            if (rapportee) articles.AddRange([new("21-44", 2), new("806", 1), new("21-1", 1), new("822", 1) { TauxGarde = true }]);
+            if (rapportee) articles.AddRange(micro ? [] : ArticlesRapportOffice(codes, inpi));
             else if (!codes.All(c => c is "RUE" or "RUEDI" or "RUEPP")) articles.AddRange([new("21-62", 1), new("21-63", 4), new("802", 1)]);
             return articles;
         }
@@ -222,15 +222,9 @@ internal sealed partial class EcrivainModificationRcs
         var patrimoine = codes.Contains("MDAP");
         if (!reclamee && !rapportee && !depot && !patrimoine && (micro && !ouvre || codes.All(c => c is "RUE" or "RUEPP"))) return articles;
         articles.Add(new("21-RCMPP", 1, nomme));
-        // La radiation d'office rapportée d'un micro-entrepreneur : le titre seul (4 MORAP sur 6 depuis 2025 ; les deux autres portent des lettres que l'agent a ajoutées).
-        if (codes.Contains("MORAP") && micro) return articles;
-        if (rapportee && micro)
-        {
-            // Un micro-entrepreneur : 1, 801, 1 et 806 (5 MORCA sur 6) ; après une réclamation, ses propres frais portent déjà le premier 1 (6923430, 6934327).
-            if (!reclamee) articles.Add(new("21-1", 1));
-            articles.AddRange([new("801", 1), new("21-1", 1), new("806", 1)]);
-        }
-        else if (rapportee) articles.AddRange([new("21-44", (short)(codes.Contains("MORCE") ? 1 : 2)), new("822", 1) { TauxGarde = true }, new("806", 1), new("21-1", 1)]);
+        // Une mention d'office rapportée d'un micro-entrepreneur : le titre seul (ULT_ART_MOF.cs, « if (microsocial == "0") »).
+        if (rapportee && micro) return articles;
+        if (rapportee) articles.AddRange(ArticlesRapportOffice(codes, inpi));
         else if (micro || codes.All(c => c == "MDAP")) { if (patrimoine) articles.Add(new("21-65", 1)); return articles; } // Le titre seul, avec un établissement ouvert (5 OETSC sur 6) ou un dépôt d'actes (9 sur 9).
         else if (ouvre && codes.All(c => c == "OETSC")) articles.Add(new("21-39", 1));
         else if ( !codes.All(c => c is "RUE" or "RUEPP")) articles.Add(new("21-43", 1));

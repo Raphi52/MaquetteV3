@@ -50,6 +50,10 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
 
         var travail = await EcrivainMentionsEnMarge.DateTravailAsync(geste, ct);
         var type = await TypeNeufAsync(geste.LireAsync, i, ct);
+        // Les actes des pièces reçues d'Infogreffe s'ajoutent à ceux de la copie.
+        var (actesRecus, refusActes) = await DemandeRsmV2.ActesAsync(geste, d, type, travail, "Le renouvellement", "renouvelée", ct);
+        if (refusActes is not null) return refusActes;
+        if (await DemandeRsmV2.UnSeulActeAsync(geste, actesRecus, i.Id, type, travail, ct) is { } deTrop) return deTrop;
         var serie = await EcrivainInscriptionsEndettement.ParametreAsync(geste, type, "TypeNumeroMetier", travail, ct);
         if (string.IsNullOrWhiteSpace(serie)) return IssueGeste.Refuser($"Le type {type} n'a pas de série de numéro d'inscription dans la base du greffe : l'inscription neuve ne peut pas être numérotée. Prévenez votre informaticien.");
         var peremption = Peremption(travail, await EcrivainInscriptionsEndettement.ParametreAsync(geste, type, "NbAnneeDeValidite", travail, ct),
@@ -64,7 +68,7 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
             if (article is null) return IssueGeste.Refuser(IssueGeste.Champ(FacturationV2.Etape, FacturationV2.ChampArticles, $"{motif} Saisissez les articles du renouvellement (« code » ou « code x quantité », une ligne par article)."));
             articles.Add(new(article.Code, 1, DemandeInscriptionV2.Commentaire("", debiteurs)));
         }
-        var (facturation, refusFacture) = await DemandeInscriptionV2.PreparerAsync(geste, Processus, i.Id, articles, travail, ct);
+        var (facturation, refusFacture) = await DemandeInscriptionV2.PreparerAsync(geste, Processus, i.Id, articles, travail, ct, d.Rsm?.Demande.IdCompteDeclarant);
         if (facturation is null) return refusFacture!;
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, EditionsRcsV2.Destinataire? client)
             => DemandeInscriptionV2.Editions(idDemande, client, new("INSCRIPTION", "-1"), EcrivainInscriptionsEndettement.Inscriptions, EcrivainMentionsEnMarge.SansCertificat, "LOT2_CMMA_1_IMP", facturation.Preparation is not null);
@@ -78,6 +82,7 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         if (registre is null) return IssueGeste.Refuser(refusRegistre!);
         var (neuve, copies) = await CopierAsync(geste, i, type, numero, registre, travail, peremption, ct);
         if (await ContenuInscriptionV2.AppliquerAsync(geste, changements, neuve, travail, copies, ct) is { } refusContenu) return IssueGeste.Refuser(refusContenu);
+        foreach (var a in actesRecus) await EcrivainInscriptionsEndettement.EcrireActeAsync(geste, neuve, a, ct);
         if (type == EcrivainInscriptionsEndettement.TypeNantissementParts) await EmettriceAsync(geste, neuve, ct);
         if (await EcrivainInscriptionsEndettement.MentionRenouvellementAsync(geste, neuve, "REN2", $"Cette inscription renouvelle celle prise le {FormeLigne.Date(i.Date)} sous le numéro {i.Numero}", travail, ct) is { } refus2) return IssueGeste.Refuser(refus2);
         if (await EcrivainInscriptionsEndettement.MentionRenouvellementAsync(geste, i.Id, "REN1", $"Cette inscription est renouvelée par celle prise le {FormeLigne.Date(travail)} sous le numéro {numero}", travail, ct) is { } refus1) return IssueGeste.Refuser(refus1);
@@ -102,10 +107,11 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         var (client, messageFacture, traces, refusEcriture) = await DemandeInscriptionV2.FacturerAsync(geste, facturation, demande, ct);
         if (refusEcriture is not null) return IssueGeste.Refuser(refusEcriture);
         var editions = await DemandeInscriptionV2.EcrireEditionsAsync(geste, Prevues(demande.Id, await EcrivainInscriptionsEndettement.DestinataireAsync(geste, client, ct)), parametres, demande.Numero, ct);
+        var reponse = await DemandeRsmV2.RepondreAsync(geste, d, "V", null, ct);
         var texteNeuve = neuve.ToString(CultureInfo.InvariantCulture);
         return await EcrivainInscriptionsEndettement.AvecEditionsAsync(geste, demande.Id, ct, new IssueGeste.Fait(
             $"Inscription {i.Numero} renouvelée par {numero}{(type == i.Type ? "" : $", de type {type} (l'ancien type {i.Type} ne se prend plus)")}, " +
-            $"{(peremption is { } p ? $"valable jusqu'au {FormeLigne.Date(p)}" : "sans date de péremption (durée de validité du type non paramétrée : vérifiez-la)")} ; demande {demande.Numero} validée ; {messageFacture} ; {EditionsRcsV2.Message(editions)}.",
+            $"{(peremption is { } p ? $"valable jusqu'au {FormeLigne.Date(p)}" : "sans date de péremption (durée de validité du type non paramétrée : vérifiez-la)")} ; demande {demande.Numero} validée{reponse} ; {messageFacture} ; {EditionsRcsV2.Message(editions)}.",
             [new TraceGeste("dossier", $"l'inscription {numero}", texteNeuve, "a cree", null, new { Numero = numero, Renouvelle = i.Numero, Type = type, Demande = demande.Numero }),
              new TraceGeste("dossier", $"l'inscription {i.Numero}", i.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Renouvelable = true }, new { Renouvelable = false, Radiee = FormeLigne.Date(travail), RenouveleePar = numero }),
              .. traces, .. EditionsRcsV2.Traces(editions)],
@@ -149,12 +155,18 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         // Les parties gardent leur identité : un nom ne se modifie jamais, celui que l'agent corrige sur la copie en fait une nouvelle.
         await ListeAsync("rcs.PartieSurete", $"IdSurete = @i AND Qualite IN (N'{SuretesRcs.Creancier}', N'{SuretesRcs.Debiteur}', N'{SuretesRcs.SocieteEmettrice}')", i.Id, new() { ["IdSurete"] = neuve });
         // L'acte copié n'annexe plus de certificat de dépôt au bordereau : la case se recoche à chaque saisie (mesuré : vrai sur 67807, faux sur sa copie 74180).
-        await ListeAsync("rcs.ActeSurete", "IdSurete = @i", i.Id, new() { ["IdSurete"] = neuve, ["IdFormalite"] = null, ["AvecCertificatDepot"] = false });
+        await ListeAsync("rcs.ActeSurete", "IdSurete = @i", i.Id, new() { ["IdSurete"] = neuve, ["IdFormalite"] = null, ["AvecCertificatDepot"] = false, ["IdPieceDemat"] = null });
         foreach (var (avant, apres) in await ListeAsync("rcs.BienGreve", "IdSurete = @i", i.Id, new() { ["IdSurete"] = neuve }))
             await ListeAsync("rcs.PartsNanties", "IdBienGreve = @i", avant, new() { ["IdBienGreve"] = apres });
         // Les mentions copiées ne sont pas encore passées au registre, et leurs fichiers restent à l'ancienne.
         await ListeAsync("rcs.FormaliteSurete", $"IdSurete = @i AND Nature = N'{SuretesRcs.Mention}'", i.Id,
             new() { ["IdSurete"] = neuve, ["DateFormalite"] = null, ["GuidDocument"] = null, ["PagesDocument"] = null, ["GuidPieces"] = null, ["PagesPieces"] = null });
+        // L'acte d'une mention suit la copie de SA mention (#2957 de RIG v2, Inscription.DupliquerInscription), et n'est plus la projection d'une pièce reçue.
+        var actesDeMention = new List<(int Acte, int Mention)>();
+        await using (var r = await geste.LireAsync("SELECT a.Id, m.Id FROM rcs.ActeSurete AS a JOIN rcs.FormaliteSurete AS m ON m.Id = a.IdFormalite WHERE a.IdSurete = @i AND m.Nature = N'Mention'", ct, new SqlParameter("@i", i.Id)))
+            while (await r.ReadAsync(ct)) actesDeMention.Add((copies[("rcs.ActeSurete", r.GetInt32(0))], copies[("rcs.FormaliteSurete", r.GetInt32(1))]));
+        foreach (var (acte, mention) in actesDeMention)
+            await geste.EcrireAsync("UPDATE rcs.ActeSurete SET IdFormalite = @m WHERE Id = @a", ct, new SqlParameter("@m", mention), new SqlParameter("@a", acte));
         await ListeAsync("rcs.Note", "IdSurete = @i AND EstDiffusable = 1", i.Id, new() { ["IdSurete"] = neuve });
         return (neuve, copies);
     }

@@ -91,7 +91,10 @@ public sealed class DomaineSurveillances : IDomaineEcrans
             // InjonctionsIsurv.cs), au mot pres : « Injonctions » les passe a l'ecrivain de chaque surveillance cochee ; les relances
             // n'en lisent aucune (la recherche de leur ecran, criteres par defaut).
             Parametres = [Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Juge", "Greffier", Champ.Date("Date prévue"), Champ.Date("Date limite pour déposer"),
-                          "Type du cabinet à créer"],
+                          "Type du cabinet à créer",
+                          // Le bouton LETTRE_ENVOI des radiations d'office ; vide : le reglage du groupe (LettreProcureurParDefaut).
+                          Champ.Liste("Lettre au procureur", "Oui", "Non"),
+                          Champ.Liste("Radier aussi les dossiers à vérifier", "Oui", "Non")],
             // Une surveillance sans dossier a traiter (« A jour ») n'a rien a relancer ni a enjoindre ; les deux autres etats, si. Une
             // surveillance sans indicateur, ou a plusieurs (« < Erreur > » de RIG v2), est « En erreur », toujours cochable comme dans RIG v2
             // (LecteurConsoleSurveillances.EtatEnErreur, lot 43).
@@ -114,7 +117,7 @@ public sealed class DomaineSurveillances : IDomaineEcrans
                     "Surveillances cochées"),
                 Marche("Injonctions", "« Injonctions » enjoint d'un coup les dossiers à enjoindre des surveillances cochées du président et du juge commis (Injonctions comptes annuels, Injonctions bénéficiaires) : ordonnance, facture et éditions de leur écran. Une surveillance du greffe (relance et radiation) n'a pas d'injonction : refusée en rouge.", false,
                     "Surveillances cochées"),
-                Marche("Radiations d'office", "Les radiations d'office et mentions d'office des surveillances du greffe ne sont pas encore reprises par RIG v3 : refusées en rouge.", false,
+                Marche("Radiations d'office", "« Radiations d'office » radie d'un coup, ou porte la mention d'office sur, les dossiers des surveillances cochées du greffe que RIG v2 coche d'office : formalité, relance de radiation et éditions, un lot par groupe. Un dossier à vérifier (dissolution, cessation, destinataire injoignable, dépôt récent…) n'est radié que si « Radier aussi les dossiers à vérifier » vaut « Oui » ; un dossier bloqué (radié, procédure en cours, établissement hors ressort), jamais, et une demande en cours ou une radiation déjà levée se traite à l'écran « Radiation d'office ». Le message nomme les dossiers laissés de côté. « Lettre au procureur » vide : le réglage du groupe décide.", false,
                     "Surveillances cochées"),
             ],
             Lignes =

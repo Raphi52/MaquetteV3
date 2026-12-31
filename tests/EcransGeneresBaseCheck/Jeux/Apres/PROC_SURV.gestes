@@ -48,3 +48,25 @@ valeur: Date limite pour déposer = {M+2:saisie}
 resultat: fait
 contient: SDUREE
 controle: SELECT STRING_AGG(CONCAT(a.IdDossier, ' ', e.Etat), ', ') WITHIN GROUP (ORDER BY a.IdDossier) FROM rcs.Diligence AS g JOIN rcs.Action AS a ON a.Id = g.IdActionRcs CROSS APPLY (SELECT CASE WHEN EXISTS (SELECT 1 FROM rcs.Relance AS r WHERE r.IdDiligence = g.Id AND r.TypeRelance = 'ISDUREE' AND r.IdInstance IS NOT NULL) THEN 'enjoint' ELSE 'a enjoindre' END AS Etat) AS e WHERE a.IdDossier IN (1431102, 1431104) => 1431102 enjoint, 1431104 a enjoindre
+---
+# Radiations d'office de la console : les seuls dossiers que RIG v2 coche d'office (TreeViewDossiersRCS.LoadDossierRCS, RIG v2 2026.6.6 ; lot 23 du plan-30d57fd7). Avant, la console radiait les six.
+geste: Agir Radiations d'office
+ids: S123-131
+resultat: fait
+contient: S123-131 : 5 dossier(s) à vérifier ou bloqué(s), non radié(s)
+contient: 2001B32202 (Dissolution le
+contient: 2001B32203 (La radiation de ce dossier provoque la génération d'une notification
+contient: 2001B32204 (Demande N° 01014322040 (MODIF) en attente sur le dossier)
+contient: 2001B32205 (! absence dirigeants !)
+contient: 2001B32206 (Radiation levée le 15/03/2024 (LEV23))
+contient: S123-131 : 1 radiation d'office
+controle: SELECT STRING_AGG(CONVERT(varchar(12), s.Id), ', ') WITHIN GROUP (ORDER BY s.Id) FROM rcs.Dossier AS s WHERE s.Id BETWEEN 1432201 AND 1432206 AND s.DateRadiation IS NOT NULL => 1432201
+---
+# Son jumeau : l'agent prend aussi les dossiers à vérifier (« Tout cocher » de RIG v2) ; un dossier bloqué, une demande en cours, une radiation déjà levée restent de côté.
+geste: Agir Radiations d'office
+ids: S123-131
+valeur: Radier aussi les dossiers à vérifier = Oui
+resultat: fait
+contient: S123-131 : 3 dossier(s) à vérifier ou bloqué(s), non radié(s)
+contient: S123-131 : 2 radiations d'office
+controle: SELECT STRING_AGG(CONVERT(varchar(12), s.Id), ', ') WITHIN GROUP (ORDER BY s.Id) FROM rcs.Dossier AS s WHERE s.Id BETWEEN 1432201 AND 1432206 AND s.DateRadiation IS NOT NULL => 1432201, 1432202, 1432205

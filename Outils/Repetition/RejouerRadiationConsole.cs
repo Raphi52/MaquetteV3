@@ -40,7 +40,7 @@ internal static partial class RejouerFormalite
         http.DefaultRequestHeaders.Add("X-RigV3-Compte", bases.Compte);
         foreach (var nature in natures.Distinct())
         {
-            using var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(bases.Greffe, "PROC_SURV"), new GesteEcran(TypeGeste.Agir, [nature], new Dictionary<string, string>()) { Nom = "Radiations d'office" },
+            using var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(bases.Greffe, "PROC_SURV"), new GesteEcran(TypeGeste.Agir, [nature], new Dictionary<string, string> { ["Radier aussi les dossiers à vérifier"] = "Oui" }) { Nom = "Radiations d'office" },
                 new JsonSerializerOptions(JsonSerializerDefaults.Web));
             var texte = await reponse.Content.ReadAsStringAsync();
             sortie.WriteLine($"console, {nature} : {(int)reponse.StatusCode} {(texte.Length > 400 ? texte[..400] + "..." : texte)}");

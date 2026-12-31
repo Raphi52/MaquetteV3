@@ -389,6 +389,8 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         }
         if (erreurs.Count > 0 || entite is null || dateArrivee is null) return IssueGeste.Refuser([.. erreurs]);
 
+        if (valider && reprise is { Inpi: true } && await RapportFiscalSansPieceAsync(geste, reprise.Id, ct))
+            avertissements.Add("L'INPI indique un dépôt de rapport relatif à l'impôt sur les bénéfices, mais aucune pièce PJ_253 n'est jointe.");
         var tarifer = modeFacturation == FacturationV2.ModeTarifer;
         return valider
             ? await ValiderAsync(geste, entite, dateDepot!.Value, dateArrivee.Value, evenements, actes, codeExercice, exercice, clotureExercice,
@@ -873,6 +875,18 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         };
         return new(SansLettreRecommandee, Recommande, idDemande, EditionsRcsV2.TypeEdition.Immediat, expedition.Designation, expedition)
             { SourceDemande = true, LettreRecommandee = lettre };
+    }
+
+    /// <summary>Le dépôt annonce un rapport pays par pays sans sa pièce PJ_253 (WI 1156, PROC_DAS.cs:655-662) ; la réponse de l'INPI est gardée en XML dans DMTDAS_XML_TECHNIQUE.</summary>
+    private static async Task<bool> RapportFiscalSansPieceAsync(GesteEnCours geste, int demande, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync("SELECT 1 FROM v2.DEMAT_DAS WHERE DMTDAS_ID_DMND = @d AND DMTDAS_XML_TECHNIQUE LIKE '%<isCountryByCountryReport>true<%'", ct, new SqlParameter("@d", demande)))
+            if (!await r.ReadAsync(ct)) return false;
+        await using var p = await geste.LireAsync("""
+            SELECT 1 FROM v2.DEMAT_CREFO_PJ AS p JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMTDAS = p.DMCOPJ_ID_DMTDAS
+            WHERE x.DMTDAS_ID_DMND = @d AND p.DMCOPJ_SUPPRIME = 0 AND p.DMCOPJ_TYPE_PJ_CREFO = 'PJ_253'
+            """, ct, new SqlParameter("@d", demande));
+        return !await p.ReadAsync(ct);
     }
 
     /// <summary>

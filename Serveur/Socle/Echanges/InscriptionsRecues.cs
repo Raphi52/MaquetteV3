@@ -109,6 +109,8 @@ public static class InscriptionsRecues
         try
         {
             var lignes = FluxSortants.Ansi.GetString(contenu).Split('\n').Select(l => l.TrimEnd('\r'));
+            // Une demande de surveillance garde sa place dans le fichier : un caractère interdit en XML y devient une espace (DemandeSurveillance._ReplaceCaracteresInterdits, #2432).
+            if (codeEdi != CodeMasse) lignes = lignes.Select(l => string.Concat(l.Select(c => XmlConvert.IsXmlChar(c) ? c : ' ')));
             flux = codeEdi == CodeMasse ? LireMasse(lignes, greffes) : LireSurveillances(lignes, nom, messages);
             // Le contenu doit pouvoir s'écrire en XML : un caractère interdit se refuse ici, avec le fichier.
             foreach (var f in flux) _ = Octets(f.Contenu);
@@ -302,7 +304,7 @@ public static class InscriptionsRecues
         var type = codes.Type(V(x, "TypePublicite"));
         // Un type sans réglage cache la description (GetAffichageIsVisible(null) ?? false) ; un type inconnu la garde.
         var visible = type.Length == 0 || await EcrivainInscriptionsEndettement.ParametreAsync(geste, type, "EtatBienConDescription", geste.Maintenant, ct) is { Length: > 0 } affichage && affichage != "0";
-        DateTime? expiration = V(x, "DateFinContrat") is { Length: > 0 } fin ? Jour(fin) : null;
+        DateTime? expiration = V(x, "DateFinContrat") is { Length: > 0 } fin ? Jour(fin.Trim() is { Length: 6 } court ? "20" + court : fin.Trim()) : null; // le siècle manque parfois (WI 1760)
         // En centimes ; un seul chiffre fait échouer la V2 (Substring), donc la ligne.
         decimal? montant = V(x, "Montant") is { Length: > 0 } m ? m.Length < 2 ? throw new FormatException($"montant illisible (« {m} »)") : decimal.Parse(m, NumberStyles.None, CultureInfo.InvariantCulture) / 100 : null;
         var (description, monnaie) = (V(x, "DescriptionBien"), V(x, "Devise") is { Length: > 0 } devise ? devise : "EUR");

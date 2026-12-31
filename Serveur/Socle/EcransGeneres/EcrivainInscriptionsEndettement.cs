@@ -2152,7 +2152,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>La demande CINS posée par le flux RSM (DEMAT_RSM) : la demande, sa démat, les actes projetés de ses pièces, le compte du déclarant (null : aucun
     /// compte actif de cet abrégé).</summary>
-    private sealed record DemandeRsm(int IdDemande, string Numero, int IdDemat, IReadOnlyList<ActeSaisi> Actes, int? IdCompteDeclarant, string Uuid);
+    internal sealed record DemandeRsm(int IdDemande, string Numero, int IdDemat, IReadOnlyList<ActeSaisi> Actes, int? IdCompteDeclarant, string Uuid);
 
     /// <summary>
     /// La demande reçue par le flux RSM que l'agent valide (« Demande reçue par le flux RSM ») et les actes que ses pièces projettent ; null sans saisie. En
@@ -2227,39 +2227,59 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                 erreurs.Add(IssueGeste.Champ(Inscription, ChampType, $"La demande d'Infogreffe {numero} porte une inscription « {LecteurRechercheInscriptions.Clair("", typeRsm)} » : choisissez ce type."));
         }
 
-        // Les actes projetés des pièces.
-        var actes = new List<ActeSaisi>();
-        if (type is not null && await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_CREFO_PJ", ct))
-        {
-            var pieces = new List<(int Id, string Type, DateTime? Date)>();
-            await using (var r = await geste.LireAsync("""
-                SELECT p.DMCOPJ_ID_DMCOPJ, RTRIM(p.DMCOPJ_TYPE_PJ_CREFO), p.DMCOPJ_DATE_PIECE
-                FROM v2.DEMAT_CREFO_PJ AS p JOIN v2.TYPE_PJ_CREFO AS t ON t.R_TYPEPJCREF_VALEUR = p.DMCOPJ_TYPE_PJ_CREFO
-                WHERE p.DMCOPJ_ID_DMTRSM = @d AND ISNULL(p.DMCOPJ_SUPPRIME, 0) = 0 AND UPPER(RTRIM(t.R_TYPEPJCREF_CATEG_PJ)) = @categ
-                ORDER BY p.DMCOPJ_NUM_ORDRE, p.DMCOPJ_ID_DMCOPJ
-                """, ct, new SqlParameter("@d", idDemat), new SqlParameter("@categ", CategoriePieceActe)))
-                while (await r.ReadAsync(ct))
-                    pieces.Add((r.GetInt32(0), r.GetString(1), r["DMCOPJ_DATE_PIECE"] is DateTime d ? d : null));
-            foreach (var (idPiece, typePiece, datePiece) in pieces)
-            {
-                string? nature = null, designation = null;
-                // Le « Contains » de RIG v2 sur « ;liste; » : par CHARINDEX (un « _ » du type serait un joker de LIKE), le « ; » en paramètre (la garde de lecture
-                // refuse tout « ; » dans le texte d'une requête, LectureV2.cs:23).
-                await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) Code, TexteParDefaut FROM rcs.TypeActeSurete WHERE CHARINDEX(@s + @p + @s, @s + TypesPiece + @s) > 0 ORDER BY Code
-                    """, ct, new SqlParameter("@p", typePiece), new SqlParameter("@s", ";")))
-                    if (await r.ReadAsync(ct)) (nature, designation) = (r.GetString(0), r.IsDBNull(1) ? null : Vide(r.GetString(1).Trim()));
-                if (nature is null) continue;
-                if (nature != ActeIndetermine)
-                {
-                    await using var r = await geste.LireAsync("SELECT 1 FROM rcs.ActeParTypeSurete WHERE TypeSurete = @t AND TypeActe = @c AND EstAdmisInscription = 1", ct, new SqlParameter("@t", type.Code), new SqlParameter("@c", nature));
-                    if (!await r.ReadAsync(ct)) continue;
-                }
-                actes.Add(new ActeSaisi(nature, datePiece, null, null, null, null, null, null, designation, idPiece));
-            }
-        }
+        IReadOnlyList<ActeSaisi> actes = type is null ? [] : (await ActesDesPiecesAsync(geste, idDemat, type.Code, radiation: false, ct)).Actes;
+        // Valider avec une pièce à qualifier ferait échouer l'archivage : seule la validation est bloquée (PROC_INSCRIPTION_GENERIQUE.DoVerifier, RIG v2 2026.6.6).
+        if (!decision && await DemandeRsmV2.AQualifierAsync(geste, idDemat, ct) is { } aQualifier) Refus(aQualifier);
+        return new DemandeRsm(idDemande, numero, idDemat, actes, await CompteDeclarantAsync(geste, json, ct), uuid);
+    }
 
-        // Le compte du déclarant, d'après la formalité conservée : illisible ou sans compte, RIG v2 n'en propose aucun (DematRsm.GetFormaliteEnvoyee, :388-402).
+    /// <summary>Les actes que les pièces de la formalité <paramref name="idDemat"/> projettent sur une inscription de type <paramref name="type"/> (DematRsm.CreateActesEndettement), et chaque
+    /// pièce d'acte écartée, avec sa raison aux mots de RIG v2. <paramref name="radiation"/> : la compatibilité se juge à la radiation (eSensCompatibilite, CPBTA_COMPATIBLE_RAD).</summary>
+    internal static async Task<(List<ActeSaisi> Actes, List<string> Ecartees)> ActesDesPiecesAsync(GesteEnCours geste, int idDemat, string type, bool radiation, CancellationToken ct)
+    {
+        var (actes, ecartees) = (new List<ActeSaisi>(), new List<string>());
+        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_CREFO_PJ", ct)) return (actes, ecartees);
+        var pieces = new List<(int Id, string Type, DateTime? Date, string Nom)>();
+        await using (var r = await geste.LireAsync("""
+            SELECT p.DMCOPJ_ID_DMCOPJ, RTRIM(p.DMCOPJ_TYPE_PJ_CREFO), p.DMCOPJ_DATE_PIECE, p.DMCOPJ_NOM_FICHIER
+            FROM v2.DEMAT_CREFO_PJ AS p JOIN v2.TYPE_PJ_CREFO AS t ON t.R_TYPEPJCREF_VALEUR = p.DMCOPJ_TYPE_PJ_CREFO
+            WHERE p.DMCOPJ_ID_DMTRSM = @d AND ISNULL(p.DMCOPJ_SUPPRIME, 0) = 0 AND UPPER(RTRIM(t.R_TYPEPJCREF_CATEG_PJ)) = @categ
+            ORDER BY p.DMCOPJ_NUM_ORDRE, p.DMCOPJ_ID_DMCOPJ
+            """, ct, new SqlParameter("@d", idDemat), new SqlParameter("@categ", CategoriePieceActe)))
+            while (await r.ReadAsync(ct))
+                pieces.Add((r.GetInt32(0), r.GetString(1), r["DMCOPJ_DATE_PIECE"] is DateTime d ? d : null, FormeLigne.Texte(r, "DMCOPJ_NOM_FICHIER")));
+        foreach (var (idPiece, typePiece, datePiece, fichier) in pieces)
+        {
+            string? nature = null, designation = null;
+            // Le « Contains » de RIG v2 sur « ;liste; » : par CHARINDEX (un « _ » du type serait un joker de LIKE), le « ; » en paramètre (la garde de lecture
+            // refuse tout « ; » dans le texte d'une requête, LectureV2.cs:23).
+            await using (var r = await geste.LireAsync("""
+                SELECT TOP (1) Code, TexteParDefaut FROM rcs.TypeActeSurete WHERE CHARINDEX(@s + @p + @s, @s + TypesPiece + @s) > 0 ORDER BY Code
+                """, ct, new SqlParameter("@p", typePiece), new SqlParameter("@s", ";")))
+                if (await r.ReadAsync(ct)) (nature, designation) = (r.GetString(0), r.IsDBNull(1) ? null : Vide(r.GetString(1).Trim()));
+            if (nature is null)
+            {
+                ecartees.Add($"{fichier} : le type de pièce {typePiece} n'est rattaché à aucune nature d'acte");
+                continue;
+            }
+            if (nature != ActeIndetermine)
+            {
+                await using var r = await geste.LireAsync($"SELECT 1 FROM rcs.ActeParTypeSurete WHERE TypeSurete = @t AND TypeActe = @c AND {(radiation ? "EstAdmisRadiation" : "EstAdmisInscription")} = 1", ct,
+                    new SqlParameter("@t", type), new SqlParameter("@c", nature));
+                if (!await r.ReadAsync(ct))
+                {
+                    ecartees.Add($"{fichier} : l'acte {nature} n'est pas admis {(radiation ? "à la radiation" : "à l'inscription")} pour le type {type}");
+                    continue;
+                }
+            }
+            actes.Add(new ActeSaisi(nature, datePiece, null, null, null, null, null, null, designation, idPiece));
+        }
+        return (actes, ecartees);
+    }
+
+    /// <summary>Le compte du déclarant d'une formalité RSM, d'après son JSON conservé : illisible ou sans compte actif, RIG v2 n'en propose aucun (DematRsm.GetFormaliteEnvoyee, :388-402).</summary>
+    internal static async Task<int?> CompteDeclarantAsync(GesteEnCours geste, string json, CancellationToken ct)
+    {
         string? abrege = null;
         try
         {
@@ -2276,7 +2296,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM rec.Client WHERE Abrege = @a AND ISNULL(Statut, 'A') = 'A' ORDER BY Id", ct,
                              new SqlParameter("@a", abrege)))
                 if (await r.ReadAsync(ct)) idCompte = r.GetInt32(0);
-        return new DemandeRsm(idDemande, numero, idDemat, actes, idCompte, uuid);
+        return idCompte;
     }
 
     /// <summary>Les émetteurs des réponses à Infogreffe d'une formalité RSM (DematRsm.cs:41-49), qui bornent DEMAT_MAJFO, table partagée par quatre EDI.</summary>
@@ -2284,7 +2304,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>Le dernier détail de l'événement attendu de la demande (EtpReclamRefus.EvtAttendu.EvenementsAttenduDetail.LastOrDefault, PROC_INSCRIPTION_GENERIQUE.cs:534-537) ;
     /// null sans événement.</summary>
-    private static async Task<int?> DernierDetailAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
+    internal static async Task<int?> DernierDetailAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) dt.Id FROM rcs.Reclamation AS e JOIN rcs.ReclamationSuite AS dt ON dt.IdReclamation = e.Id
@@ -2307,7 +2327,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     ///     soc.Compte.IdV2, l'UTLST_ID_UTLST repris, Utilisateur.GetUtilisateurCourant, PROC_INSCRIPTION_GENERIQUE.cs:653-656).
     /// Comparé aux décisions RSM de la copie de RIG_DEV (DEMAT_MAJFO 298747 à 298780, DEMAT_RSM_LOG de leurs formalités, lus le 12/12/2026). Rend ce que le message en dit.
     /// </summary>
-    private static async Task<string> PorterDecisionRsmAsync(GesteEnCours geste, DemandeRsm rsm, string etat, int? idDetail, CancellationToken ct)
+    internal static async Task<string> PorterDecisionRsmAsync(GesteEnCours geste, DemandeRsm rsm, string etat, int? idDetail, CancellationToken ct)
     {
         var emetteur = etat switch { "N" => EmetteurReclamationRsm, "W" => EmetteurAttenteRsm, _ => EmetteurFinRsm };
         var brouillon = etat is "N" or "W";
