@@ -224,12 +224,12 @@ internal sealed class LecteurMesuresProvisoires : IRechercheEcran, IFicheEcran
     // (Partie.cs:823-842), par ordre ; la civilite devant la designation sauf PM et ND (FormRechercheInstance.cs:318-333).
     private static Task<string[][]> PartiesAsync(SqlConnection cn, int idInstance, CancellationToken ct)
         => LignesAsync(cn, """
-            SELECT LEFT(p.PRT_QUALIF_PARTIE, 1) AS Qualite, p.PRT_CIVILITE, p.PRT_DESIGNATION, p.PRT_NOM, p.PRT_SIREN
-            FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @id ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
+            SELECT LEFT(p.QualitePartie, 1) AS Qualite, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION, p.Siren AS PRT_SIREN
+            FROM pcol.PartieNommee AS p WHERE p.IdInstance = @id ORDER BY p.Ordre, p.Id
             """, idInstance, r =>
         {
             var civilite = FormeLigne.Texte(r, "PRT_CIVILITE");
-            var designation = FormeLigne.Texte(r, "PRT_DESIGNATION") is { Length: > 0 } d ? d : FormeLigne.Texte(r, "PRT_NOM");
+            var designation = FormeLigne.Texte(r, "PRT_DESIGNATION");
             return [FormeLigne.Texte(r, "Qualite"), civilite is "" or "PM" or "ND" ? designation : $"{civilite} {designation}",
                     FormeLigne.Siren(FormeLigne.Texte(r, "PRT_SIREN"))];
         }, ct);

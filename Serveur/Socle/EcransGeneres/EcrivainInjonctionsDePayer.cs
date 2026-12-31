@@ -62,7 +62,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   6. la numérotation donne ses numéros (num.Attribuer : type inconnu ou série pleine = refus, rien d'écrit).
 ///
 /// CE QUI S'ÉCRIT : rcs.Affaire et rcs.Demande IPE VALIDÉE (ou la demande IPE_TRIDIG reprise), son DOSSIER_DEMANDE 2J ; pcol.Instance (rôle
-/// de la série du code affaire, répertoire JGAFF) ; v2.PARTIE (demandeurs DOIP avec copie de la décision, défendeur FOIP lié à son
+/// de la série du code affaire, répertoire JGAFF) ; pcol.Partie (demandeurs DOIP avec copie de la décision, défendeur FOIP lié à son
 /// dossier) ; pcol.Decision préparée ; pcol.ChefDemande ; la facture (articles, facture, encaissement) ; v2.DEMANDE_EDITION du
 /// KBis ou du certificat ; la formalité Tribunal digital traitée. Trace : famille « affaire », « a cree », puis la facture.
 /// Et (lot 9 du plan-0b5d53ce, 03/12/2026) : LES ÉVÉNEMENTS -- ceux de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA,
@@ -191,13 +191,13 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
 
         // Les parties : le demandeur saisi ou ceux de l'IP dupliquée ; le défendeur, sa copie de la décision et son lien RCS.
         var demandeur = new PartieSaisie(S(EtapeDemandeur, ChampCivilite), S(EtapeDemandeur, ChampDesignation), S(EtapeDemandeur, ChampSiren));
-        var demandeursPrec = demandeursRepris ? await PartiesAsync(geste, prec!.Id, ct) : [];
+        var demandeursPrec = demandeursRepris ? (await Parties.ACopierAsync(geste, prec!.Id, "QualitePartie = 'DOIP'", ct)).ConvertAll(p => p.Valeurs) : [];
         if (demandeursRepris && demandeursPrec.Count == 0)
             return IssueGeste.Refuser(IssueGeste.Champ(EtapeInstance, ChampIpADupliquer, $"L'injonction de payer {prec!.Role} n'a pas de demandeur à reprendre : saisir le demandeur."));
         if (demandeursRepris)
         {
             var premier = demandeursPrec[0];
-            demandeur = new PartieSaisie(Texte(premier, "PRT_CIVILITE"), Texte(premier, "PRT_DESIGNATION"), Texte(premier, "PRT_SIREN"));
+            demandeur = new PartieSaisie(Texte(premier, "Civilite"), Texte(premier, "Denomination"), Texte(premier, "Siren"));
         }
         var defendeur = new PartieSaisie(S(EtapeDefendeur, ChampCivilite), S(EtapeDefendeur, ChampDesignation), S(EtapeDefendeur, ChampSiren));
         var (copieDefendeur, refusCopie) = OuiNon(S(EtapeDefendeur, ChampCopieDecision), false);
@@ -325,27 +325,17 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
         await geste.EcrireAsync("UPDATE pcol.Instance SET IdJuge = @juge WHERE Id = @i AND @juge IS NOT NULL", ct,
             new SqlParameter("@juge", (object?)idJuge ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int }, new SqlParameter("@i", idInstance));
         // La copie de la décision (DOIP oui, FOIP non dans RIG_DEV : 2 088 / 2 048 parties d'IP depuis 2025) ; le lien RCS du défendeur.
-        await geste.EcrireAsync("""
-            UPDATE v2.PARTIE SET PRT_COPIE_DECISION = CASE WHEN PRT_QUALIF_PARTIE = 'DOIP' THEN 1 ELSE @copie END,
-                   PRT_ID_DSRCS = CASE WHEN PRT_QUALIF_PARTIE = 'FOIP' THEN @dossier ELSE PRT_ID_DSRCS END,
-                   PRT_ID_NINSC = CASE WHEN PRT_QUALIF_PARTIE = 'FOIP' THEN @ninsc ELSE PRT_ID_NINSC END,
-                   PRT_ID_RPRTR = CASE WHEN PRT_QUALIF_PARTIE = 'FOIP' THEN @rprtr ELSE PRT_ID_RPRTR END,
-                   PRT_ID_ADRBS = CASE WHEN PRT_QUALIF_PARTIE = 'FOIP' THEN @adresse ELSE PRT_ID_ADRBS END
-            WHERE PRT_ID_INSTN = @i
-            """, ct, new SqlParameter("@copie", copieDefendeur), new SqlParameter("@i", idInstance),
-            Nul("@dossier", lien.IdDossier), Nul("@ninsc", lien.IdNonInscrit), Nul("@rprtr", lien.IdEntreprise), Nul("@adresse", lien.IdAdresse));
+        await Parties.ChangerCellesAsync(geste, idInstance, "DOIP", new Dictionary<string, object?> { ["AvecCopieDecision"] = true }, ct);
+        await Parties.ChangerCellesAsync(geste, idInstance, "FOIP", new Dictionary<string, object?>
+        {
+            ["AvecCopieDecision"] = copieDefendeur, ["IdDossierRcs"] = lien.IdDossier, ["NumeroNonInscrit"] = lien.IdNonInscrit, ["IdEntreprise"] = lien.IdEntreprise, ["IdAdresse"] = lien.IdAdresse,
+        }, ct);
         if (demandeursRepris)
         {
             // Partie.DupliquerPartie : les demandeurs de l'IP précédente remplacent le demandeur écrit par CreerInstanceAsync.
-            await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = 'DOIP'", ct, new SqlParameter("@i", idInstance));
+            await geste.EcrireAsync("DELETE FROM pcol.Partie WHERE IdInstance = @i AND QualitePartie = 'DOIP'", ct, new SqlParameter("@i", idInstance));
             foreach (var p in demandeursPrec)
-            {
-                var valeurs = p.Where(v => v.Value is not null && v.Key != "PRT_QUALIF_PARTIE").ToDictionary(v => v.Key, v => v.Value);
-                valeurs["PRT_ID_INSTN"] = idInstance;
-                valeurs["PRT_QUALIF_PARTIE"] = p["PRT_QUALIF_PARTIE"];
-                valeurs["PRT_COPIE_DECISION"] = true;
-                await InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", valeurs, ct);
-            }
+                await Parties.AjouterAsync(geste, new Dictionary<string, object?>(p) { ["IdInstance"] = idInstance, ["QualitePartie"] = "DOIP", ["AvecCopieDecision"] = true }, ct);
         }
 
         // La décision préparée.
@@ -580,25 +570,6 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             r["INSTN_ID_JUG"] is DBNull ? null : Convert.ToInt32(r["INSTN_ID_JUG"], CultureInfo.InvariantCulture));
     }
 
-    /// <summary>Les demandeurs (DOIP) de l'instance <paramref name="idInstance"/>, colonnes de Partie.DupliquerPartie, dans leur ordre.</summary>
-    private static async Task<List<Dictionary<string, object?>>> PartiesAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
-    {
-        var presentes = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        var copiees = EcrivainSurveillanceIp.ColonnesPartie.Where(presentes.Contains).ToArray();
-        var parties = new List<Dictionary<string, object?>>();
-        await using var r = await geste.LireAsync($"""
-            SELECT PRT_QUALIF_PARTIE, {string.Join(", ", copiees)} FROM v2.PARTIE
-            WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = 'DOIP' ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
-            """, ct, new SqlParameter("@i", idInstance));
-        while (await r.ReadAsync(ct))
-        {
-            var v = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase) { ["PRT_QUALIF_PARTIE"] = "DOIP" };
-            foreach (var c in copiees) v[c] = r[c] is DBNull ? null : r[c];
-            parties.Add(v);
-        }
-        return parties;
-    }
-
     /// <summary>Le défendeur lié par son SIREN : un seul dossier RCS de ce SIREN (son entreprise et son adresse), sinon un seul
     /// non-inscrit ; sans SIREN ou sans correspondance unique, aucun lien (RIG v2 : la recherche de l'agent).</summary>
     internal static async Task<LienDefendeur> LienDefendeurAsync(GesteEnCours geste, string siren, CancellationToken ct)
@@ -734,7 +705,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
     internal static async Task<FacturationV2.ClientChoisi> ClientProposeAsync(GesteEnCours geste, string civiliteSaisie, string designation,
         IReadOnlyDictionary<string, object?>? partie, CancellationToken ct)
     {
-        if (partie is not null && partie.TryGetValue("PRT_ID_CLIEN", out var c) && c is not null)
+        if (partie is not null && partie.TryGetValue("IdClient", out var c) && c is not null)
         {
             var idClient = Convert.ToInt32(c, CultureInfo.InvariantCulture);
             await using var r = await geste.LireAsync("""
@@ -744,7 +715,7 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
                 return new FacturationV2.ClientChoisi(idClient, r.IsDBNull(0) ? "" : r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3),
                                                       r.IsDBNull(4) ? null : r.GetString(4), null);
         }
-        int? adresse = partie is not null && partie.TryGetValue("PRT_ID_ADRBS", out var a) && a is not null ? Convert.ToInt32(a, CultureInfo.InvariantCulture) : null;
+        int? adresse = partie is not null && partie.TryGetValue("IdAdresse", out var a) && a is not null ? Convert.ToInt32(a, CultureInfo.InvariantCulture) : null;
         var civilite = civiliteSaisie.Length > 0 ? civiliteSaisie : "PM";
         return new FacturationV2.ClientChoisi(null, "TEMPO", "D", civilite, designation.Length > 0 ? designation : ".", null, adresse);
     }

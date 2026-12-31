@@ -144,8 +144,8 @@ internal static partial class BancInfogreffe
 
         // Combien de parties cet avocat represente dans l'affaire, de la qualite de celle que RIG v2 a nommee ; 0 si elle n'est pas des siennes.
         async Task<int> ClientsDeMemeQualiteAsync(int piece, string siren) => Convert.ToInt32(await Scalaire(bg, $"""
-            SELECT COUNT(DISTINCT t.PRT_ID_PRT) FROM v2.VIDIGED_INDEX AS x JOIN v2.PARTIE AS n ON n.PRT_ID_INSTN = x.VGIDX_ID_ENTITE AND n.PRT_SIREN = '{siren}' AND x.VGIDX_ID_DEPOSANT IN (n.PRT_ID_MNDTR_POS, n.PRT_ID_MNDTR_PLAI)
-            JOIN v2.PARTIE AS t ON t.PRT_ID_INSTN = n.PRT_ID_INSTN AND t.PRT_QUALIF_PARTIE = n.PRT_QUALIF_PARTIE AND x.VGIDX_ID_DEPOSANT IN (t.PRT_ID_MNDTR_POS, t.PRT_ID_MNDTR_PLAI) WHERE x.VGIDX_ID_VGIDX = {piece}
+            SELECT COUNT(DISTINCT t.Id) FROM v2.VIDIGED_INDEX AS x JOIN pcol.PartieNommee AS n ON n.IdInstance = x.VGIDX_ID_ENTITE AND n.Siren = '{siren}' AND x.VGIDX_ID_DEPOSANT IN (n.IdPostulant, n.IdPlaidant)
+            JOIN pcol.PartieNommee AS t ON t.IdInstance = n.IdInstance AND t.QualitePartie = n.QualitePartie AND x.VGIDX_ID_DEPOSANT IN (t.IdPostulant, t.IdPlaidant) WHERE x.VGIDX_ID_VGIDX = {piece}
             """), C);
     }
 
@@ -177,7 +177,7 @@ internal static partial class BancInfogreffe
                      ("MANDATAIRE", $"MNDTR_ID_MNDTR IN ({De("DEPOSANT")})"), ("EXPERIAN_HISTO_CENTRALISATION", $"EXPHC_INSTN_ID_INSTN IN ({De("ENTITE")})"),
                      ("OODRIVE_DOCUMENT_SIGNE", $"OODDS_ID_INSTN IN ({De("ENTITE")}) OR OODDS_ID_DCJDC IN ({De("DCJDC")})"),
                  })
-            await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE {filtre}", bg, Procedures.Tables.Concat<CarteTable>(Instances.Tables).FirstOrDefault(t => t.V2 == table)?.Cible ?? "v2." + table);
+            await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE {filtre}", bg, Procedures.Tables.Concat<CarteTable>(Instances.Tables).Concat(PartiesInstance.Roles).FirstOrDefault(t => t.V2 == table)?.Cible ?? "v2." + table);
     }
 
     /// <summary>

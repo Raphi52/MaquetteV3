@@ -250,7 +250,7 @@ internal static partial class BancJudiciaire
             => await Lire(b.Rig, $"SELECT TOP ({Tirage}) * FROM {f.Table[3..]} WHERE {f.Prefixe}DATE_CREATION >= '{Depuis}' AND {f.Prefixe}FLUX IS NOT NULL AND {filtre} ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), {f.Cle}))");
 
         // --- Ce que les integrations lisent : les avocats, les affaires et leurs appels (sans note : elle n'etait pas encore posee), les motifs de renvoi.
-        await Copier(b, "SELECT * FROM dbo.MANDATAIRE", "v2.MANDATAIRE");
+        await Copier(b, "SELECT * FROM dbo.MANDATAIRE", "jeu.AvocatNommeV2");
         await Copier(b, "SELECT * FROM dbo.EXPERIAN_CORRESP_EDI", "v2.EXPERIAN_CORRESP_EDI");
         await Copier(b, "SELECT AUDNC_ID_ADNC Id, AUDNC_AUDIENCE EstAudience, '' TypeAudience, AUDNC_DATE DateAudience, AUDNC_HEURE Heure, AUDNC_CHAMBRE Chambre, AUDNC_SECTION Section, AUDNC_CODE_CABINET Cabinet FROM dbo.AUDIENCE_CABINET", "pcol.Audience");
         await Copier(b, """
@@ -276,7 +276,7 @@ internal static partial class BancJudiciaire
                 await File.WriteAllBytesAsync(Path.Combine(reception, (string)l[f.Prefixe + "NOM_FICHIER_ORIGINE"]!), Fichier(f, (byte[])l[f.Prefixe + "FLUX"]!, client + abonne));
                 // Un avocat que cette inscription a fait creer n'existait pas encore quand elle est arrivee.
                 if (f == FamilleRpva.Inscription && (l["RPJCI_MOTIF_TRAITEMENT_RIG"] as string)?.StartsWith("Rejet automatique", StringComparison.Ordinal) != true)
-                    await Lire(b.Greffe, "DELETE FROM v2.MANDATAIRE WHERE MNDTR_NUMERO_CNBF = @c", ("@c", l["RPJCI_NUMERO_CNBF"]));
+                    await Lire(b.Greffe, "DELETE FROM jeu.AvocatNommeV2 WHERE MNDTR_NUMERO_CNBF = @c", ("@c", l["RPJCI_NUMERO_CNBF"]));
             }
         // Le jumeau eteint : les memes fichiers, aucun greffe allume.
         var eteint = Echange(Configuration(("Echanges:Rpva:DossierReception", reception)));
@@ -456,7 +456,7 @@ internal static partial class BancJudiciaire
             return ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.DemandeV2"))[0]["n"]! - avant, string.Join(" ", (await JournalAsync(b)).Skip(deja)));
         }
         var bon = Fichier(FamilleRpva.Enrolement, Encoding.UTF8.GetBytes(texte), greffe);
-        await Lire(b.Greffe, "INSERT INTO v2.MANDATAIRE (MNDTR_ID_MNDTR, MNDTR_ABREGE, MNDTR_ACTIF, MNDTR_NUMERO_CNBF, MNDTR_NOM) SELECT 99999999, 'BANC', 1, @c, 'BANC'", ("@c", modele["c"]));
+        await Lire(b.Greffe, "INSERT INTO jeu.AvocatNommeV2 (MNDTR_ID_MNDTR, MNDTR_ABREGE, MNDTR_ACTIF, MNDTR_NUMERO_CNBF, MNDTR_NOM) SELECT 99999999, 'BANC', 1, @c, 'BANC'", ("@c", modele["c"]));
         var accepte = await Deposer(11, bon);
         exiger(accepte == (1, ""), $"un enrôlement d'un avocat connu crée une demande ({accepte})");
         var deuxFois = await Deposer(11, bon);

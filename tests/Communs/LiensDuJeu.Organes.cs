@@ -15,23 +15,57 @@ internal static partial class LiensDuJeu
     private const int Decalage = 1_000_000;
 
     private static readonly string[] DuNom = ["Civilite", "Patronyme", "Prenom", "Prenoms", "NomUsage", "DateNaissance", "LieuNaissance", "DepartementNaissance", "ArrondissementNaissance", "PaysNaissance",
-        "Nationalite", "Denomination", "ComplementDenomination", "Sigle", "Siren"];
+        "Nationalite", "Denomination", "ComplementDenomination", "FormeJuridique", "Sigle", "Siren"];
 
     /// <summary>Les codes d'un role, vides dans RIG v2, NULL dans la V3 (la liste n'a pas de code vide).</summary>
     private static readonly string[] CodesDunRole = ["Civilite", "Statut", "Chambre", "Section", "QualificationProfession", "TypeMission", "Siren", "PaysNaissance", "Nationalite", "FonctionDirigeant", "RoleEntourage",
-        "CodeGreffe"];
+        "CodeGreffe", "FormeJuridique", "ModePresentation", "ModeDelivrance"];
 
     /// <summary>Les codes du nom : leur liste les gagne, inactifs, comme ceux du role.</summary>
-    private static readonly (string Colonne, string Liste)[] ListesDuNom = [("Civilite", "ref.Civilite"), ("PaysNaissance", "ref.Pays"), ("Nationalite", "ref.Nationalite")];
+    private static readonly (string Colonne, string Liste)[] ListesDuNom = [("Civilite", "ref.Civilite"), ("PaysNaissance", "ref.Pays"), ("Nationalite", "ref.Nationalite"), ("FormeJuridique", "ref.FormeJuridique")];
 
     /// <summary>La qualite d'un acteur, d'apres la table de RIG v2 qui le portait.</summary>
     private static string? Qualite(CarteTable t) => t == Organes.Dirigeant ? "Dirigeant" : t == Organes.Entourage ? "Entourage" : t == Organes.Intervenant ? "Intervenant" : null;
 
     // Une propriete : Vues (LiensDuJeu.cs) la lit pendant que la classe s'initialise.
-    private static CarteTable[] DesProcedures => [.. Procedures.Tables, .. Organes.Roles, .. Instances.Tables];
+    private static CarteTable[] DesProcedures => [.. Procedures.Tables, .. Organes.Roles, .. Instances.Tables, .. PartiesInstance.Roles];
 
-    private static readonly Dictionary<string, string[]> SansSuite = new ReglesOrganes().Tables.Append(ReglesOrganes.Habituels).Where(t => t.Origine is not null)
-        .GroupBy(t => t.Origine!.Table).ToDictionary(g => g.Key, g => g.SelectMany(t => t.Origine!.ColonnesEcartees).Select(c => c.V2).Distinct().ToArray());
+    /// <summary>L'usage d'une ligne du repertoire, que les parties, les creanciers et les intervenants partagent.</summary>
+    private static string? Usage(CarteTable t) => t == Organes.IntervenantHabituel ? "Intervenant" : t == PartiesInstance.Habituelle ? "Partie" : null;
+
+    // ------------------------------------------------------------------------------------------------ Une partie (jeu.PartieNommeeV2, PRT_*), ses avocats, son entreprise
+
+    private static string SonDossier(string i) => $"ISNULL({i}.PRT_ID_DSRCS, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = {i}.PRT_ID_NINSC))";
+    private static string SaPersonne(string i) => $"COALESCE((SELECT e.IdPersonne FROM rcs.Identite AS e WHERE e.Id = {i}.PRT_ID_RPRTR), (SELECT r.IdPersonne FROM rcs.PartieHabituelle AS r WHERE r.Id = {i}.PRT_ID_PRTRP))";
+
+    /// <summary>Ce qu'une ligne de PARTIE dit hors de sa table : corrige a part.</summary>
+    private static readonly string[] AutrePart = ["IdEntreprise", "IdDossierRcs", "NumeroNonInscrit", "IdPostulant", "PresencePostulant", "IdPlaidant", "PresencePlaidant"];
+
+    /// <summary>Les avocats des parties de #avocats, a la place de ceux qu'elles avaient.</summary>
+    private const string PoserAvocats = """
+        DELETE r FROM pcol.Representation AS r JOIN #avocats AS l ON l.Id = r.IdPartie;
+        INSERT INTO pcol.Representation (IdPartie, Qualite, IdMandataire, PresenceJugement)
+        SELECT l.Id, v.Qualite, v.IdMandataire, ISNULL(NULLIF(v.Presence, ''), 'D') FROM #avocats AS l
+        CROSS APPLY (VALUES (N'Postulant', l.IdPostulant, l.PresencePostulant), (N'Plaidant', l.IdPlaidant, l.PresencePlaidant)) AS v (Qualite, IdMandataire, Presence) WHERE v.IdMandataire > 0;
+        """;
+
+    private const string CorrigerPartie = """
+        IF UPDATE(PRT_ID_DSRCS) OR UPDATE(PRT_ID_NINSC) UPDATE d SET IdDossier = @dossier FROM pcol.Partie AS d JOIN inserted AS i ON i.PRT_ID_PRT = d.Id;
+        IF UPDATE(PRT_ID_RPRTR)
+        BEGIN
+            IF EXISTS (SELECT 1 FROM inserted AS i JOIN deleted AS a ON a.PRT_ID_PRT = i.PRT_ID_PRT WHERE i.PRT_ID_RPRTR IS NULL AND a.PRT_ID_RPRTR IS NOT NULL) THROW 51000, N'jeu.PartieNommeeV2 : une partie ne quitte pas son entreprise ; la retirer et la reposer', 1;
+            UPDATE n SET IdPersonne = e.IdPersonne, EstCourante = 0 FROM rcs.Identite AS n JOIN pcol.Partie AS d ON d.IdIdentite = n.Id JOIN inserted AS i ON i.PRT_ID_PRT = d.Id JOIN rcs.Identite AS e ON e.Id = i.PRT_ID_RPRTR WHERE n.IdPersonne <> e.IdPersonne;
+        END;
+        IF UPDATE(PRT_ID_MNDTR_POS) OR UPDATE(PRT_ID_MNDTR_PLAI) OR UPDATE(PRT_MANDATAIRE_EDITION_JUGEMENT) OR UPDATE(PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT)
+        BEGIN
+            SELECT PRT_ID_PRT AS Id, PRT_ID_MNDTR_POS AS IdPostulant, PRT_MANDATAIRE_EDITION_JUGEMENT AS PresencePostulant, PRT_ID_MNDTR_PLAI AS IdPlaidant, PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT AS PresencePlaidant INTO #avocats FROM inserted;
+            @avocats
+        END;
+        """;
+
+    private static readonly Dictionary<string, string[]> SansSuite = new ReglesOrganes().Tables.Append(ReglesOrganes.Habituels).Concat(new ReglesParties().Tables).Concat(new ReglesPersonnesParties().Tables.Where(t => t.Cible == "rcs.Repertoire")).Where(t => t.Origine is not null)
+        .GroupBy(t => t.Origine!.Table).ToDictionary(g => g.Key, g => g.SelectMany(t => t.Origine!.ColonnesEcartees).Select(c => c.V2).Distinct()
+            .Except(PartiesInstance.Roles.Where(r => r.V2 == g.Key).SelectMany(r => r.Colonnes.Select(c => c.V2).Concat(r.Rendues.Keys))).ToArray());
 
     /// <summary>La table ou s'ecrit ce que la carte lit : la sienne, ou celle du role quand elle lit une vue.</summary>
     private static string Ecrite(CarteTable t) => t is Organes.Role r ? $"{r.Schema}.{r.Neuve}" : t.Cible;
@@ -49,7 +83,8 @@ internal static partial class LiensDuJeu
         .. r.Neuve == "MandataireJudiciaire" ? [] : new[] { ("TableV2", $"CASE WHEN i.{t.CleV2} IS NOT NULL THEN N'{t.V2}' END") },
         .. r.Neuve == "Magistrat" ? [("EstParquet", $"CAST({(t == Organes.Parquetier ? 1 : 0)} AS bit)")] : Array.Empty<(string, string)>(),
         .. Qualite(t) is { } q ? [("Qualite", $"N'{q}'")] : Array.Empty<(string, string)>(),
-        .. t == Organes.IntervenantHabituel ? [("Usage", "N'Intervenant'")] : Array.Empty<(string, string)>(),
+        .. Usage(t) is { } u ? [("Usage", $"N'{u}'")] : Array.Empty<(string, string)>(),
+        .. t == PartiesInstance.Partie ? [("IdDossier", SonDossier("i")), ("IdPersonne", SaPersonne("i"))] : Array.Empty<(string, string)>(),
         .. t == Organes.Parquetier ? [("Id", $"i.{t.CleV2} + {Decalage}")] : Array.Empty<(string, string)>(),
     ];
 
@@ -59,25 +94,29 @@ internal static partial class LiensDuJeu
         if (t.V2 == "INSTANCE") return AffairesNommees;
         if (t is not Organes.Role r) return "";
         var (l, table) = ($"#l{t.V3}", Ecrite(t));
-        var autre = r.Neuve == "OrganeProcedure" ? (t == Organes.JugeNomme ? "t.IdMandataireJudiciaire IS NOT NULL" : "t.IdMagistrat IS NOT NULL") : Qualite(t) is { } q ? $"t.Qualite <> N'{q}'" : null;
+        var autre = r.Neuve == "OrganeProcedure" ? (t == Organes.JugeNomme ? "t.IdMandataireJudiciaire IS NOT NULL" : "t.IdMagistrat IS NOT NULL") : Qualite(t) is { } q ? $"t.Qualite <> N'{q}'" : Usage(t) is { } u ? $"t.Usage <> N'{u}'" : null;
         var numero = autre is null ? "" : $"UPDATE l SET Id = l.Id + {Decalage} FROM {l} AS l WHERE EXISTS (SELECT 1 FROM {table} AS t WHERE t.Id = l.Id AND {autre});";
         if (!EstPersonne(t)) return numero;
         var noms = t.Colonnes.Where(c => DuNom.Contains(c.V3)).Select(c => (Lue: c.V3, Colonne: c.V3 == "Siren" ? "SirenDeclare" : c.V3)).ToArray();
         var codes = string.Join(" ", ListesDuNom.Where(c => noms.Any(n => n.Colonne == c.Colonne)).Select(c =>
             $"INSERT INTO {c.Liste} (Code, EstActif) SELECT DISTINCT l.{c.Colonne}, 0 FROM {l} AS l WHERE l.{c.Colonne} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {c.Liste} AS c WHERE c.Code = l.{c.Colonne});"));
+        // Une partie rejoint l'entreprise qu'elle nomme, sinon la partie habituelle dont elle vient, comme a l'import : elle y ajoute son nom, qui n'est pas le nom courant.
+        var (personne, seule, reunie) = t == PartiesInstance.Partie ? ("ISNULL(IdPersonne, IdIdentite)", " AND IdPersonne IS NULL", ", IdPersonne = ISNULL(l.IdPersonne, i.IdPersonne)") : ("IdIdentite", "", "");
+        var nature = PartiesInstance.Roles.Contains(t) ? "CASE WHEN Civilite IN ('MR', 'MME', 'MLLE', 'ME') THEN N'Physique' ELSE N'Morale' END" : t.Colonnes.Any(c => c.V3 == "Patronyme") ? "N'Physique'" : "N'Morale'";
         return $"""
+            {(t == PartiesInstance.Partie ? "SELECT * INTO #avocats FROM #lPartieNommee;" : "")}
             {numero}
             UPDATE l SET IdIdentite = t.IdIdentite FROM {l} AS l JOIN {table} AS t ON t.Id = l.Id;
             {codes}
-            UPDATE i SET {string.Join(", ", noms.Select(c => $"{c.Colonne} = l.{c.Lue}"))} FROM rcs.Identite AS i JOIN {l} AS l ON l.IdIdentite = i.Id;
+            UPDATE i SET {string.Join(", ", noms.Select(c => $"{c.Colonne} = l.{c.Lue}"))}{reunie} FROM rcs.Identite AS i JOIN {l} AS l ON l.IdIdentite = i.Id;
             DECLARE @q int = (SELECT MIN(v.Id) FROM (SELECT MIN(Id) AS Id FROM rcs.Personne UNION ALL SELECT MIN(Id) FROM rcs.Identite UNION ALL SELECT -1000000) AS v), @avant int;
             SET @avant = @q;
             UPDATE {l} SET @q = IdIdentite = @q - 1 WHERE IdIdentite IS NULL;
             SET IDENTITY_INSERT rcs.Personne ON;
-            INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) SELECT IdIdentite, N'{(t.Colonnes.Any(c => c.V3 == "Patronyme") ? "Physique" : "Morale")}', 0 FROM {l} WHERE IdIdentite < @avant;
+            INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) SELECT IdIdentite, {nature}, 0 FROM {l} WHERE IdIdentite < @avant{seule};
             SET IDENTITY_INSERT rcs.Personne OFF;
             SET IDENTITY_INSERT rcs.Identite ON;
-            INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, {string.Join(", ", noms.Select(c => c.Colonne))}) SELECT IdIdentite, IdIdentite, 1, {string.Join(", ", noms.Select(c => c.Lue))} FROM {l} WHERE IdIdentite < @avant;
+            INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, {string.Join(", ", noms.Select(c => c.Colonne))}) SELECT IdIdentite, {personne}, IIF(IdIdentite = {personne}, 1, 0), {string.Join(", ", noms.Select(c => c.Lue))} FROM {l} WHERE IdIdentite < @avant;
             SET IDENTITY_INSERT rcs.Identite OFF;
             """;
     }

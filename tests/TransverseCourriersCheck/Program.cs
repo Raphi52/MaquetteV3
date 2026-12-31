@@ -225,11 +225,7 @@ internal static class Banc
             -- Les modeles de courriel du greffe (v2.EMAIL_MODEL, ceux du tableau des editions), dont un reserve a Amitel.
             CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(40) NOT NULL PRIMARY KEY, EMAILMOD_LIBELLE_ECRAN varchar(255) NULL, EMAILMOD_ONLY_AMITEL bit NULL);
             INSERT INTO v2.EMAIL_MODEL VALUES ('COURRIER_RCS', 'Courrier du registre', 0), ('AMITEL_SEUL', 'Réservé à Amitel', 1);
-            CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_CIVILITE varchar(100) NULL, MNDTR_NOM varchar(512) NULL);
             CREATE TABLE v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_MODEPRESEN_DEVELOPPE_EDIT varchar(512) NULL);
-            CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_INSTN int NOT NULL, PRT_NUM_ORDRE int NULL, PRT_CIVILITE varchar(100) NULL,
-                PRT_DESIGNATION varchar(512) NULL, PRT_QUALIF_PARTIE varchar(10) NULL, PRT_ID_MNDTR_POS int NULL, PRT_ID_MNDTR_PLAI int NULL,
-                PRT_MODE_PRESENTATION varchar(10) NULL);
             INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du Tribunal de Commerce de Grenoble', 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE',
                 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE', 'Palais de Justice Place Firmin Gautier CS 90150 - 38019 GRENOBLE CEDEX 1',
@@ -345,12 +341,12 @@ internal static class Banc
                 ('ABSENT', 'Paramètre absent', 'PARAM_ABSENT', 1, 1, 'INSTANCE');
             INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_PREVE) VALUES (3950101, '2025R09001', 'La SAS BANC DEMANDE # Monsieur Jean DUPONT', '20250310', 'RG9001', NULL),
                 (3950102, '2025R09002', 'PREVENTION BANC', '20250311', NULL, 77), (3950103, '2025R09003', 'SANS PARTIE', NULL, NULL, NULL);
-            INSERT INTO v2.MANDATAIRE VALUES (3950601, 'Maître', 'Paul POSTULANT'), (3950602, 'Maître', 'Alain PLAIDANT');
+            INSERT INTO jeu.AvocatNommeV2 (MNDTR_ID_MNDTR, MNDTR_CIVILITE, MNDTR_NOM) VALUES (3950601, 'ME', 'Paul POSTULANT'), (3950602, 'ME', 'Alain PLAIDANT');
             INSERT INTO v2.MODE_PRESENTATION VALUES ('R', 'représenté par'), ('P', 'comparant en personne');
-            INSERT INTO v2.PARTIE VALUES (3950701, 3950101, 2, 'Monsieur', 'Jean DUPONT', 'F', NULL, NULL, 'P'),
-                (3950702, 3950101, 1, 'La SAS', 'BANC DEMANDE', 'D', 3950601, 3950602, 'R'),
+            INSERT INTO jeu.PartieNommeeV2 (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_MODE_PRESENTATION) VALUES (3950701, 3950101, 2, 'MR', 'Jean DUPONT', 'F', NULL, NULL, 'P'),
+                (3950702, 3950101, 1, 'SAS', 'BANC DEMANDE', 'D', 3950601, 3950602, 'R'),
                 (3950703, 3950101, 3, '', 'SANS MODE', 'I', NULL, NULL, NULL),
-                (3950704, 3950102, 1, 'Maître', 'PREV PARTIE', 'D', NULL, NULL, 'P');
+                (3950704, 3950102, 1, 'ME', 'PREV PARTIE', 'D', NULL, NULL, 'P');
             INSERT INTO rcs.TypeInscriptionRegistre (Code, LibelleEdition) VALUES ('I', 'immatriculation'), ('M', 'modification');
             SET IDENTITY_INSERT rcs.Adresse ON;
             INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES
@@ -591,9 +587,9 @@ internal static class Banc
         var texteInst = pInst is null ? "" : TexteDuPdf(pInst.Pdf);
         var serreInst = Serre(texteInst);
         exiger(sInst == HttpStatusCode.OK && pInst is { Etiquettes: 2 } && serreInst.Contains(Serre("Rôle n° 2025R09001"))
-               && serreInst.Contains(Serre("La SAS BANC DEMANDE")) && serreInst.Contains(Serre("Demandeur — représenté par"))
-               && serreInst.Contains(Serre("Postulant : Maître Paul POSTULANT")) && serreInst.Contains(Serre("Plaidant : Maître Alain PLAIDANT"))
-               && serreInst.Contains(Serre("Monsieur Jean DUPONT")) && serreInst.Contains(Serre("Défendeur — comparant en personne"))
+               && serreInst.Contains(Serre("SAS BANC DEMANDE")) && serreInst.Contains(Serre("Demandeur — représenté par"))
+               && serreInst.Contains(Serre("Postulant : ME Paul POSTULANT")) && serreInst.Contains(Serre("Plaidant : ME Alain PLAIDANT"))
+               && serreInst.Contains(Serre("MR Jean DUPONT")) && serreInst.Contains(Serre("Défendeur — comparant en personne"))
                && !serreInst.Contains(Serre("SANS MODE")),
                $"TRA-014 CA01 : une étiquette par partie (rôle, partie, qualité, postulant, plaidant) ; la partie sans mode de présentation n'en a pas ({(int)sInst}, {pInst?.Etiquettes} étiquette(s)) {cInst[..Math.Min(cInst.Length, 120)]}");
         exiger(serreInst.IndexOf(Serre("BANC DEMANDE"), StringComparison.Ordinal) < serreInst.IndexOf(Serre("Jean DUPONT"), StringComparison.Ordinal)
@@ -1063,8 +1059,8 @@ internal static class Banc
             exiger(bouton is { Libelle: "Étiquettes des parties", Ecran: false, Refus: null } && barreInstance.First(a => !a.Code.StartsWith("courrier:", StringComparison.Ordinal)) == bouton
                    && bouton.Touche is { Length: 1 } toucheEtiquettes && barreInstance.Count(a => a.Touche == toucheEtiquettes) == 1
                    && planche is { Libelle: "Étiquettes des parties - 2025R09001", Pdf: true } && transport.Planches == planchesAvant + 1
-                   && textePlanche.Contains(Serre("Rôle n° 2025R09001")) && textePlanche.Contains(Serre("La SAS BANC DEMANDE"))
-                   && textePlanche.Contains(Serre("Monsieur Jean DUPONT")) && textePlanche.Contains(Serre("Postulant : Maître Paul POSTULANT"))
+                   && textePlanche.Contains(Serre("Rôle n° 2025R09001")) && textePlanche.Contains(Serre("SAS BANC DEMANDE"))
+                   && textePlanche.Contains(Serre("MR Jean DUPONT")) && textePlanche.Contains(Serre("Postulant : ME Paul POSTULANT"))
                    && !textePlanche.Contains(Serre("SANS MODE")) && planche.Message.StartsWith("2 étiquettes sur 1 page(s) pour l'instance 2025R09001", StringComparison.Ordinal)
                    && await CompterAsync(b, "v2.DEMANDE_EDITION") == editions && await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM soc.Journal") == journal,
                    $"TRA-014 CA05 (contrôle clé) : depuis la page d'une instance, « Étiquettes des parties » (barre « Écrire », touche {bouton?.Touche}) produit la planche par la route "
@@ -1182,12 +1178,12 @@ internal static class Banc
                      "jeu.InstanceV2", ("@i", idInstance));
         await Copier("""
             SELECT PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_MODE_PRESENTATION
-            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i
-            """, "v2.PARTIE", ("@i", idInstance));
+            FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = @i
+            """, "jeu.PartieNommeeV2", ("@i", idInstance));
         await Copier("""
-            SELECT MNDTR_ID_MNDTR, MNDTR_CIVILITE, MNDTR_NOM FROM v2.MANDATAIRE
-            WHERE MNDTR_ID_MNDTR IN (SELECT PRT_ID_MNDTR_POS FROM v2.PARTIE WHERE PRT_ID_INSTN = @i UNION SELECT PRT_ID_MNDTR_PLAI FROM v2.PARTIE WHERE PRT_ID_INSTN = @i)
-            """, "v2.MANDATAIRE", ("@i", idInstance));
+            SELECT MNDTR_ID_MNDTR, MNDTR_CIVILITE, MNDTR_NOM FROM jeu.AvocatNommeV2
+            WHERE MNDTR_ID_MNDTR IN (SELECT PRT_ID_MNDTR_POS FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = @i UNION SELECT PRT_ID_MNDTR_PLAI FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = @i)
+            """, "jeu.AvocatNommeV2", ("@i", idInstance));
         await Copier("SELECT R_MODEPRESEN_VALEUR, R_MODEPRESEN_DEVELOPPE_EDIT FROM v2.MODE_PRESENTATION", "v2.MODE_PRESENTATION");
         await Copier("SELECT Code, LibelleEdition FROM rcs.TypeInscriptionRegistre", "rcs.TypeInscriptionRegistre");
         const string DuJour = "FROM rcs.InscriptionRegistre WHERE DateFormalite >= @j AND DateFormalite < DATEADD(day, 1, @j)";
@@ -1213,7 +1209,7 @@ internal static class Banc
 
         // Le destinataire : le postulant de la premiere partie qui en a un, comme RIG v2 le propose dans la liste des destinataires.
         var postulant = await Valeur(b.Greffe.Connexion, """
-            SELECT TOP (1) LTRIM(ISNULL(m.MNDTR_CIVILITE, '') + ' ' + ISNULL(m.MNDTR_NOM, '')) FROM v2.PARTIE AS p JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS
+            SELECT TOP (1) LTRIM(ISNULL(m.MNDTR_CIVILITE, '') + ' ' + ISNULL(m.MNDTR_NOM, '')) FROM jeu.PartieNommeeV2 AS p JOIN jeu.AvocatNommeV2 AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS
             ORDER BY p.PRT_NUM_ORDRE
             """);
         var (sType, cType) = await EcrireAsync(http, new DemandeCourrier("INSTANCE", idInstance.ToString(CultureInfo.InvariantCulture), "DEM_PROVI",

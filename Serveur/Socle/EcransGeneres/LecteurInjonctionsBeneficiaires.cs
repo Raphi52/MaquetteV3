@@ -80,8 +80,8 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
                 AND NOT EXISTS (SELECT 1 FROM rcs.DemandeLiee AS dq WHERE dq.IdDossier = s.Id
                                 AND (dq.CodeFonction IN ('DAS', 'DASBEN') OR dq.CodeFonction LIKE '%[MR][BCD]1%')
                                 AND dq.Etat IN ('Q', 'W', 'I', 'N'))
-                AND NOT EXISTS (SELECT 1 FROM v2.PARTIE AS pr JOIN pcol.Instance AS ij ON ij.Id = pr.PRT_ID_INSTN
-                                WHERE pr.PRT_ID_DSRCS = s.Id AND ij.NatureAffaire = 'OPINJRBE')
+                AND NOT EXISTS (SELECT 1 FROM pcol.PartieNommee AS pr JOIN pcol.Instance AS ij ON ij.Id = pr.IdInstance
+                                WHERE pr.IdDossierRcs = s.Id AND ij.NatureAffaire = 'OPINJRBE')
         """;
 
     /// <summary>La relance restee sans effet (en tete du fichier), sur la diligence g et son dossier s, au jour

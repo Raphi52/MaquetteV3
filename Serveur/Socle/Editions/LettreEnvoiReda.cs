@@ -124,8 +124,8 @@ public static class LettreEnvoiReda
     private static async Task<string> PartiesAsync(SqlConnection cn, int idInstance, char qualite, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT p.PRT_CIVILITE, c.LibelleDeveloppe, p.PRT_NOM FROM v2.PARTIE AS p LEFT JOIN ref.Civilite AS c ON c.Code = p.PRT_CIVILITE
-            WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE LIKE @q ORDER BY p.PRT_NUM_ORDRE
+            SELECT p.Civilite AS PRT_CIVILITE, c.LibelleDeveloppe, p.Denomination AS PRT_DESIGNATION FROM pcol.PartieNommee AS p LEFT JOIN ref.Civilite AS c ON c.Code = p.Civilite
+            WHERE p.IdInstance = @i AND p.QualitePartie LIKE @q ORDER BY p.Ordre
             """, cn);
         cmd.Parameters.AddWithValue("@i", idInstance);
         cmd.Parameters.AddWithValue("@q", qualite + "%");

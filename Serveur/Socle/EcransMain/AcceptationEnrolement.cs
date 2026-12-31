@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// CE QUI S'ECRIT, comme les 509 enrolements acceptes depuis 2025 dans RIG_DEV :
 ///   - pcol.Instance : le code affaire, la nature et la delivrance traduits du flux ; acte « ASS », sa date celle de la premiere assignation ;
 ///     saisine = le jour de la demande, enrolement = aujourd'hui ; origine « RPVA » ; role et repertoire general numerotes ;
-///   - v2.PARTIE : les defendeurs « F » puis les demandeurs « D », avec leur avocat (postulant ou plaidant), leur adresse, leur assignation ;
+///   - pcol.Partie : les defendeurs « F » puis les demandeurs « D », avec leur avocat (postulant ou plaidant), leur adresse, leur assignation ;
 ///   - pcol.AppelAffaire : la premiere audience, classement « REF » pour un refere (type 09), « ANL » sinon ;
 ///   - pcol.Note : le paiement (note 1) et les tarifs (note 2), au texte de RIG v2 ;
 ///   - v2.DEMAT_RPJC_ENR : accepte, a renvoyer a la plateforme ; la demande validee, au role de l'affaire.
@@ -95,12 +95,12 @@ internal static class AcceptationEnrolement
         if (demandeurs.Count == 0) throw new Refus("Le flux ne porte aucun demandeur.");
         var audience = await AudienceAsync(geste, racine.SelectSingleNode("audience"), ct);
 
-        var avocats = new[] { "PRT_ID_MNDTR_POS", "PRT_ID_MNDTR_PLAI" }.Select(c => demandeurs[0].Reste.GetValueOrDefault(c)).OfType<int>().ToList();
+        var avocats = new[] { "IdPostulant", "IdPlaidant" }.Select(c => demandeurs[0].Reste.GetValueOrDefault(c)).OfType<int>().ToList();
         var prevu = await AvocatsAcceptation.PrevoirAsync(geste, code, nature, Assignation, [.. demandeurs.Concat(defendeurs).Select(p => (p.Qualifiant, p.Designation))], avocats,
             Texte(racine, "paiement/paiementCompteGreffe/identifiantCompteClient"), cnbf, demandeLe.Date, ct);
         geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.Nature, nature);
         // La date de l'acte transmise peut suivre la saisine (enrolement 2935 : l'avocat s'est trompe) : RIG v2 la refuse aussi, et l'agent la corrige.
-        var acte = Saisi(TraitementEnrolement.DateActe) is not { Length: > 0 } jour ? defendeurs.Select(d => d.Reste["PRT_DATE_ACTE"] as DateTime?).Min()
+        var acte = Saisi(TraitementEnrolement.DateActe) is not { Length: > 0 } jour ? defendeurs.Select(d => d.Reste["DateActe"] as DateTime?).Min()
             : DateTime.TryParse(jour, Francais, DateTimeStyles.None, out var lue) ? lue.Date : throw new Refus($"« {jour} » n'est pas une date.");
         geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.DateActe, acte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "");
         var pieces = geste.Demande.Verifier ? [] : await lirePieces(id, ct);
@@ -108,7 +108,7 @@ internal static class AcceptationEnrolement
         var saisie = new InstanceSaisie(codeAffaire, nature, "", Assignation, acte, demandeLe.Date, geste.Maintenant.Date, null);
         if (VerifierDates(saisie) is { } dates) throw new Refus(dates);
         // La premiere ecriture : les controles sont passes, « Vérifier » s'arrete la.
-        foreach (var p in defendeurs.Concat(demandeurs)) p.Reste["PRT_ID_ADRBS"] = p.Adresse is null ? null : await AdresseAsync(geste, p.Adresse, p.Qualifiant == "D" ? "Demandeur" : "Defendeur", p.Designation, ct);
+        foreach (var p in defendeurs.Concat(demandeurs)) p.Reste["IdAdresse"] = p.Adresse is null ? null : await AdresseAsync(geste, p.Adresse, p.Qualifiant == "D" ? "Demandeur" : "Defendeur", p.Designation, ct);
         PartieSaisie Saisie(Partie p) => new(p.Civilite, p.Designation, p.Siren);
         var (instance, refus) = await CreerInstanceAsync(geste, code, saisie, idAffaire, Saisie(demandeurs[0]), "D", Saisie(defendeurs[0]), "F", ct);
         if (instance is null) throw new Refus(refus ?? "Le numéro de rôle n'a pas pu être attribué.");
@@ -142,20 +142,18 @@ internal static class AcceptationEnrolement
         for (var i = 0; i < cote.Count; i++)
         {
             var p = cote[i];
-            var reste = new Dictionary<string, object?>(p.Reste) { ["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant() };
+            var reste = new Dictionary<string, object?>(p.Reste) { ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant() };
             if (i == 0)
             {
-                var noms = reste.Keys.Select((c, k) => (c, p: "@v" + k)).ToList();
-                await geste.EcrireAsync($"UPDATE v2.PARTIE SET {string.Join(", ", noms.Select(n => $"{n.c} = {n.p}"))} WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q", ct,
-                    [new SqlParameter("@i", idInstance), new SqlParameter("@q", p.Qualifiant), .. noms.Select(n => Parametre(n.p, reste[n.c]))]);
+                await Parties.ChangerCellesAsync(geste, idInstance, p.Qualifiant, reste, ct);
                 continue;
             }
             foreach (var (c, v) in new (string, object?)[]
             {
-                ("PRT_ID_INSTN", idInstance), ("PRT_NUM_ORDRE", (short)(i + 1)), ("PRT_CIVILITE", p.Civilite), ("PRT_DESIGNATION", p.Designation), ("PRT_NOM", p.Designation), ("PRT_SIREN", p.Siren.Length > 0 ? p.Siren : null),
-                ("PRT_QUALIF_PARTIE", p.Qualifiant), ("PRT_EDITION_JUGEMENT", "D"), ("PRT_MANDATAIRE_EDITION_JUGEMENT", "D"), ("PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT", "D"),
+                ("IdInstance", idInstance), ("Ordre", (short)(i + 1)), ("Civilite", p.Civilite), ("Denomination", p.Designation), ("Siren", p.Siren.Length > 0 ? p.Siren : null),
+                ("QualitePartie", p.Qualifiant), ("PresenceJugement", "D"), ("PresencePostulant", "D"), ("PresencePlaidant", "D"),
             }) reste[c] = v;
-            await InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", reste, ct);
+            await Parties.AjouterAsync(geste, reste, ct);
         }
     }
 
@@ -222,9 +220,9 @@ internal static class AcceptationEnrolement
         var civilite = Texte(personne, "denomination") is not null ? "PM" : await TraduireAsync(geste, "CIVILITE", Texte(personne, "civilite"), "la civilité", ct) ?? throw new Refus($"{designation} n'a pas de civilité dans le flux.");
         var reste = new Dictionary<string, object?>
         {
-            ["PRT_MODE_PRESENTATION"] = "A", ["PRT_FORME_JURIDIQUE_UTI"] = await TraduireAsync(geste, "FORME_JURIDIQUE_UTI", Texte(personne, "formeJuridique"), "la forme juridique", ct),
-            ["PRT_DATE_NAISSANCE"] = Jour(personne, "dateDeNaissance"),
-            ["PRT_DATE_ACTE"] = cote == "defendeur" ? Jour(noeud, "dateAssignation") : null, ["PRT_DELIVRANCE"] = cote == "defendeur" ? await TraduireAsync(geste, "DELIVRANCE", Texte(noeud, "codeModeSignification"), "le mode de signification", ct) : null,
+            ["ModePresentation"] = "A", ["FormeJuridique"] = await TraduireAsync(geste, "FORME_JURIDIQUE_UTI", Texte(personne, "formeJuridique"), "la forme juridique", ct),
+            ["DateNaissance"] = Jour(personne, "dateDeNaissance"),
+            ["DateActe"] = cote == "defendeur" ? Jour(noeud, "dateAssignation") : null, ["ModeDelivrance"] = cote == "defendeur" ? await TraduireAsync(geste, "DELIVRANCE", Texte(noeud, "codeModeSignification"), "le mode de signification", ct) : null,
         };
         if (cote == "demandeur") await AvocatsAsync(geste, noeud.SelectNodes("avocatDemandeur")!, reste, ct);
         return new Partie(qualifiant, civilite, designation, (Texte(personne, "numeroSiren") ?? "").Replace(" ", "", StringComparison.Ordinal), reste,
@@ -244,15 +242,15 @@ internal static class AcceptationEnrolement
         {
             var personne = avocat.SelectSingleNode("avocatPersonneMorale") ?? avocat.SelectSingleNode("avocatPersonnePhysique");
             if (personne is null || Texte(personne, "numeroCnbf") is not { } cnbf || Texte(avocat, "qualiteAvocat") is not { } qualite) continue;
-            await using var r = await geste.LireAsync("SELECT TOP (1) MNDTR_ID_MNDTR FROM v2.MANDATAIRE WHERE MNDTR_ABREGE IS NOT NULL AND MNDTR_ACTIF = 1 AND MNDTR_NUMERO_CNBF = @c ORDER BY MNDTR_ID_MNDTR DESC", ct, new SqlParameter("@c", cnbf));
+            await using var r = await geste.LireAsync("SELECT TOP (1) Id FROM pcol.Mandataire WHERE Abrege IS NOT NULL AND EstActif = 1 AND NumeroCnbf = @c ORDER BY Id DESC", ct, new SqlParameter("@c", cnbf));
             if (!await r.ReadAsync(ct)) continue;
-            reste[avocats.Count > 1 && qualite == "1" ? "PRT_ID_MNDTR_PLAI" : "PRT_ID_MNDTR_POS"] = r.GetInt32(0);
-            reste["PRT_MODE_PRESENTATION"] = "RA";
+            reste[avocats.Count > 1 && qualite == "1" ? "IdPlaidant" : "IdPostulant"] = r.GetInt32(0);
+            reste["ModePresentation"] = "RA";
             if (avocats.Count > 1 && qualite == "1") plaidants.Add(r.GetInt32(0));
         }
-        if (plaidants.Count == 0 || reste.ContainsKey("PRT_ID_MNDTR_POS") || avocats.Cast<XmlNode>().Any(a => Texte(a, "qualiteAvocat") != "1")) return;
-        reste["PRT_ID_MNDTR_POS"] = plaidants[^1];
-        if (plaidants.FindLast(p => p != plaidants[^1]) is var autre and > 0) reste["PRT_ID_MNDTR_PLAI"] = autre; else reste.Remove("PRT_ID_MNDTR_PLAI");
+        if (plaidants.Count == 0 || reste.ContainsKey("IdPostulant") || avocats.Cast<XmlNode>().Any(a => Texte(a, "qualiteAvocat") != "1")) return;
+        reste["IdPostulant"] = plaidants[^1];
+        if (plaidants.FindLast(p => p != plaidants[^1]) is var autre and > 0) reste["IdPlaidant"] = autre; else reste.Remove("IdPlaidant");
     }
 
     /// <summary>GetouCreateAdresseFromXMLRPJC : l'adresse, reprise ou creee ; incomplete ou hors de France, elle reste vide (« Adresse non récupérée », en anomalie a l'ecran).</summary>

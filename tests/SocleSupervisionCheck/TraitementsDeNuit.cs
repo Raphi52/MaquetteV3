@@ -201,7 +201,7 @@ internal static class BancDeNuit
         foreach (var t in new[] { "DEMANDE_EDITION", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS", "ARTICLE_UTILISE", "FACTURE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
         await m.Copier("jeu.InstanceV2", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
         await m.Copier("jeu.EvenementV2", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
-        await m.Copier("v2.PARTIE", $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN {filtre}");
+        await m.Copier("jeu.PartieNommeeV2", $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN {filtre}");
         const string Toutes = "RLCRC_ID_INSTN IN (" + Voisines + ")";
         await m.CopierNeuf("RELANCE_RCS", Toutes);
         await m.CopierNeuf("DILIGENCE_RCS", $"DLGRC_ID_DLGRC IN (SELECT RLCRC_ID_DLGRC FROM dbo.RELANCE_RCS WHERE {Toutes})");

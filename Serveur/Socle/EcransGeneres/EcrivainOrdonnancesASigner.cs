@@ -653,11 +653,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 return $"Impossible de valider l'ordonnances {o.Role} car certains paramètres d'événement de procédure se sont pas géré par ORDOSIGN : "
                      + $"Paramètres non gérés pour l'événement de procédure {FormeLigne.Texte(r, "R_CODEEVEPRO_LIBELLE_ECRAN")} (sur l'instance) : avec dépôt Instance/Mesure = oui";
         }
-        if (c.CopiesFacturees is > 0 and var copies && await TableAsync(geste, "v2.PARTIE", ct)
-            && (await EditionsV2.ColonnesAsync(geste, "v2.PARTIE", ct)).Contains("PRT_COPIE_DECISION"))
+        if (c.CopiesFacturees is > 0 and var copies && await TableAsync(geste, "pcol.PartieNommee", ct)
+            && (await EditionsV2.ColonnesAsync(geste, "pcol.PartieNommee", ct)).Contains("AvecCopieDecision"))
         {
             var avecCopie = await CompteAsync(geste,
-                "SELECT COUNT(*) FROM v2.PARTIE WHERE PRT_ID_INSTN = @a AND PRT_QUALIF_PARTIE LIKE 'I%' AND PRT_COPIE_DECISION = 1", o.IdInstance, ct);
+                "SELECT COUNT(*) FROM pcol.Partie WHERE IdInstance = @a AND QualitePartie LIKE 'I%' AND AvecCopieDecision = 1", o.IdInstance, ct);
             if (copies > avecCopie) return $"Impossible de traiter l'instance ¤{o.Role}¤ le nombre d'intervenant facturé est incorrect";
         }
         return null;
@@ -1321,19 +1321,19 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
     /// <summary>Les parties de l'instance, dans l'ordre d'Instance.ListeParties (PRT_NUM_ORDRE) ; une colonne que la base n'a pas vaut vide.</summary>
     private static async Task<List<PartieOrdre>> PartiesAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var col = await EditionsV2.ColonnesAsync(geste, "v2.PARTIE", ct);
-        if (!col.Contains("PRT_QUALIF_PARTIE")) return [];
+        var col = await EditionsV2.ColonnesAsync(geste, "pcol.PartieNommee", ct);
+        if (!col.Contains("QualitePartie")) return [];
         string C(string c, string type) => col.Contains(c) ? c : $"CAST(NULL AS {type}) AS {c}";
         var parties = new List<PartieOrdre>();
         await using var r = await geste.LireAsync($"""
-            SELECT PRT_QUALIF_PARTIE, {C("PRT_NUMERO_SOURCE", "varchar(40)")}, {C("PRT_ID_MNDTR_POS", "int")}, {C("PRT_ID_MNDTR_PLAI", "int")},
-                   {C("PRT_COPIE_DECISION", "bit")}
-            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+            SELECT QualitePartie, {C("NumeroSource", "varchar(40)")}, {C("IdPostulant", "int")}, {C("IdPlaidant", "int")},
+                   {C("AvecCopieDecision", "bit")}
+            FROM pcol.PartieNommee WHERE IdInstance = @i ORDER BY Ordre, Id
             """, ct, new SqlParameter("@i", idInstance));
         while (await r.ReadAsync(ct))
-            if (FormeLigne.Texte(r, "PRT_QUALIF_PARTIE") is { Length: > 0 } q)
-                parties.Add(new PartieOrdre(q[0], FormeLigne.Texte(r, "PRT_NUMERO_SOURCE"), FormeLigne.Texte(r, "PRT_ID_MNDTR_POS"),
-                                            FormeLigne.Texte(r, "PRT_ID_MNDTR_PLAI"), r["PRT_COPIE_DECISION"] is true));
+            if (FormeLigne.Texte(r, "QualitePartie") is { Length: > 0 } q)
+                parties.Add(new PartieOrdre(q[0], FormeLigne.Texte(r, "NumeroSource"), FormeLigne.Texte(r, "IdPostulant"),
+                                            FormeLigne.Texte(r, "IdPlaidant"), r["AvecCopieDecision"] is true));
         return parties;
     }
 
@@ -1537,19 +1537,19 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
 
     private static async Task<Demandeur?> DemandeurAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var colMandataire = await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE", ct);
-        var colPartie = await EditionsV2.ColonnesAsync(geste, "v2.PARTIE", ct);
+        var colMandataire = await EditionsV2.ColonnesAsync(geste, "pcol.AvocatNomme", ct);
+        var colPartie = await EditionsV2.ColonnesAsync(geste, "pcol.PartieNommee", ct);
         var civilites = await TableAsync(geste, "ref.Civilite", ct);
         string M(string c) => colMandataire.Contains(c) ? $"m.{c}" : "NULL";
         string P(string c) => colPartie.Contains(c) ? $"p.{c}" : "NULL";
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) {P("PRT_ID_DSRCS")} AS IdDossier, p.PRT_DESIGNATION, {P("PRT_ID_ADRBS")} AS AdressePartie, {P("PRT_NUMERO_SOURCE")} AS Source, {P("PRT_REFERENCES")} AS Reference,
-                   {M("MNDTR_ID_MNDTR")} AS IdMandataire, {M("MNDTR_CIVILITE")} AS Civilite, {M("MNDTR_NOM")} AS NomMandataire,
-                   {M("MNDTR_ID_ADRBS")} AS AdresseMandataire,
-                   {(civilites ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = m.MNDTR_CIVILITE)" : "NULL")} AS Abrege
-            FROM v2.PARTIE AS p
-            {(colMandataire.Contains("MNDTR_ID_MNDTR") && colPartie.Contains("PRT_ID_MNDTR_POS") ? "LEFT JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS" : "OUTER APPLY (SELECT CAST(NULL AS int) AS MNDTR_ID_MNDTR) AS m")}
-            WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE = 'D' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
+            SELECT TOP (1) {P("IdDossierRcs")} AS IdDossier, p.Denomination, {P("IdAdresse")} AS AdressePartie, {P("NumeroSource")} AS Source, {P("ReferencesPartie")} AS Reference,
+                   {M("Id")} AS IdMandataire, {M("Civilite")} AS Civilite, {M("Denomination")} AS NomMandataire,
+                   {M("IdAdresse")} AS AdresseMandataire,
+                   {(civilites ? "(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = m.Civilite)" : "NULL")} AS Abrege
+            FROM pcol.PartieNommee AS p
+            {(colMandataire.Contains("Id") && colPartie.Contains("IdPostulant") ? "LEFT JOIN pcol.AvocatNomme AS m ON m.Id = p.IdPostulant" : "OUTER APPLY (SELECT CAST(NULL AS int) AS Id) AS m")}
+            WHERE p.IdInstance = @i AND p.QualitePartie = 'D' ORDER BY p.Ordre, p.Id
             """, ct, new SqlParameter("@i", idInstance));
         if (!await r.ReadAsync(ct)) return null;
         int? Entier(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
@@ -1561,7 +1561,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             var nom = civilite is "PM" or "ND" ? FormeLigne.Texte(r, "NomMandataire") : $"{FormeLigne.Texte(r, "Abrege")} {FormeLigne.Texte(r, "NomMandataire")}";
             return new Demandeur(idDossier, nom.Trim(), Entier("AdresseMandataire"), mandataire.ToString(CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Reference"));
         }
-        return new Demandeur(idDossier, FormeLigne.Texte(r, "PRT_DESIGNATION"), Entier("AdressePartie"), FormeLigne.Texte(r, "Source"), FormeLigne.Texte(r, "Reference"));
+        return new Demandeur(idDossier, FormeLigne.Texte(r, "Denomination"), Entier("AdressePartie"), FormeLigne.Texte(r, "Source"), FormeLigne.Texte(r, "Reference"));
     }
 
     /// <summary>Le depot induit de l'ordonnance <paramref name="o"/> (voir <see cref="DepotInduit"/>) ; (null, null) quand RIG v2 n'en ecrit

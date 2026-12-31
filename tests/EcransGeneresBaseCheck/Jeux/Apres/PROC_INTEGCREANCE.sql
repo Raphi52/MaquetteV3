@@ -1,6 +1,5 @@
 -- « Intégrer des créances » (lot 37 du plan-9ec7f16d, 24/12/2026) : les donnees posees JUSTE AVANT Jeux/Apres/PROC_INTEGCREANCE.gestes.
 -- Les colonnes que RIG v2 remplit sur l'instance d'une contestation (types de RIG_DEV) et le texte de son acte (CODE_ACTE_PROCE « QRE » de RIG_DEV).
-IF COL_LENGTH('v2.PARTIE', 'PRT_NUMERO_SOURCE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NUMERO_SOURCE varchar(36) NULL;
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM jeu.TypeActeProcedureV2 WHERE R_CODEACTEPR_VALEUR = ''QRE'') INSERT INTO jeu.TypeActeProcedureV2 (R_CODEACTEPR_VALEUR, R_CODEACTEPR_LIBELLE_ECRAN, R_CODEACTEPR_ISO) VALUES (''QRE'', ''Requête du représentant'', ''02'');
 UPDATE jeu.TypeActeProcedureV2 SET R_CODEACTEPR_DEVELOPPE_EDIT = ''requête du représentant des créanciers'' WHERE R_CODEACTEPR_VALEUR = ''QRE'';
@@ -8,7 +7,7 @@ UPDATE jeu.TypeActeProcedureV2 SET R_CODEACTEPR_DEVELOPPE_EDIT = ''requête du r
 INSERT INTO v2.CREANCE_TRANSITOIRE (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_DATE_INSERTION_RIG, CRTRA_NATURE_ERREUR, CRTRA_NUM_PC,
     CRTRA_CIVILITE_CR, CRTRA_NOM_CR, CRTRA_REJETE, CRTRA_DATE_ACTE, CRTRA_CREANCE_IS_CONTESTE, CRTRA_DEFAUT_REPONSE, CRTRA_NOM_FICHIER,
     CRTRA_LIGNE_ADRESSE_CR, CRTRA_CP_CR, CRTRA_VILLE_CR, CRTRA_ID_CAB, CRTRA_TYPE_CLASSEMENT, CRTRA_HEURE_CONVOC, CRTRA_LIEU_CONTEST_CREANCE)
-VALUES (2202114, DATEADD(DAY, -2, @aujourdhui), NULL, NULL, ''L12PC0001'', ''SOCIETE'', ''CREANCIER SANS DATE'', 90.00, NULL, 1, 0, ''AMITEL'',
+VALUES (2202114, DATEADD(DAY, -2, @aujourdhui), NULL, NULL, ''L12PC0001'', ''PM'', ''CREANCIER SANS DATE'', 90.00, NULL, 1, 0, ''AMITEL'',
     ''5 RUE DU LOT'', ''38000'', ''GRENOBLE'', 990101, ''CCBER'', ''12:00'', ''la salle du banc'');
 ', N'@aujourdhui date', @aujourdhui;
 -- La lettre recommandee d'un creancier a l'etranger (Apres, bloc 17) : le code affaire KCC9, dont l'evenement 2CONCEC9 envoie au creancier (D,LRAR) une convocation dont le reglage met les
@@ -29,5 +28,7 @@ VALUES (2202115, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''PM'', ''CREANCI
        (2202117, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''PM'', ''CREANCIER SANS DATE NON PLUS'', 50.00, NULL, 1, 0, ''AMITEL'', ''9 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL, 990101,
         ''CCBER'', ''12:00'', ''la salle du banc''),
        (2202116, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''PM'', ''CREANCIER DE GRENOBLE'', 60.00, @aujourdhui, 1, 0, ''AMITEL'', ''8 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL, 990101,
+        ''CCBER'', ''12:00'', ''la salle du banc''),
+       (2202118, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''SOCIETE'', ''CREANCIER MAL NOMME'', 40.00, @aujourdhui, 1, 0, ''AMITEL'', ''10 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL, 990101,
         ''CCBER'', ''12:00'', ''la salle du banc'');
 ', N'@aujourdhui date', @aujourdhui;

@@ -237,6 +237,7 @@ internal static class ContestationsCreancesV2
             return (null, erreurs);
         }
         if (string.IsNullOrWhiteSpace(t.Civilite)) Ligne("la civilité du créancier est obligatoire.");
+        else if (await PersonnesRcs.CiviliteInconnueAsync(geste, t.Civilite, ct) is { } inconnue) Ligne(inconnue);
         if (t.IdAdresse is null && (t.Lignes.CpCr.Trim().Length == 0 || t.Lignes.VilleCr.Trim().Length == 0))
             Ligne("l'adresse du créancier (ou du mandataire) est manquante.");
         if ((t.IdMandataire is not null || t.Lignes.NomMand.Length > 0) && t.IdAdresseMand is null
@@ -403,17 +404,12 @@ internal static class ContestationsCreancesV2
             WHERE Id = @i
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@t", t.Id), new SqlParameter("@pc", p.Pc.Id), new SqlParameter("@qj", p.QualifJuridiction),
             new SqlParameter("@qp", p.QualifProcedure), new SqlParameter("@i", idInstance));
-        await geste.EcrireAsync("""
-            UPDATE v2.PARTIE SET PRT_ID_MNDTR_POS = @mandataire, PRT_ID_ADRBS = @adresse, PRT_MODE_PRESENTATION = @mode,
-                   PRT_REFERENCES = @references, PRT_REFERENCES_MANDATAIRE = @referencesMand
-            WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = 'D'
-            """, ct, new SqlParameter("@mandataire", (object?)idMandataire ?? DBNull.Value), new SqlParameter("@adresse", (object?)idAdresse ?? DBNull.Value),
-            new SqlParameter("@mode", idMandataire is null ? "A" : "R"), new SqlParameter("@references", (object?)t.References ?? DBNull.Value),
-            new SqlParameter("@referencesMand", (object?)t.Lignes.RefMand ?? DBNull.Value), new SqlParameter("@i", idInstance));
-        await geste.EcrireAsync("""
-            UPDATE v2.PARTIE SET PRT_ID_ADRBS = @adresse, PRT_ID_RPRTR = @rprtr WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = 'F'
-            """, ct, new SqlParameter("@adresse", (object?)p.Debiteur.IdAdresse ?? DBNull.Value),
-            new SqlParameter("@rprtr", (object?)p.Pc.IdEntreprise ?? DBNull.Value), new SqlParameter("@i", idInstance));
+        await Parties.ChangerCellesAsync(geste, idInstance, "D", new Dictionary<string, object?>
+        {
+            ["IdPostulant"] = idMandataire, ["IdAdresse"] = idAdresse, ["ModePresentation"] = idMandataire is null ? "A" : "R", ["ReferencesPartie"] = t.References,
+            ["ReferencesMandataire"] = t.Lignes.RefMand,
+        }, ct);
+        await Parties.ChangerCellesAsync(geste, idInstance, "F", new Dictionary<string, object?> { ["IdAdresse"] = p.Debiteur.IdAdresse, ["IdEntreprise"] = p.Pc.IdEntreprise }, ct);
         // Le texte de l'acte et le debiteur presente « A » (Instance.ConstruireTexteActeSaisine, Instance.cs:3840-3863 ; Partie.cs:408).
         await EcrivainChangementJuge.CompleterInstanceAsync(geste, idInstance, p.Acte, t.DateActe ?? jour, ct);
 

@@ -409,7 +409,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
                    i.DateActe AS INSTN_DATE_ACTE, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.DateEnrolement AS INSTN_DATE_ENROLEMENT, dl.Libelle AS Delivrance,
                    i.EstInjonctionEuropeenne AS INSTN_IP_EUROPEENNE, i.NoteAudience AS INSTN_NOTE_AUDIENCE,
                    (SELECT COUNT(*) FROM pcol.AppelAffaire AS a WHERE a.IdInstance = i.Id) AS NbAppels,
-                   (SELECT MIN(p.PRT_DATE_ACTE) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%') AS ActeDefendeurs
+                   (SELECT MIN(p.DateActe) FROM pcol.Partie AS p WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'F%') AS ActeDefendeurs
             FROM pcol.Instance AS i {(tx is null ? "" : "WITH (UPDLOCK, HOLDLOCK)")}
             JOIN pcol.TypeAffaire AS ca ON ca.Code = i.TypeAffaire
             LEFT JOIN pcol.NatureAffaire AS na ON na.Code = i.NatureAffaire
@@ -550,12 +550,12 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     internal static async Task<SectionFiche> PartiesAsync(SqlConnection cn, int id, CancellationToken ct)
     {
         var toutes = await LignesAsync(cn, """
-            SELECT LEFT(p.PRT_QUALIF_PARTIE, 1) AS Qualite, p.PRT_CIVILITE, p.PRT_DESIGNATION, p.PRT_NOM, p.PRT_SIREN, p.PRT_MODE_PRESENTATION
-            FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @id ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
+            SELECT LEFT(p.QualitePartie, 1) AS Qualite, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION, p.Siren AS PRT_SIREN, p.ModePresentation AS PRT_MODE_PRESENTATION
+            FROM pcol.PartieNommee AS p WHERE p.IdInstance = @id ORDER BY p.Ordre, p.Id
             """, id, r =>
         {
             var civilite = FormeLigne.Texte(r, "PRT_CIVILITE");
-            var designation = FormeLigne.Texte(r, "PRT_DESIGNATION") is { Length: > 0 } d ? d : FormeLigne.Texte(r, "PRT_NOM");
+            var designation = FormeLigne.Texte(r, "PRT_DESIGNATION");
             var nom = civilite is "" or "PM" or "ND" ? designation : $"{civilite} {designation}";
             return [FormeLigne.Texte(r, "Qualite"), nom, FormeLigne.Siren(FormeLigne.Texte(r, "PRT_SIREN")), FormeLigne.Texte(r, "PRT_MODE_PRESENTATION")];
         }, ct);

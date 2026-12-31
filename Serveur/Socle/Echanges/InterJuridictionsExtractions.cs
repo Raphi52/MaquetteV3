@@ -195,16 +195,16 @@ public static partial class InterJuridictions
         FROM pcol.Decision AS d JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS AS o ON o.DJOC_ID_DCJDC = d.Id JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS_MOTS AS m ON m.DJOM_ID_DJOC = o.DJOC_ID_DJOC
         WHERE d.IdInstance = @id ORDER BY m.DJOM_ID_DJOM;
 
-        SELECT p.PRT_ID_PRT AS Id, p.PRT_QUALIF_PARTIE AS Qualification, p.PRT_NUM_ORDRE AS Ordre, p.PRT_CODE_GREFFE AS CodeGreffe, p.PRT_SIREN AS Siren, p.PRT_CIVILITE AS Civilite, p.PRT_DESIGNATION AS Designation,
-               p.PRT_FORME_JURIDIQUE_UTI AS Forme, f.CodeInfogreffe AS FormePartenaire, p.PRT_MODE_PRESENTATION AS Presentation, p.PRT_ID_MNDTR_POS AS IdPostulant, p.PRT_ID_MNDTR_PLAI AS IdPlaidant,
+        SELECT p.Id AS Id, p.QualitePartie AS Qualification, p.Ordre AS Ordre, p.CodeGreffe AS CodeGreffe, p.Siren AS Siren, p.Civilite AS Civilite, p.Denomination AS Designation,
+               p.FormeJuridique AS Forme, f.CodeInfogreffe AS FormePartenaire, p.ModePresentation AS Presentation, p.IdPostulant AS IdPostulant, p.IdPlaidant AS IdPlaidant,
                c.EstToujoursPersonnePhysique AS EstPP, c.EstToujoursPersonneMorale AS EstPM, {ColonnesAdresse}
-        FROM v2.PARTIE AS p LEFT JOIN ref.Civilite AS c ON c.Code = p.PRT_CIVILITE LEFT JOIN ref.FormeJuridique AS f ON f.Code = p.PRT_FORME_JURIDIQUE_UTI LEFT JOIN rcs.Adresse AS a ON a.Id = p.PRT_ID_ADRBS {JointuresAdresse}
-        WHERE p.PRT_ID_INSTN = @id ORDER BY p.PRT_ID_PRT;
+        FROM pcol.PartieNommee AS p LEFT JOIN ref.Civilite AS c ON c.Code = p.Civilite LEFT JOIN ref.FormeJuridique AS f ON f.Code = p.FormeJuridique LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresse {JointuresAdresse}
+        WHERE p.IdInstance = @id ORDER BY p.Id;
 
-        SELECT m.MNDTR_ID_MNDTR AS Id, m.MNDTR_CIVILITE AS Civilite, m.MNDTR_NOM AS Nom, m.MNDTR_TELEPHONE AS Telephone, m.MNDTR_ADRESSE_MAIL AS Courriel, ISNULL(NULLIF(m.MNDTR_NUMERO_CNBF, ''), m.MNDTR_NUMERO_CNBF_STRUCTURE) AS Cnbf,
-               m.MNDTR_SIREN AS Siren, c.EstToujoursPersonnePhysique AS EstPP, c.EstToujoursPersonneMorale AS EstPM, {ColonnesAdresse}
-        FROM v2.MANDATAIRE AS m LEFT JOIN ref.Civilite AS c ON c.Code = m.MNDTR_CIVILITE LEFT JOIN rcs.Adresse AS a ON a.Id = m.MNDTR_ID_ADRBS {JointuresAdresse}
-        WHERE m.MNDTR_ID_MNDTR IN (SELECT PRT_ID_MNDTR_POS FROM v2.PARTIE WHERE PRT_ID_INSTN = @id UNION ALL SELECT PRT_ID_MNDTR_PLAI FROM v2.PARTIE WHERE PRT_ID_INSTN = @id);
+        SELECT m.Id AS Id, m.Civilite AS Civilite, m.Denomination AS Nom, m.Telephone AS Telephone, m.Courriel AS Courriel, ISNULL(NULLIF(m.NumeroCnbf, ''), m.NumeroCnbfStructure) AS Cnbf,
+               m.Siren AS Siren, c.EstToujoursPersonnePhysique AS EstPP, c.EstToujoursPersonneMorale AS EstPM, {ColonnesAdresse}
+        FROM pcol.AvocatNomme AS m LEFT JOIN ref.Civilite AS c ON c.Code = m.Civilite LEFT JOIN rcs.Adresse AS a ON a.Id = m.IdAdresse {JointuresAdresse}
+        WHERE m.Id IN (SELECT IdPostulant FROM pcol.PartieNommee WHERE IdInstance = @id UNION ALL SELECT IdPlaidant FROM pcol.PartieNommee WHERE IdInstance = @id);
 
         SELECT EXPHC_ID_EXPHC AS Id, EXPHC_NUM_HISTO AS Numero, EXPHC_REFERENCE AS Reference, EXPHC_APPAF_ID_APPAF AS IdAppel, EXPHC_DCJDC_ID_DCJDC AS IdDecision
         FROM v2.EXPERIAN_HISTO_CENTRALISATION WHERE EXPHC_INSTN_ID_INSTN = @id ORDER BY EXPHC_NUM_HISTO, EXPHC_ID_EXPHC;
@@ -233,7 +233,7 @@ public static partial class InterJuridictions
             foreach (var (p, n) in siennes.Select((p, n) => (p, n + 1)))
             {
                 numeros.Add(p.N("Id")!.Value, n);
-                if (p.N("Ordre") != n) t.Marques.Add(new("UPDATE v2.PARTIE SET PRT_NUM_ORDRE = @n WHERE PRT_ID_PRT = @p", ("@n", n), ("@p", p.N("Id"))));
+                if (p.N("Ordre") != n) t.Marques.Add(new("UPDATE pcol.Partie SET Ordre = @n WHERE Id = @p", ("@n", n), ("@p", p.N("Id"))));
                 Partie(t, role, p, n);
             }
             if (siennes.Count > 0 || qualite != 'D') continue;

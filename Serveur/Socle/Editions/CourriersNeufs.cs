@@ -221,7 +221,7 @@ internal static class CourriersNeufs
         {
             RoutesCourriers.EntiteInstance => """
                 SELECT TOP (@n) Id AS INSTN_ID_INSTN, NumeroRole AS INSTN_NUM_ROLE, NomCourant AS INSTN_NOM_COURANT, DateEnrolement AS INSTN_DATE_ENROLEMENT FROM pcol.Instance AS i
-                WHERE (@r = N'' AND EXISTS (SELECT 1 FROM v2.PARTIE WHERE PRT_ID_INSTN = i.Id)) OR (@r <> N'' AND (NumeroRole LIKE @debut OR NomCourant LIKE @dedans))
+                WHERE (@r = N'' AND EXISTS (SELECT 1 FROM pcol.Partie WHERE IdInstance = i.Id)) OR (@r <> N'' AND (NumeroRole LIKE @debut OR NomCourant LIKE @dedans))
                 ORDER BY Id DESC
                 """,
             RoutesCourriers.EntiteProcedureCollective => """
@@ -273,7 +273,7 @@ internal static class CourriersNeufs
         var ligne = await FluxModelesHtml.LigneAsync(cn, entite switch
         {
             RoutesCourriers.EntiteInstance =>
-                "SELECT TOP (1) PRT_DESIGNATION AS Nom, PRT_ID_ADRBS AS Adresse FROM v2.PARTIE WHERE PRT_ID_INSTN = @id AND PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT",
+                "SELECT TOP (1) Denomination AS Nom, IdAdresse AS Adresse FROM pcol.PartieNommee WHERE IdInstance = @id AND QualitePartie LIKE 'F%' ORDER BY Ordre, Id",
             RoutesCourriers.EntiteProcedureCollective => "SELECT NomAffaire AS Nom, IdAdresse AS Adresse FROM pcol.ProcedureCollective WHERE Id = @id",
             _ => """
                 SELECT e.Denomination AS Nom, (SELECT TOP (1) IdAdresse FROM rcs.Etablissement WHERE IdDossier = d.Id AND ISNULL(EstSupprime, 0) = 0

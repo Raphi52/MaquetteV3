@@ -121,8 +121,8 @@ internal sealed partial class EcrivainOrdonnancePresident
         }
         var parties = new List<PartiePrevue>();
         await using (var r = await geste.LireAsync("""
-            SELECT PRT_QUALIF_PARTIE, PRT_CIVILITE, PRT_DESIGNATION, PRT_COPIE_DECISION, PRT_ID_MNDTR_POS, PRT_ID_DSRCS, PRT_ID_NINSC, PRT_ID_RPRTR, PRT_ID_ADRBS
-            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE
+            SELECT QualitePartie AS PRT_QUALIF_PARTIE, Civilite AS PRT_CIVILITE, Denomination AS PRT_DESIGNATION, AvecCopieDecision AS PRT_COPIE_DECISION, IdPostulant AS PRT_ID_MNDTR_POS, IdDossierRcs AS PRT_ID_DSRCS, NumeroNonInscrit AS PRT_ID_NINSC, IdEntreprise AS PRT_ID_RPRTR, IdAdresse AS PRT_ID_ADRBS
+            FROM pcol.PartieNommee WHERE IdInstance = @i ORDER BY QualitePartie, Ordre
             """, ct, new SqlParameter("@i", idInstance)))
             while (await r.ReadAsync(ct))
             {

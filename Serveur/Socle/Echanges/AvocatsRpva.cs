@@ -236,7 +236,7 @@ public static class AvocatsRpva
     private static async Task<string> AvocatAsync(GesteEnCours geste, string cnbf, string demande, string suite, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) MNDTR_CIVILITE, MNDTR_NOM FROM v2.MANDATAIRE WHERE MNDTR_ABREGE IS NOT NULL AND MNDTR_ACTIF = 1 AND MNDTR_NUMERO_CNBF = @c ORDER BY MNDTR_ID_MNDTR DESC
+            SELECT TOP (1) Civilite AS MNDTR_CIVILITE, Denomination AS MNDTR_NOM FROM pcol.AvocatNomme WHERE Abrege IS NOT NULL AND EstActif = 1 AND NumeroCnbf = @c ORDER BY Id DESC
             """, ct, new SqlParameter("@c", cnbf));
         return cnbf.Length > 0 && await r.ReadAsync(ct) ? $"{r["MNDTR_CIVILITE"]} {r["MNDTR_NOM"]}"
             : throw new InvalidOperationException($"{demande} est arrivée et ne peut pas être traitée car le mandataire de cnbf {cnbf} n'existe pas. Créez ou activez le mandataire, puis réintégrez {suite}.");
@@ -279,7 +279,7 @@ public static class AvocatsRpva
         var avocat = qui.SelectSingleNode("identification/identificationAvocat");
         var (cnbf, type) = (MessagesExtelia.Valeur(avocat, "numeroCnbf"), MessagesExtelia.Valeur(demande, "typeMiseAJour"));
         int connus;
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.MANDATAIRE WHERE MNDTR_NUMERO_CNBF = @c", ct, new SqlParameter("@c", cnbf))) { await r.ReadAsync(ct); connus = r.GetInt32(0); }
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.Mandataire WHERE NumeroCnbf = @c", ct, new SqlParameter("@c", cnbf))) { await r.ReadAsync(ct); connus = r.GetInt32(0); }
         var rejet = type switch
         {
             "I" => connus > 0 ? "Rejet automatique : Inscription impossible. Mandataire déjà existant avec le CNBF " + cnbf : null,

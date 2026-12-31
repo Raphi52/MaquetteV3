@@ -40,7 +40,7 @@ internal static partial class RejouerFormalite
         UPDATE pcol.ProcedureCollective SET IdDossier = NULL WHERE IdDossier = @s AND COALESCE(DateOuverture, DateSauvegarde, DateSolution, '99991231') >= @j;
         UPDATE rcs.Demande SET Etat = 'X', EstEnCours = 0 WHERE CreeLe >= @j AND Etat IN ('Q', 'W', 'I', 'N') AND Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdDossier = @s AND Role = 'Principal');
         UPDATE rcs.Action SET IdDepot = NULL, IdInscriptionRegistre = NULL WHERE IdDossier = @s AND DateArrivee >= @j;
-        UPDATE v2.PARTIE SET PRT_ID_DSRCS = NULL WHERE PRT_ID_INSTN = @i;
+        UPDATE p SET IdDossier = NULL FROM pcol.Partie AS p JOIN rcs.Dossier AS x ON x.Id = p.IdDossier AND x.Genre = N'Rcs' WHERE p.IdInstance = @i;
         DELETE rcs.Relance WHERE IdDiligence = @g AND NumeroOrdre >= 2;
         -- La relance 1, que « surveillances-reculer » a pu defaire (faite en 2025 elle aussi) : echue avant l'injonction.
         INSERT INTO rcs.Relance (IdDiligence, NumeroOrdre, Auteur, Intervenant, DateRelance, TypeRelance, DateLimite, EstFacturee)

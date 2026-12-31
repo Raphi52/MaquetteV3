@@ -26,7 +26,7 @@ internal static partial class BancDemat
             [
                 ("affaire", "SELECT INSTN_ID_INSTN cas, CONCAT(INSTN_TOP_EXPERIAN, '|', CONVERT(date, INSTN_DATE_EXPERIAN), '|', CONVERT(date, INSTN_DATE_MAJ_INFOG)) v FROM dbo.INSTANCE", "SELECT INSTN_ID_INSTN cas, CONCAT(INSTN_TOP_EXPERIAN, '|', CONVERT(date, INSTN_DATE_EXPERIAN), '|', CONVERT(date, INSTN_DATE_MAJ_INFOG)) v FROM jeu.InstanceV2"),
                 ("historique", $"SELECT EXPHC_INSTN_ID_INSTN cas, {Historique} v FROM dbo.EXPERIAN_HISTO_CENTRALISATION", $"SELECT EXPHC_INSTN_ID_INSTN cas, {Historique} v FROM v2.EXPERIAN_HISTO_CENTRALISATION"),
-                ("ordre des parties", "SELECT PRT_ID_INSTN cas, CONCAT(PRT_ID_PRT, '=', PRT_NUM_ORDRE) v FROM dbo.PARTIE", "SELECT PRT_ID_INSTN cas, CONCAT(PRT_ID_PRT, '=', PRT_NUM_ORDRE) v FROM v2.PARTIE"),
+                ("ordre des parties", "SELECT PRT_ID_INSTN cas, CONCAT(PRT_ID_PRT, '=', PRT_NUM_ORDRE) v FROM dbo.PARTIE", "SELECT PRT_ID_INSTN cas, CONCAT(PRT_ID_PRT, '=', PRT_NUM_ORDRE) v FROM jeu.PartieNommeeV2"),
                 ("audiences", "SELECT NULL cas, CONCAT(AUDNC_ID_ADNC, '=', AUDNC_TOP_DIFFUSION) v FROM dbo.AUDIENCE_CABINET", "SELECT NULL cas, CONCAT(Id, '=', EstDiffusee) v FROM pcol.Audience"),
                 .. ListesMarquees,
             ]),
@@ -333,8 +333,8 @@ internal static partial class BancDemat
         var tables = lues.Concat(ListesSuivies.Select(l => l.Table)).Concat(AutresListes).Distinct().Except(LuesParRigV2Seul).Except(Inscrits).ToList();
         var regles = typeof(ReglesInterJuridictions).Assembly.GetTypes().Where(t => t is { IsAbstract: false, IsClass: true } && t.IsAssignableTo(typeof(IReglesImport)) && t.GetConstructor(Type.EmptyTypes) is not null)
             .SelectMany(t => ((IReglesImport)Activator.CreateInstance(t)!).Tables).Where(t => t.Origine is { } o && tables.Contains(o.Table)).ToList();
-        // Un juge, un parquetier ou un mandataire est un role et une identite : jeu.* pose les deux d'un coup, sous les noms de RIG v2 (Communs/LiensDuJeu.Organes.cs). Reste sa marque d'envoi.
-        var roles = Organes.Roles.Where(r => tables.Contains(r.V2)).ToList();
+        // Un juge, un parquetier, un mandataire, un avocat ou une partie est un role et une identite : jeu.* pose les deux d'un coup, sous les noms de RIG v2 (Communs/LiensDuJeu.Organes.cs). Reste sa marque d'envoi.
+        var roles = Organes.Roles.Concat(PartiesInstance.Roles).Where(r => tables.Contains(r.V2)).ToList();
         regles.RemoveAll(t => t.Cible != "edi.EnvoiListe" && roles.Any(r => r.V2 == t.Origine!.Table));
         // Une ligne supprimée garde le numéro de RIG v2, que sa règle donne hors de ses colonnes.
         foreach (var r in regles)

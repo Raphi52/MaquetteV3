@@ -1,27 +1,12 @@
 -- Jeu de LecteurRepertoire et EcrivainRepertoire (« Répertoire », PROC_MODIF_REPER), lot 3 du plan « RIG v3 100 % fonctionnel »
 -- (plan-676a4b19). Identifiants 1 315 xxx. Tables aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le
 -- 26/11/2026), creees si absentes, completees sinon ; lignes par sp_executesql (voir PROC_MJUD.sql).
--- Aucun mandataire postulant : v2.MANDATAIRE est la liste de PROC_MANDATAIRE (une ligne ajoutee ici entrerait dans son ecran).
+-- Aucun mandataire postulant : jeu.AvocatNommeV2 est la liste de PROC_MANDATAIRE (une ligne ajoutee ici entrerait dans son ecran).
 -- La partie liee au repertorie 1315001 est posee par PROC_PARTIES.sql (1312102, joue apres ce jeu, avant les gestes).
 -- Le client, le mandataire postulant et l'adresse des gestes sont ceux d'autres jeux, joues avant les gestes : le client
 -- 1316601 MPCDIV (PROC_MPC.sql), le mandataire 1500101 ARD15 (PROC_MANDATAIRE.sql), l'adresse 1312501 (PROC_PARTIES.sql) --
--- une ligne ajoutee ici a rec.Client ou v2.MANDATAIRE entrerait dans les ecrans qui les listent.
-IF OBJECT_ID(N'v2.REPERTORIE') IS NULL
-    CREATE TABLE v2.REPERTORIE (PRTRP_ID_PRTRP int NOT NULL PRIMARY KEY, PRTRP_ABREGE varchar(16) NOT NULL, PRTRP_CIVILITE varchar(7) NOT NULL,
-        PRTRP_DESIGNATION varchar(512) NULL, PRTRP_ADRESSE_MAIL varchar(70) NULL, PRTRP_ACTIF bit NOT NULL, PRTRP_ID_CLIEN int NULL,
-        PRTRP_ID_MNDTR_POS int NULL, PRTRP_MODE_PRESENTATION varchar(3) NULL, PRTRP_TEXTE_ASSISTANCE nvarchar(max) NULL);
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_ID_ADRBS') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_ID_ADRBS int NULL;
+-- une ligne ajoutee ici a rec.Client ou jeu.AvocatNommeV2 entrerait dans les ecrans qui les listent.
 -- Les dix autres zones de la fiche V2 (OPE_EDITION_MODIF_REPER.cs:401-412), aux types de RIG_DEV.
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_EDITION_JUGEMENT varchar(5) NULL;
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_FORME_JURIDIQUE_UTI') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_FORME_JURIDIQUE_UTI varchar(10) NULL;
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_ORGANE') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_ORGANE varchar(32) NULL;
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_SIREN') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_SIREN varchar(10) NULL;
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_DATE_NAISSANCE') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_DATE_NAISSANCE datetime NULL;
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_NATIONALITE') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_NATIONALITE varchar(3) NULL;
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_PROFESSION') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_PROFESSION varchar(128) NULL;
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_TELEPHONE') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_TELEPHONE varchar(22) NULL;
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_FAX') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_FAX varchar(22) NULL;
-IF COL_LENGTH('v2.REPERTORIE', 'PRTRP_TEXTE_ESQUALITE') IS NULL ALTER TABLE v2.REPERTORIE ADD PRTRP_TEXTE_ESQUALITE ntext NULL;
 -- Leurs listes (Outils.makeSqlStandard : _VALEUR, _UTILISABLE_SAISIE). FORME_JURIDIQUE_UTI et NATIONALITE sont posees par
 -- PROC_BE.sql (joue avant, ordre des noms) ; creees ici si absentes.
 IF OBJECT_ID(N'v2.EDITION_JUGEMENT') IS NULL
@@ -30,15 +15,6 @@ IF OBJECT_ID(N'v2.MODE_PRESENTATION') IS NULL
     CREATE TABLE v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_MODEPRESEN_SAISIE_REPRESENTANT bit NULL,
         R_MODEPRESEN_SAISIE_ASSISTANT bit NULL);
 IF COL_LENGTH('v2.MODE_PRESENTATION', 'R_MODEPRESEN_UTILISABLE_SAISIE') IS NULL ALTER TABLE v2.MODE_PRESENTATION ADD R_MODEPRESEN_UTILISABLE_SAISIE bit NULL;
-IF OBJECT_ID(N'v2.MANDATAIRE') IS NULL
-    CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_NOM varchar(128) NOT NULL, MNDTR_ACTIF bit NOT NULL);
-IF COL_LENGTH('v2.MANDATAIRE', 'MNDTR_ABREGE') IS NULL ALTER TABLE v2.MANDATAIRE ADD MNDTR_ABREGE varchar(16) NULL;
-IF OBJECT_ID(N'v2.PARTIE') IS NULL
-    CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_INSTN int NOT NULL, PRT_NUM_ORDRE smallint NOT NULL,
-        PRT_CIVILITE varchar(7) NOT NULL, PRT_DESIGNATION varchar(512) NULL, PRT_NOM varchar(512) NULL, PRT_SIREN varchar(10) NULL,
-        PRT_MODE_PRESENTATION varchar(3) NULL, PRT_QUALIF_PARTIE varchar(5) NOT NULL, PRT_DATE_ACTE datetime NULL);
-IF COL_LENGTH('v2.PARTIE', 'PRT_ID_PRTRP') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_PRTRP int NULL;
-IF COL_LENGTH('v2.PARTIE', 'PRT_ABREGE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ABREGE varchar(16) NULL;
 
 -- Les modes de presentation, aux valeurs de RIG_DEV (MODE_PRESENTATION lue le 26/11/2026) : RA represente par avocat (saisie du
 -- representant), EA en personne et assiste (saisie de l'assistant), EP present en personne (ni l'un ni l'autre : le client), R
@@ -64,7 +40,7 @@ INSERT INTO ref.Nationalite (Code, EstActif)
 -- Le code affaire RP13 a 1315001 pour demandeur ; il n'a pas de type de numero de role : aucune instance n'en entre dans MJUD.
 -- Tous ont l'edition de jugement D, comme les 2 302 repertories de RIG_DEV qui n'ont pas E.
 EXEC sp_executesql N'
-INSERT INTO v2.REPERTORIE (PRTRP_ID_PRTRP, PRTRP_ABREGE, PRTRP_CIVILITE, PRTRP_DESIGNATION, PRTRP_ADRESSE_MAIL, PRTRP_ACTIF, PRTRP_ID_CLIEN,
+INSERT INTO jeu.PartieHabituelleV2 (PRTRP_ID_PRTRP, PRTRP_ABREGE, PRTRP_CIVILITE, PRTRP_DESIGNATION, PRTRP_ADRESSE_MAIL, PRTRP_ACTIF, PRTRP_ID_CLIEN,
     PRTRP_ID_MNDTR_POS, PRTRP_MODE_PRESENTATION, PRTRP_TEXTE_ASSISTANCE, PRTRP_ID_ADRBS, PRTRP_EDITION_JUGEMENT) VALUES
     (1315001, ''REP-ALPHA'', ''Me'', ''Cabinet Alpha'', ''alpha@banc.fr'', 1, 99, NULL, ''RA'', N''assiste par X'', NULL, ''D''),
     (1315002, ''REP-BETA'', ''M.'', ''Beta Conseil'', NULL, 0, NULL, NULL, NULL, NULL, NULL, ''D''),

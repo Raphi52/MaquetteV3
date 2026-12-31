@@ -80,18 +80,18 @@ internal static class EditionTribunalDigital
     /// son nom, sinon un document confidentiel partirait chez un autre. Null : ni SIREN ni nom.</summary>
     internal static async Task<DestinataireAnnuaire?> DestinataireAsync(GesteEnCours geste, string code, string valeur, string designation, CancellationToken ct)
     {
-        const string Partie = "SELECT 1 AS Rang, PRT_SIREN AS Siren, PRT_DESIGNATION AS Nom, PRT_DATE_NAISSANCE AS Naissance, PRT_TELEPHONE AS Telephone, PRT_ADRESSE_MAIL AS Courriel, '' AS Cnbf FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v AND PRT_QUALIF_PARTIE NOT LIKE 'I%'",
+        const string Partie = "SELECT 1 AS Rang, Siren, Denomination AS Nom, DateNaissance AS Naissance, Telephone, Courriel, '' AS Cnbf FROM pcol.PartieNommee WHERE NumeroSource = @v AND QualitePartie NOT LIKE 'I%'",
             Procedure = """
                 SELECT 2 AS Rang, ISNULL(d.Siren, n.Siren) AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, '' AS Telephone, '' AS Courriel, '' AS Cnbf
                 FROM pcol.ProcedureCollective AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs' LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier WHERE p.NumeroSource = @v
                 """;
-        string Avocat(string cle) => $"SELECT 3 AS Rang, MNDTR_SIREN AS Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, MNDTR_TELEPHONE AS Telephone, MNDTR_ADRESSE_MAIL AS Courriel, MNDTR_NUMERO_CNBF AS Cnbf FROM v2.MANDATAIRE WHERE {cle} = @v";
+        string Avocat(string cle) => $"SELECT 3 AS Rang, Siren, '' AS Nom, CONVERT(datetime, NULL) AS Naissance, Telephone, Courriel, NumeroCnbf AS Cnbf FROM pcol.AvocatNomme WHERE {cle} = @v";
         var deLaPartie = code.StartsWith("PART_", StringComparison.Ordinal);
         if (valeur.Length == 0 || deLaPartie && code.EndsWith('I')) return null;
         var numero = int.TryParse(valeur, NumberStyles.None, CultureInfo.InvariantCulture, out _);
-        var sql = numero && deLaPartie ? Avocat("MNDTR_ID_MNDTR")
-            : numero && code.Length == 0 ? Avocat("MNDTR_ID_MNDTR") + " AND MNDTR_NOM <> '' AND CHARINDEX(RTRIM(MNDTR_NOM), @d) > 0"
-            : numero ? null : deLaPartie ? Partie : code == "PC" ? Procedure : code.Length == 0 ? $"{Partie} UNION ALL {Procedure} UNION ALL {Avocat("MNDTR_NUMERO_SOURCE")} ORDER BY Rang" : null;
+        var sql = numero && deLaPartie ? Avocat("Id")
+            : numero && code.Length == 0 ? Avocat("Id") + " AND Denomination <> '' AND CHARINDEX(RTRIM(Denomination), @d) > 0"
+            : numero ? null : deLaPartie ? Partie : code == "PC" ? Procedure : code.Length == 0 ? $"{Partie} UNION ALL {Procedure} UNION ALL {Avocat("NumeroSource")} ORDER BY Rang" : null;
         if (sql is null) return null;
         await using var r = await geste.LireAsync(sql, ct, new SqlParameter("@v", valeur), new SqlParameter("@d", designation));
         if (!await r.ReadAsync(ct)) return null;

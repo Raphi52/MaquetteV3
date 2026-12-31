@@ -71,7 +71,6 @@ SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, Nu
 -- Les conditions dont un jumeau ecrirait dans une table que d'autres ecrans lisent SANS filtre (PARTIE : PROC_PARTIES ;
 -- PROCEDURE_COLLECTIVE : PROC_MPC ; DEMANDE SRBE : PROC_SRBE_RAPPEL ; DEPOT_RCS : les ecrans de depots) ne sont pas posees ici :
 -- la requete les lit, ce jeu ne les fait pas varier.
-IF COL_LENGTH('v2.PARTIE', 'PRT_ID_DSRCS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_DSRCS int NULL;
 -- Ce que l'ecrivain ecrit (diligence, relance, demandes) : les colonnes de RIG_DEV que le banc n'a pas encore a ce point.
 -- Reglages, parametre d'edition et groupe de la nature (a l'identique de PROC_DCA_RELANCE.sql et PROC_MDIL.sql).
 IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL

@@ -1770,7 +1770,7 @@ internal static class FacturationV2
             && await RelancesRsurv.Scalaire(geste, """
             SELECT COUNT(*) FROM pcol.Instance AS i JOIN ref.Calendrier AS c ON c.Code = i.Calendrier WHERE i.Id = @i
             """, ct, new SqlParameter("@i", idInstance)) is int k && k > 0;
-        var parties = await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", idInstance)) is int n ? n : 0;
+        var parties = await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.Partie WHERE IdInstance = @i", ct, new SqlParameter("@i", idInstance)) is int n ? n : 0;
         return new FaitsInstance(horsForfait, calendrier, parties > 2);
     }
 
@@ -1780,8 +1780,8 @@ internal static class FacturationV2
     {
         var parQualite = new Dictionary<string, int>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync("""
-            SELECT PRT_QUALIF_PARTIE, COUNT(*) FROM (SELECT DISTINCT PRT_QUALIF_PARTIE, ISNULL(PRT_DESIGNATION, '') AS D, ISNULL(PRT_ID_ADRBS, 0) AS A FROM v2.PARTIE
-                                                     WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE IN ('D', 'F', 'I')) AS x GROUP BY PRT_QUALIF_PARTIE
+            SELECT QualitePartie, COUNT(*) FROM (SELECT DISTINCT QualitePartie, ISNULL(Denomination, '') AS D, ISNULL(IdAdresse, 0) AS A FROM pcol.PartieNommee
+                                                     WHERE IdInstance = @i AND QualitePartie IN ('D', 'F', 'I')) AS x GROUP BY QualitePartie
             """, ct, new SqlParameter("@i", idInstance)))
             while (await r.ReadAsync(ct)) parQualite[r.GetString(0).Trim()] = r.GetInt32(1);
         return NombreArticles(nombre, q => parQualite.GetValueOrDefault(q));
@@ -1817,18 +1817,18 @@ internal static class FacturationV2
         var parties = new List<(int Id, string Qualif, int? Postulant, int? Plaidant, int? Adresse, int? Client, int? Dossier, int? NonInscrit, int? Entreprise,
                                 string Civilite, string Designation, string? Courriel, string? Telephone, string? Siren, DateTime? Naissance)>();
         await using (var r = await geste.LireAsync("""
-            SELECT PRT_ID_PRT, ISNULL(PRT_QUALIF_PARTIE, '') AS Q, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_ID_ADRBS, PRT_ID_CLIEN, PRT_ID_DSRCS,
-                   PRT_ID_NINSC, PRT_ID_RPRTR, ISNULL(PRT_CIVILITE, '') AS Civ, ISNULL(PRT_DESIGNATION, '') AS Designation, PRT_ADRESSE_MAIL,
-                   PRT_TELEPHONE, PRT_SIREN, PRT_DATE_NAISSANCE
-            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+            SELECT Id, ISNULL(QualitePartie, '') AS Q, IdPostulant, IdPlaidant, IdAdresse, IdClient, IdDossierRcs,
+                   NumeroNonInscrit, IdEntreprise, ISNULL(Civilite, '') AS Civ, ISNULL(Denomination, '') AS Designation, Courriel,
+                   Telephone, Siren, DateNaissance
+            FROM pcol.PartieNommee WHERE IdInstance = @i ORDER BY Ordre, Id
             """, ct, new SqlParameter("@i", idInstance)))
             while (await r.ReadAsync(ct))
             {
                 int? Id(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
                 string? Texte(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
-                parties.Add((r.GetInt32(0), FormeLigne.Texte(r, "Q"), Id("PRT_ID_MNDTR_POS"), Id("PRT_ID_MNDTR_PLAI"), Id("PRT_ID_ADRBS"), Id("PRT_ID_CLIEN"),
-                             Id("PRT_ID_DSRCS"), Id("PRT_ID_NINSC"), Id("PRT_ID_RPRTR"), FormeLigne.Texte(r, "Civ"), FormeLigne.Texte(r, "Designation"),
-                             Texte("PRT_ADRESSE_MAIL"), Texte("PRT_TELEPHONE"), Texte("PRT_SIREN"), FormeLigne.DateDe(r, "PRT_DATE_NAISSANCE")));
+                parties.Add((r.GetInt32(0), FormeLigne.Texte(r, "Q"), Id("IdPostulant"), Id("IdPlaidant"), Id("IdAdresse"), Id("IdClient"),
+                             Id("IdDossierRcs"), Id("NumeroNonInscrit"), Id("IdEntreprise"), FormeLigne.Texte(r, "Civ"), FormeLigne.Texte(r, "Designation"),
+                             Texte("Courriel"), Texte("Telephone"), Texte("Siren"), FormeLigne.DateDe(r, "DateNaissance")));
             }
         foreach (var qualite in new[] { "D", "F", "I" })
             foreach (var partie in parties.Where(x => x.Qualif.StartsWith(qualite, StringComparison.Ordinal) && x.Designation.Length > 0))
@@ -1864,7 +1864,7 @@ internal static class FacturationV2
         int? adresse, client;
         string civilite, nom;
         await using (var r = await geste.LireAsync("""
-            SELECT MNDTR_ID_ADRBS, MNDTR_ID_CLIEN, ISNULL(MNDTR_CIVILITE, '') AS Civ, ISNULL(MNDTR_NOM, '') AS Nom FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id
+            SELECT IdAdresse, IdClient, ISNULL(Civilite, '') AS Civ, ISNULL(Denomination, '') AS Nom FROM pcol.AvocatNomme WHERE Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -1885,12 +1885,12 @@ internal static class FacturationV2
     /// client, et l'edition va a ce client (OPE_FACTU_GESTCOM.cs:1448-1500 ; mesure RIG_DEV sur les 105 factures d'enrolement depuis 2025 : 100 a l'avocat, 5 au client).</summary>
     internal static async Task<AvocatFacture?> AvocatFactureAsync(GesteEnCours geste, int id, ClientChoisi client, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT ISNULL(MNDTR_NOM, '') AS Nom, MNDTR_NUMERO_SOURCE, MNDTR_ID_ADRBS, MNDTR_ID_CLIEN, RTRIM(MNDTR_ADRESSE_MAIL) AS Courriel FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id", ct, new SqlParameter("@id", id));
+        await using var r = await geste.LireAsync("SELECT ISNULL(Denomination, '') AS Nom, NumeroSource, IdAdresse, IdClient, RTRIM(Courriel) AS Courriel FROM pcol.AvocatNomme WHERE Id = @id", ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         int? Entier(int i) => r.IsDBNull(i) ? null : Convert.ToInt32(r.GetValue(i), CultureInfo.InvariantCulture);
         var nom = FormeLigne.Texte(r, "Nom").Trim();
         var leSien = client.Id is { } c && Entier(3) == c || client.Type != "C" && nom.Equals(client.Nom.Trim(), StringComparison.OrdinalIgnoreCase);
-        return leSien ? new AvocatFacture(nom, r.IsDBNull(1) || FormeLigne.Texte(r, "MNDTR_NUMERO_SOURCE").Length == 0 ? null : FormeLigne.Texte(r, "MNDTR_NUMERO_SOURCE"), Entier(2), FormeLigne.Texte(r, "Courriel")) : null;
+        return leSien ? new AvocatFacture(nom, r.IsDBNull(1) || FormeLigne.Texte(r, "NumeroSource").Length == 0 ? null : FormeLigne.Texte(r, "NumeroSource"), Entier(2), FormeLigne.Texte(r, "Courriel")) : null;
     }
 
     /// <summary>La civilite et la designation sans civilite du dossier, du non-inscrit ou de l'entreprise d'une partie (DossierRCS.

@@ -46,7 +46,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// INDEX : les clés primaires exceptées, sont cherchées ou jointes pcol.ProcedureCollective.PRCLL_NUM_PC, pcol.Instance.NumeroRole et .IdProcedure,
 /// rcs.Surete.NumeroInscription, rcs.Dossier.IdIdentite, pcol.JugeDesigne.IdProcedure, pcol.MandataireDesigne.IdProcedure,
 /// pcol.Decision.IdInstance, pcol.Evenement.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
-/// VGIDX_TYPE_ENTITE), v2.PARTIE.PRT_ID_INSTN, rcs.PartieSurete.IdSurete, rcs.FormaliteSurete.IdSurete,
+/// VGIDX_TYPE_ENTITE), pcol.Partie.IdInstance, rcs.PartieSurete.IdSurete, rcs.FormaliteSurete.IdSurete,
 /// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, rcs.DemandeObjet.DSSDM_VALEUR_SEQUENCEUR (avec DSSDM_CODE_SEQUENCEUR), v2.DEMANDE_EDITION.DMNED_ID_DMND.
 /// </summary>
 public static class LectureDossierJudiciaire
@@ -114,14 +114,14 @@ public static class LectureDossierJudiciaire
         """;
 
     private const string RequeteParties = $"""
-        SELECT pa.PRT_ID_PRT, pa.PRT_QUALIF_PARTIE, qp.Libelle AS Qualite, COALESCE(NULLIF(LTRIM(RTRIM(pa.PRT_DESIGNATION)), ''), pa.PRT_NOM) AS Nom,
-               pa.PRT_SIREN, s.NumeroGestion, s.Siren, {Designation} AS Designation
-        FROM v2.PARTIE AS pa
-        LEFT JOIN pcol.QualitePartie AS qp ON qp.Code = pa.PRT_QUALIF_PARTIE
-        LEFT JOIN rcs.Dossier AS s ON s.Id = pa.PRT_ID_DSRCS
+        SELECT pa.Id AS PRT_ID_PRT, pa.QualitePartie AS PRT_QUALIF_PARTIE, qp.Libelle AS Qualite, LTRIM(RTRIM(pa.Denomination)) AS Nom,
+               pa.Siren AS PRT_SIREN, s.NumeroGestion, s.Siren, {Designation} AS Designation
+        FROM pcol.PartieNommee AS pa
+        LEFT JOIN pcol.QualitePartie AS qp ON qp.Code = pa.QualitePartie
+        LEFT JOIN rcs.Dossier AS s ON s.Id = pa.IdDossierRcs
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        WHERE pa.PRT_ID_INSTN = @id
-        ORDER BY pa.PRT_QUALIF_PARTIE, pa.PRT_NUM_ORDRE, pa.PRT_ID_PRT
+        WHERE pa.IdInstance = @id
+        ORDER BY pa.QualitePartie, pa.Ordre, pa.Id
         """;
 
     // Les décisions des instances visées (/*instances*/ : la PC, ou l'instance elle-même), la plus récente d'abord.

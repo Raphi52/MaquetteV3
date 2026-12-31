@@ -71,10 +71,10 @@ internal sealed class LecteurSurveillanceIp : ILecteurEcran
                COALESCE(ev.DateMaximale, ev.DateFixe, ev.DateMinimale) AS Echeance,
                (SELECT TOP (1) COALESCE(dj.DateDecision, dj.DatePrevue) FROM pcol.Decision AS dj
                 WHERE dj.IdInstance = i.Id ORDER BY dj.NumeroOrdre, dj.Id) AS DateDecision,
-               (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
-                WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
-               (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
-                WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Defendeur,
+               (SELECT TOP (1) p.Denomination FROM pcol.PartieNommee AS p
+                WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'D%' ORDER BY p.Ordre, p.Id) AS Demandeur,
+               (SELECT TOP (1) p.Denomination FROM pcol.PartieNommee AS p
+                WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'F%' ORDER BY p.Ordre, p.Id) AS Defendeur,
                (SELECT TOP (1) s.DateEvenement FROM pcol.Evenement AS s WHERE s.IdInstance = i.Id
                 AND s.EstSurvenu = 1 AND s.TypeEvenement IN ('ISIGNI','IPSIGNIF') ORDER BY s.DateEvenement) AS Signification,
                COUNT(*) OVER () AS Total

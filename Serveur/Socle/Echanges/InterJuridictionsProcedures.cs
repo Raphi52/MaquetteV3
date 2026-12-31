@@ -387,7 +387,7 @@ public static partial class InterJuridictions
                e.NomDeposant, q.Civilite, q.Nom, q.Prenom, c.LibelleAbrege AS CiviliteAbregee
         FROM pcol.DepotProcedure AS o JOIN pcol.Evenement AS e ON e.Id = o.IdEvenement
              OUTER APPLY (SELECT Civilite, Patronyme AS Nom, Prenom FROM pcol.Juge WHERE e.TypeDeposant = 'JUGE' AND Id = e.IdDeposant
-                          UNION ALL SELECT MNDTR_CIVILITE, MNDTR_NOM, NULL FROM v2.MANDATAIRE WHERE e.TypeDeposant = 'MANDATAIRE' AND MNDTR_ID_MNDTR = e.IdDeposant
+                          UNION ALL SELECT Civilite, Denomination, NULL FROM pcol.AvocatNomme WHERE e.TypeDeposant = 'MANDATAIRE' AND Id = e.IdDeposant
                           UNION ALL SELECT Civilite, Denomination, ComplementDenomination FROM pcol.MandataireNomme WHERE e.TypeDeposant IN ('MANDATAIRE_PC', 'ADMINISTRATEUR') AND Id = e.IdDeposant) AS q
              LEFT JOIN ref.Civilite AS c ON c.Code = q.Civilite
         WHERE o.Id = @id;

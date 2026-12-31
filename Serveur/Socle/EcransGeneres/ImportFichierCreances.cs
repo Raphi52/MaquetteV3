@@ -300,20 +300,19 @@ internal static class ImportFichierCreances
         // GetListMandataireActifByNameAndIdAdrbs (Mandataire.cs:401-430), le plus recent d'abord. Sans adresse, la V2 cherche sur
         // l'adresse 0 (la valeur d'un DBInt vide, CreanceTransitoire.cs:320) : la V3 cherche sur le nom seul et cree sans adresse.
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) MNDTR_ID_MNDTR, MNDTR_CIVILITE, MNDTR_ID_ADRBS FROM v2.MANDATAIRE
-            WHERE MNDTR_ACTIF = 1 AND MNDTR_NOM = @nom{(adresse is null ? "" : " AND MNDTR_ID_ADRBS = @adr")}
-            ORDER BY MNDTR_ID_MNDTR DESC
+            SELECT TOP (1) Id, Civilite, IdAdresse FROM pcol.AvocatNomme
+            WHERE EstActif = 1 AND Denomination = @nom{(adresse is null ? "" : " AND IdAdresse = @adr")}
+            ORDER BY Id DESC
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@adr", (object?)adresse ?? DBNull.Value)))
             if (await r.ReadAsync(ct))
-                return (r.GetInt32(0), Nul(FormeLigne.Texte(r, "MNDTR_CIVILITE").Trim()), CriteresConsultation.EntierDe(r, "MNDTR_ID_ADRBS"));
+                return (r.GetInt32(0), Nul(FormeLigne.Texte(r, "Civilite").Trim()), CriteresConsultation.EntierDe(r, "IdAdresse"));
         // CreateMandataire, sauve avec la creance (Sauve, :552-566) : actif (DEFAULT de RIG_DEV), un numero source neuf. Sans civilite,
-        // la V2 ecrit '' : MNDTR_CIVILITE est NOT NULL (SSDT MANDATAIRE.sql) et DBString.ToSQL rend '' pour une colonne non nullable
-        // (DBObject.cs:120). fix-ok: mesure sur la base de dev le 03/12/2026 -- l'import y echouait (erreur SQL 515, NULL refuse).
+        // la V2 ecrit '' ; en V3 il n'en a pas.
         var civiliteFinale = string.IsNullOrWhiteSpace(civilite) ? null : civilite;
-        var id = await geste.InsererAsync("v2.MANDATAIRE", "MNDTR_ID_MNDTR", new Dictionary<string, object?>
+        var id = await PersonnesRcs.AjouterRoleAsync(geste, "pcol.AvocatNomme", new Dictionary<string, object?>
         {
-            ["MNDTR_CIVILITE"] = civiliteFinale ?? "", ["MNDTR_NOM"] = nom.Trim(), ["MNDTR_ID_ADRBS"] = adresse,
-            ["MNDTR_NUMERO_SOURCE"] = Guid.NewGuid().ToString(), ["MNDTR_ACTIF"] = true,
+            ["Civilite"] = civiliteFinale, ["Denomination"] = nom.Trim(), ["IdAdresse"] = adresse,
+            ["NumeroSource"] = Guid.NewGuid().ToString(), ["EstActif"] = true,
         }, ct);
         return (id, civiliteFinale, adresse);
     }

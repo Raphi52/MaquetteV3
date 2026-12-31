@@ -81,7 +81,7 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
         """;
 
     // Les parties retenues par RIG v2 (ChargerDestinatairesParDefaut, :735-737), et leurs mandataires.
-    private const string PartiesRetenues = "(p.PRT_QUALIF_PARTIE LIKE 'D%' OR p.PRT_QUALIF_PARTIE LIKE 'F%' OR p.PRT_QUALIF_PARTIE LIKE 'I%')";
+    private const string PartiesRetenues = "(p.QualitePartie LIKE 'D%' OR p.QualitePartie LIKE 'F%' OR p.QualitePartie LIKE 'I%')";
 
     // L'instance de la decision et ses instances FILLES (ListeInstancesFilles, :741-746 : leurs parties avec la premiere decision de la
     // fille) : le role joint (NULL pour l'instance meme) et le type de cette decision, qui donne les supplements de l'edition par defaut.
@@ -99,13 +99,13 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     // Ce que l'edition « par defaut » lit (RefreshEditions, DestinataireREDA.cs:403-517) : la qualite de la partie, si elle a un postulant,
     // les documents de son mode de presentation et les supplements du type de la decision liee.
     private const string ParDefaut = """
-        p.PRT_QUALIF_PARTIE AS Qualif, CONVERT(bit, CASE WHEN p.PRT_ID_MNDTR_POS IS NULL THEN 0 ELSE 1 END) AS Postulant,
+        p.QualitePartie AS Qualif, CONVERT(bit, CASE WHEN p.IdPostulant IS NULL THEN 0 ELSE 1 END) AS Postulant,
         mp.R_MODEPRESEN_DOC_DEMANDEUR AS DocD, mp.R_MODEPRESEN_DOC_MAND_DEMANDEUR AS DocMD, mp.R_MODEPRESEN_DOC_DEFENDEUR AS DocF,
         mp.R_MODEPRESEN_DOC_MAND_DEFENDEUR AS DocMF, tl.SupplementGrosse AS SuppG, tl.SupplementCopie AS SuppC,
         tl.SupplementExpedition AS SuppE, ins.RoleJoint
         """;
     private const string JointuresParDefaut = """
-        LEFT JOIN v2.MODE_PRESENTATION AS mp ON mp.R_MODEPRESEN_VALEUR = p.PRT_MODE_PRESENTATION
+        LEFT JOIN v2.MODE_PRESENTATION AS mp ON mp.R_MODEPRESEN_VALEUR = p.ModePresentation
         LEFT JOIN pcol.TypeDecision AS tl ON tl.Code = ins.TypeLie
         """;
     private const string SansParDefaut = """
@@ -123,18 +123,18 @@ internal sealed class LecteurDestinatairesRedaction : IRechercheEcran, IFicheEcr
     // enregistres en destinataire divers.
     private static readonly string Destinataires = $$"""
         SELECT TOP (@plafond) dest.*, COUNT(*) OVER () AS Total FROM (
-            SELECT dj.*, 0 AS Rang, 'P' AS Sorte, p.PRT_ID_PRT AS IdDestinataire, ISNULL(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) AS Nom,
-                   p.PRT_EDITION_JUGEMENT AS Edition, CONVERT(varchar(max), {{AdresseDe("p.PRT_ID_ADRBS")}}) AS Adresse, CONVERT(varchar(20), NULL) AS CodeInst,
+            SELECT dj.*, 0 AS Rang, 'P' AS Sorte, p.Id AS IdDestinataire, p.Denomination AS Nom,
+                   p.PresenceJugement AS Edition, CONVERT(varchar(max), {{AdresseDe("p.IdAdresse")}}) AS Adresse, CONVERT(varchar(20), NULL) AS CodeInst,
                    {{ParDefaut}}
-            FROM {{Decisions}} AS dj {{Instances}} JOIN v2.PARTIE AS p ON p.PRT_ID_INSTN = ins.IdInst AND {{PartiesRetenues}} {{JointuresParDefaut}}
+            FROM {{Decisions}} AS dj {{Instances}} JOIN pcol.PartieNommee AS p ON p.IdInstance = ins.IdInst AND {{PartiesRetenues}} {{JointuresParDefaut}}
             UNION ALL
-            SELECT dj.*, 1, 'M', p.PRT_ID_PRT, m.MNDTR_NOM, p.PRT_MANDATAIRE_EDITION_JUGEMENT, {{AdresseDe("m.MNDTR_ID_ADRBS")}}, NULL, {{ParDefaut}}
-            FROM {{Decisions}} AS dj {{Instances}} JOIN v2.PARTIE AS p ON p.PRT_ID_INSTN = ins.IdInst AND {{PartiesRetenues}}
-            JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS {{JointuresParDefaut}}
+            SELECT dj.*, 1, 'M', p.Id, m.Denomination, p.PresencePostulant, {{AdresseDe("m.IdAdresse")}}, NULL, {{ParDefaut}}
+            FROM {{Decisions}} AS dj {{Instances}} JOIN pcol.PartieNommee AS p ON p.IdInstance = ins.IdInst AND {{PartiesRetenues}}
+            JOIN pcol.AvocatNomme AS m ON m.Id = p.IdPostulant {{JointuresParDefaut}}
             UNION ALL
-            SELECT dj.*, 1, 'L', p.PRT_ID_PRT, m.MNDTR_NOM, p.PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT, {{AdresseDe("m.MNDTR_ID_ADRBS")}}, NULL, {{ParDefaut}}
-            FROM {{Decisions}} AS dj {{Instances}} JOIN v2.PARTIE AS p ON p.PRT_ID_INSTN = ins.IdInst AND {{PartiesRetenues}}
-            JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_PLAI {{JointuresParDefaut}}
+            SELECT dj.*, 1, 'L', p.Id, m.Denomination, p.PresencePlaidant, {{AdresseDe("m.IdAdresse")}}, NULL, {{ParDefaut}}
+            FROM {{Decisions}} AS dj {{Instances}} JOIN pcol.PartieNommee AS p ON p.IdInstance = ins.IdInst AND {{PartiesRetenues}}
+            JOIN pcol.AvocatNomme AS m ON m.Id = p.IdPlaidant {{JointuresParDefaut}}
             UNION ALL
             SELECT dj.*, 2, 'D', dv.Id, dv.Designation, dv.PresenceJugement, dv.BlocAdresse, dv.Nature, {{SansParDefaut}}
             FROM {{Decisions}} AS dj JOIN pcol.DestinataireDecision AS dv ON dv.IdDecision = dj.DCJDC_ID_DCJDC

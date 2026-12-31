@@ -256,9 +256,9 @@ public static class EnrolementsSiteWeb
         if (CreationV2.VerifierDates(saisie) is { } dates) throw new AvocatsAcceptation.Impossible(dates);
         geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.Nature, nature);
         geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.DateActe, acte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "");
-        var avocats = new[] { "PRT_ID_MNDTR_POS", "PRT_ID_MNDTR_PLAI" }.Select(c => demandeurs[0].Reste.GetValueOrDefault(c)).OfType<int>().ToList();
+        var avocats = new[] { "IdPostulant", "IdPlaidant" }.Select(c => demandeurs[0].Reste.GetValueOrDefault(c)).OfType<int>().ToList();
         var prevu = await AvocatsAcceptation.PrevoirAsync(geste, code, nature, codeActe, [.. demandeurs.Concat(defendeurs).Select(p => (p.Qualifiant, p.Designation))], avocats,
-            demandeurs[0].Reste.GetValueOrDefault("PRT_ABREGE") as string, "", recu.DemandeLe.Date, ct);
+            demandeurs[0].Reste.GetValueOrDefault("Abrege") as string, "", recu.DemandeLe.Date, ct);
         var pieces = geste.Demande.Verifier ? [] : await lirePieces(recu.Id, ct);
 
         // La premiere ecriture : les controles sont passes, « Vérifier » s'arrete la.
@@ -317,10 +317,10 @@ public static class EnrolementsSiteWeb
             var (postulant, plaidant) = (Id("IDMANDATAIRE_POSTULANT"), Id("IDMANDATAIRE_PLAIDANT"));
             foreach (var m in new[] { postulant, plaidant }.OfType<int>())
             {
-                await using var r = await geste.LireAsync("SELECT 1 FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @m", ct, new SqlParameter("@m", m));
+                await using var r = await geste.LireAsync("SELECT 1 FROM pcol.Mandataire WHERE Id = @m", ct, new SqlParameter("@m", m));
                 if (!await r.ReadAsync(ct)) throw new AvocatsAcceptation.Impossible($"Le mandataire n° {m} choisi sur le site n'existe pas au greffe.");
             }
-            var reste = new Dictionary<string, object?> { ["PRT_ID_ADRBS"] = Id("IDADRESSEBASE"), ["PRT_DATE_ACTE"] = acte };
+            var reste = new Dictionary<string, object?> { ["IdAdresse"] = Id("IDADRESSEBASE"), ["DateActe"] = acte };
             var (civilite, designation, siren) = (V("CIVILITE"), V("DENOMINATION"), V("SIREN").Replace(" ", "", StringComparison.Ordinal));
             var morale = designation.StartsWith("La société ", StringComparison.Ordinal);
             if (morale) civilite = "PM";
@@ -328,18 +328,18 @@ public static class EnrolementsSiteWeb
             {
                 var connu = await EtapesInstanceV2.RepertorieAsync(geste, abrege, ct) ?? throw new AvocatsAcceptation.Impossible($"La partie répertoriée « {abrege} » n'existe pas au greffe, ou n'est plus active.");
                 (civilite, designation, siren) = (connu.Civilite, connu.Designation, connu.Siren);
-                (reste["PRT_ID_PRTRP"], reste["PRT_ABREGE"], reste["PRT_ID_ADRBS"]) = (connu.Id, connu.Abrege, connu.IdAdresse ?? reste["PRT_ID_ADRBS"]);
+                (reste["IdRepertoire"], reste["Abrege"], reste["IdAdresse"]) = (connu.Id, connu.Abrege, connu.IdAdresse ?? reste["IdAdresse"]);
                 postulant ??= connu.Postulant;
             }
             else if (siren.Length > 0 && await SocieteAsync(geste, siren, ct) is { } societe)
             {
-                (reste["PRT_ID_RPRTR"], reste["PRT_FORME_JURIDIQUE_UTI"], reste["PRT_ID_ADRBS"]) = (societe.IdEntreprise, societe.Forme, reste["PRT_ID_ADRBS"] ?? societe.IdAdresse);
+                (reste["IdEntreprise"], reste["FormeJuridique"], reste["IdAdresse"]) = (societe.IdEntreprise, societe.Forme, reste["IdAdresse"] ?? societe.IdAdresse);
                 if (societe.Denomination is not null) (civilite, designation) = ("PM", await CreationV2.NomAvecFormeJuridiqueAsync(geste, societe.Denomination, societe.Forme, true, ct));
             }
             else if (morale) designation = await NomSaisiAsync(geste, designation["La société ".Length..].Trim(), ct);
             if (designation.Length == 0) throw new AvocatsAcceptation.Impossible($"Un {cote.ToLowerInvariant()} de l'enrôlement n'a pas de nom.");
-            (reste["PRT_ID_MNDTR_POS"], reste["PRT_ID_MNDTR_PLAI"]) = (postulant, plaidant);
-            reste["PRT_MODE_PRESENTATION"] = V("MODE_PRESENTATION") is { Length: > 0 } mode ? mode : postulant is null && plaidant is null ? "A" : "RA";
+            (reste["IdPostulant"], reste["IdPlaidant"]) = (postulant, plaidant);
+            reste["ModePresentation"] = V("MODE_PRESENTATION") is { Length: > 0 } mode ? mode : postulant is null && plaidant is null ? "A" : "RA";
             parties.Add(new AcceptationEnrolement.Partie(qualifiant, civilite, designation, siren, reste));
         }
         return parties.Count > 0 ? parties : throw new AvocatsAcceptation.Impossible($"L'enrôlement du site n'a aucun {cote.ToLowerInvariant()}.");
@@ -390,7 +390,7 @@ public static class EnrolementsSiteWeb
             foreach (XmlNode n in parties)
             {
                 if (MessagesExtelia.Valeur(n, cote + "_ABREGE").Trim() is { Length: > 0 } abrege)
-                    await Verifier("SELECT 1 FROM v2.REPERTORIE WHERE PRTRP_ABREGE = @v AND PRTRP_ACTIF = 1", abrege, $"Partie répertoriée inconnue ou inactive : {abrege}");
+                    await Verifier("SELECT 1 FROM rcs.PartieHabituelle WHERE Abrege = @v AND EstActif = 1", abrege, $"Partie répertoriée inconnue ou inactive : {abrege}");
                 if (MessagesExtelia.Valeur(n, cote + "_SIREN").Trim() is { Length: > 0 } siren)
                     await Verifier("SELECT 1 FROM rcs.Dossier AS d LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE ISNULL(d.Siren, e.SirenDeclare) = @v UNION ALL SELECT 1 FROM rcs.Identite WHERE SirenDeclare = @v", siren, $"Aucune entreprise connue du greffe pour le SIREN {siren} : la partie garde le nom tapé par l'avocat");
             }

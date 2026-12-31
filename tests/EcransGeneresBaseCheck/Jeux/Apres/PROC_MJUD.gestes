@@ -180,7 +180,7 @@ resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : défendeur n° 2 ajouté (« GAMMA BANC SAS ») ; demande D{QUANTIEME}
 fiche: 1200001
 Parties › Défendeurs › 2 = 2 | F | GAMMA BANC SAS | 412 120 003 | RA
-controle: SELECT CONCAT(PRT_QUALIF_PARTIE, '|', PRT_NUM_ORDRE, '|', PRT_CIVILITE, '|', PRT_DESIGNATION, '|', PRT_NOM, '|', PRT_SIREN, '|', PRT_MODE_PRESENTATION, '|', PRT_EDITION_JUGEMENT, '|', LEN(PRT_NUMERO_SOURCE)) FROM v2.PARTIE WHERE PRT_ID_INSTN = 1200001 AND PRT_DESIGNATION = 'GAMMA BANC SAS' => F|2|PM|GAMMA BANC SAS|GAMMA BANC SAS|412120003|RA|D|36
+controle: SELECT CONCAT(PRT_QUALIF_PARTIE, '|', PRT_NUM_ORDRE, '|', PRT_CIVILITE, '|', PRT_DESIGNATION, '|', PRT_NOM, '|', PRT_SIREN, '|', PRT_MODE_PRESENTATION, '|', PRT_EDITION_JUGEMENT, '|', LEN(PRT_NUMERO_SOURCE)) FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = 1200001 AND PRT_DESIGNATION = 'GAMMA BANC SAS' => F|2|PM|GAMMA BANC SAS|GAMMA BANC SAS|412120003|RA|D|36
 controle: SELECT INSTN_NOM_COURANT FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200001 => ALPHA BANC c/ BETA BANC
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Instance judiciaire' AND Famille = 'affaire' AND Verbe = 'a cree' AND Objet = 'le défendeur n° 2 de l''instance 2026J12001' => 1
 ---
@@ -213,7 +213,7 @@ valeur: Parties › N° de la partie = 2
 valeur: Parties › Supprimer la partie = oui
 resultat: fait
 contient: défendeur n° 2 supprimé ; demande D{QUANTIEME}
-controle: SELECT STRING_AGG(CONCAT(PRT_NUM_ORDRE, ':', PRT_DESIGNATION), ',') WITHIN GROUP (ORDER BY PRT_NUM_ORDRE) FROM v2.PARTIE WHERE PRT_ID_INSTN = 1200001 AND LEFT(PRT_QUALIF_PARTIE, 1) = 'F' => 1:BETA Jean,2:DELTA BANC SAS
+controle: SELECT STRING_AGG(CONCAT(PRT_NUM_ORDRE, ':', PRT_DESIGNATION), ',') WITHIN GROUP (ORDER BY PRT_NUM_ORDRE) FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = 1200001 AND LEFT(PRT_QUALIF_PARTIE, 1) = 'F' => 1:BETA Jean,2:DELTA BANC SAS
 controle: SELECT INSTN_NOM_COURANT FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200001 => ALPHA BANC c/ BETA BANC
 ---
 # 42-5. Un prochain appel le 15/06/2099 a la chambre CH42 : elle y a deux audiences (14:00, 16:00), l'heure en rouge. Jumeau : 42-6.
@@ -351,7 +351,7 @@ valeur: Parties › Aide juridictionnelle = Partielle
 valeur: Parties › Numéro AJ = AJ-42
 resultat: fait
 contient: défendeur n° 2 modifié, avocat ARD15, adresse écrite ; demande D{QUANTIEME}
-controle: SELECT CONCAT(p.PRT_ID_MNDTR_POS, '|', p.PRT_REFERENCES_MANDATAIRE, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', p.PRT_DELIVRANCE, '|', CONVERT(int, p.PRT_AIDE_JURIDIC_PARTIELLE), '|', CONVERT(int, p.PRT_AIDE_JURIDIC_TOTALE), '|', p.PRT_AIDE_JURIDIC_NUM) FROM v2.PARTIE AS p JOIN rcs.Adresse AS a ON a.Id = p.PRT_ID_ADRBS WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'DELTA BANC SAS' => 1500101|REF42|12 RUE DU BANC|38000|GRENOBLE|D12|1|0|AJ-42
+controle: SELECT CONCAT(p.PRT_ID_MNDTR_POS, '|', p.PRT_REFERENCES_MANDATAIRE, '|', a.NomVoie, '|', a.CodePostal, '|', a.Localite, '|', p.PRT_DELIVRANCE, '|', CONVERT(int, p.PRT_AIDE_JURIDIC_PARTIELLE), '|', CONVERT(int, p.PRT_AIDE_JURIDIC_TOTALE), '|', p.PRT_AIDE_JURIDIC_NUM) FROM jeu.PartieNommeeV2 AS p JOIN rcs.Adresse AS a ON a.Id = p.PRT_ID_ADRBS WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'DELTA BANC SAS' => 1500101|REF42|12 RUE DU BANC|38000|GRENOBLE|D12|1|0|AJ-42
 ---
 # 42-16 bis. Le greffe ou la partie est immatriculee, hors du ressort (cboCodeGreffe, OPE_PARTIE.cs:369) : la meme zone que dans PROC_OPE (lot 34 du plan-9ec7f16d).
 geste: Enregistrer
@@ -361,7 +361,7 @@ valeur: Parties › N° de la partie = 2
 valeur: Parties › Greffe d'immatriculation = 6901
 resultat: fait
 contient: défendeur n° 2 modifié
-controle: SELECT p.PRT_CODE_GREFFE FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'DELTA BANC SAS' => 6901
+controle: SELECT p.PRT_CODE_GREFFE FROM jeu.PartieNommeeV2 AS p WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'DELTA BANC SAS' => 6901
 ---
 # 42-17. Un demandeur personne physique ne dans une commune que la France n'a pas : le lieu de naissance en rouge (_VerifierNaissance,
 #        OPE_PARTIE.cs:2131-2141), rien n'est ecrit. Jumeau : 42-18.
@@ -391,7 +391,7 @@ valeur: Parties › Pays de naissance = FRA
 valeur: Parties › Répertorier sous l'abrégé = REP42
 resultat: fait
 contient: demandeur n° 2 ajouté (« OMEGA Paul »), répertorié sous l'abrégé REP42 ; demande D{QUANTIEME}
-controle: SELECT CONCAT(CONVERT(char(8), p.PRT_DATE_NAISSANCE, 112), '|', p.PRT_LIEU_NAISSANCE, '|', p.PRT_DEPARTEMENT_NAISS, '|', p.PRT_PAYS, '|', r.PRTRP_ABREGE, '|', r.PRTRP_CIVILITE, '|', r.PRTRP_DESIGNATION, '|', CONVERT(int, r.PRTRP_ACTIF)) FROM v2.PARTIE AS p JOIN v2.REPERTORIE AS r ON r.PRTRP_ID_PRTRP = p.PRT_ID_PRTRP WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'OMEGA Paul' => 19800504|NICE|06|FRA|REP42|MR|OMEGA Paul|1
+controle: SELECT CONCAT(CONVERT(char(8), p.PRT_DATE_NAISSANCE, 112), '|', p.PRT_LIEU_NAISSANCE, '|', p.PRT_DEPARTEMENT_NAISS, '|', p.PRT_PAYS, '|', r.PRTRP_ABREGE, '|', r.PRTRP_CIVILITE, '|', r.PRTRP_DESIGNATION, '|', CONVERT(int, r.PRTRP_ACTIF)) FROM jeu.PartieNommeeV2 AS p JOIN jeu.PartieHabituelleV2 AS r ON r.PRTRP_ID_PRTRP = p.PRT_ID_PRTRP WHERE p.PRT_ID_INSTN = 1200001 AND p.PRT_DESIGNATION = 'OMEGA Paul' => 19800504|NICE|06|FRA|REP42|MR|OMEGA Paul|1
 controle: SELECT INSTN_NOM_COURANT FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = 1200001 => ALPHA BANC c/ BETA BANC
 ---
 # 42-19. L'appel n° 1 (02/03/2020) est passe : RIG v2 le montre en lecture seule (OPE_APP_AFFAIRE_AUDIENCE.cs:152-158), son n° en rouge.

@@ -112,7 +112,7 @@ internal static partial class BancJudiciaire
         await Copier(b, "SELECT * FROM dbo.PREVENTION", "v2.PREVENTION");
         await Copier(b, "SELECT * FROM dbo.MESURE", "v2.MESURE");
         await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_DATE_ENROLEMENT FROM dbo.INSTANCE", "jeu.InstanceV2");
-        await Copier(b, "SELECT PRT_ID_PRT, PRT_ID_INSTN, PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_DESIGNATION FROM dbo.PARTIE WHERE PRT_NUM_ORDRE <= 3 OR PRT_QUALIF_PARTIE NOT LIKE '%1'", "v2.PARTIE");
+        await Copier(b, "SELECT PRT_ID_PRT, PRT_ID_INSTN, PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_DESIGNATION FROM dbo.PARTIE WHERE PRT_NUM_ORDRE <= 3 OR PRT_QUALIF_PARTIE NOT LIKE '%1'", "jeu.PartieNommeeV2");
         await Copier(b, "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC", "v2.TRIBUNAL_DIGITAL_NATURE_DOC");
         int memesNumeros = 0, memesNoms = 0;
         var refuses = new List<string>();

@@ -351,7 +351,7 @@ internal static partial class LiensDuJeu
     {
         await DemandesAsync(connexion);
         await ExecuterAsync(connexion, string.Concat(new[] { "Demande", "DemandeObjet", "LienDemande" }.Concat(Simples.Select(s => s.V3)).Select(t => $"ALTER TABLE rcs.{t} NOCHECK CONSTRAINT ALL;")
-            .Concat(DesProcedures.Select(Ecrite).Distinct().Select(t => $"IF OBJECT_ID(N'{t}') IS NOT NULL ALTER TABLE {t} NOCHECK CONSTRAINT ALL;"))));
+            .Concat(DesProcedures.Select(Ecrite).Append("pcol.Representation").Distinct().Select(t => $"IF OBJECT_ID(N'{t}') IS NOT NULL ALTER TABLE {t} NOCHECK CONSTRAINT ALL;"))));
     }
 
     /// <summary>Ou un banc pose une table V2 qui n'existe plus : les demandes, leurs objets et les tables <see cref="Simples"/> vont dans leur vue (jeu.DemandeV2, jeu.AffaireV2...) ; toute autre reste elle-meme.</summary>

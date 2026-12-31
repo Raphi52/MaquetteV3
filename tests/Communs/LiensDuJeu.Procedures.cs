@@ -56,6 +56,8 @@ internal static partial class LiensDuJeu
     {
         "CMPST_ID_PRQTR" => $"(SELECT q.Id FROM pcol.Parquetier AS q WHERE q.Numero = {i}.{c.V2})",
         "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" => $"ISNULL({i}.{c.V2}, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = {i}.{c.V2[..5]}_ID_NINSC))",
+        "PRT_DESIGNATION" => $"COALESCE(NULLIF({i}.PRT_DESIGNATION, ''), {i}.PRT_NOM)",
+        "PRTRP_DESIGNATION" => $"COALESCE(NULLIF({i}.PRTRP_DESIGNATION, ''), {i}.PRTRP_NOM)",
         _ when c.V3 == "IdCompte" => $"(SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = {i}.{c.V2})",
         _ when t is Organes.Role && CodesDunRole.Contains(c.V3) => $"NULLIF({i}.{c.V2}, '')",
         _ when ReferenceEquals(t.Conversions.GetValueOrDefault(c.V2), Conversion.VideEnNull) => $"NULLIF({i}.{c.V2}, '')",
@@ -129,7 +131,8 @@ internal static partial class LiensDuJeu
                 DELETE l FROM #l{t.V3} AS l WHERE EXISTS (SELECT 1 FROM {Ecrite(t)} AS t WHERE t.{cle} = l.{cle});
                 {Identite("ON")}
                 INSERT INTO {Ecrite(t)} (' + @d + N') SELECT ' + @x + N' FROM #l{t.V3} AS l;
-                {Identite("OFF")}';
+                {Identite("OFF")}
+                {(t == PartiesInstance.Partie ? Echappe(PoserAvocats) : "")}';
             EXEC (@s);
             """;
     }
@@ -138,9 +141,9 @@ internal static partial class LiensDuJeu
     private static string Correction(CarteTable t)
     {
         var (vue, cle) = ($"{t.V3}V2", t.ColonneV3(t.CleV2) ?? Cle(t));
-        var gestes = t.Colonnes.Where(c => c.V3 != cle)
+        var gestes = t.Colonnes.Where(c => c.V3 != cle && !(t == PartiesInstance.Partie && AutrePart.Contains(c.V3)))
             .Select(c => $"IF UPDATE({c.V2}){(c.V2 is "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" ? $" OR UPDATE({c.V2[..5]}_ID_NINSC)" : "")} UPDATE {(t is Organes.Role && DuNom.Contains(c.V3) ? $"n SET {(c.V3 == "Siren" ? "SirenDeclare" : c.V3)}" : $"d SET {c.V3}")} = {Dite(t, c, "i")}"
                 + $" FROM {Ecrite(t)} AS d JOIN inserted AS i ON {EstLaLigne(t, "d", "i." + t.CleV2)}{(t is Organes.Role && DuNom.Contains(c.V3) ? " JOIN rcs.Identite AS n ON n.Id = d.IdIdentite" : "")};");
-        return $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.Corriger{vue}') IS NULL EXEC (N'CREATE TRIGGER jeu.Corriger{vue} ON jeu.{vue} INSTEAD OF UPDATE AS SET NOCOUNT ON; {(t.V2 == "INSTANCE" ? "SELECT INSTN_ID_AFFRE AS IdAffaire INTO #lInstance FROM inserted; " + AffairesNommees : "")}{Echappe(string.Join(" ", gestes))}');";
+        return $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.Corriger{vue}') IS NULL EXEC (N'CREATE TRIGGER jeu.Corriger{vue} ON jeu.{vue} INSTEAD OF UPDATE AS SET NOCOUNT ON; {(t == PartiesInstance.Partie ? Echappe(CorrigerPartie.Replace("@dossier", SonDossier("i"), StringComparison.Ordinal).Replace("@avocats", PoserAvocats, StringComparison.Ordinal)) : "")}{(t.V2 == "INSTANCE" ? "SELECT INSTN_ID_AFFRE AS IdAffaire INTO #lInstance FROM inserted; " + AffairesNommees : "")}{Echappe(string.Join(" ", gestes))}');";
     }
 }

@@ -39,7 +39,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - pcol.Instance (Instance.CreateInstance(code, nature, « 0 », « 1 »), Instance.cs:3372-3385 ; PrepaInstance, :274-282) : saisine,
 ///     enrolement et acte du jour, acte de saisine du reglage, type d'instance du code affaire, numero source neuf ; role de la serie
 ///     du code affaire, annee en cours, et repertoire general JGAFF (:493-500) ; nom courant « demandeur # defendeur » ;
-///   - v2.PARTIE, trois parties (PrepaParties, :289-343) : le DEMANDEUR du reglage (DesignationDemandeur, CiviliteDemandeur,
+///   - pcol.Partie, trois parties (PrepaParties, :289-343) : le DEMANDEUR du reglage (DesignationDemandeur, CiviliteDemandeur,
 ///     qualifiant D) ; le DEFENDEUR, le dossier (Partie.CreatePartie(numOrdre, DossierRCS), Partie.cs:453-487 : presentation « A »,
 ///     designation, SIREN, civilite « PM » et forme juridique d'une personne morale, l'entreprise, le dossier, l'adresse du siege) ;
 ///     l'INTERVENANT, le premier dirigeant representant legal vivant (DossierRCS.GetDirigeantsRepresentantLegauxVivants,
@@ -505,37 +505,35 @@ internal static class InjonctionsIsurv
         static string? Couper(string? s, int n) => s is null ? null : s.Length <= n ? s : s[..n];   // Instance.TronquageAuto (PROC_ISURV.cs:579)
         var parties = new List<(string Qualif, Dictionary<string, object?> Valeurs)>
         {
-            ("D", new() { ["PRT_DESIGNATION"] = demandeur, ["PRT_NOM"] = demandeur, ["PRT_CIVILITE"] = Couper(reglages["CiviliteDemandeur"], 7) }),
+            ("D", new() { ["Denomination"] = demandeur, ["Civilite"] = Couper(reglages["CiviliteDemandeur"], 7) }),
             ("F", new()
             {
-                ["PRT_DESIGNATION"] = d.Defendeur, ["PRT_NOM"] = d.Defendeur, ["PRT_SIREN"] = d.Siren,
-                ["PRT_CIVILITE"] = Couper(d.Civilite, 7), ["PRT_FORME_JURIDIQUE_UTI"] = d.FormeJuridique, ["PRT_DATE_NAISSANCE"] = d.DateNaissance,
-                ["PRT_ID_DSRCS"] = d.Id, ["PRT_ID_RPRTR"] = d.IdEntreprise, ["PRT_ID_ADRBS"] = d.IdAdresse,
+                ["Denomination"] = d.Defendeur, ["Siren"] = d.Siren,
+                ["Civilite"] = Couper(d.Civilite, 7), ["FormeJuridique"] = d.FormeJuridique, ["DateNaissance"] = d.DateNaissance,
+                ["IdDossierRcs"] = d.Id, ["IdEntreprise"] = d.IdEntreprise, ["IdAdresse"] = d.IdAdresse,
             }),
         };
         if (d.Intervenant is { } intervenant)
             parties.Add(("I", new()
             {
-                ["PRT_DESIGNATION"] = intervenant.Nom, ["PRT_NOM"] = intervenant.Nom, ["PRT_CIVILITE"] = Couper(intervenant.Civilite, 7),
-                ["PRT_SIREN"] = intervenant.Siren, ["PRT_DATE_NAISSANCE"] = intervenant.DateNaissance,
-                ["PRT_LIEU_NAISSANCE"] = Couper(intervenant.Lieu, 50), ["PRT_DEPARTEMENT_NAISS"] = Couper(intervenant.Departement, 3),
-                ["PRT_ARROND_NAISSANCE"] = Couper(intervenant.Arrondissement, 2), ["PRT_PAYS"] = Couper(intervenant.Pays, 3),
-                ["PRT_ID_ADRBS"] = intervenant.IdAdresse,
+                ["Denomination"] = intervenant.Nom, ["Civilite"] = Couper(intervenant.Civilite, 7),
+                ["Siren"] = intervenant.Siren, ["DateNaissance"] = intervenant.DateNaissance,
+                ["LieuNaissance"] = Couper(intervenant.Lieu, 50), ["DepartementNaissance"] = Couper(intervenant.Departement, 3),
+                ["ArrondissementNaissance"] = Couper(intervenant.Arrondissement, 2), ["PaysNaissance"] = Couper(intervenant.Pays, 3),
+                ["IdAdresse"] = intervenant.IdAdresse,
             }));
-        // Le numero source de chaque partie (le constructeur Partie(codeGreffe), Partie.cs:410) : les colonnes que la table du greffe porte
-        // (une base de banc n'en a qu'une partie).
-        var colPartie = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
+        // Le numero source de chaque partie : le constructeur Partie(codeGreffe), Partie.cs:410.
         foreach (var (qualif, valeurs) in parties)
         {
-            if (colPartie.Contains("PRT_NUMERO_SOURCE")) valeurs["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant();
-            valeurs["PRT_ID_INSTN"] = idInstance;
-            valeurs["PRT_NUM_ORDRE"] = (short)1;
-            valeurs["PRT_QUALIF_PARTIE"] = qualif;
-            valeurs["PRT_COPIE_DECISION"] = true;
-            valeurs["PRT_EDITION_JUGEMENT"] = "D";
-            valeurs["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D";
-            valeurs["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D";
-            await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", valeurs.Where(v => v.Value is not null).ToDictionary(v => v.Key, v => v.Value), ct);
+            valeurs["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant();
+            valeurs["IdInstance"] = idInstance;
+            valeurs["Ordre"] = (short)1;
+            valeurs["QualitePartie"] = qualif;
+            valeurs["AvecCopieDecision"] = true;
+            valeurs["PresenceJugement"] = "D";
+            valeurs["PresencePostulant"] = "D";
+            valeurs["PresencePlaidant"] = "D";
+            await Parties.AjouterAsync(geste, valeurs, ct);
         }
 
         // fix-ok: trois manques mesures en rejouant 40 vraies injonctions tirees au sort (lot 10 du plan-9ec7f16d, 23/12/2026) -- le texte de l'acte de saisine, la presentation du

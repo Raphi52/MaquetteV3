@@ -391,9 +391,9 @@ public static partial class TransmissionsInfogreffe
     private static async Task<XElement?> RepresentantAsync(SqlConnection cn, PieceJudiciaire p, CancellationToken ct)
     {
         var l = await LigneAsync(cn, """
-            SELECT TOP (1) ISNULL(m.MNDTR_NUMERO_CNBF, m.MNDTR_NUMERO_CNBF_STRUCTURE) AS Cnbf, t.PRT_QUALIF_PARTIE, t.PRT_SIREN, t.PRT_CIVILITE, t.PRT_DESIGNATION
-            FROM v2.PARTIE AS t JOIN pcol.Instance AS i ON i.Id = t.PRT_ID_INSTN JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = @id AND m.MNDTR_ID_MNDTR IN (t.PRT_ID_MNDTR_POS, t.PRT_ID_MNDTR_PLAI)
-            WHERE i.Id = @instance ORDER BY t.PRT_QUALIF_PARTIE, t.PRT_ID_PRT
+            SELECT TOP (1) ISNULL(m.NumeroCnbf, m.NumeroCnbfStructure) AS Cnbf, t.QualitePartie AS PRT_QUALIF_PARTIE, t.Siren AS PRT_SIREN, t.Civilite AS PRT_CIVILITE, t.Denomination AS PRT_DESIGNATION
+            FROM pcol.PartieNommee AS t JOIN pcol.Instance AS i ON i.Id = t.IdInstance JOIN pcol.Mandataire AS m ON m.Id = @id AND m.Id IN (t.IdPostulant, t.IdPlaidant)
+            WHERE i.Id = @instance ORDER BY t.QualitePartie, t.Id
             """, p.IdDeposant, ct, ("@instance", p.IdEntite));
         if (l is null || l.Texte("Cnbf").Length == 0) return null;
         var (civilite, designation) = (l.Texte("PRT_CIVILITE"), l.Texte("PRT_DESIGNATION"));

@@ -31,7 +31,7 @@ resultat: fait
 contient: 1 créance intégrée dans la base du greffe : CREANCIER CONTESTE D (contestation) ; 0 créance en erreur.
 contient: Contestation de CREANCIER CONTESTE D : instance
 controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202104 AND INSTN_CODE_AFFAIRE = 'KCC7' AND INSTN_NATURE_AFFAIRE = 'CEC' AND INSTN_CODE_ACTE_PROCE = 'QRE' AND INSTN_QUALIF_JURIDICTION = 'K' AND INSTN_QUALIF_PROCEDURE = '7' AND INSTN_TYPE_INSTANCE = 'JC' AND INSTN_NUM_REP_GENERAL IS NOT NULL => 1
-controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN PRT_QUALIF_PARTIE = 'D' THEN 1 ELSE 0 END), '|', SUM(CASE WHEN PRT_QUALIF_PARTIE = 'F' THEN 1 ELSE 0 END)) FROM v2.PARTIE WHERE PRT_ID_INSTN = (SELECT INSTN_ID_INSTN FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202104) => 2|1|1
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CASE WHEN PRT_QUALIF_PARTIE = 'D' THEN 1 ELSE 0 END), '|', SUM(CASE WHEN PRT_QUALIF_PARTIE = 'F' THEN 1 ELSE 0 END)) FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = (SELECT INSTN_ID_INSTN FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202104) => 2|1|1
 controle: SELECT CONCAT(a.IdAudience, '|', a.TypeClassement, '|', a.HeureAppel, '|', a.EtatRetour, '|', a.NumeroOrdre) FROM pcol.AppelAffaire AS a JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = a.IdInstance WHERE i.INSTN_ID_CRTRA = 2202104 => 990101|CCBER|12:00|A|1
 controle: SELECT STRING_AGG(e.EVNPR_CODE_EVE_PRO, ',') WITHIN GROUP (ORDER BY e.EVNPR_ID_EVNPR) FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 => 2CONCECDEB,2CONCEC
 controle: SELECT CASE WHEN e.EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', convocation du débiteur devant le Juge Commissaire pour contestation de créances') THEN 'oui' ELSE 'non' END FROM jeu.EvenementV2 AS e JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = e.EVNPR_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND e.EVNPR_CODE_EVE_PRO = '2CONCECDEB' => oui
@@ -48,9 +48,9 @@ controle: SELECT CASE WHEN e.EVNPR_TEXTE_CONVOC = N'Convocation du banc : la sé
 # C5. L'affaire porte le creancier SEUL (INSTN_NOM_COURANT = CRTRA_NOM_CR, IntegrationCreances.cs:232 ; 5 087 instances KCC7 sur 5 205 depuis 2025 dans RIG_DEV, les
 # autres renommees ensuite) ; le debiteur se presente « A » (Partie.cs:408) ; le texte de l'acte (Instance.ConstruireTexteActeSaisine) ; la premiere audience, celle du cabinet.
 controle: SELECT CONCAT(INSTN_NOM_COURANT, '|', REPLACE(INSTN_TEXTE_ACTE, CONVERT(varchar(10), INSTN_DATE_ACTE, 103), 'sa date'), '|', CONVERT(varchar(10), INSTN_PREMIERE_AUDIENCE, 103)) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202104 => CREANCIER CONTESTE D|requête du représentant des créanciers du sa date|15/01/2099
-controle: SELECT p.PRT_MODE_PRESENTATION FROM v2.PARTIE AS p JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND p.PRT_QUALIF_PARTIE = 'F' => A
+controle: SELECT p.PRT_MODE_PRESENTATION FROM jeu.PartieNommeeV2 AS p JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND p.PRT_QUALIF_PARTIE = 'F' => A
 # C6. Chaque partie a son numero source, distinct (Partie.cs:410) : sans lui, un creancier sans mandataire n'etait convoque par aucun courrier (« Convoc créancier », PART_D).
-controle: SELECT COUNT(DISTINCT p.PRT_NUMERO_SOURCE) FROM v2.PARTIE AS p JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND LEN(p.PRT_NUMERO_SOURCE) = 36 => 2
+controle: SELECT COUNT(DISTINCT p.PRT_NUMERO_SOURCE) FROM jeu.PartieNommeeV2 AS p JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = p.PRT_ID_INSTN WHERE i.INSTN_ID_CRTRA = 2202104 AND LEN(p.PRT_NUMERO_SOURCE) = 36 => 2
 # C1. Validee, donc datee (le declencheur T_DEMANDE_VALIDATION de RIG v2, DEMANDE.sql:189-215).
 # C3. Son numero est le role de l'affaire, ses numeros la procedure puis le role (CreanceTransitoire.SauveImportation, :1074-1079) ; liee a l'affaire (2J), a la procedure (2P) et a
 # l'evenement de sa premiere edition (2V : 2CONCECDEB pour la premiere du lot, 2CONCEC ensuite ; 4 236 sur 4 236 dans RIG_DEV).
@@ -95,6 +95,14 @@ resultat: fait
 contient: Contestation de CREANCIER SANS DATE : instance
 controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id), '|', (SELECT STRING_AGG(s.Nature, ',') FROM jeu.DemandeObjet AS s WHERE s.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Contestation créance CREANCIER SANS DATE' => 0|Procedure
 controle: SELECT CONCAT(CONVERT(varchar(10), i.INSTN_DATE_ACTE, 103), '|', i.INSTN_TEXTE_ACTE, '|', CONVERT(varchar(10), t.CRTRA_DATE_ACTE, 103)) FROM jeu.InstanceV2 AS i JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA WHERE i.INSTN_ID_CRTRA = 2202114 => 05/11/2026|requête du représentant des créanciers du 05/11/2026|05/11/2026
+---
+# 14g. Lot 31 du plan-ed72ac5b : une civilite que la liste n'a pas est refusee sur sa ligne, la partie ne pourrait pas la porter (FK_Identite_Civilite). Jumeau accepte : bloc 14f (« PM »).
+geste: Agir Intégrer les créances sélectionnées
+ids: 2202118
+valeur: Sans aucune édition = oui
+resultat: refuse
+erreur: ligne 2202118 = CREANCIER MAL NOMME : « SOCIETE » n'est pas une civilité de la liste (MR ou MME).
+controle: SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_CRTRA = 2202118 => 0
 ---
 # 14b. Lot 27 : le juge du defaut doit etre connu et actif. « INCONNU-DEMO » est refuse en champ rouge (ContestationsCreancesV2.cs, ChampJuge), rien n'est ecrit. Jumeau accepte : bloc 15 (juge JEN27).
 geste: Agir Intégrer les créances sélectionnées

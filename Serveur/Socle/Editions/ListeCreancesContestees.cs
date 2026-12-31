@@ -29,12 +29,12 @@ public static class ListeCreancesContestees
         foreach (var id in instances)
         {
             await using var cmd = new SqlCommand("""
-                SELECT i.NumeroRole AS INSTN_NUM_ROLE, t.CRTRA_TOTAL_DECLARE, t.CRTRA_REJETE, t.CRTRA_OBSERVATIONS, p.PRT_CIVILITE, p.PRT_NOM, c.LibelleAbrege AS Civilite,
+                SELECT i.NumeroRole AS INSTN_NUM_ROLE, t.CRTRA_TOTAL_DECLARE, t.CRTRA_REJETE, t.CRTRA_OBSERVATIONS, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION, c.LibelleAbrege AS Civilite,
                        a.*, tv.Libelle AS LibelleVoie, py.Libelle AS LibellePays
                 FROM pcol.Instance AS i LEFT JOIN v2.CREANCE_TRANSITOIRE AS t ON t.CRTRA_ID_CRTRA = i.IdCreanceTransitoire
-                OUTER APPLY (SELECT TOP (1) x.PRT_CIVILITE, x.PRT_NOM, x.PRT_ID_ADRBS FROM v2.PARTIE AS x WHERE x.PRT_ID_INSTN = i.Id AND x.PRT_QUALIF_PARTIE = 'D' ORDER BY x.PRT_NUM_ORDRE, x.PRT_ID_PRT) AS p
-                LEFT JOIN ref.Civilite AS c ON c.Code = p.PRT_CIVILITE
-                LEFT JOIN rcs.Adresse AS a ON a.Id = p.PRT_ID_ADRBS LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = a.Pays
+                OUTER APPLY (SELECT TOP (1) x.Civilite, x.Denomination, x.IdAdresse FROM pcol.PartieNommee AS x WHERE x.IdInstance = i.Id AND x.QualitePartie = 'D' ORDER BY x.Ordre, x.Id) AS p
+                LEFT JOIN ref.Civilite AS c ON c.Code = p.Civilite
+                LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresse LEFT JOIN ref.TypeVoie AS tv ON tv.Code = a.TypeVoie LEFT JOIN ref.Pays AS py ON py.Code = a.Pays
                 WHERE i.Id = @i
                 """, cn, transaction);
             cmd.Parameters.AddWithValue("@i", id);
@@ -42,7 +42,7 @@ public static class ListeCreancesContestees
             if (!await r.ReadAsync(ct)) continue;
             string V(string c) => FluxModelesHtml.Texte(r[c]);
             // Partie.NomDestinataireEditionINTCREA : la civilite abregee d'une personne, jamais PM ni ND.
-            var nom = (V("PRT_CIVILITE").Trim() is "PM" or "ND" ? "" : V("Civilite") + " ") + V("PRT_NOM").Trim();
+            var nom = (V("PRT_CIVILITE").Trim() is "PM" or "ND" ? "" : V("Civilite") + " ") + V("PRT_DESIGNATION").Trim();
             var adresse = FluxEditionsRcs.AdresseMultiLignes(V, "|");
             lignes.Add(
             [

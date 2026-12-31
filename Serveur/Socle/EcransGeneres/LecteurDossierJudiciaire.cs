@@ -157,8 +157,8 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
         """;
 
     private const string Parties = """
-        SELECT p.PRT_QUALIF_PARTIE, COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) AS Designation
-        FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @id ORDER BY p.PRT_QUALIF_PARTIE, p.PRT_ID_PRT
+        SELECT p.QualitePartie AS PRT_QUALIF_PARTIE, p.Denomination AS Designation
+        FROM pcol.PartieNommee AS p WHERE p.IdInstance = @id ORDER BY p.QualitePartie, p.Id
         """;
 
     private const string Decisions = """

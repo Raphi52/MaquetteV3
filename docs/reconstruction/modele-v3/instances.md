@@ -64,7 +64,6 @@ Clés étrangères posées sur les liens qui attendaient ces tables : `pcol.Appe
 
 | Tables | Lot |
 |---|---|
-| `PARTIE`, `MANDATAIRE`, `REPERTORIE`, `CHEF_DEMANDE`, `CHEF_DECISION`, `DECISION_JUDICIAIRE`, `ANNOTATION`, `DESTINATAIRE_DIVERS`, `VOIE_RECOURS` | 31, sous-groupes suivants (§ 6) |
 | `DOSSIER_JUDICIAIRE`, `INSTANCE_JUGE`, `QUALIF_JURIDICTION`, `QUALIF_PROCEDURE`, `DEMAT_ORIGINE` | aucun : à attribuer |
 | `PREVENTION`, `CREANCE_PC`, `CREANCE_TRANSITOIRE`, `MESURE`, `TYPE_MESURE` | 22 |
 
@@ -106,3 +105,22 @@ Règles d'import : `Serveur/Import/ReglesDecisions.cs`.
 7. **La pièce d'une décision reste dans la GED** (`VIDIGED_*`), dont la reprise est un autre lot.
 8. **Une annotation garde son heure** : elle range deux annotations du même jour.
 9. **Supprimer une décision retire d'abord ce qui ne tient qu'à elle** (`DemandesRcs.SupprimerDecisionsAsync`).
+
+### 6.3 Les parties et leurs avocats
+
+| Table de RIG v2 | Table V3 | Migration |
+|---|---|---|
+| `PARTIE` | `pcol.Partie`, `pcol.Representation`, et son nom dans `rcs.Identite` | `PCOL-013` |
+| `MANDATAIRE` | `pcol.Mandataire`, et son nom dans `rcs.Identite` | `PCOL-013` |
+| `REPERTORIE` | `rcs.Repertoire` (`Usage` = « Partie »), et son nom dans `rcs.Identite` | `RCS-221` |
+
+Le code lit trois vues, le nom à côté : `pcol.PartieNommee`, `pcol.AvocatNomme`, `rcs.PartieHabituelle`. Il écrit par `Serveur/Socle/EcransGeneres/Parties.cs` et `PersonnesRcs.cs`. Règles d'import : `Serveur/Import/ReglesParties.cs`.
+
+1. **Une partie garde le nom et l'adresse de sa date** : chacune a sa ligne d'`Identite`, qui ne bouge pas quand l'entreprise change de nom.
+2. **Une partie rejoint une personne connue sur un lien écrit, jamais sur une ressemblance** : l'entreprise qu'elle nomme (242 003 parties sur 1 047 825), sinon la partie habituelle dont elle vient (41 949, dont 285 ont les deux). Les 73 127 parties qui déclarent un SIREN sans nommer d'entreprise restent seules.
+3. **Les parties d'une entreprise se cherchent par la personne** (`PersonnesRcs.MemePersonne`), pas par un numéro de fiche.
+4. **Le non-inscrit et le dossier du registre sont une seule colonne**, `IdDossier` (72 983 et 4 573 parties).
+5. **L'avocat est une ligne à part** (`pcol.Representation`) : 285 505 postulants, 7 582 plaidants. L'exemplaire du jugement d'un avocat que la partie n'a pas (89 parties) n'est pas repris.
+6. **Le nom de RIG v2 est sa désignation** : `NOM` la répète, sauf une partie et 17 parties habituelles.
+7. **Quatre instances portent deux fois le même rang** : le rang n'est donc pas unique.
+8. **Ne sont pas repris** : la qualité de l'avocat (142 et 50 parties), la profession et l'organe (2 chacun), le fax et le complément d'un avocat (12 et 19 sur 83 039), qu'aucun écran ne lit ; et ce qui est vide partout.

@@ -84,19 +84,6 @@ public sealed class SondeCloture : ISondeEcran
     public string? Jeu => JeuSonde.EnDeuxTemps(JeuSonde.Demandes + """
         -- La PC principale d'une PC jointe (int, RIG_DEV), que la date de saisine de l'enrôlement lit (EcritureCloture.DateSaisinePcAsync, depuis le
         -- 09/12/2026) : sans elle, « Invalid column name 'PRCLL_ID_PRCLL_PC_JOINTE' » et un 500 (mesuré au parcours du 19/12/2026, lot 2 du plan-72560f4a).
-        IF OBJECT_ID(N'v2.PARTIE') IS NULL
-            CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_INSTN int NOT NULL, PRT_NUM_ORDRE smallint NOT NULL,
-                PRT_CIVILITE varchar(7) NOT NULL, PRT_QUALIF_PARTIE varchar(5) NOT NULL);
-        IF COL_LENGTH('v2.PARTIE', 'PRT_DESIGNATION') IS NULL ALTER TABLE v2.PARTIE ADD PRT_DESIGNATION varchar(512) NULL;
-        IF COL_LENGTH('v2.PARTIE', 'PRT_NOM') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NOM varchar(512) NULL;
-        IF COL_LENGTH('v2.PARTIE', 'PRT_SIREN') IS NULL ALTER TABLE v2.PARTIE ADD PRT_SIREN varchar(10) NULL;
-        IF COL_LENGTH('v2.PARTIE', 'PRT_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_EDITION_JUGEMENT varchar(5) NULL;
-        IF COL_LENGTH('v2.PARTIE', 'PRT_MANDATAIRE_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MANDATAIRE_EDITION_JUGEMENT varchar(5) NULL;
-        IF COL_LENGTH('v2.PARTIE', 'PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT varchar(5) NULL;
-        IF COL_LENGTH('v2.PARTIE', 'PRT_ID_ADRBS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_ADRBS int NULL;
-        IF COL_LENGTH('v2.PARTIE', 'PRT_ID_DSRCS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_DSRCS int NULL;
-        IF COL_LENGTH('v2.PARTIE', 'PRT_ID_NINSC') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_NINSC int NULL;
-        IF COL_LENGTH('v2.PARTIE', 'PRT_ID_RPRTR') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_RPRTR int NULL;
         -- Celle du banc (PROC_SUPP_ACTEUR_JUD.sql:34) n'a que l'id, la PC, le nom et l'intervenant répertorié (mesuré le 28/11/2026).
         -- Lot 22 : l'huissier de la PC tel que la grille et la convocation le lisent, et le répertoire des huissiers (types de RIG_DEV).
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_DESTINATAIRE varchar(16) NULL;
@@ -275,7 +262,7 @@ public sealed class SondeCloture : ISondeEcran
         // 2 bis. Le second défendeur (lot 25 du plan-0b5d53ce, 04/12/2026) : la seconde PC reçoit un autre débiteur dans jeu.DebiteurEtenduV2
         //    (la table de RIG_DEV). RIG v2 l'enrôle SANS refus, avec une partie défenderesse par débiteur (Instance.cs:1465-1489) : le refus
         //    « a d'autres débiteurs » que la V3 posait est retiré. Le débiteur est posé pour l'enrôlement (étape 3), retiré aussitôt après, et
-        //    contrôlé en 5 (v2.PARTIE : le défendeur PC puis l'autre débiteur).
+        //    contrôlé en 5 (jeu.PartieNommeeV2 : le défendeur PC puis l'autre débiteur).
         await c.Sql($"""
             SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) VALUES (5200171, N'Morale', 0); SET IDENTITY_INSERT rcs.Personne OFF;
             SET IDENTITY_INSERT rcs.Identite ON; INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, Denomination) VALUES (5200171, 5200171, 1, N'SONDE AUTRE DEBITEUR'); SET IDENTITY_INSERT rcs.Identite OFF;
@@ -350,7 +337,7 @@ public sealed class SondeCloture : ISondeEcran
         // Les défendeurs de la seconde instance : le défendeur PC (ordre 1, désignation de la PC) puis l'autre débiteur (ordre 2), RIG v2 :
         // une partie par débiteur (Instance.cs:1437-1489). Deux lignes attendues, et l'autre débiteur est bien la seconde.
         var parties2 = await c.Valeur($"""
-            SELECT COUNT(*) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = {e2.IdInstance} AND p.PRT_QUALIF_PARTIE = 'F'
+            SELECT COUNT(*) FROM jeu.PartieNommeeV2 AS p WHERE p.PRT_ID_INSTN = {e2.IdInstance} AND p.PRT_QUALIF_PARTIE = 'F'
               AND ((p.PRT_NUM_ORDRE = 1 AND p.PRT_DESIGNATION = 'SONDE SANS HUISSIER') OR (p.PRT_NUM_ORDRE = 2 AND p.PRT_DESIGNATION = 'SONDE AUTRE DEBITEUR'))
             """);
         var recapApres = await c.Valeur(Recapitulatifs());

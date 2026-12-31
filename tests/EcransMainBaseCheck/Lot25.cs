@@ -116,11 +116,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                     CEPED_CONDITION varchar(255) NULL);
             -- Les tables que la lecture de l'onglet « Enrôlement / requête » interroge (RequeteEnrolements) : parties, appels, audiences, actes.
             -- Presentes ou non dans la base du banc, elles portent chacune les colonnes lues (ALTER gardes, comme Lot20.cs).
-            IF OBJECT_ID(N'v2.PARTIE') IS NULL CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.PARTIE', 'PRT_ID_INSTN') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_INSTN int NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_NUM_ORDRE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NUM_ORDRE smallint NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_QUALIF_PARTIE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_QUALIF_PARTIE varchar(5) NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_DESIGNATION') IS NULL ALTER TABLE v2.PARTIE ADD PRT_DESIGNATION varchar(255) NULL;
             -- La demande, ses liens (2J instance, 2P PC, 2V évènement) et les éditions d'un évènement : les colonnes qu'ecrivent CreationV2 / EditionsV2 /
             -- EvenementsProcedureV2 / EditionsEvenement (celles du parcours de clôture, Sondes/Cloture.cs).
             IF COL_LENGTH('v2.CEP_EDITION', 'CEPED_AUTRE_PARAMETRE') IS NULL ALTER TABLE v2.CEP_EDITION ADD CEPED_AUTRE_PARAMETRE varchar(100) NULL;
@@ -151,12 +146,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_DATE_DEMARRAGE_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_DATE_DEMARRAGE_COFFRE datetime NULL;
             IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_NOM_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_NOM_COFFRE varchar(255) NULL;
             -- Les parties de l'instance (demandeur « D », défendeur « F ») et leur civilité, que lisent les éditions de la convocation.
-            IF COL_LENGTH('v2.PARTIE', 'PRT_CIVILITE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_CIVILITE varchar(7) NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_NOM') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NOM varchar(255) NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_ID_ADRBS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_ADRBS int NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_ID_DSRCS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_DSRCS int NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_ID_NINSC') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_NINSC int NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_ID_RPRTR') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_RPRTR int NULL;
             -- La requête numérisée (OPE_RESULTATS.cs:676-716) : le code affaire (ses évènements de création), l'acte et son lien d'entité PC,
             -- la pièce VIDIGED de l'évènement (VGIDX_ID_EVNPR) et sa ligne GED. Les colonnes que la base du banc n'a pas encore sont ajoutées.
             -- Le filtre « non jugée et terminée » (RIG v2 JugéeEtTerminée, Instance.cs:1662) lit le type de décision (expertise ou non) et l'avant dire droit.
@@ -251,7 +240,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                 (3500206, 3500206, '2026J35006', '2026J35006', 'DEBITEUR DE SA REQUETE', 'FCLOT25', 'DEB', 3500101, @enrolement, @enrolement),
                 (3500207, 3500207, '2026J35007', '2026J35007', 'PIECE SANS GUID', 'FCLOT25', NULL, 3500101, @enrolement, @enrolement);
             -- Les parties de l'instance convoquée : le demandeur (D, la saisine d'office) et le défendeur (F, le débiteur de la requête).
-            INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_QUALIF_PARTIE, PRT_CIVILITE, PRT_NOM, PRT_DESIGNATION) VALUES
+            INSERT INTO jeu.PartieNommeeV2 (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_QUALIF_PARTIE, PRT_CIVILITE, PRT_NOM, PRT_DESIGNATION) VALUES
                 (3500501, 3500201, 1, 'D', 'PM', N'Saisine d''office', N'Saisine d''office'),
                 (3500502, 3500201, 2, 'F', 'PM', N'DEBITEUR REQUETE', N'DEBITEUR REQUETE'),
                 (3500503, 3500206, 1, 'D', 'PM', N'Saisine d''office', N'Saisine d''office'),
@@ -561,7 +550,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
 
     /// <summary>Les écritures d'une requête : instances, parties, demandes CLOT, évènements, factures (comptées avant et après un refus).</summary>
     private async Task<string> EcritsRequete() => await Lire(
-        "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.InstanceV2)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.PARTIE)) + '|' + "
+        "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.InstanceV2)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.PartieNommeeV2)) + '|' + "
         + "CONVERT(varchar(10), (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CLOT')) + '|' + "
         + "CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.EvenementV2)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.FACTURE))");
 
@@ -590,12 +579,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF OBJECT_ID(N'v2.CEP_ARTICLE') IS NULL
                 CREATE TABLE v2.CEP_ARTICLE (CEPAR_ID_CEPAR int NOT NULL PRIMARY KEY, CEPAR_CODE_EVE_PRO varchar(10) NOT NULL, CEPAR_TYPE_EP varchar(1) NOT NULL,
                     CEPAR_CODE_ARTICLE varchar(20) NOT NULL, CEPAR_NOMBRE varchar(20) NULL, CEPAR_CONDITION varchar(255) NULL, CEPAR_NUM_ORDRE smallint NULL);
-            IF COL_LENGTH('v2.PARTIE', 'PRT_SIREN') IS NULL ALTER TABLE v2.PARTIE ADD PRT_SIREN varchar(14) NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_EDITION_JUGEMENT varchar(1) NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_MANDATAIRE_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MANDATAIRE_EDITION_JUGEMENT varchar(1) NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT varchar(1) NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_MODE_PRESENTATION') IS NULL ALTER TABLE v2.PARTIE ADD PRT_MODE_PRESENTATION varchar(1) NULL;
-            IF COL_LENGTH('v2.PARTIE', 'PRT_NUMERO_SOURCE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NUMERO_SOURCE varchar(36) NULL;
             -- Les colonnes des parties possibles d'une PC (GetPartiesPossiblesFromPC), celles de RIG_DEV (copie de dev lue le 09/12/2026).
             -- Les décisions d'une instance (Instance.JugéeEtTerminée : l'instance de clôture « en cours »), aux colonnes de RIG_DEV.
             IF OBJECT_ID(N'jeu.IntervenantProcedureV2') IS NOT NULL AND COL_LENGTH('jeu.IntervenantProcedureV2', 'INTRP_DATE_FIN') IS NULL ALTER TABLE jeu.IntervenantProcedureV2 ADD INTRP_DATE_FIN datetime NULL;
@@ -667,7 +650,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             SELECT STRING_AGG(PRT_QUALIF_PARTIE + ':' + CONVERT(varchar(5), PRT_NUM_ORDRE) + ':' + ISNULL(PRT_CIVILITE, '') + ':' + ISNULL(CONVERT(varchar(10), PRT_ID_DSRCS), '') + ':' +
                    ISNULL(CONVERT(varchar(10), PRT_ID_RPRTR), '') + ':' + ISNULL(PRT_SIREN, '') + ':' + ISNULL(PRT_MODE_PRESENTATION, '') + ':' + PRT_DESIGNATION, '|')
                    WITHIN GROUP (ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE)
-            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i
+            FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = @i
             """, ("@i", instB));
         Exiger(parties.StartsWith("D:1:PM:2700001:2700001:412700001:A:", StringComparison.Ordinal) && parties.Contains("ALPHA BASE SARL", StringComparison.Ordinal)
                && parties.EndsWith("|F:1:PM:2700001:2700001:412700001:A:REQUETE BANC", StringComparison.Ordinal),
@@ -699,7 +682,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             $"Requête du débiteur : le refus propose la PC comme RIG v2 (GetPartiesPossiblesFromPC) (« {rPropose?.Erreurs.FirstOrDefault()?.Message} »)");
         var (statutC, rC) = await Requete(3600102, RequeteValable("DEB", "1"));
         var instC = rC?.Ids.FirstOrDefault() ?? "0";
-        var partiesC = await Lire("SELECT STRING_AGG(PRT_QUALIF_PARTIE + ':' + PRT_DESIGNATION, '|') FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ("@i", instC));
+        var partiesC = await Lire("SELECT STRING_AGG(PRT_QUALIF_PARTIE + ':' + PRT_DESIGNATION, '|') FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = @i", ("@i", instC));
         var convocationC = await Lire("""
             SELECT CONVERT(varchar(10), e.EVNPR_DATE, 23) + '|' + CASE WHEN EXISTS (SELECT 1 FROM jeu.DemandeObjet AS dd WHERE dd.Nature = 'Evenement'
                    AND dd.Valeur = CONVERT(varchar(10), e.EVNPR_ID_EVNPR)) THEN '2V' ELSE 'sans lien' END

@@ -282,8 +282,8 @@ public static class DocumentsTribunalDigital
         if (affaire.Type is "I" or "M")
         {
             await using var r = await geste.LireAsync("""
-                SELECT (SELECT TOP (1) PRT_DESIGNATION FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT),
-                       (SELECT TOP (1) PRT_DESIGNATION FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT)
+                SELECT (SELECT TOP (1) Denomination FROM pcol.PartieNommee WHERE IdInstance = @i AND QualitePartie LIKE 'D%' ORDER BY Ordre, Id),
+                       (SELECT TOP (1) Denomination FROM pcol.PartieNommee WHERE IdInstance = @i AND QualitePartie LIKE 'F%' ORDER BY Ordre, Id)
                 """, ct, new SqlParameter("@i", int.TryParse(nom, out var instance) ? instance : DBNull.Value));
             await r.ReadAsync(ct);
             nom = CreationV2.NomCourant(r[0] as string, r[1] as string);

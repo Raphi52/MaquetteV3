@@ -178,7 +178,7 @@ internal static partial class BancJudiciaire
         async Task Neuve(string t, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{t}') IS NOT NULL DROP TABLE v2.{t}"); await Copier(b, sql, "v2." + t); }
         await Neuve("REPERTORIE", "SELECT * FROM dbo.REPERTORIE");
         await Neuve("WEB_DEMANDE", "SELECT TOP (0) * FROM dbo.WEB_DEMANDE");
-        await Lire(b.Greffe, "DELETE FROM rcs.Dossier; DELETE FROM rcs.Identite; DELETE FROM rcs.Personne; DELETE FROM soc.Reglage WHERE Code = 'PRT_LA_SOCIETE';");
+        await Lire(b.Greffe, "DELETE FROM rcs.Dossier; DELETE FROM rcs.Identite WHERE Id > 0; DELETE FROM rcs.Personne WHERE Id > 0; DELETE FROM soc.Reglage WHERE Code = 'PRT_LA_SOCIETE';");
         await Copier(b, $"SELECT DSSRC_ID_DSRCS Id, 'Rcs' Genre, DSSRC_ID_RPRTR IdIdentite, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, DSSRC_SIREN Siren, DSSRC_DATE_IMMAT DateImmatriculation, DSSRC_DATE_RADIATION DateRadiation FROM DOSSIER_RCS WHERE DSSRC_SIREN IN ({sirens})", "rcs.Dossier");
         await Copier(b, $"""
             SELECT ENTRP_ID_RPRTR Id, ENTRP_ID_RPRTR IdPersonne, CONVERT(bit, 1) EstCourante, ENTRP_ID_ADRBS IdAdresse, ENTRP_FORME_JURIDIQUE_UTI FormeJuridique, ENTRP_SIREN SirenDeclare, ENTRP_PATRONYME Patronyme, ENTRP_PRENOM Prenom,

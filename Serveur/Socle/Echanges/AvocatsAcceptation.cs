@@ -110,9 +110,9 @@ internal static class AvocatsAcceptation
         if (porteur is null)
             throw new Impossible($"Pour classer l'assignation au dossier numérique, le code affaire {code.Valeur} doit créer un événement dont la pièce est une assignation (nature {natureGed}).");
         var avocat = Saisi(TraitementEnrolement.Deposant) is { Length: > 0 } deposant
-            ? await DeposantLuAsync(geste, "MNDTR_ACTIF = 1 AND MNDTR_ABREGE = @v", deposant, ct) ?? throw new Impossible($"« {deposant} » n'est pas l'abrégé d'un mandataire actif du greffe : l'assignation n'a pas de déposant.")
-            : await DeposantLuAsync(geste, "MNDTR_ABREGE IS NOT NULL AND MNDTR_ACTIF = 1 AND MNDTR_NUMERO_CNBF = @v", cnbf, ct)
-              ?? (avocats.Count == 0 ? null : await DeposantLuAsync(geste, "MNDTR_ID_MNDTR = @v", avocats[0], ct))
+            ? await DeposantLuAsync(geste, "EstActif = 1 AND Abrege = @v", deposant, ct) ?? throw new Impossible($"« {deposant} » n'est pas l'abrégé d'un mandataire actif du greffe : l'assignation n'a pas de déposant.")
+            : await DeposantLuAsync(geste, "Abrege IS NOT NULL AND EstActif = 1 AND NumeroCnbf = @v", cnbf, ct)
+              ?? (avocats.Count == 0 ? null : await DeposantLuAsync(geste, "Id = @v", avocats[0], ct))
               ?? throw new Impossible("L'avocat de la demande n'est pas un mandataire actif du greffe : l'assignation n'a pas de déposant.");
 
         FacturationV2.ClientChoisi? client = null;
@@ -191,7 +191,7 @@ internal static class AvocatsAcceptation
 
     private static async Task<Deposant?> DeposantLuAsync(GesteEnCours geste, string condition, object valeur, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync($"SELECT TOP (1) MNDTR_ID_MNDTR, ISNULL(MNDTR_ABREGE, '') FROM v2.MANDATAIRE WHERE {condition} ORDER BY MNDTR_ID_MNDTR DESC", ct, new SqlParameter("@v", valeur));
+        await using var r = await geste.LireAsync($"SELECT TOP (1) Id, ISNULL(Abrege, '') FROM pcol.AvocatNomme WHERE {condition} ORDER BY Id DESC", ct, new SqlParameter("@v", valeur));
         return await r.ReadAsync(ct) ? new Deposant(r.GetInt32(0), r.GetString(1)) : null;
     }
 

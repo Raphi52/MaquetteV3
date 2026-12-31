@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Entreprises;
 /// phase 3 »). L'entreprise est une PERSONNE (rcs.Personne ; ENTREPRISE de RIG v2, RCS-004), montrée sous son identité courante
 /// (rcs.Identite) : le numéro rendu est celui de cette identité, et un ancien numéro de la même personne y mène aussi. Ses dossiers sont
 /// ceux qui visent l'une de ses identités (rcs.Dossier). Ce qui la cite ailleurs est resté dans sa copie telle quelle
-/// (pcol.ProcedureCollective, v2.PREVENTION, v2.PARTIE) ou vise l'une de ses identités (rcs.PartieSurete, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
+/// (pcol.ProcedureCollective, v2.PREVENTION) ou vise l'une de ses identités (pcol.Partie, rcs.PartieSurete, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
 /// identités de la personne (PersonnesRcs.MemePersonne). Une table v2.* absente de la base (greffe dont le transfert ne l'a pas copiée)
 /// compte pour zéro : elle n'est ni lue ni écrite (<see cref="TableV2Async"/>).
 ///
@@ -89,7 +89,7 @@ public static class LectureEntreprises
         var citations = new CitationsEntreprise(
             await CompterIdentitesAsync(cn, tx, "pcol.ProcedureCollective WHERE 1 = 1", id, ct),
             await CompterAsync(cn, tx, "PREVENTION", "PREVE_ID_RPRTR", id, ct),
-            await CompterAsync(cn, tx, "PARTIE", "PRT_ID_RPRTR", id, ct),
+            await CompterIdentitesAsync(cn, tx, "pcol.Partie WHERE 1 = 1", id, ct),
             await CompterIdentitesAsync(cn, tx, "rcs.PartieSurete WHERE Qualite = N'Debiteur'", id, ct),
             await CompterNonInscritsAsync(cn, tx, id, ct));
         // ULT_G0DISS.cls : deux dossiers, deux non-inscrits, ou un dossier et un non-inscrit.

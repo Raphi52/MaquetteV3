@@ -413,17 +413,15 @@ internal static partial class EtapesInstanceV2
 
     private static async Task<List<PartieLue>> PartiesAsync(GesteEnCours geste, int idInstance, char lettre, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        string C(string c) => col.Contains(c) ? c : "NULL";
         var parties = new List<PartieLue>();
-        await using var r = await geste.LireAsync($"""
-            SELECT PRT_ID_PRT, PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_SIREN, {C("PRT_MODE_PRESENTATION")} AS Mode,
-                   {C("PRT_DATE_ACTE")} AS DateActe, {C("PRT_REFERENCES")} AS Ref, {C("PRT_ADRESSE_MAIL")} AS Mail, {C("PRT_TELEPHONE")} AS Tel
-            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND LEFT(PRT_QUALIF_PARTIE, 1) = @l ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+        await using var r = await geste.LireAsync("""
+            SELECT Id, QualitePartie, Ordre, Civilite, Denomination, Siren, ModePresentation AS Mode,
+                   DateActe, ReferencesPartie AS Ref, Courriel AS Mail, Telephone AS Tel
+            FROM pcol.PartieNommee WHERE IdInstance = @i AND LEFT(QualitePartie, 1) = @l ORDER BY Ordre, Id
             """, ct, new SqlParameter("@i", idInstance), new SqlParameter("@l", lettre.ToString()));
         while (await r.ReadAsync(ct))
-            parties.Add(new(r.GetInt32(0), FormeLigne.Texte(r, "PRT_QUALIF_PARTIE"), Convert.ToInt32(r["PRT_NUM_ORDRE"], CultureInfo.InvariantCulture),
-                FormeLigne.Texte(r, "PRT_CIVILITE"), FormeLigne.Texte(r, "PRT_DESIGNATION"), FormeLigne.Texte(r, "PRT_SIREN"), FormeLigne.Texte(r, "Mode"),
+            parties.Add(new(r.GetInt32(0), FormeLigne.Texte(r, "QualitePartie"), Convert.ToInt32(r["Ordre"], CultureInfo.InvariantCulture),
+                FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination"), FormeLigne.Texte(r, "Siren"), FormeLigne.Texte(r, "Mode"),
                 FormeLigne.DateDe(r, "DateActe"), FormeLigne.Texte(r, "Ref"), FormeLigne.Texte(r, "Mail"), FormeLigne.Texte(r, "Tel")));
         return parties;
     }
@@ -439,15 +437,13 @@ internal static partial class EtapesInstanceV2
 
     private static async Task<ZonesPartie> ZonesAsync(GesteEnCours geste, int idPartie, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        string C(string c) => col.Contains(c) ? c : "NULL";
-        await using var r = await geste.LireAsync($"""
-            SELECT {C("PRT_DELIVRANCE")} AS Deliv, {C("PRT_COPIE_DECISION")} AS Copie, {C("PRT_DATE_NAISSANCE")} AS Naiss, {C("PRT_LIEU_NAISSANCE")} AS Lieu,
-                   {C("PRT_DEPARTEMENT_NAISS")} AS Dept, {C("PRT_ARROND_NAISSANCE")} AS Arr, {C("PRT_PAYS")} AS Pays, {C("PRT_AIDE_JURIDIC_TOTALE")} AS AjT,
-                   {C("PRT_AIDE_JURIDIC_PARTIELLE")} AS AjP, {C("PRT_AIDE_JURIDIC_NUM")} AS AjN, {C("PRT_TEXTE_ASSISTANCE")} AS Assist,
-                   {C("PRT_ID_MNDTR_POS")} AS Pos, {C("PRT_ID_MNDTR_PLAI")} AS Plai, {C("PRT_REFERENCES_MANDATAIRE")} AS RefAv,
-                   {C("PRT_ID_ADRBS")} AS Adr, {C("PRT_ID_PRTRP")} AS Rep, {C("PRT_ABREGE")} AS Abrege
-            FROM v2.PARTIE WHERE PRT_ID_PRT = @id
+        await using var r = await geste.LireAsync("""
+            SELECT ModeDelivrance AS Deliv, AvecCopieDecision AS Copie, DateNaissance AS Naiss, LieuNaissance AS Lieu,
+                   DepartementNaissance AS Dept, ArrondissementNaissance AS Arr, PaysNaissance AS Pays, AAideTotale AS AjT,
+                   AAidePartielle AS AjP, NumeroAide AS AjN, TexteAssistance AS Assist,
+                   IdPostulant AS Pos, IdPlaidant AS Plai, ReferencesMandataire AS RefAv,
+                   IdAdresse AS Adr, IdRepertoire AS Rep, Abrege
+            FROM pcol.PartieNommee WHERE Id = @id
             """, ct, new SqlParameter("@id", idPartie));
         if (!await r.ReadAsync(ct)) return ZonesPartie.Vides;
         static int? Id(object o) => o is DBNull ? null : Convert.ToInt32(o, CultureInfo.InvariantCulture);
@@ -459,26 +455,21 @@ internal static partial class EtapesInstanceV2
     }
 
     /// <summary>Une partie repertoriee (REPERTORIE, la liste « Partie répertoriée », OPE_PARTIE.Designer.cs:277) par son abrege, active.</summary>
-    internal sealed record RepertorieLu(int Id, string Abrege, string Civilite, string Designation, string Nom, string Siren, string Courriel,
+    internal sealed record RepertorieLu(int Id, string Abrege, string Civilite, string Designation, string Siren, string Courriel,
                                        string Telephone, int? IdAdresse, DateTime? Naissance, string Mode, int? Postulant);
 
     internal static async Task<RepertorieLu?> RepertorieAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.REPERTORIE')", ct) is null or DBNull) return null;
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.REPERTORIE", ct);
-        string C(string c) => col.Contains(c) ? c : "NULL";
-        var actif = col.Contains("PRTRP_ACTIF") ? " AND PRTRP_ACTIF = 1" : "";
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) PRTRP_ID_PRTRP, PRTRP_ABREGE, PRTRP_CIVILITE, {C("PRTRP_DESIGNATION")} AS Des, {C("PRTRP_NOM")} AS Nom, {C("PRTRP_SIREN")} AS Siren,
-                   {C("PRTRP_ADRESSE_MAIL")} AS Mail, {C("PRTRP_TELEPHONE")} AS Tel, {C("PRTRP_ID_ADRBS")} AS Adr, {C("PRTRP_DATE_NAISSANCE")} AS Naiss,
-                   {C("PRTRP_MODE_PRESENTATION")} AS Mode, {C("PRTRP_ID_MNDTR_POS")} AS Pos
-            FROM v2.REPERTORIE WHERE PRTRP_ABREGE = @a{actif} ORDER BY PRTRP_ID_PRTRP
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.PartieHabituelle')", ct) is null or DBNull) return null;
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) Id, Abrege, Civilite, Denomination, Siren, Courriel, Telephone, IdAdresse, DateNaissance, ModePresentation, IdMandataire
+            FROM rcs.PartieHabituelle WHERE Abrege = @a AND EstActif = 1 ORDER BY Id
             """, ct, new SqlParameter("@a", abrege));
         if (!await r.ReadAsync(ct)) return null;
         static int? Id(object o) => o is DBNull ? null : Convert.ToInt32(o, CultureInfo.InvariantCulture);
-        return new(r.GetInt32(0), FormeLigne.Texte(r, "PRTRP_ABREGE"), FormeLigne.Texte(r, "PRTRP_CIVILITE"), FormeLigne.Texte(r, "Des"),
-                   FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Siren"), FormeLigne.Texte(r, "Mail"), FormeLigne.Texte(r, "Tel"), Id(r["Adr"]),
-                   FormeLigne.DateDe(r, "Naiss"), FormeLigne.Texte(r, "Mode"), Id(r["Pos"]));
+        return new(r.GetInt32(0), FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Civilite"), FormeLigne.Texte(r, "Denomination"), FormeLigne.Texte(r, "Siren"),
+                   FormeLigne.Texte(r, "Courriel"), FormeLigne.Texte(r, "Telephone"), Id(r["IdAdresse"]), FormeLigne.DateDe(r, "DateNaissance"),
+                   FormeLigne.Texte(r, "ModePresentation"), Id(r["IdMandataire"]));
     }
 
     /// <summary>Le mode de presentation : prend-il un avocat (R_MODEPRESEN_SAISIE_REPRESENTANT, OPE_PARTIE.EstRepresente :117-122) ou des
@@ -512,13 +503,13 @@ internal static partial class EtapesInstanceV2
     private static async Task<List<(int Id, string Texte)>> FichesMandataireAsync(GesteEnCours geste, string saisie, CancellationToken ct)
     {
         var fiches = new List<(int, string)>();
-        if (saisie.Length == 0 || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MANDATAIRE')", ct) is null or DBNull) return fiches;
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE", ct);
-        if (!col.Contains("MNDTR_NOM") || !col.Contains("MNDTR_ID_ADRBS")) return fiches;
+        if (saisie.Length == 0 || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'pcol.AvocatNomme')", ct) is null or DBNull) return fiches;
+        var col = await RelancesRsurv.ColonnesAsync(geste, "pcol.AvocatNomme", ct);
+        if (!col.Contains("Denomination") || !col.Contains("IdAdresse")) return fiches;
         var numero = NumeroDeFiche().Match(saisie);
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (11) m.MNDTR_ID_MNDTR, CONCAT(RTRIM(m.MNDTR_NOM), ' ', a.CodePostal, ' ', a.Localite) FROM v2.MANDATAIRE AS m LEFT JOIN rcs.Adresse AS a ON a.Id = m.MNDTR_ID_ADRBS
-            WHERE {(numero.Success ? "m.MNDTR_ID_MNDTR = @i" : "LTRIM(RTRIM(m.MNDTR_NOM)) = @n")}{(col.Contains("MNDTR_ACTIF") ? " AND m.MNDTR_ACTIF = 1" : "")} ORDER BY m.MNDTR_ID_MNDTR
+            SELECT TOP (11) m.Id, CONCAT(RTRIM(m.Denomination), ' ', a.CodePostal, ' ', a.Localite) FROM pcol.AvocatNomme AS m LEFT JOIN rcs.Adresse AS a ON a.Id = m.IdAdresse
+            WHERE {(numero.Success ? "m.Id = @i" : "LTRIM(RTRIM(m.Denomination)) = @n")}{(col.Contains("EstActif") ? " AND m.EstActif = 1" : "")} ORDER BY m.Id
             """, ct, numero.Success ? new SqlParameter("@i", int.Parse(numero.Groups[1].Value, CultureInfo.InvariantCulture)) : new SqlParameter("@n", saisie));
         while (await r.ReadAsync(ct)) fiches.Add((r.GetInt32(0), r.GetString(1).Trim()));
         return fiches;
@@ -532,11 +523,11 @@ internal static partial class EtapesInstanceV2
 
     private static async Task<(int Id, string Abrege)?> MandataireParAbregeAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MANDATAIRE')", ct) is null or DBNull) return null;
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE", ct);
-        if (!col.Contains("MNDTR_ABREGE")) return null;
-        var actif = col.Contains("MNDTR_ACTIF") ? " AND MNDTR_ACTIF = 1" : "";
-        await using var r = await geste.LireAsync($"SELECT TOP (1) MNDTR_ID_MNDTR FROM v2.MANDATAIRE WHERE MNDTR_ABREGE = @a{actif} ORDER BY MNDTR_ID_MNDTR",
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'pcol.AvocatNomme')", ct) is null or DBNull) return null;
+        var col = await RelancesRsurv.ColonnesAsync(geste, "pcol.AvocatNomme", ct);
+        if (!col.Contains("Abrege")) return null;
+        var actif = col.Contains("EstActif") ? " AND EstActif = 1" : "";
+        await using var r = await geste.LireAsync($"SELECT TOP (1) Id FROM pcol.Mandataire WHERE Abrege = @a{actif} ORDER BY Id",
             ct, new SqlParameter("@a", abrege));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), abrege) : null;
     }
@@ -576,10 +567,10 @@ internal static partial class EtapesInstanceV2
             plan.PartiesChangees = true;
             plan.Actions.Add(async (g, e, c) =>
             {
-                await g.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_PRT = @id", c, new SqlParameter("@id", cible.Id));
+                await g.EcrireAsync("DELETE FROM pcol.Partie WHERE Id = @id", c, new SqlParameter("@id", cible.Id));
                 foreach (var (x, n) in parties.Where(x => x.Id != cible.Id).Select((x, n) => (x, n + 1)))
                     if (x.Ordre != n)
-                        await g.EcrireAsync("UPDATE v2.PARTIE SET PRT_NUM_ORDRE = @o WHERE PRT_ID_PRT = @id", c,
+                        await g.EcrireAsync("UPDATE pcol.Partie SET Ordre = @o WHERE Id = @id", c,
                             new SqlParameter("@o", (short)n), new SqlParameter("@id", x.Id));
                 e.Precisions.Add($"{liste.ToLowerInvariant()} n° {rang} supprimé");
                 e.Traces.Add(new("affaire", $"le {liste.ToLowerInvariant()} n° {rang} de l'instance {role}", cible.Id.ToString(CultureInfo.InvariantCulture),
@@ -761,24 +752,24 @@ internal static partial class EtapesInstanceV2
 
         var autres = new Dictionary<string, object?>
         {
-            ["PRT_DELIVRANCE"] = Nul(delivrance), ["PRT_DATE_NAISSANCE"] = naissance, ["PRT_LIEU_NAISSANCE"] = Nul(lieu),
-            ["PRT_DEPARTEMENT_NAISS"] = Nul(departement), ["PRT_ARROND_NAISSANCE"] = Nul(arrondissement), ["PRT_PAYS"] = Nul(pays),
-            ["PRT_AIDE_JURIDIC_TOTALE"] = aide == AideTotale, ["PRT_AIDE_JURIDIC_PARTIELLE"] = aide == AidePartielle, ["PRT_AIDE_JURIDIC_NUM"] = Nul(numeroAj),
-            ["PRT_TEXTE_ASSISTANCE"] = Nul(assistance), ["PRT_ID_MNDTR_POS"] = postulant, ["PRT_ID_MNDTR_PLAI"] = plaidant,
-            ["PRT_REFERENCES_MANDATAIRE"] = Nul(referencesAvocat), ["PRT_ID_PRTRP"] = idRepertorie,
+            ["ModeDelivrance"] = Nul(delivrance), ["DateNaissance"] = naissance, ["LieuNaissance"] = Nul(lieu),
+            ["DepartementNaissance"] = Nul(departement), ["ArrondissementNaissance"] = Nul(arrondissement), ["PaysNaissance"] = Nul(pays),
+            ["AAideTotale"] = aide == AideTotale, ["AAidePartielle"] = aide == AidePartielle, ["NumeroAide"] = Nul(numeroAj),
+            ["TexteAssistance"] = Nul(assistance), ["IdPostulant"] = postulant, ["IdPlaidant"] = plaidant,
+            ["ReferencesMandataire"] = Nul(referencesAvocat), ["IdRepertoire"] = idRepertorie,
         };
-        if (copie is { } c0) autres["PRT_COPIE_DECISION"] = c0;
-        if (rep is not null) { autres["PRT_ID_ADRBS"] = rep.IdAdresse; autres["PRT_ABREGE"] = Nul(rep.Abrege); }
+        if (copie is { } c0) autres["AvecCopieDecision"] = c0;
+        if (rep is not null) { autres["IdAdresse"] = rep.IdAdresse; autres["Abrege"] = Nul(rep.Abrege); }
         var avantZones = new Dictionary<string, object?>
         {
-            ["PRT_DELIVRANCE"] = Nul(z.Delivrance), ["PRT_DATE_NAISSANCE"] = z.Naissance, ["PRT_LIEU_NAISSANCE"] = Nul(z.Lieu),
-            ["PRT_DEPARTEMENT_NAISS"] = Nul(z.Departement), ["PRT_ARROND_NAISSANCE"] = Nul(z.Arrondissement), ["PRT_PAYS"] = Nul(z.Pays),
-            ["PRT_AIDE_JURIDIC_TOTALE"] = z.Aide == AideTotale, ["PRT_AIDE_JURIDIC_PARTIELLE"] = z.Aide == AidePartielle, ["PRT_AIDE_JURIDIC_NUM"] = Nul(z.NumeroAj),
-            ["PRT_TEXTE_ASSISTANCE"] = Nul(z.Assistance), ["PRT_ID_MNDTR_POS"] = z.Postulant, ["PRT_ID_MNDTR_PLAI"] = z.Plaidant,
-            ["PRT_REFERENCES_MANDATAIRE"] = Nul(z.ReferencesAvocat), ["PRT_ID_PRTRP"] = z.IdRepertorie,
+            ["ModeDelivrance"] = Nul(z.Delivrance), ["DateNaissance"] = z.Naissance, ["LieuNaissance"] = Nul(z.Lieu),
+            ["DepartementNaissance"] = Nul(z.Departement), ["ArrondissementNaissance"] = Nul(z.Arrondissement), ["PaysNaissance"] = Nul(z.Pays),
+            ["AAideTotale"] = z.Aide == AideTotale, ["AAidePartielle"] = z.Aide == AidePartielle, ["NumeroAide"] = Nul(z.NumeroAj),
+            ["TexteAssistance"] = Nul(z.Assistance), ["IdPostulant"] = z.Postulant, ["IdPlaidant"] = z.Plaidant,
+            ["ReferencesMandataire"] = Nul(z.ReferencesAvocat), ["IdRepertoire"] = z.IdRepertorie,
         };
-        if (z.Copie is { } c1) avantZones["PRT_COPIE_DECISION"] = c1;
-        if (rep is not null) { avantZones["PRT_ID_ADRBS"] = z.IdAdresse; avantZones["PRT_ABREGE"] = Nul(z.Abrege); }
+        if (z.Copie is { } c1) avantZones["AvecCopieDecision"] = c1;
+        if (rep is not null) { avantZones["IdAdresse"] = z.IdAdresse; avantZones["Abrege"] = Nul(z.Abrege); }
         var zonesChangees = autres.Where(x => !Equals(x.Value, avantZones.GetValueOrDefault(x.Key))).Select(x => x.Key).ToList();
         if (cible is not null && qualifiant == cible.Qualifiant && civilite == cible.Civilite && designation == cible.Designation && siren == cible.Siren
             && representation == cible.Representation && dateActe == cible.DateActe && references == cible.References && courriel == cible.Courriel
@@ -787,27 +778,27 @@ internal static partial class EtapesInstanceV2
         plan.PartiesChangees = true;
         var valeurs = new Dictionary<string, object?>
         {
-            ["PRT_QUALIF_PARTIE"] = qualifiant, ["PRT_CIVILITE"] = civilite, ["PRT_DESIGNATION"] = designation, ["PRT_NOM"] = designation,
-            ["PRT_SIREN"] = Nul(siren), ["PRT_MODE_PRESENTATION"] = representation, ["PRT_DATE_ACTE"] = dateActe, ["PRT_REFERENCES"] = Nul(references),
-            ["PRT_ADRESSE_MAIL"] = Nul(courriel), ["PRT_TELEPHONE"] = Nul(telephone),
+            ["QualitePartie"] = qualifiant, ["Civilite"] = civilite, ["Denomination"] = designation,
+            ["Siren"] = Nul(siren), ["ModePresentation"] = representation, ["DateActe"] = dateActe, ["ReferencesPartie"] = Nul(references),
+            ["Courriel"] = Nul(courriel), ["Telephone"] = Nul(telephone),
         };
         // Une partie existante : seules ses zones changees (une colonne lue NULL n'est pas reecrite a 0) ; une partie neuve : toutes.
         foreach (var (colonne, valeur) in autres)
             if (cible is null || zonesChangees.Contains(colonne)) valeurs[colonne] = valeur;
-        if (greffePartie is not null) valeurs["PRT_CODE_GREFFE"] = Nul(greffePartie);
+        if (greffePartie is not null) valeurs["CodeGreffe"] = Nul(greffePartie);
         var avecAvocatRepertorie = Coche(s, ChampRepertorierAvocat);
-        var avocat = !zonesChangees.Contains("PRT_ID_MNDTR_POS") || postulant is null ? null
+        var avocat = !zonesChangees.Contains("IdPostulant") || postulant is null ? null
             : s.TryGetValue(ChampPostulant, out var ps) && ps.Length > 0 ? Code(ps) : "du répertorié";
         var apres = new { Qualifiant = qualifiant, Civilite = civilite, Designation = designation, Siren = siren, Representation = representation,
                           Postulant = postulant, Plaidant = plaidant, Repertorie = idRepertorie, Naissance = FormeLigne.DateFiche(naissance), Aide = aide };
         plan.Actions.Add(async (g, e, c) =>
         {
-            if (adresse is not null) valeurs["PRT_ID_ADRBS"] = await FacturationV2.InsererAdresseAsync(g, adresse, c);
+            if (adresse is not null) valeurs["IdAdresse"] = await FacturationV2.InsererAdresseAsync(g, adresse, c);
             int idPartie;
             string precision;
             if (cible is not null)
             {
-                await MettreAJourAsync(g, "v2.PARTIE", "PRT_ID_PRT", cible.Id, valeurs, c);
+                await Parties.ChangerAsync(g, cible.Id, valeurs, c);
                 idPartie = cible.Id;
                 precision = $"{liste.ToLowerInvariant()} n° {rang} modifié";
                 e.Traces.Add(new("affaire", $"le {liste.ToLowerInvariant()} n° {rang} de l'instance {role}", cible.Id.ToString(CultureInfo.InvariantCulture),
@@ -819,17 +810,17 @@ internal static partial class EtapesInstanceV2
                 var ordre = parties.Count + 1;
                 var neuves = new Dictionary<string, object?>(valeurs)
                 {
-                    ["PRT_ID_INSTN"] = i.Id, ["PRT_NUM_ORDRE"] = (short)ordre, ["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-                    ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D",
+                    ["IdInstance"] = i.Id, ["Ordre"] = (short)ordre, ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+                    ["PresenceJugement"] = "D", ["PresencePostulant"] = "D", ["PresencePlaidant"] = "D",
                 };
-                idPartie = await InsererAsync(g, "v2.PARTIE", "PRT_ID_PRT", neuves, c);
+                idPartie = await Parties.AjouterAsync(g, neuves, c);
                 precision = $"{liste.ToLowerInvariant()} n° {ordre} ajouté (« {designation} »)";
                 e.Traces.Add(new("affaire", $"le {liste.ToLowerInvariant()} n° {ordre} de l'instance {role}", idPartie.ToString(CultureInfo.InvariantCulture),
                     "a cree", null, apres));
             }
             var details = new List<string>();
             if (avocat is not null) details.Add($"avocat {avocat}");
-            if (zonesChangees.Contains("PRT_ID_MNDTR_PLAI") && plaidant is not null) details.Add($"plaidant {Code(s.GetValueOrDefault(ChampPlaidant, ""))}");
+            if (zonesChangees.Contains("IdPlaidant") && plaidant is not null) details.Add($"plaidant {Code(s.GetValueOrDefault(ChampPlaidant, ""))}");
             if (adresse is not null) details.Add("adresse écrite");
             if (rep is not null) details.Add($"répertorié {rep.Abrege} repris");
             if (abregeNeuf.Length > 0)
@@ -858,8 +849,8 @@ internal static partial class EtapesInstanceV2
 
     private static async Task<bool> RepertorieExisteAsync(GesteEnCours geste, string abrege, CancellationToken ct)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.REPERTORIE')", ct) is null or DBNull) return false;
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.REPERTORIE WHERE PRTRP_ABREGE = @a", ct, new SqlParameter("@a", abrege));
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'rcs.PartieHabituelle')", ct) is null or DBNull) return false;
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.PartieHabituelle WHERE Abrege = @a", ct, new SqlParameter("@a", abrege));
         await r.ReadAsync(ct);
         return r.GetInt32(0) > 0;
     }
@@ -870,24 +861,18 @@ internal static partial class EtapesInstanceV2
     /// puis la partie lui est liee (PRT_ID_PRTRP, :2316-2318).</summary>
     private static async Task<int> RepertorierAsync(GesteEnCours geste, int idPartie, string abrege, int? postulant, CancellationToken ct)
     {
-        string[] copiees = ["CIVILITE", "DESIGNATION", "ID_ADRBS", "ADRESSE_MAIL", "DATE_NAISSANCE", "FAX", "FORME_JURIDIQUE_UTI", "ID_CLIEN",
-                            "MODE_PRESENTATION", "NATIONALITE", "NOM", "ORGANE", "PORTABLE", "PROFESSION", "SIREN", "TELEPHONE", "TEXTE_ASSISTANCE",
-                            "TEXTE_ESQUALITE"];
-        var colP = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        var colR = await RelancesRsurv.ColonnesAsync(geste, "v2.REPERTORIE", ct);
-        var communes = copiees.Where(x => colP.Contains("PRT_" + x) && colR.Contains("PRTRP_" + x)).ToList();
-        var valeurs = new Dictionary<string, object?> { ["PRTRP_ABREGE"] = abrege, ["PRTRP_ACTIF"] = true };
-        if (postulant is not null) valeurs["PRTRP_ID_MNDTR_POS"] = postulant;
-        if (communes.Count > 0)
-        {
-            await using var r = await geste.LireAsync($"SELECT {string.Join(", ", communes.Select(x => "PRT_" + x))} FROM v2.PARTIE WHERE PRT_ID_PRT = @id", ct,
-                new SqlParameter("@id", idPartie));
+        const string Copiees = "Civilite, Denomination, FormeJuridique, Siren, DateNaissance, Nationalite, IdAdresse, Courriel, IdClient, ModePresentation, Telephone, TexteAssistance, TexteEsQualite";
+        var valeurs = new Dictionary<string, object?> { ["Abrege"] = abrege, ["Usage"] = "Partie", ["IdMandataire"] = postulant };
+        int? sienne = null;
+        await using (var r = await geste.LireAsync($"SELECT IdIdentite, {Copiees} FROM pcol.PartieNommee WHERE Id = @id", ct, new SqlParameter("@id", idPartie)))
             if (await r.ReadAsync(ct))
-                foreach (var x in communes) valeurs["PRTRP_" + x] = r["PRT_" + x] is DBNull ? null : r["PRT_" + x];
-        }
-        if (valeurs.GetValueOrDefault("PRTRP_CIVILITE") is null) valeurs["PRTRP_CIVILITE"] = "";
-        var id = await InsererAsync(geste, "v2.REPERTORIE", "PRTRP_ID_PRTRP", valeurs, ct);
-        await geste.EcrireAsync("UPDATE v2.PARTIE SET PRT_ID_PRTRP = @r WHERE PRT_ID_PRT = @id", ct, new SqlParameter("@r", id), new SqlParameter("@id", idPartie));
+            {
+                sienne = r.GetInt32(0);
+                foreach (var c in Copiees.Split(", ")) valeurs[c] = r[c] is DBNull ? null : r[c];
+            }
+        // La partie habituelle EST cette partie : la meme personne, sous le meme nom.
+        var id = await PersonnesRcs.AjouterRoleAsync(geste, "rcs.PartieHabituelle", valeurs, ct, sienne);
+        await geste.EcrireAsync("UPDATE pcol.Partie SET IdRepertoire = @r WHERE Id = @id", ct, new SqlParameter("@r", id), new SqlParameter("@id", idPartie));
         return id;
     }
 
@@ -940,8 +925,7 @@ internal static partial class EtapesInstanceV2
     private static async Task DateActeAssignationAsync(GesteEnCours geste, Cible i, Ecrits e, CancellationToken ct)
     {
         var colI = await RelancesRsurv.ColonnesAsync(geste, "pcol.Instance", ct);
-        var colP = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        if (!colI.Contains("ModeDelivrance") || !colP.Contains("PRT_DATE_ACTE") || !colP.Contains("PRT_DELIVRANCE")) return;
+        if (!colI.Contains("ModeDelivrance")) return;
         DateTime? dateActe; string delivrance; bool assignation;
         await using (var r = await geste.LireAsync("""
             SELECT i.DateActe AS INSTN_DATE_ACTE, ISNULL(i.ModeDelivrance, '') AS Deliv, CONVERT(bit, CASE WHEN ac.CodeActe = '01' THEN 1 ELSE 0 END) AS Assign
@@ -973,10 +957,10 @@ internal static partial class EtapesInstanceV2
     {
         var l = new List<(DateTime?, string)>();
         await using var r = await geste.LireAsync("""
-            SELECT PRT_DATE_ACTE, ISNULL(PRT_DELIVRANCE, '') FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND LEFT(PRT_QUALIF_PARTIE, 1) = 'F'
-            ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+            SELECT DateActe, ISNULL(ModeDelivrance, '') FROM pcol.Partie WHERE IdInstance = @i AND LEFT(QualitePartie, 1) = 'F'
+            ORDER BY Ordre, Id
             """, ct, new SqlParameter("@i", idInstance));
-        while (await r.ReadAsync(ct)) l.Add((FormeLigne.DateDe(r, "PRT_DATE_ACTE"), r.GetString(1)));
+        while (await r.ReadAsync(ct)) l.Add((FormeLigne.DateDe(r, "DateActe"), r.GetString(1)));
         return l;
     }
 
@@ -1929,7 +1913,7 @@ internal static partial class EtapesInstanceV2
         await using var r = await geste.LireAsync($"""
             SELECT Id AS EVNPR_ID_EVNPR, TypeEvenement AS EVNPR_CODE_EVE_PRO, CONVERT(bit, ISNULL(EstSurvenu, 0)) AS Survenu, DateEvenement AS EVNPR_DATE, DateFixe AS Fixe,
                    DateMinimale AS Mini, DateMaximale AS Maxi, NumeroSource AS Source,
-                   Auteur AS Auteur, Texte AS Texte
+                   Auteur, Texte
             FROM pcol.Evenement WHERE IdInstance = @i ORDER BY NumeroOrdre, Id
             """, ct, new SqlParameter("@i", idInstance));
         while (await r.ReadAsync(ct))
@@ -2234,26 +2218,22 @@ internal static partial class EtapesInstanceV2
         })];
 
         // Une base de banc partielle n'a pas toutes les colonnes : une colonne absente se lit vide.
-        var colP = await ColonnesAsync(cn, "v2.PARTIE", ct);
         var colA = await ColonnesAsync(cn, "pcol.AppelAffaire", ct);
         var colC = await ColonnesAsync(cn, "pcol.Audience", ct);
         var colE = await ColonnesAsync(cn, "pcol.Evenement", ct);
         static string C(HashSet<string> cols, string alias, string col) => cols.Contains(col) ? $"{alias}.{col}" : "NULL";
 
         // Parties ; la representation montre l'avocat postulant repertorie (son abrege).
-        var colM = await ColonnesAsync(cn, "v2.MANDATAIRE", ct);
-        var avocat = colP.Contains("PRT_ID_MNDTR_POS") && colM.Contains("MNDTR_ABREGE")
-            ? "(SELECT m.MNDTR_ABREGE FROM v2.MANDATAIRE AS m WHERE m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS)" : "NULL";
-        var parties = await LignesAsync(cn, $"""
-            SELECT LEFT(p.PRT_QUALIF_PARTIE, 1) AS Q, p.PRT_QUALIF_PARTIE, p.PRT_CIVILITE, p.PRT_DESIGNATION, p.PRT_NOM, p.PRT_SIREN,
-                   {C(colP, "p", "PRT_MODE_PRESENTATION")} AS PRT_MODE_PRESENTATION, {avocat} AS Avocat
-            FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @id ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
+        var parties = await LignesAsync(cn, """
+            SELECT LEFT(p.QualitePartie, 1) AS Q, p.QualitePartie, p.Civilite, p.Denomination, p.Siren,
+                   p.ModePresentation, (SELECT m.Abrege FROM pcol.Mandataire AS m WHERE m.Id = p.IdPostulant) AS Avocat
+            FROM pcol.PartieNommee AS p WHERE p.IdInstance = @id ORDER BY p.Ordre, p.Id
             """, i.Id, r =>
         {
-            var civ = FormeLigne.Texte(r, "PRT_CIVILITE");
-            var des = FormeLigne.Texte(r, "PRT_DESIGNATION") is { Length: > 0 } d ? d : FormeLigne.Texte(r, "PRT_NOM");
-            return [FormeLigne.Texte(r, "Q"), FormeLigne.Texte(r, "PRT_QUALIF_PARTIE"), civ is "" or "PM" or "ND" ? des : $"{civ} {des}",
-                    FormeLigne.Siren(FormeLigne.Texte(r, "PRT_SIREN")), FormeLigne.Joindre(FormeLigne.Texte(r, "PRT_MODE_PRESENTATION"), FormeLigne.Texte(r, "Avocat"))];
+            var civ = FormeLigne.Texte(r, "Civilite");
+            var des = FormeLigne.Texte(r, "Denomination");
+            return [FormeLigne.Texte(r, "Q"), FormeLigne.Texte(r, "QualitePartie"), civ is "" or "PM" or "ND" ? des : $"{civ} {des}",
+                    FormeLigne.Siren(FormeLigne.Texte(r, "Siren")), FormeLigne.Joindre(FormeLigne.Texte(r, "ModePresentation"), FormeLigne.Texte(r, "Avocat"))];
         }, ct);
         ChampFiche Liste(string libelle, string q) => new(libelle, "")
         {
@@ -2300,7 +2280,7 @@ internal static partial class EtapesInstanceV2
         var recours = await LignesAsync(cn, """
             SELECT (SELECT COUNT(*) FROM pcol.Decision AS x WHERE x.IdInstance = d.IdInstance
                     AND (x.NumeroOrdre < d.NumeroOrdre OR (x.NumeroOrdre = d.NumeroOrdre AND x.Id <= d.Id))) AS Rang,
-                   v.TypeRecours AS VRCRS_TYPE_RECOURS, v.DateActe AS DateActe, v.DateReception AS Reception,
+                   v.TypeRecours AS VRCRS_TYPE_RECOURS, v.DateActe, v.DateReception AS Reception,
                    v.SensDecision AS Sens
             FROM pcol.VoieRecours AS v JOIN pcol.Decision AS d ON d.Id = v.IdDecision
             WHERE d.IdInstance = @id ORDER BY d.NumeroOrdre, d.Id, v.Id

@@ -247,10 +247,10 @@ public static class LectureCloture
         FROM pcol.Instance AS i
         JOIN pcol.ProcedureCollective AS p ON p.Id = i.IdProcedure
         LEFT JOIN pcol.TypeActeProcedure AS ap ON ap.Code = i.TypeActeProcedure
-        OUTER APPLY (SELECT TOP (1) pr.PRT_DESIGNATION AS Designation FROM v2.PARTIE AS pr
-                     WHERE pr.PRT_ID_INSTN = i.Id AND pr.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY pr.PRT_NUM_ORDRE, pr.PRT_ID_PRT) AS dem
-        OUTER APPLY (SELECT TOP (1) pr.PRT_DESIGNATION AS Designation, COUNT(*) OVER () AS Nombre FROM v2.PARTIE AS pr
-                     WHERE pr.PRT_ID_INSTN = i.Id AND pr.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY pr.PRT_NUM_ORDRE, pr.PRT_ID_PRT) AS def
+        OUTER APPLY (SELECT TOP (1) pr.Denomination AS Designation FROM pcol.PartieNommee AS pr
+                     WHERE pr.IdInstance = i.Id AND pr.QualitePartie LIKE 'D%' ORDER BY pr.Ordre, pr.Id) AS dem
+        OUTER APPLY (SELECT TOP (1) pr.Denomination AS Designation, COUNT(*) OVER () AS Nombre FROM pcol.PartieNommee AS pr
+                     WHERE pr.IdInstance = i.Id AND pr.QualitePartie LIKE 'F%' ORDER BY pr.Ordre, pr.Id) AS def
         OUTER APPLY (SELECT TOP (1) a.DateAudience, a.Heure, a.Chambre, aa.TypeClassement, aa.HeureAppel
                      FROM pcol.AppelAffaire AS aa LEFT JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
                      WHERE aa.IdInstance = i.Id ORDER BY aa.NumeroOrdre, aa.Id) AS app

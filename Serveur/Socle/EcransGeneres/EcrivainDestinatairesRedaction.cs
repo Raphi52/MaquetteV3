@@ -172,14 +172,15 @@ internal sealed class EcrivainDestinatairesRedaction : IEcrivainEcran
         }
         if (editionChange)
         {
-            var (table, colonne, cle) = d.Sorte switch
+            // Un avocat se designe par la partie qu'il represente.
+            var ligne = d.Sorte switch
             {
-                'D' => ("pcol.DestinataireDecision", "PresenceJugement", "Id"),
-                'M' => ("v2.PARTIE", "PRT_MANDATAIRE_EDITION_JUGEMENT", "PRT_ID_PRT"),
-                'L' => ("v2.PARTIE", "PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT", "PRT_ID_PRT"),
-                _ => ("v2.PARTIE", "PRT_EDITION_JUGEMENT", "PRT_ID_PRT"),
+                'D' => "pcol.DestinataireDecision SET PresenceJugement = @e WHERE Id = @k",
+                'M' => "pcol.Representation SET PresenceJugement = @e WHERE Qualite = 'Postulant' AND IdPartie = @k",
+                'L' => "pcol.Representation SET PresenceJugement = @e WHERE Qualite = 'Plaidant' AND IdPartie = @k",
+                _ => "pcol.Partie SET PresenceJugement = @e WHERE Id = @k",
             };
-            await geste.EcrireAsync($"UPDATE {table} SET {colonne} = @e WHERE {cle} = @k", ct, new SqlParameter("@e", edition), new SqlParameter("@k", d.IdDestinataire));
+            await geste.EcrireAsync($"UPDATE {ligne}", ct, new SqlParameter("@e", edition), new SqlParameter("@k", d.IdDestinataire));
         }
         if (documentChange) await EcrireDocumentAsync(geste, d.IdDocument, apres, ct);
 

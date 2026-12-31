@@ -699,12 +699,12 @@ public static class EcritureCloture
                 parties.Add(("PM", nomAutre, "F", (short)(i + 2), autres[i].Adresse, autres[i].Dossier, autres[i].NonInscrit, autres[i].Repertoire));
             }
             foreach (var (civilite, designation, qualif, ordre, adresseP, dossierP, nonInscritP, repertoireP) in parties)
-                await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
+                await Parties.AjouterAsync(geste, new Dictionary<string, object?>
                 {
-                    ["PRT_ID_INSTN"] = instance, ["PRT_NUM_ORDRE"] = ordre, ["PRT_CIVILITE"] = civilite, ["PRT_DESIGNATION"] = designation,
-                    ["PRT_NOM"] = designation, ["PRT_QUALIF_PARTIE"] = qualif, ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
-                    ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D", ["PRT_ID_ADRBS"] = adresseP, ["PRT_ID_DSRCS"] = dossierP,
-                    ["PRT_ID_NINSC"] = nonInscritP, ["PRT_ID_RPRTR"] = repertoireP,
+                    ["IdInstance"] = instance, ["Ordre"] = ordre, ["Civilite"] = civilite, ["Denomination"] = designation,
+                    ["QualitePartie"] = qualif, ["PresenceJugement"] = "D", ["PresencePostulant"] = "D",
+                    ["PresencePlaidant"] = "D", ["IdAdresse"] = adresseP, ["IdDossierRcs"] = dossierP,
+                    ["NumeroNonInscrit"] = nonInscritP, ["IdEntreprise"] = repertoireP,
                 }, ct);
 
             var idInstance = instance.ToString(CultureInfo.InvariantCulture);
@@ -1096,18 +1096,17 @@ public static class EcritureCloture
             ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire, ["NomCourant"] = nom,
             ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
         }, ct);
-        var colonnesPartie = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
         foreach (var (p, qualif, ordre) in defendeurs.Select((d, i) => (d, "F", (short)(i + 1))).Prepend((demandeur, "D", (short)1)))
         {
             var valeurs = new Dictionary<string, object?>
             {
-                ["PRT_ID_INSTN"] = instance, ["PRT_NUM_ORDRE"] = ordre, ["PRT_CIVILITE"] = p.Civilite, ["PRT_DESIGNATION"] = p.Designation, ["PRT_NOM"] = p.Designation,
-                ["PRT_QUALIF_PARTIE"] = qualif, ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D",
-                ["PRT_ID_ADRBS"] = p.Adresse, ["PRT_ID_DSRCS"] = p.Dossier, ["PRT_ID_NINSC"] = p.NonInscrit, ["PRT_ID_RPRTR"] = p.Repertoire, ["PRT_SIREN"] = p.Siren,
-                // Le constructeur Partie(codeGreffe) (Partie.cs:408-410) : présentation « A », un numéro source GUID (les colonnes que la base porte).
-                ["PRT_MODE_PRESENTATION"] = "A", ["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+                ["IdInstance"] = instance, ["Ordre"] = ordre, ["Civilite"] = p.Civilite, ["Denomination"] = p.Designation,
+                ["QualitePartie"] = qualif, ["PresenceJugement"] = "D", ["PresencePostulant"] = "D", ["PresencePlaidant"] = "D",
+                ["IdAdresse"] = p.Adresse, ["IdDossierRcs"] = p.Dossier, ["NumeroNonInscrit"] = p.NonInscrit, ["IdEntreprise"] = p.Repertoire, ["Siren"] = p.Siren,
+                // Le constructeur Partie(codeGreffe) (Partie.cs:408-410) : présentation « A », un numéro source GUID.
+                ["ModePresentation"] = "A", ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             };
-            await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", valeurs.Where(v => colonnesPartie.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            await Parties.AjouterAsync(geste, valeurs, ct);
         }
 
         var idInstance = instance.ToString(CultureInfo.InvariantCulture);
@@ -1391,7 +1390,7 @@ public static class EcritureCloture
     private static async Task<DateTime?> DateSaisinePcAsync(GesteEnCours geste, int idPc, CancellationToken ct)
         => await RelancesRsurv.Scalaire(geste, """
             SELECT TOP (1) d.Saisine FROM (
-                SELECT 0 AS Rang, ISNULL(i.DateSaisine, i.DateActe) AS Saisine, i.DateEnrolement AS Enrolement, i.Id AS Id
+                SELECT 0 AS Rang, ISNULL(i.DateSaisine, i.DateActe) AS Saisine, i.DateEnrolement AS Enrolement, i.Id
                 FROM pcol.Instance AS i WHERE i.IdProcedure = @pc
                 UNION ALL
                 SELECT 1, ISNULL(i.DateSaisine, i.DateActe), i.DateEnrolement, i.Id

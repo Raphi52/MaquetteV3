@@ -80,6 +80,7 @@ internal static partial class BancJudiciaire
         await Neuve("DEMANDE_EDITION_TRIBUNAL_DIGITAL", "SELECT TOP (0) * FROM dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL");
         await Neuve("TRIBUNAL_DIGITAL_NATURE_DOC", "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC");
         await Neuve("MANDATAIRE", "SELECT * FROM dbo.MANDATAIRE");
+        await Lire(b.Greffe, "DELETE FROM jeu.PartieNommeeV2");   // celles des sections d'avant : le tirage ci-dessous serait noyé
         await Neuve("PARTIE", "SELECT TOP (40) * FROM dbo.PARTIE WHERE PRT_SIREN <> '' AND PRT_NUMERO_SOURCE <> '' AND PRT_QUALIF_PARTIE IN ('D', 'I') ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), PRT_ID_PRT))");
         await Neuve("PROCEDURE_COLLECTIVE", "SELECT TOP (0) * FROM dbo.PROCEDURE_COLLECTIVE");
         await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL, DMNED_MODE_ENVOI = NULL");
@@ -119,8 +120,8 @@ internal static partial class BancJudiciaire
         await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION SET DMNED_CODE_ENTITE_DESTINATAIRE = 'PART_POI' WHERE DMNED_ID_DMNED = @i", ("@i", premier));
         Exiger(await Changer(premier, false, true, "JUGEMENT") == EditionTribunalDigital.SansIdentite, "l'avocat d'un intervenant n'est jamais destinataire du portail, comme dans RIG v2");
         // Le destinataire sans code : par son numero source ; un numero nu n'est un avocat que si l'edition porte son nom.
-        var partie = (await Lire(b.Greffe, "SELECT TOP (1) PRT_NUMERO_SOURCE v, PRT_SIREN s FROM v2.PARTIE WHERE PRT_QUALIF_PARTIE = 'D'"))[0];
-        var avocat = (await Lire(b.Greffe, "SELECT TOP (1) CONVERT(varchar(12), MNDTR_ID_MNDTR) v, MNDTR_NOM n, MNDTR_SIREN s FROM v2.MANDATAIRE WHERE MNDTR_SIREN <> '' AND MNDTR_NOM <> ''"))[0];
+        var partie = (await Lire(b.Greffe, "SELECT TOP (1) PRT_NUMERO_SOURCE v, PRT_SIREN s FROM jeu.PartieNommeeV2 WHERE PRT_QUALIF_PARTIE = 'D'"))[0];
+        var avocat = (await Lire(b.Greffe, "SELECT TOP (1) CONVERT(varchar(12), MNDTR_ID_MNDTR) v, MNDTR_NOM n, MNDTR_SIREN s FROM jeu.AvocatNommeV2 WHERE MNDTR_SIREN <> '' AND MNDTR_NOM <> ''"))[0];
         async Task<string?> Siren(string code, object? valeur, string designation)
         {
             await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();

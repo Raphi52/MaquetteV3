@@ -60,10 +60,10 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape("Compte mesure");
         const string colonnes = """
             SELECT c.CPTME_ID_CPTME, c.CPTME_TYPE_OPERATION, c.CPTME_DATE, c.CPTME_DATE_LIMITE, c.CPTME_MONTANT_TTC, c.CPTME_MONTANT_TVA, c.CPTME_DATE_RELANCE, c.CPTME_NIVEAU_RELANCE,
-                   p.PRT_ID_PRT, p.PRT_CIVILITE, p.PRT_DESIGNATION, p.PRT_ID_ADRBS, e.PRTCP_ID_PRTCP, e.PRTCP_CIVILITE, e.PRTCP_NOM, e.PRTCP_COMPLEMENT_NOM,
-                   m.MNDTR_ID_MNDTR, m.MNDTR_CIVILITE, m.MNDTR_NOM, m.MNDTR_ID_ADRBS
-            FROM v2.COMPTE_MESURE AS c LEFT JOIN v2.PARTIE AS p ON p.PRT_ID_PRT = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS e ON e.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
-            LEFT JOIN v2.MANDATAIRE AS m ON m.MNDTR_ID_MNDTR = p.PRT_ID_MNDTR_POS
+                   p.Id AS PRT_ID_PRT, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION, p.IdAdresse AS PRT_ID_ADRBS, e.PRTCP_ID_PRTCP, e.PRTCP_CIVILITE, e.PRTCP_NOM, e.PRTCP_COMPLEMENT_NOM,
+                   m.Id AS MNDTR_ID_MNDTR, m.Civilite AS MNDTR_CIVILITE, m.Denomination AS MNDTR_NOM, m.IdAdresse AS MNDTR_ID_ADRBS
+            FROM v2.COMPTE_MESURE AS c LEFT JOIN pcol.PartieNommee AS p ON p.Id = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS e ON e.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
+            LEFT JOIN pcol.AvocatNomme AS m ON m.Id = p.IdPostulant
             """;
         async Task Operation(string libelle, Dictionary<string, object?> c)
             => etape.Operation(libelle).Ult("compte_mesure", T(c, "CPTME_ID_CPTME")).Ult("Type operation", await Reference("TYPE_OPERATION", "TYPEOPERAT", T(c, "CPTME_TYPE_OPERATION")))
@@ -177,7 +177,7 @@ internal sealed partial class ExtractionJudiciaire
         var procureur = T(acte, "R_CODEACTEPR_AUTEUR_SAISINE") == "3";
         var texte = procureur ? "Vu la requête de Monsieur le Procureur de la République et les motifs y exposés, concernant" : "Vu la requête qui précède et les moyens exposés par :";
         foreach (var p in await Lignes("""
-                SELECT PRT_CIVILITE, PRT_DESIGNATION, PRT_SIREN, PRT_ID_DSRCS, PRT_CODE_GREFFE, PRT_ID_ADRBS FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE @q ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+                SELECT Civilite AS PRT_CIVILITE, Denomination AS PRT_DESIGNATION, Siren AS PRT_SIREN, IdDossierRcs AS PRT_ID_DSRCS, CodeGreffe AS PRT_CODE_GREFFE, IdAdresse AS PRT_ID_ADRBS FROM pcol.PartieNommee WHERE IdInstance = @i AND QualitePartie LIKE @q ORDER BY Ordre, Id
                 """, ("@i", idInstance), ("@q", procureur ? "F%" : "D%")))
         {
             var civilite = T(p, "PRT_CIVILITE");

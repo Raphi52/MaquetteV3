@@ -21,12 +21,6 @@ internal static class CreationV2
     internal static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, object>> DefautsRigDev =
         new Dictionary<string, IReadOnlyDictionary<string, object>>(StringComparer.OrdinalIgnoreCase)
         {
-            ["v2.PARTIE"] = new Dictionary<string, object>
-            {
-                ["PRT_AIDE_JURIDIC_PARTIELLE"] = false, ["PRT_AIDE_JURIDIC_TOTALE"] = false, ["PRT_COPIE_DECISION"] = true,
-                ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_IDEM_PRESENTATION"] = false, ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
-                ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "X",
-            },
             ["v2.PREVENTION"] = new Dictionary<string, object>
             {
                 ["PREVE_PRV_PRINCIPALE"] = false, ["PREVE_TAE"] = false, ["PREVE_TOP_EXPERIAN"] = false,
@@ -269,18 +263,16 @@ internal static class CreationV2
         }, ct);
         // Le numero source de chaque partie (Partie.cs:410, :1412) : les editions la designent par lui (PART_D, PART_AVF). Sans lui, une partie sans mandataire n'est destinataire d'aucun
         // courrier (EditionsEvenementV2, « si elle a un numero source ») ; RIG_DEV : 0 partie sans numero source depuis 2025. Lot 37 du plan-9ec7f16d.
-        var avecSource = (await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct)).Contains("PRT_NUMERO_SOURCE");
         foreach (var (p, qualif) in new[] { (demandeur, qualifDemandeur), (defendeur, qualifDefendeur) })
         {
             var partie = new Dictionary<string, object?>
             {
-                ["PRT_ID_INSTN"] = id, ["PRT_NUM_ORDRE"] = (short)1, ["PRT_CIVILITE"] = p.Civilite, ["PRT_DESIGNATION"] = p.Designation,
-                ["PRT_NOM"] = p.Designation, ["PRT_SIREN"] = p.Siren.Length > 0 ? p.Siren.Replace(" ", "", StringComparison.Ordinal) : null,
-                ["PRT_QUALIF_PARTIE"] = qualif, ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D",
-                ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D",
+                ["IdInstance"] = id, ["Ordre"] = (short)1, ["Civilite"] = p.Civilite, ["Denomination"] = p.Designation,
+                ["Siren"] = p.Siren.Length > 0 ? p.Siren.Replace(" ", "", StringComparison.Ordinal) : null,
+                ["QualitePartie"] = qualif, ["PresenceJugement"] = "D", ["PresencePostulant"] = "D",
+                ["PresencePlaidant"] = "D", ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             };
-            if (avecSource) partie["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant();
-            await InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", partie, ct);
+            await Parties.AjouterAsync(geste, partie, ct);
         }
         return (new InstanceCreee(id, role, repertoire, nom, code.TypeInstance), null);
     }

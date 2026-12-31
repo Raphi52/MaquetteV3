@@ -54,8 +54,8 @@ internal sealed class LecteurOrdonnancesJugeCommissaire : IRechercheEcran
     internal const string Requete = """
         SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, pc.NumeroProcedure AS PRCLL_NUM_PC, t.CRTRA_NOM_CR, t.CRTRA_TOTAL_DECLARE,
                COALESCE(NULLIF(LTRIM(RTRIM(t.CRTRA_NOM_DEBITEUR)), ''),
-                        (SELECT TOP (1) p.PRT_DESIGNATION FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%'
-                         ORDER BY p.PRT_ID_PRT)) AS Debiteur,
+                        (SELECT TOP (1) p.Denomination FROM pcol.PartieNommee AS p WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'F%'
+                         ORDER BY p.Id)) AS Debiteur,
                cab.DateAudience AS Cabinet, COALESCE(NULLIF(LTRIM(RTRIM(j.Abrege)), ''), j.Patronyme) AS JugeCabinet,
                na.Libelle AS Nature, rendue.TypeDecision AS TypeRendu
         FROM pcol.Instance AS i

@@ -439,18 +439,6 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         return c with { ParametreEdition = parametre is { Length: > 0 } p && p.Trim().Length > 0 ? p.Trim() : null };
     }
 
-    // Les colonnes que Partie.DupliquerPartie recopie (Partie.cs:1357-1395), dans son ordre.
-    internal static readonly string[] ColonnesPartie =
-    [
-        "PRT_ID_CLIEN", "PRT_NUM_ORDRE", "PRT_ID_MNDTR_POS", "PRT_ID_MNDTR_PLAI", "PRT_ID_RPRTR", "PRT_ID_PRTRP", "PRT_ID_ADRBS", "PRT_ABREGE",
-        "PRT_CIVILITE", "PRT_DESIGNATION", "PRT_NOM", "PRT_PROFESSION", "PRT_FORME_JURIDIQUE_UTI", "PRT_CODE_GREFFE", "PRT_SIREN",
-        "PRT_DATE_NAISSANCE", "PRT_NATIONALITE", "PRT_ORGANE", "PRT_MODE_PRESENTATION", "PRT_TEXTE_ASSISTANCE", "PRT_IDEM_PRESENTATION",
-        "PRT_TEXTE_ESQUALITE", "PRT_TEXTE_COMPLEMENTAIRE", "PRT_ADRESSE_MAIL", "PRT_REFERENCES", "PRT_QUALIF_MANDATAIRE_POS",
-        "PRT_QUALIF_MANDATAIRE_PLAI", "PRT_DATE_EFFET", "PRT_DATE_FIN", "PRT_EDITION_JUGEMENT", "PRT_MANDATAIRE_EDITION_JUGEMENT",
-        "PRT_TELEPHONE", "PRT_FAX", "PRT_PORTABLE", "PRT_DATE_ACTE", "PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT", "PRT_ID_DSRCS",
-        "PRT_ID_NINSC", "PRT_AIDE_JURIDIC_TOTALE", "PRT_AIDE_JURIDIC_PARTIELLE", "PRT_AIDE_JURIDIC_NUM",
-    ];
-
     /// <summary>CreateInstanceOPSurIP puis ValiderInstancesDemandes (en tete du fichier) : l'OP, ses parties, son dossier judiciaire,
     /// ses evenements, sa decision et son ordonnance, et sa demande OPE validee.</summary>
     internal static async Task<((int Id, string Role, string? Ordonnance)? Op, string? Refus)> CreerOpAsync(GesteEnCours geste, Echeance ip, CodeOp code,
@@ -464,27 +452,15 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
         if (repertoire is null) return (null, refusRep);
 
         // Les parties de l'IP, lues avant d'ecrire : demandeurs (D%) et defendeurs (F%), par ordre.
-        var presentesPartie = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        var copiees = ColonnesPartie.Where(presentesPartie.Contains).ToArray();
-        var partiesIp = new List<(string Qualif, Dictionary<string, object?> Valeurs)>();
-        await using (var r = await geste.LireAsync($"""
-            SELECT PRT_QUALIF_PARTIE, {string.Join(", ", copiees)} FROM v2.PARTIE
-            WHERE PRT_ID_INSTN = @i AND (PRT_QUALIF_PARTIE LIKE 'D%' OR PRT_QUALIF_PARTIE LIKE 'F%') ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
-            """, ct, new SqlParameter("@i", ip.IdInstance)))
-            while (await r.ReadAsync(ct))
-            {
-                var v = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-                foreach (var c in copiees) v[c] = r[c] is DBNull ? null : r[c];
-                partiesIp.Add((FormeLigne.Texte(r, "PRT_QUALIF_PARTIE"), v));
-            }
-        var demandeursIp = partiesIp.Where(p => p.Qualif.StartsWith('D')).Select(p => p.Valeurs).ToList();
-        var defendeursIp = partiesIp.Where(p => p.Qualif.StartsWith('F')).Select(p => p.Valeurs).ToList();
+        var partiesIp = await Parties.ACopierAsync(geste, ip.IdInstance, "QualitePartie LIKE 'D%' OR QualitePartie LIKE 'F%'", ct);
+        var demandeursIp = partiesIp.Where(p => p.Qualite.StartsWith('D')).Select(p => p.Valeurs).ToList();
+        var defendeursIp = partiesIp.Where(p => p.Qualite.StartsWith('F')).Select(p => p.Valeurs).ToList();
 
         // La demande OPE et son affaire.
         var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "OPE", "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande OPE creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
         if (demande is null) return (null, refusDemande);
         var premierDefendeur = demandeursIp.FirstOrDefault();   // le 1er defendeur de l'OP = le 1er demandeur de l'IP
-        var nomCourant = CreationV2.NomCourant(juge.Statut, premierDefendeur?["PRT_DESIGNATION"] as string);
+        var nomCourant = CreationV2.NomCourant(juge.Statut, premierDefendeur?["Denomination"] as string);
         var colonnesIns = await RelancesRsurv.ColonnesAsync(geste, "pcol.Instance", ct);
         var instance = new Dictionary<string, object?>
         {
@@ -498,24 +474,16 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
             instance.Where(v => colonnesIns.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
 
         // Les parties : le juge en demandeur, puis les doublons des parties de l'IP ; « copie de la decision » sur celles de l'IP aussi.
-        await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
+        await Parties.AjouterAsync(geste, new Dictionary<string, object?>
         {
-            ["PRT_ID_INSTN"] = idOp, ["PRT_NUM_ORDRE"] = (short)1, ["PRT_CIVILITE"] = "PM", ["PRT_DESIGNATION"] = juge.Statut, ["PRT_NOM"] = juge.Statut,
-            ["PRT_QUALIF_PARTIE"] = "D",
+            ["IdInstance"] = idOp, ["Ordre"] = (short)1, ["Civilite"] = "PM", ["Denomination"] = juge.Statut,
+            ["QualitePartie"] = "D",
         }, ct);
         foreach (var (liste, qualif) in new[] { (demandeursIp, "F"), (defendeursIp, "I") })
             foreach (var p in liste)
-            {
-                var v = new Dictionary<string, object?>(p, StringComparer.OrdinalIgnoreCase)
-                {
-                    ["PRT_ID_INSTN"] = idOp, ["PRT_QUALIF_PARTIE"] = qualif,
-                };
-                if (presentesPartie.Contains("PRT_COPIE_DECISION")) v["PRT_COPIE_DECISION"] = true;
-                await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", v.Where(x => x.Value is not null).ToDictionary(x => x.Key, x => x.Value), ct);
-            }
-        if (presentesPartie.Contains("PRT_COPIE_DECISION"))
-            await geste.EcrireAsync("UPDATE v2.PARTIE SET PRT_COPIE_DECISION = 1 WHERE PRT_ID_INSTN = @i AND (PRT_QUALIF_PARTIE LIKE 'D%' OR PRT_QUALIF_PARTIE LIKE 'F%')",
-                ct, new SqlParameter("@i", ip.IdInstance));
+                await Parties.AjouterAsync(geste, new Dictionary<string, object?>(p) { ["IdInstance"] = idOp, ["QualitePartie"] = qualif, ["AvecCopieDecision"] = true }, ct);
+        await geste.EcrireAsync("UPDATE pcol.Partie SET AvecCopieDecision = 1 WHERE IdInstance = @i AND (QualitePartie LIKE 'D%' OR QualitePartie LIKE 'F%')",
+            ct, new SqlParameter("@i", ip.IdInstance));
 
         // Le dossier judiciaire d'une OP RP sans PC (ValiderInstancesDemandes, :927-944).
         if (code.TypeInstance == "RP")
@@ -524,7 +492,7 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 return (null, "La table DOSSIER_JUDICIAIRE est absente de la base du greffe : RIG v2 y crée le dossier judiciaire de l'opposition, rien n'est traité.");
             var (numeroDossier, refusDossier) = await CreationV2.NumeroAsync(geste, "JRDSJ", jour.Year, ct);
             if (numeroDossier is null) return (null, refusDossier);
-            var nomDossier = premierDefendeur?["PRT_DESIGNATION"] is string { Length: > 0 } && premierDefendeur["PRT_NOM"] is string nd ? nd : "Inconnu";
+            var nomDossier = premierDefendeur?["Denomination"] is string { Length: > 0 } nd ? nd : "Inconnu";
             var idDossier = await geste.InsererAsync("v2.DOSSIER_JUDICIAIRE", "DSJUD_ID_DSJUD", new Dictionary<string, object?>
             {
                 ["DSJUD_NUM_DOSSIER"] = numeroDossier, ["DSJUD_NOM_DOSSIER"] = nomDossier,

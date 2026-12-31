@@ -223,8 +223,8 @@ internal static class EditionsLegalesV2
     private static async Task<(string Qualite, string Valeur)> PersonneAsync(GesteEnCours geste, int idPartie, char sorte, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
-            SELECT LEFT(PRT_QUALIF_PARTIE, 1) AS Q, CONVERT(varchar(40), {(sorte switch { 'M' => "PRT_ID_MNDTR_POS", 'L' => "PRT_ID_MNDTR_PLAI", _ => "PRT_NUMERO_SOURCE" })}) AS V
-            FROM v2.PARTIE WHERE PRT_ID_PRT = @p
+            SELECT LEFT(QualitePartie, 1) AS Q, CONVERT(varchar(40), {(sorte switch { 'M' => "IdPostulant", 'L' => "IdPlaidant", _ => "NumeroSource" })}) AS V
+            FROM pcol.PartieNommee WHERE Id = @p
             """, ct, new SqlParameter("@p", idPartie));
         return await r.ReadAsync(ct) ? (FormeLigne.Texte(r, "Q"), FormeLigne.Texte(r, "V")) : ("", "");
     }

@@ -26,7 +26,7 @@ internal static partial class BancJudiciaire
             """))
         {
             if ((int)(await Lire(cible, """
-                SELECT COUNT(*) n FROM pcol.Audience WHERE Id = @a AND EXISTS (SELECT 1 FROM v2.MANDATAIRE WHERE MNDTR_NUMERO_CNBF = @c AND MNDTR_ACTIF = 1 AND MNDTR_ABREGE IS NOT NULL)
+                SELECT COUNT(*) n FROM pcol.Audience WHERE Id = @a AND EXISTS (SELECT 1 FROM jeu.AvocatNommeV2 WHERE MNDTR_NUMERO_CNBF = @c AND MNDTR_ACTIF = 1 AND MNDTR_ABREGE IS NOT NULL)
                 AND NOT EXISTS (SELECT 1 FROM v2.DEMAT_RPJC_ENR WHERE RPJCE_REFERENCE_DEMANDE = @r)
                 """, ("@a", e["a"]), ("@c", e["c"]), ("@r", e["r"])))[0]["n"]! == 0) continue;
             await File.WriteAllBytesAsync(Path.Combine(rpva, (string)e["n"]!), Fichier(FamilleRpva.Enrolement, (byte[])e["f"]!, client + abonne));

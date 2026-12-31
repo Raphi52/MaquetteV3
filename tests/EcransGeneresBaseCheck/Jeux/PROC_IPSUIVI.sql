@@ -3,10 +3,6 @@
 -- base (la V2 ouvre n'importe quelle IP par son numero) : celles de PROC_SURVIP.sql et des autres jeux entrent aussi a
 -- PROC_IPSUIVI.attendu. Ce jeu passe avant PROC_SURVIP.sql (ordre des noms) : il cree ou complete lui-meme les tables qu'il lit,
 -- aux types de RIG_DEV, et ses lignes passent par sp_executesql (une colonne ajoutee ici n'existe pas encore a la compilation).
-IF OBJECT_ID(N'v2.PARTIE') IS NULL
-    CREATE TABLE v2.PARTIE (PRT_ID_PRT int NOT NULL PRIMARY KEY, PRT_ID_INSTN int NOT NULL, PRT_NUM_ORDRE smallint NOT NULL,
-        PRT_CIVILITE varchar(7) NOT NULL, PRT_DESIGNATION varchar(512) NULL, PRT_NOM varchar(512) NULL, PRT_SIREN varchar(10) NULL,
-        PRT_MODE_PRESENTATION varchar(3) NULL, PRT_QUALIF_PARTIE varchar(5) NOT NULL, PRT_DATE_ACTE datetime NULL);
 
 EXEC sp_executesql N'
 -- Trois IP : rien de signifie (1801501), signifiee (1801502), close par un desistement (1801503) ; une instance J (1801504),
@@ -77,7 +73,6 @@ INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EV
 --   1801706 : ancienne loi, signification attendue au plus tard le 01/01/2099 -- signifiee APRES : non avenue (bloc 21) ;
 --   1801707 : ancienne loi, signification attendue jusqu'au 31/12/2099 -- signifiee a temps : ISIGNI survient, IOIP attendue.
 -- Les parties de 1801701 et 1801702 entrent aussi a l'ecran « Parties » (PROC_PARTIES.attendu).
-IF COL_LENGTH('v2.PARTIE', 'PRT_NUMERO_SOURCE') IS NULL ALTER TABLE v2.PARTIE ADD PRT_NUMERO_SOURCE varchar(40) NULL;
 IF COL_LENGTH('v2.CEP_EDITION', 'CEPED_CONDITION') IS NULL ALTER TABLE v2.CEP_EDITION ADD CEPED_CONDITION varchar(max) NULL;
 
 EXEC sp_executesql N'
@@ -103,7 +98,7 @@ INSERT INTO jeu.DecisionV2 (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJ
     (1801751, 1801701, 1, NULL, DATEADD(DAY, -20, @aujourdhui), ''IPACC18''), (1801752, 1801702, 1, NULL, DATEADD(DAY, -20, @aujourdhui), ''IPACC18''),
     (1801753, 1801703, 1, NULL, DATEADD(DAY, -20, @aujourdhui), ''IPACC18''), (1801754, 1801704, 1, NULL, DATEADD(DAY, -20, @aujourdhui), ''IPACC18''),
     (1801756, 1801706, 1, NULL, ''20210601'', ''IPACC18''), (1801757, 1801707, 1, NULL, ''20210601'', ''IPACC18'');
-INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_NUMERO_SOURCE) VALUES
+INSERT INTO jeu.PartieNommeeV2 (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_NUMERO_SOURCE) VALUES
     (1801761, 1801701, 1, ''PM'', N''CREANCIER SIGMA'', ''D'', ''PRT-1801761''), (1801762, 1801701, 2, ''PM'', N''DEBITEUR SIGMA'', ''F'', ''PRT-1801762''),
     (1801763, 1801702, 1, ''PM'', N''CREANCIER OMICRON'', ''D'', ''PRT-1801763''), (1801764, 1801702, 2, ''PM'', N''DEBITEUR OMICRON'', ''F'', ''PRT-1801764'');
 INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU,
@@ -128,7 +123,6 @@ INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EV
 --   1801903 : la meme, « Dans les délais » cochee et « Enrôlement » decochee : la provision survient, la note le dit ;
 --   1801904 : signification attendue -- le 2e executoire (nouvelle loi), edition au demandeur (« AVD », sans avocat) a son adresse.
 -- Leurs parties entrent aussi a l'ecran « Parties » (PROC_PARTIES.attendu).
-IF COL_LENGTH('v2.PARTIE', 'PRT_ID_ADRBS') IS NULL ALTER TABLE v2.PARTIE ADD PRT_ID_ADRBS int NULL;
 -- L'audience absente que l'enrolement au fond cree (lot 9 du plan-0b5d53ce, EcrivainSuiviIp -> EcritureAudiences) : les colonnes que
 -- la creation d'audience lit (R_TYPEAUDCAB_AUDIENCE, _UTILISABLE_SAISIE, _PARAMETRAGE_CHAMBRE ; AUDNC_SECTION du doublon), types de
 -- RIG_DEV ; les types du banc (PROC_CABINET.sql) deviennent utilisables en audience (pcol.TypeAudience, PCOL-001 : la table neuve porte
@@ -141,7 +135,7 @@ INSERT INTO rcs.Adresse (Id, PreAdresse, NumeroVoie, TypeVoie, NomVoie, CodePost
 SET IDENTITY_INSERT rcs.Adresse OFF;
 
 EXEC sp_executesql N'
-UPDATE v2.PARTIE SET PRT_ID_ADRBS = 1801991 WHERE PRT_ID_PRT = 1801763;
+UPDATE jeu.PartieNommeeV2 SET PRT_ID_ADRBS = 1801991 WHERE PRT_ID_PRT = 1801763;
 INSERT INTO jeu.ChefDemandeV2 (CHFDM_ID_CHFDM, CHFDM_ID_INSTN, CHFDM_NUM_ORDRE, CHFDM_CODE_CHEF, CHFDM_TEXTE_LIBRE) VALUES
     (1801981, 1801702, 1, ''NCPC'', N''Facture impayee lot 8'');
 INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_IP_EUROPEENNE) VALUES
@@ -150,7 +144,7 @@ INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, I
 INSERT INTO jeu.DecisionV2 (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION) VALUES
     (1801951, 1801901, 1, NULL, DATEADD(DAY, -20, @aujourdhui), ''IPACC18''), (1801952, 1801902, 1, NULL, DATEADD(DAY, -20, @aujourdhui), ''IPACC18''),
     (1801953, 1801903, 1, NULL, DATEADD(DAY, -20, @aujourdhui), ''IPACC18''), (1801954, 1801904, 1, NULL, DATEADD(DAY, -20, @aujourdhui), ''IPACC18'');
-INSERT INTO v2.PARTIE (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_NUMERO_SOURCE, PRT_ID_ADRBS) VALUES
+INSERT INTO jeu.PartieNommeeV2 (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_NUMERO_SOURCE, PRT_ID_ADRBS) VALUES
     (1801961, 1801901, 1, ''PM'', N''CREANCIER RHO'', ''D'', ''PRT-1801961'', NULL), (1801962, 1801901, 2, ''PM'', N''DEBITEUR RHO'', ''F'', ''PRT-1801962'', NULL),
     (1801964, 1801904, 1, ''PM'', N''CREANCIER PHI'', ''D'', ''PRT-1801964'', 1801991);
 INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU,

@@ -3,7 +3,7 @@
 -- CNBF 1300xx et roles 2026F13xxx : rien ne croise les lignes des jeux PROC_EDI_RPJC_REN.sql (CNBF 3000xx, roles
 -- 2026F3000x). Ce qui est retenu ou ecarte, et pourquoi : PROC_EDI_RPJC_TRCNC.attendu.
 -- Les tables V2 que le lecteur lit, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026),
--- seulement les colonnes lues. v2.MANDATAIRE et jeu.InstanceV2 existent deja dans le banc (PROC_EDI_RPJC_REN.sql, joue
+-- seulement les colonnes lues. jeu.AvocatNommeV2 et jeu.InstanceV2 existent deja dans le banc (PROC_EDI_RPJC_REN.sql, joue
 -- avant) : MANDATAIRE recoit les deux colonnes qui lui manquent (nullables : la table a deja des lignes), et ses lignes
 -- passent par sp_executesql -- une colonne ajoutee dans ce meme lot d'instructions n'existe pas encore quand SQL Server
 -- le compile (meme raison que PROC_TRAITEMENTNPAI.sql).
@@ -16,16 +16,11 @@ IF OBJECT_ID(N'v2.DEMAT_RPJC_TRCNC') IS NULL
 IF OBJECT_ID(N'v2.EXPERIAN_CORRESP_EDI') IS NULL
     CREATE TABLE v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE varchar(20) NOT NULL, EXPCE_CODE varchar(20) NOT NULL,
         EXPCE_LIBELLE varchar(100) NOT NULL, EXPCE_UTILISABLE_SAISIE bit NOT NULL);
-IF OBJECT_ID(N'v2.MANDATAIRE') IS NULL
-    CREATE TABLE v2.MANDATAIRE (MNDTR_ID_MNDTR int NOT NULL PRIMARY KEY, MNDTR_NOM varchar(128) NOT NULL, MNDTR_ACTIF bit NOT NULL,
-        MNDTR_NUMERO_CNBF varchar(6) NULL);
-IF COL_LENGTH('v2.MANDATAIRE', 'MNDTR_ABREGE') IS NULL ALTER TABLE v2.MANDATAIRE ADD MNDTR_ABREGE varchar(16) NULL;
-IF COL_LENGTH('v2.MANDATAIRE', 'MNDTR_CIVILITE') IS NULL ALTER TABLE v2.MANDATAIRE ADD MNDTR_CIVILITE varchar(7) NULL;
 
 -- Les mandataires par CNBF : 130001 actif avec abrege (retenu) ; 130002 inactif et 130003 sans abrege (ecartes des listes
 -- a traiter / en cours) ; 130004 en a deux actifs avec abrege, le plus recent est affiche (ORDER BY MNDTR_ID_MNDTR DESC).
 EXEC sp_executesql N'
-INSERT INTO v2.MANDATAIRE (MNDTR_ID_MNDTR, MNDTR_ABREGE, MNDTR_CIVILITE, MNDTR_NOM, MNDTR_ACTIF, MNDTR_NUMERO_CNBF) VALUES
+INSERT INTO jeu.AvocatNommeV2 (MNDTR_ID_MNDTR, MNDTR_ABREGE, MNDTR_CIVILITE, MNDTR_NOM, MNDTR_ACTIF, MNDTR_NUMERO_CNBF) VALUES
     (1300201, ''ALP13'', ''Me'', ''ALPHA Irène'', 1, ''130001''),
     (1300202, ''BET13'', ''Me'', ''BETA Simon'', 0, ''130002''),
     (1300203, NULL, ''Me'', ''GAMMA Olga'', 1, ''130003''),

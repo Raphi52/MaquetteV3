@@ -155,10 +155,13 @@ internal static partial class RejouerFormalite
         // L'avocat d'une partie, change depuis : celui a qui la demande a ecrit.
         foreach (var m in await LireAsync(v2, "SELECT DISTINCT DMNED_CODE_ENTITE_DESTINATAIRE AS c, TRY_CONVERT(int, DMNED_VALEUR_ID_DESTINATAIRE) AS m FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_DESTINATAIRE IN ('PART_POD', 'PART_POF', 'PART_POI', 'PART_PLD', 'PART_PLF', 'PART_PLI')", ("@d", d["DMND_ID_DMND"])))
         {
-            var (colonne, qualite) = (T(m, "c")[5..7] == "PO" ? "PRT_ID_MNDTR_POS" : "PRT_ID_MNDTR_PLAI", T(m, "c")[^1..]);
-            if (m["m"] is null || instance is null || (await LireAsync(v3, $"SELECT 1 AS n FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE @q + '%' AND {colonne} = @m", ("@i", instance), ("@q", qualite), ("@m", m["m"]))).Count > 0) continue;
-            await ExecuterSqlAsync(v3, $"UPDATE v2.PARTIE SET {colonne} = @m WHERE PRT_ID_PRT = (SELECT TOP (1) PRT_ID_PRT FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE @q + '%' ORDER BY PRT_NUM_ORDRE) AND EXISTS (SELECT 1 FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @m)",
-                ("@i", instance), ("@q", qualite), ("@m", m["m"]));
+            var (avocat, qualite) = (T(m, "c")[5..7] == "PO" ? "Postulant" : "Plaidant", T(m, "c")[^1..]);
+            if (m["m"] is null || instance is null || (await LireAsync(v3, $"SELECT 1 AS n FROM pcol.PartieNommee WHERE IdInstance = @i AND QualitePartie LIKE @q + '%' AND Id{avocat} = @m", ("@i", instance), ("@q", qualite), ("@m", m["m"]))).Count > 0) continue;
+            await ExecuterSqlAsync(v3, """
+                DECLARE @p int = (SELECT TOP (1) Id FROM pcol.Partie WHERE IdInstance = @i AND QualitePartie LIKE @q + '%' AND EXISTS (SELECT 1 FROM pcol.Mandataire WHERE Id = @m) ORDER BY Ordre);
+                UPDATE pcol.Representation SET IdMandataire = @m WHERE IdPartie = @p AND Qualite = @a;
+                IF @@ROWCOUNT = 0 AND @p IS NOT NULL INSERT INTO pcol.Representation (IdPartie, Qualite, IdMandataire) VALUES (@p, @a, @m);
+                """, ("@i", instance), ("@q", qualite), ("@a", avocat), ("@m", m["m"]));
             sortie.WriteLine($"  avant : l'avocat {m["m"]} redevient {T(m, "c")}, la partie en a change depuis");
         }
         if (pc is null) return;

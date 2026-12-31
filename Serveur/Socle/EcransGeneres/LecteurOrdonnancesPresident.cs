@@ -26,9 +26,9 @@ internal sealed class LecteurOrdonnancesPresident : ILecteurEcran
     private const string Requete = """
         SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.Nom AS DMND_NOM, i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE,
                i.NomCourant AS INSTN_NOM_COURANT, i.TypeAffaire AS INSTN_CODE_AFFAIRE, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'D%') THEN 1 ELSE 0 END AS Demandeur,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%') THEN 1 ELSE 0 END AS Defendeur,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'I%') THEN 1 ELSE 0 END AS Intervenant,
+               CASE WHEN EXISTS (SELECT 1 FROM pcol.Partie AS p WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'D%') THEN 1 ELSE 0 END AS Demandeur,
+               CASE WHEN EXISTS (SELECT 1 FROM pcol.Partie AS p WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'F%') THEN 1 ELSE 0 END AS Defendeur,
+               CASE WHEN EXISTS (SELECT 1 FROM pcol.Partie AS p WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'I%') THEN 1 ELSE 0 END AS Intervenant,
                CASE WHEN EXISTS (SELECT 1 FROM pcol.Decision AS dj WHERE dj.IdInstance = i.Id) THEN 1 ELSE 0 END AS Decision,
                COUNT(*) OVER () AS Total
         FROM rcs.DemandeLiee AS d

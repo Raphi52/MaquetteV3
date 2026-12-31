@@ -549,10 +549,10 @@ Exiger(depots.Values.All(d => d.Length == 0),
 // base du greffe (chaque refus a son
 // jumeau accepte).
 bool Ecrit(string sql) { try { GesteEnCours.ExigerEcritureV2(sql); return true; } catch (InvalidOperationException) { return false; } }
-Exiger(Ecrit("UPDATE v2.PARTIE SET PRT_NOM = @n WHERE PRT_ID_PRT = @id") && !Ecrit("UPDATE soc.Compte SET Nom = @n WHERE Id = @id")
+Exiger(Ecrit("UPDATE v2.PREVENTION SET PREVE_NUM_ROLE = @n WHERE PREVE_ID_PREVE = @id") && !Ecrit("UPDATE soc.Compte SET Nom = @n WHERE Id = @id")
        && Ecrit("INSERT INTO rcs.Dossier (Id) VALUES (@id)") && !Ecrit("DELETE FROM dbo.INSTANCE WHERE INSTN_ID_INSTN = @id")
        && Ecrit("DELETE FROM commun.PAPERCUT WHERE PPC_ID_PPC = @id") && !Ecrit("DELETE FROM dbo.PAPERCUT WHERE PPC_ID_PPC = @id")
-       && Ecrit("MERGE INTO v2.PARTIE AS p USING (SELECT 1 AS x) AS s ON 1 = 0 WHEN MATCHED THEN UPDATE SET PRT_NOM = @n;")
+       && Ecrit("MERGE INTO v2.PREVENTION AS p USING (SELECT 1 AS x) AS s ON 1 = 0 WHEN MATCHED THEN UPDATE SET PREVE_NUM_ROLE = @n;")
        && Ecrit("UPDATE ref.GreffierAssermente SET Fax = @v WHERE Id = @id") && !Ecrit("UPDATE imp.Import SET Etat = @e WHERE Id = @id")
        && Ecrit("UPDATE pcol.AppelAffaire SET HeureAppel = @h WHERE Id = @id") && !Ecrit("UPDATE pcolx.AppelAffaire SET HeureAppel = @h WHERE Id = @id")
        && !Ecrit("DROP TABLE pcol.Instance") && !Ecrit("SELECT 1"),

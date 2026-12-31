@@ -247,11 +247,11 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
     }
 
     private static Task<int> InsererPartieAsync(GesteEnCours geste, int instance, int? adresse, string civilite, string designation, string qualif, CancellationToken ct)
-        => CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
+        => Parties.AjouterAsync(geste, new Dictionary<string, object?>
         {
-            ["PRT_ID_INSTN"] = instance, ["PRT_NUM_ORDRE"] = (short)1, ["PRT_ID_ADRBS"] = adresse, ["PRT_CIVILITE"] = civilite.Length == 0 ? null : civilite,
-            ["PRT_DESIGNATION"] = designation, ["PRT_NOM"] = designation, ["PRT_MODE_PRESENTATION"] = "EP", ["PRT_QUALIF_PARTIE"] = qualif,
-            ["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString("D").ToUpperInvariant(),
+            ["IdInstance"] = instance, ["Ordre"] = (short)1, ["IdAdresse"] = adresse, ["Civilite"] = civilite.Length == 0 ? null : civilite,
+            ["Denomination"] = designation, ["ModePresentation"] = "EP", ["QualitePartie"] = qualif,
+            ["NumeroSource"] = Guid.NewGuid().ToString("D").ToUpperInvariant(),
         }, ct);
 
     /// <summary>La gestion simplifiée (VerifLigne :5530-5560) : une facture ou une ventilation à un autre payeur que le TPG ; null sinon.</summary>
@@ -442,7 +442,7 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
     private static async Task<string?> SupprimerOrdonnanceAsync(GesteEnCours geste, Ordonnance o, string numPc, CancellationToken ct)
     {
         await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", o.Instance, ct);
-        await geste.EcrireAsync("DELETE FROM v2.PARTIE WHERE PRT_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
+        await geste.EcrireAsync("DELETE FROM pcol.Partie WHERE IdInstance = @i", ct, new SqlParameter("@i", o.Instance));
         if (await DemandeClotureeV2.TableAsync(geste, "v2.DESTINATAIRES_EDITIONS_LOT2", ct))
             await geste.EcrireAsync("DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
         await DemandesRcs.SupprimerInstanceAsync(geste, o.Instance, ct);

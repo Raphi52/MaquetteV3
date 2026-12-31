@@ -46,7 +46,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Une colonne ou une table que la base n'a pas (base de banc partielle) n'est pas ecrite.
 /// </summary>
 // fix-ok: fichier neuf (lot 16, plan-0b5d53ce, 04/12/2026), pas un correctif a l'aveugle -- cause mesuree : les bancs creent pcol.Instance,
-// v2.PARTIE et les tables de PC en partie (tests\EcransGeneresBaseCheck\Jeux\PROC_MJUD.sql:11, une table de trois colonnes completee
+// v2.PARTIE (alors) et les tables de PC en partie (tests\EcransGeneresBaseCheck\Jeux\PROC_MJUD.sql:11, une table de trois colonnes completee
 // jeu par jeu) : les lectures de l'instance, de ses parties et de sa procedure suivent les colonnes presentes.
 // fix-ok: nom de la demande MJUD (objection du juge, 04/12/2026) -- cause mesuree : DemandeInstanceAsync lisait INSTN_NOM_COURANT pour
 // tous les processus ; RIG v2 nomme la demande MJUD par Instance.NomDemande (nom des parties), voir l'en-tete ; banc PROC_MJUD.gestes
@@ -137,13 +137,13 @@ internal static class SauvegardeInstanceV2
     /// </summary>
     internal static async Task<string?> NomDesPartiesAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
-        var colPartie = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        if (!colPartie.Contains("PRT_QUALIF_PARTIE") || !colPartie.Contains("PRT_DESIGNATION")) return null;
+        var colPartie = await RelancesRsurv.ColonnesAsync(geste, "pcol.PartieNommee", ct);
+        if (!colPartie.Contains("QualitePartie") || !colPartie.Contains("Denomination")) return null;
         var noms = new Dictionary<char, string>();
-        var ordre = string.Join(", ", new[] { "PRT_NUM_ORDRE", "PRT_ID_PRT" }.Where(colPartie.Contains).DefaultIfEmpty("PRT_ID_INSTN"));
+        var ordre = string.Join(", ", new[] { "Ordre", "Id" }.Where(colPartie.Contains).DefaultIfEmpty("IdInstance"));
         await using (var r = await geste.LireAsync($"""
-            SELECT LEFT(PRT_QUALIF_PARTIE, 1) AS Q, PRT_DESIGNATION AS D FROM v2.PARTIE
-            WHERE PRT_ID_INSTN = @id AND LEFT(PRT_QUALIF_PARTIE, 1) IN ('D', 'F') AND PRT_DESIGNATION IS NOT NULL ORDER BY {ordre}
+            SELECT LEFT(QualitePartie, 1) AS Q, Denomination AS D FROM pcol.PartieNommee
+            WHERE IdInstance = @id AND LEFT(QualitePartie, 1) IN ('D', 'F') AND Denomination IS NOT NULL ORDER BY {ordre}
             """, ct, new SqlParameter("@id", idInstance)))
             while (await r.ReadAsync(ct))
                 noms.TryAdd(r.GetString(0)[0], r.GetString(1));

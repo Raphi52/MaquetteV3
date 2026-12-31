@@ -212,10 +212,10 @@ internal sealed class LecteurEcrituresExpertises : IRechercheEcran
     private const string Requete = """
         SELECT c.CPTME_ID_CPTME, c.CPTME_ID_MSINS, m.MSINS_NUM_MESURE, c.CPTME_TYPE_OPERATION, c.CPTME_DATE, c.CPTME_DATE_LIMITE,
                CONVERT(decimal(19, 4), ISNULL(c.CPTME_MONTANT_TTC, 0)) AS Montant, CONVERT(decimal(19, 4), c.CPTME_MONTANT_TVA) AS Tva, c.CPTME_ID_CPTME_LIE,
-               c.CPTME_ID_CPTME_2, c.CPTME_REFERENCE_POINTAGE, c.CPTME_LIBELLE, c.CPTME_NOM_TIREUR, c.CPTME_NUM_TITRE, p.PRT_CIVILITE, p.PRT_NOM,
+               c.CPTME_ID_CPTME_2, c.CPTME_REFERENCE_POINTAGE, c.CPTME_LIBELLE, c.CPTME_NOM_TIREUR, c.CPTME_NUM_TITRE, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION,
                pc.PRTCP_CIVILITE, pc.PRTCP_NOM
         FROM v2.COMPTE_MESURE AS c INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = c.CPTME_ID_MSINS INNER JOIN pcol.Instance AS i ON i.Id = m.MSINS_ID_INSTN
-        LEFT JOIN v2.PARTIE AS p ON p.PRT_ID_PRT = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
+        LEFT JOIN pcol.PartieNommee AS p ON p.Id = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
         WHERE 1 = 1 /*filtres*/
         ORDER BY m.MSINS_NUM_MESURE, c.CPTME_DATE, c.CPTME_ID_CPTME
         """;
@@ -250,7 +250,7 @@ internal sealed class LecteurEcrituresExpertises : IRechercheEcran
                         Entier("CPTME_ID_CPTME_2")), r.GetInt32(1), FormeLigne.Texte(r, "MSINS_NUM_MESURE"), FormeLigne.DateDe(r, "CPTME_DATE"),
                     FormeLigne.DateDe(r, "CPTME_DATE_LIMITE"), r.IsDBNull(7) ? null : r.GetDecimal(7), FormeLigne.Texte(r, "CPTME_REFERENCE_POINTAGE").Trim(),
                     FormeLigne.Texte(r, "CPTME_LIBELLE"), FormeLigne.Texte(r, "CPTME_NOM_TIREUR"), FormeLigne.Texte(r, "CPTME_NUM_TITRE"),
-                    Expertises.Nom(FormeLigne.Texte(r, "PRT_CIVILITE"), FormeLigne.Texte(r, "PRT_NOM")),
+                    Expertises.Nom(FormeLigne.Texte(r, "PRT_CIVILITE"), FormeLigne.Texte(r, "PRT_DESIGNATION")),
                     Expertises.Nom(FormeLigne.Texte(r, "PRTCP_CIVILITE"), FormeLigne.Texte(r, "PRTCP_NOM"))));
             }
         // La répartition, mesure par mesure, sur toutes ses écritures dans l'ordre du compte.
@@ -311,9 +311,9 @@ internal sealed class LecteurRapprochementExpertises : IRechercheEcran
 
     private const string Requete = """
         SELECT TOP (@plafond) c.CPTME_ID_CPTME, c.CPTME_DATE, m.MSINS_NUM_MESURE, c.CPTME_TYPE_OPERATION, c.CPTME_NUM_TITRE, c.CPTME_MONTANT_TTC,
-               c.CPTME_LIBELLE, c.CPTME_DATE_POINTAGE, c.CPTME_REFERENCE_POINTAGE, pc.PRTCP_NOM, p.PRT_NOM, COUNT(*) OVER () AS Total
+               c.CPTME_LIBELLE, c.CPTME_DATE_POINTAGE, c.CPTME_REFERENCE_POINTAGE, pc.PRTCP_NOM, p.Denomination AS PRT_DESIGNATION, COUNT(*) OVER () AS Total
         FROM v2.COMPTE_MESURE AS c INNER JOIN v2.MESURE AS m ON m.MSINS_ID_MSINS = c.CPTME_ID_MSINS
-        LEFT JOIN v2.PARTIE AS p ON p.PRT_ID_PRT = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
+        LEFT JOIN pcol.PartieNommee AS p ON p.Id = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
         WHERE c.CPTME_TYPE_OPERATION IN ('DECONS', 'PFEINF', 'PFEEGA', 'PFESUP', 'PFE', 'VA', 'DEBIT', 'RCI', 'RCC', 'CREDIT')
           AND c.CPTME_ID_BANQU = @banque /*filtres*/
         ORDER BY c.CPTME_DATE, c.CPTME_ID_CPTME
@@ -333,7 +333,7 @@ internal sealed class LecteurRapprochementExpertises : IRechercheEcran
         }
         if (recherche.Critere(CritereExpertise) is { } e) f.Ajouter("m.MSINS_NUM_MESURE = @expertise", ("@expertise", Expertises.CompleterNumero(e, aujourdhui)));
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("(m.MSINS_NUM_MESURE LIKE @texte OR c.CPTME_NUM_TITRE LIKE @texte OR c.CPTME_LIBELLE LIKE @texte OR p.PRT_NOM LIKE @texte OR pc.PRTCP_NOM LIKE @texte)",
+            f.Ajouter("(m.MSINS_NUM_MESURE LIKE @texte OR c.CPTME_NUM_TITRE LIKE @texte OR c.CPTME_LIBELLE LIKE @texte OR p.Denomination LIKE @texte OR pc.PRTCP_NOM LIKE @texte)",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         return await LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
             f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@banque", banque.Id)));
@@ -345,7 +345,7 @@ internal sealed class LecteurRapprochementExpertises : IRechercheEcran
         var montant = CriteresConsultation.Decimal(r, "CPTME_MONTANT_TTC") ?? 0m;
         // Le nom : le participant, sinon la partie ; le libellé d'un DEBIT ou d'un CREDIT (GetEcritures :318-326).
         var nom = type is "DEBIT" or "CREDIT" ? FormeLigne.Texte(r, "CPTME_LIBELLE")
-            : FormeLigne.Texte(r, "PRTCP_NOM") is { Length: > 0 } pc ? pc : FormeLigne.Texte(r, "PRT_NOM");
+            : FormeLigne.Texte(r, "PRTCP_NOM") is { Length: > 0 } pc ? pc : FormeLigne.Texte(r, "PRT_DESIGNATION");
         var pointage = FormeLigne.DateDe(r, "CPTME_DATE_POINTAGE");
         var titre = FormeLigne.Texte(r, "CPTME_NUM_TITRE");
         return new LigneLue($"Écriture du {FormeLigne.Date(FormeLigne.DateDe(r, "CPTME_DATE"))} · {type} · {CriteresConsultation.Euros(montant)}",
@@ -420,12 +420,12 @@ internal sealed class LecteurEditionsExpertises : IRechercheEcran
     // fin 23:59:59 »), sur la banque choisie, au libellé de leur opération (TYPE_OPERATION.R_TYPEOPERAT_SIMPLIFIE_EDIT).
     private static string RequeteEcritures(Choix c) => $"""
         SELECT TOP (@plafond) x.CPTME_ID_CPTME, x.CPTME_DATE, m.MSINS_NUM_MESURE, x.CPTME_TYPE_OPERATION, t.R_TYPEOPERAT_SIMPLIFIE_EDIT, x.CPTME_MONTANT_TTC,
-               CASE WHEN x.CPTME_TYPE_OPERATION IN ('RCI', 'RCC') THEN p.PRT_DESIGNATION WHEN x.CPTME_TYPE_OPERATION IN ('DEBIT', 'CREDIT') THEN x.CPTME_LIBELLE END AS Payeur,
-               CASE WHEN x.CPTME_TYPE_OPERATION IN ('VA', 'PFE', 'PFEINF', 'PFEEGA', 'PFESUP') THEN pc.PRTCP_NOM WHEN x.CPTME_TYPE_OPERATION = 'DECONS' THEN p.PRT_DESIGNATION END AS Beneficiaire,
+               CASE WHEN x.CPTME_TYPE_OPERATION IN ('RCI', 'RCC') THEN p.Denomination WHEN x.CPTME_TYPE_OPERATION IN ('DEBIT', 'CREDIT') THEN x.CPTME_LIBELLE END AS Payeur,
+               CASE WHEN x.CPTME_TYPE_OPERATION IN ('VA', 'PFE', 'PFEINF', 'PFEEGA', 'PFESUP') THEN pc.PRTCP_NOM WHEN x.CPTME_TYPE_OPERATION = 'DECONS' THEN p.Denomination END AS Beneficiaire,
                COUNT(*) OVER () AS Total
         FROM v2.MESURE AS m INNER JOIN v2.COMPTE_MESURE AS x ON x.CPTME_ID_MSINS = m.MSINS_ID_MSINS
         INNER JOIN v2.TYPE_OPERATION AS t ON t.R_TYPEOPERAT_VALEUR = x.CPTME_TYPE_OPERATION
-        LEFT JOIN v2.PARTIE AS p ON p.PRT_ID_PRT = x.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = x.CPTME_ID_PRTCP
+        LEFT JOIN pcol.PartieNommee AS p ON p.Id = x.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS pc ON pc.PRTCP_ID_PRTCP = x.CPTME_ID_PRTCP
         WHERE x.CPTME_DATE BETWEEN @du AND @auSoir AND x.CPTME_TYPE_OPERATION IN ({Expertises.Credits}, {Expertises.Debits})
           {(c.Banque != 0 ? "AND x.CPTME_ID_BANQU = @banque" : "")}{FiltreType(c.Type, "m")} /*texte*/
         ORDER BY {(c.Edition == GrandLivre ? "m.MSINS_NUM_MESURE, x.CPTME_DATE" : "x.CPTME_DATE, m.MSINS_NUM_MESURE")}, x.CPTME_ID_CPTME

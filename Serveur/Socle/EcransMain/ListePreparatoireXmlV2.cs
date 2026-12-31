@@ -177,13 +177,13 @@ internal static class ListePreparatoireXmlV2
                         dateAudience = $"{jour.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} à {Convert.ToString(r["Heure"], CultureInfo.InvariantCulture)?.Trim()}";
                 }
             await using (var r = await geste.LireAsync($"""
-                SELECT p.PRT_CIVILITE, p.PRT_DESIGNATION, {AbregeCivilite("p.PRT_CIVILITE")} AS Abrege FROM v2.PARTIE AS p
-                WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE = 'F' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
+                SELECT p.Civilite, p.Denomination, {AbregeCivilite("p.Civilite")} AS Abrege FROM pcol.PartieNommee AS p
+                WHERE p.IdInstance = @i AND p.QualitePartie = 'F' ORDER BY p.Ordre, p.Id
                 """, ct, new SqlParameter("@i", i)))
                 while (await r.ReadAsync(ct))
                 {
-                    var civ = Lire(r, "PRT_CIVILITE")?.Trim() ?? "";
-                    var designation = Lire(r, "PRT_DESIGNATION")?.Trim() ?? "";
+                    var civ = Lire(r, "Civilite")?.Trim() ?? "";
+                    var designation = Lire(r, "Denomination")?.Trim() ?? "";
                     defendeurs.Add("- " + (civ is "" or "PM" or "ND" || Lire(r, "Abrege") is not { } abrege ? designation : $"{abrege.Trim()} {designation}".Trim()));
                 }
         }

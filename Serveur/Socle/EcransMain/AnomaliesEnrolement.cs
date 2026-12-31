@@ -426,8 +426,8 @@ public static class AnomaliesEnrolement
             {
                 var noms = new List<string>();
                 await using var r = await LectureV2.LireAsync(cn, """
-                    SELECT MNDTR_NOM FROM v2.MANDATAIRE WHERE MNDTR_ABREGE IS NOT NULL AND MNDTR_ACTIF = 1 AND MNDTR_NUMERO_CNBF = @cnbf
-                    ORDER BY MNDTR_ID_MNDTR DESC
+                    SELECT Denomination AS MNDTR_NOM FROM pcol.AvocatNomme WHERE Abrege IS NOT NULL AND EstActif = 1 AND NumeroCnbf = @cnbf
+                    ORDER BY Id DESC
                     """, ct, new SqlParameter("@cnbf", cnbf));
                 while (await r.ReadAsync(ct)) noms.Add(r["MNDTR_NOM"] as string ?? "");
                 return noms.Count == 0 ? (0, "") : (noms.Count, noms[0]);

@@ -94,8 +94,8 @@ internal static class GestesEntreprises
             $"{Citee("IdIdentite")} OR IdDossier IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
         var preventions = await ReporterV2Async(cn, tx, "PREVENTION", "PREVE_ID_PREVE", "PREVE_ID_RPRTR",
             $"{Citee("PREVE_ID_RPRTR")} OR PREVE_ID_DSRCS IN ({Liste(dossiers)})", idAncienne, idGardee, ct);
-        var parties = await ReporterV2Async(cn, tx, "PARTIE", "PRT_ID_PRT", "PRT_ID_RPRTR", Citee("PRT_ID_RPRTR"), idAncienne, idGardee, ct);
-        // Ses dettes visent ses identites, qui passent a la gardee avec elle (PersonnesRcs.ReunirAsync) : le journal les nomme.
+        // Ses places d'instance et ses dettes visent ses identites, qui passent a la gardee avec elle (PersonnesRcs.ReunirAsync) : le journal les nomme.
+        var parties = await LireAsync(cn, tx, $"SELECT Id FROM pcol.Partie WHERE {Citee("IdIdentite")} ORDER BY Id;", idAncienne, idGardee, ct);
         var debiteurs = await LireAsync(cn, tx, $"SELECT Id FROM rcs.PartieSurete WHERE Qualite = N'Debiteur' AND {Citee("IdIdentite")} ORDER BY Id;", idAncienne, idGardee, ct);
         var ediIs = await ReporterV2Async(cn, tx, "EDI_IS_DEBITEUR", "ISDEB_ID_ISDEB", "ISDEB_ID_RPRTR", Citee("ISDEB_ID_RPRTR"), idAncienne, idGardee, ct);
         var ediIm = await ReporterV2Async(cn, tx, "EDI_IM_DEBITEUR", "IMDEB_ID_IMDEB", "IMDEB_ID_RPRTR", Citee("IMDEB_ID_RPRTR"), idAncienne, idGardee, ct);

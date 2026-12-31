@@ -383,8 +383,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
                 UPDATE pcol.Instance SET TexteActe = (SELECT NULLIF(LTRIM(RTRIM(LibelleDeveloppe)), '') + ' du ' + @d FROM pcol.TypeActeProcedure
                                                            WHERE Code = @a) WHERE Id = @i
                 """, ct, new SqlParameter("@d", FormeLigne.Date(dateActe)), new SqlParameter("@a", acte), new SqlParameter("@i", idInstance));
-        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct)).Contains("PRT_MODE_PRESENTATION"))
-            await geste.EcrireAsync("UPDATE v2.PARTIE SET PRT_MODE_PRESENTATION = 'A' WHERE PRT_ID_INSTN = @i AND PRT_MODE_PRESENTATION IS NULL", ct, new SqlParameter("@i", idInstance));
+        await geste.EcrireAsync("UPDATE pcol.Partie SET ModePresentation = 'A' WHERE IdInstance = @i AND ModePresentation IS NULL", ct, new SqlParameter("@i", idInstance));
     }
 
     private static int? Entier(string s) => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
@@ -625,21 +624,19 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
     /// (Partie.CreatePartie(retour.Count + 1), Instance.cs:1438, :1460).</summary>
     private static async Task CompleterDefendeursAsync(GesteEnCours geste, int idInstance, List<Defendeur> defendeurs, CancellationToken ct)
     {
-        await geste.EcrireAsync("""
-            UPDATE v2.PARTIE SET PRT_ID_RPRTR = @rprtr, PRT_ID_ADRBS = @adresse, PRT_ID_DSRCS = @dossier, PRT_ID_NINSC = @ninsc
-            WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = 'F'
-            """, ct, new SqlParameter("@rprtr", (object?)defendeurs[0].IdEntreprise ?? DBNull.Value),
-            new SqlParameter("@adresse", (object?)defendeurs[0].IdAdresse ?? DBNull.Value), new SqlParameter("@dossier", (object?)defendeurs[0].IdDossierRcs ?? DBNull.Value),
-            new SqlParameter("@ninsc", (object?)defendeurs[0].IdNonInscrit ?? DBNull.Value), new SqlParameter("@i", idInstance));
+        await Parties.ChangerCellesAsync(geste, idInstance, "F", new Dictionary<string, object?>
+        {
+            ["IdEntreprise"] = defendeurs[0].IdEntreprise, ["IdAdresse"] = defendeurs[0].IdAdresse, ["IdDossierRcs"] = defendeurs[0].IdDossierRcs, ["NumeroNonInscrit"] = defendeurs[0].IdNonInscrit,
+        }, ct);
         for (var k = 1; k < defendeurs.Count; k++)
         {
             var d = defendeurs[k];
-            await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", new Dictionary<string, object?>
+            await Parties.AjouterAsync(geste, new Dictionary<string, object?>
             {
-                ["PRT_ID_INSTN"] = idInstance, ["PRT_NUM_ORDRE"] = (short)(k + 1), ["PRT_CIVILITE"] = d.Partie.Civilite, ["PRT_DESIGNATION"] = d.Partie.Designation,
-                ["PRT_NOM"] = d.Partie.Designation, ["PRT_SIREN"] = d.Partie.Siren.Length > 0 ? d.Partie.Siren : null, ["PRT_QUALIF_PARTIE"] = "F",
-                ["PRT_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_EDITION_JUGEMENT"] = "D", ["PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT"] = "D",
-                ["PRT_ID_RPRTR"] = d.IdEntreprise, ["PRT_ID_ADRBS"] = d.IdAdresse, ["PRT_ID_DSRCS"] = d.IdDossierRcs, ["PRT_ID_NINSC"] = d.IdNonInscrit,
+                ["IdInstance"] = idInstance, ["Ordre"] = (short)(k + 1), ["Civilite"] = d.Partie.Civilite, ["Denomination"] = d.Partie.Designation,
+                ["Siren"] = d.Partie.Siren.Length > 0 ? d.Partie.Siren : null, ["QualitePartie"] = "F",
+                ["PresenceJugement"] = "D", ["PresencePostulant"] = "D", ["PresencePlaidant"] = "D",
+                ["IdEntreprise"] = d.IdEntreprise, ["IdAdresse"] = d.IdAdresse, ["IdDossierRcs"] = d.IdDossierRcs, ["NumeroNonInscrit"] = d.IdNonInscrit,
             }, ct);
         }
     }

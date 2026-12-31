@@ -167,18 +167,18 @@ internal static class CompteMesure
     {
         var trouvees = new List<Personne>();
         await using (var r = await geste.LireAsync("""
-            SELECT p.PRT_ID_PRT, p.PRT_CIVILITE, p.PRT_NOM, NULL AS Role FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @instance
+            SELECT p.Id AS PRT_ID_PRT, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION, NULL AS Role FROM pcol.PartieNommee AS p WHERE p.IdInstance = @instance
             UNION ALL
-            SELECT p.PRT_ID_PRT, p.PRT_CIVILITE, p.PRT_NOM, i.NumeroRole FROM v2.PARTIE AS p INNER JOIN pcol.Instance AS i ON i.Id = p.PRT_ID_INSTN
+            SELECT p.Id, p.Civilite, p.Denomination, i.NumeroRole FROM pcol.PartieNommee AS p INNER JOIN pcol.Instance AS i ON i.Id = p.IdInstance
             WHERE i.IdInstancePrincipale = @instance
             """, ct, new SqlParameter("@instance", idInstance)))
             while (await r.ReadAsync(ct))
             {
-                var nom = Expertises.Nom(FormeLigne.Texte(r, "PRT_CIVILITE"), FormeLigne.Texte(r, "PRT_NOM"));
+                var nom = Expertises.Nom(FormeLigne.Texte(r, "PRT_CIVILITE"), FormeLigne.Texte(r, "PRT_DESIGNATION"));
                 var rattachee = FormeLigne.Texte(r, "Role");
                 var libelle = rattachee.Length > 0 ? $"{rattachee} - {nom}" : nom;
                 if (libelle.Equals(saisie, StringComparison.OrdinalIgnoreCase) || nom.Equals(saisie, StringComparison.OrdinalIgnoreCase)
-                    || FormeLigne.Texte(r, "PRT_NOM").Trim().Equals(saisie, StringComparison.OrdinalIgnoreCase))
+                    || FormeLigne.Texte(r, "PRT_DESIGNATION").Trim().Equals(saisie, StringComparison.OrdinalIgnoreCase))
                     trouvees.Add(new Personne(r.GetInt32(0), libelle));
             }
         return trouvees;
@@ -193,8 +193,8 @@ internal static class CompteMesure
     internal static async Task<Personne?> PartieAsync(GesteEnCours geste, int? id, CancellationToken ct)
     {
         if (id is null) return null;
-        await using var r = await geste.LireAsync("SELECT PRT_ID_PRT, PRT_CIVILITE, PRT_NOM FROM v2.PARTIE WHERE PRT_ID_PRT = @p", ct, new SqlParameter("@p", id.Value));
-        return await r.ReadAsync(ct) ? new Personne(r.GetInt32(0), Expertises.Nom(FormeLigne.Texte(r, "PRT_CIVILITE"), FormeLigne.Texte(r, "PRT_NOM"))) : null;
+        await using var r = await geste.LireAsync("SELECT Id AS PRT_ID_PRT, Civilite AS PRT_CIVILITE, Denomination AS PRT_DESIGNATION FROM pcol.PartieNommee WHERE Id = @p", ct, new SqlParameter("@p", id.Value));
+        return await r.ReadAsync(ct) ? new Personne(r.GetInt32(0), Expertises.Nom(FormeLigne.Texte(r, "PRT_CIVILITE"), FormeLigne.Texte(r, "PRT_DESIGNATION"))) : null;
     }
 
     /// <summary>Le nom d'un participant par son identifiant.</summary>

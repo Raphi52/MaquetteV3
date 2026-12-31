@@ -42,7 +42,7 @@ DEFENDEUR JOINT SAS | Rôle 2026DR20601 · partie de l'instance jointe 2026DR206
 CHANTELLE Olga | Rôle 2026DR20601 · mandataire plaidant · aucune édition · grosses délivrées le 15/03/1990 | Mandataires | EnCours | []
 ARDOISE Irène | Rôle 2026DR20601 · mandataire postulant · lettre de notification · grosses délivrées le 15/03/1990 | Mandataires | EnCours | []
 HUISSIER DIVERS BANC | Rôle 2026DR20601 · destinataire divers · expédition · grosses délivrées le 15/03/1990 | Destinataires divers | EnCours | []
-controle: SELECT PRT_EDITION_JUGEMENT FROM v2.PARTIE WHERE PRT_ID_PRT = 2000603 => GL
+controle: SELECT PRT_EDITION_JUGEMENT FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 2000603 => GL
 fiche: P-2000603-2000602
 Édition du jugement › Édition = GL
 Destinataire › Qualité = partie
@@ -68,7 +68,7 @@ DEFENDEUR JOINT SAS | Rôle 2026DR20601 · partie de l'instance jointe 2026DR206
 CHANTELLE Olga | Rôle 2026DR20601 · mandataire plaidant · aucune édition · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
 ARDOISE Irène | Rôle 2026DR20601 · mandataire postulant · grosse + copie · grosses délivrées le 20/03/1990 | Mandataires | EnCours | []
 HUISSIER DIVERS BANC | Rôle 2026DR20601 · destinataire divers · expédition · grosses délivrées le 20/03/1990 | Destinataires divers | EnCours | [] | valeurs: HUISSIER DIVERS BANC ; 2026DR20601 ; destinataire divers ; 12 rue du Banc 75000 PARIS ; E ; 1990-03-20 ;  ; 2 ; 1
-controle: SELECT PRT_MANDATAIRE_EDITION_JUGEMENT + ' / ' + PRT_EDITION_JUGEMENT FROM v2.PARTIE WHERE PRT_ID_PRT = 2000601 => GC / GC
+controle: SELECT PRT_MANDATAIRE_EDITION_JUGEMENT + ' / ' + PRT_EDITION_JUGEMENT FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 2000601 => GC / GC
 controle: SELECT DCMDS_SUPPLEMENT_COPIE + ' / ' + CONVERT(varchar(10), DCMDS_DATE_IMPRESSION_MINUTE, 103) FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = 2000601 => 2 / 20/03/1990
 ---
 # Le destinataire divers : la copie s'ajoute a l'expedition, dans l'ordre (C avant E) -> « CE » sur DESTINATAIRE_DIVERS.

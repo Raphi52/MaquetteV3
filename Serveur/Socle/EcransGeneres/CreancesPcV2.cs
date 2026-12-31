@@ -490,7 +490,7 @@ internal static class CreancesPcV2
         var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege");
         string Abrege(string colonne) => civilites
             ? $"(SELECT TOP (1) cv.LibelleAbrege FROM ref.Civilite AS cv WHERE cv.Code = {colonne})" : "CAST(NULL AS varchar(10))";
-        var mandataire = (await EditionsV2.ColonnesAsync(geste, "v2.MANDATAIRE", ct)).Contains("MNDTR_NOM");
+        var mandataire = (await EditionsV2.ColonnesAsync(geste, "pcol.AvocatNomme", ct)).Contains("Denomination");
         string civ = "", abr = "", nom = "";
         int? idMandataire = null, idAdresse = null;
         await using (var r = await geste.LireAsync($"""
@@ -508,12 +508,12 @@ internal static class CreancesPcV2
         if (idMandataire is { } idM && mandataire)
         {
             await using var r = await geste.LireAsync($"""
-                SELECT m.MNDTR_CIVILITE, {Abrege("m.MNDTR_CIVILITE")} AS Abr, m.MNDTR_NOM, m.MNDTR_ID_ADRBS FROM v2.MANDATAIRE AS m WHERE m.MNDTR_ID_MNDTR = @id
+                SELECT m.Civilite, {Abrege("m.Civilite")} AS Abr, m.Denomination, m.IdAdresse FROM pcol.AvocatNomme AS m WHERE m.Id = @id
                 """, ct, new SqlParameter("@id", idM));
             if (await r.ReadAsync(ct))
             {
-                (civ, abr, nom) = (FormeLigne.Texte(r, "MNDTR_CIVILITE").Trim(), FormeLigne.Texte(r, "Abr").Trim(), FormeLigne.Texte(r, "MNDTR_NOM").Trim());
-                idAdresse = r["MNDTR_ID_ADRBS"] is int a ? a : null;
+                (civ, abr, nom) = (FormeLigne.Texte(r, "Civilite").Trim(), FormeLigne.Texte(r, "Abr").Trim(), FormeLigne.Texte(r, "Denomination").Trim());
+                idAdresse = r["IdAdresse"] is int a ? a : null;
                 (code, valeur) = ("CREAN_MDJ", idM.ToString(CultureInfo.InvariantCulture));
             }
         }

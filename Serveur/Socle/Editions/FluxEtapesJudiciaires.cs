@@ -332,9 +332,9 @@ internal sealed partial class ExtractionJudiciaire
     {
         var parties = idInstance is int id
             ? await Lignes("""
-                SELECT PRT_ID_PRT, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_REFERENCES, PRT_MODE_PRESENTATION, PRT_SIREN,
-                       PRT_FORME_JURIDIQUE_UTI, PRT_ID_ADRBS, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_ABREGE, PRT_ID_DSRCS, PRT_CODE_GREFFE
-                FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE @q AND (@n = 0 OR PRT_NUM_ORDRE = @n) ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+                SELECT Id AS PRT_ID_PRT, Ordre AS PRT_NUM_ORDRE, Civilite AS PRT_CIVILITE, Denomination AS PRT_DESIGNATION, QualitePartie AS PRT_QUALIF_PARTIE, ReferencesPartie AS PRT_REFERENCES, ModePresentation AS PRT_MODE_PRESENTATION, Siren AS PRT_SIREN,
+                       FormeJuridique AS PRT_FORME_JURIDIQUE_UTI, IdAdresse AS PRT_ID_ADRBS, IdPostulant AS PRT_ID_MNDTR_POS, IdPlaidant AS PRT_ID_MNDTR_PLAI, Abrege AS PRT_ABREGE, IdDossierRcs AS PRT_ID_DSRCS, CodeGreffe AS PRT_CODE_GREFFE
+                FROM pcol.PartieNommee WHERE IdInstance = @i AND QualitePartie LIKE @q AND (@n = 0 OR Ordre = @n) ORDER BY Ordre, Id
                 """, ("@i", id), ("@q", qualifiant + "%"), ("@n", numOrdre ?? 0))
             : [];
         if (parties.Count == 0) { Proprietes(Flux.Etape(libelle), qualifiant); return; }
@@ -380,7 +380,7 @@ internal sealed partial class ExtractionJudiciaire
     private async Task MandataireAsync(FluxXml.Noeud etape, string operation, string sequenceur, object? id)
     {
         if (id is not int idM) return;
-        var m = await Ligne("SELECT MNDTR_ABREGE, MNDTR_CIVILITE, MNDTR_NOM, MNDTR_ID_ADRBS FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id", ("@id", idM));
+        var m = await Ligne("SELECT Abrege AS MNDTR_ABREGE, Civilite AS MNDTR_CIVILITE, Denomination AS MNDTR_NOM, IdAdresse AS MNDTR_ID_ADRBS FROM pcol.AvocatNomme WHERE Id = @id", ("@id", idM));
         if (m is null) return;
         var c = T(m, "MNDTR_CIVILITE");
         etape.Operation(operation).Ult(sequenceur, idM.ToString(CultureInfo.InvariantCulture)).Ult("ID_MNDTR : ID mandataire", idM.ToString(CultureInfo.InvariantCulture))
@@ -429,13 +429,13 @@ internal sealed partial class ExtractionJudiciaire
     {
         var v = ValeurDestination;
         async Task<string> Lire(string sql) => FluxModelesHtml.Texte(await Scalaire(sql, ("@v", v)));
-        if (Est(";PART_D;PART_F;PART_I;PART_DJ;PART_FJ;PART_IJ;")) return (await Lire("SELECT PRT_CIVILITE FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v"), "", "");
+        if (Est(";PART_D;PART_F;PART_I;PART_DJ;PART_FJ;PART_IJ;")) return (await Lire("SELECT Civilite AS PRT_CIVILITE FROM pcol.PartieNommee WHERE NumeroSource = @v"), "", "");
         if (Est(";PART_AVD;PART_AVF;PART_AVI;PART_AVDJ;PART_AVFJ;PART_AVIJ;"))
-            return (v.Contains('-', StringComparison.Ordinal) ? await Lire("SELECT PRT_CIVILITE FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v")
-                                                              : await Lire("SELECT MNDTR_CIVILITE FROM v2.MANDATAIRE WHERE CONVERT(varchar(20), MNDTR_ID_MNDTR) = @v"), "", "");
-        if (Est(";PARTIE_D;PARTIE_F;PARTIE_I;")) return (await Lire("SELECT PRT_CIVILITE FROM v2.PARTIE WHERE CONVERT(varchar(20), PRT_ID_PRT) = @v"), "", "");
+            return (v.Contains('-', StringComparison.Ordinal) ? await Lire("SELECT Civilite AS PRT_CIVILITE FROM pcol.PartieNommee WHERE NumeroSource = @v")
+                                                              : await Lire("SELECT Civilite AS MNDTR_CIVILITE FROM pcol.AvocatNomme WHERE CONVERT(varchar(20), Id) = @v"), "", "");
+        if (Est(";PARTIE_D;PARTIE_F;PARTIE_I;")) return (await Lire("SELECT Civilite AS PRT_CIVILITE FROM pcol.PartieNommee WHERE CONVERT(varchar(20), Id) = @v"), "", "");
         if (Est(";PART_POD;PART_PODJ;PART_POF;PART_POFJ;PART_POI;PART_POIJ;PART_PLD;PART_PLDJ;PART_PLF;PART_PLFJ;PART_PLI;PART_PLIJ;"))
-            return (await Lire("SELECT MNDTR_CIVILITE FROM v2.MANDATAIRE WHERE CONVERT(varchar(20), MNDTR_ID_MNDTR) = @v"), "", "");
+            return (await Lire("SELECT Civilite AS MNDTR_CIVILITE FROM pcol.AvocatNomme WHERE CONVERT(varchar(20), Id) = @v"), "", "");
         if (Est(";JCT;JCS;JCP;") || Est(";JC;"))
         {
             var c = await Lire("SELECT Civilite AS JUG_CIVILITE FROM pcol.Juge WHERE CONVERT(varchar(20), Id) = @v");
@@ -473,13 +473,13 @@ internal sealed partial class ExtractionJudiciaire
         var v = ValeurDestination;
         var instance = Tete(DemandesRcs.Instance)?.ToString(CultureInfo.InvariantCulture) ?? "";
         async Task<string> Lire(string sql) => FluxModelesHtml.Texte(await Scalaire(sql, ("@v", v), ("@i", instance)));
-        if (Est(";PART_D;PART_F;PART_I;PART_DJ;PART_FJ;PART_IJ;")) return await Lire("SELECT PRT_REFERENCES FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v");
-        const string parPostulant = "SELECT PRT_REFERENCES FROM v2.PARTIE WHERE CONVERT(varchar(20), PRT_ID_INSTN) = @i AND CONVERT(varchar(20), PRT_ID_MNDTR_POS) = @v";
+        if (Est(";PART_D;PART_F;PART_I;PART_DJ;PART_FJ;PART_IJ;")) return await Lire("SELECT ReferencesPartie AS PRT_REFERENCES FROM pcol.Partie WHERE NumeroSource = @v");
+        const string parPostulant = "SELECT ReferencesPartie AS PRT_REFERENCES FROM pcol.PartieNommee WHERE CONVERT(varchar(20), IdInstance) = @i AND CONVERT(varchar(20), IdPostulant) = @v";
         if (Est(";PART_POD;PART_POF;PART_POI;")) return await Lire(parPostulant);
         if (Est(";PART_PLD;PART_PLF;PART_PLI;"))
-            return await Lire("SELECT PRT_REFERENCES FROM v2.PARTIE WHERE CONVERT(varchar(20), PRT_ID_INSTN) = @i AND CONVERT(varchar(20), PRT_ID_MNDTR_PLAI) = @v");
+            return await Lire("SELECT ReferencesPartie AS PRT_REFERENCES FROM pcol.PartieNommee WHERE CONVERT(varchar(20), IdInstance) = @i AND CONVERT(varchar(20), IdPlaidant) = @v");
         if (Est(";PART_AVD;PART_AVF;PART_AVI;"))
-            return v.Contains('-', StringComparison.Ordinal) ? await Lire("SELECT PRT_REFERENCES FROM v2.PARTIE WHERE PRT_NUMERO_SOURCE = @v") : await Lire(parPostulant);
+            return v.Contains('-', StringComparison.Ordinal) ? await Lire("SELECT ReferencesPartie AS PRT_REFERENCES FROM pcol.Partie WHERE NumeroSource = @v") : await Lire(parPostulant);
         return "";
     }
 

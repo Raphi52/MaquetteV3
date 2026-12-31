@@ -276,7 +276,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         traces.AddRange(decision.Traces);
         // L'adresse saisie du client est celle de sa partie : une seule ADRESSE_BASE, comme RIG v2 (FacturationV2.ClientChoisi.Adresse).
         if (facturation?.Client is { Adresse: not null } divers
-            && await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) PRT_ID_ADRBS FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE = @q ORDER BY PRT_NUM_ORDRE", ct,
+            && await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) IdAdresse FROM pcol.Partie WHERE IdInstance = @i AND QualitePartie = @q ORDER BY Ordre", ct,
                    new SqlParameter("@i", instance.Id), new SqlParameter("@q", clientDefendeur ? "F" : "D")) is int adresseClient)
             facturation = facturation with { Client = divers with { IdAdresseSiege = adresseClient, Adresse = null } };
         if (copieExecutoire)
@@ -534,15 +534,19 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
     private static async Task LierAsync(GesteEnCours geste, int idInstance, PartiePrevue p, CancellationToken ct)
     {
         // La première partie de chaque liste édite pour son plaidant (« D »), les suivantes non (« X ») : 1 865 et 67 parties d'ordonnance sur 1 932 (RIG_DEV, depuis 2024).
-        await geste.EcrireAsync("""
-            UPDATE v2.PARTIE SET PRT_MANDATAIRE_PLAI_EDITION_JUGEMENT = 'X' WHERE PRT_NUM_ORDRE > 1 AND PRT_ID_PRT = (SELECT MAX(x.PRT_ID_PRT) FROM v2.PARTIE AS x WHERE x.PRT_ID_INSTN = @i)
-            """, ct, new SqlParameter("@i", idInstance));
-        if (p.Lien.IdDossier is null && p.Lien.IdNonInscrit is null) return;
-        await geste.EcrireAsync("""
-            UPDATE v2.PARTIE SET PRT_ID_DSRCS = @dossier, PRT_ID_NINSC = @ninsc, PRT_ID_RPRTR = @rprtr, PRT_ID_ADRBS = ISNULL(PRT_ID_ADRBS, @adresse)
-            WHERE PRT_ID_PRT = (SELECT MAX(x.PRT_ID_PRT) FROM v2.PARTIE AS x WHERE x.PRT_ID_INSTN = @i)
-            """, ct, Entier("@dossier", p.Lien.IdDossier), Entier("@ninsc", p.Lien.IdNonInscrit), Entier("@rprtr", p.Lien.IdEntreprise),
-            Entier("@adresse", p.Lien.IdAdresse), new SqlParameter("@i", idInstance));
+        int partie, ordre;
+        int? adresse;
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id, Ordre, IdAdresse FROM pcol.Partie WHERE IdInstance = @i ORDER BY Id DESC", ct, new SqlParameter("@i", idInstance)))
+        {
+            if (!await r.ReadAsync(ct)) return;
+            (partie, ordre, adresse) = (r.GetInt32(0), r.GetInt16(1), r.IsDBNull(2) ? null : r.GetInt32(2));
+        }
+        var valeurs = new Dictionary<string, object?>();
+        if (ordre > 1) valeurs["PresencePlaidant"] = "X";
+        if (p.Lien.IdDossier is not null || p.Lien.IdNonInscrit is not null)
+            (valeurs["IdDossierRcs"], valeurs["NumeroNonInscrit"], valeurs["IdEntreprise"], valeurs["IdAdresse"]) =
+                (p.Lien.IdDossier, p.Lien.IdNonInscrit, p.Lien.IdEntreprise, adresse ?? p.Lien.IdAdresse);
+        await Parties.ChangerAsync(geste, partie, valeurs, ct);
     }
 
     private static SqlParameter Entier(string nom, int? valeur) => new(nom, System.Data.SqlDbType.Int) { Value = (object?)valeur ?? DBNull.Value };
@@ -612,7 +616,7 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         if (Saisi(geste, FacturationV2.Etape, FacturationV2.ChampClient) is { Length: > 0 } abrege)
             return await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) Email FROM rec.Client WHERE Abrege = @a ORDER BY Id", ct, new SqlParameter("@a", CodeSeul(abrege))) as string;
         if (partie?.Avocat is { } avocat)
-            return await RelancesRsurv.Scalaire(geste, "SELECT MNDTR_ADRESSE_MAIL FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @i", ct, new SqlParameter("@i", avocat)) as string;
+            return await RelancesRsurv.Scalaire(geste, "SELECT Courriel FROM pcol.Mandataire WHERE Id = @i", ct, new SqlParameter("@i", avocat)) as string;
         return partie?.Saisie.GetValueOrDefault(Etapes.ChampCourriel);
     }
 

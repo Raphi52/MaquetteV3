@@ -1181,11 +1181,11 @@ internal static class EditionsEvenementV2
         // Les creanciers (:1832-1878) : par creance, son creancier « CREAN » puis le mandataire du creancier « CREAN_MDJ », chacun une seule
         // fois par libelle et adresse ; une creance sans creancier n'ajoute un « CREAN » vide que s'il n'y en a aucun.
         var (colCrn, colCre, colMdt) = (await RelancesRsurv.ColonnesAsync(geste, "v2.CREANCE_PC", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.CREANCIER_PC", ct),
-                                        await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE", ct));
+                                        await RelancesRsurv.ColonnesAsync(geste, "pcol.AvocatNomme", ct));
         if (Toutes(colCrn, "CRNPC_ID_PRCLL", "CRNPC_ID_CRNPC", "CRNPC_ID_CREPC") && Toutes(colCre, "CREPC_ID_CREPC", "CREPC_CIVILITE", "CREPC_NOM"))
         {
             var creances = new List<(int Creance, int? Creancier, int? Mandataire)>();
-            var mdt = colCre.Contains("CREPC_ID_MNDTR") && Toutes(colMdt, "MNDTR_ID_MNDTR", "MNDTR_NOM") ? "cr.CREPC_ID_MNDTR" : "CAST(NULL AS int)";
+            var mdt = colCre.Contains("CREPC_ID_MNDTR") && Toutes(colMdt, "Id", "Denomination") ? "cr.CREPC_ID_MNDTR" : "CAST(NULL AS int)";
             await using (var r = await geste.LireAsync($"""
                 SELECT c.CRNPC_ID_CRNPC, cr.CREPC_ID_CREPC, {mdt} FROM v2.CREANCE_PC AS c LEFT JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
                 WHERE c.CRNPC_ID_PRCLL = @id ORDER BY {(colCrn.Contains("CRNPC_NUM_ORDRE") ? "c.CRNPC_NUM_ORDRE, " : "")}c.CRNPC_ID_CRNPC
@@ -1209,11 +1209,11 @@ internal static class EditionsEvenementV2
                 if (mandataire is { } idMdt)
                     await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
                     {
-                        ["Code"] = "'CREAN_MDJ'", ["Valeur"] = "CONVERT(varchar(40), m.MNDTR_ID_MNDTR)", ["Civ"] = Ou(colMdt, "MNDTR_CIVILITE", "m"),
-                        ["Abr"] = colMdt.Contains("MNDTR_CIVILITE") ? await AbregeAsync(geste, "m.MNDTR_CIVILITE", ct) : "CAST(NULL AS varchar(40))",
-                        ["P1"] = "m.MNDTR_NOM", ["IdAdr"] = Ou(colMdt, "MNDTR_ID_ADRBS", "m", "int"), ["Email"] = Ou(colMdt, "MNDTR_ADRESSE_MAIL", "m"),
-                        ["Cle"] = "'CREAN_MDJ_' + CONVERT(varchar(20), m.MNDTR_ID_MNDTR)",
-                    }, "FROM v2.MANDATAIRE AS m WHERE m.MNDTR_ID_MNDTR = @m", ct, [new("@m", idMdt)], dedoublonner: true);
+                        ["Code"] = "'CREAN_MDJ'", ["Valeur"] = "CONVERT(varchar(40), m.Id)", ["Civ"] = Ou(colMdt, "Civilite", "m"),
+                        ["Abr"] = colMdt.Contains("Civilite") ? await AbregeAsync(geste, "m.Civilite", ct) : "CAST(NULL AS varchar(40))",
+                        ["P1"] = "m.Denomination", ["IdAdr"] = Ou(colMdt, "IdAdresse", "m", "int"), ["Email"] = Ou(colMdt, "Courriel", "m"),
+                        ["Cle"] = "'CREAN_MDJ_' + CONVERT(varchar(20), m.Id)",
+                    }, "FROM pcol.AvocatNomme AS m WHERE m.Id = @m", ct, [new("@m", idMdt)], dedoublonner: true);
             }
         }
         await RegistreDependantAsync(geste, liste, "pcol.ProcedureCollective", "Id", "DependanceMetiers", idPc, coffreSiDependant: true, ct);
@@ -1465,43 +1465,43 @@ internal static class EditionsEvenementV2
     private static async Task<List<Destinataire>> PartiesAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var liste = new List<(string Code, string Valeur, string Nom, string Email, int? Adresse, string Reference)>();
-        var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
+        var colPrt = await RelancesRsurv.ColonnesAsync(geste, "pcol.PartieNommee", ct);
         if (colPrt.Count == 0) return [];
-        var avecMandataires = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.MANDATAIRE')", ct) is not (null or DBNull);
+        var avecMandataires = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'pcol.AvocatNomme')", ct) is not (null or DBNull);
         var avecCivilites = await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'ref.Civilite')", ct) is not (null or DBNull);
-        var colMnd = avecMandataires ? await RelancesRsurv.ColonnesAsync(geste, "v2.MANDATAIRE", ct) : [];
+        var colMnd = avecMandataires ? await RelancesRsurv.ColonnesAsync(geste, "pcol.AvocatNomme", ct) : [];
         string Col(string col, string type = "varchar(128)") => colPrt.Contains(col) ? $"p.{col}" : $"CAST(NULL AS {type})";
         string Abrege(string civilite) => avecCivilites
             ? $"(SELECT TOP (1) c.LibelleAbrege FROM ref.Civilite AS c WHERE c.Code = {civilite})"
             : "CAST(NULL AS varchar(5))";
-        string Jointure(string colonne, string alias) => avecMandataires && colPrt.Contains(colonne) && colMnd.Contains("MNDTR_CIVILITE")
-            ? $"LEFT JOIN v2.MANDATAIRE AS {alias} ON {alias}.MNDTR_ID_MNDTR = p.{colonne}" : "";
-        var pos = Jointure("PRT_ID_MNDTR_POS", "mpo");
-        var pla = Jointure("PRT_ID_MNDTR_PLAI", "mpl");
-        string M(string alias, string col, bool present) => present && (col == "MNDTR_ID_MNDTR" || colMnd.Contains(col)) ? $"{alias}.{col}" : "CAST(NULL AS varchar(128))";
+        string Jointure(string colonne, string alias) => avecMandataires && colPrt.Contains(colonne) && colMnd.Contains("Civilite")
+            ? $"LEFT JOIN pcol.AvocatNomme AS {alias} ON {alias}.Id = p.{colonne}" : "";
+        var pos = Jointure("IdPostulant", "mpo");
+        var pla = Jointure("IdPlaidant", "mpl");
+        string M(string alias, string col, bool present) => present && (col == "Id" || colMnd.Contains(col)) ? $"{alias}.{col}" : "CAST(NULL AS varchar(128))";
         string MI(string alias, string col, bool present) => present && colMnd.Contains(col) ? $"{alias}.{col}" : "CAST(NULL AS int)";
         await using (var r = await geste.LireAsync($"""
-            SELECT p.PRT_QUALIF_PARTIE, {Col("PRT_NUMERO_SOURCE")} AS Source, p.PRT_CIVILITE, p.PRT_DESIGNATION, {Abrege("p.PRT_CIVILITE")} AS AbregeP,
-                   {Col("PRT_ID_ADRBS", "int")} AS AdrP, {Col("PRT_ADRESSE_MAIL")} AS MailP, {Col("PRT_REFERENCES")} AS Reference,
-                   {M("mpo", "MNDTR_ID_MNDTR", pos.Length > 0)} AS IdPo, {M("mpo", "MNDTR_CIVILITE", pos.Length > 0)} AS CivPo, {M("mpo", "MNDTR_NOM", pos.Length > 0)} AS NomPo,
-                   {(pos.Length > 0 ? Abrege("mpo.MNDTR_CIVILITE") : "CAST(NULL AS varchar(5))")} AS AbregePo, {MI("mpo", "MNDTR_ID_ADRBS", pos.Length > 0)} AS AdrPo,
-                   {M("mpo", "MNDTR_ADRESSE_MAIL", pos.Length > 0)} AS MailPo,
-                   {M("mpl", "MNDTR_ID_MNDTR", pla.Length > 0)} AS IdPl, {M("mpl", "MNDTR_CIVILITE", pla.Length > 0)} AS CivPl, {M("mpl", "MNDTR_NOM", pla.Length > 0)} AS NomPl,
-                   {(pla.Length > 0 ? Abrege("mpl.MNDTR_CIVILITE") : "CAST(NULL AS varchar(5))")} AS AbregePl, {MI("mpl", "MNDTR_ID_ADRBS", pla.Length > 0)} AS AdrPl,
-                   {M("mpl", "MNDTR_ADRESSE_MAIL", pla.Length > 0)} AS MailPl
-            FROM v2.PARTIE AS p {pos} {pla}
-            WHERE p.PRT_ID_INSTN = @i ORDER BY SUBSTRING(p.PRT_QUALIF_PARTIE, 1, 1), p.PRT_NUM_ORDRE, p.PRT_ID_PRT
+            SELECT p.QualitePartie, {Col("NumeroSource")} AS Source, p.Civilite, p.Denomination, {Abrege("p.Civilite")} AS AbregeP,
+                   {Col("IdAdresse", "int")} AS AdrP, {Col("Courriel")} AS MailP, {Col("ReferencesPartie")} AS Reference,
+                   {M("mpo", "Id", pos.Length > 0)} AS IdPo, {M("mpo", "Civilite", pos.Length > 0)} AS CivPo, {M("mpo", "Denomination", pos.Length > 0)} AS NomPo,
+                   {(pos.Length > 0 ? Abrege("mpo.Civilite") : "CAST(NULL AS varchar(5))")} AS AbregePo, {MI("mpo", "IdAdresse", pos.Length > 0)} AS AdrPo,
+                   {M("mpo", "Courriel", pos.Length > 0)} AS MailPo,
+                   {M("mpl", "Id", pla.Length > 0)} AS IdPl, {M("mpl", "Civilite", pla.Length > 0)} AS CivPl, {M("mpl", "Denomination", pla.Length > 0)} AS NomPl,
+                   {(pla.Length > 0 ? Abrege("mpl.Civilite") : "CAST(NULL AS varchar(5))")} AS AbregePl, {MI("mpl", "IdAdresse", pla.Length > 0)} AS AdrPl,
+                   {M("mpl", "Courriel", pla.Length > 0)} AS MailPl
+            FROM pcol.PartieNommee AS p {pos} {pla}
+            WHERE p.IdInstance = @i ORDER BY SUBSTRING(p.QualitePartie, 1, 1), p.Ordre, p.Id
             """, ct, new SqlParameter("@i", idInstance)))
         while (await r.ReadAsync(ct))
         {
             int? Adr(string c) => r[c] is DBNull ? null : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
             string T(string c) => FormeLigne.Texte(r, c);
-            var q = T("PRT_QUALIF_PARTIE") is { Length: > 0 } qualif ? qualif[..1] : "";
+            var q = T("QualitePartie") is { Length: > 0 } qualif ? qualif[..1] : "";
             var sourcePartie = T("Source");
             var reference = T("Reference").Trim();
             // Partie.NomComplet (Partie.cs:329-336) : l'abrege d'edition de la civilite, sauf « », PM et ND.
-            var civilite = T("PRT_CIVILITE").Trim();
-            var nomPartie = (civilite is not ("" or "PM" or "ND") && T("AbregeP").Length > 0 ? $"{T("AbregeP")} {T("PRT_DESIGNATION")}" : T("PRT_DESIGNATION")).Trim();
+            var civilite = T("Civilite").Trim();
+            var nomPartie = (civilite is not ("" or "PM" or "ND") && T("AbregeP").Length > 0 ? $"{T("AbregeP")} {T("Denomination")}" : T("Denomination")).Trim();
             // Outils.FormerNomComplet (Fonctions diverses\Outils.cs:663-669) : l'abrege, sauf PM et ND.
             static string NomMandataire(string civ, string abr, string nom) => (civ.Trim() is "PM" or "ND" ? nom : $"{abr} {nom}").Trim();
             var (idPo, idPl) = (T("IdPo"), T("IdPl"));

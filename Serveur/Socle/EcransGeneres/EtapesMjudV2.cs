@@ -380,23 +380,23 @@ internal static class EtapesMjudV2
     /// </summary>
     private static async Task<EditionsEvenementV2.Destinataire?> DemandeurAsync(GesteEnCours geste, InstanceMjud i, CancellationToken ct)
     {
-        var col = await EditionsV2.ColonnesAsync(geste, "v2.PARTIE", ct);
+        var col = await EditionsV2.ColonnesAsync(geste, "pcol.PartieNommee", ct);
         string C(string c, string type = "int") => col.Contains(c) ? $"p.{c}" : $"CAST(NULL AS {type})";
         var abrege = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege")
-            ? "(SELECT TOP (1) c.LibelleAbrege FROM ref.Civilite AS c WHERE c.Code = p.PRT_CIVILITE)" : "CAST(NULL AS varchar(10))";
+            ? "(SELECT TOP (1) c.LibelleAbrege FROM ref.Civilite AS c WHERE c.Code = p.Civilite)" : "CAST(NULL AS varchar(10))";
         int? postulant, adresse;
         string source, civilite, designation, abregeCiv, courriel;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) {C("PRT_ID_MNDTR_POS")} AS Pos, {C("PRT_NUMERO_SOURCE", "varchar(36)")} AS Source, p.PRT_CIVILITE, p.PRT_DESIGNATION,
-                   {abrege} AS Abrege, {C("PRT_ID_ADRBS")} AS Adresse, {C("PRT_ADRESSE_MAIL", "varchar(128)")} AS Courriel
-            FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @i AND LEFT(p.PRT_QUALIF_PARTIE, 1) = 'D' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT
+            SELECT TOP (1) {C("IdPostulant")} AS Pos, {C("NumeroSource", "varchar(36)")} AS Source, p.Civilite, p.Denomination,
+                   {abrege} AS Abrege, {C("IdAdresse")} AS Adresse, {C("Courriel", "varchar(128)")} AS Courriel
+            FROM pcol.PartieNommee AS p WHERE p.IdInstance = @i AND LEFT(p.QualitePartie, 1) = 'D' ORDER BY p.Ordre, p.Id
             """, ct, new SqlParameter("@i", i.Id)))
         {
             if (!await r.ReadAsync(ct)) return null;
             postulant = r["Pos"] is DBNull ? null : Convert.ToInt32(r["Pos"], CultureInfo.InvariantCulture);
             adresse = r["Adresse"] is DBNull ? null : Convert.ToInt32(r["Adresse"], CultureInfo.InvariantCulture);
-            (source, civilite, designation, abregeCiv, courriel) = (FormeLigne.Texte(r, "Source").Trim(), FormeLigne.Texte(r, "PRT_CIVILITE").Trim(),
-                FormeLigne.Texte(r, "PRT_DESIGNATION").Trim(), FormeLigne.Texte(r, "Abrege").Trim(), FormeLigne.Texte(r, "Courriel").Trim());
+            (source, civilite, designation, abregeCiv, courriel) = (FormeLigne.Texte(r, "Source").Trim(), FormeLigne.Texte(r, "Civilite").Trim(),
+                FormeLigne.Texte(r, "Denomination").Trim(), FormeLigne.Texte(r, "Abrege").Trim(), FormeLigne.Texte(r, "Courriel").Trim());
         }
         var liste = await EditionsEvenementV2.ActeursInstanceAsync(geste, i.Id, ct);
         var code = postulant is not null ? "PART_POD" : "PART_D";

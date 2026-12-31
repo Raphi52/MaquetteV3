@@ -95,7 +95,7 @@ internal sealed partial class ExtractionJudiciaire
         var requete = type switch
         {
             "JUGE" => "SELECT TOP (1) Civilite, Patronyme, Prenom FROM pcol.Juge WHERE Id = @id",
-            "MANDATAIRE" => "SELECT TOP (1) MNDTR_CIVILITE, MNDTR_NOM, '' AS Prenom FROM v2.MANDATAIRE WHERE MNDTR_ID_MNDTR = @id",
+            "MANDATAIRE" => "SELECT TOP (1) Civilite, Denomination, '' AS Prenom FROM pcol.AvocatNomme WHERE Id = @id",
             "MANDATAIRE_PC" or "ADMINISTRATEUR" => "SELECT TOP (1) Civilite, Denomination, ComplementDenomination FROM pcol.MandataireNomme WHERE Id = @id",
             _ => null,
         };
@@ -167,8 +167,8 @@ internal sealed partial class ExtractionJudiciaire
     {
         var l = await Ligne("""
             SELECT TOP (1) (SELECT COUNT(*) FROM pcol.VoieRecours AS v WHERE v.IdDecision = d.Id AND v.TypeRecours = 'I1408') AS Exterieur,
-                   (SELECT COUNT(*) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE LIKE 'D%') AS Demandeurs,
-                   (SELECT COUNT(*) FROM v2.PARTIE AS p WHERE p.PRT_ID_INSTN = @i AND p.PRT_QUALIF_PARTIE LIKE 'D%' AND p.PRT_ID_MNDTR_POS IS NOT NULL) AS Representes
+                   (SELECT COUNT(*) FROM pcol.Partie AS p WHERE p.IdInstance = @i AND p.QualitePartie LIKE 'D%') AS Demandeurs,
+                   (SELECT COUNT(*) FROM pcol.PartieNommee AS p WHERE p.IdInstance = @i AND p.QualitePartie LIKE 'D%' AND p.IdPostulant IS NOT NULL) AS Representes
             FROM pcol.Decision AS d WHERE d.IdInstance = @i ORDER BY d.NumeroOrdre, d.Id
             """, ("@i", idInstance));
         if (l is null) return (EnEuros(0), EnEuros(0));

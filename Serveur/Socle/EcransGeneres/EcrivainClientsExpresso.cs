@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   - :591 : seul un compte PC se supprime (IS_PC = rec.Client.EstComptePc), un client standard se passe en sommeil ;
 //   - :599 : refus s'il a une facture (v2.FACTURE.FACTU_ID_CLIEN) ; :611 : un encaissement (v2.VENTILATION.VENTI_ID_CLIEN) ;
 //   - :623 : refus s'il est lié à une PC métier (pcol.ProcedureCollective.PRCLL_ID_CLIEN, avec son numéro) ; :635 : à une prévention
-//     (v2.PREVENTION.PREVE_ID_CLIEN, avec son numéro) ; :648 : répertorié (v2.REPERTORIE.PRTRP_ID_CLIEN) ;
+//     (v2.PREVENTION.PREVE_ID_CLIEN, avec son numéro) ; :648 : répertorié (rcs.PartieHabituelle.IdClient) ;
 //   - :669 les adresses (rec.ClientAdresse), :683 les contacts (rec.ClientContact), :694 les soldes (v2.CLIENT_SOLDE), :697 le client.
 //   La confirmation (« Confirmez-vous la suppression ? », :662) est portée par le descripteur (Confirmations).
 //
@@ -172,7 +172,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
         if (await TexteAsync(geste, "SELECT TOP (1) ISNULL(PREVE_NUM_PRV, '') FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @id", c.Id, ct) is { } prevention)
             return $"Ce compte est associé à une prévention existante : {prevention}";
         // :648-657 : répertorié.
-        if (await NombreAsync(geste, "SELECT COUNT(*) FROM v2.REPERTORIE WHERE PRTRP_ID_CLIEN = @id", c.Id, ct) > 0)
+        if (await NombreAsync(geste, "SELECT COUNT(*) FROM rcs.PartieHabituelle WHERE IdClient = @id", c.Id, ct) > 0)
             return "Ce compte PC est repertorié.";
         return null;
     }
@@ -703,7 +703,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
             Ligne();
         }
         await using (var r = await geste.LireAsync("""
-            SELECT 'F' AS Type, f.FACTU_NUMERO_FACTURE AS Id, d.IdAffaire AS IdAffaire, f.FACTU_MONTANT_TTC AS Montant, f.FACTU_DATE_CREATION AS DateCreation
+            SELECT 'F' AS Type, f.FACTU_NUMERO_FACTURE AS Id, d.IdAffaire, f.FACTU_MONTANT_TTC AS Montant, f.FACTU_DATE_CREATION AS DateCreation
             FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE f.FACTU_ID_CLIEN = @c
             UNION
             SELECT 'E', e.ENCMT_MODE_PAIEMENT + ISNULL(' ' + e.ENCMT_NUMERO_TITRE, ''), v.VENTI_ID_AFFRE, v.VENTI_MONTANT, e.ENCMT_DATE_ENCAISSEMENT
@@ -806,7 +806,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     [
         ("v2.ARTICLE_UTILISE", "ARTUT_ID_CLIEN"), ("v2.ENCAISSEMENT_EMIS_RATES", "ENCER_ID_CLIENT"), ("v2.FACTURE", "FACTU_ID_CLIEN"),
         ("v2.VENTILATION", "VENTI_ID_CLIEN"), ("rcs.Demande", "IdClient"), ("rcs.Demande", "IdClientExpedition"),
-        ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.LETTRAGE", "LTTRG_ID_CLIEN"), ("v2.MANDATAIRE", "MNDTR_ID_CLIEN"), ("rcs.Affaire", "IdClient"),
+        ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("v2.LETTRAGE", "LTTRG_ID_CLIEN"), ("pcol.Mandataire", "IdClient"), ("rcs.Affaire", "IdClient"),
     ];
 
     private static async Task<IssueGeste> FusionnerAsync(GesteEnCours geste, string texte, ClientDivers copie, string abregeMaitre, CancellationToken ct)

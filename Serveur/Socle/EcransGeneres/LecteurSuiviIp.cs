@@ -287,10 +287,10 @@ internal sealed class LecteurSuiviIp : IRechercheEcran, IFicheEcran
         i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT,
         (SELECT TOP (1) COALESCE(dj.DateDecision, dj.DatePrevue) FROM pcol.Decision AS dj
          WHERE dj.IdInstance = i.Id ORDER BY dj.NumeroOrdre, dj.Id) AS DateIp,
-        (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
-         WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Demandeur,
-        (SELECT TOP (1) COALESCE(NULLIF(p.PRT_DESIGNATION, ''), p.PRT_NOM) FROM v2.PARTIE AS p
-         WHERE p.PRT_ID_INSTN = i.Id AND p.PRT_QUALIF_PARTIE LIKE 'F%' ORDER BY p.PRT_NUM_ORDRE, p.PRT_ID_PRT) AS Defendeur,
+        (SELECT TOP (1) p.Denomination FROM pcol.PartieNommee AS p
+         WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'D%' ORDER BY p.Ordre, p.Id) AS Demandeur,
+        (SELECT TOP (1) p.Denomination FROM pcol.PartieNommee AS p
+         WHERE p.IdInstance = i.Id AND p.QualitePartie LIKE 'F%' ORDER BY p.Ordre, p.Id) AS Defendeur,
         COALESCE({Dernier(Signif, "e.DateEvenement", Survenu)}, {Dernier(Signif, DateExpiree, Expire)}) AS Signification,
         COALESCE({Dernier(Signif, "e.EstSignifieAPersonne", Survenu)}, {Dernier(Signif, "e.EstSignifieAPersonne", Expire)}) AS APersonne,
         COALESCE({Dernier(Oppos, "e.DateEvenement", Survenu)}, {Dernier(Oppos, DateExpiree, Expire)}) AS Opposition,

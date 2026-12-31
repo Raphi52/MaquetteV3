@@ -654,7 +654,7 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
 
         var trouvees = new List<(int Id, string Libelle)>();
         await using (var r = await geste.LireAsync($$"""
-            SELECT a.Id AS Id, {{AudiencesV2.Libelle}} AS Libelle
+            SELECT a.Id, {{AudiencesV2.Libelle}} AS Libelle
             FROM pcol.Audience AS a {{AudiencesV2.Jointures}}
             WHERE a.DateAudience >= @jour AND a.DateAudience < DATEADD(day, 1, @jour) AND a.EstAudience = 1
               AND (@heure IS NULL OR a.Heure = @heure) AND (@chambre IS NULL OR a.Chambre = @chambre)
@@ -723,21 +723,9 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         var nature = await RelancesRsurv.Scalaire(geste, "SELECT NatureAffaire FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", idIp)) as string;
 
         // Les parties de l'IP, lues avant d'ecrire : demandeurs (D%) et defendeurs (F%), par ordre (ListePartiesDemandeur / Defendeur).
-        var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        var copiees = EcrivainSurveillanceIp.ColonnesPartie.Where(colPrt.Contains).ToArray();
-        var parties = new List<(char Qualite, Dictionary<string, object?> Valeurs)>();
-        await using (var r = await geste.LireAsync($"""
-            SELECT PRT_QUALIF_PARTIE{string.Concat(copiees.Select(c => ", " + c))} FROM v2.PARTIE
-            WHERE PRT_ID_INSTN = @i AND (PRT_QUALIF_PARTIE LIKE 'D%' OR PRT_QUALIF_PARTIE LIKE 'F%') ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
-            """, ct, new SqlParameter("@i", idIp)))
-            while (await r.ReadAsync(ct))
-            {
-                var v = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-                foreach (var c in copiees) v[c] = r[c] is DBNull ? null : r[c];
-                parties.Add((FormeLigne.Texte(r, "PRT_QUALIF_PARTIE")[0], v));
-            }
-        var nomCourant = CreationV2.NomCourant(parties.FirstOrDefault(p => p.Qualite == 'D').Valeurs?["PRT_DESIGNATION"] as string,
-                                               parties.FirstOrDefault(p => p.Qualite == 'F').Valeurs?["PRT_DESIGNATION"] as string);
+        var parties = (await Parties.ACopierAsync(geste, idIp, "QualitePartie LIKE 'D%' OR QualitePartie LIKE 'F%'", ct)).ConvertAll(p => (Qualite: p.Qualite[0], p.Valeurs));
+        var nomCourant = CreationV2.NomCourant(parties.FirstOrDefault(p => p.Qualite == 'D').Valeurs?["Denomination"] as string,
+                                               parties.FirstOrDefault(p => p.Qualite == 'F').Valeurs?["Denomination"] as string);
 
         // La demande OIPE et son affaire (Affaire.CreateAffaire puis Demande.CreateDemande(false, affaire de la J, ..., "OIPE", "2J"),
         // :3110-3111, :2037-2039), validee a la fin.
@@ -764,14 +752,10 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
 
         // Les parties dupliquees (Partie.DupliquerPartie, numero source neuf, Partie.cs:1412) : « DOIP », « FOIP » (:3126-3136).
         foreach (var (qualite, valeurs) in parties)
-        {
-            var v = new Dictionary<string, object?>(valeurs, StringComparer.OrdinalIgnoreCase)
+            await Parties.AjouterAsync(geste, new Dictionary<string, object?>(valeurs)
             {
-                ["PRT_ID_INSTN"] = idJ, ["PRT_QUALIF_PARTIE"] = qualite == 'D' ? "DOIP" : "FOIP",
-            };
-            if (colPrt.Contains("PRT_NUMERO_SOURCE")) v["PRT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant();
-            await CreationV2.InsererAsync(geste, "v2.PARTIE", "PRT_ID_PRT", v.Where(x => x.Value is not null).ToDictionary(x => x.Key, x => x.Value), ct);
-        }
+                ["IdInstance"] = idJ, ["QualitePartie"] = qualite == 'D' ? "DOIP" : "FOIP", ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            }, ct);
 
         // L'appel a l'audience (en tete de AppelAuFondAsync) : rattache a l'instance au fond, enregistre avec elle.
         traces.Add(await InsererAppelAsync(geste, idJ, role, appel, ct));
@@ -855,11 +839,10 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                                                                                                                  CancellationToken ct)
     {
         if (etat.Exterieure) return ([new FacturationV2.ArticleDemande("16-IPOPPHR", 1)], null);
-        var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
         int demandeurs = 0, representes = 0;
-        await using (var r = await geste.LireAsync($"""
-            SELECT COUNT(*), {(colPrt.Contains("PRT_ID_MNDTR_POS") ? "SUM(CASE WHEN PRT_ID_MNDTR_POS IS NULL THEN 0 ELSE 1 END)" : "0")}
-            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE 'D%'
+        await using (var r = await geste.LireAsync("""
+            SELECT COUNT(*), SUM(CASE WHEN IdPostulant IS NULL THEN 0 ELSE 1 END)
+            FROM pcol.PartieNommee WHERE IdInstance = @i AND QualitePartie LIKE 'D%'
             """, ct, new SqlParameter("@i", idIp)))
             if (await r.ReadAsync(ct))
             {
@@ -960,19 +943,17 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     {
         var saisine = await RelancesRsurv.Scalaire(geste, "SELECT DateSaisine AS INSTN_DATE_SAISINE_GREFFE FROM pcol.Instance WHERE Id = @i", ct,
                                                    new SqlParameter("@i", idIp)) as DateTime?;
-        var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        string C(string c) => colPrt.Contains(c) ? c : $"CAST(NULL AS int) AS {c}";
-        await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) ISNULL(PRT_CIVILITE, '') AS PRT_CIVILITE, ISNULL(PRT_DESIGNATION, '') AS PRT_DESIGNATION, {C("PRT_ID_CLIEN")}, {C("PRT_ID_ADRBS")}
-            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND PRT_QUALIF_PARTIE LIKE 'D%' ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) ISNULL(Civilite, '') AS Civilite, ISNULL(Denomination, '') AS Denomination, IdClient, IdAdresse
+            FROM pcol.PartieNommee WHERE IdInstance = @i AND QualitePartie LIKE 'D%' ORDER BY Ordre, Id
             """, ct, new SqlParameter("@i", idIp));
         if (!await r.ReadAsync(ct)) return (null, saisine);
-        var civilite = FormeLigne.Texte(r, "PRT_CIVILITE");
-        var designation = FormeLigne.Texte(r, "PRT_DESIGNATION");
+        var civilite = FormeLigne.Texte(r, "Civilite");
+        var designation = FormeLigne.Texte(r, "Denomination");
         var partie = new Dictionary<string, object?>
         {
-            ["PRT_ID_CLIEN"] = r["PRT_ID_CLIEN"] is DBNull ? null : r["PRT_ID_CLIEN"],
-            ["PRT_ID_ADRBS"] = r["PRT_ID_ADRBS"] is DBNull ? null : r["PRT_ID_ADRBS"],
+            ["IdClient"] = r["IdClient"] is DBNull ? null : r["IdClient"],
+            ["IdAdresse"] = r["IdAdresse"] is DBNull ? null : r["IdAdresse"],
         };
         await r.CloseAsync();
         return (await EcrivainInjonctionsDePayer.ClientProposeAsync(geste, civilite, designation, partie, ct), saisine);
@@ -994,10 +975,9 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             WHERE IdInstance = @i AND TypeEvenement IN ('ISIGNI', 'IPSIGNIF') AND EstSurvenu = 1 ORDER BY Id DESC
             """, ct, new SqlParameter("@i", idIp)) is true;
         var noms = new Dictionary<char, string>();
-        var colPrt = await RelancesRsurv.ColonnesAsync(geste, "v2.PARTIE", ct);
-        await using (var r = await geste.LireAsync($"""
-            SELECT LEFT(PRT_QUALIF_PARTIE, 1) AS Q, {(colPrt.Contains("PRT_NOM") ? "ISNULL(PRT_NOM, PRT_DESIGNATION)" : "PRT_DESIGNATION")} AS Nom
-            FROM v2.PARTIE WHERE PRT_ID_INSTN = @i AND LEFT(PRT_QUALIF_PARTIE, 1) IN ('D', 'F') ORDER BY PRT_NUM_ORDRE, PRT_ID_PRT
+        await using (var r = await geste.LireAsync("""
+            SELECT LEFT(QualitePartie, 1) AS Q, Denomination AS Nom
+            FROM pcol.PartieNommee WHERE IdInstance = @i AND LEFT(QualitePartie, 1) IN ('D', 'F') ORDER BY Ordre, Id
             """, ct, new SqlParameter("@i", idIp)))
             while (await r.ReadAsync(ct))
             {

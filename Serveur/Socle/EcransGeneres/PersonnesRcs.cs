@@ -222,6 +222,9 @@ internal static class PersonnesRcs
         ["pcol.EntourageProcedure"] = new("pcol.ActeurProcedure", "Id", "IdIdentite"),
         ["pcol.IntervenantProcedure"] = new("pcol.ActeurProcedure", "Id", "IdIdentite"),
         ["rcs.IntervenantHabituel"] = new("rcs.Repertoire", "Id", "IdIdentite"),
+        ["rcs.PartieHabituelle"] = new("rcs.Repertoire", "Id", "IdIdentite"),
+        ["pcol.PartieNommee"] = new("pcol.Partie", "Id", "IdIdentite"),
+        ["pcol.AvocatNomme"] = new("pcol.Mandataire", "Id", "IdIdentite"),
     };
 
     /// <summary>

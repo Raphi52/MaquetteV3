@@ -125,7 +125,7 @@ internal static partial class RejouerFormalite
                 foreach (var c in i2.Keys.Where(c => c.Contains("ETAT", StringComparison.Ordinal) || c.Contains("DATE_MAJ", StringComparison.Ordinal) || c.Contains("EXPERIAN", StringComparison.Ordinal) || c.Contains("JONCTION", StringComparison.Ordinal) || c is "INSTN_NUM_REP_GENERAL" or "INSTN_NUM_ROLE").ToList()) i2.Remove(c);
                 ecarts += await ComparerLignesAsync(v2, v3, jour, "INSTANCE", [i2], [i3], sortie);
                 ecarts += await ComparerLignesAsync(v2, v3, jour, "PARTIE", await LireAsync(v2, "SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", i2["INSTN_ID_INSTN"])),
-                    await LireAsync(v3, "SELECT * FROM v2.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", i3["INSTN_ID_INSTN"])), sortie);
+                    await LireAsync(v3, "SELECT * FROM {PARTIE} WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", i3["INSTN_ID_INSTN"])), sortie);
                 ecarts += await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND CONVERT(date, EVNPR_DATE) = @j ORDER BY EVNPR_CODE_EVE_PRO", ("@i", i2["INSTN_ID_INSTN"]), ("@j", jour)),
                     await LireAsync(v3, "SELECT * FROM {EVENEMENT_PROCEDURE} WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 ORDER BY EVNPR_CODE_EVE_PRO", ("@i", i3["INSTN_ID_INSTN"])), sortie);
             }
