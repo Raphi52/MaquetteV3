@@ -437,14 +437,14 @@ function Adresse({ enveloppe: e, cachetee }: { enveloppe: Enveloppe, cachetee: b
   )
 }
 
-/** L'etiquette collee sur l'enveloppe ouverte : a qui, par ou elle part, ce qui l'empeche de partir ; a cote, les timbres de l'impression.
- *  `posee` : la scene la pose sur l'enveloppe (sinon, elle se montre a plat). */
+/** L'etiquette de l'enveloppe ouverte : a qui, par ou elle part, ce qui l'empeche de partir ; dessous, les timbres de l'impression.
+ *  `posee` : la scene la montre quand l'enveloppe s'ouvre (sinon, elle se montre tout de suite). */
 function Etiquette({ enveloppe: e, posee, plat, modeles, plan, changerMode, versTableau }:
   { enveloppe: Enveloppe, posee: boolean, plat: boolean, modeles: readonly EntreeCatalogue[], plan: GestePlan, changerMode: (mode: string) => void, versTableau: () => void }) {
   const long = e.nom.length > 42 ? 'rig-env__tres-long' : e.nom.length > 24 ? 'rig-env__long' : undefined, adresse = lignes(e)
   const vers = e.canaux.filter((c) => c.code !== 'imp')
   return (
-    <aside className="rig-env__etiquette" aria-label="Enveloppe ouverte" data-etiquette={posee ? e.cle : undefined} data-libre={posee ? undefined : ''} hidden={posee}>
+    <aside className="rig-env__etiquette" aria-label="Enveloppe ouverte" data-etiquette={posee ? e.cle : undefined} hidden={posee}>
       <div className="rig-env__etiq">
         <h3 className={long} data-vide={e.nom.trim() === '' || undefined}>{nommer(e)}</h3>
         {e.qualite !== null && <p className="rig-env__qualite">{e.qualite}</p>}
