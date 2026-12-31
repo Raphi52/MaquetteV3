@@ -30,7 +30,7 @@ import { TableauEditionsGeste } from './formes/TableauEditionsGeste'
 const REPLIEES = new Set([INSCRIPTION, 'Autres débiteurs', AUTRES_CREANCIERS, MENTION, FACTURATION, EDITIONS, "Commande d'état", DECISION])
 /** Ceux qui portent des recherches, des lignes ou des articles : toute la largeur. */
 const EN_LARGE = new Set([DEBITEUR, CREANCIER, EDITIONS, FACTURATION, DECISION])
-const ORDRE = [DEBITEUR, CREANCIER, CREANCE, BIEN, 'Parts nanties', "Acte d'endettement", 'Warrant', 'Acteur avisé', INSCRIPTION, MENTION, "Commande d'état", EDITIONS, FACTURATION, DECISION]
+const ORDRE = [DEBITEUR, CREANCIER, CREANCE, BIEN, 'Navire', 'Parts nanties', "Acte d'endettement", 'Warrant', 'Acteur avisé', INSCRIPTION, MENTION, "Commande d'état", EDITIONS, FACTURATION, DECISION]
 const TITRES: Readonly<Record<string, string>> = { [INSCRIPTION]: 'Dates', [DECISION]: 'Dossier incomplet ou irrecevable' }
 const VALIDER: Readonly<Record<string, string>> = { '': 'Valider l’inscription', Réclamer: 'Enregistrer la réclamation', Refuser: 'Enregistrer le refus', 'Mettre en attente': 'Mettre la demande en attente' }
 /** Les documents qui n'ont de sens qu'avec une reclamation ou un refus, et ceux d'une inscription validee. */

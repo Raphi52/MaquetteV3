@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<BR-CrossBorderMergerReceptionNotification xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" modelVersion="1.4.0" xmlns="http://ec.europa.eu/bris/v1_4/br/CrossBorderMergerReceptionNotificationRequest">
+  <MessageHeader xmlns="http://ec.europa.eu/bris/v1_4/br/AggregateComponents">
+    <CorrelationID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">ESSAI-49</CorrelationID>
+    <MessageID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">ESSAI-50</MessageID>
+    <BusinessRegisterReference xmlns="http://ec.europa.eu/bris/v1_4/common/AggregateComponents">
+      <BusinessRegisterID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">B8537</BusinessRegisterID>
+      <BusinessRegisterCountry name="Essai name 51" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</BusinessRegisterCountry>
+    </BusinessRegisterReference>
+    <TestData xmlns="http://ec.europa.eu/bris/v1_4/common/AggregateComponents">
+      <TestSessionID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents" />
+      <TestPackageID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents" />
+      <TestCaseID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents" />
+      <TestConditionID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents" />
+      <TestExecutionID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents" />
+    </TestData>
+  </MessageHeader>
+  <RecipientOrganisation xmlns="http://ec.europa.eu/bris/v1_4/common/AggregateComponents">
+    <BusinessRegisterID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">B8537</BusinessRegisterID>
+    <BusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai BusinessRegisterName 1</BusinessRegisterName>
+    <BusinessRegisterCountry name="Essai name 2" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</BusinessRegisterCountry>
+  </RecipientOrganisation>
+  <Merger name="Essai name 3" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">ACQUISITION</Merger>
+  <NotificationContext xmlns="http://ec.europa.eu/bris/v1_4/common/AggregateComponents">
+    <LegislationReferences>
+      <LegislationReference languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LegislationReferences 5</LegislationReference>
+      <LegislationReference languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LegislationReferences 6</LegislationReference>
+    </LegislationReferences>
+    <IssuingOrganisation>
+      <BusinessRegisterID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">B8537</BusinessRegisterID>
+      <BusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai BusinessRegisterName 7</BusinessRegisterName>
+      <BusinessRegisterCountry name="Essai name 8" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</BusinessRegisterCountry>
+    </IssuingOrganisation>
+    <IssuanceDateTime xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-17T14:47:53.566Z</IssuanceDateTime>
+    <EffectiveDate xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-09</EffectiveDate>
+  </NotificationContext>
+  <MergingCompany xmlns="http://ec.europa.eu/bris/v1_4/common/AggregateComponents">
+    <BusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai BusinessRegisterName 10</BusinessRegisterName>
+    <CompanyEUID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DEB8537.HRB100011</CompanyEUID>
+    <CompanyName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyName 12</CompanyName>
+    <CompanyRegisteredOffice>
+      <PostalCode languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">89023</PostalCode>
+      <City languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai City 14</City>
+      <AddressLine1 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine1 15</AddressLine1>
+      <AddressLine2 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine2 16</AddressLine2>
+      <AddressLine3 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine3 17</AddressLine3>
+      <Country name="Essai name 18" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</Country>
+    </CompanyRegisteredOffice>
+    <CompanyAlternateIdentifiers>
+      <CompanyAlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyAlternateIdentifiers 19</CompanyAlternateID>
+      <CompanyAlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyAlternateIdentifiers 20</CompanyAlternateID>
+    </CompanyAlternateIdentifiers>
+    <CompanyLegalForm name="Essai name 21" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyLegalForm 22</CompanyLegalForm>
+  </MergingCompany>
+  <MergingCompany xmlns="http://ec.europa.eu/bris/v1_4/common/AggregateComponents">
+    <BusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai BusinessRegisterName 23</BusinessRegisterName>
+    <CompanyEUID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DEB8537.HRB100024</CompanyEUID>
+    <CompanyName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyName 25</CompanyName>
+    <CompanyRegisteredOffice>
+      <PostalCode languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">89036</PostalCode>
+      <City languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai City 27</City>
+      <AddressLine1 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine1 28</AddressLine1>
+      <AddressLine2 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine2 29</AddressLine2>
+      <AddressLine3 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine3 30</AddressLine3>
+      <Country name="Essai name 31" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</Country>
+    </CompanyRegisteredOffice>
+    <CompanyAlternateIdentifiers>
+      <CompanyAlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyAlternateIdentifiers 32</CompanyAlternateID>
+      <CompanyAlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyAlternateIdentifiers 33</CompanyAlternateID>
+    </CompanyAlternateIdentifiers>
+    <CompanyLegalForm name="Essai name 34" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyLegalForm 35</CompanyLegalForm>
+  </MergingCompany>
+  <ResultingCompany xmlns="http://ec.europa.eu/bris/v1_4/common/AggregateComponents">
+    <BusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai BusinessRegisterName 36</BusinessRegisterName>
+    <CompanyEUID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DEB8537.HRB100037</CompanyEUID>
+    <CompanyName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyName 38</CompanyName>
+    <CompanyRegisteredOffice>
+      <PostalCode languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">89049</PostalCode>
+      <City languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai City 40</City>
+      <AddressLine1 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine1 41</AddressLine1>
+      <AddressLine2 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine2 42</AddressLine2>
+      <AddressLine3 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine3 43</AddressLine3>
+      <Country name="Essai name 44" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</Country>
+    </CompanyRegisteredOffice>
+    <CompanyAlternateIdentifiers>
+      <CompanyAlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyAlternateIdentifiers 45</CompanyAlternateID>
+      <CompanyAlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyAlternateIdentifiers 46</CompanyAlternateID>
+    </CompanyAlternateIdentifiers>
+    <CompanyLegalForm name="Essai name 47" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai CompanyLegalForm 48</CompanyLegalForm>
+  </ResultingCompany>
+</BR-CrossBorderMergerReceptionNotification>

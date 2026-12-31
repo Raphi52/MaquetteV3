@@ -22,12 +22,6 @@ const PETITS_PERMIS: Readonly<Record<string, string>> = {
   '.rig-classeur__it .rig-arbre__chevron': 'icône : la flèche d’une ligne',
   '.rig-env__nom': 'papier : l’adresse écrite sur une enveloppe de la scène, à sa taille',
   '.rig-env__cap': 'papier : le titre écrit sur un document de la scène, à sa taille',
-  '.rig-env__etiquette h3': 'papier : le nom sur l’étiquette collée, réduit quand il est très long',
-  '.rig-env__etiquette': 'papier : le corps de l’étiquette collée, à l’échelle de la scène',
-  '.rig-env .rig-env__qualite': 'papier : la qualité, sur l’étiquette',
-  '.rig-env .rig-env__adresse': 'papier : l’adresse, sur l’étiquette',
-  '.rig-env__canaux': 'papier : le coffre-fort et le courriel, sur l’étiquette ; plus gros, ils dépassaient le nom et se coupaient',
-  '.rig-env__timbres b': 'papier : le mot écrit sur un timbre',
   '.rig-env__apercu-mot': 'papier : le motif écrit sur la page, à l’échelle de la scène',
   '.rig-ruban__tete .rig-ta__bouton': 'icône : le bouton du ruban replié n’a pas de texte',
 }

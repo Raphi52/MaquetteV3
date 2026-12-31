@@ -156,6 +156,21 @@ describe('Modifier une demande : l\'evenement attendu, l\'agent, la liasse (lot 
       evenements: [{ id: 7, transmission: '2026-03-05T10:12:00', suites: [{ id: 3, reception: '2026-03-09T00:00:00' }], motifs: [{ id: null, code: 'TJOUIS', texte: 'Copie du bail' }] }] })
   })
 
+  it('une notification BRIS s\'ouvre dans la visionneuse, avec ce qu\'il reste a faire (lot 19 du plan-30d57fd7)', async () => {
+    const ouverts: unknown[] = []
+    installerFauxPont({
+      'EcranDemandes.Fiche': () => ({ mode: 'serveur', message: null, valeur: { numero: 'D10', empreinte: 'e', nom: 'Notification BRIS - Radiation d\'une succursale - EUID : DEB8537.HRB100018', libelle: '', libelleEcran: '', dossier: '',
+        liaison: '', processus: '', processusLibelle: '', etat: 'A', etatLibelle: 'Arrivee', etatsPossibles: [], peutCorriger: true, processusModifiable: false, enCours: false, enCoursPar: '', saisieGardee: false, agent: '', modification: null } }),
+      'EcranDemandes.Liasses': () => ({ mode: 'serveur', message: null, valeur: { fichiers: [], message: 'Notification BRIS M-1 : à traiter.', document: 'GUID-1' } }),
+      'EcranGedJud.Ouvrir': (n) => { ouverts.push(n); return { mode: 'document', message: null, document: { type: 'image/png', pages: ['AAAA'] }, pages: 1 } },
+    })
+    render(<PanneauModifier numero="D10" traitements={[]} libellesTraitements={[]} corrigee={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir la notification BRIS' }))
+    expect(await screen.findByText('Notification BRIS M-1 : à traiter.')).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Notification reçue' })).toBeTruthy()
+    expect(ouverts).toEqual(['GUID-1'])
+  })
+
   it('le XML d\'une liasse se lit en retraits, son texte intact', () => {
     expect(enRetraits('<?xml version="1.0"?><l a="1"><n>Jean &amp; fils</n><vide/><m><x>2</x></m></l>'))
       .toBe('<?xml version="1.0"?>\n<l a="1">\n  <n>Jean &amp; fils</n>\n  <vide/>\n  <m>\n    <x>2</x>\n  </m>\n</l>')

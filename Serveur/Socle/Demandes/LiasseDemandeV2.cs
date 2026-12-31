@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur.Socle.Echanges;
 
 namespace RigV3.Serveur.Socle.Demandes;
 
@@ -49,7 +50,23 @@ internal static class LiasseDemandeV2
             }
             return new LiassesDemande([.. fichiers], fichiers.Count == 0 ? "La liasse de cette demande n'a aucun fichier XML dans la base." : null);
         }
-        return new LiassesDemande([], Aucune);
+        return await NotificationBrisAsync(cn, idDemande, ct) ?? new LiassesDemande([], Aucune);
+    }
+
+    /// <summary>La notification BRIS de la demande (ULT_RCS_ADMIN_NET, ULT_BRISNTF_V) : son document dans la GED, et ou en est la reponse du greffe (lot 19 du plan-30d57fd7).</summary>
+    private static async Task<LiassesDemande?> NotificationBrisAsync(SqlConnection cn, int idDemande, CancellationToken ct)
+    {
+        if (!(await LectureDemande.ColonnesAsync(cn, null, "v2.BRIS_NOTIF", ct)).IsSupersetOf(["BRSNTF_ID_DMND", "BRSNTF_GUID_BRIS_PDF"])) return null;
+        var lues = await LignesAsync(cn, "SELECT TOP (1) UPPER(CONVERT(varchar(40), BRSNTF_GUID_BRIS_PDF)), RTRIM(BRSNTF_IDENTIFIANT_BRIS), RTRIM(BRSNTF_ETAT_TRAITEMENT), RTRIM(BRSNTF_CODE_ETAT_TRAITEMENT) FROM v2.BRIS_NOTIF WHERE BRSNTF_ID_DMND = @id ORDER BY BRSNTF_ID_BRSNTF DESC", idDemande, ct);
+        if (lues is not [[var guid, var identifiant, var etat, var code]]) return null;
+        var reponse = etat switch
+        {
+            RegistresEuropeens.EtatIntegre => "à traiter. Validez la demande pour l'accepter, refusez-la pour la rejeter : le motif du refus part dans la réponse.",
+            RegistresEuropeens.EtatTraite => "traitée, sa réponse va être préparée.",
+            RegistresEuropeens.EtatEnvoye => code is "TRAITE_OK" ? "acceptée, la réponse est préparée." : "rejetée, la réponse est préparée.",
+            _ => "traitée, mais sa réponse n'a pas pu être préparée : voyez le journal des échanges.",
+        };
+        return new LiassesDemande([], $"Notification BRIS {identifiant} : {reponse}", guid as string);
     }
 
     private static async Task<List<object?[]>> LignesAsync(SqlConnection cn, string sql, int id, CancellationToken ct)

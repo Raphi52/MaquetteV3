@@ -544,6 +544,17 @@ Exiger(string.Join(";", liasse.Fichiers.Select(f => f.Titre + "=" + f.Contenu)) 
        && sansLiasse is { Fichiers.Length: 0, Message.Length: > 0 } && liasseInterdite.Code == HttpStatusCode.Forbidden,
     $"X_EDI : la liasse XML de la demande, ses mises a jour et son paiement se lisent, tels que recus ; sans liasse, l'ecran le dit ; sans la fonction, 403 ({string.Join(", ", liasse.Fichiers.Select(f => f.Titre))})");
 
+// La notification BRIS d'une demande (lot 19 du plan-30d57fd7) : son document et ce qu'il reste a faire, puis la reponse preparee.
+await Sql($"""
+    IF OBJECT_ID('v2.BRIS_NOTIF') IS NULL CREATE TABLE v2.BRIS_NOTIF (BRSNTF_ID_BRSNTF int, BRSNTF_ID_DMND int, BRSNTF_GUID_BRIS_PDF uniqueidentifier, BRSNTF_IDENTIFIANT_BRIS varchar(50), BRSNTF_ETAT_TRAITEMENT varchar(2), BRSNTF_CODE_ETAT_TRAITEMENT varchar(20));
+    INSERT INTO v2.BRIS_NOTIF (BRSNTF_ID_BRSNTF, BRSNTF_ID_DMND, BRSNTF_GUID_BRIS_PDF, BRSNTF_IDENTIFIANT_BRIS, BRSNTF_ETAT_TRAITEMENT) VALUES (1, {Id("D2600000101")}, 'a96ac3d0-1974-4aa8-a569-11dadafca884', 'M-1', '1');
+    """);
+var aTraiter = (await Poster<LiassesDemande>(RoutesSocleDemandes.Liasses, new DemandeVisee("D2600000101"))).Corps!;
+await Sql("UPDATE v2.BRIS_NOTIF SET BRSNTF_ETAT_TRAITEMENT = '3', BRSNTF_CODE_ETAT_TRAITEMENT = 'REJET_AUTRE'");
+var repondue = (await Poster<LiassesDemande>(RoutesSocleDemandes.Liasses, new DemandeVisee("D2600000101"))).Corps!;
+Exiger(aTraiter is { Fichiers.Length: 0, Document: "A96AC3D0-1974-4AA8-A569-11DADAFCA884" } && aTraiter.Message!.StartsWith("Notification BRIS M-1 : à traiter", StringComparison.Ordinal) && repondue.Message == "Notification BRIS M-1 : rejetée, la réponse est préparée.",
+    $"BRIS : la demande montre sa notification et ce qu'il reste à faire ({aTraiter.Message} / {repondue.Message})");
+
 // ============================================================ TRA-021 : interrompre une demande, la reprendre la ou on l'a laissee
 
 Console.WriteLine("--- TRA-021 : interrompre une demande et la reprendre");

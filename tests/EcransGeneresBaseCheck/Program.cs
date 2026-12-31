@@ -1059,6 +1059,10 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         }
     }
 }
+// L'hypotheque maritime, de l'ecran a ses trois envois (lot 19 du plan-30d57fd7) : ici en mise au point, sinon tout a la fin (elle prend un numero de demande).
+Task JouerChaineMaritimeAsync() => ChaineMaritime.JouerAsync(racine, Greffe, greffe.Connexion, commune.Connexion,
+    async (code, geste) => await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), geste, json)).Content.ReadFromJsonAsync<ResultatGeste>(json), Exiger);
+if (seuls.Contains("PROC_CINS")) await JouerChaineMaritimeAsync();
 if (seuls.Length > 0)
 {
     Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
@@ -3431,6 +3435,7 @@ await new BancJarvitelEcrans(Exiger, greffe.Connexion, client, Greffe, Agent, ra
                              (code, type) => ecrivains.ParProcedure.TryGetValue(code, out var e) && e.Gestes.Contains(Enum.Parse<TypeGeste>(type)),
                              clientSansEcrivain).JouerAsync();
 
+await JouerChaineMaritimeAsync();
 await app.StopAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");

@@ -39,8 +39,9 @@ internal sealed class EcrivainRechercheInscriptions : IEcrivainEcran
     }
 
     private static async Task<string?> RaisonAsync(DemandeInscriptionV2.Lecture lire, DemandeInscriptionV2.Inscription i, string bouton, int mention, CancellationToken ct)
-        => bouton == Mention ? i.Bateau ? Bateau : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, mention, false, false, DemandeInscriptionV2.LibelleTraitement, ct)
+        => bouton == Mention ? DemandeInscriptionV2.SurBateau(i) ? Bateau : await EtatMaritimeV2.RefusAsync(lire, i, EtatMaritimeV2.Geste.Modifier, ct) ?? await DemandeInscriptionV2.RefusEntreeAsync(lire, i, mention, false, false, DemandeInscriptionV2.LibelleTraitement, ct)
          : DemandeInscriptionV2.SurBateau(i) ? Bateau
+         : await EtatMaritimeV2.RefusAsync(lire, i, bouton == Corriger ? EtatMaritimeV2.Geste.Modifier : EtatMaritimeV2.Geste.Radier, ct) is { } attente ? attente
          : bouton == Renouveler && i.Type == EcrivainInscriptionsEndettement.TypeTresor ? "Une inscription du Trésor se renouvelle en saisissant la nouvelle inscription."
          : await DemandeInscriptionV2.RefusEntreeAsync(lire, i, 0, bouton != Corriger, bouton == Renouveler, DemandeInscriptionV2.LibelleTraitement, ct);
 

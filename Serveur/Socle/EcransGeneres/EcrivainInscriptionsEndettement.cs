@@ -365,7 +365,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                           SansCertificatTransfert = "Sans certificat de transfert de warrant";
 
     /// <summary>Les types sur bateau, non repris (le bateau et sa copropriété, la blockchain des hypothèques maritimes).</summary>
-    internal static readonly HashSet<string> TypesBateau = new(StringComparer.Ordinal) { "H", "Q", "SF", "SM", "JF" };
+    internal static readonly HashSet<string> TypesBateau = new(StringComparer.Ordinal) { "H", "SF", "SM", "JF" };
 
     /// <summary>TYPE_INSCRIPTION.GetCodeProcessus (TableRef\TYPE_INSCRIPTION.cs:125-180) : la fin du nom de la demande validée.</summary>
     private static readonly IReadOnlyDictionary<string, string> CodesProcessus = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -733,6 +733,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                     erreurs.Add(IssueGeste.Champ(SectionAutresDebiteurs, ChampAutresDebiteurs, $"L'adresse de {autre.Designation} n'est pas dans le ressort du greffe."));
         }
 
+        // Le navire d'une hypothèque maritime (NavireInscriptionV2.cs).
+        var navire = await LireNavireAsync(geste, type?.Code, decision.Length > 0, 1 + autresDebiteurs.Count, erreurs, ct);
+
         // Ce que le type exige et qui manque, ou ce qu'il ne montre pas et qui est saisi ; une réclamation, une attente ou un refus n'enregistre pas l'inscription.
         if (decision.Length == 0 && regle is not null) ReglesDeSaisie.Controler(regle, Saisie, erreurs);
 
@@ -954,8 +957,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         var (registre, refusRegistre) = await CreationV2.NumeroAsync(geste, EcrivainMentionsEnMarge.SerieRegistre, dateInscription.Year, ct);
         if (registre is null) return IssueGeste.Refuser(refusRegistre!);
 
+        int? idNavire = navire is null ? null : await EcrireNavireAsync(geste, navire, ct);
         var idInscription = await EcrireInscriptionAsync(geste, new InscriptionAEcrire(t.Code, numeroInscription, registre, dateInscription, peremption, diffusion, renouvelable)
-            { Creance = new(monnaie, montant, expiration), IdPrecedente = precedente?.Id, Warrant = warrant, Complements = complements.Surete }, ct);
+            { Creance = new(monnaie, montant, expiration), IdPrecedente = precedente?.Id, IdNavire = idNavire, Warrant = warrant, Complements = complements.Surete }, ct);
 
         // Les CRÉANCIERS, dans l'ordre (Inscription.Sauve, Inscription.cs:1754-1768 : 1, 2, 3...) : chacun son adresse et son domicile élu. L'adresse saisie écrite ici
         // sert aussi au client divers qui la reprend (une seule, comme RIG v2 où le client du créancier pointe CREND_ID_ADRBS, ETP_FACTU_INS.cs:105-120).
@@ -996,6 +1000,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         var idsDebiteurs = new List<int>();
         for (var i = 0; i < debiteurs.Count; i++)
             idsDebiteurs.Add(await EcrireDebiteurAsync(geste, idInscription, i + 1, debiteurs[i], ct));
+        if (navire is not null) await EcrireCoproprietairesAsync(geste, idNavire!.Value, navire, idsDebiteurs, ct);
         var emettrice = t.Code == TypeNantissementParts ? parts.FirstOrDefault() : null;
         if (emettrice is not null)
             await EcrireEmettriceAsync(geste, idInscription, emettrice.Siren, emettrice.Denomination, emettrice.IdDossier, ct);
@@ -1007,6 +1012,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         foreach (var a in actesProjetes.Concat(acte is null ? [] : [acte]).Concat(autresActes))
             await EcrireActeAsync(geste, idInscription, a, ct);
         var idFormalite = await SuretesRcs.AjouterFormaliteAsync(geste, idInscription, SuretesRcs.Inscription, dateInscription, registre, ct);
+
+        // Une hypothèque maritime est à créer au portail des sûretés mobilières.
+        await EtatMaritimeV2.NouvelleAsync(geste, idInscription, t.Code, dateInscription, ct);
 
         // Le renouvellement (en-tête) : la mention REN2 de la nouvelle, puis l'ancienne non renouvelable, radiée, et sa mention REN1.
         if (precedente is not null)
@@ -1994,6 +2002,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         public CreanceAEcrire? Creance { get; init; }
         public int? IdPrecedente { get; init; }
+        public int? IdNavire { get; init; }
         public WarrantSaisi? Warrant { get; init; }
 
         /// <summary>Les colonnes de rcs.Surete que les compléments de la saisie remplissent (leur date d'effet, sinon celle de l'inscription).</summary>
@@ -2005,7 +2014,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     {
         var valeurs = new Dictionary<string, object?>
         {
-            ["IdSuretePrecedente"] = i.IdPrecedente, ["NumeroInscription"] = i.Numero, ["TypeSurete"] = i.Type, ["DateInscription"] = i.Date, ["DatePeremption"] = i.Peremption, ["DateEffet"] = i.Date,
+            ["IdSuretePrecedente"] = i.IdPrecedente, ["IdNavire"] = i.IdNavire, ["NumeroInscription"] = i.Numero, ["TypeSurete"] = i.Type, ["DateInscription"] = i.Date, ["DatePeremption"] = i.Peremption, ["DateEffet"] = i.Date,
             ["EstRenouvelable"] = i.Renouvelable, ["DateDiffusion"] = i.Diffusion, ["ModifieeLe"] = geste.Maintenant.Date, ["NumeroRegistre"] = i.Registre,
         };
         if (i.Creance is { } c) (valeurs["EstLiquide"], valeurs["Monnaie"], valeurs["MontantTotal"], valeurs["DateExpiration"]) = (true, Vide(c.Monnaie ?? ""), c.Montant, c.Expiration);

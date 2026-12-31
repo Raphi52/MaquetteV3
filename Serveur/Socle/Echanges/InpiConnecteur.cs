@@ -49,7 +49,7 @@ internal sealed record FluxInpi(string Code, string Statut, string Racine, strin
 /// identifiant dans le code du dépôt : tout vient de la configuration, et sans greffe actif rien n'est appelé.
 /// </summary>
 internal sealed class InpiApi(HttpClient http, string adresse, string cheminConnexion, string identifiant, string motDePasse, int parPage, int essais, TimeSpan attente,
-    string partenaire = "L'INPI", (string Entete, string Jeton)? fixe = null)
+    string partenaire = "L'INPI", (string Entete, string Jeton)? fixe = null, string champIdentifiant = "email")
 {
     // « fixe » : un partenaire sans connexion, qui lit le jeton dans son propre en-tête (portail des divergences, DivergencesPortail.cs).
     private string? jeton = fixe?.Jeton;
@@ -99,15 +99,15 @@ internal sealed class InpiApi(HttpClient http, string adresse, string cheminConn
     }
 
     /// <summary>Une validation, un refus (PUT) ou une réclamation (POST). Un seul envoi, comme l'accusé.</summary>
-    public Task RepondreAsync(HttpMethod methode, string chemin, string json, CancellationToken ct, string type = "application/json")
+    public Task<string> RepondreAsync(HttpMethod methode, string chemin, string json, CancellationToken ct, string type = "application/json")
         => EnvoyerAsync(methode, chemin, json, async r => await r.Content.ReadAsStringAsync(ct), ct, unSeulEnvoi: true, type);
 
     private async Task<string> JetonAsync(CancellationToken ct)
     {
-        using var r = await http.PostAsJsonAsync(adresse + cheminConnexion, new { email = identifiant, password = motDePasse }, ct);
-        if (!r.IsSuccessStatusCode) throw new InpiInjoignable($"Connexion à l'INPI refusée ({(int)r.StatusCode}).", r.StatusCode);
+        using var r = await http.PostAsJsonAsync(adresse + cheminConnexion, new Dictionary<string, string> { [champIdentifiant] = identifiant, ["password"] = motDePasse }, ct);
+        if (!r.IsSuccessStatusCode) throw new InpiInjoignable($"{partenaire} refuse la connexion ({(int)r.StatusCode}).", r.StatusCode);
         using var doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct));
-        return doc.RootElement.TryGetProperty("token", out var t) && t.GetString() is { Length: > 0 } jetonRecu ? jetonRecu : throw new InpiInjoignable("L'INPI n'a pas rendu de jeton.");
+        return doc.RootElement.TryGetProperty("token", out var t) && t.GetString() is { Length: > 0 } jetonRecu ? jetonRecu : throw new InpiInjoignable($"{partenaire} n'a pas rendu de jeton.");
     }
 
     // Une panne passagère (réseau, 429, 5xx) se réessaie en espaçant ; un jeton refusé se redemande une fois ; tout autre refus s'arrête là.
@@ -195,6 +195,10 @@ public sealed class RecuperationInpi : ITraitementDeFond, ITachePlanifiee
     /// <summary>Un partenaire à jeton fixe (DivergencesPortail.cs) : mêmes règles, sans connexion.</summary>
     internal static InpiApi AJeton(string partenaire, string cleAdresse, string? adresse, string entete, string jeton, TimeSpan attente)
         => new(Client(null), Adresse(cleAdresse, adresse ?? ""), "", "", "", 0, 3, attente, partenaire, (entete, jeton));
+
+    /// <summary>Un partenaire qui rend un jeton contre un nom d'utilisateur (HypothequesMaritimes.cs).</summary>
+    internal static InpiApi AUtilisateur(string partenaire, string cleAdresse, string? adresse, string cheminConnexion, string utilisateur, string motDePasse, TimeSpan attente)
+        => new(Client(null), Adresse(cleAdresse, adresse ?? ""), cheminConnexion, utilisateur, motDePasse, 0, 3, attente, partenaire, champIdentifiant: "username");
 
     // Un secret et des données personnelles : jamais en clair, sauf vers ce poste (doublure des essais).
     internal static string Adresse(string cle, string adresse) => Uri.TryCreate(adresse = adresse.Trim().TrimEnd('/'), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.IsLoopback) ? adresse

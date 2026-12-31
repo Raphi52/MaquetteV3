@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<BR-Notification xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://ec.europa.eu/bris/v2_0/br/GenericNotification">
+  <UpdateBranchNotificationTemplate xmlns="http://ec.europa.eu/bris/v3_0/br/UpdateBranchNotificationTemplate">
+    <NotificationDateTime xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-17T14:47:53.566Z</NotificationDateTime>
+    <IssuanceDateTime xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-17T14:47:53.566Z</IssuanceDateTime>
+    <IssuingOrganisation xmlns="http://ec.europa.eu/bris/v3_0/br/CompanyNotificationTemplate">
+      <BusinessRegisterCode name="Essai name 22" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">B8537</BusinessRegisterCode>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 24</LocalisedBusinessRegisterName>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 25</LocalisedBusinessRegisterName>
+      <BusinessRegisterCountry name="Essai name 26" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</BusinessRegisterCountry>
+    </IssuingOrganisation>
+    <RecipientOrganisation xmlns="http://ec.europa.eu/bris/v3_0/br/CompanyNotificationTemplate">
+      <BusinessRegisterCode name="Essai name 27" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">3801</BusinessRegisterCode>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 29</LocalisedBusinessRegisterName>
+      <LocalisedBusinessRegisterName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LocalisedBusinessRegisterName 30</LocalisedBusinessRegisterName>
+      <BusinessRegisterCountry name="Essai name 31" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</BusinessRegisterCountry>
+    </RecipientOrganisation>
+    <LegislationReferences xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/LegislationReferences">
+      <LegislationReference languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LegislationReferences 32</LegislationReference>
+      <LegislationReference languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LegislationReferences 33</LegislationReference>
+    </LegislationReferences>
+    <BranchData>
+      <EffectiveDate xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-09</EffectiveDate>
+      <Names xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/BranchData">
+        <QualifiedBranchName languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai Names 11</QualifiedBranchName>
+        <QualifiedBranchName languageID="de" qualifierValue="parallel" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai Names 13</QualifiedBranchName>
+      </Names>
+      <BranchEUID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DEB8537.HRB100014</BranchEUID>
+      <UpdateDate xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-01</UpdateDate>
+      <FormerBranchEUID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/BranchData">DEB8537.HRB100002</FormerBranchEUID>
+      <RegisteredOffice xmlns="http://ec.europa.eu/bris/v1_5/common/AggregateComponents/Addresses">
+        <PostalCode languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">89013</PostalCode>
+        <City languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai City 4</City>
+        <AddressLine1 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine1 5</AddressLine1>
+        <AddressLine2 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine2 6</AddressLine2>
+        <AddressLine3 languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AddressLine3 7</AddressLine3>
+        <Country name="Essai name 8" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DE</Country>
+      </RegisteredOffice>
+    </BranchData>
+    <CompanyData xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/CompanyData">
+      <CompanyEUID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DEB8537.HRB100019</CompanyEUID>
+      <AlternateIdentifiers xmlns="http://ec.europa.eu/bris/v1_6/common/AggregateComponents/Company">
+        <AlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AlternateIdentifiers 20</AlternateID>
+        <AlternateID schemeID="EUID" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai AlternateIdentifiers 21</AlternateID>
+      </AlternateIdentifiers>
+      <LegalFormCode name="Essai name 15" languageID="de" xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">Essai LegalFormCode 16</LegalFormCode>
+      <Name languageID="de" qualifierValue="secondary">Essai Name 18</Name>
+    </CompanyData>
+  </UpdateBranchNotificationTemplate>
+</BR-Notification>

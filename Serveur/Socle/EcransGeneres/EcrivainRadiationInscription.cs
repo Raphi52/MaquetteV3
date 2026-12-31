@@ -62,6 +62,7 @@ internal sealed class EcrivainRadiationInscription : IEcrivainEcran
         var radiation = await DemandeInscriptionV2.RadierAsync(geste, i, travail, texte, ct);
         await EcrivainInscriptionsEndettement.EcrireActeAsync(geste, i.Id, acte!, ct, radiation);
         await SuretesRcs.ToucherAsync(geste, i.Id, ct);
+        await EtatMaritimeV2.RadieeAsync(geste, i, ct);
         if (choix is { Reception: { } recue, Evenement: { } evenement }) await ReclamationRefusV2.ReceptionAsync(geste, evenement, recue, true, ct);
         var (demande, refusDemande) = await DemandeInscriptionV2.ValiderAsync(geste, d, d.Nom, i.Id, i.Numero, i.Registre, radiation, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);

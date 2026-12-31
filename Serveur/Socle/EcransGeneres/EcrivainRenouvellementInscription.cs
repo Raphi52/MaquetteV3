@@ -85,6 +85,8 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         await SuretesRcs.ToucherAsync(geste, i.Id, ct, nonRenouvelable: true);
         await DemandeInscriptionV2.RadierAsync(geste, i, travail, Caducite, ct);
         await ContenuInscriptionV2.AssurerFormalitesAsync(geste, i.Id, travail, ct);
+        await EtatMaritimeV2.NouvelleAsync(geste, neuve, type, travail, ct);
+        await EtatMaritimeV2.RenouveleeAsync(geste, i, ct);
         if (choix is { Reception: { } recue, Evenement: { } evenement }) await ReclamationRefusV2.ReceptionAsync(geste, evenement, recue, true, ct);
 
         int? formalite = null;

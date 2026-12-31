@@ -118,8 +118,8 @@ public sealed record MotifPossible(string Valeur, string Libelle, string Texte);
 /// <summary>Un fichier de la liasse d'une demande dematerialisee, tel que recu.</summary>
 public sealed record FichierLiasse(string Titre, string Contenu);
 
-/// <summary>La liasse XML d'une demande ; <paramref name="Message"/> quand elle n'en a pas.</summary>
-public sealed record LiassesDemande(FichierLiasse[] Fichiers, string? Message);
+/// <summary>La liasse XML d'une demande ; <paramref name="Message"/> quand elle n'en a pas, ou ou en est la notification BRIS. <paramref name="Document"/> : le numero dans la GED de ce qu'elle a recu a la place (BRIS, lot 19 du plan-30d57fd7).</summary>
+public sealed record LiassesDemande(FichierLiasse[] Fichiers, string? Message, string? Document = null);
 
 /// <summary>
 /// Les champs propres a « Corriger » (XDEMANDE, operation X_DMND) : les numeros (DMND_LES_NUMEROS), le poste (DMND_NOM_UTILISATEUR), les cases

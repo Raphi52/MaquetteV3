@@ -97,6 +97,14 @@ public sealed class DomaineInscriptions : IDomaineEcrans
                         Ajouter = "Ajouter un bien", ListesColonnes = new Dictionary<string, string> { ["Type de bien"] = "typesBien" },
                         ColonnesEnPlus = ["Autres éléments", "Prix du matériel", "Prix des marchandises", "Prix des éléments incorporels"],
                     }),
+                // Le navire d'une hypothèque maritime (NavireInscriptionV2.cs), montré pour le type Q seul.
+                Marche("Navire", "Le navire hypothéqué et ceux à qui il appartient.", false,
+                    "Nom du navire", "N° d'enregistrement", Code("Port", "ports"), "N° de matricule en douane", "N° OMI", "N° de coque (CIN, HIN ou WIN)", "Registre", "Longueur", "Jauge", "Nationalité", "Gardien",
+                    Code("Domaine de commerce", "domainesNavire"),
+                    Champ.ListeEditable("Copropriétaires", "Débiteur n°", "Nom", "Civilité", "Prénoms", "SIREN", "Part (%)", "Gérant", "Depuis le") with
+                    {
+                        Ajouter = "Ajouter un copropriétaire", ListesColonnes = new Dictionary<string, string> { ["Civilité"] = "civilites" }, ColonnesCases = ["Gérant"],
+                    }),
                 // Les parts nanties de RIG v2 (OPE_PARTS_NANTIES dans OPEG_BIEN_CONCERNE, un gage G ou un nantissement de parts NP, catégorie de bien 12) : une ligne
                 // par société, écrite en BIEN_CONCERNE de catégorie 12 et PARTS_NANTIES (EcrivainInscriptionsEndettement.LirePartsAsync, ColonnesParts).
                 Marche("Parts nanties", "Les sociétés dont les parts sont données en garantie, une par ligne : le SIREN suffit quand la société est au registre.", false,

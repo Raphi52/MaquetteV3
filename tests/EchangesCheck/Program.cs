@@ -70,6 +70,8 @@ if (args is ["--reponse-surveillances", ..]) { await BancDemat.ReponseSurveillan
 if (args is ["--observatoire" or "--observatoire-temoin"]) { await BancDemat.ObservatoireAsync(racine, sourcesV2, Exiger, args[0] == "--observatoire-temoin"); return Fin(); }
 // « --interjct [extraction] [n] » : l'activité judiciaire envoyée à l'interconnexion des juridictions, n vrais cas de chaque extraction contre RIG v2 (lot 18, InterJuridictions.cs).
 if (args is ["--interjct", ..]) { await BancDemat.InterJuridictionsAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? "60")); return Fin(); }
+// « --maritime » : les hypothèques maritimes au portail des sûretés mobilières, contre le code de RIG v2 et une doublure ; les envois gardés avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 19 du plan-30d57fd7, HypothequesMaritimes.cs).
+if (args is ["--maritime"]) { await BancDemat.HypothequesMaritimesAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--archivage-depots"]) { await BancDemat.ArchivageDepotsAsync(racine, Exiger); return Fin(); }
 if (args is ["--chiffres-cles"]) { await BancDemat.ChiffresClesAsync(racine, Exiger); return Fin(); }
 // « --portail » : le portail des divergences lu et répondu, contre une doublure ; toutes les vraies réponses de 3801 avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 15, DivergencesPortail.cs).
@@ -102,6 +104,7 @@ if (!synthetique && args.Length == 0)
     await BancDemat.OfficeAsync(racine, Exiger);
     await BancDemat.PortailAsync(racine, Exiger);
     await BancDemat.RecusFabriquesAsync(racine, Exiger);
+    await BancDemat.HypothequesMaritimesAsync(racine, sourcesV2, Exiger);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, retours: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, notifications: true);
     await BancDemat.FormalitesAsync(racine, sourcesV2, Exiger, mandataires: true);
@@ -127,6 +130,9 @@ if (args is ["--gagi", ..]) { await BancLrar.GagiAsync(racine, Exiger, args.Elem
 if (args is ["--lrar"]) { await BancLrar.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 // « --inpi » : la seule section INPI (lot 7 du plan-e9308773, Inpi.cs), pour la rejouer sans les autres.
 if (args is ["--judiciaire", "deposer", var ou, var base3]) { await BancJudiciaire.DeposerAsync(ou, base3, Exiger); return Fin(); }
+// « --bris » : les notifications des registres européens ; « --bris-temoin » : leur lecture et leurs réponses contre le code de RIG v2, sans base (lot 19 du plan-30d57fd7, RegistresEuropeens.cs).
+if (args is ["--bris"]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, "bris"); return Fin(); }
+if (args is ["--bris-temoin"]) { await BancJudiciaire.TemoinBrisAsync(racine, sourcesV2, Exiger); return Fin(); }
 if (args is ["--judiciaire", ..]) { await BancJudiciaire.JouerAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? (args.ElementAtOrDefault(1) == "casier" ? "300" : "20"))); return Fin(); }   // lot 17 du plan-9ec7f16d
 if (args is ["--inpi"]) { await BancInpi.JouerAsync(racine, sourcesV2, Path.Combine(racine, "tests", "EchangesCheck", "OracleV2"), Exiger); return Fin(); }
 

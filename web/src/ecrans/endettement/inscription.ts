@@ -18,7 +18,7 @@ export const TYPES_COURANTS: Readonly<Record<string, string>> = {
   R: 'Un bien vendu, au vendeur jusqu’au paiement.', NP: 'Des parts de société données en garantie.', S: 'Des cotisations sociales impayées.',
 }
 const NOMS: Readonly<Record<string, string>> = {
-  C: 'Crédit-bail', N: 'Nantissement de fonds de commerce', NP: 'Nantissement de parts de sociétés', S: 'Privilège de la Sécurité sociale', T: 'Privilège du Trésor', L: 'Location', A: 'Nantissement de fonds artisanal',
+  C: 'Crédit-bail', N: 'Nantissement de fonds de commerce', NP: 'Nantissement de parts de sociétés', Q: 'Hypothèque maritime', S: 'Privilège de la Sécurité sociale', T: 'Privilège du Trésor', L: 'Location', A: 'Nantissement de fonds artisanal',
   B: 'Nantissement de fonds agricole', O: 'Nantissement d’outillage', Y: 'Nantissement de parts de SCI', Z: 'Nantissement judiciaire de parts de SCI', V: 'Privilège du vendeur', WA: 'Warrant agricole', K: 'Gage de stocks', SP: 'Saisie pénale de fonds de commerce', E: 'Certificat de non-paiement',
 }
 export interface TypeInscription { code: string; valeur: string; nom: string }

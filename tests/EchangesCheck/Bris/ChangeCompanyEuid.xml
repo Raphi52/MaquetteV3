@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<BR-Notification xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://ec.europa.eu/bris/v2_0/br/GenericNotification">
+  <ChangeCompanyEUIDNotificationTemplate xmlns="http://ec.europa.eu/bris/v2_0/br/ChangeCompanyEUIDNotificationTemplate">
+    <NotificationDateTime xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">2026-02-17T14:47:53.566Z</NotificationDateTime>
+    <FormerCompanyEUID>DEB8537.HRB100001</FormerCompanyEUID>
+    <CompanyEUID xmlns="http://ec.europa.eu/bris/v1_4/common/BasicComponents">DEB8537.HRB100002</CompanyEUID>
+  </ChangeCompanyEUIDNotificationTemplate>
+</BR-Notification>

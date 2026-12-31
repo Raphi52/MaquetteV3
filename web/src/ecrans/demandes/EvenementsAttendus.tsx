@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useRepere } from '../../brouillons'
 import { appeler } from '../../pont'
 import { Annonce } from '../formes/commun'
+import { VisionneuseDocument } from '../../plan/Visionneuse'
 import { horodatage, type ChoixActivite, type VueTraitement } from './TraitementDemande'
 import { Intitule } from '../../composants/Vignette'
 
@@ -112,7 +113,9 @@ export function EvenementsAttendus({ evenements, types, motifs, fige, changer }:
 // ---------------------------------------------------------------- la liasse XML
 
 interface FichierLiasse { titre: string; contenu: string }
-interface LiassesDemande { fichiers: FichierLiasse[]; message: string | null }
+/** « document » : le numero dans la GED de ce que la demande a recu a la place d'une liasse, une notification BRIS (lot 19 du plan-30d57fd7). */
+interface LiassesDemande { fichiers: FichierLiasse[]; message: string | null; document?: string | null }
+interface VueDocumentOuvert { mode: string; message: string | null; document: { type: string; pages: string[] } | null; pages: number }
 
 /** Un XML sur une ligne, remis en retraits : une balise par ligne, le texte seul reste avec la sienne. */
 export function enRetraits(xml: string): string {
@@ -135,8 +138,26 @@ export function enRetraits(xml: string): string {
   return lignes.join('\n')
 }
 
+/** Le document recu, dans la visionneuse des documents de la GED. */
+function DocumentRecu({ numero, fermer }: { numero: string; fermer: () => void }) {
+  const [vue, setVue] = useState<VueDocumentOuvert | null>(null)
+  useEffect(() => {
+    let perime = false
+    void appeler<VueDocumentOuvert>('EcranGedJud.Ouvrir', numero).then((v) => { if (!perime) setVue(v) })
+    return () => { perime = true }
+  }, [numero])
+  if (vue === null) return <p className="rig-eg-annonce">Lecture du document…</p>
+  const page = vue.document?.pages[0]
+  if (!page || !vue.document) return <Annonce texte={{ refus: vue.message ?? 'Le document ne s’affiche pas.' }} />
+  return (
+    <section aria-label="Notification reçue" style={{ height: 'min(70vh, 640px)', minHeight: 320 }}>
+      <VisionneuseDocument document={{ titre: 'Notification BRIS', origine: 'Registres européens', type: vue.document.type, contenu: page, pages: vue.pages }} fermer={fermer} />
+    </section>
+  )
+}
+
 /** La liasse, lue seulement quand l'agent l'ouvre ; la reouverture de l'ecran la retrouve ouverte. */
-export function LiasseXml({ numero, correction }: { numero: string; correction: boolean }) {
+export function LiasseXml({ numero, correction, quoi = 'liasse XML' }: { numero: string; correction: boolean; quoi?: string }) {
   const [ouverte, setOuverte] = useRepere(`liasse de la demande ${numero}`, false)
   const [vue, setVue] = useState<VueTraitement<LiassesDemande> | null>(null)
   useEffect(() => {
@@ -147,10 +168,11 @@ export function LiasseXml({ numero, correction }: { numero: string; correction: 
   }, [ouverte, numero, correction])
   return (
     <div style={{ ...grille, minWidth: 0 }}>
-      <div><button type="button" className="rig-lm-outil" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)}>{ouverte ? 'Masquer la liasse XML' : 'Voir la liasse XML'}</button></div>
+      <div><button type="button" className="rig-lm-outil" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)}>{`${ouverte ? 'Masquer' : 'Voir'} la ${quoi}`}</button></div>
       {ouverte && vue === null && <p className="rig-eg-annonce">Lecture de la liasse…</p>}
       {ouverte && vue && vue.valeur === null && <Annonce texte={{ refus: vue.message ?? 'La liasse ne se lit pas.' }} />}
       {ouverte && vue?.valeur?.message && <p className="rig-eg-annonce" role="status">{vue.valeur.message}</p>}
+      {ouverte && vue?.valeur?.document && <DocumentRecu numero={vue.valeur.document} fermer={() => setOuverte(false)} />}
       {ouverte && vue?.valeur?.fichiers.map((f, i) => (
         <details key={f.titre} open={i === 0}>
           <summary>{f.titre}</summary>
