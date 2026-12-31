@@ -520,6 +520,7 @@ internal static class Banc
                 ('D2635000001', 'DCA refusé, lettre à facturer', 'X', 'DCA'), ('D2635000002', 'DCA refusé, lettre facturée', 'X', 'DCA'),
                 ('D2635000003', 'DAS réclamé, facture au numéro vide', 'X', 'DAS'), ('D2635000004', 'abandonnée sans rien', 'X', 'DCA'),
                 ('D2635000005', 'DCA en cours', 'A', 'DCA');
+            INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES ('V3-26-000021', 'D2635000090'), ('V3-26-000030', 'D2635000091');
             INSERT INTO jeu.FraisAFacturer (CreeLe, IdDossier, IdDemande, CodeProcessus, Etat, NumeroFacture, ModeEnvoi)
             SELECT v.Le, {DossierB}, d.Id, v.Pross, v.Etat, v.Facture, v.Mode
             FROM (VALUES ('D2635000001', '20261201 10:00', 'DCA', 'O', NULL, 'LS'), ('D2635000002', '20261202 10:00', 'DCA', 'O', 'V3-26-000021', 'LRAR'),

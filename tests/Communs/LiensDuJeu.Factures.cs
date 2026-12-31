@@ -30,7 +30,7 @@ internal static partial class LiensDuJeu
     private const string PiecesNommees = """
         IF OBJECT_ID(N'jeu.Facture') IS NOT NULL
         BEGIN
-            INSERT INTO jeu.Facture (NumeroFacture, IdClient) SELECT x.NumeroFacture, MAX(x.IdClient)
+            INSERT INTO jeu.Facture (NumeroFacture, IdClient, DateFacture, DateComptabilisation) SELECT x.NumeroFacture, MAX(x.IdClient), '18000101', '18000101' -- deja comptabilisee : aucun ecran de cloture ne la propose
             FROM (SELECT NumeroFacture, IdClient FROM fac.LigneFacture UNION ALL SELECT NumeroFacture, NULL FROM fac.FraisAFacturer UNION ALL SELECT NumeroFacture, IdClient FROM fac.Lettrage) AS x
             WHERE x.NumeroFacture IS NOT NULL AND NOT EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.NumeroFacture = x.NumeroFacture) GROUP BY x.NumeroFacture;
             INSERT INTO jeu.Encaissement (Id) SELECT DISTINCT x.IdEncaissement FROM (SELECT IdEncaissement FROM fac.Ventilation UNION SELECT IdEncaissement FROM fac.ReversementInpi) AS x

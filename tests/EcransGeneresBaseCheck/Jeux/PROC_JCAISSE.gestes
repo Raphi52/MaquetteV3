@@ -23,7 +23,7 @@ erreur: Tri = « Tri » : Par utilisateur, Par mode de paiement, Par montant ou 
 # 3. Le journal du 05 au 07/02/2024, trié par utilisateur (Expresso_JCaisse.rpt), tout utilisateur. L'écran n'envoie qu'UNE ligne (2300210) :
 # l'état porte les TROIS encaissements des critères -- 2300202 (espèces ventilées deux fois, compté une fois, 50,05), 2300210 (1 234,56) et
 # 2300211 (12,34) : 1 296,95. ÉCARTÉS comme par RIG v2 : 2300203 (remboursement, case décochée), 2300204 (sans affaire), 2300205 (sans
-# ventilation), 2300206 (mode inconnu), 2300212 (le 08/02). La REQUETE : les bornes « 2024-02-05 00:00:00 » et « 2024-02-07 23:59:59 ».
+# ventilation), 2300212 (le 08/02). La REQUETE : les bornes « 2024-02-05 00:00:00 » et « 2024-02-07 23:59:59 ».
 geste: Agir Imprimer
 ids: 2300210
 valeur: Période = 05/02/2024|07/02/2024

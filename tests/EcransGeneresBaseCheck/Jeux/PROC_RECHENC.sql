@@ -48,5 +48,5 @@ EXEC sp_executesql N'
 INSERT INTO jeu.Payeur (Id, Abrege, Libelle, EstPrincipal) VALUES (1600442, ''L6TPP'', ''TP PRINCIPAL BANC'', 1);
 UPDATE fac.Ventilation SET IdPayeur = 1600442 WHERE Id = 1600414;
 UPDATE fac.Encaissement SET SourceExterne = ''WCOUR'', IdExterne = ''L6WEB0405'' WHERE Id = 1600405;
-UPDATE fac.Encaissement SET IdCompte = 1600451 WHERE Id = 1600404;
+UPDATE fac.Encaissement SET IdCompte = (SELECT Id FROM soc.Compte WHERE IdV2 = 1600451) WHERE Id = 1600404;
 ';

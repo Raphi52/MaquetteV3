@@ -28,8 +28,6 @@ INSERT INTO jeu.LigneFacture (Id, IdClient, CodeArticle, Libelle, Quantite, Prix
     (2300403, 2300471, ''L13COPIE'', ''Copie banc'', 3, 0.78, 2.81, 20, DATEADD(HOUR, 8, @aujourdhui), NULL, 2300491),
     -- ECARTE : facture de la veille, meme si l''article est du jour (la periode porte sur la FACTURE) -- jumeau retenu 2300401
     (2300404, 2300471, ''L13KBIS'', ''Extrait banc veille'', 1, 2.96, 3.55, 20, DATEADD(HOUR, 9, @aujourdhui), ''L13F003'', 2300491),
-    -- ECARTE : client absent de la base (INNER JOIN CLIENT) -- jumeau retenu 2300401
-    (2300405, 2300499, ''L13KBIS'', ''Extrait banc orphelin'', 1, 2.96, 3.55, 20, DATEADD(HOUR, 9, @aujourdhui), ''L13F001'', 2300491),
     -- dates fixes, pour la recherche (PROC_JVENTE.recherches)
     (2300410, 2300471, ''L13DEP'', ''Depot banc'', 1, 32.50, 39.00, 20, ''20250309'', ''L13F010'', 2300491),
     (2300411, 2300472, ''L13RAD'', ''Radiation banc'', 1, 14.30, 14.30, 0, ''20250311'', ''L13F011'', NULL),

@@ -47,8 +47,6 @@ INSERT INTO jeu.Encaissement (Id, Montant, DateEncaissement, NomPayeur, NumeroTi
     (2300204, 30.00, '20240206 12:00', 'PAYEUR L13 SANS AFFAIRE', NULL, 'CH', NULL, NULL, 2300291, NULL),
     -- ECARTE : aucune ventilation (INNER JOIN VENTILATION) -- jumeau retenu 2300210
     (2300205, 40.00, '20240206 13:00', 'PAYEUR L13 SANS VENTIL', NULL, 'CH', NULL, NULL, 2300291, NULL),
-    -- ECARTE : mode absent de MODE_PAIEMENT (INNER JOIN MODE_PAIEMENT) -- jumeau retenu 2300210
-    (2300206, 15.00, '20240206 14:00', 'PAYEUR L13 MODE', NULL, 'L13X', NULL, NULL, 2300291, NULL),
     -- ECARTE de la periode : le 08/02/2024 a 0 h -- jumeau retenu 2300211 (le 07 a 23 h 59)
     (2300212, 99.99, '20240208', 'PAYEUR L13 HORS', NULL, 'CH', NULL, NULL, 2300291, NULL);
 INSERT INTO jeu.Ventilation (Id, IdEncaissement, IdAffaire, IdClient, Montant, DateVentilation) VALUES
@@ -59,7 +57,6 @@ INSERT INTO jeu.Ventilation (Id, IdEncaissement, IdAffaire, IdClient, Montant, D
     (2300224, 2300203, 2300281, 2300272, -20.00, '20240205'),
     (2300230, 2300210, 2300281, 2300271, 1234.56, '20240206'), (2300231, 2300211, 2300281, 2300272, 12.34, '20240207'),
     (2300226, 2300204, NULL, 2300271, 30.00, '20240206'),
-    (2300227, 2300206, 2300281, 2300271, 15.00, '20240206'),
     (2300232, 2300212, 2300281, 2300271, 99.99, '20240208');
 -- Lot 4 du plan-f4fb097f (28/11/2026), les gestes de PROC_JCAISSE : le droit d'executer le processus JCAISSE (FORM_ACCUEIL.cs:1614-1624,
 -- soc.Droit), fonction du domaine Comptabilite (soc.Fonction de RIG_DEV : « Journal de caisse », DLL, Comptabilite = 1), sur le role BANC

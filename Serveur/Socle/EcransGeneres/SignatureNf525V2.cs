@@ -92,9 +92,11 @@ internal static class SignatureNf525V2
         return true;
     }
 
+    /// <summary>Dans la transaction du geste, mais au nom du SOCLE (comme <see cref="TracerJetAsync"/>) : un écran, lui, n'écrit jamais dans soc.* (GesteEnCours.ExigerEcritureV2).</summary>
     private static async Task PoserAsync(GesteEnCours geste, string document, string source, CancellationToken ct)
-        => await geste.EcrireAsync($"""
-            INSERT INTO {Table} (Traitement, Charge, DeposeLe, Etat) VALUES (@t, @c, @le, 'en attente')
-            """, ct, new SqlParameter("@t", Traitement), new SqlParameter("@c", JsonSerializer.Serialize(new { Source = source, Document = document })),
-            new SqlParameter("@le", geste.Maintenant));
+    {
+        await using var cmd = new SqlCommand($"INSERT INTO {Table} (Traitement, Charge, DeposeLe, Etat) VALUES (@t, @c, @le, 'en attente')", geste.Base, geste.Transaction);
+        cmd.Parameters.AddRange([new SqlParameter("@t", Traitement), new SqlParameter("@c", JsonSerializer.Serialize(new { Source = source, Document = document })), new SqlParameter("@le", geste.Maintenant)]);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
 }
