@@ -29,6 +29,6 @@ VALUES (2202115, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''PM'', ''CREANCI
         ''CCBER'', ''12:00'', ''la salle du banc''),
        (2202116, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''PM'', ''CREANCIER DE GRENOBLE'', 60.00, @aujourdhui, 1, 0, ''AMITEL'', ''8 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL, 990101,
         ''CCBER'', ''12:00'', ''la salle du banc''),
-       (2202118, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''SOCIETE'', ''CREANCIER MAL NOMME'', 40.00, @aujourdhui, 1, 0, ''AMITEL'', ''10 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL, 990101,
+       (2202118, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''SARLU'', ''CREANCIER MAL NOMME'', 40.00, @aujourdhui, 1, 0, ''AMITEL'', ''10 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL, 990101,
         ''CCBER'', ''12:00'', ''la salle du banc'');
 ', N'@aujourdhui date', @aujourdhui;

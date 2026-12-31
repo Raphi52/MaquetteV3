@@ -17,6 +17,7 @@ INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT N'4NOTOPTPG', 0 WHERE NOT
 INSERT INTO pcol.EtatProcedure (Code, EstActif) SELECT v.Code, 0 FROM (VALUES (N'CEP'), (N'CIA'), (N'CLORP'), (N'CLOTSC'), (N'CRLJ'), (N'CRLJS12'), (N'CRLJS6'), (N'CRLJSF'), (N'CRLJSO'), (N'CRPLJ'), (N'CRPLJS12'), (N'CRPLJS6'), (N'CRPLJSF'), (N'CRPLJSO'), (N'CSLJ'), (N'CSLJS12'), (N'CSLJS6'), (N'CSLJSF'), (N'CSLJSO'), (N'CSRJ'), (N'EXPLRED'), (N'EXPLS'), (N'EXPLTSC'), (N'FINRED'), (N'FINSAUV'), (N'LJ'), (N'LJS12'), (N'LJS12TSC'), (N'LJS6'), (N'LJS6TSC'), (N'LJSF'), (N'LJSO'), (N'LJTSC'), (N'PLCS'), (N'PLCSLJ'), (N'PLCSLJS12'), (N'PLCSLJS6'), (N'PLCSLJSF'), (N'PLCSLJSO'), (N'PLCSPART'), (N'PLCSPARTLJ'), (N'PLRED'), (N'PLS'), (N'PLTSC'), (N'RJ'), (N'RJTSC'), (N'RP'), (N'RPLTSC'), (N'SAUV'), (N'TSC')) AS v (Code)
     WHERE NOT EXISTS (SELECT 1 FROM pcol.EtatProcedure AS t WHERE t.Code = v.Code);
 INSERT INTO jeu.TypePreventionV2 (R_TYPEPRV_VALEUR, R_TYPEPRV_LIBELLE_ECRAN) VALUES ('1', 'prévention'), ('2', 'mandat ad hoc');
+INSERT INTO pcol.TypePrevention (Code, EstActif) SELECT N'3', 0 WHERE NOT EXISTS (SELECT 1 FROM pcol.TypePrevention WHERE Code = N'3');
 
 -- La facturation de la modification d'une PC hors forfait (PROC_MPC.cs:482-500) : client en compte (CLIEN_TYPE « C ») ->
 -- MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE, sinon _DIVERS ; « F » ou « T » = facturee. RIG_DEV a les deux a « F » ; ici le client
