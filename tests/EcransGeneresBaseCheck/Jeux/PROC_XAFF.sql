@@ -8,8 +8,6 @@
 -- GetLstCodesActesProcePossible lisent (TableRef\CODE_AFFAIRE.cs:89-157), aux types de RigBaseGreffe\GREFFE\CODE_AFFAIRE.cs:255-309, et la
 -- table NAT_AFF_PART (NAT_AFF_PART.cs:38-46). Trois codes du type 07 de 1200005 (CT12, PROC_MJUD.sql) : CT13 avec « plus », natures N1*
 -- sauf N13, acte par defaut R12 seul ; CT14 sans « plus », nature par defaut N13, tous les actes. Aucune instance n'en porte.
-IF OBJECT_ID(N'v2.NAT_AFF_PART') IS NULL
-    CREATE TABLE v2.NAT_AFF_PART (R_NATAFFPART_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_NATAFFPART_LIBELLE_ECRAN varchar(75) NULL);
 EXEC sp_executesql N'
 INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE,
                              R_CODEAFFAIR_NATURE_AFF, R_CODEAFFAIR_NATURE_AFF_PLUS, R_CODEAFFAIR_NATURE_AFF_OUI, R_CODEAFFAIR_NATURE_AFF_NON,
@@ -17,4 +15,4 @@ INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, 
     (''CT13'', ''Contentieux N1 du banc'', ''JRCT'', ''07'', NULL, 1, ''N1*'', ''N13'', ''R12'', 0, NULL, NULL),
     (''CT14'', ''Contentieux N13 du banc'', ''JRCT'', ''07'', ''N13'', 0, NULL, NULL, NULL, 1, NULL, NULL);
 INSERT INTO jeu.NatureAffaireV2 (R_NATUREAFFA_VALEUR, R_NATUREAFFA_LIBELLE_ECRAN) VALUES (''N13'', ''Autre nature du banc'');
-INSERT INTO v2.NAT_AFF_PART (R_NATAFFPART_VALEUR, R_NATAFFPART_LIBELLE_ECRAN) VALUES (''P12'', ''Nature particulière du banc'');';
+INSERT INTO jeu.NatureParticuliereV2 (R_NATAFFPART_VALEUR, R_NATAFFPART_LIBELLE_ECRAN) VALUES (''P12'', ''Nature particulière du banc'');';

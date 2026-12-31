@@ -326,7 +326,7 @@ message: Vérification : les contrôles passent, rien n'est écrit. Facture pré
 proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 ZETA SARL - 31/12/2024
 proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
 proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
-proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. · 4,03 € HT · TVA 20 % · 4,84 € TTC
 proposition: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
 proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
 proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
@@ -397,14 +397,14 @@ valeur: Exercices › Date d'arrivée = 2026-11-06
 valeur: Facturation › Ajout frais refus = oui
 verifier: oui
 resultat: verifie
-message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 11 articles, 50,02 € TTC dont 3,26 € de TVA, pour le nouveau client divers PM DCA26 THETA SARL (créé à l'enregistrement, adresse du siège) ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 11 articles, 50,02 € TTC dont 3,26 € de TVA, pour le nouveau client divers DCA26 THETA SARL (créé à l'enregistrement, adresse du siège) ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
 # Les lignes que l'ecran pose dans « Facturation › Articles » : HT x (1 + TVA) arrondi au centime, plus les taxes (821 : INPI 5,45 ;
 # 835 : BODACC 25,00) ; le total 50,02 = HT 16,31 + TVA 3,26 (20 % du HT total, Facture.cs:786) + taxes 30,45 -- la facture 26-022773 de
 # RIG_DEV (43,84 dont 2,23) plus la lettre 804 (5,15 HT) du refus non facture. Aucun « Client à facturer » propose : le client divers du siege n'existe pas encore.
 proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 THETA SARL - 31/12/2025
 proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
 proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
-proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. · 4,03 € HT · TVA 20 % · 4,84 € TTC
 proposition: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
 proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
 proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
@@ -480,11 +480,11 @@ valeur: Exercices › Date d'arrivée = 2026-11-06
 valeur: Facturation › Ajout frais refus = oui
 verifier: oui
 resultat: verifie
-message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 11 articles, 50,02 € TTC dont 3,26 € de TVA, pour le nouveau client divers PM DCA26 LAMBDA SARL (créé à l'enregistrement, adresse du siège) ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
+message: Vérification : les contrôles passent, rien n'est écrit. Facture prévue : 11 articles, 50,02 € TTC dont 3,26 € de TVA, pour le nouveau client divers DCA26 LAMBDA SARL (créé à l'enregistrement, adresse du siège) ; les articles sont dans « Facturation › Articles », modifiables avant d'enregistrer.
 proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 LAMBDA SARL - 31/12/2025
 proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
 proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
-proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. · 4,03 € HT · TVA 20 % · 4,84 € TTC
 proposition: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
 proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
 proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
@@ -515,7 +515,7 @@ valeur: Facturation › Ajout frais refus = oui
 valeur: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 LAMBDA SARL - 31/12/2025
 valeur: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
 valeur: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
-valeur: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+valeur: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. · 4,03 € HT · TVA 20 % · 4,84 € TTC
 valeur: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
 valeur: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
 valeur: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
@@ -1005,7 +1005,7 @@ contient: pour le nouveau client divers MR SIGMAGERANT Sam (créé à l'enregist
 proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 SIGMA SARL - 31/12/2025
 proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
 proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
-proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. · 4,03 € HT · TVA 20 % · 4,84 € TTC
 proposition: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
 proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
 proposition: Facturation › Articles = 801 · Lettre simple < 20g · 1,05 € HT · TVA 20 % · 1,26 € TTC
@@ -1032,7 +1032,7 @@ contient: pour le client L3CPT
 proposition: Facturation › Articles = 26-DCA · Dépôt des comptes annuels · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : DCA26 TAU SARL - 31/12/2025
 proposition: Facturation › Articles = 26-50 · Dépôt des comptes annuels. · 5,05 € HT · TVA 20 % · 6,06 € TTC
 proposition: Facturation › Articles = 26-2 · Certificat. · 1,03 € HT · TVA 20 % · 1,24 € TTC
-proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des ann… · 4,03 € HT · TVA 20 % · 4,84 € TTC
+proposition: Facturation › Articles = 26-141 · Rédaction des avis d'insertion au Bulletin officiel des annonces civiles et commerciales des certificats de dépôt au greffe de comptes annuels et rapport de l'exercice clos. · 4,03 € HT · TVA 20 % · 4,84 € TTC
 proposition: Facturation › Articles = 821 · TAXES INPI (Depôt Comptes Annuels) · 0,00 € HT · TVA 0 % · 5,45 € TTC
 proposition: Facturation › Articles = 835 · TAXES BODACC (Dépôt des Comptes Annuels) · 0,00 € HT · TVA 0 % · 25,00 € TTC
 proposition: Facturation › Client à facturer = L3CPT

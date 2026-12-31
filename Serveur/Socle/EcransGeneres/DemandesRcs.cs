@@ -110,12 +110,12 @@ internal static class DemandesRcs
     }
 
     /// <summary>
-    /// Supprime une instance, une fois ses parties, ses décisions et ses événements effacés ; les demandes qui la nommaient restent, sans elle, comme pour un événement.
+    /// Supprime une instance, ses notes et les réponses du défendeur, une fois ses parties, ses décisions et ses événements effacés ; les demandes qui la nommaient restent, sans elle, comme pour un événement.
     /// Tout autre lien (appel, relance, formalité, instance jointe) refuse la suppression.
     /// </summary>
     internal static async Task SupprimerInstanceAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        await geste.EcrireAsync("DELETE FROM rcs.DemandeObjet WHERE IdInstance = @id", ct, new SqlParameter("@id", id));
+        foreach (var table in new[] { "rcs.DemandeObjet", "pcol.Note", "pcol.ReponseDefendeur" }) await geste.EcrireAsync($"DELETE FROM {table} WHERE IdInstance = @id", ct, new SqlParameter("@id", id));
         await geste.EcrireAsync("DELETE FROM pcol.Instance WHERE Id = @id", ct, new SqlParameter("@id", id));
     }
 

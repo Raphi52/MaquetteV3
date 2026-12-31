@@ -547,14 +547,14 @@ internal static class InjonctionsIsurv
         if (reglages["CodeChef"] is { } codeChef)
         {
             var texte = cloture is { } dc ? FormeLigne.Date(dc)
-                : await RelancesRsurv.Scalaire(geste, "SELECT R_CODECHEF_TEXTE_DEMANDE FROM v2.CODE_CHEF WHERE R_CODECHEF_VALEUR = @c", ct,
+                : await RelancesRsurv.Scalaire(geste, "SELECT TexteDemande FROM pcol.TypeChef WHERE Code = @c", ct,
                                                new SqlParameter("@c", codeChef)) as string;
             var chef = new Dictionary<string, object?> { ["CHFDM_ID_INSTN"] = idInstance, ["CHFDM_NUM_ORDRE"] = (short)1, ["CHFDM_CODE_CHEF"] = codeChef, ["CHFDM_TEXTE_LIBRE"] = texte };
             // Le texte de la demande (ChefDemande.ConstruireTexteDemande a la sauvegarde, ChefDemande.cs:368-395) : le modele du code chef, « [Libre] » = le texte libre, les autres balises
             // vides ; la monnaie est celle par defaut de la table V2.
             var colChef = await RelancesRsurv.ColonnesAsync(geste, "v2.CHEF_DEMANDE", ct);
             if (colChef.Contains("CHFDM_TEXTE_DEMANDE")
-                && await RelancesRsurv.Scalaire(geste, "SELECT R_CODECHEF_TEXTE_DEMANDE FROM v2.CODE_CHEF WHERE R_CODECHEF_VALEUR = @c", ct, new SqlParameter("@c", codeChef)) is string modele)
+                && await RelancesRsurv.Scalaire(geste, "SELECT TexteDemande FROM pcol.TypeChef WHERE Code = @c", ct, new SqlParameter("@c", codeChef)) is string modele)
                 chef["CHFDM_TEXTE_DEMANDE"] = new[] { "[Somme]", "[Somme1]", "[Date1]", "[Date2]", "[TauxInteret]", "[TypeInteret]" }.Aggregate(modele, (t, balise) => t.Replace(balise, "", StringComparison.Ordinal))
                     .Replace("[Libre]", texte, StringComparison.Ordinal);
             if (colChef.Contains("CHFDM_MONNAIE")) chef["CHFDM_MONNAIE"] = "EUR";

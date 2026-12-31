@@ -8,7 +8,7 @@ namespace SoclePassageCheck;
 /// <summary>
 /// LES SUPPORTS DE FORMATION TIRES DES ECRANS DE LA V3 (SOC-026 T03, CA05) : ce que voit chaque metier dans le menu
 /// (Pont\MenuAccueil.cs filtre par Metier\PerimetreProfil.cs), si l'ecran existe deja dans la V3
-/// (Pont\CatalogueEcrans.cs), et les libelles de la V2 qui changent (Pont\InventaireTouchesV2.cs, nom de l'ecran dans
+/// (Pont\CatalogueEcrans.cs, Pont\EcransGeneres\CatalogueGenere.cs), et les libelles de la V2 qui changent (Pont\InventaireTouchesV2.cs, nom de l'ecran dans
 /// la V2, contre le nom que la V3 lui donne). Le banc les recalcule a chaque passage : une ligne des supports qui ne
 /// correspond plus a un ecran est un support qui ment (rouge) ; un ecran nouveau pas encore dans les supports est a
 /// regenerer (RESTE). Regenerer : RIGV3_ECRIRE_FORMATION=1 .\tests.ps1 SoclePassage.
@@ -29,7 +29,8 @@ internal static class SupportsFormation
     /// <summary>Le vocabulaire impose par les textes (SOC-026 CA05) : il ne change pas d'un logiciel a l'autre.</summary>
     public static readonly string[] VocabulaireDesTextes = ["immatriculation", "radiation", "kbis", "depot", "mention"];
 
-    private static readonly HashSet<string> Portes = CatalogueEcrans.Familles.SelectMany(f => f.Ecrans).Select(e => e.Code).ToHashSet(StringComparer.Ordinal);
+    private static readonly HashSet<string> Portes = CatalogueEcrans.Familles.SelectMany(f => f.Ecrans).Select(e => e.Code)
+        .Concat(RigV3Desktop.Pont.EcransGeneres.CatalogueGenere.Tous.Select(e => e.Code)).ToHashSet(StringComparer.Ordinal);
 
     private sealed record Ligne(string Chemin, EntreeMenu Entree);
 

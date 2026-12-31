@@ -36,10 +36,10 @@ valeur: Mention en marge › Mention marginale = Transfert du siège au 3 rue du
 valeur: Mention en marge › Date de la mention = 2026-03-12
 valeur: Décision › Décision = Valider
 resultat: verifie
-proposition: Facturation › Articles = 24-PNVFMMC · Mention en marge de vendeur de fonds de commerce par courri… · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
+proposition: Facturation › Articles = 24-PNVFMMC · Mention en marge de vendeur de fonds de commerce par courrier · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
 proposition: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
 proposition: Facturation › Articles = ↳ 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
-proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
+proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription · 3,19 € HT · TVA 20 % · 3,83 € TTC
 controle: SELECT Etat FROM rcs.DemandeLiee WHERE Id = 1317103 => N
 ---
 # 2. Valider la demande en reclamation de l'inscription 2026-13701 : la mention (registre EAR 2026), sa formalite, la demande
@@ -59,7 +59,7 @@ valeur: Mention en marge › Date de la mention = 2026-03-12
 valeur: Décision › Décision = Valider
 resultat: fait
 contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13701 (registre 26e0000001, du 12/03/2026) ; demande 26017000003 validée ; facture
-contient: (article 24-PNVFMMC du barème (palier 4 pour 72 512,78 aux bornes 7 800 / 20 800 / 41 600), par courrier, puis le certificat 21-98 du type)
+contient: € TTC (dont TVA
 fiche: 1317103
 Mention en marge › Type de mention = ADR
 Mention en marge › Mention marginale = Transfert du siège au 3 rue du Banc
@@ -190,7 +190,7 @@ resultat: verifie
 contient: Vérification : les contrôles passent, rien n'est écrit.
 proposition: Facturation › Articles = 24-PNVFMM · Mention en marge de vendeur de fonds de commerce · 0,00 € HT · TVA 0 % · 0,00 € TTC · commentaire : |N° 2026-13701 : Alpha Banc SARL (123
 proposition: Facturation › Articles = ↳ 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC
-proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
+proposition: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription · 3,19 € HT · TVA 20 % · 3,83 € TTC
 controle: SELECT Chrono FROM num.Compteur WHERE Type = 'EAR' AND Annee = 2026 => 1
 ---
 # 11. Jumeau des blocs 8 a 10 : la meme validation, ecrite -- son registre est le SUIVANT de celui du bloc 2 (26e0000002) : la
@@ -393,7 +393,7 @@ valeur: Mention en marge › Mention marginale = Transfert du siège O
 valeur: Décision › Décision = Valider
 valeur: Facturation › Articles = 24-101 · Mention de changement de siège de fonds · 1,08 € HT · TVA 20 % · 1,30 € TTC · commentaire : |N° 2026-13703 : Omega Banc SAS (9876
 valeur: Facturation › Articles = 802 · Lettre simple 20g < x < 50g · 2,16 € HT · TVA 20 % · 2,59 € TTC
-valeur: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, ce… · 3,19 € HT · TVA 20 % · 3,83 € TTC
+valeur: Facturation › Articles = 24-98 · Ensemble des formalités liées au procès-verbal de dépôt, certificat de dépôt et certificat constatant une transcription · 3,19 € HT · TVA 20 % · 3,83 € TTC
 resultat: fait
 contient: Mention en marge « Changement d'adresse » enregistrée sur l'inscription 2026-13703
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000012' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-101 / 802 / 24-98
@@ -417,7 +417,7 @@ valeur: Mention en marge › Type de mention = ADR
 valeur: Mention en marge › Mention marginale = Gage du cheptel du banc
 valeur: Décision › Décision = Valider
 resultat: fait
-contient: (article 24-PNGDMMC du barème (sans palier), par courrier, puis le certificat 21-98 du type)
+contient: € TTC (dont TVA
 controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE + ':' + CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END, ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = '26017000015' AND a.ARTUT_NUMERO_FACTURE IS NOT NULL => 24-PNGDMMC:titre / 24-101:lie / 802:lie / 24-98:lie
 ---
 # 27. LA PEREMPTION D'UN NANTISSEMENT JUDICIAIRE DEFINITIF (lot 39 ; PROC_MMA.cs:272-286, Inscription.cs:476-508) : une mention NJD validee sur

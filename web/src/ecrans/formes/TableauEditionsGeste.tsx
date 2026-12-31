@@ -25,7 +25,7 @@ export function TableauEditionsGeste({ editions }: { editions: readonly EditionG
   return (
     <>
       <table className="rig-eg-recap__editions" aria-label="Éditions mises dans la file">
-        <thead><tr><th>Document</th><th>Destinataire</th><th>File</th><th>État</th><th /></tr></thead>
+        <thead><tr><th>Document</th><th>Destinataire</th><th>Impression</th><th>État</th><th /></tr></thead>
         <tbody>
           {editions.map((e, i) => (
             <tr key={i}>

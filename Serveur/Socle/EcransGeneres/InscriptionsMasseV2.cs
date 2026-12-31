@@ -103,7 +103,7 @@ internal static class InscriptionsMasseV2
             while (await r.ReadAsync(ct))
             {
                 var id = Convert.ToInt32(r["IMINS_ID_IMINS"], CultureInfo.InvariantCulture);
-                recues.Add(new Recue(id, Convert.ToInt32(r["IMINS_ID_IMLOT"], CultureInfo.InvariantCulture), T(r, "IMINS_NUMERO_EDI"), T(r, "IMINS_TYPE_INSCRIPTION"), T(r, "LibelleType"),
+                recues.Add(new Recue(id, Convert.ToInt32(r["IMINS_ID_IMLOT"], CultureInfo.InvariantCulture), T(r, "IMINS_NUMERO_EDI"), T(r, "IMINS_TYPE_INSCRIPTION"), LecteurRechercheInscriptions.Clair(T(r, "LibelleType"), T(r, "IMINS_TYPE_INSCRIPTION")),
                     T(r, "DeveloppeType"), D(r, "IMINS_DATE_INSCRIPTION"), D(r, "IMINS_DATE_EXPIRATION"), T(r, "IMINS_ETAT_TRAITEMENT"), T(r, "IMINS_MOTIF_REJET"), T(r, "IMREJ_LIBELLE"),
                     T(r, "IMINS_DESCRIPTION_BIEN"), r["IMINS_MONTANT_TOTAL"] is decimal m ? m : null, T(r, "IMINS_MONNAIE"), D(r, "IMINS_DATE_COMMENTAIRE"), T(r, "IMINS_TEXTE_COMMENTAIRE"),
                     r["IMINS_COMMENTAIRE_PUBLIABLE"] is true, T(r, "IMINS_REFERENCE_CONTRAT"), T(r, "IMINS_NUM_INSCRIPTION"), T(r, "DMND_NUM_DEMANDE"))

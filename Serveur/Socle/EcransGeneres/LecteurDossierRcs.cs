@@ -275,7 +275,7 @@ internal sealed class LecteurDossierRcs : IRechercheEcran, IFicheEcran
                   FormeLigne.Texte(r, "EtatAction")], ct, new SqlParameter("@id", n));
         var inscriptions = entreprise is { } ent
             ? await CriteresConsultation.SousListeAsync(baseGreffe, Inscriptions,
-                r => [FormeLigne.Texte(r, "NumeroInscription"), FormeLigne.Texte(r, "TypeSurete"),
+                r => [FormeLigne.Texte(r, "NumeroInscription"), LecteurRechercheInscriptions.Clair("", FormeLigne.Texte(r, "TypeSurete")),
                       FormeLigne.Date(FormeLigne.DateDe(r, "DateInscription")), FormeLigne.Date(FormeLigne.DateDe(r, "DatePeremption"))],
                 ct, new SqlParameter("@entreprise", ent))
             : [];

@@ -153,18 +153,29 @@ static class ReglesParType
             var lus = Refus(type, saisie);
             exiger(lus.SequenceEqual(attendus), $"endettement, type {type}, {quoi}" + (lus.SequenceEqual(attendus) ? "" : $" : lu [{string.Join(" | ", lus)}]"));
         }
-        Cas("sans bien : refuse", "C", Complete(), $"{LeBien} = « Désignation du bien » est obligatoire pour « Crédit bail ».");
+        Cas("sans bien : refuse", "C", Complete(), $"{LeBien} = « Désignation du bien » est obligatoire pour « Crédit-bail ».");
         Cas("avec son bien : accepte", "C", Complete((LeBien, "Pelleteuse")));
         Cas("sans bien (le type n'en a pas) : accepte", "S", Complete(("Débiteur › Matricule employeur", "2110000001")));
-        Cas("sans matricule employeur : refuse", "S", Complete(), "Débiteur › Matricule employeur = « Matricule employeur » est obligatoire pour « Sécurité sociale ».");
-        Cas("avec un bien (le type n'en a pas) : refuse", "S", Complete(("Débiteur › Matricule employeur", "2110000001"), (LeBien, "Pelleteuse")), $"{LeBien} = L'étape « Bien concerné » ne sert pas pour « Sécurité sociale » avec les choix faits : videz ses champs.");
-        Cas("sans acte : refuse", "E", Complete(("Créance › Montant total", "10")), $"{LActe} = « Code de l'acte » est obligatoire pour « Certificat de non paiement ».");
+        Cas("sans matricule employeur : refuse", "S", Complete(), "Débiteur › Matricule employeur = « Matricule employeur » est obligatoire pour « Privilège de la Sécurité sociale ».");
+        Cas("avec un bien (le type n'en a pas) : refuse", "S", Complete(("Débiteur › Matricule employeur", "2110000001"), (LeBien, "Pelleteuse")), $"{LeBien} = L'étape « Bien concerné » ne sert pas pour « Privilège de la Sécurité sociale » avec les choix faits : videz ses champs.");
+        Cas("sans acte : refuse", "E", Complete(("Créance › Montant total", "10")), $"{LActe} = « Code de l'acte » est obligatoire pour « Certificat de non-paiement ».");
         Cas("avec son acte sous seing prive : accepte", "E", Complete(("Créance › Montant total", "10"), (LActe, "SSP")));
-        Cas("acte notarie sans date ni auteur : refuse", "E", Complete(("Créance › Montant total", "10"), (LActe, "NOT")), "Acte d'endettement › Date de l'acte = « Date de l'acte » est obligatoire pour « Certificat de non paiement ».",
-            "Acte d'endettement › Auteur de l'acte = « Auteur de l'acte » est obligatoire pour « Certificat de non paiement ».");
+        Cas("acte notarie sans date ni auteur : refuse", "E", Complete(("Créance › Montant total", "10"), (LActe, "NOT")), "Acte d'endettement › Date de l'acte = « Date de l'acte » est obligatoire pour « Certificat de non-paiement ».",
+            "Acte d'endettement › Auteur de l'acte = « Auteur de l'acte » est obligatoire pour « Certificat de non-paiement ».");
         Cas("ni bien ni parts : refuse", "G", Complete((LActe, "SSP")), $"{LeBien} = « Désignation du bien » est obligatoire pour « Gage sans dépossession ».");
         Cas("parts saisies, sans bien : accepte", "G", Complete((LActe, "SSP"), ("Parts nanties › Sociétés dont les parts sont nanties", "[{\"Société\":\"SCI\"}]")));
         Cas("sans creancier ni creance (il n'en a pas) : accepte", "X", Complete(("Créancier › Nom du créancier", ""), ("Créancier › Adresse du créancier", ""), ("Créancier › Code postal", ""), ("Créancier › Ville", "")));
+
+        // L'article d'une mention, d'un renouvellement ou d'une radiation, sans barème repris : dérivé de celui de l'inscription.
+        foreach (var (inscription, formalite, attendu) in new[]
+                 {
+                     ("16-PNCB", "MM", "16-PNCBMM"), ("16-PNFC3", "MM", "16-PNFCMM"), ("16-PNCB", "R", "16-PNCB"), ("16-PNFC3", "R", "16-PNFCRT3|16-PNFCR3|16-PNFC3"), ("16-PNSS2", "R", "16-PNSSRT2|16-PNSSR2|16-PNSS2"),
+                     ("16-PNCB", "REN", "16-PNCBRE|16-PNCBMM"), ("16-PNFC1", "REN", "16-PNFCRS1"), ("16-PNFC3", "REN", "16-PNFCRS3|16-PNFCRS2"),
+                 })
+        {
+            var lu = string.Join("|", RigV3.Serveur.Socle.EcransGeneres.ArticlesInscriptionV2.DerivesDOrigine(inscription, formalite));
+            exiger(lu == attendu, $"endettement, {inscription}, {formalite} : {attendu}" + (lu == attendu ? "" : $", lu {lu}"));
+        }
 
         // Le palier de l'article, sans barème repris : les bornes de l'hypothèque maritime sont les siennes (Inscription.cs:2194-2196, :2221-2224).
         foreach (var (type, montant, attendu) in new[] { ("Q", 85_000m, 1), ("Q", 100_000m, 1), ("Q", 100_000.01m, 2), ("Q", 10_000_000m, 2), ("Q", 10_000_000.01m, 3), ("H", 7_799m, 1), ("H", 7_800m, 2), ("H", 41_600m, 4) })

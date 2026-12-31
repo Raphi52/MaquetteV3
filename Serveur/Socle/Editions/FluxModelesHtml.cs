@@ -280,11 +280,12 @@ public static class FluxModelesHtml
 
     /// <summary>Le libelle developpe d'un code de table de reference (ULT de type E4 du moteur C++ : R_&lt;table&gt;_DEVELOPPE_EDIT), ou E... ; vide si
     /// le code est vide ou inconnu. Une table du domaine des referentiels (CIVILITE, PAYS, TYPE_VOIE...) se lit dans sa table neuve (ref.*, lot 4
-    /// du plan-ed72ac5b), sa colonne par la correspondance de l'import ; les autres restent dans v2.* jusqu'a leur domaine.</summary>
+    /// du plan-ed72ac5b), sa colonne par la correspondance de l'import ; une liste fermee n'a que son libelle ; les autres restent dans v2.* jusqu'a leur domaine.</summary>
     internal static async Task<string> DeveloppeAsync(SqlConnection cn, string table, string prefixe, string code, CancellationToken ct, string colonne = "DEVELOPPE_EDIT")
     {
         if (string.IsNullOrEmpty(code)) return "";
-        var sql = ListeDeCodes.Neuves.TryGetValue(table, out var neuve) ? $"SELECT TOP (1) {ListeDeCodes.Forme(colonne)} FROM {neuve} WHERE Code = @c"
+        var sql = ListeDeCodes.Fermees.TryGetValue(table, out var fermee) ? $"SELECT TOP (1) f.Libelle FROM {fermee} AS f WHERE f.Code = @c"
+            : ListeDeCodes.Neuves.TryGetValue(table, out var neuve) ? $"SELECT TOP (1) {ListeDeCodes.Forme(colonne)} FROM {neuve} WHERE Code = @c"
             : $"SELECT TOP (1) R_{prefixe}_{colonne} FROM v2.{table} WHERE R_{prefixe}_VALEUR = @c";
         await using var cmd = new SqlCommand(sql, cn);
         cmd.Parameters.AddWithValue("@c", code);

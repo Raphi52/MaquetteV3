@@ -55,4 +55,16 @@ public sealed record ConditionDeSaisie(string Champ, params string[] Valeurs);
 public sealed record InscritAuDossier(string Qualite, string Nom, string Detail, IReadOnlyDictionary<string, string> Donnees);
 
 /// <summary>Un code de RIG v2 et son libelle.</summary>
-public sealed record CodeAChoisir(string Code, string Libelle);
+public sealed record CodeAChoisir(string Code, string Libelle)
+{
+    /// <summary>L'écran ne montre que le libellé (« Acte notarié ») et non « Acte notarié (ANT) » ; taper le code marche toujours.</summary>
+    public bool LibelleSeul { get; init; }
+
+    /// <summary>Ces listes à leur seul libellé ; deux codes de même libellé gardent le leur, qui les distingue.</summary>
+    public static Dictionary<string, CodeAChoisir[]> SansCodes(IEnumerable<KeyValuePair<string, CodeAChoisir[]>> listes)
+        => listes.ToDictionary(l => l.Key, l =>
+        {
+            var doubles = l.Value.GroupBy(c => c.Libelle, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return l.Value.Select(c => c with { LibelleSeul = !doubles.Contains(c.Libelle) }).ToArray();
+        }, StringComparer.Ordinal);
+}

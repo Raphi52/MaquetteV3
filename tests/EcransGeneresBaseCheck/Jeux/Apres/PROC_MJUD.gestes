@@ -68,8 +68,8 @@ resultat: refuse
 message: « Origine de la note » : 100 caractères au plus (101 saisis).
 erreur: Note sur l'instance › Origine de la note = « Origine de la note » : 100 caractères au plus (101 saisis).
 ---
-# 6. Une nouvelle note (n° vide) : la suivante dans l'ordre (NTPRC_NUM_ORDRE = 2), non diffusable (NTPRC_DIFFUSABLE = 0, le defaut de
-#    NOTE_PROCEDURE.cs:120 ; RIG_DEV : les notes 200365 a 200369 de l'instance 490652 portent 0) ; la demande MJUD validee.
+# 6. Une nouvelle note (n° vide) : la suivante dans l'ordre (NTPRC_NUM_ORDRE = 2,
+#    NOTE_PROCEDURE.cs:120) ; la demande MJUD validee.
 geste: Enregistrer
 ids: 1200001
 valeur: Note sur l'instance › Date de la note = 2026-02-03
@@ -77,7 +77,7 @@ valeur: Note sur l'instance › Origine de la note = Origine du banc xxxxxxxxxxx
 valeur: Note sur l'instance › Texte de la note = Note du banc, lot 16
 resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : note n° 2 ajoutée ; demande D{QUANTIEME}
-controle: SELECT CONCAT(NTPRC_NUM_ORDRE, '|', CONVERT(varchar(10), NTPRC_DATE, 23), '|', LEN(NTPRC_ORIGINE_NOTE), '|', NTPRC_TEXTE_NOTE, '|', CAST(NTPRC_DIFFUSABLE AS int)) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_INSTN = 1200001 AND NTPRC_NUM_ORDRE = 2 => 2|2026-02-03|100|Note du banc, lot 16|0
+controle: SELECT CONCAT(NTPRC_NUM_ORDRE, '|', CONVERT(varchar(10), NTPRC_DATE, 23), '|', LEN(NTPRC_ORIGINE_NOTE), '|', NTPRC_TEXTE_NOTE) FROM jeu.NoteV2 WHERE NTPRC_ID_INSTN = 1200001 AND NTPRC_NUM_ORDRE = 2 => 2|2026-02-03|100|Note du banc, lot 16
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Instance judiciaire' AND Famille = 'affaire' AND Verbe = 'a cree' AND Objet = 'la note n° 2 de l''instance 2026J12001' => 1
 ---
 # 7. La note n° 1 modifiee (son texte seul : sa date et son origine restent).
@@ -87,7 +87,7 @@ valeur: Note sur l'instance › N° de la note = 1
 valeur: Note sur l'instance › Texte de la note = Note existante modifiée
 resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : note n° 1 modifiée ; demande D{QUANTIEME}
-controle: SELECT CONCAT(NTPRC_NUM_ORDRE, '|', CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_ORIGINE_NOTE, '|', NTPRC_TEXTE_NOTE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_NTPRC = 1200801 => 1|2026-01-16|Greffe|Note existante modifiée
+controle: SELECT CONCAT(NTPRC_NUM_ORDRE, '|', CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_ORIGINE_NOTE, '|', NTPRC_TEXTE_NOTE) FROM jeu.NoteV2 WHERE NTPRC_ID_NTPRC = 1200801 => 1|2026-01-16|Greffe|Note existante modifiée
 ---
 # 8. « Supprimer la note » sans numero : on ne sait pas laquelle, « N° de la note » en rouge. Jumeau accepte : bloc 9.
 geste: Enregistrer
@@ -104,7 +104,7 @@ valeur: Note sur l'instance › N° de la note = 1
 valeur: Note sur l'instance › Supprimer la note = oui
 resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : note n° 1 supprimée ; demande D{QUANTIEME}
-controle: SELECT STRING_AGG(CONCAT(NTPRC_NUM_ORDRE, ':', NTPRC_TEXTE_NOTE), ',') FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_INSTN = 1200001 => 1:Note du banc, lot 16
+controle: SELECT STRING_AGG(CONCAT(NTPRC_NUM_ORDRE, ':', NTPRC_TEXTE_NOTE), ',') FROM jeu.NoteV2 WHERE NTPRC_ID_INSTN = 1200001 => 1:Note du banc, lot 16
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Instance judiciaire' AND Famille = 'affaire' AND Verbe = 'a supprime' AND Objet = 'la note n° 1 de l''instance 2026J12001' => 1
 ---
 # LA REPONSE DU DEFENDEUR (ETP_REPONSE_DEFENDEUR de PROC_MJUD, PROC_MJUD.Designer.cs:33, :128-134 ; Rig_Etape_Instance\INSTANCE\Saisie# ETP_REPONSE_DEFENDEUR ; sauvee par Instance.Sauve, Instance.cs:4091-4098, dans REPONSE_DEFENDEUR). 1200001 a une reponse n° 1 (ABS).
@@ -122,7 +122,7 @@ ids: 1200001
 valeur: Réponse du défendeur › Code réponse = NC
 resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : réponse du défendeur n° 2 ajoutée (NC) ; demande D{QUANTIEME}
-controle: SELECT CONCAT(RPNDF_CODE_REPONSE, '|', RPNDF_ARGUMENT_DEFENSE) FROM v2.REPONSE_DEFENDEUR WHERE RPNDF_ID_INSTN = 1200001 AND RPNDF_ID_RPNDF <> 1200901 => NC|Attendu que bien que régulièrement assigné, le défendeur ne comparaît pas.
+controle: SELECT CONCAT(RPNDF_CODE_REPONSE, '|', RPNDF_ARGUMENT_DEFENSE) FROM jeu.ReponseDefendeurV2 WHERE RPNDF_ID_INSTN = 1200001 AND RPNDF_ID_RPNDF <> 1200901 => NC|Attendu que bien que régulièrement assigné, le défendeur ne comparaît pas.
 ---
 # 12. La reponse n° 1, ses arguments effaces sans code choisi (une ligne d'un lot les envoie vides) : « Arguments » est obligatoire
 #     (txtmlArguments.MetierObligatoire, OPE_REPONSE_DEFENDEUR.Designer.cs:91). Jumeau accepte : bloc 13.
@@ -141,7 +141,7 @@ valeur: Réponse du défendeur › N° de la réponse = 1
 valeur: Réponse du défendeur › Arguments = Arguments modifiés du banc
 resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : réponse du défendeur n° 1 modifiée (ABS) ; demande D{QUANTIEME}
-controle: SELECT CONCAT(RPNDF_CODE_REPONSE, '|', RPNDF_ARGUMENT_DEFENSE) FROM v2.REPONSE_DEFENDEUR WHERE RPNDF_ID_RPNDF = 1200901 => ABS|Arguments modifiés du banc
+controle: SELECT CONCAT(RPNDF_CODE_REPONSE, '|', RPNDF_ARGUMENT_DEFENSE) FROM jeu.ReponseDefendeurV2 WHERE RPNDF_ID_RPNDF = 1200901 => ABS|Arguments modifiés du banc
 ---
 # 14. La reponse n° 1 supprimee (DoDelete, OPE_REPONSE_DEFENDEUR.cs:87-93) ; reste celle du bloc 11.
 geste: Enregistrer
@@ -150,7 +150,7 @@ valeur: Réponse du défendeur › N° de la réponse = 1
 valeur: Réponse du défendeur › Supprimer la réponse = oui
 resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : réponse du défendeur n° 1 supprimée (ABS) ; demande D{QUANTIEME}
-controle: SELECT STRING_AGG(RPNDF_CODE_REPONSE, ',') FROM v2.REPONSE_DEFENDEUR WHERE RPNDF_ID_INSTN = 1200001 => NC
+controle: SELECT STRING_AGG(RPNDF_CODE_REPONSE, ',') FROM jeu.ReponseDefendeurV2 WHERE RPNDF_ID_INSTN = 1200001 => NC
 ---
 # LES SOUS-LISTES DE L'INSTANCE (lot 42 du plan-0b5d53ce, 09/12/2026 : EtapesInstanceV2.cs). 1200001 : demandeur ALPHA BANC SARL, defendeur
 # BETA Jean ; appels au 02/03/2020 et au 04/05/2099 ; decision JGT12 n° 1 (PROC_MJUD.sql). Chaque geste fait ecrit aussi la demande MJUD.

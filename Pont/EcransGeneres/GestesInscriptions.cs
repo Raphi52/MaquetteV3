@@ -28,7 +28,7 @@ public sealed class DomaineGestesInscriptions : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_XXINS", Titre = "Supprimer une inscription", Sujet = "inscriptions", Forme = FormeEcran.Operation, FicheAuxConsequences = true,
-            Recherche = "Rechercher un numéro d'inscription, un débiteur, un créancier…", Criteres = Criteres, Valider = "Supprimer", Rang = 4,
+            Recherche = "Rechercher un numéro d'inscription, un débiteur, un créancier…", Criteres = Criteres, Colonnes = DomaineInscriptionsExistantes.Colonnes, Valider = "Supprimer", Rang = 4,
             Etats = EtatsEcran.Trois("En vigueur", "Périmée ou radiée", "Supprimée"), Groupes = ["Inscriptions"],
             Sections =
             [
@@ -49,7 +49,7 @@ public sealed class DomaineGestesInscriptions : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_TRA_INS", Titre = "Transférer des inscriptions", Sujet = "inscriptions", Forme = FormeEcran.Operation, FicheAuxConsequences = true,
-            Recherche = "Rechercher le débiteur de départ : son nom, son SIREN, son numéro de gestion…", Criteres = Criteres, Valider = "Transférer", Rang = 5,
+            Recherche = "Rechercher le débiteur de départ : son nom, son SIREN, son numéro de gestion…", Criteres = Criteres, Colonnes = DomaineInscriptionsExistantes.Colonnes, Valider = "Transférer", Rang = 5,
             Etats = EtatsEcran.Trois("En vigueur", "Périmée ou radiée", "Transférée"), Groupes = ["Inscriptions"],
             Sections =
             [
@@ -70,7 +70,7 @@ public sealed class DomaineGestesInscriptions : IDomaineEcrans
         new DescripteurEcran
         {
             Code = "PROC_RENTP", Titre = "Renouveler le privilège du Trésor", Sujet = "inscriptions du Trésor à renouveler", Forme = FormeEcran.Operation, FicheAuxConsequences = true,
-            Recherche = "Rechercher le débiteur : son nom, son SIREN, son numéro de gestion…", Criteres = Criteres, Valider = "Renouveler", Rang = 1,
+            Recherche = "Rechercher le débiteur : son nom, son SIREN, son numéro de gestion…", Criteres = Criteres, Colonnes = DomaineInscriptionsExistantes.Colonnes, Valider = "Renouveler", Rang = 1,
             Etats = EtatsEcran.Trois("À renouveler", "Péremption dans les trois mois", "Renouvelée"), Groupes = ["Inscriptions"],
             Sections =
             [

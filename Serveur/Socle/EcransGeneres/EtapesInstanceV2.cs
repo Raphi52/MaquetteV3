@@ -653,7 +653,7 @@ internal static partial class EtapesInstanceV2
         if (representation.Length > 0 && !await ExisteAsync(geste, "v2.MODE_PRESENTATION", "R_MODEPRESEN_VALEUR", representation, ct, poseParLAvocat ? null : "R_MODEPRESEN_UTILISABLE_SAISIE"))
             erreurs.Add(Erreur(S, ChampRepresentation, $"« {ChampRepresentation} » : « {representation} » n'est pas un mode de représentation proposé à la saisie (table MODE_PRESENTATION)."));
         if (qualifiant.Length > 0 && (qualifiant[0] != lettre
-                                      || !await ExisteAsync(geste, "v2.QUALIF_PARTIE", "R_QUALIFPART_VALEUR", qualifiant, ct, "R_QUALIFPART_UTILISABLE_SAISIE")))
+                                      || !await ExisteAsync(geste, "pcol.QualitePartie", "Code", qualifiant, ct, "EstActif")))
             erreurs.Add(Erreur(S, ChampQualifiant, $"« {ChampQualifiant} » : « {qualifiant} » n'est pas un qualifiant de {liste.ToLowerInvariant()} proposé à la saisie (table QUALIF_PARTIE)."));
         if (siren.Length > 0 && (siren.Length != 9 || !siren.All(char.IsAsciiDigit)))
             erreurs.Add(Erreur(S, ChampSiren, $"« {ChampSiren} » : 9 chiffres ({siren})."));
@@ -670,7 +670,7 @@ internal static partial class EtapesInstanceV2
         }
 
         // La delivrance de l'acte de saisine (ultCBDelivrance, OPE_PARTIE.Designer.cs:379 ; table DELIVRANCE).
-        if (delivrance.Length > 0 && s.ContainsKey(ChampDelivrancePartie) && !await ExisteAsync(geste, "v2.DELIVRANCE", "R_DELIVRANCE_VALEUR", delivrance, ct))
+        if (delivrance.Length > 0 && s.ContainsKey(ChampDelivrancePartie) && !await ExisteAsync(geste, "pcol.ModeDelivrance", "Code", delivrance, ct))
             erreurs.Add(Erreur(S, ChampDelivrancePartie, $"« {ChampDelivrancePartie} » : « {delivrance} » n'est pas une délivrance de la table DELIVRANCE."));
 
         // La naissance (_VerifierNaissance, OPE_PARTIE.cs:2131-2156 ; DoSauve, :2296-2309) : une personne morale n'en a aucune, un ne a
@@ -1313,7 +1313,7 @@ internal static partial class EtapesInstanceV2
             else erreurs.Add(Erreur(S, ChampDatePrevue, $"« {ChampDatePrevue} » : date illisible ({dp})."));
         }
         var sens = Code(s.TryGetValue(ChampSensGeneral, out var sg) ? sg : cible?.Sens ?? "");
-        if (sens.Length > 0 && !await ExisteAsync(geste, "v2.SENS_GENERAL", "R_SENSGENERA_VALEUR", sens, ct))
+        if (sens.Length > 0 && !await ExisteAsync(geste, "pcol.SensDecision", "Code", sens, ct))
             erreurs.Add(Erreur(S, ChampSensGeneral, $"« {ChampSensGeneral} » : « {sens} » n'est pas un sens général de la table SENS_GENERAL."));
         // Le juge et le greffier de la decision (OperationJuge, OperationGreffier ; DCJDC_ID_JUG et DCJDC_ID_GRASS poses a la sauvegarde,
         // OPE_PREP_DECISION.cs:452-464) : un juge et un greffier assermente actifs, par leur abrege ; vides, ils sont retires.
@@ -1486,8 +1486,8 @@ internal static partial class EtapesInstanceV2
     /// ajoutee a la decision des qu'elle a un type ; VoieRecours.CreateVoieRecours, RigMetier\JUDICIAIRE\VoieRecours.cs:74-89, numero
     /// d'ordre suivant et numero source GUID, :51). Les controles de RIG v2 : le type de TYPE_RECOURS proposé à la saisie ; pas de type sur une
     /// IP (:73-79, rien n'est enregistre sans type) ; les controles CNG du type (VerifierTypeRecours, :173-195 ; ControlerSaisie, :200-294 :
-    /// CNG_RUBRIQUE_CONTROLE_RIG de la rubrique R_TYPERECOUR_CNG_RUBRIQUE -- valeur exacte ou debut, sinon obligatoire ou interdite --, message
-    /// « CNGRC_MESSAGE synonyme du type », en erreur sur une voie neuve). Puis l'evenement de creation du type (R_TYPERECOUR_CODE_EVE_PRO_CREA,
+    /// CNG_RUBRIQUE_CONTROLE_RIG de la rubrique RubriqueCng -- valeur exacte ou debut, sinon obligatoire ou interdite --, message
+    /// « CNGRC_MESSAGE synonyme du type », en erreur sur une voie neuve). Puis l'evenement de creation du type (TypeEvenement,
     /// :141-160 : un evenement survenu date du jour, son futur lie et ses editions).
     /// </summary>
     private static async Task<Func<GesteEnCours, Ecrits, CancellationToken, Task>?> RecoursAsync(GesteEnCours geste, Cible i, DecisionLue? cible,
@@ -1516,32 +1516,25 @@ internal static partial class EtapesInstanceV2
         string Saisi(string champ) => s.GetValueOrDefault(champ, "").Trim();
         var type = Code(Saisi(ChampTypeRecours));
         if (type.Length == 0) { erreurs.Add(Erreur(S, ChampTypeRecours, CreationV2.Obligatoire(ChampTypeRecours))); return null; }
-        string synonyme = type, rubrique = "", codeEve = "";
-        var colT = await RelancesRsurv.ColonnesAsync(geste, "v2.TYPE_RECOURS", ct);
-        if (colT.Count > 0)
+        string synonyme, rubrique, codeEve;
+        await using (var r = await geste.LireAsync("SELECT Synonyme, RubriqueCng, TypeEvenement FROM pcol.TypeRecours WHERE Code = @t AND EstActif = 1", ct, new SqlParameter("@t", type)))
         {
-            string T(string c) => colT.Contains(c) ? c : "NULL";
-            var utilisable = colT.Contains("R_TYPERECOUR_UTILISABLE_SAISIE") ? " AND R_TYPERECOUR_UTILISABLE_SAISIE = 1" : "";
-            await using var r = await geste.LireAsync($"""
-                SELECT {T("R_TYPERECOUR_SYNONYME")} AS Syno, {T("R_TYPERECOUR_CNG_RUBRIQUE")} AS Rub, {T("R_TYPERECOUR_CODE_EVE_PRO_CREA")} AS Eve
-                FROM v2.TYPE_RECOURS WHERE R_TYPERECOUR_VALEUR = @t{utilisable}
-                """, ct, new SqlParameter("@t", type));
             if (!await r.ReadAsync(ct))
             {
                 erreurs.Add(Erreur(S, ChampTypeRecours, $"« {ChampTypeRecours} » : « {type} » n'est pas un type de recours proposé à la saisie (table TYPE_RECOURS)."));
                 return null;
             }
-            synonyme = FormeLigne.Texte(r, "Syno") is { Length: > 0 } sy ? sy : type;
-            rubrique = FormeLigne.Texte(r, "Rub");
-            codeEve = FormeLigne.Texte(r, "Eve");
+            synonyme = FormeLigne.Texte(r, "Synonyme") is { Length: > 0 } sy ? sy : type;
+            rubrique = FormeLigne.Texte(r, "RubriqueCng");
+            codeEve = FormeLigne.Texte(r, "TypeEvenement");
         }
-        foreach (var (champ, table, colonne) in new[]
+        foreach (var (champ, table, colonne, nom) in new[]
                  {
-                     (ChampJuridictionExterieure, "ref.Juridiction", "Code"), (ChampQualifJuridiction, "v2.QUALIF_JURIDICTION", "R_QUALIFJURI_VALEUR"),
-                     (ChampCodeActeRecours, "pcol.TypeActeProcedure", "Code"), (ChampSensRecours, "v2.SENS_GENERAL", "R_SENSGENERA_VALEUR"),
+                     (ChampJuridictionExterieure, "ref.Juridiction", "Code", "JURIDICTION_EXTERIEURE"), (ChampQualifJuridiction, "v2.QUALIF_JURIDICTION", "R_QUALIFJURI_VALEUR", "QUALIF_JURIDICTION"),
+                     (ChampCodeActeRecours, "pcol.TypeActeProcedure", "Code", "CODE_ACTE_PROCE"), (ChampSensRecours, "pcol.SensDecision", "Code", "SENS_GENERAL"),
                  })
             if (Code(Saisi(champ)) is { Length: > 0 } code && !await ExisteAsync(geste, table, colonne, code, ct))
-                erreurs.Add(Erreur(S, champ, $"« {champ} » : « {code} » n'est pas une valeur de la table {table[3..]}."));
+                erreurs.Add(Erreur(S, champ, $"« {champ} » : « {code} » n'est pas une valeur de la table {nom}."));
         var dates = new Dictionary<string, DateTime?>(StringComparer.Ordinal);
         foreach (var champ in new[] { ChampDateActeRecours, ChampReceptionRecours, ChampEnvoiRecours, ChampDateDecisionRecours })
         {
@@ -1642,7 +1635,7 @@ internal static partial class EtapesInstanceV2
     /// et IP ; RP et IP : les codes chefs lies (GetLstCodesChefsLies), lus ici dans la meme table quand elle les porte.</summary>
     private static async Task<bool> ChefPermisAsync(GesteEnCours geste, string codeAffaire, string typeInstance, string code, CancellationToken ct)
     {
-        if (!await ExisteAsync(geste, "v2.CODE_CHEF", "R_CODECHEF_VALEUR", code, ct)) return false;
+        if (!await ExisteAsync(geste, "pcol.TypeChef", "Code", code, ct)) return false;
         var col = await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeAffaire", ct);
         if (!col.Contains("ChefsAdmis")) return true;
         string oui = "";
@@ -1757,15 +1750,14 @@ internal static partial class EtapesInstanceV2
         });
     }
 
-    /// <summary>ChefDemande.GetTexteDemandeInitial (ChefDemande.cs:373-387) : le modele R_CODECHEF_TEXTE_DEMANDE, ses balises remplacees par
+    /// <summary>ChefDemande.GetTexteDemandeInitial (ChefDemande.cs:373-387) : le modele TexteDemande, ses balises remplacees par
     /// les valeurs saisies (vide si la valeur l'est) ; [Libre] par le texte libre. DBDecimal/DBDateTime.ToString : « 1234,5 », « 31/12/2026 ».</summary>
     private static async Task<string> TexteChefAsync(GesteEnCours geste, string code, decimal? somme, decimal? somme1, DateTime? date1, DateTime? date2,
                                                      decimal? taux, string typeInteret, string libre, CancellationToken ct)
     {
-        if (!(await RelancesRsurv.ColonnesAsync(geste, "v2.CODE_CHEF", ct)).Contains("R_CODECHEF_TEXTE_DEMANDE")) return "";
         string modele;
-        await using (var r = await geste.LireAsync("SELECT R_CODECHEF_TEXTE_DEMANDE FROM v2.CODE_CHEF WHERE R_CODECHEF_VALEUR = @c", ct, new SqlParameter("@c", code)))
-            modele = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "R_CODECHEF_TEXTE_DEMANDE") : "";
+        await using (var r = await geste.LireAsync("SELECT TexteDemande FROM pcol.TypeChef WHERE Code = @c", ct, new SqlParameter("@c", code)))
+            modele = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "TexteDemande") : "";
         var fr = CultureInfo.GetCultureInfo("fr-FR");
         string M(decimal? v) => v?.ToString(fr) ?? "";
         string D(DateTime? v) => v?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "";

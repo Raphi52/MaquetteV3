@@ -39,6 +39,9 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["LIEN_CODEACTEPROCE_ENTITEPC"] = "pcol.RoleProcedure", ["LIEN_PRINCIPALE"] = "pcol.LienProcedure", ["PC_ETAT"] = "pcol.EtatProcedure", ["REGIME_PC"] = "pcol.RegimeProcedure",
         ["FONCTION_PC"] = "pcol.FonctionOrgane", ["CODE_MISSION"] = "pcol.TypeMission", ["TYPE_EVE_PRO"] = "pcol.FamilleEvenement", ["TYPE_PC"] = "pcol.TypeProcedure",
         ["CODE_AFFAIRE"] = "pcol.TypeAffaire", ["CODE_PLUMITIF"] = "pcol.TypePlumitif", ["NATURE_AFFAIRE"] = "pcol.NatureAffaire", ["TYPE_CLASSEMENT"] = "pcol.TypeClassement", ["TYPE_DECISION"] = "pcol.TypeDecision",
+        ["AVANT_DIRE_DROIT"] = "pcol.AvantDireDroit", ["CODE_CHEF"] = "pcol.TypeChef", ["CODE_REPONSE"] = "pcol.TypeReponse", ["CONTRADICTOIRE"] = "pcol.Contradictoire", ["DELIVRANCE"] = "pcol.ModeDelivrance",
+        ["EXECUTION_PROVISOIRE"] = "pcol.ExecutionProvisoire", ["NAT_AFF_PART"] = "pcol.NatureParticuliere", ["QUALIF_PARTIE"] = "pcol.QualitePartie", ["SENS_GENERAL"] = "pcol.SensDecision",
+        ["TYPE_RECOURS"] = "pcol.TypeRecours",
         ["INTERVENANT"] = "rcs.IntervenantRelance",
     };
 
@@ -71,6 +74,8 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["ETAT_PC"] = Fermee(("1", "en période d'observation"), ("2", "en cours hors période d'observation"), ("3", "clotûre avec maintien mentions"), ("4", "en cours d'exécution du plan"), ("5", "clotûre extinction"),
             ("8", "indeterminé (ouverture certaine)"), ("9", "indeterminé (ouverture inconnue)"), ("N", "non ouverte"), ("10", "sauvegarde"), ("14", "rétablissement professionnel"), ("15", "traitement de sortie de crise")),
         ["MODALITE_INSOLVABILITE"] = Fermee(("1", "Non concerné"), ("2", "Principale"), ("3", "Secondaire"), ("4", "Territoriale")),
+        // Une decision (PCOL-010).
+        ["RESSORT"] = Fermee(("0", "inapplicable ou inconnu"), ("1", "en premier ressort"), ("2", "en dernier ressort")),
         ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
     };
 

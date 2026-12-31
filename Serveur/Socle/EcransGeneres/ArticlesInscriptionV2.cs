@@ -35,16 +35,7 @@ internal static class ArticlesInscriptionV2
 
     /// <summary>L'article calculé : son code (avant la correspondance de période), le palier (0 = sans palier), la clé, les bornes lues
     /// (vides sans palier) et le montant retenu.</summary>
-    internal sealed record ArticleCalcule(string Code, int Palier, string Cle, int[] Bornes, decimal Montant)
-    {
-        /// <summary>Ce que l'écran dit du calcul : le palier et ses bornes, le montant retenu.</summary>
-        public string Explication => $"article {Code} du barème (" +
-            (Palier == 0 ? "sans palier" : $"palier {Palier} pour {Montant.ToString("N2", Format)} aux bornes " +
-                                           string.Join(" / ", Bornes.Where(b => b < int.MaxValue).Select(b => b.ToString("N0", Format)))) + ")";
-
-        /// <summary>Les montants comme la fiche des mentions les montre (LecteurMentionsEnMarge.Creance) : espace des milliers, virgule décimale.</summary>
-        private static readonly NumberFormatInfo Format = new() { NumberGroupSeparator = " ", NumberDecimalSeparator = ",", NumberGroupSizes = [3] };
-    }
+    internal sealed record ArticleCalcule(string Code, int Palier, string Cle, int[] Bornes, decimal Montant);
 
     /// <summary>La clé de RIG_PARAMETRE (_GetTypeCodeArticle, Inscription.parametre.cs:1503-1510) : le meuble seulement pour G et NP.</summary>
     internal static string Cle(string typeInscription, string formalite, string? meuble) =>
@@ -121,7 +112,7 @@ internal static class ArticlesInscriptionV2
     internal static int[] BornesDOrigine(string typeInscription) => typeInscription == "Q" ? [100_000, 10_000_000, int.MaxValue] : [7800, 20800, 41600];
 
     /// <summary>
-    /// SANS LA REPRISE DES BASES COMMUNES (aucun article d'inscription dans RIG_PARAMETRE, comme sur la base de développement) : l'article d'une inscription ou d'un renouvellement que la base DU GREFFE
+    /// SANS LA REPRISE DES BASES COMMUNES (aucun article d'inscription dans RIG_PARAMETRE, comme sur la base de développement) : l'article d'une inscription, d'un renouvellement, d'une mention en marge ou d'une radiation que la base DU GREFFE
     /// porte pour son type, le réglage de RIG v2 avant RIG_PARAMETRE -- TYPE_INSCRIPTION.R_TYPEINSCRI_ARTICLE_*, et pour un gage ou des parts, TYPE_CATEGORIE_BIEN (« 1 » corporel, « 9 »
     /// incorporel) -- aux bornes d'origine. Null : la base commune est reprise (elle seule compte), ou ce type n'a pas d'article (« TODO » dans RIG_DEV). Plan-502d009e, lot 2, 30/12/2026.
     /// </summary>
@@ -129,6 +120,7 @@ internal static class ArticlesInscriptionV2
     {
         await using (var r = await geste.LireAsync($"SELECT TOP (1) 1 FROM {Table} WHERE PARAM_TYPE = 'INSCRIPTION_CODE_ARTICLE'", ct))
             if (await r.ReadAsync(ct)) return null;
+        if (formalite is "MM" or "R") return await DeriveAsync();
         if (formalite is not ("C" or "REN")) return null;
         var (table, prefixe) = meuble is null ? ("v2.TYPE_INSCRIPTION", "R_TYPEINSCRI") : ("v2.TYPE_CATEGORIE_BIEN", "R_TYPECATEGO");
         var sansPalier = meuble is null ? $"{prefixe}_ARTICLE_{(formalite == "C" ? "INS" : "REN")}_SANS_PALIER" : null;
@@ -142,6 +134,32 @@ internal static class ArticlesInscriptionV2
                 new SqlParameter("@v", meuble is null ? type : meuble == "Corporel" ? "1" : "9"));
             if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } code and not "TODO")
                 return new ArticleCalcule(code, retenu, Cle(type, formalite, meuble), retenu == 0 ? [] : bornes, montant);
+        }
+        return formalite == "REN" ? await DeriveAsync() : null;
+
+        async Task<ArticleCalcule?> DeriveAsync() => type != "Q" && await ArticleDOrigineAsync(geste, type, "C", meuble, montant, ct) is { } inscription
+            && await PremierAuCatalogueAsync(geste, DerivesDOrigine(inscription.Code, formalite), ct) is { } derive ? inscription with { Code = derive, Cle = Cle(type, formalite, meuble) } : null;
+    }
+
+    /// <summary>L'article d'une mention (MM), d'un renouvellement (REN) ou d'une radiation (R), déduit de celui de l'inscription comme le tarif du greffe les nomme : « 16-PNFC3 » donne « 16-PNFCMM » et « 16-PNFCRT3 »,
+    /// « 16-PNSS2 » donne « 16-PNSSR2 », un renouvellement de N « 16-PNFCRS2 » (« Renouvellement/Subrogation », deux paliers) et de C l'article de la mention ; « Inscription ou radiation de crédit bail » (16-PNCB) sert aux deux. Lu sur les articles facturés de RIG_DEV depuis 2025
+    /// (MMA, REN et RAD_INS, 31/12/2026) : les parts de société (NP) y prennent un autre article, absent d'ici, et l'agent le saisit alors.</summary>
+    internal static string[] DerivesDOrigine(string inscription, string formalite)
+    {
+        var racine = inscription.TrimEnd('1', '2', '3', '4');
+        var palier = inscription[racine.Length..];
+        if (formalite == "REN")
+            return palier.Length == 0 ? [racine + "RE", racine + "MM"] : palier == "1" ? [$"{racine}RS1"] : [$"{racine}RS{palier}", $"{racine}RS2"];
+        return formalite == "MM" ? [racine + "MM"] : palier.Length == 0 ? [inscription] : [$"{racine}RT{palier}", $"{racine}R{palier}", inscription];
+    }
+
+    /// <summary>Le premier de ces articles que le catalogue du greffe porte (v2.ARTICLE).</summary>
+    private static async Task<string?> PremierAuCatalogueAsync(GesteEnCours geste, string[] codes, CancellationToken ct)
+    {
+        foreach (var code in codes)
+        {
+            await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.ARTICLE WHERE RTRIM(ARTCL_CODE_ARTICLE_RIG) = @c", ct, new SqlParameter("@c", code));
+            if (await r.ReadAsync(ct)) return code;
         }
         return null;
     }

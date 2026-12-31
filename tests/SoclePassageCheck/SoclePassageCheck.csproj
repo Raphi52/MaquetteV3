@@ -26,6 +26,7 @@
          tests/SoclePreferencesCheck. -->
     <Compile Include="../../Pont/MenuAccueil.cs" Link="Pont/MenuAccueil.cs" />
     <Compile Include="../../Pont/CatalogueEcrans.cs" Link="Pont/CatalogueEcrans.cs" />
+    <Compile Include="../../Pont/EcransGeneres/*.cs" LinkBase="Pont/EcransGeneres" />
     <Compile Include="../../Pont/InventaireTouchesV2.cs" Link="Pont/InventaireTouchesV2.cs" />
     <Compile Include="../../Metier/PerimetreProfil.cs" Link="Metier/PerimetreProfil.cs" />
     <Compile Include="../../AccueilEtat.cs" Link="AccueilEtat.cs" />

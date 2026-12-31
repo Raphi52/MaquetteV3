@@ -445,7 +445,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
         }
     }
 
-    /// <summary>Les chiffres (CHIFFRES_PC, en EUR, une ligne seulement si l'agent en saisit) et la note (NOTE_PROCEDURE, ordre 1, date du jour)
+    /// <summary>Les chiffres (CHIFFRES_PC, en EUR, une ligne seulement si l'agent en saisit) et la note (pcol.Note, ordre 1, date du jour)
     /// de la PC ou de la prevention (<paramref name="porteur"/>).</summary>
     private static async Task EcrireChiffresEtNoteAsync(GesteEnCours geste, string porteur, int id, (decimal? Ca, int? Effectif) chiffres, string note,
                                                        CancellationToken ct)
@@ -458,10 +458,9 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
                 ["CHFPC_DEMANDE_LJ"] = false, ["CHFPC_COMITE_CREANCIER"] = false,
             }, ct);
         if (note.Length > 0)
-            await InsererAsync(geste, "v2.NOTE_PROCEDURE", "NTPRC_ID_NTPRC", new Dictionary<string, object?>
+            await InsererAsync(geste, "pcol.Note", "Id", new Dictionary<string, object?>
             {
-                ["NTPRC_ID_" + porteur] = id, ["NTPRC_NUM_ORDRE"] = (short)1, ["NTPRC_DATE"] = geste.Maintenant.Date, ["NTPRC_TEXTE_NOTE"] = note,
-                ["NTPRC_DIFFUSABLE"] = false,
+                [porteur == "PRCLL" ? "IdProcedure" : "IdPrevention"] = id, ["NumeroOrdre"] = (short)1, ["DateNote"] = geste.Maintenant.Date, ["Texte"] = note,
             }, ct);
     }
 
@@ -476,7 +475,7 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
     /// (Nom de l'affaire obligatoire, OPE_PREVENTION.Designer.cs:149), le type (:240, obligatoire), l'adresse de la prevention (OPE_PREVENTION.cs:
     /// 410-418, au mot pres), les organes (actifs, du repertoire), la categorie juridique (CATEGORIE_JURIDIQUE), les chiffres et les evenements
     /// (codes connus). Puis CreationPcV2.CreerPreventionAsync, les organes (pcol.OrganeProcedure.IdPrevention), les
-    /// chiffres (CHFPC_ID_PREVE), la note (NTPRC_ID_PREVE) et les evenements (EVNPR_ID_PREVE ; Prevention.Sauve, Prevention.cs:2405-2496).
+    /// chiffres (CHFPC_ID_PREVE), la note (pcol.Note) et les evenements (EVNPR_ID_PREVE ; Prevention.Sauve, Prevention.cs:2405-2496).
     /// </summary>
     private static async Task<IssueGeste> JouerPreventionAsync(GesteEnCours geste, CancellationToken ct)
     {

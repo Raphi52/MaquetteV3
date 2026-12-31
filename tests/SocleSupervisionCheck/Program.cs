@@ -276,16 +276,21 @@ try
     const string Delegue = "class Lots { static void Jouer(int x, Action<int, Exception> signaler) { try { F(); } "
                          + "catch (Exception e) when (e is not OperationCanceledException) { signaler(x, e); } } "
                          + "static void Route() { Lots.Jouer(1, (i, e) => log.LogError(e, \"ligne {I}, annulee\", i)); } }";
+    // Le meme, un petit type declare avant la methode et l'appel dans une autre classe.
+    const string DelegueApresRecord = "class Lots { record Ligne(int X); static void Jouer(int x, Action<int, Exception> signaler) { try { F(); } "
+                                    + "catch (Exception e) when (e is not OperationCanceledException) { signaler(x, e); } } } "
+                                    + "class Routes { static void Route() { Lots.Jouer(1, (i, e) => log.LogError(e, \"ligne {I}, annulee\", i)); } }";
     const string Liste = "async Task P() { var erreurs = new List<string>(); foreach (var f in fs) { try { F(f); } "
                        + "catch (Exception e) { erreurs.Add($\"{f}, a reprendre : {e.Message}\"); } } "
                        + "foreach (var erreur in erreurs) await journal.EcrireAsync(erreur, ct); }";
-    var temoinDetourBon = Avalement.Dans("x.cs", Delegue).Count + Avalement.Dans("x.cs", Liste).Count;
+    var temoinDetourBon = Avalement.Dans("x.cs", Delegue).Count + Avalement.Dans("x.cs", DelegueApresRecord).Count + Avalement.Dans("x.cs", Liste).Count;
     var temoinDetourFaute = Avalement.Dans("x.cs", Delegue.Replace("log.LogError(e, \"ligne {I}, annulee\", i)", "{ }")).Count
+                          + Avalement.Dans("x.cs", DelegueApresRecord.Replace("log.LogError(e, \"ligne {I}, annulee\", i)", "{ }")).Count
                           + Avalement.Dans("x.cs", Liste.Replace("await journal.EcrireAsync(erreur, ct)", "Console.WriteLine(erreur)")).Count;
-    Exiger(avalees.Count == 0 && temoinFaute == 1 && temoinBon == 0 && temoinDetourBon == 0 && temoinDetourFaute == 2,
+    Exiger(avalees.Count == 0 && temoinFaute == 1 && temoinBon == 0 && temoinDetourBon == 0 && temoinDetourFaute == 3,
         $"SOC-017 CA03 : recherche statique -- aucune exception avalee dans Serveur\\ ni Pont\\Repartiteur.cs " +
         $"({(avalees.Count == 0 ? "aucune" : string.Join(", ", avalees))}) ; la recherche trouve un avalement ecrit expres et laisse passer un catch journalise ou type ; " +
-        $"elle suit un delegue ou une liste jusqu'au journal (accepte {2 - temoinDetourBon}/2, sans journal refuse {temoinDetourFaute}/2)");
+        $"elle suit un delegue ou une liste jusqu'au journal (accepte {3 - temoinDetourBon}/3, sans journal refuse {temoinDetourFaute}/3)");
 
     // CA04 : purge selon des durees ecrites, les graves gardees plus longtemps.
     var durees = (await Lignes(commune.Nom, "SELECT Niveau, Jours FROM soc.ConservationTechnique WHERE Journal = 'erreurs';"))
@@ -694,7 +699,8 @@ public static class Avalement
             var rang = Arguments(declaration.Groups["p"].Value, chevrons: true).FindIndex(p => Regex.IsMatch(p, @"\b" + d + @"\s*$"));
             if (rang < 0) continue;
             var methode = Regex.Escape(declaration.Groups["m"].Value);
-            var typeEnglobant = TypeEnglobant.Matches(texte[..declaration.Index]).LastOrDefault()?.Groups["t"].Value;
+            // Le type qui CONTIENT la methode : un petit « record X(...); » declare avant elle n'en est pas un (InterJuridictions.cs, 31/12/2026).
+            var typeEnglobant = TypeEnglobant.Matches(texte[..declaration.Index]).LastOrDefault(t => Contient(texte, t.Index, declaration.Index))?.Groups["t"].Value;
             var places = Appels(texte, @"(?<![\w.])" + methode)
                 .Concat(typeEnglobant is null ? []
                     : corpus.SelectMany(t => Appels(t, @"\b" + Regex.Escape(typeEnglobant) + @"\s*\.\s*" + methode)))
@@ -738,6 +744,13 @@ public static class Avalement
             if (i < texte.Length && (texte[i] == '{' || texte[i] == '=' && i + 1 < texte.Length && texte[i + 1] == '>')) continue;
             yield return Arguments(texte[(ouvrante + 1)..fermante], chevrons: false);
         }
+    }
+
+    /// <summary>Le bloc du type declare en <paramref name="type"/> contient <paramref name="position"/>.</summary>
+    private static bool Contient(string texte, int type, int position)
+    {
+        var corps = texte.IndexOfAny(['{', ';'], type);
+        return corps >= 0 && corps < position && texte[corps] == '{' && FinDuBloc(texte, corps + 1) > position;
     }
 
     /// <summary>La fin du bloc ouvert avant <paramref name="depuis"/> : la premiere accolade fermante sans ouvrante.</summary>

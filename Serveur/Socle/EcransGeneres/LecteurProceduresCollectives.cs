@@ -86,14 +86,14 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     /// survenu ni les évènements à venir que l'écrivain enregistre (« Non lu dans la base par la V3 », capture du 08/12/2026).</summary>
     internal const string ChampEvenementsProcedure = "Événements de la procédure";
 
-    /// <summary>La section « Notes » de la fiche : les notes de la PC ou de la prévention (NOTE_PROCEDURE, NTPRC_ID_PRCLL / NTPRC_ID_PREVE), listées
+    /// <summary>La section « Notes » de la fiche : les notes de la PC ou de la prévention (pcol.Note), listées
     /// ici ; une note se modifie ou se supprime par son n° (RIG v2 : OPE_NOTE.cs:108-130, renumerotation 1..n), une nouvelle s'ajoute à la suite
     /// (NoteProcedure.Sauve, NOTE_PROCEDURE.cs:120). Lot 30 du plan-0b5d53ce, 07/12/2026.</summary>
     internal const string SectionNotes = "Notes", ChampNotesExistantes = "Notes existantes", ChampNumNote = "N° de la note",
                           ChampDateNote = "Date de la note", ChampOrigineNote = "Origine de la note", ChampTexteNote = "Texte de la note",
                           ChampSupprimerNote = "Supprimer la note";
 
-    /// <summary>Une note de la PC ou de la prevention, dans son ordre (NTPRC_NUM_ORDRE) : son n° est sa place dans la liste.</summary>
+    /// <summary>Une note de la PC ou de la prevention, dans son ordre (NumeroOrdre) : son n° est sa place dans la liste.</summary>
     internal sealed record NoteProcedureLue(int Id, DateTime? Date, string Origine, string Texte);
 
     /// <summary>La section « Instances liées » (lot 48 du 10/12/2026) : les instances de la PC ou de la prévention (INSTN_ID_PRCLL / INSTN_ID_PREVE ; RIG v2 :
@@ -425,14 +425,14 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         };
     }
 
-    /// <summary>Les notes de la PC ou de la prevention, dans leur ordre (NOTE_PROCEDURE, NTPRC_NUM_ORDRE puis Id) : la liste de la fiche, et la
+    /// <summary>Les notes de la PC ou de la prevention, dans leur ordre (pcol.Note, NumeroOrdre puis Id) : la liste de la fiche, et la
     /// cible d'une modification ou d'une suppression par son n° (le lecteur de l'instance, LecteurInstanceJudiciaire.NotesAsync, pour la PC).</summary>
     internal static async Task<IReadOnlyList<NoteProcedureLue>> NotesProcedureAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
     {
-        var porteur = p.Pc ? "NTPRC_ID_PRCLL" : "NTPRC_ID_PREVE";
+        var porteur = p.Pc ? "IdProcedure" : "IdPrevention";
         var sql = $"""
-            SELECT NTPRC_ID_NTPRC, NTPRC_DATE, NTPRC_ORIGINE_NOTE, NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE
-            WHERE {porteur} = @id ORDER BY NTPRC_NUM_ORDRE, NTPRC_ID_NTPRC
+            SELECT Id, DateNote, Origine, Texte FROM pcol.Note
+            WHERE {porteur} = @id ORDER BY NumeroOrdre, Id
             """;
         LectureV2.ExigerLecture(sql);
         var notes = new List<NoteProcedureLue>();
@@ -440,7 +440,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         cmd.Parameters.AddWithValue("@id", p.Id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
-            notes.Add(new(r.GetInt32(0), FormeLigne.DateDe(r, "NTPRC_DATE"), FormeLigne.Texte(r, "NTPRC_ORIGINE_NOTE"), FormeLigne.Texte(r, "NTPRC_TEXTE_NOTE")));
+            notes.Add(new(r.GetInt32(0), FormeLigne.DateDe(r, "DateNote"), FormeLigne.Texte(r, "Origine"), FormeLigne.Texte(r, "Texte")));
         return notes;
     }
 

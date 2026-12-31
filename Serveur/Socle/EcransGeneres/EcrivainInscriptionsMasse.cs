@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LES GESTES :
 ///   - « Enregistrer la décision » sur UNE inscription (ici) : acceptee, avec l'entreprise du greffe qui est le debiteur, ou rejetee, avec son motif. Chaque
 ///     ligne a sa transaction : une ligne refusee n'ecrit rien, les autres restent. La derniere ligne traitee passe le lot a « T » (EdiImUpdateLot.sql) ;
-///   - « Valider le lot dans RIG », « Facturer les lots », « Imprimer les bordereaux » sur des lots (EcrivainInscriptionsMasse.Lot.cs).
+///   - « Valider le lot », « Facturer les lots », « Imprimer les bordereaux » sur des lots (EcrivainInscriptionsMasse.Lot.cs).
 ///
 /// ECARTS VOULUS : un controle est refuse AVANT toute ecriture (RIG v2 validait le lot puis annulait). L'index des mots directeurs (RIG_CliSerL_Recherche.
 /// Indexation) n'existe plus dans la V3 (modele-cible.tsv) : rien a indexer. La reception du fichier de Docapost et le renvoi des resultats
@@ -26,7 +26,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
 {
     internal const string CodeProcedure = "PROC_INS_M", CodeProcessus = "INS_M", Libelle = "inscriptions en masse";
-    internal const string Decider = "Enregistrer la décision", Valider = "Valider le lot dans RIG", Facturer = "Facturer les lots", Imprimer = "Imprimer les bordereaux";
+    internal const string Decider = "Enregistrer la décision", Valider = "Valider le lot", Facturer = "Facturer les lots", Imprimer = "Imprimer les bordereaux";
     internal const string SectionDebiteur = "Débiteur", SectionDecision = "Décision";
     internal const string ChampDecision = "Décision", ChampMotif = "Motif de rejet", ChampCommentaire = "Commentaire", ChampDateCommentaire = "Date du commentaire", ChampPubliable = "Publiable",
         ChampEntreprise = "Entreprise retenue", ChampNouvelle = "Nouvelle entreprise", ChampAdresse = "Adresse retenue", ChampSiren = "SIREN", ChampCivilite = "Civilité",
@@ -184,7 +184,7 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
         var restantes = (await RecuesAsync(geste.Base, geste.Transaction, [lot.Id], true, ct)).Count(x => x.Etat is not ("V" or "N"));
         return IssueGeste.Ecrit(
             $"Inscription {i.Numero} {decision.ToLowerInvariant()}{(nouvelle ? ", nouvelle entreprise créée" : "")}. " +
-            (restantes == 0 ? $"Le lot {lot.Numero} est traité : il peut être validé dans RIG." : $"Il reste {restantes} inscription{(restantes > 1 ? "s" : "")} à traiter dans le lot {lot.Numero}."),
+            (restantes == 0 ? $"Le lot {lot.Numero} est traité : il peut être validé." : $"Il reste {restantes} inscription{(restantes > 1 ? "s" : "")} à traiter dans le lot {lot.Numero}."),
             [idTexte], new TraceGeste("demande", $"l'inscription reçue {i.Numero} du lot {lot.Numero}", id.ToString(CultureInfo.InvariantCulture), "a modifie", avant,
                 new { Decision = decision, Motif = motif, Entreprise = entreprise, Commentaire = commentaire }));
     }

@@ -80,8 +80,6 @@ Serveur/Socle/Editions/FluxEtapesActes.cs	PARTIE	1	198ff225	conv-3072 : données
 Serveur/Socle/Editions/FluxEtapesActes.cs	PUBLICITE	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxEtapesActes.cs	VOIE_RECOURS	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/FluxEtapesJudiciaires.cs	BODACC	1	198ff225	conv-3072 : données des courriers les plus demandés
-Serveur/Socle/Editions/FluxEtapesJudiciaires.cs	NOTE_PROCEDURE	1	198ff225	conv-3072 : données des courriers les plus demandés
-Serveur/Socle/Editions/FluxSurveillancesRcs.cs	CODE_CHEF	1	198ff225	conv-3072 : données des courriers les plus demandés
 Serveur/Socle/Editions/ModelesCourriers.cs	DEMANDE_EDITION	1	198ff225	conv-3072 : dernière édition du modèle, pour l’essai sur un vrai dossier
 Serveur/Socle/Editions/MoteurEditions.cs	DEMANDE_EDITION	1	5e62f6ae	
 Serveur/Socle/Editions/MoteurEditions.cs	GED_RIG	1	5e62f6ae	
@@ -320,16 +318,13 @@ Serveur/Socle/Echanges/MessagesExtelia.cs	ENCAISSEMENT	1	plan-9ec7f16d lot 17
 Serveur/Socle/Echanges/SiteWebCommandes.cs	DEBITEUR_TRANSCOD_NUMDEB	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/TribunalDigital.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	8	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/TribunalDigital.cs	GED_RIG	1	plan-9ec7f16d lot 17	
-Serveur/Socle/EcransMain/AcceptationEnrolement.cs	DELIVRANCE	1	plan-9ec7f16d lot 17	
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	DEMAT_RPJC_ENR	2	plan-9ec7f16d lot 17	
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	MANDATAIRE	1	plan-9ec7f16d lot 17	
-Serveur/Socle/EcransMain/AcceptationEnrolement.cs	NOTE_PROCEDURE	1	plan-9ec7f16d lot 17	
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	PARTIE	2	plan-9ec7f16d lot 17	
 Serveur/Socle/Editions/FluxActesRares.cs	BODACC	2	plan-9ec7f16d lot 13	
 Serveur/Socle/Editions/FluxActesRares.cs	MESURE	1	plan-9ec7f16d lot 13	
 Serveur/Socle/Editions/FluxActesRares.cs	PREVENTION	1	plan-9ec7f16d lot 13	
 Serveur/Socle/Editions/FluxEtapesExpertise.cs	COMPTE_MESURE	1	plan-9ec7f16d lot 13	
-Serveur/Socle/Editions/FluxEtapesExpertise.cs	CONTRADICTOIRE	1	plan-9ec7f16d lot 13	
 Serveur/Socle/Editions/FluxEtapesExpertise.cs	DECISION_JUDICIAIRE	3	plan-9ec7f16d lot 13	
 Serveur/Socle/Editions/FluxEtapesExpertise.cs	ELEMENT_ACTIF	1	plan-9ec7f16d lot 13	
 Serveur/Socle/Editions/FluxEtapesExpertise.cs	MANDATAIRE	1	plan-9ec7f16d lot 13	

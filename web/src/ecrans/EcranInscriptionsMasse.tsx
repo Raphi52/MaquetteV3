@@ -21,7 +21,7 @@ import { MosaiqueDe } from './guichet/MosaiqueDe'
 
 const DEBITEUR = 'Débiteur', DECISION = 'Décision', LOT = 'Lot', RECUE = 'Inscription reçue'
 const ACCEPTEE = 'Acceptée', REJETEE = 'Rejetée'
-const DECIDER = 'Enregistrer la décision', VALIDER = 'Valider le lot dans RIG', IMPRIMER = 'Imprimer les bordereaux'
+const DECIDER = 'Enregistrer la décision', VALIDER = 'Valider le lot', IMPRIMER = 'Imprimer les bordereaux'
 
 /** Le mot de chaque ecran pour ce que le lot contient. */
 const motDe = (d: DescripteurEcranVue) => d.contenuDuLot ?? 'inscription'
@@ -250,7 +250,7 @@ function Recue({ d, id, fige, occupe, decider, imprimer }: {
               {entreprises.map((e, k) => (
                 <label key={`${e.cle} ${e.idAdresse}`} className={k === choisie ? 'rig-insm__choisi' : undefined}>
                   <input type="radio" name={`entreprise-${id}`} checked={k === choisie} onChange={() => { poserLigne(k); poser(DEBITEUR, { 'Entreprise retenue': e.cle, 'Nouvelle entreprise': '', ...(mot === 'surveillance' && e.idAdresse !== '' ? { 'Adresse retenue': e.idAdresse } : {}) }) }} />
-                  <span><b>{e.nom}</b>{e.nature && <> [{e.nature}]</>}<br />{e.adresse}</span>
+                  <span><b>{e.nom}</b>{e.nature && <> · {e.nature}</>}<br />{e.adresse}</span>
                   <span className={e.siren !== '' && e.siren !== v(DEBITEUR, 'SIREN') ? 'rig-insm__alerte' : undefined}>{e.siren || 'sans SIREN'}<br />{e.numero}</span>
                   <span>{e.inscriptions !== '' && `${e.inscriptions} inscription${Number(e.inscriptions) > 1 ? 's' : ''}`}
                     {e.procedure && <><br /><span className="rig-insm__alerte">procédure collective</span></>}{e.radie && <><br /><span className="rig-insm__alerte">radié</span></>}</span>

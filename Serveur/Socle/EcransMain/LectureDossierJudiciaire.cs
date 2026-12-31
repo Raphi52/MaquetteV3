@@ -114,10 +114,10 @@ public static class LectureDossierJudiciaire
         """;
 
     private const string RequeteParties = $"""
-        SELECT pa.PRT_ID_PRT, pa.PRT_QUALIF_PARTIE, qp.R_QUALIFPART_LIBELLE_ECRAN AS Qualite, COALESCE(NULLIF(LTRIM(RTRIM(pa.PRT_DESIGNATION)), ''), pa.PRT_NOM) AS Nom,
+        SELECT pa.PRT_ID_PRT, pa.PRT_QUALIF_PARTIE, qp.Libelle AS Qualite, COALESCE(NULLIF(LTRIM(RTRIM(pa.PRT_DESIGNATION)), ''), pa.PRT_NOM) AS Nom,
                pa.PRT_SIREN, s.NumeroGestion, s.Siren, {Designation} AS Designation
         FROM v2.PARTIE AS pa
-        LEFT JOIN v2.QUALIF_PARTIE AS qp ON qp.R_QUALIFPART_VALEUR = pa.PRT_QUALIF_PARTIE
+        LEFT JOIN pcol.QualitePartie AS qp ON qp.Code = pa.PRT_QUALIF_PARTIE
         LEFT JOIN rcs.Dossier AS s ON s.Id = pa.PRT_ID_DSRCS
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         WHERE pa.PRT_ID_INSTN = @id

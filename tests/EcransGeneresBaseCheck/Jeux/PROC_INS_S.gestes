@@ -34,7 +34,7 @@ resultat: refuse
 message: Le lot 90000004 est émis : ses surveillances ne se modifient plus.
 ---
 # 5. Valider un lot a traiter et un lot deja valide : chaque lot rouge a son motif, rien n'est ecrit. Jumeau : Apres, bloc 5.
-geste: Agir Valider le lot dans RIG
+geste: Agir Valider le lot
 ids: L1104001,L1104003
 resultat: refuse
 erreur: ligne L1104001 = Le lot 90000001 a encore des surveillances à traiter.

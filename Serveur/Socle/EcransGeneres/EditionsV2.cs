@@ -406,7 +406,7 @@ internal static class EditionsV2
     {
         var editions = new List<EditionGeste>();
         while (await r.ReadAsync(ct))
-            editions.Add(new EditionGeste(FormeLigne.Texte(r, "Document").Trim(), FormeLigne.Texte(r, "Destinataire").Trim(),
+            editions.Add(new EditionGeste(Editions.MoteurModelesHtml.NomClair(FormeLigne.Texte(r, "Document").Trim()), FormeLigne.Texte(r, "Destinataire").Trim(),
                                           FormeLigne.Texte(r, "Lot").Trim(), Phase(FormeLigne.Texte(r, "Phase").Trim()))
             {
                 IdEdition = r.GetInt32(0), Produite = r["Produite"] is true,

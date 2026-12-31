@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using RigV3.Bancs;
 using RigV3.Base;
@@ -42,6 +43,7 @@ internal static partial class BancDemat
             serveur.Remove("Data Source");
             serveur.Remove("Initial Catalog");
             var horloge = new HorlogeDuSoir();
+            var log = new ErreursDuSoir();
             InterconnexionJuridictions Service(string? greffes)
             {
                 var c = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
@@ -49,7 +51,7 @@ internal static partial class BancDemat
                     [CatalogueGreffes.CleAuthentification] = serveur.ConnectionString, ["Exploitation:InterconnexionJuridictions:Greffes"] = greffes, [EnvoiAvisRcsBanqueDeFrance.CleDossierSortie] = sortie,
                 }).Build();
                 var b = new BaseRig(v3.Connexion);
-                return new InterconnexionJuridictions(new SocleDeNuit(new CatalogueGreffes(b, c), b, new JournalErreurs(b, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), new DistributeurNumeros(), c, horloge));
+                return new InterconnexionJuridictions(new SocleDeNuit(new CatalogueGreffes(b, c), b, new JournalErreurs(b, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), new DistributeurNumeros(), c, horloge), log);
             }
             var fiche = (await new CatalogueGreffes(new BaseRig(v3.Connexion), new ConfigurationBuilder().Build()).LireAsync(Greffe))!;
             async Task<int> Passer(InterconnexionJuridictions s)
@@ -97,10 +99,30 @@ internal static partial class BancDemat
             var second = await TransportFichiers.DeposerAsync(cn, reglages, () => horloge.Local, default);
             exiger(dus == 0 && await Compter("edi.FluxSortant") == total && await Compter("edi.FichierSortant") == 6 && second.Deposes.Count == 0 && Directory.GetFiles(depot).Length == 0,
                 $"interconnexion, le soir rejoué : aucun flux, aucun fichier, aucune remise de plus ({await Compter("edi.FluxSortant") - total} flux, {await Compter("edi.FichierSortant") - 6} fichier, en {montre.Elapsed.TotalSeconds:0.0} s)");
+
+            // Une ligne en échec : l'erreur entière est signalée, la ligne reste à envoyer, les autres partent (SOC-017 CA03).
+            var remises = (await Lignes(v3.Connexion, "SELECT TOP (2) i.Id i FROM pcol.Instance i WHERE i.EstEnvoyeeExperian = 1 AND EXISTS (SELECT 1 FROM edi.FluxSortant x WHERE x.CodeEdi = 'INTERJCT_AFFAIRE' AND x.RigId = i.Id) ORDER BY i.Id")).Select(l => (int)l["i"]!).ToList();
+            await Jouer(v3.Connexion, $"UPDATE pcol.Instance SET EstEnvoyeeExperian = 0 WHERE Id IN ({string.Join(", ", remises)}); DELETE FROM soc.PassageTraitement");
+            await Jouer(v3.Connexion, $"CREATE TRIGGER pcol.PanneDuBanc ON pcol.Instance AFTER UPDATE AS IF EXISTS (SELECT 1 FROM inserted WHERE Id = {remises[0]}) THROW 50001, 'panne du banc', 1;");
+            var avant = log.Recues.Count;
+            await Passer(allume);
+            exiger(avant == 0 && log.Recues is [SqlException { Number: 50001 } panne] && panne.StackTrace!.Contains(nameof(InterJuridictions.EcrireAsync), StringComparison.Ordinal)
+                    && await Compter($"pcol.Instance WHERE Id = {remises[0]} AND EstEnvoyeeExperian = 0") == 1 && await Compter($"pcol.Instance WHERE Id = {remises[1]} AND EstEnvoyeeExperian = 1") == 1
+                    && await Compter($"soc.ErreurTechnique WHERE Message LIKE '%la ligne {remises[0]} n''est pas extraite%panne du banc%'") == 1,
+                $"interconnexion, une affaire en échec : signalée une fois avec sa pile, encore à envoyer, l'autre partie ({log.Recues.Count} erreur(s) : {string.Join(" / ", log.Recues.Select(e => e.Message))})");
         }
         finally { Directory.Delete(tmp, recursive: true); }
 
         async Task<int> Compter(string quoi) => Convert.ToInt32((await Lignes(v3.Connexion, $"SELECT COUNT(*) n FROM {quoi}")).Single()["n"], CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Les exceptions que le passage signale : entières, leur pile comprise.</summary>
+    private sealed class ErreursDuSoir : ILogger<InterconnexionJuridictions>
+    {
+        public readonly List<Exception> Recues = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel niveau) => true;
+        public void Log<TState>(LogLevel niveau, EventId evenement, TState state, Exception? e, Func<TState, Exception?, string> formater) { if (e is not null) Recues.Add(e); }
     }
 
     /// <summary>L'heure de Paris que le banc choisit.</summary>

@@ -210,7 +210,7 @@ internal static partial class BancDemat
         await commune.OpenAsync();
         var x = InterJuridictions.Extractions.Single(e => e.Code == nom);
         montre.Restart();
-        var (nombre, erreurs) = await InterJuridictions.ExtraireAsync(commune, cn, Greffe, x, () => DateTime.Now, default);
+        var (nombre, erreurs) = await InterJuridictions.ExtraireAsync(commune, cn, Greffe, x, () => DateTime.Now, _ => { }, default);
         var fichier = await InterJuridictions.ConstruireAsync(commune, Greffe, x, null, erreurs, () => DateTime.Now, default);
         Console.WriteLine($"  {nom} : V3 {nombre} flux en {montre.Elapsed.TotalSeconds:0.0} s, {fichier}");
         exiger(!erreurs.Any(e => e.Contains("n'est pas extraite", StringComparison.Ordinal)), $"{nom} : aucune ligne en échec" + string.Concat(erreurs.Take(5).Select(e => "\n    " + e)));
@@ -256,7 +256,7 @@ internal static partial class BancDemat
         exiger(refait == texteV2, $"{nom} : le fichier de RIG v2 ({texteV2.Length} caractères) refait à l'identique depuis ses flux" + string.Concat(EcartsDeTexte(texteV2, refait).Take(6).Select(e => "\n    " + e)));
 
         // 6. Le même soir, une seconde fois : ce qui reste à envoyer (une décision à venir) ne repart pas.
-        var (encore, _) = await InterJuridictions.ExtraireAsync(commune, cn, Greffe, x, () => DateTime.Now, default);
+        var (encore, _) = await InterJuridictions.ExtraireAsync(commune, cn, Greffe, x, () => DateTime.Now, _ => { }, default);
         exiger(encore == 0 && await InterJuridictions.ConstruireAsync(commune, Greffe, x, null, [], () => DateTime.Now, default) is null, $"{nom} : rejoué, {encore} flux de plus");
     }
 
@@ -344,6 +344,9 @@ internal static partial class BancDemat
         foreach (var t in Inscrits.Where(lues.Contains)) await BancBanqueDeFrance.CopierAsync(source, null, cn, t, "1 = 1");
         // VerserRegleAsync vise un non-inscrit par son numéro de RIG v2 décalé ; jeu.NonInscrit lui en a donné un autre.
         await Jouer(cn, "UPDATE p SET IdDossier = d.Id FROM pcol.ProcedureCollective AS p JOIN rcs.Dossier AS d ON d.Genre = N'NonInscrit' AND d.IdV2 = p.IdDossier - 1500000000 WHERE p.IdDossier > 1500000000");
+        // Un parquetier de même : la règle garde son numéro de RIG v2, jeu.ParquetierV2 l'a rangé sous un autre (Communs/LiensDuJeu.Organes.cs).
+        foreach (var (cible, lien) in regles.SelectMany(r => r.Liens.Where(l => l.TableV2Visee == Organes.Parquetier.V2).Select(l => (r.Cible, l.Colonne))))
+            await Jouer(cn, $"UPDATE x SET {lien} = q.Id FROM {cible} AS x JOIN pcol.Parquetier AS q ON q.Numero = x.{lien}");
         // Les réglages du greffe se reprennent hors des règles d'import (Reprise).
         foreach (var l in await Lignes(source, "SELECT PARAM_CODE c, MIN(PARAM_VALEUR) v FROM dbo.PARAMETRAGE WHERE PARAM_CODE = 'DJ_OCCULTATION_PAR_DEFAUT' GROUP BY PARAM_CODE"))
             await Jouer(cn, $"DELETE FROM soc.Reglage WHERE Code = N'{l["c"]}'; INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (N'{l["c"]}', N'', N'{((string?)l["v"] ?? "").Replace("'", "''", StringComparison.Ordinal)}')");

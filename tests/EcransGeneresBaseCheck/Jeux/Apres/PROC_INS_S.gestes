@@ -37,13 +37,13 @@ ids: S1104104
 valeur: Décision › Décision = Rejetée
 valeur: Décision › Motif de rejet = 10 · Surveillance impossible car société radiée
 resultat: fait
-message: Surveillance 8104 rejetée. Le lot 90000001 est traité : il peut être validé dans RIG.
+message: Surveillance 8104 rejetée. Le lot 90000001 est traité : il peut être validé.
 controle: SELECT CONCAT(l.ISLOT_ETAT_TRAITEMENT, '|', d.ISDEB_ETAT_TRAITEMENT, '|', d.ISDEB_TYPE_MOUVEMENT, '|', ISNULL(d.ISDEB_ID_RPRTR, 0)) FROM v2.EDI_IS_DEBITEUR AS d JOIN v2.EDI_IS_LOT AS l ON l.ISLOT_ID_ISLOT = d.ISDEB_ID_ISLOT WHERE d.ISDEB_ID_ISDEB = 1104104 => T|N|10|0
 ---
 # 5. Valider les deux lots traites et un lot deja valide : les deux premiers passent, le troisieme est rouge. Une demande INS_S validee par lot.
-geste: Agir Valider le lot dans RIG
+geste: Agir Valider le lot
 ids: L1104001,L1104002,L1104003
 resultat: fait
-message: Lots n° 90000001, 90000002 validés dans RIG.
+message: Lots n° 90000001, 90000002 validés.
 erreur: ligne L1104003 = Le lot 90000003 est déjà validé.
 controle: SELECT STRING_AGG(CONCAT(l.ISLOT_ETAT_TRAITEMENT, '|', d.CodeFonction, '|', d.Etat, '|', d.Nom), ',') WITHIN GROUP (ORDER BY l.ISLOT_ID_ISLOT) FROM v2.EDI_IS_LOT AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.ISLOT_ID_DMND WHERE l.ISLOT_ID_ISLOT IN (1104001, 1104002) => V|INS_S|V|Validation du lot n° 90000001,V|INS_S|V|Validation du lot n° 90000002

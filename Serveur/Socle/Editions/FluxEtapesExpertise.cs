@@ -209,7 +209,7 @@ internal sealed partial class ExtractionJudiciaire
           .Ult("Vu l'acte de saisine", await VuActeDeSaisineAsync(id, T(i, "INSTN_CODE_ACTE_PROCE")))
           .Ult("Code Affaire texte de loi", FluxModelesHtml.Texte(await Scalaire("SELECT TexteLoi AS R_CODEAFFAIR_TEXTES_LEGAUX FROM pcol.TypeAffaire WHERE Code = @c", ("@c", T(i, "INSTN_CODE_AFFAIRE")))))
           .Ult("Dev Edition Contradictoire", FluxModelesHtml.Texte(await Scalaire("""
-              SELECT TOP 1 R_CONTRADICT_DEVELOPPE_EDIT FROM v2.DECISION_JUDICIAIRE INNER JOIN v2.CONTRADICTOIRE ON DCJDC_CONTRADICTOIRE = R_CONTRADICT_VALEUR WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_DATE_PREVUE DESC
+              SELECT TOP 1 Contradictoire.LibelleDeveloppe FROM v2.DECISION_JUDICIAIRE INNER JOIN pcol.Contradictoire ON DCJDC_CONTRADICTOIRE = Contradictoire.Code WHERE DCJDC_ID_INSTN = @i ORDER BY DCJDC_DATE_PREVUE DESC
               """, ("@i", id))));
         var calendrier = await Ligne("""
             SELECT TOP 1 a.DateAudience, REPLACE(a.Heure, ':', 'h') AS Heure FROM pcol.AppelAffaire AS p INNER JOIN pcol.Audience AS a ON p.IdAudience = a.Id INNER JOIN pcol.TypeClassement AS t ON t.Code = p.TypeClassement

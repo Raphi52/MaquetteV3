@@ -988,10 +988,14 @@ public static class MoteurModelesHtml
                             maintenant, max);
     }
 
+    /// <summary>Le libelle d'un document tel que l'agent le lit. RIG v2 nomme l'etat d'endettement par son geste (« Editer un état d'inscriptions -
+    /// nouvelle génération », EcritureCommandesWeb.LibelleEtat) : la base garde ce libelle, que RIG v2 relit ; l'ecran et le fichier disent son titre.</summary>
+    public static string NomClair(string libelle) => libelle == EcransMain.EcritureCommandesWeb.LibelleEtat ? "État certifié d'inscriptions" : libelle;
+
     /// <summary>Le nom du document : son libelle, en nom de fichier, « .doc » (une archive web que Word ouvre comme RIG v2 ouvrait son HTML).</summary>
     public static string NomFichier(string libelle)
     {
-        var propre = new string([.. libelle.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) || char.IsControl(ch) ? ' ' : ch)]).Trim();
+        var propre = new string([.. NomClair(libelle).Select(ch => Path.GetInvalidFileNameChars().Contains(ch) || char.IsControl(ch) ? ' ' : ch)]).Trim();
         return (propre.Length > 80 ? propre[..80].Trim() : propre.Length == 0 ? "document" : propre) + ".doc";
     }
 }

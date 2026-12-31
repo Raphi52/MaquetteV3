@@ -50,7 +50,7 @@ describe('Saisie : les éditions d’une demande validée et leur document produ
       'EcranGenere.Lignes': () => base, 'EcranGenere.EditionsDemande': () => editions,
       'EcranGenere.OuvrirEdition': (id: unknown) => id === 11
         ? { mode: 'pdf', message: null, document: { type: 'application/pdf', pages: [btoa('%PDF-1.4')], motif: null } }
-        : { mode: 'word', message: '« certificat.doc » est ouvert dans son logiciel (Word pour un document .doc, comme RIG v2).', document: null },
+        : { mode: 'word', message: '« certificat.doc » est ouvert dans une fenêtre à part.', document: null },
     })
     const { container } = render(<EcranGenere descripteur={dca} />)
     fireEvent.click(await waitFor(() => { const l = container.querySelector('.rig-eg-ligne--ouvrable'); expect(l).not.toBeNull(); return l! }))

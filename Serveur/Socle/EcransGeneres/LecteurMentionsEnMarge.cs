@@ -140,7 +140,7 @@ internal sealed class LecteurMentionsEnMarge : IRechercheEcran, IFicheEcran, ICh
             [
                 CriteresConsultation.Tableau(ChampDebiteurs, ["Civilité", "Désignation", "Dénomination", "Siren"],
                     await CriteresConsultation.SousListeAsync(baseGreffe, Debiteurs,
-                        d => [FormeLigne.Texte(d, "Civilite"), FormeLigne.Texte(d, "Designation"), FormeLigne.Texte(d, "Denomination"), FormeLigne.Texte(d, "Siren")],
+                        d => [FormeLigne.Texte(d, "Civilite") is var civilite && civilite == EntreeRepertoire.CiviliteMorale ? EntreeRepertoire.Morale : civilite, FormeLigne.Texte(d, "Designation"), FormeLigne.Texte(d, "Denomination"), FormeLigne.Texte(d, "Siren")],
                         ct, new SqlParameter("@i", inscription))),
                 CriteresConsultation.Tableau(ChampBiens, ["Type de bien", "Catégorie", "Description du bien", "Quantité", "Valeur"],
                     await CriteresConsultation.SousListeAsync(baseGreffe, Biens,

@@ -683,7 +683,7 @@ internal sealed partial class ExtractionJudiciaire
                 // « Gestion du type de solution » : la date de la solution est celle du plan (continuation, cession) ou de la liquidation.
                 .Ult("Date du plan", codeSolution.StartsWith("CT", StringComparison.Ordinal) || codeSolution.StartsWith("CS", StringComparison.Ordinal) ? solution : "")
                 .Ult("Date de la liquidation", codeSolution.StartsWith("LIJI", StringComparison.Ordinal) ? solution : "")
-                .Ult("Dernière NP", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = @p ORDER BY NTPRC_NUM_ORDRE DESC", ("@p", pc["PRCLL_ID_PRCLL"]!))));
+                .Ult("Dernière NP", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) Texte FROM pcol.Note WHERE IdProcedure = @p ORDER BY NumeroOrdre DESC", ("@p", pc["PRCLL_ID_PRCLL"]!))));
         }
         var siren = await EntrepriseAsync(etape.Operation("Entreprise de la PC"), pc?.GetValueOrDefault("PRCLL_ID_RPRTR"));
         await DossierRcsAsync(etape.Operation("Infos Dossier RCS"), pc, siren);
@@ -926,7 +926,7 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("Lib Type Prevention", await Reference("TYPE_PRV", "TYPEPRV", T(p, "PREVE_TYPE_PRV"))).Ult("Adresse", await AdresseLignes(p["PREVE_ID_ADRBS"]))
                 .Ult("Adresse Ligne", await AdresseLigne(p["PREVE_ID_ADRBS"])).Ult("Lib Code Solution", await Reference("CODE_SOLUTION", "CODESOLUTI", code)).Ult("CodeSolution", code)
                 .Ult("Num RM", T(p, "PREVE_NUM_RM")).Ult("Nombre etablissements", T(p, "PREVE_NOMBRE_ETABLISSEMENT"))
-                .Ult("Dernière NP", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) NTPRC_TEXTE_NOTE FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PREVE = @p ORDER BY NTPRC_NUM_ORDRE DESC", ("@p", p["PREVE_ID_PREVE"]!))))
+                .Ult("Dernière NP", FluxModelesHtml.Texte(await Scalaire("SELECT TOP (1) Texte FROM pcol.Note WHERE IdPrevention = @p ORDER BY NumeroOrdre DESC", ("@p", p["PREVE_ID_PREVE"]!))))
                 .Ult("Lib Liquidation Redressement", code.StartsWith("LIJI", StringComparison.Ordinal) || code.StartsWith("LJ", StringComparison.Ordinal) ? "liquidation" : "redressement")
                 .Ult("AbregeClient", p["PREVE_ID_CLIEN"] is int client ? FluxModelesHtml.Texte(await Scalaire("SELECT Abrege FROM rec.Client WHERE Id = @c", ("@c", client))) : "");
         }

@@ -71,7 +71,7 @@ internal static class SurveillancesRecuesV2
     private static string T(SqlDataReader r, string colonne) => FormeLigne.Texte(r, colonne).Trim();
 }
 
-/// <summary>Les gestes : « Enregistrer la décision » sur une surveillance (EdiIsUpdateDebiteur.sql), « Valider le lot dans RIG » (EdiIsInsertAffaireArriveeDemandeLigneRappGene.sql).</summary>
+/// <summary>Les gestes : « Enregistrer la décision » sur une surveillance (EdiIsUpdateDebiteur.sql), « Valider le lot » (EdiIsInsertAffaireArriveeDemandeLigneRappGene.sql).</summary>
 internal sealed class EcrivainSurveillancesRecues : IEcrivainEcran
 {
     // Les messages de frmDebiteurs.vb, VerifierElementObligatoire.
@@ -172,7 +172,7 @@ internal sealed class EcrivainSurveillancesRecues : IEcrivainEcran
             new SqlParameter("@l", lot.Id));
         var restantes = (await SurveillancesRecuesV2.RecuesAsync(geste.Base, geste.Transaction, lot.Id, true, ct)).Count(x => x.Etat == "A");
         return IssueGeste.Ecrit($"Surveillance {s.Numero} {decision.ToLowerInvariant()}{(accepte && nouvelle ? ", nouvelle entreprise créée" : "")}. " +
-            (restantes == 0 ? $"Le lot {lot.Numero} est traité : il peut être validé dans RIG." : $"Il reste {restantes} surveillance{(restantes > 1 ? "s" : "")} à traiter dans le lot {lot.Numero}."), [idTexte],
+            (restantes == 0 ? $"Le lot {lot.Numero} est traité : il peut être validé." : $"Il reste {restantes} surveillance{(restantes > 1 ? "s" : "")} à traiter dans le lot {lot.Numero}."), [idTexte],
             new TraceGeste("demande", $"la surveillance reçue {s.Numero} du lot {lot.Numero}", id.ToString(CultureInfo.InvariantCulture), "a modifie", new { s.Etat, s.IdEntreprise },
                 new { Decision = decision, Motif = motif, Entreprise = entreprise, Adresse = accepte ? adresse : null }));
     }
@@ -205,7 +205,7 @@ internal sealed class EcrivainSurveillancesRecues : IEcrivainEcran
             traces.Add(new TraceGeste("demande", $"le lot de surveillances {lot.Numero}", lot.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = SurveillancesRecuesV2.LibelleEtat(lot.Etat) },
                 new { Etat = SurveillancesRecuesV2.LibelleEtat("V"), Demande = demande.Numero }));
         }
-        return new IssueGeste.Fait($"{(bons.Count > 1 ? "Lots" : "Lot")} n° {string.Join(", ", bons.Select(l => l.Numero))} validé{(bons.Count > 1 ? "s" : "")} dans RIG.", [.. traces], [.. bons.Select(Cle)]) { Erreurs = [.. rouges] };
+        return new IssueGeste.Fait($"{(bons.Count > 1 ? "Lots" : "Lot")} n° {string.Join(", ", bons.Select(l => l.Numero))} validé{(bons.Count > 1 ? "s" : "")}.", [.. traces], [.. bons.Select(Cle)]) { Erreurs = [.. rouges] };
     }
 }
 

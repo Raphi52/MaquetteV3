@@ -359,7 +359,7 @@ valeur: Notes › Origine de la note = Banc lot 30
 valeur: Notes › Texte de la note = Note de test MPC
 resultat: fait
 message: PC 2027P16103 enregistrée dans la base du greffe ; note n° 1 ajoutée.
-controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_ORIGINE_NOTE, '|', NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE, '|', CAST(NTPRC_DIFFUSABLE AS int)) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 1 => 2026-02-21|Banc lot 30|Note de test MPC|1|0
+controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_ORIGINE_NOTE, '|', NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 1 => 2026-02-21|Banc lot 30|Note de test MPC|1
 ---
 # 26. Deuxieme note de la meme PC : elle s'ajoute A LA SUITE (numero d'ordre 2), sans renumeroter la premiere.
 geste: Enregistrer
@@ -368,8 +368,8 @@ valeur: Notes › Origine de la note = Banc lot 30 bis
 valeur: Notes › Texte de la note = Deuxieme note MPC
 resultat: fait
 message: PC 2027P16103 enregistrée dans la base du greffe ; note n° 2 ajoutée.
-controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2
-controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 2 => Deuxieme note MPC|2
+controle: SELECT COUNT(*) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 => 2
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 2 => Deuxieme note MPC|2
 ---
 # 27. Jumeau : une date de note ILLISIBLE : refus, la date en rouge ; rien n'est ecrit (toujours deux notes sur la PC).
 geste: Enregistrer
@@ -379,7 +379,7 @@ valeur: Notes › Texte de la note = Note refusee
 resultat: refuse
 message: « Date de la note » : date illisible (2026-13-45).
 erreur: Notes › Date de la note = « Date de la note » : date illisible (2026-13-45).
-controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2
+controle: SELECT COUNT(*) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 => 2
 ---
 # 28. LOT 30 (MPC) : une NOTE de PREVENTION (NTPRC_ID_PREVE, NoteProcedure.Sauve, OPE_NOTE : prevention.AddNoteProcedure) sur R-1316201 : premiere note de la
 #     prevention, numero d'ordre 1 ; aucune demande (une prevention n'est jamais facturee a la modification, PROC_MPC.cs:501-502).
@@ -390,8 +390,8 @@ valeur: Notes › Origine de la note = Banc lot 30 prevention
 valeur: Notes › Texte de la note = Note de test prevention
 resultat: fait
 message: Prévention 2027V16201 enregistrée dans la base du greffe ; note n° 1 ajoutée.
-controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PREVE = 1316201 AND NTPRC_TEXTE_NOTE = 'Note de test prevention' => 2026-02-22|Note de test prevention|1
-controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316201 => 0
+controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM jeu.NoteV2 WHERE NTPRC_ID_PREVE = 1316201 AND NTPRC_TEXTE_NOTE = 'Note de test prevention' => 2026-02-22|Note de test prevention|1
+controle: SELECT COUNT(*) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316201 => 0
 ---
 # 29. LOT 30 (MPC, 09/12/2026) : un evenement SURVENU « avec depot PC » sur une PREVENTION (D15FAC, categorie S5C a certificat d'office) : son certificat
 #     est celui d'une prevention, parametre DEPOT_PRV (OPE_DEPOT.cs:254-256), absent de la base du banc : RIG v2 ne peut pas le poser (la creation de
@@ -540,9 +540,9 @@ valeur: Notes › N° de la note = 2
 valeur: Notes › Texte de la note = Deuxieme note MPC modifiee
 resultat: fait
 contient: note n° 2 modifiée
-controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE, '|', NTPRC_ORIGINE_NOTE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 2 => Deuxieme note MPC modifiee|2|Banc lot 30 bis
-controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_TEXTE_NOTE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 1 => 2026-02-21|Note de test MPC
-controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 2
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE, '|', NTPRC_ORIGINE_NOTE) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 2 => Deuxieme note MPC modifiee|2|Banc lot 30 bis
+controle: SELECT CONCAT(CONVERT(varchar(10), NTPRC_DATE, 23), '|', NTPRC_TEXTE_NOTE) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_NUM_ORDRE = 1 => 2026-02-21|Note de test MPC
+controle: SELECT COUNT(*) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 => 2
 ---
 # 32. LOT 30 (MPC) : la note n° 1 se SUPPRIME (« Supprimer la note ») ; la note n° 2 prend le n° 1 (OPE_NOTE.cs:121-130 : renumerotation 1..n).
 geste: Enregistrer
@@ -551,8 +551,8 @@ valeur: Notes › N° de la note = 1
 valeur: Notes › Supprimer la note = oui
 resultat: fait
 contient: note n° 1 supprimée
-controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 1
-controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
+controle: SELECT COUNT(*) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 => 1
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
 ---
 # 33. Jumeau : « Supprimer la note » SANS n° : refus, le n° en rouge ; rien n'est ecrit (la note reste).
 geste: Enregistrer
@@ -561,7 +561,7 @@ valeur: Notes › Supprimer la note = oui
 resultat: refuse
 message: « N° de la note » : indiquez la note à supprimer.
 erreur: Notes › N° de la note = « N° de la note » : indiquez la note à supprimer.
-controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => 1
+controle: SELECT COUNT(*) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 => 1
 ---
 # 34. Jumeau : un n° de note qui n'existe pas (5, la PC n'en a qu'une) : refus, le n° en rouge ; rien n'est ecrit.
 geste: Enregistrer
@@ -571,7 +571,7 @@ valeur: Notes › Texte de la note = Note inconnue
 resultat: refuse
 message: « N° de la note » : la PC 2027P16103 n'a pas de note n° 5.
 erreur: Notes › N° de la note = « N° de la note » : la PC 2027P16103 n'a pas de note n° 5.
-controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
 ---
 # 35. Jumeau : la note restante VIDEE de sa date, de son origine et de son texte : refus (une note vide ne s'enregistre pas ; pour l'effacer, on coche
 #     « Supprimer la note ») ; le texte en rouge ; rien n'est ecrit.
@@ -584,7 +584,7 @@ valeur: Notes › Texte de la note =
 resultat: refuse
 message: « Texte de la note » : une note vide ne s'enregistre pas (pour en effacer une, cochez « Supprimer la note »).
 erreur: Notes › Texte de la note = « Texte de la note » : une note vide ne s'enregistre pas (pour en effacer une, cochez « Supprimer la note »).
-controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
+controle: SELECT CONCAT(NTPRC_TEXTE_NOTE, '|', NTPRC_NUM_ORDRE) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 => Deuxieme note MPC modifiee|1
 ---
 # 36. LES CHIFFRES ECONOMIQUES d'une PC qui n'en a pas (ETP_CHIFFRES_PC) : la fiche les ecrit dans v2.CHIFFRES_PC, une ligne CREEE a la premiere saisie
 #     (RIG v2 n'enregistre les chiffres que modifies, ProcedureCollective.cs:3156), devise EUR, cases non saisies a faux (NOT NULL dans RIG_DEV).
@@ -1960,7 +1960,7 @@ valeur: Notes › Texte de la note = note du lot 48 avant l'instance
 resultat: fait
 contient: instance MPC GAMMA ouverte dans l'onglet « Modifier une instance »
 ouvre: PROC_MJUD = Contentieux › 1316303@MPC › MPC GAMMA
-controle: SELECT COUNT(*) FROM v2.NOTE_PROCEDURE WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_TEXTE_NOTE = 'note du lot 48 avant l''instance' => 1
+controle: SELECT COUNT(*) FROM jeu.NoteV2 WHERE NTPRC_ID_PRCLL = 1316103 AND NTPRC_TEXTE_NOTE = 'note du lot 48 avant l''instance' => 1
 ---
 # 183. LOT 38 DU PLAN-9ec7f16d, P6 : la PC facturee (reglage « F » du bloc 5, client divers MPCDIV) modifiee SANS article, « Rien à facturer » coche : la demande, aucune facture. Avant : « Aucun article facturé », rien d'autre.
 geste: Enregistrer

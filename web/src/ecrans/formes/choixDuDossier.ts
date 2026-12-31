@@ -111,8 +111,8 @@ export const caseDeLigne = (champ: ChampEcranVue, ligne: LigneEditable, listes: 
 export const listeSansObjet = (champ: ChampEcranVue, valeur: string, choix: ChoixEcranVue | null) =>
   champ.type === 'ListeEditable' && !!choix?.dossier && (champ.inscrits?.length ?? 0) > 0 && !champ.ajouter && lireLignes(valeur).length === 0
 
-/** « Gérant (GERAN) » ; un code qui dit deja son libelle, le libelle seul. */
-export const direCode = (c: CodeVue) => (pareil(c.code, c.libelle) ? c.libelle : `${c.libelle} (${c.code})`)
+/** « Gérant (GERAN) » ; un code qui dit deja son libelle, ou une liste sans codes (endettement), le libelle seul. */
+export const direCode = (c: CodeVue) => (c.libelleSeul || pareil(c.code, c.libelle) ? c.libelle : `${c.libelle} (${c.code})`)
 
 /** Le code que designe un texte : le code lui-meme, son libelle, ou les deux comme la liste les montre ; undefined : aucun, ou plusieurs. */
 export function codeDe(texte: string, codes: readonly CodeVue[]): CodeVue | undefined {

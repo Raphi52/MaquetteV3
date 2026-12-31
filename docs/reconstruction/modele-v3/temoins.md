@@ -77,7 +77,8 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-main/{greffe}/redaction | * | `lignes[].imprimable` | 500 | l'impression légale est possible, champ neuf | lot 20 du plan-30d57fd7 |
 | GET /ecrans-main/{greffe}/redaction | * | `lignes[].remettable` | 500 | une expédition ou une copie est possible, champ neuf | lot 20 du plan-30d57fd7 |
 | GET /ecrans-main/{greffe}/redaction | * | `lignes[].signee` | 500 | une grosse est possible, champ neuf | lot 20 du plan-30d57fd7 |
-| GET /socle/supervision/etat | * | `planifies[]` | 4 | traitements neufs : coffre-fort et indicateurs Infogreffe (lot 20), registres européens et hypothèques maritimes (lot 19) | lot 20 du plan-30d57fd7 |
+| GET /socle/supervision/etat | * | `planifies[]` | 4 | traitements neufs : coffre-fort et indicateurs Infogreffe (lot 20), notification BRIS et hypothèques maritimes, sans rapport avec la base | lot 20 du plan-30d57fd7, commits ba9da6ed et 1cd72a79 |
+| GET /ecrans-main/{greffe}/redaction/listes | * | `(ordre) [].valeurs[]` | 1 | les huit sens d'une décision sont triés par code dans une table au format Unicode (pcol.SensDecision) : le tiret de « AC-DI » s'y range autrement ; ce sont les mêmes codes | lot 31 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

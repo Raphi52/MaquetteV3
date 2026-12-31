@@ -1,5 +1,5 @@
 # « Transférer des inscriptions » : à l'ouverture, les trente derniers jours d'inscriptions, une ligne par débiteur (données : PROC_TRA_INS.sql). Les autres viennent d'une recherche.
-DEPART DU BANC | Inscription 2026C920009 · Crédit bail · du {J-0} · jusqu'au 12/05/2100 · SIREN 511 060 301 · PRETEUR DU BANC | Inscriptions | AFaire | []
-ARRIVEE DU BANC | Inscription 2026C920009 · Crédit bail · du {J-0} · jusqu'au 12/05/2100 · SIREN 511 060 302 · PRETEUR DU BANC | Inscriptions | AFaire | []
-DEPART DU BANC | Inscription 2026C920007 · Crédit bail · du {J-0} · jusqu'au 10/05/2100 · SIREN 511 060 301 · PRETEUR DU BANC | Inscriptions | AFaire | []
-DEPART DU BANC | Inscription 2026C920006 · Crédit bail · du {J-0} · jusqu'au 09/05/2100 · SIREN 511 060 301 · PRETEUR DU BANC | Inscriptions | AFaire | []
+DEPART DU BANC | Inscription 2026C920009 · Crédit-bail · du {J-0} · jusqu'au 12/05/2100 · SIREN 511 060 301 · PRETEUR DU BANC | Inscriptions | AFaire | []
+ARRIVEE DU BANC | Inscription 2026C920009 · Crédit-bail · du {J-0} · jusqu'au 12/05/2100 · SIREN 511 060 302 · PRETEUR DU BANC | Inscriptions | AFaire | []
+DEPART DU BANC | Inscription 2026C920007 · Crédit-bail · du {J-0} · jusqu'au 10/05/2100 · SIREN 511 060 301 · PRETEUR DU BANC | Inscriptions | AFaire | []
+DEPART DU BANC | Inscription 2026C920006 · Crédit-bail · du {J-0} · jusqu'au 09/05/2100 · SIREN 511 060 301 · PRETEUR DU BANC | Inscriptions | AFaire | []

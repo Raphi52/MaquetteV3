@@ -45,7 +45,7 @@ valeur: Bateau › Nom = Goéland du banc
 valeur: Bateau › Port = LR
 valeur: Bateau › Domaine de commerce = PLAISANCE
 valeur: Bateau › Longueur = 9,75
-valeur: Copropriété › Copropriétaires = [{"Civilité":"PM","Nom ou raison sociale":"ARMEMENT NEUF","SIREN":"912 003 035","Forme juridique":"SARL","Part (%)":"33,33","Gérant":"oui","Adresse":"1 quai Neuf","Code postal":"17000","Ville":"La Rochelle"},{"Civilité":"MR","Nom ou raison sociale":"PETIT","Prénoms":"Jean","Part (%)":"33,33"},{"Civilité":"PM","Nom ou raison sociale":"SECOND ARMEMENT","Part (%)":"33,34"}]
+valeur: Copropriété › Copropriétaires = [{"Civilité":"PM","Nom ou raison sociale":"ARMEMENT NEUF","SIREN":"912 003 506","Forme juridique":"SARL","Part (%)":"33,33","Gérant":"oui","Adresse":"1 quai Neuf","Code postal":"17000","Ville":"La Rochelle"},{"Civilité":"MR","Nom ou raison sociale":"PETIT","Prénoms":"Jean","Part (%)":"33,33"},{"Civilité":"PM","Nom ou raison sociale":"SECOND ARMEMENT","Part (%)":"33,34"}]
 resultat: fait
 message: Navire GOÉLAND DU BANC (LR7005) enregistré.
 controle: SELECT CONCAT(EstNavire, '|', EstDerniere, '|', Abrege, '|', Port, '|', DomaineCommerce, '|', FORMAT(Longueur, '0.##', 'en-US')) FROM rcs.Navire WHERE NumeroEnregistrement = 'LR7005' => 1|1|LR7005|LR|PLAISANCE|9.75

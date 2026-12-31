@@ -47,11 +47,11 @@ ids: I1101104
 valeur: Décision › Décision = Rejetée
 valeur: Décision › Motif de rejet = 67
 resultat: fait
-contient: Le lot E9001 est traité : il peut être validé dans RIG.
+contient: Le lot E9001 est traité : il peut être validé.
 controle: SELECT IMLOT_ETAT_TRAITEMENT FROM v2.EDI_IM_LOT WHERE IMLOT_ID_IMLOT = 1101001 => T
 ---
 # 5. Valider E9001, et E9003 dont l'entreprise a disparu : E9001 est ecrit, E9003 est rouge et reste tel quel (une erreur au milieu n'empeche pas les autres).
-geste: Agir Valider le lot dans RIG
+geste: Agir Valider le lot
 ids: L1101001,L1101003
 resultat: fait
 contient: 2 inscriptions créées, 2 rejetées

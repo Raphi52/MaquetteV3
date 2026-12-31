@@ -1405,10 +1405,19 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     private Proc[] TraitementsPour(string terme)
         => [.. ProcsDuMenu.Concat(Groupes.SelectMany(g => g.Procs))
                .Where(p => PerimetreProfil.Visible(p.Code, Domaines))
-               .Where(p => RecherchePalette.Correspond(terme, p.Libelle))
-               .OrderBy(p => RangDuLibelle(terme, p.Libelle))
+               .Where(p => RecherchePalette.Correspond(terme, p.Libelle) || MotDuGreffier(terme, p))
+               .OrderBy(p => RangDuTraitement(terme, p))
                .DistinctBy(p => p.Code)
                .Take(4)];
+
+    /// <summary>Le rang d'un traitement : celui de son libelle ; trouve par un mot de greffier, comme s'il commencait par lui.</summary>
+    private static int RangDuTraitement(string terme, Proc p) => Math.Min(RangDuLibelle(terme, p.Libelle), MotDuGreffier(terme, p) ? 1 : 2);
+
+    /// <summary>Un mot de greffier de cet ecran (MenuAccueil.MotsDuGreffier) commence par ce qui est tape (« nantis »). Trois signes au moins :
+    /// une lettre ouvrirait la moitie de l'endettement.</summary>
+    private static bool MotDuGreffier(string terme, Proc p)
+        => RecherchePalette.Plier(terme) is { Length: >= 3 } tape && Pont.MenuAccueil.MotsDuGreffier.TryGetValue(p.Code, out var mots)
+           && mots.Any(m => RecherchePalette.Plier(m).StartsWith(tape, StringComparison.Ordinal));
 
     /// <summary>Le rang d'un libelle devant ce qui est tape : 0 s'il est exactement cela, 1 s'il
     /// commence par cela, 2 s'il ne fait que le contenir. Plie comme la recherche (accents, casse,

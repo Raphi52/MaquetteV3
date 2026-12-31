@@ -251,7 +251,8 @@ public static partial class InterJuridictions
     /// ExtraireRig de RIG v2 : un flux par ligne « à envoyer », puis ses marques. Une ligne en échec reste à envoyer et n'arrête pas les autres. Un contenu déjà mis dans un fichier (une affaire qui attend une
     /// décision est relue à chaque passage) ne repart pas.
     /// </summary>
-    internal static async Task<(int Flux, List<string> Erreurs)> ExtraireAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, Extraction x, Func<DateTime> maintenant, CancellationToken ct)
+    /// <param name="signaler">Reçoit l'exception entière d'une ligne en échec (SOC-017 CA03) : le bilan n'en porte que la phrase.</param>
+    internal static async Task<(int Flux, List<string> Erreurs)> ExtraireAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, Extraction x, Func<DateTime> maintenant, Action<Exception> signaler, CancellationToken ct)
     {
         var (nombre, erreurs) = (0, new List<string>());
         if (x.ParJour && (await LireAsync(commune, "SELECT TOP (1) Id FROM edi.FluxSortant WHERE CodeEdi = @edi AND CodeGreffe = @g AND (CreeLe >= @jour OR (IdFichier IS NULL AND Etat = @extrait))", ct,
@@ -267,6 +268,7 @@ public static partial class InterJuridictions
             }
             catch (Exception e) when (e is not OperationCanceledException && baseGreffe.State == System.Data.ConnectionState.Open && commune.State == System.Data.ConnectionState.Open)
             {
+                signaler(e);
                 erreurs.Add($"{x.Code} : la ligne {id} n'est pas extraite : {e.Message}");
             }
         return (nombre, erreurs);
@@ -330,7 +332,7 @@ public static partial class InterJuridictions
 /// Le passage du soir : « Exploitation:InterconnexionJuridictions:Greffes » vide, il ne tourne pas ; « :Heure », 19:00 par défaut. Chaque code extrait puis fait son fichier, déposé dans le dossier de sortie ; la remise au
 /// partenaire est TransportFichiers.cs, éteinte elle aussi par défaut.
 /// </summary>
-public sealed class InterconnexionJuridictions(SocleDeNuit socle) : TraitementDeNuit(socle, nameof(InterconnexionJuridictions), "19:00")
+public sealed class InterconnexionJuridictions(SocleDeNuit socle, ILogger<InterconnexionJuridictions> log) : TraitementDeNuit(socle, nameof(InterconnexionJuridictions), "19:00")
 {
     public override string Nom => "interconnexion-juridictions";
 
@@ -343,7 +345,8 @@ public sealed class InterconnexionJuridictions(SocleDeNuit socle) : TraitementDe
         var (faits, erreurs) = (new List<string>(), new List<string>());
         foreach (var x in InterJuridictions.Extractions.Where(x => x.LeSoir))
         {
-            var (flux, refus) = await InterJuridictions.ExtraireAsync(commune, baseGreffe, greffe, x, Maintenant, ct);
+            var (flux, refus) = await InterJuridictions.ExtraireAsync(commune, baseGreffe, greffe, x, Maintenant,
+                e => log.LogWarning(e, "Interconnexion des juridictions, greffe {Greffe}, {Code} : une ligne n'est pas extraite", greffe, x.Code), ct);
             erreurs.AddRange(refus);
             var nom = await InterJuridictions.ConstruireAsync(commune, greffe, x, dossier, erreurs, Maintenant, ct);
             faits.Add($"{x.Code} : {flux} flux{(nom is null ? "" : ", " + nom)}");
