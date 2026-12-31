@@ -20,7 +20,8 @@
 // (accueil/nouveau/apparence.ts). Dans son propre effet : un autre theme n'interrompt pas un jeu essaye a la souris.
 //
 // LA TAILLE DES TEXTES (31/12/2026, conv-3309), la jauge de l'accueil : data-rig-textes et --rig-textes. wwwroot/rig-tailles.css en tire les
-// tailles de TOUS les ecrans ; avant, l'accueil seul la suivait. A 100 %, rien n'est pose.
+// tailles de TOUS les ecrans ; avant, l'accueil seul la suivait. A 100 %, rien n'est pose. La lettre s'arrete a 120 % : au-dela, c'est la page
+// entiere que Pont/PageWeb.cs agrandit (Agrandissement, conv-3365), et tout suit la lettre.
 
 import { useLayoutEffect } from 'react'
 import type { MatierePanneaux } from '../accueil/types'
@@ -28,6 +29,9 @@ import { useImage } from '../accueil/nouveau/dessins'
 import { StyleDessinsBarre } from '../ecrans/commandesWeb/Illustrations'
 
 export interface ApparenceRig { theme: string, fondUni?: string | undefined, panneaux?: MatierePanneaux | undefined, icones?: string | undefined, /** En pour cent de la taille normale. */ tailleTextes?: number | undefined }
+
+/** La plus grande lettre que les ecrans portent seule (PageWeb.Agrandissement prend la suite). */
+export const LETTRE_MAX = 1.2
 
 export function ThemeRig({ theme, fondUni = '', panneaux = 'theme', icones = 'or', tailleTextes = 100 }: ApparenceRig) {
   useLayoutEffect(() => {
@@ -42,7 +46,7 @@ export function ThemeRig({ theme, fondUni = '', panneaux = 'theme', icones = 'or
   useLayoutEffect(() => document.documentElement.setAttribute('data-rig-icones', icones), [icones])
   useLayoutEffect(() => {
     const { dataset, style } = document.documentElement
-    if (tailleTextes !== 100) { dataset.rigTextes = String(tailleTextes); style.setProperty('--rig-textes', String(tailleTextes / 100)) }
+    if (tailleTextes !== 100) { dataset.rigTextes = String(tailleTextes); style.setProperty('--rig-textes', String(Math.min(LETTRE_MAX, tailleTextes / 100))) }
     else { delete dataset.rigTextes; style.removeProperty('--rig-textes') }
   }, [tailleTextes])
   // L'objet des listes vides (rig-listes.css, --rig-objet-vide) : leur texte est ecrit dans quatre-vingts endroits, le dessin s'y pose par

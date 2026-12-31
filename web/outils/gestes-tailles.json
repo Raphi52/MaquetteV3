@@ -1,0 +1,17 @@
+[
+  {"exige": "document.querySelector('.na-resume').getBoundingClientRect().height < 3.6 * parseFloat(getComputedStyle(document.querySelector('.na-grille')).columnGap)", "quoi": "la ligne du titre tient sur une ligne"},
+  {"exige": "[...document.querySelectorAll('.na-tete button, .na-dock, .na-touche, .na-touche > span')].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight })", "quoi": "rien ne sort de la fenetre"},
+  {"exige": "(d => [...document.querySelectorAll('.na-touche > span')].every(s => s.getBoundingClientRect().bottom <= d.bottom + 1))(document.querySelector('.na-dock').getBoundingClientRect())", "quoi": "les noms du bas restent sur leur barre"},
+  {"exige": "(l => l.every((a, i) => l.every((b, j) => j <= i || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 3 || b.bottom <= a.top + 3)))([...document.querySelectorAll('.na-touche > span')].map(s => { const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect() }))", "quoi": "les noms du bas ne se touchent pas"},
+  {"exige": "[...document.querySelectorAll('.na-w')].every(w => { const t = w.querySelector('.na-w__titre strong'); return t.scrollWidth <= t.clientWidth + 1 })", "quoi": "chaque titre de carte se lit en entier", "vaut": "[...document.querySelectorAll('.na-w')].map(w => { const t = w.querySelector('.na-w__titre strong'); return [t.textContent, t.scrollWidth, t.clientWidth] })"},
+  {"exige": "[...document.querySelectorAll('.na-w')].every(w => { const h = w.querySelector('header').getBoundingClientRect(), c = w.querySelector('.na-w__corps'), o = w.querySelector('.na-w__objet').getBoundingClientRect(), r = c.getBoundingClientRect(); return h.left >= o.right - 1 && r.top >= h.bottom - 6 && r.height > 20 && (c.scrollHeight <= c.clientHeight + 3 || [...c.querySelectorAll('.na-w__gros, .na-w__barres')].some(e => e.getBoundingClientRect().bottom <= r.bottom + 3)) })", "quoi": "dans chaque carte, le dessin, le titre et le contenu ont leur place", "vaut": "[...document.querySelectorAll('.na-w')].map(w => { const h = w.querySelector('header').getBoundingClientRect(), c = w.querySelector('.na-w__corps'), o = w.querySelector('.na-w__objet').getBoundingClientRect(), r = c.getBoundingClientRect(); return [w.dataset.widget, h.left - o.right, r.top - h.bottom, c.scrollHeight, c.clientHeight].join(' ') })"},
+  {"survol": ".na-touche[data-cle='Audiences']", "pause": 900, "image": "1-volet"},
+  {"exige": "(r => r.left >= 0 && r.top >= document.querySelector('.na-tete').getBoundingClientRect().bottom - 3 && r.right <= innerWidth)(document.querySelector('.na-volets').getBoundingClientRect())", "quoi": "les volets s'arretent sous la ligne du titre", "vaut": "document.querySelector('.na-volets').getBoundingClientRect()"},
+  {"touche": "Escape", "pause": 300},
+  {"clic": ".na-total", "pause": 500, "image": "2-attente"},
+  {"exige": "(r => r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight)(document.querySelector('.na-menu__liste').getBoundingClientRect())", "quoi": "la liste de ce qui attend tient dans la fenetre"},
+  {"touche": "Escape", "pause": 300},
+  {"clic": ".na-menus .na-menu:last-child button", "pause": 500, "image": "3-ajouter"},
+  {"touche": "Escape", "pause": 300},
+  {"survol": "[data-widget=note] .na-w__titre", "pause": 700, "image": "4-bas"}
+]

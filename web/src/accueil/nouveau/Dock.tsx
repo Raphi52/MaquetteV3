@@ -32,6 +32,10 @@ const CRAN = 60
 const TYPES_AU_PLUS = 5
 /** Le blanc garde entre deux noms du dock, et le plus petit nom lisible, en pixels. */
 const ECART = 7, NOM_MIN = 13
+/** Ce que prend une icone a la taille normale, en unites de la page ; jusqu'ou elle grandit sur la barre ; les noms aussi. */
+const ICONE = 3.3, ICONE_MAX = 1.5, NOM_MAX = 1.5
+/** Jusqu'a cette taille, la barre garde une seule rangee. */
+const UNE_RANGEE = 1.25
 const borner = (min: number, x: number, max: number) => Math.min(max, Math.max(min, x))
 
 /** TRA-019 : un ecran que l'agent n'a pas le droit d'ouvrir reste au dock, grise comme au menu (meme source : `menu.interdites`) ;
@@ -100,7 +104,7 @@ function Outillage({ lignes, choix, interdites, faire }: { lignes: LigneDock[], 
   )
 }
 
-export function Dock({ vue, interdites = [], ecranScanners, couvert, agir }: {
+export function Dock({ vue, interdites = [], ecranScanners, couvert, lettre = 1, icone = 1, agir }: {
   /** `menu.interdites` : les ecrans que l'agent n'a pas le droit d'ouvrir. */
   interdites?: string[]
   /** Le code de l'ecran des scanners et imprimantes, donne par le C# : la boite a outils y mene. */
@@ -108,6 +112,9 @@ export function Dock({ vue, interdites = [], ecranScanners, couvert, agir }: {
   vue: NouvelAccueilVue
   /** Un ecran est ouvert par-dessus : les volets se referment. */
   couvert: boolean
+  /** La taille des textes et celle des icones (1 : normale). */
+  lettre?: number
+  icone?: number
   agir: (action: Action) => void
 }) {
   const boutons = useMemo(() => [...boutonsDuDock(vue), boiteAOutils(ecranScanners)], [vue, ecranScanners])
@@ -127,12 +134,18 @@ export function Dock({ vue, interdites = [], ecranScanners, couvert, agir }: {
   const renoncer = useCallback(() => { window.clearTimeout(attente.current); prochain.current = '' }, [])
   const attendre = (ms: number, f: () => void, g = '') => { renoncer(); prochain.current = g; attente.current = window.setTimeout(() => { prochain.current = ''; f() }, ms) }
 
-  /** La pastille visee grossit, son nom la suit ; les deux bouts du dock ne bougent pas. `x` null : tout revient. */
-  const loupe = useCallback((x: number | null) => {
-    const l = [...dock.current?.querySelectorAll<HTMLElement>('.na-touche') ?? []], taille = l[0]?.querySelector<HTMLElement>('.na-touche__rond')?.offsetWidth
+  /** La pastille visee grossit, son nom la suit ; les deux bouts du dock ne bougent pas. `x` null : tout revient. Sur deux rangees,
+   *  seule celle de `y` bouge, et d'un seul cran : ses icones sont deja grandes, et les noms de l'autre rangee sont juste au-dessus. */
+  const loupe = useCallback((x: number | null, y = 0) => {
+    const toutes = [...dock.current?.querySelectorAll<HTMLElement>('.na-touche') ?? []], rangee = x === null ? null : toutes.filter((b) => b.offsetTop <= y).at(-1)?.offsetTop ?? toutes[0]?.offsetTop
+    const l = toutes.filter((b) => {
+      if (rangee === null || b.offsetTop === rangee) return true
+      b.style.transform = b.querySelector<HTMLElement>('.na-touche__rond')!.style.transform = ''
+      return false
+    }), taille = l[0]?.querySelector<HTMLElement>('.na-touche__rond')?.offsetWidth
     const centres = l.map((b) => b.offsetLeft + b.offsetWidth / 2), largeur = (centres.at(-1) ?? 0) - (centres[0] ?? 0)
     if (!taille || !largeur) return
-    const grossis = centres.map((c) => x === null ? 0 : Math.round(LOUPE * Math.exp(-(((c - x) / taille) ** 2) / PORTEE ** 2) / PALIER) * PALIER)
+    const grossis = centres.map((c) => x === null ? 0 : Math.round((l.length < toutes.length ? PALIER : LOUPE) * Math.exp(-(((c - x) / taille) ** 2) / PORTEE ** 2) / PALIER) * PALIER)
     const pousses = centres.map((_, i) => grossis.reduce((t, g, j) => t + (j < i ? g : j > i ? -g : 0), 0) * taille * .42), debut = pousses[0]!, pente = (pousses.at(-1)! - debut) / largeur
     l.forEach((b, i) => {
       b.style.transform = x === null ? '' : `translateX(${(pousses[i]! - debut - pente * (centres[i]! - centres[0]!)).toFixed(2)}px)`
@@ -140,25 +153,34 @@ export function Dock({ vue, interdites = [], ecranScanners, couvert, agir }: {
     })
   }, [])
 
-  /** Les noms tiennent sans se toucher : leur taille suit la place (--na-nom). Sous 13 px ils se cachent, sauf celui de la pastille visee. */
+  /** Les icones et les noms tiennent sans se toucher, sur une rangee, ou deux quand ils sont grands : leur taille suit la place (--na-pastille,
+   *  --na-nom, poses sur la page : le panneau des reglages s'arrete au-dessus de la barre). Trop petits, les noms se cachent, sauf celui de la pastille visee. */
   useLayoutEffect(() => {
     const element = dock.current
     if (!element || typeof ResizeObserver === 'undefined') return
     const ajuster = () => {
-      const l = [...element.querySelectorAll<HTMLElement>('.na-touche')], style = getComputedStyle(element)
-      if (!l[0]) return
-      const place = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), mini = parseFloat(getComputedStyle(l[0]).minWidth), zone = document.createRange()
+      const l = [...element.querySelectorAll<HTMLElement>('.na-touche')], style = getComputedStyle(element), page = element.closest<HTMLElement>('.na-page')
+      if (!l[0] || !page) return
+      const place = element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), mini = parseFloat(getComputedStyle(l[0]).minWidth), u = mini / 3.5, zone = document.createRange()
+      const nomMin = NOM_MIN * borner(11 / 13, lettre, 1), voulu = Math.max(nomMin, parseFloat(getComputedStyle(l[0]).fontSize) * Math.min(lettre, NOM_MAX))
       // La largeur de chaque nom, en parts de sa taille : elle ne depend pas de la taille du moment.
       const parts = l.map((b) => { const nom = b.lastElementChild!; zone.selectNodeContents(nom); return zone.getBoundingClientRect().width / parseFloat(getComputedStyle(nom).fontSize) })
-      let taille = parseFloat(getComputedStyle(l[0]).fontSize)
-      while (taille > NOM_MIN && parts.reduce((t, p) => t + Math.max(mini, p * taille + ECART), 0) > place) taille -= .25
-      element.style.setProperty('--na-nom', `${Math.max(NOM_MIN, taille)}px`)
-      element.toggleAttribute('data-serre', parts.reduce((t, p) => t + Math.max(mini, p * NOM_MIN + ECART), 0) > place)
+      const ranger = (colonnes: number) => { page.style.setProperty('--na-colonnes', String(colonnes)); page.style.setProperty('--na-rangees', String(Math.ceil(l.length / colonnes))); element.toggleAttribute('data-rangees', colonnes < l.length) }
+      const largeur = (taille: number) => parts.reduce((t, p) => t + Math.max(mini, p * taille + ECART), 0)
+      const etroit = icone > UNE_RANGEE && ICONE * Math.min(icone, ICONE_MAX) * u * l.length > place, serre = lettre > UNE_RANGEE && largeur(voulu / UNE_RANGEE) > place
+      const colonnes = (etroit || serre) && l.length > 3 ? Math.ceil(l.length / 2) : l.length
+      ranger(colonnes)
+      const tient = (taille: number) => colonnes < l.length ? Math.max(...parts) * taille + ECART <= place / colonnes : largeur(taille) <= place
+      let taille = voulu
+      while (taille > nomMin && !tient(taille)) taille -= .25
+      page.style.setProperty('--na-nom', `${Math.max(nomMin, taille)}px`)
+      page.style.setProperty('--na-pastille', String(Math.min(icone, Math.max(1.2, Math.min(ICONE_MAX, place / colonnes / u / ICONE)))))
+      element.toggleAttribute('data-serre', !tient(nomMin))
     }
     const regard = new ResizeObserver(ajuster)
     regard.observe(element)
     return () => regard.disconnect()
-  }, [boutons])
+  }, [boutons, lettre, icone])
 
   const fermer = useCallback(() => { renoncer(); poser(null); loupe(null) }, [loupe, renoncer])
   const viser = (rang: number) => poser((o) => o && { ...o, choix: rang })
@@ -194,19 +216,25 @@ export function Dock({ vue, interdites = [], ecranScanners, couvert, agir }: {
   useLayoutEffect(() => {
     const p = volets.current, b = dock.current?.querySelectorAll<HTMLElement>('.na-touche')[rang], element = barre.current
     if (!p || !b || !element) return
+    const u = parseFloat(getComputedStyle(b).minWidth) / 3.5 || 0
+    // De grands textes : les volets s'arretent a la place qu'il y a au-dessus de la barre.
+    p.style.setProperty('--na-lettre', String(lettre))
+    const page = element.closest<HTMLElement>('.na-page'), libre = page ? element.offsetTop + p.offsetTop + p.offsetHeight - (page.querySelector('.na-tete')!.getBoundingClientRect().bottom - page.getBoundingClientRect().top) - u * .5 : 0
+    if (libre > 0 && lettre > 1) p.style.setProperty('--na-lettre', String(Math.max(.8, lettre * Math.min(1, libre / p.offsetHeight, element.clientWidth / p.offsetWidth))))
     const liste = p.querySelector<HTMLElement>('.na-ecrans')!.offsetWidth, total = p.offsetWidth, place = element.clientWidth, centre = b.offsetLeft + b.offsetWidth / 2
-    const u = b.querySelector<HTMLElement>('.na-touche__rond')!.offsetWidth / 2.75, droite = centre < place * .565
+    const droite = centre < place * .565
     const gauche = borner(0, centre - liste / 2 - (droite ? 0 : total - liste), place - total)
     p.dataset.cote = droite ? 'droite' : 'gauche'
     p.style.left = `${gauche}px`
     p.style.setProperty('--na-bec', `${borner(u * 1.6, centre - gauche, total - u * 1.6)}px`)
     element.style.setProperty('--na-visee', `${centre}px`)
-  }, [rang, lignes])
+  }, [rang, lignes, lettre, icone])
 
   const suivre = (e: PointerEvent<HTMLDivElement>) => {
     const g = (e.target as Element).closest<HTMLElement>('.na-touche')?.dataset.cle, dx = e.clientX - souris.current.x, dy = e.clientY - souris.current.y
     souris.current = { x: e.clientX, y: e.clientY }
-    loupe(e.clientX - e.currentTarget.getBoundingClientRect().left)
+    const bord = e.currentTarget.getBoundingClientRect()
+    loupe(e.clientX - bord.left, e.clientY - bord.top)
     if (ouvert?.garde) return
     if (!g || g === cle || g === muet.current) return renoncer()
     muet.current = ''
@@ -223,7 +251,7 @@ export function Dock({ vue, interdites = [], ecranScanners, couvert, agir }: {
   const auClavier = (e: FocusEvent<HTMLDivElement>) => {
     const b = (e.target as Element).closest<HTMLElement>('.na-touche')
     if (!b || !b.matches(':focus-visible')) return
-    loupe(b.offsetLeft + b.offsetWidth / 2)
+    loupe(b.offsetLeft + b.offsetWidth / 2, b.offsetTop)
     poser({ cle: b.dataset.cle!, choix: -1 })
   }
   const touche = (e: KeyboardEvent<HTMLElement>) => {

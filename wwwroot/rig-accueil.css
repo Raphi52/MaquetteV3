@@ -1006,7 +1006,7 @@
    dans le jeu choisi dans Apparence (conv-3361). */
 .rig-piece { width: 20px; height: 20px; flex: none; vertical-align: middle; }
 /* Les jeux sont regles pour se lire sur un panneau : sur un bouton plein, l'icone garde ce fond-la sous elle. */
-.rig-bouton--fort .rig-vue { box-sizing: content-box; padding: 2px; border-radius: 5px; background: var(--rig-surface); }
+.rig-bouton--fort .rig-vue { border-radius: 3px; background: var(--rig-surface); box-shadow: 0 0 0 2px var(--rig-surface); }
 /* Code de la piece devant son libelle (GED demateralisee). La classe etait
    utilisee dans EcranDocDemat.razor SANS aucune regle : le code et le libelle
    s'affichaient colles (« STATStatuts constitutifs », mesure 2026-09-15). */
@@ -3305,6 +3305,16 @@
   font-family: "Segoe UI Variable Text", var(--rig-font);
   font-size: var(--rig-lettre); font-weight: 600;
 }
+/* Sans la place d'au moins trois lettres, le dessin reste seul, au milieu : un titre coupe a sa premiere lettre ne se lit pas
+   (conv-3365, vingt onglets a 200 %). Le nom entier est dans l'infobulle. */
+.rig-vonglets > .rig-vonglet { container: vonglet / inline-size; }
+@container vonglet (max-width: 50px) {
+  .rig-vonglet__titre { display: none; }
+  .rig-vonglet__verbe { margin-inline: auto; }
+}
+@container vonglet (max-width: 76px) {
+  .rig-vonglet--actif > .rig-vonglet__titre { display: none; }
+}
 .rig-vonglet__sorti { flex: none; font-size: var(--rig-lettre-petite); color: var(--rig-texte-3); }
 /* Le dessin de l'operation : l'objet de son bouton de la barre du bas, en petit
    (illustrationsBarre.tsx, conv-3057). Ses couleurs, ses matieres et son ombre :
@@ -5164,7 +5174,7 @@
    Commandes web -- la surface du panneau, une ombre courte et le halo de l'accent, cerclee d'accent au focus --,
    « Envoyer » au bout, en pilule. */
 .rig-fil { flex: 1.25 1 0; min-height: 0; display: flex; flex-direction: column; gap: var(--rig-esp-2); }
-.rig-fil__vide { flex: 1 1 auto; }
+.rig-fil__vide { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .rig-fil__liste {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 2px;
   display: flex; flex-direction: column; gap: 10px;
@@ -5733,6 +5743,13 @@ button.rig-int__tete:hover .rig-int__onglet,
 .rig-vged .rig-suivi__rouvrir {
   border: 0; border-radius: var(--rig-vged-arrondi);
   padding: 10px 8px;
+}
+/* Une fenetre basse, ou de grands textes (conv-3365, 200 %) : les deux panneaux gardent leur hauteur utile et la colonne defile,
+   au lieu de poser l'historique sur « Ecrire au fil ». */
+@media (max-height: 680px) {
+  .rig-vged__suivi { overflow-y: auto; border-radius: var(--rig-vged-arrondi); }
+  .rig-vged__suivi .rig-fil { flex-shrink: 0; min-height: calc(var(--rig-lettre) * 13); }
+  .rig-vged__suivi .rig-chrono { flex-shrink: 0; min-height: calc(var(--rig-lettre) * 11); }
 }
 /* LA BARRE DES EDITIONS, un panneau en pilule comme le dock de l'accueil : la bascule (« Éditions »,
    leur nombre) a gauche, les erreurs et Envoyer a droite. Son lisere, celui du dock : un trait qui

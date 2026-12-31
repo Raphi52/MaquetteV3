@@ -97,7 +97,8 @@ export function ChoixTheme({ panneau, geste }: { panneau: PanneauTuilesVue, gest
   )
 }
 
-const CRANS = Array.from({ length: (TAILLE.max - TAILLE.min) / TAILLE.pas + 1 }, (_, i) => TAILLE.min + i * TAILLE.pas)
+/** Une barre tous les 10 % : les deux jauges tiennent sur une ligne avec le reste des reglages. */
+const BARRE = 10, CRANS = Array.from({ length: (TAILLE.max - TAILLE.min) / BARRE + 1 }, (_, i) => TAILLE.min + i * BARRE)
 
 /** La jauge d'une taille : des barres qui montent, du petit repere au grand. On la tire, on clique une barre, ou les fleches. */
 function Jauge({ sorte, titre, repere, taille: { valeur, changer } }: { sorte: 'textes' | 'icones', titre: string, repere: ReactNode, taille: Taille }) {
@@ -107,7 +108,7 @@ function Jauge({ sorte, titre, repere, taille: { valeur, changer } }: { sorte: '
       <span className="rig-saisie-champ__libelle" id={id}>{titre}</span>
       <b aria-hidden="true">{repere}</b>
       <span className="na-taille__jauge">
-        {CRANS.map((c, i) => <i key={c} className={c === valeur ? 'na-taille__pleine na-taille__ici' : c < valeur ? 'na-taille__pleine' : ''} style={{ height: `${30 + 70 * i / (CRANS.length - 1)}%` }} aria-hidden="true" />)}
+        {CRANS.map((c, i) => <i key={c} className={c <= valeur && valeur < c + BARRE ? 'na-taille__pleine na-taille__ici' : c < valeur ? 'na-taille__pleine' : ''} style={{ height: `${30 + 70 * i / (CRANS.length - 1)}%` }} aria-hidden="true" />)}
         <input type="range" min={TAILLE.min} max={TAILLE.max} step={TAILLE.pas} value={valeur} aria-labelledby={id} aria-valuetext={`${valeur} %`}
                onChange={(e) => changer(Number(e.target.value))} />
       </span>

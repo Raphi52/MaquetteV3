@@ -7,6 +7,7 @@
 //                                 [--gestes <json>] joue des gestes à la vraie souris dans le vrai accueil, et les vérifie
 //                                 [--page planche-courriers.html] une autre page : ce VRAI écran, dans chaque thème
 //                                 [--icones relief] [--panneaux verre]   le jeu d'icônes et la matière des panneaux
+//                                 [--textes 200] [--dessins 50]   la taille des textes et celle des icônes, en pour cent
 //                                 [--serveur http://127.0.0.1:5080 --compte <agent>] les vraies données : /socle y est relayé
 //
 // --page : la page dit elle-même quand elle est prête (window.prete = true). L'écran des courriers, sur les vraies lettres du greffe :
@@ -42,6 +43,8 @@ const gestes = a('gestes') ? JSON.parse(readFileSync(opt('gestes'), 'utf8')) : [
 const accueil = page === 'planche-fonds.html' && (a('accueil') || a('vue') || gestes.length > 0)
 const sortie = opt('sortie', join(tmpdir(), 'planche-fonds')), attente = Number(opt('attente', '900'))
 const chrome = ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(existsSync)
+// De grands textes agrandissent la page entiere : le meme calcul que Pont/PageWeb.cs (Agrandissement).
+const zoom = Math.max(1, Math.min(Number(opt('textes', 100)) / 120, large / 1000, haut / 600)), pageLarge = Math.round(large / zoom), pageHaut = Math.round(haut / zoom)
 if (!chrome || !large || !haut || !attente) { console.error('Usage : voir l\'en-tête de outils/planche-fonds.mjs (Chrome est nécessaire)'); process.exit(2) }
 
 const racine = fileURLToPath(new URL('..', import.meta.url)), pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
@@ -82,7 +85,7 @@ try {
   })
   const lire = async (expression) => (await dire('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value
   await dire('Runtime.enable'); await dire('Log.enable'); await dire('Page.enable')
-  await dire('Emulation.setDeviceMetricsOverride', { width: large, height: haut, deviceScaleFactor: 1, mobile: false })
+  await dire('Emulation.setDeviceMetricsOverride', { width: pageLarge, height: pageHaut, deviceScaleFactor: zoom, mobile: false })
   mkdirSync(sortie, { recursive: true })
   const photographier = async (nom) => { const { data } = await dire('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(sortie, `${nom}.png`), Buffer.from(data, 'base64')) }
 
@@ -116,16 +119,16 @@ try {
   const images = []
   for (const theme of themes) {
     plaintes = []
-    await dire('Page.navigate', { url: `${base}?theme=${theme}${accueil ? '&accueil' : ''}${a('reglages') ? '&accueil&reglages' : ''}${a('vue') ? '&vue=/vue-reelle.json' : ''}${['icones', 'panneaux'].map((nom) => (a(nom) ? `&${nom}=${opt(nom)}` : '')).join('')}` })
+    await dire('Page.navigate', { url: `${base}?theme=${theme}${accueil ? '&accueil' : ''}${a('reglages') ? '&accueil&reglages' : ''}${a('vue') ? '&vue=/vue-reelle.json' : ''}${['icones', 'panneaux', 'textes', 'dessins'].map((nom) => (a(nom) ? `&${nom}=${opt(nom)}` : '')).join('')}` })
     let pret = false
     // Une minute et demie : le premier theme attend aussi que Vite traduise tous les composants.
     for (let i = 0; !pret && !plaintes.length && i < 900; i++) { await pause(100); pret = await lire(`!!(window.prete ?? document.querySelector('.rig-fond-theme--pret'))`) }
     if (!pret && !plaintes.length) plaintes.push(await lire(`location.href+' : '+document.readyState+' '+document.getElementById('app')?.innerHTML.slice(0,200)+' WebGL2 '+typeof WebGL2RenderingContext`))
     const [x, y] = couple('souris'), [cx, cy] = couple('clic')
-    if (y !== undefined) await dire('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (x + 1) / 2 * large, y: (1 - y) / 2 * haut })
+    if (y !== undefined) await dire('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (x + 1) / 2 * pageLarge, y: (1 - y) / 2 * pageHaut })
     await pause(attente)
     if (cy !== undefined) {
-      for (const type of ['mousePressed', 'mouseReleased']) await dire('Input.dispatchMouseEvent', { type, x: cx * large, y: cy * haut, button: 'left', clickCount: 1 })
+      for (const type of ['mousePressed', 'mouseReleased']) await dire('Input.dispatchMouseEvent', { type, x: cx * pageLarge, y: cy * pageHaut, button: 'left', clickCount: 1 })
       await pause(900)
     }
     if (pret) for (const g of gestes) await jouer(g, theme).catch((e) => plaintes.push(`${JSON.stringify(g)} : ${e.message}`))

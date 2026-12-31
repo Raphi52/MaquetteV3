@@ -300,7 +300,7 @@ public sealed class AccueilEtat
     public int TailleTextes
     {
         get => tailleTextes ?? 100;
-        set => tailleTextes = Math.Clamp(value, 60, 120);
+        set => tailleTextes = Math.Clamp(value, 50, 200);
     }
     private int? tailleTextes;
 
@@ -308,7 +308,7 @@ public sealed class AccueilEtat
     public int TailleIcones
     {
         get => tailleIcones ?? 100;
-        set => tailleIcones = Math.Clamp(value, 60, 120);
+        set => tailleIcones = Math.Clamp(value, 50, 200);
     }
     private int? tailleIcones;
 

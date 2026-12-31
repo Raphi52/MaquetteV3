@@ -82,15 +82,16 @@ export function Menu({ libelle, classe = 'na-menu__bouton', titre, children }: {
   )
 }
 
-export function BoutonsGrille({ grille: { grille, absents, poser, repartir, annuler } }: { grille: GestesGrille }) {
+/** De grands textes (`lettre`) : les deux boutons raccourcissent leur nom, pour tenir sur la ligne du titre. */
+export function BoutonsGrille({ grille: { grille, absents, poser, repartir, annuler }, lettre = 1 }: { grille: GestesGrille, lettre?: number }) {
   const plein = absents.length > 0 && ajouter(grille.places, absents[0]!) === null
   return (
     <span className="na-menus">
       {annuler && <button type="button" className="na-menu__bouton" title="Revenir au rangement d'avant" onClick={annuler}><IconeMenu dessin="retour" classe="na-icone" />Annuler</button>}
-      <Menu libelle={<>Grille de départ : <b>{METIERS[grille.metier]}</b></>}>
+      <Menu libelle={<>Grille{lettre <= 1.1 && ' de départ'} : <b>{METIERS[grille.metier]}</b></>}>
         {(fermer) => (Object.keys(METIERS) as Metier[]).map((m) => <button key={m} type="button" onClick={() => { repartir(m); fermer() }}>{METIERS[m]}{m === grille.metier && <i>remettre à zéro</i>}</button>)}
       </Menu>
-      <Menu libelle={<>Ajouter un widget{absents.length > 0 && <em>{absents.length}</em>}</>}>
+      <Menu libelle={<>Ajouter{lettre <= 1.1 && ' un widget'}{absents.length > 0 && <em>{absents.length}</em>}</>}>
         {(fermer) => absents.length === 0 ? <p>Tous les widgets sont déjà posés.</p> : plein ? <p>La grille est pleine : retire un widget d'abord.</p>
           : absents.map((id) => <button key={id} type="button" onClick={() => { poser(ajouter(grille.places, id) ?? grille.places); fermer() }}><IconeMenu dessin={WIDGETS[id]!.icone} classe="na-icone" />{WIDGETS[id]!.nom}</button>)}
       </Menu>
@@ -219,11 +220,11 @@ interface ProprietesCadre {
 }
 
 /** Le cadre et son contenu. L'accueil se releve chaque seconde : un widget dont rien n'a change ne se redessine pas. */
-const Cadre = memo(function Cadre({ ou, large, haut, lettre, icone, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
-  const { id } = ou, w = WIDGETS[id]!, { dessin } = DESSINS[id]!, plan = planDe(large, haut, lettre, icone)
+const Cadre = memo(function Cadre({ ou, large, haut, lettre: voulue, icone, vue, heure, prise, agir, oter, auClavier, children, enTete }: ProprietesCadre) {
+  const { id } = ou, w = WIDGETS[id]!, { dessin } = DESSINS[id]!, plan = planDe(large, haut, voulue, icone, w.court.length + (enTete ? 8 : 0)), { lettre, lettreTitre } = plan
   const corps = useRef<HTMLDivElement>(null)
   const parts = w.parts?.(vue, heure) ?? [], { visee, gardee, survol, choisir } = useVisee(parts, corps)
-  const mini = large / lettre < 14.6, nombre = mini ? null : w.nombre?.(vue) ?? null, ligne = (large - plan.titre - 1.05) / lettre
+  const mini = large / lettre < 14.6, nombre = mini ? null : w.nombre?.(vue) ?? null, ligne = (large - plan.titre - 1.05) / lettreTitre
   // « exemple » s'efface quand il ne resterait plus assez de ligne pour le titre.
   const exemple = !mini && w.exemple?.(vue) && w.court.length * .5 + (nombre === null ? 0 : 2.2) + 4.1 <= ligne
   // Une estimation suffit : le titre se coupe proprement s'il deborde quand meme.
@@ -232,11 +233,11 @@ const Cadre = memo(function Cadre({ ou, large, haut, lettre, icone, vue, heure, 
   const comptes = w.comptes === false ? [] : parts.slice(0, plan.comptes.place), detail = parts.map((p) => `${p.nombre} ${p.nom}`).join(', ')
   return (
     <section className={'na-w' + (plan.empile ? ' na-w--empile' : '') + (prise ? ` na-w--${prise}` : '')} data-widget={id} data-vise={visee?.cle} aria-label={w.nom}
-             style={{ ...place(ou), '--na-coin': plan.coin, '--na-centre': plan.centre, '--na-dessin': plan.dessin, '--na-titre': plan.titre, '--na-gauche': plan.gauche, '--na-haut': plan.haut } as CSSProperties}>
+             style={{ ...place(ou), '--na-coin': plan.coin, '--na-centre': plan.centre, '--na-dessin': plan.dessin, '--na-titre': plan.titre, '--na-gauche': plan.gauche, '--na-haut': plan.haut, '--na-lettre': lettre, '--na-colonne': plan.colonne } as CSSProperties}>
       {parts.length > 1 && w.comptes !== false
         ? <button type="button" className="na-w__objet" title={`${detail}. Clique pour n'en garder qu'un état, puis le suivant.`} aria-label={`${w.nom} : ${detail}. Ne garder qu'un état`} aria-pressed={gardee !== null && visee?.cle === gardee} onClick={choisir}>{dessin}</button>
         : <span className="na-w__objet" title={detail}>{dessin}</span>}
-      <header>
+      <header style={{ '--na-lettre': lettreTitre } as CSSProperties}>
         <button type="button" className={'na-w__titre' + (w.ouvrir ? ' na-w__titre--ouvre' : '')} title={`${w.ouvrir ? `Ouvrir : ${w.nom}` : w.nom}. Glisse-le pour le déplacer (Alt + flèches au clavier).`}
                 onClick={() => w.ouvrir && agir(w.ouvrir(vue))} onKeyDown={(e) => auClavier(e, id)}>
           <strong>{nom}</strong>
@@ -286,16 +287,16 @@ const SEUIL = 5
 const REBOND = 600
 interface Prise { id: string, poignee: Poignee | null, /** Au pixel, sous la souris. */ flottante: Place, /** Ou chacun ira. */ places: Place[] }
 
-/** La taille de la grille, en unites de la page ; celle de la maquette tant que rien n'est mesure (jsdom). */
+/** La taille de la grille, en unites de la page, et l'unite en pixels ; celles de la maquette tant que rien n'est mesure (jsdom). */
 function useTaille(zone: React.RefObject<HTMLDivElement | null>) {
-  const [taille, mesurer] = useState({ large: 67.2, haut: 28 })
+  const [taille, mesurer] = useState({ large: 67.2, haut: 28, unite: 24 })
   useEffect(() => {
     const e = zone.current
     if (!e || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
       // La marge entre deux widgets vaut une unite : c'est elle qui donne l'unite en pixels.
       const u = parseFloat(getComputedStyle(e).columnGap) || 0
-      if (u > 0 && e.clientWidth > 0) mesurer({ large: Math.round(e.clientWidth / u * 10) / 10, haut: Math.round(e.clientHeight / u * 10) / 10 })
+      if (u > 0 && e.clientWidth > 0) mesurer({ large: Math.round(e.clientWidth / u * 10) / 10, haut: Math.round(e.clientHeight / u * 10) / 10, unite: u })
     })
     observer.observe(e)
     return () => observer.disconnect()
@@ -397,6 +398,8 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, lett
   // L'ordre de lecture, du haut a gauche au bas a droite : celui de la touche Tab.
   const lecture = [...places].sort((a, b) => a.y - b.y || a.x - b.x)
   const arrondi = (n: number) => Math.round(n * 10) / 10
+  // Des textes reduits s'arretent a 11,2 px par unite, comme la feuille (--na-mini) : le compte des lignes les suit.
+  const lisible = Math.max(lettre, Math.min(1, 11.2 / taille.unite))
   return (
     <div ref={zone} className={'na-grille' + (prise ? ' na-grille--prise' : '')} onPointerDown={appuyer}>
       {visee && <s className="na-grille__place" style={place(visee)} aria-hidden="true" />}
@@ -404,7 +407,7 @@ export function Widgets({ vue, grille: { grille, poser }, note, maintenant, lett
       {lecture.map(({ id }) => {
         const tenu = prise?.id === id, ou = tenu ? prise.flottante : vues.find((p) => p.id === id)!
         return (
-          <Cadre key={id} ou={ou} large={arrondi(ou.l * caseL - 1)} haut={arrondi(ou.h * caseH - 1)} lettre={lettre} icone={icone} vue={vueDe(id)} heure={heure}
+          <Cadre key={id} ou={ou} large={arrondi(ou.l * caseL - 1)} haut={arrondi(ou.h * caseH - 1)} lettre={lisible} icone={icone} vue={vueDe(id)} heure={heure}
                  agir={agir} oter={oter} auClavier={auClavier} {...(tenu ? { prise: prise.poignee ? 'tire' as const : 'deplace' as const } : pose === id ? { prise: 'pose' as const } : {})}
                  {...(id === 'note' ? {
                    enTete: <Rappel note={note} maintenant={maintenant} />,

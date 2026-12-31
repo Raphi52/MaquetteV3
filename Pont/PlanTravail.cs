@@ -801,6 +801,9 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
 
     internal event Action? ApparenceChange;
 
+    /// <summary>Le panneau « Apparence » est ouvert et visible : l'accueil n'est couvert par aucun ecran.</summary>
+    internal bool ApparenceEnReglage => Accueil.PanneauTuilesOuvert && !AccueilRecouvert;
+
     // ================= Apercu d'une piece et impression =================
     private NoeudGed? ApercuNoeud;
     /// <summary>La page ou le PDF de la piece s'ouvre : 1, sauf depuis la page « Recherche »,

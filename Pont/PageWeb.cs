@@ -88,6 +88,33 @@ public static class PageWeb
     }
 
     /// <summary>
+    /// L'agrandissement de la page entiere pour de grands textes (conv-3365, la jauge va jusqu'a 200 %). Jusqu'a 120 %, la page grossit
+    /// seulement ses lettres (wwwroot/rig-tailles.css, ThemeRig.tsx) ; au-dela, tout suit la lettre, champs et icones compris, comme sur
+    /// un ecran a l'echelle de Windows. Bornee : la page garde la largeur et la hauteur ou ses ecrans tiennent.
+    /// </summary>
+    public static double Agrandissement(int tailleTextes, double largeur, double hauteur)
+        => Math.Max(1, Math.Min(tailleTextes / 120.0, Math.Min(largeur / 1000, hauteur / 600)));
+
+    /// <summary>Tient l'agrandissement de la vue a la taille choisie et a la place de la fenetre. Pose seulement quand il change : le zoom
+    /// a la molette (Ctrl) reste a l'agent. Rend le geste a rejouer quand la taille a pu changer.</summary>
+    private static Action SuivreTailleDesTextes(WebView2 vue, RacineWeb racine)
+    {
+        var pose = 1.0;
+        void Suivre()
+        {
+            // La jauge est sous la souris : la page ne bouge pas tant que son panneau est ouvert.
+            if (racine.Fermee || racine.ApparenceEnReglage || vue.ActualWidth <= 0) return;
+            var voulu = Math.Round(Agrandissement(racine.TailleTextes, vue.ActualWidth, vue.ActualHeight), 2);
+            if (voulu == pose) return;
+            vue.ZoomFactor = pose = voulu;
+        }
+        vue.SizeChanged += (_, _) => Suivre();
+        racine.Change += () => vue.Dispatcher.BeginInvoke(Suivre);
+        Suivre();
+        return Suivre;
+    }
+
+    /// <summary>
     /// Branche la vue sur sa racine et charge la page. Rend le repartiteur
     /// (la fenetre principale s'en sert pour recharger la page).
     /// </summary>
@@ -164,6 +191,7 @@ public static class PageWeb
             json => coeur.PostWebMessageAsJson(json),
             action => vue.Dispatcher.BeginInvoke(action));
 
+        var suivreTaille = SuivreTailleDesTextes(vue, racine);
         coeur.WebMessageReceived += (_, e) =>
         {
             if (!EstDeLaPage(e.Source)) return;
@@ -171,7 +199,11 @@ public static class PageWeb
             // Traite APRES l'evenement, sur le fil de la fenetre, comme Blazor :
             // un geste qui ouvre une boucle modale (deplacer, redimensionner la
             // fenetre) ne doit pas la tenir a l'interieur d'un evenement WebView2.
-            vue.Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Func<Task>(() => repartiteur.Recevoir(message)));
+            vue.Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Func<Task>(async () =>
+            {
+                await repartiteur.Recevoir(message);
+                suivreTaille();
+            }));
         };
 
         coeur.Navigate(AdressePage().AbsoluteUri);

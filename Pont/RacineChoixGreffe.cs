@@ -32,6 +32,9 @@ public sealed class RacineChoixGreffe(OuvertureSession ouverture, Func<GreffeDuP
 
     public override bool Bords => Suite?.Bords ?? false;
 
+    public override int TailleTextes => Suite?.TailleTextes ?? base.TailleTextes;
+    public override bool ApparenceEnReglage => Suite?.ApparenceEnReglage ?? false;
+
     public override IReadOnlyDictionary<string, object?> Proprietes()
         => Suite?.Proprietes() ?? new Dictionary<string, object?>
         {
