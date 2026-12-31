@@ -186,9 +186,6 @@ internal static class Banc
                 PRMED_LIBELLE varchar(255) NULL, PRMED_LIBELLE_DOCUMENT varchar(255) NULL, PRMED_TYPE_GENERATION varchar(32) NULL,
                 PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_CODE_ENTITE_SOURCE varchar(16) NULL, PRMED_CODE_PROCESSUS varchar(40) NULL,
                 PRMED_IMPRESSION bit NULL, PRMED_AFFICHER_AVANT_IMPRESSION bit NULL, PRMED_LOT varchar(255) NULL);
-            CREATE TABLE v2.COURRIER_JUDICIAIRE (COUJU_ID_COUJU int IDENTITY(1, 1) NOT NULL PRIMARY KEY, COUJU_CODE varchar(40) NOT NULL,
-                COUJU_LIBELLE varchar(255) NULL, COUJU_CODE_PRMED varchar(40) NULL, COUJU_WITH_DEST bit NULL, COUJU_ACTIF bit NULL,
-                COUJU_TYPE_ENTITE varchar(50) NULL);
             -- La demande COURRIER du courrier (lot 24) : son arrivee et la ligne du rapport, aux types de RIG_DEV (ceux du banc
             -- TransverseArriveesCheck), et les compteurs DMD et ARRD.
             DBCC CHECKIDENT(N'rcs.Arrivee', RESEED, 3953000) WITH NO_INFOMSGS;
@@ -225,7 +222,6 @@ internal static class Banc
             -- Les modeles de courriel du greffe (v2.EMAIL_MODEL, ceux du tableau des editions), dont un reserve a Amitel.
             CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(40) NOT NULL PRIMARY KEY, EMAILMOD_LIBELLE_ECRAN varchar(255) NULL, EMAILMOD_ONLY_AMITEL bit NULL);
             INSERT INTO v2.EMAIL_MODEL VALUES ('COURRIER_RCS', 'Courrier du registre', 0), ('AMITEL_SEUL', 'Réservé à Amitel', 1);
-            CREATE TABLE v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR varchar(10) NOT NULL PRIMARY KEY, R_MODEPRESEN_DEVELOPPE_EDIT varchar(512) NULL);
             INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du Tribunal de Commerce de Grenoble', 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE',
                 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE', 'Palais de Justice Place Firmin Gautier CS 90150 - 38019 GRENOBLE CEDEX 1',
@@ -328,7 +324,7 @@ internal static class Banc
                 ('COURRIER_DIV', 'Courrier Divers RCS', 'FUSION_RIG', 'LOT1_CDIV', 'DOSSIER_RCS', 'EDIT_CDIV', 1, 0, NULL),
                 ('ETIQ_CRYSTAL', 'Étiquettes d''instances', 'FUSION_CRYSTAL', '3801_ETIQUETTES_INST', NULL, NULL, 1, 0, NULL),
                 ('PARAM_SANSDOCX', 'sans docx', 'FUSION_RIG', 'BANC_SANS_DOCX', 'INSTANCE', 'EDIT_INS', 1, 0, NULL);
-            INSERT INTO v2.COURRIER_JUDICIAIRE (COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED, COUJU_WITH_DEST, COUJU_ACTIF, COUJU_TYPE_ENTITE) VALUES
+            INSERT INTO jeu.CourrierJudiciaireV2 (COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED, COUJU_WITH_DEST, COUJU_ACTIF, COUJU_TYPE_ENTITE) VALUES
                 ('DEM_PROVI', 'Demande de Provision', 'DMDE_PROVISION', 1, 1, 'INSTANCE'),
                 ('COU_LIBRE', 'Courrier libre', 'COURR_LIBRE', 1, 1, 'INSTANCE'),
                 ('FICHE_INST', 'Fiche Instance', 'FICHE_INSTANCE', 0, 1, 'INSTANCE'),
@@ -339,10 +335,11 @@ internal static class Banc
                 ('SANSDOCX', 'Sans document Word', 'PARAM_SANSDOCX', 1, 1, 'INSTANCE'),
                 ('SANSPARAM', 'Sans paramètre', NULL, 1, 1, 'INSTANCE'),
                 ('ABSENT', 'Paramètre absent', 'PARAM_ABSENT', 1, 1, 'INSTANCE');
+            INSERT INTO jeu.PreventionV2 (PREVE_ID_PREVE, PREVE_NUM_PRV) VALUES (77, '2025PV0077');
             INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_PREVE) VALUES (3950101, '2025R09001', 'La SAS BANC DEMANDE # Monsieur Jean DUPONT', '20250310', 'RG9001', NULL),
                 (3950102, '2025R09002', 'PREVENTION BANC', '20250311', NULL, 77), (3950103, '2025R09003', 'SANS PARTIE', NULL, NULL, NULL);
             INSERT INTO jeu.AvocatNommeV2 (MNDTR_ID_MNDTR, MNDTR_CIVILITE, MNDTR_NOM) VALUES (3950601, 'ME', 'Paul POSTULANT'), (3950602, 'ME', 'Alain PLAIDANT');
-            INSERT INTO v2.MODE_PRESENTATION VALUES ('R', 'représenté par'), ('P', 'comparant en personne');
+            INSERT INTO jeu.ModePresentationV2 (R_MODEPRESEN_VALEUR, R_MODEPRESEN_DEVELOPPE_EDIT) VALUES ('R', 'représenté par'), ('P', 'comparant en personne');
             INSERT INTO jeu.PartieNommeeV2 (PRT_ID_PRT, PRT_ID_INSTN, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_QUALIF_PARTIE, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_MODE_PRESENTATION) VALUES (3950701, 3950101, 2, 'MR', 'Jean DUPONT', 'F', NULL, NULL, 'P'),
                 (3950702, 3950101, 1, 'SAS', 'BANC DEMANDE', 'D', 3950601, 3950602, 'R'),
                 (3950703, 3950101, 3, '', 'SANS MODE', 'I', NULL, NULL, NULL),
@@ -1162,13 +1159,13 @@ internal static class Banc
         await Copier("SELECT @g AS R_CODEGREFFE_VALEUR, R_CODEGREFFE_TYPE_GREFFE, R_CODEGREFFE_DEVELOPPE_EDIT FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @dev",
                      "v2.CODE_GREFFE", ("@g", Greffe), ("@dev", greffeDev));
         await Copier("SELECT R_TYPEGREFFE_VALEUR, R_TYPEGREFFE_NOM_GREFFE_MIN, R_TYPEGREFFE_NOM_GREFFE_MAJ, R_TYPEGREFFE_NOM_TRIBUNAL_MIN, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ FROM v2.TYPE_GREFFE", "v2.TYPE_GREFFE");
-        await Copier("SELECT COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED, COUJU_WITH_DEST, COUJU_ACTIF, COUJU_TYPE_ENTITE FROM v2.COURRIER_JUDICIAIRE", "v2.COURRIER_JUDICIAIRE");
+        await Copier("SELECT Code, Libelle, ParametreEdition, AvecDestinataire, EstActif, TypeEntite FROM edi.CourrierJudiciaire", "edi.CourrierJudiciaire");
         await Copier("""
             SELECT PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE, PRMED_CODE_ENTITE_SOURCE,
                    PRMED_CODE_PROCESSUS, PRMED_IMPRESSION, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_LOT
-            FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE IN (SELECT COUJU_CODE_PRMED FROM v2.COURRIER_JUDICIAIRE) OR PRMED_CODE = 'COURRIER_DIV'
+            FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE IN (SELECT ParametreEdition FROM edi.CourrierJudiciaire) OR PRMED_CODE = 'COURRIER_DIV'
             """, "v2.PARAMETRE_EDITION");
-        const string Maquettes = "SELECT PRMED_CODE_MAQUETTE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE IN (SELECT COUJU_CODE_PRMED FROM v2.COURRIER_JUDICIAIRE)";
+        const string Maquettes = "SELECT PRMED_CODE_MAQUETTE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE IN (SELECT ParametreEdition FROM edi.CourrierJudiciaire)";
         await Copier($"SELECT MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE IN ({Maquettes})", "v2.MAQUETTE");
         await Copier($"""
             SELECT g.GDRG_NUM_DOCUMENT, g.GDRG_EXTENSION, g.GDRG_FICHIER, g.GDRG_NOM_FICHIER, g.GDRG_REFERENCE, g.GDRG_LOGIN_NT_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE
@@ -1184,7 +1181,7 @@ internal static class Banc
             SELECT MNDTR_ID_MNDTR, MNDTR_CIVILITE, MNDTR_NOM FROM jeu.AvocatNommeV2
             WHERE MNDTR_ID_MNDTR IN (SELECT PRT_ID_MNDTR_POS FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = @i UNION SELECT PRT_ID_MNDTR_PLAI FROM jeu.PartieNommeeV2 WHERE PRT_ID_INSTN = @i)
             """, "jeu.AvocatNommeV2", ("@i", idInstance));
-        await Copier("SELECT R_MODEPRESEN_VALEUR, R_MODEPRESEN_DEVELOPPE_EDIT FROM v2.MODE_PRESENTATION", "v2.MODE_PRESENTATION");
+        await Copier("SELECT Code, LibelleDeveloppe FROM pcol.ModePresentation", "pcol.ModePresentation");
         await Copier("SELECT Code, LibelleEdition FROM rcs.TypeInscriptionRegistre", "rcs.TypeInscriptionRegistre");
         const string DuJour = "FROM rcs.InscriptionRegistre WHERE DateFormalite >= @j AND DateFormalite < DATEADD(day, 1, @j)";
         var j = DateTime.ParseExact(jour, "yyyy-MM-dd", CultureInfo.InvariantCulture);

@@ -1719,7 +1719,7 @@ File.Delete(supportVidiged);
            && ecritMpc.Lignes[0].Resultat.Erreurs is [{ Champ: "Établissements de la PC › Nouvelle adresse", Message: AdresseMpc }]
            && ecritMpc.Lignes[2].Resultat.Message.Contains("pour le client MPCDIV", StringComparison.Ordinal)
            && dateA == "-" && dateB == "20260225" && dateD == "20260225" && facturesD == (int.Parse(facturesAvantLot) + 1).ToString()
-           && await Valeur("SELECT ISNULL(CONVERT(varchar(10), CHFPC_NB_CREANCES), '-') FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = 1316106") == "5",
+           && await Valeur("SELECT ISNULL(CONVERT(varchar(10), CHFPC_NB_CREANCES), '-') FROM jeu.ChiffresProcedureV2 WHERE CHFPC_ID_PRCLL = 1316106") == "5",
         $"PC par lot (le jeu pose les valeurs communes « {Date} ») : {LignesMpc(ecritMpc)} ; cessations relues A {dateA}, B {dateB}, D {dateD} ; " +
         $"factures au compte MPCDIV : {facturesD} (avant le lot : {facturesAvantLot})");
 
@@ -1882,7 +1882,7 @@ File.Delete(supportVidiged);
 // saisi (une prevention n'a pas de mention d'office, OPE_EVENEMENT.cs:1876). Jumeau accepte : D15PRV.
 {
     await Sql("""
-        INSERT INTO v2.PREVENTION (PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_DATE_OUVERTURE, PREVE_ID_CLIEN) VALUES
+        INSERT INTO jeu.PreventionV2 (PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_DATE_OUVERTURE, PREVE_ID_CLIEN) VALUES
             (1519971, '1990V15197', 'PRV DEPOT BANC', '20261001', 1400601);
         INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
             R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_DEVELOPPE_EDIT) VALUES

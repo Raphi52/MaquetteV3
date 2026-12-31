@@ -61,9 +61,9 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
     /// <summary>Les montants de la saisie et leur colonne de CREANCE_TRANSITOIRE (PlugsEtcrea.insertionGenerique).</summary>
     internal static readonly (string Libelle, string Colonne)[] Montants =
     [
-        ("Priv. échu", "CRTRA_ADMIS_PRIVI_ECHU"), ("Priv. non échu", "CRTRA_ADMIS_PRIVI_NONECHU"), ("Provisionnel privilégié", "CRTRA_ADMIS_PRIVI_PROVISIONNEL"),
-        ("Chiro. échu", "CRTRA_ADMIS_CHIRO_ECHU"), ("Chiro. non échu", "CRTRA_ADMIS_CHIRO_NONECHU"), ("Provisionnel chirographaire", "CRTRA_ADMIS_CHIRO_PROVISIONNEL"),
-        ("Super privilégié", "CRTRA_ADMIS_SUPER_PRIVI_ECHU"), ("Rejeté", "CRTRA_REJETE"),
+        ("Priv. échu", "AdmisPrivilegieEchu"), ("Priv. non échu", "AdmisPrivilegieNonEchu"), ("Provisionnel privilégié", "AdmisPrivilegieProvisionnel"),
+        ("Chiro. échu", "AdmisChirographaireEchu"), ("Chiro. non échu", "AdmisChirographaireNonEchu"), ("Provisionnel chirographaire", "AdmisChirographaireProvisionnel"),
+        ("Super privilégié", "AdmisSuperPrivilegie"), ("Rejeté", "MontantRejete"),
     ];
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -140,7 +140,7 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
         if (contestee)
         {
             if (dateActe.Date > dateSaisine.Date) Erreur(EtapeAudience, ChampDateSaisine, "La date de saisine doit être supérieure ou égale à la date de l'acte.");
-            if (montants["CRTRA_REJETE"] is null) Erreur(EtapeMontants, "Rejeté", "Pour une créance contestée, un montant contesté doit obligatoirement être saisi.");
+            if (montants["MontantRejete"] is null) Erreur(EtapeMontants, "Rejeté", "Pour une créance contestée, un montant contesté doit obligatoirement être saisi.");
             classement = S(EtapeAudience, ChampClassement).Split(" - ", 2)[0].Trim();
             if (classement.Length == 0) Erreur(EtapeAudience, ChampClassement, "Pour une créance contestée, un type de classement doit obligatoirement être choisi.");
             else
@@ -182,26 +182,26 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
         static object? Dq(string s, int n) => s.Trim().Length == 0 ? null : (s.Trim().Length > n ? s.Trim()[..n] : s.Trim());
         var valeurs = new Dictionary<string, object?>
         {
-            ["CRTRA_DATE_CREATION"] = geste.Maintenant, ["CRTRA_NUM_PC"] = numero.Length > 10 ? numero[..10] : numero,
-            ["CRTRA_CIVILITE_CR"] = Dq(S(EtapeCreancier, ChampCivilite), 10) ?? "ND", ["CRTRA_NOM_CR"] = Dq(S(EtapeCreancier, ChampNom), 128),
-            ["CRTRA_LIGNE_ADRESSE_CR"] = Dq(S(EtapeCreancier, ChampAdresse).Replace("\r", "", StringComparison.Ordinal).Replace('\n', ' '), 255),
-            ["CRTRA_CP_CR"] = Dq(S(EtapeCreancier, ChampCp), 32), ["CRTRA_VILLE_CR"] = Dq(S(EtapeCreancier, ChampVille), 255),
-            ["CRTRA_REFERENCES_CR"] = Dq(S(EtapeCreancier, ChampReference), 32),
-            ["CRTRA_CIVILITE_MAND"] = represente ? Dq(S(EtapeCreancier, ChampCivMand), 10) ?? "ND" : "ND",
-            ["CRTRA_NOM_MAND"] = represente ? Dq(S(EtapeCreancier, ChampNomMand), 128) : null,
-            ["CRTRA_LIGNE_ADRESSE_MAND"] = represente ? Dq(S(EtapeCreancier, ChampAdrMand).Replace("\r", "", StringComparison.Ordinal).Replace('\n', ' '), 255) : null,
-            ["CRTRA_CP_MAND"] = represente ? Dq(S(EtapeCreancier, ChampCpMand), 32) : null, ["CRTRA_VILLE_MAND"] = represente ? Dq(S(EtapeCreancier, ChampVilleMand), 255) : null,
-            ["CRTRA_REF_MAND"] = represente ? Dq(S(EtapeCreancier, ChampRefMand), 32) : null, ["CRTRA_TOTAL_DECLARE"] = null,
-            ["CRTRA_OBSERVATIONS"] = Dq(S(EtapeMontants, ChampObservation), 1000), ["CRTRA_ETAT_CREANCE"] = etat, ["CRTRA_HEURE_CONVOC"] = Dq(heure, 20),
-            ["CRTRA_NATURE_CREANCE_ADM"] = Dq(S(EtapeMontants, ChampNature), 128), ["CRTRA_NOM_DEBITEUR"] = Dq(nomPc ?? "", 100),
-            ["CRTRA_CREANCE_IS_CONTESTE"] = contestee, ["CRTRA_NOM_FICHIER"] = "AMITEL", ["CRTRA_DATE_ACTE"] = dateActe.Date,
-            ["CRTRA_ID_CAB"] = contestee ? idCabinet : null, ["CRTRA_TYPE_CLASSEMENT"] = contestee ? Dq(classement, 10) : null,
-            ["CRTRA_LIEU_CONTEST_CREANCE"] = contestee ? Dq(lieu, 255) : null,
+            ["RecueLe"] = geste.Maintenant, ["NumeroProcedure"] = numero.Length > 10 ? numero[..10] : numero,
+            ["CiviliteCreancier"] = Dq(S(EtapeCreancier, ChampCivilite), 10) ?? "ND", ["NomCreancier"] = Dq(S(EtapeCreancier, ChampNom), 128),
+            ["LigneAdresseCreancier"] = Dq(S(EtapeCreancier, ChampAdresse).Replace("\r", "", StringComparison.Ordinal).Replace('\n', ' '), 255),
+            ["CodePostalCreancier"] = Dq(S(EtapeCreancier, ChampCp), 32), ["VilleCreancier"] = Dq(S(EtapeCreancier, ChampVille), 255),
+            ["ReferencesCreancier"] = Dq(S(EtapeCreancier, ChampReference), 32),
+            ["CiviliteMandataire"] = represente ? Dq(S(EtapeCreancier, ChampCivMand), 10) ?? "ND" : "ND",
+            ["NomMandataire"] = represente ? Dq(S(EtapeCreancier, ChampNomMand), 128) : null,
+            ["LigneAdresseMandataire"] = represente ? Dq(S(EtapeCreancier, ChampAdrMand).Replace("\r", "", StringComparison.Ordinal).Replace('\n', ' '), 255) : null,
+            ["CodePostalMandataire"] = represente ? Dq(S(EtapeCreancier, ChampCpMand), 32) : null, ["VilleMandataire"] = represente ? Dq(S(EtapeCreancier, ChampVilleMand), 255) : null,
+            ["ReferencesMandataire"] = represente ? Dq(S(EtapeCreancier, ChampRefMand), 32) : null, ["TotalDeclare"] = null,
+            ["Observations"] = Dq(S(EtapeMontants, ChampObservation), 1000), ["EtatCreance"] = etat, ["HeureConvocation"] = Dq(heure, 20),
+            ["NatureAdmise"] = Dq(S(EtapeMontants, ChampNature), 128), ["NomDebiteur"] = Dq(nomPc ?? "", 100),
+            ["EstContestee"] = contestee, ["NomFichier"] = "AMITEL", ["DateActe"] = dateActe.Date,
+            ["IdAudience"] = contestee ? idCabinet : null, ["TypeClassement"] = contestee ? Dq(classement, 10) : null,
+            ["LieuConvocation"] = contestee ? Dq(lieu, 255) : null,
         };
         foreach (var (colonne, montant) in montants) valeurs[colonne] = montant;
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.CREANCE_TRANSITOIRE", ct);
-        // CRTRA_INTEG_APRES, que RIG v2 laisse à son DEFAULT (0) : CreationV2.DefautsRigDev.
-        var id = await CreationV2.InsererAsync(geste, "v2.CREANCE_TRANSITOIRE", "CRTRA_ID_CRTRA",
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "pcol.CreanceRecue", ct);
+        // CRTRA_INTEG_APRES, que RIG v2 laisse à son DEFAULT (0) : celui de pcol.CreanceRecue (PCOL-016).
+        var id = await CreationV2.InsererAsync(geste, "pcol.CreanceRecue", "Id",
             valeurs.Where(v => colonnes.Count == 0 || colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         var t = await CreancesPcV2.TransitoireAsync(geste, id, ct)
             ?? throw new InvalidOperationException($"Créance transitoire {id} : introuvable juste après son insertion.");
@@ -219,7 +219,7 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
             if (integree is null) return refus!;
             traces.Add(integree.Trace);
             demandes.Add(integree.Demande.Id);
-            message = $"Contestation de {t.Nom} sur la PC {numero} (contesté {CriteresConsultation.Euros(montants["CRTRA_REJETE"])}) intégrée : " + CreancesExpresso.Bilan(integree);
+            message = $"Contestation de {t.Nom} sur la PC {numero} (contesté {CriteresConsultation.Euros(montants["MontantRejete"])}) intégrée : " + CreancesExpresso.Bilan(integree);
         }
         else
         {
@@ -228,7 +228,7 @@ internal sealed class EcrivainCreancesPc : IEcrivainEcran
             if (creance is null) return IssueGeste.Refuser(refusAdmission!);
             traces.Add(trace!);
             demandes.Add(creance.Demande.Id);
-            var admis = montants.Where(m => m.Key != "CRTRA_REJETE" && m.Value is not null).Sum(m => m.Value!.Value);
+            var admis = montants.Where(m => m.Key != "MontantRejete" && m.Value is not null).Sum(m => m.Value!.Value);
             message = $"Créance n° {creance.NumeroOrdre} de la PC {creance.NumPc} ajoutée pour {t.Nom} (admis {CriteresConsultation.Euros(admis)}).";
             var (avis, refusAvis) = await CreancesPcV2.AvisAsync(geste, [(t, creance)], ct);
             if (refusAvis is not null) return IssueGeste.Refuser(refusAvis);

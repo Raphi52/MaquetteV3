@@ -52,7 +52,7 @@ public static class Referentiels
         {
             EstListe = true,
             HorsListe = new([new("GREFFIER_ASSERMENTE", "GRASS_CIVILITE"), new("ENTREPRISE", "ENTRP_CIVILITE"), new("INSCRIT_PP", "INSPP_CIVILITE"), new("NON_INSCRIT", "NINSC_CIVILITE"),
-                new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE"), .. Etablissements.Civilites, .. Casiers.Civilites, .. Suretes.Civilites, .. Organes.Civilites, .. PartiesInstance.Civilites]),
+                new("DIRIGEANT_PP", "DRGPP_CIVILITE"), new("REPRESENTANT_PM", "RPPM_CIVILITE"), new("SITUATION_MATRIMO", "MTRMN_CIVILITE"), .. Etablissements.Civilites, .. Casiers.Civilites, .. Suretes.Civilites, .. Organes.Civilites, .. PartiesInstance.Civilites, .. Preventions.Civilites]),
             Ecartees = EcartsDeListe.Ecarter("R_CIVILITE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS NIGD DEDAL"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -114,7 +114,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_MONNAIE"), new("CAPITAL", "CPTL_MONNAIE"), new("NON_INSCRIT", "NINSC_MONNAIE"), .. Etablissements.Monnaies, .. Suretes.Monnaies]),
+            HorsListe = new([new("CODE_GREFFE", "R_CODEGREFFE_MONNAIE"), new("CAPITAL", "CPTL_MONNAIE"), new("NON_INSCRIT", "NINSC_MONNAIE"), .. Etablissements.Monnaies, .. Suretes.Monnaies, .. Preventions.Monnaies]),
             Ecartees = EcartsDeListe.Ecarter("R_MONNAIE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS DEDAL"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
@@ -233,7 +233,7 @@ public static class Referentiels
             ("R_CATEGORIEJ_UTILISABLE_SAISIE", "EstActif")
         ])
         {
-            EstListe = true,
+            EstListe = true, HorsListe = new(Preventions.Categories),
             Ecartees = EcartsDeListe.Ecarter("R_CATEGORIEJ_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO ETAT"),
@@ -265,7 +265,7 @@ public static class Referentiels
         ])
         {
             EstListe = true,
-            HorsListe = new([new("INSTANCE", "INSTN_CALENDRIER", "INSTN_CALENDRIER <> ''")]),
+            HorsListe = new([new("INSTANCE", "INSTN_CALENDRIER", "INSTN_CALENDRIER <> ''"), .. Preventions.Calendriers]),
             Ecartees = EcartsDeListe.Ecarter("R_CALENDRIER_",
                 (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
                 (EcartsDeListe.Partenaire, "DATE_EXPERIAN TOP_EXPERIAN"),
@@ -375,7 +375,7 @@ public static class Referentiels
             ("R_QUALIFPROF_UTILISABLE_SAISIE", "EstActif")
         ])
         {
-            EstListe = true, HorsListe = new([.. Organes.Qualifications, .. PartiesInstance.Qualifications]),
+            EstListe = true, HorsListe = new([.. Organes.Qualifications, .. PartiesInstance.Qualifications, .. Preventions.Qualifications]),
             Ecartees = EcartsDeListe.Ecarter("R_QUALIFPROF_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO ETAT"),

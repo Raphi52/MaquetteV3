@@ -73,7 +73,10 @@ internal static partial class BancJudiciaire
         if ((await Lire(b.Greffe, "SELECT OBJECT_ID(@t) AS i", ("@t", table)))[0]["i"] is null)
             await Lire(b.Greffe, $"CREATE TABLE {table} ({string.Join(", ", lignes.Columns.Cast<DataColumn>().Select(c => $"[{c.ColumnName}] {Type(c.DataType)} NULL"))})");
         using var copie = new SqlBulkCopy(b.Greffe, SqlBulkCopyOptions.KeepIdentity | (table.StartsWith("jeu.", StringComparison.Ordinal) ? SqlBulkCopyOptions.FireTriggers : 0), null) { DestinationTableName = table, BulkCopyTimeout = 600 };
-        foreach (DataColumn c in lignes.Columns) copie.ColumnMappings.Add(c.ColumnName, c.ColumnName);
+        // Une colonne que la V3 ne reprend pas parce qu'elle est vide partout n'a pas de place dans la vue ; pleine, elle arrete la copie.
+        var places = (await Lire(b.Greffe, "SELECT name AS n FROM sys.columns WHERE object_id = OBJECT_ID(@t)", ("@t", table))).Select(c => (string)c["n"]!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (DataColumn c in lignes.Columns)
+            if (places.Contains(c.ColumnName) || lignes.AsEnumerable().Any(l => !l.IsNull(c))) copie.ColumnMappings.Add(c.ColumnName, c.ColumnName);
         await copie.WriteToServerAsync(lignes);
     }
 

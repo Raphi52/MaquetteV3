@@ -21,7 +21,7 @@ internal static class FluxActesRares
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_MESUR", maintenant, ct);
         var evenement = await x.EvenementAsync();
         var mesure = await x.MesureAsync(evenement);
-        var instance = await x.EntierAsync("SELECT MSINS_ID_INSTN FROM v2.MESURE WHERE MSINS_ID_MSINS = @id", mesure) ?? x.Tete(DemandesRcs.Instance);
+        var instance = await x.EntierAsync("SELECT IdInstance AS MSINS_ID_INSTN FROM pcol.Mesure WHERE Id = @id", mesure) ?? x.Tete(DemandesRcs.Instance);
         await x.MesureDInstructionAsync(mesure);
         await x.InstanceAsync(instance);
         await x.DestinataireAsync();
@@ -69,9 +69,9 @@ internal static class FluxActesRares
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_PRV", maintenant, ct);
         // La source d'une fiche de prevention se dit PROC_COLL (47 des 62 demandes depuis 2025) ou PREVENTION : le meme NUMERO_SOURCE de PREVENTION.
-        var prevention = await x.SourceAsync("SELECT TOP (1) PREVE_ID_PREVE FROM v2.PREVENTION WHERE PREVE_NUMERO_SOURCE = @s", DemandesRcs.Prevention, "PROC_COLL", "PREVENTION");
+        var prevention = await x.SourceAsync("SELECT TOP (1) Id AS PREVE_ID_PREVE FROM pcol.Prevention WHERE NumeroSource = @s", DemandesRcs.Prevention, "PROC_COLL", "PREVENTION");
         await PreventionAsync(x, prevention);
-        await x.ChiffresPcAsync(prevention, "Chiffres PR", "CHFPC_ID_PREVE");
+        await x.ChiffresPcAsync(prevention, "Chiffres PR", "IdPrevention");
         await x.DestinataireAsync();
         await x.InstanceDePreventionAsync(x.Tete(DemandesRcs.Instance), prevention);
         await x.InfoGeneraleAsync();
@@ -86,7 +86,7 @@ internal static class FluxActesRares
         var prevention = await x.EntierAsync(EvenementDeLaPrevention, evenement) ?? x.Tete(DemandesRcs.Prevention);
         await x.AffichageEpAsync(evenement);
         await PreventionAsync(x, prevention);
-        await x.ChiffresPcAsync(prevention, "Chiffres PR", "CHFPC_ID_PREVE");
+        await x.ChiffresPcAsync(prevention, "Chiffres PR", "IdPrevention");
         await x.DestinataireAsync();
         await x.InstanceAsync(x.Tete(DemandesRcs.Instance), ecriteSansInstance: true);
         await x.InfoGeneraleAsync();

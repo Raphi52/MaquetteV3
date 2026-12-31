@@ -6,8 +6,6 @@
 -- d'instructions n'existe pas encore quand SQL Server le compile).
 -- Les instances de ce jeu sont des types JRPR / JRMC (la variante MDJUDPR) : hors de MJUD (PROC_MJUD.attendu inchange). Les
 -- instances et PC des autres jeux (PROC_MJUD, PROC_VNOTIF, Program.cs) n'ont pas de mots directeurs : hors de la liste.
-IF OBJECT_ID(N'v2.PREVENTION') IS NULL
-    CREATE TABLE v2.PREVENTION (PREVE_ID_PREVE int NOT NULL PRIMARY KEY, PREVE_NUM_PRV varchar(10) NULL, PREVE_NOM_AFFAIRE varchar(250) NULL);
 
 -- Les references : deux types de la variante MDJUDPR (ETP_RECHERCHE_AFFAIRE.cs:30), et un type hors des deux variantes.
 EXEC sp_executesql N'
@@ -23,5 +21,5 @@ INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, I
     (1311003, ''2026P13103'', ''TAU SANS MD'', ''PR13''), (1311004, ''2026X13104'', ''UPSILON HORS MDJUD'', ''XX13'');
 INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE) VALUES
     (1311101, ''2026P13111'', ''PC MD ALPHA''), (1311102, ''2026P13112'', ''PC MD BETA'');
-INSERT INTO v2.PREVENTION (PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE) VALUES (1311201, ''2026V13121'', ''PRV MD GAMMA'');
+INSERT INTO jeu.PreventionV2 (PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE) VALUES (1311201, ''2026V13121'', ''PRV MD GAMMA'');
 ';

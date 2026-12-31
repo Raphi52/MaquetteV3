@@ -62,6 +62,18 @@ public sealed class ReglesLignesSupprimees : IReglesImport
                 ("PRCLLS_ID_NINSC", "NumeroNonInscrit"), ("PRCLLS_NUMERO_LIBERE", "EstNumeroLibere"), ("PRCLLS_TYPE_NUM_PC_A_LIBERER", "TypeNumeroALiberer"), ("PRCLLS_ANNEE_DE_LIBERATION", "AnneeLiberation"),
                 ("PRCLLS_INFO_SUPPRESSION", "InformationSuppression"), ("PRCLLS_TOP_EXPERIAN_SUPPRESSION", "ASupprimerExperian"), ("PRCLLS_DATE_EXPERIAN_SUPPRESSION", "SupprimeeExperianLe"),
             ]),
+        // Lot 22 (31/12/2026) : une prevention supprimee reste confidentielle, aucun ecran ne la montre.
+        Histo("PREVENTION_SUPPRIMEE", "PREVES_ID_PREVES", Preventions.Prevention, "PREVE_", "PREVES_", "PREVES_DATE_SUPPRESSION",
+            ["PREVE_SUITE_ADRESSE_X", "PREVE_BOITE_POSTALE_X", "PREVE_CEDEX_X", "PREVE_DIVISION_TERRIT_X"], [], "PREVES_AUTEUR_SUPPRESSION",
+            [
+                ("PREVES_NUMERO_LIBERE", "EstNumeroLibere"), ("PREVES_TYPE_NUM_PRV_A_LIBERER", "TypeNumeroALiberer"), ("PREVES_ANNEE_DE_LIBERATION", "AnneeLiberation"),
+                ("PREVES_INFO_SUPPRESSION", "InformationSuppression"), ("PREVES_TOP_EXPERIAN_SUPPRESSION", "ASupprimerExperian"), ("PREVES_DATE_EXPERIAN_SUPPRESSION", "SupprimeeExperianLe"),
+            ]),
+        Histo("MESURE_SUPPRIMEE", "MSINSS_ID_MSINSS", Preventions.Mesure, "MSINS_", "MSINSS_", "MSINSS_DATE_SUPPRESSION", [], [], "MSINSS_AUTEUR_SUPPRESSION",
+            [
+                ("MSINSS_NUMERO_LIBERE", "EstNumeroLibere"), ("MSINSS_TYPE_NUM_MESURE_A_LIBERER", "TypeNumeroALiberer"), ("MSINSS_ANNEE_DE_LIBERATION", "AnneeLiberation"),
+                ("MSINSS_INFO_SUPPRESSION", "InformationSuppression"),
+            ]),
         new("soc.LigneSupprimee", $"""
             SELECT AUDNCS_ID_AUDNCS AS IdV2, N'pcol.Audience' AS TableV3, AUDNCS_ID_AUDNC AS IdLigne, {Audience} AS Contenu,
                    AUDNCS_AUTEUR_SUPPRESSION AS SupprimeePar, AUDNCS_DATE_SUPPRESSION AS SupprimeeLe

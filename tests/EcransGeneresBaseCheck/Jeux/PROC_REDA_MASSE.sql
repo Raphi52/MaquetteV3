@@ -1,16 +1,10 @@
 -- « Rédaction en masse » (LecteurRedactionEnMasse, EcrivainRedactionEnMasse), lot 10 du plan « RIG v3 100 % fonctionnel » (plan-676a4b19).
 -- Identifiants 2 000 8xx, roles 2026RM208xx (instances CX sans code affaire), audience du 18/07/1990 : hors des fenetres des autres ecrans
 -- d'audience ; la recherche par sa date la choisit (PROC_REDA_MASSE.recherches). Ce qui est retenu ou ecarte : PROC_REDA_MASSE.attendu.
-IF OBJECT_ID(N'v2.ETAT_REDACTION') IS NULL
-    CREATE TABLE v2.ETAT_REDACTION (R_ETATREDACT_VALEUR varchar(1) NOT NULL PRIMARY KEY, R_ETATREDACT_LIBELLE_ECRAN varchar(100) NOT NULL);
 
 -- Les etats de redaction (ETAT_REDACTION de RIG_DEV), un type a minute (JGRMX, un compteur par jour), un type sans serie, un type « avec
 -- redaction » pour la decision sans prononce.
 EXEC sp_executesql N'
-INSERT INTO v2.ETAT_REDACTION (R_ETATREDACT_VALEUR, R_ETATREDACT_LIBELLE_ECRAN)
-SELECT v, l FROM (VALUES (''0'', ''à créer''), (''1'', ''brouillon''), (''2'', ''projet en révision''), (''3'', ''projet révisé à rendre''),
-    (''4'', ''jugement rendu avant signature''), (''5'', ''jugement rendu et signé'')) AS x (v, l)
-WHERE NOT EXISTS (SELECT 1 FROM v2.ETAT_REDACTION AS e WHERE e.R_ETATREDACT_VALEUR = x.v);
 INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN, R_TYPEDECISI_NUM_REPERTOIRE, R_TYPEDECISI_DECISION_AVEC_REDACTION) VALUES
     (''RMJUG20'', ''Jugement rédigé du banc'', ''JGRMX'', 0), (''RMSANS20'', ''Jugement sans série du banc'', NULL, 0),
     (''RMAVEC20'', ''Ordonnance avec rédaction du banc'', ''JGRMX'', 1);

@@ -13,14 +13,14 @@ namespace RigV3.Serveur.Socle.Echanges;
 // ============================================================
 public static partial class InterJuridictions
 {
-    /// <summary>Où une famille se lit : sa table et ses colonnes (chacune sous le même nom pour les deux familles), le lien de ses événements et de ses organes, celui de ses enfants encore dans v2 (« INSTN_ID_PRCLL »), et les
+    /// <summary>Où une famille se lit : sa table et ses colonnes (chacune sous le même nom pour les deux familles), le lien que portent ses événements, ses organes et ses chiffres, et les
     /// organes qu'elle transmet, dans l'ordre.</summary>
-    private sealed record Famille(string Table, string Prefixe, string Evenement, SourceDeFamille Source, string Type, string[] Juges, string[] Mandataires, string[] Intervenants);
+    private sealed record Famille(string Table, string Evenement, SourceDeFamille Source, string Type, string[] Juges, string[] Mandataires, string[] Intervenants);
 
     /// <summary>Les noms SQL d'une famille, « p » étant sa table.</summary>
     private sealed record SourceDeFamille(string Id, string Colonnes, string Dossier, string NonInscrit, string Identite, string Adresse, string Envoyee, string EnvoyeeLe);
 
-    private static readonly Famille Procedures = new("pcol.ProcedureCollective", "PRCLL", "IdProcedure", new("Id",
+    private static readonly Famille Procedures = new("pcol.ProcedureCollective", "IdProcedure", new("Id",
         """
         p.NumeroProcedure AS Numero, p.NomAffaire, p.Solution, p.DateSolution, p.SecondeSolution, p.DateSecondeSolution, p.MotifCloture, p.DateCloture, p.DateCessationPaiements, p.DateOuverture, p.DateSauvegarde,
                p.DateSortieCrise, p.DateRetablissementProfessionnel, p.RegimeProcedure, p.EstNonDiffusable, CASE WHEN p.IdDossier IS NULL THEN 1 ELSE 0 END AS EstSansDebiteur
@@ -28,12 +28,12 @@ public static partial class InterJuridictions
         EcransGeneres.DebiteurPc.Dossier("p"), EcransGeneres.DebiteurPc.NonInscrit("p"), "p.IdIdentite", "p.IdAdresse", "EstEnvoyeeExperian", "EnvoyeeExperianLe"), "J", ["JCT", "JCS", "JC"], ["LQJ LIQ", "MDJ", "RDC", "CEP", "ADJ", "COP", "MJ"],
         ["CTRL", "EXP", "HUI", "SYN", "JENQ", "SENQ", "EXPD", "CI"]);
 
-    private static readonly Famille Preventions = new("v2.PREVENTION", "PREVE", "IdPrevention", new("PREVE_ID_PREVE",
+    private static readonly Famille Preventions = new("pcol.Prevention", "IdPrevention", new("Id",
         """
-        p.PREVE_NUM_PRV AS Numero, p.PREVE_NOM_AFFAIRE AS NomAffaire, p.PREVE_CODE_SOLUTION AS Solution, p.PREVE_DATE_SOLUTION AS DateSolution, p.PREVE_CODE_CLOTURE AS MotifCloture,
-               p.PREVE_DATE_CLOTURE AS DateCloture, p.PREVE_DATE_CESS_PAIEMENT AS DateCessationPaiements, CASE WHEN p.PREVE_ID_DSRCS IS NULL AND p.PREVE_ID_NINSC IS NULL THEN 1 ELSE 0 END AS EstSansDebiteur
+        p.NumeroPrevention AS Numero, p.NomAffaire, p.Solution, p.DateSolution, p.MotifCloture, p.DateCloture, p.DateCessationPaiements,
+               CASE WHEN p.IdDossier IS NULL THEN 1 ELSE 0 END AS EstSansDebiteur
         """,
-        "p.PREVE_ID_DSRCS", "p.PREVE_ID_NINSC", "p.PREVE_ID_RPRTR", "p.PREVE_ID_ADRBS", "PREVE_TOP_EXPERIAN", "PREVE_DATE_EXPERIAN"), "W", ["JCP"], ["CON", "MAH"], []);
+        EcransGeneres.DebiteurPc.Dossier("p"), EcransGeneres.DebiteurPc.NonInscrit("p"), "p.IdIdentite", "p.IdAdresse", "EstEnvoyeeExperian", "EnvoyeeExperianLe"), "W", ["JCP"], ["CON", "MAH"], []);
 
     /// <summary>EdiINTERJCTProcedureEdiSortant._ProcedureAExtraire, et celles modifiées depuis leur envoi.</summary>
     internal const string ProceduresAEnvoyer = """
@@ -42,7 +42,7 @@ public static partial class InterJuridictions
         """;
 
     /// <summary>EdiINTERJCTPreventionEdiSortant._PreventionAExtraire.</summary>
-    internal const string PreventionsAEnvoyer = "SELECT PREVE_ID_PREVE AS Id FROM v2.PREVENTION WHERE COALESCE(PREVE_DATE_OUVERTURE, PREVE_DATE_SOLUTION) <= @jour AND PREVE_TOP_EXPERIAN = 0 ORDER BY PREVE_ID_PREVE";
+    internal const string PreventionsAEnvoyer = "SELECT Id AS Id FROM pcol.Prevention WHERE COALESCE(DateOuverture, DateSolution) <= @jour AND EstEnvoyeeExperian = 0 ORDER BY Prevention.Id";
 
     private const string DepotAEnvoyer = """
         SELECT o.Id FROM pcol.DepotProcedure AS o JOIN pcol.Evenement AS e ON e.Id = o.IdEvenement
@@ -56,7 +56,7 @@ public static partial class InterJuridictions
 
     /// <summary>EdiINTERJCTDepotPRVEdiSortant._DepotPrvAExtraire.</summary>
     internal const string DepotsDePreventionAEnvoyer = DepotAEnvoyer + """
-         AND EXISTS (SELECT * FROM v2.PREVENTION WHERE PREVE_ID_PREVE = e.IdPrevention AND PREVE_NUM_PRV IS NOT NULL AND PREVE_DATE_EXPERIAN IS NOT NULL) ORDER BY o.Id
+         AND EXISTS (SELECT * FROM pcol.Prevention WHERE Id = e.IdPrevention AND NumeroPrevention IS NOT NULL AND EnvoyeeExperianLe IS NOT NULL) ORDER BY o.Id
         """;
 
     /// <summary>Le débiteur : son affaire, son dossier, son non-inscrit ou son entreprise déclarée, et l'adresse de la procédure.</summary>
@@ -94,7 +94,7 @@ public static partial class InterJuridictions
 
         SELECT TOP (1) CodeNaf AS Naf, Activite FROM pcol.EtablissementProcedure WHERE {f.Evenement} = @id AND TypeAdresse <> '' ORDER BY Ordre, Id;
 
-        SELECT TOP (1) CHFPC_CHIFFRE_AFFAIRE AS ChiffreAffaires, CHFPC_SALARIES_OUVERTURE AS Salaries FROM v2.CHIFFRES_PC WHERE CHFPC_ID_{f.Prefixe} = @id ORDER BY CHFPC_ID_CHFFP DESC;
+        SELECT TOP (1) ChiffreAffaires, SalariesOuverture AS Salaries FROM pcol.ChiffresProcedure WHERE {f.Evenement} = @id ORDER BY Id DESC;
 
         SELECT TOP (1) DateEnrolement AS Enrolement, TypeActeProcedure AS Acte, NumeroRole AS Role FROM pcol.Instance WHERE {f.Evenement} = @id ORDER BY DateEnrolement, Id;
         """;
@@ -111,7 +111,7 @@ public static partial class InterJuridictions
         SELECT TypeEvenement AS Code, MAX(COALESCE(DateMaximale, DateMinimale, DateFixe)) AS Echeance FROM pcol.Evenement
         WHERE IdProcedure = @id AND EstSurvenu = 0 AND EstDelaiExpire = 0 AND TypeEvenement IN ('1RJFINPO', '4CLO') GROUP BY TypeEvenement;
 
-        SELECT ELMAC_DATE_LIMITE AS Limite FROM v2.ELEMENT_ACTIF WHERE ELMAC_ID_PRCLL = @id AND ELMAC_DATE_LIMITE IS NOT NULL ORDER BY ELMAC_DATE_LIMITE;
+        SELECT DateLimite AS Limite FROM pcol.ElementActif WHERE IdProcedure = @id AND DateLimite IS NOT NULL ORDER BY DateLimite;
         """;
 
     private static readonly string LirePrevention = LireAffaireSuivie(Preventions);

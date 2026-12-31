@@ -451,11 +451,11 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
                                                        CancellationToken ct)
     {
         if (chiffres.Ca is not null || chiffres.Effectif is not null)
-            await InsererAsync(geste, "v2.CHIFFRES_PC", "CHFPC_ID_CHFFP", new Dictionary<string, object?>
+            await InsererAsync(geste, "pcol.ChiffresProcedure", "Id", new Dictionary<string, object?>
             {
-                ["CHFPC_ID_" + porteur] = id, ["CHFPC_CHIFFRE_AFFAIRE"] = chiffres.Ca, ["CHFPC_SALARIES_OUVERTURE"] = chiffres.Effectif, ["CHFPC_MONNAIE"] = "EUR",
-                ["CHFPC_POURSUITE_ACTIVITE"] = false, ["CHFPC_COMITE_ENTREPRISE"] = false, ["CHFPC_DELEGUES_PERSONNEL"] = false,
-                ["CHFPC_DEMANDE_LJ"] = false, ["CHFPC_COMITE_CREANCIER"] = false,
+                [porteur == "PRCLL" ? "IdProcedure" : "IdPrevention"] = id, ["ChiffreAffaires"] = chiffres.Ca, ["SalariesOuverture"] = chiffres.Effectif, ["Monnaie"] = "EUR",
+                ["AvecPoursuiteActivite"] = false, ["AvecComiteEntreprise"] = false, ["AvecDeleguesPersonnel"] = false,
+                ["AvecDemandeLiquidation"] = false, ["AvecComiteCreanciers"] = false,
             }, ct);
         if (note.Length > 0)
             await InsererAsync(geste, "pcol.Note", "Id", new Dictionary<string, object?>

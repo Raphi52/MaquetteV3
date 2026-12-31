@@ -229,8 +229,8 @@ public static class DocumentsTribunalDigital
     {
         "INSTANCE" => ("SELECT TOP (1) 'I', Id AS INSTN_ID_INSTN FROM pcol.Instance WHERE NumeroSource = @v", false),
         "PROC_COLL" => ("SELECT TOP (1) 'C', Id AS PRCLL_ID_PRCLL FROM pcol.ProcedureCollective WHERE NumeroSource = @v", false),
-        "PREVENTION" => ("SELECT TOP (1) 'P', PREVE_ID_PREVE FROM v2.PREVENTION WHERE PREVE_NUMERO_SOURCE = @v", false),
-        "MESURE" => ("SELECT TOP (1) 'M', MSINS_ID_MSINS FROM v2.MESURE WHERE MSINS_NUMERO_SOURCE = @v", false),
+        "PREVENTION" => ("SELECT TOP (1) 'P', Id AS PREVE_ID_PREVE FROM pcol.Prevention WHERE NumeroSource = @v", false),
+        "MESURE" => ("SELECT TOP (1) 'M', Id AS MSINS_ID_MSINS FROM pcol.Mesure WHERE NumeroSource = @v", false),
         "DECI_JUDICIAIRE" => ("SELECT TOP (1) 'I', IdInstance AS DCJDC_ID_INSTN FROM pcol.Decision WHERE NumeroSource = @v", false),
         "DECISION_JUD" or "REDA_DECI_JUD" => ("SELECT 'I', IdInstance AS DCJDC_ID_INSTN FROM pcol.Decision WHERE Id = TRY_CONVERT(int, @v)", false),
         "VIDIGED_INDEX" => ("""
@@ -264,16 +264,16 @@ public static class DocumentsTribunalDigital
         var lire = affaire.Type switch
         {
             "I" => "SELECT NumeroRole AS INSTN_NUM_ROLE, CONVERT(varchar(12), Id), NULL FROM pcol.Instance WHERE Id = @id",
-            "M" => "SELECT MSINS_NUM_MESURE, CONVERT(varchar(12), MSINS_ID_INSTN), NULL FROM v2.MESURE WHERE MSINS_ID_MSINS = @id",
+            "M" => "SELECT NumeroMesure, CONVERT(varchar(12), IdInstance), NULL FROM pcol.Mesure WHERE Id = @id",
             "C" => """
                 SELECT ISNULL(NULLIF(p.NumeroProcedure, ''), (SELECT TOP (1) i.NumeroRole FROM pcol.Instance AS i WHERE i.IdProcedure = p.Id ORDER BY i.DateEnrolement, i.Id)),
                        p.NomAffaire AS PRCLL_NOM_AFFAIRE, CASE WHEN d.Id IS NOT NULL THEN d.Siren ELSE n.Siren END
                 FROM pcol.ProcedureCollective AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs' LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier WHERE p.Id = @id
                 """,
             _ => """
-                SELECT ISNULL(NULLIF(p.PREVE_NUM_PRV, ''), (SELECT TOP (1) i.NumeroRole FROM pcol.Instance AS i WHERE i.IdPrevention = p.PREVE_ID_PREVE ORDER BY i.DateEnrolement, i.Id)),
-                       p.PREVE_NOM_AFFAIRE, CASE WHEN d.Id IS NOT NULL THEN d.Siren ELSE n.Siren END
-                FROM v2.PREVENTION AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.PREVE_ID_DSRCS LEFT JOIN rcs.NonInscrit AS n ON n.Id = p.PREVE_ID_NINSC WHERE p.PREVE_ID_PREVE = @id
+                SELECT ISNULL(NULLIF(p.NumeroPrevention, ''), (SELECT TOP (1) i.NumeroRole FROM pcol.Instance AS i WHERE i.IdPrevention = p.Id ORDER BY i.DateEnrolement, i.Id)),
+                       p.NomAffaire, CASE WHEN d.Id IS NOT NULL THEN d.Siren ELSE n.Siren END
+                FROM pcol.Prevention AS p LEFT JOIN rcs.Dossier AS d ON d.Id = p.IdDossier AND d.Genre = N'Rcs' LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier WHERE p.Id = @id
                 """,
         };
         await using (var r = await geste.LireAsync(lire, ct, new SqlParameter("@id", affaire.Id)))

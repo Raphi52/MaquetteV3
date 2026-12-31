@@ -165,8 +165,7 @@ internal static class EditionsEvenement
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
             || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null)
             return Bilan.Vide;
-        var (table, cle, numero, sourceDe) = prevention ? ("v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", "PREVE_NUMERO_SOURCE")
-            : ("pcol.ProcedureCollective", "Id", "NumeroProcedure", "NumeroSource");
+        var (table, numero) = prevention ? ("pcol.Prevention", "NumeroPrevention") : ("pcol.ProcedureCollective", "NumeroProcedure");
         var colP = await RelancesRsurv.ColonnesAsync(geste, table, ct);
         var colEve = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
         string C(HashSet<string> cols, string alias, string col, string type) => cols.Contains(col) ? $"{alias}.{col}" : $"CAST(NULL AS {type})";
@@ -175,9 +174,9 @@ internal static class EditionsEvenement
         await using (var r = await geste.LireAsync($"""
             SELECT e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.NumeroSource AS Source, e.NumeroOrdre AS EVNPR_NUM_ORDRE, e.DateEvenement AS EVNPR_DATE,
                    CAST(ISNULL(e.APieceNumerisee, 0) AS bit) AS Piece,
-                   {C(colP, "p", numero, "varchar(20)")} AS Numero, {C(colP, "p", sourceDe, "varchar(40)")} AS SourcePorteur
+                   {C(colP, "p", numero, "varchar(20)")} AS Numero, {C(colP, "p", "NumeroSource", "varchar(40)")} AS SourcePorteur
             FROM pcol.Evenement AS e CROSS JOIN {table} AS p
-            WHERE e.Id = @e AND p.{cle} = @p
+            WHERE e.Id = @e AND p.Id = @p
             """, ct, new SqlParameter("@e", idEvenement), new SqlParameter("@p", porteur)))
             if (await r.ReadAsync(ct))
             {
@@ -280,9 +279,9 @@ internal static class EditionsEvenement
     internal static async Task<string> NumeroProcedureAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var numeros = new List<string>();
-        foreach (var (lien, table, cle, numero) in new[] { ("IdProcedure", "pcol.ProcedureCollective", "Id", "NumeroProcedure"), ("IdPrevention", "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV") })
+        foreach (var (lien, table, numero) in new[] { ("IdProcedure", "pcol.ProcedureCollective", "NumeroProcedure"), ("IdPrevention", "pcol.Prevention", "NumeroPrevention") })
             if ((await RelancesRsurv.ColonnesAsync(geste, table, ct)).Contains(numero)
-                && await RelancesRsurv.Scalaire(geste, $"SELECT p.{numero} FROM pcol.Instance AS i JOIN {table} AS p ON p.{cle} = i.{lien} WHERE i.Id = @i", ct,
+                && await RelancesRsurv.Scalaire(geste, $"SELECT p.{numero} FROM pcol.Instance AS i JOIN {table} AS p ON p.Id = i.{lien} WHERE i.Id = @i", ct,
                     new SqlParameter("@i", idInstance)) is string { Length: > 0 } n) numeros.Add(n.Trim());
         return string.Join(" ", numeros);
     }

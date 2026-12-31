@@ -168,7 +168,7 @@ public static partial class InterJuridictions
         SELECT i.NumeroRole AS Role, i.TypeInstance AS Type, i.DateEnrolement AS Enrolement, i.TypeActeProcedure AS Acte, i.NatureAffaire AS Nature, i.TypeAffaire AS CodeAffaire,
                i.Calendrier AS Calendrier, i.DateDebutCalendrier AS DebutCalendrier, i.ModifieeLe AS MajLe, n.OrigineIso AS Origine, pp.Id AS IdPrincipale,
                pp.NumeroRole AS RolePrincipale, pc.Id AS IdProcedure, pc.NumeroProcedure AS NumeroProcedure,
-               CASE WHEN EXISTS (SELECT * FROM v2.ETAPE_CALENDRIER AS e WHERE e.ETPCA_ID_INSTN = i.Id) THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS AEtapes,
+               CASE WHEN EXISTS (SELECT * FROM pcol.EtapeCalendrier AS e WHERE e.IdInstance = i.Id) THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS AEtapes,
                (SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = 'DJ_OCCULTATION_PAR_DEFAUT') AS OccultationParDefaut
         FROM pcol.Instance AS i LEFT JOIN pcol.NatureAffaire AS n ON n.Code = i.NatureAffaire LEFT JOIN pcol.Instance AS pp ON pp.Id = i.IdInstancePrincipale
              LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = i.IdProcedure
@@ -185,15 +185,16 @@ public static partial class InterJuridictions
 
         SELECT d.Id AS Id, d.IdAppelPrononce AS IdAppel, ISNULL(d.DateDecision, d.DatePrevue) AS Date, d.TypeDecision AS Type, d.NumeroRepertoire AS Repertoire,
                d.AvantDireDroit AS AvantDireDroit, d.EtatRedaction AS Redaction, d.EstDebatPublic AS DebatPublic, t.Code AS CodeType, t.ARedaction AS ARediger,
-               t.AExpertise AS Expertise, t.EstSursisStatuer AS Sursis, o.*,
+               t.AExpertise AS Expertise, t.EstSursisStatuer AS Sursis, o.Id AS IdOccultation, o.AInteretParticulier, o.OcculterPersonnesMorales, o.OcculterPersonnesPhysiques, o.OcculterAdresses, o.OcculterDatesCiviles,
+               o.OcculterPlaques, o.OcculterCadastre, o.OcculterIdentifiants, o.OcculterCoordonnees, o.OcculterMagistrats, o.OcculterMotifs, o.OcculterSecretAffaires,
                (SELECT TOP (1) OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = d.Id ORDER BY OODDS_ID_OODDS) AS EtatSignature
         FROM pcol.Decision AS d LEFT JOIN pcol.TypeDecision AS t ON t.Code = d.TypeDecision
-             LEFT JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS AS o ON o.DJOC_ID_DCJDC = d.Id
+             LEFT JOIN pcol.Occultation AS o ON o.IdDecision = d.Id
         WHERE d.IdInstance = @id ORDER BY d.NumeroOrdre, d.Id;
 
-        SELECT m.DJOM_ID_DJOC AS IdOccultation, m.DJOM_A_MASQUER AS AMasquer, m.DJOM_MOTS AS Mots
-        FROM pcol.Decision AS d JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS AS o ON o.DJOC_ID_DCJDC = d.Id JOIN v2.DECISION_JUDICIAIRE_OCCULTATIONS_MOTS AS m ON m.DJOM_ID_DJOC = o.DJOC_ID_DJOC
-        WHERE d.IdInstance = @id ORDER BY m.DJOM_ID_DJOM;
+        SELECT m.IdOccultation, m.AMasquer, m.Mot AS Mots
+        FROM pcol.Decision AS d JOIN pcol.Occultation AS o ON o.IdDecision = d.Id JOIN pcol.MotOcculte AS m ON m.IdOccultation = o.Id
+        WHERE d.IdInstance = @id ORDER BY m.Id;
 
         SELECT p.Id AS Id, p.QualitePartie AS Qualification, p.Ordre AS Ordre, p.CodeGreffe AS CodeGreffe, p.Siren AS Siren, p.Civilite AS Civilite, p.Denomination AS Designation,
                p.FormeJuridique AS Forme, f.CodeInfogreffe AS FormePartenaire, p.ModePresentation AS Presentation, p.IdPostulant AS IdPostulant, p.IdPlaidant AS IdPlaidant,
@@ -462,20 +463,20 @@ public static partial class InterJuridictions
 
     private const string OccultationSansReglage = "01111111000";
 
-    private static readonly string[] Occultations = ["PM", "PPM", "ADRESSE", "DATE_CIVILES", "PLAQUE_IMMATRICULATION", "CADASTRE", "NUMERO_IDENTIFICATION", "COORDONNEES_ELECTRONIQUES", "NOM_JUGE_GREFFIER", "MOTIFS",
-        "MOTIFS_SECRET_AFFAIRES"];
+    private static readonly string[] Occultations = ["OcculterPersonnesMorales", "OcculterPersonnesPhysiques", "OcculterAdresses", "OcculterDatesCiviles", "OcculterPlaques", "OcculterCadastre",
+        "OcculterIdentifiants", "OcculterCoordonnees", "OcculterMagistrats", "OcculterMotifs", "OcculterSecretAffaires"];
 
     /// <summary>Ce qu'il faut cacher dans la décision diffusée : le choix du greffe sur cette décision, sinon le réglage DJ_OCCULTATION_PAR_DEFAUT.</summary>
     private static void Occulter(Travail t, Rangee i, Fiche jhi, Rangee d, List<Rangee> mots)
     {
-        if (d.N("DJOC_ID_DJOC") is not { } id)
+        if (d.N("IdOccultation") is not { } id)
         {
             var reglage = i.T("OccultationParDefaut").Split(';');
             if (reglage.Length != 12) t.Signalements.Add("le réglage DJ_OCCULTATION_PAR_DEFAUT manque ou n'a pas douze valeurs : l'occultation de RIG v2 sans réglage est transmise.");
             (jhi["JHI_INTERET_PART"], jhi["JHI_OCCULTATION"]) = reglage.Length == 12 ? (reglage[0], string.Concat(reglage[1..])) : ("0", OccultationSansReglage);
             return;
         }
-        (jhi["JHI_INTERET_PART"], jhi["JHI_OCCULTATION"]) = (Oui(d.B("DJOC_INTERET_PARTICULIER")), string.Concat(Occultations.Select(o => Oui(d.B("DJOC_OCCULTER_" + o)))));
+        (jhi["JHI_INTERET_PART"], jhi["JHI_OCCULTATION"]) = (Oui(d.B("AInteretParticulier")), string.Concat(Occultations.Select(o => Oui(d.B(o)))));
         const int large = 4000;
         foreach (var (masquer, champ) in new[] { (false, "JHI_CONSERVE_ELT"), (true, "JHI_SUPPRIME_ELT") })
         {

@@ -273,15 +273,15 @@ partial class Program
     /// Procédures collectives et audiences : 747 avec ces trois tables, 740 (trois lectures de moins avec le lot 18), 743 depuis le lot 6
     /// (831 au relevé) : les 7 tables des audiences et de leurs rôles sont dans pcol (PCOL-001, 88 lectures) ; 567 avec le lot 20 (PCOL-003), 398
     /// depuis le lot 30 (30/12/2026 : les juges, les mandataires, les dirigeants, l'entourage, les intervenants, les établissements et les dépôts d'une procédure,
-    /// PCOL-004 à PCOL-007, RCS-219) ; 232 depuis le lot 21 (30/12/2026 : les instances, leurs compositions et leurs codes, PCOL-008, PCOL-009, RCS-019 ; docs/reconstruction/modele-v3/instances.md), 202 avec les codes des parties et des décisions, les notes et les réponses du défendeur (31/12/2026, lot 31, PCOL-010 et PCOL-011), 145 avec les demandes, les décisions et les recours (PCOL-012), 101 avec les parties, leurs avocats et les parties habituelles (PCOL-013, RCS-221).
+    /// PCOL-004 à PCOL-007, RCS-219) ; 232 depuis le lot 21 (30/12/2026 : les instances, leurs compositions et leurs codes, PCOL-008, PCOL-009, RCS-019 ; docs/reconstruction/modele-v3/instances.md), 202 avec les codes des parties et des décisions, les notes et les réponses du défendeur (31/12/2026, lot 31, PCOL-010 et PCOL-011), 145 avec les demandes, les décisions et les recours (PCOL-012), 101 avec les parties, leurs avocats et les parties habituelles (PCOL-013, RCS-221) ; 0 depuis le lot 22 (31/12/2026 : les préventions, les créances, les mesures et les chiffres, PCOL-014 à PCOL-017, FAC-001, EDI-220).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
         ["référentiels"] = 0,
         ["dossiers RCS"] = 0,
-        ["procédures collectives et audiences"] = 101,
+        ["procédures collectives et audiences"] = 0,
         ["facturation"] = 349,
-        ["éditions et échanges"] = 346,
+        ["éditions et échanges"] = 345,
         ["documents"] = 81,
         [NonReprise] = 0,
     };

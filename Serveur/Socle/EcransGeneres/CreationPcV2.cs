@@ -270,14 +270,16 @@ internal static class CreationPcV2
         var (payeur, refusPayeur) = await RigV3.Serveur.Socle.EcransMain.EcritureFactures.PayeurDuClientAsync(geste, idClient, ct);
         if (payeur is null) return (null, refusPayeur);
 
-        var id = await InsererAsync(geste, "v2.PREVENTION", "PREVE_ID_PREVE", new Dictionary<string, object?>
+        var idDossier = s.Debiteur.EstDossier ? s.Debiteur.Id
+            : await RelancesRsurv.Scalaire(geste, "SELECT IdDossier FROM rcs.NonInscrit WHERE Id = @n", ct, new SqlParameter("@n", s.Debiteur.Id));
+        var id = await InsererAsync(geste, "pcol.Prevention", "Id", new Dictionary<string, object?>
         {
-            ["PREVE_NUM_PRV"] = numero, ["PREVE_ID_RPRTR"] = s.Debiteur.IdEntreprise, [s.Debiteur.EstDossier ? "PREVE_ID_DSRCS" : "PREVE_ID_NINSC"] = s.Debiteur.Id,
-            ["PREVE_ID_ADRBS"] = adresse, ["PREVE_ID_CLIEN"] = idClient, ["PREVE_ID_PYEUR"] = payeur, ["PREVE_NOM_AFFAIRE"] = s.NomAffaire,
-            ["PREVE_TYPE_PRV"] = s.Type, ["PREVE_DATE_OUVERTURE"] = s.Ouverture?.Date, ["PREVE_CATEGORIE_JURIDIQUE"] = s.CategorieJuridique,
-            ["PREVE_ETAT_INFO"] = "1", ["PREVE_DATE_MAJ"] = geste.Maintenant, ["PREVE_COMPTEUR_MAJ"] = (short)1,
-            ["PREVE_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["PREVE_INSCRIT_REGISTRE_METIER"] = false,
-            ["PREVE_PRV_PRINCIPALE"] = false, ["PREVE_TOP_EXPERIAN"] = false, ["PREVE_TAE"] = false,
+            ["NumeroPrevention"] = numero, ["IdIdentite"] = s.Debiteur.IdEntreprise, ["IdDossier"] = idDossier,
+            ["IdAdresse"] = adresse, ["IdClient"] = idClient, ["IdPayeur"] = payeur, ["NomAffaire"] = s.NomAffaire,
+            ["TypePrevention"] = s.Type, ["DateOuverture"] = s.Ouverture?.Date, ["CategorieJuridique"] = s.CategorieJuridique,
+            ["ModifieeLe"] = geste.Maintenant,
+            ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["EstInscriteMetiers"] = false,
+            ["EstEnvoyeeExperian"] = false, ["EstTae"] = false,
         }, ct);
         var copie = await CopierDebiteurAsync(geste, id, s.Debiteur, ct, prevention: true);
         await RattacherAsync(geste, demande, s.NomAffaire, numero, numero, DemandesRcs.Prevention, id.ToString(CultureInfo.InvariantCulture), ct);

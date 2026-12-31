@@ -17,16 +17,16 @@ internal sealed partial class ExtractionJudiciaire
     /// <summary>L'expertise d'une edition : celle dont elle est la source, sinon celle de son evenement (le script « TB_EDITION » d'EDIT0 : 2F = EVNPR_ID_MSINS de 2V), sinon 2F.</summary>
     public async Task<int?> MesureAsync(int? idEvenement)
         => await EntierAsync("SELECT IdMesure AS EVNPR_ID_MSINS FROM pcol.Evenement WHERE Id = @id", idEvenement)
-           ?? await SourceAsync("SELECT TOP (1) MSINS_ID_MSINS FROM v2.MESURE WHERE MSINS_NUMERO_SOURCE = @s", DemandesRcs.Mesure, "MESURE");
+           ?? await SourceAsync("SELECT TOP (1) Id AS MSINS_ID_MSINS FROM pcol.Mesure WHERE NumeroSource = @s", DemandesRcs.Mesure, "MESURE");
 
     /// <summary>Etape « Mesure » (MES2) : la mesure (2F), son juge (2F2), son expert actif (2F4), le dernier designe (2F7), l'expert remplace, tous, et la decision qui l'ordonne (2F6).</summary>
     public async Task MesureDInstructionAsync(int? idMesure)
     {
         var etape = Flux.Etape("Mesure");
         if (idMesure is not int id || await Ligne("""
-                SELECT m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE, m.MSINS_INFORMATIONS, m.MSINS_TYPE_MESURE, m.MSINS_DATE_LIM_DEPOT_RAPPORT, j.Id AS JUG_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM,
+                SELECT m.Id AS MSINS_ID_MSINS, m.NumeroMesure AS MSINS_NUM_MESURE, m.Informations AS MSINS_INFORMATIONS, m.TypeMesure AS MSINS_TYPE_MESURE, m.DateLimiteRapport AS MSINS_DATE_LIM_DEPOT_RAPPORT, j.Id AS JUG_ID_JUG, j.Civilite AS JUG_CIVILITE, j.Patronyme AS JUG_NOM, j.Prenom AS JUG_PRENOM,
                        d.Id AS DCJDC_ID_DCJDC, d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE
-                FROM v2.MESURE AS m LEFT JOIN pcol.Juge AS j ON j.Id = m.MSINS_ID_JUG LEFT JOIN pcol.Decision AS d ON d.Id = m.MSINS_ID_DCJDC WHERE m.MSINS_ID_MSINS = @m
+                FROM pcol.Mesure AS m LEFT JOIN pcol.Juge AS j ON j.Id = m.IdJuge LEFT JOIN pcol.Decision AS d ON d.Id = m.IdDecision WHERE m.Id = @m
                 """, ("@m", id)) is not { } m) return;
         etape.Operation("Mesure").Ult("2F - mesure", T(m, "MSINS_ID_MSINS")).Ult("Num mesure", T(m, "MSINS_NUM_MESURE")).Ult("Informations", T(m, "MSINS_INFORMATIONS"))
             .Ult("Type mesure", T(m, "MSINS_TYPE_MESURE")).Ult("Date limite dépôt rapport", T(m, "MSINS_DATE_LIM_DEPOT_RAPPORT"));
@@ -34,8 +34,8 @@ internal sealed partial class ExtractionJudiciaire
             etape.Operation("Juge").Ult("ID_JUG : id juge", T(m, "JUG_ID_JUG")).Ult("Civilite", await Reference("CIVILITE", "CIVILITE", T(m, "JUG_CIVILITE"))).Ult("Nom", T(m, "JUG_NOM"))
                 .Ult("Prenom", T(m, "JUG_PRENOM"));
         var experts = await Lignes("""
-            SELECT PRTCP_ID_PRTCP, PRTCP_CIVILITE, PRTCP_NOM, PRTCP_COMPLEMENT_NOM, PRTCP_ID_ADRBS, PRTCP_DATE_REPONSE, PRTCP_TYPE_PARTICIPANT, PRTCP_ACTIF
-            FROM v2.PARTICIPANT WHERE PRTCP_ID_MSINS = @m ORDER BY PRTCP_NUM_ORDRE, PRTCP_ID_PRTCP
+            SELECT Id AS PRTCP_ID_PRTCP, Civilite AS PRTCP_CIVILITE, Denomination AS PRTCP_NOM, ComplementDenomination AS PRTCP_COMPLEMENT_NOM, IdAdresse AS PRTCP_ID_ADRBS, DateReponse AS PRTCP_DATE_REPONSE, TypeParticipant AS PRTCP_TYPE_PARTICIPANT, EstActif AS PRTCP_ACTIF
+            FROM pcol.ParticipantNomme WHERE IdMesure = @m ORDER BY Ordre, Id
             """, ("@m", id));
         var actifs = experts.Where(p => T(p, "PRTCP_ACTIF") == "1").ToList();
         foreach (var (operation, expert) in new[] { ("Participant", actifs.FirstOrDefault()), ("Dernier participant", actifs.LastOrDefault()), ("Participant inactif", experts.Find(p => T(p, "PRTCP_ACTIF") == "0")) }
@@ -59,10 +59,10 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Compte mesure");
         const string colonnes = """
-            SELECT c.CPTME_ID_CPTME, c.CPTME_TYPE_OPERATION, c.CPTME_DATE, c.CPTME_DATE_LIMITE, c.CPTME_MONTANT_TTC, c.CPTME_MONTANT_TVA, c.CPTME_DATE_RELANCE, c.CPTME_NIVEAU_RELANCE,
-                   p.Id AS PRT_ID_PRT, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION, p.IdAdresse AS PRT_ID_ADRBS, e.PRTCP_ID_PRTCP, e.PRTCP_CIVILITE, e.PRTCP_NOM, e.PRTCP_COMPLEMENT_NOM,
+            SELECT c.Id AS CPTME_ID_CPTME, c.TypeOperationMesure AS CPTME_TYPE_OPERATION, c.OpereeLe AS CPTME_DATE, c.LimiteLe AS CPTME_DATE_LIMITE, c.MontantTtc AS CPTME_MONTANT_TTC, c.MontantTva AS CPTME_MONTANT_TVA, c.RelanceeLe AS CPTME_DATE_RELANCE, c.NiveauRelance AS CPTME_NIVEAU_RELANCE,
+                   p.Id AS PRT_ID_PRT, p.Civilite AS PRT_CIVILITE, p.Denomination AS PRT_DESIGNATION, p.IdAdresse AS PRT_ID_ADRBS, e.Id AS PRTCP_ID_PRTCP, e.Civilite AS PRTCP_CIVILITE, e.Denomination AS PRTCP_NOM, e.ComplementDenomination AS PRTCP_COMPLEMENT_NOM,
                    m.Id AS MNDTR_ID_MNDTR, m.Civilite AS MNDTR_CIVILITE, m.Denomination AS MNDTR_NOM, m.IdAdresse AS MNDTR_ID_ADRBS
-            FROM v2.COMPTE_MESURE AS c LEFT JOIN pcol.PartieNommee AS p ON p.Id = c.CPTME_ID_PRT LEFT JOIN v2.PARTICIPANT AS e ON e.PRTCP_ID_PRTCP = c.CPTME_ID_PRTCP
+            FROM pcol.OperationMesure AS c LEFT JOIN pcol.PartieNommee AS p ON p.Id = c.IdPartie LEFT JOIN pcol.ParticipantNomme AS e ON e.Id = c.IdParticipant
             LEFT JOIN pcol.AvocatNomme AS m ON m.Id = p.IdPostulant
             """;
         async Task Operation(string libelle, Dictionary<string, object?> c)
@@ -70,7 +70,7 @@ internal sealed partial class ExtractionJudiciaire
                 .Ult("Date", T(c, "CPTME_DATE")).Ult("Date limite", T(c, "CPTME_DATE_LIMITE")).Ult("Montant TTC", Somme(c, "CPTME_MONTANT_TTC")).Ult("Montant", Somme(c, "CPTME_MONTANT_TTC"))
                 .Ult("Montant TVA", Somme(c, "CPTME_MONTANT_TVA")).Ult("Civilité partie", await Reference("CIVILITE", "CIVILITE", T(c, "PRT_CIVILITE"))).Ult("Désignation partie", T(c, "PRT_DESIGNATION"))
                 .Ult("Civilité expert", await Reference("CIVILITE", "CIVILITE", T(c, "PRTCP_CIVILITE"))).Ult("Nom expert", T(c, "PRTCP_NOM")).Ult("Complément nom expert", T(c, "PRTCP_COMPLEMENT_NOM"));
-        var compte = idEvenement is int evt ? await Ligne(colonnes + " JOIN pcol.Evenement AS v ON v.IdOperationMesure = c.CPTME_ID_CPTME WHERE v.Id = @e", ("@e", evt)) : null;
+        var compte = idEvenement is int evt ? await Ligne(colonnes + " JOIN pcol.Evenement AS v ON v.IdOperationMesure = c.Id WHERE v.Id = @e", ("@e", evt)) : null;
         if (compte is not null) await Operation("Compte mesure", compte);
 
         // « Nom et adresse destinataire » : le postulant de la partie du compte, sinon la partie elle-meme ; ecrit meme sans compte.
@@ -78,7 +78,7 @@ internal sealed partial class ExtractionJudiciaire
         etape.Operation("Postulant").Ult("2V21 - partie - postulant", T(compte, "MNDTR_ID_MNDTR")).Ult("Nom et adresse destinataire",
             await Reference("CIVILITE", "CIVILITE", T(compte, civilite)) + " " + T(compte, nom) + ";cr;;lf;" + await AdresseLignes(compte?[adresse], espaceApresVoie: true));
 
-        var comptes = idMesure is int id ? await Lignes(colonnes + " WHERE c.CPTME_ID_MSINS = @m ORDER BY c.CPTME_TYPE_OPERATION, c.CPTME_DATE, c.CPTME_ID_CPTME", ("@m", id)) : [];
+        var comptes = idMesure is int id ? await Lignes(colonnes + " WHERE c.IdMesure = @m ORDER BY c.TypeOperationMesure, c.OpereeLe, c.Id", ("@m", id)) : [];
         decimal? Total(params string[] types) => comptes.Where(c => types.Contains(T(c, "CPTME_TYPE_OPERATION")) && c["CPTME_MONTANT_TTC"] is decimal).Select(c => (decimal?)c["CPTME_MONTANT_TTC"]).Aggregate((decimal?)null, (a, b) => (a ?? 0) + b);
         // « replace(str(sum(…), 10, 2), '.', ',') » : dix caracteres, cale a droite ; rien sans operation.
         static string Cale(decimal? s) => s is { } v ? v.ToString("0.00", FluxModelesHtml.Fr).PadLeft(10) : "";
@@ -288,7 +288,7 @@ internal sealed partial class ExtractionJudiciaire
     public async Task ElementsActifAsync(int? idPc)
     {
         var etape = Flux.Etape("Elements actif");
-        var actifs = idPc is int id ? await Lignes("SELECT ELMAC_CESSIONNAIRE FROM v2.ELEMENT_ACTIF WHERE ELMAC_ID_PRCLL = @p ORDER BY ELMAC_NUM_ORDRE, ELMAC_ID_ELMAC", ("@p", id)) : [];
+        var actifs = idPc is int id ? await Lignes("SELECT Cessionnaire AS ELMAC_CESSIONNAIRE FROM pcol.ElementActif WHERE IdProcedure = @p ORDER BY Ordre, Id", ("@p", id)) : [];
         if (actifs.Count == 0) etape.Operation("Elements actif").Ult("Cessionnaire", "*");
         foreach (var a in actifs) etape.Operation("Elements actif").Ult("Cessionnaire", T(a, "ELMAC_CESSIONNAIRE"));
     }

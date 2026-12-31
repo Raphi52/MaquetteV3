@@ -3,9 +3,6 @@
 -- a une mesure existante, active (ni rapport, ni sans suite, ni caducite). Les evenements de PROC_MESIN n'ont ni date maximale, ni
 -- minimale, ni fixe : aucune echeance, ils ne sont pas dans cette file. Types de RIG_DEV (lu le 26/11/2026). Les insertions passent
 -- par sp_executesql : elles lisent des colonnes que ce meme jeu ajoute.
-IF COL_LENGTH('v2.MESURE', 'MSINS_DATE_DEPOT_RAPPORT') IS NULL ALTER TABLE v2.MESURE ADD MSINS_DATE_DEPOT_RAPPORT datetime NULL;
-IF COL_LENGTH('v2.MESURE', 'MSINS_DATE_SANS_SUITE') IS NULL ALTER TABLE v2.MESURE ADD MSINS_DATE_SANS_SUITE datetime NULL;
-IF COL_LENGTH('v2.MESURE', 'MSINS_DATE_CADUCITE') IS NULL ALTER TABLE v2.MESURE ADD MSINS_DATE_CADUCITE datetime NULL;
 
 -- Deux codes : BANC9EXP a un code « expire » (BANC9X) -- il se traite ; BANC9OBS n'en a pas -- grise, en rouge
 -- (DataGridMesures.cs:240-245).

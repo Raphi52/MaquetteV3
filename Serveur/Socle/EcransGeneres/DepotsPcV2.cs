@@ -59,13 +59,13 @@ internal static partial class DepotsPcV2
     /// la base ne la porte pas.</summary>
     internal static async Task<Pc?> TrouverPreventionAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PREVENTION", ct);
-        if (!colonnes.Contains("PREVE_NUM_PRV")) return null;
-        var client = colonnes.Contains("PREVE_ID_CLIEN") ? "p.PREVE_ID_CLIEN" : "CAST(NULL AS int)";
-        var nom = colonnes.Contains("PREVE_NOM_AFFAIRE") ? "p.PREVE_NOM_AFFAIRE" : "CAST(NULL AS varchar(1))";
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "pcol.Prevention", ct);
+        if (!colonnes.Contains("NumeroPrevention")) return null;
+        var client = colonnes.Contains("IdClient") ? "p.IdClient" : "CAST(NULL AS int)";
+        var nom = colonnes.Contains("NomAffaire") ? "p.NomAffaire" : "CAST(NULL AS varchar(1))";
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) p.PREVE_ID_PREVE, p.PREVE_NUM_PRV, {nom} AS Nom, {client} AS IdClient
-            FROM v2.PREVENTION AS p WHERE p.PREVE_NUM_PRV = @n ORDER BY p.PREVE_ID_PREVE
+            SELECT TOP (1) p.Id AS PREVE_ID_PREVE, p.NumeroPrevention AS PREVE_NUM_PRV, {nom} AS Nom, {client} AS IdClient
+            FROM pcol.Prevention AS p WHERE p.NumeroPrevention = @n ORDER BY p.Id
             """, ct, new SqlParameter("@n", numero));
         return await r.ReadAsync(ct)
             ? new Pc(Convert.ToInt32(r["PREVE_ID_PREVE"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "PREVE_NUM_PRV"), FormeLigne.Texte(r, "Nom"),
@@ -818,12 +818,12 @@ internal static partial class DepotsPcV2
         // ChiffresPc : une PC sans chiffres en a un objet vide (0 salarie, 0 de chiffre d'affaires, 0 creance).
         int salaries = 0, creances = 0;
         decimal ca = 0;
-        var chiffres = await EditionsV2.ColonnesAsync(geste, "v2.CHIFFRES_PC", ct);
+        var chiffres = await EditionsV2.ColonnesAsync(geste, "pcol.ChiffresProcedure", ct);
         string Ch(string nom) => chiffres.Contains(nom) ? $"ISNULL({nom}, 0)" : "0";
-        if (chiffres.Contains("CHFPC_ID_PRCLL"))
+        if (chiffres.Contains("IdProcedure"))
             await using (var r = await geste.LireAsync($"""
-                SELECT TOP (1) {Ch("CHFPC_SALARIES_OUVERTURE")}, {Ch("CHFPC_CHIFFRE_AFFAIRE")}, {Ch("CHFPC_NB_CREANCES")}
-                FROM v2.CHIFFRES_PC WHERE CHFPC_ID_PRCLL = @pc ORDER BY 1
+                SELECT TOP (1) {Ch("SalariesOuverture")}, {Ch("ChiffreAffaires")}, {Ch("NombreCreances")}
+                FROM pcol.ChiffresProcedure WHERE IdProcedure = @pc ORDER BY 1
                 """, ct, new SqlParameter("@pc", pc.Id)))
                 if (await r.ReadAsync(ct))
                 {
@@ -893,9 +893,9 @@ internal static partial class DepotsPcV2
             SELECT Id FROM pcol.EtablissementProcedure WHERE IdProcedure = @pc AND TypeAdresse IS NOT NULL
               AND ISNULL(CodeGreffe, '') NOT IN ('', @greffe)
             """, r => [("ETSEXT", "ETB" + r.GetInt32(0))]);
-        // Les creanciers, un par creancier (:1836-1860).
-        await AjouterAsync("v2.CREANCE_PC", """
-            SELECT DISTINCT CRNPC_ID_CREPC FROM v2.CREANCE_PC WHERE CRNPC_ID_PRCLL = @pc AND CRNPC_ID_CREPC IS NOT NULL
+        // Les creanciers, un par creancier (:1836-1860) : la creance porte le sien.
+        await AjouterAsync("pcol.Creance", """
+            SELECT Id FROM pcol.Creance WHERE IdProcedure = @pc
             """, r => [("CREAN", "CRE" + r.GetInt32(0))]);
 
         // IsLSE (ProcedureCollective.cs:1414-1432) : la premiere date posee parmi sortie de crise, retablissement, sauvegarde, ouverture.
@@ -1087,8 +1087,8 @@ internal static partial class DepotsPcV2
         await using (var r = await geste.LireAsync("SELECT TOP (1) DateSaisine FROM pcol.Instance WHERE IdPrevention = @p AND DateSaisine IS NOT NULL ORDER BY Id", ct,
                          new SqlParameter("@p", prv.Id)))
             if (await r.ReadAsync(ct)) reference = r.GetDateTime(0);
-        if (reference is null && (await EditionsV2.ColonnesAsync(geste, "v2.PREVENTION", ct)).Contains("PREVE_DATE_OUVERTURE"))
-            await using (var r = await geste.LireAsync("SELECT PREVE_DATE_OUVERTURE FROM v2.PREVENTION WHERE PREVE_ID_PREVE = @p", ct, new SqlParameter("@p", prv.Id)))
+        if (reference is null && (await EditionsV2.ColonnesAsync(geste, "pcol.Prevention", ct)).Contains("DateOuverture"))
+            await using (var r = await geste.LireAsync("SELECT DateOuverture AS PREVE_DATE_OUVERTURE FROM pcol.Prevention WHERE Id = @p", ct, new SqlParameter("@p", prv.Id)))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) reference = r.GetDateTime(0);
         var commentaire = (prv.Numero + " " + prv.Nom).Trim();
         return new ContextePc(false, false, false, false, false, true, false, "", "", 0, 0m, 0, null, false, (reference ?? geste.Maintenant).Date,

@@ -146,7 +146,7 @@ internal static partial class Programme
         var instances = $"SELECT INSTN_ID_INSTN FROM dbo.INSTANCE WHERE INSTN_NUM_ROLE IN ({string.Join(", ", tirees.SelectMany(t => t.Roles).Select(r => $"'{r}'"))})";
         await RecopierAsync(v2, $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances})", cn, "pcol.Instance");
         await RecopierAsync(v2, $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN IN ({instances})", cn, "pcol.PartieNommee");
-        await RecopierAsync(v2, $"SELECT * FROM dbo.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA IN (SELECT INSTN_ID_CRTRA FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances}))", cn, "v2.CREANCE_TRANSITOIRE");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.CREANCE_TRANSITOIRE WHERE CRTRA_ID_CRTRA IN (SELECT INSTN_ID_CRTRA FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances}))", cn, "pcol.CreanceRecue");
         await RecopierAsync(v2, AdressesV2($"SELECT PRT_ID_ADRBS FROM dbo.PARTIE WHERE PRT_ID_INSTN IN ({instances})"), cn, "rcs.Adresse");
         var maquette = (await FusionAspose.MaquetteAsync(v3, code, CancellationToken.None))!;
         using var word = new LecteurWord();

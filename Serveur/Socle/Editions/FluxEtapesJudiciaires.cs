@@ -302,7 +302,7 @@ internal sealed partial class ExtractionJudiciaire
             SELECT p.NumeroProcedure AS PRCLL_NUM_PC FROM pcol.Instance AS i INNER JOIN pcol.ProcedureCollective AS p ON i.IdProcedure = p.Id WHERE i.Id = @i
             """, ("@i", id))));
         op.Ult("num PRV", FluxModelesHtml.Texte(await Scalaire("""
-            SELECT p.PREVE_NUM_PRV FROM pcol.Instance AS i INNER JOIN v2.PREVENTION AS p ON i.IdPrevention = p.PREVE_ID_PREVE WHERE i.Id = @i
+            SELECT p.NumeroPrevention AS PREVE_NUM_PRV FROM pcol.Instance AS i INNER JOIN pcol.Prevention AS p ON i.IdPrevention = p.Id WHERE i.Id = @i
             """, ("@i", id))));
         op.Ult("Date Decision", FluxModelesHtml.Texte(await Scalaire("SELECT MAX(DatePrevue) FROM pcol.Decision WHERE IdInstance = @i", ("@i", id))));
         op.Ult("juge du cabinet futur", FluxModelesHtml.Texte(await Scalaire("""
@@ -454,11 +454,11 @@ internal sealed partial class ExtractionJudiciaire
         if (Est(";DELP;RSAL;E;EPRV;")) return (await Lire("SELECT Civilite FROM pcol.EntourageProcedure WHERE NumeroSource = @v"), "", "");
         if (Est(";IPC;COMP;HUI;CTRL;EXPPC;")) return (await Lire("SELECT Civilite FROM pcol.IntervenantProcedure WHERE NumeroSource = @v"), "", "");
         if (Est(";DIR;PDIR;")) return (await Lire("SELECT Civilite FROM pcol.DirigeantProcedure WHERE NumeroSource = @v"), "", "");
-        if (Est(";CREAN;")) return (await Lire("SELECT CREPC_CIVILITE FROM v2.CREANCIER_PC WHERE CONVERT(varchar(20), CREPC_ID_CREPC) = @v"), "", "");
+        if (Est(";CREAN;")) return (await Lire("SELECT Civilite FROM pcol.CreanceNommee WHERE CONVERT(varchar(20), Id) = @v"), "", "");
         if (Est(";PC;"))
             return (await Lire("SELECT e.Civilite FROM pcol.ProcedureCollective AS p INNER JOIN rcs.Identite AS e ON e.Id = p.IdIdentite WHERE p.NumeroSource = @v"), "", "");
         if (Est(";PRV;"))
-            return (await Lire("SELECT e.Civilite FROM v2.PREVENTION AS p INNER JOIN rcs.Identite AS e ON e.Id = p.PREVE_ID_RPRTR WHERE p.PREVE_NUMERO_SOURCE = @v"), "", "");
+            return (await Lire("SELECT e.Civilite FROM pcol.Prevention AS p INNER JOIN rcs.Identite AS e ON e.Id = p.IdIdentite WHERE p.NumeroSource = @v"), "", "");
         if (CodeDestination.StartsWith("INST_", StringComparison.Ordinal) || CodeDestination == "RMPC")
         {
             var d = await Ligne("SELECT DTINS_CIVILITE_DEVELOPPEE, DTINS_FORMULE_POLITESSE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = @v", ("@v", v));
@@ -906,11 +906,15 @@ internal sealed partial class ExtractionJudiciaire
     public async Task PreventionAsync(int? idPrevention)
     {
         var etape = Flux.Etape("Affichage Prevention");
-        var p = idPrevention is int id ? await Ligne("""
-            SELECT PREVE_ID_PREVE, PREVE_NUM_PRV, PREVE_NOM_AFFAIRE, PREVE_TYPE_PRV, PREVE_ID_ADRBS, PREVE_ID_RPRTR, PREVE_ID_DSRCS, PREVE_ID_NINSC, PREVE_ID_CLIEN, PREVE_CODE_ACTE_PROCE,
-                   PREVE_CATEGORIE_JURIDIQUE, PREVE_CODE_SOLUTION, PREVE_CODE_CLOTURE, PREVE_DATE_ACTE, PREVE_DATE_CESS_PAIEMENT, PREVE_DATE_CREATION, PREVE_DATE_OUVERTURE, PREVE_DATE_SOLUTION,
-                   PREVE_DATE_CLOTURE, PREVE_NUM_RM, PREVE_INSCRIT_REGISTRE_METIER, PREVE_NOMBRE_ETABLISSEMENT
-            FROM v2.PREVENTION WHERE PREVE_ID_PREVE = @id
+        var p = idPrevention is int id ? await Ligne($"""
+            SELECT p.Id AS PREVE_ID_PREVE, p.NumeroPrevention AS PREVE_NUM_PRV, p.NomAffaire AS PREVE_NOM_AFFAIRE, p.TypePrevention AS PREVE_TYPE_PRV,
+                   p.IdAdresse AS PREVE_ID_ADRBS, p.IdIdentite AS PREVE_ID_RPRTR, {DebiteurPc.Dossier("p")} AS PREVE_ID_DSRCS,
+                   {DebiteurPc.NonInscrit("p")} AS PREVE_ID_NINSC, p.IdClient AS PREVE_ID_CLIEN, p.TypeActeProcedure AS PREVE_CODE_ACTE_PROCE,
+                   p.CategorieJuridique AS PREVE_CATEGORIE_JURIDIQUE, p.Solution AS PREVE_CODE_SOLUTION, p.MotifCloture AS PREVE_CODE_CLOTURE,
+                   p.DateActe AS PREVE_DATE_ACTE, p.DateCessationPaiements AS PREVE_DATE_CESS_PAIEMENT, CAST(NULL AS date) AS PREVE_DATE_CREATION,
+                   p.DateOuverture AS PREVE_DATE_OUVERTURE, p.DateSolution AS PREVE_DATE_SOLUTION, p.DateCloture AS PREVE_DATE_CLOTURE, p.NumeroMetiers AS PREVE_NUM_RM,
+                   p.EstInscriteMetiers AS PREVE_INSCRIT_REGISTRE_METIER, p.NombreEtablissements AS PREVE_NOMBRE_ETABLISSEMENT
+            FROM pcol.Prevention AS p WHERE p.Id = @id
             """, ("@id", id)) : null;
         if (p is not null)
         {

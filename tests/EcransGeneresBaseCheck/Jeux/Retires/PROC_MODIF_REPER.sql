@@ -11,16 +11,12 @@
 -- PROC_BE.sql (joue avant, ordre des noms) ; creees ici si absentes.
 IF OBJECT_ID(N'v2.EDITION_JUGEMENT') IS NULL
     CREATE TABLE v2.EDITION_JUGEMENT (R_EDITIONJUG_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_EDITIONJUG_UTILISABLE_SAISIE bit NULL);
-IF OBJECT_ID(N'v2.MODE_PRESENTATION') IS NULL
-    CREATE TABLE v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_MODEPRESEN_SAISIE_REPRESENTANT bit NULL,
-        R_MODEPRESEN_SAISIE_ASSISTANT bit NULL);
-IF COL_LENGTH('v2.MODE_PRESENTATION', 'R_MODEPRESEN_UTILISABLE_SAISIE') IS NULL ALTER TABLE v2.MODE_PRESENTATION ADD R_MODEPRESEN_UTILISABLE_SAISIE bit NULL;
 
 -- Les modes de presentation, aux valeurs de RIG_DEV (MODE_PRESENTATION lue le 26/11/2026) : RA represente par avocat (saisie du
 -- representant), EA en personne et assiste (saisie de l'assistant), EP present en personne (ni l'un ni l'autre : le client), R
 -- « Représenté(e) par », le seul mode de RIG_DEV qui n'est plus utilisable en saisie (R_MODEPRESEN_UTILISABLE_SAISIE = 0).
 EXEC sp_executesql N'
-INSERT INTO v2.MODE_PRESENTATION (R_MODEPRESEN_VALEUR, R_MODEPRESEN_SAISIE_REPRESENTANT, R_MODEPRESEN_SAISIE_ASSISTANT, R_MODEPRESEN_UTILISABLE_SAISIE)
+INSERT INTO jeu.ModePresentationV2 (R_MODEPRESEN_VALEUR, R_MODEPRESEN_SAISIE_REPRESENTANT, R_MODEPRESEN_SAISIE_ASSISTANT, R_MODEPRESEN_UTILISABLE_SAISIE)
     VALUES (''RA'', 1, 0, 1), (''EA'', 0, 1, 1), (''EP'', 0, 0, 1), (''R'', 1, 0, 0);';
 
 -- Editions de jugement, formes juridiques et nationalites, aux valeurs de RIG_DEV (lues le 26/11/2026) : D « par défaut », E

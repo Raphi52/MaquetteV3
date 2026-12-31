@@ -110,7 +110,7 @@ public static class LectureRedaction
         var mesures = new Dictionary<int, List<string>>();
         var ids = string.Join(", ", lignes.Select(l => l.Id.ToString(CultureInfo.InvariantCulture)));
         await using (var r = await LectureV2.LireAsync(baseGreffe,
-            $"SELECT m.MSINS_ID_DCJDC, m.MSINS_NUM_MESURE FROM v2.MESURE AS m WHERE m.MSINS_ID_DCJDC IN ({ids}) ORDER BY m.MSINS_NUM_ORDRE, m.MSINS_ID_MSINS", ct))
+            $"SELECT m.IdDecision AS MSINS_ID_DCJDC, m.NumeroMesure AS MSINS_NUM_MESURE FROM pcol.Mesure AS m WHERE m.IdDecision IN ({ids}) ORDER BY m.Ordre, m.Id", ct))
         {
             while (await r.ReadAsync(ct))
             {

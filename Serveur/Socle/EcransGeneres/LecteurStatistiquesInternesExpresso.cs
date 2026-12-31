@@ -72,7 +72,7 @@ internal static partial class StatistiquesInternes
 
     // Les tables du SQL de RIG v2 encore dans le schema v2 (prefixees « v2. » a la lecture). Les appels et les audiences sont au modele neuf
     // (pcol.AppelAffaire, pcol.Audience : lot 6 du plan-ed72ac5b) : Jugements les nomme sous leurs noms V3.
-    [GeneratedRegex(@"(?<=\b(?:FROM|JOIN)\s+)(SOUS_RUBRIQUE_NAF|EQUIV_NAF|CHIFFRES_PC)\b",
+    [GeneratedRegex(@"(?<=\b(?:FROM|JOIN)\s+)(SOUS_RUBRIQUE_NAF|EQUIV_NAF)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex TablesV2();
 
@@ -92,7 +92,7 @@ internal static partial class StatistiquesInternes
     private static string Solution(string condition1, string condition2) =>
         $"((DateSolution BETWEEN {{DU}} AND {{AU}} AND {condition1}) OR (DateSecondeSolution BETWEEN {{DU}} AND {{AU}} AND {condition2}))";
     private static string Prefixe(string p) => Solution($"Solution LIKE '{p}%'", $"SecondeSolution LIKE '{p}%'");
-    private const string Salaries = "SELECT isnull(SUM(CHFPC_SALARIES_OUVERTURE),0) AS NB FROM pcol.ProcedureCollective WITH (NOLOCK) INNER JOIN CHIFFRES_PC WITH (NOLOCK) ON Id = CHFPC_ID_PRCLL WHERE";
+    private const string Salaries = "SELECT isnull(SUM(ch.SalariesOuverture),0) AS NB FROM pcol.ProcedureCollective WITH (NOLOCK) INNER JOIN pcol.ChiffresProcedure AS ch WITH (NOLOCK) ON pcol.ProcedureCollective.Id = ch.IdProcedure WHERE";
     private const string OuverturePeriode = "(IsNull(DateSauvegarde, DateOuverture) BETWEEN {DU} AND {AU})";
     private const string IpEvenement = "SELECT count(distinct i.Id) as NB FROM pcol.Instance AS i WITH (nolock) INNER JOIN pcol.Evenement WITH (nolock) ON i.Id = IdInstance WHERE ";
     private const string PcEvenement = "SELECT COUNT(DISTINCT i.Id) as NB FROM pcol.Instance AS i WITH (nolock) INNER JOIN pcol.Evenement WITH (nolock) ON i.Id = IdInstance WHERE " +
@@ -127,7 +127,7 @@ internal static partial class StatistiquesInternes
         (PC, "Salariés concernés par les ouvertures de LJ", Salaries + "(EstExterieure = 0) AND (DateSauvegarde IS NULL) AND " + Prefixe("LIJI")),
         (PC, "Salariés concernés par les ouvertures de sauvegardes", Salaries + "(EstExterieure = 0) AND (DateSauvegarde BETWEEN {DU} AND {AU})"),
         (PC, "Salariés concernés par les ouvertures (total)", Salaries + " " + OuverturePeriode + " AND (EstExterieure = '0')"),
-        (PC, "Salariés repris dans les plans", "SELECT ISNULL(SUM(CHFPC_SALARIES_PLAN),0) AS NB FROM pcol.ProcedureCollective WITH (nolock) INNER JOIN CHIFFRES_PC WITH (nolock) ON Id = CHFPC_ID_PRCLL WHERE (EstExterieure = '0') AND " +
+        (PC, "Salariés repris dans les plans", "SELECT ISNULL(SUM(ch.SalariesPlan),0) AS NB FROM pcol.ProcedureCollective WITH (nolock) INNER JOIN pcol.ChiffresProcedure AS ch WITH (nolock) ON pcol.ProcedureCollective.Id = ch.IdProcedure WHERE (EstExterieure = '0') AND " +
             Solution("(Solution like 'CS%' OR Solution like 'CT%' OR Solution = 'PLSAU')",
                      "(SecondeSolution like 'CS%' OR SecondeSolution like 'CT%' OR SecondeSolution = 'PLSAU')")),
     ];
@@ -156,8 +156,8 @@ internal static partial class StatistiquesInternes
         (IP, "Oppositions", IpEvenement + "(i.NumeroRole LIKE '%IP%') AND(DateEvenement BETWEEN {DU} AND {AU}) AND (TypeEvenement in ('IOIP','IPOPOS'))"),
     ];
 
-    private const string ChiffresPc = "SELECT ISNULL(SUM(CHFPC_CHIFFRE_AFFAIRE),0) AS CA, ISNULL(SUM(CHFPC_DECLARE_TOTAL),0) as PASSIF, ISNULL(SUM(CHFPC_ACTIF_DECLARE),0) as ACTIF " +
-        "FROM pcol.ProcedureCollective WITH (nolock) INNER JOIN CHIFFRES_PC WITH (nolock) ON Id = CHFPC_ID_PRCLL WHERE (EstExterieure = '0') AND " + OuverturePeriode;
+    private const string ChiffresPc = "SELECT ISNULL(SUM(ch.ChiffreAffaires),0) AS CA, ISNULL(SUM(ch.DeclareTotal),0) as PASSIF, ISNULL(SUM(ch.ActifDeclare),0) as ACTIF " +
+        "FROM pcol.ProcedureCollective WITH (nolock) INNER JOIN pcol.ChiffresProcedure AS ch WITH (nolock) ON pcol.ProcedureCollective.Id = ch.IdProcedure WHERE (EstExterieure = '0') AND " + OuverturePeriode;
     private const string CloturesPc = "SELECT Libelle AS R_CODECLOTUR_LIBELLE_ECRAN, COUNT(Id) AS NB FROM pcol.ProcedureCollective INNER JOIN pcol.MotifCloture ON MotifCloture = Code" +
         " WHERE  (EstExterieure = 0) AND (DateCloture BETWEEN {DU} AND {AU}) GROUP BY Libelle ORDER BY Libelle";
 
@@ -173,7 +173,7 @@ internal static partial class StatistiquesInternes
 
     // ------------------------------------------------------------ « Statistiques web » (m_GenererStatsWeb :1057-1862)
 
-    private const string WebDebut = " FROM pcol.ProcedureCollective AS pc WITH (nolock) left outer join chiffres_pc WITH (nolock) on CHFPC_ID_PRCLL = pc.Id ";
+    private const string WebDebut = " FROM pcol.ProcedureCollective AS pc WITH (nolock) left outer join pcol.ChiffresProcedure AS ch WITH (nolock) on ch.IdProcedure = pc.Id ";
 
     /// <summary>Les familles : le groupe de ##STATWEB, le nom de la ligne, la fin de strSQLCommun (après WHERE, finie par « AND »).</summary>
     private static readonly (int Groupe, string Nom, string Filtre)[] Familles =
@@ -183,7 +183,7 @@ internal static partial class StatistiquesInternes
         (1, "Ouvertures LJ", "WHERE (EstExterieure = 0) AND  " + Prefixe("LIJI") + " AND DateSauvegarde IS NULL AND "),
         (1, "Ouvertures Sauvegardes", "WHERE (EstExterieure = 0) AND (DateSauvegarde BETWEEN {DU} AND {AU}) AND "),
         (2, "Transformations RJ en LJ", "WHERE (EstExterieure = 0) AND " + Solution("Solution = 'LJ'", "SecondeSolution = 'LJ'") + " AND "),
-        (2, "Conversions LJ en LJS", "INNER JOIN pcol.Evenement ON IdProcedure = pc.Id WHERE (EstExterieure = 0) AND (DateEvenement BETWEEN {DU} AND {AU}) AND " +
+        (2, "Conversions LJ en LJS", "INNER JOIN pcol.Evenement AS ev ON ev.IdProcedure = pc.Id WHERE (EstExterieure = 0) AND (DateEvenement BETWEEN {DU} AND {AU}) AND " +
             "(TypeEvenement IN ({CONV})) AND (EstSurvenu = 1) AND "),
         (3, "Plans de continuation", "WHERE (EstExterieure = 0) AND " + Prefixe("CT") + " AND "),
         (3, "Plans de cession", "WHERE (EstExterieure = 0) AND " + Prefixe("CS") + " AND "),
@@ -191,17 +191,17 @@ internal static partial class StatistiquesInternes
     ];
 
     private static string TranchesCa(string commun) =>
-        $"SELECT '1' as Ordre, count(distinct pc.Id) as NB{commun}(chfpc_chiffre_affaire is null or chfpc_chiffre_affaire = Cast('' as money) or (chfpc_chiffre_affaire  < Cast('153' as money))) " +
-        $"UNION ALL SELECT '2', count(distinct pc.Id){commun}(chfpc_chiffre_affaire >= Cast('153' as money)) AND (chfpc_chiffre_affaire < Cast('763' as money)) " +
-        $"UNION ALL SELECT '3', count(distinct pc.Id){commun}(chfpc_chiffre_affaire >= Cast('763' as money)) AND (chfpc_chiffre_affaire < Cast('3049' as money)) " +
-        $"UNION ALL SELECT '4', count(distinct pc.Id){commun}(chfpc_chiffre_affaire >= Cast('3049' as money)) ORDER BY Ordre";
+        $"SELECT '1' as Ordre, count(distinct pc.Id) as NB{commun}(ch.ChiffreAffaires is null or ch.ChiffreAffaires = Cast('' as money) or (ch.ChiffreAffaires  < Cast('153' as money))) " +
+        $"UNION ALL SELECT '2', count(distinct pc.Id){commun}(ch.ChiffreAffaires >= Cast('153' as money)) AND (ch.ChiffreAffaires < Cast('763' as money)) " +
+        $"UNION ALL SELECT '3', count(distinct pc.Id){commun}(ch.ChiffreAffaires >= Cast('763' as money)) AND (ch.ChiffreAffaires < Cast('3049' as money)) " +
+        $"UNION ALL SELECT '4', count(distinct pc.Id){commun}(ch.ChiffreAffaires >= Cast('3049' as money)) ORDER BY Ordre";
 
     private static string TranchesSalaries(string commun) =>
-        $"SELECT '1' as Ordre, count(distinct pc.Id) as NB{commun}(chfpc_salaries_ouverture is null or chfpc_salaries_ouverture = Cast('' as int) or (chfpc_salaries_ouverture  < Cast('0' as int))) " +
-        $"UNION ALL SELECT '2', count(distinct pc.Id){commun}(chfpc_salaries_ouverture >= Cast('1' as int)) AND (chfpc_salaries_ouverture <= Cast('10' as int)) " +
-        $"UNION ALL SELECT '3', count(distinct pc.Id){commun}(chfpc_salaries_ouverture >= Cast('11' as int)) AND (chfpc_salaries_ouverture <= Cast('50' as int)) " +
-        $"UNION ALL SELECT '4', count(distinct pc.Id){commun}(chfpc_salaries_ouverture >= Cast('51' as int)) AND (chfpc_salaries_ouverture <= Cast('100' as int)) " +
-        $"UNION ALL SELECT '5', count(distinct pc.Id){commun}(chfpc_salaries_ouverture > Cast('100' as int)) ORDER BY Ordre";
+        $"SELECT '1' as Ordre, count(distinct pc.Id) as NB{commun}(ch.SalariesOuverture is null or ch.SalariesOuverture = Cast('' as int) or (ch.SalariesOuverture  < Cast('0' as int))) " +
+        $"UNION ALL SELECT '2', count(distinct pc.Id){commun}(ch.SalariesOuverture >= Cast('1' as int)) AND (ch.SalariesOuverture <= Cast('10' as int)) " +
+        $"UNION ALL SELECT '3', count(distinct pc.Id){commun}(ch.SalariesOuverture >= Cast('11' as int)) AND (ch.SalariesOuverture <= Cast('50' as int)) " +
+        $"UNION ALL SELECT '4', count(distinct pc.Id){commun}(ch.SalariesOuverture >= Cast('51' as int)) AND (ch.SalariesOuverture <= Cast('100' as int)) " +
+        $"UNION ALL SELECT '5', count(distinct pc.Id){commun}(ch.SalariesOuverture > Cast('100' as int)) ORDER BY Ordre";
 
     private const string CodesCloture = "SELECT COUNT(DISTINCT pcol.ProcedureCollective.Id) AS NB, pcol.MotifCloture.Libelle AS R_CODECLOTUR_LIBELLE_ECRAN, pcol.MotifCloture.Code AS R_CODECLOTUR_VALEUR" +
         " FROM pcol.ProcedureCollective WITH (nolock) INNER JOIN pcol.MotifCloture ON pcol.ProcedureCollective.MotifCloture = pcol.MotifCloture.Code" +
@@ -216,7 +216,7 @@ internal static partial class StatistiquesInternes
 
     private static string ActivitesCommun(string n) =>
         "FROM pcol.EtablissementProcedure AS etb WITH (NOLOCK) RIGHT OUTER JOIN pcol.ProcedureCollective AS pc WITH (NOLOCK) ON etb.IdProcedure = pc.Id LEFT OUTER JOIN " +
-        "CHIFFRES_PC WITH (NOLOCK) ON pc.Id = CHFPC_ID_PRCLL LEFT OUTER JOIN SOUS_RUBRIQUE_NAF WITH (NOLOCK) INNER JOIN EQUIV_NAF WITH (NOLOCK) " +
+        "pcol.ChiffresProcedure AS ch WITH (NOLOCK) ON pc.Id = ch.IdProcedure LEFT OUTER JOIN SOUS_RUBRIQUE_NAF WITH (NOLOCK) INNER JOIN EQUIV_NAF WITH (NOLOCK) " +
         $"ON SRNAF_CODE = ISNULL(EQNAF_NIV_{n}, '') ON etb.CodeNaf = EQNAF_NIV_5 WHERE (EstExterieure = 0) AND (" +
         "(DateSauvegarde BETWEEN {DU} AND {AU}) OR ((DateSauvegarde IS NULL) AND ((DateSolution BETWEEN {DU} AND {AU} AND Solution LIKE 'LIJI%') OR " +
         "(DateSecondeSolution BETWEEN {DU} AND {AU} AND SecondeSolution LIKE 'LIJI%'))) OR ((DateOuverture BETWEEN {DU} AND {AU}) AND (DateSauvegarde IS NULL) " +
@@ -228,19 +228,19 @@ internal static partial class StatistiquesInternes
 
     private static readonly string[] PlagesSalaries =
     [
-        "(CHFPC_SALARIES_OUVERTURE IS NULL OR CHFPC_SALARIES_OUVERTURE = CAST('' AS int))",
-        "(CHFPC_SALARIES_OUVERTURE >= CAST('1' AS int)) AND (CHFPC_SALARIES_OUVERTURE <= CAST('10' AS int))",
-        "(CHFPC_SALARIES_OUVERTURE >= CAST('11' AS int)) AND (CHFPC_SALARIES_OUVERTURE <= CAST('50' AS int))",
-        "(CHFPC_SALARIES_OUVERTURE >= CAST('51' AS int)) AND (CHFPC_SALARIES_OUVERTURE <= CAST('100' AS int))",
-        "(CHFPC_SALARIES_OUVERTURE >= CAST('101' AS int))",
+        "(ch.SalariesOuverture IS NULL OR ch.SalariesOuverture = CAST('' AS int))",
+        "(ch.SalariesOuverture >= CAST('1' AS int)) AND (ch.SalariesOuverture <= CAST('10' AS int))",
+        "(ch.SalariesOuverture >= CAST('11' AS int)) AND (ch.SalariesOuverture <= CAST('50' AS int))",
+        "(ch.SalariesOuverture >= CAST('51' AS int)) AND (ch.SalariesOuverture <= CAST('100' AS int))",
+        "(ch.SalariesOuverture >= CAST('101' AS int))",
     ];
 
     private static readonly string[] PlagesCa =
     [
-        "(chfpc_chiffre_affaire is null or chfpc_chiffre_affaire = Cast('' as money) or (chfpc_chiffre_affaire  < Cast('153' as money)))",
-        "(chfpc_chiffre_affaire  >= Cast('153' as money)) AND (chfpc_chiffre_affaire < Cast('763' as money))",
-        "(chfpc_chiffre_affaire  >= Cast('763' as money)) AND (chfpc_chiffre_affaire < Cast('3049' as money))",
-        "(chfpc_chiffre_affaire  >= Cast('3049' as money))",
+        "(ch.ChiffreAffaires is null or ch.ChiffreAffaires = Cast('' as money) or (ch.ChiffreAffaires  < Cast('153' as money)))",
+        "(ch.ChiffreAffaires  >= Cast('153' as money)) AND (ch.ChiffreAffaires < Cast('763' as money))",
+        "(ch.ChiffreAffaires  >= Cast('763' as money)) AND (ch.ChiffreAffaires < Cast('3049' as money))",
+        "(ch.ChiffreAffaires  >= Cast('3049' as money))",
     ];
 
     // ------------------------------------------------------------ le calcul

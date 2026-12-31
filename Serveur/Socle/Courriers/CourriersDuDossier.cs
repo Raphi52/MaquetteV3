@@ -24,7 +24,7 @@ namespace RigV3.Serveur.Socle.Courriers;
 ///   - un dossier RCS : PROC_COURRIER.cs (« Edition d'un courrier sur un dossier RCS ») et son courrier divers COURRIER_DIV (:20-27), au
 ///     destinataire saisi (OPE_DESTINATAIRE : designation et bloc adresse, :206-213), le parametre d'edition exige (« Le paramètre d'édition
 ///     {0} n'existe pas dans ce greffe. », _VerifierParametrageEditions, :150-155).
-/// CE QUE FAIT LA V3 : le modele est relu ICI dans la base du greffe (v2.COURRIER_JUDICIAIRE, v2.PARAMETRE_EDITION, v2.MAQUETTE) ; l'edition est
+/// CE QUE FAIT LA V3 : le modele est relu ICI dans la base du greffe (edi.CourrierJudiciaire, v2.PARAMETRE_EDITION, v2.MAQUETTE) ; l'edition est
 /// posee par EditionsV2.DemandeEditionWordAsync puis PRODUITE en PDF par le moteur commun (MoteurEditions.ProduireUneAsync, lot 1), dans le
 /// meme geste : un courrier qui ne se produit pas n'ecrit rien. Les donnees du dossier viennent de l'extracteur de son entite
 /// (ExtracteursCourriers.cs, ExtracteurProcedureCollective du lot 1).
@@ -128,12 +128,12 @@ internal static class CourriersDuDossier
         return [.. modeles];
     }
 
-    /// <summary>Un modele de v2.COURRIER_JUDICIAIRE tel que la base l'ecrit (COUJU_*) : <paramref name="Parametre"/> null quand il n'a pas de
+    /// <summary>Un modele de edi.CourrierJudiciaire tel que la base l'ecrit (COUJU_*) : <paramref name="Parametre"/> null quand il n'a pas de
     /// parametre d'edition.</summary>
     internal sealed record ModeleJudiciaire(string Code, string Libelle, string? Parametre, bool AvecDestinataire, bool Actif, string TypeEntite);
 
     /// <summary>
-    /// LA LECTURE des modeles de v2.COURRIER_JUDICIAIRE, la seule de la V3 (lot 23 du plan-78e3a1ea) : les courriers d'un dossier ci-dessus,
+    /// LA LECTURE des modeles de edi.CourrierJudiciaire, la seule de la V3 (lot 23 du plan-78e3a1ea) : les courriers d'un dossier ci-dessus,
     /// l'etape courrier de la fiche PROC_MPC (CourrierJudiciairePcV2) et celle de l'instance (EtapesMjudV2) la lisent ici. Les modeles ACTIFS
     /// des types d'entite <paramref name="types"/> ; avec <paramref name="code"/>, ce modele seul, quels que soient son type et son etat (de quoi
     /// dire pourquoi il n'est pas propose). Ranges par code, ou par libelle puis code (la liste des courriers d'un dossier). Table absente : aucun.
@@ -142,15 +142,13 @@ internal static class CourriersDuDossier
                                                                     string? code = null, bool rangesParLibelle = false)
     {
         var modeles = new List<ModeleJudiciaire>();
-        await using (var existe = new SqlCommand("SELECT OBJECT_ID(N'v2.COURRIER_JUDICIAIRE')", cn, tx))
-            if (await existe.ExecuteScalarAsync(ct) is null or DBNull) return modeles;
         if (code is null && types.Count == 0) return modeles;
         var marques = types.Select((_, i) => $"@t{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT COUJU_CODE, COUJU_LIBELLE, COUJU_CODE_PRMED, CONVERT(bit, ISNULL(COUJU_WITH_DEST, 0)), CONVERT(bit, ISNULL(COUJU_ACTIF, 0)), COUJU_TYPE_ENTITE
-            FROM v2.COURRIER_JUDICIAIRE
-            WHERE {(code is null ? $"COUJU_ACTIF = 1 AND COUJU_TYPE_ENTITE IN ({string.Join(", ", marques)})" : "COUJU_CODE = @c")}
-            ORDER BY {(rangesParLibelle ? "COUJU_LIBELLE, COUJU_CODE" : "COUJU_CODE")}
+            SELECT Code, Libelle, ParametreEdition, AvecDestinataire, EstActif, TypeEntite
+            FROM edi.CourrierJudiciaire
+            WHERE {(code is null ? $"EstActif = 1 AND TypeEntite IN ({string.Join(", ", marques)})" : "Code = @c")}
+            ORDER BY {(rangesParLibelle ? "Libelle, Code" : "Code")}
             """, cn, tx);
         for (var i = 0; i < marques.Length; i++) cmd.Parameters.AddWithValue(marques[i], types[i]);
         cmd.Parameters.AddWithValue("@c", (object?)code ?? DBNull.Value);

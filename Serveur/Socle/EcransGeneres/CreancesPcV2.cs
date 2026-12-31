@@ -1,3 +1,4 @@
+using RigV3.Serveur.Import;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using static RigV3.Serveur.Socle.EcransGeneres.CreationV2;
@@ -86,30 +87,27 @@ internal static class CreancesPcV2
         public int? IdAdresseMand { get; init; }
     }
 
-    /// <summary>Les colonnes « en lignes » d'une transitoire (CREANCE_TRANSITOIRE.sql), vides si la base ne les a pas.</summary>
+    /// <summary>Les colonnes « en lignes » d'une transitoire (CREANCE_TRANSITOIRE.sql).</summary>
     internal sealed record LignesTransitoire(string CiviliteMand = "", string NomMand = "", string LigneMand = "", string SuiteMand = "",
         string CpMand = "", string VilleMand = "", string? PaysMand = null, string LigneCr = "", string SuiteCr = "", string CpCr = "",
         string VilleCr = "", string? PaysCr = null, string? RefMand = null);
 
-    internal sealed record CreanceIntegree(int IdCreancePc, int NumeroOrdre, int IdCreancier, int IdPc, string NumPc, DemandeCreee Demande);
+    internal sealed record CreanceIntegree(int IdCreancePc, int NumeroOrdre, int IdPc, string NumPc, DemandeCreee Demande);
 
     private static readonly string[] Declares = ["DECLARE_PRIVI_ECHU", "DECLARE_PRIVI_NONECHU", "DECLARE_CHIRO_ECHU", "DECLARE_CHIRO_NONECHU"];
 
     /// <summary>La creance transitoire <paramref name="id"/>, sous verrou ; null si absente ou deja integree.</summary>
     internal static async Task<Transitoire?> TransitoireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        var colonnes = string.Join(", ", Montants.Select(m => "CRTRA_" + m.Suffixe).Concat(Declares.Select(d => "CRTRA_" + d)));
-        // Les lignes du mandataire et de l'adresse (ChargerMandataire / ChargerAdresseCreancier) : une base de banc partielle ne les a pas.
-        var presentes = await RelancesRsurv.ColonnesAsync(geste, "v2.CREANCE_TRANSITOIRE", ct);
-        string L(string c) => presentes.Contains(c) ? c : $"NULL AS {c}";
-        var lignes = string.Join(", ", LignesColonnes.Select(L));
-        var audience = string.Join(", ", AudienceColonnes.Select(L));
+        // Les montants, puis les lignes du mandataire et de l'adresse (ChargerMandataire / ChargerAdresseCreancier) et l'audience d'une contestation.
+        var colonnes = string.Join(", ", Montants.Select(m => "CRTRA_" + m.Suffixe).Concat(Declares.Select(d => "CRTRA_" + d)).Concat(LignesColonnes).Concat(AudienceColonnes)
+            .Select(c => Preventions.Lue("t", c)));
         await using var r = await geste.LireAsync($"""
-            SELECT CRTRA_ID_CRTRA, CRTRA_NUM_PC, CRTRA_NOM_CR, CRTRA_CIVILITE_CR, CRTRA_SIREN, CRTRA_REFERENCES_CR, CRTRA_ID_MNDTR, CRTRA_ID_ADRBS_CR,
-                   CRTRA_CREANCE_IS_CONTESTE, CRTRA_DEFAUT_REPONSE, CRTRA_ETAT_CREANCE, CRTRA_NOM_DEBITEUR, CRTRA_NATURE_CREANCE_ADM,
-                   CRTRA_OBSERVATIONS, {colonnes}, {lignes}, {audience}
-            FROM v2.CREANCE_TRANSITOIRE WITH (UPDLOCK, HOLDLOCK)
-            WHERE CRTRA_ID_CRTRA = @id AND CRTRA_DATE_INSERTION_RIG IS NULL
+            SELECT Id AS CRTRA_ID_CRTRA, NumeroProcedure AS CRTRA_NUM_PC, NomCreancier AS CRTRA_NOM_CR, CiviliteCreancier AS CRTRA_CIVILITE_CR, SirenCreancier AS CRTRA_SIREN, ReferencesCreancier AS CRTRA_REFERENCES_CR, IdMandataire AS CRTRA_ID_MNDTR, IdAdresseCreancier AS CRTRA_ID_ADRBS_CR,
+                   EstContestee AS CRTRA_CREANCE_IS_CONTESTE, ADefautReponse AS CRTRA_DEFAUT_REPONSE, EtatCreance AS CRTRA_ETAT_CREANCE, NomDebiteur AS CRTRA_NOM_DEBITEUR, NatureAdmise AS CRTRA_NATURE_CREANCE_ADM,
+                   Observations AS CRTRA_OBSERVATIONS, {colonnes}
+            FROM pcol.CreanceRecue AS t WITH (UPDLOCK, HOLDLOCK)
+            WHERE Id = @id AND IntegreeLe IS NULL
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         string? T(string c) => FormeLigne.Texte(r, c) is { Length: > 0 } t ? t : null;
@@ -225,17 +223,8 @@ internal static class CreancesPcV2
         var (idMandataire, idAdresse, idAdresseMand) = await TiersAsync(geste, t, ct);
         var l = t.Lignes;
 
-        var valeursCreancier = new Dictionary<string, object?>
-        {
-            ["CREPC_CIVILITE"] = t.Civilite, ["CREPC_NOM"] = t.Nom, ["CREPC_SIREN"] = t.Siren, ["CREPC_REFERENCES"] = t.References,
-            ["CREPC_MODE_PRESENTATION"] = idMandataire is null ? "A" : "RA", ["CREPC_ID_MNDTR"] = idMandataire,
-            ["CREPC_ID_ADRBS"] = idAdresse, ["CREPC_SUBROGE"] = false,
-        };
-        // creancier.CREPC_REFERENCES_MAND = CRTRA_REF_MAND (IntegrationCreances.cs:182), colonne de RIG_DEV qu'une base de banc peut ne pas avoir.
-        if ((await RelancesRsurv.ColonnesAsync(geste, "v2.CREANCIER_PC", ct)).Contains("CREPC_REFERENCES_MAND")) valeursCreancier["CREPC_REFERENCES_MAND"] = l.RefMand;
-        var creancier = await geste.InsererAsync("v2.CREANCIER_PC", "CREPC_ID_CREPC", valeursCreancier, ct);
         int ordre;
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.CREANCE_PC WITH (UPDLOCK, HOLDLOCK) WHERE CRNPC_ID_PRCLL = @pc", ct,
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.Creance WITH (UPDLOCK, HOLDLOCK) WHERE IdProcedure = @pc", ct,
                          new SqlParameter("@pc", pc.Id)))
         {
             await r.ReadAsync(ct);
@@ -243,26 +232,28 @@ internal static class CreancesPcV2
         }
         var valeurs = new Dictionary<string, object?>
         {
-            ["CRNPC_ID_PRCLL"] = pc.Id, ["CRNPC_NUM_ORDRE"] = (short)ordre, ["CRNPC_ID_CREPC"] = creancier, ["CRNPC_MONNAIE"] = "EUR",
-            ["CRNPC_NATURE_CREANCE"] = "Nature", ["CRNPC_NATURE_CREANCE_ADM"] = t.NatureAdmise, ["CRNPC_OBSERVATIONS"] = t.Observations,
-            ["CRNPC_ETAT_CREANCE"] = t.Etat ?? "0",
+            // Le creancier, sous le nom que le mandataire declare ; sa reference du mandataire (creancier.CREPC_REFERENCES_MAND = CRTRA_REF_MAND, IntegrationCreances.cs:182).
+            ["Civilite"] = t.Civilite, ["Denomination"] = t.Nom, ["Siren"] = t.Siren, ["ReferencesCreancier"] = t.References, ["ReferencesMandataire"] = l.RefMand,
+            ["ModePresentation"] = idMandataire is null ? "A" : "RA", ["IdMandataire"] = idMandataire, ["IdAdresse"] = idAdresse,
+            ["IdProcedure"] = pc.Id, ["Ordre"] = (short)ordre, ["NatureCreance"] = "Nature", ["NatureAdmise"] = t.NatureAdmise, ["Observations"] = t.Observations,
+            ["EtatCreance"] = t.Etat ?? "0",
         };
-        foreach (var (_, suffixe) in Montants) valeurs["CRNPC_" + suffixe] = t.Admis[suffixe];
-        foreach (var d in Declares) valeurs["CRNPC_" + d] = t.Declares[d];
-        var creance = await geste.InsererAsync("v2.CREANCE_PC", "CRNPC_ID_CRNPC", valeurs, ct);
+        // Les montants declares restent sur la creance recue : RIG v2 n'en ecrit jamais sur la creance (vides partout dans RIG_DEV).
+        foreach (var (_, suffixe) in Montants) valeurs[Preventions.ColonneV3("CRNPC_" + suffixe)] = t.Admis[suffixe];
+        var creance = await PersonnesRcs.AjouterRoleAsync(geste, "pcol.CreanceNommee", valeurs, ct);
 
         await SauverProcedureAsync(geste, pc.Id, t.NomDebiteur, ct);
         // La transitoire integree (ImportationTerminee, CreanceTransitoire.cs:975-977) et les fiches qu'elle a recues (Sauve, :553-566).
         await geste.EcrireAsync("""
-            UPDATE v2.CREANCE_TRANSITOIRE SET CRTRA_DATE_INSERTION_RIG = @maintenant, CRTRA_NATURE_ERREUR = NULL,
-                CRTRA_ID_MNDTR = @mandataire, CRTRA_ID_ADRBS_CR = @adresse,
-                CRTRA_ID_ADRBS_MAND = CASE WHEN @mandataire IS NULL THEN CRTRA_ID_ADRBS_MAND ELSE ISNULL(@adresseMand, CRTRA_ID_ADRBS_MAND) END
-            WHERE CRTRA_ID_CRTRA = @id
+            UPDATE pcol.CreanceRecue SET IntegreeLe = @maintenant, NatureErreur = NULL,
+                IdMandataire = @mandataire, IdAdresseCreancier = @adresse,
+                IdAdresseMandataire = CASE WHEN @mandataire IS NULL THEN IdAdresseMandataire ELSE ISNULL(@adresseMand, IdAdresseMandataire) END
+            WHERE Id = @id
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", t.Id),
             new SqlParameter("@mandataire", (object?)idMandataire ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresse", (object?)idAdresse ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int },
             new SqlParameter("@adresseMand", (object?)idAdresseMand ?? DBNull.Value) { SqlDbType = System.Data.SqlDbType.Int });
-        return (new CreanceIntegree(creance, ordre, creancier, pc.Id, pc.Numero, demande), null, null);
+        return (new CreanceIntegree(creance, ordre, pc.Id, pc.Numero, demande), null, null);
     }
 
     /// <summary>La procedure sauvee avec chaque creance, admission comme contestation (CreanceTransitoire.SauveImportation, :1069 : procedureCollective.Sauve) : sa date de mise a
@@ -432,7 +423,7 @@ internal static class CreancesPcV2
                 SELECT c.*, cr.* FROM CREANCE_PC AS c JOIN CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE c.CRNPC_ID_CRNPC = {c.IdCreancePc.ToString(CultureInfo.InvariantCulture)}
                 """;
             void Ajouter(string libelle, DestinataireAvis d) => prevus.Add(new AvisPrevu(libelle + ordre, libelle, source, d, "ETCREA_Avis.rpt", requete));
-            Ajouter(AvisCreancier, await CreancierAsync(geste, c.IdCreancier, ct));
+            Ajouter(AvisCreancier, await CreancierAsync(geste, c.IdCreancePc, ct));
             foreach (var d in representants) Ajouter(AvisRepresentant, d);
             foreach (var d in administrateurs) Ajouter(AvisAdministrateur, d);
         }
@@ -485,7 +476,7 @@ internal static class CreancesPcV2
     /// <summary>Le destinataire de l'avis au creancier (Destinataire_CreancierOuMandataire, CreanceToEdit.cs:345-391) : le MANDATAIRE du creancier
     /// (CREAN_MDJ, sa valeur = le MANDATAIRE), sinon le creancier (CREAN, valeur -1 : RIG_DEV, demande 6985490) ; son nom complet
     /// (l'abrege d'edition de la civilite sauf PM et ND, Outils.FormerNomComplet) et son adresse.</summary>
-    private static async Task<DestinataireAvis> CreancierAsync(GesteEnCours geste, int idCreancier, CancellationToken ct)
+    private static async Task<DestinataireAvis> CreancierAsync(GesteEnCours geste, int idCreance, CancellationToken ct)
     {
         var civilites = (await EditionsV2.ColonnesAsync(geste, "ref.Civilite", ct)).Contains("LibelleAbrege");
         string Abrege(string colonne) => civilites
@@ -494,14 +485,13 @@ internal static class CreancesPcV2
         string civ = "", abr = "", nom = "";
         int? idMandataire = null, idAdresse = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT cr.CREPC_CIVILITE, {Abrege("cr.CREPC_CIVILITE")} AS Abr, cr.CREPC_NOM, cr.CREPC_ID_ADRBS, cr.CREPC_ID_MNDTR
-            FROM v2.CREANCIER_PC AS cr WHERE cr.CREPC_ID_CREPC = @id
-            """, ct, new SqlParameter("@id", idCreancier)))
+            SELECT cr.Civilite, {Abrege("cr.Civilite")} AS Abr, cr.Denomination, cr.IdAdresse, cr.IdMandataire FROM pcol.CreanceNommee AS cr WHERE cr.Id = @id
+            """, ct, new SqlParameter("@id", idCreance)))
             if (await r.ReadAsync(ct))
             {
-                (civ, abr, nom) = (FormeLigne.Texte(r, "CREPC_CIVILITE").Trim(), FormeLigne.Texte(r, "Abr").Trim(), FormeLigne.Texte(r, "CREPC_NOM").Trim());
-                idAdresse = r["CREPC_ID_ADRBS"] is int a ? a : null;
-                idMandataire = r["CREPC_ID_MNDTR"] is int m ? m : null;
+                (civ, abr, nom) = (FormeLigne.Texte(r, "Civilite").Trim(), FormeLigne.Texte(r, "Abr").Trim(), FormeLigne.Texte(r, "Denomination").Trim());
+                idAdresse = r["IdAdresse"] is int a ? a : null;
+                idMandataire = r["IdMandataire"] is int m ? m : null;
             }
         var code = "CREAN";
         var valeur = "-1";

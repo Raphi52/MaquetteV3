@@ -92,14 +92,14 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
 
     private enum Sorte { Texte, Date, Entier }
 
-    /// <summary>Les champs ecrits et leur colonne de v2.MESURE (OPE_MESURE.cs:45-63).</summary>
+    /// <summary>Les champs ecrits et leur colonne de pcol.Mesure (OPE_MESURE.cs:45-63).</summary>
     private static readonly (string Champ, string Colonne, Sorte Sorte)[] Colonnes =
     [
-        (ChampType, "MSINS_TYPE_MESURE", Sorte.Texte), (ChampSansSuite, "MSINS_DATE_SANS_SUITE", Sorte.Date),
-        (ChampCaducite, "MSINS_DATE_CADUCITE", Sorte.Date), (ChampLimiteRapport, "MSINS_DATE_LIM_DEPOT_RAPPORT", Sorte.Date),
-        (ChampDepotRapport, "MSINS_DATE_DEPOT_RAPPORT", Sorte.Date), (ChampPrevisionRapport, "MSINS_DATE_PREV_DEPOT_RAPPORT", Sorte.Date),
-        (ChampCout, "MSINS_COUT_PREV_EXPERTISE", Sorte.Entier), (ChampLimiteDiligences, "MSINS_DATE_LIM_DEPOT_DILIGENCES", Sorte.Date),
-        (ChampDepotDiligences, "MSINS_DATE_DEPOT_DILIGENCES", Sorte.Date), (ChampInformations, "MSINS_INFORMATIONS", Sorte.Texte),
+        (ChampType, "TypeMesure", Sorte.Texte), (ChampSansSuite, "DateSansSuite", Sorte.Date),
+        (ChampCaducite, "DateCaducite", Sorte.Date), (ChampLimiteRapport, "DateLimiteRapport", Sorte.Date),
+        (ChampDepotRapport, "DateDepotRapport", Sorte.Date), (ChampPrevisionRapport, "DatePrevueRapport", Sorte.Date),
+        (ChampCout, "CoutPrevu", Sorte.Entier), (ChampLimiteDiligences, "DateLimiteDiligences", Sorte.Date),
+        (ChampDepotDiligences, "DateDepotDiligences", Sorte.Date), (ChampInformations, "Informations", Sorte.Texte),
     ];
 
     /// <summary>Les dates qui ajoutent un evenement (OPE_MESURE.cs:95-142) : l'operation de son code, survenu ou futur, et la prorogation
@@ -143,7 +143,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
         if (saisis.TryGetValue(ChampType, out var type))
         {
             if (type.Length == 0) return Rouge(ChampType, CreationV2.Obligatoire(ChampType));
-            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.TYPE_MESURE WHERE R_TYPEMESURE_VALEUR = @t", ct, new SqlParameter("@t", type));
+            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.TypeMesure WHERE Code = @t", ct, new SqlParameter("@t", type));
             await r.ReadAsync(ct);
             if (r.GetInt32(0) == 0) return Rouge(ChampType, $"« {ChampType} » : « {type} » n'est pas un type de mesure de la table TYPE_MESURE.");
         }
@@ -157,7 +157,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
         var codes = new Dictionary<string, CodeEvenement?>(StringComparer.Ordinal);
         async Task<CodeEvenement?> CodeAsync(string operation)
         {
-            if (!codes.TryGetValue(operation, out var code)) codes[operation] = code = await CodeEvenementAsync(geste, typeMesure, operation, ct);
+            if (!codes.TryGetValue(operation, out var code)) codes[operation] = code = await CodeEvenementAsync(geste, operation, ct);
             return code;
         }
         foreach (var (champ, operation, _, prorogation) in DatesEvenement.Where(d => changes.TryGetValue(d.Champ, out var v) && v.Length > 0))
@@ -170,7 +170,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
         }
 
         // L'instance de la mesure : l'affaire et les numeros de la demande, la saisine de la facture.
-        // Une mesure sans instance porte MSINS_ID_INSTN = 0 (colonne NOT NULL : la mesure 1500904 du banc) : seule une instance lue compte.
+        // Une mesure sans instance n'en vise aucune (0 dans RIG v2) : seule une instance lue compte.
         var instance = m.IdInstance is { } idLu ? await InstanceAsync(geste, idLu, ct) : null;
         int? idInstance = instance is null ? null : m.IdInstance;
 
@@ -227,8 +227,8 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
                     _ => v,
                 }));
             }
-            affectations.Add("MSINS_NUMERO_SOURCE = ISNULL(MSINS_NUMERO_SOURCE, @guid)");
-            var touchees = await geste.EcrireAsync($"UPDATE v2.MESURE SET {string.Join(", ", affectations)} WHERE MSINS_ID_MSINS = @id", ct, [.. parametres]);
+            affectations.Add("NumeroSource = ISNULL(NumeroSource, @guid)");
+            var touchees = await geste.EcrireAsync($"UPDATE pcol.Mesure SET {string.Join(", ", affectations)} WHERE Id = @id", ct, [.. parametres]);
             if (touchees != 1) throw new InvalidOperationException($"Mesure {n} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
             traces.Add(new TraceGeste("affaire", $"la mesure {nom}", id, "a modifie", changes.Keys.ToDictionary(c => c, c => avant[c]), changes));
         }
@@ -310,24 +310,13 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
     /// <summary>Un code d'evenement : sa valeur, son type (premiere lettre), sa piece numerisee, son developpe pour edition, son code futur.</summary>
     private sealed record CodeEvenement(string Valeur, string? Type, bool Piece, string? Nature, string? Deposant, string Developpe, string? Futur);
 
-    /// <summary>GetCodeEvePro (OPE_MESURE.cs:144-162) : le code de l'operation <paramref name="operation"/> pour le type de mesure (hors
-    /// EXP*), sinon celui de TYPE_OPERATION ; null s'il n'y en a pas.</summary>
-    private static async Task<CodeEvenement?> CodeEvenementAsync(GesteEnCours geste, string typeMesure, string operation, CancellationToken ct)
+    /// <summary>GetCodeEvePro (OPE_MESURE.cs:144-162) : le code de l'operation <paramref name="operation"/> (pcol.TypeOperationMesure) ; null s'il n'y en a pas. RIG v2 cherche d'abord
+    /// un code propre au type de mesure (TYPE_OPERATION_MESURE) : table vide dans RIG_DEV le 31/12/2026, non reprise.</summary>
+    private static async Task<CodeEvenement?> CodeEvenementAsync(GesteEnCours geste, string operation, CancellationToken ct)
     {
         string? valeur = null;
-        if (!typeMesure.StartsWith("EXP", StringComparison.Ordinal) && await DemandeClotureeV2.ColonneAsync(geste, "v2.TYPE_OPERATION_MESURE", "TPEOM_CODE_EVE_PRO", ct))
-        {
-            await using var r = await geste.LireAsync("""
-                SELECT TOP 1 TPEOM_CODE_EVE_PRO FROM v2.TYPE_OPERATION_MESURE WHERE TPEOM_TYPE_OPERATION_VALEUR = @o AND TPEOM_TYPE_MESURE = @t
-                """, ct, new SqlParameter("@o", operation), new SqlParameter("@t", typeMesure));
-            if (await r.ReadAsync(ct) && FormeLigne.Texte(r, "TPEOM_CODE_EVE_PRO") is { Length: > 0 } v) valeur = v;
-        }
-        if (valeur is null && await DemandeClotureeV2.ColonneAsync(geste, "v2.TYPE_OPERATION", "R_TYPEOPERAT_CODE_EVE_PRO", ct))
-        {
-            await using var r = await geste.LireAsync("SELECT R_TYPEOPERAT_CODE_EVE_PRO FROM v2.TYPE_OPERATION WHERE R_TYPEOPERAT_VALEUR = @o", ct,
-                                                      new SqlParameter("@o", operation));
-            if (await r.ReadAsync(ct) && FormeLigne.Texte(r, "R_TYPEOPERAT_CODE_EVE_PRO") is { Length: > 0 } v) valeur = v;
-        }
+        await using (var r = await geste.LireAsync("SELECT TypeEvenement FROM pcol.TypeOperationMesure WHERE Code = @o", ct, new SqlParameter("@o", operation)))
+            if (await r.ReadAsync(ct) && FormeLigne.Texte(r, "TypeEvenement") is { Length: > 0 } v) valeur = v;
         if (valeur is null) return null;
         await using (var r = await geste.LireAsync($"""
             SELECT FamilleEvenement AS R_CODEEVEPRO_TYPE_EVE_PRO, CONVERT(bit, ISNULL(APieceNumeriseeInstance, 0)) AS Piece, NaturePiece AS R_CODEEVEPRO_NATURE_DOC_GED,

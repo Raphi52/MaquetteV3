@@ -163,8 +163,8 @@ public static partial class RetoursLrar
             {
                 [int i, ..] => await Instance(i),
                 [_, int p, ..] => await Entite(EntitesGed.ProcedureCollective, "pcol.ProcedureCollective", "Id", "NumeroProcedure", null, p),
-                [_, _, int m, _] => await Entite(EntitesGed.Mesure, "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE", null, m),
-                [_, _, _, int p] => await Entite(EntitesGed.Prevention, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", null, p),
+                [_, _, int m, _] => await Entite(EntitesGed.Mesure, "pcol.Mesure", "Id", "NumeroMesure", null, m),
+                [_, _, _, int p] => await Entite(EntitesGed.Prevention, "pcol.Prevention", "Id", "NumeroPrevention", null, p),
                 _ => null,
             };
         switch (source)
@@ -172,8 +172,8 @@ public static partial class RetoursLrar
             case "INSTANCE": return await ParSource(EntitesGed.Instance, "pcol.Instance", "Id", "NumeroRole", "NumeroSource");
             case "PROC_COLL" or "PROCEDURE_COLLECTIVE":
                 return await ParSource(EntitesGed.ProcedureCollective, "pcol.ProcedureCollective", "Id", "NumeroProcedure", "NumeroSource");
-            case "MESURE": return await ParSource(EntitesGed.Mesure, "v2.MESURE", "MSINS_ID_MSINS", "MSINS_NUM_MESURE", "MSINS_NUMERO_SOURCE");
-            case "PREVENTION": return await ParSource(EntitesGed.Prevention, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_NUM_PRV", "PREVE_NUMERO_SOURCE");
+            case "MESURE": return await ParSource(EntitesGed.Mesure, "pcol.Mesure", "Id", "NumeroMesure", "NumeroSource");
+            case "PREVENTION": return await ParSource(EntitesGed.Prevention, "pcol.Prevention", "Id", "NumeroPrevention", "NumeroSource");
             case "EVT_PROC": return await Evenement("NumeroSource", valeur);
             case "DECISION_JUD" or "REDA_DECI_JUD" when entier:
                 return await Ligne("SELECT IdInstance AS DCJDC_ID_INSTN FROM pcol.Decision WHERE Id = @v", cle) is [int d] ? await Instance(d) : null;

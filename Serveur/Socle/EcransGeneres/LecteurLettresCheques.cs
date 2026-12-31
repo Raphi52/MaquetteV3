@@ -417,12 +417,12 @@ internal sealed class LecteurLettresChequesComptes : IRechercheEcran
         }
         // Les tables des PC, des préventions et des payeurs : une base qui ne les a pas (un banc) n'a ni payeur ni ordre de payeur.
         var pc = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "pcol.ProcedureCollective", ct);
-        var prevention = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.PREVENTION", ct);
+        var prevention = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "pcol.Prevention", ct);
         var payeurs = await LecteurLettresChequesGroupees.TableAsync(cnx, tx, "v2.PAYEUR", ct)
                       && await DemandeClotureeV2ColonneAsync(cnx, tx, "v2.FACTURE", "FACTU_ID_PYEUR", ct);
         var applyPc = pc ? "OUTER APPLY (SELECT TOP (1) 1 AS Existe, pcl.IdPayeur AS Payeur FROM pcol.ProcedureCollective AS pcl WHERE pcl.IdClient = c.Id) AS ppc"
                          : "OUTER APPLY (SELECT CAST(NULL AS int) AS Existe, CAST(NULL AS int) AS Payeur) AS ppc";
-        var applyPrev = prevention ? "OUTER APPLY (SELECT TOP (1) pre.PREVE_ID_PYEUR AS Payeur FROM v2.PREVENTION AS pre WHERE pre.PREVE_ID_CLIEN = c.Id) AS ppr"
+        var applyPrev = prevention ? "OUTER APPLY (SELECT TOP (1) pre.IdPayeur AS Payeur FROM pcol.Prevention AS pre WHERE pre.IdClient = c.Id) AS ppr"
                                    : "OUTER APPLY (SELECT CAST(NULL AS int) AS Payeur) AS ppr";
         var applyOrdre = payeurs
             ? """

@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// La section « Éléments actifs » de la fiche PROC_MPC (lot 30 du plan-0b5d53ce, 07/12/2026) : les éléments d'actif d'une PC, une ligne de
-/// v2.ELEMENT_ACTIF par élément (ELMAC_ID_PRCLL = la PC), leur date limite de dépôt de l'offre (ELMAC_DATE_LIMITE).
+/// pcol.ElementActif par élément (IdProcedure = la PC), leur date limite de dépôt de l'offre (ELMAC_DATE_LIMITE).
 ///
 /// SOURCE (ancien RIG) : PROC_MPC.cs:332-336 (la liste de la PC, un élément vide ajouté à la lecture), :396 (la prévention ne les
 /// modifie pas : EtapePcElementsActifs.MetierNature = Entree) ; ETP_ELEMENTS_ACTIFS.cs (ajout, suppression, renumérotation
@@ -41,8 +41,8 @@ internal static class ElementsActifsPcV2
         var elements = new List<Element>();
         if (!p.Pc) return elements;
         const string sql = """
-            SELECT ELMAC_ID_ELMAC, ELMAC_NUM_ORDRE, ELMAC_DATE_LIMITE FROM v2.ELEMENT_ACTIF
-            WHERE ELMAC_ID_PRCLL = @id ORDER BY ELMAC_NUM_ORDRE, ELMAC_ID_ELMAC
+            SELECT Id AS ELMAC_ID_ELMAC, Ordre AS ELMAC_NUM_ORDRE, DateLimite AS ELMAC_DATE_LIMITE FROM pcol.ElementActif
+            WHERE IdProcedure = @id ORDER BY Ordre, Id
             """;
         LectureV2.ExigerLecture(sql);
         await using var cmd = new SqlCommand(sql, cn, tx);
@@ -113,10 +113,10 @@ internal static class ElementsActifsPcV2
         var dateApres = FormeLigne.DateFiche(prevu.Date);
         if (prevu.Cible is null)
         {
-            var id = await geste.InsererAsync("v2.ELEMENT_ACTIF", "ELMAC_ID_ELMAC", new Dictionary<string, object?>
+            var id = await geste.InsererAsync("pcol.ElementActif", "Id", new Dictionary<string, object?>
             {
-                ["ELMAC_ID_PRCLL"] = p.Id, ["ELMAC_NUM_ORDRE"] = (short)prevu.Rang, ["ELMAC_DATE_LIMITE"] = prevu.Date,
-                ["ELMAC_AREPRENDRE"] = false, ["ELMAC_CEDE"] = false, ["ELMAC_MONNAIE"] = "EUR",
+                ["IdProcedure"] = p.Id, ["Ordre"] = (short)prevu.Rang, ["DateLimite"] = prevu.Date,
+                ["EstAReprendre"] = false, ["EstCede"] = false, ["Monnaie"] = "EUR",
             }, ct);
             traces.Add(new TraceGeste("affaire", objet, id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new Dictionary<string, string>(StringComparer.Ordinal) { [ChampDate] = dateApres }));
@@ -124,17 +124,17 @@ internal static class ElementsActifsPcV2
         }
         if (prevu.Supprimer)
         {
-            await geste.EcrireAsync("DELETE FROM v2.ELEMENT_ACTIF WHERE ELMAC_ID_ELMAC = @id", ct, new SqlParameter("@id", prevu.Cible.Id));
+            await geste.EcrireAsync("DELETE FROM pcol.ElementActif WHERE Id = @id", ct, new SqlParameter("@id", prevu.Cible.Id));
             // Les suivants reprennent 1..n (ETP_ELEMENTS_ACTIFS.cs, ChangementNumOrdre : le rang des éléments non supprimés).
             var restants = elements.Where(x => x.Id != prevu.Cible.Id).ToList();
             for (var i = 0; i < restants.Count; i++)
-                await geste.EcrireAsync("UPDATE v2.ELEMENT_ACTIF SET ELMAC_NUM_ORDRE = @o WHERE ELMAC_ID_ELMAC = @id AND ELMAC_NUM_ORDRE <> @o", ct,
+                await geste.EcrireAsync("UPDATE pcol.ElementActif SET Ordre = @o WHERE Id = @id AND Ordre <> @o", ct,
                     new SqlParameter("@o", (short)(i + 1)), new SqlParameter("@id", restants[i].Id));
             traces.Add(new TraceGeste("affaire", objet, prevu.Cible.Id.ToString(CultureInfo.InvariantCulture), "a supprime", null,
                 new Dictionary<string, string>(StringComparer.Ordinal) { [ChampDate] = dateAvant }));
             return (traces, $"élément actif n° {prevu.Rang} supprimé");
         }
-        await geste.EcrireAsync("UPDATE v2.ELEMENT_ACTIF SET ELMAC_DATE_LIMITE = @d WHERE ELMAC_ID_ELMAC = @id", ct,
+        await geste.EcrireAsync("UPDATE pcol.ElementActif SET DateLimite = @d WHERE Id = @id", ct,
             new SqlParameter("@d", (object?)prevu.Date ?? DBNull.Value), new SqlParameter("@id", prevu.Cible.Id));
         traces.Add(new TraceGeste("affaire", objet, prevu.Cible.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
             new Dictionary<string, string>(StringComparer.Ordinal) { [ChampDate] = dateAvant },

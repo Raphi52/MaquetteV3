@@ -45,7 +45,7 @@ public static class LectureBodacc
     /// </summary>
     private const string Annonces = """
         SELECT TOP (@plafond)
-               b.BDCCR_NUMERO_ANNONCE, COALESCE(pc.NumeroProcedure, pv.PREVE_NUM_PRV) AS NumPc, b.BDCCR_TYPE_ANNONCE,
+               b.BDCCR_NUMERO_ANNONCE, COALESCE(pc.NumeroProcedure, pv.NumeroPrevention) AS NumPc, b.BDCCR_TYPE_ANNONCE,
                ev.TypeEvenement AS EVNPR_CODE_EVE_PRO, ev.DateEvenement AS EVNPR_DATE, b.BDCCR_DATE_ENVOI, b.BDCCR_NUM_BORDEREAU, b.BDCCR_NUM_PARUTION,
                b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUM_FACTURE, b.BDCCR_TEXTE_BODACC, ds.NumeroGestion,
                b.BDCCR_ETAT_XML, bo.BRDRC_TYPE_BODACC, bo.BRDRC_ETAT_XML, en.ConfirmeLe,
@@ -55,16 +55,16 @@ public static class LectureBodacc
         INNER JOIN v2.BODACC AS b ON ev.Id = b.BDCCR_ID_EVNPR
         LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = ev.IdProcedure
         LEFT JOIN pcol.EtablissementProcedure AS epc ON pc.Id = epc.IdProcedure
-        LEFT JOIN v2.PREVENTION AS pv ON pv.PREVE_ID_PREVE = ev.IdPrevention
-        LEFT JOIN pcol.EtablissementProcedure AS eprv ON pv.PREVE_ID_PREVE = eprv.IdPrevention
+        LEFT JOIN pcol.Prevention AS pv ON pv.Id = ev.IdPrevention
+        LEFT JOIN pcol.EtablissementProcedure AS eprv ON pv.Id = eprv.IdPrevention
         LEFT JOIN v2.BORDEREAU AS bo ON bo.BRDRC_ID_BRDRC = b.BDCCR_ID_BRDRC
         LEFT JOIN edi.BodaccEnvoi AS en ON en.IdBordereau = bo.BRDRC_ID_BRDRC
           AND ((bo.BRDRC_TYPE_BODACC = 'A_PCL' AND en.IdAnnonce IS NULL)
             OR (bo.BRDRC_TYPE_BODACC <> 'A_PCL' AND en.IdAnnonce = b.BDCCR_ID_BDCRC))
-        LEFT JOIN rcs.Dossier AS ds ON ds.Id = COALESCE(pc.IdDossier, pv.PREVE_ID_DSRCS) AND ds.Genre = N'Rcs'
+        LEFT JOIN rcs.Dossier AS ds ON ds.Id = COALESCE(pc.IdDossier, pv.IdDossier) AND ds.Genre = N'Rcs'
         WHERE b.BDCCR_ETAT_BODACC <> '9'
           AND ((ISNULL(epc.Ordre, 1) = 1 AND pc.NumeroProcedure IS NOT NULL)
-               OR (ISNULL(eprv.Ordre, 1) = 1 AND pv.PREVE_NUM_PRV IS NOT NULL))
+               OR (ISNULL(eprv.Ordre, 1) = 1 AND pv.NumeroPrevention IS NOT NULL))
 
         """;
 
@@ -89,7 +89,7 @@ public static class LectureBodacc
     private const string ChampsCherches = """
         CONCAT(b.BDCCR_NUMERO_ANNONCE, ' ',
                CASE b.BDCCR_TYPE_ANNONCE WHEN 'C' THEN 'Création' WHEN 'M' THEN 'Rectification' ELSE 'Annulation' END, ' ',
-               b.BDCCR_TEXTE_BODACC, ' ', ds.NumeroGestion, ' ', COALESCE(pc.NumeroProcedure, pv.PREVE_NUM_PRV)) COLLATE Latin1_General_CI_AI
+               b.BDCCR_TEXTE_BODACC, ' ', ds.NumeroGestion, ' ', COALESCE(pc.NumeroProcedure, pv.NumeroPrevention)) COLLATE Latin1_General_CI_AI
         """;
 
     /// <summary>Au plus autant de mots cherches ; les suivants n'affinent plus.</summary>

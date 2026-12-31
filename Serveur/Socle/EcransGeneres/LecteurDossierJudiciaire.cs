@@ -65,8 +65,8 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
               SELECT 1, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.NomAffaire AS PRCLL_NOM_AFFAIRE, p.DateOuverture AS PRCLL_DATE_OUVERTURE, NULL, {Evenements("IdProcedure", "p.Id")}
               FROM pcol.ProcedureCollective AS p WHERE 1 = 1 /*p*/
               UNION ALL
-              SELECT 2, r.PREVE_ID_PREVE, r.PREVE_NUM_PRV, r.PREVE_NOM_AFFAIRE, r.PREVE_DATE_OUVERTURE, NULL, {Evenements("IdPrevention", "r.PREVE_ID_PREVE")}
-              FROM v2.PREVENTION AS r WHERE 1 = 1 /*r*/) AS l
+              SELECT 2, r.Id, r.NumeroPrevention, r.NomAffaire, r.DateOuverture, NULL, {Evenements("IdPrevention", "r.Id")}
+              FROM pcol.Prevention AS r WHERE 1 = 1 /*r*/) AS l
         ORDER BY l.Bloc, l.Numero DESC, l.Id DESC
         """;
 
@@ -90,13 +90,13 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
             parametres.Add(new SqlParameter("@tl", FormeLigne.Contient(recherche.Texte)));
             Ajouter("(REPLACE(i.NumeroRole, ' ', '') = @tn OR i.NomCourant LIKE @tl)",
                     "(REPLACE(p.NumeroProcedure, ' ', '') = @tn OR p.NomAffaire LIKE @tl)",
-                    "(REPLACE(r.PREVE_NUM_PRV, ' ', '') = @tn OR r.PREVE_NOM_AFFAIRE LIKE @tl)", "@tn", CriteresConsultation.Numero(recherche.Texte));
+                    "(REPLACE(r.NumeroPrevention, ' ', '') = @tn OR r.NomAffaire LIKE @tl)", "@tn", CriteresConsultation.Numero(recherche.Texte));
         }
         if (recherche.Critere(CritereNumero) is { } numero)
             Ajouter("REPLACE(i.NumeroRole, ' ', '') = @numero", "REPLACE(p.NumeroProcedure, ' ', '') = @numero",
-                    "REPLACE(r.PREVE_NUM_PRV, ' ', '') = @numero", "@numero", CriteresConsultation.Numero(numero));
+                    "REPLACE(r.NumeroPrevention, ' ', '') = @numero", "@numero", CriteresConsultation.Numero(numero));
         if (recherche.Critere(CritereNom) is { } nom)
-            Ajouter("i.NomCourant LIKE @nom", "p.NomAffaire LIKE @nom", "r.PREVE_NOM_AFFAIRE LIKE @nom", "@nom", FormeLigne.Contient(nom));
+            Ajouter("i.NomCourant LIKE @nom", "p.NomAffaire LIKE @nom", "r.NomAffaire LIKE @nom", "@nom", FormeLigne.Contient(nom));
         if (recherche.Critere(CritereType) is { } type)
         {
             // Le type d'entite : un groupe de l'ecran (Instance, Procédure collective, Prévention), son debut suffit.
@@ -151,9 +151,9 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
         """;
 
     private const string FichePrevention = """
-        SELECT r.PREVE_NUM_PRV AS Numero, r.PREVE_NOM_AFFAIRE AS Nom, NULL AS Code, r.PREVE_DATE_OUVERTURE AS Ouverture,
-               r.PREVE_DATE_ACTE AS Acte, NULL AS Pc
-        FROM v2.PREVENTION AS r WHERE r.PREVE_ID_PREVE = @id
+        SELECT r.NumeroPrevention AS Numero, r.NomAffaire AS Nom, NULL AS Code, r.DateOuverture AS Ouverture,
+               r.DateActe AS Acte, NULL AS Pc
+        FROM pcol.Prevention AS r WHERE r.Id = @id
         """;
 
     private const string Parties = """

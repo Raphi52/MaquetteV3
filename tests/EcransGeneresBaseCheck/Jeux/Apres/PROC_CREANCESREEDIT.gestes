@@ -19,4 +19,4 @@ ids: {LIGNE 1}
 resultat: fait
 contient: 1 créance supprimée : contestation
 contient: de CREANCIER L24 CONTESTE (rôle rendu).
-controle: SELECT CONCAT(t.CRTRA_NATURE_ERREUR, '|', (SELECT COUNT(*) FROM jeu.InstanceV2 AS i WHERE i.INSTN_ID_CRTRA = t.CRTRA_ID_CRTRA)) FROM v2.CREANCE_TRANSITOIRE AS t WHERE t.CRTRA_NOM_CR = 'CREANCIER L24 CONTESTE' => Supprimée|0
+controle: SELECT CONCAT(t.CRTRA_NATURE_ERREUR, '|', (SELECT COUNT(*) FROM jeu.InstanceV2 AS i WHERE i.INSTN_ID_CRTRA = t.CRTRA_ID_CRTRA)) FROM jeu.CreanceRecueV2 AS t WHERE t.CRTRA_NOM_CR = 'CREANCIER L24 CONTESTE' => Supprimée|0

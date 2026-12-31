@@ -72,7 +72,7 @@ public static class EcritureActeurs
         new("Greffier", "le greffier assermenté", "ref.GreffierAssermente", "Id", "GRASS", 70, [Civ, Abr, Nom]) { Neuve = Colonnes("Nom") },
         new("Intervenant", "l'intervenant", "rcs.IntervenantHabituel", "Id", "INTRPR", 70, [Civ, Qualif, Abr, Nom])
             { Neuve = new Dictionary<string, string>(Colonnes("Denomination")) { ["QUALIF_PROFESSION"] = "QualificationProfession" } },
-        new("Expert", "l'expert", "v2.EXPERT", "EXPRT_ID_EXPRT", "EXPRT", 70, [Civ, Abr, Nom]),
+        new("Expert", "l'expert", "pcol.ExpertNomme", "Id", "EXPRT", 70, [Civ, Abr, Nom]) { Neuve = Colonnes("Denomination") },
     ];
 
     private sealed record Coordonnees(string Telephone, string Fax, string Mail);

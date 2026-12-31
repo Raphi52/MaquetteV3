@@ -260,9 +260,9 @@ public static class EcritureFactures
             SELECT TOP (1) Id AS PRCLL_ID_PRCLL, IdPayeur AS PRCLL_ID_PYEUR FROM pcol.ProcedureCollective WHERE IdClient = @c ORDER BY Id
             """, ct, new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct)) { pc = r.GetInt32(0); payeurPc = r.IsDBNull(1) ? null : r.GetInt32(1); }
-        if (pc is null && await DemandeClotureeV2.TableAsync(geste, "v2.PREVENTION", ct))
+        if (pc is null && await DemandeClotureeV2.TableAsync(geste, "pcol.Prevention", ct))
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) PREVE_ID_PREVE, PREVE_ID_PYEUR FROM v2.PREVENTION WHERE PREVE_ID_CLIEN = @c ORDER BY PREVE_ID_PREVE
+                SELECT TOP (1) Id AS PREVE_ID_PREVE, IdPayeur AS PREVE_ID_PYEUR FROM pcol.Prevention WHERE IdClient = @c ORDER BY Id
                 """, ct, new SqlParameter("@c", client)))
                 if (await r.ReadAsync(ct)) { prevention = r.GetInt32(0); payeurPc = r.IsDBNull(1) ? null : r.GetInt32(1); }
 

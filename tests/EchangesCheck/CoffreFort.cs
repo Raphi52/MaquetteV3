@@ -104,7 +104,7 @@ internal static partial class BancJudiciaire
         {
             await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
             var geste = MessagesExtelia.Geste(b.Greffe, tx, DateTime.Now, new DistributeurNumeros());
-            await DepotsCoffreFort.ExecuterAsync(b.Greffe, tx, "UPDATE pcol.ProcedureCollective SET NumeroProcedure = '' WHERE NumeroProcedure = @n; UPDATE v2.PREVENTION SET PREVE_NUM_PRV = '' WHERE PREVE_NUM_PRV = @n", default, ("@n", numero));
+            await DepotsCoffreFort.ExecuterAsync(b.Greffe, tx, "UPDATE pcol.ProcedureCollective SET NumeroProcedure = '' WHERE NumeroProcedure = @n; UPDATE pcol.Prevention SET NumeroPrevention = '' WHERE NumeroPrevention = @n", default, ("@n", numero));
             return await DepotsCoffreFort.ContenuAsync(geste, await DepotsCoffreFort.LireAsync(geste, id, default), default);
         }
         var sansNumero = 0;
@@ -200,7 +200,7 @@ internal static partial class BancJudiciaire
         await Copier(b, $"SELECT * FROM {editions}", "v2.DEMANDE_EDITION");
         await Copier(b, $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM {editions})", "jeu.DemandeV2");
         foreach (var t in new[] { "DEMAT_CFEC_PARAMETRAGE", "TYPE_CFEC", "DESTINATAIRE_INSTITUTIONNEL", "VIDIGED_PARAMETRAGE", "TYPE_DECISION", "NATURE_AFFAIRE", "PREVENTION", "MESURE" }) await Copier(b, $"SELECT * FROM dbo.{t}", "v2." + t);
-        await Copier(b, "SELECT CHFPC_ID_PRCLL, CHFPC_ID_PREVE, CHFPC_CHIFFRE_AFFAIRE, CHFPC_SALARIES_OUVERTURE FROM dbo.CHIFFRES_PC", "v2.CHIFFRES_PC");
+        await Copier(b, "SELECT CHFPC_ID_PRCLL, CHFPC_ID_PREVE, CHFPC_CHIFFRE_AFFAIRE, CHFPC_SALARIES_OUVERTURE FROM dbo.CHIFFRES_PC", "jeu.ChiffresProcedureV2");
         await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_NATURE_AFFAIRE FROM dbo.INSTANCE", "v2.INSTANCE");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})", "v2.VIDIGED_INDEX");
         await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE IN ({Vers("'DECI_JUDICIAIRE'")}) OR CONVERT(varchar(12), DCJDC_ID_DCJDC) IN ({Vers("'DECISION_JUD', 'REDA_DECI_JUD'")})"

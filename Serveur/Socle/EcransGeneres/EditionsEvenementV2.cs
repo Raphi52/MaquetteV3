@@ -1179,33 +1179,20 @@ internal static class EditionsEvenementV2
         await EtablissementsExterieursAsync(geste, liste, "PRCLL", idPc, ct);
 
         // Les creanciers (:1832-1878) : par creance, son creancier « CREAN » puis le mandataire du creancier « CREAN_MDJ », chacun une seule
-        // fois par libelle et adresse ; une creance sans creancier n'ajoute un « CREAN » vide que s'il n'y en a aucun.
-        var (colCrn, colCre, colMdt) = (await RelancesRsurv.ColonnesAsync(geste, "v2.CREANCE_PC", ct), await RelancesRsurv.ColonnesAsync(geste, "v2.CREANCIER_PC", ct),
-                                        await RelancesRsurv.ColonnesAsync(geste, "pcol.AvocatNomme", ct));
-        if (Toutes(colCrn, "CRNPC_ID_PRCLL", "CRNPC_ID_CRNPC", "CRNPC_ID_CREPC") && Toutes(colCre, "CREPC_ID_CREPC", "CREPC_CIVILITE", "CREPC_NOM"))
+        // fois par libelle et adresse. La creance porte son creancier : la valeur du destinataire est l'identifiant de la creance.
+        var colMdt = await RelancesRsurv.ColonnesAsync(geste, "pcol.AvocatNomme", ct);
+        if (Toutes(await RelancesRsurv.ColonnesAsync(geste, "pcol.CreanceNommee", ct), "Id", "IdProcedure"))
         {
-            var creances = new List<(int Creance, int? Creancier, int? Mandataire)>();
-            var mdt = colCre.Contains("CREPC_ID_MNDTR") && Toutes(colMdt, "Id", "Denomination") ? "cr.CREPC_ID_MNDTR" : "CAST(NULL AS int)";
-            await using (var r = await geste.LireAsync($"""
-                SELECT c.CRNPC_ID_CRNPC, cr.CREPC_ID_CREPC, {mdt} FROM v2.CREANCE_PC AS c LEFT JOIN v2.CREANCIER_PC AS cr ON cr.CREPC_ID_CREPC = c.CRNPC_ID_CREPC
-                WHERE c.CRNPC_ID_PRCLL = @id ORDER BY {(colCrn.Contains("CRNPC_NUM_ORDRE") ? "c.CRNPC_NUM_ORDRE, " : "")}c.CRNPC_ID_CRNPC
-                """, ct, new SqlParameter("@id", idPc)))
-                while (await r.ReadAsync(ct))
-                    creances.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.IsDBNull(2) ? null : Convert.ToInt32(r.GetValue(2), CultureInfo.InvariantCulture)));
-            foreach (var (creance, creancier, mandataire) in creances)
+            var creances = new List<(int Creance, int? Mandataire)>();
+            await using (var r = await geste.LireAsync("SELECT Id, IdMandataire FROM pcol.CreanceNommee WHERE IdProcedure = @id ORDER BY Ordre, Id", ct, new SqlParameter("@id", idPc)))
+                while (await r.ReadAsync(ct)) creances.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1)));
+            foreach (var (creance, mandataire) in creances)
             {
-                if (creancier is not { } idCre)
-                {
-                    if (!liste.Any(e => e.Code == "CREAN"))
-                        liste.Add(new Destinataire { Code = "CREAN", Valeur = creance.ToString(CultureInfo.InvariantCulture), Cle = "CREANCE_PC_SANS_CREANCIER" });
-                    continue;
-                }
                 await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
                 {
-                    ["Code"] = "'CREAN'", ["Valeur"] = "CONVERT(varchar(40), cr.CREPC_ID_CREPC)", ["Civ"] = "cr.CREPC_CIVILITE", ["Abr"] = await AbregeAsync(geste, "cr.CREPC_CIVILITE", ct),
-                    ["P1"] = "cr.CREPC_NOM", ["IdAdr"] = Ou(colCre, "CREPC_ID_ADRBS", "cr", "int"),
-                    ["Cle"] = $"'CREANCIER_PC_' + ISNULL(cr.CREPC_NOM, '') + '_' + ISNULL(CONVERT(varchar(20), {Ou(colCre, "CREPC_ID_ADRBS", "cr", "int")}), '')",
-                }, "FROM v2.CREANCIER_PC AS cr WHERE cr.CREPC_ID_CREPC = @c", ct, [new("@c", idCre)], dedoublonner: true);
+                    ["Code"] = "'CREAN'", ["Valeur"] = "CONVERT(varchar(40), c.Id)", ["Civ"] = "c.Civilite", ["Abr"] = await AbregeAsync(geste, "c.Civilite", ct),
+                    ["P1"] = "c.Denomination", ["IdAdr"] = "c.IdAdresse", ["Cle"] = "'CREANCIER_PC_' + ISNULL(c.Denomination, '') + '_' + ISNULL(CONVERT(varchar(20), c.IdAdresse), '')",
+                }, "FROM pcol.CreanceNommee AS c WHERE c.Id = @c", ct, [new("@c", creance)], dedoublonner: true);
                 if (mandataire is { } idMdt)
                     await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
                     {
@@ -1230,16 +1217,16 @@ internal static class EditionsEvenementV2
     internal static async Task<List<Destinataire>> ListePreventionAsync(GesteEnCours geste, int idPv, CancellationToken ct)
     {
         var liste = new List<Destinataire>();
-        var colPv = await RelancesRsurv.ColonnesAsync(geste, "v2.PREVENTION", ct);
-        if (!colPv.Contains("PREVE_ID_PREVE")) return liste;
+        var colPv = await RelancesRsurv.ColonnesAsync(geste, "pcol.Prevention", ct);
+        if (!colPv.Contains("Id")) return liste;
         await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
         {
-            ["Code"] = "'PRV'", ["Valeur"] = Ou(colPv, "PREVE_NUMERO_SOURCE", "p"), ["P1"] = Ou(colPv, "PREVE_NOM_AFFAIRE", "p"),
-            ["IdAdr"] = Ou(colPv, "PREVE_ID_ADRBS", "p", "int"), ["Cle"] = Ou(colPv, "PREVE_NUMERO_SOURCE", "p"),
-        }, "FROM v2.PREVENTION AS p WHERE p.PREVE_ID_PREVE = @id", ct, [new("@id", idPv)]);
+            ["Code"] = "'PRV'", ["Valeur"] = Ou(colPv, "NumeroSource", "p"), ["P1"] = Ou(colPv, "NomAffaire", "p"),
+            ["IdAdr"] = Ou(colPv, "IdAdresse", "p", "int"), ["Cle"] = Ou(colPv, "NumeroSource", "p"),
+        }, "FROM pcol.Prevention AS p WHERE p.Id = @id", ct, [new("@id", idPv)]);
         await OrganesAsync(geste, liste, "PREVE", idPv, estPc: false, ct);
         await EtablissementsExterieursAsync(geste, liste, "PREVE", idPv, ct);
-        await RegistreDependantAsync(geste, liste, "v2.PREVENTION", "PREVE_ID_PREVE", "PREVE_RM_DEPENDANT", idPv, coffreSiDependant: false, ct);
+        await RegistreDependantAsync(geste, liste, "pcol.Prevention", "Id", "DependanceMetiers", idPv, coffreSiDependant: false, ct);
         liste.AddRange(await InstitutionnelsPcAsync(geste, ct));
         return liste;
     }
@@ -1412,16 +1399,16 @@ internal static class EditionsEvenementV2
     private static async Task<List<Destinataire>> JugesInstanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         var liste = new List<Destinataire>();
-        var (colJi, colJug) = (await RelancesRsurv.ColonnesAsync(geste, "v2.INSTANCE_JUGE", ct), await RelancesRsurv.ColonnesAsync(geste, "pcol.Juge", ct));
-        if (!Toutes(colJi, "JUGIN_QUALIF_JUGE", "JUGIN_ID_JUG", "JUGIN_ID_INSTN", "JUGIN_ID_JUGIN") || !Toutes(colJug, "Id", "Civilite", "Patronyme")) return liste;
+        var (colJi, colJug) = (await RelancesRsurv.ColonnesAsync(geste, "pcol.InstanceMagistrat", ct), await RelancesRsurv.ColonnesAsync(geste, "pcol.Juge", ct));
+        if (!Toutes(colJi, "Qualite", "IdJuge", "IdInstance", "Id") || !Toutes(colJug, "Id", "Civilite", "Patronyme")) return liste;
         await SourceAsync(geste, liste, Nom.Complet, new Dictionary<string, string>
         {
-            ["Code"] = "ji.JUGIN_QUALIF_JUGE", ["Valeur"] = "CONVERT(varchar(40), j.Id)", ["Civ"] = "j.Civilite", ["Abr"] = await AbregeAsync(geste, "j.Civilite", ct),
+            ["Code"] = "ji.Qualite", ["Valeur"] = "CONVERT(varchar(40), j.Id)", ["Civ"] = "j.Civilite", ["Abr"] = await AbregeAsync(geste, "j.Civilite", ct),
             ["P1"] = "j.Patronyme", ["P2"] = Ou(colJug, "Prenom", "j"), ["IdAdr"] = Ou(colJug, "IdAdresse", "j", "int"), ["Email"] = Ou(colJug, "Courriel", "j"),
-            ["Cle"] = "'INSTANCE_JUGE_' + CONVERT(varchar(20), j.Id) + '_' + ji.JUGIN_QUALIF_JUGE",
+            ["Cle"] = "'INSTANCE_JUGE_' + CONVERT(varchar(20), j.Id) + '_' + ji.Qualite",
         }, """
-           FROM v2.INSTANCE_JUGE AS ji JOIN pcol.Juge AS j ON j.Id = ji.JUGIN_ID_JUG
-           WHERE ji.JUGIN_ID_INSTN = @i AND ji.JUGIN_QUALIF_JUGE IN ('PRINC', 'MARD') ORDER BY ji.JUGIN_ID_JUGIN
+           FROM pcol.InstanceMagistrat AS ji JOIN pcol.Juge AS j ON j.Id = ji.IdJuge
+           WHERE ji.IdInstance = @i AND ji.Qualite IN ('PRINC', 'MARD') ORDER BY ji.Id
            """, ct, [new("@i", idInstance)]);
         return liste;
     }

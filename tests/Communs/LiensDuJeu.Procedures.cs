@@ -23,13 +23,13 @@ internal static partial class LiensDuJeu
         if (DesProcedures.FirstOrDefault(t => t.Cible == table) is not { } neuve) return (sql, table);
         await using (var schema = new Microsoft.Data.SqlClient.SqlCommand($"IF SCHEMA_ID('{neuve.Schema}') IS NULL EXEC ('CREATE SCHEMA {neuve.Schema}')", cible)) await schema.ExecuteNonQueryAsync();
         // L'import vise la ligne du dossier ; ici, sans dossiers importes, le non-inscrit porte son numero en negatif, comme dans la base V3.
-        var colonnes = neuve.Colonnes.Select(c => c.V2 is "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" ? $"COALESCE(x.{c.V2}, -x.{c.V2[..5]}_ID_NINSC) AS IdDossier" : $"{neuve.Conversions.GetValueOrDefault(c.V2)?.Sql("x." + c.V2) ?? "x." + c.V2} AS {c.V3}");
+        var colonnes = neuve.Colonnes.Select(c => DuDebiteur(c.V2) ? $"COALESCE(x.{c.V2}, -x.{c.V2[..5]}_ID_NINSC) AS IdDossier" : $"{neuve.Conversions.GetValueOrDefault(c.V2)?.Sql("x." + c.V2) ?? "x." + c.V2} AS {c.V3}");
         if (!neuve.EstListe && neuve.ColonneV3(neuve.CleV2) is null) colonnes = colonnes.Prepend($"x.{neuve.CleV2} AS Id");
-        return ($"SELECT {string.Join(", ", colonnes)} FROM ({sql}) AS x", neuve.Cible);
+        return ($"SELECT {string.Join(", ", colonnes)} FROM ({sql}) AS x {neuve.Jointure}", neuve.Cible);
     }
 
     private static IEnumerable<string> ProceduresSousNomsV2() => DesProcedures.SelectMany(t => new[] { VueDe(t), Pose(t), Correction(t),
-        $"IF OBJECT_ID(N'jeu.{t.V3}V2') IS NOT NULL AND OBJECT_ID(N'jeu.Retirer{t.V3}V2') IS NULL EXEC (N'CREATE TRIGGER jeu.Retirer{t.V3}V2 ON jeu.{t.V3}V2 INSTEAD OF DELETE AS SET NOCOUNT ON; DELETE d FROM {Ecrite(t)} AS d JOIN deleted AS i ON {EstLaLigne(t, "d", "i." + t.CleV2)};');" }).Concat(CodesDesDecisions);
+        $"IF OBJECT_ID(N'jeu.{t.V3}V2') IS NOT NULL AND OBJECT_ID(N'jeu.Retirer{t.V3}V2') IS NULL EXEC (N'CREATE TRIGGER jeu.Retirer{t.V3}V2 ON jeu.{t.V3}V2 INSTEAD OF DELETE AS SET NOCOUNT ON; DELETE d FROM {Ecrite(t)} AS d JOIN deleted AS i ON {EstLaLigne(t, "d", "i." + t.CleV2)};');" }).Concat(CodesDesDecisions).Concat(LesCreanciers);
 
     /// <summary>Les codes que les gestes de la V3 ecrivent en dur dans une decision, et que toute base de RIG v2 a : « 0 » (sans objet ; 357 460 decisions sur 446 632 pour « avant dire droit »), et les deux sens que donne un type de decision, accepte ou refuse.</summary>
     private static IEnumerable<string> CodesDesDecisions => new[] { ("AvantDireDroit", "0"), ("Contradictoire", "0"), ("ExecutionProvisoire", "0"), ("SensDecision", "ACCTT"), ("SensDecision", "REJTT") }.Select(c =>
@@ -47,7 +47,7 @@ internal static partial class LiensDuJeu
         return $"""
             IF SCHEMA_ID(N'jeu') IS NULL EXEC (N'CREATE SCHEMA jeu');
             IF OBJECT_ID(N'{t.Cible}') IS NOT NULL AND OBJECT_ID(N'jeu.{t.V3}V2') IS NULL
-                EXEC (N'{Echappe($"CREATE VIEW jeu.{t.V3}V2 AS SELECT {colonnes}{string.Concat(ecartees)} FROM (SELECT 1 AS u) AS u LEFT JOIN {t.Cible} AS f ON 1 = 1 WHERE f.{t.ColonneV3(t.CleV2) ?? Cle(t)} IS NOT NULL{Definis(t)}")}');
+                EXEC (N'{Echappe($"CREATE VIEW jeu.{t.V3}V2 AS SELECT {colonnes}{string.Concat(ecartees)} FROM (SELECT 1 AS u) AS u LEFT JOIN {t.Cible} AS f ON 1 = 1 WHERE f.{t.ColonneV3(t.CleV2) ?? Cle(t)} IS NOT NULL{Definis(t)}{(t.Filtre is null ? "" : " AND " + t.FiltreSur("f"))}")}');
             """;
     }
 
@@ -55,32 +55,36 @@ internal static partial class LiensDuJeu
     private static string Dite(CarteTable t, (string V2, string V3) c, string i) => c.V2 switch
     {
         "CMPST_ID_PRQTR" => $"(SELECT q.Id FROM pcol.Parquetier AS q WHERE q.Numero = {i}.{c.V2})",
-        "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" => $"ISNULL({i}.{c.V2}, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = {i}.{c.V2[..5]}_ID_NINSC))",
+        _ when DuDebiteur(c.V2) => $"ISNULL({i}.{c.V2}, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = {i}.{c.V2[..5]}_ID_NINSC))",
+        _ when c.V2.StartsWith("CREPC_", StringComparison.Ordinal) => $"ISNULL({i}.{c.V2}, (SELECT cre.{c.V2} FROM jeu.CreancierPose AS cre WHERE cre.CREPC_ID_CREPC = {i}.CRNPC_ID_CREPC))",
         "PRT_DESIGNATION" => $"COALESCE(NULLIF({i}.PRT_DESIGNATION, ''), {i}.PRT_NOM)",
         "PRTRP_DESIGNATION" => $"COALESCE(NULLIF({i}.PRTRP_DESIGNATION, ''), {i}.PRTRP_NOM)",
-        _ when c.V3 == "IdCompte" => $"(SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = {i}.{c.V2})",
+        _ when c.V3.StartsWith("IdCompte", StringComparison.Ordinal) => $"(SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = {i}.{c.V2})",
         _ when t is Organes.Role && CodesDunRole.Contains(c.V3) => $"NULLIF({i}.{c.V2}, '')",
         _ when ReferenceEquals(t.Conversions.GetValueOrDefault(c.V2), Conversion.VideEnNull) => $"NULLIF({i}.{c.V2}, '')",
         _ when t.Conversions.GetValueOrDefault(c.V2) == Conversion.OuiNon => Conversion.OuiNon.Sql($"{i}.{c.V2}"),
         _ => $"{i}.{c.V2}",
     };
 
-    /// <summary>Une procedure sans non-inscrit connu est une faute du jeu ; sans entreprise, elle prend celle de son dossier, sinon une societe a elle.</summary>
-    private const string Entreprise = """
-        IF EXISTS (SELECT 1 FROM inserted AS i WHERE i.PRCLL_ID_DSRCS IS NULL AND i.PRCLL_ID_NINSC IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = i.PRCLL_ID_NINSC))
-            THROW 51000, N'jeu.ProcedureCollectiveV2 : son non-inscrit (jeu.NonInscrit) se pose avant la procedure', 1;
-        UPDATE l SET IdIdentite = d.IdIdentite FROM #lProcedureCollective AS l JOIN rcs.Dossier AS d ON d.Id = l.IdDossier WHERE l.IdIdentite IS NULL;
-        IF EXISTS (SELECT 1 FROM #lProcedureCollective WHERE IdIdentite IS NULL)
+    /// <summary>La colonne V2 du dossier de qui est vise, a cote de laquelle RIG v2 ecrit le numero du non-inscrit (..._ID_NINSC).</summary>
+    private static bool DuDebiteur(string v2) => v2 is "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" or "PREVE_ID_DSRCS";
+
+    /// <summary>Une procedure ou une prevention sans non-inscrit connu est une faute du jeu ; sans entreprise, elle prend celle de son dossier, sinon une societe a elle.</summary>
+    private static string Entreprise(CarteTable t) => $"""
+        IF EXISTS (SELECT 1 FROM inserted AS i WHERE i.{t.CleV2[..5]}_ID_DSRCS IS NULL AND i.{t.CleV2[..5]}_ID_NINSC IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = i.{t.CleV2[..5]}_ID_NINSC))
+            THROW 51000, N'jeu.{t.V3}V2 : son non-inscrit (jeu.NonInscrit) se pose avant elle', 1;
+        UPDATE l SET IdIdentite = d.IdIdentite FROM #l{t.V3} AS l JOIN rcs.Dossier AS d ON d.Id = l.IdDossier WHERE l.IdIdentite IS NULL;
+        IF EXISTS (SELECT 1 FROM #l{t.V3} WHERE IdIdentite IS NULL)
         BEGIN
             -- Sous le million : jeu.Numero, qui numerote les autres personnes d'un jeu, n'y descend pas.
             DECLARE @p int = (SELECT MIN(v.Id) FROM (SELECT MIN(Id) AS Id FROM rcs.Personne UNION ALL SELECT MIN(Id) FROM rcs.Identite UNION ALL SELECT -1000000) AS v);
-            UPDATE #lProcedureCollective SET @p = IdIdentite = @p - 1 WHERE IdIdentite IS NULL;
+            UPDATE #l{t.V3} SET @p = IdIdentite = @p - 1 WHERE IdIdentite IS NULL;
             SET IDENTITY_INSERT rcs.Personne ON;
-            INSERT INTO rcs.Personne (Id, Nature) SELECT l.IdIdentite, N'Morale' FROM #lProcedureCollective AS l WHERE l.IdIdentite < -1000000 AND NOT EXISTS (SELECT 1 FROM rcs.Personne AS p WHERE p.Id = l.IdIdentite);
+            INSERT INTO rcs.Personne (Id, Nature) SELECT l.IdIdentite, N'Morale' FROM #l{t.V3} AS l WHERE l.IdIdentite < -1000000 AND NOT EXISTS (SELECT 1 FROM rcs.Personne AS p WHERE p.Id = l.IdIdentite);
             SET IDENTITY_INSERT rcs.Personne OFF;
             SET IDENTITY_INSERT rcs.Identite ON;
             INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, Civilite, Denomination) SELECT l.IdIdentite, l.IdIdentite, 1, (SELECT Code FROM ref.Civilite WHERE Code = N'PM'), ISNULL(l.NomAffaire, N'PROCEDURE DU JEU')
-            FROM #lProcedureCollective AS l WHERE l.IdIdentite < -1000000 AND NOT EXISTS (SELECT 1 FROM rcs.Identite AS p WHERE p.Id = l.IdIdentite);
+            FROM #l{t.V3} AS l WHERE l.IdIdentite < -1000000 AND NOT EXISTS (SELECT 1 FROM rcs.Identite AS p WHERE p.Id = l.IdIdentite);
             SET IDENTITY_INSERT rcs.Identite OFF;
         END;
         """;
@@ -125,7 +129,7 @@ internal static partial class LiensDuJeu
                 IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
                 SELECT {Echappe(dites)} INTO #l{t.V3} FROM inserted AS i;
                 {numeros}
-                {Echappe(t == Procedures.Procedure ? Entreprise : Preparer(t))}
+                {Echappe(t == Procedures.Procedure || t == Preventions.Prevention ? Entreprise(t) : Preparer(t))}
                 ' + ISNULL(@c, N'') + N'
                 UPDATE t SET ' + @u + N' FROM {Ecrite(t)} AS t JOIN #l{t.V3} AS l ON l.{cle} = t.{cle};
                 DELETE l FROM #l{t.V3} AS l WHERE EXISTS (SELECT 1 FROM {Ecrite(t)} AS t WHERE t.{cle} = l.{cle});
@@ -142,7 +146,7 @@ internal static partial class LiensDuJeu
     {
         var (vue, cle) = ($"{t.V3}V2", t.ColonneV3(t.CleV2) ?? Cle(t));
         var gestes = t.Colonnes.Where(c => c.V3 != cle && !(t == PartiesInstance.Partie && AutrePart.Contains(c.V3)))
-            .Select(c => $"IF UPDATE({c.V2}){(c.V2 is "PRCLL_ID_DSRCS" or "DBTAT_ID_DSRCS" ? $" OR UPDATE({c.V2[..5]}_ID_NINSC)" : "")} UPDATE {(t is Organes.Role && DuNom.Contains(c.V3) ? $"n SET {(c.V3 == "Siren" ? "SirenDeclare" : c.V3)}" : $"d SET {c.V3}")} = {Dite(t, c, "i")}"
+            .Select(c => $"IF UPDATE({c.V2}){(DuDebiteur(c.V2) ? $" OR UPDATE({c.V2[..5]}_ID_NINSC)" : "")} UPDATE {(t is Organes.Role && DuNom.Contains(c.V3) ? $"n SET {(c.V3 == "Siren" ? "SirenDeclare" : c.V3)}" : $"d SET {c.V3}")} = {Dite(t, c, "i")}"
                 + $" FROM {Ecrite(t)} AS d JOIN inserted AS i ON {EstLaLigne(t, "d", "i." + t.CleV2)}{(t is Organes.Role && DuNom.Contains(c.V3) ? " JOIN rcs.Identite AS n ON n.Id = d.IdIdentite" : "")};");
         return $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.Corriger{vue}') IS NULL EXEC (N'CREATE TRIGGER jeu.Corriger{vue} ON jeu.{vue} INSTEAD OF UPDATE AS SET NOCOUNT ON; {(t == PartiesInstance.Partie ? Echappe(CorrigerPartie.Replace("@dossier", SonDossier("i"), StringComparison.Ordinal).Replace("@avocats", PoserAvocats, StringComparison.Ordinal)) : "")}{(t.V2 == "INSTANCE" ? "SELECT INSTN_ID_AFFRE AS IdAffaire INTO #lInstance FROM inserted; " + AffairesNommees : "")}{Echappe(string.Join(" ", gestes))}');";
     }

@@ -24,7 +24,7 @@ namespace RigV3Desktop.Pont;
 // LES COURRIERS D'UN DOSSIER DU GREFFE (TRA-013, lot 23 du plan-78e3a1ea, 20/12/2026). Ils ne
 // sont plus rediges ici : la barre propose les modeles que le serveur lit pour ce dossier
 // (GET RoutesCourriers.Modeles, lus avec le dossier ; Serveur/Socle/Courriers/CourriersDuDossier.cs,
-// la seule lecture des modeles de v2.COURRIER_JUDICIAIRE), et un clic le fait ECRIRE par le
+// la seule lecture des modeles de edi.CourrierJudiciaire), et un clic le fait ECRIRE par le
 // serveur (POST RoutesCourriers.Ecrire) : l'edition du modele, son PDF produit par le moteur
 // commun des documents (MoteurEditions), range dans la GED et trace au journal des gestes. La
 // colonne du document montre ce PDF (le document produit de l'edition, comme une piece du

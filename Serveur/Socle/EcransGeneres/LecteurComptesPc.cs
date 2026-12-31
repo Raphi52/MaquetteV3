@@ -131,8 +131,8 @@ internal sealed class LecteurTiersPayeurDefautPc : IRechercheEcran
         if (recherche.Critere(CritereCompte) is { } compte) f.Ajouter("c.Abrege = @compte", ("@compte", ComptesPcExpresso.AbregeCompte(compte, aujourdhui)));
         if (recherche.Critere(CriterePayeur) is { } payeur) f.Ajouter("p.PYEUR_ABREGE = @payeur", ("@payeur", payeur.ToUpperInvariant()));
         if (f.EnSuite.Length == 0) return new LignesLues([], 0);
-        var preventions = await LecteurArticles.TableAsync(baseGreffe, null, "v2.PREVENTION", ct)
-            ? "UNION ALL SELECT PREVE_ID_PREVE, PREVE_NUM_PRV, 'PR', PREVE_ID_CLIEN, PREVE_ID_PYEUR FROM v2.PREVENTION" : "";
+        var preventions = await LecteurArticles.TableAsync(baseGreffe, null, "pcol.Prevention", ct)
+            ? "UNION ALL SELECT Id, NumeroPrevention, 'PR', IdClient, IdPayeur FROM pcol.Prevention" : "";
         return await LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*preventions*/", preventions, StringComparison.Ordinal)
             .Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond)));
     }
@@ -333,12 +333,12 @@ internal sealed class LecteurCreancesPc : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CriterePc, CritereCreancier];
 
     private const string Requete = """
-        SELECT TOP (@plafond) CRTRA_ID_CRTRA, CRTRA_NOM_CR, CRTRA_NUM_PC, CRTRA_CREANCE_IS_CONTESTE, CRTRA_DATE_INSERTION_RIG, CRTRA_NATURE_ERREUR, CRTRA_REJETE,
-               ISNULL(CRTRA_ADMIS_PRIVI_ECHU, 0) + ISNULL(CRTRA_ADMIS_PRIVI_NONECHU, 0) + ISNULL(CRTRA_ADMIS_PRIVI_PROVISIONNEL, 0) + ISNULL(CRTRA_ADMIS_CHIRO_ECHU, 0)
-               + ISNULL(CRTRA_ADMIS_CHIRO_NONECHU, 0) + ISNULL(CRTRA_ADMIS_CHIRO_PROVISIONNEL, 0) + ISNULL(CRTRA_ADMIS_SUPER_PRIVI_ECHU, 0) AS Admis,
+        SELECT TOP (@plafond) Id AS CRTRA_ID_CRTRA, NomCreancier AS CRTRA_NOM_CR, NumeroProcedure AS CRTRA_NUM_PC, EstContestee AS CRTRA_CREANCE_IS_CONTESTE, IntegreeLe AS CRTRA_DATE_INSERTION_RIG, NatureErreur AS CRTRA_NATURE_ERREUR, MontantRejete AS CRTRA_REJETE,
+               ISNULL(AdmisPrivilegieEchu, 0) + ISNULL(AdmisPrivilegieNonEchu, 0) + ISNULL(AdmisPrivilegieProvisionnel, 0) + ISNULL(AdmisChirographaireEchu, 0)
+               + ISNULL(AdmisChirographaireNonEchu, 0) + ISNULL(AdmisChirographaireProvisionnel, 0) + ISNULL(AdmisSuperPrivilegie, 0) AS Admis,
                COUNT(*) OVER () AS Total
-        FROM v2.CREANCE_TRANSITOIRE WHERE CRTRA_NOM_FICHIER = 'AMITEL' /*filtres*/
-        ORDER BY CRTRA_ID_CRTRA DESC
+        FROM pcol.CreanceRecue WHERE NomFichier = 'AMITEL' /*filtres*/
+        ORDER BY Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -349,8 +349,8 @@ internal sealed class LecteurCreancesPc : IRechercheEcran
         var f = new FiltresRecherche();
         var pc = recherche.Critere(CriterePc) ?? (string.IsNullOrWhiteSpace(recherche.Texte) ? null : recherche.Texte.Trim());
         if (pc is null) return Task.FromResult(new LignesLues([], 0));
-        f.Ajouter("CRTRA_NUM_PC = @pc", ("@pc", ComptesPcExpresso.NumeroPc(pc, aujourdhui) ?? pc.ToUpperInvariant()));
-        if (recherche.Critere(CritereCreancier) is { } creancier) f.Ajouter("CRTRA_NOM_CR LIKE @creancier", ("@creancier", FormeLigne.Contient(creancier)));
+        f.Ajouter("NumeroProcedure = @pc", ("@pc", ComptesPcExpresso.NumeroPc(pc, aujourdhui) ?? pc.ToUpperInvariant()));
+        if (recherche.Critere(CritereCreancier) is { } creancier) f.Ajouter("NomCreancier LIKE @creancier", ("@creancier", FormeLigne.Contient(creancier)));
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal), Ligne, ct,
             f.Parametres(new SqlParameter("@plafond", plafond)));
     }

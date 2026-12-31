@@ -54,9 +54,9 @@ internal sealed class LecteurRedactionEnMasse : IRechercheEcran
          WHERE /*filtre*/)
         """;
 
-    private const string Requete = $$"""
+    private static readonly string Requete = $$"""
         SELECT TOP (@plafond) u.DCJDC_ID_DCJDC, u.Audience, u.NumeroAppel, d.EtatRedaction AS DCJDC_ETAT_REDACTION, d.Categorie AS DCJDC_CAT_DECISION, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE,
-               d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, er.R_ETATREDACT_LIBELLE_ECRAN,
+               d.DateDecision AS DCJDC_DATE, d.DatePrevue AS DCJDC_DATE_PREVUE, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, td.Libelle AS R_TYPEDECISI_LIBELLE_ECRAN, er.Libelle AS R_ETATREDACT_LIBELLE_ECRAN,
                COUNT(*) OVER () AS Total
         FROM (
             SELECT dj.*, ROW_NUMBER() OVER (PARTITION BY dj.DCJDC_ID_DCJDC ORDER BY dj.DateAudience, dj.Prononce DESC, dj.NumeroAppel) AS Rang
@@ -74,7 +74,7 @@ internal sealed class LecteurRedactionEnMasse : IRechercheEcran
         JOIN pcol.Decision AS d ON d.Id = u.DCJDC_ID_DCJDC
         JOIN pcol.Instance AS i ON i.Id = d.IdInstance
         LEFT JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
-        LEFT JOIN v2.ETAT_REDACTION AS er ON er.R_ETATREDACT_VALEUR = d.EtatRedaction
+        LEFT JOIN {{ListeDeCodes.Fermees["ETAT_REDACTION"]}} AS er ON er.Code = d.EtatRedaction
         WHERE u.Rang = 1 /*texte*/
         ORDER BY u.DateAudience, u.IdAudience, u.Prononce DESC, u.NumeroAppel, d.Id
         """;

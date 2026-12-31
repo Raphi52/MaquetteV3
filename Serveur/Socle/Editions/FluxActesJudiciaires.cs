@@ -110,7 +110,7 @@ internal static class FluxActesJudiciaires
         await x.PreventionAsync(prevention);
         await x.DirigeantsAsync("Affichage Dirigeant PRV", "IdPrevention", prevention);
         await x.EtablissementsAsync(prevention, "IdPrevention");
-        await x.ChiffresPcAsync(prevention, "Chiffres PR", "CHFPC_ID_PREVE");
+        await x.ChiffresPcAsync(prevention, "Chiffres PR", "IdPrevention");
         await x.InfoGeneraleAsync();
         return x.Document;
     }

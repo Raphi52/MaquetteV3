@@ -143,12 +143,12 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
     {
         await using var r = await geste.LireAsync($"""
             SELECT d.Id AS DCJDC_ID_DCJDC, d.IdInstance AS DCJDC_ID_INSTN, ISNULL(ap.IdAudience, 0) AS IdAudience, i.NumeroRole AS INSTN_NUM_ROLE, d.EtatRedaction AS DCJDC_ETAT_REDACTION, ISNULL(d.DateDecision, d.DatePrevue) AS DateDecision,
-                   td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.MSINS_ID_MSINS, m.MSINS_NUM_MESURE
+                   td.TypeMesure AS R_TYPEDECISI_TYPE_MESURE_LIE, m.Id AS MSINS_ID_MSINS, m.NumeroMesure AS MSINS_NUM_MESURE
             FROM pcol.Decision AS d
             {(prononcee ? "" : "LEFT ")}JOIN pcol.AppelAffaire AS ap ON ap.Id = d.IdAppelPrononce
             JOIN pcol.Instance AS i ON i.Id = d.IdInstance
             JOIN pcol.TypeDecision AS td ON td.Code = d.TypeDecision
-            OUTER APPLY (SELECT TOP (1) x.MSINS_ID_MSINS, x.MSINS_NUM_MESURE FROM v2.MESURE AS x WHERE x.MSINS_ID_DCJDC = d.Id ORDER BY x.MSINS_ID_MSINS) AS m
+            OUTER APPLY (SELECT TOP (1) x.Id, x.NumeroMesure FROM pcol.Mesure AS x WHERE x.IdDecision = d.Id ORDER BY x.Id) AS m
             WHERE d.Id = @id AND (d.EtatRedaction = '3' OR d.EtatRedaction = '4')
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
@@ -177,7 +177,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
                 numero = n.Numero;
                 expertise = $"{d.Role} : expertise {numero}";
             }
-            await geste.EcrireAsync("UPDATE v2.MESURE SET MSINS_DATE_OUVERTURE = @date, MSINS_NUM_MESURE = @num WHERE MSINS_ID_MSINS = @m", ct,
+            await geste.EcrireAsync("UPDATE pcol.Mesure SET DateOuverture = @date, NumeroMesure = @num WHERE Id = @m", ct,
                 new SqlParameter("@date", (object?)d.Date ?? DBNull.Value), new SqlParameter("@num", numero), new SqlParameter("@m", mesure));
         }
         if (d.Etat == "3")

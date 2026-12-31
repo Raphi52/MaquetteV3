@@ -53,7 +53,7 @@ public static class Procedures
     ])
     {
         EstListe = true,
-        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_CLOTURE", "PRCLL_CODE_CLOTURE <> ''"), new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_CLOTURE_2", "PRCLL_CODE_CLOTURE_2 <> ''"), new("PC_ETAT", "R_PCETAT_CODE_CLOTURE", "R_PCETAT_CODE_CLOTURE <> ''")]),
+        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_CLOTURE", "PRCLL_CODE_CLOTURE <> ''"), new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_CLOTURE_2", "PRCLL_CODE_CLOTURE_2 <> ''"), new("PC_ETAT", "R_PCETAT_CODE_CLOTURE", "R_PCETAT_CODE_CLOTURE <> ''"), new("PREVENTION", "PREVE_CODE_CLOTURE", "PREVE_CODE_CLOTURE <> ''")]),
         Ecartees = EcartsDeListe.Ecarter("R_CODECLOTUR_",
             (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS SYNO_DEDAL"),
             (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO ETAT"),
@@ -72,7 +72,7 @@ public static class Procedures
     ])
     {
         EstListe = true,
-        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_SOLUTION", "PRCLL_CODE_SOLUTION <> ''"), new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_SOLUTION_2", "PRCLL_CODE_SOLUTION_2 <> ''")]),
+        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_SOLUTION", "PRCLL_CODE_SOLUTION <> ''"), new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_SOLUTION_2", "PRCLL_CODE_SOLUTION_2 <> ''"), new("PREVENTION", "PREVE_CODE_SOLUTION", "PREVE_CODE_SOLUTION <> ''"), new("PREVENTION", "PREVE_CODE_SOLUTION_2", "PREVE_CODE_SOLUTION_2 <> ''")]),
         Ecartees = EcartsDeListe.Ecarter("R_CODESOLUTI_",
             (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
             (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO ETAT"),
@@ -119,7 +119,7 @@ public static class Procedures
     ])
     {
         EstListe = true,
-        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_LIEN_PRINCIPALE", "PRCLL_LIEN_PRINCIPALE <> ''"), new("DEBITEUR_AUTRE", "DBTAT_LIEN_PRINCIPALE", "DBTAT_LIEN_PRINCIPALE <> ''")]),
+        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_LIEN_PRINCIPALE", "PRCLL_LIEN_PRINCIPALE <> ''"), new("DEBITEUR_AUTRE", "DBTAT_LIEN_PRINCIPALE", "DBTAT_LIEN_PRINCIPALE <> ''"), new("PREVENTION", "PREVE_LIEN_PRINCIPALE", "PREVE_LIEN_PRINCIPALE <> ''")]),
         Ecartees = EcartsDeListe.Ecarter("R_LIENPRINCI_",
             (EcartsDeListe.AncienCode, "SYNONYME ISO SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
             (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
@@ -134,7 +134,7 @@ public static class Procedures
     ])
     {
         EstListe = true,
-        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CATEGORIE_TAE", "PRCLL_CATEGORIE_TAE <> ''")]),
+        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CATEGORIE_TAE", "PRCLL_CATEGORIE_TAE <> ''"), new("PREVENTION", "PREVE_CATEGORIE_TAE", "PREVE_CATEGORIE_TAE <> ''")]),
         Ecartees = EcartsDeListe.Ecarter("R_CATTAE_",
             (EcartsDeListe.AncienCode, "SYNONYME")),
     };
@@ -158,7 +158,7 @@ public static class Procedures
     ])
     {
         EstListe = true, Liens = ["RoleDemandeur"],
-        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_ACTE_PROCE", "PRCLL_CODE_ACTE_PROCE <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_ACTE_PROCE", "PETDJ_CODE_ACTE_PROCE <> ''"),
+        HorsListe = new([new("PROCEDURE_COLLECTIVE", "PRCLL_CODE_ACTE_PROCE", "PRCLL_CODE_ACTE_PROCE <> ''"), new("PREVENTION", "PREVE_CODE_ACTE_PROCE", "PREVE_CODE_ACTE_PROCE <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_ACTE_PROCE", "PETDJ_CODE_ACTE_PROCE <> ''"),
             new("INSTANCE", "INSTN_CODE_ACTE_PROCE", "INSTN_CODE_ACTE_PROCE <> ''"), new("CODE_AFFAIRE", "R_CODEAFFAIR_CODE_ACTE_PRO", "R_CODEAFFAIR_CODE_ACTE_PRO <> ''")]),
         Conversions = new()
         {
@@ -206,7 +206,7 @@ public static class Procedures
     ])
     {
         EstListe = true, Liens = ["FamilleEvenement", "TypeEvenementProcedure", "TypeEvenementFutur", "TypeEvenementExpire", "TypeEvenementProcedureFutur", "TypeEvenementProcedureExpire"],
-        HorsListe = new([new("TYPE_DECISION", "R_TYPEDECISI_CODE_EVE_PRO", "R_TYPEDECISI_CODE_EVE_PRO <> ''"), new("CODE_PLUMITIF", "R_CODEPLUMIT_CODE_EVE_PRO", "R_CODEPLUMIT_CODE_EVE_PRO <> ''"),
+        HorsListe = new([.. Preventions.Evenements, new("TYPE_DECISION", "R_TYPEDECISI_CODE_EVE_PRO", "R_TYPEDECISI_CODE_EVE_PRO <> ''"), new("CODE_PLUMITIF", "R_CODEPLUMIT_CODE_EVE_PRO", "R_CODEPLUMIT_CODE_EVE_PRO <> ''"),
             new("EVENEMENT_PROCEDURE", "EVNPR_CODE_EVE_PRO", "EVNPR_CODE_EVE_PRO <> ''"), new("EVENEMENT_PROCEDURE_EN_ATTENTE", "EVNPA_CODE_EVE_PRO", "EVNPA_CODE_EVE_PRO <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_PC", "R_CODEEVEPRO_CODE_EVE_PRO_PC <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_FUTUR", "R_CODEEVEPRO_CODE_EVE_PRO_FUTUR <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE", "R_CODEEVEPRO_CODE_EVE_PRO_EXPIRE <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_PC_FUTUR", "R_CODEEVEPRO_CODE_EVE_PRO_PC_FUTUR <> ''"), new("CODE_EVE_PRO", "R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE", "R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO", "PETDJ_CODE_EVE_PRO <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO_NI", "PETDJ_CODE_EVE_PRO_NI <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO_PM", "PETDJ_CODE_EVE_PRO_PM <> ''"), new("PC_ETAT_DJ_EP", "PETDJ_CODE_EVE_PRO_PP", "PETDJ_CODE_EVE_PRO_PP <> ''")]),
         Conversions = new()
         {
@@ -302,7 +302,7 @@ public static class Procedures
         ("EVNPR_ID_DEPOSANT_GED", "IdDeposant"), ("EVNPR_NOM_DEPOSANT_GED", "NomDeposant"),
     ])
     {
-        Liens = ["IdProcedure", "IdInstance", "TypeEvenement", "FamilleEvenement"], Numeros = ["NumeroMention", "NumeroRadiation"],
+        Liens = ["IdProcedure", "IdPrevention", "IdInstance", "IdMesure", "IdOperationMesure", "IdOperationMesureLiee", "TypeEvenement", "FamilleEvenement"], Numeros = ["NumeroMention", "NumeroRadiation"],
         Conversions = new() { ["EVNPR_TYPE_EVE_PRO"] = Conversion.VideEnNull, ["EVNPR_SURVENU"] = Non, ["EVNPR_DELAI_EXPIRE"] = Non, ["EVNPR_MOF_ENREGISTRE"] = Non },
         Ecartees = EcartsDeListe.Ecarter("EVNPR_", ("seconde operation de la mesure et adresse de l'auteur : " + Vide, "ID_CPTME_2 ID_ADRBS_AUTEUR")),
     };

@@ -501,11 +501,11 @@ internal static class EtablissementsPcV2
         // UpdateAdressePC (OPE_ETABLISSEMENT_PC.cs:105-114) : l'adresse de l'établissement d'ordre 1 copiée à la PC ou à la prévention.
         if (m.CopieAdressePc)
         {
-            var (table, colonne, cle) = p.Pc ? ("pcol.ProcedureCollective", "IdAdresse", "Id") : ("v2.PREVENTION", "PREVE_ID_ADRBS", "PREVE_ID_PREVE");
-            await geste.EcrireAsync($"UPDATE {table} SET {colonne} = @a WHERE {cle} = @p", ct,
+            var table = p.Pc ? "pcol.ProcedureCollective" : "pcol.Prevention";
+            await geste.EcrireAsync($"UPDATE {table} SET IdAdresse = @a WHERE Id = @p", ct,
                 new SqlParameter("@a", (object?)idAdresse ?? DBNull.Value), new SqlParameter("@p", p.Id));
             traces.Add(new("affaire", $"l'adresse de {p.EnMots}", p.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
-                new { Colonne = colonne, Adresse = idAdresse, Etablissement = idEtablissement }));
+                new { Colonne = "IdAdresse", Adresse = idAdresse, Etablissement = idEtablissement }));
         }
         var message = m.Cible is null ? $"établissement n° {m.Rang} ajouté" : $"établissement n° {m.Rang} modifié";
         if (m.CopieAdressePc) message += idAdresse is null ? " (adresse de la PC effacée)" : " (son adresse devient celle de la PC)";
