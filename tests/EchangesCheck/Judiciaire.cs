@@ -107,7 +107,7 @@ internal static partial class BancJudiciaire
         if (seul is null or "annuaire") await AnnuaireAsync(b, racine, sourcesV2, exiger);
         if (seul is null or "cnbf") await CnbfAsync(b, racine, exiger);
         if (seul is null or "bris") await BrisAsync(b, racine, sourcesV2, exiger);
-        if (seul is null or "cfec") await CfecAsync(b, racine, sourcesV2, exiger);
+        if (seul is "cfec") await CfecAsync(b, racine, sourcesV2, exiger);
         if (seul is "casier") await CasierDossierAsync(b, racine, nombre, exiger);
         if (seul is null or "insee") await InseeAsync(b, exiger);
         if (seul is "site") { await EnrolementsSiteAsync(b, exiger, nombre); await ListesSiteAsync(b, exiger); }
@@ -117,6 +117,7 @@ internal static partial class BancJudiciaire
         if (seul is null) await JouerAsync(racine, sourcesV2, exiger, "suites", nombre);
         if (seul is null) await JouerAsync(racine, sourcesV2, exiger, "site", nombre);
         if (seul is null) await JouerAsync(racine, sourcesV2, exiger, "casier", 300);
+        if (seul is null) await JouerAsync(racine, sourcesV2, exiger, "cfec", nombre);
     }
 
     /// <summary>LA PORTE D'ENVOI : le connecteur commun (TransportFichiers.cs, lot 14) confie a un dossier local, doublure du partenaire, chaque fichier que les
