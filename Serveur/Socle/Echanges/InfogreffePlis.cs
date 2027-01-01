@@ -95,7 +95,7 @@ public static class PlisInfogreffe
             cmd.Parameters.AddWithValue("@d", pli.Demande);
             cmd.Parameters.AddWithValue("@l", pli.Recapitulatif);
             await using var r = await cmd.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct)) documents.Add(new Document(r.GetString(0), r.GetInt16(1), new ParametresV2(r[2] as string)));
+            while (await r.ReadAsync(ct)) documents.Add(new Document(r.GetString(0), r.GetInt32(1), new ParametresV2(r[2] as string)));
         }
         var (pdf, designations) = (new List<byte[]>(), new List<string[]>());
         foreach (var d in documents)
