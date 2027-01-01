@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.Text.Json;
+using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Socle.Chaines;
 using RigV3.Serveur.Socle.EcransMain;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -19,19 +22,15 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// articles (« @Cpt <> 0 » : ARTICLE_UTILISE de ce numéro) et pas de signature (FACTU_SIGN_ELEC NULL ou vide). Facture.Sauve de RIG v2
 /// (Outils\DLL\RigMetier\Facture\Facture.cs:1054-1121) insère la facture sans article (base.Sauve, :1092 : rien de posé), rattache ses
 /// articles (SaveArticleUtilise, :1095), puis la réécrit (base.Sauve, :1115) : c'est là qu'elle entre dans la file, une fois. La V3 pose donc
-/// une ligne quand la facture ET ses articles sont écrits (EcritureFactures.FacturerDemandeAsync, la seule écriture de v2.FACTURE de la V3).
-/// La base V3 recopie FILE_TRAITEMENT SANS ses valeurs par défaut (lu le 09/12/2026 sur la copie de dev : DATE_CREATION et STATUT NOT NULL
-/// sans DEFAULT) : la V3 écrit les deux, comme le DEFAULT de RIG v2. Comme les services externes du plan, la V3 n'appelle pas le service :
-/// elle pose ce que RIG v2 pose, pour qu'il le reprenne. La chaîne signée de la V3 (ServiceChaines.SignerEncaissementAsync, soc.*) reste
-/// celle du domaine Facturation de la V3, hors de ce lot.
-/// UNE BASE SANS LA FILE n'en reçoit rien, comme RIG v2 n'arme pas son déclencheur hors certification : toute base reprise de RIG v2 la
-/// porte (v2.FILE_TRAITEMENT lu sur la copie de dev le 09/12/2026, 202 lignes) ; une base de banc qui ne la crée pas (CommandesWebCheck,
-/// BaseGuichet.cs) facture sans elle.
+/// une ligne quand la facture ET ses articles sont écrits (EcritureFactures.FacturerDemandeAsync, la seule écriture de fac.Facture de la V3).
+/// LA FILE DE LA V3 (lot 7 du plan-ed72ac5b, 31/12/2026) : soc.FileTraitement (SOC-011), Traitement « signature-nf525 », Charge = la pièce en
+/// JSON ({"Source":"FACTURE","Document":"..."}). Rien ne va plus dans la file de RIG v2 : l'import est à sens unique, son service ne lirait
+/// pas cette ligne. La signature elle-même reste à ServiceChaines (soc.FactureSignee, soc.EncaissementSigne), une fois les chaînes ouvertes.
 /// </summary>
 internal static class SignatureNf525V2
 {
     /// <summary>La table de la file, et ce que RIG v2 y écrit pour un encaissement et pour une facture.</summary>
-    internal const string Table = "v2.FILE_TRAITEMENT", SourceEncaissement = "ENCAISSEMENT", SourceFacture = "FACTURE";
+    internal const string Table = "soc.FileTraitement", Traitement = "signature-nf525", SourceEncaissement = "ENCAISSEMENT", SourceFacture = "FACTURE";
 
     /// <summary>Un encaissement que le geste vient d'INSÉRER : la V3 n'écrit jamais ENCMT_SIGN_ELEC, il n'est donc pas signé (la garde du
     /// déclencheur, :202-203) ; il entre dans la file.</summary>
@@ -49,11 +48,11 @@ internal static class SignatureNf525V2
     /// la file (AFTER UPDATE ; un encaissement signé ne revient pas, :199-203). Rend le nombre posé.</summary>
     internal static async Task<int> EncaissementsModifiesAsync(GesteEnCours geste, IReadOnlyCollection<int> ids, CancellationToken ct)
     {
-        if (ids.Count == 0 || !await DemandeClotureeV2.TableAsync(geste, Table, ct)) return 0;
+        if (ids.Count == 0) return 0;
         var nonSignes = new List<int>();
         await using (var r = await geste.LireAsync($"""
-            SELECT ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN ({string.Join(", ", ids.Distinct().Select(i => i.ToString(CultureInfo.InvariantCulture)))})
-              AND (ENCMT_SIGN_ELEC IS NULL OR ENCMT_SIGN_ELEC = '') ORDER BY ENCMT_ID_ENCMT
+            SELECT Id FROM fac.Encaissement WHERE Id IN ({string.Join(", ", ids.Distinct().Select(i => i.ToString(CultureInfo.InvariantCulture)))})
+              AND (SignatureV2 IS NULL OR SignatureV2 = '') ORDER BY Id
             """, ct))
             while (await r.ReadAsync(ct)) nonSignes.Add(r.GetInt32(0));
         foreach (var id in nonSignes) await PoserAsync(geste, id.ToString(CultureInfo.InvariantCulture), SourceEncaissement, ct);
@@ -61,19 +60,17 @@ internal static class SignatureNf525V2
     }
 
     /// <summary>Des factures que le geste vient de MODIFIER (le commentaire, FrmGestionGene.frm:4467) : trg_AfterInsertFacture est aussi AFTER UPDATE
-    /// (FACTURE.sql:150-174) ; celles qui ont des articles et pas de signature (FACTU_SIGN_ELEC NULL ou vide) entrent dans la file. Une base sans
-    /// la colonne de signature n'en a aucune de signée. Rend le nombre posé.</summary>
+    /// (FACTURE.sql:150-174) ; celles qui ont des articles et pas de signature (FACTU_SIGN_ELEC NULL ou vide) entrent dans la file. Rend le nombre posé.</summary>
     internal static async Task<int> FacturesModifieesAsync(GesteEnCours geste, IReadOnlyCollection<string> numeros, CancellationToken ct)
     {
-        if (numeros.Count == 0 || !await DemandeClotureeV2.TableAsync(geste, Table, ct)) return 0;
-        var signature = await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_SIGN_ELEC", ct);
+        if (numeros.Count == 0) return 0;
         var aPoser = new List<string>();
         foreach (var numero in numeros.Distinct())
         {
-            await using var r = await geste.LireAsync($"""
-                SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = @n
-                  AND EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = @n{(signature ? " AND (f.FACTU_SIGN_ELEC IS NULL OR f.FACTU_SIGN_ELEC = '')" : "")})
-                """, ct, new Microsoft.Data.SqlClient.SqlParameter("@n", numero));
+            await using var r = await geste.LireAsync("""
+                SELECT COUNT(*) FROM fac.LigneFacture WHERE NumeroFacture = @n
+                  AND EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.NumeroFacture = @n AND (f.SignatureV2 IS NULL OR f.SignatureV2 = ''))
+                """, ct, new SqlParameter("@n", numero));
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0) aPoser.Add(numero);
         }
         foreach (var numero in aPoser) await PoserAsync(geste, numero, SourceFacture, ct);
@@ -81,65 +78,25 @@ internal static class SignatureNf525V2
     }
 
     /// <summary>
-    /// UN ÉVÉNEMENT « ACTION » DU JOURNAL NF525 (JET), comme TracerJET d'Expresso (RIG_Factu_Expresso\ModJET.bas:67-81) : l'appel de
-    /// SP_INSERT_JET (RigDatabase\dbo\Stored Procedures\SP_INSERT_JET.sql) refait dans la transaction du geste -- le code est cherché dans
-    /// CODE_JET ; purgeable (« O ») il va dans JET_P, sinon dans JET_NP (JET_SIGNATURE_NP NULL : le service de certification signe en aval).
-    /// Ce que la procédure laisse aux valeurs par défaut de RIG v2 (JET_DATE_* = getdate(), JET_P.sql:3), la V3 l'écrit : sa recopie n'a pas
-    /// les DEFAULT (lu le 11/12/2026 sur la copie de dev : JET_DATE_P NOT NULL sans défaut). Le login est UTLST_LOGIN de l'agent
-    /// (g_LoginUtlst, ModJET.bas:44-50), c'est-à-dire soc.Compte.CompteWindows (SOC-001, FichesV3.cs:27-30). Le poste (Environ$("COMPUTERNAME"),
-    /// :76) : la V3 joue le geste sur le serveur, le poste de l'agent ne lui parvient pas -- la colonne reste vide (nullable dans RIG v2).
-    /// Comme TracerJET (On Error Resume Next, :68) : une base sans le journal (pas de v2.CODE_JET) ou un code absent de CODE_JET n'écrit rien et
-    /// ne bloque pas le geste. L'ouverture de l'exercice dans ARCHIVE_FISCALE_EXERCICE (SP_INSERT_JET :50-75, « secondaire ») : faite quand la
-    /// base porte la table, comme la procédure. Rend vrai si l'événement est écrit.
+    /// UN ÉVÉNEMENT « ACTION » DU JOURNAL TECHNIQUE, comme TracerJET d'Expresso (RIG_Factu_Expresso\ModJET.bas:67-81) : RIG v2 l'écrivait dans
+    /// JET_P ou JET_NP selon CODE_JET ; la V3 l'écrit dans son journal, soc.EvenementTechnique (ServiceChaines.EcrireEvenementAsync, SOC-018),
+    /// dont le catalogue soc.CodeEvenement porte les mêmes codes et dit s'il est purgeable ; il est signé en aval. L'exercice fiscal que la
+    /// procédure de RIG v2 ouvrait au passage (ARCHIVE_FISCALE_EXERCICE) est tenu par les chaînes de la V3 (soc.EtatChaine). Comme TracerJET
+    /// (On Error Resume Next, :68), un code absent du catalogue n'écrit rien et ne bloque pas le geste. Rend vrai si l'événement est écrit.
     /// </summary>
-    internal static async Task<bool> TracerJetAsync(GesteEnCours geste, string code, string info, CancellationToken ct)
+    internal static async Task<bool> TracerJetAsync(GesteEnCours geste, short code, string info, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.CODE_JET", ct)) return false;
-        string? purgeable = null;
-        await using (var r = await geste.LireAsync("SELECT R_CODEJET_PURGEABLE FROM v2.CODE_JET WHERE R_CODEJET_CODE = @c", ct,
-                         new Microsoft.Data.SqlClient.SqlParameter("@c", code)))
-            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) purgeable = r.GetString(0);
-        var login = Couper(geste.Agent.CompteWindows, 256);
-        var texte = Couper(info, 200);
-        if (purgeable == "O" && await DemandeClotureeV2.TableAsync(geste, "v2.JET_P", ct))
-            await geste.InsererAsync("v2.JET_P", "JET_ID_JET_P", new Dictionary<string, object?>
-            {
-                ["JET_DATE_P"] = geste.Maintenant, ["JET_LOGIN_P"] = login, ["JET_CODE_P"] = code, ["JET_INFORMATIONS_P"] = texte, ["JET_CODE_CAISSE_P"] = null,
-            }, ct);
-        else if (purgeable == "N" && await DemandeClotureeV2.TableAsync(geste, "v2.JET_NP", ct))
-            await geste.InsererAsync("v2.JET_NP", "JET_ID_JET_NP", new Dictionary<string, object?>
-            {
-                ["JET_DATE_NP"] = geste.Maintenant, ["JET_CODE_NP"] = code, ["JET_LOGIN_NP"] = login, ["JET_INFORMATIONS_NP"] = texte,
-                ["JET_CODE_CAISSE_NP"] = null, ["JET_SIGNATURE_NP"] = null,
-            }, ct);
-        else return false;
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.ARCHIVE_FISCALE_EXERCICE", ct))
-        {
-            var exercice = geste.Maintenant.Year;
-            var ouvert = false;
-            await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.ARCHIVE_FISCALE_EXERCICE WITH (UPDLOCK, HOLDLOCK) WHERE ARFE_EXERCICE = @e AND ARFE_CONTROLE = N'OUVERT'",
-                             ct, new Microsoft.Data.SqlClient.SqlParameter("@e", exercice)))
-                ouvert = await r.ReadAsync(ct) && r.GetInt32(0) > 0;
-            // ARFE_DATE_GENERATION : le DEFAULT getdate() de RIG v2 (ARCHIVE_FISCALE_EXERCICE.sql:4), absent de la recopie.
-            if (!ouvert)
-                await geste.InsererAsync("v2.ARCHIVE_FISCALE_EXERCICE", "ARFE_ID_ARFE", new Dictionary<string, object?>
-                {
-                    ["ARFE_EXERCICE"] = exercice, ["ARFE_DATE_GENERATION"] = geste.Maintenant, ["ARFE_FICHIER"] = null, ["ARFE_SCEAU"] = null,
-                    ["ARFE_CONTROLE"] = "OUVERT", ["ARFE_NB_PIECES"] = 0, ["ARFE_TEST"] = false, ["ARFE_EDITEE"] = false,
-                    ["ARFE_AUTEUR"] = Couper("SP_INSERT_JET:" + login, 256),
-                }, ct);
-        }
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM soc.CodeEvenement WHERE Code = @c", ct, new SqlParameter("@c", code)))
+            if (!await r.ReadAsync(ct) || r.GetInt32(0) == 0) return false;
+        await ServiceChaines.EcrireEvenementAsync(geste.Base, geste.Transaction, code, info, geste.Agent.CompteWindows, geste.Agent.Id, ct);
         return true;
     }
 
-    private static string? Couper(string? s, int n) => s is null ? null : s.Length <= n ? s : s[..n];
-
+    /// <summary>Dans la transaction du geste, mais au nom du SOCLE (comme <see cref="TracerJetAsync"/>) : un écran, lui, n'écrit jamais dans soc.* (GesteEnCours.ExigerEcritureV2).</summary>
     private static async Task PoserAsync(GesteEnCours geste, string document, string source, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, Table, ct)) return;
-        await geste.InsererAsync(Table, "ID_FILE_TRAITEMENT", new Dictionary<string, object?>
-        {
-            ["ID_DOCUMENT"] = document, ["STATUT"] = (byte)0, ["TABLE_SOURCE"] = source, ["DATE_CREATION"] = geste.Maintenant,
-        }, ct);
+        await using var cmd = new SqlCommand($"INSERT INTO {Table} (Traitement, Charge, DeposeLe, Etat) VALUES (@t, @c, @le, 'en attente')", geste.Base, geste.Transaction);
+        cmd.Parameters.AddRange([new SqlParameter("@t", Traitement), new SqlParameter("@c", JsonSerializer.Serialize(new { Source = source, Document = document })), new SqlParameter("@le", geste.Maintenant)]);
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 }

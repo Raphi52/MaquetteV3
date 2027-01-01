@@ -314,7 +314,7 @@ valeur: Résultat = R17B
 resultat: fait
 message: 1 affaire renvoyée (R17B).
 controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO), ',') FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1700030 => 1:EV17B
-controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700030' => 0
+controle: SELECT COUNT(*) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700030' => 0
 ---
 # 29. R17V sur 2026J17028 : la demande MJUDS validée (état V, pas en cours) au nom courant de l'instance, rôle en numéro indicatif,
 #     « rôle répertoire » en numéros, affaire de l'instance ; ses dossiers 2J (l'instance) et 2P (sa PC). Puis le survenu EV17V
@@ -446,8 +446,8 @@ resultat: fait
 # Le numéro de la facture dépend de celles des jeux joués avant : le message se contrôle de part et d'autre de lui.
 contient: 1 affaire renvoyée (R17B) ; 1 édition placée dans la file des éditions ; facture n°V3-{AA}-
 contient: de 10,00 € TTC pour le nouveau client divers RENVOI FACTURE SARL, articles ART17B.
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE ' facturé' END, ' | ', a.ARTUT_COMMENTAIRE), ', ') FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700034' => ART17B x 1 facturé | 2026J17034 RENVOI FACTURE DEMANDEUR # RENVOI FACTURE SARL
-controle: SELECT CONCAT(d.CodeFonction, ':', d.IdAffaire, ':', f.FACTU_REFERENCES_CLIENT, ':', c.Type, ':', c.Nom) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = a.ARTUT_NUMERO_FACTURE JOIN fac.ClientNomme AS c ON c.Id = a.ARTUT_ID_CLIEN JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700034' => MJUDS:1700956:2026J17034:D:RENVOI FACTURE SARL
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' x ', a.Quantite, CASE WHEN a.NumeroFacture IS NULL THEN ' sans facture' ELSE ' facturé' END, ' | ', a.Commentaire), ', ') FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700034' => ART17B x 1 facturé | 2026J17034 RENVOI FACTURE DEMANDEUR # RENVOI FACTURE SARL
+controle: SELECT CONCAT(d.CodeFonction, ':', d.IdAffaire, ':', f.ReferenceClient, ':', c.Type, ':', c.Nom) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande JOIN fac.Facture AS f ON f.NumeroFacture = a.NumeroFacture JOIN fac.ClientNomme AS c ON c.Id = a.IdClient JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700034' => MJUDS:1700956:2026J17034:D:RENVOI FACTURE SARL
 controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', CAST(e.DMNED_IMPRESSION AS int)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT = 'Facture' AND e.DMNED_ID_DMND = (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1700034') => Facture|INSTANCE|I1700034|1
 ---
 # 36. Tarifer, au client saisi L3CPT (en compte) : les articles sont tarifés, sans facture (CreateFactureSimpleFactureOuTarife(true, ...)),
@@ -460,5 +460,5 @@ valeur: Facturation = Tarifer
 valeur: Client à facturer = L3CPT
 resultat: fait
 message: 1 affaire renvoyée (R17B) ; frais tarifés (facturés plus tard) pour le client L3CPT, articles ART17B.
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE ' facturé' END, ' | ', c.Abrege), ', ') FROM v2.ARTICLE_UTILISE AS a JOIN fac.ClientNomme AS c ON c.Id = a.ARTUT_ID_CLIEN JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700035' => ART17B x 1 sans facture | L3CPT
-controle: SELECT STRING_AGG(CONCAT(d.CodeFonction, ':', CAST(d.EstFacturee AS int)), ',') FROM rcs.DemandeLiee AS d WHERE EXISTS (SELECT 1 FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande) AND EXISTS (SELECT 1 FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id AND x.Nature = 'Instance' AND x.Valeur = '1700035') => MJUDS:0
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' x ', a.Quantite, CASE WHEN a.NumeroFacture IS NULL THEN ' sans facture' ELSE ' facturé' END, ' | ', c.Abrege), ', ') FROM fac.LigneFacture AS a JOIN fac.ClientNomme AS c ON c.Id = a.IdClient JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700035' => ART17B x 1 sans facture | L3CPT
+controle: SELECT STRING_AGG(CONCAT(d.CodeFonction, ':', CAST(d.EstFacturee AS int)), ',') FROM rcs.DemandeLiee AS d WHERE EXISTS (SELECT 1 FROM fac.LigneFacture AS a WHERE a.NumeroDemande = d.NumeroDemande) AND EXISTS (SELECT 1 FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id AND x.Nature = 'Instance' AND x.Valeur = '1700035') => MJUDS:0

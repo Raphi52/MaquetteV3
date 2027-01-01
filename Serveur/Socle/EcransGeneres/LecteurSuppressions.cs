@@ -169,7 +169,7 @@ internal abstract class ObjetSupprimable
                 Oui(r, "Facturee") ? "Gardée telle quelle : elle est facturée" : Oui(r, "Gardee") ? "Gardée telle quelle : elle porte aussi sur une procédure" : "Marquée « Supprimée »"]);
     }
 
-    private protected static string Facturee(string demande) => $"EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = {demande}.NumeroDemande)";
+    private protected static string Facturee(string demande) => $"EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.NumeroDemande = {demande}.NumeroDemande)";
     /// <summary>La demande garde son état.</summary>
     private protected virtual string Gardee(string demande) => Facturee(demande);
 
@@ -196,7 +196,7 @@ internal abstract class ObjetSupprimable
     }
 
     private protected static string FacturesDuClient(string client)
-        => $"(SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = {client}) AS Factures, (SELECT COUNT(*) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = {client}) AS Encaissements";
+        => $"(SELECT COUNT(*) FROM fac.Facture AS f WHERE f.IdClient = {client}) AS Factures, (SELECT COUNT(*) FROM fac.Ventilation AS v WHERE v.IdClient = {client}) AS Encaissements";
 
     private protected static void Compter(ExamenSuppression e, SqlDataReader r)
     {
@@ -263,8 +263,8 @@ internal sealed class AffaireSupprimable : ObjetSupprimable
                (SELECT COUNT(*) FROM pcol.Decision AS d WHERE d.IdInstance = i.Id AND d.TypeDecision IS NOT NULL AND (d.IdAppelDelibere IS NOT NULL OR d.IdAppelPrononce IS NOT NULL)) AS DecisionsAppelees,
                (SELECT COUNT(*) FROM fac.LigneDemandeTresor AS t JOIN pcol.Decision AS d ON d.Id = t.IdDecision WHERE d.IdInstance = i.Id) AS Tresor,
                (SELECT COUNT(*) FROM pcol.DepotProcedure AS dp JOIN pcol.Evenement AS e ON e.Id = dp.IdEvenement WHERE e.IdInstance = i.Id) AS Depots,
-               (SELECT ISNULL(SUM(au.ARTUT_MONTANT_TTC), 0) FROM v2.ARTICLE_UTILISE AS au WHERE au.ARTUT_ID_AFFRE = i.IdAffaire) AS Factures,
-               (SELECT ISNULL(SUM(ve.VENTI_MONTANT), 0) FROM v2.VENTILATION AS ve WHERE ve.VENTI_ID_AFFRE = i.IdAffaire) AS Provisions,
+               (SELECT ISNULL(SUM(au.MontantTtc), 0) FROM fac.LigneFacture AS au WHERE au.IdAffaire = i.IdAffaire) AS Factures,
+               (SELECT ISNULL(SUM(ve.Montant), 0) FROM fac.Ventilation AS ve WHERE ve.IdAffaire = i.IdAffaire) AS Provisions,
                STUFF((SELECT ', ' + f.NumeroRole FROM pcol.Instance AS f WHERE f.IdInstancePrincipale = i.Id ORDER BY f.Id FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS RolesFilles,
                STUFF((SELECT ', ' + ISNULL(ms.NumeroMesure, N'sans numéro') FROM pcol.Mesure AS ms JOIN pcol.Decision AS d ON d.Id = ms.IdDecision WHERE d.IdInstance = i.Id ORDER BY ms.Id FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS Mesures,
                CASE WHEN i.IdCreance IS NULL THEN 0 ELSE 1 END AS Creance

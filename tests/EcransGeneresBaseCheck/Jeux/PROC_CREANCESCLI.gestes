@@ -10,7 +10,7 @@ valeur: Montant minimum = 5
 resultat: fait
 contient: (Rompu : 5) : 3 factures, 180,00 € restant dû, placé dans la file des éditions.
 controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%"Expresso_RelFactImpayRecap.rpt"%' AND DMNED_PARAMETRE_GENERATION LIKE '%Etat des créances client divers entre le %' AND DMNED_PARAMETRE_GENERATION LIKE '%FIMPF10%' AND DMNED_PARAMETRE_GENERATION LIKE '%FIMPF9%' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CREANCESCLI' ORDER BY DMNED_ID_DMNED DESC => oui
-controle: SELECT STRING_AGG(CONCAT(FACTU_NUMERO_FACTURE, '=', FACTU_NIVEAU_RELANCE), ',') WITHIN GROUP (ORDER BY FACTU_NUMERO_FACTURE) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE IN ('FIMPF8', 'FIMPF9', 'FIMPF10') => FIMPF10=0,FIMPF8=3,FIMPF9=1
+controle: SELECT STRING_AGG(CONCAT(NumeroFacture, '=', NiveauRelance), ',') WITHIN GROUP (ORDER BY NumeroFacture) FROM fac.Facture WHERE NumeroFacture IN ('FIMPF8', 'FIMPF9', 'FIMPF10') => FIMPF10=0,FIMPF8=3,FIMPF9=1
 ---
 # 2. « Avec montants détaillés » : la seule facture cochée (A_RELANCER = 1, :1718), l'autre état Crystal (:1736), le niveau 3 écrit « 4ème » (:1522).
 geste: Agir Visualiser

@@ -116,13 +116,13 @@ internal static class NotificationsLcV2
     private const string Requete = """
         SELECT l.* FROM (
             SELECT n.NTFXML_ID_NTFXML AS Id, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif, n.NTFXML_CODE_GREFFE AS CodeGreffe, d.IdAffaire AS Affaire,
-                   d.NumeroDemande AS NumDemande, f.FACTU_NUMERO_FACTURE AS Facture, i.NumeroChrono AS Chrono, n.NTFXML_DATE_GENERATION AS Generation,
+                   d.NumeroDemande AS NumDemande, f.NumeroFacture AS Facture, i.NumeroChrono AS Chrono, n.NTFXML_DATE_GENERATION AS Generation,
                    s.NumeroGestion, s.Siren, t.R_TYPENOTIFI_CODE_TARIF AS CodeTarif, a.DateArrivee, p.DateCfe, cn.Abrege AS AbregeClient,
                    cg.Libelle AS Greffe, cg.NomGreffe AS NomGreffe, cg.TauxTva AS TauxTva,
                    d.Nom AS NomDemande, e.Denomination, e.Civilite, n.NTFXML_ID_ENCMT AS Encaissement,
                    CASE WHEN EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
                    LTRIM(RTRIM(CONCAT(u.Civilite, ' ', u.Nom))) AS Contact,
-                   ROW_NUMBER() OVER (PARTITION BY n.NTFXML_ID_NTFXML ORDER BY f.FACTU_NUMERO_FACTURE DESC, cn.Abrege, d.NumeroDemande) AS Rang
+                   ROW_NUMBER() OVER (PARTITION BY n.NTFXML_ID_NTFXML ORDER BY f.NumeroFacture DESC, cn.Abrege, d.NumeroDemande) AS Rang
             FROM v2.NOTIFICATION_RCS_XML AS n
             INNER JOIN rcs.Action AS a ON a.Id = n.NTFXML_ID_ACTRC
             INNER JOIN rcs.DemandeLiee AS d ON d.IdAction = a.Id
@@ -131,8 +131,8 @@ internal static class NotificationsLcV2
             INNER JOIN rcs.Dossier AS s ON s.Id = a.IdDossier AND s.Id = d.IdDossier
             INNER JOIN fac.ClientNomme AS cn ON cn.Id = d.IdClient
             INNER JOIN ref.Greffe AS cg ON cg.Code = n.NTFXML_CODE_GREFFE
-            INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_NUM_DEMANDE = d.NumeroDemande
-            INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = au.ARTUT_NUMERO_FACTURE
+            INNER JOIN fac.LigneFacture AS au ON au.NumeroDemande = d.NumeroDemande
+            INNER JOIN fac.Facture AS f ON f.NumeroFacture = au.NumeroFacture
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             LEFT JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe
             LEFT JOIN rcs.Affaire AS af ON af.Id = d.IdAffaire
@@ -165,7 +165,7 @@ internal static class NotificationsLcV2
                   "OR NOT EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE))");
             if (c.Edi && c.Greffe is not null) { filtres.Add("n.NTFXML_CODE_GREFFE = @greffe"); parametres.Add(new SqlParameter("@greffe", c.Greffe)); }
             // CDSup / CDInf : du début du jour à 23:59:59 (:863).
-            filtres.Add("f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION <= @au");
+            filtres.Add("f.DateFacture >= @du AND f.DateFacture <= @au");
             parametres.Add(new SqlParameter("@du", System.Data.SqlDbType.DateTime) { Value = c.Du });
             parametres.Add(new SqlParameter("@au", System.Data.SqlDbType.DateTime) { Value = c.Au.AddDays(1).AddSeconds(-1) });
             if (!c.Gratuites && c.Siren.Length == 0) filtres.Add("t.R_TYPENOTIFI_MONTANT > 0");
@@ -469,7 +469,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
         }
 
         // Les encaissements (Solde_Factures :2105-2190 ; Solde_FacturesEDI :1991-2103).
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var payeur = "GTC " + await VilleGreffeAsync(geste, ct);
         var jour = geste.Maintenant.Date;
         var encaissements = new List<int>();
@@ -477,22 +477,22 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
         {
             var premiere = lot[0];
             var arrivee = await EcrivainLettresChequesGroupees.ArriveeAsync(geste, premiere.N.Affaire, ct);
-            var idEncaissement = await CreationV2.InsererAsync(geste, "v2.ENCAISSEMENT", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
+            var idEncaissement = await CreationV2.InsererAsync(geste, "fac.Encaissement", "Id", new Dictionary<string, object?>
             {
-                ["ENCMT_ID_ARRV"] = arrivee is 0 ? null : arrivee, ["ENCMT_MONTANT"] = -premiere.Montant, ["ENCMT_DATE_ENCAISSEMENT"] = jour,
-                ["ENCMT_COMPTE_BANCAIRE_REMIS"] = null, ["ENCMT_NUMERO_TITRE"] = premiere.Numero?.ToString(CultureInfo.InvariantCulture),
-                ["ENCMT_DESIGNATION_BANQUE"] = EncaissementsExpresso.Couper(banque!.Nom.Trim(), 99), ["ENCMT_DESIGNATION_PAYEUR"] = EncaissementsExpresso.Couper(payeur.Trim(), 99),
-                ["ENCMT_ID_UTLST"] = utilisateur, ["ENCMT_MODE_PAIEMENT"] = banque.Mode, ["ENCMT_ORIGINE"] = "NTF", ["ENCMT_DATE_TVA"] = null, ["ENCMT_REMIS"] = null,
-                ["ENCMT_ID_BANQU"] = null, ["ENCMT_COMMENTAIRE"] = edi ? EncaissementsExpresso.Couper(premiere.N.Greffe, 255) : null, ["ENCMT_RECU_ID_ADRBS"] = null,
-                ["ENCMT_GUID"] = null,
+                ["IdArrivee"] = arrivee is 0 ? null : arrivee, ["Montant"] = -premiere.Montant, ["DateEncaissement"] = jour,
+                ["CompteBancaireRemis"] = null, ["NumeroTitre"] = premiere.Numero?.ToString(CultureInfo.InvariantCulture),
+                ["NomBanque"] = EncaissementsExpresso.Couper(banque!.Nom.Trim(), 99), ["NomPayeur"] = EncaissementsExpresso.Couper(payeur.Trim(), 99),
+                ["IdCompte"] = utilisateur, ["ModePaiement"] = banque.Mode, ["Origine"] = "NTF", ["DateTva"] = null, ["NumeroRemise"] = null,
+                ["IdBanque"] = null, ["Commentaire"] = edi ? EncaissementsExpresso.Couper(premiere.N.Greffe, 255) : null, ["IdAdresseRecu"] = null,
+                ["Guid"] = null,
             }, ct);
             await SignatureNf525V2.NouvelEncaissementAsync(geste, idEncaissement, ct);
             foreach (var l in lot)
             {
-                await CreationV2.InsererAsync(geste, "v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
+                await CreationV2.InsererAsync(geste, "fac.Ventilation", "Id", new Dictionary<string, object?>
                 {
-                    ["VENTI_ID_PYEUR"] = null, ["VENTI_ID_ENCMT"] = idEncaissement, ["VENTI_ID_AFFRE"] = l.N.Affaire, ["VENTI_ID_CLIEN"] = l.Client,
-                    ["VENTI_MONTANT"] = -l.N.Montant, ["VENTI_DATE_DEMANDE_TPG"] = null, ["VENTI_DATE_VENTILATION"] = jour,
+                    ["IdPayeur"] = null, ["IdEncaissement"] = idEncaissement, ["IdAffaire"] = l.N.Affaire, ["IdClient"] = l.Client,
+                    ["Montant"] = -l.N.Montant, ["DateDemandeTresor"] = null, ["DateVentilation"] = jour,
                 }, ct);
                 await geste.EcrireAsync("UPDATE v2.NOTIFICATION_RCS_XML SET NTFXML_ID_ENCMT = @e WHERE NTFXML_ID_NTFXML = @id", ct,
                     new SqlParameter("@e", idEncaissement), new SqlParameter("@id", l.N.Id));

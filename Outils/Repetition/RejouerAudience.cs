@@ -150,7 +150,7 @@ internal static partial class RejouerFormalite
             }
         }
         await ComparerAsync("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_DCJDC > @n AND DCJDC_ID_INSTN = @i", ("@n", bornes["j"]), ("@i", instance)));
-        await ComparerAsync("ARTICLE_UTILISE", articles, await LireAsync(v3, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE",
+        await ComparerAsync("ARTICLE_UTILISE", articles, await LireAsync(v3, $"SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM {Cote("ARTICLE_UTILISE")} WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE",
             ("@n", neuve["DMND_NUM_DEMANDE"])));
         // Les editions nees a la validation ; celles que RIG_DEV a refaites depuis (novembre 2026) n'en sont pas.
         var nees = await LireAsync(v2, "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION < DATEADD(day, 1, @j) ORDER BY DMNED_LIBELLE_DOCUMENT, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_DESIGNATION_DESTINATAIRE",

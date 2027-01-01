@@ -202,7 +202,7 @@ internal static class BancDeNuit
         foreach (var t in new[] { "CODE_EVE_PRO", "CEP_EDITION", "CEP_ARTICLE", "PARAMETRE_EDITION", "LOT", "MAQUETTE", "DESTINATAIRE_INSTITUTIONNEL", "DEMAT_CFEC_PARAMETRAGE", "JUGE", "MANDATAIRE", "CODE_EVENEMENT_RCS" })
             if (ModeleNeuf.DeV2(t) is null) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
         await m.Copier("jeu.TypeEvenementV2", "SELECT * FROM dbo.CODE_EVE_PRO");
-        foreach (var t in new[] { "DEMANDE_EDITION", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS", "ARTICLE_UTILISE", "FACTURE" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
+        foreach (var t in new[] { "DEMANDE_EDITION", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
         await m.Copier("jeu.InstanceV2", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
         await m.Copier("jeu.EvenementV2", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
         await m.Copier("jeu.PartieNommeeV2", $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN {filtre}");
@@ -266,7 +266,7 @@ internal static class BancDeNuit
         const string SurLesDemandes = " FROM {0}DEMANDE d JOIN {0}INSTANCE i ON i.INSTN_NUM_ROLE = d.DMND_LES_NUMEROS";
         await Comparer("la demande (processus, état, nom, numéros, affaire)", "SELECT DMND_CODE_PROSS, DMND_ETAT_DEMANDE, DMND_NOM, DMND_NUM_INDICATIF, DMND_LES_NUMEROS, DMND_ID_AFFRE, DMND_EN_COURS" + SurLesDemandes + " WHERE {1} DMND_CODE_PROSS = 'PV_NON_DEPOT'", ids.Count);
         await Comparer("les éditions (document, modèle, file, papier, exemplaires, source ; sauf 2026OP00227, retouchée par un développeur le 22/11/2026)", "SELECT i.INSTN_NUM_ROLE, DMNED_CODE_MAQUETTE, DMNED_LIBELLE_DOCUMENT, DMNED_LOT, DMNED_CODE_PROCESSUS, DMNED_TYPE_GENERATION, DMNED_TYPE_PAPIER, DMNED_NOMBRE_EXEMPLAIRE, DMNED_CODE_ENTITE_SOURCE, DMNED_MEDIA, DMNED_IMPRESSION" + SurLesDemandes + " JOIN {0}DEMANDE_EDITION x ON x.DMNED_ID_DMND = d.DMND_ID_DMND WHERE {1} DMND_CODE_PROSS = 'PV_NON_DEPOT' AND x.DMNED_DATE_CREATION < '" + lendemain + "' AND d.DMND_NUM_INDICATIF <> '2026OP00227'", ids.Count - 1);
-        exiger(await m.Compte("SELECT COUNT(*) FROM v2.FACTURE") == 0 && await m.Compte("SELECT COUNT(*) FROM v2.ARTICLE_UTILISE") == 0, "aucune facture, comme les 4 063 procès-verbaux de RIG_DEV");
+        exiger(await m.Compte("SELECT COUNT(*) FROM fac.Facture") == 0 && await m.Compte("SELECT COUNT(*) FROM fac.LigneFacture") == 0, "aucune facture, comme les 4 063 procès-verbaux de RIG_DEV");
         exiger((await m.Passer(traitement, socle, jour.AddMinutes(540))).Count == 0, "le passage fini n'est plus dû du jour");
     }
 
@@ -450,18 +450,18 @@ internal static class BancDeNuit
         await ComptabiliteAsync(m);
         await m.ParametresAsync(("GRPAR_MODE_COMPTABILISATION", "DECALE1"), ("GRPAR_COMPTA_TRESO_USED", true), ("GRPAR_COMPTA_TYPE_COMPTA", "SELARL"));
         // Les factures du 11 au 19 : celles du 18 a passer, celles du 19 pas encore dues, les autres deja passees.
-        await m.Copier("v2.FACTURE", "SELECT * FROM dbo.FACTURE WHERE FACTU_DATE_CREATION >= '" + J(passage.AddDays(-8)) + "' AND FACTU_DATE_CREATION < '" + Surlendemain + "'");
-        await m.Copier("v2.ARTICLE_UTILISE", "SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE IN (SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE FACTU_DATE_CREATION >= '" + J(passage.AddDays(-8)) + "' AND FACTU_DATE_CREATION < '" + Surlendemain + "')");
-        await m.Copier("v2.ENCAISSEMENT", $"SELECT * FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")} OR (ENCMT_DATE_ENCAISSEMENT >= '{Lendemain}' AND ENCMT_DATE_ENCAISSEMENT < '{Surlendemain}')");
-        await m.Copier("v2.VENTILATION", $"SELECT * FROM dbo.VENTILATION WHERE VENTI_ID_ENCMT IN (SELECT ENCMT_ID_ENCMT FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")})");
+        await m.CopierNeuf("FACTURE", "FACTU_DATE_CREATION >= '" + J(passage.AddDays(-8)) + "' AND FACTU_DATE_CREATION < '" + Surlendemain + "'");
+        await m.CopierNeuf("ARTICLE_UTILISE", "ARTUT_NUMERO_FACTURE IN (SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE FACTU_DATE_CREATION >= '" + J(passage.AddDays(-8)) + "' AND FACTU_DATE_CREATION < '" + Surlendemain + "')");
+        await m.CopierNeuf("ENCAISSEMENT", $"{Du19("ENCMT_DATE_COMPTABILISATION")} OR (ENCMT_DATE_ENCAISSEMENT >= '{Lendemain}' AND ENCMT_DATE_ENCAISSEMENT < '{Surlendemain}')");
+        await m.CopierNeuf("VENTILATION", $"VENTI_ID_ENCMT IN (SELECT ENCMT_ID_ENCMT FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")})");
         await m.Copier("jeu.Client", $"""
             SELECT CLIEN_ID_CLIEN Id, CLIEN_NUMERO_COMPTE NumeroCompte, CLIEN_ABREGE Abrege, CLIEN_NOM Nom, CLIEN_PRENOM Prenom, CLIEN_TYPE Type, CONVERT(bit, 0) EstComptePc, CONVERT(bit, 0) EstCompteWeb FROM dbo.CLIENT
             WHERE CLIEN_ID_CLIEN IN (SELECT VENTI_ID_CLIEN FROM dbo.VENTILATION WHERE VENTI_ID_ENCMT IN (SELECT ENCMT_ID_ENCMT FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")}))
             """);
         await m.Copier("jeu.AffaireV2", "SELECT TOP (50) * FROM dbo.AFFAIRE ORDER BY AFFRE_ID_AFFRE DESC");
         await m.Sql(m.Base, $"""
-            UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = NULL WHERE FACTU_DATE_COMPTABILISATION >= '{Lendemain}';
-            UPDATE v2.ENCAISSEMENT SET ENCMT_DATE_COMPTABILISATION = NULL WHERE ENCMT_DATE_COMPTABILISATION >= '{Lendemain}';
+            UPDATE fac.Facture SET DateComptabilisation = NULL WHERE DateComptabilisation >= '{Lendemain}';
+            UPDATE fac.Encaissement SET DateComptabilisation = NULL WHERE DateComptabilisation >= '{Lendemain}';
             UPDATE jeu.AffaireV2 SET AFFRE_ID_UTLST_EN_COURS = 149;
             """);
         var nuit = passage.AddHours(1);
@@ -493,10 +493,10 @@ internal static class BancDeNuit
 
         // --- La comparaison : factures et encaissements passes, pieces ligne a ligne.
         var factures = (await LireSur(rig, $"SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE {Du19("FACTU_DATE_COMPTABILISATION")} AND FACTU_DATE_CREATION >= '{Jour}' AND FACTU_DATE_CREATION < '{Lendemain}'")).Select(Cle).ToList();
-        var (nf, df) = Ecarts(factures, (await m.Lire(m.Base, "SELECT FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE CONVERT(date, FACTU_DATE_COMPTABILISATION) = '" + Lendemain + "'")).Select(Cle));
+        var (nf, df) = Ecarts(factures, (await m.Lire(m.Base, "SELECT NumeroFacture FROM fac.Facture WHERE CONVERT(date, DateComptabilisation) = '" + Lendemain + "'")).Select(Cle));
         exiger(factures.Count >= (fige ? 266 : 1) && nf == 0, $"les {factures.Count} factures du {passage.AddDays(-1):dd/MM/yyyy} passées par RIG v2 le sont par la V3, aucune autre (celles du lendemain attendent){df}");
         var encaissements = (await LireSur(rig, $"SELECT ENCMT_ID_ENCMT, ENCMT_REMIS FROM dbo.ENCAISSEMENT WHERE {Du19("ENCMT_DATE_COMPTABILISATION")}")).Select(Cle).ToList();
-        var (ne, de) = Ecarts(encaissements, (await m.Lire(m.Base, "SELECT ENCMT_ID_ENCMT, ENCMT_REMIS FROM v2.ENCAISSEMENT WHERE CONVERT(date, ENCMT_DATE_COMPTABILISATION) = '" + Lendemain + "'")).Select(Cle));
+        var (ne, de) = Ecarts(encaissements, (await m.Lire(m.Base, "SELECT Id, NumeroRemise FROM fac.Encaissement WHERE CONVERT(date, DateComptabilisation) = '" + Lendemain + "'")).Select(Cle));
         exiger(encaissements.Count >= (fige ? 90 : 1) && ne == 0, $"les {encaissements.Count} encaissements passés par RIG v2 le sont par la V3, aucun autre{de}");
         // RIG v2 a passe ce jour-la par l'ecran (Comptabilisation.cs) : son libelle de facture perd un blanc, et sa piece porte la date de la remise ; le programme de nuit date de la nuit.
         const string Texte = "REPLACE(CLECR_LIBELLE, 'Transfert auto. factures', 'Transfert auto.factures'), CASE WHEN LTRIM(CLECR_REFERENCE) LIKE 'Emoluments factur%' THEN 'Emoluments' ELSE CLECR_REFERENCE END";
@@ -521,14 +521,14 @@ internal static class BancDeNuit
             VALUES (1, '61300000', 'OD', 'Loyer', 1000, 0, 'L1', '20260319'), (1, '51200000', 'OD', 'Loyer', 0, 1000, 'L1', '20260319');
             """);
         await m.Passer(traitement, socle, new DateTime(2026, 3, 22, 1, 0, 0));   // le serveur etait arrete les 20 et 21
-        exiger(await m.Compte("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_DATE_COMPTABILISATION IS NULL") == 0, $"deux nuits manquées : les factures du 19 sont rattrapées ({(await m.Passage(traitement.Nom)).Bilan})");
+        exiger(await m.Compte("SELECT COUNT(*) FROM fac.Facture WHERE DateComptabilisation IS NULL") == 0, $"deux nuits manquées : les factures du 19 sont rattrapées ({(await m.Passage(traitement.Nom)).Bilan})");
         var loyer = (await m.Lire(m.Base, "SELECT NumeroCompte, CONVERT(decimal(19, 2), Debit), CONVERT(decimal(19, 2), Credit), Libelle, Reference, EstModifiable FROM fac.LigneEcriture WHERE Libelle = 'Loyer' ORDER BY 1")).Select(Cle).ToList();
         var prochaine = (DateTime)(await m.Lire(m.Base, "SELECT DateProchaine FROM fac.ModeleEcriture"))[0][0]!;
         exiger(loyer.SequenceEqual(["51200000 ; 0.00 ; 1000.00 ; Loyer ; L1 ; False", "61300000 ; 1000.00 ; 0.00 ; Loyer ; L1 ; False"]) && prochaine == new DateTime(2026, 4, 21),
             $"un modèle d'écritures dû la veille passe sa pièce une fois, la prochaine un mois après la date prévue ({prochaine:dd/MM/yyyy}) (RIG_DEV n'a aucun modèle : lu dans ModGene.bas)");
-        await m.Sql(m.Base, "UPDATE soc.ParametreGreffe SET Valeur = CONVERT(varchar(20), 'MANUEL') WHERE Colonne = 'GRPAR_MODE_COMPTABILISATION'; UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = NULL WHERE FACTU_DATE_CREATION >= '20260319'");
+        await m.Sql(m.Base, "UPDATE soc.ParametreGreffe SET Valeur = CONVERT(varchar(20), 'MANUEL') WHERE Colonne = 'GRPAR_MODE_COMPTABILISATION'; UPDATE fac.Facture SET DateComptabilisation = NULL WHERE DateFacture >= '20260319'");
         await m.Passer(traitement, socle, new DateTime(2026, 3, 23, 1, 0, 0));
-        exiger(await m.Compte("SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_DATE_COMPTABILISATION IS NULL") > 0, "un greffe en mode « MANUEL » (le réglage de RIG_DEV) garde ses factures : l'agent les passe");
+        exiger(await m.Compte("SELECT COUNT(*) FROM fac.Facture WHERE DateComptabilisation IS NULL") > 0, "un greffe en mode « MANUEL » (le réglage de RIG_DEV) garde ses factures : l'agent les passe");
 
         // --- La supervision publie l'horaire, les greffes et le dernier passage.
         var catalogue = socle.Catalogue;
@@ -549,12 +549,11 @@ internal static class BancDeNuit
         await using var m = await Monde.CreerAsync(rig, migrations, "Vb6");
         await ComptabiliteAsync(m);
         await m.ParametresAsync(("GRPAR_MODE_COMPTABILISATION", "DECALE1"), ("GRPAR_COMPTA_TRESO_USED", true), ("GRPAR_COMPTA_TYPE_COMPTA", "SELARL"));
-        await m.Copier("v2.ENCAISSEMENT", "SELECT TOP (0) * FROM dbo.ENCAISSEMENT");
         await m.Copier("jeu.AffaireV2", "SELECT TOP (0) * FROM dbo.AFFAIRE");
         var filtre = string.Join(" OR ", jours.Select(j => $"(FACTU_DATE_CREATION >= '{j.Jour:yyyyMMdd}' AND FACTU_DATE_CREATION < '{j.Jour.AddDays(1):yyyyMMdd}' AND FACTU_DATE_COMPTABILISATION >= '{j.Debut.AddMinutes(-5):yyyyMMdd HH:mm:ss}' AND FACTU_DATE_COMPTABILISATION < '{j.Fin.AddMinutes(5):yyyyMMdd HH:mm:ss}')"));
-        var factures = await m.Copier("v2.FACTURE", $"SELECT * FROM dbo.FACTURE WHERE {filtre}");
-        await m.Copier("v2.ARTICLE_UTILISE", $"SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE IN (SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE {filtre})");
-        await m.Sql(m.Base, "UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = NULL");
+        var factures = await m.CopierNeuf("FACTURE", $"{filtre}");
+        await m.CopierNeuf("ARTICLE_UTILISE", $"ARTUT_NUMERO_FACTURE IN (SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE {filtre})");
+        await m.Sql(m.Base, "UPDATE fac.Facture SET DateComptabilisation = NULL");
         var socle = m.Socle(("Exploitation:FacturationDeNuit:Greffes", Greffe), ("Exploitation:FacturationDeNuit:RattrapageJours", "0"));
         var traitement = new FacturationDeNuit(socle);
         foreach (var j in jours.OrderBy(j => j.Jour)) await m.Passer(traitement, socle, j.Jour.AddDays(1).AddHours(1));
@@ -570,7 +569,7 @@ internal static class BancDeNuit
             var d = $"{j.Jour:yyyyMMdd}";
             const string Ttc = "SELECT CONVERT(decimal(19, 2), SUM(CLECR_DEBIT)) FROM {0}COMPTA_LIGNE_ECRITURE WHERE CLECR_LIBELLE LIKE 'Transfert auto. factures du%' AND CLECR_REFERENCE LIKE 'TTC%' AND CONVERT(date, CLECR_DATE_COMPTABLE) = '{1}'";
             const string TtcV3 = "SELECT CONVERT(decimal(19, 2), SUM(Debit)) FROM fac.LigneEcriture WHERE Libelle LIKE 'Transfert auto. factures du%' AND Reference LIKE 'TTC%' AND CONVERT(date, DateComptable) = '{0}'";
-            var factureTtc = (await m.Lire(m.Base, $"SELECT CONVERT(decimal(19, 2), SUM(FACTU_MONTANT_TTC)) FROM v2.FACTURE WHERE CONVERT(date, FACTU_DATE_CREATION) = '{d}'"))[0][0];
+            var factureTtc = (await m.Lire(m.Base, $"SELECT CONVERT(decimal(19, 2), SUM(MontantTtc)) FROM fac.Facture WHERE CONVERT(date, DateFacture) = '{d}'"))[0][0];
             var pieceV2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, Ttc, "dbo.", d)))[0][0];
             var pieceV3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, TtcV3, d)))[0][0];
             if (Equals(factureTtc, pieceV3) && !Equals(factureTtc, pieceV2)) { retouchees.Add(j.Jour); fautifs.Remove(j); }

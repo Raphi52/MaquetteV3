@@ -34,6 +34,7 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //   G. Un domaine qui grandit (migre par sous-domaines, lot 5) : donnees-dev importe sa table nouvelle seule, liee a une table deja
 //      importee ; puis plus rien a faire ; un import explicite sans --refaire est refuse.
 //   H. Le grand volume : 25 000 lignes, une empreinte par tranche d'IdV2 ; une ligne alteree est retrouvee seule, trente le sont avec dix citees.
+//   H bis. Une base V2 plus ancienne que les regles : une table et une colonne dites recentes y manquent sans refus ; non dites, elles sont refusees.
 //   I. Les identifiants automatiques : l'identifiant V2 repris, le compteur apres le dernier numero de la V2 (sa ligne supprimee comprise), un
 //      numero jamais redonne ; contre-epreuve : compteur ramene en arriere. Liens d'une table vers elle-meme, boucle de tables, boucle de
 //      domaines : poses en second passage ; boucle de liens obligatoires : refusee. Une ligne d'ecran (EcrivainEcran.InsererAsync) ne prend plus
@@ -201,7 +202,7 @@ Exiger(await Texte(v3.Connexion, $"""
     FROM imp.Import WHERE Id = {id};
     """) == "Import/Fini/dates/25/25/0/0/ess.Client=5:5:0,ess.Facture=20:20:0/ess=Fini/instantane",
        "A. journal imp.Import : debut, fin, etat Fini, totaux (25 lues, 25 ecrites), totaux par table, domaine Fini, instantane nomme");
-Exiger(await Valeur(v3.Connexion, "SELECT COUNT(*) FROM sys.foreign_keys WHERE name = N'FK_Facture_Client' AND is_not_trusted = 0 AND is_disabled = 0;") is 1,
+Exiger(await Valeur(v3.Connexion, "SELECT COUNT(*) FROM sys.foreign_keys WHERE name = N'FK_Facture_Client' AND parent_object_id = OBJECT_ID(N'ess.Facture') AND is_not_trusted = 0 AND is_disabled = 0;") is 1,
        "A. la cle etrangere FK_Facture_Client reste fiable apres l'ecriture par SqlBulkCopy (regles.md R3)");
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0,
        "A. l'instantane de la base V2 est supprime a la fin");
@@ -366,6 +367,36 @@ Exiger(code == 1 && ligneEcart.Contains("30 ligne(s) differente(s)") && ligneEca
 await Executer(v3.Connexion, "UPDATE fus.Mesure SET Le = DATEADD(day, -1, Le) WHERE IdV2 BETWEEN 9990 AND 10019;");
 (code, sortie) = await Essai([new Domaine("fus", mesures)], "--controle-seul");
 Exiger(code == 0, $"H. valeurs retablies : de nouveau aucun ecart (code {code})");
+
+// --- H bis. Une base V2 plus ancienne que les regles (TablesRecentes, lot 7) : la colonne et la table DITES recentes peuvent y manquer, aucune autre ---------------
+await Executer(v2.Connexion, "CREATE TABLE dbo.PIECE (PIE_ID int NOT NULL PRIMARY KEY, PIE_NOM varchar(20) NOT NULL); INSERT INTO dbo.PIECE VALUES (1, 'P1'), (2, 'P2');");
+await Executer(v3.Connexion, """
+    CREATE TABLE fus.Piece (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Piece PRIMARY KEY, IdV2 int NULL, Nom nvarchar(20) NOT NULL, Genre nvarchar(1) NOT NULL CONSTRAINT DF_Piece_Genre DEFAULT N'F');
+    CREATE UNIQUE INDEX UX_Piece_IdV2 ON fus.Piece (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE fus.Avoir (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_Avoir PRIMARY KEY, IdV2 int NULL, Nom nvarchar(20) NOT NULL);
+    CREATE UNIQUE INDEX UX_Avoir_IdV2 ON fus.Avoir (IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+var piece = new CarteEssai("PIECE", "Piece", "PIE_ID", [("PIE_NOM", "Nom"), ("PIE_GENRE", "Genre")]);
+var avoir = new CarteEssai("AVOIR", "Avoir", "AVO_ID", [("AVO_NOM", "Nom")]);
+Task<string?> Pieces() => Texte(v3.Connexion, "SELECT CONCAT((SELECT STRING_AGG(CONCAT(Nom, ':', Genre), '|') WITHIN GROUP (ORDER BY IdV2) FROM fus.Piece), ' + ', (SELECT COUNT(*) FROM fus.Avoir));");
+(code, sortie) = await Essai([new Domaine("fus", mesures, piece.Regle(), avoir.Regle())], "--refaire");
+Exiger(code == 2 && sortie.Contains("la carte nomme PIECE.PIE_GENRE, absente de la base V2") && sortie.Contains("la table V2 AVOIR de sa carte n'est pas dans la base V2"),
+       $"H bis. une colonne et une table absentes de la base V2, que rien ne dit recentes : refusees (code {code})");
+piece = piece with { ColonnesRecentes = ["PIE_GENRE"] };
+avoir = avoir with { EstRecente = true };
+(code, sortie) = await Essai([new Domaine("fus", mesures, piece.Regle(), avoir.Regle())], "--refaire");
+var ancienne = await Pieces();
+Exiger(code == 0 && ancienne == "P1:F|P2:F + 0" && sortie.Contains("PIECE.PIE_GENRE n'y est pas encore") && sortie.Contains("AVOIR n'y est pas encore"),
+       $"H bis. les memes, dites recentes : la colonne prend sa valeur par defaut, la table reste vide, et le journal nomme les deux (code {code}, {ancienne})");
+if (code != 0) Console.WriteLine(sortie);
+await Executer(v2.Connexion, "ALTER TABLE dbo.PIECE ADD PIE_GENRE varchar(1) NOT NULL DEFAULT 'F'; CREATE TABLE dbo.AVOIR (AVO_ID int NOT NULL PRIMARY KEY, AVO_NOM varchar(20) NOT NULL); INSERT INTO dbo.AVOIR VALUES (1, 'A1');");
+await Executer(v2.Connexion, "UPDATE dbo.PIECE SET PIE_GENRE = 'A' WHERE PIE_ID = 2;");
+(code, sortie) = await Essai([new Domaine("fus", mesures, piece.Regle(), avoir.Regle())], "--refaire");
+var recente = await Pieces();
+Exiger(code == 0 && recente == "P1:F|P2:A + 1" && !sortie.Contains("n'y est pas encore"), $"H bis. jumeau : une base V2 qui les a les reprend toutes les deux (code {code}, {recente})");
+if (code != 0) Console.WriteLine(sortie);
+await Executer(v2.Connexion, "DROP TABLE dbo.PIECE, dbo.AVOIR;");
+await Executer(v3.Connexion, "DROP TABLE fus.Piece, fus.Avoir;");
 
 // --- I. Identifiants automatiques, liens en second passage -------------------------------------------------------------------------------------
 // La V2 a donne le numero 5 a un dossier, supprime depuis : la V3 ne doit pas le redonner. Le dossier 1 a pour parent le 3 (ecrit apres lui) ;
@@ -1263,6 +1294,11 @@ public enum Defaut
 /// l'IdV2 du client, que le moteur traduit ; l'origine nomme la colonne V2 de chaque colonne, et ses conversions voulues ; chaque controle relit
 /// la V2 par son propre SELECT.
 /// </summary>
+public sealed record CarteEssai(string V2, string V3, string CleV2, (string V2, string V3)[] Colonnes) : CarteTable(V2, V3, CleV2, Colonnes)
+{
+    public override string Schema => "fus";
+}
+
 public sealed class DomaineEssai : IReglesImport
 {
     public static Defaut? Defaut { get; set; }

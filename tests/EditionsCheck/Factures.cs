@@ -210,7 +210,7 @@ internal static partial class Programme
         await using (var cmd = new SqlCommand("""
             SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
             WHERE de.DMNED_CODE_MAQUETTE = 'FACT_3_IMP' AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
-              AND EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande)
+              AND EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande)
             ORDER BY de.DMNED_ID_DMNED DESC
             """, v3))
         await using (var r = await cmd.ExecuteReaderAsync())

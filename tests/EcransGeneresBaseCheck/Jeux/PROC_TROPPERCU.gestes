@@ -38,7 +38,7 @@ ids: 2545321:2545221,2545324:2545221
 resultat: fait
 message: Liste des trop perçus (2 affaires, 50,00 €) dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'TROPPERCU' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TROPQCINQ%' => 1
-controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE IN (2545321, 2545324) AND VENTI_MONTANT < 0 => 0
+controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdAffaire IN (2545321, 2545324) AND Montant < 0 => 0
 ---
 # 6. La lettre-chèque n° 7001 de 2545321 (30,00), et une affaire sans trop-perçu cochée avec elle : la bonne part, la refusée reste en rouge. L'encaissement
 # de -30,00 (date du jour sans heure, banque = nom de BQ45, mode L45RBT, titre 7001) et sa ventilation ; le compteur de BQ45 à 7002 ; la lettre
@@ -50,7 +50,7 @@ valeur: N° de la première lettre-chèque = 7001
 resultat: fait
 message: 1 lettre-chèque (BQ45 - BANQUE DES TROP PERCUS 45 (L45RBT), n° 7001) pour 30,00 € : un encaissement par affaire. Prochaine lettre-chèque : n° 7002. Les lettres-chèques sont dans la file des éditions. 1 affaire refusée, en rouge.
 erreur: ligne 2545399:2545221 = L'affaire n° 2545399 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = '7001' AND e.ENCMT_MONTANT = -30 AND e.ENCMT_MODE_PAIEMENT = 'L45RBT' AND e.ENCMT_DESIGNATION_BANQUE = 'BANQUE DES TROP PERCUS 45' AND e.ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_ID_AFFRE = 2545321 AND v.VENTI_ID_CLIEN = 2545221 AND v.VENTI_MONTANT = -30 AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) => 1
+controle: SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE e.NumeroTitre = '7001' AND e.Montant = -30 AND e.ModePaiement = 'L45RBT' AND e.NomBanque = 'BANQUE DES TROP PERCUS 45' AND e.DateEncaissement = CAST(CAST(GETDATE() AS date) AS datetime) AND v.IdAffaire = 2545321 AND v.IdClient = 2545221 AND v.Montant = -30 AND v.DateVentilation = CAST(CAST(GETDATE() AS date) AS datetime) => 1
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2545901 => 7002
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'TROPPERCU' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ45_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TRENTE EUROS%' => 1
 ---
@@ -60,7 +60,7 @@ ids: 2545324:2545221
 valeur: Banque de remboursement = BQ45
 resultat: fait
 message: Virement de 20,00 € (BQ45 - BANQUE DES TROP PERCUS 45 (L45RBT)) : 1 affaire remboursée, un encaissement par affaire.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE IS NULL AND e.ENCMT_MONTANT = -20 AND e.ENCMT_MODE_PAIEMENT = 'L45RBT' AND v.VENTI_ID_AFFRE = 2545324 AND v.VENTI_MONTANT = -20 => 1
+controle: SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE e.NumeroTitre IS NULL AND e.Montant = -20 AND e.ModePaiement = 'L45RBT' AND v.IdAffaire = 2545324 AND v.Montant = -20 => 1
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2545901 => 7002
 ---
 # 8. Le passage en profit de 2545326 (12,00, sans nom) au mode du réglage EXPRESSO_MODE_PAIEMENT_PROFIT (L45PR) : l'encaissement « Passage en profit
@@ -70,7 +70,7 @@ ids: 2545326:2545222
 reglage: EXPRESSO_MODE_PAIEMENT_PROFIT = L45PR
 resultat: fait
 message: Passage en profit de 1 trop-perçu (12,00 €, mode L45PR).
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_COMMENTAIRE = 'Passage en profit automatique' AND e.ENCMT_MODE_PAIEMENT = 'L45PR' AND e.ENCMT_MONTANT = -12 AND v.VENTI_ID_AFFRE = 2545326 AND v.VENTI_ID_CLIEN = 2545222 AND v.VENTI_MONTANT = -12 => 1
+controle: SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE e.Commentaire = 'Passage en profit automatique' AND e.ModePaiement = 'L45PR' AND e.Montant = -12 AND v.IdAffaire = 2545326 AND v.IdClient = 2545222 AND v.Montant = -12 => 1
 ---
 # 9. Le mode de passage en profit non défini (le réglage vide, comme PROC_PARAMEXPRESSO.sql le pose) : refusé, rien n'est écrit (:2018-2022).
 geste: Agir Passer en profit

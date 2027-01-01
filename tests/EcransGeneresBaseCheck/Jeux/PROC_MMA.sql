@@ -166,8 +166,8 @@ INSERT INTO jeu.PartieSurete (Id, IdSurete, IdAdresse, Ordre, EstSubroge, Civili
 UPDATE rcs.FormaliteSurete SET TypeMention = ''ADR'' WHERE Id = 3600201;
 UPDATE rcs.FormaliteSurete SET DateFormalite = ''20260310'', NumeroRegistre = ''26e0000901'' WHERE Id = 3600201;
 UPDATE jeu.Demande SET IdFormaliteSurete = 3600201, ValideeLe = ''20260310'' WHERE Id = 1317101;
-INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE, ARTUT_DATE_CREATION,
-    ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_ID_TITRE_LIE) VALUES
+INSERT INTO jeu.LigneFacture (Id, MontantTtc, CodeArticle, PrixUnitaire, Quantite, CreeLe,
+    NumeroDemande, NumeroFacture, IdLigneLiee) VALUES
     (3600401, 0, ''24-PNVFMMC'', 0, 1, ''20260310'', ''26017000001'', ''26-990001'', NULL),
     (3600402, 3.83, ''24-98'', 3.19, 1, ''20260310'', ''26017000001'', ''26-990001'', 3600401);
 
@@ -247,8 +247,8 @@ SET IDENTITY_INSERT rcs.FormaliteSurete OFF;
 UPDATE rcs.FormaliteSurete SET DateFormalite = ''20260210'', NumeroRegistre = CASE Id WHEN 3600211 THEN ''26e0000911'' ELSE ''26e0000914'' END WHERE Id IN (3600211, 3600214);
 UPDATE jeu.Demande SET IdFormaliteSurete = 3600211, ValideeLe = ''20260210'' WHERE Id = 1317111;
 UPDATE jeu.Demande SET IdFormaliteSurete = 3600214, ValideeLe = ''20260210'' WHERE Id = 1317114;
-INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_MONTANT_TTC, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE, ARTUT_DATE_CREATION,
-    ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_ID_TITRE_LIE) VALUES
+INSERT INTO jeu.LigneFacture (Id, MontantTtc, CodeArticle, PrixUnitaire, Quantite, CreeLe,
+    NumeroDemande, NumeroFacture, IdLigneLiee) VALUES
     (3600411, 3.83, ''24-98'', 3.19, 1, ''20260210'', ''26017000011'', ''26-990011'', NULL),
     (3600412, 1.30, ''24-101'', 1.08, 1, ''20260210'', ''26017000011'', ''26-990011'', NULL),
     (3600413, 2.59, ''802'', 2.16, 1, ''20260210'', ''26017000011'', ''26-990011'', NULL),

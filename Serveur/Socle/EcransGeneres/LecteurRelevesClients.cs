@@ -40,8 +40,8 @@ internal sealed class LecteurRelevesClients : IRechercheEcran
     private const string Requete = """
         SELECT TOP (@plafond) c.*, ISNULL(c.CLISO_MONTANT, 0) + c.Ventilations - c.Factures AS SoldeCourant, COUNT(*) OVER () AS Total
         FROM (SELECT cl.Id, cl.Abrege, cl.Nom, cl.NumeroCompte, cl.Groupe, cl.Type, cl.EstCompteWeb, ls.CLISO_DATE_SOLDE, ls.CLISO_MONTANT,
-                     ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = cl.Id AND f.FACTU_DATE_CREATION >= ISNULL(ls.CLISO_DATE_SOLDE, '19000101')), 0) AS Factures,
-                     ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = cl.Id AND v.VENTI_DATE_VENTILATION >= ISNULL(ls.CLISO_DATE_SOLDE, '19000101')), 0) AS Ventilations
+                     ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture AS f WHERE f.IdClient = cl.Id AND f.DateFacture >= ISNULL(ls.CLISO_DATE_SOLDE, '19000101')), 0) AS Factures,
+                     ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = cl.Id AND v.DateVentilation >= ISNULL(ls.CLISO_DATE_SOLDE, '19000101')), 0) AS Ventilations
               FROM fac.ClientNomme AS cl
               /*jointure*/ JOIN (SELECT IdClient AS CLISO_ID_CLIEN, DateSolde AS CLISO_DATE_SOLDE, Montant AS CLISO_MONTANT,
                                  ROW_NUMBER() OVER (PARTITION BY IdClient ORDER BY DateSolde DESC) AS rn

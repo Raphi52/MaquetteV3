@@ -434,8 +434,8 @@ internal sealed class EcrivainInstanceJudiciaire : IEcrivainEcran
             var (ecrite, idClientCree, refusEcrite) = await FacturationV2.EcrireAsync(geste, commentee, aFacturer, ct);
             if (ecrite is null) return IssueGeste.Refuser(refusEcrite!);
             // RefClient = le numero de role (OPE_FACTU_GESTCOM.cs:1048-1055 ; Instance.NumeroRole, :75).
-            if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_REFERENCES_CLIENT", ct))
-                await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_REFERENCES_CLIENT = @v WHERE FACTU_NUMERO_FACTURE = @f", ct,
+            if (await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "ReferenceClient", ct))
+                await geste.EcrireAsync("UPDATE fac.Facture SET ReferenceClient = @v WHERE NumeroFacture = @f", ct,
                     new SqlParameter("@v", i.Role), new SqlParameter("@f", ecrite.Facture.Numero));
             // L'impression : au compte d'un client en compte, pour l'instance d'une procedure, le parametre du greffe decide (OPE_FACTU_JUD.cs:481-496 ; RIG_DEV : 1 600 factures non imprimees sur 1 602) ;
             // sinon elle s'imprime ; l'agent peut choisir.

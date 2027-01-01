@@ -29,14 +29,14 @@ internal sealed class LecteurProvisionsMultiComptes : ILecteurEcran
     internal const string Groupe = "Provisions multi-comptes";
 
     private const string Requete = """
-        SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT,
+        SELECT TOP (@plafond) e.Id AS ENCMT_ID_ENCMT, e.Montant AS ENCMT_MONTANT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.ModePaiement AS ENCMT_MODE_PAIEMENT,
                MAX(a.Libelle) AS Libelle, COUNT(*) AS Comptes, COUNT(*) OVER () AS Total
-        FROM v2.ENCAISSEMENT AS e
-        INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-        INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
+        FROM fac.Encaissement AS e
+        INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+        INNER JOIN rcs.Affaire AS a ON a.Id = v.IdAffaire
         WHERE a.Libelle LIKE 'VENTILATION du mandataire : %'
-        GROUP BY e.ENCMT_ID_ENCMT, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MODE_PAIEMENT
-        ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_ID_ENCMT DESC
+        GROUP BY e.Id, e.Montant, e.DateEncaissement, e.NumeroTitre, e.ModePaiement
+        ORDER BY e.DateEncaissement DESC, e.Id DESC
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -64,11 +64,11 @@ internal abstract class LecteurFacturesPc : ILecteurEcran
     internal const string Groupe = "Factures PC";
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.Nom AS DMND_NOM, d.ValideeLe AS DMND_DATE_VALIDATION, f.FACTU_NUMERO_FACTURE, f.FACTU_MONTANT_TTC, p.Abrege AS PYEUR_ABREGE,
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.Nom AS DMND_NOM, d.ValideeLe AS DMND_DATE_VALIDATION, f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.MontantTtc AS FACTU_MONTANT_TTC, p.Abrege AS PYEUR_ABREGE,
                COUNT(*) OVER () AS Total
         FROM rcs.Demande AS d
-        INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
-        LEFT JOIN fac.PayeurNomme AS p ON p.Id = f.FACTU_ID_PYEUR
+        INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande
+        LEFT JOIN fac.PayeurNomme AS p ON p.Id = f.IdPayeur
         WHERE d.Nom LIKE 'FACTURE du Cmpt N%' AND d.CodeFonction = 'FACT'
         ORDER BY d.ValideeLe DESC, d.Id DESC
         """;
@@ -160,12 +160,12 @@ internal sealed class LecteurListeEncaissementsPc : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CriterePeriode];
 
     private const string Base = """
-        FROM v2.ENCAISSEMENT AS e
-        INNER JOIN v2.VENTILATION AS v ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT
-        INNER JOIN fac.ClientNomme AS c ON v.VENTI_ID_CLIEN = c.Id
-        INNER JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR
+        FROM fac.Encaissement AS e
+        INNER JOIN fac.Ventilation AS v ON e.Id = v.IdEncaissement
+        INNER JOIN fac.ClientNomme AS c ON v.IdClient = c.Id
+        INNER JOIN fac.PayeurNomme AS p ON p.Id = v.IdPayeur
         INNER JOIN pcol.ProcedureCollective AS pc ON pc.IdClient = c.Id
-        WHERE c.EstComptePc = 1 AND e.ENCMT_DATE_ENCAISSEMENT BETWEEN @du AND @au
+        WHERE c.EstComptePc = 1 AND e.DateEncaissement BETWEEN @du AND @au
         """;
 
     /// <summary>La période « du|au » ; par défaut du 1er janvier à aujourd'hui (Form_Load :193-196).</summary>
@@ -183,12 +183,12 @@ internal sealed class LecteurListeEncaissementsPc : IRechercheEcran
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var (du, au) = Periode(recherche.Critere(CriterePeriode), aujourdhui);
-        var texte = string.IsNullOrWhiteSpace(recherche.Texte) ? "" : "AND (c.Abrege LIKE @texte OR p.Abrege LIKE @texte OR e.ENCMT_DESIGNATION_PAYEUR LIKE @texte OR pc.NumeroProcedure LIKE @texte)";
+        var texte = string.IsNullOrWhiteSpace(recherche.Texte) ? "" : "AND (c.Abrege LIKE @texte OR p.Abrege LIKE @texte OR e.NomPayeur LIKE @texte OR pc.NumeroProcedure LIKE @texte)";
         return LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) v.VENTI_ID_VENTI, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_DESIGNATION_PAYEUR, p.Abrege AS PYEUR_ABREGE, e.ENCMT_MODE_PAIEMENT,
-                   v.VENTI_MONTANT, c.Abrege, c.Nom, pc.NumeroProcedure AS PRCLL_NUM_PC, e.ENCMT_DATE_COMPTABILISATION, e.ENCMT_REMIS, COUNT(*) OVER () AS Total
+            SELECT TOP (@plafond) v.Id AS VENTI_ID_VENTI, e.Montant AS ENCMT_MONTANT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, p.Abrege AS PYEUR_ABREGE, e.ModePaiement AS ENCMT_MODE_PAIEMENT,
+                   v.Montant AS VENTI_MONTANT, c.Abrege, c.Nom, pc.NumeroProcedure AS PRCLL_NUM_PC, e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION, e.NumeroRemise AS ENCMT_REMIS, COUNT(*) OVER () AS Total
             {Base} {texte}
-            ORDER BY p.Abrege, pc.NumeroProcedure, e.ENCMT_DATE_ENCAISSEMENT, v.VENTI_ID_VENTI
+            ORDER BY p.Abrege, pc.NumeroProcedure, e.DateEncaissement, v.Id
             """, Ligne, ct, new SqlParameter("@plafond", plafond), new SqlParameter("@du", du), new SqlParameter("@au", au.AddDays(1).AddSeconds(-1)),
             new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte ?? "")));
     }
@@ -196,7 +196,7 @@ internal sealed class LecteurListeEncaissementsPc : IRechercheEcran
     /// <summary>Le nombre de lignes et le total ventilé de la période, relus dans la transaction du geste (l'écran est plafonné, l'état non).</summary>
     internal static async Task<(int Lignes, decimal Total)> CompterAsync(GesteEnCours geste, DateTime du, DateTime au, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync($"SELECT COUNT(*), ISNULL(SUM(v.VENTI_MONTANT), 0) {Base}", ct,
+        await using var r = await geste.LireAsync($"SELECT COUNT(*), ISNULL(SUM(v.Montant), 0) {Base}", ct,
             new SqlParameter("@du", du), new SqlParameter("@au", au.AddDays(1).AddSeconds(-1)));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), Convert.ToDecimal(r.GetValue(1), CultureInfo.InvariantCulture)) : (0, 0m);
     }
@@ -244,21 +244,21 @@ internal sealed class LecteurOrdonnancesTresor : IRechercheEcran
         SELECT TOP (@plafond) c.Id, c.Abrege, c.Nom, p.NumeroProcedure AS PRCLL_NUM_PC, p.Id AS PRCLL_ID_PRCLL, p.MotifCloture AS PRCLL_CODE_CLOTURE,
                ISNULL(f.Montant, 0) AS Facture, ISNULL(v.Montant, 0) AS Encaisse,
                CASE WHEN ISNULL(f.NbCompta, 0) = ISNULL(f.Nb, 0) AND ISNULL(v.NbCompta, 0) = ISNULL(v.Nb, 0) THEN 1 ELSE 0 END AS Comptabilisees,
-               ISNULL((SELECT SUM(x.VENTI_MONTANT) FROM v2.VENTILATION AS x WHERE x.VENTI_ID_CLIEN = c.Id), 0)
-               - ISNULL((SELECT SUM(y.FACTU_MONTANT_TTC) FROM v2.FACTURE AS y WHERE y.FACTU_ID_CLIEN = c.Id), 0) AS SoldeCompte,
+               ISNULL((SELECT SUM(x.Montant) FROM fac.Ventilation AS x WHERE x.IdClient = c.Id), 0)
+               - ISNULL((SELECT SUM(y.MontantTtc) FROM fac.Facture AS y WHERE y.IdClient = c.Id), 0) AS SoldeCompte,
                en.Id AS IdEntreprise, en.Civilite AS CiviliteEntreprise, en.Denomination, en.Prenom, en.Patronyme, en.IdAdresse,
                COUNT(*) OVER () AS Total
         FROM fac.ClientNomme AS c
         INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id
         LEFT JOIN (
-            SELECT fa.FACTU_ID_CLIEN AS Client, SUM(fa.FACTU_MONTANT_TTC) AS Montant, COUNT(fa.FACTU_DATE_COMPTABILISATION) AS NbCompta, COUNT(*) AS Nb
-            FROM v2.FACTURE AS fa INNER JOIN fac.PayeurNomme AS py ON py.Id = fa.FACTU_ID_PYEUR
-            WHERE py.Abrege = 'TPG' {(globale ? "" : "AND fa.FACTU_DATE_DEMANDE_TPG IS NULL")} GROUP BY fa.FACTU_ID_CLIEN) AS f ON f.Client = c.Id
+            SELECT fa.IdClient AS Client, SUM(fa.MontantTtc) AS Montant, COUNT(fa.DateComptabilisation) AS NbCompta, COUNT(*) AS Nb
+            FROM fac.Facture AS fa INNER JOIN fac.PayeurNomme AS py ON py.Id = fa.IdPayeur
+            WHERE py.Abrege = 'TPG' {(globale ? "" : "AND fa.DateDemandeTresor IS NULL")} GROUP BY fa.IdClient) AS f ON f.Client = c.Id
         LEFT JOIN (
-            SELECT ve.VENTI_ID_CLIEN AS Client, SUM(ve.VENTI_MONTANT) AS Montant, COUNT(e.ENCMT_DATE_COMPTABILISATION) AS NbCompta, COUNT(*) AS Nb
-            FROM v2.VENTILATION AS ve INNER JOIN fac.PayeurNomme AS py ON py.Id = ve.VENTI_ID_PYEUR
-            INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = ve.VENTI_ID_ENCMT
-            WHERE py.Abrege = 'TPG' {(globale ? "" : "AND ve.VENTI_DATE_DEMANDE_TPG IS NULL")} GROUP BY ve.VENTI_ID_CLIEN) AS v ON v.Client = c.Id
+            SELECT ve.IdClient AS Client, SUM(ve.Montant) AS Montant, COUNT(e.DateComptabilisation) AS NbCompta, COUNT(*) AS Nb
+            FROM fac.Ventilation AS ve INNER JOIN fac.PayeurNomme AS py ON py.Id = ve.IdPayeur
+            INNER JOIN fac.Encaissement AS e ON e.Id = ve.IdEncaissement
+            WHERE py.Abrege = 'TPG' {(globale ? "" : "AND ve.DateDemandeTresor IS NULL")} GROUP BY ve.IdClient) AS v ON v.Client = c.Id
         LEFT JOIN rcs.Identite AS en ON en.Id = p.IdIdentite
         WHERE c.EstComptePc = 1 AND ((f.Client IS NOT NULL AND c.Statut = 'A') OR (v.Client IS NOT NULL AND c.Statut <> 'S')) {filtres}
         ORDER BY c.Abrege, p.Id
@@ -390,14 +390,14 @@ internal sealed class LecteurPcDemandeesTpg : IRechercheEcran
 
     private const string Requete = """
         SELECT TOP (@plafond) d.Client, d.DateDemande, c.Abrege, c.Nom, p.NumeroProcedure AS PRCLL_NUM_PC, p.Id AS PRCLL_ID_PRCLL,
-               ISNULL((SELECT SUM(ROUND(f.FACTU_MONTANT_TTC, 2)) FROM v2.FACTURE AS f INNER JOIN fac.PayeurNomme AS py ON py.Id = f.FACTU_ID_PYEUR
-                       WHERE f.FACTU_ID_CLIEN = d.Client AND py.Abrege = 'TPG' AND f.FACTU_DATE_DEMANDE_TPG = d.DateDemande), 0) AS Facture,
-               ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = d.Client AND v.VENTI_DATE_DEMANDE_TPG = d.DateDemande), 0) AS Encaisse,
-               ISNULL((SELECT SUM(x.VENTI_MONTANT) FROM v2.VENTILATION AS x WHERE x.VENTI_ID_CLIEN = d.Client), 0)
-               - ISNULL((SELECT SUM(y.FACTU_MONTANT_TTC) FROM v2.FACTURE AS y WHERE y.FACTU_ID_CLIEN = d.Client), 0) AS SoldeCompte,
+               ISNULL((SELECT SUM(ROUND(f.MontantTtc, 2)) FROM fac.Facture AS f INNER JOIN fac.PayeurNomme AS py ON py.Id = f.IdPayeur
+                       WHERE f.IdClient = d.Client AND py.Abrege = 'TPG' AND f.DateDemandeTresor = d.DateDemande), 0) AS Facture,
+               ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = d.Client AND v.DateDemandeTresor = d.DateDemande), 0) AS Encaisse,
+               ISNULL((SELECT SUM(x.Montant) FROM fac.Ventilation AS x WHERE x.IdClient = d.Client), 0)
+               - ISNULL((SELECT SUM(y.MontantTtc) FROM fac.Facture AS y WHERE y.IdClient = d.Client), 0) AS SoldeCompte,
                COUNT(*) OVER () AS Total
-        FROM (SELECT FACTU_ID_CLIEN AS Client, FACTU_DATE_DEMANDE_TPG AS DateDemande FROM v2.FACTURE WHERE FACTU_DATE_DEMANDE_TPG IS NOT NULL
-              UNION SELECT VENTI_ID_CLIEN, VENTI_DATE_DEMANDE_TPG FROM v2.VENTILATION WHERE VENTI_DATE_DEMANDE_TPG IS NOT NULL) AS d
+        FROM (SELECT IdClient AS Client, DateDemandeTresor AS DateDemande FROM fac.Facture WHERE DateDemandeTresor IS NOT NULL
+              UNION SELECT IdClient, DateDemandeTresor FROM fac.Ventilation WHERE DateDemandeTresor IS NOT NULL) AS d
         INNER JOIN fac.ClientNomme AS c ON c.Id = d.Client
         INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id
         WHERE c.EstComptePc = 1 /*filtres*/
@@ -491,18 +491,18 @@ internal sealed class LecteurEtatComptesPc : IRechercheEcran
         string client = v2 ? "CLIENT AS c" : "fac.ClientNomme AS c", payeurs = v2 ? "PAYEUR" : "(SELECT Id AS PYEUR_ID_PYEUR, Abrege AS PYEUR_ABREGE FROM fac.Payeur)",
                id = v2 ? "c.CLIEN_ID_CLIEN" : "c.Id", pc = v2 ? "c.CLIEN_IS_COMPTE_PC = 1" : "c.EstComptePc = 1",
                compte = v2 ? "c.CLIEN_NUMERO_COMPTE" : "c.NumeroCompte", groupe = v2 ? "c.CLIEN_GROUPE" : "c.Groupe", statut = v2 ? "c.CLIEN_STATUT" : "c.Statut",
-               s = v2 ? "" : "v2.";
+               factures = v2 ? "FACTURE" : TablesPieces.Factures, ventilations = v2 ? "VENTILATION" : TablesPieces.Ventilations;
         var arrete = $"'{o.Arrete:yyyy-MM-dd} 23:59:59'";
         var filtres = $"{pc} AND {compte} <> '99999999' AND {groupe} = 'PC'" + (o.Clotures ? "" : $" AND {statut} <> 'S'");
         var payeur = o.Tiers is null ? "" : $" AND py.PYEUR_ABREGE = '{o.Tiers.Replace("'", "''")}'";
         var lignes = $"""
             SELECT p.PRCLL_NUM_PC AS NUM_PC, p.PRCLL_NOM_AFFAIRE AS LIBELLE, ISNULL(py.PYEUR_ABREGE, '') AS PAYEUR, SUM(f.FACTU_MONTANT_TTC) AS FACTURE, 0 AS ENCAISS, 1 AS ORDRE
-            FROM {Procedures(v2)} AS p INNER JOIN {client} ON p.PRCLL_ID_CLIEN = {id} INNER JOIN {s}FACTURE AS f ON f.FACTU_ID_CLIEN = {id}
+            FROM {Procedures(v2)} AS p INNER JOIN {client} ON p.PRCLL_ID_CLIEN = {id} INNER JOIN {factures} AS f ON f.FACTU_ID_CLIEN = {id}
             LEFT JOIN {payeurs} AS py ON f.FACTU_ID_PYEUR = py.PYEUR_ID_PYEUR
             WHERE {filtres} AND f.FACTU_DATE_CREATION < {arrete}{payeur} GROUP BY p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, py.PYEUR_ABREGE
             UNION ALL
             SELECT p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, ISNULL(py.PYEUR_ABREGE, ''), 0, SUM(v.VENTI_MONTANT), 2
-            FROM {Procedures(v2)} AS p INNER JOIN {client} ON p.PRCLL_ID_CLIEN = {id} INNER JOIN {s}VENTILATION AS v ON v.VENTI_ID_CLIEN = {id}
+            FROM {Procedures(v2)} AS p INNER JOIN {client} ON p.PRCLL_ID_CLIEN = {id} INNER JOIN {ventilations} AS v ON v.VENTI_ID_CLIEN = {id}
             LEFT JOIN {payeurs} AS py ON v.VENTI_ID_PYEUR = py.PYEUR_ID_PYEUR
             WHERE {filtres} AND v.VENTI_DATE_VENTILATION < {arrete}{payeur} GROUP BY p.PRCLL_NUM_PC, p.PRCLL_NOM_AFFAIRE, py.PYEUR_ABREGE
             """;

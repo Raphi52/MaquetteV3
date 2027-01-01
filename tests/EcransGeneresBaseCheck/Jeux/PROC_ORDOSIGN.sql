@@ -95,16 +95,8 @@ INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES (200010
 -- DESTINATAIRE_INSTITUTIONNEL et leurs colonnes viennent de PROC_GCONV.sql et PROC_MESIN.sql (joues avant) et de PROC_RETAUD.sql (les
 -- delais du code futur, joue apres, avant les gestes).
 -- La tarification (definition de PROC_RETAUD.sql, joue apres), plus le numero de facture que la signature lit (ListeArticlesTarifes :
--- ARTUT_NUMERO_FACTURE vide, Facture\Affaire.cs:99-109), s'il manque.
-IF OBJECT_ID(N'v2.ARTICLE_UTILISE') IS NULL
-    CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NOT NULL,
-        ARTUT_ID_INSTN int NULL, ARTUT_ID_CLIEN int NULL, ARTUT_CODE_ARTICLE varchar(32) NULL, ARTUT_PRIX_UHT money NULL,
-        ARTUT_QUANTITE smallint NULL, ARTUT_MONTANT_INPI money NULL, ARTUT_MONTANT_BODACC money NULL, ARTUT_MONTANT_AUTRE money NULL,
-        ARTUT_DATE_CREATION datetime NULL);
-IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUMERO_FACTURE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_NUMERO_FACTURE varchar(25) NULL;
+-- NumeroFacture vide, Facture\Affaire.cs:99-109), s'il manque.
 -- Les factures (definition de PROC_RECHERCHE_GED.sql) et les pieces numerisees (definition de PROC_SDEMATJUD.sql), joues apres : s'il manque.
-IF OBJECT_ID(N'v2.FACTURE') IS NULL
-    CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NOT NULL);
 IF OBJECT_ID(N'v2.VIDIGED_INDEX') IS NULL
     CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int NOT NULL PRIMARY KEY, VGIDX_ID_ENTITE int NULL, VGIDX_TYPE_ENTITE varchar(50) NULL,
         VGIDX_ID_DCJDC int NULL, VGIDX_ID_PBLCT int NULL, VGIDX_NATURE_DOC varchar(50) NULL, VGIDX_DATE_RECEPTION datetime NULL);
@@ -132,7 +124,7 @@ INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_
     (''OS20LR'', ''LETTRE DEMANDEUR 20'', ''<PARAMETRES CODE_ENTITE_SOURCE="EVT_PROC" LIBELLE_DOCUMENT="Lettre au demandeur du banc 10" />'', 1, 0, NULL, 1);
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''JMEXP'' AND Annee = YEAR(@aujourdhui))
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''JMEXP'', YEAR(@aujourdhui), ''ALC'', 4, ''X'', 5, 1);', N'@aujourdhui datetime', @aujourdhui;
--- La facture : l'affaire 2000115 de l'injonction RBE 2000115 a une demande facturee (FACTU_NUM_DEMANDE) et un article tarife non
+-- La facture : l'affaire 2000115 de l'injonction RBE 2000115 a une demande facturee (NumeroDemande) et un article tarife non
 -- facture (OS20TARIF) -- RIG v2 en creerait la facture (Facture.CreateFactureFromTarification, :2747-2763) et y reporterait les
 -- encaissements en attente de l'affaire, ce que la V3 ne sait pas (lot 22) : refuse (lot 20, 3e passage) ; jumeau : 2000144 en fin de
 -- jeu, dont la facture est une reedition. La piece numerisee : l'ordonnance 2000111 (JC) a son document VIDIGED SANS GUID VidiGED -- la
@@ -141,8 +133,8 @@ EXEC sp_executesql N'
 UPDATE jeu.InstanceV2 SET INSTN_ID_AFFRE = 2000115 WHERE INSTN_ID_INSTN = 2000115;
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, EstEnCours, IdAffaire)
 VALUES (2000115, ''D2620011500'', ''V'', ''FACT20'', ''2026-01-05'', 0, 2000115);
-INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES (''F2620011500'', ''D2620011500'');
-INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN, ARTUT_CODE_ARTICLE) VALUES (2000115, 2000115, 10, 2000115, ''OS20TARIF'');
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES (''F2620011500'', ''D2620011500'');
+INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc, IdClient, CodeArticle) VALUES (2000115, 2000115, 10, 2000115, ''OS20TARIF'');
 INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC) VALUES (2000111, 2000111, ''ORDONNANCE'');';
 
 -- LES CONTROLES DE LA CASE « Décision rendue » (lot 10 du plan-0b5d53ce, 03/12/2026 ; _CocherDecision, OPE_LISTE_ORDONNANCES.cs:1590-1665).
@@ -367,7 +359,6 @@ IF OBJECT_ID(N'v2.VIDIGED_PARAMETRAGE') IS NULL
         VGPRM_LIBELLE varchar(1000) NULL);
 IF COL_LENGTH('v2.VIDIGED_PARAMETRAGE', 'VGPRM_EXPERIAN_COFFRE') IS NULL ALTER TABLE v2.VIDIGED_PARAMETRAGE ADD VGPRM_EXPERIAN_COFFRE varchar(50) NULL;
 IF COL_LENGTH('v2.VIDIGED_PARAMETRAGE', 'VGPRM_TRIBUNAL_DIGITAL_NATURE_DOC') IS NULL ALTER TABLE v2.VIDIGED_PARAMETRAGE ADD VGPRM_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL;
-IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_CLIEN') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_CLIEN int NULL;
 -- 2000144 (la replique de 2025OP08173, ci-dessus), avec ce que RIG_DEV en porte aussi (lu le 04/12/2026 sur SQL-DEV\DEV) : sa piece
 -- numerisee (VIDIGED_INDEX 277195 : nature OPHP « Ordonnance du Président Hors PC », extension pdf, libelle « <role>-OPHP-PRESIDENT-
 -- <date> » ; la nature de la decision DCJDC_NATURE_DOC_GED = OPHP, dont le coffre VGPRM_EXPERIAN_COFFRE = ORDONNANCE_OP_TC), la copie
@@ -389,7 +380,7 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, EstEnCou
                         ValideeLe, Nom) VALUES
     (2000144, ''D2620014400'', ''V'', ''MJUD'', ''2026-03-06'', 0, 2000144, ''2026-03-06T15:53:13'', ''MISE AU ROLE QWARK''),
     (2000148, ''D2620014401'', ''X'', ''MJUD'', ''2026-03-07'', 0, 2000144, ''2026-03-07T10:00:00'', ''SUPPRIMEE QWARK'');
-INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES (''26-015589'', ''D2620014400''), (''26-015590'', ''D2620014401'');';
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES (''26-015589'', ''D2620014400''), (''26-015590'', ''D2620014401'');';
 -- 2000148 : la COPIE EXECUTOIRE du premier demandeur (DCJDC_COPIE_EXECUTOIRE_DEMANDEUR, :2921-2925 ; _nouvellePieceFormuleExecutoire,
 -- :3651-3687). Une OP signee l'an dernier (type OPC20 sans reglage d'edition : un exemplaire), son evenement OSCE20 notifie le
 -- demandeur et le defendeur (OS20NOTIF « D », « F ») ; sa piece numerisee 2000148 est dans la base VidiGED du banc (Program.cs : un PDF

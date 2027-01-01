@@ -51,7 +51,7 @@ internal static class RepriseEncaissementV2
             if (clientOrigine is not null && clientOrigine == clients.Attente)
             {
                 if (clients.Annulation is not { } annulation) return IssueGeste.Refuser("Le client « Client Divers Special ANNULATION » n'existe pas : rien n'est repris.");
-                await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_CLIEN = @c WHERE VENTI_ID_VENTI = @v", ct,
+                await geste.EcrireAsync("UPDATE fac.Ventilation SET IdClient = @c WHERE Id = @v", ct,
                     new SqlParameter("@c", annulation), new SqlParameter("@v", ventilation.Id));
                 clientOrigine = annulation;
                 enAttente = true;
@@ -61,7 +61,7 @@ internal static class RepriseEncaissementV2
 
         if (!regulariser)
         {
-            await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_AFFRE = @a, VENTI_ID_CLIEN = @c WHERE VENTI_ID_VENTI = @v", ct,
+            await geste.EcrireAsync("UPDATE fac.Ventilation SET IdAffaire = @a, IdClient = @c WHERE Id = @v", ct,
                 new SqlParameter("@a", cible), new SqlParameter("@c", idClient), new SqlParameter("@v", ventilation.Id));
             return new IssueGeste.Fait($"Encaissement n° {origine.Id} de {CriteresConsultation.Euros(origine.Montant)} repris de l'affaire {source} sur l'affaire {cible}, client {clientCible.Abrege}.",
                 [new TraceGeste("encaissement", $"l'encaissement n° {origine.Id}", origine.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
@@ -96,7 +96,7 @@ internal static class RepriseEncaissementV2
     {
         var encaissements = new List<int>();
         await using (var r = await geste.LireAsync("""
-            SELECT DISTINCT e.ENCMT_ID_ENCMT FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE v.VENTI_ID_AFFRE = @a
+            SELECT DISTINCT e.Id FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE v.IdAffaire = @a
             """, ct, new SqlParameter("@a", source)))
             while (await r.ReadAsync(ct)) encaissements.Add(r.GetInt32(0));
         if (encaissements.Count == 0) return (null, null, null, "Il n'y a pas de ventilation d'encaissement dans cette affaire.");
@@ -105,7 +105,7 @@ internal static class RepriseEncaissementV2
 
         int articles, nonFactures;
         await using (var r = await geste.LireAsync("""
-            SELECT COUNT(*), ISNULL(SUM(CASE WHEN ISNULL(ARTUT_NUMERO_FACTURE, '') = '' THEN 1 ELSE 0 END), 0) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a
+            SELECT COUNT(*), ISNULL(SUM(CASE WHEN ISNULL(NumeroFacture, '') = '' THEN 1 ELSE 0 END), 0) FROM fac.LigneFacture WHERE IdAffaire = @a
             """, ct, new SqlParameter("@a", source)))
         {
             await r.ReadAsync(ct);
@@ -118,10 +118,10 @@ internal static class RepriseEncaissementV2
             // Le dû se lit sur le montant des FACTURES, jamais sur la somme des articles : la TVA est arrondie par facture.
             await using (var r = await geste.LireAsync("""
                 SELECT CASE WHEN t.Facture < 0 THEN t.Ventile ELSE t.Ventile - t.Facture END
-                FROM (SELECT ISNULL((SELECT SUM(VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = @a), 0) AS Ventile,
-                             ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC)
-                                     FROM (SELECT DISTINCT ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a AND ISNULL(ARTUT_NUMERO_FACTURE, '') <> '') AS n
-                                     INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = n.ARTUT_NUMERO_FACTURE), 0) AS Facture) AS t
+                FROM (SELECT ISNULL((SELECT SUM(Montant) FROM fac.Ventilation WHERE IdAffaire = @a), 0) AS Ventile,
+                             ISNULL((SELECT SUM(f.MontantTtc)
+                                     FROM (SELECT DISTINCT NumeroFacture FROM fac.LigneFacture WHERE IdAffaire = @a AND ISNULL(NumeroFacture, '') <> '') AS n
+                                     INNER JOIN fac.Facture AS f ON f.NumeroFacture = n.NumeroFacture), 0) AS Facture) AS t
                 """, ct, new SqlParameter("@a", source)))
             {
                 await r.ReadAsync(ct);
@@ -134,11 +134,11 @@ internal static class RepriseEncaissementV2
             return (null, null, null, "L'encaissement de cette affaire n'existe plus.");
         var ventilations = new List<VentilationReprise>();
         await using (var r = await geste.LireAsync("""
-            SELECT VENTI_ID_VENTI, VENTI_ID_CLIEN, VENTI_ID_PYEUR, VENTI_MONTANT, VENTI_DATE_VENTILATION FROM v2.VENTILATION WITH (UPDLOCK, HOLDLOCK) WHERE VENTI_ID_ENCMT = @e
+            SELECT Id, IdClient, IdPayeur, Montant, DateVentilation FROM fac.Ventilation WITH (UPDLOCK, HOLDLOCK) WHERE IdEncaissement = @e
             """, ct, new SqlParameter("@e", origine.Id)))
             while (await r.ReadAsync(ct))
-                ventilations.Add(new VentilationReprise(r.GetInt32(0), CriteresConsultation.EntierDe(r, "VENTI_ID_CLIEN"), CriteresConsultation.EntierDe(r, "VENTI_ID_PYEUR"),
-                    CriteresConsultation.Decimal(r, "VENTI_MONTANT") ?? 0m, FormeLigne.DateDe(r, "VENTI_DATE_VENTILATION")));
+                ventilations.Add(new VentilationReprise(r.GetInt32(0), CriteresConsultation.EntierDe(r, "IdClient"), CriteresConsultation.EntierDe(r, "IdPayeur"),
+                    CriteresConsultation.Decimal(r, "Montant") ?? 0m, FormeLigne.DateDe(r, "DateVentilation")));
         if (ventilations.Count > 1) return (null, null, null, "Cet encaissement est scindé en plusieurs ventilations.");
         if (origine.Montant <= 0 || ventilations.Count == 0 || ventilations[0].Montant <= 0)
             return (null, null, null, "Cet encaissement n'a pas de montant positif à reprendre.");

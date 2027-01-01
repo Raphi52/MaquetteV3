@@ -560,7 +560,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
     private async Task<string> EcritsRequete() => await Lire(
         "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.InstanceV2)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.PartieNommeeV2)) + '|' + "
         + "CONVERT(varchar(10), (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'CLOT')) + '|' + "
-        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.EvenementV2)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.FACTURE))");
+        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.EvenementV2)) + '|' + CONVERT(varchar(10), (SELECT COUNT(*) FROM fac.Facture))");
 
     /// <summary>Un refus d'une requête : 422, les champs rouges attendus (leurs clés), et RIEN d'écrit.</summary>
     private async Task RefusRequete(int idPc, Dictionary<string, string> valeurs, string quoi, params string[] champs)

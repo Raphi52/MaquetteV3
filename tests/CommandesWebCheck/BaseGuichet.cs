@@ -131,16 +131,6 @@ internal static class BancGuichet
                 INFDS_FORMAT_NON_STRUCTURE bit NULL, INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CLIENT bit NULL, INFDS_REFERENCES_CLIENT varchar(35) NULL,
                 INFDS_ALATTENTION varchar(35) NULL, INFDS_ID_ADRBS int NULL, INFDS_ID_CLIEN int NULL, INFDS_TYPE_ADRESSE varchar(1) NULL,
                 INFDS_LOT_PRET bit NULL, INFDS_LOT_TRANSMIS bit NULL);
-            CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NOT NULL,
-                ARTUT_ID_CLIEN int NULL, ARTUT_CODE_ARTICLE varchar(32) NULL, ARTUT_PRIX_UHT money NULL, ARTUT_QUANTITE smallint NULL,
-                ARTUT_MONTANT_INPI money NULL, ARTUT_MONTANT_BODACC money NULL, ARTUT_MONTANT_AUTRE money NULL, ARTUT_DATE_CREATION datetime NULL,
-                ARTUT_NUM_DEMANDE varchar(11) NULL, ARTUT_NUMERO_FACTURE varchar(25) NULL, ARTUT_LIBELLE varchar(512) NULL, ARTUT_COMMENTAIRE varchar(8000) NULL,
-                ARTUT_TAUX_TVA real NULL, ARTUT_ID_UTLST int NULL, ARTUT_ID_TITRE_LIE int NULL);
-            CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NOT NULL, FACTU_MONTANT_TTC money NULL,
-                FACTU_DATE_CREATION datetime NULL, FACTU_ID_CLIEN int NULL, FACTU_ID_UTLST int NULL, FACTU_DESIGNATION_FACTURATION varchar(255) NULL,
-                FACTU_LIGNE_ADRESSE_FACTURATION varchar(255) NULL, FACTU_SUITE_ADRESSE_FACTURATION varchar(255) NULL, FACTU_CODE_POSTAL_FACTURATION varchar(10) NULL,
-                FACTU_LOCALITE_POSTALE_FACTURATION varchar(255) NULL, FACTU_PAYS_FACTURATION varchar(3) NULL, FACTU_MONTANT_TVA money NULL,
-                FACTU_NIVEAU_RELANCE tinyint NOT NULL DEFAULT (0));
             -- Ce que lit la recherche du rapprochement (LectureEntreprisesRequi.cs), vide.
             -- fix-ok: cause mesuree : ce banc ne creait ni rcs.Arrivee, ni rcs.DemandePassage, ni le compteur ARRD (BaseGuichet.cs, DDL des lignes 102-156), donc la REQUI du guichet n'avait aucune arrivee a controler. DDL du banc DCA (PROC_DCA_INJ.sql:139-146).
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
@@ -447,7 +437,7 @@ internal static class BancGuichet
         var lp2 = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {c2}");
         var num1 = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {lp1}");
         var num2 = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {lp2}");
-        var numeroFacture = await Valeur($"SELECT FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = '{numeroRequi}'");
+        var numeroFacture = await Valeur($"SELECT NumeroFacture FROM fac.Facture WHERE NumeroDemande = '{numeroRequi}'");
         Exiger(sV == HttpStatusCode.OK && rV.Fait && !rV.Avertissement
                && rV.Message.StartsWith(GuichetCommandesWeb.FactureFaite(GuichetCommandesWeb.Validee(2, "MAN-0042")), StringComparison.Ordinal)
                && rV.Message.EndsWith(GuichetCommandesWeb.Editees(5), StringComparison.Ordinal),
@@ -485,11 +475,11 @@ internal static class BancGuichet
                   == $"{dirigeant}|Jean MARTIN|M|DEST-1|Mme Y|3190802|M Jean MARTIN|8 place DES DIRIGEANTS|13990 FONTVIEILLE",
             $"les clients sur la REQUI : le facturé sur la demande, le destinataire dans INFO_DESTINATAIRE (son adresse par défaut, ses références)");
         var articles = await Lignes($"""
-            SELECT CONCAT(a.ARTUT_CODE_ARTICLE, ' x', a.ARTUT_QUANTITE, ' ', CONVERT(varchar(20), a.ARTUT_MONTANT_TTC), ISNULL(' <' + t.ARTUT_CODE_ARTICLE, ''),
-                          ISNULL(' «' + a.ARTUT_COMMENTAIRE + '»', ''))
-            FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE
-            WHERE a.ARTUT_NUM_DEMANDE = '{numeroRequi}' AND a.ARTUT_ID_AFFRE = {affaire} AND a.ARTUT_ID_CLIEN = 3190701 AND a.ARTUT_NUMERO_FACTURE = '{numeroFacture}'
-            ORDER BY CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN a.ARTUT_ID_ARTUT ELSE a.ARTUT_ID_TITRE_LIE END, a.ARTUT_ID_ARTUT
+            SELECT CONCAT(a.CodeArticle, ' x', a.Quantite, ' ', CAST(a.MontantTtc AS decimal(19,2)), ISNULL(' <' + t.CodeArticle, ''),
+                          ISNULL(' «' + a.Commentaire + '»', ''))
+            FROM fac.LigneFacture AS a LEFT JOIN fac.LigneFacture AS t ON t.Id = a.IdLigneLiee
+            WHERE a.NumeroDemande = '{numeroRequi}' AND a.IdAffaire = {affaire} AND a.IdClient = 3190701 AND a.NumeroFacture = '{numeroFacture}'
+            ORDER BY CASE WHEN a.IdLigneLiee IS NULL THEN a.Id ELSE a.IdLigneLiee END, a.Id
             """);
         string[] attendus = ["REQUI x1 0.00 «BETA GUICHET SAS»", "212 x1 1.56 <REQUI", "801 x1 1.26 <REQUI", "REQUI x1 0.00 «BETA GUICHET SAS»",
                              "24-1 x1 1.30 <REQUI", "24-2 x1 1.30 <REQUI", "801 x1 1.26 <REQUI", "PNVFE x2 0.00 «ALPHA GUICHET SARL»",
@@ -497,8 +487,8 @@ internal static class BancGuichet
         Exiger(articles.SequenceEqual(attendus),
             $"les articles sur la REQUI et son affaire, au client facturé, rattachés à la facture : les familles de certificats (REQUI, 212, 801 ; "
             + $"REQUI, 24-1, 24-2, 801), puis le titre de l'état (PNVFE et sa composition) et son 802, chacun lié à son titre (lu : {string.Join(" ; ", articles)})");
-        Exiger(await Valeur($"SELECT CONCAT(FACTU_ID_CLIEN, '|', CONVERT(varchar(20), FACTU_MONTANT_TTC), '|', CONVERT(varchar(20), FACTU_MONTANT_TVA), '|', FACTU_DESIGNATION_FACTURATION) "
-                            + $"FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '{numeroFacture}'") == "3190701|21.46|3.58|PM CABINET GUICHET"
+        Exiger(await Valeur($"SELECT CONCAT(IdClient, '|', CAST(MontantTtc AS decimal(19,2)), '|', CAST(MontantTva AS decimal(19,2)), '|', NomFacturation) "
+                            + $"FROM fac.Facture WHERE NumeroFacture = '{numeroFacture}'") == "3190701|21.46|3.58|PM CABINET GUICHET"
                && numeroFacture.StartsWith("V3-", StringComparison.Ordinal)
                && await Valeur($"SELECT CAST(EstFacturee AS int) FROM rcs.DemandeLiee WHERE Id = {requi}") == "1"
                && rV.Ids.Contains(numeroFacture),
@@ -516,7 +506,7 @@ internal static class BancGuichet
         Exiger(sNf == HttpStatusCode.OK && rNfv.Message == $"{GuichetCommandesWeb.Validee(1, "MAN-0043")} {GuichetCommandesWeb.Editees(1)}"
                && (await Demande(int.Parse(requiNf, CultureInfo.InvariantCulture))).StartsWith("REQUI|V|0|", StringComparison.Ordinal)
                && await Valeur($"SELECT COUNT(*) FROM jeu.DemandeurV2 WHERE X_EXPRM_ID_DMND = {requiNf}") == "0"
-               && await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requiNf})") == "0"
+               && await Valeur($"SELECT COUNT(*) FROM fac.LigneFacture WHERE fac.LigneFacture.NumeroDemande = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requiNf})") == "0"
                && await Valeur($"SELECT CONCAT(TypeCommande, '|', CAST(EstAuGuichet AS int)) FROM rcs.Commande WHERE IdDemande = {requiNf}") == "PV|1"
                && await Valeur("SELECT CONCAT(INFDS_TYPE_ADRESSE, '|', INFDS_REFERENCES_CLIENT) FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_CLIEN = 3190704") == "T|T-1",
             $"NON FACTURABLE sans client facturé (un destinataire, remise au guichet) : validée, REQUI close, ni EXPRIMER ni article, COMMANDE au "
@@ -530,7 +520,7 @@ internal static class BancGuichet
         Exiger(sAb == HttpStatusCode.OK && rAbv.Avertissement
                && rAbv.Message.StartsWith(GuichetCommandesWeb.ArticleAbsent(GuichetCommandesWeb.Validee(1, "MAN-0044"), "PNXE"), StringComparison.Ordinal)
                && (await Demande(int.Parse(requiAb, CultureInfo.InvariantCulture))).StartsWith("REQUI|Q|1|", StringComparison.Ordinal)
-               && await Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requiAb})") == "0"
+               && await Valeur($"SELECT COUNT(*) FROM fac.LigneFacture WHERE fac.LigneFacture.NumeroDemande = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requiAb})") == "0"
                && await Valeur($"SELECT COUNT(*) FROM jeu.DemandeurV2 WHERE X_EXPRM_ID_DMND = {requiAb}") == "1",
             $"un titre absent des tarifs (Facture_ArticleAbsent) : la saisie reste validée, aucun article, la REQUI reste ouverte (lu : « {rAbv.Message} »)");
 

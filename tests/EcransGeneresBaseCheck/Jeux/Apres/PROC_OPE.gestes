@@ -78,8 +78,8 @@ controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':'
 controle: SELECT IIF(EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', nouvelle ordonnance du banc'), 1, 0) FROM jeu.EvenementV2 JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = EVNPR_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001' AND EVNPR_CODE_EVE_PRO = 'NOP2' => 1
 controle: SELECT CONCAT(Etat, '|', Nom, '|', IIF(Numeros LIKE '2026OB00001 2026%', 1, 0), '|', CAST(EstFacturee AS int), '|', IIF(ValideeLe IS NULL, 0, 1), '|', (SELECT STRING_AGG(Nature, ',') WITHIN GROUP (ORDER BY Nature) FROM jeu.DemandeObjet WHERE IdDemande = Id)) FROM rcs.DemandeLiee WHERE CodeFonction = 'OPE' AND NumeroIndicatif = '2026OB00001' => V|OPE DEMANDEUR|1|1|1|Decision,Evenement,Instance
 controle: SELECT STRING_AGG(CONCAT(DMNED_LIBELLE_DOCUMENT, ':', DMNED_CODE_ENTITE_SOURCE, ':', CAST(DMNED_IMPRESSION AS int)), ',') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION JOIN rcs.DemandeLiee ON Id = DMNED_ID_DMND WHERE NumeroIndicatif = '2026OB00001' AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' => Ord. report du banc:DECI_JUDICIAIRE:0
-controle: SELECT CONCAT(FACTU_REFERENCES_CLIENT, '|', c.Nom, '|', (SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE, ' ', ARTUT_COMMENTAIRE), ',') FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = FACTU_NUMERO_FACTURE)) FROM v2.FACTURE JOIN rcs.DemandeLiee ON NumeroDemande = FACTU_NUM_DEMANDE JOIN fac.ClientNomme AS c ON c.Id = FACTU_ID_CLIEN WHERE NumeroIndicatif = '2026OB00001' => 2026OB00001|OPE DEMANDEUR|18-OPREQDASx1 OPE DEMANDEUR
-controle: SELECT IIF((SELECT PRT_ID_ADRBS FROM jeu.PartieNommeeV2 JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = PRT_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001') = (SELECT a.IdAdresse FROM fac.AdresseDeClient AS a JOIN v2.FACTURE ON FACTU_ID_CLIEN = a.IdClient WHERE FACTU_REFERENCES_CLIENT = '2026OB00001'), 1, 0) => 1
+controle: SELECT CONCAT(fac.Facture.ReferenceClient, '|', c.Nom, '|', (SELECT STRING_AGG(CONCAT(fac.LigneFacture.CodeArticle, 'x', fac.LigneFacture.Quantite, ' ', fac.LigneFacture.Commentaire), ',') FROM fac.LigneFacture WHERE fac.LigneFacture.NumeroFacture = fac.Facture.NumeroFacture)) FROM fac.Facture JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = fac.Facture.NumeroDemande JOIN fac.ClientNomme AS c ON c.Id = fac.Facture.IdClient WHERE d.NumeroIndicatif = '2026OB00001' => 2026OB00001|OPE DEMANDEUR|18-OPREQDASx1 OPE DEMANDEUR
+controle: SELECT IIF((SELECT PRT_ID_ADRBS FROM jeu.PartieNommeeV2 JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = PRT_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001') = (SELECT a.IdAdresse FROM fac.AdresseDeClient AS a JOIN fac.Facture ON fac.Facture.IdClient = a.IdClient WHERE fac.Facture.ReferenceClient = '2026OB00001'), 1, 0) => 1
 ---
 # 7. Un défendeur avec copie, un intervenant et un deuxième demandeur ; décision REJETÉE : OPREQ (pas de dépôt), puis OPREQSUP x 2 (deux demandeurs
 #    et un défendeur, moins un) ; nom courant « demandeur # défendeur » ; répertoire absent (le code affaire n'en veut pas).
@@ -104,7 +104,7 @@ contient: Ordonnance présidentielle 2026OB00002 enregistrée
 controle: SELECT STRING_AGG(CONCAT(PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, ':', PRT_DESIGNATION, ':', CAST(PRT_COPIE_DECISION AS int)), ',') WITHIN GROUP (ORDER BY PRT_ID_PRT) FROM jeu.PartieNommeeV2 JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = PRT_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00002' => D1:OPE DEMANDEUR:1,D2:OPE SECOND:1,F1:OPE DEFENDEUR:1,I1:OPE INTERVENANT:1
 controle: SELECT CONCAT(INSTN_NOM_COURANT, '|', ISNULL(INSTN_NUM_REP_GENERAL, 'sans')) FROM jeu.InstanceV2 WHERE INSTN_NUM_ROLE = '2026OB00002' => OPE DEMANDEUR # OPE DEFENDEUR|sans
 controle: SELECT DCJDC_SENS_GENERAL FROM jeu.DecisionV2 JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = DCJDC_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00002' => REJTT
-controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, 'x', ARTUT_QUANTITE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE JOIN rcs.DemandeLiee ON NumeroDemande = ARTUT_NUM_DEMANDE WHERE NumeroIndicatif = '2026OB00002' => 18-OPREQx1,18-OPREQSUPx2
+controle: SELECT STRING_AGG(CONCAT(fac.LigneFacture.CodeArticle, 'x', fac.LigneFacture.Quantite), ',') WITHIN GROUP (ORDER BY fac.LigneFacture.Id) FROM fac.LigneFacture JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = fac.LigneFacture.NumeroDemande WHERE d.NumeroIndicatif = '2026OB00002' => 18-OPREQx1,18-OPREQSUPx2
 ---
 # 8. « Ne pas facturer », et une ligne d'autre partie illisible refusée à son champ (jumeau : bloc 7).
 geste: Creer
@@ -116,7 +116,7 @@ valeur: Demandeur › Désignation = OPE SANS FACTURE
 valeur: Facturation › Mode de facturation = Ne pas facturer
 resultat: fait
 contient: sans facture
-controle: SELECT CONCAT(CAST(EstFacturee AS int), '|', (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = NumeroDemande)) FROM rcs.DemandeLiee WHERE NumeroIndicatif = '2026OB00003' => 0|0
+controle: SELECT CONCAT(CAST(EstFacturee AS int), '|', (SELECT COUNT(*) FROM fac.LigneFacture WHERE fac.LigneFacture.NumeroDemande = rcs.DemandeLiee.NumeroDemande)) FROM rcs.DemandeLiee WHERE NumeroIndicatif = '2026OB00003' => 0|0
 ---
 # 9. Un code affaire facturé à la main (OPE_LISTE_CODE_AFFAIRE_FACT_MANUELLE) : aucun article proposé, donc aucune facture ; le demandeur sans adresse
 #    est accepté (jumeau du bloc 5).
@@ -150,7 +150,7 @@ valeur: Tribunal digital › Motif du rejet = Pièces manquantes
 resultat: fait
 contient: Requête du tribunal digital D2614020003 refusée dans la base du greffe, sans instance
 controle: SELECT CONCAT(Etat, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', DTDCREFO_TYPE_REJET, '|', DTDCREFO_MOTIF_REJET, '|', ISNULL(CAST(DTDCREFO_ID_INSTN AS varchar(10)), 'sans'), '|', (SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_AFFRE = IdAffaire)) FROM rcs.DemandeLiee JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ON DTDCREFO_ID_DMND = Id WHERE Id = 1402003 => O|R|REFUS_GREFFE|Pièces manquantes|sans|0
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2614020003' => 18-OPREQREFUS
+controle: SELECT STRING_AGG(CodeArticle, ',') FROM fac.LigneFacture WHERE NumeroDemande = 'D2614020003' => 18-OPREQREFUS
 ---
 # 12. Déjà traitée : elle ne se reprend pas. Jumeau : bloc 13 (l'autre requête).
 geste: Creer
@@ -262,7 +262,7 @@ valeur: Facturation › Articles = 18-OPREQ
 valeur: Facturation › Articles = 802
 resultat: fait
 controle: SELECT e.DMNED_ADRESSE_MAIL_DESTINATAIRE FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom LIKE 'OPE NOMMEE%' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => seule@avocat.test
-controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.Nom LIKE 'OPE NOMMEE%' => 18-OPREQ,802
+controle: SELECT STRING_AGG(a.CodeArticle, ',') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Nom LIKE 'OPE NOMMEE%' => 18-OPREQ,802
 ---
 # 27. Un greffe d'immatriculation inconnu. Jumeau : bloc 25.
 geste: Creer
@@ -295,7 +295,7 @@ valeur: Facturation › Articles = 802
 valeur: Facturation › Sans frais postaux = true
 resultat: fait
 controle: SELECT e.DMNED_ADRESSE_MAIL_DESTINATAIRE FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom LIKE 'OPE COURRIEL%' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => depot@client.test
-controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.Nom LIKE 'OPE COURRIEL%' => 18-OPREQ
+controle: SELECT STRING_AGG(a.CodeArticle, ',') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Nom LIKE 'OPE COURRIEL%' => 18-OPREQ
 ---
 # 29. « Celle de la requête seulement » : la notification (NOP) n'a ni pièce ni code-barre, la requête (OPPIECES) garde les siens et le lien 2V de la demande (6766067, 6758198 et 6689396).
 geste: Creer

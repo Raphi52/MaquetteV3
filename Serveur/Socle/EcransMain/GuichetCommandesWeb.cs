@@ -531,7 +531,7 @@ public static class GuichetCommandesWeb
             if (absent is not null) message = ArticleAbsent(bandeau, absent);
             else
             {
-                await EcrireArticlesAsync(geste, lignes, affaire, numeroRequi, facture!.Id, operateur, ct);
+                await EcrireArticlesAsync(geste, lignes, affaire, numeroRequi, facture!.Id, ct);
                 articles = lignes.Select(l => new { l.Code, l.Quantite, l.Ttc }).ToArray();
                 const string Point = "FactureGuichet";
                 await geste.Transaction.SaveAsync(Point, ct);
@@ -799,25 +799,22 @@ public static class GuichetCommandesWeb
 
     /// <summary>Les articles sur la REQUI et son affaire, au client facturé, dans l'ordre où la facture les imprime (ARTUT_ID_ARTUT, Editions/Facture.cs) :
     /// chaque titre, que le tarif rend toujours avant les siens, puis les articles liés à lui, comme RIG v2.</summary>
-    internal static async Task EcrireArticlesAsync(GesteEnCours geste, List<LigneArticle> lignes, int affaire, string numeroRequi, int client, int? operateur,
-                                                  CancellationToken ct)
+    internal static async Task EcrireArticlesAsync(GesteEnCours geste, List<LigneArticle> lignes, int affaire, string numeroRequi, int client, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ARTICLE_UTILISE", ct);
+        var compte = await DemandesRcs.CompteAsync(geste, ct);
         var ids = new int?[lignes.Count];
         for (var i = 0; i < lignes.Count; i++)
         {
             var l = lignes[i];
             var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
             {
-                ["ARTUT_ID_AFFRE"] = affaire, ["ARTUT_NUM_DEMANDE"] = numeroRequi, ["ARTUT_CODE_ARTICLE"] = l.Code, ["ARTUT_DATE_CREATION"] = geste.Maintenant,
-                ["ARTUT_ID_CLIEN"] = client, ["ARTUT_QUANTITE"] = checked((short)l.Quantite), ["ARTUT_PRIX_UHT"] = l.PrixUht, ["ARTUT_TAUX_TVA"] = (float)l.Taux,
-                ["ARTUT_MONTANT_BODACC"] = l.Bodacc, ["ARTUT_MONTANT_INPI"] = l.Inpi, ["ARTUT_MONTANT_AUTRE"] = l.Autre, ["ARTUT_MONTANT_TTC"] = l.Ttc,
-                ["ARTUT_LIBELLE"] = l.Libelle, ["ARTUT_COMMENTAIRE"] = l.Commentaire, ["ARTUT_ID_UTLST"] = operateur,
-                ["ARTUT_ID_TITRE_LIE"] = l.Titre is { } t ? ids[t] : null,
+                ["IdAffaire"] = affaire, ["NumeroDemande"] = numeroRequi, ["CodeArticle"] = l.Code, ["CreeLe"] = geste.Maintenant,
+                ["IdClient"] = client, ["Quantite"] = checked((short)l.Quantite), ["PrixUnitaire"] = l.PrixUht, ["TauxTva"] = (decimal)l.Taux,
+                ["MontantBodacc"] = l.Bodacc, ["MontantInpi"] = l.Inpi, ["MontantAutre"] = l.Autre, ["MontantTtc"] = l.Ttc,
+                ["Libelle"] = l.Libelle, ["Commentaire"] = l.Commentaire, ["IdCompte"] = compte,
+                ["IdLigneLiee"] = l.Titre is { } t ? ids[t] : null,
             };
-            ids[i] = await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT",
-                valeurs.Where(v => colonnes.Contains(v.Key) && (v.Key != "ARTUT_COMMENTAIRE" || v.Value is not null))
-                       .ToDictionary(v => v.Key, v => v.Value), ct);
+            ids[i] = await geste.InsererAsync("fac.LigneFacture", "Id", valeurs, ct);
         }
     }
 

@@ -171,7 +171,7 @@ public sealed class ReglesDemandes : IReglesImport
                 new($"{Code} NOT IN ({string.Join(", ", Sequenceurs.Select(s => $"'{s.Code}'"))})", "mandataire, juge, audience... : aucune edition ni aucun ecran de la V3 ne va de la demande a cet objet"),
             ],
             ColonnesEcartees = [new(Valeur, "la valeur en texte, devenue la cle de l'objet (la colonne de sa sorte)", ColonneEcartee.Toutes)],
-        }, ("IdDemande", null), ("IdDossier", LienImport.SelonLaLigne), ("IdAction", null), ("IdSurete", null), ("IdIdentite", "ENTREPRISE"), ("IdDemandeCasier", null), ("IdDemandeVisee", null),
+        }, ("IdDemande", null), ("IdEncaissement", null), ("IdDossier", LienImport.SelonLaLigne), ("IdAction", null), ("IdSurete", null), ("IdIdentite", "ENTREPRISE"), ("IdDemandeCasier", null), ("IdDemandeVisee", null),
         ("IdProcedure", null), ("IdPrevention", null), ("IdMesure", null), ("IdEvenement", null), ("IdInstance", null), ("IdDecision", null));
 
     // ------------------------------------------------------------------------------------------------ Une demande et une autre

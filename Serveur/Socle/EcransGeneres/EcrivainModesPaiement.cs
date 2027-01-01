@@ -112,7 +112,7 @@ internal sealed class EcrivainModesPaiement : IEcrivainEcran
     }
 
     private static Task<int> EncaissementsAsync(GesteEnCours geste, string code, CancellationToken ct)
-        => CompterAsync(geste, "SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_MODE_PAIEMENT = @v", ("@v", code), ct);
+        => CompterAsync(geste, "SELECT COUNT(*) FROM fac.Encaissement WHERE ModePaiement = @v", ("@v", code), ct);
 
     /// <summary>L'id de la banque choisie (« SELECT BANQU_ID_BANQU FROM BANQUE WHERE BANQU_CODE = », l. 339) ; null : « Aucune ».</summary>
     private static async Task<(int? Id, string? Refus)> BanqueAsync(GesteEnCours geste, Mode m, CancellationToken ct)

@@ -50,9 +50,9 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
                u.Encaissements, u.PlusAncien, u.PlusRecent
         FROM fac.ModePaiement AS m
         LEFT JOIN fac.Banque AS b ON b.Id = m.IdBanque
-        LEFT JOIN (SELECT e.ENCMT_MODE_PAIEMENT AS Mode, COUNT(*) AS Encaissements, MIN(e.ENCMT_DATE_ENCAISSEMENT) AS PlusAncien,
-                          MAX(e.ENCMT_DATE_ENCAISSEMENT) AS PlusRecent
-                   FROM v2.ENCAISSEMENT AS e GROUP BY e.ENCMT_MODE_PAIEMENT) AS u ON u.Mode = m.Code
+        LEFT JOIN (SELECT e.ModePaiement AS Mode, COUNT(*) AS Encaissements, MIN(e.DateEncaissement) AS PlusAncien,
+                          MAX(e.DateEncaissement) AS PlusRecent
+                   FROM fac.Encaissement AS e GROUP BY e.ModePaiement) AS u ON u.Mode = m.Code
         WHERE 1 = 1 /*filtres*/
         ORDER BY m.Code
         """;
@@ -116,8 +116,8 @@ internal sealed class LecteurModesPaiement : IRechercheEcran, IFicheEcran
                    u.Encaissements, u.PlusAncien, u.PlusRecent
             FROM fac.ModePaiement AS m
             LEFT JOIN fac.Banque AS b ON b.Id = m.IdBanque
-            OUTER APPLY (SELECT COUNT(*) AS Encaissements, MIN(e.ENCMT_DATE_ENCAISSEMENT) AS PlusAncien, MAX(e.ENCMT_DATE_ENCAISSEMENT) AS PlusRecent
-                         FROM v2.ENCAISSEMENT AS e WHERE e.ENCMT_MODE_PAIEMENT = m.Code) AS u
+            OUTER APPLY (SELECT COUNT(*) AS Encaissements, MIN(e.DateEncaissement) AS PlusAncien, MAX(e.DateEncaissement) AS PlusRecent
+                         FROM fac.Encaissement AS e WHERE e.ModePaiement = m.Code) AS u
             WHERE m.Code = @id
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;

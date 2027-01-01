@@ -8,8 +8,8 @@
 --   239012 : un chèque de BQ22M et un de BQ22S -> deux banques : l'anomalie de RIG v2, la ligne est rouge ;
 --   239013 : un chèque de BQ22M le 12/05/2011 (80,00) -> groupé comme son mode : une ligne de banque.
 EXEC sp_executesql N'
-INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_NUMERO_TITRE, ENCMT_MODE_PAIEMENT,
-                             ENCMT_DATE_COMPTABILISATION, ENCMT_REMIS, ENCMT_ID_BANQU) VALUES
+INSERT INTO jeu.Encaissement (Id, Montant, DateEncaissement, NomPayeur, NumeroTitre, ModePaiement,
+                             DateComptabilisation, NumeroRemise, IdBanque) VALUES
     (2390201, 150, ''20110510 10:00'', ''PAYEUR P23A'', ''P23CH01'', ''L22CH'', NULL, 239011, 2268902),
     (2390202, 50, ''20110511 11:00'', ''PAYEUR P23B'', ''P23CH02'', ''L22CH'', NULL, 239011, 2268902),
     (2390203, 30, ''20110510 10:00'', ''PAYEUR P23C'', ''P23CH03'', ''L22CH'', NULL, 239012, 2268902),

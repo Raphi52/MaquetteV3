@@ -103,6 +103,20 @@ public sealed class BasesDuPassage : IAsyncDisposable
                 WHERE p.PREVE_ID_RPRTR IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.ENTREPRISE AS e WHERE e.ENTRP_ID_RPRTR = p.PREVE_ID_RPRTR);
                 SET IDENTITY_INSERT dbo.ENTREPRISE OFF;
                 """, ct);
+            // Meme cause (lot 7) : une facture y cite un client, une ligne de memoire du Tresor une decision et une lettre de reclamation une facture restes sur RIG_DEV, ou aucun n'en manque
+            // (mesure le 31/12/2026). La V3 en fait des cles (fac.Facture, fac.LigneDemandeTresor, fac.FraisAFacturer) : le client absent (obligatoire) devient une fiche
+            // sans contenu, les deux autres liens sont retires (rien a montrer, comme avant).
+            await ExecuterAsync(bases.ConnexionCopie, """
+                SET IDENTITY_INSERT dbo.CLIENT ON;
+                INSERT dbo.CLIENT (CLIEN_ID_CLIEN, CLIEN_TYPE, CLIEN_STATUT, CLIEN_CIVILITE, CLIEN_NOM)
+                SELECT DISTINCT f.FACTU_ID_CLIEN, 'D', 'A', 'PM', 'CLIENT HORS DE LA COPIE' FROM dbo.FACTURE AS f
+                WHERE NOT EXISTS (SELECT 1 FROM dbo.CLIENT AS c WHERE c.CLIEN_ID_CLIEN = f.FACTU_ID_CLIEN);
+                SET IDENTITY_INSERT dbo.CLIENT OFF;
+                UPDATE l SET OTJLI_ID_DCJDC = NULL FROM dbo.OTIJ_LIGNE AS l
+                WHERE l.OTJLI_ID_DCJDC IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_DCJDC = l.OTJLI_ID_DCJDC);
+                UPDATE r SET RRAFA_NUMERO_FACTURE = NULL FROM dbo.RECLAMATION_REFUS_A_FACTURER AS r
+                WHERE r.RRAFA_NUMERO_FACTURE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = r.RRAFA_NUMERO_FACTURE);
+                """, ct);
             // L'agent des temoins lit TOUT : la fonction « Commandes web », nee dans la V3, n'est donnee a personne dans une base transferee, et
             // ses routes n'ouvrent qu'a un agent DU greffe (AdressesCommandesWeb.AutoriseAsync). Dans la copie du passage seulement.
             await ExecuterAsync(bases.ConnexionV3, """

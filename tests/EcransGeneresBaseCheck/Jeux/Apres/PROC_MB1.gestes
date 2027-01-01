@@ -34,8 +34,8 @@ controle: SELECT CONCAT(TypeMention, '|', COUNT(*)) FROM rcs.Mention WHERE IdDos
 controle: SELECT CONCAT(EstSupprime, '|', ModificationCfe, '|', Ordre, '|', IdAction) FROM rcs.DirigeantNomme WHERE Id = 3201002 => 1|P|100001|3201001
 controle: SELECT CONCAT(g.Fonction, '|', g.Ordre, '|', g.Patronyme) FROM rcs.DirigeantNomme AS g WHERE g.IdAction = 3201001 AND g.ModificationCfe = 'N' => DG|2|NOUVEAU
 controle: SELECT Registre FROM rcs.DemandeCasierNommee WHERE IdAction = 3201001 => IRC
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001001' => 26-RCMPM,26-44,833,26-52
-controle: SELECT CONCAT(CAST(ARTUT_PRIX_UHT AS decimal(9,2)), '|', CAST(ARTUT_MONTANT_TTC AS decimal(9,2))) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001001' AND ARTUT_CODE_ARTICLE = '833' => 0.00|116.00
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632001001' => 26-RCMPM,26-44,833,26-52
+controle: SELECT CONCAT(CAST(PrixUnitaire AS decimal(9,2)), '|', CAST(MontantTtc AS decimal(9,2))) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632001001' AND CodeArticle = '833' => 0.00|116.00
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201001 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 3201001 => B0003|MODIF|Modification de l'administration.
 controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rcs.Action AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML_DET AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3201001 => DURAND Julie n'est plus directeur général. / NOUVEAU Jean Marc nom d'usage : NOUVEAU devient directeur général. / AS MB1 HOLDING devient président représenté(e) par LEMAIRE Paul nom d'usage : LEMAIRE.
@@ -62,7 +62,7 @@ controle: SELECT CONCAT(TypeEvenement, '|', Texte) FROM rcs.EvenementRegistre WH
 controle: SELECT STRING_AGG(CONCAT(TypeAdresse, '|', EstSupprime, '|', Ordre), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE Id IN (3201001, 3201002) => ASM|1|100001,AEPM|1|100001
 controle: SELECT STRING_AGG(CONCAT(e.TypeAdresse, '|', e.Nic, '|', e.Ordre, '|', a.NomVoie), ',') WITHIN GROUP (ORDER BY e.Id) FROM rcs.Etablissement AS e JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse WHERE e.IdActionOuverture = 3201002 => SPM|00025|1|du Nouveau Siège,EPM|00025|1|du Nouveau Siège
 controle: SELECT COUNT(*) FROM rcs.Etablissement AS e JOIN rcs.Activite AS t ON t.IdEtablissement = e.Id WHERE e.IdActionOuverture = 3201002 AND t.Id <> 3201001 AND t.ActiviteDeclaree = 'Commerce de gros de fournitures' => 1
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001002' => 26-RCMPM,26-44,833,26-52
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632001002' => 26-RCMPM,26-44,833,26-52
 controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', d.NomVoie) FROM rcs.Action AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN rcs.Adresse AS d ON d.Id = x.BDCRCX_ID_ADRBS_SP WHERE a.Id = 3201002 => Nouveau siège.|du Nouveau Siège
 ---
 # CAPI (D2632001003, guichet, sans action : un numéro d'arrivée RA1 est donné) : le capital passe de 10 000 à 25 000 EUR. Comme la CAPI
@@ -95,7 +95,7 @@ contient: ; passage CFE greffe (liasse M2, liaison G9201
 contient: à émettre en EDI, signé par M. MARTIN Paul André (Représentant légal)). Non repris par la V3 : la liasse CFE (XML) d'un passage du guichet
 controle: SELECT CONCAT(p.CentreFormalites, '|', p.TypeLiasse, '|', CAST(p.EstTransmisEdi AS int), '|', CAST(p.EstDirect AS int), '|', CASE WHEN p.NumeroLiaison = d.NumeroLiaison AND p.NumeroLiaison LIKE 'G9201%' THEN 'liaison' ELSE ISNULL(p.NumeroLiaison, 'null') END, '|', CASE WHEN CAST(p.DateCfe AS date) = CAST(GETDATE() AS date) THEN 'le jour' ELSE 'autre' END) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe WHERE d.Id = 3201003 => G|M2|1|0|liaison|le jour
 controle: SELECT CONCAT(p.Signataire, '|', p.QualiteSignataire, '|', p.LieuSignature, '|', p.Correspondant, '|', CASE WHEN p.IdAdresseCorrespondance IS NULL OR p.IdAdresseSignataire IS NULL THEN 'adresse manquante' WHEN p.IdAdresseSignataire = p.IdAdresseCorrespondance THEN 'meme adresse' ELSE 'autre adresse' END, '|', CAST(p.EstIncomplet AS int), CAST(p.EstNonDiffusable AS int)) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe WHERE d.Id = 3201003 => M. MARTIN Paul André|Représentant légal|Grenoble|MB1 ALPHA DISTRIBUTION|autre adresse|00
-controle: SELECT CONCAT(CAST(ARTUT_PRIX_UHT AS decimal(9,2)), '|', CAST(ARTUT_MONTANT_TTC AS decimal(9,2))) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632001003' AND ARTUT_CODE_ARTICLE = '833' => 0.00|116.00
+controle: SELECT CONCAT(CAST(PrixUnitaire AS decimal(9,2)), '|', CAST(MontantTtc AS decimal(9,2))) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632001003' AND CodeArticle = '833' => 0.00|116.00
 controle: SELECT CONCAT(CAST(MontantCapital AS int), '|', MonnaieCapital, '|', EstCapitalVariable) FROM rcs.InscritMoral WHERE IdDossier = 3201001 => 25000|EUR|0
 controle: SELECT COUNT(*) FROM rcs.DossierMorale WHERE IdDossier = 3201001 AND EstCapitalVariable IS NOT NULL => 1
 controle: SELECT CONCAT(e.TypeEvenement, '|', e.Texte) FROM rcs.DemandeLiee AS d JOIN rcs.EvenementRegistre AS e ON e.IdAction = d.IdAction WHERE d.Id = 3201003 => CAPI|Décision sur la modification du capital social du 25/11/2026
@@ -183,7 +183,7 @@ controle: SELECT CONCAT(e.TypeEvenement, '|', CAST(e.EstObjetDepot AS int), '|',
 controle: SELECT CONCAT(m.TypeMention, '|', CAST(m.EstDiffusable AS int), '|', CAST(m.EstDiffusableHistorique AS int)) FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 3200911 => DOMID|0|1
 controle: SELECT CONCAT(g.ModificationCfe, '|', CAST(g.EstSupprime AS int), '|', g.Ordre, '|', CONVERT(varchar(10), g.DateEffetModification, 103), '|', CONCAT_WS(' ', a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite), '|', CASE WHEN g.IdAction = d.IdAction THEN 'action de la demande' ELSE 'autre action' END) FROM rcs.DirigeantNomme AS g JOIN rcs.Adresse AS a ON a.Id = g.IdAdresse JOIN rcs.DemandeLiee AS d ON d.Id = 3200911 WHERE g.Id = 3201001 => M|0|1|28/11/2026|14 BD des Déménagés 38000 GRENOBLE|action de la demande
 controle: SELECT CONCAT(COALESCE(CAST(a.IdDepot AS varchar(20)), 'sans dépôt'), '|', COALESCE(CAST(a.IdAnnonceBodacc AS varchar(20)), 'sans annonce')) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = 3200911 => sans dépôt|sans annonce
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632000911' => 26-RCMPM,26-44
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632000911' => 26-RCMPM,26-44
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200911 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:4
 controle: SELECT CONCAT(EtatDossier, '|', CASE WHEN CAST(ModifieLe AS date) = CAST(GETDATE() AS date) THEN 'mis à jour le jour' ELSE CONVERT(varchar(10), ModifieLe, 103) END) FROM rcs.Dossier WHERE Id = 3201001 => 1|mis à jour le jour
 ---
@@ -223,7 +223,7 @@ controle: SELECT CONCAT(CONVERT(varchar(10), DateDissolution, 103), '|', CASE WH
 controle: SELECT CONCAT(ModificationCfe, '|', CAST(EstSupprime AS int), '|', Ordre, '|', CONVERT(varchar(10), DateFin, 103), '|', IdAction) FROM rcs.DirigeantNomme WHERE Id = 3200901 => F|1|100001|30/11/2026|3200901
 controle: SELECT CONCAT(g.Fonction, '|', g.AncienneFonction, '|', g.Ordre, '|', g.NumeroInfogreffe, '|', CAST(g.EstSupprime AS int), '|', CONVERT(varchar(10), g.DateEffetModification, 103), '|', g.IdAdresse, '|', g.Patronyme) FROM rcs.DirigeantNomme AS g WHERE g.IdAction = 3200901 AND g.ModificationCfe = 'Z' => LIQ|GERAN|1|2|0|30/11/2026|3201504|LEROY
 controle: SELECT COUNT(*) FROM rcs.DemandeCasierNommee WHERE IdAction = 3200901 => 0
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632000912' => 26-RCMPM,26-44,833,26-52
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632000912' => 26-RCMPM,26-44,833,26-52
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200912 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_DESCRIPTIF, '|', CAST(x.BDCRCX_MONTANT AS int), '|', x.BDCRCX_MONNAIE) FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 3200901 => B0003|Cessation d'activité de la société. Dissolution de la société. Modification de l'administration.|5000|EUR
 controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rcs.Action AS a JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML_DET AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3200901 => LEROY Marc nom d'usage : LEROY n'est plus gérant. / LEROY Marc nom d'usage : LEROY devient liquidateur.
@@ -271,7 +271,7 @@ controle: SELECT CONCAT(Denomination, '|', AncienneDenomination, '|', FormeJurid
 controle: SELECT CONCAT(e.Denomination, '|', e.FormeJuridique) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = 3201001 => ALPHA DISTRIBUTION GROUPE|SAS
 # (la société a deux noms, celui du greffe et celui qu'elle déclare au registre : chacun garde l'ancien et prend le nouveau ; lot 26, 23/12/2026)
 controle: SELECT STRING_AGG(CONCAT(CONVERT(int, i.EstCourante), ':', CASE WHEN i.Denomination = 'ALPHA DISTRIBUTION GROUPE' THEN 'nouveau nom' ELSE 'ancien nom garde' END, ':', CASE WHEN i.Id = d.IdIdentite THEN 'dossier' ELSE '-' END), ' | ') WITHIN GROUP (ORDER BY i.Id) FROM rcs.Dossier AS d JOIN rcs.Identite AS c ON c.Id = d.IdIdentite JOIN rcs.Identite AS i ON i.IdPersonne = c.IdPersonne WHERE d.Id = 3201001 => 0:ancien nom garde:- | 0:ancien nom garde:- | 1:nouveau nom:dossier | 0:nouveau nom:-
-controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_COMMENTAIRE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632000913' => 26-RCMPM:MB1 ALPHA DISTRIBUTION,26-44:,833:,26-52:
+controle: SELECT STRING_AGG(CONCAT(CodeArticle, ':', Commentaire), ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632000913' => 26-RCMPM:MB1 ALPHA DISTRIBUTION,26-44:,833:,26-52:
 controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200913 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:4,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_FORME_JURIDIQUE_UTI, '|', COALESCE(CAST(x.BDCRCX_MONTANT AS varchar(20)), 'sans capital'), '|', COALESCE(CAST(x.BDCRCX_ID_ADRBS_SP AS varchar(20)), 'sans siège'), '|', (SELECT COUNT(*) FROM v2.BODACC_RCS_XML_DET AS t WHERE t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX)) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 3200913 => B0003|Modification de la dénomination.|ALPHA DISTRIBUTION GROUPE|SAS|sans capital|sans siège|0
 controle: SELECT CONCAT(EtatDossier, '|', CASE WHEN CAST(ModifieLe AS date) = CAST(GETDATE() AS date) THEN 'mis à jour le jour' ELSE CONVERT(varchar(10), ModifieLe, 103) END) FROM rcs.Dossier WHERE Id = 3201001 => 1|mis à jour le jour
@@ -477,7 +477,7 @@ valeur: Établissements › Établissements modifiés = [{"Évènements": "ENSE"
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT Enseigne FROM rcs.Etablissement WHERE IdDossier = 9030201 AND TypeAdresse = 'ESM' AND EstSupprime = 0 => LES CIMES
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2690302001' => 26-RCMPM,26-44
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2690302001' => 26-RCMPM,26-44
 controle: SELECT CONCAT(COUNT(a.IdAnnonceBodacc), '|', COUNT(a.IdDepot)) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = 9030201 => 0|0
 ---
 # Chambéry notifie l'établissement que la société y ouvre (OETSN), puis sa fermeture (FETSN) : seule la liste des immatriculations hors ressort change ; MY et 47.
@@ -488,7 +488,7 @@ valeur: Établissements › Établissements modifiés = [{"Évènements": "OETSN
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT CONCAT(CodeGreffe, '|', RTRIM(TypeRcs), '|', Ordre, '|', CAST(EstSupprimee AS int)) FROM rcs.ImmatriculationExterieure WHERE IdDossier = 9030202 => 7301|B2|1|0
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2690302002' => 26-MY,26-47
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2690302002' => 26-MY,26-47
 ---
 geste: Creer
 valeur: Demande reçue › N° de la demande = D2690302003
@@ -520,7 +520,7 @@ resultat: fait
 controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', RTRIM(e.OrigineFonds), '|', o.Nature, '|', CONVERT(int, o.Montant), '|', n.Role, '|', n.Denomination), ',') WITHIN GROUP (ORDER BY e.Id) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.IdAction LEFT JOIN rcs.OrigineFonds AS o ON o.IdEtablissement = e.Id LEFT JOIN rcs.EntourageNomme AS n ON n.IdEtablissement = e.Id WHERE d.Id = 9031401 => EC|O|A|Mutation|25000|PE|VENDEUR DU MOULIN
 controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031401 => OETSA:Ouverture d'un nouvel établissement complémentaire situé : 6 R du Moulin 38000 GRENOBLE à compter du 25/11/2026
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9031401 => A0004|VPMAS|Acte sous seing privé en date du 20/11/2026. Adresse de l'ancien propriétaire : du Vendeur 38000 GRENOBLE. Adresse du nouveau propriétaire : 4 R des Fontaines 38000 GRENOBLE. Les oppositions seront reçues dans les dix jours suivant la publication prévue à l’article L.141-12 du code de commerce.
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400001' => 26-RCMPM,26-40,26-55
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2631400001' => 26-RCMPM,26-40,26-55
 ---
 # UNE FUSION QUI AUGMENTE LE CAPITAL (FUSI, 99 fois), et un nom de domaine ajouté (NODOM, 27 fois) : la société apporteuse à l'entourage du dossier, sa phrase à la mention et à l'annonce.
 geste: Creer
@@ -536,7 +536,7 @@ controle: SELECT STRING_AGG(CONCAT(n.Role, '|', RTRIM(n.TypeRole), '|', n.Denomi
 controle: SELECT CONCAT(n.Nom, '|', n.Etat) FROM rcs.NomDomaine AS n WHERE n.IdDossier = 9031401 => lambda.example|Nouveau
 controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031402 => FUSI:Fusion ayant entrainé une augmentation de capital  : sociétés ayant participé à l'opération :  sARL - ABSORBEE 8 R du Vendeur 38000 GRENOBLE, 903 140 317 RCS GTC Grenoble, société apporteuse  avec date d'effet au 26/11/2026 / NODOM:Ajout du nom de domaine : lambda.example à compter du 26/11/2026
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9031402 => B0003|MODIF|Sociétés ayant participé à l'opération de fusion : ABSORBEE SARL RCS B 903140317, 8 R du Vendeur 38000 GRENOBLE.
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400002' => 26-RCMPM,26-44,833,26-52
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2631400002' => 26-RCMPM,26-44,833,26-52
 ---
 # UNE BRANCHE D'ACTIVITÉ ACHETÉE (ABDA, 18 fois) : le principal se ferme « M », sa copie porte la branche et sa mutation.
 geste: Creer
@@ -559,7 +559,7 @@ resultat: fait
 controle: SELECT CONCAT(RTRIM(e.TypeAdresse), '|', a.Niveau, '|', a.ActiviteDeclaree, '|', RTRIM(a.OrigineFonds), '|', o.Nature, '|', CONVERT(int, o.Montant), '|', (SELECT COUNT(*) FROM rcs.Etablissement AS x WHERE x.IdActionFermeture = d.IdAction AND RTRIM(x.Etat) = 'M')) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.IdAction JOIN rcs.Activite AS a ON a.IdEtablissement = e.Id AND a.Niveau = 'Branche' JOIN rcs.OrigineFonds AS o ON o.IdActivite = a.Id WHERE d.Id = 9031403 => EPM|Branche|Meunerie|A|Mutation|25000|1
 controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031403 => ABDA:Achat d'une branche d'activité de Meunerie sise 4 R des Fontaines 38000 GRENOBLE au prix stipulé de 25000 Euro - Vendeur : VENDEUR DU MOULIN (903140317 RCS) - Lieu des oppositions : 8 rue Neuve 38000 Grenoble - Date d'effet : 27/11/2026
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9031403 => A0004|VAAUM|Acte sous seing privé en date du 20/11/2026. Adresse de l'ancien propriétaire : du Vendeur 38000 GRENOBLE. Adresse du nouveau propriétaire : 4 R des Fontaines 38000 GRENOBLE. Les oppositions seront reçues dans les dix jours suivant la publication prévue à l’article L.141-12 du code de commerce.
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400003' => 26-RCMPM,26-44,26-55
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2631400003' => 26-RCMPM,26-44,26-55
 ---
 # LE DÉBUT D'ACTIVITÉ APRÈS UN AVIS PRÉALABLE (DAAC, 208 fois) : le fonds annoncé attend au dossier (« NQ ») ; la formalité le reprend sans rien ressaisir et le ferme (« S »), son vendeur devient le précédent exploitant.
 geste: Creer
@@ -572,7 +572,7 @@ controle: SELECT STRING_AGG(CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|'
 controle: SELECT CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', CAST(s.EstSansActivite AS int)) FROM rcs.DemandeLiee AS d JOIN rcs.Dossier AS s ON s.Id = d.IdDossier JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.IdAction WHERE d.Id = 9031404 => ANQ|S|0
 controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031404 => DAAC:Déclaration de début d'activité suite à l'achat de l'établissement sis à 8 R du Vendeur 38000 GRENOBLE au prix stipulé de 40000 Euro - Vendeur : VENDEUR DU MOULIN (903140317 RCS 3801) - Lieu des oppositions : 4 rue des Fontaines 38000 Grenoble - Date d'effet : 28/11/2026
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9031404 => B0003|MODIF|Mise en activité de la société suite à achat.
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400004' => 26-RCMPM,26-44,26-55,833
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2631400004' => 26-RCMPM,26-44,26-55,833
 ---
 # LE FONDS MIS EN LOCATION-GÉRANCE (MLGE, 34 fois) : l'établissement se ferme « L », sa copie porte son locataire-gérant, saisi à l'étape « Précédent exploitant » sans origine à dire.
 geste: Creer
@@ -587,7 +587,7 @@ resultat: fait
 controle: SELECT STRING_AGG(CONCAT(n.Role, '|', n.Denomination, '|', n.Ordre, '|', CAST(n.EstSupprime AS int), '|', RTRIM(n.ModificationCfe)), ',') WITHIN GROUP (ORDER BY n.Id) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.IdAction JOIN rcs.EntourageNomme AS n ON n.IdEtablissement = e.Id AND n.Role = 'LG' WHERE d.Id = 9031405 => LG|LE PREMIER LOCATAIRE|1|0|N
 controle: SELECT CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', RTRIM(e.Destination)) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.IdAction WHERE d.Id = 9031405 => AEPM|L|LGP
 controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031405 => MLGE:Mise en location gérance d'un établissement sis 4 R des Fontaines 38000 GRENOBLE à compter du 29/11/2026
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400005' => 26-RCMPM,26-44
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2631400005' => 26-RCMPM,26-44
 ---
 # LE LOCATAIRE-GÉRANT CHANGÉ (MLOG, 7 fois) : l'ancien reste, parti (« P », supprimé), le nouveau suit ; la mention les nomme tous les deux. ROUGE avant : « MLOG » ne s'inscrit pas encore dans la V3.
 geste: Creer
@@ -602,7 +602,7 @@ resultat: fait
 controle: SELECT STRING_AGG(CONCAT(n.Role, '|', n.Denomination, '|', n.Ordre, '|', CAST(n.EstSupprime AS int), '|', RTRIM(n.ModificationCfe)), ',') WITHIN GROUP (ORDER BY n.Id) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionOuverture = d.IdAction JOIN rcs.EntourageNomme AS n ON n.IdEtablissement = e.Id AND n.Role = 'LG' WHERE d.Id = 9031406 => LG|LE PREMIER LOCATAIRE|100001|1|P,LG|LE SECOND LOCATAIRE|1|0|N
 controle: SELECT CONCAT(RTRIM(e.TypeAdresse), '|', RTRIM(e.Etat), '|', RTRIM(e.Destination)) FROM rcs.DemandeLiee AS d JOIN rcs.Etablissement AS e ON e.IdActionFermeture = d.IdAction WHERE d.Id = 9031406 => AEPM|M|
 controle: SELECT STRING_AGG(m.TypeMention + ':' + REPLACE(REPLACE(CONVERT(nvarchar(max), m.Texte), CHAR(13), ''), CHAR(10), ' '), ' / ') FROM rcs.DemandeLiee AS d JOIN rcs.Mention AS m ON m.IdAction = d.IdAction WHERE d.Id = 9031406 => MLOG:Modification du locataire gérant : Locataire gérant partant : LE PREMIER LOCATAIRE Nouveau locataire gérant : LE SECOND LOCATAIRE à compter du 30/11/2026
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2631400006' => 26-RCMPM,26-44
+controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2631400006' => 26-RCMPM,26-44
 ---
 # LOT 23 du plan-30d57fd7 (31/12/2026) -- LES MENTIONS D'OFFICE RAPPORTÉES DE 2026 (#1895, ULT_ART_MOF.cs) : MORNR lève la radiation d'office « dossier non régularisé » (ROREG) ; le dossier redevient actif, son
 # principal rouvre ; 44 deux fois et la taxe 822, plus de lettre 806 ni d'acte 1. ROUGE avant : « MORNR » ne s'inscrit pas encore dans la V3.
@@ -613,7 +613,7 @@ valeur: Autres évènements › Autres évènements = [{"Évènement": "MORNR"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(10), DateRadiation, 103), '|', CONVERT(char(10), DateCessation, 103), '|', (SELECT STRING_AGG(CONCAT(TypeAdresse, CAST(EstSupprime AS int)), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = d.Id)) FROM rcs.Dossier AS d WHERE d.Id = 3203701 => 1|||SPM0,AEPM1,EPM0
-controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_QUANTITE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632003701' => 26-RCMPM:1,26-44:2,822:1
+controle: SELECT STRING_AGG(CONCAT(CodeArticle, ':', Quantite), ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632003701' => 26-RCMPM:1,26-44:2,822:1
 ---
 # MOSNR rapporte la seule mention d'office (MOREG) : la cessation s'efface, l'établissement était resté ouvert.
 geste: Creer
@@ -623,7 +623,7 @@ valeur: Autres évènements › Autres évènements = [{"Évènement": "MOSNR"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(10), DateRadiation, 103), '|', CONVERT(char(10), DateCessation, 103), '|', (SELECT STRING_AGG(CONCAT(TypeAdresse, CAST(EstSupprime AS int)), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = d.Id)) FROM rcs.Dossier AS d WHERE d.Id = 3203702 => 1|||SPM0,EPM0
-controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_QUANTITE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632003702' => 26-RCMPM:1,26-44:2,822:1
+controle: SELECT STRING_AGG(CONCAT(CodeArticle, ':', Quantite), ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632003702' => 26-RCMPM:1,26-44:2,822:1
 ---
 # MORBE lève la radiation pour bénéficiaires effectifs non déclarés : 44 une fois, l'acte 1 et la lettre 806 ; l'activité cessée avant la radiation le reste.
 geste: Creer
@@ -633,7 +633,7 @@ valeur: Autres évènements › Autres évènements = [{"Évènement": "MORBE"}]
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(10), DateRadiation, 103), '|', CONVERT(char(10), DateCessation, 103), '|', (SELECT STRING_AGG(CONCAT(TypeAdresse, CAST(EstSupprime AS int)), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = d.Id)) FROM rcs.Dossier AS d WHERE d.Id = 3203703 => 2||01/03/2026|SPM0,EPM0
-controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ':', ARTUT_QUANTITE), ',') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2632003703' => 26-RCMPM:1,26-44:1,26-1:1,806:1,822:1
+controle: SELECT STRING_AGG(CONCAT(CodeArticle, ':', Quantite), ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632003703' => 26-RCMPM:1,26-44:1,26-1:1,806:1,822:1
 ---
 # UNE PART DE SARL SANS DROIT DE VOTE (ULT_AVBECODEEV, forme INSEE 54xx) : l'alerte dit le bénéficiaire majeur dont les droits de vote manquent ; un mineur, et celui qui les a, ne sont pas cités.
 geste: Creer

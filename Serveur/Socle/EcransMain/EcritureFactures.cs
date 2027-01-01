@@ -107,7 +107,7 @@ public static class EcritureFactures
         string? facture;
         await using (var r = await geste.LireAsync("""
             SELECT d.Id AS DMND_ID_DMND, d.IdAffaire AS DMND_ID_AFFRE,
-                   (SELECT TOP (1) f.FACTU_NUMERO_FACTURE FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande ORDER BY f.FACTU_NUMERO_FACTURE)
+                   (SELECT TOP (1) f.NumeroFacture FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande ORDER BY f.NumeroFacture)
             FROM rcs.Demande AS d WITH (UPDLOCK) WHERE d.NumeroDemande = @demande
             """, ct, new SqlParameter("@demande", numeroDemande)))
         {
@@ -122,9 +122,9 @@ public static class EcritureFactures
         // Le client du premier article tarifé de la demande, puis tous les articles non facturés de l'affaire pour lui (LectureFactures.cs).
         int client;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) ARTUT_ID_CLIEN FROM v2.ARTICLE_UTILISE
-            WHERE ARTUT_ID_AFFRE = @affaire AND ARTUT_NUM_DEMANDE = @demande AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL AND ARTUT_ID_CLIEN IS NOT NULL
-            ORDER BY ARTUT_ID_ARTUT
+            SELECT TOP (1) IdClient AS ARTUT_ID_CLIEN FROM fac.LigneFacture
+            WHERE IdAffaire = @affaire AND NumeroDemande = @demande AND NULLIF(NumeroFacture, '') IS NULL AND IdClient IS NOT NULL
+            ORDER BY Id
             """, ct, new SqlParameter("@affaire", affaire.Value), new SqlParameter("@demande", numeroDemande)))
         {
             if (!await r.ReadAsync(ct)) return (null, $"La demande {numeroDemande} n'a aucun article tarifé à facturer.");
@@ -132,12 +132,12 @@ public static class EcritureFactures
         }
         var articles = new List<Article>();
         await using (var r = await geste.LireAsync($"""
-            SELECT ARTUT_ID_ARTUT, ISNULL(ARTUT_PRIX_UHT, 0), CAST(ROUND(ISNULL(ARTUT_TAUX_TVA, 0), 2) AS decimal(9, 2)), ISNULL(ARTUT_QUANTITE, 0),
-                   ISNULL(ARTUT_MONTANT_BODACC, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_AUTRE, 0)
-            FROM v2.ARTICLE_UTILISE WITH (UPDLOCK)
-            WHERE ARTUT_ID_AFFRE = @affaire AND ARTUT_ID_CLIEN = @client AND NULLIF(ARTUT_NUMERO_FACTURE, '') IS NULL
-                  {(seulementLaDemande ? "AND ARTUT_NUM_DEMANDE = @demande" : "")}
-            ORDER BY ARTUT_NUM_DEMANDE, ARTUT_ID_ARTUT
+            SELECT Id AS ARTUT_ID_ARTUT, ISNULL(PrixUnitaire, 0), CAST(ROUND(ISNULL(TauxTva, 0), 2) AS decimal(9, 2)), ISNULL(Quantite, 0),
+                   ISNULL(MontantBodacc, 0), ISNULL(MontantInpi, 0), ISNULL(MontantAutre, 0)
+            FROM fac.LigneFacture WITH (UPDLOCK)
+            WHERE IdAffaire = @affaire AND IdClient = @client AND NULLIF(NumeroFacture, '') IS NULL
+                  {(seulementLaDemande ? "AND NumeroDemande = @demande" : "")}
+            ORDER BY NumeroDemande, Id
             """, ct, new SqlParameter("@affaire", affaire.Value), new SqlParameter("@client", client), new SqlParameter("@demande", numeroDemande)))
             while (await r.ReadAsync(ct))
                 articles.Add(new Article(r.GetInt32(0), r.GetDecimal(1), r.GetDecimal(2), Convert.ToInt32(r.GetValue(3), CultureInfo.InvariantCulture),
@@ -190,46 +190,43 @@ public static class EcritureFactures
         // factures sont toutes 'F'), colonne arrivee apres la copie de dev du 04/12. La base V3 la recoit sans son DEFAULT (aucun DEFAULT sur v2.*,
         // CreationV2.DefautsRigDev) : sans elle, toute facture levait « Cannot insert the value NULL into column 'FACTU_TYPE_PIECE' » (lot 7 du
         // plan-2e5c5f29, « Facturer les ordonnances » sur une copie de RIG_DEV du 22/12/2026). Une base de banc peut ne pas porter la colonne.
-        var typePiece = await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_TYPE_PIECE", ct);
+        var typePiece = await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "TypePiece", ct);
         await geste.EcrireAsync($"""
-            INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_ID_UTLST,
-                FACTU_DESIGNATION_FACTURATION, FACTU_LIGNE_ADRESSE_FACTURATION, FACTU_SUITE_ADRESSE_FACTURATION, FACTU_CODE_POSTAL_FACTURATION,
-                FACTU_LOCALITE_POSTALE_FACTURATION, FACTU_PAYS_FACTURATION, FACTU_MONTANT_TVA, FACTU_NIVEAU_RELANCE{(typePiece ? ", FACTU_TYPE_PIECE" : "")})
+            INSERT INTO fac.Facture (NumeroFacture, MontantTtc, DateFacture, NumeroDemande, IdClient, IdCompte,
+                NomFacturation, LigneAdresse, SuiteAdresse, CodePostal,
+                Localite, Pays, MontantTva, NiveauRelance{(typePiece ? ", TypePiece" : "")})
             VALUES (@numero, @ttc, @maintenant, @demande, @client, @utilisateur, @designation, @ligne, @suite, @cp, @localite, @pays, @tva, 0{(typePiece ? ", 'F'" : "")})
             """, ct, new SqlParameter("@numero", numero), new SqlParameter("@ttc", ttc), new SqlParameter("@maintenant", geste.Maintenant),
             new SqlParameter("@demande", numeroDemande), new SqlParameter("@client", client),
-            new SqlParameter("@utilisateur", (object?)await DemandeClotureeV2.UtilisateurV2Async(geste, ct) ?? DBNull.Value),
+            new SqlParameter("@utilisateur", (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value),
             new SqlParameter("@designation", designation.Length > 255 ? designation[..255] : designation),
             new SqlParameter("@ligne", (object?)adresse.Ligne ?? DBNull.Value),
             new SqlParameter("@suite", (object?)adresse.Suite ?? DBNull.Value), new SqlParameter("@cp", (object?)adresse.CodePostal ?? DBNull.Value),
             new SqlParameter("@localite", (object?)adresse.Localite ?? DBNull.Value), new SqlParameter("@pays", (object?)adresse.Pays ?? DBNull.Value),
             new SqlParameter("@tva", tva));
         // Facture._ReprendreIdentiteClient (Facture.cs:1165-1178 du tag 2026.6.6, #2677) : SIREN, SIRET et TVA du client, avec sa désignation. Rien
-        // chez le client : NULL (les factures de RIG_DEV sans eux). Un greffe dont la base n'a pas les trois colonnes : rien, comme RIG v2.
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_CLIEN_SIREN", ct)
-            && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_CLIEN_SIRET", ct)
-            && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_CLIEN_TVA_INTRA", ct))
-            await geste.EcrireAsync("""
-                UPDATE v2.FACTURE SET FACTU_CLIEN_SIREN = NULLIF(LEFT(LTRIM(RTRIM(c.Siren)), 9), ''), FACTU_CLIEN_SIRET = NULLIF(LEFT(LTRIM(RTRIM(c.Siret)), 14), ''),
-                    FACTU_CLIEN_TVA_INTRA = NULLIF(LEFT(LTRIM(RTRIM(c.TvaIntracommunautaire)), 20), '')
-                FROM fac.ClientNomme AS c WHERE c.Id = FACTU_ID_CLIEN AND FACTU_NUMERO_FACTURE = @numero
-                """, ct, new SqlParameter("@numero", numero));
+        // chez le client : NULL (les factures de RIG_DEV sans eux).
+        await geste.EcrireAsync("""
+            UPDATE fac.Facture SET SirenClient = NULLIF(LEFT(LTRIM(RTRIM(c.Siren)), 9), ''), SiretClient = NULLIF(LEFT(LTRIM(RTRIM(c.Siret)), 14), ''),
+                TvaClient = NULLIF(LEFT(LTRIM(RTRIM(c.TvaIntracommunautaire)), 20), '')
+            FROM fac.ClientNomme AS c WHERE c.Id = fac.Facture.IdClient AND fac.Facture.NumeroFacture = @numero
+            """, ct, new SqlParameter("@numero", numero));
         // Facture.UpdateInfoClient (:754-764) : l'adresse de base de la facture. Une base de banc peut ne pas porter la colonne (RIG_DEV la porte).
-        if (adresse.IdAdresse is { } idAdresseBase && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_ID_ADRBS", ct))
-            await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_ADRBS = @a WHERE FACTU_NUMERO_FACTURE = @numero", ct,
+        if (adresse.IdAdresse is { } idAdresseBase && await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "IdAdresse", ct))
+            await geste.EcrireAsync("UPDATE fac.Facture SET IdAdresse = @a WHERE NumeroFacture = @numero", ct,
                 new SqlParameter("@a", idAdresseBase), new SqlParameter("@numero", numero));
         // Facture.Sauve (:753-771) : le tiers payeur d'une facture de compte PC.
         if (payeur is { } idPayeur)
-            await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_ID_PYEUR = @p WHERE FACTU_NUMERO_FACTURE = @numero", ct,
+            await geste.EcrireAsync("UPDATE fac.Facture SET IdPayeur = @p WHERE NumeroFacture = @numero", ct,
                 new SqlParameter("@p", idPayeur), new SqlParameter("@numero", numero));
-        // « Références client », « À l'attention de » (OPE_FACTURE_INFOS.cs:54-57), avant le flux qui les porte. Une base de banc peut ne pas avoir les colonnes.
-        foreach (var (colonne, valeur) in new[] { ("FACTU_REFERENCES_CLIENT", zones.References), ("FACTU_ALATTENTION", zones.Attention) })
-            if (!string.IsNullOrWhiteSpace(valeur) && await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", colonne, ct))
-                await geste.EcrireAsync($"UPDATE v2.FACTURE SET {colonne} = @v WHERE FACTU_NUMERO_FACTURE = @numero", ct,
+        // « Références client », « À l'attention de » (OPE_FACTURE_INFOS.cs:54-57), avant le flux qui les porte.
+        foreach (var (colonne, valeur) in new[] { ("ReferenceClient", zones.References), ("AttentionClient", zones.Attention) })
+            if (!string.IsNullOrWhiteSpace(valeur))
+                await geste.EcrireAsync($"UPDATE fac.Facture SET {colonne} = @v WHERE NumeroFacture = @numero", ct,
                     new SqlParameter("@v", valeur.Trim()), new SqlParameter("@numero", numero));
         foreach (var a in articles)
             await geste.EcrireAsync("""
-                UPDATE v2.ARTICLE_UTILISE SET ARTUT_NUMERO_FACTURE = @numero, ARTUT_NUM_DEMANDE = ISNULL(ARTUT_NUM_DEMANDE, @demande) WHERE ARTUT_ID_ARTUT = @id
+                UPDATE fac.LigneFacture SET NumeroFacture = @numero, NumeroDemande = ISNULL(NumeroDemande, @demande) WHERE Id = @id
                 """, ct, new SqlParameter("@numero", numero), new SqlParameter("@demande", numeroDemande), new SqlParameter("@id", a.Id));
         // NF525 : la facture et ses articles écrits, elle entre dans la file de trg_AfterInsertFacture (Facture.cs:1115, SignatureNf525V2.cs).
         await SignatureNf525V2.NouvelleFactureAsync(geste, numero, articles.Count, ct);
@@ -248,11 +245,11 @@ public static class EcritureFactures
     /// </summary>
     internal static async Task RangerFluxAsync(GesteEnCours geste, string numeroFacture, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.FACTURE", "FACTU_NUMERO_GED_DONNEES_XML", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.GED_RIG", ct)) return;
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "NumeroDocument", ct) || !await DemandeClotureeV2.TableAsync(geste, "v2.GED_RIG", ct)) return;
         var flux = await Editions.Facture.FluxAsync(new Editions.Facture.Lecture(geste.Base, geste.Transaction), numeroFacture, null, geste.Maintenant, ct);
         if (flux.Document is null) return;
         var document = await EditionsV2.FluxAsync(geste, flux.Document.ToString(), ct, "FACTURE.FACTU_NUMERO_GED_DONNEES_XML", new System.Text.UTF8Encoding(false));
-        await geste.EcrireAsync("UPDATE v2.FACTURE SET FACTU_NUMERO_GED_DONNEES_XML = @d WHERE FACTU_NUMERO_FACTURE = @f", ct, new SqlParameter("@d", document), new SqlParameter("@f", numeroFacture));
+        await geste.EcrireAsync("UPDATE fac.Facture SET NumeroDocument = @d WHERE NumeroFacture = @f", ct, new SqlParameter("@d", document), new SqlParameter("@f", numeroFacture));
     }
 
     /// <summary>

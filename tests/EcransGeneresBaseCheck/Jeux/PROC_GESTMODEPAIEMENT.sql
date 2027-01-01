@@ -9,11 +9,6 @@
 -- inserent sans elles (leurs modes CH, ES, CB, VI, RBT, CHQ, VIR entrent donc dans cette liste : .attendu).
 -- Deja creee par un jeu joue avant celui-ci (PROC_EDCHQEMIS.sql, lot 12 : valeur et libelle seuls) : ses autres colonnes, memes types et
 -- memes DEFAULT de banc (une colonne NOT NULL ajoutee prend son DEFAULT sur les lignes deja la).
-IF OBJECT_ID(N'v2.ENCAISSEMENT') IS NULL
-    CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY, ENCMT_MONTANT money NOT NULL, ENCMT_DATE_ENCAISSEMENT datetime NOT NULL,
-        ENCMT_DESIGNATION_PAYEUR varchar(100) NULL, ENCMT_NUMERO_TITRE varchar(32) NULL, ENCMT_MODE_PAIEMENT varchar(8) NULL,
-        ENCMT_DESIGNATION_BANQUE varchar(100) NULL, ENCMT_DATE_COMPTABILISATION datetime NULL, ENCMT_ID_UTLST int NULL,
-        ENCMT_REMIS int NULL, ENCMT_COMMENTAIRE varchar(255) NULL);
 
 -- Les lignes, dans un lot compile APRES l'ajout des colonnes ci-dessus (SQL Server resout les colonnes d'une table existante a la
 -- compilation du lot entier : sans EXEC, « Invalid column name » quand PROC_EDCHQEMIS a cree MODE_PAIEMENT avant ce jeu).
@@ -36,7 +31,7 @@ INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, EstGroupe, EstRemisVisibl
 UPDATE fac.ModePaiement SET IdBanque = 2500101 WHERE Code = ''L15CH''; UPDATE fac.ModePaiement SET IdBanque = 2500102 WHERE Code = ''L15ES''; UPDATE fac.ModePaiement SET IdBanque = 2500101 WHERE Code = ''L15VI'';
 -- l''encaissement qui porte L15CH, date fixe de 2019 (aucun autre ecran ne le lit : la caisse et les encaissements lisent le jour du
 -- banc ou leurs periodes de 2024 et 2025)
-INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEMENT, ENCMT_MODE_PAIEMENT) VALUES (2500201, 15, ''20190115'', ''L15CH'');
+INSERT INTO jeu.Encaissement (Id, Montant, DateEncaissement, ModePaiement) VALUES (2500201, 15, ''20190115'', ''L15CH'');
 ';
 -- La categorie « GPAIEMENT » (rcs.TypeDemande par sa Reference, Metier.CategorieId, Divers\Metier.cs:116-140) : les demandes d'un mode de
 -- paiement la recoivent (Demande.CreateDemande, Demande.cs:491) ; « ARTICLE » et « PARAMEXPRESSO » n'ont pas de type ici : leurs demandes

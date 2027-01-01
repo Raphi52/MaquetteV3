@@ -93,7 +93,7 @@ public sealed partial class NotificationsEmises
         var pieces = new List<Piece>();
         if (refusee) return pieces;
         var n = (await LireAsync(greffe, """
-            SELECT d.Id AS DMND_ID_DMND, n.DMTNTF_CODE_GREFFE_EMETTEUR, CASE WHEN EXISTS (SELECT 1 FROM v2.FACTURE f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande) THEN 1 ELSE 0 END AS Facturee
+            SELECT d.Id AS DMND_ID_DMND, n.DMTNTF_CODE_GREFFE_EMETTEUR, CASE WHEN EXISTS (SELECT 1 FROM fac.Facture f WHERE f.NumeroDemande = d.NumeroDemande) THEN 1 ELSE 0 END AS Facturee
             FROM v2.DEMAT_NOTIF n JOIN rcs.Demande d ON d.Id = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = @id
             """, id, ct)).Single();
         var demande = (int)n["DMND_ID_DMND"]!;

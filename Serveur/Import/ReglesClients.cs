@@ -73,7 +73,7 @@ public static class Clients
     internal static Conversion LePayeur => SiConnu("pye", "le payeur, si RIG v2 l'a encore");
     internal static string ClientConnu(string colonne, string alias = "cli") => $"LEFT JOIN (SELECT clx.CLIEN_ID_CLIEN AS Id FROM dbo.CLIENT AS clx) AS {alias} ON {alias}.Id = {colonne}";
     internal static string PayeurConnu(string colonne) => $"LEFT JOIN (SELECT pyx.PYEUR_ID_PYEUR AS Id FROM dbo.PAYEUR AS pyx) AS pye ON pye.Id = {colonne}";
-    internal static string AgentConnu(string colonne) => $"LEFT JOIN (SELECT utx.UTLST_ID_UTLST AS Id FROM dbo.UTILISATEUR AS utx) AS agt ON agt.Id = {colonne}";
+    internal static string AgentConnu(string colonne, string alias = "agt") => $"LEFT JOIN (SELECT utx.UTLST_ID_UTLST AS Id FROM dbo.UTILISATEUR AS utx) AS {alias} ON {alias}.Id = {colonne}";
 }
 
 /// <summary>LE NOM ET L'ADRESSE de chaque client et de chaque payeur. Un client rejoint une societe deja connue sur deux preuves ensemble, le SIREN valide et le meme nom (la regle de toutes les

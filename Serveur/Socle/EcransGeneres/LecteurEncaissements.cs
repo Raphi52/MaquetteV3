@@ -70,29 +70,28 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
     /// <summary>La colonne « Instance » de RIG v2 2026.6.6 (NumRoleInstance) : les numeros de role des instances de l'affaire de la ventilation
     /// d'alias v, separes par « , » ; NULL si elle n'en porte aucune.</summary>
     internal const string RolesAffaire = """
-        STUFF((SELECT ', ' + i.NumeroRole FROM pcol.Instance AS i WHERE i.IdAffaire = v.VENTI_ID_AFFRE AND i.NumeroRole <> ''
+        STUFF((SELECT ', ' + i.NumeroRole FROM pcol.Instance AS i WHERE i.IdAffaire = v.IdAffaire AND i.NumeroRole <> ''
                ORDER BY i.NumeroRole FOR XML PATH(''), TYPE).value('.', 'varchar(max)'), 1, 2, '')
         """;
-
     private const string Requete = $"""
-        SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
-               e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS,
-               COALESCE(mp.Libelle, e.ENCMT_MODE_PAIEMENT) AS Mode,
-               v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_ID_AFFRE, c.Abrege AS ClientAbrege, c.Nom AS ClientNom,
+        SELECT TOP (@plafond) e.Id AS ENCMT_ID_ENCMT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT,
+               e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.NomBanque AS ENCMT_DESIGNATION_BANQUE, e.NumeroRemise AS ENCMT_REMIS,
+               COALESCE(mp.Libelle, e.ModePaiement) AS Mode,
+               v.Id AS VENTI_ID_VENTI, v.Montant AS VENTI_MONTANT, v.IdAffaire AS VENTI_ID_AFFRE, c.Abrege AS ClientAbrege, c.Nom AS ClientNom,
                {RolesAffaire} AS Roles, COUNT(*) OVER () AS Total
-        FROM v2.ENCAISSEMENT AS e
-        LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
+        FROM fac.Encaissement AS e
+        LEFT JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
         WHERE 1 = 1 /*filtres*/
-        ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_MONTANT, e.ENCMT_NUMERO_TITRE, e.ENCMT_ID_ENCMT, v.VENTI_ID_VENTI
+        ORDER BY e.DateEncaissement DESC, e.Montant, e.NumeroTitre, e.Id, v.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         // Les dates pre-remplies de la V2 : aujourd'hui, de 0 h a 24 h (en tete du fichier).
         var f = new FiltresRecherche();
-        f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @debut AND e.ENCMT_DATE_ENCAISSEMENT < @finExclue",
+        f.Ajouter("e.DateEncaissement >= @debut AND e.DateEncaissement < @finExclue",
             ("@debut", aujourdhui.Date), ("@finExclue", aujourdhui.Date.AddDays(1)));
         return Lire(baseGreffe, f, plafond, ct);
     }
@@ -101,48 +100,48 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
     {
         var f = new FiltresRecherche();
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
-            f.Ajouter("e.ENCMT_NUMERO_TITRE LIKE @texte OR e.ENCMT_DESIGNATION_PAYEUR LIKE @texte OR e.ENCMT_DESIGNATION_BANQUE LIKE @texte " +
-                      "OR e.ENCMT_COMMENTAIRE LIKE @texte OR c.Nom LIKE @texte OR c.Abrege LIKE @texte",
+            f.Ajouter("e.NumeroTitre LIKE @texte OR e.NomPayeur LIKE @texte OR e.NomBanque LIKE @texte " +
+                      "OR e.Commentaire LIKE @texte OR c.Nom LIKE @texte OR c.Abrege LIKE @texte",
                 ("@texte", FormeLigne.Contient(recherche.Texte)));
         // Les dates : 0 h pour le debut, 24 h pour la fin (proc_rechenc.md:112-118 ; la V2 inverse la borne de la fin seule, un
         // defaut qu'elle corrige elle-meme a la ligne suivante).
         if (CriteresConsultation.Date(recherche.Critere(CritereDebut)) is { } debut)
-            f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT >= @debut", ("@debut", debut));
+            f.Ajouter("e.DateEncaissement >= @debut", ("@debut", debut));
         if (CriteresConsultation.Date(recherche.Critere(CritereFin)) is { } fin)
-            f.Ajouter("e.ENCMT_DATE_ENCAISSEMENT < @finExclue", ("@finExclue", fin.AddDays(1)));
+            f.Ajouter("e.DateEncaissement < @finExclue", ("@finExclue", fin.AddDays(1)));
         if (recherche.Critere(CritereTitre) is { } titre)
-            f.Ajouter("e.ENCMT_NUMERO_TITRE LIKE @titre", ("@titre", FormeLigne.Contient(titre)));
+            f.Ajouter("e.NumeroTitre LIKE @titre", ("@titre", FormeLigne.Contient(titre)));
         if (recherche.Critere(CritereMode) is { } mode)
-            f.Ajouter("e.ENCMT_MODE_PAIEMENT = @mode OR mp.Libelle = @mode", ("@mode", mode));
+            f.Ajouter("e.ModePaiement = @mode OR mp.Libelle = @mode", ("@mode", mode));
         if (recherche.Critere(CritereBanque) is { } banque)
-            f.Ajouter("e.ENCMT_DESIGNATION_BANQUE LIKE @banque", ("@banque", FormeLigne.Contient(banque)));
+            f.Ajouter("e.NomBanque LIKE @banque", ("@banque", FormeLigne.Contient(banque)));
         if (recherche.Critere(CriterePayeur) is { } payeur)
-            f.Ajouter("e.ENCMT_DESIGNATION_PAYEUR LIKE @payeur", ("@payeur", FormeLigne.Contient(payeur)));
+            f.Ajouter("e.NomPayeur LIKE @payeur", ("@payeur", FormeLigne.Contient(payeur)));
         if (recherche.Critere(CritereRemise) is { } remise)
-            Ou(f, CriteresConsultation.Entier(remise), "e.ENCMT_REMIS = @remise", "@remise");
+            Ou(f, CriteresConsultation.Entier(remise), "e.NumeroRemise = @remise", "@remise");
         if (recherche.Critere(CritereCommentaire) is { } commentaire)
-            f.Ajouter("e.ENCMT_COMMENTAIRE LIKE @commentaire", ("@commentaire", FormeLigne.Contient(commentaire)));
+            f.Ajouter("e.Commentaire LIKE @commentaire", ("@commentaire", FormeLigne.Contient(commentaire)));
         if (recherche.Critere(CritereAbrege) is { } abrege)
             f.Ajouter("c.Abrege LIKE @abrege", ("@abrege", FormeLigne.Contient(abrege)));
         if (recherche.Critere(CritereClient) is { } client)
             f.Ajouter("c.Nom LIKE @client", ("@client", FormeLigne.Contient(client)));
-        if (recherche.Critere(CritereMin) is { } min) Ou(f, CriteresConsultation.Montant(min), "e.ENCMT_MONTANT >= @min", "@min");
-        if (recherche.Critere(CritereMax) is { } max) Ou(f, CriteresConsultation.Montant(max), "e.ENCMT_MONTANT <= @max", "@max");
-        if (recherche.Critere(CritereAffaire) is { } affaire) Ou(f, CriteresConsultation.Entier(affaire), "v.VENTI_ID_AFFRE = @affaire", "@affaire");
+        if (recherche.Critere(CritereMin) is { } min) Ou(f, CriteresConsultation.Montant(min), "e.Montant >= @min", "@min");
+        if (recherche.Critere(CritereMax) is { } max) Ou(f, CriteresConsultation.Montant(max), "e.Montant <= @max", "@max");
+        if (recherche.Critere(CritereAffaire) is { } affaire) Ou(f, CriteresConsultation.Entier(affaire), "v.IdAffaire = @affaire", "@affaire");
         // Les quatre listes de la V2 (en tete du fichier).
         if (recherche.Critere(CritereSource) is { } source)
-            Ou(f, Sources.FirstOrDefault(x => string.Equals(x, source.Trim(), StringComparison.OrdinalIgnoreCase)), "e.ENCMT_EXT_SOURCE = @source", "@source");
+            Ou(f, Sources.FirstOrDefault(x => string.Equals(x, source.Trim(), StringComparison.OrdinalIgnoreCase)), "e.SourceExterne = @source", "@source");
         if (recherche.Critere(CritereIdExterne) is { } idExterne)
-            f.Ajouter("e.ENCMT_EXT_ID LIKE @idExterne", ("@idExterne", FormeLigne.Contient(idExterne)));
+            f.Ajouter("e.IdExterne LIKE @idExterne", ("@idExterne", FormeLigne.Contient(idExterne)));
         if (recherche.Critere(CritereUtilisateur) is { } utilisateur)
-            f.Ajouter("e.ENCMT_ID_UTLST IN (SELECT u.IdV2 FROM soc.Compte AS u WHERE u.IdV2 IS NOT NULL AND (u.CompteWindows = @utilisateur " +
+            f.Ajouter("e.IdCompte IN (SELECT u.Id FROM soc.Compte AS u WHERE (u.CompteWindows = @utilisateur " +
                       "OR u.Abrege = @utilisateur OR CONCAT(u.Nom, ' ', u.Prenom) = @utilisateur))", ("@utilisateur", utilisateur.Trim()));
         if (recherche.Critere(CritereTiersPayeur) is { } tiers)
         {
             if (tiers.Trim().Trim('*').Trim().Equals("DEBITEUR", StringComparison.OrdinalIgnoreCase))
-                f.Ajouter("v.VENTI_ID_PYEUR IS NOT NULL AND EXISTS (SELECT 1 FROM fac.PayeurNomme AS p WHERE p.Id = v.VENTI_ID_PYEUR AND p.EstPrincipal = 0)");
+                f.Ajouter("v.IdPayeur IS NOT NULL AND EXISTS (SELECT 1 FROM fac.PayeurNomme AS p WHERE p.Id = v.IdPayeur AND p.EstPrincipal = 0)");
             else
-                f.Ajouter("v.VENTI_ID_PYEUR IN (SELECT p.Id FROM fac.PayeurNomme AS p WHERE p.EstPrincipal = 1 " +
+                f.Ajouter("v.IdPayeur IN (SELECT p.Id FROM fac.PayeurNomme AS p WHERE p.EstPrincipal = 1 " +
                           "AND (p.Abrege = @tiers OR p.Libelle = @tiers))", ("@tiers", tiers.Trim()));
         }
         return Lire(baseGreffe, f, plafond, ct);
@@ -195,24 +194,24 @@ internal sealed class LecteurEncaissements : IRechercheEcran, IFicheEcran
                           ChampVentilations = "Ventilations";
 
     private const string Fiche = """
-        SELECT e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT, e.ENCMT_DESIGNATION_PAYEUR,
-               e.ENCMT_DESIGNATION_BANQUE, e.ENCMT_REMIS, e.ENCMT_COMMENTAIRE, e.ENCMT_DATE_COMPTABILISATION,
-               COALESCE(mp.Libelle, e.ENCMT_MODE_PAIEMENT) AS Mode,
+        SELECT e.Id AS ENCMT_ID_ENCMT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR,
+               e.NomBanque AS ENCMT_DESIGNATION_BANQUE, e.NumeroRemise AS ENCMT_REMIS, e.Commentaire AS ENCMT_COMMENTAIRE, e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION,
+               COALESCE(mp.Libelle, e.ModePaiement) AS Mode,
                LTRIM(RTRIM(CONCAT(u.Prenom, ' ', u.Nom))) AS Agent
-        FROM v2.ENCAISSEMENT AS e
-        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
-        LEFT JOIN soc.Compte AS u ON u.IdV2 = e.ENCMT_ID_UTLST
-        WHERE e.ENCMT_ID_ENCMT = @id
+        FROM fac.Encaissement AS e
+        LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
+        LEFT JOIN soc.Compte AS u ON u.Id = e.IdCompte
+        WHERE e.Id = @id
         """;
 
     private const string Ventilations = $"""
-        SELECT v.VENTI_ID_VENTI, v.VENTI_MONTANT, v.VENTI_DATE_VENTILATION, v.VENTI_ID_AFFRE, c.Abrege, c.Nom, {RolesAffaire} AS Roles,
+        SELECT v.Id AS VENTI_ID_VENTI, v.Montant AS VENTI_MONTANT, v.DateVentilation AS VENTI_DATE_VENTILATION, v.IdAffaire AS VENTI_ID_AFFRE, c.Abrege, c.Nom, {RolesAffaire} AS Roles,
                p.Libelle AS PYEUR_LIBELLE, p.EstPrincipal AS PYEUR_IS_PRINCIPAL
-        FROM v2.VENTILATION AS v
-        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-        LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR
-        WHERE v.VENTI_ID_ENCMT = @id
-        ORDER BY v.VENTI_ID_VENTI
+        FROM fac.Ventilation AS v
+        LEFT JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+        LEFT JOIN fac.PayeurNomme AS p ON p.Id = v.IdPayeur
+        WHERE v.IdEncaissement = @id
+        ORDER BY v.Id
         """;
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)

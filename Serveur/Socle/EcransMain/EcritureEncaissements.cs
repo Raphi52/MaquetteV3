@@ -204,10 +204,10 @@ public static class EcritureEncaissements
         string guid, payeur;
         byte[] pdf;
         await using (var r = await geste.LireAsync("""
-            SELECT e.ENCMT_GUID, e.ENCMT_DESIGNATION_PAYEUR, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_MONTANT,
-                   e.ENCMT_NUMERO_TITRE, e.ENCMT_DESIGNATION_BANQUE, m.Libelle AS LibelleMode, c.Nom, c.Abrege
-            FROM v2.ENCAISSEMENT e JOIN fac.ModePaiement m ON m.Code = e.ENCMT_MODE_PAIEMENT
-            JOIN fac.ClientNomme c ON c.Id = @client WHERE e.ENCMT_ID_ENCMT = @id
+            SELECT e.Guid AS ENCMT_GUID, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Montant AS ENCMT_MONTANT,
+                   e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.NomBanque AS ENCMT_DESIGNATION_BANQUE, m.Libelle AS LibelleMode, c.Nom, c.Abrege
+            FROM fac.Encaissement e JOIN fac.ModePaiement m ON m.Code = e.ModePaiement
+            JOIN fac.ClientNomme c ON c.Id = @client WHERE e.Id = @id
             """, ct, new SqlParameter("@client", client), new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return [];
@@ -274,12 +274,12 @@ public static class EcritureEncaissements
         string? banque, string? commentaire, IReadOnlyList<(int Affaire, int Client, decimal Montant)> ventilations, CancellationToken ct)
     {
         static string? Coupe(string? v, int longueur) => v is { Length: > 0 } t ? (t.Length > longueur ? t[..longueur] : t) : null;
-        var id = await geste.InsererAsync("v2.ENCAISSEMENT", "ENCMT_ID_ENCMT", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("fac.Encaissement", "Id", new Dictionary<string, object?>
         {
-            ["ENCMT_MONTANT"] = montant, ["ENCMT_DATE_ENCAISSEMENT"] = date, ["ENCMT_DESIGNATION_PAYEUR"] = Coupe(payeur, 100),
-            ["ENCMT_NUMERO_TITRE"] = Coupe(titre, 32), ["ENCMT_MODE_PAIEMENT"] = mode,
-            ["ENCMT_DESIGNATION_BANQUE"] = Coupe(banque, 100), ["ENCMT_ID_UTLST"] = await DemandeClotureeV2.UtilisateurV2Async(geste, ct),
-            ["ENCMT_GUID"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["ENCMT_COMMENTAIRE"] = Coupe(commentaire, 255),
+            ["Montant"] = montant, ["DateEncaissement"] = date, ["NomPayeur"] = Coupe(payeur, 100),
+            ["NumeroTitre"] = Coupe(titre, 32), ["ModePaiement"] = mode,
+            ["NomBanque"] = Coupe(banque, 100), ["IdCompte"] = await DemandesRcs.CompteAsync(geste, ct),
+            ["Guid"] = Guid.NewGuid().ToString().ToUpperInvariant(), ["Commentaire"] = Coupe(commentaire, 255),
         }, ct);
         // NF525 : la file que le déclencheur de RIG v2 remplit (trg_AfterInsertEncaissement, SignatureNf525V2.cs).
         await SignatureNf525V2.NouvelEncaissementAsync(geste, id, ct);
@@ -287,11 +287,11 @@ public static class EcritureEncaissements
         {
             var valeurs = new Dictionary<string, object?>
             {
-                ["VENTI_MONTANT"] = v.Montant, ["VENTI_DATE_VENTILATION"] = date, ["VENTI_ID_CLIEN"] = v.Client, ["VENTI_ID_AFFRE"] = v.Affaire,
-                ["VENTI_ID_ENCMT"] = id,
+                ["Montant"] = v.Montant, ["DateVentilation"] = date, ["IdClient"] = v.Client, ["IdAffaire"] = v.Affaire,
+                ["IdEncaissement"] = id,
             };
-            if ((await TiersPayeurCompteAsync(geste, v.Client, ct)).Payeur is { } tiers) valeurs["VENTI_ID_PYEUR"] = tiers;
-            await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", valeurs, ct);
+            if ((await TiersPayeurCompteAsync(geste, v.Client, ct)).Payeur is { } tiers) valeurs["IdPayeur"] = tiers;
+            await geste.InsererAsync("fac.Ventilation", "Id", valeurs, ct);
         }
         return id;
     }

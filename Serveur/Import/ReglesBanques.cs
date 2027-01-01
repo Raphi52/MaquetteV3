@@ -74,21 +74,7 @@ public static class Banques
 
     private static Conversion Non => new("non quand RIG v2 ne le dit pas", "ISNULL({0}, 0)");
 
-    private static readonly Table DemandeTresor = new("TPG_DEMANDE_TRESOR", "DemandeTresor", "TPGDT_ID_TPGDT",
-    [
-        ("TPGDT_ID_TPGDT", "Id"), ("TPGDT_NUMERO_DEMANDE", "NumeroDemande"), ("TPGDT_ETAT", "Etat"), ("TPGDT_ID_DMND_MERE", "IdDemande"), ("TPGDT_DATE_VALIDATION", "ValideeLe"),
-        ("TPGDT_ID_UTLST_VALIDATION", "IdCompteValidation"), ("TPGDT_DATE_TRANSMISSION", "TransmiseLe"), ("TPGDT_DATE_ANNULATION", "AnnuleeLe"), ("TPGDT_ID_UTLST_ANNULATION", "IdCompteAnnulation"),
-        ("TPGDT_DATE_ANNUL_PAIEMENT", "PaiementAnnuleLe"), ("TPGDT_ID_UTLST_ANNUL_PAIEMENT", "IdComptePaiementAnnule"),
-    ])
-    { Liens = ["IdDemande", "IdCompteValidation", "IdCompteAnnulation", "IdComptePaiementAnnule"], Numeros = ["NumeroDemande"] };
-
-    private static readonly Table LigneDemandeTresor = new("TPG_ORDONNANCE", "LigneDemandeTresor", "TPGOR_ID_TPGOR",
-    [
-        ("TPGOR_ID_TPGOR", "Id"), ("TPGOR_ID_TPGDT", "IdDemandeTresor"), ("TPGOR_ID_DCJDC", "IdDecision"), ("TPGOR_ID_PRCLL", "IdProcedure"), ("TPGOR_TOTAL_DEMANDE", "TotalDemande"), ("TPGOR_TOTAL_PAIEMENT", "TotalPaye"),
-    ])
-    { Liens = ["IdDemandeTresor", "IdDecision", "IdProcedure"], Sommes = ["TotalDemande", "TotalPaye"] };
-
-    public static readonly Table[] Tables = [DuGreffe, DesExpertises, ModeleLettreCheque, ModePaiement, TarifBodacc, Reglage, DemandeTresor, LigneDemandeTresor];
+    public static readonly Table[] Tables = [DuGreffe, DesExpertises, ModeleLettreCheque, ModePaiement, TarifBodacc, Reglage];
 }
 
 public sealed class ReglesBanques : IReglesImport

@@ -23,11 +23,11 @@ resultat: fait
 contient: Remise en banque définitive : n°
 contient: 1 encaissement, 45,00 € (BQ12, L12CB)
 contient: 2 encaissements, 200,00 € (BQ12, L12ESP). Le bordereau est dans la file des éditions.
-controle: SELECT COUNT(DISTINCT ENCMT_REMIS) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2201001, 2201002) AND ENCMT_ID_BANQU = 2201901 => 1
-controle: SELECT (SELECT ENCMT_REMIS FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = 2201001) - (SELECT ENCMT_REMIS FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = 2201003) => 1
+controle: SELECT COUNT(DISTINCT NumeroRemise) FROM fac.Encaissement WHERE Id IN (2201001, 2201002) AND IdBanque = 2201901 => 1
+controle: SELECT (SELECT fac.Encaissement.NumeroRemise FROM fac.Encaissement WHERE fac.Encaissement.Id = 2201001) - (SELECT fac.Encaissement.NumeroRemise FROM fac.Encaissement WHERE fac.Encaissement.Id = 2201003) => 1
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'REMBANQ' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Remise_Banque.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="3"%' => 1
 # NF525 : chaque encaissement remis (UPDATE, pas encore signé) entre dans la file de trg_AfterInsertEncaissement (SignatureNf525V2.cs).
-controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE TABLE_SOURCE = 'ENCAISSEMENT' AND STATUT = 0 AND ID_DOCUMENT IN ('2201001', '2201002', '2201003') => 3
+controle: SELECT COUNT(*) FROM soc.FileTraitement WHERE Traitement = N'signature-nf525' AND JSON_VALUE(Charge, '$.Source') = 'ENCAISSEMENT' AND Etat = N'en attente' AND JSON_VALUE(Charge, '$.Document') IN ('2201001', '2201002', '2201003') => 3
 ---
 # 4. Annuler le remis 42, comptabilisé (frmReeditRemiseBanque.frm, cmdAnnule_Click). Jumeau accepté : bloc 6.
 geste: Agir Annuler le remis
@@ -43,15 +43,15 @@ resultat: refuse
 message: Cet encaissement n'a pas de remis.
 erreur: ligne 2201004 = Cet encaissement n'a pas de remis.
 ---
-# 6. Annuler le remis des espèces du bloc 3 : TOUT le remis est détaché (« UPDATE ENCAISSEMENT SET ENCMT_REMIS = NULL, ENCMT_ID_BANQU = NULL
-# WHERE ENCMT_REMIS = X »), 2201002 compris.
+# 6. Annuler le remis des espèces du bloc 3 : TOUT le remis est détaché (« UPDATE ENCAISSEMENT SET NumeroRemise = NULL, IdBanque = NULL
+# WHERE NumeroRemise = X »), 2201002 compris.
 geste: Agir Annuler le remis
 ids: 2201001
 resultat: fait
 contient: a été annulé.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2201001, 2201002) AND ENCMT_REMIS IS NULL AND ENCMT_ID_BANQU IS NULL => 2
+controle: SELECT COUNT(*) FROM fac.Encaissement WHERE Id IN (2201001, 2201002) AND NumeroRemise IS NULL AND IdBanque IS NULL => 2
 # NF525 : le remis détaché est un UPDATE de plus -- les deux encaissements reviennent dans la file (deux lignes chacun depuis le bloc 3).
-controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE TABLE_SOURCE = 'ENCAISSEMENT' AND ID_DOCUMENT IN ('2201001', '2201002') => 4
+controle: SELECT COUNT(*) FROM soc.FileTraitement WHERE Traitement = N'signature-nf525' AND JSON_VALUE(Charge, '$.Source') = 'ENCAISSEMENT' AND JSON_VALUE(Charge, '$.Document') IN ('2201001', '2201002') => 4
 ---
 # 7. Rééditer le remis 41 (frmReeditRemiseBanque.frm, cmdImprimer_Click) : le duplicata dans la file des éditions, rien d'autre.
 geste: Agir Rééditer le remis
@@ -65,9 +65,9 @@ geste: Agir Brouillon
 ids: 2201001,2201002
 resultat: fait
 contient: Brouillon (rien n'est écrit) : n° -
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2201001, 2201002) AND ENCMT_REMIS IS NULL => 2
+controle: SELECT COUNT(*) FROM fac.Encaissement WHERE Id IN (2201001, 2201002) AND NumeroRemise IS NULL => 2
 # Le brouillon n'écrit rien : la file NF525 ne bouge pas (jumeau : bloc 6).
-controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE TABLE_SOURCE = 'ENCAISSEMENT' AND ID_DOCUMENT IN ('2201001', '2201002') => 4
+controle: SELECT COUNT(*) FROM soc.FileTraitement WHERE Traitement = N'signature-nf525' AND JSON_VALUE(Charge, '$.Source') = 'ENCAISSEMENT' AND JSON_VALUE(Charge, '$.Document') IN ('2201001', '2201002') => 4
 ---
 # 9. Un encaissement dont le mode n'a pas de banque (2201004, L12TPE) coché avec un autre qui en a une (2201001) : rien n'est remis
 # (OPE_MODEPAIEMENT.ControlModePaiementBanque du tag 2026.6.6, #2585). Jumeau accepté : bloc 3.
@@ -76,4 +76,4 @@ ids: 2201001,2201004
 resultat: refuse
 message: Le mode de paiement choisi : L12TPE n'a pas de banque associée dans les paramètres globaux !
 erreur: ligne 2201004 = Le mode L12TPE n'a pas de banque associée.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2201001, 2201004) AND ENCMT_REMIS IS NOT NULL => 0
+controle: SELECT COUNT(*) FROM fac.Encaissement WHERE Id IN (2201001, 2201004) AND NumeroRemise IS NOT NULL => 0

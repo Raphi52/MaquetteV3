@@ -148,7 +148,7 @@ public static class EcritureRequisitions
         {
             var (lignes, absent) = await GuichetCommandesWeb.TarifierAsync(geste, await EcritureDocumentsRequi.ArticlesAsync(geste, commandes, !guichet && !toque, ct), ct);
             if (absent is not null) return IssueGeste.Refuser(ArticleIntrouvable(absent));
-            await GuichetCommandesWeb.EcrireArticlesAsync(geste, lignes, affaire, requi.Value.Numero, clients.Facture!.Id, agentV2, ct);
+            await GuichetCommandesWeb.EcrireArticlesAsync(geste, lignes, affaire, requi.Value.Numero, clients.Facture!.Id, ct);
             (facture, var refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, requi.Value.Numero, ct);
             if (facture is null) return IssueGeste.Refuser($"{refusFacture} La commande n'est pas enregistrée.");
         }

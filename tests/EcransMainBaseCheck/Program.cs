@@ -108,8 +108,6 @@ foreach (var (code, nomBase) in new[] { (Greffe, greffe.Nom), (GreffeMuet, $"{Ba
 // (rec.DossierRcs, rcs.Identite, fac.ClientNomme, soc.Compte, soc.Fonction : Serveur/Recopie/FichesV3.cs, ReprisesPhase1.cs).
 await Sql("""
     CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
-    CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
-        FACTU_DATE_CREATION datetime NULL);
     CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ARCHIVAGE_ETAT varchar(2) NULL);
     CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_ARCHIVAGE_ETAT varchar(2) NULL);
     CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_VALEUR_ID_SOURCE varchar(40) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL);
@@ -161,7 +159,7 @@ await Demande(2700011, "Immatriculation - BETA BASE", "2021B27002", "Q", true, "
 await Demande(2700012, "Modification - GAMMA BASE", null, "A", false, "IMMAT", null, null, jour.AddDays(-3).AddHours(14));
 await Demande(2700014, "Reclamation - EPSILON BASE", null, "N", false, "DCA", null, null, jour.AddDays(-5));
 await Sql("""
-    INSERT INTO v2.FACTURE VALUES ('F270001', '2700010', 2700001, @j9), ('F270002', '2700010', 2700002, @j2), ('F270003', '2700011', 2700001, @j1);
+    INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient, DateFacture) VALUES ('F270001', '2700010', 2700001, @j9), ('F270002', '2700010', 2700002, @j2), ('F270003', '2700011', 2700001, @j1);
     INSERT INTO v2.EDI_DOSSIER VALUES (2700001, 2700011);
     """, ("@j9", jour.AddDays(-9)), ("@j2", jour.AddDays(-2)), ("@j1", jour.AddDays(-1)));
 
@@ -529,7 +527,7 @@ await Sql("""
     INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, IdAffaire) VALUES
         (1530201, 'D1530201', 'V', 0, 'MJUD', 1530101), (1530202, 'D1530202', 'V', 0, 'MJUD', 1530102),
         (1530203, 'D1530203', 'Q', 1, 'MJUD', NULL);
-    INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN) VALUES ('F1530201', 'D1530201', 2700001), ('F1530202', 'D1530202', NULL);
+    INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient) VALUES ('F1530201', 'D1530201', 2700001), ('F1530202', 'D1530202', NULL);
     INSERT INTO jeu.DemandeObjet (IdObjet, IdDemande, Nature, Valeur) VALUES (1530251, 1530203, 'Instance', '1530002');
     """);
 await using (var cn = new SqlConnection(greffe.Connexion))
@@ -921,17 +919,15 @@ Exiger((await EcranActes.TrouverAsync(client, GreffeAbsent, CritActes())) is { M
 // L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
 // a sa place : les tables AFFAIRE, VENTILATION et ARTICLE_UTILISE et leurs lignes, que les sections 13 a 22 lisent.
 await Sql("""
-    CREATE TABLE v2.VENTILATION (VENTI_ID_VENTI int NOT NULL PRIMARY KEY, VENTI_ID_AFFRE int NULL, VENTI_MONTANT money NULL);
-    CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NULL);
     INSERT INTO jeu.Affaire (Id, Libelle, CreeLe) VALUES (1642001, 'Immatriculation - AFF ALPHA', '20260201'), (1642002, 'Assignation - AFF BETA', '20260301'),
         (1642003, 'Autre - AFF GAMMA', '20260115');
     -- 1642001 : une demande sur le dossier RCS 1641001 (section 7), facturee ; ventile 100,00, articles 142,50 -> solde -42,50.
     -- 1642002 : une instance (role 2026J64201), une demande sans facture ; solde 0. 1642003 : rien.
     INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, IdAffaire, IdDossier) VALUES
         (1642101, 'D1642101', 'V', 0, 'IMMAT', 1642001, 1641001), (1642102, 'D1642102', 'V', 0, 'CJUD', 1642002, NULL);
-    INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES ('F1642101', 'D1642101');
-    INSERT INTO v2.VENTILATION VALUES (1642301, 1642001, 60.00), (1642302, 1642001, 40.00);
-    INSERT INTO v2.ARTICLE_UTILISE VALUES (1642401, 1642001, 142.50);
+    INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES ('F1642101', 'D1642101');
+    INSERT INTO jeu.Ventilation (Id, IdAffaire, Montant) VALUES (1642301, 1642001, 60.00), (1642302, 1642001, 40.00);
+    INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc) VALUES (1642401, 1642001, 142.50);
     INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_CODE_AFFAIRE, INSTN_ID_AFFRE, INSTN_DATE_SAISINE_GREFFE)
         VALUES (1642201, '2026J64201', 'AFF BETA SARL', 'CT64', 1642002, '20260227');
     """);
@@ -1580,20 +1576,7 @@ Exiger((await EcranDocDemat.PiecesAsync(client, GreffeAbsent)) is { Mode: "erreu
 // L'ecran est retire de la V3 le 03/12/2026 (conv-2336) avec ses controles ; sa preparation des donnees reste, telle quelle,
 // a sa place : les colonnes et lignes de FACTURE, ENCAISSEMENT et MODE_PAIEMENT que les sections 22 a 26 lisent.
 await Sql("""
-    IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;
-    IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_COMPTABILISATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_COMPTABILISATION datetime NULL;
-    IF COL_LENGTH('v2.VENTILATION', 'VENTI_ID_ENCMT') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_ID_ENCMT int NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUMERO_FACTURE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_NUMERO_FACTURE varchar(25) NULL;
-    IF OBJECT_ID(N'v2.ENCAISSEMENT') IS NULL
-        CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY, ENCMT_DATE_ENCAISSEMENT datetime NOT NULL,
-            ENCMT_MODE_PAIEMENT varchar(8) NULL, ENCMT_MONTANT money NULL, ENCMT_REMIS int NULL, ENCMT_DATE_COMPTABILISATION datetime NULL);
-    -- La file NF525 que la saisie d'un encaissement remplit (SignatureNf525V2.cs ; colonnes de la copie de dev, lot 22 du plan-0b5d53ce).
-    IF OBJECT_ID(N'v2.FILE_TRAITEMENT') IS NULL
-        CREATE TABLE v2.FILE_TRAITEMENT (ID_FILE_TRAITEMENT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ID_DOCUMENT nvarchar(25) NOT NULL,
-            TABLE_SOURCE nvarchar(15) NOT NULL, DATE_CREATION datetime NOT NULL, STATUT tinyint NOT NULL, DATE_TRAITEMENT datetime NULL);
-    """);
-await Sql("""
-    UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = '19000101' WHERE FACTU_DATE_COMPTABILISATION IS NULL;
+    UPDATE fac.Facture SET DateComptabilisation = '19000101' WHERE DateComptabilisation IS NULL;
     INSERT INTO fac.ModePaiement (Code, Libelle, TypeMode, EstActif)
     SELECT v, l, t, saisie FROM (VALUES ('CH13', 'Chèque du banc', 'CH', 1), ('ES13', 'Espèces du banc', 'ES', 1),
                                         ('VI13', 'Virement du banc', 'VI', 1), ('REG', 'Régularisation', 'RG', 0)) AS m(v, l, t, saisie)
@@ -1606,30 +1589,30 @@ await Sql("""
         (2313103, 'D2313103', 'V', 0, 'IMMAT', NULL);
     -- 01/03/1971 : deux factures (100,10 + 50,05 TTC, une affaire en cours) ; jumeau ecarte F2313203 deja comptabilisee.
     -- 03/03/1971 : F2313204, sa demande SANS affaire -- jumeau ecarte : son jour n'est pas une journee (INNER JOIN AFFAIRE).
-    INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_DATE_CREATION, FACTU_MONTANT_TTC, FACTU_DATE_COMPTABILISATION) VALUES
+    INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, DateFacture, MontantTtc, DateComptabilisation) VALUES
         ('F2313201', 'D2313101', '19710301 09:00', 100.10, NULL), ('F2313202', 'D2313102', '19710301 17:30', 50.05, NULL),
         ('F2313203', 'D2313101', '19710301 10:00', 999.99, '19710401'), ('F2313204', 'D2313103', '19710303', 12.00, NULL);
     -- 01/03/1971 : remis 77 en cheque (30,00 + 20,00) ; non remis : cheque 10,00 (un remis du meme mode le meme jour : observation),
     -- REG 5,00 (pas d'observation pour REG/PV), especes 1,23 ; jumeaux ecartes : 2313306 deja comptabilise, 2313307 sans mode.
     -- 02/03/1971 : un virement non remis 7,77, ventile sur 2313002 : la journee existe par son seul encaissement.
     -- 04/03/1971 : remis 78 (virement 8,00) SANS ventilation sur une affaire -- jumeau ecarte : son jour n'est pas une journee.
-    INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_DATE_ENCAISSEMENT, ENCMT_MODE_PAIEMENT, ENCMT_MONTANT, ENCMT_REMIS, ENCMT_DATE_COMPTABILISATION) VALUES
+    INSERT INTO jeu.Encaissement (Id, DateEncaissement, ModePaiement, Montant, NumeroRemise, DateComptabilisation) VALUES
         (2313301, '19710301 09:10', 'CH13', 30.00, 77, NULL), (2313302, '19710301 11:00', 'CH13', 20.00, 77, NULL),
         (2313303, '19710301 12:00', 'CH13', 10.00, NULL, NULL), (2313304, '19710301 12:30', 'REG', 5.00, NULL, NULL),
         (2313305, '19710301 13:00', 'ES13', 1.23, NULL, NULL), (2313306, '19710301 14:00', 'ES13', 40.00, NULL, '19710305'),
         (2313307, '19710301 15:00', NULL, 3.00, NULL, NULL), (2313308, '19710302 10:00', 'VI13', 7.77, NULL, NULL),
         (2313309, '19710304 10:00', 'VI13', 8.00, 78, NULL);
-    INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_AFFRE, VENTI_MONTANT, VENTI_ID_ENCMT) VALUES
+    INSERT INTO jeu.Ventilation (Id, IdAffaire, Montant, IdEncaissement) VALUES
         (2313401, 2313001, 30.00, 2313301), (2313402, 2313002, 7.77, 2313308);
     """);
 await Sql("INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('EXPRESSO_FIGERFACTAUTO', 'Banc EcransMainBase lot 13', '0')");
 await Sql("UPDATE soc.Reglage SET Valeur = '1', AuteurModif = 'banc', DateModif = SYSDATETIME() WHERE Code = 'EXPRESSO_FIGERFACTAUTO'");
 await Sql("""
-    INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_DATE_CREATION, FACTU_MONTANT_TTC) VALUES ('F2313205', 'D2313999', '19710301', 1.00);
-    INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_NUMERO_FACTURE) VALUES (2313501, 2313001, 'F2313205');
+    INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, DateFacture, MontantTtc) VALUES ('F2313205', 'D2313999', '19710301', 1.00);
+    INSERT INTO jeu.LigneFacture (Id, IdAffaire, NumeroFacture) VALUES (2313501, 2313001, 'F2313205');
     """);
-await Sql("DELETE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = 2313501; DELETE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'F2313205';");
-await Sql("UPDATE v2.FACTURE SET FACTU_DATE_COMPTABILISATION = NULL WHERE FACTU_DATE_COMPTABILISATION = '19000101';");
+await Sql("DELETE FROM fac.LigneFacture WHERE fac.LigneFacture.Id = 2313501; DELETE FROM fac.Facture WHERE fac.Facture.NumeroFacture = 'F2313205';");
+await Sql("UPDATE fac.Facture SET DateComptabilisation = NULL WHERE DateComptabilisation = '19000101';");
 
 // ============================================================ 20. LOT 20 : recherche BODACC, Cloture, Archivage, Coffre-fort, Commandes web (Lot20.cs)
 await new BancLot20((sql, p) => Sql(sql, p), Exiger, greffe.Connexion, client, http, json, Greffe, GreffeAbsent, jour).JouerAsync();
@@ -1660,24 +1643,7 @@ await Sql("""
 // Les articles de la facture (objection du juge, lot 12 : ils venaient du tarif ecrit dans l'ecran) : ceux de SA facture
 // (Facture.cs:988-990) ; L12DOS03, une demande sans facture mais tarifee : le client de son premier article tarife et TOUS les
 // articles non factures de l'affaire pour lui (PROC_FACTURE.cs:393-397, ArticleUtilise.cs:224-225) ; L12DOS04, ni l'un ni l'autre :
-// la facture vide. Colonnes de v2.ARTICLE_UTILISE aux types de RIG v2 (RigDatabase/dbo/Tables/ARTICLE_UTILISE.sql).
-await Sql("""
-    IF COL_LENGTH('v2.FACTURE', 'FACTU_MONTANT_TTC') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_MONTANT_TTC money NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUMERO_FACTURE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_NUMERO_FACTURE varchar(25) NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUM_DEMANDE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_NUM_DEMANDE varchar(11) NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_ID_CLIEN') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_ID_CLIEN int NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_CODE_ARTICLE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_CODE_ARTICLE varchar(32) NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_LIBELLE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_LIBELLE varchar(512) NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_QUANTITE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_QUANTITE smallint NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_PRIX_UHT') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_PRIX_UHT money NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_TAUX_TVA') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_TAUX_TVA real NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_MONTANT_BODACC') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_MONTANT_BODACC money NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_MONTANT_INPI') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_MONTANT_INPI money NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_MONTANT_AUTRE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_MONTANT_AUTRE money NULL;
-    IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_COMMENTAIRE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_COMMENTAIRE varchar(8000) NULL;
-    IF COL_LENGTH('v2.VENTILATION', 'VENTI_ID_CLIEN') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_ID_CLIEN int NULL;
-    IF COL_LENGTH('v2.VENTILATION', 'VENTI_DATE_VENTILATION') IS NULL ALTER TABLE v2.VENTILATION ADD VENTI_DATE_VENTILATION datetime NULL;
-    """);
+// la facture vide.
 await Sql("""
     SET IDENTITY_INSERT rcs.Personne ON;
     INSERT INTO rcs.Personne (Id, Nature) VALUES (2201201, 'Morale');
@@ -1698,27 +1664,27 @@ await Sql("""
     INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
         (2201001, 2201201, 'D12E001', 'Encaissement - ALPHA', NULL, 'V', 0, 2201101),
         (2201002, NULL, 'D12E002', 'Encaissement - BETA', 'L12DOS02', 'V', 0, 2201102);
-    INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_DATE_CREATION, FACTU_MONTANT_TTC) VALUES
+    INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient, DateFacture, MontantTtc) VALUES
         ('F12E101', 'D12E001', 2201301, DATEADD(DAY, -10, CAST(GETDATE() AS date)), 150.00),
         ('F12E102', 'D12E001', 2201302, DATEADD(DAY, -10, CAST(GETDATE() AS date)), 40.00),
         ('F12E103', 'D12E002', 2201302, DATEADD(DAY, -10, CAST(GETDATE() AS date)), 60.00);
     -- deux articles sur F12E101 : sa facture ne compte qu'UNE fois dans Affaire.GetSolde(client) (« distinct », Affaire.cs:302)
-    INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_NUMERO_FACTURE) VALUES
+    INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc, NumeroFacture) VALUES
         (2201401, 2201101, 150.00, 'F12E101'), (2201404, 2201101, 0.00, 'F12E101'), (2201402, 2201101, 40.00, 'F12E102'), (2201403, 2201102, 60.00, 'F12E103');
     -- 2201301 a deja paye 7,50 ; 2201302 a solde l'affaire A (son couple est a 0 : ecarte)
-    INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_AFFRE, VENTI_MONTANT, VENTI_ID_CLIEN, VENTI_DATE_VENTILATION) VALUES
+    INSERT INTO jeu.Ventilation (Id, IdAffaire, Montant, IdClient, DateVentilation) VALUES
         (2201501, 2201101, 7.50, 2201301, DATEADD(DAY, -5, CAST(GETDATE() AS date))), (2201502, 2201101, 40.00, 2201302, DATEADD(DAY, -5, CAST(GETDATE() AS date)));
     -- 2201302 a un solde valide il y a 30 jours (-5,00) : Client.SoldeClient part de lui
     INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES (DATEADD(DAY, -30, CAST(GETDATE() AS date)), -5.00, 2201302, NULL);
     -- le detail des articles (colonnes NOT NULL de RIG v2 remplies) : TTC = PUHT x (1 + TVA) x quantite + debours (36,75 x 1,2 + 105,90 = 150,00)
-    UPDATE v2.ARTICLE_UTILISE SET ARTUT_CODE_ARTICLE = 'IMM01', ARTUT_LIBELLE = 'Immatriculation societe', ARTUT_QUANTITE = 1, ARTUT_PRIX_UHT = 36.75,
-        ARTUT_TAUX_TVA = 20, ARTUT_MONTANT_BODACC = 105.90, ARTUT_NUM_DEMANDE = 'D12E001', ARTUT_ID_CLIEN = 2201301 WHERE ARTUT_ID_ARTUT = 2201401;
-    UPDATE v2.ARTICLE_UTILISE SET ARTUT_CODE_ARTICLE = 'LIBRE', ARTUT_LIBELLE = 'Article libre', ARTUT_QUANTITE = 1, ARTUT_PRIX_UHT = 0,
-        ARTUT_TAUX_TVA = 20, ARTUT_COMMENTAIRE = 'Mention gratuite', ARTUT_NUM_DEMANDE = 'D12E001', ARTUT_ID_CLIEN = 2201301 WHERE ARTUT_ID_ARTUT = 2201404;
-    UPDATE v2.ARTICLE_UTILISE SET ARTUT_CODE_ARTICLE = 'MOD02', ARTUT_LIBELLE = 'Modification statutaire', ARTUT_QUANTITE = 1, ARTUT_PRIX_UHT = 33.33,
-        ARTUT_TAUX_TVA = 20, ARTUT_NUM_DEMANDE = 'D12E001', ARTUT_ID_CLIEN = 2201302 WHERE ARTUT_ID_ARTUT = 2201402;
-    UPDATE v2.ARTICLE_UTILISE SET ARTUT_CODE_ARTICLE = 'INP04', ARTUT_LIBELLE = 'Transmission INPI', ARTUT_QUANTITE = 2, ARTUT_PRIX_UHT = 12.50,
-        ARTUT_TAUX_TVA = 20, ARTUT_MONTANT_INPI = 30.00, ARTUT_NUM_DEMANDE = 'D12E002', ARTUT_ID_CLIEN = 2201302 WHERE ARTUT_ID_ARTUT = 2201403;
+    UPDATE fac.LigneFacture SET CodeArticle = 'IMM01', Libelle = 'Immatriculation societe', Quantite = 1, PrixUnitaire = 36.75,
+        TauxTva = 20, MontantBodacc = 105.90, NumeroDemande = 'D12E001', IdClient = 2201301 WHERE Id = 2201401;
+    UPDATE fac.LigneFacture SET CodeArticle = 'LIBRE', Libelle = 'Article libre', Quantite = 1, PrixUnitaire = 0,
+        TauxTva = 20, Commentaire = 'Mention gratuite', NumeroDemande = 'D12E001', IdClient = 2201301 WHERE Id = 2201404;
+    UPDATE fac.LigneFacture SET CodeArticle = 'MOD02', Libelle = 'Modification statutaire', Quantite = 1, PrixUnitaire = 33.33,
+        TauxTva = 20, NumeroDemande = 'D12E001', IdClient = 2201302 WHERE Id = 2201402;
+    UPDATE fac.LigneFacture SET CodeArticle = 'INP04', Libelle = 'Transmission INPI', Quantite = 2, PrixUnitaire = 12.50,
+        TauxTva = 20, MontantInpi = 30.00, NumeroDemande = 'D12E002', IdClient = 2201302 WHERE Id = 2201403;
     -- L12DOS03 : demande D12E003 sans facture, tarifee. 2201405 (D12E003, client 2201302) donne le client ; 2201406 (une autre demande de
     -- la meme affaire, meme client, non facturee) en est aussi ; 2201407 (autre client) et 2201408 (deja facture) n'en sont pas.
     -- L12DOS04 : demande D12E004 sans affaire, ni facture ni tarification.
@@ -1726,8 +1692,8 @@ await Sql("""
     INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, IdAffaire) VALUES
         (2201003, NULL, 'D12E003', 'Tarification - GAMMA', 'L12DOS03', 'V', 0, 2201103),
         (2201004, NULL, 'D12E004', 'Sans facture - DELTA', 'L12DOS04', 'V', 0, NULL);
-    INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_NUMERO_FACTURE, ARTUT_NUM_DEMANDE, ARTUT_ID_CLIEN,
-        ARTUT_CODE_ARTICLE, ARTUT_LIBELLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_TAUX_TVA, ARTUT_MONTANT_BODACC, ARTUT_MONTANT_INPI, ARTUT_MONTANT_AUTRE, ARTUT_COMMENTAIRE) VALUES
+    INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc, NumeroFacture, NumeroDemande, IdClient,
+        CodeArticle, Libelle, Quantite, PrixUnitaire, TauxTva, MontantBodacc, MontantInpi, MontantAutre, Commentaire) VALUES
         (2201408, 2201103, 9.00, 'F12E199', 'D12E003', 2201302, 'DIV05', 'Deja facture', 1, 7.50, 20, NULL, NULL, NULL, NULL),
         (2201406, 2201103, 12.00, NULL, 'D12E099', 2201302, 'DIV05', 'Frais divers', 1, 10.00, 20, NULL, NULL, NULL, 'Autre demande'),
         (2201405, 2201103, 30.01, '', 'D12E003', 2201302, 'DEP03', 'Depot des comptes annuels', 3, 8.00, 20, NULL, NULL, 1.21, NULL),
@@ -1749,11 +1715,11 @@ await Sql("""
         (2201005, NULL, 'D12E005', 'Synthese - EPSILON', 'L12DOS05', 'V', 0, 2201104),
         (2201006, NULL, 'D12E006', 'Synthese - seconde facture', NULL, 'V', 0, 2201104),
         (2201007, NULL, 'D12E007', 'Synthese - autre client', NULL, 'V', 0, 2201104);
-    INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_DATE_CREATION, FACTU_MONTANT_TTC) VALUES
+    INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient, DateFacture, MontantTtc) VALUES
         ('F12E105', 'D12E005', 2201304, DATEADD(DAY, -3, CAST(GETDATE() AS date)), 13.39),
         ('F12E106', 'D12E006', 2201304, DATEADD(DAY, -2, CAST(GETDATE() AS date)), 10.00),
         ('F12E107', 'D12E007', 2201305, DATEADD(DAY, -2, CAST(GETDATE() AS date)), 99.00);
-    INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_AFFRE, VENTI_MONTANT, VENTI_ID_CLIEN, VENTI_DATE_VENTILATION) VALUES
+    INSERT INTO jeu.Ventilation (Id, IdAffaire, Montant, IdClient, DateVentilation) VALUES
         (2201503, 2201104, 7.50, 2201304, DATEADD(DAY, -1, CAST(GETDATE() AS date))), (2201504, 2201104, 2.50, 2201303, DATEADD(DAY, -1, CAST(GETDATE() AS date))),
         (2201505, 2201104, 5.00, 2201305, DATEADD(DAY, -1, CAST(GETDATE() AS date))), (2201506, 2201105, 1.00, 2201304, DATEADD(DAY, -1, CAST(GETDATE() AS date)));
     """);
@@ -1788,7 +1754,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger((await LectureFactures.LireAsync(cn, "2201102", DateTime.Now, CancellationToken.None)) is { Numero: "D12E002", Abrege: "L12ENB", Facture: "F12E103" }
            && await LectureFactures.LireAsync(cn, "2209999", DateTime.Now, CancellationToken.None) is null,
         "demande du dossier 2201102 (numero d'affaire) : la premiere demande de l'affaire et sa facture ; un numero d'affaire sans demande : aucune");
-    // Les articles : ceux de SA facture, montants exacts tels qu'en base (aucun recalcul), par ARTUT_ID_ARTUT.
+    // Les articles : ceux de SA facture, montants exacts tels qu'en base (aucun recalcul), par Id.
     Exiger(demandeAlpha is { Facture: "F12E101", Articles: [
                { Id: 2201401, Code: "IMM01", Libelle: "Immatriculation societe", Quantite: 1, PrixUht: 36.75m, TauxTva: 20m, Bodacc: 105.90m, Inpi: 0m, Autre: 0m, Ttc: 150.00m, Commentaire: "" },
                { Id: 2201404, Code: "LIBRE", Quantite: 1, Ttc: 0.00m, Commentaire: "Mention gratuite" }] },

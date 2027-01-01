@@ -146,7 +146,7 @@ internal static class EtatsEndettementLiberes
         int? client = null;
         string? references = null;
         if (c.Facture.Length > 0)
-            await using (var r = await geste.LireAsync("SELECT TOP (1) FACTU_ID_CLIEN, FACTU_REFERENCES_CLIENT FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = @n", ct, new SqlParameter("@n", c.Facture)))
+            await using (var r = await geste.LireAsync("SELECT TOP (1) IdClient AS FACTU_ID_CLIEN, ReferenceClient AS FACTU_REFERENCES_CLIENT FROM fac.Facture WHERE NumeroFacture = @n", ct, new SqlParameter("@n", c.Facture)))
                 if (await r.ReadAsync(ct)) (client, references) = (r["FACTU_ID_CLIEN"] as int?, FormeLigne.Texte(r, "FACTU_REFERENCES_CLIENT").Trim() is { Length: > 0 } t ? t : null);
         await using (var r = await geste.LireAsync("SELECT IdClientExpedition FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", c.Demande)))
             if (await r.ReadAsync(ct) && r[0] is int expedition) client = expedition;

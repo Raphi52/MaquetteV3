@@ -334,7 +334,7 @@ internal sealed class EcrivainProvisionMultiComptePc : IEcrivainEcran
             return IssueGeste.Refuser(string.Join(" ", refus), [IssueGeste.Champ(EtapeVentilation, ChampComptes, string.Join(" ", refus))]);
 
         // L'écriture (m_Creation_Demande, puis l'encaissement, ses ventilations et les comptes clôturés).
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var (demande, arrivee, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"VENTILATION du mandataire : {tiers!.Abrege}",
             $"VENTILATION du mandataire {tiers.Abrege}", facturee: false, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
@@ -344,10 +344,10 @@ internal sealed class EcrivainProvisionMultiComptePc : IEcrivainEcran
         var traces = new List<TraceGeste>();
         foreach (var (compte, montantLigne, cloturer) in ventilees)
         {
-            await geste.InsererAsync("v2.VENTILATION", "VENTI_ID_VENTI", new Dictionary<string, object?>
+            await geste.InsererAsync("fac.Ventilation", "Id", new Dictionary<string, object?>
             {
-                ["VENTI_ID_PYEUR"] = tiers.Id, ["VENTI_ID_ENCMT"] = encaissement, ["VENTI_ID_AFFRE"] = demande.IdAffaire, ["VENTI_ID_CLIEN"] = compte.Client,
-                ["VENTI_MONTANT"] = montantLigne, ["VENTI_DATE_DEMANDE_TPG"] = tpg ? geste.Maintenant.Date : null, ["VENTI_DATE_VENTILATION"] = date,
+                ["IdPayeur"] = tiers.Id, ["IdEncaissement"] = encaissement, ["IdAffaire"] = demande.IdAffaire, ["IdClient"] = compte.Client,
+                ["Montant"] = montantLigne, ["DateDemandeTresor"] = tpg ? geste.Maintenant.Date : null, ["DateVentilation"] = date,
             }, ct);
             if (cloturer)
             {
@@ -378,27 +378,27 @@ internal sealed class EcrivainProvisionMultiComptePc : IEcrivainEcran
         var jour = releve.Date;
         var fin = jour.AddDays(1).AddSeconds(-1); // CDInf : 23:59:59 du jour
         var filtreTpg = !tpg ? "" : exacte
-            ? "AND ((f.FACTU_DATE_DEMANDE_TPG >= @jour AND f.FACTU_DATE_DEMANDE_TPG < @lendemain) OR (v.VENTI_DATE_DEMANDE_TPG >= @jour AND v.VENTI_DATE_DEMANDE_TPG < @lendemain))"
-            : "AND ((f.FACTU_DATE_DEMANDE_TPG < @lendemain) OR (v.VENTI_DATE_DEMANDE_TPG < @lendemain))";
-        var factTpg = !tpg ? "" : exacte ? "AND f.FACTU_DATE_DEMANDE_TPG >= @jour AND f.FACTU_DATE_DEMANDE_TPG <= @fin" : "AND f.FACTU_DATE_DEMANDE_TPG IS NOT NULL";
-        var ventTpg = tpg && exacte ? "AND v.VENTI_DATE_DEMANDE_TPG >= @jour AND v.VENTI_DATE_DEMANDE_TPG <= @fin" : "";
+            ? "AND ((f.DateDemandeTresor >= @jour AND f.DateDemandeTresor < @lendemain) OR (v.DateDemandeTresor >= @jour AND v.DateDemandeTresor < @lendemain))"
+            : "AND ((f.DateDemandeTresor < @lendemain) OR (v.DateDemandeTresor < @lendemain))";
+        var factTpg = !tpg ? "" : exacte ? "AND f.DateDemandeTresor >= @jour AND f.DateDemandeTresor <= @fin" : "AND f.DateDemandeTresor IS NOT NULL";
+        var ventTpg = tpg && exacte ? "AND v.DateDemandeTresor >= @jour AND v.DateDemandeTresor <= @fin" : "";
         var comptes = new List<CompteDu>();
         await using var r = await geste.LireAsync($"""
             SELECT pc.NumeroProcedure AS PRCLL_NUM_PC, pc.Id, pc.Abrege,
-                   (SELECT COUNT(*) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = pc.Id AND f.FACTU_ID_PYEUR = @p AND f.FACTU_DATE_CREATION <= @fin {factTpg}) AS Nb,
-                   ISNULL((SELECT SUM(ROUND(f.FACTU_MONTANT_TTC, 2)) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = pc.Id AND f.FACTU_ID_PYEUR = @p
-                           AND f.FACTU_DATE_CREATION <= @fin {factTpg}), 0) AS Ttc,
-                   ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = pc.Id AND v.VENTI_ID_PYEUR = @p
-                           AND v.VENTI_DATE_VENTILATION <= @fin {ventTpg}), 0) AS Encaisse,
-                   ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v WHERE v.VENTI_ID_CLIEN = pc.Id AND v.VENTI_DATE_VENTILATION <= @fin), 0)
-                   - ISNULL((SELECT SUM(f.FACTU_MONTANT_TTC) FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = pc.Id AND f.FACTU_DATE_CREATION <= @fin), 0) AS SoldeGlobal
+                   (SELECT COUNT(*) FROM fac.Facture AS f WHERE f.IdClient = pc.Id AND f.IdPayeur = @p AND f.DateFacture <= @fin {factTpg}) AS Nb,
+                   ISNULL((SELECT SUM(ROUND(f.MontantTtc, 2)) FROM fac.Facture AS f WHERE f.IdClient = pc.Id AND f.IdPayeur = @p
+                           AND f.DateFacture <= @fin {factTpg}), 0) AS Ttc,
+                   ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = pc.Id AND v.IdPayeur = @p
+                           AND v.DateVentilation <= @fin {ventTpg}), 0) AS Encaisse,
+                   ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = pc.Id AND v.DateVentilation <= @fin), 0)
+                   - ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture AS f WHERE f.IdClient = pc.Id AND f.DateFacture <= @fin), 0) AS SoldeGlobal
             FROM (
                 SELECT DISTINCT p.NumeroProcedure, c.Id, c.Abrege
                 FROM pcol.ProcedureCollective AS p INNER JOIN fac.ClientNomme AS c ON p.IdClient = c.Id
-                LEFT JOIN v2.FACTURE AS f ON f.FACTU_ID_CLIEN = c.Id
-                LEFT JOIN v2.VENTILATION AS v ON v.VENTI_ID_CLIEN = c.Id
+                LEFT JOIN fac.Facture AS f ON f.IdClient = c.Id
+                LEFT JOIN fac.Ventilation AS v ON v.IdClient = c.Id
                 WHERE c.Statut = 'A' AND c.EstComptePc = 1
-                  AND ((f.FACTU_ID_PYEUR = @p AND f.FACTU_DATE_CREATION <= @fin) OR (v.VENTI_ID_PYEUR = @p AND v.VENTI_DATE_VENTILATION <= @fin))
+                  AND ((f.IdPayeur = @p AND f.DateFacture <= @fin) OR (v.IdPayeur = @p AND v.DateVentilation <= @fin))
                   {filtreTpg}) AS pc
             ORDER BY pc.NumeroProcedure
             """, ct, new SqlParameter("@p", tiers.Id), new SqlParameter("@fin", fin), new SqlParameter("@jour", jour), new SqlParameter("@lendemain", jour.AddDays(1)));
@@ -586,7 +586,6 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
         else return IssueGeste.Refuser(SansPayeurGreffe, [IssueGeste.Champ(Etape, ChampPayeur, SansPayeurGreffe)]);
 
         // L'écriture : l'affaire, l'arrivée et la demande FACT facturée, puis la facture (socle FacturationV2).
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
         var (demande, _, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"FACTURE du compte client : {compte.Abrege} - Saisie en masse",
             $"FACTURE du Cmpt N° {compte.Abrege}", facturee: true, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
@@ -609,8 +608,8 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
         var references = await FacturationV2.ReglageAsync(geste, "EXPRESSO_SAISIRREFRAPIDE", ct) == "1" && S(ChampReference) is { Length: > 0 } reference
             ? (reference.Length > 255 ? reference[..255] : reference) : null;
         await geste.EcrireAsync("""
-            UPDATE v2.FACTURE SET FACTU_DESIGNATION_FACTURATION = LEFT(@designation, 255), FACTU_REFERENCES_CLIENT = ISNULL(@references, FACTU_REFERENCES_CLIENT)
-            WHERE FACTU_NUMERO_FACTURE = @numero
+            UPDATE fac.Facture SET NomFacturation = LEFT(@designation, 255), ReferenceClient = ISNULL(@references, ReferenceClient)
+            WHERE NumeroFacture = @numero
             """, ct, new SqlParameter("@designation", designation), new SqlParameter("@references", (object?)references ?? DBNull.Value),
             new SqlParameter("@numero", numero));
         // La ligne d'édition de la facture (m_CreerLigneEdition, sinon frmGenererLigneEdition.Generer_Ligne_Edition) : FACT_3_IMP de la demande.
@@ -810,13 +809,12 @@ internal sealed class EcrivainTiersPayeurDefautPc : IEcrivainEcran
             """, ct, new SqlParameter("@pc", pc)))
             if (await r.ReadAsync(ct))
                 return $"Cette PC est engagée dans la demande au Trésor {r.GetString(0)} : son tiers payeur ne peut plus être modifié. Il le redeviendra lorsque cette demande aura été annulée.";
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.FACTURE", ct)).Contains("FACTU_DATE_DEMANDE_TPG")) return null;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) x.Jour
-            FROM (SELECT f.FACTU_DATE_DEMANDE_TPG AS Jour, SUM(f.FACTU_MONTANT_TTC) AS Facture,
-                         ISNULL((SELECT SUM(v.VENTI_MONTANT) FROM v2.VENTILATION AS v INNER JOIN fac.PayeurNomme AS p ON p.Id = v.VENTI_ID_PYEUR
-                                 WHERE v.VENTI_ID_CLIEN = @c AND p.Abrege = 'TPG' AND v.VENTI_DATE_DEMANDE_TPG = f.FACTU_DATE_DEMANDE_TPG), 0) AS Regle
-                  FROM v2.FACTURE AS f WHERE f.FACTU_ID_CLIEN = @c AND f.FACTU_DATE_DEMANDE_TPG IS NOT NULL GROUP BY f.FACTU_DATE_DEMANDE_TPG) AS x
+            FROM (SELECT f.DateDemandeTresor AS Jour, SUM(f.MontantTtc) AS Facture,
+                         ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v INNER JOIN fac.PayeurNomme AS p ON p.Id = v.IdPayeur
+                                 WHERE v.IdClient = @c AND p.Abrege = 'TPG' AND v.DateDemandeTresor = f.DateDemandeTresor), 0) AS Regle
+                  FROM fac.Facture AS f WHERE f.IdClient = @c AND f.DateDemandeTresor IS NOT NULL GROUP BY f.DateDemandeTresor) AS x
             WHERE x.Facture > 0 AND x.Regle < x.Facture ORDER BY x.Jour DESC
             """, ct, new SqlParameter("@c", client)))
             return await r.ReadAsync(ct)

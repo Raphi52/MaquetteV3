@@ -25,7 +25,7 @@ namespace RigV3.Bancs;
 /// UNE AFFAIRE, UNE ARRIVEE, UN PASSAGE (lot 29, 28/12/2026) : jeu.Affaire, jeu.Arrivee, jeu.DemandePassage (<see cref="Simples"/>), aux colonnes de leur table, au numero du jeu ou au suivant. L'affaire et
 /// l'arrivee qu'une demande nomme sans que le jeu les ait posees entrent vides, comme son type ; le jeu qui les pose ensuite les complete. LE DEMANDEUR (EXPRIMER) est a la demande : jeu.Demande, ou jeu.DemandeurV2.
 /// UNE PROCEDURE COLLECTIVE, ses evenements, ses etats et leurs listes de codes (lot 20, 29/12/2026) : LiensDuJeu.Procedures.cs.
-/// UN JUGE, UN PARQUETIER, UN MANDATAIRE, et qui est nomme dans une procedure (lot 30, 30/12/2026) : LiensDuJeu.Organes.cs. UN CLIENT, son adresse, un payeur (lot 23) : LiensDuJeu.Clients.cs.
+/// UN JUGE, UN PARQUETIER, UN MANDATAIRE, et qui est nomme dans une procedure (lot 30, 30/12/2026) : LiensDuJeu.Organes.cs. UN CLIENT, son adresse, un payeur (lot 23) : LiensDuJeu.Clients.cs. UNE FACTURE, UN ENCAISSEMENT (lot 7) : LiensDuJeu.Factures.cs.
 /// </summary>
 internal static partial class LiensDuJeu
 {
@@ -191,7 +191,7 @@ internal static partial class LiensDuJeu
 
     /// <summary>jeu.&lt;table&gt; : une ligne sans numero prend le suivant, une ligne deja la est completee, une colonne obligatoire non dite vaut son DEFAULT, sinon 0 ou le 1er janvier 2026.</summary>
     private const string Simple = """
-        IF OBJECT_ID(N'rcs.{0}') IS NULL OR OBJECT_ID(N'jeu.{0}') IS NOT NULL RETURN;
+        IF OBJECT_ID(N'{1}.{0}') IS NULL OR OBJECT_ID(N'jeu.{0}') IS NOT NULL RETURN;
         IF SCHEMA_ID(N'jeu') IS NULL EXEC (N'CREATE SCHEMA jeu');
         DECLARE @v nvarchar(max), @d nvarchar(max), @x nvarchar(max), @u nvarchar(max), @s nvarchar(max);
         SELECT @v = STRING_AGG(CAST(CASE c.name WHEN N'Id' THEN N'v.Id + 0 AS Id' ELSE N'v.' + c.name END AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY c.column_id),
@@ -199,23 +199,26 @@ internal static partial class LiensDuJeu
                @x = STRING_AGG(CAST(n.Valeur AS nvarchar(max)), N', ') WITHIN GROUP (ORDER BY c.column_id),
                @u = STRING_AGG(CAST(CASE WHEN c.name <> N'Id' THEN c.name + N' = ' + n.Valeur END AS nvarchar(max)), N', ')
         FROM sys.columns AS c LEFT JOIN sys.default_constraints AS k ON k.object_id = c.default_object_id
-        CROSS APPLY (SELECT CASE WHEN c.is_nullable = 1 AND TYPE_NAME(c.system_type_id) LIKE N'n%char' THEN N'NULLIF(l.' + c.name + N', N'''')' WHEN c.name LIKE N'IdCompte%' THEN N'ISNULL((SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = l.' + c.name + N'), l.' + c.name + N')' WHEN c.is_nullable = 1 OR c.name = N'Id' THEN N'l.' + c.name
-            ELSE N'ISNULL(l.' + c.name + N', ' + ISNULL(k.definition, CASE WHEN TYPE_NAME(c.system_type_id) LIKE N'date%' THEN N'''20260101''' ELSE N'0' END) + N')' END AS Valeur) AS n
-        WHERE c.object_id = OBJECT_ID(N'rcs.{0}');
-        SET @s = N'CREATE VIEW jeu.{0} AS SELECT ' + @v + N' FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.{0} AS v ON 1 = 1 WHERE v.Id IS NOT NULL;';
+        CROSS APPLY (SELECT CASE WHEN c.is_nullable = 1 AND TYPE_NAME(c.system_type_id) LIKE N'n%char' THEN N'NULLIF(l.' + c.name + N', N'''')' WHEN c.name LIKE N'IdCompte%' THEN N'ISNULL((SELECT MIN(k.Id) FROM soc.Compte AS k WHERE k.IdV2 = l.' + c.name + N'), ' + CASE WHEN N'{1}' = N'fac' THEN N'(SELECT k.Id FROM soc.Compte AS k WHERE k.Id = l.' + c.name + N')' ELSE N'l.' + c.name END + N')' WHEN c.is_nullable = 1 OR c.name = N'Id' THEN N'l.' + c.name
+            ELSE N'ISNULL(l.' + c.name + N', ' + ISNULL(k.definition, CASE WHEN TYPE_NAME(c.system_type_id) LIKE N'date%' THEN N'''20260101''' WHEN N'{1}' = N'fac' AND TYPE_NAME(c.system_type_id) LIKE N'n%char' THEN N'N''''' ELSE N'0' END) + N')' END AS Valeur) AS n
+        WHERE c.object_id = OBJECT_ID(N'{1}.{0}');
+        SET @s = N'CREATE VIEW jeu.{0} AS SELECT ' + @v + N'/*enplus*/ FROM (SELECT 1 AS u) AS u LEFT JOIN {1}.{0} AS v ON 1 = 1 WHERE v.Id IS NOT NULL;';
         EXEC (@s);
         SET @s = N'CREATE TRIGGER jeu.Poser{0} ON jeu.{0} INSTEAD OF INSERT AS
             SET NOCOUNT ON; -- #l{0} : ce declencheur part aussi de celui de jeu.Demande, qui a deja son #l
             SELECT * INTO #l{0} FROM inserted;
-            DECLARE @n int = (SELECT ISNULL(MAX(Id), 0) FROM rcs.{0});
+            /*avant*/
+            DECLARE @n int = (SELECT ISNULL(MAX(Id), 0) FROM {1}.{0});
             UPDATE #l{0} SET @n = Id = @n + 1 WHERE Id IS NULL;
-            UPDATE t SET ' + @u + N' FROM rcs.{0} AS t JOIN #l{0} AS l ON l.Id = t.Id;
-            DELETE l FROM #l{0} AS l WHERE EXISTS (SELECT 1 FROM rcs.{0} AS t WHERE t.Id = l.Id);
-            SET IDENTITY_INSERT rcs.{0} ON;
-            INSERT INTO rcs.{0} (' + @d + N') SELECT ' + @x + N' FROM #l{0} AS l;
-            SET IDENTITY_INSERT rcs.{0} OFF;';
+            UPDATE t SET ' + @u + N' FROM {1}.{0} AS t JOIN #l{0} AS l ON l.Id = t.Id;
+            DELETE l FROM #l{0} AS l WHERE EXISTS (SELECT 1 FROM {1}.{0} AS t WHERE t.Id = l.Id);
+            SET IDENTITY_INSERT {1}.{0} ON;
+            INSERT INTO {1}.{0} (' + @d + N') SELECT ' + @x + N' FROM #l{0} AS l;
+            SET IDENTITY_INSERT {1}.{0} OFF;';
         EXEC (@s);
         """;
+
+    private static string EcrireSimple(string schema, string table) => Simple.Replace("{0}", table, StringComparison.Ordinal).Replace("{1}", schema, StringComparison.Ordinal);
 
     /// <summary>Une demande, ses objets et ses liens : deux vues a ecrire (declencheurs INSTEAD OF), pour les jeux seuls. Le code du serveur, lui, ecrit les trois tables (DemandesRcs).</summary>
     private const string Demandes = """
@@ -319,7 +322,7 @@ internal static partial class LiensDuJeu
         if (!sql.Contains("INSERT INTO rcs.", StringComparison.Ordinal) && !sql.Contains("INSERT INTO jeu.", StringComparison.Ordinal)) { await jeu(); return; }
         await SuspendreAsync(connexion);
         await jeu();
-        await ExecuterAsync(connexion, Codes + Clefs.Replace("/*essai*/", "BEGIN TRY ", StringComparison.Ordinal).Replace("/*fin*/", " END TRY BEGIN CATCH END CATCH;", StringComparison.Ordinal));
+        await ExecuterAsync(connexion, PiecesNommees + Codes + Clefs.Replace("/*essai*/", "BEGIN TRY ", StringComparison.Ordinal).Replace("/*fin*/", " END TRY BEGIN CATCH END CATCH;", StringComparison.Ordinal));
     }
 
     /// <summary>Joue <paramref name="jeu"/> sur cette base, les cles du schema rcs suspendues, puis retablies et verifiees.</summary>
@@ -341,9 +344,10 @@ internal static partial class LiensDuJeu
     /// <summary>jeu.Demande et jeu.DemandeObjet seules, cles en place : pour un banc qui ne pose que des demandes.</summary>
     public static async Task DemandesAsync(string connexion)
     {
-        foreach (var (_, table) in Simples) await ExecuterAsync(connexion, Simple.Replace("{0}", table, StringComparison.Ordinal));
+        foreach (var (_, table) in Simples) await ExecuterAsync(connexion, EcrireSimple("rcs", table));
         await ExecuterAsync(connexion, Demandes);
-        foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(SousNomsV2)).Concat(ProceduresSousNomsV2()).Concat(LesClients)) await ExecuterAsync(connexion, ordre);
+        foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(t => SousNomsV2("rcs", t))).Concat(ProceduresSousNomsV2()).Concat(LesClients)
+            .Concat(LesPieces.Select(p => VueDeLaPiece(p.V3))).Concat(PiecesDeV2.SelectMany(p => SousNomsV2("fac", p)))) await ExecuterAsync(connexion, ordre);
     }
 
     /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>
@@ -351,14 +355,14 @@ internal static partial class LiensDuJeu
     {
         await DemandesAsync(connexion);
         await ExecuterAsync(connexion, string.Concat(new[] { "Demande", "DemandeObjet", "LienDemande" }.Concat(Simples.Select(s => s.V3)).Select(t => $"ALTER TABLE rcs.{t} NOCHECK CONSTRAINT ALL;")
-            .Concat(DesProcedures.Select(Ecrite).Append("pcol.Representation").Distinct().Select(t => $"IF OBJECT_ID(N'{t}') IS NOT NULL ALTER TABLE {t} NOCHECK CONSTRAINT ALL;"))));
+            .Concat(DesProcedures.Select(Ecrite).Append("pcol.Representation").Concat(LesPieces.Select(p => $"fac.{p.V3}")).Distinct().Select(t => $"IF OBJECT_ID(N'{t}') IS NOT NULL ALTER TABLE {t} NOCHECK CONSTRAINT ALL;"))));
     }
 
     /// <summary>Ou un banc pose une table V2 qui n'existe plus : les demandes, leurs objets et les tables <see cref="Simples"/> vont dans leur vue (jeu.DemandeV2, jeu.AffaireV2...) ; toute autre reste elle-meme.</summary>
     public static string CibleDe(string table) => Vues.FirstOrDefault(v => string.Equals(v.V2, table, StringComparison.OrdinalIgnoreCase)).Vue ?? table;
 
     private static readonly (string V2, string Vue)[] Vues =
-        [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
+        [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Concat(PiecesDeV2).Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
             .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2")];
 
     /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit ces tables dans leur vue.</summary>
@@ -417,16 +421,16 @@ internal static partial class LiensDuJeu
     }
 
     /// <summary>Une table <see cref="Simples"/> sous ses noms de RIG v2, a lire comme a ecrire : les noms viennent de la carte de l'import, un agent (IdCompte...) est son numero V2.</summary>
-    private static IEnumerable<string> SousNomsV2((string V2, string V3) table)
+    private static IEnumerable<string> SousNomsV2(string schema, (string V2, string V3) table)
     {
         var (t, vue) = (ModeleNeuf.DeV2(table.V2)!, table.V3 + "V2");
-        var cle = t.Colonnes.Single(c => c.V3 == "Id").V2;
+        var (cle, cleV3) = t.Colonnes.First(c => c.V3 is "Id" or "NumeroFacture");
         // Une commande vise un dossier du registre ou celui d'un non-inscrit : une seule colonne, au numero du dossier.
         string Ecrite((string V2, string V3) c) => c.V2 == "CMMDE_ID_DSRCS" ? "ISNULL(i.CMMDE_ID_DSRCS, (SELECT n.Id FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = i.CMMDE_ID_NINSC))" : c.V3.StartsWith("IdCompte", StringComparison.Ordinal) ? $"(SELECT MIN(c.Id) FROM soc.Compte AS c WHERE c.IdV2 = i.{c.V2})" : $"i.{c.V2}";
-        yield return $"IF OBJECT_ID(N'jeu.{table.V3}') IS NOT NULL AND OBJECT_ID(N'jeu.{vue}') IS NULL EXEC (N'{Echappe($"CREATE VIEW jeu.{vue} AS SELECT {SansIdentite(t)} FROM (SELECT 1 AS u) AS u LEFT JOIN rcs.{table.V3} AS f ON 1 = 1 WHERE f.Id IS NOT NULL")}');";
+        yield return $"IF OBJECT_ID(N'jeu.{table.V3}') IS NOT NULL AND OBJECT_ID(N'jeu.{vue}') IS NULL EXEC (N'{Echappe($"CREATE VIEW jeu.{vue} AS SELECT {SansIdentite(t)} FROM (SELECT 1 AS u) AS u LEFT JOIN {schema}.{table.V3} AS f ON 1 = 1 WHERE f.Id IS NOT NULL")}');";
         yield return Declencheur("Poser" + vue, vue, "INSERT", $"INSERT INTO jeu.{table.V3} ({string.Join(", ", t.Colonnes.Select(c => c.V3))}) SELECT {string.Join(", ", t.Colonnes.Select(Ecrite))} FROM inserted AS i;");
-        yield return Declencheur("Corriger" + vue, vue, "UPDATE", $"UPDATE d SET {string.Join(", ", t.Colonnes.Where(c => c.V3 != "Id").Select(c => $"{c.V3} = {Ecrite(c)}"))} FROM rcs.{table.V3} AS d JOIN inserted AS i ON i.{cle} = d.Id;");
-        yield return Declencheur("Retirer" + vue, vue, "DELETE", $"DELETE FROM rcs.{table.V3} WHERE Id IN (SELECT {cle} FROM deleted);");
+        yield return Declencheur("Corriger" + vue, vue, "UPDATE", $"UPDATE d SET {string.Join(", ", t.Colonnes.Where(c => c.V3 != cleV3).Select(c => $"{c.V3} = {Ecrite(c)}"))} FROM {schema}.{table.V3} AS d JOIN inserted AS i ON i.{cle} = d.{cleV3};");
+        yield return Declencheur("Retirer" + vue, vue, "DELETE", $"DELETE FROM {schema}.{table.V3} WHERE {cleV3} IN (SELECT {cle} FROM deleted);");
     }
 
     // Une copie en bloc (SqlBulkCopy) refuse une vue dont une colonne est un IDENTITY : « + 0 » n'en est plus un.
@@ -436,7 +440,7 @@ internal static partial class LiensDuJeu
         => $"IF OBJECT_ID(N'jeu.{vue}') IS NOT NULL AND OBJECT_ID(N'jeu.{nom}') IS NULL EXEC (N'CREATE TRIGGER jeu.{nom} ON jeu.{vue} INSTEAD OF {geste} AS SET NOCOUNT ON; {Echappe(corps)}');";
 
     /// <summary>Les codes manquants ajoutes a leur liste, les cles remises et chaque ligne relue : une SqlException nomme la cle qu'une ligne contredit.</summary>
-    public static Task RetablirAsync(string connexion) => ExecuterAsync(connexion, Codes + Clefs);
+    public static Task RetablirAsync(string connexion) => ExecuterAsync(connexion, PiecesNommees + Codes + Clefs);
 
     private static async Task ExecuterAsync(string connexion, string sql)
     {

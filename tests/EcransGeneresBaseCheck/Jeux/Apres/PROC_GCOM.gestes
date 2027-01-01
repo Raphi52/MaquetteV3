@@ -16,12 +16,12 @@ ids: FACT26-GC22-06
 resultat: fait
 contient: de -8,53 € sur la facture n° 26-GC22-06 (demande
 contient: , 2 articles).
-controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', f.FACTU_ID_CLIEN, '|', f.FACTU_MONTANT_TTC, '|', f.FACTU_MONTANT_TVA) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' => AVOIR|V|2260307|2260201|-8.53|-1.42
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_LIBELLE, ' ', a.ARTUT_COMMENTAIRE), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' AND a.ARTUT_ID_AFFRE = 2260307 AND a.ARTUT_ID_CLIEN = 2260201 => 26-2 -2 1.03 -2.47 Libelle facture en 2014 Avoir de la facture N° 26-GC22-06 / 26-50 -1 5.05 -6.06 Dépôt des comptes annuels. Avoir de la facture N° 26-GC22-06
-controle: SELECT COUNT(*) FROM v2.FILE_TRAITEMENT AS t INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = t.ID_DOCUMENT INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE t.TABLE_SOURCE = 'FACTURE' AND d.Nom = 'Avoir de la facture N° 26-GC22-06' => 1
+controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', f.IdClient, '|', CAST(f.MontantTtc AS money), '|', CAST(f.MontantTva AS money)) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' => AVOIR|V|2260307|2260201|-8.53|-1.42
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', CAST(a.PrixUnitaire AS money), ' ', CAST(a.MontantTtc AS money), ' ', a.Libelle, ' ', a.Commentaire), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' AND a.IdAffaire = 2260307 AND a.IdClient = 2260201 => 26-2 -2 1.03 -2.47 Libelle facture en 2014 Avoir de la facture N° 26-GC22-06 / 26-50 -1 5.05 -6.06 Dépôt des comptes annuels. Avoir de la facture N° 26-GC22-06
+controle: SELECT COUNT(*) FROM soc.FileTraitement AS t INNER JOIN fac.Facture AS f ON f.NumeroFacture = JSON_VALUE(t.Charge, '$.Document') INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE t.Traitement = N'signature-nf525' AND JSON_VALUE(t.Charge, '$.Source') = 'FACTURE' AND d.Nom = 'Avoir de la facture N° 26-GC22-06' => 1
 # L'en-tête, l'arrivée, le client de la demande et l'édition sont ceux de la facture annulée (FrmGestionGene.frm m_CreerAvoir, ModGeneral.bas
 # m_CreerLigneEdition ; AvoirV2.cs) : ni l'adresse du client aujourd'hui, ni une seconde ligne d'édition sur la facture.
-controle: SELECT CONCAT(f.FACTU_LIGNE_ADRESSE_FACTURATION, '|', f.FACTU_REFERENCES_CLIENT, '|', CASE WHEN d.IdArrivee = o.IdArrivee THEN 'meme arrivee' ELSE 'autre arrivee' END, '|', (SELECT COUNT(*) FROM jeu.DemandeurV2 AS x WHERE x.X_EXPRM_ID_DMND = d.Id AND x.X_EXPRM_ID_CLIEN = 2260201)) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande INNER JOIN rcs.DemandeLiee AS o ON o.NumeroDemande = 'D22GC0007' WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' => TSA 35562|2025OP08045|meme arrivee|1
+controle: SELECT CONCAT(f.LigneAdresse, '|', f.ReferenceClient, '|', CASE WHEN d.IdArrivee = o.IdArrivee THEN 'meme arrivee' ELSE 'autre arrivee' END, '|', (SELECT COUNT(*) FROM jeu.DemandeurV2 AS x WHERE x.X_EXPRM_ID_DMND = d.Id AND x.X_EXPRM_ID_CLIEN = 2260201)) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande INNER JOIN rcs.DemandeLiee AS o ON o.NumeroDemande = 'D22GC0007' WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' => TSA 35562|2025OP08045|meme arrivee|1
 controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_DESTINATION_PHYSIQUE, ' ', l.LGEDT_ID_INFDS, ' ', d.CodeFonction), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l INNER JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' OR d.NumeroDemande = 'D22GC0007' => FACT_3_IMP Brouillon 2260701 XGC22 / FACT_3_IMP Brouillon 2260701 AVOIR
 ---
 # 48. Encore : le reste à annuler est nul (:3270-3299, « Facture deja entierement annulee »). Jumeau accepté : bloc 47.
@@ -46,11 +46,11 @@ valeur: Garder la facture sans l'imprimer = Oui
 resultat: fait
 contient: Facture n° 26-GC22-06 refacturée : facture n°
 contient: de 8,53 € (demande
-controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', f.FACTU_MONTANT_TTC, '|', f.FACTU_REFERENCES_CLIENT) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => FACT|V|2260307|8.53|Refact de la facture N° 26-GC22-06
+controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', CAST(f.MontantTtc AS money), '|', f.ReferenceClient) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => FACT|V|2260307|8.53|Refact de la facture N° 26-GC22-06
 controle: SELECT MAX(CAST(EstFacturee AS int)) FROM rcs.DemandeLiee WHERE Nom = 'Refact de la facture N° 26-GC22-06' => 0
 # L'édition de la refacturation (LOT2_FACTURE, PROC_FACTURE.cs:463-516), gardée sans impression au choix de l'agent ; le bloc 71 est imprimé. Lot 24 du plan-30d57fd7.
 controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_GENERATION, '|', CAST(e.DMNED_IMPRESSION AS int), '|', CAST(e.DMNED_READ_ONLY AS int), '|', e.DMNED_DESIGNATION_DESTINATAIRE) FROM v2.DEMANDE_EDITION AS e INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => FACTURE|Facture à numéroter|Facture|RIG_LOT_UN|0|1|GCOM ALPHA Anne
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_MONTANT_TTC), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => 26-2 2 2.47 / 26-50 1 6.06
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', a.MontantTtc), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => 26-2 2 2.47 / 26-50 1 6.06
 ---
 # 51. Une seconde refacturation (:4841-4848). Jumeau accepté : bloc 50.
 geste: Agir Refacturer
@@ -92,7 +92,7 @@ valeur: Affaire de destination = 2260306
 resultat: fait
 message: Demande D22GC0003 déplacée de l'affaire 2260303 vers l'affaire 2260306.
 controle: SELECT IdAffaire FROM rcs.DemandeLiee WHERE Id = 2260403 => 2260306
-controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = 2260303 AND VENTI_ID_VENTI IN (2260110, 2260112, 2260118) => 3
+controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdAffaire = 2260303 AND Id IN (2260110, 2260112, 2260118) => 3
 ---
 # 56. Encore vers la même affaire (frmFusion :1190-1196). Jumeau accepté : bloc 55.
 geste: Agir Déplacer vers une autre affaire
@@ -108,8 +108,8 @@ geste: Agir Déplacer vers une nouvelle affaire
 ids: DMND2260406
 resultat: fait
 contient: Demande D22GC0006 déplacée de l'affaire 2260305 vers la nouvelle affaire
-controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire INNER JOIN v2.ARTICLE_UTILISE AS au ON au.ARTUT_ID_ARTUT = 2260507 AND au.ARTUT_ID_AFFRE = a.Id WHERE d.Id = 2260406 AND a.Libelle = 'Nouvelle affaire créée par Expresso' AND CAST(a.CreeLe AS date) = CAST(GETDATE() AS date) => 1
-controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_AFFRE = 2260305 => 2
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire INNER JOIN fac.LigneFacture AS au ON au.Id = 2260507 AND au.IdAffaire = a.Id WHERE d.Id = 2260406 AND a.Libelle = 'Nouvelle affaire créée par Expresso' AND CAST(a.CreeLe AS date) = CAST(GETDATE() AS date) => 1
+controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdAffaire = 2260305 => 2
 ---
 # LES MENUS QUI OUVRENT L'ÉDITEUR DE FACTURE DE RIG v2 (lot 22, 10/12/2026) : l'affaire 2260308 de PROC_GCOM.sql -- la tarification D22GC0008
 # (26-2 x 1, non facturée) et la facture comptabilisée 26-GC22-07 (D22GC0009 : 26-2 x 3, 26-50 x 1 ; 9,77 TTC).
@@ -153,8 +153,8 @@ resultat: fait
 contient: Avoir partiel n°
 contient: de -2,47 € sur la facture n° 26-GC22-07 (demande
 contient: ; 26-2 x 2).
-controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', f.FACTU_ID_CLIEN, '|', f.FACTU_MONTANT_TTC) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'Avoir de la facture N° 26-GC22-07' => AVOIR|V|2260308|2260201|-2.47
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_LIBELLE, ' ', a.ARTUT_COMMENTAIRE), ' / ') FROM v2.ARTICLE_UTILISE AS a INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.Nom = 'Avoir de la facture N° 26-GC22-07' => 26-2 -2 1.03 -2.47 Certificat. Avoir de la facture N° 26-GC22-07
+controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', f.IdClient, '|', CAST(f.MontantTtc AS money)) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.Nom = 'Avoir de la facture N° 26-GC22-07' => AVOIR|V|2260308|2260201|-2.47
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', CAST(a.PrixUnitaire AS money), ' ', CAST(a.MontantTtc AS money), ' ', a.Libelle, ' ', a.Commentaire), ' / ') FROM fac.LigneFacture AS a INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Nom = 'Avoir de la facture N° 26-GC22-07' => 26-2 -2 1.03 -2.47 Certificat. Avoir de la facture N° 26-GC22-07
 ---
 # 63. Encore 2 x 26-2 : l'avoir précédent en a annulé 2 sur 3 (Facture._QuantitesDejaAnnulees). Jumeau accepté : bloc 62.
 geste: Agir Faire un avoir partiel
@@ -225,7 +225,7 @@ resultat: fait
 contient: Nouvelle facture n°
 contient: dans l'affaire 2260308 pour le client L22CLIA (demande
 contient: , 1 article).
-controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', d.IdArrivee, '|', f.FACTU_ID_CLIEN, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_ID_CLIEN), ' / ') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande AND a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE)) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'GCOM ALPHA' AND d.IdAffaire = 2260308 => FACT|V|2260308|2260905|2260201|26-2 2 1.03 2260201
+controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', d.IdArrivee, '|', f.IdClient, '|', (SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', CAST(a.PrixUnitaire AS money), ' ', a.IdClient), ' / ') FROM fac.LigneFacture AS a WHERE a.NumeroDemande = d.NumeroDemande AND a.NumeroFacture = f.NumeroFacture)) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.Nom = 'GCOM ALPHA' AND d.IdAffaire = 2260308 => FACT|V|2260308|2260905|2260201|26-2 2 1.03 2260201
 # La demande d'une facture faite dans l'éditeur n'est pas marquée « facturée » par le moteur (EstFacturee 0 : D2632700090, D2632600005 de RIG_DEV).
 controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(EstFacturee AS int))) FROM rcs.DemandeLiee WHERE Nom = 'GCOM ALPHA' AND IdAffaire = 2260308 => 1|0
 controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_GENERATION, '|', CAST(e.DMNED_IMPRESSION AS int), '|', CAST(e.DMNED_READ_ONLY AS int), '|', e.DMNED_DESIGNATION_DESTINATAIRE) FROM v2.DEMANDE_EDITION AS e INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'GCOM ALPHA' AND d.IdAffaire = 2260308 => FACTURE|Facture à numéroter|Facture|RIG_LOT_UN|1|1|GCOM ALPHA Anne
@@ -262,8 +262,8 @@ valeur: Articles = 26-50 x 1
 resultat: fait
 contient: Tarification de la demande D22GC0008 modifiée : 26-2 x 3, 26-50 x 1 (
 contient: TTC, client L22CLIA).
-controle: SELECT STRING_AGG(CONCAT(ARTUT_CODE_ARTICLE, ' ', ARTUT_QUANTITE, ' ', ISNULL(ARTUT_NUMERO_FACTURE, '-'), ' ', ARTUT_ID_CLIEN), ' / ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D22GC0008' => 26-2 3 - 2260201 / 26-50 1 - 2260201
-controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_ARTUT = 2260510 => 0
+controle: SELECT STRING_AGG(CONCAT(CodeArticle, ' ', Quantite, ' ', ISNULL(NumeroFacture, '-'), ' ', IdClient), ' / ') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D22GC0008' => 26-2 3 - 2260201 / 26-50 1 - 2260201
+controle: SELECT COUNT(*) FROM fac.LigneFacture WHERE Id = 2260510 => 0
 ---
 # 76. Facturer : la tarification devient 1 x 26-2, facturée -- la facture de la demande D22GC0008 (seulement ses articles).
 geste: Agir Modifier la tarification
@@ -273,7 +273,7 @@ valeur: Mode de facturation = Facturer
 resultat: fait
 contient: Tarification de la demande D22GC0008 modifiée : 26-2 x 1 (
 contient: , facturée : facture n°
-controle: SELECT CONCAT(COUNT(*), '|', MIN(f.FACTU_ID_CLIEN), '|', MIN(a.ARTUT_CODE_ARTICLE), '|', MIN(a.ARTUT_QUANTITE)) FROM v2.FACTURE AS f INNER JOIN v2.ARTICLE_UTILISE AS a ON a.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE f.FACTU_NUM_DEMANDE = 'D22GC0008' => 1|2260201|26-2|1
+controle: SELECT CONCAT(COUNT(*), '|', MIN(f.IdClient), '|', MIN(a.CodeArticle), '|', MIN(a.Quantite)) FROM fac.Facture AS f INNER JOIN fac.LigneFacture AS a ON a.NumeroFacture = f.NumeroFacture WHERE f.NumeroDemande = 'D22GC0008' => 1|2260201|26-2|1
 ---
 # 77. Encore : la tarification est facturée. Jumeau accepté : bloc 75.
 geste: Agir Modifier la tarification
@@ -331,8 +331,8 @@ ids: FACT26-GC22-07
 valeur: Affaire de l'encaissement = 2260321
 resultat: fait
 message: Encaissement n° 2260021 de 100,00 € repris de l'affaire 2260321 sur l'affaire 2260308, client L22CLIA.
-controle: SELECT CONCAT(VENTI_ID_AFFRE, '|', VENTI_ID_CLIEN, '|', VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = 2260021 => 2260308|2260201|100.00
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_NUMERO_TITRE = 'G24CH01' => 1
+controle: SELECT CONCAT(IdAffaire, '|', IdClient, '|', Montant) FROM fac.Ventilation WHERE IdEncaissement = 2260021 => 2260308|2260201|100.00
+controle: SELECT COUNT(*) FROM fac.Encaissement WHERE NumeroTitre = 'G24CH01' => 1
 ---
 # 85. Comptabilisé, d'un client divers à un client divers : réaffecté de même (Preparer, branche _Reaffecter).
 geste: Agir Reprendre un encaissement
@@ -340,7 +340,7 @@ ids: FACT26-GC22-07
 valeur: Affaire de l'encaissement = 2260322
 resultat: fait
 message: Encaissement n° 2260022 de 70,00 € repris de l'affaire 2260322 sur l'affaire 2260308, client L22CLIA.
-controle: SELECT CONCAT(VENTI_ID_AFFRE, '|', VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = 2260022 => 2260308|70.00
+controle: SELECT CONCAT(IdAffaire, '|', Montant) FROM fac.Ventilation WHERE IdEncaissement = 2260022 => 2260308|70.00
 ---
 # 86. Comptabilisé, d'un client en compte à un client divers : deux régularisations, l'encaissement d'origine ne bouge pas (CreateRegularisation).
 geste: Agir Reprendre un encaissement
@@ -348,8 +348,8 @@ ids: FACT26-GC22-07
 valeur: Affaire de l'encaissement = 2260323
 resultat: fait
 contient: Encaissement n° 2260023 repris de l'affaire 2260323 sur l'affaire 2260308, client L22CLIA : régularisations n°
-controle: SELECT STRING_AGG(CONCAT(e.ENCMT_MODE_PAIEMENT, ' ', e.ENCMT_MONTANT, ' ', v.VENTI_ID_AFFRE, ' ', v.VENTI_ID_CLIEN, ' ', e.ENCMT_COMMENTAIRE), ' / ') WITHIN GROUP (ORDER BY e.ENCMT_ID_ENCMT) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = 'G24CH03' AND e.ENCMT_MODE_PAIEMENT = 'REG' => REG -60.00 2260323 1600421 Encaissement reçu en date du 18/03/2014, , N°G24CH03 / REG 60.00 2260308 2260201 Encaissement reçu en date du 18/03/2014, , N°G24CH03
-controle: SELECT CONCAT(VENTI_ID_AFFRE, '|', VENTI_ID_CLIEN) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = 2260023 => 2260323|1600421
+controle: SELECT STRING_AGG(CONCAT(e.ModePaiement, ' ', e.Montant, ' ', v.IdAffaire, ' ', v.IdClient, ' ', e.Commentaire), ' / ') WITHIN GROUP (ORDER BY e.Id) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE e.NumeroTitre = 'G24CH03' AND e.ModePaiement = 'REG' => REG -60.00 2260323 1600421 Encaissement reçu en date du 18/03/2014, , N°G24CH03 / REG 60.00 2260308 2260201 Encaissement reçu en date du 18/03/2014, , N°G24CH03
+controle: SELECT CONCAT(IdAffaire, '|', IdClient) FROM fac.Ventilation WHERE IdEncaissement = 2260023 => 2260323|1600421
 ---
 # 87. Affaire facturée 20,00 et encaissée 50,00 : seul le trop-perçu de 30,00 est repris (PreparerTropPercu), même non comptabilisé.
 geste: Agir Reprendre un encaissement
@@ -357,8 +357,8 @@ ids: FACT26-GC22-07
 valeur: Affaire de l'encaissement = 2260324
 resultat: fait
 contient: Trop-perçu de l'encaissement n° 2260024 repris de l'affaire 2260324 sur l'affaire 2260308, client L22CLIA : régularisations n°
-controle: SELECT STRING_AGG(CONCAT(e.ENCMT_MONTANT, ' ', v.VENTI_ID_AFFRE, ' ', e.ENCMT_COMMENTAIRE), ' / ') WITHIN GROUP (ORDER BY e.ENCMT_ID_ENCMT) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT WHERE e.ENCMT_NUMERO_TITRE = 'G24CH04' AND e.ENCMT_MODE_PAIEMENT = 'REG' => -30.00 2260324 Repris sur l'affaire 2260308 / 30.00 2260308 Repris depuis l'affaire 2260324
-controle: SELECT CONCAT(VENTI_ID_AFFRE, '|', VENTI_MONTANT) FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = 2260024 => 2260324|50.00
+controle: SELECT STRING_AGG(CONCAT(e.Montant, ' ', v.IdAffaire, ' ', e.Commentaire), ' / ') WITHIN GROUP (ORDER BY e.Id) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE e.NumeroTitre = 'G24CH04' AND e.ModePaiement = 'REG' => -30.00 2260324 Repris sur l'affaire 2260308 / 30.00 2260308 Repris depuis l'affaire 2260324
+controle: SELECT CONCAT(IdAffaire, '|', Montant) FROM fac.Ventilation WHERE IdEncaissement = 2260024 => 2260324|50.00
 ---
 # 88. Encore : le trop-perçu a été repris, il ne reste rien -- et l'affaire porte maintenant deux encaissements.
 geste: Agir Reprendre un encaissement
@@ -382,7 +382,7 @@ valeur: Articles = 24-2 x 7
 valeur: Articles = 26-50 x 7
 resultat: fait
 contient: , 2 articles).
-controle: SELECT STRING_AGG(ARTUT_CODE_ARTICLE, ' ') WITHIN GROUP (ORDER BY ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 2260308 AND ARTUT_QUANTITE = 7 => 24-2 24-50
+controle: SELECT STRING_AGG(CodeArticle, ' ') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE IdAffaire = 2260308 AND Quantite = 7 => 24-2 24-50
 ---
 # 91. Au compte de la PC 2026RJ7407, ouverte le 10/01/2025 : le 26-2 tapé prend le tarif de 2024.
 geste: Agir Nouvelle facture
@@ -391,10 +391,10 @@ valeur: Client à facturer = 26RJ7407
 valeur: Articles = 26-2 x 9
 resultat: fait
 contient: pour le client 26RJ7407
-controle: SELECT ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 2260308 AND ARTUT_QUANTITE = 9 => 24-2
+controle: SELECT CodeArticle FROM fac.LigneFacture WHERE IdAffaire = 2260308 AND Quantite = 9 => 24-2
 # Facture._ReprendreIdentiteClient (tag 2026.6.6, #2677) : SIREN, SIRET et TVA du client sur la facture créée ; celle du bloc 90 (client sans eux) les a vides.
-controle: SELECT CONCAT(f.FACTU_CLIEN_SIREN, '|', f.FACTU_CLIEN_SIRET, '|', f.FACTU_CLIEN_TVA_INTRA) FROM v2.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = (SELECT ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 2260308 AND ARTUT_QUANTITE = 9) => 552100554|55210055400013|FR82552100554
-controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = (SELECT TOP (1) ARTUT_NUMERO_FACTURE FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = 2260308 AND ARTUT_QUANTITE = 7) AND FACTU_CLIEN_SIREN IS NULL AND FACTU_CLIEN_SIRET IS NULL AND FACTU_CLIEN_TVA_INTRA IS NULL => 1
+controle: SELECT CONCAT(f.SirenClient, '|', f.SiretClient, '|', f.TvaClient) FROM fac.Facture AS f WHERE f.NumeroFacture = (SELECT NumeroFacture FROM fac.LigneFacture WHERE IdAffaire = 2260308 AND Quantite = 9) => 552100554|55210055400013|FR82552100554
+controle: SELECT COUNT(*) FROM fac.Facture WHERE NumeroFacture = (SELECT TOP (1) NumeroFacture FROM fac.LigneFacture WHERE IdAffaire = 2260308 AND Quantite = 7) AND SirenClient IS NULL AND SiretClient IS NULL AND TvaClient IS NULL => 1
 ---
 # 92. LOT 24 DU PLAN-30d57fd7. « Visualiser le document » de 26-GC22-01 : la dernière édition de facture de sa demande (2260802 ; 2260803 est un récépissé).
 geste: Agir Visualiser le document
@@ -431,7 +431,7 @@ ids: FACT26-GC24-03
 valeur: Client à facturer = L6ALPHA
 resultat: fait
 contient: Facture n° 26-GC24-03 refacturée : facture n°
-controle: SELECT CONCAT(f.FACTU_ID_CLIEN, '|', f.FACTU_REFERENCES_CLIENT, '|', CASE WHEN f.FACTU_DESIGNATION_FACTURATION = 'ADRESSE DE L''ORIGINE' THEN 'son adresse' ELSE 'autre adresse' END, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_ID_CLIEN), ' / ') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC24-03' => 1600421|Refact de la facture N° 26-GC24-03|autre adresse|26-2 2 2.47 1600421
+controle: SELECT CONCAT(f.IdClient, '|', f.ReferenceClient, '|', CASE WHEN f.NomFacturation = 'ADRESSE DE L''ORIGINE' THEN 'son adresse' ELSE 'autre adresse' END, '|', (SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', a.MontantTtc, ' ', a.IdClient), ' / ') FROM fac.LigneFacture AS a WHERE a.NumeroDemande = d.NumeroDemande)) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC24-03' => 1600421|Refact de la facture N° 26-GC24-03|autre adresse|26-2 2 2.47 1600421
 ---
 # 97. D'autres articles, au même client : son adresse de facturation est celle de l'origine.
 geste: Agir Refacturer
@@ -439,14 +439,14 @@ ids: FACT26-GC24-04
 valeur: Articles = 26-50 x 3
 resultat: fait
 contient: Facture n° 26-GC24-04 refacturée : facture n°
-controle: SELECT CONCAT(f.FACTU_ID_CLIEN, '|', f.FACTU_REFERENCES_CLIENT, '|', CASE WHEN f.FACTU_DESIGNATION_FACTURATION = 'ADRESSE DE L''ORIGINE' THEN 'son adresse' ELSE 'autre adresse' END, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_ID_CLIEN), ' / ') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC24-04' => 2260201|Refact de la facture N° 26-GC24-04|son adresse|26-50 3 18.18 2260201
+controle: SELECT CONCAT(f.IdClient, '|', f.ReferenceClient, '|', CASE WHEN f.NomFacturation = 'ADRESSE DE L''ORIGINE' THEN 'son adresse' ELSE 'autre adresse' END, '|', (SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', a.MontantTtc, ' ', a.IdClient), ' / ') FROM fac.LigneFacture AS a WHERE a.NumeroDemande = d.NumeroDemande)) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC24-04' => 2260201|Refact de la facture N° 26-GC24-04|son adresse|26-50 3 18.18 2260201
 ---
 # 98. Telle quelle, une facture avec un titre : l'article reste rattaché à son titre (ARTUT_ID_TITRE_LIE, Facture.cs:1225-1245), et le titre n'a pas de taux (ArticlesDataGridView.cs:601).
 geste: Agir Refacturer
 ids: FACT26-GC24-05
 resultat: fait
 contient: Facture n° 26-GC24-05 refacturée : facture n°
-controle: SELECT (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_TAUX_TVA, ' ', a.ARTUT_MONTANT_TTC, ' ', ISNULL(t.ARTUT_CODE_ARTICLE, 'seul')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Refact de la facture N° 26-GC24-05' => 26-DCA 1 0.00 0 0.00 seul / 26-2 1 1.03 20 1.24 26-DCA
+controle: SELECT (SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', a.PrixUnitaire, ' ', a.TauxTva, ' ', a.MontantTtc, ' ', ISNULL(t.CodeArticle, 'seul')), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a LEFT JOIN fac.LigneFacture AS t ON t.Id = a.IdLigneLiee WHERE a.NumeroDemande = d.NumeroDemande) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Refact de la facture N° 26-GC24-05' => 26-DCA 1 0.00 0 0.00 seul / 26-2 1 1.03 20 1.24 26-DCA
 ---
 # 99. L'article gardé de l'origine garde son prix (0,97, le tarif du jour est 1,03) ; un article ajouté est au tarif, et garde son taux même sans prix (:603).
 geste: Agir Refacturer
@@ -455,4 +455,4 @@ valeur: Articles = 26-2 x 1
 valeur: Articles = L24ER x 1
 resultat: fait
 contient: Facture n° 26-GC24-06 refacturée : facture n°
-controle: SELECT (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_TAUX_TVA, ' ', a.ARTUT_MONTANT_TTC, ' ', ISNULL(t.ARTUT_CODE_ARTICLE, 'seul')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a LEFT JOIN v2.ARTICLE_UTILISE AS t ON t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Refact de la facture N° 26-GC24-06' => 26-2 1 0.97 20 1.16 seul / L24ER 1 0.00 20 0.00 seul
+controle: SELECT (SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', a.PrixUnitaire, ' ', a.TauxTva, ' ', a.MontantTtc, ' ', ISNULL(t.CodeArticle, 'seul')), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a LEFT JOIN fac.LigneFacture AS t ON t.Id = a.IdLigneLiee WHERE a.NumeroDemande = d.NumeroDemande) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Refact de la facture N° 26-GC24-06' => 26-2 1 0.97 20 1.16 seul / L24ER 1 0.00 20 0.00 seul

@@ -24,14 +24,14 @@ message: Un remboursement n'est plus à l'état des chèques émis (supprimé, m
 ---
 # Les remboursements de juin 2025 (PROC_EDCHQEMIS.recherches, bloc 1) : un trop-perçu (2200703, 20,00, le 10/06) et une notification
 # (2200705, 25,00, le 12/06) -- les deux origines, le titre « Chèques émis entre le ... » (EmisTropPercus.cs:166). Total 45,00, celui d'un
-# SELECT SUM(ENCMT_MONTANT) sur ces remboursements.
+# SELECT SUM(Montant) sur ces remboursements.
 geste: Agir Voir
 ids: 2200703,2200705
 resultat: fait
 message: Chèques émis entre le 10/06/2025 et le 12/06/2025 : 2 remboursements, 45,00 €, placé dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025' AND DMNED_CODE_PROCESSUS = 'EDCHQEMIS' AND DMNED_TYPE_GENERATION = 'FUSION_CRYSTAL' AND DMNED_PHASE_TRAITEMENT = 'C' AND DMNED_ID_DMND IS NULL => 1
 controle: SELECT CONCAT(x.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(60)'), '|', x.value('(/PARAMETRES/@NB_LIGNES)[1]', 'int'), '|', x.value('(/PARAMETRES/@TOTAL)[1]', 'varchar(20)')) FROM (SELECT CAST(DMNED_PARAMETRE_GENERATION AS xml) AS x FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025') AS d => Expresso_EMIS_TROPPERCU.rpt|2|45.00
-controle: SELECT CASE WHEN x.value('(/PARAMETRES/@TOTAL)[1]', 'decimal(19,2)') = (SELECT SUM(ENCMT_MONTANT) FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT IN (2200703, 2200705)) THEN 'TOTAL = SELECT' ELSE 'TOTAL <> SELECT' END FROM (SELECT CAST(DMNED_PARAMETRE_GENERATION AS xml) AS x FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025') AS d => TOTAL = SELECT
+controle: SELECT CASE WHEN x.value('(/PARAMETRES/@TOTAL)[1]', 'decimal(19,2)') = (SELECT SUM(fac.Encaissement.Montant) FROM fac.Encaissement WHERE fac.Encaissement.Id IN (2200703, 2200705)) THEN 'TOTAL = SELECT' ELSE 'TOTAL <> SELECT' END FROM (SELECT CAST(DMNED_PARAMETRE_GENERATION AS xml) AS x FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025') AS d => TOTAL = SELECT
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Chèques émis' AND Famille = 'demande' AND Objet = N'l''édition « Chèques émis entre le 10/06/2025 et le 12/06/2025 »' AND Verbe = 'a cree' => 1
 ---
 # Une notification seule : le titre « pour notifications » (EmisTropPercus.cs:164).

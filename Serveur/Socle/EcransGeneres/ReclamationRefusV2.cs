@@ -245,17 +245,14 @@ internal static class ReclamationRefusV2
             WHERE Id = @e
             """, ct, new SqlParameter("@ttc", ttcFacture), new SqlParameter("@e", evenement));
 
-    /// <summary>La reclamation ou le refus a facturer plus tard (DossierRCS.AddReclamationRefus, DossierRCS.cs:329-340) ; null si la base n'a
-    /// pas la table.</summary>
+    /// <summary>La reclamation ou le refus a facturer plus tard (DossierRCS.AddReclamationRefus, DossierRCS.cs:329-340).</summary>
     internal static async Task<int?> AFacturerAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite, int idDemande, int? idExercice,
         string codeProcessus, string etat, string modeEnvoi, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct)) return null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.RECLAMATION_REFUS_A_FACTURER", ct);
-        return await geste.InsererAsync("v2.RECLAMATION_REFUS_A_FACTURER", "RRAFA_ID_RRAFA", new Dictionary<string, object?>
+        return await geste.InsererAsync("fac.FraisAFacturer", "Id", new Dictionary<string, object?>
         {
-            [entite.EstDossier ? "RRAFA_ID_DSRCS" : "RRAFA_ID_NINSC"] = entite.Id, ["RRAFA_ID_DMND"] = idDemande, ["RRAFA_ID_EXRCC"] = idExercice,
-            ["RRAFA_DATE_CREATION"] = geste.Maintenant, ["RRAFA_CODE_PROSS"] = codeProcessus, ["RRAFA_CODE_ETAT"] = etat, ["RRAFA_MODE_ENVOI"] = modeEnvoi,
-        }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            ["IdDossier"] = entite.IdDossier, ["IdDemande"] = idDemande, ["IdExercice"] = idExercice,
+            ["CreeLe"] = geste.Maintenant, ["CodeProcessus"] = codeProcessus, ["Etat"] = etat, ["ModeEnvoi"] = modeEnvoi,
+        }, ct);
     }
 }

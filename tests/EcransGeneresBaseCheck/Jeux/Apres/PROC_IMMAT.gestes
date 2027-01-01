@@ -399,7 +399,7 @@ controle: SELECT b.BDCCR_TYPE_BODACC FROM v2.BODACC AS b JOIN rcs.Action AS ac O
 # la notification MTS au greffe d'origine (ULT_ADD_NOTIFX.cls : le 209, soit 26-49, comme la facture 26-019322 de la B1_T 7028613 de RIG_DEV),
 # puis la modification des bénéficiaires déclarés (FactuBE, ULT_ADD_FACTBE.cs:66-104, cas MBE) : le titre 26-BEEMOD, 26-84-2 et, hors guichet unique, 822
 # (la B1_T 7028613 de RIG_DEV, du guichet unique, porte 26-84-2 et 801).
-controle: SELECT STRING_AGG(a.ARTUT_CODE_ARTICLE, ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2611001014' => 26-RCIPM,26-40,26-52,834,26-49,26-BEEMOD,26-84-2,822
+controle: SELECT STRING_AGG(a.CodeArticle, ',') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a WHERE a.NumeroDemande = 'D2611001014' => 26-RCIPM,26-40,26-52,834,26-49,26-BEEMOD,26-84-2,822
 # Les éditions (RIG_DEV : LIGNE_EDITION de la demande validée, dans son ordre) : lettre d'envoi, Kbis, certificat, facture, notification ANOTIF.
 controle: SELECT STRING_AGG(l.LGEDT_CODE_MODELE_DOC, ',') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS m ON m.Id = l.LGEDT_ID_DMND WHERE m.NumeroDemande = 'D2611001014' => EFORMA1_1_IMP,KBISXML_2_PDF,KBISXML_1_PDF,CDAS_1_IMP,FACT_3_IMP,ANOTIF_1_IMP
 # Les dirigeants (RIG_DEV : la demande validée D2608300013, transfert, un dirigeant personne physique au rang 1 : PRPM, personne physique, rang d'infogreffe 1, identité, patronyme en capitales comme CROLLARD) : le dirigeant saisi au bloc est écrit comme RIG v2 (DIRIGEANT, DIRIGEANT_PP). Écart nommé : l'état d'info (DRGPP_ETAT_INFO, « 1 » dans RIG_DEV) n'est pas dans le schéma du banc, donc non contrôlé ici.
@@ -418,7 +418,7 @@ valeur: Réclamation ou refus › Motif = Extrait Kbis du greffe d'origine manqu
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Réclamation de l'immatriculation de IMMAT11 TRANSFERT REFUSE enregistrée dans la base du greffe : demande D2611001015 en réclamation
-controle: SELECT CONCAT(m.Etat, '|', m.Nom, '|', ac.CodeProcessus, '|', ISNULL(CONVERT(varchar(12), ac.IdDossier), '-'), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande), '|', d.EtatDemande) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN rcs.Reclamation AS e ON e.IdDemande = m.Id JOIN rcs.ReclamationSuite AS d ON d.IdReclamation = e.Id WHERE m.NumeroDemande = 'D2611001015' => N|IMMAT11 TRANSFERT REFUSE|B1_T|-|0|N
+controle: SELECT CONCAT(m.Etat, '|', m.Nom, '|', ac.CodeProcessus, '|', ISNULL(CONVERT(varchar(12), ac.IdDossier), '-'), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande), '|', d.EtatDemande) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN rcs.Reclamation AS e ON e.IdDemande = m.Id JOIN rcs.ReclamationSuite AS d ON d.IdReclamation = e.Id WHERE m.NumeroDemande = 'D2611001015' => N|IMMAT11 TRANSFERT REFUSE|B1_T|-|0|N
 ---
 # 2 nonies (Apres). LE REFUS DU TRANSFERT après sa réclamation, la lettre « Réclamation non régularisée » : comme le refus B1_T D2605400965 de
 #    RIG_DEV, la facture porte les frais de la réclamation (RCREJ « PM <dénomination> » et son acte 1) puis la décision de refus RCRET, son acte 1
@@ -433,7 +433,7 @@ valeur: Réclamation ou refus › Date de réception = 2026-12-03
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Refus de l'immatriculation de IMMAT11 TRANSFERT REFUSE enregistré dans la base du greffe : demande D2611001015 refusée
-controle: SELECT CONCAT(m.Etat, '|', CAST(f.FACTU_MONTANT_TTC AS decimal(9,2)), '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', a.ARTUT_QUANTITE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-'), ':', CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN 'titre' ELSE 'lie' END), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = m.NumeroDemande WHERE m.NumeroDemande = 'D2611001015' => O|10.66|26-RCREJ:1:[PM IMMAT11 TRANSFERT REFUSE]:titre,26-1:1:-:lie,26-RCRET:1:-:titre,26-1:1:-:lie,806:1:-:lie
+controle: SELECT CONCAT(m.Etat, '|', CAST(f.MontantTtc AS decimal(9,2)), '|', (SELECT STRING_AGG(CONCAT(a.CodeArticle, ':', a.Quantite, ':', ISNULL('[' + a.Commentaire + ']', '-'), ':', CASE WHEN a.IdLigneLiee IS NULL THEN 'titre' ELSE 'lie' END), ',') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a WHERE a.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN fac.Facture AS f ON f.NumeroDemande = m.NumeroDemande WHERE m.NumeroDemande = 'D2611001015' => O|10.66|26-RCREJ:1:[PM IMMAT11 TRANSFERT REFUSE]:titre,26-1:1:-:lie,26-RCRET:1:-:titre,26-1:1:-:lie,806:1:-:lie
 controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 1101015 => ARECLAREJ_9_IMP:1,ARECLARET_23_IMP:1,FACT_3_IMP:8,ILRARRET_1_IMP:9
 ---
 # 2 decies (Apres). LA MISE EN ATTENTE D'UN TRANSFERT (D2611001016) : état W, son action créée sous le code B1_T, l'évènement RINFO de détail W ;
@@ -446,7 +446,7 @@ valeur: Réclamation ou refus › Motif = Décision de transfert du greffe d'ori
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 contient: Mise en attente de l'immatriculation de IMMAT11 TRANSFERT EN ATTENTE enregistrée dans la base du greffe : demande D2611001016 en attente
-controle: SELECT CONCAT(m.Etat, '|', ac.CodeProcessus, '|', d.EtatDemande, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN rcs.Reclamation AS e ON e.IdDemande = m.Id JOIN rcs.ReclamationSuite AS d ON d.IdReclamation = e.Id WHERE m.NumeroDemande = 'D2611001016' => W|B1_T|W|0
+controle: SELECT CONCAT(m.Etat, '|', ac.CodeProcessus, '|', d.EtatDemande, '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN rcs.Reclamation AS e ON e.IdDemande = m.Id JOIN rcs.ReclamationSuite AS d ON d.IdReclamation = e.Id WHERE m.NumeroDemande = 'D2611001016' => W|B1_T|W|0
 ---
 # 34 A (Apres, lot 34). LA TRANSFORMATION de l'immatriculation secondaire « BOIS ET SCIERIES » (dossier B2 3401010 de PROC_IMMATSEC.sql, siège à
 #    Chambéry, greffe 7301) en immatriculation principale : la demande MB2B1 du guichet unique D2634001011, rattachée au dossier dès son arrivée. Ce que
@@ -509,7 +509,7 @@ controle: SELECT STRING_AGG(CONCAT(e.TypeAdresse, ':', e.Ordre, ':', CONVERT(int
 controle: SELECT CONCAT(d.Fonction, '|', d.ModificationCfe, '|', (SELECT COUNT(*) FROM rcs.DemandeCasierNommee AS c WHERE c.IdAction = 3401011)) FROM rcs.DirigeantNomme AS d WHERE d.IdDossier = 3401010 => PRPM|T|1
 # La facture (RIG_DEV 26-015448 : 24-RCMPM « FONCIA VALLEE », 24-44, 833 à 0 HT, 24-52, la notification 24-49, puis 24-BEEMOD, 24-84-2 et 801) ;
 # les prix sont ceux des tarifs du banc (PROC_MB1.sql, PROC_IMMAT.sql, PROC_ARTICLE.sql), en période 26.
-controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ':', ISNULL('[' + a.ARTUT_COMMENTAIRE + ']', '-'), ':', CAST(a.ARTUT_PRIX_UHT AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = 'D2634001011' => 26-RCMPM:[BOIS ET SCIERIES]:0.00,26-44:-:42.26,833:-:0.00,26-52:-:6.05,26-49:-:8.07,26-BEEMOD:-:0.00,26-84-2:-:28.17,801:-:1.05
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ':', ISNULL('[' + a.Commentaire + ']', '-'), ':', CAST(a.PrixUnitaire AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a WHERE a.NumeroDemande = 'D2634001011' => 26-RCMPM:[BOIS ET SCIERIES]:0.00,26-44:-:42.26,833:-:0.00,26-52:-:6.05,26-49:-:8.07,26-BEEMOD:-:0.00,26-84-2:-:28.17,801:-:1.05
 # L'annonce B0003 d'une modification (RIG_DEV 742195) : « Nouveau siège. », le siège neuf, la dénomination, catégorie MODIF, liée à l'action.
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', x.BDCRCX_STATUT_RCS, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_BODACC_CATEGORIE, '|', CASE WHEN x.BDCRCX_ID_ADRBS_SP = e.IdAdresse THEN 'siege' ELSE '?' END) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = ac.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN rcs.Dossier AS d ON d.Id = m.IdDossier JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE m.NumeroDemande = 'D2634001011' => B0003|3|B|BOIS ET SCIERIES|Nouveau siège.|MODIF|siege
 # Les éditions (RIG_DEV, 35 MB2B1) : EFORMA1 1, FACT_3 2, KBISXML_2 2, KBISXML_1 3 (x3), CDAS 6 différées ; ANOTIF 9 non différée, règle NOTIF_IG.

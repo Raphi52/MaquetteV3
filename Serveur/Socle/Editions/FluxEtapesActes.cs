@@ -156,10 +156,10 @@ internal sealed partial class ExtractionJudiciaire
         op.Ult("idAffaire", T(i, "INSTN_ID_AFFRE"));
         if (i["INSTN_ID_AFFRE"] is not int affaire) return;
         var frais = await Ligne("""
-            SELECT ISNULL(SUM(ISNULL(ARTUT_PRIX_UHT, 0) * ISNULL(ARTUT_QUANTITE, 0)), 0) AS Ht,
-                   ISNULL(SUM(ISNULL(ARTUT_MONTANT_AUTRE, 0) + ISNULL(ARTUT_MONTANT_BODACC, 0) + ISNULL(ARTUT_MONTANT_INPI, 0)), 0) AS Debours,
-                   ROUND(SUM(ARTUT_PRIX_UHT * ARTUT_QUANTITE * ARTUT_TAUX_TVA / 100), 2) AS Tva
-            FROM v2.ARTICLE_UTILISE WHERE ARTUT_ID_AFFRE = @a
+            SELECT ISNULL(SUM(ISNULL(PrixUnitaire, 0) * ISNULL(Quantite, 0)), 0) AS Ht,
+                   ISNULL(SUM(ISNULL(MontantAutre, 0) + ISNULL(MontantBodacc, 0) + ISNULL(MontantInpi, 0)), 0) AS Debours,
+                   ROUND(SUM(PrixUnitaire * Quantite * TauxTva / 100), 2) AS Tva
+            FROM fac.LigneFacture WHERE IdAffaire = @a
             """, ("@a", affaire));
         var (ht, debours) = (Convert.ToDecimal(frais!["Ht"], CultureInfo.InvariantCulture), Convert.ToDecimal(frais["Debours"], CultureInfo.InvariantCulture));
         decimal? tva = frais["Tva"] is null ? null : Convert.ToDecimal(frais["Tva"], CultureInfo.InvariantCulture);
@@ -338,7 +338,7 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Encaissement");
         if (idEncaissement is not int id || await Ligne("""
-                SELECT ENCMT_ID_ENCMT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_MONTANT, ENCMT_MODE_PAIEMENT, ENCMT_NUMERO_TITRE FROM v2.ENCAISSEMENT WHERE ENCMT_ID_ENCMT = @e
+                SELECT Id AS ENCMT_ID_ENCMT, DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, NomPayeur AS ENCMT_DESIGNATION_PAYEUR, Montant AS ENCMT_MONTANT, ModePaiement AS ENCMT_MODE_PAIEMENT, NumeroTitre AS ENCMT_NUMERO_TITRE FROM fac.Encaissement WHERE Id = @e
                 """, ("@e", id)) is not { } e) return;
         var titre = T(e, "ENCMT_NUMERO_TITRE");
         etape.Operation("Encaissement").Ult("5E - Encaissement", T(e, "ENCMT_ID_ENCMT")).Ult("date encaissement", T(e, "ENCMT_DATE_ENCAISSEMENT")).Ult("payeur", T(e, "ENCMT_DESIGNATION_PAYEUR"))

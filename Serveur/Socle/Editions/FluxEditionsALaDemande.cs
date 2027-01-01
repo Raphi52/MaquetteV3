@@ -85,15 +85,15 @@ internal static partial class FluxEditionsRcs
             LEFT JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
             OUTER APPLY (SELECT TOP (1) LEFT(COALESCE(NULLIF(k.Initiales, ''), LEFT(k.Prenom, 1) + LEFT(k.Nom, 1)), 3) AS Util FROM rcs.DemandeLiee AS x JOIN soc.Compte AS k ON k.Id = x.IdCompte
                          WHERE x.IdAction = a.Id AND x.CodeFonction = a.CodeProcessus ORDER BY x.Id) AS u
-            OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
-                         FROM rcs.DemandeLiee AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUM_DEMANDE = x.NumeroDemande WHERE x.IdAction = a.Id) AS m1
-            OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
-                         FROM pcol.Instance AS n JOIN rcs.Demande AS x ON x.IdAffaire = n.IdAffaire JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = x.NumeroDemande
-                         JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_NUMERO_FACTURE = f.FACTU_NUMERO_FACTURE WHERE n.Id = a.IdInstance) AS m2
-            OUTER APPLY (SELECT SUM(y.ARTUT_MONTANT_BODACC) AS B, SUM(y.ARTUT_MONTANT_INPI) AS I, SUM(y.ARTUT_PRIX_UHT * y.ARTUT_QUANTITE) AS E
-                         FROM rcs.DemandeLiee AS x JOIN v2.ARTICLE_UTILISE AS y ON y.ARTUT_ID_AFFRE = x.IdAffaire
-                         WHERE x.IdAction = a.Id AND pm.FormeJuridique IS NOT NULL AND y.ARTUT_ID_TITRE_LIE NOT IN
-                               (SELECT z.ARTUT_ID_ARTUT FROM v2.ARTICLE_UTILISE AS z WHERE z.ARTUT_CODE_ARTICLE LIKE '%BEN%' AND z.ARTUT_ID_AFFRE = x.IdAffaire)) AS m3
+            OUTER APPLY (SELECT SUM(y.MontantBodacc) AS B, SUM(y.MontantInpi) AS I, SUM(y.PrixUnitaire * y.Quantite) AS E
+                         FROM rcs.DemandeLiee AS x JOIN fac.LigneFacture AS y ON y.NumeroDemande = x.NumeroDemande WHERE x.IdAction = a.Id) AS m1
+            OUTER APPLY (SELECT SUM(y.MontantBodacc) AS B, SUM(y.MontantInpi) AS I, SUM(y.PrixUnitaire * y.Quantite) AS E
+                         FROM pcol.Instance AS n JOIN rcs.Demande AS x ON x.IdAffaire = n.IdAffaire JOIN fac.Facture AS f ON f.NumeroDemande = x.NumeroDemande
+                         JOIN fac.LigneFacture AS y ON y.NumeroFacture = f.NumeroFacture WHERE n.Id = a.IdInstance) AS m2
+            OUTER APPLY (SELECT SUM(y.MontantBodacc) AS B, SUM(y.MontantInpi) AS I, SUM(y.PrixUnitaire * y.Quantite) AS E
+                         FROM rcs.DemandeLiee AS x JOIN fac.LigneFacture AS y ON y.IdAffaire = x.IdAffaire
+                         WHERE x.IdAction = a.Id AND pm.FormeJuridique IS NOT NULL AND y.IdLigneLiee NOT IN
+                               (SELECT z.Id FROM fac.LigneFacture AS z WHERE z.CodeArticle LIKE '%BEN%' AND z.IdAffaire = x.IdAffaire)) AS m3
             WHERE ISNULL(d.TypeRcs, '') NOT IN ('AC', 'I1', 'I2')
               AND {(registre is not null ? "i.IdRegistreAuthentique = @registre" : Date(p, ParamDu) is not null ? "i.DateFormalite >= @du AND i.DateFormalite < DATEADD(day, 1, @au)" : "i.NumeroChrono BETWEEN @n1 AND @n2")}
             ORDER BY i.NumeroChrono, a.Id

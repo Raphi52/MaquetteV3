@@ -108,7 +108,7 @@ geste: Creer
 valeur: Demande reçue › N° de la demande = D2690300021
 resultat: fait
 contient: Reprise du dossier 2018A90021 validée : demande D2690300021
-controle: SELECT CONCAT(d.Etat, '|', d.CodeFonction, '|', d.NumeroIndicatif, '|', CASE WHEN d.ModifieeLe = d.ValideeLe THEN 'oui' ELSE 'non' END, '|', CASE WHEN s.ModifieLe = CAST(GETDATE() AS date) AND s.DateMajInfogreffe = s.ModifieLe AND s.DateMajIntergreffe = s.ModifieLe THEN 'oui' ELSE 'non' END, '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d JOIN rcs.Dossier AS s ON s.Id = d.IdDossier WHERE d.Id = 9030021 => V|REPRIPP|2018A90021|oui|oui|0
+controle: SELECT CONCAT(d.Etat, '|', d.CodeFonction, '|', d.NumeroIndicatif, '|', CASE WHEN d.ModifieeLe = d.ValideeLe THEN 'oui' ELSE 'non' END, '|', CASE WHEN s.ModifieLe = CAST(GETDATE() AS date) AND s.DateMajInfogreffe = s.ModifieLe AND s.DateMajIntergreffe = s.ModifieLe THEN 'oui' ELSE 'non' END, '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = d.NumeroDemande)) FROM rcs.DemandeLiee AS d JOIN rcs.Dossier AS s ON s.Id = d.IdDossier WHERE d.Id = 9030021 => V|REPRIPP|2018A90021|oui|oui|0
 controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_NOMBRE, '|', l.LGEDT_SCEAU, '|', l.LGEDT_IMP_BAC, '|', CONVERT(int, l.LGEDT_DIFFERE)), ',') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = 9030021 => EFORMA1_1_IMP|1|1|signature|NORMAL|0,KBISXML_1_PDF|2|1|sceau-et-signature|SB|0
 controle: SELECT COUNT(*) FROM rec.FileMessageBatch WHERE Libelle = 'Regeneration KBIS de 9030021' => 1
 ---
@@ -133,4 +133,4 @@ valeur: Demande reçue › N° de la demande = D2690300024
 valeur: Éditions › Sans lettre d'envoi = true
 resultat: fait
 contient: Reprise du dossier 2018AC90024 validée : demande D2690300024
-controle: SELECT CONCAT(d.Etat, '|', d.CodeFonction, '|', (SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d WHERE d.Id = 9030024 => V|REPRIAC|KBISXML_1_PDF:2|0
+controle: SELECT CONCAT(d.Etat, '|', d.CodeFonction, '|', (SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ':', l.LGEDT_NUM_ORDRE), ',') FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = d.NumeroDemande)) FROM rcs.DemandeLiee AS d WHERE d.Id = 9030024 => V|REPRIAC|KBISXML_1_PDF:2|0

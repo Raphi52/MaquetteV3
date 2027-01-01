@@ -394,8 +394,8 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
     private static async Task<decimal?> FactureAsync(GesteEnCours g, int demande, CancellationToken ct)
     {
         await using var r = await g.LireAsync("""
-            SELECT TOP (1) f.FACTU_MONTANT_TTC FROM rcs.Demande d JOIN rcs.Demande t ON t.IdAffaire = d.IdAffaire JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE = t.NumeroDemande
-            WHERE d.Id = @d ORDER BY f.FACTU_DATE_CREATION DESC, f.FACTU_NUMERO_FACTURE DESC
+            SELECT TOP (1) f.MontantTtc AS FACTU_MONTANT_TTC FROM rcs.Demande d JOIN rcs.Demande t ON t.IdAffaire = d.IdAffaire JOIN fac.Facture f ON f.NumeroDemande = t.NumeroDemande
+            WHERE d.Id = @d ORDER BY f.DateFacture DESC, f.NumeroFacture DESC
             """, ct, new SqlParameter("@d", demande));
         return await r.ReadAsync(ct) ? r.IsDBNull(0) ? 0m : Convert.ToDecimal(r[0], CultureInfo.InvariantCulture) : null;
     }

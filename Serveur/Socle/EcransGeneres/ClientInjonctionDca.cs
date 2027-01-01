@@ -12,21 +12,21 @@ internal static class ClientInjonctionDca
 {
     internal static async Task<FacturationV2.ClientChoisi?> ProposerAsync(GesteEnCours geste, int idAffaire, int? idDemande, CancellationToken ct)
     {
-        if (idAffaire <= 0 || (await geste.ColonnesAsync("v2.VENTILATION", ct)).Count == 0) return null;
-        const string pasEnAttente = "v.VENTI_ID_CLIEN > 0 AND NOT EXISTS (SELECT 1 FROM fac.Client AS a WHERE a.Id = v.VENTI_ID_CLIEN AND a.NumeroCompte = '99999999')";
+        if (idAffaire <= 0 || (await geste.ColonnesAsync("fac.Ventilation", ct)).Count == 0) return null;
+        const string pasEnAttente = "v.IdClient > 0 AND NOT EXISTS (SELECT 1 FROM fac.Client AS a WHERE a.Id = v.IdClient AND a.NumeroCompte = '99999999')";
         foreach (var sql in new[]
         {
             $"""
-             SELECT MIN(v.VENTI_ID_CLIEN) FROM v2.ENCAISSEMENT AS e JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-             WHERE e.ENCMT_ID_ARRV = (SELECT NULLIF(IdArrivee, 0) FROM rcs.Demande WHERE Id = @d) AND {pasEnAttente} HAVING COUNT(DISTINCT v.VENTI_ID_CLIEN) = 1
+             SELECT MIN(v.IdClient) FROM fac.Encaissement AS e JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+             WHERE e.IdArrivee = (SELECT NULLIF(IdArrivee, 0) FROM rcs.Demande WHERE Id = @d) AND {pasEnAttente} HAVING COUNT(DISTINCT v.IdClient) = 1
              """,
             """
-            SELECT TOP (1) f.FACTU_ID_CLIEN FROM v2.FACTURE AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.IdAffaire = @a
-            ORDER BY f.FACTU_DATE_CREATION DESC, f.FACTU_NUMERO_FACTURE DESC
+            SELECT TOP (1) f.IdClient AS FACTU_ID_CLIEN FROM fac.Facture AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.IdAffaire = @a
+            ORDER BY f.DateFacture DESC, f.NumeroFacture DESC
             """,
             $"""
-             SELECT TOP (1) v.VENTI_ID_CLIEN FROM v2.ENCAISSEMENT AS e JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-             WHERE v.VENTI_ID_AFFRE = @a AND {pasEnAttente} ORDER BY e.ENCMT_DATE_ENCAISSEMENT DESC, e.ENCMT_ID_ENCMT DESC
+             SELECT TOP (1) v.IdClient AS VENTI_ID_CLIEN FROM fac.Encaissement AS e JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+             WHERE v.IdAffaire = @a AND {pasEnAttente} ORDER BY e.DateEncaissement DESC, e.Id DESC
              """,
         })
         {

@@ -69,6 +69,16 @@ sealed class Bloc
 // fix-ok: extension, pas un correctif (lot 18 du plan-0b5d53ce, 05/12/2026) -- cause mesuree : le banc ne relisait pas le Word range en GED
 // (aucune cle « document: » dans Cles) et ses dates ne disaient pas la date de reference des delibéres (Dates ne connaissait que J, M, A, D, F,
 // et aucune forme aaaammjj pour un identifiant de geste). Les deux s'ajoutent ici ; les cles et les jetons existants ne changent pas.
+/// <summary>Les reglages d'Infogreffe des serveurs qui jouent les blocs (EcransGeneresBaseCheck et ParcoursCompletCheck) : sans eux, « Annuler » une commande web ne peut pas preparer son refus.</summary>
+static class ReglagesInfogreffe
+{
+    public static void Poser(Microsoft.Extensions.Configuration.IConfiguration reglages, string greffe)
+    {
+        foreach (var (cle, valeur) in new[] { ("CodeNumTransmission", "1"), ("TypeFichier", "RECOM"), ("Plateforme", "COWE"), ("Version", "1.0"), ("CodeDestinataire", "90010000"), (greffe + ":CodeClient", "9001"), (greffe + ":CodeAbonne", "9002"), (greffe + ":CodeGreffeExtelia", greffe) })
+            reglages["Echanges:Infogreffe:" + cle] = valeur;
+    }
+}
+
 static class Blocs
 {
     private static readonly string[] Cles = ["geste:", "ids:", "valeur:", "resultat:", "message:", "lignes:", "fiche:", "controle:", "agent:", "texte:", "critere:", "fichier:",

@@ -21,7 +21,7 @@ valeur: Client = Paul AJOUT
 valeur: Adresse du client = 1 rue A|38000 GRENOBLE
 resultat: fait
 contient: Chèque 0045999 rejeté enregistré (rejet n°
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_NUM_TITRE = '0045999' AND ENCRR_MONTANT = 150 AND ENCRR_RAISON_REJET = 'Opposition' AND ENCRR_DESIGNATION_PAYEUR = 'PAYEUR AJOUT 22' AND ENCRR_CLIENT = 'Paul AJOUT' AND ENCRR_CLIENT_ADRESSE = '1 rue A|38000 GRENOBLE' AND ENCRR_DATE_ENCMT = '20261201' => 1
+controle: SELECT COUNT(*) FROM fac.EncaissementRejete WHERE NumeroTitre = '0045999' AND Montant = 150 AND Raison = 'Opposition' AND NomPayeur = 'PAYEUR AJOUT 22' AND NomClient = 'Paul AJOUT' AND AdresseClient = '1 rue A|38000 GRENOBLE' AND DateEncaissement = '20261201' => 1
 ---
 # 3. Modifier le motif du rejet 2204401 (cmdModifier_Click :343-389 : le motif, le client et l'adresse seuls).
 geste: Modifier
@@ -29,7 +29,7 @@ ids: 2204401
 valeur: Motif du rejet = Provision insuffisante et opposition
 resultat: fait
 message: Rejet du chèque J12CHQ06 modifié.
-controle: SELECT ENCRR_RAISON_REJET FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_ID_ENCRR = 2204401 => Provision insuffisante et opposition
+controle: SELECT Raison FROM fac.EncaissementRejete WHERE Id = 2204401 => Provision insuffisante et opposition
 ---
 # 4. Modifier le montant, zone grisée en modification (Form_Activate :362-377) : le champ en rouge. Jumeau accepté : bloc 3.
 geste: Modifier
@@ -51,4 +51,4 @@ geste: Supprimer
 ids: 2204401
 resultat: fait
 message: Rejet du chèque J12CHQ06 supprimé.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_RECUS_REJETES WHERE ENCRR_ID_ENCRR = 2204401 => 0
+controle: SELECT COUNT(*) FROM fac.EncaissementRejete WHERE Id = 2204401 => 0

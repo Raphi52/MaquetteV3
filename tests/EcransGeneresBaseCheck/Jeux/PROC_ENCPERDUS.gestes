@@ -25,7 +25,7 @@ valeur: Motif de la perte = Chèque perdu par la poste
 valeur: Banque = L22PERD
 resultat: fait
 contient: Chèque perdu n° 7806950 de 38,87 € enregistré (affaire 2267201, L22PER1, banque L22PERD).
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_NUM_TITRE = '7806950' AND ENCER_DATE_CREATION = '20261201' AND ENCER_MONTANT = 38.87 AND ENCER_RAISON_ECHEC = 'Chèque perdu par la poste' AND ENCER_ID_CLIENT = 2267101 AND ENCER_ID_AFFAIRE = 2267201 AND ENCER_ID_BANQUE = 2267301 AND ENCER_ID_CLECR IS NULL => 1
+controle: SELECT COUNT(*) FROM fac.EncaissementRejete WHERE NumeroTitre = '7806950' AND CreeLe = '20261201' AND Montant = 38.87 AND Raison = 'Chèque perdu par la poste' AND IdClient = 2267101 AND IdAffaire = 2267201 AND IdBanque = 2267301 AND IdEcriture IS NULL => 1
 ---
 # 3. Une affaire et un abrégé inconnus (txtNumAffaire_LostFocus :481-517, txtAbrege_LostFocus :322-366) : en rouge. Jumeau : bloc 2.
 geste: Ajouter
@@ -40,15 +40,15 @@ resultat: refuse
 message: L'affaire saisie n'existe pas ; Aucun client ne correspond à cet abrégé !.
 erreur: N° d'affaire = L'affaire saisie n'existe pas.
 erreur: Abrégé client = Aucun client ne correspond à cet abrégé !
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_NUM_TITRE = '7806951' => 0
+controle: SELECT COUNT(*) FROM fac.EncaissementRejete WHERE NumeroTitre = '7806951' => 0
 ---
-# 4. Modifier le motif de 2267001 (cmdValider_Click :165-172 : UPDATE ENCER_RAISON_ECHEC seul).
+# 4. Modifier le motif de 2267001 (cmdValider_Click :165-172 : UPDATE Raison seul).
 geste: Modifier
 ids: 2267001
 valeur: Motif de la perte = Lettre-chèque froissée à l'impression
 resultat: fait
 message: Chèque perdu n° 7806901 : motif modifié.
-controle: SELECT ENCER_RAISON_ECHEC FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_ID_ENCER = 2267001 => Lettre-chèque froissée à l'impression
+controle: SELECT Raison FROM fac.EncaissementRejete WHERE Id = 2267001 => Lettre-chèque froissée à l'impression
 ---
 # 5. Modifier le montant, zone grisée en modification (Form_Activate :256-293) : le champ en rouge. Jumeau : bloc 4.
 geste: Modifier
@@ -64,7 +64,7 @@ ids: 2267003
 valeur: Motif de la perte = Autre motif
 resultat: refuse
 message: Ce traitement n'est pas disponible dans le cas des lettres chèques fournisseurs.
-controle: SELECT ENCER_RAISON_ECHEC FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_ID_ENCER = 2267003 => Problème lors de l'impression (Lettres chèques des fournisseurs)
+controle: SELECT Raison FROM fac.EncaissementRejete WHERE Id = 2267003 => Problème lors de l'impression (Lettres chèques des fournisseurs)
 ---
 # 7. Imprimer une liste vide (cmdImprimer_Click :130-133, au mot près). Jumeau : bloc 8.
 geste: Agir Imprimer la liste
@@ -84,4 +84,4 @@ geste: Supprimer
 ids: 2267002
 resultat: fait
 message: Chèque perdu n° 7806902 supprimé.
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT_EMIS_RATES WHERE ENCER_ID_ENCER = 2267002 => 0
+controle: SELECT COUNT(*) FROM fac.EncaissementRejete WHERE Id = 2267002 => 0

@@ -140,8 +140,8 @@ internal sealed class EcrivainTiersPayeursExpresso : IEcrivainEcran
                          SELECT
                            (SELECT COUNT(*) FROM pcol.ProcedureCollective WHERE IdPayeur = @id),
                            (SELECT COUNT(*) FROM pcol.Prevention WHERE IdPayeur = @id),
-                           (SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_ID_PYEUR = @id),
-                           (SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_PYEUR = @id)
+                           (SELECT COUNT(*) FROM fac.Facture WHERE IdPayeur = @id),
+                           (SELECT COUNT(*) FROM fac.Ventilation WHERE IdPayeur = @id)
                          """, ct, new SqlParameter("@id", n)))
         {
             await r.ReadAsync(ct);

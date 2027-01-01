@@ -197,8 +197,8 @@ public static class MessagesExtelia
         var id = await EcransMain.EcritureEncaissements.EcrireAsync(geste, montant, geste.Maintenant, payeur, null, "VICB", null, commentaire,
             [(demande.IdAffaire, client.Value, montant)], ct);
         await geste.EcrireAsync("""
-            UPDATE v2.ENCAISSEMENT SET ENCMT_ID_ARRV = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d), ENCMT_EXT_SOURCE = @source, ENCMT_EXT_ID = @ref,
-                   ENCMT_EXT_DATE = @le, ENCMT_DATE_SAISIE = @saisie WHERE ENCMT_ID_ENCMT = @e
+            UPDATE fac.Encaissement SET IdArrivee = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @d), SourceExterne = @source, IdExterne = @ref,
+                   DateExterne = @le, SaisiLe = @saisie WHERE Id = @e
             """, ct, new SqlParameter("@d", demande.Id), new SqlParameter("@source", source), new SqlParameter("@ref", reference),
             new SqlParameter("@le", (object?)payeLe ?? DBNull.Value), new SqlParameter("@saisie", geste.Maintenant), new SqlParameter("@e", id));
     }

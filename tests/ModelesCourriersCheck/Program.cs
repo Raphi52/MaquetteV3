@@ -153,7 +153,7 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
             DMNED_CODE_ENTITE_SOURCE varchar(40) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL, DMNED_PARAMETRE_GENERATION nvarchar(max) NULL,
             DMNED_DESIGNATION_DESTINATAIRE varchar(200) NULL, DMNED_BLOC_ADRESSE_DESTINATAIRE nvarchar(max) NULL, DMNED_REFERENCE_DESTINATAIRE varchar(200) NULL,
             DMNED_LIBELLE_DOCUMENT varchar(200) NULL, DMNED_DATE_CREATION datetime NOT NULL, DMNED_DATE_PRE_GENERATION datetime NULL, DMNED_NUM_DOCUMENT_EDITION varchar(40) NULL,
-            DMNED_NUM_DOCUMENT_FLUX varchar(40) NULL, DMNED_TYPE_GENERATION varchar(20) NULL, DMNED_NUM_GROUPE varchar(40) NULL);
+            DMNED_NUM_DOCUMENT_FLUX varchar(40) NULL, DMNED_TYPE_GENERATION varchar(20) NULL, DMNED_NUM_GROUPE varchar(40) NULL, DMNED_MODE_ENVOI int NULL);
         CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(80) NULL, PRMED_NOM_MAJ varchar(80) NULL, PRMED_DE_NOM_MIN varchar(80) NULL, PRMED_DE_NOM_MAJ varchar(80) NULL,
             PRMED_VILLE_MIN varchar(80) NULL, PRMED_VILLE_MAJ varchar(80) NULL, PRMED_DE_VILLE_MIN varchar(80) NULL, PRMED_DE_VILLE_MAJ varchar(80) NULL,
             PRMED_ABREGE_MIN varchar(80) NULL, PRMED_ABREGE_MAJ varchar(80) NULL, PRMED_ADRESSE_MIN varchar(200) NULL, PRMED_ADRESSE_MAJ varchar(200) NULL,
@@ -165,7 +165,6 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
         INSERT INTO v2.GED_RIG VALUES ('D1', 'maquette.html', @m1), ('D2', 'maquette.html', @m2), ('D3', 'maquette.html', @m3), ('D4', 'maquette.doc', 0x0102), ('SC', 'sceau.gif', @gif), ('FX', 'flux.xml', @flux);
         INSERT INTO v2.ELEMENT_FUSION VALUES (1, 'SCEAU', '', 1, 'SC');
         -- Un dossier du registre, pour remplir un courrier cree dans l'application.
-        CREATE TABLE v2.FACTURE (FACTU_NUM_DEMANDE varchar(20) NULL, FACTU_NUMERO_FACTURE varchar(20) NULL);
         SET IDENTITY_INSERT rcs.Demande ON;
         INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction) VALUES (10, 'D2612200001', 'V', '20261201', 'BANC');
         SET IDENTITY_INSERT rcs.Demande OFF;

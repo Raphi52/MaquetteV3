@@ -32,8 +32,8 @@ public sealed class SondeFactures : ISondeEcran
         INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (4200101, @aujourdhui, 'SONDE 12 FACTURATION');
         INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, IdAffaire, NumeroIndicatif, Nom)
         VALUES (4200101, '{Demande}', 'V', 'IMM', @aujourdhui, 4200101, '{Dossier}', 'SONDE 12 FACTURATION');
-        INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_CODE_ARTICLE, ARTUT_LIBELLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_TAUX_TVA, ARTUT_MONTANT_BODACC,
-                                        ARTUT_MONTANT_INPI, ARTUT_MONTANT_AUTRE, ARTUT_MONTANT_TTC, ARTUT_ID_AFFRE, ARTUT_ID_CLIEN, ARTUT_NUM_DEMANDE, ARTUT_DATE_CREATION)
+        INSERT INTO jeu.LigneFacture (Id, CodeArticle, Libelle, Quantite, PrixUnitaire, TauxTva, MontantBodacc,
+                                        MontantInpi, MontantAutre, MontantTtc, IdAffaire, IdClient, NumeroDemande, CreeLe)
         VALUES (4200101, 'S12EMOL', 'Emolument de la sonde 12', 1, 100.00, 20, 0, 0, 0, 120.00, 4200101, {JeuComptable.Client}, '{Demande}', @aujourdhui),
                (4200102, 'S12BODACC', 'Débours BODACC de la sonde 12', 1, 0, 0, 50.00, 0, 0, 50.00, 4200101, {JeuComptable.Client}, '{Demande}', @aujourdhui),
                (4200103, 'S12FORM', 'Formalité de la sonde 12', 1, 1.25, 10, 0, 0, 0, 1.38, 4200101, {JeuComptable.Client}, '{Demande}', @aujourdhui);
@@ -51,15 +51,15 @@ public sealed class SondeFactures : ISondeEcran
         if (!r.Fait || r.Ids is not [var numero]) return new(false, false, $"Valider la facture de {Demande} : refusé « {r.Message} »");
 
         var relue = await EcranFactures.DemandeDeAsync(client, c.Greffe, Dossier);
-        var ttc = await c.Valeur($"SELECT CAST(FACTU_MONTANT_TTC AS decimal(19, 2)) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '{numero}'");
-        var tva = await c.Valeur($"SELECT CAST(FACTU_MONTANT_TVA AS decimal(19, 2)) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = '{numero}'");
-        var rattaches = await c.Valeur($"SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = '{numero}'");
+        var ttc = await c.Valeur($"SELECT CAST(MontantTtc AS decimal(19, 2)) FROM fac.Facture WHERE NumeroFacture = '{numero}'");
+        var tva = await c.Valeur($"SELECT CAST(MontantTva AS decimal(19, 2)) FROM fac.Facture WHERE NumeroFacture = '{numero}'");
+        var rattaches = await c.Valeur($"SELECT COUNT(*) FROM fac.LigneFacture WHERE NumeroFacture = '{numero}'");
         // Les TTC des articles (ceux de la tarification : 120,00 + 50,00 + 1,38) relus par le pont, comparés à leur SELECT.
-        var ttcArticles = await c.Valeur($"SELECT CAST(SUM(ARTUT_MONTANT_TTC) AS decimal(19, 2)) FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = '{numero}'");
+        var ttcArticles = await c.Valeur($"SELECT CAST(SUM(MontantTtc) AS decimal(19, 2)) FROM fac.LigneFacture WHERE NumeroFacture = '{numero}'");
         var ttcRelu = relue?.Articles?.Sum(a => a.Ttc) ?? -1m;
-        // NF525 (lot 22 du plan-0b5d53ce) : la facture écrite avec ses articles entre UNE fois dans la file FILE_TRAITEMENT que
+        // NF525 (lot 22 du plan-0b5d53ce) : la facture écrite avec ses articles entre UNE fois dans la file de signature (soc.FileTraitement) que
         // trg_AfterInsertFacture de RIG v2 remplit (FACTURE.sql, « @Cpt <> 0 » : au base.Sauve qui suit SaveArticleUtilise, Facture.cs:1092-1115).
-        var file = await c.Valeur($"SELECT COUNT(*) FROM v2.FILE_TRAITEMENT WHERE TABLE_SOURCE = 'FACTURE' AND ID_DOCUMENT = '{numero}' AND STATUT = 0");
+        var file = await c.Valeur($"SELECT COUNT(*) FROM soc.FileTraitement WHERE Traitement = N'signature-nf525' AND JSON_VALUE(Charge, '$.Source') = 'FACTURE' AND JSON_VALUE(Charge, '$.Document') = '{numero}' AND Etat = N'en attente'");
         var jumeau = await EcranFactures.ValiderFactureAsync(client, c.Greffe, avant.Numero);
         var preuve = $"facture n°{numero} relue par le pont sur {Dossier} ({relue?.Articles?.Length} article(s), {ttcRelu.ToString("0.00", CultureInfo.InvariantCulture)} TTC) ; " +
                      $"SELECT : TTC {ttc}, TVA {tva}, {rattaches} article(s) rattaché(s), {file} ligne(s) dans la file NF525 ; seconde facture refusée « {jumeau.Message} »";

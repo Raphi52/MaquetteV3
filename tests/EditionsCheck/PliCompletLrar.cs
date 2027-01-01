@@ -120,9 +120,9 @@ internal static partial class Programme
         await using var sources = new SqlCommand("""
             SELECT x.VGIDX_GUID_DOCUMENT, x.VGIDX_ID_VGIDX, x.VGIDX_NB_PAGES, i.NumeroSource,
                    origine.NumeroDemande, CONCAT(i.NumeroRole+'/',UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))),
-                   (SELECT COUNT(*) FROM v2.ARTICLE_UTILISE a WHERE a.ARTUT_NUMERO_FACTURE=f.FACTU_NUMERO_FACTURE)
+                   (SELECT COUNT(*) FROM fac.LigneFacture a WHERE a.NumeroFacture=f.NumeroFacture)
             FROM rcs.Demande l JOIN rcs.Demande origine ON origine.IdAffaire=l.IdAffaire
-            JOIN v2.FACTURE f ON f.FACTU_NUM_DEMANDE=origine.NumeroDemande
+            JOIN fac.Facture f ON f.NumeroDemande=origine.NumeroDemande
             JOIN pcol.Evenement ev ON ev.NumeroSource=@source
             JOIN pcol.Instance i ON i.Id=ev.IdInstance
             JOIN pcol.Decision d ON d.IdInstance=i.Id

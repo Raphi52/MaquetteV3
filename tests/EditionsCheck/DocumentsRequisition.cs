@@ -162,7 +162,7 @@ internal static partial class Programme
     /// <summary>La base jetable : les referentiels et les reglages de la base V3, puis ce que RIG_DEV sait des editions tirees.</summary>
     private static async Task RemplirRequisitionsAsync(SqlConnection v3, SqlConnection v2, SqlConnection cn, string editions)
     {
-        foreach (var schema in new[] { "v2", "ref", "rcs", "soc", "rec", "edi" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
+        foreach (var schema in new[] { "v2", "ref", "rcs", "soc", "rec", "edi", "fac" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
         foreach (var table in new[] { "ref.Civilite", "ref.TypeVoie", "ref.Pays", "ref.FormeJuridique", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "soc.Reglage", "soc.Compte", "rcs.TypeActe",
                                       "rcs.TypeEvenementRegistre", "v2.PARAM_EDITIONS", "v2.ELEMENT_FUSION" })
             await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
@@ -187,12 +187,14 @@ internal static partial class Programme
         {
             ("DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({editions})"), ("LIGNE_EDITION", $"LGEDT_ID_DMND IN ({demandes})"),
             ("INFO_DESTINATAIRE", $"INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN ({lignes})) OR INFDS_ID_INFDS IN (SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions}))"),
-            ("PSEUDO_VARIABLE", $"PSDVR_ID_DEMANDE IN ({demandes})"), ("FACTURE", $"FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}))"),
+            ("PSEUDO_VARIABLE", $"PSDVR_ID_DEMANDE IN ({demandes})"),
             ("JOURNAL_ANNONCES", "1 = 1"),
             ("BODACC", $"BDCCR_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
             await RecopierAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", cn, "v2." + table);
+        await RecopierAsync(v2, "SELECT FACTU_NUMERO_FACTURE AS NumeroFacture, FACTU_NUM_DEMANDE AS NumeroDemande, FACTU_ID_CLIEN AS IdClient, FACTU_REFERENCES_CLIENT AS ReferenceClient FROM dbo.FACTURE "
+                              + $"WHERE FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}))", cn, "fac.Facture");
         await RecopierDemandesAsync(v2, cn, $"DMND_ID_DMND IN ({demandes})");
         var depots = $"SELECT ACTRC_ID_DPTRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers})";
         foreach (var (table, filtre) in new[]

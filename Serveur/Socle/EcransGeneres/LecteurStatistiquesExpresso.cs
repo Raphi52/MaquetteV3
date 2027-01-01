@@ -97,19 +97,19 @@ internal static class StatistiquesExpresso
             {
                 // ImprimRappEncaiss : les modes des clients divers, puis chaque client et affaire ventilés, et les montants de leurs articles.
                 var modes = await LignesAsync(lire, """
-                    SELECT e.ENCMT_MODE_PAIEMENT, mp.TypeMode FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-                    INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
-                    WHERE e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auSoir AND c.Type = 'D'
-                    GROUP BY e.ENCMT_MODE_PAIEMENT, mp.TypeMode ORDER BY e.ENCMT_MODE_PAIEMENT
+                    SELECT e.ModePaiement AS ENCMT_MODE_PAIEMENT, mp.TypeMode FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id
+                    INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient INNER JOIN fac.ModePaiement AS mp ON e.ModePaiement = mp.Code
+                    WHERE e.DateEncaissement >= @du AND e.DateEncaissement < @auSoir AND c.Type = 'D'
+                    GROUP BY e.ModePaiement, mp.TypeMode ORDER BY e.ModePaiement
                     """, Bornes());
                 var details = await LignesAsync(lire, """
-                    SELECT e.ENCMT_MODE_PAIEMENT, SUM(v.VENTI_MONTANT), ISNULL(a.Autres, 0), ISNULL(a.Bodacc, 0), ISNULL(a.Inpi, 0), ISNULL(a.Ttc, 0)
-                    FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-                    OUTER APPLY (SELECT SUM(u.ARTUT_MONTANT_AUTRE) AS Autres, SUM(u.ARTUT_MONTANT_BODACC) AS Bodacc, SUM(u.ARTUT_MONTANT_INPI) AS Inpi, SUM(u.ARTUT_MONTANT_TTC) AS Ttc
-                                 FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_ID_AFFRE = v.VENTI_ID_AFFRE AND u.ARTUT_ID_CLIEN = v.VENTI_ID_CLIEN) AS a
-                    WHERE e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @auSoir AND c.Type = 'D'
-                    GROUP BY e.ENCMT_MODE_PAIEMENT, v.VENTI_ID_CLIEN, v.VENTI_ID_AFFRE, a.Autres, a.Bodacc, a.Inpi, a.Ttc
-                    ORDER BY v.VENTI_ID_CLIEN, v.VENTI_ID_AFFRE
+                    SELECT e.ModePaiement AS ENCMT_MODE_PAIEMENT, SUM(v.Montant), ISNULL(a.Autres, 0), ISNULL(a.Bodacc, 0), ISNULL(a.Inpi, 0), ISNULL(a.Ttc, 0)
+                    FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+                    OUTER APPLY (SELECT SUM(u.MontantAutre) AS Autres, SUM(u.MontantBodacc) AS Bodacc, SUM(u.MontantInpi) AS Inpi, SUM(u.MontantTtc) AS Ttc
+                                 FROM fac.LigneFacture AS u WHERE u.IdAffaire = v.IdAffaire AND u.IdClient = v.IdClient) AS a
+                    WHERE e.DateEncaissement >= @du AND e.DateEncaissement < @auSoir AND c.Type = 'D'
+                    GROUP BY e.ModePaiement, v.IdClient, v.IdAffaire, a.Autres, a.Bodacc, a.Inpi, a.Ttc
+                    ORDER BY v.IdClient, v.IdAffaire
                     """, Bornes());
                 var lignes = new List<Ligne>();
                 foreach (var mode in modes)
@@ -143,7 +143,7 @@ internal static class StatistiquesExpresso
             case 2 or 5:
             {
                 var encaissements = rang == 2;
-                var (table, date, mesure) = encaissements ? ("v2.ENCAISSEMENT", "ENCMT_DATE_ENCAISSEMENT", "ENCMT_MONTANT") : ("v2.FACTURE", "FACTU_DATE_CREATION", "FACTU_MONTANT_TTC");
+                var (table, date, mesure) = encaissements ? ("fac.Encaissement", "DateEncaissement", "Montant") : ("fac.Facture", "DateFacture", "MontantTtc");
                 var cle = parMois ? $"YEAR(p.{date}), MONTH(p.{date})" : $"CONVERT(date, p.{date})";
                 var n1 = parMois
                     ? $"MONTH(q.{date}) = MONTH(MIN(p.{date})) AND YEAR(q.{date}) = YEAR(MIN(p.{date})) - 1"
@@ -172,13 +172,13 @@ internal static class StatistiquesExpresso
             case 3:
             {
                 var lues = await LignesAsync(lire, """
-                    SELECT c.Type, COUNT(*), SUM(u.ARTUT_PRIX_UHT), SUM(u.ARTUT_PRIX_UHT * (u.ARTUT_TAUX_TVA / 100)), SUM(u.ARTUT_MONTANT_BODACC), SUM(u.ARTUT_MONTANT_INPI),
-                           SUM(u.ARTUT_MONTANT_AUTRE)
-                    FROM v2.ARTICLE_UTILISE AS u INNER JOIN fac.ClientNomme AS c ON c.Id = u.ARTUT_ID_CLIEN
-                    WHERE u.ARTUT_DATE_CREATION >= @du AND u.ARTUT_DATE_CREATION < @auSoir GROUP BY c.Type ORDER BY c.Type
+                    SELECT c.Type, COUNT(*), SUM(u.PrixUnitaire), SUM(u.PrixUnitaire * (u.TauxTva / 100)), SUM(u.MontantBodacc), SUM(u.MontantInpi),
+                           SUM(u.MontantAutre)
+                    FROM fac.LigneFacture AS u INNER JOIN fac.ClientNomme AS c ON c.Id = u.IdClient
+                    WHERE u.CreeLe >= @du AND u.CreeLe < @auSoir GROUP BY c.Type ORDER BY c.Type
                     """, Bornes());
                 int tous;
-                await using (var r = await lire("SELECT COUNT(*) FROM v2.ARTICLE_UTILISE WHERE ARTUT_DATE_CREATION >= @du AND ARTUT_DATE_CREATION < @auSoir", Bornes()))
+                await using (var r = await lire("SELECT COUNT(*) FROM fac.LigneFacture WHERE CreeLe >= @du AND CreeLe < @auSoir", Bornes()))
                     tous = await r.ReadAsync() ? r.GetInt32(0) : 0;
                 var lignes = lues.Select(l =>
                 {
@@ -195,17 +195,17 @@ internal static class StatistiquesExpresso
             case 4:
             {
                 var lues = await LignesAsync(lire, $"""
-                    SELECT u.ARTUT_PRIX_UHT * u.ARTUT_QUANTITE, u.ARTUT_PRIX_UHT * u.ARTUT_QUANTITE * (u.ARTUT_TAUX_TVA / 100), u.ARTUT_MONTANT_BODACC, u.ARTUT_MONTANT_INPI,
-                           u.ARTUT_MONTANT_AUTRE, u.ARTUT_MONTANT_TTC, a.TypeArticle AS ARTCL_TYPE_ARTICLE, u.ARTUT_QUANTITE, u.ARTUT_NUMERO_FACTURE, k.Libelle AS ARTCA_LIBELLE, u.ARTUT_ID_ARTUT
-                    FROM v2.ARTICLE_UTILISE AS u LEFT JOIN fac.Article AS a ON u.ARTUT_CODE_ARTICLE = a.CodeArticle
+                    SELECT u.PrixUnitaire * u.Quantite, u.PrixUnitaire * u.Quantite * (u.TauxTva / 100), u.MontantBodacc, u.MontantInpi,
+                           u.MontantAutre, u.MontantTtc, a.TypeArticle AS ARTCL_TYPE_ARTICLE, u.Quantite, u.NumeroFacture, k.Libelle AS ARTCA_LIBELLE, u.Id
+                    FROM fac.LigneFacture AS u LEFT JOIN fac.Article AS a ON u.CodeArticle = a.CodeArticle
                     LEFT JOIN fac.CategorieArticle AS k ON a.IdCategorieArticle = k.Id
-                    INNER JOIN v2.FACTURE AS f ON f.FACTU_NUMERO_FACTURE = u.ARTUT_NUMERO_FACTURE
-                    {(internes ? "INNER JOIN fac.ClientNomme AS c ON u.ARTUT_ID_CLIEN = c.Id" : "")}
-                    WHERE f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION <= @auSoir
+                    INNER JOIN fac.Facture AS f ON f.NumeroFacture = u.NumeroFacture
+                    {(internes ? "INNER JOIN fac.ClientNomme AS c ON u.IdClient = c.Id" : "")}
+                    WHERE f.DateFacture >= @du AND f.DateFacture <= @auSoir
                       AND (a.DateApplication = (SELECT MAX(x.DateApplication) FROM fac.Article AS x WHERE x.CodeArticle = a.CodeArticle
                                                        AND x.DateApplication <= @maintenant) OR a.Id IS NULL)
                       {(internes ? "AND ISNULL(c.Groupe, '') <> 'IN'" : "")}
-                    ORDER BY u.ARTUT_NUMERO_FACTURE, u.ARTUT_ID_ARTUT
+                    ORDER BY u.NumeroFacture, u.Id
                     """, [.. Bornes(), new SqlParameter("@maintenant", maintenant)]);
                 // ImprimReparVtesCategorie2 :933-1000 : une ligne par facture dans ##STAT_VENTE_CAT, puis la somme par catégorie.
                 var parFacture = new List<(string Categorie, decimal Emol, decimal Tva, decimal Bodacc, decimal Inpi, decimal Autres, decimal Ttc, int Nombre)>();
@@ -246,8 +246,8 @@ internal static class StatistiquesExpresso
             default:
             {
                 var lues = await LignesAsync(lire, """
-                    SELECT ENCMT_MODE_PAIEMENT, COUNT(*), SUM(ENCMT_MONTANT), AVG(ENCMT_MONTANT), MAX(ENCMT_MONTANT), MIN(ENCMT_MONTANT) FROM v2.ENCAISSEMENT
-                    WHERE ENCMT_DATE_ENCAISSEMENT >= @du AND ENCMT_DATE_ENCAISSEMENT < @auSoir GROUP BY ENCMT_MODE_PAIEMENT ORDER BY ENCMT_MODE_PAIEMENT
+                    SELECT ModePaiement AS ENCMT_MODE_PAIEMENT, COUNT(*), SUM(Montant), AVG(Montant), MAX(Montant), MIN(Montant) FROM fac.Encaissement
+                    WHERE DateEncaissement >= @du AND DateEncaissement < @auSoir GROUP BY ModePaiement ORDER BY ModePaiement
                     """, Bornes());
                 var tous = lues.Sum(l => I(l[1]));
                 var montant = lues.Sum(l => D(l[2]));

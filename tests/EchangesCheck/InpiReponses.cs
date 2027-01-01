@@ -94,7 +94,7 @@ internal static partial class BancDemat
         }
         static string Motif(string code, bool survenu, int ordre, string texte = "à revoir", string manquant = "NULL")
             => $"INSERT INTO jeu.ReclamationMotifV2 (MTFEV_ID_EVNAT, MTFEV_CODE_MOTIF, MTFEV_NUM_ORDRE, MTFEV_TEXTE_MOTIF, MTFEV_ETAT_SURVENU, MTFEV_MONTANT_MANQUANT) VALUES (3, '{code}', {ordre}, '{texte}', {(survenu ? 1 : 0)}, {manquant});";
-        const string Facture = "INSERT INTO v2.FACTURE (FACTU_NUM_DEMANDE, FACTU_MONTANT_TTC, FACTU_DATE_CREATION) VALUES ('D26001', 5, '20261201'), ('D26001', 58.415, '20261202');";
+        const string Facture = "INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, MontantTtc, DateFacture) VALUES ('26-000001', 'D26001', 5, '20261201'), ('26-000002', 'D26001', 58.415, '20261202');";
 
         await Poser('N', Motif("PIECE", false, 1) + Motif("LIBRE", true, 2), phase: "I");
         exiger((await PreparerReponsesAsync(greffe, commune)).Count == 0 && await N(edi, "edi.FluxSortant") == 0, "réponse INPI : une lettre pas finie fait attendre, sans erreur");

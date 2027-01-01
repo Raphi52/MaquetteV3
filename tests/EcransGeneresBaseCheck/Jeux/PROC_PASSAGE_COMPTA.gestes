@@ -28,8 +28,8 @@ erreur: ligne 239012 = Une erreur bloquante s'est produite, impossible de contin
 controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Reference = 'Remis N° 239011' AND CodeJournal = 'L23BQM' AND CodeExercice = 'L23EX' AND DateComptable = '20110511' AND EstModifiable = 0 => 3
 controle: SELECT CONVERT(varchar(20), CONVERT(decimal(19, 2), Credit)) FROM fac.LigneEcriture WHERE Reference = 'Remis N° 239011' AND NumeroCompte = '47199999' AND Libelle = 'Transfert auto. (remises en banque)' => 200.00
 controle: SELECT COUNT(*) FROM fac.LigneEcriture WHERE Reference = 'Remis N° 239011' AND NumeroCompte = '51222000' AND Libelle LIKE 'Transfert auto. L22CH N° P23CH0_ - PAYEUR P23_' => 2
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_REMIS = 239011 AND ENCMT_DATE_COMPTABILISATION IS NOT NULL => 2
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT WHERE ENCMT_REMIS = 239012 AND ENCMT_DATE_COMPTABILISATION IS NULL => 2
+controle: SELECT COUNT(*) FROM fac.Encaissement WHERE NumeroRemise = 239011 AND DateComptabilisation IS NOT NULL => 2
+controle: SELECT COUNT(*) FROM fac.Encaissement WHERE NumeroRemise = 239012 AND DateComptabilisation IS NULL => 2
 ---
 # 4. Le même remis encore : il a quitté la liste. Jumeau accepté : bloc 3.
 geste: Agir Transférer en comptabilité

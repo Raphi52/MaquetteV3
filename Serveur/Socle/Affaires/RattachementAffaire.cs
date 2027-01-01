@@ -76,10 +76,10 @@ public static class RattachementAffaire
             await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM rcs.Demande WHERE IdAffaire = @a", ct, new SqlParameter("@a", s)))
                 demandes = await r.ReadAsync(ct) ? r.GetInt32(0) : 0;
             if (demandes == 1)
-                ventilations = await geste.EcrireAsync("UPDATE v2.VENTILATION SET VENTI_ID_AFFRE = @n WHERE VENTI_ID_AFFRE = @a", ct,
+                ventilations = await geste.EcrireAsync("UPDATE fac.Ventilation SET IdAffaire = @n WHERE IdAffaire = @a", ct,
                     new SqlParameter("@n", cible), new SqlParameter("@a", s));
         }
-        var articles = await geste.EcrireAsync("UPDATE v2.ARTICLE_UTILISE SET ARTUT_ID_AFFRE = @n WHERE ARTUT_NUM_DEMANDE = @d", ct,
+        var articles = await geste.EcrireAsync("UPDATE fac.LigneFacture SET IdAffaire = @n WHERE NumeroDemande = @d", ct,
             new SqlParameter("@n", cible), new SqlParameter("@d", numero));
         var (trace, refus) = await DemandesDuGreffe.RattacherAffaireAsync(geste, numero, cible, ct);
         if (trace is null) return IssueGeste.Refuser(refus ?? $"La demande {numero} n'a pas pu être rattachée.");

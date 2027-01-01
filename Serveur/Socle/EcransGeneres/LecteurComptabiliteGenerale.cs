@@ -400,20 +400,20 @@ internal sealed class LecteurPassageEnCompta : IRechercheEcran
 
     /// <summary>La requête de m_RemplirLsv, regroupée par remis, avec le nombre de banques et de modes du remis (ses deux contrôles).</summary>
     internal const string Requete = """
-        SELECT e.ENCMT_REMIS AS NoRemis, COUNT(e.ENCMT_ID_ENCMT) AS NbEcriture, SUM(e.ENCMT_MONTANT) AS Montant, MIN(e.ENCMT_MODE_PAIEMENT) AS ModeP,
-               CONVERT(bit, MAX(CONVERT(int, ISNULL(mp.EstGroupe, 0)))) AS Groupe, MAX(e.ENCMT_DATE_ENCAISSEMENT) AS DateMax, MIN(mp.TypeMode) AS TypeMode,
-               COUNT(DISTINCT e.ENCMT_MODE_PAIEMENT) AS Modes,
-               (SELECT COUNT(DISTINCT b.Nom) FROM fac.Banque AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.Id
-                WHERE x.ENCMT_REMIS = e.ENCMT_REMIS) AS Banques,
-               (SELECT TOP (1) b.Nom FROM fac.Banque AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.Id
-                WHERE x.ENCMT_REMIS = e.ENCMT_REMIS) AS BanqueNom,
-               (SELECT TOP (1) b.NumeroCompte FROM fac.Banque AS b INNER JOIN v2.ENCAISSEMENT AS x ON x.ENCMT_ID_BANQU = b.Id
-                WHERE x.ENCMT_REMIS = e.ENCMT_REMIS) AS Compte,
+        SELECT e.NumeroRemise AS NoRemis, COUNT(e.Id) AS NbEcriture, SUM(e.Montant) AS Montant, MIN(e.ModePaiement) AS ModeP,
+               CONVERT(bit, MAX(CONVERT(int, ISNULL(mp.EstGroupe, 0)))) AS Groupe, MAX(e.DateEncaissement) AS DateMax, MIN(mp.TypeMode) AS TypeMode,
+               COUNT(DISTINCT e.ModePaiement) AS Modes,
+               (SELECT COUNT(DISTINCT b.Nom) FROM fac.Banque AS b INNER JOIN fac.Encaissement AS x ON x.IdBanque = b.Id
+                WHERE x.NumeroRemise = e.NumeroRemise) AS Banques,
+               (SELECT TOP (1) b.Nom FROM fac.Banque AS b INNER JOIN fac.Encaissement AS x ON x.IdBanque = b.Id
+                WHERE x.NumeroRemise = e.NumeroRemise) AS BanqueNom,
+               (SELECT TOP (1) b.NumeroCompte FROM fac.Banque AS b INNER JOIN fac.Encaissement AS x ON x.IdBanque = b.Id
+                WHERE x.NumeroRemise = e.NumeroRemise) AS Compte,
                COUNT(*) OVER () AS Total
-        FROM v2.ENCAISSEMENT AS e
-        INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
-        WHERE e.ENCMT_DATE_ENCAISSEMENT <= @au AND e.ENCMT_REMIS IS NOT NULL AND e.ENCMT_DATE_COMPTABILISATION IS NULL /*filtres*/
-        GROUP BY e.ENCMT_REMIS
+        FROM fac.Encaissement AS e
+        INNER JOIN fac.ModePaiement AS mp ON e.ModePaiement = mp.Code
+        WHERE e.DateEncaissement <= @au AND e.NumeroRemise IS NOT NULL AND e.DateComptabilisation IS NULL /*filtres*/
+        GROUP BY e.NumeroRemise
         """;
 
     internal static Remis LireRemis(SqlDataReader r) => new(Convert.ToInt32(r["NoRemis"], CultureInfo.InvariantCulture),
@@ -436,9 +436,9 @@ internal sealed class LecteurPassageEnCompta : IRechercheEcran
         var f = new FiltresRecherche();
         var au = CriteresConsultation.Date(recherche.Critere(CritereAu)) ?? aujourdhui;
         if (recherche.Critere(CritereBanque) is { Length: > 0 } banque)
-            f.Ajouter("EXISTS (SELECT 1 FROM fac.Banque AS b WHERE b.Id = e.ENCMT_ID_BANQU AND (b.Code = @banque OR b.Nom LIKE @banqueNom))",
+            f.Ajouter("EXISTS (SELECT 1 FROM fac.Banque AS b WHERE b.Id = e.IdBanque AND (b.Code = @banque OR b.Nom LIKE @banqueNom))",
                 ("@banque", banque.Trim()), ("@banqueNom", FormeLigne.Contient(banque)));
-        if (CriteresConsultation.Entier(recherche.Texte) is { } numero) f.Ajouter("e.ENCMT_REMIS = @numero", ("@numero", numero));
+        if (CriteresConsultation.Entier(recherche.Texte) is { } numero) f.Ajouter("e.NumeroRemise = @numero", ("@numero", numero));
         return LectureEcran.LireAsync(baseGreffe, $"SELECT TOP (@plafond) * FROM ({Requete.Replace("/*filtres*/", f.EnSuite, StringComparison.Ordinal)}) AS t ORDER BY t.NoRemis",
             Ligne, ct, f.Parametres(new SqlParameter("@plafond", plafond), new SqlParameter("@au", au.Date.AddDays(1).AddSeconds(-1))));
     }
@@ -830,9 +830,9 @@ internal sealed class LectureJournees(Func<string, SqlParameter[], Task<SqlDataR
     {
         var jours = new SortedDictionary<DateTime, Journee>();
         await using (var r = await lire("""
-            SELECT CONVERT(date, f.FACTU_DATE_CREATION) AS Jour, COUNT(*) AS Nombre, ISNULL(SUM(f.FACTU_MONTANT_TTC), 0) AS Montant
-            FROM v2.FACTURE AS f WHERE f.FACTU_DATE_COMPTABILISATION IS NULL AND f.FACTU_DATE_CREATION IS NOT NULL
-            GROUP BY CONVERT(date, f.FACTU_DATE_CREATION)
+            SELECT CONVERT(date, f.DateFacture) AS Jour, COUNT(*) AS Nombre, ISNULL(SUM(f.MontantTtc), 0) AS Montant
+            FROM fac.Facture AS f WHERE f.DateComptabilisation IS NULL AND f.DateFacture IS NOT NULL
+            GROUP BY CONVERT(date, f.DateFacture)
             """, []))
             while (await r.ReadAsync())
             {
@@ -840,10 +840,10 @@ internal sealed class LectureJournees(Func<string, SqlParameter[], Task<SqlDataR
                 jours[jour] = new Journee(jour, r.GetInt32(1), Convert.ToDecimal(r.GetValue(2), CultureInfo.InvariantCulture), 0, 0m);
             }
         await using (var r = await lire($"""
-            SELECT CONVERT(date, e.ENCMT_DATE_ENCAISSEMENT) AS Jour, COUNT(*) AS Nombre, ISNULL(SUM(e.ENCMT_MONTANT), 0) AS Montant
-            FROM v2.ENCAISSEMENT AS e INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
-            WHERE e.ENCMT_DATE_ENCAISSEMENT <= @maintenant AND e.ENCMT_DATE_COMPTABILISATION IS NULL{(tresorerie ? " AND mp.Code = 'REG'" : "")}
-            GROUP BY CONVERT(date, e.ENCMT_DATE_ENCAISSEMENT)
+            SELECT CONVERT(date, e.DateEncaissement) AS Jour, COUNT(*) AS Nombre, ISNULL(SUM(e.Montant), 0) AS Montant
+            FROM fac.Encaissement AS e INNER JOIN fac.ModePaiement AS mp ON e.ModePaiement = mp.Code
+            WHERE e.DateEncaissement <= @maintenant AND e.DateComptabilisation IS NULL{(tresorerie ? " AND mp.Code = 'REG'" : "")}
+            GROUP BY CONVERT(date, e.DateEncaissement)
             """, [new SqlParameter("@maintenant", maintenant)]))
             while (await r.ReadAsync())
             {
@@ -861,16 +861,16 @@ internal sealed class LectureJournees(Func<string, SqlParameter[], Task<SqlDataR
         var blocages = new List<Blocage>();
         await using var r = await lire($"""
             SELECT DISTINCT x.Affaire, x.Jour, LTRIM(CONCAT(u.Civilite, ' ', u.Prenom, ' ', u.Nom)) AS Agent FROM (
-                SELECT a.Id AS Affaire, CONVERT(date, f.FACTU_DATE_CREATION) AS Jour, a.IdCompteEnCours AS Agent
+                SELECT a.Id AS Affaire, CONVERT(date, f.DateFacture) AS Jour, a.IdCompteEnCours AS Agent
                 FROM rcs.Affaire AS a INNER JOIN rcs.Demande AS d ON a.Id = d.IdAffaire
-                INNER JOIN v2.FACTURE AS f ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-                WHERE a.IdCompteEnCours IS NOT NULL AND f.FACTU_DATE_CREATION >= @du AND f.FACTU_DATE_CREATION < @lendemain
+                INNER JOIN fac.Facture AS f ON d.NumeroDemande = f.NumeroDemande
+                WHERE a.IdCompteEnCours IS NOT NULL AND f.DateFacture >= @du AND f.DateFacture < @lendemain
                 UNION
-                SELECT a.Id, CONVERT(date, e.ENCMT_DATE_ENCAISSEMENT), a.IdCompteEnCours
-                FROM rcs.Affaire AS a INNER JOIN v2.VENTILATION AS v ON a.Id = v.VENTI_ID_AFFRE
-                INNER JOIN v2.ENCAISSEMENT AS e ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-                INNER JOIN fac.ModePaiement AS mp ON e.ENCMT_MODE_PAIEMENT = mp.Code
-                WHERE a.IdCompteEnCours IS NOT NULL AND e.ENCMT_DATE_ENCAISSEMENT >= @du AND e.ENCMT_DATE_ENCAISSEMENT < @lendemain
+                SELECT a.Id, CONVERT(date, e.DateEncaissement), a.IdCompteEnCours
+                FROM rcs.Affaire AS a INNER JOIN fac.Ventilation AS v ON a.Id = v.IdAffaire
+                INNER JOIN fac.Encaissement AS e ON v.IdEncaissement = e.Id
+                INNER JOIN fac.ModePaiement AS mp ON e.ModePaiement = mp.Code
+                WHERE a.IdCompteEnCours IS NOT NULL AND e.DateEncaissement >= @du AND e.DateEncaissement < @lendemain
                       {(tresorerie ? "AND mp.Code = 'REG'" : "")}
             ) AS x LEFT JOIN soc.Compte AS u ON u.Id = x.Agent
             ORDER BY x.Jour, x.Affaire
@@ -1262,10 +1262,10 @@ internal sealed class LecteurCorrectionErreur : IRechercheEcran
             ct, new SqlParameter("@plafond", plafond), new SqlParameter("@texte", (object?)texte ?? DBNull.Value));
         // cmdEtat2_Click (:377-389) : FACTURE sans DEMANDE (de l'année « AA- »).
         var factures = await LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT TOP (@plafond) f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC, f.FACTU_NUM_DEMANDE, COUNT(*) OVER () AS Total
-            FROM v2.FACTURE AS f LEFT OUTER JOIN rcs.Demande AS d ON f.FACTU_NUM_DEMANDE = d.NumeroDemande
-            WHERE d.NumeroDemande IS NULL{(annee is { Length: > 0 } ? " AND f.FACTU_NUMERO_FACTURE LIKE @annee" : "")} AND (@texte IS NULL OR f.FACTU_NUMERO_FACTURE LIKE @texte)
-            ORDER BY f.FACTU_DATE_CREATION, f.FACTU_NUMERO_FACTURE
+            SELECT TOP (@plafond) f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.DateFacture AS FACTU_DATE_CREATION, f.MontantTtc AS FACTU_MONTANT_TTC, f.NumeroDemande AS FACTU_NUM_DEMANDE, COUNT(*) OVER () AS Total
+            FROM fac.Facture AS f LEFT OUTER JOIN rcs.Demande AS d ON f.NumeroDemande = d.NumeroDemande
+            WHERE d.NumeroDemande IS NULL{(annee is { Length: > 0 } ? " AND f.NumeroFacture LIKE @annee" : "")} AND (@texte IS NULL OR f.NumeroFacture LIKE @texte)
+            ORDER BY f.DateFacture, f.NumeroFacture
             """, r => new LigneLue($"Facture {FormeLigne.Texte(r, "FACTU_NUMERO_FACTURE").Trim()}",
                 FormeLigne.Joindre(FormeLigne.Date(FormeLigne.DateDe(r, "FACTU_DATE_CREATION")), ComptaGenerale.Euros(CriteresConsultation.Decimal(r, "FACTU_MONTANT_TTC") ?? 0),
                     FormeLigne.Texte(r, "FACTU_NUM_DEMANDE").Trim() is { Length: > 0 } dm ? $"demande {dm} introuvable" : "sans demande"),

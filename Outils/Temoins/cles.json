@@ -1285,6 +1285,11 @@
       "raison": "jeton de concurrence : empreinte des noms de tables et des lignes brutes (EcritureInformationsDossier.cs:60) ; il change dès qu'une table change de nom, sans rien changer de ce que l'agent voit, comparé champ par champ"
     },
     {
+      "route": "GET /socle/greffes/{code}/reprise",
+      "champ": "cheminsInjoignables",
+      "raison": "l'état des partages réseau à la seconde du passage (délai de 5 s) : \\\\ged2 lent au premier passage, présent au second (mesuré le 01/01/2027 à 0 h 30)"
+    },
+    {
       "route": "GET /socle/greffes",
       "champ": "[].serveur",
       "raison": "le SQL Server du poste (RIGV3_SQL) : une copie de travail peut avoir le sien, sans que la réponse change"

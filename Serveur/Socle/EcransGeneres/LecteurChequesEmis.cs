@@ -30,20 +30,20 @@ internal sealed class LecteurChequesEmis : IRechercheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CriterePeriode, TropPercus, Notifications];
 
     private const string Requete = """
-        SELECT TOP (@plafond) e.ENCMT_ID_ENCMT, e.ENCMT_NUMERO_TITRE, e.ENCMT_MONTANT, e.ENCMT_DATE_ENCAISSEMENT, e.ENCMT_ORIGINE, e.ENCMT_COMMENTAIRE,
+        SELECT TOP (@plafond) e.Id AS ENCMT_ID_ENCMT, e.NumeroTitre AS ENCMT_NUMERO_TITRE, e.Montant AS ENCMT_MONTANT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.Origine AS ENCMT_ORIGINE, e.Commentaire AS ENCMT_COMMENTAIRE,
                x.Abrege, x.Nom, x.NumeroGestion, COUNT(*) OVER () AS Total
-        FROM v2.ENCAISSEMENT AS e
-        INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
+        FROM fac.Encaissement AS e
+        INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
         CROSS APPLY (SELECT TOP (1) c.Abrege, c.Nom, s.NumeroGestion
-                     FROM v2.VENTILATION AS v
-                     INNER JOIN fac.ClientNomme AS c ON c.Id = v.VENTI_ID_CLIEN
-                     INNER JOIN rcs.Affaire AS a ON a.Id = v.VENTI_ID_AFFRE
+                     FROM fac.Ventilation AS v
+                     INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient
+                     INNER JOIN rcs.Affaire AS a ON a.Id = v.IdAffaire
                      INNER JOIN rcs.DemandeLiee AS d ON d.IdAffaire = a.Id
                      LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
-                     WHERE v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT
-                     ORDER BY s.NumeroGestion DESC, v.VENTI_ID_VENTI) AS x
-        WHERE mp.TypeMode = 'RBT' AND e.ENCMT_DATE_ENCAISSEMENT >= @debut AND e.ENCMT_DATE_ENCAISSEMENT < @finExclue /*origine*/
-        ORDER BY e.ENCMT_ID_ENCMT
+                     WHERE v.IdEncaissement = e.Id
+                     ORDER BY s.NumeroGestion DESC, v.Id) AS x
+        WHERE mp.TypeMode = 'RBT' AND e.DateEncaissement >= @debut AND e.DateEncaissement < @finExclue /*origine*/
+        ORDER BY e.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -66,7 +66,7 @@ internal sealed class LecteurChequesEmis : IRechercheEcran
 
     private static Task<LignesLues> Lire(SqlConnection baseGreffe, DateTime debut, DateTime fin, bool trop, bool notif, int plafond, CancellationToken ct)
     {
-        var origine = notif ? (trop ? " AND (e.ENCMT_ORIGINE = 'NTF' OR e.ENCMT_ORIGINE IS NULL)" : " AND e.ENCMT_ORIGINE = 'NTF'") : " AND e.ENCMT_ORIGINE IS NULL";
+        var origine = notif ? (trop ? " AND (e.Origine = 'NTF' OR e.Origine IS NULL)" : " AND e.Origine = 'NTF'") : " AND e.Origine IS NULL";
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*origine*/", origine, StringComparison.Ordinal), Ligne, ct,
             new SqlParameter("@plafond", plafond), new SqlParameter("@debut", debut), new SqlParameter("@finExclue", fin.AddDays(1)));
     }

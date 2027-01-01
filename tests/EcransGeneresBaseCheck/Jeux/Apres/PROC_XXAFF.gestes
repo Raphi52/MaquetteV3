@@ -40,7 +40,7 @@ controle: SELECT COUNT(*) FROM pcol.Instance WHERE Id = 1400351 => 0
 controle: SELECT COUNT(*) FROM pcol.DossierJudiciaire WHERE Id = 1400451 => 0
 controle: SELECT CASE WHEN COUNT(*) > 5 THEN 'rangees' ELSE CONCAT('seulement ', COUNT(*)) END FROM soc.LigneSupprimee WHERE Id >= 0 => rangees
 controle: SELECT COUNT(*) FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_OODDS = 1400365 AND OODDS_ID_DCJDC IS NULL => 1
-controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'F14382' => 1
+controle: SELECT COUNT(*) FROM fac.Facture WHERE NumeroFacture = 'F14382' => 1
 controle: SELECT STRING_AGG(CONCAT(Etat, ' ', Nom), ' / ') WITHIN GROUP (ORDER BY Id) FROM rcs.Demande WHERE Id IN (1400381, 1400382, 1400383) => X Instance  supprimée : Demande alpha / V Instance  supprimée : Demande facturée / V Instance  supprimée : Demande PC
 ---
 # 6. Déjà supprimée.

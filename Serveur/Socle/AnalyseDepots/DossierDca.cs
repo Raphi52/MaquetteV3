@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///     siege du dossier, l'etablissement SPM ou HRM vivant de TablesExtrait.Siege (DossierRCS.cs:909) ;
 ///   - les relances pour non-depot de chaque exercice (lot 10, verification_frais_dca) : sa diligence (EXRCC_ID_DLGRC, v2.DILIGENCE_RCS) et
 ///     ses relances (v2.RELANCE_RCS, l'injonction IDCA porte son instance, pcol.Instance), comme Exercice.DiligenceRcs de RIG v2
-///     (RigMetier\Depot\Exercice.cs:219-231) ; les articles RCSDCA* factures par la demande du flux (v2.ARTICLE_UTILISE, ARTUT_NUM_DEMANDE) ;
+///     (RigMetier\Depot\Exercice.cs:219-231) ; les articles RCSDCA* factures par la demande du flux (fac.LigneFacture, NumeroDemande) ;
 ///     le reglage SDCA_FACTURER_RELANCE du greffe (Exercice.cs:339 ; soc.Reglage en V3, PARAMETRAGE dans RIG v2).
 /// Toutes passent par LectureV2 (ExigerLecture refuse tout ordre qui ecrit) ; <see cref="Requetes"/> les expose au banc, qui le verifie.
 ///
@@ -107,7 +107,7 @@ public sealed record DossierDca
     /// <summary>Les articles de relance (RCSDCA1, 26-RCSDCA2...) factures par la demande du flux : facturees a sa validation, ces relances
     /// etaient dues a son arrivee (ULT_DCARLCFACT.cs:50-57 marque facturee la relance de l'article RCSDCA facture).</summary>
     private const string RequeteArticlesRelance = """
-        SELECT u.ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE AS u WHERE u.ARTUT_NUM_DEMANDE = @demande AND u.ARTUT_CODE_ARTICLE LIKE '%RCSDCA%'
+        SELECT u.CodeArticle AS ARTUT_CODE_ARTICLE FROM fac.LigneFacture AS u WHERE u.NumeroDemande = @demande AND u.CodeArticle LIKE '%RCSDCA%'
         """;
 
     /// <summary>Le reglage SDCA_FACTURER_RELANCE : soc.Reglage dans une base V3 (le PARAMETRAGE de RIG v2 y est repris, RepriseReglages.cs:63),
@@ -190,11 +190,11 @@ public sealed record DossierDca
     {
         if (schema == SchemaDca.V3) return requete;
         var s = TablesV3.Aggregate(requete, (q, t) => q.Replace(t.V3, t.RigV2, StringComparison.Ordinal));
-        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(ref|rcs|pcol)\.(\w+)",
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(ref|rcs|pcol|fac)\.(\w+)",
             m => ModeleNeuf.Tables.FirstOrDefault(t => t.Schema == m.Groups[1].Value && t.V3 == m.Groups[2].Value) is { } t ? $"({t.SourceV2})" : m.Value)
             .Replace("v2.", "dbo.", StringComparison.Ordinal);
-        return s.Contains("rec.", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\b(ref|rcs|pcol)\.")
-            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*, ref.*, rcs.*, pcol.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3, ModeleNeuf) :\n{s}")
+        return s.Contains("rec.", StringComparison.Ordinal) || System.Text.RegularExpressions.Regex.IsMatch(s, @"\b(ref|rcs|pcol|fac)\.")
+            ? throw new InvalidOperationException($"DossierDca : une table V3 (rec.*, ref.*, rcs.*, pcol.*, fac.*) n'a pas d'équivalent dans une base RIG v2 (TablesV3, ModeleNeuf) :\n{s}")
             : s;
     }
 

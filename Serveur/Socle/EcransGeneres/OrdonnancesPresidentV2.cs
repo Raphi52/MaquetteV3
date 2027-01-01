@@ -113,7 +113,7 @@ internal static class OrdonnancesPresidentV2
 
     /// <summary>La demande d'alias <paramref name="d"/> est facturee : son indicateur, ou une facture ecrite pour elle (en-tete, FACTUREE).</summary>
     private static string Facturee(string d)
-        => $"({d}.EstFacturee = 1 OR EXISTS (SELECT 1 FROM v2.FACTURE AS f_{d} WHERE f_{d}.FACTU_NUM_DEMANDE = {d}.NumeroDemande))";
+        => $"({d}.EstFacturee = 1 OR EXISTS (SELECT 1 FROM fac.Facture AS f_{d} WHERE f_{d}.NumeroDemande = {d}.NumeroDemande))";
 
     /// <summary>
     /// La ligne « Ordonnance à facturer » des deux ecrans d'injonctions (LecteurInjonctionsComptesAnnuels, LecteurInjonctionsBeneficiaires) :

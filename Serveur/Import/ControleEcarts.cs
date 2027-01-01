@@ -73,6 +73,17 @@ internal static class ControleEcarts
                     Ecart($"somme {s.Colonne}", Texte(s2), Texte(s3), $"somme V2 {Texte(s2)}, somme V3 {Texte(s3)} (difference {Texte(s3 - s2)})");
             }
 
+            // La somme de chaque groupe : les lignes de CHAQUE facture, les ventilations de CHAQUE encaissement, au centime.
+            foreach (var g in ajoutees ? [] : r.Table.SommesParGroupe)
+            {
+                controles++;
+                var l2 = await ListeV2Async(v2, g.SourceV2, 2, ct);
+                var l3 = await ListeV3Async(v3, tx, $"SELECT par.Groupe, CAST(SUM(par.Montant) AS decimal(38,4)) FROM (SELECT {g.GroupeV3} AS Groupe, e.{SqlNom.Q(g.Colonne)} AS Montant FROM {t.NomSql} AS e " +
+                    $"WHERE {t.Importees(tableV2 is not null, "e.")}) AS par GROUP BY par.Groupe;", tableV2, 2, ct);
+                if (Difference(l2, l3, StringComparer.OrdinalIgnoreCase) is { } d)
+                    Ecart($"somme {g.Colonne} par {g.Groupe}", $"{l2.Count} groupe(s)", $"{l3.Count} groupe(s)", d + $" (paire : {g.Groupe} -> somme)");
+            }
+
             // L'ensemble des numeros legaux, caractere pour caractere (regles.md R10 : ni espace retire ni zero ajoute).
             foreach (var n in ajoutees ? [] : r.Table.Numeros)
             {

@@ -83,13 +83,6 @@ await Sql("""
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'RECHAFF'), ('BANC', 'LIBAFFAIRE'), ('BANC', 'EXPCOMPTA'),
                                                          ('SANSINPI', 'RECHAFF'), ('SANSINPI', 'LIBAFFAIRE');
 
-    CREATE TABLE v2.FACTURE (FACTU_NUMERO_FACTURE varchar(25) NOT NULL PRIMARY KEY, FACTU_NUM_DEMANDE varchar(32) NULL, FACTU_ID_CLIEN int NULL,
-        FACTU_MONTANT_TTC money NULL);
-    CREATE TABLE v2.ENCAISSEMENT (ENCMT_ID_ENCMT int NOT NULL PRIMARY KEY, ENCMT_NUMERO_TITRE varchar(32) NULL, ENCMT_DESIGNATION_PAYEUR varchar(100) NULL);
-    CREATE TABLE v2.VENTILATION (VENTI_ID_VENTI int NOT NULL PRIMARY KEY, VENTI_ID_ENCMT int NULL, VENTI_ID_AFFRE int NULL, VENTI_ID_CLIEN int NULL,
-        VENTI_MONTANT money NULL);
-    CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_NUM_DEMANDE varchar(11) NULL,
-        ARTUT_NUMERO_FACTURE varchar(25) NULL, ARTUT_MONTANT_TTC money NULL, ARTUT_ID_CLIEN int NULL);
     """);
 
 // Les affaires 1 a 12 (4 et 7 tenues par MARTIN Paul, 8 par l'agent lui-meme, 5 liee a l'INPI), puis 12 « SERIE » de 2025.
@@ -125,12 +118,12 @@ var idAlpha = await Val("SELECT Id FROM fac.ClientNomme WHERE Abrege = 'ALPH'");
 var idBeta = await Val("SELECT Id FROM fac.ClientNomme WHERE Abrege = 'BETC'");
 var idGamma = await Val("SELECT Id FROM fac.ClientNomme WHERE Abrege = 'GAMA'");
 await Sql($"""
-    INSERT INTO v2.FACTURE VALUES ('{aa}-000123', 'D2600000001', {idAlpha}, 30), ('25-000045', 'D2600000004', NULL, 12);
+    INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient, MontantTtc) VALUES ('{aa}-000123', 'D2600000001', {idAlpha}, 30), ('25-000045', 'D2600000004', NULL, 12);
     INSERT INTO jeu.DemandeurV2 (X_EXPRM_ID_DMND, X_EXPRM_ID_CLIEN) VALUES ((SELECT Id FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2600000003'), {idBeta});
     -- Affaire 1 : deux encaissements (CHQ001 de Cabinet Dupont, CHQ003 de Banque Beta) ; affaire 2 : CHQ002 ; affaire 6 : CHQ006.
-    INSERT INTO v2.ENCAISSEMENT VALUES (1, 'CHQ001', 'Cabinet Dupont'), (2, 'CHQ002', 'Banque Beta'), (3, 'CHQ003', 'Banque Beta'), (6, 'CHQ006', 'Zeta');
-    INSERT INTO v2.VENTILATION VALUES (1, 1, 1, NULL, 100), (3, 3, 1, NULL, 20), (2, 2, 2, NULL, 50), (6, 6, 6, NULL, 40);
-    INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_AFFRE, ARTUT_NUM_DEMANDE, ARTUT_NUMERO_FACTURE, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN) VALUES
+    INSERT INTO jeu.Encaissement (Id, NumeroTitre, NomPayeur) VALUES (1, 'CHQ001', 'Cabinet Dupont'), (2, 'CHQ002', 'Banque Beta'), (3, 'CHQ003', 'Banque Beta'), (6, 'CHQ006', 'Zeta');
+    INSERT INTO jeu.Ventilation (Id, IdEncaissement, IdAffaire, IdClient, Montant) VALUES (1, 1, 1, NULL, 100), (3, 3, 1, NULL, 20), (2, 2, 2, NULL, 50), (6, 6, 6, NULL, 40);
+    INSERT INTO jeu.LigneFacture (IdAffaire, NumeroDemande, NumeroFacture, MontantTtc, IdClient) VALUES
         (1, 'D2600000001', '{aa}-000123', 30, {idAlpha}), (2, 'D2600000002', NULL, 25, NULL), (6, 'D2600000008', NULL, 10, NULL),
         (11, 'D2600000011', NULL, 5, {idGamma});
     INSERT INTO jeu.InstanceV2 (INSTN_ID_AFFRE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT, INSTN_NUM_ROLE, INSTN_NUM_REP_GENERAL)
@@ -267,10 +260,10 @@ var relue = await Rechercher(new(Demande: "D2600000002"));
 Exiger(deplace.Code == HttpStatusCode.OK
        && deplace.R is { Fait: true, Message: "Demande D2600000002 rattachée à l'affaire 3 (elle était dans l'affaire 2) ; 1 article suit, 1 ventilation suit." }
        && await AffaireDe("D2600000002") == "3"
-       && await Val("SELECT ARTUT_ID_AFFRE FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = 'D2600000002'") == "3"
-       && await Val("SELECT VENTI_ID_AFFRE FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 2") == "3" && await Verrou(2) == "libre"
+       && await Val("SELECT IdAffaire FROM fac.LigneFacture WHERE NumeroDemande = 'D2600000002'") == "3"
+       && await Val("SELECT IdAffaire FROM fac.Ventilation WHERE Id = 2") == "3" && await Verrou(2) == "libre"
        && deplaceParmi.R is { Fait: true } && await AffaireDe("D2600000008") == "3"
-       && await Val("SELECT VENTI_ID_AFFRE FROM v2.VENTILATION WHERE VENTI_ID_VENTI = 6") == "6" && await Verrou(6) == "libre"
+       && await Val("SELECT IdAffaire FROM fac.Ventilation WHERE Id = 6") == "6" && await Verrou(6) == "libre"
        && await Journal("demande") == journalAvant + 2
        && relue.R?.Affaires.SingleOrDefault() is { Id: 3 } a3 && a3.Demandes.Contains("D2600000002") && a3.Solde == 50m - 25m - 10m,
     $"TRA-006 CA04 : rattachee (« {deplace.R?.Message} ») : la demande, ses articles et -- seule de son affaire -- ses ventilations passent a " +

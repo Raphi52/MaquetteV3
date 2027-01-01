@@ -27,19 +27,11 @@
 --   26RJ7409 ISSAS : compte EN SOMMEIL -- la facture refusée (« Aucun client PC actif »).
 -- Une provision multi-compte déjà faite (affaire « VENTILATION du mandataire : TPG », encaissement 2470502) et deux factures déjà saisies en
 -- masse (demandes « FACTURE du Cmpt N° 26RJ7401 » et « … 26RJ7404 ») : les lignes des écrans de saisie avant leurs gestes ; les autres
--- factures portent un numéro de demande sans ligne DEMANDE (FACTU_NUM_DEMANDE est NOT NULL sur le banc) : une ligne par demande comme RIG v2.
+-- factures portent un numéro de demande sans ligne DEMANDE (NumeroDemande est NOT NULL sur le banc) : une ligne par demande comme RIG v2.
 -- Les dates des encaissements sont J-1 et J-2 : dans la période par défaut de la liste des encaissements PC (du 1er janvier à aujourd'hui,
 -- frmPCListeEncaiss Form_Load) sauf les 1er et 2 janvier, et jamais le jour du banc que lisent la caisse et les encaissements du lot 22.
 -- Deux créances transitoires du fichier « AMITEL » déjà intégrées (une admise, une contestée) sur la PC 2026RJ7401 : la liste « Créances
 -- d'une PC » cherchée par son numéro ; intégrées, elles n'entrent pas dans « Intégrer des créances » (sa liste ne prend que les non intégrées).
-IF COL_LENGTH('v2.FACTURE', 'FACTU_ID_PYEUR') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_ID_PYEUR int NULL;
-IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_DEMANDE_TPG') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_DEMANDE_TPG datetime NULL;
-IF COL_LENGTH('v2.FACTURE', 'FACTU_DATE_COMPTABILISATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DATE_COMPTABILISATION datetime NULL;
-IF COL_LENGTH('v2.FACTURE', 'FACTU_REFERENCES_CLIENT') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_REFERENCES_CLIENT varchar(255) NULL;
-IF COL_LENGTH('v2.FACTURE', 'FACTU_DESIGNATION_FACTURATION') IS NULL ALTER TABLE v2.FACTURE ADD FACTU_DESIGNATION_FACTURATION varchar(255) NULL;
-IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUMERO_FACTURE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_NUMERO_FACTURE varchar(25) NULL;
-IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_NUM_DEMANDE') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_NUM_DEMANDE varchar(32) NULL;
-IF COL_LENGTH('v2.ENCAISSEMENT', 'ENCMT_DATE_COMPTABILISATION') IS NULL ALTER TABLE v2.ENCAISSEMENT ADD ENCMT_DATE_COMPTABILISATION datetime NULL;
 
 EXEC sp_executesql N'
 INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, Groupe) VALUES
@@ -89,23 +81,23 @@ INSERT INTO pcol.TypeActeProcedure (Code, Libelle, EstActif) SELECT N''Q'', N''r
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire, Nom, ValideeLe) VALUES
     (2470701, ''24PC0000701'', ''V'', ''FACT'', 2470401, ''FACTURE du Cmpt N° 26RJ7404'', DATEADD(DAY, -20, @aujourdhui)),
     (2470703, ''24PC0000703'', ''V'', ''FACT'', 2470403, ''FACTURE du Cmpt N° 26RJ7401'', DATEADD(DAY, -40, @aujourdhui));
-INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_ID_PYEUR, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_DATE_DEMANDE_TPG,
-        FACTU_DATE_COMPTABILISATION) VALUES
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient, IdPayeur, MontantTtc, DateFacture, DateDemandeTresor,
+        DateComptabilisation) VALUES
     (''24-PCM-001'', ''24PC0000703'', 2470001, 2400206, 100.00, DATEADD(DAY, -20, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), DATEADD(DAY, -15, @aujourdhui)),
     (''24-PCM-002'', ''24PC0000792'', 2470002, 2400206, 50.00, DATEADD(DAY, -20, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), DATEADD(DAY, -15, @aujourdhui)),
     (''24-PCM-003'', ''24PC0000793'', 2470003, 2400206, 30.00, DATEADD(DAY, -20, @aujourdhui), DATEADD(DAY, -10, @aujourdhui), DATEADD(DAY, -15, @aujourdhui)),
     (''24-PCM-004'', ''24PC0000701'', 2470004, 2400206, 40.00, DATEADD(DAY, -20, @aujourdhui), NULL, DATEADD(DAY, -15, @aujourdhui)),
     (''24-PCM-005'', ''24PC0000795'', 2470005, 2400206, 25.00, DATEADD(DAY, -20, @aujourdhui), NULL, NULL),
     (''24-PCM-006'', ''24PC0000796'', 2470006, 2400206, 20.00, DATEADD(DAY, -20, @aujourdhui), NULL, DATEADD(DAY, -15, @aujourdhui));
-INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE,
-        ARTUT_MONTANT_INPI, ARTUT_MONTANT_BODACC, ARTUT_MONTANT_AUTRE, ARTUT_DATE_CREATION, ARTUT_NUMERO_FACTURE, ARTUT_NUM_DEMANDE) VALUES
+INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc, IdClient, CodeArticle, PrixUnitaire, Quantite,
+        MontantInpi, MontantBodacc, MontantAutre, CreeLe, NumeroFacture, NumeroDemande) VALUES
     (2470901, 2470401, 40.00, 2470004, ''L24XX'', 40.00, 1, 0, 0, 0, DATEADD(DAY, -20, @aujourdhui), ''24-PCM-004'', ''24PC0000701''),
     (2470902, 2470403, 100.00, 2470001, ''L24XX'', 100.00, 1, 0, 0, 0, DATEADD(DAY, -40, @aujourdhui), ''24-PCM-001'', ''24PC0000703'');
-INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_NUMERO_TITRE, ENCMT_MODE_PAIEMENT,
-        ENCMT_DATE_COMPTABILISATION) VALUES
+INSERT INTO jeu.Encaissement (Id, Montant, DateEncaissement, NomPayeur, NumeroTitre, ModePaiement,
+        DateComptabilisation) VALUES
     (2470501, 60.00, DATEADD(DAY, -1, @aujourdhui), ''TRESOR BANC'', ''L24T01'', ''L15CH'', DATEADD(DAY, -1, @aujourdhui)),
     (2470502, 75.00, DATEADD(DAY, -2, @aujourdhui), ''TRESOR BANC'', ''L24T02'', ''L15CH'', DATEADD(DAY, -2, @aujourdhui));
-INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_PYEUR, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENTI_ID_CLIEN, VENTI_MONTANT, VENTI_DATE_VENTILATION, VENTI_DATE_DEMANDE_TPG) VALUES
+INSERT INTO jeu.Ventilation (Id, IdPayeur, IdEncaissement, IdAffaire, IdClient, Montant, DateVentilation, DateDemandeTresor) VALUES
     (2470601, 2400206, 2470501, 2470401, 2470006, 60.00, DATEADD(DAY, -1, @aujourdhui), NULL),
     (2470602, 2400206, 2470502, 2470402, 2470004, 75.00, DATEADD(DAY, -500, @aujourdhui), DATEADD(DAY, -500, @aujourdhui));
 INSERT INTO jeu.CreanceRecueV2 (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_DATE_INSERTION_RIG, CRTRA_NUM_PC, CRTRA_CIVILITE_CR, CRTRA_NOM_CR,

@@ -98,6 +98,7 @@ public static class MoteurImport
             await JournalImport.CloreLesPerdusAsync(o.ConnexionV3, ct);
             await SupprimerInstantanesPerdusAsync(o, baseV2, ct);
         }
+        (regles, var absences) = await TablesRecentes.AdapterAsync(o.ConnexionV2, regles, ct);
         var importes = await JournalImport.ImportesAsync(o.ConnexionV3, ct);
         // Un domaine importe qui declare depuis des tables nouvelles (migre par sous-domaines, lot 5 du plan-ed72ac5b) n'est pas « deja
         // importe » : ses tables nouvelles seules sont importees, les autres restent telles quelles (sauf --refaire, qui les refait toutes).
@@ -142,6 +143,8 @@ public static class MoteurImport
             apercu = await ApercuAsync(lecture, ct);
             journal.Dire("base V2", $"{baseV2} : {apercu.Tables} tables, {apercu.Lignes} lignes ; domaines declares : " +
                                     (declares.Count == 0 ? "aucun" : string.Join(", ", declares)));
+
+            foreach (var a in absences) journal.Dire("base V2 plus ancienne", a);
 
             // 4. Le catalogue de la V3 : les cibles de TOUTES les regles (l'ordre entre domaines en depend), et les tables que leurs liens visent.
             var catalogue = await CatalogueImport.LireAsync(o.ConnexionV3, regles.Select(r => r.Table.Cible), ct);
@@ -260,11 +263,12 @@ public static class MoteurImport
         }
     }
 
-    /// <summary>Les tables neuves declarees qu'aucun import fini n'a remplies dans cette base V3 : un serveur de ce code y lirait du vide.</summary>
+    /// <summary>Les tables neuves declarees qu'aucun import fini n'a remplies dans cette base V3 : un serveur de ce code y lirait du vide. Une table recente (<see cref="TableImport.EstRecente"/>)
+    /// n'y est pas : absente de la base V2, elle reste vide a bon droit ; presente, elle est importee avec son domaine.</summary>
     public static async Task<IReadOnlyList<string>> JamaisImporteesAsync(string connexionV3, CancellationToken ct = default)
     {
         var importees = await JournalImport.PresentAsync(connexionV3, ct) ? await JournalImport.TablesImporteesAsync(connexionV3, ct) : [];
-        return [.. DomainesImport.Lire(DomainesImport.Decouvrir()).Regles.Select(r => r.Table.Nom).Where(n => !importees.ContainsKey(n))];
+        return [.. DomainesImport.Lire(DomainesImport.Decouvrir()).Regles.Where(r => !r.Table.EstRecente).Select(r => r.Table.Nom).Where(n => !importees.ContainsKey(n))];
     }
 
     /// <summary>

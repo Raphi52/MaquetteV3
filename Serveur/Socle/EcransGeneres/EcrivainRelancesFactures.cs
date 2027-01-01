@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // :1326-1331 : « update FACTURE set FACTU_NIVEAU_RELANCE = n where ... »). Le bouton « Abaisser le niveau de relance des factures
 // sélectionnées » est le geste ; RIG v2 n'abaisse que depuis un niveau supérieur à 0 (menu contextuel, proc_fimp.md, « Abaisser le niveau »).
 //
-// ÉCRITURES : v2.FACTURE.FACTU_NIVEAU_RELANCE, seule colonne que le VB6 écrit pour cet écran. Dans la transaction du geste (EcrivainEcran.cs,
+// ÉCRITURES : fac.Facture.NiveauRelance, seule colonne que le VB6 écrit pour cet écran. Dans la transaction du geste (EcrivainEcran.cs,
 // JouerAsync) ; une trace au journal des gestes par facture (famille « facture », verbe « a modifie »).
 //
 // LIGNE PAR LIGNE (lot 45, 11/12/2026) : les factures bonnes sont abaissées, chaque facture refusée reste en rouge sur sa ligne (IssueGeste.Ligne
@@ -102,7 +102,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             var avant = niveaux[numero]!.Value;
             var apres = NiveauAbaisse(avant);
             var ecrites = await geste.EcrireAsync(
-                "UPDATE v2.FACTURE SET FACTU_NIVEAU_RELANCE = @apres WHERE FACTU_NUMERO_FACTURE = @n AND ISNULL(FACTU_NIVEAU_RELANCE, 0) = @avant",
+                "UPDATE fac.Facture SET NiveauRelance = @apres WHERE NumeroFacture = @n AND ISNULL(NiveauRelance, 0) = @avant",
                 ct, new SqlParameter("@apres", apres), new SqlParameter("@n", numero), new SqlParameter("@avant", avant));
             // Sous verrou, la ligne est toujours là au niveau lu : une autre valeur annule le geste (rien n'est gardé à moitié).
             if (ecrites != 1)
@@ -124,7 +124,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     // :1152-1198) : m_RemplirCrystal (:1332-1849) remplit ##RELFACTIMPAY d'une ligne par facture cochée, puis l'état Expresso_RelFactImpay.rpt
     // (:1785-1815) en imprime les lignes des niveaux « 1er », « 2ème », « 3ème » ; ensuite m_AugmenterNiveau (:1200-1260) passe chaque facture
     // cochée au niveau suivant (0 -> 1, 1 -> 2, 2 -> 3, au-delà 3 : UPDATE FACTURE SET FACTU_NIVEAU_RELANCE, m_MajNiveauLot :1326-1331).
-    // CE QUE LA V3 ÉCRIT, dans la transaction du geste : v2.FACTURE.FACTU_NIVEAU_RELANCE (comme RIG v2), et, la V3 n'ayant pas de générateur
+    // CE QUE LA V3 ÉCRIT, dans la transaction du geste : fac.Facture.NiveauRelance (comme RIG v2), et, la V3 n'ayant pas de générateur
     // Crystal, les lettres POSÉES dans la file des éditions (v2.DEMANDE_EDITION, EditionsEtatsV2.PoserAsync, processus RELFACIMP -- le code du
     // menu Expresso, frmLeft.frm:914) : UNE édition par client, ses lettres dans l'ordre des lignes cochées, sa REQUETE relisant les colonnes de
     // ##RELFACTIMPAY (:1400-1431) écrites en clair (TableEtat.Requete). TRACES : « facture ... a modifie » (le niveau), « demande ... a cree ».
@@ -222,11 +222,11 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             if (cochees.FirstOrDefault(f => f.Numero == numero) is { } deja) { deja.Lignes.Add(ligne); continue; }
             var parts = ligne.Split('|');
             await using var r = await geste.LireAsync("""
-                SELECT ISNULL(f.FACTU_NIVEAU_RELANCE, 0) AS Niveau, f.FACTU_ID_CLIEN AS IdClient,
-                       (SELECT TOP (1) d.IdAffaire FROM rcs.Demande AS d WHERE d.NumeroDemande = f.FACTU_NUM_DEMANDE AND d.IdAffaire IS NOT NULL
+                SELECT ISNULL(f.NiveauRelance, 0) AS Niveau, f.IdClient AS IdClient,
+                       (SELECT TOP (1) d.IdAffaire FROM rcs.Demande AS d WHERE d.NumeroDemande = f.NumeroDemande AND d.IdAffaire IS NOT NULL
                         ORDER BY d.Id) AS Affaire
-                FROM v2.FACTURE AS f WITH (UPDLOCK) JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN AND c.Type <> 'C'
-                WHERE f.FACTU_NUMERO_FACTURE = @n
+                FROM fac.Facture AS f WITH (UPDLOCK) JOIN fac.ClientNomme AS c ON c.Id = f.IdClient AND c.Type <> 'C'
+                WHERE f.NumeroFacture = @n
                 """, ct, new SqlParameter("@n", numero));
             if (!await r.ReadAsync(ct) || r["Affaire"] is DBNull) { cochees.Add(new FactureCochee(numero, 0, 0, -1, [ligne])); continue; }
             var affaire = parts.Length > 1 && CriteresConsultation.Entier(parts[1]) is { } a ? a : Convert.ToInt32(r["Affaire"], CultureInfo.InvariantCulture);
@@ -268,7 +268,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         {
             var apres = f.Niveau + 1;
             var ecrites = await geste.EcrireAsync(
-                "UPDATE v2.FACTURE SET FACTU_NIVEAU_RELANCE = @apres WHERE FACTU_NUMERO_FACTURE = @n AND ISNULL(FACTU_NIVEAU_RELANCE, 0) = @avant",
+                "UPDATE fac.Facture SET NiveauRelance = @apres WHERE NumeroFacture = @n AND ISNULL(NiveauRelance, 0) = @avant",
                 ct, new SqlParameter("@apres", apres), new SqlParameter("@n", f.Numero), new SqlParameter("@avant", f.Niveau));
             if (ecrites != 1)
                 throw new InvalidOperationException($"Facture {f.Numero} : niveau de relance modifié pendant la relance ({ecrites} ligne(s) touchée(s)).");
@@ -335,22 +335,22 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         DateTime date;
         decimal ttc;
         await using (var r = await geste.LireAsync("""
-            SELECT f.FACTU_DATE_CREATION, f.FACTU_MONTANT_TTC, f.FACTU_ID_UTLST, ISNULL(f.FACTU_DESIGNATION_FACTURATION, '') AS Designation,
-                   ISNULL(f.FACTU_LIGNE_ADRESSE_FACTURATION, '') AS LigneF, ISNULL(f.FACTU_SUITE_ADRESSE_FACTURATION, '') AS SuiteF,
-                   ISNULL(f.FACTU_CODE_POSTAL_FACTURATION, '') AS CpF, ISNULL(f.FACTU_LOCALITE_POSTALE_FACTURATION, '') AS VilleF,
-                   ISNULL(f.FACTU_REFERENCES_CLIENT, '') AS Refs, ISNULL(f.FACTU_ALATTENTION, '') AS AlAttention,
+            SELECT f.DateFacture AS FACTU_DATE_CREATION, f.MontantTtc AS FACTU_MONTANT_TTC, f.IdCompte, ISNULL(f.NomFacturation, '') AS Designation,
+                   ISNULL(f.LigneAdresse, '') AS LigneF, ISNULL(f.SuiteAdresse, '') AS SuiteF,
+                   ISNULL(f.CodePostal, '') AS CpF, ISNULL(f.Localite, '') AS VilleF,
+                   ISNULL(f.ReferenceClient, '') AS Refs, ISNULL(f.AttentionClient, '') AS AlAttention,
                    ISNULL(c.Abrege, '') AS Abrege, ISNULL(c.NumeroCompte, '') AS Compte, ISNULL(c.Civilite, '') AS Civilite, ISNULL(c.Nom, '') AS Nom,
                    ISNULL(c.Prenom, '') AS Prenom, ad.Id AS IdAdresse, ISNULL(ad.LigneAdresse, '') AS LigneA, ISNULL(ad.SuiteAdresse, '') AS SuiteA,
                    ISNULL(ad.CodePostal, '') AS CpA, ISNULL(ad.Localite, '') AS VilleA,
                    ag.Id AS IdAgent, ISNULL(ag.Civilite, '') AS CivAgent, ISNULL(ag.Nom, '') AS NomAgent, ISNULL(ag.Prenom, '') AS PrenomAgent,
-                   CONVERT(bit, CASE WHEN f.FACTU_ID_UTLST IS NOT NULL AND f.FACTU_ID_UTLST = (SELECT TOP (1) m.IdV2 FROM soc.Compte AS m
-                       WHERE m.CompteWindows = 'Moulinette' AND m.IdV2 IS NOT NULL) THEN 1 ELSE 0 END) AS Migration
-            FROM v2.FACTURE AS f
-            JOIN fac.ClientNomme AS c ON c.Id = f.FACTU_ID_CLIEN
+                   CONVERT(bit, CASE WHEN f.IdCompte IS NOT NULL AND f.IdCompte = (SELECT TOP (1) m.Id FROM soc.Compte AS m
+                       WHERE m.CompteWindows = 'Moulinette' ORDER BY m.Id) THEN 1 ELSE 0 END) AS Migration
+            FROM fac.Facture AS f
+            JOIN fac.ClientNomme AS c ON c.Id = f.IdClient
             OUTER APPLY (SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
                          WHERE a.IdClient = c.Id ORDER BY a.Id) AS ad
-            OUTER APPLY (SELECT TOP (1) k.Id, k.Civilite, k.Nom, k.Prenom FROM soc.Compte AS k WHERE k.IdV2 = f.FACTU_ID_UTLST ORDER BY k.Id) AS ag
-            WHERE f.FACTU_NUMERO_FACTURE = @n
+            OUTER APPLY (SELECT TOP (1) k.Id, k.Civilite, k.Nom, k.Prenom FROM soc.Compte AS k WHERE k.Id = f.IdCompte ORDER BY k.Id) AS ag
+            WHERE f.NumeroFacture = @n
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Facture {numero} disparue pendant la relance.");
@@ -383,9 +383,9 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         decimal ht = 0m, bodacc = 0m, inpi = 0m, debours = 0m;
         int? affaireArticle = null;
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(ARTUT_LIBELLE, '') AS Libelle, ISNULL(ARTUT_COMMENTAIRE, '') AS Commentaire, ISNULL(ARTUT_PRIX_UHT, 0) * ISNULL(ARTUT_QUANTITE, 0) AS HT,
-                   ISNULL(ARTUT_MONTANT_BODACC, 0) AS BODACC, ISNULL(ARTUT_MONTANT_INPI, 0) AS INPI, ISNULL(ARTUT_MONTANT_AUTRE, 0) AS Debours, ARTUT_ID_AFFRE
-            FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = @n ORDER BY ARTUT_ID_ARTUT
+            SELECT ISNULL(Libelle, '') AS Libelle, ISNULL(Commentaire, '') AS Commentaire, ISNULL(PrixUnitaire, 0) * ISNULL(Quantite, 0) AS HT,
+                   ISNULL(MontantBodacc, 0) AS BODACC, ISNULL(MontantInpi, 0) AS INPI, ISNULL(MontantAutre, 0) AS Debours, IdAffaire AS ARTUT_ID_AFFRE
+            FROM fac.LigneFacture WHERE NumeroFacture = @n ORDER BY Id
             """, ct, new SqlParameter("@n", numero)))
             while (await r.ReadAsync(ct))
             {
@@ -461,7 +461,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     /// <summary>Le niveau de relance, lu sous verrou (UPDLOCK) ; null si la facture n'existe plus.</summary>
     private static async Task<int?> NiveauAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT ISNULL(FACTU_NIVEAU_RELANCE, 0) FROM v2.FACTURE WITH (UPDLOCK) WHERE FACTU_NUMERO_FACTURE = @n",
+        await using var r = await geste.LireAsync("SELECT ISNULL(NiveauRelance, 0) FROM fac.Facture WITH (UPDLOCK) WHERE NumeroFacture = @n",
             ct, new SqlParameter("@n", numero));
         if (!await r.ReadAsync(ct)) return null;
         return Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture);

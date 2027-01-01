@@ -1674,7 +1674,7 @@ Fait au lot 23, écarts compris : [facturation.md](facturation.md).
 
 ```mermaid
 erDiagram
-    fac_Client ||--o{ Facture : "IdClient"
+    fac_Client |o--o{ Facture : "IdClient"
     fac_Payeur |o--o{ Facture : "IdPayeur"
     rcs_Demande |o--o{ Facture : "IdDemande"
     Facture |o--o{ LigneFacture : "IdFacture"
@@ -1837,7 +1837,7 @@ erDiagram
 
 | Table | Une ligne = | Clé métier | Liens | Statuts et codes | Ce qui est daté |
 |---|---|---|---|---|---|
-| `fac.Facture` | une facture ou un avoir, avec le nom et l'adresse facturés écrits dessus | `NumeroFacture` | IdClient → `fac.Client`, IdPayeur → `fac.Payeur`?, IdDemande → `rcs.Demande`?, IdCompte → `soc.Compte`? | TypePiece : Facture, Avoir ; NiveauRelance ; SignatureV2 gardée | DateFacture, DateComptabilisation ; MontantTtc, MontantTva decimal(19,4) |
+| `fac.Facture` | une facture ou un avoir, avec le nom et l'adresse facturés écrits dessus | `NumeroFacture` | IdClient → `fac.Client`?, IdPayeur → `fac.Payeur`?, IdDemande → `rcs.Demande`?, IdCompte → `soc.Compte`? | TypePiece : Facture, Avoir ; NiveauRelance ; SignatureV2 gardée | DateFacture, DateComptabilisation ; MontantTtc, MontantTva decimal(19,4) |
 | `fac.LigneFacture` | une prestation facturée ou à facturer | `IdFacture`, `Ordre` | IdFacture → `fac.Facture`?, IdAffaire → `rcs.Affaire`, IdClient → `fac.Client`?, IdInstance → `pcol.Instance`?, IdProcedure → `pcol.ProcedureCollective`? | CodeArticle ; EstProvisionnelle | CreeLe ; montants HT, TTC, débours decimal(19,4) |
 | `fac.EnteteFacture` | l'en-tête légal du greffe à partir d'une date | `DateDebut` | — | — | DateDebut |
 | `fac.Encaissement` | un paiement reçu | — | IdArrivee → `rcs.Arrivee`?, IdBanque → `fac.Banque`?, IdCompte → `soc.Compte`? | ModePaiement ; EstRemis | DateEncaissement, DateComptabilisation ; Montant decimal(19,4) |
@@ -1861,7 +1861,7 @@ erDiagram
 
 | Cible principale | Tables V2 | Ce que ça apporte | Fichiers |
 |---|---|---|---:|
-| `fac.LigneFacture` | `ARTICLE_UTILISE`, `ARTICLE_UTILISE_CHARGE` | Charge et texte d'une ligne (vide, un lecteur) : deux colonnes de la ligne. | 30 |
+| `fac.LigneFacture` | `ARTICLE_UTILISE` | Une ligne facturée ou à facturer ; `ARTICLE_UTILISE_CHARGE`, vide, n'est pas reprise (lot 7). | 30 |
 | `fac.EncaissementRejete` | `ENCAISSEMENT_EMIS_RATES`, `ENCAISSEMENT_RECUS_REJETES` | Paiement émis ou reçu qui a échoué : même forme (titre, date, montant, raison), Sens = Emis. | 6 |
 | `fac.Banque` | `BANQUE_EXPERTISE`, `BANQUE` | Mêmes colonnes que BANQUE (code, nom, adresse, lettre-chèque) : fac.Banque avec Usage = Expertise. | 14 |
 | `fac.ModePaiement` | `MODE_PAIEMENT_BANQUE` | La banque proposée pour un mode de paiement (18 lignes, une par mode) : une colonne du mode. | 7 |

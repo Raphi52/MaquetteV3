@@ -307,10 +307,10 @@ public static class Facture
         debit += montant;
         // Les autres factures de l'affaire pour le meme client (Affaire.Factures : FACTURE jointe a DEMANDE par son numero, DMND_ID_AFFRE).
         await using (var cmd = cn.Commande("""
-            SELECT f.FACTU_NUMERO_FACTURE, f.FACTU_DATE_CREATION, ISNULL(f.FACTU_MONTANT_TTC, 0)
-            FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE
-            WHERE d.IdAffaire = @a AND f.FACTU_ID_CLIEN = @c AND f.FACTU_NUMERO_FACTURE <> @n
-            ORDER BY f.FACTU_NUMERO_FACTURE
+            SELECT f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.DateFacture AS FACTU_DATE_CREATION, ISNULL(f.MontantTtc, 0)
+            FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+            WHERE d.IdAffaire = @a AND f.IdClient = @c AND f.NumeroFacture <> @n
+            ORDER BY f.NumeroFacture
             """))
         {
             cmd.Parameters.AddWithValue("@a", idAffaire);
@@ -327,11 +327,11 @@ public static class Facture
         // Les encaissements de l'affaire, et de chacun ses ventilations sur l'affaire pour le client de la facture.
         var encaissements = new List<(int Id, decimal Montant, string Titre, string Source, string IdExterne, string Payeur, string Mode)>();
         await using (var cmd = cn.Commande("""
-            SELECT e.ENCMT_ID_ENCMT, ISNULL(e.ENCMT_MONTANT, 0), ISNULL(e.ENCMT_NUMERO_TITRE, ''), ISNULL(e.ENCMT_EXT_SOURCE, ''), ISNULL(e.ENCMT_EXT_ID, ''),
-                   ISNULL(e.ENCMT_DESIGNATION_PAYEUR, ''), ISNULL(mp.Libelle, '')
-            FROM v2.ENCAISSEMENT AS e LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ENCMT_MODE_PAIEMENT
-            WHERE e.ENCMT_ID_ENCMT IN (SELECT v.VENTI_ID_ENCMT FROM v2.VENTILATION AS v WHERE v.VENTI_ID_AFFRE = @a)
-            ORDER BY e.ENCMT_ID_ENCMT
+            SELECT e.Id AS ENCMT_ID_ENCMT, ISNULL(e.Montant, 0), ISNULL(e.NumeroTitre, ''), ISNULL(e.SourceExterne, ''), ISNULL(e.IdExterne, ''),
+                   ISNULL(e.NomPayeur, ''), ISNULL(mp.Libelle, '')
+            FROM fac.Encaissement AS e LEFT JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
+            WHERE e.Id IN (SELECT v.IdEncaissement FROM fac.Ventilation AS v WHERE v.IdAffaire = @a)
+            ORDER BY e.Id
             """))
         {
             cmd.Parameters.AddWithValue("@a", idAffaire);
@@ -343,8 +343,8 @@ public static class Facture
         {
             var ventilations = new List<(int Affaire, int Client, decimal Montant, DateTime Date)>();
             await using (var cmd = cn.Commande("""
-                SELECT ISNULL(VENTI_ID_AFFRE, 0), ISNULL(VENTI_ID_CLIEN, 0), ISNULL(VENTI_MONTANT, 0), VENTI_DATE_VENTILATION
-                FROM v2.VENTILATION WHERE VENTI_ID_ENCMT = @e ORDER BY VENTI_ID_VENTI
+                SELECT ISNULL(IdAffaire, 0), ISNULL(IdClient, 0), ISNULL(Montant, 0), DateVentilation AS VENTI_DATE_VENTILATION
+                FROM fac.Ventilation WHERE IdEncaissement = @e ORDER BY Id
                 """))
             {
                 cmd.Parameters.AddWithValue("@e", e.Id);
@@ -415,7 +415,7 @@ public static class Facture
                 if (await r.ReadAsync(ct)) (walli, inpi) = (r.IsDBNull(0) ? null : r.GetDecimal(0), r.IsDBNull(1) ? null : r.GetDecimal(1));
             }
             var ventilationsInpi = await CompterAsync(cn, """
-                SELECT COUNT(*) FROM v2.VENTILATION AS v INNER JOIN v2.INPI_REVERSEMENTS AS i ON i.INPIRV_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_AFFRE = @a
+                SELECT COUNT(*) FROM fac.Ventilation AS v INNER JOIN fac.ReversementInpi AS i ON i.IdEncaissement = v.IdEncaissement WHERE v.IdAffaire = @a
                 """, idAffaire, ct);
             var montantWalli = walli is { } w ? (double)w : 0;
             var montantInpi = inpi is not { } ip || ventilationsInpi > 0 ? 0 : (double)ip;
@@ -539,11 +539,11 @@ public static class Facture
     private static async Task<LigneFacture?> FactureAsync(Lecture cn, string numero, CancellationToken ct)
     {
         await using var cmd = cn.Commande("""
-            SELECT FACTU_NUMERO_FACTURE, ISNULL(FACTU_NUM_DEMANDE, ''), FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION, ISNULL(FACTU_MONTANT_TTC, 0),
-                   ISNULL(FACTU_DESIGNATION_FACTURATION, ''), ISNULL(FACTU_LIGNE_ADRESSE_FACTURATION, ''), ISNULL(FACTU_SUITE_ADRESSE_FACTURATION, ''),
-                   ISNULL(FACTU_CODE_POSTAL_FACTURATION, ''), ISNULL(FACTU_LOCALITE_POSTALE_FACTURATION, ''), ISNULL(FACTU_PAYS_FACTURATION, ''),
-                   ISNULL(FACTU_REFERENCES_CLIENT, ''), ISNULL(FACTU_ALATTENTION, ''), ISNULL(FACTU_ID_CLIEN, 0), FACTU_ID_ADRBS, FACTU_ID_UTLST
-            FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = @n
+            SELECT NumeroFacture, ISNULL(NumeroDemande, ''), DateFacture, DateComptabilisation, ISNULL(MontantTtc, 0),
+                   ISNULL(NomFacturation, ''), ISNULL(LigneAdresse, ''), ISNULL(SuiteAdresse, ''),
+                   ISNULL(CodePostal, ''), ISNULL(Localite, ''), ISNULL(Pays, ''),
+                   ISNULL(ReferenceClient, ''), ISNULL(AttentionClient, ''), ISNULL(IdClient, 0), IdAdresse, IdCompte
+            FROM fac.Facture WHERE NumeroFacture = @n
             """);
         cmd.Parameters.AddWithValue("@n", numero);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -582,14 +582,14 @@ public static class Facture
         return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1), r.GetString(2)) : null;
     }
 
-    /// <summary>Le correspondant du coupon : l'auteur de la facture (UTILISATEUR de RIG v2, repris en soc.Compte par son IdV2), « civilite nom »
+    /// <summary>Le correspondant du coupon : l'auteur de la facture (soc.Compte), « civilite nom »
     /// (Utilisateur.CiviliteNom, rogne) ; ses initiales si le reglage INITIALES_POUR_INTERLOCUTEUR vaut 1 -- la V3 ne les a pas reprises : elle
     /// rend alors son abrege (ecart nomme ; le reglage vaut 0 sur RIG_DEV).</summary>
-    private static async Task<string?> AuteurAsync(Lecture cn, int idV2, CancellationToken ct)
+    private static async Task<string?> AuteurAsync(Lecture cn, int idCompte, CancellationToken ct)
     {
         var initiales = await GreffeEditions.ReglageAsync(cn.Base, "INITIALES_POUR_INTERLOCUTEUR", cn.Transaction, ct) == "1";
-        await using var cmd = cn.Commande("SELECT TOP (1) ISNULL(Civilite, ''), ISNULL(Nom, ''), ISNULL(Abrege, '') FROM soc.Compte WHERE IdV2 = @id ORDER BY Id");
-        cmd.Parameters.AddWithValue("@id", idV2);
+        await using var cmd = cn.Commande("SELECT TOP (1) ISNULL(Civilite, ''), ISNULL(Nom, ''), ISNULL(Abrege, '') FROM soc.Compte WHERE Id = @id");
+        cmd.Parameters.AddWithValue("@id", idCompte);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return null;
         return initiales ? r.GetString(2) : string.Concat(r.GetString(0), " ", r.GetString(1)).Trim();
@@ -608,10 +608,10 @@ public static class Facture
     {
         var liste = new List<Article>();
         await using var cmd = cn.Commande("""
-            SELECT ARTUT_ID_ARTUT, ISNULL(ARTUT_CODE_ARTICLE, ''), ISNULL(ARTUT_LIBELLE, ''), ISNULL(ARTUT_COMMENTAIRE, ''), ISNULL(ARTUT_PRIX_UHT, 0),
-                   ISNULL(ARTUT_QUANTITE, 0), ISNULL(ARTUT_TAUX_TVA, 0), ISNULL(ARTUT_MONTANT_INPI, 0), ISNULL(ARTUT_MONTANT_BODACC, 0),
-                   ISNULL(ARTUT_MONTANT_AUTRE, 0), ARTUT_DATE_CREATION, ISNULL(ARTUT_NUM_DEMANDE, '')
-            FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUMERO_FACTURE = @n ORDER BY ARTUT_ID_ARTUT
+            SELECT Id, ISNULL(CodeArticle, ''), ISNULL(Libelle, ''), ISNULL(Commentaire, ''), ISNULL(PrixUnitaire, 0),
+                   ISNULL(Quantite, 0), ISNULL(TauxTva, 0), ISNULL(MontantInpi, 0), ISNULL(MontantBodacc, 0),
+                   ISNULL(MontantAutre, 0), CreeLe, ISNULL(NumeroDemande, '')
+            FROM fac.LigneFacture WHERE NumeroFacture = @n ORDER BY Id
             """);
         cmd.Parameters.AddWithValue("@n", numero);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -1114,7 +1114,7 @@ public static class Facture
         await using var cmd = new SqlCommand($"""
             SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
             WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
-              AND EXISTS (SELECT 1 FROM v2.FACTURE AS f WHERE f.FACTU_NUM_DEMANDE = d.NumeroDemande)
+              AND EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande)
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);
@@ -1127,7 +1127,7 @@ public static class Facture
     private static async Task<string?> NumeroFactureAsync(SqlConnection cn, string? numeroDemande, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(numeroDemande)) return null;
-        await using var cmd = new SqlCommand("SELECT TOP (1) FACTU_NUMERO_FACTURE FROM v2.FACTURE WHERE FACTU_NUM_DEMANDE = @d ORDER BY FACTU_NUMERO_FACTURE", cn);
+        await using var cmd = new SqlCommand("SELECT TOP (1) NumeroFacture AS FACTU_NUMERO_FACTURE FROM fac.Facture WHERE NumeroDemande = @d ORDER BY NumeroFacture", cn);
         cmd.Parameters.AddWithValue("@d", numeroDemande);
         return await cmd.ExecuteScalarAsync(ct) as string;
     }

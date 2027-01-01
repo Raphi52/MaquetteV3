@@ -11,7 +11,7 @@ valeur: Encaissement › N° de titre = 0045999
 resultat: fait
 contient: Provision de 1 500,00 € (L45CH) enregistrée sur le compte L45CPA : encaissement n°
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire INNER JOIN jeu.DemandeurV2 AS x ON x.X_EXPRM_ID_DMND = d.Id WHERE d.Nom = 'VENTILATION du Cmpt N° 2545211' AND d.CodeFonction = 'FACT' AND d.Etat = 'V' AND d.IdArrivee IS NOT NULL AND a.Libelle = 'VENTILATION du compte client : 2545211 (L45CPA)' AND x.X_EXPRM_ID_CLIEN = 2545211 AND d.Id <> 2545411 AND d.Id <> 2545412 => 1
-controle: SELECT COUNT(*) FROM v2.ENCAISSEMENT AS e INNER JOIN v2.VENTILATION AS v ON v.VENTI_ID_ENCMT = e.ENCMT_ID_ENCMT INNER JOIN rcs.DemandeLiee AS d ON d.IdAffaire = v.VENTI_ID_AFFRE WHERE d.Nom = 'VENTILATION du Cmpt N° 2545211' AND e.ENCMT_MONTANT = 1500 AND e.ENCMT_MODE_PAIEMENT = 'L45CH' AND e.ENCMT_NUMERO_TITRE = '0045999' AND e.ENCMT_DESIGNATION_PAYEUR = 'M. COMPTE PROVISION A' AND e.ENCMT_ID_ARRV IS NULL AND e.ENCMT_DATE_ENCAISSEMENT = CAST(CAST(GETDATE() AS date) AS datetime) AND v.VENTI_ID_CLIEN = 2545211 AND v.VENTI_MONTANT = 1500 AND v.VENTI_ID_PYEUR IS NULL AND v.VENTI_DATE_VENTILATION = CAST(CAST(GETDATE() AS date) AS datetime) => 1
+controle: SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id INNER JOIN rcs.DemandeLiee AS d ON d.IdAffaire = v.IdAffaire WHERE d.Nom = 'VENTILATION du Cmpt N° 2545211' AND e.Montant = 1500 AND e.ModePaiement = 'L45CH' AND e.NumeroTitre = '0045999' AND e.NomPayeur = 'M. COMPTE PROVISION A' AND e.IdArrivee IS NULL AND e.DateEncaissement = CAST(CAST(GETDATE() AS date) AS datetime) AND v.IdClient = 2545211 AND v.Montant = 1500 AND v.IdPayeur IS NULL AND v.DateVentilation = CAST(CAST(GETDATE() AS date) AS datetime) => 1
 ---
 # 2. Un client bloqué, la case cochée (la réponse « Oui » de RIG v2, :556-565) : la provision est enregistrée.
 geste: Creer
@@ -20,7 +20,7 @@ valeur: Client › Accepter un client bloqué = oui
 valeur: Encaissement › Montant = 80
 resultat: fait
 contient: Provision de 80,00 € (L45CH) enregistrée sur le compte L45CPB
-controle: SELECT COUNT(*) FROM v2.VENTILATION AS v INNER JOIN v2.ENCAISSEMENT AS e ON e.ENCMT_ID_ENCMT = v.VENTI_ID_ENCMT WHERE v.VENTI_ID_CLIEN = 2545212 AND v.VENTI_MONTANT = 80 AND e.ENCMT_MONTANT = 80 => 1
+controle: SELECT COUNT(*) FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE v.IdClient = 2545212 AND v.Montant = 80 AND e.Montant = 80 => 1
 ---
 # 3. Un compte PC saisi par son numéro court « 26PC45 » (m_AutoCreeNumPC : l'abrégé 26PC0045) : la ventilation porte le tiers payeur de sa PC.
 geste: Creer
@@ -28,4 +28,4 @@ valeur: Client › Client = 26PC45
 valeur: Encaissement › Montant = 60
 resultat: fait
 contient: Provision de 60,00 € (L45CH) enregistrée sur le compte 26PC0045
-controle: SELECT COUNT(*) FROM v2.VENTILATION WHERE VENTI_ID_CLIEN = 2545215 AND VENTI_MONTANT = 60 AND VENTI_ID_PYEUR = 2545932 => 1
+controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdClient = 2545215 AND Montant = 60 AND IdPayeur = 2545932 => 1

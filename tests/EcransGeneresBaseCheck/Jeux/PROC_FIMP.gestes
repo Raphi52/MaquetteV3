@@ -18,7 +18,7 @@ ids: FIMPF10,FIMPF9
 resultat: fait
 message: Niveau de relance abaissé pour la facture FIMPF9. 1 ligne en rouge : non abaissée.
 erreur: ligne FIMPF10 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
-controle: SELECT STRING_AGG(CONCAT(FACTU_NUMERO_FACTURE, '=', FACTU_NIVEAU_RELANCE), ',') WITHIN GROUP (ORDER BY FACTU_NUMERO_FACTURE) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE IN ('FIMPF9', 'FIMPF10') => FIMPF10=0,FIMPF9=0
+controle: SELECT STRING_AGG(CONCAT(NumeroFacture, '=', NiveauRelance), ',') WITHIN GROUP (ORDER BY NumeroFacture) FROM fac.Facture WHERE NumeroFacture IN ('FIMPF9', 'FIMPF10') => FIMPF10=0,FIMPF9=0
 
 ---
 # 3. Jumeau refusé du bloc 2 : FIMPF9 et FIMPF10 sont à 0, toutes deux refusées en rouge ; rien n'est écrit.
@@ -28,7 +28,7 @@ resultat: refuse
 message: Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.
 erreur: ligne FIMPF9 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
 erreur: ligne FIMPF10 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
-controle: SELECT STRING_AGG(CONCAT(FACTU_NUMERO_FACTURE, '=', FACTU_NIVEAU_RELANCE), ',') WITHIN GROUP (ORDER BY FACTU_NUMERO_FACTURE) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE IN ('FIMPF9', 'FIMPF10') => FIMPF10=0,FIMPF9=0
+controle: SELECT STRING_AGG(CONCAT(NumeroFacture, '=', NiveauRelance), ',') WITHIN GROUP (ORDER BY NumeroFacture) FROM fac.Facture WHERE NumeroFacture IN ('FIMPF9', 'FIMPF10') => FIMPF10=0,FIMPF9=0
 
 ---
 # 4. Un lot avec une facture inexistante (FIMPF99) : refusée en rouge ; FIMPF8 passe quand même du niveau 3 au niveau 2 (VB6 : 3 -> 2).
@@ -37,7 +37,7 @@ ids: FIMPF8,FIMPF99
 resultat: fait
 message: Niveau de relance abaissé pour la facture FIMPF8. 1 ligne en rouge : non abaissée.
 erreur: ligne FIMPF99 = Cette facture n'existe plus : elle ne peut pas être relancée.
-controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 2
+controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPF8' => 2
 
 ---
 # 5. FIMPF8 passe du niveau 2 au niveau 1 (VB6 : 2 -> 1).
@@ -45,7 +45,7 @@ geste: Agir Abaisser le niveau de relance des factures cochées
 ids: FIMPF8
 resultat: fait
 message: Niveau de relance abaissé pour la facture FIMPF8.
-controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 1
+controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPF8' => 1
 
 ---
 # 6. FIMPF8 passe du niveau 1 au niveau 0 (VB6 : 1 -> 0).
@@ -53,7 +53,7 @@ geste: Agir Abaisser le niveau de relance des factures cochées
 ids: FIMPF8
 resultat: fait
 message: Niveau de relance abaissé pour la facture FIMPF8.
-controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 0
+controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPF8' => 0
 
 ---
 # 7. FIMPF8 est à 0 : rien à abaisser, refusé en rouge (le jumeau est le bloc 6, qui l'a fait passer de 1 à 0).
@@ -62,7 +62,7 @@ ids: FIMPF8
 resultat: refuse
 message: Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.
 erreur: ligne FIMPF8 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
-controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPF8' => 0
+controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPF8' => 0
 ---
 # 8. Une facture rattachée à deux affaires (FIMPG00001 : deux lignes sur 2100705, une sur 2100706) s'abaisse UNE fois : VB6 écrit par numéro
 #    (m_MajNiveauLot). Le niveau 2 passe à 1 ; sans ce dédoublonnage, la seconde écriture échouerait sous verrou.
@@ -70,14 +70,14 @@ geste: Agir Abaisser le niveau de relance des factures cochées
 ids: FIMPG00001|2100705|1,FIMPG00001|2100705|2,FIMPG00001|2100706|1
 resultat: fait
 message: Niveau de relance abaissé pour la facture FIMPG00001.
-controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPG00001' => 1
+controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPG00001' => 1
 ---
 # 9. Le même numéro, une ligne par affaire : FIMPG00001 passe de 1 à 0 (VB6 : 1 -> 0).
 geste: Agir Abaisser le niveau de relance des factures cochées
 ids: FIMPG00001|2100705|1,FIMPG00001|2100706|1
 resultat: fait
 message: Niveau de relance abaissé pour la facture FIMPG00001.
-controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPG00001' => 0
+controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPG00001' => 0
 ---
 # 10. Au niveau 0, les deux lignes de la facture sont refusées en rouge, chacune ; rien n'est écrit. Le contrôle prouve le niveau 0.
 geste: Agir Abaisser le niveau de relance des factures cochées
@@ -86,4 +86,4 @@ resultat: refuse
 message: Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.
 erreur: ligne FIMPG00001|2100705|1 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
 erreur: ligne FIMPG00001|2100705|2 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
-controle: SELECT FACTU_NIVEAU_RELANCE FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE = 'FIMPG00001' => 0
+controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPG00001' => 0

@@ -51,7 +51,7 @@ INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC, 
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, EstEnCours, IdAffaire,
                         ValideeLe, Nom) VALUES
     (2000170, ''D2620017000'', ''V'', ''MJUD'', ''2026-03-06'', 0, 2000170, ''2026-03-06T15:53:13'', ''MISE AU ROLE DATE PC'');
-INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES (''26-020170'', ''D2620017000'');', N'@aujourdhui datetime', @aujourdhui;
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES (''26-020170'', ''D2620017000'');', N'@aujourdhui datetime', @aujourdhui;
 -- « Ordonnance Trésor » (RIG v2 2026.6.6, OPE_LISTE_ORDONNANCES.cs, _ChargerTPG ; #1288, #2987) : le code affaire TPJ20 est celui des ordonnances au Tresor du juge-commissaire.
 --   - 2000180 (JC, demande au Tresor « E ») : signee sans reediter la facture de son affaire, sa piece en copie conforme a la mention des OP (aucun JC_TYPE_COPIE ici) ;
 --   - 2000181 (demande deja transmise, « T ») et 2000182 (aucune demande) : dans aucune liste, ni « Ordonnance Trésor » ni « JC ».
@@ -69,6 +69,6 @@ INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC, 
     (2000180, 2000180, ''OPH20'', ''B36A0000-0000-4000-8000-000002000180'', ''2026OS20180-OPHP-JUGE'', ''pdf'');
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, EstEnCours, IdAffaire, ValideeLe, Nom) VALUES
     (2000180, ''D2620018000'', ''V'', ''MJUD'', ''2026-03-06'', 0, 2000180, ''2026-03-06T15:53:13'', ''MISE AU ROLE TRESOR'');
-INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE) VALUES (''26-020180'', ''D2620018000'');', N'@aujourdhui datetime', @aujourdhui;
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES (''26-020180'', ''D2620018000'');', N'@aujourdhui datetime', @aujourdhui;
 SET IDENTITY_INSERT fac.DemandeTresor ON; INSERT INTO fac.DemandeTresor (Id, NumeroDemande, Etat, ValideeLe) VALUES (2000180, 'D9220180', 'E', '20260601'), (2000181, 'D9220181', 'T', '20260601'); SET IDENTITY_INSERT fac.DemandeTresor OFF;
 SET IDENTITY_INSERT fac.LigneDemandeTresor ON; INSERT INTO fac.LigneDemandeTresor (Id, IdDemandeTresor, IdDecision, TotalDemande) VALUES (2000180, 2000180, 2000180, 100), (2000181, 2000181, 2000181, 100); SET IDENTITY_INSERT fac.LigneDemandeTresor OFF;

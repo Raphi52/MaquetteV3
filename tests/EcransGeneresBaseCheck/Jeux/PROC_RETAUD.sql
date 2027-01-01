@@ -8,19 +8,10 @@
 -- Ce qui est retenu ou ecarte, et pourquoi : PROC_RETAUD.attendu ; recherches : PROC_RETAUD.recherches ; gestes : PROC_RETAUD.gestes.
 -- La fiche d'une affaire depliee (FichesAudienceV2.cs, la grille de RIG v2 OPE_LIST_APPEL_AFFAIRE.cs:561-592), lue aussi par PROC_MPCS :
 -- enrolement et affaire de l'instance, minute et modele de jugement (DOCUMENT_DOSSIER.sql:6-8), solde (ARTICLE_UTILISE.sql:2-9).
--- fix-ok: mesure du 27/11/2026 (banc reuni avec main) -- ce jeu, joue avant PROC_XPILOTAGE.sql et PROC_XXAFF.sql, creait
--- ARTICLE_UTILISE avec moins de colonnes : leur CREATE etait saute et leurs INSERT tombaient (« Invalid column name
--- 'ARTUT_CODE_ARTICLE' »). La table est creee ici EXACTEMENT comme PROC_XPILOTAGE.sql la cree (colonnes nullables).
 IF OBJECT_ID(N'v2.DOCUMENT_DOSSIER') IS NULL
     CREATE TABLE v2.DOCUMENT_DOSSIER (DCMDS_ID_DCMDS int NOT NULL PRIMARY KEY, DCMDS_VALEUR_ID_METIER int NULL);
 IF COL_LENGTH('v2.DOCUMENT_DOSSIER', 'DCMDS_CODE_ENTITE') IS NULL ALTER TABLE v2.DOCUMENT_DOSSIER ADD DCMDS_CODE_ENTITE varchar(16) NULL;
 IF COL_LENGTH('v2.DOCUMENT_DOSSIER', 'DCMDS_CODE_MODELE_DOCUMENT') IS NULL ALTER TABLE v2.DOCUMENT_DOSSIER ADD DCMDS_CODE_MODELE_DOCUMENT varchar(30) NULL;
-IF OBJECT_ID(N'v2.ARTICLE_UTILISE') IS NULL
-    CREATE TABLE v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT int NOT NULL PRIMARY KEY, ARTUT_ID_AFFRE int NULL, ARTUT_MONTANT_TTC money NOT NULL,
-        ARTUT_ID_INSTN int NULL, ARTUT_ID_CLIEN int NULL, ARTUT_CODE_ARTICLE varchar(32) NULL, ARTUT_PRIX_UHT money NULL,
-        ARTUT_QUANTITE smallint NULL, ARTUT_MONTANT_INPI money NULL, ARTUT_MONTANT_BODACC money NULL, ARTUT_MONTANT_AUTRE money NULL,
-        ARTUT_DATE_CREATION datetime NULL);
-IF COL_LENGTH('v2.ARTICLE_UTILISE', 'ARTUT_ID_CLIEN') IS NULL ALTER TABLE v2.ARTICLE_UTILISE ADD ARTUT_ID_CLIEN int NULL;
 
 -- Les references. TC17 classement ordinaire, TC17P prononce. Codes plumitif : J (jugement rendu, CX) et O (ordonnance rendue, PC
 -- et REF), prononces ; J porte l'evenement EV17J. R17 renvoi a l'audience de la meme chambre (« = »), classement TC17 ; R17S
@@ -199,8 +190,8 @@ INSERT INTO v2.DOCUMENT_DOSSIER (DCMDS_ID_DCMDS, DCMDS_VALEUR_ID_METIER, DCMDS_C
     (1700704, 1700702, ''REDA_DECI_JUD'', ''MOD17'');
 INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, EstComptePc, EstCompteWeb) VALUES
     (1700961, ''AUD17C'', ''1700961'', ''CLIENT EN COMPTE AUD'', ''C'', ''A'', 0, 0);
-INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_AFFRE, VENTI_MONTANT) VALUES (1700971, 1700951, 100);
-INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN) VALUES
+INSERT INTO jeu.Ventilation (Id, IdAffaire, Montant) VALUES (1700971, 1700951, 100);
+INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc, IdClient) VALUES
     (1700981, 1700951, 30, NULL), (1700982, 1700952, 30, 1700961);';
 
 -- LA DEMANDE, LA FACTURE ET LES EDITIONS DU RENVOI (troisieme controle du lot 7, 27/11/2026) : PROC_MJUDS cree une demande MJUDS par

@@ -68,7 +68,7 @@ valeur: N° d'affaire, de facture ou de demande = 2272301
 resultat: fait
 message: Etat de l'affaire n° 2272301 : 6 lignes, 2 clients (Expresso_Etat_AffaireMulti.rpt), placé dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_AffaireMulti.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="6"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="183.49"%' AND DMNED_PARAMETRE_GENERATION LIKE '%D22EA0003%' AND DMNED_PARAMETRE_GENERATION LIKE '%ORDER BY CLIENT_ID, ORDRE%' => 1
-controle: SELECT COUNT(*) FROM v2.FACTURE WHERE FACTU_NUMERO_FACTURE LIKE '26-EA22-%' => 2
+controle: SELECT COUNT(*) FROM fac.Facture WHERE NumeroFacture LIKE '26-EA22-%' => 2
 ---
 # 9. Par la facture 26-EA22-001 et le client L22EAA : un seul client -> Expresso_Etat_Affaire.rpt (avec prénom et civilité), 4 lignes, 141,99.
 geste: Agir Imprimer
