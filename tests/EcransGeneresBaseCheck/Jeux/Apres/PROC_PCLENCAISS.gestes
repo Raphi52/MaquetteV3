@@ -1,8 +1,8 @@
 # L'état « Liste des encaissements PC » (Expresso_PCListeEncaiss.rpt) posé dans la file des éditions : joué après les autres jeux (lot 16).
-# 1. Les 60 derniers jours (la période par défaut, du 1er janvier à aujourd'hui, perd en janvier celles de décembre) : les deux ventilations du jeu, et celles de la provision multi-compte (Apres/PROC_PCENCAISS) et la provision de 60,00 € du compte PC 26PC0045 (Apres/PROC_CLIPROVI.gestes, bloc 3, lot 45).
+# 1. Les 60 derniers jours (la période par défaut, du 1er janvier à aujourd'hui, perd en janvier celles de décembre) : les deux ventilations du jeu, et celles de la provision multi-compte (Apres/PROC_PCENCAISS) et la provision de 60,00 € du compte PC 26PC0045 (Apres/PROC_CLIPROVI.gestes, bloc 3, lot 45), puis les quatre de la demande au Trésor (30,00 € encaissés, 160,00 € payés : Apres/PROC_ORDOTPG, lot 25).
 geste: Agir Visualiser
 valeur: Période = {J-60}|{J+0}
 resultat: fait
-contient: : 6 ventilations, 375,00 €, placée dans la file des éditions.
+contient: : 10 ventilations, 565,00 €, placée dans la file des éditions.
 # L'état posé, quel que soit le nombre de ventilations (le parcours complet joue ce geste sans les jeux d'avant).
 controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%Expresso_PCListeEncaiss.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%Liste des encaissements PC du %' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'PCLENCAISS' ORDER BY DMNED_ID_DMNED DESC => oui
