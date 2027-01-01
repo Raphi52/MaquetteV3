@@ -125,12 +125,12 @@ internal static partial class BancInfogreffe
         await using var bg = new SqlConnection(jetable.Connexion);
         await bg.OpenAsync();
         const string actes = "ACTDP_CMDWEB_DATE_ALERTE >= '20250101'", deposes = $"SELECT ACTDP_ID_DPTRC FROM dbo.ACTE_DEPOSE WHERE {actes}", dossiers = $"SELECT ACTRC_ID_DSRCS FROM dbo.ACTION_RCS WHERE ACTRC_ID_DPTRC IN ({deposes})";
-        foreach (var s in new[] { "ref", "rcs", "v2" }) await Sql(bg, $"CREATE SCHEMA {s}");
+        foreach (var s in new[] { "ref", "rcs", "edi" }) await Sql(bg, $"CREATE SCHEMA {s}");
         foreach (var (table, filtre) in new[] { ("ACTE_DEPOSE", actes), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN ({deposes})"), ("ACTION_RCS", $"ACTRC_ID_DPTRC IN ({deposes})"), ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("CIVILITE", "1 = 1"), ("TYPE_VOIE", "1 = 1") })
             await RecopierAsync(rig, $"{ModeleNeuf.DeV2(table)!.SourceV2} WHERE {filtre}", bg, ModeleNeuf.DeV2(table)!.Cible);
         await RecopierAsync(rig, $"SELECT ENTRP_ID_RPRTR AS Id, ENTRP_ID_ADRBS AS IdAdresse, ENTRP_CIVILITE AS Civilite, ENTRP_PATRONYME AS Patronyme, ENTRP_PRENOM AS Prenom, CASE WHEN ENTRP_PATRONYME IS NULL THEN ENTRP_DESIGNATION END AS Denomination FROM dbo.ENTREPRISE WHERE ENTRP_ID_RPRTR IN (SELECT DSSRC_ID_RPRTR FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN ({dossiers}))", bg, "rcs.Identite");
         await RecopierAsync(rig, $"{ColonnesAdresseV2} WHERE ADRBS_ID_ADRBS IN (SELECT ENTRP_ID_ADRBS FROM dbo.ENTREPRISE JOIN dbo.DOSSIER_RCS ON DSSRC_ID_RPRTR = ENTRP_ID_RPRTR WHERE DSSRC_ID_DSRCS IN ({dossiers}))", bg, "rcs.Adresse");
-        await Sql(bg, "CREATE TABLE rcs.DemandeLiee (Id int, IdDossier int, NumeroDemande varchar(20), CodeFonction varchar(20));");
+        await Sql(bg, "CREATE TABLE edi.LigneEdition (Id int, IdDemande int, Parametres nvarchar(max)); CREATE TABLE rcs.DemandeLiee (Id int, IdDossier int, NumeroDemande varchar(20), CodeFonction varchar(20));");
         var reelles = Convert.ToInt32((await Lignes(bg, "SELECT COUNT(*) FROM rcs.ActeDepose WHERE AlerteCommandeWebLe IS NOT NULL"))[0][0]);
         // Le flux des commandes de RIG v2 est dans sa base EDI : ici, une vraie commande de meme forme, a une adresse fabriquee.
         await Sql(cn, "SET IDENTITY_INSERT edi.FluxEntrant ON; INSERT INTO edi.FluxEntrant (Id, CodeEdi, CodeGreffe, Etat, Type, CreeLe, Flux) VALUES (990001, 'CMD_WEB', '3801', 1, 'XML', '20260301', @f); SET IDENTITY_INSERT edi.FluxEntrant OFF;",
@@ -159,7 +159,7 @@ internal static partial class BancInfogreffe
         Exiger(lendemain == 0 && semaine == reelles, $"alertes : aucune le lendemain, {semaine} relances après sept jours");
         // Une piece servie, une retiree par l'agent.
         var ids = (await Lignes(bg, "SELECT TOP (2) a.Id, (SELECT TOP (1) IdDossier FROM rcs.Action WHERE IdDepot = a.IdDepot) FROM rcs.ActeDepose AS a ORDER BY a.Id"));
-        await Sql(bg, $"UPDATE rcs.ActeDepose SET IdFluxCommandeWeb = NULL WHERE Id IN ({ids[0][0]}, {ids[1][0]}); INSERT INTO rcs.DemandeLiee VALUES (1, {ids[0][1]}, 'D2606000001', 'CMD_WEB'); INSERT INTO jeu.LigneEditionV2 (LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_TEXTE_PARAMETRE) VALUES (1, 1, 'FLUX_ID=990001;Type=Acte;idActeDepose={ids[0][0]}');");
+        await Sql(bg, $"UPDATE rcs.ActeDepose SET IdFluxCommandeWeb = NULL WHERE Id IN ({ids[0][0]}, {ids[1][0]}); INSERT INTO rcs.DemandeLiee VALUES (1, {ids[0][1]}, 'D2606000001', 'CMD_WEB'); INSERT INTO edi.LigneEdition (Id, IdDemande, Parametres) VALUES (1, 1, 'FLUX_ID=990001;Type=Acte;idActeDepose={ids[0][0]}');");
         var servies = await PasserAsync(le.AddDays(9));
         Exiger(servies == 1 && envoyes[^1].Texte.Contains("Le numéro de la demande RIG est 'D2606000001'", StringComparison.Ordinal) && Convert.ToInt32((await Lignes(bg, "SELECT COUNT(*) FROM rcs.ActeDepose WHERE IdFluxCommandeWeb IS NULL AND AlerteCommandeWebLe IS NOT NULL"))[0][0]) == 0,
             "alertes : la pièce servie est annoncée avec sa demande ; celle que l'agent a retirée s'éteint sans courriel");
