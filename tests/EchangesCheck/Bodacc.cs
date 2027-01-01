@@ -1367,7 +1367,16 @@ internal static class BancBodacc
         return [.. archive.Entries.Select(e => { using var s = e.Open(); using var ms = new MemoryStream(); s.CopyTo(ms); return (e.FullName, ms.ToArray()); })];
     }
 
-    internal static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    internal static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p)
+    {
+        sql = Ici(connexion, sql);
+        return LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    }
+
+    /// <summary>Un jeu ecrit une seule fois pour les deux versions (« {schema}.BODACC ») : sur une base du banc, les tables de RIG v2 du modele neuf sont leurs vues.</summary>
+    internal static string Ici(string connexion, string sql)
+        => new SqlConnectionStringBuilder(connexion).InitialCatalog.StartsWith("rigv3_banc_", StringComparison.Ordinal) ? LiensDuJeu.SurLesVues(sql) : sql;
+
     private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cn = new SqlConnection(connexion);
@@ -1379,6 +1388,7 @@ internal static class BancBodacc
 
     internal static async Task<object?> Scalaire(string connexion, string sql)
     {
+        sql = Ici(connexion, sql);
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
         await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 300 };
@@ -1388,6 +1398,7 @@ internal static class BancBodacc
 
     internal static async Task<List<object?[]>> Lignes(string connexion, string sql)
     {
+        sql = Ici(connexion, sql);
         var lues = new List<object?[]>();
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
@@ -1433,16 +1444,16 @@ internal static class BancBodacc
     /// <paramref name="tableCible"/>, sur les colonnes communes.</summary>
     internal static async Task CopierLignes(string source, string table, string cible, string tableCible, string filtre)
     {
-        tableCible = LiensDuJeu.CibleDe(tableCible);
+        if (LiensDuJeu.CibleDe(tableCible) is var vue && vue != tableCible) { tableCible = vue; await LiensDuJeu.DemandesDUnExtraitAsync(cible); }
         async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{t}') AND is_computed = 0")).Select(l => (string)l[0]!)];   // une colonne calculee (rcs.Dossier.NumeroNonInscrit) ne s'ecrit pas
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await CopierSelection(source, cible, tableCible, $"SELECT {string.Join(", ", communes.Select(c => "[" + c + "]"))} FROM {table} WHERE {filtre}");
     }
 
-    /// <summary>Les lignes d'une table V2 dans la table du modele neuf qui la remplace, ses colonnes nommees par la carte de l'import.</summary>
     /// <summary>Une annonce, son bordereau, son type : deux tables de RIG v2 dans une, sa vue de jeu dit laquelle.</summary>
     private static bool EstEnVue(string v2) => Annonces.Tables.Any(t => t.V2 == v2);
 
+    /// <summary>Les lignes d'une table V2 dans la table du modele neuf qui la remplace, ses colonnes nommees par la carte de l'import.</summary>
     private static Task CopierNeuveAsync(string source, string cible, CarteTable neuve, string filtre)
         => CopierSelection(source, cible, neuve.Cible, $"SELECT {string.Join(", ", neuve.NomsV3.Select(c => $"[{c.Key}] AS [{c.Value}]"))} FROM dbo.{neuve.V2} WHERE {filtre}");
 

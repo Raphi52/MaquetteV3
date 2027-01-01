@@ -743,7 +743,13 @@ internal static class BancInpi
         return [.. archive.Entries.Select(e => { using var s = e.Open(); using var ms = new MemoryStream(); s.CopyTo(ms); return (e.FullName, ms.ToArray()); })];
     }
 
-    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p)
+    {
+        sql = BancBodacc.Ici(connexion, sql);
+        return LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    }
+
+
     private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cn = new SqlConnection(connexion);
@@ -755,6 +761,7 @@ internal static class BancInpi
 
     private static async Task<object?> Scalaire(string connexion, string sql)
     {
+        sql = BancBodacc.Ici(connexion, sql);
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
         await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 300 };
@@ -764,6 +771,7 @@ internal static class BancInpi
 
     private static async Task<List<object?[]>> Lignes(string connexion, string sql)
     {
+        sql = BancBodacc.Ici(connexion, sql);
         var lues = new List<object?[]>();
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
@@ -809,7 +817,7 @@ internal static class BancInpi
     /// <summary>Les lignes de <paramref name="table"/> qui passent <paramref name="filtre"/>, copiees telles quelles (identite comprise), sur les colonnes communes.</summary>
     private static async Task CopierLignes(string source, string table, string cible, string tableCible, string filtre)
     {
-        tableCible = LiensDuJeu.CibleDe(tableCible);
+        if (LiensDuJeu.CibleDe(tableCible) is var vue && vue != tableCible) { tableCible = vue; await LiensDuJeu.DemandesDUnExtraitAsync(cible); }
         async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE is_computed = 0 AND object_id = OBJECT_ID('{t}')")).Select(l => (string)l[0]!)];
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await using var cnSource = new SqlConnection(source);

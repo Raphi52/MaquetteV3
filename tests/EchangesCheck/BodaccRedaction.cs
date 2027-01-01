@@ -175,7 +175,7 @@ internal static class BancRedactionBodacc
         await B.Sql(v3.Connexion, "INSERT INTO jeu.DebiteurEtenduV2 (DBTAT_ID_PRCLL, DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_ID_RPRTR, DBTAT_ID_ADRBS, DBTAT_NUM_ORDRE, DBTAT_DATE_EXTENSION, DBTAT_INSCRIT_REGISTRE_METIER) VALUES (208, 2, NULL, 2, 1, 1, '20260110', 0), (208, NULL, 3, 3, 1, 2, '20250601', 0);");
         // Rejetee puis renvoyee par un agent : elle garde son ancien bordereau et son ancien avis ; elle est redigee de nouveau.
         await Registre(111, "C", "A1", etat: "8");
-        await B.Sql(v3.Connexion, "UPDATE jeu.AnnonceV2 SET BDCCR_ID_BRDRC = 77, BDCCR_ETAT_XML = '1', BDCCR_FLUX_XML = '<annonce/>' WHERE BDCCR_ID_BDCRC = 111;");
+        await B.Sql(v3.Connexion, "INSERT INTO jeu.BordereauV2 (BRDRC_ID_BRDRC, BRDRC_NUMERO_BORDEREAU) VALUES (77, 'ANCIEN77'); UPDATE jeu.AnnonceV2 SET BDCCR_ID_BRDRC = 77, BDCCR_ETAT_XML = '1', BDCCR_FLUX_XML = '<annonce/>' WHERE BDCCR_ID_BDCRC = 111;");
 
         // ce que RIG v2 ecrit
         const string Tribunal = "<numeroGreffe>3801</numeroGreffe><numeroDepartement>38</numeroDepartement><tribunal><typeTribunal>Greffe du Tribunal de Commerce</typeTribunal><nomTribunal>de Grenoble</nomTribunal></tribunal>";

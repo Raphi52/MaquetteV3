@@ -283,13 +283,15 @@ internal static partial class LiensDuJeu
 
     private const string Codes = """
         DECLARE @s nvarchar(max) = N'';
-        SELECT @s += N'INSERT INTO ' + v.Visee + N' (Code' + CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT DISTINCT x.' + v.Colonne +
-                     CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', 0' END + N' FROM ' + v.Fille + N' AS x WHERE x.' + v.Colonne +
+        SELECT @s += N'INSERT INTO ' + v.Visee + N' (Code' + CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + CASE v.SansLibelle WHEN 0 THEN N', Libelle' ELSE N'' END + N') SELECT DISTINCT x.' + v.Colonne +
+                     CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', 0' END + CASE v.SansLibelle WHEN 0 THEN N', x.' + v.Colonne ELSE N'' END + N' FROM ' + v.Fille + N' AS x WHERE x.' + v.Colonne +
                      N' IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ' + v.Visee + N' AS c WHERE c.Code = x.' + v.Colonne + N');'
         FROM (SELECT OBJECT_SCHEMA_NAME(k.referenced_object_id) + N'.' + OBJECT_NAME(k.referenced_object_id) AS Visee,
-                     OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + OBJECT_NAME(k.parent_object_id) AS Fille, COL_NAME(k.parent_object_id, k.parent_column_id) AS Colonne
+                     OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + OBJECT_NAME(k.parent_object_id) AS Fille, COL_NAME(k.parent_object_id, k.parent_column_id) AS Colonne,
+                     COLUMNPROPERTY(k.referenced_object_id, N'Libelle', 'AllowsNull') AS SansLibelle
               FROM sys.foreign_key_columns AS k
-              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac', N'edi') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol', N'fac', N'edi') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
+              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac', N'edi') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol', N'fac', N'edi') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code'
+                AND NOT EXISTS (SELECT 1 FROM sys.foreign_key_columns AS a WHERE a.constraint_object_id = k.constraint_object_id AND a.constraint_column_id > 1)) AS v;
         EXEC (@s);
         SET @s = N'';
         SELECT @s += N'INSERT INTO ' + n.Liste + N' (Code' + CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +
@@ -366,8 +368,11 @@ internal static partial class LiensDuJeu
         [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Concat(PiecesDeV2).Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
             .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{Nom(t)}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes, ("v2.COMMANDE_WEB", "jeu.CommandeWebV2")];
 
+    /// <summary>Une vue pose le numero que la ligne dit : SET IDENTITY_INSERT n'y a pas cours.</summary>
+    private static readonly System.Text.RegularExpressions.Regex SansNumeroImpose = new(@"SET IDENTITY_INSERT (v2\.\w+) (?:ON|OFF);");
+
     /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit ces tables dans leur vue.</summary>
-    public static string SurLesVues(string sql) => Vues.Aggregate(sql, (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));
+    public static string SurLesVues(string sql) => Vues.Aggregate(SansNumeroImpose.Replace(sql, m => CibleDe(m.Groups[1].Value) == m.Groups[1].Value ? m.Value : ""), (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));
 
     /// <summary>
     /// LES DEMANDES SOUS LES NOMS DE RIG v2, pour un banc qui recopie des lignes de RIG_DEV ou compare la V3 a RIG v2 colonne par colonne : jeu.DemandeV2 (DMND_*) et

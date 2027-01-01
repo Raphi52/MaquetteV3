@@ -76,8 +76,8 @@ internal static partial class BancDemat
                 INSERT INTO jeu.ReclamationV2 (EVNAT_ID_EVNAT, EVNAT_ID_DMND, EVNAT_TYPE_EVENEMENT, EVNAT_FRAIS_RECLAMATION, EVNAT_FRAIS_REFUS) VALUES (3, 1, 'RINFO', {frais}, 10.66);
                 INSERT INTO jeu.ReclamationSuiteV2 (EVATDT_ID_EVATDT, EVATDT_ID_EVNAT, EVATDT_DATE_TRAITEMENT, EVATDT_ETAT_DEMANDE) VALUES (4, 3, '20261223', '{etat}');
                 DELETE FROM ref.Motif; DELETE FROM edi.EquivalenceCode WHERE Partenaire = 'Inpi' AND Liste = 'MotifInpi';
-                INSERT INTO ref.Motif (Code, MotifInpi) VALUES ('PIECE', 9), ('LIBRE', NULL), ('FERME', 7), ('9PAYINPI', 8);
-                INSERT INTO edi.EquivalenceCode (Partenaire, Liste, CodeGreffe, CodePartenaire) VALUES ('Inpi', 'MotifInpi', '9', 'MISSING_ATTACHMENTS'), ('Inpi', 'MotifInpi', '8', 'PAYMENT_ISSUE'), ('Inpi', 'MotifInpi', '7', 'PERIOD_OVERDUE');
+                INSERT INTO ref.Motif (Code, MotifInpi) VALUES ('PIECE', 9), ('LIBRE', NULL), ('FERME', 10), ('9PAYINPI', 8);
+                INSERT INTO edi.EquivalenceCode (Partenaire, Liste, CodeGreffe, CodePartenaire) VALUES ('Inpi', 'MotifInpi', '9', 'MISSING_ATTACHMENTS'), ('Inpi', 'MotifInpi', '8', 'PAYMENT_ISSUE'), ('Inpi', 'MotifInpi', '10', 'MISSING_ACTS');
                 {motifs}
                 INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_NUM_DOCUMENT_EDITION) VALUES
                     (1, '{(etat == 'O' ? "LOT2_ARECLARET_24_DEMAT" : "LOT1_ARECLAREJ_7_IMP")}', '{phase}', 'Lettre d’essai', 'doc1'), (1, 'FACT_3_IMP', 'E', 'Facture', 'doc2');
@@ -120,8 +120,9 @@ internal static partial class BancDemat
         exiger(objets.Select(o => ((int)o!["totalAmountExpected"]!, (int)o["regularizationFeeAmount"]!)).SequenceEqual([(3000, 124), (1300, 0)]) && (await Corps())["validationRequest"] is null
             && (string)(await Corps())["annualAccountValidationRequest"]! == "api/annual_account_validation_requests/4242", "défaut de paiement : le total de l'affaire plus le manque, les frais une seule fois " + string.Join(" ", erreurs));
 
-        await Poser('O', Motif("FERME", false, 1) + Facture);
-        exiger((await PreparerReponsesAsync(greffe, commune)).Single().Contains("n'est pas un motif de refus") && await N(edi, "edi.FluxSortant") == 0 && await N(cn, "v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ETAT_TRAITEMENT = '10'") == 0, "refus : un motif que l'INPI n'admet pas au refus est dit, rien ne part");
+        // « Actes manquants » n'existe pas pour un dépôt de comptes (CMI_DCA_REF = 0 chez RIG v2).
+        await Poser('O', Motif("FERME", false, 1) + Facture, genre: "INPI_DCA");
+        exiger((await PreparerReponsesAsync(greffe, commune)).Single().Contains("n'est pas un motif de refus") && await N(edi, "edi.FluxSortant") == 0 && await N(cn, "v2.DEMAT_DCA WHERE DMTDCA_ETAT_TRAITEMENT = '5'") == 1, "refus : un motif que l'INPI n'admet pas au refus est dit, rien ne part");
         await Poser('O', Motif("PIECE", true, 1) + Motif("LIBRE", true, 2) + Facture);
         erreurs = await PreparerReponsesAsync(greffe, commune);
         exiger(erreurs.Count == 0 && (await Corps())["rejectionReasons"]!.AsArray().Select(r => (string)r!).SequenceEqual(["OTHER"]) && (int)(await Corps())["totalAmountExpected"]! == 5842 && (int)(await Corps())["rejectionFeeAmount"]! == 1066
