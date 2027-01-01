@@ -11,8 +11,11 @@ public sealed class ReglesAnnonces : IReglesImport
 {
     public string Domaine => Recommandes.Schema;
 
-    public IEnumerable<TableImport> Tables => [.. Annonces.Tables.Select(t => t.Regle()), Infogreffe, FamilleEtNature("CODE_EDI_BODACC_JUDICIAIRE", "CEBJU", Annonces.Bodacc),
+    public IEnumerable<TableImport> Tables => [.. Annonces.Tables.Select(t => t.V2 == "PUBLICITE" ? SansCout(t.Regle()) : t.Regle()), Infogreffe, FamilleEtNature("CODE_EDI_BODACC_JUDICIAIRE", "CEBJU", Annonces.Bodacc),
         FamilleEtNature("CODE_EDI_JAL_JUDICIAIRE", "CEJJU", Annonces.Journal), MotifsInpi];
+
+    /// <summary>RIG v2 ne dit le cout que d'une annonce du BODACC : celles des journaux, dans la meme table, n'en portent aucun.</summary>
+    private static TableImport SansCout(TableImport t) => t with { Sommes = [.. t.Sommes, new("Cout", "SELECT CAST(0 AS decimal(19, 4))")] };
 
     /// <summary>Ce qu'Infogreffe a fait d'une annonce publiee : RIG v2 l'ecrivait sur l'annonce.</summary>
     private static TableImport Infogreffe => ReglesPersonnes.Regle("edi.Transmission", "BODACC", new OrigineV2("BODACC", "BDCCR_ID_BDCRC",
