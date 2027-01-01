@@ -195,6 +195,8 @@ public sealed record ParcoursCourant(string Suivi, HttpContext Http)
 /// </summary>
 public sealed class JournalErreurs(BaseRig commune, ILogger<JournalErreurs> repli, DetectionJarvitel? detection = null)
 {
+    private readonly PanneSuivie panneBase = new(TimeSpan.Zero);   // ici il ne sert qu'a ne pas redire la meme pile
+
     /// <summary>La phrase montree a l'agent : l'identifiant, et a qui le donner ; rien du detail.</summary>
     public static string PhraseAgent(string suivi)
         => $"Erreur technique dans RIG. Donnez l'identifiant de suivi {suivi} à l'assistance d'Amitel.";
@@ -230,10 +232,12 @@ public sealed class JournalErreurs(BaseRig commune, ILogger<JournalErreurs> repl
                 id = (long)(await cmd.ExecuteScalarAsync(ct))!;
             }
             else await cmd.ExecuteNonQueryAsync(ct);
+            panneBase.Reussite();
         }
         catch (Exception panne) when (panne is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            repli.LogCritical(panne,
+            // Chaque erreur garde sa ligne et son suivi ; la pile de la panne de la base, la meme a chaque fois, n'est dite qu'une fois.
+            repli.LogCritical(panneBase.Echec(panne) ? panne : null,
                 "Journal technique injoignable ; erreur {Suivi} gardee ici : {Niveau} {Origine} {Greffe} {Programme} : {Message}",
                 e.Suivi, e.Niveau, e.Origine, e.CodeGreffe, e.Programme, message);
             return e.Suivi;

@@ -14,6 +14,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <!-- La base commune injoignable : essais espaces, panne ecrite une fois, reprise seule. -->
+    <Compile Include="PanneDeBase.cs" />
     <Compile Include="../Communs/SourcesV2.cs" />
     <!-- Les traitements de nuit (lot 7 du plan-30d57fd7), rejoues sur de vrais jours de RIG_DEV (lecture seule). -->
     <Compile Include="TraitementsDeNuit.cs" />
