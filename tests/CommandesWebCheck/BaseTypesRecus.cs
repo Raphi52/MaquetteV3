@@ -61,16 +61,16 @@ internal static class BancTypesRecus
         {
             var absent = type is "CNO-FS" or "CNO-TUP";
             var commandes = await Lire("""
-                SELECT TOP (1) c.CMDWB_ID_CMDWB, (SELECT TOP (1) s.Id FROM rcs.Dossier AS s WHERE s.Siren = c.CMDWB_SIREN AND c.CMDWB_SIREN <> '')
-                FROM jeu.CommandeWebV2 AS c WHERE c.CMDWB_TYPE_PRODUIT = @p AND c.CMDWB_ETAT = 'A' AND c.CMDWB_ORIGINE <> 'MAN' AND c.CMDWB_CODE_GREFFE = @g
-                ORDER BY (SELECT COUNT(*) FROM jeu.CommandeWebV2 AS v WHERE v.CMDWB_REFERENCE_COMMANDE = c.CMDWB_REFERENCE_COMMANDE AND v.CMDWB_ORIGINE = c.CMDWB_ORIGINE), 2 DESC, 1 DESC
+                SELECT TOP (1) c.Id, (SELECT TOP (1) s.Id FROM rcs.Dossier AS s WHERE s.Siren = c.Siren AND c.Siren <> '')
+                FROM edi.CommandeWeb AS c WHERE c.TypeProduit = @p AND c.Etat = 'A' AND c.Origine <> 'MAN' AND c.CodeGreffe = @g
+                ORDER BY (SELECT COUNT(*) FROM edi.CommandeWeb AS v WHERE v.Reference = c.Reference AND v.Origine = c.Origine), 2 DESC, 1 DESC
                 """, ("@p", absent ? "CNO-RC" : type), ("@g", greffe));
             // Une commande SEULE sous sa référence d'abord : les documents d'une enveloppe partagée attendent sa dernière commande (EnveloppesCommandesWeb.cs).
             if (commandes.Count == 0) { Exiger(false, $"{type} : aucune commande à traiter sur la copie"); continue; }
             var id = (int)commandes[0][0];
             var dossier = commandes[0][1] is int sien ? sien : dossiers[0];
             var lue = await EcranLitAsync(cn, id, greffe);
-            async Task<string> Etat() => (string)(await Lire("SELECT CONCAT(CMDWB_ETAT, ' motif=', CMDWB_MOTIF, ' traitee=', IIF(CMDWB_DATE_TRAITEMENT IS NULL, 0, 1), ' agent=', IIF(CMDWB_ID_UTLST IS NULL, 0, 1)) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = @id", ("@id", id)))[0][0];
+            async Task<string> Etat() => (string)(await Lire("SELECT CONCAT(Etat, ' motif=', Motif, ' traitee=', IIF(TraiteeLe IS NULL, 0, 1), ' agent=', IIF(IdCompte IS NULL, 0, 1)) FROM edi.CommandeWeb WHERE Id = @id", ("@id", id)))[0][0];
 
             var (attente, rejet, validation) = ("", "", "");
             var lignes = new List<string>();
@@ -112,7 +112,7 @@ internal static class BancTypesRecus
                 if (issue is not IssueGeste.Fait fait) { validation = "refus : " + (issue as IssueGeste.Refus)?.Motif; return; }
                 validation = await Etat() + (fait.Avertissement ? " AVERTISSEMENT " + fait.Message : "");
                 lignes = [.. (await Lire("""
-                    DECLARE @d int = (SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = @id);
+                    DECLARE @d int = (SELECT IdDemande FROM edi.CommandeWeb WHERE Id = @id);
                     SELECT l FROM (
                     SELECT 0 o, 0 i, CONCAT('DEM ', Etat, ' ', EstEnCours, ' ', IIF(IdDossier IS NULL, 0, 1), IIF(IdCompte IS NULL, 0, 1), IIF(IdArrivee IS NULL, 0, 1), ' ', IIF(CodeFonction = 'CMD_WEB', 1, 0)) l FROM rcs.DemandeLiee WHERE Id = @d
                     UNION ALL SELECT 1, LGEDT_ID_LGEDT, CONCAT('LIG ', LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, ' ', LGEDT_NOMBRE, ' ', LGEDT_IMP_BAC) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d

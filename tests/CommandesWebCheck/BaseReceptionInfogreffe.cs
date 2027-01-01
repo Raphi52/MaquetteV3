@@ -114,6 +114,7 @@ internal static class BancReceptionInfogreffe
         await using var greffe = await BaseJetable.CreerAsync("CwInfoGreffe");
         await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
         await Migrateur.AppliquerAsync(greffe.Connexion, Path.Combine(racine, "Base", "migrations"));
+        await RigV3.Bancs.LiensDuJeu.DemandesAsync(greffe.Connexion);   // les vues jeu.*V2, que ce banc relit aux noms de RIG v2
         await using var cn = new SqlConnection(commune.Connexion);
         await cn.OpenAsync();
         await using var g = new SqlConnection(greffe.Connexion);
