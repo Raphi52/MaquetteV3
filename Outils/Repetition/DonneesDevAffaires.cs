@@ -69,10 +69,10 @@ public static partial class PreparationDonneesDev
         var ids = string.Join(", ", demandes.Order());
         var relancees = $"SELECT f.FACTU_NUMERO_FACTURE FROM dbo.FACTURE AS f JOIN dbo.DEMANDE AS n ON n.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE n.DMND_ID_AFFRE IN (SELECT DMND_ID_AFFRE FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'FIMP' AND DMND_ID_AFFRE IS NOT NULL AND DMND_ID_DMND IN ({ids}))";
         var procedures = $"SELECT TRY_CONVERT(int, s.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS s JOIN dbo.DEMANDE AS n ON n.DMND_ID_DMND = s.DSSDM_ID_DMND AND n.DMND_CODE_PROSS = 'OTPG' WHERE s.DSSDM_CODE_SEQUENCEUR = '2P' AND s.DSSDM_ID_DMND IN ({ids}) "
-            + $"UNION SELECT p.PRCLL_ID_PRCLL FROM dbo.DEMANDE AS n JOIN dbo.PROCEDURE_COLLECTIVE AS p ON n.DMND_NOM LIKE CONCAT('% ', RTRIM(p.PRCLL_NUM_PC), '%') WHERE n.DMND_CODE_PROSS = 'OTPG' AND n.DMND_ID_DMND_MERE IS NULL AND p.PRCLL_NUM_PC LIKE '[12]%' AND n.DMND_ID_DMND IN ({ids})";
-        // Les comptes des releves (GPC) ; un detail de comptes ne nomme les siens que dans son document : ceux des dix details de RIG_DEV du 29 et du 30/11/2026 suivent.
-        var releves = $"SELECT c.CLIEN_ID_CLIEN FROM dbo.CLIENT AS c JOIN dbo.DEMANDE_EDITION AS e ON e.DMNED_REFERENCE_DESTINATAIRE = c.CLIEN_ABREGE JOIN dbo.DEMANDE AS n ON n.DMND_ID_DMND = e.DMNED_ID_DMND AND n.DMND_CODE_PROSS = 'GPC' WHERE n.DMND_ID_DMND IN ({ids}) "
-            + $"UNION SELECT c.CLIEN_ID_CLIEN FROM dbo.CLIENT AS c WHERE c.CLIEN_ABREGE IN ('25RJ0347', '25RJ0348', '24RJ0736', '27200820') AND EXISTS (SELECT 1 FROM dbo.DEMANDE AS n WHERE n.DMND_CODE_PROSS = 'GPC' AND n.DMND_ID_DMND IN ({ids}))";
+            + $"UNION SELECT p.PRCLL_ID_PRCLL FROM dbo.DEMANDE AS n CROSS APPLY STRING_SPLIT(REPLACE(REPLACE(n.DMND_NOM, ',', ' '), ':', ' '), ' ') AS m JOIN dbo.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_NUM_PC = m.value WHERE n.DMND_CODE_PROSS = 'OTPG' AND m.value LIKE '[12]%' AND n.DMND_ID_DMND IN ({ids})";
+        // Les comptes des releves et des details (GPC) : nommes ici, un detail ne nommant les siens que dans son document (les dix-sept demandes de RIG_DEV du 24 au 30/11/2026). Les
+        // chercher par leurs editions tenait le serveur de dev plus de dix minutes (01/01/2027 : DMNED_REFERENCE_DESTINATAIRE n'a pas d'index).
+        var releves = $"SELECT c.CLIEN_ID_CLIEN FROM dbo.CLIENT AS c WHERE c.CLIEN_ABREGE IN ('25RJ0347', '25RJ0348', '25RJ0723', '25RJ0770', '24RJ0736', '27200820') AND EXISTS (SELECT 1 FROM dbo.DEMANDE AS n WHERE n.DMND_CODE_PROSS = 'GPC' AND n.DMND_ID_DMND IN ({ids}))";
         procedures += $" UNION SELECT r.PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE AS r WHERE r.PRCLL_ID_CLIEN IN ({releves})";
         var clients = $"SELECT PRCLL_ID_CLIEN FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN ({procedures}) UNION {releves}";
         var factures = $"SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE FACTU_ID_CLIEN IN ({clients})";
