@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.RegularExpressions;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Socle.EcransGeneres;
@@ -175,6 +176,12 @@ static class Blocs
     public static GesteEcran AuJour(GesteEcran geste, DateTime jour)
         => geste with { Ids = geste.Ids.Select(i => Dates(i, jour)).ToArray(), Valeurs = geste.Valeurs.ToDictionary(v => v.Key, v => Dates(v.Value, jour)) };
 
+    /// <summary>Les lignes d'un fichier d'essai (.gestes, .attendu, .recherches) a l'annee du banc : {AN} et {AA}, l'annee sur quatre et deux chiffres, dans les numeros que la V3 attribue
+    /// (« {AN}C000001 », « V3-{AA}-000015 », « F{AA}/000001 »). Ecrits en dur, 170 controles sont tombes au premier janvier 2027 (lot 24 du plan-30d57fd7).
+    /// Un numero d'arrivee suit l'annee de la date d'arrivee saisie : une date fixe garde la serie de son annee, et se note en clair.</summary>
+    public static string[] Fichier(string chemin, DateTime jour)
+        => [.. File.ReadAllLines(chemin).Select(l => l.Replace("{AN}", $"{jour:yyyy}", StringComparison.Ordinal).Replace("{AA}", $"{jour:yy}", StringComparison.Ordinal))];
+
     /// <summary>Une date relative au jour du banc dans une ligne attendue : {J-5}, {M-16}, {A+1} (jours, mois, annees), le premier
     /// ou le dernier jour d'un mois {D-1}, {F-1} (lot 9 : « le mois precedent complet » de PROC_STATCA, OPE_RECHERCHE.cs:37-58).
     /// {QUANTIEME} : l'annee sur deux chiffres et le jour de l'annee sur trois, comme dans les numeros de demande « D26338xxxxx »
@@ -183,15 +190,16 @@ static class Blocs
     /// le suffixe :iso rend la date en aaaammjj, comme un identifiant de ligne (LecteurListeDeliberes.IdLigne), {R+0:iso} ; le suffixe :tiret
     /// en jj-mm-aaaa, comme les « Journée du 10-12-2026 » de la comptabilisation des journées d'Expresso (lot 23 du plan-0b5d53ce,
     /// FrmComptabilisation.frm:464, Format(…, "DD-MM-YYYY")), {J-1:tiret}. Un second decalage, en jours, suit le premier : {D-1+5} = le 6 du mois
-    /// precedent (« DATEADD(DAY, 5, @mois) » d'un jeu, que ni {J-n} ni {R+n} ne disent tous les mois).</summary>
+    /// precedent (« DATEADD(DAY, 5, @mois) » d'un jeu, que ni {J-n} ni {R+n} ne disent tous les mois).
+    /// {N-30} = {J-30}, au plus tot le 1er janvier : la donnee d'un ecran dont la periode s'ouvre du 1er janvier a aujourd'hui.</summary>
     public static string Dates(string ligne, DateTime jour) => Regex.Replace(
-        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADFR])([+-]\d+)([+-]\d+)?(:iso|:tiret|:saisie)?\}", m =>
+        ligne.Replace("{QUANTIEME}", $"{jour:yy}{jour.DayOfYear:000}", StringComparison.Ordinal), @"\{([JMADFRN])([+-]\d+)([+-]\d+)?(:iso|:tiret|:saisie)?\}", m =>
     {
         var n = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
         var mois = new DateTime(jour.Year, jour.Month, 1).AddMonths(n);
         var date = m.Groups[1].Value switch
         {
-            "J" => jour.AddDays(n), "M" => jour.AddMonths(n), "D" => mois, "F" => mois.AddMonths(1).AddDays(-1),
+            "J" => jour.AddDays(n), "N" => jour.AddDays(n) < new DateTime(jour.Year, 1, 1) ? new DateTime(jour.Year, 1, 1) : jour.AddDays(n), "M" => jour.AddMonths(n), "D" => mois, "F" => mois.AddMonths(1).AddDays(-1),
             "R" => new DateTime(jour.Year, jour.Month, 1).AddDays(n - 1), _ => jour.AddYears(n),
         };
         if (m.Groups[3].Success) date = date.AddDays(int.Parse(m.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture));

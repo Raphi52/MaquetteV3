@@ -512,10 +512,13 @@ foreach (var jeu in jeux)
     var fichier = Path.ChangeExtension(jeu, ".attendu");
     if (!File.Exists(fichier)) { Exiger(false, $"jeu {code} : {Path.GetFileName(fichier)} absent (les lignes que son lecteur doit rendre)"); continue; }
     if (!lecteurs.ParProcedure.ContainsKey(code)) { Exiger(false, $"jeu {code} : aucun lecteur pour cette procedure"); continue; }
-    var attendues = File.ReadAllLines(fichier)
+    var attendues = Blocs.Fichier(fichier, jour)
         .Where(l => l.Trim() is { Length: > 0 } t && !t.StartsWith('#'))
         .Select(l => Dates(l.Trim()))
         .ToArray();
+    // « Journée du jj-mm-aaaa » : dans l'ordre des dates du jour. {J-30} passe avant ou apres {D-1+5} selon le quantieme du mois.
+    if (code == "PROC_FIGER_EXP")
+        attendues = [.. attendues.OrderBy(l => DateTime.ParseExact(l.AsSpan("Journée du ".Length, 10), "dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture))];
     // « # jour: 1999-12-31 » : le jour de cette lecture. Un ecran par periode (« cette annee ») verrait sinon les dates fixes des autres jeux, et changerait au 1er janvier.
     var lues = await Lire(code, aujourdhui: File.ReadLines(fichier).FirstOrDefault(l => l.StartsWith("# jour: ", StringComparison.Ordinal)) is { } l ? DateTime.Parse(l[8..], System.Globalization.CultureInfo.InvariantCulture) : null);
     Comparer(lues.Lignes, attendues, $"{code} : les lignes de {Path.GetFileName(fichier)}, dans l'ordre");
@@ -615,7 +618,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
         continue;
     }
     var rang = 0;
-    foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))
+    foreach (var bloc in Blocs.Lire(Blocs.Fichier(fichier, jour)))
     {
         rang++;
         var recherche = new RechercheEcran(bloc.Texte, bloc.Criteres);
@@ -626,7 +629,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
         Exiger(lues.Total == (bloc.Lignes?.Count ?? 0), $"{code}.recherches bloc {rang} : total = {bloc.Lignes?.Count ?? 0} ({lues.Total})");
     }
     // La meme recherche par la route : Cherchee, Chercheur ; sans recherche : Chercheur seul.
-    var premier = Blocs.Lire(File.ReadAllLines(fichier)).First();
+    var premier = Blocs.Lire(Blocs.Fichier(fichier, jour)).First();
     var parRouteCherchee = await http.GetFromJsonAsync<LignesEcran>(RoutesEcransGeneres.Pour(Greffe, code, new RechercheEcran(premier.Texte, premier.Criteres)), json);
     var parRouteSans = await http.GetFromJsonAsync<LignesEcran>(RoutesEcransGeneres.Pour(Greffe, code), json);
     // Par la route, les lignes seules (sans le champ « valeurs: », que Comparer controle au bloc 1 ci-dessus).
@@ -890,7 +893,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         if (code == "PROC_RSURV") { await using var cnListe = new SqlConnection(greffe.Connexion); await cnListe.OpenAsync(); await ListeColleeSurveillances.Controler(cnListe, jour, Exiger); }
     }
     var rang = 0;
-    foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))
+    foreach (var bloc in Blocs.Lire(Blocs.Fichier(fichier, jour)))
     {
         rang++;
         var quoi = $"{Path.GetRelativePath(dossierJeux, fichier)} bloc {rang} ({bloc.Geste?.Type} {string.Join(",", bloc.Geste?.Ids ?? [])})";
@@ -2316,7 +2319,7 @@ foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, String
     if (lues.Lignes.Count == 0 && lecteur is IRechercheEcran ouvreSurRecherche && File.Exists(fichierRecherches))
     {
         var trouvees = new List<LigneLue>();
-        foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichierRecherches)))
+        foreach (var bloc in Blocs.Lire(Blocs.Fichier(fichierRecherches, jour)))
         {
             await using var cnRecherche = new SqlConnection(greffe.Connexion);
             await cnRecherche.OpenAsync();

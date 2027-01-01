@@ -30,7 +30,7 @@ valeur: Huissier = 1706901
 resultat: fait
 # Le numéro de la facture dépend de toutes celles des jeux joués avant : le message se contrôle de part et d'autre de lui ; la facture
 # elle-même, par les contrôles.
-contient: 1 citation par huissier enregistrée (HUISSIER BANC). 3 éditions placées dans la file des éditions. Facture : 2026J17621 facture n°V3-26-
+contient: 1 citation par huissier enregistrée (HUISSIER BANC). 3 éditions placées dans la file des éditions. Facture : 2026J17621 facture n°V3-{AA}-
 contient: de 12,11 € TTC pour le nouveau client divers CITATION FACTUREE SAS, articles 24-INJCIT, 24-35, 24-12, 24-902. La copie de l'ordonnance n'a pas été trouvée et ne pourra pas être imprimée pour l'instance 2026J17621.
 controle: SELECT CONCAT(d.CodeFonction, ':', d.Etat, ':', d.IdAffaire, ':', CAST(d.EstFacturee AS int)) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'GCONV instance 2026J17621' => GCONV:V:1706951:1
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' x ', a.ARTUT_QUANTITE, CASE WHEN a.ARTUT_ID_TITRE_LIE IS NULL THEN '' ELSE ' (titre)' END, CASE WHEN a.ARTUT_NUMERO_FACTURE IS NULL THEN ' sans facture' ELSE '' END), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.Nom = 'GCONV instance 2026J17621' => 24-INJCIT x 1, 24-35 x 1 (titre), 24-12 x 1 (titre), 24-902 x 1 (titre)

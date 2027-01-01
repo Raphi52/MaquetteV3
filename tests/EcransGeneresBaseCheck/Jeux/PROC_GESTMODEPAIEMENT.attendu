@@ -13,7 +13,7 @@ Chèque | code CHQ · type CH · banque à associer · inactif · 5 encaissement
 Espèce | code ES · type ES · banque à associer · inactif · 2 encaissements du 10/03/2001 au 05/02/2024 | Inactifs | EnCours | []
 Autre (banc 12) | code L12AUT · type DIV · banque à associer · inactif · 1 encaissement le 10/06/2025 | Inactifs | EnCours | []
 Carte (banc 12) | code L12CB · type CB · banque BQ12 · 3 encaissements le {J+0} | Actifs | Validee | []
-Chèque (banc 12) | code L12CHQ · type CH · banque à associer · inactif · 5 encaissements du {J-30} au {J-5} | Inactifs | EnCours | []
+Chèque (banc 12) | code L12CHQ · type CH · banque à associer · inactif · 5 encaissements du {J-40} au {J-5} | Inactifs | EnCours | []
 Espèces (banc 12) | code L12ESP · type ES · banque BQ12 · 6 encaissements du {J-31} au {J+1} | Actifs | Validee | []
 Espèces rejet (banc 12) | code L12ESPJ · type ES · banque à associer · inactif · 1 encaissement le {J-7} | Inactifs | EnCours | []
 Non saisissable (banc 12) | code L12NS · type DIV · banque à associer · inactif · 1 encaissement le {J+0} | Inactifs | EnCours | []
@@ -22,7 +22,7 @@ Régularisation (banc 12) | code L12REGI · type REG · banque à associer | Act
 Terminal sans banque (banc 12) | code L12TPE · type CB · banque à associer · 1 encaissement le {J+0} | Actifs | EnCours | []
 Virement INPI (banc 12) | code L12VICB · type VIR · banque à associer | Actifs | EnCours | []
 Carte banc | code L15CB · type CB · banque à associer | Actifs | EnCours | []
-Chèque banc | code L15CH · type CH · banque L15LCL · 4 encaissements du 15/01/2019 au {J-1} | Actifs | Validee | [] | valeurs: L15CH ; Chèque banc ; CH ; L15LCL ; oui ; oui ; oui
+Chèque banc | code L15CH · type CH · banque L15LCL · 4 encaissements du 15/01/2019 au {N-1} | Actifs | Validee | [] | valeurs: L15CH ; Chèque banc ; CH ; L15LCL ; oui ; oui ; oui
 Espèc | code L15ES · type ES · banque L15CIC · libellé trop court | Actifs | AFaire | []
 Virement banc | code L15VI · type VI · banque L15LCL · inactif | Inactifs | Validee | []
 Chèque (banc 22) | code L22CH · type CH · banque à associer · inactif · 32 encaissements du 10/05/2011 au {J+0} | Inactifs | EnCours | []
@@ -33,7 +33,7 @@ Carte suivi (banc 22) | code L22SCB · type CB · banque L22SUIA · inactif · 1
 Chèque suivi (banc 22) | code L22SCH · type CH · banque L22SUIA · inactif · 3 encaissements du {J-31} au {J-5} | Inactifs | Validee | []
 Compte privé suivi (banc 22) | code L22SPR · type DIV · banque L22SUIP · inactif · 1 encaissement le {J-5} | Inactifs | Validee | []
 Virement suivi (banc 22) | code L22SVI · type VI · banque L22SUIB · inactif · 1 encaissement le {J-5} | Inactifs | Validee | []
-Chèque (banc 45) | code L45CH · type CH · banque à associer · 14 encaissements du 03/01/2019 au {J-55} | Actifs | EnCours | []
+Chèque (banc 45) | code L45CH · type CH · banque à associer · 14 encaissements du 03/01/2019 au 06/11/2026 | Actifs | EnCours | []
 Profit (banc 45) | code L45PR · type REG · banque à associer · inactif | Inactifs | EnCours | []
 Remboursement saisi (banc 45) | code L45RB · type RBT · banque à associer | Actifs | EnCours | []
 Remboursement LC (banc 45) | code L45RBT · type RBT · banque BQ45 · inactif | Inactifs | Validee | []

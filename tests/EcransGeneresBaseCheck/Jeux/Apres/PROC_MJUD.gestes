@@ -37,8 +37,8 @@ valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = 26-23
 resultat: fait
 contient: Instance 2026J12001 enregistrée dans la base du greffe : demande D{QUANTIEME}
-contient: validée ; facture n°V3-26-
-contient: pour le client L3CPT, articles 26-23 ; édition « Facture » de la facture n°V3-26-
+contient: validée ; facture n°V3-{AA}-
+contient: pour le client L3CPT, articles 26-23 ; édition « Facture » de la facture n°V3-{AA}-
 contient: à CABINET DU BANC LOT3 dans la file des éditions.
 controle: SELECT COUNT(*) FROM v2.FACTURE AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE WHERE d.CodeFonction = 'MJUD' AND d.Etat = 'V' AND d.EstFacturee = 1 AND d.NumeroIndicatif = '2026J12001' AND f.FACTU_REFERENCES_CLIENT = '2026J12001' AND f.FACTU_COMMENTAIRE IS NULL AND f.FACTU_ALATTENTION IS NULL => 1
 controle: SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' « ', ISNULL(a.ARTUT_COMMENTAIRE, '-'), ' »'), ', ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.CodeFonction = 'MJUD' AND d.NumeroIndicatif = '2026J12001' AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' => 26-23 « 2026J12001 ALPHA BANC c/ BETA BANC »
@@ -651,7 +651,7 @@ valeur: Événements › Date = 2026-12-01
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: événement EV60 du 01/12/2026 ajouté ; demande D{QUANTIEME}
-contient: pour le client L3CPT, articles 26-23 ; édition « Facture » de la facture n°V3-26-
+contient: pour le client L3CPT, articles 26-23 ; édition « Facture » de la facture n°V3-{AA}-
 contient: à CABINET DU BANC LOT3 dans la file des éditions.
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = 1200001 AND EVNPR_CODE_EVE_PRO = 'EV60' AND EVNPR_SURVENU = 1 AND EVNPR_DATE = '20261201' => 1
 controle: SELECT COUNT(*) FROM v2.ARTICLE_UTILISE AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.ARTUT_NUM_DEMANDE WHERE d.CodeFonction = 'MJUD' AND d.NumeroIndicatif = '2026J12001' AND d.EstFacturee = 1 AND ISNULL(a.ARTUT_NUMERO_FACTURE, '') <> '' AND a.ARTUT_CODE_ARTICLE = '26-23' => 2
@@ -955,6 +955,7 @@ ids: 1338101
 valeur: Parties › Partie = Demandeur
 valeur: Parties › N° de la partie = 1
 valeur: Parties › Civilité = ND
+valeur: Parties › Représentation = A
 resultat: fait
 contient: cette affaire ne pourra pas être centralisée tant qu'il y a des civilités ND
 controle: SELECT PRT_CIVILITE FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 1338301 => ND
@@ -965,5 +966,6 @@ ids: 1338101
 valeur: Parties › Partie = Demandeur
 valeur: Parties › N° de la partie = 1
 valeur: Parties › Civilité = PM
+valeur: Parties › Représentation = A
 resultat: fait
 controle: SELECT PRT_CIVILITE FROM jeu.PartieNommeeV2 WHERE PRT_ID_PRT = 1338301 => PM

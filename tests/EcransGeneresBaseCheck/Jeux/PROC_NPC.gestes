@@ -337,8 +337,8 @@ valeur: Procédure › Nom de l'affaire = NPC ALPHA SAS
 valeur: Procédure › Juridiction extérieure = J15EX
 valeur: Événements › Événements survenus = D15NOCAT 03/12/2026 S5N
 resultat: fait
-message: Procédure collective extérieure enregistrée sans numéro (aucune date de jugement) dans la base du greffe pour NPC ALPHA SAS (1990B16101, juridiction J15EX), client compte PC créé ; 0 établissement et 0 dirigeant recopiés du débiteur ; 1 événement survenu et 0 à venir saisis ; dépôt DN1500003 ; sans facture (aucun article à facturer sur les événements saisis).
-controle: SELECT CONCAT(p.DPTPC_CATEGORIE_DEPOT, '|', e.EVNPR_CODE_EVE_PRO) FROM jeu.DepotProcedureV2 AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DN1500003' => S5N|D15NOCAT
+message: Procédure collective extérieure enregistrée sans numéro (aucune date de jugement) dans la base du greffe pour NPC ALPHA SAS (1990B16101, juridiction J15EX), client compte PC créé ; 0 établissement et 0 dirigeant recopiés du débiteur ; 1 événement survenu et 0 à venir saisis ; dépôt DN1500001 ; sans facture (aucun article à facturer sur les événements saisis).
+controle: SELECT CONCAT(p.DPTPC_CATEGORIE_DEPOT, '|', e.EVNPR_CODE_EVE_PRO) FROM jeu.DepotProcedureV2 AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DN1500001' => S5N|D15NOCAT
 ---
 # 21. Lot 8 : un evenement a mention (N15RJ, type C) sur une PC SANS date de jugement : RIG v2 refuse (DoVerifier, OPE_EVENEMENT.cs:1812-1816 :
 #     « PC non ouverte », message au mot pres), le texte de la mention en rouge ; rien n'est ecrit. Jumeau : bloc 22, la date saisie.
