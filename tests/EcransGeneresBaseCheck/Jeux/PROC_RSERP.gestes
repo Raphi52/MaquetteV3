@@ -1,0 +1,61 @@
+# « Rejets Serpent » : le menu de la ligne de RIG v2 (OPE_REJETS_SERPENT.cs, _MenuRejetsOpening). Données : PROC_RSERP.sql.
+# 1. L'inscription identifiée s'ouvre dans « Corriger une inscription ».
+geste: Agir Corriger l'inscription
+ids: 1107001
+resultat: fait
+ouvre: PROC_XINS = Inscriptions › I1102001 › Inscription 2022C910001
+---
+# 2. Non identifiée : refusé, l'autre geste est nommé.
+geste: Agir Corriger l'inscription
+ids: 1107003
+resultat: refuse
+erreur: ligne 1107003 = Experian n'a pas permis d'identifier l'inscription de ce rejet : « Corriger une inscription du débiteur » ouvre celles de son débiteur.
+---
+# 3. Une seule inscription chez ce débiteur : elle s'ouvre.
+geste: Agir Corriger une inscription du débiteur
+ids: 1107003
+resultat: fait
+ouvre: PROC_XINS = Inscriptions › I1102001 › Inscription 2022C910001
+---
+# 4. Deux inscriptions : elles se nomment, la plus récente d'abord ; puis l'agent donne la sienne.
+geste: Agir Corriger une inscription du débiteur
+ids: 1107004
+resultat: refuse
+message: Ce débiteur a plusieurs inscriptions, donnez celle à corriger : 2022C910003, 2022C910002.
+---
+geste: Agir Corriger une inscription du débiteur
+ids: 1107004
+valeur: Inscription à corriger = 2022C910002
+resultat: fait
+ouvre: PROC_XINS = Inscriptions › I1102002 › Inscription 2022C910002
+---
+# 5. Celle d'un autre débiteur ne s'ouvre pas.
+geste: Agir Corriger une inscription du débiteur
+ids: 1107004
+valeur: Inscription à corriger = 2022C910001
+resultat: refuse
+contient: L'inscription 2022C910001 n'est pas de ce débiteur.
+---
+# 6. Aucune inscription : le message de RIG v2.
+geste: Agir Corriger une inscription du débiteur
+ids: 1107005
+resultat: refuse
+erreur: ligne 1107005 = Aucune inscription trouvée pour ce débiteur.
+---
+# 7. Déjà traité : le message de RIG v2, rien n'est récrit.
+geste: Agir Déclarer le rejet traité
+ids: 1107002
+resultat: refuse
+erreur: ligne 1107002 = Ce rejet avait déjà été déclaré traité.
+---
+# 8. Traité : la date et l'agent, et le rejet quitte la liste. 1107002, coché avec lui, passe en rouge.
+geste: Agir Déclarer le rejet traité
+ids: 1107001,1107002
+resultat: fait
+message: Rejet déclaré traité. 1 ligne refusée en rouge.
+erreur: ligne 1107002 = Ce rejet avait déjà été déclaré traité.
+lignes:
+DEBITEUR 2 | 31 - DOSSIER REFUSÉ · rubrique AA · SIREN 511 020 202 · compte rendu du {J-4} · envoi n° 410 du {J-5} | Inscription non identifiée | AFaire | []
+DEBITEUR 1 | 12 - CODE POSTAL ERRONÉ · rubrique AA BM · SIREN 511 020 201 · compte rendu du {J-4} · envoi n° 410 du {J-5} | Inscription non identifiée | AFaire | []
+DEBITEUR 9 | 99 - DOSSIER INCONNU · SIREN 511 020 209 · compte rendu du {J-6} | Inscription non identifiée | AFaire | []
+controle: SELECT CONCAT(EstTraite, CASE WHEN TraiteLe IS NOT NULL AND IdCompte IS NOT NULL THEN '|daté' END) FROM edi.RejetExperian WHERE Id = 1107001 => 1|daté

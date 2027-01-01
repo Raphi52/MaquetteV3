@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LE TEMOIN V2 DE L'ENVOI DU SOIR A EXPERIAN (lot 28 du plan-30d57fd7), compile TEL QUEL sous .NET Framework 4.8 : tout EdiSerpent de RIG v2 2026.6.6, l'envoi et le compte rendu.
+       SocleExperian.cs ne remplace que la connexion et l'enregistrement des lignes ; les vues, fonctions et procedures sont celles de RIG v2, creees par le banc dans une base jetable. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>OracleExperian</AssemblyName>
+    <RootNamespace>OracleExperian</RootNamespace>
+    <LanguageTargets>$(MSBuildToolsPath)\Microsoft.CSharp.targets</LanguageTargets>
+    <NoWarn>$(NoWarn);CS0618;CS0168;CS0219;CS1591;CS0649</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="SocleExperian.cs" />
+    <Compile Include="$(SourcesV2)\Edi\DLL\EdiMetier\EdiSerpent\*.cs" LinkBase="V2" />
+  </ItemGroup>
+
+</Project>

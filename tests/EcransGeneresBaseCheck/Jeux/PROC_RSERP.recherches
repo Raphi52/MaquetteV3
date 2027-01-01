@@ -1,0 +1,23 @@
+# Les critères de RIG v2 (_GetClauseRecherche). 1. Les traités aussi.
+critere: Afficher aussi les rejets traités = true
+critere: Numéro d'inscription = C910001
+lignes:
+DEBITEUR 1 · inscription 2022C910001 | 07 - RUBRIQUE OBLIGATOIRE ABSENTE · rubrique PS IR · SIREN 511 020 201 · compte rendu du {J-2} · envoi n° 412 du {J-3} · traité le {J-1} par AGENT | Inscription identifiée | Validee | []
+DEBITEUR 1 · inscription 2022C910001 | 07 - RUBRIQUE OBLIGATOIRE ABSENTE · rubrique PS IQ · SIREN 511 020 201 · compte rendu du {J-2} · envoi n° 412 du {J-3} | Inscription identifiée | AFaire | []
+---
+# 2. Le SIREN commence par la saisie, blancs ignorés (jumeaux écartés : 511 020 201, 511 020 209).
+critere: SIREN = 511 020 202
+lignes:
+DEBITEUR 2 | 31 - DOSSIER REFUSÉ · rubrique AA · SIREN 511 020 202 · compte rendu du {J-4} · envoi n° 410 du {J-5} | Inscription non identifiée | AFaire | []
+---
+# 3. La fin d'un SIREN ne répond pas.
+critere: SIREN = 020 202
+lignes:
+---
+# 4. La dénomination contient la saisie ; « % » se cherche tel quel.
+critere: Dénomination = BITEUR 9
+lignes:
+DEBITEUR 9 | 99 - DOSSIER INCONNU · SIREN 511 020 209 · compte rendu du {J-6} | Inscription non identifiée | AFaire | []
+---
+critere: Dénomination = DEB%9
+lignes:

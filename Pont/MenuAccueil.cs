@@ -308,7 +308,9 @@ public static class MenuAccueil
                 new("Créanciers répertoriés", "créer, corriger, désactiver un créancier habituel", "PROC_CREANREP"),
                 new("Bateaux et navires",    "leur fiche, leurs copropriétaires, leur état", "PROC_BATEAU"),
                 new("Renouveler le privilège du Trésor", "les inscriptions d'un débiteur", "PROC_RENTP"),
-                new("Transférer des inscriptions", "d'un débiteur à un autre",      "PROC_TRA_INS")
+                new("Transférer des inscriptions", "d'un débiteur à un autre",      "PROC_TRA_INS"),
+                // RSERP (lot 28 du plan-30d57fd7) : hors menu dans RIG v2, qui l'ouvre de son alerte ; « Endettement » a ses huit écrans.
+                new("Rejets Serpent",         "ce qu'Experian a refusé",            "PROC_RSERP")
             ])
         ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
@@ -714,6 +716,7 @@ public static class MenuAccueil
         ["PROC_BATEAU"] = ["hypothèque maritime", "hypothèque fluviale", "navire"],
         ["PROC_XXINS"] = ["suppression d'inscription"],
         ["PROC_TRA_INS"] = ["transfert d'inscriptions"],
+        ["PROC_RSERP"] = ["experian", "rejets experian", "inscriptions refusées"],
         ["PROC_BORENV"] = ["bordereau bodacc", "transmettre au bodacc", "régénérer un bordereau", "supprimer un bordereau", "envoi automatique", "annonces à envoyer"],
         ["PROC_XXAFF"] = ["supprimer une instance", "supprimer une prévention", "supprimer une mesure", "supprimer une relance", "libérer un numéro"],
         ["PROC_XLIENPC"] = ["lien avec une procédure", "lien avec une prévention", "déplacer un dépôt", "changer l'exercice d'un dépôt", "libérer un numéro", "corriger un paraphe"],
