@@ -411,7 +411,7 @@ internal static partial class BancRedactionBodacc
             exiger((tirage.Count >= 20 || tirage.Count == ids.Count && tirage.Count > 0) && bons * 10 >= tirage.Count * 9, $"{nom} : {bons} identiques sur {tirage.Count} tirees au sort{(bons == tirage.Count ? "" : " ; les autres : " + string.Join(", ", tirage.Where(id => !rediges.ContainsKey(id) || ecarts.Any(e => e.Id == id))))}");
         }
         if (detail is not null) await File.WriteAllTextAsync(Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL")!, detail.ToString());
-        exiger(refus.Keys.Order().SequenceEqual(aRefuser) && aRefuser.All(id => refus[id].Contains("sans article 26-RIMPO", StringComparison.Ordinal)),
+        exiger(refus.Keys.Order().SequenceEqual(aRefuser) && aRefuser.All(id => refus[id].Contains("incohérence de facturation", StringComparison.Ordinal)),
             $"{refus.Count} annonce(s) refusee(s) sur {prises.Count} : les rapports CBC que leur demande ne facture pas, et eux seuls ({string.Join(", ", refus.Keys.Order())} ; attendu {string.Join(", ", aRefuser)})");
     }
 
