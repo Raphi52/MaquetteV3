@@ -108,7 +108,7 @@ internal sealed class SegmentsExperian
             SELECT Code, CodeDeuxLettres FROM ref.Pays WHERE CodeDeuxLettres IS NOT NULL;
             SELECT CodeGreffe, LEFT(CodePartenaire, 2) FROM edi.EquivalenceCode WHERE Partenaire = N'Experian' AND Liste = N'ref.Pays';
             SELECT Code, CodeInfogreffe FROM ref.FormeJuridique WHERE CodeInfogreffe IS NOT NULL;
-            SELECT Code, LibelleEcran FROM ref.TypeVoie WHERE LibelleEcran IS NOT NULL;
+            SELECT Code, Libelle FROM ref.TypeVoie WHERE Libelle IS NOT NULL;
             SELECT CodeGreffe, CodePartenaire FROM edi.EquivalenceCode WHERE Partenaire = N'Experian' AND Liste = N'rcs.TypeBien';
             """, cn);
         await using var r = await cmd.ExecuteReaderAsync(ct);

@@ -88,7 +88,11 @@ namespace RIG.SQL
         public SqlRigDataReader select(string sql, int secondes, bool lecture) => new SqlRigDataReader(new SqlCommand(sql, cn, tx) { CommandTimeout = secondes }.ExecuteReader());
         public void Dispose() => cn.Dispose();
     }
-    public sealed class SqlRigConnectionReadOnly : SqlRigConnection { public SqlRigConnectionReadOnly(string greffe) : base(greffe) { } }
+    // RIG v2 lit partout « WITH (NOLOCK) » : sans cela, il attendrait la transaction qu'il vient lui-meme d'ouvrir.
+    public sealed class SqlRigConnectionReadOnly : SqlRigConnection
+    {
+        public SqlRigConnectionReadOnly(string greffe) : base(greffe) { new SqlCommand("SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED", cn).ExecuteNonQuery(); }
+    }
     public sealed class SqlRigConnectionWriteOnly : SqlRigConnection { public SqlRigConnectionWriteOnly(string greffe) : base(greffe) { } }
 
     public sealed class SqlRigDataReader : IDisposable

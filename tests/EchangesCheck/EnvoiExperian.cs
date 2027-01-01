@@ -316,6 +316,12 @@ internal static partial class BancDemat
         foreach (var lot in (await Ids(v2, adresses)).Split(',').Chunk(4000)) await Copier("ADRESSE_BASE", $"ADRBS_ID_ADRBS IN ({string.Join(",", lot)})");
         await Jouer(v2, string.Join("\n", liens.Where(l => l["nul"] is 1 && copiees.Contains((string)l["t"]!)).Select(l => $"UPDATE x SET [{l["c"]}] = NULL FROM dbo.[{l["t"]}] AS x WHERE x.[{l["c"]}] IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[{l["v"]}] AS y WHERE y.[{l["r"]}] = x.[{l["c"]}]);")));
 
+        // Les index de RIG_DEV : sans eux, les vues de RIG v2 croisent des tables entières à chaque dossier (plus de quinze minutes pour deux cents débiteurs).
+        var index = await Lignes(RigDev, "SELECT OBJECT_NAME(i.object_id) t, i.index_id n, i.type_desc y, i.is_unique u, STRING_AGG(CASE WHEN k.is_included_column = 0 THEN CONCAT('[', COL_NAME(k.object_id, k.column_id), ']', CASE WHEN k.is_descending_key = 1 THEN ' DESC' END) END, ', ') WITHIN GROUP (ORDER BY k.key_ordinal) c " +
+            "FROM sys.indexes i JOIN sys.index_columns k ON k.object_id = i.object_id AND k.index_id = i.index_id WHERE i.type IN (1, 2) AND i.is_disabled = 0 AND i.has_filter = 0 AND OBJECTPROPERTY(i.object_id, 'IsUserTable') = 1 GROUP BY i.object_id, i.index_id, i.type_desc, i.is_unique ORDER BY i.index_id");
+        foreach (var i in index.Where(i => copiees.Contains((string)i["t"]!) && i["c"] is string))
+            await Jouer(v2, $"CREATE {(i["y"] is "CLUSTERED" ? "CLUSTERED" : "")} INDEX [IX_{i["t"]}_{i["n"]}] ON dbo.[{i["t"]}] ({i["c"]})");
+
         // Les cas du soir.
         await Jouer(v2, $"""
             UPDATE dbo.INSCRIPTION SET INEDT_ETAT_TRANSMISSION = 'M' WHERE INEDT_ID_INSCR % 7 <> 0;
