@@ -149,8 +149,8 @@ internal static partial class BancDemat
         await baseSql.OpenAsync();
         if (notifications)
         {
-            foreach (var t in new[] { "DEMAT_NOTIF", "DEMAT_NOTIF_FICHIERS", "DEMAT_NOTIF_CT", "DEMAT_NOTIF_CT_FICHIERS", "NOTIFICATION_RCS_XML", "NOTIFICATION_RCS_XML_DETAIL", "NOTIFICATION_RCS_XML_MANDATAIRE",
-                "TYPE_NOTIFICATION_RCS_XML", "NOTIFICATION_JUD_XML", "PROCEDURE_COLLECTIVE", "EVENEMENT_PROCEDURE", "EDI_MOF", "GED_RIG", "VIDIGED_INDEX", "DEMANDE_EDITION", "FACTURE" }) await CopierStructure(copie, cn, "v2." + t);
+            foreach (var t in new[] { "DEMAT_NOTIF", "DEMAT_NOTIF_FICHIERS", "DEMAT_NOTIF_CT", "DEMAT_NOTIF_CT_FICHIERS", 
+                "PROCEDURE_COLLECTIVE", "EVENEMENT_PROCEDURE", "GED_RIG", "VIDIGED_INDEX", "DEMANDE_EDITION", "FACTURE" }) await CopierStructure(copie, cn, "v2." + t);
             await NotificationsAsync(cn, edi, communeSql, baseSql, pieces, exiger);
             return;
         }

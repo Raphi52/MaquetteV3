@@ -11,7 +11,7 @@ valeur: Décision › Date du commentaire = 2025-06-01
 valeur: Décision › Publiable = oui
 resultat: fait
 contient: Il reste 3 inscriptions à traiter dans le lot E9001.
-controle: SELECT CONCAT(i.IMINS_ETAT_TRAITEMENT, '|', d.IMDEB_ID_RPRTR, '|', d.IMDEB_ID_ADRBS, '|', i.IMINS_TEXTE_COMMENTAIRE, '|', l.IMLOT_ETAT_TRAITEMENT) FROM v2.EDI_IM_INSCRIPTION AS i JOIN v2.EDI_IM_DEBITEUR AS d ON d.IMDEB_ID_IMINS = i.IMINS_ID_IMINS JOIN v2.EDI_IM_LOT AS l ON l.IMLOT_ID_IMLOT = i.IMINS_ID_IMLOT WHERE i.IMINS_ID_IMINS = 1101101 => V|1101301|1101503|Note du banc|A
+controle: SELECT CONCAT(i.IMINS_ETAT_TRAITEMENT, '|', d.IMDEB_ID_RPRTR, '|', d.IMDEB_ID_ADRBS, '|', i.IMINS_TEXTE_COMMENTAIRE, '|', l.IMLOT_ETAT_TRAITEMENT) FROM jeu.InscriptionRecueV2 AS i JOIN jeu.DebiteurRecuV2 AS d ON d.IMDEB_ID_IMINS = i.IMINS_ID_IMINS JOIN jeu.LotInscriptionV2 AS l ON l.IMLOT_ID_IMLOT = i.IMINS_ID_IMLOT WHERE i.IMINS_ID_IMINS = 1101101 => V|1101301|1101503|Note du banc|A
 ---
 # 2. La ligne suivante refusee (sans motif) n'ecrit rien, celle d'avant reste ; corrigee, elle est rejetee.
 geste: Agir Enregistrer la décision
@@ -25,7 +25,7 @@ ids: I1101102
 valeur: Décision › Décision = Rejetée
 valeur: Décision › Motif de rejet = 80 · Défaut de montant
 resultat: fait
-controle: SELECT STRING_AGG(CONCAT(IMINS_ETAT_TRAITEMENT, RTRIM(IMINS_MOTIF_REJET)), ',') WITHIN GROUP (ORDER BY IMINS_ID_IMINS) FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMLOT = 1101001 => V,N80,A,A
+controle: SELECT STRING_AGG(CONCAT(IMINS_ETAT_TRAITEMENT, RTRIM(IMINS_MOTIF_REJET)), ',') WITHIN GROUP (ORDER BY IMINS_ID_IMINS) FROM jeu.InscriptionRecueV2 WHERE IMINS_ID_IMLOT = 1101001 => V,N80,A,A
 ---
 # 3. Une reserve de propriete a une NOUVELLE entreprise : une personne physique, son non-inscrit et son etablissement (EdiImNouvelleEntreprise.sql).
 geste: Agir Enregistrer la décision
@@ -39,7 +39,7 @@ valeur: Débiteur › Prénoms = ODETTE
 valeur: Débiteur › SIREN =
 resultat: fait
 contient: nouvelle entreprise créée
-controle: SELECT CONCAT(n.MotifNonInscrit, '|', n.Patronyme, '|', e.TypeAdresse, '|', e.IdAdresse) FROM v2.EDI_IM_DEBITEUR AS d JOIN rcs.NonInscrit AS n ON n.IdIdentite = d.IMDEB_ID_RPRTR JOIN rcs.Etablissement AS e ON e.IdDossier = n.IdDossier WHERE d.IMDEB_ID_IMINS = 1101103 => TRIN|BANCAL|NQ|1101502
+controle: SELECT CONCAT(n.MotifNonInscrit, '|', n.Patronyme, '|', e.TypeAdresse, '|', e.IdAdresse) FROM jeu.DebiteurRecuV2 AS d JOIN rcs.NonInscrit AS n ON n.IdIdentite = d.IMDEB_ID_RPRTR JOIN rcs.Etablissement AS e ON e.IdDossier = n.IdDossier WHERE d.IMDEB_ID_IMINS = 1101103 => TRIN|BANCAL|NQ|1101502
 ---
 # 4. La derniere, rejetee : le lot est « traité ».
 geste: Agir Enregistrer la décision
@@ -48,19 +48,19 @@ valeur: Décision › Décision = Rejetée
 valeur: Décision › Motif de rejet = 67
 resultat: fait
 contient: Le lot E9001 est traité : il peut être validé.
-controle: SELECT IMLOT_ETAT_TRAITEMENT FROM v2.EDI_IM_LOT WHERE IMLOT_ID_IMLOT = 1101001 => T
+controle: SELECT IMLOT_ETAT_TRAITEMENT FROM jeu.LotInscriptionV2 WHERE IMLOT_ID_IMLOT = 1101001 => T
 ---
 # 5. Valider E9001, et E9003 dont l'entreprise a disparu : E9001 est ecrit, E9003 est rouge et reste tel quel (une erreur au milieu n'empeche pas les autres).
 geste: Agir Valider le lot
 ids: L1101001,L1101003
 resultat: fait
 contient: 2 inscriptions créées, 2 rejetées
-erreur: ligne L1101003 = Inscription 9106 : l'entreprise ciblée n'existe plus.
-controle: SELECT STRING_AGG(IMLOT_ETAT_TRAITEMENT, ',') WITHIN GROUP (ORDER BY IMLOT_ID_IMLOT) FROM v2.EDI_IM_LOT WHERE IMLOT_ID_IMLOT IN (1101001, 1101003) => V,T
-controle: SELECT STRING_AGG(CONCAT(i.TypeSurete, '|', CAST(i.EstRenouvelable AS int), '|', DATEDIFF(month, i.DateInscription, i.DatePeremption), '|', CAST(c.MontantTotal AS int), '|', c.Monnaie, '|', CONVERT(varchar(10), c.DateExpiration, 23)), ',') WITHIN GROUP (ORDER BY i.TypeSurete) FROM v2.EDI_IM_INSCRIPTION AS m JOIN rcs.Surete AS i ON i.Id = m.IMINS_ID_INSCR JOIN (SELECT * FROM rcs.Surete WHERE EstLiquide IS NOT NULL) AS c ON c.Id = i.Id WHERE m.IMINS_ID_IMLOT = 1101001 => C|1|60|12000|EUR|2030-06-30,R|1|60|||2028-06-30
-controle: SELECT STRING_AGG(CONCAT(d.Etat, '|', d.Nom, '|', IIF(d.NumeroIndicatif = m.IMINS_NUM_INSCRIPTION, 'num', '-')), ',') WITHIN GROUP (ORDER BY m.IMINS_ID_IMINS) FROM v2.EDI_IM_INSCRIPTION AS m JOIN rcs.DemandeLiee AS d ON d.Id = m.IMINS_ID_DMND WHERE m.IMINS_ID_IMLOT = 1101001 => V|c/ PRENEUR DU BANC (E9001)|num,O|c/ PRENEUR DU BANC (E9001)|-,V|c/ MME BANCAL ODETTE (E9001)|num,O|c/ PRENEUR DU BANC (E9001)|-
-controle: SELECT CONCAT(c.Denomination, '|', b.IdEntreprise, '|', b.IdAdresse, '|', n.Texte, '|', CAST(n.EstDiffusable AS int), '|', f.Nature) FROM v2.EDI_IM_INSCRIPTION AS m JOIN (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS c ON c.IdSurete = m.IMINS_ID_INSCR JOIN (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS b ON b.IdSurete = m.IMINS_ID_INSCR JOIN rcs.Note AS n ON n.IdSurete = m.IMINS_ID_INSCR JOIN (SELECT * FROM rcs.FormaliteSurete WHERE DateFormalite IS NOT NULL) AS f ON f.IdSurete = m.IMINS_ID_INSCR WHERE m.IMINS_ID_IMINS = 1101101 => BAILLEUR DU BANC|1101301|1101503|Note du banc|1|Inscription
-controle: SELECT STRING_AGG(CONCAT(t.Motif, '|', t.Texte), ',') WITHIN GROUP (ORDER BY m.IMINS_ID_IMINS) FROM v2.EDI_IM_INSCRIPTION AS m JOIN rcs.Reclamation AS e ON e.IdDemande = m.IMINS_ID_DMND AND e.TypeReclamation = 'RATT' JOIN rcs.ReclamationMotif AS t ON t.IdReclamation = e.Id WHERE m.IMINS_ID_IMLOT = 1101001 => 9LIB|Défaut de montant,9LIB|Divers / contacter le greffe
+erreur: ligne L1101003 = Inscription 9106 : il n'y a pas d'entreprise sélectionnée pour le débiteur.
+controle: SELECT STRING_AGG(IMLOT_ETAT_TRAITEMENT, ',') WITHIN GROUP (ORDER BY IMLOT_ID_IMLOT) FROM jeu.LotInscriptionV2 WHERE IMLOT_ID_IMLOT IN (1101001, 1101003) => V,T
+controle: SELECT STRING_AGG(CONCAT(i.TypeSurete, '|', CAST(i.EstRenouvelable AS int), '|', DATEDIFF(month, i.DateInscription, i.DatePeremption), '|', CAST(c.MontantTotal AS int), '|', c.Monnaie, '|', CONVERT(varchar(10), c.DateExpiration, 23)), ',') WITHIN GROUP (ORDER BY i.TypeSurete) FROM jeu.InscriptionRecueV2 AS m JOIN rcs.Surete AS i ON i.Id = m.IMINS_ID_INSCR JOIN (SELECT * FROM rcs.Surete WHERE EstLiquide IS NOT NULL) AS c ON c.Id = i.Id WHERE m.IMINS_ID_IMLOT = 1101001 => C|1|60|12000|EUR|2030-06-30,R|1|60|||2028-06-30
+controle: SELECT STRING_AGG(CONCAT(d.Etat, '|', d.Nom, '|', IIF(d.NumeroIndicatif = m.IMINS_NUM_INSCRIPTION, 'num', '-')), ',') WITHIN GROUP (ORDER BY m.IMINS_ID_IMINS) FROM jeu.InscriptionRecueV2 AS m JOIN rcs.DemandeLiee AS d ON d.Id = m.IMINS_ID_DMND WHERE m.IMINS_ID_IMLOT = 1101001 => V|c/ PRENEUR DU BANC (E9001)|num,O|c/ PRENEUR DU BANC (E9001)|-,V|c/ MME BANCAL ODETTE (E9001)|num,O|c/ PRENEUR DU BANC (E9001)|-
+controle: SELECT CONCAT(c.Denomination, '|', b.IdEntreprise, '|', b.IdAdresse, '|', n.Texte, '|', CAST(n.EstDiffusable AS int), '|', f.Nature) FROM jeu.InscriptionRecueV2 AS m JOIN (SELECT * FROM rcs.PartieSureteNommee WHERE Qualite = 'Creancier') AS c ON c.IdSurete = m.IMINS_ID_INSCR JOIN (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS b ON b.IdSurete = m.IMINS_ID_INSCR JOIN rcs.Note AS n ON n.IdSurete = m.IMINS_ID_INSCR JOIN (SELECT * FROM rcs.FormaliteSurete WHERE DateFormalite IS NOT NULL) AS f ON f.IdSurete = m.IMINS_ID_INSCR WHERE m.IMINS_ID_IMINS = 1101101 => BAILLEUR DU BANC|1101301|1101503|Note du banc|1|Inscription
+controle: SELECT STRING_AGG(CONCAT(t.Motif, '|', t.Texte), ',') WITHIN GROUP (ORDER BY m.IMINS_ID_IMINS) FROM jeu.InscriptionRecueV2 AS m JOIN rcs.Reclamation AS e ON e.IdDemande = m.IMINS_ID_DMND AND e.TypeReclamation = 'RATT' JOIN rcs.ReclamationMotif AS t ON t.IdReclamation = e.Id WHERE m.IMINS_ID_IMLOT = 1101001 => 9LIB|Défaut de montant,9LIB|Divers / contacter le greffe
 controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Nom = 'Validation lot n° E9001' => bordereau d'inscription acceptée c/ PRENEUR DU BANC n° 9101,bordereau d'inscription rejetée c/ PRENEUR DU BANC n° 9102,bordereau d'inscription acceptée c/ MME BANCAL ODETTE n° 9103,bordereau d'inscription rejetée c/ PRENEUR DU BANC n° 9104
 ---
 # 6. Imprimer les seuls bordereaux rejetes du lot valide.
@@ -75,12 +75,12 @@ geste: Agir Facturer les lots
 ids: L1101004,L1101001
 resultat: fait
 contient: pour lots d'inscriptions n° E9001, E9004.
-controle: SELECT STRING_AGG(CONCAT(a.Quantite, '|', a.Commentaire), ',') WITHIN GROUP (ORDER BY a.Id) FROM v2.EDI_IM_LOT AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.IMLOT_ID_DMND JOIN fac.LigneFacture AS a ON a.NumeroDemande = d.NumeroDemande WHERE l.IMLOT_ID_IMLOT = 1101001 AND a.Commentaire <> '' => 1|BAILLEUR DU BANC - lot d'inscriptions n° E9001 - Contrat du banc C,1|BAILLEUR DU BANC - lot d'inscriptions n° E9001 - Contrat du banc R,2|BAILLEUR DU BANC - lot d'inscriptions n° E9004 - Contrat du banc C
-controle: SELECT CONCAT(COUNT(DISTINCT l.IMLOT_ID_DMND), '|', COUNT(DISTINCT f.NumeroFacture), '|', MIN(l.IMLOT_ETAT_TRAITEMENT)) FROM v2.EDI_IM_LOT AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.IMLOT_ID_DMND JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE l.IMLOT_ID_IMLOT IN (1101001, 1101004) => 1|1|F
+controle: SELECT STRING_AGG(CONCAT(a.Quantite, '|', a.Commentaire), ',') WITHIN GROUP (ORDER BY a.Id) FROM jeu.LotInscriptionV2 AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.IMLOT_ID_DMND JOIN fac.LigneFacture AS a ON a.NumeroDemande = d.NumeroDemande WHERE l.IMLOT_ID_IMLOT = 1101001 AND a.Commentaire <> '' => 1|BAILLEUR DU BANC - lot d'inscriptions n° E9001 - Contrat du banc C,1|BAILLEUR DU BANC - lot d'inscriptions n° E9001 - Contrat du banc R,2|BAILLEUR DU BANC - lot d'inscriptions n° E9004 - Contrat du banc C
+controle: SELECT CONCAT(COUNT(DISTINCT l.IMLOT_ID_DMND), '|', COUNT(DISTINCT f.NumeroFacture), '|', MIN(l.IMLOT_ETAT_TRAITEMENT)) FROM jeu.LotInscriptionV2 AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.IMLOT_ID_DMND JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE l.IMLOT_ID_IMLOT IN (1101001, 1101004) => 1|1|F
 ---
 # 8. Un lot tout rejete passe « facturé » sans facture ni demande.
 geste: Agir Facturer les lots
 ids: L1101006
 resultat: fait
 message: lot n° E9006 : toutes les inscriptions sont rejetées, rien à facturer.
-controle: SELECT CONCAT(IMLOT_ETAT_TRAITEMENT, '|', ISNULL(IMLOT_ID_DMND, 0)) FROM v2.EDI_IM_LOT WHERE IMLOT_ID_IMLOT = 1101006 => F|0
+controle: SELECT CONCAT(IMLOT_ETAT_TRAITEMENT, '|', ISNULL(IMLOT_ID_DMND, 0)) FROM jeu.LotInscriptionV2 WHERE IMLOT_ID_IMLOT = 1101006 => F|0

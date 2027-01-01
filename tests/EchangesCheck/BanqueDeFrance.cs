@@ -200,8 +200,8 @@ internal static class BancBanqueDeFrance
         Task<string> Ids(string sql) => IdsDe(source, sql);
         var bdf = await Ids($"SELECT TOP ({Tirage}) EDIBDF_ID_EDIBDF FROM EDI_BDF WHERE EDIBDF_DATE_EFFET_JGT <= GETDATE() AND EXISTS (SELECT 1 FROM PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC = EDIBDF_NUM_PC) ORDER BY {AuSort("EDIBDF_ID_EDIBDF")}");
         var mof = await Ids($"SELECT TOP (120) EDIMOF_ID_EDIMOF FROM EDI_MOF ORDER BY {AuSort("EDIMOF_ID_EDIMOF")}");
-        var rcs = await Ids($"SELECT TOP (60) DBDRC_ID_DBDRC FROM EDI_BDF_RCS WHERE DBDRC_AVIS LIKE '10%' AND CHARINDEX(CHAR(13) + CHAR(10) + '27', DBDRC_AVIS) > 127 AND EXISTS (SELECT 1 FROM DOSSIER_RCS WHERE DSSRC_NUM_GESTION = DBDRC_NUM_GESTION) ORDER BY {AuSort("DBDRC_ID_DBDRC")}");
-        var aEnvoyer = rcs + "," + await Ids($"SELECT TOP ({Tirage}) DBDRC_ID_DBDRC FROM EDI_BDF_RCS WHERE DBDRC_AVIS IS NOT NULL AND EXISTS (SELECT 1 FROM DOSSIER_RCS WHERE DSSRC_NUM_GESTION = DBDRC_NUM_GESTION) ORDER BY {AuSort("DBDRC_ID_DBDRC")}");
+        var rcs = await Ids($"SELECT TOP (60) DBDRC_ID_DBDRC FROM EDI_BDF_RCS WHERE DBDRC_ID_DBDRC NOT IN ({bdf}) AND DBDRC_AVIS LIKE '10%' AND CHARINDEX(CHAR(13) + CHAR(10) + '27', DBDRC_AVIS) > 127 AND EXISTS (SELECT 1 FROM DOSSIER_RCS WHERE DSSRC_NUM_GESTION = DBDRC_NUM_GESTION) ORDER BY {AuSort("DBDRC_ID_DBDRC")}");
+        var aEnvoyer = rcs + "," + await Ids($"SELECT TOP ({Tirage}) DBDRC_ID_DBDRC FROM EDI_BDF_RCS WHERE DBDRC_ID_DBDRC NOT IN ({bdf}) AND DBDRC_AVIS IS NOT NULL AND EXISTS (SELECT 1 FROM DOSSIER_RCS WHERE DSSRC_NUM_GESTION = DBDRC_NUM_GESTION) ORDER BY {AuSort("DBDRC_ID_DBDRC")}");
         var pcs = await Ids($"SELECT PRCLL_ID_PRCLL FROM PROCEDURE_COLLECTIVE WHERE PRCLL_NUM_PC IN (SELECT EDIBDF_NUM_PC FROM EDI_BDF WHERE EDIBDF_ID_EDIBDF IN ({bdf}))");
         var dossiers = await Ids($"""
             SELECT DSSRC_ID_DSRCS FROM DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN (SELECT PRCLL_ID_DSRCS FROM PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN ({pcs}))
@@ -246,7 +246,7 @@ internal static class BancBanqueDeFrance
         foreach (var t in new[] { "EDI_BDF", "PROCEDURE_COLLECTIVE", "EDI_MOF", "DOSSIER_RCS", "EDI_BDF_RCS" })
         {
             await B.CopierStructure(source, "dbo." + t, m.V2G2.Connexion, "dbo." + t);
-            if (ModeleNeuf.DeV2(t) is null) await B.CopierStructure(source, "dbo." + t, m.V3G2.Connexion, "v2." + t);
+            if (ModeleNeuf.DeV2(t) is null) throw new InvalidOperationException($"{t} n'a pas de table neuve");
         }
         Console.WriteLine($"    lignes : {bdf.Count(c => c == ',')} avis judiciaires, {mof.Count(c => c == ',')} mentions d'office, {aEnvoyer.Split(',').Distinct().Count() - 1} avis RCS, dont {rcs.Count(c => c == ',')} a corriger");
         return rcs;
@@ -295,7 +295,7 @@ internal static class BancBanqueDeFrance
             await CopierAsync(dev, m.V2G1.Connexion, m.V3G1.Connexion, "EDI_BDF_RCS", $"DBDRC_ID_DBDRC IN ({tires})");
             await CopierAsync(dev, m.V2G1.Connexion, m.V3G1.Connexion, "DOSSIER_RCS", $"DSSRC_NUM_GESTION IN (SELECT DBDRC_NUM_GESTION FROM EDI_BDF_RCS WHERE DBDRC_ID_DBDRC IN ({tires})) AND DSSRC_ID_DSRCS NOT IN ({await Ids(m.V2G1.Connexion, "SELECT DSSRC_ID_DSRCS FROM DOSSIER_RCS")})");
         }
-        foreach (var (cn, s) in mondes) await B.Sql(cn, $"UPDATE {s}.EDI_BDF_RCS SET DBDRC_ETAT = '2', DBDRC_ID_TRANSMISSION = NULL, DBDRC_DATE_ENVOI = NULL");
+        foreach (var (cn, s) in mondes) await B.Sql(cn, LiensDuJeu.SurLesVues($"UPDATE {s}.EDI_BDF_RCS SET DBDRC_ETAT = '2', DBDRC_ID_TRANSMISSION = NULL, DBDRC_DATE_ENVOI = NULL"));
         var total = Convert.ToInt32(await B.Scalaire(m.V2G1.Connexion, "SELECT COUNT(*) FROM EDI_BDF_RCS"), CultureInfo.InvariantCulture);
         var (code, sortie) = await B.Lancer(exe, arguments.TakeWhile(a => a != "--faire"));
         exiger(code == 0, $"avis RCS : le code V2 extrait et construit ({B.Resume(sortie)})");
@@ -306,10 +306,10 @@ internal static class BancBanqueDeFrance
         // La V2 ne demande aucun ordre a sa requete : dans les vrais fichiers du greffe, 15 602 avis sur 26 932 seulement suivent leur numero (EDI_GREFFE_2025). La V3 les range par numero.
         await ComparerAsync(m, "BDF_RCS", $"avis RCS : {total} VRAIS avis tires au sort, a l'ordre des avis pres", "", exiger, sansOrdre: true);
         const string Etats = "SELECT DBDRC_ID_DBDRC, DBDRC_ETAT, DBDRC_ID_TRANSMISSION, CASE WHEN DBDRC_DATE_ENVOI IS NULL THEN 0 ELSE 1 END FROM {0}.EDI_BDF_RCS ORDER BY 1";
-        var (a, b) = (await B.Lignes(m.V2G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "dbo")), await B.Lignes(m.V3G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "v2")));
+        var (a, b) = (await B.Lignes(m.V2G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "dbo")), await B.Lignes(m.V3G1.Connexion, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, Etats, "v2"))));
         var differents = a.Zip(b).Count(p => !p.First.SequenceEqual(p.Second));
-        exiger(a.Count == b.Count && differents == 0 && a.Count(l => (string)l[1]! == "3") >= 20, $"avis RCS : {a.Count} avis dans le meme etat des deux cotes ({a.Count(l => (string)l[1]! == "3")} envoyes, {a.Count(l => (string)l[1]! != "3")} retenus faute de SIREN definitif), {differents} differents");
-        foreach (var (cn, s) in mondes) await B.Sql(cn, $"DELETE FROM {s}.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC NOT IN ({aGarder})");
+        exiger(a.Count == b.Count && differents == 0 && a.Count(l => (string)l[1]! == "3") >= 20, $"avis RCS : {a.Count} avis dans le meme etat des deux cotes ({a.Count(l => (string)l[1]! == "3")} envoyes, {a.Count(l => (string)l[1]! != "3")} retenus faute de SIREN definitif), {differents} differents{Premier(a, b)}");
+        foreach (var (cn, s) in mondes) await B.Sql(cn, LiensDuJeu.SurLesVues($"DELETE FROM {s}.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC NOT IN ({aGarder})"));
     }
 
     // ------------------------------------------------------------------------------------------------------------------ les avis judiciaires
@@ -319,12 +319,12 @@ internal static class BancBanqueDeFrance
         // Toutes « a envoyer » ; la moitie des non-inscrits sans numero « F » (a donner), l'autre avec le leur (a reprendre pour leur SIREN). Jumeaux refuses des deux
         // cotes : un effet a venir, une procedure inconnue.
         foreach (var (cn, s) in new[] { (m.V2G1.Connexion, "dbo"), (m.V3G1.Connexion, "v2") })
-            await B.Sql(cn, $"""
+            await B.Sql(cn, LiensDuJeu.SurLesVues($"""
                 UPDATE {s}.EDI_BDF SET EDIBDF_NUMFICHIER = NULL, EDIBDF_DATE_INSERTION_DANS_FICHIER = NULL,
                        EDIBDF_NUM_GESTION = CASE WHEN EDIBDF_NUM_GESTION LIKE '____F%' AND EDIBDF_ID_EDIBDF % 2 = 0 AND EDIBDF_ID_EDIBDF NOT IN ({string.Join(", ", VraisFlux("BDF_JUD").Keys.Append(0))}) THEN NULL ELSE EDIBDF_NUM_GESTION END;
                 UPDATE {s}.EDI_BDF SET EDIBDF_DATE_EFFET_JGT = DATEADD(day, 2, GETDATE()) WHERE EDIBDF_ID_EDIBDF = (SELECT MIN(EDIBDF_ID_EDIBDF) FROM {s}.EDI_BDF);
                 UPDATE {s}.EDI_BDF SET EDIBDF_NUM_PC = '1900RJ0000' WHERE EDIBDF_ID_EDIBDF = (SELECT MIN(EDIBDF_ID_EDIBDF) FROM {s}.EDI_BDF WHERE EDIBDF_DATE_EFFET_JGT < GETDATE());
-                """);
+                """));
         var (code, sortie) = await B.Lancer(exe, arguments);
         exiger(code == 0 && Regex.IsMatch(sortie, @"extraits=\d+ fichiers=1"), $"avis judiciaires : le code V2 extrait et construit ({B.Resume(sortie)})");
         var levees = Regex.Matches(sortie, "LOG eLog3Erreur exception").Count;
@@ -347,7 +347,7 @@ internal static class BancBanqueDeFrance
         await Traiter(G2, "construire");
         await ComparerAsync(m, "BDF_JUD", "avis judiciaires", $"une donnee illisible fait lever la V2 {levees} fois", exiger);
         var (a, b) = (await B.Lignes(m.V2G1.Connexion, "SELECT EDIBDF_ID_EDIBDF, EDIBDF_NUMFICHIER, EDIBDF_NUM_GESTION, CASE WHEN EDIBDF_DATE_INSERTION_DANS_FICHIER IS NULL THEN 0 ELSE 1 END FROM dbo.EDI_BDF ORDER BY 1"),
-                      await B.Lignes(m.V3G1.Connexion, "SELECT EDIBDF_ID_EDIBDF, EDIBDF_NUMFICHIER, EDIBDF_NUM_GESTION, CASE WHEN EDIBDF_DATE_INSERTION_DANS_FICHIER IS NULL THEN 0 ELSE 1 END FROM v2.EDI_BDF ORDER BY 1"));
+                      await B.Lignes(m.V3G1.Connexion, "SELECT EDIBDF_ID_EDIBDF, EDIBDF_NUMFICHIER, EDIBDF_NUM_GESTION, CASE WHEN EDIBDF_DATE_INSERTION_DANS_FICHIER IS NULL THEN 0 ELSE 1 END FROM jeu.AvisJugementV2 ORDER BY 1"));
         var differents = a.Zip(b).Count(p => !p.First.SequenceEqual(p.Second));
         exiger(a.Count == b.Count && a.Count > 30 && differents == 0 && a.Count(l => l[1] is null) == 2,
             $"avis judiciaires : {a.Count} lignes du greffe dans le meme etat des deux cotes (fichier, date, numero « F » donne ou repris), {differents} differentes ; les deux jumeaux (effet a venir, procedure inconnue) restent a envoyer");
@@ -408,11 +408,14 @@ internal static class BancBanqueDeFrance
     {
         // Toutes « a passer » ; jumeaux refuses des deux cotes : un evenement supprime, un effet a venir. Une sur sept devient « CR » (mention puis radiation), rare dans la base.
         foreach (var (cn, s) in new[] { (m.V2G1.Connexion, "dbo"), (m.V3G1.Connexion, "v2") })
-            await B.Sql(cn, $"""
+            await B.Sql(cn, LiensDuJeu.SurLesVues($"""
                 UPDATE {s}.EDI_MOF SET EDIMOF_XML_GENERE = 0, EDIMOF_DATE_EXTRACTION = NULL, EDIMOF_EP_SUPPRIME = CASE WHEN EDIMOF_ID_EDIMOF % 23 = 0 THEN 1 ELSE 0 END,
                     EDIMOF_TYPE_MOF = CASE WHEN EDIMOF_ID_EDIMOF % 7 = 0 THEN 'CR' ELSE EDIMOF_TYPE_MOF END,
                     EDIMOF_DATE_EFFET = CASE WHEN EDIMOF_ID_EDIMOF % 29 = 0 THEN DATEADD(day, 3, GETDATE()) ELSE EDIMOF_DATE_EFFET END;
-                """);
+                """));
+        // L'évènement d'une mention n'est pas copié dans ce monde-ci : son numéro se garde quand même, c'est lui que la V2 écrit dans son fichier.
+        foreach (var l in await B.Lignes(m.V2G1.Connexion, "SELECT EDIMOF_ID_EDIMOF, EDIMOF_ID_EVEPRO FROM EDI_MOF WHERE EDIMOF_ID_EVEPRO IS NOT NULL"))
+            await B.Sql(m.V3G1.Connexion, "ALTER TABLE edi.MentionTransmise NOCHECK CONSTRAINT ALL; UPDATE edi.MentionTransmise SET IdEvenement = @e WHERE Id = @id AND IdEvenement IS NULL", ("@e", l[1]), ("@id", l[0]));
         var attendues = Convert.ToInt32(await B.Scalaire(m.V2G1.Connexion, "SELECT COUNT(*) FROM EDI_MOF WHERE EDIMOF_EP_SUPPRIME = 0 AND EDIMOF_DATE_EFFET <= GETDATE()"), CultureInfo.InvariantCulture);
         var (code, sortie) = await B.Lancer(exe, arguments);
         exiger(code == 0 && sortie.Contains($"extraits={attendues} "), $"mentions d'office : le code V2 extrait {attendues} lignes et ecrit ses fichiers ({B.Resume(sortie)})");
@@ -427,7 +430,7 @@ internal static class BancBanqueDeFrance
         var differents = v2.Except(v3).Concat(v3.Except(v2)).ToList();
         exiger(v2.Count >= attendues && v2.Count == v3.Count && differents.Count == 0,
             $"mentions d'office : {v2.Count} formalites ({v2.Count(x => x.Contains("|EDI_ROF|"))} radiations), chacune champ par champ comme le fichier XML de la V2 (dossier, evenement de procedure et du registre, effet, mention, texte, jugement, duree)" +
-            (differents.Count == 0 ? ", 0 ecart" : $" : {differents.Count} differentes : {string.Join(" ; ", differents.Take(6).Select(d => string.Join("|", d.Split('|').Take(6))))}"));
+            (differents.Count == 0 ? ", 0 ecart" : $" : {differents.Count} differentes : {string.Join(" ; ", differents.Take(6).Select(d => string.Join("|", d.Split('|').Take(6))))}{Premier([.. v2.Select(x => x.Split('|'))], [.. v3.Select(x => x.Split('|'))])}"));
 
         // Le passage automatique : l'heure, l'activation, et une ligne refusee qui n'arrete rien et ne revient pas avant le lendemain.
         var horloge = new Horloge();
@@ -453,6 +456,13 @@ internal static class BancBanqueDeFrance
         exiger(vrais.Count > 0 && vrais.All(v3.Contains), $"mentions d'office : {vrais.Count(v3.Contains)} sur {vrais.Count} VRAIS fichiers passes par RIG v2 (greffe {G1}) redonnes champ par champ par la V3");
     }
 
+    /// <summary>La première ligne qui diffère, case par case, avec le type de chaque valeur : sans elle, un rouge ne dit pas quoi chercher.</summary>
+    private static string Premier(IReadOnlyList<object?[]> v2, IReadOnlyList<object?[]> v3)
+        => v2.Zip(v3).FirstOrDefault(p => !p.First.SequenceEqual(p.Second)) is { First: { } a, Second: { } b }
+            ? " ; d'abord " + string.Join(", ", a.Zip(b).Select((c, i) => (c, i)).Where(x => !Equals(x.c.First, x.c.Second)).Select(x => $"case {x.i} : V2 « {Dit(x.c.First)} », V3 « {Dit(x.c.Second)} »")) : "";
+
+    private static string Dit(object? v) => v is null ? "NULL" : $"{v.GetType().Name} {(v.ToString() is { Length: > 300 } s ? s[..300] + "…" : v)}";
+
     private static string DuFichier(string nom, byte[] contenu)
     {
         var x = XElement.Parse(FluxSortants.Ansi.GetString(contenu)).Element("PROCESSUS")!.Elements().Single();
@@ -468,7 +478,7 @@ internal static class BancBanqueDeFrance
         await cn.OpenAsync();
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync();
         var geste = new GesteEnCours(cn, tx, new GesteEcran(TypeGeste.Agir, [], new Dictionary<string, string>()), new Appelant(0, "banc", "banc", false, false, false), DateTime.Now, new DistributeurNumeros());
-        var ids = (await B.Lignes(m.V3G1.Connexion, "SELECT EDIMOF_ID_EDIMOF FROM v2.EDI_MOF")).Select(l => (int)l[0]!).ToArray();
+        var ids = (await B.Lignes(m.V3G1.Connexion, "SELECT EDIMOF_ID_EDIMOF FROM jeu.MentionOfficeV2")).Select(l => (int)l[0]!).ToArray();
         var formalites = new List<string>();
         foreach (var l in await EcrivainMentionsOfficeTribunal.AttentesAsync(geste, ids, default))
         {
@@ -503,7 +513,7 @@ internal static class BancBanqueDeFrance
             }
             else sql = "DELETE FROM {0}.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC = @id";
             await B.Sql(m.V2G1.Connexion, string.Format(CultureInfo.InvariantCulture, sql, "dbo"), ("@id", id), ("@a", texte));
-            await B.Sql(m.V3G1.Connexion, string.Format(CultureInfo.InvariantCulture, sql, "v2"), ("@id", id), ("@a", texte));
+            await B.Sql(m.V3G1.Connexion, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, sql, "v2")), ("@id", id), ("@a", texte));
         }
         var (code, sortie) = await B.Lancer(exe, arguments);
         exiger(code == 0, $"correctifs : le code V2 corrige ({B.Resume(sortie)})");
@@ -515,11 +525,11 @@ internal static class BancBanqueDeFrance
             "correctifs : dus la ou un greffe les demande ; reglages vides : rien n'est du");
         Task Passer() => service.TraiterAsync(new ElementFile(1, CorrectionsAvisBanqueDeFrance.NomTraitement, G1, CorrectionsAvisBanqueDeFrance.Charge, 0), default);
         await Passer();
-        const string Etats = "SELECT DBDRC_ID_DBDRC, DBDRC_ETAT, DBDRC_NUM_SIREN, DBDRC_AVIS FROM {0}.EDI_BDF_RCS ORDER BY 1";
-        var (a, b) = (await B.Lignes(m.V2G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "dbo")), await B.Lignes(m.V3G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "v2")));
+        const string Etats = "SELECT DBDRC_ID_DBDRC, DBDRC_ETAT, RTRIM(DBDRC_NUM_SIREN), DBDRC_AVIS FROM {0}.EDI_BDF_RCS ORDER BY 1";
+        var (a, b) = (await B.Lignes(m.V2G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "dbo")), await B.Lignes(m.V3G1.Connexion, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, Etats, "v2"))));
         var differents = a.Zip(b).Where(p => !p.First.SequenceEqual(p.Second)).Select(p => p.First[0]).ToList();
         exiger(a.Count == b.Count && corriges >= 10 && sirens >= 5 && differents.Count == 0,
-            $"correctifs : {corriges} avis « libellé inconnu » reecrits et {sirens} avis sans SIREN, etats et textes identiques a la V2 ({differents.Count} differents{(differents.Count == 0 ? "" : " : " + string.Join(", ", differents.Take(8)))})");
+            $"correctifs : {corriges} avis « libellé inconnu » reecrits et {sirens} avis sans SIREN, etats et textes identiques a la V2 ({differents.Count} differents{(differents.Count == 0 ? "" : " : " + string.Join(", ", differents.Take(8)) + Premier(a, b))})");
         var (r2, r3) = (await B.Lignes(m.V2Edi.Connexion, "SELECT FLUSOR_CODE_EDI, FLUSOR_RIG_ID, FLUSOR_ETAT, FLUSOR_REFERENCE FROM FLUX_SORTANT WHERE FLUSOR_CODE_EDI LIKE 'CORR%' ORDER BY 1, 2"),
                         await B.Lignes(m.Commune.Connexion, "SELECT CodeEdi, RigId, Etat, Reference FROM edi.FluxSortant WHERE CodeEdi LIKE 'CORR%' ORDER BY 1, 2"));
         exiger(r2.Count == r3.Count && r2.Count > 0 && r2.Zip(r3).All(p => p.First.SequenceEqual(p.Second)), $"correctifs : {r2.Count} flux, memes etats et references que la V2");
@@ -527,10 +537,10 @@ internal static class BancBanqueDeFrance
                && (await service.ChargesDuesAsync(fiche, DateTime.UtcNow, default)).Count == 0, "correctifs : l'avis corrige est a renvoyer ; second passage, plus rien n'est du");
         // L'avis que la V2 ne sait pas lire : signale, et le suivant est corrige.
         var (premier, second) = ((int)b.First(l => (int)l[0]! % 3 != 0)[0]!, (int)b.Last(l => (int)l[0]! % 3 != 0)[0]!);
-        await B.Sql(m.V3G1.Connexion, "UPDATE v2.EDI_BDF_RCS SET DBDRC_ETAT = '3', DBDRC_AVIS = CASE WHEN DBDRC_ID_DBDRC = @p THEN 'libellé inconnu, sans repère' ELSE STUFF(DBDRC_AVIS, CHARINDEX(CHAR(13) + CHAR(10) + '27', DBDRC_AVIS) + 2, 9, '279990000') + 'libellé inconnu' END WHERE DBDRC_ID_DBDRC IN (@p, @s)", ("@p", premier), ("@s", second));
+        await B.Sql(m.V3G1.Connexion, "UPDATE jeu.AvisRegistreV2 SET DBDRC_ETAT = '3', DBDRC_AVIS = CASE WHEN DBDRC_ID_DBDRC = @p THEN 'libellé inconnu, sans repère' ELSE STUFF(DBDRC_AVIS, CHARINDEX(CHAR(13) + CHAR(10) + '27', DBDRC_AVIS) + 2, 9, '279990000') + 'libellé inconnu' END WHERE DBDRC_ID_DBDRC IN (@p, @s)", ("@p", premier), ("@s", second));
         await Passer();
-        exiger((string)(await B.Scalaire(m.V3G1.Connexion, $"SELECT DBDRC_ETAT FROM v2.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC = {premier}"))! == "3"
-               && (string)(await B.Scalaire(m.V3G1.Connexion, $"SELECT DBDRC_ETAT FROM v2.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC = {second}"))! == "2"
+        exiger((string)(await B.Scalaire(m.V3G1.Connexion, $"SELECT DBDRC_ETAT FROM jeu.AvisRegistreV2 WHERE DBDRC_ID_DBDRC = {premier}"))! == "3"
+               && (string)(await B.Scalaire(m.V3G1.Connexion, $"SELECT DBDRC_ETAT FROM jeu.AvisRegistreV2 WHERE DBDRC_ID_DBDRC = {second}"))! == "2"
                && Convert.ToInt32(await B.Scalaire(m.Commune.Connexion, $"SELECT COUNT(*) FROM soc.ErreurTechnique WHERE Message LIKE '%avis {premier} non corrigé%'"), CultureInfo.InvariantCulture) == 1,
             "correctifs : un avis illisible reste intact et va au journal ; le suivant est corrige");
     }

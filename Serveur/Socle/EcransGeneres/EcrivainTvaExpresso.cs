@@ -67,7 +67,7 @@ internal sealed class CalculTvaV2
     {
         var lu = (await FacturationV2.ReglageAsync(geste, "EXPRESSO_TX_TVA_PRINCIPAL", ct))?.Trim().Replace(',', '.');
         var taux = double.TryParse(lu, NumberStyles.Float, CultureInfo.InvariantCulture, out var t) ? t : 20;
-        var ntf = await DemandeClotureeV2.TableAsync(geste, "v2.NOTIFICATION_RCS_XML", ct) && await DemandeClotureeV2.TableAsync(geste, "ref.Greffe", ct);
+        var ntf = await DemandeClotureeV2.TableAsync(geste, "ref.Greffe", ct);
         return new CalculTvaV2(geste, ct, taux, await BodaccV2.CodeGreffeAsync(geste, ct) == "3902", ntf);
     }
 
@@ -392,8 +392,8 @@ internal sealed class CalculTvaV2
     {
         if (!notifications) return null;
         var lus = await LireAsync("""
-            SELECT TOP (1) cg.TauxTva FROM fac.Encaissement AS e INNER JOIN v2.NOTIFICATION_RCS_XML AS n ON n.NTFXML_ID_ENCMT = e.Id
-            INNER JOIN ref.Greffe AS cg ON n.NTFXML_CODE_GREFFE = cg.Code WHERE e.Origine = 'NTF' AND e.Id = @id
+            SELECT TOP (1) cg.TauxTva FROM fac.Encaissement AS e INNER JOIN edi.NotificationGreffe AS n ON n.IdEncaissement = e.Id AND n.Domaine = N'Rcs'
+            INNER JOIN ref.Greffe AS cg ON n.CodeGreffe = cg.Code WHERE e.Origine = 'NTF' AND e.Id = @id
             """, new SqlParameter("@id", idEncaissement));
         return lus.Count == 0 ? null : lus[0][0];
     }

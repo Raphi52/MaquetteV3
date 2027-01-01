@@ -264,8 +264,8 @@ public static class CommandesSiteWeb
     private static async Task<PrivilegeInfogreffe> PrivilegeAsync(SqlConnection cn, string greffe, Article a, string[] files, string[] categories, CancellationToken ct)
     {
         var debiteur = await LireAsync(cn, $"""
-            SELECT TOP (1) d.Siren, ISNULL(d.Denomination, d.Designation) AS Nom, d.CodeGreffe AS Greffe FROM v2.DEBITEUR_TRANSCOD_NUMDEB AS t
-            JOIN rcs.PartieSureteNommee AS d ON d.Qualite = N'Debiteur' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "t.DEB_TRSCOD_ID_ENTRP")} WHERE t.DEB_TRSCOD_ID_TRSCOD = @id ORDER BY d.Id DESC
+            SELECT TOP (1) d.Siren, ISNULL(d.Denomination, d.Designation) AS Nom, d.CodeGreffe AS Greffe FROM edi.SocieteSurveillee AS t
+            JOIN rcs.PartieSureteNommee AS d ON d.Qualite = N'Debiteur' AND {PersonnesRcs.MemePersonne("d.IdIdentite", "t.IdIdentite")} WHERE t.Id = @id ORDER BY d.Id DESC
             """, a.Debiteur, ct);
         var adresse = await AdresseAsync(cn, a.Adresse, ct);
         if (debiteur is not null)

@@ -65,8 +65,8 @@ internal static partial class RejouerFormalite
         {
             var (id, numero) = ((int)lot["ISLOT_ID_ISLOT"]!, T(lot, "ISLOT_NUMERO_EDI"));
             await ExecuterSqlAsync(v3, """
-                UPDATE v2.EDI_IS_DEBITEUR SET ISDEB_ID_RPRTR = NULL, ISDEB_ID_ADRBS_CIBLE = NULL, ISDEB_ID_TRSCOD = NULL, ISDEB_ETAT_TRAITEMENT = 'A', ISDEB_TYPE_MOUVEMENT = '00' WHERE ISDEB_ID_ISLOT = @l;
-                UPDATE v2.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'A', ISLOT_ID_UTLST = NULL, ISLOT_ID_DMND = NULL, ISLOT_DATE_CLOTURE = NULL WHERE ISLOT_ID_ISLOT = @l;
+                UPDATE edi.DebiteurSurveille SET IdIdentite = NULL, IdAdresseSurveillee = NULL, IdSocieteSurveillee = NULL, Etat = N'A', TypeMouvement = N'00' WHERE IdLotSurveillance = @l;
+                UPDATE edi.LotSurveillance SET Etat = N'A', IdCompte = NULL, IdDemande = NULL, ClosLe = NULL WHERE Id = @l;
                 """, ("@l", id));
             var recues = await LireAsync(v2, "SELECT * FROM dbo.EDI_IS_DEBITEUR WHERE ISDEB_ID_ISLOT = @l ORDER BY ISDEB_ID_ISDEB", ("@l", id));
             foreach (var s in recues)
@@ -96,7 +96,7 @@ internal static partial class RejouerFormalite
                     saisie["Débiteur › Adresse retenue"] = T(s, "ISDEB_ID_ADRBS_CIBLE");
                 }
                 if (await Jouer("Enregistrer la décision", cle, saisie) is { Fait: false } r) { refus++; sortie.WriteLine($"  REFUS {numero} {cle} : {r.Message} {string.Join(" ; ", (r.Erreurs ?? []).Select(e => e.Message))}"); }
-                var neuve = (await LireAsync(v3, "SELECT * FROM v2.EDI_IS_DEBITEUR WHERE ISDEB_ID_ISDEB = @i", ("@i", s["ISDEB_ID_ISDEB"]))).Single();
+                var neuve = (await LireAsync(v3, "SELECT * FROM {EDI_IS_DEBITEUR} WHERE ISDEB_ID_ISDEB = @i", ("@i", s["ISDEB_ID_ISDEB"]))).Single();
                 var faux = s.Keys.Where(c => neuve.ContainsKey(c) && !(c == "ISDEB_TYPE_MOUVEMENT" && nouvelle) && T(s, c) != T(neuve, c)).ToList();
                 if (faux.Count == 0) egales++;
                 foreach (var c in faux)
@@ -106,7 +106,7 @@ internal static partial class RejouerFormalite
                 }
             }
             if (await Jouer("Valider le lot", "L" + id.ToString(CultureInfo.InvariantCulture)) is { Fait: false } v) { refus++; sortie.WriteLine($"  REFUS validation {numero} : {v.Message}"); continue; }
-            var apres = (await LireAsync(v3, "SELECT * FROM v2.EDI_IS_LOT WHERE ISLOT_ID_ISLOT = @l", ("@l", id))).Single();
+            var apres = (await LireAsync(v3, "SELECT * FROM {EDI_IS_LOT} WHERE ISLOT_ID_ISLOT = @l", ("@l", id))).Single();
             demandes++;
             var ecarts = await ComparerDemandeAsync(v2, v3, (int)lot["ISLOT_ID_DMND"]!, (int)apres["ISLOT_ID_DMND"]!, DateTime.MinValue, DateTime.MinValue, $"lot {numero}", sortie, parColonne, tables,
                 // RIG v2 laisse vide le numero d'arrivee de ces demandes (278 sur 278 depuis 2025) : la V3 en donne un.

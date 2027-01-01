@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 
 /// <summary>
 /// LES NOTIFICATIONS JUDICIAIRES EMISES ET NOS REPONSES AUX LEURS (NotificationSESJUD et NotificationXmlSES de RIG v2, lot 31 du plan-9ec7f16d) :
-///   - l'annonce d'un evenement de procedure au greffe d'un etablissement exterieur (PCL), ou de sa suppression (PCS) : une ligne NOTIFICATION_JUD_XML
+///   - l'annonce d'un evenement de procedure au greffe d'un etablissement exterieur (PCL), ou de sa suppression (PCS) : une ligne edi.NotificationGreffe
 ///     « à envoyer », le Kbis du debiteur inscrit et les lettres faites pour ce greffe ;
 ///   - la reponse a la notification judiciaire d'un autre greffe : une ligne DEMAT_NOTIF PCL ou PCS « à envoyer », le Kbis, la facture et le courrier.
 /// Meme passage, meme zip, meme numerotation et memes reglages que les notifications du registre (<see cref="NotificationsEmises"/>).
@@ -25,15 +25,15 @@ public sealed partial class NotificationsEmises
     /// RIG v2 l'aurait marquee envoyee des l'extraction ; ici la suppression part si l'origine a deja son zip, sinon les deux se cloturent sans envoi.
     /// </summary>
     private const string JudiciairesAPreparer = """
-        SELECT @jud, n.NTFJUDXML_ID_NTFJUDXML, CONVERT(int, NULL) FROM v2.NOTIFICATION_JUD_XML n JOIN pcol.Evenement e ON e.Id = n.NTFJUDXML_ID_EVNPR
-            WHERE n.NTFJUDXML_ETAT_TRAITMENT = @etat AND (e.EstMentionOffice = 1 OR ((n.NTFJUDXML_TYPE_NOTIFICATION = 'PCS' OR n.NTFJUDXML_ID_NINSC IS NOT NULL)
-                AND n.NTFJUDXML_ID_NTFJUDXML_SUPPR IS NULL AND n.NTFJUDXML_DATE_GENERATION < DATEADD(day, -1, @maintenant) AND e.DateEvenement < CAST(@maintenant AS date)))
-        UNION SELECT @jud, s.NTFJUDXML_ID_NTFJUDXML, CASE WHEN o.NTFJUDXML_ETAT_TRAITMENT = @etat THEN o.NTFJUDXML_ID_NTFJUDXML END
-            FROM v2.NOTIFICATION_JUD_XML s JOIN v2.NOTIFICATION_JUD_XML o ON o.NTFJUDXML_ID_NTFJUDXML = s.NTFJUDXML_ID_NTFJUDXML_SUPPR
-            WHERE s.NTFJUDXML_ETAT_TRAITMENT = @etat AND ISNULL(s.NTFJUDXML_DATE_SUPRESSION, s.NTFJUDXML_DATE_GENERATION) < DATEADD(day, -1, @maintenant)
+        SELECT @jud, n.Identifiant, CONVERT(int, NULL) FROM edi.NotificationGreffe n JOIN pcol.Evenement e ON e.Id = n.IdEvenement LEFT JOIN rcs.Dossier r ON r.Id = n.IdDossier
+            WHERE n.Domaine = N'Judiciaire' AND n.Etat = @etat AND (e.EstMentionOffice = 1 OR ((n.TypeNotification = 'PCS' OR r.Genre = N'NonInscrit')
+                AND n.IdNotificationSupprimee IS NULL AND n.CreeLe < DATEADD(day, -1, @maintenant) AND e.DateEvenement < CAST(@maintenant AS date)))
+        UNION SELECT @jud, s.Identifiant, CASE WHEN o.Etat = @etat THEN o.Identifiant END
+            FROM edi.NotificationGreffe s JOIN edi.NotificationGreffe o ON o.Id = s.IdNotificationSupprimee
+            WHERE s.Domaine = N'Judiciaire' AND s.Etat = @etat AND ISNULL(s.SupprimeeLe, s.CreeLe) < DATEADD(day, -1, @maintenant)
         UNION SELECT @repjud, d.DMTNTF_ID_DMTNTF, NULL FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND d.DMTNTF_TYPE_NOTIF IN ('PCL', 'PCS')
-            AND (EXISTS (SELECT 1 FROM v2.EDI_MOF m JOIN pcol.Evenement e ON e.Id = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF AND e.EstMentionOffice = 1)
-              OR (d.DMTNTF_DATE_TRAITEMENT_RIG < DATEADD(day, -1, @maintenant) AND NOT EXISTS (SELECT 1 FROM v2.EDI_MOF m WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF))
+            AND (EXISTS (SELECT 1 FROM edi.MentionTransmise m JOIN pcol.Evenement e ON e.Id = m.IdEvenement WHERE m.IdNotification = d.DMTNTF_ID_DMTNTF AND e.EstMentionOffice = 1)
+              OR (d.DMTNTF_DATE_TRAITEMENT_RIG < DATEADD(day, -1, @maintenant) AND NOT EXISTS (SELECT 1 FROM edi.MentionTransmise m WHERE m.IdNotification = d.DMTNTF_ID_DMTNTF))
               OR EXISTS (SELECT 1 FROM rcs.Demande x WHERE x.Id = d.DMTNTF_ID_DMND AND (x.Etat = 'O' OR x.CodeFonction = 'MOF_PC')))
         ORDER BY 1, 2
         """;
@@ -46,15 +46,15 @@ public sealed partial class NotificationsEmises
     {
         var prets = await PretsAsync(commune, codeGreffe, ct);
         var paires = await LireAsync(greffe, """
-            SELECT s.NTFJUDXML_ID_NTFJUDXML AS Suppression, o.NTFJUDXML_ID_NTFJUDXML AS Origine FROM v2.NOTIFICATION_JUD_XML s JOIN v2.NOTIFICATION_JUD_XML o ON o.NTFJUDXML_ID_NTFJUDXML = s.NTFJUDXML_ID_NTFJUDXML_SUPPR
-            WHERE s.NTFJUDXML_ETAT_TRAITMENT = @id AND o.NTFJUDXML_ETAT_TRAITMENT = @id
+            SELECT s.Identifiant AS Suppression, o.Identifiant AS Origine FROM edi.NotificationGreffe s JOIN edi.NotificationGreffe o ON o.Id = s.IdNotificationSupprimee
+            WHERE s.Domaine = N'Judiciaire' AND s.Etat = @id AND o.Etat = @id
             """, AEnvoyer, ct);
         foreach (var p in paires.Where(p => !prets.Contains((NotificationsGreffes.Judiciaire, (int)p["Origine"]!))))
         {
             await using var cmd = new SqlCommand("""
-                UPDATE v2.NOTIFICATION_JUD_XML SET NTFJUDXML_ETAT_TRAITMENT = @etat, NTFJUDXML_ERREUR = CASE WHEN NTFJUDXML_ID_NTFJUDXML = @s
+                UPDATE edi.NotificationGreffe SET Etat = @etat, Motif = CASE WHEN Identifiant = @s
                     THEN 'Suppression évènement non envoyé car la notification d''origine n''avait pas été envoyée par EDI' ELSE 'Non envoyée car évènement supprimé avant l''envoi par EDI' END
-                WHERE NTFJUDXML_ID_NTFJUDXML IN (@s, @o)
+                WHERE Domaine = N'Judiciaire' AND Identifiant IN (@s, @o)
                 """, greffe);
             cmd.Parameters.AddWithValue("@etat", Cloturee);
             cmd.Parameters.AddWithValue("@s", p["Suppression"]);
@@ -63,8 +63,8 @@ public sealed partial class NotificationsEmises
         }
         await using var perdues = new SqlCommand("""
             UPDATE d SET DMTNTF_ETAT_TRAITEMENT = @erreur, DMTNTF_MOTIF_REJET = 'Impossible d''envoyer la réponse de la notification du greffe extérieur car l''évènement de procédure à été supprimé. Veuillez contacter Amitel'
-            FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND EXISTS (SELECT 1 FROM v2.EDI_MOF m LEFT JOIN pcol.Evenement e ON e.Id = m.EDIMOF_ID_EVEPRO
-                WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF AND e.Id IS NULL)
+            FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND EXISTS (SELECT 1 FROM edi.MentionTransmise m LEFT JOIN pcol.Evenement e ON e.Id = m.IdEvenement
+                WHERE m.IdNotification = d.DMTNTF_ID_DMTNTF AND e.Id IS NULL)
             """, greffe);
         perdues.Parameters.AddWithValue("@erreur", ErreurEnvoi);
         perdues.Parameters.AddWithValue("@etat", AEnvoyer);
@@ -77,13 +77,13 @@ public sealed partial class NotificationsEmises
     private static async Task<List<Piece>> PiecesJudiciairesAsync(SqlConnection greffe, int id, Func<string, Task<byte[]?>> kbis, CancellationToken ct)
     {
         var n = (await LireAsync(greffe, """
-            SELECT n.NTFJUDXML_ID_DSRCS, n.NTFJUDXML_CODE_GREFFE, d.Id AS DMND_ID_DMND, r.NumeroGestion FROM v2.NOTIFICATION_JUD_XML n LEFT JOIN rcs.Demande d ON d.Id = n.NTFJUDXML_ID_DMND
-            LEFT JOIN rcs.Dossier r ON r.Id = n.NTFJUDXML_ID_DSRCS WHERE n.NTFJUDXML_ID_NTFJUDXML = @id
+            SELECT r.Genre, n.CodeGreffe, n.IdDemande, r.NumeroGestion FROM edi.NotificationGreffe n LEFT JOIN rcs.Dossier r ON r.Id = n.IdDossier
+            WHERE n.Domaine = N'Judiciaire' AND n.Identifiant = @id
             """, id, ct)).Single();
-        if (n["DMND_ID_DMND"] is not int demande) throw new InvalidDataException("la demande de la notification est introuvable.");
+        if (n["IdDemande"] is not int demande) throw new InvalidDataException("la demande de la notification est introuvable.");
         var pieces = new List<Piece>();
-        if (n["NTFJUDXML_ID_DSRCS"] is int) pieces.Add(await KbisAsync(n["NumeroGestion"] as string, kbis));
-        pieces.AddRange(await LettresAuGreffeAsync(greffe, demande, n["NTFJUDXML_CODE_GREFFE"] as string ?? "", "NOT", "Lettre de notification", ct));
+        if (n["Genre"] is "Rcs") pieces.Add(await KbisAsync(n["NumeroGestion"] as string, kbis));
+        pieces.AddRange(await LettresAuGreffeAsync(greffe, demande, n["CodeGreffe"] as string ?? "", "NOT", "Lettre de notification", ct));
         return pieces;
     }
 
@@ -138,22 +138,22 @@ public sealed partial class NotificationsEmises
             SELECT n.*, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, COALESCE(p.DateRetablissementProfessionnel, p.DateSauvegarde, p.DateSortieCrise, p.DateOuverture) AS DateReference,
                 e.Id AS EVNPR_ID_EVNPR, e.DateEvenement AS EVNPR_DATE, d.NumeroDemande AS DMND_NUM_DEMANDE, c.Code AS Evenement, c.ANotificationGreffe AS ANotifier, c.AAnnonceBodacc AS AvecBodacc,
                 c.CodeMention AS CodeMention, ce.R_CODEEVEPRO_VALEUR AS EvenementProcedure,
-                CASE WHEN EXISTS (SELECT 1 FROM pcol.EtablissementProcedure x WHERE x.IdProcedure = p.Id AND x.CodeGreffe = n.NTFJUDXML_CODE_GREFFE AND x.CodeGreffe <> @greffe AND x.TypeAdresse IS NOT NULL) THEN 1 ELSE 0 END AS AvecEtablissement
-            FROM v2.NOTIFICATION_JUD_XML n LEFT JOIN pcol.ProcedureCollective p ON p.Id = n.NTFJUDXML_ID_PRCLL LEFT JOIN pcol.Evenement e ON e.Id = n.NTFJUDXML_ID_EVNPR
-            LEFT JOIN rcs.Demande d ON d.Id = n.NTFJUDXML_ID_DMND
-            OUTER APPLY (SELECT TOP (1) * FROM pcol.TypeEvenement k WHERE k.Code IN (n.NTFJUDXML_CODE_EVE_PRO, CASE WHEN n.NTFJUDXML_CODE_EVE_PRO LIKE '%NI' THEN LEFT(n.NTFJUDXML_CODE_EVE_PRO, LEN(n.NTFJUDXML_CODE_EVE_PRO) - 2) + 'PP' END)
-                ORDER BY CASE WHEN k.Code = n.NTFJUDXML_CODE_EVE_PRO THEN 1 ELSE 0 END) c
+                CASE WHEN EXISTS (SELECT 1 FROM pcol.EtablissementProcedure x WHERE x.IdProcedure = p.Id AND x.CodeGreffe = n.CodeGreffe AND x.CodeGreffe <> @greffe AND x.TypeAdresse IS NOT NULL) THEN 1 ELSE 0 END AS AvecEtablissement
+            FROM edi.NotificationGreffe n LEFT JOIN pcol.ProcedureCollective p ON p.Id = n.IdProcedure LEFT JOIN pcol.Evenement e ON e.Id = n.IdEvenement
+            LEFT JOIN rcs.Demande d ON d.Id = n.IdDemande
+            OUTER APPLY (SELECT TOP (1) * FROM pcol.TypeEvenement k WHERE k.Code IN (n.TypeEvenement, CASE WHEN n.TypeEvenement LIKE '%NI' THEN LEFT(n.TypeEvenement, LEN(n.TypeEvenement) - 2) + 'PP' END)
+                ORDER BY CASE WHEN k.Code = n.TypeEvenement THEN 1 ELSE 0 END) c
             OUTER APPLY (SELECT TOP (1) k.Code AS R_CODEEVEPRO_VALEUR FROM pcol.TypeEvenement k WHERE k.Code IN (e.TypeEvenement, CASE WHEN e.TypeEvenement LIKE '%NI' THEN LEFT(e.TypeEvenement, LEN(e.TypeEvenement) - 2) + 'PP' END)
                 ORDER BY CASE WHEN k.Code = e.TypeEvenement THEN 1 ELSE 0 END) ce
-            WHERE n.NTFJUDXML_ID_NTFJUDXML = @id
+            WHERE n.Domaine = N'Judiciaire' AND n.Identifiant = @id
             """.Replace("@greffe", $"'{codeGreffe.Replace("'", "''")}'"), id, ct)).FirstOrDefault() ?? throw new InvalidDataException("la notification est introuvable.");
         bool Oui(string c) => n[c] is true;
-        var destinataire = NotificationsGreffes.GreffeEchange((string)n["NTFJUDXML_CODE_GREFFE"]!);
+        var destinataire = NotificationsGreffes.GreffeEchange((string)n["CodeGreffe"]!);
         if (n["PRCLL_ID_PRCLL"] is null) throw new InvalidDataException("aucune procédure collective associée.");
         if (n["DMND_NUM_DEMANDE"] is not string demande) throw new InvalidDataException("la demande de la notification est introuvable.");
-        var avecEvenement = n["NTFJUDXML_ID_EVNPR"] is not null;
+        var avecEvenement = n["IdEvenement"] is not null;
         if (avecEvenement && n["EVNPR_ID_EVNPR"] is null) throw new InvalidDataException("l'évènement de procédure n'existe plus.");
-        if ((int)n["AvecEtablissement"]! == 0) throw new InvalidDataException($"la procédure n'a pas d'établissement au greffe {n["NTFJUDXML_CODE_GREFFE"]}.");
+        if ((int)n["AvecEtablissement"]! == 0) throw new InvalidDataException($"la procédure n'a pas d'établissement au greffe {n["CodeGreffe"]}.");
         if (n["Evenement"] is not string evenement) throw new InvalidDataException("la notification n'a pas de type d'évènement connu.");
         if (avecEvenement && n["EvenementProcedure"] as string != evenement) throw new InvalidDataException("le type d'évènement de la notification n'est plus celui de la procédure.");
         if (n["DateReference"] is not DateTime reference) throw new InvalidDataException("la procédure collective n'a pas de date d'ouverture.");
@@ -165,33 +165,33 @@ public sealed partial class NotificationsEmises
             mention = (await LireAsync(greffe, "SELECT CodeInfogreffe FROM rcs.TypeMention WHERE Code = @id", code, ct)).FirstOrDefault()?["CodeInfogreffe"] is string { Length: > 0 } m ? m
                 : throw new InvalidDataException($"la mention {code} n'a pas de code Infogreffe.");
         }
-        var le = Jour((DateTime)(avecEvenement ? n["EVNPR_DATE"] : n["NTFJUDXML_DATE_GENERATION"])!);
-        var (debiteur, siren) = await DebiteurAsync(greffe, n["NTFJUDXML_ID_DSRCS"] as int?, n["NTFJUDXML_ID_NINSC"] as int?, n["NTFJUDXML_ID_AFFPA"] as int?, ct);
+        var le = Jour((DateTime)(avecEvenement ? n["EVNPR_DATE"] : n["CreeLe"])!);
+        var (debiteur, siren) = await DebiteurAsync(greffe, n["IdDossier"] as int?, ct);
         var xml = new XElement("notification", new XElement("identificationNotification", new XElement("codeGreffeEmetteur", codeGreffe), new XElement("identifiant", flux), new XElement("codeGreffeDestinataire", destinataire)),
-            new XElement("referenceFormalite", n["PRCLL_NUM_PC"] ?? ""), new XElement("typeDestinataire", n["NTFJUDXML_TYPE_DESTINATAIRE"]), new XElement("dateFormalite", le),
-            new XElement("typeNotification", new XElement("evenement", n["NTFJUDXML_TYPE_NOTIFICATION"]), new XElement("dateEffet", le)),
+            new XElement("referenceFormalite", n["PRCLL_NUM_PC"] ?? ""), new XElement("typeDestinataire", n["TypeDestinataire"]), new XElement("dateFormalite", le),
+            new XElement("typeNotification", new XElement("evenement", n["TypeNotification"]), new XElement("dateEffet", le)),
             debiteur, mention is null ? null : new XElement("typeMention", mention),
             new XElement("typePcl", reference < new DateTime(1986, 1, 1) ? "LOI85" : Oui("PRCLL_FORFAIT_FACTURE") ? "FORFAIT" : "ACTE"),
-            new XElement("texteMention", n["NTFJUDXML_TEXTE_NARRATIF"] ?? ""), Oui("AvecBodacc") ? new XElement("publicationJal", "") : null,
-            Si("commentaire", n["NTFJUDXML_COMMENTAIRE"] as string, 500), Joints(pieces));
-        return (xml, new ParametresV2().Fixer("GreffeDesti", destinataire).Fixer("TypeNotif", n["NTFJUDXML_TYPE_NOTIFICATION"] as string)
-            .Fixer("IdGroupNotif", Convert.ToString(n["NTFJUDXML_ID_EVNPR"] ?? n["NTFJUDXML_ID_EVNPR_SUPPR"] ?? 0, CultureInfo.InvariantCulture)).Fixer("PC", n["PRCLL_NUM_PC"] as string ?? "")
+            new XElement("texteMention", n["Texte"] ?? ""), Oui("AvecBodacc") ? new XElement("publicationJal", "") : null,
+            Si("commentaire", n["Commentaire"] as string, 500), Joints(pieces));
+        return (xml, new ParametresV2().Fixer("GreffeDesti", destinataire).Fixer("TypeNotif", n["TypeNotification"] as string)
+            .Fixer("IdGroupNotif", Convert.ToString(n["IdEvenement"] ?? n["NumeroEvenementSupprime"] ?? 0, CultureInfo.InvariantCulture)).Fixer("PC", n["PRCLL_NUM_PC"] as string ?? "")
             .Fixer("Demande", demande).Fixer("Siren", siren).ToString());
     }
 
     /// <summary>NotificationXmlSES._GetDossier : le debiteur, inscrit au registre ou non.</summary>
-    private static async Task<(XElement Xml, string Siren)> DebiteurAsync(SqlConnection greffe, int? dossier, int? nonInscrit, int? patrimoine, CancellationToken ct)
+    private static async Task<(XElement Xml, string Siren)> DebiteurAsync(SqlConnection greffe, int? dossier, CancellationToken ct)
     {
-        var d = (dossier is { } idDossier ? await LireAsync(greffe, """
+        var d = (dossier is not { } idDossier ? [] : (await LireAsync(greffe, "SELECT Genre FROM rcs.Dossier WHERE Id = @id", idDossier, ct)).FirstOrDefault()?["Genre"] is "Rcs" ? await LireAsync(greffe, """
             SELECT r.Id AS IdDossier, r.NumeroGestion AS Numero, r.Siren, r.EstEirl, CONVERT(bit, CASE WHEN m.IdDossier IS NULL THEN 0 ELSE 1 END) AS EstMorale, ISNULL(m.Denomination, '') AS Denomination, m.Sigle, m.FormeJuridique,
                 p.Patronyme, p.Prenoms, p.Prenom AS NomUsage, p.Pseudonyme, 1 AS Inscrit
             FROM rcs.Dossier r LEFT JOIN rcs.InscritMoral m ON m.IdDossier = r.Id LEFT JOIN rcs.InscritPhysique p ON p.IdDossier = r.Id WHERE r.Id = @id
-            """, idDossier, ct) : nonInscrit is { } idNonInscrit ? await LireAsync(greffe, """
-            SELECT IdDossier, Numero, Siren, CONVERT(bit, 0) AS EstEirl, EstMorale, Denomination, Sigle, FormeJuridique, Patronyme, Prenoms, NomUsage, NULL AS Pseudonyme, 0 AS Inscrit FROM rcs.NonInscrit WHERE Id = @id
-            """, idNonInscrit, ct) : []).FirstOrDefault() ?? throw new InvalidDataException("aucun dossier ni non-inscrit associé.");
+            """, idDossier, ct) : await LireAsync(greffe, """
+            SELECT IdDossier, Numero, Siren, CONVERT(bit, 0) AS EstEirl, EstMorale, Denomination, Sigle, FormeJuridique, Patronyme, Prenoms, NomUsage, NULL AS Pseudonyme, 0 AS Inscrit FROM rcs.NonInscrit WHERE IdDossier = @id
+            """, idDossier, ct)).FirstOrDefault() ?? throw new InvalidDataException("aucun dossier ni non-inscrit associé.");
         var (id, numero, inscrit) = ((int)d["IdDossier"]!, d["Numero"], (int)d["Inscrit"]! == 1);
         // RIG v2 lit le patrimoine affecte de tout dossier, et refuse s'il ne sait pas lequel prendre.
-        var patrimoines = inscrit ? await LireAsync(greffe, $"SELECT * FROM rcs.PatrimoineAffecte WHERE IdDossier = @id {(patrimoine is { } choisi ? $"AND ISNULL(IdV2, Id) = {choisi}" : "")} ORDER BY DateDepotInitial, Id", id, ct) : [];
+        var patrimoines = inscrit ? await LireAsync(greffe, "SELECT * FROM rcs.PatrimoineAffecte WHERE IdDossier = @id ORDER BY DateDepotInitial, Id", id, ct) : [];
         if (patrimoines.Count > 1) throw new InvalidDataException($"le dossier {numero} a plusieurs patrimoines affectés : lequel notifier ?");
         if (d["Siren"] is not string { Length: > 0 } siren) throw new InvalidDataException($"le dossier {numero} n'a pas de SIREN.");
         async Task<XElement> Adresse(string balise, string sql) => await AdresseAsync(greffe, balise, (await LireAsync(greffe, sql, id, ct)).FirstOrDefault()?["IdAdresse"], ct)
@@ -232,9 +232,9 @@ public sealed partial class NotificationsEmises
     /// </summary>
     private static async Task<(string? Gestion, string? Siren)> DebiteurRepondsAsync(SqlConnection greffe, int id, CancellationToken ct)
     {
-        var mentions = await LireAsync(greffe, "SELECT EDIMOF_NUM_GESTION FROM v2.EDI_MOF WHERE EDIMOF_ID_DMTNTF = @id", id, ct);
+        var mentions = await LireAsync(greffe, "SELECT NumeroGestion FROM edi.MentionTransmise WHERE IdNotification = @id", id, ct);
         if (mentions.Count > 1) throw new InvalidDataException("plusieurs mentions d'office viennent de cette notification : quel dossier répondre ?");
-        var gestion = mentions.SingleOrDefault()?["EDIMOF_NUM_GESTION"] as string;
+        var gestion = mentions.SingleOrDefault()?["NumeroGestion"] as string;
         if (string.IsNullOrEmpty(gestion))
         {
             var d = (await LireAsync(greffe, """

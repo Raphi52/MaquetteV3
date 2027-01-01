@@ -408,7 +408,7 @@ internal static class EvenementsSaisisPcV2
                     return (null, Rouge(ChampSupprimer, $"{Majuscule(quoi)} est lié à {(ocr == 1 ? "un document" : ocr + " documents")} en cours d'océrisation. Veuillez attendre " +
                         "la fin de l'océrisation pour pouvoir supprimer les pièces numérisées via le processus GEDJUD avant de pouvoir supprimer l'évènement de procédure."));
             }
-            if (await CompterAsync(geste, "v2.EDI_MOF", ["EDIMOF_ID_EVEPRO", "EDIMOF_ID_DMTNTF"], "EDIMOF_ID_EVEPRO = @id AND EDIMOF_ID_DMTNTF IS NOT NULL", ct,
+            if (await CompterAsync(geste, "edi.MentionTransmise", ["IdEvenement", "IdNotification"], "IdEvenement = @id AND IdNotification IS NOT NULL", ct,
                     new SqlParameter("@id", e.Id)) > 0)
                 return (null, Rouge(ChampSupprimer, $"Vous ne pouvez pas supprimer {quoi} car il est lié à une notification d'un greffe extérieur. " +
                                                     "Veuillez contacter Amitel si vous souhaitez vraiment supprimer cet événement."));

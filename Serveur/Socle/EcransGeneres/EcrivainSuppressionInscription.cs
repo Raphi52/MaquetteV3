@@ -80,8 +80,8 @@ internal sealed class EcrivainSuppressionInscription : IEcrivainEcran
     /// <summary>L'inscription vient d'un lot reçu par fichier (Inscription.IsFromInscriptionEnMasse, Inscription.cs:836).</summary>
     private static async Task<bool> EnMasseAsync(GesteEnCours geste, int inscription, CancellationToken ct)
     {
-        if (!(await geste.ColonnesAsync("v2.EDI_IM_INSCRIPTION", ct)).Contains("IMINS_ID_INSCR")) return false;
-        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_INSCR = @i", ct, new SqlParameter("@i", inscription));
+        if (!(await geste.ColonnesAsync("edi.InscriptionRecue", ct)).Contains("IdSurete")) return false;
+        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM edi.InscriptionRecue WHERE IdSurete = @i", ct, new SqlParameter("@i", inscription));
         return await r.ReadAsync(ct);
     }
 

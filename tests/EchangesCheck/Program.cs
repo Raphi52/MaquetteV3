@@ -195,7 +195,7 @@ foreach (var b in new[] { v2G1, v2G2 })
         CREATE TABLE dbo.DOSSIER_RCS (DSSRC_ID_DSRCS int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DSSRC_NUM_GESTION varchar(10) NOT NULL,
             DSSRC_SIREN varchar(9) NULL, DSSRC_SIREN_PROVISOIRE bit NOT NULL);
         """);
-foreach (var b in new[] { v3G1, v3G2 }) await Sql(b.Connexion, string.Format(CultureInfo.InvariantCulture, TableAvis, "v2"));
+foreach (var b in new[] { v3G1, v3G2 }) await LiensDuJeu.DemandesAsync(b.Connexion);   // l'avis y est jeu.AvisRegistreV2
 
 // --- 2. Les memes donnees des deux cotes. Un avis : lignes de 350 caracteres separees par CRLF, avec ou sans CRLF final (la V2
 // le retire), « #NUSIREN# » a remplacer, des caracteres de Windows-1252 hors Latin-1 (€, œ, Œ) : 230 613 avis de RIG_DEV sur
@@ -204,6 +204,7 @@ foreach (var b in new[] { v3G1, v3G2 }) await Sql(b.Connexion, string.Format(Cul
 //   380101 « 2 »    <> 380104 « 3 » (deja envoye), 380105 « 2Z » ;
 //   380101 a un flux d'un essai precedent en erreur (« 6 », pas dans un fichier) : il est REPRIS, pas double.
 static string L(string ligne) => ligne.PadRight(350);
+static string Avis(string schema) => schema == "dbo" ? "dbo.EDI_BDF_RCS" : "jeu.AvisRegistreV2";
 var avis = new (string Greffe, int Id, string Gestion, string Processus, string Etat, string? Texte, int? Transmission, DateTime? Envoi)[]
 {
     (G1, 380101, "2021B00101", "MB1", "2",
@@ -233,11 +234,11 @@ var fluxAnciens = new (string Edi, string Greffe, int Etat, string Texte, int Ri
     ("BDF_JUD", G1, EtatsFluxSortant.Extrait, "AVIS JUDICIAIRE", 380199, null),
 };
 
-foreach (var (monde, b1, b2, schema) in new[] { ("V2", v2G1, v2G2, "dbo"), ("V3", v3G1, v3G2, "v2") })
+foreach (var (monde, b1, b2, schema) in new[] { ("V2", v2G1, v2G2, "dbo"), ("V3", v3G1, v3G2, "jeu") })
 {
     foreach (var a in avis)
         await Sql((a.Greffe == G1 ? b1 : b2).Connexion, $"""
-            INSERT INTO {schema}.EDI_BDF_RCS (DBDRC_ID_DBDRC, DBDRC_NUM_GESTION, DBDRC_CODE_PROCESSUS, DBDRC_ETAT, DBDRC_AVIS, DBDRC_ID_TRANSMISSION, DBDRC_DATE_ENVOI)
+            INSERT INTO {Avis(schema)} (DBDRC_ID_DBDRC, DBDRC_NUM_GESTION, DBDRC_CODE_PROCESSUS, DBDRC_ETAT, DBDRC_AVIS, DBDRC_ID_TRANSMISSION, DBDRC_DATE_ENVOI)
             VALUES (@id, @g, @p, @e, @a, @t, @d);
             """, ("@id", a.Id), ("@g", a.Gestion), ("@p", a.Processus), ("@e", a.Etat), ("@a", a.Texte), ("@t", a.Transmission), ("@d", a.Envoi));
     foreach (var d in dossiers)
@@ -337,13 +338,13 @@ const string FluxV3 = """
 var dateFichierV2 = (DateTime?)await Scalaire(v2Edi.Connexion, "SELECT MAX(FLUSOR_DATE_FICHIER) FROM dbo.FLUX_SORTANT;");
 var dateFichierV3 = (DateTime?)await Scalaire(commune.Connexion, "SELECT MAX(FichierLe) FROM edi.FluxSortant;");
 async Task<List<string>> AvisApres(string connexion, string schema, DateTime? dateFichier)
-    => [.. (await Lignes(connexion, $"SELECT DBDRC_ID_DBDRC, DBDRC_ETAT, DBDRC_ID_TRANSMISSION, DBDRC_DATE_ENVOI FROM {schema}.EDI_BDF_RCS ORDER BY 1;", dateFichier))];
+    => [.. (await Lignes(connexion, $"SELECT DBDRC_ID_DBDRC, DBDRC_ETAT, DBDRC_ID_TRANSMISSION, DBDRC_DATE_ENVOI FROM {Avis(schema)} ORDER BY 1;", dateFichier))];
 
 async Task<(List<string> V2, List<string> V3)> Mondes() => (
     [.. await Lignes(v2Edi.Connexion, FichiersV2), .. await Lignes(v2Edi.Connexion, FluxV2, dateFichierV2, ("@veille", veille)),
      .. await AvisApres(v2G1.Connexion, "dbo", dateFichierV2), .. await AvisApres(v2G2.Connexion, "dbo", dateFichierV2)],
     [.. await Lignes(commune.Connexion, FichiersV3), .. await Lignes(commune.Connexion, FluxV3, dateFichierV3, ("@veille", veille)),
-     .. await AvisApres(v3G1.Connexion, "v2", dateFichierV3), .. await AvisApres(v3G2.Connexion, "v2", dateFichierV3)]);
+     .. await AvisApres(v3G1.Connexion, "jeu", dateFichierV3), .. await AvisApres(v3G2.Connexion, "jeu", dateFichierV3)]);
 var (mondeV2, mondeV3) = await Mondes();
 var ecarts = Ecarts(mondeV2, mondeV3);
 Exiger(mondeV2.Count == 1 + 6 + 9 && ecarts.Count == 0,
@@ -474,7 +475,8 @@ async Task<object?> Scalaire(string connexion, string sql)
 }
 
 // Les lignes d'une requete en texte : octets en hexadecimal, dates a la milliseconde ; la date du fichier de SON monde s'ecrit
-// « {date du fichier} » (les deux mondes ne tournent pas a la meme milliseconde).
+// « {date du fichier} » (les deux mondes ne tournent pas a la meme milliseconde), a 4 ms pres :
+// la vue jeu.* rend la date de l'avis en datetime de RIG v2 (pas de 3,33 ms), le flux garde la sienne en datetime2(3).
 async Task<List<string>> Lignes(string connexion, string sql, DateTime? dateFichier = null, params (string Nom, object Valeur)[] p)
 {
     var lues = new List<string>();
@@ -490,7 +492,7 @@ async Task<List<string>> Lignes(string connexion, string sql, DateTime? dateFich
             cellules[i] = r.IsDBNull(i) ? "NULL" : r.GetValue(i) switch
             {
                 byte[] o => "0x" + Convert.ToHexString(o),
-                DateTime d when d == dateFichier => "{date du fichier}",
+                DateTime d when dateFichier is { } le && Math.Abs((d - le).TotalMilliseconds) < 4 => "{date du fichier}",
                 DateTime d => d.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture),
                 var v => Convert.ToString(v, CultureInfo.InvariantCulture) ?? "",
             };

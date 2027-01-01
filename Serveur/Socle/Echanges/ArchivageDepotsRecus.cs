@@ -85,9 +85,9 @@ public static class ArchivageDepotsRecus
         // Un bordereau que le moteur d'éditions n'a pas encore produit attend le passage suivant.
         Bordereaux => $"""
             SELECT f.Id FROM rcs.FormaliteSurete AS f
-            WHERE f.EtatArchivage = '{EtatAArchiver}' AND EXISTS (SELECT 1 FROM v2.EDI_IM_INSCRIPTION AS i JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_CODE_ENTITE_SOURCE = 'IM_INSCR'
-                AND e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), i.IMINS_ID_IMINS) AND e.DMNED_CODE_MAQUETTE LIKE 'IM[_]BORD[_]INS%' AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
-                WHERE i.IMINS_ID_INSCR = f.IdSurete)
+            WHERE f.EtatArchivage = '{EtatAArchiver}' AND EXISTS (SELECT 1 FROM edi.InscriptionRecue AS i JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_CODE_ENTITE_SOURCE = 'IM_INSCR'
+                AND e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), i.Id) AND e.DMNED_CODE_MAQUETTE LIKE 'IM[_]BORD[_]INS%' AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
+                WHERE i.IdSurete = f.IdSurete)
             ORDER BY 1
             """,
         _ => throw new ArgumentException($"Nature inconnue : « {nature} ».", nameof(nature)),
@@ -622,8 +622,8 @@ public static class ArchivageDepotsRecus
         var g = r.Geste;
         var d = await LigneAsync(g, """
             SELECT TOP (1) e.DMNED_NUM_DOCUMENT_EDITION, i.NumeroInscription, i.TypeSurete, i.DateInscription
-            FROM rcs.FormaliteSurete AS f JOIN rcs.Surete AS i ON i.Id = f.IdSurete JOIN v2.EDI_IM_INSCRIPTION AS m ON m.IMINS_ID_INSCR = i.Id
-            JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_CODE_ENTITE_SOURCE = 'IM_INSCR' AND e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), m.IMINS_ID_IMINS) AND e.DMNED_CODE_MAQUETTE LIKE 'IM[_]BORD[_]INS%'
+            FROM rcs.FormaliteSurete AS f JOIN rcs.Surete AS i ON i.Id = f.IdSurete JOIN edi.InscriptionRecue AS m ON m.IdSurete = i.Id
+            JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_CODE_ENTITE_SOURCE = 'IM_INSCR' AND e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), m.Id) AND e.DMNED_CODE_MAQUETTE LIKE 'IM[_]BORD[_]INS%'
             WHERE f.Id = @id AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL ORDER BY e.DMNED_ID_DMNED DESC
             """, ct, new SqlParameter("@id", id)) ?? throw new InvalidDataException("Le bordereau de l'inscription est introuvable.");
         var le = d["DateInscription"] as DateTime?;

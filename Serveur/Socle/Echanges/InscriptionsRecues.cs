@@ -24,7 +24,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   INS_M, les inscriptions en masse de Docapost (crédit-bail, location, réserve de propriété, sécurité sociale) :
 //     1. TRAITER (EdiInscriptionInsMEdiEntrant.TraiterFichier) : un texte à colonnes fixes, page 1252. Une ligne « 10 » (créancier) fait un flux par greffe actif ;
 //        une ligne « 50 » (inscription) fait un flux pour son greffe ;
-//     2. INTÉGRER : le créancier s'il est neuf ou modifié ; le lot, l'inscription, son débiteur et la copie de ce qui a été reçu (EDI_IM_ORIGINE) ;
+//     2. INTÉGRER : le créancier s'il est neuf ou modifié ; le lot, l'inscription avec ce qui a été reçu, son débiteur ;
 //     3. RÉPONDRE (EdiInscriptionInsMEdiSortant) : chaque lot facturé devient un flux, une ligne « 50 » de 2 560 caractères par inscription acceptée ou rejetée, et passe
 //        « émis » ; les flux de tous les greffes font UN fichier INS_M_<numéro>.txt.
 //     Entre les deux, l'agent contrôle, valide, facture et imprime les bordereaux : écran INS_M (EcrivainInscriptionsMasse.cs), qui écrit par le même écrivain
@@ -268,15 +268,15 @@ public static class InscriptionsRecues
     private static async Task<(bool Fait, string Detail, int? RigId)> CreancierAsync(GesteEnCours geste, Codes codes, XElement x, CancellationToken ct)
     {
         var (numero, modifieLe) = (V(x, "IdentifiantRequerant"), Jour(V(x, "DateDerniereModification")));
-        if (await IdAsync(geste, "SELECT TOP (1) IMCRN_ID_IMCRN FROM v2.EDI_IM_CREANCIER WITH (UPDLOCK, HOLDLOCK) WHERE IMCRN_NUMERO_EDI = @n AND IMCRN_DATE_DERNIERE_MODIFICATION = @d ORDER BY IMCRN_ID_IMCRN DESC",
+        if (await IdAsync(geste, "SELECT TOP (1) Id FROM edi.CreancierEmetteur WITH (UPDLOCK, HOLDLOCK) WHERE NumeroEdi = @n AND ModifieLe = @d ORDER BY Id DESC",
                 ct, P("@n", numero), new SqlParameter("@d", modifieLe)) is not null)
             return (false, "créancier déjà existant", null);
         var adresse = await codes.AdresseAsync(geste, V(x, "NumVoie"), V(x, "TypeVoie"), V(x, "NomVoie"), V(x, "CodePostal"), V(x, "BureauDistributeur"), "", V(x, "CptAdresse"), V(x, "Localite"), ct);
-        var id = await geste.InsererAsync("v2.EDI_IM_CREANCIER", "IMCRN_ID_IMCRN", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("edi.CreancierEmetteur", "Id", new Dictionary<string, object?>
         {
-            ["IMCRN_ID_ADRBS"] = adresse, ["IMCRN_NUMERO_EDI"] = numero, ["IMCRN_CIVILITE"] = "PM", ["IMCRN_NOM"] = Nom(x), ["IMCRN_ABREGE"] = Vide(FluxEntrants.Couper(V(x, "RaisonSoc1"), 16)),
-            ["IMCRN_GROUPE_APPARTENANCE"] = V(x, "GroupeAppartenance"), ["IMCRN_DATE_DERNIERE_MODIFICATION"] = modifieLe,
-            ["IMCRN_SUITE_ADRESSE"] = Vide((V(x, "CptAdresse") + " " + V(x, "Localite")).Trim()),
+            ["IdAdresse"] = adresse, ["NumeroEdi"] = numero, ["Civilite"] = "PM", ["Nom"] = Nom(x), ["NomAbrege"] = Vide(FluxEntrants.Couper(V(x, "RaisonSoc1"), 16)),
+            ["Groupe"] = V(x, "GroupeAppartenance"), ["ModifieLe"] = modifieLe,
+            ["ComplementAdresse"] = Vide((V(x, "CptAdresse") + " " + V(x, "Localite")).Trim()),
         }, ct);
         return (true, $"nouveau créancier d'id. {id}", null);
     }
@@ -285,20 +285,20 @@ public static class InscriptionsRecues
     private static async Task<(bool Fait, string Detail, int? RigId)> InscriptionAsync(GesteEnCours geste, Codes codes, XElement x, int idFlux, CancellationToken ct)
     {
         var numeroLot = "E" + V(x, "NumLot");
-        var lot = await IdAsync(geste, "SELECT IMLOT_ID_IMLOT FROM v2.EDI_IM_LOT WITH (UPDLOCK, HOLDLOCK) WHERE IMLOT_NUMERO_EDI = @n ORDER BY IMLOT_ID_IMLOT", ct, P("@n", numeroLot));
+        var lot = await IdAsync(geste, "SELECT Id FROM edi.LotInscription WITH (UPDLOCK, HOLDLOCK) WHERE NumeroEdi = @n ORDER BY Id", ct, P("@n", numeroLot));
         var (fait, detail) = (lot is null, lot is null ? "nouveau" : "lot existant d'id. " + lot);
         if (lot is null)
         {
-            var creancier = await IdAsync(geste, "SELECT TOP (1) IMCRN_ID_IMCRN FROM v2.EDI_IM_CREANCIER WHERE IMCRN_NUMERO_EDI = @n ORDER BY IMCRN_ID_IMCRN DESC", ct, P("@n", V(x, "NumRequerant")))
+            var creancier = await IdAsync(geste, "SELECT TOP (1) Id FROM edi.CreancierEmetteur WHERE NumeroEdi = @n ORDER BY Id DESC", ct, P("@n", V(x, "NumRequerant")))
                             ?? throw new InvalidDataException($"Le créancier {V(x, "NumRequerant")} de l'inscription {numeroLot} est introuvable.");
-            lot = await geste.InsererAsync("v2.EDI_IM_LOT", "IMLOT_ID_IMLOT", new Dictionary<string, object?>
+            lot = await geste.InsererAsync("edi.LotInscription", "Id", new Dictionary<string, object?>
             {
-                ["IMLOT_NUMERO_EDI"] = numeroLot, ["IMLOT_ID_IMCRN"] = creancier, ["IMLOT_ETAT_TRAITEMENT"] = "A", ["IMLOT_DATE_ARRIVEE"] = Fr10(V(x, "DateArrivee")), ["IMLOT_ID_TRANSMISSION_ARRIVE"] = idFlux,
+                ["NumeroEdi"] = numeroLot, ["IdCreancierEmetteur"] = creancier, ["Etat"] = "A", ["RecuLe"] = Fr10(V(x, "DateArrivee")), ["IdFluxArrivee"] = idFlux,
             }, ct);
             detail = "nouveau lot d'id. " + lot;
         }
         var publication = V(x, "NumPublication");
-        if (await IdAsync(geste, "SELECT IMINS_ID_IMINS FROM v2.EDI_IM_INSCRIPTION WITH (UPDLOCK, HOLDLOCK) WHERE IMINS_NUMERO_EDI = @n ORDER BY IMINS_ID_IMINS", ct, P("@n", publication)) is { } deja)
+        if (await IdAsync(geste, "SELECT Id FROM edi.InscriptionRecue WITH (UPDLOCK, HOLDLOCK) WHERE NumeroEdi = @n ORDER BY Id", ct, P("@n", publication)) is { } deja)
             return (fait, $"{detail} / inscription existante d'id. {deja}", null);
 
         var type = codes.Type(V(x, "TypePublicite"));
@@ -308,33 +308,28 @@ public static class InscriptionsRecues
         // En centimes ; un seul chiffre fait échouer la V2 (Substring), donc la ligne.
         decimal? montant = V(x, "Montant") is { Length: > 0 } m ? m.Length < 2 ? throw new FormatException($"montant illisible (« {m} »)") : decimal.Parse(m, NumberStyles.None, CultureInfo.InvariantCulture) / 100 : null;
         var (description, monnaie) = (V(x, "DescriptionBien"), V(x, "Devise") is { Length: > 0 } devise ? devise : "EUR");
-        var inscription = await geste.InsererAsync("v2.EDI_IM_INSCRIPTION", "IMINS_ID_IMINS", new Dictionary<string, object?>
-        {
-            ["IMINS_ID_IMLOT"] = lot, ["IMINS_NUMERO_EDI"] = publication, ["IMINS_ETAT_TRAITEMENT"] = "A", ["IMINS_TYPE_INSCRIPTION"] = Vide(type), ["IMINS_DATE_EXPIRATION"] = expiration,
-            ["IMINS_DESCRIPTION_BIEN"] = visible ? Vide(description) : null, ["IMINS_MONTANT_TOTAL"] = montant, ["IMINS_MONNAIE"] = monnaie, ["IMINS_REFERENCE_CONTRAT"] = Vide(V(x, "RefContrat")),
-            // La sécurité sociale : la description reçue devient le commentaire publiable.
-            ["IMINS_TEXTE_COMMENTAIRE"] = type == "S" ? Vide(description) : null, ["IMINS_COMMENTAIRE_PUBLIABLE"] = type == "S",
-        }, ct);
-
         var adresse = await codes.AdresseAsync(geste, V(x, "NumVoie"), V(x, "TypeVoie"), V(x, "NomVoie"), V(x, "CodePostal"), V(x, "BureauDistributeur"), "", V(x, "CptAdresse"), V(x, "Localite"), ct);
         var (siren, physique) = (Vide(V(x, "NumINSEE")), V(x, "StatutDebiteur") == "A");
         if (siren == "000000000") siren = null;
         var civilite = !physique ? "PM" : V(x, "LibelleFormeJuri") switch { "Monsieur" => "MR", "Madame" => "MME", "Mademoiselle" => "MLLE", "Maître" or "Maitre" => "ME", _ => "ND" };
-        // La personne reçue, telle quelle dans le débiteur et dans sa copie d'origine.
-        Dictionary<string, object?> Personne(string prefixe) => new()
+        var (designation, denomination) = physique ? (Vide(Nom(x)), (string?)null) : (null, Vide(Nom(x)));
+        var (patronyme, prenoms) = physique ? (Vide(V(x, "RaisonSoc1")), Vide(V(x, "RaisonSoc2"))) : (null, null);
+        var inscription = await geste.InsererAsync("edi.InscriptionRecue", "Id", new Dictionary<string, object?>
         {
-            [prefixe + "ID_IMINS"] = inscription, [prefixe + "ID_ADRBS"] = adresse, [prefixe + "CIVILITE"] = civilite, [prefixe + "DESIGNATION"] = physique ? Vide(Nom(x)) : null,
-            [prefixe + "PATRONYME"] = physique ? Vide(V(x, "RaisonSoc1")) : null, [prefixe + "PRENOMS"] = physique ? Vide(V(x, "RaisonSoc2")) : null,
-            [prefixe + "DENOMINATION"] = physique ? null : Vide(Nom(x)), [prefixe + "NUM_SIREN"] = siren,
-        };
-        await geste.InsererAsync("v2.EDI_IM_ORIGINE", "IMORI_ID_IMORI", new Dictionary<string, object?>(Personne("IMORI_"))
-        {
-            ["IMORI_DATE_EXPIRATION"] = expiration, ["IMORI_DESCRIPTION_BIEN"] = Vide(description), ["IMORI_MONTANT_TOTAL"] = montant ?? 0m, ["IMORI_MONNAIE"] = monnaie,
+            ["IdLotInscription"] = lot, ["NumeroEdi"] = publication, ["Etat"] = "A", ["TypeSurete"] = Vide(type), ["DateExpiration"] = expiration,
+            ["DescriptionBien"] = visible ? Vide(description) : null, ["MontantTotal"] = montant, ["Monnaie"] = monnaie, ["ReferenceContrat"] = Vide(V(x, "RefContrat")),
+            // La sécurité sociale : la description reçue devient le commentaire publiable.
+            ["TexteCommentaire"] = type == "S" ? Vide(description) : null, ["EstCommentairePubliable"] = type == "S",
+            // Ce qui a été reçu, rendu tel quel dans la réponse ; l'agent corrige le débiteur, pas ces colonnes.
+            ["IdAdresseRecue"] = adresse, ["CiviliteRecue"] = civilite, ["DesignationRecue"] = designation, ["PatronymeRecu"] = patronyme, ["PrenomsRecus"] = prenoms,
+            ["DenominationRecue"] = denomination, ["SirenRecu"] = siren, ["DateExpirationRecue"] = expiration, ["DescriptionRecue"] = Vide(description), ["MontantRecu"] = montant ?? 0m, ["MonnaieRecue"] = monnaie,
         }, ct);
-        var debiteur = await geste.InsererAsync("v2.EDI_IM_DEBITEUR", "IMDEB_ID_IMDEB", new Dictionary<string, object?>(Personne("IMDEB_"))
+        var debiteur = await geste.InsererAsync("edi.DebiteurRecu", "Id", new Dictionary<string, object?>
         {
-            ["IMDEB_NUM_ORDRE"] = (short)1, ["IMDEB_NUMERO_EDI"] = Vide(V(x, "NumDebiteur")), ["IMDEB_FORME_JURIDIQUE_UTI"] = codes.Forme(V(x, "CodeFormeJuri")),
-            ["IMDEB_LIBELLE_FORME_JURI"] = Vide(V(x, "LibelleFormeJuri")), ["IMDEB_ACTIVITE"] = Vide(V(x, "Activite")),
+            ["IdInscriptionRecue"] = inscription, ["IdAdresse"] = adresse, ["Civilite"] = civilite, ["Designation"] = designation, ["Patronyme"] = patronyme, ["Prenoms"] = prenoms,
+            ["Denomination"] = denomination, ["Siren"] = siren,
+            ["Ordre"] = (short)1, ["NumeroEdi"] = Vide(V(x, "NumDebiteur")), ["FormeJuridique"] = codes.Forme(V(x, "CodeFormeJuri")),
+            ["LibelleFormeJuridique"] = Vide(V(x, "LibelleFormeJuri")), ["Activite"] = Vide(V(x, "Activite")),
         }, ct);
         return (true, $"{detail} / nouvelle inscription d'id. {inscription} / nouveau débiteur d'id. {debiteur} ({(physique ? "PP" : "PM / " + siren)})", null);
     }
@@ -345,25 +340,25 @@ public static class InscriptionsRecues
         var (numeroLot, surveillance, arrivee) = (V(x, "NumLot"), V(x, "NumSurveillance"), Fr10(V(x, "DateArrivee")));
         var (client, a) = (x.Element("infosClient")!, x.Element("adresse")!);
         if (await IdAsync(geste, """
-                SELECT TOP (1) d.ISDEB_ID_ISDEB FROM v2.EDI_IS_DEBITEUR AS d WITH (UPDLOCK, HOLDLOCK) JOIN v2.EDI_IS_LOT AS l ON l.ISLOT_ID_ISLOT = d.ISDEB_ID_ISLOT
-                WHERE d.ISDEB_NUM_SURVEILLANCE = @s AND l.ISLOT_NUMERO_EDI = @l AND d.ISDEB_ETAT_TRAITEMENT IN ('A', 'V')
+                SELECT TOP (1) d.Id FROM edi.DebiteurSurveille AS d WITH (UPDLOCK, HOLDLOCK) JOIN edi.LotSurveillance AS l ON l.Id = d.IdLotSurveillance
+                WHERE d.NumeroSurveillance = @s AND l.NumeroEdi = @l AND d.Etat IN ('A', 'V')
                 """, ct, P("@s", surveillance), P("@l", numeroLot)) is not null)
             return (false, "rien à faire car débiteur(s) déjà existant(s) dans une demande identique en attente ou acceptée", null);
-        var lot = await IdAsync(geste, "SELECT ISLOT_ID_ISLOT FROM v2.EDI_IS_LOT WITH (UPDLOCK, HOLDLOCK) WHERE ISLOT_NUMERO_EDI = @n AND ISLOT_DATE_ARRIVEE = @d AND ISLOT_ETAT_TRAITEMENT = 'A' ORDER BY ISLOT_ID_ISLOT",
+        var lot = await IdAsync(geste, "SELECT Id FROM edi.LotSurveillance WITH (UPDLOCK, HOLDLOCK) WHERE NumeroEdi = @n AND RecuLe = @d AND Etat = 'A' ORDER BY Id",
                                 ct, P("@n", numeroLot), new SqlParameter("@d", arrivee));
         var detail = $"{(lot is null ? "nouveau lot" : "lot existant")} d'id. ";
-        lot ??= await geste.InsererAsync("v2.EDI_IS_LOT", "ISLOT_ID_ISLOT", new Dictionary<string, object?>
+        lot ??= await geste.InsererAsync("edi.LotSurveillance", "Id", new Dictionary<string, object?>
         {
-            ["ISLOT_NUMERO_EDI"] = numeroLot, ["ISLOT_ETAT_TRAITEMENT"] = "A", ["ISLOT_DATE_ARRIVEE"] = arrivee, ["ISLOT_CODE_CLIENT"] = Vide(V(client, "CodeClient")),
-            ["ISLOT_NOM_CLIENT"] = Vide(V(a, "NomClient")), ["ISLOT_ID_TRANSMISSION_ARRIVEE"] = idFlux,
+            ["NumeroEdi"] = numeroLot, ["Etat"] = "A", ["RecuLe"] = arrivee, ["CodeClient"] = Vide(V(client, "CodeClient")),
+            ["NomClient"] = Vide(V(a, "NomClient")), ["IdFluxArrivee"] = idFlux,
         }, ct);
         var adresse = await codes.AdresseAsync(geste, V(a, "NumVoie"), V(a, "TypeVoie"), V(a, "LibelleVoie"), V(a, "CodePostal"), V(a, "BureauDistributeur"), V(client, "AdresseRequis"),
                                                V(a, "AdresseComplementaire"), "", ct);
-        var debiteur = await geste.InsererAsync("v2.EDI_IS_DEBITEUR", "ISDEB_ID_ISDEB", new Dictionary<string, object?>
+        var debiteur = await geste.InsererAsync("edi.DebiteurSurveille", "Id", new Dictionary<string, object?>
         {
-            ["ISDEB_ID_ISLOT"] = lot, ["ISDEB_ID_ADRBS"] = adresse, ["ISDEB_ETAT_TRAITEMENT"] = "A", ["ISDEB_NUM_SURVEILLANCE"] = Vide(surveillance), ["ISDEB_REF_CLIENT"] = Vide(V(client, "RefClient")),
-            ["ISDEB_DATE_DEMANDE"] = Fr10(V(client, "DateDemande")), ["ISDEB_CODE_CATALOGUE_IP"] = Vide(V(client, "CodeCatalogueIp")), ["ISDEB_TYPE_MOUVEMENT"] = Vide(V(client, "TypeMouvement")),
-            ["ISDEB_SIREN"] = Vide(V(client, "Siren")), ["ISDEB_DENOMINATION"] = Vide(V(client, "DenominationRequis")),
+            ["IdLotSurveillance"] = lot, ["IdAdresse"] = adresse, ["Etat"] = "A", ["NumeroSurveillance"] = Vide(surveillance), ["ReferenceClient"] = Vide(V(client, "RefClient")),
+            ["DemandeeLe"] = Fr10(V(client, "DateDemande")), ["CodeCatalogue"] = Vide(V(client, "CodeCatalogueIp")), ["TypeMouvement"] = Vide(V(client, "TypeMouvement")),
+            ["Siren"] = Vide(V(client, "Siren")), ["Denomination"] = Vide(V(client, "DenominationRequis")),
         }, ct);
         return (true, $"{detail}{lot} / nouveau débiteur d'id. {debiteur}", debiteur);
     }
@@ -470,7 +465,7 @@ public static class InscriptionsRecues
     /// <summary>Un lot facturé attend-il sa réponse ?</summary>
     public static async Task<bool> ReponsesDuesAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM v2.EDI_IM_LOT WHERE IMLOT_ETAT_TRAITEMENT = 'F'", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM edi.LotInscription WHERE Etat = 'F'", baseGreffe);
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
@@ -482,8 +477,8 @@ public static class InscriptionsRecues
     {
         var (lots, erreurs) = (new List<(int Id, string Numero, string Creancier, string Facture)>(), new List<string>());
         await using (var r = await LectureV2.LireAsync(baseGreffe, null, $"""
-            SELECT l.IMLOT_ID_IMLOT, l.IMLOT_NUMERO_EDI, ISNULL(c.IMCRN_NUMERO_EDI, ''), {InscriptionsMasseV2.FactureDuLot}
-            FROM v2.EDI_IM_LOT AS l LEFT JOIN v2.EDI_IM_CREANCIER AS c ON c.IMCRN_ID_IMCRN = l.IMLOT_ID_IMCRN WHERE l.IMLOT_ETAT_TRAITEMENT = 'F' ORDER BY l.IMLOT_NUMERO_EDI
+            SELECT l.Id, l.NumeroEdi, ISNULL(c.NumeroEdi, ''), {InscriptionsMasseV2.FactureDuLot}
+            FROM edi.LotInscription AS l LEFT JOIN edi.CreancierEmetteur AS c ON c.Id = l.IdCreancierEmetteur WHERE l.Etat = 'F' ORDER BY l.NumeroEdi
             """, ct))
             while (await r.ReadAsync(ct)) lots.Add((r.GetInt32(0), r.GetString(1).Trim(), r.GetString(2).Trim(), r.GetString(3).Trim()));
         foreach (var lot in lots)
@@ -501,7 +496,7 @@ public static class InscriptionsRecues
                 await tx.CommitAsync(ct);
             }
             if (erreur is not null) erreurs.Add($"{CodeMasse} : réponse du lot {lot.Numero} (greffe {greffe}) : {erreur}");
-            await using var emis = new SqlCommand("UPDATE v2.EDI_IM_LOT SET IMLOT_ETAT_TRAITEMENT = 'E' WHERE IMLOT_ID_IMLOT = @id AND IMLOT_ETAT_TRAITEMENT = 'F'", baseGreffe);
+            await using var emis = new SqlCommand("UPDATE edi.LotInscription SET Etat = 'E' WHERE Id = @id AND Etat = 'F'", baseGreffe);
             emis.Parameters.AddWithValue("@id", lot.Id);
             await emis.ExecuteNonQueryAsync(ct);
         }
@@ -513,38 +508,38 @@ public static class InscriptionsRecues
     {
         var lignes = new List<string>();
         await using var r = await LectureV2.LireAsync(baseGreffe, null, """
-            SELECT i.IMINS_NUMERO_EDI, i.IMINS_ETAT_TRAITEMENT AS Etat, i.IMINS_REFERENCE_CONTRAT, i.IMINS_MOTIF_REJET, t.CodeCommandeWeb,
-                d.IMDEB_NUMERO_EDI, d.IMDEB_ACTIVITE, d.IMDEB_LIBELLE_FORME_JURI, f.CodePartenaire AS Forme,
-                CASE WHEN a.Oui = 1 THEN e.Siren ELSE d.IMDEB_NUM_SIREN END AS Siren, CASE WHEN a.Oui = 1 THEN e.Civilite ELSE d.IMDEB_CIVILITE END AS Civilite,
-                CASE WHEN a.Oui = 1 THEN COALESCE(NULLIF(e.Denomination, ''), e.Patronyme) ELSE COALESCE(NULLIF(d.IMDEB_DENOMINATION, ''), d.IMDEB_PATRONYME) END AS Nom,
-                CASE WHEN a.Oui = 1 THEN e.Prenoms ELSE d.IMDEB_PRENOMS END AS Prenoms,
-                CASE WHEN a.Oui = 1 THEN n.NumeroInscription ELSE i.IMINS_NUM_INSCRIPTION END AS Numero, CASE WHEN a.Oui = 1 THEN n.DateInscription ELSE i.IMINS_DATE_INSCRIPTION END AS DateInscription,
-                CASE WHEN a.Oui = 1 THEN b.Description ELSE i.IMINS_DESCRIPTION_BIEN END AS Description,
-                CASE WHEN a.Oui = 1 THEN n.MontantTotal ELSE i.IMINS_MONTANT_TOTAL END AS Montant, CASE WHEN a.Oui = 1 THEN n.Monnaie ELSE i.IMINS_MONNAIE END AS Monnaie,
-                CASE WHEN a.Oui = 1 THEN n.DateExpiration ELSE i.IMINS_DATE_EXPIRATION END AS Expiration,
+            SELECT i.NumeroEdi, i.Etat AS Etat, i.ReferenceContrat, i.MotifRejet, t.CodeCommandeWeb,
+                d.NumeroEdi, d.Activite, d.LibelleFormeJuridique, f.CodePartenaire AS Forme,
+                CASE WHEN a.Oui = 1 THEN e.Siren ELSE d.Siren END AS Siren, CASE WHEN a.Oui = 1 THEN e.Civilite ELSE d.Civilite END AS Civilite,
+                CASE WHEN a.Oui = 1 THEN COALESCE(NULLIF(e.Denomination, ''), e.Patronyme) ELSE COALESCE(NULLIF(d.Denomination, ''), d.Patronyme) END AS Nom,
+                CASE WHEN a.Oui = 1 THEN e.Prenoms ELSE d.Prenoms END AS Prenoms,
+                CASE WHEN a.Oui = 1 THEN n.NumeroInscription ELSE i.NumeroInscription END AS Numero, CASE WHEN a.Oui = 1 THEN n.DateInscription ELSE i.DateInscription END AS DateInscription,
+                CASE WHEN a.Oui = 1 THEN b.Description ELSE i.DescriptionBien END AS Description,
+                CASE WHEN a.Oui = 1 THEN n.MontantTotal ELSE i.MontantTotal END AS Montant, CASE WHEN a.Oui = 1 THEN n.Monnaie ELSE i.Monnaie END AS Monnaie,
+                CASE WHEN a.Oui = 1 THEN n.DateExpiration ELSE i.DateExpiration END AS Expiration,
                 x.PreAdresse, x.SuiteAdresse, x.NumeroVoie, x.ComplementNumero, COALESCE(x.TypeVoie, '') AS TypeVoie, x.NomVoie, x.CodePostal, x.Localite
-            FROM v2.EDI_IM_INSCRIPTION AS i
-            CROSS APPLY (SELECT CASE WHEN i.IMINS_ETAT_TRAITEMENT = 'V' THEN 1 ELSE 0 END AS Oui) AS a
-            LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.IMINS_TYPE_INSCRIPTION
-            OUTER APPLY (SELECT TOP (1) * FROM v2.EDI_IM_DEBITEUR WHERE IMDEB_ID_IMINS = i.IMINS_ID_IMINS ORDER BY IMDEB_ID_IMDEB) AS d
-            OUTER APPLY (SELECT TOP (1) * FROM rcs.PartieSureteNommee WHERE a.Oui = 1 AND Qualite = N'Debiteur' AND IdSurete = i.IMINS_ID_INSCR ORDER BY Id) AS e
-            OUTER APPLY (SELECT TOP (1) Description FROM rcs.BienGreve WHERE a.Oui = 1 AND IdSurete = i.IMINS_ID_INSCR ORDER BY Ordre, Id) AS b
-            LEFT JOIN rcs.Surete AS n ON n.Id = i.IMINS_ID_INSCR
-            LEFT JOIN edi.EquivalenceCode AS f ON f.Partenaire = @p AND f.Liste = 'ref.FormeJuridique' AND f.CodeGreffe = NULLIF(d.IMDEB_FORME_JURIDIQUE_UTI, '')
-            LEFT JOIN rcs.Adresse AS x ON x.Id = CASE WHEN a.Oui = 1 THEN e.IdAdresse ELSE d.IMDEB_ID_ADRBS END
-            WHERE i.IMINS_ID_IMLOT = @lot AND i.IMINS_ETAT_TRAITEMENT IN ('V', 'N') ORDER BY i.IMINS_ETAT_TRAITEMENT DESC, i.IMINS_ID_IMINS
+            FROM edi.InscriptionRecue AS i
+            CROSS APPLY (SELECT CASE WHEN i.Etat = 'V' THEN 1 ELSE 0 END AS Oui) AS a
+            LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete
+            OUTER APPLY (SELECT TOP (1) * FROM edi.DebiteurRecu WHERE IdInscriptionRecue = i.Id ORDER BY Id) AS d
+            OUTER APPLY (SELECT TOP (1) * FROM rcs.PartieSureteNommee WHERE a.Oui = 1 AND Qualite = N'Debiteur' AND IdSurete = i.IdSurete ORDER BY Id) AS e
+            OUTER APPLY (SELECT TOP (1) Description FROM rcs.BienGreve WHERE a.Oui = 1 AND IdSurete = i.IdSurete ORDER BY Ordre, Id) AS b
+            LEFT JOIN rcs.Surete AS n ON n.Id = i.IdSurete
+            LEFT JOIN edi.EquivalenceCode AS f ON f.Partenaire = @p AND f.Liste = 'ref.FormeJuridique' AND f.CodeGreffe = NULLIF(d.FormeJuridique, '')
+            LEFT JOIN rcs.Adresse AS x ON x.Id = CASE WHEN a.Oui = 1 THEN e.IdAdresse ELSE d.IdAdresse END
+            WHERE i.IdLotInscription = @lot AND i.Etat IN ('V', 'N') ORDER BY i.Etat DESC, i.Id
             """, ct, new SqlParameter("@lot", idLot), new SqlParameter("@p", ReglesEquivalences.Inscriptions));
         while (await r.ReadAsync(ct))
         {
             string T(string colonne) => FormeLigne.Texte(r, colonne);
             string D(string colonne) => FormeLigne.DateDe(r, colonne) is { } d ? d.ToString("yyyyMMdd", CultureInfo.InvariantCulture) : "0";
-            var (rejet, montant) = (T("IMINS_MOTIF_REJET"), r["Montant"] is DBNull ? (decimal?)null : Convert.ToDecimal(r["Montant"], CultureInfo.InvariantCulture));
+            var (rejet, montant) = (T("MotifRejet"), r["Montant"] is DBNull ? (decimal?)null : Convert.ToDecimal(r["Montant"], CultureInfo.InvariantCulture));
             var voie = T("NumeroVoie").Trim();
             var type = T("TypeVoie").Trim().ToUpperInvariant();
-            lignes.Add(string.Concat("50", A(creancier, 8), N(numeroLot[1..], 15), N(T("IMINS_NUMERO_EDI"), 15), N(T("Siren") is { Length: > 0 } s ? s : "0", 9), N(greffe, 4), A(T("IMDEB_NUMERO_EDI"), 8),
-                A(T("IMINS_REFERENCE_CONTRAT"), 32), T("Civilite") == "PM" ? "B" : "A", A(T("Nom"), 64), A(T("Prenoms"), 64), A(T("PreAdresse") + " " + T("SuiteAdresse"), 38),
+            lignes.Add(string.Concat("50", A(creancier, 8), N(numeroLot[1..], 15), N(T("NumeroEdi"), 15), N(T("Siren") is { Length: > 0 } s ? s : "0", 9), N(greffe, 4), A(T("NumeroEdi"), 8),
+                A(T("ReferenceContrat"), 32), T("Civilite") == "PM" ? "B" : "A", A(T("Nom"), 64), A(T("Prenoms"), 64), A(T("PreAdresse") + " " + T("SuiteAdresse"), 38),
                 A(voie.Length > 0 ? voie + T("ComplementNumero") : "", 8), A(type == "R" ? "RUE" : type, 4), A(T("NomVoie"), 32), A("", 38), N(r["CodePostal"] is DBNull ? "" : T("CodePostal"), 5), A(T("Localite"), 32),
-                A("", 32), A(T("IMDEB_ACTIVITE"), 64), A(T("Forme"), 4), A(T("IMDEB_LIBELLE_FORME_JURI"), 92), "I", N(T("CodeCommandeWeb") is { Length: > 0 } p ? p : "0", 2),
+                A("", 32), A(T("Activite"), 64), A(T("Forme"), 4), A(T("LibelleFormeJuridique"), 92), "I", N(T("CodeCommandeWeb") is { Length: > 0 } p ? p : "0", 2),
                 N(montant is { } m ? Centimes(m) : "0", 12), A(montant is null ? "" : T("Monnaie"), 3), N(D("Expiration"), 8), N(rejet.Length > 0 && T("Etat") == "V" ? "0" : D("DateInscription"), 8), A(T("Numero"), 20),
                 N("0", 8), A("", 20), A("", 1), N("0", 12), N(rejet.Length > 0 ? rejet : "0", 3), A(T("Description"), 1396), N("0", 8), A(facture, 30), A("", 457)));
         }
@@ -582,7 +577,7 @@ public static class InscriptionsRecues
         foreach (var g in flux.Where(f => f.RigId is not null).GroupBy(f => f.CodeGreffe))
         {
             await using var cn = await ouvrir(g.Key, ct);
-            await using var cmd = new SqlCommand("UPDATE v2.EDI_IM_LOT SET IMLOT_ID_TRANSMISSION_DEPART = @f WHERE IMLOT_ID_IMLOT IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@lots, ','))", cn);
+            await using var cmd = new SqlCommand("UPDATE edi.LotInscription SET IdFichierReponse = @f WHERE Id IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@lots, ','))", cn);
             cmd.Parameters.AddWithValue("@f", id);
             cmd.Parameters.AddWithValue("@lots", string.Join(',', g.Select(f => f.RigId)));
             await cmd.ExecuteNonQueryAsync(ct);

@@ -65,10 +65,10 @@ internal static partial class RejouerFormalite
             if (ligne is null) { sortie.WriteLine($"Refuse : aucune ligne EDI_MOF ne porte l'inscription {chrono} de la demande {d["DMND_ID_DMND"]}."); return 2; }
             // Les reglages EDIMOFROF_* sont nes apres (30/06/2026) : a la date de la formalite, RIG v2 ne les avait pas.
             await ExecuterSqlAsync(v3, """
-                UPDATE v2.EDI_MOF SET EDIMOF_XML_GENERE = 0, EDIMOF_DATE_EXTRACTION = NULL,
-                       EDIMOF_DATE_EFFET = CASE WHEN CONVERT(date, EDIMOF_DATE_EFFET) = CONVERT(date, @v) THEN CONVERT(date, GETDATE()) ELSE EDIMOF_DATE_EFFET END,
-                       EDIMOF_DATE_JUGEMENT = CASE WHEN CONVERT(date, EDIMOF_DATE_JUGEMENT) = CONVERT(date, @v) THEN CONVERT(date, GETDATE()) ELSE EDIMOF_DATE_JUGEMENT END,
-                       EDIMOF_TEXTE_MOF = REPLACE(EDIMOF_TEXTE_MOF, CONVERT(char(10), @v, 103), CONVERT(char(10), GETDATE(), 103)) WHERE EDIMOF_ID_EDIMOF = @m;
+                UPDATE edi.MentionTransmise SET EstInscrite = 0, InscriteLe = NULL,
+                       DateEffet = CASE WHEN DateEffet = CONVERT(date, @v) THEN CONVERT(date, GETDATE()) ELSE DateEffet END,
+                       DateJugement = CASE WHEN DateJugement = CONVERT(date, @v) THEN CONVERT(date, GETDATE()) ELSE DateJugement END,
+                       Texte = REPLACE(Texte, CONVERT(char(10), @v, 103), CONVERT(char(10), GETDATE(), 103)) WHERE Id = @m;
                 UPDATE pcol.Evenement SET NumeroMention = NULL, NumeroRadiation = NULL WHERE Id = @e;
                 DELETE FROM soc.Reglage WHERE Code LIKE 'EDIMOFROF[_]%' AND DateCreation > @v;
                 -- La mention du code 4CMANDMOP etait JCHL du 15/07 au 04/08/2025 (438 formalites sur 438, RIG_DEV) ; elle est vide aujourd'hui, soit OBSPC.
@@ -270,7 +270,7 @@ internal static partial class RejouerFormalite
     /// <summary>Le robot de 16 h, a 16 h 05 aujourd'hui, sur le jeu : son planificateur doit la dire due, il la passe, puis plus rien n'est du. Les autres lignes en attente du jeu sont closes d'abord.</summary>
     private static async Task<HttpResponseMessage> PasserAsync(SqlConnection v3, string greffe, string ligne)
     {
-        await ExecuterSqlAsync(v3, "UPDATE v2.EDI_MOF SET EDIMOF_XML_GENERE = 1 WHERE EDIMOF_ID_EDIMOF <> @m AND ISNULL(EDIMOF_XML_GENERE, 0) = 0", ("@m", int.Parse(ligne, CultureInfo.InvariantCulture)));
+        await ExecuterSqlAsync(v3, "UPDATE edi.MentionTransmise SET EstInscrite = 1 WHERE Id <> @m AND EstInscrite = 0", ("@m", int.Parse(ligne, CultureInfo.InvariantCulture)));
         await using var bases = await RobotDesMentions.OuvrirAsync(v3.Database, greffe);
         var (due, erreurs, encore) = await bases.PasserAsync();
         var texte = $"robot de 16 h : {(due ? "due" : "PAS due")} a 16 h 05 ; {(erreurs.Count == 0 ? "inscrite" : string.Join(" ; ", erreurs))} ; {(encore ? "ENCORE due" : "plus rien n'est du")}";

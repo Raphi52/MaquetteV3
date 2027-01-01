@@ -56,8 +56,8 @@ internal static class LiasseDemandeV2
     /// <summary>La notification BRIS de la demande (ULT_RCS_ADMIN_NET, ULT_BRISNTF_V) : son document dans la GED, et ou en est la reponse du greffe (lot 19 du plan-30d57fd7).</summary>
     private static async Task<LiassesDemande?> NotificationBrisAsync(SqlConnection cn, int idDemande, CancellationToken ct)
     {
-        if (!(await LectureDemande.ColonnesAsync(cn, null, "v2.BRIS_NOTIF", ct)).IsSupersetOf(["BRSNTF_ID_DMND", "BRSNTF_GUID_BRIS_PDF"])) return null;
-        var lues = await LignesAsync(cn, "SELECT TOP (1) UPPER(CONVERT(varchar(40), BRSNTF_GUID_BRIS_PDF)), RTRIM(BRSNTF_IDENTIFIANT_BRIS), RTRIM(BRSNTF_ETAT_TRAITEMENT), RTRIM(BRSNTF_CODE_ETAT_TRAITEMENT) FROM v2.BRIS_NOTIF WHERE BRSNTF_ID_DMND = @id ORDER BY BRSNTF_ID_BRSNTF DESC", idDemande, ct);
+        if (!(await LectureDemande.ColonnesAsync(cn, null, "edi.NotificationBris", ct)).IsSupersetOf(["IdDemande", "GuidDocument"])) return null;
+        var lues = await LignesAsync(cn, "SELECT TOP (1) UPPER(CONVERT(varchar(40), GuidDocument)), RTRIM(IdentifiantBris), RTRIM(Etat), RTRIM(Resultat) FROM edi.NotificationBris WHERE IdDemande = @id ORDER BY Id DESC", idDemande, ct);
         if (lues is not [[var guid, var identifiant, var etat, var code]]) return null;
         var reponse = etat switch
         {

@@ -7,6 +7,7 @@ using RigV3.Base;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur;
 using RigV3.Serveur.Socle.Echanges;
+using RigV3.Serveur.Socle.Editions;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
 
@@ -24,15 +25,6 @@ internal static partial class BancDemat
         await Jouer(cn, """
             IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2');
             INSERT INTO rcs.TypeSurete (Code, CodeCommandeWeb) VALUES ('C', '08'), ('S', '01');
-            CREATE TABLE v2.EDI_IM_CREANCIER (IMCRN_ID_IMCRN int IDENTITY, IMCRN_ID_ADRBS int, IMCRN_NUMERO_EDI varchar(8), IMCRN_CIVILITE varchar(8), IMCRN_NOM varchar(128), IMCRN_ABREGE varchar(16), IMCRN_GROUPE_APPARTENANCE varchar(100),
-                IMCRN_DATE_DERNIERE_MODIFICATION datetime, IMCRN_SUITE_ADRESSE varchar(128));
-            CREATE TABLE v2.EDI_IM_LOT (IMLOT_ID_IMLOT int IDENTITY, IMLOT_NUMERO_EDI varchar(16), IMLOT_ID_IMCRN int, IMLOT_ETAT_TRAITEMENT varchar(1), IMLOT_DATE_ARRIVEE datetime, IMLOT_ID_TRANSMISSION_ARRIVE int);
-            CREATE TABLE v2.EDI_IM_INSCRIPTION (IMINS_ID_IMINS int IDENTITY, IMINS_ID_IMLOT int, IMINS_NUMERO_EDI varchar(15), IMINS_ETAT_TRAITEMENT varchar(1), IMINS_TYPE_INSCRIPTION varchar(3), IMINS_DATE_EXPIRATION datetime,
-                IMINS_DESCRIPTION_BIEN varchar(2000), IMINS_MONTANT_TOTAL decimal(18, 2), IMINS_MONNAIE varchar(3), IMINS_REFERENCE_CONTRAT varchar(32), IMINS_TEXTE_COMMENTAIRE varchar(2000), IMINS_COMMENTAIRE_PUBLIABLE bit);
-            CREATE TABLE v2.EDI_IM_ORIGINE (IMORI_ID_IMORI int IDENTITY, IMORI_ID_IMINS int, IMORI_ID_ADRBS int, IMORI_CIVILITE varchar(8), IMORI_DESIGNATION varchar(128), IMORI_PATRONYME varchar(70), IMORI_PRENOMS varchar(64),
-                IMORI_DENOMINATION varchar(128), IMORI_NUM_SIREN varchar(9), IMORI_DATE_EXPIRATION datetime, IMORI_DESCRIPTION_BIEN varchar(2000), IMORI_MONTANT_TOTAL decimal(18, 2), IMORI_MONNAIE varchar(3));
-            CREATE TABLE v2.EDI_IM_DEBITEUR (IMDEB_ID_IMDEB int IDENTITY, IMDEB_ID_IMINS int, IMDEB_ID_ADRBS int, IMDEB_CIVILITE varchar(8), IMDEB_DESIGNATION varchar(128), IMDEB_PATRONYME varchar(70), IMDEB_PRENOMS varchar(64),
-                IMDEB_DENOMINATION varchar(128), IMDEB_NUM_SIREN varchar(9), IMDEB_NUM_ORDRE smallint, IMDEB_NUMERO_EDI varchar(8), IMDEB_FORME_JURIDIQUE_UTI varchar(10), IMDEB_LIBELLE_FORME_JURI varchar(92), IMDEB_ACTIVITE varchar(64));
             INSERT INTO rcs.ReglageSurete (Nom, Valeur, DateActivation) VALUES ('EtatBienConDescription', '1', '20200101');
             ALTER TABLE rcs.Adresse NOCHECK CONSTRAINT ALL;
             DELETE FROM edi.EquivalenceCode;
@@ -76,7 +68,7 @@ internal static partial class BancDemat
         var bon = Fichier(Requerant("R1"), Ligne("R1", "9001", "101", "08"), Ligne("R1", "9001", "102", "08", ("StatutDebiteur", "A"), ("RaisonSoc1", "FICTIF"), ("RaisonSoc2", "Jeanne"), ("LibelleFormeJuri", "Madame")), Ligne("R1", "9002", "103", "01"));
         var recu = await Recevoir(bon, "bon.rcv");
         var erreurs = await Integrer();
-        var lus = string.Join(" ; ", (await Lignes(cn, "SELECT l.IMLOT_NUMERO_EDI l, i.IMINS_NUMERO_EDI n, i.IMINS_TYPE_INSCRIPTION t, CONVERT(varchar(20), i.IMINS_MONTANT_TOTAL) m, d.IMDEB_CIVILITE c, ISNULL(d.IMDEB_DENOMINATION, d.IMDEB_DESIGNATION) d, CONVERT(int, i.IMINS_COMMENTAIRE_PUBLIABLE) p FROM v2.EDI_IM_INSCRIPTION i JOIN v2.EDI_IM_LOT l ON l.IMLOT_ID_IMLOT = i.IMINS_ID_IMLOT JOIN v2.EDI_IM_DEBITEUR d ON d.IMDEB_ID_IMINS = i.IMINS_ID_IMINS ORDER BY i.IMINS_NUMERO_EDI"))
+        var lus = string.Join(" ; ", (await Lignes(cn, "SELECT l.IMLOT_NUMERO_EDI l, i.IMINS_NUMERO_EDI n, i.IMINS_TYPE_INSCRIPTION t, CONVERT(varchar(20), CONVERT(decimal(19, 2), i.IMINS_MONTANT_TOTAL)) m, d.IMDEB_CIVILITE c, ISNULL(d.IMDEB_DENOMINATION, d.IMDEB_DESIGNATION) d, CONVERT(int, i.IMINS_COMMENTAIRE_PUBLIABLE) p FROM v2.EDI_IM_INSCRIPTION i JOIN v2.EDI_IM_LOT l ON l.IMLOT_ID_IMLOT = i.IMINS_ID_IMLOT JOIN v2.EDI_IM_DEBITEUR d ON d.IMDEB_ID_IMINS = i.IMINS_ID_IMINS ORDER BY i.IMINS_NUMERO_EDI"))
             .Select(l => string.Join("/", l.Values)));
         exiger(recu.Pris && erreurs.Count == 0 && lus == "E9001/101/C/12345.67/PM/SOCIETE FICTIVE/0 ; E9001/102/C/12345.67/MME/FICTIF Jeanne/0 ; E9002/103/S/12345.67/PM/SOCIETE FICTIVE/1",
             $"inscriptions fabriquées : deux lots, une société, une personne, une sécurité sociale au commentaire publiable ({lus}) {string.Join(" | ", erreurs.Take(2))}");
@@ -91,6 +83,17 @@ internal static partial class BancDemat
             $"inscriptions fabriquées : créancier inconnu refusé et dit, sa voisine est écrite ({string.Join(" | ", erreurs)})");
         var illisible = await Recevoir("ceci n'est pas un fichier d'inscriptions"u8.ToArray(), "faux.rcv");
         exiger(!illisible.Pris && illisible.Messages.Count == 1 && await Combien(cxEdi, "edi.FluxEntrant WHERE Etat = 1") == 0, $"inscriptions fabriquées : un fichier illisible est refusé avec son motif ({string.Join(" | ", illisible.Messages)})");
+        // Le bordereau : ce que le créancier a envoyé quand on l'a, une étape vide sinon (RIG v2 : aucune ligne EDI_IM_ORIGINE).
+        async Task<int> Origines(string numero)
+        {
+            var id = Convert.ToString(await Scalaire(cn, $"SELECT Id FROM edi.InscriptionRecue WHERE NumeroEdi = '{numero}'"), CultureInfo.InvariantCulture)!;
+            var le = new DateTime(2026, 2, 10);
+            var xml = await FluxInscriptions.EnMasseAsync(bg, MoteurModelesHtml.Edition.Neuve("IM_BORD_INS_ACC", "EDIT_INSCR", "IM_INSCR", id, "", "", "", le), le, default);
+            return xml!.SelectNodes("//ETAPE[@LIBELLE='inscription IM origine']/OPERATION")!.Count;
+        }
+        await Jouer(cn, "UPDATE edi.InscriptionRecue SET CiviliteRecue = NULL, DesignationRecue = NULL, DenominationRecue = NULL, IdAdresseRecue = NULL, SirenRecu = NULL, DescriptionRecue = NULL, MontantRecu = NULL WHERE NumeroEdi = '102'");
+        var (avec, sans) = (await Origines("101"), await Origines("102"));
+        exiger(avec == 3 && sans == 0, $"bordereau d'une inscription reçue : l'envoi du créancier ({avec} opérations), rien quand il n'a rien envoyé ({sans})");
     }
 
     private static async Task ChiffresFabriquesAsync(string cxEdi, string cn, SqlConnection edi, SqlConnection bg, Action<bool, string> exiger)

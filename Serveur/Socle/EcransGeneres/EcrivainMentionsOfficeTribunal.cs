@@ -44,7 +44,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
     internal const string Mention = "EDI_MOF", Radiation = "EDI_ROF";
 
     /// <summary>Les lignes qu'une mention d'office attend (EdiMofRofPcEdiSortant._MofRofPcAExtraire) ; l'alias est « m ».</summary>
-    internal const string AInscrire = "ISNULL(m.EDIMOF_XML_GENERE, 0) = 0 AND ISNULL(m.EDIMOF_EP_SUPPRIME, 0) = 0 AND m.EDIMOF_DATE_EFFET <= @maintenant";
+    internal const string AInscrire = "m.EstInscrite = 0 AND m.EstEvenementSupprime = 0 AND m.DateEffet <= @maintenant";
 
     internal sealed record Attente(int Id, string Gestion, string NumeroPc, int IdEvenement, string Code, DateTime Effet, string Type, string Texte,
         DateTime? Jugement, int? Mois);
@@ -90,7 +90,7 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
                 faites.Add(message!);
                 traces.Add(trace!);
             }
-            await geste.EcrireAsync("UPDATE v2.EDI_MOF SET EDIMOF_XML_GENERE = 1, EDIMOF_DATE_EXTRACTION = @m WHERE EDIMOF_ID_EDIMOF = @id", ct,
+            await geste.EcrireAsync("UPDATE edi.MentionTransmise SET EstInscrite = 1, InscriteLe = @m WHERE Id = @id", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", ligne.Id));
             ecrites.Add(cle);
         }
@@ -105,16 +105,16 @@ internal sealed class EcrivainMentionsOfficeTribunal : IEcrivainEcran
     {
         var lignes = new List<Attente>();
         await using (var r = await geste.LireAsync($"""
-            SELECT m.EDIMOF_ID_EDIMOF, m.EDIMOF_NUM_GESTION, m.EDIMOF_NUM_PC, m.EDIMOF_ID_EVEPRO, m.EDIMOF_CODE_EVE_PRO, m.EDIMOF_DATE_EFFET, m.EDIMOF_TYPE_MOF,
-                   m.EDIMOF_TEXTE_MOF, m.EDIMOF_DATE_JUGEMENT, m.EDIMOF_DUREE_MENTION
-            FROM v2.EDI_MOF AS m WITH (UPDLOCK) WHERE m.EDIMOF_ID_EDIMOF IN ({string.Join(", ", ids)}) AND {AInscrire}
-            ORDER BY m.EDIMOF_NUM_GESTION, m.EDIMOF_DATE_EFFET, m.EDIMOF_ID_EDIMOF
+            SELECT m.Id, m.NumeroGestion, m.NumeroProcedure, m.IdEvenement, m.TypeEvenement, m.DateEffet, m.TypeMention,
+                   m.Texte, m.DateJugement, m.DureeMois
+            FROM edi.MentionTransmise AS m WITH (UPDLOCK) WHERE m.Id IN ({string.Join(", ", ids)}) AND {AInscrire}
+            ORDER BY m.NumeroGestion, m.DateEffet, m.Id
             """, ct, new SqlParameter("@maintenant", geste.Maintenant)))
             while (await r.ReadAsync(ct))
-                lignes.Add(new Attente(r.GetInt32(0), FormeLigne.Texte(r, "EDIMOF_NUM_GESTION"), FormeLigne.Texte(r, "EDIMOF_NUM_PC"), r.GetInt32(3),
-                    FormeLigne.Texte(r, "EDIMOF_CODE_EVE_PRO"), FormeLigne.DateDe(r, "EDIMOF_DATE_EFFET") ?? geste.Maintenant.Date,
-                    FormeLigne.Texte(r, "EDIMOF_TYPE_MOF"), r.GetString(7), FormeLigne.DateDe(r, "EDIMOF_DATE_JUGEMENT"),
-                    int.TryParse(FormeLigne.Texte(r, "EDIMOF_DUREE_MENTION"), NumberStyles.None, CultureInfo.InvariantCulture, out var mois) && mois > 0 ? mois : null));
+                lignes.Add(new Attente(r.GetInt32(0), FormeLigne.Texte(r, "NumeroGestion"), FormeLigne.Texte(r, "NumeroProcedure"), r["IdEvenement"] as int? ?? 0,
+                    FormeLigne.Texte(r, "TypeEvenement"), FormeLigne.DateDe(r, "DateEffet") ?? geste.Maintenant.Date,
+                    FormeLigne.Texte(r, "TypeMention"), r.GetString(7), FormeLigne.DateDe(r, "DateJugement"),
+                    r["DureeMois"] is int mois && mois > 0 ? mois : null));
         return lignes;
     }
 

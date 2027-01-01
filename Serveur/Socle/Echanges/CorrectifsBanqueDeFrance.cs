@@ -27,11 +27,11 @@ public static class CorrectifsBanqueDeFrance
     public const string CodeSiren = "CORR_SIREN_BDF_RCS", CodeEvenements = "CORR_EVN_BDF_RCS";
 
     private const string SansSiren = """
-        FROM rcs.Dossier AS d INNER JOIN v2.EDI_BDF_RCS AS e ON d.NumeroGestion = e.DBDRC_NUM_GESTION
-        WHERE e.DBDRC_ETAT = '2' AND d.Siren IS NOT NULL AND d.EstSirenProvisoire = 0 AND e.DBDRC_NUM_SIREN IS NULL
+        FROM rcs.Dossier AS d INNER JOIN edi.AvisBanqueFrance AS e ON d.NumeroGestion = e.NumeroGestion
+        WHERE e.Nature = N'Rcs' AND e.Etat = N'AEnvoyer' AND d.Siren IS NOT NULL AND d.EstSirenProvisoire = 0 AND e.Siren IS NULL
         """;
 
-    private const string Inconnus = "FROM v2.EDI_BDF_RCS AS e WHERE e.DBDRC_AVIS LIKE '%libellé inconnu%' AND e.DBDRC_DATE_ENVOI > CONVERT(datetime, '2014-02-20', 102)";
+    private const string Inconnus = "FROM edi.AvisBanqueFrance AS e WHERE e.Nature = N'Rcs' AND e.Texte LIKE N'%libellé inconnu%' AND e.EnvoyeLe > '20140220'";
 
     public static async Task<bool> ACorrigerAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
@@ -67,16 +67,16 @@ public static class CorrectifsBanqueDeFrance
 
     /// <summary>EdiCorrSirenBdfRcs.ExtraireRig : l'avis reçoit le SIREN de son dossier ; un flux le dit.</summary>
     public static Task<BilanExtraction> SirensAsync(SqlConnection baseGreffe, SqlConnection commune, string greffe, Func<DateTime> maintenant, CancellationToken ct)
-        => CorrigerAsync(baseGreffe, greffe, $"SELECT e.DBDRC_ID_DBDRC {SansSiren} ORDER BY d.DateImmatriculation DESC, e.DBDRC_ID_DBDRC;", async (id, tx) =>
+        => CorrigerAsync(baseGreffe, greffe, $"SELECT e.Id {SansSiren} ORDER BY d.DateImmatriculation DESC, e.Id;", async (id, tx) =>
         {
             var l = await AvisJudiciairesBanqueDeFrance.LireAsync(baseGreffe, tx, """
-                SELECT TOP (1) e.DBDRC_NUM_GESTION AS Gestion, d.Siren, d.DateImmatriculation AS Immat
-                FROM v2.EDI_BDF_RCS AS e INNER JOIN rcs.Dossier AS d ON d.NumeroGestion = e.DBDRC_NUM_GESTION
-                WHERE e.DBDRC_ID_DBDRC = @id AND e.DBDRC_NUM_SIREN IS NULL AND e.DBDRC_ETAT = '2' ORDER BY d.Id;
+                SELECT TOP (1) e.NumeroGestion AS Gestion, d.Siren, d.DateImmatriculation AS Immat
+                FROM edi.AvisBanqueFrance AS e INNER JOIN rcs.Dossier AS d ON d.NumeroGestion = e.NumeroGestion
+                WHERE e.Id = @id AND e.Siren IS NULL AND e.Etat = N'AEnvoyer' ORDER BY d.Id;
                 """, ct, ("@id", id));
             if (l is null) return;   // corrigé par un autre passage
             var reference = $"{l.T("Gestion")} | Siren : ??? (EDI_BDF_RCS) - {l.T("Siren")} (DOSSIER_RCS) | Immat. : {l.D("Immat"):dd/MM/yyyy} | Etat : A envoyer";
-            await ExecuterAsync(baseGreffe, tx, "UPDATE v2.EDI_BDF_RCS SET DBDRC_NUM_SIREN = @v WHERE DBDRC_ID_DBDRC = @id;", id, l.T("Siren"), ct);
+            await ExecuterAsync(baseGreffe, tx, "UPDATE edi.AvisBanqueFrance SET Siren = @v WHERE Id = @id;", id, l.T("Siren"), ct);
             var le = maintenant();
             await using var edi = (SqlTransaction)await commune.BeginTransactionAsync(ct);
             var flux = await FluxSortants.EcrireAsync(commune, edi, CodeSiren, greffe, id, EtatsFluxSortant.DansFichier, null, "TXT", reference, null, le, ct);
@@ -91,13 +91,13 @@ public static class CorrectifsBanqueDeFrance
 
     /// <summary>EdiCorrEvnEdiBdfRcs : l'extraction (le texte d'avant en flux) puis la construction (le texte corrigé en fichier, l'avis à renvoyer), avis par avis.</summary>
     public static Task<BilanExtraction> EvenementsAsync(SqlConnection baseGreffe, SqlConnection commune, string greffe, Func<DateTime> maintenant, CancellationToken ct)
-        => CorrigerAsync(baseGreffe, greffe, $"SELECT e.DBDRC_ID_DBDRC {Inconnus} ORDER BY e.DBDRC_ID_DBDRC;", async (id, tx) =>
+        => CorrigerAsync(baseGreffe, greffe, $"SELECT e.Id {Inconnus} ORDER BY e.Id;", async (id, tx) =>
         {
             var l = await AvisJudiciairesBanqueDeFrance.LireAsync(baseGreffe, tx,
-                "SELECT DBDRC_NUM_GESTION AS Gestion, DBDRC_AVIS AS Avis FROM v2.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC = @id;", ct, ("@id", id));
+                "SELECT NumeroGestion AS Gestion, Texte AS Avis FROM edi.AvisBanqueFrance WHERE Id = @id;", ct, ("@id", id));
             if (l is null) return;
             var corrige = await CorrigeAsync(baseGreffe, tx, l.T("Gestion"), l.T("Avis"), maintenant(), ct);
-            await ExecuterAsync(baseGreffe, tx, "UPDATE v2.EDI_BDF_RCS SET DBDRC_AVIS = @v, DBDRC_ETAT = CASE WHEN DBDRC_ETAT = '3' THEN '2' ELSE DBDRC_ETAT END WHERE DBDRC_ID_DBDRC = @id;",
+            await ExecuterAsync(baseGreffe, tx, "UPDATE edi.AvisBanqueFrance SET Texte = @v, Etat = CASE WHEN Etat = N'Envoye' THEN N'AEnvoyer' ELSE Etat END WHERE Id = @id;",
                 id, corrige, ct);
             var le = maintenant();
             await using var edi = (SqlTransaction)await commune.BeginTransactionAsync(ct);

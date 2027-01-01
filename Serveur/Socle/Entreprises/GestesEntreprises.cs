@@ -97,8 +97,8 @@ internal static class GestesEntreprises
         // Ses places d'instance et ses dettes visent ses identites, qui passent a la gardee avec elle (PersonnesRcs.ReunirAsync) : le journal les nomme.
         var parties = await LireAsync(cn, tx, $"SELECT Id FROM pcol.Partie WHERE {Citee("IdIdentite")} ORDER BY Id;", idAncienne, idGardee, ct);
         var debiteurs = await LireAsync(cn, tx, $"SELECT Id FROM rcs.PartieSurete WHERE Qualite = N'Debiteur' AND {Citee("IdIdentite")} ORDER BY Id;", idAncienne, idGardee, ct);
-        var ediIs = await ReporterV2Async(cn, tx, "EDI_IS_DEBITEUR", "ISDEB_ID_ISDEB", "ISDEB_ID_RPRTR", Citee("ISDEB_ID_RPRTR"), idAncienne, idGardee, ct);
-        var ediIm = await ReporterV2Async(cn, tx, "EDI_IM_DEBITEUR", "IMDEB_ID_IMDEB", "IMDEB_ID_RPRTR", Citee("IMDEB_ID_RPRTR"), idAncienne, idGardee, ct);
+        var ediIs = await ReporterAsync(cn, tx, "edi.DebiteurSurveille", "Id", "IdIdentite", Citee("IdIdentite"), idAncienne, idGardee, ct);
+        var ediIm = await ReporterAsync(cn, tx, "edi.DebiteurRecu", "Id", "IdIdentite", Citee("IdIdentite"), idAncienne, idGardee, ct);
         var ligne = await LigneEntrepriseAsync(cn, tx, idAncienne, ct);
         await PersonnesRcs.ReunirAsync(cn, tx, idAncienne, idGardee, ct);
 
@@ -223,14 +223,7 @@ internal static class GestesEntreprises
     /// <summary>« <paramref name="colonne"/> vise l'entreprise rapprochée (ou quittée), sous n'importe lequel de ses noms ».</summary>
     private static string Citee(string colonne) => PersonnesRcs.MemePersonne(colonne, "@ancienne");
 
-    /// <summary>Reporte sur <c>@gardee</c> la colonne <paramref name="colonne"/> des lignes de <c>v2.<paramref name="table"/></c> que
-    /// <paramref name="ou"/> désigne ; rend leurs clés. Sans la table : rien.</summary>
-    private static async Task<int[]> ReporterV2Async(SqlConnection cn, SqlTransaction tx, string table, string cle, string colonne, string ou,
-                                                     int ancienne, int gardee, CancellationToken ct, params (string Nom, int Valeur)[] autres)
-        => await LectureEntreprises.TableV2Async(cn, tx, table, ct)
-            ? await ReporterAsync(cn, tx, $"v2.[{table}]", cle, colonne, ou, ancienne, gardee, ct, autres)
-            : [];
-
+    /// <summary>Reporte sur <c>@gardee</c> la colonne <paramref name="colonne"/> des lignes de <paramref name="table"/> que <paramref name="ou"/> désigne ; rend leurs clés.</summary>
     private static Task<int[]> ReporterAsync(SqlConnection cn, SqlTransaction tx, string table, string cle, string colonne, string ou,
                                              int ancienne, int gardee, CancellationToken ct, params (string Nom, int Valeur)[] autres)
         => LireAsync(cn, tx, $"""

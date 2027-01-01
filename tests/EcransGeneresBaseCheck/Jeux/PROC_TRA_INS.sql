@@ -58,4 +58,5 @@ INSERT INTO rcs.FormaliteSurete (IdSurete, DateEffet, Texte, NumeroRegistre, Nat
 INSERT INTO rcs.FormaliteSurete (IdSurete, DateEffet, Texte, NumeroRegistre, Nature, Ordre, TypeMention) VALUES (1106001, ''20260510'', ''Mention du banc'', ''26e0920012'', ''Mention'', 1, NULL);
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdSurete, Nom, CreeLe) VALUES
     (1106701, ''26911060701'', ''V'', ''XINS'', 0, 1106001, ''DEPART DU BANC (511060301)'', ''20260504'');
-INSERT INTO v2.EDI_IM_INSCRIPTION (IMINS_ID_IMINS, IMINS_ID_IMLOT, IMINS_ID_INSCR, IMINS_ETAT_TRAITEMENT) VALUES (1106801, 0, 1106004, ''V'');');
+INSERT INTO jeu.LotInscriptionV2 (IMLOT_ID_IMLOT, IMLOT_ID_IMCRN, IMLOT_ETAT_TRAITEMENT) VALUES (1106800, 1101401, ''E'');
+INSERT INTO jeu.InscriptionRecueV2 (IMINS_ID_IMINS, IMINS_ID_IMLOT, IMINS_ID_INSCR, IMINS_ETAT_TRAITEMENT) VALUES (1106801, 1106800, 1106004, ''V'');');

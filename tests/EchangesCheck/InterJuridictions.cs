@@ -356,7 +356,6 @@ internal static partial class BancDemat
             await StructureV2Async(cn, [t]);
             await CopierLignes(source, cn, "dbo." + t, "1 = 1", "v2." + t);
         }
-        if (tables.Contains("EXPERIAN_HISTO_CENTRALISATION")) await Jouer(cn, "CREATE INDEX IX_Essai_Historique ON v2.EXPERIAN_HISTO_CENTRALISATION (EXPHC_INSTN_ID_INSTN)");
     }
 
     /// <summary>Les tables de RIG v2 telles que <paramref name="source"/> les définit (numéros automatiques et version de ligne compris), sans contrainte.</summary>

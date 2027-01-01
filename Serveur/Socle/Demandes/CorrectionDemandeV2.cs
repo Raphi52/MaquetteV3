@@ -132,8 +132,8 @@ internal static class CorrectionDemandeV2
 
     private static async Task<bool> BrisAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        if (!(await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "v2.BRIS_NOTIF", ct)).Contains("BRSNTF_ID_DMND")) return false;
-        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.BRIS_NOTIF WHERE BRSNTF_ID_DMND = @id", ct, new SqlParameter("@id", id));
+        if (!(await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, "edi.NotificationBris", ct)).Contains("IdDemande")) return false;
+        await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM edi.NotificationBris WHERE IdDemande = @id", ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct);
     }
 

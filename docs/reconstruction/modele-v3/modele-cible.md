@@ -2400,7 +2400,6 @@ erDiagram
     rcs_Identite |o--o{ NotificationGreffe : "IdIdentiteMandataire"
     fac_Encaissement |o--o{ NotificationGreffe : "IdEncaissement"
     NotificationGreffe ||--o{ NotificationObjet : "IdNotification"
-    NotificationGreffe ||--o{ NotificationChangement : "IdNotification"
     rcs_Demande |o--o{ NotificationBris : "IdDemande"
     CreancierEmetteur ||--o{ LotInscription : "IdCreancierEmetteur"
     rcs_Demande |o--o{ LotInscription : "IdDemande"
@@ -2474,11 +2473,6 @@ erDiagram
         int Id PK
         int IdNotification FK, UK
         nvarchar TypeNotification UK
-    }
-    NotificationChangement {
-        int Id PK
-        int IdNotification FK, UK
-        nvarchar Information UK
     }
     NotificationBris {
         int Id PK
@@ -2559,7 +2553,6 @@ erDiagram
 | `edi.MentionTransmise` | une mention d'office transmise au greffe du siège | `IdEvenement` | IdEvenement → `pcol.Evenement`?, IdNotification → `edi.NotificationGreffe`? | TypeMention | DateEffet, DateJugement, ExtraiteLe |
 | `edi.NotificationGreffe` | une notification envoyée à un autre greffe ou reçue de lui | `Domaine`, `Identifiant` | IdAction → `rcs.Action`?, IdProcedure → `pcol.ProcedureCollective`?, IdEvenement → `pcol.Evenement`?, IdDossier → `rcs.Dossier`?, IdIdentite → `rcs.Identite`?, IdIdentiteMandataire → `rcs.Identite`?, IdEncaissement → `fac.Encaissement`? | Domaine : Rcs, Judiciaire ; TypeNotification ; Etat borné ; Greffe | GenereeLe, EnvoyeeLe, RecueLe, TraiteeLe |
 | `edi.NotificationObjet` | un objet d'une notification, avec sa date d'effet | `IdNotification`, `TypeNotification` | IdNotification → `edi.NotificationGreffe`, IdAdresseOrigine → `rcs.Adresse`? | TypeNotification | DateEffet |
-| `edi.NotificationChangement` | une information changée, avant et après | `IdNotification`, `Information` | IdNotification → `edi.NotificationGreffe` | Information bornée (18 valeurs) | DateEffet |
 | `edi.NotificationBris` | une notification reçue des registres européens | `IdentifiantBris` | IdDemande → `rcs.Demande`?, IdDocument → `doc.Document`? | Etat borné | RecueLe, TraiteeLe |
 | `edi.LotInscription` | un envoi groupé d'inscriptions de sûretés d'un créancier | `NumeroEdi` | IdCreancierEmetteur → `edi.CreancierEmetteur`, IdDemande → `rcs.Demande`?, IdFacture → `fac.Facture`? | Etat borné | RecuLe |
 | `edi.InscriptionRecue` | une inscription d'un lot, telle que reçue et telle qu'inscrite | `IdLotInscription`, `NumeroEdi` | IdLotInscription → `edi.LotInscription`, IdSurete → `rcs.Surete`?, IdDemande → `rcs.Demande`?, IdIdentiteCreancier → `rcs.Identite`? | TypeSurete, MotifRejetInscription ; Etat borné | DateInscription, DateExpiration ; montants decimal(19,4) |
@@ -2580,10 +2573,11 @@ erDiagram
 | `edi.LiasseDestinataire` | `CFE_LIASSE_XML`, `CFE_LOT_DESTINATAIRE` | Destinataires des liasses de l'ancien format. | 0 |
 | `edi.AvisInsee` | `AVISIR`, `AVISIR_HISTO` | Avis reçu de l'INSEE sur un SIREN, 2 lecteurs ; réuni avec AVISIR_HISTO, de même forme. | 2 |
 | `edi.AvisBanqueFrance` | `EDI_BDF_RCS`, `EDI_BDF` | Avis RCS envoyé à la Banque de France (V3 déjà branchée, 2 lecteurs) : Nature = Rcs. | 4 |
-| `edi.NotificationGreffe` | `NOTIFICATION_RCS_XML`, `NOTIFICATION_RCS`, `NOTIFICATION_JUD_XML`, `NOTIFICATION_RCS_XML_DOSSIER`, `NOTIFICATION_RCS_XML_MANDATAIRE` | Une ligne = une notification à un autre greffe. Réunie avec les notifications judiciaires (9 colonnes de suivi de même nom). | 7 |
-| `edi.NotificationChangement` | `NOTIFICATION_RCS_XML_DETAIL` | 46 colonnes « avant, après, date » de 18 informations : une ligne par information changée au lieu de colonnes presque toutes vides. | 0 |
+| `edi.NotificationGreffe` | `NOTIFICATION_RCS_XML`, `NOTIFICATION_RCS`, `NOTIFICATION_JUD_XML`, `NOTIFICATION_RCS_XML_DETAIL`, `NOTIFICATION_RCS_XML_MANDATAIRE` | Une ligne = une notification à un autre greffe. Réunie avec les notifications judiciaires (9 colonnes de suivi de même nom). | 7 |
 | `edi.InscriptionRecue` | `EDI_IM_INSCRIPTION`, `EDI_IM_ORIGINE` | Une inscription reçue dans un lot, réunie avec EDI_IM_ORIGINE (88 678 pour 88 678). | 0 |
-| `edi.DebiteurSurveille` | `DEBITEUR_TRANSCOD_NUMDEB`, `EDI_IS_DEBITEUR` | Une ligne = une société surveillée pour un client ; reçoit son numéro d'échange. | 0 |
+| `edi.DebiteurSurveille` | `EDI_IS_DEBITEUR` | Une ligne = une société surveillée pour un client. | 0 |
+| `edi.SocieteSurveillee` | `DEBITEUR_TRANSCOD_NUMDEB` | Le numéro sous lequel les partenaires connaissent une entreprise à une adresse. | 2 |
+| `edi.EvenementTransmis` | `EXPERIAN_HISTO_CENTRALISATION` | Un événement d'instance déjà transmis, et son rang chez le partenaire. | 2 |
 | `edi.EquivalenceCode` | `CODE_EDI_BODACC_JUDICIAIRE`, `CODE_MOTIF_IFG`, `CODE_MOTIF_INPI`, `CODE_EDI_JAL_JUDICIAIRE`, `DEMAT_GEIDE_PARAMETRAGE`, `TYPE_MENTION_BDF`, `EDI_IS_CATALOGUE`, `EXPERIAN_CORRESP_EDI`, `EXPERIAN_PARAM_IP`, `CODE_EVENEMENT_EXPERIAN`, `INFOGREFFE_J22`, `INFOGREFFE_J29`, `INFOGREFFE_J32`, `TYPE_NOTIF_EVENEMENT` | Équivalences de codes avec un partenaire : quatorze petites tables de même forme (code RIG, code partenaire, libellé), une seule. | 3 |
 | `edi.FluxEntrant` | `EDI_DOSSIER` | Demande contenue dans un fichier reçu : la V3 a déjà cette table (EDI-068), son lecteur suit. | 1 |
 | `edi.FichierEntrant` | `EDI_FICHIER` | Fichier reçu d'un partenaire : la V3 a déjà cette table (EDI-068). | 0 |

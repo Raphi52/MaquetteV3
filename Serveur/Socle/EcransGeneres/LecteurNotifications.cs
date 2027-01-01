@@ -26,8 +26,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// DMTNTF_DATE_CREATION pour les recues (type « RECEPTION », OPE_RECHERCHE_NOTIFS_RECUES.cs:46 et l. 356-364). Ordre de la
 /// V2 : la date de reception, croissante (l. 216 et l. 351) ; ici le numero departage.
 /// Dans la base V3, ACTION_RCS est rcs.Action, DOSSIER_RCS rcs.Dossier ; la designation est celle de la fiche
-/// rcs.Identite du dossier (la V2 la recompose depuis INSCRIT_PM et INSCRIT_PP, l. 72 et l. 185) ; les autres tables
-/// sont les tables V2 telles quelles (v2.*).
+/// rcs.Identite du dossier (la V2 la recompose depuis INSCRIT_PM et INSCRIT_PP, l. 72 et l. 185) ; les emises, RCS et
+/// judiciaires, sont edi.NotificationGreffe (EDI-030), les recues les tables V2 telles quelles (v2.*).
 ///
 /// GROUPES : le bloc de la requete -- emises RCS « Émises (RCS) », emises judiciaires « Émises (judiciaire) », recues
 /// « Reçues ».
@@ -38,7 +38,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   emise a l'etat 2 « A envoyer »                 -> EnCours « En cours » : generee, l'envoi est au traitement EDI (0) ;
 ///   emise a l'etat 5 « Refuse Greffe » ou 8 « Erreur envoi »
 ///                                                  -> AFaire « À traiter » : refusee par le greffe destinataire ou non
-///                                                     partie, le motif (NTFXML_LIBELLE_REJET, NTFJUDXML_ERREUR) affiche ;
+///                                                     partie, le motif (edi.NotificationGreffe.Motif) affiche ;
 ///   recue a l'etat 1 « En Attente » ou 8 « Erreur envoi »
 ///                                                  -> AFaire « À traiter » : le greffe ne l'a pas encore traitee.
 /// Les etats que seule la RECHERCHE fait entrer (critere « État », lot 6 du plan-676a4b19), libelles de ETAT_TRAITMENT et
@@ -58,33 +58,33 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
     // Bloc : 0 emises RCS, 1 emises judiciaires, 2 recues (l'ordre d'affichage, et le groupe de la ligne).
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
-        FROM (SELECT 0 AS Bloc, n.NTFXML_ID_NTFXML AS Identifiant, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif,
+        FROM (SELECT 0 AS Bloc, n.Identifiant, n.TypeNotification AS TypeNotif,
                      CAST(NULL AS varchar(10)) AS NumPc, e.Denomination AS Designation, s.NumeroGestion AS NumGestion,
-                     n.NTFXML_CODE_GREFFE AS CodeGreffe, n.NTFXML_DATE_GENERATION AS DateFiltre, n.NTFXML_DATE_ENVOI AS DateEnvoi,
-                     n.NTFXML_DATE_RECEPTION AS DateReception, n.NTFXML_ETAT_TRAITMENT AS CodeEtat,
-                     t.Libelle AS LibelleEtat, LEFT(n.NTFXML_LIBELLE_REJET, 160) AS Rejet
-              FROM v2.NOTIFICATION_RCS_XML AS n
-              JOIN rcs.Action AS a ON a.Id = n.NTFXML_ID_ACTRC
+                     n.CodeGreffe, n.CreeLe AS DateFiltre, n.EnvoyeeLe AS DateEnvoi,
+                     n.RecueLe AS DateReception, n.Etat AS CodeEtat,
+                     t.Libelle AS LibelleEtat, LEFT(n.Motif, 160) AS Rejet
+              FROM edi.NotificationGreffe AS n
+              JOIN rcs.Action AS a ON a.Id = n.IdAction
               JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
-              JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = n.NTFXML_ETAT_TRAITMENT
+              JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = n.Etat
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-              WHERE /*etat-rcs*/
-                AND n.NTFXML_DATE_GENERATION >= @debut AND n.NTFXML_DATE_GENERATION < @finExclue /*rcs*/
+              WHERE n.Domaine = N'Rcs' AND /*etat-rcs*/
+                AND n.CreeLe >= @debut AND n.CreeLe < @finExclue /*rcs*/
               UNION ALL
-              SELECT 1, j.NTFJUDXML_ID_NTFJUDXML, j.NTFJUDXML_TYPE_NOTIFICATION, pc.NumeroProcedure AS PRCLL_NUM_PC,
+              SELECT 1, j.Identifiant, j.TypeNotification, pc.NumeroProcedure AS PRCLL_NUM_PC,
                      COALESCE(NULLIF(e.Denomination, ''), NULLIF(LTRIM(RTRIM(ni.Denomination)), ''),
                               LTRIM(RTRIM(ISNULL(ni.NomUsage, '') + ' ' + ISNULL(ni.Prenoms, '')))),
-                     COALESCE(s.NumeroGestion, ni.Numero), j.NTFJUDXML_CODE_GREFFE, j.NTFJUDXML_DATE_GENERATION,
-                     j.NTFJUDXML_DATE_ENVOI, j.NTFJUDXML_DATE_RECEPTION, j.NTFJUDXML_ETAT_TRAITMENT, t.Libelle,
-                     LEFT(j.NTFJUDXML_ERREUR, 160)
-              FROM v2.NOTIFICATION_JUD_XML AS j
-              LEFT JOIN rcs.Dossier AS s ON s.Id = j.NTFJUDXML_ID_DSRCS
+                     COALESCE(s.NumeroGestion, ni.Numero), j.CodeGreffe, j.CreeLe,
+                     j.EnvoyeeLe, j.RecueLe, j.Etat, t.Libelle,
+                     LEFT(j.Motif, 160)
+              FROM edi.NotificationGreffe AS j
+              LEFT JOIN rcs.Dossier AS s ON s.Id = j.IdDossier AND s.Genre = N'Rcs'
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-              LEFT JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = j.NTFJUDXML_ETAT_TRAITMENT
-              LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = j.NTFJUDXML_ID_PRCLL
-              LEFT JOIN rcs.NonInscrit AS ni ON ni.Id = j.NTFJUDXML_ID_NINSC
-              WHERE /*etat-jud*/
-                AND j.NTFJUDXML_DATE_GENERATION >= @debut AND j.NTFJUDXML_DATE_GENERATION < @finExclue /*jud*/
+              LEFT JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = j.Etat
+              LEFT JOIN pcol.ProcedureCollective AS pc ON pc.Id = j.IdProcedure
+              LEFT JOIN rcs.NonInscrit AS ni ON ni.IdDossier = j.IdDossier
+              WHERE j.Domaine = N'Judiciaire' AND /*etat-jud*/
+                AND j.CreeLe >= @debut AND j.CreeLe < @finExclue /*jud*/
               UNION ALL
               SELECT 2, r.DMTNTF_ID_DMTNTF, r.DMTNTF_TYPE_NOTIF, NULL, e.Denomination,
                      ISNULL(s.NumeroGestion, r.DMTNTF_NUM_GESTION), r.DMTNTF_CODE_GREFFE_EMETTEUR, r.DMTNTF_DATE_CREATION,
@@ -100,7 +100,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         """;
 
     // Les etats coches a l'ouverture (en tete du fichier).
-    private const string EtatsRcs = "n.NTFXML_ETAT_TRAITMENT IN ('2', '5', '8')", EtatsJud = "j.NTFJUDXML_ETAT_TRAITMENT IN ('2', '5', '8')",
+    private const string EtatsRcs = "n.Etat IN ('2', '5', '8')", EtatsJud = "j.Etat IN ('2', '5', '8')",
                          EtatsRecues = "r.DMTNTF_ETAT_TRAITEMENT IN ('1', '8')";
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -146,15 +146,15 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         var (rcs, jud, recue) = ("", "", "");
         if (recherche.Critere(CritereGreffe) is { } greffe)
         {
-            rcs += " AND n.NTFXML_CODE_GREFFE = @greffe";
-            jud += " AND j.NTFJUDXML_CODE_GREFFE = @greffe";
+            rcs += " AND n.CodeGreffe = @greffe";
+            jud += " AND j.CodeGreffe = @greffe";
             recue += " AND r.DMTNTF_CODE_GREFFE_EMETTEUR = @greffe";
             parametres.Add(new SqlParameter("@greffe", greffe.Trim()));
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            rcs += " AND (CONVERT(varchar(20), n.NTFXML_ID_NTFXML) = @tn OR e.Denomination LIKE @tl OR s.NumeroGestion = @tn)";
-            jud += " AND (CONVERT(varchar(20), j.NTFJUDXML_ID_NTFJUDXML) = @tn OR e.Denomination LIKE @tl OR ni.Denomination LIKE @tl " +
+            rcs += " AND (CONVERT(varchar(20), n.Identifiant) = @tn OR e.Denomination LIKE @tl OR s.NumeroGestion = @tn)";
+            jud += " AND (CONVERT(varchar(20), j.Identifiant) = @tn OR e.Denomination LIKE @tl OR ni.Denomination LIKE @tl " +
                    "OR s.NumeroGestion = @tn OR ni.Numero = @tn OR pc.NumeroProcedure = @tn)";
             recue += " AND (CONVERT(varchar(20), r.DMTNTF_ID_DMTNTF) = @tn OR e.Denomination LIKE @tl OR ISNULL(s.NumeroGestion, r.DMTNTF_NUM_GESTION) = @tn)";
             parametres.Add(new SqlParameter("@tn", CriteresConsultation.Numero(recherche.Texte)));
@@ -172,30 +172,30 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
 
     // La fiche d'une notification : son bloc (E emise RCS, J emise judiciaire, R recue) et son numero.
     private static readonly string FicheRcs = $"""
-        SELECT n.NTFXML_ID_NTFXML AS Identifiant, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif, n.NTFXML_CODE_GREFFE AS CodeGreffe,
-               n.NTFXML_DATE_ENVOI AS DateEnvoi, n.NTFXML_DATE_RECEPTION AS DateReception, s.NumeroGestion AS Dossier,
-               e.Denomination AS Designation, COALESCE(t.Libelle, n.NTFXML_ETAT_TRAITMENT) AS Etat,
-               n.NTFXML_LIBELLE_REJET AS Motif
-        FROM v2.NOTIFICATION_RCS_XML AS n
-        LEFT JOIN rcs.Action AS a ON a.Id = n.NTFXML_ID_ACTRC
+        SELECT n.Identifiant, n.TypeNotification AS TypeNotif, n.CodeGreffe,
+               n.EnvoyeeLe AS DateEnvoi, n.RecueLe AS DateReception, s.NumeroGestion AS Dossier,
+               e.Denomination AS Designation, COALESCE(t.Libelle, n.Etat) AS Etat,
+               n.Motif
+        FROM edi.NotificationGreffe AS n
+        LEFT JOIN rcs.Action AS a ON a.Id = n.IdAction
         LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = n.NTFXML_ETAT_TRAITMENT
-        WHERE n.NTFXML_ID_NTFXML = @id
+        LEFT JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = n.Etat
+        WHERE n.Domaine = N'Rcs' AND n.Identifiant = @id
         """;
 
     private static readonly string FicheJud = $"""
-        SELECT j.NTFJUDXML_ID_NTFJUDXML AS Identifiant, j.NTFJUDXML_TYPE_NOTIFICATION AS TypeNotif, j.NTFJUDXML_CODE_GREFFE AS CodeGreffe,
-               j.NTFJUDXML_DATE_ENVOI AS DateEnvoi, j.NTFJUDXML_DATE_RECEPTION AS DateReception,
+        SELECT j.Identifiant, j.TypeNotification AS TypeNotif, j.CodeGreffe,
+               j.EnvoyeeLe AS DateEnvoi, j.RecueLe AS DateReception,
                COALESCE(s.NumeroGestion, ni.Numero) AS Dossier,
                COALESCE(NULLIF(e.Denomination, ''), NULLIF(LTRIM(RTRIM(ni.Denomination)), '')) AS Designation,
-               COALESCE(t.Libelle, j.NTFJUDXML_ETAT_TRAITMENT) AS Etat, j.NTFJUDXML_ERREUR AS Motif
-        FROM v2.NOTIFICATION_JUD_XML AS j
-        LEFT JOIN rcs.Dossier AS s ON s.Id = j.NTFJUDXML_ID_DSRCS
+               COALESCE(t.Libelle, j.Etat) AS Etat, j.Motif
+        FROM edi.NotificationGreffe AS j
+        LEFT JOIN rcs.Dossier AS s ON s.Id = j.IdDossier AND s.Genre = N'Rcs'
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN rcs.NonInscrit AS ni ON ni.Id = j.NTFJUDXML_ID_NINSC
-        LEFT JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = j.NTFJUDXML_ETAT_TRAITMENT
-        WHERE j.NTFJUDXML_ID_NTFJUDXML = @id
+        LEFT JOIN rcs.NonInscrit AS ni ON ni.IdDossier = j.IdDossier
+        LEFT JOIN {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t ON t.Code = j.Etat
+        WHERE j.Domaine = N'Judiciaire' AND j.Identifiant = @id
         """;
 
     private const string FicheRecue = """

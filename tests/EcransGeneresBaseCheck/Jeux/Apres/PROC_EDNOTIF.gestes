@@ -9,7 +9,7 @@ resultat: fait
 message: Liste des notifications à régler (2 notifications, 7,46 €) dans la file des éditions. 1 ligne refusée, en rouge.
 erreur: ligne 2476807 = Cette notification est d'un greffe EDI : cochez-la dans la liste des greffes EDI.
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'EDNOTIF' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_ListeNotif.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="7.46"%' => 1
-controle: SELECT COUNT(*) FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML IN (2476801, 2476802, 2476807) AND NTFXML_ID_ENCMT IS NULL => 2
+controle: SELECT COUNT(*) FROM jeu.NotificationRegistreV2 WHERE NTFXML_ID_NTFXML IN (2476801, 2476802, 2476807) AND NTFXML_ID_ENCMT IS NULL => 2
 ---
 # 2. « Chèques de paiement », mode normal : une lettre-chèque par notification, n° 7300 (saisi ; banque BQ22) et 7301 (ordre croissant :
 # EXPRESSO_LC_ORDRE_NUM absent). Pour chaque greffe, le client divers créé (« Client créé automatiquement par les LC des notifications », type D,
@@ -25,7 +25,7 @@ resultat: fait
 contient: 2 lettres-chèques, n° 7300 à 7301 (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 2 notifications réglées pour 7,46 €, encaissements n°
 contient: Prochaine lettre-chèque : n° 7302. Les lettres-chèques sont dans la file des éditions.
 controle: SELECT COUNT(*) FROM fac.Encaissement WHERE Origine = 'NTF' AND ModePaiement = 'L22RBT' AND NomPayeur = 'GTC BANC' AND NomBanque = 'BANQUE DES LETTRES 22' AND DateEncaissement = CAST(CAST(GETDATE() AS date) AS datetime) AND Commentaire IS NULL AND NumeroRemise IS NULL AND ((NumeroTitre = '7300' AND Montant = -3.83) OR (NumeroTitre = '7301' AND Montant = -3.63)) => 2
-controle: SELECT COUNT(*) FROM v2.NOTIFICATION_RCS_XML AS n INNER JOIN fac.Encaissement AS e ON e.Id = n.NTFXML_ID_ENCMT INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient WHERE c.BlocNotes = 'Client créé automatiquement par les LC des notifications' AND v.Montant = e.Montant AND v.DateVentilation = CAST(CAST(GETDATE() AS date) AS datetime) AND v.IdPayeur IS NULL AND ((n.NTFXML_ID_NTFXML = 2476801 AND v.IdAffaire = 2476401 AND c.Nom = 'TGI DE BANC NORD') OR (n.NTFXML_ID_NTFXML = 2476802 AND v.IdAffaire = 2476402 AND c.Nom = 'TC DE BANC SUD')) => 2
+controle: SELECT COUNT(*) FROM jeu.NotificationRegistreV2 AS n INNER JOIN fac.Encaissement AS e ON e.Id = n.NTFXML_ID_ENCMT INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient WHERE c.BlocNotes = 'Client créé automatiquement par les LC des notifications' AND v.Montant = e.Montant AND v.DateVentilation = CAST(CAST(GETDATE() AS date) AS datetime) AND v.IdPayeur IS NULL AND ((n.NTFXML_ID_NTFXML = 2476801 AND v.IdAffaire = 2476401 AND c.Nom = 'TGI DE BANC NORD') OR (n.NTFXML_ID_NTFXML = 2476802 AND v.IdAffaire = 2476402 AND c.Nom = 'TC DE BANC SUD')) => 2
 controle: SELECT COUNT(*) FROM fac.ClientNomme AS c INNER JOIN fac.AdresseDeClient AS a ON a.IdClient = c.Id WHERE c.BlocNotes = 'Client créé automatiquement par les LC des notifications' AND c.Type = 'D' AND c.Statut = 'A' AND c.NumeroCompte = '41100100' AND c.ModePaiement = 'CH' AND c.ReleveFacture = 1 AND c.Abrege = 'DI' + RIGHT('00000000' + CAST(c.Id AS varchar(10)), 8) AND a.ParDefaut = 1 AND a.TypeAdresse = 'P' AND a.Pays = 'FRA' AND a.IdAdresse IS NOT NULL AND ((c.Nom = 'TGI DE BANC NORD' AND a.LigneAdresse = '12 rue DES NOTIFICATIONS' AND a.CodePostal = '59000' AND a.Localite = 'LILLE') OR (c.Nom = 'TC DE BANC SUD' AND a.LigneAdresse = '4 rue DU MIDI' + CHAR(13) + CHAR(10) + 'B.P. 24' AND a.CodePostal = '13001' AND a.Localite = 'MARSEILLE CEDEX 01')) => 2
 controle: SELECT COUNT(*) FROM rcs.Adresse WHERE NumeroVoie = '12' AND TypeVoie = 'R24' AND NomVoie = 'DES NOTIFICATIONS' AND CodePostal = '59000' AND Localite = 'LILLE' AND Pays = 'FRA' => 1
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 7302
@@ -42,7 +42,7 @@ valeur: Banque de remboursement = BQ22
 resultat: fait
 contient: Virement (BQ22 - BANQUE DES LETTRES 22 (L22RBT)) : 2 notifications réglées pour 8,04 €, encaissement n°
 controle: SELECT COUNT(*) FROM fac.Encaissement WHERE Origine = 'NTF' AND ModePaiement = 'L22RBT' AND Montant = -8.04 AND NumeroTitre IS NULL AND Commentaire = 'TC DE BANC EST' AND NomPayeur = 'GTC BANC' => 1
-controle: SELECT COUNT(*) FROM v2.NOTIFICATION_RCS_XML AS n INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = n.NTFXML_ID_ENCMT INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE e.Montant = -8.04 AND v.IdClient = 2209202 AND v.Montant = -4.02 AND ((n.NTFXML_ID_NTFXML = 2476807 AND v.IdAffaire = 2476407) OR (n.NTFXML_ID_NTFXML = 2476808 AND v.IdAffaire = 2476408)) => 2
+controle: SELECT COUNT(*) FROM jeu.NotificationRegistreV2 AS n INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = n.NTFXML_ID_ENCMT INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE e.Montant = -8.04 AND v.IdClient = 2209202 AND v.Montant = -4.02 AND ((n.NTFXML_ID_NTFXML = 2476807 AND v.IdAffaire = 2476407) OR (n.NTFXML_ID_NTFXML = 2476808 AND v.IdAffaire = 2476408)) => 2
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 7302
 ---
 # 4. « Supprimer » (cmdSupprimer_Click :2219-2224) : 2476809 (à régler, NULL) passe à 1.
@@ -50,14 +50,14 @@ geste: Agir Supprimer
 ids: 2476809
 resultat: fait
 message: 1 lettre-chèque supprimée : affaire 2476409.
-controle: SELECT NTFXML_ID_ENCMT FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = 2476809 => 1
+controle: SELECT NTFXML_ID_ENCMT FROM jeu.NotificationRegistreV2 WHERE NTFXML_ID_NTFXML = 2476809 => 1
 ---
 # 5. « Supprimer » une notification d'un greffe EDI (E243) à NULL : passe à 1 aussi (WHERE … IS NULL OR = 0, :2223).
 geste: Agir Supprimer
 ids: 2476810
 resultat: fait
 message: 1 lettre-chèque supprimée : affaire 2476410.
-controle: SELECT NTFXML_ID_ENCMT FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = 2476810 => 1
+controle: SELECT NTFXML_ID_ENCMT FROM jeu.NotificationRegistreV2 WHERE NTFXML_ID_NTFXML = 2476810 => 1
 ---
 # 6. « Rétablir » (cmdRetablir_Click :1865-1869) : 2476805 et 2476809 reviennent à régler (NULL) ; 2476810, d'un greffe EDI, n'est pas du même
 # mode (en rouge) et reste supprimée.
@@ -66,13 +66,13 @@ ids: 2476805,2476809,2476810
 resultat: fait
 message: 2 lettres-chèques rétablies : affaire 2476405, affaire 2476409. 1 ligne refusée, en rouge.
 erreur: ligne 2476810 = Cette notification est d'un greffe EDI : cochez-la dans la liste des greffes EDI.
-controle: SELECT COUNT(*) FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML IN (2476805, 2476809) AND NTFXML_ID_ENCMT IS NULL => 2
-controle: SELECT NTFXML_ID_ENCMT FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = 2476810 => 1
+controle: SELECT COUNT(*) FROM jeu.NotificationRegistreV2 WHERE NTFXML_ID_NTFXML IN (2476805, 2476809) AND NTFXML_ID_ENCMT IS NULL => 2
+controle: SELECT NTFXML_ID_ENCMT FROM jeu.NotificationRegistreV2 WHERE NTFXML_ID_NTFXML = 2476810 => 1
 ---
 # 7. « Rétablir » en mode EDI : 2476810 revient à 0 (IIf(binModeEDI, "0", "NULL"), :1866).
 geste: Agir Rétablir
 ids: 2476810
 resultat: fait
 message: 1 lettre-chèque rétablie : affaire 2476410.
-controle: SELECT NTFXML_ID_ENCMT FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = 2476810 => 0
+controle: SELECT NTFXML_ID_ENCMT FROM jeu.NotificationRegistreV2 WHERE NTFXML_ID_NTFXML = 2476810 => 0
 ---
