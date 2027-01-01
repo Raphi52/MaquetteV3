@@ -61,6 +61,13 @@ try
     await using (var b = await BaseJetable.CreerAsync("BaseJetableCheck"))
     {
         nomCree = b.Nom;
+        await using (var reglage = new SqlConnection(master))
+        {
+            await reglage.OpenAsync();
+            await using var lire = new SqlCommand("SELECT delayed_durability_desc FROM sys.databases WHERE name = @n;", reglage);
+            lire.Parameters.AddWithValue("@n", nomCree);
+            Exiger((string?)await lire.ExecuteScalarAsync() == "FORCED", "la base jetable n'attend pas le disque a chaque validation (DELAYED_DURABILITY = FORCED)");
+        }
         Exiger(!await BaseJetable.ExisteAsync(ancien) && !await BaseJetable.ExisteAsync(instantane),
             "1. une base de banc de 3 jours et son instantane sont supprimes a la creation suivante");
         Exiger(!await BaseJetable.ExisteAsync(repDeBanc), "1. une copie de repetition faite depuis un banc, de 3 jours, est supprimee");

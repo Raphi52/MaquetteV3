@@ -100,7 +100,9 @@ public sealed class BaseJetable : IAsyncDisposable
         {
             await SupprimerRestesAsync(cn, ct);
             await SupprimerSauvegardesAsync(cn, Prefixe, anciennes: true, ct);
-            await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation};", cn) { CommandTimeout = 0 };   // comme la suppression : sur le serveur partage charge, plus de 30 s (24/12/2026, trois bancs coupes)
+            // Validation groupee : une base jetable n'a rien a retrouver apres une coupure. Sans elle, chaque ALTER et chaque INSERT d'un jeu d'essai
+            // attend le disque : 598 attentes par seconde sur le serveur partage le 01/01/2027, 60 a 120 avec. Une base livree ne passe jamais ici.
+            await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation}; ALTER DATABASE [{nom}] SET DELAYED_DURABILITY = FORCED;", cn) { CommandTimeout = 0 };   // comme la suppression : sur le serveur partage charge, plus de 30 s (24/12/2026, trois bancs coupes)
             await cmd.ExecuteNonQueryAsync(ct);
         }
         return new BaseJetable(serveur, nom);
