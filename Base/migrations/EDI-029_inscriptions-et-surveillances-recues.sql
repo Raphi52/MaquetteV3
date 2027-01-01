@@ -16,15 +16,13 @@
 CREATE TABLE edi.MotifRejetInscription (
     Code nvarchar(3) NOT NULL CONSTRAINT PK_MotifRejetInscription PRIMARY KEY,
     Libelle nvarchar(200) NULL,
-    EstActif bit NOT NULL CONSTRAINT DF_MotifRejetInscription_EstActif DEFAULT 1,
-    EstListe bit NOT NULL CONSTRAINT DF_MotifRejetInscription_EstListe DEFAULT 1
+    EstActif bit NOT NULL CONSTRAINT DF_MotifRejetInscription_EstActif DEFAULT 1
 );
 
 CREATE TABLE edi.MotifRejetSurveillance (
     Code nvarchar(2) NOT NULL CONSTRAINT PK_MotifRejetSurveillance PRIMARY KEY,
     Libelle nvarchar(255) NULL,
-    EstActif bit NOT NULL CONSTRAINT DF_MotifRejetSurveillance_EstActif DEFAULT 1,
-    EstListe bit NOT NULL CONSTRAINT DF_MotifRejetSurveillance_EstListe DEFAULT 1
+    EstActif bit NOT NULL CONSTRAINT DF_MotifRejetSurveillance_EstActif DEFAULT 1
 );
 
 CREATE TABLE edi.CreancierEmetteur (

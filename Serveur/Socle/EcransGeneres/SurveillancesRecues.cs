@@ -323,7 +323,7 @@ internal sealed class LecteurSurveillancesRecues : IRechercheEcran, IFicheEcran
             ]),
             new SectionFiche(LecteurInscriptionsMasse.SectionListes,
             [
-                new("Motifs de rejet", "") { Colonnes = ["Motif"], Lignes = await LecteurInscriptionsMasse.CodesAsync(cn, "SELECT CONCAT(RTRIM(Code), ' · ', RTRIM(Libelle)) FROM edi.MotifRejetSurveillance ORDER BY Code", ct) },
+                new("Motifs de rejet", "") { Colonnes = ["Motif"], Lignes = await LecteurInscriptionsMasse.CodesAsync(cn, "SELECT CONCAT(RTRIM(Code), ' · ', RTRIM(Libelle)) FROM edi.MotifRejetSurveillance WHERE EstActif = 1 ORDER BY Code", ct) },
                 new("Civilités", "") { Colonnes = ["Civilité"], Lignes = await LecteurInscriptionsMasse.CodesAsync(cn, "SELECT Code FROM ref.Civilite WHERE Code <> 'ND' ORDER BY Code", ct) },
             ]),
         ]) { LectureSeule = fige, Motif = fige ? $"lot {SurveillancesRecuesV2.LibelleEtat(lot.Etat).ToLowerInvariant()}" : null };
