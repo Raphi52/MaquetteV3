@@ -220,7 +220,13 @@ public static class Annonces
             ("INPI_DATE_ENVOI", "RemiseLe"), ("INPI_DATE_RECU", "RecueLe"), ("INPI_DATE_INTGR", "AccepteeLe"), ("INPI_DATE_REJET", "RejeteeLe"),
         ]))
         {
-            EstUneSource = true, Filtre = "f.Partenaire = N'Inpi'", Liens = ["IdActeDepose", "IdInscriptionRegistre"], Conversions = new() { ["ITDI_MOTIF_REJET"] = Conversion.VideEnNull, ["ITDI_IS_LAST"] = Non },
+            EstUneSource = true, Filtre = "f.Partenaire = N'Inpi'", Liens = ["IdActeDepose", "IdInscriptionRegistre"],
+            Jointure = "LEFT JOIN (SELECT adx.ACTDP_ID_ACDPS AS Id FROM dbo.ACTE_DEPOSE AS adx) AS acd ON acd.Id = ITDI_ID_ACDPS LEFT JOIN (SELECT inx.INSRC_ID_INSRC AS Id FROM dbo.INSCRIPTION_RCS AS inx) AS ins ON ins.Id = ITDI_ID_INSRC",
+            Conversions = new()
+            {
+                ["ITDI_MOTIF_REJET"] = Conversion.VideEnNull, ["ITDI_IS_LAST"] = Non,
+                ["ITDI_ID_ACDPS"] = Clients.SiConnu("acd", "l'acte, si RIG v2 l'a encore : aucune cle ne l'y tenait"), ["ITDI_ID_INSRC"] = Clients.SiConnu("ins", "l'inscription, si RIG v2 l'a encore : aucune cle ne l'y tenait"),
+            },
             Complements = [new("", "Partenaire", Conversion.Constante("Inpi")), new("", "Etat", new Conversion("la derniere etape que ses dates disent",
                 "CASE WHEN ITDI_INPI_DATE_REJET IS NOT NULL OR ITDI_MOTIF_REJET <> '' THEN N'Rejetee' WHEN ITDI_INPI_DATE_INTGR IS NOT NULL THEN N'Acceptee' ELSE N'Envoyee' END"))],
         };

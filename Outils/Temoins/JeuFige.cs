@@ -78,7 +78,8 @@ public sealed class BasesDuPassage : IAsyncDisposable
             // sinon la ligne entiere (rcs.ImmatriculationExterieure).
             await ExecuterAsync(bases.ConnexionCopie, """
                 SET IDENTITY_INSERT dbo.ADRESSE_BASE ON;
-                INSERT dbo.ADRESSE_BASE (ADRBS_ID_ADRBS, ADRBS_ETAT_INFO) SELECT h.IdAdresse, '1' FROM (SELECT HRRSS_ID_ADRBS FROM dbo.HORS_RESSORT UNION SELECT CREND_ID_ADRBS FROM dbo.CREANCIER UNION SELECT CRRPR_ID_ADRBS FROM dbo.CREANCIER_REPERTO) AS h (IdAdresse)
+                INSERT dbo.ADRESSE_BASE (ADRBS_ID_ADRBS, ADRBS_ETAT_INFO) SELECT h.IdAdresse, '1' FROM (SELECT HRRSS_ID_ADRBS FROM dbo.HORS_RESSORT UNION SELECT CREND_ID_ADRBS FROM dbo.CREANCIER UNION SELECT CRRPR_ID_ADRBS FROM dbo.CREANCIER_REPERTO
+                    UNION SELECT BDCRCX_ID_ADRBS_EC FROM dbo.BODACC_RCS_XML) AS h (IdAdresse)
                 WHERE h.IdAdresse IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.ADRESSE_BASE AS a WHERE a.ADRBS_ID_ADRBS = h.IdAdresse);
                 SET IDENTITY_INSERT dbo.ADRESSE_BASE OFF;
                 """, ct);
@@ -116,6 +117,12 @@ public sealed class BasesDuPassage : IAsyncDisposable
                 WHERE l.OTJLI_ID_DCJDC IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.DECISION_JUDICIAIRE AS d WHERE d.DCJDC_ID_DCJDC = l.OTJLI_ID_DCJDC);
                 UPDATE r SET RRAFA_NUMERO_FACTURE = NULL FROM dbo.RECLAMATION_REFUS_A_FACTURER AS r
                 WHERE r.RRAFA_NUMERO_FACTURE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.FACTURE AS f WHERE f.FACTU_NUMERO_FACTURE = r.RRAFA_NUMERO_FACTURE);
+                """, ct);
+            // Meme cause (lot 24) : une annonce de journal y cite un bordereau reste sur RIG_DEV, ou aucun n'en manque (mesure le 01/01/2027). La V3 en fait une cle (edi.Annonce) : le lien est
+            // retire (rien a montrer, comme avant), le numero du bordereau reste sur l'annonce.
+            await ExecuterAsync(bases.ConnexionCopie, """
+                UPDATE p SET PBLCT_ID_BRDRJ = NULL FROM dbo.PUBLICITE AS p
+                WHERE p.PBLCT_ID_BRDRJ IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.BORDEREAU_JAL AS b WHERE b.BRDRJ_ID_BRDRJ = p.PBLCT_ID_BRDRJ);
                 """, ct);
             // L'agent des temoins lit TOUT : la fonction « Commandes web », nee dans la V3, n'est donnee a personne dans une base transferee, et
             // ses routes n'ouvrent qu'a un agent DU greffe (AdressesCommandesWeb.AutoriseAsync). Dans la copie du passage seulement.

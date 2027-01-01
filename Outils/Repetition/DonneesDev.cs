@@ -1604,6 +1604,12 @@ public static partial class PreparationDonneesDev
             new("RECLAMATION_REFUS_A_FACTURER", ["RRAFA_NUMERO_FACTURE"], "FACTURE", ["FACTU_NUMERO_FACTURE"]),
             // La demande qui a fait envoyer un Kbis, sans cle elle aussi : la V3 en a une (edi.KbisTransmis, lot 24) ; 129 Kbis sur 200 avaient perdu la leur dans la copie reduite (01/01/2027).
             new("KBIS_XML", ["KBIS_ID_DMND"], "DEMANDE", ["DMND_ID_DMND"]),
+            // Le bordereau d'une annonce de journal, l'adresse du cedant d'une annonce, l'acte ou l'inscription d'un envoi a l'INPI, sans cle eux aussi (edi.Annonce, edi.AnnonceContenu, edi.Transmission,
+            // meme lot). Mesure le 01/01/2027 : 330 annonces, 2 textes et 199 envois sans leur parent dans la copie reduite ; dans RIG_DEV, 0, 0, et 178 envois sur 874 917.
+            new("PUBLICITE", ["PBLCT_ID_BRDRJ"], "BORDEREAU_JAL", ["BRDRJ_ID_BRDRJ"]),
+            new("BODACC_RCS_XML", ["BDCRCX_ID_ADRBS_EC"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            new("INPI_TRANS_DEPOT_IMR", ["ITDI_ID_ACDPS"], "ACTE_DEPOSE", ["ACTDP_ID_ACDPS"]),
+            new("INPI_TRANS_DEPOT_IMR", ["ITDI_ID_INSRC"], "INSCRIPTION_RCS", ["INSRC_ID_INSRC"]),
         ],
         Enfants =
         [

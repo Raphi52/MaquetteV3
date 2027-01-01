@@ -305,7 +305,7 @@ CREATE TABLE edi.Transmission (
     MotifRejet nvarchar(max) NULL,
     TableV2 nvarchar(128) NULL,
     IdV2 nvarchar(50) NULL,
-    CONSTRAINT CK_Transmission_UnSeulObjet CHECK (CASE WHEN IdActeDepose IS NULL THEN 0 ELSE 1 END + CASE WHEN IdInscriptionRegistre IS NULL THEN 0 ELSE 1 END + CASE WHEN IdAnnonce IS NULL THEN 0 ELSE 1 END = 1)
+    CONSTRAINT CK_Transmission_UnSeulObjet CHECK (CASE WHEN IdActeDepose IS NULL THEN 0 ELSE 1 END + CASE WHEN IdInscriptionRegistre IS NULL THEN 0 ELSE 1 END + CASE WHEN IdAnnonce IS NULL THEN 0 ELSE 1 END BETWEEN CASE WHEN IdV2 IS NULL THEN 1 ELSE 0 END AND 1)   -- un envoi repris peut avoir perdu son objet, supprime depuis par RIG v2
 );
 CREATE UNIQUE INDEX UX_Transmission_IdV2 ON edi.Transmission (TableV2, IdV2) WHERE IdV2 IS NOT NULL;
 CREATE INDEX IX_Transmission_IdActeDepose ON edi.Transmission (IdActeDepose) WHERE IdActeDepose IS NOT NULL;
