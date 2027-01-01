@@ -28,7 +28,8 @@ void Exiger(bool ok, string quoi)
 }
 
 var serveur = BaseJetable.ServeurDesBancs();
-var master = new SqlConnectionStringBuilder(serveur) { InitialCatalog = "master" }.ConnectionString;
+// Sans delai : creer une base ou lire la liste des bases attend celles que les autres bancs creent, plus de 30 s serveur charge (banc coupe, 01/01/2027).
+var master = new SqlConnectionStringBuilder(serveur) { InitialCatalog = "master", CommandTimeout = 0 }.ConnectionString;
 var hasard = () => Guid.NewGuid().ToString("N")[..8];
 string Instant(TimeSpan age) => (DateTime.UtcNow - age).ToString("yyyyMMdd_HHmmss");
 
@@ -47,18 +48,20 @@ var bakDeDev = $"rigv3_rep_LeurreBak{hasard()}_{Instant(TimeSpan.FromDays(3))}_a
 string? bakCree = null;
 
 string? nomCree = null;
+var tenus = new Dictionary<string, SqlConnection>();
 try
 {
-    foreach (var nom in leurres) await Executer($"CREATE DATABASE [{nom}] COLLATE {BaseJetable.Collation};");
+    foreach (var nom in leurres) await Poser(nom);
     await CreerInstantane(ancien, instantane);
     Exiger(await BaseJetable.ExisteAsync(ancien) && await BaseJetable.ExisteAsync(instantane), $"leurres poses : {string.Join(", ", leurres)} et l'instantane {instantane}");
 
     foreach (var f in new[] { bakAncien, bakRecent, bakDeDev }) await Sauvegarder("model", f);
-    Exiger(await SauvegardeLa(bakAncien) && await SauvegardeLa(bakRecent) && await SauvegardeLa(bakDeDev), "sauvegardes leurres posees");
+    // L'ancienne n'est pas relue : BACKUP a rendu la main sans erreur, et un autre banc a le droit de l'effacer aussitot.
+    Exiger(await SauvegardeLa(bakRecent) && await SauvegardeLa(bakDeDev), "sauvegardes leurres posees");
 
-    // Une connexion ouverte sur le leurre « connecte » pendant la creation : quelqu'un s'en sert encore.
-    await using var occupe = new SqlConnection(new SqlConnectionStringBuilder(serveur) { InitialCatalog = connecte, Pooling = false }.ConnectionString);
-    await occupe.OpenAsync();
+    // Seul le leurre « connecte » garde sa connexion pendant la creation : quelqu'un s'en sert encore. Les autres sortent de leur base, ce que le serveur
+    // confirme ; une fermeture, il la traite apres coup, et le leurre paraitrait encore occupe.
+    foreach (var nom in leurres.Where(n => n != connecte)) await tenus[nom].ChangeDatabaseAsync("master");
     await using (var b = await BaseJetable.CreerAsync("BaseJetableCheck"))
     {
         nomCree = b.Nom;
@@ -123,6 +126,7 @@ catch (SqlException e)
 finally
 {
     // Les leurres qui restent (tous, si le banc a casse), instantanes d'abord : le banc ne laisse rien derriere lui.
+    foreach (var cn in tenus.Values) await cn.DisposeAsync();
     SqlConnection.ClearAllPools();
     foreach (var nom in leurres.Append(nomCree).OfType<string>())
         await Executer($"""
@@ -138,6 +142,20 @@ finally
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "TOUT VERT : les restes de bancs de plus de 24 h partent, le reste ne bouge pas." : $"{echecs.Count} ECHEC(S).");
 return echecs.Count == 0 ? 0 : 1;
+
+// Un leurre de 3 jours est un reste pour TOUS les bancs du serveur : celui qui demarre pendant la mise en place l'efface, et l'instantane n'a plus de
+// base (01/01/2027, douze fenetres ouvertes). Le leurre prend donc son nom d'une connexion deja dedans, qui le tient jusqu'a la creation controlee.
+async Task Poser(string nom)
+{
+    var cn = new SqlConnection(new SqlConnectionStringBuilder(master) { Pooling = false }.ConnectionString);
+    tenus.Add(nom, cn);
+    await cn.OpenAsync();
+    var neuve = $"{BaseJetable.Prefixe}LeurreNeuf_{Instant(TimeSpan.Zero)}_{hasard()}";
+    await using (var creer = new SqlCommand($"CREATE DATABASE [{neuve}] COLLATE {BaseJetable.Collation};", cn)) await creer.ExecuteNonQueryAsync();
+    await cn.ChangeDatabaseAsync(neuve);
+    await using var nommer = new SqlCommand($"ALTER DATABASE [{neuve}] MODIFY NAME = [{nom}];", cn);
+    await nommer.ExecuteNonQueryAsync();
+}
 
 async Task Executer(string sql)
 {
