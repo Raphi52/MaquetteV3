@@ -225,7 +225,8 @@ internal sealed class SegmentsExperian
                 (s[$"{rang}G"], s[$"{rang}H"], s[$"{rang}O"]) = (c["Localite"], c["CodePostal"], forme);
                 continue;
             }
-            var nom = ((Est(c["Civilite"], "PM", "ND") ? "" : c["Civilite"]) + " " + c["Denomination"]).Trim(' ');
+            // Deux espaces, comme la vue de RIG v2.
+            var nom = c.Connue("Denomination") ? ((Est(c["Civilite"], "PM", "ND") ? "" : c["Civilite"]) + "  " + c["Denomination"]).Trim(' ') : "";
             (s["IX"], s["JF"], s["JG"], s["IJ"]) = (nature, Partie(nom, 0, 145), Partie(nom, 145, nom.Length), c["SirenDeclare"]);
             (s["JK"], s["JL"], s["JM"], s["JN"], s["JP"], s["JO"]) = (voie, c["TypeVoie"], c["NomVoie"], c["Localite"], c["CodePostal"], forme);
         }

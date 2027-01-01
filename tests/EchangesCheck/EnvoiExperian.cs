@@ -147,7 +147,7 @@ internal static partial class BancDemat
         var jour = DateTime.Now.ToString("yyyyMMdd");
         var lignes = envoye.Split('\n');
         var compteRendu = new List<string> { $"0300{jour}51{new string(' ', 61)}00001" };
-        string Erreur(string dossier, string segment, string rubrique, string code, string libelle) => $"0351{jour}51{greffe}NAN{dossier}  M{segment}      {rubrique}{code} {libelle}";
+        string Erreur(string dossier, string segment, string rubrique, string code, string libelle) => $"0351{jour}51{greffe}NAN{dossier}  M{segment}      {rubrique,-2}{code} {libelle}";
         var rang = 0;
         for (var i = 0; i < lignes.Length; i++)
         {
@@ -219,7 +219,7 @@ internal static partial class BancDemat
         }
         var neuve = await GesteAsync(async g =>
         {
-            var id = await EcrivainInscriptionsEndettement.EcrireInscriptionAsync(g, new((string)modele["TypeSurete"]!, "26990001", "", DateTime.Today.AddDays(-1), DateTime.Today.AddYears(5), null, true), default);
+            var id = await EcrivainInscriptionsEndettement.EcrireInscriptionAsync(g, new((string)modele["TypeSurete"]!, "26990001", "", DateTime.Today.AddDays(-1), DateTime.Today.AddYears(5), DateTime.Today.AddYears(5), true), default);
             await g.EcrireAsync("INSERT INTO rcs.PartieSurete (IdSurete, Qualite, Ordre, IdIdentite, IdAdresse, CodeGreffe) SELECT @i, Qualite, 1, IdIdentite, IdAdresse, CodeGreffe FROM rcs.PartieSurete WHERE Id = @p", default, new SqlParameter("@i", id), new SqlParameter("@p", modele["Partie"]));
             return id;
         });
@@ -330,8 +330,10 @@ internal static partial class BancDemat
             DELETE FROM dbo.DEBITEUR_TRANSCOD_NUMDEB WHERE DEB_TRSCOD_ID_TRSCOD IN (SELECT TOP (14) DEB_TRSCOD_ID_TRSCOD FROM dbo.DEBITEUR_TRANSCOD_NUMDEB WHERE DEB_TRSCOD_DATE_TRANS_ORPHELIN IS NULL ORDER BY HASHBYTES('SHA1', CONCAT('{graine}d', DEB_TRSCOD_ID_TRSCOD)));
             UPDATE dbo.DEBITEUR_TRANSCOD_NUMDEB SET DEB_TRSCOD_DATE_TRANS_ORPHELIN = NULL WHERE DEB_TRSCOD_ID_TRSCOD IN (SELECT TOP (8) DEB_TRSCOD_ID_TRSCOD FROM dbo.DEBITEUR_TRANSCOD_NUMDEB WHERE DEB_TRSCOD_DATE_TRANS_ORPHELIN IS NOT NULL ORDER BY DEB_TRSCOD_ID_TRSCOD);
             UPDATE dbo.INSCRIPTION SET INEDT_DATE_INSCRIPTION = CONVERT(date, GETDATE()) WHERE INEDT_ID_INSCR IN (SELECT TOP (4) INEDT_ID_INSCR FROM dbo.INSCRIPTION ORDER BY HASHBYTES('SHA1', CONCAT('{graine}j', INEDT_ID_INSCR)));
-            UPDATE dbo.MENTION_MARGINALE SET MNMRG_TEXTE_MENTION = REPLICATE('MAINLEVEE PARTIELLE DES BIENS DE LA LISTE ', 110) WHERE MNMRG_ID_MNMRG IN (SELECT TOP (3) m.MNMRG_ID_MNMRG FROM dbo.MENTION_MARGINALE m JOIN dbo.INSCRIPTION i ON i.INEDT_ID_INSCR = m.MNMRG_ID_INSCR
-                WHERE i.INEDT_DATE_PEREMPTION > GETDATE() AND NOT EXISTS (SELECT 1 FROM dbo.RADIATION_TOTALE r WHERE r.RDTTL_ID_INSCR = i.INEDT_ID_INSCR) ORDER BY HASHBYTES('SHA1', CONCAT('{graine}m', m.MNMRG_ID_MNMRG)));
+            UPDATE dbo.MENTION_MARGINALE SET MNMRG_TEXTE_MENTION = REPLICATE('MAINLEVEE PARTIELLE DES BIENS DE LA LISTE ', 89) WHERE MNMRG_ID_MNMRG IN (SELECT TOP (3) m.MNMRG_ID_MNMRG FROM dbo.MENTION_MARGINALE m JOIN dbo.INSCRIPTION i ON i.INEDT_ID_INSCR = m.MNMRG_ID_INSCR
+                WHERE i.INEDT_DATE_PEREMPTION > GETDATE() AND NOT EXISTS (SELECT 1 FROM dbo.MENTION_MARGINALE a WHERE a.MNMRG_ID_INSCR = m.MNMRG_ID_INSCR AND a.MNMRG_ID_MNMRG <> m.MNMRG_ID_MNMRG) AND NOT EXISTS (SELECT 1 FROM dbo.RADIATION_TOTALE r WHERE r.RDTTL_ID_INSCR = i.INEDT_ID_INSCR) ORDER BY HASHBYTES('SHA1', CONCAT('{graine}m', m.MNMRG_ID_MNMRG)));
+            UPDATE dbo.MENTION_MARGINALE SET MNMRG_TEXTE_MENTION = REPLICATE('MAINLEVEE PARTIELLE DES BIENS DE LA LISTE ', 110) WHERE MNMRG_ID_MNMRG IN (SELECT TOP (2) m.MNMRG_ID_MNMRG FROM dbo.MENTION_MARGINALE m JOIN dbo.INSCRIPTION i ON i.INEDT_ID_INSCR = m.MNMRG_ID_INSCR
+                WHERE i.INEDT_DATE_PEREMPTION > GETDATE() AND EXISTS (SELECT 1 FROM dbo.MENTION_MARGINALE a WHERE a.MNMRG_ID_INSCR = m.MNMRG_ID_INSCR AND a.MNMRG_ID_MNMRG <> m.MNMRG_ID_MNMRG) AND NOT EXISTS (SELECT 1 FROM dbo.RADIATION_TOTALE r WHERE r.RDTTL_ID_INSCR = i.INEDT_ID_INSCR) ORDER BY HASHBYTES('SHA1', CONCAT('{graine}l', m.MNMRG_ID_MNMRG)));
             UPDATE dbo.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_DATE_CLOTURE = NULL;
             """);
 
