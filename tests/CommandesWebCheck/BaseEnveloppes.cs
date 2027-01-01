@@ -48,7 +48,7 @@ internal static class BancEnveloppes
         INSERT INTO rcs.Dossier (IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
             VALUES (SCOPE_IDENTITY(),'B1','2019B18001','418000001','20190312','C',0,'20190312','1',0,0,0,0,0);
         UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT='V';
-        INSERT jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_FLUX,
+        INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_FLUX,
                 CMDWB_NOM_REQUERANT, CMDWB_ID_ADRBS, CMDWB_ID_ADRBS_CORRIGEE, CMDWB_ETAT, CMDWB_ID_UTLST, CMDWB_DATE_MODIFICATION)
             SELECT n,100+n,g,o,ref,'20261001',2,CMDWB_FLUX,NULL,NULL,NULL,etat,NULL,GETDATE()
             FROM jeu.CommandeWebV2 CROSS JOIN (VALUES

@@ -10,6 +10,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.EcransMain;
 using RigV3.Contrats.Socle;
@@ -31,7 +32,8 @@ internal static class BancConsultation
         foreach (var b in new[] { commune, greffe })
             await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
 
-        async Task Sql(string sql, bool catalogue = false)
+        Task Sql(string sql, bool catalogue = false) => catalogue ? Executer(sql, true) : LiensDuJeu.PoserAsync(greffe.Connexion, sql, () => Executer(sql, false));
+        async Task Executer(string sql, bool catalogue)
         {
             await using var cn = new SqlConnection(catalogue ? commune.Connexion : greffe.Connexion);
             await cn.OpenAsync();
