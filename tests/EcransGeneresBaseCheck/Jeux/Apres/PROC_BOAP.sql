@@ -8,6 +8,7 @@ INSERT INTO rcs.NatureActe (Code, Libelle) SELECT ''AUT'', ''authentique'' WHERE
 INSERT INTO rcs.TypeOrigineFonds (Code, Libelle) SELECT ''A'', ''achat'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeOrigineFonds WHERE Code = ''A'');
 INSERT INTO rcs.ModeExploitation (Code, Libelle) SELECT ''D'', ''direct'' WHERE NOT EXISTS (SELECT 1 FROM rcs.ModeExploitation WHERE Code = ''D'');
 INSERT INTO jeu.JournalAnnoncesV2 (R_JOURNALANN_VALEUR, R_JOURNALANN_LIBELLE_ECRAN) SELECT ''AG'', ''Les Affiches de Grenoble'' WHERE NOT EXISTS (SELECT 1 FROM jeu.JournalAnnoncesV2 WHERE R_JOURNALANN_VALEUR = ''AG'');
+INSERT INTO edi.TypeAnnonce (Support, Code, Libelle, EstActif) SELECT N''Bodacc'', v.c, v.c, 1 FROM (VALUES (N''A0001''), (N''A0002'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM edi.TypeAnnonce WHERE Support = N''Bodacc'' AND Code = v.c);
 UPDATE jeu.JournalAnnoncesV2 SET R_JOURNALANN_DEVELOPPE_EDIT = ''Les Affiches de Grenoble et du Dauphiné'' WHERE R_JOURNALANN_VALEUR = ''AG'';
 SET IDENTITY_INSERT fac.Article ON;
 IF NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = ''26-BOAP'')

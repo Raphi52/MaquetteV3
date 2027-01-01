@@ -100,7 +100,8 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
             SELECT Id FROM soc.Compte WHERE CompteWindows = 'banc.livraison';
             """, cn);
         cmd.Parameters.AddWithValue("@flux", Flux(Greffe));
-        var id = (int)(await cmd.ExecuteScalarAsync())!;
+        var id = 0;
+        await LiensDuJeu.PoserAsync(b.Connexion, cmd.CommandText, async () => id = (int)(await cmd.ExecuteScalarAsync())!);
         return new(b.Connexion, new Appelant(id, "banc.livraison", "TEST", false, false, false));
     }
 }

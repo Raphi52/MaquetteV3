@@ -186,7 +186,7 @@ internal static class BodaccV2
             """, ct, new SqlParameter("@type", typeBodacc)))
             if (await r.ReadAsync(ct))
                 annonce = new Annonce(typeBodacc, coutNul ? 0 : r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture),
-                    Opt(r, "Monnaie"), Opt(r, "Tarif"), "", code == RapportImpotBenefices ? "" : "VAAUM", "", null, null, null, null, null)
+                    Opt(r, "Monnaie"), Opt(r, "Tarif"), "", code == RapportImpotBenefices ? null : "VAAUM", "", null, null, null, null, null)
                 { Oppositions = OppositionsDepotActes(code), TypeFormalite = "DAS" };
         if (annonce is null) return (null, sansType);
         if (entite.EstDossier)

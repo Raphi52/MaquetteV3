@@ -246,6 +246,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
     {
         string table, colonne;
         if (ListeDeCodes.Neuves.TryGetValue(liste, out var neuve)) (table, colonne) = (neuve, "Code");
+        else if (ListeDeCodes.Fermees.TryGetValue(liste, out var fermee)) (table, colonne) = (fermee + " AS f", "Code");
         else
         {
             table = "v2." + liste;
