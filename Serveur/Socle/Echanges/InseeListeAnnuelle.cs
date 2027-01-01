@@ -177,20 +177,13 @@ public static class ListeAnnuelleInsee
             await creer.ExecuteNonQueryAsync(ct);
         using (var copie = new SqlBulkCopy(baseGreffe, SqlBulkCopyOptions.Default, tx) { DestinationTableName = "#sortie", BulkCopyTimeout = 300 }) await copie.WriteToServerAsync(table, ct);
         await using var cmd = new SqlCommand($"""
-            DECLARE @base int = (SELECT ISNULL(MAX(AVSIR_ID_AVSIR), 0) FROM v2.AVISIR WITH (TABLOCKX, HOLDLOCK));
             SELECT s.Siren, s.Radiation, s.Motif, s.Liasse, CASE WHEN d.Depuis > s.Radiation THEN 1 ELSE 0 END AS Ecarte, ROW_NUMBER() OVER (ORDER BY s.Rang) AS N INTO #avis
             FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY Siren ORDER BY Radiation DESC, Rang) AS Place FROM #sortie) AS s
             CROSS APPLY (SELECT MAX(x.DateImmatriculation) AS Depuis, COUNT(*) AS Vivants FROM rcs.Dossier AS x WHERE x.Siren = s.Siren AND x.Genre = 'Rcs' AND x.DateRadiation IS NULL) AS d
             WHERE s.Place = 1 AND d.Vivants > 0
-              AND NOT EXISTS (SELECT 1 FROM v2.AVISIR AS a WHERE a.AVSIR_SIREN = s.Siren AND a.AVSIR_EVENEMENT = '{Evenement}' AND (a.AVSIR_NLIAISON = s.Liasse OR a.AVSIR_DATEEVT IN (CONVERT(varchar(10), s.Radiation, 120), CONVERT(varchar(10), s.Radiation, 103))));
-            -- La base reprise de RIG v2 numerote seule AVISIR ; celle d'un banc, non : le numero n'est donne que la. Pas de SET IDENTITY_INSERT :
-            -- il demande le droit de modifier la table, que le compte de service n'a pas (docs/exploitation/mise-en-service.md).
-            IF COLUMNPROPERTY(OBJECT_ID('v2.AVISIR'), 'AVSIR_ID_AVSIR', 'IsIdentity') = 1
-                INSERT INTO v2.AVISIR (AVSIR_NLIAISON, AVSIR_SIREN, AVSIR_DATERECU, AVSIR_DATEEVT, AVSIR_EVENEMENT, AVSIR_MOTIFS_EMETTEUR, AVSIR_INHIBE_EVENEMENT)
-                SELECT Liasse, Siren, @le, CONVERT(varchar(10), Radiation, 120), '{Evenement}', Motif, Ecarte FROM #avis ORDER BY N;
-            ELSE
-                INSERT INTO v2.AVISIR (AVSIR_ID_AVSIR, AVSIR_NLIAISON, AVSIR_SIREN, AVSIR_DATERECU, AVSIR_DATEEVT, AVSIR_EVENEMENT, AVSIR_MOTIFS_EMETTEUR, AVSIR_INHIBE_EVENEMENT)
-                SELECT @base + N, Liasse, Siren, @le, CONVERT(varchar(10), Radiation, 120), '{Evenement}', Motif, Ecarte FROM #avis;
+              AND NOT EXISTS (SELECT 1 FROM edi.AvisInsee AS a WITH (UPDLOCK, HOLDLOCK) WHERE a.Siren = s.Siren AND a.Evenement = '{Evenement}' AND (a.NumeroLiaison = s.Liasse OR a.DateEvenement IN (CONVERT(varchar(10), s.Radiation, 120), CONVERT(varchar(10), s.Radiation, 103))));
+            INSERT INTO edi.AvisInsee (NumeroLiaison, Siren, RecuLe, DateEvenement, Evenement, MotifsEmetteur, EstEcarte)
+            SELECT Liasse, Siren, @le, CONVERT(varchar(10), Radiation, 120), '{Evenement}', Motif, Ecarte FROM #avis ORDER BY N;
             SELECT ISNULL(SUM(1 - Ecarte), 0), ISNULL(SUM(Ecarte), 0) FROM #avis;
             DROP TABLE #avis; DROP TABLE #sortie;
             """, baseGreffe, tx) { CommandTimeout = 300 };

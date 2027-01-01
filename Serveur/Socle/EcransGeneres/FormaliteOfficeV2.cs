@@ -191,12 +191,12 @@ internal static class FormaliteOfficeV2
     internal static async Task<(string? Effet, string? Motif)?> AvisUrssafAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) a.AVSIR_DATEEVT, a.AVSIR_MOTIFS_EMETTEUR FROM v2.AVISIR AS a JOIN rcs.Dossier AS s ON s.Siren = a.AVSIR_SIREN
-            WHERE s.Id = @d AND a.AVSIR_EVENEMENT LIKE '%90P%' AND (a.AVSIR_DATERECU IS NULL OR a.AVSIR_DATERECU >= ISNULL(s.DateImmatriculation, a.AVSIR_DATERECU) AND a.AVSIR_DATERECU <= ISNULL(s.DateRadiation, a.AVSIR_DATERECU))
-            ORDER BY a.AVSIR_DATERECU DESC
+            SELECT TOP (1) a.DateEvenement, a.MotifsEmetteur FROM edi.AvisInsee AS a JOIN rcs.Dossier AS s ON s.Siren = a.Siren
+            WHERE s.Id = @d AND a.Evenement LIKE '%90P%' AND (a.RecuLe IS NULL OR a.RecuLe >= ISNULL(s.DateImmatriculation, a.RecuLe) AND a.RecuLe <= ISNULL(s.DateRadiation, a.RecuLe))
+            ORDER BY a.RecuLe DESC
             """, ct, new SqlParameter("@d", idDossier));
         if (!await r.ReadAsync(ct)) return null;
-        return (r["AVSIR_DATEEVT"] is DateTime date ? date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : NulSiVide(FormeLigne.Texte(r, "AVSIR_DATEEVT")), NulSiVide(FormeLigne.Texte(r, "AVSIR_MOTIFS_EMETTEUR")));
+        return (r["DateEvenement"] is DateTime date ? date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : NulSiVide(FormeLigne.Texte(r, "DateEvenement")), NulSiVide(FormeLigne.Texte(r, "MotifsEmetteur")));
         static string? NulSiVide(string s) => s.Trim() is { Length: > 0 } t ? t : null;
     }
 
@@ -204,9 +204,9 @@ internal static class FormaliteOfficeV2
     /// (« Supprimer ROSS », FrmProcROFSurveillances._desactiver90P). Rend le nombre d'avis ecartes.</summary>
     internal static Task<int> EcarterAvisUrssafAsync(GesteEnCours geste, int idDossier, CancellationToken ct)
         => geste.EcrireAsync("""
-            UPDATE v2.AVISIR SET AVSIR_INHIBE_EVENEMENT = 1
-            WHERE AVSIR_EVENEMENT LIKE '%90P%' AND ISNULL(AVSIR_INHIBE_EVENEMENT, 0) = 0 AND AVSIR_SIREN = (SELECT s.Siren FROM rcs.Dossier AS s WHERE s.Id = @d)
-              AND (AVSIR_DATERECU IS NULL OR AVSIR_DATERECU >= ISNULL((SELECT s.DateImmatriculation FROM rcs.Dossier AS s WHERE s.Id = @d), AVSIR_DATERECU))
+            UPDATE edi.AvisInsee SET EstEcarte = 1
+            WHERE Evenement LIKE '%90P%' AND ISNULL(EstEcarte, 0) = 0 AND Siren = (SELECT s.Siren FROM rcs.Dossier AS s WHERE s.Id = @d)
+              AND (RecuLe IS NULL OR RecuLe >= ISNULL((SELECT s.DateImmatriculation FROM rcs.Dossier AS s WHERE s.Id = @d), RecuLe))
             """, ct, new SqlParameter("@d", idDossier));
 
     /// <summary>La file de numerotation des inscriptions du dossier (DossierRCS.TypeNumeroMetierRcs, :776-786).</summary>

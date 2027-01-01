@@ -1,10 +1,6 @@
 -- Jeu de LecteurKbisXmlRejetes (« Kbis XML rejetes », PROC_REJETSKBISXML), lot 2 du plan « ecrans retrouves branches
 -- sur la base ». Identifiants 2002xx. Ce qui est retenu ou ecarte, et pourquoi : PROC_REJETSKBISXML.attendu.
--- v2.KBIS_XML aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026), colonnes lues.
-IF OBJECT_ID(N'v2.KBIS_XML') IS NULL
-    CREATE TABLE v2.KBIS_XML (KBIS_ID_KBIS int NOT NULL PRIMARY KEY, KBIS_ID_DSRCS int NOT NULL, KBIS_ID_DMND int NULL,
-        KBIS_LIBELLE_ERREUR varchar(max) NULL, KBIS_CATEGORIE_ERREUR varchar(2) NULL, KBIS_IS_LAST bit NOT NULL,
-        KBIS_DATE_TRANSMISSION datetime NULL, KBIS_DATE_RETOUR datetime NULL);
+-- jeu.KbisTransmisV2 aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026), colonnes lues.
 
 -- Les cases a l'ouverture, par les reglages de la V2 lus « == "1" » (FrmRejetsKbisXml.cs:76-104) :
 --   KBISXML_ERR_BLOQ_DEFAULT   absent -> la V2 coche « Bloquantes » ;
@@ -41,7 +37,7 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
 SET IDENTITY_INSERT rcs.Dossier OFF;
 
 -- Les Kbis XML : transmis a 20 h, retour a 23 h (les heures de RIG_DEV).
-INSERT INTO v2.KBIS_XML (KBIS_ID_KBIS, KBIS_ID_DSRCS, KBIS_LIBELLE_ERREUR, KBIS_CATEGORIE_ERREUR, KBIS_IS_LAST,
+INSERT INTO jeu.KbisTransmisV2 (KBIS_ID_KBIS, KBIS_ID_DSRCS, KBIS_LIBELLE_ERREUR, KBIS_CATEGORIE_ERREUR, KBIS_IS_LAST,
     KBIS_DATE_TRANSMISSION, KBIS_DATE_RETOUR) VALUES
     -- bloquante, dernier Kbis, dossier vivant : retenu ; libelle sur deux lignes comme dans RIG_DEV (la 1re est gardee)
     (200211, 200201, N'La date doit-être obligatoirement inférieure à la date du jour.' + CHAR(13) + CHAR(10)

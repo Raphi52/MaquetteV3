@@ -34,3 +34,21 @@ Lot 24 du plan-ed72ac5b (01/01/2027), schéma `edi`. Le format des fichiers envo
 - **Ce que la table refuse** : une famille hors de 2, 5, 11, 12 et 13, un état hors de S, A, T, V et R. RIG_DEV n'en porte aucune.
 - **Le flux reçu** (`Flux`) est gardé à l'octet près : c'est lui que l'on relit pour la livraison et pour la réponse à Infogreffe.
 - **Dans un jeu d'essai** : `jeu.CommandeWebV2`, aux colonnes de RIG v2 (`tests/Communs/LiensDuJeu.CommandesWeb.cs`).
+
+## 3. Infogreffe, l'INPI, l'INSEE et le Tribunal digital (EDI-026)
+
+Règles d'import : `Serveur/Import/ReglesPartenaires.cs`. Jeux d'essai : une vue par table V3, aux colonnes de RIG v2 (`jeu.KbisTransmisV2`, `jeu.AvisInseeV2`…).
+
+| Table de RIG v2 | Table V3 |
+|---|---|
+| `KBIS_XML` | `edi.KbisTransmis` |
+| `CFE_LIASSE_XML_FILE`, `CFE_LOT_ACTION` | `edi.LiasseEnvoyee` (`NumeroOrdre` renseigné : l'ancien format) |
+| `CFE_LIASSE_XML`, `CFE_LOT_DESTINATAIRE` | `edi.LiasseDestinataire` (`CreeLe` vide : l'ancien format) |
+| `AVISIR`, `AVISIR_HISTO` | `edi.AvisInsee` |
+| `SIREN_EN_LIGNE` | `edi.DemandeSiren` |
+| `DEMANDE_EDITION_TRIBUNAL_DIGITAL`, `TRIBUNAL_DIGITAL_ENVOI` | `edi.EnvoiTribunalDigital` : une édition et son départ, une seule ligne |
+| `TRIBUNAL_DIGITAL_NATURE_DOC`, `CFE`, `TYPE_LIASSE_CFE`, `CHAMBRE_METIER` | `edi.NatureDocumentTribunal`, `rcs.CentreFormalites`, `rcs.TypeLiasse`, `ref.ChambreMetier` |
+
+- **Un Kbis dont la demande n'existe plus** perd ce lien : aucune clé ne le tenait dans RIG v2.
+- **Un envoi au Tribunal digital** se fait en remplissant `Etat` : vide, l'édition est destinée mais pas encore partie.
+- **L'historique des avis et des retours d'organismes** est gardé, même quand aucun écran ne le montre (`tests/ModeleV3Check/Program.cs`, `ColonnesInscrites`).

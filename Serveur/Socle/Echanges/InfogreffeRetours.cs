@@ -307,7 +307,7 @@ public static partial class TransmissionsInfogreffe
                 var gravite = controles.Count == 0 ? null : types.Contains("BLOQ") ? "B" : avertissement && !information ? "A" : !avertissement && information ? "I" : types.Contains("RADIE") ? "H" : "A";
                 var texte = controles.Count == 0 ? null : string.Join("\r\n", controles.Select((c, i) => (controles.Count > 1 ? $"{(i + 1).ToString(C)}. " : "") + ControlesKbis.Libelle(Texte(c, "codeErreur")) + "\r\n("
                     + TypesControle.Aggregate(Texte(c, "typeErreur") + " : ", (t, m) => t.Replace(m.Recu, m.Affiche, StringComparison.Ordinal)) + Texte(c, "libelleComplementaireErreur") + ")"));
-                if (await r.GreffeAsync("UPDATE v2.KBIS_XML SET KBIS_LIBELLE_ERREUR = @t, KBIS_CATEGORIE_ERREUR = @g, KBIS_DATE_RETOUR = @le WHERE KBIS_ID_KBIS = @id;", ct,
+                if (await r.GreffeAsync("UPDATE edi.KbisTransmis SET Erreur = @t, CategorieErreur = @g, RetourLe = @le WHERE Id = @id;", ct,
                         ("@t", texte), ("@g", gravite), ("@le", r.Le), ("@id", e.RigId)) == 0)
                     erreur = $"Erreur de récupération du KBis XML d'id {e.RigId?.ToString(C)} sur le greffe {r.Greffe}";
                 if (gravite == "B") r.Avertissements.Add($"Infogreffe refuse l'extrait Kbis {e.RigId?.ToString(C)} : {texte}");

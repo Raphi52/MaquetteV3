@@ -92,12 +92,12 @@ public static class LecturePiecesDossier
     private const string RequeteFormalites = """
         SELECT i.Id AS INSRC_ID_INSRC, a.Id AS IdAction, a.CodeProcessus, i.NumeroChrono AS INSRC_NUM_CHRONO, i.DateFormalite AS INSRC_DATE_FORMALITE, c.Id AS IdPassage, c.NumeroLiaison, c.AncienNumeroLiaison,
                c.DateCfe, c.GuidLiasse, c.PagesLiasse, c.GuidFeuillet1, c.PagesFeuillet1, c.GuidPieces,
-               c.PagesPieces, t.R_TYPELIASSE_LIBELLE_ECRAN, b.BDCCR_ID_BDCRC, b.BDCCR_URL_ANNONCE, b.BDCCR_DATE_PUBLICITE, d.Nom, d.Mere,
+               c.PagesPieces, t.Libelle AS R_TYPELIASSE_LIBELLE_ECRAN, b.BDCCR_ID_BDCRC, b.BDCCR_URL_ANNONCE, b.BDCCR_DATE_PUBLICITE, d.Nom, d.Mere,
                (SELECT TOP (1) l.NumeroLiaison FROM rcs.DemandeLiee AS l WHERE l.IdAction = a.Id AND l.NumeroLiaison IS NOT NULL ORDER BY l.Id) AS Liaison
         FROM rcs.Action AS a
         JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
         LEFT JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
-        LEFT JOIN v2.TYPE_LIASSE_CFE AS t ON t.R_TYPELIASSE_VALEUR = c.TypeLiasse
+        LEFT JOIN rcs.TypeLiasse AS t ON t.Code = c.TypeLiasse
         LEFT JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc
         OUTER APPLY (SELECT TOP (1) m.Nom AS Nom, mere.CodeFonction AS Mere FROM rcs.DemandeLiee AS m LEFT JOIN rcs.Demande AS mere ON mere.Id = m.IdDemandeMere
                      WHERE m.IdAction = a.Id AND m.CodeFonction = a.CodeProcessus ORDER BY m.Id) AS d

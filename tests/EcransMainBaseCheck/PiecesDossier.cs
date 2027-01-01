@@ -35,7 +35,6 @@ internal static class BancPieces
             ACRGA_DATE_PIECE datetime NULL, ACRGA_VIDI_GUID uniqueidentifier NULL, ACRGA_VIDI_NB_PAGE int NULL, ACRGA_TYPE_PIECE nvarchar(100) NULL);
         CREATE TABLE v2.DEPOT_RCS_GED_ANNEXES (DPTGA_ID_DPTGA int NOT NULL PRIMARY KEY, DPTGA_ID_DPTRC int NOT NULL, DPTGA_TYPE_PIECE varchar(20) NULL, DPTGA_DATE_CREATION datetime NULL,
             DPTGA_LIBELLE_PIECE varchar(256) NULL, DPTGA_DATE_PIECE datetime NULL, DPTGA_VIDI_GUID uniqueidentifier NULL, DPTGA_VIDI_NB_PAGE int NULL);
-        CREATE TABLE v2.TYPE_LIASSE_CFE (R_TYPELIASSE_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPELIASSE_LIBELLE_ECRAN varchar(35) NOT NULL);
         CREATE TABLE v2.PASSAGE_CFE_GED_ANNEXES (PSSDT_ID_PSSDT int NOT NULL PRIMARY KEY, PSSDT_ID_PSSCF int NOT NULL, PSSDT_LIBELLE_PIECE varchar(256) NOT NULL, PSSDT_DATE_PIECE datetime NULL,
             PSSDT_VIDI_GUID uniqueidentifier NULL, PSSDT_VIDI_NB_PAGE int NULL);
         CREATE TABLE v2.BODACC (BDCCR_ID_BDCRC int NOT NULL PRIMARY KEY, BDCCR_DATE_PUBLICITE datetime NULL, BDCCR_URL_ANNONCE varchar(max) NULL);
@@ -89,7 +88,7 @@ internal static class BancPieces
         SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
         INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, DateFormalite, TypeInscription) VALUES (30, 'F26/000001', '20260110', 'M'), (31, 'F26/000002', '20260210', 'M'), (32, 'F26/000003', '20260310', 'M'), (33, 'F26/000004', '20260310', 'M'), (34, 'F26/000009', '20260910', 'M');
         SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
-        INSERT INTO v2.TYPE_LIASSE_CFE VALUES ('M2', 'M2 - Modification');
+        INSERT INTO jeu.TypeLiasseV2 (R_TYPELIASSE_VALEUR, R_TYPELIASSE_LIBELLE_ECRAN) VALUES ('M2', 'M2 - Modification');
         SET IDENTITY_INSERT rcs.PassageCfe ON;
         INSERT INTO rcs.PassageCfe (Id, CentreFormalites, NumeroLiaison, AncienNumeroLiaison, DateCfe, TypeLiasse, GuidLiasse, PagesLiasse, GuidFeuillet1, PagesFeuillet1, GuidPieces, PagesPieces) VALUES (40, 'G', 'G380001', 'OLD0001', '20260109', 'M2', @g, 6, @g, 1, @g, 3), (41, 'G', 'G380002', NULL, NULL, 'M2', @g, 6, NULL, NULL, NULL, NULL),
             (42, 'G', 'G380003', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL), (43, 'G', 'G380009', NULL, NULL, 'M2', @g, 1, NULL, NULL, NULL, NULL), (44, 'G', 'G380004', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL);

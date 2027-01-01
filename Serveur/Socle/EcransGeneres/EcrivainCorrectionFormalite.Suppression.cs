@@ -18,7 +18,7 @@ internal sealed partial class EcrivainCorrectionFormalite
     private static readonly (string Table, string Colonne)[] Dependances =
     [
         ("rcs.EvenementRegistre", "IdAction"), ("rcs.Mention", "IdAction"), ("rcs.DemandeCasier", "IdAction"),
-        ("rcs.SaisineJuge", "IdAction"), ("rcs.Note", "IdAction"), ("v2.CFE_LIASSE_XML_FILE", "LIAFILE_ID_ACTRC"),
+        ("rcs.SaisineJuge", "IdAction"), ("rcs.Note", "IdAction"), ("edi.LiasseEnvoyee", "IdAction"),
     ];
 
     private static async Task<bool> ExisteAsync(GesteEnCours geste, string table, string colonne, string condition, object? cle, CancellationToken ct)
@@ -45,7 +45,7 @@ internal sealed partial class EcrivainCorrectionFormalite
         if (await ExisteAsync(geste, "v2.DEMAT_NOTIF", "DMTNTF_ID_PSSCF", "DMTNTF_ID_PSSCF = @id", f.Cle(TPassage), ct)) Refuser(SupprimerFormalite, "Cette formalité porte une notification dématérialisée : elle ne se supprime pas.");
         if (await ExisteAsync(geste, "v2.DEMAT_LIASSE_CFE", "DMTLCF_ID_DMND", "DMTLCF_ORIGINE = 'INPI_FORMA' AND DMTLCF_ID_DMND = @id", f.Id, ct))
             Refuser(SupprimerFormalite, "Cette formalité vient du guichet unique (INPI) : elle ne se supprime pas.");
-        if (await ExisteAsync(geste, "v2.CFE_LIASSE_XML_FILE", "LIAFILE_DATE_ENVOI", "LIAFILE_ID_ACTRC = @id AND LIAFILE_DATE_ENVOI IS NOT NULL", f.Cle(TAction), ct))
+        if (await ExisteAsync(geste, "edi.LiasseEnvoyee", "EnvoyeeLe", "IdAction = @id AND EnvoyeeLe IS NOT NULL", f.Cle(TAction), ct))
             Refuser(SupprimerFormalite, "La liasse de cette formalité est déjà émise vers le centre de formalités : elle ne se supprime pas.");
         if (await ExisteAsync(geste, "rcs.Diligence", "IdAction", "IdAction = @id", f.Cle(TAction), ct)) Refuser(SupprimerFormalite, "Cette formalité a ouvert une diligence : classez-la d'abord.");
         return erreurs;
@@ -66,6 +66,7 @@ internal sealed partial class EcrivainCorrectionFormalite
         if (formalite)
         {
             var (chrono, date) = (f.Texte(TInscription, "NumeroChrono"), f.Valeur(TInscription, "DateFormalite") as DateTime?);
+            await geste.EcrireAsync("DELETE FROM edi.LiasseDestinataire WHERE IdLiasseEnvoyee IN (SELECT Id FROM edi.LiasseEnvoyee WHERE IdAction = @a)", ct, new SqlParameter("@a", action));
             foreach (var (table, colonne) in Dependances)
                 if ((await LectureDemande.ColonnesAsync(geste.Base, geste.Transaction, table, ct)).Contains(colonne)) await Effacer(table, $"{colonne} = @id", action);
             if (f.Cle(TInscription) is { } inscription) { await Delier("IdInscriptionRegistre"); await Effacer(TInscription, "Id = @id", inscription); }

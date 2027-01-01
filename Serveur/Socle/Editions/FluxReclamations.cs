@@ -61,7 +61,7 @@ internal static partial class FluxEditionsRcs
         var boap = d.Processus == "BOAP";   // un depot d'acte : ni avis au centre de formalites, ni juge competent
         var duCentre = !boap && liasse is not ("" or "G");
         var immatriculation = duCentre && d.IdAction is { } idAction
-                              && await ScalaireAsync(cn, "SELECT TOP (1) 1 FROM v2.CFE_LOT_ACTION WHERE LOTAC_ID_ACTRC = @p AND LOTAC_LISTE_CODE_EVT = '98M'", idAction, ct) == "1";
+                              && await ScalaireAsync(cn, "SELECT TOP (1) 1 FROM edi.LiasseEnvoyee WHERE IdAction = @p AND CodesEvenement = '98M'", idAction, ct) == "1";
         flux.Etape("articles", false).Operation("articles").Ult("Article R.123-97 alinéa 3 et 5 du code de commerce", "Article R.123-97 alinéa 3 et 5 du code de commerce.")
             .Ult("Article 3", duCentre ? "Nous avisons par ailleurs le centre de formalités des entreprises compétent de cette décision de refus, lequel la répercutera à tous les organismes concernés (article R. 123-83 al.2 du code de commerce)" : "")
             .Ult("Article 3 supp", immatriculation ? "Je vous rappelle que la procédure de suppression du numéro SIREN est mise en œuvre et qu'il est interdit à la société, qui ne dispose pas de la personnalité morale, d'utiliser ce numéro et le numéro de TVA intracommunautaire qui vous ont été communiqués" : "");

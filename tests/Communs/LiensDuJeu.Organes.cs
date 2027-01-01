@@ -29,7 +29,8 @@ internal static partial class LiensDuJeu
 
     // Une propriete : Vues (LiensDuJeu.cs) la lit pendant que la classe s'initialise.
     private static CarteTable[] DesProcedures => [.. Procedures.Tables, .. Organes.Roles, .. Instances.Tables, .. PartiesInstance.Roles,
-        .. Preventions.Tables, Creance, Preventions.Expert, Preventions.Participant, Banques.DesExpertises, CourriersJudiciaires.Modele];
+        .. Preventions.Tables, Creance, Preventions.Expert, Preventions.Participant, Banques.DesExpertises, CourriersJudiciaires.Modele,
+        Partenaires.NatureDocument, Partenaires.Kbis, Partenaires.Liasse, Partenaires.Destinataire, Partenaires.Avis, Partenaires.Siren, Partenaires.TribunalDigital, .. Registre.Tables.Where(t => t.V2 is "CFE" or "TYPE_LIASSE_CFE")];
 
     // ------------------------------------------------------------------------------------------------ Une creance (jeu.CreanceNommeeV2, CRNPC_*) et son creancier (jeu.CreancierV2, CREPC_*)
 

@@ -243,7 +243,7 @@ internal static class LecteurEditionsAttente
                e.DMNED_IMPRESSION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_IMPRIMANTE, {(avecMode ? "e.DMNED_MODE_ENVOI" : "NULL AS DMNED_MODE_ENVOI")},
                e.DMNED_ENVOI_AU_COFFRE, e.DMNED_NOM_COFFRE_FORT, e.DMNED_CODE_CFECP,
                e.DMNED_ENVOI_PAR_MAIL, e.DMNED_ADRESSE_MAIL_DESTINATAIRE, {(avecModele ? "e.DMNED_EMAIL_TYPE" : "NULL AS DMNED_EMAIL_TYPE")},
-               e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, t.DETD_ID_DETD, t.DETD_SIREN, t.DETD_IDENUM_ID,
+               e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, t.Id, t.Siren, t.IdentiteNumerique,
                {(regles.Infogreffe is null ? SqlInfogreffe : "NULL")} AS SupInfogreffe,
                {(regles.Depot is null ? "e.DMNED_NUM_DOCUMENT_EDITION" : "NULL")} AS SupDocument,
                {(regles.Depot is null ? SqlMemeDocument : "NULL")} AS SupMemeDocument,
@@ -256,8 +256,8 @@ internal static class LecteurEditionsAttente
         FROM rcs.DemandeLiee AS d
         JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
         LEFT JOIN v2.GROUPE_IMPRESSION AS g ON g.GPIMP_NUM_GROUPE = e.DMNED_NUM_GROUPE
-        OUTER APPLY (SELECT TOP (1) x.DETD_ID_DETD, x.DETD_SIREN, x.DETD_IDENUM_ID FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL AS x
-                     WHERE x.DETD_ID_DMNED = e.DMNED_ID_DMNED ORDER BY x.DETD_ID_DETD) AS t
+        OUTER APPLY (SELECT TOP (1) x.Id, x.Siren, x.IdentiteNumerique FROM edi.EnvoiTribunalDigital AS x
+                     WHERE x.IdEdition = e.DMNED_ID_DMNED ORDER BY x.Id) AS t
         {(regles.Scanne is null ? SqlLrar : "")}
         WHERE {filtre ?? $"d.IdDossier = @dossier AND e.DMNED_PHASE_TRAITEMENT IN ({PhasesEnAttenteSql})"}
         ORDER BY d.Id, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_ID_DMNED
@@ -700,7 +700,7 @@ internal static class LecteurEditionsAttente
         var imprimante = groupee && T("GPIMP_NOM_IMPRIMANTE") is { Length: > 0 } duGroupe ? duGroupe : T("DMNED_IMPRIMANTE");
         var lot = T("DMNED_LOT") is { Length: > 0 } l ? l : T("GPIMP_NOM_LOT");
         int? exemplaires = r["DMNED_NOMBRE_EXEMPLAIRE"] is DBNull ? null : Convert.ToInt32(r["DMNED_NOMBRE_EXEMPLAIRE"], CultureInfo.InvariantCulture);
-        var tribunal = r["DETD_ID_DETD"] is not DBNull;
+        var tribunal = r["Id"] is not DBNull;
         return new EditionAttenteLue(
             Convert.ToInt32(r["DMNED_ID_DMNED"], CultureInfo.InvariantCulture),
             r["DMNED_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["DMNED_ID_DMND"], CultureInfo.InvariantCulture),
@@ -711,7 +711,7 @@ internal static class LecteurEditionsAttente
                                   ModeEnvoi(r["DMNED_MODE_ENVOI"] is DBNull ? null : Convert.ToInt32(r["DMNED_MODE_ENVOI"], CultureInfo.InvariantCulture))),
             new CanalAttente(Coche("DMNED_ENVOI_AU_COFFRE"), T("DMNED_NOM_COFFRE_FORT"), T("DMNED_CODE_CFECP"), modifiable),
             new CanalAttente(Coche("DMNED_ENVOI_PAR_MAIL"), T("DMNED_ADRESSE_MAIL_DESTINATAIRE"), T("DMNED_EMAIL_TYPE"), modifiable),
-            new CanalAttente(tribunal, T("DETD_SIREN") is { Length: > 0 } sirenTd ? sirenTd : T("DETD_IDENUM_ID"),
+            new CanalAttente(tribunal, T("Siren") is { Length: > 0 } sirenTd ? sirenTd : T("IdentiteNumerique"),
                              T("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"), modifiable));
     }
 }

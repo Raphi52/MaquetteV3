@@ -227,7 +227,7 @@ internal static partial class Programme
             ("rcs.Exercice", "SELECT TOP (0) EXRCC_ID_EXRCC AS Id, EXRCC_DATE_CLOTURE AS DateCloture FROM dbo.EXERCICE"),
             ("rcs.Reclamation", $"{ModeleNeuf.DeV2("EVENEMENT_ATTENDU")!.SourceV2} WHERE EVNAT_ID_DMND IN ({demandes})"),
             ("rcs.ReclamationSuite", $"{ModeleNeuf.DeV2("EVENEMENT_ATTENDU_DETAIL")!.SourceV2} WHERE EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({demandes}))"),
-            ("v2.KBIS_XML", "SELECT TOP (0) * FROM dbo.KBIS_XML"), ("rcs.DemandePassage", $"{ModeleNeuf.DeV2("LIGNE_RAPP_GENE")!.SourceV2} WHERE 1 = 0"), ("rcs.TypeDemande", ModeleNeuf.DeV2("CATEGORIE")!.SourceV2), ("rcs.Traitement", ModeleNeuf.DeV2("MODELE_PROCESSUS")!.SourceV2),
+            ("edi.KbisTransmis", "SELECT TOP (0) * FROM dbo.KBIS_XML"), ("rcs.DemandePassage", $"{ModeleNeuf.DeV2("LIGNE_RAPP_GENE")!.SourceV2} WHERE 1 = 0"), ("rcs.TypeDemande", ModeleNeuf.DeV2("CATEGORIE")!.SourceV2), ("rcs.Traitement", ModeleNeuf.DeV2("MODELE_PROCESSUS")!.SourceV2),
             ("soc.Compte", "SELECT UTLST_ID_UTLST AS Id, UTLST_ID_UTLST AS IdV2, UTLST_ABREGE AS Abrege, UTLST_INITIALES AS Initiales, UTLST_PRENOM AS Prenom, UTLST_NOM AS Nom FROM dbo.UTILISATEUR"),
         ];
         // Les nomenclatures et ce que lit la fusion : telles que la base V3 de dev les porte.

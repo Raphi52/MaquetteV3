@@ -333,7 +333,7 @@ internal static class BancJarvitel
             => e.TryGetProperty(nom, out var v) && v.ValueKind == JsonValueKind.Array ? [.. v.EnumerateArray().Select(x => x.GetString() ?? "")] : [];
 
         Task<string> Etats() => Valeur("""
-            SELECT STRING_AGG(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')), ',')
+            SELECT STRING_AGG(CAST(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')) AS nvarchar(max)), ',')
                    WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM jeu.CommandeWebV2
             """);
         Task<string> Ecrit() => Valeur("""

@@ -9,7 +9,6 @@
 #   1400408 envoye le lendemain a 0 h          -- 1400405, le jour meme a 23 h ;
 #   1400409 sans edition, 1400410 edition absente de DEMANDE_EDITION, 1400411 pas encore envoye -- 1400402 ;
 #   1400503 acceptee, 1400504 refusee          -- 1400501, en attente.
-# 1400401 a deux editions (200414 puis 200411) : une seule ligne, la premiere ; triee sur la creation de 200414, pas de 200411.
 Envoi E1400402 · Certificat de non-faillite | Rôle 2026J00402 · Maître Banc · envoyé le {J-1} · accusé de réception le {J-1} · compte rendu en attente | Documents transmis | EnCours | [0]
 Envoi E1400403 · Lettre de relance | Rôle 2026J00403 · EDITION ALPHA SARL · envoyé le {J-3} · en erreur : Erreur SES : numéro de rôle inconnu | Documents transmis | AFaire | []
 Envoi E1400401 · Extrait Kbis | Rôle 2026J00401 · EDITION ALPHA SARL · envoyé le {J-2} · compte rendu OK le {J-1} | Documents transmis | Validee | [0,2]

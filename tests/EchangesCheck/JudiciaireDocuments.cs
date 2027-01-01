@@ -92,7 +92,7 @@ internal static partial class BancJudiciaire
         Exiger(fichiers.Count >= 20 && ecarts.Count == 0, $"{justes}/{fichiers.Count} fichiers réunis, aux octets et aux noms de RIG v2{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecarts.Take(5)))}");
 
         // --- B. L'affaire de chaque origine d'edition.
-        foreach (var t in new[] { "INSTANCE", "TRIBUNAL_DIGITAL_ENVOI", "DEMANDE_EDITION_TRIBUNAL_DIGITAL", "DEMANDE_EDITION", "GED_RIG", "PARTIE", "VIDIGED_INDEX", "EVENEMENT_PROCEDURE", "DEPOT_PC", "PROCEDURE_COLLECTIVE", "PREVENTION", "MESURE", "BODACC", "PUBLICITE" })
+        foreach (var t in new[] { "INSTANCE", "DEMANDE_EDITION", "GED_RIG", "PARTIE", "VIDIGED_INDEX", "EVENEMENT_PROCEDURE", "DEPOT_PC", "PROCEDURE_COLLECTIVE", "PREVENTION", "MESURE", "BODACC", "PUBLICITE" })
             await Lire(b.Greffe, $"DROP TABLE IF EXISTS v2.{t}");
         var tirees = new List<Dictionary<string, object?>>();
         foreach (var source in new[] { "INSTANCE", "EVT_PROC", "DEPOT_PC", "DECISION_JUD", "DECI_JUDICIAIRE", "VIDIGED_INDEX" })
@@ -113,7 +113,7 @@ internal static partial class BancJudiciaire
         await Copier(b, "SELECT * FROM dbo.MESURE", "jeu.MesureV2");
         await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_DATE_ENROLEMENT FROM dbo.INSTANCE", "jeu.InstanceV2");
         await Copier(b, "SELECT PRT_ID_PRT, PRT_ID_INSTN, PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_DESIGNATION FROM dbo.PARTIE WHERE PRT_NUM_ORDRE <= 3 OR PRT_QUALIF_PARTIE NOT LIKE '%1'", "jeu.PartieNommeeV2");
-        await Copier(b, "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC", "v2.TRIBUNAL_DIGITAL_NATURE_DOC");
+        await Copier(b, "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC", "jeu.NatureDocumentTribunalV2");
         int memesNumeros = 0, memesNoms = 0;
         var refuses = new List<string>();
         var parOrigine = new Dictionary<string, int>();
@@ -138,13 +138,13 @@ internal static partial class BancJudiciaire
         Exiger(tirees.Count >= 100 && refuses.Count == 0, $"l'affaire de {memesNumeros}/{tirees.Count} éditions tirées au sort est celle que RIG v2 a écrite dessus ({string.Join(", ", parOrigine.Select(p => $"{p.Value} {p.Key}"))}) ; {memesNoms} portent encore le nom courant de l'affaire (les autres ont été renommées à la main)");
 
         // --- C. Les editions destinees au tribunal digital, au fil du planificateur ; leur PDF est celui de la GED, ou fabrique quand elle ne le garde pas.
-        await Copier(b, "SELECT * FROM dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL", "v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL");
-        await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL SET DETD_ID_TDE = NULL");
-        await Copier(b, "SELECT TOP (0) * FROM dbo.TRIBUNAL_DIGITAL_ENVOI", "v2.TRIBUNAL_DIGITAL_ENVOI");
+        // Destinees, pas encore parties : la vue ne pose que l'edition et son destinataire.
+        await Lire(b.Greffe, "DELETE FROM edi.EnvoiTribunalDigital");
+        await Copier(b, "SELECT DETD_ID_DETD, DETD_ID_DMNED, DETD_SIREN, DETD_IDENUM_ID, DETD_CNBF, DETD_IS_TD_CNBF FROM dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL", "jeu.EnvoiTribunalDigitalV2");
         await Copier(b, $"SELECT * FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT DMNED_NUM_DOCUMENT_EDITION FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({td}))", "v2.GED_RIG");
         await Lire(b.Greffe, "UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF = @p, GDRG_DATE_FICHIER_PDF = DATEADD(day, 1, GDRG_DATE_ARCHIVAGE) WHERE GDRG_FICHIER IS NULL AND GDRG_FICHIER_PDF IS NULL", ("@p", PdfFabrique));
         await WordAsync(b, Exiger);
-        var attendus = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL"))[0]["n"]!;
+        var attendus = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM edi.EnvoiTribunalDigital"))[0]["n"]!;
         var (reception, sortie) = (Path.Combine(b.Dossier, "trid-recus"), Path.Combine(b.Dossier, "trid-sortie"));
         Directory.CreateDirectory(reception);
         var nous = greffes[Greffe];
@@ -157,7 +157,7 @@ internal static partial class BancJudiciaire
         await Copier(b, "SELECT TOP (0) * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO", "v2.DEMAT_TRIBUNAL_DIGITAL_CREFO");
         var sans = Configuration(cles);
         await TourAsync(Echange(sans), new CatalogueGreffes(commune, sans));
-        Exiger((await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.TRIBUNAL_DIGITAL_ENVOI"))[0]["n"] is 0, "éteint par défaut : sans Echanges:TribunalDigital:DestinataireDocuments, aucun document n'est préparé");
+        Exiger((await Lire(b.Greffe, "SELECT COUNT(*) n FROM edi.EnvoiTribunalDigital WHERE Etat IS NOT NULL"))[0]["n"] is 0, "éteint par défaut : sans Echanges:TribunalDigital:DestinataireDocuments, aucun document n'est préparé");
         var configuration = Configuration([.. cles, ("Echanges:TribunalDigital:DestinataireDocuments", "10220001")]);
         var (echange, catalogue) = (Echange(configuration), new CatalogueGreffes(commune, configuration));
         var deja = (await JournalAsync(b)).Count;
@@ -178,7 +178,7 @@ internal static partial class BancJudiciaire
             }
         }
         var dits = (await JournalAsync(b)).Skip(deja).Select(j => j.Split('\n')[0]).ToList();
-        var partis = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.TRIBUNAL_DIGITAL_ENVOI WHERE TDE_ETAT = '3' AND TDE_NUM_AFFAIRE <> '' AND TDE_NUMEROS_ENVOI <> '' AND TDE_DATE_ENVOI IS NOT NULL"))[0]["n"]!;
+        var partis = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM edi.EnvoiTribunalDigital WHERE Etat = '3' AND NumeroAffaire <> '' AND NumeroEnvoi <> '' AND EnvoyeLe IS NOT NULL"))[0]["n"]!;
         Exiger(attendus > 0 && partis == attendus && valides == 1 && pieces == attendus, $"{pieces}/{attendus} éditions de RIG_DEV destinées au portail réunies en un zip valide par son schéma, déposé et non envoyé, suivies à l'état 3{(dits.Count == 0 ? "" : " ; journal : " + string.Join(" | ", dits.Take(3)))}");
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeEnvoyer);
         Exiger(Zips().Length == 1, "un second passage ne renvoie rien");
@@ -204,7 +204,7 @@ internal static partial class BancJudiciaire
         deja = (await JournalAsync(b)).Count;
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeRecevoir, EchangeJudiciaire.ChargeIntegrer);
         dits = [.. (await JournalAsync(b)).Skip(deja).Select(j => j.Split('\n')[0])];
-        var suivi = (await Lire(b.Greffe, "SELECT SUM(CASE WHEN TDE_ETAT = '4' AND TDE_ACTION = 'DEPOSE_COFFRE' AND TDE_DATE_CR IS NOT NULL THEN 1 ELSE 0 END) ok, SUM(CASE WHEN TDE_ETAT = '9' AND TDE_ERREUR_SES = 'Erreur SES : Motif du banc' THEN 1 ELSE 0 END) ko, SUM(CASE WHEN TDE_DATE_SES_AR = '2026-12-25T08:59:00' THEN 1 ELSE 0 END) ar FROM v2.TRIBUNAL_DIGITAL_ENVOI"))[0];
+        var suivi = (await Lire(b.Greffe, "SELECT SUM(CASE WHEN Etat = '4' AND ActionRecue = 'DEPOSE_COFFRE' AND CompteRenduLe IS NOT NULL THEN 1 ELSE 0 END) ok, SUM(CASE WHEN Etat = '9' AND Erreur = 'Erreur SES : Motif du banc' THEN 1 ELSE 0 END) ko, SUM(CASE WHEN AccuseLe = '2026-12-25T08:59:00' THEN 1 ELSE 0 END) ar FROM edi.EnvoiTribunalDigital"))[0];
         var fichier3 = (await Lire(b.Commune, "SELECT EtatCompteRendu e, AccuseRecuLe a, Etat s FROM edi.FichierSortant WHERE Nom = @n", ("@n", nomZip)))[0];
         Exiger(suivi["ok"] is int ok && ok == attendus - refuse && suivi["ko"] is 1 && suivi["ar"] is int ar && ar == attendus && (string?)fichier3["e"] == "TC" && fichier3["a"] is not null && dits.Count == 0,
             $"le fichier accusé et traité, {suivi["ok"]} documents déposés au coffre (état 4), 1 refusé avec son motif (état 9){(dits.Count == 0 ? "" : " ; journal : " + string.Join(" | ", dits.Take(3)))}");
@@ -217,9 +217,9 @@ internal static partial class BancJudiciaire
         Exiger(journal.Contains("numéro d'envoi 999999999", StringComparison.Ordinal) && journal.Contains("Rejet du banc", StringComparison.Ordinal) && (string?)rejete["e"] == "RT" && rejete["s"] is 7,
             $"un envoi inconnu et un fichier rejeté se disent au journal, le fichier rejeté passe en erreur (état {rejete["s"]}{(rejete["s"] is 7 ? "" : " ; journal : " + journal[..Math.Min(400, journal.Length)])})");
         // Un document sans PDF ne part pas, l'autre part.
-        await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL SET DETD_ID_TDE = NULL WHERE DETD_ID_DETD <= 2; DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = (SELECT DMNED_NUM_DOCUMENT_EDITION FROM v2.DEMANDE_EDITION JOIN v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ON DETD_ID_DMNED = DMNED_ID_DMNED WHERE DETD_ID_DETD = 1)");
+        await Lire(b.Greffe, "UPDATE edi.EnvoiTribunalDigital SET Etat = NULL, EnvoyeLe = NULL WHERE Id <= 2; DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = (SELECT DMNED_NUM_DOCUMENT_EDITION FROM v2.DEMANDE_EDITION JOIN edi.EnvoiTribunalDigital ON IdEdition = DMNED_ID_DMNED WHERE Id = 1)");
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeEnvoyer);
-        var absent = (await Lire(b.Greffe, "SELECT (SELECT TDE_ETAT FROM v2.TRIBUNAL_DIGITAL_ENVOI JOIN v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ON DETD_ID_TDE = TDE_ID_TDE WHERE DETD_ID_DETD = 1) a, (SELECT TDE_ETAT FROM v2.TRIBUNAL_DIGITAL_ENVOI JOIN v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ON DETD_ID_TDE = TDE_ID_TDE WHERE DETD_ID_DETD = 2) b"))[0];
+        var absent = (await Lire(b.Greffe, "SELECT (SELECT Etat FROM edi.EnvoiTribunalDigital WHERE Id = 1) a, (SELECT Etat FROM edi.EnvoiTribunalDigital WHERE Id = 2) b"))[0];
         Exiger((string?)absent["a"] == "8" && (string?)absent["b"] == "3" && (await JournalAsync(b)).Any(j => j.Contains("n'est pas dans la GED", StringComparison.Ordinal)), $"un document absent de la GED reste à l'état 8 et se dit, l'autre part ({absent["a"]}, {absent["b"]})");
 
         // --- E. Les accuses renvoyes par le greffe, compares a l'archive (tous greffes, un par fichier recu).

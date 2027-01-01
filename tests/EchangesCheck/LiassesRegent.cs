@@ -67,7 +67,7 @@ internal static partial class BancDemat
         foreach (var lot in tirees.Chunk(200))
         {
             await DossiersRegentAsync(cn, lot);
-            var organismes = (await Lignes(cn, "SELECT LIAXML_ID_LIAFILE f, RTRIM(LIAXML_DESTINATAIRE) d FROM v2.CFE_LIASSE_XML ORDER BY LIAXML_ID_LIAXML")).ToLookup(l => (int)l["f"]!, l => (string)l["d"]!);
+            var organismes = (await Lignes(cn, "SELECT LIAXML_ID_LIAFILE f, RTRIM(LIAXML_DESTINATAIRE) d FROM jeu.LiasseDestinataireV2 ORDER BY LIAXML_ID_LIAXML")).ToLookup(l => (int)l["f"]!, l => (string)l["d"]!);
             foreach (var t in lot)
             {
                 var (evt, attendu, id) = ((string)t["evt"]!, (string)t["x"]!, (int)t["id"]!);
@@ -181,9 +181,7 @@ internal static partial class BancDemat
         var actions = tirees.Chunk(200).Last().Select(t => (int)t["action_"]!).Distinct().Take(5).ToList();
         await DossiersRegentAsync(cn, [.. tirees.Where(t => actions.Contains((int)t["action_"]!)).DistinctBy(t => (int)t["action_"]!)]);
         await Jouer(cn, $"""
-            DROP TABLE v2.CFE_LIASSE_XML; DROP TABLE v2.CFE_LIASSE_XML_FILE;
-            CREATE TABLE v2.CFE_LIASSE_XML_FILE (LIAFILE_ID_LIAFILE int IDENTITY NOT NULL, LIAFILE_DATE_CREATION datetime NOT NULL, LIAFILE_XML varchar(max) NOT NULL, LIAFILE_ID_ACTRC int NOT NULL, LIAFILE_LISTE_CODE_EVT varchar(100) NULL, LIAFILE_ETAT char(1) NULL, LIAFILE_DATE_ENVOI datetime NULL);
-            CREATE TABLE v2.CFE_LIASSE_XML (LIAXML_ID_LIAXML int IDENTITY NOT NULL, LIAXML_ID_LIAFILE int NOT NULL, LIAXML_DATE_CREATION datetime NOT NULL, LIAXML_DESTINATAIRE varchar(20) NOT NULL, LIAXML_ETAT varchar(20) NOT NULL, LIAXML_DATE_ENVOI datetime NULL);
+            DELETE FROM edi.LiasseDestinataire; DELETE FROM edi.LiasseEnvoyee;
             ALTER TABLE rcs.InscriptionRegistre NOCHECK CONSTRAINT ALL;
             DELETE FROM rcs.InscriptionRegistre;
             SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
@@ -210,7 +208,7 @@ internal static partial class BancDemat
             var eteint = Service();
             Exiger(await Dues(eteint) == 0, "éteint par défaut, rien n'est dû");
             await Traiter(eteint);
-            Exiger(Fichiers().Length == 0 && await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML_FILE") == 0, "éteint, il n'écrit rien même si on le lui demande");
+            Exiger(Fichiers().Length == 0 && await Compter(cn, "SELECT COUNT(*) FROM jeu.LiasseEnvoyeeV2") == 0, "éteint, il n'écrit rien même si on le lui demande");
 
             (string, string?)[] allume = [(LiassesRegentEnvoi.CleGreffes, Greffe), (LiassesRegentEnvoi.CleDepuis, "2026-01-10")];
             Exiger(await Dues(Service((LiassesRegentEnvoi.CleGreffes, Greffe), (LiassesRegentEnvoi.CleDepuis, "2026-01-11"))) == 0, "les formalités d'avant le jour de mise en service restent à RIG v2");
@@ -220,9 +218,9 @@ internal static partial class BancDemat
             horloge.Utc = new DateTime(2026, 1, 12, 21, 0, 0, DateTimeKind.Utc);
             Exiger(await Dues(service) == 1, "le soir, les formalités du jour de mise en service sont dues");
             await Traiter(service);
-            var liasses = await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML_FILE WHERE LIAFILE_ETAT = 'E' AND LIAFILE_DATE_ENVOI IS NOT NULL");
-            var partis = await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML WHERE LIAXML_ETAT = 'Envoye' AND LIAXML_DESTINATAIRE NOT LIKE '[MXC]%'");
-            var organismes = await Compter(cn, "SELECT COUNT(DISTINCT LIAXML_DESTINATAIRE) FROM v2.CFE_LIASSE_XML WHERE LIAXML_DESTINATAIRE NOT LIKE '[MXC]%'");
+            var liasses = await Compter(cn, "SELECT COUNT(*) FROM jeu.LiasseEnvoyeeV2 WHERE LIAFILE_ETAT = 'E' AND LIAFILE_DATE_ENVOI IS NOT NULL");
+            var partis = await Compter(cn, "SELECT COUNT(*) FROM jeu.LiasseDestinataireV2 WHERE LIAXML_ETAT = 'Envoye' AND LIAXML_DESTINATAIRE NOT LIKE '[MXC]%'");
+            var organismes = await Compter(cn, "SELECT COUNT(DISTINCT LIAXML_DESTINATAIRE) FROM jeu.LiasseDestinataireV2 WHERE LIAXML_DESTINATAIRE NOT LIKE '[MXC]%'");
             var refus = await Lignes(edi, "SELECT Message m FROM soc.ErreurTechnique");
             foreach (var r in refus) Console.WriteLine("  journal : " + r["m"]);
             Exiger(liasses == actions.Count - 1 && refus.Count == 1 && ((string)refus[0]["m"]!).Contains($"Formalité {actions[0]} "), $"{liasses} liasses rédigées et parties, la cinquième refusée et nommée au journal");
@@ -230,7 +228,7 @@ internal static partial class BancDemat
             Exiger(fichiers.Length == organismes && organismes > 0 && fichiers.Sum(x => XDocument.Load(x).Descendants("Liasse").Count()) == partis
                 && await Compter(edi, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE CodeEdi = 'LIASSE_CFE' AND Etat = 2 AND IdFichier IS NOT NULL") == partis, $"un fichier par organisme ({fichiers.Length}), {partis} liasses dedans, chaque flux rangé dans le sien");
             Exiger(fichiers.All(x => System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(x), @"^C0003A9761L\d{6}D20260112H220000TFORMAPFORM\.xml$")), "les fichiers portent le nom de RIG v2");
-            Exiger(await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML WHERE LIAXML_DESTINATAIRE LIKE '[MXC]%' AND LIAXML_ETAT <> 'AEnvoyer'") == 0, "les chambres (M, X, C) ne reçoivent rien, comme dans RIG v2");
+            Exiger(await Compter(cn, "SELECT COUNT(*) FROM jeu.LiasseDestinataireV2 WHERE LIAXML_DESTINATAIRE LIKE '[MXC]%' AND LIAXML_ETAT <> 'AEnvoyer'") == 0, "les chambres (M, X, C) ne reçoivent rien, comme dans RIG v2");
             Exiger(await Dues(service) == 0, "tout est parti et la refusée attend demain : plus rien n'est dû");
             await Traiter(service);
             Exiger(Fichiers().SequenceEqual(fichiers) && refus.Count == (await Lignes(edi, "SELECT 1 x FROM soc.ErreurTechnique")).Count, "rejoué le même soir, rien ne part deux fois");
@@ -238,9 +236,9 @@ internal static partial class BancDemat
             Exiger(await Dues(service) == 1, "le lendemain, la refusée est essayée à nouveau");
 
             // Coupure entre les deux bases : la liasse est restée « AEnvoyer » alors que son flux est déjà dans un fichier.
-            await Jouer(cn, "UPDATE TOP (1) v2.CFE_LIASSE_XML SET LIAXML_ETAT = 'AEnvoyer', LIAXML_DATE_ENVOI = NULL WHERE LIAXML_ETAT = 'Envoye'");
+            await Jouer(cn, "UPDATE TOP (1) jeu.LiasseDestinataireV2 SET LIAXML_ETAT = 'AEnvoyer', LIAXML_DATE_ENVOI = NULL WHERE LIAXML_ETAT = 'Envoye'");
             await Traiter(service);
-            Exiger(Fichiers().SequenceEqual(fichiers) && await Compter(cn, "SELECT COUNT(*) FROM v2.CFE_LIASSE_XML WHERE LIAXML_ETAT = 'Envoye' AND LIAXML_DATE_ENVOI IS NOT NULL") == partis, "après une coupure entre les deux bases, la liasse est marquée sans repartir");
+            Exiger(Fichiers().SequenceEqual(fichiers) && await Compter(cn, "SELECT COUNT(*) FROM jeu.LiasseDestinataireV2 WHERE LIAXML_ETAT = 'Envoye' AND LIAXML_DATE_ENVOI IS NOT NULL") == partis, "après une coupure entre les deux bases, la liasse est marquée sans repartir");
         }
         finally { Directory.Delete(dossier, true); }
     }

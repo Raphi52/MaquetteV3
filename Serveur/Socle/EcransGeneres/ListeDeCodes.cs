@@ -46,6 +46,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["CODE_CHIFFRE"] = "pcol.TypeChiffre", ["CODE_ETAPE_CALENDRIER"] = "pcol.TypeEtapeCalendrier", ["MODE_PRESENTATION"] = "pcol.ModePresentation", ["QUALIF_JURIDICTION"] = "pcol.QualiteJuridiction",
         ["QUALIF_PROCEDURE"] = "pcol.QualiteProcedure", ["DEMAT_ORIGINE"] = "pcol.OrigineInstance",
         ["INTERVENANT"] = "rcs.IntervenantRelance", ["PARAM_LRAR_INFOS"] = "edi.TypeRetourRecommande", ["SUIVI_ENVELOPPE_CODE_STATUT"] = "edi.CodeStatutPoste",
+        ["CFE"] = "rcs.CentreFormalites", ["TYPE_LIASSE_CFE"] = "rcs.TypeLiasse", ["CHAMBRE_METIER"] = "ref.ChambreMetier", ["TRIBUNAL_DIGITAL_NATURE_DOC"] = "edi.NatureDocumentTribunal",
         ["MODE_PAIEMENT"] = "fac.ModePaiement", ["CLIENT_GROUPE_REF"] = "fac.GroupeClient", ["CODE_TARIF_BODACC"] = "fac.TarifBodacc", ["CODE_LC_MODELE"] = "fac.ModeleLettreCheque", ["COMPTA_COMPTE"] = "fac.Compte", ["COMPTA_JOURNAL"] = "fac.JournalComptable", ["COMPTA_EXERCICE"] = "fac.ExerciceComptable",
     };
 

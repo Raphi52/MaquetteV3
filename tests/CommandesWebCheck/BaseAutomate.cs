@@ -271,7 +271,7 @@ internal static partial class BancAutomate
                 ? new ResultatGeste(true, bilan) { Avertissement = fin.Avertissement } : new ResultatGeste(false, "passe non finie en 60 s"));
         }
         Task<string> Etats() => Valeur("""
-            SELECT STRING_AGG(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')), ',')
+            SELECT STRING_AGG(CAST(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')) AS nvarchar(max)), ',')
                    WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM jeu.CommandeWebV2
             """);
         // Le journal SANS les gestes de « Reglages du greffe » (famille « reglage ») : allumer ou eteindre, c'est l'administrateur qui

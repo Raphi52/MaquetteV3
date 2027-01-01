@@ -28,7 +28,7 @@ internal static partial class Programme
                 """, ("@i", id), ("@n", ValeursMot(etape, "num gestion")[0]), ("@s", ValeursMot(etape, "Siren")[0].Replace(" ", "", StringComparison.Ordinal)), ("@d", ValeursMot(etape, "Denomination")[0]));
             if (qui.Groups[3].Success) await Jouer("INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CodeFonction) VALUES (@i, 'banc', 'V', @p)", ("@i", id), ("@p", qui.Groups[3].Value));
             // Deux Kbis d'une meme minute gardent l'ordre du document (du plus recent au plus ancien).
-            await Jouer("INSERT INTO v2.KBIS_XML (KBIS_ID_KBIS, KBIS_ID_DSRCS, KBIS_DATE_GENERATION, KBIS_XML_DIFF, KBIS_ID_DMND, KBIS_HORS_REGISTRE) VALUES (@i, @i, DATEADD(millisecond, -10 * @i, @le), @x, @d, 0)",
+            await Jouer("INSERT INTO edi.KbisTransmis (Id, IdDossier, GenereLe, Differences, IdDemande, EstHorsRegistre) VALUES (@i, @i, DATEADD(millisecond, -10 * @i, @le), @x, @d, 0)",
                 ("@i", id), ("@le", Lire(qui.Groups[1].Value + " " + qui.Groups[2].Value, "dd/MM/yyyy HH:mm").AddSeconds(30)), ("@x", EcartsImprimes(etape)), ("@d", qui.Groups[3].Success ? id : DBNull.Value));
         }
     }

@@ -81,9 +81,9 @@ public static class PiecesRequi
     /// <summary>Les formalités d'un dossier passées par un CFE, et la liasse numérisée de chacune.</summary>
     private const string Formalites = """
         SELECT c.Id, i.NumeroChrono, i.DateFormalite, COALESCE(NULLIF(c.NumeroLiaison, ''), c.AncienNumeroLiaison) AS Liaison, c.GuidLiasse AS Guid,
-               COALESCE(NULLIF(LTRIM(RTRIM(t.R_TYPELIASSE_LIBELLE_ECRAN)), ''), 'Formalité') AS Libelle
+               COALESCE(NULLIF(LTRIM(RTRIM(t.Libelle)), ''), 'Formalité') AS Libelle
         FROM rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
-        LEFT JOIN v2.TYPE_LIASSE_CFE AS t ON t.R_TYPELIASSE_VALEUR = c.TypeLiasse WHERE a.IdDossier = @id
+        LEFT JOIN rcs.TypeLiasse AS t ON t.Code = c.TypeLiasse WHERE a.IdDossier = @id
         """;
 
     public static async Task<DecisionsRequiLues> LireDecisionsAsync(SqlConnection cn, DecisionsRequiDemandees d, CancellationToken ct)

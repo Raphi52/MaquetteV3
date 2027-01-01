@@ -90,7 +90,7 @@ internal static partial class BancJudiciaire
         Exiger(await Tour(Echange(catalogue)) == "", "éteint par défaut : un message en attente n'est pas traité");
         // Une liasse que le greffe n'a pas renvoyee : la liste a au moins une ligne.
         var sujette = liste.Exportes > 0 ? null : message.RejetsLiasse.First(r => r.TypologieRejet == "Problème relatif au NIC/SIRET").NumLiasse;
-        if (sujette is not null) await Lire(b.Greffe, "UPDATE v2.CFE_LIASSE_XML SET LIAXML_DATE_ENVOI = '20200101', LIAXML_ETAT = 'Envoye' WHERE LIAXML_DESTINATAIRE LIKE 'D%'");
+        if (sujette is not null) await Lire(b.Greffe, "UPDATE jeu.LiasseDestinataireV2 SET LIAXML_DATE_ENVOI = '20200101', LIAXML_ETAT = 'Envoye' WHERE LIAXML_DESTINATAIRE LIKE 'D%'");
         var avant = messagerie.Recus.Count;
         var tour = await Tour(Echange(catalogue, allume));
         var piece = await Lire(b.Commune, "SELECT p.Nom n, p.Contenu c FROM edi.PieceJointeEntrant p JOIN edi.FluxEntrant f ON f.Id = p.IdFlux WHERE f.CodeEdi = 'INSEE_REJET_LIASSE' AND f.CodeGreffe = '3801' AND f.Etat = 2");
@@ -115,7 +115,7 @@ internal static partial class BancJudiciaire
             await Lire(b.Greffe, "DELETE FROM rcs.Dossier; DELETE FROM rcs.Identite; DELETE FROM rcs.Personne;");
             await Copier(b, $"SELECT DSSRC_ID_DSRCS Id, 'Rcs' Genre, 1 IdIdentite, DSSRC_TYPE_RCS TypeRcs, DSSRC_NUM_GESTION NumeroGestion, DSSRC_SIREN Siren, DSSRC_DATE_IMMAT DateImmatriculation, CASE WHEN DSSRC_DATE_RADIATION < {aLaDate} THEN DSSRC_DATE_RADIATION END DateRadiation FROM DOSSIER_RCS WHERE DSSRC_SIREN IN ({sirens}) AND DSSRC_DATE_IMMAT <= {aLaDate}", "rcs.Dossier");
         }
-        async Task Avis() { await Lire(b.Greffe, "IF OBJECT_ID('v2.AVISIR') IS NOT NULL DROP TABLE v2.AVISIR"); await Copier(b, "SELECT TOP (0) * FROM AVISIR", "v2.AVISIR"); await Lire(b.Greffe, "ALTER TABLE v2.AVISIR DROP COLUMN AVSIR_ID_AVSIR; ALTER TABLE v2.AVISIR ADD AVSIR_ID_AVSIR int IDENTITY(1, 1) NOT NULL;"); }
+        async Task Avis() => await Lire(b.Greffe, "DELETE FROM edi.AvisInsee");
 
         foreach (var (le, attendu) in new[] { ("20250123", 940), ("20260219", 505) })
         {
@@ -125,7 +125,7 @@ internal static partial class BancJudiciaire
             DateTime D(object? e) => DateTime.ParseExact((string)e!, ["yyyy-MM-dd", "dd/MM/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None);
             var (sorties, illisibles) = ListeAnnuelleInsee.Lire("liste.csv", Csv(charges.Select(c => ((string)c["s"]!, D(c["e"]), (string?)c["m"], (string?)c["l"]))));
             await ListeAnnuelleInsee.EcrireAsync(b.Greffe, sorties, DateTime.ParseExact(le, "yyyyMMdd", CultureInfo.InvariantCulture), default);
-            var ecrits = (await Lire(b.Greffe, "SELECT AVSIR_SIREN s, AVSIR_DATEEVT e, AVSIR_MOTIFS_EMETTEUR m, AVSIR_NLIAISON l, AVSIR_INHIBE_EVENEMENT i FROM v2.AVISIR")).ToDictionary(a => ((string)a["s"]!).Trim());
+            var ecrits = (await Lire(b.Greffe, "SELECT AVSIR_SIREN s, AVSIR_DATEEVT e, AVSIR_MOTIFS_EMETTEUR m, AVSIR_NLIAISON l, AVSIR_INHIBE_EVENEMENT i FROM jeu.AvisInseeV2")).ToDictionary(a => ((string)a["s"]!).Trim());
             var vivants = (await Lire(b.Greffe, "SELECT DISTINCT Siren s FROM rcs.Dossier WHERE DateRadiation IS NULL")).Select(d => (string)d["s"]!).ToHashSet();
             var (identiques, morts, autres) = (0, 0, new List<string>());
             foreach (var c in charges.DistinctBy(c => c["s"]))
@@ -152,7 +152,7 @@ internal static partial class BancJudiciaire
         var commune = new BaseRig(b.ChaineCommune);
         var catalogue = new CatalogueGreffes(commune, Configuration());
         var (pris, messages) = await ListeAnnuelleInsee.RecevoirAsync(b.Commune, catalogue, "Radiations AE juillet.xlsx", classeur, null, [Greffe], DateTime.Now, default);
-        var entres = (await Lire(b.Greffe, "SELECT AVSIR_SIREN s FROM v2.AVISIR")).Select(a => (string)a["s"]!).ToHashSet();
+        var entres = (await Lire(b.Greffe, "SELECT AVSIR_SIREN s FROM jeu.AvisInseeV2")).Select(a => (string)a["s"]!).ToHashSet();
         var vifs = (await Lire(b.Greffe, "SELECT DISTINCT Siren s FROM rcs.Dossier WHERE DateRadiation IS NULL")).Select(d => (string)d["s"]!).ToHashSet();
         var attribues = national.Where(n => (string?)n["g"] == Greffe).Select(n => (string)n["s"]!).ToHashSet();
         var (communs, manquants, enPlus) = (entres.Count(attribues.Contains), attribues.Where(s => !entres.Contains(s)).ToList(), entres.Count(s => !attribues.Contains(s)));
@@ -161,14 +161,14 @@ internal static partial class BancJudiciaire
         var (deuxieme, dit) = await ListeAnnuelleInsee.RecevoirAsync(b.Commune, catalogue, "Radiations AE juillet.xlsx", classeur, null, [Greffe], DateTime.Now, default);
         // La meme sortie sous un autre numero de liasse (une liste corrigee) : pas de second avis.
         await ListeAnnuelleInsee.EcrireAsync(b.Greffe, [.. national.Where(n => (string?)n["g"] == Greffe).Select(n => new ListeAnnuelleInsee.Sortie((string)n["s"]!, (DateTime)n["d"]!, (string?)n["m"] ?? "", "U00000000001"))], DateTime.Now, default);
-        var doubles = (int)(await Lire(b.Greffe, "SELECT COUNT(*) - COUNT(DISTINCT AVSIR_SIREN) n FROM v2.AVISIR"))[0]["n"]!;
+        var doubles = (int)(await Lire(b.Greffe, "SELECT COUNT(*) - COUNT(DISTINCT AVSIR_SIREN) n FROM jeu.AvisInseeV2"))[0]["n"]!;
         var (faux, pourquoi) = await ListeAnnuelleInsee.RecevoirAsync(b.Commune, catalogue, "autre.csv", Encoding.UTF8.GetBytes("a;b\r\n1;2"), null, [Greffe], DateTime.Now, default);
         Exiger(!deuxieme && dit[0].Contains("déjà été reçue", StringComparison.Ordinal) && doubles == 0 && !faux && pourquoi[0].Contains("n'est pas la liste annuelle", StringComparison.Ordinal),
             $"liste annuelle : jamais reprise deux fois, une liste corrigée n'ajoute aucun double, un autre fichier est refusé avec sa raison");
 
         // ================================================================================================= C
         await Avis();
-        await Copier(b, "SELECT * FROM AVISIR WHERE AVSIR_EVENEMENT LIKE '%90P%'", "v2.AVISIR");
+        await Copier(b, "SELECT * FROM AVISIR WHERE AVSIR_EVENEMENT LIKE '%90P%'", "jeu.AvisInseeV2");
         await Dossiers("SELECT AVSIR_SIREN FROM AVISIR WHERE AVSIR_EVENEMENT LIKE '%90P%'", "'20260220'");
         const string deRigV2 = """
             SELECT DISTINCT DSSRC_NUM_GESTION n FROM DOSSIER_RCS INNER JOIN AVISIR ON DSSRC_SIREN = AVSIR_SIREN AND AVSIR_DATERECU >= DSSRC_DATE_IMMAT AND (DSSRC_DATE_RADIATION IS NULL OR DSSRC_DATE_RADIATION >= '20260220')

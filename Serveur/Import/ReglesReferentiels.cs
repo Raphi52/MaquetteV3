@@ -41,6 +41,19 @@ public static class Referentiels
 
     public static readonly Table[] Tables =
     [
+        new("CHAMBRE_METIER", "ChambreMetier", "R_CHAMBREMET_VALEUR",
+        [
+            ("R_CHAMBREMET_VALEUR", "Code"), ("R_CHAMBREMET_LIBELLE_ECRAN", "Libelle"), ("R_CHAMBREMET_ABREGE_EDIT", "LibelleAbrege"), ("R_CHAMBREMET_SIMPLIFIE_EDIT", "LibelleEdition"),
+            ("R_CHAMBREMET_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_CHAMBREMET_UTILISABLE_SAISIE", "EstActif"),
+        ])
+        {
+            EstListe = true,
+            Ecartees = EcartsDeListe.Ecarter("R_CHAMBREMET_",
+                (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT"),
+                (EcartsDeListe.AncienCode, "ISO SYNONYME"), (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES"), (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP"),
+                ("l'adresse d'une chambre, qu'aucun ecran de la V3 ne lit", "NUM_VOIE COMPLEMENT_NO TYPE_VOIE NOM_VOIE CODE_POSTAL LOCALITE_POSTALE PAYS SUITE_ADRESSE BOITE_POSTALE CEDEX")),
+        },
         new("CIVILITE", "Civilite", "R_CIVILITE_VALEUR",
         [
             ("R_CIVILITE_VALEUR", "Code"), ("R_CIVILITE_LIBELLE_ECRAN", "Libelle"), ("R_CIVILITE_ABREGE_EDIT", "LibelleAbrege"),

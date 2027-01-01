@@ -194,16 +194,16 @@ public static class RejetsLiassesInsee
             IF @passages = 1
             BEGIN
                 SELECT TOP (1) @action = a.Id FROM rcs.PassageCfe AS p JOIN rcs.Action AS a ON a.IdPassageCfe = p.Id WHERE p.NumeroLiaison = @n ORDER BY a.Id;
-                SELECT TOP (1) @liasse = f.LIAFILE_ID_LIAFILE FROM v2.CFE_LIASSE_XML_FILE AS f WHERE f.LIAFILE_ID_ACTRC = @action
-                    AND NOT EXISTS (SELECT 1 FROM v2.PASSAGE_CFE_COR AS c WHERE c.PSFCO_ID_LIAFILE = f.LIAFILE_ID_LIAFILE) ORDER BY f.LIAFILE_DATE_CREATION DESC, f.LIAFILE_ID_LIAFILE DESC;
+                SELECT TOP (1) @liasse = f.Id FROM edi.LiasseEnvoyee AS f WHERE f.IdAction = @action AND f.NumeroOrdre IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM v2.PASSAGE_CFE_COR AS c WHERE c.PSFCO_ID_LIAFILE = f.Id) ORDER BY f.CreeLe DESC, f.Id DESC;
             END
             ELSE IF @passages = 0
             BEGIN
                 SELECT @corrections = COUNT(*), @avecLiasse = COUNT(PSFCO_ID_LIAFILE), @liasse = MAX(PSFCO_ID_LIAFILE) FROM v2.PASSAGE_CFE_COR WHERE PSFCO_NUM_LIAISON = @n;
-                IF NOT EXISTS (SELECT 1 FROM v2.CFE_LIASSE_XML_FILE WHERE LIAFILE_ID_LIAFILE = @liasse) SET @liasse = NULL;
+                IF NOT EXISTS (SELECT 1 FROM edi.LiasseEnvoyee WHERE Id = @liasse) SET @liasse = NULL;
             END;
-            SELECT @passages, @action, @liasse, @corrections, @avecLiasse, i.Trouve, i.LIAXML_ETAT, i.LIAXML_DATE_ENVOI
-            FROM (SELECT 1 AS Un) AS u LEFT JOIN (SELECT TOP (1) 1 AS Trouve, LIAXML_ETAT, LIAXML_DATE_ENVOI FROM v2.CFE_LIASSE_XML WHERE LIAXML_ID_LIAFILE = @liasse AND LIAXML_DESTINATAIRE LIKE 'D%' ORDER BY LIAXML_ID_LIAXML) AS i ON 1 = 1;
+            SELECT @passages, @action, @liasse, @corrections, @avecLiasse, i.Trouve, i.Etat, i.EnvoyeeLe
+            FROM (SELECT 1 AS Un) AS u LEFT JOIN (SELECT TOP (1) 1 AS Trouve, Etat, EnvoyeeLe FROM edi.LiasseDestinataire WHERE IdLiasseEnvoyee = @liasse AND Destinataire LIKE 'D%' ORDER BY Id) AS i ON 1 = 1;
             """, baseGreffe);
         cmd.Parameters.AddWithValue("@n", rejet.NumLiasse ?? "");
         await using var r = await cmd.ExecuteReaderAsync(ct);

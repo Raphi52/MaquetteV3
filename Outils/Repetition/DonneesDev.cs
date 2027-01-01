@@ -1591,6 +1591,8 @@ public static partial class PreparationDonneesDev
             // copie reduite avait 11 factures sans leur client et 160 lettres sans leur facture (31/12/2026).
             new("FACTURE", ["FACTU_ID_CLIEN"], "CLIENT", ["CLIEN_ID_CLIEN"]),
             new("RECLAMATION_REFUS_A_FACTURER", ["RRAFA_NUMERO_FACTURE"], "FACTURE", ["FACTU_NUMERO_FACTURE"]),
+            // La demande qui a fait envoyer un Kbis, sans cle elle aussi : la V3 en a une (edi.KbisTransmis, lot 24) ; 129 Kbis sur 200 avaient perdu la leur dans la copie reduite (01/01/2027).
+            new("KBIS_XML", ["KBIS_ID_DMND"], "DEMANDE", ["DMND_ID_DMND"]),
         ],
         Enfants =
         [

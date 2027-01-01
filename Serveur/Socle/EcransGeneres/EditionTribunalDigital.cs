@@ -45,12 +45,12 @@ internal static class EditionTribunalDigital
         if (coche == avant && retenue == ancienne) return (null, null);
         if (!coche)
         {
-            if (avant && await UnAsync(geste, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL WHERE DETD_ID_DMNED = @v AND DETD_ID_TDE IS NOT NULL", id, ct)) return (null, $"L'édition « {document} » est déjà partie au Tribunal digital.");
+            if (avant && await UnAsync(geste, "SELECT COUNT(*) FROM edi.EnvoiTribunalDigital WHERE IdEdition = @v AND Etat IS NOT NULL", id, ct)) return (null, $"L'édition « {document} » est déjà partie au Tribunal digital.");
             return (new Prevu(false, null, retenue == ancienne ? null : retenue), null);
         }
         if (!avant && annuaire is null) return (null, TribunalDigitalEdition.SansAnnuaire);
         if (retenue.Length == 0) return (null, SansNature);
-        if (retenue != ancienne && !await UnAsync(geste, "SELECT COUNT(*) FROM v2.TRIBUNAL_DIGITAL_NATURE_DOC WHERE TRDNC_VALEUR = @v", retenue, ct)) return (null, $"« {retenue} » n'est pas une nature de document du Tribunal digital.");
+        if (retenue != ancienne && !await UnAsync(geste, "SELECT COUNT(*) FROM edi.NatureDocumentTribunal WHERE Code = @v", retenue, ct)) return (null, $"« {retenue} » n'est pas une nature de document du Tribunal digital.");
         if (avant) return (new Prevu(true, null, retenue), null);
         if (await DestinataireAsync(geste, code, valeur, designation, ct) is not { } destinataire) return (null, SansIdentite);
         var compte = await annuaire!(destinataire, ct);
@@ -59,14 +59,12 @@ internal static class EditionTribunalDigital
 
     internal static async Task EcrireAsync(GesteEnCours geste, int id, Prevu p, HashSet<string> colonnesEdition, CancellationToken ct)
     {
-        if (!p.Coche) await geste.EcrireAsync("DELETE FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL WHERE DETD_ID_DMNED = @id AND DETD_ID_TDE IS NULL", ct, new SqlParameter("@id", id));
+        if (!p.Coche) await geste.EcrireAsync("DELETE FROM edi.EnvoiTribunalDigital WHERE IdEdition = @id AND Etat IS NULL", ct, new SqlParameter("@id", id));
         else if (p.Compte is { } compte)
         {
-            var ligne = new Dictionary<string, object?> { ["DETD_SIREN"] = compte.Siren, ["DETD_IDENUM_ID"] = compte.Idenum, ["DETD_ID_DMNED"] = id };
-            // Une base reprise d'un RIG v2 d'avant la 2026.6.5 n'a pas ces deux colonnes.
-            if (compte.Cnbf is not null && (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL", ct)).IsSupersetOf(["DETD_CNBF", "DETD_IS_TD_CNBF"]))
-                (ligne["DETD_CNBF"], ligne["DETD_IS_TD_CNBF"]) = (compte.Cnbf, compte.ParCnbf);
-            await geste.InsererAsync("v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL", "DETD_ID_DETD", ligne, ct);
+            var ligne = new Dictionary<string, object?> { ["Siren"] = compte.Siren, ["IdentiteNumerique"] = compte.Idenum, ["IdEdition"] = id };
+            if (compte.Cnbf is not null) (ligne["NumeroCnbf"], ligne["EstParCnbf"]) = (compte.Cnbf, compte.ParCnbf);
+            await geste.InsererAsync("edi.EnvoiTribunalDigital", "Id", ligne, ct);
         }
         if (p.Nature is { } nature)
             await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = @n WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@n", nature.Length == 0 ? DBNull.Value : nature), new SqlParameter("@id", id));
@@ -100,12 +98,11 @@ internal static class EditionTribunalDigital
         return lu.Siren.Length + lu.Nom.Length == 0 ? null : lu;
     }
 
-    /// <summary>Les natures que l'agent peut donner (ULT_COMBO_TRIBUNAL_DIGITAL_NATURE_DOC : les utilisables en saisie, par libelle) ; vide si la base n'a pas la table.</summary>
+    /// <summary>Les natures que l'agent peut donner (ULT_COMBO_TRIBUNAL_DIGITAL_NATURE_DOC : les utilisables en saisie, par libelle).</summary>
     internal static async Task<NatureTribunalDigital[]> NaturesAsync(LecteurEditionsAttente.BaseLue baseGreffe, CancellationToken ct)
     {
-        if (Convert.ToInt32(await baseGreffe.ValeurAsync("SELECT COUNT(*) FROM sys.columns AS c WHERE c.object_id = OBJECT_ID(N'v2.TRIBUNAL_DIGITAL_NATURE_DOC') AND c.name IN (N'TRDNC_VALEUR', N'TRDNC_LIBELLE', N'TRDNC_UTILISABLE_SAISIE')", ct), CultureInfo.InvariantCulture) != 3) return [];
         var natures = new List<NatureTribunalDigital>();
-        await using var r = await baseGreffe.LireAsync("SELECT TRDNC_VALEUR, ISNULL(TRDNC_LIBELLE, '') FROM v2.TRIBUNAL_DIGITAL_NATURE_DOC WHERE TRDNC_UTILISABLE_SAISIE = 1 ORDER BY TRDNC_LIBELLE", ct);
+        await using var r = await baseGreffe.LireAsync("SELECT Code, ISNULL(Libelle, '') FROM edi.NatureDocumentTribunal WHERE EstActif = 1 ORDER BY Libelle", ct);
         while (await r.ReadAsync(ct)) natures.Add(new(r.GetString(0).Trim(), r.GetString(1).Trim()));
         return [.. natures];
     }

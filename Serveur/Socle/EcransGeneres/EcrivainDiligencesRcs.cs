@@ -68,7 +68,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         ("rcs.Etablissement", "IdActionOuverture", "un établissement"), ("rcs.Etablissement", "IdActionFermeture", "un établissement"),
         ("rcs.NomDomaine", "IdAction", "un nom de domaine"), ("rcs.Dirigeant", "IdAction", "un dirigeant"),
         ("edi.LettreRecommandee", "IdAction", "une lettre recommandée"), ("v2.ACTION_RCS_GED_ANNEXES", "ACRGA_ID_ACTRC", "une annexe GED"),
-        ("v2.CFE_LOT_ACTION", "LOTAC_ID_ACTRC", "un lot CFE"), ("v2.CFE_LIASSE_XML_FILE", "LIAFILE_ID_ACTRC", "une liasse CFE"),
+        ("edi.LiasseEnvoyee", "IdAction", "une liasse CFE"),
         ("rcs.PatrimoineAffecte", "IdActionDebut", "une affectation de patrimoine"),
         ("rcs.PatrimoineAffecte", "IdActionFin", "une affectation de patrimoine"),
         ("v2.NOTIFICATION_RCS", "NTFRC_ID_ACTRC", "une notification"), ("v2.NOTIFICATION_RCS_XML", "NTFXML_ID_ACTRC", "une notification"),

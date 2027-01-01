@@ -141,14 +141,15 @@ internal static partial class BancInfogreffe
         await RecopierAsync(rig, "SELECT * FROM dbo.DEPOT_PC WHERE 1 = 0", bg, "pcol.DepotProcedure");
         await RecopierAsync(rig, "SELECT * FROM dbo.INSTANCE WHERE 1 = 0", bg, "pcol.Instance");
         await RecopierAsync(rig, "SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE 1 = 0", bg, "pcol.Decision");
-        // KBIS_XML telle que la base V3 la porte (memes colonnes, cle comptee par la base), avec un dernier Kbis deja transmis pour chaque dossier.
+        // edi.KbisTransmis telle que la base V3 la porte (memes colonnes, cle comptee par la base), avec un dernier Kbis deja transmis pour chaque dossier.
         await Sql(bg, """
-            CREATE TABLE v2.KBIS_XML (KBIS_ID_KBIS int IDENTITY(9000, 1), KBIS_XML varchar(max), KBIS_ID_DSRCS int, KBIS_IS_LAST bit, KBIS_DATE_GENERATION datetime, KBIS_PDF varbinary(max), KBIS_DATE_TRANSMISSION datetime, KBIS_IS_VALID bit,
-                KBIS_LIBELLE_ERREUR varchar(max), KBIS_CATEGORIE_ERREUR varchar(2), KBIS_DATE_RETOUR datetime, KBIS_XML_PREFORM varchar(max), KBIS_ID_DMND int, KBIS_HORS_REGISTRE bit);
+            IF SCHEMA_ID('edi') IS NULL EXEC ('CREATE SCHEMA edi');
+            CREATE TABLE edi.KbisTransmis (Id int IDENTITY(9000, 1), IdDossier int, IdDemande int, Contenu nvarchar(max), Differences nvarchar(max), EstDernier bit NOT NULL DEFAULT 1, EstValide bit NOT NULL DEFAULT 1,
+                EstHorsRegistre bit NOT NULL DEFAULT 0, GenereLe datetime2(3), TransmisLe datetime2(3), RetourLe datetime2(3), CategorieErreur nvarchar(2), Erreur nvarchar(max), GuidDocument uniqueidentifier);
             """);
         var listes = await ListesKbis.LireAsync(bg, default);
         foreach (var d in dossiers)
-            await Sql(bg, "INSERT INTO v2.KBIS_XML (KBIS_XML, KBIS_ID_DSRCS, KBIS_IS_LAST, KBIS_DATE_GENERATION, KBIS_DATE_TRANSMISSION, KBIS_IS_VALID, KBIS_HORS_REGISTRE) VALUES (@x, @d, 1, '20261221 10:00', '20261221 20:03', 1, 0);", ("@d", d),
+            await Sql(bg, "INSERT INTO edi.KbisTransmis (Contenu, IdDossier, EstDernier, GenereLe, TransmisLe, EstValide, EstHorsRegistre) VALUES (@x, @d, 1, '20261221 10:00', '20261221 20:03', 1, 0);", ("@d", d),
                 ("@x", ComposeurKbisXml.TexteDeBase(ComposeurKbisXml.Composer((await DossierKbis.LireAsync(bg, d, default))!, listes, Greffe, new ReglagesKbis()))));
         // Le 22/12 : dix demandes validees. Quatre dossiers changent, un cinquieme n'a plus de numero de gestion (le schema le refuse), cinq sont inchanges ; une demande non validee ou
         // une commande de documents ne refait pas le Kbis de son dossier, meme change.
@@ -190,7 +191,7 @@ internal static partial class BancInfogreffe
 
         var eteint = ServiceInfogreffe(connexionCommune, schemas, retours, null, depose, horloge);
         foreach (var charge in new[] { EchangesInfogreffe.ChargeComposer, envoiKbis, envoiNi }) await Jouer(eteint, charge);
-        Exiger(await Dues(eteint) == "" && await Scalaire(bg, "SELECT COUNT(*) FROM v2.KBIS_XML") is 12 && await Scalaire(cn, "SELECT COUNT(*) FROM edi.FluxSortant") is 0 && !Directory.Exists(depose), "Kbis, éteint par défaut : rien n'est dû, composé ni déposé");
+        Exiger(await Dues(eteint) == "" && await Scalaire(bg, "SELECT COUNT(*) FROM edi.KbisTransmis") is 12 && await Scalaire(cn, "SELECT COUNT(*) FROM edi.FluxSortant") is 0 && !Directory.Exists(depose), "Kbis, éteint par défaut : rien n'est dû, composé ni déposé");
         var service = ServiceInfogreffe(connexionCommune, schemas, retours, Greffe, depose, horloge);
         horloge.Aller(new DateTime(2026, 12, 22, 19, 30, 0));
         var avant = await Dues(service);
@@ -198,10 +199,10 @@ internal static partial class BancInfogreffe
         var dues = await Dues(service);
         Exiger(avant == "" && dues == $"{EchangesInfogreffe.ChargeComposer}, {envoiNi}", $"Kbis : rien avant 20 h, puis composer et envoyer les non-inscrits ({avant}|{dues})");
         await Soir(service);
-        var nouveaux = await Lignes(bg, "SELECT KBIS_ID_DSRCS, KBIS_IS_VALID, KBIS_CATEGORIE_ERREUR, KBIS_DATE_TRANSMISSION, KBIS_ID_DMND FROM v2.KBIS_XML WHERE KBIS_ID_KBIS >= 9012 ORDER BY KBIS_ID_DSRCS");
+        var nouveaux = await Lignes(bg, "SELECT IdDossier, EstValide, CategorieErreur, TransmisLe, IdDemande FROM edi.KbisTransmis WHERE Id >= 9012 ORDER BY IdDossier");
         var gardes = nouveaux.Where(n => n[1] is true).ToList();
         Exiger(nouveaux.Count == 5 && gardes.Select(n => (int)n[0]!).Order().SequenceEqual(changes.Order()) && gardes.All(n => n[3] is DateTime && (int)n[4]! == 700000 + (int)n[0]!)
-            && await Scalaire(bg, "SELECT COUNT(*) FROM v2.KBIS_XML WHERE KBIS_IS_LAST = 1") is 12 && await Scalaire(bg, "SELECT COUNT(DISTINCT KBIS_ID_DSRCS) FROM v2.KBIS_XML WHERE KBIS_IS_LAST = 1") is 12,
+            && await Scalaire(bg, "SELECT COUNT(*) FROM edi.KbisTransmis WHERE EstDernier = 1") is 12 && await Scalaire(bg, "SELECT COUNT(DISTINCT IdDossier) FROM edi.KbisTransmis WHERE EstDernier = 1") is 12,
             $"Kbis gardés en base : {gardes.Count} nouveaux pour 4 dossiers changés, avec leur demande et leur date de transmission ; 5 inchangés, 1 demande non validée et 1 commande de documents n'en créent pas ; un seul dernier Kbis par dossier");
         var refuse = nouveaux.FirstOrDefault(n => n[1] is false);
         Exiger(refuse is not null && (int)refuse[0]! == casse && (string?)refuse[2] == "B" && refuse[3] is null && await Scalaire(cn, "SELECT COUNT(*) FROM soc.ErreurTechnique") is 1,
@@ -230,7 +231,7 @@ internal static partial class BancInfogreffe
             + string.Concat(envoyes.Select((e, i) => $"<centralisationParReference><referenceCentralisation><emetteurCentralisation>00070031</emetteurCentralisation><identifiantCentralisation>{e[0]}</identifiantCentralisation></referenceCentralisation>"
                 + $"<etatCentralisation><codeEtatCentralisation>{(i == 0 ? "KO" : "OK")}</codeEtatCentralisation></etatCentralisation>{Controle(i)}</centralisationParReference>")) + "</centralisationParGreffe></CDGF_REPONSE_CENTRALISATION_DONNEES_GREFFES>");
         await Soir(service);
-        var reponses = string.Join(" ", (await Lignes(bg, "SELECT KBIS_CATEGORIE_ERREUR FROM v2.KBIS_XML WHERE KBIS_DATE_RETOUR IS NOT NULL ORDER BY KBIS_ID_KBIS")).Select(l => l[0] ?? "-"));
+        var reponses = string.Join(" ", (await Lignes(bg, "SELECT CategorieErreur FROM edi.KbisTransmis WHERE RetourLe IS NOT NULL ORDER BY Id")).Select(l => l[0] ?? "-"));
         dues = await Dues(service);
         Exiger(envoyes.Count == 4 && reponses == "B A - -" && Directory.GetFiles(depose, "*TARFICPCDGF*").Length == 1 && Directory.GetFiles(retours).Length == 0 && dues == "",
             $"réponse de la doublure : chaque Kbis porte la sienne ({reponses} : bloquant, avertissement, acceptés), le fichier est accusé une fois, plus rien n'est dû");
