@@ -946,7 +946,8 @@ sealed class ServeurLentBanc : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage requete, CancellationToken ct)
     {
-        await Task.Delay(Attente, ct);
+        // « /muet » ne repond pas : a 33 s, un poste charge de 3 s de retard rendait la reponse avant l'abandon des 30 s (rouge une fois sur deux le 01/01/2027).
+        await Task.Delay(requete.RequestUri!.AbsolutePath == "/muet" ? TimeSpan.FromMinutes(5) : Attente, ct);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new ResultatGeste(true, Reponse)) };
     }
 }
