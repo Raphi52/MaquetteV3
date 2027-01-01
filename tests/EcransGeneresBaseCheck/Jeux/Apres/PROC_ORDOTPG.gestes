@@ -1,0 +1,130 @@
+# « Demandes d'ordonnance au Trésor » (EcrivainDemandesTresor, PROC_ORDOTPG, lot 25 du plan-30d57fd7, 01/01/2027) : une demande de bout en bout. Données et réglages : Apres/PROC_ORDOTPG.sql.
+# 1. Sans date prévue, rien n'est créé (OPE_NEW_RESULTATS : « Veuillez choisir la date prévue »). Jumeau : 2.
+geste: Agir Créer la demande
+ids: pc:2251001,pc:2251002
+valeur: Greffier signataire = GRB3
+resultat: refuse
+message: Veuillez choisir la date prévue.
+controle: SELECT COUNT(*) FROM pcol.Instance WHERE IdProcedure IN (2251101, 2251102) => 0
+---
+# 2. La demande de deux PC : une ordonnance du juge-commissaire (100,00), une du président (60,00), leurs parties, leur évènement, leurs écritures et leurs documents.
+geste: Agir Créer la demande
+ids: pc:2251001,pc:2251002
+valeur: Greffier signataire = GRB3
+valeur: Date prévue = {J+10}
+valeur: Récapitulatif détaillé = oui
+resultat: fait
+contient: TPG0001 créée : 160,00 € demandés
+contient: PC 2026RJ7501 : 100,00 €, ordonnance
+contient: PC 2026RJ7502 : 60,00 €, ordonnance
+controle: SELECT CONCAT(d.Etat, '|', COUNT(*), '|', SUM(l.TotalDemande), '|', SUM(l.TotalPaye)) FROM fac.DemandeTresor AS d JOIN fac.LigneDemandeTresor AS l ON l.IdDemandeTresor = d.Id WHERE d.NumeroDemande LIKE '%TPG0001' GROUP BY d.Etat => E|2|160.0000|0.0000
+controle: SELECT STRING_AGG(CONCAT(i.TypeAffaire, '|', i.Etat, '|', i.NatureAffaire, '|', j.IdJuge, '|', j.SensDecision, '|', j.TypeDecision), ' ; ') WITHIN GROUP (ORDER BY i.IdProcedure) FROM pcol.Instance AS i JOIN pcol.Decision AS j ON j.IdInstance = i.Id WHERE i.IdProcedure IN (2251101, 2251102) => TPJ25|Z|DIV|1295001|REJTT|OJC.DR ; TPO25|Z|DIV|1295002|REJTT|OPTR25
+controle: SELECT COUNT(*) FROM fac.FactureDemandeTresor AS e JOIN fac.LigneDemandeTresor AS l ON l.Id = e.IdLigneDemandeTresor WHERE l.IdProcedure = 2251101 => 2
+controle: SELECT COUNT(*) FROM fac.EditionDemandeTresor AS e JOIN fac.LigneDemandeTresor AS l ON l.Id = e.IdLigneDemandeTresor WHERE l.IdProcedure = 2251102 => 3
+---
+# 3. Déjà dans une demande en cours : refusée en rouge. Jumeau : 4.
+geste: Agir Ajouter à la demande
+ids: pc:2251001
+valeur: Greffier signataire = GRB3
+valeur: Demande à compléter = 1
+resultat: refuse
+contient: Cette PC est déjà dans la demande au Trésor n°
+---
+# 4. 26RJ7503 est au payeur L14A : son compte passe au Trésor, sa facture est demandée.
+geste: Agir Ajouter à la demande
+ids: pc:2251003
+valeur: Greffier signataire = GRB3
+valeur: Demande à compléter = 1
+resultat: fait
+contient: 30,00 € ajoutés à la demande au Trésor
+controle: SELECT CONCAT(f.IdPayeur, '|', p.IdPayeur) FROM fac.Facture AS f JOIN pcol.ProcedureCollective AS p ON p.IdClient = f.IdClient WHERE f.NumeroFacture = '25-TPG-003' => 2400206|2400206
+---
+# 5. 26RJ7504 est soldée : refusée en rouge.
+geste: Agir Ajouter à la demande
+ids: pc:2251004
+valeur: Greffier signataire = GRB3
+valeur: Demande à compléter = 1
+resultat: refuse
+contient: Cette PC est soldée
+---
+# 6. Retirer 26RJ7503 : son ordonnance est supprimée, la demande reste avec ses deux PC.
+geste: Agir Retirer de la demande
+ids: {LIGNE 3}
+valeur: Vue = PC des demandes
+valeur: N° de demande = 1
+resultat: fait
+contient: PC 2026RJ7503 retirée de la demande
+controle: SELECT COUNT(*) FROM pcol.Instance WHERE IdProcedure = 2251103 => 0
+controle: SELECT COUNT(*) FROM fac.LigneDemandeTresor WHERE IdProcedure = 2251103 => 0
+---
+# 7. Transmise alors qu'aucune décision n'est rendue : RIG v2 pose la question, puis la transmet.
+geste: Agir Transmettre la demande
+ids: {LIGNE 1}
+valeur: N° de demande = 1
+resultat: fait
+contient: transmise (2 PC sans décision rendue)
+controle: SELECT CONCAT(Etat, '|', CASE WHEN TransmiseLe IS NULL THEN 'non' ELSE 'datée' END) FROM fac.DemandeTresor WHERE NumeroDemande LIKE '%TPG0001' => T|datée
+---
+# 8. Transmise, elle ne s'annule plus. Jumeau : 13.
+geste: Agir Annuler la demande
+ids: {LIGNE 1}
+valeur: N° de demande = 1
+resultat: refuse
+contient: seule une demande « En cours » s'annule.
+---
+# 9. Un virement daté de demain est refusé ; rien n'est encaissé. Jumeau : 10.
+geste: Agir Payer
+ids: {LIGNE 2}
+valeur: Vue = PC des demandes
+valeur: N° de demande = 1
+valeur: Mode de paiement = L25VI
+valeur: Date du virement = {J+1}
+resultat: refuse
+message: La date du virement ne peut pas être dans le futur.
+---
+# 10. Le Trésor paie d'abord la 2e PC (60,00) : un encaissement, sa part, la demande reste transmise.
+geste: Agir Payer
+ids: {LIGNE 2}
+valeur: Vue = PC des demandes
+valeur: N° de demande = 1
+valeur: Mode de paiement = L15CH
+valeur: N° du titre = L25T99
+resultat: fait
+contient: 60,00 € reçus le
+contient: demande encore en attente.
+controle: SELECT CONCAT(e.Montant, '|', e.ModePaiement, '|', e.NomPayeur, '|', v.IdClient, '|', v.IdPayeur, '|', a.Libelle) FROM fac.Encaissement AS e JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id JOIN rcs.Affaire AS a ON a.Id = v.IdAffaire WHERE e.NumeroTitre = 'L25T99' => 60.0000|L15CH|TRESOR PUBLIC BANC|2251002|2400206|Paiement TPG # {AN}TPG0001
+---
+# 11. Puis le reste de la demande (100,00), en clôturant le compte : la demande est payée.
+geste: Agir Payer
+ids: {LIGNE 1}
+valeur: N° de demande = 1
+valeur: Mode de paiement = L15CH
+valeur: Clôturer les comptes = oui
+resultat: fait
+contient: 100,00 € reçus le
+contient: demande payée, 1 compte clôturé.
+controle: SELECT CONCAT(d.Etat, '|', SUM(l.TotalPaye), '|', (SELECT Statut FROM fac.Client WHERE Id = 2251001), '|', (SELECT Statut FROM fac.Client WHERE Id = 2251002)) FROM fac.DemandeTresor AS d JOIN fac.LigneDemandeTresor AS l ON l.IdDemandeTresor = d.Id WHERE d.NumeroDemande LIKE '%TPG0001' GROUP BY d.Etat => P|160.0000|S|A
+---
+# 12. Rééditer les documents des deux PC : de nouvelles éditions, l'ordonnance reste la même.
+geste: Agir Rééditer les documents
+ids: {LIGNE 1}
+valeur: N° de demande = 1
+resultat: fait
+contient: Documents réédités pour 2 PC : 2026RJ7501, 2026RJ7502.
+controle: SELECT COUNT(*) FROM pcol.Instance WHERE IdProcedure IN (2251101, 2251102) => 2
+---
+# 13. 26RJ7503, retirée au bloc 6, se redemande seule, puis la demande s'annule : son ordonnance est supprimée, la demande garde sa PC.
+geste: Agir Créer la demande
+ids: pc:2251003
+valeur: Greffier signataire = GRB3
+valeur: Date prévue = {J+10}
+resultat: fait
+contient: TPG0002 créée : 30,00 € demandés
+---
+geste: Agir Annuler la demande
+ids: {LIGNE 1}
+valeur: N° de demande = 2
+resultat: fait
+contient: annulée (1 ordonnance supprimée, ses numéros rendus)
+controle: SELECT CONCAT(d.Etat, '|', COUNT(*), '|', MAX(ISNULL(l.IdDecision, 0))) FROM fac.DemandeTresor AS d JOIN fac.LigneDemandeTresor AS l ON l.IdDemandeTresor = d.Id WHERE d.NumeroDemande LIKE '%TPG0002' GROUP BY d.Etat => A|1|0
+controle: SELECT COUNT(*) FROM pcol.Instance WHERE IdProcedure = 2251103 => 0

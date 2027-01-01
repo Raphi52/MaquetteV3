@@ -19,3 +19,20 @@ critere: Solde à = 100
 lignes:
 26RJ7404 | PC 2026RJ7404 · DRISSE HABITAT · payeur TPG · solde 35,00 € | Comptes PC | EnCours | []
 26RJ7406 | PC 2026RJ7406 · FOC COMMERCE · payeur TPG · solde 40,00 € | Comptes PC | EnCours | []
+---
+# L'état de la procédure (PROC_GPCCP, ChargeurArbreGpcCp.cs) : une PC ouverte entre J-201 et J-199, dans les bornes.
+critere: Du compte = 26RJ7401
+critere: Au compte = 26RJ7402
+critere: État de la procédure = Ouverte
+critere: Procédure du = {J-201}
+critere: Procédure au = {J-199}
+critere: Type de PC = RJ
+lignes:
+26RJ7401 | PC 2026RJ7401 · ANCRE BATIMENT · payeur TPG · solde -100,00 € | Comptes PC | AFaire | []
+26RJ7402 | PC 2026RJ7402 · BALISE TRANSPORTS · payeur TPG · solde -50,00 € | Comptes PC | AFaire | []
+---
+# Aucune de ces PC n'est clôturée.
+critere: Du compte = 26RJ7401
+critere: Au compte = 26RJ7409
+critere: État de la procédure = Clôturée
+lignes:

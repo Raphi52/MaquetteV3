@@ -28,3 +28,6 @@ SET IDENTITY_INSERT fac.DemandeTresor ON;
 INSERT INTO fac.DemandeTresor (Id, NumeroDemande, Etat, ValideeLe) VALUES (2470801, '26TPG000801', 'T', '20260601'), (2470802, '26TPG000802', 'A', '20260601');
 SET IDENTITY_INSERT fac.DemandeTresor OFF;
 INSERT INTO fac.LigneDemandeTresor (IdDemandeTresor, IdProcedure, TotalDemande) VALUES (2470801, 2470102, 50), (2470802, 2470107, 15);
+-- Lot 25 du plan-30d57fd7 : le mandataire en mission sans lequel une PC n'est pas proposée à une demande (PROC_ORDOTPG.recherches) ; 2470106, créditrice, ne l'est pas non plus avec lui.
+EXEC (N'INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION) VALUES
+    (2470851, 2400361, 2470104, 1, ''LIQ'', 0), (2470852, 2400361, 2470105, 1, ''LIQ'', 1), (2470853, 2400361, 2470106, 1, ''MDJ'', 0);');

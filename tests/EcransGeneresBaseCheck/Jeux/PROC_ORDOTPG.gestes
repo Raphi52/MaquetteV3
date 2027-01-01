@@ -1,0 +1,20 @@
+# « Demandes d'ordonnance au Trésor » (EcrivainDemandesTresor, lot 25 du plan-30d57fd7) : les refus sans écriture, sur les demandes de PROC_PCTPG.sql. Ce qui écrit : Apres/PROC_ORDOTPG.gestes.
+# 1. Une demande transmise ne se transmet plus (jumeau : Apres, 6).
+geste: Agir Transmettre la demande
+ids: d:2470801
+resultat: refuse
+contient: seule une demande « En cours » se transmet.
+---
+# 2. Une demande annulée ne se paie pas (jumeau : Apres, 8).
+geste: Agir Payer
+ids: d:2470802
+valeur: Mode de paiement = L15CH
+resultat: refuse
+contient: seule une demande « Transmise » se paie.
+---
+# 3. Une demande transmise se paie avec un mode de paiement ; sans lui, rien n'est écrit.
+geste: Agir Payer
+ids: d:2470801
+resultat: refuse
+message: Choisissez le mode de paiement.
+controle: SELECT COUNT(*) FROM fac.PaiementTresor => 0

@@ -3,7 +3,7 @@
 # 1. « Visualiser » sans compte coché (cmdImprimer_Click :1220-1226).
 geste: Agir Visualiser
 resultat: refuse
-message: Aucune PC n'est sélectionnée dans la liste.
+message: Aucun compte n'est coché : il n'y a rien à éditer.
 ---
 # 2. « Mettre en sommeil » sans compte coché (cmdSommeil_Click :2270-2273).
 geste: Agir Mettre en sommeil

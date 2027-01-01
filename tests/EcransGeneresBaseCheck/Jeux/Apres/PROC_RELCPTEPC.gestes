@@ -1,27 +1,55 @@
 # « Gestion des comptes PC » (EcrivainGestionComptesPc, frmReleveCptePC.frm) : les gestes qui écrivent, joués après les autres jeux (lot 16) --
 # après la provision multi-compte (26RJ7401 en sommeil, 26RJ7402 et 26RJ7403 ventilés), les ordonnances au Trésor (26RJ7404) et l'affectation des
 # écritures (26RJ7407 et 26RJ7408, Apres/PROC_PCCHANGEPYEUR.gestes).
-# 1. « Visualiser » le compte 26RJ7404 (cmdImprimer_Click :1166-1271) : le relevé de compte PC détaillé posé dans la file des éditions (le second : le
-# premier est celui d'Apres/PROC_RECAPPCPYEUR.gestes, bloc 1).
+# 1. « Visualiser » le compte 26RJ7404 (PROC_GPCCP de RIG v2 2026.6.6, MetierEditionGpcCp.cs) : le relevé détaillé en PDF, rangé sous une demande GPC validée.
 geste: Agir Visualiser
 ids: 2470004
 resultat: fait
-contient: Relevé de compte PC : 1 compte,
-contient: placé dans la file des éditions (détaillé).
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELCPTEPC' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_RelCptePC.rpt%' => 2
-# Le relevé posé, quel que soit le nombre de relevés déjà dans la file.
-controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%Expresso_RelCptePC.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%2470004%' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELCPTEPC' ORDER BY DMNED_ID_DMNED DESC => oui
+contient: 1 relevé de compte PC détaillé arrêté au {J+0} : rangé sous la demande
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26RJ7404' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => 1
 ---
-# 2. Un relevé partiel par tiers payeur, depuis le 01/01/2020, synthétique (Expresso_RelCptePCMini.rpt) : le titre de RIG v2 (ModRelCptePC :330).
+# 2. Un relevé par tiers payeur, depuis le 01/01/2020, synthétique, avec la lettre d'envoi au client.
 geste: Agir Visualiser
 ids: 2470004
 valeur: Un état par tiers payeur = oui
 valeur: Relevé du = 01/01/2020
 valeur: Synthétique = oui
+valeur: Avec lettre d'envoi = oui
 resultat: fait
-contient: Relevé partiel du 01 janvier 2020 au
-contient: placé dans la file des éditions (synthétique).
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'RELCPTEPC' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_RelCptePCMini.rpt%' => 1
+contient: de compte PC synthétique
+contient: avec lettre d'envoi
+controle: SELECT CASE WHEN COUNT(*) > 1 THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26RJ7404' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => oui
+---
+# 2 bis. « Imprimer la sélection » : le détail de deux comptes, sur UN document.
+geste: Agir Imprimer la sélection
+ids: 2470004,2470006
+resultat: fait
+contient: Détail de 2 comptes, solde
+contient: rangé sous la demande
+---
+# 2 ter. Le compte d'une prévention (groupe PR, 26PR7521), trouvé par « Périmètre » : son relevé, sous une demande GPR.
+geste: Agir Visualiser
+ids: {LIGNE 1}
+valeur: Périmètre = Préventions
+valeur: Du compte = 26PR7521
+valeur: Au compte = 26PR7521
+resultat: fait
+contient: 1 relevé de compte PC détaillé
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26PR7521' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => 1
+---
+# 2 quater. Une PC clôturée, trouvée par l'état et les dates de la procédure ; son compte n'a pas d'adresse par défaut : rien n'est édité, en rouge. Jumeau : 1.
+geste: Agir Visualiser
+ids: {LIGNE 1}
+valeur: État de la procédure = Clôturée
+valeur: Type de PC = Sans plan
+valeur: Procédure du = {J-11}
+valeur: Procédure au = {J-9}
+valeur: Du compte = 26RJ7522
+valeur: Au compte = 26RJ7522
+resultat: refuse
+contient: adresse par défaut absente
+erreur: ligne 2251022 = Ce compte n'a pas d'adresse par défaut : complétez-la, puis relancez l'édition.
+controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26RJ7522' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => 0
 ---
 # 3. « Appliquer provision » (cmdProvision_Click :1624-1682) : « UPDATE CLIENT SET CLIEN_SEUIL_COMPTE = … ».
 geste: Agir Appliquer provision

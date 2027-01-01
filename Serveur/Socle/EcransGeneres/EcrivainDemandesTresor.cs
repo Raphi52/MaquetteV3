@@ -195,7 +195,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
             if (refusMere is not null) return IssueGeste.Refuser(refusMere);
             idMere = mere;
         }
-        else traces.Add(new TraceGeste("demande au Trésor", $"la demande d'ordonnance TPG numéro {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
+        else traces.Add(new TraceGeste("demande", $"la demande d'ordonnance TPG numéro {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
             new { demande.Numero, Pc = pcs.Count, Montant = pcs.Sum(p => p.Montant) }));
         foreach (var (pc, montant) in pcs)
         {
@@ -344,7 +344,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
             var derniere = (await LignesAsync(geste, "l.IdDemandeTresor = @x", demande.Id, ct)).Count == 0;
             if (derniere) await AnnuleeAsync(geste, demande.Id, ct);
             var suite = derniere ? " (demande annulée : c'était sa dernière PC)" : "";
-            traces.Add(new TraceGeste("demande au Trésor", $"Retrait de la PC {ligne.NumPc} de la demande d'ordonnance TPG numéro {demande.Numero}{suite}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+            traces.Add(new TraceGeste("demande", $"Retrait de la PC {ligne.NumPc} de la demande d'ordonnance TPG numéro {demande.Numero}{suite}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Pc = ligne.NumPc, Montant = ligne.Demande }, new { Etat = derniere ? "A" : "E" }));
             faits.Add($"PC {ligne.NumPc} retirée de la demande {demande.Numero}{suite}");
         }
@@ -358,7 +358,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
             var sansMinute = (await LignesAsync(geste, "l.IdDemandeTresor = @x", demande.Id, ct)).Count(l => l.Minute.Length == 0);
             await geste.EcrireAsync("UPDATE fac.DemandeTresor SET Etat = 'T', TransmiseLe = @m WHERE Id = @d", ct, new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
             return (null, $"Demande {demande.Numero} transmise" + (sansMinute > 0 ? $" ({sansMinute} PC sans décision rendue)" : ""),
-                new TraceGeste("demande au Trésor", $"Transmission de la demande d'ordonnance TPG numéro {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = "E" }, new { Etat = "T" }));
+                new TraceGeste("demande", $"Transmission de la demande d'ordonnance TPG numéro {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = "E" }, new { Etat = "T" }));
         }, ct);
 
     private static async Task<IssueGeste> AnnulerAsync(GesteEnCours geste, CancellationToken ct)
@@ -373,7 +373,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
                 if (await LibererAsync(geste, ligne, ct) is { } refus) throw new AnnulationImpossible(refus);
             await AnnuleeAsync(geste, demande.Id, ct);
             return (null, $"Demande {demande.Numero} annulée ({lignes.Count} ordonnance{(lignes.Count > 1 ? "s supprimées, leurs" : " supprimée, ses")} numéros rendus)",
-                new TraceGeste("demande au Trésor", $"Annulation de la demande d'ordonnance TPG numéro {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = "E" }, new { Etat = "A" }));
+                new TraceGeste("demande", $"Annulation de la demande d'ordonnance TPG numéro {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = "E" }, new { Etat = "A" }));
         }, ct);
 
     /// <summary>Un numéro que la numérotation refuse de reprendre : tout le geste s'annule, avec son motif.</summary>
@@ -477,7 +477,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
         var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?> { ["CreeLe"] = geste.Maintenant, ["Libelle"] = $"Paiement TPG # {demande.Numero}", ["IdCompteCreateur"] = agent }, ct);
         var total = montants.Sum(m => m.Montant);
         var encaissement = await GestesGestionCommerciale.InsererEncaissementAsync(geste, total, date, mode, Parametre(geste, ParamTitre), banque, payeur, Parametre(geste, ParamCommentaire), arrivee, agent, ct);
-        var clore = Parametre(geste, ParamClore) is "true" or "True" or "1" or "Oui";
+        var clore = CriteresConsultation.OuiNon(Parametre(geste, ParamClore)) == true;   // fix-ok: la case arrive en « oui » comme en « true », l'égalité littérale l'ignorait
         foreach (var (ligne, montant) in montants)
         {
             var ventilation = await GestesGestionCommerciale.InsererVentilationAsync(geste, encaissement, affaire, ligne.Client, tpg, montant, geste.Maintenant.Date, ct);
@@ -492,7 +492,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
                 (clore ? $", {montants.Count} compte{(montants.Count > 1 ? "s clôturés" : " clôturé")}." : "."),
             [
                 new TraceGeste("encaissement", $"l'encaissement n° {encaissement}", encaissement.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Demande = demande.Numero, Montant = total, Mode = mode, Date = jour }),
-                new TraceGeste("demande au Trésor", $"Paiement de la demande d'ordonnance TPG numéro {demande.Numero} - {CriteresConsultation.Euros(total)} le {jour}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                new TraceGeste("demande", $"Paiement de la demande d'ordonnance TPG numéro {demande.Numero} - {CriteresConsultation.Euros(total)} le {jour}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                     new { Etat = "T" }, new { Etat = payee ? "P" : "T", Recu = toutes.Sum(l => l.Paye) + total }),
             ], ["d:" + demande.Id.ToString(CultureInfo.InvariantCulture)]);
     }
