@@ -78,7 +78,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     FROM (VALUES (''24-2'', ''Certificat 2024.'', 1.01), (''24-50'', ''Dépôt des comptes annuels 2024.'', 4.95), (''L24ER'', ''Article sans prix.'', 0)) AS v (Code, Libelle, Prix)
     CROSS JOIN (SELECT IdGroupeArticle FROM fac.Article WHERE Id = 2603102) AS a;
 SET IDENTITY_INSERT fac.Article OFF;
-INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES (2260497, ''L24PC'', ''411L24PC'', ''PC AU TARIF 2024'', ''PM'', ''C'', ''A'', 0, 0);
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES (2260497, ''L24PC'', ''411L24PC'', ''PC AU TARIF 2024'', ''PM'', ''C'', ''A'', 1, 0);
 -- L6ALPHA (1600421, PROC_RECHENC.sql) n''a pas d''adresse, exigée par « Refacturer » à un autre client.
 INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
     (2260497, ''97 rue du Tarif'', NULL, ''38000'', ''GRENOBLE'', 1), (1600421, ''21 rue ALPHA'', NULL, ''38000'', ''GRENOBLE'', 1);
