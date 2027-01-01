@@ -218,12 +218,6 @@ Serveur/Socle/Echanges/NotificationsReponses.cs	GED_RIG	1	lot 15 du plan-9ec7f16
 Serveur/Socle/Echanges/NotificationsReponses.cs	VIDIGED_INDEX	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InpiReponses.cs	INFO_DESTINATAIRE	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InpiReponses.cs	LIGNE_EDITION	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsEmises.cs	NOTIFICATION_RCS_XML	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsEmises.cs	NOTIFICATION_RCS_XML_DETAIL	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsEmises.cs	NOTIFICATION_RCS_XML_MANDATAIRE	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsEmises.cs	TYPE_NOTIFICATION_RCS_XML	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsReponses.cs	NOTIFICATION_JUD_XML	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsReponses.cs	NOTIFICATION_RCS_XML	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InfogreffeRetours.cs	DEMAT_GEIDE_DDE_EDITION	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
 Serveur/Socle/Echanges/InfogreffeRetours.cs	VIDIGED_INDEX	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
 Serveur/Socle/EcransGeneres/TamponCopieConforme.cs	DEMANDE_EDITION	1	d8b361ae	lot 25 (plan-9ec7f16d)
@@ -258,7 +252,6 @@ Serveur/Socle/EcransGeneres/ContestationsCreancesV2.cs	DEMANDE_EDITION	1	a0bc6de
 Serveur/Socle/EcransMain/EcritureFactures.cs	GED_RIG	1	2f502cce	plan-9ec7f16d lot 35
 Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	DEMANDE_EDITION	1	lot 31	plan-9ec7f16d lot 31
 Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	DEMAT_NOTIF	1	lot 31	plan-9ec7f16d lot 31
-Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	NOTIFICATION_JUD_XML	1	lot 31	plan-9ec7f16d lot 31
 Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_CREFO_PJ	1	lot 31	plan-9ec7f16d lot 31
 Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_LIASSE_CFE	1	lot 31	plan-9ec7f16d lot 31
 Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_MAJFO	1	lot 31	plan-9ec7f16d lot 31
@@ -349,7 +342,6 @@ Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DEMAT_RPJC_ENR	1	plan-30d57fd
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DEMEURE_RCS	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DESTINATAIRES_EDITIONS_LOT2	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DOCUMENT_DOSSIER	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
-Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	NOTIFICATION_JUD_XML	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	OODRIVE_DOCUMENT_SIGNE	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VIDIGED_DJ	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VIDIGED_INDEX	3	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
