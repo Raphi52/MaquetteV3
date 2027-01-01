@@ -87,7 +87,7 @@ internal static partial class Programme
             {
                 var fluxV2 = XDocument.Parse(Encoding.UTF8.GetString(octetsXml).TrimStart('\uFEFF'));
                 foreach (var u in fluxV2.Descendants("ULT").Where(u => u.Value.Contains(RemboursementInpi, StringComparison.Ordinal)))
-                    u.Value = Regex.Replace(u.Value, @"\r?\n?" + Regex.Escape(RemboursementInpi), "");
+                    u.Value = Regex.Replace(u.Value, @"((?<=sold.e)\r?\n)?" + Regex.Escape(RemboursementInpi), ""); // le saut de ligne qui suit « rien à payer » reste (Facture.cs:2191)
                 ComparerFlux(prefixe, fluxV2, fluxV3);
             }
 
