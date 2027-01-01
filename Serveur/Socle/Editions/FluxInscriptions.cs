@@ -201,14 +201,18 @@ internal sealed partial class FluxInscriptions
                 .Ult("forme juridique", d.T("LibelleFormeJuridique")).Ult("siren", d.T("Siren"));
 
         var origine = x._flux.Etape("inscription IM origine");
-        origine.Operation("inscription IM origine").Ult("3E4 - EDI_IM_ORIGINE", cle).Ult("civilité", await x.CiviliteDeveloppeeAsync(i.T("CiviliteRecue")))
-            .Ult("désignation", i.T("DesignationRecue")).Ult("dénomination", i.T("DenominationRecue")).Ult("adresse", await x.AdresseAsync(i["IdAdresseRecue"], "\r\n"))
-            .Ult("siren", i.T("SirenRecu"));
-        Description(origine, "description du bien IM origine", "3E4 - EDI_IM_ORIGINE", cle, i.T("DescriptionRecue"));
-        Montant(origine, "montant garanti IM origine", "3E4 - EDI_IM_ORIGINE", cle, i, "MontantRecu", "MonnaieRecue");
-        if (!i.Vide("DateExpirationRecue") && i.T("TypeSurete").Trim() == "R")
-            origine.Operation("date expiration IM origine").Ult("3E - EDI_IM_INSCRIPTION", cle).Ult("type inscription", i.T("TypeSurete"))
-                .Ult("3E4 - EDI_IM_ORIGINE", cle).Ult("date expiration", i.D("DateExpirationRecue")).Ult("opé cond si date vide ou type <> R", i.D("DateExpirationRecue"));
+        // Sans rien de ce que le créancier a envoyé (RIG v2 : aucune ligne EDI_IM_ORIGINE, 4 inscriptions sur 204), l'étape reste vide.
+        if (new[] { "CiviliteRecue", "DesignationRecue", "DenominationRecue", "IdAdresseRecue", "SirenRecu", "DescriptionRecue", "MontantRecu" }.Any(c => !i.Vide(c)))
+        {
+            origine.Operation("inscription IM origine").Ult("3E4 - EDI_IM_ORIGINE", cle).Ult("civilité", await x.CiviliteDeveloppeeAsync(i.T("CiviliteRecue")))
+                .Ult("désignation", i.T("DesignationRecue")).Ult("dénomination", i.T("DenominationRecue")).Ult("adresse", await x.AdresseAsync(i["IdAdresseRecue"], "\r\n"))
+                .Ult("siren", i.T("SirenRecu"));
+            Description(origine, "description du bien IM origine", "3E4 - EDI_IM_ORIGINE", cle, i.T("DescriptionRecue"));
+            Montant(origine, "montant garanti IM origine", "3E4 - EDI_IM_ORIGINE", cle, i, "MontantRecu", "MonnaieRecue");
+            if (!i.Vide("DateExpirationRecue") && i.T("TypeSurete").Trim() == "R")
+                origine.Operation("date expiration IM origine").Ult("3E - EDI_IM_INSCRIPTION", cle).Ult("type inscription", i.T("TypeSurete"))
+                    .Ult("3E4 - EDI_IM_ORIGINE", cle).Ult("date expiration", i.D("DateExpirationRecue")).Ult("opé cond si date vide ou type <> R", i.D("DateExpirationRecue"));
+        }
         x._flux.Etape("Commit Transaction").Operation("Commit Transaction").Ult("Commit Transaction", "");
         foreach (XmlAttribute a in x._flux.Document.SelectNodes("//ULT/@VALEUR")!.Cast<XmlAttribute>())
             a.Value = a.Value.Replace("\r", ";cr;", StringComparison.Ordinal).Replace("\n", ";lf;", StringComparison.Ordinal);

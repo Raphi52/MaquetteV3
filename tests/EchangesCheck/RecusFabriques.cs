@@ -7,6 +7,7 @@ using RigV3.Base;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur;
 using RigV3.Serveur.Socle.Echanges;
+using RigV3.Serveur.Socle.Editions;
 using RigV3.Serveur.Socle.Greffes;
 using RigV3.Serveur.Socle.Supervision;
 
@@ -82,6 +83,17 @@ internal static partial class BancDemat
             $"inscriptions fabriquées : créancier inconnu refusé et dit, sa voisine est écrite ({string.Join(" | ", erreurs)})");
         var illisible = await Recevoir("ceci n'est pas un fichier d'inscriptions"u8.ToArray(), "faux.rcv");
         exiger(!illisible.Pris && illisible.Messages.Count == 1 && await Combien(cxEdi, "edi.FluxEntrant WHERE Etat = 1") == 0, $"inscriptions fabriquées : un fichier illisible est refusé avec son motif ({string.Join(" | ", illisible.Messages)})");
+        // Le bordereau : ce que le créancier a envoyé quand on l'a, une étape vide sinon (RIG v2 : aucune ligne EDI_IM_ORIGINE).
+        async Task<int> Origines(string numero)
+        {
+            var id = Convert.ToString(await Scalaire(cn, $"SELECT Id FROM edi.InscriptionRecue WHERE NumeroEdi = '{numero}'"), CultureInfo.InvariantCulture)!;
+            var le = new DateTime(2026, 2, 10);
+            var xml = await FluxInscriptions.EnMasseAsync(bg, MoteurModelesHtml.Edition.Neuve("IM_BORD_INS_ACC", "EDIT_INSCR", "IM_INSCR", id, "", "", "", le), le, default);
+            return xml!.SelectNodes("//ETAPE[@LIBELLE='inscription IM origine']/OPERATION")!.Count;
+        }
+        await Jouer(cn, "UPDATE edi.InscriptionRecue SET CiviliteRecue = NULL, DesignationRecue = NULL, DenominationRecue = NULL, IdAdresseRecue = NULL, SirenRecu = NULL, DescriptionRecue = NULL, MontantRecu = NULL WHERE NumeroEdi = '102'");
+        var (avec, sans) = (await Origines("101"), await Origines("102"));
+        exiger(avec == 3 && sans == 0, $"bordereau d'une inscription reçue : l'envoi du créancier ({avec} opérations), rien quand il n'a rien envoyé ({sans})");
     }
 
     private static async Task ChiffresFabriquesAsync(string cxEdi, string cn, SqlConnection edi, SqlConnection bg, Action<bool, string> exiger)
