@@ -503,6 +503,8 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
                    (3700408, 'L7-CW-8', 'L7-CW-8-1', DATEADD(hour, 2, @aujourdhui), 2, 'ET-CP', 'IG', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL, '9218');
             """);
         await ExecuterSql("UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX = @x WHERE CMDWB_ID_CMDWB = 3700406;", [("@x", Flux("L7-CW-6", "CNO-RC", "412700001"))]);
+        // edi.CommandeWeb a toujours l'adresse corrigee : la livraison se relit dans la commande recue, qu'une vraie commande porte (RIG_DEV).
+        await ExecuterSql("UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX = @x WHERE CMDWB_ID_CMDWB = 3700402;", [("@x", Flux("L7-CW-2", "ET-CP", "437000002"))]);
         GesteEcran Validation(int id, string? dossier) => new(TypeGeste.Decider, [id.ToString()],
             dossier is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampDossier] = dossier }) { Nom = "Valider" };
         Task<string> Validation3700402() => Valeur("""

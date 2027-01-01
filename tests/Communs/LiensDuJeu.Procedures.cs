@@ -30,7 +30,7 @@ internal static partial class LiensDuJeu
     }
 
     private static IEnumerable<string> ProceduresSousNomsV2() => DesProcedures.SelectMany(t => new[] { VueDe(t), Pose(t), Correction(t),
-        $"IF OBJECT_ID(N'jeu.{Nom(t)}V2') IS NOT NULL AND OBJECT_ID(N'jeu.Retirer{Nom(t)}V2') IS NULL EXEC (N'CREATE TRIGGER jeu.Retirer{Nom(t)}V2 ON jeu.{Nom(t)}V2 INSTEAD OF DELETE AS SET NOCOUNT ON; DELETE d FROM {Ecrite(t)} AS d JOIN deleted AS i ON {EstLaLigne(t, "d", "i." + t.CleV2)};');" }).Concat(CodesDesDecisions).Concat(LesCreanciers);
+        $"IF OBJECT_ID(N'jeu.{Nom(t)}V2') IS NOT NULL AND OBJECT_ID(N'jeu.Retirer{Nom(t)}V2') IS NULL EXEC (N'CREATE TRIGGER jeu.Retirer{Nom(t)}V2 ON jeu.{Nom(t)}V2 INSTEAD OF DELETE AS SET NOCOUNT ON; DELETE d FROM {Ecrite(t)} AS d JOIN deleted AS i ON {Echappe(EstLaLigne(t, "d", "i." + t.CleV2))};');" }).Concat(CodesDesDecisions).Concat(LesCreanciers);
 
     /// <summary>Les codes que les gestes de la V3 ecrivent en dur dans une decision, et que toute base de RIG v2 a : « 0 » (sans objet ; 357 460 decisions sur 446 632 pour « avant dire droit »), et les deux sens que donne un type de decision, accepte ou refuse.</summary>
     private static IEnumerable<string> CodesDesDecisions => new[] { ("AvantDireDroit", "0"), ("Contradictoire", "0"), ("ExecutionProvisoire", "0"), ("SensDecision", "ACCTT"), ("SensDecision", "REJTT") }.Select(c =>
