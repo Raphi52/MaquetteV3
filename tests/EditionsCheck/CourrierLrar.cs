@@ -251,7 +251,7 @@ internal static partial class Programme
                OR (s.name='ref' AND t.name <> 'InformationGreffe')
                OR s.name='pcol'
                OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
-               OR (s.name='edi' AND t.name IN ('VersionModele','ModeleCourrier'))
+               OR (s.name='edi' AND t.name <> 'LettreRecommandee')
                OR s.name IN ('fac','rcs'));   -- ses vues aussi : rcs.InscritMoral, que l'edition lit (lot 26)
             -- L'extraction résout aussi les références par nom de table. Une seule
             -- validation pour toutes ces relations, sans recopier les documents.
