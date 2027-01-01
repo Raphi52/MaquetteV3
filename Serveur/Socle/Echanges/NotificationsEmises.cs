@@ -275,7 +275,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
     internal static async Task<(XElement Xml, ParametresV2 Reference)> NotificationAsync(SqlConnection greffe, string codeGreffe, int id, int flux, IReadOnlyList<(string Type, string Nom)> pieces, CancellationToken ct)
     {
         var n = (await LireAsync(greffe, """
-            SELECT n.*, a.IdDossier, b.NumeroChrono, b.DateFormalite, d.Siren, d.NumeroGestion, d.TypeRcs,
+            SELECT n.*, a.IdDossier AS DossierDeLAction, b.NumeroChrono, b.DateFormalite, d.Siren, d.NumeroGestion, d.TypeRcs,
                 (SELECT TOP (1) e.Nom FROM rcs.DemandeLiee e WHERE e.IdAction = a.Id ORDER BY e.NumeroDemande) AS NomDemande
             FROM edi.NotificationGreffe n JOIN rcs.Action a ON a.Id = n.IdAction JOIN rcs.Dossier d ON d.Id = a.IdDossier
             LEFT JOIN rcs.InscriptionRegistre b ON b.Id = a.IdInscriptionRegistre
@@ -290,7 +290,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
             xml.Add(new XElement("typeNotification", new XElement("evenement", e["Evenement"]), new XElement("dateEffet", Jour((DateTime)e["DateEffet"]!)),
                 Si("typeEtablissement", e["TypeEtablissement"] as string), Si("sortActivite", e["SortActivite"] as string),
                 e["GreffeOrigine"] is string { Length: > 0 } origine ? new XElement("etablissementOrigine", new XElement("greffe", origine), await AdresseAsync(greffe, "adresse", e["IdAdresseOrigine"], ct)) : null));
-        xml.Add(await DossierAsync(greffe, (int)n["IdDossier"]!, n["Siren"] as string, (string)n["NumeroGestion"]!, ct), Si("texteMention", n["Texte"] as string), Si("commentaire", n["Commentaire"] as string, 500));
+        xml.Add(await DossierAsync(greffe, (int)n["DossierDeLAction"]!, n["Siren"] as string, (string)n["NumeroGestion"]!, ct), Si("texteMention", n["Texte"] as string), Si("commentaire", n["Commentaire"] as string, 500));
         if (n["Mandataire"] is string mandataire)
             xml.Add(new XElement("mandataire", n["NomMandataire"] is string { Length: > 0 } nom
                         ? new XElement("mandatairePersonnePhysique", Si("civilite", Civilite(n["CiviliteMandataire"] as string)), new XElement("nom", nom), new XElement("prenom", n["PrenomMandataire"] ?? ""))

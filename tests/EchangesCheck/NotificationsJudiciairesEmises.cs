@@ -29,6 +29,7 @@ internal static partial class BancDemat
         await greffeSql.OpenAsync();
         foreach (var t in TablesNotifications.Concat(["GED_RIG"])) await CopierStructure(RigDev, cn, "dbo." + t);
         await Jouer(cn, "DECLARE @s nvarchar(max) = N''; SELECT @s += N'ALTER SCHEMA v2 TRANSFER dbo.' + QUOTENAME(name) + N';' FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo'); EXEC (@s);");
+        await LiensDuJeu.DemandesDUnExtraitAsync(cn);
         await FabriqueesAsync(cn, edi, communeSql, greffeSql, exiger);
         if (Environment.GetEnvironmentVariable("RIGV3_FORMALITES_REFERENCE") != "RIG_DEV") { Console.WriteLine("Notifications judiciaires réelles : non jouées, RIGV3_FORMALITES_REFERENCE=RIG_DEV requis."); return; }
 
