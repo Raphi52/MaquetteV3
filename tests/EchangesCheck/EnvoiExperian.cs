@@ -29,8 +29,13 @@ internal static partial class BancDemat
         if (code != 0) return;
         // Un tirage neuf à chaque passage ; RIGV3_GRAINE le rejoue.
         var graine = Environment.GetEnvironmentVariable("RIGV3_GRAINE") is { Length: > 0 } g ? g : Guid.NewGuid().ToString("N")[..8];
-        await SoirExperianAsync(racine, sourcesV2, bin, "3801", RigDev, graine, nombre, exiger);
-        await SoirExperianAsync(racine, sourcesV2, bin, "6901", new SqlConnectionStringBuilder(RigDev) { InitialCatalog = "RIG_RECETTE" }.ConnectionString, graine, nombre, exiger);
+        // RIGV3_GREFFE n'en joue qu'un. Un greffe en panne ne cache pas le résultat de l'autre.
+        foreach (var (greffe, source) in new[] { ("3801", RigDev), ("6901", new SqlConnectionStringBuilder(RigDev) { InitialCatalog = "RIG_RECETTE" }.ConnectionString) })
+        {
+            if (Environment.GetEnvironmentVariable("RIGV3_GREFFE") is { Length: > 0 } seul && seul != greffe) continue;
+            try { await SoirExperianAsync(racine, sourcesV2, bin, greffe, source, graine, nombre, exiger); }
+            catch (Exception e) when (e is SqlException or InvalidOperationException) { exiger(false, $"Experian {greffe} (graine {graine}) : essai interrompu : {e}"); }
+        }
     }
 
     private static async Task SoirExperianAsync(string racine, string sourcesV2, string bin, string greffe, string source, string graine, int nombre, Action<bool, string> exigerTout)
@@ -46,9 +51,6 @@ internal static partial class BancDemat
         var rapport = await MoteurImport.ImporterAsync(new OptionsImport(v2, cn));
         Exiger(rapport.Etat == "Fini", "la base V3 remplie par l'import" + (rapport.Etat == "Fini" ? $" ({rapport.Tables.Sum(t => t.Ecrites)} lignes)" : " : " + rapport.Motif?[..Math.Min(1500, rapport.Motif.Length)] + "\n" + string.Join("\n", rapport.Ecarts.Take(15).Select(e => "    " + e.Texte).Concat(rapport.Rejets.Take(15).Select(r => "    " + r)))));
         if (rapport.Etat != "Fini") return;
-        sourceRegent = v2;
-        await StructureV2Async(cn, ["EDI_IS_LOT", "EDI_IS_DEBITEUR"]);
-        foreach (var t in new[] { "EDI_IS_LOT", "EDI_IS_DEBITEUR" }) await CopierLignes(v2, cn, "dbo." + t, "1 = 1", "v2." + t);
 
         var sortie = Directory.CreateTempSubdirectory("rigv3-experian-").FullName;
         try
@@ -264,7 +266,7 @@ internal static partial class BancDemat
         HashSet<string> duTemoin = new(StringComparer.OrdinalIgnoreCase) { "transmission", "TRANSMISSION_INTERGR0", "FLUX_SORTANT", "FICHIER_SORTANT", "FICHIER_ENTRANT", "FLUX_ENTRANT" };
         colonnes.RemoveAll(c => duTemoin.Contains((string)c["t"]!));
         foreach (var lot in colonnes.GroupBy(c => (string)c["t"]!).Chunk(100))
-            await Jouer(v2, string.Join("\n", lot.Select(t => $"CREATE TABLE dbo.[{t.Key}] ({string.Join(", ", t.Select(c => $"[{c["n"]}] {Type(c)}{((bool)c["i"]! ? " IDENTITY(1, 1)" : "")}{((bool)c["nul"]! || !presentes.Contains($"{t.Key}.{c["n"]}") ? " NULL" : " NOT NULL")}"))});")));
+            await Jouer(v2, string.Join("\n", lot.Select(t => $"CREATE TABLE dbo.[{t.Key}] ({string.Join(", ", t.Select(c => $"[{c["n"]}] {Type(c)}{((bool)c["i"]! ? " IDENTITY(1, 1)" : "")}{((bool)c["nul"]! || !(bool)c["i"]! && !presentes.Contains($"{t.Key}.{c["n"]}") ? " NULL" : " NOT NULL")}"))});")));
         var connues = colonnes.Select(c => (string)c["t"]!).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // Les listes de codes, entières.
@@ -308,8 +310,9 @@ internal static partial class BancDemat
         await Copier("EDI_IS_DEBITEUR", $"ISDEB_ID_ISLOT IN ({lots})");
 
         var liens = await Lignes(RigDev, "SELECT OBJECT_NAME(f.parent_object_id) t, COL_NAME(k.parent_object_id, k.parent_column_id) c, OBJECT_NAME(f.referenced_object_id) v, COL_NAME(k.referenced_object_id, k.referenced_column_id) r, COLUMNPROPERTY(k.parent_object_id, COL_NAME(k.parent_object_id, k.parent_column_id), 'AllowsNull') nul FROM sys.foreign_keys f JOIN sys.foreign_key_columns k ON k.constraint_object_id = f.object_id");
+        // RIG v2 ne déclare pas tous ses liens vers ADRESSE_BASE : le nom de la colonne les dit aussi.
         var adresses = string.Join(" UNION ", liens.Where(l => (string)l["v"]! == "ADRESSE_BASE" && copiees.Contains((string)l["t"]!)).Select(l => $"SELECT [{l["c"]}] FROM dbo.[{l["t"]}]").Concat(
-            ["SELECT DEB_TRSCOD_ID_ADRBS FROM dbo.DEBITEUR_TRANSCOD_NUMDEB", "SELECT CRRPR_ID_ADRBS FROM dbo.CREANCIER_REPERTO", "SELECT ISDEB_ID_ADRBS FROM dbo.EDI_IS_DEBITEUR", "SELECT ISDEB_ID_ADRBS_CIBLE FROM dbo.EDI_IS_DEBITEUR"]));
+            colonnes.Where(c => copiees.Contains((string)c["t"]!) && (string)c["y"]! == "int" && ((string)c["n"]!).Contains("_ID_ADRBS", StringComparison.OrdinalIgnoreCase)).Select(c => $"SELECT [{c["n"]}] FROM dbo.[{c["t"]}]")).Distinct());
         foreach (var lot in (await Ids(v2, adresses)).Split(',').Chunk(4000)) await Copier("ADRESSE_BASE", $"ADRBS_ID_ADRBS IN ({string.Join(",", lot)})");
         await Jouer(v2, string.Join("\n", liens.Where(l => l["nul"] is 1 && copiees.Contains((string)l["t"]!)).Select(l => $"UPDATE x SET [{l["c"]}] = NULL FROM dbo.[{l["t"]}] AS x WHERE x.[{l["c"]}] IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.[{l["v"]}] AS y WHERE y.[{l["r"]}] = x.[{l["c"]}]);")));
 

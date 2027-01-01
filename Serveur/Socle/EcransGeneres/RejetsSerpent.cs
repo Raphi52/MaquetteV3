@@ -122,7 +122,7 @@ internal sealed class EcrivainRejetsSerpent : IEcrivainEcran
         var message = rejets.Count > 1 ? $"{rejets.Count} rejets déclarés traités." : "Rejet déclaré traité.";
         if (refus.Count > 0) message += refus.Count > 1 ? $" {refus.Count} lignes refusées en rouge." : " 1 ligne refusée en rouge.";
         return new IssueGeste.Fait(message,
-            [.. rejets.Select(r => new TraceGeste("inscription", $"le rejet Experian {r.Id}", (r.IdSurete ?? r.Id).ToString(CultureInfo.InvariantCulture), "a modifie",
+            [.. rejets.Select(r => new TraceGeste("dossier", $"le rejet Experian {r.Id}", (r.IdSurete ?? r.Id).ToString(CultureInfo.InvariantCulture), "a modifie",
                 new Dictionary<string, string> { ["État"] = "À traiter" }, new Dictionary<string, string> { ["État"] = "Traité" }))],
             [.. rejets.Select(r => r.Id.ToString(CultureInfo.InvariantCulture))]) { Erreurs = [.. refus] };
     }
@@ -150,6 +150,6 @@ internal sealed class EcrivainRejetsSerpent : IEcrivainEcran
         var inscription = $"Inscription {numero}";
         return IssueGeste.OuvrirEcran($"{inscription} ouverte dans « Corriger une inscription » : corrigée, elle repart dans le prochain envoi à Experian.", [id],
             new OuvertureEcran("PROC_XINS", ListeInscriptions.GroupeInscriptions, $"I{idSurete.ToString(CultureInfo.InvariantCulture)}", inscription),
-            new TraceGeste("inscription", $"l'inscription {numero}", idSurete.ToString(CultureInfo.InvariantCulture), "a ouvert", null, new Dictionary<string, string> { ["Écran ouvert"] = "Corriger une inscription" }));
+            new TraceGeste("dossier", $"l'inscription {numero}", idSurete.ToString(CultureInfo.InvariantCulture), "a ouvert", null, new Dictionary<string, string> { ["Écran ouvert"] = "Corriger une inscription" }));
     }
 }

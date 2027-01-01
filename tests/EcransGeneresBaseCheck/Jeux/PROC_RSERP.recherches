@@ -2,7 +2,7 @@
 critere: Afficher aussi les rejets traités = true
 critere: Numéro d'inscription = C910001
 lignes:
-DEBITEUR 1 · inscription 2022C910001 | 07 - RUBRIQUE OBLIGATOIRE ABSENTE · rubrique PS IR · SIREN 511 020 201 · compte rendu du {J-2} · envoi n° 412 du {J-3} · traité le {J-1} par AGENT | Inscription identifiée | Validee | []
+DEBITEUR 1 · inscription 2022C910001 | 07 - RUBRIQUE OBLIGATOIRE ABSENTE · rubrique PS IR · SIREN 511 020 201 · compte rendu du {J-2} · envoi n° 412 du {J-3} · traité le {J-1} par BANC Ecrans | Inscription identifiée | Validee | []
 DEBITEUR 1 · inscription 2022C910001 | 07 - RUBRIQUE OBLIGATOIRE ABSENTE · rubrique PS IQ · SIREN 511 020 201 · compte rendu du {J-2} · envoi n° 412 du {J-3} | Inscription identifiée | AFaire | []
 ---
 # 2. Le SIREN commence par la saisie, blancs ignorés (jumeaux écartés : 511 020 201, 511 020 209).
