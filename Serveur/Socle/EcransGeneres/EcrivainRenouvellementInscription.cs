@@ -145,6 +145,7 @@ internal sealed class EcrivainRenouvellementInscription : IEcrivainEcran
         // Ses clauses de warrant ne se copient pas (en-tête).
         foreach (var c in ContenuInscriptionV2.Warrant.Colonnes) valeurs[c.Nom] = c.Nature == ContenuInscriptionV2.Nature.Case && c.Nom != ContenuInscriptionV2.Warrant.Presence ? false : null;
         var neuve = (await ContenuInscriptionV2.CopierAsync(geste, "rcs.Surete", "Id = @i", i.Id, valeurs, ct))[0].Copie;
+        await SuretesRcs.AEnvoyerAsync(geste, neuve, ct);
         var copies = new Dictionary<(string, int), int>();
         async Task<List<(int Ancienne, int Copie)>> ListeAsync(string table, string filtre, int id, Dictionary<string, object?> changees)
         {
