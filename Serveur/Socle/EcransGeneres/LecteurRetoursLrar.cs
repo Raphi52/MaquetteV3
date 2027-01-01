@@ -64,7 +64,7 @@ internal sealed class LecteurRetoursLrar : IRechercheEcran, IFicheEcran
                p.Libelle AS PRMLI_LIBELLE, p.EstAGerer AS PRMLI_A_GERER, e.DMNED_ID_DMNED, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_DESIGNATION_DESTINATAIRE,
                e.DMNED_DATE_PRE_EMISSION, COUNT(*) OVER () AS Total
         FROM edi.LettreRecommandee AS l
-        LEFT JOIN edi.TypeRetourRecommande AS p ON p.Code = l.TypeRetour
+        LEFT JOIN edi.TypeRetourRecommande AS p ON p.Code = l.TypeRetour AND p.EstActif = 1
         OUTER APPLY (SELECT TOP 1 de.DMNED_ID_DMNED, de.DMNED_LIBELLE_DOCUMENT, de.DMNED_DESIGNATION_DESTINATAIRE, de.DMNED_DATE_PRE_EMISSION
                      FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_NUM_LRAR = l.Numero ORDER BY de.DMNED_ID_DMNED) AS e
         WHERE l.TypeLettre IN ('LRAR', 'LR') /*filtre*/

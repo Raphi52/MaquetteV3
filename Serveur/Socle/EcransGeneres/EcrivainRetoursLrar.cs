@@ -311,7 +311,7 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     private static async Task<Dictionary<string, (string Libelle, bool AGerer)>> ParametresAsync(GesteEnCours geste, CancellationToken ct)
     {
         var parCode = new Dictionary<string, (string, bool)>(StringComparer.Ordinal);
-        await using var r = await geste.LireAsync("SELECT Code AS PRMLI_CODE, Libelle AS PRMLI_LIBELLE, EstAGerer AS PRMLI_A_GERER FROM edi.TypeRetourRecommande", ct);
+        await using var r = await geste.LireAsync("SELECT Code AS PRMLI_CODE, Libelle AS PRMLI_LIBELLE, EstAGerer AS PRMLI_A_GERER FROM edi.TypeRetourRecommande WHERE EstActif = 1", ct);
         while (await r.ReadAsync(ct)) parCode[FormeLigne.Texte(r, "PRMLI_CODE")] = (FormeLigne.Texte(r, "PRMLI_LIBELLE"), r.GetBoolean(2));
         return parCode;
     }

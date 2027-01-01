@@ -933,7 +933,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         var designation = expedition.Designation.Length > 70 ? expedition.Designation[..70] : expedition.Designation;
         var lettre = new Dictionary<string, object?>
         {
-            ["IdDossier"] = entite.Id, ["Reference1"] = entite.Numero,
+            ["IdDossier"] = entite.IdDossier, ["Reference1"] = entite.Numero,
             ["DateEnvoi"] = geste.Maintenant.Date, ["EstAvecAccuse"] = true, ["Reference2"] = "Surveillance",
             ["TauxRecommandation"] = "R1", ["IdDemande"] = idDemande, ["IdAdresse"] = adresse,
             ["Denomination"] = designation,
