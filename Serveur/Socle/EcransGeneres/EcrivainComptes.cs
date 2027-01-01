@@ -39,8 +39,10 @@ internal sealed class EcrivainComptes : IEcrivainEcran
         await using var greffe = await geste.LireAsync("SELECT TOP (1) CodeGreffe FROM soc.Service ORDER BY CASE WHEN Id = @s THEN 0 ELSE 1 END", ct, new Microsoft.Data.SqlClient.SqlParameter("@s", service.Id ?? 0));
         var codeGreffe = await greffe.ReadAsync(ct) ? greffe.GetString(0).Trim() : "";
         await greffe.CloseAsync();
+        var (roles, refusRoles) = await RolesVoulusAsync(geste, ct);
+        if (refusRoles is not null) return refusRoles;
         var r = await ServiceComptes.CreerAsync(geste.Base, geste.Transaction, geste.Agent, codeGreffe,
-            new DemandeCompte(null, V(Login), V(Nom), V(Prenom), V(Civilite), service.Id, Codes(geste.Valeur(SectionRoles, Roles)), Ecran, Case(geste, Amitel) ?? false), ct);
+            new DemandeCompte(null, V(Login), V(Nom), V(Prenom), V(Civilite), service.Id, roles ?? [], Ecran, Case(geste, Amitel) ?? false), ct);
         if (!r.Fait) return Refus(r);
         return await FaitAsync(geste, r.Compte!, $"Création/Modification de l'utilisateur : {r.Compte!.CompteWindows}", $"L'agent {NomDe(r.Compte)} est créé{(r.Compte.Roles.Length == 0 ? " sans rôle : RIG ne s'ouvre pas pour lui" : "")}.", "a cree", ct);
     }
@@ -64,9 +66,10 @@ internal sealed class EcrivainComptes : IEcrivainEcran
         if (desactiver != compte.Desactive && await ServiceComptes.ActiverAsync(cn, tx, agent, new DemandeSurCompte(compte.Id, Ecran), desactiver, ct) is { Fait: false } refuse) return Refus(refuse);
         if (identite || desactiver != compte.Desactive) demandes.Add($"Création/Modification de l'utilisateur : {voulu.CompteWindows}");
 
-        if (geste.Valeur(SectionRoles, Roles) is { } saisis)
+        var (roles, refusRoles) = await RolesVoulusAsync(geste, ct);
+        if (refusRoles is not null) return refusRoles;
+        if (roles is not null)
         {
-            var roles = Codes(saisis);
             var changes = roles.Except(compte.Roles, StringComparer.OrdinalIgnoreCase).Select(r => (Role: r, Ajouter: true)).Concat(compte.Roles.Except(roles, StringComparer.OrdinalIgnoreCase).Select(r => (Role: r, Ajouter: false))).ToList();
             foreach (var (role, ajouter) in changes)
                 if (await ServiceComptes.RoleAsync(cn, tx, agent, new DemandeRole(compte.Id, role, ajouter, Ecran), ct) is { Fait: false } non) return Refus(non);
@@ -91,6 +94,16 @@ internal sealed class EcrivainComptes : IEcrivainEcran
         var apres = (await ServiceComptes.LireComptesAsync(cn, tx, compte.Id, ct))[0];
         foreach (var d in demandes.Skip(1)) if (await DemandeAsync(geste, d, ct) is { } refus) return refus;
         return await FaitAsync(geste, apres, demandes[0], $"La fiche de {NomDe(apres)} est enregistrée{(apres.Desactive && !compte.Desactive ? " : il n'ouvre plus RIG" : !apres.Desactive && compte.Desactive ? " : il ouvre de nouveau RIG" : "")}.", "a modifie", ct);
+    }
+
+    /// <summary>Les rôles que le geste donne à l'agent ; null : il n'y touche pas. « Importer les rôles de » prend ceux d'un autre agent à la place des siens (OPE_ROLE_UTILISATEUR.cs:130-142).</summary>
+    private static async Task<(string[]? Roles, IssueGeste? Refus)> RolesVoulusAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var saisis = geste.Valeur(SectionRoles, Roles);
+        if (geste.Valeur(SectionRoles, ImporterDe)?.Trim() is not { Length: > 0 } autre) return (saisis is null ? null : [.. Codes(saisis)], null);
+        if (saisis is not null) return (null, IssueGeste.Refuser(IssueGeste.Champ(SectionRoles, ImporterDe, "Choisissez : les rôles saisis au-dessus, ou ceux d'un autre agent.")));
+        var source = int.TryParse(autre, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? (await ServiceComptes.LireComptesAsync(geste.Base, geste.Transaction, n, ct)).FirstOrDefault() : null;
+        return source is { Roles.Length: > 0 } ? ([.. source.Roles], null) : (null, IssueGeste.Refuser(IssueGeste.Champ(SectionRoles, ImporterDe, "Cet agent n'existe pas, ou n'a aucun rôle.")));
     }
 
     private async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, CompteAgent compte, CancellationToken ct)

@@ -23,7 +23,7 @@ internal sealed class LecteurComptes : IRechercheEcran, IFicheEcran, IChoixEcran
     internal const string GroupeCreer = "Créer", GroupeGreffe = "Agents du greffe", GroupeAmitel = "Agents d'Amitel";
     internal const string SectionIdentite = "Identité", SectionRoles = "Rôles", SectionPostes = "Postes";
     internal const string Login = "Compte Windows", Civilite = "Civilité", Nom = "Nom", Prenom = "Prénom", Service = "Service", Desactive = "Désactivé", Amitel = "Agent d'Amitel",
-        DerniereDemande = "Dernière demande", Roles = "Rôles de l'agent";
+        DerniereDemande = "Dernière demande", Roles = "Rôles de l'agent", ImporterDe = "Importer les rôles de";
     internal const string Initiales = "Initiales", Scanner = "Scanner par défaut", Profil = "Profil de numérisation", ImprimanteRcs = "Imprimante du RCS",
         ImprimanteJudiciaire = "Imprimante du judiciaire", Bac = "Bac de sortie";
 
@@ -83,7 +83,7 @@ internal sealed class LecteurComptes : IRechercheEcran, IFicheEcran, IChoixEcran
             Champ(Login, compte?.CompteWindows), Champ(Civilite, compte?.Civilite.Trim()), Champ(Nom, compte?.Nom.Trim()), Champ(Prenom, compte?.Prenom.Trim()),
             Champ(Service, compte?.IdService?.ToString(CultureInfo.InvariantCulture)), Champ(Amitel, FormeLigne.Case(compte?.EstAmitel == true)),
         };
-        var sections = new List<SectionFiche> { new(SectionIdentite, []), new(SectionRoles, [Champ(Roles, string.Join(", ", compte?.Roles ?? []))]) };
+        var sections = new List<SectionFiche> { new(SectionIdentite, []), new(SectionRoles, [Champ(Roles, string.Join(", ", compte?.Roles ?? [])), Champ(ImporterDe, null)]) };
         if (compte is not null)
         {
             identite.AddRange([Champ(Desactive, FormeLigne.Case(compte.Desactive)), new(DerniereDemande, await DerniereDemandeAsync(baseGreffe, compte.Id, ct))]);
@@ -119,6 +119,8 @@ internal sealed class LecteurComptes : IRechercheEcran, IFicheEcran, IChoixEcran
         {
             ["civilites"] = await InscritsDuDossier.ReferenceAsync(baseGreffe, ListesReference.Civilites, ct), ["roles"] = await RolesAsync(baseGreffe, ct),
             ["services"] = await CodesAsync(baseGreffe, "SELECT CONVERT(varchar(12), Id), COALESCE(NULLIF(RTRIM(Nom), ''), Abrege), CONVERT(bit, 1) FROM soc.Service ORDER BY 2", ct),
+            // OPE_ROLE_UTILISATEUR.Designer.cs:71, « Importer les rôles de : ».
+            ["agentsARoles"] = await CodesAsync(baseGreffe, "SELECT CONVERT(varchar(12), c.Id), CONCAT(RTRIM(c.Nom), ' ', RTRIM(c.Prenom), ' (', c.CompteWindows, ')'), CONVERT(bit, 1) FROM soc.Compte AS c WHERE c.Desactive = 0 AND EXISTS (SELECT 1 FROM soc.CompteRole AS r WHERE r.IdCompte = c.Id) ORDER BY 2", ct),
             ["scanners"] = await CodesAsync(baseGreffe, "SELECT DISTINCT RTRIM(LTRIM(SCANR_NOM)), RTRIM(LTRIM(SCANR_NOM)), CONVERT(bit, 1) FROM v2.SCANNER WHERE SCANR_ENABLED = 1 AND SCANR_NOM > '' ORDER BY 2", ct),
         });
 

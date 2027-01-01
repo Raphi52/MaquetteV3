@@ -54,6 +54,24 @@ Identité › Nom = PARTIE
 Identité › Désactivé =
 Rôles › Rôles de l'agent = L26_AGENT, L26_AMITEL, L26_VIDE
 ---
+# Importer les rôles d'un autre agent : ils remplacent les siens (OPE_ROLE_UTILISATEUR.cs:130) ; refusé si l'agent saisit aussi des rôles.
+geste: Enregistrer
+agent: l26.amitel
+ids: 2600101
+valeur: Rôles › Rôles de l'agent = L26_VIDE
+valeur: Rôles › Importer les rôles de = 2600102
+resultat: refuse
+erreur: Rôles › Importer les rôles de = Choisissez : les rôles saisis au-dessus, ou ceux d'un autre agent.
+---
+geste: Enregistrer
+agent: l26.amitel
+ids: 2600101
+valeur: Rôles › Importer les rôles de = 2600102
+resultat: fait
+message: La fiche de Nina PARTIE est enregistrée.
+controle: SELECT COUNT(*) FROM soc.CompteRole WHERE IdCompte = 2600101 => 1
+controle: SELECT COUNT(*) FROM (SELECT Role FROM soc.CompteRole WHERE IdCompte = 2600101 EXCEPT SELECT Role FROM soc.CompteRole WHERE IdCompte = 2600102) AS x => 0
+---
 # La marque d'Amitel et un compte d'Amitel ne se touchent pas depuis le greffe.
 geste: Enregistrer
 ids: 2600102
