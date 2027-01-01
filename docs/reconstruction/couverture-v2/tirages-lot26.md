@@ -22,6 +22,8 @@ Joué le 01/01/2027, code 0 :
 - **9 documents de contrôle identiques sur 9** gardés par RIG v2 et comparables (ABORENVAX, BX, CX, CBX) ; 4436109 (APX) et 4445235 (CX) ne le sont pas : le bordereau du premier n'existe plus, le second est vide.
 - **3 rapports d'envoi identiques sur 3** (ATRANSBOD_1_IMP), les seuls que RIG v2 garde.
 
+Rapports CBC (`EchangesCheck --redaction 25`, code 0) : 6 identiques sur les 6 facturés ; 743907, que sa demande facture 0 € pour 100 € transmis, est refusé à raison.
+
 Aucun envoi.
 
 ### Écarts nommés
