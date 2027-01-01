@@ -475,7 +475,8 @@ async Task<object?> Scalaire(string connexion, string sql)
 }
 
 // Les lignes d'une requete en texte : octets en hexadecimal, dates a la milliseconde ; la date du fichier de SON monde s'ecrit
-// « {date du fichier} » (les deux mondes ne tournent pas a la meme milliseconde).
+// « {date du fichier} » (les deux mondes ne tournent pas a la meme milliseconde), a 4 ms pres :
+// la vue jeu.* rend la date de l'avis en datetime de RIG v2 (pas de 3,33 ms), le flux garde la sienne en datetime2(3).
 async Task<List<string>> Lignes(string connexion, string sql, DateTime? dateFichier = null, params (string Nom, object Valeur)[] p)
 {
     var lues = new List<string>();
@@ -491,7 +492,7 @@ async Task<List<string>> Lignes(string connexion, string sql, DateTime? dateFich
             cellules[i] = r.IsDBNull(i) ? "NULL" : r.GetValue(i) switch
             {
                 byte[] o => "0x" + Convert.ToHexString(o),
-                DateTime d when d == dateFichier => "{date du fichier}",
+                DateTime d when dateFichier is { } le && Math.Abs((d - le).TotalMilliseconds) < 4 => "{date du fichier}",
                 DateTime d => d.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture),
                 var v => Convert.ToString(v, CultureInfo.InvariantCulture) ?? "",
             };
