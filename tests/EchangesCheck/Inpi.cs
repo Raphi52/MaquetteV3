@@ -564,6 +564,9 @@ internal static class BancInpi
             zipOk &= ok;
             sequence++;
         }
+        // Ce que le greffe envoie, d'une version de la V3 a l'autre : le nom du zip porte l'heure, il ne compte pas dans l'empreinte.
+        var envoyes = string.Concat(entrees.Where(e => e.Nom.EndsWith(".XML", StringComparison.Ordinal)).OrderBy(e => e.Nom, StringComparer.Ordinal).Select(e => Encoding.Latin1.GetString(e.Octets).Replace(prefixe, "", StringComparison.Ordinal)));
+        Console.WriteLine($"    empreinte des {entrees.Count(e => e.Nom.EndsWith(".XML", StringComparison.Ordinal))} fichiers XML du zip (nom du zip ote) : SHA-256 {Convert.ToHexString(SHA256.HashData(Encoding.Latin1.GetBytes(envoyes)))}");
         Exiger(ppConformes == pp.Count, $"ZIP : {ppConformes}/{pp.Count} bordereaux PP avec dénomination exacte, nature A, forme vide et profil conforme");
         Exiger(zipOk && demandes.Count == attendus.Count,
             $"par flux, dans l'ordre (séquences 2 à {sequence - 1}) : bordereau PIJTX…XML et PDF PIJTE…PDF nommés dans sa demande ; PDF identique ou mêmes pages après retrait de la garde ; " +
