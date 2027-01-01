@@ -4,7 +4,7 @@
 // tableau de ses editions en lecture seule ; « Visualiser » sur une edition produite montre le PDF, ou dit que Word l'a ouvert. Le faux pont
 // joue le C# (Pont/EcranGenereEditions.cs).
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { EcranGenere } from '../EcranGenere'
 import type { DescripteurEcranVue } from '../../plan/types'
@@ -43,6 +43,31 @@ describe('Saisie : les éditions d’une demande validée et leur document produ
     expect(tableau.querySelectorAll('tbody tr')).toHaveLength(3)
     expect(bouton(container, 'Visualiser')).toHaveLength(2)
     expect(tableau.querySelectorAll('tbody tr')[2]!.textContent).toContain('pas encore produit')
+  })
+
+  it('la fiche ouverte se montre en haut, sans le refus ni les étapes cochées de la saisie commencée', async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    installerFauxPont({
+      'EcranGenere.Lignes': () => base, 'EcranGenere.EditionsDemande': () => editions,
+      'EcranGenere.Geste': () => ({ fait: false, sansEcrivain: false, ids: [], message: 'Ce dossier est radié.', erreurs: [], editions: [] }),
+    })
+    const { container, getByLabelText } = render(<EcranGenere descripteur={dca} />)
+    const ligne = await waitFor(() => { const l = container.querySelector('.rig-eg-ligne--ouvrable'); expect(l).not.toBeNull(); return l! })
+    fireEvent.change(getByLabelText('Numéro de gestion'), { target: { value: '2020B00101' } })
+    fireEvent.click(bouton(container, 'Créer')[0]!)
+    await waitFor(() => expect(container.textContent).toContain('Ce dossier est radié.'))
+    expect(container.querySelector('.rig-frise__pas--complet')).not.toBeNull()
+    // Le cadre qui défile est la forme elle-même : lui demander de se montrer ne bouge pas son contenu.
+    const cadre = container.querySelector('[data-forme="Saisie"]')!
+    cadre.scrollTop = 900
+    fireEvent.click(ligne)
+    await waitFor(() => expect(container.querySelector('.rig-eg-recap')).not.toBeNull())
+    expect(container.textContent).not.toContain('Ce dossier est radié.')
+    expect(container.querySelector('.rig-frise__pas--complet')).toBeNull()
+    expect(cadre.scrollTop).toBe(0)
+    // La saisie commencée n'est pas perdue.
+    fireEvent.click(bouton(container, 'Nouvelle saisie')[0]!)
+    expect((getByLabelText('Numéro de gestion') as HTMLInputElement).value).toBe('2020B00101')
   })
 
   it('« Visualiser » un PDF le montre dans l’appli ; un Word est ouvert par Windows et l’écran le dit', async () => {

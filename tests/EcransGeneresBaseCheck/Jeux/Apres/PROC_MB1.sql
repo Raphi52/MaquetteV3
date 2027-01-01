@@ -19,7 +19,11 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, IdD
     (3200922, 'D2632000922', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3201001, 0), (3200923, 'D2632000923', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3201001, 0),
     -- Lot 16 du plan-30d57fd7 (25/12/2026) : l'ancien siege qui reste secondaire, puis le siege transfere chez ce secondaire, et les choix de l'agent.
     (3200924, 'D2632000924', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0), (3200925, 'D2632000925', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0),
-    (3200926, 'D2632000926', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0);
+    (3200926, 'D2632000926', NULL, 'A', 'MB1', DATEADD(day, -1, @aujourdhui), 3200921, 0),
+    (3200927, 'D2632000927', NULL, 'A', 'MD1', DATEADD(day, -1, @aujourdhui), 3200941, 0); -- lot 27 : le conjoint qui travaille avec un dirigeant
+INSERT INTO rcs.TypeEvenementRegistre (Code, EstObjetDepot, TypesRcs, LibelleDeveloppe) SELECT 'COLPM', 0, 'B1;C1;D1', N'Conjoint collaborateur (PM)' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = 'COLPM');
+INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique, LibelleDeveloppe, TexteParDefaut) SELECT 'COLPM', 'O', 0, 1, N'Conjoint collaborateur (PM)', N'[CONJOINT_DIRIGEANT]' + CHAR(13) + CHAR(10) + N'à compter du [DATE_EFFET]'
+    WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = 'COLPM');
 INSERT INTO rcs.Divergence (IdDossier, Demandeur, Statut, EstErreurMaterielle, CreeLe) VALUES (3200921, N'BANQUE FICTIVE', 0, 1, @aujourdhui);
 SET IDENTITY_INSERT fac.Article ON;
 INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
@@ -40,6 +44,8 @@ JOIN (VALUES (''OETSA'', N''Ouverture d''''un nouvel établissement complémenta
     (''DAAC'', N''Déclaration de début d''''activité suite à l''''achat de l''''établissement sis à [ADR_PRI] au prix stipulé de [MUT_MONTANT] - Vendeur : [MUT_VENDEUR] - Lieu des oppositions : [MUT_DOM_ELU] - Date d''''effet : [DATE_EFFET]'')) AS v (c, t) ON v.c = m.Code;
 INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) SELECT ''A0004'', ''0'' WHERE NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = ''A0004'');
 INSERT INTO rcs.RoleEntourage (Code, Libelle) SELECT v.c, v.c FROM (VALUES (''PPRO''), (''PE''), (''FU''), (''APA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.RoleEntourage WHERE Code = v.c);
+-- Le précédent exploitant du principal transféré (D2632001002).
+INSERT INTO rcs.Entourage (IdDossier, IdEtablissement, IdIdentite, IdAdresse, Role, Ordre, EstNonInscrit, EstSupprime) VALUES (3201001, 3201002, 3201002, 3201501, ''PE'', 1, 0, 0);
 INSERT INTO rcs.NatureActe (Code, Libelle) SELECT ''SSP'', N''sous seing privé'' WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureActe WHERE Code = ''SSP'');
 INSERT INTO rcs.TypeOrigineFonds (Code, Libelle) SELECT ''A'', ''achat'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeOrigineFonds WHERE Code = ''A'');
 INSERT INTO rcs.ModeExploitation (Code, Libelle) SELECT ''D'', N''Exploitation directe'' WHERE NOT EXISTS (SELECT 1 FROM rcs.ModeExploitation WHERE Code = ''D'');

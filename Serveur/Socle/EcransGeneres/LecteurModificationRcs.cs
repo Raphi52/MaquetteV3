@@ -78,10 +78,11 @@ internal sealed class LecteurModificationRcs : IChoixEcran
         listes["mentions"] = await InscritsDuDossier.CodesAsync(baseGreffe, "SELECT Code, Libelle FROM rcs.TypeMention WHERE EstActif = 1 ORDER BY 2", ct);
         listes["monnaies"] = await InscritsDuDossier.CodesAsync(baseGreffe, "SELECT Code, COALESCE(NULLIF(RTRIM(LibelleDeveloppe), ''), Libelle) FROM ref.Monnaie WHERE EstActif = 1 ORDER BY 2", ct);
         listes["locaux"] = [.. EcrivainModificationRcs.StatutsLocal.Select(s => new CodeAChoisir(s.Code, s.Libelle))];
+        listes["conjoints"] = [new("collaborateur", "Collaborateur"), new("associé", "Associé"), new("salarié", "Salarié"), new("retiré", "Retiré")];
         listes["modes"] = [new("directe", "Directe"), new("indivision", "Indivision"), new("personne morale", "Par une personne morale")];
-        listes["detentions"] = [new("pleine propriété", "Pleine propriété"), new("nue-propriété", "Nue-propriété"), new("usufruit", "Usufruit")];
+        listes["detentions"] = [new("pleine propriété", "Pleine propriété"), new("nue-propriété", "Nue-propriété"), new("usufruit", "Usufruit"), new("non précisée", "Non précisée")];
         if (demande.Length + dossier.Length == 0 || await InscritsDuDossier.DossierAsync(baseGreffe, demande, dossier, ct) is not { } trouve)
-            return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes);
+            return await InscritsDuDossier.SansDossierAsync(baseGreffe, demande, dossier, listes, ct);
         string caseDe(string fonction) => EcrivainModificationRcs.CasePour(fonction, trouve.Type);
         listes["cases"] = [.. listes["fonctions"].Select(f => new CodeAChoisir(f.Code, caseDe(f.Code)))];
         return new ChoixEcran(trouve.Nom, new Dictionary<string, InscritAuDossier[]>
@@ -95,12 +96,12 @@ internal sealed class LecteurModificationRcs : IChoixEcran
     }
 
     /// <summary>Les marches qu'une MB1 validée a faites : les obligatoires du descripteur (« Demande reçue », « Évènements », « Facturation ») et
-    /// son dossier (« Dossier RCS », facultative à la saisie : la demande le porte). Index du descripteur : « Facturation » est la 16e
-    /// marche, « Réclamation ou refus » la 19e (« Société », « Établissements » et « Bénéficiaires effectifs » sont entrées le 23/12/2026, lot 1 du plan-30d57fd7).</summary>
-    internal static readonly int[] Obligatoires = [0, 1, 2, 15];
+    /// son dossier (« Dossier RCS », facultative à la saisie : la demande le porte). Index du descripteur : « Facturation » est la 19e
+    /// marche, « Réclamation ou refus » la 22e (« Société », « Établissements » et « Bénéficiaires effectifs » sont entrées le 23/12/2026, lot 1 du plan-30d57fd7).</summary>
+    internal static readonly int[] Obligatoires = [0, 1, 2, 18];
 
     /// <summary>La marche « Réclamation ou refus » du descripteur.</summary>
-    internal const int MarcheReclamation = 18;
+    internal const int MarcheReclamation = 21;
 
     private static LigneLue Ligne(SqlDataReader r) => Ligne(r, Obligatoires, MarcheReclamation);
 

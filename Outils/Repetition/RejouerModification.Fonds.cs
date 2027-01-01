@@ -84,7 +84,7 @@ internal static partial class RejouerFormalite
         if (coches.FirstOrDefault(c => c is "FUSI" or "APAF") is { } fusion)
         {
             const string e = "Fusion, apport › ";
-            s[e + (fusion == "FUSI" ? "Fusion (FUSI)" : "Apport partiel d'actif (APAF)")] = "true";
+            s[e + (fusion == "FUSI" ? "Fusion" : "Apport partiel d'actif")] = "true";
             var texte = textes.GetValueOrDefault(fusion, "");
             if (!coches.Contains("CAPI") && Regex.IsMatch(texte, "augmentation (de|du) capital", RegexOptions.IgnoreCase)) s[e + "L'opération augmente le capital"] = "true";
             var lignesFusion = await q($"SELECT * FROM dbo.ENTOURAGE JOIN dbo.INSCRIT_PM ON INSPM_ID_INSPM = ENTRG_ID_INSPM WHERE INSPM_ID_DSRCS = @s AND ENTRG_ROLE_ENTOURAGE = '{(fusion == "FUSI" ? "FU" : "APA")}' ORDER BY ENTRG_ID_ENTRG");

@@ -39,7 +39,7 @@ import { PdfDuGreffe } from './PdfDuGreffe'
 import { useProchainChamp } from './useProchainChamp'
 import { TableauEditionsGeste } from './TableauEditionsGeste'
 import { lireLignes } from './ListeEditable'
-import { InscritsDuDossier } from './InscritsDuDossier'
+import { ChoixDUnAutreDossier, InscritsDuDossier } from './InscritsDuDossier'
 import { etapesSelon, regleChoisie, saisiesMontrees } from './etapesSelon'
 import { ChoixDuDossier, caseDeLigne, casesDeTrop, useChoixDuDossier } from './choixDuDossier'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
@@ -127,10 +127,20 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   const reprendre = (apportees: Saisies, cleRapide = '') => {
     if (Object.entries(saisies).some(([c, v]) => v.trim() !== '' && v !== reprise[c] && v !== proposees[c])) {
       annoncer({ refus: 'Une saisie est commencée : terminez-la, ou videz ses champs, avant d’ouvrir une autre ligne.' })
+      remonter()
       return
     }
     annoncer(null)
     ouvrirSaisie(apportees, cleRapide)
+    remonter()
+  }
+  // La liste des saisies est sous le formulaire : ce qu'une ligne ouvre se montre au-dessus, hors de vue sans cela.
+  const remonter = () => { if (rouges.racine.current) rouges.racine.current.scrollTop = 0 }
+  // Une demande deja enregistree, en lecture seule : le refus et les champs en rouge de la saisie commencee ne la concernent pas.
+  const ouvrirFiche = (message: string, editions: EditionGesteVue[]) => {
+    annoncer(null); rouges.poser({})
+    poserRecap({ saisies: {}, message, editions })
+    remonter()
   }
   const ouvrirSaisie = (apportees: Saisies, cleRapide: string) => {
     poserRecap(null); rouges.poser({}); poserRapide(cleRapide); mosaique.mener(0)
@@ -236,7 +246,8 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   }
 
   const familles = famillesDe(etapes.map((e) => e.titre))
-  const etats = etapes.map((e) => etatDeSection(e, saisies))
+  // Le recapitulatif a la place de la saisie : les etapes cochees sont les siennes, rien n'y est a remplir.
+  const etats = etapes.map((e) => (recap === null ? etatDeSection(e, saisies) : { faite: sectionFaite(e, recap.saisies), reste: 0, dit: '' }))
   const restent = etats.reduce((n, e) => n + e.reste, 0)
   const mosaique = useMosaique({
     nombre: etapes.length, courante,
@@ -265,11 +276,12 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
   return (
     <ChoixDuDossier.Provider value={choix}><div className="rig-proc__corps rig-eg" data-forme="Saisie" ref={rouges.racine}>
       <ListeModerne etiquette={d.titre}>
-        <EnteteListe titre={d.titre} synthese={restent > 0 ? <><b>{restent}</b> {restent > 1 ? 'champs requis restent' : 'champ requis reste'}</> : 'Rien de requis ne manque'}
+        <EnteteListe titre={d.titre} synthese={recap !== null ? 'Enregistré, en lecture seule' : restent > 0 ? <><b>{restent}</b> {restent > 1 ? 'champs requis restent' : 'champ requis reste'}</> : 'Rien de requis ne manque'}
                      mode={lotOffert && <ChoixMode parLot={false} basculer={poserParLot} />} />
         <Parcours gauche={<SectionsAGauche etiquette="Étapes de la saisie" avancement courante={courante} mener={mosaique.mener}
                                            sections={etapes.map((e, k) => ({ titre: e.titre, famille: familles[k]!, faite: etats[k]!.faite, dit: etats[k]!.dit, enErreur: enErreur(e.titre, rouges.erreurs) }))} />}>
             {recap !== null && <Recapitulatif recap={recap} nouvelle={() => poserRecap(null)} />}
+            {recap === null && <ChoixDUnAutreDossier etapes={etapes} choix={choix} lire={(k) => saisies[k] ?? ''} changer={(v) => { for (const [k, x] of Object.entries(v)) changer(k, x) }} />}
             {recap === null && (
               <CadreDefilant mosaique={mosaique} auCurseur={prochain.suivreCurseur}>
               <Sections sections={etapes} saisies={saisies} erreurs={rouges.erreurs} changer={changerEtCocher}
@@ -311,7 +323,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
                        if (l.rapide && l.saisies) { reprendre(l.saisies, l.rapide); return }
                        if ((l.etat === 'AFaire' || l.etat === 'EnCours') && l.saisies && Object.keys(l.saisies).length > 0) { reprendre(l.saisies); return }
                        void appeler<EditionGesteVue[]>('EcranGenere.EditionsDemande', l.id)
-                         .then((editions) => poserRecap({ saisies: {}, message: `${l.nom} — ${l.precisions}`, editions: editions ?? [] }))
+                         .then((editions) => ouvrirFiche(`${l.nom} — ${l.precisions}`, editions ?? []))
                      }} />
       </ListeModerne>
     </div>{lot}</ChoixDuDossier.Provider>

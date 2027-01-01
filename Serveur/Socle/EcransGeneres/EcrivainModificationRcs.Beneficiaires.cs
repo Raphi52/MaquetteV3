@@ -21,6 +21,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal sealed partial class EcrivainModificationRcs
 {
+    /// <summary>Le plus grand total accepté : RIG v2 additionne les détentions (199,91 au plus haut depuis le 01/09/2025) ; au-delà, une faute de frappe (500, 6856181).</summary>
+    private const double CumulMaximum = 300;
     internal const string EtapeBeneficiaires = "Bénéficiaires effectifs", ChampNatureBe = "Nature de la déclaration", ChampEffetBe = "Date d'effet", ChampNouveauxBe = "Nouveaux bénéficiaires",
                           ChampModifiesBe = "Bénéficiaires modifiés", ChampPartantsBe = "Bénéficiaires qui partent", ChampDetentions = "Modalités de détention",
                           ColonneEstDirigeant = "Dirigeant", ColonneDepart = "Date de départ", ChampDivergences = "Signalements de divergence traités";
@@ -87,7 +89,8 @@ internal sealed partial class EcrivainModificationRcs
             if (refusPays is not null) { RougeLigne(refusPays); return null; }
             var requis = !nouveau ? [ChampNom] : dirigeant is not null || arrivant is not null ? new[] { ChampNom, ChampPrenoms } : pays != "FRA" ? [ChampNom, ChampPrenoms, ChampVoie, ChampCommune] : [ChampNom, ChampPrenoms, ChampVoie, ChampCodePostal, ChampCommune];
             if (requis.Where(c => l[c].Length == 0).ToList() is { Count: > 0 } manquants) { RougeLigne(Manquent(manquants)); return null; }
-            if (!PourcentageValide(l[EcrivainImmatriculation.ColonneCapital], out var capital) || !PourcentageValide(l[EcrivainImmatriculation.ColonneVotes], out var votes)) { RougeLigne("un pourcentage est un nombre de 0 à 100."); return null; }
+            if (!PourcentageValide(l[EcrivainImmatriculation.ColonneCapital], out var capital, CumulMaximum) || !PourcentageValide(l[EcrivainImmatriculation.ColonneVotes], out var votes, CumulMaximum)) { RougeLigne($"un pourcentage est un nombre de 0 à 100 ({CumulMaximum} au plus pour un cumul de détentions)."); return null; }
+            if (capital > 100 || votes > 100) avertissements.Add($"{l[ChampNom]} {l[ChampPrenoms]} dépasse 100 % : vérifiez que c'est bien la somme de plusieurs détentions.");
             DateTime? naissance = null, effetLigne = null;
             if (l[ChampNaissance].Length > 0 && ((naissance = ListeSaisie.Date(l[ChampNaissance])) is null || naissance >= jour)) { RougeLigne($"« {l[ChampNaissance]} » n'est pas une date de naissance (jj/mm/aaaa)."); return null; }
             if (l[ChampEffetBe].Length > 0 && ((effetLigne = ListeSaisie.Date(l[ChampEffetBe])) is null || effetLigne > jour)) { RougeLigne($"« {l[ChampEffetBe]} » n'est pas une date d'effet (jj/mm/aaaa) antérieure ou égale à la date du jour."); return null; }
@@ -113,11 +116,12 @@ internal sealed partial class EcrivainModificationRcs
             void RougePart(string message) => Rouge(ChampDetentions, $"Ligne {l.Rang} : {message}");
             var mode = LireMode(l[EcrivainImmatriculation.ColonneMode]);
             NatureDetention? natureDetention = l[EcrivainImmatriculation.ColonneNature].Length == 0 ? NatureDetention.PleinePropriete : LireNature(l[EcrivainImmatriculation.ColonneNature]);
-            if (mode is null || natureDetention is null) { RougePart("le mode est « directe », « indivision » ou « personne morale », la nature « pleine propriété » (vide), « nue-propriété » ou « usufruit »."); continue; }
+            if (mode is null || natureDetention is null) { RougePart("le mode est « directe », « indivision » ou « personne morale », la nature « pleine propriété » (vide), « nue-propriété », « usufruit » ou « non précisée »."); continue; }
             var qui = b.Nouveaux.Concat(b.Modifies.Select(m => m.Saisie)).Where(x => MemeNom(l["Bénéficiaire"], x.Nom, x.Prenoms) || MemeNom(l["Bénéficiaire"], x.Nom, "")).ToList();
             if (qui.Count != 1) { RougePart($"« {l["Bénéficiaire"]} » n'est pas un bénéficiaire nouveau ou modifié de cette déclaration (son nom et ses prénoms)."); continue; }
-            if (!PourcentageValide(l[EcrivainImmatriculation.ColonneCapital], out var capital) || !PourcentageValide(l[EcrivainImmatriculation.ColonneVotes], out var votes) || (capital is null && votes is null))
-            { RougePart("un pourcentage du capital ou des droits de vote (de 0 à 100) est obligatoire."); continue; }
+            if (!PourcentageValide(l[EcrivainImmatriculation.ColonneCapital], out var capital, CumulMaximum) || !PourcentageValide(l[EcrivainImmatriculation.ColonneVotes], out var votes, CumulMaximum) || (capital is null && votes is null))
+            { RougePart($"un pourcentage du capital ou des droits de vote (de 0 à 100, {CumulMaximum} au plus pour un cumul) est obligatoire."); continue; }
+            if (mode == ModeDetention.Directe && natureDetention == NatureDetention.NonPrecisee) { RougePart("une détention directe dit sa nature : pleine propriété, nue-propriété ou usufruit."); continue; }
             if (qui[0].Parts.Any(p => p.Mode == mode && p.Nature == natureDetention)) { RougePart("cette détention est saisie deux fois : saisissez leur total sur une ligne."); continue; }
             qui[0].Parts.Add(new Detention(mode.Value, natureDetention.Value, capital, votes));
         }

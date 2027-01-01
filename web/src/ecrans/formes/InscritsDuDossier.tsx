@@ -3,9 +3,11 @@
 // Choisir ajoute la ligne deja designee dans la liste qui le porte, dessous (choixDuDossier.ts) : il ne reste qu'a completer. La croix l'en retire.
 // La premiere etape qui montre une source offre tous ses gestes (« Déménage » des « Dirigeants ») et mene a l'etape qui les complete ; les suivantes n'offrent que les leurs.
 
+import { useEffect } from 'react'
+import { useRepere } from '../../brouillons'
 import type { ChoixEcranVue, InscritVue, MarcheEcranVue } from '../../plan/types'
 import { lireLignes } from './lignes'
-import { gestesDeSource, offert, porte, poserGeste, retirerGeste, type GestePossible } from './choixDuDossier'
+import { gestesDeSource, lignesDAilleurs, offert, porte, poserGeste, retirerGeste, retirerLignes, type GestePossible } from './choixDuDossier'
 import { Intitule } from '../../composants/Vignette'
 
 const TITRES: Record<string, string> = {
@@ -43,6 +45,27 @@ export function InscritsDuDossier({ etape, etapes, choix, lire, changer, aller }
           </section>
         )
       })}
+    </div>
+  )
+}
+
+/** LA DEMANDE A CHANGE DE DOSSIER (lot 27 du plan-30d57fd7, 01/01/2027) : ce qui a ete choisi pour les personnes de l'autre dossier reste dans la saisie, et le dit. L'agent le retire
+ *  d'un clic, ou remet l'ancien numero : rien ne s'efface seul. Le dossier d'ou viennent les choix se garde avec la saisie ; il suit la demande des que plus rien ne vient d'ailleurs. */
+export function ChoixDUnAutreDossier({ etapes, choix, lire, changer }: {
+  etapes: readonly MarcheEcranVue[]; choix: ChoixEcranVue | null; lire: (cle: string) => string; changer: (valeurs: Record<string, string>) => void
+}) {
+  const [origine, poserOrigine] = useRepere('dossier des choix', '')
+  const dossier = choix?.dossier ?? ''
+  const ailleurs = choix?.dossier && origine !== '' && origine !== dossier ? lignesDAilleurs(etapes, lire, choix) : []
+  const suivre = dossier !== '' && origine !== dossier && ailleurs.length === 0
+  useEffect(() => { if (suivre) poserOrigine(dossier) }, [suivre, dossier, poserOrigine])
+  if (!choix || ailleurs.length === 0) return null
+  const plusieurs = ailleurs.length > 1
+  return (
+    <div className="rig-inscrits__ailleurs" role="alert">
+      <p>La demande porte maintenant sur <b>{dossier}</b>. {plusieurs ? `${ailleurs.length} lignes ont été choisies` : 'Une ligne a été choisie'} pour <b>{origine}</b> :</p>
+      <ul>{ailleurs.map((a) => <li key={`${a.etape.titre} ${a.champ.libelle} ${a.rang}`}>{a.etape.titre} : <b>{a.qui}</b>, « {a.geste} »</li>)}</ul>
+      <button type="button" className="rig-lm-outil" onClick={() => changer(retirerLignes(ailleurs, lire, choix))}>{plusieurs ? `Retirer ces ${ailleurs.length} lignes` : 'Retirer cette ligne'}</button>
     </div>
   )
 }

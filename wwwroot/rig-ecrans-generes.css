@@ -483,6 +483,9 @@
 .rig-inscrits { display: grid; gap: var(--rig-esp-3); margin: var(--rig-esp-2) 0 var(--rig-esp-4); font-size: var(--rig-lettre); }
 .rig-inscrits__dossier { font-weight: 600; }
 .rig-inscrits__titre { font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); padding-bottom: var(--rig-esp-1, 4px); border-bottom: 1px solid var(--rig-bord); }
+.rig-inscrits__ailleurs { flex: none; margin: 0 0 var(--rig-esp-3); padding: var(--rig-esp-3) var(--rig-esp-4); border: 1px solid var(--rig-bord); border-left: 4px solid var(--rig-or); border-radius: 10px; font-size: var(--rig-lettre); }
+.rig-inscrits__ailleurs p { margin: 0; }
+.rig-inscrits__ailleurs ul { margin: var(--rig-esp-2) 0; padding-left: 20px; max-height: 130px; overflow-y: auto; }
 .rig-inscrits__vide { margin: var(--rig-esp-2) 0; color: var(--rig-texte-2); }
 .rig-inscrits__liste { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
 .rig-inscrits__ligne { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px var(--rig-esp-4); padding: 7px var(--rig-esp-2); border-bottom: 1px solid var(--rig-bord); }

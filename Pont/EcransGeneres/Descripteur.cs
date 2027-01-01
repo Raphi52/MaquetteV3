@@ -250,7 +250,7 @@ public static class Champ
     private static readonly Dictionary<string, string> CodesDuRegistre = new(StringComparer.Ordinal)
     {
         ["Fonction"] = "fonctions", ["Nouvelle fonction"] = "fonctions", ["Fonction ajoutée"] = "fonctions", ["Dirigeant"] = "fonctions", ["Forme juridique"] = "formes", ["Nouvelle forme juridique"] = "formes",
-        ["Civilité"] = "civilites", ["Pays"] = "pays", ["Pays de naissance"] = "pays", ["Domicile — pays"] = "pays", ["Siège — pays"] = "pays", ["Nationalité"] = "nationalites", ["Département de naissance"] = "departements",
+        ["Civilité"] = "civilites", ["Conjoint — civilité"] = "civilites", ["Son conjoint est"] = "conjoints", ["Pays"] = "pays", ["Pays de naissance"] = "pays", ["Domicile — pays"] = "pays", ["Siège — pays"] = "pays", ["Nationalité"] = "nationalites", ["Département de naissance"] = "departements",
         ["Type de voie"] = "voies", ["Pièce d'identité"] = "pieces", ["Pièce"] = "actes", ["Greffe"] = "greffes", ["Greffe du domiciliataire"] = "greffes", ["Nature de l'activité"] = "natures",
         ["Origine du fonds"] = "origines", ["Journal d'annonces légales"] = "journaux", ["Évènement"] = "evenements", ["Évènements"] = "evenementsEtablissement", ["Mention"] = "mentions", ["Monnaie"] = "monnaies",
         ["Occupation du local"] = "locaux", ["Mode"] = "modes", ["Forme de la pièce"] = "formesPiece", ["Nature de l'acte"] = "naturesActe", ["Type d'exercice"] = "typesExercice",

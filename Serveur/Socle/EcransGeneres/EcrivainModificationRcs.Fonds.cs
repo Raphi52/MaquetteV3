@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// </summary>
 internal sealed partial class EcrivainModificationRcs
 {
-    internal const string EtapeFusion = "Fusion, apport", ChampFusi = "Fusion (FUSI)", ChampApaf = "Apport partiel d'actif (APAF)", ChampAugmentation = "L'opération augmente le capital", ChampParticipantes = "Sociétés participantes",
+    internal const string EtapeFusion = "Fusion, apport", ChampFusi = "Fusion", ChampApaf = "Apport partiel d'actif", ChampAugmentation = "L'opération augmente le capital", ChampParticipantes = "Sociétés participantes",
                           ColonneRole = "Rôle (apporteuse ou bénéficiaire)", ChampNomsDomaine = "Noms de domaine de la société", ColonneMouvementNom = "Mouvement (ajouté ou supprimé)",
                           ColonneBranche = "Branche d'activité", ColonneDebutBranche = "Début de la branche", ColonneAnnonce = "Fonds annoncé";
 
@@ -288,7 +288,7 @@ internal sealed partial class EcrivainModificationRcs
     {
         var p = Branche(f.Code) ? "BA" : "MUT";
         var journal = f.Journal is { } j ? (await AvisPrealable.JournalLuAsync(geste, j, ct))?.Nom ?? j : "";
-        s.Jeton(f.Code, $"[{p}_MONTANT]", await CapitalEcritAsync(geste, f.Montant, f.Monnaie, ct));
+        s.Jeton(f.Code, $"[{p}_MONTANT]", await CapitalEcritAsync(geste, f.Montant, null, f.Monnaie, ct));
         s.Jeton(f.Code, $"[{p}_JAL]", journal);
         s.Jeton(f.Code, $"[{p}_DATE_JAL]", $"{f.Parution:dd/MM/yyyy}");
         s.Jeton(f.Code, $"[{p}_DOM_ELU]", f.Oppositions ?? s.Fonds?.Oppositions ?? "");

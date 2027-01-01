@@ -15,7 +15,7 @@ internal sealed class LecteurModificationCommercant : IChoixEcran
 
     /// <summary>Les marches faites d'une modification validee (la facturation est facultative : un micro-entrepreneur ne paie pas), et « Réclamation ou refus ».</summary>
     internal static readonly int[] Obligatoires = [0, 1, 2];
-    internal const int MarcheReclamation = 10;
+    internal const int MarcheReclamation = 12;
 
     public string Procedure => CodeEcran;
 
@@ -31,7 +31,7 @@ internal sealed class LecteurModificationCommercant : IChoixEcran
         listes["mentions"] = await InscritsDuDossier.CodesAsync(baseGreffe, "SELECT Code, Libelle FROM rcs.TypeMention WHERE EstActif = 1 ORDER BY 2", ct);
         listes["locaux"] = [.. EcrivainModificationRcs.StatutsLocal.Select(s => new CodeAChoisir(s.Code, s.Libelle))];
         if (demande.Length + dossier.Length == 0 || await InscritsDuDossier.DossierAsync(baseGreffe, demande, dossier, ct) is not { } trouve)
-            return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes);
+            return await InscritsDuDossier.SansDossierAsync(baseGreffe, demande, dossier, listes, ct);
         return new ChoixEcran(trouve.Nom, new Dictionary<string, InscritAuDossier[]> { [InscritsDuDossier.Commercant] = await InscritsDuDossier.CommercantAsync(baseGreffe, trouve.Id, ct), [InscritsDuDossier.Etablissements] = await InscritsDuDossier.EtablissementsAsync(baseGreffe, trouve.Id, ct) }, listes);
     }
 }

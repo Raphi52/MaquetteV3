@@ -84,23 +84,23 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete, Ligne, ct, new SqlParameter("@plafond", plafond));
 
-    /// <summary>Les marches obligatoires d'une B1_C du descripteur (0 a 10 sauf la marche « Transfert » 4 : de « Demande reçue » a « Facturation »,
+    /// <summary>Les marches obligatoires d'une B1_C du descripteur (0 a 12 sauf « Fonds repris » 4, « Précédent exploitant » 5 et « Transfert » 6 : de « Demande reçue » a « Facturation »,
     /// « Éditions » exclue, « Bénéficiaires effectifs » compris).</summary>
-    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 5, 6, 7, 8, 9, 10];
+    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 7, 8, 9, 10, 11, 12];
 
     /// <summary>La marche « Transfert depuis un autre ressort » du descripteur (B1_T) : obligatoire pour un transfert, sans objet pour une création.</summary>
-    internal const int MarcheTransfert = 4;
+    internal const int MarcheTransfert = 6;
 
-    /// <summary>Les marches obligatoires d'une B1_T : celles d'une B1_C, plus la marche « Transfert », sans « Bénéficiaires effectifs » (7) : au modèle
+    /// <summary>Les marches obligatoires d'une B1_T : celles d'une B1_C, plus la marche « Transfert », sans « Bénéficiaires effectifs » (9) : au modèle
     /// B1_T, BEEFFECTIF est facultatif (RIG_DEV : 1 529 des 3 024 B1_T validées en portent une).</summary>
-    internal static readonly int[] ObligatoiresTransfert = [0, 1, 2, 3, 4, 5, 6, 8, 9, 10];
+    internal static readonly int[] ObligatoiresTransfert = [0, 1, 2, 3, 6, 7, 8, 10, 11, 12];
 
     /// <summary>La marche « Premier exercice » : faite pour une société commerciale, pas annoncée faite pour une société civile (1 414 des 1 511 D1 de
     /// RIG_DEV n'ont pas d'exercice).</summary>
-    internal const int MarcheExercice = 9;
+    internal const int MarcheExercice = 11;
 
-    /// <summary>La marche « Réclamation ou refus » du descripteur (la 14e depuis « Passage CFE », lot 56).</summary>
-    internal const int MarcheReclamation = 13;
+    /// <summary>La marche « Réclamation ou refus » du descripteur (la 16e).</summary>
+    internal const int MarcheReclamation = 15;
 
     private static LigneLue Ligne(SqlDataReader r)
     {
@@ -161,10 +161,10 @@ internal sealed class LecteurImmatriculation : ILecteurEcran
 internal sealed class LecteurImmatriculationCommercant() : LecteurDemandesFormalite("PROC_IMMATPP",
     [LecteurImmatriculation.CodeCommercant, LecteurImmatriculation.CodeCommercantTransfert, LecteurImmatriculation.CodeEirl, LecteurImmatriculation.CodeCommercantAchat, LecteurImmatriculation.CodeCommercantLocation], Obligatoires, MarcheReclamation, "immatriculé")
 {
-    /// <summary>Les marches obligatoires de l'écran du commerçant (0 à 6 sauf le transfert, 4), la marche « Transfert depuis un autre ressort » (4), faite
-    /// pour une A1_T seulement, et la marche « Réclamation ou refus » (8).</summary>
-    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 5, 6];
-    internal const int MarcheTransfert = 4, MarcheReclamation = 8;
+    /// <summary>Les marches obligatoires de l'écran du commerçant (0 à 8 sauf le fonds repris, 4 et 5, et le transfert, 6), la marche « Transfert depuis un autre ressort » (6), faite
+    /// pour une A1_T seulement, et la marche « Réclamation ou refus » (10).</summary>
+    internal static readonly int[] Obligatoires = [0, 1, 2, 3, 7, 8];
+    internal const int MarcheTransfert = 6, MarcheReclamation = 10;
 
     protected override int[] Faites(string code) =>
         code == LecteurImmatriculation.CodeCommercantTransfert ? [.. Obligatoires.Append(MarcheTransfert).Order()] : Obligatoires;

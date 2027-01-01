@@ -586,7 +586,8 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
 
     /// <summary>La nature d'une détention (BeHelper.cs:158-185) : pleine propriété (_plein), nue-propriété (_nue) ou usufruit (_usu, droits de vote
     /// seulement : le capital n'a pas de colonne _usu).</summary>
-    internal enum NatureDetention { PleinePropriete, NuePropriete, Usufruit }
+    /// <remarks>NonPrecisee : le total du mode seul (BENMC_CAP_INDIVI_total sans aucune nature, 32 des 6 642 bénéficiaires déclarés depuis septembre 2025).</remarks>
+    internal enum NatureDetention { PleinePropriete, NuePropriete, Usufruit, NonPrecisee }
 
     /// <summary>Une part saisie d'un bénéficiaire (« Modalités de détention ») : son mode, sa nature, et les pourcentages du capital et des droits
     /// de vote qu'elle porte (le total du bénéficiaire l'inclut). RIG v2 n'en garde que ces pourcentages (diversBE.cs:122-126) : ni dénomination,
@@ -597,7 +598,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// <summary>Le libellé d'une part, tel que l'agent le saisit et que les refus le rappellent.</summary>
     private static string Libelle(ModeDetention mode, NatureDetention nature) =>
         (mode switch { ModeDetention.Directe => "directe", ModeDetention.Indivision => "indivision", _ => "personne morale" }) + " ; " +
-        (nature switch { NatureDetention.PleinePropriete => "pleine propriété", NatureDetention.NuePropriete => "nue-propriété", _ => "usufruit" });
+        (nature switch { NatureDetention.PleinePropriete => "pleine propriété", NatureDetention.NuePropriete => "nue-propriété", NatureDetention.Usufruit => "usufruit", _ => "nature non précisée" });
 
     internal static ModeDetention? LireMode(string texte) => texte.Trim().ToLowerInvariant() switch
     {
@@ -612,6 +613,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         "pleine propriete" or "pleine" => NatureDetention.PleinePropriete,
         "nue propriete" or "nue" => NatureDetention.NuePropriete,
         "usufruit" => NatureDetention.Usufruit,
+        "non precisee" => NatureDetention.NonPrecisee,
         _ => null,
     };
 
@@ -2629,12 +2631,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         };
     }
 
-    /// <summary>Un pourcentage saisi (0 a 100, virgule ou point, « % » accepte) : vrai s'il est lisible ou vide ; <paramref name="valeur"/> reste null s'il est vide.</summary>
-    internal static bool PourcentageValide(string texte, out double? valeur)
+    /// <summary>Un pourcentage saisi (0 a <paramref name="maximum"/>, virgule ou point, « % » accepte) : vrai s'il est lisible ou vide ; <paramref name="valeur"/> reste null s'il est vide.</summary>
+    internal static bool PourcentageValide(string texte, out double? valeur, double maximum = 100)
     {
         valeur = null;
         if (texte.Length == 0) return true;
-        if (!double.TryParse(texte.Replace(',', '.').TrimEnd('%').Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var p) || p is < 0 or > 100)
+        if (!double.TryParse(texte.Replace(',', '.').TrimEnd('%').Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var p) || p < 0 || p > maximum)
             return false;
         valeur = p;
         return true;

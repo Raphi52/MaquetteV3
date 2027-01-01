@@ -94,6 +94,42 @@ export function retirerGeste({ etape, champ, geste }: GestePossible, inscrit: In
   return { ...change, ...casesDeTrop(etape, (c) => change[c] ?? lire(c), choix, geste.coche ? [valeurDe(geste.coche, inscrit)] : []) }
 }
 
+/** Une ligne choisie a un autre dossier que celui de la demande : elle designe quelqu'un qui n'y est pas inscrit. */
+export interface LigneDAilleurs { etape: MarcheEcranVue; champ: ChampEcranVue; rang: number; geste: string; qui: string }
+
+/** Les lignes qui designent quelqu'un (le premier champ qu'un geste remplit du dossier : sa fonction, son etablissement) que ce dossier ne connait pas. Une ligne ajoutee par l'agent
+ *  (un nouvel etablissement, un beneficiaire qui n'est pas dirigeant) ne designe personne. */
+export const lignesDAilleurs = (etapes: readonly MarcheEcranVue[], lire: (cle: string) => string, choix: ChoixEcranVue): LigneDAilleurs[] =>
+  etapes.flatMap((etape) => etape.champs.filter((c) => (c.inscrits?.length ?? 0) > 0 && c.type === 'ListeEditable').flatMap((champ) =>
+    lireLignes(lire(cle(etape.titre, champ.libelle))).flatMap((l, rang) => {
+      const designe = (g: GesteInscritVue) => Object.entries(g.remplit).filter(([, regle]) => regle.startsWith('@')).map(([c]) => (l[c] ?? '').trim())
+      const geste = champ.inscrits!.find((g) => g.libelle !== '' && !!designe(g)[0] && (!g.cumule || codesDe(l, g.cumule).includes(g.remplit[g.cumule]!)))
+      if (!geste || designation(champ, l, choix)) return []
+      const [premier, ...reste] = designe(geste)
+      const fonction = choix.listes[champ.listesColonnes?.Fonction ?? 'fonctions']?.find((x) => pareil(x.code, premier))?.libelle
+      return [{ etape, champ, rang, geste: geste.libelle, qui: [fonction ?? premier, ...reste].filter((x) => x !== '').join(' ') }]
+    })))
+
+/** La saisie sans ces lignes, et sans les cases qu'elles seules demandaient. */
+export function retirerLignes(lignes: readonly LigneDAilleurs[], lire: (cle: string) => string, choix: ChoixEcranVue): Record<string, string> {
+  const change: Record<string, string> = {}
+  const apres = (k: string) => change[k] ?? lire(k)
+  for (const { etape, champ } of lignes) {
+    const k = cle(etape.titre, champ.libelle)
+    if (k in change) continue
+    const siennes = new Set(lignes.filter((x) => x.etape === etape && x.champ === champ).map((x) => x.rang))
+    const suite = lireLignes(lire(k)).filter((_, i) => !siennes.has(i))
+    change[k] = suite.length > 0 ? ecrireLignes(suite) : ''
+  }
+  for (const { etape, champ, rang, geste } of lignes) {
+    const ligne = lireLignes(lire(cle(etape.titre, champ.libelle)))[rang]!
+    const regle = champ.inscrits!.find((g) => g.libelle === geste)?.coche
+    const sienne = !regle ? '' : regle.startsWith('@') ? choix.listes.cases?.find((x) => pareil(x.code, ligne.Fonction))?.libelle ?? '' : regle
+    Object.assign(change, casesDeTrop(etape, apres, choix, [sienne]))
+  }
+  return change
+}
+
 /** Celles de ces cases que plus aucune ligne de l'etape ne demande. */
 export function casesDeTrop(etape: MarcheEcranVue, lire: (cle: string) => string, choix: ChoixEcranVue, cases: readonly string[]): Record<string, string> {
   const demandees = new Set(etape.champs.flatMap((c) => lireLignes(c.type === 'ListeEditable' ? lire(cle(etape.titre, c.libelle)) : '').flatMap((l) => {
