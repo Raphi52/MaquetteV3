@@ -121,7 +121,7 @@ internal sealed class LecteurComptes : IRechercheEcran, IFicheEcran, IChoixEcran
             ["services"] = await CodesAsync(baseGreffe, "SELECT CONVERT(varchar(12), Id), COALESCE(NULLIF(RTRIM(Nom), ''), Abrege), CONVERT(bit, 1) FROM soc.Service ORDER BY 2", ct),
             // OPE_ROLE_UTILISATEUR.Designer.cs:71, « Importer les rôles de : ».
             ["agentsARoles"] = await CodesAsync(baseGreffe, "SELECT CONVERT(varchar(12), c.Id), CONCAT(RTRIM(c.Nom), ' ', RTRIM(c.Prenom), ' (', c.CompteWindows, ')'), CONVERT(bit, 1) FROM soc.Compte AS c WHERE c.Desactive = 0 AND EXISTS (SELECT 1 FROM soc.CompteRole AS r WHERE r.IdCompte = c.Id) ORDER BY 2", ct),
-            ["scanners"] = await CodesAsync(baseGreffe, "SELECT DISTINCT RTRIM(LTRIM(SCANR_NOM)), RTRIM(LTRIM(SCANR_NOM)), CONVERT(bit, 1) FROM v2.SCANNER WHERE SCANR_ENABLED = 1 AND SCANR_NOM > '' ORDER BY 2", ct),
+            ["scanners"] = [.. (await PostesAgents.ScannersActifsAsync(baseGreffe, null, ct)).Select(s => new CodeAChoisir(s, s))],
         });
 
     internal static Task<CodeAChoisir[]> RolesAsync(SqlConnection cn, CancellationToken ct)

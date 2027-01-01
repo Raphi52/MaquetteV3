@@ -162,7 +162,7 @@ public static class PostesAgents
     }
 
     /// <summary>Les scanners ACTIFS du greffe, par leur nom de pilote (v2.SCANNER de la base V3, comme LectureScanners).</summary>
-    private static async Task<string[]> ScannersActifsAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
+    internal static async Task<string[]> ScannersActifsAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
     {
         await using (var existe = new SqlCommand("SELECT OBJECT_ID(N'v2.SCANNER', N'U');", cn, tx))
             if (await existe.ExecuteScalarAsync(ct) is not int) return [];

@@ -603,16 +603,15 @@ public static class MenuAccueil
         // Ecran NEUF de la V3 (pilote de la recherche nationale, plan-d1422f81 lot 4, 10/12/2026) : qui voit quoi dans la recherche
         // « Dans tous les greffes ». Pres des reglages : « Reglages du greffe » (PROC_REGLAGES_GREFFE) est retire depuis le 03/12/2026.
         new("Qui voit quoi",                     "la recherche dans les autres greffes",    "PROC_VISIBILITE_RECHERCHE"),
-        // GESTUTIL et GESTROLE de RIG v2 (lot 26 du plan-30d57fd7, 01/01/2027, Pont/EcransGeneres/ComptesEtRoles.cs). « Comptes des agents » était retiré depuis le 03/12/2026 : le lot 26 le
-        // redemande nommément. Hors des opérations : ce sont des réglages du greffe, pas un travail du terrain.
-        new("Comptes des agents",                "créer, rôles, postes, désactiver",        "PROC_UTILISATEUR"),
+        // GESTROLE de RIG v2 (lot 26 du plan-30d57fd7, 01/01/2027, Pont/EcransGeneres/ComptesEtRoles.cs). Hors des opérations : un réglage du greffe, pas un travail du terrain.
         new("Rôles et droits",                   "ce que chaque rôle ouvre, et à qui",      "PROC_ROLE")
     ];
 
     /// <summary>Les ecrans RETIRES de la V3 le 03/12/2026 (conv-2336), a la demande de l'utilisateur : hors du menu depuis le
     /// 02/12/2026, seule la recherche les ouvrait encore. Leur ecran, leur pont et leur lecture en base sont supprimes ; ne
     /// reste que leur code, pour que la fiche « Ancienne touche, nouvelle touche » dise de leurs touches qu'elles ne sont
-    /// pas reprises (Pont/EcranCorrespondances.cs) au lieu de les annoncer « a venir ».</summary>
+    /// pas reprises (Pont/EcranCorrespondances.cs) au lieu de les annoncer « a venir ». Seule exception : PROC_UTILISATEUR, dont
+    /// l'écran, les gestes et le jeu d'essai sont écrits depuis le 01/01/2027 ; son retour au menu attend l'utilisateur.</summary>
     public static readonly IReadOnlySet<string> Retires = new HashSet<string>
     {
         "PROC_JOIN", // Jonction d'instances
@@ -626,6 +625,7 @@ public static class MenuAccueil
         "PROC_TARIFS", // Tarifs
         "PROC_VFNIG", // Interdits de gerer
         "PROC_FIBEN", // FIBEN
+        "PROC_UTILISATEUR", // Comptes des agents
         "PROC_MDJUD", // Mots directeurs
         "PROC_MODIF_REPER", // Repertoire
         "PROC_PARTIES", // Parties d'une instance

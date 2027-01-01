@@ -28,7 +28,7 @@ Rejouer : `EchangesCheck --bordereaux lot26`, avec `RIGV3_BODACC_REFERENCE=RIG_D
 
 Ces demandes ne gardent pas ce que l'agent a changé : rien à rejouer. Les gestes ont été lus dans le code de RIG v2 et joués dans `tests/EcransGeneresBaseCheck/Jeux/PROC_UTILISATEUR.gestes`.
 
-« Comptes des agents » avait été retiré du menu le 03/12/2026 ; il y revient parce que ce lot demande ses gestes.
+L'écran est écrit mais **n'est pas au menu** : l'utilisateur l'en a fait retirer le 03/12/2026. Son retour est à trancher par lui.
 
 | Geste de RIG v2 | V3 |
 |---|---|
@@ -54,7 +54,7 @@ Le menu de la V3 est dans le code (`Pont/MenuAccueil.cs`), le même pour tous. G
 | Chercher un écran | 279 | la recherche de l'accueil le trouve et l'ouvre |
 | Filtrer « avec lien », « sans lien » | 210 | sans objet : `EcransGeneresCheck` refuse un écran qu'on ne peut pas ouvrir |
 | Double-clic pour le situer | 133 | la pastille de l'onglet dit son groupe |
-| Ranger un écran dans un sous-menu, le retirer | 172, 322 | pas d'écran : le rangement se fait dans le code, contrôlé par `MenuGestesCheck` |
+| Ranger un écran dans un sous-menu, le retirer | 172, 322 | rien pour l'agent : le rangement se fait dans le code, contrôlé par `MenuGestesCheck`. À trancher par l'utilisateur |
 | Valider, annuler | 303, 329 | suit le geste précédent |
 | Exporter le menu en XML | 342 | sans objet : le menu est dans Git |
 | Masquer ce qu'un agent n'a pas le droit d'ouvrir | — | les écrans interdits sont grisés (`Pont/Accueil.cs`) |
@@ -63,6 +63,8 @@ Chaque agent peut aussi ranger sa barre du bas et ses widgets (`web/src/accueil/
 
 ## Ce qui reste, pesé par son usage depuis 2025
 
+Repris par les lots 42 et 43 du plan.
+
 | Écran | Demandes | Ce qui manque |
 |---|---:|---|
 | GEDMOD, modifier un document de la GED | 1 346 (16 agents) | la V3 dépose et lie les documents ; jamais comparée geste par geste. La demande ne dit ni l'affaire ni le document : pas de rejeu |
@@ -70,5 +72,5 @@ Chaque agent peut aussi ranger sa barre du bas et ses widgets (`web/src/accueil/
 | PROC_GESTION_SCANNER (Amitel) | 4 | l'écran ; le serveur lit et active déjà les scanners |
 | PROC_CJNREJ, PROC_GCOURRIER, PROC_BORDLRAR | 0 | partiels : voir `ecrans.md` |
 | PROC_IA_DCA, PROC_DIAG_SDCA, PROC_PARAM_RADIATION, PROC_RSERP | 0 | absents ; PROC_IA_DCA au lot 38, PROC_RSERP au lot 28 |
-| PROC_RAPTUVAL | 33 essais d'un développeur | rien : pas livré aux greffes |
+| PROC_RAPTUVAL | 33 essais d'un développeur | pas encore livré aux greffes : rien à reprendre aujourd'hui |
 | PROC_CERTIF, PROC_SUIVI_IMPRESSION | 10 et 0 | retirés de la V3 à la demande de l'utilisateur le 03/12/2026 |

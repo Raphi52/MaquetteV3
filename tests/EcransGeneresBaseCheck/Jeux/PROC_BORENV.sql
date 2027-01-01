@@ -12,7 +12,7 @@ IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''9201'') INSERT INTO ref.G
 UPDATE ref.Greffe SET CodeGreffeBodacc = ''9201'' WHERE Code = ''9201'' AND CodeGreffeBodacc IS NULL;
 UPDATE t SET TypeTribunalBodacc = ''Greffe du Tribunal de Commerce'' FROM ref.TypeGreffe AS t INNER JOIN ref.Greffe AS g ON g.TypeGreffe = t.Code WHERE g.Code = ''9201'' AND t.TypeTribunalBodacc IS NULL;
 UPDATE ref.Greffe SET Ville = ''BANC'' WHERE Code = ''9201'' AND Ville IS NULL;
-IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''3801'') INSERT INTO ref.Greffe (Code, Libelle) VALUES (''3801'', ''Grenoble'');
+IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''3801'') INSERT INTO ref.Greffe (Code, Libelle) VALUES (''3801'', ''GTC Grenoble'');
 INSERT INTO ref.FormeJuridique (Code, Libelle, LibelleExhaustif, FileNumeroGestion) SELECT ''L26S'', ''SARL'', ''Société à responsabilité limitée'', ''B'' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''L26S'');
 INSERT INTO ref.Pays (Code, Libelle) SELECT ''FRA'', ''France'' WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = ''FRA'');
 DELETE FROM edi.TypeAnnonce WHERE Support = N''Bodacc'' AND Code = ''B0005'' AND TypeBordereau IS NULL;

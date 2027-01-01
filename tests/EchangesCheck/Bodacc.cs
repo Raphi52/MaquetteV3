@@ -667,6 +667,13 @@ internal static class BancBodacc
         var action = (int)(await Scalaire(baseNeuve, "SELECT MAX(Id) FROM rcs.Action;"))!;
         var adresse = (int)(await Scalaire(baseNeuve, "SELECT MAX(Id) FROM rcs.Adresse;"))!;
         var fichiersConfirmes = fichiersV3.Count;
+        // fix-ok: l'envoi automatique réglé ci-dessus transmet aussi, comme RIG v2 (BodaccAutoService.ExecuterTransbod, « y compris ceux d'un BORENV manuel »), les bordereaux en
+        // attente venus de la copie de dev ; le témoin V2, lui, ne joue que l'extraction. Ils sont donc dits transmis : la suite ne compare que les annonces neuves.
+        // Le départ d'un bordereau en attente se prouve dans BodaccRedaction.cs.
+        var anciens = (await Lignes(baseNeuve, $"SELECT r.Numero, r.TypeBordereau FROM edi.Bordereau AS r WHERE {BordereauxRegistre.DuRegistre} AND {BordereauxRegistre.NonTransmis} AND EXISTS (SELECT 1 FROM edi.Annonce AS b WHERE b.IdBordereau = r.Id);"))
+            .Select(l => $"{l[1]} {l[0]}").ToList();
+        await Sql(baseNeuve, $"UPDATE r SET Etat = '2' FROM edi.Bordereau AS r WHERE {BordereauxRegistre.DuRegistre} AND {BordereauxRegistre.NonTransmis};");
+        Console.WriteLine($"    BODACC : {anciens.Count} ancien(s) bordereau(x) en attente dans la copie, tenus à part : {string.Join(", ", anciens)}");
         if (Environment.GetEnvironmentVariable("RIGV3_BODACC_REFERENCE") == "RIG_DEV")
         {
             var references = await CasReelsAsync(v2G1.Connexion, baseNeuve, aujourdhui, Exiger);

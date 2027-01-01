@@ -24,7 +24,7 @@ Construites sur l'architecture du lot 1 (`docs\reconstruction\architecture.md`) 
   écrit, en une transaction : services (avec leur distribution), comptes (désactivés compris, sans mot
   de passe), rôles, fonctions, liens, droits directs, **un** événement 210, et la ligne qui ouvre le
   journal de la V3.
-- **L'écran « Comptes des agents »** (menu Configurer › Mon poste) : rechercher, créer, corriger,
+- **L'écran « Comptes des agents »** (hors du menu depuis le 03/12/2026) : rechercher, créer, corriger,
   rattacher à un service, désactiver, supprimer (si le compte n'a jamais agi), donner ou retirer un
   rôle ; deux onglets de lecture, « Journal des gestes » et « Journal des droits ».
 - **Deux journaux en ajout seul**, écrits dans la transaction de chaque geste : le journal des droits
@@ -81,9 +81,9 @@ ne touche pas un compte Amitel) ; `RigMetier\Admin\ExpressoMenu.cs:26-39`.
 | Serveur | `Serveur\Socle\Comptes\JournalGestes.cs` | écrire et lire les journaux (gestes, droits, événements), y compris pour la recopie |
 | Serveur | `Serveur\Socle\Comptes\RepriseDroits.cs` | la reprise au passage, et la lecture d'une base V2 (`DonneesV2`) |
 | Écran | `Pont\EcransGeneres\ComptesEtRoles.cs`, `Serveur\Socle\EcransGeneres\EcrivainComptes.cs`, `EcrivainRoles.cs` | « Comptes des agents » et « Rôles et droits », écrans générés (lot 26 du plan-30d57fd7, 01/01/2027) |
-| Menu | `Pont\MenuAccueil.cs`, `Pont\CatalogueEcrans.cs`, `web\src\plan\Aiguillage.tsx` | une entrée chacun (`PROC_UTILISATEUR`, « Comptes des agents ») |
+| Menu | `Pont\MenuAccueil.cs`, `Pont\CatalogueEcrans.cs`, `web\src\plan\Aiguillage.tsx` | `PROC_ROLE` (« Rôles et droits ») hors des opérations ; `PROC_UTILISATEUR` (« Comptes des agents ») n'y est pas : retiré le 03/12/2026 à la demande de l'utilisateur, retour à trancher par lui |
 | Banc | `tests\SocleDroitsCheck\` (+ `OracleDroitsV2.cs`, `BaseV2Jetable.cs`) | un contrôle par critère ; comparaison avec RIG_DEV |
-| Banc voisin | `tests\MenuGestesCheck\Program.cs` | `PROC_UTILISATEUR` ajouté aux procédures sans fiche (elle a un dossier de sources V2) |
+| Banc voisin | `tests\MenuGestesCheck\Program.cs` | `PROC_ROLE` ajouté aux procédures sans fiche (elle a un dossier de sources V2) |
 
 Routes (toutes derrière `PolitiquesSocle.AgentAdmis` ; `{greffe}` = code du greffe au catalogue, adresse
 par `RoutesComptes.Pour`, `RoutesDroits.Pour`, `RoutesJournal.Pour`) :

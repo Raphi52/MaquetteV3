@@ -2,7 +2,7 @@ namespace RigV3Desktop.Pont.EcransGeneres;
 
 // LES COMPTES DES AGENTS ET LEURS RÔLES (lot 26 du plan-30d57fd7, 01/01/2027). Source faisant foi : RIG v2 2026.6.6, Outils\Exe\Processus : PROC_UTILISATEUR (GESTUTIL) et PROC_ROLE (GESTROLE).
 // Serveur : LecteurComptes.cs, EcrivainComptes.cs, LecteurRoles.cs, EcrivainRoles.cs ; les règles : Serveur/Socle/Comptes (ServiceComptes, ServiceRoles, PostesAgents).
-// « Comptes des agents » était dans MenuAccueil.Retires (ménage du 03/12/2026) ; il revient à la demande du lot 26 (« prouve geste par geste ce qui existe, ajoute ce qui manque »).
+// « Comptes des agents » reste dans MenuAccueil.Retires (retiré du menu le 03/12/2026 à la demande de l'utilisateur) : l'écran est prêt, son retour au menu est à trancher par l'utilisateur.
 // Les lignes d'exemple sont fictives : la base du greffe les remplace quand le lecteur répond.
 public sealed class DomaineComptesEtRoles : IDomaineEcrans
 {

@@ -18,6 +18,8 @@ SET IDENTITY_INSERT rcs.Dossier OFF;
 SET IDENTITY_INSERT rcs.RegistreAuthentique ON;
 INSERT INTO rcs.RegistreAuthentique (Id, Numero, Du, Au) VALUES (9740001, ''2026/9001'', DATEADD(day, -9, @aujourdhui), DATEADD(hour, -31, CAST(@aujourdhui AS datetime)));
 SET IDENTITY_INSERT rcs.RegistreAuthentique OFF;
+-- Les formalités du jeu BODACC (PROC_BORENV.sql), datées d'hier elles aussi : déjà dans le registre précédent.
+UPDATE rcs.InscriptionRegistre SET IdRegistreAuthentique = 9740001 WHERE Id BETWEEN 3926001 AND 3926033;
 SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
 INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) VALUES (9740001, ''F99/974001'', ''M'', DATEADD(hour, -15, CAST(@aujourdhui AS datetime))), (9740002, ''F99/974002'', ''M'', DATEADD(hour, -14, CAST(@aujourdhui AS datetime))),
     (9740003, ''F99/974003'', ''M'', DATEADD(hour, -13, CAST(@aujourdhui AS datetime))), (9740004, ''F99/974000'', ''M'', DATEADD(day, -5, CAST(@aujourdhui AS datetime)));

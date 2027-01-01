@@ -8,8 +8,17 @@ ids:
 resultat: refuse
 message: Aucun lot coché : rien n'est clôturé.
 ---
+# Refus : la file AMI_BANC9 est reservee a Amitel (nom en « AMI », OPE_EDT_DIFF_LOT._ClotureAutorisee, 2026.6.6) et l'agent du banc n'en est pas.
+# Jumeau accepte : bloc « Clôturer le lot » BANC9-G07, par banc.amitel.l16.
+geste: Agir Clôturer le lot
+ids: BANC9-G07
+resultat: refuse
+message: Cette file est réservée à Amitel : seul un utilisateur Amitel peut la clôturer.
+erreur: ligne BANC9-G07 = Cette file est réservée à Amitel : seul un utilisateur Amitel peut la clôturer.
+---
 # Refus : BANC10-G01 n'a pas d'imprimante choisie (OPE_EDT_DIFF_LOT.DoVerifier, :52-54, « Vous devez choisir une imprimante pour pouvoir
-# clôturer »). Jumeau accepte : bloc 10, BANC9-G07 et son imprimante.
+# clôturer »). Jumeau accepte : bloc « Clôturer le lot » BANC9-G07, avec une imprimante.
+agent: banc.amitel.l16
 geste: Agir Clôturer le lot
 ids: BANC10-G01
 resultat: refuse
@@ -95,13 +104,24 @@ resultat: fait
 message: Le document « Courrier différé du banc 10 » du lot AMI_BANC9 n'est pas encore produit par le service d'édition de RIG v2 : rien à ouvrir.
 controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 2000304 => 1 / P / BANC10-G01
 ---
-# « Clôturer le lot » BANC9-G07 : SauvegardeFinale (:83-88) sort le document barre 1900404 du groupe (DMNED_NUM_GROUPE vide, :60), puis
-# MetierEdtDiff.Cloturer (:31-35) : phase P (pret a imprimer) et date de fin. Son imprimante est reservee a Amitel (IMPED_ONLY_AMITEL) :
-# l'avertissement de RIG v2, sans refus. Le groupe et son document sortent de la liste (GPIMP_DATE_FIN IS NULL).
+# Refus : la file d'Amitel ne sort pas sur l'imprimante d'Amitel, qui est au greffe (IMPED_ONLY_AMITEL ; meme source). Jumeau accepte : bloc suivant.
+agent: banc.amitel.l16
 geste: Agir Clôturer le lot
 ids: BANC9-G07
+resultat: refuse
+message: La clôture d'une file Amitel ne peut pas imprimer sur l'imprimante d'Amitel. Choisissez une autre imprimante avant de clôturer.
+erreur: Imprimante = La clôture d'une file Amitel ne peut pas imprimer sur l'imprimante d'Amitel. Choisissez une autre imprimante avant de clôturer.
+erreur: ligne BANC9-G07 = La clôture d'une file Amitel ne peut pas imprimer sur l'imprimante d'Amitel. Choisissez une autre imprimante avant de clôturer.
+---
+# « Clôturer le lot » BANC9-G07 : SauvegardeFinale (:83-88) sort le document barre 1900404 du groupe (DMNED_NUM_GROUPE vide, :60), puis
+# MetierEdtDiff.Cloturer (:31-35) : phase P (pret a imprimer) et date de fin. Par Amitel, sur une autre imprimante que la sienne. Le groupe
+# et son document sortent de la liste (GPIMP_DATE_FIN IS NULL).
+agent: banc.amitel.l16
+geste: Agir Clôturer le lot
+ids: BANC9-G07
+valeur: Imprimante = Imprimante banc 10
 resultat: fait
-message: Lot AMI_BANC9 clôturé : prêt à imprimer, le service d'impression de RIG v2 le prend. 1 document marqué « Ne pas imprimer » quitte le lot. Attention, l'imprimante choisie est l'imprimante d'Amitel (Imprimante Amitel).
+message: Lot AMI_BANC9 clôturé : prêt à imprimer, le service d'impression de RIG v2 le prend. 1 document marqué « Ne pas imprimer » quitte le lot.
 lignes:
 Lot AMI_BANC9 | 1 document · ouvert le {J-2} · aucune imprimante choisie · groupe BANC10-G01 | Lots ouverts | EnAttente | []
 Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE | Documents des lots | AFaire | []
@@ -151,13 +171,14 @@ valeur: Imprimante = Imprimante banc 10
 resultat: refuse
 message: Le lot AMI_BANC9 a déjà l'imprimante « Imprimante banc 10 ».
 ---
-# « Vérifier » « Clôturer le lot » BANC10-G01 avec l'imprimante de la liste changee pour « Imprimante Amitel banc 10 » : les controles
+# « Vérifier » « Clôturer le lot » BANC10-G01 par Amitel, avec son imprimante de la liste : les controles
 # passent (l'imprimante est de la liste), rien n'est ecrit -- le lot reste ouvert : le banc garde une ligne a cet ecran (section 4).
 # La cloture elle-meme est prouvee au bloc 10 ; l'ecriture de l'imprimante, au bloc « Choisir l'imprimante ».
+agent: banc.amitel.l16
 geste: Agir Clôturer le lot
 verifier: oui
 ids: BANC10-G01
-valeur: Imprimante = Imprimante Amitel banc 10
+valeur: Imprimante = Imprimante banc 10
 resultat: verifie
 message: Vérification : les contrôles passent, rien n'est écrit.
 controle: SELECT GPIMP_NOM_IMPRIMANTE + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = 'BANC10-G01' => Imprimante banc 10 / ouvert

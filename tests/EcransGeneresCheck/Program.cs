@@ -509,11 +509,11 @@ foreach (var d in descripteurs)
             defauts.Add($"groupe « {x} » du geste « {g} » absent des groupes de l'ecran");
     }
     // Les questions de RIG v2 avant un geste (lot 6 du plan « Copie de dev de RIG v3 enrichie » : « Annuler » un travail d'impression,
-    // « Vider » une file PaperCut) : une File les pose (FormeFile.tsx), et un Etat depuis le lot 16 du plan-0b5d53ce (FormeEtat.tsx : les
+    // « Vider » une file PaperCut) : une File les pose (FormeFile.tsx), une Fiche depuis le 01/01/2027 (FormeFiche.tsx), et un Etat depuis le lot 16 du plan-0b5d53ce (FormeEtat.tsx : les
     // favoris de « Requêtes métier ») ; chacune vise un geste de l'ecran, et ne cite que « {lignes} » ou une saisie de l'action -- une
     // autre cle ne se remplirait jamais et la question ne se poserait pas.
-    if (d.Confirmations.Count > 0 && d.Forme is not (FormeEcran.File or FormeEcran.Etat))
-        defauts.Add($"questions declarees par geste sur une forme {d.Forme} : seules une File et un Etat les posent");
+    if (d.Confirmations.Count > 0 && d.Forme is not (FormeEcran.File or FormeEcran.Etat or FormeEcran.Fiche))
+        defauts.Add($"questions declarees par geste sur une forme {d.Forme} : seules une File, un Etat et une Fiche les posent");
     foreach (var (g, question) in d.Confirmations)
     {
         if (!d.Gestes.Contains(g)) defauts.Add($"question du geste « {g} », absent des gestes de l'ecran");
