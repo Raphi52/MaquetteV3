@@ -902,22 +902,27 @@ internal static class GestesGestionCommerciale
 
     /// <summary>Le libellé de l'article en vigueur (Article.GetArticle(code), Article.cs:187-202 : ARTCL_CODE_ARTICLE_RIG, appliqué, actif) ; null s'il
     /// n'existe pas.</summary>
-    private static async Task<string?> LibelleArticleAsync(GesteEnCours geste, string code, CancellationToken ct)
+    private static async Task<string?> LibelleArticleAsync(GesteEnCours geste, string code, CancellationToken ct) => (await ArticleEnVigueurAsync(geste, code, ct))?.Libelle;
+
+    private static async Task<(string Libelle, bool Titre)?> ArticleEnVigueurAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(Libelle, '') FROM fac.Article
+            SELECT TOP (1) ISNULL(Libelle, ''), ISNULL(TypeArticle, '') FROM fac.Article
             WHERE CodeArticle = @c AND DateApplication <= @le AND Statut = 'A' ORDER BY DateApplication DESC
             """, ct, new SqlParameter("@c", code), new SqlParameter("@le", geste.Maintenant));
-        return await r.ReadAsync(ct) ? r.GetString(0) : null;
+        return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1).Trim() == "TI") : null;
     }
 
-    /// <summary>Écrit les articles d'une facture neuve (ArticleUtilise.CreateArticleUtilise, ArticleUtilise.cs:200-225, puis les montants recopiés).</summary>
+    /// <summary>Écrit les articles d'une facture neuve (ArticleUtilise.CreateArticleUtilise, ArticleUtilise.cs:200-225, puis les montants recopiés). Un article de composition se rattache au dernier
+    /// titre qui le précède (Facture.SaveArticleUtilise, Facture.cs:1225-1245) ; un article disparu du tarif, à aucun.</summary>
     private static async Task EcrireArticlesAsync(GesteEnCours geste, IEnumerable<ArticleFacture> lignes, int affaire, string demande, CancellationToken ct)
     {
         var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.ARTICLE_UTILISE", ct);
         var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        int? titre = null;
         foreach (var l in lignes)
         {
+            var article = await ArticleEnVigueurAsync(geste, l.Code, ct);
             var valeurs = new Dictionary<string, object?>
             {
                 ["ARTUT_ID_AFFRE"] = affaire, ["ARTUT_NUM_DEMANDE"] = demande, ["ARTUT_CODE_ARTICLE"] = l.Code, ["ARTUT_DATE_CREATION"] = geste.Maintenant,
@@ -928,7 +933,9 @@ internal static class GestesGestionCommerciale
             if (colonnes.Contains("ARTUT_LIBELLE")) valeurs["ARTUT_LIBELLE"] = l.Libelle;
             if (colonnes.Contains("ARTUT_COMMENTAIRE") && l.Commentaire is { Length: > 0 } c) valeurs["ARTUT_COMMENTAIRE"] = c;
             if (colonnes.Contains("ARTUT_ID_UTLST")) valeurs["ARTUT_ID_UTLST"] = utilisateur;
-            await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT", valeurs, ct);
+            if (colonnes.Contains("ARTUT_ID_TITRE_LIE") && article is { Titre: false } && titre is { } lie) valeurs["ARTUT_ID_TITRE_LIE"] = lie;
+            var id = await geste.InsererAsync("v2.ARTICLE_UTILISE", "ARTUT_ID_ARTUT", valeurs, ct);
+            if (article is { Titre: true }) titre = id;
         }
     }
 
@@ -1104,9 +1111,9 @@ internal static class GestesGestionCommerciale
             // Refacturer : les articles recopiés tels quels ; un article de catalogue disparu passe en LIBRE, son code dans le commentaire.
             var lignes = new List<ArticleFacture>();
             foreach (var a in await ArticlesFactureAsync(geste, numero, ct))
-                lignes.Add(await LibelleArticleAsync(geste, a.Code, ct) is null
+                lignes.Add(await ArticleEnVigueurAsync(geste, a.Code, ct) is not { } tarif
                     ? a with { Code = "LIBRE", Commentaire = a.Commentaire is null ? a.Code : a.Code + " - " + a.Commentaire, Client = a.Client ?? f.Client }
-                    : a with { Client = a.Client ?? f.Client });
+                    : a with { Client = a.Client ?? f.Client, Taux = tarif.Titre ? 0 : a.Taux }); // Un titre n'a pas de taux au tableau (ArticlesDataGridView.cs:601).
             if (lignes.Count == 0) { erreurs.Add(IssueGeste.Ligne(id, $"La facture n° {numero} n'a aucun article à refacturer.")); continue; }
             aEcrire.Add((id, f, lignes));
         }
@@ -1141,7 +1148,7 @@ internal static class GestesGestionCommerciale
         {
             var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "FACT", Rattachement.PrefixeRefact + f.Numero, f.Affaire, ct);
             if (demande is null) return IssueGeste.Refuser(refus ?? "La demande de la refacturation n'a pas pu être écrite.");
-            if (autresArticles) await EcrireLignesTarifeesAsync(geste, saisie!.Lignes, f.Affaire!.Value, demande.Numero, saisie.Client.Id!.Value, ct);
+            if (autresArticles) await EcrireLignesTarifeesAsync(geste, AuxPrixDeLOrigine(saisie!.Lignes, lignes), f.Affaire!.Value, demande.Numero, saisie.Client.Id!.Value, ct);
             else await EcrireArticlesAsync(geste, saisie is null ? lignes : [.. lignes.Select(l => l with { Client = saisie.Client.Id })], f.Affaire!.Value, demande.Numero, ct);
             var (facture, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true, marquerFacturee: false);
             if (facture is null) return IssueGeste.Refuser(refusFacture ?? "La refacturation n'a pas pu être écrite.");
@@ -1152,6 +1159,23 @@ internal static class GestesGestionCommerciale
             faits.Add($"Facture n° {f.Numero} refacturée : facture n° {facture.Numero} de {CriteresConsultation.Euros(facture.Ttc)} (demande {demande.Numero})");
         }
         return new IssueGeste.Fait(Message(faits, erreurs), [.. traces], [.. aEcrire.Select(a => a.Id)]) { Erreurs = [.. erreurs] };
+    }
+
+    /// <summary>Un article que l'agent garde de la facture d'origine en garde le prix (le tableau s'ouvre sur ses lignes, Facture.cs:566-584) ; un article ajouté est au tarif du jour -- RIG_DEV,
+    /// refacturation de 23-031338 le 16/12/2025 : le 801 gardé à 0,97, les articles ajoutés au tarif de 2021 en vigueur.</summary>
+    private static List<FacturationV2.LigneTarifee> AuxPrixDeLOrigine(IReadOnlyList<FacturationV2.LigneTarifee> saisies, IEnumerable<ArticleFacture> origine)
+    {
+        var gardes = origine.ToList();
+        return [.. saisies.Select(l =>
+        {
+            if ((gardes.Find(a => a.Code == l.Code && a.Quantite == l.Quantite) ?? gardes.Find(a => a.Code == l.Code)) is not { } o) return l;
+            gardes.Remove(o);
+            return o.PrixUht == l.PrixUht ? l : l with
+            {
+                PrixUht = o.PrixUht,
+                Ttc = decimal.Round(o.PrixUht * l.Quantite * (decimal)(1 + l.Taux / 100), 2, MidpointRounding.ToEven) + l.Bodacc + l.Inpi + l.Autre,
+            };
+        })];
     }
 
     /// <summary>L'en-tête que Refacturer recopie de la facture d'origine (Facture.cs:553-565) : la référence, la désignation et l'adresse de
@@ -1736,7 +1760,7 @@ internal static class GestesGestionCommerciale
                                                FormeLigne.Texte(r, "Lot").Trim(), EditionsV2.Phase(FormeLigne.Texte(r, "Phase").Trim())) { IdEdition = r.GetInt32(0), Produite = true };
             if (edition is null) { erreurs.Add(IssueGeste.Ligne(id, $"{AucuneEdition} (n° {numero}).")); continue; }
             editions.Add(edition);
-            faits.Add($"{edition.Document} : son document s'ouvre par « Visualiser ».");
+            faits.Add($"{edition.Document} : son document s'ouvre par « Visualiser »");
             traces.Add(new TraceGeste("facture", $"la facture n°{numero}", numero, "a ouvert", null, null));
             ids.Add(id);
         }

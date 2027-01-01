@@ -163,6 +163,10 @@ internal static class FacturationV2
         /// .NET qui l'enregistre à 0 : 833 à 20 % (23 sur 23) et 822 (5 sur 5) des MB1 et MD1 de la copie de RIG_DEV (23/12/2026) ; de même
         /// une immatriculation (832, 833 et 834 des A1_T, B2, B1_T et D1_T de 2025-2026 : 15 sur 15).</summary>
         public bool TauxGarde { get; init; }
+
+        /// <summary>Vrai : l'article vient du tableau de PROC_FACTURE. Sans prix, il y garde le taux de son article (ArticlesDataGridView.cs:603), sauf un titre (:601) et une taxe BODACC ou INPI,
+        /// à 0 -- RIG_DEV, demandes FACT depuis le 01/06/2025 : ER00001 17 sur 17 à 20 %, HUISCIT 589 sur 599, PCJAL 993 sur 1 300 ; 830, 821, 835 et 833 à 0 401 fois sur 411.</summary>
+        public bool TableauFacture { get; init; }
     }
 
     /// <summary>Le client retenu : existant (Id), ou le siège à créer en client divers (IdAdresse du siège). <paramref name="Reactiver"/> :
@@ -561,6 +565,7 @@ internal static class FacturationV2
         // Le 822 d'une modification du registre garde son taux, même ajouté par l'agent (263 lignes sur 277 depuis le 01/06/2025).
         if (codeProcessus is "MA1" or "MAC" or "MB1" or "MC1" or "MD1") tauxGardes.Add("822");
         if (saisis is not null && tauxGardes.Count > 0) saisis = [.. saisis.Select(s => tauxGardes.Contains(s.Code) ? s with { TauxGarde = true } : s)];
+        if (codeProcessus == "FACT" && saisis is not null) saisis = [.. saisis.Select(s => s with { TableauFacture = true })];
         var (lignes, ignores, nonPrTi) = await TarifierLignesAsync(geste, saisis ?? calcules.Concat(frais), dateReference, boiteAuGreffe, ct, codesFixes: tarifDeLAnnee is not null);
         if (nonPrTi is not null) return (null, Erreur(ChampArticles, nonPrTi));
         if (lignes.Count == 0)
@@ -729,7 +734,7 @@ internal static class FacturationV2
                 finale.RemoveAll(c => c.Quantite == 0);
                 foreach (var (codeComposant, quantite) in finale)
                     if (await ArticlesTarifaires.ArticleAsync(geste, codeComposant, ct) is { } composant && !(boiteAuGreffe && FraisPostal(codeComposant)))
-                        lignes.Add(await TarifierAsync(geste, new ArticleDemande(codeComposant, quantite, null, a.NumDemande), codeComposant,
+                        lignes.Add(await TarifierAsync(geste, new ArticleDemande(codeComposant, quantite, null, a.NumDemande) { TableauFacture = a.TableauFacture }, codeComposant,
                                                        composant, ct) with { Composant = true });
             }
         }
@@ -1643,9 +1648,10 @@ internal static class FacturationV2
         // à 20 % ; et le message nomme le client divers CRÉÉ par son nom, pas par son abrégé (« DI » + identifiant de la base, qui varie).
         // Une taxe facturée sans prix (ArticleDemande.SansPrix) : son prix HT et son taux à 0, ses charges seules au TTC.
         var prix = a.SansPrix ? 0 : article.PrixUnitaire;
-        var taux = prix == 0 && !a.TauxGarde ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
         var bodacc = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "BO", ct) * a.Quantite;
         var inpi = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "IN", ct) * a.Quantite;
+        var garde = a.TauxGarde || (a.TableauFacture && article.Type != "TI" && bodacc == 0 && inpi == 0);
+        var taux = prix == 0 && !garde ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
         var autre = a.Debours ?? (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;
         var ttc = decimal.Round(prix * a.Quantite * (decimal)(1 + taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
         return new LigneTarifee(code, a.Quantite, a.Commentaire, a.NumDemande, article.Type, await LibelleAsync(geste, article.Id, ct),

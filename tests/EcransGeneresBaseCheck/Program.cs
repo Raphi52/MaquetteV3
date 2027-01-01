@@ -1944,7 +1944,7 @@ async Task JouerFactureAffaireNeuveAsync()
             FROM v2.FACTURE AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.FACTU_NUM_DEMANDE INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire
             WHERE f.FACTU_NUMERO_FACTURE = '{numero.Replace("'", "''")}'
             """);
-        Exiger(fait is { Fait: true } && ecrit == $"FACT|V|GCOM ALPHA|0|avec arrivee|Affaire créée le JOUR||2260201|26-2 x 3|FACTURE Facture à numéroter LIBRE {imprimee} 1 adressee|{references}|{attention}",
+        Exiger(fait is { Fait: true } && ecrit == $"FACT|V|GCOM ALPHA Anne|0|avec arrivee|Affaire créée le JOUR||2260201|26-2 x 3|FACTURE Facture à numéroter LIBRE {imprimee} 1 adressee|{references}|{attention}",
             $"facture d'une affaire neuve, impression {imprimee} : « {fait?.Message} » ; lu : {ecrit}");
     }
 }

@@ -440,3 +440,19 @@ valeur: Articles = 26-50 x 3
 resultat: fait
 contient: Facture n° 26-GC24-04 refacturée : facture n°
 controle: SELECT CONCAT(f.FACTU_ID_CLIEN, '|', f.FACTU_REFERENCES_CLIENT, '|', CASE WHEN f.FACTU_DESIGNATION_FACTURATION = 'ADRESSE DE L''ORIGINE' THEN 'son adresse' ELSE 'autre adresse' END, '|', (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_MONTANT_TTC, ' ', a.ARTUT_ID_CLIEN), ' / ') FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande)) FROM rcs.DemandeLiee AS d INNER JOIN v2.FACTURE AS f ON f.FACTU_NUM_DEMANDE = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC24-04' => 2260201|Refact de la facture N° 26-GC24-04|son adresse|26-50 3 18.18 2260201
+---
+# 98. Telle quelle, une facture avec un titre : l'article reste rattaché à son titre (ARTUT_ID_TITRE_LIE, Facture.cs:1225-1245), et le titre n'a pas de taux (ArticlesDataGridView.cs:601).
+geste: Agir Refacturer
+ids: FACT26-GC24-05
+resultat: fait
+contient: Facture n° 26-GC24-05 refacturée : facture n°
+controle: SELECT (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_TAUX_TVA, ' ', a.ARTUT_MONTANT_TTC, ' ', ISNULL((SELECT t.ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE AS t WHERE t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE), 'seul')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Refact de la facture N° 26-GC24-05' => 26-DCA 1 0.00 0 0.00 seul / 26-2 1 1.03 20 1.24 26-DCA
+---
+# 99. L'article gardé de l'origine garde son prix (0,97, le tarif du jour est 1,03) ; un article ajouté est au tarif, et garde son taux même sans prix (:603).
+geste: Agir Refacturer
+ids: FACT26-GC24-06
+valeur: Articles = 26-2 x 1
+valeur: Articles = L24ER x 1
+resultat: fait
+contient: Facture n° 26-GC24-06 refacturée : facture n°
+controle: SELECT (SELECT STRING_AGG(CONCAT(a.ARTUT_CODE_ARTICLE, ' ', a.ARTUT_QUANTITE, ' ', a.ARTUT_PRIX_UHT, ' ', a.ARTUT_TAUX_TVA, ' ', a.ARTUT_MONTANT_TTC, ' ', ISNULL((SELECT t.ARTUT_CODE_ARTICLE FROM v2.ARTICLE_UTILISE AS t WHERE t.ARTUT_ID_ARTUT = a.ARTUT_ID_TITRE_LIE), 'seul')), ' / ') WITHIN GROUP (ORDER BY a.ARTUT_ID_ARTUT) FROM v2.ARTICLE_UTILISE AS a WHERE a.ARTUT_NUM_DEMANDE = d.NumeroDemande) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Refact de la facture N° 26-GC24-06' => 26-2 1 0.97 20 1.16 seul / L24ER 1 0.00 20 0.00 seul

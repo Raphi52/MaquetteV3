@@ -20,7 +20,8 @@ SELECT 2260702, Id, 2260701, ''FACT_3_IMP'', ''IMP'', ''Brouillon'', 1 FROM rcs.
 --   Refusées : 2260325 facturée en entier (jumeau 2260324), 2260326 un article non facturé, 2260327 deux encaissements, 2260328 un encaissement scindé, 2260329 rien.
 -- 2. Le tarif de l'année (MillesimeArticles.cs) : la tarification D22GC0020 porte un 26-2 (tarif 2026) ; 24-50 et 24-2, anciens articles encore actifs du catalogue ;
 --   la PC 2026RJ7407 (compte 26RJ7407) est ouverte en 2025, au tarif de 2024.
--- 3. Refacturer à un autre client ou sur d'autres articles : 26-GC24-03 et 26-GC24-04 (affaire 2260330), comptabilisées, ont chacune leur avoir.
+-- 3. Refacturer à un autre client ou sur d'autres articles : 26-GC24-03 et 26-GC24-04 (affaire 2260330), comptabilisées, ont chacune leur avoir ;
+--   26-GC24-05 : un titre (26-DCA, enregistré à tort à 20 %) et son 26-2 ; 26-GC24-06 : un 26-2 à l'ancien prix de 0,97. L24ER : un article sans prix, soumis à la TVA.
 EXEC sp_executesql N'
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES
     (2260321, ''20140301'', ''AFF GCOM 24 REPRISE''), (2260322, ''20140301'', ''AFF GCOM 24 DIVERS''), (2260323, ''20140301'', ''AFF GCOM 24 COMPTE''),
@@ -32,12 +33,18 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, IdAffaire, IdArr
     (2260421, ''D22GC0024'', ''V'', ''FACT'', 2260330, 2260905, ''Facture GC 24 client''),
     (2260422, ''D22GC0025'', ''V'', ''FACT'', 2260330, 2260905, ''Facture GC 24 articles''),
     (2260423, ''D22GC0026'', ''V'', ''AVOIR'', 2260330, 2260905, ''Avoir de la facture N° 26-GC24-03''),
-    (2260424, ''D22GC0027'', ''V'', ''AVOIR'', 2260330, 2260905, ''Avoir de la facture N° 26-GC24-04'');
+    (2260424, ''D22GC0027'', ''V'', ''AVOIR'', 2260330, 2260905, ''Avoir de la facture N° 26-GC24-04''),
+    (2260425, ''D22GC0028'', ''V'', ''FACT'', 2260330, 2260905, ''Facture GC 24 titre''),
+    (2260426, ''D22GC0029'', ''V'', ''FACT'', 2260330, 2260905, ''Facture GC 24 ancien prix''),
+    (2260427, ''D22GC0030'', ''V'', ''AVOIR'', 2260330, 2260905, ''Avoir de la facture N° 26-GC24-05''),
+    (2260428, ''D22GC0031'', ''V'', ''AVOIR'', 2260330, 2260905, ''Avoir de la facture N° 26-GC24-06'');
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_MONTANT_TTC, FACTU_DATE_CREATION) VALUES
     (''26-GC24-01'', ''D22GC0021'', 2260201, 20.00, ''20140315''), (''26-GC24-02'', ''D22GC0022'', 2260201, 50.00, ''20140315'');
 INSERT INTO v2.FACTURE (FACTU_NUMERO_FACTURE, FACTU_NUM_DEMANDE, FACTU_ID_CLIEN, FACTU_MONTANT_TTC, FACTU_DATE_CREATION, FACTU_DATE_COMPTABILISATION, FACTU_DESIGNATION_FACTURATION) VALUES
     (''26-GC24-03'', ''D22GC0024'', 2260201, 2.47, ''20140315'', ''20140331'', ''ADRESSE DE L''''ORIGINE''),
-    (''26-GC24-04'', ''D22GC0025'', 2260201, 2.47, ''20140315'', ''20140331'', ''ADRESSE DE L''''ORIGINE'');
+    (''26-GC24-04'', ''D22GC0025'', 2260201, 2.47, ''20140315'', ''20140331'', ''ADRESSE DE L''''ORIGINE''),
+    (''26-GC24-05'', ''D22GC0028'', 2260201, 1.24, ''20140315'', ''20140331'', ''ADRESSE DE L''''ORIGINE''),
+    (''26-GC24-06'', ''D22GC0029'', 2260201, 1.16, ''20140315'', ''20140331'', ''ADRESSE DE L''''ORIGINE'');
 INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN, ARTUT_CODE_ARTICLE, ARTUT_PRIX_UHT, ARTUT_QUANTITE,
                                 ARTUT_DATE_CREATION, ARTUT_NUMERO_FACTURE, ARTUT_NUM_DEMANDE, ARTUT_TAUX_TVA, ARTUT_MONTANT_INPI, ARTUT_MONTANT_BODACC, ARTUT_MONTANT_AUTRE) VALUES
     (2260521, 2260324, 20.00, 2260201, ''26-2'', 16.67, 1, ''20140315'', ''26-GC24-01'', ''D22GC0021'', 20, 0, 0, 0),
@@ -45,7 +52,10 @@ INSERT INTO v2.ARTICLE_UTILISE (ARTUT_ID_ARTUT, ARTUT_ID_AFFRE, ARTUT_MONTANT_TT
     (2260523, 2260326, 1.24, 2260201, ''26-2'', 1.03, 1, ''20140315'', NULL, ''D22GC0023'', 20, 0, 0, 0),
     (2260524, 2260329, 1.24, 2260201, ''26-2'', 1.03, 1, ''20140315'', NULL, ''D22GC0020'', 20, 0, 0, 0),
     (2260525, 2260330, 2.47, 2260201, ''26-2'', 1.03, 2, ''20140315'', ''26-GC24-03'', ''D22GC0024'', 20, 0, 0, 0),
-    (2260526, 2260330, 2.47, 2260201, ''26-2'', 1.03, 2, ''20140315'', ''26-GC24-04'', ''D22GC0025'', 20, 0, 0, 0);
+    (2260526, 2260330, 2.47, 2260201, ''26-2'', 1.03, 2, ''20140315'', ''26-GC24-04'', ''D22GC0025'', 20, 0, 0, 0),
+    (2260527, 2260330, 0, 2260201, ''26-DCA'', 0, 1, ''20140315'', ''26-GC24-05'', ''D22GC0028'', 20, 0, 0, 0),
+    (2260528, 2260330, 1.24, 2260201, ''26-2'', 1.03, 1, ''20140315'', ''26-GC24-05'', ''D22GC0028'', 20, 0, 0, 0),
+    (2260529, 2260330, 1.16, 2260201, ''26-2'', 0.97, 1, ''20140315'', ''26-GC24-06'', ''D22GC0029'', 20, 0, 0, 0);
 INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEMENT, ENCMT_DESIGNATION_PAYEUR, ENCMT_NUMERO_TITRE, ENCMT_MODE_PAIEMENT,
     ENCMT_DESIGNATION_BANQUE, ENCMT_DATE_COMPTABILISATION, ENCMT_ID_ARRV, ENCMT_REMIS, ENCMT_COMMENTAIRE) VALUES
     (2260021, 100.00, ''20140318'', ''PAYEUR G24A'', ''G24CH01'', ''L22CH'', ''BANQUE G24'', NULL, 2260905, NULL, NULL),
@@ -66,7 +76,7 @@ INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_PYEUR, VENTI_ID_ENCMT, VENT
 SET IDENTITY_INSERT fac.Article ON;
 INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
     SELECT 2260601 + ROW_NUMBER() OVER (ORDER BY v.Code), v.Code, v.Libelle, v.Prix, ''PR'', ''20240501'', ''A'', a.IdGroupeArticle
-    FROM (VALUES (''24-2'', ''Certificat 2024.'', 1.01), (''24-50'', ''Dépôt des comptes annuels 2024.'', 4.95)) AS v (Code, Libelle, Prix)
+    FROM (VALUES (''24-2'', ''Certificat 2024.'', 1.01), (''24-50'', ''Dépôt des comptes annuels 2024.'', 4.95), (''L24ER'', ''Article sans prix.'', 0)) AS v (Code, Libelle, Prix)
     CROSS JOIN (SELECT IdGroupeArticle FROM fac.Article WHERE Id = 2603102) AS a;
 SET IDENTITY_INSERT fac.Article OFF;
 UPDATE pcol.ProcedureCollective SET DateOuverture = ''20250110'' WHERE Id = 2470107;

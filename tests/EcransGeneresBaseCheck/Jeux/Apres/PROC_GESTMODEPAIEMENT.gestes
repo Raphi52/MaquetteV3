@@ -31,7 +31,7 @@ Chèque banc | code L15CH · type CH · banque L15LCL · 6 encaissements du 15/0
 Espèc | code L15ES · type ES · banque L15CIC · libellé trop court | Actifs | AFaire | []
 Prélèvement banc | code L15NW · type VI · banque L15CIC | Actifs | Validee | [] 
 Virement banc | code L15VI · type VI · banque L15LCL · inactif | Inactifs | Validee | []
-Chèque (banc 22) | code L22CH · type CH · banque à associer · inactif · 32 encaissements du 10/05/2011 au {J+0} | Inactifs | EnCours | []
+Chèque (banc 22) | code L22CH · type CH · banque à associer · inactif · 41 encaissements du 10/05/2011 au {J+0} | Inactifs | EnCours | []
 Espèces (banc 22) | code L22ES · type ES · banque BQ22M · inactif · 2 encaissements du 05/05/2016 au {J-12} | Inactifs | Validee | []
 Remboursement sans LC (banc 22) | code L22RBN · type RBT · banque BQ22N · inactif | Inactifs | Validee | []
 Remboursement LC (banc 22) | code L22RBT · type RBT · banque BQ22 · inactif · 5 encaissements le {J+0} | Inactifs | Validee | []
