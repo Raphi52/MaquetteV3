@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Xml;
 using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Editions;
 using RigV3.Serveur.Socle.Ged;
@@ -14,7 +15,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 ///   - judiciaire (NotificationSESJUD.NotificationIntegrerRigPC) : pas de demande ; une ligne DEMAT_NOTIF et UN zip (le XML et ses pieces) dans la
 ///     GED, que DEMAT_NOTIF_FICHIERS retrouve par son GUID ;
 ///   - reponse (NI_ARREP ; NotificationSESReponseEdiEntrant) : rattachee au flux emis dont elle porte l'identifiant. Au registre : etat et motif de
-///     NOTIFICATION_RCS_XML, DEMAT_NOTIF_CT et ses fichiers. Au judiciaire : etat de NOTIFICATION_JUD_XML, pieces classees a la procedure.
+///     edi.NotificationGreffe, DEMAT_NOTIF_CT et ses fichiers. Au judiciaire : son etat, pieces classees a la procedure.
 /// Une reponse a une notification envoyee par RIG v2 avant la bascule n'a pas son flux dans la V3 : elle est gardee en erreur, avec son numero.
 /// Le courriel d'information de RIG v2 au service judiciaire n'est pas repris.
 /// </summary>
@@ -104,10 +105,10 @@ public static class NotificationsReponses
         => DateTime.TryParse(XElement.Load(new MemoryStream(flux.Flux!)).Element("dateHeureGenerationXml")?.Value, CultureInfo.InvariantCulture, out var d) ? d
             : throw new InvalidDataException("Impossible de lire la date de génération dans le XML");
 
-    private static async Task<bool> DejaTraiteeAsync(GesteEnCours g, string table, string prefixe, int id, DateTime le, CancellationToken ct)
+    private static async Task<bool> DejaTraiteeAsync(GesteEnCours g, string domaine, int id, DateTime le, CancellationToken ct)
     {
-        await using var r = await g.LireAsync($"SELECT 1 FROM {table} WITH (UPDLOCK, HOLDLOCK) WHERE {prefixe}_ID_{prefixe} = @id AND {prefixe}_DATE_TRAITEMENT = @le AND {prefixe}_ETAT_TRAITMENT IN ('{Validee}', '{Refusee}')", ct,
-            new SqlParameter("@id", id), new SqlParameter("@le", le));
+        await using var r = await g.LireAsync($"SELECT 1 FROM edi.NotificationGreffe WITH (UPDLOCK, HOLDLOCK) WHERE Domaine = @domaine AND Identifiant = @id AND TraiteeLe = CONVERT(datetime2(3), @le) AND Etat IN ('{Validee}', '{Refusee}')", ct,
+            new SqlParameter("@domaine", domaine), new SqlParameter("@id", id), new SqlParameter("@le", le));
         return await r.ReadAsync(ct);
     }
 
@@ -126,21 +127,21 @@ public static class NotificationsReponses
         var statut = Statut(n, out var rejet);
         var (greffe, traiteLe) = (NotificationsGreffes.T(n.Element("identificationNotification"), "codeGreffeDestinataire"), Generee(flux));
         // Coupure entre les deux bases : la reponse de cette date est deja dans la notification.
-        var deja = await DejaTraiteeAsync(g, "v2.NOTIFICATION_RCS_XML", "NTFXML", emise, traiteLe, ct);
+        var deja = await DejaTraiteeAsync(g, NotificationsEntreGreffes.Registre, emise, traiteLe, ct);
         var facture = await GreffeEditions.ReglageAsync(g.Base, "EDI_NOTIFRCS_ENCAISSEMENT_REFUS", g.Transaction, ct) == "1";
-        // Le greffe qui facture un refus (EDI_NOTIFRCS_ENCAISSEMENT_REFUS = 1) garde l'encaissement ouvert ; les autres le ferment (-1).
+        // Le greffe qui facture un refus (EDI_NOTIFRCS_ENCAISSEMENT_REFUS = 1) garde l'encaissement ouvert ; les autres le ferment (« Rejetee »).
         var ecrites = await g.EcrireAsync("""
-            UPDATE v2.NOTIFICATION_RCS_XML SET NTFXML_ETAT_TRAITMENT = @etat, NTFXML_LIBELLE_REJET = ISNULL(@rejet, NTFXML_LIBELLE_REJET), NTFXML_DATE_TRAITEMENT = @le,
-                NTFXML_ID_ENCMT = CASE WHEN @rejet IS NOT NULL AND @facture = 0 THEN -1 ELSE NTFXML_ID_ENCMT END
-            WHERE NTFXML_ID_NTFXML = @id
+            UPDATE edi.NotificationGreffe SET Etat = @etat, Motif = ISNULL(LEFT(@rejet, 200), Motif), TraiteeLe = CONVERT(datetime2(3), @le),
+                Reglement = CASE WHEN @rejet IS NOT NULL AND @facture = 0 THEN N'Rejetee' ELSE Reglement END, IdEncaissement = CASE WHEN @rejet IS NOT NULL AND @facture = 0 THEN NULL ELSE IdEncaissement END
+            WHERE Domaine = N'Rcs' AND Identifiant = @id
             """, ct, new SqlParameter("@etat", statut == "R" ? Refusee : Validee), new SqlParameter("@rejet", (object?)rejet ?? DBNull.Value), new SqlParameter("@le", traiteLe),
             new SqlParameter("@facture", facture), new SqlParameter("@id", emise));
         if (ecrites == 0) throw new InvalidDataException("Erreur dans la recherche de la notification initiale");
         string gestion; string? deno, chrono; int? passage;
         await using (var r = await g.LireAsync("""
             SELECT RTRIM(d.NumeroGestion), COALESCE((SELECT TOP (1) p.Denomination FROM rcs.InscritMoral p WHERE p.IdDossier = d.Id), i.Patronyme), RTRIM(b.NumeroChrono), a.IdPassageCfe
-            FROM v2.NOTIFICATION_RCS_XML n JOIN rcs.Action a ON a.Id = n.NTFXML_ID_ACTRC JOIN rcs.Dossier d ON d.Id = a.IdDossier
-            LEFT JOIN rcs.Identite i ON i.Id = d.IdIdentite LEFT JOIN rcs.InscriptionRegistre b ON b.Id = a.IdInscriptionRegistre WHERE n.NTFXML_ID_NTFXML = @id
+            FROM edi.NotificationGreffe n JOIN rcs.Action a ON a.Id = n.IdAction JOIN rcs.Dossier d ON d.Id = a.IdDossier
+            LEFT JOIN rcs.Identite i ON i.Id = d.IdIdentite LEFT JOIN rcs.InscriptionRegistre b ON b.Id = a.IdInscriptionRegistre WHERE n.Domaine = N'Rcs' AND n.Identifiant = @id
             """, ct, new SqlParameter("@id", emise)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidDataException("La notification initiale n'a plus son inscription.");
@@ -173,16 +174,16 @@ public static class NotificationsReponses
         var traiteLe = Generee(flux);
         string greffe, type, evenement, role; int procedure;
         await using (var r = await g.LireAsync("""
-            SELECT RTRIM(n.NTFJUDXML_CODE_GREFFE), RTRIM(n.NTFJUDXML_TYPE_NOTIFICATION), RTRIM(ISNULL(n.NTFJUDXML_CODE_EVE_PRO, '')), RTRIM(p.NumeroProcedure), p.Id AS PRCLL_ID_PRCLL
-            FROM v2.NOTIFICATION_JUD_XML n JOIN pcol.ProcedureCollective p ON p.Id = n.NTFJUDXML_ID_PRCLL WHERE n.NTFJUDXML_ID_NTFJUDXML = @id
+            SELECT n.CodeGreffe, n.TypeNotification, ISNULL(n.TypeEvenement, ''), RTRIM(p.NumeroProcedure), p.Id
+            FROM edi.NotificationGreffe n JOIN pcol.ProcedureCollective p ON p.Id = n.IdProcedure WHERE n.Domaine = N'Judiciaire' AND n.Identifiant = @id
             """, ct, new SqlParameter("@id", emise)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidDataException($"Impossible de trouver la ProcedureCollective de la notification d'id : {emise}");
             (greffe, type, evenement, role, procedure) = (r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4));
         }
-        var deja = await DejaTraiteeAsync(g, "v2.NOTIFICATION_JUD_XML", "NTFJUDXML", emise, traiteLe, ct);
+        var deja = await DejaTraiteeAsync(g, NotificationsEntreGreffes.Judiciaire, emise, traiteLe, ct);
         await g.EcrireAsync("""
-            UPDATE v2.NOTIFICATION_JUD_XML SET NTFJUDXML_ETAT_TRAITMENT = @etat, NTFJUDXML_ERREUR = ISNULL(@rejet, NTFJUDXML_ERREUR), NTFJUDXML_DATE_TRAITEMENT = @le WHERE NTFJUDXML_ID_NTFJUDXML = @id
+            UPDATE edi.NotificationGreffe SET Etat = @etat, Motif = ISNULL(LEFT(@rejet, 200), Motif), TraiteeLe = CONVERT(datetime2(3), @le) WHERE Domaine = N'Judiciaire' AND Identifiant = @id
             """, ct, new SqlParameter("@etat", statut == "R" ? Refusee : Validee), new SqlParameter("@rejet", (object?)rejet ?? DBNull.Value), new SqlParameter("@le", traiteLe), new SqlParameter("@id", emise));
         if (deja) return (emise, flux.Reference ?? "");
         foreach (var piece in flux.Pieces)

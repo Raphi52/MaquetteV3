@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.EcransMain;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
@@ -84,11 +85,11 @@ internal static class NotificationsLcV2
 
     /// <summary>Une notification de la liste (les colonnes de lsvNotif, :886-913) et son montant calculé.</summary>
     internal sealed record Notification(int Id, int Affaire, DateTime? Generation, string Dossier, string Siren, string NomDossier, string Chrono,
-        decimal Montant, string Greffe, string NomGreffe, string CodeGreffe, string AbregeClient, string Type, string Facture, int? Encaissement,
+        decimal Montant, string Greffe, string NomGreffe, string CodeGreffe, string AbregeClient, string Type, string Facture, string? Reglement,
         bool Edi, string Contact, string NomEntreprise)
     {
-        /// <summary>Cochable (:939 et lsvNotif_ItemCheck) : payante et ni payée (&gt; 1).</summary>
-        internal bool Payable => Montant > 0m && (Encaissement ?? 0) <= 1;
+        /// <summary>Cochable (:939 et lsvNotif_ItemCheck) : payante et pas encore réglée.</summary>
+        internal bool Payable => Montant > 0m && Reglement != NotificationsEntreGreffes.Reglee;
 
         internal string Cle => Id.ToString(CultureInfo.InvariantCulture);
     }
@@ -115,29 +116,29 @@ internal static class NotificationsLcV2
     // gardée d'une notification (strIDPrec, :872-875).
     private const string Requete = """
         SELECT l.* FROM (
-            SELECT n.NTFXML_ID_NTFXML AS Id, n.NTFXML_TYPE_NOTIFICATION AS TypeNotif, n.NTFXML_CODE_GREFFE AS CodeGreffe, d.IdAffaire AS Affaire,
-                   d.NumeroDemande AS NumDemande, f.NumeroFacture AS Facture, i.NumeroChrono AS Chrono, n.NTFXML_DATE_GENERATION AS Generation,
-                   s.NumeroGestion, s.Siren, t.R_TYPENOTIFI_CODE_TARIF AS CodeTarif, a.DateArrivee, p.DateCfe, cn.Abrege AS AbregeClient,
+            SELECT n.Identifiant AS Id, n.TypeNotification AS TypeNotif, n.CodeGreffe, d.IdAffaire AS Affaire,
+                   d.NumeroDemande AS NumDemande, f.NumeroFacture AS Facture, i.NumeroChrono AS Chrono, n.CreeLe AS Generation,
+                   s.NumeroGestion, s.Siren, t.CodeTarif, a.DateArrivee, p.DateCfe, cn.Abrege AS AbregeClient,
                    cg.Libelle AS Greffe, cg.NomGreffe AS NomGreffe, cg.TauxTva AS TauxTva,
-                   d.Nom AS NomDemande, e.Denomination, e.Civilite, n.NTFXML_ID_ENCMT AS Encaissement,
-                   CASE WHEN EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
+                   d.Nom AS NomDemande, e.Denomination, e.Civilite, n.Reglement,
+                   CASE WHEN EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.CodeGreffe AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
                    LTRIM(RTRIM(CONCAT(u.Civilite, ' ', u.Nom))) AS Contact,
-                   ROW_NUMBER() OVER (PARTITION BY n.NTFXML_ID_NTFXML ORDER BY f.NumeroFacture DESC, cn.Abrege, d.NumeroDemande) AS Rang
-            FROM v2.NOTIFICATION_RCS_XML AS n
-            INNER JOIN rcs.Action AS a ON a.Id = n.NTFXML_ID_ACTRC
+                   ROW_NUMBER() OVER (PARTITION BY n.Id ORDER BY f.NumeroFacture DESC, cn.Abrege, d.NumeroDemande) AS Rang
+            FROM edi.NotificationGreffe AS n
+            INNER JOIN rcs.Action AS a ON a.Id = n.IdAction
             INNER JOIN rcs.DemandeLiee AS d ON d.IdAction = a.Id
-            INNER JOIN v2.TYPE_NOTIFICATION AS t ON t.R_TYPENOTIFI_VALEUR = n.NTFXML_TYPE_NOTIFICATION
+            INNER JOIN edi.TypeNotification AS t ON t.Code = n.TypeNotification
             INNER JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
             INNER JOIN rcs.Dossier AS s ON s.Id = a.IdDossier AND s.Id = d.IdDossier
             INNER JOIN fac.ClientNomme AS cn ON cn.Id = d.IdClient
-            INNER JOIN ref.Greffe AS cg ON cg.Code = n.NTFXML_CODE_GREFFE
+            INNER JOIN ref.Greffe AS cg ON cg.Code = n.CodeGreffe
             INNER JOIN fac.LigneFacture AS au ON au.NumeroDemande = d.NumeroDemande
             INNER JOIN fac.Facture AS f ON f.NumeroFacture = au.NumeroFacture
             LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
             LEFT JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe
             LEFT JOIN rcs.Affaire AS af ON af.Id = d.IdAffaire
             LEFT JOIN soc.Compte AS u ON u.Id = af.IdCompteCreateur
-            WHERE /*filtres*/
+            WHERE n.Domaine = N'Rcs' AND /*filtres*/
         ) AS l
         WHERE l.Rang = 1
         """;
@@ -149,26 +150,26 @@ internal static class NotificationsLcV2
     {
         var filtres = new List<string>();
         var parametres = new List<SqlParameter>();
-        if (ids is not null) filtres.Add(ids.Count == 0 ? "1 = 0" : $"n.NTFXML_ID_NTFXML IN ({string.Join(", ", ids.Select(i => i.ToString(CultureInfo.InvariantCulture)))})");
+        if (ids is not null) filtres.Add(ids.Count == 0 ? "1 = 0" : $"n.Identifiant IN ({string.Join(", ", ids.Select(i => i.ToString(CultureInfo.InvariantCulture)))})");
         if (c is not null)
         {
             // Les états inclus (:839-856) : un SIREN saisi les inclut tous.
             var tous = c.Siren.Length > 0;
-            var etats = new List<string> { c.Edi ? "n.NTFXML_ID_ENCMT = 0" : "n.NTFXML_ID_ENCMT IS NULL" };
-            if (c.Rejets || tous) etats.Add("n.NTFXML_ID_ENCMT = -1");
-            if (c.Supprimees || tous) etats.Add("n.NTFXML_ID_ENCMT = 1");
-            if (c.Payees || tous) etats.Add("n.NTFXML_ID_ENCMT > 1");
+            var etats = new List<string> { c.Edi ? "n.Reglement = N'AReglerEdi'" : "n.Reglement = N'ARegler'" };
+            if (c.Rejets || tous) etats.Add("n.Reglement = N'Rejetee'");
+            if (c.Supprimees || tous) etats.Add("n.Reglement = N'Supprimee'");
+            if (c.Payees || tous) etats.Add("n.Reglement = N'Reglee'");
             filtres.Add("(" + string.Join(" OR ", etats) + ")");
             filtres.Add(c.Edi
-                ? "EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut = 'A')"
-                : "(EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE AND g.Statut <> 'A') " +
-                  "OR NOT EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.NTFXML_CODE_GREFFE))");
-            if (c.Edi && c.Greffe is not null) { filtres.Add("n.NTFXML_CODE_GREFFE = @greffe"); parametres.Add(new SqlParameter("@greffe", c.Greffe)); }
+                ? "EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.CodeGreffe AND g.Statut = 'A')"
+                : "(EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.CodeGreffe AND g.Statut <> 'A') " +
+                  "OR NOT EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.CodeGreffe))");
+            if (c.Edi && c.Greffe is not null) { filtres.Add("n.CodeGreffe = @greffe"); parametres.Add(new SqlParameter("@greffe", c.Greffe)); }
             // CDSup / CDInf : du début du jour à 23:59:59 (:863).
             filtres.Add("f.DateFacture >= @du AND f.DateFacture <= @au");
             parametres.Add(new SqlParameter("@du", System.Data.SqlDbType.DateTime) { Value = c.Du });
             parametres.Add(new SqlParameter("@au", System.Data.SqlDbType.DateTime) { Value = c.Au.AddDays(1).AddSeconds(-1) });
-            if (!c.Gratuites && c.Siren.Length == 0) filtres.Add("t.R_TYPENOTIFI_MONTANT > 0");
+            if (!c.Gratuites && c.Siren.Length == 0) filtres.Add("t.Montant > 0");
             if (c.Siren.Length > 0) { filtres.Add("s.Siren = @siren"); parametres.Add(new SqlParameter("@siren", c.Siren)); }
             if (c.Services.Count < LecteurLettresChequesGroupees.Services.Length) filtres.Add(DemandesRcs.DUnService("d.IdAffaire", c.Services));
         }
@@ -185,7 +186,7 @@ internal static class NotificationsLcV2
                 var facture = T("Facture").Length > 0 ? T("Facture") : T("NumDemande");
                 lues.Add((new Notification(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), Convert.ToInt32(r["Affaire"], CultureInfo.InvariantCulture),
                         D("Generation"), T("NumeroGestion"), T("Siren"), nomDossier, T("Chrono"), 0m, T("Greffe"), T("NomGreffe"), T("CodeGreffe"),
-                        T("AbregeClient"), T("TypeNotif"), facture, r["Encaissement"] is DBNull ? null : Convert.ToInt32(r["Encaissement"], CultureInfo.InvariantCulture),
+                        T("AbregeClient"), T("TypeNotif"), facture, r["Reglement"] as string,
                         Convert.ToInt32(r["Edi"], CultureInfo.InvariantCulture) == 1, T("Contact"), entreprise),
                     T("CodeTarif"), D("DateCfe"), D("DateArrivee"), CriteresConsultation.Decimal(r, "TauxTva") ?? 0m));
             }
@@ -276,22 +277,22 @@ internal sealed class LecteurNotificationsLc : IRechercheEcran
 
     internal static LigneLue Ligne(NotificationsLcV2.Notification n)
     {
-        var etat = n.Encaissement switch
+        var etat = n.Reglement switch
         {
-            > 1 => "réglée",
-            1 => "supprimée",
-            -1 => "rejetée",
+            NotificationsEntreGreffes.Reglee => "réglée",
+            NotificationsEntreGreffes.Supprimee => "supprimée",
+            NotificationsEntreGreffes.Rejetee => "rejetée",
             _ => n.Montant == 0m ? "gratuite" : "à régler",
         };
-        if (n.Montant == 0m && n.Encaissement is not > 1) etat = "gratuite";
+        if (n.Montant == 0m && n.Reglement != NotificationsEntreGreffes.Reglee) etat = "gratuite";
         return new LigneLue($"Affaire {n.Affaire}",
             FormeLigne.Joindre(n.Generation?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), $"dossier {n.Dossier}", n.NomDossier,
                 $"chrono {n.Chrono}", n.Type, n.Greffe, CriteresConsultation.Euros(n.Montant), $"facture {n.Facture}", n.AbregeClient, etat),
             n.Edi ? NotificationsLcV2.GroupeEdi : NotificationsLcV2.GroupeNormal,
-            n.Encaissement > 1 ? "Validee" : !n.Payable || n.Encaissement == 1 ? "EnCours" : "AFaire", [])
+            n.Reglement == NotificationsEntreGreffes.Reglee ? "Validee" : !n.Payable || n.Reglement == NotificationsEntreGreffes.Supprimee ? "EnCours" : "AFaire", [])
         {
             Id = n.Cle,
-            Erreur = n.Encaissement == -1 && n.Payable ? "Notification refusée par le greffe destinataire : décochez-la si elle ne se paie pas." : null,
+            Erreur = n.Reglement == NotificationsEntreGreffes.Rejetee && n.Payable ? "Notification refusée par le greffe destinataire : décochez-la si elle ne se paie pas." : null,
         };
     }
 }
@@ -338,7 +339,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
                 erreurs.Add(IssueGeste.Ligne(l.Cle, edi ? "Cette notification n'est pas d'un greffe EDI : cochez-la dans la liste des autres greffes."
                                                        : "Cette notification est d'un greffe EDI : cochez-la dans la liste des greffes EDI."));
             else if (l.Montant == 0m) erreurs.Add(IssueGeste.Ligne(l.Cle, Gratuite));
-            else if (l.Encaissement > 1) erreurs.Add(IssueGeste.Ligne(l.Cle, Payee));
+            else if (l.Reglement == NotificationsEntreGreffes.Reglee) erreurs.Add(IssueGeste.Ligne(l.Cle, Payee));
             else retenues.Add(l);
         }
         if (nom == Supprimer) return await SupprimerAsync(geste, retenues, erreurs, ct);
@@ -350,40 +351,41 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
 
     private static string Valeur(GesteEnCours geste, string libelle) => geste.Demande.Valeurs.GetValueOrDefault(libelle)?.Trim() ?? "";
 
-    /// <summary>cmdSupprimer_Click (:2192-2233) : NTFXML_ID_ENCMT = 1 pour une notification à régler (NULL ou 0) ; une rejetée ou déjà supprimée est
+    /// <summary>cmdSupprimer_Click (:2192-2233) : « Supprimee » pour une notification à régler ; une rejetée ou déjà supprimée est
     /// ignorée, comme RIG v2 (« … rejetées et déjà payées seront ignorées »), en rouge.</summary>
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, List<NotificationsLcV2.Notification> retenues, List<ChampEnErreur> erreurs,
         CancellationToken ct)
     {
         var faites = new List<NotificationsLcV2.Notification>();
         foreach (var l in retenues)
-            if (l.Encaissement is null or 0) faites.Add(l);
-            else erreurs.Add(IssueGeste.Ligne(l.Cle, l.Encaissement == 1 ? "Cette lettre-chèque est déjà supprimée." : "Une notification rejetée n'est pas supprimée : elle est ignorée."));
+            if (l.Reglement is NotificationsEntreGreffes.ARegler or NotificationsEntreGreffes.AReglerEdi) faites.Add(l);
+            else erreurs.Add(IssueGeste.Ligne(l.Cle, l.Reglement == NotificationsEntreGreffes.Supprimee ? "Cette lettre-chèque est déjà supprimée." : "Une notification rejetée n'est pas supprimée : elle est ignorée."));
         if (faites.Count == 0) return IssueGeste.Refuser(erreurs.Count == 1 ? erreurs[0].Message : "Aucune lettre-chèque n'est sélectionnée dans la liste.", erreurs);
         foreach (var l in faites)
-            await geste.EcrireAsync("UPDATE v2.NOTIFICATION_RCS_XML SET NTFXML_ID_ENCMT = 1 WHERE NTFXML_ID_NTFXML = @id AND (NTFXML_ID_ENCMT IS NULL OR NTFXML_ID_ENCMT = 0)",
+            await geste.EcrireAsync("UPDATE edi.NotificationGreffe SET Reglement = N'Supprimee' WHERE Domaine = N'Rcs' AND Identifiant = @id AND Reglement IN (N'ARegler', N'AReglerEdi')",
                 ct, new SqlParameter("@id", l.Id));
         return new IssueGeste.Fait($"{Nombre(faites.Count, "lettre-chèque supprimée", "lettres-chèques supprimées")} : {string.Join(", ", faites.Select(l => $"affaire {l.Affaire}"))}."
                                    + Rouges(erreurs),
-            [.. faites.Select(l => new TraceGeste("dossier", $"la notification n° {l.Id} de l'affaire {l.Affaire}", l.Cle, "a modifie", new { Encaissement = l.Encaissement }, new { Encaissement = 1 }))],
+            [.. faites.Select(l => new TraceGeste("dossier", $"la notification n° {l.Id} de l'affaire {l.Affaire}", l.Cle, "a modifie", new { l.Reglement }, new { Reglement = NotificationsEntreGreffes.Supprimee }))],
             [.. faites.Select(l => l.Cle)]) { Erreurs = [.. erreurs] };
     }
 
-    /// <summary>cmdRetablir_Click (:1838-1879) : une supprimée (1) revient à régler, NULL (0 pour un greffe EDI) ; les autres sont ignorées.</summary>
+    /// <summary>cmdRetablir_Click (:1838-1879) : une supprimée revient à régler (« AReglerEdi » pour un greffe EDI) ; les autres sont ignorées.</summary>
     private static async Task<IssueGeste> RetablirAsync(GesteEnCours geste, List<NotificationsLcV2.Notification> retenues, bool edi, List<ChampEnErreur> erreurs,
         CancellationToken ct)
     {
         var faites = new List<NotificationsLcV2.Notification>();
         foreach (var l in retenues)
-            if (l.Encaissement == 1) faites.Add(l);
+            if (l.Reglement == NotificationsEntreGreffes.Supprimee) faites.Add(l);
             else erreurs.Add(IssueGeste.Ligne(l.Cle, "Seules les lettres-chèques en état supprimé sont rétablies."));
         if (faites.Count == 0) return IssueGeste.Refuser(erreurs.Count == 1 ? erreurs[0].Message : "Aucune lettre-chèque n'est sélectionnée dans la liste.", erreurs);
+        var aRegler = edi ? NotificationsEntreGreffes.AReglerEdi : NotificationsEntreGreffes.ARegler;
         foreach (var l in faites)
-            await geste.EcrireAsync($"UPDATE v2.NOTIFICATION_RCS_XML SET NTFXML_ID_ENCMT = {(edi ? "0" : "NULL")} WHERE NTFXML_ID_NTFXML = @id AND NTFXML_ID_ENCMT = 1",
-                ct, new SqlParameter("@id", l.Id));
+            await geste.EcrireAsync("UPDATE edi.NotificationGreffe SET Reglement = @regle WHERE Domaine = N'Rcs' AND Identifiant = @id AND Reglement = N'Supprimee'",
+                ct, new SqlParameter("@id", l.Id), new SqlParameter("@regle", aRegler));
         return new IssueGeste.Fait($"{Nombre(faites.Count, "lettre-chèque rétablie", "lettres-chèques rétablies")} : {string.Join(", ", faites.Select(l => $"affaire {l.Affaire}"))}."
                                    + Rouges(erreurs),
-            [.. faites.Select(l => new TraceGeste("dossier", $"la notification n° {l.Id} de l'affaire {l.Affaire}", l.Cle, "a modifie", new { Encaissement = 1 }, new { Encaissement = edi ? (int?)0 : null }))],
+            [.. faites.Select(l => new TraceGeste("dossier", $"la notification n° {l.Id} de l'affaire {l.Affaire}", l.Cle, "a modifie", new { l.Reglement }, new { Reglement = aRegler }))],
             [.. faites.Select(l => l.Cle)]) { Erreurs = [.. erreurs] };
     }
 
@@ -494,7 +496,7 @@ internal sealed class EcrivainNotificationsLc : IEcrivainEcran
                     ["IdPayeur"] = null, ["IdEncaissement"] = idEncaissement, ["IdAffaire"] = l.N.Affaire, ["IdClient"] = l.Client,
                     ["Montant"] = -l.N.Montant, ["DateDemandeTresor"] = null, ["DateVentilation"] = jour,
                 }, ct);
-                await geste.EcrireAsync("UPDATE v2.NOTIFICATION_RCS_XML SET NTFXML_ID_ENCMT = @e WHERE NTFXML_ID_NTFXML = @id", ct,
+                await geste.EcrireAsync("UPDATE edi.NotificationGreffe SET Reglement = N'Reglee', IdEncaissement = @e WHERE Domaine = N'Rcs' AND Identifiant = @id", ct,
                     new SqlParameter("@e", idEncaissement), new SqlParameter("@id", l.N.Id));
             }
             encaissements.Add(idEncaissement);

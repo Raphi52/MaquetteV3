@@ -403,12 +403,11 @@ internal sealed class ProcedureSupprimable : ObjetSupprimable
 
     internal override async Task<ExamenSuppression?> ExaminerAsync(SuppressionEnCascade.Lire lire, int id, CancellationToken ct)
     {
-        var notifications = (await AnciennesTablesAsync(lire, ct)).Contains("v2.NOTIFICATION_JUD_XML") ? "(SELECT COUNT(*) FROM v2.NOTIFICATION_JUD_XML AS n WHERE n.NTFJUDXML_ID_PRCLL = p.Id)" : "0";
         ExamenSuppression e;
         await using (var r = await lire($"""
             SELECT p.NumeroProcedure, p.NomAffaire, p.DateOuverture, p.EstExterieure, p.DateCloture, t.Libelle AS Type, j.NumeroProcedure AS Jointe,
                    STUFF((SELECT ', ' + i.NumeroRole FROM pcol.Instance AS i WHERE i.IdProcedure = p.Id ORDER BY i.Id FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS Affaires,
-                   {Numerise("PROCEDURE_COLLECTIVE", "p.Id")} AS Ged, {notifications} AS Notifications, {FacturesDuClient("p.IdClient")}
+                   {Numerise("PROCEDURE_COLLECTIVE", "p.Id")} AS Ged, (SELECT COUNT(*) FROM edi.NotificationGreffe AS n WHERE n.IdProcedure = p.Id) AS Notifications, {FacturesDuClient("p.IdClient")}
             FROM pcol.ProcedureCollective AS p LEFT JOIN pcol.TypeProcedure AS t ON t.Code = p.TypeProcedure LEFT JOIN pcol.ProcedureCollective AS j ON j.Id = p.IdProcedureJointe WHERE p.Id = @id
             """, Id(id)))
         {

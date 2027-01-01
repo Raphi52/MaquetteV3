@@ -374,7 +374,7 @@ internal static partial class LiensDuJeu
 
     private static readonly (string V2, string Vue)[] Vues =
         [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Concat(PiecesDeV2).Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
-            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{Nom(t)}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes, .. LesAvis, .. LesRecues, ("v2.COMMANDE_WEB", "jeu.CommandeWebV2")];
+            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{Nom(t)}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes, .. LesAvis, .. LesRecues, .. LesNotifications, ("v2.COMMANDE_WEB", "jeu.CommandeWebV2")];
 
     /// <summary>Une vue pose le numero que la ligne dit : SET IDENTITY_INSERT n'y a pas cours.</summary>
     private static readonly System.Text.RegularExpressions.Regex SansNumeroImpose = new(@"SET IDENTITY_INSERT (v2\.\w+) (?:ON|OFF);");

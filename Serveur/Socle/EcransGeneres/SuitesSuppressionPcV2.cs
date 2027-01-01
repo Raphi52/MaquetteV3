@@ -139,11 +139,8 @@ internal static class SuitesSuppressionPcV2
                                     "judiciaire par courriel, OPE_PROCEDURE_COLLECTIVE.cs:1138-1150 ; signalez-le à Amitel)";
                 else if (p.Numero.Length > 0) codeBdf = bdf;
             }
-            var colNotif = await EditionsV2.ColonnesAsync(geste, "v2.NOTIFICATION_JUD_XML", ct);
-            if (colNotif.Contains("NTFJUDXML_ID_EVNPR"))
-                await using (var r = await geste.LireAsync("SELECT NTFJUDXML_ID_NTFJUDXML FROM v2.NOTIFICATION_JUD_XML WHERE NTFJUDXML_ID_EVNPR = @e ORDER BY NTFJUDXML_ID_NTFJUDXML",
-                                 ct, new SqlParameter("@e", e.Id)))
-                    while (await r.ReadAsync(ct)) notifications.Add(r.GetInt32(0));
+            await using (var r = await geste.LireAsync("SELECT Id FROM edi.NotificationGreffe WHERE IdEvenement = @e ORDER BY Identifiant", ct, new SqlParameter("@e", e.Id)))
+                while (await r.ReadAsync(ct)) notifications.Add(r.GetInt32(0));
         }
         else
         {
@@ -262,30 +259,21 @@ internal static class SuitesSuppressionPcV2
             // Les notifications aux greffes des établissements extérieurs (SupprNotifEtbExt) : leur notification de suppression, puis le détachement.
             if (s.Notifications.Count > 0)
             {
-                var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.NOTIFICATION_JUD_XML", ct);
                 var auteur = await AuteurAsync(geste, ct);
-                var copiees = new[] { "NTFJUDXML_ID_PRCLL", "NTFJUDXML_ID_DSRCS", "NTFJUDXML_ID_NINSC", "NTFJUDXML_ID_AFFPA", "NTFJUDXML_CODE_GREFFE",
-                                      "NTFJUDXML_TYPE_DESTINATAIRE", "NTFJUDXML_CODE_EVE_PRO", "NTFJUDXML_TEXTE_NARRATIF" }.Where(colonnes.Contains).ToList();
                 foreach (var idNotif in s.Notifications)
                 {
-                    var ligne = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-                    await using (var r = await geste.LireAsync($"SELECT {string.Join(", ", copiees)} FROM v2.NOTIFICATION_JUD_XML WHERE NTFJUDXML_ID_NTFJUDXML = @n", ct,
-                                     new SqlParameter("@n", idNotif)))
-                        if (await r.ReadAsync(ct))
-                            foreach (var c in copiees) ligne[c] = r[c] is DBNull ? null : r[c];
-                    ligne["NTFJUDXML_ID_DMND"] = laDemande!.Value.Id;
-                    ligne["NTFJUDXML_ETAT_TRAITMENT"] = "2";
-                    ligne["NTFJUDXML_DATE_GENERATION"] = geste.Maintenant;
-                    ligne["NTFJUDXML_AUTEUR_SUPPRESSION"] = auteur;
-                    ligne["NTFJUDXML_DATE_SUPRESSION"] = geste.Maintenant;
-                    ligne["NTFJUDXML_ID_EVNPR_SUPPR"] = e.Id;
-                    ligne["NTFJUDXML_ID_NTFJUDXML_SUPPR"] = idNotif;
-                    ligne["NTFJUDXML_TYPE_NOTIFICATION"] = "PCS";
-                    var idSuppr = await CreationPcV2.InsererPresentesAsync(geste, "v2.NOTIFICATION_JUD_XML", "NTFJUDXML_ID_NTFJUDXML", colonnes, ligne, ct);
-                    await geste.EcrireAsync("UPDATE v2.NOTIFICATION_JUD_XML SET NTFJUDXML_ID_EVNPR = NULL WHERE NTFJUDXML_ID_NTFJUDXML = @n", ct, new SqlParameter("@n", idNotif));
-                    traces.Add(new TraceGeste("affaire", $"la notification de suppression de l'évènement {e.Code} au greffe {ligne.GetValueOrDefault("NTFJUDXML_CODE_GREFFE")}",
+                    await geste.EcrireAsync("""
+                        INSERT INTO edi.NotificationGreffe (Domaine, TypeNotification, CodeGreffe, TypeDestinataire, Etat, IdProcedure, TypeEvenement, IdDossier, IdDemande, Texte, CreeLe,
+                                                            IdNotificationSupprimee, NumeroEvenementSupprime, SupprimeePar, SupprimeeLe)
+                        SELECT Domaine, N'PCS', CodeGreffe, TypeDestinataire, N'2', IdProcedure, TypeEvenement, IdDossier, @demande, Texte, @le, Id, @e, @auteur, @le FROM edi.NotificationGreffe WHERE Id = @n;
+                        UPDATE edi.NotificationGreffe SET IdEvenement = NULL WHERE Id = @n;
+                        """, ct, new SqlParameter("@demande", laDemande!.Value.Id), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@e", e.Id), new SqlParameter("@auteur", auteur), new SqlParameter("@n", idNotif));
+                    var (idSuppr, greffe) = (0, "");
+                    await using (var r = await geste.LireAsync("SELECT TOP (1) Identifiant, CodeGreffe FROM edi.NotificationGreffe WHERE IdNotificationSupprimee = @n ORDER BY Id DESC", ct, new SqlParameter("@n", idNotif)))
+                        if (await r.ReadAsync(ct)) (idSuppr, greffe) = (r.GetInt32(0), r.GetString(1));
+                    traces.Add(new TraceGeste("affaire", $"la notification de suppression de l'évènement {e.Code} au greffe {greffe}",
                         idSuppr.ToString(CultureInfo.InvariantCulture), "a cree", null,
-                        new { Table = "NOTIFICATION_JUD_XML", Type = "PCS", Supprimee = idNotif, Demande = laDemande.Value.Numero }));
+                        new { Table = "NotificationGreffe", Type = "PCS", Supprimee = idNotif, Demande = laDemande.Value.Numero }));
                 }
                 messages.Add($"{(s.Notifications.Count == 1 ? "sa notification" : $"ses {s.Notifications.Count} notifications")} aux greffes extérieurs " +
                              "supprimée(s) (notification de suppression « PCS » à envoyer)");

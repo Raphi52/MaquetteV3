@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 
 /// <summary>
 /// NOS NOTIFICATIONS AU REGISTRE VERS LES AUTRES GREFFES, ET NOS REPONSES AUX LEURS (EdiNotification de RIG v2, lot 15 du plan-9ec7f16d) :
-///   - la notification (NotificationSESRCS.NotificationExtraireRig) : une ligne NOTIFICATION_RCS_XML « à envoyer », son Kbis et sa lettre ;
+///   - la notification (NotificationSESRCS.NotificationExtraireRig) : une ligne edi.NotificationGreffe « à envoyer », son Kbis et sa lettre ;
 ///   - la reponse (NotificationReponseExtraireRig) : une ligne DEMAT_NOTIF « à envoyer », le Kbis et la facture, ou la lettre de refus.
 /// Chacune devient un flux et UN zip Extelia dans le dossier de sortie. RIEN N'EST ENVOYE, et la ligne du greffe reste « à envoyer » : c'est
 /// l'envoi reel qui la passera « envoyée » (RIG v2 la marque des l'extraction). Un flux deja prepare n'est pas prepare deux fois.
@@ -76,7 +76,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
         var lignes = new List<(string, int)>();
         var prets = await PretsAsync(commune, codeGreffe, ct);
         await using (var cmd = new SqlCommand("""
-            SELECT @rcs, n.NTFXML_ID_NTFXML FROM v2.NOTIFICATION_RCS_XML n WHERE n.NTFXML_ETAT_TRAITMENT = @etat AND n.NTFXML_DATE_GENERATION <= DATEADD(hour, -@delai, @maintenant)
+            SELECT @rcs, n.Identifiant FROM edi.NotificationGreffe n WHERE n.Domaine = N'Rcs' AND n.Etat = @etat AND n.CreeLe <= DATEADD(hour, -@delai, @maintenant)
             UNION ALL SELECT @rep, d.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND d.DMTNTF_TYPE_NOTIF = 'RCS' ORDER BY 1, 2
             """, greffe) { CommandTimeout = 120 })
         {
@@ -189,7 +189,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
     {
         // La demande de l'inscription (_GetDemandeFromNotif) ; celle que la notification recue a ouverte.
         await using var cmd = new SqlCommand(reponse ? "SELECT d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM v2.DEMAT_NOTIF n JOIN rcs.DemandeLiee d ON d.Id = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = @id"
-            : "SELECT TOP (1) d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM v2.NOTIFICATION_RCS_XML n JOIN rcs.DemandeLiee d ON d.IdAction = n.NTFXML_ID_ACTRC WHERE n.NTFXML_ID_NTFXML = @id ORDER BY d.NumeroDemande", greffe);
+            : "SELECT TOP (1) d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM edi.NotificationGreffe n JOIN rcs.DemandeLiee d ON d.IdAction = n.IdAction WHERE n.Domaine = N'Rcs' AND n.Identifiant = @id ORDER BY d.NumeroDemande", greffe);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) throw new InvalidDataException("la demande correspondante est introuvable.");
@@ -275,30 +275,30 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
     internal static async Task<(XElement Xml, ParametresV2 Reference)> NotificationAsync(SqlConnection greffe, string codeGreffe, int id, int flux, IReadOnlyList<(string Type, string Nom)> pieces, CancellationToken ct)
     {
         var n = (await LireAsync(greffe, """
-            SELECT n.*, a.IdDossier, b.NumeroChrono, b.DateFormalite, d.Siren, d.NumeroGestion, d.TypeRcs, x.NTXDT_DESCRIPTIF,
+            SELECT n.*, a.IdDossier, b.NumeroChrono, b.DateFormalite, d.Siren, d.NumeroGestion, d.TypeRcs,
                 (SELECT TOP (1) e.Nom FROM rcs.DemandeLiee e WHERE e.IdAction = a.Id ORDER BY e.NumeroDemande) AS NomDemande
-            FROM v2.NOTIFICATION_RCS_XML n JOIN rcs.Action a ON a.Id = n.NTFXML_ID_ACTRC JOIN rcs.Dossier d ON d.Id = a.IdDossier
-            LEFT JOIN rcs.InscriptionRegistre b ON b.Id = a.IdInscriptionRegistre LEFT JOIN v2.NOTIFICATION_RCS_XML_DETAIL x ON x.NTXDT_ID_NTXDT = n.NTFXML_ID_NTXDT
-            WHERE n.NTFXML_ID_NTFXML = @id
+            FROM edi.NotificationGreffe n JOIN rcs.Action a ON a.Id = n.IdAction JOIN rcs.Dossier d ON d.Id = a.IdDossier
+            LEFT JOIN rcs.InscriptionRegistre b ON b.Id = a.IdInscriptionRegistre
+            WHERE n.Domaine = N'Rcs' AND n.Identifiant = @id
             """, id, ct)).FirstOrDefault() ?? throw new InvalidDataException("aucune inscription reliée à la notification.");
-        var destinataire = NotificationsGreffes.GreffeEchange((string)n["NTFXML_CODE_GREFFE"]!);
+        var destinataire = NotificationsGreffes.GreffeEchange((string)n["CodeGreffe"]!);
         if (destinataire == codeGreffe) throw new InvalidDataException($"le greffe destinataire ({destinataire}) est le greffe émetteur.");
         var xml = new XElement("notification", new XElement("identificationNotification", new XElement("codeGreffeEmetteur", codeGreffe), new XElement("identifiant", flux), new XElement("codeGreffeDestinataire", destinataire)));
         if (n["NumeroChrono"] is string chrono)
-            xml.Add(new XElement("referenceFormalite", chrono), new XElement("typeDestinataire", n["NTFXML_TYPE_DESTINATAIRE"]), new XElement("dateFormalite", Jour((DateTime)n["DateFormalite"]!)));
-        foreach (var e in await LireAsync(greffe, "SELECT * FROM v2.TYPE_NOTIFICATION_RCS_XML WHERE TYPNXL_ID_NTFXML = @id ORDER BY TYPNXL_ID_TYPNXL", id, ct))
-            xml.Add(new XElement("typeNotification", new XElement("evenement", e["TYPNXL_TYPE_NOTIFICATION_EDI"]), new XElement("dateEffet", Jour((DateTime)e["TYPNXL_DATE_EFFET"]!)),
-                Si("typeEtablissement", e["NTFXML_TYPE_ETABLISSEMENT"] as string), Si("sortActivite", e["TYPNXL_SORT_ACTIVITE"] as string),
-                e["TYPNXL_GREFFE_ETAB_ORIGINE"] is string { Length: > 0 } origine ? new XElement("etablissementOrigine", new XElement("greffe", origine), await AdresseAsync(greffe, "adresse", e["TYPNXL_ID_ADRBS_ETAB_ORIGINE"], ct)) : null));
-        xml.Add(await DossierAsync(greffe, (int)n["IdDossier"]!, n["Siren"] as string, (string)n["NumeroGestion"]!, ct), Si("texteMention", n["NTFXML_TEXTE_MENTION"] as string), Si("commentaire", n["NTXDT_DESCRIPTIF"] as string, 500));
-        if (n["NTFXML_ID_NTXMDT"] is int mandataire && (await LireAsync(greffe, "SELECT * FROM v2.NOTIFICATION_RCS_XML_MANDATAIRE WHERE NTXMDT_ID_NTXMDT = @id", mandataire, ct)).FirstOrDefault() is { } m)
-            xml.Add(new XElement("mandataire", m["NTXMDT_NOM"] is string { Length: > 0 } nom
-                        ? new XElement("mandatairePersonnePhysique", Si("civilite", Civilite(m["NTXMDT_CIVILITE"] as string)), new XElement("nom", nom), new XElement("prenom", m["NTXMDT_PRENOM"] ?? ""))
-                        : new XElement("mandatairePersonneMorale", new XElement("denomination", m["NTXMDT_NOM_MANDATAIRE"] ?? "")),
-                    await AdresseAsync(greffe, "adresseMandataire", m["NTXMDT_ID_ADRBS"], ct)),
-                new XElement("destinatairePaiement", m["NTXMDT_DESTINATAIRE_PAIEMENT"]));
+            xml.Add(new XElement("referenceFormalite", chrono), new XElement("typeDestinataire", n["TypeDestinataire"]), new XElement("dateFormalite", Jour((DateTime)n["DateFormalite"]!)));
+        foreach (var e in await LireAsync(greffe, "SELECT * FROM edi.NotificationObjet WHERE IdNotificationGreffe = @id ORDER BY Id", n["Id"]!, ct))
+            xml.Add(new XElement("typeNotification", new XElement("evenement", e["Evenement"]), new XElement("dateEffet", Jour((DateTime)e["DateEffet"]!)),
+                Si("typeEtablissement", e["TypeEtablissement"] as string), Si("sortActivite", e["SortActivite"] as string),
+                e["GreffeOrigine"] is string { Length: > 0 } origine ? new XElement("etablissementOrigine", new XElement("greffe", origine), await AdresseAsync(greffe, "adresse", e["IdAdresseOrigine"], ct)) : null));
+        xml.Add(await DossierAsync(greffe, (int)n["IdDossier"]!, n["Siren"] as string, (string)n["NumeroGestion"]!, ct), Si("texteMention", n["Texte"] as string), Si("commentaire", n["Commentaire"] as string, 500));
+        if (n["Mandataire"] is string mandataire)
+            xml.Add(new XElement("mandataire", n["NomMandataire"] is string { Length: > 0 } nom
+                        ? new XElement("mandatairePersonnePhysique", Si("civilite", Civilite(n["CiviliteMandataire"] as string)), new XElement("nom", nom), new XElement("prenom", n["PrenomMandataire"] ?? ""))
+                        : new XElement("mandatairePersonneMorale", new XElement("denomination", mandataire)),
+                    await AdresseAsync(greffe, "adresseMandataire", n["IdAdresseMandataire"], ct)),
+                new XElement("destinatairePaiement", n["DestinatairePaiement"]));
         xml.Add(Joints(pieces));
-        return (xml, new ParametresV2().Fixer("GreffeDesti", destinataire).Fixer("IdGroupNotif", Convert.ToString(n["NTFXML_ID_ACTRC"], CultureInfo.InvariantCulture)).Fixer("Deno", n["NomDemande"] as string ?? "")
+        return (xml, new ParametresV2().Fixer("GreffeDesti", destinataire).Fixer("IdGroupNotif", Convert.ToString(n["IdAction"], CultureInfo.InvariantCulture)).Fixer("Deno", n["NomDemande"] as string ?? "")
             .Fixer("NumGestion", (string)n["NumeroGestion"]!).Fixer("Siren", n["Siren"] as string ?? "???"));
     }
 
