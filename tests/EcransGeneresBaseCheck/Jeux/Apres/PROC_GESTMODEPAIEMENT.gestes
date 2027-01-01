@@ -18,7 +18,7 @@ Chèque | code CHQ · type CH · banque à associer · inactif · 5 encaissement
 Espèce | code ES · type ES · banque à associer · inactif · 2 encaissements du 10/03/2001 au 05/02/2024 | Inactifs | EnCours | []
 Autre (banc 12) | code L12AUT · type DIV · banque à associer · inactif · 1 encaissement le 10/06/2025 | Inactifs | EnCours | []
 Carte (banc 12) | code L12CB · type CB · banque BQ12 · 3 encaissements le {J+0} | Actifs | Validee | []
-Chèque (banc 12) | code L12CHQ · type CH · banque à associer · inactif · 5 encaissements du {J-40} au {J-5} | Inactifs | EnCours | []
+Chèque (banc 12) | code L12CHQ · type CH · banque à associer · inactif · 5 encaissements du {J-30} au {J-5} | Inactifs | EnCours | []
 Espèces (banc 12) | code L12ESP · type ES · banque BQ12 · 8 encaissements du {J-31} au {J+1} | Actifs | Validee | []
 Espèces rejet (banc 12) | code L12ESPJ · type ES · banque à associer · inactif · 1 encaissement le {J-7} | Inactifs | EnCours | []
 Non saisissable (banc 12) | code L12NS · type DIV · banque à associer · inactif · 1 encaissement le {J+0} | Inactifs | EnCours | []

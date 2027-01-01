@@ -1,0 +1,8 @@
+# La recherche n'a pas de période : elle trouve le rejet de PROC_REJET.sql toute l'année, même en janvier, quand l'ouverture (.attendu) ne le montre plus.
+texte: J12CHQ06
+lignes:
+Chèque J12CHQ06 | encaissé le {J-30} · 90,00 € · PAYEUR J12F · Provision insuffisante · destinataire à saisir | Chèques rejetés | AFaire | []
+---
+# Refus : un titre qui n'existe pas.
+critere: N° de titre = J12CHQ99
+lignes:

@@ -50,7 +50,7 @@ INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEM
     -- non comptabilise : le rejet le SUPPRIME avec sa ventilation (gestes, bloc 7)
     (2204001, 150.00, DATEADD(HOUR, 10, DATEADD(DAY, -10, @aujourdhui)), ''PAYEUR J12A'', ''J12CHQ01'', ''L12CHQ'', ''BANQUE J12'', NULL, NULL, NULL),
     -- comptabilise, deux ventilations dont une au client d attente : le rejet l ANNULE (gestes, bloc 8)
-    (2204002, 80.00, DATEADD(HOUR, 10, DATEADD(DAY, -40, @aujourdhui)), ''PAYEUR J12B'', ''J12CHQ02'', ''L12CHQ'', ''BANQUE J12'', DATEADD(DAY, -15, @aujourdhui), 2204901, ''G12-0002''),
+    (2204002, 80.00, DATEADD(HOUR, 10, DATEADD(DAY, -20, @aujourdhui)), ''PAYEUR J12B'', ''J12CHQ02'', ''L12CHQ'', ''BANQUE J12'', DATEADD(DAY, -15, @aujourdhui), 2204901, ''G12-0002''),
     -- ventile a un client en sommeil : liste, mais son rejet est refuse
     (2204003, 40.00, DATEADD(HOUR, 10, DATEADD(DAY, -5, @aujourdhui)), ''PAYEUR J12C'', ''J12CHQ03'', ''L12CHQ'', ''BANQUE J12'', NULL, NULL, NULL),
     -- ECARTE : pas un cheque -- jumeau retenu 2204003
@@ -58,7 +58,7 @@ INSERT INTO v2.ENCAISSEMENT (ENCMT_ID_ENCMT, ENCMT_MONTANT, ENCMT_DATE_ENCAISSEM
     -- ventile a une affaire verrouillee : liste, mais son rejet est refuse
     (2204005, 25.00, DATEADD(HOUR, 10, DATEADD(DAY, -8, @aujourdhui)), ''PAYEUR J12E'', ''J12CHQ05'', ''L12CHQ'', ''BANQUE J12'', NULL, NULL, NULL),
     -- ECARTE : deja rejete (le rejet 2204401 au meme titre, meme date, meme montant) -- jumeau retenu 2204005
-    (2204006, 90.00, DATEADD(HOUR, 10, CONVERT(datetime, IIF(DATEADD(DAY, -30, @aujourdhui) < DATEFROMPARTS(YEAR(@aujourdhui), 1, 1), DATEFROMPARTS(YEAR(@aujourdhui), 1, 1), DATEADD(DAY, -30, @aujourdhui)))), ''PAYEUR J12F'', ''J12CHQ06'', ''L12CHQ'', ''BANQUE J12'', NULL, NULL, NULL);
+    (2204006, 90.00, DATEADD(HOUR, 10, DATEADD(DAY, -30, @aujourdhui)), ''PAYEUR J12F'', ''J12CHQ06'', ''L12CHQ'', ''BANQUE J12'', NULL, NULL, NULL);
 INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_PYEUR, VENTI_ID_ENCMT, VENTI_ID_AFFRE, VENTI_ID_CLIEN, VENTI_MONTANT, VENTI_DATE_VENTILATION) VALUES
     (2204101, NULL, 2204001, 2204301, 2204201, 150.00, DATEADD(DAY, -10, @aujourdhui)),
     (2204102, NULL, 2204002, 2204301, 2204201, 50.00, DATEADD(DAY, -20, @aujourdhui)),
@@ -67,6 +67,6 @@ INSERT INTO v2.VENTILATION (VENTI_ID_VENTI, VENTI_ID_PYEUR, VENTI_ID_ENCMT, VENT
     (2204105, NULL, 2204005, 2204302, 2204201, 25.00, DATEADD(DAY, -8, @aujourdhui));
 INSERT INTO v2.ENCAISSEMENT_RECUS_REJETES (ENCRR_ID_ENCRR, ENCRR_NUM_TITRE, ENCRR_DATE_CREATION, ENCRR_DATE_ENCMT, ENCRR_MONTANT, ENCRR_RAISON_REJET,
     ENCRR_DESIGNATION_PAYEUR) VALUES
-    (2204401, ''J12CHQ06'', DATEADD(DAY, -25, @aujourdhui), DATEADD(HOUR, 10, CONVERT(datetime, IIF(DATEADD(DAY, -30, @aujourdhui) < DATEFROMPARTS(YEAR(@aujourdhui), 1, 1), DATEFROMPARTS(YEAR(@aujourdhui), 1, 1), DATEADD(DAY, -30, @aujourdhui)))), 90.00, ''Provision insuffisante'', ''PAYEUR J12F'');
+    (2204401, ''J12CHQ06'', DATEADD(DAY, -25, @aujourdhui), DATEADD(HOUR, 10, DATEADD(DAY, -30, @aujourdhui)), 90.00, ''Provision insuffisante'', ''PAYEUR J12F'');
 ',
     N'@aujourdhui datetime', @aujourdhui;

@@ -293,7 +293,7 @@ valeur: Passage CFE › Lieu de signature = Grenoble
 valeur: Passage CFE › Correspondance = Premier dirigeant
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-contient: Immatriculation enregistrée dans la base du greffe : dossier 2026 B
+contient: Immatriculation enregistrée dans la base du greffe : dossier {AN} B
 contient: IMMAT12 HOLDING ALPHA (SIREN 111 001 202)
 contient: 2 dirigeants dont 2 personnes morales (représentant permanent : MR LEMAIRE Paul Henri)
 contient: 2 bénéficiaires effectifs

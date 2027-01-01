@@ -32,7 +32,7 @@ valeur: Activité › Activité déclarée = Négoce de bois.
 valeur: Activité › Code NAF = 4673A
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-contient: Immatriculation secondaire enregistrée dans la base du greffe : dossier 2026 B
+contient: Immatriculation secondaire enregistrée dans la base du greffe : dossier {AN} B
 contient: de SCIERIE DU VERCORS (SIREN 340 100 023, immatriculation principale au greffe 6901), demande D2634001001 validée
 contient: évènements ISCRB et OETSC
 contient: articles 26-RCIPM, 26-40, 26-47, 26-49
