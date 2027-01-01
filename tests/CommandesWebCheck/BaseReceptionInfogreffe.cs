@@ -562,7 +562,7 @@ internal static class BancReceptionInfogreffe
             var lues = new Dictionary<int, List<string>>();
             await using var cmd = new SqlCommand(Export(s, adresses), c) { CommandTimeout = 600 };
             await using var r = await cmd.ExecuteReaderAsync();
-            while (await r.ReadAsync()) { if (!lues.TryGetValue(r.GetInt32(0), out var l)) lues[r.GetInt32(0)] = l = []; l.Add(Normaliser(s.Length > 0 ? r.GetString(2) : DeRigDev(r.GetString(2)))); }
+            while (await r.ReadAsync()) { if (!lues.TryGetValue(r.GetInt32(0), out var l)) lues[r.GetInt32(0)] = l = []; l.Add(s.Length > 0 ? Normaliser(r.GetString(2)) : SousSaForme(Normaliser(DeRigDev(r.GetString(2))))); }
             return lues;
         }
         // Ce que RIG_DEV change a une ligne APRES la reception, ou parce qu'il est une copie d'essai du greffe 3801 et non le greffe 3801 :
@@ -572,6 +572,10 @@ internal static class BancReceptionInfogreffe
         //   - CMDWB_CODE_GREFFE : le code de cette copie d'essai ;
         //   - DMND_EN_COURS : 1 sur les 108 demandes ouvertes du 03/12/2026, la version de RIG v2 suivie ici (son mode d'emploi, § 1) ; 0 avant elle.
         static string DeRigDev(string l) => Regex.Replace(Regex.Replace(Regex.Replace(l, @"^(EDT (?:[^|]*\|){8}\d)\d", "${1}1").Replace(";codeGreffeVidiged=" + Greffe, ""), "NOMBRE_LIGNE_SQL=\"\\d+\"", "NOMBRE_LIGNE_SQL=\"2\"").Replace("|Q|0|CMD_WEB|", "|Q|1|CMD_WEB|"), @"^WEB \d{4}\|", $"WEB {Greffe}|");
+        // Le bordereau : RIG v2 range sa requete SQL entiere, la V3 sa forme et le numero de commande (lot 34 du plan-ed72ac5b). Seule cette requete exacte, aux blancs pres, est traduite.
+        static string SousSaForme(string l) => Regex.Replace(l, "REQUETE_SQL=(select .*?'NUMERO_COMMANDE'\\)\\s*=\\s*'([^']*)')", m => new[] { true, false }.Any(ordonnance => SansBlancs(m.Groups[1].Value) == SansBlancs(DocumentsCommande.RequeteBordereauV2(m.Groups[2].Value, ordonnance)))
+            ? "REQUETE_SQL=" + DocumentsCommande.FormeBordereau + m.Groups[2].Value : m.Value, RegexOptions.IgnoreCase);
+        static string SansBlancs(string s) => Regex.Replace(s, @"\s+", "").ToUpperInvariant();
         // Le XML des parametres se compare attribut par attribut.
         static string Normaliser(string l) => l.IndexOf("<PARAMETRES ", StringComparison.Ordinal) is >= 0 and var i ? l[..i] + string.Join(";", XElement.Parse(l[i..]).Attributes().Select(a => a.Name + "=" + Regex.Replace(a.Value, @"\s+", " ").Trim()).Order(StringComparer.Ordinal)) : l;
         static string SansAccent(string s) => string.Concat(s.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
