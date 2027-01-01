@@ -37,7 +37,7 @@ internal static partial class LiensDuJeu
         [
             Texte("DBDRC_NUM_GESTION", "NumeroGestion", "varchar(10)"), Texte("DBDRC_NUM_SIREN", "Siren", "varchar(9)"), ("DBDRC_CODE_PROCESSUS", "CAST(f.CodeProcessus AS varchar(40))", "CodeProcessus", "ISNULL(i.DBDRC_CODE_PROCESSUS, '')"),
             ("DBDRC_ETAT", "CAST(CASE f.Etat WHEN N'ATraiter' THEN '1' WHEN N'AEnvoyer' THEN '2' WHEN N'Envoye' THEN '3' ELSE '2Z' END AS varchar(2))", "Etat", "CASE i.DBDRC_ETAT WHEN '1' THEN N'ATraiter' WHEN '2' THEN N'AEnvoyer' WHEN '3' THEN N'Envoye' ELSE N'Ecarte' END"),
-            Valeur("DBDRC_ID_TRANSMISSION", "NumeroFichier"), ("DBDRC_AVIS", "CAST(f.Texte AS varchar(max))", "Texte", "i.DBDRC_AVIS"), Moment("DBDRC_DATE_ENVOI", "EnvoyeLe"),
+            ("DBDRC_ID_TRANSMISSION", "CAST(f.NumeroFichier AS int)", "NumeroFichier", "i.DBDRC_ID_TRANSMISSION"), ("DBDRC_AVIS", "CAST(f.Texte AS varchar(max))", "Texte", "i.DBDRC_AVIS"), Moment("DBDRC_DATE_ENVOI", "EnvoyeLe"),
         ], [("Nature", "N'Rcs'"), ("IdDossier", DossierDuNumero("DBDRC_NUM_GESTION"))]),
 
         // L'avis envoye porte un numero de fichier : sans numero, il est a envoyer, comme RIG v2 le lisait.
