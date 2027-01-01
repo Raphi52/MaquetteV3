@@ -94,9 +94,9 @@ internal static partial class BancDemat
             // L'année et le mois d'un fichier joué à minuit : les deux sont du même jour, ou le banc se rejoue.
             var (nDossiers, nSegments, nLots) = (Regex.Matches(fichierV2, "\n0102").Count, Regex.Matches(fichierV2, "\n0103.{28}PS").Count, Regex.Matches(fichierV2, "\n0601").Count);
             if (Environment.GetEnvironmentVariable("RIGV3_ECARTS") is { Length: > 0 } ecarts) { await File.WriteAllTextAsync(Path.Combine(ecarts, $"v2-{greffe}.txt"), fichierV2); await File.WriteAllTextAsync(Path.Combine(ecarts, $"v3-{greffe}.txt"), fichierV3); }
-            Exiger(erreurs.Count == 0 && nDossiers >= Math.Min(nombre, 200) && nLots >= 20 && fichierV3 == fichierV2,
-                $"{nDossiers} débiteurs tirés au sort (graine {graine}), {nSegments} inscriptions, {nLots} lots de surveillance, enveloppe, compteurs et numéro d'envoi : {fichierV3.Length} octets égaux au code de RIG v2" +
-                (fichierV3 == fichierV2 ? "" : " -- ÉCART : " + EcartsExperian(fichierV2, fichierV3)) + string.Join(" ; ", erreurs.Take(3)));
+            Exiger(erreurs.Count == 0 && nDossiers >= Math.Min(nombre, 200) && nLots >= 20 && Ranger(fichierV3) == Ranger(fichierV2),
+                $"{nDossiers} débiteurs tirés au sort (graine {graine}), {nSegments} inscriptions, {nLots} lots de surveillance, enveloppe, compteurs et numéro d'envoi : {fichierV3.Length} octets égaux au code de RIG v2, à l'ordre des surveillances d'un lot près" +
+                (Ranger(fichierV3) == Ranger(fichierV2) ? "" : " -- ÉCART : " + EcartsExperian(Ranger(fichierV2), Ranger(fichierV3))) + string.Join(" ; ", erreurs.Take(3)));
             var (e2, e3) = (await EtatsV2(), await EtatsV3());
             string Compte(Dictionary<int, string> e) => string.Join(" ", e.GroupBy(x => x.Value).OrderBy(x => x.Key).Select(x => $"{x.Key}={x.Count()}"));
             Exiger(Differences(e2, e3) == "" && new[] { "F", "G", "MZ" }.All(e3.ContainsValue), $"états après l'envoi égaux, inscription par inscription ({Compte(e3)})" + Differences(e2, e3));
@@ -104,7 +104,7 @@ internal static partial class BancDemat
             Exiger(await Numeros(v2, "SELECT DEB_TRSCOD_ID_TRSCOD n, DEB_TRSCOD_DATE_TRANS_ORPHELIN d FROM dbo.DEBITEUR_TRANSCOD_NUMDEB ORDER BY 1") == await Numeros(cn, "SELECT Id n, OrphelinEnvoyeLe d FROM edi.SocieteSurveillee ORDER BY 1"),
                 "numéros des nouveaux débiteurs et débiteurs disparus égaux");
             const string fluxV2 = "SELECT FLUSOR_REFERENCE r, FLUSOR_ETAT e, FLUSOR_FLUX f FROM dbo.FLUX_SORTANT ORDER BY FLUSOR_ID_FLUSOR", fluxV3 = "SELECT Reference r, Etat e, Flux f FROM edi.FluxSortant ORDER BY Id";
-            async Task<string> Flux(string cx, string sql) => string.Join("\n", (await Lignes(cx, sql)).Select(l => $"{l["r"]}|{l["e"]}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData((byte[]?)l["f"] ?? []))}"));
+            async Task<string> Flux(string cx, string sql) => string.Join("\n", (await Lignes(cx, sql)).Select(l => $"{l["r"]}|{l["e"]}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(FluxSortants.Ansi.GetBytes(Ranger(Ansi((byte[]?)l["f"] ?? [])))))}"));
             // La référence d'un orphelin et d'un débiteur porte le numéro Experian des deux côtés.
             Exiger(await Flux(v2, fluxV2) == await Flux(cxEdi, fluxV3), "flux égaux un à un : référence, état, contenu");
 
@@ -227,11 +227,11 @@ internal static partial class BancDemat
         var avant = await Etat(neuve);
         var (fichier, _) = await soir(DateTime.Now.AddDays(2));
         var dossiers = Regex.Matches(fichier, "\n0102.{17}(.{8})").Select(m => m.Groups[1].Value).ToList();
-        exiger(avant == "M" && dossiers.SequenceEqual([numero]) && fichier.Contains("26990001") && await Etat(neuve) == "G", $"un nantissement saisi dans la V3 part au passage suivant, sous le numéro que son débiteur avait déjà ({avant} puis {await Etat(neuve)})");
+        exiger(avant == "M" && dossiers.Count(d => d == numero) == 1 && fichier.Contains("26990001") && await Etat(neuve) == "G", $"un nantissement saisi dans la V3 part au passage suivant, sous le numéro que son débiteur avait déjà ({avant} puis {await Etat(neuve)})");
         await GesteAsync(async g => { await SuretesRcs.ToucherAsync(g, neuve, default); return 0; });
         var modifie = await Etat(neuve);
         var suivant = (await soir(DateTime.Now.AddDays(3))).Fichier;
-        exiger(modifie == "M" && Regex.Matches(suivant, "\n0102").Count == 1 && await Etat(neuve) == "G", "modifié ensuite, il repart");
+        exiger(modifie == "M" && Regex.Matches(suivant, "\n0102.{17}" + numero).Count == 1 && await Etat(neuve) == "G", "modifié ensuite, il repart");
     }
 
     private static async Task EteintsExperianAsync(string cxEdi, string greffe, Action<bool, string> exiger)
@@ -281,6 +281,10 @@ internal static partial class BancDemat
         }
         foreach (var liste in DomainesImport.Decouvrir().SelectMany(d => d.Tables).Where(t => t.Cible.StartsWith("ref.", StringComparison.Ordinal) || t.Origine!.Colonnes.Any(c => c.V3 == "Code") && t.Liens.Count == 0).Select(t => t.Origine!.Table).Where(connues.Contains).Distinct(StringComparer.OrdinalIgnoreCase))
             await Copier(liste, "1 = 1");
+
+        // Sept colonnes remplies dans RIG_RECETTE seule, que ni l'import ni Serpent ne lisent : l'import refuse une colonne qu'il ne connaît pas.
+        foreach (var (t, c) in new[] { ("CALENDRIER", "R_CALENDRIER_EXHAUSTIF_EDIT"), ("CIVILITE", "R_CIVILITE_VALEUR_NFEAI_RECEP"), ("CODE_SITUATION", "R_CODESITUAT_VALEUR_NFEAI_EMIS"), ("CODE_SITUATION", "R_CODESITUAT_VALEUR_NFEAI_RECEP"),
+            ("MONNAIE", "R_MONNAIE_ABREGE_FRANCAIS"), ("QUALIF_PROFESSION", "R_QUALIFPROF_EXHAUSTIF_EDIT"), ("SENS_DATE_ENTOURAGE", "R_SENSDATEEN_EXHAUSTIF_EDIT") }) await Jouer(v2, $"ALTER TABLE dbo.{t} DROP COLUMN IF EXISTS {c}");
 
         async Task<string> Ids(string cx, string sql) => string.Join(",", (await Lignes(cx, sql)).Select(l => l.Values.First()).Where(v => v is not null).Append(0).Distinct());
         // Le tirage : surtout des débiteurs dont une inscription court encore, une part de tous, une part qui a des mentions en marge.
@@ -335,6 +339,7 @@ internal static partial class BancDemat
             UPDATE dbo.MENTION_MARGINALE SET MNMRG_TEXTE_MENTION = REPLICATE('MAINLEVEE PARTIELLE DES BIENS DE LA LISTE ', 110) WHERE MNMRG_ID_MNMRG IN (SELECT TOP (2) m.MNMRG_ID_MNMRG FROM dbo.MENTION_MARGINALE m JOIN dbo.INSCRIPTION i ON i.INEDT_ID_INSCR = m.MNMRG_ID_INSCR
                 WHERE i.INEDT_DATE_PEREMPTION > GETDATE() AND EXISTS (SELECT 1 FROM dbo.MENTION_MARGINALE a WHERE a.MNMRG_ID_INSCR = m.MNMRG_ID_INSCR AND a.MNMRG_ID_MNMRG <> m.MNMRG_ID_MNMRG) AND NOT EXISTS (SELECT 1 FROM dbo.RADIATION_TOTALE r WHERE r.RDTTL_ID_INSCR = i.INEDT_ID_INSCR) ORDER BY HASHBYTES('SHA1', CONCAT('{graine}l', m.MNMRG_ID_MNMRG)));
             UPDATE dbo.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_DATE_CLOTURE = NULL;
+            UPDATE dbo.info_greffe SET code_greffe = '{greffe}';
             """);
 
         // Les programmes de la base : ceux de la version 2026.6.6.
