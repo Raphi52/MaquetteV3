@@ -26,11 +26,6 @@ public sealed class SondeRecommandes : ISondeEcran
     public string Code => EcranRecommandes.Code;
 
     public string? Jeu => $"""
-        IF OBJECT_ID('v2.LRAR_INFOS') IS NULL
-            CREATE TABLE v2.LRAR_INFOS (LRARI_NUM_LRAR varchar(50) NOT NULL PRIMARY KEY, LRARI_DATE_RECEPTION datetime NULL, LRARI_TYPE varchar(10) NOT NULL,
-                LRARI_TYPE_DATE varchar(20) NULL, LRARI_SLN_CITATION bit NOT NULL DEFAULT (0));
-        IF OBJECT_ID('v2.PARAM_LRAR_INFOS') IS NULL
-            CREATE TABLE v2.PARAM_LRAR_INFOS (PRMLI_CODE varchar(20) NOT NULL PRIMARY KEY, PRMLI_LIBELLE varchar(100) NULL, PRMLI_A_GERER bit NOT NULL);
         IF OBJECT_ID('v2.DEMANDE_EDITION') IS NULL CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY);
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMND') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_DMND int NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DATE_CREATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DATE_CREATION datetime NULL;
@@ -52,11 +47,11 @@ public sealed class SondeRecommandes : ISondeEcran
 
         """))}
         EXEC sp_executesql N'
-        IF NOT EXISTS (SELECT 1 FROM v2.PARAM_LRAR_INFOS WHERE PRMLI_CODE = ''RECEPTION'')
-            INSERT INTO v2.PARAM_LRAR_INFOS (PRMLI_CODE, PRMLI_LIBELLE, PRMLI_A_GERER) VALUES (''RECEPTION'', N''Reçu le'', 1), (''NPAI'', N''NPAI reçu le'', 1),
+        IF NOT EXISTS (SELECT 1 FROM edi.TypeRetourRecommande WHERE Code = ''RECEPTION'')
+            INSERT INTO edi.TypeRetourRecommande (Code, Libelle, EstAGerer) VALUES (''RECEPTION'', N''Reçu le'', 1), (''NPAI'', N''NPAI reçu le'', 1),
                 (''PAS_ENVOYE'', N''Non envoyé le'', 0);
-        IF NOT EXISTS (SELECT 1 FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = ''{Numero}'')
-            INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES (''{Numero}'', ''LRAR'', 0);
+        IF NOT EXISTS (SELECT 1 FROM jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR = ''{Numero}'')
+            INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES (''{Numero}'', ''LRAR'', 0);
         IF NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_LRAR = ''{Numero}'')
         BEGIN
             DECLARE @id int = 800001;

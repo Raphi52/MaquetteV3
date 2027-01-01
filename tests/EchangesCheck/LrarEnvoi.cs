@@ -16,6 +16,7 @@ internal static class BancEnvoiLrar
         const string greffe = "3801";
         await using var baseTest = await BaseJetable.CreerAsync("LrarPlieuse");
         await Migrateur.AppliquerAsync(baseTest.Connexion, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Base/migrations")));
+        await LiensDuJeu.DemandesAsync(baseTest.Connexion);
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Echanges:LrarEnvoi:Greffe"] = greffe
@@ -46,12 +47,12 @@ internal static class BancEnvoiLrar
         }
         async Task<bool> Aucun() => await Nombre("""
             SELECT (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE)+(SELECT COUNT(*) FROM dbo.IMP_FICHIER)
-              +(SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE IS NOT NULL)
+              +(SELECT COUNT(*) FROM jeu.LettreSuivieV2 WHERE LRARI_ID_ENVELOPPE IS NOT NULL)
               +(SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='E')
               +(SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_ETAT_EDT='E')
             """) == 0;
         // Deux préparations ensemble, et une lettre validée entre les deux : la seconde la numérote pendant que la première remet ses plis au centre.
-        // La numérotation écrivait v2.LRAR_INFOS puis v2.DEMANDE_EDITION, la remise prend les deux dans l'ordre inverse : SQL Server en tuait une
+        // La numérotation écrivait le suivi de la lettre puis v2.DEMANDE_EDITION, la remise prend les deux dans l'ordre inverse : SQL Server en tuait une
         // (interblocage 1205, vu une fois sur cinq le 25/12/2026, conv-3144). Chaque étape est retenue à son tour, le croisement est donc certain.
         async Task DeuxPreparationsAsync()
         {
@@ -91,7 +92,7 @@ internal static class BancEnvoiLrar
             var lu = "";
             try { await Task.WhenAll(premiere, seconde); } catch (SqlException e) { lu = $"erreur {e.Number}"; }
             exiger(lu == "" && (await premiere).Recus + (await seconde).Recus == 1
-                && await Nombre("SELECT COUNT(*) FROM v2.DEMANDE_EDITION JOIN v2.LRAR_INFOS ON LRARI_NUM_LRAR=DMNED_NUM_LRAR WHERE DMNED_ID_DMNED=951 AND DMNED_PHASE_TRAITEMENT='E' AND LRARI_ID_ENVELOPPE IS NOT NULL OR DMNED_ID_DMNED=961 AND DMNED_NUM_LRAR='EDT0000000961' AND LRARI_ID_ENVELOPPE IS NULL") == 2,
+                && await Nombre("SELECT COUNT(*) FROM v2.DEMANDE_EDITION JOIN jeu.LettreSuivieV2 ON LRARI_NUM_LRAR=DMNED_NUM_LRAR WHERE DMNED_ID_DMNED=951 AND DMNED_PHASE_TRAITEMENT='E' AND LRARI_ID_ENVELOPPE IS NOT NULL OR DMNED_ID_DMNED=961 AND DMNED_NUM_LRAR='EDT0000000961' AND LRARI_ID_ENVELOPPE IS NULL") == 2,
                 $"LRAR : une lettre validée pendant la remise, deux préparations ensemble, aucun interblocage{(lu == "" ? "" : $" ({lu})")}");
         }
         var a = Pdf(3);
@@ -156,11 +157,11 @@ internal static class BancEnvoiLrar
         try { await Passer(); } catch (InvalidOperationException e) when (e.Message.Contains("non confirmée")) { referenceAlteree = true; }
         exiger(referenceAlteree && await Aucun(), "LRAR : référence client modifiée au centre, aucune émission");
         await Sql("DROP TRIGGER dbo.ChangerReference");
-        await Sql("CREATE TRIGGER v2.Panne ON v2.LRAR_INFOS AFTER INSERT AS THROW 51020,'Panne après réception',1;");
+        await Sql("CREATE TRIGGER edi.Panne ON edi.LettreRecommandee AFTER INSERT AS THROW 51020,'Panne après réception',1;");
         bool panne = false;
         try { await Passer(); } catch (SqlException e) when (e.Number == 51020) { panne = true; }
         exiger(panne && await Aucun(), "LRAR : panne après réception avant rattachement du numéro, ni pli perdu ni état orphelin");
-        await Sql("DROP TRIGGER v2.Panne");
+        await Sql("DROP TRIGGER edi.Panne");
         await Sql("UPDATE jeu.DemandeV2 SET DMND_CODE_PROSS='TEST',DMND_DATE_VALIDATION='20200101' WHERE DMND_ID_DMND=3");
         var passages = await Task.WhenAll(Passer(), Passer());
         exiger(passages.Sum(x => x.Recus) == 4 && passages.All(x => x.Attente.Count == 0)
@@ -173,7 +174,7 @@ internal static class BancEnvoiLrar
                     IFIC_NUM_ORDRE,IFIC_FICHIER_ID,IFIC_FICHIER_PDF,IFIC_NB_PAGE,
                     CASE WHEN l.LGEDT_ID_LGEDT IS NULL THEN d.DMNED_PHASE_TRAITEMENT ELSE l.LGEDT_ETAT_EDT+l.LGEDT_ETAT END,
                     d.DMNED_NUM_LRAR, IFIC_FICHIER_TYPE_FICHIER_RIG, IENV_CIP_REF_CLIENT
-                FROM v2.LRAR_INFOS JOIN dbo.IMP_ENVELOPPE ON LRARI_ID_ENVELOPPE=IENV_ID_IMP_ENVELOPPE
+                FROM jeu.LettreSuivieV2 JOIN dbo.IMP_ENVELOPPE ON LRARI_ID_ENVELOPPE=IENV_ID_IMP_ENVELOPPE
                 JOIN dbo.IMP_FICHIER ON IFIC_ID_IMP_ENVELOPPE=IENV_ID_IMP_ENVELOPPE
                 LEFT JOIN v2.DEMANDE_EDITION d ON IFIC_FICHIER_TYPE_FICHIER_RIG='DemandeEdition' AND DMNED_ID_DMNED=IFIC_FICHIER_ID
                 LEFT JOIN v2.LIGNE_EDITION l ON IFIC_FICHIER_TYPE_FICHIER_RIG='LigneEdition' AND LGEDT_ID_LGEDT=IFIC_FICHIER_ID
@@ -258,7 +259,7 @@ internal static class BancEnvoiLrar
         exiger(affaire.Ids.SequenceEqual([91,92]) && affaire.Numero == "EDT0000000091" && affaire.Adresse == "91#|3801#|TEST J|RUE J"
             && await Nombre("""
                 SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE JOIN dbo.IMP_FICHIER ON IFIC_ID_IMP_ENVELOPPE=IENV_ID_IMP_ENVELOPPE
-                JOIN v2.LRAR_INFOS ON LRARI_ID_ENVELOPPE=IENV_ID_IMP_ENVELOPPE WHERE LRARI_NUM_LRAR='EDT0000000091'
+                JOIN jeu.LettreSuivieV2 ON LRARI_ID_ENVELOPPE=IENV_ID_IMP_ENVELOPPE WHERE LRARI_NUM_LRAR='EDT0000000091'
                   AND IENV_BLOC_ADRESSE='91#|3801#|TEST J|RUE J' AND IFIC_FICHIER_ID=91+IFIC_NUM_ORDRE
                 """) == 2, "LRAR : le traitement planifié regroupe par affaire et dossier comme la V2");
         // Deux ordonnances validées le même jour pour la même personne : deux plis, jamais un seul (OPE_TABLOT2.cs:718-760). Le numéro sépare
@@ -278,12 +279,12 @@ internal static class BancEnvoiLrar
         exiger(await Nombre("""
             SELECT COUNT(*) FROM (VALUES(931,'EDT0000000931'),(932,'EDT0000000931'),(933,'EDT0000000933'),(941,'EDT0000000941'),(942,NULL)) t(id,n)
             JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMNED=id AND ISNULL(DMNED_NUM_LRAR,'')=ISNULL(n,'')
-            """) == 5 && await Nombre("SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR IN ('EDT0000000931','EDT0000000933','EDT0000000941') AND LRARI_TYPE='CIPREMIUM_LRAR' AND LRARI_ID_ENVELOPPE IS NULL") == 3,
+            """) == 5 && await Nombre("SELECT COUNT(*) FROM jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR IN ('EDT0000000931','EDT0000000933','EDT0000000941') AND LRARI_TYPE='CIPREMIUM_LRAR' AND LRARI_ID_ENVELOPPE IS NULL") == 3,
             "LRAR : un numéro par demande et par destinataire, partagé par ses pièces, posé une fois, jamais sur une lettre simple");
         await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT='P',DMNED_NUM_GROUPE='G',DMNED_NUM_DOCUMENT_EDITION='B' WHERE DMNED_ID_DMNED BETWEEN 931 AND 942");
         var separes = TemoinPlieuse.Importer(cn, greffe, 2, "AMIJUD", "BLOC_ADRESSE_DESTINATAIRE");
         exiger((await Passer()).Recus == 3 && separes.Select(p => $"{p.Numero}:{string.Join('+', p.Ids)}").Order().SequenceEqual(["EDT0000000931:931+932", "EDT0000000933:933", "EDT0000000941:941"])
-            && await Nombre("SELECT COUNT(*) FROM v2.LRAR_INFOS JOIN dbo.IMP_FICHIER ON IFIC_ID_IMP_ENVELOPPE=LRARI_ID_ENVELOPPE WHERE LRARI_NUM_LRAR='EDT0000000931' AND IFIC_FICHIER_ID IN (931,932)") == 2,
+            && await Nombre("SELECT COUNT(*) FROM jeu.LettreSuivieV2 JOIN dbo.IMP_FICHIER ON IFIC_ID_IMP_ENVELOPPE=LRARI_ID_ENVELOPPE WHERE LRARI_NUM_LRAR='EDT0000000931' AND IFIC_FICHIER_ID IN (931,932)") == 2,
             "LRAR : deux ordonnances du même jour pour la même personne font deux plis, comme la V2");
         await DeuxPreparationsAsync();
         await Sql("UPDATE dbo.RIG_PARAMETRE SET PARAM_VALEUR_TEXT='AFFAIRE_DOSSIER_RCS' WHERE PARAM_VALEUR_STRING='AMIJUD'");
@@ -340,7 +341,7 @@ internal static class BancEnvoiLrar
                    DMNED_IMPRESSION,DMNED_NOMBRE_EXEMPLAIRE,DMNED_RECTO_VERSO,DMNED_TYPE_PAPIER,DMNED_ID_DMNED_REEDITEE,
                    DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_CODE_PROCESSUS
                 FROM {source}.v2.DEMANDE_EDITION JOIN #reference ON id=DMNED_ID_DMNED;
-                INSERT v2.LRAR_INFOS SELECT DMNED_NUM_LRAR,'CIPREMIUM_LRAR',0,NULL,NULL,NULL
+                INSERT jeu.LettreSuivieV2 (LRARI_NUM_LRAR,LRARI_TYPE) SELECT DMNED_NUM_LRAR,'CIPREMIUM_LRAR'
                 FROM v2.DEMANDE_EDITION JOIN #reference ON id=DMNED_ID_DMNED;
                 INSERT v2.MAQUETTE SELECT DISTINCT MQTT_CODE_MAQUETTE,MQTT_ENTETE_FORMAT_PLIEUSE
                 FROM {source}.v2.MAQUETTE JOIN {source}.v2.DEMANDE_EDITION ON DMNED_CODE_MAQUETTE=MQTT_CODE_MAQUETTE JOIN #reference ON id=DMNED_ID_DMNED;
@@ -365,7 +366,7 @@ internal static class BancEnvoiLrar
                        DMNED_NUM_LRAR, DMNED_PHASE_TRAITEMENT, id, IENV_CIP_REF_CLIENT
                 FROM #reference JOIN v2.DEMANDE_EDITION ON id=DMNED_ID_DMNED
                 JOIN v2.GED_RIG ON DMNED_NUM_DOCUMENT_EDITION=GDRG_NUM_DOCUMENT
-                JOIN v2.LRAR_INFOS ON LRARI_NUM_LRAR=DMNED_NUM_LRAR
+                JOIN jeu.LettreSuivieV2 ON LRARI_NUM_LRAR=DMNED_NUM_LRAR
                 JOIN dbo.IMP_ENVELOPPE ON LRARI_ID_ENVELOPPE=IENV_ID_IMP_ENVELOPPE
                 JOIN dbo.IMP_FICHIER ON IFIC_ID_IMP_ENVELOPPE=IENV_ID_IMP_ENVELOPPE AND IFIC_FICHIER_ID=id
                 """, cn);
@@ -412,8 +413,6 @@ internal static class BancEnvoiLrar
         CREATE TABLE v2.MAQUETTE(MQTT_CODE_MAQUETTE varchar(100) PRIMARY KEY,MQTT_ENTETE_FORMAT_PLIEUSE bit);
         CREATE TABLE v2.GED_RIG(GDRG_NUM_DOCUMENT varchar(40) PRIMARY KEY,GDRG_FICHIER image,GDRG_FICHIER_PDF image,
             GDRG_NOM_FICHIER varchar(100),GDRG_DATE_FICHIER_PDF datetime,GDRG_DATE_ARCHIVAGE datetime);
-        CREATE TABLE v2.LRAR_INFOS(LRARI_NUM_LRAR varchar(13) PRIMARY KEY,LRARI_TYPE varchar(15),LRARI_SLN_CITATION bit NOT NULL,
-            LRARI_ID_ENVELOPPE int,LRARI_SMARTDATA varchar(80),LRARI_ID_PLI_CIP char(14));
         CREATE TABLE v2.FILE_EDITION(FLEDT_ID_FLEDT int PRIMARY KEY,FLEDT_NOM_RIG varchar(30));
         CREATE TABLE v2.TRAITEMENT_EDITION(TRTED_ID_TRTED int PRIMARY KEY,TRTED_ID_FLEDT int,TRTED_FIN_TRANSMISSION bit);
         CREATE TABLE v2.INFO_DESTINATAIRE(INFDS_ID_INFDS int PRIMARY KEY,INFDS_ID_TRTED int,INFDS_MODE_ENVOI int,INFDS_LOT_TRANSMIS bit,
@@ -459,7 +458,7 @@ internal static class BancEnvoiLrar
             (16,4,'AMIJUD','G','PT',2,64,'TEST C','RUE C',NULL,'ENTETE','B',1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
             (17,5,'AMIJUD','G','P',1,8,'TEST D','RUE D',NULL,'ENTETE','B',1,1,0,'NORMAL',NULL,NULL,NULL,NULL),
             (18,5,'AUTRE','Z','P',1,64,'TEST E','RUE E',NULL,'ENTETE','A',1,1,0,'NORMAL',NULL,NULL,NULL,NULL);
-        INSERT v2.LRAR_INFOS VALUES('EDT0000000099','CIPREMIUM_LRAR',0,NULL,NULL,NULL);
+        INSERT jeu.LettreSuivieV2 (LRARI_NUM_LRAR,LRARI_TYPE) VALUES('EDT0000000099','CIPREMIUM_LRAR');
         INSERT v2.FILE_EDITION VALUES(3,'AMIDCA');
         INSERT v2.TRAITEMENT_EDITION VALUES(1,3,0),(2,3,1);
         INSERT v2.INFO_DESTINATAIRE VALUES(31,1,64,0,NULL,'TEST F','TEST F|| RUE F '),(32,1,64,0,'M','TEST G','RUE G'),

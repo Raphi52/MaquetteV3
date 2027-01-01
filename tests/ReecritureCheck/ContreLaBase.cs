@@ -188,7 +188,7 @@ static class ContreLaBase
             FROM rcs.Diligence AS g JOIN rcs.Relance AS r ON r.IdDiligence = g.Id LEFT JOIN rec.ActionRegistre AS a ON a.Id = g.IdActionRcs
             OUTER APPLY (SELECT TOP (1) de.DMNED_ID_DMNED, de.DMNED_NUM_LRAR FROM pcol.Evenement AS ev
                          JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_VALEUR_ID_SOURCE = ev.NumeroSource AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
-                         JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
+                         JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR AND l.TypeLettre IS NOT NULL
                          WHERE ev.IdInstance = r.IdInstance ORDER BY de.DMNED_ID_DMNED) AS pli
             ORDER BY CASE WHEN pli.DMNED_NUM_LRAR IS NULL THEN 1 ELSE 0 END, CASE WHEN r.IdInstance IS NULL THEN 1 ELSE 0 END, CASE WHEN g.IdParametreDiligence IS NULL THEN 1 ELSE 0 END, g.Id DESC
             """, cn);

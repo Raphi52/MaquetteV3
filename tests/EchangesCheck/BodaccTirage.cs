@@ -133,9 +133,11 @@ internal static class BancTirageBodacc
                 var fichier2 = (await B.Lignes(v2Edi.Connexion, $"SELECT FICSOR_NOM_FICHIER, FICSOR_FICHIER FROM FICHIER_SORTANT WHERE FICSOR_CODE_EDI = '{f.CodeEdi}' ORDER BY 1")).ToList();
                 var fichier3 = (await B.Lignes(commune.Connexion, $"SELECT Nom, Contenu FROM edi.FichierSortant WHERE CodeEdi = '{f.CodeEdi}' ORDER BY 1")).ToList();
                 var memesFichiers = fichier2.Count == 1 && fichier3.Count == 1 && Texte(fichier2[0][0]) == Texte(fichier3[0][0]) && Entrees(fichier2[0][1]).SequenceEqual(Entrees(fichier3[0][1]));
-                var (attendus, acceptes) = (f.ParBordereau ? bordereaux.Count : annonces[f].Count, flux3.Count(l => l[4] is not null));
+                // Un vieux depot de comptes sans type n'est pris d'aucun cote (BodaccCEdiSortant.cs:127) : il reste dans le tirage, et aucun flux ne doit le porter.
+                var sansType = f == AnnoncesBodacc.C ? await Ids($"SELECT BDCCR_ID_BDCRC FROM BODACC WHERE BDCCR_TYPE_BODACC IS NULL AND BDCCR_ID_BDCRC IN ({Liste(annonces[f])})") : [];
+                var (attendus, acceptes) = ((f.ParBordereau ? bordereaux.Count : annonces[f].Count) - sansType.Count, flux3.Count(l => l[4] is not null));
                 Exiger(flux2.Count == attendus && flux3.Count == attendus && differents.Count == 0 && memesFichiers && acceptes >= 20,
-                    $"{f.Libelle} : {attendus - differents.Count - Math.Abs(flux2.Count - flux3.Count)} sur {attendus} {(f.ParBordereau ? "bordereaux tires" : "annonces tirees")} au sort identiques a la V2 ({acceptes} dans le fichier, {attendus - acceptes} refuses des deux cotes), fichier {(memesFichiers ? "identique" : "DIFFERENT")}"
+                    $"{f.Libelle} : {attendus - differents.Count - Math.Abs(flux2.Count - flux3.Count)} sur {attendus} {(f.ParBordereau ? "bordereaux tires" : "annonces tirees")} au sort identiques a la V2 ({acceptes} dans le fichier, {attendus - acceptes} refuses des deux cotes{(sansType.Count > 0 ? $", {sansType.Count} sans type pris par aucun" : "")}), fichier {(memesFichiers ? "identique" : "DIFFERENT")}"
                     + (differents.Count == 0 ? "" : $" : {string.Join(" ; ", differents.Take(6))}"));
                 if (differents.Count > 0)
                     foreach (var (monde, flux) in new[] { ("V2", flux2), ("V3", flux3) })

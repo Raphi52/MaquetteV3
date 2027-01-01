@@ -469,6 +469,8 @@ static class Refonte
         ["pcol.CreanceRecue.DeclarePrivilegieNonEchu"] = "montant déclaré d'une créance reçue : lu sous son nom composé (CreancesPcV2.Declares), que ce relevé ne voit pas",
         ["pcol.CreanceRecue.DeclareChirographaireEchu"] = "montant déclaré d'une créance reçue : lu sous son nom composé (CreancesPcV2.Declares), que ce relevé ne voit pas",
         ["pcol.CreanceRecue.DeclareChirographaireNonEchu"] = "montant déclaré d'une créance reçue : lu sous son nom composé (CreancesPcV2.Declares), que ce relevé ne voit pas",
+        ["edi.LettreRecommandee.IdCollection"] = "l'envoi groupé d'une lettre : écrit par LettreDossier.cs sous le seul nom de la colonne, que ce relevé ne voit pas",
+        ["edi.LettreRecommandee.ComplementNom"] = "le complément du nom sur l'enveloppe : écrit par LettreDossier.cs sous le seul nom de la colonne, que ce relevé ne voit pas",
         ["pcol.Prevention.LienProcedure"] = "lien avec l'affaire principale, saisi sur 4 préventions de RIG_DEV : repris, aucun écran ne le montre encore",
         ["num.NumeroRendu.RenduLe"] = "date où le numéro a été rendu, posée par la base (DEFAULT) : trace d'un numéro légal",
         ["soc.ArchiveFiscale.ProduiteLe"] = "date de production de l'archive, posée par la base (DEFAULT) : trace exigée d'une archive fiscale",

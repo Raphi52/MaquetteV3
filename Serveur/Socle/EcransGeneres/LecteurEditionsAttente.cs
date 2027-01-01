@@ -123,7 +123,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///                    ET une ligne v2.DEMAT_CFEC porte ce document (CFEC_GUID_DOCUMENT, DematCFEC.cs:395-405).
 ///     3 MINUTE       type de document « JGTM » (casse comprise) et elle est la seule de sa source et de ce type (GetDemandeEditionDico
 ///                    :2519-2537 : DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, DMNED_TYPE_DOCUMENT).
-///     4 SCANNE       son recommande (DMNED_NUM_LRAR) a une ligne v2.LRAR_INFOS au type de retour pose, autre que PAS_ENVOYE
+///     4 SCANNE       son recommande (DMNED_NUM_LRAR) a un type de retour pose, autre que PAS_ENVOYE
 ///                    (LrarInfo.GetLrarInfoNonEnvoye, Edition\LrarInfo.cs:60-68) ; le message reprend ce type et la date de reception.
 ///     5 COFFRE_FORT  la case coffre cochee, ou une nature (DMNED_CODE_CFECP) ET un nom de coffre (DMNED_NOM_COFFRE_FORT).
 ///     6 TRIBUNAL     une ligne v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL de l'edition (TribunalDigital, DemandeEdition.cs:2936-2949).
@@ -230,7 +230,7 @@ internal static class LecteurEditionsAttente
 
     /// <summary>Les tables que la lecture cherche avant d'en lire une colonne (une base qui ne les porte pas -- un banc -- n'en lit rien).</summary>
     private static readonly string[] TablesCherchees =
-        ["DEMANDE_EDITION", "DEMAT_GEIDE_DDE_EDITION", "DEMAT_CFEC", "LRAR_INFOS", "DESTINATAIRE_INSTITUTIONNEL", "PARAMETRE_EDITION"];
+        ["DEMANDE_EDITION", "DEMAT_GEIDE_DDE_EDITION", "DEMAT_CFEC", "DESTINATAIRE_INSTITUTIONNEL", "PARAMETRE_EDITION"];
 
     /// <summary>Les demandes d'edition en attente du dossier (DMND_ID_DSRCS, GetIEDITION_VGEDByDossierRCS), avec le groupe d'impression
     /// de chacune (son lot et son imprimante, [GRP]), sa ligne Tribunal digital (la premiere, DETD_ID_DMNED) et ce que lisent les regles 1,
@@ -249,8 +249,8 @@ internal static class LecteurEditionsAttente
                {(regles.Depot is null ? SqlMemeDocument : "NULL")} AS SupMemeDocument,
                {(regles.Minute is null ? "e.DMNED_TYPE_DOCUMENT" : "NULL")} AS SupTypeDocument,
                {(regles.Minute is null ? SqlMinutes : "NULL")} AS SupMinutes,
-               {(regles.Scanne is null ? "l.LRARI_NUM_LRAR" : "NULL")} AS SupLrar, {(regles.Scanne is null ? "l.LRARI_TYPE_DATE" : "NULL")} AS SupLrarType,
-               {(regles.Scanne is null ? "l.LRARI_DATE_RECEPTION" : "NULL")} AS SupLrarDate,
+               {(regles.Scanne is null ? "l.Numero" : "NULL")} AS SupLrar, {(regles.Scanne is null ? "l.TypeRetour" : "NULL")} AS SupLrarType,
+               {(regles.Scanne is null ? "l.DateRetour" : "NULL")} AS SupLrarDate,
                {(regles.Courriel is null ? "e.DMNED_ID_EMAIL_ENVOYE" : "NULL")} AS SupCourriel,
                COUNT(*) OVER () AS Total
         FROM rcs.DemandeLiee AS d
@@ -273,8 +273,8 @@ internal static class LecteurEditionsAttente
         "NULLIF(e.DMNED_CODE_ENTITE_SOURCE, '') AND mm.DMNED_VALEUR_ID_SOURCE = NULLIF(e.DMNED_VALEUR_ID_SOURCE, '') " +
         "AND mm.DMNED_TYPE_DOCUMENT = e.DMNED_TYPE_DOCUMENT) END";
     private const string SqlLrar =
-        "OUTER APPLY (SELECT TOP (1) li.LRARI_NUM_LRAR, li.LRARI_TYPE_DATE, li.LRARI_DATE_RECEPTION FROM v2.LRAR_INFOS AS li " +
-        "WHERE li.LRARI_NUM_LRAR = NULLIF(e.DMNED_NUM_LRAR, '') AND li.LRARI_TYPE_DATE IS NOT NULL AND li.LRARI_TYPE_DATE <> 'PAS_ENVOYE') AS l";
+        "OUTER APPLY (SELECT TOP (1) li.Numero, li.TypeRetour, li.DateRetour FROM edi.LettreRecommandee AS li " +
+        "WHERE li.Numero = NULLIF(e.DMNED_NUM_LRAR, '') AND li.TypeLettre IS NOT NULL AND li.TypeRetour <> 'PAS_ENVOYE') AS l";
 
     /// <summary>Les editions en attente de l'affaire <paramref name="numero"/> au SIREN <paramref name="siren"/>, ce qui s'en retire, et ce
     /// qu'on peut lui ajouter ; non rattachee (aucune ligne, le motif) si la base n'a pas ce dossier RCS. <paramref name="estAmitel"/> :
@@ -490,7 +490,7 @@ internal static class LecteurEditionsAttente
         return new(Manque("DEMAT_GEIDE_DDE_EDITION.GEIDEDE_ID_DMNED"),
                    Manque("DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", "DEMAT_CFEC.CFEC_GUID_DOCUMENT"),
                    Manque("DEMANDE_EDITION.DMNED_TYPE_DOCUMENT", "DEMANDE_EDITION.DMNED_CODE_ENTITE_SOURCE", "DEMANDE_EDITION.DMNED_VALEUR_ID_SOURCE"),
-                   Manque("DEMANDE_EDITION.DMNED_NUM_LRAR", "LRAR_INFOS.LRARI_NUM_LRAR", "LRAR_INFOS.LRARI_TYPE_DATE", "LRAR_INFOS.LRARI_DATE_RECEPTION"),
+                   Manque("DEMANDE_EDITION.DMNED_NUM_LRAR"),
                    Manque("DEMANDE_EDITION.DMNED_ID_EMAIL_ENVOYE"));
     }
 

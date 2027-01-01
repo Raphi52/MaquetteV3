@@ -338,10 +338,10 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
     {
         var numero = p.Ligne ? $"IFD{p.Destinataire:D10}" : $"EDT{p.Id:D10}";
         await using var cmd = new SqlCommand("""
-            SELECT LRARI_NUM_LRAR,LRARI_TYPE,LRARI_ID_ENVELOPPE,LRARI_SMARTDATA,LRARI_ID_PLI_CIP
-            FROM v2.LRAR_INFOS WITH (UPDLOCK)
-            WHERE LRARI_NUM_LRAR=@numero OR LRARI_NUM_LRAR=@existant
-            ORDER BY CASE WHEN LRARI_NUM_LRAR=@existant THEN 0 ELSE 1 END
+            SELECT Numero AS LRARI_NUM_LRAR,TypeLettre AS LRARI_TYPE,IdEnveloppe,Timbre AS LRARI_SMARTDATA,IdPliCip AS LRARI_ID_PLI_CIP
+            FROM edi.LettreRecommandee WITH (UPDLOCK)
+            WHERE Numero IN (@numero, @existant) AND TypeLettre IS NOT NULL
+            ORDER BY CASE WHEN Numero=@existant THEN 0 ELSE 1 END
             """, cn, tx);
         cmd.Parameters.AddWithValue("@numero", numero);
         cmd.Parameters.AddWithValue("@existant", p.Numero ?? "");
@@ -356,10 +356,10 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
         string groupe, string file, DateTime date, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            IF EXISTS (SELECT 1 FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE=@id)
+            IF EXISTS (SELECT 1 FROM edi.LettreRecommandee WHERE IdEnveloppe=@id)
                 THROW 51000,'Numéro de pli déjà attribué',1;
-            UPDATE v2.LRAR_INFOS SET LRARI_ID_ENVELOPPE=@id WHERE LRARI_NUM_LRAR=@numero AND LRARI_ID_ENVELOPPE IS NULL;
-            IF @@ROWCOUNT=0 INSERT v2.LRAR_INFOS(LRARI_NUM_LRAR,LRARI_TYPE,LRARI_SLN_CITATION,LRARI_ID_ENVELOPPE)
+            UPDATE edi.LettreRecommandee SET IdEnveloppe=@id WHERE Numero=@numero AND TypeLettre IS NOT NULL AND IdEnveloppe IS NULL;
+            IF @@ROWCOUNT=0 INSERT edi.LettreRecommandee(Numero,TypeLettre,EstCitation,IdEnveloppe)
                 VALUES(@numero,'CIPREMIUM_LRAR',0,@id);
             """, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);

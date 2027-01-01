@@ -242,12 +242,12 @@ internal static partial class Programme
                 SELECT MQTT_NUM_DOCUMENT FROM {baseV3}.v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE=@modele
                 UNION SELECT ELMFS_NUM_DOCUMENT FROM {baseV3}.v2.ELEMENT_FUSION);
             SELECT TOP (0) * INTO v2.GROUPE_IMPRESSION FROM {baseV3}.v2.GROUPE_IMPRESSION;
-            SELECT TOP (0) * INTO v2.LRAR_INFOS FROM {baseV3}.v2.LRAR_INFOS;
+            SELECT TOP (0) * INTO edi.LettreRecommandee FROM {baseV3}.edi.LettreRecommandee;
             SELECT TOP (0) * INTO commun.RIG_PARAMETRE FROM {baseV3}.commun.RIG_PARAMETRE;
             DECLARE @sql nvarchar(max)='';
             SELECT @sql += 'CREATE SYNONYM '+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+' FOR '+QUOTENAME(@db)+'.'+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+';'
             FROM {baseV3}.sys.objects t JOIN {baseV3}.sys.schemas s ON s.schema_id=t.schema_id
-            WHERE t.type IN ('U','V') AND ((s.name='v2' AND t.name NOT IN ('DEMANDE_EDITION','GED_RIG','GROUPE_IMPRESSION','LRAR_INFOS'))
+            WHERE t.type IN ('U','V') AND ((s.name='v2' AND t.name NOT IN ('DEMANDE_EDITION','GED_RIG','GROUPE_IMPRESSION'))
                OR (s.name='ref' AND t.name <> 'InformationGreffe')
                OR s.name='pcol'
                OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
@@ -384,10 +384,10 @@ internal static partial class Programme
             "LRAR : deux passages concurrents, réédition et relance, une seule remise");
         await using var remise = new SqlCommand("""
             SELECT COUNT(*) FROM dbo.IMP_FICHIER f JOIN dbo.IMP_ENVELOPPE p ON p.IENV_ID_IMP_ENVELOPPE=f.IFIC_ID_IMP_ENVELOPPE
-            JOIN v2.LRAR_INFOS l ON l.LRARI_ID_ENVELOPPE=p.IENV_ID_IMP_ENVELOPPE
-            JOIN v2.DEMANDE_EDITION e ON e.DMNED_NUM_LRAR=l.LRARI_NUM_LRAR AND e.DMNED_ID_DMNED=f.IFIC_FICHIER_ID
-            WHERE e.DMNED_ID_DMNED=@id AND e.DMNED_PHASE_TRAITEMENT='E' AND l.LRARI_TYPE='CIPREMIUM_LRAR'
-              AND l.LRARI_NUM_LRAR=@numero AND f.IFIC_FICHIER_PDF=@pdf AND p.IENV_BLOC_ADRESSE=@adresse
+            JOIN edi.LettreRecommandee l ON l.IdEnveloppe=p.IENV_ID_IMP_ENVELOPPE
+            JOIN v2.DEMANDE_EDITION e ON e.DMNED_NUM_LRAR=l.Numero AND e.DMNED_ID_DMNED=f.IFIC_FICHIER_ID
+            WHERE e.DMNED_ID_DMNED=@id AND e.DMNED_PHASE_TRAITEMENT='E' AND l.TypeLettre='CIPREMIUM_LRAR'
+              AND l.Numero=@numero AND f.IFIC_FICHIER_PDF=@pdf AND p.IENV_BLOC_ADRESSE=@adresse
               AND (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE)=1 AND (SELECT COUNT(*) FROM dbo.IMP_FICHIER)=1 AND (SELECT COUNT(*) FROM v2.GED_RIG)=@total
             """, cn);
         remise.Parameters.AddWithValue("@id", id);

@@ -56,11 +56,11 @@ internal static class BordereauxRecommandes
         var plis = new List<BordereauLrar.Pli>();
         var filtre = choisis is { Count: > 0 } ? $" AND de.DMNED_ID_DMNED IN ({string.Join(", ", choisis.Select(i => i.ToString(CultureInfo.InvariantCulture)))})" : "";
         await using var cmd = new SqlCommand($"""
-            SELECT TOP ({PlisRefuses + 1}) de.DMNED_ID_DMNED, l.LRARI_NUM_LRAR, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
+            SELECT TOP ({PlisRefuses + 1}) de.DMNED_ID_DMNED, l.Numero AS LRARI_NUM_LRAR, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
                    ISNULL(CONVERT(varchar(5000), de.DMNED_BLOC_ADRESSE_DESTINATAIRE), '')
             FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-            WHERE l.LRARI_TYPE = 'LRAR' AND ISNULL(de.DMNED_RESUME, 0) = 0
+            INNER JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR
+            WHERE l.TypeLettre = 'LRAR' AND ISNULL(de.DMNED_RESUME, 0) = 0
               AND (   (de.DMNED_DATE_PRE_EMISSION >= @du AND de.DMNED_DATE_PRE_EMISSION < @au)
                    OR (de.DMNED_DATE_PRE_EMISSION IS NULL AND de.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
                        AND de.DMNED_DATE_CREATION >= @du AND de.DMNED_DATE_CREATION < @au)){filtre}

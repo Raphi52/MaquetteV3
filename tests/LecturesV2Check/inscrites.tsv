@@ -76,7 +76,6 @@ Serveur/Socle/Exploitation/PurgeDemandes.cs	DOCUMENT_DOSSIER	1	e67579a7	lot 41 (
 Serveur/Socle/Exploitation/PurgeDemandes.cs	ELEMENT_FUSION	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	GED_RIG	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	INFO_DESTINATAIRE	1	e67579a7	
-Serveur/Socle/Exploitation/PurgeDemandes.cs	LETTRE_RECOMMANDEE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	LIGNE_EDITION	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	MAQUETTE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	PARAPHE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
@@ -112,11 +111,8 @@ Serveur/Socle/Impression/LotsEtGroupes.cs	GROUPE_IMPRESSION	1	3fb8b385
 Serveur/Socle/Impression/LotsEtGroupes.cs	LOT	1	3fb8b385	
 Serveur/Socle/Impression/RetenuesPaperCut.cs	IMPRIMANTE_EDITION	1	3fb8b385	
 Serveur/Socle/Recommandes/BordereauxRecommandes.cs	DEMANDE_EDITION	1	f1f92e18	
-Serveur/Socle/Recommandes/BordereauxRecommandes.cs	LRAR_INFOS	1	f1f92e18	
 Serveur/Socle/Recommandes/CourriersRevenus.cs	DEMANDE_EDITION	1	f1f92e18	
 Serveur/Socle/Recommandes/LettresRecommandees.cs	DEMANDE_EDITION	1	f1f92e18	
-Serveur/Socle/Recommandes/LettresRecommandees.cs	LRAR_INFOS	1	f1f92e18	
-Serveur/Socle/Recommandes/LettresRecommandees.cs	PARAM_LRAR_INFOS	1	f1f92e18	
 Serveur/Socle/References/CatalogueReferences.cs	DEMAT_CFEC_AJMJ_TYPE_DEPOT	1	ffdb7776	lot 40 (plan-78e3a1ea) : table sans table neuve, lue jusque-la par v2.{table}
 Serveur/Socle/Reglages/DescriptionGreffe.cs	PARAM_EDITIONS	1	24255910	
 Serveur/Socle/Reglages/DescriptionGreffe.cs	WEB_PARAMETRAGE	1	24255910	
@@ -194,7 +190,6 @@ Serveur/Socle/EcransGeneres/LecteurDepotsCoffre.cs	DEMAT_CFEC_AJMJ_TYPE_DEPOT	1	
 Serveur/Socle/EcransGeneres/LecteurParaphes.cs	PARAPHE	1	plan-9ec7f16d lot 7	le paraphe des livres
 Serveur/Socle/Recommandes/LettreDossier.cs	COLLECTION	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/Recommandes/LettreDossier.cs	INFO_DESTINATAIRE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
-Serveur/Socle/Recommandes/LettreDossier.cs	LETTRE_RECOMMANDEE	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/Recommandes/LettreDossier.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 7	la lettre recommandée d’un dossier
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
 Serveur/Socle/Echanges/LrarClassement.cs	ACTION_RCS_GED_ANNEXES	1	plan-30d57fd7 lot 3	
@@ -203,8 +198,6 @@ Serveur/Socle/Echanges/LrarClassement.cs	GED_RIG	3	plan-30d57fd7 lot 3
 Serveur/Socle/Echanges/LrarClassement.cs	VIDIGED_INDEX	3	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarSuivi.cs	DEMANDE_EDITION	2	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/LrarSuivi.cs	LIGNE_EDITION	1	plan-30d57fd7 lot 3	
-Serveur/Socle/Echanges/LrarSuivi.cs	LRAR_INFOS	1	plan-30d57fd7 lot 3	
-Serveur/Socle/Echanges/LrarReception.cs	LRAR_DEMAT	1	plan-30d57fd7 lot 3	
 Serveur/Socle/Echanges/AnnoncesLegales.cs	BORDEREAU_JAL	4	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/AnnoncesLegales.cs	DESTINATAIRE_INSTITUTIONNEL	1	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/AnnoncesLegales.cs	GED_RIG	1	plan-9ec7f16d lot 17	
@@ -245,7 +238,6 @@ Serveur/Socle/Echanges/AvisJudiciairesBanqueDeFrance.cs	EDI_BDF	7	plan-9ec7f16d 
 Serveur/Socle/Echanges/CorrectifsBanqueDeFrance.cs	EDI_BDF_RCS	6	plan-9ec7f16d lot 14	
 Serveur/Socle/Echanges/MentionsOfficeAutomatiques.cs	EDI_MOF	1	plan-9ec7f16d lot 14	
 Serveur/Socle/EcransGeneres/RelancesSurveillancesV2.cs	DEMANDE_EDITION	5	plan-9ec7f16d lot 10	
-Serveur/Socle/EcransGeneres/RelancesSurveillancesV2.cs	LRAR_INFOS	2	plan-9ec7f16d lot 10	
 Serveur/Socle/EcransGeneres/RelancesSurveillancesV2.cs	PARAMETRE_EDITION	1	plan-9ec7f16d lot 10	
 Serveur/Socle/Editions/ActeNumerise.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 12	
 Serveur/Socle/Editions/ActeNumerise.cs	GED_RIG	1	plan-9ec7f16d lot 12	
@@ -346,7 +338,6 @@ Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	TRAITEMENT_EDITION	1	4985556a	
 Serveur/Socle/EcransGeneres/LecteurParutionsBodacc.cs	BODACC	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/LecteurRegistresRcs.cs	LIGNE_EDITION	1	4985556a	plan-9ec7f16d lot 24
 Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	DEMANDE_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/Editions/CourrierLrar.cs	LRAR_INFOS	2	plan-30d57fd7 lot 3	
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION_EMAIL	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMAT_DCA	1	74c17712	plan-9ec7f16d lot 35

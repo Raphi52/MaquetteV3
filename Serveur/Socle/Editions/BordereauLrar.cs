@@ -40,10 +40,10 @@ public static class BordereauLrar
     {
         var plis = new List<Pli>();
         await using var cmd = new SqlCommand("""
-            SELECT de.DMNED_ID_DMNED, l.LRARI_NUM_LRAR, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
+            SELECT de.DMNED_ID_DMNED, l.Numero AS LRARI_NUM_LRAR, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
                    ISNULL(CONVERT(varchar(5000), de.DMNED_BLOC_ADRESSE_DESTINATAIRE), '')
             FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
+            INNER JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR
             WHERE de.DMNED_NUM_GROUPE = @g AND de.DMNED_RESUME = 0
             ORDER BY de.DMNED_ID_DMNED
             """, cn);

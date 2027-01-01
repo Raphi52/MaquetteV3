@@ -186,7 +186,7 @@ internal static partial class Programme
             Exiger(b.Recus == 0 && b.Attente.Any(a => a.Contains(motif, StringComparison.OrdinalIgnoreCase))
                 && await Nombre("""
                     SELECT (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE)+(SELECT COUNT(*) FROM dbo.IMP_FICHIER)
-                         +(SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE IS NOT NULL)+(SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='E')
+                         +(SELECT COUNT(*) FROM edi.LettreRecommandee WHERE IdEnveloppe IS NOT NULL)+(SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='E')
                     """) == 0, $"Pli synthétique refusé ({motif}), aucun fichier remis");
         }
         await Refus("scan judiciaire absent");
@@ -247,7 +247,7 @@ internal static partial class Programme
         Exiger(panne && await Nombre($"""
             SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='P' AND DMNED_NUM_LRAR='EDT{ids[0]:D10}'
              AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE) AND NOT EXISTS (SELECT 1 FROM dbo.IMP_FICHIER)
-             AND NOT EXISTS (SELECT 1 FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE IS NOT NULL)
+             AND NOT EXISTS (SELECT 1 FROM edi.LettreRecommandee WHERE IdEnveloppe IS NOT NULL)
             """) == 3, "Pli synthétique : panne au dernier fichier, trois éditions prêtes, aucune remise");
         await Sql("DROP TRIGGER v2.RefusRemise");
         var avant = await Deposer(Reediter);
@@ -261,13 +261,13 @@ internal static partial class Programme
             SELECT f.IFIC_FICHIER_ID, f.IFIC_NUM_ORDRE, f.IFIC_NB_PAGE, f.IFIC_RECTO_VERSO, f.IFIC_FICHIER_PDF,
                    p.IENV_BLOC_ADRESSE, p.IENV_CIP_REF_CLIENT, p.IENV_NUM_DEMANDE
             FROM dbo.IMP_FICHIER f JOIN dbo.IMP_ENVELOPPE p ON p.IENV_ID_IMP_ENVELOPPE=f.IFIC_ID_IMP_ENVELOPPE
-            JOIN v2.LRAR_INFOS l ON l.LRARI_ID_ENVELOPPE=p.IENV_ID_IMP_ENVELOPPE
-            JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMNED=f.IFIC_FICHIER_ID AND e.DMNED_NUM_LRAR=l.LRARI_NUM_LRAR
-            WHERE e.DMNED_PHASE_TRAITEMENT='E' AND l.LRARI_NUM_LRAR=@numero AND l.LRARI_TYPE='CIPREMIUM_LRAR'
+            JOIN edi.LettreRecommandee l ON l.IdEnveloppe=p.IENV_ID_IMP_ENVELOPPE
+            JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMNED=f.IFIC_FICHIER_ID AND e.DMNED_NUM_LRAR=l.Numero
+            WHERE e.DMNED_PHASE_TRAITEMENT='E' AND l.Numero=@numero AND l.TypeLettre='CIPREMIUM_LRAR'
               AND p.IENV_NB_PAGES=6 AND p.IENV_NB_FEUILLE=4 AND p.IENV_AJOUTER_FEUILLE_DE_GARDE_ADRESSE=0
               AND p.IENV_CODE_PROSS='ORDOSIGN' AND p.IENV_NOM_FILE_RIG='AMIJUD' AND p.IENV_CODEGREFFE='3801'
               AND (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE)=1 AND (SELECT COUNT(*) FROM dbo.IMP_FICHIER)=3
-              AND (SELECT COUNT(*) FROM v2.LRAR_INFOS)=1 ORDER BY f.IFIC_NUM_ORDRE
+              AND (SELECT COUNT(*) FROM edi.LettreRecommandee WHERE TypeLettre IS NOT NULL)=1 ORDER BY f.IFIC_NUM_ORDRE
             """, cn);
         remise.Parameters.AddWithValue("@numero", $"EDT{ids[0]:D10}");
         await using var pli = await remise.ExecuteReaderAsync();

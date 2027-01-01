@@ -206,14 +206,14 @@ internal static class LettresRecommandees
     {
         var lettres = new List<LettreRecommandee>();
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (@plafond) de.DMNED_ID_DMNED, de.DMNED_NUM_LRAR, l.LRARI_TYPE, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
+            SELECT TOP (@plafond) de.DMNED_ID_DMNED, de.DMNED_NUM_LRAR, l.TypeLettre AS LRARI_TYPE, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
                    ISNULL(CONVERT(varchar(800), de.DMNED_BLOC_ADRESSE_DESTINATAIRE), ''), ISNULL(d.NumeroDemande, ''), ISNULL(d.CodeFonction, ''),
                    de.DMNED_DATE_CREATION, ISNULL(de.DMNED_PHASE_TRAITEMENT, ''),
-                   CONVERT(bit, CASE WHEN de.DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 0 ELSE 1 END), l.LRARI_TYPE_DATE, l.LRARI_DATE_RECEPTION,
-                   (SELECT TOP (1) p.PRMLI_LIBELLE FROM v2.PARAM_LRAR_INFOS AS p WHERE p.PRMLI_CODE = l.LRARI_TYPE_DATE)
+                   CONVERT(bit, CASE WHEN de.DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 0 ELSE 1 END), l.TypeRetour AS LRARI_TYPE_DATE, l.DateRetour AS LRARI_DATE_RECEPTION,
+                   (SELECT TOP (1) p.Libelle FROM edi.TypeRetourRecommande AS p WHERE p.Code = l.TypeRetour)
             FROM v2.DEMANDE_EDITION AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
-            INNER JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-            WHERE l.LRARI_TYPE IN ('LRAR', 'LR') AND de.DMNED_DATE_CREATION >= @du AND de.DMNED_DATE_CREATION < @au
+            INNER JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR
+            WHERE l.TypeLettre IN ('LRAR', 'LR') AND de.DMNED_DATE_CREATION >= @du AND de.DMNED_DATE_CREATION < @au
             ORDER BY de.DMNED_DATE_CREATION DESC, de.DMNED_ID_DMNED DESC
             """, cn))
         {

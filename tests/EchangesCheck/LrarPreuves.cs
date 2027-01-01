@@ -188,7 +188,7 @@ internal static partial class BancLrar
         await Comparer(a, 1010, avis, distribution, ar);
         await Comparer(c, 1011, avis, recente, recent);
         exiger(await Scalaire(v3.BaseG1, """
-            SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE (LRARI_ID_ENVELOPPE=1010 AND LRARI_DATE_RECEPTION=@d AND LRARI_TYPE_DATE='RECEPTION')
+            SELECT COUNT(*) FROM jeu.LettreSuivieV2 WHERE (LRARI_ID_ENVELOPPE=1010 AND LRARI_DATE_RECEPTION=@d AND LRARI_TYPE_DATE='RECEPTION')
                 OR (LRARI_ID_ENVELOPPE=1011 AND LRARI_DATE_RECEPTION IS NULL AND LRARI_TYPE_DATE IS NULL)
             """, ("@d", distribution)) is 2, "LRAR : l'AR sans contradiction date le pli, l'incident empêche la datation de l'autre");
 
@@ -247,7 +247,7 @@ internal static partial class BancLrar
             await Sql(m.Commun, """
                 UPDATE dbo.IMP_ENVELOPPE SET IENV_TYPE_TIMBRE='3', IENV_DATE_AFFRANCHISSEMENT=@depot, IENV_DATE_DISTRIBUTION=@date WHERE IENV_ID_IMP_ENVELOPPE IN (1001,1007)
                 """, ("@depot", origine), ("@date", distribution));
-            await Sql(m.BaseG1, $"UPDATE {m.Schema}.LRAR_INFOS SET LRARI_UTIL_MODIF='AGENT' WHERE LRARI_ID_ENVELOPPE=1001");
+            await Sql(m.BaseG1, $"UPDATE {m.Lettres} SET LRARI_UTIL_MODIF='AGENT' WHERE LRARI_ID_ENVELOPPE=1001");
         }
         await Sql(v3.BaseG1, "INSERT v2.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9007,'EDT0000001007','INSTANCE',50,'SOCIETE TEST')");
         var saisie = await LettreTexte(v2, G1, 1001);

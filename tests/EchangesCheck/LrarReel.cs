@@ -1,3 +1,4 @@
+using RigV3.Bancs;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -87,6 +88,7 @@ internal static partial class BancLrar
         await using var v3Commune = await BaseJetable.CreerAsync("LrarReelV3Commune");
         await using var v3G = await BaseJetable.CreerAsync("LrarReelV3G");
         foreach (var b in new[] { v3Commune, v3G }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
+        await LiensDuJeu.DemandesAsync(v3G.Connexion);
         foreach (var c in new[] { v2Commun.Connexion, v3Centre.Connexion }) await Sql(c, TablesCentre);
         await Sql(v2Edi.Connexion, """
             CREATE TABLE dbo.FLUX_ENTRANT (FLUENT_ID_FLUENT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, FLUENT_CODE_EDI varchar(20) NOT NULL, FLUENT_CODE_GREFFE char(4) NOT NULL,
@@ -166,7 +168,7 @@ internal static partial class BancLrar
         await Sql(v2Commun.Connexion, "INSERT INTO dbo.RIG_PARAMETRE (PARAM_NOM, PARAM_VALEUR_INT, PARAM_VALEUR_BOOL) VALUES (@a, 48, NULL), (@b, NULL, 0);", ("@a", Delai), ("@b", Ignorer));
         await Sql(v3G.Connexion, "DELETE commun.RIG_PARAMETRE WHERE PARAM_NOM IN (@a, @b, @c); INSERT INTO commun.RIG_PARAMETRE (PARAM_NOM, PARAM_VALEUR_INT, PARAM_VALEUR_BOOL) VALUES (@a, 48, NULL), (@b, NULL, 0);",
             ("@a", Delai), ("@b", Ignorer), ("@c", Conserves));
-        await Sql(v3G.Connexion, $"UPDATE v2.LRAR_INFOS SET {Effacer};");
+        await Sql(v3G.Connexion, $"UPDATE jeu.LettreSuivieV2 SET {Effacer};");
         await Sql(v2G.Connexion, $"UPDATE dbo.LRAR_INFOS SET {Effacer};");
         var sauvegarde = await Lignes(v3G.Connexion, "SELECT ISNULL(MAX(Id), 0) FROM doc.Piece");
         var dernierIndex = (await Lignes(v3G.Connexion, "SELECT ISNULL(MAX(VGIDX_ID_VGIDX), 0) FROM v2.VIDIGED_INDEX"))[0];
@@ -226,9 +228,9 @@ internal static partial class BancLrar
             + $"{lettres.Count(l => l.Accuse is not null)} accusés arrivés à leur heure, aucun refus{Liste(refus)}");
         static string T(object? v) => v switch { null => "NULL", DateTime d => d.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture), _ => Convert.ToString(v, CultureInfo.InvariantCulture)!.TrimEnd() };
         async Task<Dictionary<string, List<string>>> Par(string cn, string sql) => (await Brutes(cn, sql)).GroupBy(l => ((string)l[0]!).Trim()).ToDictionary(g => g.Key, g => g.Select(l => string.Join(" | ", l.Skip(1).Select(T))).Order(StringComparer.Ordinal).ToList());
-        var v3Lettres = (await Brutes(v3G.Connexion, "SELECT LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE_DATE, LRARI_SMARTDATA, RTRIM(LRARI_ID_PLI_CIP), LRARI_MODE_TRAITEMENT FROM v2.LRAR_INFOS")).ToDictionary(l => (string)l[0]!);
+        var v3Lettres = (await Brutes(v3G.Connexion, "SELECT LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE_DATE, LRARI_SMARTDATA, RTRIM(LRARI_ID_PLI_CIP), LRARI_MODE_TRAITEMENT FROM jeu.LettreSuivieV2")).ToDictionary(l => (string)l[0]!);
         const string Demat = "SELECT LRDMT_NUM_LRAR, LRDMT_CODE_STATUT, LRDMT_DATE_DEPOT, LRDMT_DATE_HEURE_CHANGEMENT_STATUT, LRDMT_SITE_CHANGEMENT_STATUT, LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL, LRDMT_ETAT_TRAITEMENT FROM {0}.LRAR_DEMAT";
-        var (dematProd, dematV3) = (await Par(rig, string.Format(CultureInfo.InvariantCulture, Demat, "dbo") + $" WHERE LRDMT_NUM_LRAR IN ({nums})"), await Par(v3G.Connexion, string.Format(CultureInfo.InvariantCulture, Demat, "v2")));
+        var (dematProd, dematV3) = (await Par(rig, string.Format(CultureInfo.InvariantCulture, Demat, "dbo") + $" WHERE LRDMT_NUM_LRAR IN ({nums})"), await Par(v3G.Connexion, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, Demat, "v2"))));
         const string Index = """
             SELECT VGIDX_NUM_LRAR, VGIDX_LIBELLE, VGIDX_EXTENSION, VGIDX_DATE_RECEPTION, VGIDX_NATURE_DOC, VGIDX_NOM_DEPOSANT, VGIDX_TYPE_DEPOSANT, VGIDX_TYPE_ENTITE, VGIDX_ID_ENTITE, VGIDX_ETAT, VGIDX_NB_PAGES,
                    VGIDX_ORIGINE, VGIDX_TYPE_GED, VGIDX_ID_EVNPR FROM {0}.VIDIGED_INDEX WHERE VGIDX_ORIGINE = 'EDI LA POSTE entrant' AND
@@ -275,14 +277,14 @@ internal static partial class BancLrar
             + $"le 02/04/2026, {immediates.Count} par celle du 23/03/2026 (un statut datait la lettre sans attendre les suivants), {doublons.Count} avec un statut doublé que RIG v2 n'écrit plus, {lettres.Count - justes.Count - regle.Count - immediates.Count - doublons.Count} inexpliquée(s), {justes.Count} identiques à ce que RIG v2 a écrit en production (date et type de réception, timbre, pli, mode, "
             + $"{dematProd.Values.Sum(v => v.Count)} statuts, {indexProd.Values.Count} classements en GED, libellé et affaire compris, {lettres.Count(l => l.Voie == "divergence")} en divergence)");
         var doubles = await Lignes(v3G.Connexion, "SELECT Numero, Nature, COUNT(*) FROM edi.PieceLrar GROUP BY Numero, Nature HAVING COUNT(*) > 1");
-        var avantRelance = (await Lignes(v3G.Connexion, "SELECT (SELECT COUNT(*) FROM v2.LRAR_DEMAT), (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), (SELECT COUNT(*) FROM doc.Piece), (SELECT COUNT(*) FROM edi.PieceLrar), (SELECT COUNT(*) FROM v2.GED_RIG)"))[0];
+        var avantRelance = (await Lignes(v3G.Connexion, "SELECT (SELECT COUNT(*) FROM jeu.StatutRecommandeV2), (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), (SELECT COUNT(*) FROM doc.Piece), (SELECT COUNT(*) FROM edi.PieceLrar), (SELECT COUNT(*) FROM v2.GED_RIG)"))[0];
         await Sql(v3Commune.Connexion, "UPDATE edi.FluxEntrant SET Etat = 1, IntegreLe = NULL WHERE Etat = 2");
         await RetoursLrar.PasserAsync(centre, commune, greffe, Reel, depuis, () => passages[^1].AddHours(1), default);
-        var apresRelance = (await Lignes(v3G.Connexion, "SELECT (SELECT COUNT(*) FROM v2.LRAR_DEMAT), (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), (SELECT COUNT(*) FROM doc.Piece), (SELECT COUNT(*) FROM edi.PieceLrar), (SELECT COUNT(*) FROM v2.GED_RIG)"))[0];
+        var apresRelance = (await Lignes(v3G.Connexion, "SELECT (SELECT COUNT(*) FROM jeu.StatutRecommandeV2), (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), (SELECT COUNT(*) FROM doc.Piece), (SELECT COUNT(*) FROM edi.PieceLrar), (SELECT COUNT(*) FROM v2.GED_RIG)"))[0];
         Exiger(doubles.Count == 0 && avantRelance == apresRelance, $"tous les flux rejoués une seconde fois : aucun doublon ({avantRelance})");
 
         // --- B. Le code de RIG v2, tout arrive.
-        await Sql(v3G.Connexion, $"UPDATE v2.LRAR_INFOS SET {Effacer}; DELETE v2.LRAR_DEMAT; DELETE edi.PieceLrar; DELETE edi.DemandeLrar; DELETE v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX > {dernierIndex}; DELETE doc.Piece WHERE Id > {sauvegarde[0]}; DBCC CHECKIDENT ('v2.LRAR_DEMAT', RESEED, 0) WITH NO_INFOMSGS;");
+        await Sql(v3G.Connexion, $"UPDATE jeu.LettreSuivieV2 SET {Effacer}; DELETE jeu.StatutRecommandeV2; DELETE edi.PieceLrar; DELETE edi.DemandeLrar; DELETE v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX > {dernierIndex}; DELETE doc.Piece WHERE Id > {sauvegarde[0]}; DBCC CHECKIDENT ('edi.StatutRecommande', RESEED, 0) WITH NO_INFOMSGS;");
         await Sql(v3Commune.Connexion, "DELETE edi.PieceJointeEntrant; DELETE edi.FluxEntrant;");
         foreach (var s in statuts) await PoserStatut(v2Commun.Connexion, s);
         foreach (var l in lettres.Where(l => l.Accuse is not null))
@@ -306,10 +308,10 @@ internal static partial class BancLrar
         var bilanB = await RetoursLrar.IntegrerAsync(centre, commune, greffe, Reel, () => DateTime.Now, default);
         async Task<List<string>> Photo(string cn, string schema) =>
         [
-            .. await Lignes(cn, $"SELECT * FROM {schema}.LRAR_INFOS ORDER BY LRARI_NUM_LRAR"),
+            .. await Lignes(cn, $"SELECT * FROM {LiensDuJeu.CibleDe(schema + ".LRAR_INFOS")} ORDER BY LRARI_NUM_LRAR"),
             .. await Lignes(cn, $"""
                 SELECT LRDMT_ID_LRDMT, LRDMT_DATE_DEPOT, LRDMT_CODE_STATUT, LRDMT_DATE_HEURE_CHANGEMENT_STATUT, LRDMT_SITE_CHANGEMENT_STATUT, LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL, LRDMT_ETAT_TRAITEMENT,
-                       LRDMT_DATE_TRAITEMENT, LRDMT_LIBELLE_ERREUR, LRDMT_NUM_LRAR FROM {schema}.LRAR_DEMAT ORDER BY LRDMT_ID_LRDMT
+                       LRDMT_DATE_TRAITEMENT, LRDMT_LIBELLE_ERREUR, LRDMT_NUM_LRAR FROM {LiensDuJeu.CibleDe(schema + ".LRAR_DEMAT")} ORDER BY LRDMT_ID_LRDMT
                 """),
         ];
         var (photoV2, photoV3) = (await Photo(v2G.Connexion, "dbo"), await Photo(v3G.Connexion, "v2"));
@@ -365,14 +367,14 @@ internal static partial class BancLrar
         var production = (await Editions(v2G, "dbo"), await LignesLot1(v2G, "dbo"));
         foreach (var cn in new[] { v2Commun, v3Centre }) await RemplirCentreAsync(cn, v2G, lettres, nums);
         foreach (var (cn, s) in new[] { (v2G, "dbo"), (v3G, "v2") })
-            await Sql(cn, $"UPDATE {s}.DEMANDE_EDITION SET {Dates.Replace(",", " = NULL,")} = NULL; UPDATE {s}.LIGNE_EDITION SET {DatesLigne.Replace(",", " = NULL,")} = NULL; UPDATE {s}.LRAR_INFOS SET LRARI_SMARTDATA = NULL, LRARI_ID_PLI_CIP = NULL, LRARI_MODE_TRAITEMENT = NULL;");
+            await Sql(cn, $"UPDATE {s}.DEMANDE_EDITION SET {Dates.Replace(",", " = NULL,")} = NULL; UPDATE {s}.LIGNE_EDITION SET {DatesLigne.Replace(",", " = NULL,")} = NULL; UPDATE {LiensDuJeu.CibleDe(s + ".LRAR_INFOS")} SET LRARI_SMARTDATA = NULL, LRARI_ID_PLI_CIP = NULL, LRARI_MODE_TRAITEMENT = NULL;");
         var requete = string.Format(CultureInfo.InvariantCulture, (string)(await Scalaire(edi, "SELECT EDISOR_SQL_DATARIG_EXTRAIRE FROM EDI_SORTANT WHERE EDISOR_CODE_EDI = 'PLIEUSE_SUIVI'"))!, "@g");
         var (code, dit) = await Lancer(exe, [.. arguments, "--suivi", requete]);
         var changees = await RetoursLrar.SuivreAsync(centre, greffe, Reel, DateTime.Now, default);
         var bis = await RetoursLrar.SuivreAsync(centre, greffe, Reel, DateTime.Now, default);
         const string Timbres = "SELECT LRARI_NUM_LRAR, LRARI_SMARTDATA, LRARI_ID_PLI_CIP, LRARI_MODE_TRAITEMENT FROM {0}.LRAR_INFOS ORDER BY 1";
         var ecartsCodes = Ecarts([.. await Editions(v2G, "dbo"), .. await LignesLot1(v2G, "dbo"), .. await Lignes(v2G, string.Format(CultureInfo.InvariantCulture, Timbres, "dbo"))],
-                                 [.. await Editions(v3G, "v2"), .. await LignesLot1(v3G, "v2"), .. await Lignes(v3G, string.Format(CultureInfo.InvariantCulture, Timbres, "v2"))]);
+                                 [.. await Editions(v3G, "v2"), .. await LignesLot1(v3G, "v2"), .. await Lignes(v3G, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, Timbres, "v2")))]);
         var ecartsProduction = Ecarts(production.Item1, await Editions(v3G, "v2"));
         exiger(code == 0 && production.Item1.Count >= lettres.Count && production.Item2.Count == 20 && ecartsCodes.Count == 0 && ecartsProduction.Count == 0 && changees >= lettres.Count && bis == 0,
             $"suivi du centre : {production.Item1.Count} éditions et {production.Item2.Count} lignes du lot 1 rendues à l'identique par la V3 et par ExtraireRigRig de RIG v2, {ecartsCodes.Count} écart ; dates des éditions égales à la "

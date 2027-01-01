@@ -2013,7 +2013,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
         // Les lettres « lot un », immediates (LGEDT_DIFFERE 0), aux valeurs de RIG_DEV (B1_C reclamees et refusees depuis 2025) : la lettre de
         // reclamation ARECLAREJ_9_IMP ; au refus, la lettre choisie -- ARECLARET_23_IMP (rang 1), ARECLARET_22_IMP (rang 3) ou ARECLARET_24_IMP
         // (rang 5), les rangs de RIG_DEV --, la facture et la lettre recommandee ILRARRET_1_IMP avec sa LETTRE_RECOMMANDEE liee a l'action
-        // (LTREC_ID_ACTRC ; son numero de recommande, 5NUM_LRAR, est pose par le service d'edition).
+        // (IdAction ; son numero de recommande, 5NUM_LRAR, est pose par le service d'edition).
         var editions = new List<string>();
         var sansLettre = Coche(S(EditionsRcsV2.Etape, SansLettre));
         if (!refus)
@@ -2051,16 +2051,12 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
             if (!sansLettre)
             {
                 await LignesEditionV2.AjouterAsync(geste, demande.Id, "ILRARRET_1_IMP", 9, null, "sceau-et-signature", ct, bac: "SB3");
-                if (await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct))
+                var reference = demande.Liaison.Length > 0 ? demande.Liaison : demande.Numero;
+                await geste.InsererAsync("edi.LettreRecommandee", "Id", new Dictionary<string, object?>
                 {
-                    var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct);
-                    var reference = demande.Liaison.Length > 0 ? demande.Liaison : demande.Numero;
-                    await geste.InsererAsync("v2.LETTRE_RECOMMANDEE", "LTREC_ID_LTREC", new Dictionary<string, object?>
-                    {
-                        ["LTREC_ID_ACTRC"] = idAction, ["LTREC_DATE"] = jour, ["LTREC_REFERENCES_1"] = reference.Length > 15 ? reference[..15] : reference,
-                        ["LTREC_AVEC_ACCUSE_RECEPTION"] = true, ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true,
-                    }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-                }
+                    ["IdAction"] = idAction, ["DateEnvoi"] = jour, ["Reference1"] = reference.Length > 15 ? reference[..15] : reference,
+                    ["EstAvecAccuse"] = true, ["TauxRecommandation"] = "R1",
+                }, ct);
                 editions.Add("lettre recommandée avec accusé de réception");
             }
         }

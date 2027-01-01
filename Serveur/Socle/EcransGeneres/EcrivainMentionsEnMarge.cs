@@ -552,9 +552,6 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         }
 
         // Les editions et leurs parametres, lus avant toute ecriture.
-        if (recommande && !await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct))
-            return IssueGeste.Refuser(IssueGeste.Champ(SectionDecision, ChampRecommande,
-                "La base du greffe n'a pas la table des lettres recommandées (LETTRE_RECOMMANDEE) : décochez la case pour refuser sans recommandé."));
         var initiales = await FacturationV2.ReglageAsync(geste, "INITIALES_LRAR_INSCRIPTIONS", ct) == "1";
         var source = new EditionsRcsV2.SourceEdition("INSCRIPTION", d.SourceNeuve ? "-1" : d.IdInscription.ToString(CultureInfo.InvariantCulture));
         var libelleSource = d.SourceNeuve ? EcrivainInscriptionsEndettement.Inscriptions : d.NumeroInscription;
@@ -571,10 +568,10 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
                     SourceDemande = true,
                     LettreRecommandee = new Dictionary<string, object?>
                     {
-                        ["LTREC_DATE"] = geste.Maintenant.Date, ["LTREC_DENOMINATION"] = deno, ["LTREC_REFERENCES_1"] = d.NumeroInscription,
-                        ["LTREC_REFERENCES_2"] = EcrivainInscriptionsEndettement.ReferenceAgent(geste, initiales),
-                        ["LTREC_REFERENCES_3"] = d.Numero.Length > 15 ? d.Numero[..15] : d.Numero,
-                        ["LTREC_AVEC_ACCUSE_RECEPTION"] = true, ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true,
+                        ["DateEnvoi"] = geste.Maintenant.Date, ["Denomination"] = deno, ["Reference1"] = d.NumeroInscription,
+                        ["Reference2"] = EcrivainInscriptionsEndettement.ReferenceAgent(geste, initiales),
+                        ["Reference3"] = d.Numero.Length > 15 ? d.Numero[..15] : d.Numero,
+                        ["EstAvecAccuse"] = true, ["TauxRecommandation"] = "R1",
                     },
                 };
             }

@@ -6,7 +6,7 @@ namespace RigV3.Reecriture;
 /// <summary>La ligne de commande de l'outil (en tête de Program.cs), appelable par le banc sans processus à part.</summary>
 public static class LigneDeCommande
 {
-    private const string Usage = "Usage : RigV3.Reecriture --tables T1,T2 | --domaine rcs  [--racine <dépôt>] [--migrations <dossier>] [--modele-cible <fichier.tsv>] [--ecrire] [--rapport <fichier.md>] [--sql <dossier>] [--detail]";
+    private const string Usage = "Usage : RigV3.Reecriture --tables T1,T2 | --domaine rcs  [--racine <dépôt>] [--migrations <dossier>] [--modele-cible <fichier.tsv>] [--fusions] [--ecrire] [--rapport <fichier.md>] [--sql <dossier>] [--detail]";
 
     public static int Executer(string[] args, TextWriter sortie)
     {
@@ -28,7 +28,7 @@ public static class LigneDeCommande
             var cible = Correspondance.LireModeleCible(modeleCible);
             if (cible is null) sortie.WriteLine($"Modèle cible absent ({modeleCible}) : découpages et fusions sont lus dans la seule carte de l'import.");
             var neuves = Correspondance.LireMigrations(migrations);
-            correspondance = Correspondance.De(ModeleNeuf.Tables, tables, neuves, cible, Correspondance.LireVues(migrations, neuves));
+            correspondance = Correspondance.De(ModeleNeuf.Tables, tables, neuves, cible, Correspondance.LireVues(migrations, neuves), options.ContainsKey("fusions"));
         }
         catch (ArgumentException e) { sortie.WriteLine(e.Message); return 3; }
 
@@ -83,7 +83,7 @@ public static class LigneDeCommande
         for (var i = 0; i < args.Length; i++)
         {
             var nom = args[i].StartsWith("--", StringComparison.Ordinal) ? args[i][2..] : throw new ArgumentException($"« {args[i]} » n'est pas une option.");
-            if (nom is "ecrire" or "detail") options[nom] = "";
+            if (nom is "ecrire" or "detail" or "fusions") options[nom] = "";
             else if (nom is "tables" or "domaine" or "racine" or "migrations" or "modele-cible" or "rapport" or "sql")
                 options[nom] = i + 1 < args.Length && args[i + 1].Length > 0 ? args[++i] : throw new ArgumentException($"--{nom} : valeur attendue.");
             else throw new ArgumentException($"Option inconnue : --{nom}.");

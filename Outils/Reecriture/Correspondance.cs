@@ -119,7 +119,7 @@ public sealed class Correspondance
     /// <param name="vues">Les vues des migrations (<see cref="LireVues"/>) : une carte qui en vise une se réécrit, même si sa table se découpe.</param>
     public static Correspondance De(IReadOnlyList<CarteTable> cartes, IReadOnlyCollection<string> demandees,
                                     IReadOnlyDictionary<string, IReadOnlyDictionary<string, ColonneNeuve>> neuves, IReadOnlyDictionary<string, SortCible>? cible = null,
-                                    IReadOnlyDictionary<string, VueNeuve>? vues = null)
+                                    IReadOnlyDictionary<string, VueNeuve>? vues = null, bool fusions = false)
     {
         var tables = new Dictionary<string, TableVisee>(StringComparer.OrdinalIgnoreCase);
         var aLaMain = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -140,7 +140,9 @@ public sealed class Correspondance
             }
             var avecElle = cartes.Where(c => string.Equals(c.Cible, carte.Cible, StringComparison.OrdinalIgnoreCase)).Select(c => c.V2)
                                  .Where(v => !string.Equals(v, carte.V2, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (avecElle.Count > 0)
+            if (avecElle.Count > 0 && fusions)
+                fautes.Add($"{carte.V2} : réunie à {string.Join(", ", avecElle)} dans {carte.Cible} ; ses lectures veulent ce filtre, à ajouter à la main : {carte.Filtre ?? "(aucun écrit dans la carte)"}");
+            else if (avecElle.Count > 0)
             {
                 aLaMain[carte.V2] = $"la table fusionne avec {string.Join(", ", avecElle)} dans {carte.Cible} : à refaire à la main";
                 continue;
@@ -160,7 +162,7 @@ public sealed class Correspondance
                 };
                 continue;
             }
-            if (cible?.GetValueOrDefault(carte.V2) is { } sort && ARefondre(sort, carte.Cible) is { } refonte)
+            if (cible?.GetValueOrDefault(carte.V2) is { } sort && !(fusions && sort.Sort == "fusion" && sort.Tables.Contains(carte.Cible, StringComparer.OrdinalIgnoreCase)) && ARefondre(sort, carte.Cible) is { } refonte)
             {
                 aLaMain[carte.V2] = refonte;
                 continue;

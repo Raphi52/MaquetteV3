@@ -96,7 +96,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   EditionsRcsV2.NumeroLrarAsync, LRAR_INFOS) -- aucune si ce client n'a pas d'adresse par defaut, comme RIG v2, et le message le dit ; la
 ///   lettre 806 du refus facture et l'envoi « LRAR » de la ligne a facturer plus tard (ToolsRcs.GetArticlesPostaux ; ETP_DEPOT.cs:374-391).
 ///   RIG_DEV a les deux reglages a 0 : le banc pose les deux (PROC_DAS.gestes) ; la forme comparee est l'edition 3801_JLRAR des inscriptions
-///   (source DEMANDE, papier LRAR, EDIT_LRAR, DMNED_NUM_LRAR = LTREC_NUM_RECOMMANDE = LRARI_NUM_LRAR). Le parametre MODE_ENVOI « LRAR » pose
+///   (source DEMANDE, papier LRAR, EDIT_LRAR, DMNED_NUM_LRAR = le numero d'edi.LettreRecommandee). Le parametre MODE_ENVOI « LRAR » pose
 ///   sur la lettre (SetParametre, :1038, :1106) va dans DMNED_PARAMETRE_GENERATION, que le socle des editions n'ecrit pour aucune edition
 ///   (EditionsV2.cs, en-tete). Le client d'une lettre de reclamation non facturee est celui saisi dans « Facturation » (RIG v2 : le client
 ///   propose par l'etape, this.facture.clientexpe).
@@ -835,9 +835,6 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         if (lrar) prevues.Add(new(SansLettreRecommandee, Recommande, 0, EditionsRcsV2.TypeEdition.Immediat, " ", null));
         var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, prevues), ct);
         if (parametres is null) return refusEdition!;
-        if (lrar && parametres.ContainsKey(Recommande) && (await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct)).Count == 0)
-            return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, SansLettreRecommandee,
-                $"La base du greffe n'a pas la table des lettres recommandées (LETTRE_RECOMMANDEE) : l'envoi en recommandé ne peut pas être posé. Cochez « {SansLettreRecommandee} » pour enregistrer sans elle."));
 
         // L'action sans depot ; la demande reprise (flux ou reclamation) est cloturee au lieu d'en creer une (ETP_DEPOT.cs:357-362).
         var (action, refusAction) = await DepotsRcsV2.EcrireSansDepotAsync(geste, CodeProcessus, entite, dateArrivee, etat, ct, reprise?.Id);
@@ -923,7 +920,7 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
     /// L'edition JLRAR et sa LETTRE RECOMMANDEE d'un refus ou d'une reclamation envoye en recommande (_DoAddDemandeEditionLrar,
     /// PROC_DAS.cs:1148-1182) : l'edition au client d'expedition (sa designation en libelle de source et en destinataire, son adresse par
     /// defaut), de source la DEMANDE (:1171-1172) ; la lettre (LettreRecommandee.CreateAndInsertLettreRecommandee, RigMetier Edition
-    /// LettreRecommandee.cs:41-47 : LTREC_LETTRE) du dossier par son id et son numero de gestion -- ou du non-inscrit (:1157-1162) --, du jour,
+    /// LettreRecommandee.cs:41-47) du dossier par son id et son numero de gestion -- ou du non-inscrit (:1157-1162) --, du jour,
     /// avec accuse de reception, references 2 « Surveillance », taux R1, la demande, l'adresse par defaut du client et sa designation sur 70
     /// caracteres (:1163-1169). Son numero : celui que l'edition tire a sa creation (EditionsRcsV2.NumeroLrarAsync, DemandeEdition.cs:1145-1149,
     /// recopie dans la lettre :1316-1321) ; le numero que _DoAddDemandeEditionLrar tire d'abord (Numerotation.GenererLR(true), :1164) est
@@ -936,10 +933,10 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
         var designation = expedition.Designation.Length > 70 ? expedition.Designation[..70] : expedition.Designation;
         var lettre = new Dictionary<string, object?>
         {
-            [entite.EstDossier ? "LTREC_ID_DSRCS" : "LTREC_ID_NINSC"] = entite.Id, ["LTREC_REFERENCES_1"] = entite.Numero,
-            ["LTREC_DATE"] = geste.Maintenant.Date, ["LTREC_AVEC_ACCUSE_RECEPTION"] = true, ["LTREC_REFERENCES_2"] = "Surveillance",
-            ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true, ["LTREC_ID_DMND"] = idDemande, ["LTREC_ID_ADRBS"] = adresse,
-            ["LTREC_DENOMINATION"] = designation,
+            ["IdDossier"] = entite.Id, ["Reference1"] = entite.Numero,
+            ["DateEnvoi"] = geste.Maintenant.Date, ["EstAvecAccuse"] = true, ["Reference2"] = "Surveillance",
+            ["TauxRecommandation"] = "R1", ["IdDemande"] = idDemande, ["IdAdresse"] = adresse,
+            ["Denomination"] = designation,
         };
         return new(SansLettreRecommandee, Recommande, idDemande, EditionsRcsV2.TypeEdition.Immediat, expedition.Designation, expedition)
             { SourceDemande = true, LettreRecommandee = lettre };

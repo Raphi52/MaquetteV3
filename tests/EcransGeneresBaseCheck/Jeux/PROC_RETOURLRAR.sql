@@ -3,20 +3,14 @@
 -- Aucune ligne n'entre dans un autre ecran branche : LRAR_INFOS et PARAM_LRAR_INFOS ne sont lues par aucun autre lecteur,
 -- et aucune demande d'edition n'est posee (elle entrerait dans PROC_POOLEDITION).
 -- Les tables aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026), colonnes lues.
-IF OBJECT_ID(N'v2.LRAR_INFOS') IS NULL
-    CREATE TABLE v2.LRAR_INFOS (LRARI_NUM_LRAR varchar(13) NOT NULL PRIMARY KEY, LRARI_DATE_RECEPTION datetime NULL,
-        LRARI_TYPE varchar(15) NOT NULL, LRARI_TYPE_DATE varchar(20) NULL, LRARI_NUM_LRAR_RENVOYE varchar(13) NULL);
 -- Les modalites de retour : la table de RIG_DEV telle quelle (sept lignes, lues le 25/11/2026).
-IF OBJECT_ID(N'v2.PARAM_LRAR_INFOS') IS NULL
-    CREATE TABLE v2.PARAM_LRAR_INFOS (PRMLI_CODE varchar(20) NOT NULL PRIMARY KEY, PRMLI_LIBELLE varchar(50) NULL,
-        PRMLI_A_GERER bit NOT NULL);
-INSERT INTO v2.PARAM_LRAR_INFOS (PRMLI_CODE, PRMLI_LIBELLE, PRMLI_A_GERER)
+INSERT INTO edi.TypeRetourRecommande (Code, Libelle, EstAGerer)
 SELECT v.Code, v.Libelle, v.AGerer FROM (VALUES ('INCOMPLET', N'Incomplet reçu le', 1), ('NON_RECLAME', N'Non réclamé reçu le', 1),
     ('NPAI', N'NPAI reçu le', 1), ('PAS_ENVOYE', N'Non envoyé le', 0), ('PLI_PERDU', N'pli réclamé déclaré perdu par la poste', 1),
     ('RECEPTION', N'Reçu le', 1), ('REFUSE', N'Refusé reçu le', 1)) AS v (Code, Libelle, AGerer)
-WHERE NOT EXISTS (SELECT 1 FROM v2.PARAM_LRAR_INFOS AS p WHERE p.PRMLI_CODE = v.Code);
+WHERE NOT EXISTS (SELECT 1 FROM edi.TypeRetourRecommande AS p WHERE p.Code = v.Code);
 
-INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DATE_RECEPTION, LRARI_NUM_LRAR_RENVOYE) VALUES
+INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DATE_RECEPTION, LRARI_NUM_LRAR_RENVOYE) VALUES
     -- accuse recu, date saisie : Recus, retour enregistre
     ('1A1200001', 'LRAR', 'RECEPTION', DATEADD(DAY, -1, @aujourdhui), NULL),
     -- NPAI, renvoye sous un autre pli
@@ -27,7 +21,7 @@ INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DA
     ('1A1200004', 'LRAR', 'INCOMPLET', NULL, NULL),
     -- non reclame
     ('1A1200005', 'LRAR', 'NON_RECLAME', DATEADD(DAY, -4, @aujourdhui), NULL),
-    -- LR non envoye : modalite « pas a gerer » (PRMLI_A_GERER = 0), remise en emission
+    -- LR non envoye : modalite « pas a gerer » (EstAGerer = 0), remise en emission
     ('1A1200006', 'LR', 'PAS_ENVOYE', DATEADD(DAY, -5, @aujourdhui), NULL),
     -- pli dont l'accuse n'est pas revenu (aucune modalite) : ecarte -- jumeau retenu 1A1200001
     ('1A1200007', 'LRAR', NULL, NULL, NULL),
@@ -46,7 +40,7 @@ IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_LRAR') IS NULL ALTER TABLE v2.DEM
 IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_GROUPE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_GROUPE varchar(40) NULL;
 IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LOT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LOT varchar(255) NULL;
 EXEC sp_executesql N'
-INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DATE_RECEPTION) VALUES
+INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DATE_RECEPTION) VALUES
     -- pas encore revenu, emis par une convocation : le retour se saisit (bloc 5 du .gestes)
     (''1A2110101'', ''LRAR'', NULL, NULL),
     -- pas encore revenu, dans une file differee : « Pli non envoye » le remet en emission (bloc 6)
@@ -102,7 +96,7 @@ INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EV
     (2110715, 2110703, 1, ''BANC11LR'', ''20010319'', 1, 0, ''B11-LRAR-EP-3'', NULL, NULL),
     (2110716, 2110703, 2, ''IAROIP'', NULL, 0, 0, ''B11-LRAR-FUT-3'', ''B11-LRAR-EP-3'', ''20010415''),
     (2110717, 2110703, 3, ''ICONSOIP'', NULL, 0, 0, ''B11-LRAR-CONS-3'', NULL, ''20010430'');
-INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DATE_RECEPTION) VALUES
+INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DATE_RECEPTION) VALUES
     (''1A2110121'', ''LRAR'', NULL, NULL), (''1A2110122'', ''LRAR'', ''RECEPTION'', ''20010322''), (''1A2110123'', ''LRAR'', NULL, NULL),
     (''1A2110124'', ''LRAR'', NULL, NULL);
 SELECT * INTO #EditionsLiees FROM (VALUES

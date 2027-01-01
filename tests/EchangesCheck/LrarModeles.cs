@@ -55,11 +55,11 @@ internal static partial class BancLrar
             // Comme l'ecran la pose : a fabriquer, seule de sa file (les pieces jointes d'une ordonnance se jouent avec « preparer »). Une relance de surveillance garde son numero « EDT ».
             var garde = processus == "SURV_DBE";
             await Sql(cn, """
-                DELETE v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = 'EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10);
+                DELETE jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR = 'EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10);
                 UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMND = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id) AND DMNED_ID_DMNED <> @id;
                 UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = 'C', DMNED_IMPRESSION = 1, DMNED_LOT = @lot, DMNED_MODE_ENVOI = 64, DMNED_NUM_DOCUMENT_EDITION = NULL, DMNED_NUM_GROUPE = NULL, DMNED_AFF_AVANT_IMPRESSION = 0,
                     DMNED_NUM_LRAR = CASE WHEN @garde = 1 THEN 'EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10) END WHERE DMNED_ID_DMNED = @id;
-                IF @garde = 1 INSERT v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES ('EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10), 'CIPREMIUM_LRAR', 0);
+                IF @garde = 1 INSERT jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES ('EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10), 'CIPREMIUM_LRAR', 0);
                 UPDATE rcs.Demande SET ValideeLe = DATEADD(DAY, -1, @le) WHERE Id = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id);
                 """, ("@id", id), ("@garde", garde ? 1 : 0), ("@le", le), ("@lot", lot));
             var connu = FluxModelesHtml.SaitExtraire(processus, maquette);

@@ -101,7 +101,7 @@ internal static class EditionsRcsV2
         public bool SourceDemande { get; init; }
 
         /// <summary>La LETTRE RECOMMANDEE que l'edition emporte (DemandeEdition.AddLettreRecommandeeNoLoad, RigMetier Edition\
-        /// DemandeEdition.cs:1788-1792), ses colonnes LTREC_* : ecrite APRES l'edition, liee a elle (LTREC_ID_DMNED) avec le numero de
+        /// DemandeEdition.cs:1788-1792), ses colonnes : ecrite APRES l'edition, liee a elle (IdEdition) avec le numero de
         /// recommande de l'edition (DemandeEdition.Sauve, :1316-1321 : LTREC_NUM_RECOMMANDE = DMNED_NUM_LRAR) -- tire a la creation quand
         /// le parametre porte NUMLRAR (<see cref="ParametreLu.NumeroLrar"/>, lot 6), vide sinon. Null : aucune.</summary>
         public IReadOnlyDictionary<string, object?>? LettreRecommandee { get; init; }
@@ -295,12 +295,19 @@ internal static class EditionsRcsV2
         if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero)) return null;
         var numero = FinitionV2.LettreRecommandee(n.Numero).Replace(" ", "", StringComparison.Ordinal);
         if (numero.Length == 0) return null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LRAR_INFOS", ct);
-        if (colonnes.Count > 0)
-            await geste.EcrireAsync($"INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE{(colonnes.Contains("LRARI_SLN_CITATION") ? ", LRARI_SLN_CITATION" : "")}) " +
-                                    $"VALUES (@n, @t{(colonnes.Contains("LRARI_SLN_CITATION") ? ", 0" : "")})", ct, new SqlParameter("@n", numero),
-                                    new SqlParameter("@t", avecAccuse ? "LRAR" : "LR"));
+        await geste.EcrireAsync("INSERT INTO edi.LettreRecommandee (Numero, TypeLettre, EstAvecAccuse) VALUES (@n, @t, @a)", ct, new SqlParameter("@n", numero),
+            new SqlParameter("@t", avecAccuse ? "LRAR" : "LR"), new SqlParameter("@a", avecAccuse));
         return numero;
+    }
+
+    /// <summary>Ce que la lettre porte (son destinataire, son dossier, ses references). <see cref="NumeroLrarAsync"/> a deja ecrit la ligne de son numero : elle est completee ; sans
+    /// numero, la lettre est une ligne neuve. RIG v2 tenait deux lignes pour une lettre, l'envoi et le suivi.</summary>
+    internal static async Task LettreAsync(GesteEnCours geste, string? numero, IReadOnlyDictionary<string, object?> lettre, CancellationToken ct)
+    {
+        if (numero is null) { await geste.InsererAsync("edi.LettreRecommandee", "Id", new Dictionary<string, object?>(lettre), ct); return; }
+        var valeurs = lettre.ToArray();
+        await geste.EcrireAsync($"UPDATE edi.LettreRecommandee SET {string.Join(", ", valeurs.Select((v, i) => $"{v.Key} = @v{i}"))} WHERE Numero = @numero AND TypeLettre IS NOT NULL", ct,
+            [new SqlParameter("@numero", numero), .. valeurs.Select((v, i) => new SqlParameter($"@v{i}", v.Value ?? DBNull.Value))]);
     }
 
     /// <summary>Le refus d'un parametre d'edition absent de la base du greffe, sur la case qui retire l'edition.</summary>
@@ -372,12 +379,7 @@ internal static class EditionsRcsV2
             var id = await EditionsV2.DemandeEditionAsync(geste, p.IdDemande, EditionsV2.SansParametre(libelle, e.TypeGeneration), libelle,
                 entite, idSource, p.Type == TypeEdition.Differe && file.Length > 0 ? file : null, null, ct, autres);
             if (p.LettreRecommandee is { } lettre)
-            {
-                var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct);
-                await geste.InsererAsync("v2.LETTRE_RECOMMANDEE", "LTREC_ID_LTREC",
-                    new Dictionary<string, object?>(lettre) { ["LTREC_ID_DMNED"] = id, ["LTREC_NUM_RECOMMANDE"] = numeroLrar }
-                        .Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-            }
+                await LettreAsync(geste, numeroLrar, new Dictionary<string, object?>(lettre) { ["IdEdition"] = id }, ct);
             ecrites.Add(new EditionEcrite(id, libelle, p.Destinataire?.Designation ?? DocumentInterne)
                 { Recommandee = p.LettreRecommandee is not null, NumeroLrar = numeroLrar });
         }

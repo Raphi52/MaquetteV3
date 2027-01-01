@@ -56,9 +56,9 @@ Pli 1A2110122 | Reçu le 22/03/2001 | Reçus | Validee | []
 fiche: 1A2110101
 Retour › Modalité de retour = Réception
 Retour › Date de réception = 2001-03-25
-controle: SELECT LRARI_TYPE_DATE + ' / ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '1A2110101' => RECEPTION / 25/03/2001
+controle: SELECT LRARI_TYPE_DATE + ' / ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR = '1A2110101' => RECEPTION / 25/03/2001
 ---
-# « Pli non envoye », date non renseignee, sur 1A2110102 : PAS_ENVOYE n'est pas « a gerer » (PRMLI_A_GERER = 0) -- sa demande
+# « Pli non envoye », date non renseignee, sur 1A2110102 : PAS_ENVOYE n'est pas « a gerer » (EstAGerer = 0) -- sa demande
 # d'edition repart en emission (l. 825-835) : pre-emission au 01/01/1900, phase E, sans lot ni groupe.
 geste: Confirmer Enregistrer le retour
 ids: 1A2110102
@@ -66,7 +66,7 @@ valeur: Retour › Modalité de retour = Pli non envoyé
 valeur: Retour › Date non renseignée = oui
 resultat: fait
 message: Pli 1A2110102 : Non envoyé · date non précisée sur l'imprimé. 1 demande d'édition remise en file d'émission.
-controle: SELECT LRARI_TYPE_DATE + ' / ' + ISNULL(CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103), 'sans date') FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '1A2110102' => PAS_ENVOYE / sans date
+controle: SELECT LRARI_TYPE_DATE + ' / ' + ISNULL(CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103), 'sans date') FROM jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR = '1A2110102' => PAS_ENVOYE / sans date
 controle: SELECT DMNED_PHASE_TRAITEMENT + ' / ' + CONVERT(varchar(10), DMNED_DATE_PRE_EMISSION, 103) + ' / ' + ISNULL(DMNED_LOT, 'sans lot') FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 2110102 => E / 01/01/1900 / sans lot
 ---
 # Un retour deja saisi sans date (1A1200004, incomplet) se corrige : la V2 demande d'ecraser, la confirmation de l'operation en tient
@@ -77,7 +77,7 @@ valeur: Retour › Modalité de retour = Réception
 valeur: Retour › Date de réception = 2001-03-26
 resultat: fait
 message: Pli 1A1200004 : date réception mise à jour (Reçu le 26/03/2001).
-controle: SELECT LRARI_TYPE_DATE + ' / ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '1A1200004' => RECEPTION / 26/03/2001
+controle: SELECT LRARI_TYPE_DATE + ' / ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR = '1A1200004' => RECEPTION / 26/03/2001
 ---
 # Corriger un retour « pas a gerer » (1A2110102, non envoye) : la V2 previent la hotline judiciaire par courriel, envoye a la validation
 # (_EnvoyerMailModification, OPE_RETOURLRAR_RECEPTION.cs:920-927 ; objet et texte :1245-1257). Lot 55 du plan-0b5d53ce : la V3 l'envoie
@@ -91,7 +91,7 @@ contient: Pli 1A2110102 : date réception mise à jour (Reçu le 27/03/2001). Co
 contient: -Changement date
 contient: LRAR par banc.ecrans » à JudiciaireHotline@amitel.fr : hors production, déposé dans la boîte de dépôt (
 controle: SELECT CASE WHEN COUNT(*) > 0 THEN 'trace' ELSE 'aucune' END FROM soc.TraceEnvoi WHERE TypeModele = 'HOTLINE_RETOURLRAR' AND Origine = 'Retours LRAR : changement de date du pli 1A2110102' => trace
-controle: SELECT LRARI_TYPE_DATE + ' / ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR = '1A2110102' => RECEPTION / 27/03/2001
+controle: SELECT LRARI_TYPE_DATE + ' / ' + CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103) FROM jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR = '1A2110102' => RECEPTION / 27/03/2001
 ---
 # L'EVENEMENT FUTUR LIE (lot 11, reprise ; en tete d'EcrivainRetoursLrar). Refus : 1A2110123 est le seul pli de l'evenement de
 # l'instance 2110702, dont le futur lie IAROIP passerait en survenu, mais une demande MJUD en cours verrouille l'instance

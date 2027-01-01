@@ -1780,16 +1780,12 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             if (!sansLettre && !(gratuite && lettre != LettreNonRegularisee))
             {
                 await LignesEditionV2.AjouterAsync(geste, demande.Id, "ILRARRET_1_IMP", 7, null, "sceau-et-signature", ct, bac: "SB3");
-                if (await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct))
+                var reference = demande.Liaison.Length > 0 ? demande.Liaison : demande.Numero;
+                await geste.InsererAsync("edi.LettreRecommandee", "Id", new Dictionary<string, object?>
                 {
-                    var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LETTRE_RECOMMANDEE", ct);
-                    var reference = demande.Liaison.Length > 0 ? demande.Liaison : demande.Numero;
-                    await geste.InsererAsync("v2.LETTRE_RECOMMANDEE", "LTREC_ID_LTREC", new Dictionary<string, object?>
-                    {
-                        ["LTREC_ID_ACTRC"] = idAction, ["LTREC_DATE"] = jour, ["LTREC_REFERENCES_1"] = reference.Length > 15 ? reference[..15] : reference,
-                        ["LTREC_AVEC_ACCUSE_RECEPTION"] = true, ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true,
-                    }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-                }
+                    ["IdAction"] = idAction, ["DateEnvoi"] = jour, ["Reference1"] = reference.Length > 15 ? reference[..15] : reference,
+                    ["EstAvecAccuse"] = true, ["TauxRecommandation"] = "R1",
+                }, ct);
                 editions.Add("lettre recommandée avec accusé de réception");
             }
         }

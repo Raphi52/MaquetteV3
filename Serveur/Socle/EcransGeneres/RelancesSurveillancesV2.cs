@@ -203,12 +203,9 @@ internal static class RelancesSurveillancesV2
     /// (OPE_TABLOT2._CreerLRARRig) ; l'imprime de La Poste, lui, n'est pas garde (« edition.IsImprimeLRAR && edition.IsFileAMI », OPE_TABLOT2.cs:422). LrarEnvoi reprend ce numero.</summary>
     private static async Task<string?> RecommandeDePlieuseAsync(GesteEnCours geste, int idFille, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.LRAR_INFOS", ct);
-        if (colonnes.Count == 0) return null;
         var id = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT MAX(DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @f", ct, new SqlParameter("@f", idFille)), CultureInfo.InvariantCulture);
         var numero = $"EDT{id:D10}";
-        var citation = colonnes.Contains("LRARI_SLN_CITATION");
-        await geste.EcrireAsync($"INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_TYPE{(citation ? ", LRARI_SLN_CITATION" : "")}) VALUES (@n, 'CIPREMIUM_LRAR'{(citation ? ", 0" : "")})", ct, new SqlParameter("@n", numero));
+        await geste.EcrireAsync("INSERT INTO edi.LettreRecommandee (Numero, TypeLettre) VALUES (@n, 'CIPREMIUM_LRAR')", ct, new SqlParameter("@n", numero));
         await AffecterAsync(geste, "DMNED_ID_DMNED = @cle", id, [("DMNED_NUM_LRAR", numero)], ct);
         return numero;
     }

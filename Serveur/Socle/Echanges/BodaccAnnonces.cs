@@ -130,7 +130,9 @@ public static class AnnoncesBodacc
     /// </summary>
     private static string SqlAExtraire(FamilleBodacc f) => f.ParBordereau
         ? $"SELECT BRDRC_ID_BRDRC, BRDRC_ID_BRDRC FROM v2.BORDEREAU WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BRDRC_TYPE_BODACC IN {Types(f)}"
-        : $"SELECT BDCCR_ID_BDCRC, BRDRC_ID_BRDRC FROM v2.BODACC INNER JOIN v2.BORDEREAU ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BDCCR_ETAT_XML = '1' AND BRDRC_TYPE_BODACC IN {Types(f)}";
+        : $"SELECT BDCCR_ID_BDCRC, BRDRC_ID_BRDRC FROM v2.BODACC INNER JOIN v2.BORDEREAU ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BDCCR_ETAT_XML = '1' AND BRDRC_TYPE_BODACC IN {Types(f)}"
+          // Le depot de comptes sans le rapport sur l'impot, ni une vieille annonce sans type : le « <> » de RIG v2 les ecarte toutes les deux (BodaccCEdiSortant.cs:127).
+          + (f == C ? $" AND BDCCR_TYPE_BODACC <> '{TypeCbc}'" : "");
 
     /// <summary>
     /// Y a-t-il, pour cette famille dans ce greffe, une annonce a extraire qui n'a pas eu de flux depuis <paramref name="debutSoiree"/> ?

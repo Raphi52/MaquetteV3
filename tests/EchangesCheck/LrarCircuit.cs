@@ -1,3 +1,4 @@
+using RigV3.Bancs;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -45,6 +46,7 @@ internal static partial class BancLrar
         if (!baseV3.StartsWith("rigv3_banc_LrarPlieuse_", StringComparison.Ordinal) || !commune.StartsWith(PrefixeCommune, StringComparison.Ordinal))
             throw new InvalidOperationException($"{jeu} ne decrit pas un jeu du circuit : rien n'est touche.");
         var cn = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = baseV3 }.ConnectionString;
+        if (quoi != "retirer") await LiensDuJeu.DemandesAsync(cn);
         switch (quoi)
         {
             case "modeles": return await ModelesAsync(cn, (string)d["greffe"]!, args.ElementAtOrDefault(2) ?? "lot3");
@@ -72,8 +74,8 @@ internal static partial class BancLrar
             ("lettres du jour (edition, demande, processus, phase, n° de lettre)", "SELECT DMNED_ID_DMNED, NumeroDemande, CodeFonction, DMNED_PHASE_TRAITEMENT, DMNED_NUM_LRAR, DMNED_PLIEUSE_DATE_IMPRESSION, DMNED_PLIEUSE_DATE_REMISE FROM v2.DEMANDE_EDITION JOIN rcs.Demande ON Id = DMNED_ID_DMND WHERE DMNED_MODE_ENVOI & 64 = 64 AND DMNED_DATE_CREATION >= CONVERT(date, DATEADD(DAY, -1, SYSDATETIME()))"),
             ("plis (enveloppe, demande, pli CIP, etat, pieces)", "SELECT IENV_ID_IMP_ENVELOPPE, IENV_NUM_DEMANDE, IENV_CIP_ID_PLI, IENV_ETAT, (SELECT COUNT(*) FROM dbo.IMP_FICHIER WHERE IFIC_ID_IMP_ENVELOPPE = IENV_ID_IMP_ENVELOPPE) FROM dbo.IMP_ENVELOPPE"),
             ("statuts au centre", "SELECT COUNT(*) FROM dbo.SUIVI_ENVELOPPE"),
-            ("lettre (n°, date, type, timbre, mode)", "SELECT LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE_DATE, LRARI_SMARTDATA, LRARI_MODE_TRAITEMENT FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE IN (SELECT IENV_ID_IMP_ENVELOPPE FROM dbo.IMP_ENVELOPPE)"),
-            ("statuts au greffe", "SELECT LRDMT_NUM_LRAR, STRING_AGG(LRDMT_CODE_STATUT, ',') FROM v2.LRAR_DEMAT WHERE LRDMT_NUM_LRAR IN (SELECT LRARI_NUM_LRAR FROM v2.LRAR_INFOS JOIN dbo.IMP_ENVELOPPE ON IENV_ID_IMP_ENVELOPPE = LRARI_ID_ENVELOPPE) GROUP BY LRDMT_NUM_LRAR"),
+            ("lettre (n°, date, type, timbre, mode)", "SELECT LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE_DATE, LRARI_SMARTDATA, LRARI_MODE_TRAITEMENT FROM jeu.LettreSuivieV2 WHERE LRARI_ID_ENVELOPPE IN (SELECT IENV_ID_IMP_ENVELOPPE FROM dbo.IMP_ENVELOPPE)"),
+            ("statuts au greffe", "SELECT LRDMT_NUM_LRAR, STRING_AGG(LRDMT_CODE_STATUT, ',') FROM jeu.StatutRecommandeV2 WHERE LRDMT_NUM_LRAR IN (SELECT LRARI_NUM_LRAR FROM jeu.LettreSuivieV2 JOIN dbo.IMP_ENVELOPPE ON IENV_ID_IMP_ENVELOPPE = LRARI_ID_ENVELOPPE) GROUP BY LRDMT_NUM_LRAR"),
             ("pieces gardees", "SELECT Numero, Nature, Nom, DATALENGTH(Contenu) FROM edi.PieceLrar"),
             ("classees dans le dossier", "SELECT VGIDX_ID_VGIDX, VGIDX_TYPE_ENTITE, VGIDX_ID_ENTITE, VGIDX_NUM_LRAR, VGIDX_DATE_RECEPTION FROM v2.VIDIGED_INDEX WHERE VGIDX_NUM_LRAR IN (SELECT Numero FROM edi.PieceLrar)"),
         })
@@ -155,7 +157,7 @@ internal static partial class BancLrar
     /// <summary>Le centre et La Poste pour les plis pas encore annonces : annonce acceptee, impression, affranchissement, depot il y a quatre jours, remise il y a trois.</summary>
     private static async Task CentreAsync(string cn, string dossier, string greffe)
     {
-        var plis = await Brutes(cn, "SELECT IENV_ID_IMP_ENVELOPPE, IENV_CIP_REF_CLIENT, (SELECT TOP (1) LRARI_NUM_LRAR FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE = IENV_ID_IMP_ENVELOPPE) FROM dbo.IMP_ENVELOPPE WHERE IENV_CODEGREFFE = @g AND IENV_CIP_ID_PLI IS NULL ORDER BY 1", ("@g", greffe));
+        var plis = await Brutes(cn, "SELECT IENV_ID_IMP_ENVELOPPE, IENV_CIP_REF_CLIENT, (SELECT TOP (1) LRARI_NUM_LRAR FROM jeu.LettreSuivieV2 WHERE LRARI_ID_ENVELOPPE = IENV_ID_IMP_ENVELOPPE) FROM dbo.IMP_ENVELOPPE WHERE IENV_CODEGREFFE = @g AND IENV_CIP_ID_PLI IS NULL ORDER BY 1", ("@g", greffe));
         var depot = DateTime.Today.AddDays(-4);
         var remise = DateTime.Today.AddDays(-3).AddHours(10).AddMinutes(12);
         // La Poste depose les preuves de depot et les accuses dans deux fichiers : une piece y a son JSON de meme numero.

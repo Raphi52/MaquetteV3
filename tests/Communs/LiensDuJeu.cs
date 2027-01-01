@@ -26,13 +26,14 @@ namespace RigV3.Bancs;
 /// l'arrivee qu'une demande nomme sans que le jeu les ait posees entrent vides, comme son type ; le jeu qui les pose ensuite les complete. LE DEMANDEUR (EXPRIMER) est a la demande : jeu.Demande, ou jeu.DemandeurV2.
 /// UNE PROCEDURE COLLECTIVE, ses evenements, ses etats et leurs listes de codes (lot 20, 29/12/2026) : LiensDuJeu.Procedures.cs.
 /// UN JUGE, UN PARQUETIER, UN MANDATAIRE, et qui est nomme dans une procedure (lot 30, 30/12/2026) : LiensDuJeu.Organes.cs. UN CLIENT, son adresse, un payeur (lot 23) : LiensDuJeu.Clients.cs. UNE FACTURE, UN ENCAISSEMENT (lot 7) : LiensDuJeu.Factures.cs.
+/// UNE LETTRE RECOMMANDEE (lot 24, 01/01/2027) : LiensDuJeu.Recommandes.cs.
 /// </summary>
 internal static partial class LiensDuJeu
 {
     private const string Suspendre = """
         DECLARE @s nvarchar(max) = N'';
         SELECT @s += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(object_id)) + N'.' + QUOTENAME(name) + N' NOCHECK CONSTRAINT ALL;' FROM sys.tables AS t
-        WHERE SCHEMA_NAME(schema_id) IN (N'rcs', N'pcol', N'fac') AND EXISTS (SELECT 1 FROM sys.foreign_keys AS k WHERE k.parent_object_id = t.object_id);
+        WHERE SCHEMA_NAME(schema_id) IN (N'rcs', N'pcol', N'fac', N'edi') AND EXISTS (SELECT 1 FROM sys.foreign_keys AS k WHERE k.parent_object_id = t.object_id);
         EXEC (@s);
         """;
 
@@ -288,7 +289,7 @@ internal static partial class LiensDuJeu
         FROM (SELECT OBJECT_SCHEMA_NAME(k.referenced_object_id) + N'.' + OBJECT_NAME(k.referenced_object_id) AS Visee,
                      OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + OBJECT_NAME(k.parent_object_id) AS Fille, COL_NAME(k.parent_object_id, k.parent_column_id) AS Colonne
               FROM sys.foreign_key_columns AS k
-              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol', N'fac') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
+              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac', N'edi') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol', N'fac', N'edi') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
         EXEC (@s);
         SET @s = N'';
         SELECT @s += N'INSERT INTO ' + n.Liste + N' (Code' + CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +
@@ -308,10 +309,10 @@ internal static partial class LiensDuJeu
     private const string Clefs = """
         SET @s = N'';
         SELECT @s += N'/*essai*/ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH CHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';/*fin*/'
-        FROM sys.foreign_keys AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac');
+        FROM sys.foreign_keys AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac', N'edi');
         -- Les regles de valeur (CHECK) aussi : une ligne du jeu peut les ignorer, ce qu'un geste ecrit ensuite, non.
         SELECT @s += N'ALTER TABLE ' + OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH NOCHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';'
-        FROM sys.check_constraints AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac');
+        FROM sys.check_constraints AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac', N'edi');
         EXEC (@s);
         """;
 
@@ -347,7 +348,7 @@ internal static partial class LiensDuJeu
         foreach (var (_, table) in Simples) await ExecuterAsync(connexion, EcrireSimple("rcs", table));
         await ExecuterAsync(connexion, Demandes);
         foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(t => SousNomsV2("rcs", t))).Concat(ProceduresSousNomsV2()).Concat(LesClients)
-            .Concat(LesPieces.Select(p => VueDeLaPiece(p.V3))).Concat(PiecesDeV2.SelectMany(p => SousNomsV2("fac", p)))) await ExecuterAsync(connexion, ordre);
+            .Concat(LesPieces.Select(p => VueDeLaPiece(p.V3))).Concat(PiecesDeV2.SelectMany(p => SousNomsV2("fac", p))).Concat(RecommandesSousNomsV2())) await ExecuterAsync(connexion, ordre);
     }
 
     /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>
@@ -363,7 +364,7 @@ internal static partial class LiensDuJeu
 
     private static readonly (string V2, string Vue)[] Vues =
         [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Concat(PiecesDeV2).Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
-            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2")];
+            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes];
 
     /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit ces tables dans leur vue.</summary>
     public static string SurLesVues(string sql) => Vues.Aggregate(sql, (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));
