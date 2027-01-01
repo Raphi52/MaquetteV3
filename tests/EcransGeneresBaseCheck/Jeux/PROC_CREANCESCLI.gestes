@@ -22,13 +22,13 @@ resultat: fait
 contient: (Rompu : 5) : 1 facture, 50,00 € restant dû, placé dans la file des éditions.
 controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%"Expresso_RelFactImpayRecapMontants.rpt"%' AND DMNED_PARAMETRE_GENERATION LIKE '%4ème%' AND DMNED_PARAMETRE_GENERATION NOT LIKE '%FIMPF10%' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CREANCESCLI' ORDER BY DMNED_ID_DMNED DESC => oui
 ---
-# 3. Recherche par numéro : le titre n'a pas de période (:1746). Trois lignes de 40,00 € (la ventilation de 2099 ne compte pas, PROC_CREANCESCLI.recherches, 2).
+# 3. Recherche par numéro : le titre n'a pas de période (:1746). 40,00 et 25,00 € (la ventilation de 2099 ne compte pas).
 geste: Agir Visualiser
 ids: FIMPG00001|2100705|1
 valeur: Numéros de facture = FIMPG00001
 valeur: Montant minimum = 5
 resultat: fait
-message: Etat des créances client divers (Rompu : 5) : 3 factures, 120,00 € restant dû, placé dans la file des éditions.
+message: Etat des créances client divers (Rompu : 5) : 2 factures, 65,00 € restant dû, placé dans la file des éditions.
 ---
 # 4. Jumeau refusé du 2 : une liste des factures cochées sans facture cochée (:1173-1183).
 geste: Agir Visualiser

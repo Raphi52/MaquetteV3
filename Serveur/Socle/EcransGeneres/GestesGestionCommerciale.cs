@@ -930,6 +930,113 @@ internal static class GestesGestionCommerciale
         }
     }
 
+    /// <summary>Ce que l'avoir total d'une facture contre-passe ; ou pourquoi il ne se fait pas. Rien n'est écrit.</summary>
+    private static async Task<(FactureLue? F, List<ArticleFacture>? Lignes, string? Refus)> PreparerAvoirAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    {
+        if (await FactureAsync(geste, numero, ct) is not { Affaire: { } } f)
+            return (null, null, "Votre demande n'a pu aboutir : une incompatibilité a été détectée dans la base de donnée ");
+        // Le client actif (:3214-3226).
+        if (await ClientAsync(geste, null, f.Client, ct) is { Statut: not "A" } sommeil)
+            return (null, null, $"Vous voulez créer un avoir sur une facture dont le client ({sommeil.Abrege}) n'est pas actif).");
+        var origine = await ArticlesFactureAsync(geste, numero, ct);
+        // Les articles de la facture d'origine, ni introuvables ni en sommeil (:3231-3260).
+        var introuvables = new List<string>();
+        var enSommeil = new List<string>();
+        foreach (var code in origine.Select(a => a.Code))
+        {
+            await using var r = await geste.LireAsync("SELECT TOP (1) Statut AS ARTCL_STATUT FROM fac.Article WHERE CodeArticle = @c", ct, new SqlParameter("@c", code));
+            if (!await r.ReadAsync(ct)) introuvables.Add(code);
+            else if (!r.IsDBNull(0) && r.GetString(0).Trim() == "S") enSommeil.Add(code);
+        }
+        if (introuvables.Count > 0 || enSommeil.Count > 0)
+            return (null, null, string.Join(" ", new[]
+            {
+                introuvables.Count > 0 ? $"Les articles suivants de la facture d'origine sont introuvables : {string.Join(",", introuvables)}." : "",
+                enSommeil.Count > 0 ? $"Les articles suivants de la facture d'origine sont en sommeil : {string.Join(",", enSommeil)}." : "",
+            }.Where(t => t.Length > 0)));
+        // Le reste à annuler (:3270-3299) : le montant de la facture moins ses avoirs, rattachés par DMND_NOM ou la référence client.
+        var reference = Rattachement.PrefixeAvoir + numero;
+        decimal reste;
+        await using (var r = await geste.LireAsync("""
+            SELECT ABS(ISNULL(f.MontantTtc, 0)) - ISNULL((SELECT SUM(ABS(ISNULL(a.MontantTtc, 0))) FROM fac.Facture AS a
+                     LEFT JOIN rcs.Demande AS da ON da.NumeroDemande = a.NumeroDemande
+                     WHERE LTRIM(RTRIM(ISNULL(da.Nom, ''))) = @ref OR LTRIM(RTRIM(ISNULL(a.ReferenceClient, ''))) = @ref), 0)
+            FROM fac.Facture AS f WHERE f.NumeroFacture = @n
+            """, ct, new SqlParameter("@ref", reference), new SqlParameter("@n", numero)))
+            reste = await r.ReadAsync(ct) ? r.GetDecimal(0) : 0m;
+        if (reste <= 0m) return (null, null, "Cette facture est deja entierement annulee par un ou plusieurs avoirs.");
+        // CreerAvoir (Facture.cs:354-395) : chaque article en négatif ; un article de catalogue disparu passe en LIBRE.
+        var lignes = new List<ArticleFacture>();
+        foreach (var a in origine)
+        {
+            var code = a.Code != "LIBRE" && await LibelleArticleAsync(geste, a.Code, ct) is null ? "LIBRE" : a.Code;
+            lignes.Add(a with { Code = code, Quantite = -a.Quantite, Ttc = -a.Ttc, Inpi = -a.Inpi, Bodacc = -a.Bodacc, Autre = -a.Autre, Client = a.Client ?? f.Client });
+        }
+        // CreerAvoirDuReste (Facture.cs:316-351) : les quantités déjà contre-passées par les avoirs de l'affaire, par code article.
+        var deja = await DejaAnnuleAsync(geste, f, reference, ct);
+        if (deja.Count > 0)
+        {
+            var restants = new List<ArticleFacture>();
+            foreach (var l in lignes)
+            {
+                var aContrePasser = (decimal)Math.Abs(l.Quantite);
+                var dejaCode = deja.GetValueOrDefault(l.Code);
+                var resteLigne = aContrePasser - dejaCode;
+                deja[l.Code] = Math.Max(0m, dejaCode - aContrePasser);
+                if (resteLigne <= 0m) continue;
+                if (resteLigne < aContrePasser && aContrePasser > 0m)
+                {
+                    var entier = (int)decimal.Truncate(resteLigne);
+                    if (entier <= 0) continue;
+                    var ratio = entier / aContrePasser;
+                    restants.Add(l with { Quantite = -entier, Ttc = decimal.Round(l.Ttc * ratio, 2), Inpi = decimal.Round(l.Inpi * ratio, 2),
+                                          Bodacc = decimal.Round(l.Bodacc * ratio, 2), Autre = decimal.Round(l.Autre * ratio, 2) });
+                }
+                else restants.Add(l);
+            }
+            lignes = restants;
+        }
+        // _CreateAndSauveAvoir (Facture.cs:149-158) : chaque article doit exister (LIBRE compris), sinon rien n'est écrit -- RIG v2 rend alors
+        // le message générique de l'avoir impossible (AvoirDeLaFacture :3415-3421).
+        string? manquant = null;
+        foreach (var l in lignes)
+            if (await LibelleArticleAsync(geste, l.Code, ct) is null) { manquant = l.Code; break; }
+        if (lignes.Count == 0 || manquant is not null)
+            return (null, null, "L'avoir n'a pu etre cree : il ne reste peut-etre plus rien a annuler sur cette facture." +
+                                (manquant is null ? "" : $" (L'article {manquant} de la facture n'existe plus. Faites un avoir partiel.)"));
+        // Le libellé facturé, pas celui du catalogue d'aujourd'hui (m_CreerAvoir, FrmGestionGene.frm:3560 ; lot 7 du plan-9ec7f16d).
+        for (var i = 0; i < lignes.Count; i++)
+            lignes[i] = lignes[i] with { Libelle = lignes[i].Libelle is { Length: > 0 } l ? l : await LibelleArticleAsync(geste, lignes[i].Code, ct), Commentaire = reference };
+        return (f, lignes, null);
+    }
+
+    /// <summary>Écrit l'avoir préparé : sa demande, ses articles, sa pièce.</summary>
+    private static async Task<(EcritureFactures.FactureEcrite? Avoir, string Demande, string? Avertissement, string? Refus)> EcrireAvoirAsync(GesteEnCours geste,
+        FactureLue f, List<ArticleFacture> lignes, CancellationToken ct)
+    {
+        var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "AVOIR", Rattachement.PrefixeAvoir + f.Numero, f.Affaire, ct, idArrivee: f.Arrivee, categorieDe: "FACT");
+        if (demande is null) return (null, "", null, refus ?? "La demande de l'avoir n'a pas pu être écrite.");
+        // dmnd.EtatDemande = Validee, DMND_ETAT_PROSS « 1 », DMND_FOCUS, DMND_EDITION (Facture.cs:184-190 ; les 149 avoirs de RIG_DEV).
+        await DrapeauxDemandeAsync(geste, demande.Id, ct);
+        await EcrireArticlesAsync(geste, lignes, f.Affaire!.Value, demande.Numero, ct);
+        var (avoir, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true);
+        if (avoir is null) return (null, "", null, refusFacture ?? "L'avoir n'a pas pu être écrit.");
+        var avertissement = await AvoirV2.CompleterAsync(geste, f.Numero, avoir.Numero, demande.Id, ct);
+        // aff.AFFRE_ID_UTLST_EN_COURS = null ; aff.Sauve (Facture.cs:191-192).
+        await geste.EcrireAsync("UPDATE rcs.Affaire SET IdCompteEnCours = NULL WHERE Id = @a", ct, new SqlParameter("@a", f.Affaire));
+        return (avoir, demande.Numero, avertissement, null);
+    }
+
+    /// <summary>L'avoir total d'UNE facture, hors de la liste (les frais d'une relance annulée, CampagneRelancesFactures). <c>Refus</c> : rien n'est écrit ;
+    /// <c>Arret</c> : l'écriture a commencé, le geste entier doit être annulé. Le droit EXPAVOIR se vérifie avant.</summary>
+    internal static async Task<(EcritureFactures.FactureEcrite? Avoir, string? Refus, string? Arret)> AvoirDUneFactureAsync(GesteEnCours geste, string numero, CancellationToken ct)
+    {
+        var (f, lignes, refus) = await PreparerAvoirAsync(geste, numero, ct);
+        if (f is null || lignes is null) return (null, refus, null);
+        var (avoir, _, _, arret) = await EcrireAvoirAsync(geste, f, lignes, ct);
+        return (avoir, null, arret);
+    }
+
     // ---- Faire un avoir total (MnuAvoir_Click FGG:3180-3184 -> AvoirDeLaFacture :3186-3457, certifié : MetierFactory.CreerAvoirTotalSansEcran,
     //      RigMetierCom\MetierFactory.cs:856-874 -> Facture.CreateAndSauveFactureAvoirDuReste, RigMetier\Facture\Facture.cs:120-200). ----
     internal static async Task<IssueGeste> AvoirTotalAsync(GesteEnCours geste, CancellationToken ct)
@@ -938,86 +1045,8 @@ internal static class GestesGestionCommerciale
         var aEcrire = new List<(string Id, FactureLue F, List<ArticleFacture> Lignes)>();
         foreach (var (id, numero, _) in visees)
         {
-            if (await FactureAsync(geste, numero, ct) is not { Affaire: { } } f)
-            { erreurs.Add(IssueGeste.Ligne(id, "Votre demande n'a pu aboutir : une incompatibilité a été détectée dans la base de donnée ")); continue; }
-            // Le client actif (:3214-3226).
-            if (await ClientAsync(geste, null, f.Client, ct) is { Statut: not "A" } sommeil)
-            { erreurs.Add(IssueGeste.Ligne(id, $"Vous voulez créer un avoir sur une facture dont le client ({sommeil.Abrege}) n'est pas actif).")); continue; }
-            var origine = await ArticlesFactureAsync(geste, numero, ct);
-            // Les articles de la facture d'origine, ni introuvables ni en sommeil (:3231-3260).
-            var introuvables = new List<string>();
-            var enSommeil = new List<string>();
-            foreach (var code in origine.Select(a => a.Code))
-            {
-                await using var r = await geste.LireAsync("SELECT TOP (1) Statut AS ARTCL_STATUT FROM fac.Article WHERE CodeArticle = @c", ct, new SqlParameter("@c", code));
-                if (!await r.ReadAsync(ct)) introuvables.Add(code);
-                else if (!r.IsDBNull(0) && r.GetString(0).Trim() == "S") enSommeil.Add(code);
-            }
-            if (introuvables.Count > 0 || enSommeil.Count > 0)
-            {
-                erreurs.Add(IssueGeste.Ligne(id, string.Join(" ", new[]
-                {
-                    introuvables.Count > 0 ? $"Les articles suivants de la facture d'origine sont introuvables : {string.Join(",", introuvables)}." : "",
-                    enSommeil.Count > 0 ? $"Les articles suivants de la facture d'origine sont en sommeil : {string.Join(",", enSommeil)}." : "",
-                }.Where(t => t.Length > 0))));
-                continue;
-            }
-            // Le reste à annuler (:3270-3299) : le montant de la facture moins ses avoirs, rattachés par DMND_NOM ou la référence client.
-            var reference = Rattachement.PrefixeAvoir + numero;
-            decimal reste;
-            await using (var r = await geste.LireAsync("""
-                SELECT ABS(ISNULL(f.MontantTtc, 0)) - ISNULL((SELECT SUM(ABS(ISNULL(a.MontantTtc, 0))) FROM fac.Facture AS a
-                         LEFT JOIN rcs.Demande AS da ON da.NumeroDemande = a.NumeroDemande
-                         WHERE LTRIM(RTRIM(ISNULL(da.Nom, ''))) = @ref OR LTRIM(RTRIM(ISNULL(a.ReferenceClient, ''))) = @ref), 0)
-                FROM fac.Facture AS f WHERE f.NumeroFacture = @n
-                """, ct, new SqlParameter("@ref", reference), new SqlParameter("@n", numero)))
-                reste = await r.ReadAsync(ct) ? r.GetDecimal(0) : 0m;
-            if (reste <= 0m) { erreurs.Add(IssueGeste.Ligne(id, "Cette facture est deja entierement annulee par un ou plusieurs avoirs.")); continue; }
-            // CreerAvoir (Facture.cs:354-395) : chaque article en négatif ; un article de catalogue disparu passe en LIBRE.
-            var lignes = new List<ArticleFacture>();
-            foreach (var a in origine)
-            {
-                var code = a.Code != "LIBRE" && await LibelleArticleAsync(geste, a.Code, ct) is null ? "LIBRE" : a.Code;
-                lignes.Add(a with { Code = code, Quantite = -a.Quantite, Ttc = -a.Ttc, Inpi = -a.Inpi, Bodacc = -a.Bodacc, Autre = -a.Autre, Client = a.Client ?? f.Client });
-            }
-            // CreerAvoirDuReste (Facture.cs:316-351) : les quantités déjà contre-passées par les avoirs de l'affaire, par code article.
-            var deja = await DejaAnnuleAsync(geste, f, reference, ct);
-            if (deja.Count > 0)
-            {
-                var restants = new List<ArticleFacture>();
-                foreach (var l in lignes)
-                {
-                    var aContrePasser = (decimal)Math.Abs(l.Quantite);
-                    var dejaCode = deja.GetValueOrDefault(l.Code);
-                    var resteLigne = aContrePasser - dejaCode;
-                    deja[l.Code] = Math.Max(0m, dejaCode - aContrePasser);
-                    if (resteLigne <= 0m) continue;
-                    if (resteLigne < aContrePasser && aContrePasser > 0m)
-                    {
-                        var entier = (int)decimal.Truncate(resteLigne);
-                        if (entier <= 0) continue;
-                        var ratio = entier / aContrePasser;
-                        restants.Add(l with { Quantite = -entier, Ttc = decimal.Round(l.Ttc * ratio, 2), Inpi = decimal.Round(l.Inpi * ratio, 2),
-                                              Bodacc = decimal.Round(l.Bodacc * ratio, 2), Autre = decimal.Round(l.Autre * ratio, 2) });
-                    }
-                    else restants.Add(l);
-                }
-                lignes = restants;
-            }
-            // _CreateAndSauveAvoir (Facture.cs:149-158) : chaque article doit exister (LIBRE compris), sinon rien n'est écrit -- RIG v2 rend alors
-            // le message générique de l'avoir impossible (AvoirDeLaFacture :3415-3421).
-            string? manquant = null;
-            foreach (var l in lignes)
-                if (await LibelleArticleAsync(geste, l.Code, ct) is null) { manquant = l.Code; break; }
-            if (lignes.Count == 0 || manquant is not null)
-            {
-                erreurs.Add(IssueGeste.Ligne(id, "L'avoir n'a pu etre cree : il ne reste peut-etre plus rien a annuler sur cette facture." +
-                                                 (manquant is null ? "" : $" (L'article {manquant} de la facture n'existe plus. Faites un avoir partiel.)")));
-                continue;
-            }
-            // Le libellé facturé, pas celui du catalogue d'aujourd'hui (m_CreerAvoir, FrmGestionGene.frm:3560 ; lot 7 du plan-9ec7f16d).
-            for (var i = 0; i < lignes.Count; i++)
-                lignes[i] = lignes[i] with { Libelle = lignes[i].Libelle is { Length: > 0 } l ? l : await LibelleArticleAsync(geste, lignes[i].Code, ct), Commentaire = reference };
+            var (f, lignes, refusAvoir) = await PreparerAvoirAsync(geste, numero, ct);
+            if (f is null || lignes is null) { erreurs.Add(IssueGeste.Ligne(id, refusAvoir!)); continue; }
             aEcrire.Add((id, f, lignes));
         }
         if (aEcrire.Count == 0) return Refus(erreurs, "Aucune facture n'est sélectionnée dans la liste.");
@@ -1029,18 +1058,10 @@ internal static class GestesGestionCommerciale
         var faits = new List<string>();
         foreach (var (_, f, lignes) in aEcrire)
         {
-            var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "AVOIR", Rattachement.PrefixeAvoir + f.Numero, f.Affaire, ct, idArrivee: f.Arrivee, categorieDe: "FACT");
-            if (demande is null) return IssueGeste.Refuser(refus ?? "La demande de l'avoir n'a pas pu être écrite.");
-            // dmnd.EtatDemande = Validee, DMND_ETAT_PROSS « 1 », DMND_FOCUS, DMND_EDITION (Facture.cs:184-190 ; les 149 avoirs de RIG_DEV).
-            await DrapeauxDemandeAsync(geste, demande.Id, ct);
-            await EcrireArticlesAsync(geste, lignes, f.Affaire!.Value, demande.Numero, ct);
-            var (avoir, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true);
-            if (avoir is null) return IssueGeste.Refuser(refusFacture ?? "L'avoir n'a pas pu être écrit.");
-            var avertissement = await AvoirV2.CompleterAsync(geste, f.Numero, avoir.Numero, demande.Id, ct);
-            // aff.AFFRE_ID_UTLST_EN_COURS = null ; aff.Sauve (Facture.cs:191-192).
-            await geste.EcrireAsync("UPDATE rcs.Affaire SET IdCompteEnCours = NULL WHERE Id = @a", ct, new SqlParameter("@a", f.Affaire));
+            var (avoir, demande, avertissement, refus) = await EcrireAvoirAsync(geste, f, lignes, ct);
+            if (avoir is null) return IssueGeste.Refuser(refus!);
             traces.Add(EcritureFactures.Trace(avoir));
-            faits.Add($"Avoir n° {avoir.Numero} de {CriteresConsultation.Euros(avoir.Ttc)} sur la facture n° {f.Numero} (demande {demande.Numero}, {lignes.Count} article{(lignes.Count > 1 ? "s" : "")})" +
+            faits.Add($"Avoir n° {avoir.Numero} de {CriteresConsultation.Euros(avoir.Ttc)} sur la facture n° {f.Numero} (demande {demande}, {lignes.Count} article{(lignes.Count > 1 ? "s" : "")})" +
                       (avertissement is null ? "" : $". {avertissement}"));
         }
         return new IssueGeste.Fait(Message(faits, erreurs), [.. traces], [.. aEcrire.Select(a => a.Id)]) { Erreurs = [.. erreurs] };
@@ -1322,7 +1343,7 @@ internal static class GestesGestionCommerciale
     /// <summary>Les articles tarifés par le socle (FacturationV2.PreparerAsync) écrits dans la demande, comme Facture.SaveArticleUtilise
     /// (Facture.cs:858-900 ; FacturationV2.EcrireLignesAsync) : sans numéro de facture ; le titre (TI) n'est lié à rien, tout article qui le suit
     /// lui est lié.</summary>
-    private static async Task EcrireLignesTarifeesAsync(GesteEnCours geste, IReadOnlyList<FacturationV2.LigneTarifee> lignes, int affaire,
+    internal static async Task EcrireLignesTarifeesAsync(GesteEnCours geste, IReadOnlyList<FacturationV2.LigneTarifee> lignes, int affaire,
         string demande, int client, CancellationToken ct)
     {
         var utilisateur = await DemandesRcs.CompteAsync(geste, ct);

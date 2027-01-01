@@ -1211,6 +1211,10 @@ public static class EcritureCloture
                                 [idInstance], [.. traces]);
     }
 
+    /// <summary>Les parties possibles d'une PC pour des entités autres que la PC elle-même (ses mandataires, son entourage, ses intervenants), sans lire la PC : la civilité, la désignation, l'adresse.</summary>
+    internal static async Task<IReadOnlyList<(string Civilite, string Designation, int? Adresse)>> PersonnesDeLaPcAsync(GesteEnCours geste, int idPc, IReadOnlyList<string> entites, CancellationToken ct)
+        => [.. (await PartiesPossiblesAsync(geste, new PcRequete(idPc, "", "", null, null, null, null, null, null, false, null), entites, ct)).Select(p => (p.Civilite, p.Designation, p.Adresse))];
+
     /// <summary>
     /// GetPartiesPossiblesFromPC (Instance.cs:1430-1532) pour la PC <paramref name="pc"/> et les entités <paramref name="entites"/>, dans leur ordre :
     /// « PC » -- la PC (la désignation PRCLL_NOM_DEBITEUR_PRINCIPAL s'il y a d'autres débiteurs, sinon PRCLL_NOM_AFFAIRE, sans sa civilité en tête ;

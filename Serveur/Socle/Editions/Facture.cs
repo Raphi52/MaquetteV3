@@ -630,7 +630,7 @@ public static class Facture
             WHERE CodeArticle = @c AND DateApplication <= @d AND Statut = 'A' ORDER BY DateApplication DESC
             """);
         cmd.Parameters.AddWithValue("@c", code);
-        cmd.Parameters.AddWithValue("@d", a.Creation);
+        cmd.Parameters.Add("@d", System.Data.SqlDbType.DateTime2).Value = a.Creation; // une ligne sans date de creation vaut le 01/01/0001, que datetime refuse
         await using var r = await cmd.ExecuteReaderAsync(ct);
         return await r.ReadAsync(ct) ? new Origine(r.GetString(0), r.GetBoolean(1)) : null;
     }
@@ -1070,9 +1070,9 @@ public static class Facture
         return (Pdf(document, await NomGreffeAsync(cn, ct), personnalisation), null);
     }
 
-    public static async Task<string> NomGreffeAsync(SqlConnection cn, CancellationToken ct)
+    public static async Task<string> NomGreffeAsync(SqlConnection cn, CancellationToken ct, SqlTransaction? tx = null)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) ISNULL(PRMED_NOM_MAJ, '') FROM v2.PARAM_EDITIONS", cn);
+        await using var cmd = new SqlCommand("SELECT TOP (1) ISNULL(PRMED_NOM_MAJ, '') FROM v2.PARAM_EDITIONS", cn, tx);
         return (Convert.ToString(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) ?? "").Replace("|", " ", StringComparison.Ordinal).Trim();
     }
 

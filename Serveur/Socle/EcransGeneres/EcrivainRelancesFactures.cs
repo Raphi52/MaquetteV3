@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.Editions;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -33,11 +34,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //
 // LES LETTRES DE RELANCE (« Lettres de relance », lot 40 du plan-0b5d53ce, 09/12/2026) : plus bas, LettresAsync, et son en-tête.
 //
-// NON REPRIS (nommés) : le passage en perte (lot 22, un encaissement par facture, frmRelFacImp.frm:2071) ; l'envoi des lettres par courriel
-// (chkMail, EnvoyerRelanceParMail :1909 : le VB6 exporte un PDF et l'envoie LUI-MÊME, sans file d'attente que la V3 puisse remplir -- à
-// arbitrer par le chef) ; les listes imprimées de frmRelFacImp (liste totale, INPI, PE, récapitulatifs, montants : chkListe*, chkMontants).
-// Vérifié : le programme VB6 RIG_Factu_Expresso n'écrit nulle part dans FIMP_RELANCE (aucune occurrence dans ses .frm, .bas, .cls) : l'historique
-// des relances et l'avoir des frais de relance ne sont donc pas des écritures de l'abaissement, rien à reprendre ici.
+// PASSAGE EN PERTE, RÉÉDITION, HISTORIQUE, et l'avoir des frais à l'abaissement : lot 25 du plan-30d57fd7 (RIG v2 2026.6.6), plus bas.
+// NON REPRIS (nommés) : l'envoi des lettres par courriel (aucune dans RIG_DEV), les listes imprimées de frmRelFacImp (liste totale, INPI, PE,
+// récapitulatifs, montants).
 // ============================================================
 
 /// <summary>L'écrivain de la liste des factures impayées : ABAISSER le niveau de relance des factures cochées (Agir).</summary>
@@ -60,6 +59,9 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     {
         Abaisser => AbaisserAsync(geste, ct),
         Lettres => LettresAsync(geste, ct),
+        Perte => PerteAsync(geste, ct),
+        Reediter => ReediterAsync(geste, ct),
+        Historique => HistoriqueAsync(geste, ct),
         _ => Task.FromResult(IssueGeste.Refuser($"Geste « {geste.Demande.Nom} » inconnu de la liste des factures impayées.")),
     };
 
@@ -97,6 +99,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         if (bonnes.Count == 0) return IssueGeste.Refuser(RienAbaisse, refus);
 
         var traces = new List<TraceGeste>();
+        var annulees = new List<(int Id, string Facture, string Frais)>();
         foreach (var numero in bonnes)
         {
             var avant = niveaux[numero]!.Value;
@@ -108,12 +111,19 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             if (ecrites != 1)
                 throw new InvalidOperationException($"Facture {numero} : niveau de relance modifié pendant l'abaissement ({ecrites} ligne(s) touchée(s)).");
             traces.Add(new TraceGeste("facture", $"la facture {numero}", numero, "a modifie", new { NiveauRelance = avant }, new { NiveauRelance = apres }));
+            // Les relances retirées passent à « annulée » dans l'historique (HistoriqueRelances.Annuler, niveaux retirés).
+            annulees.AddRange(await CampagneRelancesFactures.AnnulerAsync(geste, numero, avant, ct));
         }
+        // Les frais de ces relances reçoivent un avoir (OPE_RESULTATS.cs, ProposerLAvoirDesFrais).
+        var (avoirs, tracesAvoirs, arret) = await CampagneRelancesFactures.AvoirsDesFraisAsync(geste, annulees, ct);
+        if (arret is not null) return IssueGeste.Refuser(arret);
+        traces.AddRange(tracesAvoirs);
 
         var message = (bonnes.Count == 1
             ? $"Niveau de relance abaissé pour la facture {bonnes[0]}."
             : $"Niveau de relance abaissé pour {bonnes.Count} factures.")
-            + (refus.Count > 0 ? $" {refus.Count} ligne{(refus.Count > 1 ? "s" : "")} en rouge : non abaissée{(refus.Count > 1 ? "s" : "")}." : "");
+            + (refus.Count > 0 ? $" {refus.Count} ligne{(refus.Count > 1 ? "s" : "")} en rouge : non abaissée{(refus.Count > 1 ? "s" : "")}." : "")
+            + string.Concat(avoirs.Select(a => " " + a));
         var lignesAbaissees = lignes.Where(l => niveaux[NumeroDeLigne(l)] is > 0).ToArray();
         return new IssueGeste.Fait(message, [.. traces], lignesAbaissees) { Erreurs = [.. refus] };
     }
@@ -124,10 +134,8 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     // :1152-1198) : m_RemplirCrystal (:1332-1849) remplit ##RELFACTIMPAY d'une ligne par facture cochée, puis l'état Expresso_RelFactImpay.rpt
     // (:1785-1815) en imprime les lignes des niveaux « 1er », « 2ème », « 3ème » ; ensuite m_AugmenterNiveau (:1200-1260) passe chaque facture
     // cochée au niveau suivant (0 -> 1, 1 -> 2, 2 -> 3, au-delà 3 : UPDATE FACTURE SET FACTU_NIVEAU_RELANCE, m_MajNiveauLot :1326-1331).
-    // CE QUE LA V3 ÉCRIT, dans la transaction du geste : fac.Facture.NiveauRelance (comme RIG v2), et, la V3 n'ayant pas de générateur
-    // Crystal, les lettres POSÉES dans la file des éditions (v2.DEMANDE_EDITION, EditionsEtatsV2.PoserAsync, processus RELFACIMP -- le code du
-    // menu Expresso, frmLeft.frm:914) : UNE édition par client, ses lettres dans l'ordre des lignes cochées, sa REQUETE relisant les colonnes de
-    // ##RELFACTIMPAY (:1400-1431) écrites en clair (TableEtat.Requete). TRACES : « facture ... a modifie » (le niveau), « demande ... a cree ».
+    // CE QUE LA V3 ÉCRIT depuis le 01/01/2027 (lot 25 du plan-30d57fd7) : la campagne de RIG v2 2026.6.6, et non plus l'édition RELFACIMP du VB6 -- une demande
+    // FIMP, la lettre et ses factures en PDF, les frais, l'historique, puis le niveau : voir CampagneRelancesFactures.cs et LettreRelanceFacture.cs.
     // LA LETTRE D'UNE FACTURE (m_RemplirCrystal :1494-1641, m_RemplirLigneLsv :963-1077, m_PrechargerEditions :1850-1907) :
     //   - le client : abrégé et numéro de compte ; son nom (civilité nom prénom) et sa PREMIÈRE adresse (CLIAD_ID_CLIAD le plus petit, :2726) s'il en
     //     a une, sinon la désignation et l'adresse de facturation de la facture ; « PM » en tête du nom retiré (:1033-1035) ;
@@ -149,9 +157,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     // ÉCARTS NOMMÉS : le reste dû de RIG v2 est celui de la liste chargée (au « Montant minimum » saisi) ; la V3, qui ne reçoit pas les critères
     // de la recherche avec le geste, le recalcule au seuil par défaut. Le numéro de e-paiement (FACTU_EPAIEMENT, EncrypteSHA1 de RigMetierCom,
     // :1630-1634) n'est pas calculé (NUM_EPAIEMENT vide). La ligne d'adresse est celle de fac.AdresseDeClient (RIG v2 la recompose d'ADRESSE_BASE :
-    // toque, pré-adresse, boîte postale, CEDEX, :996-1000). L'envoi par courriel : voir l'en-tête du fichier. RIG v2 imprime TOUTES les lettres
-    // en un seul état Crystal, sans titre (LancerEditionCrystal rst, "", :1811) ; la V3 en pose une édition PAR CLIENT, titrée « Lettres de relance
-    // - abrégé nom » : la file des éditions montre ainsi le document de chaque client (ses lettres dans l'ordre des lignes, comme ##RELFACTIMPAY).
+    // toque, pré-adresse, boîte postale, CEDEX, :996-1000).
     // ============================================================
 
     /// <summary>Le geste des lettres : la case « Lettre(s) de relance » de RIG v2 et son « Imprimer ».</summary>
@@ -159,8 +165,6 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
 
     /// <summary>Le paramètre du geste : le nombre maximum d'articles par lettre (cboMaxArticles, 1 à 7, 7 par défaut).</summary>
     internal const string ParametreArticles = "Articles par lettre";
-
-    internal const string ProcessusLettres = "RELFACIMP", NomRptLettres = "Expresso_RelFactImpay.rpt";
 
     /// <summary>Rien n'est coché (cmdImprimer_Click :1180-1181), le message de RIG v2.</summary>
     internal const string AucuneFacture = "Aucune facture n'est sélectionnée dans la liste. Sélectionnez au moins une facture.";
@@ -186,16 +190,6 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
 
     private sealed record FactureCochee(string Numero, int Affaire, int IdClient, int Niveau, List<string> Lignes);
 
-    /// <summary>Les lettres d'un client : une édition dans la file (son titre, ses lignes, le total de leurs restes dus).</summary>
-    private sealed class LettresDuClient(int idClient, string abrege, string nom)
-    {
-        public int IdClient { get; } = idClient;
-        public string Abrege { get; } = abrege;
-        public string Nom { get; } = nom;
-        public List<object?[]> Lignes { get; } = [];
-        public decimal Total { get; set; }
-    }
-
     private static async Task<IssueGeste> LettresAsync(GesteEnCours geste, CancellationToken ct)
     {
         var lignes = geste.Demande.Ids;
@@ -213,108 +207,264 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             maxArticles = lu.Value;
         }
 
-        // Les factures cochées, une fois chacune (la première ligne qui la porte donne son affaire), dans l'ordre des lignes.
+        if (!await CampagneRelancesFactures.VerrouAsync(geste, "relance", ct)) return IssueGeste.Refuser(CampagneRelancesFactures.CampagneEnCours);
+
         var refus = new List<ChampEnErreur>();
-        var cochees = new List<FactureCochee>();
-        foreach (var ligne in lignes)
-        {
-            var numero = NumeroDeLigne(ligne);
-            if (cochees.FirstOrDefault(f => f.Numero == numero) is { } deja) { deja.Lignes.Add(ligne); continue; }
-            var parts = ligne.Split('|');
-            await using var r = await geste.LireAsync("""
-                SELECT ISNULL(f.NiveauRelance, 0) AS Niveau, f.IdClient AS IdClient,
-                       (SELECT TOP (1) d.IdAffaire FROM rcs.Demande AS d WHERE d.NumeroDemande = f.NumeroDemande AND d.IdAffaire IS NOT NULL
-                        ORDER BY d.Id) AS Affaire
-                FROM fac.Facture AS f WITH (UPDLOCK) JOIN fac.ClientNomme AS c ON c.Id = f.IdClient AND c.Type <> 'C'
-                WHERE f.NumeroFacture = @n
-                """, ct, new SqlParameter("@n", numero));
-            if (!await r.ReadAsync(ct) || r["Affaire"] is DBNull) { cochees.Add(new FactureCochee(numero, 0, 0, -1, [ligne])); continue; }
-            var affaire = parts.Length > 1 && CriteresConsultation.Entier(parts[1]) is { } a ? a : Convert.ToInt32(r["Affaire"], CultureInfo.InvariantCulture);
-            cochees.Add(new FactureCochee(numero, affaire, Convert.ToInt32(r["IdClient"], CultureInfo.InvariantCulture),
-                Convert.ToInt32(r["Niveau"], CultureInfo.InvariantCulture), [ligne]));
-        }
+        var lettres = await DuesAsync(geste, lignes, relance: true, refus, ct);
         void Refuser(FactureCochee f, string message) => refus.AddRange(f.Lignes.Select(l => IssueGeste.Ligne(l, message)));
-        var candidates = new List<FactureCochee>();
-        foreach (var f in cochees)
-            if (f.Niveau < 0) Refuser(f, FactureDisparue);
-            else if (f.Niveau >= 3) Refuser(f, TroisFois(f.Numero));
-            else candidates.Add(f);
 
-        // Le reste dû de chaque facture candidate, par l'imputation de la liste sur son couple (affaire / client), au seuil par défaut du greffe.
-        var restants = await RestantsDusAsync(geste, candidates.Select(f => f.Affaire).Distinct().ToArray(), ct);
-        var lettres = new List<(FactureCochee Facture, decimal RestantDu)>();
-        foreach (var f in candidates)
-            if (restants.TryGetValue((f.Affaire, f.IdClient, f.Numero), out var du)) lettres.Add((f, du));
-            else Refuser(f, FactureReglee);
-        if (lettres.Count == 0) return IssueGeste.Refuser(AucuneLettre, refus);
-
-        // Les lignes des lettres (##RELFACTIMPAY), lues AVANT le passage au niveau suivant : la lettre porte le niveau d'avant (:1517-1519).
+        // Ce que porte chaque lettre, lu AVANT toute écriture : une lettre sans adresse n'est pas faite (ProducteurLettresEdition.cs).
         var contact = await ReglageAsync(geste, "EXPRESSO_LC_CONTACT", ct) ?? "N";
         var colonnesInstance = await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct);
-        var parClient = new List<LettresDuClient>();
+        var aFaire = new List<(FactureCochee F, CampagneRelancesFactures.ARelancer R, string Nom, object?[] Ligne)>();
         foreach (var (f, du) in lettres)
         {
-            var (abrege, nom, ligneLettre) = await LigneLettreAsync(geste, f.Numero, f.Niveau, du, maxArticles, contact,
-                colonnesInstance.Contains("NomCourant"), ct);
-            if (parClient.Find(c => c.IdClient == f.IdClient) is not { } client)
-                parClient.Add(client = new LettresDuClient(f.IdClient, abrege, nom));
-            client.Lignes.Add(ligneLettre);
-            client.Total += du;
+            var (_, nom, ligne) = await LigneLettreAsync(geste, f.Numero, f.Niveau, du, maxArticles, contact, colonnesInstance.Contains("NomCourant"), ct);
+            if (LignesAdresse(ligne).Count == 0) { Refuser(f, SansAdresse); continue; }
+            aFaire.Add((f, new CampagneRelancesFactures.ARelancer(f.Numero, f.Affaire, f.IdClient, f.Niveau, du), nom, ligne));
         }
+        if (aFaire.Count == 0) return IssueGeste.Refuser(AucuneLettre, refus);
 
-        // m_AugmenterNiveau (:1200-1260) : chaque facture relancée au niveau suivant.
+        // Les frais avant les lettres, qui les annoncent ; une facture dont les frais sont refusés ne part pas.
         var traces = new List<TraceGeste>();
-        foreach (var (f, _) in lettres)
+        var titres = await CampagneRelancesFactures.TitresAsync(geste, ct);
+        var parRelance = string.Equals(await ReglageAsync(geste, "FIMP_FRAIS_RELANCE_FREQUENCE", ct), "RELANCE", StringComparison.OrdinalIgnoreCase);
+        var envois = new List<(FactureCochee F, CampagneRelancesFactures.ARelancer R, string Nom, object?[] Ligne, List<CampagneRelancesFactures.Frais> Frais)>();
+        foreach (var (f, r, nom, ligne) in aFaire)
         {
-            var apres = f.Niveau + 1;
+            var (frais, refusFrais, arret, trace) = await CampagneRelancesFactures.FraisAsync(geste, r, titres, parRelance, ct);
+            if (arret is not null) return IssueGeste.Refuser(arret, [.. f.Lignes.Select(l => IssueGeste.Ligne(l, arret)), .. refus]);
+            if (refusFrais is not null) { Refuser(f, refusFrais); continue; }
+            if (trace is not null) traces.Add(trace);
+            envois.Add((f, r, nom, ligne, frais));
+        }
+        if (envois.Count == 0) return IssueGeste.Refuser(AucuneLettre, refus);
+
+        // La demande de la campagne, puis pour chaque facture : la lettre, la facture impayée, les factures de frais ; l'historique et le niveau.
+        var (idDemande, numeroDemande, refusDemande) = await EditionsV2.DemandeProcessusValideeAsync(geste, "FIMP", null, ct);
+        if (numeroDemande is null) return IssueGeste.Refuser(refusDemande ?? "La demande de la relance n'a pas pu être écrite.");
+        var joindre = await ReglageAsync(geste, "FIMP_JOINDRE_FACTURE", ct) == "O";
+        var greffe = await GreffeEditions.PiedExpressoAsync(geste.Base, ct, geste.Transaction);
+        var compte = await DemandesRcs.CompteAsync(geste, ct);
+        var editions = new List<int>();
+        var nonJointes = new List<string>();
+        foreach (var (f, r, nom, ligne, frais) in envois)
+        {
+            object? V(string colonne) => ligne[Array.IndexOf(ColonnesLettre, colonne)];
+            string T(string colonne) => Convert.ToString(V(colonne), CultureInfo.InvariantCulture) ?? "";
+            var adresse = LignesAdresse(ligne);
+            var pdf = LettreRelanceFacture.Pdf(new LettreRelanceFacture.Contenu(greffe, geste.Maintenant, r.NiveauAtteint, [nom, .. adresse], f.Numero,
+                T("REFERENCES_CLIENT").Replace('\r', ' '), (DateTime)V("DATE_FACTURE")!, (decimal)V("TTC_FACTURE")!, r.RestantDu,
+                [.. frais.Select(x => (x.Numero, x.Du))], [.. Enumerable.Range(1, 7).Select(n => T($"LIBELLE_ARTICLE{n}"))], T("ABREGE_CLIEN"), T("CORRESPONDANT")));
+            var bloc = string.Join("|", [nom, .. adresse]);
+            var destinataire = await DemandeClotureeV2.TableAsync(geste, "v2.INFO_DESTINATAIRE", ct)
+                ? await GestesGestionCommerciale.DestinataireFactureAsync(geste, f.IdClient, geste.Maintenant, ct) : null;
+            Task<int> Deposer(string libelle, string numeros, byte[] document)
+                => CampagneRelancesFactures.DeposerAsync(geste, idDemande, libelle, numeros, document, nom, bloc, destinataire, ct);
+
+            editions.Add(await Deposer($"Lettre de {CampagneRelancesFactures.Ordinal(r.NiveauAtteint)} relance - facture {f.Numero}", f.Numero, pdf));
+            var jointes = frais.Select(x => (x.Numero, Libelle: $"Frais de {CampagneRelancesFactures.Ordinal(x.Niveau)} relance {x.Numero}", Numeros: $"{f.Numero} {x.Numero}"));
+            if (joindre) jointes = jointes.Prepend((f.Numero, $"Facture impayée {f.Numero}", f.Numero));
+            foreach (var (numero, libelle, numeros) in jointes)
+            {
+                var (facture, manque) = await CampagneRelancesFactures.PdfFactureAsync(geste, numero, ct);
+                if (facture is not null) editions.Add(await Deposer(libelle, numeros, facture));
+                else nonJointes.Add($"{numero} ({manque?.TrimEnd('.')})");
+            }
+
+            await HistoriserAsync(geste, f, r.NiveauAtteint, numeroDemande, destinataire, frais.Find(x => x.DeCetteRelance)?.Numero, compte, ct);
             var ecrites = await geste.EcrireAsync(
                 "UPDATE fac.Facture SET NiveauRelance = @apres WHERE NumeroFacture = @n AND ISNULL(NiveauRelance, 0) = @avant",
-                ct, new SqlParameter("@apres", apres), new SqlParameter("@n", f.Numero), new SqlParameter("@avant", f.Niveau));
+                ct, new SqlParameter("@apres", r.NiveauAtteint), new SqlParameter("@n", f.Numero), new SqlParameter("@avant", f.Niveau));
             if (ecrites != 1)
                 throw new InvalidOperationException($"Facture {f.Numero} : niveau de relance modifié pendant la relance ({ecrites} ligne(s) touchée(s)).");
             traces.Add(new TraceGeste("facture", $"la facture {f.Numero}", f.Numero, "a modifie", new { NiveauRelance = f.Niveau },
-                new { NiveauRelance = apres, Lettre = NiveauLettre(f.Niveau) }));
+                new { NiveauRelance = r.NiveauAtteint, RestantDu = r.RestantDu, Frais = frais.Select(x => x.Numero).ToArray(), Demande = numeroDemande }));
         }
+        traces.Add(new TraceGeste("demande", $"la demande {numeroDemande}", numeroDemande, "a cree", null, new { Relance = envois.Count, Editions = editions.Count }));
 
-        // Une édition par client dans la file des éditions.
-        var editions = new List<int>();
-        foreach (var c in parClient)
-        {
-            var titre = $"Lettres de relance - {c.Abrege} {c.Nom}".TrimEnd();
-            var id = await EditionsEtatsV2.PoserAsync(geste,
-                new EditionsEtatsV2.Etat(ProcessusLettres, titre, NomRptLettres, TableEtat.Requete(ColonnesLettre, c.Lignes), c.Lignes.Count, c.Total), ct);
-            editions.Add(id);
-            traces.Add(new TraceGeste("demande", $"l'édition « {titre} »", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
-                new { Etat = NomRptLettres, Client = c.Abrege, Lettres = c.Lignes.Count, RestantDu = c.Total, File = "file des éditions" }));
-        }
-
-        var n = lettres.Count;
-        var message = $"{n} lettre{(n > 1 ? "s" : "")} de relance placée{(n > 1 ? "s" : "")} dans la file des éditions pour {parClient.Count} client"
-                    + $"{(parClient.Count > 1 ? "s" : "")} ; niveau de relance augmenté."
-                    + (refus.Count > 0 ? $" {refus.Count} ligne{(refus.Count > 1 ? "s" : "")} en rouge : sans lettre." : "");
-        return new IssueGeste.Fait(message, [.. traces], [.. lettres.SelectMany(l => l.Facture.Lignes)])
+        static string S(int n) => n > 1 ? "s" : "";
+        var facturees = traces.Count(t => t.Famille == "facture" && t.Verbe == "a cree");
+        var message = $"{envois.Count} lettre{S(envois.Count)} de relance faite{S(envois.Count)} (demande {numeroDemande}) ; niveau de relance augmenté."
+                    + (facturees > 0 ? $" {facturees} facture{S(facturees)} de frais créée{S(facturees)}." : "")
+                    + (nonJointes.Count > 0 ? $" Facture{S(nonJointes.Count)} non jointe{S(nonJointes.Count)} : {string.Join(", ", nonJointes)}." : "")
+                    + (refus.Count > 0 ? $" {refus.Count} ligne{S(refus.Count)} en rouge : sans lettre." : "");
+        return new IssueGeste.Fait(message, [.. traces], [.. envois.SelectMany(e => e.F.Lignes)])
         {
             Editions = await EditionsPosees.LireAsync(geste, editions, ct),
             Erreurs = [.. refus],
         };
     }
 
-    /// <summary>Le reste dû de chaque facture impayée des couples des affaires <paramref name="affaires"/>, clé (affaire, client, numéro) : la
-    /// requête et l'imputation de la liste (LecteurRelancesFactures.RequeteSql, ImputationRelances), au seuil par défaut, sans plafond ni période.</summary>
-    private static async Task<Dictionary<(int, int, string), decimal>> RestantsDusAsync(GesteEnCours geste, int[] affaires, CancellationToken ct)
+    internal const string FraisReclamesParLOrigine = "Frais de relance : leur facture d'origine est encore due, sa lettre les réclame.";
+    internal const string SansAdresse = "Le client n'a pas d'adresse : sa lettre ne peut pas partir. Complétez sa fiche, puis relancez.";
+    internal const string SansSolde = "Cette facture n'a plus de reste dû : il n'y a rien à passer en perte.";
+
+    /// <summary>Les lignes d'adresse de la lettre, sans les vides : la voie, le complément, « code postal ville ».</summary>
+    private static List<string> LignesAdresse(object?[] ligne)
     {
-        var restants = new Dictionary<(int, int, string), decimal>();
+        string T(string colonne) => (ligne[Array.IndexOf(ColonnesLettre, colonne)] as string ?? "").Trim();
+        return [.. new[] { T("LIGNE_ADRESSE_CLIEN"), T("SUITE_ADRESSE_CLIEN"), $"{T("CODE_POSTAL_CLIEN")} {T("LOCALITE_POSTALE_CLIEN")}".Trim() }
+            .SelectMany(l => l.Split(['\r', '\n', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))];
+    }
+
+    /// <summary>La relance dans l'historique (HistoriqueRelances.Enregistrer) : active, papier, son destinataire, ses frais. L'édition reste vide, comme RIG v2 sous pli.</summary>
+    private static async Task HistoriserAsync(GesteEnCours geste, FactureCochee f, int niveau, string demande, int? destinataire, string? frais, int? compte, CancellationToken ct)
+    {
+        string? civilite = null, nom = null, prenom = null;
+        await using (var r = await geste.LireAsync("SELECT Civilite, Nom, Prenom FROM fac.ClientNomme WHERE Id = @c", ct, new SqlParameter("@c", f.IdClient)))
+            if (await r.ReadAsync(ct))
+            {
+                string? T(string colonne) => FormeLigne.Texte(r, colonne).Trim() is { Length: > 0 } t ? t : null;
+                (civilite, nom, prenom) = (T("Civilite"), T("Nom"), T("Prenom"));
+            }
+        await geste.InsererAsync("fac.RelanceFacture", "Id", new Dictionary<string, object?>
+        {
+            ["NumeroFacture"] = f.Numero, ["Niveau"] = (byte)niveau, ["Etat"] = "A", ["ModeEnvoi"] = "P", ["RelanceeLe"] = geste.Maintenant, ["IdCompte"] = compte,
+            ["NumeroDemande"] = demande, ["IdClient"] = f.IdClient, ["EstAutreDestinataire"] = false, ["IdDestinataire"] = destinataire,
+            ["Civilite"] = civilite is { Length: > 8 } ? civilite[..8] : civilite, ["Nom"] = nom, ["Prenom"] = prenom, ["NumeroFactureFrais"] = frais,
+        }, ct);
+    }
+
+    // ---- Passer en perte ou en profit (Metier/PassageEnPerte.cs). ----
+
+    internal const string Perte = "Passer en perte", ParametrePerte = "Passage en perte ou profit";
+
+    private static async Task<IssueGeste> PerteAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var lignes = geste.Demande.Ids;
+        if (lignes.Length == 0) return IssueGeste.Refuser(AucuneFacture);
+        // Le choix : celui de l'agent, sinon le réglage FIMP_MODE_PAIEMENT_PERTE, sinon le premier mode réglé (ChoixRetenu).
+        var choix = (DemandeClotureeV2.Saisi(geste, ParametrePerte) is { Length: > 0 } saisi ? saisi : await ReglageAsync(geste, "FIMP_MODE_PAIEMENT_PERTE", ct) ?? "").ToUpperInvariant();
+        if (choix.Length == 0) choix = await ReglageAsync(geste, "EXPRESSO_MODE_PAIEMENT_PERTE", ct) is null ? "PROFIT" : "PERTE";
+        if (choix is not ("PERTE" or "PROFIT"))
+            return IssueGeste.Refuser(new ChampEnErreur(ParametrePerte, $"« {ParametrePerte} » : perte ou profit, « {choix} » saisi."));
+        if (await ReglageAsync(geste, $"EXPRESSO_MODE_PAIEMENT_{choix}", ct) is not { } mode)
+            return IssueGeste.Refuser($"Le mode de paiement du passage en {choix.ToLowerInvariant()} n'est pas réglé (EXPRESSO_MODE_PAIEMENT_{choix}).");
+        if (!await CampagneRelancesFactures.VerrouAsync(geste, "perte", ct)) return IssueGeste.Refuser("Un autre passage en perte est en cours sur ce greffe : attendez sa fin.");
+        var refus = new List<ChampEnErreur>();
+        var dues = await DuesAsync(geste, lignes, relance: false, refus, ct);
+        // Le solde réel du couple doit couvrir ce qui est coché : sinon un règlement est arrivé depuis.
+        foreach (var couple in dues.GroupBy(d => (d.Facture.Affaire, d.Facture.IdClient)).ToList())
+            if (-await GestesGestionCommerciale.SoldeAsync(geste, couple.Key.Affaire, couple.Key.IdClient, ct) < couple.Sum(d => d.RestantDu))
+                foreach (var d in couple)
+                {
+                    dues.Remove(d);
+                    refus.AddRange(d.Facture.Lignes.Select(l => IssueGeste.Ligne(l, "Un règlement est arrivé sur cette affaire depuis la recherche : relancez la recherche.")));
+                }
+        if (dues.Count == 0) return IssueGeste.Refuser("Aucune facture n'est passée en perte : les lignes en rouge disent pourquoi.", refus);
+        var (demande, refusDemande) = await DemandeClotureeV2.EcrireAsync(geste, "FIMP", "Passage en perte de factures impayées", dues[0].Facture.Affaire, ct, etat: "V");
+        if (demande is null) return IssueGeste.Refuser(refusDemande ?? "La demande du passage en perte n'a pas pu être écrite.");
+        var payeur = await EcrivainLettresChequesGroupees.IntituleGreffeAsync(geste, ct);
+        var compte = await DemandesRcs.CompteAsync(geste, ct);
+        var traces = new List<TraceGeste>();
+        foreach (var (f, du) in dues)
+        {
+            int? arrivee = null;
+            await using (var r = await geste.LireAsync("""
+                SELECT TOP (1) d.IdArrivee FROM fac.Facture AS f JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande WHERE f.NumeroFacture = @n AND d.IdArrivee IS NOT NULL ORDER BY d.Id
+                """, ct, new SqlParameter("@n", f.Numero)))
+                if (await r.ReadAsync(ct)) arrivee = r.GetInt32(0);
+            var encaissement = await GestesGestionCommerciale.InsererEncaissementAsync(geste, du, geste.Maintenant, mode, null, null, payeur, "Passage en perte automatique", arrivee, compte, ct);
+            await GestesGestionCommerciale.InsererVentilationAsync(geste, encaissement, f.Affaire, f.IdClient, null, du, geste.Maintenant, ct);
+            traces.Add(new TraceGeste("encaissement", $"l'encaissement n° {encaissement}", encaissement.ToString(CultureInfo.InvariantCulture), "a cree", null,
+                new { Geste = $"passage en {choix.ToLowerInvariant()}", Facture = f.Numero, f.Affaire, Montant = du, Mode = mode, Demande = demande.Numero }));
+        }
+        var total = CriteresConsultation.Euros(dues.Sum(d => d.RestantDu));
+        return new IssueGeste.Fait($"{dues.Count} facture{(dues.Count > 1 ? "s" : "")} passée{(dues.Count > 1 ? "s" : "")} en {choix.ToLowerInvariant()} pour {total} (demande {demande.Numero})."
+            + (refus.Count > 0 ? $" {refus.Count} ligne{(refus.Count > 1 ? "s" : "")} en rouge : inchangée{(refus.Count > 1 ? "s" : "")}." : ""),
+            [.. traces], [.. dues.SelectMany(d => d.Facture.Lignes)]) { Erreurs = [.. refus] };
+    }
+
+    // ---- Rééditer la dernière relance, lire l'historique. ----
+
+    internal const string Reediter = "Rééditer la relance", Historique = "Historique des relances";
+
+    // fix-ok: cause mesurée (banc du 01/01/2027, « un geste ecrit sans trace au journal des gestes ») : une lecture rend aussi sa trace, « a ouvert ».
+    private static TraceGeste Ouverture(GesteEnCours geste, string quoi)
+    {
+        var numeros = string.Join(", ", geste.Demande.Ids.Select(NumeroDeLigne).Distinct());
+        return new TraceGeste("facture", $"{quoi} de {numeros}", NumeroDeLigne(geste.Demande.Ids[0]), "a ouvert", null, null);
+    }
+
+    private static async Task<IssueGeste> ReediterAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (geste.Demande.Ids.Length == 0) return IssueGeste.Refuser(AucuneFacture);
+        var documents = new List<int>();
+        var refus = new List<ChampEnErreur>();
+        foreach (var lignes in geste.Demande.Ids.GroupBy(NumeroDeLigne))
+            if (await CampagneRelancesFactures.DocumentsAsync(geste, lignes.Key, ct) is { Count: > 0 } lus) documents.AddRange(lus);
+            else refus.AddRange(lignes.Select(l => IssueGeste.Ligne(l, $"Aucune relance enregistrée à rééditer pour {lignes.Key}.")));
+        if (documents.Count == 0) return IssueGeste.Refuser("Aucune relance à rééditer : les lignes en rouge disent pourquoi.", refus);
+        return new IssueGeste.Fait($"{documents.Count} document{(documents.Count > 1 ? "s" : "")} de relance à ouvrir ou à imprimer.", [Ouverture(geste, "les documents de relance")], [.. geste.Demande.Ids])
+        {
+            Editions = await EditionsPosees.LireAsync(geste, documents, ct), Erreurs = [.. refus],
+        };
+    }
+
+    private static async Task<IssueGeste> HistoriqueAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (geste.Demande.Ids.Length == 0) return IssueGeste.Refuser(AucuneFacture);
+        var phrases = new List<string>();
+        foreach (var numero in geste.Demande.Ids.Select(NumeroDeLigne).Distinct())
+        {
+            var lues = await CampagneRelancesFactures.HistoriqueAsync(geste, numero, ct);
+            phrases.Add(lues.Count == 0 ? $"Facture {numero} : aucune relance enregistrée." : $"Facture {numero} : {string.Join(" ; ", lues)}.");
+        }
+        return new IssueGeste.Fait(string.Join("\n", phrases), [Ouverture(geste, "l'historique des relances")], [.. geste.Demande.Ids]);
+    }
+
+    /// <summary>Les factures cochées qui restent dues, relues dans la transaction ; les autres sont en rouge dans <paramref name="refus"/>.</summary>
+    /// <param name="relance">Vrai pour une lettre : une facture déjà relancée trois fois est refusée. Le passage en perte l'accepte.</param>
+    private static async Task<List<(FactureCochee Facture, decimal RestantDu)>> DuesAsync(GesteEnCours geste, string[] lignes, bool relance, List<ChampEnErreur> refus,
+        CancellationToken ct)
+    {
+        // Les factures cochées, une fois chacune (la première ligne qui la porte donne son affaire), dans l'ordre des lignes.
+        var cochees = new List<FactureCochee>();
+        foreach (var ligne in lignes)
+        {
+            var numero = NumeroDeLigne(ligne);
+            if (cochees.FirstOrDefault(f => f.Numero == numero) is { } deja) { deja.Lignes.Add(ligne); continue; }
+            await using var r = await geste.LireAsync($"""
+                SELECT ISNULL(f.NiveauRelance, 0) AS Niveau, f.IdClient AS IdClient, d.IdAffaire AS Affaire
+                FROM fac.Facture AS f WITH (UPDLOCK) JOIN fac.ClientNomme AS c ON c.Id = f.IdClient AND c.Type <> 'C'
+                CROSS APPLY {LecteurRelancesFactures.DemandeRetenue("f.NumeroDemande")} AS d
+                WHERE f.NumeroFacture = @n
+                """, ct, new SqlParameter("@n", numero));
+            if (!await r.ReadAsync(ct) || r["Affaire"] is DBNull) { cochees.Add(new FactureCochee(numero, 0, 0, -1, [ligne])); continue; }
+            cochees.Add(new FactureCochee(numero, Convert.ToInt32(r["Affaire"], CultureInfo.InvariantCulture), Convert.ToInt32(r["IdClient"], CultureInfo.InvariantCulture),
+                Convert.ToInt32(r["Niveau"], CultureInfo.InvariantCulture), [ligne]));
+        }
+        void Refuser(FactureCochee f, string message) => refus.AddRange(f.Lignes.Select(l => IssueGeste.Ligne(l, message)));
+        var candidates = new List<FactureCochee>();
+        foreach (var f in cochees)
+            if (f.Niveau < 0) Refuser(f, FactureDisparue);
+            else if (relance && f.Niveau >= 3) Refuser(f, TroisFois(f.Numero));
+            else candidates.Add(f);
+
+        // Le reste dû de chaque facture candidate, par l'imputation de la liste sur son couple (affaire / client) : un centime dû suffit.
+        var restants = await RestantsDusAsync(geste, candidates.Select(f => f.Affaire).Distinct().ToArray(), ct);
+        var dues = new List<(FactureCochee Facture, decimal RestantDu)>();
+        foreach (var f in candidates)
+            if (!restants.TryGetValue((f.Affaire, f.IdClient, f.Numero), out var du)) Refuser(f, relance ? FactureReglee : SansSolde);
+            else if (relance && du.SuitSonOrigine) Refuser(f, FraisReclamesParLOrigine);
+            else dues.Add((f, Math.Round(du.RestantDu, 2, MidpointRounding.AwayFromZero)));
+        return dues;
+    }
+
+    /// <summary>Le reste dû de chaque facture impayée des couples des affaires <paramref name="affaires"/>, clé (affaire, client, numéro) : la
+    /// requête et l'imputation de la liste (LecteurRelancesFactures.RequeteSql, ImputationRelances), dès un centime, sans plafond ni période.</summary>
+    private static async Task<Dictionary<(int, int, string), FactureImpayee>> RestantsDusAsync(GesteEnCours geste, int[] affaires, CancellationToken ct)
+    {
+        var restants = new Dictionary<(int, int, string), FactureImpayee>();
         if (affaires.Length == 0) return restants;
-        decimal? expresso, rompu;
-        await using (var r = await geste.LireAsync(LecteurRelancesFactures.SeuilExpressoSql, ct)) expresso = await LecteurRelancesFactures.MontantLuAsync(r, ct);
-        await using (var r = await geste.LireAsync(LecteurRelancesFactures.SeuilRompuSql, ct)) rompu = await LecteurRelancesFactures.MontantLuAsync(r, ct);
         var marques = affaires.Select((_, i) => $"@a{i}").ToArray();
         List<FactureDuCouple> factures;
         await using (var r = await geste.LireAsync(LecteurRelancesFactures.RequeteSql($"({string.Join(", ", marques)})", creances: false), ct,
                          [.. affaires.Select((a, i) => new SqlParameter(marques[i], a))]))
-            factures = await LecteurRelancesFactures.CouplesAsync(r, ct);
-        foreach (var impayee in ImputationRelances.Imputer(factures, expresso ?? rompu ?? 0m, 999999999m, _ => true))
-            restants.TryAdd((impayee.Facture.Affaire, impayee.Facture.IdClient, impayee.Facture.Numero), Math.Round(impayee.RestantDu, 2, MidpointRounding.AwayFromZero));
+            factures = await LecteurRelancesFactures.CouplesAsync(r, null, ct);
+        foreach (var impayee in ImputationRelances.Imputer(factures, CriteresListeFactures.SeuilParNumero, 999999999m, _ => true))
+            restants.TryAdd((impayee.Facture.Affaire, impayee.Facture.IdClient, impayee.Facture.Numero), impayee);
         return restants;
     }
 
@@ -348,7 +498,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             FROM fac.Facture AS f
             JOIN fac.ClientNomme AS c ON c.Id = f.IdClient
             OUTER APPLY (SELECT TOP (1) a.Id, a.LigneAdresse, a.SuiteAdresse, a.CodePostal, a.Localite FROM fac.AdresseDeClient AS a
-                         WHERE a.IdClient = c.Id ORDER BY a.Id) AS ad
+                         WHERE a.IdClient = c.Id ORDER BY a.ParDefaut DESC, a.Id) AS ad
             OUTER APPLY (SELECT TOP (1) k.Id, k.Civilite, k.Nom, k.Prenom FROM soc.Compte AS k WHERE k.Id = f.IdCompte ORDER BY k.Id) AS ag
             WHERE f.NumeroFacture = @n
             """, ct, new SqlParameter("@n", numero)))

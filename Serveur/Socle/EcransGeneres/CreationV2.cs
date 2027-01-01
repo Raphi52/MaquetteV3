@@ -459,16 +459,9 @@ internal static class CreationV2
         }
         else if (colArrivee.Count > 0 && !sansArrivee)
         {
-            var n = await geste.AttribuerNumeroAsync(new DemandeNumero("ARRD", maintenant.Year, maintenant.DayOfYear), ct);
-            if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
-                return (null, $"Numérotation ARRD : {n.Message ?? "aucun numéro donné"} (code {n.Code}). Rien n'est enregistré.");
-            numeroArrivee = n.Numero;
-            var arrivee = new Dictionary<string, object?>
-            {
-                ["NumeroArrivee"] = n.Numero, ["ModeArrivee"] = modeArrivee, ["ArriveeLe"] = maintenant, ["EstPaiementJoint"] = false,
-            };
-            var idArrivee = await geste.InsererAsync("rcs.Arrivee", "Id",
-                arrivee.Where(v => colArrivee.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            var (idArrivee, numero, refus) = await CreerArriveeAsync(geste, modeArrivee, ct);
+            if (idArrivee is null) return (null, refus);
+            numeroArrivee = numero;
             await geste.EcrireAsync("UPDATE rcs.Demande SET IdArrivee = @a WHERE Id = @d", ct, new SqlParameter("@a", idArrivee), new SqlParameter("@d", idDemande));
         }
         await DemandesRcs.TyperAsync(geste, idDemande, categorieDe ?? codeProcessus, ct);
@@ -485,6 +478,22 @@ internal static class CreationV2
                 WHERE Id = (SELECT IdAffaire FROM rcs.Demande WHERE Id = @d)
                 """, ct, new SqlParameter("@agent", agent), new SqlParameter("@d", idDemande));
         return (numeroArrivee, null);
+    }
+
+    /// <summary>Une arrivée (Arrivee.CreateArrivee) : le mode, l'instant et le numéro de la série ARRD du jour. Sans demande, l'arrivée d'un encaissement (TpgDemandeTresor.Payer).
+    /// Le refus de la numérotation sinon.</summary>
+    internal static async Task<(int? Id, string? Numero, string? Refus)> CreerArriveeAsync(GesteEnCours geste, string mode, CancellationToken ct)
+    {
+        var maintenant = geste.Maintenant;
+        var n = await geste.AttribuerNumeroAsync(new DemandeNumero("ARRD", maintenant.Year, maintenant.DayOfYear), ct);
+        if (n.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(n.Numero))
+            return (null, null, $"Numérotation ARRD : {n.Message ?? "aucun numéro donné"} (code {n.Code}). Rien n'est enregistré.");
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "rcs.Arrivee", ct);
+        var arrivee = new Dictionary<string, object?>
+        {
+            ["NumeroArrivee"] = n.Numero, ["ModeArrivee"] = mode, ["ArriveeLe"] = maintenant, ["EstPaiementJoint"] = false,
+        };
+        return (await geste.InsererAsync("rcs.Arrivee", "Id", arrivee.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct), n.Numero, null);
     }
 
     /// <summary>L'agent du geste devient celui de la demande (Demande.Sauve pose l'utilisateur courant, Demande\Demande.cs:605-607), si elle n'en a pas encore : son compte, soc.Compte.</summary>

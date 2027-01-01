@@ -402,12 +402,17 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
                 """, ct, new SqlParameter("@pc", idPc), new SqlParameter("@d", demande), new SqlParameter("@op", codeOp), new SqlParameter("@jc", codeJc));
             if (await r.ReadAsync(ct)) { instance = r.GetInt32(0); break; }
         }
-        if (instance is null) return null;
+        return instance is null ? null : await OrdonnanceDeLInstanceAsync(geste, instance.Value, ct);
+    }
+
+    /// <summary>L'ordonnance que porte l'instance, avec ses numéros (m_supprimerInstance, :1172-1206) ; null sans numéro de rôle. Lue aussi par les demandes au Trésor (EcrivainDemandesTresor).</summary>
+    internal static async Task<Ordonnance?> OrdonnanceDeLInstanceAsync(GesteEnCours geste, int instance, CancellationToken ct)
+    {
         string role = "", typeRole = "", repertoire = "";
         await using (var r = await geste.LireAsync("""
             SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NumeroRepertoire AS INSTN_NUM_REP_GENERAL, c.SerieRole AS R_CODEAFFAIR_TYPE_NUM_ROLE FROM pcol.Instance AS i
             INNER JOIN pcol.TypeAffaire AS c ON c.Code = i.TypeAffaire WHERE i.Id = @i
-            """, ct, new SqlParameter("@i", instance.Value)))
+            """, ct, new SqlParameter("@i", instance)))
             if (await r.ReadAsync(ct))
             {
                 role = FormeLigne.Texte(r, "INSTN_NUM_ROLE").Trim();
@@ -420,7 +425,7 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) d.Id AS DCJDC_ID_DCJDC, d.NumeroRepertoire AS DCJDC_NUM_REPERTOIRE, t.SerieRepertoire AS R_TYPEDECISI_NUM_REPERTOIRE FROM pcol.TypeDecision AS t
             INNER JOIN pcol.Decision AS d ON d.TypeDecision = t.Code WHERE d.IdInstance = @i
-            """, ct, new SqlParameter("@i", instance.Value)))
+            """, ct, new SqlParameter("@i", instance)))
             if (await r.ReadAsync(ct))
             {
                 decision = r.GetInt32(0);
@@ -428,14 +433,14 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
                 typeNumero = FormeLigne.Texte(r, "R_TYPEDECISI_NUM_REPERTOIRE").Trim();
             }
         var bloquee = await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) 1 FROM fac.LigneDemandeTresor AS o INNER JOIN pcol.Decision AS d ON d.Id = o.IdDecision WHERE d.IdInstance = @i", ct,
-                                                   new SqlParameter("@i", instance.Value)) is not (null or DBNull);
+                                                   new SqlParameter("@i", instance)) is not (null or DBNull);
         static string? Vide(string s) => s.Length == 0 ? null : s;
-        return new Ordonnance(instance.Value, role, Vide(typeRole), Vide(repertoire), decision, Vide(numero), Vide(typeNumero), bloquee);
+        return new Ordonnance(instance, role, Vide(typeRole), Vide(repertoire), decision, Vide(numero), Vide(typeNumero), bloquee);
     }
 
     /// <summary>m_supprimerInstance (:1192-1283) : l'instance et ce qui en dépend, puis ses trois numéros rendus et la PC datée ; le refus d'une
     /// restitution (tout le geste est annulé), sinon null.</summary>
-    private static async Task<string?> SupprimerOrdonnanceAsync(GesteEnCours geste, Ordonnance o, string numPc, CancellationToken ct)
+    internal static async Task<string?> SupprimerOrdonnanceAsync(GesteEnCours geste, Ordonnance o, string numPc, CancellationToken ct, string motif = "Annulation demande TPG")
     {
         await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", o.Instance, ct);
         await geste.EcrireAsync("DELETE FROM pcol.Partie WHERE IdInstance = @i", ct, new SqlParameter("@i", o.Instance));
@@ -445,20 +450,20 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
 
         // 3 - Libération des numéros (:1218-1270), dans l'année du rôle (« Left(strRoleComplet, 4) »).
         var annee = int.TryParse(o.Role.AsSpan(0, Math.Min(4, o.Role.Length)), NumberStyles.None, CultureInfo.InvariantCulture, out var a) ? a : geste.Maintenant.Year;
-        if (o.Repertoire is { } rep && await RendreAsync(geste, "JGAFF", rep, annee, ct) is { } r1)
+        if (o.Repertoire is { } rep && await RendreAsync(geste, "JGAFF", rep, annee, motif, ct) is { } r1)
             return $"Une erreur est survenue lors de la libération du n° de repertoire de l'instance {o.Role} ({r1}) : rien n'est modifié.";
-        if (o.NumeroDecision is { } dec && o.TypeNumeroDecision is { } typeDec && await RendreAsync(geste, typeDec, dec, annee, ct) is { } r2)
+        if (o.NumeroDecision is { } dec && o.TypeNumeroDecision is { } typeDec && await RendreAsync(geste, typeDec, dec, annee, motif, ct) is { } r2)
             return $"Une erreur est survenue lors de la libération du n° de décision judiciaire liée à l'instance {o.Role} ({r2}) : rien n'est modifié.";
-        if (o.TypeRole is { } typeRole && await RendreAsync(geste, typeRole, o.Role, annee, ct) is { } r3)
+        if (o.TypeRole is { } typeRole && await RendreAsync(geste, typeRole, o.Role, annee, motif, ct) is { } r3)
             return $"Une erreur est survenue lors de la libération du n° de JC {o.Role} ({r3}) : rien n'est modifié.";
         await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET ModifieeLe = @jour WHERE NumeroProcedure = @num", ct,
             new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@num", numPc));
         return null;
     }
 
-    private static async Task<string?> RendreAsync(GesteEnCours geste, string type, string numero, int annee, CancellationToken ct)
+    private static async Task<string?> RendreAsync(GesteEnCours geste, string type, string numero, int annee, string motif, CancellationToken ct)
     {
-        var rendu = await geste.RestituerNumeroAsync(new DemandeRestitution(type, numero, "Annulation demande TPG", annee), ct);
+        var rendu = await geste.RestituerNumeroAsync(new DemandeRestitution(type, numero, motif, annee), ct);
         return rendu.Code < 0 ? $"code {rendu.Code}{(rendu.Message is { Length: > 0 } m ? " : " + m : "")}" : null;
     }
 }

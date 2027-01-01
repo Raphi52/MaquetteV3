@@ -425,6 +425,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_CREANCESREEDIT: 'imprimante',
   // Trésor et états PC
   PROC_PCORDTRESOR: 'feuille-signee',
+  PROC_ORDOTPG: 'feuille-signee',
   PROC_PCTPG: 'rafraichir',
   PROC_PCETAT: 'feuille-texte',
   PROC_PCLENCAISS: 'liste',

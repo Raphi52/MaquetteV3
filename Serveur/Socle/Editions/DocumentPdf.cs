@@ -61,6 +61,9 @@ public sealed class DocumentPdf : IDisposable
         G.DrawString(texte, police, XBrushes.Black, new XRect(x, y, l, police.Size * 1.2), format);
     }
 
+    /// <summary>La largeur d'un texte sur la page en cours.</summary>
+    public double Mesurer(string texte, XFont police) => G.MeasureString(texte, police).Width;
+
     /// <summary>Un paragraphe coupe aux mots dans la largeur ; rend le haut de la ligne suivante.</summary>
     public double Paragraphe(double x, double y, double largeur, string texte, XFont police, double interligne)
     {
@@ -95,6 +98,18 @@ public sealed class DocumentPdf : IDisposable
     }
 
     public void Trait(double x1, double y1, double x2, double y2, double epaisseur = 0.5) => G.DrawLine(new XPen(XColors.Black, epaisseur), x1, y1, x2, y2);
+
+    /// <summary>Une bande de couleur cernee de noir (l'en-tete ou le total d'un tableau).</summary>
+    public void Bande(double x, double y, double largeur, double hauteur, XColor fond, double epaisseur)
+        => G.DrawRectangle(new XPen(XColors.Black, epaisseur), new XSolidBrush(fond), x, y, largeur, hauteur);
+
+    /// <summary>Le trait vert qui separe la page du pied du greffe (RIG v2, maquettes « _NET »).</summary>
+    public void TraitDuPied(double y) => G.DrawLine(new XPen(XColor.FromArgb(0, 128, 128), 1.5), 13.5, y, 580.2, y);
+
+    /// <summary>Un texte en couleur, cale a droite sur <paramref name="droite"/>.</summary>
+    public void TexteADroite(double droite, double y, string texte, XFont police, XColor? couleur = null)
+        => G.DrawString(texte, police, new XSolidBrush(couleur ?? XColors.Black), new XRect(droite - 120, y, 120, police.Size * 1.2),
+            new XStringFormat { Alignment = XStringAlignment.Far, LineAlignment = XLineAlignment.Near });
 
     public void Cadre(double x, double y, double largeur, double hauteur, double epaisseur = 0.5)
         => G.DrawRectangle(new XPen(XColors.Black, epaisseur), x, y, largeur, hauteur);

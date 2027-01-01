@@ -174,6 +174,7 @@ public static class DroitsDesGestes
         ["PROC_OPE"] = new(["OPE", "OPE_TRIDIG"], @"RIG\DLL\Processus\PROC_OPE\PROC_OPE.Designer.cs:211"),
         ["PROC_ORDOJC"] = new(["MJUD"], @"RIG\DLL\Processus\PROC_MJUD\Processus\PROC_MJUD.Designer.cs:321"),
         ["PROC_ORDOSIGN"] = new(["ORDOSIGN", "ORDOSIGN_EXE"], @"RIG\DLL\Processus\PROC_ORDOSIGN\PROC_ORDOSIGN.Designer.cs:135"),
+        ["PROC_ORDOTPG"] = new(["OTPG"], @"RIG\DLL\Processus\PROC_ORDOTPG\PROC_ORDOTPG.Designer.cs:88"),
         ["PROC_PARAM"] = new(["PARAM"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:604"),
         ["PROC_PARAMEXPRESSO"] = new(["PARAMEXPRESSO"], @"menu"),
         ["PROC_PASSAGE_COMPTA"] = new(["PASSAGE_COMPTA"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:1089"),
