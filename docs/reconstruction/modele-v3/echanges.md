@@ -105,3 +105,19 @@ Règles d'import : `Serveur/Import/ReglesInscriptionsRecues.cs`. Jeux d'essai : 
 2. **Une entreprise disparue laisse un lien vide**, sur un débiteur reçu comme ailleurs. L'écran dit alors qu'aucune entreprise n'est choisie ; RIG v2 disait qu'elle n'existait plus.
 3. **Les noms restent écrits sur la ligne reçue** : c'est ce que le créancier a envoyé, pas une fiche du greffe.
 4. **`edi.EvenementTransmis` est repris, pas archivé** : l'envoi suivant d'une instance reprend le rang du dernier événement. Ceux d'une instance disparue (987) ne sont pas repris.
+
+## 7. Les notifications aux autres greffes (EDI-030)
+
+Règles d'import : `Serveur/Import/ReglesNotificationsGreffes.cs`. Jeux d'essai : `tests/Communs/LiensDuJeu.NotificationsGreffes.cs`.
+
+| Table de RIG v2 | Table V3 |
+|---|---|
+| `NOTIFICATION_RCS_XML`, `NOTIFICATION_JUD_XML`, `NOTIFICATION_RCS` | `edi.NotificationGreffe` ; `Domaine` dit laquelle : registre, tribunal, ou papier d'avant les flux |
+| `NOTIFICATION_RCS_XML_MANDATAIRE`, la description de `NOTIFICATION_RCS_XML_DETAIL` | sur la ligne de la notification |
+| `TYPE_NOTIFICATION_RCS_XML` | `edi.NotificationObjet` |
+| `TYPE_NOTIFICATION` | `edi.TypeNotification` |
+
+1. **L'autre greffe connaît une notification par son `Identifiant`**, pas par son `Id` : deux notifications de domaines différents peuvent avoir le même. Une notification neuve le prend dans une suite.
+2. **`Reglement` dit ce que le greffe doit** : à régler, rejetée, supprimée, réglée. RIG v2 l'écrivait avec des numéros d'encaissement 0, 1 et -1.
+3. **Le débiteur est un dossier**, inscrit ici ou non : un seul lien au lieu de deux.
+4. **La suppression d'un évènement garde son numéro** (`NumeroEvenementSupprime`) : la ligne n'existe plus, mais le flux la nomme.
