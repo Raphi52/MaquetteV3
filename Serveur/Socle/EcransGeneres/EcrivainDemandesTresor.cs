@@ -36,7 +36,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
     private sealed record Demande(int Id, string Numero, string Etat, DateTime ValideeLe, DateTime? TransmiseLe, int? IdProcessus);
 
     /// <summary>Une PC d'une demande : ses montants, son ordonnance et sa minute.</summary>
-    private sealed record LigneDemande(int Id, int IdDemande, int IdPc, string NumPc, string NomPc, int Client, int? IdDecision, int? IdInstance, string Minute, decimal Demande, decimal Paye)
+    private sealed record LigneDemande(int Id, int IdDemande, int IdPc, string NumPc, int Client, int? IdDecision, int? IdInstance, string Minute, decimal Demande, decimal Paye)
     {
         public decimal Reste => Demande - Paye;
     }
@@ -78,7 +78,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
                                       "encaissements sont bien portés par le tiers payeur « TPG ».");
         var (numero, refusNumero) = await CreationV2.NumeroAsync(geste, "TPG", geste.Maintenant.Year, ct);
         if (numero is null) return IssueGeste.Refuser(refusNumero!);
-        var (idMere, _, refusMere) = await EditionsV2.DemandeProcessusValideeAsync(geste, Processus, $"Création de la demande d'ordonnance TPG numéro {numero}", ct);
+        var (idMere, refusMere) = await DemandeAvecAffaireAsync(geste, $"Création de la demande d'ordonnance TPG numéro {numero}", null, ct);
         if (refusMere is not null) return IssueGeste.Refuser(refusMere);
         var id = await geste.InsererAsync("fac.DemandeTresor", "Id", new Dictionary<string, object?>
         {
@@ -190,8 +190,8 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
         int? idMere = demande.IdProcessus;
         if (!creation)
         {
-            var (mere, _, refusMere) = await EditionsV2.DemandeProcessusValideeAsync(geste, Processus,
-                $"Ajout de {(pcs.Count > 1 ? "PC" : "la PC " + pcs[0].Pc.Numero)} à la demande d'ordonnance TPG numéro {demande.Numero}", ct);
+            var (mere, refusMere) = await DemandeAvecAffaireAsync(geste,
+                $"Ajout de {(pcs.Count > 1 ? "PC" : "la PC " + pcs[0].Pc.Numero)} à la demande d'ordonnance TPG numéro {demande.Numero}", null, ct);
             if (refusMere is not null) return IssueGeste.Refuser(refusMere);
             idMere = mere;
         }
@@ -212,12 +212,9 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
             await geste.EcrireAsync($"INSERT INTO fac.FactureDemandeTresor (IdLigneDemandeTresor, IdVentilation) SELECT @l, v.Id FROM fac.Ventilation AS v WHERE {VentilationsADemander} ORDER BY v.DateVentilation, v.Id", ct,
                 new SqlParameter("@l", idLigne), new SqlParameter("@c", pc.Client), new SqlParameter("@tpg", tpg));
 
-            var (fille, numeroFille, refusFille) = await EditionsV2.DemandeValideeAsync(geste, Processus,
-                new EditionsV2.ObjetDemande(null, $"PC {pc.Numero} - {o.Instance.NomCourant}", o.Instance.NumRole, $"{o.Instance.NumRole} {pc.Numero}", DemandesRcs.Procedure,
-                    pc.Id.ToString(CultureInfo.InvariantCulture)), ct);
+            var (fille, numeroFille, refusFille) = await FilleAsync(geste, pc.Id, pc.Numero, o.Instance.Id, o.Decision, idMere, ct);
             if (refusFille is not null) return IssueGeste.Refuser(refusFille);
-            await EditionsV2.LierAsync(geste, fille, idMere, [(DemandesRcs.Decision, o.Decision.ToString(CultureInfo.InvariantCulture))], ct);
-            if (await EditerAsync(geste, demande, idLigne, fille, groupe, numeroFille!, o.Evenements, parametrage!, ct) is { } refusEditions) return IssueGeste.Refuser($"PC {pc.Numero} : {refusEditions}");
+            if (await EditerAsync(geste, demande, idLigne, fille, groupe, numeroFille!, parametrage!, ct) is { } refusEditions) return IssueGeste.Refuser($"PC {pc.Numero} : {refusEditions}");
             editions.AddRange(await EditionsV2.DuGesteAsync(geste, [fille], ct));
             traces.Add(new TraceGeste("affaire", $"l'ordonnance au Trésor {o.Instance.NumRole}", o.Instance.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
                 new { Demande = demande.Numero, Pc = pc.Numero, Role = o.Instance.NumRole, Montant = montant }));
@@ -229,7 +226,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
     }
 
     /// <summary>L'instance d'ordonnance d'une PC, sa décision à venir et ses évènements (TpgOrdonnance.CreateInstance, CreateDecision, CreateParties).</summary>
-    private static async Task<((CreationV2.InstanceCreee Instance, int Decision, IReadOnlyList<EditionsEvenementV2.Evenement> Evenements)?, string?)> OrdonnanceAsync(GesteEnCours geste, Pc pc,
+    private static async Task<((CreationV2.InstanceCreee Instance, int Decision)?, string?)> OrdonnanceAsync(GesteEnCours geste, Pc pc,
         Parametrage p, Acteurs acteurs, CreationV2.PartieSaisie parDefaut, CancellationToken ct)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) IdAffaire FROM fac.LigneFacture WHERE IdClient = @c AND IdAffaire IS NOT NULL ORDER BY Id DESC", ct, new SqlParameter("@c", pc.Client)) is not int affaire)
@@ -274,16 +271,15 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
             ["EtatStabilite"] = "0", ["APieceNumerisee"] = true, ["NaturePiece"] = nature, ["TypeDeposant"] = deposant ?? "AUTRE", ["NomDeposant"] = nomDeposant,
             ["ACopieExecutoireDemandeur"] = false, ["EstPublique"] = false, ["EstDebatPublic"] = false,
         }, ct);
-        var evenements = new List<EditionsEvenementV2.Evenement>();
         foreach (var code in p.Evenements)
-            evenements.Add((await EvenementsProcedureV2.SurvenuAsync(geste, instance.Id, code, jour, avecFutur: true, ct)).Evenements[0]);
-        return ((instance, decision, evenements), null);
+            await EvenementsProcedureV2.SurvenuAsync(geste, instance.Id, code, jour, avecFutur: true, ct);
+        return ((instance, decision), null);
     }
 
     /// <summary>Les documents d'une PC, rattachés à sa ligne : l'ordonnance, les éditions de ses évènements, l'état des frais, la répartition Chorus, le récapitulatif. Le refus d'une édition
     /// que la V3 ne sait pas produire, sinon null.</summary>
-    private static async Task<string?> EditerAsync(GesteEnCours geste, Demande demande, int idLigne, int idFille, string groupe, string numeroFille, IReadOnlyList<EditionsEvenementV2.Evenement> evenements,
-        Parametrage p, CancellationToken ct)
+    private static async Task<string?> EditerAsync(GesteEnCours geste, Demande demande, int idLigne, int idFille, string groupe, string numeroFille, Parametrage p,
+        CancellationToken ct)
     {
         int instance = 0;
         string role = "", type = "", source = "";
@@ -296,7 +292,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
         if (instance > 0)
         {
             await EtapesInstanceV2.EditionDecisionAsync(geste, idFille, numeroFille, type, source, juge, p.Code.TypeInstance, ct, codeCoffre: false);
-            foreach (var evenement in evenements)
+            foreach (var (_, evenement) in await SurvenusAsync(geste, instance, ct))
             {
                 var calcul = await EditionsEvenementV2.CalculerAsync(geste, new EditionsEvenementV2.Instance(instance, role, null, p.Nature, p.Code.NatAffPart, p.Acte), evenement, "l'ordonnance au Trésor", ct);
                 if (calcul.NonRepris is { } nonRepris) return nonRepris;
@@ -344,7 +340,9 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
             var derniere = (await LignesAsync(geste, "l.IdDemandeTresor = @x", demande.Id, ct)).Count == 0;
             if (derniere) await AnnuleeAsync(geste, demande.Id, ct);
             var suite = derniere ? " (demande annulée : c'était sa dernière PC)" : "";
-            traces.Add(new TraceGeste("demande", $"Retrait de la PC {ligne.NumPc} de la demande d'ordonnance TPG numéro {demande.Numero}{suite}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+            var libelle = $"Retrait de la PC {ligne.NumPc} de la demande d'ordonnance TPG numéro {demande.Numero}{suite}";
+            if ((await DemandeAvecAffaireAsync(geste, libelle, demande.IdProcessus, ct)).Refus is { } refusRetrait) return IssueGeste.Refuser(refusRetrait);
+            traces.Add(new TraceGeste("demande", libelle, demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Pc = ligne.NumPc, Montant = ligne.Demande }, new { Etat = derniere ? "A" : "E" }));
             faits.Add($"PC {ligne.NumPc} retirée de la demande {demande.Numero}{suite}");
         }
@@ -372,8 +370,10 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
             foreach (var ligne in lignes)
                 if (await LibererAsync(geste, ligne, ct) is { } refus) throw new AnnulationImpossible(refus);
             await AnnuleeAsync(geste, demande.Id, ct);
+            var libelle = $"Annulation de la demande d'ordonnance TPG numéro {demande.Numero}";
+            if ((await DemandeAvecAffaireAsync(geste, libelle, demande.IdProcessus, ct)).Refus is { } refusAnnulation) throw new AnnulationImpossible(refusAnnulation);
             return (null, $"Demande {demande.Numero} annulée ({lignes.Count} ordonnance{(lignes.Count > 1 ? "s supprimées, leurs" : " supprimée, ses")} numéros rendus)",
-                new TraceGeste("demande", $"Annulation de la demande d'ordonnance TPG numéro {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = "E" }, new { Etat = "A" }));
+                new TraceGeste("demande", libelle, demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = "E" }, new { Etat = "A" }));
         }, ct);
 
     /// <summary>Un numéro que la numérotation refuse de reprendre : tout le geste s'annule, avec son motif.</summary>
@@ -403,10 +403,17 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
         return new IssueGeste.Fait(string.Join(" ; ", faits) + "." + Rouges(erreurs), [.. traces], [.. ids.Select(i => "d:" + i.ToString(CultureInfo.InvariantCulture))]) { Erreurs = [.. erreurs] };
     }
 
-    /// <summary>Supprime l'ordonnance de la ligne et rend ses numéros (TpgOrdonnance.LibererInstance) ; le refus de la numérotation, sinon null.</summary>
+    /// <summary>Supprime l'ordonnance de la ligne et rend ses numéros (TpgOrdonnance.LibererInstance) ; le refus de la numérotation, sinon null. Ses demandes restent : leur rôle est
+    /// retiré et leur nom dit la suppression (Instance.cs:4612-4645).</summary>
     private static async Task<string?> LibererAsync(GesteEnCours geste, LigneDemande ligne, CancellationToken ct)
-        => ligne.IdInstance is { } instance && await EcrivainPcDemandeesTpg.OrdonnanceDeLInstanceAsync(geste, instance, ct) is { } ordonnance
-            ? await EcrivainPcDemandeesTpg.SupprimerOrdonnanceAsync(geste, ordonnance, ligne.NumPc, ct, MotifRendu) : null;
+    {
+        if (ligne.IdInstance is not { } instance || await EcrivainPcDemandeesTpg.OrdonnanceDeLInstanceAsync(geste, instance, ct) is not { } ordonnance) return null;
+        await geste.EcrireAsync("""
+            UPDATE rcs.Demande SET Numeros = NULLIF(LTRIM(RTRIM(REPLACE(Numeros, @role, ''))), ''), Nom = LEFT(N'Instance  supprimée : ' + Nom, 255)
+            WHERE Id IN (SELECT IdDemande FROM rcs.DemandeObjet WHERE IdInstance = @i)
+            """, ct, new SqlParameter("@i", instance), new SqlParameter("@role", ordonnance.Role));
+        return await EcrivainPcDemandeesTpg.SupprimerOrdonnanceAsync(geste, ordonnance, ligne.NumPc, ct, MotifRendu);
+    }
 
     private static async Task AnnuleeAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
         => await geste.EcrireAsync("UPDATE fac.DemandeTresor SET Etat = 'A', AnnuleeLe = @m, IdCompteAnnulation = @a WHERE Id = @d", ct, new SqlParameter("@m", geste.Maintenant),
@@ -488,11 +495,13 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
         var payee = toutes.Sum(l => l.Paye) + total >= toutes.Sum(l => l.Demande);
         if (payee) await geste.EcrireAsync("UPDATE fac.DemandeTresor SET Etat = 'P' WHERE Id = @d", ct, new SqlParameter("@d", demande.Id));
         var jour = date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        var libelle = $"Paiement de la demande d'ordonnance TPG numéro {demande.Numero} - {CriteresConsultation.Euros(total)} le {jour}";
+        if ((await DemandeAvecAffaireAsync(geste, libelle, demande.IdProcessus, ct)).Refus is { } refusPaiement) return IssueGeste.Refuser(refusPaiement);
         return new IssueGeste.Fait($"Demande {demande.Numero} : {CriteresConsultation.Euros(total)} reçus le {jour}, encaissement n° {encaissement}{(payee ? ", demande payée" : ", demande encore en attente")}" +
                 (clore ? $", {montants.Count} compte{(montants.Count > 1 ? "s clôturés" : " clôturé")}." : "."),
             [
                 new TraceGeste("encaissement", $"l'encaissement n° {encaissement}", encaissement.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Demande = demande.Numero, Montant = total, Mode = mode, Date = jour }),
-                new TraceGeste("demande", $"Paiement de la demande d'ordonnance TPG numéro {demande.Numero} - {CriteresConsultation.Euros(total)} le {jour}", demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
+                new TraceGeste("demande", libelle, demande.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                     new { Etat = "T" }, new { Etat = payee ? "P" : "T", Recu = toutes.Sum(l => l.Paye) + total }),
             ], ["d:" + demande.Id.ToString(CultureInfo.InvariantCulture)]);
     }
@@ -511,7 +520,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
         lignes = [.. lignes.DistinctBy(l => l.Id)];
         if (lignes.Count == 0) return IssueGeste.Refuser("Aucune PC dont rééditer les documents : cochez une demande ou ses PC.");
         var numeros = string.Join(", ", lignes.Select(l => l.NumPc));
-        var (mere, _, refusMere) = await EditionsV2.DemandeProcessusValideeAsync(geste, Processus, $"Réédition des documents pour les PCs {numeros}", ct);
+        var (mere, refusMere) = await DemandeAvecAffaireAsync(geste, $"Réédition des documents pour les PCs {numeros}", null, ct);
         if (refusMere is not null) return IssueGeste.Refuser(refusMere);
         var editions = new List<EditionGeste>();
         var groupe = Guid.NewGuid().ToString().ToUpperInvariant();   // un seul groupe d'impression pour tout le geste
@@ -523,16 +532,96 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
             foreach (var jc in new[] { false, true })
                 if ((await ParametrageAsync(geste, jc, ct)).Parametrage is { } p && (parametrage is null || p.CodeAffaire == typeInstance)) parametrage = p;
             if (parametrage is null) return IssueGeste.Refuser((await ParametrageAsync(geste, false, ct)).Refus!);
-            var (fille, numeroFille, refus) = await EditionsV2.DemandeValideeAsync(geste, Processus,
-                new EditionsV2.ObjetDemande(null, $"PC {ligne.NumPc} - {ligne.NomPc}", "", ligne.NumPc, DemandesRcs.Procedure, ligne.IdPc.ToString(CultureInfo.InvariantCulture)), ct);
-            if (refus is not null) return IssueGeste.Refuser(refus);
-            await EditionsV2.LierAsync(geste, fille, mere, ligne.IdDecision is { } dec ? [(DemandesRcs.Decision, dec.ToString(CultureInfo.InvariantCulture))] : [], ct);
-            if (await EditerAsync(geste, demande, ligne.Id, fille, groupe, numeroFille!, [], parametrage, ct) is { } refusEdition) return IssueGeste.Refuser(refusEdition);
-            editions.AddRange(await EditionsV2.DuGesteAsync(geste, [fille], ct));
+            var (fille, numeroFille) = await FilleExistanteAsync(geste, ligne, ct);
+            if (fille == 0)
+            {
+                (fille, numeroFille, var refus) = await FilleAsync(geste, ligne.IdPc, ligne.NumPc, ligne.IdInstance, ligne.IdDecision, mere, ct);
+                if (refus is not null) return IssueGeste.Refuser(refus);
+            }
+            var derniere = await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(MAX(DMNED_ID_DMNED), 0) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @f", ct, new SqlParameter("@f", fille)) as int? ?? 0;
+            if (await EditerAsync(geste, demande, ligne.Id, fille, groupe, numeroFille!, parametrage, ct) is { } refusEdition) return IssueGeste.Refuser(refusEdition);
+            await MarquerPrecedentesAsync(geste, fille, derniere, ct);
+            editions.AddRange((await EditionsV2.DuGesteAsync(geste, [fille], ct)).Where(e => e.IdEdition > derniere));
         }
         return new IssueGeste.Fait($"Documents réédités pour {lignes.Count} PC : {numeros}.",
             [new TraceGeste("demande", $"Réédition des documents pour les PC {numeros}", mere.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Editions = editions.Count })], geste.Demande.Ids) { Editions = [.. editions] };
     }
+
+    // ---- Les demandes du processus. ----
+
+    // fix-ok: 20 demandes OTPG de RIG_DEV tirées au hasard (01/01/2027) : chaque geste y laisse SA demande, avec son affaire, rattachée à celle de la création ; la V3 n'en écrivait qu'une trace
+    /// <summary>La demande qu'un geste laisse (CloturerDemandeAndRecreate, PROC_ORDOTPG.cs:1378) : validée, nommée, dans une affaire à elle, sous la demande de création.</summary>
+    private static async Task<(int Id, string? Refus)> DemandeAvecAffaireAsync(GesteEnCours geste, string nom, int? mere, CancellationToken ct)
+    {
+        var (id, _, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, Processus, nom, ct);
+        if (refus is not null) return (0, refus);
+        var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?>
+        {
+            ["CreeLe"] = geste.Maintenant, ["Libelle"] = "Affaire créée le " + geste.Maintenant.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture), ["IdCompteCreateur"] = await DemandesRcs.CompteAsync(geste, ct),
+        }, ct);
+        await geste.EcrireAsync("UPDATE rcs.Demande SET IdAffaire = @a WHERE Id = @d", ct, new SqlParameter("@a", affaire), new SqlParameter("@d", id));
+        await EditionsV2.LierAsync(geste, id, mere, [], ct);
+        return (id, null);
+    }
+
+    /// <summary>La demande d'une PC (SauverLiensEditionsApresTableau) : l'affaire, le rôle et les numéros de l'instance, liée à l'instance, la PC, ses évènements et sa décision.</summary>
+    private static async Task<(int Id, string? Numero, string? Refus)> FilleAsync(GesteEnCours geste, int idPc, string numPc, int? idInstance, int? idDecision, int? mere, CancellationToken ct)
+    {
+        string role = "", repertoire = "", nom = "";
+        int? affaire = null;
+        if (idInstance is { } i)
+            await using (var r = await geste.LireAsync("SELECT NumeroRole, NumeroRepertoire, NomCourant, IdAffaire FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", i)))
+                if (await r.ReadAsync(ct)) (role, repertoire, nom, affaire) = (FormeLigne.Texte(r, "NumeroRole").Trim(), FormeLigne.Texte(r, "NumeroRepertoire").Trim(), FormeLigne.Texte(r, "NomCourant").Trim(), CriteresConsultation.EntierDe(r, "IdAffaire"));
+        var (fille, numero, refus) = await EditionsV2.DemandeValideeAsync(geste, Processus, new EditionsV2.ObjetDemande(affaire, $"PC {numPc} - {nom}", role,
+            string.Join(" ", new[] { role, repertoire, numPc }.Where(x => x.Length > 0)), DemandesRcs.Procedure, idPc.ToString(CultureInfo.InvariantCulture)), ct);
+        if (refus is not null) return (0, null, refus);
+        var liens = new List<(string, string)>();
+        if (idInstance is { } instance)
+        {
+            liens.Add((DemandesRcs.Instance, instance.ToString(CultureInfo.InvariantCulture)));
+            liens.AddRange((await SurvenusAsync(geste, instance, ct)).Select(e => (DemandesRcs.Evenement, e.Id.ToString(CultureInfo.InvariantCulture))));
+        }
+        if (idDecision is { } decision) liens.Add((DemandesRcs.Decision, decision.ToString(CultureInfo.InvariantCulture)));
+        await EditionsV2.LierAsync(geste, fille, mere, liens, ct);
+        return (fille, numero, null);
+    }
+
+    /// <summary>Les évènements survenus de l'instance, dans leur ordre : ceux dont les éditions partent avec l'ordonnance (ListeEvenementsProcedureSurvenus, PROC_ORDOTPG.cs:784).</summary>
+    private static async Task<List<(int Id, EditionsEvenementV2.Evenement Evenement)>> SurvenusAsync(GesteEnCours geste, int instance, CancellationToken ct)
+    {
+        var survenus = new List<(int, EditionsEvenementV2.Evenement)>();
+        await using var r = await geste.LireAsync("SELECT Id, TypeEvenement, NumeroSource, DateEvenement, NumeroOrdre, APieceNumerisee FROM pcol.Evenement WHERE IdInstance = @i AND EstSurvenu = 1 ORDER BY NumeroOrdre, Id", ct,
+            new SqlParameter("@i", instance));
+        while (await r.ReadAsync(ct))
+            survenus.Add((r.GetInt32(0), new EditionsEvenementV2.Evenement(FormeLigne.Texte(r, "TypeEvenement").Trim(), FormeLigne.Texte(r, "NumeroSource").Trim(), FormeLigne.DateDe(r, "DateEvenement"),
+                r["NumeroOrdre"] as short?, r.GetBoolean(5)) { Id = r.GetInt32(0) }));
+        return survenus;
+    }
+
+    /// <summary>La demande qui porte déjà les documents de cette PC, la plus ancienne (_TrouverDemandeFilleExistante, PROC_ORDOTPG.cs:946) : la réédition y ajoute les siens ; 0 sans elle.</summary>
+    private static async Task<(int Id, string? Numero)> FilleExistanteAsync(GesteEnCours geste, LigneDemande ligne, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT TOP (1) d.Id, d.NumeroDemande FROM fac.EditionDemandeTresor AS t INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = t.IdEdition INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND
+            WHERE t.IdLigneDemandeTresor = @l AND d.IdDemandeMere IS NOT NULL AND d.Etat <> 'X'
+              AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS o WHERE o.IdDemande = d.Id AND o.IdProcedure <> @pc) ORDER BY d.Id
+            """, ct, new SqlParameter("@l", ligne.Id), new SqlParameter("@pc", ligne.IdPc));
+        return await r.ReadAsync(ct) ? (r.GetInt32(0), FormeLigne.Texte(r, "NumeroDemande").Trim()) : (0, null);
+    }
+
+    /// <summary>Chaque document réédité désigne celui qu'il remplace (_MarquerGenerationsPrecedentes, PROC_ORDOTPG.cs:997) : même modèle, même destinataire, même libellé jusqu'à sa date ;
+    /// le plus récent d'abord, chacun une seule fois. L'ancien passe alors en grisé dans les éditions.</summary>
+    private static async Task MarquerPrecedentesAsync(GesteEnCours geste, int fille, int derniere, CancellationToken ct)
+        => await geste.EcrireAsync("""
+            WITH x AS (SELECT e.DMNED_ID_DMNED AS Id, IIF(e.DMNED_ID_DMNED > @n, 1, 0) AS Neuve, c.Cle,
+                              ROW_NUMBER() OVER (PARTITION BY IIF(e.DMNED_ID_DMNED > @n, 1, 0), c.Cle ORDER BY IIF(e.DMNED_ID_DMNED > @n, e.DMNED_ID_DMNED, -e.DMNED_ID_DMNED)) AS Rang
+                       FROM v2.DEMANDE_EDITION AS e
+                       CROSS APPLY (SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_TYPE_DESTINATAIRE, '|', e.DMNED_VALEUR_ID_DESTINATAIRE, '|',
+                                        LEFT(e.DMNED_LIBELLE_DOCUMENT, ISNULL(NULLIF(CHARINDEX(' du ', e.DMNED_LIBELLE_DOCUMENT), 0) - 1, 4000))) AS Cle) AS c
+                       WHERE e.DMNED_ID_DMND = @f)
+            UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMNED_REEDITEE = a.Id FROM v2.DEMANDE_EDITION INNER JOIN x AS n ON n.Id = DMNED_ID_DMNED AND n.Neuve = 1
+            INNER JOIN x AS a ON a.Neuve = 0 AND a.Cle = n.Cle AND a.Rang = n.Rang
+            """, ct, new SqlParameter("@f", fille), new SqlParameter("@n", derniere));
 
     // ---- Lectures. ----
 
@@ -568,12 +657,12 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
     {
         var lignes = new List<LigneDemande>();
         await using var r = await geste.LireAsync($"""
-            SELECT l.Id, l.IdDemandeTresor, l.IdProcedure, p.NumeroProcedure, c.Nom, p.IdClient, l.IdDecision, j.IdInstance, j.NumeroRepertoire, l.TotalDemande, l.TotalPaye
-            FROM fac.LigneDemandeTresor AS l INNER JOIN pcol.ProcedureCollective AS p ON p.Id = l.IdProcedure LEFT JOIN fac.ClientNomme AS c ON c.Id = p.IdClient
+            SELECT l.Id, l.IdDemandeTresor, l.IdProcedure, p.NumeroProcedure, p.IdClient, l.IdDecision, j.IdInstance, j.NumeroRepertoire, l.TotalDemande, l.TotalPaye
+            FROM fac.LigneDemandeTresor AS l INNER JOIN pcol.ProcedureCollective AS p ON p.Id = l.IdProcedure
             LEFT JOIN pcol.Decision AS j ON j.Id = l.IdDecision WHERE {condition} ORDER BY p.NumeroProcedure, l.Id
             """, ct, new SqlParameter("@x", valeur));
         while (await r.ReadAsync(ct))
-            lignes.Add(new LigneDemande(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), FormeLigne.Texte(r, "NumeroProcedure").Trim(), FormeLigne.Texte(r, "Nom").Trim(), CriteresConsultation.EntierDe(r, "IdClient") ?? 0,
+            lignes.Add(new LigneDemande(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), FormeLigne.Texte(r, "NumeroProcedure").Trim(), CriteresConsultation.EntierDe(r, "IdClient") ?? 0,
                 CriteresConsultation.EntierDe(r, "IdDecision"), CriteresConsultation.EntierDe(r, "IdInstance"), FormeLigne.Texte(r, "NumeroRepertoire").Trim(),
                 CriteresConsultation.Decimal(r, "TotalDemande") ?? 0m, CriteresConsultation.Decimal(r, "TotalPaye") ?? 0m));
         return lignes;

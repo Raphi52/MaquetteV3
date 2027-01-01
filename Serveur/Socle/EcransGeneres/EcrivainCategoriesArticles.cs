@@ -19,8 +19,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   50 caracteres au plus (ARTCA_LIBELLE varchar(50) de RIG_DEV) ;
 ///   supprimer une categorie qu'un article porte, par ARTCL_ID_ARTCA ou par sa ventilation (EtatSupprimable, ARTICLE_CATEGORIE.cls:253-275) :
 ///   « Impossible de supprimer cette catégorie car elle est associé à un ou plusieurs articles. » (:752-756), la ligne en rouge.
-/// LE LIBELLE ECRIT : la premiere lettre en majuscule, le reste en minuscules (« UCase(Left(txtNomCategorie, 1)) & LCase(Mid$(txtNomCategorie,
-///   2)) », :211-212), sans blancs de bord. La V2 n'ecrit aucune demande pour cet outil.
+/// LE LIBELLE ECRIT : tel que l'agent le tape, sans blancs de bord (PROC_ARTCAT\OPE_ARTCATLIST.cs DoSauve de RIG v2 2026.6.6, qui a remplace l'ancien
+///   ecran ; celui-ci forcait les minuscules). ECARTS NOMMES : la fusion de deux categories (glisser-deposer) et la demande ARTCAT, vide, de chaque validation.
 /// TRACE : famille « reglage », « a cree », « a modifie » ou « a supprime ».
 /// </summary>
 internal sealed class EcrivainCategoriesArticles : IEcrivainEcran
@@ -84,7 +84,7 @@ internal sealed class EcrivainCategoriesArticles : IEcrivainEcran
             new TraceGeste("reglage", $"la catégorie d'articles {actuel}", id, "a supprime", new { Libelle = actuel }, null));
     }
 
-    /// <summary>Le libelle saisi, controle (vide, 50 caracteres, doublon hors <paramref name="sauf"/>) et mis en forme comme la V2.</summary>
+    /// <summary>Le libelle saisi, controle (vide, 50 caracteres, doublon hors <paramref name="sauf"/>).</summary>
     private static async Task<(string Libelle, ChampEnErreur? Refus)> LibelleSaisiAsync(GesteEnCours geste, int? sauf, CancellationToken ct)
     {
         var saisi = (geste.Demande.Valeurs.TryGetValue(ColLibelle, out var v) ? v : "").Trim();
@@ -97,7 +97,7 @@ internal sealed class EcrivainCategoriesArticles : IEcrivainEcran
             await r.ReadAsync(ct);
             if (r.GetInt32(0) > 0) return ("", new ChampEnErreur(ColLibelle, Doublon));
         }
-        return (char.ToUpperInvariant(saisi[0]) + saisi[1..].ToLowerInvariant(), null);
+        return (saisi, null);
     }
 
     private static async Task<string?> LibelleAsync(GesteEnCours geste, int id, CancellationToken ct)

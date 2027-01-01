@@ -38,7 +38,7 @@ public static partial class PreparationDonneesDev
     /// DES DEMANDES JUDICIAIRES A REJOUER (lot 25 du plan-9ec7f16d, 24/12/2026) : les demandes nommees, leurs editions et les entites de leurs sequenceurs
     /// (instance 2J, procedure 2P, prevention 2R, mesure 2F...), avec le document REDA de chaque decision et ses destinataires divers, que rien n'y relie par une cle.
     /// </summary>
-    internal static CasCopie[] DemandesJudiciaires(IReadOnlyCollection<int> demandes) => [.. DemandesDuGreffe(demandes), .. RetoursDeRecommandes(demandes)];
+    internal static CasCopie[] DemandesJudiciaires(IReadOnlyCollection<int> demandes) => [.. DemandesDuGreffe(demandes), .. RetoursDeRecommandes(demandes), .. RelancesEtTresor(demandes)];
 
     /// <summary>
     /// LES RETOURS DE RECOMMANDES (RETOURLRAR, lot 24 du plan-30d57fd7) : la demande ne porte aucun lien (DOSSIER_DEMANDE vide), elle nomme son pli dans ses numeros (« EDT...;2025OP01210 »).
@@ -58,6 +58,36 @@ public static partial class PreparationDonneesDev
             ("EXERCICE", $"EXRCC_ID_DLGRC IN (SELECT r.RLCRC_ID_DLGRC FROM dbo.RELANCE_RCS AS r WHERE r.RLCRC_ID_INSTN IN ({roles}))"),
         ];
         return [.. AffairesDesEditions("retours de recommandes", editions, 20), .. tables.Select(t => new CasCopie($"retours de recommandes : {t.Table}", t.Table, t.Filtre, 100_000))];
+    }
+
+    /// <summary>
+    /// LES RELANCES DE FACTURES (FIMP, avec --affaires : l'affaire porte la facture relancee et ses frais) ET LES DEMANDES AU TRESOR (OTPG), lot 25 du plan-30d57fd7 : l'historique des
+    /// relances ; le compte entier de chaque procedure demandee (ses factures, ses reglements), ses acteurs, et la demande au Tresor. Une reedition ne nomme ses procedures que dans son nom.
+    /// </summary>
+    private static CasCopie[] RelancesEtTresor(IReadOnlyCollection<int> demandes)
+    {
+        var ids = string.Join(", ", demandes.Order());
+        var relancees = $"SELECT f.FACTU_NUMERO_FACTURE FROM dbo.FACTURE AS f JOIN dbo.DEMANDE AS n ON n.DMND_NUM_DEMANDE = f.FACTU_NUM_DEMANDE WHERE n.DMND_ID_AFFRE IN (SELECT DMND_ID_AFFRE FROM dbo.DEMANDE WHERE DMND_CODE_PROSS = 'FIMP' AND DMND_ID_AFFRE IS NOT NULL AND DMND_ID_DMND IN ({ids}))";
+        var procedures = $"SELECT TRY_CONVERT(int, s.DSSDM_VALEUR_SEQUENCEUR) FROM dbo.DOSSIER_DEMANDE AS s JOIN dbo.DEMANDE AS n ON n.DMND_ID_DMND = s.DSSDM_ID_DMND AND n.DMND_CODE_PROSS = 'OTPG' WHERE s.DSSDM_CODE_SEQUENCEUR = '2P' AND s.DSSDM_ID_DMND IN ({ids}) "
+            + $"UNION SELECT p.PRCLL_ID_PRCLL FROM dbo.DEMANDE AS n JOIN dbo.PROCEDURE_COLLECTIVE AS p ON n.DMND_NOM LIKE CONCAT('% ', RTRIM(p.PRCLL_NUM_PC), '%') WHERE n.DMND_CODE_PROSS = 'OTPG' AND n.DMND_ID_DMND_MERE IS NULL AND p.PRCLL_NUM_PC LIKE '[12]%' AND n.DMND_ID_DMND IN ({ids})";
+        // Les comptes des releves (GPC) ; un detail de comptes ne nomme les siens que dans son document : ceux des dix details de RIG_DEV du 29 et du 30/11/2026 suivent.
+        var releves = $"SELECT c.CLIEN_ID_CLIEN FROM dbo.CLIENT AS c JOIN dbo.DEMANDE_EDITION AS e ON e.DMNED_REFERENCE_DESTINATAIRE = c.CLIEN_ABREGE JOIN dbo.DEMANDE AS n ON n.DMND_ID_DMND = e.DMNED_ID_DMND AND n.DMND_CODE_PROSS = 'GPC' WHERE n.DMND_ID_DMND IN ({ids}) "
+            + $"UNION SELECT c.CLIEN_ID_CLIEN FROM dbo.CLIENT AS c WHERE c.CLIEN_ABREGE IN ('25RJ0347', '25RJ0348', '24RJ0736', '27200820') AND EXISTS (SELECT 1 FROM dbo.DEMANDE AS n WHERE n.DMND_CODE_PROSS = 'GPC' AND n.DMND_ID_DMND IN ({ids}))";
+        procedures += $" UNION SELECT r.PRCLL_ID_PRCLL FROM dbo.PROCEDURE_COLLECTIVE AS r WHERE r.PRCLL_ID_CLIEN IN ({releves})";
+        var clients = $"SELECT PRCLL_ID_CLIEN FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_PRCLL IN ({procedures}) UNION {releves}";
+        var factures = $"SELECT FACTU_NUMERO_FACTURE FROM dbo.FACTURE WHERE FACTU_ID_CLIEN IN ({clients})";
+        var demandesTresor = $"SELECT TPGDT_ID_TPGDT FROM dbo.TPG_DEMANDE_TRESOR WHERE TPGDT_ID_DMND_MERE IN ({ids})";
+        (string Table, string Filtre)[] tables =
+        [
+            ("FIMP_RELANCE_FACTURE", $"FRLFA_NUMERO_FACTURE IN ({relancees})"),
+            ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({procedures})"), ("CLIENT", $"CLIEN_ID_CLIEN IN ({clients})"), ("CLIENT_ADRESSE", $"CLIAD_ID_CLIEN IN ({clients})"),
+            ("FACTURE", $"FACTU_ID_CLIEN IN ({clients})"), ("DEMANDE", $"DMND_NUM_DEMANDE IN (SELECT FACTU_NUM_DEMANDE FROM dbo.FACTURE WHERE FACTU_ID_CLIEN IN ({clients}))"),
+            ("ARTICLE_UTILISE", $"ARTUT_NUMERO_FACTURE IN ({factures})"), ("VENTILATION", $"VENTI_ID_CLIEN IN ({clients})"),
+            .. new[] { ("DIRIGEANT_PC", "DRGPC"), ("GERER_PC", "GRRPC"), ("ETRE_JUGE_COMM", "ETJCM") }.Select(t => (t.Item1, $"{t.Item2}_ID_PRCLL IN ({procedures})")),
+            ("INSTANCE", $"INSTN_ID_PRCLL IN ({procedures})"), ("DECISION_JUDICIAIRE", $"DCJDC_ID_INSTN IN (SELECT i.INSTN_ID_INSTN FROM dbo.INSTANCE AS i WHERE i.INSTN_ID_PRCLL IN ({procedures}))"),
+            ("TPG_DEMANDE_TRESOR", $"TPGDT_ID_TPGDT IN ({demandesTresor})"), ("TPG_ORDONNANCE", $"TPGOR_ID_TPGDT IN ({demandesTresor})"),
+        ];
+        return [.. tables.Select(t => new CasCopie($"relances et Tresor : {t.Table}", t.Table, t.Filtre, 100_000))];
     }
 
     private static CasCopie[] DemandesDuGreffe(IReadOnlyCollection<int> demandes)

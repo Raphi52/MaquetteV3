@@ -21,6 +21,9 @@ controle: SELECT CONCAT(d.Etat, '|', COUNT(*), '|', SUM(l.TotalDemande), '|', SU
 controle: SELECT STRING_AGG(CONCAT(i.TypeAffaire, '|', i.Etat, '|', i.NatureAffaire, '|', j.IdJuge, '|', j.SensDecision, '|', j.TypeDecision), ' ; ') WITHIN GROUP (ORDER BY i.IdProcedure) FROM pcol.Instance AS i JOIN pcol.Decision AS j ON j.IdInstance = i.Id WHERE i.IdProcedure IN (2251101, 2251102) => TPJ25|Z|DIV|1295001|REJTT|OJC.DR ; TPO25|Z|DIV|1295002|REJTT|OPTR25
 controle: SELECT COUNT(*) FROM fac.FactureDemandeTresor AS e JOIN fac.LigneDemandeTresor AS l ON l.Id = e.IdLigneDemandeTresor WHERE l.IdProcedure = 2251101 => 2
 controle: SELECT COUNT(*) FROM fac.EditionDemandeTresor AS e JOIN fac.LigneDemandeTresor AS l ON l.Id = e.IdLigneDemandeTresor WHERE l.IdProcedure = 2251102 => 3
+# Sa demande de création porte son affaire ; celle de chaque PC, ses numéros, l'affaire du compte, et ce qu'elle concerne.
+controle: SELECT CONCAT(d.Etat, '|', LEFT(a.Libelle, 16)) FROM rcs.Demande AS d JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire WHERE d.Id = (SELECT Id FROM rcs.Demande WHERE Nom = CONCAT(N'Création de la demande d''ordonnance TPG numéro ', YEAR(GETDATE()), 'TPG0001')) => V|Affaire créée le
+controle: SELECT CONCAT(d.IdAffaire, '|', IIF(d.NumeroIndicatif = i.NumeroRole AND d.Numeros = CONCAT_WS(' ', i.NumeroRole, NULLIF(i.NumeroRepertoire, ''), '2026RJ7502') AND d.Nom = CONCAT('PC 2026RJ7502 - ', i.NomCourant), 'numéros', 'faux'), '|', (SELECT STRING_AGG(o.Nature, ' ') WITHIN GROUP (ORDER BY o.Nature) FROM rcs.DemandeObjet AS o WHERE o.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d JOIN rcs.DemandeObjet AS x ON x.IdDemande = d.Id JOIN pcol.Instance AS i ON i.Id = x.IdInstance WHERE i.IdProcedure = 2251102 AND d.IdDemandeMere = (SELECT Id FROM rcs.Demande WHERE Nom = CONCAT(N'Création de la demande d''ordonnance TPG numéro ', YEAR(GETDATE()), 'TPG0001')) => 2251401|numéros|Decision Evenement Instance Procedure
 ---
 # 3. Déjà dans une demande en cours : refusée en rouge. Jumeau : 4.
 geste: Agir Ajouter à la demande
@@ -56,6 +59,9 @@ resultat: fait
 contient: PC 2026RJ7503 retirée de la demande
 controle: SELECT COUNT(*) FROM pcol.Instance WHERE IdProcedure = 2251103 => 0
 controle: SELECT COUNT(*) FROM fac.LigneDemandeTresor WHERE IdProcedure = 2251103 => 0
+# Le retrait laisse sa demande ; celle de la PC dit la suppression et perd le rôle.
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom = CONCAT(N'Retrait de la PC 2026RJ7503 de la demande d''ordonnance TPG numéro ', YEAR(GETDATE()), 'TPG0001') AND IdAffaire IS NOT NULL AND IdDemandeMere = (SELECT Id FROM rcs.Demande WHERE Nom = CONCAT(N'Création de la demande d''ordonnance TPG numéro ', YEAR(GETDATE()), 'TPG0001')) => 1
+controle: SELECT COUNT(*) FROM rcs.Demande WHERE Nom LIKE N'Instance  supprimée : PC 2026RJ7503 - %' AND CHARINDEX(NumeroIndicatif, Numeros) = 0 AND Numeros LIKE '%2026RJ7503' => 1
 ---
 # 7. Transmise alors qu'aucune décision n'est rendue : RIG v2 pose la question, puis la transmet.
 geste: Agir Transmettre la demande
@@ -104,14 +110,18 @@ resultat: fait
 contient: 100,00 € reçus le
 contient: demande payée, 1 compte clôturé.
 controle: SELECT CONCAT(d.Etat, '|', SUM(l.TotalPaye), '|', (SELECT Statut FROM fac.Client WHERE Id = 2251001), '|', (SELECT Statut FROM fac.Client WHERE Id = 2251002)) FROM fac.DemandeTresor AS d JOIN fac.LigneDemandeTresor AS l ON l.IdDemandeTresor = d.Id WHERE d.NumeroDemande LIKE '%TPG0001' GROUP BY d.Etat => P|160.0000|S|A
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom LIKE CONCAT(N'Paiement de la demande d''ordonnance TPG numéro ', YEAR(GETDATE()), 'TPG0001 - %') AND IdDemandeMere = (SELECT Id FROM rcs.Demande WHERE Nom = CONCAT(N'Création de la demande d''ordonnance TPG numéro ', YEAR(GETDATE()), 'TPG0001')) => 2
 ---
 # 12. Rééditer les documents des deux PC : de nouvelles éditions, l'ordonnance reste la même.
 geste: Agir Rééditer les documents
 ids: {LIGNE 1}
 valeur: N° de demande = 1
+valeur: Récapitulatif détaillé = oui
 resultat: fait
 contient: Documents réédités pour 2 PC : 2026RJ7501, 2026RJ7502.
 controle: SELECT COUNT(*) FROM pcol.Instance WHERE IdProcedure IN (2251101, 2251102) => 2
+# Chaque PC garde sa demande : ses documents neufs s'y ajoutent et désignent ceux qu'ils remplacent.
+controle: SELECT CONCAT(COUNT(DISTINCT e.DMNED_ID_DMND), '|', COUNT(*) - 2 * COUNT(e.DMNED_ID_DMNED_REEDITEE)) FROM v2.DEMANDE_EDITION AS e JOIN fac.EditionDemandeTresor AS t ON t.IdEdition = e.DMNED_ID_DMNED JOIN fac.LigneDemandeTresor AS l ON l.Id = t.IdLigneDemandeTresor WHERE l.IdProcedure = 2251102 => 1|0
 ---
 # 13. 26RJ7503, retirée au bloc 6, se redemande seule, puis la demande s'annule : son ordonnance est supprimée, la demande garde sa PC.
 geste: Agir Créer la demande
@@ -128,3 +138,4 @@ resultat: fait
 contient: annulée (1 ordonnance supprimée, ses numéros rendus)
 controle: SELECT CONCAT(d.Etat, '|', COUNT(*), '|', MAX(ISNULL(l.IdDecision, 0))) FROM fac.DemandeTresor AS d JOIN fac.LigneDemandeTresor AS l ON l.IdDemandeTresor = d.Id WHERE d.NumeroDemande LIKE '%TPG0002' GROUP BY d.Etat => A|1|0
 controle: SELECT COUNT(*) FROM pcol.Instance WHERE IdProcedure = 2251103 => 0
+controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom = CONCAT(N'Annulation de la demande d''ordonnance TPG numéro ', YEAR(GETDATE()), 'TPG0002') AND IdDemandeMere = (SELECT Id FROM rcs.Demande WHERE Nom = CONCAT(N'Création de la demande d''ordonnance TPG numéro ', YEAR(GETDATE()), 'TPG0002')) => 1

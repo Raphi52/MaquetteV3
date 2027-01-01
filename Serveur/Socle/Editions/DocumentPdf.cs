@@ -106,6 +106,10 @@ public sealed class DocumentPdf : IDisposable
     /// <summary>Le trait vert qui separe la page du pied du greffe (RIG v2, maquettes « _NET »).</summary>
     public void TraitDuPied(double y) => G.DrawLine(new XPen(XColor.FromArgb(0, 128, 128), 1.5), 13.5, y, 580.2, y);
 
+    /// <summary>Un pointille fin, un point pour trois d'ecart : le bord a decouper d'un coupon.</summary>
+    public void Pointille(double x1, double y1, double x2, double y2)
+        => G.DrawLine(new XPen(XColors.Black, 0.3) { DashStyle = XDashStyle.Custom, DashPattern = [3, 10] }, x1, y1, x2, y2);
+
     /// <summary>Un texte en couleur, cale a droite sur <paramref name="droite"/>.</summary>
     public void TexteADroite(double droite, double y, string texte, XFont police, XColor? couleur = null)
         => G.DrawString(texte, police, new XSolidBrush(couleur ?? XColors.Black), new XRect(droite - 120, y, 120, police.Size * 1.2),
