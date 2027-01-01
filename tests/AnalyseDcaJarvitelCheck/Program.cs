@@ -732,7 +732,7 @@ internal static class Programme
         var deplacements = string.Join(", ", fichiers.Select((f, i) => $"MOVE N'{f.Logique.Replace("'", "''")}' TO N'{Joindre(donnees, $"{cible}_{i}.{(f.Type == "L" ? "ldf" : "mdf")}")}'"));
         await ExecuterMaster(master, $"ALTER DATABASE [{cible}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
                                      $"RESTORE DATABASE [{cible}] FROM DISK = N'{sauvegarde}' WITH REPLACE, {deplacements}; " +
-                                     $"ALTER DATABASE [{cible}] SET MULTI_USER; ALTER DATABASE [{cible}] SET RECOVERY SIMPLE; ALTER DATABASE [{cible}] SET DELAYED_DURABILITY = FORCED;");
+                                     $"ALTER DATABASE [{cible}] SET MULTI_USER; ALTER DATABASE [{cible}] SET RECOVERY SIMPLE; ALTER DATABASE [{cible}] SET DELAYED_DURABILITY = FORCED; ALTER DATABASE [{cible}] SET QUERY_STORE = OFF;");
         try { await ExecuterMaster(master, $"EXEC master.sys.xp_delete_files N'{sauvegarde}';"); }
         catch (SqlException e) { Console.WriteLine($"   (sauvegarde {sauvegarde} non supprimée : {e.Message})"); }
         SqlConnection.ClearAllPools();

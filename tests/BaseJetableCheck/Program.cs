@@ -16,6 +16,7 @@ using RigV3.Base;
 //  4. les SAUVEGARDES (.bak) d'une base de banc partent avec elle, et celles de plus de 24 h dont la base n'est plus la partent a la creation
 //     suivante ; ni celle d'un banc recent, ni celle des donnees de dev. Mesure le 2026-12-23 : 54 fichiers de bancs (26 Go) du 21/11 au
 //     23/12 sur le serveur partage, qu'aucun menage ne reprenait, et le disque C: du poste a 452 Mo.
+//  5. la fin de bloc aboutit meme quand un serveur de banc se reconnecte pendant la suppression.
 // Il lui faut « docker compose up -d ».
 
 const string Dossier = "CONVERT(nvarchar(400), SERVERPROPERTY('InstanceDefaultBackupPath'))";
@@ -64,9 +65,9 @@ try
         await using (var reglage = new SqlConnection(master))
         {
             await reglage.OpenAsync();
-            await using var lire = new SqlCommand("SELECT delayed_durability_desc FROM sys.databases WHERE name = @n;", reglage);
+            await using var lire = new SqlCommand("SELECT CONCAT(delayed_durability_desc, ' ', is_query_store_on) FROM sys.databases WHERE name = @n;", reglage);
             lire.Parameters.AddWithValue("@n", nomCree);
-            Exiger((string?)await lire.ExecuteScalarAsync() == "FORCED", "la base jetable n'attend pas le disque a chaque validation (DELAYED_DURABILITY = FORCED)");
+            Exiger((string?)await lire.ExecuteScalarAsync() == "FORCED 0", "la base jetable n'attend pas le disque a chaque validation (DELAYED_DURABILITY = FORCED), et ne garde pas l'historique de ses requetes");
         }
         Exiger(!await BaseJetable.ExisteAsync(ancien) && !await BaseJetable.ExisteAsync(instantane),
             "1. une base de banc de 3 jours et son instantane sont supprimes a la creation suivante");
@@ -87,6 +88,33 @@ try
         "3. la fin de bloc supprime la base jetable meme quand elle porte un instantane, et l'instantane avec");
     Exiger(!await SauvegardeLa(bakCree!), "4. la fin de bloc supprime la sauvegarde de la base jetable avec elle");
     Exiger(await SauvegardeLa(bakRecent), "4. et ne touche pas celle d'une autre base");
+
+    // Un serveur de banc encore vivant se reconnecte sans cesse : la suppression aboutit quand meme.
+    var refus = new List<string>();
+    for (var i = 0; i < 10; i++)
+    {
+        var b = await BaseJetable.CreerAsync("BaseJetableCheck");
+        leurres = [.. leurres, b.Nom];
+        using var fin = new CancellationTokenSource();
+        var insistants = Enumerable.Range(0, 12).Select(_ => Task.Run(async () =>
+        {
+            while (!fin.IsCancellationRequested)
+                try
+                {
+                    await using var cn = new SqlConnection(new SqlConnectionStringBuilder(b.Connexion) { Pooling = false, ConnectRetryCount = 0 }.ConnectionString);
+                    await cn.OpenAsync();
+                    await using var cmd = new SqlCommand("WAITFOR DELAY '00:00:00.050';", cn);
+                    await cmd.ExecuteNonQueryAsync();
+                }
+                catch (SqlException) { }   // coupee, ou base partie : c'est le but
+        })).ToArray();
+        await Task.Delay(300);
+        try { await b.DisposeAsync(); } catch (SqlException e) { refus.Add(e.Message.Split('\n')[0]); }
+        fin.Cancel();
+        await Task.WhenAll(insistants);
+        if (await BaseJetable.ExisteAsync(b.Nom)) refus.Add($"{b.Nom} est restee");
+    }
+    Exiger(refus.Count == 0, $"5. dix bases que douze connexions rouvrent sans cesse se suppriment toutes ({refus.Count} refus{(refus.Count > 0 ? " : " + refus[0] : "")})");
 }
 catch (SqlException e)
 {

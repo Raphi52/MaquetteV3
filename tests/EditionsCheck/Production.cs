@@ -294,7 +294,7 @@ internal static partial class Programme
                         deplacer.Add($"MOVE N'{((string)r["LogicalName"]).Replace("'", "''")}' TO N'/var/opt/mssql/data/{nom}_{n++}.{extension}'");
                     }
                 }
-                await using var restaurer = new SqlCommand($"RESTORE DATABASE [{nom}] FROM DISK = @f WITH {string.Join(", ", deplacer)}, RECOVERY; ALTER DATABASE [{nom}] SET DELAYED_DURABILITY = FORCED;", cn) { CommandTimeout = 1800 };
+                await using var restaurer = new SqlCommand($"RESTORE DATABASE [{nom}] FROM DISK = @f WITH {string.Join(", ", deplacer)}, RECOVERY; ALTER DATABASE [{nom}] SET DELAYED_DURABILITY = FORCED; ALTER DATABASE [{nom}] SET QUERY_STORE = OFF;", cn) { CommandTimeout = 1800 };
                 restaurer.Parameters.AddWithValue("@f", fichier);
                 await restaurer.ExecuteNonQueryAsync();
             }

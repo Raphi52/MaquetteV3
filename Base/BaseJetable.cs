@@ -102,8 +102,10 @@ public sealed class BaseJetable : IAsyncDisposable
             await SupprimerSauvegardesAsync(cn, Prefixe, anciennes: true, ct);
             // Validation groupee : une base jetable n'a rien a retrouver apres une coupure. Sans elle, chaque ALTER et chaque INSERT d'un jeu d'essai
             // attend le disque : 598 attentes par seconde sur le serveur partage le 01/01/2027, 60 a 120 avec. Une base livree ne passe jamais ici.
+            // L'historique des requetes (QUERY_STORE, allume d'office par SQL Server 2022) ne sert pas a une base d'une heure et prend la memoire que les
+            // requetes attendent : sept en file le 01/01/2027, avec 54 bases qui le tenaient.
             // Une restauration par-dessus reprend le reglage de la sauvegarde : elle le repose elle-meme (Outils/Temoins/Sauvegardes.cs, bancs).
-            await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation}; ALTER DATABASE [{nom}] SET DELAYED_DURABILITY = FORCED;", cn) { CommandTimeout = 0 };   // comme la suppression : sur le serveur partage charge, plus de 30 s (24/12/2026, trois bancs coupes)
+            await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation}; ALTER DATABASE [{nom}] SET DELAYED_DURABILITY = FORCED; ALTER DATABASE [{nom}] SET QUERY_STORE = OFF;", cn) { CommandTimeout = 0 };   // comme la suppression : sur le serveur partage charge, plus de 30 s (24/12/2026, trois bancs coupes)
             await cmd.ExecuteNonQueryAsync(ct);
         }
         return new BaseJetable(serveur, nom);
@@ -183,11 +185,27 @@ public sealed class BaseJetable : IAsyncDisposable
             DECLARE @s nvarchar(max) = N'';
             SELECT @s += N'DROP DATABASE ' + QUOTENAME(name) + N'; ' FROM sys.databases WHERE source_database_id = DB_ID(@n);
             EXEC (@s);
-            IF DB_ID(@n) IS NOT NULL
+            SET DEADLOCK_PRIORITY HIGH;   -- entre la suppression et une connexion qui s'ouvre, c'est la connexion qui cede
+            DECLARE @essai int = 0, @intrus nvarchar(max);
+            WHILE DB_ID(@n) IS NOT NULL
             BEGIN
-                SET @s = N'ALTER DATABASE ' + QUOTENAME(@n) + N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE ' + QUOTENAME(@n) + N';';
-                EXEC (@s);
+                BEGIN TRY
+                    -- Depuis la base : la seule place permise est la notre jusqu'a la suppression. Prise depuis master, un serveur de banc qui se
+                    -- reconnecte la prenait avant le DROP, et un banc de 24 minutes finissait rouge sur son menage (01/01/2027).
+                    SET @s = CASE WHEN DATABASEPROPERTYEX(@n, 'Status') = 'ONLINE' THEN N'USE ' + QUOTENAME(@n) + N'; ALTER DATABASE ' + QUOTENAME(@n) + N' SET SINGLE_USER WITH ROLLBACK IMMEDIATE; USE master; ' ELSE N'' END
+                           + N'DROP DATABASE ' + QUOTENAME(@n) + N';';
+                    EXEC (@s);
+                END TRY
+                BEGIN CATCH
+                    -- 3702, 5064, 5069, 924, 1205 : une connexion s'est glissee entre les deux gestes, ou s'ouvrait au meme instant. Elle est coupee et on recommence ; toute autre erreur remonte.
+                    SET @essai += 1;
+                    IF @essai >= 20 OR ERROR_NUMBER() NOT IN (3702, 5064, 5069, 924, 1205) THROW;
+                    SET @intrus = N'';
+                    SELECT @intrus += N'KILL ' + CONVERT(nvarchar(9), session_id) + N'; ' FROM sys.dm_exec_sessions WHERE database_id = DB_ID(@n) AND session_id <> @@SPID AND is_user_process = 1;
+                    BEGIN TRY EXEC (@intrus); END TRY BEGIN CATCH END CATCH;   -- deja partie
+                END CATCH
             END
+            SET DEADLOCK_PRIORITY NORMAL;
             """, master) { CommandTimeout = 0 };   // une base de quelques Go, sur un disque charge, met plus de 30 s a s'effacer
         cmd.Parameters.AddWithValue("@n", nom);
         await cmd.ExecuteNonQueryAsync(ct);

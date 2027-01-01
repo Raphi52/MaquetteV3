@@ -240,7 +240,7 @@ internal static class BancVolume
         var deplacements = string.Join(", ", fichiers.Select((f, i) => $"MOVE N'{f.Logique.Replace("'", "''")}' TO N'{Joindre(donnees, $"{cible}_{i}.{(f.Type == "L" ? "ldf" : "mdf")}")}'"));
         await Executer(master, $"ALTER DATABASE [{cible}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; " +
                                $"RESTORE DATABASE [{cible}] FROM DISK = N'{sauvegarde}' WITH REPLACE, {deplacements}; " +
-                               $"ALTER DATABASE [{cible}] SET MULTI_USER; ALTER DATABASE [{cible}] SET RECOVERY SIMPLE; ALTER DATABASE [{cible}] SET DELAYED_DURABILITY = FORCED;");
+                               $"ALTER DATABASE [{cible}] SET MULTI_USER; ALTER DATABASE [{cible}] SET RECOVERY SIMPLE; ALTER DATABASE [{cible}] SET DELAYED_DURABILITY = FORCED; ALTER DATABASE [{cible}] SET QUERY_STORE = OFF;");
         try { await Executer(master, $"EXEC master.sys.xp_delete_files N'{sauvegarde}';"); }
         catch (SqlException e) { noter($"sauvegarde {sauvegarde} non supprimee ({e.Message})"); }
         noter($"base V3 de dev {source} restauree dans {cible}");
