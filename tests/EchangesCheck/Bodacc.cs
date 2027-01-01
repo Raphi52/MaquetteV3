@@ -1447,7 +1447,10 @@ internal static class BancBodacc
         if (LiensDuJeu.CibleDe(tableCible) is var vue && vue != tableCible) { tableCible = vue; await LiensDuJeu.DemandesDUnExtraitAsync(cible); }
         async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{t}') AND is_computed = 0")).Select(l => (string)l[0]!)];   // une colonne calculee (rcs.Dossier.NumeroNonInscrit) ne s'ecrit pas
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
-        await CopierSelection(source, cible, tableCible, $"SELECT {string.Join(", ", communes.Select(c => "[" + c + "]"))} FROM {table} WHERE {filtre}");
+        // Un montant « money » de RIG v2 range dans une colonne decimal du modele neuf : la copie en masse refuse la conversion, la requete la fait.
+        async Task<HashSet<string>> DeType(string cn, string t, string type) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('{t}') AND TYPE_NAME(system_type_id) IN ({type})")).Select(l => ((string)l[0]!).ToUpperInvariant())];
+        var aConvertir = (await DeType(source, table, "'money', 'smallmoney'")).Intersect(await DeType(cible, tableCible, "'decimal', 'numeric'")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        await CopierSelection(source, cible, tableCible, $"SELECT {string.Join(", ", communes.Select(c => aConvertir.Contains(c) ? $"CONVERT(decimal(19, 4), [{c}]) AS [{c}]" : "[" + c + "]"))} FROM {table} WHERE {filtre}");
     }
 
     /// <summary>Une annonce, son bordereau, son type : deux tables de RIG v2 dans une, sa vue de jeu dit laquelle.</summary>

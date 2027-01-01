@@ -568,13 +568,13 @@ await using (var vB = await BaseJetable.CreerAsync("SocleDroitsGreffeB"))
         var inconnu = await Appel(verbe, "rresp", C(route, GreffeAbsent), corps);
         if (inconnu.Code != HttpStatusCode.NotFound || !inconnu.Brut.Contains(GreffeAbsent)) pas404.Add($"{verbe} {route} -> {(int)inconnu.Code}");
         var muet = await Appel(verbe, "rresp", C(route, GreffeMuet), corps);
-        if (muet.Code != HttpStatusCode.ServiceUnavailable || !muet.Brut.Contains(baseMuette)) pas503.Add($"{verbe} {route} -> {(int)muet.Code}");
+        if (muet.Code != HttpStatusCode.ServiceUnavailable || !muet.Brut.Contains(GreffeMuet) || muet.Brut.Contains(baseMuette)) pas503.Add($"{verbe} {route} -> {(int)muet.Code}");
     }
     var lignesApresRefus = (await LignesDe(v3.Connexion), await LignesDe(vB.Connexion), await LignesDe(commune.Connexion));
     Exiger(pas404.Count == 0 && lignesApresRefus == lignesAvantRefus,
         $"Raccord (1) : un greffe absent du catalogue rend 404 sur chacune des {appelsGreffe.Length} routes, et aucune base ne change" + (pas404.Count > 0 ? $" ({string.Join(" ; ", pas404)})" : ""));
     Exiger(pas503.Count == 0 && lignesApresRefus == lignesAvantRefus,
-        $"Raccord (1) : une base de greffe qui ne repond pas rend 503 en la nommant, sur chacune des {appelsGreffe.Length} routes, sans repli sur une autre base" + (pas503.Count > 0 ? $" ({string.Join(" ; ", pas503)})" : ""));
+        $"Raccord (1) : une base de greffe qui ne repond pas rend 503 en nommant le greffe, sans le nom de la base (ReponseGreffeNonOuvert.Pour), sur chacune des {appelsGreffe.Length} routes, sans repli sur une autre base" + (pas503.Count > 0 ? $" ({string.Join(" ; ", pas503)})" : ""));
 
     // Un compte du greffe A est inconnu du greffe B ; le responsable de A n'y gere rien ; B ne voit que ses comptes.
     var jagentSurB = await Get<IdentiteAgent>("jagent", RoutesIdentite.Pour(GreffeB));

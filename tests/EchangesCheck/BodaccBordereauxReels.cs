@@ -28,7 +28,7 @@ internal static partial class BancRedactionBodacc
         Console.WriteLine();
         Console.WriteLine($"--- Vrais bordereaux BODACC du registre, tires avec la graine « {graine} » (lot 26 du plan-30d57fd7)");
         const string Types = "'AP','AU','A','ANU','BU','B','BR','C','CBC'";
-        const string Lire = "SELECT r.BRDRC_ID_BRDRC, RTRIM(r.BRDRC_NUMERO_BORDEREAU), RTRIM(r.BRDRC_TYPE_BODACC), r.BRDRC_BORNE_FIN FROM BORDEREAU AS r";
+        const string Lire = "SELECT r.BRDRC_ID_BRDRC, RTRIM(r.BRDRC_NUMERO_BORDEREAU), RTRIM(r.BRDRC_TYPE_BODACC), r.BRDRC_MAXIMUM FROM BORDEREAU AS r";
         async Task<List<Reel>> Bordereaux(string suite)
         {
             var lus = new List<Reel>();
@@ -51,6 +51,7 @@ internal static partial class BancRedactionBodacc
         await using var v3 = await BaseAsync(racine, Dev, "BordereauxReels");
         var annonces = tires.Concat(cites).SelectMany(r => r.Annonces).Distinct().ToList();
         var attendus = await CopierAnnoncesAsync(v3, $"SELECT CONVERT(int, value) FROM STRING_SPLIT('{string.Join(",", annonces)}', ',')");
+        foreach (var t in new[] { "GED_RIG", "DEMANDE_EDITION" }) await B.CopierStructure(Dev, "dbo." + t, v3.Connexion, "v2." + t);
         await B.Sql(v3.Connexion, """
             INSERT INTO ref.InformationGreffe (CodeGreffe) SELECT '3801' WHERE NOT EXISTS (SELECT 1 FROM ref.InformationGreffe); UPDATE ref.InformationGreffe SET CodeGreffe = '3801';
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES ('3801', 'ECR', N'Banc');
@@ -89,7 +90,7 @@ internal static partial class BancRedactionBodacc
         {
             await Detacher();
             var (resultat, faits) = await PreparerReel(r);
-            var ecarts = new List<string>();
+            var (ecarts, nommes) = (new List<string>(), new Dictionary<string, int>());
             if (!resultat.Fait) ecarts.Add("refuse : " + Regex.Replace(resultat.Message ?? "", @"préparé\. .*", "préparé."));
             else if (faits.Count != 1) ecarts.Add($"{faits.Count} bordereaux");
             else
@@ -103,7 +104,7 @@ internal static partial class BancRedactionBodacc
                     // Écrite par la base de dev sous son greffe d'essai (9995) : ici le greffe est 3801.
                     if ((string?)v2.Element("dossier")?.Element("numeroGreffe") == "9995")
                         foreach (var a in new[] { v2, avis }) { foreach (var balise in new[] { "numeroGreffe", "numeroDepartement", "tribunal" }) a.Element("dossier")!.Element(balise)?.Remove(); a.Descendants("nomGreffeImmat").Where(e => e.Value is "." or "Ville Amitel Dev").Remove(); }
-                    foreach (var e in Ecarts(v2, avis)) { ecarts.Add($"annonce {id}, {e.Balise}"); detail.AppendLine(CultureInfo.InvariantCulture, $"{r.Numero}\t{id}\t{e.Balise}\tV2 « {e.V2} »\tV3 « {e.V3} »"); }
+                    foreach (var e in Ecarts(v2, avis)) { if (EcartNomme(e) is { } cause) nommes[cause] = nommes.GetValueOrDefault(cause) + 1; else ecarts.Add($"annonce {id}, {e.Balise}"); detail.AppendLine(CultureInfo.InvariantCulture, $"{r.Numero}\t{id}\t{e.Balise}\tV2 « {e.V2} »\tV3 « {e.V3} »"); }
                 }
                 // Régénérer ne change rien ; transmettre le marque, sans rien envoyer.
                 var b = "b:" + faits[0][0];
@@ -114,9 +115,10 @@ internal static partial class BancRedactionBodacc
                 if ((await Geste(EcrivainEnvoisBodacc.Supprimer, [b])).Fait) ecarts.Add("un bordereau transmis se supprime");
             }
             if (ecarts.Count == 0) identiques++;
+            if (nommes.Count > 0) ecarts.AddRange(nommes.Select(n => $"{n.Value} ecart(s) nomme(s) : {n.Key}"));
             Console.WriteLine($"    {r.Numero} ({r.Type}, {r.Annonces.Count} annonces, jusqu'au {r.Limite ?? "-"}) : {(ecarts.Count == 0 ? "identique" : string.Join(" ; ", ecarts.Take(6)) + (ecarts.Count > 6 ? $" ; et {ecarts.Count - 6} autres" : ""))}");
         }
-        Exiger(tires.Count == 15 && identiques * 10 >= tires.Count * 9, $"{identiques} bordereaux identiques sur {tires.Count} tires au sort : memes annonces, memes avis ; regeneres sans changement, transmis, plus supprimables");
+        Exiger(tires.Count == 15 && identiques == tires.Count, $"{identiques} bordereaux identiques sur {tires.Count} tires au sort, aux ecarts nommes pres : memes annonces, memes avis ; regeneres sans changement, transmis, plus supprimables");
 
         // Supprimer rend ses annonces à préparer.
         await Detacher();
@@ -124,7 +126,7 @@ internal static partial class BancRedactionBodacc
         if (aSupprimer.Count == 1)
         {
             var supprime = await Geste(EcrivainEnvoisBodacc.Supprimer, ["b:" + aSupprimer[0][0]]);
-            Exiger(supprime.Fait && Convert.ToInt32(await B.Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM edi.Annonce WHERE Etat = '1' AND IdBordereau IS NULL AND FluxXml IS NULL AND Id IN ({string.Join(",", tires[0].Annonces)})"), CultureInfo.InvariantCulture) == tires[0].Annonces.Count,
+            Exiger(supprime.Fait && Convert.ToInt32(await B.Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM edi.Annonce WHERE Etat = '8' AND IdBordereau IS NULL AND FluxXml IS NULL AND Id IN ({string.Join(",", tires[0].Annonces)})"), CultureInfo.InvariantCulture) == tires[0].Annonces.Count,
                 $"supprimer {aSupprimer[0][1]} rend ses {tires[0].Annonces.Count} annonces a preparer ({supprime.Message})");
         }
 
@@ -143,13 +145,16 @@ internal static partial class BancRedactionBodacc
             using var pdf = UglyToad.PdfPig.PdfDocument.Open(DocumentsBodacc.Controle(await GreffeDuBancAsync(cn, tx), liste));
             await tx.RollbackAsync();
             static string Serrer(string s) => Regex.Replace(s.Replace('’', '\''), @"\s+", "");
-            var imprime = Serrer(string.Concat(pdf.GetPages().SelectMany(p => p.Letters).Select(l => l.Value)));
+            // Sans l'en-tête de page : une ligne longue passe d'une page à l'autre.
+            var imprime = Serrer(string.Concat(pdf.GetPages().SelectMany(p => p.Letters.Where(l => l.StartBaseLine.Y < p.Height - 75)).Select(l => l.Value)));
             // Les lignes de RIG v2, sans ce qui date ou numérote le document : deux éditions du même bordereau en diffèrent.
             var lignes = texte.Split("====SAUT====")[^1].Split('\n').Select(l => l.Trim().Trim('\u00a0', '\r', ' ')).Where(l => l.Length > 0 && !Regex.IsMatch(l, "^(N° de la liste|Date d.édition|(Nombre )?total d.insertions|##)")).ToList();
-            var v3Lignes = liste.Annonces.SelectMany(a => a.Lignes).Select(l => l.Libelle.Length == 0 ? l.Valeur : l.Libelle.PadRight(35, '.') + l.Valeur).Where(l => l.Trim().Length > 0).ToList();
-            var (a2, a3) = (lignes.Select(Serrer).ToList(), v3Lignes.Select(Serrer).ToList());
+            var v3Lignes = liste.Annonces.SelectMany(a => a.Lignes).Select(l => l.Libelle.Length == 0 ? l.Valeur : l.Libelle.PadRight(35, '.') + l.Valeur).SelectMany(l => l.Split('\n')).Where(l => l.Trim().Length > 0).ToList();
+            // La base de dev est son propre greffe (9995, « GTC DEV ») ; la copie est au greffe 3801.
+            static string SansGreffeDEssai(string l) => Regex.Replace(l, "^(N°SIREN.*)RCS(GTCDEV|Etranger)$", "$1");
+            var (a2, a3) = (lignes.Select(Serrer).Select(SansGreffeDEssai).ToList(), v3Lignes.Select(Serrer).Select(SansGreffeDEssai).ToList());
             var (seulsV2, seulsV3) = (Sans(a2, a3), Sans(a3, a2));
-            var absentesDuPdf = a3.Count(l => !imprime.Contains(l, StringComparison.Ordinal));
+            var absentesDuPdf = v3Lignes.Select(Serrer).Count(l => !imprime.Contains(l, StringComparison.Ordinal));
             var ordre = seulsV2.Count + seulsV3.Count == 0 && !a2.SequenceEqual(a3);
             static string Libelle(string l) => l.Contains("....", StringComparison.Ordinal) ? l[..l.IndexOf("....", StringComparison.Ordinal)] : l.StartsWith('-') ? "(personne citee)" : "(texte)";
             foreach (var l in seulsV2) detail.AppendLine(CultureInfo.InvariantCulture, $"{numero}\tV2 seul\t{l}");
@@ -159,6 +164,16 @@ internal static partial class BancRedactionBodacc
         }
         if (Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL") is { Length: > 0 } ou) await File.WriteAllTextAsync(ou, detail.ToString());
         Exiger(compares > 0 && memes == compares, $"{memes} documents de controle identiques sur {compares} gardes par RIG v2");
+    }
+
+    /// <summary>Un ecart dont la cause est tenue, hors du code de la V3 ; null : un vrai ecart.</summary>
+    private static string? EcartNomme(Ecart e)
+    {
+        // GenerateurFluxBodaccRcs.cs:203 (2026.6.6) : « écart volontaire au VB6, requête sans ORDER BY ». Ces avis viennent du VB6 ; la V3 suit l'ordre de 2026.6.6.
+        if (e.Balise == "dossier/personneMorale/administration (memes valeurs, autre ordre)") return "ordre des dirigeants, non garanti par l'ancien VB6";
+        static string SansAccent(string s) => string.Concat(s.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
+        // Le nom de la commune est lu le jour de l'avis ; il a changé depuis dans la base.
+        return e.Balise.EndsWith("/ville", StringComparison.Ordinal) && SansAccent(e.V2) == SansAccent(e.V3) ? "accent d'une commune, corrige depuis dans la base" : null;
     }
 
     private static async Task<RigV3.Serveur.Socle.Editions.GreffeEditions.Tribunal> GreffeDuBancAsync(SqlConnection cn, SqlTransaction tx)

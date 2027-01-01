@@ -51,10 +51,12 @@ internal static class DocumentsBodacc
 
     // ------------------------------------------------------------------------------------------------ CE QUE LA LISTE DIT
 
+    // Le document ne prend pas les libellés de l'avis (BodaccRedaction) : RIG v2 y imprime la forme développée (« Société à responsabilité limitée »), la catégorie
+    // telle qu'à l'écran et le type de voie court (« Za »), relevés sur ses documents gardés (docs/reconstruction/couverture-v2/tirages-lot26.md).
     private const string SqlAnnonces = """
         SELECT b.Id, b.TypeAnnonce, b.NatureAnnonce, ISNULL(b.Cout, 0) AS Cout, b.Monnaie AS MonnaieTarif, COALESCE(NULLIF(b.NumeroAvisPrealable, ''), NULLIF(i.NumeroChrono, ''), p.NumeroDepot) AS Chrono,
             b.IdAnnoncePrecedente, v.NumeroAnnonce AS AnnoncePrecedente, v.DatePublication AS PublieePrecedente, v.NumeroParution AS ParutionPrecedente, v.NumeroFacture AS FacturePrecedente,
-            COALESCE(NULLIF(d.NumeroGestion, ''), d.NumeroNonInscrit) AS Gestion, d.Siren, d.DateImmatriculation, x.*, c.LibelleDeveloppe AS Categorie, fj.LibelleExhaustif AS Forme,
+            COALESCE(NULLIF(d.NumeroGestion, ''), CONVERT(varchar(20), d.NumeroNonInscrit)) AS Gestion, d.Siren, d.DateImmatriculation, x.*, c.Libelle AS Categorie, fj.LibelleDeveloppe AS Forme,
             g.LibelleDeveloppe AS NomGreffe
         FROM edi.Annonce AS b INNER JOIN edi.AnnonceContenu AS x ON x.IdAnnonce = b.Id
         LEFT JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.Id LEFT JOIN rcs.Dossier AS d ON d.Id = ISNULL(a.IdDossier, a.IdNonInscrit)
@@ -71,7 +73,7 @@ internal static class DocumentsBodacc
         """;
 
     private const string SqlAdresses = """
-        SELECT a.Id, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, t.LibelleDeveloppe AS TypeVoie, a.NomVoie, a.SuiteAdresse, a.BoitePostale, a.Cedex, a.DivisionTerritoriale, a.CodePostal, a.Localite, a.Pays,
+        SELECT a.Id, a.PreAdresse, a.NumeroVoie, a.ComplementNumero, t.LibelleEdition AS TypeVoie, a.NomVoie, a.SuiteAdresse, a.BoitePostale, a.Cedex, a.DivisionTerritoriale, a.CodePostal, a.Localite, a.Pays,
             y.Libelle AS LibellePays
         FROM rcs.Adresse AS a LEFT JOIN ref.TypeVoie AS t ON t.Code = a.TypeVoie LEFT JOIN ref.Pays AS y ON y.Code = a.Pays
         WHERE a.Id IN (SELECT s.Id FROM edi.Annonce AS b INNER JOIN edi.AnnonceContenu AS x ON x.IdAnnonce = b.Id CROSS APPLY (VALUES (x.IdAdresseSiege), (x.IdAdresseEtablissement)) AS s(Id) WHERE b.IdBordereau = @b)
@@ -192,7 +194,14 @@ internal static class DocumentsBodacc
     // ------------------------------------------------------------------------------------------------ LA MISE EN PAGE
 
     private const double Gauche = 72, Droite = 530, Bas = 790;
-    private static readonly XFont Titre = new("Times New Roman", 15, XFontStyleEx.BoldItalic);
+    private static readonly XFont Titre;
+
+    // Avant toute police (DocumentPdf.cs) : un document BODACC peut être le premier PDF que le serveur écrit.
+    static DocumentsBodacc()
+    {
+        PdfSharp.Fonts.GlobalFontSettings.UseWindowsFontsUnderWindows = true;
+        Titre = new XFont("Times New Roman", 15, XFontStyleEx.BoldItalic);
+    }
 
     private static void EnTete(DocumentPdf d, GreffeEditions.Tribunal g)
     {

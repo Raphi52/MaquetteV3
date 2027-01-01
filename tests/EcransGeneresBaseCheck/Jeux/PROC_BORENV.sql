@@ -6,11 +6,12 @@
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RBOE'' AND Annee = YEAR(@aujourdhui))
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES (''RBOE'', YEAR(@aujourdhui), ''ALSC'', 2, ''BB'', ''/'', 4, 900);
-INSERT INTO ref.TypeGreffe (Code, Libelle, TypeTribunalBodacc) SELECT ''L2'', ''Tribunal de commerce'', ''Greffe du Tribunal de Commerce'' WHERE NOT EXISTS (SELECT 1 FROM ref.TypeGreffe WHERE Code = ''L2'');
 -- Le greffe du banc et son type, comme PROC_DEP.sql les pose après celui-ci.
 IF NOT EXISTS (SELECT 1 FROM ref.TypeGreffe WHERE Code = ''C'') INSERT INTO ref.TypeGreffe (Code, NomGreffeMajuscule) VALUES (''C'', ''GREFFE DU TRIBUNAL DE COMMERCE'');
 IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''9201'') INSERT INTO ref.Greffe (Code, TypeGreffe) VALUES (''9201'', ''C'');
 UPDATE ref.Greffe SET CodeGreffeBodacc = ''9201'' WHERE Code = ''9201'' AND CodeGreffeBodacc IS NULL;
+UPDATE t SET TypeTribunalBodacc = ''Greffe du Tribunal de Commerce'' FROM ref.TypeGreffe AS t INNER JOIN ref.Greffe AS g ON g.TypeGreffe = t.Code WHERE g.Code = ''9201'' AND t.TypeTribunalBodacc IS NULL;
+UPDATE ref.Greffe SET Ville = ''BANC'' WHERE Code = ''9201'' AND Ville IS NULL;
 IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''3801'') INSERT INTO ref.Greffe (Code, Libelle) VALUES (''3801'', ''Grenoble'');
 INSERT INTO ref.FormeJuridique (Code, Libelle, LibelleExhaustif, FileNumeroGestion) SELECT ''L26S'', ''SARL'', ''Société à responsabilité limitée'', ''B'' WHERE NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = ''L26S'');
 INSERT INTO ref.Pays (Code, Libelle) SELECT ''FRA'', ''France'' WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = ''FRA'');
