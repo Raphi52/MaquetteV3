@@ -122,12 +122,12 @@ test("les fenetres passent dans l'ordre d'arrivee, une fenetre tuee perd sa plac
     rmSync(d, { recursive: true, force: true })
   }
 })
-test('sans reglage, autant de places que Docker a de coeurs ; chaque commande laisse sa duree au journal', async () => {
+test('sans reglage, deux places par coeur de Docker ; chaque commande laisse sa duree au journal', async () => {
   const d = poste()
   const enCours = []
   try {
     writeFileSync(join(d, 'politique'), 'no')
-    writeFileSync(join(d, 'coeurs'), '2')
+    writeFileSync(join(d, 'coeurs'), '1')
     const ouvrir = nom => {
       const p = spawn('powershell', arguments_([`Set-Content '${join(d, 'joue-')}${nom}' 1; while (-not (Test-Path '${join(d, 'libre')}')) { Start-Sleep -Milliseconds 200 }; cmd /c exit 3`]), options(d, ''))
       const f = { p, sortie: '', fin: new Promise(ok => p.on('exit', ok)) }
