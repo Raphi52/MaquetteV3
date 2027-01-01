@@ -227,7 +227,7 @@ internal static partial class BancDemat
         var avant = await Etat(neuve);
         var (fichier, _) = await soir(DateTime.Now.AddDays(2));
         var dossiers = Regex.Matches(fichier, "\n0102.{17}(.{8})").Select(m => m.Groups[1].Value).ToList();
-        exiger(avant == "M" && dossiers.Count(d => d == numero) == 1 && fichier.Contains("26990001") && await Etat(neuve) == "G", $"un nantissement saisi dans la V3 part au passage suivant, sous le numéro que son débiteur avait déjà ({avant} puis {await Etat(neuve)})");
+        exiger(avant == "M" && dossiers.Count(d => d == numero) == 1 && fichier.Replace("\n0141", "").Contains("26990001") && await Etat(neuve) == "G", $"un nantissement saisi dans la V3 part au passage suivant, sous le numéro que son débiteur avait déjà ({avant} puis {await Etat(neuve)})");
         await GesteAsync(async g => { await SuretesRcs.ToucherAsync(g, neuve, default); return 0; });
         var modifie = await Etat(neuve);
         var suivant = (await soir(DateTime.Now.AddDays(3))).Fichier;
@@ -282,9 +282,11 @@ internal static partial class BancDemat
         foreach (var liste in DomainesImport.Decouvrir().SelectMany(d => d.Tables).Where(t => t.Cible.StartsWith("ref.", StringComparison.Ordinal) || t.Origine!.Colonnes.Any(c => c.V3 == "Code") && t.Liens.Count == 0).Select(t => t.Origine!.Table).Where(connues.Contains).Distinct(StringComparer.OrdinalIgnoreCase))
             await Copier(liste, "1 = 1");
 
-        // Sept colonnes remplies dans RIG_RECETTE seule, que ni l'import ni Serpent ne lisent : l'import refuse une colonne qu'il ne connaît pas.
+        // Des colonnes remplies dans RIG_RECETTE seule, que ni l'import ni Serpent ne lisent : l'import refuse une colonne qu'il ne connaît pas.
         foreach (var (t, c) in new[] { ("CALENDRIER", "R_CALENDRIER_EXHAUSTIF_EDIT"), ("CIVILITE", "R_CIVILITE_VALEUR_NFEAI_RECEP"), ("CODE_SITUATION", "R_CODESITUAT_VALEUR_NFEAI_EMIS"), ("CODE_SITUATION", "R_CODESITUAT_VALEUR_NFEAI_RECEP"),
-            ("MONNAIE", "R_MONNAIE_ABREGE_FRANCAIS"), ("QUALIF_PROFESSION", "R_QUALIFPROF_EXHAUSTIF_EDIT"), ("SENS_DATE_ENTOURAGE", "R_SENSDATEEN_EXHAUSTIF_EDIT") }) await Jouer(v2, $"ALTER TABLE dbo.{t} DROP COLUMN IF EXISTS {c}");
+            ("MONNAIE", "R_MONNAIE_ABREGE_FRANCAIS"), ("QUALIF_PROFESSION", "R_QUALIFPROF_EXHAUSTIF_EDIT"), ("SENS_DATE_ENTOURAGE", "R_SENSDATEEN_EXHAUSTIF_EDIT"),
+            ("CATEGORIE_DEPOT", "R_CATEGORIED_TEXTES_LEGAUX"), ("CODE_CABINET", "R_CODECABINE_EXHAUSTIF_EDIT"), ("SECTION", "R_SECTION_EXHAUSTIF_EDIT"), ("TYPE_AUD_CAB", "R_TYPEAUDCAB_EXHAUSTIF_EDIT"),
+            ("JOURNAL_ANNONCES", "R_JOURNALANN_AGORA"), ("JOURNAL_ANNONCES", "R_JOURNALANN_EXHAUSTIF_EDIT"), ("JOURNAL_ANNONCES", "R_JOURNALANN_GAGI") }) await Jouer(v2, $"ALTER TABLE dbo.{t} DROP COLUMN IF EXISTS {c}");
 
         async Task<string> Ids(string cx, string sql) => string.Join(",", (await Lignes(cx, sql)).Select(l => l.Values.First()).Where(v => v is not null).Append(0).Distinct());
         // Le tirage : surtout des débiteurs dont une inscription court encore, une part de tous, une part qui a des mentions en marge.
@@ -339,6 +341,7 @@ internal static partial class BancDemat
             UPDATE dbo.MENTION_MARGINALE SET MNMRG_TEXTE_MENTION = REPLICATE('MAINLEVEE PARTIELLE DES BIENS DE LA LISTE ', 110) WHERE MNMRG_ID_MNMRG IN (SELECT TOP (2) m.MNMRG_ID_MNMRG FROM dbo.MENTION_MARGINALE m JOIN dbo.INSCRIPTION i ON i.INEDT_ID_INSCR = m.MNMRG_ID_INSCR
                 WHERE i.INEDT_DATE_PEREMPTION > GETDATE() AND EXISTS (SELECT 1 FROM dbo.MENTION_MARGINALE a WHERE a.MNMRG_ID_INSCR = m.MNMRG_ID_INSCR AND a.MNMRG_ID_MNMRG <> m.MNMRG_ID_MNMRG) AND NOT EXISTS (SELECT 1 FROM dbo.RADIATION_TOTALE r WHERE r.RDTTL_ID_INSCR = i.INEDT_ID_INSCR) ORDER BY HASHBYTES('SHA1', CONCAT('{graine}l', m.MNMRG_ID_MNMRG)));
             UPDATE dbo.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_DATE_CLOTURE = NULL;
+            UPDATE dbo.ENTREPRISE SET ENTRP_CODE_APE = NULL;
             UPDATE dbo.info_greffe SET code_greffe = '{greffe}';
             """);
 
