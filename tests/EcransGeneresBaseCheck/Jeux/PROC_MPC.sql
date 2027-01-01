@@ -337,14 +337,13 @@ INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN
 UPDATE jeu.TypeEvenementV2 SET R_CODEEVEPRO_CODE_EVE_PRO_PC_EXPIRE = ''MPCXP'' WHERE R_CODEEVEPRO_VALEUR = ''MPCFU'';');
 -- Lot 30b (09/12/2026) : une mention d'office (EDI_MOF, table de PROC_DEP.sql) de l'evenement 1316881 (MPCSV du 21/03 de P-1316108) : RIG v2 en marque la
 -- suppression (EDIMOF_EP_SUPPRIME, OPE_PROCEDURE_COLLECTIVE.cs:1121-1130), que la V3 ne fait pas encore : la suppression est refusee en rouge (bloc 146).
-IF OBJECT_ID(N'v2.EDI_MOF') IS NOT NULL
-    EXEC (N'INSERT INTO v2.EDI_MOF (EDIMOF_ID_EDIMOF, EDIMOF_NUM_PC, EDIMOF_NUM_GESTION, EDIMOF_ID_EVEPRO, EDIMOF_CODE_EVE_PRO, EDIMOF_DATE_EFFET, EDIMOF_TYPE_MOF,
-        EDIMOF_TEXTE_MOF, EDIMOF_XML_GENERE, EDIMOF_VERIF_MO, EDIMOF_EP_SUPPRIME) VALUES (1316899, ''2027P16108'', ''B1316108'', 1316881, ''MPCSV'', ''20260310'', ''P'',
+EXEC (N'INSERT INTO jeu.MentionOfficeV2 (EDIMOF_ID_EDIMOF, EDIMOF_NUM_PC, EDIMOF_NUM_GESTION, EDIMOF_ID_EVEPRO, EDIMOF_CODE_EVE_PRO, EDIMOF_DATE_EFFET, EDIMOF_TYPE_MOF,
+        EDIMOF_TEXTE_MOF, EDIMOF_XML_GENERE, EDIMOF_VERIF_MO, EDIMOF_EP_SUPPRIME) VALUES (1316899, ''2027P16108'', ''B1316108'', 1316881, ''MPCSV'', ''20260310'', ''C'',
         ''Mention de banc MPC'', 0, 0, 0);');
 
 -- LOT 48 (10/12/2026, plan-0b5d53ce) : la fin de la modification d'une PC (Apres/PROC_MPC.gestes, blocs 146 a 166).
 -- 1. LES SUITES EDI DE LA SUPPRESSION (SuitesSuppressionPcV2.cs ; OPE_PROCEDURE_COLLECTIVE.cs:1013-1052, :1121-1172 ; ProcedureCollective.cs:6199-6240).
---    MPCSV prend un type de mention « P » (R_CODEEVEPRO_TYPE_MENTION, colonne de PROC_DEP.sql) et la mention 1316899 de l'evenement 1316881 est deja
+--    MPCSV prend un type de mention « P » (sa mention, elle, est « C » : edi.MentionTransmise n'a que les types de RIG_DEV) (R_CODEEVEPRO_TYPE_MENTION, colonne de PROC_DEP.sql) et la mention 1316899 de l'evenement 1316881 est deja
 --    GENEREE (EDIMOF_XML_GENERE = 1) : sa suppression la marque (EDIMOF_EP_SUPPRIME) et pose l'edition PRCS_SUPM (son PARAMETRE_EDITION, copie de la copie
 --    de dev rigv3_rep_RIGDEV_v3_20261204_110028, lue le 10/12/2026). L'evenement a une notification au greffe exterieur 7501 (NOTIFICATION_JUD_XML 1316898,
 --    validee, generee le 10/03/2026 : hors de la liste par defaut de PROC_VNOTIF) : elle recoit sa notification de suppression « PCS ». Colonnes de
@@ -362,7 +361,7 @@ EXEC (N'INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_NUM_O
     VALUES (1316920, 1316172, 1, ''MPCSV'', ''20260324'', 1, 0, ''Le 24/03/2026, survenu de banc'', ''MPC-EV-1316920'');
 INSERT INTO jeu.DemandeCasier (Id, Ordre, Sexe, Patronyme, Prenoms, IdEvenement) VALUES (1316921, 1, ''M'', ''BANC'', ''FNIG'', 1316920);
 INSERT INTO jeu.InterdictionGerer (Id, IdDemandeCasier, Patronyme, Prenoms, TypeDemande, Etat) VALUES (1316922, 1316921, ''BANC'', ''FNIG'', ''Ajout'', ''Envoye'');');
-EXEC (N'UPDATE v2.EDI_MOF SET EDIMOF_XML_GENERE = 1 WHERE EDIMOF_ID_EDIMOF = 1316899;');
+EXEC (N'UPDATE jeu.MentionOfficeV2 SET EDIMOF_XML_GENERE = 1 WHERE EDIMOF_ID_EDIMOF = 1316899;');
 IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'PRCS_SUPM')
     EXEC (N'INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE) VALUES (''PRCS_SUPM'', ''Suppr. EP donc suppr. mentions RCS'',
         ''<PARAMETRES CODE_ENTITE_SOURCE="PROC_COLL" CODE_PROCESSUS="EDIT_PC" CODE_MAQUETTE="3801_PRCS_SUPM" RECTO_VERSO="0" TYPE_GENERATION="FUSION_RIG" NOMBRE_EXEMPLAIRES="2" IMPRESSION="1" AFFICHER_AVANT_IMPRESSION="1" LIBELLE_DOCUMENT="Suppr. EP donc suppr. mentions RCS" READ_ONLY="0" AGRAFAGE="0" NE_PAS_GENERER="0" GROUPAGE_AUTOMATIQUE="0" NON_SUPPRESSIBLE="0" />'');');

@@ -43,7 +43,7 @@ public sealed class MentionsOfficeAutomatiques(CatalogueGreffes catalogue, BaseR
     private async Task<List<int>> DuesAsync(SqlConnection baseGreffe, string greffe, CancellationToken ct)
     {
         var ids = new List<int>();
-        await using var cmd = new SqlCommand($"SELECT m.EDIMOF_ID_EDIMOF FROM v2.EDI_MOF AS m WHERE {EcrivainMentionsOfficeTribunal.AInscrire} ORDER BY m.EDIMOF_NUM_GESTION, m.EDIMOF_DATE_EFFET, m.EDIMOF_ID_EDIMOF;", baseGreffe);
+        await using var cmd = new SqlCommand($"SELECT m.Id FROM edi.MentionTransmise AS m WHERE {EcrivainMentionsOfficeTribunal.AInscrire} ORDER BY m.NumeroGestion, m.DateEffet, m.Id;", baseGreffe);
         cmd.Parameters.Add(new SqlParameter("@maintenant", SqlDbType.DateTime) { Value = Maintenant() });
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) if (!DejaEssayee(greffe, r.GetInt32(0))) ids.Add(r.GetInt32(0));

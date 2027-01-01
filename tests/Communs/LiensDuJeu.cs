@@ -357,7 +357,7 @@ internal static partial class LiensDuJeu
         foreach (var (_, table) in Simples) await ExecuterAsync(connexion, EcrireSimple("rcs", table));
         await ExecuterAsync(connexion, Demandes);
         foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(t => SousNomsV2("rcs", t))).Concat(ProceduresSousNomsV2()).Concat(LesClients)
-            .Concat(LesPieces.Select(p => VueDeLaPiece(p.V3))).Concat(PiecesDeV2.SelectMany(p => SousNomsV2("fac", p))).Concat(RecommandesSousNomsV2()).Concat(CommandesWebSousNomsV2())) await ExecuterAsync(connexion, ordre);
+            .Concat(LesPieces.Select(p => VueDeLaPiece(p.V3))).Concat(PiecesDeV2.SelectMany(p => SousNomsV2("fac", p))).Concat(RecommandesSousNomsV2()).Concat(AvisSousNomsV2()).Concat(CommandesWebSousNomsV2())) await ExecuterAsync(connexion, ordre);
     }
 
     /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>
@@ -374,7 +374,7 @@ internal static partial class LiensDuJeu
 
     private static readonly (string V2, string Vue)[] Vues =
         [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Concat(PiecesDeV2).Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
-            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{Nom(t)}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes, ("v2.COMMANDE_WEB", "jeu.CommandeWebV2")];
+            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{Nom(t)}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes, .. LesAvis, ("v2.COMMANDE_WEB", "jeu.CommandeWebV2")];
 
     /// <summary>Une vue pose le numero que la ligne dit : SET IDENTITY_INSERT n'y a pas cours.</summary>
     private static readonly System.Text.RegularExpressions.Regex SansNumeroImpose = new(@"SET IDENTITY_INSERT (v2\.\w+) (?:ON|OFF);");

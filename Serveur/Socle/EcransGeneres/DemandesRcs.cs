@@ -100,12 +100,14 @@ internal static class DemandesRcs
 
     /// <summary>
     /// Supprime des événements de procédure ; les demandes qui les nommaient restent, sans eux. DOSSIER_DEMANDE de RIG v2 n'avait pas de clé étrangère : la ligne y restait, sur un événement disparu.
+    /// Les mentions demandees au registre restent aussi, sans lui : EDI_MOF de RIG v2 gardait le numero d'un evenement disparu.
     /// Tout autre lien (annonce, publicité, casier, dépôt, événement en attente) refuse la suppression, comme les clés de RIG v2.
     /// </summary>
     /// <param name="condition">Les événements : « IdInstance = @id », « Id = @id ».</param>
     internal static async Task SupprimerEvenementsAsync(GesteEnCours geste, string condition, int id, CancellationToken ct)
     {
         await geste.EcrireAsync($"DELETE FROM rcs.DemandeObjet WHERE IdEvenement IN (SELECT Id FROM pcol.Evenement WHERE {condition})", ct, new SqlParameter("@id", id));
+        await geste.EcrireAsync($"UPDATE edi.MentionTransmise SET IdEvenement = NULL WHERE IdEvenement IN (SELECT Id FROM pcol.Evenement WHERE {condition})", ct, new SqlParameter("@id", id));
         await geste.EcrireAsync($"DELETE FROM pcol.Evenement WHERE {condition}", ct, new SqlParameter("@id", id));
     }
 

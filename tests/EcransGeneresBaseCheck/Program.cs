@@ -1893,17 +1893,17 @@ File.Delete(supportVidiged);
     var ligneMof = await Valeur("""
         SELECT CONCAT(COUNT(*), '|', MAX(m.EDIMOF_NUM_GESTION), '|', MAX(m.EDIMOF_TYPE_MOF), '|', MAX(CONVERT(varchar(8), m.EDIMOF_DATE_EFFET, 112)), '|',
                       MAX(CONVERT(int, m.EDIMOF_XML_GENERE)), '|', MAX(CASE WHEN m.EDIMOF_TEXTE_MOF = e.EVNPR_TEXTE_NARRATIF THEN 'texte' ELSE 'autre' END))
-        FROM v2.EDI_MOF AS m JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_NUM_PC = '1990P15196' AND m.EDIMOF_CODE_EVE_PRO = 'D15MOF'
+        FROM jeu.MentionOfficeV2 AS m JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_NUM_PC = '1990P15196' AND m.EDIMOF_CODE_EVE_PRO = 'D15MOF'
         """);
     var ligneBdf = await Valeur("""
         SELECT CONCAT(COUNT(*), '|', MAX(EDIBDF_CODE_JGT_BDF), '|', MAX(EDIBDF_CODE_ACTION), '|', MAX(EDIBDF_TYPE_ENTITE), '|', MAX(EDIBDF_NUM_SIREN), '|',
                       MAX(EDIBDF_NUM_GESTION), '|', MAX(CONVERT(varchar(8), EDIBDF_DATE_EFFET_JGT, 112)), '|', MAX(CONVERT(varchar(8), EDIBDF_DATE_CESS_PAIEMENT, 112)), '|',
                       MAX(EDIBDF_CODE_EVE_PRO_RIG), '|', MAX(REPLACE(SUBSTRING(EDIBDF_NARRATIF_JGT, CHARINDEX(CHAR(13), EDIBDF_NARRATIF_JGT), 200), CHAR(13) + CHAR(10), ' ¶ ')))
-        FROM v2.EDI_BDF WHERE EDIBDF_NUM_PC = '1990P15196' AND EDIBDF_CODE_EVE_PRO_RIG = 'D15MOF'
+        FROM jeu.AvisJugementV2 WHERE EDIBDF_NUM_PC = '1990P15196' AND EDIBDF_CODE_EVE_PRO_RIG = 'D15MOF'
         """);
     const string TexteSaisi = "Jugement du Tribunal de Commerce du Banc en date du 12/11/2026 autorisant la poursuite d'activité jusqu'au 12/05/2027.";
     var saisi = await Deposer("1990P15196", "D15MOFPA", "2026-11-12", TexteSaisi);
-    var ligneSaisie = await Valeur("SELECT MAX(EDIMOF_TEXTE_MOF) FROM v2.EDI_MOF WHERE EDIMOF_NUM_PC = '1990P15196' AND EDIMOF_CODE_EVE_PRO = 'D15MOFPA'");
+    var ligneSaisie = await Valeur("SELECT MAX(EDIMOF_TEXTE_MOF) FROM jeu.MentionOfficeV2 WHERE EDIMOF_NUM_PC = '1990P15196' AND EDIMOF_CODE_EVE_PRO = 'D15MOFPA'");
     await Sql("DELETE FROM rcs.DossierMorale WHERE IdDossier = 1516101; UPDATE rcs.Identite SET SirenDeclare = NULL WHERE Id = 1516101;");
     Exiger(nonOuverte is { Fait: false } && nonOuverte.Message == Ouverte && nonOuverte.Erreurs is [{ Champ: ChampTexte, Message: Ouverte }]
            && aCompleter is { Fait: false } && aCompleter.Message.StartsWith("Vous devez saisir les informations manquantes dans le texte de la mention d'office (texte " +

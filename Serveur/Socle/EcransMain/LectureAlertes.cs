@@ -141,7 +141,7 @@ public static class LectureAlertes
         // ---- Notifications
         new(37, "FROM rcs.Demande INNER JOIN v2.DEMAT_NOTIF ON Id = DMTNTF_ID_DMND WHERE Etat IN ('Q', 'A')"),
         new(63, "FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ETAT_TRAITMENT IN ('5', '8', '9')"),
-        new(191, "FROM rcs.Demande INNER JOIN v2.BRIS_NOTIF ON Id = BRSNTF_ID_DMND WHERE BRSNTF_ETAT_TRAITEMENT = '1' AND Etat IN ('Q', 'A')"),
+        new(191, "FROM rcs.Demande AS d INNER JOIN edi.NotificationBris AS n ON d.Id = n.IdDemande WHERE n.Etat = N'Recue' AND d.Etat IN ('Q', 'A')"),
 
         // ---- DAS (dépôts d'actes)
         new(261, DepotInpi('A')),

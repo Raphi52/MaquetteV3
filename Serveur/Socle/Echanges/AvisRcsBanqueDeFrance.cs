@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //      greffe « 05 » + code + « 04 » ... « 95 » + nombre d'avis, fin « 99 » + nombre de greffes + nombre d'avis, chaque ligne
 //      d'entete de 350 caracteres ; chaque avis recoit le numero et la date du fichier (DBDRC_ID_TRANSMISSION, DBDRC_DATE_ENVOI) ;
 //   3. ENVOIE le fichier par CFT au partenaire « FB29 » (EdiSortantEnvoyerFichier) : PAS refait ici, la V3 depose le fichier.
-// La V3 lit et ecrit la base V3 du greffe (v2.EDI_BDF_RCS, rcs.Dossier) et la base commune (edi.*). Banc de preuve, qui
+// La V3 lit et ecrit la base V3 du greffe (edi.AvisBanqueFrance, rcs.Dossier) et la base commune (edi.*). Banc de preuve, qui
 // compare au code V2 joue sur les memes donnees : tests\EchangesCheck. Planification : EnvoiAvisRcsBanqueDeFrance.cs.
 // ============================================================
 
@@ -37,8 +37,8 @@ public static class AvisRcsBanqueDeFrance
     /// <summary>Largeur d'une ligne d'entete du fichier (EdiBanqueFranceAvisRCSEdiSortant.cs:171).</summary>
     public const int Largeur = 350;
 
-    /// <summary>Etats de l'avis dans EDI_BDF_RCS (eEtatTraitement de RIG v2, RigMetier\TableRef\ETAT_TRAITMENT.cs:12).</summary>
-    public const string AEnvoyer = "2", Envoye = "3";
+    /// <summary>Etats de l'avis (edi.AvisBanqueFrance ; « 2 » et « 3 » de RIG v2, RigMetier\TableRef\ETAT_TRAITMENT.cs:12).</summary>
+    public const string AEnvoyer = "AEnvoyer", Envoye = "Envoye";
 
     private const string Classe = "EdiBanqueFranceAvisRCSEdiSortant";
 
@@ -47,18 +47,18 @@ public static class AvisRcsBanqueDeFrance
     /// au SIREN connu et definitif. La V2 fait une jointure sans ordre ; la V3 les prend par identifiant (l'ordre de la cle).
     /// </summary>
     private const string SqlAExtraire = """
-        SELECT e.DBDRC_ID_DBDRC
-        FROM v2.EDI_BDF_RCS AS e
-        WHERE e.DBDRC_ETAT = @aEnvoyer
+        SELECT e.Id
+        FROM edi.AvisBanqueFrance AS e
+        WHERE e.Nature = N'Rcs' AND e.Etat = @aEnvoyer
           AND EXISTS (SELECT 1 FROM rcs.Dossier AS d
-                      WHERE d.Genre = 'Rcs' AND d.NumeroGestion = e.DBDRC_NUM_GESTION AND d.Siren IS NOT NULL AND d.EstSirenProvisoire = 0)
+                      WHERE d.Genre = 'Rcs' AND d.NumeroGestion = e.NumeroGestion AND d.Siren IS NOT NULL AND d.EstSirenProvisoire = 0)
         """;
 
     /// <summary>Y a-t-il des avis a extraire dans ce greffe ? (la tache de nuit ne depose rien sinon).</summary>
     public static async Task<bool> AvisAExtraireAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"SELECT CASE WHEN EXISTS ({SqlAExtraire}) THEN 1 ELSE 0 END;", baseGreffe);
-        cmd.Parameters.Add(new SqlParameter("@aEnvoyer", SqlDbType.VarChar, 2) { Value = AEnvoyer });
+        cmd.Parameters.Add(new SqlParameter("@aEnvoyer", SqlDbType.NVarChar, 10) { Value = AEnvoyer });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) == 1;
     }
 
@@ -71,9 +71,9 @@ public static class AvisRcsBanqueDeFrance
                                                             Func<DateTime> maintenant, CancellationToken ct)
     {
         var ids = new List<int>();
-        await using (var cmd = new SqlCommand(SqlAExtraire + " ORDER BY e.DBDRC_ID_DBDRC;", baseGreffe))
+        await using (var cmd = new SqlCommand(SqlAExtraire + " ORDER BY e.Id;", baseGreffe))
         {
-            cmd.Parameters.Add(new SqlParameter("@aEnvoyer", SqlDbType.VarChar, 2) { Value = AEnvoyer });
+            cmd.Parameters.Add(new SqlParameter("@aEnvoyer", SqlDbType.NVarChar, 10) { Value = AEnvoyer });
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
         }
@@ -103,7 +103,7 @@ public static class AvisRcsBanqueDeFrance
     {
         string numGestion, processus, avis;
         await using (var cmd = new SqlCommand(
-            "SELECT DBDRC_NUM_GESTION, DBDRC_CODE_PROCESSUS, DBDRC_AVIS FROM v2.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC = @id;", baseGreffe))
+            "SELECT NumeroGestion, CodeProcessus, Texte FROM edi.AvisBanqueFrance WHERE Id = @id;", baseGreffe))
         {
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
             await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -144,8 +144,8 @@ public static class AvisRcsBanqueDeFrance
         // Puis l'avis passe « envoye », hors de la transaction EDI comme dans la V2 (:99-105) -- meme quand le dossier manquait.
         try
         {
-            await using var maj = new SqlCommand("UPDATE v2.EDI_BDF_RCS SET DBDRC_ETAT = @envoye WHERE DBDRC_ID_DBDRC = @id;", baseGreffe);
-            maj.Parameters.Add(new SqlParameter("@envoye", SqlDbType.VarChar, 2) { Value = Envoye });
+            await using var maj = new SqlCommand("UPDATE edi.AvisBanqueFrance SET Etat = @envoye WHERE Id = @id;", baseGreffe);
+            maj.Parameters.Add(new SqlParameter("@envoye", SqlDbType.NVarChar, 10) { Value = Envoye });
             maj.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
             await maj.ExecuteNonQueryAsync(ct);
         }
@@ -167,7 +167,7 @@ public static class AvisRcsBanqueDeFrance
                                                           string? dossierSortie, string idfCft, Func<DateTime> maintenant,
                                                           CancellationToken ct)
         => FichierBanqueDeFrance.ConstruireAsync(commune, CodeEdi, greffesVides: false, """
-            UPDATE v2.EDI_BDF_RCS SET DBDRC_ID_TRANSMISSION = @fichier, DBDRC_DATE_ENVOI = @le
-            WHERE DBDRC_ID_DBDRC IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
+            UPDATE edi.AvisBanqueFrance SET NumeroFichier = @fichier, EnvoyeLe = @le
+            WHERE Id IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
             """, Classe, greffesActifs, ouvrirBaseGreffe, dossierSortie, idfCft, maintenant, ct);
 }

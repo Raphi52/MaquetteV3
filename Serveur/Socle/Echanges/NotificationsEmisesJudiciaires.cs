@@ -32,8 +32,8 @@ public sealed partial class NotificationsEmises
             FROM v2.NOTIFICATION_JUD_XML s JOIN v2.NOTIFICATION_JUD_XML o ON o.NTFJUDXML_ID_NTFJUDXML = s.NTFJUDXML_ID_NTFJUDXML_SUPPR
             WHERE s.NTFJUDXML_ETAT_TRAITMENT = @etat AND ISNULL(s.NTFJUDXML_DATE_SUPRESSION, s.NTFJUDXML_DATE_GENERATION) < DATEADD(day, -1, @maintenant)
         UNION SELECT @repjud, d.DMTNTF_ID_DMTNTF, NULL FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND d.DMTNTF_TYPE_NOTIF IN ('PCL', 'PCS')
-            AND (EXISTS (SELECT 1 FROM v2.EDI_MOF m JOIN pcol.Evenement e ON e.Id = m.EDIMOF_ID_EVEPRO WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF AND e.EstMentionOffice = 1)
-              OR (d.DMTNTF_DATE_TRAITEMENT_RIG < DATEADD(day, -1, @maintenant) AND NOT EXISTS (SELECT 1 FROM v2.EDI_MOF m WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF))
+            AND (EXISTS (SELECT 1 FROM edi.MentionTransmise m JOIN pcol.Evenement e ON e.Id = m.IdEvenement WHERE m.IdNotification = d.DMTNTF_ID_DMTNTF AND e.EstMentionOffice = 1)
+              OR (d.DMTNTF_DATE_TRAITEMENT_RIG < DATEADD(day, -1, @maintenant) AND NOT EXISTS (SELECT 1 FROM edi.MentionTransmise m WHERE m.IdNotification = d.DMTNTF_ID_DMTNTF))
               OR EXISTS (SELECT 1 FROM rcs.Demande x WHERE x.Id = d.DMTNTF_ID_DMND AND (x.Etat = 'O' OR x.CodeFonction = 'MOF_PC')))
         ORDER BY 1, 2
         """;
@@ -63,8 +63,8 @@ public sealed partial class NotificationsEmises
         }
         await using var perdues = new SqlCommand("""
             UPDATE d SET DMTNTF_ETAT_TRAITEMENT = @erreur, DMTNTF_MOTIF_REJET = 'Impossible d''envoyer la réponse de la notification du greffe extérieur car l''évènement de procédure à été supprimé. Veuillez contacter Amitel'
-            FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND EXISTS (SELECT 1 FROM v2.EDI_MOF m LEFT JOIN pcol.Evenement e ON e.Id = m.EDIMOF_ID_EVEPRO
-                WHERE m.EDIMOF_ID_DMTNTF = d.DMTNTF_ID_DMTNTF AND e.Id IS NULL)
+            FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND EXISTS (SELECT 1 FROM edi.MentionTransmise m LEFT JOIN pcol.Evenement e ON e.Id = m.IdEvenement
+                WHERE m.IdNotification = d.DMTNTF_ID_DMTNTF AND e.Id IS NULL)
             """, greffe);
         perdues.Parameters.AddWithValue("@erreur", ErreurEnvoi);
         perdues.Parameters.AddWithValue("@etat", AEnvoyer);
@@ -232,9 +232,9 @@ public sealed partial class NotificationsEmises
     /// </summary>
     private static async Task<(string? Gestion, string? Siren)> DebiteurRepondsAsync(SqlConnection greffe, int id, CancellationToken ct)
     {
-        var mentions = await LireAsync(greffe, "SELECT EDIMOF_NUM_GESTION FROM v2.EDI_MOF WHERE EDIMOF_ID_DMTNTF = @id", id, ct);
+        var mentions = await LireAsync(greffe, "SELECT NumeroGestion FROM edi.MentionTransmise WHERE IdNotification = @id", id, ct);
         if (mentions.Count > 1) throw new InvalidDataException("plusieurs mentions d'office viennent de cette notification : quel dossier répondre ?");
-        var gestion = mentions.SingleOrDefault()?["EDIMOF_NUM_GESTION"] as string;
+        var gestion = mentions.SingleOrDefault()?["NumeroGestion"] as string;
         if (string.IsNullOrEmpty(gestion))
         {
             var d = (await LireAsync(greffe, """

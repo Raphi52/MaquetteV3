@@ -74,13 +74,13 @@ internal sealed class LecteurFibenExpresso : IRechercheEcran
 
     /// <summary>Les comptes de m_InsererLigneGreffe (:483-560) sur la période.</summary>
     internal const string Comptes = """
-        SELECT (SELECT COUNT(*) FROM v2.EDI_BDF_RCS WHERE DBDRC_DATE_ENVOI >= @debut AND DBDRC_DATE_ENVOI < @fin AND DBDRC_AVIS NOT LIKE '%  REGUL  %') AS NbAvisRcs,
-               (SELECT ISNULL(MIN(DBDRC_ID_TRANSMISSION), 0) FROM v2.EDI_BDF_RCS WHERE DBDRC_DATE_ENVOI >= @debut AND DBDRC_DATE_ENVOI < @fin) AS FirstRcs,
-               (SELECT ISNULL(MAX(DBDRC_ID_TRANSMISSION), 0) FROM v2.EDI_BDF_RCS WHERE DBDRC_DATE_ENVOI >= @debut AND DBDRC_DATE_ENVOI < @fin) AS LastRcs,
-               (SELECT COUNT(*) FROM v2.EDI_BDF WHERE EDIBDF_DATE_INSERTION_DANS_FICHIER >= @debut AND EDIBDF_DATE_INSERTION_DANS_FICHIER < @fin AND EDIBDF_CODE_ACTION = 'C')
-             - (SELECT COUNT(*) FROM v2.EDI_BDF WHERE EDIBDF_DATE_INSERTION_DANS_FICHIER >= @debut AND EDIBDF_DATE_INSERTION_DANS_FICHIER < @fin AND EDIBDF_CODE_ACTION = 'A') AS NbAvisPc,
-               (SELECT ISNULL(MIN(EDIBDF_NUMFICHIER), 0) FROM v2.EDI_BDF WHERE EDIBDF_DATE_INSERTION_DANS_FICHIER >= @debut AND EDIBDF_DATE_INSERTION_DANS_FICHIER < @fin AND EDIBDF_CODE_ACTION = 'C') AS FirstPc,
-               (SELECT ISNULL(MAX(EDIBDF_NUMFICHIER), 0) FROM v2.EDI_BDF WHERE EDIBDF_DATE_INSERTION_DANS_FICHIER >= @debut AND EDIBDF_DATE_INSERTION_DANS_FICHIER < @fin AND EDIBDF_CODE_ACTION = 'C') AS LastPc
+        SELECT ISNULL(SUM(CASE WHEN Nature = N'Rcs' AND Texte NOT LIKE N'%  REGUL  %' THEN 1 ELSE 0 END), 0) AS NbAvisRcs,
+               ISNULL(MIN(CASE WHEN Nature = N'Rcs' THEN NumeroFichier END), 0) AS FirstRcs,
+               ISNULL(MAX(CASE WHEN Nature = N'Rcs' THEN NumeroFichier END), 0) AS LastRcs,
+               ISNULL(SUM(CASE WHEN Nature = N'Rcs' THEN 0 WHEN EstAnnulation = 1 THEN -1 ELSE 1 END), 0) AS NbAvisPc,
+               ISNULL(MIN(CASE WHEN Nature = N'Jugement' AND EstAnnulation = 0 THEN NumeroFichier END), 0) AS FirstPc,
+               ISNULL(MAX(CASE WHEN Nature = N'Jugement' AND EstAnnulation = 0 THEN NumeroFichier END), 0) AS LastPc
+        FROM edi.AvisBanqueFrance WHERE EnvoyeLe >= @debut AND EnvoyeLe < @fin
         """;
 
     internal sealed record Transmission(int AvisRcs, long FirstRcs, long LastRcs, int AvisPc, long FirstPc, long LastPc);

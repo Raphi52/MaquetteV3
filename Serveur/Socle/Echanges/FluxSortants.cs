@@ -203,11 +203,7 @@ public static class FluxSortants
         cmd.Parameters.Add(new SqlParameter("@dansFichier", SqlDbType.Int) { Value = EtatsFluxSortant.DansFichier });
         cmd.Parameters.Add(new SqlParameter("@erreur", SqlDbType.Int) { Value = EtatsFluxSortant.ErreurIntegration });
         cmd.Parameters.Add(new SqlParameter("@flux", SqlDbType.NVarChar, -1) { Value = string.Join(',', flux) });
-        // datetime et non datetime2, bien que FichierLe soit en datetime2(3) (EDI-900_regles-modele) : la MEME date de generation
-        // est ecrite dans les avis encore en V2 (v2.EDI_BDF_RCS.DBDRC_DATE_ENVOI, datetime, AvisRcsBanqueDeFrance). Arrondie une
-        // seule fois au 1/300 s, elle se relit egale des deux cotes ; en datetime2, la milliseconde du flux et le 1/300 s de
-        // l'avis different (EchangesCheck, « V3 = V2 »). A passer en DateTime2 quand les avis quittent v2 (lot 8).
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = genereLe });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = genereLe });
         await cmd.ExecuteNonQueryAsync(ct);
     }
 

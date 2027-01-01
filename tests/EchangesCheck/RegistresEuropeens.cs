@@ -176,7 +176,6 @@ internal static partial class BancJudiciaire
             .GroupBy(l => ((string)l["g"]!).Trim()).ToDictionary(l => l.Key, l => new GreffeInfogreffe(((string)l.First()["c"]!).Trim(), ((string)l.First()["a"]!).Trim(), (l.First()["x"] as string ?? "").Trim()));
         var (client, abonne) = (greffes[Greffe].CodeClient, greffes[Greffe].CodeAbonne);
         var reglages = new ReglagesBris(DestinataireBris, "PINTGREF", Schemas, greffes);
-        await Copier(b, "SELECT TOP (0) * FROM dbo.BRIS_NOTIF", "v2.BRIS_NOTIF");
         await Copier(b, "SELECT TOP (0) * FROM dbo.GED_RIG", "v2.GED_RIG");
 
         // --- C. Les messages gardes, d'autres greffes : recus et integres par la V3 dans la base jetable ; leur contenu ne sort pas d'ici.
@@ -231,7 +230,7 @@ internal static partial class BancJudiciaire
         }
 
         // --- D. Les onze notifications de 3801. Leurs dossiers, sans leurs personnes : le numero, le SIREN, la denomination, les EUID des succursales.
-        await Lire(b.Greffe, "DELETE FROM v2.BRIS_NOTIF; DELETE FROM v2.GED_RIG;");
+        await Lire(b.Greffe, "DELETE FROM edi.NotificationBris; DELETE FROM v2.GED_RIG;");
         const string lecture = "SELECT c.*, d.DMND_NOM, d.DMND_NUM_INDICATIF, d.DMND_CODE_PROSS, a.AFFRE_LIBELLE, r.ARRV_MODE_ARRIVEE FROM {0}BRIS_NOTIF c JOIN {0}DEMANDE d ON d.DMND_ID_DMND = c.BRSNTF_ID_DMND LEFT JOIN {0}AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE LEFT JOIN {0}ARRIVEE r ON r.ARRV_ID_ARRV = d.DMND_ID_ARRV";
         var onze = await Lire(b.Rig, string.Format(CultureInfo.InvariantCulture, lecture, "dbo.") + " ORDER BY c.BRSNTF_ID_BRSNTF");
         const string dossiers = "SELECT DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS WHERE DSSRC_NUM_GESTION IN (SELECT DMND_NUM_INDICATIF FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT BRSNTF_ID_DMND FROM dbo.BRIS_NOTIF))";
@@ -289,7 +288,7 @@ internal static partial class BancJudiciaire
             $"{memes}/{onze.Count} notifications de 3801 : même demande, même titre, même dossier, même affaire que RIG v2{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecarts))}{(dits.Count == 0 ? "" : " ; journal : " + string.Join(" | ", dits.Take(3)))}");
 
         // Rejouees : le meme fichier, puis le meme message dans un autre fichier.
-        async Task<int> Compter() => (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.BRIS_NOTIF"))[0]["n"]!;
+        async Task<int> Compter() => (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM edi.NotificationBris"))[0]["n"]!;
         await File.WriteAllBytesAsync(Path.Combine(reception, Racine(1) + "TENFORPBRIS.zip"), premier);
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeRecevoir, EchangeJudiciaire.ChargeIntegrer);
         var apresFichier = await Compter();

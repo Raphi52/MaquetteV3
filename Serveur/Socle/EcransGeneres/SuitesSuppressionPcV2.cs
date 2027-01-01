@@ -78,13 +78,13 @@ internal static class SuitesSuppressionPcV2
     /// </summary>
     internal static async Task<(Suite? Suite, string? Refus)> PreparerAsync(GesteEnCours geste, ProcedureLue p, EvenementsSaisisPcV2.Evenement e, CancellationToken ct)
     {
-        var colMof = await EditionsV2.ColonnesAsync(geste, "v2.EDI_MOF", ct);
+        var colMof = await EditionsV2.ColonnesAsync(geste, "edi.MentionTransmise", ct);
         var mentions = 0;
         var premiereGeneree = false;
-        if (colMof.Contains("EDIMOF_ID_EVEPRO"))
+        if (colMof.Contains("IdEvenement"))
             await using (var r = await geste.LireAsync($"""
-                SELECT COUNT(*) OVER (), {(colMof.Contains("EDIMOF_XML_GENERE") ? "CONVERT(bit, ISNULL(EDIMOF_XML_GENERE, 0))" : "CAST(0 AS bit)")}
-                FROM v2.EDI_MOF WHERE EDIMOF_ID_EVEPRO = @e ORDER BY EDIMOF_ID_EDIMOF
+                SELECT COUNT(*) OVER (), {(colMof.Contains("EstInscrite") ? "EstInscrite" : "CAST(0 AS bit)")}
+                FROM edi.MentionTransmise WHERE IdEvenement = @e ORDER BY Id
                 """, ct, new SqlParameter("@e", e.Id)))
                 if (await r.ReadAsync(ct)) (mentions, premiereGeneree) = (r.GetInt32(0), r.GetBoolean(1));
 
@@ -234,7 +234,7 @@ internal static class SuitesSuppressionPcV2
             // EDIMOF_EP_SUPPRIME (OPE_PROCEDURE_COLLECTIVE.cs:1131-1134 ; OPE_PREVENTION.cs:538-541).
             if (s.MarquerMentions)
             {
-                var marquees = await geste.EcrireAsync("UPDATE v2.EDI_MOF SET EDIMOF_EP_SUPPRIME = 1 WHERE EDIMOF_ID_EVEPRO = @e", ct, new SqlParameter("@e", e.Id));
+                var marquees = await geste.EcrireAsync("UPDATE edi.MentionTransmise SET EstEvenementSupprime = 1 WHERE IdEvenement = @e", ct, new SqlParameter("@e", e.Id));
                 if (marquees > 0)
                 {
                     traces.Add(new TraceGeste("affaire", $"les mentions d'office de l'évènement {e.Code} de {p.EnMots}", e.Id.ToString(CultureInfo.InvariantCulture),
@@ -248,12 +248,12 @@ internal static class SuitesSuppressionPcV2
             if (s.CodeBdf is { } codeBdf)
             {
                 var lignes = await AnnulationsBdfAsync(geste, p, e, s, codeBdf, ct);
-                var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EDI_BDF", ct);
+                var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.AvisBanqueFrance", ct);
                 foreach (var ligne in lignes)
                 {
-                    var id = await CreationPcV2.InsererPresentesAsync(geste, "v2.EDI_BDF", "EDIBDF_ID_EDIBDF", colonnes, ligne, ct);
+                    var id = await CreationPcV2.InsererPresentesAsync(geste, "edi.AvisBanqueFrance", "Id", colonnes, ligne, ct);
                     traces.Add(new TraceGeste("affaire", $"l'annulation Banque de France {e.Code} de {p.EnMots}", id.ToString(CultureInfo.InvariantCulture), "a cree", null,
-                        new { Table = "EDI_BDF", Action = "A", Pc = p.Numero, Code = e.Code, Gestion = ligne["EDIBDF_NUM_GESTION"] }));
+                        new { Table = "EDI_BDF", Action = "A", Pc = p.Numero, Code = e.Code, Gestion = ligne["NumeroGestion"] }));
                 }
                 if (lignes.Count > 0) messages.Add($"son annulation Banque de France posée ({lignes.Count} ligne{(lignes.Count > 1 ? "s" : "")} EDI_BDF « A »)");
             }
@@ -324,11 +324,12 @@ internal static class SuitesSuppressionPcV2
             var (designation, gestion, typeEntite, siren) = await DebiteurAsync(geste, d, n, ct);
             lignes.Add(new Dictionary<string, object?>
             {
-                ["EDIBDF_DATE_INSERTION_TABLE"] = geste.Maintenant, ["EDIBDF_NUM_PC"] = p.Numero, ["EDIBDF_CODE_ACTION"] = "A", ["EDIBDF_DATE_EFFET_JGT"] = e.Date,
-                ["EDIBDF_DATE_CESS_PAIEMENT"] = cessation, ["EDIBDF_CODE_JGT_BDF"] = codeBdf, ["EDIBDF_NARRATIF_JGT"] = s.Narratif + " " + designation,
-                // Le n° de gestion « '' » sans dossier (une chaîne vide en dur dans la requête) ; le type et le SIREN vides : NULL (DBString vide).
-                ["EDIBDF_NUM_GESTION"] = gestion, ["EDIBDF_TYPE_ENTITE"] = typeEntite.Length == 0 ? null : typeEntite,
-                ["EDIBDF_NUM_SIREN"] = siren.Length == 0 ? null : siren, ["EDIBDF_CODE_EVE_PRO_RIG"] = e.Code,
+                ["CreeLe"] = geste.Maintenant, ["NumeroProcedure"] = p.Numero, ["EstAnnulation"] = true, ["DateEffet"] = e.Date,
+                ["DateCessationPaiement"] = cessation, ["CodeJugement"] = codeBdf, ["Texte"] = s.Narratif + " " + designation,
+                // Sans dossier, ni n° de gestion, ni type, ni SIREN : l'extraction donnera un numéro « F ».
+                ["NumeroGestion"] = gestion.Length == 0 ? null : gestion, ["TypeEntite"] = typeEntite.Length == 0 ? null : typeEntite,
+                ["Siren"] = siren.Length == 0 ? null : siren, ["TypeEvenement"] = e.Code,
+                ["Nature"] = "Jugement", ["Etat"] = "AEnvoyer", ["IdDossier"] = d, ["IdProcedure"] = p.Id,
             });
         }
         return lignes;

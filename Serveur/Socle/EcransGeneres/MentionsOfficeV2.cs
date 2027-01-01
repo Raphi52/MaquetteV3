@@ -758,9 +758,9 @@ internal static partial class MentionsOfficeV2
                 return (null, Rouge($"Le paramètre d'édition {ParametreSuppression} (suppression des mentions au RCS) n'existe pas dans la base du greffe : RIG v2 ne peut " +
                                     "pas poser le document de suppression des mentions. Faites créer ce paramètre."));
         }
-        if (mention && (await EditionsV2.ColonnesAsync(geste, "v2.EDI_MOF", ct)).Count == 0 && type != "S")
+        if (mention && (await EditionsV2.ColonnesAsync(geste, "edi.MentionTransmise", ct)).Count == 0 && type != "S")
             return (null, Rouge("La table des mentions d'office (EDI_MOF) n'est pas dans la base du greffe : la mention ne peut pas être posée."));
-        if (bdf && !pc.Exterieure && (await EditionsV2.ColonnesAsync(geste, "v2.EDI_BDF", ct)).Count == 0)
+        if (bdf && !pc.Exterieure && (await EditionsV2.ColonnesAsync(geste, "edi.AvisBanqueFrance", ct)).Count == 0)
             return (null, Rouge("La table des envois Banque de France (EDI_BDF) n'est pas dans la base du greffe : l'envoi ne peut pas être posé."));
         return (new Prevue(code, texte, mention, bdf, suppression, sans), null);
     }
@@ -815,7 +815,7 @@ internal static partial class MentionsOfficeV2
         }
         else if (p.Mention)
         {
-            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EDI_MOF", ct);
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.MentionTransmise", ct);
             for (var i = 0; i < debiteurs.Count; i++)
             {
                 if (debiteurs[i].Dossier is not { } dossier) continue;
@@ -827,20 +827,19 @@ internal static partial class MentionsOfficeV2
                 var avecDuree = p.Code.TypeMention != "R" && p.Code.AvecDuree;
                 var ligne = new Dictionary<string, object?>
                 {
-                    ["EDIMOF_NUM_PC"] = numeroPc, ["EDIMOF_NUM_GESTION"] = gestion, ["EDIMOF_ID_EVEPRO"] = idEvenement, ["EDIMOF_CODE_EVE_PRO"] = p.Code.Code,
-                    ["EDIMOF_DATE_EFFET"] = date.Date, ["EDIMOF_TYPE_MOF"] = type, ["EDIMOF_TEXTE_MOF"] = p.Texte, ["EDIMOF_XML_GENERE"] = false,
-                    ["EDIMOF_DATE_JUGEMENT"] = avecDuree ? date.Date : null, ["EDIMOF_DUREE_MENTION"] = avecDuree ? p.Code.Duree : null,
-                    ["EDIMOF_VERIF_MO"] = false, ["EDIMOF_EP_SUPPRIME"] = false,
+                    ["NumeroProcedure"] = numeroPc, ["NumeroGestion"] = gestion, ["IdEvenement"] = idEvenement, ["TypeEvenement"] = p.Code.Code,
+                    ["DateEffet"] = date.Date, ["TypeMention"] = type, ["Texte"] = p.Texte, ["EstInscrite"] = false,
+                    ["DateJugement"] = avecDuree ? date.Date : null, ["DureeMois"] = avecDuree && int.TryParse(p.Code.Duree, NumberStyles.Integer, CultureInfo.InvariantCulture, out var mois) ? mois : null,
+                    ["IdDossier"] = dossier, ["EstEvenementSupprime"] = false,
                 };
-                mentions.Add((await CreationPcV2.InsererPresentesAsync(geste, "v2.EDI_MOF", "EDIMOF_ID_EDIMOF", colonnes, ligne, ct), gestion));
+                mentions.Add((await CreationPcV2.InsererPresentesAsync(geste, "edi.MentionTransmise", "Id", colonnes, ligne, ct), gestion));
             }
         }
 
         // L'envoi BDF : jamais pour une PC exterieure (Verification_CanCreateEdiBDF, :5013-5016) ; le code BDF ni vide ni « 000 ».
         if (p.Bdf && !pc.Exterieure && p.Code.CodeBdf is { Length: > 0 } codeBdf && codeBdf != "000")
         {
-            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.EDI_BDF", ct);
-            var action = p.Code.TypeMention is "S" or "CR" or "R" ? "C" : p.Code.TypeMention;
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.AvisBanqueFrance", ct);
             for (var i = 0; i < debiteurs.Count; i++)
             {
                 var (dossier, nonInscrit, entreprise) = debiteurs[i];
@@ -848,12 +847,13 @@ internal static partial class MentionsOfficeV2
                 var (denomination, gestion, typeEntite, siren) = await InformationsBdfAsync(geste, dossier, nonInscrit, entreprise, i == 0 ? pc.NumeroRm : "", ct);
                 var ligne = new Dictionary<string, object?>
                 {
-                    ["EDIBDF_DATE_INSERTION_TABLE"] = geste.Maintenant, ["EDIBDF_NUM_PC"] = numeroPc, ["EDIBDF_DATE_EFFET_JGT"] = date.Date,
-                    ["EDIBDF_CODE_JGT_BDF"] = codeBdf, ["EDIBDF_NARRATIF_JGT"] = p.Texte + denomination, ["EDIBDF_DATE_CESS_PAIEMENT"] = pc.Cessation,
-                    ["EDIBDF_NUM_GESTION"] = gestion, ["EDIBDF_TYPE_ENTITE"] = typeEntite, ["EDIBDF_NUM_SIREN"] = siren,
-                    ["EDIBDF_CODE_EVE_PRO_RIG"] = p.Code.Code, ["EDIBDF_CODE_ACTION"] = action,
+                    ["CreeLe"] = geste.Maintenant, ["NumeroProcedure"] = numeroPc, ["DateEffet"] = date.Date,
+                    ["CodeJugement"] = codeBdf, ["Texte"] = p.Texte + denomination, ["DateCessationPaiement"] = pc.Cessation,
+                    ["NumeroGestion"] = gestion.Length == 0 ? null : gestion, ["TypeEntite"] = typeEntite, ["Siren"] = siren,
+                    ["TypeEvenement"] = p.Code.Code, ["EstAnnulation"] = false,
+                    ["Nature"] = "Jugement", ["Etat"] = "AEnvoyer", ["IdDossier"] = dossier, ["IdProcedure"] = idPc,
                 };
-                bdf.Add(await CreationPcV2.InsererPresentesAsync(geste, "v2.EDI_BDF", "EDIBDF_ID_EDIBDF", colonnes, ligne, ct));
+                bdf.Add(await CreationPcV2.InsererPresentesAsync(geste, "edi.AvisBanqueFrance", "Id", colonnes, ligne, ct));
             }
         }
         return new Ecrite(mentions, bdf, suppression, p.Texte);
