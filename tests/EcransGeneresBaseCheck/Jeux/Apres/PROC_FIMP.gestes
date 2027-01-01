@@ -154,4 +154,4 @@ ids: FIMPH1
 resultat: fait
 contient: 1 par courriel, prête à envoyer.
 controle: SELECT CONCAT(h.ModeEnvoi, '|', ISNULL(h.NumeroFactureFrais, '-'), '|', e.DMNED_EMAIL_SUJET, '|', ISNULL(e.DMNED_EMAIL_TYPE, '-'), '|', CASE WHEN e.DMNED_EMAIL_CORPS LIKE '%votre facture FIMPH1 qui%' THEN 'corps' END) FROM fac.RelanceFacture AS h JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = h.IdEdition WHERE h.NumeroFacture = 'FIMPH1' AND h.Niveau = 1 => C|-|Relance : Facture FIMPH1|-|corps
-controle: DELETE FROM soc.Reglage WHERE Code IN ('FIMP_ENVOI_COURRIEL', 'FIMP_MODEL_EMAIL_DEFAUT', 'FIMP_ARTICLES_FRAIS_COURRIER', 'EXPRESSO_RELEVE_MAIL_ENVOI'); UPDATE soc.Reglage SET Valeur = '' WHERE Code = 'EXPRESSO_RELEVE_MAIL_COPIE'; SELECT 'remis' => remis
+controle: DELETE FROM soc.Reglage WHERE Code IN ('FIMP_ENVOI_COURRIEL', 'FIMP_MODEL_EMAIL_DEFAUT', 'FIMP_ARTICLES_FRAIS_COURRIER', 'EXPRESSO_RELEVE_MAIL_ENVOI'); UPDATE soc.Reglage SET Valeur = '', AuteurModif = 'banc', DateModif = GETDATE() WHERE Code = 'EXPRESSO_RELEVE_MAIL_COPIE'; SELECT 'remis' => remis

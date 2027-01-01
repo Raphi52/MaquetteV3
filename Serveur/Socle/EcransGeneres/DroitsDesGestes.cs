@@ -61,8 +61,8 @@ public static class DroitsDesGestes
         ["PROC_XXINS"] = new(["XXINS"], @"RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68"),
         ["PROC_TRA_INS"] = new(["TRA_INS"], @"menu"),
         // Un ecran pour plusieurs processus : le geste exige ensuite le droit du sien (EcrivainSuppressions.cs, EcrivainCorrections.cs).
-        ["PROC_XXAFF"] = new(["XXAFF", "XXAFFPR", "XXPC", "XXPRV", "XXMESURE", "XXSURV", "XXSDCA"], @"RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:75"),
-        ["PROC_XLIENPC"] = new(["XLIENPC", "XLIENPR", "CSDA", "XXEXE", "XNUMERO", "XPARAPH"], @"RIG\DLL\Processus\PROC_XLIEN\PROC_XLIENPC\PROC_XLIENPC.cs:20"),
+        ["PROC_XXAFF"] = new(["XXAFF", "XXAFFPR", "XXPC", "XXPRV", "XXMESURE", "XXSURV", "XXSDCA"], @"RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:102"),
+        ["PROC_XLIENPC"] = new(["XLIENPC", "XLIENPR", "CSDA", "XXEXE", "XNUMERO", "XPARAPH"], @"RIG\DLL\Processus\PROC_XLIEN\PROC_XLIENPC\PROC_XLIENPC.Designer.cs:70"),
         ["PROC_RENTP"] = new(["RENTP"], @"menu"),
         ["PROC_CJRECT"] = new(["CJRECT"], @"menu"),
         ["PROC_CLIBALANCE"] = new(["CLIBALANCE", "CLIBALANCEW"], @"menu"),
