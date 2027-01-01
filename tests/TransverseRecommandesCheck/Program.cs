@@ -57,6 +57,7 @@ if (sortiePdf is not null) Directory.CreateDirectory(sortiePdf);
 await using var b = await BaseJetable.CreerAsync("TransverseRecommandesCheck");
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
+await RigV3.Bancs.LiensDuJeu.EditionsAsync(b.Connexion);
 await LiensDuJeu.DemandesAsync(b.Connexion);
 
 async Task Sql(string sql, params (string Nom, object? Valeur)[] p)
@@ -127,22 +128,8 @@ await Sql("""
     DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 5499000) WITH NO_INFOMSGS;
     INSERT INTO rcs.Traitement (Code, Libelle) VALUES ('SDCA', N'Surveillances des dépôts de comptes annuels'),
         ('JLR', N'Edition de LR et LRAR'), ('NPAI', N'Traitement des NPAI');
-    CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3980001, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_DATE_CREATION datetime NULL,
-        DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
-        DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL, DMNED_NUM_DOCUMENT_FLUX varchar(50) NULL,
-        DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL, DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL,
-        DMNED_BLOC_ADRESSE_DESTINATAIRE text NULL, DMNED_REFERENCE_DESTINATAIRE varchar(100) NULL, DMNED_IMPRESSION bit NULL,
-        DMNED_AFF_AVANT_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL, DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_LIBELLE_SOURCE varchar(100) NULL,
-        DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_UTILISATEUR varchar(32) NULL, DMNED_INTERLOCUTEUR varchar(32) NULL, DMNED_TYPE_PAPIER varchar(10) NULL,
-        DMNED_RECTO_VERSO bit NULL, DMNED_NUM_LRAR varchar(50) NULL, DMNED_MODE_ENVOI int NULL, DMNED_DATE_PRE_EMISSION datetime NULL,
-        DMNED_NUM_GROUPE varchar(50) NULL, DMNED_RESUME bit NULL, DMNED_HAS_NUMLRAR bit NOT NULL DEFAULT (0), DMNED_MEDIA varchar(10) NULL,
-        DMNED_ETAT_EMISSION varchar(1) NULL, DMNED_GROUPAGE_AUTOMATIQUE bit NULL);
-    CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL, PRMED_LIBELLE_DOCUMENT varchar(100) NULL,
-        PRMED_TYPE_GENERATION varchar(32) NULL, PRMED_LISTE varchar(max) NULL, PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_CODE_ENTITE_SOURCE varchar(16) NULL,
-        PRMED_CODE_PROCESSUS varchar(40) NULL, PRMED_IMPRESSION bit NULL, PRMED_AFFICHER_AVANT_IMPRESSION bit NULL, PRMED_LOT varchar(255) NULL,
-        PRMED_TYPE_PAPIER varchar(10) NULL, PRMED_RECTO_VERSO bit NULL, PRMED_NOMBRE_EXEMPLAIRES int NULL);
     -- Les trois parametres de RIG_DEV (PARAMETRE_EDITION, lus le 20/12/2026).
-    INSERT INTO v2.PARAMETRE_EDITION VALUES
+    INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_CODE_ENTITE_SOURCE, PRMED_CODE_PROCESSUS, PRMED_IMPRESSION, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_LOT, PRMED_TYPE_PAPIER, PRMED_RECTO_VERSO, PRMED_NOMBRE_EXEMPLAIRES) VALUES
         ('JLRAR', N'Imprimé LRAR La Poste', N'Imprimé LRAR La Poste', 'FUSION_RIG', NULL, '3801_JLRAR', 'EVT_PROC', 'EDIT_LRAR', 1, 0, 'LRAR_USER', 'LRAR', 0, 1),
         ('JLR', N'Imprimé LR La Poste', N'Imprimé LR La Poste', 'FUSION_RIG', NULL, '3801_JLR', 'EVT_PROC', 'EDIT_LRAR', 1, 0, NULL, 'LRAR', 1, 1),
         ('BORD_LRAR', 'BORDEREAU DE LETTRES RECOMMANDEES AVEC AR', NULL, 'FUSION_CRYSTAL', NULL, 'BORDLRAR_LOT2', NULL, NULL, 1, 0, NULL, NULL, NULL, NULL);
@@ -239,7 +226,7 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
            ('D2699900003', 'CESSEE BANC', 'V', 'SDCA', '20261203', NULL, 3980203, NULL),
            ('D2699900004', 'SANS ADRESSE BANC', 'V', 'SDCA', '20261204', 'LstIdExer=11,12', 3980204, NULL);
     INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES ('2C03473990410', 'LRAR', 0);
-    INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+    INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
         DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_NUM_LRAR, DMNED_DATE_PRE_EMISSION, DMNED_RESUME, DMNED_UTILISATEUR)
     SELECT Id, '20261201', 'E', 'Relance SDCA en LRAR', 'La SAS VIVANTE BANC', '12 RUE DU BANC|38000 GRENOBLE', '2C03473990410', '20261201 10:00', 0, 'banc'
     FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2699900001';
@@ -250,7 +237,7 @@ await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
 await Sql("""
     INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES
         ('2C03473980011', 'LRAR', 0), ('2C03473980028', 'LRAR', 0), ('2D01110140010', 'LR', 0), ('2C03473980035', 'LRAR', 0), ('2C03473980042', 'LRAR', 0);
-    INSERT INTO v2.DEMANDE_EDITION (DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+    INSERT INTO jeu.DemandeEditionV2 (DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
         DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_NUM_LRAR, DMNED_DATE_PRE_EMISSION, DMNED_RESUME, DMNED_UTILISATEUR) VALUES
         (@hier, 'E', 'Convocation', 'Maître EMIS UN', '1 RUE V2|38000 GRENOBLE', '2C03473980011', DATEADD(hour, 9, @jour), 0, 'banc'),
         (@hier, 'E', 'Convocation', 'Maître EMIS DEUX', '2 RUE V2|38000 GRENOBLE', '2C03473980028', DATEADD(hour, 15, @jour), 0, 'banc'),
@@ -260,7 +247,7 @@ await Sql("""
     INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION)
     SELECT '2C9' + RIGHT('000000000' + CONVERT(varchar(10), n), 9) + '0', 'LRAR', 0
     FROM (SELECT TOP (1000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.all_objects a CROSS JOIN sys.all_objects b) x;
-    INSERT INTO v2.DEMANDE_EDITION (DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+    INSERT INTO jeu.DemandeEditionV2 (DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
         DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_NUM_LRAR, DMNED_DATE_PRE_EMISSION, DMNED_RESUME, DMNED_UTILISATEUR)
     SELECT '20260601', 'E', 'Masse', 'DESTINATAIRE ' + LRARI_NUM_LRAR, 'RUE|38000 GRENOBLE', LRARI_NUM_LRAR, '20260601 12:00', 0, 'banc'
     FROM jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR LIKE '2C9%';
@@ -278,12 +265,6 @@ authentification.Remove("Data Source");
 // RIG v2 aux types de RIG_DEV. Le siege du dossier radie est a l'etranger ; le vivant est une societe (un ancien siege supprime, le nouveau), le cesse une personne physique.
 await Sql("""
     CREATE TABLE v2.COLLECTION (CLLCT_ID_CLLCT int IDENTITY(55169, 1) NOT NULL PRIMARY KEY, CLLCT_LIBELLE varchar(70) NULL, CLLCT_DATE_CREATION datetime NULL);
-    CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(4857792, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL, INFDS_NOM_DESTINATAIRE varchar(255) NULL,
-        INFDS_COMPLEMENT_NOM varchar(50) NULL, INFDS_FORMAT_NON_STRUCTURE bit NULL, INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CLIENT bit NULL, INFDS_LOT_PRET bit NULL,
-        INFDS_LOT_TRANSMIS bit NULL, INFDS_TYPE_ADRESSE varchar(1) NULL);
-    CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(8295670, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL, LGEDT_ID_INFDS int NULL, LGEDT_ID_UTLST int NULL,
-        LGEDT_REGLE_DESTINATAIRE varchar(10) NULL, LGEDT_CODE_MODELE_DOC varchar(50) NULL, LGEDT_TRANSMISSION varchar(20) NULL, LGEDT_NUM_ORDRE smallint NULL, LGEDT_NOMBRE smallint NULL,
-        LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_SCEAU varchar(255) NULL, LGEDT_IMP_BAC varchar(10) NULL);
     """);
 await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
     SET IDENTITY_INSERT rcs.Adresse ON;
@@ -342,7 +323,7 @@ async Task<Dictionary<string, string>> Edition(int id)
 {
     await using var cn = new SqlConnection(b.Connexion);
     await cn.OpenAsync();
-    await using var cmd = new SqlCommand("SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", cn);
+    await using var cmd = new SqlCommand("SELECT * FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id", cn);
     cmd.Parameters.AddWithValue("@id", id);
     await using var r = await cmd.ExecuteReaderAsync();
     var valeurs = new Dictionary<string, string>();
@@ -352,7 +333,7 @@ async Task<Dictionary<string, string>> Edition(int id)
 }
 // L'empreinte de ce qu'un geste ecrit : un refus doit la laisser telle quelle (aucun numero consomme, rien dans la GED ni au journal).
 async Task<string> Empreinte() => await Val("""
-    SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM jeu.LettreSuivieV2), '/',
+    SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '/', (SELECT COUNT(*) FROM jeu.LettreSuivieV2), '/',
                   (SELECT COUNT(*) FROM v2.GED_RIG), '/', (SELECT COUNT(*) FROM soc.Journal), '/',
                   (SELECT STRING_AGG(CONCAT(Type, ':', ISNULL(Chrono, -1)), ',') WITHIN GROUP (ORDER BY Type) FROM num.Compteur WHERE Type IN ('LRARN', 'LRN', 'DMD')), '/',
                   (SELECT STRING_AGG(CONCAT(LRARI_NUM_LRAR, '=', ISNULL(LRARI_TYPE_DATE, '-')), ',') WITHIN GROUP (ORDER BY LRARI_NUM_LRAR) FROM jeu.LettreSuivieV2
@@ -459,9 +440,9 @@ Exiger(cLr == HttpStatusCode.OK && numeroLr.StartsWith("2D0111014306", StringCom
 // ---- CA06 : droits et parametrage : sans la fonction JLR, 403 au message de RIG v2 ; parametre JLRAR absent, refus (rien d'ecrit).
 avant = await Empreinte();
 var (cDroit, _, bDroit) = await Saisir(new SaisieRecommande("LRAR", [new DestinataireRecommande("Maître F", "1 rue F", null)]), Limite);
-await Sql("UPDATE v2.PARAMETRE_EDITION SET PRMED_CODE = 'JLRAR_OFF' WHERE PRMED_CODE = 'JLRAR'");
+await Sql("UPDATE jeu.ParametreEditionV2 SET PRMED_CODE = 'JLRAR_OFF' WHERE PRMED_CODE = 'JLRAR'");
 var (cParam, rParam, _) = await Saisir(new SaisieRecommande("LRAR", [new DestinataireRecommande("Maître G", "1 rue G", null)]));
-await Sql("UPDATE v2.PARAMETRE_EDITION SET PRMED_CODE = 'JLRAR' WHERE PRMED_CODE = 'JLRAR_OFF'");
+await Sql("UPDATE jeu.ParametreEditionV2 SET PRMED_CODE = 'JLRAR' WHERE PRMED_CODE = 'JLRAR_OFF'");
 Exiger(cDroit == HttpStatusCode.Forbidden && bDroit.Contains("Vous n'êtes pas autorisé à exécuter le processus 'JLR'.", StringComparison.Ordinal)
        && cParam == HttpStatusCode.UnprocessableEntity && rParam?.Message.Contains("JLRAR n'existe pas", StringComparison.Ordinal) == true
        && await Empreinte() == avant,
@@ -486,7 +467,7 @@ Console.WriteLine("TRA-010 : éditer le bordereau des lettres recommandées à r
 // ---- CA01 : le bordereau du jour : les LRAR emis aujourd'hui par RIG v2 et ceux dont la V3 a produit l'imprime aujourd'hui ; ni la lettre
 // simple, ni le pli resume, ni celui d'hier.
 var lrarV3 = await Val($"""
-    SELECT STRING_AGG(de.DMNED_NUM_LRAR, ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION de JOIN jeu.LettreSuivieV2 l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
+    SELECT STRING_AGG(de.DMNED_NUM_LRAR, ',') WITHIN GROUP (ORDER BY de.DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 de JOIN jeu.LettreSuivieV2 l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
     WHERE l.LRARI_TYPE = 'LRAR' AND de.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
     """);
 var attendus = new[] { "2C03473980011", "2C03473980028" }.Concat(lrarV3.Split(',', StringSplitOptions.RemoveEmptyEntries)).ToArray();
@@ -507,7 +488,7 @@ Exiger(texteB.Contains("DESCRIPTIF DE PLI", StringComparison.Ordinal) && texteB.
        $"TRA-010 CA01 : le PDF relu : l'en-tête de La Poste, l'expéditeur et le n° Coclico du greffe, chaque destinataire, le nombre de lettres déclarées ({(pdfB is null ? "" : Declarees(pdfB))} sur {attendus.Length})");
 
 // ---- CA02 : les plis coches seulement (la grille de PROC_BORDLRAR, tout coche par defaut).
-var idEmisUn = await Val("SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_LRAR = '2C03473980011'");
+var idEmisUn = await Val("SELECT DMNED_ID_DMNED FROM jeu.DemandeEditionV2 WHERE DMNED_NUM_LRAR = '2C03473980011'");
 var (cSel, rSel, _) = await Bordereau(new DemandeBordereau(null, [int.Parse(idEmisUn, CultureInfo.InvariantCulture), id1]));
 var pdfSel = rSel?.Ids is [var idSelTexte] ? await Document(int.Parse(idSelTexte, CultureInfo.InvariantCulture)) : null;
 var serreSel = pdfSel is null ? "" : Serre(Texte(pdfSel));
@@ -520,7 +501,7 @@ avant = await Empreinte();
 var (cRien, rRien, _) = await Bordereau(new DemandeBordereau(new DateOnly(2026, 1, 15), null));
 var (cMille, rMille, _) = await Bordereau(new DemandeBordereau(new DateOnly(2026, 6, 1), null));
 var refusSansEcrire = await Empreinte() == avant;
-await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_RESUME = 1 WHERE DMNED_NUM_LRAR = '2C90000000010'");
+await Sql("UPDATE jeu.DemandeEditionV2 SET DMNED_RESUME = 1 WHERE DMNED_NUM_LRAR = '2C90000000010'");
 var (c999, r999, _) = await Bordereau(new DemandeBordereau(new DateOnly(2026, 6, 1), null));
 var pdf999 = r999?.Ids is [var id999] ? await Document(int.Parse(id999, CultureInfo.InvariantCulture)) : null;
 Exiger(cRien == HttpStatusCode.UnprocessableEntity && rRien?.Message == "Validation inutile vous n'avez rien a éditer. Cliquez sur le bouton Quitter."
@@ -541,9 +522,9 @@ Exiger(eB.GetValueOrDefault("DMNED_TYPE_GENERATION") == "FUSION_CRYSTAL" && eB.G
 // ---- CA05 : droits et parametrage.
 avant = await Empreinte();
 var (cDroitB, _, bDroitB) = await Bordereau(new DemandeBordereau(null, null), Limite);
-await Sql("UPDATE v2.PARAMETRE_EDITION SET PRMED_CODE = 'BORD_OFF' WHERE PRMED_CODE = 'BORD_LRAR'");
+await Sql("UPDATE jeu.ParametreEditionV2 SET PRMED_CODE = 'BORD_OFF' WHERE PRMED_CODE = 'BORD_LRAR'");
 var (cParamB, rParamB, _) = await Bordereau(new DemandeBordereau(null, null));
-await Sql("UPDATE v2.PARAMETRE_EDITION SET PRMED_CODE = 'BORD_LRAR' WHERE PRMED_CODE = 'BORD_OFF'");
+await Sql("UPDATE jeu.ParametreEditionV2 SET PRMED_CODE = 'BORD_LRAR' WHERE PRMED_CODE = 'BORD_OFF'");
 Exiger(cDroitB == HttpStatusCode.Forbidden && bDroitB.Contains("'BORDLR'", StringComparison.Ordinal) && cParamB == HttpStatusCode.UnprocessableEntity
        && rParamB?.Message.Contains("BORD_LRAR n'existe pas", StringComparison.Ordinal) == true && await Empreinte() == avant,
        $"TRA-010 CA05 : sans la fonction BORDLR, 403 ; sans paramètre BORD_LRAR, refus ; rien d'écrit ({rParamB?.Message})");
@@ -678,7 +659,7 @@ horloge.Fixe = null;
 await Sql(HorlogeBanc.PoserFuseau, ("@f", HorlogeBanc.FuseauParis), ("@c", Greffe));
 var datesMayotte = await Val("""
     SELECT CONCAT(CONVERT(varchar(16), d.CreeLe, 120), '|', CONVERT(varchar(16), e.DMNED_DATE_CREATION, 120))
-    FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE e.DMNED_ID_DMNED = TRY_CONVERT(int, @e)
+    FROM jeu.DemandeEditionV2 AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE e.DMNED_ID_DMNED = TRY_CONVERT(int, @e)
     """, ("@e", rMay?.Ids.ElementAtOrDefault(0) ?? ""));
 var lendemain = $"{HorlogeBanc.LendemainMayotte}|{HorlogeBanc.LendemainMayotte}";
 Exiger(cMay == HttpStatusCode.OK && datesMayotte == lendemain,
@@ -734,7 +715,7 @@ Exiger(await Val("""
     """, demandeLd) == "3980403|3980201|VIVANTE BANC||2020B08001|RR / DCA|123456789012345|1|R1|1", "LRAR : la lettre garde l'adresse du dossier (la même fiche), ses trois références, le taux R1");
 const string lignesLrar = """
     SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, ' ', l.LGEDT_IMP_BAC, ' ', l.LGEDT_REGLE_DESTINATAIRE, ' ', i.INFDS_NOM_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE)
-    FROM v2.LIGNE_EDITION AS l JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.Numeros = @n
+    FROM jeu.LigneEditionV2 AS l JOIN jeu.InfoDestinataireV2 AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.Numeros = @n
     """;
 Exiger(await Val(lignesLrar, demandeLd) == "ILRAR_2_IMP 2 SB3   / ECOURRIER_2_IMP 3 NORMAL PROXIMITE Document interne", $"LRAR : l'imprimé au bac SB3 et le courrier NPAI de l'agent ({await Val(lignesLrar, demandeLd)})");
 var pdfLd = idLd > 0 ? await Document(idLd) : null;

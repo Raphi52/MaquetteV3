@@ -109,7 +109,7 @@ internal static partial class SortiePieces
     /// <summary>L'édition d'une pièce : déjà produite, à elle seule (Document.Print de RIG v2).</summary>
     private static Task<int> EditionAsync(GesteEnCours geste, int demande, string libelle, string document, string? imprimante, Dictionary<string, object?> autres, CancellationToken ct)
         => EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle.Length > 255 ? libelle[..255] : libelle, null, null, null,
-            imprimante, ct, new Dictionary<string, object?>(autres, StringComparer.OrdinalIgnoreCase) { ["DMNED_NUM_DOCUMENT_EDITION"] = document });
+            imprimante, ct, new Dictionary<string, object?>(autres, StringComparer.OrdinalIgnoreCase) { ["NumeroDocument"] = document });
 
     // ================= Imprimer =================
 
@@ -135,13 +135,13 @@ internal static partial class SortiePieces
         if (refus is not null) return IssueGeste.Refuser(refus);
         var groupe = Guid.NewGuid().ToString().ToUpperInvariant();
         await geste.EcrireAsync("""
-            INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_DATE_DEBUT, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT) VALUES (@g, @d, @i, @p)
+            INSERT INTO edi.Impression (NumeroGroupe, DebuteeLe, NomImprimante, Etat) VALUES (@g, @d, @i, @p)
             """, ct, new SqlParameter("@g", groupe), new SqlParameter("@d", geste.Maintenant), new SqlParameter("@i", imprimante), new SqlParameter("@p", PhasesImpression.Pret));
         for (var i = 0; i < lues.Count; i++)
             await EditionAsync(geste, id, lues[i].Libelle, await EditionsV2.RangerPdfAsync(geste, lues[i].Pdf, ct), imprimante, new()
             {
-                ["DMNED_PHASE_TRAITEMENT"] = PhasesImpression.Pret, ["DMNED_ETAT_EMISSION"] = PhasesImpression.Pret, ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)demande.Exemplaires,
-                ["DMNED_NUM_GROUPE"] = groupe, ["DMNED_NUM_ORDRE_GROUPE"] = i + 1,
+                ["Etat"] = PhasesImpression.Pret, ["NombreExemplaires"] = (short)demande.Exemplaires,
+                ["NumeroGroupe"] = groupe, ["OrdreGroupe"] = i + 1,
             }, ct);
         var envoi = await ImprimeurGroupes.ImprimerAsync(geste, greffe, groupe, tout: false, contexte, ct);
         if (!envoi.Imprime) return IssueGeste.Refuser(envoi.Motif ?? "L'impression a échoué.");
@@ -201,9 +201,9 @@ internal static partial class SortiePieces
             for (var i = 0; i < lues.Count; i++)
                 editions.Add(await EditionAsync(geste, id, lues[i].Libelle, documents[i], null, new()
                 {
-                    ["DMNED_PHASE_TRAITEMENT"] = PhasesImpression.Emis, ["DMNED_IMPRESSION"] = false, ["DMNED_ENVOI_PAR_MAIL"] = true, ["DMNED_EMAIL_TYPE"] = modele.Type,
-                    ["DMNED_EMAIL_SUJET"] = sujet.Length > 0 ? sujet : null, ["DMNED_EMAIL_CORPS"] = corps.Length > 0 ? corps : null,
-                    ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = adresse, ["DMNED_DESIGNATION_DESTINATAIRE"] = adresse,
+                    ["Etat"] = PhasesImpression.Emis, ["EstImprimee"] = false, ["EstEnvoyeeParCourriel"] = true, ["TypeCourriel"] = modele.Type,
+                    ["SujetCourriel"] = sujet.Length > 0 ? sujet : null, ["CorpsCourriel"] = corps.Length > 0 ? corps : null,
+                    ["CourrielDestinataire"] = adresse, ["NomDestinataire"] = adresse,
                 }, ct));
             courriels.Add(new(adresse, [.. editions]));
         }

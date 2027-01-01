@@ -35,7 +35,7 @@ internal static class EditionTribunalDigital
     {
         var coche = voulu ?? avant;
         string ancienne, code, valeur, designation;
-        await using (var r = await geste.LireAsync("SELECT DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_VALEUR_ID_DESTINATAIRE, DMNED_DESIGNATION_DESTINATAIRE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@id", id)))
+        await using (var r = await geste.LireAsync("SELECT NatureTribunalDigital AS NatureTribunalDigital, EntiteDestinataire AS EntiteDestinataire, ValeurDestinataire AS ValeurDestinataire, NomDestinataire AS NomDestinataire FROM edi.Edition WHERE Id = @id", ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return (null, null);
             string T(int i) => r.IsDBNull(i) ? "" : r.GetString(i).Trim();
@@ -67,9 +67,9 @@ internal static class EditionTribunalDigital
             await geste.InsererAsync("edi.EnvoiTribunalDigital", "Id", ligne, ct);
         }
         if (p.Nature is { } nature)
-            await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = @n WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@n", nature.Length == 0 ? DBNull.Value : nature), new SqlParameter("@id", id));
-        if (colonnesEdition.Contains("DMNED_MODE_ENVOI") && (!p.Coche || p.Compte is not null))
-            await geste.EcrireAsync($"UPDATE v2.DEMANDE_EDITION SET DMNED_MODE_ENVOI = CASE WHEN ISNULL(DMNED_MODE_ENVOI, 0) < 0 THEN 0 ELSE ISNULL(DMNED_MODE_ENVOI, 0) END {(p.Coche ? "| " : "& ~")}{BitTribunal.ToString(CultureInfo.InvariantCulture)} WHERE DMNED_ID_DMNED = @id",
+            await geste.EcrireAsync("UPDATE edi.Edition SET NatureTribunalDigital = @n WHERE Id = @id", ct, new SqlParameter("@n", nature.Length == 0 ? DBNull.Value : nature), new SqlParameter("@id", id));
+        if (colonnesEdition.Contains("ModeEnvoi") && (!p.Coche || p.Compte is not null))
+            await geste.EcrireAsync($"UPDATE edi.Edition SET ModeEnvoi = CASE WHEN ISNULL(ModeEnvoi, 0) < 0 THEN 0 ELSE ISNULL(ModeEnvoi, 0) END {(p.Coche ? "| " : "& ~")}{BitTribunal.ToString(CultureInfo.InvariantCulture)} WHERE Id = @id",
                 ct, new SqlParameter("@id", id));
     }
 

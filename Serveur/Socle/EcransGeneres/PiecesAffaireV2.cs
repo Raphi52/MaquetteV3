@@ -101,10 +101,10 @@ internal static class PiecesAffaireV2
                 await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(p.Libelle, "EMISSION_SIMPLE"), p.Libelle, "VIDIGED_INDEX", p.Id.ToString(CultureInfo.InvariantCulture), null, null, ct,
                     new Dictionary<string, object?>
                     {
-                        ["DMNED_IMPRESSION"] = !coffre, ["DMNED_TYPE_DESTINATAIRE"] = "LIBRE", ["DMNED_LIBELLE_SOURCE"] = p.Libelle, ["DMNED_LES_NUMEROS"] = p.DeLInstance ? numeros : null, ["DMNED_RECTO_VERSO"] = true,
-                        ["DMNED_CODE_ENTITE_DESTINATAIRE"] = Nul(d.Code), ["DMNED_VALEUR_ID_DESTINATAIRE"] = Nul(d.Valeur), ["DMNED_DESIGNATION_DESTINATAIRE"] = d.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : d.Libelle,
-                        ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = Nul(d.Adresse), ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = Nul(d.Email), ["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference,
-                        ["DMNED_NOM_COFFRE_FORT"] = Nul(d.NomCoffre), ["DMNED_ENVOI_AU_COFFRE"] = coffre, ["DMNED_CODE_CFECP"] = coffre ? EditionsEvenementV2.NatureCoffreParDefaut : null,
+                        ["EstImprimee"] = !coffre, ["TypeDestinataire"] = "LIBRE", ["LibelleSource"] = p.Libelle, ["Numeros"] = p.DeLInstance ? numeros : null, ["EstRectoVerso"] = true,
+                        ["EntiteDestinataire"] = Nul(d.Code), ["ValeurDestinataire"] = Nul(d.Valeur), ["NomDestinataire"] = d.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : d.Libelle,
+                        ["BlocAdresse"] = Nul(d.Adresse), ["CourrielDestinataire"] = Nul(d.Email), ["ReferenceDestinataire"] = d.Reference,
+                        ["NomCoffre"] = Nul(d.NomCoffre), ["EstEnvoyeeAuCoffre"] = coffre, ["CodePieceCoffre"] = coffre ? EditionsEvenementV2.NatureCoffreParDefaut : null,
                     });
             }
         var n = envois.Sum(p => p.Destinataires.Count);

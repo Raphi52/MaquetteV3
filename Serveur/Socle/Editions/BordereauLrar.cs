@@ -40,12 +40,12 @@ public static class BordereauLrar
     {
         var plis = new List<Pli>();
         await using var cmd = new SqlCommand("""
-            SELECT de.DMNED_ID_DMNED, l.Numero AS LRARI_NUM_LRAR, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
-                   ISNULL(CONVERT(varchar(5000), de.DMNED_BLOC_ADRESSE_DESTINATAIRE), '')
-            FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR
-            WHERE de.DMNED_NUM_GROUPE = @g AND de.DMNED_RESUME = 0
-            ORDER BY de.DMNED_ID_DMNED
+            SELECT de.Id, l.Numero AS LRARI_NUM_LRAR, ISNULL(de.NomDestinataire, ''),
+                   ISNULL(CONVERT(varchar(5000), de.BlocAdresse), '')
+            FROM edi.Edition AS de
+            INNER JOIN edi.LettreRecommandee AS l ON l.Numero = de.NumeroRecommande
+            WHERE de.NumeroGroupe = @g AND de.EstResume = 0
+            ORDER BY de.Id
             """, cn);
         cmd.Parameters.AddWithValue("@g", groupe);
         await using var r = await cmd.ExecuteReaderAsync(ct);

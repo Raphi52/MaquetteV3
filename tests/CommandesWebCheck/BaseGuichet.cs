@@ -103,27 +103,8 @@ internal static class BancGuichet
             DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3190001) WITH NO_INFOMSGS;
             DBCC CHECKIDENT(N'edi.CommandeWeb', RESEED, 3190401) WITH NO_INFOMSGS;
             DBCC CHECKIDENT(N'rcs.Commande', RESEED, 3190501) WITH NO_INFOMSGS;
-            CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(3180301, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL,
-                LGEDT_CODE_MODELE_DOC varchar(50) NULL, LGEDT_TRANSMISSION varchar(3) NULL, LGEDT_NUM_ORDRE smallint NULL, LGEDT_NOMBRE smallint NULL,
-                LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_SCEAU varchar(100) NULL,
-                LGEDT_IMP_BAC varchar(20) NULL, LGEDT_DESTINATION_PHYSIQUE varchar(255) NULL, LGEDT_RECTO_VERSO bit NULL, LGEDT_ID_INFDS int NULL,
-                LGEDT_ID_UTLST int NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3180401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_DATE_CREATION datetime NULL, DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL,
-                DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_TYPE_PAPIER varchar(10) NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL,
-                DMNED_ID_LGEDT int NULL, DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_TYPE_GENERATION varchar(32) NULL,
-                DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
-                DMNED_LIBELLE_SOURCE varchar(max) NULL, DMNED_LES_NUMEROS varchar(128) NULL, DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL,
-                DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_LOT varchar(255) NULL,
-                DMNED_NUM_GROUPE varchar(40) NULL, DMNED_IMPRESSION bit NULL, DMNED_EMAIL_TYPE varchar(40) NULL,
-                DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000) NULL);
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3180701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
-            CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(3190601, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL,
-                INFDS_DATE_EN_TETE datetime NULL, INFDS_CIVILITE varchar(7) NULL, INFDS_NOM_DESTINATAIRE varchar(99) NULL,
-                INFDS_FORMAT_NON_STRUCTURE bit NULL, INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CLIENT bit NULL, INFDS_REFERENCES_CLIENT varchar(35) NULL,
-                INFDS_ALATTENTION varchar(35) NULL, INFDS_ID_ADRBS int NULL, INFDS_ID_CLIEN int NULL, INFDS_TYPE_ADRESSE varchar(1) NULL,
-                INFDS_LOT_PRET bit NULL, INFDS_LOT_TRANSMIS bit NULL);
             -- Ce que lit la recherche du rapprochement (LectureEntreprisesRequi.cs), vide.
             -- fix-ok: cause mesuree : ce banc ne creait ni rcs.Arrivee, ni rcs.DemandePassage, ni le compteur ARRD (BaseGuichet.cs, DDL des lignes 102-156), donc la REQUI du guichet n'avait aucune arrivee a controler. DDL du banc DCA (PROC_DCA_INJ.sql:139-146).
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
@@ -440,7 +421,7 @@ internal static class BancGuichet
         // l'état commandé en deux exemplaires sur la première LPLURI, les deux certificats sur la seconde.
         var editions = await Lignes($"""
             SELECT CONCAT(CodeFonction, '|', DMNED_CODE_MAQUETTE, '|', DMNED_NOMBRE_EXEMPLAIRE, '|', DMNED_DESIGNATION_DESTINATAIRE)
-            FROM v2.DEMANDE_EDITION JOIN rcs.DemandeLiee ON Id = DMNED_ID_DMND WHERE IdAffaire = {affaire} ORDER BY DMNED_ID_DMNED
+            FROM jeu.DemandeEditionV2 JOIN rcs.DemandeLiee ON Id = DMNED_ID_DMND WHERE IdAffaire = {affaire} ORDER BY DMNED_ID_DMNED
             """);
         Exiger(editions.SequenceEqual(["REQUI|EFORMA1_3_IMP|1|Jean MARTIN", "REQUI|FACT_3_IMP|1|Jean MARTIN", "LPLURI|LOT2_ETAT_END_RSM|2|Jean MARTIN",
                                        "LPLURI|ACNF_1_IMP|1|Jean MARTIN", "LPLURI|CNIRC_2_IMP|1|Jean MARTIN"])
@@ -464,7 +445,7 @@ internal static class BancGuichet
             $"les lignes COMMANDE sur la REQUI : PV x 2 ; CNF, puis CNRAC ET CNRCS pour un non-RSAC (DossierSaisi.LignesCommande) (lu : {string.Join(" ; ", lignesCommande)})");
         Exiger(await Valeur($"SELECT X_EXPRM_ID_CLIEN FROM jeu.DemandeurV2 WHERE X_EXPRM_ID_DMND = {requi}") == "3190701"
                && await Valeur("SELECT CONCAT(INFDS_ID_CLIEN, '|', INFDS_NOM_DESTINATAIRE, '|', INFDS_CIVILITE, '|', INFDS_REFERENCES_CLIENT, '|', INFDS_ALATTENTION, '|', "
-                               + $"INFDS_ID_ADRBS, '|', INFDS_BLOC_ADRESSE) FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_CLIEN = {dirigeant}")
+                               + $"INFDS_ID_ADRBS, '|', INFDS_BLOC_ADRESSE) FROM jeu.InfoDestinataireV2 WHERE INFDS_ID_CLIEN = {dirigeant}")
                   == $"{dirigeant}|Jean MARTIN|M|DEST-1|Mme Y|3190802|M Jean MARTIN|8 place DES DIRIGEANTS|13990 FONTVIEILLE",
             $"les clients sur la REQUI : le facturé sur la demande, le destinataire dans INFO_DESTINATAIRE (son adresse par défaut, ses références)");
         var articles = await Lignes($"""
@@ -501,7 +482,7 @@ internal static class BancGuichet
                && await Valeur($"SELECT COUNT(*) FROM jeu.DemandeurV2 WHERE X_EXPRM_ID_DMND = {requiNf}") == "0"
                && await Valeur($"SELECT COUNT(*) FROM fac.LigneFacture WHERE fac.LigneFacture.NumeroDemande = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requiNf})") == "0"
                && await Valeur($"SELECT CONCAT(TypeCommande, '|', CAST(EstAuGuichet AS int)) FROM rcs.Commande WHERE IdDemande = {requiNf}") == "PV|1"
-               && await Valeur("SELECT CONCAT(INFDS_TYPE_ADRESSE, '|', INFDS_REFERENCES_CLIENT) FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_CLIEN = 3190704") == "T|T-1",
+               && await Valeur("SELECT CONCAT(INFDS_TYPE_ADRESSE, '|', INFDS_REFERENCES_CLIENT) FROM jeu.InfoDestinataireV2 WHERE INFDS_ID_CLIEN = 3190704") == "T|T-1",
             $"NON FACTURABLE sans client facturé (un destinataire, remise au guichet) : validée, REQUI close, ni EXPRIMER ni article, COMMANDE au "
             + $"guichet, le destinataire servi par toque (lu : « {rNfv.Message} »)");
 
@@ -645,11 +626,11 @@ internal static class BancGuichet
                    && validee.Panneau is null && (await Commande(idNouvelle)).StartsWith("MAN-0045||V|2|419000001|ALPHA GUICHET SARL|ALPHA GUICHET SARL|", StringComparison.Ordinal)
                    && await Valeur($"SELECT CodeFonction FROM rcs.DemandeLiee WHERE Id = {requiPont}") == "LPLURI"
                    // Le CABINET est destinataire deux fois : de la saisie du titre absent (section 7, le facturé reçoit) et de celle-ci.
-                   && await Valeur($"SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_CLIEN = 3190701") == "2",
+                   && await Valeur($"SELECT COUNT(*) FROM jeu.InfoDestinataireV2 WHERE INFDS_ID_CLIEN = 3190701") == "2",
                 $"pont, Valider : la saisie écrite par le serveur (commande V sur sa LPLURI, facture faite, le CABINET destinataire), la liste relue "
                 + $"(lu : « {validee.Message?.Texte} », panneau {validee.Panneau?.Id}, {await Commande(idNouvelle)}, "
                 + $"{await Valeur($"SELECT CodeFonction FROM rcs.DemandeLiee WHERE Id = {requiPont}")}, "
-                + $"{await Valeur("SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_CLIEN = 3190701")})");
+                + $"{await Valeur("SELECT COUNT(*) FROM jeu.InfoDestinataireV2 WHERE INFDS_ID_CLIEN = 3190701")})");
 
             // « Non facturable », le destinataire seul : le requérant reste celui de la commande (vide), jamais le destinataire -- « le
             // requérant est le client qui paie » (DetailCommandeWebNode.cs:1401-1403 de NéoRIG).

@@ -114,8 +114,8 @@ public static class ProductionV3
         string? dejaLie;
         bool afficherAvant, imprimer;
         await using (var cmd = new SqlCommand("""
-            SELECT CONVERT(varchar(64), DMNED_NUM_DOCUMENT_EDITION), ISNULL(DMNED_AFF_AVANT_IMPRESSION, 0), ISNULL(DMNED_IMPRESSION, 0)
-            FROM v2.DEMANDE_EDITION WITH (UPDLOCK, HOLDLOCK) WHERE DMNED_ID_DMNED = @e
+            SELECT CONVERT(varchar(64), NumeroDocument), ISNULL(EstAfficheeAvantImpression, 0), ISNULL(EstImprimee, 0)
+            FROM edi.Edition WITH (UPDLOCK, HOLDLOCK) WHERE Id = @e
             """, baseGreffe, tx))
         {
             cmd.Parameters.AddWithValue("@e", idEdition);
@@ -147,7 +147,7 @@ public static class ProductionV3
             await cmd.ExecuteNonQueryAsync(ct);
         }
         await using (var cmd = new SqlCommand(
-            "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = @n, DMNED_PHASE_TRAITEMENT = @p WHERE DMNED_ID_DMNED = @e", baseGreffe, tx))
+            "UPDATE edi.Edition SET NumeroDocument = @n, Etat = @p WHERE Id = @e", baseGreffe, tx))
         {
             cmd.Parameters.AddWithValue("@n", numero);
             cmd.Parameters.AddWithValue("@p", PhaseGeneree(afficherAvant, imprimer));
@@ -174,8 +174,8 @@ public static class ProductionV3
     private static async Task<DocumentEdition> RelireAsync(SqlConnection baseGreffe, int idEdition, DocumentEdition fabrique, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT g.GDRG_FICHIER, g.GDRG_NOM_FICHIER FROM v2.DEMANDE_EDITION AS de JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = de.DMNED_NUM_DOCUMENT_EDITION
-            WHERE de.DMNED_ID_DMNED = @e
+            SELECT g.GDRG_FICHIER, g.GDRG_NOM_FICHIER FROM edi.Edition AS de JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = de.NumeroDocument
+            WHERE de.Id = @e
             """, baseGreffe);
         cmd.Parameters.AddWithValue("@e", idEdition);
         await using var r = await cmd.ExecuteReaderAsync(ct);

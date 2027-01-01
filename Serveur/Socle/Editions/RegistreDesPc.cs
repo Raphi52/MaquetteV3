@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// <summary>
 /// LE REGISTRE DES PROCEDURES COLLECTIVES (processus LISTEPC de RIG v2, parametre d'edition LOT2_REG_PC, maquette Crystal ; lot 39 du plan-9ec7f16d, 25/12/2026) : les procedures ouvertes, jugees ou
 /// closes entre deux dates, toutes ou celles d'un juge ou d'un mandataire. RIG v2 (Source\VB6\Bin Ult\ULT_JGUIMBERT_JUD\ULT_LISTEPC_D.cls:200-390) ecrit dans la demande d'edition le greffe, le titre
-/// et la requete des procedures ; son service la joue et la fusionne. La V3 ecrit la meme demande (EcrivainRegistreDesPc) ; elle ne JOUE pas cette requete : elle y reconnait le type et les dates
+/// et la requete des procedures ; son service la joue et la fusionne. La V3 ecrit la meme demande (EcrivainRegistreDesPc), sans cette requete : elle n'en garde que le type, les dates et l'organe
 /// (<see cref="Lire"/>), et relit elle-meme les procedures. La maquette n'est plus dans les sources : la mise en page est relevee sur quatre registres gardes par RIG v2 (tests/EditionsCheck --registre-pc).
 /// </summary>
 public static partial class RegistreDesPc
@@ -50,8 +50,8 @@ public static partial class RegistreDesPc
 
     private static string Jour(DateTime d) => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
-    /// <summary>La requete que RIG v2 met dans sa demande d'edition pour ce choix.</summary>
-    public static string Requete(Choix c)
+    /// <summary>La requete que RIG v2 met dans sa demande d'edition pour ce choix : l'import la reconnait par elle (<see cref="Import.RequetesRangees"/>).</summary>
+    public static string RequeteV2(Choix c)
     {
         var entre = $"BETWEEN convert(datetime,'{Jour(c.Du)}',103) and convert(datetime,'{Jour(c.Au)}',103)";
         var (de, ou) = c.Fonction.Length == 0 ? ("From PROCEDURE_COLLECTIVE ", "where ")
@@ -73,20 +73,22 @@ public static partial class RegistreDesPc
         static string Texte(string s) => s.Replace("'", "''", StringComparison.Ordinal);
     }
 
-    private static readonly Regex Dates = new(@"BETWEEN convert\(datetime,'(?<d>\d\d/\d\d/\d{4})',103\) and convert\(datetime,'(?<a>\d\d/\d\d/\d{4})',103\)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase),
-        Organe = new(@"(?:ETJCM|GRRPC)_Fonction_PC = '(?<f>[A-Z]+)'.*?(?:JUG|MNDPC)_ABREGE = '(?<a>(?:[^']|'')*)'", RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    /// <summary>Ce que garde l'edition a la place de la requete : « REGISTRE_PC:type|du|au|fonction|abrege » (<see cref="Import.RequetesRangees"/>).</summary>
+    public const string FormeRangee = "REGISTRE_PC:";
 
-    /// <summary>Le choix que porte la requete d'une demande d'edition, de RIG v2 ou de la V3 : celui dont la requete, reecrite, est la meme. Null : une autre recherche de LISTEPC (audience, cabinet...).</summary>
-    public static Choix? Lire(string sql)
+    /// <summary>Les types d'un registre.</summary>
+    public static IEnumerable<string> Types => Conditions.Keys;
+
+    private static string Ranger(Choix c) => $"{FormeRangee}{c.Type}|{Jour(c.Du)}|{Jour(c.Au)}|{c.Fonction}|{c.Abrege}";
+
+    /// <summary>Le choix que garde une demande d'edition, de RIG v2 ou de la V3. Null : une autre recherche de LISTEPC (audience, cabinet...).</summary>
+    public static Choix? Lire(string forme)
     {
-        if (Dates.Match(sql) is not { Success: true } m || !Date(m.Groups["d"].Value, out var du) || !Date(m.Groups["a"].Value, out var au)) return null;
-        var (fonction, abrege) = ("", "");
-        if (Organe.Match(sql) is { Success: true } o)
-            (fonction, abrege) = (sql.Contains("GRRPC_Fonction_PC = 'RDC' OR", StringComparison.Ordinal) ? FonctionMandataires : o.Groups["f"].Value, o.Groups["a"].Value.Replace("''", "'", StringComparison.Ordinal));
-        return Conditions.Keys.Select(t => new Choix(t, du, au, fonction, abrege)).FirstOrDefault(c => Net(Requete(c)) == Net(sql));
+        if (!forme.StartsWith(FormeRangee, StringComparison.Ordinal) || forme[FormeRangee.Length..].Split('|', 5) is not [var type, var du, var au, var fonction, var abrege]
+            || !Conditions.ContainsKey(type) || !Date(du, out var premier) || !Date(au, out var dernier)) return null;
+        return new Choix(type, premier, dernier, fonction, abrege);
 
         static bool Date(string s, out DateTime d) => DateTime.TryParseExact(s, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out d);
-        static string Net(string s) => Regex.Replace(s, @"\s+", "").ToUpperInvariant();
     }
 
     // ---------------------------------------------------------------------------------------------------------------------------------- LES PROCEDURES
@@ -129,7 +131,7 @@ public static partial class RegistreDesPc
         var organes = new Dictionary<int, List<Membre>>();
         await using (var cmd = new SqlCommand($"""
             SELECT x.P, x.Fonction, x.Civilite, x.Nom FROM (
-                SELECT e.IdProcedure AS P, e.FonctionOrgane AS Fonction, j.Civilite AS Civilite, j.Patronyme AS Nom, 0 AS T, e.Ordre AS Ordre, e.Id AS Id
+                SELECT e.IdProcedure AS P, e.FonctionOrgane AS Fonction, j.Civilite, j.Patronyme AS Nom, 0 AS T, e.Ordre, e.Id
                 FROM pcol.JugeDesigne AS e JOIN pcol.Juge AS j ON j.Id = e.IdMagistrat WHERE e.EstMissionTerminee = 0 AND e.FonctionOrgane IN ('JC', 'JCT')
                 UNION ALL
                 SELECT g.IdProcedure, g.FonctionOrgane, m.Civilite, m.Denomination, 1, g.Ordre, g.Id
@@ -265,7 +267,7 @@ public static partial class RegistreDesPc
 
     /// <summary>Les parametres de la demande d'edition, comme RIG v2 les serialise (cles en majuscules, triees).</summary>
     public static string Parametres(Choix c, string greffe, string titre, string numeroDemande)
-        => new XElement("PARAMETRES", new XAttribute("GREFFENOM", greffe + "\n"), new XAttribute("NUM_DEMANDE", numeroDemande), new XAttribute("SQL", Requete(c)), new XAttribute("TITREETAT", titre + "\n")).ToString(SaveOptions.DisableFormatting);
+        => new XElement("PARAMETRES", new XAttribute("GREFFENOM", greffe + "\n"), new XAttribute("NUM_DEMANDE", numeroDemande), new XAttribute("SQL", Ranger(c)), new XAttribute("TITREETAT", titre + "\n")).ToString(SaveOptions.DisableFormatting);
 
     /// <summary>« Visualiser » d'un de ces registres ; null : la V3 ne le fabrique pas.</summary>
     public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int id, DateTime maintenant, CancellationToken ct)
@@ -284,8 +286,8 @@ public static partial class RegistreDesPc
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT DMNED_ID_DMNED, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND DMNED_NUM_DOCUMENT_EDITION IS NULL AND DMNED_TYPE_GENERATION = '{TypeGeneration}' AND DMNED_CODE_MAQUETTE = '{Maquette}'
+            SELECT Id, CONVERT(nvarchar(max), Parametres) FROM edi.Edition
+            WHERE Id IN ({string.Join(", ", marques)}) AND NumeroDocument IS NULL AND TypeGeneration = '{TypeGeneration}' AND CodeMaquette = '{Maquette}'
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);

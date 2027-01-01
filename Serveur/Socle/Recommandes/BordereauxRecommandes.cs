@@ -54,17 +54,17 @@ internal static class BordereauxRecommandes
     internal static async Task<List<BordereauLrar.Pli>> PlisAsync(SqlConnection cn, DateTime jour, IReadOnlyCollection<int>? choisis, CancellationToken ct)
     {
         var plis = new List<BordereauLrar.Pli>();
-        var filtre = choisis is { Count: > 0 } ? $" AND de.DMNED_ID_DMNED IN ({string.Join(", ", choisis.Select(i => i.ToString(CultureInfo.InvariantCulture)))})" : "";
+        var filtre = choisis is { Count: > 0 } ? $" AND de.Id IN ({string.Join(", ", choisis.Select(i => i.ToString(CultureInfo.InvariantCulture)))})" : "";
         await using var cmd = new SqlCommand($"""
-            SELECT TOP ({PlisRefuses + 1}) de.DMNED_ID_DMNED, l.Numero AS LRARI_NUM_LRAR, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
-                   ISNULL(CONVERT(varchar(5000), de.DMNED_BLOC_ADRESSE_DESTINATAIRE), '')
-            FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR
-            WHERE l.TypeLettre = 'LRAR' AND ISNULL(de.DMNED_RESUME, 0) = 0
-              AND (   (de.DMNED_DATE_PRE_EMISSION >= @du AND de.DMNED_DATE_PRE_EMISSION < @au)
-                   OR (de.DMNED_DATE_PRE_EMISSION IS NULL AND de.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
-                       AND de.DMNED_DATE_CREATION >= @du AND de.DMNED_DATE_CREATION < @au)){filtre}
-            ORDER BY de.DMNED_ID_DMNED
+            SELECT TOP ({PlisRefuses + 1}) de.Id, l.Numero AS LRARI_NUM_LRAR, ISNULL(de.NomDestinataire, ''),
+                   ISNULL(CONVERT(varchar(5000), de.BlocAdresse), '')
+            FROM edi.Edition AS de
+            INNER JOIN edi.LettreRecommandee AS l ON l.Numero = de.NumeroRecommande
+            WHERE l.TypeLettre = 'LRAR' AND ISNULL(de.EstResume, 0) = 0
+              AND (   (de.PreEmiseLe >= @du AND de.PreEmiseLe < @au)
+                   OR (de.PreEmiseLe IS NULL AND de.NumeroDocument IS NOT NULL
+                       AND de.CreeLe >= @du AND de.CreeLe < @au)){filtre}
+            ORDER BY de.Id
             """, cn);
         cmd.Parameters.AddWithValue("@du", jour.Date);
         cmd.Parameters.AddWithValue("@au", jour.Date.AddDays(1));
@@ -92,12 +92,12 @@ internal static class BordereauxRecommandes
         var numero = await EditionsV2.RangerPdfAsync(geste, pdf, ct);
         // La phase d'un document produit (MoteurEditions : « G » s'il s'affiche avant impression, « P » s'il s'imprime, sinon « E »).
         bool Oui(string colonne) => reprise.Valeurs.TryGetValue(colonne, out var v) && v is not null && Convert.ToBoolean(v, CultureInfo.InvariantCulture);
-        var phase = Oui("DMNED_AFF_AVANT_IMPRESSION") ? "G" : Oui("DMNED_IMPRESSION") ? "P" : "E";
+        var phase = Oui("EstAfficheeAvantImpression") ? "G" : Oui("EstImprimee") ? "P" : "E";
         var libelle = $"{reprise.Libelle} du {jour:dd/MM/yyyy}";
         var autres = new Dictionary<string, object?>(reprise.Valeurs, StringComparer.OrdinalIgnoreCase)
         {
-            ["DMNED_NUM_DOCUMENT_EDITION"] = numero, ["DMNED_PHASE_TRAITEMENT"] = phase,
-            ["DMNED_DESIGNATION_DESTINATAIRE"] = "La Poste", ["DMNED_LIBELLE_SOURCE"] = libelle,
+            ["NumeroDocument"] = numero, ["Etat"] = phase,
+            ["NomDestinataire"] = "La Poste", ["LibelleSource"] = libelle,
         };
         var id = await EditionsV2.DemandeEditionAsync(geste, null, parametre, libelle, null, null, null, null, ct, autres);
         var idTexte = EditionsV2.Texte(id);

@@ -70,7 +70,7 @@ internal static partial class RejouerFormalite
                 continue;
             }
             // La seule autre edition attendue : la copie a jour d'une grosse, sans destinataire.
-            var produites = await LireAsync(v3, "SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND NULLIF(DMNED_CODE_ENTITE_DESTINATAIRE, '') IS NOT NULL ORDER BY DMNED_ID_DMNED",
+            var produites = await LireAsync(v3, "SELECT * FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND = @d AND NULLIF(DMNED_CODE_ENTITE_DESTINATAIRE, '') IS NOT NULL ORDER BY DMNED_ID_DMNED",
                 ("@d", neuve["DMND_ID_DMND"]));
             foreach (var p in produites.Where(p => !Vrai(p["DMNED_ENVOI_AU_COFFRE"]))) { ecarts++; sortie.WriteLine($"  ECART : « {T(p, "DMNED_DESIGNATION_DESTINATAIRE")} » n'est pas au coffre"); }
             ecarts += await ComparerEditionsLegalesAsync(v2, v3, DateTime.MinValue, rejouees, produites, sortie) + produites.Count;

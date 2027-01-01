@@ -46,7 +46,7 @@ internal static class LotsEtGroupes
     {
         var lots = new List<(string Nom, bool Direct, bool Actif, string Imprimante)>();
         await using (var cmd = new SqlCommand("""
-            SELECT LOT_NOM, CONVERT(bit, ISNULL(LOT_DIRECT, 0)), CONVERT(bit, ISNULL(LOT_ACTIF, 0)), ISNULL(LOT_NOM_IMPRIMANTE, '') FROM v2.LOT ORDER BY LOT_NOM
+            SELECT Nom, ISNULL(EstDirecte, 0), EstActive, ISNULL(NomImprimante, N'') FROM edi.FileImpression WHERE Genre = N'Lot' ORDER BY Nom
             """, cn))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) lots.Add((r.GetString(0).Trim(), r.GetBoolean(1), r.GetBoolean(2), r.GetString(3).Trim()));
@@ -55,18 +55,19 @@ internal static class LotsEtGroupes
         var groupes = new List<GroupeImpressionLu>();
         await using (var cmd = new SqlCommand($"""
             WITH g AS (
-                SELECT GPIMP_NUM_GROUPE, ISNULL(GPIMP_NOM_LOT, @direct) AS Lot, ISNULL(GPIMP_NOM_IMPRIMANTE, '') AS Imprimante,
-                       ISNULL(GPIMP_PHASE_TRAITEMENT, '') AS Phase, GPIMP_DATE_DEBUT, GPIMP_DATE_FIN,
-                       ROW_NUMBER() OVER (PARTITION BY ISNULL(GPIMP_NOM_LOT, @direct), CASE WHEN GPIMP_PHASE_TRAITEMENT = 'E' THEN 1 ELSE 0 END
-                                          ORDER BY GPIMP_DATE_FIN DESC, GPIMP_DATE_DEBUT DESC) AS Rang
-                FROM v2.GROUPE_IMPRESSION)
-            SELECT g.GPIMP_NUM_GROUPE, g.Lot, g.Imprimante, g.Phase, g.GPIMP_DATE_DEBUT, g.GPIMP_DATE_FIN,
-                   (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_NUM_GROUPE = g.GPIMP_NUM_GROUPE) AS Editions,
-                   (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_NUM_GROUPE = g.GPIMP_NUM_GROUPE AND e.DMNED_PHASE_TRAITEMENT = 'E') AS Imprimees,
+                SELECT i.NumeroGroupe, lot.Nom AS Lot, ISNULL(i.NomImprimante, N'') AS Imprimante, i.Etat AS Phase, i.DebuteeLe, i.FinieLe,
+                       ROW_NUMBER() OVER (PARTITION BY lot.Nom, CASE WHEN i.Etat = N'E' THEN 1 ELSE 0 END ORDER BY i.FinieLe DESC, i.DebuteeLe DESC) AS Rang
+                FROM edi.Impression AS i LEFT JOIN edi.FileImpression AS f ON f.Id = i.IdFileImpression
+                -- Un groupe sans file est celui du lot direct ; celui d'une file d'edition se montre sous « File <nom> ».
+                CROSS APPLY (SELECT CASE f.Genre WHEN N'Lot' THEN f.Nom WHEN N'File' THEN N'File ' + f.Nom ELSE @direct END AS Nom) AS lot
+                WHERE i.NumeroGroupe IS NOT NULL)
+            SELECT g.NumeroGroupe, g.Lot, g.Imprimante, g.Phase, g.DebuteeLe, g.FinieLe,
+                   (SELECT COUNT(*) FROM edi.Edition AS e WHERE e.NumeroGroupe = g.NumeroGroupe) AS Editions,
+                   (SELECT COUNT(*) FROM edi.Edition AS e WHERE e.NumeroGroupe = g.NumeroGroupe AND e.Etat = 'E') AS Imprimees,
                    (SELECT TOP (1) t.TRVIMPR_RAISON_ECHEC FROM commun.TRAVAIL_IMPRESSION AS t
                     WHERE t.TRVIMPR_CODE_GREFFE = @greffe AND t.TRVIMPR_DESCRIPTION_LOT LIKE {LikeGroupe} ORDER BY t.TRVIMPR_ID DESC) AS Motif
             FROM g WHERE g.Phase <> 'E' OR g.Rang <= 5
-            ORDER BY g.Lot, g.GPIMP_DATE_DEBUT DESC
+            ORDER BY g.Lot, g.DebuteeLe DESC
             """, cn))
         {
             cmd.Parameters.AddWithValue("@direct", direct);
@@ -84,17 +85,17 @@ internal static class LotsEtGroupes
         var lus = lots.Select(l => parLot.TryGetValue(l.Nom, out var gs)
                                   ? new LotImpressionLu(l.Nom, l.Direct, l.Actif, l.Imprimante, gs.Count(g => PhasesErreur.Contains(g.Phase)), gs)
                                   : new LotImpressionLu(l.Nom, l.Direct, l.Actif, l.Imprimante, 0, [])).ToList();
-        // Un groupe d'un lot que v2.LOT ne porte plus reste visible (sous son nom) : sinon son erreur serait tue.
+        // Un groupe d'une file d'edition n'est a aucun lot : il reste visible, sous son nom, sinon son erreur serait tue.
         lus.AddRange(parLot.Where(p => !lots.Any(l => l.Nom.Equals(p.Key, StringComparison.OrdinalIgnoreCase)))
                            .Select(p => new LotImpressionLu(p.Key, false, false, "", p.Value.Count(g => PhasesErreur.Contains(g.Phase)), p.Value)));
         int erreurs;
-        await using (var cmd = new SqlCommand("SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION WHERE GPIMP_PHASE_TRAITEMENT IN ('EZ', 'PZ', 'IZ')", cn))
+        await using (var cmd = new SqlCommand("SELECT COUNT(*) FROM edi.Impression WHERE NumeroGroupe IS NOT NULL AND Etat IN (N'EZ', N'PZ', N'IZ')", cn))
             erreurs = Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
         return new LotsImpression([.. lus], erreurs, [.. await TravauxAsync(cn, codeGreffe, ct)]);
     }
 
     /// <summary>Le LIKE qui relit le groupe d'un travail de la V3 dans sa description (ImprimeurGroupes.Description).</summary>
-    private const string LikeGroupe = "'%<Groupe>' + g.GPIMP_NUM_GROUPE + '</Groupe>%'";
+    private const string LikeGroupe = "'%<Groupe>' + g.NumeroGroupe + '</Groupe>%'";
 
     /// <summary>Les derniers travaux d'impression du greffe (commun.TRAVAIL_IMPRESSION), les plus recents d'abord.</summary>
     private static async Task<List<TravailImpressionLu>> TravauxAsync(SqlConnection cn, string codeGreffe, CancellationToken ct)
@@ -125,7 +126,7 @@ internal static class LotsEtGroupes
         if (numero.Length == 0) return IssueGeste.Refuser("Choisissez le groupe à relancer : rien n'est imprimé.");
         string lot, phase;
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(GPIMP_NOM_LOT, ''), ISNULL(GPIMP_PHASE_TRAITEMENT, '') FROM v2.GROUPE_IMPRESSION WITH (UPDLOCK, ROWLOCK) WHERE GPIMP_NUM_GROUPE = @g
+            SELECT ISNULL((SELECT l.Nom FROM edi.FileImpression AS l WHERE l.Id = g.IdFileImpression), N''), g.Etat FROM edi.Impression AS g WITH (UPDLOCK, ROWLOCK) WHERE g.NumeroGroupe = @g
             """, ct, new SqlParameter("@g", numero)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Groupe d'impression introuvable dans le greffe ({numero}) : rien n'est imprimé.");
@@ -145,7 +146,7 @@ internal static class LotsEtGroupes
         if (!demande.ToutReimprimer)
         {
             await using var r = await geste.LireAsync("""
-                SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_GROUPE = @g AND DMNED_IMPRESSION = 1 AND ISNULL(DMNED_PHASE_TRAITEMENT, '') <> 'E'
+                SELECT COUNT(*) FROM edi.Edition WHERE NumeroGroupe = @g AND EstImprimee = 1 AND ISNULL(Etat, '') <> 'E'
                 """, ct, new SqlParameter("@g", numero));
             if (await r.ReadAsync(ct) && r.GetInt32(0) == 0)
                 return IssueGeste.Refuser($"Tous les documents du groupe du lot {nomLot} sont déjà imprimés : choisissez « {GesteToutReimprimer} » pour les renvoyer.");
@@ -156,7 +157,7 @@ internal static class LotsEtGroupes
         {
             // « Tout réimprimer » (:183-189) : toutes les editions du groupe pretes a imprimer.
             var repassees = await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = 'P' WHERE DMNED_NUM_GROUPE = @g AND DMNED_IMPRESSION = 1
+                UPDATE edi.Edition SET Etat = 'P' WHERE NumeroGroupe = @g AND EstImprimee = 1
                 """, ct, new SqlParameter("@g", numero));
             traces.Add(new TraceGeste("demande", ImprimeurGroupes.Borne($"Impression groupe {numero}", 120), numero, "a modifie",
                                       new { Phase = PhasesImpression.Libelle(phase) }, new { Phase = PhasesImpression.Libelle(PhasesImpression.Pret), Editions = repassees }));
@@ -164,7 +165,7 @@ internal static class LotsEtGroupes
         else
             traces.Add(new TraceGeste("demande", ImprimeurGroupes.Borne($"Impression partielle groupe {numero}", 120), numero, "a modifie",
                                       new { Phase = PhasesImpression.Libelle(phase) }, new { Phase = PhasesImpression.Libelle(PhasesImpression.Pret) }));
-        await geste.EcrireAsync("UPDATE v2.GROUPE_IMPRESSION SET GPIMP_PHASE_TRAITEMENT = 'P' WHERE GPIMP_NUM_GROUPE = @g", ct, new SqlParameter("@g", numero));
+        await geste.EcrireAsync("UPDATE edi.Impression SET Etat = N'P' WHERE NumeroGroupe = @g", ct, new SqlParameter("@g", numero));
 
         var envoi = await ImprimeurGroupes.ImprimerAsync(geste, codeGreffe, numero, demande.ToutReimprimer, contexte, ct);
         var sujet = $"Lot {nomLot} relancé ({(demande.ToutReimprimer ? GesteToutReimprimer : GesteImprimer).ToLowerInvariant()})";

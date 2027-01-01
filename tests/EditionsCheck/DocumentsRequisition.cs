@@ -119,12 +119,12 @@ internal static partial class Programme
         await cn.OpenAsync();
         foreach (var schema in new[] { "v2", "rcs" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
         var ids = string.Join(", ", editions.Select(e => e.Id));
-        await RecopierAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({ids})", cn, "v2.DEMANDE_EDITION");
-        await RecopierAsync(v2, $"SELECT * FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN (SELECT DMNED_ID_LGEDT FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({ids}))", cn, "v2.LIGNE_EDITION");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({ids})", cn, "edi.Edition");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_LGEDT IN (SELECT DMNED_ID_LGEDT FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({ids}))", cn, "edi.LigneEdition");
         await RecopierAsync(v2, "SELECT TOP (0) * FROM dbo.GED_RIG", cn, "v2.GED_RIG");
         var carte = ModeleNeuf.Tables.First(t => t.V2 == "ACTE_DEPOSE");
         await RecopierAsync(v2, $"SELECT {string.Join(", ", carte.Colonnes.Select(c => $"{c.V2} AS {c.V3}"))} FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({string.Join(", ", editions.Select(e => e.Acte))})", cn, "rcs.ActeDepose");
-        await SqlAsync(cn, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL");
+        await SqlAsync(cn, "UPDATE edi.Edition SET NumeroDocument = NULL");
         Exiger((await ActeNumerise.FabricablesAsync(cn, [.. editions.Select(e => e.Id)], ct)).Count == 0, $"{ActeNumerise.Modele} : sans la pièce dans la GED, « Visualiser » ne s'offre pas");
         var (prouves, sansEmpreinte, faux) = (0, 0, 0);
         foreach (var (id, acte, document) in editions)
@@ -192,7 +192,7 @@ internal static partial class Programme
             ("BODACC", $"BDCCR_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
-            await RecopierAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", cn, table switch { "JOURNAL_ANNONCES" => "edi.JournalAnnonces", "BODACC" => "edi.Annonce", "BODACC_RCS_XML" => "edi.AnnonceContenu", _ => "v2." + table });
+            await RecopierAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", cn, table switch { "JOURNAL_ANNONCES" => "edi.JournalAnnonces", "BODACC" => "edi.Annonce", "BODACC_RCS_XML" => "edi.AnnonceContenu", "DEMANDE_EDITION" => "edi.Edition", "LIGNE_EDITION" => "edi.LigneEdition", "INFO_DESTINATAIRE" => "edi.DestinataireEdition", _ => "v2." + table });
         await RecopierAsync(v2, "SELECT FACTU_NUMERO_FACTURE AS NumeroFacture, FACTU_NUM_DEMANDE AS NumeroDemande, FACTU_ID_CLIEN AS IdClient, FACTU_REFERENCES_CLIENT AS ReferenceClient FROM dbo.FACTURE "
                               + $"WHERE FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}))", cn, "fac.Facture");
         await RecopierDemandesAsync(v2, cn, $"DMND_ID_DMND IN ({demandes})");
@@ -228,7 +228,7 @@ internal static partial class Programme
     {
         var ct = CancellationToken.None;
         if (await ModelesLotUn.EditionAsync(cn, id, ct) is not { } e) return "l'édition n'a pas de demande";
-        var creation = (DateTime)(await ScalaireAsync(cn, $"SELECT DMNED_DATE_CREATION FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {id}"))!;
+        var creation = (DateTime)(await ScalaireAsync(cn, $"SELECT CreeLe FROM edi.Edition WHERE Id = {id}"))!;
         var greffe = GreffeDeLEpoque(creation);
         await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{(SansAdresseDuGreffe.Contains(id) ? "9995" : greffe)}'");
         if (await ModelesLotUn.LireAsync(ModelesLotUn.DossierParDefaut(greffe), ModelesCommuns, code, ct, creation) is not { } m) return $"aucun modèle {code} pour le greffe {greffe}";

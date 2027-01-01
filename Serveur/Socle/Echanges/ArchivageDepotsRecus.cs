@@ -85,8 +85,8 @@ public static class ArchivageDepotsRecus
         // Un bordereau que le moteur d'éditions n'a pas encore produit attend le passage suivant.
         Bordereaux => $"""
             SELECT f.Id FROM rcs.FormaliteSurete AS f
-            WHERE f.EtatArchivage = '{EtatAArchiver}' AND EXISTS (SELECT 1 FROM edi.InscriptionRecue AS i JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_CODE_ENTITE_SOURCE = 'IM_INSCR'
-                AND e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), i.Id) AND e.DMNED_CODE_MAQUETTE LIKE 'IM[_]BORD[_]INS%' AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
+            WHERE f.EtatArchivage = '{EtatAArchiver}' AND EXISTS (SELECT 1 FROM edi.InscriptionRecue AS i JOIN edi.Edition AS e ON e.EntiteSource = 'IM_INSCR'
+                AND e.ValeurSource = CONVERT(varchar(12), i.Id) AND e.CodeMaquette LIKE 'IM[_]BORD[_]INS%' AND e.NumeroDocument IS NOT NULL
                 WHERE i.IdSurete = f.IdSurete)
             ORDER BY 1
             """,
@@ -621,15 +621,15 @@ public static class ArchivageDepotsRecus
     {
         var g = r.Geste;
         var d = await LigneAsync(g, """
-            SELECT TOP (1) e.DMNED_NUM_DOCUMENT_EDITION, i.NumeroInscription, i.TypeSurete, i.DateInscription
+            SELECT TOP (1) e.NumeroDocument, i.NumeroInscription, i.TypeSurete, i.DateInscription
             FROM rcs.FormaliteSurete AS f JOIN rcs.Surete AS i ON i.Id = f.IdSurete JOIN edi.InscriptionRecue AS m ON m.IdSurete = i.Id
-            JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_CODE_ENTITE_SOURCE = 'IM_INSCR' AND e.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), m.Id) AND e.DMNED_CODE_MAQUETTE LIKE 'IM[_]BORD[_]INS%'
-            WHERE f.Id = @id AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL ORDER BY e.DMNED_ID_DMNED DESC
+            JOIN edi.Edition AS e ON e.EntiteSource = 'IM_INSCR' AND e.ValeurSource = CONVERT(varchar(12), m.Id) AND e.CodeMaquette LIKE 'IM[_]BORD[_]INS%'
+            WHERE f.Id = @id AND e.NumeroDocument IS NOT NULL ORDER BY e.Id DESC
             """, ct, new SqlParameter("@id", id)) ?? throw new InvalidDataException("Le bordereau de l'inscription est introuvable.");
         var le = d["DateInscription"] as DateTime?;
         var (numero, type, jour) = (T(d["NumeroInscription"]), T(d["TypeSurete"]), le?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? "");
         var piece = await r.RangerAsync([Garde("Inscription reçue par voie électronique", ("Greffe", r.Greffe), ("Inscription", numero), ("Nature", type), ("Date", jour)),
-            await DocumentGedAsync(g, T(d["DMNED_NUM_DOCUMENT_EDITION"]), ct)], BaseInscription, $"Inscription : {numero} ({type}) du {jour}", "FORMALITE_ENDETTEMENT.FMEDT_VIDI_GUID", id, null, le, ct);
+            await DocumentGedAsync(g, T(d["NumeroDocument"]), ct)], BaseInscription, $"Inscription : {numero} ({type}) du {jour}", "FORMALITE_ENDETTEMENT.FMEDT_VIDI_GUID", id, null, le, ct);
         await g.EcrireAsync("UPDATE rcs.FormaliteSurete SET GuidDocument = @guid, PagesDocument = @pages WHERE Id = @id", ct,
             new SqlParameter("@guid", piece.Guid), new SqlParameter("@pages", piece.Pages), new SqlParameter("@id", id));
     }

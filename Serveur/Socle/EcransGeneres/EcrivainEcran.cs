@@ -397,7 +397,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     public async Task RangerSupprimeeAsync(string table, int id, CancellationToken ct)
     {
         ArreterSiVerification();
-        if (table is not ("pcol.Audience" or "rcs.Depot" or "rcs.ActeDepose") && !SuretesRcs.TablesSupprimees.Contains(table) && !SuppressionEnCascade.TablesRangees.Contains(table)) throw new InvalidOperationException($"Aucune ligne supprimee ne se range pour {table}.");
+        if (table is not ("pcol.Audience" or "edi.Edition" or "rcs.Depot" or "rcs.ActeDepose") && !SuretesRcs.TablesSupprimees.Contains(table) && !SuppressionEnCascade.TablesRangees.Contains(table)) throw new InvalidOperationException($"Aucune ligne supprimee ne se range pour {table}.");
         await using var ranger = new SqlCommand($"""
             INSERT INTO soc.LigneSupprimee (TableV3, IdLigne, Contenu, SupprimeePar, SupprimeeLe)
             SELECT @t, a.Id, (SELECT x.* FROM {table} AS x WHERE x.Id = a.Id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), @par, @le FROM {table} AS a WHERE a.Id = @id
@@ -407,6 +407,16 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         ranger.Parameters.AddWithValue("@par", Agent.CompteWindows);
         ranger.Parameters.AddWithValue("@le", Maintenant);
         await ranger.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>Retire de soc.LigneSupprimee la ligne <paramref name="rangee"/>, que le geste vient de remettre dans <paramref name="table"/>.</summary>
+    public async Task OublierSupprimeeAsync(string table, int rangee, CancellationToken ct)
+    {
+        ArreterSiVerification();
+        await using var oublier = new SqlCommand("DELETE FROM soc.LigneSupprimee WHERE Id = @id AND TableV3 = @t", Base, Transaction);
+        oublier.Parameters.AddWithValue("@id", rangee);
+        oublier.Parameters.AddWithValue("@t", table);
+        await oublier.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>Ecrit une preference de l'agent du geste (soc.Preference, valeur JSON), dans la transaction du geste : les requetes favorites. La troisieme

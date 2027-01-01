@@ -577,7 +577,7 @@ internal sealed partial class EcrivainArticles : IEcrivainEcran
         if (groupe is null && !charge)
         {
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) g.Id AS Id FROM fac.GroupeArticle AS g INNER JOIN fac.TauxTva AS t ON g.IdTauxTva = t.Id
+                SELECT TOP (1) g.Id FROM fac.GroupeArticle AS g INNER JOIN fac.TauxTva AS t ON g.IdTauxTva = t.Id
                 WHERE g.TypeArticle = 'PR' ORDER BY t.DateApplication DESC
                 """, ct);
             if (await r.ReadAsync(ct)) groupe = r.GetInt32(0);
@@ -826,7 +826,7 @@ internal sealed partial class EcrivainArticles : IEcrivainEcran
     {
         var liens = new List<(int Fils, int Quantite, string Code)>();
         await using (var r = await geste.LireAsync("""
-            SELECT c.IdArticleCompris AS IdArticleCompris, c.Quantite AS Quantite, f.CodeArticle AS CodeArticle FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            SELECT c.IdArticleCompris, c.Quantite, f.CodeArticle FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
             WHERE c.IdArticle = @id AND f.TypeArticle NOT IN ('PR', 'TI') ORDER BY f.DateApplication DESC, ISNULL(c.Ordre, 0)
             """, ct, new SqlParameter("@id", id)))
             while (await r.ReadAsync(ct)) liens.Add((r.GetInt32(0), r.IsDBNull(1) ? 1 : r.GetInt32(1), r.GetString(2).Trim()));
@@ -965,7 +965,7 @@ internal sealed partial class EcrivainArticles : IEcrivainEcran
     private static async Task<string?> TitreDeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) p.CodeArticle AS CodeArticle FROM fac.ArticleComposant AS c JOIN fac.Article AS p ON p.Id = c.IdArticle
+            SELECT TOP (1) p.CodeArticle FROM fac.ArticleComposant AS c JOIN fac.Article AS p ON p.Id = c.IdArticle
             WHERE c.IdArticleCompris = @id ORDER BY p.CodeArticle
             """, ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) ? r.GetString(0).Trim() : null;

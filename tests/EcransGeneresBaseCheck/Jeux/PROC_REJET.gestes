@@ -44,7 +44,7 @@ geste: Agir Éditer la lettre de rejet
 ids: 2204401
 resultat: fait
 message: 1 lettre de rejet dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'ENCREJET' AND DMNED_PARAMETRE_GENERATION LIKE '%ENCRR_ID_ENCRR = 2204401%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'ENCREJET' AND DMNED_PARAMETRE_GENERATION LIKE '%ENCRR_ID_ENCRR = 2204401%' => 1
 ---
 # 6. Supprimer le rejet 2204401 (cmdSupprimer_Click :399-427).
 geste: Supprimer

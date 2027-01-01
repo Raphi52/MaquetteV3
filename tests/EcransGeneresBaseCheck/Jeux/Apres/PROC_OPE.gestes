@@ -77,7 +77,7 @@ controle: SELECT CONCAT(DCJDC_TYPE_DECISION, '|', DCJDC_SENS_GENERAL, '|', DCJDC
 controle: SELECT STRING_AGG(CONCAT(EVNPR_NUM_ORDRE, ':', EVNPR_CODE_EVE_PRO, ':', CAST(EVNPR_SURVENU AS int), ':', CAST(EVNPR_AVEC_PIECE_NUMERISE AS int)), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM jeu.EvenementV2 JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = EVNPR_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001' => 1:NOP2:1:1,2:OPP2:1:0
 controle: SELECT IIF(EVNPR_TEXTE = CONCAT('Le ', FORMAT(CAST(GETDATE() AS date), 'dd/MM/yyyy'), ', nouvelle ordonnance du banc'), 1, 0) FROM jeu.EvenementV2 JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = EVNPR_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001' AND EVNPR_CODE_EVE_PRO = 'NOP2' => 1
 controle: SELECT CONCAT(Etat, '|', Nom, '|', IIF(Numeros LIKE '2026OB00001 2026%', 1, 0), '|', CAST(EstFacturee AS int), '|', IIF(ValideeLe IS NULL, 0, 1), '|', (SELECT STRING_AGG(Nature, ',') WITHIN GROUP (ORDER BY Nature) FROM jeu.DemandeObjet WHERE IdDemande = Id)) FROM rcs.DemandeLiee WHERE CodeFonction = 'OPE' AND NumeroIndicatif = '2026OB00001' => V|OPE DEMANDEUR|1|1|1|Decision,Evenement,Instance
-controle: SELECT STRING_AGG(CONCAT(DMNED_LIBELLE_DOCUMENT, ':', DMNED_CODE_ENTITE_SOURCE, ':', CAST(DMNED_IMPRESSION AS int)), ',') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION JOIN rcs.DemandeLiee ON Id = DMNED_ID_DMND WHERE NumeroIndicatif = '2026OB00001' AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' => Ord. report du banc:DECI_JUDICIAIRE:0
+controle: SELECT STRING_AGG(CONCAT(DMNED_LIBELLE_DOCUMENT, ':', DMNED_CODE_ENTITE_SOURCE, ':', CAST(DMNED_IMPRESSION AS int)), ',') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 JOIN rcs.DemandeLiee ON Id = DMNED_ID_DMND WHERE NumeroIndicatif = '2026OB00001' AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' => Ord. report du banc:DECI_JUDICIAIRE:0
 controle: SELECT CONCAT(fac.Facture.ReferenceClient, '|', c.Nom, '|', (SELECT STRING_AGG(CONCAT(fac.LigneFacture.CodeArticle, 'x', fac.LigneFacture.Quantite, ' ', fac.LigneFacture.Commentaire), ',') FROM fac.LigneFacture WHERE fac.LigneFacture.NumeroFacture = fac.Facture.NumeroFacture)) FROM fac.Facture JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = fac.Facture.NumeroDemande JOIN fac.ClientNomme AS c ON c.Id = fac.Facture.IdClient WHERE d.NumeroIndicatif = '2026OB00001' => 2026OB00001|OPE DEMANDEUR|18-OPREQDASx1 OPE DEMANDEUR
 controle: SELECT IIF((SELECT PRT_ID_ADRBS FROM jeu.PartieNommeeV2 JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = PRT_ID_INSTN WHERE INSTN_NUM_ROLE = '2026OB00001') = (SELECT a.IdAdresse FROM fac.AdresseDeClient AS a JOIN fac.Facture ON fac.Facture.IdClient = a.IdClient WHERE fac.Facture.ReferenceClient = '2026OB00001'), 1, 0) => 1
 ---
@@ -261,7 +261,7 @@ valeur: Demandeur › Avocat postulant = AVOCATE SEULE
 valeur: Facturation › Articles = 18-OPREQ
 valeur: Facturation › Articles = 802
 resultat: fait
-controle: SELECT e.DMNED_ADRESSE_MAIL_DESTINATAIRE FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom LIKE 'OPE NOMMEE%' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => seule@avocat.test
+controle: SELECT e.DMNED_ADRESSE_MAIL_DESTINATAIRE FROM jeu.DemandeEditionV2 AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom LIKE 'OPE NOMMEE%' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => seule@avocat.test
 controle: SELECT STRING_AGG(a.CodeArticle, ',') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Nom LIKE 'OPE NOMMEE%' => 18-OPREQ,802
 ---
 # 27. Un greffe d'immatriculation inconnu. Jumeau : bloc 25.
@@ -294,7 +294,7 @@ valeur: Facturation › Articles = 18-OPREQ
 valeur: Facturation › Articles = 802
 valeur: Facturation › Sans frais postaux = true
 resultat: fait
-controle: SELECT e.DMNED_ADRESSE_MAIL_DESTINATAIRE FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom LIKE 'OPE COURRIEL%' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => depot@client.test
+controle: SELECT e.DMNED_ADRESSE_MAIL_DESTINATAIRE FROM jeu.DemandeEditionV2 AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom LIKE 'OPE COURRIEL%' AND e.DMNED_LIBELLE_DOCUMENT = 'Facture' => depot@client.test
 controle: SELECT STRING_AGG(a.CodeArticle, ',') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Nom LIKE 'OPE COURRIEL%' => 18-OPREQ
 ---
 # 29. « Celle de la requête seulement » : la notification (NOP) n'a ni pièce ni code-barre, la requête (OPPIECES) garde les siens et le lien 2V de la demande (6766067, 6758198 et 6689396).

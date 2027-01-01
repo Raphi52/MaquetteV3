@@ -182,10 +182,10 @@ internal static partial class Programme
         // Un depot que la base V3 a : ceux saisis a la main dans la copie de dev avant l'import du registre (RCS-005) n'y sont pas, RIG v2 ne les connait pas.
         var candidats = new List<int>();
         await using (var cmd = new SqlCommand($"""
-            SELECT TOP (10) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION
-            WHERE DMNED_CODE_MAQUETTE = '{BordereauNumerisation.Maquette}' AND DMNED_NUM_DOCUMENT_EDITION IS NULL AND DMNED_TYPE_DOCUMENT IN ('DEPOT-ACTE', 'DEPOT-MAND')
-              AND EXISTS (SELECT 1 FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = DMNED_ID_DMND AND a.IdDepot IS NOT NULL)
-            ORDER BY DMNED_ID_DMNED DESC
+            SELECT TOP (10) Id FROM edi.Edition
+            WHERE CodeMaquette = '{BordereauNumerisation.Maquette}' AND NumeroDocument IS NULL AND TypeDocument IN ('DEPOT-ACTE', 'DEPOT-MAND')
+              AND EXISTS (SELECT 1 FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = IdDemande AND a.IdDepot IS NOT NULL)
+            ORDER BY Id DESC
             """, v3))
         await using (var r = await cmd.ExecuteReaderAsync())
             while (await r.ReadAsync()) candidats.Add(r.GetInt32(0));
@@ -201,8 +201,8 @@ internal static partial class Programme
         var vue = await MaquettesV3.DocumentEditionAsync(v3, id, DateTime.Now, CancellationToken.None);
         var depot = "";
         await using (var cmd = new SqlCommand("""
-            SELECT r.NumeroDepot AS DPTRC_NUM_DEPOT FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
-            JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.Depot AS r ON r.Id = a.IdDepot WHERE de.DMNED_ID_DMNED = @e
+            SELECT r.NumeroDepot AS DPTRC_NUM_DEPOT FROM edi.Edition AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.IdDemande
+            JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.Depot AS r ON r.Id = a.IdDepot WHERE de.Id = @e
             """, v3))
         {
             cmd.Parameters.AddWithValue("@e", id);

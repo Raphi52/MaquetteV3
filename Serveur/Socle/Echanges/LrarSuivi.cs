@@ -39,27 +39,27 @@ public static partial class RetoursLrar
     private const string ReporterSuivi = """
         SET NOCOUNT ON;
         DECLARE @n int = 0; DECLARE @lettres TABLE (Numero varchar(13));
-        UPDATE d SET DMNED_PLIEUSE_DATE_IMPRESSION = s.Impression, DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT = s.Affranchissement, DMNED_PLIEUSE_DATE_REMISE = s.Remise
-        OUTPUT inserted.DMNED_NUM_LRAR INTO @lettres
-        FROM v2.DEMANDE_EDITION AS d JOIN #SuiviPlieuse AS s ON s.Type = 'DemandeEdition' AND s.IdEdition = d.DMNED_ID_DMNED
-        WHERE EXISTS (SELECT d.DMNED_PLIEUSE_DATE_IMPRESSION, d.DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT, d.DMNED_PLIEUSE_DATE_REMISE
+        UPDATE d SET ImprimeeLe = s.Impression, AffranchieLe = s.Affranchissement, RemiseLe = s.Remise
+        OUTPUT inserted.NumeroRecommande INTO @lettres
+        FROM edi.Edition AS d JOIN #SuiviPlieuse AS s ON s.Type = 'DemandeEdition' AND s.IdEdition = d.Id
+        WHERE EXISTS (SELECT d.ImprimeeLe, d.AffranchieLe, d.RemiseLe
                       EXCEPT SELECT s.Impression, s.Affranchissement, s.Remise);
         SET @n += @@ROWCOUNT;
-        UPDATE l SET LGEDT_PLIEUSE_DATE_IMPRESSION = s.Impression, LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT = s.Affranchissement, LGEDT_PLIEUSE_DATE_REMISE = s.Remise,
-            LGEDT_PLIEUSE_PRIX_AFFRANCHISSEMENT = s.Prix, LGEDT_PLIEUSE_POIDS = s.Poids, LGEDT_PLIEUSE_NB_FEUILLE = s.Feuilles
-        FROM v2.LIGNE_EDITION AS l JOIN #SuiviPlieuse AS s ON s.Type = 'LigneEdition' AND s.IdEdition = l.LGEDT_ID_LGEDT
-        WHERE EXISTS (SELECT l.LGEDT_PLIEUSE_DATE_IMPRESSION, l.LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT, l.LGEDT_PLIEUSE_DATE_REMISE,
-                             l.LGEDT_PLIEUSE_PRIX_AFFRANCHISSEMENT, l.LGEDT_PLIEUSE_POIDS, l.LGEDT_PLIEUSE_NB_FEUILLE
+        UPDATE l SET ImprimeeLe = s.Impression, AffranchieLe = s.Affranchissement, RemiseLe = s.Remise,
+            PrixAffranchissement = s.Prix, Poids = s.Poids, NombreFeuilles = s.Feuilles
+        FROM edi.LigneEdition AS l JOIN #SuiviPlieuse AS s ON s.Type = 'LigneEdition' AND s.IdEdition = l.Id
+        WHERE EXISTS (SELECT l.ImprimeeLe, l.AffranchieLe, l.RemiseLe,
+                             l.PrixAffranchissement, l.Poids, l.NombreFeuilles
                       EXCEPT SELECT s.Impression, s.Affranchissement, s.Remise, s.Prix, s.Poids, s.Feuilles);
         SET @n += @@ROWCOUNT;
         UPDATE i SET Timbre = COALESCE(NULLIF(i.Timbre, ''), s.Timbre), IdPliCip = COALESCE(NULLIF(i.IdPliCip, ''), s.PliCip)
-        FROM edi.LettreRecommandee AS i JOIN v2.DEMANDE_EDITION AS d ON d.DMNED_NUM_LRAR = i.Numero
-        JOIN #SuiviPlieuse AS s ON s.Type = 'DemandeEdition' AND s.IdEdition = d.DMNED_ID_DMNED AND s.IdEnveloppe = i.IdEnveloppe
+        FROM edi.LettreRecommandee AS i JOIN edi.Edition AS d ON d.NumeroRecommande = i.Numero
+        JOIN #SuiviPlieuse AS s ON s.Type = 'DemandeEdition' AND s.IdEdition = d.Id AND s.IdEnveloppe = i.IdEnveloppe
         WHERE i.TypeLettre = 'CIPREMIUM_LRAR'
           AND ((NULLIF(i.Timbre, '') IS NULL AND s.Timbre <> '') OR (NULLIF(i.IdPliCip, '') IS NULL AND s.PliCip <> ''));
         SELECT DISTINCT i.Numero AS LRARI_NUM_LRAR, i.ModeTraitement AS LRARI_MODE_TRAITEMENT, @n
-        FROM #SuiviPlieuse AS s JOIN v2.DEMANDE_EDITION AS d ON s.Type = 'DemandeEdition' AND d.DMNED_ID_DMNED = s.IdEdition
-        JOIN edi.LettreRecommandee AS i ON i.Numero = d.DMNED_NUM_LRAR AND i.IdEnveloppe = s.IdEnveloppe
+        FROM #SuiviPlieuse AS s JOIN edi.Edition AS d ON s.Type = 'DemandeEdition' AND d.Id = s.IdEdition
+        JOIN edi.LettreRecommandee AS i ON i.Numero = d.NumeroRecommande AND i.IdEnveloppe = s.IdEnveloppe
         WHERE i.TypeLettre = 'CIPREMIUM_LRAR' AND ISNULL(i.ModeTraitement, '') <> 'SURV'
           AND (i.ModeTraitement IS NULL OR i.Numero IN (SELECT Numero FROM @lettres))
         UNION ALL SELECT NULL, NULL, @n;

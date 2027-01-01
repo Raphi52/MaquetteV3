@@ -8,36 +8,12 @@ internal static class BancEnveloppes
 {
     // Colonnes du circuit réel de validation. BaseDocuments.cs:119-190 et ReglesRec001.cs:29 (c0cf8be3).
     private const string Jeu = """
-        CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) PRIMARY KEY, PRMED_LIBELLE varchar(100),
-            PRMED_RECTO_VERSO bit, PRMED_CODE_PROCESSUS varchar(40), PRMED_CODE_MAQUETTE varchar(40),
-            PRMED_TYPE_GENERATION varchar(15), PRMED_TYPE_PAPIER varchar(10));
-        INSERT v2.PARAMETRE_EDITION VALUES ('LOT2_ETAT_END_RSM','Etat',1,'ETAT_ENDETTEMENT','LOT2_ETAT_END_RSM','FUSION_RIG','SECURISE');
+        INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_CODE_PROCESSUS, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_TYPE_PAPIER) VALUES ('LOT2_ETAT_END_RSM','Etat',1,'ETAT_ENDETTEMENT','LOT2_ETAT_END_RSM','FUSION_RIG','SECURISE');
         CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35));
-        CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY PRIMARY KEY, INFDS_TRANSMISSION varchar(3),
-            INFDS_NOM_DESTINATAIRE varchar(255), INFDS_BLOC_ADRESSE varchar(800), INFDS_CODE_POSTAL varchar(9), INFDS_LOCALITE_POSTALE varchar(35));
-        CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY PRIMARY KEY, LGEDT_ID_DMND int,
-            LGEDT_CODE_MODELE_DOC varchar(50), LGEDT_TRANSMISSION varchar(3), LGEDT_NUM_ORDRE smallint, LGEDT_NOMBRE smallint,
-            LGEDT_ETAT_EDT char(1), LGEDT_ETAT char(1), LGEDT_ETAT_TRS char(1), LGEDT_SCEAU varchar(100),
-            LGEDT_IMP_BAC varchar(20), LGEDT_DESTINATION_PHYSIQUE varchar(255), LGEDT_RECTO_VERSO bit, LGEDT_ID_INFDS int, LGEDT_ID_UTLST int);
-        CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY PRIMARY KEY, DMNED_ID_DMND int NOT NULL,
-            DMNED_DATE_CREATION datetime, DMNED_PHASE_TRAITEMENT varchar(10), DMNED_LIBELLE_DOCUMENT varchar(255),
-            DMNED_CODE_MAQUETTE varchar(40), DMNED_TYPE_PAPIER varchar(10), DMNED_NOMBRE_EXEMPLAIRE smallint,
-            DMNED_ID_LGEDT int, DMNED_CODE_PROCESSUS varchar(40), DMNED_TYPE_GENERATION varchar(32),
-            DMNED_PARAMETRE_GENERATION varchar(max), DMNED_CODE_ENTITE_SOURCE varchar(16), DMNED_VALEUR_ID_SOURCE varchar(40),
-            DMNED_LIBELLE_SOURCE varchar(max), DMNED_LES_NUMEROS varchar(128), DMNED_DESIGNATION_DESTINATAIRE varchar(255),
-            DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800), DMNED_IMPRIMANTE varchar(255), DMNED_LOT varchar(255),
-            DMNED_NUM_GROUPE varchar(40), DMNED_IMPRESSION bit, DMNED_EMAIL_TYPE varchar(40), DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000));
-        CREATE TABLE v2.LOT (LOT_NOM varchar(255) PRIMARY KEY, LOT_NOM_IMPRIMANTE varchar(255));
         -- BaseDocuments.cs:158-163,193-195. Aucune relève de la file sur cette base jetable.
-        CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY PRIMARY KEY, DMEEE_ID_DMNED int NOT NULL,
-            DMEEE_TYPE varchar(40) NOT NULL, DMEEE_SUJET varchar(200) NOT NULL, DMEEE_CORPS varchar(4000) NOT NULL,
-            DMEEE_FROM varchar(200), DMEEE_COPY_TO varchar(max), DMEEE_CORPS_HTML bit NOT NULL, DMEEE_TO varchar(max),
-            DMEEE_DATE_CREATION datetime NOT NULL, DMEEE_DATE_ENVOI datetime, DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL);
         INSERT soc.ModeleMessage (Type,Sujet,Corps,CorpsHtml,Lot1,UtilisableEnSaisie)
             VALUES ('RCS','Etat','Test',0,1,1), ('RCS_LETTRE','Lettre','Test',0,1,1);
-        INSERT v2.LOT VALUES ('FILE_BANC','IMP_TEST');
-        CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40) PRIMARY KEY, GPIMP_NOM_LOT varchar(255),
-            GPIMP_DATE_DEBUT datetime, GPIMP_DATE_FIN datetime, GPIMP_NOM_IMPRIMANTE varchar(255), GPIMP_PHASE_TRAITEMENT varchar(10));
+        INSERT jeu.LotV2 (LOT_NOM, LOT_NOM_IMPRIMANTE) VALUES ('FILE_BANC','IMP_TEST');
         INSERT num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD',YEAR(GETDATE()),'LAQC',2,'D',5,1);
         IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
         INSERT soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE','Signature','Signature'),
@@ -59,7 +35,7 @@ internal static class BancEnveloppes
         INSERT INTO jeu.Demande (Id,NumeroDemande,Etat,EstEnCours,CodeFonction,IdDossier,NumeroIndicatif)
             SELECT CMDWB_ID_DMND,CONCAT('D',CMDWB_ID_DMND),'V',0,'CMD_WEB',d.Id,d.NumeroGestion
             FROM jeu.CommandeWebV2 CROSS JOIN rcs.Dossier d;
-        INSERT v2.DEMANDE_EDITION (DMNED_ID_DMND,DMNED_CODE_MAQUETTE) VALUES (106,'EXISTANTE');
+        INSERT jeu.DemandeEditionV2 (DMNED_ID_DMND,DMNED_CODE_MAQUETTE) VALUES (106,'EXISTANTE');
         """;
 
     public static async Task JouerAsync(Action<bool, string> exiger, string racine)
@@ -106,43 +82,43 @@ internal static class BancEnveloppes
         await db.Sql("UPDATE soc.Compte SET Desactive=0");
         await db.Sql("UPDATE soc.Reglage SET Valeur='ABSENTE', AuteurModif='BANC', DateModif=GETDATE() WHERE Code='REQUI_FILE_AMITEL'");
         exiger(!(await Envoyer(1)).Fait && await db.Sql("SELECT COUNT(*) FROM rcs.DemandeLiee") is 11 &&
-            await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 1, "file absente, aucune demande mère ni édition partielle");
+            await db.Sql("SELECT COUNT(*) FROM jeu.DemandeEditionV2") is 1, "file absente, aucune demande mère ni édition partielle");
         await db.Sql("UPDATE soc.Reglage SET Valeur='FILE_BANC', AuteurModif='BANC', DateModif=GETDATE() WHERE Code='REQUI_FILE_AMITEL'");
         var resultats = await Task.WhenAll(Envoyer(1), Envoyer(2));
         exiger(resultats.Count(x => x.Fait) == 1 && resultats.Single(x => x.Fait) is { Avertissement:true, Ids:["1","2"] } ok &&
             ok.Message.Contains("en file", StringComparison.OrdinalIgnoreCase) && ok.Message.Contains("7"),
             "deux appels concurrents, une seule mise en file : " + string.Join(" / ", resultats.Select(x => x.Message)));
         exiger(await Lire() is { Pretes:0, EditionsEnFile:3, PeutEnvoyer:false, SansPieces:1, RestentATraiter:2 }, "statut relu après mise en file");
-        exiger(!(await Envoyer(2)).Fait && await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 4,
+        exiger(!(await Envoyer(2)).Fait && await db.Sql("SELECT COUNT(*) FROM jeu.DemandeEditionV2") is 4,
             "répétition sans duplication de la lettre ni des deux pièces");
         exiger(await db.Sql("""
-            SELECT COUNT(*) FROM rcs.DemandeLiee d JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND=d.IdDemandeMere
+            SELECT COUNT(*) FROM rcs.DemandeLiee d JOIN jeu.DemandeEditionV2 e ON e.DMNED_ID_DMND=d.IdDemandeMere
             WHERE e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP' AND d.Id IN (101,102)
             """) is 2 && await db.Sql("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE IdDemandeMere IS NOT NULL") is 2,
             "une lettre sur la demande mère des deux seules commandes prêtes");
         // RigV3Desktop daf4571d, EcritureCommandesWeb.cs:486-497,511-524,535-537.
         exiger(await db.Sql("""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION e
-            JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
-            JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
+            SELECT COUNT(*) FROM jeu.DemandeEditionV2 e
+            JOIN jeu.LigneEditionV2 l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
+            JOIN jeu.InfoDestinataireV2 i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
             WHERE e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP' AND e.DMNED_DESIGNATION_DESTINATAIRE='NOM FLUX'
               AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE='NOM FLUX|BAT B|7 voie hors liste|LES PRES BP 42|38001 HORS LISTE'
               AND i.INFDS_BLOC_ADRESSE=e.DMNED_BLOC_ADRESSE_DESTINATAIRE
               AND i.INFDS_CODE_POSTAL='38001' AND i.INFDS_LOCALITE_POSTALE='HORS LISTE'
             """) is 1, "adresse corrigée inscrite sur la lettre du groupe et sa fiche destinataire");
         exiger(await db.Sql("""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM'
+            SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM'
               AND DMNED_LOT='FILE_BANC' AND DMNED_NUM_GROUPE IS NOT NULL
               AND ((DMNED_ID_DMND=101 AND DMNED_NOMBRE_EXEMPLAIRE=2
                     AND DMNED_BLOC_ADRESSE_DESTINATAIRE='NOM FLUX|BAT B|7 voie hors liste|LES PRES BP 42|38001 HORS LISTE')
                 OR (DMNED_ID_DMND=102 AND DMNED_NOMBRE_EXEMPLAIRE=1
                     AND DMNED_BLOC_ADRESSE_DESTINATAIRE='NOM FLUX|ETAGE 1|2 RUE DU FLUX|38000 GRENOBLE'))
-            """) is 2 && await db.Sql("SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION") is 1,
+            """) is 2 && await db.Sql("SELECT COUNT(*) FROM jeu.GroupeImpressionV2") is 1,
             "pièces, destinataire, quantités et groupe d'impression relus en base");
         exiger(await db.Sql("""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_DATE_ENVOI IS NULL
+            SELECT COUNT(*) FROM jeu.CourrielPrepareV2 WHERE DMEEE_DATE_ENVOI IS NULL
             AND DMEEE_TO IN ('lettre1@example.invalid','piece1@example.invalid','piece2@example.invalid')
-            """) is 3 && await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL") is 3,
+            """) is 3 && await db.Sql("SELECT COUNT(*) FROM jeu.CourrielPrepareV2") is 3,
             "courriels de la seule lettre et des deux pièces en file, aucune date d'expédition");
         exiger(await db.Sql("SELECT COUNT(*) FROM jeu.CommandeWebV2 WHERE CMDWB_ETAT IN ('A','T','R')") is 3 &&
             await db.Sql("SELECT COUNT(*) FROM rec.EditionCommandeWeb WHERE IdCommande IN (8,10)") is 2,
@@ -159,8 +135,8 @@ internal static class BancEnveloppes
             await EcritureCommandesWeb.LireEnveloppeAsync(cn,db.Agent,g,8,default) is null,
             "conflit ligne et flux du second membre, pli refusé par les deux entrées, y compris en automatique");
         exiger(await db.Sql("SELECT COUNT(*) FROM rcs.DemandeLiee") is 12 &&
-            await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 4 &&
-            await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL") is 3 &&
+            await db.Sql("SELECT COUNT(*) FROM jeu.DemandeEditionV2") is 4 &&
+            await db.Sql("SELECT COUNT(*) FROM jeu.CourrielPrepareV2") is 3 &&
             await db.Sql("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Id IN (108,110) AND IdDemandeMere IS NULL") is 2 &&
             await db.Sql("SELECT COUNT(*) FROM rec.EditionCommandeWeb WHERE IdCommande IN (8,10)") is 2,
             "aucune mise en file indue, aucun rattachement, les deux choix restent intacts");

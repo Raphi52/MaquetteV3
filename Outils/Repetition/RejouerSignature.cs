@@ -246,7 +246,7 @@ internal static partial class RejouerFormalite
                 SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_SURVENU = 1 AND EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
                 ORDER BY EVNPR_CODE_EVE_PRO
                 """, ("@d", fille["DMND_ID_DMND"]));
-            var evenementsV3 = await LireAsync(v3, "SELECT * FROM {EVENEMENT_PROCEDURE} WHERE EVNPR_SURVENU = 1 AND EVNPR_ID_EVNPR > @e AND (EVNPR_ID_INSTN = @i OR EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')) ORDER BY EVNPR_CODE_EVE_PRO",
+            var evenementsV3 = await LireAsync(v3, "SELECT * FROM {EVENEMENT_PROCEDURE} WHERE EVNPR_SURVENU = 1 AND EVNPR_ID_EVNPR > @e AND (EVNPR_ID_INSTN = @i OR EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')) ORDER BY EVNPR_CODE_EVE_PRO",
                 ("@e", borne["e"]), ("@i", instance), ("@d", neuve["DMND_ID_DMND"]));
             if (evenementsV2.Count == 0) { sortie.WriteLine("  EVENEMENT_PROCEDURE : aucun courrier ne cite d'evenement en V2, non compare"); }
             else ecarts += await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", evenementsV2, evenementsV3, sortie);

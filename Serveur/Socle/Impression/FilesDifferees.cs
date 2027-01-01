@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.Impression;
 
 /// <summary>
 /// SED-004 -- ACCUMULER DES DOCUMENTS DANS UNE FILE ET L'IMPRIMER EN UNE FOIS (lot 13 du plan-78e3a1ea). Une « file » est un lot differe de RIG v2
-/// (v2.LOT, LOT_DIRECT = 0) et son groupe d'impression OUVERT (v2.GROUPE_IMPRESSION, GPIMP_DATE_FIN NULL) : les editions a imprimer y
+/// (edi.FileImpression, EstDirecte = 0) et son groupe d'impression OUVERT (edi.Impression, FinieLe NULL) : les editions a imprimer y
 /// s'accumulent (DMNED_NUM_GROUPE), puis la file est cloturee et part en un seul envoi.
 ///
 /// SOURCES (ancien RIG) :
@@ -46,8 +46,8 @@ internal static class FilesDifferees
             cmd.Parameters.AddWithValue("@plafond", plafond);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
-                lots.Add((Texte(r, "GPIMP_NUM_GROUPE"), Texte(r, "LOT_NOM"), Texte(r, "GPIMP_NOM_IMPRIMANTE"),
-                          r["GPIMP_DATE_DEBUT"] is DateTime d ? d : null, Convert.ToInt32(r["NB"], CultureInfo.InvariantCulture),
+                lots.Add((Texte(r, "NumeroGroupe"), Texte(r, "Lot"), Texte(r, "NomImprimante"),
+                          r["DebuteeLe"] is DateTime d ? d : null, Convert.ToInt32(r["NB"], CultureInfo.InvariantCulture),
                           r["NonImprimes"] is DBNull ? 0 : Convert.ToInt32(r["NonImprimes"], CultureInfo.InvariantCulture)));
         }
         var detail = new Dictionary<string, List<DocumentEnFile>>(StringComparer.Ordinal);
@@ -58,18 +58,18 @@ internal static class FilesDifferees
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
             {
-                var id = Convert.ToInt32(r["DMNED_ID_DMNED"], CultureInfo.InvariantCulture);
-                var libelle = Texte(r, "DMNED_LIBELLE_DOCUMENT");
-                int? exemplaires = r["DMNED_NOMBRE_EXEMPLAIRE"] is DBNull ? null : Convert.ToInt32(r["DMNED_NOMBRE_EXEMPLAIRE"], CultureInfo.InvariantCulture);
-                var groupe = Texte(r, "GPIMP_NUM_GROUPE");
+                var id = Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture);
+                var libelle = Texte(r, "LibelleDocument");
+                int? exemplaires = r["NombreExemplaires"] is DBNull ? null : Convert.ToInt32(r["NombreExemplaires"], CultureInfo.InvariantCulture);
+                var groupe = Texte(r, "NumeroGroupe");
                 if (!detail.TryGetValue(groupe, out var liste)) detail[groupe] = liste = [];
-                liste.Add(new DocumentEnFile(id, libelle.Length > 0 ? libelle : $"Document {id}", Texte(r, "DMNED_DESIGNATION_DESTINATAIRE"), exemplaires,
-                                             r["DMNED_IMPRESSION"] is not bool b || b, produits.Contains(id), Texte(r, "DMNED_PHASE_TRAITEMENT")));
+                liste.Add(new DocumentEnFile(id, libelle.Length > 0 ? libelle : $"Document {id}", Texte(r, "NomDestinataire"), exemplaires,
+                                             r["EstImprimee"] is not bool b || b, produits.Contains(id), Texte(r, "Etat")));
             }
         }
         foreach (var l in lots)
             files.Add(new FileImpression(l.Groupe, l.Lot, l.Imprimante, l.Debut, l.Documents, l.Barres, [.. detail.GetValueOrDefault(l.Groupe) ?? []]));
-        return new FilesImpression([.. files], [.. await ListeAsync(cn, "SELECT LOT_NOM FROM v2.LOT WHERE LOT_ACTIF = 1 AND NOT LOT_DIRECT = 1 ORDER BY LOT_NOM", ct)],
+        return new FilesImpression([.. files], [.. await ListeAsync(cn, "SELECT Nom FROM edi.FileImpression WHERE Genre = N'Lot' AND EstActive = 1 AND EstDirecte = 0 ORDER BY Nom", ct)],
                                    [.. await ListeAsync(cn, "SELECT IMPED_NOM_LOGIQUE FROM v2.IMPRIMANTE_EDITION ORDER BY IMPED_NOM_LOGIQUE", ct)]);
     }
 
@@ -78,8 +78,8 @@ internal static class FilesDifferees
     {
         var ids = new HashSet<int>();
         await using var cmd = new SqlCommand("""
-            SELECT e.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS e JOIN v2.GROUPE_IMPRESSION AS g ON g.GPIMP_NUM_GROUPE = e.DMNED_NUM_GROUPE
-            WHERE g.GPIMP_DATE_FIN IS NULL AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL
+            SELECT e.Id FROM edi.Edition AS e JOIN edi.Impression AS g ON g.NumeroGroupe = e.NumeroGroupe
+            WHERE g.FinieLe IS NULL AND e.NumeroDocument IS NOT NULL
             """, cn);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
@@ -107,8 +107,7 @@ internal static class FilesDifferees
         string lot, imprimanteLot;
         bool direct, actif;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) LOT_NOM, CONVERT(bit, ISNULL(LOT_DIRECT, 0)), CONVERT(bit, ISNULL(LOT_ACTIF, 0)), ISNULL(LOT_NOM_IMPRIMANTE, '')
-            FROM v2.LOT WHERE LOT_NOM = @l
+            SELECT Nom, ISNULL(EstDirecte, 0), EstActive, ISNULL(NomImprimante, N'') FROM edi.FileImpression WHERE Genre = N'Lot' AND Nom = @l
             """, ct, new SqlParameter("@l", nomLot)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Le lot « {nomLot} » n'existe pas dans le greffe : rien n'est mis en file.");
@@ -124,10 +123,10 @@ internal static class FilesDifferees
         foreach (var id in ids)
         {
             await using var r = await geste.LireAsync("""
-                SELECT ISNULL(e.DMNED_LIBELLE_DOCUMENT, ''), ISNULL(e.DMNED_PHASE_TRAITEMENT, ''), ISNULL(e.DMNED_NUM_GROUPE, ''),
-                       ISNULL(g.GPIMP_NOM_LOT, ''), ISNULL(e.DMNED_IMPRIMANTE, '')
-                FROM v2.DEMANDE_EDITION AS e WITH (UPDLOCK, ROWLOCK) LEFT JOIN v2.GROUPE_IMPRESSION AS g ON g.GPIMP_NUM_GROUPE = e.DMNED_NUM_GROUPE
-                WHERE e.DMNED_ID_DMNED = @id
+                SELECT ISNULL(e.LibelleDocument, ''), ISNULL(e.Etat, ''), ISNULL(e.NumeroGroupe, ''),
+                       ISNULL((SELECT l.Nom FROM edi.FileImpression AS l WHERE l.Id = g.IdFileImpression), N''), ISNULL(e.NomImprimante, '')
+                FROM edi.Edition AS e WITH (UPDLOCK, ROWLOCK) LEFT JOIN edi.Impression AS g ON g.NumeroGroupe = e.NumeroGroupe
+                WHERE e.Id = @id
                 """, ct, new SqlParameter("@id", id));
             var cle = id.ToString(CultureInfo.InvariantCulture);
             if (!await r.ReadAsync(ct)) { erreurs.Add(IssueGeste.Ligne(cle, $"L'édition {id} n'existe pas dans la base du greffe.")); continue; }
@@ -151,8 +150,8 @@ internal static class FilesDifferees
         foreach (var e in editions)
         {
             await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE_EDITION SET DMNED_LOT = @l, DMNED_IMPRESSION = 1, DMNED_NUM_GROUPE = @g, DMNED_NUM_ORDRE_GROUPE = NULL
-                WHERE DMNED_ID_DMNED = @id
+                UPDATE edi.Edition SET NomFile = @l, EstImprimee = 1, NumeroGroupe = @g, OrdreGroupe = NULL
+                WHERE Id = @id
                 """, ct, new SqlParameter("@l", lot), new SqlParameter("@g", groupe), new SqlParameter("@id", e.Id));
             traces.Add(new TraceGeste("demande", ImprimeurGroupes.Borne($"l'édition « {e.Libelle} »", 120), e.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
                                       new { File = "" }, new { File = lot, Groupe = groupe }));
@@ -165,17 +164,20 @@ internal static class FilesDifferees
     /// <summary>Le groupe en cours du lot <paramref name="lot"/> (GetGroupeImpressionEnCoursParLot), ou un groupe cree (CreateGroupeImpression).</summary>
     internal static async Task<(string Groupe, bool Cree)> GroupeOuvertAsync(GesteEnCours geste, string lot, string imprimante, CancellationToken ct)
     {
+        int file;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) GPIMP_NUM_GROUPE FROM v2.GROUPE_IMPRESSION WITH (UPDLOCK, HOLDLOCK)
-            WHERE GPIMP_PHASE_TRAITEMENT = 'I' AND GPIMP_NOM_LOT = UPPER(@l) AND GPIMP_DATE_FIN IS NULL ORDER BY GPIMP_DATE_DEBUT DESC
+            SELECT TOP (1) l.Id, g.NumeroGroupe FROM edi.FileImpression AS l
+            LEFT JOIN edi.Impression AS g WITH (UPDLOCK, HOLDLOCK) ON g.IdFileImpression = l.Id AND g.Etat = N'I' AND g.FinieLe IS NULL
+            WHERE l.Genre = N'Lot' AND l.Nom = @l ORDER BY g.DebuteeLe DESC
             """, ct, new SqlParameter("@l", lot)))
-            if (await r.ReadAsync(ct)) return (r.GetString(0).Trim(), false);
+        {
+            if (!await r.ReadAsync(ct)) throw new InvalidDataException($"Le lot « {lot} » n'existe pas dans le greffe : rien n'y entre.");
+            if (!r.IsDBNull(1)) return (r.GetString(1).Trim(), false);
+            file = r.GetInt32(0);
+        }
         var numero = Guid.NewGuid().ToString().ToUpperInvariant();
-        await geste.EcrireAsync("""
-            INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_DATE_FIN, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT)
-            VALUES (@g, @l, @d, NULL, @i, 'I')
-            """, ct, new SqlParameter("@g", numero), new SqlParameter("@l", lot.ToUpperInvariant()), new SqlParameter("@d", geste.Maintenant),
-            new SqlParameter("@i", imprimante.Length == 0 ? DBNull.Value : imprimante));
+        await geste.EcrireAsync("INSERT INTO edi.Impression (NumeroGroupe, IdFileImpression, DebuteeLe, NomImprimante) VALUES (@g, @f, @d, @i)", ct, new SqlParameter("@g", numero),
+            new SqlParameter("@f", file), new SqlParameter("@d", geste.Maintenant), new SqlParameter("@i", imprimante.Length == 0 ? DBNull.Value : imprimante));
         return (numero, true);
     }
 
@@ -190,7 +192,7 @@ internal static class FilesDifferees
         var saisie = (demande.Imprimante ?? "").Trim();
         string lot = "", imprimanteGroupe = "";
         await using (var r = await geste.LireAsync("""
-            SELECT ISNULL(GPIMP_NOM_LOT, ''), ISNULL(GPIMP_NOM_IMPRIMANTE, '') FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = @g
+            SELECT ISNULL(l.Nom, N''), ISNULL(g.NomImprimante, N'') FROM edi.Impression AS g LEFT JOIN edi.FileImpression AS l ON l.Id = g.IdFileImpression WHERE g.NumeroGroupe = @g
             """, ct, new SqlParameter("@g", groupe)))
             if (await r.ReadAsync(ct)) (lot, imprimanteGroupe) = (r.GetString(0).Trim(), r.GetString(1).Trim());
 

@@ -84,7 +84,8 @@ public sealed class BasesDuPassage : IAsyncDisposable
                 SET IDENTITY_INSERT dbo.ADRESSE_BASE OFF;
                 """, ct);
             // Meme cause : une inscription y cite un registre scelle reste sur RIG_DEV (rcs.InscriptionRegistre.IdRegistreAuthentique est une cle depuis RCS-012). Un registre sans dates,
-            // que rien ne montre ni ne continue, le remplace (RIG v2 veut une ligne d'edition differente par registre : un numero negatif, qui n'en vise aucune).
+            // que rien ne montre ni ne continue, le remplace (RIG v2 veut une ligne d'edition differente par registre : une ligne sans contenu ni demande, au numero
+            // negatif ; rcs.RegistreAuthentique.IdLigneEdition est une cle depuis EDI-044, lot 34).
             await ExecuterAsync(bases.ConnexionCopie, """
                 ALTER TABLE dbo.REGISTRE_AUTHENTIQUE NOCHECK CONSTRAINT ALL;
                 SET IDENTITY_INSERT dbo.REGISTRE_AUTHENTIQUE ON;
@@ -92,6 +93,10 @@ public sealed class BasesDuPassage : IAsyncDisposable
                 SELECT DISTINCT i.INSRC_ID_RGAUT, -i.INSRC_ID_RGAUT, 'F', '1', CONCAT('X', i.INSRC_ID_RGAUT) FROM dbo.INSCRIPTION_RCS AS i
                 WHERE i.INSRC_ID_RGAUT IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.REGISTRE_AUTHENTIQUE AS r WHERE r.RGAUT_ID_RGAUT = i.INSRC_ID_RGAUT);
                 SET IDENTITY_INSERT dbo.REGISTRE_AUTHENTIQUE OFF;
+                SET IDENTITY_INSERT dbo.LIGNE_EDITION ON;
+                INSERT dbo.LIGNE_EDITION (LGEDT_ID_LGEDT, LGEDT_CODE_MODELE_DOC, LGEDT_TRANSMISSION, LGEDT_NUM_ORDRE, LGEDT_NOMBRE)
+                SELECT r.RGAUT_ID_LGEDT, 'HORS_COPIE', '', 0, 0 FROM dbo.REGISTRE_AUTHENTIQUE AS r WHERE r.RGAUT_ID_LGEDT < 0;
+                SET IDENTITY_INSERT dbo.LIGNE_EDITION OFF;
                 """, ct);
             // Meme cause (lot 22 du plan-ed72ac5b) : 148 des 223 preventions y citent un dossier du registre et 138 une entreprise restes sur RIG_DEV, ou aucune n'en manque (2 338 preventions, mesure le
             // 31/12/2026). pcol.Prevention en fait des cles : le dossier absent est retire du lien (rien a montrer, comme avant), l'entreprise absente devient une fiche sans contenu.

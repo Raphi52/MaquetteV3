@@ -25,8 +25,8 @@ public static class ActeNumerise
         if (ids.Count == 0) return actes;
         var parametres = new List<(int Edition, int Acte)>();
         await using (var cmd = new SqlCommand($"""
-            SELECT d.DMNED_ID_DMNED, l.LGEDT_TEXTE_PARAMETRE FROM v2.DEMANDE_EDITION AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = d.DMNED_ID_LGEDT
-            WHERE d.DMNED_ID_DMNED IN ({string.Join(", ", ids)}) AND d.DMNED_NUM_DOCUMENT_EDITION IS NULL AND d.DMNED_CODE_MAQUETTE = '{Modele}'
+            SELECT d.Id, l.Parametres FROM edi.Edition AS d JOIN edi.LigneEdition AS l ON l.Id = d.IdLigneEdition
+            WHERE d.Id IN ({string.Join(", ", ids)}) AND d.NumeroDocument IS NULL AND d.CodeMaquette = '{Modele}'
             """, cn))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct))

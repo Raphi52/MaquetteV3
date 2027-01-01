@@ -39,7 +39,7 @@ geste: Agir Liste des remboursements
 ids: 2265301:2265201,2265304:2265201
 resultat: fait
 message: Liste des trop perçus (2 affaires, 65,00 €) dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCGROUPEES' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="65.00"%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'LCGROUPEES' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="65.00"%' => 1
 controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdAffaire IN (2265301, 2265304) AND Montant < 0 => 0
 ---
 # 6. UNE lettre-chèque pour 2265301 (40,00) et 2265304 (25,00) : le numéro = le compteur de BQ22 (4500), l'encaissement de -65,00 (date du
@@ -56,7 +56,7 @@ controle: SELECT COUNT(*) FROM fac.Encaissement WHERE Montant = -65 AND NumeroTi
 controle: SELECT COUNT(*) FROM soc.FileTraitement AS f INNER JOIN fac.Encaissement AS e ON CONVERT(nvarchar(25), e.Id) = JSON_VALUE(f.Charge, '$.Document') WHERE f.Traitement = N'signature-nf525' AND JSON_VALUE(f.Charge, '$.Source') = 'ENCAISSEMENT' AND f.Etat = N'en attente' AND e.Montant = -65 AND e.NumeroTitre = '4500' AND e.ModePaiement = 'L22RBT' => 1
 controle: SELECT COUNT(*) FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE e.NumeroTitre = '4500' AND e.ModePaiement = 'L22RBT' AND v.IdClient = 2265201 AND v.DateVentilation = CAST(CAST(GETDATE() AS date) AS datetime) AND v.IdPayeur IS NULL AND ((v.IdAffaire = 2265301 AND v.Montant = -40) OR (v.IdAffaire = 2265304 AND v.Montant = -25)) => 2
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2265901 => 4501
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'LCGROUPEES' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ22_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%SOIXANTE CINQ EUROS***%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'LCGROUPEES' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ22_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%SOIXANTE CINQ EUROS***%' => 1
 ---
 # 7. Les mêmes affaires, remboursées : plus de trop-perçu, refusées en rouge, rien n'est écrit. Jumeau accepté : bloc 6.
 geste: Agir Virement

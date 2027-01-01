@@ -30,10 +30,10 @@ internal sealed partial class DossierKbis
             FROM rcs.NonInscrit WHERE Id = @id
             """)).FirstOrDefault() is not { } personne) return null;
         var procedures = await Lire("""
-            SELECT p.NumeroProcedure AS Numero, p.Solution AS Solution, p.DateSolution AS DateSolution, p.SecondeSolution AS SecondeSolution, p.DateSecondeSolution AS DateSecondeSolution,
-                   p.MotifCloture AS Cloture, p.DateCloture AS DateCloture, p.DateOuverture AS DateOuverture, p.DateSauvegarde AS DateSauvegarde,
-                   p.DateRetablissementProfessionnel AS DateRetablissement, p.EstNonDiffusable AS EstNonDiffusable, p.EstExterieure AS EstExterieure, p.EstRetenue AS EstRetenue,
-                   p.IdAdresse AS IdAdresse, c.EstArretDiffusion AS ArreteLaDiffusion,
+            SELECT p.NumeroProcedure AS Numero, p.Solution, p.DateSolution, p.SecondeSolution, p.DateSecondeSolution,
+                   p.MotifCloture AS Cloture, p.DateCloture, p.DateOuverture, p.DateSauvegarde,
+                   p.DateRetablissementProfessionnel AS DateRetablissement, p.EstNonDiffusable, p.EstExterieure, p.EstRetenue,
+                   p.IdAdresse, c.EstArretDiffusion AS ArreteLaDiffusion,
                    (SELECT TOP (1) e.DateEvenement FROM pcol.Evenement AS e WHERE e.IdProcedure = p.Id AND e.EstSurvenu = 1
                        AND (e.TypeEvenement LIKE '%1LJIS%' OR e.TypeEvenement LIKE '%1LJS%' OR e.TypeEvenement LIKE '%1LIJIRS%' OR e.TypeEvenement LIKE '%1LJIRS%'
                             OR e.TypeEvenement LIKE '%1LJLS%' OR e.TypeEvenement LIKE '%4RLJ%') ORDER BY e.NumeroOrdre, e.Id) AS DateSimplifiee

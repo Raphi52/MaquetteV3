@@ -44,7 +44,7 @@ controle: SELECT COUNT(*) FROM fac.Encaissement WHERE Montant = -80 AND ModePaie
 controle: SELECT COUNT(*) FROM fac.Ventilation AS v INNER JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement WHERE e.ModePaiement = 'RL22CH' AND v.IdAffaire = 2260301 AND ((v.IdClient = 2260201 AND v.Montant = -50) OR (v.IdClient = 2204204 AND v.Montant = -30)) => 2
 controle: SELECT IdClient FROM fac.Ventilation WHERE Id = 2260103 => 2204204
 controle: SELECT COUNT(*) FROM fac.Encaissement WHERE Id = 2260002 AND Montant = 80 => 1
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'ENCREJET' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Rejet.rpt%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'ENCREJET' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Rejet.rpt%' => 1
 # NF525 (trg_AfterInsertEncaissement de RIG v2, SignatureNf525V2.cs) : la contre-passation entre dans la file, statut 0, datée du geste.
 controle: SELECT COUNT(*) FROM soc.FileTraitement AS f INNER JOIN fac.Encaissement AS e ON CONVERT(nvarchar(25), e.Id) = JSON_VALUE(f.Charge, '$.Document') WHERE f.Traitement = N'signature-nf525' AND JSON_VALUE(f.Charge, '$.Source') = 'ENCAISSEMENT' AND f.Etat = N'en attente' AND f.TraiteLe IS NULL AND f.DeposeLe = e.DateEncaissement AND e.ModePaiement = 'RL22CH' AND e.Montant = -80 => 1
 controle: SELECT COUNT(*) FROM soc.FileTraitement WHERE Traitement = N'signature-nf525' AND JSON_VALUE(Charge, '$.Document') = '2260002' => 0
@@ -91,7 +91,7 @@ geste: Agir Éditer le reçu
 ids: 2260001
 resultat: fait
 message: 1 reçu de provision dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_RECU_PROV.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%ENCMT_ID_ENCMT = 2260001%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_RECU_PROV.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%ENCMT_ID_ENCMT = 2260001%' => 1
 # La trace NF525 de la réédition (lot 23 : TracerJET "156", FrmGestionGene.frm:4399 -> SP_INSERT_JET) : un événement 156 (purgeable) dans soc.EvenementTechnique,
 # au login de l'agent (UTLST_LOGIN = soc.Compte.CompteWindows), sans poste, non signé (le service de certification signe en aval).
 controle: SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Code = 156 AND Detail = N'reedition recu de provision' AND Auteur IN (SELECT CompteWindows FROM soc.Compte) AND Seq IS NULL AND CAST(Instant AS date) = CAST(SYSUTCDATETIME() AS date) => 1
@@ -111,7 +111,7 @@ geste: Agir Éditer l'état de l'affaire
 ids: 2260001,2260002
 resultat: fait
 message: 1 état d'affaire (2260301) dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_Affaire%' AND DMNED_PARAMETRE_GENERATION LIKE '%2260301 AS NUM_AFFAIRE%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_Affaire%' AND DMNED_PARAMETRE_GENERATION LIKE '%2260301 AS NUM_AFFAIRE%' => 1
 ---
 # 12. Le commentaire d'un encaissement DÉJÀ SIGNÉ (2260003, SignatureV2 posé par PROC_GCOM.sql) : écrit, mais il ne revient pas dans la
 # file NF525 (garde « SignatureV2 IS NULL OR SignatureV2 = '' » de trg_AfterInsertEncaissement, ENCAISSEMENT.sql:199-203). Jumeau : bloc 7.
@@ -415,7 +415,7 @@ geste: Agir Éditer l'état de l'affaire
 ids: AFFRE2260303
 resultat: fait
 message: 1 état d'affaire (2260303) dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%2260303 AS NUM_AFFAIRE%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%2260303 AS NUM_AFFAIRE%' => 1
 ---
 # 46. L'ENCAISSEMENT REPRIS (mode PV, lot 23 : FrmSaisieEncmtEvol.frm txtNumTitre_Validate :3562-3612) sans numéro de titre : le titre désigne la
 # provision reprise (fac.ProvisionReprise = ENCAISSEMENT_REPRIS) -- le champ en rouge. Jumeau accepté : bloc 48.

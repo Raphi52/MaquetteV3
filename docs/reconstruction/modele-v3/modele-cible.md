@@ -1943,12 +1943,16 @@ erDiagram
 erDiagram
     rcs_Demande |o--o{ Edition : "IdDemande"
     DestinataireEdition |o--o{ Edition : "IdDestinataire"
-    ModeleEdition |o--o{ Edition : "IdModeleEdition"
-    LettreRecommandee |o--o{ Edition : "IdLettreRecommandee"
-    Impression |o--o{ Edition : "IdImpression"
+    LigneEdition |o--o{ Edition : "IdLigneEdition"
+    Edition |o--o{ Edition : "IdEditionRefaite"
+    rcs_Demande |o--o{ LigneEdition : "IdDemande"
+    DestinataireEdition |o--o{ LigneEdition : "IdDestinataire"
+    Edition |o--o{ LettreRecommandee : "IdEdition"
+    Impression |o--o{ DestinataireEdition : "IdImpression"
     fac_Client |o--o{ DestinataireEdition : "IdClient"
     Edition ||--o{ EditionSuivi : "IdEdition"
-    Edition ||--o{ EditionCourriel : "IdEdition"
+    Edition |o--o{ EditionCourriel : "IdEdition"
+    LigneEdition |o--o{ EditionCourriel : "IdLigneEdition"
     soc_CourrielEnvoye ||--o{ EditionCourriel : "IdCourriel"
     FileImpression |o--o{ Impression : "IdFileImpression"
     Imprimante |o--o{ Impression : "IdImprimante"
@@ -1976,10 +1980,17 @@ erDiagram
     Edition {
         int Id PK
         int IdDemande FK
+        int IdLigneEdition FK
         int IdDestinataire FK
-        int IdModeleEdition FK
-        int IdLettreRecommandee FK
-        int IdImpression FK
+        int IdEditionRefaite FK
+        int IdCourriel FK
+    }
+    LigneEdition {
+        int Id PK
+        int IdDemande FK
+        int IdDestinataire FK
+        int IdCompte FK
+        int IdCourriel FK
     }
     DestinataireEdition {
         int Id PK
@@ -1992,8 +2003,9 @@ erDiagram
     }
     EditionCourriel {
         int Id PK
-        int IdEdition FK, UK
-        int IdCourriel FK, UK
+        int IdEdition FK
+        int IdLigneEdition FK
+        int IdCourriel FK
     }
     Impression {
         int Id PK
@@ -2095,14 +2107,15 @@ erDiagram
 
 | Table | Une ligne = | Clé métier | Liens | Statuts et codes | Ce qui est daté |
 |---|---|---|---|---|---|
-| `edi.Edition` | un document à produire, ou produit, pour un destinataire | — | IdDemande → `rcs.Demande`?, IdDestinataire → `edi.DestinataireEdition`?, IdModeleEdition → `edi.ModeleEdition`?, IdDocument → `doc.Document`?, IdDonnees → `doc.Document`?, IdLettreRecommandee → `edi.LettreRecommandee`?, IdImpression → `edi.Impression`?, IdCompte → `soc.Compte`? | Etat borné (à préparer, prête, imprimée, envoyée, erreur) ; ModeEnvoi ; options d'impression | CreeLe, ProduiteLe, ImpressionPrevueLe |
-| `edi.DestinataireEdition` | le nom et l'adresse écrits sur une édition, figés | — | IdAdresse → `rcs.Adresse`?, IdClient → `fac.Client`? | TypeDestinataire | — |
-| `edi.EditionSuivi` | un événement d'une édition : imprimée, affranchie, envoyée, réimprimée | `IdEdition`, `SurvenuLe` | IdEdition → `edi.Edition` | Nature bornée | SurvenuLe |
-| `edi.EditionCourriel` | le courriel qui a porté une édition | `IdEdition`, `IdCourriel` | IdEdition → `edi.Edition`, IdCourriel → `soc.CourrielEnvoye` | — | — |
-| `edi.Impression` | un paquet imprimé d'un coup | `NumeroGroupe` | IdFileImpression → `edi.FileImpression`?, IdImprimante → `edi.Imprimante`? | Etat borné | DebuteeLe, FinieLe |
-| `edi.FileImpression` | une file où attendent des éditions à imprimer | `Nom` | IdImprimante → `edi.Imprimante`? | EstActive, EstAutomatique | HeureAutomatique |
+| `edi.Edition` | un document à produire, ou produit, pour un destinataire | — | IdDemande → `rcs.Demande`?, IdLigneEdition → `edi.LigneEdition`?, IdDestinataire → `edi.DestinataireEdition`?, IdEditionRefaite → `edi.Edition`?, IdCourriel → `soc.CourrielEnvoye`? | Etat borné (créée, en fabrication, à imprimer, partie, émise, erreur) ; ModeEnvoi ; options d'impression | CreeLe, ImprimeeLe, AffranchieLe, RemiseLe, ImpressionPrevueLe |
+| `edi.LigneEdition` | un document commandé : combien, à qui, par où ; l'édition est ce qui en sort | — | IdDemande → `rcs.Demande`?, IdDestinataire → `edi.DestinataireEdition`?, IdCompte → `soc.Compte`?, IdCourriel → `soc.CourrielEnvoye`? | EtatEdition, EtatTransmission bornés | EditeeLe, TransmiseLe, ImprimeeLe |
+| `edi.DestinataireEdition` | le nom et l'adresse écrits sur une édition, figés | — | IdAdresse → `rcs.Adresse`?, IdClient → `fac.Client`?, IdImpression → `edi.Impression`? | Transmission, TypeAdresse | DateEnTete |
+| `edi.EditionSuivi` | un événement d'une édition dans RIG v2 : validée, réimprimée | — | IdEdition → `edi.Edition` | Nature, Etat bornés | SurvenuLe |
+| `edi.EditionCourriel` | le courriel qui a porté une édition, ou une ligne commandée | — | IdEdition → `edi.Edition`?, IdLigneEdition → `edi.LigneEdition`?, IdCourriel → `soc.CourrielEnvoye`, IdCourrielPrepare → `soc.CourrielEnvoye`? | — | EnvoyeLe |
+| `edi.Impression` | un paquet imprimé d'un coup | `NumeroGroupe` | IdFileImpression → `edi.FileImpression`? | Etat borné | DebuteeLe, FinieLe |
+| `edi.FileImpression` | une file où attendent des éditions à imprimer | `Genre`, `Nom` | — (imprimante : son nom, clé au lot 35) | Genre borné ; EstActive, EstAutomatique | HeureAutomatique |
 | `edi.Imprimante` | une imprimante déclarée | `NomLogique` | — | EstActive | — |
-| `edi.ModeleEdition` | un type d'édition et ses réglages (exemplaires, file, papier) | `Code` | IdMaquette → `edi.Maquette`?, IdFileImpression → `edi.FileImpression`? | FamilleEdition ; EstActif | — |
+| `edi.ModeleEdition` | un type d'édition et ses réglages (exemplaires, file, papier) ; son code le désigne partout | `Code` | — (maquette : son code, clé au lot 35) | EstAuCatalogue | — |
 | `edi.Maquette` | un modèle de courrier repris de RIG v2, jamais modifié : sa page web (896 modèles sur 904 : texte, styles, champs, images) ou son fichier Word (8) | `Code` | IdDocument → `doc.Document`? | Nature bornée | — |
 | `edi.VersionModele` (déjà en place, `EDI-075`) | le texte d'un modèle enregistré dans l'application, sans Word (écran « Modèles de courriers ») ; la V3 fabrique avec la dernière version, la version 1 est `edi.Maquette` | `CodeMaquette`, `Numero` | CodeMaquette → `edi.Maquette` (par son code, tant que la table n'est pas là), IdCompte → `soc.Compte` | — | EnregistreLe |
 | `edi.ModeleCourrier` (déjà en place, `EDI-076`) | un courrier créé dans l'application (page blanche ou copie d'un modèle), qui n'existe que dans la V3 : son texte de départ, le genre de dossier où il s'écrit ; ses versions suivantes sont dans `edi.VersionModele` | `Code` (préfixe `V3_`), `Libelle` | EntiteSource (INSTANCE, PROC_COLL, DOSSIER_RCS), CodeOrigine → `edi.Maquette` (par son code ; vide : page blanche), IdCompte → `soc.Compte` | — | CreeLe, RetireLe (retiré : plus proposé dans les dossiers) |
@@ -2115,7 +2128,7 @@ erDiagram
 | `edi.CourrierJudiciaire` | un courrier proposé par un écran judiciaire | `Code` | IdModeleEdition → `edi.ModeleEdition` | EstActif | — |
 | `edi.VariableEdition` | une valeur tapée pour une édition en préparation | `IdDemande`, `Nom` | IdDemande → `rcs.Demande` | — | — |
 | `edi.DestinatairePrevu` | la liste des destinataires choisis pour une instance, une procédure, une prévention ou une mesure (une seule) | `IdV2` | IdInstance → `pcol.Instance`?, IdProcedure → `pcol.ProcedureCollective`?, IdPrevention → `pcol.Prevention`?, IdMesure → `pcol.Mesure`? | Destinataires en JSON | — |
-| `edi.LettreRecommandee` | une lettre recommandée, par son numéro de La Poste, et son retour | `NumeroRecommande` | IdAction → `rcs.Action`?, IdDossier → `rcs.Dossier`?, IdAdresse → `rcs.Adresse`? | TypeRetourRecommande ; ModeTraitement ; EstAvecAccuse | DateEnvoi, DateRetour |
+| `edi.LettreRecommandee` | une lettre recommandée, par son numéro de La Poste, et son retour | `NumeroRecommande` | IdEdition → `edi.Edition`?, IdAction → `rcs.Action`?, IdDossier → `rcs.Dossier`?, IdAdresse → `rcs.Adresse`? | TypeRetourRecommande ; ModeTraitement ; EstAvecAccuse | DateEnvoi, DateRetour |
 | `edi.StatutRecommande` | un statut reçu de La Poste | `IdLettreRecommandee`, `DateStatut` | IdLettreRecommandee → `edi.LettreRecommandee` | CodeStatutPoste | DateStatut, RecuLe |
 | `edi.EnvoiCoffre` | un document déposé au coffre d'un mandataire et son suivi | `IdentifiantDepot` | IdMandataireJudiciaire → `pcol.MandataireJudiciaire`?, IdDocument → `doc.Document`?, IdInstance → `pcol.Instance`?, IdProcedure → `pcol.ProcedureCollective`? | TypeEnvoiCoffre ; Etat borné | DeposeLe, RecuLe, LuLe |
 | `edi.EnvoiCoffreEdition` | une édition contenue dans un envoi au coffre | `IdEnvoiCoffre`, `IdEdition` | IdEnvoiCoffre → `edi.EnvoiCoffre`, IdEdition → `edi.Edition` | — | — |
@@ -2125,7 +2138,8 @@ erDiagram
 
 | Cible principale | Tables V2 | Ce que ça apporte | Fichiers |
 |---|---|---|---:|
-| `edi.Edition` | `DEMANDE_EDITION`, `LIGNE_EDITION`, `DEMANDE_EDITION_IMPRESSION_DIFFEREE` | Un document à produire pour un destinataire : la V2 en a deux générations (lot 1, lot 2) encore écrites toutes les deux en 2026. Une seule table, avec ses 56 lecteurs. | 65 |
+| `edi.Edition` | `DEMANDE_EDITION`, `DEMANDE_EDITION_IMPRESSION_DIFFEREE` | Un document à produire pour un destinataire, avec ses 56 lecteurs (lot 34 : `editions-modele.md`). | 65 |
+| `edi.LigneEdition` | `LIGNE_EDITION` | Ce qui est commandé : l'édition est le document produit, qui désigne sa ligne. Deux objets reliés, pas deux générations du même. | 20 |
 | `edi.DestinataireEdition` | `INFO_DESTINATAIRE` | À qui l'édition est adressée : nom et bloc d'adresse figés tels qu'envoyés. DEMANDE_EDITION porte les mêmes en colonnes. | 11 |
 | `edi.EditionSuivi` | `DEMANDE_EDITION_HISTO`, `DEMANDE_EDITION_IMPRESSION_SUPPLEMENTAIRE` | Réimpression d'une édition (11 lignes) : un événement de son suivi. | 0 |
 | `edi.EditionCourriel` | `DEMANDE_EDITION_EMAIL_HISTO`, `LIGNE_EDITION_EMAIL_HISTO` | Lien entre une édition et le courriel qui l'a portée. | 1 |

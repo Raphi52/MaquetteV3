@@ -53,8 +53,8 @@ public static class AlertesCommandesWeb
             if (p.N("Flux") is not { } flux)
             {
                 var demande = (await LigneKbis.LireAsync(baseGreffe, null, """
-                    SELECT TOP (1) m.NumeroDemande AS Numero FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS m ON m.Id = l.LGEDT_ID_DMND
-                    WHERE m.IdDossier = @s AND m.CodeFonction = 'CMD_WEB' AND CONCAT(l.LGEDT_TEXTE_PARAMETRE, ';') LIKE @p ORDER BY l.LGEDT_ID_LGEDT DESC
+                    SELECT TOP (1) m.NumeroDemande AS Numero FROM edi.LigneEdition AS l JOIN rcs.DemandeLiee AS m ON m.Id = l.IdDemande
+                    WHERE m.IdDossier = @s AND m.CodeFonction = 'CMD_WEB' AND CONCAT(l.Parametres, ';') LIKE @p ORDER BY l.Id DESC
                     """, ct, ("@s", p.N("Dossier") ?? 0), ("@p", $"%idActeDepose={id.ToString(CultureInfo.InvariantCulture)};%"))).FirstOrDefault()?.T("Numero").Trim();
                 if (demande is null) { await NoterAsync(baseGreffe, id, null, ct); continue; }
                 alertes.Add(Courriel(id, true, $"Traitement de {acte} du dossier {dossier} pour le greffe {greffe}/{nomGreffe}",

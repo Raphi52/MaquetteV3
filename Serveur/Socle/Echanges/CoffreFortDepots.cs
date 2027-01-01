@@ -34,8 +34,8 @@ public static class DepotsCoffreFort
     // ================================================================================================= 1. CREER
 
     private const string Dues = """
-        FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ENVOI_AU_COFFRE = 1 AND ISNULL(e.DMNED_ENVOI_PAR_MAIL, 0) = 0 AND e.DMNED_BATCH_POST_EDITION IS NULL AND e.DMNED_ID_DMND IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = e.DMNED_ID_DMND AND x.DMNED_ENVOI_AU_COFFRE = 1 AND ISNULL(x.DMNED_PHASE_TRAITEMENT, '') <> 'E')
+        FROM edi.Edition AS e WHERE e.EstEnvoyeeAuCoffre = 1 AND ISNULL(e.EstEnvoyeeParCourriel, 0) = 0 AND e.TraitementSuivant IS NULL AND e.IdDemande IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM edi.Edition AS x WHERE x.IdDemande = e.IdDemande AND x.EstEnvoyeeAuCoffre = 1 AND ISNULL(x.Etat, '') <> 'E')
         """;
 
     private sealed record Edition(int Id, string Nature, string? Coffre, string Designation, string? Source, string? IdSource, string? Destinataire, string? IdDestinataire, string Libelle, DateTime? Generee, string? Agent)
@@ -47,7 +47,7 @@ public static class DepotsCoffreFort
     public static async Task<(int Crees, int Relances, IReadOnlyList<string> ADire)> CreerAsync(SqlConnection baseGreffe, string greffe, DistributeurNumeros numeros, Func<DateTime> maintenant, CancellationToken ct)
     {
         var (crees, relances, aDire) = (0, 0, new List<string>());
-        foreach (var demande in await IdsAsync(baseGreffe, $"SELECT DISTINCT TOP ({Demandes}) e.DMNED_ID_DMND {Dues} ORDER BY e.DMNED_ID_DMND", ct))
+        foreach (var demande in await IdsAsync(baseGreffe, $"SELECT DISTINCT TOP ({Demandes}) e.IdDemande {Dues} ORDER BY e.IdDemande", ct))
         {
             var groupes = new List<List<Edition>>();
             await using (var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct))
@@ -55,10 +55,10 @@ public static class DepotsCoffreFort
                 var geste = MessagesExtelia.Geste(baseGreffe, tx, maintenant(), numeros);
                 var editions = new List<Edition>();
                 await using (var r = await geste.LireAsync("""
-                    SELECT DMNED_ID_DMNED, DMNED_CODE_CFECP, DMNED_NOM_COFFRE_FORT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, DMNED_CODE_ENTITE_DESTINATAIRE,
-                           DMNED_VALEUR_ID_DESTINATAIRE, DMNED_LIBELLE_DOCUMENT, DMNED_DATE_PRE_GENERATION, DMNED_UTILISATEUR
-                    FROM v2.DEMANDE_EDITION WITH (UPDLOCK) WHERE DMNED_ID_DMND = @d AND DMNED_ENVOI_AU_COFFRE = 1 AND ISNULL(DMNED_ENVOI_PAR_MAIL, 0) = 0 AND DMNED_BATCH_POST_EDITION IS NULL AND DMNED_PHASE_TRAITEMENT = 'E'
-                    ORDER BY DMNED_ID_DMNED
+                    SELECT Id AS Id, CodePieceCoffre AS CodePieceCoffre, NomCoffre AS NomCoffre, NomDestinataire AS NomDestinataire, EntiteSource AS EntiteSource, ValeurSource AS ValeurSource, EntiteDestinataire AS EntiteDestinataire,
+                           ValeurDestinataire AS ValeurDestinataire, LibelleDocument AS LibelleDocument, PreGenereeLe AS PreGenereeLe, CreePar AS CreePar
+                    FROM edi.Edition WITH (UPDLOCK) WHERE IdDemande = @d AND EstEnvoyeeAuCoffre = 1 AND ISNULL(EstEnvoyeeParCourriel, 0) = 0 AND TraitementSuivant IS NULL AND Etat = 'E'
+                    ORDER BY Id
                     """, ct, new SqlParameter("@d", demande)))
                     while (await r.ReadAsync(ct))
                     {
@@ -81,7 +81,7 @@ public static class DepotsCoffreFort
                         """, ct, new SqlParameter("@le", geste.Maintenant), new SqlParameter("@qui", (object?)lue.Agent ?? DBNull.Value), new SqlParameter("@n", lue.Nature), new SqlParameter("@e", lue.Id));
                     if (repris > 0)
                     {
-                        await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_ENVOI_AU_COFFRE = 0, DMNED_CODE_CFECP = @n WHERE DMNED_ID_DMNED = @e", ct, new SqlParameter("@n", lue.Nature), new SqlParameter("@e", lue.Id));
+                        await geste.EcrireAsync("UPDATE edi.Edition SET EstEnvoyeeAuCoffre = 0, CodePieceCoffre = @n WHERE Id = @e", ct, new SqlParameter("@n", lue.Nature), new SqlParameter("@e", lue.Id));
                         relances += repris;
                         continue;
                     }
@@ -127,7 +127,7 @@ public static class DepotsCoffreFort
     private static async Task EnErreurAsync(GesteEnCours geste, IEnumerable<Edition> editions, CancellationToken ct)
     {
         foreach (var e in editions)
-            await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = @p, DMNED_CODE_CFECP = @n WHERE DMNED_ID_DMNED = @e AND DMNED_ENVOI_AU_COFFRE = 1", ct,
+            await geste.EcrireAsync("UPDATE edi.Edition SET Etat = @p, CodePieceCoffre = @n WHERE Id = @e AND EstEnvoyeeAuCoffre = 1", ct,
                 new SqlParameter("@p", PhaseErreur), new SqlParameter("@n", e.Nature), new SqlParameter("@e", e.Id));
     }
 
@@ -149,7 +149,7 @@ public static class DepotsCoffreFort
         foreach (var x in groupe)
         {
             await geste.InsererAsync("v2.DEMAT_CFEC_DMNED", "DCNED_ID_DCNED", new Dictionary<string, object?> { ["DCNED_ID_DMNED"] = x.Id, ["DCNED_ID_CFEC"] = depot }, ct);
-            if (await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_ENVOI_AU_COFFRE = 0, DMNED_CODE_CFECP = @n WHERE DMNED_ID_DMNED = @e AND DMNED_ENVOI_AU_COFFRE = 1", ct,
+            if (await geste.EcrireAsync("UPDATE edi.Edition SET EstEnvoyeeAuCoffre = 0, CodePieceCoffre = @n WHERE Id = @e AND EstEnvoyeeAuCoffre = 1", ct,
                     new SqlParameter("@n", x.Nature), new SqlParameter("@e", x.Id)) != 1)
                 throw new InvalidOperationException($"l'édition {x.Id} vient d'être déposée ou retirée par un autre poste");
         }
@@ -342,7 +342,7 @@ public static class DepotsCoffreFort
             {
                 var editions = new List<(string?, string?)>();
                 await using (var r = await geste.LireAsync("""
-                    SELECT e.DMNED_CODE_ENTITE_SOURCE, e.DMNED_VALEUR_ID_SOURCE FROM v2.DEMAT_CFEC_DMNED AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = l.DCNED_ID_DMNED WHERE l.DCNED_ID_CFEC = @c
+                    SELECT e.EntiteSource, e.ValeurSource FROM v2.DEMAT_CFEC_DMNED AS l JOIN edi.Edition AS e ON e.Id = l.DCNED_ID_DMNED WHERE l.DCNED_ID_CFEC = @c
                     """, ct, new SqlParameter("@c", d.Id)))
                     while (await r.ReadAsync(ct)) editions.Add(((r[0] as string)?.Trim(), (r[1] as string)?.Trim()));
                 if (editions is [("DEPOT_PC", { } source)])
@@ -374,7 +374,7 @@ public static class DepotsCoffreFort
             return await CibleAsync(geste, AffaireDEvenement + "@n", "", d.IdEntite, ct) is { } a ? (await NomEtRoleAsync(geste, a, ct))?.Nom : null;
         if (d.TypeEntite != "EDITION")
             return await AffaireAsync(geste, "DECISION_JUD", d.IdEntite.ToString(CultureInfo.InvariantCulture), false, ct) is { } i ? (await NomEtRoleAsync(geste, i, ct))?.Nom : NomInconnu;
-        var edition = await LigneAsync(geste, "SELECT DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @e", ct, new SqlParameter("@e", d.IdEntite));
+        var edition = await LigneAsync(geste, "SELECT EntiteSource AS EntiteSource, ValeurSource AS ValeurSource FROM edi.Edition WHERE Id = @e", ct, new SqlParameter("@e", d.IdEntite));
         if (edition?[0] is not string code || edition[1] is not string valeur) return null;
         if (code == "AUDIENCE")
             return await LigneAsync(geste, "SELECT EstAudience, DateAudience, Heure FROM pcol.Audience WHERE Id = TRY_CONVERT(int, @v)", ct, new SqlParameter("@v", valeur)) is { } au
@@ -514,7 +514,7 @@ public static class DepotsCoffreFort
         }
         var editions = new List<(string?, string?)>();
         await using (var r = await geste.LireAsync("""
-            SELECT e.DMNED_NUM_DOCUMENT_EDITION, e.DMNED_PARAMETRAGE_COPIE_CONFORME FROM v2.DEMAT_CFEC_DMNED AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = l.DCNED_ID_DMNED WHERE l.DCNED_ID_CFEC = @c ORDER BY l.DCNED_ID_DCNED
+            SELECT e.NumeroDocument, e.CopieConforme FROM v2.DEMAT_CFEC_DMNED AS l JOIN edi.Edition AS e ON e.Id = l.DCNED_ID_DMNED WHERE l.DCNED_ID_CFEC = @c ORDER BY l.DCNED_ID_DCNED
             """, ct, new SqlParameter("@c", d.Id)))
             while (await r.ReadAsync(ct)) editions.Add(((r[0] as string)?.Trim(), (r[1] as string)?.Trim()));
         if (editions.Count == 0) throw new InvalidOperationException("Le dépôt n'a plus d'édition");
@@ -535,7 +535,7 @@ public static class DepotsCoffreFort
     // ================================================================================================= 4. ENVOYER
 
     public static async Task<bool> DusAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
-        => (await IdsAsync(baseGreffe, $"SELECT TOP (1) e.DMNED_ID_DMNED {Dues}", ct)).Count > 0
+        => (await IdsAsync(baseGreffe, $"SELECT TOP (1) e.Id {Dues}", ct)).Count > 0
            || (await IdsAsync(baseGreffe, "SELECT TOP (1) CFEC_ID_CFEC FROM v2.DEMAT_CFEC WHERE CFEC_ETAT = '2'", ct)).Count > 0
            || (await IdsAsync(commune, "SELECT TOP (1) Id FROM edi.FluxSortant WHERE CodeEdi = @c AND CodeGreffe = @g AND Etat = @e", ct, ("@c", CodeEnvoi), ("@g", greffe), ("@e", EtatsFluxSortant.Extrait))).Count > 0;
 

@@ -541,7 +541,7 @@ internal static class BodaccV2
         var annonce = new Annonce(type, null, null, null, "", (physique ? "VPPA" : "VPMA") + (principal ? "C" : "S"), "", null, null, null, null, null) { Oppositions = "" };
         if (types.Contains("CodeTarif"))
             await using (var r = await geste.LireAsync("""
-                SELECT RTRIM(t.Code) AS Tarif, t.Montant AS Montant, RTRIM(t.Monnaie) AS Monnaie FROM edi.TypeAnnonce AS b
+                SELECT RTRIM(t.Code) AS Tarif, t.Montant, RTRIM(t.Monnaie) AS Monnaie FROM edi.TypeAnnonce AS b
                 JOIN fac.TarifBodacc AS t ON t.Code = b.CodeTarif WHERE b.Support = N'Bodacc' AND b.Code = @t
                 """, ct, new SqlParameter("@t", type)))
                 if (await r.ReadAsync(ct))

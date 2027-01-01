@@ -59,10 +59,10 @@ internal static class AutresChiffresPcV2
     internal static async Task<IReadOnlyList<AutreChiffre>> LireAsync(SqlConnection cn, SqlTransaction? tx, ProcedureLue p, CancellationToken ct)
     {
         var sql = $"""
-            SELECT a.Id AS Id, a.Ordre AS Ordre, RTRIM(a.TypeChiffre) AS Code, ISNULL(RTRIM(cc.Libelle), '') AS Libelle,
-                   a.EstLogiqueExercice AS Logique, a.DateChiffre AS DateChiffre, ISNULL(RTRIM(a.Duree), '') AS Duree, a.Nombre AS Nombre,
-                   a.Montant AS Montant, a.EstHorsTaxe AS HorsTaxe, ISNULL(RTRIM(a.Monnaie), '') AS Devise,
-                   a.MontantAnterieur AS MontantAnterieur, ISNULL(RTRIM(a.FonctionOrgane), '') AS Fonction, ISNULL(RTRIM(a.AbregeOrgane), '') AS Organe
+            SELECT a.Id, a.Ordre, RTRIM(a.TypeChiffre) AS Code, ISNULL(RTRIM(cc.Libelle), '') AS Libelle,
+                   a.EstLogiqueExercice AS Logique, a.DateChiffre, ISNULL(RTRIM(a.Duree), '') AS Duree, a.Nombre,
+                   a.Montant, a.EstHorsTaxe AS HorsTaxe, ISNULL(RTRIM(a.Monnaie), '') AS Devise,
+                   a.MontantAnterieur, ISNULL(RTRIM(a.FonctionOrgane), '') AS Fonction, ISNULL(RTRIM(a.AbregeOrgane), '') AS Organe
             FROM pcol.AutreChiffre AS a
             JOIN pcol.ChiffresProcedure AS c ON c.Id = a.IdChiffresProcedure
             LEFT JOIN pcol.TypeChiffre AS cc ON cc.Code = a.TypeChiffre

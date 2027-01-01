@@ -73,7 +73,7 @@ internal sealed class LecteurChangementJuge : IRechercheEcran, IFicheEcran
     // Une ligne par PC. Le juge a remplacer present plusieurs fois (:195) : un juge de la fonction recherchee, cherche, qui a
     // plusieurs lignes en mission dans la PC (toutes fonctions, la liste JugesCommissaire de :303-317).
     private static string Requete(string fonctions, string juge, string filtres) => $"""
-        SELECT TOP (@plafond) p.Id AS Id, p.NumeroProcedure AS NumPc, p.NomAffaire AS Nom, p.EstExterieure AS Exterieur,
+        SELECT TOP (@plafond) p.Id, p.NumeroProcedure AS NumPc, p.NomAffaire AS Nom, p.EstExterieure AS Exterieur,
                p.EstAuForfait AS Forfait, c.Type AS TypeClient, c.Statut AS StatutClient, c.EstComptePc,
                (SELECT COUNT(*) FROM fac.AdresseDeClient AS ca WHERE ca.IdClient = c.Id) AS AdressesClient,
                {OrganesPc.Juges("p", "JCT", justeNom: false)} AS Jct, {OrganesPc.Juges("p", "JCS", justeNom: false)} AS Jcs,

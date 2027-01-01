@@ -109,6 +109,7 @@ internal static class Banc
         var greffe = await BaseJetable.CreerAsync("EdEnvoiGreffe");
         await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
         await Migrateur.AppliquerAsync(greffe.Connexion, Path.Combine(racine, "Base", "migrations"));
+        await RigV3.Bancs.LiensDuJeu.EditionsAsync(greffe.Connexion);
         await Executer(greffe.Connexion, """
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'EDI', N'Éditions');
             INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC_ENVOI', 'Banc de l''envoi'), ('BANC_LECTURE', 'Banc : sans les fonctions');
@@ -150,36 +151,7 @@ internal static class Banc
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int NOT NULL PRIMARY KEY, INFDS_ID_ADRBS int NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3960401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
-                DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
-                DMNED_NUM_DOCUMENT_FLUX varchar(50) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
-                DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL,
-                DMNED_REFERENCE_DESTINATAIRE varchar(100) NULL, DMNED_IMPRESSION bit NULL, DMNED_AFF_AVANT_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL,
-                DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_TYPE_PAPIER varchar(50) NULL, DMNED_NUM_GROUPE varchar(40) NULL, DMNED_NUM_ORDRE_GROUPE int NULL,
-                DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_ID_INFDS int NULL, DMNED_DATE_CREATION datetime NULL,
-                DMNED_UTILISATEUR varchar(50) NULL, DMNED_ENVOI_AU_COFFRE bit NULL, DMNED_ENVOI_PAR_MAIL bit NULL, DMNED_EMAIL_TYPE varchar(40) NULL,
-                DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(max) NULL, DMNED_EMAIL_SUJET varchar(200) NULL, DMNED_EMAIL_CORPS varchar(4000) NULL,
-                DMNED_ID_EMAIL_ENVOYE int NULL,
-                -- Ce que la liste « Documents produits » et son verdict de suppression lisent en plus (le banc du lot 12, EditionsSuiviCheck).
-                DMNED_MODE_ENVOI int NULL, DMNED_NOM_COFFRE_FORT varchar(255) NULL, DMNED_CODE_CFECP varchar(20) NULL,
-                DMNED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL, DMNED_TYPE_DOCUMENT varchar(10) NULL, DMNED_NUM_LRAR varchar(50) NULL,
-                DMNED_ID_DMNED_REEDITEE int NULL, DMNED_DATE_PRE_EMISSION datetime NULL, DMNED_DATE_PRE_GENERATION datetime NULL,
-                DMNED_INTERLOCUTEUR varchar(50) NULL, DMNED_ETAT_EMISSION varchar(5) NULL, DMNED_PLIEUSE_DATE_IMPRESSION datetime NULL,
-                DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT datetime NULL, DMNED_PLIEUSE_DATE_REMISE datetime NULL);
-            -- La file des courriels d'edition, colonnes et types de RIG_DEV (DEMANDE_EDITION_EMAIL, lue le 21/12/2026 ; la base V3 de dev les a
-            -- toutes, sans le DEFAULT de DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE).
-            CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY(3960601, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NULL,
-                DMEEE_TYPE varchar(40) NULL, DMEEE_SUJET varchar(200) NULL, DMEEE_CORPS varchar(4000) NULL, DMEEE_FROM varchar(200) NULL,
-                DMEEE_COPY_TO varchar(max) NULL, DMEEE_CORPS_HTML bit NOT NULL, DMEEE_TO varchar(max) NULL, DMEEE_DATE_CREATION datetime NOT NULL,
-                DMEEE_DATE_ENVOI datetime NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_RETRY int NULL, DMEEE_DATE_RETRY datetime NULL,
-                DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL, DMEEE_DATE_ANNULATION datetime NULL, DMEEE_AUTEUR_ANNULATION varchar(50) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_EMAIL_RETRY (DMEER_ID_DMEER int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMEER_ID_DMEEE int NOT NULL,
-                DMEER_DATE_ENVOI datetime NULL, DMEER_EMAIL varchar(128) NULL, DMEER_ERREUR varchar(max) NULL, DMEER_DATE_CREATION datetime NULL,
-                DMEER_IS_A_RENVOYER bit NOT NULL);
             -- Ce que le verdict de suppression de la liste « Documents produits » lit (lot 12 : les tables de son banc, EditionsSuiviCheck).
-            CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(50) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL);
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, GEIDEDE_ID_DMNED int NOT NULL);
             CREATE TABLE v2.DEMAT_CFEC (CFEC_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, CFEC_GUID_DOCUMENT uniqueidentifier NULL);
             INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
@@ -247,13 +219,13 @@ internal static class Banc
     {
         var flux = await RangerAsync(b, Encoding.Latin1.GetBytes(Flux(contenu)), "xml", "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX");
         return int.Parse(await Valeur(b.Greffe.Connexion, """
-            INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
+            INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
                 DMNED_NUM_DOCUMENT_FLUX, DMNED_DESIGNATION_DESTINATAIRE, DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_IMPRESSION, DMNED_AFF_AVANT_IMPRESSION,
                 DMNED_CODE_PROCESSUS, DMNED_TYPE_PAPIER, DMNED_NOMBRE_EXEMPLAIRE, DMNED_DATE_CREATION, DMNED_UTILISATEUR, DMNED_ENVOI_AU_COFFRE,
                 DMNED_ENVOI_PAR_MAIL, DMNED_EMAIL_TYPE, DMNED_ADRESSE_MAIL_DESTINATAIRE)
-            OUTPUT INSERTED.DMNED_ID_DMNED
             VALUES (@d, 'C', @l, 'BANC_PIECE', 'FUSION_RIG', @f, 'Maître Jean MANDATAIRE', '1 rue du Banc|38000 GRENOBLE', 0, 0, 'EDIT_BANC', 'NORMAL', 1,
-                SYSDATETIME(), @u, 0, @mail, @m, @a)
+                SYSDATETIME(), @u, 0, @mail, @m, @a);
+            SELECT MAX(Id) FROM edi.Edition;
             """, ("@d", Demande), ("@l", libelle), ("@f", flux), ("@u", Agent), ("@mail", modele is not null), ("@m", modele), ("@a", adresse)),
             CultureInfo.InvariantCulture);
     }
@@ -263,29 +235,28 @@ internal static class Banc
                                               string? erreur = null, DateTime? envoyee = null, int? relances = null, DateTime? relanceLe = null,
                                               DateTime? annulee = null, string corps = "Bonjour,|veuillez trouver votre document.|$PieceJointe$")
         => int.Parse(await Valeur(b.Greffe.Connexion, """
-            INSERT INTO v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMNED, DMEEE_TYPE, DMEEE_SUJET, DMEEE_CORPS, DMEEE_FROM, DMEEE_COPY_TO, DMEEE_CORPS_HTML, DMEEE_TO,
-                DMEEE_DATE_CREATION, DMEEE_DATE_ENVOI, DMEEE_ERREUR, DMEEE_RETRY, DMEEE_DATE_RETRY, DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE, DMEEE_DATE_ANNULATION)
-            OUTPUT INSERTED.DMEEE_ID_DMEEE
-            VALUES (@e, 'DOC_SANS', @s, @c, 'greffe@banc.example', NULL, 0, @to, @creee, @envoyee, @err, @n, @r, 0, @ann)
+            INSERT INTO soc.CourrielEnvoye (IdEdition, TypeModele, Sujet, Corps, Expediteur, CorpsHtml, Destinataires, PrepareLe, DateEnvoi, Erreur, NombreRelances, RelanceLe, AnnuleLe)
+            OUTPUT INSERTED.Id
+            VALUES (@e, 'DOC_SANS', @s, @c, 'greffe@banc.example', 0, @to, @creee, @envoyee, @err, @n, @r, @ann)
             """, ("@e", edition), ("@s", sujet), ("@c", corps), ("@to", to), ("@creee", creee), ("@envoyee", envoyee), ("@err", erreur), ("@n", relances),
             ("@r", relanceLe), ("@ann", annulee)), CultureInfo.InvariantCulture);
 
     private static Task<string> Ligne(Bases b, int id, string colonne)
-        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(1000), {colonne}, 126), '') FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_ID_DMEEE = @id", ("@id", id));
+        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(1000), {colonne}, 126), '') FROM jeu.CourrielPrepareV2 WHERE DMEEE_ID_DMEEE = @id", ("@id", id));
 
     private static Task<string> DerniereLigne(Bases b, int edition, string colonne)
-        => Valeur(b.Greffe.Connexion, $"SELECT TOP (1) ISNULL(CONVERT(varchar(1000), {colonne}, 126), '') FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_ID_DMNED = @e ORDER BY DMEEE_ID_DMEEE DESC", ("@e", edition));
+        => Valeur(b.Greffe.Connexion, $"SELECT TOP (1) ISNULL(CONVERT(varchar(1000), {colonne}, 126), '') FROM jeu.CourrielPrepareV2 WHERE DMEEE_ID_DMNED = @e ORDER BY DMEEE_ID_DMEEE DESC", ("@e", edition));
 
     private static Task<string> ColonneEdition(Bases b, int id, string colonne)
-        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(1000), {colonne}), '') FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ("@id", id));
+        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(1000), {colonne}), '') FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id", ("@id", id));
 
     /// <summary>Ce qu'un geste change : la file, les editions (phase, adresse, envoi), les liens edition ↔ courriel, les courriels, le journal.</summary>
     private static Task<string> EtatAsync(Bases b) => Valeur(b.Greffe.Connexion, """
         SELECT CONCAT((SELECT STRING_AGG(CONCAT(DMEEE_ID_DMEEE, ':', DMEEE_TO, ':', CONVERT(varchar(30), DMEEE_DATE_ENVOI, 126), ':', DMEEE_ERREUR, ':',
-                                                 CONVERT(varchar(30), DMEEE_DATE_ANNULATION, 126)), ',') WITHIN GROUP (ORDER BY DMEEE_ID_DMEEE) FROM v2.DEMANDE_EDITION_EMAIL), ' / ',
+                                                 CONVERT(varchar(30), DMEEE_DATE_ANNULATION, 126)), ',') WITHIN GROUP (ORDER BY DMEEE_ID_DMEEE) FROM jeu.CourrielPrepareV2), ' / ',
                       (SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, ':', DMNED_PHASE_TRAITEMENT, ':', DMNED_ADRESSE_MAIL_DESTINATAIRE, ':', DMNED_ENVOI_PAR_MAIL), ',')
-                       WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION), ' / ',
-                      (SELECT COUNT(*) FROM sed.CourrielDocument), ' / ', (SELECT COUNT(*) FROM soc.CourrielEnvoye), ' / ', (SELECT COUNT(*) FROM soc.Journal))
+                       WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2), ' / ',
+                      (SELECT COUNT(*) FROM edi.EditionCourriel), ' / ', (SELECT COUNT(*) FROM soc.CourrielEnvoye WHERE IdEdition IS NULL), ' / ', (SELECT COUNT(*) FROM soc.Journal))
         """);
 
     private static Task<string> DernierJournalAsync(Bases b) => Valeur(b.Greffe.Connexion,
@@ -423,7 +394,7 @@ internal static class Banc
         var aProduire = new[] { eA, eB, eC, eD, eSansModele, eModeleInconnu, eSansAdresse, eF, eF2, eG1, eG2, eH };
         var production = await http.PostAsJsonAsync(RoutesEditions.ProduirePour(Greffe), new DemandeProduction(aProduire), Json);
         var produites = await Valeur(b.Greffe.Connexion,
-            $"SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_DOCUMENT_EDITION IS NOT NULL AND DMNED_PHASE_TRAITEMENT = 'E' AND DMNED_ID_DMNED IN ({string.Join(",", aProduire)})");
+            $"SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_NUM_DOCUMENT_EDITION IS NOT NULL AND DMNED_PHASE_TRAITEMENT = 'E' AND DMNED_ID_DMNED IN ({string.Join(",", aProduire)})");
         if (!production.IsSuccessStatusCode || produites != aProduire.Length.ToString(CultureInfo.InvariantCulture))
             throw new InvalidOperationException($"Le moteur commun n'a pas produit les documents du banc ({(int)production.StatusCode}, {produites}/{aProduire.Length}) : {await production.Content.ReadAsStringAsync()}");
 
@@ -464,8 +435,8 @@ internal static class Banc
 
         // ================================================================ SED-008 CA02 : ce que l'envoi laisse.
         var ligneA = await DerniereLigne(b, eA, "DMEEE_ID_DMEEE");
-        var idCourrielA = await Valeur(b.Greffe.Connexion, "SELECT TOP (1) Id FROM soc.CourrielEnvoye ORDER BY Id DESC");
-        var lienEnBase = await Valeur(b.Greffe.Connexion, "SELECT CONCAT(IdCourriel, '|', IdLigneCourriel, '|', Lien, '|', Agent) FROM sed.CourrielDocument WHERE IdEdition = @e", ("@e", eA));
+        var idCourrielA = await Valeur(b.Greffe.Connexion, "SELECT TOP (1) Id FROM soc.CourrielEnvoye WHERE IdEdition IS NULL ORDER BY Id DESC");
+        var lienEnBase = await Valeur(b.Greffe.Connexion, "SELECT CONCAT(IdCourriel, '|', IdCourrielPrepare, '|', Lien, '|', Agent) FROM edi.EditionCourriel WHERE IdEdition = @e", ("@e", eA));
         var traceA = await Valeur(b.Greffe.Connexion, """
             SELECT STRING_AGG(Etape, ',') WITHIN GROUP (ORDER BY Id) FROM soc.TraceEnvoi WHERE IdsLignesEdition = @e AND Mode = 'MANUEL'
             """, ("@e", eA.ToString(CultureInfo.InvariantCulture)));
@@ -475,11 +446,11 @@ internal static class Banc
                && lienEnBase.StartsWith($"{idCourrielA}|{ligneA}|{lienA}|", StringComparison.Ordinal) && !lienEnBase.EndsWith('|')
                && traceA == "PREPARATION_EMAIL,EMAIL_SEND_DEBUT,SMTP_IGNORE_DEV,EMAIL_SEND_SUCCES,EMAIL_ENVOYE"
                && await DernierJournalAsync(b) == $"a cree|Documents produits|{eA}|demande",
-            $"SED-008 CA02 : après l'envoi, la ligne de courriel est datée sans erreur, l'édition n'attend plus d'envoi, le courriel parti est lié à l'édition (sed.CourrielDocument), la trace cite l'édition à chaque étape, le geste est au journal ({lienEnBase} ; {traceA})");
+            $"SED-008 CA02 : après l'envoi, la ligne de courriel est datée sans erreur, l'édition n'attend plus d'envoi, le courriel parti est lié à l'édition (edi.EditionCourriel), la trace cite l'édition à chaque étape, le geste est au journal ({lienEnBase} ; {traceA})");
 
         // ================================================================ SED-008 CA04 : listes de diffusion, adresses mal formees.
         var (stB, rB) = await Poster(http, RoutesEnvoiDocuments.Envoyer, new EnvoiParCourriel(eB));
-        var destB = await Valeur(b.Greffe.Connexion, "SELECT TOP (1) Destinataires FROM soc.CourrielEnvoye ORDER BY Id DESC");
+        var destB = await Valeur(b.Greffe.Connexion, "SELECT TOP (1) Destinataires FROM soc.CourrielEnvoye WHERE IdEdition IS NULL ORDER BY Id DESC");
         var emlB = Depots(depot).Except(emlA).ToArray();
         var etatAvantC = Depots(depot).Length;
         var (stC, rC) = await Poster(http, RoutesEnvoiDocuments.Envoyer, new EnvoiParCourriel(eC));
@@ -491,7 +462,7 @@ internal static class Banc
                && Depots(depot).Length == etatAvantC,
             $"SED-008 CA04 : une liste de diffusion active et judiciaire est remplacée par ses adresses, une liste désactivée ou du seul registre est retirée ; une adresse mal formée ne part pas, la ligne garde « Adresse(s) mail invalide(s) : … » ({destB} | {rC?.Message})");
         // La ligne a l'adresse mal formee vieillit de dix jours : hors de la relance automatique, elle ne se mele pas aux passages qui suivent.
-        await Executer(b.Greffe.Connexion, "UPDATE v2.DEMANDE_EDITION_EMAIL SET DMEEE_DATE_CREATION = @c WHERE DMEEE_ID_DMNED = @e",
+        await Executer(b.Greffe.Connexion, "UPDATE jeu.CourrielPrepareV2 SET DMEEE_DATE_CREATION = @c WHERE DMEEE_ID_DMNED = @e",
                        ("@c", DateTime.Now.AddDays(-10)), ("@e", eC));
 
         // ================================================================ SED-008 CA05 : le canal en panne (CONTRE-EPREUVE du lot).
@@ -506,7 +477,7 @@ internal static class Banc
         exiger(stD == HttpStatusCode.OK && rD is { Fait: true, Avertissement: true } && rD.Message.Contains("n'est pas parti", StringComparison.Ordinal)
                && erreurD.StartsWith("Envoie Mail : ", StringComparison.Ordinal) && await DerniereLigne(b, eD, "DMEEE_DATE_ENVOI") == ""
                && await ColonneEdition(b, eD, "DMNED_PHASE_TRAITEMENT") == "E"
-               && await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM sed.CourrielDocument WHERE IdEdition = @e", ("@e", eD)) == "0"
+               && await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM edi.EditionCourriel WHERE IdEdition = @e", ("@e", eD)) == "0"
                && traceD == "PREPARATION_EMAIL,EMAIL_SEND_DEBUT,EMAIL_SEND_ERREUR" && alerteApresEchec == (alerteAvant ?? 0) + 1,
             $"SED-008 CA05 : le canal en panne (dépôt impossible) : le courriel n'est pas parti, la ligne garde l'erreur et n'est pas datée, l'édition garde sa phase, aucun lien ; la trace dit l'erreur ; l'accueil compte l'envoi en erreur (alerte 252 : {alerteAvant} -> {alerteApresEchec}) ({erreurD})");
 
@@ -534,7 +505,7 @@ internal static class Banc
             $"SED-008 CA06 : un courriel parti ou absent ne se relance pas (au mot près de RIG v2), une adresse corrigée mal formée est refusée, un courriel en erreur ne s'envoie pas : il se relance ; rien n'est écrit ({mRelancerParti} | {mAdresseFausse})");
 
         // L'edition en erreur de RIG v2 (phase EZ, EditionLot2EnvoieMail) : la relance la sort de l'erreur.
-        await Executer(b.Greffe.Connexion, "UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = 'EZ' WHERE DMNED_ID_DMNED = @e", ("@e", eD));
+        await Executer(b.Greffe.Connexion, "UPDATE jeu.DemandeEditionV2 SET DMNED_PHASE_TRAITEMENT = 'EZ' WHERE DMNED_ID_DMNED = @e", ("@e", eD));
         CanalRepare(depot);
         var (stR, rR) = await Poster(http, RoutesEnvoiDocuments.Relancer, new EnvoiParCourriel(eD, "corrige@etude.example"));
         var emlD = Depots(depot);
@@ -600,7 +571,7 @@ internal static class Banc
         var courrielPieces = courrielsGroupe.FirstOrDefault(c => c.Entete("Subject") == "Vos pièces");
         var textesPieces = courrielPieces?.Liens.Where(l => l.StartsWith("file:", StringComparison.OrdinalIgnoreCase)).Select(l => TextePdf(new Uri(l).LocalPath)).ToArray() ?? [];
         var liensGroupe = await Valeur(b.Greffe.Connexion, $"""
-            SELECT CONCAT(COUNT(*), '|', COUNT(DISTINCT IdCourriel), '|', COUNT(DISTINCT Lien)) FROM sed.CourrielDocument WHERE IdLigneCourriel IN ({g1}, {g2}, {g3})
+            SELECT CONCAT(COUNT(*), '|', COUNT(DISTINCT IdCourriel), '|', COUNT(DISTINCT Lien)) FROM edi.EditionCourriel WHERE IdCourrielPrepare IN ({g1}, {g2}, {g3})
             """);
         exiger(stGroupe == HttpStatusCode.OK && groupe is { Groupes: 2, Envoyes: 4 } && courrielsGroupe.Length == 2 && courrielPieces is not null
                && textesPieces.Length == 2 && textesPieces.Any(t => t.Contains("PIECEDOCUMENTG1GREFFE", StringComparison.Ordinal))
@@ -620,7 +591,7 @@ internal static class Banc
         var mDeja = await Refus(http, RoutesEnvoiDocuments.Annuler, new EnvoiParCourriel(eF));
         var mRelancerAnnule = await Refus(http, RoutesEnvoiDocuments.Relancer, new EnvoiParCourriel(eF));
         // Le lendemain, la relance automatique et la file : l'annule ne repart pas, l'autre (meme message, non annule) si.
-        await Executer(b.Greffe.Connexion, "UPDATE v2.DEMANDE_EDITION_EMAIL SET DMEEE_DATE_CREATION = @c WHERE DMEEE_ID_DMEEE IN (@a, @b)",
+        await Executer(b.Greffe.Connexion, "UPDATE jeu.CourrielPrepareV2 SET DMEEE_DATE_CREATION = @c WHERE DMEEE_ID_DMEEE IN (@a, @b)",
                        ("@c", maintenant.AddDays(-1)), ("@a", f1), ("@b", f2));
         var (_, apresAnnulation) = await Passer(http);
         exiger(mAucun == "Aucun courriel n'est rattaché à cette édition." && mParti == "Ce courriel est déjà parti : son envoi ne peut plus être annulé."

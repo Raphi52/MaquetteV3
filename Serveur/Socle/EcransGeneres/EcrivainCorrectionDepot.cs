@@ -172,7 +172,7 @@ internal abstract class EcrivainCorrectionDepot(Variante v) : IEcrivainEcran
             """, ct, new SqlParameter("@gestion", f.Gestion), new SqlParameter("@dossier", System.Data.SqlDbType.Int) { Value = f.Valeur(FC.TAction, "IdDossier") ?? DBNull.Value },
             new SqlParameter("@action", f.Cle(FC.TAction)), new SqlParameter("@numeros", $"{f.Formalite}-{f.Numero}"), new SqlParameter("@id", idTrace));
         int? agent = null;
-        await using (var r = await geste.LireAsync("SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @id", ct, new SqlParameter("@id", idTrace)))
+        await using (var r = await geste.LireAsync("SELECT IdCompte FROM rcs.Demande WHERE Id = @id", ct, new SqlParameter("@id", idTrace)))
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) agent = Convert.ToInt32(r[0], CultureInfo.InvariantCulture);
         var beneficiaires = !v.Comptes && pieces.Any(_pieceBeneficiaires.Contains);
         var (imprimes, differe) = (0, Oui(geste.Valeur(SectionImpressions, Differer)));
@@ -181,7 +181,7 @@ internal abstract class EcrivainCorrectionDepot(Variante v) : IEcrivainEcran
             var imprimer = geste.Valeur(SectionImpressions, e.Champ) is { } choix ? Oui(choix) : e.Imprime;
             imprimes += imprimer ? 1 : 0;
             await LignesEditionV2.AjouterAsync(geste, idTrace, beneficiaires && e.Modele == "CDAS_1_IMP" ? "CDAS_3_IMP" : e.Modele, e.Rang, null, "sceau-et-signature", ct, 1, e.SansBlanc ? "SB" : "NORMAL",
-                rectoVerso: e.SansBlanc, idUtilisateur: agent, imprimer: imprimer, regleDestinataire: e.Destinataire, differe: differe, fileDifferee: differe ? FileDifferee : null);
+                rectoVerso: e.SansBlanc, idCompte: agent, imprimer: imprimer, regleDestinataire: e.Destinataire, differe: differe, fileDifferee: differe ? FileDifferee : null);
         }
         suites.Add(imprimes == 0 ? "rien à imprimer" : (imprimes == 1 ? "1 document à imprimer" : $"{imprimes} documents à imprimer") + (differe ? ", en différé" : ""));
         var designation = f.Designation.Length > 0 ? $" ({f.Designation})" : "";

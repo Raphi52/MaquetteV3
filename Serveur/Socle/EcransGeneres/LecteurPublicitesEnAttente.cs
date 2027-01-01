@@ -42,8 +42,8 @@ internal sealed class LecteurPublicitesEnAttente : IRechercheEcran
     internal const string SansPrononce = "L'appel du prononcé n'a pas d'audience datée : RIG v2 fait choisir l'audience du prononcé, ce que la V3 ne reprend pas. Rien ne sera créé pour cette publicité.";
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) p.Id AS Id, i.NumeroRole AS Role, i.NomCourant AS NomCourant, pc.NumeroProcedure AS NumPc,
-               p.TypeEvenement AS Code, ap.DateAudience AS DateEp, p.DatePact AS DatePact,
+        SELECT TOP (@plafond) p.Id, i.NumeroRole AS Role, i.NomCourant, pc.NumeroProcedure AS NumPc,
+               p.TypeEvenement AS Code, ap.DateAudience AS DateEp, p.DatePact,
                CONVERT(bit, CASE WHEN p.TexteMention IS NULL THEN 0 ELSE 1 END) AS Mof,
                CONVERT(bit, CASE WHEN p.TexteBodacc IS NULL THEN 0 ELSE 1 END) AS Bodacc, p.NomJournal AS Jal,
                CONVERT(bit, CASE WHEN p.IdEvenementInstance IS NULL AND p.IdEvenementProcedure IS NULL THEN 0 ELSE 1 END) AS Cree,

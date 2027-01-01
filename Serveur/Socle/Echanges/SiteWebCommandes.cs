@@ -309,7 +309,7 @@ public static class CommandesSiteWeb
     private static async Task<Livraison?> LivraisonAsync(SqlConnection site, SqlConnection cn, int id, CancellationToken ct)
     {
         const string compte = """
-            SELECT TOP (1) u.Civilite + u.Nom AS Nom, u.Prenom, ISNULL(p.Entreprise, u.Entreprise) AS Entreprise, p.Adresse, p.Adresse2, p.CodePostal AS Codepostal, p.Ville, p.Pays AS CodePays
+            SELECT TOP (1) u.Civilite + u.Nom, u.Prenom, ISNULL(p.Entreprise, u.Entreprise) AS Entreprise, p.Adresse, p.Adresse2, p.CodePostal AS Codepostal, p.Ville, p.Pays AS CodePays
             FROM dbo.{0} AS p JOIN dbo.UTILISATEUR AS u ON u.ID = p.IDUtilisateur JOIN dbo.COMMANDE AS c ON c.IDUtilisateur = u.ID WHERE c.ID = @id
             """;
         var l = await LireAsync(site, "SELECT TOP (1) Nom, Prenom, Entreprise, Adresse, Adresse2, Codepostal, Ville, CodePays FROM dbo.COMMANDECOORDONNEEENVOI WHERE IDCommande = @id", id, ct)

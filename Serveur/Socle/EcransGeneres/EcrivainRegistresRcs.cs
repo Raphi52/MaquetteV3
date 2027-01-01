@@ -35,7 +35,7 @@ internal sealed class EcrivainRegistresRcs : IEcrivainEcran
         [LecteurRegistresRcs.Endettement] = ("LENTREE_2_IMP", 5, "registre général"), [LecteurRegistresRcs.Casiers] = ("ACJNETAT_1_IMP", 1, ""),
     };
 
-    private static readonly Dictionary<string, object?> ALAgent = new() { ["INFDS_FORMAT_NON_STRUCTURE"] = true, ["INFDS_CLIENT"] = true };
+    private static readonly Dictionary<string, object?> ALAgent = new() { ["EstAdresseLibre"] = true, ["EstClient"] = true };
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {

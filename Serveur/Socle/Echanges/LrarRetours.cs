@@ -361,8 +361,8 @@ public static partial class RetoursLrar
         SELECT IdDiligence FROM (
         SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
             FROM edi.LettreRecommandee
-            INNER JOIN v2.DEMANDE_EDITION ON edi.LettreRecommandee.Numero = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
-            INNER JOIN pcol.Evenement ON v2.DEMANDE_EDITION.DMNED_VALEUR_ID_SOURCE = pcol.Evenement.NumeroSource AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            INNER JOIN edi.Edition ON edi.LettreRecommandee.Numero = edi.Edition.NumeroRecommande
+            INNER JOIN pcol.Evenement ON edi.Edition.ValeurSource = pcol.Evenement.NumeroSource AND Edition.EntiteSource = 'EVT_PROC'
             INNER JOIN pcol.Instance ON pcol.Instance.Id = pcol.Evenement.IdInstance
             INNER JOIN rcs.Relance ON rcs.Relance.IdInstance = pcol.Instance.Id
             INNER JOIN rcs.Diligence ON rcs.Relance.IdDiligence = rcs.Diligence.Id
@@ -370,8 +370,8 @@ public static partial class RetoursLrar
         UNION
         SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
             FROM edi.LettreRecommandee
-            INNER JOIN v2.DEMANDE_EDITION ON edi.LettreRecommandee.Numero = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
-            INNER JOIN rcs.DemandeLiee ON v2.DEMANDE_EDITION.DMNED_ID_DMND = rcs.DemandeLiee.Id
+            INNER JOIN edi.Edition ON edi.LettreRecommandee.Numero = edi.Edition.NumeroRecommande
+            INNER JOIN rcs.DemandeLiee ON edi.Edition.IdDemande = rcs.DemandeLiee.Id
             INNER JOIN rcs.Action AS ACTION_RCS ON rcs.DemandeLiee.IdAction = ACTION_RCS.Id
             INNER JOIN rcs.Diligence ON ACTION_RCS.Id = rcs.Diligence.IdActionRcs
             INNER JOIN rcs.Relance ON rcs.Relance.IdDiligence = rcs.Diligence.Id
@@ -380,8 +380,8 @@ public static partial class RetoursLrar
         UNION
         SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
             FROM edi.LettreRecommandee
-            INNER JOIN v2.DEMANDE_EDITION ON edi.LettreRecommandee.Numero = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
-            INNER JOIN rcs.DemandeLiee ON v2.DEMANDE_EDITION.DMNED_ID_DMND = rcs.DemandeLiee.Id
+            INNER JOIN edi.Edition ON edi.LettreRecommandee.Numero = edi.Edition.NumeroRecommande
+            INNER JOIN rcs.DemandeLiee ON edi.Edition.IdDemande = rcs.DemandeLiee.Id
             INNER JOIN rcs.Dossier AS DOSSIER_RCS ON rcs.DemandeLiee.IdDossier = DOSSIER_RCS.Id
             INNER JOIN rcs.Diligence ON rcs.Diligence.Id =
                 (SELECT CASE WHEN ISNUMERIC(REPLACE(SUBSTRING(Parametre, CHARINDEX('IdDiligenceRcs=', Parametre ), len(Parametre) - len(CHARINDEX('IdDiligenceRcs=', Parametre ))), 'IdDiligenceRcs=', '')) = 1
@@ -389,7 +389,7 @@ public static partial class RetoursLrar
                     ELSE -1
                     END
                 FROM rcs.Demande as dmndRel
-                WHERE dmndRel.Id = v2.DEMANDE_EDITION.DMNED_ID_DMND)
+                WHERE dmndRel.Id = edi.Edition.IdDemande)
             INNER JOIN rcs.Relance ON rcs.Relance.IdDiligence = rcs.Diligence.Id
             WHERE LettreRecommandee.Numero = @n AND LettreRecommandee.TypeLettre IS NOT NULL
         ) as lrars;

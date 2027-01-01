@@ -28,7 +28,7 @@ internal static partial class BancLrar
         foreach (var m in premium)
         {
             var tirees = await Brutes(cn, """
-                SELECT TOP (3) e.DMNED_ID_DMNED, e.DMNED_CODE_PROCESSUS, e.DMNED_CODE_MAQUETTE, @lot, ISNULL(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION), e.DMNED_NUM_DOCUMENT_EDITION, @total FROM v2.DEMANDE_EDITION e
+                SELECT TOP (3) e.DMNED_ID_DMNED, e.DMNED_CODE_PROCESSUS, e.DMNED_CODE_MAQUETTE, @lot, ISNULL(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION), e.DMNED_NUM_DOCUMENT_EDITION, @total FROM jeu.DemandeEditionV2 e
                 WHERE e.DMNED_CODE_PROCESSUS = @p AND e.DMNED_CODE_MAQUETTE = @m AND e.DMNED_TYPE_GENERATION = 'FUSION_RIG' AND e.DMNED_ID_DMNED_REEDITEE IS NULL AND e.DMNED_ID_DMND IS NOT NULL
                   AND e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL AND LEN(e.DMNED_BLOC_ADRESSE_DESTINATAIRE) > 0 AND LEN(e.DMNED_DESIGNATION_DESTINATAIRE) > 0
                   AND NOT EXISTS (SELECT 1 FROM rec.AnnexeOrdonnance a WHERE a.IdNotification = e.DMNED_ID_DMNED)
@@ -56,16 +56,16 @@ internal static partial class BancLrar
             var garde = processus == "SURV_DBE";
             await Sql(cn, """
                 DELETE jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR = 'EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10);
-                UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMND = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id) AND DMNED_ID_DMNED <> @id;
-                UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = 'C', DMNED_IMPRESSION = 1, DMNED_LOT = @lot, DMNED_MODE_ENVOI = 64, DMNED_NUM_DOCUMENT_EDITION = NULL, DMNED_NUM_GROUPE = NULL, DMNED_AFF_AVANT_IMPRESSION = 0,
+                UPDATE jeu.DemandeEditionV2 SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMND = (SELECT DMNED_ID_DMND FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id) AND DMNED_ID_DMNED <> @id;
+                UPDATE jeu.DemandeEditionV2 SET DMNED_PHASE_TRAITEMENT = 'C', DMNED_IMPRESSION = 1, DMNED_LOT = @lot, DMNED_MODE_ENVOI = 64, DMNED_NUM_DOCUMENT_EDITION = NULL, DMNED_NUM_GROUPE = NULL, DMNED_AFF_AVANT_IMPRESSION = 0,
                     DMNED_NUM_LRAR = CASE WHEN @garde = 1 THEN 'EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10) END WHERE DMNED_ID_DMNED = @id;
                 IF @garde = 1 INSERT jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES ('EDT' + RIGHT('0000000000' + CONVERT(varchar(10), @id), 10), 'CIPREMIUM_LRAR', 0);
-                UPDATE rcs.Demande SET ValideeLe = DATEADD(DAY, -1, @le) WHERE Id = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id);
+                UPDATE rcs.Demande SET ValideeLe = DATEADD(DAY, -1, @le) WHERE Id = (SELECT DMNED_ID_DMND FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id);
                 """, ("@id", id), ("@garde", garde ? 1 : 0), ("@le", le), ("@lot", lot));
             var connu = FluxModelesHtml.SaitExtraire(processus, maquette);
             var bilan = await envoi.PasserAsync(le, default);
             var pli = await Brutes(cn, """
-                SELECT f.IFIC_FICHIER_PDF, f.IFIC_NB_PAGE, e.DMNED_NUM_LRAR, e.DMNED_PHASE_TRAITEMENT FROM v2.DEMANDE_EDITION e LEFT JOIN dbo.IMP_FICHIER f ON f.IFIC_FICHIER_ID = e.DMNED_ID_DMNED WHERE e.DMNED_ID_DMNED = @id
+                SELECT f.IFIC_FICHIER_PDF, f.IFIC_NB_PAGE, e.DMNED_NUM_LRAR, e.DMNED_PHASE_TRAITEMENT FROM jeu.DemandeEditionV2 e LEFT JOIN dbo.IMP_FICHIER f ON f.IFIC_FICHIER_ID = e.DMNED_ID_DMNED WHERE e.DMNED_ID_DMNED = @id
                 """, ("@id", id));
             var recu = bilan.Recus == 1 && pli is [[byte[], _, string numero, string phase]] && numero == $"EDT{id:D10}" && phase.Trim() == "E";
             string dit;
@@ -90,7 +90,7 @@ internal static partial class BancLrar
             }
             Console.WriteLine($"  {processus}/{maquette} ({t[6]} lettres) {lot} {id} : {dit}");
             // Une lettre en attente ne doit pas revenir au passage suivant.
-            await Sql(cn, "UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0, DMNED_PHASE_TRAITEMENT = 'E' WHERE DMNED_ID_DMNED = @id", ("@id", id));
+            await Sql(cn, "UPDATE jeu.DemandeEditionV2 SET DMNED_IMPRESSION = 0, DMNED_PHASE_TRAITEMENT = 'E' WHERE DMNED_ID_DMNED = @id", ("@id", id));
         }
         var ok = attendues > 0 && recues == attendues && nommees == inconnues;
         Console.WriteLine($"{(ok ? "OK   " : "ECHEC")} : tirage « {graine} », {tirage.Count} vraies lettres de {modeles} modeles ; {recues} sur {attendues} fabriquees et mises sous pli ({modelesRecus.Count} modeles) ; "

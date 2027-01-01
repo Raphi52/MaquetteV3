@@ -78,8 +78,8 @@ internal static partial class Programme
             // que le Word du poste lit (Pont/ApercuEditionPlan.cs, ConversionWord) -- son numero de demande y est imprime.
             var nonProduites = new List<(int Id, string Demande)>();
             await using (var cmd = new SqlCommand("""
-                SELECT TOP (5) de.DMNED_ID_DMNED, ISNULL(d.NumeroDemande, '') FROM v2.DEMANDE_EDITION AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
-                WHERE de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL ORDER BY de.DMNED_ID_DMNED DESC
+                SELECT TOP (5) de.Id, ISNULL(d.NumeroDemande, '') FROM edi.Edition AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.IdDemande
+                WHERE de.CodeMaquette = @m AND de.NumeroDocument IS NULL ORDER BY de.Id DESC
                 """, v3))
             {
                 cmd.Parameters.AddWithValue("@m", modele);
@@ -90,8 +90,8 @@ internal static partial class Programme
             // Les essais du 03/12/2026 ont perdu leur demande dans la copie de dev, partagee : l'edition de reference, remise « non produite » dans une transaction annulee.
             await AnnuleAsync(v3, async () =>
             {
-                await SqlAsync(v3, $"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {id}");
-                var demande = await ScalaireAsync(v3, $"SELECT ISNULL(d.NumeroDemande, '') FROM v2.DEMANDE_EDITION AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND WHERE de.DMNED_ID_DMNED = {id}") as string;
+                await SqlAsync(v3, $"UPDATE edi.Edition SET NumeroDocument = NULL WHERE Id = {id}");
+                var demande = await ScalaireAsync(v3, $"SELECT ISNULL(d.NumeroDemande, '') FROM edi.Edition AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.IdDemande WHERE de.Id = {id}") as string;
                 if (demande is null && nonProduites.Count == 0) Console.WriteLine($"       ({modele} : aucune édition non produite dans la base V3, « Visualiser » non rejoué)");
                 else await VisualiserAsync(demande is null ? null : await VisualisableAsync(v3, [(id, demande.Trim())]));
             });

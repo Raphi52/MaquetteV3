@@ -152,7 +152,7 @@ internal static class SuitesSuppressionPcV2
         // Le réglage d'édition (sa liste de paramètres, PRMED_LISTE) : celui que l'écriture relit (EcrireAsync).
         if (edition && await EditionsEvenementV2.ReglageEditionAsync(geste, ParametreSuppression, ct) is null)
             return (null, $"L'évènement {e.Code}{(e.DateMontree is { } d ? " du " + Fr(d) : "")} a une mention d'office déjà générée : sa suppression pose le document " +
-                          $"« {ParametreSuppression} » de suppression des mentions RCS, dont le paramètre d'édition n'est pas dans la base du greffe (PARAMETRE_EDITION). " +
+                          $"« {ParametreSuppression} » de suppression des mentions RCS, dont le paramètre d'édition n'est pas dans la base du greffe. " +
                           "Rien n'est supprimé : faites compléter le paramétrage des éditions.");
         return (new Suite(e, mentions, marquer, edition, codeBdf, notifications, avertissement)
         {
@@ -207,7 +207,7 @@ internal static class SuitesSuppressionPcV2
                     LibelleImpose = $"Suppr. EP {e.Code} du {Fr(date)} donc suppr. mentions RCS",
                     LibelleSource = $"{e.Code}{(e.Date is { } d ? " - " + Fr(d) : "")} (EP n° {(s.NumeroOrdre ?? 0).ToString(CultureInfo.InvariantCulture)})",
                 };
-                edition.Colonnes["DMNED_IS_NON_SUPPRESSIBLE"] = true;
+                edition.Colonnes["EstNonSupprimable"] = true;
                 // Le tableau des éditions met au document interne une édition sans destinataire coché (EditionsEvenement.CreerPcAsync).
                 if (!edition.Destinataires.Any(x => x.ParDefaut == "1"))
                     if (edition.Destinataires.FirstOrDefault(x => x.EstDocumentInterne) is { } di) di.ParDefaut = "1";

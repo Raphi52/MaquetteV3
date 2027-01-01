@@ -56,32 +56,31 @@ internal sealed class LecteurEditionsDifferees : ILecteurEcran
     /// <summary>Les lots ouverts de RIG v2 (MetierEdtDiff.cs:19-24), un lot ou tous ; « not LOT_DIRECT=1 » : un LOT_DIRECT NULL est
     /// ecarte, comme en SQL de RIG v2.</summary>
     internal const string Requete = """
-        SELECT TOP (@plafond) l.LOT_NOM, l.LOT_NUM_ORDRE, g.GPIMP_NOM_IMPRIMANTE, g.GPIMP_DATE_DEBUT, g.GPIMP_NUM_GROUPE, g.GPIMP_PHASE_TRAITEMENT,
-               COUNT(e.DMNED_ID_DMNED) AS NB, SUM(CASE WHEN e.DMNED_IMPRESSION = 0 THEN 1 ELSE 0 END) AS NonImprimes,
+        SELECT TOP (@plafond) l.Nom AS Lot, l.Ordre, g.NomImprimante, g.DebuteeLe, g.NumeroGroupe,
+               COUNT(e.Id) AS NB, SUM(CASE WHEN e.EstImprimee = 0 THEN 1 ELSE 0 END) AS NonImprimes,
                COUNT(*) OVER () AS Total
-        FROM v2.LOT AS l
-        LEFT OUTER JOIN v2.GROUPE_IMPRESSION AS g ON l.LOT_NOM = g.GPIMP_NOM_LOT
-        LEFT OUTER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_GROUPE = g.GPIMP_NUM_GROUPE
-        WHERE l.LOT_ACTIF = 1 AND NOT l.LOT_DIRECT = 1 AND g.GPIMP_DATE_FIN IS NULL AND l.LOT_VISIBLE_EDTDIFF = 1 /*groupe*/
-        GROUP BY l.LOT_NUM_ORDRE, l.LOT_NOM, g.GPIMP_NOM_IMPRIMANTE, g.GPIMP_DATE_DEBUT, g.GPIMP_DATE_FIN, g.GPIMP_NUM_GROUPE, g.GPIMP_PHASE_TRAITEMENT
-        HAVING COUNT(e.DMNED_ID_DMNED) > 0
-        ORDER BY l.LOT_NOM, l.LOT_NUM_ORDRE, g.GPIMP_NUM_GROUPE
+        FROM edi.FileImpression AS l
+        JOIN edi.Impression AS g ON g.IdFileImpression = l.Id
+        JOIN edi.Edition AS e ON e.NumeroGroupe = g.NumeroGroupe
+        WHERE l.Genre = N'Lot' AND l.EstActive = 1 AND l.EstDirecte = 0 AND g.FinieLe IS NULL AND l.EstVisible = 1 /*groupe*/
+        GROUP BY l.Ordre, l.Nom, g.NomImprimante, g.DebuteeLe, g.NumeroGroupe
+        ORDER BY l.Nom, l.Ordre, g.NumeroGroupe
         """;
 
     /// <summary>Le detail des lots ouverts : leurs demandes d'edition (GroupeImpression._loadDemandeEdition, :102-107), un document ou
     /// tous (/*document*/). Un groupe ouvert d'un lot visible a forcement ses documents : le HAVING des lots n'a pas a etre repete.</summary>
     internal const string RequeteDocuments = $"""
-        SELECT TOP (@plafond) l.LOT_NOM, g.GPIMP_NUM_GROUPE, e.DMNED_ID_DMNED, e.DMNED_LIBELLE_DOCUMENT,
-               (SELECT TOP (1) {LecteurDossierRcs.Adresse} FROM v2.INFO_DESTINATAIRE AS inf JOIN rcs.Adresse AS a ON a.Id = inf.INFDS_ID_ADRBS
-                WHERE inf.INFDS_ID_INFDS = e.DMNED_ID_INFDS) AS AdresseDestinataire,
-               e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_DATE_CREATION, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_CODE_MAQUETTE, e.DMNED_IMPRESSION,
-               e.DMNED_PHASE_TRAITEMENT, d.NumeroIndicatif AS DMND_NUM_INDICATIF, d.NomAgent AS DMND_NOM_UTILISATEUR, COUNT(*) OVER () AS Total
-        FROM v2.LOT AS l
-        JOIN v2.GROUPE_IMPRESSION AS g ON l.LOT_NOM = g.GPIMP_NOM_LOT
-        JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_GROUPE = g.GPIMP_NUM_GROUPE
-        LEFT JOIN rcs.Demande AS d ON d.Id = e.DMNED_ID_DMND
-        WHERE l.LOT_ACTIF = 1 AND NOT l.LOT_DIRECT = 1 AND g.GPIMP_DATE_FIN IS NULL AND l.LOT_VISIBLE_EDTDIFF = 1 /*document*/
-        ORDER BY l.LOT_NOM, l.LOT_NUM_ORDRE, g.GPIMP_NUM_GROUPE, e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
+        SELECT TOP (@plafond) l.Nom AS Lot, g.NumeroGroupe, e.Id, e.LibelleDocument,
+               (SELECT TOP (1) {LecteurDossierRcs.Adresse} FROM edi.DestinataireEdition AS inf JOIN rcs.Adresse AS a ON a.Id = inf.IdAdresse
+                WHERE inf.Id = e.IdDestinataire) AS AdresseDestinataire,
+               e.NomDestinataire, e.CreeLe, e.NombreExemplaires, e.CodeMaquette, e.EstImprimee,
+               e.Etat, d.NumeroIndicatif AS DMND_NUM_INDICATIF, d.NomAgent AS DMND_NOM_UTILISATEUR, COUNT(*) OVER () AS Total
+        FROM edi.FileImpression AS l
+        JOIN edi.Impression AS g ON g.IdFileImpression = l.Id
+        JOIN edi.Edition AS e ON e.NumeroGroupe = g.NumeroGroupe
+        LEFT JOIN rcs.Demande AS d ON d.Id = e.IdDemande
+        WHERE l.Genre = N'Lot' AND l.EstActive = 1 AND l.EstDirecte = 0 AND g.FinieLe IS NULL AND l.EstVisible = 1 /*document*/
+        ORDER BY l.Nom, l.Ordre, g.NumeroGroupe, e.OrdreGroupe, e.Id
         """;
 
     public async Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -100,16 +99,16 @@ internal sealed class LecteurEditionsDifferees : ILecteurEcran
     {
         var documents = Convert.ToInt32(r["NB"], CultureInfo.InvariantCulture);
         var barres = r["NonImprimes"] is DBNull ? 0 : Convert.ToInt32(r["NonImprimes"], CultureInfo.InvariantCulture);
-        var imprimante = FormeLigne.Texte(r, "GPIMP_NOM_IMPRIMANTE");
-        var debut = FormeLigne.DateDe(r, "GPIMP_DATE_DEBUT");
+        var imprimante = FormeLigne.Texte(r, "NomImprimante");
+        var debut = FormeLigne.DateDe(r, "DebuteeLe");
         var precisions = FormeLigne.Joindre(documents > 1 ? $"{documents} documents" : "1 document",
             barres == 0 ? null : barres > 1 ? $"{barres} à ne pas imprimer" : "1 à ne pas imprimer",
             debut is null ? null : $"ouvert le {FormeLigne.Date(debut)}",
             imprimante.Length > 0 ? $"imprimante « {imprimante} »" : "aucune imprimante choisie",
-            $"groupe {FormeLigne.Texte(r, "GPIMP_NUM_GROUPE")}");
-        return new LigneLue($"Lot {FormeLigne.Texte(r, "LOT_NOM")}", precisions, LotsOuverts, imprimante.Length > 0 ? "AFaire" : "EnAttente", [])
+            $"groupe {FormeLigne.Texte(r, "NumeroGroupe")}");
+        return new LigneLue($"Lot {FormeLigne.Texte(r, "Lot")}", precisions, LotsOuverts, imprimante.Length > 0 ? "AFaire" : "EnAttente", [])
         {
-            Id = FormeLigne.Texte(r, "GPIMP_NUM_GROUPE"),
+            Id = FormeLigne.Texte(r, "NumeroGroupe"),
         };
     }
 
@@ -118,19 +117,19 @@ internal sealed class LecteurEditionsDifferees : ILecteurEcran
     // premier jet l'affichait « 1 exemplaire » ; un nombre absent ne se dit plus.
     private static LigneLue LigneDocument(SqlDataReader r)
     {
-        var barre = r["DMNED_IMPRESSION"] is bool b && !b;
-        int? exemplaires = r["DMNED_NOMBRE_EXEMPLAIRE"] is DBNull ? null : Convert.ToInt32(r["DMNED_NOMBRE_EXEMPLAIRE"], CultureInfo.InvariantCulture);
-        var creation = FormeLigne.DateDe(r, "DMNED_DATE_CREATION");
+        var barre = r["EstImprimee"] is bool b && !b;
+        int? exemplaires = r["NombreExemplaires"] is DBNull ? null : Convert.ToInt32(r["NombreExemplaires"], CultureInfo.InvariantCulture);
+        var creation = FormeLigne.DateDe(r, "CreeLe");
         var dossier = FormeLigne.Texte(r, "DMND_NUM_INDICATIF");
-        var maquette = FormeLigne.Texte(r, "DMNED_CODE_MAQUETTE");
+        var maquette = FormeLigne.Texte(r, "CodeMaquette");
         var utilisateur = FormeLigne.Texte(r, "DMND_NOM_UTILISATEUR");
-        var precisions = FormeLigne.Joindre($"Lot {FormeLigne.Texte(r, "LOT_NOM")}", FormeLigne.Texte(r, "DMNED_DESIGNATION_DESTINATAIRE") is { Length: > 0 } dest ? dest : null,
+        var precisions = FormeLigne.Joindre($"Lot {FormeLigne.Texte(r, "Lot")}", FormeLigne.Texte(r, "NomDestinataire") is { Length: > 0 } dest ? dest : null,
             FormeLigne.Texte(r, "AdresseDestinataire") is { Length: > 0 } adresse ? $"adresse {adresse}" : null,
             creation is null ? null : $"créé le {FormeLigne.Date(creation)}", exemplaires is { } n ? $"{n} exemplaire{(n > 1 ? "s" : "")}" : null,
             dossier.Length > 0 ? $"dossier {dossier}" : null, maquette.Length > 0 ? $"maquette {maquette}" : null,
             utilisateur.Length > 0 ? $"par {utilisateur}" : null, barre ? "ne pas imprimer" : null);
-        var id = FormeLigne.Texte(r, "DMNED_ID_DMNED");
-        var libelle = FormeLigne.Texte(r, "DMNED_LIBELLE_DOCUMENT");
+        var id = FormeLigne.Texte(r, "Id");
+        var libelle = FormeLigne.Texte(r, "LibelleDocument");
         var etat = barre ? EtatNePasImprimer : "AFaire";
         return new LigneLue(libelle.Length > 0 ? libelle : $"Document {id}", precisions, Documents, etat, []) { Id = "E-" + id };
     }

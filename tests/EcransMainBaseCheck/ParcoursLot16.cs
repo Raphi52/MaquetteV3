@@ -40,13 +40,6 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
     public async Task JouerAsync()
     {
         await Sql("""
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMND') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_DMND int NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LIBELLE_DOCUMENT varchar(255) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PHASE_TRAITEMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PHASE_TRAITEMENT varchar(10) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_GENERATION varchar(32) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(16) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ENVOI_AU_COFFRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ENVOI_AU_COFFRE bit NULL DEFAULT (0);
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PARAMETRE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PARAMETRE_GENERATION varchar(max) NULL;
             IF OBJECT_ID(N'v2.CEP_EDITION') IS NULL
                 CREATE TABLE v2.CEP_EDITION (CEPED_ID_CEPED int NOT NULL PRIMARY KEY, CEPED_CODE_EVE_PRO varchar(10) NOT NULL, CEPED_TYPE_EP varchar(1) NOT NULL,
                     CEPED_CODE_EDITION varchar(32) NOT NULL, CEPED_DESTI_MODE_ENVOI varchar(max) NULL, CEPED_CONDITION varchar(250) NULL,
@@ -63,13 +56,6 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
             IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_NOM_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_NOM_COFFRE varchar(100) NULL;
             IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_DATE_DEMARRAGE_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_DATE_DEMARRAGE_COFFRE datetime NULL;
             IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ACTIF') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ACTIF bit NOT NULL DEFAULT (1);
-            IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
-                CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL);
-            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LISTE') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LISTE varchar(4000) NOT NULL DEFAULT ('');
-            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_TYPE_GENERATION') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_TYPE_GENERATION varchar(15) NULL;
-            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_CODE_MAQUETTE') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_MAQUETTE varchar(40) NULL;
-            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_CODE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_DOCUMENT varchar(20) NULL;
-            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_IMPRESSION') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_IMPRESSION bit NOT NULL DEFAULT (0);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JD46S')
                 INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JD46S', YEAR(@aujourdhui), 'LC', 4, 'DP46', 5, 1);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
@@ -88,10 +74,10 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
             """);
         var date = Jour.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         string Depots() => "SELECT COUNT(*) FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_INSTN = 4600001";
-        const string Certificats = "SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Certificat de dépôt - DP46%'";
+        const string Certificats = "SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE N'Certificat de dépôt - DP46%'";
 
         // REFUS : la case cochee, sans le parametre DEPOT_INS.
-        await Sql("DELETE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'DEPOT_INS'");
+        await Sql("DELETE FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = 'DEPOT_INS'");
         var journal = await Valeur("SELECT COUNT(*) FROM soc.Journal");
         var refus = await EcranDepotsJud.EnregistrerAsync(Client, Greffe, Role, CodeEvenement, date, certificat: true);
         Verifier(!refus.Fait && refus.Message.StartsWith("Le paramètre d'édition « DEPOT_INS » n'existe pas dans la base du greffe", StringComparison.Ordinal)
@@ -106,7 +92,7 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
         // FAIT : le parametre de RIG_DEV (sa liste), la case cochee -- le certificat dans la file des editions, relu.
         await Sql("""
             EXEC sp_executesql N'
-            INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE)
+            INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE)
             VALUES (''DEPOT_INS'', ''Certificat de dépot INS'', ''<PARAMETRES CODE_ENTITE_SOURCE="DEPOT_PC" CODE_MAQUETTE="3801_DEPOT_INS" CODE_PROCESSUS="EDIT_DEPOT" IMPRESSION="1" LIBELLE_DOCUMENT="Certificat de dépot INS" TYPE_GENERATION="FUSION_RIG" />'',
                     ''FUSION_RIG'', ''3801_DEPOT_INS'');';
             """);
@@ -119,7 +105,7 @@ internal sealed record BancParcoursLot16(Func<string, (string Nom, object? Valeu
             SELECT CONCAT(de.DMNED_CODE_ENTITE_SOURCE, '|', CAST(de.DMNED_ENVOI_AU_COFFRE AS int), '|', dm.CodeFonction, '|', de.DMNED_PHASE_TRAITEMENT, '|',
                           CAST(de.DMNED_PARAMETRE_GENERATION AS xml).value('(/PARAMETRES/@CODE_MAQUETTE)[1]', 'varchar(40)'), '|',
                           CAST(de.DMNED_PARAMETRE_GENERATION AS xml).exist('/PARAMETRES/@LISTE_ENTITE_DESTINATION'))
-            FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.DMNED_ID_DMND
+            FROM jeu.DemandeEditionV2 AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.DMNED_ID_DMND
             JOIN jeu.DepotProcedureV2 AS d ON d.DPTPC_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
             WHERE de.DMNED_LIBELLE_DOCUMENT = N'Certificat de dépôt - {numero}' AND d.DPTPC_NUM_DEPOT = N'{numero}'
             """);

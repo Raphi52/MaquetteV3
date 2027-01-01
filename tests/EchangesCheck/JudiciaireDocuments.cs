@@ -100,7 +100,7 @@ internal static partial class BancJudiciaire
                 + "AND DMNED_CODE_ENTITE_SOURCE = @c AND DMNED_LES_NUMEROS <> '' ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), DMNED_ID_DMNED))", ("@c", source)));
         const string td = "SELECT DETD_ID_DMNED FROM dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL";
         var editions = $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(",", tirees.Select(t => t["i"]))}) OR DMNED_ID_DMNED IN ({td})";
-        await Copier(b, editions, "v2.DEMANDE_EDITION");
+        await Copier(b, editions, "jeu.DemandeEditionV2");
         string Vers(string origine) => $"SELECT DMNED_VALEUR_ID_SOURCE FROM ({editions}) e WHERE DMNED_CODE_ENTITE_SOURCE IN ({origine})";
         await Copier(b, $"SELECT * FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")})", "jeu.DepotProcedureV2");
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN ({Vers("'EVT_PROC'")}) OR EVNPR_ID_EVNPR IN (SELECT DPTPC_ID_EVNPR FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")}))", "jeu.EvenementV2");
@@ -217,7 +217,7 @@ internal static partial class BancJudiciaire
         Exiger(journal.Contains("numéro d'envoi 999999999", StringComparison.Ordinal) && journal.Contains("Rejet du banc", StringComparison.Ordinal) && (string?)rejete["e"] == "RT" && rejete["s"] is 7,
             $"un envoi inconnu et un fichier rejeté se disent au journal, le fichier rejeté passe en erreur (état {rejete["s"]}{(rejete["s"] is 7 ? "" : " ; journal : " + journal[..Math.Min(400, journal.Length)])})");
         // Un document sans PDF ne part pas, l'autre part.
-        await Lire(b.Greffe, "UPDATE edi.EnvoiTribunalDigital SET Etat = NULL, EnvoyeLe = NULL WHERE Id <= 2; DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = (SELECT DMNED_NUM_DOCUMENT_EDITION FROM v2.DEMANDE_EDITION JOIN edi.EnvoiTribunalDigital ON IdEdition = DMNED_ID_DMNED WHERE Id = 1)");
+        await Lire(b.Greffe, "UPDATE edi.EnvoiTribunalDigital SET Etat = NULL, EnvoyeLe = NULL WHERE Id <= 2; DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = (SELECT DMNED_NUM_DOCUMENT_EDITION FROM jeu.DemandeEditionV2 JOIN edi.EnvoiTribunalDigital ON IdEdition = DMNED_ID_DMNED WHERE Id = 1)");
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeEnvoyer);
         var absent = (await Lire(b.Greffe, "SELECT (SELECT Etat FROM edi.EnvoiTribunalDigital WHERE Id = 1) a, (SELECT Etat FROM edi.EnvoiTribunalDigital WHERE Id = 2) b"))[0];
         Exiger((string?)absent["a"] == "8" && (string?)absent["b"] == "3" && (await JournalAsync(b)).Any(j => j.Contains("n'est pas dans la GED", StringComparison.Ordinal)), $"un document absent de la GED reste à l'état 8 et se dit, l'autre part ({absent["a"]}, {absent["b"]})");

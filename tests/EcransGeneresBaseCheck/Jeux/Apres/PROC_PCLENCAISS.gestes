@@ -5,4 +5,4 @@ valeur: Période = {J-60}|{J+0}
 resultat: fait
 contient: : 10 ventilations, 565,00 €, placée dans la file des éditions.
 # L'état posé, quel que soit le nombre de ventilations (le parcours complet joue ce geste sans les jeux d'avant).
-controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%Expresso_PCListeEncaiss.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%Liste des encaissements PC du %' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'PCLENCAISS' ORDER BY DMNED_ID_DMNED DESC => oui
+controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%Expresso_PCListeEncaiss.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%Liste des encaissements PC du %' THEN 'oui' ELSE 'non' END FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'PCLENCAISS' ORDER BY DMNED_ID_DMNED DESC => oui

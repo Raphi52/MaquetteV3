@@ -9,7 +9,7 @@ valeur: Décision › Décision = Valider
 valeur: Facturation › Client à facturer = L3CPT
 resultat: fait
 contient: enregistrée sur l'inscription 2026V013304
-controle: SELECT CONCAT(d.Etat, '|', m.TypeMention, '|', CAST(m.EstEditee AS int), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM rcs.FormaliteSurete WHERE IdSurete = 1317304 AND Nature = 'Radiation')) FROM rcs.DemandeLiee AS d JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.IdSurete = 1317304 => V|ADR|1|4|0
+controle: SELECT CONCAT(d.Etat, '|', m.TypeMention, '|', CAST(m.EstEditee AS int), '|', (SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM rcs.FormaliteSurete WHERE IdSurete = 1317304 AND Nature = 'Radiation')) FROM rcs.DemandeLiee AS d JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.IdSurete = 1317304 => V|ADR|1|4|0
 ---
 # 2. Le jugement d'un nantissement judiciaire, rien de saisi : ses deux champs en rouge. Jumeau : 5.
 geste: Enregistrer Nantissement judiciaire définitif
@@ -52,7 +52,7 @@ valeur: Jugement définitif › Suivant quel jugement = jugement du tribunal de 
 valeur: Jugement définitif › Date de la mention définitive = 2026-02-09
 resultat: fait
 contient: péremption portée au 09/02/2036
-controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), i.DatePeremption, 23), 'sans péremption'), '|', m.TypeMention, '|', CONVERT(varchar(10), m.DateEffet, 23), '|', d.Etat, '|', d.Nom, '|', IIF(d.IdDossier IS NULL, 'sans dossier', 'au dossier'), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = d.NumeroDemande)) FROM rcs.Surete AS i JOIN rcs.DemandeLiee AS d ON d.IdSurete = i.Id JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.CodeFonction = 'INS_NJD' AND i.Id = 1317301 => 2036-02-09|NJD|2026-02-09|V|c/ JUGE DU BANC 1 (513173301)|sans dossier|0|0
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), i.DatePeremption, 23), 'sans péremption'), '|', m.TypeMention, '|', CONVERT(varchar(10), m.DateEffet, 23), '|', d.Etat, '|', d.Nom, '|', IIF(d.IdDossier IS NULL, 'sans dossier', 'au dossier'), '|', (SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = d.NumeroDemande)) FROM rcs.Surete AS i JOIN rcs.DemandeLiee AS d ON d.IdSurete = i.Id JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.CodeFonction = 'INS_NJD' AND i.Id = 1317301 => 2036-02-09|NJD|2026-02-09|V|c/ JUGE DU BANC 1 (513173301)|sans dossier|0|0
 controle: SELECT Texte FROM rcs.FormaliteSurete WHERE IdSurete = 1317301 AND Nature = 'Mention' => Nantissement judiciaire provisoire signifié au débiteur le 12/01/2026. Inscription de nantissement judiciaire définitif suivant jugement du tribunal de commerce du 02/02/2026.
 ---
 # 6. Des parts sociales : le texte de l'agent, plus de péremption, la demande au dossier de la société dont les parts sont nanties.
@@ -61,7 +61,7 @@ ids: I1317302
 valeur: Jugement définitif › Texte de la mention définitive = Définitif suivant arrêt du banc
 resultat: fait
 contient: l'inscription n'a plus de date de péremption
-controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), i.DatePeremption, 23), 'sans péremption'), '|', m.TypeMention, '|', CONVERT(varchar(10), m.DateEffet, 23), '|', d.Etat, '|', d.Nom, '|', IIF(d.IdDossier IS NULL, 'sans dossier', 'au dossier'), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = d.NumeroDemande)) FROM rcs.Surete AS i JOIN rcs.DemandeLiee AS d ON d.IdSurete = i.Id JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.CodeFonction = 'INS_NJSCD' AND i.Id = 1317302 => sans péremption|NJD|2026-02-10|V|c/ JUGE DU BANC 2 (513173302)|au dossier|0|0
+controle: SELECT CONCAT(ISNULL(CONVERT(varchar(20), i.DatePeremption, 23), 'sans péremption'), '|', m.TypeMention, '|', CONVERT(varchar(10), m.DateEffet, 23), '|', d.Etat, '|', d.Nom, '|', IIF(d.IdDossier IS NULL, 'sans dossier', 'au dossier'), '|', (SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = d.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = d.NumeroDemande)) FROM rcs.Surete AS i JOIN rcs.DemandeLiee AS d ON d.IdSurete = i.Id JOIN rcs.FormaliteSurete AS m ON m.Id = d.IdFormaliteSurete WHERE d.CodeFonction = 'INS_NJSCD' AND i.Id = 1317302 => sans péremption|NJD|2026-02-10|V|c/ JUGE DU BANC 2 (513173302)|au dossier|0|0
 ---
 # Lot 7 du plan-502d009e. Une inscription sur un BATEAU (2026-13702, données fabriquées) : sa mention se valide comme une autre ; rien ne part vers la blockchain (Inscription.cs:876-881, éteinte).
 geste: Enregistrer

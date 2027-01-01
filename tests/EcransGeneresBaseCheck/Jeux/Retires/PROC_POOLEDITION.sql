@@ -3,14 +3,8 @@
 -- A l'ouverture, la V2 n'a aucun critere : toute demande d'edition est une ligne. Ce jeu couvre donc chaque phase,
 -- chaque groupe et chaque facon de trouver le dossier, plutot que des refus (il n'y en a pas, hors des supprimees
 -- qui sont dans une autre table, DEMANDE_EDITION_SUPPRIMEE, non lue). Un jeu d'un autre lot ne doit PAS ajouter de
--- ligne a v2.DEMANDE_EDITION : elle entrerait dans cet ecran.
--- v2.DEMANDE_EDITION aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026), colonnes lues.
-IF OBJECT_ID(N'v2.DEMANDE_EDITION') IS NULL
-    CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_ID_DSRCS int NULL,
-        DMNED_LOT varchar(255) NULL, DMNED_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNED_DATE_PRE_EMISSION datetime NULL,
-        DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NOT NULL,
-        DMNED_LIBELLE_ERREUR varchar(255) NULL, DMNED_DATE_CREATION datetime NULL, DMNED_ID_EMAIL_ENVOYE int NULL,
-        DMNED_MODE_ENVOI int NULL);
+-- ligne a jeu.DemandeEditionV2 : elle entrerait dans cet ecran.
+-- jeu.DemandeEditionV2 aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026), colonnes lues.
 
 -- Les dossiers (rcs.Identite et rcs.Dossier : meme identifiant).
 SET IDENTITY_INSERT rcs.Personne ON;
@@ -32,8 +26,16 @@ INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeL
     (200421, 200401, '26000200421', 'V', 'BANCEDIT', DATEADD(DAY, -10, @aujourdhui)),
     (200422, 200402, '26000200422', 'V', 'BANCEDIT', DATEADD(DAY, -10, @aujourdhui));
 
+-- Le courriel deja envoye de l'edition 200415.
+IF NOT EXISTS (SELECT 1 FROM soc.CourrielEnvoye WHERE Id = 77)
+BEGIN
+    SET IDENTITY_INSERT soc.CourrielEnvoye ON;
+    INSERT INTO soc.CourrielEnvoye (Id, Sujet, Corps, CorpsHtml, DateEnvoi) VALUES (77, 'Extrait Kbis', '', 0, DATEADD(HOUR, -81, @aujourdhui));
+    SET IDENTITY_INSERT soc.CourrielEnvoye OFF;
+END;
+
 -- Les demandes d'edition, une par jour en reculant (l'ordre de la V2 : la plus recente creee en tete).
-INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_ID_DSRCS, DMNED_LOT, DMNED_PHASE_TRAITEMENT,
+INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_ID_DSRCS, DMNED_LOT, DMNED_PHASE_TRAITEMENT,
     DMNED_DATE_PRE_EMISSION, DMNED_DESIGNATION_DESTINATAIRE, DMNED_LIBELLE_DOCUMENT, DMNED_LIBELLE_ERREUR,
     DMNED_DATE_CREATION, DMNED_ID_EMAIL_ENVOYE, DMNED_MODE_ENVOI) VALUES
     -- phase initiale I : a emettre ; dossier par DMNED_ID_DSRCS ; courrier
@@ -63,6 +65,5 @@ INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_ID_DSRCS, D
 -- « Imprimer » reecrit. smallint comme les autres jeux qui l'ajoutent (PROC_EDT_DIFF.sql:21). 200412 : 2 exemplaires, « 2 ex. » ;
 -- 200413 : un negatif, montre « 0 ex. » comme la V2 (l. 1505-1507) ; les autres : sans valeur, sans mention. Par sp_executesql : la
 -- colonne peut naitre dans ce lot meme.
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOMBRE_EXEMPLAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOMBRE_EXEMPLAIRE smallint NULL;
-EXEC sp_executesql N'UPDATE v2.DEMANDE_EDITION SET DMNED_NOMBRE_EXEMPLAIRE = 2 WHERE DMNED_ID_DMNED = 200412;
-UPDATE v2.DEMANDE_EDITION SET DMNED_NOMBRE_EXEMPLAIRE = -1 WHERE DMNED_ID_DMNED = 200413;';
+EXEC sp_executesql N'UPDATE jeu.DemandeEditionV2 SET DMNED_NOMBRE_EXEMPLAIRE = 2 WHERE DMNED_ID_DMNED = 200412;
+UPDATE jeu.DemandeEditionV2 SET DMNED_NOMBRE_EXEMPLAIRE = -1 WHERE DMNED_ID_DMNED = 200413;';

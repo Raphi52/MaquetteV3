@@ -34,8 +34,8 @@ public static partial class RetoursLrar
             new Appelant(0, AgentPlieuse, AgentPlieuse, false, false, false), maintenant, new DistributeurNumeros());
         var editions = new List<EditionDuPli>();
         await using (var cmd = new SqlCommand("""
-            SELECT DMNED_CODE_ENTITE_SOURCE, CONVERT(varchar(100), DMNED_VALEUR_ID_SOURCE), DMNED_LOT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_ID_DMND
-            FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_LRAR = @n ORDER BY DMNED_ID_DMNED
+            SELECT EntiteSource AS EntiteSource, CONVERT(varchar(100), ValeurSource), NomFile AS NomFile, NomDestinataire AS NomDestinataire, IdDemande AS IdDemande
+            FROM edi.Edition WHERE NumeroRecommande = @n ORDER BY Id
             """, bg, tx))
         {
             cmd.Parameters.AddWithValue("@n", numero);

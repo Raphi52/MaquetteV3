@@ -66,6 +66,7 @@ await using var commune = await BaseJetable.CreerAsync("EcrMainCommune");
 await using var greffe = await BaseJetable.CreerAsync("EcrMainGreffe");
 await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
 await Migrateur.AppliquerAsync(greffe.Connexion, Path.Combine(racine, "Base", "migrations"));
+await LiensDuJeu.EditionsAsync(greffe.Connexion);
 const string Greffe = "9217", GreffeMuet = "9218", GreffeAbsent = "9299", Agent = "banc.main";
 
 async Task Executer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
@@ -110,7 +111,6 @@ await Sql("""
     CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
     CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ARCHIVAGE_ETAT varchar(2) NULL);
     CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_ARCHIVAGE_ETAT varchar(2) NULL);
-    CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_VALEUR_ID_SOURCE varchar(40) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL);
     """);
 
 // Deux dossiers et leurs entreprises ; deux clients ; les traitements (fiche soc.Fonction : une procedure DLL, EXE ou
@@ -222,7 +222,7 @@ await Sql("""
                                   (2700103, 'A27000103', 'ACC', @j5, 'GUICHET BETA', NULL, 0, 'B');
     INSERT INTO v2.DEMAT_LIASSE_CFE VALUES (2700001, 2700111, '1');      -- en attente d'archivage : reste a numeriser
     INSERT INTO v2.DEMAT_DAS VALUES (2700001, 2700120, '2');             -- archive en GED : numerise
-    INSERT INTO v2.DEMANDE_EDITION VALUES (2700001, '2700111', 'LOT2_ATTES_PROV'), (2700002, '2700120', 'LOT2_ARRIVEE_1_IMP');
+    INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_VALEUR_ID_SOURCE, DMNED_CODE_MAQUETTE) VALUES (2700001, '2700111', 'LOT2_ATTES_PROV'), (2700002, '2700120', 'LOT2_ARRIVEE_1_IMP');
     """, ("@j1", jour.AddDays(-1).AddHours(10)), ("@j2", jour.AddDays(-2).AddHours(9)), ("@j5", jour.AddDays(-5).AddHours(16)));
 // L'arrivee postale : sa demande d'arrivee (la mere) et la demande saisie (la fille) ; l'arrivee EDI : sa seule demande.
 await Demande(2700110, "Arrivee", null, "V", false, "ARRIVEE", null, null, jour.AddDays(-1), arrivee: 2700101);

@@ -212,7 +212,7 @@ internal static class DecisionsSignalementV2
         var code = p.Absence && !p.AvecDeclaration ? "LOT2_REL_DIVBE_47" : "LOT2_REGUL_BE_47_1";
         if (await EditionsV2.ParametreAsync(g, code, ct) is not { } parametre || await EditionsV2.RepriseParametreAsync(g, code, ct) is not { } reprise) return null;
         var recommandee = (await RelancesRsurv.Scalaire(g, "SELECT Valeur FROM soc.Reglage WHERE Code = 'DBEN_ENVOI_LETTRE_REGUL_LRAR'", ct) as string)?.Trim() == "1";
-        var lot = recommandee ? await RelancesRsurv.Scalaire(g, "SELECT PRMED_LOT_LRAR FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct, new SqlParameter("@c", code)) as string : null;
+        var lot = recommandee ? await RelancesRsurv.Scalaire(g, "SELECT NomFileRecommande FROM edi.ModeleEdition WHERE Code = @c", ct, new SqlParameter("@c", code)) as string : null;
         var bloc = await DestinataireDossierV2.AdresseReferentAsync(g, p.S.IdDossier, ct) is { } adresse ? await EditionsEvenement.BlocAdresseAsync(g, adresse, ct) : "";
         var numero = await RelancesRsurv.Scalaire(g, "SELECT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", p.S.IdDemande)) as string ?? "";
         var source = p.S.Id.ToString(CultureInfo.InvariantCulture);
@@ -220,13 +220,13 @@ internal static class DecisionsSignalementV2
         {
             foreach (var (colonne, valeur) in new Dictionary<string, object?>
             {
-                ["DMNED_CODE_ENTITE_SOURCE"] = "DIVERGENCE", ["DMNED_VALEUR_ID_SOURCE"] = source, ["DMNED_LOT"] = lot, ["DMNED_LIBELLE_SOURCE"] = $"Demandeur : {p.S.Demandeur}", ["DMNED_TYPE_DESTINATAIRE"] = "LIBRE",
-                ["DMNED_DESIGNATION_DESTINATAIRE"] = p.S.Societe, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc.Length == 0 ? null : bloc, ["DMNED_GROUPAGE_AUTOMATIQUE"] = true,
+                ["EntiteSource"] = "DIVERGENCE", ["ValeurSource"] = source, ["NomFile"] = lot, ["LibelleSource"] = $"Demandeur : {p.S.Demandeur}", ["TypeDestinataire"] = "LIBRE",
+                ["NomDestinataire"] = p.S.Societe, ["BlocAdresse"] = bloc.Length == 0 ? null : bloc, ["EstGroupeeAutomatiquement"] = true,
             }) valeurs[colonne] = valeur;
             await EditionsV2.DemandeEditionAsync(g, p.S.IdDemande, quoi, libelle, "DIVERGENCE", source, lot, null, ct, valeurs);
         }
-        reprise.Valeurs["DMNED_MODE_ENVOI"] = recommandee ? 64 : 8;
-        reprise.Valeurs["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string> { ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(g, code, ct), ["NUM_DEMANDE"] = numero });
+        reprise.Valeurs["ModeEnvoi"] = recommandee ? 64 : 8;
+        reprise.Valeurs["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string> { ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(g, code, ct), ["NUM_DEMANDE"] = numero });
         await Editer(parametre, reprise.Libelle, reprise.Valeurs);
         if (recommandee && !EditionsEvenementV2.FileAmitel(lot) && await EditionsV2.ParametreAsync(g, "JLRAR", ct) is { } imprime && await EditionsV2.RepriseParametreAsync(g, "JLRAR", ct) is { } feuille)
             await Editer(imprime, feuille.Libelle + " - Imprimé LR La Poste", feuille.Valeurs);
@@ -239,18 +239,18 @@ internal static class DecisionsSignalementV2
     {
         await g.EcrireAsync("UPDATE rcs.Divergence SET Statut = -1, EtatAvancement = 'Enregistre', MotifDivergence = NULL, EtatTraitement = NULL, DateTraitement = NULL WHERE Id = @i", ct, new SqlParameter("@i", p.S.Id));
         // Une lettre imprimée, envoyée par courriel ou remise à la mise sous pli ne se retire plus.
-        var colonnes = await EditionsV2.ColonnesAsync(g, "v2.DEMANDE_EDITION", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(g, "edi.Edition", ct);
         string Date(string c) => colonnes.Contains(c) ? $"OR {c} IS NOT NULL " : "";
         var editions = new List<(int Id, bool Partie)>();
         await using (var r = await g.LireAsync($"""
-            SELECT DMNED_ID_DMNED, CASE WHEN DMNED_PHASE_TRAITEMENT = 'E' AND DMNED_IMPRESSION = 1 {Date("DMNED_ID_EMAIL_ENVOYE")}{Date("DMNED_PLIEUSE_DATE_IMPRESSION")}{Date("DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT")}THEN 1 ELSE 0 END
-            FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d
+            SELECT Id, CASE WHEN Etat = 'E' AND EstImprimee = 1 {Date("IdCourriel")}{Date("ImprimeeLe")}{Date("AffranchieLe")}THEN 1 ELSE 0 END
+            FROM edi.Edition WHERE IdDemande = @d
             """, ct, new SqlParameter("@d", p.S.IdDemande)))
             while (await r.ReadAsync(ct)) editions.Add((r.GetInt32(0), r.GetInt32(1) == 1));
         var partie = editions.Any(e => e.Partie);
         if (!partie) foreach (var e in editions) await EcrivainEditionsAttente.SupprimerAsync(g, e.Id, colonnes, ct);
         else
-            await g.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMND = @d AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_IMPRESSION = 1", ct, new SqlParameter("@d", p.S.IdDemande));
+            await g.EcrireAsync("UPDATE edi.Edition SET EstImprimee = 0 WHERE IdDemande = @d AND Etat = 'P' AND EstImprimee = 1", ct, new SqlParameter("@d", p.S.IdDemande));
         await g.EcrireAsync("UPDATE rcs.Demande SET Etat = 'Q', ValideeLe = NULL, ModifieeLe = @m WHERE Id = @d", ct, new SqlParameter("@m", g.Maintenant), new SqlParameter("@d", p.S.IdDemande));
         await CreationV2.LigneRapportAsync(g, p.S.IdDemande!.Value, "Q", ct);
         var (_, echec) = await MessagesBatchV2.EnfilerKbisAsync(g, p.S.IdDossier, ct);

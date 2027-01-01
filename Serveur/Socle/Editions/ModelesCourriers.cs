@@ -189,9 +189,9 @@ public sealed partial class ModelesCourriers
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) versions[r.GetString(0)] = (r.GetInt32(1), r.GetDateTime(2));
         var editions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        await using (var cmd = new SqlCommand("SELECT DMNED_CODE_MAQUETTE, COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = @p GROUP BY DMNED_CODE_MAQUETTE", cn))
+        await using (var cmd = new SqlCommand("SELECT CodeMaquette AS CodeMaquette, COUNT(*) FROM edi.Edition WHERE CodeProcessus = @p GROUP BY CodeMaquette", cn))
         {
-            cmd.Parameters.Add("@p", SqlDbType.VarChar, 40).Value = CourriersNeufs.Processus;
+            cmd.Parameters.Add("@p", SqlDbType.NVarChar, 40).Value = CourriersNeufs.Processus;
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) if (!r.IsDBNull(0)) editions[r.GetString(0).Trim()] = r.GetInt32(1);
         }

@@ -22,14 +22,14 @@ internal static partial class BancDemat
         await using var greffe = await BaseJetable.CreerAsync("Decisions");
         var cn = greffe.Connexion;
         await Migrateur.AppliquerAsync(cn, Path.Combine(racine, "Base", "migrations"));
-        await StructureV2Async(cn, [.. TablesInscriptions, "DIVERGENCE_DEMAT", "DEMANDE_EDITION", "PARAMETRE_EDITION", "GED_RIG", "AFFAIRE", "ARRIVEE", "LIGNE_RAPP_GENE"]);
+        await StructureV2Async(cn, [.. TablesInscriptions, "DIVERGENCE_DEMAT", "DEMANDE_EDITION", "GED_RIG", "AFFAIRE", "ARRIVEE", "LIGNE_RAPP_GENE"]);
         await Jouer(cn, string.Concat(new[] { "rcs.Action", "rcs.Dossier", "rcs.Adresse", "rcs.Identite", "rcs.DossierMorale", "rcs.DossierPhysique", "rcs.EvenementRegistre", "rcs.InscriptionRegistre", "rcs.Depot", "rcs.ActeDepose", "rcs.BeneficiaireEffectif",
             "rcs.Divergence", "rcs.DivergenceDetail", "rcs.Etablissement", "rcs.Activite", "ref.InformationGreffe" }.Select(t => $"ALTER TABLE {t} NOCHECK CONSTRAINT ALL;")));
         await Jouer(cn, $"INSERT INTO ref.InformationGreffe (CodeGreffe, CodeGreffePourAdresse) VALUES ('{Greffe}', '{Greffe}'); DELETE FROM rcs.TypeDivergence; DELETE FROM rcs.MotifDivergence; DELETE FROM soc.Reglage WHERE Code = 'DBEN_ENVOI_LETTRE_REGUL_LRAR';");
         await VerserAsync(cn, "rcs.TypeDivergence", "SELECT DIVREF_CODE_REFERENCE Code, DIVREF_LIBELLE Libelle, DIVREF_SYNONYME LibelleAbrege, DIVREF_NUM_ORDRE Ordre, DIVREF_ID_INFOGREFFE CodeInfogreffe FROM dbo.DIVERGENCE_REFERENCE");
         await VerserAsync(cn, "rcs.MotifDivergence", "SELECT RTRIM(DIVTM_VALEUR) Code, DIVTM_LIBELLE_ECRAN Libelle, DIVTM_CODE_INFOGREFFE CodeInfogreffe, CASE WHEN DIVTM_TYPE_MOTIF = 'Accepte' THEN 1 ELSE 0 END EstAccepte FROM dbo.DIVERGENCE_TYPE_MOTIF");
         await VerserAsync(cn, "soc.Reglage", "SELECT PARAM_CODE Code, PARAM_LIBELLE Libelle, PARAM_VALEUR Valeur FROM dbo.PARAMETRAGE WHERE PARAM_CODE = 'DBEN_ENVOI_LETTRE_REGUL_LRAR'");
-        await CopierLignes(RigDev, cn, "dbo.PARAMETRE_EDITION", "PRMED_CODE IN ('LOT2_REGUL_BE_47_1', 'LOT2_REL_DIVBE_47', 'JLRAR')", "v2.PARAMETRE_EDITION");
+        await CopierLignes(RigDev, cn, "dbo.PARAMETRE_EDITION", "PRMED_CODE IN ('LOT2_REGUL_BE_47_1', 'LOT2_REL_DIVBE_47', 'JLRAR')", "jeu.ParametreEditionV2");
         await Jouer(cn, "DELETE FROM ref.TypeVoie");
         await VerserAsync(cn, "ref.TypeVoie", "SELECT RTRIM(R_TYPEVOIE_VALEUR) Code, R_TYPEVOIE_LIBELLE_ECRAN Libelle FROM dbo.TYPE_VOIE");
         await using var baseGreffe = new SqlConnection(cn);
@@ -48,7 +48,7 @@ internal static partial class BancDemat
         {
             var (id, dossier, demande, le, issue) = ((int)d["DIVER_ID_DIVER"]!, (int)d["DIVER_ID_DSRCS"]!, (int)d["DIVER_ID_DMND"]!, (DateTime)d["validee"]!, (string)d["DIVER_ETAT_AVANCEMENT"]!);
             await ChargerDivergenceAsync(cn, dossier, id, le, "");
-            await Jouer(cn, "DELETE FROM v2.DEMANDE_EDITION; DELETE FROM jeu.DemandePassageV2; DELETE FROM rec.FileMessageBatch;");
+            await Jouer(cn, "DELETE FROM jeu.DemandeEditionV2; DELETE FROM jeu.DemandePassageV2; DELETE FROM rec.FileMessageBatch;");
             await CopierLignes(RigDev, cn, "dbo.DEMANDE", $"DMND_ID_DMND = {demande}", "jeu.DemandeV2");
             await CopierLignes(RigDev, cn, "dbo.DIVERGENCE_DEMAT", $"DIVDMT_ID_DIVER = {id}", "v2.DIVERGENCE_DEMAT");
             await Jouer(cn, "UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q', DMND_DATE_VALIDATION = NULL, DMND_EN_COURS = 0");
@@ -108,7 +108,7 @@ internal static partial class BancDemat
                 Comparer("session au rapport", session, await Scalaire(cn, "SELECT TOP (1) LRPGN_ETAT_DEMANDE_SORTIE FROM jeu.DemandePassageV2 ORDER BY LRPGN_ID_LRPGN DESC"));
                 // Une lettre éditée un autre jour est une réédition, faite d'un autre écran.
                 var colonnes = string.Join(", ", ColonnesLettre.Select(c => "DMNED_" + c));
-                var (avant, apres) = (await Lignes(RigDev, $"SELECT {colonnes} FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demande} AND DMNED_DATE_CREATION < '{le.Date.AddDays(1):yyyyMMdd}' ORDER BY DMNED_ID_DMNED"), await Lignes(cn, $"SELECT {colonnes} FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demande} ORDER BY DMNED_ID_DMNED"));
+                var (avant, apres) = (await Lignes(RigDev, $"SELECT {colonnes} FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demande} AND DMNED_DATE_CREATION < '{le.Date.AddDays(1):yyyyMMdd}' ORDER BY DMNED_ID_DMNED"), await Lignes(cn, $"SELECT {colonnes} FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = {demande} ORDER BY DMNED_ID_DMNED"));
                 if (avant.Count != apres.Count) ecarts.Add($"lettres : {avant.Count} → {apres.Count}");
                 else foreach (var (a, b) in avant.Zip(apres)) foreach (var c in ColonnesLettre) Comparer("lettre " + c, a["DMNED_" + c], b["DMNED_" + c]);
                 lettres += avant.Count;

@@ -55,7 +55,7 @@ geste: Agir Exécuter
 ids: 400001
 resultat: fait
 message: « Affaires du banc lot 4 » : Nombre de données extraites : 3. Résultat enregistré sur le poste (Affaires du banc lot 4.xlsx) ; l'exécution est aussi placée dans la file des éditions.
-controle: SELECT CONCAT(COUNT(*), '|', MIN(DMNED_TYPE_GENERATION), '|', MIN(DMNED_CODE_PROCESSUS), '|', MIN(DMNED_LIBELLE_SOURCE), '|', MIN(DMNED_PHASE_TRAITEMENT)) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Affaires du banc lot 4' => 1|REPORT_SQL|REQUETES|Requêtes métier|C
+controle: SELECT CONCAT(COUNT(*), '|', MIN(DMNED_TYPE_GENERATION), '|', MIN(DMNED_CODE_PROCESSUS), '|', MIN(DMNED_LIBELLE_SOURCE), '|', MIN(DMNED_PHASE_TRAITEMENT)) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = N'Affaires du banc lot 4' => 1|REPORT_SQL|REQUETES|Requêtes métier|C
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Requêtes métier' AND Famille = 'demande' AND Verbe = 'a cree' AND Objet = N'l''exécution de la requête « Affaires du banc lot 4 »' AND Apres LIKE N'%"lignes":3,%' => 1
 fichier: Affaires du banc lot 4.xlsx
 feuilles : Resultat, Total
@@ -82,7 +82,7 @@ ids: 400001
 valeur: Lignes au plus = 2
 resultat: fait
 message: « Affaires du banc lot 4 » : Nombre de données extraites : 2 (résultat probablement tronqué : limite de 2 lignes atteinte). Résultat enregistré sur le poste (Affaires du banc lot 4.xlsx) ; l'exécution est aussi placée dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Affaires du banc lot 4' AND DMNED_CODE_PROCESSUS = 'REQUETES' => 2
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = N'Affaires du banc lot 4' AND DMNED_CODE_PROCESSUS = 'REQUETES' => 2
 ---
 # LES FAVORIS (lot 16 du plan-0b5d53ce, 04/12/2026) : « Ajouter aux favoris » / « Retirer des favoris » (ultAddFavori, ultSuppFavoris,
 # OPE_REQUETE.cs:185-202) puis _SauveFavoris (:141-159) : la preference FavorisRequetes de l'agent (soc.Preference), une liste JSON dans l'ordre d'ajout, la ou

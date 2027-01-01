@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Socle.EnvoiDocuments;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -228,18 +229,13 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
                 var edition = await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle,
                     null, null, null, null, ct, new Dictionary<string, object?>
                     {
-                        ["DMNED_LIBELLE_SOURCE"] = "Rapport", ["DMNED_IMPRESSION"] = false, ["DMNED_PHASE_TRAITEMENT"] = "G",
-                        ["DMNED_EMAIL_TYPE"] = TypeModele, ["DMNED_EMAIL_SUJET"] = m.Sujet, ["DMNED_EMAIL_CORPS"] = corps,
-                        ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = adresse,
+                        ["LibelleSource"] = "Rapport", ["EstImprimee"] = false, ["Etat"] = "G",
+                        ["TypeCourriel"] = TypeModele, ["SujetCourriel"] = m.Sujet, ["CorpsCourriel"] = corps,
+                        ["CourrielDestinataire"] = adresse,
                     });
                 // DemandeEditionEmail.CreateDemandeEditionEmail (DemandeEditionEmail.cs:242-270) : le FROM, la copie et le format viennent du modele.
-                await geste.InsererAsync("v2.DEMANDE_EDITION_EMAIL", "DMEEE_ID_DMEEE", new Dictionary<string, object?>
-                {
-                    ["DMEEE_ID_DMNED"] = edition, ["DMEEE_TO"] = adresse, ["DMEEE_FROM"] = m.From, ["DMEEE_SUJET"] = m.Sujet,
-                    ["DMEEE_CORPS"] = corps, ["DMEEE_CORPS_HTML"] = m.CorpsHtml, ["DMEEE_COPY_TO"] = m.CopieA,
-                    ["DMEEE_TYPE"] = TypeModele, ["DMEEE_DATE_CREATION"] = geste.Maintenant,
-                    ["DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false,
-                }, ct);
+                await FileCourriels.PreparerAsync(geste.Base, geste.Transaction,
+                    new CourrielAPreparer(edition, TypeModele, m.Sujet, corps, m.From, m.CopieA, m.CorpsHtml, adresse), geste.Maintenant, ct);
                 courriels++;
             }
             else
@@ -247,7 +243,7 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
                 await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle,
                     null, null, null, null, ct, new Dictionary<string, object?>
                     {
-                        ["DMNED_LIBELLE_SOURCE"] = "Rapport", ["DMNED_IMPRESSION"] = true, ["DMNED_PHASE_TRAITEMENT"] = "P",
+                        ["LibelleSource"] = "Rapport", ["EstImprimee"] = true, ["Etat"] = "P",
                     });
                 impressions++;
                 if (envoi) { if (modele is null) sansModele++; else sansAdresse++; }

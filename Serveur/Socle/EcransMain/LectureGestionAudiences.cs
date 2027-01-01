@@ -52,7 +52,7 @@ public static class LectureGestionAudiences
                CASE WHEN ISNULL(s.Chambre, '') = '' THEN '' ELSE s.Chambre + ' - ' + ISNULL(ch.Libelle, '') END AS Chambre,
                s.Section, s.TypesClassementAdmis, CONVERT(bit, ISNULL(s.EstPublique, 0)) AS Publique, s.SupprimeePar,
                s.SupprimeeLe, s.DiffuseeLe, CONVERT(bit, ISNULL(s.EstNonDisponibleWeb, 0)) AS NonDisponibleWeb,
-               s.Chambre AS CodeChambre, s.Cabinet AS CodeCabinetSeul, s.IdJuge AS IdJuge,
+               s.Chambre AS CodeChambre, s.Cabinet AS CodeCabinetSeul, s.IdJuge,
                COUNT(*) OVER () AS Total
         FROM (SELECT l.Id, l.SupprimeePar, l.SupprimeeLe, c.* FROM soc.LigneSupprimee AS l CROSS APPLY OPENJSON(l.Contenu)
               WITH (EstAudience bit, TypeAudience nvarchar(5), TypesClassementAdmis nvarchar(128), DateAudience date, Heure nvarchar(5), EstPublique bit,

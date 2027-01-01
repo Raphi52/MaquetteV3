@@ -86,7 +86,7 @@ public sealed record DossierDca
 
     /// <summary>Le greffe de la base : son ressort et sa ville (LectureExtraitKbis.RequeteGreffe).</summary>
     private const string RequeteGreffe = """
-        SELECT TOP (1) i.CodeGreffePourAdresse AS Ressort, g.Ville AS Ville
+        SELECT TOP (1) i.CodeGreffePourAdresse AS Ressort, g.Ville
         FROM ref.InformationGreffe AS i LEFT JOIN ref.Greffe AS g ON g.Code = i.CodeGreffePourAdresse
         """;
 

@@ -534,13 +534,13 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             LibelleImpose = "Facture", Impression = false, LibelleSource = "Instance",
         };
         // En lecture seule, groupée, le rôle et le répertoire (6691541 et 6724430 de RIG_DEV).
-        edition.Colonnes["DMNED_READ_ONLY"] = true;
-        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
-        edition.Colonnes["DMNED_LES_NUMEROS"] = $"{instance.NumRole} {instance.NumRepGeneral}".Trim();
-        edition.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
-        edition.Colonnes["DMNED_VALEUR_ID_SOURCE"] = numeroSource;
-        edition.Colonnes["DMNED_IMPRESSION"] = false;
-        edition.Colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+        edition.Colonnes["EstLectureSeule"] = true;
+        edition.Colonnes["EstGroupeeAutomatiquement"] = true;
+        edition.Colonnes["Numeros"] = $"{instance.NumRole} {instance.NumRepGeneral}".Trim();
+        edition.Colonnes["EntiteSource"] = "INSTANCE";
+        edition.Colonnes["ValeurSource"] = numeroSource;
+        edition.Colonnes["EstImprimee"] = false;
+        edition.Colonnes["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
         {
             ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, ReglageFacture, ct), ["NUM_DEMANDE"] = numeroDemande,
         });
@@ -548,7 +548,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
         if (entitePc is null)
         {
             edition.SansListeDestinataires = true;
-            edition.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne;
+            edition.Colonnes["NomDestinataire"] = EditionsEvenementV2.DocumentInterne;
             return [edition];
         }
         entitePc.ParDefaut = "1";

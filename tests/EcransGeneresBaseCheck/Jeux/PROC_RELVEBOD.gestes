@@ -26,7 +26,7 @@ proposition: Prix BODACC C = 1.16
 proposition: Prix BODACC A PC = 1.16
 proposition: Taxe des rectificatifs = -5.00
 proposition: Prix des gratuites = 0.00
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = '1er trimestre 2001' => 0
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = '1er trimestre 2001' => 0
 ---
 # 3. Jumeau : un prix saisi (A à 1,20) n'est ni proposé ni rougi ; les cinq autres le sont.
 geste: Agir Imprimer
@@ -45,7 +45,7 @@ proposition: Prix BODACC C = 1.16
 proposition: Prix BODACC A PC = 1.16
 proposition: Taxe des rectificatifs = -5.00
 proposition: Prix des gratuites = 0.00
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = '1er trimestre 2001' => 0
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = '1er trimestre 2001' => 0
 ---
 # 4. Les prix affichés (ceux proposés, A corrigé à 1,20) : le relevé du 1er trimestre 2001, 5 annonces ; Expresso_ReleveBodacc2.rpt, titre
 #    « 1er trimestre 2001 », dans la file, au prix A saisi.
@@ -60,5 +60,5 @@ valeur: Taxe des rectificatifs = -5.00
 valeur: Prix des gratuites = 0.00
 resultat: fait
 message: Relevé BODACC du 1er trimestre 2001 : 5 annonces (A 2, B 1, C 1, P 1), placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = '1er trimestre 2001' => 1
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = '1er trimestre 2001' AND DMNED_PARAMETRE_GENERATION LIKE '%1.2 AS PRIXBODACCA,%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = '1er trimestre 2001' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = '1er trimestre 2001' AND DMNED_PARAMETRE_GENERATION LIKE '%1.2 AS PRIXBODACCA,%' => 1

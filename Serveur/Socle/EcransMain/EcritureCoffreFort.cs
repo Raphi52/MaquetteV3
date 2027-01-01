@@ -95,11 +95,11 @@ public static class EcritureCoffreFort
             if (type == "DECISION_JUDICIAIRE")
             {
                 document = await GuidAsync(geste, """
-                    SELECT TOP (1) TRY_CAST(CAST(de.DMNED_NUM_DOCUMENT_EDITION AS varchar(40)) AS uniqueidentifier)
-                    FROM v2.DEMANDE_EDITION AS de INNER JOIN pcol.Decision AS dj ON de.DMNED_VALEUR_ID_SOURCE = CAST(dj.Id AS varchar(40))
-                    WHERE dj.Id = @entite AND (de.DMNED_CODE_ENTITE_SOURCE = 'reda_deci_jud' OR de.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD')
-                      AND de.DMNED_TYPE_DOCUMENT = 'JGTC'
-                    ORDER BY de.DMNED_ID_DMNED DESC
+                    SELECT TOP (1) TRY_CAST(CAST(de.NumeroDocument AS varchar(40)) AS uniqueidentifier)
+                    FROM edi.Edition AS de INNER JOIN pcol.Decision AS dj ON de.ValeurSource = CAST(dj.Id AS varchar(40))
+                    WHERE dj.Id = @entite AND (de.EntiteSource = 'reda_deci_jud' OR de.EntiteSource = 'DECISION_JUD')
+                      AND de.TypeDocument = 'JGTC'
+                    ORDER BY de.Id DESC
                     """, entite, ct);
                 if (document is null) return IssueGeste.Refuser($"{Majuscule(quoi)} : Pas de copie générée. Rien n'est re-transmis.");
             }
@@ -164,7 +164,7 @@ public static class EcritureCoffreFort
                 new XAttribute("TABLEAU", tableau.ToString(SaveOptions.DisableFormatting)), new XAttribute("TITRE", titre))
             .ToString(SaveOptions.DisableFormatting);
         var idEdition = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(fichier, "FUSION_ASPOSE"), fichier, null, null, null, null, ct,
-            new Dictionary<string, object?> { ["DMNED_PARAMETRE_GENERATION"] = parametres });
+            new Dictionary<string, object?> { ["Parametres"] = parametres });
         var idTexte = EditionsV2.Texte(idEdition);
         return (fichier, new TraceGeste("demande", $"l'édition « {fichier} »", idTexte, "a cree", null,
             new { Document = fichier, Titre = titre, Depots = nombre, File = "file des éditions" }));

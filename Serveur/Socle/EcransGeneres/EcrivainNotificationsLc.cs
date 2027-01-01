@@ -119,7 +119,7 @@ internal static class NotificationsLcV2
             SELECT n.Identifiant AS Id, n.TypeNotification AS TypeNotif, n.CodeGreffe, d.IdAffaire AS Affaire,
                    d.NumeroDemande AS NumDemande, f.NumeroFacture AS Facture, i.NumeroChrono AS Chrono, n.CreeLe AS Generation,
                    s.NumeroGestion, s.Siren, t.CodeTarif, a.DateArrivee, p.DateCfe, cn.Abrege AS AbregeClient,
-                   cg.Libelle AS Greffe, cg.NomGreffe AS NomGreffe, cg.TauxTva AS TauxTva,
+                   cg.Libelle AS Greffe, cg.NomGreffe, cg.TauxTva,
                    d.Nom AS NomDemande, e.Denomination, e.Civilite, n.Reglement,
                    CASE WHEN EXISTS (SELECT 1 FROM fac.ClientNomme AS g WHERE g.CodeGreffe = n.CodeGreffe AND g.Statut = 'A') THEN 1 ELSE 0 END AS Edi,
                    LTRIM(RTRIM(CONCAT(u.Civilite, ' ', u.Nom))) AS Contact,

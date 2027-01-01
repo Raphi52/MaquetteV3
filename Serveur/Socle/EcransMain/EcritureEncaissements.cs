@@ -236,9 +236,9 @@ public static class EcritureEncaissements
         await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle,
             "ENCAISSEMENT", guid, null, null, ct, new Dictionary<string, object?>
             {
-                ["DMNED_TYPE_DESTINATAIRE"] = "LIBRE", ["DMNED_DESIGNATION_DESTINATAIRE"] = payeur,
-                ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = adresse.Replace('\n', '|'),
-                ["DMNED_NUM_DOCUMENT_EDITION"] = numero, ["DMNED_PHASE_TRAITEMENT"] = "E", ["DMNED_IMPRESSION"] = false,
+                ["TypeDestinataire"] = "LIBRE", ["NomDestinataire"] = payeur,
+                ["BlocAdresse"] = adresse.Replace('\n', '|'),
+                ["NumeroDocument"] = numero, ["Etat"] = "E", ["EstImprimee"] = false,
             });
         return await EditionsV2.DuGesteAsync(geste, [demande], ct);
     }

@@ -4,4 +4,4 @@ ids: 2307002
 resultat: fait
 message: État des inscriptions du navire MISTRAL DU BANC édité, à visualiser avant l'impression.
 controle: SELECT CONCAT(c.Objet, '|', c.NumeroNavire, '|', d.CodeFonction, '|', d.Etat) FROM rcs.CommandeEtatSurete AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.IdDemande WHERE c.Id = (SELECT MAX(Id) FROM rcs.CommandeEtatSurete) => Navire|BX7001|LPLURI|V
-controle: SELECT CONCAT(COUNT(*), '|', MAX(e.DMNED_CODE_MAQUETTE)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = (SELECT CONVERT(varchar(12), MAX(Id)) FROM rcs.CommandeEtatSurete) AND e.DMNED_CODE_ENTITE_SOURCE = 'CMD_ETAT_END' => 1|LOT2_ETAT_END_BATEAU_HM
+controle: SELECT CONCAT(COUNT(*), '|', MAX(e.DMNED_CODE_MAQUETTE)) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_VALEUR_ID_SOURCE = (SELECT CONVERT(varchar(12), MAX(Id)) FROM rcs.CommandeEtatSurete) AND e.DMNED_CODE_ENTITE_SOURCE = 'CMD_ETAT_END' => 1|LOT2_ETAT_END_BATEAU_HM

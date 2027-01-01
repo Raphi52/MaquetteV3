@@ -31,8 +31,10 @@ internal static partial class BancJudiciaire
         foreach (var t in new[] { "EVENEMENT_PROCEDURE", "DEMANDE_EDITION", "FACTURE", "ARTICLE_UTILISE", "GED_RIG", "VIDIGED_HISTO", "LIGNE_RAPP_GENE", "PROCEDURE_COLLECTIVE", "PREVENTION", "ENTITE_JUDICIAIRE", "GERER_PC" })
             if ((await Lire(b.Rig, "SELECT OBJECT_ID(@t) i", ("@t", "dbo." + t)))[0]["i"] is not null)
             await Neuve(t, $"SELECT TOP (0) * FROM dbo.{t}");
-        foreach (var t in new[] { "CODE_EVE_PRO", "CEP_EDITION", "PARAMETRE_EDITION", "VIDIGED_PARAMETRAGE", "ARTICLE_CHARGE", "CHARGE", "DESTINATAIRE_INSTITUTIONNEL" })
+        foreach (var t in new[] { "CODE_EVE_PRO", "CEP_EDITION", "VIDIGED_PARAMETRAGE", "ARTICLE_CHARGE", "CHARGE", "DESTINATAIRE_INSTITUTIONNEL" })
             if ((await Lire(b.Rig, "SELECT OBJECT_ID(@t) i", ("@t", "dbo." + t)))[0]["i"] is not null) await Neuve(t, "SELECT * FROM dbo." + t);
+        await Lire(b.Greffe, "DELETE FROM jeu.ParametreEditionV2");
+        await Copier(b, "SELECT * FROM dbo.PARAMETRE_EDITION", "jeu.ParametreEditionV2");
         // Les articles et leurs tarifs, aux valeurs que l'import range (Serveur\Import\ReglesTarifs.cs).
         foreach (var t in Tarifs.Tables.Reverse()) await Lire(b.Greffe, $"DELETE FROM {t.Cible}");
         foreach (var t in Tarifs.Tables) await Copier(b, $"SELECT {string.Join(", ", t.NomsV3.Values)} FROM ({t.SourceV2}) s", t.Cible);

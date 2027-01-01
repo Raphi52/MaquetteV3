@@ -178,17 +178,17 @@ internal sealed class EcrivainSuiviDematerialisation : IEcrivainEcran
                     ["GDRG_EXTENSION"] = Tronque(p.Extension, 10), ["GDRG_LOGIN_NT_ARCHIVAGE"] = Tronque(login, 35),
                     ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
                 }, ct);
-                await InsererAsync(geste, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", new Dictionary<string, object?>
+                await InsererAsync(geste, "edi.Edition", "Id", new Dictionary<string, object?>
                 {
-                    ["DMNED_ID_DMND"] = demande.Id, ["DMNED_DATE_CREATION"] = geste.Maintenant, ["DMNED_TYPE_PAPIER"] = "",
-                    ["DMNED_MEDIA"] = "IMPR", ["DMNED_ETAT_EMISSION"] = "N", ["DMNED_PHASE_TRAITEMENT"] = "P",
-                    ["DMNED_UTILISATEUR"] = Tronque(login, 32), ["DMNED_INTERLOCUTEUR"] = Tronque(login, 32),
-                    ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)1, ["DMNED_IMPRESSION"] = true, ["DMNED_PAPIER_TRAME"] = false, ["DMNED_AGRAFAGE"] = false,
-                    ["DMNED_RECTO_VERSO"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_TYPE_GENERATION"] = "EMISSION_SIMPLE",
-                    ["DMNED_LIBELLE_DOCUMENT"] = Tronque(p.Libelle, 255), ["DMNED_GROUPAGE_AUTOMATIQUE"] = true, ["DMNED_RESUME"] = false,
-                    ["DMNED_READ_ONLY"] = false, ["DMNED_PARAMETRAGE_COPIE_CONFORME"] = "", ["DMNED_CODE_ENTITE_SOURCE"] = "VIDIGED_INDEX",
-                    ["DMNED_VALEUR_ID_SOURCE"] = p.Vidiged.ToString(CultureInfo.InvariantCulture), ["DMNED_NUM_DOCUMENT_EDITION"] = numeroDocument,
-                    ["DMNED_IMPRIMANTE"] = imprimante, ["DMNED_LOT"] = "", ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne",
+                    ["IdDemande"] = demande.Id, ["CreeLe"] = geste.Maintenant, ["TypePapier"] = "",
+                    ["Etat"] = "P",
+                    ["CreePar"] = Tronque(login, 32),
+                    ["NombreExemplaires"] = (short)1, ["EstImprimee"] = true, ["EstAgrafee"] = false,
+                    ["EstRectoVerso"] = false, ["EstAfficheeAvantImpression"] = false, ["TypeGeneration"] = "EMISSION_SIMPLE",
+                    ["LibelleDocument"] = Tronque(p.Libelle, 255), ["EstGroupeeAutomatiquement"] = true, ["EstResume"] = false,
+                    ["EstLectureSeule"] = false, ["CopieConforme"] = "", ["EntiteSource"] = "VIDIGED_INDEX",
+                    ["ValeurSource"] = p.Vidiged.ToString(CultureInfo.InvariantCulture), ["NumeroDocument"] = numeroDocument,
+                    ["NomImprimante"] = imprimante, ["NomFile"] = "", ["NomDestinataire"] = "Document interne",
                 }, ct);
                 editions++;
             }

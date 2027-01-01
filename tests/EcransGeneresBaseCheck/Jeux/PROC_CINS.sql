@@ -11,13 +11,6 @@ IF OBJECT_ID(N'v2.PSEUDO_VARIABLE') IS NULL
 -- PARAMETRE_EDITION : la definition de Retires/PROC_BORDLR.sql (joue avant) si elle manque, et le libelle du document de PROC_DASBEN.sql
 -- (joue apres, qui ne l'ajoute que s'il le trouve absent). Les tables de la reclamation et du refus (EVENEMENT_ATTENDU, son detail,
 -- MOTIF_EVENEMENT, CODE_MOTIF et son motif 9LIB, LETTRE_RECOMMANDEE) sont celles de PROC_DCA.sql, joue avant les gestes.
-IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
-    CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
-        PRMED_RECTO_VERSO bit NOT NULL DEFAULT 0, PRMED_AFFICHER_AVANT_IMPRESSION bit NOT NULL DEFAULT 0, PRMED_CODE_CFECP varchar(50) NULL,
-        PRMED_LISTE varchar(4000) NOT NULL DEFAULT '', PRMED_CODE_ENTITE_SOURCE varchar(16) NULL, PRMED_CODE_PROCESSUS varchar(40) NULL,
-        PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_NOMBRE_EXEMPLAIRES int NOT NULL DEFAULT 1,
-        PRMED_READ_ONLY bit NOT NULL DEFAULT 0, PRMED_NUM_GROUPE_IMPRESSION varchar(30) NULL, PRMED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL);
-IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LIBELLE_DOCUMENT varchar(255) NULL;
 -- Le renouvellement d'une inscription du Tresor (blocs 11 a 15 des gestes) : ses mentions en marge et la radiation de l'ancienne, aux
 -- colonnes de RIG_DEV. MENTION_MARGINALE est aussi creee par PROC_MMA.sql (joue apres, qui la complete) ; RADIATION_TOTALE par la sonde
 -- des requisitions du parcours complet (tests/ParcoursCompletCheck/Sondes/Requisitions.cs:34-36, si elle manque), avec la meme cle IDENTITY.
@@ -28,7 +21,7 @@ IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TA
 
 EXEC sp_executesql N'
 -- Les parametres d''edition des inscriptions, aux colonnes de RIG_DEV (PARAMETRE_EDITION lue le 03/12/2026) ; LRAR_RCS est de PROC_DCA.sql.
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
     PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE) VALUES
     (''LETTRE_ENVOI_ENDETTE'', ''lettre d''''envoi des endettements'', ''lettre d''''envoi des endettements'', ''LETTRE_ENVOI_ENDETTE'', ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'', 1, 0, ''INSCRIPTION''),
     (''LOT1_BORDACTE_1_IMP'', ''bordereau de numérisation des inscriptions pour impression en mode LOT2'', ''Bordereau de numérisation'', ''BORDACTE_1_IMP'', ''RIG_LOT_UN'', ''BORDACTE'', 0, 0, NULL),

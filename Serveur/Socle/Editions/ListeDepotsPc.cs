@@ -17,18 +17,19 @@ public static class ListeDepotsPc
     private const string TypeGeneration = "FUSION_CRYSTAL";
 
     /// <summary>La requete de RIG v2 : le reste est fixe, « in ('…', '…') » est la liste des depots.</summary>
-    private static readonly Regex Requete = new(@"^\s*select \[DPTPC_DATE\], \[DPTPC_NUM_DEPOT\], \[PRCLL_NUM_PC\], \[PRCLL_NOM_AFFAIRE\] from \[DEPOT_PC\].*where \[DPTPC_NUMERO_SOURCE\] in \((?<l>[^()]*)\)\s*$",
-                                                      RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Singleline);
+    /// <summary>Ce que garde l'edition : les numeros source de ses depots, entre apostrophes (« DEPOTS_PC:'a', 'b' » ; <see cref="Import.RequetesRangees"/>).</summary>
+    public const string Forme = "DEPOTS_PC:";
+
 
     private static bool Repris(string maquette) => maquette.Trim().EndsWith("_LDEPPCM", StringComparison.OrdinalIgnoreCase);
 
     public sealed record Depot(DateTime? Date, string NumeroPc, string Affaire, string NumeroDepot);
 
-    /// <summary>Les depots que nomme la requete <paramref name="sql"/> ; null : ce n'est pas celle de RIG v2.</summary>
+    /// <summary>Les depots que nomme la forme <paramref name="sql"/> ; null : ce n'est pas celle d'une liste de depots.</summary>
     public static async Task<IReadOnlyList<Depot>?> DepotsAsync(SqlConnection cn, string sql, CancellationToken ct)
     {
-        if (Requete.Match(sql) is not { Success: true } m) return null;
-        var sources = m.Groups["l"].Value.Split(',').Select(s => s.Trim().Trim('\'')).Where(s => s.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (!sql.StartsWith(Forme, StringComparison.Ordinal)) return null;
+        var sources = sql[Forme.Length..].Split(',').Select(s => s.Trim().Trim('\'')).Where(s => s.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var depots = new List<(int Id, Depot Depot)>();
         foreach (var lot in sources.Chunk(1000))
         {
@@ -115,14 +116,14 @@ public static class ListeDepotsPc
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT DMNED_ID_DMNED, ISNULL(DMNED_CODE_MAQUETTE, ''), CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND DMNED_NUM_DOCUMENT_EDITION IS NULL AND DMNED_TYPE_GENERATION = '{TypeGeneration}'
+            SELECT Id, ISNULL(CodeMaquette, ''), CONVERT(nvarchar(max), Parametres) FROM edi.Edition
+            WHERE Id IN ({string.Join(", ", marques)}) AND NumeroDocument IS NULL AND TypeGeneration = '{TypeGeneration}'
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
-            if (Repris(r.GetString(1)) && Requete.IsMatch(MoteurModelesHtml.ListeParametres(r.IsDBNull(2) ? "" : r.GetString(2)).GetValueOrDefault("SQL", ""))) fabricables.Add(r.GetInt32(0));
+            if (Repris(r.GetString(1)) && MoteurModelesHtml.ListeParametres(r.IsDBNull(2) ? "" : r.GetString(2)).GetValueOrDefault("SQL", "").StartsWith(Forme, StringComparison.Ordinal)) fabricables.Add(r.GetInt32(0));
         return fabricables;
     }
 }

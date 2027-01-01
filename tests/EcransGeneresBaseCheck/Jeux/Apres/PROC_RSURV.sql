@@ -153,7 +153,7 @@ UPDATE rcs.NatureDiligence SET Libelle = N'Société civile sans associé', Grou
 -- Les criteres SDCA de PROC_DCA_RELANCE.sql sont poses sans leur type (« CritereRecherche » dans RIG_DEV), que la recherche generique lit.
 UPDATE rcs.ReglageDiligence SET TypeParametre = 'CritereRecherche' WHERE NatureDiligence = 'SDCA' AND CodeProcessus = 'RSURV' AND Nom IN ('TypeDossier', 'JusquaCeJourOuPeriode', 'DelaiSupplementaire');
 -- Le modele du courrier de ces relances, comme dans RIG_DEV : sans lui, la lettre ne se fabrique pas (MoteurModelesHtml).
-UPDATE v2.PARAMETRE_EDITION SET PRMED_CODE_MAQUETTE = 'SURV_REGUL_123100', PRMED_CODE_PROCESSUS = 'SURVEILLANCES' WHERE PRMED_CODE = 'SURV_REGUL_123100';
+UPDATE jeu.ParametreEditionV2 SET PRMED_CODE_MAQUETTE = 'SURV_REGUL_123100', PRMED_CODE_PROCESSUS = 'SURVEILLANCES' WHERE PRMED_CODE = 'SURV_REGUL_123100';
 -- Le jeu de donnees d'Infogreffe de SDEADPM (NDILIND_IFG_DATARECORDS) : le dirigeant de 1431011, et une personne que 1431012 n'a pas.
 INSERT INTO rcs.IndicateurNatureDiligence (NatureDiligence, DateHeure, DonneesInfogreffe) VALUES ('SDEADPM', '20260324', N'[{"fields": {"siren": "514310119", "nom_patronymique": "Durand11", "prenoms": "PAUL LOUIS", "commune_naissance": "Lyon", "date_de_naissance": "1940-05-12", "date_deces": "2025-02-03"}}, {"fields": {"siren": "514310127", "nom_patronymique": "MARTIN", "prenoms": "ODETTE", "commune_naissance": "Paris", "date_de_naissance": "1931-01-02", "date_deces": "2024-12-24"}}]');
 SET IDENTITY_INSERT rcs.ReglageDiligence ON;

@@ -279,10 +279,10 @@ internal static partial class BancDemat
         exiger(await Preparer() == "" && Directory.GetFiles(sortie).Length == 0 && await Etat(1) == "2", "judiciaire : tant que la mention d'office n'est pas passée, la notification attend");
         await Jouer(cn, """
             UPDATE jeu.EvenementV2 SET EVNPR_MOF_ENREGISTRE = 1;
-            INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_VALEUR_ID_DESTINATAIRE, DMNED_PHASE_TRAITEMENT, DMNED_NUM_DOCUMENT_EDITION) VALUES (1, 'ETSEXT', '9101', 'A', 'lettre'), (1, 'ETSEXT', '6901', 'E', 'autre');
+            INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_VALEUR_ID_DESTINATAIRE, DMNED_PHASE_TRAITEMENT, DMNED_NUM_DOCUMENT_EDITION) VALUES (1, 'ETSEXT', '9101', 'A', 'lettre'), (1, 'ETSEXT', '6901', 'E', 'autre');
             """);
         exiger((await Preparer()).Contains("pas prête") && Directory.GetFiles(sortie).Length == 0 && await N(edi, "edi.FluxSortant") == 0, "judiciaire : une lettre pas finie fait attendre, et se dit");
-        await Jouer(cn, "UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = 'P' WHERE DMNED_NUM_DOCUMENT_EDITION = 'lettre'; INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE) VALUES ('lettre', 'l.pdf', 'pdf', @pdf, 'essai', '20260209');", ("@pdf", Pdf("lettre")));
+        await Jouer(cn, "UPDATE jeu.DemandeEditionV2 SET DMNED_PHASE_TRAITEMENT = 'P' WHERE DMNED_NUM_DOCUMENT_EDITION = 'lettre'; INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE) VALUES ('lettre', 'l.pdf', 'pdf', @pdf, 'essai', '20260209');", ("@pdf", Pdf("lettre")));
         var erreur = await Preparer();
         var zips = Directory.GetFiles(sortie);
         exiger(erreur == "" && zips.Length == 1 && Path.GetFileName(zips[0]) == "C0007A0031L000001D20260210H090807TNOTIFPNIGD.zip" && await Etat(1) == "2" && (string)(await Scalaire(edi, "SELECT Reference FROM edi.FluxSortant"))! == "GreffeDesti=7801;TypeNotif=PCL;IdGroupNotif=1;PC=2026RJ0001;Demande=D2600100001;Siren=123456789",

@@ -77,9 +77,9 @@ public static class LectureActeurs
             FROM rcs.IntervenantHabituel AS a ORDER BY a.Abrege, a.Id
             """),
         ("Expert", "pcol.ExpertNomme", $"""
-            SELECT TOP (@plafond) a.Id AS Id, a.Abrege AS Abrege, a.Civilite AS Civilite, a.Denomination AS Nom, '' AS Prenom,
-                   a.ComplementDenomination AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone AS Telephone,
-                   a.Fax AS Fax, a.Courriel AS Mail, a.QualificationProfession AS Qualification, '' AS Statut, '' AS Chambre,
+            SELECT TOP (@plafond) a.Id, a.Abrege, a.Civilite, a.Denomination AS Nom, '' AS Prenom,
+                   a.ComplementDenomination AS ComplementNom, {Adresse("a.IdAdresse")} AS Adresse, a.Telephone,
+                   a.Fax, a.Courriel AS Mail, a.QualificationProfession AS Qualification, '' AS Statut, '' AS Chambre,
                    '' AS Section, CAST(NULL AS datetime) AS Debut, CAST(NULL AS datetime) AS Fin, '' AS Bureau, '' AS NomCoffre,
                    CAST(a.EstActif AS bit) AS Actif, '' AS Siren, '' AS Utilisateur
             FROM pcol.ExpertNomme AS a ORDER BY a.Abrege, a.Id

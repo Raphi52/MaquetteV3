@@ -98,7 +98,7 @@ public static class MessagesBatchV2
         CancellationToken ct)
     {
         await using (var t = await geste.LireAsync("""
-            SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.LIGNE_EDITION') IS NULL THEN 0 ELSE 1 END)
+            SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'edi.LigneEdition') IS NULL THEN 0 ELSE 1 END)
             """, ct))
             if (!await t.ReadAsync(ct) || !t.GetBoolean(0)) return (null, null);
         await using (var r = await geste.LireAsync("""
@@ -106,7 +106,7 @@ public static class MessagesBatchV2
             """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@ult", UltMajKbis)))
             if (!await r.ReadAsync(ct)) return (null, null);
         var lignes = new List<string>();
-        await using (var r = await geste.LireAsync("SELECT ISNULL(LGEDT_CODE_MODELE_DOC, '') FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d", ct,
+        await using (var r = await geste.LireAsync("SELECT ISNULL(CodeModele, '') FROM edi.LigneEdition WHERE IdDemande = @d", ct,
                          new SqlParameter("@d", idDemande)))
             while (await r.ReadAsync(ct)) lignes.Add(r.GetString(0));
         if (lignes.Any(code => code == "KBISXML_1_PDF" || System.Text.RegularExpressions.Regex.IsMatch(code, "K.._[0-9]*_IMP"))) return (null, null);

@@ -1,15 +1,7 @@
 -- Les lettres de relance et le passage en perte (Apres/PROC_FIMP.gestes, lot 25 du plan-30d57fd7, 01/01/2027) : les affaires des factures, les articles des frais
 -- de 1re et de 3e relance (10,00 HT) et les réglages de RIG v2 (FIMP_*, EXPRESSO_MODE_PAIEMENT_*). Posés après les autres jeux : ils liraient ces articles.
 -- L'avoir des frais lit la ligne d'edition de la facture (AvoirV2.LigneFactureAsync) : les colonnes que Apres/PROC_GCOM.sql ajoute aussi.
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_DESTINATION_PHYSIQUE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_DESTINATION_PHYSIQUE varchar(50) NULL;
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_REGLE_DESTINATAIRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_REGLE_DESTINATAIRE varchar(10) NULL;
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_PERSONNALISATION') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_PERSONNALISATION varchar(max) NULL;
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_SCEAU') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_SCEAU varchar(255) NULL;
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_TEXTE_PARAMETRE varchar(max) NULL;
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_LGEDT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_LGEDT int NULL;
 -- fix-ok: les factures du jeu n'avaient ni adresse de base ni auteur (mesuré au banc : « Factures non jointes »), et la base ni PERTE ni PROFI (FK_Encaissement_ModePaiement).
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_NUM_DIAGNOSTIQUE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_NUM_DIAGNOSTIQUE int NULL;
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_NOMBRE_MODIF') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_NOMBRE_MODIF bit NULL;
 EXEC sp_executesql N'
 INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2100701, ''20260101'', ''RELANCE A''), (2100702, ''20260101'', ''RELANCE B''), (2100704, ''20260101'', ''RELANCE D'');
 -- Le solde de chaque affaire se lit par les lignes de ses factures (GestesGestionCommerciale.SoldeAsync).
@@ -52,7 +44,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 UPDATE fac.Article SET TypeArticle = ''TI'' WHERE Id = 2100973;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (2100973, 2100974, 1), (2100973, 2100975, 1);
--- v2.EMAIL_MODEL et v2.DEMANDE_EDITION_EMAIL : les colonnes de Jeux/PROC_RELCLI.sql, joue avant.
+-- v2.EMAIL_MODEL et jeu.CourrielPrepareV2 : les colonnes de Jeux/PROC_RELCLI.sql, joue avant.
 INSERT INTO v2.EMAIL_MODEL (EMAILMOD_TYPE, EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_CORPS_HTML, EMAILMOD_COPY_TO) VALUES
     (''RELFACT'', ''Relance facture'', N''Bonjour,'' + CHAR(13) + CHAR(10) + N''facture $$demande.facture.factu_numero_facture.'', '''', 1, '''');
 DELETE FROM soc.Reglage WHERE Code IN (''FIMP_ENVOI_COURRIEL'', ''FIMP_MODEL_EMAIL_DEFAUT'', ''FIMP_ARTICLES_FRAIS_COURRIER'', ''EXPRESSO_RELEVE_MAIL_ENVOI'', ''EXPRESSO_RELEVE_MAIL_COPIE'');

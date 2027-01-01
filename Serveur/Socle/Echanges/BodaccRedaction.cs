@@ -29,8 +29,8 @@ internal static class BodaccRedaction
     /// <summary>L'annonce, le greffe qui la publie et la parution de l'annonce qu'elle rectifie ou annule.</summary>
     private const string Commun = """
         SELECT b.NatureAnnonce, b.IdentifiantClient, b.IdentifiantReemission, CONVERT(float, b.Cout) AS Cout, b.Monnaie AS MonnaieTarif,
-            g.CodeGreffeBodacc AS Numero, g.Ville AS Ville, t.TypeTribunalBodacc AS Tribunal,
-            prec.NumeroParution AS Parution, prec.DatePublication AS Publiee, prec.NumeroAnnonce AS NumeroAnnonce,
+            g.CodeGreffeBodacc AS Numero, g.Ville, t.TypeTribunalBodacc AS Tribunal,
+            prec.NumeroParution AS Parution, prec.DatePublication AS Publiee, prec.NumeroAnnonce,
         """;
     private const string DuGreffe = """
 
@@ -303,7 +303,7 @@ internal static class BodaccRedaction
     // ILigneGenXML_IPubliciteJudiciaire.ListePersonnes : la procédure (ou la prévention) de l'évènement, son débiteur, sa juridiction quand elle est extérieure.
     private const string Judiciaire = Commun + """
 
-            b.EnvoyeeLe AS Envoi, b.FluxXml AS Jugement, ev.IdProcedure AS Procedure_, ev.IdPrevention AS Prevention, ev.DateEvenement AS DateEvenement,
+            b.EnvoyeeLe AS Envoi, b.FluxXml AS Jugement, ev.IdProcedure AS Procedure_, ev.IdPrevention AS Prevention, ev.DateEvenement,
             ty.NatureJugement AS Nature, j.Ville AS VilleExterieure, j.NomTribunal AS TribunalExterieur, pc.JuridictionExterieure AS Exterieure
         FROM edi.Annonce b
         JOIN pcol.Evenement ev ON ev.Id=b.IdEvenement
@@ -340,7 +340,7 @@ internal static class BodaccRedaction
 
     // ProcedureCollective.ListeEtablissementsPC, Prevention.ListeEtablissementsPC : un établissement sans type d'adresse ne compte pas.
     private const string Etablissements = """
-        SELECT e.IdDebiteurEtendu AS IdDebiteur, e.Ordre AS Ordre, e.IdAdresse AS IdAdresse, e.Enseigne AS Enseigne, e.Activite AS Activite, g.Ville
+        SELECT e.IdDebiteurEtendu AS IdDebiteur, e.Ordre, e.IdAdresse, e.Enseigne, e.Activite, g.Ville
         FROM pcol.EtablissementProcedure e LEFT JOIN ref.Greffe g ON g.Code=e.CodeGreffe
         WHERE (e.IdProcedure=@pc OR (@pc IS NULL AND e.IdPrevention=@prevention)) AND e.TypeAdresse IS NOT NULL ORDER BY e.Ordre
         """;
@@ -462,7 +462,7 @@ internal static class BodaccRedaction
 
     private const string Adresse = """
         SELECT a.NumeroVoie, a.ComplementNumero, a.NomVoie, a.SuiteAdresse, a.PreAdresse, a.BoitePostale, a.CodePostal, a.Cedex, a.Localite, a.Pays, p.Libelle AS LibellePays,
-            t.LibelleDeveloppe AS Voie, t.Libelle AS Libelle, c.NomMinuscule AS Commune
+            t.LibelleDeveloppe AS Voie, t.Libelle, c.NomMinuscule AS Commune
         FROM rcs.Adresse a LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
         LEFT JOIN ref.Pays p ON p.Code=a.Pays
         """;

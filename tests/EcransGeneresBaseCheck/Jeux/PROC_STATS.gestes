@@ -19,7 +19,7 @@ geste: Agir Imprimer
 valeur: Période = 2001-03-01|2001-03-31
 resultat: fait
 message: Statistiques des encaissements du 01 mars 2001 au 31 mars 2001 : 2 lignes, 450,00 €, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Statistiques des encaissements%du 01 mars 2001 au 31 mars 2001' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Statistiques des encaissements%du 01 mars 2001 au 31 mars 2001' => 1
 ---
 # 4. Les ventes par catégorie d'une période sans facture : « Aucune donnée ne correspond aux critères saisis. » (:1031-1033). Jumeau : bloc 3.
 geste: Agir Imprimer

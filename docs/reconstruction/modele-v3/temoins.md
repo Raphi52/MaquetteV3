@@ -153,6 +153,7 @@ qui ne sert plus est refusé aussi : retire sa ligne.
 | GET /ecrans-generes/{greffe}/PROC_REJET/fiches/{id} | * | `(statut)` | 8 | les chèques reçus rejetés et les lettres-chèques perdues sont dans une seule table (fac.EncaissementRejete) : un chèque rejeté a un numéro neuf, son ancien numéro est dans IdV2 ; ce sont les mêmes chèques | lot 7 |
 | GET /socle/greffes/{greffe}/lettres-a-facturer | * | `[]` | 160 | la base figée n'a pas la facture de ces réclamations (copie réduite) : JeuFige.cs retire le lien, elles passent donc « à facturer ». Dans RIG_DEV, toutes ont leur facture | lot 7 |
 | GET /ecrans-main/{greffe}/depots-jud | * | `lignes[].aFacturer` | 1 | la base figée n'a pas le client de la facture 26-014816 (copie réduite) : JeuFige.cs lui pose une fiche vide, l'instance a donc un client facturé, comme dans RIG_DEV | lot 7 |
+| GET /socle/greffes/{greffe}/courriels | * | `[].suivi` | 43 | le suivi d'un courriel déjà envoyé porte le numéro de sa ligne dans soc.CourrielEnvoye, neuf à l'import (l'ancien numéro reste dans IdV2) ; ce sont les mêmes courriels | lot 34 |
 
 Exemple : `| GET /ecrans-main/{greffe}/clients/{id} | * | nomBrut | 4 | blancs de fin retirés à l'import | lot 17 |`
 

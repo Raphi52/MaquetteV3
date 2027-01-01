@@ -35,10 +35,10 @@ public static class BordereauNumerisation
     private static async Task<(int IdDemande, string Type)?> EditionAsync(SqlConnection cn, int idEdition, CancellationToken ct)
     {
         var e = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT DMNED_ID_DMND, ISNULL(DMNED_TYPE_DOCUMENT, '') AS TypeDocument FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED = @id AND DMNED_CODE_MAQUETTE = @m AND DMNED_ID_DMND IS NOT NULL
+            SELECT IdDemande AS IdDemande, ISNULL(TypeDocument, '') AS TypeDocument FROM edi.Edition
+            WHERE Id = @id AND CodeMaquette = @m AND IdDemande IS NOT NULL
             """, ct, ("@id", idEdition), ("@m", Maquette));
-        return e is null ? null : ((int)e["DMNED_ID_DMND"]!, ((string)e["TypeDocument"]!).Trim());
+        return e is null ? null : ((int)e["IdDemande"]!, ((string)e["TypeDocument"]!).Trim());
     }
 
     /// <summary>Les bordereaux « <paramref name="type"/> » (DEPOT-ACTE ou DEPOT-MAND) du depot de la demande <paramref name="idDemande"/>.</summary>
@@ -116,8 +116,8 @@ public static class BordereauNumerisation
     public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int idEdition, CancellationToken ct)
     {
         var libelle = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT ISNULL(DMNED_LIBELLE_DOCUMENT, '') AS Libelle FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED = @id AND DMNED_CODE_MAQUETTE = @m AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT ISNULL(LibelleDocument, '') AS Libelle FROM edi.Edition
+            WHERE Id = @id AND CodeMaquette = @m AND NumeroDocument IS NULL
             """, ct, ("@id", idEdition), ("@m", Maquette));
         if (libelle is null || await DocxAsync(cn, idEdition, ct) is not { } docx) return null;
         var nom = MoteurModelesHtml.NomFichier(((string)libelle["Libelle"]!).Trim() is { Length: > 0 } l ? l : "Bordereau de numérisation");
@@ -137,14 +137,14 @@ public static class BordereauNumerisation
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de
-            JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+            SELECT de.Id FROM edi.Edition AS de
+            JOIN rcs.DemandeLiee AS d ON d.Id = de.IdDemande
             JOIN rcs.Action AS a ON a.Id = d.IdAction
             JOIN rcs.Depot AS p ON p.Id = a.IdDepot
             JOIN rcs.Dossier AS ds ON ds.Id = ISNULL(d.IdDossier, a.IdDossier)
-            WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL AND de.DMNED_CODE_MAQUETTE = @m
-              AND (de.DMNED_TYPE_DOCUMENT = 'DEPOT-MAND'
-                   OR (de.DMNED_TYPE_DOCUMENT = 'DEPOT-ACTE' AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS x WHERE x.IdDepot = p.Id)))
+            WHERE de.Id IN ({string.Join(", ", marques)}) AND de.NumeroDocument IS NULL AND de.CodeMaquette = @m
+              AND (de.TypeDocument = 'DEPOT-MAND'
+                   OR (de.TypeDocument = 'DEPOT-ACTE' AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS x WHERE x.IdDepot = p.Id)))
               AND EXISTS (SELECT 1 FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
                           WHERE m.MQTT_CODE_MAQUETTE = @m AND g.GDRG_FICHIER IS NOT NULL)
             """, cn);

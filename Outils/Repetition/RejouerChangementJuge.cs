@@ -100,7 +100,7 @@ internal static partial class RejouerFormalite
             var nees = await LireAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION < DATEADD(minute, 30, @j) {ordre}", ("@d", idDemande), ("@j", d["DMND_DATE_VALIDATION"]));
             foreach (var n in nees.Where(n => !Vrai(n["DMNED_IMPRESSION"]) && T(n, "DMNED_CODE_ENTITE_SOURCE").Length == 0)) foreach (var c in new[] { "DMNED_CODE_ENTITE_SOURCE", "DMNED_IMPRESSION", "DMNED_MODE_ENVOI" }) n.Remove(c);
             foreach (var n in nees) foreach (var c in n.Keys.Where(c => PoseesApresAudience.Any(p => c.Contains("DMNED_" + p, StringComparison.Ordinal))).ToList()) n.Remove(c);
-            await Comparer("DEMANDE_EDITION", nees, await LireAsync(v3, $"SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d {ordre}", ("@d", neuve["DMND_ID_DMND"])));
+            await Comparer("DEMANDE_EDITION", nees, await LireAsync(v3, $"SELECT * FROM {{DEMANDE_EDITION}} WHERE DMNED_ID_DMND = @d {ordre}", ("@d", neuve["DMND_ID_DMND"])));
             sortie.WriteLine($"  CHJCM {idDemande} : {ecarts} ecart(s)");
             return ecarts == 0 ? 0 : 4;
         }

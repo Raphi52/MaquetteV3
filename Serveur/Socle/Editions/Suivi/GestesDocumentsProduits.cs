@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.EcransGeneres;
+using RigV3.Serveur.Socle.EnvoiDocuments;
 
 namespace RigV3.Serveur.Socle.Editions.Suivi;
 
@@ -22,7 +24,7 @@ namespace RigV3.Serveur.Socle.Editions.Suivi;
 ///   regle 8 du plan) : « document » garde le flux, « données » le retire -- l'extracteur de l'entite source le recompose.
 /// SUPPRIMER (PoolEdition._SupprimerEdition, :930-967 ; cmsSupprimerEdition_Click, :1043-1091) : le verdict des sept regles
 ///   d'IsEditionSupprimable, au mot pres (LecteurEditionsAttente.MotifsSuppressionAsync), puis le courriel prepare ; l'ecriture est celle du
-///   panneau Editions (EcrivainEditionsAttente.SupprimerAsync : la copie dans v2.DEMANDE_EDITION_SUPPRIMEE, les reeditees detachees,
+///   panneau Editions (EcrivainEditionsAttente.SupprimerAsync : la copie dans soc.LigneSupprimee, les reeditees detachees,
 ///   l'historique, les impressions supplementaires, les evenements, puis l'edition).
 /// RESTAURER (cmsRestaurerEdition_Click, :1214-1238 ; DemandeEditionSupprimee.CreateDemandeEdition, RigMetier\Edition\
 ///   DemandeEditionSupprimee.cs:45-67) : une nouvelle edition, chaque colonne DMNES_ en DMNED_ sauf l'identifiant, l'auteur et la date de
@@ -60,8 +62,6 @@ internal static class GestesDocumentsProduits
 
     internal static string SupprimeeInconnue(int id) => $"Aucune édition supprimée ne porte l'identifiant {id} dans la base du greffe.";
 
-    internal const string SansTableSupprimees = "La base du greffe n'a pas la table des éditions supprimées (v2.DEMANDE_EDITION_SUPPRIMEE) : rien à restaurer.";
-
     internal static string RienAPivoter(string libelle) => $"Le document de l'édition « {libelle} » n'est pas produit : rien à pivoter.";
 
     internal static string HorsGed(string numero) => $"Le document {numero} n'est pas dans la GED du greffe (GED_RIG).";
@@ -81,10 +81,10 @@ internal static class GestesDocumentsProduits
         if (await EcrivainEditionsAttente.LigneAsync(geste, id, ct) is not { } ancienne) return IssueGeste.Refuser(Inconnue(id));
         string T(string colonne) => Convert.ToString(ancienne.GetValueOrDefault(colonne), CultureInfo.InvariantCulture)?.Trim() ?? "";
         bool Coche(string colonne) => ancienne.GetValueOrDefault(colonne) is true;
-        var libelle = Libelle(T("DMNED_LIBELLE_DOCUMENT"), id);
-        var phaseAncienne = T("DMNED_PHASE_TRAITEMENT").ToUpperInvariant();
+        var libelle = Libelle(T("LibelleDocument"), id);
+        var phaseAncienne = T("Etat").ToUpperInvariant();
         if (phaseAncienne.EndsWith('T')) return IssueGeste.Refuser(EnCours(libelle, phaseAncienne));
-        var document = T("DMNED_NUM_DOCUMENT_EDITION");
+        var document = T("NumeroDocument");
         if (mode == ModesReedition.Simple && document.Length == 0) return IssueGeste.Refuser(SansDocument(libelle));
 
         // « Voulez-vous supprimer l'ancienne édition ? » : seulement si elle se supprime.
@@ -96,42 +96,39 @@ internal static class GestesDocumentsProduits
             conservee = $"{AncienneConservee} ({motif})";
         }
 
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
         var copie = new Dictionary<string, object?>(ancienne, StringComparer.OrdinalIgnoreCase);
-        copie.Remove("DMNED_ID_DMNED");
+        copie.Remove("Id");
         void Poser(string colonne, object? valeur) { if (colonnes.Contains(colonne)) copie[colonne] = valeur; }
-        Poser("DMNED_DATE_CREATION", geste.Maintenant);
-        Poser("DMNED_DATE_PRE_EMISSION", geste.Maintenant);
-        Poser("DMNED_NUM_GROUPE", null);
-        foreach (var plieuse in new[] { "DMNED_PLIEUSE_DATE_IMPRESSION", "DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT", "DMNED_PLIEUSE_DATE_REMISE" })
+        Poser("CreeLe", geste.Maintenant);
+        Poser("PreEmiseLe", geste.Maintenant);
+        Poser("NumeroGroupe", null);
+        foreach (var plieuse in new[] { "ImprimeeLe", "AffranchieLe", "RemiseLe" })
             Poser(plieuse, null);
-        if (remplacer) Poser("DMNED_DATE_PRE_GENERATION", geste.Maintenant);
+        if (remplacer) Poser("PreGenereeLe", geste.Maintenant);
         else
         {
-            Poser("DMNED_ID_DMNED_REEDITEE", id);
+            Poser("IdEditionRefaite", id);
             // Une reedition ne part jamais a la mise sous pli d'Amitel : elle s'imprime au greffe (OPE_TABLOT2.cs:762-766, tag 2026.6.6).
-            if (EditionsEvenementV2.FileAmitel(T("DMNED_LOT"))) Poser("DMNED_LOT", null);
+            if (EditionsEvenementV2.FileAmitel(T("NomFile"))) Poser("NomFile", null);
             // La reedition a SON document et SON flux (GedRig.Copy) : une rotation ou une suppression de l'une ne touche pas l'autre.
-            if (mode == ModesReedition.Simple) Poser("DMNED_NUM_DOCUMENT_EDITION", await CopierDocumentGedAsync(geste, document, ct));
-            if (mode != ModesReedition.Donnees && T("DMNED_NUM_DOCUMENT_FLUX") is { Length: > 0 } flux)
-                Poser("DMNED_NUM_DOCUMENT_FLUX", await CopierDocumentGedAsync(geste, flux, ct));
+            if (mode == ModesReedition.Simple) Poser("NumeroDocument", await CopierDocumentGedAsync(geste, document, ct));
+            if (mode != ModesReedition.Donnees && T("NumeroDonnees") is { Length: > 0 } flux)
+                Poser("NumeroDonnees", await CopierDocumentGedAsync(geste, flux, ct));
         }
-        if (mode != ModesReedition.Simple) Poser("DMNED_NUM_DOCUMENT_EDITION", null);
-        if (mode == ModesReedition.Donnees) Poser("DMNED_NUM_DOCUMENT_FLUX", null);
+        if (mode != ModesReedition.Simple) Poser("NumeroDocument", null);
+        if (mode == ModesReedition.Donnees) Poser("NumeroDonnees", null);
         var phase = mode switch
         {
             ModesReedition.Document => "I",
             ModesReedition.Donnees => "C",
-            _ => Coche("DMNED_IMPRESSION") || Coche("DMNED_AFF_AVANT_IMPRESSION") ? "G" : "E",
+            _ => Coche("EstImprimee") || Coche("EstAfficheeAvantImpression") ? "G" : "E",
         };
-        Poser("DMNED_PHASE_TRAITEMENT", phase);
+        Poser("Etat", phase);
         if (phase != "E")
-        {
-            Poser("DMNED_UTILISATEUR", geste.Agent.CompteWindows);
-            Poser("DMNED_INTERLOCUTEUR", geste.Agent.CompteWindows);
-        }
+            Poser("CreePar", geste.Agent.CompteWindows);
 
-        var destinataire = T("DMNED_DESIGNATION_DESTINATAIRE");
+        var destinataire = T("NomDestinataire");
         var traces = new List<TraceGeste>();
         if (remplacer)
         {
@@ -139,7 +136,7 @@ internal static class GestesDocumentsProduits
             traces.Add(new TraceGeste("demande", Objet(libelle, destinataire), Texte(id), "a supprime",
                                       new { Phase = phaseAncienne, Document = document, RemplaceeParUneReprise = mode }, null));
         }
-        var nouvelle = await CreationV2.InsererAsync(geste, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", copie, ct);
+        var nouvelle = await CreationV2.InsererAsync(geste, "edi.Edition", "Id", copie, ct);
         traces.Add(new TraceGeste("demande", Objet(libelle, destinataire), Texte(nouvelle), "a cree", null,
                                   new { Reprise = mode, De = remplacer ? (int?)null : id, Remplace = remplacer ? id : (int?)null, Phase = phase }));
 
@@ -149,7 +146,7 @@ internal static class GestesDocumentsProduits
         if (conservee is not null) message += " " + conservee;
         EditionGeste[] editions;
         if (mode == ModesReedition.Simple)
-            editions = [new EditionGeste(libelle, destinataire, copie.GetValueOrDefault("DMNED_LOT") as string ?? "", EditionsV2.Phase(phase)) { IdEdition = nouvelle, Produite = true }];
+            editions = [new EditionGeste(libelle, destinataire, copie.GetValueOrDefault("NomFile") as string ?? "", EditionsV2.Phase(phase)) { IdEdition = nouvelle, Produite = true }];
         else
         {
             // Le document refait par le moteur commun (lot 1), dans la meme transaction.
@@ -176,11 +173,11 @@ internal static class GestesDocumentsProduits
     {
         if (await EcrivainEditionsAttente.LigneAsync(geste, id, ct) is not { } ligne) return IssueGeste.Refuser(Inconnue(id));
         string T(string colonne) => Convert.ToString(ligne.GetValueOrDefault(colonne), CultureInfo.InvariantCulture)?.Trim() ?? "";
-        var libelle = Libelle(T("DMNED_LIBELLE_DOCUMENT"), id);
+        var libelle = Libelle(T("LibelleDocument"), id);
         if (await MotifNonSupprimableAsync(geste, id, libelle, ct) is { } motif) return IssueGeste.Refuser(motif);
-        await EcrivainEditionsAttente.SupprimerAsync(geste, id, await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct), ct);
-        var trace = new TraceGeste("demande", Objet(libelle, T("DMNED_DESIGNATION_DESTINATAIRE")), Texte(id), "a supprime",
-                                   new { Phase = T("DMNED_PHASE_TRAITEMENT"), Document = T("DMNED_NUM_DOCUMENT_EDITION") }, null);
+        await EcrivainEditionsAttente.SupprimerAsync(geste, id, await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct), ct);
+        var trace = new TraceGeste("demande", Objet(libelle, T("NomDestinataire")), Texte(id), "a supprime",
+                                   new { Phase = T("Etat"), Document = T("NumeroDocument") }, null);
         return new IssueGeste.Fait($"L'édition « {libelle} » est supprimée : elle se restaure en cochant « Inclure les supprimées ».", [trace], [Texte(id)]);
     }
 
@@ -188,36 +185,40 @@ internal static class GestesDocumentsProduits
 
     internal static async Task<IssueGeste> RestaurerAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        var colonnesSupprimee = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_SUPPRIMEE", ct);
-        if (!colonnesSupprimee.Contains("DMNES_ID_DMNED") || !colonnesSupprimee.Contains("DMNES_ID_DMNES")) return IssueGeste.Refuser(SansTableSupprimees);
-        Dictionary<string, object?>? supprimee = null;
+        int cle;
+        string auteur;
+        object? supprimeeLe;
+        var edition = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         await using (var r = await geste.LireAsync(
-                         "SELECT TOP (1) * FROM v2.DEMANDE_EDITION_SUPPRIMEE WHERE DMNES_ID_DMNED = @id ORDER BY DMNES_ID_DMNES DESC", ct,
+                         "SELECT TOP (1) Id, Contenu, SupprimeePar, SupprimeeLe FROM soc.LigneSupprimee WHERE TableV3 = N'edi.Edition' AND IdLigne = @id ORDER BY Id DESC", ct,
                          new SqlParameter("@id", id)))
         {
-            if (await r.ReadAsync(ct))
-            {
-                supprimee = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-                for (var i = 0; i < r.FieldCount; i++) supprimee[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
-            }
+            if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(SupprimeeInconnue(id));
+            cle = r.GetInt32(0);
+            auteur = r.IsDBNull(2) ? "" : r.GetString(2).Trim();
+            supprimeeLe = r.IsDBNull(3) ? null : r.GetValue(3);
+            using var contenu = JsonDocument.Parse(r.GetString(1));
+            foreach (var p in contenu.RootElement.EnumerateObject())
+                edition[p.Name] = p.Value.ValueKind switch
+                {
+                    JsonValueKind.Number => p.Value.GetInt32(), JsonValueKind.True => true, JsonValueKind.False => false, JsonValueKind.Null => null, _ => p.Value.GetString(),
+                };
         }
-        if (supprimee is null) return IssueGeste.Refuser(SupprimeeInconnue(id));
+        // Elle revient avec un numero neuf ; ce qu'elle designait et qui a disparu depuis ne se retrouve pas.
+        foreach (var propre in new[] { "Id", "TableV2", "IdV2" }) edition.Remove(propre);
+        foreach (var (lien, table) in new[] { ("IdDemande", "rcs.Demande"), ("IdLigneEdition", "edi.LigneEdition"), ("IdDestinataire", "edi.DestinataireEdition"), ("IdEditionRefaite", "edi.Edition") })
+            if (edition.GetValueOrDefault(lien) is { } vise)
+            {
+                await using var r = await geste.LireAsync($"SELECT 1 FROM {table} WHERE Id = @vise", ct, new SqlParameter("@vise", vise));
+                if (!await r.ReadAsync(ct)) edition[lien] = null;
+            }
+        var nouvelle = await CreationV2.InsererAsync(geste, "edi.Edition", "Id", edition, ct);
+        await geste.OublierSupprimeeAsync("edi.Edition", cle, ct);
 
-        var colonnesEdition = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        var exclues = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "DMNES_ID_DMNES", "DMNES_AUTEUR_SUPPRESSION", "DMNES_DATE_SUPPRESSION", "DMNES_ID_DMNED" };
-        var edition = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (colonne, valeur) in supprimee)
-            if (!exclues.Contains(colonne) && colonne.StartsWith("DMNES_", StringComparison.OrdinalIgnoreCase)
-                && colonnesEdition.Contains("DMNED_" + colonne[6..]))
-                edition["DMNED_" + colonne[6..]] = valeur;
-        var nouvelle = await CreationV2.InsererAsync(geste, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition, ct);
-        await geste.EcrireAsync("DELETE FROM v2.DEMANDE_EDITION_SUPPRIMEE WHERE DMNES_ID_DMNES = @cle", ct,
-                                new SqlParameter("@cle", supprimee["DMNES_ID_DMNES"]));
-
-        string S(string colonne) => Convert.ToString(supprimee.GetValueOrDefault(colonne), CultureInfo.InvariantCulture)?.Trim() ?? "";
-        var libelle = Libelle(S("DMNES_LIBELLE_DOCUMENT"), id);
-        var trace = new TraceGeste("demande", Objet(libelle, S("DMNES_DESIGNATION_DESTINATAIRE")), Texte(nouvelle), "a cree", null,
-                                   new { RestaureeDe = id, SupprimeePar = S("DMNES_AUTEUR_SUPPRESSION"), SupprimeeLe = supprimee.GetValueOrDefault("DMNES_DATE_SUPPRESSION") });
+        string S(string colonne) => Convert.ToString(edition.GetValueOrDefault(colonne), CultureInfo.InvariantCulture)?.Trim() ?? "";
+        var libelle = Libelle(S("LibelleDocument"), id);
+        var trace = new TraceGeste("demande", Objet(libelle, S("NomDestinataire")), Texte(nouvelle), "a cree", null,
+                                   new { RestaureeDe = id, SupprimeePar = auteur, SupprimeeLe = supprimeeLe });
         return new IssueGeste.Fait($"L'édition « {libelle} » est restaurée (n° {nouvelle}).", [trace], [Texte(nouvelle)]);
     }
 
@@ -228,11 +229,11 @@ internal static class GestesDocumentsProduits
         var id = demande.Id;
         if (await EcrivainEditionsAttente.LigneAsync(geste, id, ct) is not { } ligne) return IssueGeste.Refuser(Inconnue(id));
         string T(string colonne) => Convert.ToString(ligne.GetValueOrDefault(colonne), CultureInfo.InvariantCulture)?.Trim() ?? "";
-        var libelle = Libelle(T("DMNED_LIBELLE_DOCUMENT"), id);
-        var phase = T("DMNED_PHASE_TRAITEMENT").ToUpperInvariant();
+        var libelle = Libelle(T("LibelleDocument"), id);
+        var phase = T("Etat").ToUpperInvariant();
         if (phase.EndsWith('T')) return IssueGeste.Refuser(EnCours(libelle, phase));
         if (!RotationPdf.Angles.Contains(demande.Angle)) return IssueGeste.Refuser(RotationPdf.AngleRefuse(demande.Angle));
-        var numero = T("DMNED_NUM_DOCUMENT_EDITION");
+        var numero = T("NumeroDocument");
         if (numero.Length == 0) return IssueGeste.Refuser(RienAPivoter(libelle));
 
         var avecPdf = (await EditionsV2.ColonnesAsync(geste, "v2.GED_RIG", ct)).Contains("GDRG_FICHIER_PDF");
@@ -276,7 +277,7 @@ internal static class GestesDocumentsProduits
             parametres.Add(new SqlParameter("@pdf", pivote.Pdf));
         }
         await geste.EcrireAsync($"UPDATE v2.GED_RIG SET {string.Join(", ", affectations)} WHERE GDRG_NUM_DOCUMENT = @n", ct, [.. parametres]);
-        var trace = new TraceGeste("demande", ObjetDocument(libelle, T("DMNED_DESIGNATION_DESTINATAIRE")), Texte(id), "a modifie",
+        var trace = new TraceGeste("demande", ObjetDocument(libelle, T("NomDestinataire")), Texte(id), "a modifie",
                                    new { Document = numero, Page = demande.Page, Rotation = pivote.Avant },
                                    new { Document = numero, Page = demande.Page, Rotation = pivote.Apres, Angle = demande.Angle });
         return new IssueGeste.Fait($"La page {demande.Page} du document « {libelle} » a pivoté de {demande.Angle}° : elle est enregistrée ainsi.",
@@ -291,9 +292,7 @@ internal static class GestesDocumentsProduits
         var motifs = await LecteurEditionsAttente.MotifsSuppressionAsync(geste, [id], ct);
         if (!motifs.TryGetValue(id, out var motif)) return LectureDocumentsProduits.SansDemande;
         if (motif is not null) return motif;
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_EMAIL", ct)).Contains("DMEEE_ID_DMNED")) return null;
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_ID_DMNED = @id", ct, new SqlParameter("@id", id));
-        return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0 ? EcrivainEditionsAttente.CourrielPrepare(libelle) : null;
+        return await FileCourriels.NombreAsync(geste.Base, geste.Transaction, id, ct) > 0 ? EcrivainEditionsAttente.CourrielPrepare(libelle) : null;
     }
 
     /// <summary>La copie, sous un numero neuf, du document <paramref name="numero"/> de la GED (GedRig.Copy) ; null s'il n'y est pas.</summary>

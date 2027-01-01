@@ -49,8 +49,8 @@ public static class LectureArrivees
                x.EstPaiementJoint, x.Total, m.Libelle AS ModeLibelle,
                dm.NumeroDemande, dm.LibelleEcran, dm.Nom AS NomDemande, u.Nom AS UtilisateurNom, u.Prenom AS UtilisateurPrenom,
                CASE WHEN EXISTS (SELECT 1 FROM rcs.Demande AS d2
-                                 JOIN v2.DEMANDE_EDITION AS ed ON ed.DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(12), d2.Id)
-                                 WHERE d2.IdArrivee = x.Id AND ed.DMNED_CODE_MAQUETTE = 'LOT2_ATTES_PROV')
+                                 JOIN edi.Edition AS ed ON ed.ValeurSource = CONVERT(varchar(12), d2.Id)
+                                 WHERE d2.IdArrivee = x.Id AND ed.CodeMaquette = 'LOT2_ATTES_PROV')
         {1}
                     THEN 1 ELSE 0 END AS Attestation,
                CASE WHEN {0} THEN 1 ELSE 0 END AS ANumeriser
@@ -75,8 +75,8 @@ public static class LectureArrivees
     /// DMNED_ID_DMND et DMNED_REFERENCE_DESTINATAIRE (toute base de greffe ; une base de banc partielle peut ne pas les avoir).</summary>
     private const string AttestationSurLaMere = """
                       OR EXISTS (SELECT 1 FROM rcs.DemandeLiee AS d3
-                                 JOIN v2.DEMANDE_EDITION AS ea ON ea.DMNED_ID_DMND = d3.IdDemandeMere AND ea.DMNED_REFERENCE_DESTINATAIRE = d3.NumeroDemande
-                                 WHERE d3.IdArrivee = x.Id AND ea.DMNED_CODE_MAQUETTE = 'LOT2_ATTES_PROV')
+                                 JOIN edi.Edition AS ea ON ea.IdDemande = d3.IdDemandeMere AND ea.ReferenceDestinataire = d3.NumeroDemande
+                                 WHERE d3.IdArrivee = x.Id AND ea.CodeMaquette = 'LOT2_ATTES_PROV')
         """;
 
     /// <summary>Une demande de l'arrivee {0} a une ligne de dematerialisation en attente d'archivage (Demat.cs:59-61).</summary>
@@ -98,8 +98,8 @@ public static class LectureArrivees
         // seulement si la table les porte -- une base de banc partielle (jeux d'EcransMainBaseCheck, de la sonde PROC_ARRIVEE) ne les a pas.
         bool avecMere;
         await using (var lu = await LectureV2.LireAsync(baseGreffe, """
-                         SELECT CASE WHEN COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMND') IS NOT NULL
-                                      AND COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_REFERENCE_DESTINATAIRE') IS NOT NULL THEN 1 ELSE 0 END
+                         SELECT CASE WHEN COL_LENGTH('edi.Edition', 'IdDemande') IS NOT NULL
+                                      AND COL_LENGTH('edi.Edition', 'ReferenceDestinataire') IS NOT NULL THEN 1 ELSE 0 END
                          """, ct))
         {
             await lu.ReadAsync(ct);

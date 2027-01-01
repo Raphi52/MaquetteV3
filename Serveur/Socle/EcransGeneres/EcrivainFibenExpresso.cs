@@ -193,7 +193,7 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
 
     private const string Requete = """
         SELECT TOP (@plafond) d.Id, d.NumeroDemande, f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.DateFacture AS FACTU_DATE_CREATION, c.Nom,
-               CASE WHEN EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP') THEN 1 ELSE 0 END AS Ligne,
+               CASE WHEN EXISTS (SELECT 1 FROM edi.LigneEdition AS l WHERE l.IdDemande = d.Id AND l.CodeModele = 'FACT_3_IMP') THEN 1 ELSE 0 END AS Ligne,
                COUNT(*) OVER () AS Total
         FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande LEFT JOIN fac.ClientNomme AS c ON c.Id = f.IdClient
         WHERE /*filtres*/
@@ -207,7 +207,7 @@ internal sealed class LecteurRegenerationLigne : IRechercheEcran
     {
         var demande = recherche.Critere(CritereDemande) ?? recherche.Texte?.Trim();
         var (filtre, p) = string.IsNullOrEmpty(demande)
-            ? ("f.DateFacture >= @depuis AND NOT EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP')",
+            ? ("f.DateFacture >= @depuis AND NOT EXISTS (SELECT 1 FROM edi.LigneEdition AS l WHERE l.IdDemande = d.Id AND l.CodeModele = 'FACT_3_IMP')",
                new SqlParameter("@depuis", aujourdhui.Date.AddDays(-30)))
             : ("d.NumeroDemande = @demande", new SqlParameter("@demande", demande));
         return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtres*/", filtre, StringComparison.Ordinal), Ligne, ct, new SqlParameter("@plafond", plafond), p);
@@ -254,7 +254,7 @@ internal sealed class EcrivainRegenerationLigne : IEcrivainEcran
             }
         if (idDemande is null)
             return IssueGeste.Refuser(IssueGeste.Champ(Etape, ChampDemande, "Cette demande n'existe pas ou ne concerne pas une facture."));
-        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d AND LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP'", ct,
+        await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM edi.LigneEdition WHERE IdDemande = @d AND CodeModele = 'FACT_3_IMP'", ct,
                          new SqlParameter("@d", idDemande)))
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0)
                 return IssueGeste.Refuser(IssueGeste.Champ(Etape, ChampDemande, "La ligne d'édition existe déjà. Choisissez un autre n° de demande."));

@@ -435,11 +435,11 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
         };
         // Pose apres les parametres : le groupage de CreateDemandeEdition (DemandeEdition.cs:558), la source et le reglage
         // (CreateDemandeEditionByParametreGeneration : DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, CFE-CP, Tribunal digital).
-        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
-        edition.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "DECI_JUDICIAIRE";
-        edition.Colonnes["DMNED_VALEUR_ID_SOURCE"] = numeroSource;
-        edition.Colonnes["DMNED_CODE_CFECP"] = parametre.Cfecp;
-        edition.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = parametre.NatureTribunalDigital;
+        edition.Colonnes["EstGroupeeAutomatiquement"] = true;
+        edition.Colonnes["EntiteSource"] = "DECI_JUDICIAIRE";
+        edition.Colonnes["ValeurSource"] = numeroSource;
+        edition.Colonnes["CodePieceCoffre"] = parametre.Cfecp;
+        edition.Colonnes["NatureTribunalDigital"] = parametre.NatureTribunalDigital;
         return edition;
     }
 

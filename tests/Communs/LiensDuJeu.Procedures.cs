@@ -20,13 +20,15 @@ internal static partial class LiensDuJeu
     /// </summary>
     public static async Task<(string Sql, string Table)> EnTableNeuveAsync(string sql, Microsoft.Data.SqlClient.SqlConnection cible, string table)
     {
-        if (DesProcedures.Concat(InscriptionsDesCreanciers.Tables).FirstOrDefault(t => t.Cible == table) is not { } neuve) return (sql, table);
+        if (DesProcedures.Concat(InscriptionsDesCreanciers.Tables).Concat([Editions.Edition, Editions.Ligne, Editions.Destinataire]).FirstOrDefault(t => t.Cible == table) is not { } neuve) return (sql, table);
         await using (var schema = new Microsoft.Data.SqlClient.SqlCommand($"IF SCHEMA_ID('{neuve.Schema}') IS NULL EXEC ('CREATE SCHEMA {neuve.Schema}')", cible)) await schema.ExecuteNonQueryAsync();
         // L'import vise la ligne du dossier ; ici, sans dossiers importes, le non-inscrit porte son numero en negatif, comme dans la base V3.
-        var colonnes = neuve.Colonnes.Select(c => DuDebiteur(c.V2) ? $"COALESCE(x.{c.V2}, -x.{c.V2[..5]}_ID_NINSC) AS IdDossier" : $"{neuve.Conversions.GetValueOrDefault(c.V2)?.Sql("x." + c.V2) ?? "x." + c.V2} AS {c.V3}");
+        // Une recopie qui nomme ses colonnes n'a que celles-la.
+        var toutes = System.Text.RegularExpressions.Regex.IsMatch(sql, @"^\s*SELECT (TOP \(\d+\) )?(\w+\.)?\*");
+        var colonnes = neuve.Colonnes.Where(c => toutes || neuve.Schema != Editions.Edition.Schema || sql[..sql.IndexOf("FROM", StringComparison.Ordinal)].Contains(c.V2, StringComparison.Ordinal)).Select(c => DuDebiteur(c.V2) ? $"COALESCE(x.{c.V2}, -x.{c.V2[..5]}_ID_NINSC) AS IdDossier" : $"{neuve.Conversions.GetValueOrDefault(c.V2)?.Sql("x." + c.V2) ?? "x." + c.V2} AS {c.V3}");
         if (!neuve.EstListe && neuve.ColonneV3(neuve.CleV2) is null) colonnes = colonnes.Prepend($"x.{neuve.CleV2} AS Id");
         if (EstAnnonce(neuve)) colonnes = colonnes.Concat(((Recommandes.Table)neuve).Complements.Select(c => $"{c.Conversion!.Sql(c.V2)} AS {c.V3}"));
-        return ($"SELECT {string.Join(", ", colonnes)} FROM ({sql}) AS x {neuve.Jointure}", neuve.Cible);
+        return ($"SELECT {string.Join(", ", colonnes)} FROM ({sql}) AS x {(toutes ? neuve.Jointure : "")}", neuve.Cible);
     }
 
     private static IEnumerable<string> ProceduresSousNomsV2() => DesProcedures.SelectMany(t => new[] { VueDe(t), Pose(t), Correction(t),

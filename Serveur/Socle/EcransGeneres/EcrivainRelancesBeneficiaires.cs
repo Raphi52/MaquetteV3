@@ -37,7 +37,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     NatureDiligence=SDBE;IdDiligenceRcs=<id> » (l. 207-209) ; et UNE demande du lot, « Relances du groupe <groupe de la
 ///     nature> - n occurence(s) » (l. 225-226 ; le groupe : NATURE_DILIGENCE.R_NATUREDILI_ID_NDILGRP -> NATURE_DILIGENCE_GROUPE),
 ///     validee ;
-///   - v2.DEMANDE_EDITION : le courrier, si le reglage CodeParamEdition de la relance 1 designe un parametre d'edition de la base
+///   - edi.Edition : le courrier, si le reglage CodeParamEdition de la relance 1 designe un parametre d'edition de la base
 ///     (RelancesRsurv.CourrierAsync ; sans lui, RIG v2 ne cree aucun courrier, l. 365 -- la V3 non plus, et le dit).
 /// Traces : famille « dossier », « a cree », la relance 1 du dossier.
 ///
@@ -276,13 +276,13 @@ internal sealed class EcrivainRelancesBeneficiaires : IEcrivainEcran
     /// RelancesRsurv.CourrierAsync vient d'ecrire pour la demande fille <paramref name="idFille"/>.</summary>
     private static async Task DestinataireAsync(GesteEnCours geste, int idFille, DestinataireDossierV2.Destinataire d, string numeroGestion, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
         var affectations = new List<string>();
-        if (colonnes.Contains("DMNED_DESIGNATION_DESTINATAIRE")) affectations.Add("DMNED_DESIGNATION_DESTINATAIRE = @designation");
-        if (colonnes.Contains("DMNED_BLOC_ADRESSE_DESTINATAIRE")) affectations.Add("DMNED_BLOC_ADRESSE_DESTINATAIRE = @bloc");
-        if (colonnes.Contains("DMNED_LIBELLE_SOURCE")) affectations.Add("DMNED_LIBELLE_SOURCE = @source");
+        if (colonnes.Contains("NomDestinataire")) affectations.Add("NomDestinataire = @designation");
+        if (colonnes.Contains("BlocAdresse")) affectations.Add("BlocAdresse = @bloc");
+        if (colonnes.Contains("LibelleSource")) affectations.Add("LibelleSource = @source");
         if (affectations.Count == 0) return;
-        await geste.EcrireAsync($"UPDATE v2.DEMANDE_EDITION SET {string.Join(", ", affectations)} WHERE DMNED_ID_DMND = @fille", ct,
+        await geste.EcrireAsync($"UPDATE edi.Edition SET {string.Join(", ", affectations)} WHERE IdDemande = @fille", ct,
             new SqlParameter("@designation", d.Designation), new SqlParameter("@bloc", d.Bloc), new SqlParameter("@source", numeroGestion),
             new SqlParameter("@fille", idFille));
     }

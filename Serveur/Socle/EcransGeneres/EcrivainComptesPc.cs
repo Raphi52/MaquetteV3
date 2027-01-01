@@ -658,7 +658,7 @@ internal abstract class EcrivainFacturesPc : IEcrivainEcran
         var composition = new List<(string, int)>();
         var classement = await DemandeClotureeV2.ColonneAsync(geste, "fac.ArticleComposant", "Ordre", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT f.CodeArticle AS CodeArticle, ISNULL(c.Quantite, 1) FROM fac.ArticleComposant AS c
+            SELECT f.CodeArticle, ISNULL(c.Quantite, 1) FROM fac.ArticleComposant AS c
             INNER JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
             WHERE c.IdArticle = @t ORDER BY {(classement ? "c.Ordre, " : "")}f.CodeArticle
             """, ct, new SqlParameter("@t", idTitre));

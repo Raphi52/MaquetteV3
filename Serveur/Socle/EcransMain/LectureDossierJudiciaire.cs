@@ -47,14 +47,14 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// rcs.Surete.NumeroInscription, rcs.Dossier.IdIdentite, pcol.JugeDesigne.IdProcedure, pcol.MandataireDesigne.IdProcedure,
 /// pcol.Decision.IdInstance, pcol.Evenement.EVNPR_ID_PRCLL et .EVNPR_ID_INSTN, v2.VIDIGED_INDEX.VGIDX_ID_ENTITE (avec
 /// VGIDX_TYPE_ENTITE), pcol.Partie.IdInstance, rcs.PartieSurete.IdSurete, rcs.FormaliteSurete.IdSurete,
-/// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, rcs.DemandeObjet.DSSDM_VALEUR_SEQUENCEUR (avec DSSDM_CODE_SEQUENCEUR), v2.DEMANDE_EDITION.DMNED_ID_DMND.
+/// v2.INSCRIPTION_GED_ANNEXES.INSGA_ID_INSCR, rcs.DemandeObjet.DSSDM_VALEUR_SEQUENCEUR (avec DSSDM_CODE_SEQUENCEUR), edi.Edition.DMNED_ID_DMND.
 /// </summary>
 public static class LectureDossierJudiciaire
 {
     // Le type du numéro, lu en base : la table qui le porte.
     private const string RequeteNature = """
         SELECT TOP (1) n.Nature, n.Id FROM (
-            SELECT 1 AS Rang, 'procedure-collective' AS Nature, p.Id AS Id FROM pcol.ProcedureCollective AS p WHERE p.NumeroProcedure = @numero
+            SELECT 1 AS Rang, 'procedure-collective' AS Nature, p.Id FROM pcol.ProcedureCollective AS p WHERE p.NumeroProcedure = @numero
             UNION ALL SELECT 2, 'instance', i.Id FROM pcol.Instance AS i WHERE i.NumeroRole = @numero
             UNION ALL SELECT 3, 'inscription', s.Id FROM rcs.Surete AS s WHERE s.NumeroInscription = @numero) AS n
         ORDER BY n.Rang, n.Id DESC
@@ -83,9 +83,9 @@ public static class LectureDossierJudiciaire
 
     // Les organes de la PC, mission en cours : les juges-commissaires puis les mandataires, dans l'ordre de OPE_PROCCOLL_READONLY.cs:233-277.
     private const string RequeteOrganes = """
-        SELECT o.Rang, o.Fonction, o.Civilite, o.Nom, o.Prenom, f.Libelle AS Libelle, cv.LibelleAbrege AS Abrege
-        FROM (SELECT CASE j.FonctionOrgane WHEN 'JCT' THEN 1 WHEN 'JC' THEN 2 ELSE 3 END AS Rang, j.Ordre AS Ordre, j.Id AS Id,
-                     j.FonctionOrgane AS Fonction, g.Civilite AS Civilite, g.Patronyme AS Nom, g.Prenom AS Prenom
+        SELECT o.Rang, o.Fonction, o.Civilite, o.Nom, o.Prenom, f.Libelle, cv.LibelleAbrege AS Abrege
+        FROM (SELECT CASE j.FonctionOrgane WHEN 'JCT' THEN 1 WHEN 'JC' THEN 2 ELSE 3 END AS Rang, j.Ordre, j.Id,
+                     j.FonctionOrgane AS Fonction, g.Civilite, g.Patronyme AS Nom, g.Prenom
               FROM pcol.JugeDesigne AS j JOIN pcol.Juge AS g ON g.Id = j.IdMagistrat
               WHERE j.IdProcedure = @id AND ISNULL(j.EstMissionTerminee, 0) = 0 AND j.FonctionOrgane IN ('JCT', 'JC', 'JCS')
               UNION ALL
@@ -140,7 +140,7 @@ public static class LectureDossierJudiciaire
 
     // Les événements de l'entité (/*entite*/), survenus puis à venir ; ni sans code, ni à délai expiré.
     private const string RequeteEvenements = """
-        SELECT v.Id AS EVNPR_ID_EVNPR, v.TypeEvenement AS EVNPR_CODE_EVE_PRO, c.Libelle AS Libelle, CAST(ISNULL(v.EstSurvenu, 0) AS bit) AS Survenu,
+        SELECT v.Id AS EVNPR_ID_EVNPR, v.TypeEvenement AS EVNPR_CODE_EVE_PRO, c.Libelle, CAST(ISNULL(v.EstSurvenu, 0) AS bit) AS Survenu,
                v.DateEvenement AS EVNPR_DATE, v.DateFixe AS EVNPR_DATE_FIXE, v.DateMinimale AS EVNPR_DATE_MINI, v.DateMaximale AS EVNPR_DATE_MAXI, v.Texte AS EVNPR_TEXTE
         FROM pcol.Evenement AS v
         LEFT JOIN pcol.TypeEvenement AS c ON c.Code = v.TypeEvenement
@@ -157,9 +157,9 @@ public static class LectureDossierJudiciaire
         OUTER APPLY (SELECT TOP (1) p.VGPRM_LIBELLE FROM v2.VIDIGED_PARAMETRAGE AS p
                      WHERE p.VGPRM_CODE = x.VGIDX_NATURE_DOC AND p.VGPRM_TYPE = 'NATURE_DOC' ORDER BY p.VGPRM_ID_VGPRM) AS n
         WHERE x.VGIDX_TYPE_ENTITE = @type AND x.VGIDX_ID_ENTITE = @id AND ISNULL(x.VGIDX_ETAT, '') <> 'R'
-          AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS l JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = l.IdDemande
+          AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS l JOIN edi.Edition AS e ON e.IdDemande = l.IdDemande
                           WHERE l./*objet*/ = @valeur
-                            AND e.DMNED_NUM_DOCUMENT_EDITION = CONVERT(varchar(36), x.VGIDX_GUID_DOCUMENT))
+                            AND e.NumeroDocument = CONVERT(varchar(36), x.VGIDX_GUID_DOCUMENT))
         ORDER BY x.VGIDX_DATE_RECEPTION DESC, x.VGIDX_ID_VGIDX DESC
         """;
 
@@ -167,15 +167,15 @@ public static class LectureDossierJudiciaire
     // produite : le serveur la fabrique ou le dit à l'ouverture), comme LecturePiecesDossier.RequeteEditions. Son libellé est celui du document seul : la source d'une
     // édition judiciaire est un code et une date d'événement (« NOIP - 13/01/2022 (EP n° 1) »).
     private const string RequeteEditions = """
-        SELECT e.DMNED_ID_DMNED, COALESCE(NULLIF(LTRIM(RTRIM(e.DMNED_LIBELLE_DOCUMENT)), ''), e.DMNED_LIBELLE_SOURCE) AS Libelle,
-               COALESCE(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION, d.CreeLe) AS Du,
-               e.DMNED_DESIGNATION_DESTINATAIRE, d.NumeroDemande AS DMND_NUM_DEMANDE, g.GDRG_EXTENSION, g.GDRG_NB_PAGE, CONVERT(varchar(36), g.GDRG_GUID_VIDIGED) AS Guid,
-               CAST(CASE WHEN e.DMNED_NUM_DOCUMENT_EDITION IS NULL OR g.GDRG_FICHIER IS NOT NULL OR g.GDRG_FICHIER_PDF IS NOT NULL THEN 1 ELSE 0 END AS bit) AS EnBase
+        SELECT e.Id, COALESCE(NULLIF(LTRIM(RTRIM(e.LibelleDocument)), ''), e.LibelleSource) AS Libelle,
+               COALESCE(e.PreGenereeLe, e.CreeLe, d.CreeLe) AS Du,
+               e.NomDestinataire, d.NumeroDemande AS DMND_NUM_DEMANDE, g.GDRG_EXTENSION, g.GDRG_NB_PAGE, CONVERT(varchar(36), g.GDRG_GUID_VIDIGED) AS Guid,
+               CAST(CASE WHEN e.NumeroDocument IS NULL OR g.GDRG_FICHIER IS NOT NULL OR g.GDRG_FICHIER_PDF IS NOT NULL THEN 1 ELSE 0 END AS bit) AS EnBase
         FROM (SELECT DISTINCT l.IdDemande AS Id FROM rcs.DemandeObjet AS l WHERE l./*objet*/ = @valeur) AS n
         JOIN rcs.Demande AS d ON d.Id = n.Id
-        JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
-        LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION
-        ORDER BY Du DESC, e.DMNED_ID_DMNED DESC
+        JOIN edi.Edition AS e ON e.IdDemande = d.Id
+        LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.NumeroDocument
+        ORDER BY Du DESC, e.Id DESC
         """;
 
     private const string RequeteInscription = """
@@ -369,10 +369,10 @@ public static class LectureDossierJudiciaire
     /// <param name="nature">Une instance ou une procédure collective (<see cref="DemandesRcs"/>).</param>
     public static async Task<ElementLu[]> EditionsAsync(SqlConnection cn, string nature, int id, CancellationToken ct)
         => [.. (await Rangee.ToutesAsync(cn, Rattachees(RequeteEditions, nature), ct, new SqlParameter("@valeur", id))).Select(e =>
-            new ElementLu($"edition-{e.N("DMNED_ID_DMNED")}", Majuscule(e.T("Libelle").Trim()), e.D("Du"),
-                $"Édition{(e.T("DMNED_DESIGNATION_DESTINATAIRE") is { Length: > 0 } pour ? " pour " + pour : "")}, demande {e.T("DMND_NUM_DEMANDE")}",
+            new ElementLu($"edition-{e.N("Id")}", Majuscule(e.T("Libelle").Trim()), e.D("Du"),
+                $"Édition{(e.T("NomDestinataire") is { Length: > 0 } pour ? " pour " + pour : "")}, demande {e.T("DMND_NUM_DEMANDE")}",
                 LecturePiecesDossier.DocumentDeLEdition(e.B("EnBase"), Guid.TryParse(e.T("Guid"), out var g) ? g : null, e.T("GDRG_EXTENSION"), e.N("GDRG_NB_PAGE"),
-                                                        e.N("DMNED_ID_DMNED")!.Value), []))];
+                                                        e.N("Id")!.Value), []))];
 
     /// <summary>L'affaire telle que DOSSIER_DEMANDE la désigne. En varchar : un nvarchar ou un entier ferait parcourir son index.</summary>
     /// <summary>La requête sur les demandes rattachées à cette sorte d'objet : sa colonne de rcs.DemandeObjet.</summary>

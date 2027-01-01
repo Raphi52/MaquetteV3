@@ -23,7 +23,7 @@ public sealed class SondeArchivage : ISondeEcran
 
     private static readonly RechercheArchivage Recherche = new(new DateOnly(1989, 1, 1), new DateOnly(1989, 12, 31), "B", null);
 
-    public string? Jeu => JeuSonde.EnDeuxTemps(JeuSonde.Demandes + JeuSonde.LignesEdition + """
+    public string? Jeu => JeuSonde.EnDeuxTemps(JeuSonde.Demandes + """
         IF OBJECT_ID(N'v2.ACTION_RCS_GED_ANNEXES') IS NULL
             CREATE TABLE v2.ACTION_RCS_GED_ANNEXES (ACRGA_ID_ACRGA int IDENTITY(4100200, 1) NOT NULL PRIMARY KEY, ACRGA_ID_ACTRC int NOT NULL,
                 ACRGA_LIBELLE_PIECE varchar(256) NOT NULL);
@@ -70,7 +70,7 @@ public sealed class SondeArchivage : ISondeEcran
 
         var apres = await EcranArchivage.DossiersAsync(c.Client, c.Greffe, Recherche);
         var bordereau = await c.Valeur($"""
-            SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND
+            SELECT COUNT(*) FROM jeu.LigneEditionV2 AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND
             WHERE d.IdDossier = {AEditer} AND d.CodeFonction = 'ARCHIRAD' AND d.Etat = 'V' AND l.LGEDT_CODE_MODELE_DOC = 'BGEDANNEX_1_IMP'
             """);
         return !apres.Lignes.Any(l => l.Dossier == "1989B41201") && apres.Lignes.Any(l => l.Dossier == "1989B41202") && bordereau == "1"

@@ -489,7 +489,7 @@ internal static class ContestationsCreancesV2
                 : await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, ecrit.IdSurvenu, ct, retenu: duDebiteur ? p.Convoque : idMandataire is null ? null : p.ConvoqueCreancier);
             // Un choix qui ne convoque personne se refuse : la procedure n'a pas de dirigeant, ou le debiteur n'est pas un destinataire.
             if (duDebiteur && !p.SansEdition && !debiteurSansEdition && p.Convocation is DebiteurSeul or DirigeantSeul
-                && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_DESTINATAIRE IN ('PART_AVF', 'PART_F', 'PART_POF', 'DIR', 'PDIR')",
+                && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM edi.Edition WHERE IdDemande = @d AND EntiteDestinataire IN ('PART_AVF', 'PART_F', 'PART_POF', 'DIR', 'PDIR')",
                                                  ct, new SqlParameter("@d", demande.Id)) is 0)
             {
                 var personne = $"« {p.Convocation} » ne convoque personne sur la PC {p.Pc.Numero} : choisissez un autre destinataire.";

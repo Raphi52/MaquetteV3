@@ -68,7 +68,7 @@ internal static partial class RejouerFormalite
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DOSSIER_DEMANDE", await LireAsync(v2, "SELECT DSSDM_CODE_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d", ("@d", idDemande)),
             await LireAsync(v3, "SELECT DSSDM_CODE_SEQUENCEUR FROM {DOSSIER_DEMANDE} WHERE DSSDM_ID_DMND > @n", ("@n", borne)), sortie);
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DEMANDE_EDITION", await LireAsync(v2, "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ("@d", idDemande)),
-            await LireAsync(v3, "SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND > @n", ("@n", borne)), sortie);
+            await LireAsync(v3, "SELECT * FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND > @n", ("@n", borne)), sortie);
         var ecrite = (await LireAsync(v3, "SELECT DateTravail, DateFraicheur, AncienneDateTravail FROM ref.DateTravail WHERE Code = 'WINS'")).Single();
         if (!travail.Apres.Equals(ecrite["DateTravail"]) || !fraicheur.Apres.Equals(ecrite["DateFraicheur"]) || !travail.Avant.Equals(ecrite["AncienneDateTravail"]))
         { ecarts++; sortie.WriteLine("  ECART DATE_TRAVAIL : les dates ecrites ne sont pas celles de l'agent"); }

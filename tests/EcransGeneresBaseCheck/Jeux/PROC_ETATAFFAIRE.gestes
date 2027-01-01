@@ -67,7 +67,7 @@ ids: F:26-EA22-001,F:26-EA22-002,V:2272101,T:D22EA0004:2272201,V:2272102,T:D22EA
 valeur: N° d'affaire, de facture ou de demande = 2272301
 resultat: fait
 message: Etat de l'affaire n° 2272301 : 6 lignes, 2 clients (Expresso_Etat_AffaireMulti.rpt), placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_AffaireMulti.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="6"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="183.49"%' AND DMNED_PARAMETRE_GENERATION LIKE '%D22EA0003%' AND DMNED_PARAMETRE_GENERATION LIKE '%ORDER BY CLIENT_ID, ORDRE%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_AffaireMulti.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="6"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="183.49"%' AND DMNED_PARAMETRE_GENERATION LIKE '%D22EA0003%' AND DMNED_PARAMETRE_GENERATION LIKE '%ORDER BY CLIENT_ID, ORDRE%' => 1
 controle: SELECT COUNT(*) FROM fac.Facture WHERE NumeroFacture LIKE '26-EA22-%' => 2
 ---
 # 9. Par la facture 26-EA22-001 et le client L22EAA : un seul client -> Expresso_Etat_Affaire.rpt (avec prénom et civilité), 4 lignes, 141,99.
@@ -77,7 +77,7 @@ valeur: N° d'affaire, de facture ou de demande = 26-EA22-001
 valeur: Nom abrégé du client = L22EAA
 resultat: fait
 message: Etat de l'affaire n° 2272301 : 4 lignes, 1 client (Expresso_Etat_Affaire.rpt), placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_Affaire.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="4"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="141.99"%' AND DMNED_PARAMETRE_GENERATION LIKE '%CLIENT_PRENOM, CLIENT_CIVIL%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_Affaire.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="4"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="141.99"%' AND DMNED_PARAMETRE_GENERATION LIKE '%CLIENT_PRENOM, CLIENT_CIVIL%' => 1
 ---
 # 10. L'écran n'envoie qu'UNE ligne (le versement de L22EAB, V:2272102), pour le seul client L22EAA : RIG v2 relance sa requête
 # (LancerEtatAffaireMulti), l'état porte TOUTES les lignes relues de L22EAA (4 lignes, 141,99, comme le bloc 9), jamais la seule ligne
@@ -88,4 +88,4 @@ valeur: N° d'affaire, de facture ou de demande = 2272301
 valeur: Nom abrégé du client = L22EAA
 resultat: fait
 message: Etat de l'affaire n° 2272301 : 4 lignes, 1 client (Expresso_Etat_Affaire.rpt), placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_Affaire.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="4"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="141.99"%' => 2
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'GESTCOMM' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Etat_Affaire.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="4"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="141.99"%' => 2

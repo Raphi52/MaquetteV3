@@ -1,6 +1,5 @@
 -- Les articles de « PROC_IMMATPP » (prix de RIG_DEV au 22/12/2026) : le 201 (39), la notification (46, 48), la taxe 832, l'EIRL (I1, 78). Posés juste avant ses gestes Apres : dans Jeux/, ils entreraient dans
 -- les lignes de PROC_ARTICLE et de PROC_ARTGROUPE.
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_TEXTE_PARAMETRE varchar(max) NULL;
 EXEC sp_executesql N'
 SET IDENTITY_INSERT fac.Article ON;
 INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)

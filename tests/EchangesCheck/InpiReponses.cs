@@ -53,7 +53,8 @@ internal static partial class BancDemat
 
     private static async Task ViderReponsesAsync(string cn, string edi)
     {
-        await Jouer(cn, string.Join(" ", TablesReponses.Take(15).Select(t => $"DELETE FROM {LiensDuJeu.CibleDe("v2." + t)};")) + " DELETE FROM rcs.Action;");
+        // L'edition, puis sa ligne, avant leur demande : elles la visent.
+        await Jouer(cn, string.Join(" ", TablesReponses.Take(15).OrderBy(t => t is "DEMANDE_EDITION" ? 0 : t is "LIGNE_EDITION" ? 1 : 2).Select(t => $"DELETE FROM {LiensDuJeu.CibleDe("v2." + t)};")) + " DELETE FROM rcs.Action;");
         await Jouer(edi, "DELETE FROM edi.Transport; DELETE FROM edi.PieceJointeSortant; DELETE FROM edi.FluxSortant; DELETE FROM edi.FichierSortant;");
     }
 
@@ -79,7 +80,7 @@ internal static partial class BancDemat
                 INSERT INTO ref.Motif (Code, MotifInpi) VALUES ('PIECE', 9), ('LIBRE', NULL), ('FERME', 10), ('9PAYINPI', 8);
                 INSERT INTO edi.EquivalenceCode (Partenaire, Liste, CodeGreffe, CodePartenaire) VALUES ('Inpi', 'MotifInpi', '9', 'MISSING_ATTACHMENTS'), ('Inpi', 'MotifInpi', '8', 'PAYMENT_ISSUE'), ('Inpi', 'MotifInpi', '10', 'MISSING_ACTS');
                 {motifs}
-                INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_NUM_DOCUMENT_EDITION) VALUES
+                INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_NUM_DOCUMENT_EDITION) VALUES
                     (1, '{(etat == 'O' ? "LOT2_ARECLARET_24_DEMAT" : "LOT1_ARECLAREJ_7_IMP")}', '{phase}', 'Lettre d’essai', 'doc1'), (1, 'FACT_3_IMP', 'E', 'Facture', 'doc2');
                 """);
             await Jouer(cn, genre switch

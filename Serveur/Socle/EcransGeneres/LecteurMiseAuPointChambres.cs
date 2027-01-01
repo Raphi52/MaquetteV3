@@ -37,8 +37,8 @@ internal sealed class LecteurMiseAuPointChambres : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) aa.Id AS Id, i.NumeroRole AS Role, i.NomCourant AS NomCourant,
-               aa.NumeroAppel AS NumAppel, aa.TypeClassement AS TypeClassement, pc.NumeroProcedure AS NumeroPc,
+        SELECT TOP (@plafond) aa.Id, i.NumeroRole AS Role, i.NomCourant,
+               aa.NumeroAppel AS NumAppel, aa.TypeClassement, pc.NumeroProcedure AS NumeroPc,
                {{AudiencesV2.Libelle}} AS Audience, {{LecteurRetourAudience.Composition}} AS Compo, COUNT(*) OVER () AS Total
         FROM pcol.Audience AS a
         JOIN pcol.AppelAffaire AS aa ON aa.IdAudience = a.Id

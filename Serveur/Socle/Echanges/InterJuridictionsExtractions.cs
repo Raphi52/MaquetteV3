@@ -166,8 +166,8 @@ public static partial class InterJuridictions
 
     private const string LireAffaire = $"""
         SELECT i.NumeroRole AS Role, i.TypeInstance AS Type, i.DateEnrolement AS Enrolement, i.TypeActeProcedure AS Acte, i.NatureAffaire AS Nature, i.TypeAffaire AS CodeAffaire,
-               i.Calendrier AS Calendrier, i.DateDebutCalendrier AS DebutCalendrier, i.ModifieeLe AS MajLe, n.OrigineIso AS Origine, pp.Id AS IdPrincipale,
-               pp.NumeroRole AS RolePrincipale, pc.Id AS IdProcedure, pc.NumeroProcedure AS NumeroProcedure,
+               i.Calendrier, i.DateDebutCalendrier AS DebutCalendrier, i.ModifieeLe AS MajLe, n.OrigineIso AS Origine, pp.Id AS IdPrincipale,
+               pp.NumeroRole AS RolePrincipale, pc.Id AS IdProcedure, pc.NumeroProcedure,
                CASE WHEN EXISTS (SELECT * FROM pcol.EtapeCalendrier AS e WHERE e.IdInstance = i.Id) THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS AEtapes,
                (SELECT TOP (1) Valeur FROM soc.Reglage WHERE Code = 'DJ_OCCULTATION_PAR_DEFAUT') AS OccultationParDefaut
         FROM pcol.Instance AS i LEFT JOIN pcol.NatureAffaire AS n ON n.Code = i.NatureAffaire LEFT JOIN pcol.Instance AS pp ON pp.Id = i.IdInstancePrincipale
@@ -180,11 +180,11 @@ public static partial class InterJuridictions
              LEFT JOIN ref.GreffierAssermente AS g ON g.Id = c.IdGreffierAssermente LEFT JOIN pcol.Parquetier AS q ON q.Id = c.IdParquetier
         WHERE p.IdInstance = @id ORDER BY a.DateAudience, ISNULL(a.Heure, ''), p.NumeroOrdre, p.Id;
 
-        SELECT s.IdComposition AS IdComposition, s.IdJuge AS IdJuge, s.TitreSiegeant AS Titre
+        SELECT s.IdComposition, s.IdJuge, s.TitreSiegeant AS Titre
         FROM pcol.Siege AS s JOIN pcol.Juge AS j ON j.Id = s.IdJuge WHERE s.IdComposition IN (SELECT IdComposition FROM pcol.AppelAffaire WHERE IdInstance = @id) ORDER BY s.IdComposition, s.NumeroOrdre, s.Id;
 
-        SELECT d.Id AS Id, d.IdAppelPrononce AS IdAppel, ISNULL(d.DateDecision, d.DatePrevue) AS Date, d.TypeDecision AS Type, d.NumeroRepertoire AS Repertoire,
-               d.AvantDireDroit AS AvantDireDroit, d.EtatRedaction AS Redaction, d.EstDebatPublic AS DebatPublic, t.Code AS CodeType, t.ARedaction AS ARediger,
+        SELECT d.Id, d.IdAppelPrononce AS IdAppel, ISNULL(d.DateDecision, d.DatePrevue) AS Date, d.TypeDecision AS Type, d.NumeroRepertoire AS Repertoire,
+               d.AvantDireDroit, d.EtatRedaction AS Redaction, d.EstDebatPublic AS DebatPublic, t.Code AS CodeType, t.ARedaction AS ARediger,
                t.AExpertise AS Expertise, t.EstSursisStatuer AS Sursis, o.Id AS IdOccultation, o.AInteretParticulier, o.OcculterPersonnesMorales, o.OcculterPersonnesPhysiques, o.OcculterAdresses, o.OcculterDatesCiviles,
                o.OcculterPlaques, o.OcculterCadastre, o.OcculterIdentifiants, o.OcculterCoordonnees, o.OcculterMagistrats, o.OcculterMotifs, o.OcculterSecretAffaires,
                (SELECT TOP (1) OODDS_ETAT FROM v2.OODRIVE_DOCUMENT_SIGNE WHERE OODDS_ID_DCJDC = d.Id ORDER BY OODDS_ID_OODDS) AS EtatSignature
@@ -196,14 +196,14 @@ public static partial class InterJuridictions
         FROM pcol.Decision AS d JOIN pcol.Occultation AS o ON o.IdDecision = d.Id JOIN pcol.MotOcculte AS m ON m.IdOccultation = o.Id
         WHERE d.IdInstance = @id ORDER BY m.Id;
 
-        SELECT p.Id AS Id, p.QualitePartie AS Qualification, p.Ordre AS Ordre, p.CodeGreffe AS CodeGreffe, p.Siren AS Siren, p.Civilite AS Civilite, p.Denomination AS Designation,
-               p.FormeJuridique AS Forme, f.CodeInfogreffe AS FormePartenaire, p.ModePresentation AS Presentation, p.IdPostulant AS IdPostulant, p.IdPlaidant AS IdPlaidant,
+        SELECT p.Id, p.QualitePartie AS Qualification, p.Ordre, p.CodeGreffe, p.Siren, p.Civilite, p.Denomination AS Designation,
+               p.FormeJuridique AS Forme, f.CodeInfogreffe AS FormePartenaire, p.ModePresentation AS Presentation, p.IdPostulant, p.IdPlaidant,
                c.EstToujoursPersonnePhysique AS EstPP, c.EstToujoursPersonneMorale AS EstPM, {ColonnesAdresse}
         FROM pcol.PartieNommee AS p LEFT JOIN ref.Civilite AS c ON c.Code = p.Civilite LEFT JOIN ref.FormeJuridique AS f ON f.Code = p.FormeJuridique LEFT JOIN rcs.Adresse AS a ON a.Id = p.IdAdresse {JointuresAdresse}
         WHERE p.IdInstance = @id ORDER BY p.Id;
 
-        SELECT m.Id AS Id, m.Civilite AS Civilite, m.Denomination AS Nom, m.Telephone AS Telephone, m.Courriel AS Courriel, ISNULL(NULLIF(m.NumeroCnbf, ''), m.NumeroCnbfStructure) AS Cnbf,
-               m.Siren AS Siren, c.EstToujoursPersonnePhysique AS EstPP, c.EstToujoursPersonneMorale AS EstPM, {ColonnesAdresse}
+        SELECT m.Id, m.Civilite, m.Denomination AS Nom, m.Telephone, m.Courriel, ISNULL(NULLIF(m.NumeroCnbf, ''), m.NumeroCnbfStructure) AS Cnbf,
+               m.Siren, c.EstToujoursPersonnePhysique AS EstPP, c.EstToujoursPersonneMorale AS EstPM, {ColonnesAdresse}
         FROM pcol.AvocatNomme AS m LEFT JOIN ref.Civilite AS c ON c.Code = m.Civilite LEFT JOIN rcs.Adresse AS a ON a.Id = m.IdAdresse {JointuresAdresse}
         WHERE m.Id IN (SELECT IdPostulant FROM pcol.PartieNommee WHERE IdInstance = @id UNION ALL SELECT IdPlaidant FROM pcol.PartieNommee WHERE IdInstance = @id);
 

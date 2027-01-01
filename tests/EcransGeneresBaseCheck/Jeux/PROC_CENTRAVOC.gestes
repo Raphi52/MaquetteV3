@@ -60,7 +60,7 @@ valeur: Du = 01/03/2020
 valeur: Au = 31/03/2020
 resultat: fait
 message: Compte de centralisation des avocats (mars 2020) : 3 lignes, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CENTRAVOC' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_CentralisationAvocat.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%DEPOT ACTES - Dossier Alpha%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'CENTRAVOC' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_CentralisationAvocat.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%DEPOT ACTES - Dossier Alpha%' => 1
 ---
 # 9. « Visualiser la période », détail par avocat : Expresso_CentralisationAvocatDetail.rpt, « Sous compte avocat (du 01/03/2020 au 31/03/2020) ».
 geste: Agir Visualiser la période
@@ -69,4 +69,4 @@ valeur: Au = 31/03/2020
 valeur: Détail par avocat = oui
 resultat: fait
 message: Sous compte avocat (du 01/03/2020 au 31/03/2020) : 3 lignes, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CENTRAVOC' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_CentralisationAvocatDetail.rpt%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'CENTRAVOC' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_CentralisationAvocatDetail.rpt%' => 1

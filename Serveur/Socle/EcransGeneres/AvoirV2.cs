@@ -51,8 +51,8 @@ internal static class AvoirV2
         var (idDestinataire, destination, diagnostic, regle, nombreModifiable) = ligne!.Value;
         var valeurs = new Dictionary<string, object?>
         {
-            ["LGEDT_DESTINATION_PHYSIQUE"] = destination, ["LGEDT_NUM_DIAGNOSTIQUE"] = diagnostic, ["LGEDT_REGLE_DESTINATAIRE"] = regle,
-            ["LGEDT_NOMBRE_MODIF"] = nombreModifiable, ["LGEDT_DATE_EDT"] = geste.Maintenant, ["LGEDT_PERSONNALISATION"] = null, ["LGEDT_SCEAU"] = null,
+            ["Destination"] = destination, ["NumeroDiagnostic"] = diagnostic, ["RegleDestinataire"] = regle,
+            ["EstNombreModifiable"] = nombreModifiable, ["EditeeLe"] = geste.Maintenant, ["Personnalisation"] = null, ["Sceau"] = null,
         };
         await GestesGestionCommerciale.LigneEditionFactureAsync(geste, idDemande, idDestinataire, ct, valeurs);
         return null;
@@ -62,8 +62,8 @@ internal static class AvoirV2
     private static async Task<(int? Destinataire, string? Destination, int Diagnostic, string? Regle, bool NombreModifiable)?> LigneFactureAsync(GesteEnCours geste, int demande, CancellationToken ct)
     {
         await using var r = await geste.LireAsync($"""
-            SELECT TOP (1) LGEDT_ID_INFDS, LGEDT_DESTINATION_PHYSIQUE, LGEDT_NUM_DIAGNOSTIQUE, LGEDT_REGLE_DESTINATAIRE, LGEDT_NOMBRE_MODIF FROM v2.LIGNE_EDITION
-            WHERE LGEDT_ID_DMND = @d AND LGEDT_CODE_MODELE_DOC LIKE 'FACT%' ORDER BY CASE LGEDT_CODE_MODELE_DOC WHEN '{Modele}' THEN 0 ELSE 1 END, LGEDT_ID_LGEDT
+            SELECT TOP (1) IdDestinataire AS IdDestinataire, Destination AS Destination, NumeroDiagnostic AS NumeroDiagnostic, RegleDestinataire AS RegleDestinataire, EstNombreModifiable AS EstNombreModifiable FROM edi.LigneEdition
+            WHERE IdDemande = @d AND CodeModele LIKE 'FACT%' ORDER BY CASE CodeModele WHEN '{Modele}' THEN 0 ELSE 1 END, Id
             """, ct, new SqlParameter("@d", demande));
         if (!await r.ReadAsync(ct)) return null;
         return (r.IsDBNull(0) ? null : r.GetInt32(0), r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? 0 : Convert.ToInt32(r.GetValue(2), CultureInfo.InvariantCulture),

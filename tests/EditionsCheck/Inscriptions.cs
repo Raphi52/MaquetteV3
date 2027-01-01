@@ -113,14 +113,14 @@ internal static partial class Programme
     private static async Task ApresProductionInscriptionsAsync(SqlConnection v3)
     {
         const string marquee = "SELECT CONVERT(int, EstEditee) FROM rcs.FormaliteSurete WHERE Id = 235201";
-        await SqlAsync(v3, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_GROUPE = 'BANC' WHERE DMNED_ID_DMNED IN (4450578, 4450580)");
+        await SqlAsync(v3, "UPDATE edi.Edition SET NumeroGroupe = 'BANC' WHERE Id IN (4450578, 4450580)");
         await FluxInscriptions.ApresProductionAsync(v3, 4450578, DateTime.Now, CancellationToken.None);
         var apresLettre = await ScalaireAsync(v3, marquee);
         await FluxInscriptions.ApresProductionAsync(v3, 4450580, DateTime.Now, CancellationToken.None);
         var apresCertificat = await ScalaireAsync(v3, marquee);
         Exiger(apresLettre is 0 && apresCertificat is 1, $"mention certifiée : pas marquée éditée après la lettre ({apresLettre}), marquée après la dernière édition du groupe ({apresCertificat})");
 
-        const string commande = "FROM rcs.CommandeEtatSurete WHERE IdDemande = (SELECT DMNED_ID_DMND FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4450403)";
+        const string commande = "FROM rcs.CommandeEtatSurete WHERE IdDemande = (SELECT IdDemande FROM edi.Edition WHERE Id = 4450403)";
         await SqlAsync(v3, DatesWins("20260324", "20260323"));
         await SqlAsync(v3, $"UPDATE rcs.CommandeEtatSurete SET DateEdition = '20260102' WHERE Id IN (SELECT Id {commande})");
         await FluxInscriptions.ApresProductionAsync(v3, 4450403, DateTime.Now, CancellationToken.None);

@@ -116,7 +116,7 @@ internal static class BancNonInscrits
                 """);
             Task<string> Editions(int id) => valeur($"""
                 SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), ':', ISNULL(e.DMNED_LES_NUMEROS, '-')), ' / ')
-                       WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
+                       WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
                 WHERE w.CMDWB_ID_CMDWB = {id}
                 """);
             var etat = await valeur("SELECT CONCAT(k.IdIdentite, '|', k.TypesSurete) FROM rcs.CommandeEtatSurete AS k JOIN jeu.CommandeWebV2 AS w "

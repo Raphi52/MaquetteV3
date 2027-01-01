@@ -6,7 +6,7 @@ geste: Agir Visualiser
 ids: 2470004
 resultat: fait
 contient: 1 relevé de compte PC détaillé arrêté au {J+0} : rangé sous la demande
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26RJ7404' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26RJ7404' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => 1
 ---
 # 2. Un relevé par tiers payeur, depuis le 01/01/2020, synthétique, avec la lettre d'envoi au client.
 geste: Agir Visualiser
@@ -18,7 +18,7 @@ valeur: Avec lettre d'envoi = oui
 resultat: fait
 contient: de compte PC synthétique
 contient: avec lettre d'envoi
-controle: SELECT CASE WHEN COUNT(*) > 1 THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26RJ7404' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => oui
+controle: SELECT CASE WHEN COUNT(*) > 1 THEN 'oui' ELSE 'non' END FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26RJ7404' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => oui
 ---
 # 2 bis. « Imprimer la sélection » : le détail de deux comptes, sur UN document.
 geste: Agir Imprimer la sélection
@@ -35,7 +35,7 @@ valeur: Du compte = 26PR7521
 valeur: Au compte = 26PR7521
 resultat: fait
 contient: 1 relevé de compte PC détaillé
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26PR7521' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26PR7521' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => 1
 ---
 # 2 quater. Une PC clôturée, trouvée par l'état et les dates de la procédure ; son compte n'a pas d'adresse par défaut : rien n'est édité, en rouge. Jumeau : 1.
 geste: Agir Visualiser
@@ -49,7 +49,7 @@ valeur: Au compte = 26RJ7522
 resultat: refuse
 contient: adresse par défaut absente
 erreur: ligne 2251022 = Ce compte n'a pas d'adresse par défaut : complétez-la, puis relancez l'édition.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26RJ7522' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => 0
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = 'Relevé de compte de PC' AND DMNED_REFERENCE_DESTINATAIRE = '26RJ7522' AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL => 0
 ---
 # 3. « Appliquer provision » (cmdProvision_Click :1624-1682) : « UPDATE CLIENT SET CLIEN_SEUIL_COMPTE = … ».
 geste: Agir Appliquer provision

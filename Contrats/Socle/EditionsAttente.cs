@@ -187,7 +187,7 @@ public sealed record DocumentProposable(string Code, string Libelle, string Sour
 public sealed record CoffreFortGreffe(string Nom, string[] Titulaires);
 
 /// <summary>
-/// Une demande d'édition en attente (une ligne de v2.DEMANDE_EDITION) : son identifiant (DMNED_ID_DMNED), sa demande (id, numéro DMD,
+/// Une demande d'édition en attente (une ligne de edi.Edition) : son identifiant (DMNED_ID_DMNED), sa demande (id, numéro DMD,
 /// code du processus), son destinataire, le libellé du document, sa phase (code et libellé de RIG v2), son lot et son groupe
 /// d'impression, puis ses quatre canaux. <paramref name="EnCours"/> : le service d'édition de RIG v2 la traite en ce moment (phase
 /// CT, IT, GT, PT) -- rien n'y est modifiable. <paramref name="Supprimable"/> (plan-b3b4f134 lot 2) : on peut la retirer (son destinataire

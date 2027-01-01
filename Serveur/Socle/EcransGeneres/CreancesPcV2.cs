@@ -444,15 +444,15 @@ internal static class CreancesPcV2
             var d = p.Destinataire;
             var colonnes = new Dictionary<string, object?>
             {
-                ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE", ["DMNED_CODE_ENTITE_DESTINATAIRE"] = d.Code, ["DMNED_VALEUR_ID_DESTINATAIRE"] = d.Valeur,
-                ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Adresse,
-                ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = d.Mail, ["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference, ["DMNED_NOM_COFFRE_FORT"] = d.Coffre,
-                ["DMNED_ENVOI_AU_COFFRE"] = false, ["DMNED_ENVOI_PAR_MAIL"] = false, ["DMNED_IMPRESSION"] = true, ["DMNED_LIBELLE_SOURCE"] = p.LibelleSource,
-                ["DMNED_CODE_MAQUETTE"] = Path.GetFileNameWithoutExtension(p.NomRpt) + (string.IsNullOrEmpty(greffe) ? "" : "_" + greffe),
-                ["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+                ["TypeDestinataire"] = "ENTITE", ["EntiteDestinataire"] = d.Code, ["ValeurDestinataire"] = d.Valeur,
+                ["NomDestinataire"] = d.Designation, ["BlocAdresse"] = d.Adresse,
+                ["CourrielDestinataire"] = d.Mail, ["ReferenceDestinataire"] = d.Reference, ["NomCoffre"] = d.Coffre,
+                ["EstEnvoyeeAuCoffre"] = false, ["EstEnvoyeeParCourriel"] = false, ["EstImprimee"] = true, ["LibelleSource"] = p.LibelleSource,
+                ["CodeMaquette"] = Path.GetFileNameWithoutExtension(p.NomRpt) + (string.IsNullOrEmpty(greffe) ? "" : "_" + greffe),
+                ["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
                 {
                     ["TitreEtat"] = p.Titre.Length > 255 ? p.Titre[..255] : p.Titre, ["Destinataire"] = d.Designation,
-                    ["AdrDesti"] = (d.Adresse ?? "").Replace("|", "\r\n", StringComparison.Ordinal), ["NOMRPT"] = p.NomRpt, ["REQUETE"] = p.Requete,
+                    ["AdrDesti"] = (d.Adresse ?? "").Replace("|", "\r\n", StringComparison.Ordinal), ["NOMRPT"] = p.NomRpt, ["REQUETE"] = Import.ModeleNeuf.AvecTablesCommunes(p.Requete),
                 }),
             };
             string? lot = null;
@@ -460,9 +460,9 @@ internal static class CreancesPcV2
             {
                 if (d.Coffre is { Length: > 0 })
                 {
-                    colonnes["DMNED_ENVOI_AU_COFFRE"] = true;
-                    colonnes["DMNED_CODE_CFECP"] = CfecAvis;
-                    colonnes["DMNED_IMPRESSION"] = false;
+                    colonnes["EstEnvoyeeAuCoffre"] = true;
+                    colonnes["CodePieceCoffre"] = CfecAvis;
+                    colonnes["EstImprimee"] = false;
                 }
                 else if (mandataireAmitel && fileAmitel.Trim().Length > 0) lot = fileAmitel;
             }

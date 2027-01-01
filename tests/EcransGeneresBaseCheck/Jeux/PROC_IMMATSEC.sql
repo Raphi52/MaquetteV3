@@ -18,7 +18,6 @@
 -- ---------------------------------------------------------------- LES TABLES (types de RIG_DEV, sys.columns de la copie de dev du 04/12/2026)
 -- Les colonnes d'établissement qu'une transformation lit et ferme (le siège hors ressort HRM devient AHRM, l'établissement EC au nouveau siège AEC).
 -- Le rang des mentions du dossier (MNTOB_NUM_ORDRE) : celles d'une transformation suivent ; la règle de destinataire d'une édition (NOTIF_IG).
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_REGLE_DESTINATAIRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_REGLE_DESTINATAIRE varchar(20) NULL;
 -- Le type BODACC d'un évènement pour un dossier B2 : la colonne que RIG v2 lit pour un B2 (ULT_GERBODIMR.cls:505), varchar(5) comme dans RIG_DEV.
 
 -- ---------------------------------------------------------------- LES DONNEES

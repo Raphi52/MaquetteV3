@@ -14,7 +14,7 @@ controle: SELECT CONCAT(CONVERT(char(10), DateCloture, 23), '|', Monnaie, '|', C
 controle: SELECT STRING_AGG(CONCAT(Ordre, RTRIM(TypeActe), ':', EtatInfogreffe, ':', CASE WHEN SaisieBilanTermineeLe IS NULL THEN 'a refaire' ELSE 'faite' END), ',') WITHIN GROUP (ORDER BY Ordre) FROM rcs.ActeDepose WHERE IdDepot = 9020501 => 1BILA:1:a refaire,2CONFI:1:a refaire,3RESUL:1:a refaire
 controle: SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = 'rcs.ActeDepose' AND IdLigne = 9020502 => 1
 controle: SELECT CONCAT(Etat, '|', Numeros, '|', NumeroIndicatif) FROM rcs.DemandeLiee WHERE CodeFonction = 'XDCA' AND IdAction = 9020501 => V|-B2026/905001|2020B90501
-controle: SELECT CONCAT(COUNT(*), '|', SUM(CAST(l.LGEDT_DIFFERE AS int))) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XDCA' AND d.IdAction = 9020501 => 5|5
+controle: SELECT CONCAT(COUNT(*), '|', SUM(CAST(l.LGEDT_DIFFERE AS int))) FROM jeu.LigneEditionV2 AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XDCA' AND d.IdAction = 9020501 => 5|5
 ---
 # La case retirée retire ses pièces.
 geste: Enregistrer

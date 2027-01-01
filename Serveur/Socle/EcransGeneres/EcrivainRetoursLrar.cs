@@ -127,7 +127,7 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
             await using (var r = await geste.LireAsync("""
                 SELECT l.Numero AS LRARI_NUM_LRAR, l.TypeRetour AS LRARI_TYPE_DATE, l.DateRetour AS LRARI_DATE_RECEPTION FROM edi.LettreRecommandee AS l
                 WHERE l.Numero = @n AND l.TypeLettre IN ('LRAR', 'LR')
-                  AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_NUM_LRAR = l.Numero)
+                  AND EXISTS (SELECT 1 FROM edi.Edition AS de WHERE de.NumeroRecommande = l.Numero)
                 """, ct, new SqlParameter("@n", n)))
                 if (await r.ReadAsync(ct))
                     pli = new Pli(FormeLigne.Texte(r, "LRARI_NUM_LRAR"), FormeLigne.Texte(r, "LRARI_TYPE_DATE"), FormeLigne.DateDe(r, "LRARI_DATE_RECEPTION"));
@@ -167,9 +167,9 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
             var remises = 0;
             if (!aGerer)
                 remises = await geste.EcrireAsync("""
-                    UPDATE v2.DEMANDE_EDITION SET DMNED_DATE_PRE_EMISSION = @jamais, DMNED_NUM_GROUPE = NULL, DMNED_PHASE_TRAITEMENT = 'E',
-                           DMNED_LOT = NULL
-                    WHERE DMNED_NUM_LRAR = @n
+                    UPDATE edi.Edition SET PreEmiseLe = @jamais, NumeroGroupe = NULL, Etat = 'E',
+                           NomFile = NULL
+                    WHERE NumeroRecommande = @n
                     """, ct, new SqlParameter("@jamais", new DateTime(1900, 1, 1)), new SqlParameter("@n", p.Numero));
             var lu = date is { } d ? $"{libelleNouveau} {FormeLigne.Date(d)}" : FormeLigne.Joindre(LecteurRetoursLrar.Sans(libelleNouveau), LecteurRetoursLrar.DateNonPrecisee);
             var deja = p.Modalite.Length > 0;
@@ -219,20 +219,20 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     /// </summary>
     private static async Task<Lie?> LieAsync(GesteEnCours geste, string numero, IReadOnlyCollection<string> duGeste, CancellationToken ct)
     {
-        var editions = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        if (!editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return null;
+        var editions = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
+        if (!editions.Contains("EntiteSource") || !editions.Contains("ValeurSource")) return null;
         int idFutur, idInstance;
         string codeFutur, sourceFutur, source, role;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) f.Id AS EVNPR_ID_EVNPR, f.TypeEvenement AS EVNPR_CODE_EVE_PRO, f.NumeroSource AS EVNPR_NUMERO_SOURCE, f.IdInstance AS EVNPR_ID_INSTN, ev.NumeroSource AS SOURCE_EP,
                    i.NumeroRole AS INSTN_NUM_ROLE
-            FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.DMNED_VALEUR_ID_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            FROM edi.Edition AS de
+            INNER JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.ValeurSource AND de.EntiteSource = 'EVT_PROC'
             INNER JOIN pcol.Evenement AS f ON f.NumeroSourceLie = ev.NumeroSource AND f.IdInstance = ev.IdInstance
                                                    AND f.EstSurvenu = 0 AND f.EstDelaiExpire = 0
             INNER JOIN pcol.Instance AS i ON i.Id = f.IdInstance
-            WHERE de.DMNED_NUM_LRAR = @n
-            ORDER BY de.DMNED_ID_DMNED, f.NumeroOrdre, f.Id
+            WHERE de.NumeroRecommande = @n
+            ORDER BY de.Id, f.NumeroOrdre, f.Id
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -245,14 +245,14 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
         // Les AUTRES plis LRAR du meme evenement (GetDemandeEditionByValeurIdSource, EVT_PROC, numero de LRAR pose), dans l'ordre.
         var autres = new List<(string Numero, string? Modalite)>();
         await using (var r = await geste.LireAsync("""
-            SELECT de.DMNED_NUM_LRAR, l.TypeRetour AS LRARI_TYPE_DATE FROM v2.DEMANDE_EDITION AS de
-            LEFT JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR AND l.TypeLettre IS NOT NULL
-            WHERE de.DMNED_VALEUR_ID_SOURCE = @s AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' AND de.DMNED_NUM_LRAR IS NOT NULL
-              AND de.DMNED_NUM_LRAR <> @n
-            ORDER BY de.DMNED_ID_DMNED
+            SELECT de.NumeroRecommande, l.TypeRetour AS LRARI_TYPE_DATE FROM edi.Edition AS de
+            LEFT JOIN edi.LettreRecommandee AS l ON l.Numero = de.NumeroRecommande AND l.TypeLettre IS NOT NULL
+            WHERE de.ValeurSource = @s AND de.EntiteSource = 'EVT_PROC' AND de.NumeroRecommande IS NOT NULL
+              AND de.NumeroRecommande <> @n
+            ORDER BY de.Id
             """, ct, new SqlParameter("@s", source), new SqlParameter("@n", numero)))
             while (await r.ReadAsync(ct))
-                autres.Add((FormeLigne.Texte(r, "DMNED_NUM_LRAR"), r["LRARI_TYPE_DATE"] is DBNull ? null : FormeLigne.Texte(r, "LRARI_TYPE_DATE")));
+                autres.Add((FormeLigne.Texte(r, "NumeroRecommande"), r["LRARI_TYPE_DATE"] is DBNull ? null : FormeLigne.Texte(r, "LRARI_TYPE_DATE")));
         foreach (var (autre, modalite) in autres)
         {
             if (duGeste.Contains(autre)) continue;
@@ -275,20 +275,20 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     /// </summary>
     private static async Task<string?> RefusAccuseOppositionAsync(GesteEnCours geste, string numero, DateTime? date, CancellationToken ct)
     {
-        var editions = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        if (!editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return null;
+        var editions = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
+        if (!editions.Contains("EntiteSource") || !editions.Contains("ValeurSource")) return null;
         string code, role;
         DateTime? prevue, opposition;
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) f.TypeEvenement AS EVNPR_CODE_EVE_PRO, COALESCE(f.DateMaximale, f.DateMinimale, f.DateFixe) AS Prevue, ev.DateEvenement AS Opposition,
                    i.NumeroRole AS INSTN_NUM_ROLE
-            FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.DMNED_VALEUR_ID_SOURCE AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            FROM edi.Edition AS de
+            INNER JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.ValeurSource AND de.EntiteSource = 'EVT_PROC'
             INNER JOIN pcol.Evenement AS f ON f.NumeroSourceLie = ev.NumeroSource AND f.IdInstance = ev.IdInstance
                                                    AND f.EstSurvenu = 0 AND f.EstDelaiExpire = 0
             INNER JOIN pcol.Instance AS i ON i.Id = ev.IdInstance
-            WHERE de.DMNED_NUM_LRAR = @n
-            ORDER BY de.DMNED_ID_DMND, f.NumeroOrdre, f.Id
+            WHERE de.NumeroRecommande = @n
+            ORDER BY de.IdDemande, f.NumeroOrdre, f.Id
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return null;
@@ -325,14 +325,14 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     {
         var evenements = await EditionsV2.ColonnesAsync(geste, "pcol.Evenement", ct);
         var relances = await EditionsV2.ColonnesAsync(geste, "rcs.Relance", ct);
-        var editions = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var editions = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
         if (!evenements.Contains("NumeroSource") || !evenements.Contains("IdInstance") || !relances.Contains("IdInstance")
-            || !editions.Contains("DMNED_CODE_ENTITE_SOURCE") || !editions.Contains("DMNED_VALEUR_ID_SOURCE")) return false;
+            || !editions.Contains("EntiteSource") || !editions.Contains("ValeurSource")) return false;
         await using var r = await geste.LireAsync("""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de
-            INNER JOIN pcol.Evenement AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.NumeroSource AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            SELECT COUNT(*) FROM edi.Edition AS de
+            INNER JOIN pcol.Evenement AS ev ON de.ValeurSource = ev.NumeroSource AND de.EntiteSource = 'EVT_PROC'
             INNER JOIN rcs.Relance AS rr ON rr.IdInstance = ev.IdInstance
-            WHERE de.DMNED_NUM_LRAR = @n
+            WHERE de.NumeroRecommande = @n
             """, ct, new SqlParameter("@n", numero));
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;
     }

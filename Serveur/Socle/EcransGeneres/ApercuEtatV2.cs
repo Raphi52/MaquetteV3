@@ -67,12 +67,12 @@ internal static class ApercuEtatV2
         return new Parametres(((string?)racine.Attribute("TitreEtat") ?? "État").Trim(), requete, lignes, totaux);
     }
 
-    /// <summary>Les colonnes de v2.DEMANDE_EDITION qui portent un état existent (une base de banc peut ne pas les avoir).</summary>
+    /// <summary>Les colonnes de edi.Edition qui portent un état existent (une base de banc peut ne pas les avoir).</summary>
     internal static async Task<bool> ColonnesAsync(SqlConnection baseGreffe, SqlTransaction? tx, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT CASE WHEN COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_GENERATION') IS NOT NULL
-                         AND COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PARAMETRE_GENERATION') IS NOT NULL THEN 1 ELSE 0 END
+            SELECT CASE WHEN COL_LENGTH('edi.Edition', 'TypeGeneration') IS NOT NULL
+                         AND COL_LENGTH('edi.Edition', 'Parametres') IS NOT NULL THEN 1 ELSE 0 END
             """, baseGreffe, tx);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 1;
     }
@@ -85,7 +85,7 @@ internal static class ApercuEtatV2
         Parametres? etat;
         string? liste;
         await using (var cmd = new SqlCommand(
-            "SELECT DMNED_TYPE_GENERATION, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", baseGreffe))
+            "SELECT TypeGeneration AS TypeGeneration, CONVERT(nvarchar(max), Parametres) FROM edi.Edition WHERE Id = @id", baseGreffe))
         {
             cmd.Parameters.AddWithValue("@id", idEdition);
             await using var r = await cmd.ExecuteReaderAsync(ct);

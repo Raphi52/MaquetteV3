@@ -27,7 +27,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      institutionnels --, les envois LS, LR, LRAR et leurs imprimes, RMP, coffre, courriel, les files d'impression et les lots Amitel ;
 ///      puis le decoupage PAR DESTINATAIRE (DecouperDemandeEditionParDestinataire, :2850-2852) et L'ORDRE de RIG v2 (Ordonner, :2911-3060 :
 ///      demandeurs, defendeurs, intervenants avec copie de la decision, puis le reste ; DMNED_NUM_ORDRE_GROUPE de 1 en 1 sur toute la
-///      selection) ; une ligne v2.DEMANDE_EDITION par destinataire, phase C, sur la demande de l'instance, comme RIG_DEV (DEMANDE_EDITION
+///      selection) ; une ligne edi.Edition par destinataire, phase C, sur la demande de l'instance, comme RIG_DEV (DEMANDE_EDITION
 ///      4422843 a 4422849 de la demande D2607601113, 4436486 a 4436493 de D2627700031) ; une maquette que la V3 ne reprend pas REFUSE le
 ///      geste avec son nom (pas d'edition ecrite en silence : EditionsEvenementV2.cs, en tete) ;
 ///   4. LES MESURES LIEES (_DoSauver, :3365-3387) : pour chaque decision de l'instance dont le type porte une mesure liee
@@ -177,10 +177,10 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             // OPE_TABLOT2._CreerNumGroupe : une réédition ne part jamais à la mise sous pli.
             // RIG_DEV, 21 rééditions de lettres Premium : aucune n'a de lot ni de numéro postal. Une copie dans AMIJUD empêcherait
             // la plieuse de trouver toutes les pièces prêtes de l'original.
-            var reedition = geste.Demande.Nom == Reediter || e.Colonnes.GetValueOrDefault("DMNED_ID_DMNED_REEDITEE") is not null;
+            var reedition = geste.Demande.Nom == Reediter || e.Colonnes.GetValueOrDefault("IdEditionRefaite") is not null;
             if (reedition) e.Lot = null;
             if (actif || reedition)
-                e.Colonnes["DMNED_MODE_ENVOI"] = !reedition && geste.Demande.Nom == Signer && e.Impression
+                e.Colonnes["ModeEnvoi"] = !reedition && geste.Demande.Nom == Signer && e.Impression
                     && e.Cible is { EstDocumentInterne: false } ? 64 : 0;
         }
     }
@@ -192,7 +192,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         foreach (var e in editions)
         {
             if (intercalage is not null && intercalage.Ged.TryGetValue(e, out var ranger))
-                e.Colonnes["DMNED_NUM_DOCUMENT_EDITION"] = await ranger(geste, ct);
+                e.Colonnes["NumeroDocument"] = await ranger(geste, ct);
             var id = await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, numeros, e, ct);
             ids.Add(e, id);
             if (intercalage is not null && intercalage.Notifications.TryGetValue(e, out var lettre))
@@ -453,7 +453,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             // GenererLesNumeros (Edition\DemandeEdition.cs:1494, :1536-1545) : l'edition d'un evenement porte aussi le numero de la procedure
             // collective ou de la prevention, celle de la PC (son evenement, elle-meme) ce seul numero ; les autres « role repertoire ».
             foreach (var e in aDeposer)
-                if (Numeros(e, c, eveInstance) is { } lesNumeros) e.Colonnes["DMNED_LES_NUMEROS"] = lesNumeros;
+                if (Numeros(e, c, eveInstance) is { } lesNumeros) e.Colonnes["Numeros"] = lesNumeros;
 
             // 4. Les mesures liees des decisions de l'instance.
             var mesuresInstance = await MesuresLieesAsync(geste, o.IdInstance, ct);
@@ -871,7 +871,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var exemplaires = 0;
         if (paramEdition.Length > 0)
         {
-            await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(PRMED_NOMBRE_EXEMPLAIRES, 0) FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct,
+            await using var r = await geste.LireAsync("SELECT TOP (1) ISNULL(NombreExemplaires, 0) FROM edi.ModeleEdition WHERE Code = @c", ct,
                                                       new SqlParameter("@c", paramEdition));
             exemplaires = await r.ReadAsync(ct) ? Convert.ToInt32(r[0], CultureInfo.InvariantCulture) : 1;
         }
@@ -1004,19 +1004,19 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var p = new SortedDictionary<string, string>(StringComparer.Ordinal)
         {
             ["CODE_ENTITE_SOURCE"] = "INSTANCE", ["VALEUR_ENTITE_SOURCE"] = c.Instance.NumeroSource ?? "", ["GROUPAGE_AUTOMATIQUE"] = "0",
-            ["RECTO_VERSO"] = reglage.Valeurs.GetValueOrDefault("DMNED_RECTO_VERSO") is true ? "1" : "0",
+            ["RECTO_VERSO"] = reglage.Valeurs.GetValueOrDefault("EstRectoVerso") is true ? "1" : "0",
         };
         // Recto verso pour une instance de relance SDCA ou SDBE (:2817-2821).
         if (nature is "SDCA" or "SDBE") p["RECTO_VERSO"] = "1";
-        if (reglage.Valeurs.GetValueOrDefault("DMNED_TYPE_PAPIER") is string papier && papier.Length > 0) p["TYPE_PAPIER"] = papier;
-        if (reglage.Valeurs.GetValueOrDefault("DMNED_NOMBRE_EXEMPLAIRE") is short nb) p["NOMBRE_EXEMPLAIRES"] = nb.ToString(CultureInfo.InvariantCulture);
+        if (reglage.Valeurs.GetValueOrDefault("TypePapier") is string papier && papier.Length > 0) p["TYPE_PAPIER"] = papier;
+        if (reglage.Valeurs.GetValueOrDefault("NombreExemplaires") is short nb) p["NOMBRE_EXEMPLAIRES"] = nb.ToString(CultureInfo.InvariantCulture);
         var edition = new EditionsEvenementV2.Edition
         {
             Parametres = p, TypeGeneration = reglage.TypeGeneration.Length > 0 ? reglage.TypeGeneration : "RIG_LOT_UN", LibelleImpose = "Facture",
             Impression = impression, LibelleSource = c.Nom, SansListeDestinataires = true,
         };
         // La maquette, le processus, l'affichage et l'agrafage du reglage, sur leurs colonnes (l'impression est celle de la signature).
-        foreach (var colonne in new[] { "DMNED_CODE_MAQUETTE", "DMNED_CODE_PROCESSUS", "DMNED_AFF_AVANT_IMPRESSION", "DMNED_AGRAFAGE" })
+        foreach (var colonne in new[] { "CodeMaquette", "CodeProcessus", "EstAfficheeAvantImpression", "EstAgrafee" })
             if (reglage.Valeurs.TryGetValue(colonne, out var v)) edition.Colonnes[colonne] = v;
         return (new FactureReeditee(numero, comptePc, edition), null);
     }
@@ -1063,9 +1063,9 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
 
         private void Rattacher(EditionsEvenementV2.Edition notif, EditionsEvenementV2.Edition annexe)
         {
-            if (!NotificationLrar(notif) || notif.Colonnes.GetValueOrDefault("DMNED_MODE_ENVOI") is not 64
+            if (!NotificationLrar(notif) || notif.Colonnes.GetValueOrDefault("ModeEnvoi") is not 64
                 || !notif.Impression || !annexe.Impression || annexe.Lot != notif.Lot) return;
-            annexe.Colonnes["DMNED_PHASE_TRAITEMENT"] = "C";
+            annexe.Colonnes["Etat"] = "C";
             Notifications.Add(annexe, notif);
         }
 
@@ -1082,7 +1082,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 {
                     ["GDRG_NUM_DOCUMENT"] = numero, ["GDRG_GUID_VIDIGED"] = p.Guid, ["GDRG_BASE_VIDIGED"] = TitreExecutoireV2.BaseJudiciaire,
                     ["GDRG_EXTENSION"] = p.Extension.Length > 10 ? p.Extension[..10] : p.Extension,
-                    ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION",               // RIG_DEV : GED_RIG 22907237-7B19-4A9F-A199-A5B0CD0F3290
+                    ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION", // RIG_DEV : GED_RIG 22907237-7B19-4A9F-A199-A5B0CD0F3290
                     ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
                 }, ct);
                 return numero;
@@ -1109,8 +1109,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             if (Piece(null) is not { } e) return null;
             e.Parametres["RECTO_VERSO"] = "1";
             // Le tableau des editions rend a ce destinataire « INTERNE » sans nom sa designation (EntiteXML.DOCUMENT_INTERNE ; RIG_DEV, 06/2025 a 03/2026 : les 182).
-            e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne;
-            e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "INTERNE";
+            e.Colonnes["NomDestinataire"] = EditionsEvenementV2.DocumentInterne;
+            e.Colonnes["TypeDestinataire"] = "INTERNE";
             return e;
         }
 
@@ -1126,12 +1126,11 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 TypeGeneration = "EMISSION_SIMPLE", LibelleImpose = libelle, Impression = true, LibelleSource = p.LibelleSource.Length == 0 ? null : p.LibelleSource,
                 SansListeDestinataires = true,
             };
-            e.Colonnes["DMNED_PHASE_TRAITEMENT"] = "E";                                           // PHASE_TRAITEMENT_GENERE (DemandeEdition.cs:2634)
-            e.Colonnes["DMNED_PARAMETRAGE_COPIE_CONFORME"] = copieConforme;
-            e.Colonnes["DMNED_IMPRIMANTE"] = x.Imprimante;
-            e.Colonnes["DMNED_MEDIA"] = "IMPR";
-            e.Colonnes["DMNED_PARAMETRE_GENERATION"] = null;                                       // RIG_DEV : NULL (DEMANDE_EDITION 4422845, 4422849)
-            e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = null;
+            e.Colonnes["Etat"] = "E"; // PHASE_TRAITEMENT_GENERE (DemandeEdition.cs:2634)
+            e.Colonnes["CopieConforme"] = copieConforme;
+            e.Colonnes["NomImprimante"] = x.Imprimante;
+            e.Colonnes["Parametres"] = null; // RIG_DEV : NULL (DEMANDE_EDITION 4422845, 4422849)
+            e.Colonnes["TypeDestinataire"] = null;
             return e;
         }
 
@@ -1139,9 +1138,9 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         /// son courriel et son modele.</summary>
         private static void CopieModeEnvoi(EditionsEvenementV2.Edition? notif, EditionsEvenementV2.Edition e)
         {
-            if (notif is null) { e.Colonnes["DMNED_MODE_ENVOI"] = 8; return; }
+            if (notif is null) { e.Colonnes["ModeEnvoi"] = 8; return; }
             e.Courriels = notif.Courriels;
-            foreach (var colonne in new[] { "DMNED_MODE_ENVOI", "DMNED_EMAIL_TYPE", "DMNED_EMAIL_SUJET", "DMNED_EMAIL_CORPS" })
+            foreach (var colonne in new[] { "ModeEnvoi", "TypeCourriel", "SujetCourriel", "CorpsCourriel" })
                 if (notif.Colonnes.TryGetValue(colonne, out var v)) e.Colonnes[colonne] = v;
         }
 
@@ -1155,18 +1154,18 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             {
                 notif.Coffre = true;
                 notif.Impression = false;
-                notif.Colonnes["DMNED_CODE_CFECP"] = coffre;
+                notif.Colonnes["CodePieceCoffre"] = coffre;
                 piece.Impression = false;
             }
-            if (x.NatureDocTd is { } td) notif.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = td;
+            if (x.NatureDocTd is { } td) notif.Colonnes["NatureTribunalDigital"] = td;
             piece.OrdreGroupe = ordre.Suivant();
             piece.Cible = cible?.Copie();
-            piece.Colonnes["DMNED_TYPE_DESTINATAIRE"] = cible is null ? null : "ENTITE";
+            piece.Colonnes["TypeDestinataire"] = cible is null ? null : "ENTITE";
             piece.Coffre = notif.Coffre;
-            piece.Colonnes["DMNED_CODE_CFECP"] = notif.Colonnes.GetValueOrDefault("DMNED_CODE_CFECP");
+            piece.Colonnes["CodePieceCoffre"] = notif.Colonnes.GetValueOrDefault("CodePieceCoffre");
             piece.Parametres["RECTO_VERSO"] = "1";
             piece.Lot = notif.Lot;
-            piece.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = notif.Colonnes.GetValueOrDefault("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC");
+            piece.Colonnes["NatureTribunalDigital"] = notif.Colonnes.GetValueOrDefault("NatureTribunalDigital");
             piece.Courriels = notif.Courriels;
             piece.Impression = notif.Impression;
             Rattacher(notif, piece);
@@ -1180,7 +1179,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             if (facturee || x.Facture is not { } f) return false;
             facturee = true;
             var e = f.Edition;
-            e.Colonnes["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES HAS_OBSERVATION=\"0\" NUM_DEMANDE=\"{f.NumeroDemande}\" />";
+            e.Colonnes["Parametres"] = $"<PARAMETRES HAS_OBSERVATION=\"0\" NUM_DEMANDE=\"{f.NumeroDemande}\" />";
             e.OrdreGroupe = ordre.Suivant();
             if (notif is not null)
             {
@@ -1191,7 +1190,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 if (!f.ComptePc)
                 {
                     e.Lot = notif.Lot;
-                    e.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = notif.Colonnes.GetValueOrDefault("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC");
+                    e.Colonnes["NatureTribunalDigital"] = notif.Colonnes.GetValueOrDefault("NatureTribunalDigital");
                     // Jamais au coffre-fort : RIG v2 y copie le coffre de la notification (:3831-3832), mais son tableau des editions ne le garde pas sur une
                     // facture (RIG_DEV, 09/2025 a 03/2026 : 512 des 516 factures d'un courrier depose n'y sont pas ; DEMAT_CFEC_DMNED).
                     e.Courriels = notif.Courriels;
@@ -1202,7 +1201,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
                 // :3083-3092 : l'adresse, le code, la valeur et la designation de la PC ; ni nature du Tribunal digital.
                 e.Cible = pc.Copie();
                 e.Cible.ParDefaut = "1";
-                e.Colonnes["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = null;
+                e.Colonnes["NatureTribunalDigital"] = null;
             }
             CopieModeEnvoi(notif, e);
             if (notif is not null && !f.ComptePc && f.DestinatairePc is null) Rattacher(notif, e);
@@ -1734,17 +1733,17 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         {
             var colonnes = new Dictionary<string, object?>
             {
-                ["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+                ["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
                 {
                     ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, parametre.Code, ct), ["NUM_DEMANDE"] = numeroDemande,
                 }),
-                ["DMNED_LIBELLE_SOURCE"] = c.Nom, ["DMNED_LES_NUMEROS"] = c.LesNumeros,
+                ["LibelleSource"] = c.Nom, ["Numeros"] = c.LesNumeros,
             };
             if (await EditionsEvenementV2.ReglageEditionAsync(geste, parametre.Code, ct) is not { } reglage) return colonnes;
             string P(string cle) => reglage.Parametres.GetValueOrDefault(cle, "").Trim();
-            foreach (var cle in new[] { "CODE_PROCESSUS", "CODE_MAQUETTE", "TYPE_PAPIER" })
-                if (P(cle).Length > 0) colonnes["DMNED_" + cle] = P(cle);
-            if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["DMNED_RECTO_VERSO"] = true;
+            foreach (var (cle, colonne) in new[] { ("CODE_PROCESSUS", "CodeProcessus"), ("CODE_MAQUETTE", "CodeMaquette"), ("TYPE_PAPIER", "TypePapier") })
+                if (P(cle).Length > 0) colonnes[colonne] = P(cle);
+            if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["EstRectoVerso"] = true;
             return colonnes;
         }
 
@@ -1752,14 +1751,14 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         await EditionsV2.DemandeEditionAsync(geste, depot.IdDemande, d.Certificat with { TypeGeneration = "RIG_LOT_UN" }, "Certificat de dépôt", "INSTANCE",
             c.Instance.NumeroSource, null, null, ct, new Dictionary<string, object?>(await DuReglageAsync(d.Certificat))
             {
-                ["DMNED_CODE_ENTITE_DESTINATAIRE"] = "PART_AVD", ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation,
-                ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc.Length == 0 ? null : bloc, ["DMNED_VALEUR_ID_DESTINATAIRE"] = d.ValeurDestinataire,
-                ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE", ["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference.Length == 0 ? null : d.Reference,
-                ["DMNED_BATCH_POST_EDITION"] = "GedJudiciaireToRcs",
+                ["EntiteDestinataire"] = "PART_AVD", ["NomDestinataire"] = d.Designation,
+                ["BlocAdresse"] = bloc.Length == 0 ? null : bloc, ["ValeurDestinataire"] = d.ValeurDestinataire,
+                ["TypeDestinataire"] = "ENTITE", ["ReferenceDestinataire"] = d.Reference.Length == 0 ? null : d.Reference,
+                ["TraitementSuivant"] = "GedJudiciaireToRcs",
             });
         if (d.Kbis is { } kbis)
             await EditionsV2.DemandeEditionAsync(geste, depot.IdDemande, kbis with { TypeGeneration = "RIG_LOT_UN" }, "KBis", "INSTANCE", c.Instance.NumeroSource, null, null, ct,
-                new Dictionary<string, object?>(await DuReglageAsync(kbis)) { ["DMNED_GROUPAGE_AUTOMATIQUE"] = false, ["DMNED_IMPRESSION"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsRcsV2.DocumentInterne });
+                new Dictionary<string, object?>(await DuReglageAsync(kbis)) { ["EstGroupeeAutomatiquement"] = false, ["EstImprimee"] = false, ["EstAfficheeAvantImpression"] = false, ["NomDestinataire"] = EditionsRcsV2.DocumentInterne });
         return ($"Dépôt RCS induit pour le rôle {o.Role} : {d.CodeProcessus} n° {depot.NumeroDepot} sur le dossier {d.Entite.Numero}"
                 + (exercice is null ? "" : $", exercice clos le {FormeLigne.Date(d.Cloture!.Value)} prorogé au {FormeLigne.Date(d.LimiteAgo!.Value)}")
                 + $" (demande {numeroDemande}), certificat de dépôt{(d.Kbis is null ? "" : " et Kbis")} dans la file des éditions.", null);

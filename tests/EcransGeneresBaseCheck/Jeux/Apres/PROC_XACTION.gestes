@@ -23,7 +23,7 @@ valeur: Annonce BODACC › Envoi de l'annonce = Suspendre l'envoi
 valeur: Éditions › Sans extrait Kbis = oui
 resultat: fait
 controle: SELECT BDCCR_ETAT_BODACC FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC = 9210201 => 14
-controle: SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XACTION' AND d.IdDemandeVisee = 9210201 => 1
+controle: SELECT COUNT(*) FROM jeu.LigneEditionV2 AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XACTION' AND d.IdDemandeVisee = 9210201 => 1
 ---
 # Un rectificatif : une annonce neuve, au texte corrigé ; l'ancienne reste telle que publiée (ULT_G0BODREC.cls). Le nom de la demande porte le premier prénom.
 geste: Enregistrer

@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 internal sealed class Plieuse(SqlConnection cn, SqlTransaction tx, string greffe)
 {
     /// <summary>La transaction d'une étape des recommandés : numéroter, ranger la lettre fabriquée, remettre au centre. Toutes prennent le même verrou
-    /// avant leur première lecture. Elles touchent les mêmes tables (edi.LettreRecommandee, v2.DEMANDE_EDITION, v2.GROUPE_IMPRESSION) dans des ordres
+    /// avant leur première lecture. Elles touchent les mêmes tables (edi.LettreRecommandee, edi.Edition, edi.Impression) dans des ordres
     /// différents : deux préparations qui s'y croisaient se bloquaient l'une l'autre, et SQL Server en tuait une (erreur 1205, 25/12/2026).</summary>
     internal static async Task<SqlTransaction> OuvrirEtapeAsync(SqlConnection cn, IsolationLevel niveau, CancellationToken ct)
     {

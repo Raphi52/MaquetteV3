@@ -36,7 +36,7 @@ controle: SELECT CONCAT(g.Fonction, '|', g.Ordre, '|', g.Patronyme) FROM rcs.Dir
 controle: SELECT Registre FROM rcs.DemandeCasierNommee WHERE IdAction = 3201001 => IRC
 controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632001001' => 26-RCMPM,26-44,833,26-52
 controle: SELECT CONCAT(CAST(PrixUnitaire AS decimal(9,2)), '|', CAST(MontantTtc AS decimal(9,2))) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632001001' AND CodeArticle = '833' => 0.00|116.00
-controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201001 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = 3201001 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_BODACC_CATEGORIE, '|', x.BDCRCX_DESCRIPTIF) FROM rcs.Action AS a JOIN jeu.AnnonceV2 AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN jeu.AnnonceContenuV2 AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 3201001 => B0003|MODIF|Modification de l'administration.
 controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rcs.Action AS a JOIN jeu.AnnonceContenuV2 AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN jeu.AnnoncePersonneV2 AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3201001 => DURAND Julie n'est plus directeur général. / NOUVEAU Jean Marc nom d'usage : NOUVEAU devient directeur général. / AS MB1 HOLDING devient président représenté(e) par LEMAIRE Paul nom d'usage : LEMAIRE.
 ---
@@ -111,7 +111,7 @@ resultat: fait
 contient: Réclamation de la modification du dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION enregistrée dans la base du greffe : demande D2632001010 en réclamation
 contient: motif 9LIB : Le procès-verbal de la décision manque.
 controle: SELECT Etat FROM rcs.DemandeLiee WHERE Id = 3201010 => N
-controle: SELECT STRING_AGG(LGEDT_CODE_MODELE_DOC, ',') FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP
+controle: SELECT STRING_AGG(LGEDT_CODE_MODELE_DOC, ',') FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP
 ---
 # Refus d'une demande réclamée : « Non-conformité » notifie un refus direct, refusé en rouge (jumeau : « Réclamation non régularisée », ci-dessous).
 geste: Creer
@@ -139,7 +139,7 @@ resultat: fait
 contient: Refus de la modification du dossier 2020 B 03201 de MB1 ALPHA DISTRIBUTION enregistré dans la base du greffe : demande D2632001010 refusée
 contient: lettre de refus, copie de la lettre de refus au CFE, facture
 controle: SELECT Etat FROM rcs.DemandeLiee WHERE Id = 3201010 => O
-controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP:1,ARECLARET_23_IMP:1,ARECLARET_33_IMP:2,FACT_3_IMP:8,ILRARRET_1_IMP:7
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = 3201010 => ARECLAREJ_9_IMP:1,ARECLARET_23_IMP:1,ARECLARET_33_IMP:2,FACT_3_IMP:8,ILRARRET_1_IMP:7
 controle: SELECT COUNT(*) FROM rcs.Reclamation WHERE IdDemande = 3201010 AND TypeReclamation = 'RETOURNER' => 1
 ---
 # Lot 17 du plan-ed72ac5b (22/12/2026) : un type de voie hors de sa liste. RIG v2 l'acceptait ; la base de la V3 l'interdit (FK_Adresse_TypeVoie), l'écran
@@ -184,7 +184,7 @@ controle: SELECT CONCAT(m.TypeMention, '|', CAST(m.EstDiffusable AS int), '|', C
 controle: SELECT CONCAT(g.ModificationCfe, '|', CAST(g.EstSupprime AS int), '|', g.Ordre, '|', CONVERT(varchar(10), g.DateEffetModification, 103), '|', CONCAT_WS(' ', a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite), '|', CASE WHEN g.IdAction = d.IdAction THEN 'action de la demande' ELSE 'autre action' END) FROM rcs.DirigeantNomme AS g JOIN rcs.Adresse AS a ON a.Id = g.IdAdresse JOIN rcs.DemandeLiee AS d ON d.Id = 3200911 WHERE g.Id = 3201001 => M|0|1|28/11/2026|14 BD des Déménagés 38000 GRENOBLE|action de la demande
 controle: SELECT CONCAT(COALESCE(CAST(a.IdDepot AS varchar(20)), 'sans dépôt'), '|', COALESCE(CAST(a.IdAnnonceBodacc AS varchar(20)), 'sans annonce')) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = 3200911 => sans dépôt|sans annonce
 controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632000911' => 26-RCMPM,26-44
-controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200911 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:4
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = 3200911 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:4
 controle: SELECT CONCAT(EtatDossier, '|', CASE WHEN CAST(ModifieLe AS date) = CAST(GETDATE() AS date) THEN 'mis à jour le jour' ELSE CONVERT(varchar(10), ModifieLe, 103) END) FROM rcs.Dossier WHERE Id = 3201001 => 1|mis à jour le jour
 ---
 # CESM + DISS + DSTE (D2632000912, guichet unique) : la combinaison la plus fréquente de RIG_DEV (1 064 MB1 validées depuis 2025) -- l'activité
@@ -224,7 +224,7 @@ controle: SELECT CONCAT(ModificationCfe, '|', CAST(EstSupprime AS int), '|', Ord
 controle: SELECT CONCAT(g.Fonction, '|', g.AncienneFonction, '|', g.Ordre, '|', g.NumeroInfogreffe, '|', CAST(g.EstSupprime AS int), '|', CONVERT(varchar(10), g.DateEffetModification, 103), '|', g.IdAdresse, '|', g.Patronyme) FROM rcs.DirigeantNomme AS g WHERE g.IdAction = 3200901 AND g.ModificationCfe = 'Z' => LIQ|GERAN|1|2|0|30/11/2026|3201504|LEROY
 controle: SELECT COUNT(*) FROM rcs.DemandeCasierNommee WHERE IdAction = 3200901 => 0
 controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632000912' => 26-RCMPM,26-44,833,26-52
-controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200912 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = 3200912 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:3,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_DESCRIPTIF, '|', CAST(x.BDCRCX_MONTANT AS int), '|', x.BDCRCX_MONNAIE) FROM rcs.Action AS a JOIN jeu.AnnonceV2 AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN jeu.AnnonceContenuV2 AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE a.Id = 3200901 => B0003|Cessation d'activité de la société. Dissolution de la société. Modification de l'administration.|5000|EUR
 controle: SELECT STRING_AGG(d.BDCRCXD_ADMINISTRATION, ' / ') WITHIN GROUP (ORDER BY d.BDCRCXD_ID_BDCRCXD) FROM rcs.Action AS a JOIN jeu.AnnonceContenuV2 AS x ON x.BDCRCX_ID_BDCRC = a.IdAnnonceBodacc JOIN jeu.AnnoncePersonneV2 AS d ON d.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 3200901 => LEROY Marc nom d'usage : LEROY n'est plus gérant. / LEROY Marc nom d'usage : LEROY devient liquidateur.
 ---
@@ -272,7 +272,7 @@ controle: SELECT CONCAT(e.Denomination, '|', e.FormeJuridique) FROM rcs.Dossier 
 # (la société a deux noms, celui du greffe et celui qu'elle déclare au registre : chacun garde l'ancien et prend le nouveau ; lot 26, 23/12/2026)
 controle: SELECT STRING_AGG(CONCAT(CONVERT(int, i.EstCourante), ':', CASE WHEN i.Denomination = 'ALPHA DISTRIBUTION GROUPE' THEN 'nouveau nom' ELSE 'ancien nom garde' END, ':', CASE WHEN i.Id = d.IdIdentite THEN 'dossier' ELSE '-' END), ' | ') WITHIN GROUP (ORDER BY i.Id) FROM rcs.Dossier AS d JOIN rcs.Identite AS c ON c.Id = d.IdIdentite JOIN rcs.Identite AS i ON i.IdPersonne = c.IdPersonne WHERE d.Id = 3201001 => 0:ancien nom garde:- | 0:ancien nom garde:- | 1:nouveau nom:dossier | 0:nouveau nom:-
 controle: SELECT STRING_AGG(CONCAT(CodeArticle, ':', Commentaire), ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2632000913' => 26-RCMPM:MB1 ALPHA DISTRIBUTION,26-44:,833:,26-52:
-controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200913 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:4,CDAS_1_IMP:6:1
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ':', LGEDT_NUM_ORDRE, ':', LGEDT_NOMBRE), ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = 3200913 => EFORMA1_1_IMP:1:1,FACT_3_IMP:2:1,KBISXML_1_PDF:3:4,CDAS_1_IMP:6:1
 controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', x.BDCRCX_DESCRIPTIF, '|', x.BDCRCX_DENOMINATION_USAGE, '|', x.BDCRCX_FORME_JURIDIQUE_UTI, '|', COALESCE(CAST(x.BDCRCX_MONTANT AS varchar(20)), 'sans capital'), '|', COALESCE(CAST(x.BDCRCX_ID_ADRBS_SP AS varchar(20)), 'sans siège'), '|', (SELECT COUNT(*) FROM jeu.AnnoncePersonneV2 AS t WHERE t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX)) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN jeu.AnnonceV2 AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN jeu.AnnonceContenuV2 AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 3200913 => B0003|Modification de la dénomination.|ALPHA DISTRIBUTION GROUPE|SAS|sans capital|sans siège|0
 controle: SELECT CONCAT(EtatDossier, '|', CASE WHEN CAST(ModifieLe AS date) = CAST(GETDATE() AS date) THEN 'mis à jour le jour' ELSE CONVERT(varchar(10), ModifieLe, 103) END) FROM rcs.Dossier WHERE Id = 3201001 => 1|mis à jour le jour
 ---
@@ -318,7 +318,7 @@ controle: SELECT CONCAT(ClotureStatutaire, '|', CAST(EstAssocieUnique AS int), '
 controle: SELECT STRING_AGG(CONCAT(TypeAdresse, '|', CAST(EstSupprime AS int), '|', Ordre, '|', NomCommercial), ',') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = 3200921 => SPM|0|1|,AEPM|1|100001|EPSI,EPM|0|1|EPSILUX
 controle: SELECT CONCAT(i1.TypeInscription, i2.TypeInscription, '|', CASE WHEN a1.NumeroArrivee <> a2.NumeroArrivee THEN 'deux arrivées' ELSE 'une seule' END, '|', e.TypeEvenement, e.Ordre, '|', ISNULL(e.Texte, 'sans texte')) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a1 ON a1.Id = d.IdAction JOIN rcs.InscriptionRegistre AS i1 ON i1.Id = a1.IdInscriptionRegistre JOIN rcs.Action AS a2 ON a2.IdDossier = a1.IdDossier AND a2.Id > a1.Id JOIN rcs.InscriptionRegistre AS i2 ON i2.Id = a2.IdInscriptionRegistre JOIN rcs.EvenementRegistre AS e ON e.IdAction = a2.Id WHERE d.Id = 3200915 => MB|deux arrivées|MBE5|sans texte
 controle: SELECT CONCAT(b.Patronyme, '|', b.Prenoms, '|', CAST(b.EstSupprime AS int), '|', a.Localite) FROM rcs.BeneficiaireNomme AS b JOIN rcs.Adresse AS a ON a.Id = b.IdAdresse WHERE b.IdDossier = 3200921 => PETIT|Lea|0|GRENOBLE
-controle: SELECT STRING_AGG(LGEDT_CODE_MODELE_DOC, ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC DESC) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 3200915 => EFORMA1_1_IMP,FACT_3_IMP,KBISXML_2_PDF,KBISXML_1_PDF,CDAS_1_IMP
+controle: SELECT STRING_AGG(LGEDT_CODE_MODELE_DOC, ',') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC DESC) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = 3200915 => EFORMA1_1_IMP,FACT_3_IMP,KBISXML_2_PDF,KBISXML_1_PDF,CDAS_1_IMP
 ---
 # LA FONCTION AJOUTÉE (« C », cumul : 11 % des MD1), LE PAYS D'UNE ADRESSE et LA MENTION LIBRE (reprise du lot 1, 23/12/2026) : l'associé BLANC Luc devient aussi gérant -- sa ligne d'associé reste, la neuve
 # prend la suite des gérants (rcs.FonctionDirigeant.Ordre) et les associés reculent, comme la MB1 6982077 et la MD1 6978206 ; BLANC Zoé part en Italie, que la mention dit (6987208) ; OBS n'a pas d'évènement (6976143).

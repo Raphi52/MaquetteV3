@@ -36,8 +36,8 @@ public static class DocumentsTribunalDigital
     private const string Pret = "2", Envoye = "3", Depose = "4", ErreurEnvoi = "8", Refuse = "9";
 
     private const string APreparer = """
-        FROM edi.EnvoiTribunalDigital AS t JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = t.IdEdition
-        WHERE t.Etat IS NULL AND e.DMNED_PHASE_TRAITEMENT = 'E' AND ISNULL(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION) < DATEADD(hour, -1, @le)
+        FROM edi.EnvoiTribunalDigital AS t JOIN edi.Edition AS e ON e.Id = t.IdEdition
+        WHERE t.Etat IS NULL AND e.Etat = 'E' AND ISNULL(e.PreGenereeLe, e.CreeLe) < DATEADD(hour, -1, @le)
         """;
 
     private static SqlCommand Commande(SqlConnection cn, SqlTransaction? tx, string sql, params (string Nom, object? Valeur)[] p)
@@ -298,11 +298,11 @@ public static class DocumentsTribunalDigital
         bool coffre;
         bool? parCnbf = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(e.DMNED_CODE_ENTITE_SOURCE, ''), ISNULL(e.DMNED_VALEUR_ID_SOURCE, ''), ISNULL(e.DMNED_LIBELLE_DOCUMENT, ''), ISNULL(e.DMNED_NUM_DOCUMENT_EDITION, ''), ISNULL(e.DMNED_PARAMETRAGE_COPIE_CONFORME, ''),
+            SELECT TOP (1) ISNULL(e.EntiteSource, ''), ISNULL(e.ValeurSource, ''), ISNULL(e.LibelleDocument, ''), ISNULL(e.NumeroDocument, ''), ISNULL(e.CopieConforme, ''),
                    NULLIF(t.Siren, ''), NULLIF(t.IdentiteNumerique, ''), n.Code, ISNULL(n.EstPourCoffre, 0),
                    t.NumeroCnbf, t.EstParCnbf
-            FROM edi.EnvoiTribunalDigital AS t JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = t.IdEdition
-            LEFT JOIN edi.NatureDocumentTribunal AS n ON n.Code = e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC WHERE t.Id = @id
+            FROM edi.EnvoiTribunalDigital AS t JOIN edi.Edition AS e ON e.Id = t.IdEdition
+            LEFT JOIN edi.NatureDocumentTribunal AS n ON n.Code = e.NatureTribunalDigital WHERE t.Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Aucune édition associée à l'envoi {id}");

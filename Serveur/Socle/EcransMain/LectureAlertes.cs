@@ -237,11 +237,11 @@ public static class LectureAlertes
             """),
         // Un par courriel en erreur : jamais parti, ou parti puis relancé sans être à renvoyer.
         new(252, """
-            FROM v2.DEMANDE_EDITION_EMAIL INNER JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMNED = DMEEE_ID_DMNED
-            LEFT OUTER JOIN rcs.Demande ON Id = DMNED_ID_DMND LEFT OUTER JOIN soc.Fonction AS f ON f.Code = CodeFonction
-            WHERE (ISNULL(f.Domaine, 1) & 2) > 0 AND DMEEE_ERREUR IS NOT NULL AND DMNED_PHASE_TRAITEMENT IN ('P', 'E')
-              AND ((DMEEE_DATE_ENVOI IS NULL AND DMNED_ID_EMAIL_ENVOYE IS NULL)
-                   OR (DMEEE_DATE_ENVOI IS NOT NULL AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION_EMAIL_RETRY WHERE DMEER_ID_DMEEE = DMEEE_ID_DMEEE AND DMEER_DATE_ENVOI IS NULL AND DMEER_IS_A_RENVOYER = 0)))
+            FROM soc.CourrielEnvoye AS m INNER JOIN edi.Edition AS e ON e.Id = m.IdEdition
+            LEFT OUTER JOIN rcs.Demande AS d ON d.Id = e.IdDemande LEFT OUTER JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
+            WHERE (ISNULL(f.Domaine, 1) & 2) > 0 AND m.Erreur IS NOT NULL AND e.Etat IN ('P', 'E')
+              AND ((m.DateEnvoi IS NULL AND e.IdCourriel IS NULL)
+                   OR (m.DateEnvoi IS NOT NULL AND EXISTS (SELECT 1 FROM soc.TraceEnvoi AS t WHERE t.IdCourriel = m.Id AND t.EnvoyeLe IS NULL AND t.EstARenvoyer = 0)))
             """)
     ];
 

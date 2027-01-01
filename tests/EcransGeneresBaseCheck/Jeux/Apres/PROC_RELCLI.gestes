@@ -97,8 +97,8 @@ valeur: Date de fin = 31/12/2099
 valeur: Envoi par mail si possible = oui
 resultat: fait
 message: La période sélectionnée n'est pas encore achevée. Les soldes ne sont pas validés. 1 relevé préparé : 1 par courriel, 0 pour impression. Les courriels partent avec le service d'envoi, quelques minutes après.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE_EDITION_EMAIL AS m ON m.DMEEE_ID_DMNED = e.DMNED_ID_DMNED WHERE m.DMEEE_TO = 'releve.edition@exemple.fr' AND m.DMEEE_TYPE = 'RELCLI' AND m.DMEEE_SUJET = 'Votre releve de compte' AND e.DMNED_IMPRESSION = 0 AND e.DMNED_PHASE_TRAITEMENT = 'G' AND e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION MAIL%' => 1
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_TO = 'releve.edition@exemple.fr' AND DMEEE_FROM = 'noreply@exemple.fr' AND DMEEE_CORPS LIKE '%compte L12EDMAIL arr%31/12/2099 (piece jointe).' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e JOIN jeu.CourrielPrepareV2 AS m ON m.DMEEE_ID_DMNED = e.DMNED_ID_DMNED WHERE m.DMEEE_TO = 'releve.edition@exemple.fr' AND m.DMEEE_TYPE = 'RELCLI' AND m.DMEEE_SUJET = 'Votre releve de compte' AND e.DMNED_IMPRESSION = 0 AND e.DMNED_PHASE_TRAITEMENT = 'G' AND e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION MAIL%' => 1
+controle: SELECT COUNT(*) FROM jeu.CourrielPrepareV2 WHERE DMEEE_TO = 'releve.edition@exemple.fr' AND DMEEE_FROM = 'noreply@exemple.fr' AND DMEEE_CORPS LIKE '%compte L12EDMAIL arr%31/12/2099 (piece jointe).' => 1
 ---
 # 8. Jumeau du bloc 7 : sans l'option, le meme compte part POUR IMPRESSION (phase P, impression 1) et n'ajoute aucune ligne de courriel.
 geste: Agir Valider les soldes
@@ -107,8 +107,8 @@ valeur: Date de début = 01/01/2000
 valeur: Date de fin = 31/12/2099
 resultat: fait
 contient: 1 pour impression
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION MAIL%' AND e.DMNED_IMPRESSION = 1 AND e.DMNED_PHASE_TRAITEMENT = 'P' => 1
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_TO = 'releve.edition@exemple.fr' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION MAIL%' AND e.DMNED_IMPRESSION = 1 AND e.DMNED_PHASE_TRAITEMENT = 'P' => 1
+controle: SELECT COUNT(*) FROM jeu.CourrielPrepareV2 WHERE DMEEE_TO = 'releve.edition@exemple.fr' => 1
 ---
 # 9. Sans adresse, l'option cochee : le releve part pour impression, et le bilan le dit (PROC_RELCLI.cs:827-843, imprimesSansAdresse).
 # Jumeau accepte : bloc 7 (une adresse valide).
@@ -119,7 +119,7 @@ valeur: Date de fin = 31/12/2099
 valeur: Envoi par mail si possible = oui
 resultat: fait
 contient: 1 relevé n'a pas été envoyé par mail : adresse absente ou invalide, il est pour impression.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION PAP%' AND e.DMNED_IMPRESSION = 1 AND e.DMNED_PHASE_TRAITEMENT = 'P' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION PAP%' AND e.DMNED_IMPRESSION = 1 AND e.DMNED_PHASE_TRAITEMENT = 'P' => 1
 ---
 # 10. Une adresse INVALIDE (« pas-un-courriel », RegEx.Email, Outils\DLL\RigTools\TOOLS\RegEx.cs:21) : meme repli que le bloc 9.
 geste: Agir Valider les soldes
@@ -129,7 +129,7 @@ valeur: Date de fin = 31/12/2099
 valeur: Envoi par mail si possible = oui
 resultat: fait
 contient: 1 relevé n'a pas été envoyé par mail : adresse absente ou invalide, il est pour impression.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION BAD%' AND e.DMNED_IMPRESSION = 1 => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION BAD%' AND e.DMNED_IMPRESSION = 1 => 1
 ---
 # 11. Un CREDITEUR SANS MOUVEMENT (IsClientCrediteurSansMouvements, MetierReleveClient.cs:1138-1160) : photo positive de juin 1999, aucune
 # ecriture depuis : ECARTE par defaut (« Inclure les créditeurs sans mouvement » decochee ; la V2 la coche). Ni solde, ni releve : refus,
@@ -140,7 +140,7 @@ valeur: Date de début = 01/01/2000
 valeur: Date de fin = 31/12/2099
 resultat: refuse
 message: La période sélectionnée n'est pas encore achevée. Les soldes ne sont pas validés. Aucun relevé n'a été édité. 1 client coché écarté (ne remplit pas les critères du relevé) : L12EDCRE (créditeur sans mouvement).
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION CRE%' => 0
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION CRE%' => 0
 ---
 # 12. Jumeau du bloc 11 : « Inclure les créditeurs sans mouvement » cochee : le compte est retenu, et son releve part pour impression.
 geste: Agir Valider les soldes
@@ -150,7 +150,7 @@ valeur: Date de fin = 31/12/2099
 valeur: Inclure les créditeurs sans mouvement = oui
 resultat: fait
 contient: 1 relevé préparé : 0 par courriel, 1 pour impression.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION CRE%' AND DMNED_PHASE_TRAITEMENT = 'P' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION CRE%' AND DMNED_PHASE_TRAITEMENT = 'P' => 1
 ---
 # 13. Un compte SOLDE A LA FIN DE LA PERIODE (IsClientSoldeFinPeriode, MetierReleveClient.cs:1167-1186) : photo de +30 de juin 1999 et
 # facture de 30 de fevrier 2000 : solde nul au 31/12/2099. ECARTE quand « Exclure les soldés en fin de période » est cochee. Jumeau : bloc 14.
@@ -161,7 +161,7 @@ valeur: Date de fin = 31/12/2099
 valeur: Exclure les soldés en fin de période = oui
 resultat: refuse
 message: La période sélectionnée n'est pas encore achevée. Les soldes ne sont pas validés. Aucun relevé n'a été édité. 1 client coché écarté (ne remplit pas les critères du relevé) : L12EDSOL (soldé en fin de période).
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION SOL%' => 0
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION SOL%' => 0
 ---
 # 14. Jumeau du bloc 13 : sans l'option, le compte soldé est retenu : son releve part pour impression.
 geste: Agir Valider les soldes
@@ -170,7 +170,7 @@ valeur: Date de début = 01/01/2000
 valeur: Date de fin = 31/12/2099
 resultat: fait
 contient: 1 relevé préparé : 0 par courriel, 1 pour impression.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION SOL%' AND DMNED_PHASE_TRAITEMENT = 'P' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION SOL%' AND DMNED_PHASE_TRAITEMENT = 'P' => 1
 ---
 # 15. Un lot mixte : 2207231 (adresse valide : par courriel), 2207232 (sans adresse : impression), 2207234 (createur sans mouvement : ecarte).
 # Le createur ne recoit ni solde ni releve ; les deux autres partent, et le bilan compte chacun. Option cochee.
@@ -182,7 +182,7 @@ valeur: Envoi par mail si possible = oui
 resultat: fait
 contient: 1 client coché écarté (ne remplit pas les critères du relevé) : L12EDCRE (créditeur sans mouvement).
 contient: 2 relevés préparés : 1 par courriel, 1 pour impression.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION CRE%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION CRE%' => 1
 ---
 # 16. Debut apres la fin (:78-79) : le champ « Date de début » part en rouge, avec le message de la V2 ; rien n'est ecrit. Jumeau accepte : bloc 7.
 geste: Agir Valider les soldes
@@ -194,7 +194,7 @@ resultat: refuse
 message: La date de début est ultérieure à la date de fin. Veuillez corrigez votre saisie.
 erreur: Date de début = La date de début est ultérieure à la date de fin. Veuillez corrigez votre saisie.
 # Deux lignes de courriel pour ce compte a ce point : celle du bloc 7 et celle du bloc 15 (un Valider par relevé, comme la V2). Le refus n'en ajoute pas.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_TO = 'releve.edition@exemple.fr' => 2
+controle: SELECT COUNT(*) FROM jeu.CourrielPrepareV2 WHERE DMEEE_TO = 'releve.edition@exemple.fr' => 2
 ---
 # 17. « Éditer les relevés » (phase Saisie, PROC_RELCLI.cs:725) : le relevé du compte coché (2207232, sans adresse) part pour IMPRESSION, sans
 # valider ni compléter les soldes (le geste ne passe ni par le droit comptable, ni par la complétion, ni par la validation). Sa demande s'ajoute
@@ -205,4 +205,4 @@ valeur: Date de début = 01/01/2000
 valeur: Date de fin = 31/12/2099
 resultat: fait
 contient: 1 relevé préparé : 0 par courriel, 1 pour impression.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION PAP%' AND e.DMNED_IMPRESSION = 1 AND e.DMNED_PHASE_TRAITEMENT = 'P' => 3
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_LIBELLE_DOCUMENT LIKE '%CLI EDITION PAP%' AND e.DMNED_IMPRESSION = 1 AND e.DMNED_PHASE_TRAITEMENT = 'P' => 3

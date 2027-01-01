@@ -196,47 +196,47 @@ internal static class CourrierJudiciairePcV2
     {
         var colonnes = new Dictionary<string, object?>
         {
-            ["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+            ["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
             {
                 ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, c.Parametre.Code, ct), ["NUM_DEMANDE"] = numeroDemande,
             }),
-            ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE", ["DMNED_IMPRESSION"] = true, ["DMNED_LIBELLE_SOURCE"] = c.LibelleSource,
+            ["TypeDestinataire"] = "ENTITE", ["EstImprimee"] = true, ["LibelleSource"] = c.LibelleSource,
         };
         // Son processus, celui du reglage (EDIT_INS, EDIT_PC ; RIG_DEV : 1 047 fiches et proces-verbaux sur 1 047, lot 38 du plan-9ec7f16d).
         // Sa maquette et son recto verso de meme ; ses numeros : ceux de l'affaire, « role repertoire » ou le numero de la procedure.
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, c.Parametre.Code, ct) is { } reglage)
         {
             string P(string cle) => reglage.Parametres.GetValueOrDefault(cle, "").Trim();
-            if (P("CODE_PROCESSUS").Length > 0) colonnes["DMNED_CODE_PROCESSUS"] = P("CODE_PROCESSUS");
-            if (P("CODE_MAQUETTE").Length > 0) colonnes["DMNED_CODE_MAQUETTE"] = P("CODE_MAQUETTE");
-            if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["DMNED_RECTO_VERSO"] = true;
+            if (P("CODE_PROCESSUS").Length > 0) colonnes["CodeProcessus"] = P("CODE_PROCESSUS");
+            if (P("CODE_MAQUETTE").Length > 0) colonnes["CodeMaquette"] = P("CODE_MAQUETTE");
+            if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["EstRectoVerso"] = true;
         }
-        if (numeros is { Length: > 0 }) colonnes["DMNED_LES_NUMEROS"] = numeros;
+        if (numeros is { Length: > 0 }) colonnes["Numeros"] = numeros;
         if (c.Destinataire is { } d)
         {
             // Le destinataire « AUTRE » n'a pas de code d'entité : RIG v2 écrit NULL, pas '' (une chaîne vide affectée à une colonne DBString la
             // passe à isNull, RigTools\SQL\DBObject.cs:165-167). fix-ok: cause lue le 10/12/2026 (lot 48) -- '' était écrit, que le banc masquait par ISNULL.
-            colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = d.Code.Length == 0 ? null : d.Code;
-            colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = d.Valeur.Length == 0 ? null : d.Valeur;
-            colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = d.Libelle;
-            colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Adresse.Length == 0 ? null : d.Adresse;
-            colonnes["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = d.Email.Length == 0 ? null : d.Email;
-            colonnes["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference;
-            colonnes["DMNED_NOM_COFFRE_FORT"] = d.NomCoffre.Length == 0 ? null : d.NomCoffre;
-            colonnes["DMNED_ENVOI_AU_COFFRE"] = d.NomCoffre.Length > 0;
+            colonnes["EntiteDestinataire"] = d.Code.Length == 0 ? null : d.Code;
+            colonnes["ValeurDestinataire"] = d.Valeur.Length == 0 ? null : d.Valeur;
+            colonnes["NomDestinataire"] = d.Libelle;
+            colonnes["BlocAdresse"] = d.Adresse.Length == 0 ? null : d.Adresse;
+            colonnes["CourrielDestinataire"] = d.Email.Length == 0 ? null : d.Email;
+            colonnes["ReferenceDestinataire"] = d.Reference;
+            colonnes["NomCoffre"] = d.NomCoffre.Length == 0 ? null : d.NomCoffre;
+            colonnes["EstEnvoyeeAuCoffre"] = d.NomCoffre.Length > 0;
             // Le destinataire « AUTRE » qui a un courriel (:346-357) : l'édition part aussi par courriel.
             if (c.CorpsCourriel is { } corps)
             {
-                colonnes["DMNED_ENVOI_PAR_MAIL"] = true;
-                colonnes["DMNED_EMAIL_TYPE"] = "DIVJUDN";
-                colonnes["DMNED_EMAIL_SUJET"] = c.Modele.Libelle;
-                colonnes["DMNED_EMAIL_CORPS"] = corps;
+                colonnes["EstEnvoyeeParCourriel"] = true;
+                colonnes["TypeCourriel"] = "DIVJUDN";
+                colonnes["SujetCourriel"] = c.Modele.Libelle;
+                colonnes["CorpsCourriel"] = corps;
             }
         }
         else
         {
-            colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne";
-            colonnes["DMNED_ENVOI_AU_COFFRE"] = false;
+            colonnes["NomDestinataire"] = "Document interne";
+            colonnes["EstEnvoyeeAuCoffre"] = false;
         }
         return await EditionsV2.DemandeEditionAsync(geste, idDemande, c.Parametre, c.Modele.Libelle, c.CodeSource, c.ValeurSource, null, null, ct, colonnes);
     }

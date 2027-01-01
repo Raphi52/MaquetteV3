@@ -121,7 +121,7 @@ internal sealed class LecteurInjonctionsBeneficiaires : ILecteurEcran
     private const string Requete = $"""
         SELECT TOP (@plafond) CAST(CASE WHEN j.DateRelance IS NULL THEN 0 ELSE 1 END AS bit) AS Injonction,
                g.Id, g.EtatDiligence, g.DateRegularisation,
-               COALESCE(j.DateRelance, r.DateRelance) AS DateRelance, r.DateLimite AS DateLimite,
+               COALESCE(j.DateRelance, r.DateRelance) AS DateRelance, r.DateLimite,
                s.NumeroGestion, s.Siren, e.Denomination, COUNT(*) OVER () AS Total
         FROM rcs.Diligence AS g
         JOIN rcs.Action AS a ON a.Id = g.IdActionRcs

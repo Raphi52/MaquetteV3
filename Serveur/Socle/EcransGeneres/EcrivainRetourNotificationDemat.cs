@@ -193,8 +193,8 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             if (!p.AGerer)
             {
                 var remises = await geste.EcrireAsync("""
-                    UPDATE v2.DEMANDE_EDITION SET DMNED_DATE_PRE_EMISSION = @jamais, DMNED_NUM_GROUPE = NULL, DMNED_PHASE_TRAITEMENT = 'E', DMNED_LOT = NULL
-                    WHERE DMNED_NUM_LRAR = @n
+                    UPDATE edi.Edition SET PreEmiseLe = @jamais, NumeroGroupe = NULL, Etat = 'E', NomFile = NULL
+                    WHERE NumeroRecommande = @n
                     """, ct, new SqlParameter("@jamais", new DateTime(1900, 1, 1)), new SqlParameter("@n", p.Numero));
                 if (remises > 0) dit.Add($"{remises} demande{(remises > 1 ? "s" : "")} d'édition remise{(remises > 1 ? "s" : "")} en file d'émission");
             }
@@ -340,8 +340,8 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
         var destinataire = await DestinataireDossierV2.DestinataireAsync(geste, d.Id, d.AvecCivilite, d.PersonneMorale, ct);
         await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, "Facture", "INSTANCE", source, null, null, ct, new Dictionary<string, object?>
         {
-            ["DMNED_IMPRESSION"] = false, ["DMNED_TYPE_GENERATION"] = "RIG_LOT_UN", ["DMNED_DESIGNATION_DESTINATAIRE"] = destinataire.Designation,
-            ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = destinataire.Bloc,
+            ["EstImprimee"] = false, ["TypeGeneration"] = "RIG_LOT_UN", ["NomDestinataire"] = destinataire.Designation,
+            ["BlocAdresse"] = destinataire.Bloc,
         });
         return "Facture";
     }

@@ -157,14 +157,14 @@ internal static class LettresRecommandees
         var source = EditionsV2.Texte(idDemande);
         var autres = new Dictionary<string, object?>(reprise.Valeurs, StringComparer.OrdinalIgnoreCase)
         {
-            ["DMNED_DESIGNATION_DESTINATAIRE"] = designation, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc, ["DMNED_LIBELLE_SOURCE"] = libelleSource,
-            ["DMNED_CODE_ENTITE_SOURCE"] = "DEMANDE", ["DMNED_VALEUR_ID_SOURCE"] = source,
+            ["NomDestinataire"] = designation, ["BlocAdresse"] = bloc, ["LibelleSource"] = libelleSource,
+            ["EntiteSource"] = "DEMANDE", ["ValeurSource"] = source,
             // RIG_DEV : 3801_JLRAR en mode d'envoi 8, 3801_JLR en 0.
-            ["DMNED_NUM_LRAR"] = numero, ["DMNED_MODE_ENVOI"] = avecAccuse ? 8 : 0,
-            ["DMNED_NUM_DOCUMENT_FLUX"] = await EditionsV2.FluxAsync(geste, flux, ct),
+            ["NumeroRecommande"] = numero, ["ModeEnvoi"] = avecAccuse ? 8 : 0,
+            ["NumeroDonnees"] = await EditionsV2.FluxAsync(geste, flux, ct),
         };
         var idEdition = await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, reprise.Libelle, "DEMANDE", source,
-            autres.TryGetValue("DMNED_LOT", out var lot) ? lot as string : null, null, ct, autres);
+            autres.TryGetValue("NomFile", out var lot) ? lot as string : null, null, ct, autres);
         var production = await MoteurEditions.ProduireUneAsync(geste, codeGreffe, idEdition, ct);
         if (production.Edition is null || production.Trace is null)
             return (null, production.Motif ?? $"L'imprimé du recommandé {numero} n'est pas produit : aucune lettre n'est enregistrée.");
@@ -206,15 +206,15 @@ internal static class LettresRecommandees
     {
         var lettres = new List<LettreRecommandee>();
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (@plafond) de.DMNED_ID_DMNED, de.DMNED_NUM_LRAR, l.TypeLettre AS LRARI_TYPE, ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
-                   ISNULL(CONVERT(varchar(800), de.DMNED_BLOC_ADRESSE_DESTINATAIRE), ''), ISNULL(d.NumeroDemande, ''), ISNULL(d.CodeFonction, ''),
-                   de.DMNED_DATE_CREATION, ISNULL(de.DMNED_PHASE_TRAITEMENT, ''),
-                   CONVERT(bit, CASE WHEN de.DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 0 ELSE 1 END), l.TypeRetour AS LRARI_TYPE_DATE, l.DateRetour AS LRARI_DATE_RECEPTION,
+            SELECT TOP (@plafond) de.Id, de.NumeroRecommande, l.TypeLettre AS LRARI_TYPE, ISNULL(de.NomDestinataire, ''),
+                   ISNULL(CONVERT(varchar(800), de.BlocAdresse), ''), ISNULL(d.NumeroDemande, ''), ISNULL(d.CodeFonction, ''),
+                   de.CreeLe, ISNULL(de.Etat, ''),
+                   CONVERT(bit, CASE WHEN de.NumeroDocument IS NULL THEN 0 ELSE 1 END), l.TypeRetour AS LRARI_TYPE_DATE, l.DateRetour AS LRARI_DATE_RECEPTION,
                    (SELECT TOP (1) p.Libelle FROM edi.TypeRetourRecommande AS p WHERE p.Code = l.TypeRetour)
-            FROM v2.DEMANDE_EDITION AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
-            INNER JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR
-            WHERE l.TypeLettre IN ('LRAR', 'LR') AND de.DMNED_DATE_CREATION >= @du AND de.DMNED_DATE_CREATION < @au
-            ORDER BY de.DMNED_DATE_CREATION DESC, de.DMNED_ID_DMNED DESC
+            FROM edi.Edition AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.IdDemande
+            INNER JOIN edi.LettreRecommandee AS l ON l.Numero = de.NumeroRecommande
+            WHERE l.TypeLettre IN ('LRAR', 'LR') AND de.CreeLe >= @du AND de.CreeLe < @au
+            ORDER BY de.CreeLe DESC, de.Id DESC
             """, cn))
         {
             cmd.Parameters.AddWithValue("@plafond", plafond);

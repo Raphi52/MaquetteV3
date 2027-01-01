@@ -1085,9 +1085,9 @@ public static class Facture
     {
         string? numeroDemande = null, parametres = null, observation = null;
         await using (var cmd = new SqlCommand("""
-            SELECT d.NumeroDemande AS DMND_NUM_DEMANDE, CONVERT(nvarchar(max), de.DMNED_PARAMETRE_GENERATION), CONVERT(nvarchar(max), de.DMNED_OBSERVATION)
-            FROM v2.DEMANDE_EDITION AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
-            WHERE de.DMNED_ID_DMNED = @e AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT d.NumeroDemande AS DMND_NUM_DEMANDE, CONVERT(nvarchar(max), de.Parametres), CONVERT(nvarchar(max), de.Observation)
+            FROM edi.Edition AS de LEFT JOIN rcs.Demande AS d ON d.Id = de.IdDemande
+            WHERE de.Id = @e AND de.CodeMaquette = @m AND de.NumeroDocument IS NULL
             """, cn))
         {
             cmd.Parameters.AddWithValue("@e", idEdition);
@@ -1112,8 +1112,8 @@ public static class Facture
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i.ToString(CultureInfo.InvariantCulture)}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
-            WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT de.Id FROM edi.Edition AS de JOIN rcs.Demande AS d ON d.Id = de.IdDemande
+            WHERE de.Id IN ({string.Join(", ", marques)}) AND de.CodeMaquette = @m AND de.NumeroDocument IS NULL
               AND EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande)
             """, cn);
         var n = 0;

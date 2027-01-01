@@ -252,7 +252,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         var groupes = new List<(int, string, string)>();
         if (!await TableAsync(cnx, tx, "fac.GroupeArticle", ct)) return groupes;
         await using var r = await Lire(cnx, tx, """
-            SELECT g.Id AS Id, g.Libelle AS Libelle, t.Code AS Code, CAST(t.Taux AS float) FROM fac.GroupeArticle AS g
+            SELECT g.Id, g.Libelle, t.Code, CAST(t.Taux AS float) FROM fac.GroupeArticle AS g
             LEFT JOIN fac.TauxTva AS t ON t.Id = g.IdTauxTva
             WHERE g.TypeArticle = 'PR' ORDER BY g.Libelle, g.Id
             """, ct);
@@ -270,7 +270,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         if (!await TableAsync(cnx, null, "fac.CategorieArticle", ct)) return a.IdCategorie?.ToString(CultureInfo.InvariantCulture) ?? AucuneCategorie;
         var ventilation = await TableAsync(cnx, null, "fac.ArticleVentilation", ct);
         var sql = a.IdCategorie is null && ventilation
-            ? "SELECT TOP (1) c.Libelle AS Libelle FROM fac.ArticleVentilation AS v JOIN fac.CategorieArticle AS c ON c.Id = v.IdCategorieArticle WHERE v.IdArticle = @id ORDER BY v.Taux DESC"
+            ? "SELECT TOP (1) c.Libelle FROM fac.ArticleVentilation AS v JOIN fac.CategorieArticle AS c ON c.Id = v.IdCategorieArticle WHERE v.IdArticle = @id ORDER BY v.Taux DESC"
             : "SELECT Libelle AS Libelle FROM fac.CategorieArticle WHERE Id = @c";
         await using var r = await Lire(cnx, null, sql, ct, new SqlParameter("@id", a.Id), new SqlParameter("@c", (object?)a.IdCategorie ?? DBNull.Value));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0).Trim() : AucuneCategorie;
@@ -278,7 +278,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
 
     private static async Task<string[][]> TitresComposesAsync(SqlConnection cnx, int id, bool charge, CancellationToken ct)
         => await CriteresConsultation.SousListeAsync(cnx, """
-            SELECT DISTINCT p.CodeArticle AS CodeArticle, p.Libelle AS Libelle, p.Statut AS Statut FROM fac.ArticleComposant AS c
+            SELECT DISTINCT p.CodeArticle, p.Libelle, p.Statut FROM fac.ArticleComposant AS c
             JOIN fac.Article AS p ON p.Id = c.IdArticle WHERE c.IdArticleCompris = @id AND (@charge = 1 OR p.TypeArticle = 'TI')
             """, r => [FormeLigne.Texte(r, "CodeArticle"), FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "Statut") == "S" ? "en sommeil" : "actif"],
             ct, new SqlParameter("@id", id), new SqlParameter("@charge", charge));
@@ -339,7 +339,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
         if (await TableAsync(cnx, tx, "fac.CorrespondanceArticle", ct))
         {
             await using var r = await Lire(cnx, tx, """
-                SELECT ac.Id AS Id, ac.CodeArticleRemplace AS CodeArticleRemplace, ac.CodeArticle AS CodeArticle, ac.Regroupement AS Regroupement, ac.IdPeriodeTarif AS IdPeriodeTarif FROM fac.CorrespondanceArticle AS ac
+                SELECT ac.Id, ac.CodeArticleRemplace, ac.CodeArticle, ac.Regroupement, ac.IdPeriodeTarif FROM fac.CorrespondanceArticle AS ac
                 WHERE ac.Regroupement = (SELECT TOP (1) x.Regroupement FROM fac.CorrespondanceArticle AS x WHERE x.CodeArticle = @c OR x.CodeArticleRemplace = @c)
                 ORDER BY ac.IdPeriodeTarif, ac.Id
                 """, ct, new SqlParameter("@c", code));
@@ -425,7 +425,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         var codes = new List<string>();
         await using var r = await Lire(cnx, tx, """
-            SELECT DISTINCT f.CodeArticle AS CodeArticle FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
+            SELECT DISTINCT f.CodeArticle FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
             WHERE c.IdArticle = @id AND f.TypeArticle NOT IN ('PR', 'TI')
             """, ct, new SqlParameter("@id", id));
         while (await r.ReadAsync(ct)) codes.Add(r.GetString(0).Trim());
@@ -439,7 +439,7 @@ internal sealed class LecteurArticles : IRechercheEcran, IFicheEcran
     {
         var lus = new List<Composant>();
         await using var r = await Lire(cnx, tx, """
-            SELECT f.Id AS Id, f.CodeArticle AS CodeArticle, f.Libelle AS Libelle, c.Quantite, f.PrixUnitaire AS PrixUnitaire, f.Statut AS Statut
+            SELECT f.Id, f.CodeArticle, f.Libelle, c.Quantite, f.PrixUnitaire, f.Statut
             FROM fac.ArticleComposant AS c JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
             WHERE c.IdArticle = @id AND f.TypeArticle IN ('PR', 'TI') ORDER BY ISNULL(c.Ordre, 0), f.CodeArticle
             """, ct, new SqlParameter("@id", id));

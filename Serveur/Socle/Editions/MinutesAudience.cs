@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// 19/12/2026, decision de Raphael Vilain conv-2904). RIG v2 encadre le jugement redige de « $edi_Entete_&lt;Type&gt;.doc » et
 /// « $edi_Fin_&lt;Type&gt;.doc » (RigEditionLot2\REDA\TemplateDocumentREDA.cs:268-288) : d'abord ceux de sa base (PARAMETRE_EDITION « Entete_&lt;Type&gt; »
 /// et « Fin_&lt;Type&gt; », LES DEUX avec leur maquette en GED, :278), sinon les fichiers du dossier &lt;REDA_MAIN_PATH&gt;\&lt;greffe&gt;\Editions du
-/// serveur qui fabrique les minutes. La V3 garde le meme ordre : la base V2 reprise (v2.PARAMETRE_EDITION, v2.MAQUETTE, v2.GED_RIG), puis la
+/// serveur qui fabrique les minutes. La V3 garde le meme ordre : la base V2 reprise (edi.ModeleEdition, v2.MAQUETTE, v2.GED_RIG), puis la
 /// reprise de ces fichiers (<see cref="ReprendreAsync"/>, soc.GabaritReda).
 /// </summary>
 public static class GabaritsReda
@@ -106,7 +106,7 @@ public static class GabaritsReda
     public static async Task<Paire?> LireAsync(SqlConnection cn, string type, CancellationToken ct, Action<string>? motif = null)
     {
         byte[]? enteteV2 = await MaquetteV2Async(cn, $"Entete_{type}", ct), finV2 = await MaquetteV2Async(cn, $"Fin_{type}", ct);
-        if (enteteV2 is not null && finV2 is not null) return new Paire(enteteV2, finV2, $"base du greffe : PARAMETRE_EDITION Entete_{type} et Fin_{type}");
+        if (enteteV2 is not null && finV2 is not null) return new Paire(enteteV2, finV2, $"base du greffe : Entete_{type} et Fin_{type}");
         (byte[] Fichier, string Origine)? entete = null, fin = null;
         try
         {
@@ -144,10 +144,10 @@ public static class GabaritsReda
     private static async Task<byte[]?> MaquetteV2Async(SqlConnection cn, string code, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) g.GDRG_FICHIER, ISNULL(g.GDRG_NOM_FICHIER, '') FROM v2.PARAMETRE_EDITION AS p
-            JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = p.PRMED_CODE_MAQUETTE
+            SELECT TOP (1) g.GDRG_FICHIER, ISNULL(g.GDRG_NOM_FICHIER, '') FROM edi.ModeleEdition AS p
+            JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = p.CodeMaquette
             JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
-            WHERE p.PRMED_CODE = @c AND g.GDRG_FICHIER IS NOT NULL
+            WHERE p.Code = @c AND g.GDRG_FICHIER IS NOT NULL
             """, cn);
         cmd.Parameters.AddWithValue("@c", code);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -224,7 +224,7 @@ public static class MinutesAudience
             """),
         ["SIGNATAIRE_1"] = new("bb2363bc9246578d", """
             IF (SELECT ISNULL(DCMDS_SIGNATAIRE_1, '') FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd) = ''
-                SELECT Juge.Prenom AS Prenom, Juge.Patronyme AS Nom, CAST(1 AS bit) AS Siege
+                SELECT Juge.Prenom, Juge.Patronyme AS Nom, CAST(1 AS bit) AS Siege
                 FROM pcol.Siege
                 INNER JOIN pcol.Composition ON Siege.IdComposition = Composition.Id
                 INNER JOIN pcol.Juge ON Siege.IdJuge = Juge.Id
@@ -237,7 +237,7 @@ public static class MinutesAudience
             """),
         ["SIGNATAIRE_2"] = new("3f4ddd89dbfc623d", """
             IF (SELECT ISNULL(DCMDS_SIGNATAIRE_2, '') FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_ID_DCMDS = @dd) = ''
-                SELECT ga.Prenom AS Prenom, ga.Nom AS Nom, CAST(1 AS bit) AS Siege
+                SELECT ga.Prenom, ga.Nom, CAST(1 AS bit) AS Siege
                 FROM ref.GreffierAssermente AS ga
                 INNER JOIN ref.Civilite AS cv ON cv.Code = ga.Civilite
                 INNER JOIN pcol.Composition ON ga.Id = Composition.IdGreffierAssermente
@@ -498,8 +498,8 @@ public static class MinutesAudience
     {
         string? source = null, gabarit = null;
         await using (var cmd = new SqlCommand("""
-            SELECT DMNED_VALEUR_ID_SOURCE, DMNED_TYPE_DOCUMENT FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED = @id AND DMNED_TYPE_DOCUMENT IN ('JGTM', 'JGTG', 'JGTE', 'JGTC') AND DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT ValeurSource AS ValeurSource, TypeDocument AS TypeDocument FROM edi.Edition
+            WHERE Id = @id AND TypeDocument IN ('JGTM', 'JGTG', 'JGTE', 'JGTC') AND EntiteSource = 'DECISION_JUD' AND NumeroDocument IS NULL
             """, cn))
         {
             cmd.Parameters.AddWithValue("@id", idEdition);
@@ -520,11 +520,11 @@ public static class MinutesAudience
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de
-            JOIN v2.DOCUMENT_DOSSIER AS dd ON dd.DCMDS_CODE_ENTITE = @c AND CAST(dd.DCMDS_VALEUR_ID_METIER AS varchar(20)) = LTRIM(RTRIM(de.DMNED_VALEUR_ID_SOURCE))
+            SELECT de.Id FROM edi.Edition AS de
+            JOIN v2.DOCUMENT_DOSSIER AS dd ON dd.DCMDS_CODE_ENTITE = @c AND CAST(dd.DCMDS_VALEUR_ID_METIER AS varchar(20)) = LTRIM(RTRIM(de.ValeurSource))
             JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = dd.DCMDS_NUM_DOCUMENT_1
-            WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_TYPE_DOCUMENT IN ('JGTM', 'JGTG', 'JGTE', 'JGTC') AND de.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD'
-              AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL AND g.GDRG_FICHIER IS NOT NULL
+            WHERE de.Id IN ({string.Join(", ", marques)}) AND de.TypeDocument IN ('JGTM', 'JGTG', 'JGTE', 'JGTC') AND de.EntiteSource = 'DECISION_JUD'
+              AND de.NumeroDocument IS NULL AND g.GDRG_FICHIER IS NOT NULL
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);
@@ -625,13 +625,13 @@ public static class MinutesAudience
         var libelle = $"{role} MINUTE";
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["DMNED_TYPE_DOCUMENT"] = TypeDocument, ["DMNED_LIBELLE_DOCUMENT"] = libelle, ["DMNED_READ_ONLY"] = true,
-            ["DMNED_PHASE_TRAITEMENT"] = "C", ["DMNED_TYPE_GENERATION"] = "REDA_EDITION", ["DMNED_ETAT_EMISSION"] = "N", ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)1,
-            ["DMNED_IMPRESSION"] = imprimerMinute, ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_LES_NUMEROS"] = $"{role} {repertoire}",
-            ["DMNED_RECTO_VERSO"] = papier == "SECURISE" || (Booleen("REDA_MINUTE_RECTO_VERSO") ?? false), ["DMNED_TYPE_PAPIER"] = papier,
-            ["DMNED_AGRAFAGE"] = Booleen("REDA_AGRAFAGE") ?? false, ["DMNED_IMPRIMANTE"] = imprimante,
-            ["DMNED_CODE_ENTITE_SOURCE"] = "DECISION_JUD", ["DMNED_VALEUR_ID_SOURCE"] = idDecision.ToString(CultureInfo.InvariantCulture),
-            ["DMNED_CODE_CFECP"] = coffre, ["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = natureTd, ["DMNED_GROUPAGE_AUTOMATIQUE"] = true,
+            ["TypeDocument"] = TypeDocument, ["LibelleDocument"] = libelle, ["EstLectureSeule"] = true,
+            ["Etat"] = "C", ["TypeGeneration"] = "REDA_EDITION", ["NombreExemplaires"] = (short)1,
+            ["EstImprimee"] = imprimerMinute, ["EstAfficheeAvantImpression"] = false, ["Numeros"] = $"{role} {repertoire}",
+            ["EstRectoVerso"] = papier == "SECURISE" || (Booleen("REDA_MINUTE_RECTO_VERSO") ?? false), ["TypePapier"] = papier,
+            ["EstAgrafee"] = Booleen("REDA_AGRAFAGE") ?? false, ["NomImprimante"] = imprimante,
+            ["EntiteSource"] = "DECISION_JUD", ["ValeurSource"] = idDecision.ToString(CultureInfo.InvariantCulture),
+            ["CodePieceCoffre"] = coffre, ["NatureTribunalDigital"] = natureTd, ["EstGroupeeAutomatiquement"] = true,
         };
         return new DemandeMinute(libelle, imprimerMinute, imprimer, imprimante, valeurs);
     }

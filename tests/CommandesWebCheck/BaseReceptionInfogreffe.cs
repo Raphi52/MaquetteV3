@@ -88,7 +88,7 @@ internal static class BancReceptionInfogreffe
           CASE WHEN LGEDT_TEXTE_PARAMETRE LIKE 'FLUX[_]ID=%;FLUX[_]CODEGREFFE=%;%' THEN STUFF(LGEDT_TEXTE_PARAMETRE, 1, CHARINDEX(';', LGEDT_TEXTE_PARAMETRE, CHARINDEX('FLUX_CODEGREFFE', LGEDT_TEXTE_PARAMETRE)), '') ELSE 'SANS FLUX ' + ISNULL(LGEDT_TEXTE_PARAMETRE, '') END) FROM {{s}}LIGNE_EDITION JOIN #d ON idd = LGEDT_ID_DMND
         UNION ALL SELECT DISTINCT idd, 8, CONCAT('DES ', INFDS_TRANSMISSION, '|', INFDS_NOM_DESTINATAIRE, '|', INFDS_BLOC_ADRESSE, '|', INFDS_NOM_VOIE, '|', INFDS_CODE_POSTAL, '|', INFDS_LOCALITE_POSTALE, '|', INFDS_PAYS, '|', INFDS_TYPE_ADRESSE, '|', INFDS_CLIENT, INFDS_FORMAT_NON_STRUCTURE, '|', INFDS_CIVILITE, INFDS_NUMERO_VOIE,
           INFDS_COMPLEMENT_NO, INFDS_TYPE_VOIE, INFDS_COMPLEMENT_NOM, INFDS_CEDEX, INFDS_BOITE_POSTALE, INFDS_ID_ADRBS, '|', FLEDT_NOM_RIG) FROM {{s}}LIGNE_EDITION JOIN #d ON idd = LGEDT_ID_DMND JOIN {{s}}INFO_DESTINATAIRE ON INFDS_ID_INFDS = LGEDT_ID_INFDS
-          LEFT JOIN {{s}}TRAITEMENT_EDITION ON TRTED_ID_TRTED = INFDS_ID_TRTED LEFT JOIN {{s}}FILE_EDITION ON FLEDT_ID_FLEDT = TRTED_ID_FLEDT
+          LEFT JOIN {{De(s, "TRAITEMENT_EDITION")}} ON TRTED_ID_TRTED = INFDS_ID_TRTED LEFT JOIN {{De(s, "FILE_EDITION")}} ON FLEDT_ID_FLEDT = TRTED_ID_FLEDT
         UNION ALL SELECT idd, 8 + rang, CONCAT('EDT ', DMNED_CODE_MAQUETTE, '|', DMNED_LIBELLE_DOCUMENT, '|', DMNED_LOT, '|', DMNED_IMPRIMANTE, '|', DMNED_MEDIA, '|', DMNED_ETAT_EMISSION, '|', DMNED_NOMBRE_EXEMPLAIRE, '|', DMNED_TYPE_PAPIER, '|', DMNED_RECTO_VERSO, DMNED_IMPRESSION, DMNED_PAPIER_TRAME, DMNED_AGRAFAGE, DMNED_READ_ONLY, '|',
           DMNED_TYPE_GENERATION, '|', DMNED_CODE_PROCESSUS, DMNED_CODE_ENTITE_SOURCE, '|', RTRIM(DMNED_DESIGNATION_DESTINATAIRE), '|', DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', DMNED_UTILISATEUR, '|', DMNED_INTERLOCUTEUR, '|', DMNED_PARAMETRE_GENERATION)
           FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY DMNED_ID_DMND ORDER BY DMNED_ID_DMNED) rang FROM #d INNER LOOP JOIN {{s}}DEMANDE_EDITION ON DMNED_ID_DMND = idd WHERE ISNULL(DMNED_OBSERVATION, '') NOT LIKE 'GenDoc%') e WHERE rang <= 2
@@ -144,7 +144,7 @@ internal static class BancReceptionInfogreffe
             INSERT INTO rcs.TypeDemande (Id, Reference, Niveau, IdFamille, IdDomaine, Abrege, LibelleEcran, FamilleDossier, EstRegistreArrivee) VALUES
                 (1, 'ADM', 1, NULL, NULL, 'ADM', 'Administration', 'sceau-et-signature', 0), (2, 'OUTILS', 2, NULL, 1, 'OUTILS', 'Outils', NULL, 0), (2309, 'CMD_WEB', 4, 2, 1, 'CMD_WEB', 'Commande infogreffe', NULL, 0);
             SET IDENTITY_INSERT rcs.TypeDemande OFF;
-            INSERT INTO v2.FILE_EDITION (FLEDT_LIBELLE, FLEDT_DEFAUT, FLEDT_ACTIVE, FLEDT_NUM_ORDRE, FLEDT_IMPRESSION_AUTO, FLEDT_IMPRIMANTE1, FLEDT_NOM_RIG, FLEDT_REPARTIR, FLEDT_METHODE_TRI) VALUES ('Editions AMITEL Commandes', 0, 1, 1, 0, 'Production', 'AMITEL', 0, '0');
+            INSERT INTO jeu.FileEditionV2 (FLEDT_LIBELLE, FLEDT_ACTIVE, FLEDT_NUM_ORDRE, FLEDT_IMPRESSION_AUTO, FLEDT_IMPRIMANTE1, FLEDT_NOM_RIG) VALUES ('Editions AMITEL Commandes', 1, 1, 0, 'Production', 'AMITEL');
             """);
 
         SqlConnection? rig = new(RigDev);
@@ -192,7 +192,7 @@ internal static class BancReceptionInfogreffe
         var numeros = new DistributeurNumeros();
         Task<BilanCommandesInfogreffe> Integrer() => CommandesInfogreffe.IntegrerAsync(cn, g, Greffe, Reglages, numeros, () => DateTime.Now, default);
         Task<BilanFichierInfogreffe> Recevoir(int n, byte[] contenu) => CommandesInfogreffe.RecevoirAsync(cn, Greffe, Nom(n), contenu, null, DateTime.Now, default);
-        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM jeu.CommandeWebV2), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
+        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM jeu.CommandeWebV2), '/', (SELECT COUNT(*) FROM jeu.LigneEditionV2), '/', (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '/', (SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM jeu.InfoDestinataireV2))");
 
         // ------------------------------------------------------------------------------------------------ A. LE TEMOIN
         var produits = Fichier([
@@ -349,8 +349,8 @@ internal static class BancReceptionInfogreffe
         Task<BilanPlisInfogreffe> Preparer() => PlisInfogreffe.PreparerAsync(g, Greffe, dossier, DateTime.Now, default);
         static int Pages(string f) { using var d = PdfSharp.Pdf.IO.PdfReader.Open(f, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import); return d.PageCount; }
         // Les editions deja tirees par RIG v2 (FLUX_CODEGREFFE d'une base EDI) ne sont pas a la V3.
-        var attendus = Convert.ToInt32(await Un("SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP'"));
-        var pieces = Convert.ToInt32(await Un("SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')"));
+        var attendus = Convert.ToInt32(await Un("SELECT COUNT(*) FROM jeu.LigneEditionV2 WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP'"));
+        var pieces = Convert.ToInt32(await Un("SELECT COUNT(*) FROM jeu.LigneEditionV2 WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')"));
         var du = await PlisInfogreffe.DusAsync(g, default);
         var (a, b) = (await Preparer(), await Preparer());
         exiger(du && pieces > 0 && a.Prets == attendus - pieces && a.Erreurs.Count == pieces && a.Erreurs.All(e => e.Contains("absent de la GED")) && b is { Prets: 0, Erreurs.Count: 0 } && !await PlisInfogreffe.DusAsync(g, default),
@@ -361,12 +361,12 @@ internal static class BancReceptionInfogreffe
         var c = await Preparer();
         var fichiers = Directory.GetFiles(dossier);
         // Un recapitulatif d'une page, puis la piece de deux pages autant de fois que demande.
-        var justes = Convert.ToInt32(await Un("SELECT SUM(1 + 2 * LGEDT_NOMBRE) FROM v2.LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')"));
+        var justes = Convert.ToInt32(await Un("SELECT SUM(1 + 2 * LGEDT_NOMBRE) FROM jeu.LigneEditionV2 WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')"));
         var numeros = new List<string>();
-        await using (var cmd = new SqlCommand("SELECT DISTINCT NumeroDemande FROM rcs.DemandeLiee JOIN v2.LIGNE_EDITION ON LGEDT_ID_DMND = Id WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')", g))
+        await using (var cmd = new SqlCommand("SELECT DISTINCT NumeroDemande FROM rcs.DemandeLiee JOIN jeu.LigneEditionV2 ON LGEDT_ID_DMND = Id WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')", g))
         await using (var r = await cmd.ExecuteReaderAsync()) while (await r.ReadAsync()) numeros.Add(r.GetString(0).Trim().Replace('/', '-'));
         var pages = fichiers.Where(f => numeros.Any(n => f.EndsWith($"_{n}.pdf"))).Sum(Pages);
-        exiger(c.Prets == pieces && c.Erreurs.Count == 0 && fichiers.Length == attendus && pages == justes && Convert.ToInt32(await Un("SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_TEXTE_PARAMETRE LIKE '%FLUX[_]CODEGREFFE=RIGV3%' AND (LGEDT_DATE_EDT IS NULL OR LGEDT_ETAT_EDT <> 'E' OR LGEDT_PLIEUSE_DATE_IMPRESSION IS NOT NULL)")) == 0,
+        exiger(c.Prets == pieces && c.Erreurs.Count == 0 && fichiers.Length == attendus && pages == justes && Convert.ToInt32(await Un("SELECT COUNT(*) FROM jeu.LigneEditionV2 WHERE LGEDT_TEXTE_PARAMETRE LIKE '%FLUX[_]CODEGREFFE=RIGV3%' AND (LGEDT_DATE_EDT IS NULL OR LGEDT_ETAT_EDT <> 'E' OR LGEDT_PLIEUSE_DATE_IMPRESSION IS NOT NULL)")) == 0,
             $"leurs images arrivées : {fichiers.Length} plis pour {attendus} commandes servies, {pages} pages de pièces pour {justes} attendues, lignes « éditées », rien d'imprimé");
         if (Environment.GetEnvironmentVariable("RIGV3_INFOGREFFE_PLIS") is { Length: > 0 } copie) foreach (var f in fichiers) File.Copy(f, Path.Combine(copie, Path.GetFileName(f)), true);
         note($"plis : {string.Join(", ", fichiers.Select(f => $"{Path.GetFileName(f)} {Pages(f)} p."))}");

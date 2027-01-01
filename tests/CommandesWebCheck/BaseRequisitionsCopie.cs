@@ -138,7 +138,7 @@ internal static partial class BancRequisitions
                         """;
                     const string Ldec = Edition + """
                          d.Nom, ' ', d.NumeroIndicatif, ' ', d.Numeros, ' ', d.IdAffaire, ' ', d.Etat, d.EstEnCours, ' ', o.Nature, '=', o.IdInstance)
-                        FROM rcs.Demande AS d JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMND = d.Id JOIN rcs.DemandeObjet AS o ON o.IdDemande = d.Id WHERE d.Id = @d ORDER BY DMNED_ID_DMNED
+                        FROM rcs.Demande AS d JOIN jeu.DemandeEditionV2 ON DMNED_ID_DMND = d.Id JOIN rcs.DemandeObjet AS o ON o.IdDemande = d.Id WHERE d.Id = @d ORDER BY DMNED_ID_DMNED
                         """;
                     const string LdecV2 = Edition + """
                          DMND_NOM, ' ', DMND_NUM_INDICATIF, ' ', DMND_LES_NUMEROS, ' ', DMND_ID_AFFRE, ' ', DMND_ETAT_DEMANDE, DMND_EN_COURS, ' ', IIF(DSSDM_CODE_SEQUENCEUR = 'DECISION_JUD', 'Instance', DSSDM_CODE_SEQUENCEUR), '=', DSSDM_VALEUR_SEQUENCEUR)

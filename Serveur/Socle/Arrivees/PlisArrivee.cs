@@ -352,20 +352,20 @@ public static class PlisArrivee
             return;
         }
         var (libelle, autres) = reprise.Value;
-        autres.TryAdd("DMNED_CODE_MAQUETTE", code);
-        autres["DMNED_REFERENCE_DESTINATAIRE"] = numero;
-        autres["DMNED_DESIGNATION_DESTINATAIRE"] = nom;
-        autres["DMNED_LIBELLE_SOURCE"] = "Arrivée";
+        autres.TryAdd("CodeMaquette", code);
+        autres["ReferenceDestinataire"] = numero;
+        autres["NomDestinataire"] = nom;
+        autres["LibelleSource"] = "Arrivée";
         if (bordereau)
         {
-            autres["DMNED_TYPE_DOCUMENT"] = "ARRIVEE";
-            autres["DMNED_OBSERVATION"] = numero;
-            autres["DMNED_NOMBRE_EXEMPLAIRE"] = await ExemplairesAsync(geste, ct);
+            autres["TypeDocument"] = "ARRIVEE";
+            autres["Observation"] = numero;
+            autres["NombreExemplaires"] = await ExemplairesAsync(geste, ct);
         }
         var id = await EditionsV2.DemandeEditionAsync(geste, idMere, parametre, libelle, "DEMANDE", Texte(idMere),
-            autres.TryGetValue("DMNED_LOT", out var lot) ? lot as string : null, autres.TryGetValue("DMNED_IMPRIMANTE", out var imp) ? imp as string : null,
+            autres.TryGetValue("NomFile", out var lot) ? lot as string : null, autres.TryGetValue("NomImprimante", out var imp) ? imp as string : null,
             ct, autres);
-        editions.Add(new EditionGeste(libelle, nom, autres.TryGetValue("DMNED_LOT", out var file) ? file as string ?? "" : "", EditionsV2.Phase("C")) { IdEdition = id });
+        editions.Add(new EditionGeste(libelle, nom, autres.TryGetValue("NomFile", out var file) ? file as string ?? "" : "", EditionsV2.Phase("C")) { IdEdition = id });
     }
 
     /// <summary>ARRIVEE_NB_EX_BDXNUM (Parametrage.GetParametrage, PROC_ARRIVEE.cs:115-119), un réglage du greffe : soc.Reglage (SOC-003, la

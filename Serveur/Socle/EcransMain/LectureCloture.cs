@@ -297,7 +297,7 @@ public static class LectureCloture
         object Jour(DateOnly? d) => d is { } v ? v.ToDateTime(TimeOnly.MinValue) : DBNull.Value;
         var lignes = new List<EnrolementClotureLu>();
         var total = 0;
-        var colonnes = await ColonnesAsync(baseGreffe, ct, "pcol.Evenement", "v2.DEMANDE_EDITION");
+        var colonnes = await ColonnesAsync(baseGreffe, ct, "pcol.Evenement", "edi.Edition");
         await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEnrolements(HuissierConvocation(colonnes), filtre), ct,
             new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
             new SqlParameter("@du", SqlDbType.DateTime) { Value = Jour(recherche.Du) },
@@ -322,12 +322,12 @@ public static class LectureCloture
     /// de la PC, ou celui choisi dans la grille d'enrôlement : EcritureCloture.EnrolerAsync, OPE_SELECT_PC.cs:1926-1962) ; vide sinon, ou
     /// si la base ne porte pas ces colonnes.</summary>
     private static string HuissierConvocation(HashSet<string> colonnes)
-        => new[] { "pcol.Evenement.NumeroSource", "v2.DEMANDE_EDITION.DMNED_VALEUR_ID_SOURCE",
-                   "v2.DEMANDE_EDITION.DMNED_CODE_ENTITE_DESTINATAIRE", "v2.DEMANDE_EDITION.DMNED_DESIGNATION_DESTINATAIRE" }.All(colonnes.Contains)
+        => new[] { "pcol.Evenement.NumeroSource", "edi.Edition.ValeurSource",
+                   "edi.Edition.EntiteDestinataire", "edi.Edition.NomDestinataire" }.All(colonnes.Contains)
             ? """
-              (SELECT TOP (1) de.DMNED_DESIGNATION_DESTINATAIRE FROM v2.DEMANDE_EDITION AS de
-               JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.DMNED_VALEUR_ID_SOURCE
-               WHERE ev.Id = conv.Id AND de.DMNED_CODE_ENTITE_DESTINATAIRE = 'HUI' ORDER BY de.DMNED_ID_DMNED)
+              (SELECT TOP (1) de.NomDestinataire FROM edi.Edition AS de
+               JOIN pcol.Evenement AS ev ON ev.NumeroSource = de.ValeurSource
+               WHERE ev.Id = conv.Id AND de.EntiteDestinataire = 'HUI' ORDER BY de.Id)
               """
             : "CAST('' AS varchar(1))";
 }

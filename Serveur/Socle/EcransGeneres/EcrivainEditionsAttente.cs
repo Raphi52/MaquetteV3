@@ -2,12 +2,13 @@ using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.Socle;
+using RigV3.Serveur.Socle.EnvoiDocuments;
 using static RigV3.Serveur.Socle.EcransGeneres.LecteurEditionsAttente;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
-/// ENREGISTRER LES CHANGEMENTS DU PANNEAU EDITIONS sur les demandes d'edition EN ATTENTE d'une affaire (v2.DEMANDE_EDITION de la base du
+/// ENREGISTRER LES CHANGEMENTS DU PANNEAU EDITIONS sur les demandes d'edition EN ATTENTE d'une affaire (edi.Edition de la base du
 /// greffe). Plan « Panneau Editions : lire les vraies editions en attente de l'affaire, Valider les » (plan-8b84ee34, fil chef conv-2338),
 /// lot 2, 03/12/2026. Route : RoutesEditionsAttente.Enregistrer (ModuleEditionsAttente.cs) ; contrat : Contrats/Socle/EditionsAttente.cs ;
 /// la lecture, le tableau phases x canaux et ses sources ([PH], [SAV], [GRP], [DIF], [TAB]...) : en-tete de LecteurEditionsAttente.cs.
@@ -16,7 +17,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// destinataire » (plan-b3b4f134, fil chef conv-2375), lot 3, 05/12/2026 : le meme envoi AJOUTE et RETIRE des destinataires (plus bas).
 ///
 /// LE GESTE DE RIG v2 REPRIS pour les CHANGEMENTS : PROC_EDT_DIFF, le seul qui modifie EN PLACE une edition deja en file parmi les sources
-/// lues ([DIF], OPE_LISTE_LOT.cs:53-87) : UPDATE v2.DEMANDE_EDITION des SEULES colonnes changees. Le plan-8b84ee34 excluait toute
+/// lues ([DIF], OPE_LISTE_LOT.cs:53-87) : UPDATE edi.Edition des SEULES colonnes changees. Le plan-8b84ee34 excluait toute
 /// nouvelle edition (le tableau d'editions PROC_TABLEAU_LOT3, [TAB], en cree une) ; la demande du 05/12/2026 (« faut pouvoir ajouter et
 /// supprimer un destinataire aussi ») LEVE cette exclusion pour l'ajout et le retrait d'un destinataire, et pour eux seuls : un
 /// changement ne cree toujours ni edition, ni groupe.
@@ -49,7 +50,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   7. une edition a imprimer, hors de tout groupe, dans une file differee (DMNED_LOT d'un lot non direct) rejoint le groupe EN COURS de
 ///      son lot, comme a la validation de RIG v2 (TableauEditionLot2Parametre.cs:204-232, GroupeImpression.GetGroupeImpressionEnCoursParLot,
 ///      GroupeImpression.cs:63-71 : phase I, sans date de fin, le plus recent) ; RIG v2 en cree un s'il n'y en a pas -- ICI refuse, rien
-///      n'est insere. Un lot direct (v2.LOT.LOT_DIRECT, ou aucun lot) n'a pas de groupe : le moteur le cree (:219-224).
+///      n'est insere. Un lot direct (edi.FileImpression.EstDirecte, ou aucun lot) n'a pas de groupe : le moteur le cree (:219-224).
 ///
 /// ECRITURE : les colonnes changees seules ; decochee, une edition prete a imprimer (P) passe emise (E) -- RequeteSauve, DemandeEdition.cs:
 /// 1124-1131, et [DIF] :58-63 ; elle RESTE dans son groupe, barree, comme dans EcrivainEditionsDifferees.cs (le retrait du groupe se fait
@@ -81,7 +82,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///         déjà. » (TreeviewEditions.cs:2520, _IsEditionDejaAjoutee :2549-2560) ; puis _VerifierLot2 sur la nouvelle edition (OPE_TAB_LOT3.cs:
 ///         609-700) : exemplaires a 0 ou vides ramenes a 1 et papier NORMAL hors impression (:617-622), impression sans imprimante ni file
 ///         differee refusee (SansImprimante) -- le courriel, remis a zero, n'a rien a verifier.
-///   ECRITURE : une ligne v2.DEMANDE_EDITION par ajout, des seules colonnes que la base porte ; trace « demande », « a cree ».
+///   ECRITURE : une ligne edi.Edition par ajout, des seules colonnes que la base porte ; trace « demande », « a cree ».
 ///   NON REPRIS (nomme) : la nouvelle edition n'est rangee dans aucun groupe d'impression -- la validation du tableau des editions
 ///         (PROC_TABLEAU_LOT3.cs:133-172) n'en range aucune, le service d'edition s'en charge ; le Tribunal digital du destinataire (la
 ///         lecture ne le porte pas, DemandeEditionTribunalDigital non cree) ; la fiche INFO_DESTINATAIRE et la ligne d'edition que
@@ -96,14 +97,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///         editions de RIG v2 (RIG\EXE\Accueil\PROC_PoolEdition\OPE_POOL.cs:396). CONTROLES, chaque faute sur l'edition (Id) : 3 et 4 de
 ///         ci-dessus (une edition en cours se retire pas non plus), puis le verdict de la lecture -- EditionAttenteLue.Supprimable, sinon
 ///         MotifNonSupprimable, au mot pres de RIG v2 (les sept regles d'IsEditionSupprimable, en-tete de LecteurEditionsAttente.cs) ; enfin
-///         une edition qui a un courriel prepare (v2.DEMANDE_EDITION_EMAIL) : DemandeEdition.Delete ne la supprime pas (:1441-1446, « On doit
+///         une edition qui a un courriel prepare (soc.CourrielEnvoye) : DemandeEdition.Delete ne la supprime pas (:1441-1446, « On doit
 ///         garder la trace ») -- ici refusee, avec ce motif.
 ///   ECRITURE, dans l'ordre de SupprimerEdition, chaque table cherchee avant d'y ecrire (une base de banc ne les porte pas toutes) : la copie
-///         de l'edition dans v2.DEMANDE_EDITION_SUPPRIMEE (DemandeEditionSupprimee.CreateDemandeEditionSupprimee, DemandeEditionSupprimee.cs:
+///         de l'edition dans soc.LigneSupprimee (DemandeEditionSupprimee.CreateDemandeEditionSupprimee, DemandeEditionSupprimee.cs:
 ///         25-43 : chaque DMNED_ en DMNES_, l'edition, la date et l'auteur de la suppression ; l'etat d'emission « E » s'il est vide, :4505-
 ///         4507) ; les reeditees qui la designent detachees (SupprimerLienDemandeReeditee :2370-2379) ; son historique et celui de ses
 ///         courriels (DEMANDE_EDITION_HISTO, DEMANDE_EDITION_EMAIL_HISTO, :2397-2399) ; ses impressions supplementaires (:2381-2395) ; ses
-///         evenements (JOURNAL_EVENEMENT, JournalEvenement.cs:174-183, :205-207) ; puis la ligne v2.DEMANDE_EDITION. Trace « demande »,
+///         evenements (JOURNAL_EVENEMENT, JournalEvenement.cs:174-183, :205-207) ; puis la ligne edi.Edition. Trace « demande »,
 ///         « a supprime ». Le recommande (:4512-4526) : RIG v2 ne supprime que celui que GetLrarInfoNonEnvoye trouve (LrarInfo.cs:60-68,
 ///         type de retour pose) -- celui que la regle SCANNE refuse ; sur une edition qui se retire, rien.
 ///
@@ -216,25 +217,25 @@ internal static class EcrivainEditionsAttente
     /// <summary>L'edition telle que la base la porte, verrouillee jusqu'a la fin du geste (UPDLOCK) : le service d'edition de RIG v2 ne
     /// change pas sa phase entre le controle et l'ecriture.</summary>
     private const string RequeteEdition = """
-        SELECT e.DMNED_ID_DMNED, d.IdDossier AS DMND_ID_DSRCS, e.DMNED_PHASE_TRAITEMENT, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_DESIGNATION_DESTINATAIRE,
-               e.DMNED_NUM_GROUPE, e.DMNED_LOT, g.GPIMP_NOM_LOT, g.GPIMP_NOM_IMPRIMANTE, e.DMNED_IMPRESSION, e.DMNED_NOMBRE_EXEMPLAIRE,
-               e.DMNED_IMPRIMANTE, e.DMNED_ENVOI_AU_COFFRE, e.DMNED_NOM_COFFRE_FORT, e.DMNED_ENVOI_PAR_MAIL, e.DMNED_ADRESSE_MAIL_DESTINATAIRE,
-               e.DMNED_EMAIL_TYPE,
-               CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM edi.EnvoiTribunalDigital AS t WHERE t.IdEdition = e.DMNED_ID_DMNED)
+        SELECT e.Id, d.IdDossier AS DMND_ID_DSRCS, e.Etat, e.LibelleDocument, e.NomDestinataire,
+               e.NumeroGroupe, e.NomFile, (SELECT fi.Nom FROM edi.FileImpression AS fi WHERE fi.Id = g.IdFileImpression) AS LotDuGroupe, g.NomImprimante AS ImprimanteDuGroupe, e.EstImprimee, e.NombreExemplaires,
+               e.NomImprimante, e.EstEnvoyeeAuCoffre, e.NomCoffre, e.EstEnvoyeeParCourriel, e.CourrielDestinataire,
+               e.TypeCourriel,
+               CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM edi.EnvoiTribunalDigital AS t WHERE t.IdEdition = e.Id)
                                  THEN 1 ELSE 0 END) AS TRIBUNAL
-        FROM v2.DEMANDE_EDITION AS e WITH (UPDLOCK, ROWLOCK)
-        LEFT JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND
-        LEFT JOIN v2.GROUPE_IMPRESSION AS g ON g.GPIMP_NUM_GROUPE = e.DMNED_NUM_GROUPE
-        WHERE e.DMNED_ID_DMNED = @id
+        FROM edi.Edition AS e WITH (UPDLOCK, ROWLOCK)
+        LEFT JOIN rcs.DemandeLiee AS d ON d.Id = e.IdDemande
+        LEFT JOIN edi.Impression AS g ON g.NumeroGroupe = e.NumeroGroupe
+        WHERE e.Id = @id
         """;
 
-    /// <summary>Le groupe en cours d'un lot non direct (GroupeImpression.cs:63-71) ; vide si le lot est direct (v2.LOT.LOT_DIRECT) ;
+    /// <summary>Le groupe en cours d'un lot non direct (GroupeImpression.cs:63-71) ; vide si le lot est direct (EstDirecte) ;
     /// null s'il n'y en a pas.</summary>
     private const string RequeteGroupeDuLot = """
-        SELECT CASE WHEN EXISTS (SELECT 1 FROM v2.LOT AS l WHERE UPPER(l.LOT_NOM) = UPPER(@lot) AND l.LOT_DIRECT = 1) THEN ''
-                    ELSE (SELECT TOP (1) g.GPIMP_NUM_GROUPE FROM v2.GROUPE_IMPRESSION AS g
-                          WHERE g.GPIMP_PHASE_TRAITEMENT = 'I' AND g.GPIMP_NOM_LOT = UPPER(@lot) AND g.GPIMP_DATE_FIN IS NULL
-                          ORDER BY g.GPIMP_DATE_DEBUT DESC) END
+        SELECT CASE WHEN EXISTS (SELECT 1 FROM edi.FileImpression WHERE Genre = N'Lot' AND Nom = @lot AND EstDirecte = 1) THEN ''
+                    ELSE (SELECT TOP (1) g.NumeroGroupe FROM edi.Impression AS g JOIN edi.FileImpression AS l ON l.Id = g.IdFileImpression
+                          WHERE l.Genre = N'Lot' AND l.Nom = @lot AND g.Etat = N'I' AND g.FinieLe IS NULL
+                          ORDER BY g.DebuteeLe DESC) END
         """;
 
     private sealed record Edition(int Id, int? Dossier, string Phase, string Document, string Destinataire, string Groupe, string Lot,
@@ -275,7 +276,7 @@ internal static class EcrivainEditionsAttente
 
         var erreurs = new List<ChampEnErreur>();
         var ecritures = new List<(Edition Edition, List<Colonne> Colonnes, EditionTribunalDigital.Prevu? Tribunal)>();
-        var colonnesEdition = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnesEdition = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
         foreach (var c in changements)
         {
             var id = Texte(c.Id);
@@ -294,15 +295,15 @@ internal static class EcrivainEditionsAttente
             var impression = c.Impression ?? e.Impression;
             if (impression != e.Impression)
             {
-                colonnes.Add(new("DMNED_IMPRESSION", impression, "Impression", OuiNon(e.Impression), OuiNon(impression)));
+                colonnes.Add(new("EstImprimee", impression, "Impression", OuiNon(e.Impression), OuiNon(impression)));
                 // RequeteSauve (DemandeEdition.cs:1129-1131) et [DIF] (OPE_LISTE_LOT.cs:61-63) : decochee, une P passe E.
-                if (!impression && e.Phase == "P") colonnes.Add(new("DMNED_PHASE_TRAITEMENT", "E", "Phase", Libelles["P"], Libelles["E"]));
+                if (!impression && e.Phase == "P") colonnes.Add(new("Etat", "E", "Phase", Libelles["P"], Libelles["E"]));
             }
             if (c.Exemplaires is { } n)
             {
                 if (n <= 0) Faute(ColonnesEditionAttente.Impression, ExemplairesNuls);
                 else if (n != e.Exemplaires)
-                    colonnes.Add(new("DMNED_NOMBRE_EXEMPLAIRE", n, "Exemplaires", e.Exemplaires?.ToString(CultureInfo.InvariantCulture) ?? "",
+                    colonnes.Add(new("NombreExemplaires", n, "Exemplaires", e.Exemplaires?.ToString(CultureInfo.InvariantCulture) ?? "",
                                      n.ToString(CultureInfo.InvariantCulture)));
             }
             var imprimante = c.Imprimante is null ? e.Imprimante : Net(c.Imprimante);
@@ -314,8 +315,8 @@ internal static class EcrivainEditionsAttente
                 Faute(ColonnesEditionAttente.Impression, SansImprimante);
             else
             {
-                if (imprimante != e.Imprimante) colonnes.Add(new("DMNED_IMPRIMANTE", NullSiVide(imprimante), "Imprimante", e.Imprimante, imprimante));
-                if (lotChange) colonnes.Add(new("DMNED_LOT", NullSiVide(lot), "Lot", e.Lot, lot));
+                if (imprimante != e.Imprimante) colonnes.Add(new("NomImprimante", NullSiVide(imprimante), "Imprimante", e.Imprimante, imprimante));
+                if (lotChange) colonnes.Add(new("NomFile", NullSiVide(lot), "Lot", e.Lot, lot));
                 if (impression && e.Groupe.Length == 0 && lot.Length > 0 && (impression != e.Impression || lotChange))
                 {
                     // La validation de RIG v2 range l'edition a imprimer dans le groupe en cours de son lot (en-tete, 7).
@@ -323,24 +324,24 @@ internal static class EcrivainEditionsAttente
                     await using (var r = await geste.LireAsync(RequeteGroupeDuLot, ct, new SqlParameter("@lot", lot)))
                         groupe = await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : null;
                     if (groupe is null) Faute(ColonnesEditionAttente.Impression, SansLotOuvert(e.Document, lot));
-                    else if (groupe.Length > 0) colonnes.Add(new("DMNED_NUM_GROUPE", groupe, "Groupe d'impression", "", groupe));
+                    else if (groupe.Length > 0) colonnes.Add(new("NumeroGroupe", groupe, "Groupe d'impression", "", groupe));
                 }
             }
 
             // MODE D'ENVOI (en-tete) : celui que la lecture rend n'est pas un changement ; un autre est refuse, rien n'est ecrit.
             if (c.ModeEnvoi is { } mode)
             {
-                var masque = colonnesEdition.Contains("DMNED_MODE_ENVOI")
-                             && int.TryParse(await TexteAsync(geste, "DMNED_MODE_ENVOI", e.Id, ct), NumberStyles.Integer, CultureInfo.InvariantCulture,
+                var masque = colonnesEdition.Contains("ModeEnvoi")
+                             && int.TryParse(await TexteAsync(geste, "ModeEnvoi", e.Id, ct), NumberStyles.Integer, CultureInfo.InvariantCulture,
                                              out var lu) ? lu : (int?)null;
                 if (mode != ModeEnvoi(masque)) Faute(ColonnesEditionAttente.Impression, ModeEnvoiEdition.Fige);
             }
 
             // COFFRE-FORT : la case et le nom du coffre.
             var coffre = c.CoffreFort ?? e.Coffre;
-            if (coffre != e.Coffre) colonnes.Add(new("DMNED_ENVOI_AU_COFFRE", coffre, "Coffre-fort", OuiNon(e.Coffre), OuiNon(coffre)));
+            if (coffre != e.Coffre) colonnes.Add(new("EstEnvoyeeAuCoffre", coffre, "Coffre-fort", OuiNon(e.Coffre), OuiNon(coffre)));
             if (c.NomCoffreFort is { } nom && Net(nom) != e.NomCoffre)
-                colonnes.Add(new("DMNED_NOM_COFFRE_FORT", NullSiVide(Net(nom)), "Nom du coffre-fort", e.NomCoffre, Net(nom)));
+                colonnes.Add(new("NomCoffre", NullSiVide(Net(nom)), "Nom du coffre-fort", e.NomCoffre, Net(nom)));
 
             // COURRIEL : la case, les adresses et le modele ; les regles de :644-660 sur l'etat d'apres. L'adresse envoyee, ou celle de la
             // base quand le courriel s'allume, est nettoyee (AdresseCourriel, la regle de l'ecran) : celle que la regle juge est celle que la
@@ -349,16 +350,16 @@ internal static class EcrivainEditionsAttente
             var adresse = c.AdresseCourriel is not null || (courriel && !e.Courriel) ? AdresseCourriel.Nettoyer(c.AdresseCourriel ?? e.Adresse) : e.Adresse;
             var modele = c.ModeleCourriel is null ? e.TypeCourriel : Net(c.ModeleCourriel);
             var modeleChange = !string.Equals(modele, e.TypeCourriel, StringComparison.Ordinal);
-            if (courriel != e.Courriel) colonnes.Add(new("DMNED_ENVOI_PAR_MAIL", courriel, "Courriel", OuiNon(e.Courriel), OuiNon(courriel)));
+            if (courriel != e.Courriel) colonnes.Add(new("EstEnvoyeeParCourriel", courriel, "Courriel", OuiNon(e.Courriel), OuiNon(courriel)));
             if (adresse != e.Adresse)
-                colonnes.Add(new("DMNED_ADRESSE_MAIL_DESTINATAIRE", NullSiVide(adresse), "Adresse du courriel", e.Adresse, adresse));
+                colonnes.Add(new("CourrielDestinataire", NullSiVide(adresse), "Adresse du courriel", e.Adresse, adresse));
             if (modeleChange && modele.Length > 0 && !await ModeleExisteAsync(geste, modele, ct))
                 Faute(ColonnesEditionAttente.Courriel, ModeleCourrielInconnu(modele));
             else if (modeleChange)
             {
-                colonnes.Add(new("DMNED_EMAIL_TYPE", NullSiVide(modele), "Modèle du courriel", e.TypeCourriel, modele));
+                colonnes.Add(new("TypeCourriel", NullSiVide(modele), "Modèle du courriel", e.TypeCourriel, modele));
                 // Le sujet et le corps pris de l'ancien modele s'effacent : le batch d'envoi prend alors ceux du nouveau.
-                foreach (var (colonne, libelle) in new[] { ("DMNED_EMAIL_SUJET", "Sujet du courriel"), ("DMNED_EMAIL_CORPS", "Corps du courriel") })
+                foreach (var (colonne, libelle) in new[] { ("SujetCourriel", "Sujet du courriel"), ("CorpsCourriel", "Corps du courriel") })
                     if (colonnesEdition.Contains(colonne) && await TexteAsync(geste, colonne, e.Id, ct) is { Length: > 0 } ancien)
                         colonnes.Add(new(colonne, null, libelle, ancien.Length > 80 ? ancien[..80] + "…" : ancien, ""));
             }
@@ -397,13 +398,12 @@ internal static class EcrivainEditionsAttente
 
         // CE QUE LE PANNEAU A LU, relu dans la transaction : les editions retirables, les destinataires et les documents proposables.
         var lues = ajouts.Length + retraits.Count > 0 ? await LireAsync(geste, numero, demande.Siren, ct, int.MaxValue) : null;
-        var avecCourriel =(await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_EMAIL", ct)).Contains("DMEEE_ID_DMNED");
         foreach (var e in retraits)
         {
             var lue = lues!.Lignes.FirstOrDefault(l => l.Id == e.Id);
             if (lue is null) erreurs.Add(IssueGeste.Ligne(Texte(e.Id), PasDansLaFile(e.Id)));
             else if (!lue.Supprimable) erreurs.Add(IssueGeste.Ligne(Texte(e.Id), lue.MotifNonSupprimable ?? PasDansLaFile(e.Id)));
-            else if (avecCourriel && await NombreAsync(geste, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_ID_DMNED = @id", e.Id, ct) > 0)
+            else if (await FileCourriels.NombreAsync(geste.Base, geste.Transaction, e.Id, ct) > 0)
                 erreurs.Add(IssueGeste.Ligne(Texte(e.Id), CourrielPrepare(e.Document)));
         }
 
@@ -428,8 +428,8 @@ internal static class EcrivainEditionsAttente
                 continue;
             }
             string T(string colonne) => modele.GetValueOrDefault(colonne) is { } v ? Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim() : "";
-            var source = T("DMNED_CODE_ENTITE_SOURCE");
-            int? idDemande = modele.GetValueOrDefault("DMNED_ID_DMND") is { } dm ? Convert.ToInt32(dm, CultureInfo.InvariantCulture) : null;
+            var source = T("EntiteSource");
+            int? idDemande = modele.GetValueOrDefault("IdDemande") is { } dm ? Convert.ToInt32(dm, CultureInfo.InvariantCulture) : null;
             var compte = geste.Agent.CompteWindows.ToUpperInvariant();
             string SansUser(string s) => s.Replace("USER", compte, StringComparison.Ordinal);
 
@@ -440,15 +440,15 @@ internal static class EcrivainEditionsAttente
             {
                 // La copie du modele (CreateNouvelleDemandeEdition :431-470, IEditionNouvelleEdition :4134-4140).
                 valeurs = new Dictionary<string, object?>(modele, StringComparer.OrdinalIgnoreCase);
-                valeurs.Remove("DMNED_ID_DMNED");
-                valeurs["DMNED_DATE_CREATION"] = geste.Maintenant;
-                valeurs["DMNED_PHASE_TRAITEMENT"] = "C";
-                foreach (var vide in new[] { "DMNED_NUM_GROUPE", "DMNED_NUM_ORDRE_GROUPE", "DMNED_ID_DMNED_REEDITEE", "DMNED_DATE_PRE_GENERATION",
-                                             "DMNED_DATE_PRE_EMISSION", "DMNED_ID_EMAIL_ENVOYE", "DMNED_NUM_LRAR", "DMNED_ID_INFDS", "DMNED_ID_DETD_X",
-                                             "DMNED_MODE_ENVOI" })
+                valeurs.Remove("Id");
+                valeurs["CreeLe"] = geste.Maintenant;
+                valeurs["Etat"] = "C";
+                foreach (var vide in new[] { "NumeroGroupe", "OrdreGroupe", "IdEditionRefaite", "PreGenereeLe",
+                                             "PreEmiseLe", "IdCourriel", "NumeroRecommande", "IdDestinataire",
+                                             "ModeEnvoi" })
                     valeurs[vide] = null;
-                if (T("DMNED_TYPE_GENERATION") != "EMISSION_SIMPLE") valeurs["DMNED_NUM_DOCUMENT_EDITION"] = null;
-                valeurs["DMNED_LOT"] = NullSiVide(SansUser(T("DMNED_LOT")));
+                if (T("TypeGeneration") != "EMISSION_SIMPLE") valeurs["NumeroDocument"] = null;
+                valeurs["NomFile"] = NullSiVide(SansUser(T("NomFile")));
             }
             else
             {
@@ -464,29 +464,29 @@ internal static class EcrivainEditionsAttente
                 parametre = lu with { Libelle = reprise.Libelle };
                 valeurs = reprise.Valeurs;
                 // Ce que la ligne choisie donne a la nouvelle edition (IEditionNouvelleEdition :4142-4151).
-                foreach (var colonne in new[] { "DMNED_RECTO_VERSO", "DMNED_AFF_AVANT_IMPRESSION", "DMNED_IMPRESSION", "DMNED_AGRAFAGE",
-                                                "DMNED_NOMBRE_EXEMPLAIRE", "DMNED_CODE_ENTITE_SOURCE", "DMNED_VALEUR_ID_SOURCE", "DMNED_LIBELLE_SOURCE",
-                                                "DMNED_LES_NUMEROS" })
+                foreach (var colonne in new[] { "EstRectoVerso", "EstAfficheeAvantImpression", "EstImprimee", "EstAgrafee",
+                                                "NombreExemplaires", "EntiteSource", "ValeurSource", "LibelleSource",
+                                                "Numeros" })
                     if (modele.ContainsKey(colonne)) valeurs[colonne] = modele[colonne];
-                valeurs["DMNED_ENVOI_AU_COFFRE"] = false;
-                valeurs["DMNED_MODE_ENVOI"] = null;
+                valeurs["EstEnvoyeeAuCoffre"] = false;
+                valeurs["ModeEnvoi"] = null;
             }
-            valeurs["DMNED_IMPRIMANTE"] = NullSiVide(SansUser(T("DMNED_IMPRIMANTE")));
+            valeurs["NomImprimante"] = NullSiVide(SansUser(T("NomImprimante")));
             PoserDestinataire(valeurs, dest, geste.Agent.CompteWindows.Length > 32 ? geste.Agent.CompteWindows[..32] : geste.Agent.CompteWindows);
 
             // _VerifierLot2 (OPE_TAB_LOT3.cs:617-622, :680-699) : exemplaires et papier ramenes, puis l'impression sans sortie refusee.
-            var aImprimer = valeurs.GetValueOrDefault("DMNED_IMPRESSION") is true;
-            if (valeurs.GetValueOrDefault("DMNED_NOMBRE_EXEMPLAIRE") is not { } nb || Convert.ToInt32(nb, CultureInfo.InvariantCulture) <= 0)
-                valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = (short)1;
-            if (!aImprimer) valeurs["DMNED_TYPE_PAPIER"] = "NORMAL";
+            var aImprimer = valeurs.GetValueOrDefault("EstImprimee") is true;
+            if (valeurs.GetValueOrDefault("NombreExemplaires") is not { } nb || Convert.ToInt32(nb, CultureInfo.InvariantCulture) <= 0)
+                valeurs["NombreExemplaires"] = (short)1;
+            if (!aImprimer) valeurs["TypePapier"] = "NORMAL";
             static string Lu(object? v) => v is null ? "" : Convert.ToString(v, CultureInfo.InvariantCulture)!.Trim();
-            if (aImprimer && Lu(valeurs.GetValueOrDefault("DMNED_IMPRIMANTE")).Length == 0 && Lu(valeurs.GetValueOrDefault("DMNED_LOT")).Length == 0)
+            if (aImprimer && Lu(valeurs.GetValueOrDefault("NomImprimante")).Length == 0 && Lu(valeurs.GetValueOrDefault("NomFile")).Length == 0)
                 Faute(ColonnesEditionAttente.Impression, SansImprimante);
 
             // Le doublon (_IsEditionDejaAjoutee) : meme demande, meme document, meme source, meme destinataire.
-            var libelle = parametre is null ? T("DMNED_LIBELLE_DOCUMENT") : parametre.Libelle;
-            var doublon = string.Join('\u001f', libelle, Lu(valeurs.GetValueOrDefault("DMNED_CODE_ENTITE_SOURCE")),
-                                      Lu(valeurs.GetValueOrDefault("DMNED_VALEUR_ID_SOURCE")),
+            var libelle = parametre is null ? T("LibelleDocument") : parametre.Libelle;
+            var doublon = string.Join('\u001f', libelle, Lu(valeurs.GetValueOrDefault("EntiteSource")),
+                                      Lu(valeurs.GetValueOrDefault("ValeurSource")),
                                       CleDestinataire(dest.Id == IdDocumentInterne ? "" : dest.Designation, dest.BlocAdresse, dest.CodeEntite, dest.ValeurId));
             var demandeCle = idDemande ?? 0;
             if (!presents.TryGetValue(demandeCle, out var deja))
@@ -508,7 +508,7 @@ internal static class EcrivainEditionsAttente
             var parametres = colonnes.Select((col, i) => new SqlParameter("@v" + i.ToString(CultureInfo.InvariantCulture), col.Valeur ?? DBNull.Value))
                                      .Append(new SqlParameter("@id", e.Id)).ToArray();
             var ensemble = string.Join(", ", colonnes.Select((col, i) => $"{col.Nom} = @v{i.ToString(CultureInfo.InvariantCulture)}"));
-            if (colonnes.Count > 0) await geste.EcrireAsync($"UPDATE v2.DEMANDE_EDITION SET {ensemble} WHERE DMNED_ID_DMNED = @id", ct, parametres);
+            if (colonnes.Count > 0) await geste.EcrireAsync($"UPDATE edi.Edition SET {ensemble} WHERE Id = @id", ct, parametres);
             if (tribunal is not null)
             {
                 await EditionTribunalDigital.EcrireAsync(geste, e.Id, tribunal, colonnesEdition, ct);
@@ -524,10 +524,10 @@ internal static class EcrivainEditionsAttente
         {
             // Une colonne que la base du greffe n'a pas n'est pas ecrite (base de banc partielle), comme EditionsV2.DemandeEditionAsync.
             var id = c.Parametre is { } p
-                ? await EditionsV2.DemandeEditionAsync(geste, c.Demande, p, p.Libelle, c.Valeurs.GetValueOrDefault("DMNED_CODE_ENTITE_SOURCE") as string,
-                      c.Valeurs.GetValueOrDefault("DMNED_VALEUR_ID_SOURCE") as string, c.Valeurs.GetValueOrDefault("DMNED_LOT") as string,
-                      c.Valeurs.GetValueOrDefault("DMNED_IMPRIMANTE") as string, ct, c.Valeurs)
-                : await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+                ? await EditionsV2.DemandeEditionAsync(geste, c.Demande, p, p.Libelle, c.Valeurs.GetValueOrDefault("EntiteSource") as string,
+                      c.Valeurs.GetValueOrDefault("ValeurSource") as string, c.Valeurs.GetValueOrDefault("NomFile") as string,
+                      c.Valeurs.GetValueOrDefault("NomImprimante") as string, ct, c.Valeurs)
+                : await geste.InsererAsync("edi.Edition", "Id",
                       c.Valeurs.Where(v => colonnesEdition.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             traces.Add(new TraceGeste("demande", $"l'édition « {c.Document} » pour {c.Destinataire}", Texte(id), "a cree", null,
                 new Dictionary<string, string> { ["Destinataire"] = c.Destinataire, ["Document"] = c.Document }));
@@ -559,38 +559,37 @@ internal static class EcrivainEditionsAttente
     /// <paramref name="v"/> de la nouvelle edition (en-tete, [AJ]).</summary>
     private static void PoserDestinataire(Dictionary<string, object?> v, DestinataireProposable d, string compte)
     {
-        foreach (var courriel in new[] { "DMNED_EMAIL_SUJET", "DMNED_EMAIL_CORPS", "DMNED_EMAIL_TYPE" }) v[courriel] = null;
-        v["DMNED_ENVOI_PAR_MAIL"] = false;
-        v["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = null;
+        foreach (var courriel in new[] { "SujetCourriel", "CorpsCourriel", "TypeCourriel" }) v[courriel] = null;
+        v["EstEnvoyeeParCourriel"] = false;
+        v["NatureTribunalDigital"] = null;
         if (d.Id == IdDocumentInterne)
         {
-            v["DMNED_DESIGNATION_DESTINATAIRE"] = DocumentInterne;
-            foreach (var vide in new[] { "DMNED_ADRESSE_MAIL_DESTINATAIRE", "DMNED_BLOC_ADRESSE_DESTINATAIRE", "DMNED_CODE_ENTITE_DESTINATAIRE",
-                                         "DMNED_VALEUR_ID_DESTINATAIRE", "DMNED_NOM_COFFRE_FORT" })
+            v["NomDestinataire"] = DocumentInterne;
+            foreach (var vide in new[] { "CourrielDestinataire", "BlocAdresse", "EntiteDestinataire",
+                                         "ValeurDestinataire", "NomCoffre" })
                 v[vide] = null;
-            v["DMNED_ENVOI_AU_COFFRE"] = false;
+            v["EstEnvoyeeAuCoffre"] = false;
         }
         else
         {
-            v["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation;
-            v["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = NullSiVide(d.Courriel);
-            v["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = NullSiVide(d.BlocAdresse);
-            v["DMNED_CODE_ENTITE_DESTINATAIRE"] = NullSiVide(d.CodeEntite);
-            v["DMNED_VALEUR_ID_DESTINATAIRE"] = NullSiVide(d.ValeurId);
-            v["DMNED_NOM_COFFRE_FORT"] = NullSiVide(d.NomCoffre);
-            v["DMNED_AGRAFAGE"] = false;                                                          // &= memeDestinataire (:4309)
+            v["NomDestinataire"] = d.Designation;
+            v["CourrielDestinataire"] = NullSiVide(d.Courriel);
+            v["BlocAdresse"] = NullSiVide(d.BlocAdresse);
+            v["EntiteDestinataire"] = NullSiVide(d.CodeEntite);
+            v["ValeurDestinataire"] = NullSiVide(d.ValeurId);
+            v["NomCoffre"] = NullSiVide(d.NomCoffre);
+            v["EstAgrafee"] = false; // &= memeDestinataire (:4309)
         }
-        if (d.NomCoffre.Trim().Length == 0) { v["DMNED_ENVOI_AU_COFFRE"] = false; v["DMNED_CODE_CFECP"] = null; }   // :4339-4344
+        if (d.NomCoffre.Trim().Length == 0) { v["EstEnvoyeeAuCoffre"] = false; v["CodePieceCoffre"] = null; } // :4339-4344
         // SauveIEdition : ni coffre coche, ni nom ni nature ; le courriel a la validation ; l'agent.
-        if (v.GetValueOrDefault("DMNED_ENVOI_AU_COFFRE") is not true)
+        if (v.GetValueOrDefault("EstEnvoyeeAuCoffre") is not true)
         {
-            v["DMNED_ENVOI_AU_COFFRE"] = false;
-            v["DMNED_NOM_COFFRE_FORT"] = null;
-            v["DMNED_CODE_CFECP"] = null;
+            v["EstEnvoyeeAuCoffre"] = false;
+            v["NomCoffre"] = null;
+            v["CodePieceCoffre"] = null;
         }
-        v["DMNED_MAIL_ENVOYE_VALIDATION"] = false;
-        v["DMNED_INTERLOCUTEUR"] = compte;
-        v["DMNED_UTILISATEUR"] = compte;
+        v["EstCourrielALaValidation"] = false;
+        v["CreePar"] = compte;
     }
 
     /// <summary>Un destinataire tel que le doublon le compare : designation, bloc d'adresse, code et valeur d'entite ; le document interne
@@ -607,55 +606,39 @@ internal static class EcrivainEditionsAttente
         if (idDemande is null) return presentes;
         string C(string colonne) => colonnes.Contains(colonne) ? colonne : $"NULL AS {colonne}";
         await using var r = await geste.LireAsync($"""
-            SELECT DMNED_ID_DMNED, DMNED_LIBELLE_DOCUMENT, {C("DMNED_CODE_ENTITE_SOURCE")}, {C("DMNED_VALEUR_ID_SOURCE")}, DMNED_DESIGNATION_DESTINATAIRE,
-                   {C("DMNED_BLOC_ADRESSE_DESTINATAIRE")}, {C("DMNED_CODE_ENTITE_DESTINATAIRE")}, {C("DMNED_VALEUR_ID_DESTINATAIRE")}
-            FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @demande {(colonnes.Contains("DMNED_ID_DMNED_REEDITEE") ? "AND DMNED_ID_DMNED_REEDITEE IS NULL" : "")}
+            SELECT Id, LibelleDocument, {C("EntiteSource")}, {C("ValeurSource")}, NomDestinataire,
+                   {C("BlocAdresse")}, {C("EntiteDestinataire")}, {C("ValeurDestinataire")}
+            FROM edi.Edition WHERE IdDemande = @demande {(colonnes.Contains("IdEditionRefaite") ? "AND IdEditionRefaite IS NULL" : "")}
             """, ct, new SqlParameter("@demande", idDemande));
         while (await r.ReadAsync(ct))
         {
-            if (retirees.Contains(Convert.ToInt32(r["DMNED_ID_DMNED"], CultureInfo.InvariantCulture))) continue;
+            if (retirees.Contains(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture))) continue;
             string T(string colonne) => FormeLigne.Texte(r, colonne);
-            presentes.Add(string.Join('\u001f', T("DMNED_LIBELLE_DOCUMENT"), T("DMNED_CODE_ENTITE_SOURCE"), T("DMNED_VALEUR_ID_SOURCE"),
-                CleDestinataire(T("DMNED_DESIGNATION_DESTINATAIRE"), T("DMNED_BLOC_ADRESSE_DESTINATAIRE"), T("DMNED_CODE_ENTITE_DESTINATAIRE"),
-                                T("DMNED_VALEUR_ID_DESTINATAIRE"))));
+            presentes.Add(string.Join('\u001f', T("LibelleDocument"), T("EntiteSource"), T("ValeurSource"),
+                CleDestinataire(T("NomDestinataire"), T("BlocAdresse"), T("EntiteDestinataire"),
+                                T("ValeurDestinataire"))));
         }
         return presentes;
     }
 
     /// <summary>
-    /// DemandeEdition.SupprimerEdition (DemandeEdition.cs:4501-4531), dans son ordre (en-tete, [RET]) : la copie dans
-    /// v2.DEMANDE_EDITION_SUPPRIMEE, les reeditees detachees, l'historique, les impressions supplementaires, les evenements, puis
+    /// DemandeEdition.SupprimerEdition (DemandeEdition.cs:4501-4531), dans son ordre (en-tete, [RET]) : la ligne entiere dans
+    /// soc.LigneSupprimee, les reeditees detachees, l'historique, les impressions supplementaires, les evenements, puis
     /// l'edition. Chaque table est cherchee avant d'y ecrire. Joue aussi par le suivi des documents produits (SED-003, Serveur/Socle/Editions/Suivi).
     /// </summary>
     internal static async Task SupprimerAsync(GesteEnCours geste, int id, HashSet<string> colonnesEdition, CancellationToken ct)
     {
         var parametre = () => new SqlParameter("@id", id);
-        var supprimee = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_SUPPRIMEE", ct);
-        if (supprimee.Contains("DMNES_ID_DMNES") && await LigneAsync(geste, id, ct) is { } ligne)
-        {
-            var copie = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (colonne, valeur) in ligne)
-                if (colonne.StartsWith("DMNED_", StringComparison.OrdinalIgnoreCase) && supprimee.Contains("DMNES_" + colonne[6..]))
-                    copie["DMNES_" + colonne[6..]] = valeur;
-            copie["DMNES_ID_DMNED"] = id;
-            copie.Remove("DMNES_ID_DMNES");
-            if (supprimee.Contains("DMNES_DATE_SUPPRESSION")) copie["DMNES_DATE_SUPPRESSION"] = geste.Maintenant;
-            if (supprimee.Contains("DMNES_AUTEUR_SUPPRESSION")) copie["DMNES_AUTEUR_SUPPRESSION"] = geste.Agent.CompteWindows;
-            if (supprimee.Contains("DMNES_ETAT_EMISSION") && copie.GetValueOrDefault("DMNES_ETAT_EMISSION") is null) copie["DMNES_ETAT_EMISSION"] = "E";
-            await geste.InsererAsync("v2.DEMANDE_EDITION_SUPPRIMEE", "DMNES_ID_DMNES", copie, ct);
-        }
-        if (colonnesEdition.Contains("DMNED_ID_DMNED_REEDITEE"))
-            await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMNED_REEDITEE = NULL WHERE DMNED_ID_DMNED_REEDITEE = @id", ct, parametre());
-        foreach (var (table, colonne) in new[] { ("DEMANDE_EDITION_HISTO", "DMNEH_ID_DMNED"), ("DEMANDE_EDITION_EMAIL_HISTO", "DMEEH_ID_DMNED"),
-                                                 ("DEMANDE_EDITION_IMPRESSION_SUPPLEMENTAIRE", "DMNEI_ID_DMNED") })
-            if ((await EditionsV2.ColonnesAsync(geste, "v2." + table, ct)).Contains(colonne))
-                await geste.EcrireAsync($"DELETE FROM v2.{table} WHERE {colonne} = @id", ct, parametre());
+        await geste.RangerSupprimeeAsync("edi.Edition", id, ct);
+        await geste.EcrireAsync("UPDATE edi.Edition SET IdEditionRefaite = NULL WHERE IdEditionRefaite = @id", ct, parametre());
+        await geste.EcrireAsync("DELETE FROM edi.EditionSuivi WHERE IdEdition = @id", ct, parametre());
+        await geste.EcrireAsync("DELETE FROM edi.EditionCourriel WHERE IdEdition = @id", ct, parametre());
         if ((await EditionsV2.ColonnesAsync(geste, "v2.JOURNAL_EVENEMENT", ct)) is var journal
             && new[] { "JREVT_NOM_TABLE", "JREVT_CHAMP_CLE", "JREVT_VALEUR_CLE" }.All(journal.Contains))
             await geste.EcrireAsync("""
                 DELETE FROM v2.JOURNAL_EVENEMENT WHERE JREVT_NOM_TABLE = 'DEMANDE_EDITION' AND JREVT_CHAMP_CLE = 'DMNED_ID_DMNED' AND JREVT_VALEUR_CLE = @valeur
                 """, ct, new SqlParameter("@valeur", Texte(id)));
-        await geste.EcrireAsync("DELETE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ct, parametre());
+        await geste.EcrireAsync("DELETE FROM edi.Edition WHERE Id = @id", ct, parametre());
     }
 
     /// <summary>L'edition <paramref name="id"/>, verrouillee ; null si la file ne la porte pas. Imprimante et lot : ceux que la lecture
@@ -666,22 +649,22 @@ internal static class EcrivainEditionsAttente
         if (!await r.ReadAsync(ct)) return null;
         string T(string colonne) => FormeLigne.Texte(r, colonne);
         bool Coche(string colonne) => r[colonne] is bool b && b;
-        var groupe = T("DMNED_NUM_GROUPE");
-        var document = T("DMNED_LIBELLE_DOCUMENT");
+        var groupe = T("NumeroGroupe");
+        var document = T("LibelleDocument");
         return new Edition(id, r["DMND_ID_DSRCS"] is DBNull ? null : Convert.ToInt32(r["DMND_ID_DSRCS"], CultureInfo.InvariantCulture),
-            T("DMNED_PHASE_TRAITEMENT"), document.Length > 0 ? document : $"Édition {id}", T("DMNED_DESIGNATION_DESTINATAIRE"), groupe,
-            T("DMNED_LOT") is { Length: > 0 } lot ? lot : T("GPIMP_NOM_LOT"),
-            groupe.Length > 0 && T("GPIMP_NOM_IMPRIMANTE") is { Length: > 0 } duGroupe ? duGroupe : T("DMNED_IMPRIMANTE"),
-            Coche("DMNED_IMPRESSION"),
-            r["DMNED_NOMBRE_EXEMPLAIRE"] is DBNull ? null : Convert.ToInt32(r["DMNED_NOMBRE_EXEMPLAIRE"], CultureInfo.InvariantCulture),
-            Coche("DMNED_ENVOI_AU_COFFRE"), T("DMNED_NOM_COFFRE_FORT"), Coche("DMNED_ENVOI_PAR_MAIL"), T("DMNED_ADRESSE_MAIL_DESTINATAIRE"),
-            T("DMNED_EMAIL_TYPE"), Coche("TRIBUNAL"));
+            T("Etat"), document.Length > 0 ? document : $"Édition {id}", T("NomDestinataire"), groupe,
+            T("NomFile") is { Length: > 0 } lot ? lot : T("LotDuGroupe"),
+            groupe.Length > 0 && T("ImprimanteDuGroupe") is { Length: > 0 } duGroupe ? duGroupe : T("NomImprimante"),
+            Coche("EstImprimee"),
+            r["NombreExemplaires"] is DBNull ? null : Convert.ToInt32(r["NombreExemplaires"], CultureInfo.InvariantCulture),
+            Coche("EstEnvoyeeAuCoffre"), T("NomCoffre"), Coche("EstEnvoyeeParCourriel"), T("CourrielDestinataire"),
+            T("TypeCourriel"), Coche("TRIBUNAL"));
     }
 
-    /// <summary>Toute la ligne v2.DEMANDE_EDITION <paramref name="id"/>, colonne par colonne (NULL : null) ; null si elle n'existe pas.</summary>
+    /// <summary>Toute la ligne edi.Edition <paramref name="id"/>, colonne par colonne (NULL : null) ; null si elle n'existe pas.</summary>
     internal static async Task<Dictionary<string, object?>?> LigneAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@id", id));
+        await using var r = await geste.LireAsync("SELECT * FROM edi.Edition WHERE Id = @id", ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         var ligne = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < r.FieldCount; i++) ligne[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
@@ -704,11 +687,11 @@ internal static class EcrivainEditionsAttente
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;
     }
 
-    /// <summary>Le texte de la colonne <paramref name="colonne"/> (un nom de colonne de v2.DEMANDE_EDITION, jamais une saisie) de
+    /// <summary>Le texte de la colonne <paramref name="colonne"/> (un nom de colonne de edi.Edition, jamais une saisie) de
     /// l'edition <paramref name="id"/> ; vide si NULL.</summary>
     private static async Task<string> TexteAsync(GesteEnCours geste, string colonne, int id, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync($"SELECT {colonne} FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ct, new SqlParameter("@id", id));
+        await using var r = await geste.LireAsync($"SELECT {colonne} FROM edi.Edition WHERE Id = @id", ct, new SqlParameter("@id", id));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToString(r.GetValue(0), CultureInfo.InvariantCulture) ?? "" : "";
     }
 

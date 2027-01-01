@@ -250,7 +250,7 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
     {
         var (from, where) = Versions(c, ids);
         return $"""
-            SELECT v.Id AS Id, ISNULL(v.CodeArticle, '') AS Code, ISNULL(v.Libelle, '') AS Libelle,
+            SELECT v.Id, ISNULL(v.CodeArticle, '') AS Code, ISNULL(v.Libelle, '') AS Libelle,
                    ISNULL(v.TypeArticle, '') AS Type, x.PR_PRIX_UHT AS Ht, x.PR_MT_TVA AS Tva, x.PR_MT_TTC AS Ttc, x.PR_TX_BASE AS TauxBase
             FROM {from}
             WHERE {where}
@@ -283,8 +283,8 @@ internal sealed class LecteurEditionTarifs : IRechercheEcran
                    CAST(chv.PrixUnitaire * ch.Q AS decimal(13, 3)) AS CH_PRIX_UHT, ISNULL(ch.Type, '') AS CH_TYPE_ARTICLE,
                    CAST('19000101' AS datetime) AS CH_DATE_APPLICATION, ISNULL(ch.Statut, '') AS CH_STATUT, ISNULL(ch.Code, '') AS CH_CODE_ARTICLE_GREFFE
             FROM {from}
-            OUTER APPLY (SELECT kf.CodeArticle AS CodeRig, kf.CodeArticle AS Code, kf.Libelle AS Libelle, kf.TypeArticle AS Type,
-                                kf.Statut AS Statut, ISNULL(kc.Quantite, 1) AS Q, kc.Ordre AS Classement,
+            OUTER APPLY (SELECT kf.CodeArticle AS CodeRig, kf.CodeArticle AS Code, kf.Libelle, kf.TypeArticle AS Type,
+                                kf.Statut, ISNULL(kc.Quantite, 1) AS Q, kc.Ordre AS Classement,
                                 ROW_NUMBER() OVER (PARTITION BY kf.CodeArticle ORDER BY kc.Ordre, kf.DateApplication DESC) AS n
                          {CompositionRetenue("v.Id")}) AS ch
             OUTER APPLY {EnVigueur("ch.Code")} AS chv

@@ -182,20 +182,20 @@ internal static class RelancesSurveillancesV2
     /// RelancesRsurv.CourrierAsync vient d'ecrire pour la demande fille (GenererLesEditionsRelance).</summary>
     private static async Task CompleterCourrierAsync(GesteEnCours geste, int idFille, DestinataireDossierV2.Destinataire d, int? idDivergence, bool recommande, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
         var affectations = new List<(string Colonne, object Valeur)>
         {
-            ("DMNED_DESIGNATION_DESTINATAIRE", d.Designation), ("DMNED_BLOC_ADRESSE_DESTINATAIRE", d.Bloc),
+            ("NomDestinataire", d.Designation), ("BlocAdresse", d.Bloc),
         };
-        if (idDivergence is { } divergence) affectations.AddRange([("DMNED_CODE_ENTITE_SOURCE", "DIVERGENCE"), ("DMNED_VALEUR_ID_SOURCE", divergence.ToString(CultureInfo.InvariantCulture)), ("DMNED_LES_NUMEROS", DBNull.Value)]);
-        if (recommande) affectations.Add(("DMNED_MODE_ENVOI", 64));
-        await AffecterAsync(geste, "DMNED_ID_DMND = @cle", idFille, affectations.Where(a => colonnes.Contains(a.Colonne)).ToList(), ct);
+        if (idDivergence is { } divergence) affectations.AddRange([("EntiteSource", "DIVERGENCE"), ("ValeurSource", divergence.ToString(CultureInfo.InvariantCulture)), ("Numeros", DBNull.Value)]);
+        if (recommande) affectations.Add(("ModeEnvoi", 64));
+        await AffecterAsync(geste, "IdDemande = @cle", idFille, affectations.Where(a => colonnes.Contains(a.Colonne)).ToList(), ct);
     }
 
     private static async Task AffecterAsync(GesteEnCours geste, string condition, int cle, IReadOnlyList<(string Colonne, object Valeur)> affectations, CancellationToken ct)
     {
         if (affectations.Count == 0) return;
-        await geste.EcrireAsync($"UPDATE v2.DEMANDE_EDITION SET {string.Join(", ", affectations.Select((a, i) => $"{a.Colonne} = @v{i}"))} WHERE {condition}", ct,
+        await geste.EcrireAsync($"UPDATE edi.Edition SET {string.Join(", ", affectations.Select((a, i) => $"{a.Colonne} = @v{i}"))} WHERE {condition}", ct,
             [new SqlParameter("@cle", cle), .. affectations.Select((a, i) => new SqlParameter($"@v{i}", a.Valeur))]);
     }
 
@@ -203,10 +203,10 @@ internal static class RelancesSurveillancesV2
     /// (OPE_TABLOT2._CreerLRARRig) ; l'imprime de La Poste, lui, n'est pas garde (« edition.IsImprimeLRAR && edition.IsFileAMI », OPE_TABLOT2.cs:422). LrarEnvoi reprend ce numero.</summary>
     private static async Task<string?> RecommandeDePlieuseAsync(GesteEnCours geste, int idFille, CancellationToken ct)
     {
-        var id = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT MAX(DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @f", ct, new SqlParameter("@f", idFille)), CultureInfo.InvariantCulture);
+        var id = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT MAX(Id) FROM edi.Edition WHERE IdDemande = @f", ct, new SqlParameter("@f", idFille)), CultureInfo.InvariantCulture);
         var numero = $"EDT{id:D10}";
         await geste.EcrireAsync("INSERT INTO edi.LettreRecommandee (Numero, TypeLettre) VALUES (@n, 'CIPREMIUM_LRAR')", ct, new SqlParameter("@n", numero));
-        await AffecterAsync(geste, "DMNED_ID_DMNED = @cle", id, [("DMNED_NUM_LRAR", numero)], ct);
+        await AffecterAsync(geste, "Id = @cle", id, [("NumeroRecommande", numero)], ct);
         return numero;
     }
 
@@ -216,14 +216,14 @@ internal static class RelancesSurveillancesV2
     {
         var parametre = await EditionsV2.ParametreAsync(geste, "JLRAR", ct);
         if (parametre is null || await RelancesRsurv.EditionAsync(geste, idFille, "JLRAR", "", "DOSSIER_RCS", idDossier.ToString(CultureInfo.InvariantCulture), file, d.Designation, ct, d.Bloc) is null) return null;
-        var id = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT MAX(DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @f", ct, new SqlParameter("@f", idFille)), CultureInfo.InvariantCulture);
+        var id = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT MAX(Id) FROM edi.Edition WHERE IdDemande = @f", ct, new SqlParameter("@f", idFille)), CultureInfo.InvariantCulture);
         var lrar = await EditionsRcsV2.NumeroLrarAsync(geste, ct);
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        var affectations = new List<(string Colonne, object Valeur)> { ("DMNED_LIBELLE_DOCUMENT", $"Imprimé LR La Poste - Dossier {numero}, surveillance {nature}") };
-        if (await RelancesRsurv.Scalaire(geste, "SELECT PRMED_IMPRESSION FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'JLRAR'", ct) is bool impression) affectations.Add(("DMNED_IMPRESSION", impression));
-        if (idDivergence is { } divergence) affectations.AddRange([("DMNED_CODE_ENTITE_SOURCE", "DIVERGENCE"), ("DMNED_VALEUR_ID_SOURCE", divergence.ToString(CultureInfo.InvariantCulture))]);
-        if (lrar is not null) affectations.Add(("DMNED_NUM_LRAR", lrar));
-        await AffecterAsync(geste, "DMNED_ID_DMNED = @cle", id, affectations.Where(a => colonnes.Contains(a.Colonne)).ToList(), ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
+        var affectations = new List<(string Colonne, object Valeur)> { ("LibelleDocument", $"Imprimé LR La Poste - Dossier {numero}, surveillance {nature}") };
+        if (await RelancesRsurv.Scalaire(geste, "SELECT EstImprime FROM edi.ModeleEdition WHERE Code = 'JLRAR'", ct) is bool impression) affectations.Add(("EstImprimee", impression));
+        if (idDivergence is { } divergence) affectations.AddRange([("EntiteSource", "DIVERGENCE"), ("ValeurSource", divergence.ToString(CultureInfo.InvariantCulture))]);
+        if (lrar is not null) affectations.Add(("NumeroRecommande", lrar));
+        await AffecterAsync(geste, "Id = @cle", id, affectations.Where(a => colonnes.Contains(a.Colonne)).ToList(), ct);
         return lrar;
     }
 

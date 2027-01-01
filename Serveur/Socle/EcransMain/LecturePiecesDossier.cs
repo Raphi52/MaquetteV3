@@ -99,7 +99,7 @@ public static class LecturePiecesDossier
         LEFT JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
         LEFT JOIN rcs.TypeLiasse AS t ON t.Code = c.TypeLiasse
         LEFT JOIN edi.Annonce AS b ON b.Id = a.IdAnnonceBodacc
-        OUTER APPLY (SELECT TOP (1) m.Nom AS Nom, mere.CodeFonction AS Mere FROM rcs.DemandeLiee AS m LEFT JOIN rcs.Demande AS mere ON mere.Id = m.IdDemandeMere
+        OUTER APPLY (SELECT TOP (1) m.Nom, mere.CodeFonction AS Mere FROM rcs.DemandeLiee AS m LEFT JOIN rcs.Demande AS mere ON mere.Id = m.IdDemandeMere
                      WHERE m.IdAction = a.Id AND m.CodeFonction = a.CodeProcessus ORDER BY m.Id) AS d
         WHERE a.IdDossier = @id
         ORDER BY i.DateFormalite DESC, i.NumeroChrono, i.Id, a.Id
@@ -149,22 +149,22 @@ public static class LecturePiecesDossier
             UNION SELECT d.Id FROM rcs.DemandeLiee AS d WHERE d.IdSurete IN {DebiteurDe})
         SELECT e.*, d.Id, d.NumeroDemande, d.IdAction AS DMND_ID_ACTRC, d.IdSurete AS DMND_ID_INSCR, d.NumeroLiaison AS DMND_NUM_LIAISON, d.Etat AS DMND_ETAT_DEMANDE, ISNULL(e.DateEdition, d.CreeLe) AS DateVged,
                f.CategorieGed, ISNULL(c.CTGVG_GROUPE, f.CategorieGed) AS Groupe, c.CTGVG_NOM_DOSSIER, f.Libelle AS Traitement
-        FROM (SELECT x.DMNED_ID_DMND AS IdDemande, x.DMNED_ID_DMNED AS IdEdition, 0 AS Ligne, 0 AS Vdas, CONCAT(x.DMNED_LIBELLE_SOURCE, ' ', x.DMNED_LIBELLE_DOCUMENT) AS Libelle,
-                     x.DMNED_DATE_PRE_GENERATION AS DateEdition, x.DMNED_DESIGNATION_DESTINATAIRE AS Destinataire, g.GDRG_EXTENSION AS Extension, g.GDRG_NB_PAGE AS Pages,
-                     CASE WHEN x.DMNED_NUM_DOCUMENT_EDITION IS NULL OR g.GDRG_FICHIER IS NOT NULL OR g.GDRG_FICHIER_PDF IS NOT NULL THEN 1 ELSE 0 END AS EnBase, g.GDRG_GUID_VIDIGED AS Guid
-              FROM v2.DEMANDE_EDITION AS x
-              LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.DMNED_NUM_DOCUMENT_EDITION
-              WHERE x.DMNED_ID_DMND IN (SELECT Id FROM demandes)
+        FROM (SELECT x.IdDemande, x.Id AS IdEdition, 0 AS Ligne, 0 AS Vdas, CONCAT(x.LibelleSource, ' ', x.LibelleDocument) AS Libelle,
+                     x.PreGenereeLe AS DateEdition, x.NomDestinataire AS Destinataire, g.GDRG_EXTENSION AS Extension, g.GDRG_NB_PAGE AS Pages,
+                     CASE WHEN x.NumeroDocument IS NULL OR g.GDRG_FICHIER IS NOT NULL OR g.GDRG_FICHIER_PDF IS NOT NULL THEN 1 ELSE 0 END AS EnBase, g.GDRG_GUID_VIDIGED AS Guid
+              FROM edi.Edition AS x
+              LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.NumeroDocument
+              WHERE x.IdDemande IN (SELECT Id FROM demandes)
               UNION ALL
-              SELECT y.LGEDT_ID_DMND, y.LGEDT_ID_LGEDT, 1, ISNULL(CONVERT(int, m.R_CODEMODELE_VDAS), 0),
-                     CASE WHEN y.LGEDT_CODE_MODELE_DOC = 'MOF_PC' THEN 'Modification d''office PC' ELSE ISNULL(m.R_CODEMODELE_LIBELLE_ECRAN, y.LGEDT_CODE_MODELE_DOC) END,
-                     y.LGEDT_DATE_EDT, n.INFDS_NOM_DESTINATAIRE, NULL, NULL, 0, y.LGEDT_VIDIGED_DOCUMENT_GUID
-              FROM v2.LIGNE_EDITION AS y
-              LEFT JOIN v2.CODE_MODELE_DOC AS m ON m.R_CODEMODELE_VALEUR = y.LGEDT_CODE_MODELE_DOC
-              LEFT JOIN v2.INFO_DESTINATAIRE AS n ON n.INFDS_ID_INFDS = y.LGEDT_ID_INFDS
-              WHERE y.LGEDT_ID_DMND IN (SELECT Id FROM demandes)
-                AND NOT (y.LGEDT_CODE_MODELE_DOC IN ('{string.Join("', '", ModelesLotUn.ALaDemande.Keys)}')
-                         AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS z WHERE z.DMNED_ID_DMND = y.LGEDT_ID_DMND AND z.DMNED_CODE_MAQUETTE = y.LGEDT_CODE_MODELE_DOC))) AS e
+              SELECT y.IdDemande, y.Id, 1, ISNULL(CONVERT(int, m.R_CODEMODELE_VDAS), 0),
+                     CASE WHEN y.CodeModele = 'MOF_PC' THEN 'Modification d''office PC' ELSE ISNULL(m.R_CODEMODELE_LIBELLE_ECRAN, y.CodeModele) END,
+                     y.EditeeLe, n.Nom, NULL, NULL, 0, y.GuidDocument
+              FROM edi.LigneEdition AS y
+              LEFT JOIN v2.CODE_MODELE_DOC AS m ON m.R_CODEMODELE_VALEUR = y.CodeModele
+              LEFT JOIN edi.DestinataireEdition AS n ON n.Id = y.IdDestinataire
+              WHERE y.IdDemande IN (SELECT Id FROM demandes)
+                AND NOT (y.CodeModele IN ('{string.Join("', '", ModelesLotUn.ALaDemande.Keys)}')
+                         AND EXISTS (SELECT 1 FROM edi.Edition AS z WHERE z.IdDemande = y.IdDemande AND z.CodeMaquette = y.CodeModele))) AS e
         JOIN rcs.DemandeLiee AS d ON d.Id = e.IdDemande
         LEFT JOIN soc.Fonction AS f ON f.Code = d.CodeFonction
         LEFT JOIN v2.CATEGORIE_VGED AS c ON c.CTGVG_NOM_CAT_VGED = f.CategorieGed

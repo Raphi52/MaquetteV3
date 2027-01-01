@@ -58,7 +58,6 @@ internal static partial class BancLrar
             """);
         // Le classement de l'accusé dans l'affaire de son édition (LrarClassement.cs) : 1004, 1010 et 1011 viennent de l'instance 50.
         await Sql(v3.BaseG1, """
-            ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255);
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50), GDRG_EXTENSION varchar(10), GDRG_FICHIER varbinary(max), GDRG_FICHIER_PDF varbinary(max),
                 GDRG_NOM_FICHIER varchar(100), GDRG_REFERENCE varchar(100), GDRG_LOGIN_NT_ARCHIVAGE varchar(35), GDRG_DATE_ARCHIVAGE datetime, GDRG_DATE_FICHIER_PDF datetime, GDRG_GUID_VIDIGED uniqueidentifier);
             CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int IDENTITY PRIMARY KEY, VGIDX_LIBELLE varchar(200), VGIDX_EXTENSION varchar(10), VGIDX_DATE_RECEPTION datetime, VGIDX_NATURE_DOC varchar(50),
@@ -67,8 +66,8 @@ internal static partial class BancLrar
             """);
         await Sql(v3.BaseG1, """
             UPDATE jeu.InstanceV2 SET INSTN_NUM_ROLE='2026F00050' WHERE INSTN_ID_INSTN=50;
-            UPDATE v2.DEMANDE_EDITION SET DMNED_CODE_ENTITE_SOURCE='INSTANCE', DMNED_VALEUR_ID_SOURCE=50, DMNED_DESIGNATION_DESTINATAIRE='SOCIETE TEST' WHERE DMNED_NUM_LRAR IN ('EDT0000001010','EDT0000001011');
-            INSERT v2.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9004,'EDT0000001004','INSTANCE',50,'SOCIETE TEST');
+            UPDATE jeu.DemandeEditionV2 SET DMNED_CODE_ENTITE_SOURCE='INSTANCE', DMNED_VALEUR_ID_SOURCE=50, DMNED_DESIGNATION_DESTINATAIRE='SOCIETE TEST' WHERE DMNED_NUM_LRAR IN ('EDT0000001010','EDT0000001011');
+            INSERT jeu.DemandeEditionV2 (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9004,'EDT0000001004','INSTANCE',50,'SOCIETE TEST');
             """);
         var origine = heureDuJeu.Date.AddDays(-6);
         // Après la prise en charge à -72 h, de part et d'autre du délai de 48 h.
@@ -225,7 +224,7 @@ internal static partial class BancLrar
             INSERT rcs.Divergence (Id, IdDossier, Statut, Origine) VALUES (77, 400, 0, 'Signalement');
             SET IDENTITY_INSERT rcs.Divergence OFF;
             INSERT doc.Piece (IdDivergence, Ordre, TypePiece, NomFichier, EstDematerialisee, CreeLe) VALUES (77, 1, 'Synthese', 'synthese.pdf', 1, SYSDATETIME());
-            INSERT v2.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9003,'EDT0000001003','DIVERGENCE',77,'SOCIETE TEST');
+            INSERT jeu.DemandeEditionV2 (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9003,'EDT0000001003','DIVERGENCE',77,'SOCIETE TEST');
             """);
         var signalement = Pdf(1003, avis);
         var accuse = await Flux(1003, avis, signalement);
@@ -238,7 +237,7 @@ internal static partial class BancLrar
             WHERE p.IdDivergence=77 AND p.TypePiece='ARN_LRAR' AND p.Ordre=2 AND p.NomFichier='1003.pdf' AND p.EstDematerialisee=0 AND p.Taille=@octets
             """, ("@octets", signalement.Length)) is 1 && await Scalaire(v3.BaseG1, "SELECT COUNT(*) FROM doc.Piece") is 2 && await Scalaire(v3.BaseG1, "SELECT COUNT(*) FROM v2.VIDIGED_INDEX") is 3,
             "LRAR : l'accusé d'un signalement de divergence est sa deuxième pièce, son fichier est dans le dossier du registre, rien dans la GED judiciaire");
-        await Sql(v3.BaseG1, "DELETE v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED=9003");
+        await Sql(v3.BaseG1, "DELETE jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED=9003");
 
         // V2 ae2c2f5fe : une date de réception saisie par un agent (LRARI_UTIL_MODIF) fait foi, l'accusé classé ensuite ne la remplace pas.
         // Jumeau : 1007, déjà datée sans agent, prend la date de l'accusé.
@@ -249,7 +248,7 @@ internal static partial class BancLrar
                 """, ("@depot", origine), ("@date", distribution));
             await Sql(m.BaseG1, $"UPDATE {m.Lettres} SET LRARI_UTIL_MODIF='AGENT' WHERE LRARI_ID_ENVELOPPE=1001");
         }
-        await Sql(v3.BaseG1, "INSERT v2.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9007,'EDT0000001007','INSTANCE',50,'SOCIETE TEST')");
+        await Sql(v3.BaseG1, "INSERT jeu.DemandeEditionV2 (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_CODE_ENTITE_SOURCE,DMNED_VALEUR_ID_SOURCE,DMNED_DESIGNATION_DESTINATAIRE) VALUES (9007,'EDT0000001007','INSTANCE',50,'SOCIETE TEST')");
         var saisie = await LettreTexte(v2, G1, 1001);
         await Flux(1001, avis, Pdf(1001, avis));
         await Flux(1007, avis, Pdf(1007, avis));
@@ -258,7 +257,7 @@ internal static partial class BancLrar
             && await LettreTexte(v2, G1, 1007) == await LettreTexte(v3, G1, 1007)
             && (await LettreTexte(v3, G1, 1007)).StartsWith(distribution.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal),
             "LRAR : une date de réception saisie par un agent reste, l'accusé remplace celle de La Poste, dans les deux mondes");
-        await Sql(v3.BaseG1, "DELETE v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN (9004,9007)");
+        await Sql(v3.BaseG1, "DELETE jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED IN (9004,9007)");
     }
 
     private static byte[] Pdf(int env, string nature)

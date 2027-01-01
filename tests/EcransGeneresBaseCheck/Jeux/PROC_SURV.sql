@@ -77,9 +77,9 @@ SELECT v.*, 'Nature' FROM (VALUES
     (1430319, 'SPERT', 'RSURV', NULL, 'CritereRecherche', 'TypeDossier', 'B,C,D'),
     -- La relance 1 de S123-125 part en recommande dans RIG_DEV (resultats.txt Q1 : S123-125|RSURV|Metier|TypeRelance|1|A) : refusee par la console.
     (1430320, 'S123-125', 'RSURV', 1, 'Metier', 'TypeRelance', 'A')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, TypeParametre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP, PRMED_TYPE_GENERATION)
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP, PRMED_TYPE_GENERATION)
 VALUES ('SURV_REGUL_123100', N'Courrier de régularisation du banc 43', 1, 0, NULL, 'FUSION_RIG');
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
 VALUES ('LRNJUGCOM_1_LIST_IMP', N'Liste des dossiers relancés du banc 43', N'Liste dossiers relance juge commis', 'LOT2_LST_DOSS_BANC43', 'FUSION_ASPOSE');
 -- Les formes juridiques de SPERT : la requete retient DCA_OBLIGATOIRE 1 ou 2 (et 3 sans associe) ; SCI43 (0) est le jumeau ecarte.
 IF NOT EXISTS (SELECT 1 FROM ref.FormeJuridique WHERE Code = 'SAS43')

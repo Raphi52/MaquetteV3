@@ -514,12 +514,12 @@ internal sealed class EcrivainConsoleSurveillances : IEcrivainEcran
             var ecrit = await RelancesRsurv.EditionAsync(geste, idDemande, code.Trim(), $" {r.S.Nature}", "DOSSIER_RCS", d.Id.ToString(CultureInfo.InvariantCulture),
                 file, destinataire.Designation, ct, destinataire.Bloc);
             if (ecrit is null) return;
-            var id = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT MAX(DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @dem", ct,
+            var id = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT MAX(Id) FROM edi.Edition WHERE IdDemande = @dem", ct,
                 new SqlParameter("@dem", idDemande)), CultureInfo.InvariantCulture);
             await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE_EDITION SET DMNED_LIBELLE_SOURCE = @source, DMNED_IMPRESSION = @impression, DMNED_NOMBRE_EXEMPLAIRE = @nombre,
-                       DMNED_LIBELLE_DOCUMENT = ISNULL(@libelle, DMNED_LIBELLE_DOCUMENT)
-                WHERE DMNED_ID_DMNED = @id
+                UPDATE edi.Edition SET LibelleSource = @source, EstImprimee = @impression, NombreExemplaires = @nombre,
+                       LibelleDocument = ISNULL(@libelle, LibelleDocument)
+                WHERE Id = @id
                 """, ct, new SqlParameter("@source", d.Numero), new SqlParameter("@impression", nb > 0), new SqlParameter("@nombre", (short)(nb == 0 ? 1 : nb)),
                 new SqlParameter("@libelle", (object?)libelle ?? DBNull.Value), new SqlParameter("@id", id));
             ecrites.Add(libelle ?? ecrit);

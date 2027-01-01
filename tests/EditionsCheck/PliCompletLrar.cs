@@ -18,15 +18,15 @@ internal static partial class Programme
                 Parametres = new() { ["CODE_MAQUETTE"] = Notification, ["CODE_PROCESSUS"] = "EDIT_EPI",
                     ["TYPE_DOCUMENT"] = "NOTIF", ["MODE_ENVOI"] = mode == 64 ? "LRAR" : "SIMPLE" }
             };
-            lettre.Colonnes["DMNED_MODE_ENVOI"] = mode;
+            lettre.Colonnes["ModeEnvoi"] = mode;
             var facture = new Edition { Impression = true, TypeGeneration = "RIG_LOT_UN" };
-            facture.Colonnes["DMNED_CODE_MAQUETTE"] = Facture.Maquette;
+            facture.Colonnes["CodeMaquette"] = Facture.Maquette;
             var x = new Intercalage(new(new(1, Guid.NewGuid(), "pdf", "Test", ""), null, "NORMAL", "NORMAL", null,
                 true, false, new("TEST", false, facture), null, null, new Dictionary<(string Genre, string Valeur), DateTime>(), DateTime.Today, true), null);
             var ordre = Ordonner([lettre], [new('D', "D", "", "", true)], new(), x);
             Exiger(ordre.Count == 3 && ordre[0] == lettre && x.Ged.ContainsKey(ordre[1]) && ordre[2] == facture
-                && ordre.All(e => Equals(e.Colonnes.GetValueOrDefault("DMNED_MODE_ENVOI"), mode))
-                && Equals(ordre[1].Colonnes["DMNED_PHASE_TRAITEMENT"], mode == 64 ? "C" : "E")
+                && ordre.All(e => Equals(e.Colonnes.GetValueOrDefault("ModeEnvoi"), mode))
+                && Equals(ordre[1].Colonnes["Etat"], mode == 64 ? "C" : "E")
                 && x.Notifications.Count == (mode == 64 ? 2 : 0),
                 $"ORDOSIGN synthétique, mode {mode} : lettre, scan, facture dans cet ordre, scan en {(mode == 64 ? "C" : "E")}");
         }
@@ -152,8 +152,8 @@ internal static partial class Programme
                 Impression = true, TypeGeneration = "RIG_LOT_UN", LibelleImpose = "Facture",
                 Parametres = new() { ["CODE_ENTITE_SOURCE"] = "INSTANCE", ["VALEUR_ENTITE_SOURCE"] = instance }
             };
-            facture.Colonnes["DMNED_CODE_MAQUETTE"] = Facture.Maquette;
-            facture.Colonnes["DMNED_CODE_PROCESSUS"] = "FACT";
+            facture.Colonnes["CodeMaquette"] = Facture.Maquette;
+            facture.Colonnes["CodeProcessus"] = "FACT";
             var x = new Intercalage(new(piece, "COPIE_CONFORME", "NORMAL", "NORMAL", null, true, false,
                 new(origine, false, facture), null, null, new Dictionary<(string Genre, string Valeur), DateTime>(), e.Creation, true), null);
             var lettre = modele.Copie();
@@ -177,8 +177,8 @@ internal static partial class Programme
         var ids = await Deposer(Signer);
         var passage = e.Creation.AddMonths(1);
         Exiger(ids.Count == 3 && await Nombre("""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='C' AND DMNED_MODE_ENVOI=64
-                AND DMNED_LOT='AMIJUD' AND (SELECT COUNT(*) FROM rec.AnnexeOrdonnance)=2
+            SELECT COUNT(*) FROM edi.Edition WHERE Etat='C' AND ModeEnvoi=64
+                AND NomFile='AMIJUD' AND (SELECT COUNT(*) FROM rec.AnnexeOrdonnance)=2
             """) == 3, "ORDOSIGN V3 : trois éditions liées avant production");
         async Task Refus(string motif)
         {
@@ -186,7 +186,7 @@ internal static partial class Programme
             Exiger(b.Recus == 0 && b.Attente.Any(a => a.Contains(motif, StringComparison.OrdinalIgnoreCase))
                 && await Nombre("""
                     SELECT (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE)+(SELECT COUNT(*) FROM dbo.IMP_FICHIER)
-                         +(SELECT COUNT(*) FROM edi.LettreRecommandee WHERE IdEnveloppe IS NOT NULL)+(SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='E')
+                         +(SELECT COUNT(*) FROM edi.LettreRecommandee WHERE IdEnveloppe IS NOT NULL)+(SELECT COUNT(*) FROM edi.Edition WHERE Etat='E')
                     """) == 0, $"Pli synthétique refusé ({motif}), aucun fichier remis");
         }
         await Refus("scan judiciaire absent");
@@ -207,10 +207,10 @@ internal static partial class Programme
         {
             await lecture.OpenAsync();
             await using var cmd = new SqlCommand("""
-                SELECT e.DMNED_ID_DMNED, g.GDRG_FICHIER_PDF, g.GDRG_NB_PAGE, g.GDRG_NUM_DOCUMENT
-                FROM v2.DEMANDE_EDITION e JOIN v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT=e.DMNED_NUM_DOCUMENT_EDITION
-                WHERE e.DMNED_PHASE_TRAITEMENT='P' AND g.GDRG_DATE_FICHIER_PDF>g.GDRG_DATE_ARCHIVAGE
-                ORDER BY e.DMNED_ID_DMNED
+                SELECT e.Id, g.GDRG_FICHIER_PDF, g.GDRG_NB_PAGE, g.GDRG_NUM_DOCUMENT
+                FROM edi.Edition e JOIN v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT=e.NumeroDocument
+                WHERE e.Etat='P' AND g.GDRG_DATE_FICHIER_PDF>g.GDRG_DATE_ARCHIVAGE
+                ORDER BY e.Id
                 """, lecture);
             var liens = new HashSet<string>();
             await using var archive = await cmd.ExecuteReaderAsync();
@@ -231,13 +231,13 @@ internal static partial class Programme
         var produits = ChampsFacture(MotsPdf(pdf[2]), false);
         var ecarts = champs.Except(produits).Concat(produits.Except(champs)).Select(c => c.Champ).Distinct();
         Exiger(champs.SequenceEqual(produits), $"Facture 4427124 : {champs.Count} champs hors coupon, écarts [{string.Join(", ", ecarts)}]");
-        await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_BLOC_ADRESSE_DESTINATAIRE='TEST' WHERE DMNED_ID_DMNED={ids[1]}");
+        await Sql($"UPDATE edi.Edition SET BlocAdresse='TEST' WHERE Id={ids[1]}");
         await Refus("incomplète");
-        await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_BLOC_ADRESSE_DESTINATAIRE=@adresse WHERE DMNED_ID_DMNED={ids[1]}",
+        await Sql($"UPDATE edi.Edition SET BlocAdresse=@adresse WHERE Id={ids[1]}",
             new SqlParameter("@adresse", e.BlocAdresse));
         await Sql("""
-            CREATE TRIGGER v2.RefusRemise ON v2.DEMANDE_EDITION AFTER UPDATE AS
-            IF EXISTS (SELECT 1 FROM inserted WHERE DMNED_PHASE_TRAITEMENT='E' AND DMNED_CODE_MAQUETTE='FACT_3_IMP')
+            CREATE TRIGGER edi.RefusRemise ON edi.Edition AFTER UPDATE AS
+            IF EXISTS (SELECT 1 FROM inserted WHERE Etat='E' AND CodeMaquette='FACT_3_IMP')
                 THROW 51005,'Panne au dernier fichier du pli',1;
             """);
         var panne = false;
@@ -245,25 +245,25 @@ internal static partial class Programme
         catch (SqlException ex) when (ex.Number == 51005) { panne = true; }
         // Le numéro du pli, celui de sa lettre, est posé avant la mise sous pli (OPE_TABLOT2.cs:740-760) ; seule la remise lui donne son enveloppe.
         Exiger(panne && await Nombre($"""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='P' AND DMNED_NUM_LRAR='EDT{ids[0]:D10}'
+            SELECT COUNT(*) FROM edi.Edition WHERE Etat='P' AND NumeroRecommande='EDT{ids[0]:D10}'
              AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE) AND NOT EXISTS (SELECT 1 FROM dbo.IMP_FICHIER)
              AND NOT EXISTS (SELECT 1 FROM edi.LettreRecommandee WHERE IdEnveloppe IS NOT NULL)
             """) == 3, "Pli synthétique : panne au dernier fichier, trois éditions prêtes, aucune remise");
-        await Sql("DROP TRIGGER v2.RefusRemise");
+        await Sql("DROP TRIGGER edi.RefusRemise");
         var avant = await Deposer(Reediter);
         var bilan = await Task.WhenAll(envoi.PasserAsync(passage, default), envoi.PasserAsync(passage, default));
         var apres = await Deposer(Reediter);
         var relance = await envoi.PasserAsync(passage, default);
         Exiger(bilan.Sum(b => b.Recus) == 1 && bilan.All(b => b.Attente.Count == 0) && relance is { Recus: 0, Attente.Count: 0 }
-            && await Nombre($"SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(",", avant.Concat(apres))}) AND DMNED_LOT IS NULL AND DMNED_NUM_LRAR IS NULL") == 6,
+            && await Nombre($"SELECT COUNT(*) FROM edi.Edition WHERE Id IN ({string.Join(",", avant.Concat(apres))}) AND NomFile IS NULL AND NumeroRecommande IS NULL") == 6,
             "Pli synthétique : deux passages concurrents, deux rééditions, relance, une remise");
         await using var remise = new SqlCommand("""
             SELECT f.IFIC_FICHIER_ID, f.IFIC_NUM_ORDRE, f.IFIC_NB_PAGE, f.IFIC_RECTO_VERSO, f.IFIC_FICHIER_PDF,
                    p.IENV_BLOC_ADRESSE, p.IENV_CIP_REF_CLIENT, p.IENV_NUM_DEMANDE
             FROM dbo.IMP_FICHIER f JOIN dbo.IMP_ENVELOPPE p ON p.IENV_ID_IMP_ENVELOPPE=f.IFIC_ID_IMP_ENVELOPPE
             JOIN edi.LettreRecommandee l ON l.IdEnveloppe=p.IENV_ID_IMP_ENVELOPPE
-            JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMNED=f.IFIC_FICHIER_ID AND e.DMNED_NUM_LRAR=l.Numero
-            WHERE e.DMNED_PHASE_TRAITEMENT='E' AND l.Numero=@numero AND l.TypeLettre='CIPREMIUM_LRAR'
+            JOIN edi.Edition e ON e.Id=f.IFIC_FICHIER_ID AND e.NumeroRecommande=l.Numero
+            WHERE e.Etat='E' AND l.Numero=@numero AND l.TypeLettre='CIPREMIUM_LRAR'
               AND p.IENV_NB_PAGES=6 AND p.IENV_NB_FEUILLE=4 AND p.IENV_AJOUTER_FEUILLE_DE_GARDE_ADRESSE=0
               AND p.IENV_CODE_PROSS='ORDOSIGN' AND p.IENV_NOM_FILE_RIG='AMIJUD' AND p.IENV_CODEGREFFE='3801'
               AND (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE)=1 AND (SELECT COUNT(*) FROM dbo.IMP_FICHIER)=3

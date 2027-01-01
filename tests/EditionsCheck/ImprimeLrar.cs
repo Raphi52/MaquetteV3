@@ -62,8 +62,8 @@ internal static partial class Programme
     {
         EtalonnerLecteur();
         // Attribution unique : la fabrication n'a pas tiré de second numéro.
-        var numero = await NumeroAttribueAsync(v3, "v2");
-        Exiger(numero.Length > 0 && numero == numeroAvant && numero == await NumeroAttribueAsync(v2, "dbo")
+        var numero = await NumeroAttribueAsync(v3, "SELECT NumeroRecommande FROM edi.Edition WHERE Id=@id");
+        Exiger(numero.Length > 0 && numero == numeroAvant && numero == await NumeroAttribueAsync(v2, "SELECT DMNED_NUM_LRAR FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED=@id")
                && await LignesLrarAsync(v3, numero) == 1,
             "LRAR 4435276 : numéro attribué inchangé après fabrication, identique à RIG_DEV, une seule ligne LRAR_INFOS");
 
@@ -89,7 +89,7 @@ internal static partial class Programme
     /// <summary>Ce que l'imprimé lit d'une procédure, recopié de RIG_DEV au modèle de la V3 ; tout le reste (maquette, greffe, références) est la base V3.</summary>
     private static readonly (string Table, string Requete)[] SourcesImprime =
     [
-        ("v2.DEMANDE_EDITION", "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0})"),
+        ("edi.Edition", "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0})"),
         ("pcol.Evenement", "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN (SELECT DMNED_VALEUR_ID_SOURCE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({0}))"),
         ("pcol.Instance", "SELECT i.* FROM dbo.INSTANCE i WHERE i.INSTN_ID_INSTN IN (SELECT v.EVNPR_ID_INSTN FROM dbo.EVENEMENT_PROCEDURE v JOIN dbo.DEMANDE_EDITION e ON e.DMNED_VALEUR_ID_SOURCE = v.EVNPR_NUMERO_SOURCE WHERE e.DMNED_ID_DMNED IN ({0}))"),
         ("pcol.ProcedureCollective", "SELECT p.* FROM dbo.PROCEDURE_COLLECTIVE p WHERE p.PRCLL_ID_PRCLL IN (SELECT COALESCE(i.INSTN_ID_PRCLL, v.EVNPR_ID_PRCLL) FROM dbo.EVENEMENT_PROCEDURE v JOIN dbo.DEMANDE_EDITION e ON e.DMNED_VALEUR_ID_SOURCE = v.EVNPR_NUMERO_SOURCE LEFT JOIN dbo.INSTANCE i ON i.INSTN_ID_INSTN = v.EVNPR_ID_INSTN WHERE e.DMNED_ID_DMNED IN ({0}))"),
@@ -331,11 +331,11 @@ internal static partial class Programme
                 + $"x {g.Min(h => h.X).ToString("0", CultureInfo.InvariantCulture)} à {g.Max(h => h.X).ToString("0", CultureInfo.InvariantCulture)}");
     }
 
-    private static async Task<string> NumeroAttribueAsync(SqlConnection cn, string schema)
+    private static async Task<string> NumeroAttribueAsync(SqlConnection cn, string requete)
     {
-        await using var cmd = new SqlCommand($"SELECT ISNULL(LTRIM(RTRIM(DMNED_NUM_LRAR)), '') FROM {schema}.DEMANDE_EDITION WHERE DMNED_ID_DMNED=@id", cn);
+        await using var cmd = new SqlCommand(requete, cn);
         cmd.Parameters.AddWithValue("@id", Imprime);
-        return (await cmd.ExecuteScalarAsync()) as string ?? "";
+        return (await cmd.ExecuteScalarAsync() as string)?.Trim() ?? "";
     }
 
     private static async Task<int> LignesLrarAsync(SqlConnection v3, string numero)

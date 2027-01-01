@@ -112,7 +112,7 @@ internal static partial class BancDemat
         await Sql(cn, """
             DECLARE @sql nvarchar(max) = N'';
             SELECT @sql += N'ALTER TABLE ' + OBJECT_SCHEMA_NAME(c.object_id) + N'.' + OBJECT_NAME(c.object_id) + N' ADD DEFAULT 0 FOR [' + c.name + N'];' FROM sys.columns c
-            WHERE c.object_id IN (OBJECT_ID('v2.DEMANDE_EDITION'), OBJECT_ID('v2.GED_RIG')) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.default_object_id = 0 AND TYPE_NAME(c.system_type_id) IN ('bit', 'int', 'smallint', 'tinyint');
+            WHERE c.object_id IN (OBJECT_ID('jeu.DemandeEditionV2'), OBJECT_ID('v2.GED_RIG')) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.default_object_id = 0 AND TYPE_NAME(c.system_type_id) IN ('bit', 'int', 'smallint', 'tinyint');
             EXEC (@sql);
             """);
         await PoserInscritAsync(cn, (await Scalaire(cn, "SELECT TOP (1) Id FROM rcs.Dossier WHERE Siren = '123456789'"))!, "ESSAI");
@@ -130,7 +130,7 @@ internal static partial class BancDemat
         exiger((await Preparer()).Contains("lettre") && Directory.GetFiles(sortie).Length == 0 && (int)(await Scalaire(edi, "SELECT COUNT(*) FROM edi.FluxSortant"))! == 0, "émission : sans sa lettre, la notification attend et le dit");
         await Sql(cn, """
             INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE) VALUES ('lettre', 'l.pdf', 'pdf', @pdf, 'essai', '20260209');
-            INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_NUM_DOCUMENT_EDITION, DMNED_MEDIA, DMNED_ETAT_EMISSION, DMNED_PHASE_TRAITEMENT, DMNED_UTILISATEUR, DMNED_TYPE_GENERATION, DMNED_INTERLOCUTEUR, DMNED_LIBELLE_DOCUMENT)
+            INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_NUM_DOCUMENT_EDITION, DMNED_MEDIA, DMNED_ETAT_EMISSION, DMNED_PHASE_TRAITEMENT, DMNED_UTILISATEUR, DMNED_TYPE_GENERATION, DMNED_INTERLOCUTEUR, DMNED_LIBELLE_DOCUMENT)
                 SELECT DMND_ID_DMND, 'ANOTIF_1_IMP', 'lettre', '', '', 'E', '', '', '', 'Notification' FROM jeu.DemandeV2 WHERE DMND_ID_ACTRC = 990001;
             """, ("@pdf", Pdf("lettre")));
         var erreur = await Preparer();

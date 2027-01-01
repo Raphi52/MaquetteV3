@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// Ici : l'evenement et son instance lus en base (« SECURITE : un numero source est obligatoire », :2611-2612 : un GUID s'il manque),
 /// puis le calcul en mode partiel -- une maquette que la V3 ne reprend pas n'est pas creee, les autres le sont, et le message du
 /// geste la nomme (« Éditions non reprises par la V3 : ... ») -- puis l'ecriture COMME LE TABLEAU DES EDITIONS : une ligne
-/// v2.DEMANDE_EDITION par destinataire (EditionsEvenementV2.Decouper ; mesure sur RIG_DEV le 27/11/2026 : la demande 7077894 porte une
+/// edi.Edition par destinataire (EditionsEvenementV2.Decouper ; mesure sur RIG_DEV le 27/11/2026 : la demande 7077894 porte une
 /// ligne par destinataire et par document, DEMANDE_EDITION 4450095 a 4450104), une edition sans destinataire coche (le code-barre) au
 /// document interne (RIG_DEV, DEMANDE_EDITION 4450091 : « Code barre : NGFWEB du 06/01/2022 », « Document interne ») ; les numeros
 /// « role repertoire » (GenererLesNumeros, Edition\DemandeEdition.cs:1494) ; DMNED_PARAMETRE_GENERATION = HAS_OBSERVATION, MODE_ENVOI
@@ -63,9 +63,8 @@ internal static class EditionsEvenement
                                                  IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis = null)
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
-            || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null
-            || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.DEMANDE_EDITION')", ct) is DBNull or null)
-            return new Bilan([], ["les éditions de l'événement (tables CEP_EDITION, PARAMETRE_EDITION ou DEMANDE_EDITION absentes de la base du greffe)"]);
+            || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'edi.Edition')", ct) is DBNull or null)
+            return new Bilan([], ["les éditions de l'événement (tables CEP_EDITION ou DEMANDE_EDITION absentes de la base du greffe)"]);
 
         var colEve = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
 
@@ -129,7 +128,7 @@ internal static class EditionsEvenement
         {
             // Le tableau des editions les enregistre toutes groupables, quel que soit le reglage (GROUPAGE_AUTOMATIQUE="0" sur 780 des 946 reglages ; RIG_DEV, editions
             // d'origine de 2025-2026 : 1 sur les 51 des MJUDS, 76 des EPENATTENTE, 31 des OPE, 29 des MJUD).
-            e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
+            e.Colonnes["EstGroupeeAutomatiquement"] = true;
             EditionsEvenementV2.OuvrirCoffre(e);
             await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande,
                 e.Parametres.GetValueOrDefault("CODE_ENTITE_SOURCE") == "INSTANCE" ? numeros : numerosEvenement, e, ct);
@@ -162,8 +161,7 @@ internal static class EditionsEvenement
     internal static async Task<Bilan> CreerPcAsync(GesteEnCours geste, Func<Task<(int Id, string? Numero)?>> demande, int porteur, bool prevention,
         DepotsPcV2.ContextePc contexte, int idEvenement, CancellationToken ct, IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis = null)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
-            || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null)
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null)
             return Bilan.Vide;
         var (table, numero) = prevention ? ("pcol.Prevention", "NumeroPrevention") : ("pcol.ProcedureCollective", "NumeroProcedure");
         var colP = await RelancesRsurv.ColonnesAsync(geste, table, ct);
@@ -199,7 +197,7 @@ internal static class EditionsEvenement
             if (await demande() is not { } d) return Bilan.Vide;
             foreach (var e in decoupees)
             {
-                e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;                                    // comme CreerAsync : le tableau des editions les groupe toutes
+                e.Colonnes["EstGroupeeAutomatiquement"] = true; // comme CreerAsync : le tableau des editions les groupe toutes
                 EditionsEvenementV2.OuvrirCoffre(e);
                 await EditionsEvenementV2.EcrireParDestinataireAsync(geste, d.Id, d.Numero, role, e, ct);
                 editions.Add($"« {e.Libelle} » → {(e.Cible!.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : e.Cible.Libelle)}");

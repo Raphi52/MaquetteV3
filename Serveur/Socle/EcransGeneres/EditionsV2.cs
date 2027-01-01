@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// <summary>
 /// EDITER COMME RIG v2 : la demande d'une entite judiciaire et sa demande d'edition, telles que le moteur de RIG v2 les ecrit
 /// avant de passer la main au service d'edition (plan « RIG v3 100 % fonctionnel », lot 10, 27/11/2026). La V3 n'appelle aucun
-/// service : la demande d'edition est posee dans la file des editions (v2.DEMANDE_EDITION, phase C « creee »), que le service
+/// service : la demande d'edition est posee dans la file des editions (edi.Edition, phase C « creee »), que le service
 /// d'edition de RIG v2 relit. Utilise par EcrivainCourriersEnMasse.cs ; la demande du processus et le rattachement d'une demande a sa
 /// mere, par EcrivainOrdonnancesASigner.cs (dont les editions viennent de l'evenement de procedure : EditionsEvenementV2.cs).
 ///
@@ -32,8 +32,8 @@ internal static class EditionsV2
 {
     /// <summary>Les éditions pas encore produites des demandes de cette action se recomposent : la correction d'un dépôt de comptes a changé sa confidentialité (XDCA).</summary>
     internal static Task RecomposerAsync(GesteEnCours geste, int idAction, string codeFonction, CancellationToken ct) => geste.EcrireAsync("""
-        UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = 'C'
-        WHERE ISNULL(DMNED_PHASE_TRAITEMENT, '') <> 'E' AND DMNED_ID_DMND IN (SELECT Id FROM rcs.DemandeLiee WHERE IdAction = @action AND CodeFonction = @fonction)
+        UPDATE edi.Edition SET Etat = 'C'
+        WHERE ISNULL(Etat, '') <> 'E' AND IdDemande IN (SELECT Id FROM rcs.DemandeLiee WHERE IdAction = @action AND CodeFonction = @fonction)
         """, ct, new SqlParameter("@action", idAction), new SqlParameter("@fonction", codeFonction));
 
     /// <summary>Les colonnes de <paramref name="table"/> dans la base du greffe (une base de banc n'en porte qu'une partie).</summary>
@@ -45,19 +45,16 @@ internal static class EditionsV2
 
     internal static async Task<ParametreEdition?> ParametreAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        var colonnes = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
-        if (colonnes.Count == 0) return null;
-        string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
-        await using var r = await geste.LireAsync($"""
-            SELECT PRMED_CODE, PRMED_LIBELLE, {Colonne("PRMED_TYPE_GENERATION")}, {Colonne("PRMED_LISTE")}, {Colonne("PRMED_CODE_CFECP")},
-                   {Colonne("PRMED_TRIBUNAL_DIGITAL_NATURE_DOC")}, {Colonne("PRMED_CODE_MAQUETTE")}
-            FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
+        await using var r = await geste.LireAsync("""
+            SELECT Code, Libelle, TypeGeneration, Parametres, CodePieceCoffre,
+                   NatureTribunalDigital, CodeMaquette
+            FROM edi.ModeleEdition WHERE Code = @code
             """, ct, new SqlParameter("@code", code));
         if (!await r.ReadAsync(ct)) return null;
-        return new ParametreEdition(FormeLigne.Texte(r, "PRMED_CODE"), FormeLigne.Texte(r, "PRMED_LIBELLE"),
-            RelancesRsurv.TypeGeneration(FormeLigne.Texte(r, "PRMED_TYPE_GENERATION"), FormeLigne.Texte(r, "PRMED_LISTE")),
-            r["PRMED_CODE_CFECP"] is DBNull ? null : r["PRMED_CODE_CFECP"],
-            r["PRMED_TRIBUNAL_DIGITAL_NATURE_DOC"] is DBNull ? null : r["PRMED_TRIBUNAL_DIGITAL_NATURE_DOC"], FormeLigne.Texte(r, "PRMED_CODE_MAQUETTE").Trim());
+        return new ParametreEdition(FormeLigne.Texte(r, "Code"), FormeLigne.Texte(r, "Libelle"),
+            RelancesRsurv.TypeGeneration(FormeLigne.Texte(r, "TypeGeneration"), FormeLigne.Texte(r, "Parametres")),
+            r["CodePieceCoffre"] is DBNull ? null : r["CodePieceCoffre"],
+            r["NatureTribunalDigital"] is DBNull ? null : r["NatureTribunalDigital"], FormeLigne.Texte(r, "CodeMaquette").Trim());
     }
 
     /// <summary>L'objet d'une demande (Instance / ProcedureCollective / Prevention.CreateDemande) : son affaire, son nom, son
@@ -134,28 +131,27 @@ internal static class EditionsV2
         var compte = geste.Agent.CompteWindows.Length > 32 ? geste.Agent.CompteWindows[..32] : geste.Agent.CompteWindows;
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["DMNED_ID_DMND"] = idDemande, ["DMNED_DATE_CREATION"] = geste.Maintenant, ["DMNED_TYPE_PAPIER"] = "NORMAL", ["DMNED_MEDIA"] = "IMPR",
-            ["DMNED_ETAT_EMISSION"] = "N", ["DMNED_PHASE_TRAITEMENT"] = "C", ["DMNED_UTILISATEUR"] = compte, ["DMNED_INTERLOCUTEUR"] = compte,
-            ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)1, ["DMNED_IMPRESSION"] = true, ["DMNED_PAPIER_TRAME"] = false, ["DMNED_AGRAFAGE"] = false,
-            ["DMNED_RECTO_VERSO"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false,
-            ["DMNED_LIBELLE_DOCUMENT"] = string.IsNullOrWhiteSpace(libelle) ? parametre.Libelle : libelle,
-            ["DMNED_GROUPAGE_AUTOMATIQUE"] = true, ["DMNED_RESUME"] = false, ["DMNED_READ_ONLY"] = false,
-            ["DMNED_TYPE_GENERATION"] = parametre.TypeGeneration, ["DMNED_CODE_CFECP"] = parametre.Cfecp,
-            ["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = parametre.NatureTribunalDigital,
-            ["DMNED_CODE_ENTITE_SOURCE"] = codeEntite, ["DMNED_VALEUR_ID_SOURCE"] = idSource,
-            ["DMNED_LOT"] = lot, ["DMNED_IMPRIMANTE"] = imprimante,
+            ["IdDemande"] = idDemande, ["CreeLe"] = geste.Maintenant, ["TypePapier"] = "NORMAL",
+            ["Etat"] = "C", ["CreePar"] = compte,
+            ["NombreExemplaires"] = (short)1, ["EstImprimee"] = true, ["EstAgrafee"] = false,
+            ["EstRectoVerso"] = false, ["EstAfficheeAvantImpression"] = false,
+            ["LibelleDocument"] = string.IsNullOrWhiteSpace(libelle) ? parametre.Libelle : libelle,
+            ["EstGroupeeAutomatiquement"] = true, ["EstResume"] = false, ["EstLectureSeule"] = false,
+            ["TypeGeneration"] = parametre.TypeGeneration, ["CodePieceCoffre"] = parametre.Cfecp,
+            ["NatureTribunalDigital"] = parametre.NatureTribunalDigital,
+            ["EntiteSource"] = codeEntite, ["ValeurSource"] = idSource,
+            ["NomFile"] = lot, ["NomImprimante"] = imprimante,
             // NOT NULL dans la base V3 sans le defaut ((0)) de RIG_DEV : la V2 les laisse a ce defaut (EcrivainRegistresJudiciaires).
-            ["DMNED_ENVOI_PAR_MAIL"] = false, ["DMNED_HAS_NUMLRAR"] = false, ["DMNED_IS_NON_SUPPRESSIBLE"] = false, ["DMNED_HAS_NUMLR"] = false,
-            ["DMNED_MASQUER_COFFRE_FORT"] = false,
+            ["EstEnvoyeeParCourriel"] = false, ["EstNonSupprimable"] = false,
             // fix-ok: mesure du lot 47 du plan-0b5d53ce (11/12/2026) -- la facture du DCA D2632700087 de RIG_DEV (edition 4448511) porte
             // DMNED_ENVOI_AU_COFFRE et DMNED_MAIL_ENVOYE_VALIDATION a 0, les defauts ((0)) de RIG_DEV (CreateDemandeEdition laisse le second
             // nul, DemandeEdition.cs:593 ; le premier n'est pose qu'avec un coffre actif, :528) ; la V3, sans ces defauts, les laissait nuls.
-            ["DMNED_ENVOI_AU_COFFRE"] = false, ["DMNED_MAIL_ENVOYE_VALIDATION"] = false,
+            ["EstEnvoyeeAuCoffre"] = false, ["EstCourrielALaValidation"] = false,
         };
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
         VerrouillerFacture(valeurs);
-        var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        return await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+        var presentes = await ColonnesAsync(geste, "edi.Edition", ct);
+        return await geste.InsererAsync("edi.Edition", "Id",
             valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
     }
 
@@ -165,9 +161,9 @@ internal static class EditionsV2
     /// d'une facture passe en lecture seule, quel que soit l'ecran. Appelee juste avant chaque ecriture d'une demande d'edition.</summary>
     internal static void VerrouillerFacture(IDictionary<string, object?> edition)
     {
-        if (edition.TryGetValue("DMNED_CODE_MAQUETTE", out var maquette) && maquette is string code
+        if (edition.TryGetValue("CodeMaquette", out var maquette) && maquette is string code
             && System.Text.RegularExpressions.Regex.IsMatch(code, "FACT_[0-9]*_IMP"))
-            edition["DMNED_READ_ONLY"] = true;
+            edition["EstLectureSeule"] = true;
     }
 
     /// <summary>
@@ -294,15 +290,15 @@ internal static class EditionsV2
         if (await RepriseParametreAsync(geste, code, ct) is not { } reprise)
             return (0, "Erreur CreateDemandeEditionForDocWord: Le paramètre édition ne peut être null.");
         var (libelle, valeurs) = reprise;
-        if (!valeurs.ContainsKey("DMNED_CODE_MAQUETTE"))
+        if (!valeurs.ContainsKey("CodeMaquette"))
             return (0, $"Erreur CreateDemandeEditionForDocWord: Aucune maquette n'est associée au paramètre édition {code}.");
-        valeurs["DMNED_ENVOI_PAR_MAIL"] = false;
-        valeurs["DMNED_PHASE_TRAITEMENT"] = "I";
-        if (xmlFlux is not null) valeurs["DMNED_NUM_DOCUMENT_FLUX"] = await FluxAsync(geste, xmlFlux, ct);
+        valeurs["EstEnvoyeeParCourriel"] = false;
+        valeurs["Etat"] = "I";
+        if (xmlFlux is not null) valeurs["NumeroDonnees"] = await FluxAsync(geste, xmlFlux, ct);
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
         var id = await DemandeEditionAsync(geste, idDemande, SansParametre(libelle, "FUSION_ASPOSE"), libelle,
-            valeurs.TryGetValue("DMNED_CODE_ENTITE_SOURCE", out var entite) ? entite as string : null, null,
-            valeurs.TryGetValue("DMNED_LOT", out var lu) ? lu as string : null, valeurs.TryGetValue("DMNED_IMPRIMANTE", out var imp) ? imp as string : null,
+            valeurs.TryGetValue("EntiteSource", out var entite) ? entite as string : null, null,
+            valeurs.TryGetValue("NomFile", out var lu) ? lu as string : null, valeurs.TryGetValue("NomImprimante", out var imp) ? imp as string : null,
             ct, valeurs);
         return (id, null);
     }
@@ -317,36 +313,33 @@ internal static class EditionsV2
     // d'un document la reutilise ; trois pas d'ecriture (extraire, rebrancher l'appelant, deconstruire sans motif positionnel sur un nullable).
     internal static async Task<(string Libelle, Dictionary<string, object?> Valeurs)?> RepriseParametreAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        var colonnes = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
-        if (colonnes.Count == 0) return null;
-        string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         // Le parametre de RIG v2 -> la colonne de la demande d'edition (CreateDemandeEditionWithParametreEdition, :689-714).
         (string Parametre, string Edition)[] reprises =
         [
-            ("PRMED_LOT", "DMNED_LOT"), ("PRMED_AFFICHER_AVANT_IMPRESSION", "DMNED_AFF_AVANT_IMPRESSION"), ("PRMED_AGRAFAGE", "DMNED_AGRAFAGE"),
-            ("PRMED_CODE_ENTITE_SOURCE", "DMNED_CODE_ENTITE_SOURCE"), ("PRMED_CODE_MAQUETTE", "DMNED_CODE_MAQUETTE"),
-            ("PRMED_CODE_PROCESSUS", "DMNED_CODE_PROCESSUS"), ("PRMED_GROUPAGE_AUTOMATIQUE", "DMNED_GROUPAGE_AUTOMATIQUE"),
-            ("PRMED_IMPRESSION", "DMNED_IMPRESSION"), ("PRMED_IMPRIMANTE", "DMNED_IMPRIMANTE"), ("PRMED_NATURE_EDITION", "DMNED_NATURE_EDITION"),
-            ("PRMED_NOMBRE_EXEMPLAIRES", "DMNED_NOMBRE_EXEMPLAIRE"), ("PRMED_NON_SUPPRESSIBLE", "DMNED_IS_NON_SUPPRESSIBLE"),
-            ("PRMED_READ_ONLY", "DMNED_READ_ONLY"), ("PRMED_RECTO_VERSO", "DMNED_RECTO_VERSO"), ("PRMED_TYPE_PAPIER", "DMNED_TYPE_PAPIER"),
-            ("PRMED_TRIBUNAL_DIGITAL_NATURE_DOC", "DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"),
+            ("NomFile", "NomFile"), ("EstAfficheAvantImpression", "EstAfficheeAvantImpression"), ("EstAgrafe", "EstAgrafee"),
+            ("EntiteSource", "EntiteSource"), ("CodeMaquette", "CodeMaquette"),
+            ("CodeProcessus", "CodeProcessus"), ("EstGroupeAutomatiquement", "EstGroupeeAutomatiquement"),
+            ("EstImprime", "EstImprimee"), ("NomImprimante", "NomImprimante"), ("NatureEdition", "NatureEdition"),
+            ("NombreExemplaires", "NombreExemplaires"), ("EstNonSupprimable", "EstNonSupprimable"),
+            ("EstLectureSeule", "EstLectureSeule"), ("EstRectoVerso", "EstRectoVerso"), ("TypePapier", "TypePapier"),
+            ("NatureTribunalDigital", "NatureTribunalDigital"),
         ];
         string libelle;
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         await using (var r = await geste.LireAsync($"""
-            SELECT PRMED_CODE, PRMED_LIBELLE, {Colonne("PRMED_LIBELLE_DOCUMENT")}, {string.Join(", ", reprises.Select(x => Colonne(x.Parametre)))}
-            FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
+            SELECT Code, Libelle, LibelleDocument, {string.Join(", ", reprises.Select(x => x.Parametre))}
+            FROM edi.ModeleEdition WHERE Code = @code
             """, ct, new SqlParameter("@code", code)))
         {
             if (!await r.ReadAsync(ct)) return null;
-            libelle = FormeLigne.Texte(r, "PRMED_LIBELLE_DOCUMENT") is { Length: > 0 } doc ? doc : FormeLigne.Texte(r, "PRMED_LIBELLE");
+            libelle = FormeLigne.Texte(r, "LibelleDocument") is { Length: > 0 } doc ? doc : FormeLigne.Texte(r, "Libelle");
             foreach (var (parametre, edition) in reprises)
                 if (r[parametre] is not DBNull) valeurs[edition] = r[parametre];
         }
-        if (valeurs.TryGetValue("DMNED_LOT", out var lot) && lot is string l)
-            valeurs["DMNED_LOT"] = l.Replace("USER", geste.Agent.CompteWindows.ToUpperInvariant(), StringComparison.Ordinal);
-        if (valeurs.TryGetValue("DMNED_NOMBRE_EXEMPLAIRE", out var n) && n is not null)
-            valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = Convert.ToInt16(n, CultureInfo.InvariantCulture);
+        if (valeurs.TryGetValue("NomFile", out var lot) && lot is string l)
+            valeurs["NomFile"] = l.Replace("USER", geste.Agent.CompteWindows.ToUpperInvariant(), StringComparison.Ordinal);
+        if (valeurs.TryGetValue("NombreExemplaires", out var n) && n is not null)
+            valeurs["NombreExemplaires"] = Convert.ToInt16(n, CultureInfo.InvariantCulture);
         return (libelle, valeurs);
     }
 
@@ -373,7 +366,7 @@ internal static class EditionsV2
 
     // fix-ok: extension, pas un correctif (lot 5 du plan-0b5d53ce, 03/12/2026) -- decision du chef : un geste montre les editions de sa
     // demande (document, destinataire, file, etat) comme le tableau des editions de RIG v2 apres la validation ; aucune ecriture changee.
-    /// <summary>Les editions des demandes <paramref name="idsDemandes"/> (v2.DEMANDE_EDITION), dans leur ordre de creation : le libelle du
+    /// <summary>Les editions des demandes <paramref name="idsDemandes"/> (edi.Edition), dans leur ordre de creation : le libelle du
     /// document, le destinataire, la file (DMNED_LOT) et la phase de traitement de RIG v2 en mots (DemandeEditionPourServices.cs:17-37).</summary>
     internal static async Task<EditionGeste[]> DuGesteAsync(GesteEnCours geste, IReadOnlyCollection<int> idsDemandes, CancellationToken ct)
     {
@@ -396,10 +389,10 @@ internal static class EditionsV2
     }
 
     private static string RequeteEditions(IEnumerable<string> marques) => $"""
-        SELECT DMNED_ID_DMNED, ISNULL(DMNED_LIBELLE_DOCUMENT, '') AS Document, ISNULL(DMNED_DESIGNATION_DESTINATAIRE, '') AS Destinataire,
-               ISNULL(DMNED_LOT, '') AS Lot, ISNULL(DMNED_PHASE_TRAITEMENT, '') AS Phase,
-               CONVERT(bit, CASE WHEN DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 0 ELSE 1 END) AS Produite
-        FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({string.Join(", ", marques)}) ORDER BY DMNED_ID_DMNED
+        SELECT Id, ISNULL(LibelleDocument, '') AS Document, ISNULL(NomDestinataire, '') AS Destinataire,
+               ISNULL(NomFile, '') AS Lot, ISNULL(Etat, '') AS Phase,
+               CONVERT(bit, CASE WHEN NumeroDocument IS NULL THEN 0 ELSE 1 END) AS Produite
+        FROM edi.Edition WHERE IdDemande IN ({string.Join(", ", marques)}) ORDER BY Id
         """;
 
     private static async Task<EditionGeste[]> EditionsLuesAsync(SqlDataReader r, CancellationToken ct)
@@ -432,12 +425,12 @@ internal static class EditionsV2
         await using (var col = new SqlCommand("SELECT COL_LENGTH('v2.GED_RIG', 'GDRG_GUID_VIDIGED')", baseGreffe))
             avecGuid = await col.ExecuteScalarAsync(ct) is not (null or DBNull);
         await using (var cmd = new SqlCommand($"""
-            SELECT CONVERT(varchar(64), de.DMNED_NUM_DOCUMENT_EDITION) AS Numero, g.GDRG_FICHIER, g.GDRG_FICHIER_PDF,
+            SELECT CONVERT(varchar(64), de.NumeroDocument) AS Numero, g.GDRG_FICHIER, g.GDRG_FICHIER_PDF,
                    ISNULL(g.GDRG_NOM_FICHIER, '') AS NomFichier, ISNULL(g.GDRG_EXTENSION, '') AS Extension,
                    CONVERT(bit, CASE WHEN g.GDRG_NUM_DOCUMENT IS NULL THEN 0 ELSE 1 END) AS ALaGed,
                    {(avecGuid ? "TRY_CONVERT(uniqueidentifier, g.GDRG_GUID_VIDIGED)" : "CONVERT(uniqueidentifier, NULL)")} AS Numerisee
-            FROM v2.DEMANDE_EDITION AS de LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = de.DMNED_NUM_DOCUMENT_EDITION
-            WHERE de.DMNED_ID_DMNED = @id
+            FROM edi.Edition AS de LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = de.NumeroDocument
+            WHERE de.Id = @id
             """, baseGreffe))
         {
             cmd.Parameters.AddWithValue("@id", idEdition);
@@ -497,10 +490,10 @@ internal static class EditionsV2
         var aLire = editions.Where(e => e.IdEdition > 0 && !e.Produite).Select(e => e.IdEdition).Distinct().ToArray();
         if (aLire.Length == 0) return editions;
         var etats = await ApercuEtatV2.ColonnesAsync(baseGreffe, null, ct)
-            ? $" OR (DMNED_TYPE_GENERATION IN ('{ApercuEtatV2.TypeEtat}', '{ApercuEtatV2.TypeEtatDuPoste}') AND DMNED_PARAMETRE_GENERATION LIKE '%REQUETE=%')" : "";
+            ? $" OR (TypeGeneration IN ('{ApercuEtatV2.TypeEtat}', '{ApercuEtatV2.TypeEtatDuPoste}') AND Parametres LIKE '%REQUETE=%')" : "";
         var marques = aLire.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand(
-            $"SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND (DMNED_NUM_DOCUMENT_EDITION IS NOT NULL{etats})",
+            $"SELECT Id FROM edi.Edition WHERE Id IN ({string.Join(", ", marques)}) AND (NumeroDocument IS NOT NULL{etats})",
             baseGreffe);
         for (var i = 0; i < aLire.Length; i++) cmd.Parameters.AddWithValue(marques[i], aLire[i]);
         var ouvrables = new HashSet<int>();

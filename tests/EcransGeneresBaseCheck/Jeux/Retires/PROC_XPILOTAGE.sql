@@ -4,17 +4,13 @@
 IF OBJECT_ID(N'v2.PILOTAGE_REQUETES') IS NULL
     CREATE TABLE v2.PILOTAGE_REQUETES (PILOT_ID_PILOT int NOT NULL PRIMARY KEY, PILOT_SQL varchar(max) NULL, PILOT_COLONNE int NULL,
         PILOT_LIGNE int NULL, PILOT_LIBELLE varchar(255) NULL, PILOT_TRAITEMENT varchar(50) NULL, PILOT_FEUILLE varchar(10) NULL);
-IF OBJECT_ID(N'v2.GROUPE_IMPRESSION') IS NULL
-    CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL,
-        GPIMP_DATE_DEBUT datetime NULL, GPIMP_DATE_FIN datetime NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL, GPIMP_NB_TENTATIVES tinyint NULL,
-        GPIMP_PHASE_TRAITEMENT varchar(10) NOT NULL);
 
 -- La periode par defaut : le mois precedent (InitDate, OPE_GENERER.cs:123-143), fin a 23:59:59 (:253-254).
 -- P01 le 10 du mois precedent et P02 son dernier jour a 23:00 : dans la periode (P02 : la fin portee a 23:59:59) ; jumeaux
 -- refuses : P03 le 1er du mois courant a 0 h (apres la fin), P05 la veille du 1er du mois precedent (avant le debut). P04 : le 10
 -- du meme mois un an plus tot, la colonne « un an plus tôt » (AddYears(-1), :170-171).
 DECLARE @debut date = DATEADD(month, -1, DATEFROMPARTS(YEAR(@aujourdhui), MONTH(@aujourdhui), 1));
-INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_PHASE_TRAITEMENT) VALUES
+INSERT INTO jeu.GroupeImpressionV2 (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_PHASE_TRAITEMENT) VALUES
     ('BANC9-P01', 'BANC9_PILOTAGE', DATEADD(hour, 10, CAST(DATEADD(day, 9, @debut) AS datetime)), 'E'),
     ('BANC9-P02', 'BANC9_PILOTAGE', DATEADD(hour, 23, CAST(DATEADD(day, -1, DATEADD(month, 1, @debut)) AS datetime)), 'E'),
     ('BANC9-P03', 'BANC9_PILOTAGE', CAST(DATEADD(month, 1, @debut) AS datetime), 'E'),

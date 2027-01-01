@@ -178,10 +178,10 @@ internal static partial class CampagneRelancesFactures
         await GestesGestionCommerciale.EcrireLignesTarifeesAsync(geste, p.Lignes, f.Affaire, demande.Numero, f.IdClient, ct);
         var (facture, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true);
         if (facture is null) return ([], null, refusFacture ?? "La facture des frais de relance n'a pas pu être écrite.", null);
-        var destinataire = await DemandeClotureeV2.TableAsync(geste, "v2.INFO_DESTINATAIRE", ct)
+        var destinataire = await DemandeClotureeV2.TableAsync(geste, "edi.DestinataireEdition", ct)
             ? await GestesGestionCommerciale.DestinataireFactureAsync(geste, f.IdClient, geste.Maintenant, ct) : null;
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.LIGNE_EDITION", ct))
-            await GestesGestionCommerciale.LigneEditionFactureAsync(geste, demande.Id, destinataire, ct, new Dictionary<string, object?> { ["LGEDT_DESTINATION_PHYSIQUE"] = Imprimante });
+        if (await DemandeClotureeV2.TableAsync(geste, "edi.LigneEdition", ct))
+            await GestesGestionCommerciale.LigneEditionFactureAsync(geste, demande.Id, destinataire, ct, new Dictionary<string, object?> { ["Destination"] = Imprimante });
         return ([new Frais(facture.Numero, f.NiveauAtteint, facture.Ttc, true), .. precedents], null, null, EcritureFactures.Trace(facture));
     }
 
@@ -204,9 +204,9 @@ internal static partial class CampagneRelancesFactures
         => await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, null, null, null, Imprimante, ct,
             new Dictionary<string, object?>
             {
-                ["DMNED_PHASE_TRAITEMENT"] = "G", ["DMNED_NUM_GROUPE"] = Groupe, ["DMNED_LES_NUMEROS"] = lesNumeros,
-                ["DMNED_NUM_DOCUMENT_EDITION"] = await EditionsV2.RangerPdfAsync(geste, pdf, ct), ["DMNED_IMPRESSION"] = true,
-                ["DMNED_DESIGNATION_DESTINATAIRE"] = destinataire, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = blocAdresse, ["DMNED_ID_INFDS"] = idDestinataire,
+                ["Etat"] = "G", ["NumeroGroupe"] = Groupe, ["Numeros"] = lesNumeros,
+                ["NumeroDocument"] = await EditionsV2.RangerPdfAsync(geste, pdf, ct), ["EstImprimee"] = true,
+                ["NomDestinataire"] = destinataire, ["BlocAdresse"] = blocAdresse, ["IdDestinataire"] = idDestinataire,
             });
 
     /// <summary>Le PDF d'une facture, tel que la V3 l'edite ; ou ce qui lui manque.</summary>
@@ -318,7 +318,7 @@ internal static partial class CampagneRelancesFactures
         await using (var r = await geste.LireAsync("""
             SELECT TOP (1) h.Niveau, ISNULL(f.NiveauRelance, 0), ISNULL(CASE WHEN h.IdEdition IS NULL
                        THEN (SELECT TOP (1) d.Id FROM rcs.Demande AS d WHERE d.NumeroDemande = h.NumeroDemande ORDER BY d.Id)
-                       ELSE (SELECT e.DMNED_ID_DMND FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMNED = h.IdEdition) END, 0)
+                       ELSE (SELECT e.IdDemande FROM edi.Edition AS e WHERE e.Id = h.IdEdition) END, 0)
             FROM fac.RelanceFacture AS h JOIN fac.Facture AS f ON f.NumeroFacture = h.NumeroFacture WHERE h.NumeroFacture = @n AND h.Etat = 'A' ORDER BY h.Id DESC
             """, ct, new SqlParameter("@n", numero)))
         {
@@ -327,10 +327,10 @@ internal static partial class CampagneRelancesFactures
         }
         if (demande == 0) return null;
         var ids = new List<int>();
-        var suivi = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct)).Contains("DMNED_ID_DMNED_REEDITEE");
+        var suivi = (await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct)).Contains("IdEditionRefaite");
         await using (var r = await geste.LireAsync($"""
-            SELECT e.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = @d AND LTRIM(ISNULL(e.DMNED_LES_NUMEROS, '')) + ' ' LIKE @n + ' %'
-              {(suivi ? "AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS c WHERE c.DMNED_ID_DMNED_REEDITEE = e.DMNED_ID_DMNED)" : "")} ORDER BY e.DMNED_ID_DMNED
+            SELECT e.Id FROM edi.Edition AS e WHERE e.IdDemande = @d AND LTRIM(ISNULL(e.Numeros, '')) + ' ' LIKE @n + ' %'
+              {(suivi ? "AND NOT EXISTS (SELECT 1 FROM edi.Edition AS c WHERE c.IdEditionRefaite = e.Id)" : "")} ORDER BY e.Id
             """, ct, new SqlParameter("@d", demande), new SqlParameter("@n", numero)))
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
         return ids;

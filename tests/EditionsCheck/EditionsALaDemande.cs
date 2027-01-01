@@ -221,9 +221,9 @@ internal static partial class Programme
                                       + "CSRJD_LIEU_NAISSANCE AS LieuNaissance, CSRJD_ARROND_NAISSANCE AS ArrondissementNaissance, CSRJD_DEPARTEMENT_NAISS AS DepartementNaissance, CSRJD_PAYS AS PaysNaissance, CSRJD_NOM_PERE AS NomPere, CSRJD_PRENOMS_PERE AS PrenomsPere, "
                                       + "CSRJD_NOM_MERE AS NomMere, CSRJD_PRENOMS_MERE AS PrenomsMere, CSRJD_ETAT_CJN AS Etat, CSRJD_RETOUR_CJN AS RecueLe, CSRJD_DATE_RECEP_REJET AS RejeteeLe, CSRJD_LIBELLE_REJET AS LibelleRejet, "
                                       + $"CSRJD_ID_TRANSMISSION AS NumeroTransmission FROM dbo.CASIER_JUDICIAIRE WHERE CSRJD_ID_CSRJD IN ({casiers})"),
-            ("v2.INFO_DESTINATAIRE", "SELECT * FROM dbo.INFO_DESTINATAIRE WHERE 1 = 0"), ("v2.LIGNE_EDITION", "SELECT TOP (0) LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_NUM_ORDRE FROM dbo.LIGNE_EDITION"),
+            ("edi.DestinataireEdition", "SELECT * FROM dbo.INFO_DESTINATAIRE WHERE 1 = 0"), ("edi.LigneEdition", "SELECT TOP (0) LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_NUM_ORDRE FROM dbo.LIGNE_EDITION"),
             ("rcs.RegistreAuthentique", "SELECT TOP (0) RGAUT_ID_RGAUT AS Id, RGAUT_NUM_REGISTRE AS Numero, RGAUT_DATE_MIN AS Du, RGAUT_DATE_MAX AS Au FROM dbo.REGISTRE_AUTHENTIQUE"),
-            ("v2.DEMANDE_EDITION", "SELECT TOP (0) DMNED_ID_DMNED, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) AS DMNED_PARAMETRE_GENERATION FROM dbo.DEMANDE_EDITION"),
+            ("edi.Edition", "SELECT TOP (0) DMNED_ID_DMNED, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) AS DMNED_PARAMETRE_GENERATION FROM dbo.DEMANDE_EDITION"),
             ("rcs.Exercice", "SELECT TOP (0) EXRCC_ID_EXRCC AS Id, EXRCC_DATE_CLOTURE AS DateCloture FROM dbo.EXERCICE"),
             ("rcs.Reclamation", $"{ModeleNeuf.DeV2("EVENEMENT_ATTENDU")!.SourceV2} WHERE EVNAT_ID_DMND IN ({demandes})"),
             ("rcs.ReclamationSuite", $"{ModeleNeuf.DeV2("EVENEMENT_ATTENDU_DETAIL")!.SourceV2} WHERE EVATDT_ID_EVNAT IN (SELECT EVNAT_ID_EVNAT FROM dbo.EVENEMENT_ATTENDU WHERE EVNAT_ID_DMND IN ({demandes}))"),
@@ -256,7 +256,7 @@ internal static partial class Programme
         {
             idDemande = 1;
             await using (var cmd = new SqlCommand($"INSERT INTO rcs.DemandeLiee (Id, NumeroDemande, CodeFonction, IdCompte, IdTypeDemande, IdAction) SELECT 1, '{numeroDemande}', 'BODCP', (SELECT TOP (1) IdV2 FROM soc.Compte WHERE Nom = 'AMISERVICE'), 2218, {actions}; "
-                                                + "INSERT INTO v2.LIGNE_EDITION (LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_NUM_ORDRE) VALUES (1, 1, 'EFORMA1_1_IMP', 1, 1), (2, 1, 'ABODCP_1_IMP', 1, 2)", cn))
+                                                + "INSERT INTO edi.LigneEdition (Id, IdDemande, CodeModele, NombreExemplaires, Ordre) VALUES (1, 1, 'EFORMA1_1_IMP', 1, 1), (2, 1, 'ABODCP_1_IMP', 1, 2)", cn))
                 await cmd.ExecuteNonQueryAsync();
         }
         if (r.Modele == "ECOURRIER_1_IMP")
@@ -268,7 +268,7 @@ internal static partial class Programme
             cmd.Parameters.AddWithValue("@i", ValeursMot(mot, "interlocuteur").FirstOrDefault() ?? "");
             await cmd.ExecuteNonQueryAsync();
         }
-        await Jouer($"INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_PARAMETRE_GENERATION) VALUES (1, N'<PARAMETRES {parametres} />')");
+        await Jouer($"INSERT INTO edi.Edition (Id, Parametres) VALUES (1, N'<PARAMETRES {parametres} />')");
         await Jouer("IF SCHEMA_ID('edi') IS NULL EXEC ('CREATE SCHEMA edi')");
         await Jouer("CREATE TABLE edi.ModeleLotUn (Id int IDENTITY, Code nvarchar(40), Version int, Fichier nvarchar(260), Contenu varbinary(max), Empreinte binary(32), ReprisLe datetime2 DEFAULT SYSDATETIME(), Origine nvarchar(260) NULL)");
 

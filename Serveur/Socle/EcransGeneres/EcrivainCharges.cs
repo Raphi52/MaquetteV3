@@ -204,8 +204,8 @@ internal sealed class EcrivainCharges : IEcrivainEcran
     private static async Task<Charge?> ChargeAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT a.Id AS Id, a.CodeArticle AS CodeArticle, a.Libelle AS Libelle, a.TypeArticle AS TypeArticle, a.PrixUnitaire AS PrixUnitaire, a.DateApplication AS DateApplication, a.Statut AS Statut,
-                   a.IdGroupeArticle AS IdGroupeArticle, g.Libelle AS LibelleGroupe
+            SELECT a.Id, a.CodeArticle, a.Libelle, a.TypeArticle, a.PrixUnitaire, a.DateApplication, a.Statut,
+                   a.IdGroupeArticle, g.Libelle AS LibelleGroupe
             FROM fac.Article AS a WITH (UPDLOCK) LEFT JOIN fac.GroupeArticle AS g ON g.Id = a.IdGroupeArticle
             WHERE a.Id = @id AND a.TypeArticle NOT IN ('PR', 'TI')
             """, ct, new SqlParameter("@id", id));

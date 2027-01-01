@@ -93,13 +93,13 @@ internal static partial class Programme
                 ('REDA_ANNEXE_NUMEROTATION_X',@x,NULL),('REDA_ANNEXE_NUMEROTATION_Y',@y,NULL);
             CREATE TABLE soc.GabaritReda (TypeEdition varchar(20), Partie varchar(20), Version int, Fichier varbinary(max), Origine varchar(20));
             INSERT soc.GabaritReda VALUES ('Minute','Entete',1,0x01,'Banc'), ('Minute','Fin',1,0x02,'Banc');
-            SELECT 1 DMNED_ID_DMNED,'JGTM' DMNED_TYPE_DOCUMENT,'DECISION_JUD' DMNED_CODE_ENTITE_SOURCE,
-                '7' DMNED_VALEUR_ID_SOURCE, NULL DMNED_NUM_DOCUMENT_EDITION INTO v2.DEMANDE_EDITION;
             EXEC('CREATE SCHEMA pcol');
             SELECT 7 Id,4 IdInstance,'MIN' NumeroRepertoire,0 APieceNumerisee INTO pcol.Decision;
             SELECT 4 Id,'ROLE' NumeroRole INTO pcol.Instance;
             SELECT 1 DCMDS_ID_DCMDS,'REDA_DECI_JUD' DCMDS_CODE_ENTITE,7 DCMDS_VALEUR_ID_METIER,'J' DCMDS_NUM_DOCUMENT_1 INTO v2.DOCUMENT_DOSSIER;
-            CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(30), PRMED_CODE_MAQUETTE varchar(30));
+            EXEC('CREATE SCHEMA edi');
+            SELECT 1 Id,'JGTM' TypeDocument,'DECISION_JUD' EntiteSource,'7' ValeurSource,NULL NumeroDocument INTO edi.Edition;
+            CREATE TABLE edi.ModeleEdition (Code nvarchar(40), CodeMaquette nvarchar(40));
             CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(30), MQTT_NUM_DOCUMENT varchar(30));
             CREATE TABLE v2.SECTION_MAQUETTE (SCTMQ_CODE_SECTION_MAQUETTE varchar(30), SCTMQ_NIVEAU_OCCURRENCE int,
                 SCTMQ_NIVEAU_PERSISTANCE int, SCTMQ_REQUETE_SQL varchar(30), SCTMQ_NIVEAU_FUSION int);

@@ -17,13 +17,13 @@ internal static partial class BancJudiciaire
         vrais.AddRange(await Lire(b.Rig, "SELECT * FROM DEMAT_CFEC WHERE CFEC_TYPE_ENTITE = 'DECISION_JUDICIAIRE' AND CFEC_DATE_CREATION >= '20240101'"));
         string Ids(string type) => string.Join(",", vrais.Where(l => (string)l["CFEC_TYPE_ENTITE"]! == type).Select(l => l["CFEC_ID_ENTITE"]).Distinct());
         var (evenements, decisions) = (Ids("EVENEMENT_PROCEDURE"), Ids("DECISION_JUDICIAIRE"));
-        await Lire(b.Greffe, "DELETE FROM v2.DEMAT_CFEC; DELETE FROM jeu.EvenementV2; DELETE FROM jeu.DecisionV2; DELETE FROM v2.VIDIGED_INDEX; DELETE FROM v2.DEMANDE_EDITION; DELETE FROM soc.Reglage WHERE Code = 'COFFRE_FORT_DATE_ENVOI'; INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('COFFRE_FORT_DATE_ENVOI', '', 'Jan  1 2023 12:00AM')");
+        await Lire(b.Greffe, "DELETE FROM v2.DEMAT_CFEC; DELETE FROM jeu.EvenementV2; DELETE FROM jeu.DecisionV2; DELETE FROM v2.VIDIGED_INDEX; DELETE FROM jeu.DemandeEditionV2; DELETE FROM soc.Reglage WHERE Code = 'COFFRE_FORT_DATE_ENVOI'; INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('COFFRE_FORT_DATE_ENVOI', '', 'Jan  1 2023 12:00AM')");
         await Copier(b, "SELECT * FROM dbo.CODE_EVE_PRO", "v2.CODE_EVE_PRO");
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN ({evenements})", "jeu.EvenementV2");
         await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({decisions})", "jeu.DecisionV2");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE VGIDX_ID_EVNPR IN ({evenements}) OR VGIDX_ID_DCJDC IN ({decisions})", "v2.VIDIGED_INDEX");
         // Les copies éditées APRÈS le geste de l'agent (10/07/2024 à 9 h 30) n'existaient pas quand RIG v2 a choisi la dernière : elles ne sont pas rejouées.
-        await Copier(b, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_DATE_CREATION < '20240710 09:30' AND DMNED_CODE_ENTITE_SOURCE IN ('reda_deci_jud', 'DECISION_JUD') AND DMNED_VALEUR_ID_SOURCE IN ({string.Join(",", decisions.Split(',').Select(d => $"'{d}'"))})", "v2.DEMANDE_EDITION");
+        await Copier(b, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_DATE_CREATION < '20240710 09:30' AND DMNED_CODE_ENTITE_SOURCE IN ('reda_deci_jud', 'DECISION_JUD') AND DMNED_VALEUR_ID_SOURCE IN ({string.Join(",", decisions.Split(',').Select(d => $"'{d}'"))})", "jeu.DemandeEditionV2");
         await Copier(b, $"SELECT * FROM dbo.GERER_PC WHERE GRRPC_ID_MNDPC IS NOT NULL AND GRRPC_ID_PRCLL IN (SELECT INSTN_ID_PRCLL FROM dbo.INSTANCE JOIN dbo.DECISION_JUDICIAIRE ON DCJDC_ID_INSTN = INSTN_ID_INSTN WHERE DCJDC_ID_DCJDC IN ({decisions})"
             + $" UNION SELECT EVNPR_ID_PRCLL FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN ({evenements}))", "v2.GERER_PC");
 
@@ -54,7 +54,7 @@ internal static partial class BancJudiciaire
             $"« Transmettre » crée {dus.Count - ecarts.Count}/{dus.Count} dépôts égaux à ceux de RIG v2, colonne à colonne" + (ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecarts.Take(10).Select(e => $"{e.Id} {string.Join(", ", e.Colonnes)}"))) + (fait is IssueGeste.Refus r ? " ; refusé : " + r.Motif : ""));
         var reglage = (string)(await Lire(b.Greffe, "SELECT Valeur v FROM soc.Reglage WHERE Code = 'COFFRE_FORT_DATE_ENVOI'"))[0]["v"]!;
         var attendu = (string)(await Lire(b.Rig, "SELECT CONVERT(varchar(1000), CONVERT(datetime, CONVERT(date, GETDATE()))) v"))[0]["v"]!;
-        Exiger(reglage == attendu && TransmissionCoffreFort.Date(reglage) == DateTime.Today && (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Transmission EP_DJ le %'"))[0]["n"]! == 1,
+        Exiger(reglage == attendu && TransmissionCoffreFort.Date(reglage) == DateTime.Today && (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Transmission EP_DJ le %'"))[0]["n"]! == 1,
             "la date de la transmission est gardée comme RIG v2 l'écrit, et le compte rendu est dans la file des éditions");
 
         var reste = await TransmissionCoffreFort.LireAsync(b.Greffe, new DateTime(2023, 1, 1), null, DateTime.Now, default, 1000);

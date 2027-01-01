@@ -9,9 +9,6 @@ CREATE TABLE v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMTLCF int NULL, DMCOPJ_ID_DMTDAS int 
 CREATE TABLE v2.DEMAT_MAJFO (MAJFO_ID_DMND int NULL, MAJFO_ID_DMTLCF int NULL, MAJFO_ID_DMTDAS int NULL, MAJFO_SENS varchar(1) NOT NULL, MAJFO_DATE_CREATION datetime NOT NULL);
 CREATE TABLE v2.DEMAT_MAJFO_DCA (MAJFO_ID_DMND int NULL, MAJFO_SENS varchar(1) NOT NULL, MAJFO_DATE_CREATION datetime NOT NULL);
 CREATE TABLE v2.DEMAT_NOTIF (DMTNTF_ID_DMND int NULL);
-CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNED_ID_EMAIL_ENVOYE int NULL);
-CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_DATE_ENVOI datetime NULL);
-CREATE TABLE v2.DEMANDE_EDITION_EMAIL_RETRY (DMEER_ID_DMEEE int NOT NULL, DMEER_DATE_ENVOI datetime NULL, DMEER_IS_A_RENVOYER bit NOT NULL);
 
 -- ============================================================ 2. LES LIGNES
 DECLARE @j date = CONVERT(date, GETDATE()), @g uniqueidentifier = NEWID();
@@ -111,9 +108,12 @@ INSERT INTO jeu.DemandePassage (IdDemande, FiniLe) VALUES
     (58, DATEADD(day, -40, @j)), (59, DATEADD(day, -40, @j)), (60, DATEADD(day, -40, @j)), (61, DATEADD(day, -40, @j));
 INSERT INTO jeu.PaiementEnLigne (IdDemande, Resultat) VALUES (51, N'00000'), (62, N'00000'), (62, N'00000'), (63, N'00000'), (63, N'00008'), (64, N'00000'), (65, N'00000'),
     (66, N'00000'), (67, N'00008'), (67, NULL), (68, N'00000'), (NULL, N'00000');
-INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_ID_EMAIL_ENVOYE) VALUES
+SET IDENTITY_INSERT soc.CourrielEnvoye ON;
+INSERT INTO soc.CourrielEnvoye (Id, CorpsHtml, DateEnvoi) VALUES (900, 0, '20260110');
+SET IDENTITY_INSERT soc.CourrielEnvoye OFF;
+INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_ID_EMAIL_ENVOYE) VALUES
     (1, 62, 'E', NULL), (2, 52, 'P', 900), (3, 62, 'G', NULL), (4, 59, 'E', NULL), (5, NULL, 'E', NULL), (6, 60, 'E', NULL), (7, 61, 'E', NULL);
-INSERT INTO v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE, DMEEE_ID_DMNED, DMEEE_ERREUR, DMEEE_DATE_ENVOI) VALUES
+INSERT INTO jeu.CourrielPrepareV2 (DMEEE_ID_DMEEE, DMEEE_ID_DMNED, DMEEE_ERREUR, DMEEE_DATE_ENVOI) VALUES
     (1, 1, 'boite pleine', NULL), (2, 1, 'adresse inconnue', NULL),   -- compte 252, deux fois : deux envois en erreur de la meme edition
     (3, 2, 'refuse', '20260110'),        -- compte 252, une fois pour ses deux relances : registre et tribunal, envoi refuse, pas a renvoyer
     (4, 1, 'refuse', '20260110'),        -- compte 252 : la meme edition, envoi refuse, pas a renvoyer
@@ -128,7 +128,7 @@ INSERT INTO v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE, DMEEE_ID_DMNED, DMEEE_ERRE
     (17, 5, 'boite pleine', NULL),       -- une edition sans demande
     (18, 6, 'boite pleine', NULL),       -- un traitement sans domaine
     (19, 7, 'boite pleine', NULL);       -- un traitement absent du catalogue
-INSERT INTO v2.DEMANDE_EDITION_EMAIL_RETRY (DMEER_ID_DMEEE, DMEER_DATE_ENVOI, DMEER_IS_A_RENVOYER) VALUES (3, NULL, 0), (3, NULL, 0), (4, NULL, 0), (13, NULL, 1), (14, '20260111', 0);
+INSERT INTO jeu.RenvoiCourrielV2 (DMEER_ID_DMEEE, DMEER_DATE_ENVOI, DMEER_IS_A_RENVOYER) VALUES (3, NULL, 0), (3, NULL, 0), (4, NULL, 0), (13, NULL, 1), (14, '20260111', 0);
 INSERT INTO ref.MenuOnglet (Code) VALUES ('RCS'), ('JUDICIAIRE');
 INSERT INTO ref.MenuSousMenu (Code) VALUES ('FORMALITES'), ('SUIVI'), ('AUDIENCES');
 INSERT INTO ref.MenuOngletSousMenu (CodeOnglet, CodeSousMenu) VALUES ('RCS', 'FORMALITES'), ('RCS', 'SUIVI'), ('JUDICIAIRE', 'AUDIENCES');

@@ -119,7 +119,7 @@ public static class EcritureRequisitions
         // RIG v2 renvoie sans rien dire (frmRechLET.cs:2380) ; la V3 dit ce qui manque.
         if (destinataireChoisi is null && !(clients.SansFacture && guichet)) return IssueGeste.Refuser(SansClient);
 
-        int? agentV2 = await EcritureCommandesWeb.OperateurAsync(geste, ct);
+        int? agent = await DemandesRcs.CompteAsync(geste, ct);
         var maintenant = geste.Maintenant;
         // L'ouverture : l'affaire et la demande REQUI.
         var affaire = await geste.InsererAsync("rcs.Affaire", "Id", new Dictionary<string, object?>
@@ -154,7 +154,7 @@ public static class EcritureRequisitions
         }
 
         // Les documents : la lettre et la facture sur la REQUI, puis une LPLURI par commande.
-        var (sortie, refusSortie) = await EcritureDocumentsRequi.SortieAsync(geste, await EcritureDocumentsRequi.LireDestinataireAsync(geste, info, toque, ct), agentV2, ct);
+        var (sortie, refusSortie) = await EcritureDocumentsRequi.SortieAsync(geste, await EcritureDocumentsRequi.LireDestinataireAsync(geste, info, toque, ct), agent, ct);
         if (sortie is null) return IssueGeste.Refuser(refusSortie!);
         var documents = await EcritureDocumentsRequi.SurLaRequiAsync(geste, sortie, requi.Value.Id, requi.Value.Numero, !guichet, facture is not null, ct);
         var (numeros, ecrites) = (new List<string>(), new List<string>());

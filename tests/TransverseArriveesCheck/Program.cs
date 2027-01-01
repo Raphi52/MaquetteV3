@@ -51,6 +51,7 @@ var jour = DateOnly.FromDateTime(maintenant);
 await using var b = await BaseJetable.CreerAsync("TransverseArriveesCheck");
 var racine = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
 await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
+await RigV3.Bancs.LiensDuJeu.EditionsAsync(b.Connexion);
 
 async Task Sql(string sql, params (string Nom, object? Valeur)[] p)
 {
@@ -95,18 +96,9 @@ await Sql("""
     CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_DATE_CREATION datetime NOT NULL,
         DMTDAS_ETAT_TRAITEMENT varchar(2) NOT NULL, DMTDAS_CODE_EMETTEUR varchar(20) NOT NULL, DMTDAS_NUM_CREFO varchar(30) NOT NULL, DMTDAS_SIREN varchar(9) NULL,
         DMTDAS_NUM_GESTION varchar(10) NULL, DMTDAS_ARCHIVAGE_ETAT varchar(2) NULL);
-    CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3930401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_DATE_CREATION datetime NULL,
-        DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
-        DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL, DMNED_NUM_DOCUMENT_FLUX varchar(50) NULL,
-        DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL, DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL,
-        DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL, DMNED_REFERENCE_DESTINATAIRE varchar(100) NULL, DMNED_IMPRESSION bit NULL,
-        DMNED_AFF_AVANT_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL, DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_LIBELLE_SOURCE varchar(100) NULL,
-        DMNED_TYPE_DOCUMENT varchar(30) NULL, DMNED_OBSERVATION varchar(255) NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_UTILISATEUR varchar(32) NULL);
-    CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL, PRMED_LIBELLE_DOCUMENT varchar(100) NULL,
-        PRMED_TYPE_GENERATION varchar(32) NULL, PRMED_LISTE varchar(max) NULL, PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_IMPRESSION bit NULL);
-    INSERT INTO v2.PARAMETRE_EDITION VALUES
+    INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_IMPRESSION) VALUES
         ('LOT2_ATTES_PROV', N'Attestation provisoire de dépôt', N'Attestation provisoire de dépôt', 'FUSION_RIG', NULL, 'LOT2_ATTES_PROV', 1),
-        ('LOT2_ARRIVEE_1_IMP', N'Bordereau de numérisation', N'Bordereau de numérisation', 'FUSION_CRYSTAL_NET', NULL, 'LOT2_ARRIVEE_1_IMP', 1);
+        ('LOT2_ARRIVEE_1_IMP', N'Bordereau de numérisation', N'Bordereau de numérisation', 'BORDEREAU', NULL, 'LOT2_ARRIVEE_1_IMP', 1);
     -- Le nombre de bordereaux de numerisation : un reglage du greffe, dans soc.Reglage (SOC-003 ; PARAMETRAGE de RIG v2, plus lu dans v2 : lot 40).
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (N'ARRIVEE_NB_EX_BDXNUM', N'Nombre de bordereaux de numérisation', N'2');
     CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(3930001, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL,
@@ -203,7 +195,7 @@ async Task<(HttpStatusCode Code, T? Corps, string Brut)> Poster<T>(string route,
 Task<(HttpStatusCode Code, ResultatGeste? Corps, string Brut)> Pli(PliArrivee pli, string compte = Agent) => Poster<ResultatGeste>(RoutesArrivees.Plis, pli, compte);
 async Task<string> Empreinte() => await Val("""
     SELECT CONCAT((SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM rcs.Affaire), '/',
-                  (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMAT_LIASSE_CFE), '/', (SELECT COUNT(*) FROM soc.Journal), '/',
+                  (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '/', (SELECT COUNT(*) FROM v2.DEMAT_LIASSE_CFE), '/', (SELECT COUNT(*) FROM soc.Journal), '/',
                   (SELECT ISNULL(SUM(CONVERT(bigint, Chrono)), 0) FROM num.Compteur WHERE Type IN ('ARRD', 'DMD')))
     """);
 DemandeDuPli Demande(string type, string nom, string? dossier = null, bool numerisation = false, int? designe = null, bool attestation = false)
@@ -261,7 +253,7 @@ Exiger(await Val($"SELECT CONCAT(COUNT(*), '|', MAX(EtatSortie), '|', CASE WHEN 
        == "1||ouverte",
     "TRA-004 CA03 : la demande saisie a sa ligne 1 du rapport general OUVERTE (CreateLigneRappGene(false) ; RIG_DEV : D2616200074)");
 Exiger(await Val($"SELECT COUNT(*) FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMND = {IdDemande(numeroFille)}") == "0"
-       && await Val($"SELECT COUNT(*) FROM v2.DEMANDE_EDITION") == "0",
+       && await Val($"SELECT COUNT(*) FROM jeu.DemandeEditionV2") == "0",
     "TRA-004 CA05 jumeau : sans numerisation ni attestation cochees, aucune ligne de dematerialisation ni edition");
 Exiger(await Val($"SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Arrivée du courrier' AND Famille = 'demande' AND Verbe = 'a cree' AND Objet IN (@a, @m) OR Objet LIKE @f",
                  ("@a", $"l'arrivée {numeroPli}"), ("@m", $"la demande d'arrivée {numeroMere}"), ("@f", $"la demande {numeroFille} %")) == "3",
@@ -354,13 +346,13 @@ var editions = await Val($"""
                              ':', e.DMNED_REFERENCE_DESTINATAIRE, ':', e.DMNED_LIBELLE_SOURCE, ':', e.DMNED_CODE_ENTITE_SOURCE, ':', e.DMNED_PHASE_TRAITEMENT, ':',
                              ISNULL(e.DMNED_TYPE_DOCUMENT, '-'), ':', ISNULL(CONVERT(varchar(5), e.DMNED_NOMBRE_EXEMPLAIRE), '-')), ' ')
                     WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED)
-    FROM v2.DEMANDE_EDITION e CROSS JOIN rcs.DemandeLiee m WHERE m.NumeroDemande = @m AND e.DMNED_REFERENCE_DESTINATAIRE IN (@i, @d)
+    FROM jeu.DemandeEditionV2 e CROSS JOIN rcs.DemandeLiee m WHERE m.NumeroDemande = @m AND e.DMNED_REFERENCE_DESTINATAIRE IN (@i, @d)
     """, ("@m", ids5.ElementAtOrDefault(1) ?? ""), ("@i", numImmat), ("@d", numDas));
 Exiger(editions == $"LOT2_ATTES_PROV:mere:{numImmat}:Arrivée:DEMANDE:C:-:1 LOT2_ARRIVEE_1_IMP:mere:{numImmat}:Arrivée:DEMANDE:C:ARRIVEE:2 LOT2_ARRIVEE_1_IMP:mere:{numDas}:Arrivée:DEMANDE:C:ARRIVEE:2",
     $"TRA-004 CA06 : l'attestation (cochee) et un bordereau de numerisation par demande numerisee, sur la demande d'arrivee, destinataire = la demande saisie, ARRIVEE_NB_EX_BDXNUM exemplaires ({editions})");
 Exiger(r5 is { Editions.Length: 3 } && r5.Editions[0].Document == "Attestation provisoire de dépôt" && r5.Editions[0].Destinataire == "SCI DU PARC",
     "TRA-004 CA06 : le resultat du geste montre les trois editions mises dans la file (tableau des editions de l'ecran)");
-await Sql("DELETE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'LOT2_ATTES_PROV'");
+await Sql("DELETE FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = 'LOT2_ATTES_PROV'");
 var (c6, r6, _) = await Pli(new PliArrivee(null, null, [Demande("CERTIREG", "SANS PARAMETRE", attestation: true)]));
 Exiger(c6 == HttpStatusCode.OK && r6 is { Fait: true, Avertissement: true, Editions.Length: 0 } && r6.Message.Contains("Aucun paramètre d'édition LOT2_ATTES_PROV", StringComparison.Ordinal),
     $"TRA-004 CA06 jumeau : sans paramètre d'édition, RIG v2 ne pose pas l'attestation ; la V3 non plus, et le dit (« {r6?.Message} »)");
@@ -426,7 +418,7 @@ var avantRegistre = await Empreinte();
 var registre = await EcranArrivee.RegistreAsync(client, Greffe, crit with { CritDu = jour.AddDays(-30), CritAu = jour });
 var idRegistre = registre.Editions.FirstOrDefault()?.IdEdition ?? 0;
 Exiger(registre is { Fait: true, Editions: [{ Produite: true, Document: "Registre des arrivées" }] }
-       && await Val("SELECT CONCAT(DMNED_PHASE_TRAITEMENT, '|', DMNED_CODE_MAQUETTE, '|', CASE WHEN DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 'sans' ELSE 'doc' END, '|', ISNULL(CONVERT(varchar, DMNED_ID_DMND), 'sans-demande')) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @i", ("@i", idRegistre))
+       && await Val("SELECT CONCAT(DMNED_PHASE_TRAITEMENT, '|', DMNED_CODE_MAQUETTE, '|', CASE WHEN DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 'sans' ELSE 'doc' END, '|', ISNULL(CONVERT(varchar, DMNED_ID_DMND), 'sans-demande')) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @i", ("@i", idRegistre))
           == "E|RIGV3_REGISTRE_ARRIVEES|doc|sans-demande",
     $"TRA-005 CA03 : « Éditer le registre » pose l'édition et le moteur commun la produit : document dans la GED, édition émise (E), sans demande (« {registre.Message} »)");
 Exiger(await Val("SELECT COUNT(*) FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = 'RIGV3_REGISTRE_ARRIVEES'") == "1"
@@ -451,7 +443,7 @@ Exiger(pages >= 1 && textePdf.Contains("Registre des arrivées", StringCompariso
     $"TRA-005 CA03 : le registre s'ouvre en PDF par le pont (« Visualiser ») et se relit : titre, greffe, periode, chaque arrivee de la periode dans l'ordre de la liste, ses demandes et leur nom, aucun champ non fusionne ({pages} page(s), {dansLOrdre.Count} arrivees ; ouverture : {ouvert.Mode} {ouvert.Message})");
 File.WriteAllBytes(Path.Combine(AppContext.BaseDirectory, "registre-des-arrivees.pdf"), ouvert.Document is { Pages: [var p0] } ? p0 : []);
 var second = await EcranArrivee.RegistreAsync(client, Greffe, crit with { CritPaiement = true });
-Exiger(second is { Fait: true } && await Val("SELECT COUNT(*) FROM v2.MAQUETTE") == "1" && await Val("SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'RIGV3_REGISTRE_ARRIVEES'") == "2",
+Exiger(second is { Fait: true } && await Val("SELECT COUNT(*) FROM v2.MAQUETTE") == "1" && await Val("SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'RIGV3_REGISTRE_ARRIVEES'") == "2",
     "TRA-005 CA03 jumeau : un second registre reprend la maquette deja deposee (une seule ligne MAQUETTE) et pose sa propre edition");
 
 // ---- Les refus du registre (TRA-005 CA04).

@@ -69,7 +69,7 @@ public static partial class EcritureCommandesWeb
             SELECT c.Id, c.IdDemande, c.Origine, c.Reference,
                    c.CommandeeLe, c.Famille, c.Etat, a.Choix, d.IdDossier AS DMND_ID_DSRCS,
                    d.NumeroDemande AS DMND_NUM_DEMANDE, d.NumeroIndicatif AS DMND_NUM_INDICATIF,
-                   CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION e WHERE e.DMNED_ID_DMND=c.IdDemande)
+                   CASE WHEN EXISTS (SELECT 1 FROM edi.Edition e WHERE e.IdDemande=c.IdDemande)
                         THEN 1 ELSE 0 END AS Editee,
                    CASE WHEN d.Etat='V' AND d.EstEnCours=0 AND d.IdDemandeMere IS NULL
                         THEN 1 ELSE 0 END AS Valide, c.Flux
@@ -187,7 +187,7 @@ public static partial class EcritureCommandesWeb
             JOIN rcs.DemandeLiee d ON d.Id=c.IdDemande
             WHERE c.Id=@id AND c.CodeGreffe=@g AND c.Etat='V' AND c.Origine<>'MAN'
               AND d.Id=@demande AND d.Etat='V' AND d.EstEnCours=0 AND d.IdDemandeMere IS NULL
-              AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND=@demande)
+              AND NOT EXISTS (SELECT 1 FROM edi.Edition WHERE IdDemande=@demande)
               AND NOT EXISTS (SELECT 1 FROM rec.EditionCommandeWeb WHERE IdCommande=@id AND IdDemande=@demande)
             """, ct, new("@id", id), new("@g", greffe), new("@demande", demande)))
         {
@@ -259,7 +259,7 @@ public static partial class EcritureCommandesWeb
         string? avertissement = exclues.Length == 0 ? null : $"Pièces ou demande manquantes, commandes non incluses : {string.Join(", ", exclues)}.";
         if (pretes.Length == 0) return IssueGeste.Refuser(avertissement ?? "Aucune commande validée ne reste à mettre en file.");
 
-        var operateur = await OperateurAsync(geste, ct);
+        var operateur = await DemandesRcs.CompteAsync(geste, ct);
         var editions = new List<(Validee Validation, ChoixPli Choix)>();
         foreach (var membre in pretes)
         {

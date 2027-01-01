@@ -1,8 +1,8 @@
 -- Jeu de LecteurBordereauxLr (« Bordereaux LR », PROC_BORDLR), lot 2 du plan « brancher sur la base les procedures
 -- encore en exemple » (plan-f7ba4de2). Identifiants 12003xx. Ce qui est retenu ou ecarte, et pourquoi : PROC_BORDLR.attendu.
 -- Aucune ligne n'entre dans un autre ecran branche : code processus BORDLR (et un voisin, BORDLRAR), sans dossier, et
--- AUCUNE ligne dans v2.DEMANDE_EDITION : elle entrerait dans PROC_POOLEDITION (PROC_POOLEDITION.sql l. 5-6). Ce jeu ne
--- couvre donc que les demandes sans edition ; le lecteur lit l'edition par une jointure, et v2.DEMANDE_EDITION est creee
+-- AUCUNE ligne dans jeu.DemandeEditionV2 : elle entrerait dans PROC_POOLEDITION (PROC_POOLEDITION.sql l. 5-6). Ce jeu ne
+-- couvre donc que les demandes sans edition ; le lecteur lit l'edition par une jointure, et jeu.DemandeEditionV2 est creee
 -- par PROC_POOLEDITION.sql (joue avant toute lecture) : ce jeu ne la cree pas, pour ne pas lui imposer ses colonnes.
 -- Les demandes passent par jeu.Demande (tests/Communs/LiensDuJeu.cs), aux noms de rcs.Demande.
 
@@ -29,42 +29,24 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe,
 -- LOT 11 du plan « RIG v3 100 % fonctionnel » (plan-676a4b19) : les PLIS que le bordereau a editer compte, et les reglages
 -- d'edition BORD_LRAR / BORD_LR. Identifiants 2110xxx, plis 1A21100xx, a des dates FIXES (le 15/03/2001) : les criteres d'un
 -- .recherches s'ecrivent en dates, pas en {J-n}. Les tables aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le
--- 27/11/2026) ; v2.DEMANDE_EDITION et jeu.LettreSuivieV2 sont creees comme dans PROC_GCONV.sql si ce jeu passe le premier, et recoivent
+-- 27/11/2026) ; jeu.DemandeEditionV2 et jeu.LettreSuivieV2 sont creees comme dans PROC_GCONV.sql si ce jeu passe le premier, et recoivent
 -- les colonnes lues ou ecrites ici. Ces plis sont des demandes d'edition : ils entrent aussi dans la « File des editions »
 -- (PROC_POOLEDITION.attendu, sans date de creation, par numero decroissant).
-IF OBJECT_ID(N'v2.DEMANDE_EDITION') IS NULL
-    CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_ID_DSRCS int NULL,
-        DMNED_LOT varchar(255) NULL, DMNED_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNED_DATE_PRE_EMISSION datetime NULL,
-        DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NOT NULL,
-        DMNED_LIBELLE_ERREUR varchar(255) NULL, DMNED_DATE_CREATION datetime NULL, DMNED_ID_EMAIL_ENVOYE int NULL,
-        DMNED_MODE_ENVOI int NULL);
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_LRAR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_LRAR varchar(13) NULL;
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_UTILISATEUR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_UTILISATEUR varchar(32) NULL;
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_GROUPE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_GROUPE varchar(40) NULL;
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_MAQUETTE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_MAQUETTE varchar(40) NULL;
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PARAMETRE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PARAMETRE_GENERATION varchar(max) NULL;
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_GENERATION varchar(32) NULL;
-IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
-    CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
-        PRMED_RECTO_VERSO bit NOT NULL DEFAULT 0, PRMED_AFFICHER_AVANT_IMPRESSION bit NOT NULL DEFAULT 0, PRMED_CODE_CFECP varchar(50) NULL,
-        PRMED_LISTE varchar(4000) NOT NULL DEFAULT '', PRMED_CODE_ENTITE_SOURCE varchar(16) NULL, PRMED_CODE_PROCESSUS varchar(40) NULL,
-        PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_NOMBRE_EXEMPLAIRES int NOT NULL DEFAULT 1,
-        PRMED_READ_ONLY bit NOT NULL DEFAULT 0, PRMED_NUM_GROUPE_IMPRESSION varchar(30) NULL, PRMED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL);
 
 EXEC sp_executesql N'
 -- Les deux reglages de RIG_DEV (PARAMETRE_EDITION, lus le 27/11/2026), leur liste reduite aux attributs qui ne sont pas le SQL.
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
 SELECT v.Code, v.Libelle, v.Liste, ''BORDLRAR_LOT2'', ''FUSION_CRYSTAL'' FROM (VALUES
     (''BORD_LRAR'', ''BORDEREAU DE LETTRES RECOMMANDEES AVEC AR'',
      ''<PARAMETRES TYPE_GENERATION="FUSION_CRYSTAL" LIBELLE_DOCUMENT="bordereau LRAR" CODE_MAQUETTE="BORDLRAR_LOT2" SQL="SELECT 1" />''),
     (''BORD_LR'', ''BORDEREAU DE LETTRES RECOMMANDEES SANS AR'',
      ''<PARAMETRES TYPE_GENERATION="FUSION_CRYSTAL" LIBELLE_DOCUMENT="bordereau LR" CODE_MAQUETTE="BORDLRAR_LOT2" SQL="SELECT 1" />''))
     AS v (Code, Libelle, Liste)
-WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS p WHERE p.PRMED_CODE = v.Code);
+WHERE NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 AS p WHERE p.PRMED_CODE = v.Code);
 INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_DATE_RECEPTION) VALUES
     (''1A2110001'', ''LRAR'', NULL, NULL), (''1A2110002'', ''LRAR'', NULL, NULL), (''1A2110003'', ''LR'', NULL, NULL),
     (''1A2110004'', ''LRAR'', NULL, NULL), (''1A2110005'', ''CIPREMIUM_LRAR'', NULL, NULL), (''1A2110006'', ''LRAR'', NULL, NULL);
-INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DATE_PRE_EMISSION, DMNED_NUM_LRAR,
+INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DATE_PRE_EMISSION, DMNED_NUM_LRAR,
                                 DMNED_UTILISATEUR) VALUES
     -- le 15/03/2001, LRAR, GESA : 10 h et 16 h ; sans AR (LR) a 11 h ; un autre utilisateur a 9 h
     (2110001, ''E'', ''Convocation du banc 11'', ''20010315 10:00'', ''1A2110001'', ''GESA''),

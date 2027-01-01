@@ -26,15 +26,15 @@ public static class PlisInfogreffe
 
     // Les seules commandes RECUES PAR LA V3 : celles de RIG v2 portent le code de sa base EDI.
     private const string Attendus = $"""
-        FROM v2.LIGNE_EDITION AS l JOIN rcs.Demande AS d ON d.Id = l.LGEDT_ID_DMND
-        WHERE d.CodeFonction = 'CMD_WEB' AND l.LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND l.LGEDT_DATE_EDT IS NULL
-          AND l.LGEDT_TEXTE_PARAMETRE LIKE 'FLUX[_]ID=%;FLUX[_]CODEGREFFE={CommandesInfogreffe.BaseDesFlux};%'
+        FROM edi.LigneEdition AS l JOIN rcs.Demande AS d ON d.Id = l.IdDemande
+        WHERE d.CodeFonction = 'CMD_WEB' AND l.CodeModele = 'CMDWEB_1_IMP' AND l.EditeeLe IS NULL
+          AND l.Parametres LIKE 'FLUX[_]ID=%;FLUX[_]CODEGREFFE={CommandesInfogreffe.BaseDesFlux};%'
         """;
 
     /// <summary>Un pli jamais essaye attend ; un pli empeche sera repris au prochain passage qui a du travail.</summary>
     public static async Task<bool> DusAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand($"SELECT CASE WHEN EXISTS (SELECT 1 {Attendus} AND l.LGEDT_INFO_DIAGNOSTIQUE IS NULL) THEN 1 ELSE 0 END", baseGreffe);
+        await using var cmd = new SqlCommand($"SELECT CASE WHEN EXISTS (SELECT 1 {Attendus} AND l.Diagnostic IS NULL) THEN 1 ELSE 0 END", baseGreffe);
         return await cmd.ExecuteScalarAsync(ct) is 1;
     }
 
@@ -46,8 +46,8 @@ public static class PlisInfogreffe
     {
         var plis = new List<Pli>();
         await using (var cmd = new SqlCommand($"""
-            SELECT l.LGEDT_ID_LGEDT, d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, l.LGEDT_INFO_DIAGNOSTIQUE, l.LGEDT_TEXTE_PARAMETRE,
-                   (SELECT i.INFDS_BLOC_ADRESSE FROM v2.INFO_DESTINATAIRE AS i WHERE i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS) {Attendus} ORDER BY l.LGEDT_ID_LGEDT
+            SELECT l.Id, d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, l.Diagnostic, l.Parametres,
+                   (SELECT i.BlocAdresse FROM edi.DestinataireEdition AS i WHERE i.Id = l.IdDestinataire) {Attendus} ORDER BY l.Id
             """, baseGreffe))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct))
@@ -64,7 +64,7 @@ public static class PlisInfogreffe
                 var chemin = Path.Combine(dossier, $"CMDWEB_{greffe}_{pli.Numero.Replace('/', '-')}.pdf");
                 await File.WriteAllBytesAsync(chemin + ".tmp", octets, ct);
                 File.Move(chemin + ".tmp", chemin, overwrite: true);
-                await MarquerAsync("LGEDT_ETAT_EDT = 'E', LGEDT_ETAT = '1', LGEDT_DATE_EDT = @v, LGEDT_INFO_DIAGNOSTIQUE = NULL WHERE LGEDT_ID_DMND = @id", pli.Demande,
+                await MarquerAsync("EtatEdition = 'E', EstPrete = '1', EditeeLe = @v, Diagnostic = NULL WHERE IdDemande = @id", pli.Demande,
                     new SqlParameter("@v", SqlDbType.DateTime) { Value = maintenant });
                 prets++;
             }
@@ -72,7 +72,7 @@ public static class PlisInfogreffe
             {
                 var motif = FluxEntrants.Couper(e.Message, 255);
                 if (motif == pli.Diagnostic) continue;
-                await MarquerAsync("LGEDT_INFO_DIAGNOSTIQUE = @v WHERE LGEDT_ID_LGEDT = @id", pli.Recapitulatif, new SqlParameter("@v", motif));
+                await MarquerAsync("Diagnostic = @v WHERE Id = @id", pli.Recapitulatif, new SqlParameter("@v", motif));
                 erreurs.Add($"Le pli de la commande {pli.Commande.Lire("REFERENCE")} (demande {pli.Numero}) attend : {e.Message}");
             }
         }
@@ -80,7 +80,7 @@ public static class PlisInfogreffe
 
         async Task MarquerAsync(string sql, int id, SqlParameter valeur)
         {
-            await using var cmd = new SqlCommand("UPDATE v2.LIGNE_EDITION SET " + sql, baseGreffe);
+            await using var cmd = new SqlCommand("UPDATE edi.LigneEdition SET " + sql, baseGreffe);
             cmd.Parameters.AddWithValue("@id", id);
             cmd.Parameters.Add(valeur);
             await cmd.ExecuteNonQueryAsync(ct);
@@ -90,7 +90,7 @@ public static class PlisInfogreffe
     private static async Task<byte[]> ComposerAsync(SqlConnection cn, string greffe, Pli pli, DateTime maintenant, CancellationToken ct)
     {
         var documents = new List<Document>();
-        await using (var cmd = new SqlCommand("SELECT LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_TEXTE_PARAMETRE FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d AND LGEDT_ID_LGEDT <> @l ORDER BY LGEDT_NUM_ORDRE", cn))
+        await using (var cmd = new SqlCommand("SELECT CodeModele, NombreExemplaires, Parametres FROM edi.LigneEdition WHERE IdDemande = @d AND Id <> @l ORDER BY Ordre", cn))
         {
             cmd.Parameters.AddWithValue("@d", pli.Demande);
             cmd.Parameters.AddWithValue("@l", pli.Recapitulatif);

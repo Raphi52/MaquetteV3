@@ -236,7 +236,7 @@ internal static partial class FluxEditionsRcs
     private static async Task<bool> ActesCommandesAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
     {
         var liste = await VariableDeLaDemandeAsync(cn, e.IdDemande, "ACTES", ct);
-        if (liste.Length == 0) liste = await ScalaireAsync(cn, "SELECT TOP (1) LGEDT_PERSONNALISATION FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @p AND LGEDT_CODE_MODELE_DOC = 'DASL_1_IMP'", e.IdDemande, ct);
+        if (liste.Length == 0) liste = await ScalaireAsync(cn, "SELECT TOP (1) Personnalisation AS Personnalisation FROM edi.LigneEdition WHERE IdDemande = @p AND CodeModele = 'DASL_1_IMP'", e.IdDemande, ct);
         var quantites = new Dictionary<int, string>();
         // RIG v2 ne lit que le premier chiffre de la quantite.
         foreach (Match m in Regex.Matches(liste, @"(\d+)\*[^#|]*#(\d)")) quantites.TryAdd(int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), m.Groups[2].Value);
@@ -326,7 +326,7 @@ internal static partial class FluxEditionsRcs
             WHERE v.TypeEvenement = 'rcap' AND a.IdDossier = @d ORDER BY p.DateDepot DESC
             """, ct, ("@d", dossier.Id));
         // RIG v2 cherche l'annonce d'une fusion si le certificat de fusion est la PREMIERE ligne d'edition de sa demande (LignesEditions[0]), celle d'une transmission sinon.
-        var premiere = await ScalaireAsync(cn, "SELECT TOP (1) LGEDT_CODE_MODELE_DOC FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @p ORDER BY LGEDT_NUM_ORDRE, LGEDT_ID_LGEDT", e.IdDemande, ct);
+        var premiere = await ScalaireAsync(cn, "SELECT TOP (1) CodeModele AS CodeModele FROM edi.LigneEdition WHERE IdDemande = @p ORDER BY Ordre, Id", e.IdDemande, ct);
         var annonce = premiere.Trim() != "7CNO_3_IMP" ? await FluxModelesHtml.LigneAsync(cn, """
             SELECT TOP (1) i.DateAnnonceDissolution AS PublieeAuJournal, j.Libelle AS Journal, x.Descriptif AS Avis, b.DatePublication AS Publiee, b.NumeroParution AS Parution
             FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS v ON v.IdAction = a.Id JOIN rcs.InscritMoral AS i ON i.IdDossier = a.IdDossier

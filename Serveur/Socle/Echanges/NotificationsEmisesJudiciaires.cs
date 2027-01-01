@@ -100,9 +100,9 @@ public sealed partial class NotificationsEmises
         if ((await DebiteurRepondsAsync(greffe, id, ct)).Gestion is { } gestion) pieces.Add(await KbisAsync(gestion, kbis));
         if ((int)n["Facturee"]! == 1)
         {
-            var facture = (await LireAsync(greffe, "SELECT TOP (1) DMNED_NUM_DOCUMENT_EDITION FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @id AND DMNED_CODE_PROCESSUS = 'FACT' ORDER BY DMNED_ID_DMNED", demande, ct)).FirstOrDefault()
+            var facture = (await LireAsync(greffe, "SELECT TOP (1) NumeroDocument AS NumeroDocument FROM edi.Edition WHERE IdDemande = @id AND CodeProcessus = 'FACT' ORDER BY Id", demande, ct)).FirstOrDefault()
                 ?? throw new InvalidDataException("la demande est facturée, mais sa facture n'est pas à éditer.");
-            pieces.Add(new("FA", "Facture", await PdfAsync(greffe, facture["DMNED_NUM_DOCUMENT_EDITION"] as string, "Facture", ct)));
+            pieces.Add(new("FA", "Facture", await PdfAsync(greffe, facture["NumeroDocument"] as string, "Facture", ct)));
         }
         pieces.AddRange(await LettresAuGreffeAsync(greffe, demande, NotificationsGreffes.GreffeEchange(n["DMTNTF_CODE_GREFFE_EMETTEUR"] as string ?? ""), "CO", "Courrier au greffe", ct));
         return pieces;
@@ -116,12 +116,12 @@ public sealed partial class NotificationsEmises
     {
         var pieces = new List<Piece>();
         foreach (var e in await LireAsync(greffe, $"""
-            SELECT DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, DMNED_NUM_DOCUMENT_EDITION FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMND = @id AND DMNED_CODE_ENTITE_DESTINATAIRE = 'ETSEXT' AND DMNED_VALEUR_ID_DESTINATAIRE = '{codeGreffe.Replace("'", "''")}' ORDER BY DMNED_ID_DMNED
+            SELECT Id, Etat, NumeroDocument FROM edi.Edition
+            WHERE IdDemande = @id AND EntiteDestinataire = 'ETSEXT' AND ValeurDestinataire = '{codeGreffe.Replace("'", "''")}' ORDER BY Id
             """, demande, ct))
         {
-            if (e["DMNED_PHASE_TRAITEMENT"] is not ("E" or "P" or "PT")) throw new InvalidDataException($"l'édition {e["DMNED_ID_DMNED"]} n'est pas prête à être envoyée.");
-            pieces.Add(new(type, libelle, await PdfAsync(greffe, e["DMNED_NUM_DOCUMENT_EDITION"] as string, libelle, ct)));
+            if (e["Etat"] is not ("E" or "P" or "PT")) throw new InvalidDataException($"l'édition {e["Id"]} n'est pas prête à être envoyée.");
+            pieces.Add(new(type, libelle, await PdfAsync(greffe, e["NumeroDocument"] as string, libelle, ct)));
         }
         return pieces;
     }
@@ -137,7 +137,7 @@ public sealed partial class NotificationsEmises
         var n = (await LireAsync(greffe, """
             SELECT n.*, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, COALESCE(p.DateRetablissementProfessionnel, p.DateSauvegarde, p.DateSortieCrise, p.DateOuverture) AS DateReference,
                 e.Id AS EVNPR_ID_EVNPR, e.DateEvenement AS EVNPR_DATE, d.NumeroDemande AS DMND_NUM_DEMANDE, c.Code AS Evenement, c.ANotificationGreffe AS ANotifier, c.AAnnonceBodacc AS AvecBodacc,
-                c.CodeMention AS CodeMention, ce.R_CODEEVEPRO_VALEUR AS EvenementProcedure,
+                c.CodeMention, ce.R_CODEEVEPRO_VALEUR AS EvenementProcedure,
                 CASE WHEN EXISTS (SELECT 1 FROM pcol.EtablissementProcedure x WHERE x.IdProcedure = p.Id AND x.CodeGreffe = n.CodeGreffe AND x.CodeGreffe <> @greffe AND x.TypeAdresse IS NOT NULL) THEN 1 ELSE 0 END AS AvecEtablissement
             FROM edi.NotificationGreffe n LEFT JOIN pcol.ProcedureCollective p ON p.Id = n.IdProcedure LEFT JOIN pcol.Evenement e ON e.Id = n.IdEvenement
             LEFT JOIN rcs.Demande d ON d.Id = n.IdDemande

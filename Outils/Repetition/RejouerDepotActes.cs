@@ -47,7 +47,7 @@ internal static partial class RejouerFormalite
                 DECLARE @autre int = (SELECT MIN(Id) FROM rcs.Demande);
                 UPDATE fac.LigneFacture SET NumeroDemande = 'D0000000000' WHERE NumeroDemande = @n;
                 UPDATE fac.Facture SET NumeroDemande = 'D0000000000' WHERE NumeroDemande = @n;
-                UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMND = @autre WHERE DMNED_ID_DMND = @d;
+                UPDATE edi.Edition SET IdDemande = @autre WHERE IdDemande = @d;
                 DELETE FROM fac.FraisAFacturer WHERE IdDemande = @d;
                 UPDATE rcs.Reclamation SET IdDemande = @autre WHERE IdDemande = @d;
                 UPDATE v2.DEMAT_DAS SET DMTDAS_ARCHIVAGE_ETAT = NULL WHERE DMTDAS_ID_DMND = @d;

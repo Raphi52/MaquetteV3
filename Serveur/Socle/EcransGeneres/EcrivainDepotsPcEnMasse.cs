@@ -171,14 +171,14 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
             idListe = existant.IdListe;
             // La requete de la liste reprend le depot de cette ligne (_Requete, PROC_DEPPCM.cs:75-84 : les numeros sources des depots du lot).
             string? generation = null;
-            await using (var r = await geste.LireAsync("SELECT DMNED_PARAMETRE_GENERATION FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @liste", ct,
+            await using (var r = await geste.LireAsync("SELECT Parametres AS Parametres FROM edi.Edition WHERE Id = @liste", ct,
                              new Microsoft.Data.SqlClient.SqlParameter("@liste", idListe)))
-                if (await r.ReadAsync(ct)) generation = r["DMNED_PARAMETRE_GENERATION"] as string;
+                if (await r.ReadAsync(ct)) generation = r["Parametres"] as string;
             await geste.EcrireAsync("""
-                UPDATE v2.DEMANDE_EDITION SET DMNED_LIBELLE_SOURCE = CASE WHEN ISNULL(DMNED_LIBELLE_SOURCE, '') = '' THEN @pc
-                                                                         ELSE DMNED_LIBELLE_SOURCE + ', ' + @pc END,
-                                              DMNED_PARAMETRE_GENERATION = @generation
-                WHERE DMNED_ID_DMNED = @liste
+                UPDATE edi.Edition SET LibelleSource = CASE WHEN ISNULL(LibelleSource, '') = '' THEN @pc
+                                                                         ELSE LibelleSource + ', ' + @pc END,
+                                              Parametres = @generation
+                WHERE Id = @liste
                 """, ct, new Microsoft.Data.SqlClient.SqlParameter("@pc", pc.Numero), new Microsoft.Data.SqlClient.SqlParameter("@liste", idListe),
                 new Microsoft.Data.SqlClient.SqlParameter("@generation", (object?)AjouterALaListe(generation, depot.NumeroSourceDepot) ?? DBNull.Value));
         }
@@ -187,9 +187,9 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
                 new Dictionary<string, object?>
                 {
                     // Sans sa maquette, la liste ne se produisait jamais (ListeDepotsPc la reconnait par elle) ; RIG_DEV : 1 290 listes sur 1 290 la portent.
-                    ["DMNED_CODE_MAQUETTE"] = liste.Maquette.Length > 0 ? liste.Maquette : null,
-                    ["DMNED_LIBELLE_SOURCE"] = pc.Numero,
-                    ["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+                    ["CodeMaquette"] = liste.Maquette.Length > 0 ? liste.Maquette : null,
+                    ["LibelleSource"] = pc.Numero,
+                    ["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
                     {
                         ["GreffeNom"] = await DepotsPcV2.GreffeNomAsync(geste, ct), ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, ParametreListe, ct),
                         ["NUM_DEMANDE"] = lot.Numero, ["SQL"] = RequeteListe([depot.NumeroSourceDepot]), ["TitreEtat"] = TitreListe,
@@ -230,13 +230,11 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
     /// <summary>Le titre de l'etat de la liste (PROC_DEPPCM.cs:46).</summary>
     internal const string TitreListe = "Liste des dépôts PC créés";
 
-    /// <summary>La requete de la liste, au mot pres (_Requete, PROC_DEPPCM.cs:75-84) : les depots dont le numero source est dans le lot,
-    /// chacun en litteral SQL (DBString.ToSQL : entre apostrophes, separes par « , »).</summary>
-    internal static string RequeteListe(IEnumerable<string> sources)
-        => "select [DPTPC_DATE], [DPTPC_NUM_DEPOT], [PRCLL_NUM_PC], [PRCLL_NOM_AFFAIRE] from [DEPOT_PC] " +
-           "inner join [EVENEMENT_PROCEDURE] on [DPTPC_ID_EVNPR] = [EVNPR_ID_EVNPR] " +
-           "inner join [PROCEDURE_COLLECTIVE] on [EVNPR_ID_PRCLL] = [PRCLL_ID_PRCLL] " +
-           "where [DPTPC_NUMERO_SOURCE] in (" + string.Join(", ", sources.Select(s => "'" + s.Replace("'", "''", StringComparison.Ordinal) + "'")) + ")";
+    /// <summary>Ce que l'edition garde de la requete de la liste (_Requete, PROC_DEPPCM.cs:75-84) : les depots dont le numero source est dans le lot, chacun entre
+    /// apostrophes, separes par « , » (ListeDepotsPc.Forme).</summary>
+    internal static string RequeteListe(IEnumerable<string> sources) => Editions.ListeDepotsPc.Forme + string.Join(", ", sources.Select(Litteral));
+
+    private static string Litteral(string source) => "'" + source.Replace("'", "''", StringComparison.Ordinal) + "'";
 
     /// <summary>Les parametres de la liste avec le depot <paramref name="source"/> en plus dans sa requete (le lot s'ecrit ligne par ligne) ;
     /// une liste sans parametres (ecrite avant le lot 8) garde son etat, sans requete.</summary>
@@ -244,8 +242,8 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
     {
         if (string.IsNullOrWhiteSpace(generation)) return generation;
         var xml = XElement.Parse(generation);
-        if (xml.Attribute("SQL") is { } sql && sql.Value.EndsWith(')'))
-            sql.Value = sql.Value[..^1] + ", '" + source.Replace("'", "''", StringComparison.Ordinal) + "')";
+        if (xml.Attribute("SQL") is { } sql && sql.Value.StartsWith(Editions.ListeDepotsPc.Forme, StringComparison.Ordinal))
+            sql.Value += ", " + Litteral(source);
         return xml.ToString(SaveOptions.DisableFormatting);
     }
 
@@ -266,7 +264,7 @@ internal sealed class EcrivainDepotsPcEnMasse : IEcrivainEcran
             || !int.TryParse(idListe, NumberStyles.None, CultureInfo.InvariantCulture, out var liste)) return null;
         await using (var r = await geste.LireAsync("""
             SELECT d.NumeroDemande AS DMND_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE FROM rcs.Demande AS d
-            JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id AND e.DMNED_ID_DMNED = @liste
+            JOIN edi.Edition AS e ON e.IdDemande = d.Id AND e.Id = @liste
             WHERE d.Id = @demande
             """, ct, new Microsoft.Data.SqlClient.SqlParameter("@demande", demande), new Microsoft.Data.SqlClient.SqlParameter("@liste", liste)))
             if (await r.ReadAsync(ct))

@@ -7,7 +7,7 @@ namespace ParcoursCompletCheck;
 /// d'une lettre et son imprimé, le bordereau, le retour, les courriers revenus NPAI. Le détail (contrôles de RIG v2, numéros NUM-017, imprimés
 /// des vraies maquettes La Poste, bordereau, NPAI) est prouvé par tests/TransverseRecommandesCheck ; ici, le parcours par le pont.
 ///
-/// LE JEU : un pli recommandé avec AR parti AUJOURD'HUI (v2.DEMANDE_EDITION 800001, LRAR_INFOS 2C08000000016, sans retour), les modalités de
+/// LE JEU : un pli recommandé avec AR parti AUJOURD'HUI (jeu.DemandeEditionV2 800001, LRAR_INFOS 2C08000000016, sans retour), les modalités de
 /// retour de RIG_DEV (PARAM_LRAR_INFOS), les tables et colonnes créées si absentes ; la fonction RETOURLRAR donnée au rôle du banc.
 /// LE GESTE : « Enregistrer le retour » du pli, réception datée d'aujourd'hui, PAR LE PONT ; jumeau refusé joué d'abord : le même pli sans
 /// date ni case « Date non renseignée » -- le message de RIG v2, rien d'écrit (journal inchangé). Relu : la liste du jour, par le pont,
@@ -19,48 +19,22 @@ public sealed class SondeRecommandes : ISondeEcran
 {
     private const string Numero = "2C08000000016";
 
-    /// <summary>Les cases de DEMANDE_EDITION que RIG_DEV met a 0 par defaut, et que des jeux creent obligatoires sans defaut.</summary>
-    private static readonly string[] CasesSansDefaut =
-        ["DMNED_HAS_NUMLR", "DMNED_HAS_NUMLRAR", "DMNED_IS_NON_SUPPRESSIBLE", "DMNED_MASQUER_COFFRE_FORT", "DMNED_ENVOI_PAR_MAIL"];
-
     public string Code => EcranRecommandes.Code;
 
     public string? Jeu => $"""
-        IF OBJECT_ID('v2.DEMANDE_EDITION') IS NULL CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY);
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMND') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_DMND int NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DATE_CREATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DATE_CREATION datetime NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PHASE_TRAITEMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PHASE_TRAITEMENT varchar(10) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DESIGNATION_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_BLOC_ADRESSE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_DOCUMENT_EDITION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_LRAR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_LRAR varchar(50) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DATE_PRE_EMISSION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DATE_PRE_EMISSION datetime NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_GROUPE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_GROUPE varchar(50) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LOT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LOT varchar(255) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LIBELLE_DOCUMENT varchar(255) NULL;
-        -- Les cases que d'autres jeux ont creees obligatoires SANS defaut (RIG_DEV : DEFAULT ((0))) : le defaut de RIG_DEV, pour que le pli s'insere.
-        {string.Concat(CasesSansDefaut.Select(c => $"""
-        IF COL_LENGTH('v2.DEMANDE_EDITION', '{c}') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.default_constraints AS d
-                INNER JOIN sys.columns AS k ON k.object_id = d.parent_object_id AND k.column_id = d.parent_column_id
-                WHERE d.parent_object_id = OBJECT_ID('v2.DEMANDE_EDITION') AND k.name = '{c}')
-            ALTER TABLE v2.DEMANDE_EDITION ADD DEFAULT (0) FOR {c};
-
-        """))}
         EXEC sp_executesql N'
         IF NOT EXISTS (SELECT 1 FROM edi.TypeRetourRecommande WHERE Code = ''RECEPTION'')
             INSERT INTO edi.TypeRetourRecommande (Code, Libelle, EstAGerer) VALUES (''RECEPTION'', N''Reçu le'', 1), (''NPAI'', N''NPAI reçu le'', 1),
                 (''PAS_ENVOYE'', N''Non envoyé le'', 0);
         IF NOT EXISTS (SELECT 1 FROM jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR = ''{Numero}'')
             INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_TYPE, LRARI_SLN_CITATION) VALUES (''{Numero}'', ''LRAR'', 0);
-        IF NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_LRAR = ''{Numero}'')
+        IF NOT EXISTS (SELECT 1 FROM jeu.DemandeEditionV2 WHERE DMNED_NUM_LRAR = ''{Numero}'')
         BEGIN
             DECLARE @id int = 800001;
-            WHILE EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id) SET @id += 1;
-            IF COLUMNPROPERTY(OBJECT_ID(''v2.DEMANDE_EDITION''), ''DMNED_ID_DMNED'', ''IsIdentity'') = 1 SET IDENTITY_INSERT v2.DEMANDE_EDITION ON;
-            INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+            WHILE EXISTS (SELECT 1 FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id) SET @id += 1;
+            INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
                 DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_NUM_LRAR)
             VALUES (@id, @jour, ''E'', N''Imprimé LRAR La Poste'', N''Maître SONDE RECOMMANDE'', ''8 rue de la Sonde|38000 GRENOBLE'', ''{Numero}'');
-            IF COLUMNPROPERTY(OBJECT_ID(''v2.DEMANDE_EDITION''), ''DMNED_ID_DMNED'', ''IsIdentity'') = 1 SET IDENTITY_INSERT v2.DEMANDE_EDITION OFF;
         END', N'@jour datetime', @jour = @aujourdhui;
         """;
 

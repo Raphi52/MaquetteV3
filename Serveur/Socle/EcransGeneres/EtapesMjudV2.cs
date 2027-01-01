@@ -414,21 +414,17 @@ internal static class EtapesMjudV2
         };
     }
 
-    /// <summary>Le lot d'une edition (:388-410) : « USER » remplace par le compte, en majuscules ; vide s'il n'est pas un lot actif (v2.LOT).</summary>
+    /// <summary>Le lot d'une edition (:388-410) : « USER » remplace par le compte, en majuscules ; vide s'il n'est pas un lot actif.</summary>
     private static async Task<string?> LotAsync(GesteEnCours geste, string? lot, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(lot)) return null;
         var nom = lot.Replace("USER", geste.Agent.CompteWindows, StringComparison.Ordinal).ToUpperInvariant();
-        var cols = await EditionsV2.ColonnesAsync(geste, "v2.LOT", ct);
-        if (!cols.Contains("LOT_NOM")) return null;
-        return await RelancesRsurv.Scalaire(geste, cols.Contains("LOT_ACTIF") ? "SELECT 1 FROM v2.LOT WHERE LOT_NOM = @l AND LOT_ACTIF = 1" : "SELECT 1 FROM v2.LOT WHERE LOT_NOM = @l",
-                   ct, new SqlParameter("@l", nom)) is null or DBNull ? null : nom;
+        return await RelancesRsurv.Scalaire(geste, "SELECT 1 FROM edi.FileImpression WHERE Genre = N'Lot' AND Nom = @l AND EstActive = 1", ct, new SqlParameter("@l", nom)) is null or DBNull ? null : nom;
     }
 
-    /// <summary>Le parametre texte <paramref name="colonne"/> d'un parametre d'edition (PRMED_LOT, PRMED_LOT_LRAR...), null s'il manque.</summary>
+    /// <summary>Le parametre texte <paramref name="colonne"/> d'un modele d'edition (NomFile, NomFileRecommande...), null s'il manque.</summary>
     private static async Task<string?> ParametreTexteAsync(GesteEnCours geste, string code, string colonne, CancellationToken ct)
-        => (await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct)).Contains(colonne)
-           && await RelancesRsurv.Scalaire(geste, $"SELECT {colonne} FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct, new SqlParameter("@c", code)) is string v
+        => await RelancesRsurv.Scalaire(geste, $"SELECT {colonne} FROM edi.ModeleEdition WHERE Code = @c", ct, new SqlParameter("@c", code)) is string v
            && v.Trim().Length > 0 ? v.Trim() : null;
 
     /// <summary>
@@ -454,15 +450,15 @@ internal static class EtapesMjudV2
         {
             ["CLE"] = "1", ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, r.Lettre.Code, ct), ["NUM_DEMANDE"] = numeroDemande,
         };
-        string? lotLettre = await LotAsync(geste, await ParametreTexteAsync(geste, r.Lettre.Code, "PRMED_LOT", ct), ct);
+        string? lotLettre = await LotAsync(geste, await ParametreTexteAsync(geste, r.Lettre.Code, "NomFile", ct), ct);
         if (r.Recommande)
         {
             generation["MODE_ENVOI"] = "LRAR";
-            if (await ParametreTexteAsync(geste, r.Lettre.Code, "PRMED_LOT_LRAR", ct) is { } lotLrar) lotLettre = await LotAsync(geste, lotLrar, ct);
+            if (await ParametreTexteAsync(geste, r.Lettre.Code, "NomFileRecommande", ct) is { } lotLrar) lotLettre = await LotAsync(geste, lotLrar, ct);
         }
         var colonnes = Destinataire(r.Destinataire);
-        colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(generation);
-        colonnes["DMNED_LIBELLE_SOURCE"] = nom;
+        colonnes["Parametres"] = DepotsPcV2.Generation(generation);
+        colonnes["LibelleSource"] = nom;
         var libelle = r.Recommande ? "lettre de réclamation - LRAR" : "lettre de réclamation";
         var idLettre = await EditionsV2.DemandeEditionAsync(geste, idDemande, r.Lettre, libelle, "INSTANCE", i.NumeroSource, lotLettre, null, ct, colonnes);
         precisions.Add($"{libelle} à {r.Destinataire.Libelle} dans la liste des éditions");
@@ -474,14 +470,14 @@ internal static class EtapesMjudV2
         if (r.Recommande && r.Jlrar is { } jlrar && await LotAsync(geste, await LotImprimeAsync(geste, r.Lettre.Code, jlrar.Code, ct), ct) is var lotJ
             && !EditionsEvenementV2.FileAmitel(lotJ))
         {
-            var libelleJ = (await ParametreTexteAsync(geste, r.Lettre.Code, "PRMED_LIBELLE_DOCUMENT", ct) ?? "") + " - Imprimé LR La Poste";
+            var libelleJ = (await ParametreTexteAsync(geste, r.Lettre.Code, "LibelleDocument", ct) ?? "") + " - Imprimé LR La Poste";
             var colJ = Destinataire(r.Destinataire);
-            colJ["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+            colJ["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
             {
                 ["ID_DEMANDE"] = idDemande.ToString(CultureInfo.InvariantCulture), ["NUM_DEMANDE"] = numeroDemande,
                 ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, jlrar.Code, ct),
             });
-            colJ["DMNED_LIBELLE_SOURCE"] = nom;
+            colJ["LibelleSource"] = nom;
             var idJ = await EditionsV2.DemandeEditionAsync(geste, idDemande, jlrar, libelleJ, "INSTANCE", i.NumeroSource, lotJ, null, ct, colJ);
             precisions.Add($"imprimé {jlrar.Code} dans la liste des éditions");
             traces.Add(new("demande", $"l'imprimé {jlrar.Code}", idJ.ToString(CultureInfo.InvariantCulture), "a cree", null,
@@ -492,14 +488,14 @@ internal static class EtapesMjudV2
 
     /// <summary>La file de l'imprime : LOT_ILRAR de la lettre, sinon celle de son propre parametre.</summary>
     private static async Task<string?> LotImprimeAsync(GesteEnCours geste, string lettre, string imprime, CancellationToken ct)
-        => await ParametreTexteAsync(geste, lettre, "PRMED_LOT_ILRAR", ct) ?? await ParametreTexteAsync(geste, imprime, "PRMED_LOT", ct);
+        => await ParametreTexteAsync(geste, lettre, "NomFileRecommandeInternational", ct) ?? await ParametreTexteAsync(geste, imprime, "NomFile", ct);
 
     /// <summary>Les colonnes du destinataire d'une edition (l'ENTITE de la liste : code, valeur, nom, adresse, courriel).</summary>
     private static Dictionary<string, object?> Destinataire(EditionsEvenementV2.Destinataire d) => new()
     {
-        ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE", ["DMNED_CODE_ENTITE_DESTINATAIRE"] = d.Code, ["DMNED_VALEUR_ID_DESTINATAIRE"] = d.Valeur.Length == 0 ? null : d.Valeur,
-        ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Libelle, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Adresse.Length == 0 ? null : d.Adresse,
-        ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = d.Email.Length == 0 ? null : d.Email, ["DMNED_ENVOI_AU_COFFRE"] = false,
+        ["TypeDestinataire"] = "ENTITE", ["EntiteDestinataire"] = d.Code, ["ValeurDestinataire"] = d.Valeur.Length == 0 ? null : d.Valeur,
+        ["NomDestinataire"] = d.Libelle, ["BlocAdresse"] = d.Adresse.Length == 0 ? null : d.Adresse,
+        ["CourrielDestinataire"] = d.Email.Length == 0 ? null : d.Email, ["EstEnvoyeeAuCoffre"] = false,
     };
 
     /// <summary>

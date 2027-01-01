@@ -409,26 +409,26 @@ internal static class GedGreffe
         plafond = Math.Clamp(plafond, 1, 100000);
         var (cn, tx) = (geste.Base, geste.Transaction);
         int editions = 0, index = 0;
-        if (await TableAsync(cn, tx, "v2.DEMANDE_EDITION", ct) && await TableAsync(cn, tx, "v2.GED_RIG", ct))
+        if (await TableAsync(cn, tx, "edi.Edition", ct) && await TableAsync(cn, tx, "v2.GED_RIG", ct))
         {
             var pages = (await EditionsV2.ColonnesAsync(geste, "v2.GED_RIG", ct)).Contains("GDRG_NB_PAGE") ? "g.GDRG_NB_PAGE" : "CAST(NULL AS int)";
             var vidiged = (await EditionsV2.ColonnesAsync(geste, "v2.GED_RIG", ct)).Contains("GDRG_GUID_VIDIGED");
-            var dateCreation = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct)).Contains("DMNED_DATE_CREATION") ? "e.DMNED_DATE_CREATION" : "NULL";
+            var dateCreation = (await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct)).Contains("CreeLe") ? "e.CreeLe" : "NULL";
             editions = await ExecuterAsync(cn, tx, $"""
                 INSERT INTO sed.DocumentGed (Numero, Libelle, Extension, Pages, Taille, Empreinte, Origine, Reference, IdSource, TypeEntite, IdEntite,
                                              DateDocument, RangeLe, RangePar, BaseVidiged, GuidVidiged)
-                SELECT TOP (@plafond) g.GDRG_NUM_DOCUMENT, LEFT(ISNULL(NULLIF(LTRIM(RTRIM(e.DMNED_LIBELLE_DOCUMENT)), ''), '(sans libellé)'), 255),
+                SELECT TOP (@plafond) g.GDRG_NUM_DOCUMENT, LEFT(ISNULL(NULLIF(LTRIM(RTRIM(e.LibelleDocument)), ''), '(sans libellé)'), 255),
                        LOWER(LTRIM(RTRIM(g.GDRG_EXTENSION))), {pages}, DATALENGTH(g.GDRG_FICHIER), HASHBYTES('SHA2_256', CONVERT(varbinary(max), g.GDRG_FICHIER)),
-                       'REPRIS', 'DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION', e.DMNED_ID_DMNED, s.TypeEntite,
-                       CASE WHEN s.TypeEntite IS NULL THEN NULL ELSE TRY_CONVERT(int, e.DMNED_VALEUR_ID_SOURCE) END,
+                       'REPRIS', 'DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION', e.Id, s.TypeEntite,
+                       CASE WHEN s.TypeEntite IS NULL THEN NULL ELSE TRY_CONVERT(int, e.ValeurSource) END,
                        COALESCE({dateCreation}, g.GDRG_DATE_ARCHIVAGE), @le, @par,
                        {(vidiged ? "CASE WHEN g.GDRG_FICHIER IS NULL AND g.GDRG_GUID_VIDIGED IS NOT NULL THEN ISNULL(g.GDRG_BASE_VIDIGED, '') END, CASE WHEN g.GDRG_FICHIER IS NULL THEN g.GDRG_GUID_VIDIGED END" : "NULL, NULL")}
-                FROM (SELECT e.*, ROW_NUMBER() OVER (PARTITION BY e.DMNED_NUM_DOCUMENT_EDITION ORDER BY e.DMNED_ID_DMNED) AS Rang
-                      FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_NUM_DOCUMENT_EDITION IS NOT NULL) AS e
-                CROSS APPLY (SELECT TOP (1) * FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION ORDER BY g.GDRG_ID_GED_RIG DESC) AS g
-                CROSS APPLY (SELECT {EntiteSql("e.DMNED_CODE_ENTITE_SOURCE")} AS TypeEntite) AS s
+                FROM (SELECT e.*, ROW_NUMBER() OVER (PARTITION BY e.NumeroDocument ORDER BY e.Id) AS Rang
+                      FROM edi.Edition AS e WHERE e.NumeroDocument IS NOT NULL) AS e
+                CROSS APPLY (SELECT TOP (1) * FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = e.NumeroDocument ORDER BY g.GDRG_ID_GED_RIG DESC) AS g
+                CROSS APPLY (SELECT {EntiteSql("e.EntiteSource")} AS TypeEntite) AS s
                 WHERE e.Rang = 1 AND NOT EXISTS (SELECT 1 FROM sed.DocumentGed AS d WHERE d.Numero = g.GDRG_NUM_DOCUMENT)
-                ORDER BY e.DMNED_ID_DMNED
+                ORDER BY e.Id
                 """, ct, new SqlParameter("@plafond", plafond), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@par", Borne(geste.Agent.CompteWindows, 80)));
         }
         if (editions < plafond && await TableAsync(cn, tx, "v2.VIDIGED_INDEX", ct))
@@ -480,11 +480,11 @@ internal static class GedGreffe
     internal static async Task<int> ResteAReprendreAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
     {
         var reste = 0;
-        if (await TableAsync(cn, tx, "v2.DEMANDE_EDITION", ct) && await TableAsync(cn, tx, "v2.GED_RIG", ct))
+        if (await TableAsync(cn, tx, "edi.Edition", ct) && await TableAsync(cn, tx, "v2.GED_RIG", ct))
             reste += Convert.ToInt32(await ScalaireAsync(cn, tx, """
-                SELECT COUNT(DISTINCT e.DMNED_NUM_DOCUMENT_EDITION) FROM v2.DEMANDE_EDITION AS e
-                WHERE EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION)
-                  AND NOT EXISTS (SELECT 1 FROM sed.DocumentGed AS d WHERE d.Numero = e.DMNED_NUM_DOCUMENT_EDITION)
+                SELECT COUNT(DISTINCT e.NumeroDocument) FROM edi.Edition AS e
+                WHERE EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = e.NumeroDocument)
+                  AND NOT EXISTS (SELECT 1 FROM sed.DocumentGed AS d WHERE d.Numero = e.NumeroDocument)
                 """, ct), CultureInfo.InvariantCulture);
         if (await TableAsync(cn, tx, "v2.VIDIGED_INDEX", ct))
             reste += Convert.ToInt32(await ScalaireAsync(cn, tx, """

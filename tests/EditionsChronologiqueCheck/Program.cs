@@ -117,7 +117,7 @@ internal static class Banc
         await using var cn = new SqlConnection(b.Greffe.Connexion);
         await cn.OpenAsync();
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) CONVERT(varbinary(max), g.GDRG_FICHIER) FROM v2.DEMANDE_EDITION AS e
+            SELECT TOP (1) CONVERT(varbinary(max), g.GDRG_FICHIER) FROM jeu.DemandeEditionV2 AS e
             JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION WHERE e.DMNED_ID_DMNED = @e ORDER BY g.GDRG_ID_GED_RIG DESC
             """, cn);
         cmd.Parameters.AddWithValue("@e", edition);
@@ -175,16 +175,6 @@ internal static class Banc
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3980701, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
-                DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
-                DMNED_NUM_DOCUMENT_FLUX varchar(50) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
-                DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL,
-                DMNED_REFERENCE_DESTINATAIRE varchar(100) NULL, DMNED_IMPRESSION bit NULL, DMNED_AFF_AVANT_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL,
-                DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_TYPE_PAPIER varchar(50) NULL, DMNED_NUM_GROUPE varchar(40) NULL, DMNED_NUM_ORDRE_GROUPE int NULL,
-                DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_ID_INFDS int NULL, DMNED_DATE_CREATION datetime NULL,
-                DMNED_UTILISATEUR varchar(50) NULL, DMNED_ENVOI_AU_COFFRE bit NULL, DMNED_ENVOI_PAR_MAIL bit NULL, DMNED_LIBELLE_SOURCE varchar(100) NULL,
-                DMNED_ID_DMNED_REEDITEE int NULL, DMNED_INTERLOCUTEUR varchar(50) NULL, DMNED_ETAT_EMISSION varchar(5) NULL, DMNED_MEDIA varchar(10) NULL);
             INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du banc|Palais du banc', 'GREFFE DU BANC', 'GREFFE DU BANC', 'Palais du banc - 38000 GRENOBLE',
                 '04.00.00.00.00', '04.00.00.00.01', 'Palais du banc');
@@ -292,7 +282,7 @@ internal static class Banc
     /// <summary>L'etat des ecritures du registre, pour prouver qu'un refus n'ecrit rien.</summary>
     private static Task<string> Empreinte(Bases b) => Valeur(b.Greffe.Connexion, """
         SELECT CONCAT((SELECT COUNT(*) FROM sed.RegistreChronologique), '|', (SELECT COUNT(*) FROM sed.FormaliteRegistre), '|',
-                      (SELECT Chrono FROM num.Compteur WHERE Type = 'RGCH' AND Annee = 2026), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|',
+                      (SELECT Chrono FROM num.Compteur WHERE Type = 'RGCH' AND Annee = 2026), '|', (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '|',
                       (SELECT COUNT(*) FROM soc.Journal WHERE Famille IN ('registre-chronologique', 'demande')))
         """);
 
@@ -469,7 +459,7 @@ internal static class Banc
         }
         // Le PDF du registre 2026/0058 remplace dans la GED par un autre PDF (celui du brouillon).
         await Executer(b.Greffe.Connexion, """
-            UPDATE g SET GDRG_FICHIER = (SELECT TOP (1) a.GDRG_FICHIER FROM v2.GED_RIG AS a JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_EDITION = a.GDRG_NUM_DOCUMENT
+            UPDATE g SET GDRG_FICHIER = (SELECT TOP (1) a.GDRG_FICHIER FROM v2.GED_RIG AS a JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_NUM_DOCUMENT_EDITION = a.GDRG_NUM_DOCUMENT
                                           WHERE e.DMNED_LIBELLE_DOCUMENT = 'Registre chronologique non certifié')
             FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = @d;
             """, ("@d", document));

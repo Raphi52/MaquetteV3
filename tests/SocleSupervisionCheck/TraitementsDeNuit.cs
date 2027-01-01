@@ -199,10 +199,12 @@ internal static class BancDeNuit
         var ids = (await LireSur(rig, Instances)).Select(l => (int)l[0]!).Distinct().Order().ToList();
         var filtre = $"IN ({string.Join(",", ids)})";
         await using var m = await Monde.CreerAsync(rig, migrations, "Pv");
-        foreach (var t in new[] { "CODE_EVE_PRO", "CEP_EDITION", "CEP_ARTICLE", "PARAMETRE_EDITION", "LOT", "MAQUETTE", "DESTINATAIRE_INSTITUTIONNEL", "DEMAT_CFEC_PARAMETRAGE", "JUGE", "MANDATAIRE", "CODE_EVENEMENT_RCS" })
-            if (ModeleNeuf.DeV2(t) is null) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
+        foreach (var t in new[] { "CODE_EVE_PRO", "CEP_EDITION", "CEP_ARTICLE", "MAQUETTE", "DESTINATAIRE_INSTITUTIONNEL", "DEMAT_CFEC_PARAMETRAGE", "JUGE", "MANDATAIRE", "CODE_EVENEMENT_RCS" })
+            if (LiensDuJeu.CibleDe("v2." + t) == "v2." + t && ModeleNeuf.DeV2(t) is null) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
         await m.Copier("jeu.TypeEvenementV2", "SELECT * FROM dbo.CODE_EVE_PRO");
-        foreach (var t in new[] { "DEMANDE_EDITION", "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
+        await m.Copier("jeu.LotV2", "SELECT * FROM dbo.LOT");
+        await m.Copier("jeu.ParametreEditionV2", "SELECT * FROM dbo.PARAMETRE_EDITION");
+        foreach (var t in new[] { "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
         await m.Copier("jeu.InstanceV2", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
         await m.Copier("jeu.EvenementV2", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
         await m.Copier("jeu.PartieNommeeV2", $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN {filtre}");
@@ -234,11 +236,13 @@ internal static class BancDeNuit
         await m.Sql(m.Base, $"UPDATE jeu.InstanceV2 SET INSTN_NOTE_AUDIENCE = NULL WHERE INSTN_ID_INSTN {filtre}; UPDATE rcs.Exercice SET EstDepose = 0 WHERE IdDiligence IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre}); UPDATE rcs.Diligence SET EtatDiligence = 1 WHERE Id IN (SELECT IdDiligence FROM rcs.Relance WHERE IdInstance {filtre})");
         var enCours = await m.Compte("SELECT COUNT(*) FROM rcs.Demande");
         exiger((await m.Passer(traitement, socle, jour.AddMinutes(420))).Count == 0, "avant 07:15, heure du greffe, rien n'est dû");
-        await m.Sql(m.Base, "CREATE TRIGGER v2.CoupureDuBanc ON v2.DEMANDE_EDITION AFTER INSERT AS IF (SELECT COUNT(*) FROM v2.DEMANDE_EDITION) > 20 THROW 51000, 'coupure du banc', 1;");
+        // Une contrainte, pas un declencheur : la V3 reprend le numero de l'edition par OUTPUT, ce que SQL Server refuse sous un declencheur.
+        var vingtieme = await m.Compte("SELECT CONVERT(int, ISNULL(last_value, 0)) + 20 FROM sys.identity_columns WHERE object_id = OBJECT_ID('edi.Edition')");
+        await m.Sql(m.Base, $"ALTER TABLE edi.Edition WITH NOCHECK ADD CONSTRAINT CoupureDuBanc CHECK (Id <= {vingtieme})");
         await m.Passer(traitement, socle, jour.AddMinutes(435));
         var coupes = await m.Compte("SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_CODE_EVE_PRO = 'PVNON' AND EVNPR_DATE = '" + d8 + "'");
         exiger(!(await m.Passage(traitement.Nom)).Fini && coupes == 20 && await m.Compte("SELECT COUNT(*) FROM rcs.Demande") == enCours + 20, $"coupé à la 21e édition : le passage reste à finir, {coupes} procès-verbaux entiers restent, le 21e n'a rien laissé");
-        await m.Sql(m.Base, "DROP TRIGGER v2.CoupureDuBanc");
+        await m.Sql(m.Base, "ALTER TABLE edi.Edition DROP CONSTRAINT CoupureDuBanc");
         await m.Passer(traitement, socle, jour.AddMinutes(465));
         var fini = await m.Passage(traitement.Nom);
         exiger(fini is { Fini: true, Erreurs: 0 }, $"repris une demi-heure après : fini, sans erreur{(fini.Erreurs == 0 ? "" : " (" + await m.Journal() + ")")}");
@@ -586,25 +590,23 @@ internal static class BancDeNuit
         // Les files automatiques de RIG v2, reconnues a leur traitement du 19/03/2026 (la copie de dev les a toutes eteintes).
         const string Fermes = "SELECT TRTED_ID_TRTED FROM dbo.TRAITEMENT_EDITION WHERE TRTED_DATE_CLOTURE >= '20260319' AND TRTED_DATE_CLOTURE < '20260320'";
         const string FermesAuto = Fermes + " AND TRTED_DATE_IMPRESSION_AUTO IS NOT NULL";
-        await m.Copier("v2.FILE_EDITION", "SELECT * FROM dbo.FILE_EDITION");
-        await m.Copier("v2.TRAITEMENT_EDITION", $"SELECT * FROM dbo.TRAITEMENT_EDITION WHERE TRTED_ID_TRTED IN ({Fermes})");
-        await m.Copier("v2.INFO_DESTINATAIRE", $"SELECT * FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes})");
-        await m.Copier("v2.LIGNE_EDITION", $"SELECT * FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_INFDS IN (SELECT INFDS_ID_INFDS FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes}))");
+        await m.Copier("jeu.FileEditionV2", "SELECT * FROM dbo.FILE_EDITION");
+        await m.Copier("jeu.TraitementEditionV2", $"SELECT TRTED_ID_TRTED, TRTED_ID_FLEDT, TRTED_DATE_OUVERTURE, TRTED_IMPRIMANTE1, CONVERT(bit, IIF(TRTED_DATE_IMPRESSION_AUTO IS NULL, 0, 1)) AS TRTED_IMPRESSION_AUTO, TRTED_DATE_IMPRESSION_AUTO FROM dbo.TRAITEMENT_EDITION WHERE TRTED_ID_TRTED IN ({Fermes})");
+        await m.Copier("jeu.InfoDestinataireV2", $"SELECT * FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes})");
+        await m.Copier("jeu.LigneEditionV2", $"SELECT * FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_INFDS IN (SELECT INFDS_ID_INFDS FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes}))");
         await m.Copier("jeu.DemandeV2", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT LGEDT_ID_DMND FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_INFDS IN (SELECT INFDS_ID_INFDS FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes})))");
         const string Groupes = "SELECT GPIMP_NUM_GROUPE FROM dbo.GROUPE_IMPRESSION WHERE GPIMP_NOM_LOT LIKE 'Commande%' AND GPIMP_DATE_FIN >= '20260319' AND GPIMP_DATE_FIN < '20260320'";
-        await m.Copier("v2.LOT", "SELECT * FROM dbo.LOT");
+        await m.Copier("jeu.LotV2", "SELECT * FROM dbo.LOT");
         await m.Copier("v2.IMPRIMANTE_EDITION", "SELECT * FROM dbo.IMPRIMANTE_EDITION");
-        await m.Copier("v2.PARAMETRE_EDITION", "SELECT * FROM dbo.PARAMETRE_EDITION WHERE PRMED_CODE = 'RECAP_CMD'");
-        await m.Copier("v2.GROUPE_IMPRESSION", $"SELECT * FROM dbo.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE IN ({Groupes})");
-        await m.Copier("v2.DEMANDE_EDITION", $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_NUM_GROUPE IN ({Groupes}) AND DMNED_CODE_MAQUETTE <> 'RECAP_CMD'");
+        await m.Copier("jeu.ParametreEditionV2", "SELECT * FROM dbo.PARAMETRE_EDITION WHERE PRMED_CODE = 'RECAP_CMD'");
+        await m.Copier("jeu.GroupeImpressionV2", $"SELECT * FROM dbo.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE IN ({Groupes})");
+        await m.Copier("jeu.DemandeEditionV2", $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_NUM_GROUPE IN ({Groupes}) AND DMNED_CODE_MAQUETTE <> 'RECAP_CMD'");
         await m.Sql(m.Base, """
-            UPDATE v2.FILE_EDITION SET FLEDT_IMPRESSION_AUTO = CASE WHEN FLEDT_ID_FLEDT IN (SELECT TRTED_ID_FLEDT FROM v2.TRAITEMENT_EDITION WHERE TRTED_DATE_IMPRESSION_AUTO IS NOT NULL) THEN 1 ELSE 0 END;
-            UPDATE v2.TRAITEMENT_EDITION SET TRTED_CLOTURE = 0, TRTED_DATE_CLOTURE = NULL, TRTED_FIN_TRANSMISSION = 0, TRTED_DATE_FIN_TRANSMISSION = NULL, TRTED_EN_COURS = 0,
-                TRTED_IMPRESSION_AUTO = CASE WHEN TRTED_DATE_IMPRESSION_AUTO IS NULL THEN 0 ELSE 1 END;
-            UPDATE v2.INFO_DESTINATAIRE SET INFDS_LOT_TRANSMIS = 0;
-            UPDATE v2.LIGNE_EDITION SET LGEDT_ETAT_EDT = 'I', LGEDT_ETAT = '0', LGEDT_DATE_EDT = NULL;
-            UPDATE v2.LOT SET LOT_IMPRESSION_AUTO = CASE WHEN LOT_NOM IN ('CommandeRCS', 'CommandeInscription', 'CommandeJudiciaire') THEN 1 ELSE 0 END;
-            UPDATE v2.GROUPE_IMPRESSION SET GPIMP_PHASE_TRAITEMENT = 'I', GPIMP_DATE_FIN = NULL;
+            UPDATE jeu.FileEditionV2 SET FLEDT_IMPRESSION_AUTO = CASE WHEN FLEDT_ID_FLEDT IN (SELECT TRTED_ID_FLEDT FROM jeu.TraitementEditionV2 WHERE TRTED_DATE_IMPRESSION_AUTO IS NOT NULL) THEN 1 ELSE 0 END;
+            UPDATE jeu.InfoDestinataireV2 SET INFDS_LOT_TRANSMIS = 0;
+            UPDATE jeu.LigneEditionV2 SET LGEDT_ETAT_EDT = 'I', LGEDT_ETAT = '0', LGEDT_DATE_EDT = NULL;
+            UPDATE jeu.LotV2 SET LOT_IMPRESSION_AUTO = CASE WHEN LOT_NOM IN ('CommandeRCS', 'CommandeInscription', 'CommandeJudiciaire') THEN 1 ELSE 0 END;
+            UPDATE jeu.GroupeImpressionV2 SET GPIMP_PHASE_TRAITEMENT = 'I', GPIMP_DATE_FIN = NULL;
             """);
 
         var eteint = m.Socle();
@@ -620,10 +622,10 @@ internal static class BancDeNuit
         {
             if (h.Hour == 7)
             {
-                await m.Sql(m.Base, "CREATE TRIGGER v2.CoupureDuBanc ON v2.LIGNE_EDITION AFTER UPDATE AS IF (SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_ETAT_EDT = 'E') >= 3 THROW 51000, 'coupure du banc', 1;");
+                await m.Sql(m.Base, "CREATE TRIGGER edi.CoupureDuBanc ON edi.LigneEdition AFTER UPDATE AS IF (SELECT COUNT(*) FROM edi.LigneEdition WHERE EtatEdition = 'E') >= 3 THROW 51000, 'coupure du banc', 1;");
                 await m.Passer(traitement, socle, h);
-                coupure = $"{await m.Compte("SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NOM_LOT LIKE 'File %'")} groupe, {await m.Compte("SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_ETAT_EDT = 'E'")} ligne";
-                await m.Sql(m.Base, "DROP TRIGGER v2.CoupureDuBanc");
+                coupure = $"{await m.Compte("SELECT COUNT(*) FROM jeu.GroupeImpressionV2 WHERE GPIMP_NOM_LOT LIKE 'File %'")} groupe, {await m.Compte("SELECT COUNT(*) FROM jeu.LigneEditionV2 WHERE LGEDT_ETAT_EDT = 'E'")} ligne";
+                await m.Sql(m.Base, "DROP TRIGGER edi.CoupureDuBanc");
             }
             await m.Passer(traitement, socle, h);
         }
@@ -634,13 +636,13 @@ internal static class BancDeNuit
         // --- Les files : fermees a la meme heure, rouvertes pour la meme prochaine heure, les memes documents dans le meme ordre.
         const string Vue = "SELECT ISNULL(FLEDT_NOM_RIG, FLEDT_LIBELLE), CONVERT(varchar(16), TRTED_DATE_CLOTURE, 120), TRTED_CLOTURE, TRTED_FIN_TRANSMISSION, TRTED_IMPRESSION_AUTO, TRTED_IMPRIMANTE1 FROM {0}TRAITEMENT_EDITION JOIN {0}FILE_EDITION ON FLEDT_ID_FLEDT = TRTED_ID_FLEDT WHERE {1}";
         var (n1, d1) = Ecarts((await LireSur(rig, string.Format(CultureInfo.InvariantCulture, Vue, "dbo.", $"TRTED_ID_TRTED IN ({FermesAuto})"))).Select(Cle),
-            (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, Vue, "v2.", "TRTED_FIN_TRANSMISSION = 1"))).Select(Cle));
-        var fermees = await m.Compte("SELECT COUNT(*) FROM v2.TRAITEMENT_EDITION WHERE TRTED_FIN_TRANSMISSION = 1");
+            (await m.Lire(m.Base, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, Vue, "v2.", "TRTED_FIN_TRANSMISSION = 1")))).Select(Cle));
+        var fermees = await m.Compte("SELECT COUNT(*) FROM jeu.TraitementEditionV2 WHERE TRTED_FIN_TRANSMISSION = 1");
         exiger(fermees == 10 && n1 == 0, $"{fermees} files fermées, à la minute où RIG v2 les a fermées{d1}");
         const string Neufs = "SELECT ISNULL(FLEDT_NOM_RIG, FLEDT_LIBELLE), CONVERT(varchar(16), TRTED_DATE_OUVERTURE, 120), TRTED_DATE_IMPRESSION_AUTO, TRTED_IMPRIMANTE1, TRTED_REPARTIR FROM {0}TRAITEMENT_EDITION JOIN {0}FILE_EDITION ON FLEDT_ID_FLEDT = TRTED_ID_FLEDT WHERE TRTED_DATE_OUVERTURE >= '20260319' AND TRTED_DATE_OUVERTURE < '20260320' AND TRTED_DATE_IMPRESSION_AUTO IS NOT NULL";
-        var (n2, d2) = Ecarts((await LireSur(rig, string.Format(CultureInfo.InvariantCulture, Neufs, "dbo."))).Select(Cle), (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, Neufs, "v2."))).Select(Cle));
+        var (n2, d2) = Ecarts((await LireSur(rig, string.Format(CultureInfo.InvariantCulture, Neufs, "dbo."))).Select(Cle), (await m.Lire(m.Base, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, Neufs, "v2.")))).Select(Cle));
         exiger(n2 == 0, $"les dix files neuves : même ouverture, même prochaine heure, même imprimante que RIG v2{d2}");
-        exiger(await m.Compte("SELECT COUNT(*) FROM v2.TRAITEMENT_EDITION WHERE TRTED_CLOTURE = 0 AND TRTED_DATE_IMPRESSION_AUTO IS NULL") == 2, "les deux files sans heure (AMITEL, AMIDCA : la mise sous pli les prend) restent ouvertes");
+        exiger(await m.Compte("SELECT COUNT(*) FROM jeu.TraitementEditionV2 WHERE TRTED_CLOTURE = 0 AND TRTED_DATE_IMPRESSION_AUTO IS NULL") == 2, "les deux files sans heure (AMITEL, AMIDCA : la mise sous pli les prend) restent ouvertes");
         // L'ordre de RIG v2 : la requete de RIG_Client_ImpressionLot1, puis l'ordre des lignes dans l'enveloppe ; ce qu'il a imprime porte la date de ce jour.
         var v2 = (await LireSur(rig, $"""
             SELECT ISNULL(f.FLEDT_NOM_RIG, f.FLEDT_LIBELLE), d.DMND_NUM_DEMANDE, i.INFDS_ID_INFDS, l.LGEDT_ID_LGEDT, l.LGEDT_CODE_MODELE_DOC, l.LGEDT_NOMBRE, l.LGEDT_RECTO_VERSO, l.LGEDT_IMP_BAC, l.LGEDT_NUM_GED_DOCUMENT, l.LGEDT_ETAT_EDT, l.LGEDT_ETAT
@@ -650,31 +652,31 @@ internal static class BancDeNuit
             """)).Select(Cle).ToList();
         var v3 = (await m.Lire(m.Base, """
             SELECT ISNULL(f.FLEDT_NOM_RIG, f.FLEDT_LIBELLE), d.DMND_NUM_DEMANDE, e.DMNED_ID_INFDS, e.DMNED_ID_LGEDT, e.DMNED_CODE_MAQUETTE, e.DMNED_NOMBRE_EXEMPLAIRE, e.DMNED_RECTO_VERSO, e.DMNED_TYPE_PAPIER, e.DMNED_NUM_DOCUMENT_EDITION, l.LGEDT_ETAT_EDT, l.LGEDT_ETAT
-            FROM v2.GROUPE_IMPRESSION g JOIN v2.DEMANDE_EDITION e ON e.DMNED_NUM_GROUPE = g.GPIMP_NUM_GROUPE JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT = e.DMNED_ID_LGEDT JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
-            JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS JOIN v2.TRAITEMENT_EDITION t ON t.TRTED_ID_TRTED = i.INFDS_ID_TRTED JOIN v2.FILE_EDITION f ON f.FLEDT_ID_FLEDT = t.TRTED_ID_FLEDT
+            FROM jeu.GroupeImpressionV2 g JOIN jeu.DemandeEditionV2 e ON e.DMNED_NUM_GROUPE = g.GPIMP_NUM_GROUPE JOIN jeu.LigneEditionV2 l ON l.LGEDT_ID_LGEDT = e.DMNED_ID_LGEDT JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+            JOIN jeu.InfoDestinataireV2 i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS JOIN jeu.TraitementEditionV2 t ON t.TRTED_ID_TRTED = i.INFDS_ID_TRTED JOIN jeu.FileEditionV2 f ON f.FLEDT_ID_FLEDT = t.TRTED_ID_FLEDT
             WHERE g.GPIMP_NOM_LOT LIKE 'File %' ORDER BY g.GPIMP_DATE_DEBUT, e.DMNED_NUM_ORDRE_GROUPE
             """)).Select(Cle).ToList();
         var (n3, d3) = Ecarts(v2, v3);
         exiger(v2.Count == 14 && v2.SequenceEqual(v3), $"{v2.Count} documents des files imprimés par RIG v2 ce jour-là, {v3.Count} posés par la V3 : demande, destinataire, modèle, exemplaires, bac, document de la GED, dans le même ordre{(n3 == 0 && !v2.SequenceEqual(v3) ? " ; l'ordre diffère" : d3)}");
-        exiger(await m.Compte("SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NOM_LOT LIKE 'File %' AND (GPIMP_PHASE_TRAITEMENT <> 'P' OR GPIMP_DATE_FIN IS NULL)") == 0 && await m.Compte("SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE i JOIN v2.TRAITEMENT_EDITION t ON t.TRTED_ID_TRTED = i.INFDS_ID_TRTED WHERE t.TRTED_FIN_TRANSMISSION = 1 AND i.INFDS_LOT_TRANSMIS = 0") == 0,
+        exiger(await m.Compte("SELECT COUNT(*) FROM jeu.GroupeImpressionV2 WHERE GPIMP_NOM_LOT LIKE 'File %' AND (GPIMP_PHASE_TRAITEMENT <> 'P' OR GPIMP_DATE_FIN IS NULL)") == 0 && await m.Compte("SELECT COUNT(*) FROM jeu.InfoDestinataireV2 i JOIN jeu.TraitementEditionV2 t ON t.TRTED_ID_TRTED = i.INFDS_ID_TRTED WHERE t.TRTED_FIN_TRANSMISSION = 1 AND i.INFDS_LOT_TRANSMIS = 0") == 0,
             "rien n'est imprimé : les groupes attendent « prêts à l'émission », leurs destinataires transmis");
 
         // --- Les lots : fermes, la liste de leurs editions ajoutee, un neuf ouvert.
         const string Contenu = "SELECT g.GPIMP_NOM_LOT, CONVERT(varchar(16), g.GPIMP_DATE_FIN, 120), e.DMNED_CODE_MAQUETTE, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_NOMBRE_EXEMPLAIRE, CASE WHEN e.DMNED_CODE_MAQUETTE = 'RECAP_CMD' THEN 0 ELSE e.DMNED_ID_DMNED END, CASE WHEN e.DMNED_CODE_MAQUETTE <> 'RECAP_CMD' THEN CONVERT(varchar(max), e.DMNED_PARAMETRE_GENERATION) END FROM {0}GROUPE_IMPRESSION g JOIN {0}DEMANDE_EDITION e ON e.DMNED_NUM_GROUPE = g.GPIMP_NUM_GROUPE WHERE g.GPIMP_NOM_LOT LIKE 'Commande%' AND g.GPIMP_DATE_FIN >= '20260319' AND g.GPIMP_DATE_FIN < '20260320'";
         var lotsV2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, Contenu, "dbo."))).Select(Cle).ToList();
-        var (n4, d4) = Ecarts(lotsV2, (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, Contenu, "v2."))).Select(Cle));
+        var (n4, d4) = Ecarts(lotsV2, (await m.Lire(m.Base, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, Contenu, "v2.")))).Select(Cle));
         exiger(lotsV2.Count == 32 && n4 == 0, $"les trois lots automatiques : fermés à la même minute, mêmes {lotsV2.Count} éditions, {n4} écart, la liste des éditions comprise{(d4.Length > 900 ? d4[..900] : d4)}");
         // Le parametre de la liste est reecrit quand elle s'imprime (la requete comptee) ; RIG_DEV en garde cinq de lots fermes et jamais imprimes : l'etat que la V3 laisse.
         const string Liste = "SELECT CONVERT(varchar(max), DMNED_PARAMETRE_GENERATION), (SELECT COUNT(*) FROM {0}DEMANDE_EDITION AS x WHERE x.DMNED_NUM_GROUPE = e.DMNED_NUM_GROUPE AND x.DMNED_CODE_MAQUETTE NOT LIKE 'BORDEREAU_%' AND x.DMNED_CODE_MAQUETTE <> 'RECAP_CMD') FROM {0}DEMANDE_EDITION AS e WHERE DMNED_CODE_MAQUETTE = 'RECAP_CMD'";
         var listesV2 = (await LireSur(rig, string.Format(CultureInfo.InvariantCulture, Liste, "dbo.") + " AND DMNED_ID_DMNED BETWEEN 4436110 AND 4436114")).Select(SansCompte).Distinct().ToList();
         static string SansCompte(object?[] l) => ((string)l[0]!).Replace($"NOMBRE_LIGNE_SQL=\"{l[1]}\"", "NOMBRE_LIGNE_SQL=\"le nombre d'éditions du lot\"");
-        var listesV3 = (await m.Lire(m.Base, string.Format(CultureInfo.InvariantCulture, Liste, "v2."))).Select(SansCompte).Distinct().ToList();
+        var listesV3 = (await m.Lire(m.Base, LiensDuJeu.SurLesVues(string.Format(CultureInfo.InvariantCulture, Liste, "v2.")))).Select(SansCompte).Distinct().ToList();
         exiger(listesV2.Count == 1 && listesV3.SequenceEqual(listesV2), $"la liste des éditions d'un lot fermé, pas encore imprimée : au caractère près celle de RIG v2{(listesV3.SequenceEqual(listesV2) ? "" : Ecarts(listesV2, listesV3).Item2)}");
-        exiger(await m.Compte("SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NOM_LOT LIKE 'Commande%' AND GPIMP_PHASE_TRAITEMENT = 'I' AND GPIMP_DATE_FIN IS NULL") == 3, "un lot neuf est ouvert pour chacun");
+        exiger(await m.Compte("SELECT COUNT(*) FROM jeu.GroupeImpressionV2 WHERE GPIMP_NOM_LOT LIKE 'Commande%' AND GPIMP_PHASE_TRAITEMENT = 'I' AND GPIMP_DATE_FIN IS NULL") == 3, "un lot neuf est ouvert pour chacun");
         exiger((await m.Passer(traitement, socle, new DateTime(2026, 3, 19, 23, 0, 0))).Count == 0, "plus rien n'est dû avant le lendemain");
         // Le serveur arrete deux jours : la file manquee se ferme a 05:30, et garde son heure du matin meme.
         var dues = await m.Passer(traitement, socle, new DateTime(2026, 3, 22, 5, 30, 0));
-        var suivante = (DateTime)(await m.Lire(m.Base, "SELECT TOP (1) TRTED_DATE_IMPRESSION_AUTO FROM v2.TRAITEMENT_EDITION JOIN v2.FILE_EDITION ON FLEDT_ID_FLEDT = TRTED_ID_FLEDT WHERE FLEDT_NOM_RIG = 'EDI_MOF' AND TRTED_CLOTURE = 0"))[0][0]!;
+        var suivante = (DateTime)(await m.Lire(m.Base, "SELECT TOP (1) TRTED_DATE_IMPRESSION_AUTO FROM jeu.TraitementEditionV2 JOIN jeu.FileEditionV2 ON FLEDT_ID_FLEDT = TRTED_ID_FLEDT WHERE FLEDT_NOM_RIG = 'EDI_MOF' AND TRTED_CLOTURE = 0"))[0][0]!;
         exiger(dues.Count == 13 && suivante == new DateTime(2026, 3, 22, 7, 0, 0), $"deux jours d'arrêt : {dues.Count} files et lots rattrapés, chacun une fois, et 07:00 du jour même n'est pas sauté ({suivante:dd/MM HH:mm})");
     }
 

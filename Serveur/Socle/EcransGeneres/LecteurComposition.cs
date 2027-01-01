@@ -37,7 +37,7 @@ internal sealed class LecteurComposition : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) a.Id AS Id, {{AudiencesV2.Libelle}} AS Audience,
+        SELECT TOP (@plafond) a.Id, {{AudiencesV2.Libelle}} AS Audience,
                (SELECT COUNT(*) FROM pcol.AppelAffaire AS aa WHERE aa.IdAudience = a.Id) AS Affaires,
                (SELECT COUNT(*) FROM pcol.Composition AS c WHERE c.IdAudience = a.Id) AS Compositions,
                (SELECT COUNT(*) FROM pcol.Composition AS c WHERE c.IdAudience = a.Id

@@ -120,7 +120,7 @@ public sealed class SondeEncaissements : ISondeEcran
         const string Comptes = """
             SELECT CONCAT((SELECT COUNT(*) FROM fac.Encaissement), '/', (SELECT COUNT(*) FROM fac.Ventilation), '/',
               (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'ENCAISS'), '/',
-              (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.GED_RIG))
+              (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '/', (SELECT COUNT(*) FROM v2.GED_RIG))
             """;
         var avant = await c.Valeur(Comptes);
         // Panne réelle au rangement du PDF dans la base jetable, après insertion du paiement.
@@ -163,7 +163,7 @@ public sealed class SondeEncaissements : ISondeEcran
         var strict = await RefuseAsync("100.001", "100.00") && await RefuseAsync("100.00", "100.001")
                      && await RefuseAsync("1,00", "100.00") && await RefuseAsync("100.", "100.00");
         var nombre = await c.Valeur($"""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION m
+            SELECT COUNT(*) FROM jeu.DemandeEditionV2 m
             JOIN fac.Encaissement e ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.Guid
             WHERE e.Id = {id} AND m.DMNED_BLOC_ADRESSE_DESTINATAIRE = '7 rue du Banc|38000 TEST'
               AND m.DMNED_DESIGNATION_DESTINATAIRE = e.NomPayeur
@@ -179,7 +179,7 @@ public sealed class SondeEncaissements : ISondeEcran
         if (lu.NumberOfPages != 1 || !new[] { "100,00", "7 rue du Banc", "38000 TEST", depart.Payeur, "CHQ-S12-0001" }.All(t => contenu.Contains(t, StringComparison.Ordinal))
             || contenu.Contains("12 rue du Bilan", StringComparison.Ordinal))
             return new(true, false, "Montant, adresse ou paiement incorrect dans le PDF du reçu.");
-        var editionsAvant = await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION");
+        var editionsAvant = await c.Valeur("SELECT COUNT(*) FROM jeu.DemandeEditionV2");
         var solde = saisie with
         {
             Montant = 17999, NumTitre = "CHQ-S12-0002",
@@ -187,7 +187,7 @@ public sealed class SondeEncaissements : ISondeEcran
         };
         var sans = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, solde);
         if (!sans.Fait || sans.Ids is not [var second] || sans.Editions.Length != 0
-            || await c.Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") != editionsAvant
+            || await c.Valeur("SELECT COUNT(*) FROM jeu.DemandeEditionV2") != editionsAvant
             || await c.Valeur($"""
                 SELECT COUNT(*) FROM fac.Ventilation WHERE IdEncaissement = {second} AND
                   ((IdAffaire = {v.IdAffaire} AND Montant = 140.00) OR (IdAffaire = 4200202 AND Montant = 39.99))

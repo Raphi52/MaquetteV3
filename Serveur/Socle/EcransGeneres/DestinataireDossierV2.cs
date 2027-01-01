@@ -68,7 +68,7 @@ internal static class DestinataireDossierV2
         }
         const string greffe = "(et.CodeGreffe IS NULL OR et.CodeGreffe = (SELECT TOP (1) CodeGreffePourAdresse FROM ref.InformationGreffe))";
         await using (var r = await LectureV2.LireAsync(cn, tx, $"""
-            SELECT TOP (1) et.Id AS Id, et.IdAdresse AS IdAdresse FROM rcs.Etablissement AS et
+            SELECT TOP (1) et.Id, et.IdAdresse FROM rcs.Etablissement AS et
             WHERE et.IdDossier = @d AND et.EstSupprime = 0 AND et.TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA', 'EC', 'SPM') AND {greffe}
             ORDER BY CASE WHEN et.TypeAdresse IN ('EPP', 'EPM', 'ESM', 'APA') THEN 1 WHEN et.TypeAdresse = 'EC' THEN 2 ELSE 3 END, et.Ordre
             """, ct, new SqlParameter("@d", idDossier)))
@@ -100,7 +100,7 @@ internal static class DestinataireDossierV2
         var pays = await DemandeClotureeV2.ColonneAsync(cn, tx, "rcs.Adresse", "Pays", ct);
         var greffe = await DemandeClotureeV2.ColonneAsync(cn, tx, "rcs.Etablissement", "CodeGreffe", ct);
         await using var r = await LectureV2.LireAsync(cn, tx, $"""
-            SELECT TOP (1) et.IdAdresse AS IdAdresse, et.Id AS Id,
+            SELECT TOP (1) et.IdAdresse, et.Id,
                    CASE WHEN {(pays ? "a.Id IS NOT NULL AND ISNULL(a.Pays, '') <> 'FRA'" : "1 = 0")} THEN 1
                         WHEN {(greffe ? "et.CodeGreffe = '9999'" : "1 = 0")} THEN 1 ELSE 0 END AS HorsFrance
             FROM rcs.Etablissement AS et

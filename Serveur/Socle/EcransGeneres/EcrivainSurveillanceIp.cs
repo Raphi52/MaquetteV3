@@ -70,7 +70,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// LES EDITIONS des evenements survenus (eveProSurvenu.CreateDemandeEdition, :822-835), sur la demande SURVIP, et celles des
 /// evenements de creation de l'OP, sur sa demande OPE (Instance.cs:3471-3476) : EditionsEvenement.cs (maquettes CEP_EDITION du
-/// code, une ligne v2.DEMANDE_EDITION par destinataire) ; ce qu'il ne reprend pas est dit dans le message.
+/// code, une ligne edi.Edition par destinataire) ; ce qu'il ne reprend pas est dit dans le message.
 ///
 /// L'ORDONNANCE DE L'OP d'un juge qui signe en demat les instances de son type n'est pas imprimee (JUG_SIGNATURE_DEMAT_TYPE_INSTANCES,
 /// Instance.cs:3517-3519 ; lot 9 du plan-0b5d53ce). La facture : RIG v2 ne facture pas en SURVIP (l'avertissement de DoVerifier, :509-511).
@@ -533,8 +533,8 @@ internal sealed class EcrivainSurveillanceIp : IEcrivainEcran
                 if (demat.Contains(typeOp, StringComparison.Ordinal))
                 {
                     await geste.EcrireAsync("""
-                        UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0
-                        WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' AND DMNED_VALEUR_ID_SOURCE = @s
+                        UPDATE edi.Edition SET EstImprimee = 0
+                        WHERE IdDemande = @d AND EntiteSource = 'DECI_JUDICIAIRE' AND ValeurSource = @s
                         """, ct, new SqlParameter("@d", demande.Id), new SqlParameter("@s", source));
                     ordonnance += " (non imprimée : le juge signe en démat)";
                 }

@@ -74,12 +74,6 @@ SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, Nu
 -- Les references sont communes aux deux injonctions (SDBE ici, SDCA dans PROC_DCA_RELANCE.sql) : UN cabinet de liquidation
 -- d'astreinte (un seul cabinet ce jour-la, chambre CB18), son juge et son greffier, les codes affaire, actes, types de decision,
 -- evenements et chef de demande, les reglages ISURV des deux natures (ceux de RIG_DEV, codes renommes au lot), les compteurs.
-IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
-    CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
-        PRMED_RECTO_VERSO bit NOT NULL DEFAULT 0, PRMED_AFFICHER_AVANT_IMPRESSION bit NOT NULL DEFAULT 0, PRMED_CODE_CFECP varchar(50) NULL,
-        PRMED_LISTE varchar(4000) NOT NULL DEFAULT '', PRMED_CODE_ENTITE_SOURCE varchar(16) NULL, PRMED_CODE_PROCESSUS varchar(40) NULL,
-        PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_NOMBRE_EXEMPLAIRES int NOT NULL DEFAULT 1,
-        PRMED_READ_ONLY bit NOT NULL DEFAULT 0, PRMED_NUM_GROUPE_IMPRESSION varchar(30) NULL, PRMED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL);
 
 -- Les compteurs : la serie JRO18 des deux codes affaire (structure « ALC », lettre OP, chrono sur 5, comme JROP), le repertoire
 -- general JGAFF et les demandes DMD aux definitions de PROC_IPE.sql (son IF NOT EXISTS les saute ensuite).
@@ -145,7 +139,7 @@ INSERT INTO jeu.TypeDecisionV2 (R_TYPEDECISI_VALEUR, R_TYPEDECISI_LIBELLE_ECRAN,
     (''OPDCA18'', ''Ordonnance injonction DCA lot 8'', 1, ''OPHP'', ''AUTRE'', ''Président'', ''DCAI18'', ''INJDCA18'');
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES
     (''RBEI18'', ''Injonction DBE lot 8''), (''DCAI18'', ''Injonction DCA lot 8''), (''INJQ18'', ''Requete injonction lot 8'');
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION) VALUES (''OP_INJ18'', ''Ordonnance d injonction DBE'', ''FUSION_RIG'');
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION) VALUES (''OP_INJ18'', ''Ordonnance d injonction DBE'', ''FUSION_RIG'');
 INSERT INTO jeu.TypeChefV2 (R_CODECHEF_VALEUR, R_CODECHEF_TEXTE_DEMANDE) VALUES (''INJ18'', ''n a pas depose ses comptes annuels'');
 INSERT INTO rcs.FonctionDirigeant (Code, Libelle, EstRepresentantLegal) VALUES
     (''GER18'', ''Gerant lot 8'', 1), (''CAC18'', ''Commissaire aux comptes lot 8'', 0);

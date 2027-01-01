@@ -17,7 +17,7 @@ internal sealed class LecteurRegistresRcs : IRechercheEcran
     private const string Requete = """
         SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.CreeLe AS DMND_DATE_CREATION, d.NomAgent AS DMND_NOM_UTILISATEUR, d.Etat AS DMND_ETAT_DEMANDE, l.Modeles, COUNT(*) OVER () AS Total
         FROM rcs.Demande AS d
-        OUTER APPLY (SELECT STRING_AGG(CONVERT(varchar(max), RTRIM(x.LGEDT_CODE_MODELE_DOC)), ' ') AS Modeles FROM v2.LIGNE_EDITION AS x WHERE x.LGEDT_ID_DMND = d.Id) AS l
+        OUTER APPLY (SELECT STRING_AGG(CONVERT(varchar(max), RTRIM(x.CodeModele)), ' ') AS Modeles FROM edi.LigneEdition AS x WHERE x.IdDemande = d.Id) AS l
         WHERE d.CodeFonction IN ('REGR', 'REGE', 'VCJNETAT') AND /*filtres*/
         ORDER BY d.CreeLe DESC, d.Id DESC
         """;

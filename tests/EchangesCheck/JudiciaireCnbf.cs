@@ -119,7 +119,7 @@ internal static partial class BancJudiciaire
             await Lire(b.Greffe, "DELETE FROM edi.EnvoiTribunalDigital");
             await Neuve("TRIBUNAL_DIGITAL_NATURE_DOC", "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC");
             await Neuve("MANDATAIRE", $"SELECT * FROM dbo.MANDATAIRE WHERE CONVERT(varchar(12), MNDTR_ID_MNDTR) IN (SELECT DMNED_VALEUR_ID_DESTINATAIRE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions}))");
-            await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL, DMNED_MODE_ENVOI = DMNED_MODE_ENVOI & ~256");
+            await Lire(b.Greffe, "UPDATE jeu.DemandeEditionV2 SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL, DMNED_MODE_ENVOI = DMNED_MODE_ENVOI & ~256");
             foreach (var l in v2)
             {
                 total++;
@@ -132,7 +132,7 @@ internal static partial class BancJudiciaire
             if (nom != "RIG_RECETTE") continue;
             // --- D. Les refus : ni l'un ni l'autre, l'un en panne.
             var (id, nature) = ((int)v2[0]["i"]!, T(v2[0]["n"]));
-            async Task Decocher() => await Lire(b.Greffe, "DELETE FROM edi.EnvoiTribunalDigital; UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL");
+            async Task Decocher() => await Lire(b.Greffe, "DELETE FROM edi.EnvoiTribunalDigital; UPDATE jeu.DemandeEditionV2 SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL");
             await Decocher();
             faux.Repondre = requete => requete.Contains("keycloak", StringComparison.Ordinal) ? (200, """{"access_token":"J","expires_in":3600}""") : requete.StartsWith("GET", StringComparison.Ordinal) ? (503, "{}") : (200, """{"acquitement":{"statut":"1000"},"reponse":{"sirens":[],"personnes":[]}}""");
             var dit2 = await Cocher(id, nature) ?? "";

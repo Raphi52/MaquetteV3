@@ -75,13 +75,13 @@ internal static partial class BancLrar
         """;
 
     private const string TablesGreffe = """
-        CREATE TABLE {0}.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_NUM_LRAR varchar(13) NULL, DMNED_VALEUR_ID_SOURCE int NULL,
+        CREATE TABLE dbo.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_NUM_LRAR varchar(13) NULL, DMNED_VALEUR_ID_SOURCE int NULL,
             DMNED_CODE_ENTITE_SOURCE varchar(20) NULL, DMNED_ID_DMND int NULL,
             DMNED_PLIEUSE_DATE_IMPRESSION datetime NULL, DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT datetime NULL, DMNED_PLIEUSE_DATE_REMISE datetime NULL);
-        CREATE TABLE {0}.LIGNE_EDITION (LGEDT_ID_LGEDT int NOT NULL PRIMARY KEY, LGEDT_PLIEUSE_DATE_IMPRESSION datetime NULL,
+        CREATE TABLE dbo.LIGNE_EDITION (LGEDT_ID_LGEDT int NOT NULL PRIMARY KEY, LGEDT_PLIEUSE_DATE_IMPRESSION datetime NULL,
             LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT datetime NULL, LGEDT_PLIEUSE_DATE_REMISE datetime NULL,
             LGEDT_PLIEUSE_PRIX_AFFRANCHISSEMENT money NULL, LGEDT_PLIEUSE_POIDS int NULL, LGEDT_PLIEUSE_NB_FEUILLE int NULL);
-        CREATE TABLE {0}.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40), GPIMP_NOM_LOT varchar(50), GPIMP_PHASE_TRAITEMENT char(1),
+        CREATE TABLE dbo.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40), GPIMP_NOM_LOT varchar(50), GPIMP_PHASE_TRAITEMENT char(1),
             GPIMP_DATE_DEBUT datetime, GPIMP_DATE_FIN datetime);
         """;
 
@@ -141,13 +141,11 @@ internal static partial class BancLrar
                 FLUENT_ETAT int NOT NULL, FLUENT_FLUX varbinary(max) NULL, FLUENT_FLUX_TYPE varchar(3) NULL, FLUENT_RIG_ID int NULL, FLUENT_REFERENCE varchar(1024) NULL,
                 FLUENT_DATE_CREATION datetime NOT NULL, FLUENT_DATE_RIG datetime NULL, FLUENT_ERREUR varchar(max) NULL);
             """);
-        foreach (var m in mondes)
+        foreach (var m in mondes.Where(m => m.EstV2))
             foreach (var g in new[] { G1, G2 })
-                await Sql(m.Base(g), string.Format(CultureInfo.InvariantCulture, TablesGreffe, m.Schema) + (m.EstV2
-                    ? LettresV2 + DiligencesV2 + "CREATE TABLE dbo.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY); CREATE TABLE dbo.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL); "
+                await Sql(m.Base(g), TablesGreffe + LettresV2 + DiligencesV2 + "CREATE TABLE dbo.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY); CREATE TABLE dbo.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL); "
                       + "CREATE TABLE dbo.ACTION_RCS (ACTRC_ID_ACTRC int NOT NULL PRIMARY KEY, ACTRC_ID_DSRCS int NULL); CREATE TABLE dbo.DOSSIER_RCS (DSSRC_ID_DSRCS int NOT NULL PRIMARY KEY); "
-                      + "CREATE TABLE dbo.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_ACTRC int NULL, DMND_ID_DSRCS int NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);"
-                    : ""));
+                      + "CREATE TABLE dbo.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_ACTRC int NULL, DMND_ID_DSRCS int NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);");
         Console.WriteLine($"LRAR : bases {v2Commun.Nom}, {v2Edi.Nom}, {v2G1.Nom}, {v2G2.Nom} (V2) ; {v3Plieuse.Nom}, {v3Commune.Nom}, {v3G1.Nom}, {v3G2.Nom} (V3)");
 
         // --- 6.2 Le jeu, le meme des deux cotes. Dates relatives a T (le debut du banc) ; le delai de validation est de 48 h, les
@@ -292,12 +290,12 @@ internal static partial class BancLrar
                   "SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdInstance, IdDiligence, NumeroOrdre, DateRelance, TypeRelance) " +
                   "VALUES (1, 50, 70, 1, '20260101', 'S'), (2, NULL, 71, 1, '20260101', 'S'), (3, NULL, 7, 1, '20260101', 'S'); SET IDENTITY_INSERT rcs.Relance OFF;";
             await Sql(m.BaseG1, $"""
-                INSERT INTO {s}.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_NUM_LRAR, DMNED_VALEUR_ID_SOURCE, DMNED_CODE_ENTITE_SOURCE, DMNED_ID_DMND) VALUES (1, '{Num(1009)}', 900, 'EVT_PROC', NULL), (2, '{Num(1010)}', NULL, NULL, 1000), (3, '{Num(1011)}', NULL, NULL, 1001),
+                INSERT INTO {LiensDuJeu.CibleDe(s + ".DEMANDE_EDITION")} (DMNED_ID_DMNED, DMNED_NUM_LRAR, DMNED_VALEUR_ID_SOURCE, DMNED_CODE_ENTITE_SOURCE, DMNED_ID_DMND) VALUES (1, '{Num(1009)}', 900, 'EVT_PROC', NULL), (2, '{Num(1010)}', NULL, NULL, 1000), (3, '{Num(1011)}', NULL, NULL, 1001),
                     (4, '{Num(1001)}', 901, 'EVT_PROC', NULL);
                 INSERT INTO {LiensDuJeu.CibleDe(s + ".EVENEMENT_PROCEDURE")} (EVNPR_ID_EVNPR, EVNPR_NUMERO_SOURCE, EVNPR_ID_INSTN) VALUES (1, 900, 50), (2, 901, 51);
                 INSERT INTO {LiensDuJeu.CibleDe(s + ".INSTANCE")} (INSTN_ID_INSTN) VALUES (50), (51);
                 {diligences}
-                ALTER TABLE {s}.DEMANDE_EDITION ADD DMNED_LOT varchar(50),DMNED_NUM_GROUPE varchar(40),DMNED_MODE_ENVOI int,DMNED_ID_DSRCS int;
+                {(m.EstV2 ? "ALTER TABLE dbo.DEMANDE_EDITION ADD DMNED_LOT varchar(50),DMNED_NUM_GROUPE varchar(40),DMNED_MODE_ENVOI int,DMNED_ID_DSRCS int;" : "")}
                 INSERT INTO {LiensDuJeu.CibleDe(s + ".DEMANDE")} (DMND_ID_DMND, DMND_ID_ACTRC, DMND_ID_DSRCS, DMND_TEXTE_PARAMETRE) VALUES (1000, 300, NULL, NULL), (1001, NULL, 400, 'IdDiligenceRcs=72');
                 """);
             await Sql(m.BaseG1, m.EstV2
@@ -700,8 +698,8 @@ internal static partial class BancLrar
         foreach (var m in mondes)
             await Sql(m.BaseG1, $"""
                 UPDATE {m.Lettres} SET LRARI_NUM_LRAR_RENVOYE=CASE LRARI_ID_ENVELOPPE WHEN 1606 THEN @b WHEN 1607 THEN @c ELSE @fin END WHERE LRARI_ID_ENVELOPPE IN (1606,1607,1608);
-                INSERT INTO {m.Schema}.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_VALEUR_ID_SOURCE,DMNED_CODE_ENTITE_SOURCE,DMNED_LOT,DMNED_NUM_GROUPE,DMNED_MODE_ENVOI,DMNED_ID_DSRCS)
-                VALUES (8,@fin,900,'EVT_PROC','AMIJUD','G1',64,400);
+                INSERT INTO {LiensDuJeu.CibleDe(m.Schema + ".DEMANDE_EDITION")} (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_VALEUR_ID_SOURCE,DMNED_CODE_ENTITE_SOURCE,DMNED_LOT,DMNED_NUM_GROUPE,DMNED_MODE_ENVOI,DMNED_ID_DSRCS)
+                VALUES (8,@fin,900,'EVT_PROC','AMIJUD','G1',64,{(m.EstV2 ? "400" : "NULL")});
                 """, ("@b", Num(1607)), ("@c", Num(1608)), ("@fin", Num(1605)));
         foreach (var m in mondes)
             await Sql(m.Commun, """
@@ -719,10 +717,10 @@ internal static partial class BancLrar
                 {(m.EstV2
                     ? "INSERT INTO dbo.NATURE_DILIGENCE_PARAM (NADIP_NATURE_DILIGENCE,NADIP_CODE_PARAM,NADIP_TYPE_PARAM,NADIP_VALEUR_PARAM) VALUES ('SDCA','RenvoiPliPerduAutomatique','Maquette','1');"
                     : "INSERT INTO rcs.ReglageDiligence (Niveau, NatureDiligence, Nom, TypeParametre, Valeur) VALUES ('Nature', 'SDCA', 'RenvoiPliPerduAutomatique', 'Maquette', '1');")}
-                INSERT INTO {m.Schema}.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_VALEUR_ID_SOURCE,DMNED_CODE_ENTITE_SOURCE,DMNED_ID_DMND,
-                    DMNED_LOT,DMNED_NUM_GROUPE,DMNED_MODE_ENVOI,DMNED_ID_DSRCS) VALUES (5,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400),
-                    (6,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',65,401), (7,@autre,900,'EVT_PROC',NULL,'AMIJUD','G1',64,400);
-                INSERT INTO {m.Schema}.GROUPE_IMPRESSION VALUES ('G2','AMIJUD','I',GETDATE(),NULL);
+                INSERT INTO {LiensDuJeu.CibleDe(m.Schema + ".DEMANDE_EDITION")} (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_VALEUR_ID_SOURCE,DMNED_CODE_ENTITE_SOURCE,DMNED_ID_DMND,
+                    DMNED_LOT,DMNED_NUM_GROUPE,DMNED_MODE_ENVOI,DMNED_ID_DSRCS) VALUES (5,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',64,{(m.EstV2 ? "400" : "NULL")}),
+                    (6,@n,900,'EVT_PROC',NULL,'AMIJUD','G1',65,{(m.EstV2 ? "401" : "NULL")}), (7,@autre,900,'EVT_PROC',NULL,'AMIJUD','G1',64,{(m.EstV2 ? "400" : "NULL")});
+                INSERT INTO {LiensDuJeu.CibleDe(m.Schema + ".GROUPE_IMPRESSION")} (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_PHASE_TRAITEMENT, GPIMP_DATE_DEBUT, GPIMP_DATE_FIN) VALUES ('G2','AMIJUD','I',GETDATE(),NULL);
                 """, ("@n", Num(1601)), ("@autre", Num(1604)));
         var (codeRenvoi, sortieRenvoi) = await Lancer(exeTemoin, ArgumentsTemoin());
         var renvoi = await IntegrerV3(G1);
@@ -748,13 +746,14 @@ internal static partial class BancLrar
             && await Scalaire(mv2.BaseG1, "SELECT COUNT(*) FROM dbo.CloneEdition") is 2
             && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM edi.DemandeLrar WHERE IdEnveloppe IN (1602,1604)") is 0,
             "hors surveillance ou sans perte : aucun renvoi dans les deux mondes");
+        // DMNED_ID_DSRCS : le code V2 joué la lit sans accepter de vide ; elle est vide dans toutes les demandes de RIG v2, la V3 ne la reprend pas.
         // La V2 numérote le clone. En V3 seul le projet existe, même si le flux est réintégré après la transaction du greffe.
         await Sql(mv3.Edi, "UPDATE edi.FluxEntrant SET Etat=1, IntegreLe=NULL WHERE CodeEdi='POSTE_STATUTS' AND RigId=880");
         var relanceRenvoi = await IntegrerV3(G1);
         Exiger(codeRenvoi == 0 && renvoi.PlisPerdus.SequenceEqual([Num(1601)]) && clones.SequenceEqual(["5 | 64 | G2 | 400 | P", "6 | 65 | G2 | 401 | P"])
-               && projets.SequenceEqual(clones) && relanceRenvoi.PlisPerdus.Count == 0 && await EtatFlux(880) == "2 "
+               && projets.SequenceEqual(["5 | 64 | G2 | NULL | P", "6 | 65 | G2 | NULL | P"]) && relanceRenvoi.PlisPerdus.Count == 0 && await EtatFlux(880) == "2 "
                && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM edi.DemandeLrar") is 2
-               && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION") is 8
+               && await Scalaire(mv3.BaseG1, "SELECT COUNT(*) FROM jeu.DemandeEditionV2") is 8
                && await Scalaire(mv3.BaseG2, "SELECT COUNT(*) FROM edi.DemandeLrar") is 0,
             $"pli perdu 1601 autorisé : projet unique conforme au clone V2, sans émission. Statut V2 [{string.Join(", ", statutV2)}], " +
             $"clones [{string.Join(", ", clones)}], projets [{string.Join(", ", projets)}], renvois {renvoi.PlisPerdus.Count} puis {relanceRenvoi.PlisPerdus.Count}. " +

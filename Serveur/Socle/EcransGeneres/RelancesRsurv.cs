@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - les reglages de la relance N (type de relance, delai, parametre d'edition, file d'impression) ;
 ///   - la date limite (NatureDiligence.CalculDateLimiteRelance) ;
 ///   - la demande RSURV validee d'un dossier, ou celle du lot (Demande.CreateDemande puis Cloturer(Validee)) ;
-///   - le courrier de la relance (v2.DEMANDE_EDITION, GenererLesEditionsRelance, PROC_RSURV.cs:320-380).
+///   - le courrier de la relance (edi.Edition, GenererLesEditionsRelance, PROC_RSURV.cs:320-380).
 /// </summary>
 internal static class RelancesRsurv
 {
@@ -126,7 +126,7 @@ internal static class RelancesRsurv
         return (id.Value, numero, null);
     }
 
-    /// <summary>Le courrier de la relance (v2.DEMANDE_EDITION) du dossier <paramref name="idDossier"/>, si le parametre d'edition
+    /// <summary>Le courrier de la relance (edi.Edition) du dossier <paramref name="idDossier"/>, si le parametre d'edition
     /// de ses reglages existe ; son libelle (celui du parametre + la nature, PROC_RSURV.cs:366), null sinon.</summary>
     /// <paramref name="bloc"/> : le bloc d'adresse du destinataire (DestinataireAsync, DMNED_BLOC_ADRESSE_DESTINATAIRE) ; null : non pose.
     internal static Task<string?> CourrierAsync(GesteEnCours geste, int idDemande, int idDossier, string designation, string nature,
@@ -137,7 +137,7 @@ internal static class RelancesRsurv
                            reglages.File, designation, ct, bloc);
 
     /// <summary>
-    /// Une demande d'edition (v2.DEMANDE_EDITION) par son parametre d'edition <paramref name="code"/>, comme
+    /// Une demande d'edition (edi.Edition) par son parametre d'edition <paramref name="code"/>, comme
     /// DemandeEdition.CreateDemandeEditionByParametreGeneration (DemandeEdition.cs:2579-2600) : le libelle du parametre (suivi de
     /// <paramref name="suffixe"/>), son type de generation et son code CFECP, l'entite source <paramref name="entite"/> et son id, la
     /// file <paramref name="lot"/>. Null si la base n'a pas ce parametre : RIG v2 ne cree alors aucune edition (la fabrique rend null).
@@ -150,54 +150,50 @@ internal static class RelancesRsurv
     internal static async Task<string?> EditionAsync(GesteEnCours geste, int idDemande, string code, string suffixe, string entite, string idSource,
         string? lot, string? designation, CancellationToken ct, string? bloc = null)
     {
-        if (await Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is DBNull or null) return null;
-        // Les colonnes du parametre que la table du greffe porte (une base de banc n'en a qu'une partie).
-        var colonnesParametre = await ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
-        string Colonne(string nom) => colonnesParametre.Contains(nom) ? nom : $"NULL AS {nom}";
         (string Libelle, bool RectoVerso, bool Afficher, object? Cfecp, string TypeGeneration, string Maquette, string Processus)? parametre = null;
-        await using (var r = await geste.LireAsync($"""
-            SELECT PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP,
-                   {Colonne("PRMED_TYPE_GENERATION")}, {Colonne("PRMED_LISTE")}, {Colonne("PRMED_CODE_MAQUETTE")}, {Colonne("PRMED_CODE_PROCESSUS")}
-            FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
+        await using (var r = await geste.LireAsync("""
+            SELECT Libelle, EstRectoVerso, EstAfficheAvantImpression, CodePieceCoffre,
+                   TypeGeneration, Parametres, CodeMaquette, CodeProcessus
+            FROM edi.ModeleEdition WHERE Code = @code
             """, ct, new SqlParameter("@code", code)))
             if (await r.ReadAsync(ct))
-                parametre = (FormeLigne.Texte(r, "PRMED_LIBELLE"), r["PRMED_RECTO_VERSO"] is true, r["PRMED_AFFICHER_AVANT_IMPRESSION"] is true,
-                             r["PRMED_CODE_CFECP"] is DBNull ? null : r["PRMED_CODE_CFECP"],
-                             TypeGeneration(FormeLigne.Texte(r, "PRMED_TYPE_GENERATION"), FormeLigne.Texte(r, "PRMED_LISTE")),
-                             FormeLigne.Texte(r, "PRMED_CODE_MAQUETTE"), FormeLigne.Texte(r, "PRMED_CODE_PROCESSUS"));
+                parametre = (FormeLigne.Texte(r, "Libelle"), r["EstRectoVerso"] is true, r["EstAfficheAvantImpression"] is true,
+                             r["CodePieceCoffre"] is DBNull ? null : r["CodePieceCoffre"],
+                             TypeGeneration(FormeLigne.Texte(r, "TypeGeneration"), FormeLigne.Texte(r, "Parametres")),
+                             FormeLigne.Texte(r, "CodeMaquette"), FormeLigne.Texte(r, "CodeProcessus"));
         if (parametre is not { } p) return null;
         var libelle = $"{p.Libelle}{suffixe}";
         var valeurs = ValeursEdition(geste, idDemande);
-        valeurs["DMNED_RECTO_VERSO"] = p.RectoVerso;
-        valeurs["DMNED_AFF_AVANT_IMPRESSION"] = p.Afficher;
-        valeurs["DMNED_LIBELLE_DOCUMENT"] = libelle;
-        valeurs["DMNED_CODE_ENTITE_SOURCE"] = entite;
-        valeurs["DMNED_VALEUR_ID_SOURCE"] = idSource;
-        valeurs["DMNED_CODE_CFECP"] = p.Cfecp;
-        valeurs["DMNED_LOT"] = lot;
-        valeurs["DMNED_DESIGNATION_DESTINATAIRE"] = designation;
-        if (bloc is not null) valeurs["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc;
+        valeurs["EstRectoVerso"] = p.RectoVerso;
+        valeurs["EstAfficheeAvantImpression"] = p.Afficher;
+        valeurs["LibelleDocument"] = libelle;
+        valeurs["EntiteSource"] = entite;
+        valeurs["ValeurSource"] = idSource;
+        valeurs["CodePieceCoffre"] = p.Cfecp;
+        valeurs["NomFile"] = lot;
+        valeurs["NomDestinataire"] = designation;
+        if (bloc is not null) valeurs["BlocAdresse"] = bloc;
         // Le type de generation du parametre (CreateDemandeEditionByParametreGeneration, DemandeEdition.cs:2588-2589).
-        valeurs["DMNED_TYPE_GENERATION"] = p.TypeGeneration;
+        valeurs["TypeGeneration"] = p.TypeGeneration;
         // fix-ok: le courrier partait sans son modele -- cause mesuree au lot 10 du plan-9ec7f16d (23/12/2026, 117 relances rejouees contre RIG v2) : ni maquette ni
         // processus n'etaient repris du parametre, donc ni la V3 (FluxModelesHtml les lit) ni RIG v2 ne pouvaient fabriquer la lettre. RIG v2 les tient de la liste du parametre
         // (CreateDemandeEditionByParametreGeneration), dont il ne reste que HAS_OBSERVATION et NUM_DEMANDE (_SauveDiffereLot2).
-        if (p.Maquette.Length > 0) valeurs["DMNED_CODE_MAQUETTE"] = p.Maquette;
-        if (p.Processus.Length > 0) valeurs["DMNED_CODE_PROCESSUS"] = p.Processus;
+        if (p.Maquette.Length > 0) valeurs["CodeMaquette"] = p.Maquette;
+        if (p.Processus.Length > 0) valeurs["CodeProcessus"] = p.Processus;
         if (p.Maquette.Length > 0 && await Scalaire(geste, "SELECT NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", idDemande)) is string numeroDemande)
-            valeurs["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+            valeurs["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
                 { ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, code, ct), ["NUM_DEMANDE"] = numeroDemande });
         // Le courrier au dossier : adresse libre (tableau des editions) et numero de gestion, en numeros (GenererLesNumeros) et en libelle source (PROC_RSURV.cs:709).
         if (entite == "DOSSIER_RCS" && await Scalaire(geste, "SELECT RTRIM(NumeroGestion) FROM rcs.Dossier WHERE CONVERT(varchar(20), Id) = @s", ct, new SqlParameter("@s", idSource)) is string numeroGestion)
         {
-            valeurs["DMNED_TYPE_DESTINATAIRE"] = "LIBRE";
-            valeurs["DMNED_LES_NUMEROS"] = numeroGestion;
-            valeurs["DMNED_LIBELLE_SOURCE"] = numeroGestion;
+            valeurs["TypeDestinataire"] = "LIBRE";
+            valeurs["Numeros"] = numeroGestion;
+            valeurs["LibelleSource"] = numeroGestion;
         }
         EditionsV2.VerrouillerFacture(valeurs);
         // Les colonnes que la table du greffe porte (une base de banc n'en a qu'une partie) : celles de RIG v2 sinon.
-        var presentes = await ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+        var presentes = await ColonnesAsync(geste, "edi.Edition", ct);
+        await geste.InsererAsync("edi.Edition", "Id",
             valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         return libelle;
     }
@@ -211,18 +207,17 @@ internal static class RelancesRsurv
     // plutot que recopiees. EditionAsync garde son comportement (mêmes cles, memes valeurs ; banc PROC_DCA_RELANCE et PROC_DBE_*).
     internal static Dictionary<string, object?> ValeursEdition(GesteEnCours geste, int idDemande) => new(StringComparer.OrdinalIgnoreCase)
     {
-        ["DMNED_ID_DMND"] = idDemande, ["DMNED_DATE_CREATION"] = geste.Maintenant, ["DMNED_TYPE_PAPIER"] = "NORMAL",
-        ["DMNED_MEDIA"] = "IMPR", ["DMNED_ETAT_EMISSION"] = "N", ["DMNED_PHASE_TRAITEMENT"] = "C",
-        ["DMNED_UTILISATEUR"] = geste.Agent.CompteWindows, ["DMNED_INTERLOCUTEUR"] = geste.Agent.CompteWindows,
-        ["DMNED_NOMBRE_EXEMPLAIRE"] = 1, ["DMNED_IMPRESSION"] = true, ["DMNED_PAPIER_TRAME"] = false, ["DMNED_AGRAFAGE"] = false,
-        ["DMNED_RECTO_VERSO"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false,
-        ["DMNED_GROUPAGE_AUTOMATIQUE"] = true, ["DMNED_RESUME"] = false, ["DMNED_READ_ONLY"] = false,
+        ["IdDemande"] = idDemande, ["CreeLe"] = geste.Maintenant, ["TypePapier"] = "NORMAL",
+        ["Etat"] = "C",
+        ["CreePar"] = geste.Agent.CompteWindows,
+        ["NombreExemplaires"] = 1, ["EstImprimee"] = true, ["EstAgrafee"] = false,
+        ["EstRectoVerso"] = false, ["EstAfficheeAvantImpression"] = false,
+        ["EstGroupeeAutomatiquement"] = true, ["EstResume"] = false, ["EstLectureSeule"] = false,
         // Mesure le 26/11/2026 (banc reuni au lot 6 de main, erreur 515 « Cannot insert the value NULL into column
         // 'DMNED_MASQUER_COFFRE_FORT' ») -- RIG_DEV donne a ces colonnes NOT NULL le defaut ((0)) (INFORMATION_SCHEMA de
         // SQL-DEV\DEV), que la base V3 n'a pas repris : la V2 les laisse a ce defaut, ecrit ici en clair (comme
         // EcrivainRegistresJudiciaires).
-        ["DMNED_ENVOI_PAR_MAIL"] = false, ["DMNED_HAS_NUMLRAR"] = false, ["DMNED_IS_NON_SUPPRESSIBLE"] = false,
-        ["DMNED_HAS_NUMLR"] = false, ["DMNED_MASQUER_COFFRE_FORT"] = false,
+        ["EstEnvoyeeParCourriel"] = false, ["EstNonSupprimable"] = false,
     };
 
     /// <summary>« ... : 2 courriers « … », « … » en file d'édition. », ou l'absence de parametre d'edition (pas de reglage
@@ -316,7 +311,7 @@ internal static class RelancesRsurv
         // La demande d'edition Word et son flux dans la GED (CreateDemandeEditionForDocWord), non imprimee, libelle source « nature. n occurence(s) ».
         var (_, refus) = await EditionsV2.DemandeEditionWordAsync(geste, idDemandeLot, code, ct, new Dictionary<string, object?>
         {
-            ["DMNED_LIBELLE_SOURCE"] = $"{nature}. {lignes.Count} occurence(s)", ["DMNED_IMPRESSION"] = false,
+            ["LibelleSource"] = $"{nature}. {lignes.Count} occurence(s)", ["EstImprimee"] = false,
         }, xml);
         if (refus is not null) return (null, refus);
         // Une ligne d'exercice se compte en exercices (SDCA), une ligne de dossier sans exercice en dossiers (SDBE).

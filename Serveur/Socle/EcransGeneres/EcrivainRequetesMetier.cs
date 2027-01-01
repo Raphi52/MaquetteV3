@@ -197,7 +197,7 @@ internal sealed partial class EcrivainRequetesMetier : IEcrivainEcran
 
         var classeur = ClasseurExcel.Ecrire(nom, entetes.Select((e, k) => e.Length > 0 ? e : $"Colonne {k + 1}").ToArray(), lignes);
         var edition = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(nom, "REPORT_SQL"), nom, null, null, null, null, ct,
-            new Dictionary<string, object?> { ["DMNED_CODE_PROCESSUS"] = Processus, ["DMNED_LIBELLE_SOURCE"] = Source });
+            new Dictionary<string, object?> { ["CodeProcessus"] = Processus, ["LibelleSource"] = Source });
         var fichier = Fichier(nom);
         return new IssueGeste.Fait($"« {nom} » : {badge}. Résultat enregistré sur le poste ({fichier}) ; l'exécution est aussi placée dans la file des éditions.",
             [new TraceGeste("demande", $"l'exécution de la requête « {Couper(nom, 80)} »", EditionsV2.Texte(edition), "a cree", null,

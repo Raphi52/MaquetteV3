@@ -149,11 +149,6 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
         CREATE TABLE v2.GED_RIG (GDRG_NUM_DOCUMENT varchar(40) NOT NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_FICHIER varbinary(max) NULL);
         CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL, MQTT_TYPE_MAQUETTE varchar(20) NULL, MQTT_LIBELLE varchar(100) NULL, MQTT_NUM_DOCUMENT varchar(40) NULL,
             MQTT_USE_DOCX bit NOT NULL DEFAULT 0);
-        CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL, DMNED_ID_DMND int NULL, DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_CODE_PROCESSUS varchar(40) NULL,
-            DMNED_CODE_ENTITE_SOURCE varchar(40) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL, DMNED_PARAMETRE_GENERATION nvarchar(max) NULL,
-            DMNED_DESIGNATION_DESTINATAIRE varchar(200) NULL, DMNED_BLOC_ADRESSE_DESTINATAIRE nvarchar(max) NULL, DMNED_REFERENCE_DESTINATAIRE varchar(200) NULL,
-            DMNED_LIBELLE_DOCUMENT varchar(200) NULL, DMNED_DATE_CREATION datetime NOT NULL, DMNED_DATE_PRE_GENERATION datetime NULL, DMNED_NUM_DOCUMENT_EDITION varchar(40) NULL,
-            DMNED_NUM_DOCUMENT_FLUX varchar(40) NULL, DMNED_TYPE_GENERATION varchar(20) NULL, DMNED_NUM_GROUPE varchar(40) NULL, DMNED_MODE_ENVOI int NULL);
         CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(80) NULL, PRMED_NOM_MAJ varchar(80) NULL, PRMED_DE_NOM_MIN varchar(80) NULL, PRMED_DE_NOM_MAJ varchar(80) NULL,
             PRMED_VILLE_MIN varchar(80) NULL, PRMED_VILLE_MAJ varchar(80) NULL, PRMED_DE_VILLE_MIN varchar(80) NULL, PRMED_DE_VILLE_MAJ varchar(80) NULL,
             PRMED_ABREGE_MIN varchar(80) NULL, PRMED_ABREGE_MAJ varchar(80) NULL, PRMED_ADRESSE_MIN varchar(200) NULL, PRMED_ADRESSE_MAJ varchar(200) NULL,
@@ -168,10 +163,11 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
         SET IDENTITY_INSERT rcs.Demande ON;
         INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction) VALUES (10, 'D2612200001', 'V', '20261201', 'BANC');
         SET IDENTITY_INSERT rcs.Demande OFF;
-        INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_CODE_PROCESSUS, DMNED_DESIGNATION_DESTINATAIRE, DMNED_DATE_CREATION, DMNED_DATE_PRE_GENERATION,
-            DMNED_NUM_DOCUMENT_FLUX, DMNED_TYPE_GENERATION)
-        VALUES (100, 10, 'BANC_RELANCE', 'BANC', 'FLEURS DU BANC', '2026-12-01T09:00:00', '2026-12-02T09:00:00', 'FX', 'FUSION_RIG'),
-               (101, 10, 'BANC_RAPPEL', 'BANC', 'FLEURS DU BANC', '2026-12-01T09:00:00', NULL, NULL, 'FUSION_RIG');
+        SET IDENTITY_INSERT edi.Edition ON;
+        INSERT INTO edi.Edition (Id, IdDemande, CodeMaquette, CodeProcessus, NomDestinataire, CreeLe, PreGenereeLe, NumeroDonnees, TypeGeneration, LibelleDocument, Etat, CreePar)
+        SELECT s.*, '', 'I', 'BANC' FROM (VALUES (100, 10, 'BANC_RELANCE', 'BANC', 'FLEURS DU BANC', '2026-12-01T09:00:00', '2026-12-02T09:00:00', 'FX', 'FUSION_RIG'),
+               (101, 10, 'BANC_RAPPEL', 'BANC', 'FLEURS DU BANC', '2026-12-01T09:00:00', NULL, NULL, 'FUSION_RIG')) AS s (Id, IdDemande, CodeMaquette, CodeProcessus, NomDestinataire, CreeLe, PreGenereeLe, NumeroDonnees, TypeGeneration);
+        SET IDENTITY_INSERT edi.Edition OFF;
         """, ("@m1", Modele(corpsRelance, "<html><body><div id=h1><p>EN-TETE (VilleMaj)</p></div></body></html>")), ("@m2", Modele(corpsRappel)), ("@m3", Modele(corpsAutre)), ("@gif", gif),
         ("@flux", Encoding.UTF8.GetBytes("""
             <EDITION><ETAPE LIBELLE="société"><OPERATION LIBELLE="identité"><ULT LIBELLE="DENO" VALEUR="FLEURS DU BANC"/></OPERATION></ETAPE>

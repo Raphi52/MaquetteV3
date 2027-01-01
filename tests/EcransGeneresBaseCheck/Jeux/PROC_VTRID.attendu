@@ -7,7 +7,7 @@
 # Ecartes, chacun avec son jumeau retenu :
 #   1400407 envoye le jour moins 8 a 23 h      -- 1400404, le jour moins 7 a 0 h ;
 #   1400408 envoye le lendemain a 0 h          -- 1400405, le jour meme a 23 h ;
-#   1400409 sans edition, 1400410 edition absente de DEMANDE_EDITION, 1400411 pas encore envoye -- 1400402 ;
+#   1400409 sans edition, 1400411 pas encore envoye -- 1400402 ;
 #   1400503 acceptee, 1400504 refusee          -- 1400501, en attente.
 Envoi E1400402 · Certificat de non-faillite | Rôle 2026J00402 · Maître Banc · envoyé le {J-1} · accusé de réception le {J-1} · compte rendu en attente | Documents transmis | EnCours | [0]
 Envoi E1400403 · Lettre de relance | Rôle 2026J00403 · EDITION ALPHA SARL · envoyé le {J-3} · en erreur : Erreur SES : numéro de rôle inconnu | Documents transmis | AFaire | []

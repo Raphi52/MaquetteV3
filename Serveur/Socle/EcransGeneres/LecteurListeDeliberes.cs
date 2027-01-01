@@ -69,7 +69,7 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
         """;
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) i.Id AS Id, i.NumeroRole AS Role, i.NomCourant AS NomAffaire, d.DateDelib,
+        SELECT TOP (@plafond) i.Id, i.NumeroRole AS Role, i.NomCourant AS NomAffaire, d.DateDelib,
                DATEDIFF(day, d.DateDelib, @ref) AS Duree, LTRIM(RTRIM(j.Patronyme + ISNULL(' ' + j.Prenom, ''))) AS Juge,
                (SELECT TOP (1) cp.Code FROM pcol.AppelAffaire AS aa JOIN pcol.Audience AS a ON a.Id = aa.IdAudience
                 JOIN pcol.TypePlumitif AS cp ON cp.Code = aa.CodePlumitif
@@ -87,7 +87,7 @@ internal sealed class LecteurListeDeliberes : IRechercheEcran
         LEFT JOIN pcol.Juge AS j ON j.Id = i.IdJuge
         CROSS APPLY (SELECT {{DateDelib}} AS DateDelib) AS d
         OUTER APPLY (SELECT TOP (1) x.Id AS IdDj, td.Synonyme AS TypeDj, ISNULL(x.DateDecision, x.DatePrevue) AS DateDj,
-                            x.Localisation AS Localisation
+                            x.Localisation
                      FROM pcol.Decision AS x JOIN pcol.TypeDecision AS td ON td.Code = x.TypeDecision
                      WHERE x.IdInstance = i.Id AND ISNULL(x.DateDecision, x.DatePrevue) >= d.DateDelib
                      ORDER BY ISNULL(x.DateDecision, x.DatePrevue)) AS dj

@@ -113,16 +113,6 @@ INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeL
 -- fix-ok: mesure le 26/11/2026 (banc reuni avec le lot 6 de main) -- ce jeu passe AVANT PROC_REGJUD.sql (ordre des noms) et creait
 -- PARAMETRE_EDITION sans les colonnes que REGJUD insere (PRMED_LISTE...) : « Invalid column name ». Il la cree maintenant avec
 -- les colonnes des deux jeux, aux types de RIG_DEV ; celles qu'un jeu ne remplit pas ont le defaut de RIG_DEV ou sont NULL.
-IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
-    CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
-        PRMED_RECTO_VERSO bit NOT NULL DEFAULT 0, PRMED_AFFICHER_AVANT_IMPRESSION bit NOT NULL DEFAULT 0, PRMED_CODE_CFECP varchar(50) NULL,
-        PRMED_LISTE varchar(4000) NOT NULL DEFAULT '', PRMED_CODE_ENTITE_SOURCE varchar(16) NULL, PRMED_CODE_PROCESSUS varchar(40) NULL,
-        PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_NOMBRE_EXEMPLAIRES int NOT NULL DEFAULT 1,
-        PRMED_READ_ONLY bit NOT NULL DEFAULT 0, PRMED_NUM_GROUPE_IMPRESSION varchar(30) NULL, PRMED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL);
-IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_RECTO_VERSO') IS NULL
-    ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_RECTO_VERSO bit NOT NULL CONSTRAINT DF_BancRelance_Recto DEFAULT 0 WITH VALUES;
-IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_AFFICHER_AVANT_IMPRESSION') IS NULL
-    ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_AFFICHER_AVANT_IMPRESSION bit NOT NULL CONSTRAINT DF_BancRelance_Afficher DEFAULT 0 WITH VALUES;
 
 -- La liste des dossiers relances (lot 5 du plan-0b5d53ce, 03/12/2026 ; RelancesRsurv.ListeDossiersAsync) : sa demande d'edition
 -- FUSION_ASPOSE et son flux XML dans la GED (GED_RIG, colonnes et types de RIG_DEV ; creee ici avant PROC_IMAGE.sql, qui la cree a
@@ -135,7 +125,6 @@ IF OBJECT_ID(N'v2.GED_RIG') IS NULL
         GDRG_PATH_EXTRACTION varchar(2000) NULL, GDRG_REFERENCE varchar(200) NULL, GDRG_NOM_FICHIER varchar(160) NULL,
         GDRG_NB_PAGE int NULL);
 IF COL_LENGTH('v2.GED_RIG', 'GDRG_ID_GED_RIG') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_ID_GED_RIG int NULL;
-IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LIBELLE_DOCUMENT varchar(255) NULL;
 -- PARAM_EDITIONS a la forme de la copie de dev (lot 11 du plan-e9308773, 20/12/2026) : ses 17 colonnes, aux types de RIG v2
 -- (D:\RigApplication\Source\BaseDeDonnées\RigDatabase\dbo\Tables\PARAM_EDITIONS.sql), toutes lues sur la copie de dev par le banc EditionsCheck
 -- (MoteurModelesHtml.GreffeAsync, FluxEtapesJudiciaires, BordereauNumerisation). La meme creation dans PROC_DEP.sql et Retires/PROC_GESTBOD.sql :
@@ -146,20 +135,15 @@ IF OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL
         PRMED_DE_VILLE_MAJ varchar(35) NULL, PRMED_ABREGE_MIN varchar(35) NULL, PRMED_ABREGE_MAJ varchar(35) NULL, PRMED_ADRESSE_MIN varchar(max) NULL,
         PRMED_ADRESSE_MAJ varchar(max) NULL, PRMED_ADRESSE_ENTETE1 varchar(max) NULL, PRMED_ADRESSE_ENTETE2 varchar(max) NULL,
         PRMED_TELEPHONE varchar(30) NULL, PRMED_TELECOPIE varchar(30) NULL, PRMED_ADRESSE_TRIBUNAL varchar(max) NULL);
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_DOCUMENT_FLUX') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_FLUX varchar(40) NULL;
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LIBELLE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LIBELLE_SOURCE varchar(255) NULL;
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_MAQUETTE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_MAQUETTE varchar(40) NULL;
 -- Les deux colonnes que « Visualiser » d'une edition non produite lit en plus (lot 11 du plan-e9308773) : la date de pre-generation
 -- (MoteurModelesHtml.EditionAsync, lot 1) et l'observation (Facture.DocumentAsync, lot 2), aux types de RIG v2 (RigDatabase\dbo\Tables\
 -- DEMANDE_EDITION.sql:22 et :66). Sans elles, le banc tombait (500) sur la lettre d'envoi du DCA d'ALPHA (Program.cs:1108).
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DATE_PRE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DATE_PRE_GENERATION datetime NULL;
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_OBSERVATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_OBSERVATION varchar(max) NULL;
 INSERT INTO rcs.NatureDiligence (Code) SELECT 'SDCA' WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureDiligence WHERE Code = 'SDCA');
 SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur, Niveau)
 SELECT v.*, 'Nature' FROM (VALUES (1800591, 'SDCA', 'RSURV', NULL, 'EditionListAspose', '1'), (1800592, 'SDCA', 'RSURV', NULL, 'CodeParamEditionListAspose', 'LRNDCA_1_LIST_IMP'),
        (1800593, 'SDCA', 'RSURV', NULL, 'TypeDossier', 'B,D'), (1800594, 'SDCA', 'RSURV', NULL, 'DelaiSupplementaire', '15'),
        (1800595, 'SDCA', 'RSURV', NULL, 'JusquaCeJourOuPeriode', '0')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION)
 VALUES ('LRNDCA_1_LIST_IMP', N'Liste des dossiers pour relance pour non dépôt DCA', N'Liste dossiers 1ere relance DCA', 'LOT2_SDCA_1_LST_DOSS', 'FUSION_ASPOSE');
 
 -- Les dossiers des jumeaux de la regle « A relancer » (lot 8) : 1800402 est radie.
@@ -228,7 +212,7 @@ SELECT v.*, ''Nature'' FROM (VALUES
     (1800451, ''SDCA'', ''RSURV'', 2, ''CodeParamEdition'', ''LOT2_MDDCA''), (1800452, ''SDCA'', ''RSURV'', 2, ''DelaiRelance'', ''Jour=15''),
     (1800453, ''SDCA'', ''RSURV'', 2, ''FileImpression'', ''AMIRCSRBE''), (1800454, ''SDCA'', ''RSURV'', 3, ''CodeParamEdition'', ''LOT2_APDCA''),
     (1800455, ''SDCA'', ''RSURV'', 3, ''DelaiRelance'', ''Jour=15''), (1800457, ''SDCA'', ''RSURV'', 3, ''FileImpression'', ''AMIRCSRBE'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP) VALUES
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP) VALUES
     (''LOT2_MDDCA'', ''Relance Greffe MD DCA'', 1, 0, NULL), (''LOT2_APDCA'', ''Relance Greffe AP DCA'', 1, 0, NULL);',
     N'@aujourdhui datetime', @aujourdhui;
 -- ---------------------------------------------------------------- LA RELANCE 1 (lot 8, 26/11/2026 ; identifiants 18005xx) :
@@ -320,7 +304,7 @@ SET IDENTITY_INSERT rcs.ReglageDiligence ON; INSERT INTO rcs.ReglageDiligence (I
 SELECT v.*, ''Nature'' FROM (VALUES
     (1800571, ''SDCA'', ''RSURV'', 1, ''CodeParamEdition'', ''LOT2_RGDCA''), (1800572, ''SDCA'', ''RSURV'', 1, ''DelaiRelance'', ''Mois=1''),
     (1800573, ''SDCA'', ''RSURV'', 1, ''FileImpression'', ''AMIRCSRBE'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP,
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP,
     PRMED_TYPE_GENERATION) VALUES (''LOT2_RGDCA'', ''Relance Greffe RG DCA'', 1, 0, NULL, ''FUSION_RIG'');',
     N'@aujourdhui datetime', @aujourdhui;
 

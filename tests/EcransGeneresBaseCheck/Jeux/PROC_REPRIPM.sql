@@ -5,9 +5,6 @@
 -- La date de modification : RIG_DEV, datetime, egale a la date de validation pour 3 238 reprises sur 3 238 (lu le 08/12/2026) ; la validation l'ecrit.
 -- Les colonnes de l'edition que la reprise ecrit et que le banc relit (RIG_DEV, lu le 08/12/2026 : LGEDT_RECTO_VERSO et LGEDT_DIFFERE bit NOT NULL,
 -- LGEDT_IMP_BAC varchar(10)). LignesEditionV2 n'ecrit un drapeau que si la base le porte : sans ces colonnes, la reprise n'a pas ses deux extraits.
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_RECTO_VERSO') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_RECTO_VERSO bit NOT NULL DEFAULT 0;
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_DIFFERE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_DIFFERE bit NOT NULL DEFAULT 0;
-IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_IMP_BAC') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_IMP_BAC varchar(10) NULL;
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (2300701, 'Morale'), (2300702, 'Morale'), (2300703, 'Morale'), (2300704, 'Morale'), (2300705, 'Morale'), (2300706, 'Morale'), (2300707, 'Morale');
 SET IDENTITY_INSERT rcs.Personne OFF;

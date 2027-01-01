@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// <summary>
 /// LES COURRIERS ET CERTIFICATS D'UN DEPOT RCS COMME RIG v2 (plan-0b5d53ce, lot 4, socle « courriers, certificats et BODACC », 03/12/2026) :
 /// les lettres, certificats, factures, bordereaux et Kbis qu'une procedure RCS genere a sa validation, mis dans la FILE DES EDITIONS
-/// (v2.DEMANDE_EDITION, phase C « creee ») que le service d'edition de RIG v2 relit et produit. La V3 n'imprime rien et n'appelle aucun
+/// (edi.Edition, phase C « creee ») que le service d'edition de RIG v2 relit et produit. La V3 n'imprime rien et n'appelle aucun
 /// service. La procedure dit QUELLES editions (EditionPrevue) ; ce socle les ecrit comme RIG v2. Premier utilisateur :
 /// EcrivainComptesAnnuels.cs (PROC_DCA) ; DAS et DASBEN ont la meme mecanique (FileDifferee). La demande d'edition : EditionsV2.cs.
 ///
@@ -210,16 +210,16 @@ internal static class EditionsRcsV2
     // la demande d'edition.
     private static readonly (string Cle, string Colonne, string Edition)[] Reprises =
     [
-        ("CODE_MAQUETTE", "PRMED_CODE_MAQUETTE", "DMNED_CODE_MAQUETTE"), ("CODE_PROCESSUS", "PRMED_CODE_PROCESSUS", "DMNED_CODE_PROCESSUS"),
-        ("AFFICHER_AVANT_IMPRESSION", "PRMED_AFFICHER_AVANT_IMPRESSION", "DMNED_AFF_AVANT_IMPRESSION"),
-        ("NOMBRE_EXEMPLAIRES", "PRMED_NOMBRE_EXEMPLAIRES", "DMNED_NOMBRE_EXEMPLAIRE"), ("RECTO_VERSO", "PRMED_RECTO_VERSO", "DMNED_RECTO_VERSO"),
-        ("TYPE_PAPIER", "PRMED_TYPE_PAPIER", "DMNED_TYPE_PAPIER"), ("AGRAFAGE", "PRMED_AGRAFAGE", "DMNED_AGRAFAGE"),
-        ("CODE_CFECP", "PRMED_CODE_CFECP", "DMNED_CODE_CFECP"),
-        ("TRIBUNAL_DIGITAL_NATURE_DOC", "PRMED_TRIBUNAL_DIGITAL_NATURE_DOC", "DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"),
+        ("CODE_MAQUETTE", "CodeMaquette", "CodeMaquette"), ("CODE_PROCESSUS", "CodeProcessus", "CodeProcessus"),
+        ("AFFICHER_AVANT_IMPRESSION", "EstAfficheAvantImpression", "EstAfficheeAvantImpression"),
+        ("NOMBRE_EXEMPLAIRES", "NombreExemplaires", "NombreExemplaires"), ("RECTO_VERSO", "EstRectoVerso", "EstRectoVerso"),
+        ("TYPE_PAPIER", "TypePapier", "TypePapier"), ("AGRAFAGE", "EstAgrafe", "EstAgrafee"),
+        ("CODE_CFECP", "CodePieceCoffre", "CodePieceCoffre"),
+        ("TRIBUNAL_DIGITAL_NATURE_DOC", "NatureTribunalDigital", "NatureTribunalDigital"),
     ];
 
     private static readonly HashSet<string> Booleens = new(StringComparer.Ordinal)
-        { "DMNED_AFF_AVANT_IMPRESSION", "DMNED_RECTO_VERSO", "DMNED_AGRAFAGE", "DMNED_IMPRESSION" };
+        { "EstAfficheeAvantImpression", "EstRectoVerso", "EstAgrafee", "EstImprimee" };
 
     /// <summary>
     /// CONTROLE, avant toute ecriture : le parametre d'edition de chaque edition retenue existe (_GenererDemandeEdition le lit sans le
@@ -233,8 +233,6 @@ internal static class EditionsRcsV2
     internal static async Task<(IReadOnlyDictionary<string, ParametreLu>? Parametres, IssueGeste? Refus)> ParametresAsync(GesteEnCours geste,
         IEnumerable<EditionPrevue> retenues, CancellationToken ct, bool tableau = false)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
-        string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         var lus = new Dictionary<string, ParametreLu>(StringComparer.Ordinal);
         foreach (var prevue in retenues)
         {
@@ -244,34 +242,33 @@ internal static class EditionsRcsV2
                 ? IssueGeste.Refuser(IssueGeste.Champ(Etape, ChampTableau, $"Le paramètre d'édition « {code} » n'existe pas dans la base du greffe : RIG v2 ne peut pas " +
                                                                            $"générer cette édition. Retirez sa ligne du tableau des éditions pour valider sans elle."))
                 : IssueGeste.Refuser(IssueGeste.Champ(Etape, prevue.Case, ParametreAbsent(code, prevue.Case)));
-            if (colonnes.Count == 0) return (null, Absent());
             string libelle, typeGeneration;
             bool numeroLrar;
             var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
             await using (var r = await geste.LireAsync($"""
-                SELECT PRMED_LIBELLE, {Colonne("PRMED_LISTE")}, {Colonne("PRMED_LIBELLE_DOCUMENT")}, {Colonne("PRMED_TYPE_GENERATION")},
-                       {Colonne("PRMED_IMPRESSION")}, {Colonne("PRMED_NATURE_EDITION")}, {string.Join(", ", Reprises.Select(x => Colonne(x.Colonne)))}
-                FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
+                SELECT Libelle, Parametres, LibelleDocument, TypeGeneration,
+                       EstImprime, NatureEdition, {string.Join(", ", Reprises.Select(x => x.Colonne))}
+                FROM edi.ModeleEdition WHERE Code = @code
                 """, ct, new SqlParameter("@code", code)))
             {
                 if (!await r.ReadAsync(ct)) return (null, Absent());
-                var liste = FormeLigne.Texte(r, "PRMED_LISTE");
+                var liste = FormeLigne.Texte(r, "Parametres");
                 string? DeListe(string cle) => Regex.Match(liste, $"\\b{cle}=\"([^\"]*)\"") is { Success: true } m ? m.Groups[1].Value : null;
                 libelle = DeListe("LIBELLE_DOCUMENT") is { Length: > 0 } l ? l
-                        : FormeLigne.Texte(r, "PRMED_LIBELLE_DOCUMENT") is { Length: > 0 } c ? c : FormeLigne.Texte(r, "PRMED_LIBELLE");
-                typeGeneration = RelancesRsurv.TypeGeneration(FormeLigne.Texte(r, "PRMED_TYPE_GENERATION"), liste);
+                        : FormeLigne.Texte(r, "LibelleDocument") is { Length: > 0 } c ? c : FormeLigne.Texte(r, "Libelle");
+                typeGeneration = RelancesRsurv.TypeGeneration(FormeLigne.Texte(r, "TypeGeneration"), liste);
                 numeroLrar = DeListe("NUMLRAR") is not null;
                 foreach (var (cle, colonne, edition) in Reprises)
                     if (DeListe(cle) is { Length: > 0 } x) valeurs[edition] = x;
                     else if (r[colonne] is not DBNull and var v) valeurs[edition] = v;
                 // L'impression et la nature : les colonnes du parametre (PROC_DCA.cs:1307-1310).
-                if (r["PRMED_IMPRESSION"] is not DBNull and var impression) valeurs["DMNED_IMPRESSION"] = impression;
-                if (r["PRMED_NATURE_EDITION"] is not DBNull and var nature) valeurs["DMNED_NATURE_EDITION"] = nature;
+                if (r["EstImprime"] is not DBNull and var impression) valeurs["EstImprimee"] = impression;
+                if (r["NatureEdition"] is not DBNull and var nature) valeurs["NatureEdition"] = nature;
             }
             foreach (var cle in valeurs.Keys.Where(Booleens.Contains).ToList())
                 valeurs[cle] = valeurs[cle] is string s ? s is "1" || s.Equals("true", StringComparison.OrdinalIgnoreCase) : Convert.ToBoolean(valeurs[cle], CultureInfo.InvariantCulture);
-            if (valeurs.TryGetValue("DMNED_NOMBRE_EXEMPLAIRE", out var n) && n is not null)
-                valeurs["DMNED_NOMBRE_EXEMPLAIRE"] = Convert.ToInt16(n, CultureInfo.InvariantCulture);
+            if (valeurs.TryGetValue("NombreExemplaires", out var n) && n is not null)
+                valeurs["NombreExemplaires"] = Convert.ToInt16(n, CultureInfo.InvariantCulture);
             lus[code] = new ParametreLu(libelle, typeGeneration, valeurs) { NumeroLrar = numeroLrar };
         }
         return (lus, null);
@@ -327,7 +324,7 @@ internal static class EditionsRcsV2
     {
         // Les destinataires que l'agent a remplaces dans le tableau des editions (ChampTableau), controles avant toute ecriture.
         editions = await DestinatairesDuTableauAsync(geste, editions, ct);
-        var infos = await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct);
+        var infos = await EditionsV2.ColonnesAsync(geste, "edi.DestinataireEdition", ct);
         var partages = new Dictionary<(string, int), int>();
         var ecrites = new List<EditionEcrite>();
         foreach (var p in Ordonner(editions))
@@ -335,40 +332,40 @@ internal static class EditionsRcsV2
             var e = parametres[p.Parametre];
             var autres = new Dictionary<string, object?>(e.Valeurs, StringComparer.OrdinalIgnoreCase)
             {
-                ["DMNED_LIBELLE_SOURCE"] = p.LibelleSource ?? dossier?.Numero, ["DMNED_LES_NUMEROS"] = dossier?.Numero,
-                ["DMNED_TYPE_DOCUMENT"] = p.TypeDocument,
+                ["LibelleSource"] = p.LibelleSource ?? dossier?.Numero, ["Numeros"] = dossier?.Numero,
+                ["TypeDocument"] = p.TypeDocument,
             };
-            if (!autres.ContainsKey("DMNED_TYPE_PAPIER")) autres["DMNED_TYPE_PAPIER"] = "NORMAL";
-            if (p.Imprimer is { } impression) autres["DMNED_IMPRESSION"] = impression;
-            if (p.AvantImpression is { } avant) autres["DMNED_AFF_AVANT_IMPRESSION"] = avant;
-            if (p.Type == TypeEdition.Aucune) { autres["DMNED_IMPRESSION"] = false; autres["DMNED_AFF_AVANT_IMPRESSION"] = false; }
+            if (!autres.ContainsKey("TypePapier")) autres["TypePapier"] = "NORMAL";
+            if (p.Imprimer is { } impression) autres["EstImprimee"] = impression;
+            if (p.AvantImpression is { } avant) autres["EstAfficheeAvantImpression"] = avant;
+            if (p.Type == TypeEdition.Aucune) { autres["EstImprimee"] = false; autres["EstAfficheeAvantImpression"] = false; }
             if (p.Destinataire is { } d)
             {
-                autres["DMNED_TYPE_DESTINATAIRE"] = "LIBRE";
-                autres["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation;
-                autres["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Bloc;
-                autres["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = d.Courriel;
+                autres["TypeDestinataire"] = "LIBRE";
+                autres["NomDestinataire"] = d.Designation;
+                autres["BlocAdresse"] = d.Bloc;
+                autres["CourrielDestinataire"] = d.Courriel;
                 if (infos.Count > 0 && d.IdAdresse is { } adresse)
                 {
                     var cle = (p.Partage ?? $"#{ecrites.Count}", d.IdClient);
                     if (!partages.TryGetValue(cle, out var info))
-                        partages[cle] = info = await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS", new Dictionary<string, object?>
+                        partages[cle] = info = await geste.InsererAsync("edi.DestinataireEdition", "Id", new Dictionary<string, object?>
                         {
-                            ["INFDS_NOM_DESTINATAIRE"] = d.Designation, ["INFDS_CLIENT"] = false, ["INFDS_TRANSMISSION"] = "IMP",
-                            ["INFDS_FORMAT_NON_STRUCTURE"] = false, ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false,
-                            ["INFDS_BLOC_ADRESSE"] = $"{d.Designation}|{d.Bloc}", ["INFDS_ID_ADRBS"] = adresse, ["INFDS_ID_CLIEN"] = d.IdClient,
-                            ["INFDS_REFERENCES_CLIENT"] = d.References,
+                            ["Nom"] = d.Designation, ["EstClient"] = false, ["Transmission"] = "IMP",
+                            ["EstAdresseLibre"] = false, ["EstPret"] = false, ["EstTransmis"] = false,
+                            ["BlocAdresse"] = $"{d.Designation}|{d.Bloc}", ["IdAdresse"] = adresse, ["IdClient"] = d.IdClient,
+                            ["ReferencesClient"] = d.References,
                         }.Where(v => infos.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-                    autres["DMNED_ID_INFDS"] = info;
+                    autres["IdDestinataire"] = info;
                 }
             }
-            else autres["DMNED_DESIGNATION_DESTINATAIRE"] = DocumentInterne;
-            if (p.TypeDestinataire is { } typeDestinataire) autres["DMNED_TYPE_DESTINATAIRE"] = typeDestinataire;
+            else autres["NomDestinataire"] = DocumentInterne;
+            if (p.TypeDestinataire is { } typeDestinataire) autres["TypeDestinataire"] = typeDestinataire;
             foreach (var (colonne, valeur) in p.Colonnes ?? new Dictionary<string, object?>()) autres[colonne] = valeur;
             var libelle = p.LibelleDocument ?? e.Libelle;
             // Le numero de recommande d'une edition qui emporte sa lettre, tire a sa creation si son parametre porte NUMLRAR (NumeroLrarAsync).
             var numeroLrar = p.LettreRecommandee is not null && e.NumeroLrar ? await NumeroLrarAsync(geste, ct) : null;
-            if (numeroLrar is not null) autres["DMNED_NUM_LRAR"] = numeroLrar;
+            if (numeroLrar is not null) autres["NumeroRecommande"] = numeroLrar;
             // La source : celle que la procedure pose (une inscription), la demande (l'edition LRAR_RCS d'un refus DCA en recommande,
             // _DoAddDemandeEditionLRAR, PROC_DCA.cs:1279-1280), le dossier, ou le non-inscrit d'un depot de beneficiaires
             // (PROC_DASBEN._GenererDemandeEdition, PROC_DASBEN.cs:1363-1370).
@@ -470,7 +467,7 @@ internal static class EditionsRcsV2
     /// <summary>« Imprimer » d'une edition avant que l'agent n'y touche : celle que la procedure pose (EditionPrevue.Imprimer), sinon celle du
     /// parametre d'edition (PRMED_IMPRESSION, reprise dans DMNED_IMPRESSION), sinon oui (CreateDemandeEdition, DemandeEdition.cs:578).</summary>
     private static bool Imprime(EditionPrevue p, IReadOnlyDictionary<string, ParametreLu> parametres)
-        => p.Imprimer ?? (parametres.TryGetValue(p.Parametre, out var e) && e.Valeurs.TryGetValue("DMNED_IMPRESSION", out var v) && v is bool b ? b : true);
+        => p.Imprimer ?? (parametres.TryGetValue(p.Parametre, out var e) && e.Valeurs.TryGetValue("EstImprimee", out var v) && v is bool b ? b : true);
 
     private static readonly System.Text.Json.JsonSerializerOptions JsonTableau =
         new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };

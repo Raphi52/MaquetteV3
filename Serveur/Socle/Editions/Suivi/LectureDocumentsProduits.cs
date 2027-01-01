@@ -12,8 +12,8 @@ namespace RigV3.Serveur.Socle.Editions.Suivi;
 /// la vue du dossier (LecteurEditionsAttente). LECTURE SEULE de la base du greffe.
 ///
 /// SOURCES, fichier:ligne de PoolEdition.cs :
-///   - les editions (v2.DEMANDE_EDITION, :345-516) et, case « Inclure les demandes supprimées » cochee (chkVoirAussi), les supprimees
-///     (v2.DEMANDE_EDITION_SUPPRIMEE, colonnes DMNES_, :666-672), « Supprime » a 1, leur auteur et leur date de suppression (:390-392) ;
+///   - les editions (edi.Edition, :345-516) et, case « Inclure les demandes supprimées » cochee (chkVoirAussi), les supprimees
+///     (soc.LigneSupprimee, colonnes DMNES_, :666-672), « Supprime » a 1, leur auteur et leur date de suppression (:390-392) ;
 ///   - les criteres (_GetCriteresRecherche, :520-664) : le libelle (:532-536), le destinataire, sa designation ou son courriel (:537-555),
 ///     la date de creation du ... au ... (seule, le jour meme, :556-567), « Uniquement mes éditions » (DMNED_UTILISATEUR = le compte de
 ///     l'agent, :605-610) ; le numero (« Dossier (ou demande) » et « Id demande edition ») : celui de la demande, du dossier RCS ou de
@@ -36,16 +36,12 @@ internal static class LectureDocumentsProduits
     /// <paramref name="compte"/> : le compte Windows de l'agent (« Uniquement mes éditions »).</summary>
     internal static async Task<DocumentsProduits> LireAsync(SqlConnection cn, CriteresSuivi c, string compte, int plafond, CancellationToken ct)
     {
-        var edition = await ColonnesAsync(cn, "v2.DEMANDE_EDITION", ct);
-        if (!edition.Contains("DMNED_NUM_DOCUMENT_EDITION")) return new DocumentsProduits([], 0);
-        var supprimee = c.AvecSupprimees ? await ColonnesAsync(cn, "v2.DEMANDE_EDITION_SUPPRIMEE", ct) : [];
         var ged = await ColonnesAsync(cn, "v2.GED_RIG", ct);
         var parametres = new List<SqlParameter> { new("@plafond", plafond) };
         var filtre = Criteres(c, compte, parametres);
 
-        var partie = Partie("e", "DMNED_", "v2.DEMANDE_EDITION", edition, ged, filtre, supprimee: false);
-        if (supprimee.Contains("DMNES_ID_DMNED"))
-            partie += "\n        UNION ALL\n" + Partie("s", "DMNES_", "v2.DEMANDE_EDITION_SUPPRIMEE", supprimee, ged, filtre, supprimee: true);
+        var partie = Partie("e", "edi.Edition", ged, filtre, supprimee: false);
+        if (c.AvecSupprimees) partie += "\n        UNION ALL\n" + Partie("s", Supprimees, ged, filtre, supprimee: true);
         var lus = new List<DocumentProduit>();
         var total = 0;
         await using (var r = await LectureV2.LireAsync(cn, $"""
@@ -102,8 +98,15 @@ internal static class LectureDocumentsProduits
         _ => "",
     };
 
-    /// <summary>Les criteres, communs aux deux tables : « {p} » et « {X} » sont remplaces par l'alias et le prefixe des colonnes (DMNED_, DMNES_),
-    /// une colonne absente d'une table par sa valeur neutre (Partie). Les valeurs passent en parametres.</summary>
+    /// <summary>Les editions supprimees, aux colonnes que <see cref="Partie"/> lit : leur ligne est gardee en JSON.</summary>
+    private const string Supprimees = """
+        (SELECT l.IdLigne AS Id, l.SupprimeePar, l.SupprimeeLe, x.* FROM soc.LigneSupprimee AS l
+            CROSS APPLY OPENJSON(l.Contenu) WITH (IdDemande int, LibelleDocument nvarchar(255), NomDestinataire nvarchar(255), CourrielDestinataire nvarchar(1000), Etat nvarchar(10),
+                CreeLe datetime2(3), PreEmiseLe datetime2(3), CreePar nvarchar(32), NumeroDocument nvarchar(40)) AS x
+            WHERE l.TableV3 = N'edi.Edition')
+        """;
+
+    /// <summary>Les criteres, communs aux editions et aux supprimees : « {p} » est remplace par l'alias (Partie). Les valeurs passent en parametres.</summary>
     private static List<string> Criteres(CriteresSuivi c, string compte, List<SqlParameter> parametres)
     {
         var clauses = new List<string>();
@@ -112,17 +115,17 @@ internal static class LectureDocumentsProduits
             parametres.Add(new SqlParameter("@numero", numero));
             var parId = int.TryParse(numero, NumberStyles.None, CultureInfo.InvariantCulture, out var id);
             if (parId) parametres.Add(new SqlParameter("@id", id));
-            clauses.Add("(d.NumeroDemande = @numero {DOSSIER}" + (parId ? " OR {p}.{X}ID_DMNED = @id" : "") + ")");
+            clauses.Add("(d.NumeroDemande = @numero {DOSSIER}" + (parId ? " OR {p}.Id = @id" : "") + ")");
         }
         if (c.Libelle?.Trim() is { Length: > 0 } libelle)
         {
             parametres.Add(new SqlParameter("@libelle", "%" + Echapper(libelle) + "%"));
-            clauses.Add("{p}.{X}LIBELLE_DOCUMENT LIKE @libelle");
+            clauses.Add("{p}.LibelleDocument LIKE @libelle");
         }
         if (c.Destinataire?.Trim() is { Length: > 0 } destinataire)
         {
             parametres.Add(new SqlParameter("@destinataire", "%" + Echapper(destinataire) + "%"));
-            clauses.Add("({p}.{X}DESIGNATION_DESTINATAIRE LIKE @destinataire {COURRIEL})");
+            clauses.Add("({p}.NomDestinataire LIKE @destinataire {COURRIEL})");
         }
         if (c.Du is { } du)
         {
@@ -130,45 +133,35 @@ internal static class LectureDocumentsProduits
             var au = c.Au is { } fin && fin >= du ? fin : du;
             parametres.Add(new SqlParameter("@du", du.ToDateTime(TimeOnly.MinValue)));
             parametres.Add(new SqlParameter("@au", au.AddDays(1).ToDateTime(TimeOnly.MinValue)));
-            clauses.Add("{p}.{X}DATE_CREATION >= @du AND {p}.{X}DATE_CREATION < @au");
+            clauses.Add("{p}.CreeLe >= @du AND {p}.CreeLe < @au");
         }
         if (c.MesEditions)
         {
             parametres.Add(new SqlParameter("@compte", compte));
-            clauses.Add("{p}.{X}UTILISATEUR = @compte");
+            clauses.Add("{p}.CreePar = @compte");
         }
         return clauses;
     }
 
     /// <summary>Un SELECT des documents d'une table : <paramref name="supprimee"/>, la table des supprimees (auteur et date de suppression).</summary>
-    private static string Partie(string p, string x, string table, HashSet<string> colonnes, HashSet<string> ged,
-                                 List<string> filtre, bool supprimee)
+    private static string Partie(string p, string table, HashSet<string> ged, List<string> filtre, bool supprimee)
     {
-        string C(string colonne, string neutre = "NULL") => colonnes.Contains(x + colonne) ? $"{p}.{x}{colonne}" : neutre;
-        var clauses = filtre.Select(f =>
-        {
-            var clause = f.Replace("{p}", p).Replace("{X}", x)
-                          .Replace("{DOSSIER}", "OR d.IdDossier IN (SELECT r.Id FROM rcs.Dossier AS r WHERE r.Genre = 'Rcs' AND r.NumeroGestion = @numero)")
-                          .Replace("{COURRIEL}", colonnes.Contains(x + "ADRESSE_MAIL_DESTINATAIRE") ? $"OR {p}.{x}ADRESSE_MAIL_DESTINATAIRE LIKE @destinataire" : "");
-            // Une colonne qu'un critere lit et que la table n'a pas (une base reduite) : rien ne repond, plutot qu'une ligne a tort.
-            return new[] { "DATE_CREATION", "UTILISATEUR", "LIBELLE_DOCUMENT", "DESIGNATION_DESTINATAIRE" }
-                .Any(k => clause.Contains($"{p}.{x}{k}", StringComparison.Ordinal) && !colonnes.Contains(x + k)) ? "1 = 0" : clause;
-        });
-        var reeditrice = !supprimee && colonnes.Contains("DMNED_ID_DMNED_REEDITEE")
-            ? "(SELECT MIN(n.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS n WHERE n.DMNED_ID_DMNED_REEDITEE = e.DMNED_ID_DMNED)" : "NULL";
-        var document = colonnes.Contains(x + "NUM_DOCUMENT_EDITION") ? $"NULLIF({p}.{x}NUM_DOCUMENT_EDITION, '') IS NOT NULL" : "1 = 1";
+        var clauses = filtre.Select(f => f.Replace("{p}", p)
+            .Replace("{DOSSIER}", "OR d.IdDossier IN (SELECT r.Id FROM rcs.Dossier AS r WHERE r.Genre = 'Rcs' AND r.NumeroGestion = @numero)")
+            .Replace("{COURRIEL}", $"OR {p}.CourrielDestinataire LIKE @destinataire"));
+        var reeditrice = supprimee ? "NULL" : "(SELECT MIN(n.Id) FROM edi.Edition AS n WHERE n.IdEditionRefaite = e.Id)";
         return $"""
-                SELECT {p}.{x}ID_DMNED AS Id, ISNULL(d.NumeroDemande, '') AS Demande,
-                       ISNULL({C("LIBELLE_DOCUMENT")}, '') AS Libelle, ISNULL({C("DESIGNATION_DESTINATAIRE")}, '') AS Destinataire,
-                       ISNULL({C("PHASE_TRAITEMENT")}, '') AS Phase, {C("DATE_CREATION")} AS Creee, {C("DATE_PRE_EMISSION")} AS Emise,
-                       ISNULL({C("UTILISATEUR")}, '') AS Utilisateur, {(supprimee ? "NULL" : C("ID_DMNED_REEDITEE"))} AS Reeditee, {reeditrice} AS Reeditrice,
+                SELECT {p}.Id AS Id, ISNULL(d.NumeroDemande, '') AS Demande,
+                       ISNULL({p}.LibelleDocument, '') AS Libelle, ISNULL({p}.NomDestinataire, '') AS Destinataire,
+                       ISNULL({p}.Etat, '') AS Phase, {p}.CreeLe AS Creee, {p}.PreEmiseLe AS Emise,
+                       ISNULL({p}.CreePar, '') AS Utilisateur, {(supprimee ? "NULL" : $"{p}.IdEditionRefaite")} AS Reeditee, {reeditrice} AS Reeditrice,
                        {(ged.Contains("GDRG_NB_PAGE") ? "g.GDRG_NB_PAGE" : "NULL")} AS Pages, ISNULL(g.GDRG_EXTENSION, '') AS Extension,
-                       {(supprimee ? 1 : 0)} AS Supprimee, {(supprimee ? C("AUTEUR_SUPPRESSION") : "NULL")} AS Auteur,
-                       {(supprimee ? C("DATE_SUPPRESSION") : "NULL")} AS SupprimeeLe
+                       {(supprimee ? 1 : 0)} AS Supprimee, {(supprimee ? "s.SupprimeePar" : "NULL")} AS Auteur,
+                       {(supprimee ? "s.SupprimeeLe" : "NULL")} AS SupprimeeLe
                 FROM {table} AS {p}
-                LEFT JOIN rcs.DemandeLiee AS d ON d.Id = {C("ID_DMND")}
-                LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = {C("NUM_DOCUMENT_EDITION")}
-                WHERE {string.Join(" AND ", [document, .. clauses])}
+                LEFT JOIN rcs.DemandeLiee AS d ON d.Id = {p}.IdDemande
+                LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = {p}.NumeroDocument
+                WHERE {string.Join(" AND ", [$"NULLIF({p}.NumeroDocument, '') IS NOT NULL", .. clauses])}
             """;
     }
 
@@ -176,15 +169,15 @@ internal static class LectureDocumentsProduits
     private static string Echapper(string texte) => texte.Replace("[", "[[]", StringComparison.Ordinal).Replace("%", "[%]", StringComparison.Ordinal)
                                                          .Replace("_", "[_]", StringComparison.Ordinal);
 
-    /// <summary>Les editions <paramref name="ids"/> qui ont un courriel prepare (v2.DEMANDE_EDITION_EMAIL) ; aucune si la base n'a pas la table.</summary>
+    /// <summary>Les editions <paramref name="ids"/> qui ont un courriel prepare (soc.CourrielEnvoye).</summary>
     private static async Task<HashSet<int>> AvecCourrielPrepareAsync(SqlConnection cn, int[] ids, CancellationToken ct)
     {
         var avec = new HashSet<int>();
-        if (ids.Length == 0 || !(await ColonnesAsync(cn, "v2.DEMANDE_EDITION_EMAIL", ct)).Contains("DMEEE_ID_DMNED")) return avec;
+        if (ids.Length == 0) return avec;
         // Des entiers lus de la base : aucune saisie n'entre dans la clause.
         await using var r = await LectureV2.LireAsync(cn, $"""
-            SELECT DISTINCT m.DMEEE_ID_DMNED FROM v2.DEMANDE_EDITION_EMAIL AS m
-            WHERE m.DMEEE_ID_DMNED IN ({string.Join(", ", ids.Select(i => i.ToString(CultureInfo.InvariantCulture)))})
+            SELECT DISTINCT m.IdEdition FROM soc.CourrielEnvoye AS m
+            WHERE m.IdEdition IN ({string.Join(", ", ids.Select(i => i.ToString(CultureInfo.InvariantCulture)))})
             """, ct);
         while (await r.ReadAsync(ct)) avec.Add(Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture));
         return avec;

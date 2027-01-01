@@ -268,13 +268,13 @@ public static class RetoursBodacc
             }, ct);
             return id ?? throw new InvalidOperationException(refusArrivee);
         }
-        Task<int> DestinataireAsync(string nom, string? bloc) => geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS", new Dictionary<string, object?>
+        Task<int> DestinataireAsync(string nom, string? bloc) => geste.InsererAsync("edi.DestinataireEdition", "Id", new Dictionary<string, object?>
         {
-            ["INFDS_NOM_DESTINATAIRE"] = nom, ["INFDS_CLIENT"] = false, ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_FORMAT_NON_STRUCTURE"] = false, ["INFDS_LOT_PRET"] = false,
-            ["INFDS_LOT_TRANSMIS"] = false, ["INFDS_ID_TRTED"] = lot, ["INFDS_BLOC_ADRESSE"] = bloc,
+            ["Nom"] = nom, ["EstClient"] = false, ["Transmission"] = "IMP", ["EstAdresseLibre"] = false, ["EstPret"] = false,
+            ["EstTransmis"] = false, ["IdImpression"] = lot, ["BlocAdresse"] = bloc,
         }, ct);
         Task LigneAsync(int demande, string modele, short rang, string sceau, bool rectoVerso, int destinataire)
-            => LignesEditionV2.AjouterAsync(geste, demande, modele, rang, "Production", sceau, ct, rectoVerso: rectoVerso, idDestinataire: destinataire, idUtilisateur: agent?.IdV2, differe: true);
+            => LignesEditionV2.AjouterAsync(geste, demande, modele, rang, "Production", sceau, ct, rectoVerso: rectoVerso, idDestinataire: destinataire, idCompte: agent?.Id, differe: true);
 
         var liste = await DemandeAsync("LBODCP", "Liste des certificats de parution au Bodacc", null, null);
         await LigneAsync(liste, "LBODCP_1_IMP", 1, "", true, await DestinataireAsync("Document Interne", null));
@@ -297,11 +297,11 @@ public static class RetoursBodacc
     /// </summary>
     private static async Task<string?> AdresseInitialeAsync(GesteEnCours geste, Publiee p, CancellationToken ct)
     {
-        const string Exploitable = "i.INFDS_BLOC_ADRESSE <> '' AND i.INFDS_BLOC_ADRESSE NOT LIKE '%Document interne%' COLLATE Latin1_General_BIN2";
+        const string Exploitable = "i.BlocAdresse <> '' AND i.BlocAdresse NOT LIKE '%Document interne%' COLLATE Latin1_General_BIN2";
         const string Lignes = $"""
-            SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id
-            INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE @de AND @quoi AND {Exploitable}
-            ORDER BY d.Id @sens, l.LGEDT_DESTINATION_PHYSIQUE, l.LGEDT_ID_INFDS, l.LGEDT_NUM_ORDRE
+            SELECT TOP (1) i.BlocAdresse AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN edi.LigneEdition AS l ON l.IdDemande = d.Id
+            INNER JOIN edi.DestinataireEdition AS i ON i.Id = l.IdDestinataire WHERE @de AND @quoi AND {Exploitable}
+            ORDER BY d.Id @sens, l.Destination, l.IdDestinataire, l.Ordre
             """;
         foreach (var (de, valeur, sens) in new (string, object?, string)[]
         {
@@ -312,12 +312,12 @@ public static class RetoursBodacc
             if (valeur is null) continue;
             foreach (var sql in new[]
             {
-                Lignes.Replace("@quoi", "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%'", StringComparison.Ordinal),
-                Lignes.Replace("@quoi", "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP')", StringComparison.Ordinal),
+                Lignes.Replace("@quoi", "l.CodeModele LIKE 'EFORMA1%'", StringComparison.Ordinal),
+                Lignes.Replace("@quoi", "l.Transmission = 'IMP' AND l.CodeModele NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP')", StringComparison.Ordinal),
                 $"""
-                SELECT TOP (1) i.INFDS_BLOC_ADRESSE AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
-                INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS WHERE @de AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' AND {Exploitable}
-                ORDER BY d.Id @sens, e.DMNED_IMPRIMANTE, e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
+                SELECT TOP (1) i.BlocAdresse AS Bloc FROM rcs.DemandeLiee AS d INNER JOIN edi.Edition AS e ON e.IdDemande = d.Id
+                INNER JOIN edi.DestinataireEdition AS i ON i.Id = e.IdDestinataire WHERE @de AND e.CodeProcessus LIKE 'EFORMA%' AND {Exploitable}
+                ORDER BY d.Id @sens, e.NomImprimante, e.OrdreGroupe, e.Id
                 """,
             })
                 await using (var r = await geste.LireAsync(sql.Replace("@de", de, StringComparison.Ordinal).Replace("@sens", sens, StringComparison.Ordinal), ct, new SqlParameter("@v", valeur)))

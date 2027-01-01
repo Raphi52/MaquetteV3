@@ -51,7 +51,7 @@ internal static class DonneesEdition
     /// <summary>La maquette .docx du code <paramref name="code"/> ; null et le motif de RIG v2 si elle manque.</summary>
     internal static async Task<(byte[]? Docx, string? Motif)> MaquetteAsync(SqlConnection cn, SqlTransaction? tx, string? code, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(code)) return (null, "L'édition n'a pas de maquette (DMNED_CODE_MAQUETTE vide).");
+        if (string.IsNullOrWhiteSpace(code)) return (null, "L'édition n'a pas de maquette (CodeMaquette vide).");
         string? numero = null;
         await using (var cmd = Commande(cn, tx, "SELECT TOP (1) MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c",
                                         new SqlParameter("@c", code.Trim())))

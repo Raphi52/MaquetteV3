@@ -23,7 +23,7 @@ internal static partial class FluxEditionsRcs
     /// <summary>Les donnees de l'edition <paramref name="e"/> ; null : ses entites manquent, le document n'est pas fabrique.</summary>
     internal static async Task<XmlDocument?> ALaDemandeAsync(SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
     {
-        var p = MoteurModelesHtml.ListeParametres(await ScalaireAsync(cn, "SELECT CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @p", e.Id, ct));
+        var p = MoteurModelesHtml.ListeParametres(await ScalaireAsync(cn, "SELECT CONVERT(nvarchar(max), Parametres) FROM edi.Edition WHERE Id = @p", e.Id, ct));
         var flux = new FluxXml(e.Maquette);
         var fait = e.Maquette switch
         {
@@ -268,14 +268,14 @@ internal static partial class FluxEditionsRcs
         if (await DemandeAsync(cn, MoteurModelesHtml.Edition.Neuve(e.Maquette, "", "", "", "", "", "", default) with { IdDemande = e.IdDemande }, ct) is not { } d || await DossierAsync(cn, d.IdDossier, ct) is not { } dossier) return false;
         var g = await GreffeAsync(cn, ct);
         var q = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT d.NumeroLiaison AS DMND_NUM_LIAISON, i.NumeroChrono, k.Prenom, k.Nom, k.Abrege, s.EstSirenProvisoire, x.INFDS_REFERENCES_CLIENT, x.INFDS_CIVILITE, x.INFDS_ALATTENTION, x.INFDS_BLOC_ADRESSE
+            SELECT d.NumeroLiaison AS DMND_NUM_LIAISON, i.NumeroChrono, k.Prenom, k.Nom, k.Abrege, s.EstSirenProvisoire, x.ReferencesClient, x.Civilite, x.Attention, x.BlocAdresse
             FROM rcs.DemandeLiee AS d LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre LEFT JOIN soc.Compte AS k ON k.Id = d.IdCompte
-            LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.Id = @d
+            LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN edi.DestinataireEdition AS x ON x.Id = @x WHERE d.Id = @d
             """, ct, ("@d", e.IdDemande), ("@x", e.IdDestinataire ?? 0));
         string V(string c) => FluxModelesHtml.Texte(q?[c]).Trim();
         var references = flux.Etape("références", false);
-        references.Operation("références client").Ult("références client", V("INFDS_REFERENCES_CLIENT")).Ult("'non indiquées'", V("INFDS_REFERENCES_CLIENT").Length == 0 ? "non indiquées" : "")
-            .Ult("adresse destinataire", V("INFDS_BLOC_ADRESSE").Replace("\r\n", "|", StringComparison.Ordinal));
+        references.Operation("références client").Ult("références client", V("ReferencesClient")).Ult("'non indiquées'", V("ReferencesClient").Length == 0 ? "non indiquées" : "")
+            .Ult("adresse destinataire", V("BlocAdresse").Replace("\r\n", "|", StringComparison.Ordinal));
         references.Operation("nos références").Ult("N° de demande", d.Numero).Ult("separateur/Liaison", V("DMND_NUM_LIAISON").Length > 0 ? "/" : "").Ult("N° de liaison", V("DMND_NUM_LIAISON"))
             .Ult("separateur/", V("NumeroChrono").Length > 0 ? "/" : "").Ult("N° chrono", V("NumeroChrono"));
         var pp = dossier.Pp ? await FluxModelesHtml.LigneAsync(cn, """
@@ -288,14 +288,14 @@ internal static partial class FluxEditionsRcs
         var interlocuteur = await GreffeEditions.ReglageAsync(cn, "INITIALES_POUR_INTERLOCUTEUR", ct) == "1" ? V("Abrege")
             : (V("Prenom").Length > 0 ? PremieresMajuscules(V("Prenom")) + " " : "") + V("Nom").ToUpper(FluxModelesHtml.Fr);
         references.Operation("interlocuteur").Ult("interlocuteur", interlocuteur);
-        var attention = V("INFDS_ALATTENTION");
-        var politesse = await FluxModelesHtml.LigneAsync(cn, "SELECT LibelleDeveloppe, PolitesseSimple FROM ref.Civilite WHERE Code = @c", ct, ("@c", attention.Length > 0 || V("INFDS_CIVILITE").Length == 0 ? "ND" : V("INFDS_CIVILITE")));
+        var attention = V("Attention");
+        var politesse = await FluxModelesHtml.LigneAsync(cn, "SELECT LibelleDeveloppe, PolitesseSimple FROM ref.Civilite WHERE Code = @c", ct, ("@c", attention.Length > 0 || V("Civilite").Length == 0 ? "ND" : V("Civilite")));
         var lettre = flux.Etape("texte lettre", false);
         lettre.Operation("à l'att. de, vocatif et politesse").Ult("civilité", attention.Length > 0 || FluxModelesHtml.Texte(politesse?["LibelleDeveloppe"]) is not { Length: > 0 } vocatif ? "" : Capitale(vocatif) + ",")
             .Ult("'A l'attention de'", attention.Length > 0 ? "A l'attention de" : "").Ult("à l'attention de", attention).Ult("formule politesse", FluxModelesHtml.Texte(politesse?["PolitesseSimple"]));
         lettre.Operation("objet de l'envoi").Ult("objet envoi", $"Votre demande {(await DeCategorieAsync(cn, d, ct)).ToLower(FluxModelesHtml.Fr)} a été régularisée par les services du greffe. Vous trouverez sous ce pli :");
         foreach (var l in await LignesAsync(cn, """
-            SELECT LGEDT_CODE_MODELE_DOC AS Code, LGEDT_NOMBRE AS Nombre FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d AND LGEDT_CODE_MODELE_DOC NOT LIKE 'EFORMA1%' ORDER BY LGEDT_NUM_ORDRE, LGEDT_ID_LGEDT
+            SELECT CodeModele AS Code, NombreExemplaires AS Nombre FROM edi.LigneEdition WHERE IdDemande = @d AND CodeModele NOT LIKE 'EFORMA1%' ORDER BY Ordre, Id
             """, ct, ("@d", e.IdDemande)))
             lettre.Operation("pièce jointe").Ult("code modèle document", ModelesLotUn.ALaDemande.GetValueOrDefault(FluxModelesHtml.Texte(l["Code"]).Trim(), "")).Ult("nombre d'exemplaires", Exemplaires(l["Nombre"]));
         flux.Etape("cas spéciaux RCS", false);
@@ -310,8 +310,8 @@ internal static partial class FluxEditionsRcs
     private static async Task<bool> CourrierVideAsync(FluxXml flux, SqlConnection cn, ModelesLotUn.Edition e, IReadOnlyDictionary<string, string> p, CancellationToken ct)
     {
         var q = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT d.IdDossier AS IdDossier, k.Prenom, k.Nom, k.Abrege, x.INFDS_REFERENCES_CLIENT FROM rcs.DemandeLiee AS d LEFT JOIN soc.Compte AS k ON k.Id = d.IdCompte
-            LEFT JOIN v2.INFO_DESTINATAIRE AS x ON x.INFDS_ID_INFDS = @x WHERE d.Id = @d
+            SELECT d.IdDossier, k.Prenom, k.Nom, k.Abrege, x.ReferencesClient FROM rcs.DemandeLiee AS d LEFT JOIN soc.Compte AS k ON k.Id = d.IdCompte
+            LEFT JOIN edi.DestinataireEdition AS x ON x.Id = @x WHERE d.Id = @d
             """, ct, ("@d", e.IdDemande), ("@x", e.IdDestinataire ?? 0));
         if (q is null || await DossierAsync(cn, q["IdDossier"] as int?, ct) is not { } dossier) return false;
         string V(string c) => FluxModelesHtml.Texte(q[c]).Trim();
@@ -322,7 +322,7 @@ internal static partial class FluxEditionsRcs
         string P(string c) => FluxModelesHtml.Texte(pp?[c]).Trim();
         var siren = SirenFormate(dossier.Siren);
         var references = flux.Etape("références", false);
-        references.Operation("références client").Ult("références client", V("INFDS_REFERENCES_CLIENT")).Ult("'non indiquées'", V("INFDS_REFERENCES_CLIENT").Length == 0 ? "non indiquées" : "");
+        references.Operation("références client").Ult("références client", V("ReferencesClient")).Ult("'non indiquées'", V("ReferencesClient").Length == 0 ? "non indiquées" : "");
         references.Operation("références dossier").Ult("N° SIREN", siren).Ult("RCS_VILLE", siren.Length > 0 ? "RCS " + g.Ville : "").Ult("N° de gestion", dossier.NumeroGestion)
             .Ult("PM dénomination d'usage", dossier.Denomination).Ult("PP civilité", Capitale(P("Civilite"))).Ult("PP prénoms", P("Prenoms")).Ult("PP patronyme", P("Patronyme"));
         var interlocuteur = await GreffeEditions.ReglageAsync(cn, "INITIALES_POUR_INTERLOCUTEUR", ct) == "1" ? V("Abrege")

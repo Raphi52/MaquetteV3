@@ -96,17 +96,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         IF OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(8000) NOT NULL);
-        IF OBJECT_ID('v2.LIGNE_EDITION') IS NULL
-            CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL,
-                LGEDT_ID_UTLST int NULL, LGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, LGEDT_TRANSMISSION varchar(20) NOT NULL,
-                LGEDT_DESTINATION_PHYSIQUE varchar(50) NULL, LGEDT_NUM_ORDRE smallint NOT NULL, LGEDT_NOMBRE smallint NOT NULL,
-                LGEDT_SCEAU varchar(255) NULL, LGEDT_IMP_BAC varchar(10) NULL, LGEDT_RECTO_VERSO bit NOT NULL);
         -- Les etats d'une ligne, que l'ecrivain des lignes d'edition pose toujours (LignesEditionV2.cs:48-56), et son destinataire.
-        IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ETAT_EDT') IS NULL
-            ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_ID_INFDS int NULL;
-        IF OBJECT_ID('v2.DEMANDE_EDITION') IS NULL
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_ID_LGEDT int NULL);
         """;
     private async Task RequisitionsAsync()
     {
@@ -124,7 +114,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             [RoutesTerminerRequisitions.Cle(1, RoutesTerminerRequisitions.CertifNonFaillite)] = "1",
             [RoutesTerminerRequisitions.Cle(1, RoutesTerminerRequisitions.DateCertifNonFaillite)] = "2026-11-02",
         }) { Nom = "Terminer" };
-        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM rcs.Commande), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM rcs.Affaire))");
+        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM rcs.Commande), '|', (SELECT COUNT(*) FROM jeu.LigneEditionV2), '|', (SELECT COUNT(*) FROM rcs.Affaire))");
 
         // Refus : sans « Guichet », rien d'ecrit, rien au journal.
         var (avant, journal) = (await Ecrit(), await Journal());
@@ -147,7 +137,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         Exiger(await Valeur($"""
                 SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_TRANSMISSION, ' ', l.LGEDT_NUM_ORDRE, ' x', l.LGEDT_NOMBRE, ' ', l.LGEDT_IMP_BAC), ', ')
                     WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE)
-                FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND
+                FROM jeu.LigneEditionV2 AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND
                 WHERE d.CodeFonction = 'LPLURI' AND d.Nom LIKE 'REQUI de la {numero} - %'
                 """) == "KBISXML_1_PDF PDF 1 x2 SECURISE, ACNF_1_IMP IMP 2 x1 SECURISE"
                && await Valeur($"""
@@ -352,13 +342,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         // CMDWB_CODE_GREFFE) masquait ce controle de delivrance (6ac61261) ; les donnees du banc ne portaient ni l'un ni l'autre.
         await Sql(TablesEdition);
         await Sql("""
-            IF OBJECT_ID('v2.INFO_DESTINATAIRE') IS NULL
-                CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL,
-                    INFDS_DATE_EN_TETE datetime NULL, INFDS_NOM_DESTINATAIRE varchar(255) NULL, INFDS_FORMAT_NON_STRUCTURE bit NULL,
-                    INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CODE_POSTAL varchar(9) NULL, INFDS_LOCALITE_POSTALE varchar(35) NULL, INFDS_CLIENT bit NULL);
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOMBRE_EXEMPLAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOMBRE_EXEMPLAIRE smallint NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_GENERATION varchar(30) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(30) NULL;
             IF OBJECT_ID('v2.CODE_MODELE_DOC') IS NULL
                 CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
             INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = 'SPM');
@@ -481,7 +464,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
                        SELECT CONCAT(c.CMDWB_ETAT, '|', d.CodeFonction, '|', d.Etat, '|', CAST(d.EstEnCours AS int), '|', d.IdDossier, '|',
                                      d.NumeroIndicatif, '|', d.Nom, '|',
                                      (SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_NOMBRE_EXEMPLAIRE), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED)
-                                      FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id))
+                                      FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = d.Id))
                        FROM jeu.CommandeWebV2 AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700407
                        """) == $"V|CMD_WEB|V|0|3700501|2020B37050|Infogreffe - N° L7CW7 du {Jour:dd/MM/yyyy}|EFORMA1_3_IMP:1,ACNF_1_IMP:1"
                    && validee.Lignes.All(l => l.Id != 3700407),

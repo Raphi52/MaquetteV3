@@ -159,9 +159,9 @@ internal static class DemandeInscriptionV2
         {
             Colonnes = new Dictionary<string, object?>
             {
-                ["DMNED_NUM_ORDRE_GROUPE"] = dansLeLot?.Invoke(p, n).Rang ?? n + 1, ["DMNED_MODE_ENVOI"] = 8, ["DMNED_READ_ONLY"] = p.Parametre == "LOT2_FACTURE",
-                ["DMNED_REFERENCE_DESTINATAIRE"] = p.TypeDestinataire is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampReferences) is { Length: > 0 } references ? references : null,
-                ["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES HAS_OBSERVATION=\"{(p.Parametre == "LOT2_FACTURE" ? 1 : 0)}\" NUM_DEMANDE=\"{dansLeLot?.Invoke(p, n).Numero ?? numeroDemande}\" />",
+                ["OrdreGroupe"] = dansLeLot?.Invoke(p, n).Rang ?? n + 1, ["ModeEnvoi"] = 8, ["EstLectureSeule"] = p.Parametre == "LOT2_FACTURE",
+                ["ReferenceDestinataire"] = p.TypeDestinataire is null && CreationV2.Saisi(geste, FacturationV2.Etape, FacturationV2.ChampReferences) is { Length: > 0 } references ? references : null,
+                ["Parametres"] = $"<PARAMETRES HAS_OBSERVATION=\"{(p.Parametre == "LOT2_FACTURE" ? 1 : 0)}\" NUM_DEMANDE=\"{dansLeLot?.Invoke(p, n).Numero ?? numeroDemande}\" />",
             },
         })], parametres, "", ct);
 

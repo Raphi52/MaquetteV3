@@ -210,10 +210,10 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
             pieces.Add(new("KB", "Kbis", await kbis(gestion) ?? throw new InvalidDataException("le Kbis ne se compose pas.")));
         }
         // La lettre (ANOTIF_1_IMP), la facture si la demande en a une, ou la lettre de refus (ARECLARET sauf _2_IMP) : le document produit de la demande.
-        var (type, libelle, filtre) = refusee ? ("CO", "Lettre de refus", "e.DMNED_CODE_MAQUETTE LIKE '%ARECLARET%' AND e.DMNED_CODE_MAQUETTE <> 'ARECLARET_2_IMP'")
-            : reponse ? ("FA", "Facture", "EXISTS (SELECT 1 FROM fac.Facture f JOIN rcs.Demande d ON d.NumeroDemande = f.NumeroDemande WHERE d.Id = e.DMNED_ID_DMND) AND e.DMNED_CODE_MAQUETTE LIKE '%FACT%'")
-            : ("NOT", "Lettre de notification", "e.DMNED_CODE_MAQUETTE LIKE '%ANOTIF_1_IMP%'");
-        await using var edition = new SqlCommand($"SELECT TOP (1) ISNULL(e.DMNED_NUM_DOCUMENT_EDITION, '') FROM v2.DEMANDE_EDITION e WHERE e.DMNED_ID_DMND = @d AND {filtre} ORDER BY e.DMNED_ID_DMNED DESC", greffe);
+        var (type, libelle, filtre) = refusee ? ("CO", "Lettre de refus", "e.CodeMaquette LIKE '%ARECLARET%' AND e.CodeMaquette <> 'ARECLARET_2_IMP'")
+            : reponse ? ("FA", "Facture", "EXISTS (SELECT 1 FROM fac.Facture f JOIN rcs.Demande d ON d.NumeroDemande = f.NumeroDemande WHERE d.Id = e.IdDemande) AND e.CodeMaquette LIKE '%FACT%'")
+            : ("NOT", "Lettre de notification", "e.CodeMaquette LIKE '%ANOTIF_1_IMP%'");
+        await using var edition = new SqlCommand($"SELECT TOP (1) ISNULL(e.NumeroDocument, '') FROM edi.Edition e WHERE e.IdDemande = @d AND {filtre} ORDER BY e.Id DESC", greffe);
         edition.Parameters.AddWithValue("@d", demande);
         if (await edition.ExecuteScalarAsync(ct) is not string numero) return reponse ? pieces : throw new InvalidDataException("la lettre de notification n'est pas demandée.");
         var pdf = await DonneesEdition.FichierGedAsync(greffe, null, numero, ct);

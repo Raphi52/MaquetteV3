@@ -66,7 +66,7 @@ internal static partial class RejouerFormalite
             if (compares++ == 0)
                 ecarts += await ComparerTablesAsync(v2, v3, d, neuve, [Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"), Meme("DOSSIER_DEMANDE", "DSSDM_ID_DMND = @d", "DSSDM_CODE_SEQUENCEUR"),
                     Meme("AFFAIRE", "AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "AFFRE_ID_AFFRE")], jour, sortie);
-            var faites = await LireAsync(v3, "SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ("@d", neuve["DMND_ID_DMND"]));
+            var faites = await LireAsync(v3, "SELECT * FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ("@d", neuve["DMND_ID_DMND"]));
             // Un etat par tiers payeur : celui de RIG v2 est celui dont les mots ressemblent le plus.
             var attendus = pdf is null ? [] : MotsDe(pdf, jour);
             Dictionary<string, object?>? faite = null;

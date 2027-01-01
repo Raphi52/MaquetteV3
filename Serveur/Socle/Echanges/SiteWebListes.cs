@@ -210,12 +210,12 @@ public static class DatesSiteWeb
 
     /// <summary>Le recapitulatif d'une commande (LIGNE_EDITION, « REFERENCE= ») et l'etat d'endettement (DEMANDE_EDITION, « REFERENCE_COMMANDE ») portent la reference du site.</summary>
     private const string Parties = """
-        SELECT CONVERT(nvarchar(max), l.LGEDT_TEXTE_PARAMETRE) AS Parametres, l.LGEDT_PLIEUSE_DATE_IMPRESSION AS Imprimee, l.LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT AS Affranchie, d.NumeroDemande AS Demande
-        FROM v2.LIGNE_EDITION AS l LEFT JOIN rcs.Demande AS d ON d.Id = l.LGEDT_ID_DMND
-        WHERE l.LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND (l.LGEDT_PLIEUSE_DATE_IMPRESSION > @depuis OR l.LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT > @depuis) AND l.LGEDT_TEXTE_PARAMETRE LIKE @marque
-        UNION ALL SELECT CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), e.DMNED_PLIEUSE_DATE_IMPRESSION, e.DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT, d.NumeroDemande
-        FROM v2.DEMANDE_EDITION AS e LEFT JOIN rcs.Demande AS d ON d.Id = e.DMNED_ID_DMND
-        WHERE e.DMNED_TYPE_GENERATION = 'REPORT_SQL' AND e.DMNED_CODE_MAQUETTE LIKE 'RPT_%' AND (e.DMNED_PLIEUSE_DATE_IMPRESSION > @depuis OR e.DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT > @depuis) AND CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION) LIKE @marque
+        SELECT CONVERT(nvarchar(max), l.Parametres) AS Parametres, l.ImprimeeLe AS Imprimee, l.AffranchieLe AS Affranchie, d.NumeroDemande AS Demande
+        FROM edi.LigneEdition AS l LEFT JOIN rcs.Demande AS d ON d.Id = l.IdDemande
+        WHERE l.CodeModele = 'CMDWEB_1_IMP' AND (l.ImprimeeLe > @depuis OR l.AffranchieLe > @depuis) AND l.Parametres LIKE @marque
+        UNION ALL SELECT CONVERT(nvarchar(max), e.Parametres), e.ImprimeeLe, e.AffranchieLe, d.NumeroDemande
+        FROM edi.Edition AS e LEFT JOIN rcs.Demande AS d ON d.Id = e.IdDemande
+        WHERE e.TypeGeneration = 'REPORT_SQL' AND e.CodeMaquette LIKE 'RPT_%' AND (e.ImprimeeLe > @depuis OR e.AffranchieLe > @depuis) AND CONVERT(nvarchar(max), e.Parametres) LIKE @marque
         """;
 
     private const string Rendre = """
@@ -227,7 +227,7 @@ public static class DatesSiteWeb
     {
         var marque = $"SL-GTC{greffe}-";
         await using var cmd = new SqlCommand(Parties, baseGreffe) { CommandTimeout = 120 };
-        cmd.Parameters.Add(new SqlParameter("@depuis", SqlDbType.DateTime) { Value = le.AddDays(-Jours) });
+        cmd.Parameters.Add(new SqlParameter("@depuis", SqlDbType.DateTime2) { Value = le.AddDays(-Jours) });
         cmd.Parameters.AddWithValue("@marque", $"%{marque}%");
         await using var r = await cmd.ExecuteReaderAsync(ct);
         var lues = new List<(int, DateTime?, DateTime?, string?)>();

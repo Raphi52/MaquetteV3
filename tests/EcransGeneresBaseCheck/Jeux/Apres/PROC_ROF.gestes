@@ -8,7 +8,7 @@ resultat: fait
 controle: SELECT CONCAT(EtatDossier, '|', CONVERT(char(8), DateCessation, 112), '|', EtatInpi, '|', DATEDIFF(day, DateRadiation, ModifieLe), DATEDIFF(day, DateMajInfogreffe, ModifieLe)) FROM rcs.Dossier WHERE Id = 9120005 => 5|20251231|AEnvoyer|00
 controle: SELECT CONCAT(TypeAdresse, Etat, Destination, CONVERT(int, EstSupprime), CASE WHEN IdActionFermeture IS NULL THEN '-' ELSE '+' END) FROM rcs.Etablissement WHERE IdDossier = 9120005 => EPPFF0+
 controle: SELECT CONCAT(e.Texte, '|', CONVERT(int, e.EstObjetDepot), '|', i.TypeInscription, i.EtatEnvoiInpi, '|', p.TypeLiasse) FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe WHERE a.IdDossier = 9120005 => Radiation d'office (Article L. 613-4 du code de la sécurité sociale) du 31/12/2025|1|RAEnvoyer|O
-controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'ROF' AND IdDossier = 9120005) => ROFRCSED_1_IMP 8, KBISXML_1_PDF 13, AINPI_1_IMP 14
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'ROF' AND IdDossier = 9120005) => ROFRCSED_1_IMP 8, KBISXML_1_PDF 13, AINPI_1_IMP 14
 ---
 # RY (comme 7027133) : la notification reçue garde sa demande, son arrivée et sa liaison ; liasse « N », sans info CFE ; rien ne part à l'INPI ; quatre extraits différés.
 geste: Creer
@@ -22,7 +22,7 @@ resultat: fait
 controle: SELECT STRING_AGG(CONCAT(TypeAdresse, ' ', ISNULL(Etat, '-'), ' ', CONVERT(int, EstSupprime)), ', ') WITHIN GROUP (ORDER BY Id) FROM rcs.Etablissement WHERE IdDossier = 9120006 => SPM F 0, EPM F 0
 controle: SELECT CONCAT(d.Etat, '|', d.NumeroLiaison, '|', a.NumeroArrivee, '|', a.EtatAction, '|', a.IdDossier) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = 9120006 => V|G92016091206|26r091209|2|9120006
 controle: SELECT CONCAT(m.TypeMention, '|', p.TypeLiasse, '|', IIF(p.Signataire IS NULL, 0, 1), '|', ISNULL(i.EtatEnvoiInpi, '-'), '|', d.EtatDossier, ISNULL(d.EtatInpi, '-')) FROM rcs.Action AS a JOIN rcs.Mention AS m ON m.IdAction = a.Id JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.Dossier AS d ON d.Id = a.IdDossier WHERE a.Id = 9120009 => ROTSS|N|0|-|5-
-controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 9120006 => EFORMA1_1_IMP 1x1d, ROFRCSED_1_IMP 1x2, KBISXML_1_PDF 3x4d, AINPI_1_IMP 7x1
+controle: SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE, CASE WHEN LGEDT_DIFFERE = 1 THEN 'd' ELSE '' END), ', ') WITHIN GROUP (ORDER BY LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = 9120006 => EFORMA1_1_IMP 1x1d, ROFRCSED_1_IMP 1x2, KBISXML_1_PDF 3x4d, AINPI_1_IMP 7x1
 ---
 # Une notification réclamée au greffe du siège : rien n'est radié, deux lettres.
 geste: Creer
@@ -32,7 +32,7 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Pièce manquante.
 resultat: fait
 contient: gratuite
-controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120009 => N|2|ARECLAREJ_9_IMP 1x2|0
+controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120009 => N|2|ARECLAREJ_9_IMP 1x2|0
 ---
 # Puis refusée, faute de réponse : la lettre et son recommandé, sans facture (RY refusées de RIG_DEV : 46 sur 46).
 geste: Creer
@@ -42,7 +42,7 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Sans réponse.
 valeur: Réclamation ou refus › Lettre de refus = Réclamation non régularisée
 resultat: fait
-controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120009 => O|2|ARECLAREJ_9_IMP 1x2, ARECLARET_23_IMP 1x2, ILRARRET_1_IMP 7x1|0
+controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120009 => O|2|ARECLAREJ_9_IMP 1x2, ARECLARET_23_IMP 1x2, ILRARRET_1_IMP 7x1|0
 ---
 # Le refus direct : une seule lettre, sans recommandé (37 sur 37 depuis août 2025).
 geste: Creer
@@ -52,7 +52,7 @@ valeur: Réclamation ou refus › Code du motif = 9LIB
 valeur: Réclamation ou refus › Motif = Dossier déjà radié.
 valeur: Réclamation ou refus › Lettre de refus = Non-conformité
 resultat: fait
-controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120010 => O|2|ARECLARET_24_IMP 5x1|0
+controle: SELECT CONCAT(m.Etat, '|', d.EtatDossier, '|', (SELECT STRING_AGG(CONCAT(LGEDT_CODE_MODELE_DOC, ' ', LGEDT_NUM_ORDRE, 'x', LGEDT_NOMBRE), ', ') WITHIN GROUP (ORDER BY LGEDT_ID_LGEDT) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = m.Id), '|', (SELECT COUNT(*) FROM fac.Facture WHERE fac.Facture.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier WHERE m.Id = 9120010 => O|2|ARECLARET_24_IMP 5x1|0
 ---
 # ROSS sur l'avis de l'URSSAF (90P, le plus récent) : l'avis fait une seconde mention, hors de l'extrait ; l'évènement est sans texte (29 ROSS sur 29 du tirage au sort du lot 23, 0 avant).
 geste: Creer

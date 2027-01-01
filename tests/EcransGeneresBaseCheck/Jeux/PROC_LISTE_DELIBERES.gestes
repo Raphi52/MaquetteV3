@@ -31,7 +31,7 @@ message: « Liste affaires (Contentieux) en cours au {R+0} et en délibéré dep
 lignes:
 DELIB D | Rôle 2026J17104 · 90 jours de délibéré | Délibérés non rendus | AFaire | []
 DELIB A | Rôle 2026J17101 · 60 jours de délibéré · juge JUGEDELIB Anne | Délibérés non rendus | AFaire | []
-controle: SELECT CONCAT(DMNED_TYPE_GENERATION, '|', DMNED_LIBELLE_SOURCE, '|', DMNED_PHASE_TRAITEMENT, '|', CASE WHEN DMNED_ID_DMND IS NULL THEN 'sans demande' ELSE 'avec demande' END, '|', CASE WHEN DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 'sans document' ELSE 'avec document' END) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Liste affaires (Contentieux) en cours au {R+0} et en délibéré depuis plus de 60 jours' => FUSION_ASPOSE|Liste des délibérés|E|sans demande|avec document
+controle: SELECT CONCAT(DMNED_TYPE_GENERATION, '|', DMNED_LIBELLE_SOURCE, '|', DMNED_PHASE_TRAITEMENT, '|', CASE WHEN DMNED_ID_DMND IS NULL THEN 'sans demande' ELSE 'avec demande' END, '|', CASE WHEN DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 'sans document' ELSE 'avec document' END) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = N'Liste affaires (Contentieux) en cours au {R+0} et en délibéré depuis plus de 60 jours' => FUSION_ASPOSE|Liste des délibérés|E|sans demande|avec document
 controle: SELECT TOP (1) g.GDRG_EXTENSION FROM v2.GED_RIG AS g WHERE g.GDRG_NOM_FICHIER = N'Liste-deliberes-{R+0:iso}.docx' ORDER BY g.GDRG_ID_GED_RIG DESC => docx
 document: Liste-deliberes-{R+0:iso}.docx
 Liste affaires (Contentieux) en cours au {R+0} et en délibéré depuis plus de 60 jours

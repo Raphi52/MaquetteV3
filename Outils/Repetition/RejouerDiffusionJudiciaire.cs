@@ -62,7 +62,7 @@ internal static partial class RejouerFormalite
             await ExecuterSqlAsync(v3, """
                 INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_NOM_FICHIER, GDRG_REFERENCE, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE, GDRG_VIDIGED_X)
                 SELECT TOP (1) @n, 'pdf', g.GDRG_FICHIER, g.GDRG_NOM_FICHIER, g.GDRG_REFERENCE, 'rejeu', g.GDRG_DATE_ARCHIVAGE, g.GDRG_VIDIGED_X
-                FROM v2.GED_RIG AS g JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
+                FROM v2.GED_RIG AS g JOIN {DEMANDE_EDITION} AS e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
                 WHERE g.GDRG_EXTENSION = 'pdf' AND g.GDRG_FICHIER IS NOT NULL AND e.DMNED_LIBELLE_DOCUMENT LIKE '% EXPEDITION' AND NOT EXISTS (SELECT 1 FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = @n)
                 ORDER BY e.DMNED_ID_DMNED DESC;
                 INSERT INTO sed.DocumentGed (Numero, Libelle, Extension, Taille, Empreinte, Origine, Reference, IdSource, TypeEntite, IdEntite, DateDocument, RangeLe, RangePar, GuidVidiged)
@@ -94,13 +94,13 @@ internal static partial class RejouerFormalite
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DOSSIER_DEMANDE",
             await LireAsync(v2, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM dbo.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND IN ({idDemande},{Ids(affaires, "DMND_ID_DMND")}) ORDER BY 1, 2"),
             await LireAsync(v3, $"SELECT DSSDM_CODE_SEQUENCEUR, DSSDM_VALEUR_SEQUENCEUR FROM {{DOSSIER_DEMANDE}} WHERE DSSDM_ID_DMND IN ({Ids(neuves, "DMND_ID_DMND")}) ORDER BY 1, 2"), sortie);
-        var produites = await LireAsync(v3, $"SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({Ids(neuves, "DMND_ID_DMND")}) ORDER BY DMNED_ID_DMNED");
+        var produites = await LireAsync(v3, $"SELECT * FROM {{DEMANDE_EDITION}} WHERE DMNED_ID_DMND IN ({Ids(neuves, "DMND_ID_DMND")}) ORDER BY DMNED_ID_DMNED");
         // La copie dit l'etat d'APRES l'envoi : l'edition n'attend plus son courriel (DMNED_ENVOI_PAR_MAIL a 0) et la copie n'a pas de ligne de la file. En V3 le
         // courriel attend le passage de la file, qui fait de meme (EnvoiDesDocuments) : le drapeau et la presence d'un courriel par edition se verifient ici.
         if (produites.Any(p => !Vrai(p["DMNED_ENVOI_PAR_MAIL"]))) { ecarts++; sortie.WriteLine("  ECART DEMANDE_EDITION : une edition n'attend pas son courriel"); }
         foreach (var n in nees) n.Remove("DMNED_ENVOI_PAR_MAIL");
         ecarts += await ComparerLignesAsync(v2, v3, jour, "DEMANDE_EDITION", nees, produites, sortie);
-        var courriels = await LireAsync(v3, $"SELECT DMEEE_TO FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_ID_DMNED IN ({Ids(produites, "DMNED_ID_DMNED")}) ORDER BY DMEEE_ID_DMNED");
+        var courriels = await LireAsync(v3, $"SELECT DMEEE_TO FROM {{DEMANDE_EDITION_EMAIL}} WHERE DMEEE_ID_DMNED IN ({Ids(produites, "DMNED_ID_DMNED")}) ORDER BY DMEEE_ID_DMNED");
         if (!courriels.Select(c => T(c, "DMEEE_TO")).SequenceEqual(nees.Select(n => T(n, "DMNED_ADRESSE_MAIL_DESTINATAIRE")), StringComparer.OrdinalIgnoreCase))
         { ecarts++; sortie.WriteLine($"  ECART DEMANDE_EDITION_EMAIL : {courriels.Count} courriel(s) prepare(s) pour {nees.Count} edition(s), ou une autre adresse"); }
         sortie.WriteLine($"  GEDJUD_EDITION {idDemande} : {ecarts} ecart(s) sur {nees.Count} edition(s)");

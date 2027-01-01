@@ -87,7 +87,7 @@ internal static partial class RejouerFormalite
                 DECLARE @autre int = (SELECT MIN(Id) FROM rcs.Demande);
                 UPDATE fac.LigneFacture SET NumeroDemande = 'D0000000000' WHERE NumeroDemande = @n;
                 UPDATE fac.Facture SET NumeroDemande = 'D0000000000' WHERE NumeroDemande = @n;
-                UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMND = @autre WHERE DMNED_ID_DMND = @d;
+                UPDATE edi.Edition SET IdDemande = @autre WHERE IdDemande = @d;
                 UPDATE rcs.Demande SET IdClient = NULL, ReferenceClient = NULL, AttentionClient = NULL WHERE Id = @d AND @etat <> 'I' AND CodeFonction = 'DCADEMAT';
                 DELETE FROM fac.FraisAFacturer WHERE IdDemande = @d;
                 UPDATE rcs.Reclamation SET IdDemande = @autre WHERE IdDemande = @d;
@@ -215,8 +215,8 @@ internal static partial class RejouerFormalite
                 WHERE p.CodeArticle IN ('24-' + @p, '26-' + @p)
                   AND NOT EXISTS (SELECT 1 FROM fac.ArticleComposant AS c WHERE c.IdArticle = p.Id AND c.IdArticleCompris = f.Id)
                 """, ("@p", pere), ("@f", fils), ("@r", rang));
-        await ExecuterSqlAsync(v3, "UPDATE v2.PARAMETRE_EDITION SET PRMED_IMPRESSION = @i WHERE PRMED_CODE IN ('LOT2_ENVOI_FORMA_RCS_DEMAT', 'DCA_FACTURE_DCA_DEMAT', 'LOT2_CDCA_CERTIF_DEP_DEMAT', 'LOT1_AMCLOT2_DEMAT')", ("@i", jour < new DateTime(2025, 7, 29)));
-        await ExecuterSqlAsync(v3, "UPDATE v2.PARAMETRE_EDITION SET PRMED_IMPRESSION = 1, PRMED_NOMBRE_EXEMPLAIRES = 2 WHERE PRMED_CODE = 'LOT1_ARECLAREJ_6_IMP'");
+        await ExecuterSqlAsync(v3, "UPDATE edi.ModeleEdition SET EstImprime = @i WHERE Code IN ('LOT2_ENVOI_FORMA_RCS_DEMAT', 'DCA_FACTURE_DCA_DEMAT', 'LOT2_CDCA_CERTIF_DEP_DEMAT', 'LOT1_AMCLOT2_DEMAT')", ("@i", jour < new DateTime(2025, 7, 29)));
+        await ExecuterSqlAsync(v3, "UPDATE edi.ModeleEdition SET EstImprime = 1, NombreExemplaires = 2 WHERE Code = 'LOT1_ARECLAREJ_6_IMP'");
         await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = N'rejeu', DateModif = SYSDATETIME() WHERE Code = 'INPI_MODELE_EMAIL_DCA_RECLA'", ("@v", jour < new DateTime(2025, 7, 24) ? "" : "INPI_DCA_RECLA"));
         if (demat) await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = N'rejeu', DateModif = SYSDATETIME() WHERE Code = 'DEMAT_EDITER_COURRIER_RECLAMATION'", ("@v", jour < new DateTime(2025, 7, 30) ? "1" : "0"));
     }
@@ -235,7 +235,7 @@ internal static partial class RejouerFormalite
             "DMNED_NATURE_EDITION" when Depot && q == "RECLAMATION" && p.Length == 0 && Jour < new DateTime(2026, 12, 1) => "RIG v2 n'ecrit la nature de la lettre d'un depot d'actes que depuis decembre 2026",
             "DMNED_EMAIL_TYPE" or "DMNED_EMAIL_SUJET" or "DMNED_EMAIL_CORPS" or "DMNED_MAIL_ENVOYE_VALIDATION" or "DMNED_MODE_ENVOI" when Depot && p.Length == 0 && Jour < new DateTime(2025, 8, 1) && T(ligne, "DMNED_CODE_PROCESSUS") == "ARECLAREJ"
                 => "la reclamation d'un depot d'actes part par courriel depuis juillet 2025 seulement",
-            "DMNED_AGRAFAGE" => "reglage PRMED_AGRAFAGE passe a 0 dans RIG_DEV depuis ; RIG v2 agrafait tous les bordereaux du guichet (production a verifier)",
+            "DMNED_AGRAFAGE" => "reglage d'agrafage passe a 0 dans RIG_DEV depuis ; RIG v2 agrafait tous les bordereaux du guichet (production a verifier)",
             "DMNED_IMPRESSION" => "case « Imprimer » du tableau des editions, changee par l'agent",
             "DMNED_NOMBRE_EXEMPLAIRE" => "nombre d'exemplaires du tableau des editions, change par l'agent",
             "DMNED_MODE_ENVOI" when Math.Abs((int.TryParse(p, out var a) ? a : 0) - (int.TryParse(q, out var b) ? b : 0)) == 8 => "suit la case « Imprimer »",
@@ -442,7 +442,7 @@ internal static partial class RejouerFormalite
         // La facture reeditee depuis le tableau des factures (source FACTURE), apres la validation d'une modification d'affaire.
         if (_excuserAffaire is not null && nees.RemoveAll(e => T(e, "DMNED_CODE_ENTITE_SOURCE") == "FACTURE" && e["DMNED_DATE_CREATION"] is DateTime le && le > Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture)) is > 0 and var reeditees)
             sortie.WriteLine($"  {reeditees} facture(s) reeditee(s) apres la validation, hors du geste");
-        var neuves = await LignesAsync(v3, "* FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ordre, ecrite);
+        var neuves = await LignesAsync(v3, "* FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND = @d", ordre, ecrite);
         var ecarts = 0;
         static string Nom(Dictionary<string, object?> e) => $"{T(e, "DMNED_CODE_PROCESSUS")} {T(e, "DMNED_LIBELLE_DOCUMENT")}";
         // D'abord les paires sures (le meme courrier au meme destinataire), puis par qualite du destinataire, puis par courrier : un mandataire a change de nom depuis.

@@ -94,6 +94,7 @@ public static class Partenaires
         TribunalDigital = new("DEMANDE_EDITION_TRIBUNAL_DIGITAL", "EnvoiTribunalDigital", "DETD_ID_DETD", Sous("DETD_",
             [("ID_DETD", "Id"), ("ID_DMNED", "IdEdition"), ("SIREN", "Siren"), ("IDENUM_ID", "IdentiteNumerique"), ("CNBF", "NumeroCnbf"), ("IS_TD_CNBF", "EstParCnbf")]))
         {
+            Liens = ["IdEdition"], Visees = new() { ["IdEdition"] = "DEMANDE_EDITION" },
             Jointure = "LEFT JOIN dbo.TRIBUNAL_DIGITAL_ENVOI AS env ON env.TDE_ID_TDE = DETD_ID_TDE",
             Jointes = [new("TRIBUNAL_DIGITAL_ENVOI", "TDE_ID_TDE", "DETD_ID_TDE = TDE_ID_TDE")],
             Complements = [Envoi("NUM_AFFAIRE", "NumeroAffaire"), Envoi("NUMEROS_ENVOI", "NumeroEnvoi"), Envoi("DATE_ENVOI", "EnvoyeLe"), Envoi("DATE_SES_AR", "AccuseLe"), Envoi("DATE_CR", "CompteRenduLe"),

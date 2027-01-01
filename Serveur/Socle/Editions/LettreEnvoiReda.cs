@@ -32,7 +32,7 @@ public static class LettreEnvoiReda
     public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int idEdition, CancellationToken ct)
     {
         await using (var cmd = new SqlCommand("""
-            SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id AND DMNED_TYPE_DOCUMENT = @t AND DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT 1 FROM edi.Edition WHERE Id = @id AND TypeDocument = @t AND EntiteSource = 'DECISION_JUD' AND NumeroDocument IS NULL
             """, cn))
         {
             cmd.Parameters.AddWithValue("@id", idEdition);
@@ -51,8 +51,8 @@ public static class LettreEnvoiReda
         if (ids.Count == 0 || await GabaritsReda.DocumentEntierAsync(cn, TypeGabarit, Partie, ct) is null) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND DMNED_TYPE_DOCUMENT = @t AND DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT Id FROM edi.Edition
+            WHERE Id IN ({string.Join(", ", marques)}) AND TypeDocument = @t AND EntiteSource = 'DECISION_JUD' AND NumeroDocument IS NULL
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);
@@ -70,19 +70,19 @@ public static class LettreEnvoiReda
         int idInstance;
         string nom;
         await using (var cmd = new SqlCommand("""
-            SELECT e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE, e.DMNED_DATE_CREATION, dj.Id AS DCJDC_ID_DCJDC, dj.IdInstance AS DCJDC_ID_INSTN, dj.DateDecision AS DCJDC_DATE,
+            SELECT e.NomDestinataire, e.BlocAdresse, e.CreeLe, dj.Id AS DCJDC_ID_DCJDC, dj.IdInstance AS DCJDC_ID_INSTN, dj.DateDecision AS DCJDC_DATE,
                    i.NumeroRole AS INSTN_NUM_ROLE, td.NomDecision AS R_TYPEDECISI_NOM_DECISION, td.LibelleDeveloppe AS R_TYPEDECISI_DEVELOPPE_EDIT, pe.PRMED_DE_NOM_MAJ, pe.PRMED_NOM_MAJ, pe.PRMED_ADRESSE_MIN,
-                   (SELECT STRING_AGG(RTRIM(x.DMNED_TYPE_DOCUMENT), ' ') FROM v2.DEMANDE_EDITION AS x
-                    WHERE x.DMNED_ID_DMND = e.DMNED_ID_DMND AND x.DMNED_VALEUR_ID_SOURCE = e.DMNED_VALEUR_ID_SOURCE AND x.DMNED_CODE_ENTITE_SOURCE = e.DMNED_CODE_ENTITE_SOURCE
-                      AND ISNULL(x.DMNED_CODE_ENTITE_DESTINATAIRE, '') = ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '')
-                      AND ISNULL(x.DMNED_VALEUR_ID_DESTINATAIRE, '') = ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '')
-                      AND ISNULL(x.DMNED_DESIGNATION_DESTINATAIRE, '') = ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '')) AS Pli
-            FROM v2.DEMANDE_EDITION AS e
-            JOIN pcol.Decision AS dj ON dj.Id = TRY_CONVERT(int, e.DMNED_VALEUR_ID_SOURCE)
+                   (SELECT STRING_AGG(RTRIM(x.TypeDocument), ' ') FROM edi.Edition AS x
+                    WHERE x.IdDemande = e.IdDemande AND x.ValeurSource = e.ValeurSource AND x.EntiteSource = e.EntiteSource
+                      AND ISNULL(x.EntiteDestinataire, '') = ISNULL(e.EntiteDestinataire, '')
+                      AND ISNULL(x.ValeurDestinataire, '') = ISNULL(e.ValeurDestinataire, '')
+                      AND ISNULL(x.NomDestinataire, '') = ISNULL(e.NomDestinataire, '')) AS Pli
+            FROM edi.Edition AS e
+            JOIN pcol.Decision AS dj ON dj.Id = TRY_CONVERT(int, e.ValeurSource)
             JOIN pcol.Instance AS i ON i.Id = dj.IdInstance
             LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.TypeDecision
             OUTER APPLY (SELECT TOP (1) p.PRMED_DE_NOM_MAJ, p.PRMED_NOM_MAJ, p.PRMED_ADRESSE_MIN FROM v2.PARAM_EDITIONS AS p) AS pe
-            WHERE e.DMNED_ID_DMNED = @id AND e.DMNED_CODE_ENTITE_SOURCE = 'DECISION_JUD'
+            WHERE e.Id = @id AND e.EntiteSource = 'DECISION_JUD'
             """, cn))
         {
             cmd.Parameters.AddWithValue("@id", idEdition);
@@ -92,11 +92,11 @@ public static class LettreEnvoiReda
             string Jour(string colonne) => r[colonne] is DateTime d ? d.ToString("d", Fr) : "";
             idInstance = Convert.ToInt32(r["DCJDC_ID_INSTN"], CultureInfo.InvariantCulture);
             nom = $"$doc_{idInstance}_{r["DCJDC_ID_DCJDC"]}.docx";
-            donnees.Avec("LibelleDestinataire", T("DMNED_DESIGNATION_DESTINATAIRE")).Avec("AdresseDestinataire", Lignes(T("DMNED_BLOC_ADRESSE_DESTINATAIRE")))
+            donnees.Avec("LibelleDestinataire", T("NomDestinataire")).Avec("AdresseDestinataire", Lignes(T("BlocAdresse")))
                    .Avec("NumRole", T("INSTN_NUM_ROLE")).Avec("DateDJ", Jour("DCJDC_DATE")).Avec("NomExemplaire", NomExemplaire(T("Pli")))
                    .Avec("TypeDecision", T("R_TYPEDECISI_NOM_DECISION")).Avec("LibelleDecision", T("R_TYPEDECISI_DEVELOPPE_EDIT"))
                    .Avec("DeVilleTexte", T("PRMED_DE_NOM_MAJ")).Avec("VilleEntete", T("PRMED_NOM_MAJ")).Avec("VilleTexte", T("PRMED_NOM_MAJ"))
-                   .Avec("AdressePiedPage", Lignes(T("PRMED_ADRESSE_MIN"))).Avec("DateCreation", Jour("DMNED_DATE_CREATION"));
+                   .Avec("AdressePiedPage", Lignes(T("PRMED_ADRESSE_MIN"))).Avec("DateCreation", Jour("CreeLe"));
         }
         donnees.Avec("PremierDemandeur", await PartiesAsync(cn, idInstance, 'D', ct)).Avec("PremierDefendeur", await PartiesAsync(cn, idInstance, 'F', ct));
         if (await GabaritsReda.DocumentEntierAsync(cn, TypeGabarit, Partie, ct) is not { } modele)

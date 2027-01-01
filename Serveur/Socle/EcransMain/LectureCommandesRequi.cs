@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 /// et leurs lignes d'édition. Plan « RIG v3 complet, mesuré par le banc du parcours complet », lot 7, 28/11/2026.
 /// </summary>
 // fix-ok: 500 de cette relecture mesure au banc du parcours le 28/11/2026 (sonde MESURE-LOT7) : « Invalid column name
-// 'LGEDT_CODE_MODELE_DOC' », la v2.LIGNE_EDITION du banc n'avait pas la colonne ; corrige dans le Jeu de la sonde et dans
+// 'LGEDT_CODE_MODELE_DOC' », la edi.LigneEdition du banc n'avait pas la colonne ; corrige dans le Jeu de la sonde et dans
 // EcritureRequisitions.LigneEditionAsync. Le filtre des demandes essaye ici a ete retire : la mesure l'a refute (0 autre demande).
 public static class LectureCommandesRequi
 {
@@ -32,8 +32,8 @@ public static class LectureCommandesRequi
         """;
 
     private const string Editions = """
-        SELECT LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_NOMBRE, LGEDT_DESTINATION_PHYSIQUE FROM v2.LIGNE_EDITION
-        WHERE LGEDT_ID_DMND = @id ORDER BY LGEDT_NUM_ORDRE, LGEDT_ID_LGEDT
+        SELECT IdDemande AS IdDemande, CodeModele AS CodeModele, NombreExemplaires AS NombreExemplaires, Destination AS Destination FROM edi.LigneEdition
+        WHERE IdDemande = @id ORDER BY Ordre, Id
         """;
 
     public static async Task<CommandeRequiLue> LireAsync(SqlConnection baseGreffe, CommandeRequiDemandee demandee, CancellationToken ct)
@@ -66,8 +66,8 @@ public static class LectureCommandesRequi
             var editions = new List<EditionRequiLue>();
             await using (var r = await LectureV2.LireAsync(cn, Editions, ct, new SqlParameter("@id", lues[i].Id)))
                 while (await r.ReadAsync(ct))
-                    editions.Add(new EditionRequiLue(Chaine(r, "LGEDT_CODE_MODELE_DOC"), Convert.ToInt32(r["LGEDT_NOMBRE"], CultureInfo.InvariantCulture),
-                                                     Chaine(r, "LGEDT_DESTINATION_PHYSIQUE")));
+                    editions.Add(new EditionRequiLue(Chaine(r, "CodeModele"), Convert.ToInt32(r["NombreExemplaires"], CultureInfo.InvariantCulture),
+                                                     Chaine(r, "Destination")));
             lues[i] = lues[i] with { Lue = lues[i].Lue with { Editions = [.. editions] } };
         }
         return lues;

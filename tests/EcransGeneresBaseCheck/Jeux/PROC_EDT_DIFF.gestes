@@ -56,9 +56,9 @@ message: Document « Courrier Amitel du banc 9 » marqué « Ne pas imprimer » 
 lignes:
 Lot AMI_BANC9 | 1 document · 1 à ne pas imprimer · ouvert le {J-2} · aucune imprimante choisie · groupe BANC10-G01 | Lots ouverts | EnAttente | []
 Lot AMI_BANC9 | 1 document · 1 à ne pas imprimer · ouvert le {J-1} · imprimante « Imprimante Amitel » · groupe BANC9-G07 | Lots ouverts | AFaire | []
-Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE · ne pas imprimer | Documents des lots | EnCours | []
-Courrier Amitel du banc 9 | Lot AMI_BANC9 · ne pas imprimer | Documents des lots | EnCours | []
-controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 1900404 => 0 / E / BANC9-G07
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE · 1 exemplaire · ne pas imprimer | Documents des lots | EnCours | []
+Courrier Amitel du banc 9 | Lot AMI_BANC9 · 1 exemplaire · ne pas imprimer | Documents des lots | EnCours | []
+controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 1900404 => 0 / E / BANC9-G07
 ---
 # Refus : 1900404 est deja barre (la case est deja cochee). Jumeau accepte : bloc 6, le meme document a imprimer.
 geste: Agir Ne pas imprimer
@@ -78,9 +78,9 @@ message: Document « Courrier différé du banc 10 » remis à l'impression.
 lignes:
 Lot AMI_BANC9 | 1 document · ouvert le {J-2} · aucune imprimante choisie · groupe BANC10-G01 | Lots ouverts | EnAttente | []
 Lot AMI_BANC9 | 1 document · 1 à ne pas imprimer · ouvert le {J-1} · imprimante « Imprimante Amitel » · groupe BANC9-G07 | Lots ouverts | AFaire | []
-Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE | Documents des lots | AFaire | []
-Courrier Amitel du banc 9 | Lot AMI_BANC9 · ne pas imprimer | Documents des lots | EnCours | []
-controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 2000304 => 1 / P / BANC10-G01
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE · 1 exemplaire | Documents des lots | AFaire | []
+Courrier Amitel du banc 9 | Lot AMI_BANC9 · 1 exemplaire · ne pas imprimer | Documents des lots | EnCours | []
+controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 2000304 => 1 / P / BANC10-G01
 ---
 # Refus : 2000304 est deja a imprimer. Jumeau accepte : bloc 8, le meme document barre.
 geste: Agir Remettre à l'impression
@@ -102,7 +102,7 @@ geste: Agir Visualiser
 ids: E-2000304
 resultat: fait
 message: Le document « Courrier différé du banc 10 » du lot AMI_BANC9 n'est pas encore produit par le service d'édition de RIG v2 : rien à ouvrir.
-controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 2000304 => 1 / P / BANC10-G01
+controle: SELECT CONVERT(varchar(1), DMNED_IMPRESSION) + ' / ' + DMNED_PHASE_TRAITEMENT + ' / ' + DMNED_NUM_GROUPE FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 2000304 => 1 / P / BANC10-G01
 ---
 # Refus : la file d'Amitel ne sort pas sur l'imprimante d'Amitel, qui est au greffe (IMPED_ONLY_AMITEL ; meme source). Jumeau accepte : bloc suivant.
 agent: banc.amitel.l16
@@ -124,9 +124,9 @@ resultat: fait
 message: Lot AMI_BANC9 clôturé : prêt à imprimer, le service d'impression de RIG v2 le prend. 1 document marqué « Ne pas imprimer » quitte le lot.
 lignes:
 Lot AMI_BANC9 | 1 document · ouvert le {J-2} · aucune imprimante choisie · groupe BANC10-G01 | Lots ouverts | EnAttente | []
-Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE | Documents des lots | AFaire | []
-controle: SELECT GPIMP_PHASE_TRAITEMENT + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = 'BANC9-G07' => P / clos
-controle: SELECT ISNULL(DMNED_NUM_GROUPE, 'hors lot') + ' / ' + CONVERT(varchar(1), DMNED_IMPRESSION) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 1900404 => hors lot / 0
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE · 1 exemplaire | Documents des lots | AFaire | []
+controle: SELECT GPIMP_PHASE_TRAITEMENT + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM jeu.GroupeImpressionV2 WHERE GPIMP_NUM_GROUPE = 'BANC9-G07' => P / clos
+controle: SELECT ISNULL(DMNED_NUM_GROUPE, 'hors lot') + ' / ' + CONVERT(varchar(1), DMNED_IMPRESSION) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 1900404 => hors lot / 0
 ---
 # Refus : « Choisir l'imprimante » sans imprimante saisie (la liste de la synthese, OPE_EDT_DIFF_LOT.cs:43) : le champ en rouge.
 # Jumeau accepte : bloc suivant + 3, « Imprimante banc 10 ».
@@ -161,8 +161,8 @@ resultat: fait
 message: Imprimante « Imprimante banc 10 » choisie pour le lot AMI_BANC9.
 lignes:
 Lot AMI_BANC9 | 1 document · ouvert le {J-2} · imprimante « Imprimante banc 10 » · groupe BANC10-G01 | Lots ouverts | AFaire | []
-Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE | Documents des lots | AFaire | []
-controle: SELECT GPIMP_NOM_IMPRIMANTE + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = 'BANC10-G01' => Imprimante banc 10 / ouvert
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE · 1 exemplaire | Documents des lots | AFaire | []
+controle: SELECT GPIMP_NOM_IMPRIMANTE + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM jeu.GroupeImpressionV2 WHERE GPIMP_NUM_GROUPE = 'BANC10-G01' => Imprimante banc 10 / ouvert
 ---
 # Refus : la meme imprimante une seconde fois. Jumeau accepte : bloc precedent.
 geste: Agir Choisir l'imprimante
@@ -181,4 +181,4 @@ ids: BANC10-G01
 valeur: Imprimante = Imprimante banc 10
 resultat: verifie
 message: Vérification : les contrôles passent, rien n'est écrit.
-controle: SELECT GPIMP_NOM_IMPRIMANTE + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = 'BANC10-G01' => Imprimante banc 10 / ouvert
+controle: SELECT GPIMP_NOM_IMPRIMANTE + ' / ' + CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'clos' END FROM jeu.GroupeImpressionV2 WHERE GPIMP_NUM_GROUPE = 'BANC10-G01' => Imprimante banc 10 / ouvert

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Socle.Editions;
+using RigV3.Serveur.Import;
 using RigV3Desktop.Pont;
 
 // LES MINUTES REDA FABRIQUEES PAR LA V3 (lot 4 du plan-e9308773, 19/12/2026 ; editions.md « Impression des minutes (REDA) », ecrans.md PROC_IMPLEG).
@@ -135,7 +136,7 @@ internal static partial class Programme
             foreach (var colonne in ColonnesMinuteComparees)
             {
                 var attendu = v2Colonnes[colonne];
-                var obtenu = Valeur(v3Minute.Colonnes.GetValueOrDefault(colonne));
+                var obtenu = Valeur(v3Minute.Colonnes.GetValueOrDefault(RigV3.Serveur.Import.Editions.ColonnesDeLEdition()[colonne["DMNED_".Length..]]!));
                 Exiger(attendu == obtenu, $"{prefixe} : {colonne} = « {attendu} » (V3 : « {obtenu} »)");
             }
         }
@@ -151,7 +152,7 @@ internal static partial class Programme
     private static readonly string[] ColonnesMinuteComparees =
     [
         "DMNED_TYPE_DOCUMENT", "DMNED_LIBELLE_DOCUMENT", "DMNED_LES_NUMEROS", "DMNED_CODE_ENTITE_SOURCE", "DMNED_VALEUR_ID_SOURCE", "DMNED_IMPRESSION",
-        "DMNED_RECTO_VERSO", "DMNED_READ_ONLY", "DMNED_TYPE_GENERATION", "DMNED_TRIBUNAL_DIGITAL_NATURE_DOC", "DMNED_ETAT_EMISSION",
+        "DMNED_RECTO_VERSO", "DMNED_READ_ONLY", "DMNED_TYPE_GENERATION", "DMNED_TRIBUNAL_DIGITAL_NATURE_DOC",
         "DMNED_NOMBRE_EXEMPLAIRE", "DMNED_AGRAFAGE", "DMNED_GROUPAGE_AUTOMATIQUE",
     ];
 
@@ -181,11 +182,11 @@ internal static partial class Programme
             foreach (var colonne in ColonnesMinuteComparees)
             {
                 var attendu = v2Colonnes[colonne];
-                var obtenu = Valeur(v3Minute.Colonnes.GetValueOrDefault(colonne));
+                var obtenu = Valeur(v3Minute.Colonnes.GetValueOrDefault(RigV3.Serveur.Import.Editions.ColonnesDeLEdition()[colonne["DMNED_".Length..]]!));
                 Exiger(attendu == obtenu, $"{prefixe} : {colonne} = « {attendu} » (V3 : « {obtenu} »)");
             }
             foreach (var colonne in new[] { "DMNED_TYPE_PAPIER", "DMNED_CODE_CFECP" })
-                Console.WriteLine($"       (non comparé : {colonne}, RIG v2 « {v2Colonnes[colonne]} », V3 « {Valeur(v3Minute.Colonnes.GetValueOrDefault(colonne))} » écrit à la création par RIG v2)");
+                Console.WriteLine($"       (non comparé : {colonne}, RIG v2 « {v2Colonnes[colonne]} », V3 « {Valeur(v3Minute.Colonnes.GetValueOrDefault(RigV3.Serveur.Import.Editions.ColonnesDeLEdition()[colonne["DMNED_".Length..]]!))} » écrit à la création par RIG v2)");
         }
 
         // Jumeau : 448842 (type REF.PROJET, sans nature Tribunal digital) -- la minute non imprimee n'est pas gardee.

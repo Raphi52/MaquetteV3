@@ -1,7 +1,7 @@
 -- Jeu de LecteurTransmissionDocuments (« Transmission », PROC_TRANSDOC), lot 2 du plan « brancher sur la base les
 -- procedures encore en exemple » (plan-f7ba4de2). Identifiants 12000xx. Ce qui est retenu ou ecarte, et pourquoi :
 -- PROC_TRANSDOC.attendu. Aucune ligne n'entre dans un autre ecran branche : codes processus DOC_TRIDIG et DCOFFRE seuls,
--- sans dossier ni parametre, et aucune ligne dans v2.DEMANDE_EDITION (elle entrerait dans PROC_POOLEDITION).
+-- sans dossier ni parametre, et aucune ligne dans jeu.DemandeEditionV2 (elle entrerait dans PROC_POOLEDITION).
 -- Les demandes passent par jeu.Demande (tests/Communs/LiensDuJeu.cs) ; Nom est le libelle de la grille V2.
 -- Les deux tables des documents, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026),
 -- colonnes lues. Les lignes passent par sp_executesql : une colonne ajoutee dans ce meme lot d'instructions n'existe pas

@@ -42,10 +42,10 @@ contient: pour le client L3CPT, articles 26-23 ; édition « Facture » de la fa
 contient: à CABINET DU BANC LOT3 dans la file des éditions.
 controle: SELECT COUNT(*) FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.CodeFonction = 'MJUD' AND d.Etat = 'V' AND d.EstFacturee = 1 AND d.NumeroIndicatif = '2026J12001' AND f.ReferenceClient = '2026J12001' AND f.Commentaire IS NULL AND f.AttentionClient IS NULL => 1
 controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' « ', ISNULL(a.Commentaire, '-'), ' »'), ', ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.CodeFonction = 'MJUD' AND d.NumeroIndicatif = '2026J12001' AND ISNULL(a.NumeroFacture, '') <> '' => 26-23 « 2026J12001 ALPHA BANC c/ BETA BANC »
-controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(i.INSTN_NUMERO_SOURCE, '') THEN 'numero source de l''instance' ELSE e.DMNED_VALEUR_ID_SOURCE END, '|', CASE WHEN e.DMNED_LIBELLE_SOURCE = dm.Nom THEN 'nom de la demande' ELSE ISNULL(e.DMNED_LIBELLE_SOURCE, '-') END, '|', e.DMNED_TYPE_DESTINATAIRE, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CONVERT(varchar(20), f.IdClient) THEN 'client facture' ELSE ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '-') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CASE WHEN e.DMNED_BLOC_ADRESSE_DESTINATAIRE LIKE '%place du Compte%38000 GRENOBLE%' THEN 'adresse du client' ELSE ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-') END, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|', e.DMNED_CODE_PROCESSUS, '|', CASE WHEN e.DMNED_LES_NUMEROS = dm.Numeros THEN 'role repertoire' ELSE ISNULL(e.DMNED_LES_NUMEROS, '-') END), ' / ') FROM jeu.InstanceV2 AS i JOIN jeu.DemandeObjet AS j ON j.Nature = 'Instance' AND j.Valeur = CONVERT(varchar(20), i.INSTN_ID_INSTN) JOIN rcs.DemandeLiee AS dm ON dm.Id = j.IdDemande AND dm.CodeFonction = 'MJUD' AND dm.Etat = 'V' JOIN fac.Facture AS f ON f.NumeroDemande = dm.NumeroDemande JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = dm.Id AND e.DMNED_CODE_MAQUETTE = 'FACT_3_IMP' WHERE i.INSTN_ID_INSTN = 1200001 => FACT_3_IMP|Facture|INSTANCE|numero source de l'instance|nom de la demande|ENTITE|-|client facture|CABINET DU BANC LOT3|adresse du client|1|RIG_LOT_UN|1|FACT|role repertoire
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(i.INSTN_NUMERO_SOURCE, '') THEN 'numero source de l''instance' ELSE e.DMNED_VALEUR_ID_SOURCE END, '|', CASE WHEN e.DMNED_LIBELLE_SOURCE = dm.Nom THEN 'nom de la demande' ELSE ISNULL(e.DMNED_LIBELLE_SOURCE, '-') END, '|', e.DMNED_TYPE_DESTINATAIRE, '|', ISNULL(e.DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CONVERT(varchar(20), f.IdClient) THEN 'client facture' ELSE ISNULL(e.DMNED_VALEUR_ID_DESTINATAIRE, '-') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CASE WHEN e.DMNED_BLOC_ADRESSE_DESTINATAIRE LIKE '%place du Compte%38000 GRENOBLE%' THEN 'adresse du client' ELSE ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '-') END, '|', CAST(e.DMNED_IMPRESSION AS int), '|', e.DMNED_TYPE_GENERATION, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|', e.DMNED_CODE_PROCESSUS, '|', CASE WHEN e.DMNED_LES_NUMEROS = dm.Numeros THEN 'role repertoire' ELSE ISNULL(e.DMNED_LES_NUMEROS, '-') END), ' / ') FROM jeu.InstanceV2 AS i JOIN jeu.DemandeObjet AS j ON j.Nature = 'Instance' AND j.Valeur = CONVERT(varchar(20), i.INSTN_ID_INSTN) JOIN rcs.DemandeLiee AS dm ON dm.Id = j.IdDemande AND dm.CodeFonction = 'MJUD' AND dm.Etat = 'V' JOIN fac.Facture AS f ON f.NumeroDemande = dm.NumeroDemande JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_ID_DMND = dm.Id AND e.DMNED_CODE_MAQUETTE = 'FACT_3_IMP' WHERE i.INSTN_ID_INSTN = 1200001 => FACT_3_IMP|Facture|INSTANCE|numero source de l'instance|nom de la demande|ENTITE|-|client facture|CABINET DU BANC LOT3|adresse du client|1|RIG_LOT_UN|1|FACT|role repertoire
 controle: SELECT COUNT(*) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.CodeFonction = 'MJUD' AND d.NumeroIndicatif = '2026J12001' AND ISNULL(a.NumeroFacture, '') <> '' AND a.CodeArticle = '26-23' => 1
 # Lot 35 du plan-9ec7f16d : l'edition d'une facture est verrouillee (« Facture non modifiable », DemandeEdition.cs:1296-1298) ; avant, DMNED_READ_ONLY a 0 : « MJUD|0 ».
-controle: SELECT TOP (1) CONCAT(d.CodeFonction, '|', e.DMNED_READ_ONLY) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE e.DMNED_CODE_MAQUETTE LIKE 'FACT[_]%[_]IMP' ORDER BY e.DMNED_ID_DMNED DESC => MJUD|1
+controle: SELECT TOP (1) CONCAT(d.CodeFonction, '|', e.DMNED_READ_ONLY) FROM jeu.DemandeEditionV2 AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE e.DMNED_CODE_MAQUETTE LIKE 'FACT[_]%[_]IMP' ORDER BY e.DMNED_ID_DMNED DESC => MJUD|1
 ---
 # LA NOTE SUR L'INSTANCE (ETP_NOTE_INSTANCE de PROC_MJUD, PROC_MJUD.Designer.cs:29, :81-88 ; Rig_Etape_Instance\INSTANCE\Saisie# ETP_NOTE_INSTANCE ; sauvee par Instance.Sauve, Instance.cs:4063-4070, dans NOTE_PROCEDURE) -- lot 16 du plan-0b5d53ce, 04/12/2026,
 # objection du juge. 1200001 a une note n° 1 (PROC_MJUD.sql). Chaque geste ecrit aussi la demande MJUD validee.
@@ -502,7 +502,7 @@ ids: 1200001
 valeur: Courrier › Courrier judiciaire = FICHE_INST
 resultat: fait
 contient: courrier FICHE_INST - Fiche Instance à document interne dans la liste des éditions
-controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(i.INSTN_NUMERO_SOURCE, '') AND LEN(e.DMNED_VALEUR_ID_SOURCE) = 36 THEN 'source de l''instance' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, 'sans source') END, '|', CASE WHEN e.DMNED_LIBELLE_SOURCE = d.Nom THEN 'nom de la demande' ELSE ISNULL(e.DMNED_LIBELLE_SOURCE, 'sans libelle') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_IMPRESSION), '|', d.CodeFonction, '|', d.Etat) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = 1200001 WHERE d.NumeroIndicatif = '2026J12001' AND e.DMNED_LIBELLE_DOCUMENT = 'Fiche Instance' => INSTANCE|source de l'instance|nom de la demande|Document interne|1|MJUD|V
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN ISNULL(e.DMNED_VALEUR_ID_SOURCE, '') = ISNULL(i.INSTN_NUMERO_SOURCE, '') AND LEN(e.DMNED_VALEUR_ID_SOURCE) = 36 THEN 'source de l''instance' ELSE ISNULL(e.DMNED_VALEUR_ID_SOURCE, 'sans source') END, '|', CASE WHEN e.DMNED_LIBELLE_SOURCE = d.Nom THEN 'nom de la demande' ELSE ISNULL(e.DMNED_LIBELLE_SOURCE, 'sans libelle') END, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_IMPRESSION), '|', d.CodeFonction, '|', d.Etat) FROM jeu.DemandeEditionV2 AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = 1200001 WHERE d.NumeroIndicatif = '2026J12001' AND e.DMNED_LIBELLE_DOCUMENT = 'Fiche Instance' => INSTANCE|source de l'instance|nom de la demande|Document interne|1|MJUD|V
 ---
 # 42-30. Le destinataire « AUTRE » sans sa designation (txtDesignation obligatoire, Designer:104). Jumeau : 42-32.
 geste: Enregistrer
@@ -520,7 +520,7 @@ valeur: Courrier › Courrier judiciaire = COU_LIBRE
 valeur: Courrier › Destinataire du courrier = PART_POF/1500101
 resultat: fait
 contient: courrier COU_LIBRE - Courrier libre à
-controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', e.DMNED_VALEUR_ID_DESTINATAIRE, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', d.Etat) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.NumeroIndicatif = '2026J12001' AND e.DMNED_LIBELLE_DOCUMENT = 'Courrier libre' AND e.DMNED_CODE_ENTITE_DESTINATAIRE = 'PART_POF' => PART_POF|1500101|INSTANCE|V
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', e.DMNED_VALEUR_ID_DESTINATAIRE, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', d.Etat) FROM jeu.DemandeEditionV2 AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.NumeroIndicatif = '2026J12001' AND e.DMNED_LIBELLE_DOCUMENT = 'Courrier libre' AND e.DMNED_CODE_ENTITE_DESTINATAIRE = 'PART_POF' => PART_POF|1500101|INSTANCE|V
 ---
 # 42-32. Le courrier libre a un destinataire « AUTRE » : sa designation, son adresse en bloc, et par courriel (:346-361 : type DIVJUDN, sujet = le
 #        libelle, corps « Bonjour, ... Le Greffier. »).
@@ -533,7 +533,7 @@ valeur: Courrier › Adresse du destinataire = 1 PLACE DU BANC|38000 GRENOBLE
 valeur: Courrier › Courriel du destinataire = huissier42@exemple.fr
 resultat: fait
 contient: courrier COU_LIBRE - Courrier libre à HUISSIER BANC 42 dans la liste des éditions
-controle: SELECT CONCAT(e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_ENVOI_PAR_MAIL), '|', e.DMNED_EMAIL_TYPE, '|', e.DMNED_EMAIL_SUJET, '|', CASE WHEN e.DMNED_EMAIL_CORPS LIKE 'Bonjour, %Le Greffier.%' THEN 'corps RIG v2' ELSE ISNULL(e.DMNED_EMAIL_CORPS, 'sans corps') END) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_DESIGNATION_DESTINATAIRE = 'HUISSIER BANC 42' => HUISSIER BANC 42|1 PLACE DU BANC|38000 GRENOBLE|huissier42@exemple.fr|1|DIVJUDN|Courrier libre|corps RIG v2
+controle: SELECT CONCAT(e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', CONVERT(varchar(1), e.DMNED_ENVOI_PAR_MAIL), '|', e.DMNED_EMAIL_TYPE, '|', e.DMNED_EMAIL_SUJET, '|', CASE WHEN e.DMNED_EMAIL_CORPS LIKE 'Bonjour, %Le Greffier.%' THEN 'corps RIG v2' ELSE ISNULL(e.DMNED_EMAIL_CORPS, 'sans corps') END) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_DESIGNATION_DESTINATAIRE = 'HUISSIER BANC 42' => HUISSIER BANC 42|1 PLACE DU BANC|38000 GRENOBLE|huissier42@exemple.fr|1|DIVJUDN|Courrier libre|corps RIG v2
 ---
 # LA RECLAMATION DE MJUD (lot 42 ; ETP_RECLAM_REFUS, PROC_MJUD.Designer.cs:30 ; EtapesMjudV2.cs). Motif 9LIB, ouvert a la reclamation RCS (PROC_IMMAT.sql).
 # 42-33. « Refuser » n'existe pas sur une instance existante (CanRefuser, ETP_RECLAM_REFUS.cs:104-108). Jumeau : 42-38.
@@ -585,7 +585,7 @@ resultat: fait
 contient: Instance 2026J12001 : demande D{QUANTIEME}
 contient: en réclamation ; réclamation (motif 9LIB) sur l'événement attendu JURECLAM ; lettre de réclamation à ALPHA BANC SARL dans la liste des éditions.
 controle: SELECT CONCAT(d.Etat, '|', CONVERT(varchar(1), d.EstEnCours), '|', CASE WHEN d.ValideeLe IS NULL THEN 'non validee' ELSE 'validee' END, '|', ea.TypeReclamation, '|', CONVERT(varchar(1), ea.EstSurvenue), '|', dt.EtatDemande, '|', m.Motif, '|', m.Ordre, '|', m.Texte, '|', CONVERT(varchar(1), m.EstLeve)) FROM rcs.DemandeLiee AS d JOIN rcs.Reclamation AS ea ON ea.IdDemande = d.Id JOIN rcs.ReclamationSuite AS dt ON dt.IdReclamation = ea.Id JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = ea.Id WHERE d.CodeFonction = 'MJUD' AND d.NumeroIndicatif = '2026J12001' AND d.Etat = 'N' => N|0|non validee|JURECLAM|1|N|9LIB|1|Piece manquante du banc|0
-controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION) LIKE '%CLE="1"%' THEN 'CLE 1' ELSE 'sans CLE' END) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.CodeFonction = 'MJUD' AND d.Etat = 'N' AND d.NumeroIndicatif = '2026J12001' => lettre de réclamation|PART_AVD|ALPHA BANC SARL|INSTANCE|CLE 1
+controle: SELECT CONCAT(e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_CODE_ENTITE_DESTINATAIRE, '|', e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_CODE_ENTITE_SOURCE, '|', CASE WHEN CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION) LIKE '%CLE="1"%' THEN 'CLE 1' ELSE 'sans CLE' END) FROM jeu.DemandeEditionV2 AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.CodeFonction = 'MJUD' AND d.Etat = 'N' AND d.NumeroIndicatif = '2026J12001' => lettre de réclamation|PART_AVD|ALPHA BANC SARL|INSTANCE|CLE 1
 ---
 # 42-39. L'instance est verrouillee par SA demande en reclamation (Demande.GetOldLock : etat N) : sans saisie dans l'etape « Réclamation ou
 #        refus », le message de RIG v2. Jumeau : 42-41.
@@ -616,7 +616,7 @@ valeur: Réclamation ou refus › Envoi en recommandé = oui
 resultat: fait
 contient: en réclamation ; réclamation (motif 9LIB) sur l'événement attendu JURECLAM ; lettre de réclamation - LRAR à ALPHA BANC SARL dans la liste des éditions ; imprimé JLRAR dans la liste des éditions.
 controle: SELECT STRING_AGG(CONCAT(dt.EtatDemande, ':', ISNULL(CONVERT(varchar(8), dt.RecueLe, 112), 'sans')), ',') WITHIN GROUP (ORDER BY dt.Id) FROM rcs.ReclamationSuite AS dt JOIN rcs.Reclamation AS ea ON ea.Id = dt.IdReclamation JOIN rcs.DemandeLiee AS d ON d.Id = ea.IdDemande WHERE d.CodeFonction = 'MJUD' AND d.NumeroIndicatif = '2026J12001' AND d.Etat = 'N' => N:20261201,N:sans
-controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '/', e.DMNED_CODE_ENTITE_DESTINATAIRE, '/', CASE WHEN CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION) LIKE '%MODE_ENVOI="LRAR"%' THEN 'LRAR' ELSE '-' END), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.CodeFonction = 'MJUD' AND d.Etat = 'N' AND d.NumeroIndicatif = '2026J12001' => lettre de réclamation/PART_AVD/-,lettre de réclamation - LRAR/PART_AVD/LRAR, - Imprimé LR La Poste/PART_AVD/-
+controle: SELECT STRING_AGG(CONCAT(e.DMNED_LIBELLE_DOCUMENT, '/', e.DMNED_CODE_ENTITE_DESTINATAIRE, '/', CASE WHEN CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION) LIKE '%MODE_ENVOI="LRAR"%' THEN 'LRAR' ELSE '-' END), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.CodeFonction = 'MJUD' AND d.Etat = 'N' AND d.NumeroIndicatif = '2026J12001' => lettre de réclamation/PART_AVD/-,lettre de réclamation - LRAR/PART_AVD/LRAR, - Imprimé LR La Poste/PART_AVD/-
 ---
 # 42-41. La reponse recue le 05/12/2026 : la demande reprise est validee (date de validation), la date sur le dernier detail, les deux motifs
 #        survenus ; l'instance n'est plus verrouillee.
@@ -689,7 +689,7 @@ resultat: fait
 contient: décision JGP60 ajoutée, prévue le 15/07/2099
 contient: pièce scannée n° 1260011 jointe à la décision, en attente d'archivage différé (VIDIGED_INDEX_TMP_OCR n°
 controle: SELECT CONCAT(d.DCJDC_AVEC_PIECE_NUMERISE, '|', d.DCJDC_NATURE_DOC_GED, '|', d.DCJDC_TYPE_DEPOSANT_GED, '|', CONVERT(varchar(1), v.VITOC_OCR), '|', CASE WHEN v.VITOC_COMMENTAIRE = CONCAT('Inst : 2026J12001 - Dec : ', d.DCJDC_NUMERO_SOURCE, ' - Libelle : 2026J12001 - ') THEN 'commentaire' ELSE v.VITOC_COMMENTAIRE END, '|', CASE WHEN g.GDRG_NUM_DOCUMENT IS NULL THEN 'sans GED' ELSE 'GED' END) FROM jeu.DecisionV2 AS d JOIN v2.VIDIGED_INDEX_TMP_OCR AS v ON v.VITOC_NUM_SOURCE_DECISION = d.DCJDC_NUMERO_SOURCE LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = v.VITOC_NUM_DOCUMENT_GED_RIG WHERE d.DCJDC_ID_INSTN = 1200001 AND d.DCJDC_TYPE_DECISION = 'JGP60' AND v.VITOC_ID_DOC_OCR = 1260011 => 1|JGT|AUTRE|1|commentaire|GED
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.VIDIGED_INDEX_TMP_OCR AS v ON CONVERT(varchar(20), v.VITOC_ID_VITOC) = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_CODE_ENTITE_SOURCE = 'VIDI_IDX_TMP_OCR' AND v.VITOC_ID_DOC_OCR = 1260011 AND e.DMNED_NUM_DOCUMENT_EDITION = v.VITOC_NUM_DOCUMENT_GED_RIG AND e.DMNED_IMPRESSION = 0 => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e JOIN v2.VIDIGED_INDEX_TMP_OCR AS v ON CONVERT(varchar(20), v.VITOC_ID_VITOC) = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_CODE_ENTITE_SOURCE = 'VIDI_IDX_TMP_OCR' AND v.VITOC_ID_DOC_OCR = 1260011 AND e.DMNED_NUM_DOCUMENT_EDITION = v.VITOC_NUM_DOCUMENT_GED_RIG AND e.DMNED_IMPRESSION = 0 => 1
 ---
 # LE TRIBUNAL DIGITAL (ETP_TRIBUNAL_DIGITAL, mode MJUD_TRIDIG : OPE_TRIBUNAL_DIGITAL DoVerifier :1107-1216, ValidationSauver :1251-1279).
 # 60-6. Un numéro de demande sans opposition en attente : en rouge. Jumeau : 60-11.
@@ -785,7 +785,7 @@ valeur: Événements › Date = 2026-05-04
 resultat: fait
 contient: son dépôt n° DC15
 controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', NumeroIndicatif, '|', Numeros, '|', (SELECT STRING_AGG(Nature, '+') WITHIN GROUP (ORDER BY Nature) FROM jeu.DemandeObjet WHERE IdDemande = (SELECT MAX(Id) FROM rcs.DemandeLiee))) FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee) => MPC|V|2027J38101|2027J38101 2027P38001 2027P38001|DepotProcedure+Instance+Procedure
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => |DEPOT_PC|-|Document interne|2027J38101 2027P38001
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => |DEPOT_PC|-|Document interne|2027J38101 2027P38001
 controle: SELECT CONCAT(DPTPC_CATEGORIE_DEPOT, '|', LEFT(DPTPC_NUM_DEPOT, 4), '|', EVNPR_ID_INSTN) FROM jeu.DepotProcedureV2 JOIN jeu.EvenementV2 ON EVNPR_ID_EVNPR = DPTPC_ID_EVNPR WHERE EVNPR_ID_INSTN = 1338101 => S5C|DC15|1338101
 ---
 # 38-2. Le certificat a la partie choisie. Jumeau : 38-3 (« Aucun »).
@@ -796,7 +796,7 @@ valeur: Événements › Date = 2026-05-04
 valeur: Événements › Destinataires du certificat = PART_F
 resultat: fait
 contient: certificat du dépôt
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => |DEPOT_PC|PART_F|BETA LOT 38|2027J38101 2027P38001
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => |DEPOT_PC|PART_F|BETA LOT 38|2027J38101 2027P38001
 ---
 # 38-3. « Aucun » : le depot se fait, sans certificat ni lien 2D (RIG_DEV : 100 des 131 depots de CONVOC_LJ, CONVPLAN et CONV_SANCT).
 geste: Enregistrer
@@ -816,7 +816,7 @@ valeur: Événements › Code évènement de procédure = L38LET
 valeur: Événements › Date = 2026-05-04
 resultat: fait
 contient: 2 éditions en file
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 3801_L38LTR|EVT_PROC|PART_D|ALPHA LOT 38|2027J38101 2027P38001 / 3801_L38LTR|EVT_PROC|PART_F|BETA LOT 38|2027J38101 2027P38001
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 3801_L38LTR|EVT_PROC|PART_D|ALPHA LOT 38|2027J38101 2027P38001 / 3801_L38LTR|EVT_PROC|PART_F|BETA LOT 38|2027J38101 2027P38001
 ---
 # 38-5. L'agent n'en garde qu'un ; avant, le champ n'existait pas et les deux partaient.
 geste: Enregistrer
@@ -826,7 +826,7 @@ valeur: Événements › Date = 2026-05-04
 valeur: Événements › Destinataires des éditions = PART_F
 resultat: fait
 contient: 1 édition en file
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 3801_L38LTR|EVT_PROC|PART_F|BETA LOT 38|2027J38101 2027P38001
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 3801_L38LTR|EVT_PROC|PART_F|BETA LOT 38|2027J38101 2027P38001
 ---
 # 38-6. « Code barre » : le seul code barre a coller sur la piece, pour un code qui n'en porte pas d'office (RIG_DEV : CONVARA, VCONFP, NGFRJ, PVAUDPC).
 geste: Enregistrer
@@ -836,7 +836,7 @@ valeur: Événements › Date = 2026-05-04
 valeur: Événements › Destinataires des éditions = Code barre
 resultat: fait
 contient: 1 édition en file
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 3801_CODE_BARRE|EVT_PROC|-|Document interne|2027J38101 2027P38001
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 3801_CODE_BARRE|EVT_PROC|-|Document interne|2027J38101 2027P38001
 ---
 # 38-7. Refus : un destinataire hors de la liste de l'affaire ; rien n'est ecrit.
 geste: Enregistrer
@@ -857,7 +857,7 @@ valeur: Événements › Événements de la procédure = L38PRO 04/05/2026
 resultat: fait
 contient: l'évènement L38PRO du 04/05/2026 de 2027P38001
 controle: SELECT CONCAT(CodeFonction, '|', Etat, '|', NumeroIndicatif, '|', Numeros, '|', (SELECT STRING_AGG(Nature, '+') WITHIN GROUP (ORDER BY Nature) FROM jeu.DemandeObjet WHERE IdDemande = (SELECT MAX(Id) FROM rcs.DemandeLiee))) FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee) => MPC|V|2027J38101|2027J38101 2027P38001 2027P38001|Evenement+Instance+Procedure
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 3801_L38LTR|EVT_PROC|PART_D|ALPHA LOT 38|2027J38101 2027P38001 / 3801_L38LTR|EVT_PROC|PART_F|BETA LOT 38|2027J38101 2027P38001 / 3801_L38PRV|PROC_COLL|PC|PROCEDURE DU LOT 38|2027P38001
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 3801_L38LTR|EVT_PROC|PART_D|ALPHA LOT 38|2027J38101 2027P38001 / 3801_L38LTR|EVT_PROC|PART_F|BETA LOT 38|2027J38101 2027P38001 / 3801_L38PRV|PROC_COLL|PC|PROCEDURE DU LOT 38|2027P38001
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1338001 AND EVNPR_CODE_EVE_PRO = 'L38PRO' AND EVNPR_SURVENU = 1 => 1
 ---
 # 38-9. Refus : un evenement de la procedure sur la meme affaire ouverte SEULE (sans « @MPC »).
@@ -874,7 +874,7 @@ valeur: Courrier › Pièces à envoyer = 1338901 ; PART_D ; PART_F
 valeur: Courrier › Pièces à envoyer = 1338902 ; DI
 resultat: fait
 contient: 2 pièces numérisées de l'affaire dans la liste des éditions (3 destinataires)
-controle: SELECT STRING_AGG(CONCAT(DMNED_LIBELLE_DOCUMENT, '|', DMNED_VALEUR_ID_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_TYPE_DESTINATAIRE, '|', CAST(DMNED_IMPRESSION AS int), '|', CAST(DMNED_RECTO_VERSO AS int), '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 2027J38101-REQUETE|1338901|PART_D|LIBRE|1|1|2027J38101 / 2027J38101-REQUETE|1338901|PART_F|LIBRE|1|1|2027J38101 / 2027P38001-DCP|1338902|-|LIBRE|1|1|-
+controle: SELECT STRING_AGG(CONCAT(DMNED_LIBELLE_DOCUMENT, '|', DMNED_VALEUR_ID_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_TYPE_DESTINATAIRE, '|', CAST(DMNED_IMPRESSION AS int), '|', CAST(DMNED_RECTO_VERSO AS int), '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => 2027J38101-REQUETE|1338901|PART_D|LIBRE|1|1|2027J38101 / 2027J38101-REQUETE|1338901|PART_F|LIBRE|1|1|2027J38101 / 2027P38001-DCP|1338902|-|LIBRE|1|1|-
 ---
 # 38-11. Refus : la piece d'une AUTRE affaire.
 geste: Enregistrer
@@ -904,7 +904,7 @@ resultat: fait
 # 45,20 et les 7,26 que 38-12 a tarifes : la facture finale de l'affaire les reprend.
 contient: 52,46 € TTC
 controle: SELECT STRING_AGG(CONCAT(fac.LigneFacture.CodeArticle, ' x', fac.LigneFacture.Quantite, ' ', CASE WHEN ISNULL(fac.LigneFacture.NumeroFacture, '') = '' THEN 'sans facture' ELSE 'facture' END), ', ') WITHIN GROUP (ORDER BY fac.LigneFacture.Id) FROM fac.LigneFacture WHERE fac.LigneFacture.NumeroDemande = (SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(Id) FROM rcs.DemandeLiee)) => 834 x1 facture
-controle: SELECT CONCAT(DMNED_CODE_MAQUETTE, '|', CAST(DMNED_IMPRESSION AS int), '|', DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-')) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => FACT_3_IMP|0|compta@banc.example|-
+controle: SELECT CONCAT(DMNED_CODE_MAQUETTE, '|', CAST(DMNED_IMPRESSION AS int), '|', DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-')) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => FACT_3_IMP|0|compta@banc.example|-
 ---
 # 38-14. En MPC, le client divers d'une partie : l'edition va a la partie (OPE_FACTU_JUD.cs:466-477).
 geste: Enregistrer
@@ -912,7 +912,7 @@ ids: 1338101@MPC
 valeur: Facturation › Client à facturer = L38DIV
 valeur: Facturation › Articles = 834 · débours : 45,20
 resultat: fait
-controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => FACT_3_IMP|INSTANCE|PART_D|ALPHA LOT 38|2027J38101
+controle: SELECT STRING_AGG(CONCAT(DMNED_CODE_MAQUETTE, '|', DMNED_CODE_ENTITE_SOURCE, '|', ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '-'), '|', DMNED_DESIGNATION_DESTINATAIRE, '|', ISNULL(DMNED_LES_NUMEROS, '-')), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee) => FACT_3_IMP|INSTANCE|PART_D|ALPHA LOT 38|2027J38101
 ---
 # 38-15. Refus : un debours illisible.
 geste: Enregistrer

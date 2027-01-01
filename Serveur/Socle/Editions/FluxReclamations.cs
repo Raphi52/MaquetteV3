@@ -241,8 +241,8 @@ internal static partial class FluxEditionsRcs
     /// <summary>INFO_DESTINATAIRE : celui de l'edition ; null si elle n'en porte pas (ce que DemandeEdition.CreateInfoDestinataire en ferait est alors pris dans l'edition).</summary>
     private static async Task<Dictionary<string, object?>?> DestinataireLotUnAsync(SqlConnection cn, ModelesLotUn.Edition e, CancellationToken ct)
         => e.IdDestinataire is { } idDest ? await FluxModelesHtml.LigneAsync(cn, """
-            SELECT INFDS_REFERENCES_CLIENT AS Refs, INFDS_CIVILITE AS Civilite, INFDS_ALATTENTION AS Attention, INFDS_BLOC_ADRESSE AS Bloc, INFDS_ID_ADRBS AS IdAdresse, INFDS_ID_CLIEN AS IdClient
-            FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_INFDS = @i
+            SELECT ReferencesClient AS Refs, Civilite AS Civilite, Attention AS Attention, BlocAdresse AS Bloc, IdAdresse AS IdAdresse, IdClient AS IdClient
+            FROM edi.DestinataireEdition WHERE Id = @i
             """, ct, ("@i", idDest)) : null;
 
     /// <summary>L'etape « références » : celles du client, les notres, celles du dossier (s'il y en a un), l'interlocuteur.</summary>

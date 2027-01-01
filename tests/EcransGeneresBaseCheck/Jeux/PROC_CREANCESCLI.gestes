@@ -9,7 +9,7 @@ valeur: Client = FIMPD
 valeur: Montant minimum = 5
 resultat: fait
 contient: (Rompu : 5) : 3 factures, 180,00 € restant dû, placé dans la file des éditions.
-controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%"Expresso_RelFactImpayRecap.rpt"%' AND DMNED_PARAMETRE_GENERATION LIKE '%Etat des créances client divers entre le %' AND DMNED_PARAMETRE_GENERATION LIKE '%FIMPF10%' AND DMNED_PARAMETRE_GENERATION LIKE '%FIMPF9%' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CREANCESCLI' ORDER BY DMNED_ID_DMNED DESC => oui
+controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%"Expresso_RelFactImpayRecap.rpt"%' AND DMNED_PARAMETRE_GENERATION LIKE '%Etat des créances client divers entre le %' AND DMNED_PARAMETRE_GENERATION LIKE '%FIMPF10%' AND DMNED_PARAMETRE_GENERATION LIKE '%FIMPF9%' THEN 'oui' ELSE 'non' END FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'CREANCESCLI' ORDER BY DMNED_ID_DMNED DESC => oui
 controle: SELECT STRING_AGG(CONCAT(NumeroFacture, '=', NiveauRelance), ',') WITHIN GROUP (ORDER BY NumeroFacture) FROM fac.Facture WHERE NumeroFacture IN ('FIMPF8', 'FIMPF9', 'FIMPF10') => FIMPF10=0,FIMPF8=3,FIMPF9=1
 ---
 # 2. « Avec montants détaillés » : la seule facture cochée (A_RELANCER = 1, :1718), l'autre état Crystal (:1736), le niveau 3 écrit « 4ème » (:1522).
@@ -20,7 +20,7 @@ valeur: Client = FIMPD
 valeur: Montant minimum = 5
 resultat: fait
 contient: (Rompu : 5) : 1 facture, 50,00 € restant dû, placé dans la file des éditions.
-controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%"Expresso_RelFactImpayRecapMontants.rpt"%' AND DMNED_PARAMETRE_GENERATION LIKE '%4ème%' AND DMNED_PARAMETRE_GENERATION NOT LIKE '%FIMPF10%' THEN 'oui' ELSE 'non' END FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'CREANCESCLI' ORDER BY DMNED_ID_DMNED DESC => oui
+controle: SELECT TOP (1) CASE WHEN DMNED_PARAMETRE_GENERATION LIKE '%"Expresso_RelFactImpayRecapMontants.rpt"%' AND DMNED_PARAMETRE_GENERATION LIKE '%4ème%' AND DMNED_PARAMETRE_GENERATION NOT LIKE '%FIMPF10%' THEN 'oui' ELSE 'non' END FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'CREANCESCLI' ORDER BY DMNED_ID_DMNED DESC => oui
 ---
 # 3. Recherche par numéro : le titre n'a pas de période (:1746). 40,00 et 25,00 € (la ventilation de 2099 ne compte pas).
 geste: Agir Visualiser

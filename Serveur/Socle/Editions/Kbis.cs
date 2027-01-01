@@ -387,9 +387,9 @@ public static class Kbis
     {
         string? numero;
         await using (var cmd = new SqlCommand("""
-            SELECT s.NumeroGestion FROM v2.DEMANDE_EDITION AS de
-            LEFT JOIN rcs.Dossier AS s ON de.DMNED_CODE_ENTITE_SOURCE = 'DOSSIER_RCS' AND s.Id = TRY_CONVERT(int, de.DMNED_VALEUR_ID_SOURCE)
-            WHERE de.DMNED_ID_DMNED = @e AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT s.NumeroGestion FROM edi.Edition AS de
+            LEFT JOIN rcs.Dossier AS s ON de.EntiteSource = 'DOSSIER_RCS' AND s.Id = TRY_CONVERT(int, de.ValeurSource)
+            WHERE de.Id = @e AND de.CodeMaquette = @m AND de.NumeroDocument IS NULL
             """, cn))
         {
             cmd.Parameters.AddWithValue("@e", idEdition);
@@ -412,10 +412,10 @@ public static class Kbis
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i.ToString(CultureInfo.InvariantCulture)}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de
-            JOIN rcs.Dossier AS s ON s.Id = TRY_CONVERT(int, de.DMNED_VALEUR_ID_SOURCE)
-            WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_CODE_MAQUETTE = @m AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
-              AND de.DMNED_CODE_ENTITE_SOURCE = 'DOSSIER_RCS'
+            SELECT de.Id FROM edi.Edition AS de
+            JOIN rcs.Dossier AS s ON s.Id = TRY_CONVERT(int, de.ValeurSource)
+            WHERE de.Id IN ({string.Join(", ", marques)}) AND de.CodeMaquette = @m AND de.NumeroDocument IS NULL
+              AND de.EntiteSource = 'DOSSIER_RCS'
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);

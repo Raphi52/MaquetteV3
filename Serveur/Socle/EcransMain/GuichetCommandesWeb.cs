@@ -410,7 +410,7 @@ public static class GuichetCommandesWeb
 
         // PreparerLesCommandesAsync : chaque dossier reçoit sa commande dans le groupement, puis ses informations saisies (S -> A).
         var greffe = await CodeGreffeAsync(geste, ct);
-        var operateur = await EcritureCommandesWeb.OperateurAsync(geste, ct);
+        var operateur = await DemandesRcs.CompteAsync(geste, ct);
         var compte = await DemandesRcs.CompteAsync(geste, ct);
         var requerant = Couper(Valeur(geste, RoutesGuichetCommandesWeb.ChampRequerant) ?? "", 255);
         for (var i = 0; i < dossiers.Count; i++)
@@ -664,17 +664,17 @@ public static class GuichetCommandesWeb
                 if (T("Pays").Length > 0 && T("Pays") != "FRA") bloc.Append('|').Append(T("Pays"));
                 valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
                 {
-                    ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_DATE_EN_TETE"] = geste.Maintenant, ["INFDS_CIVILITE"] = Vide(Couper(civilite, 7)),
-                    ["INFDS_NOM_DESTINATAIRE"] = Couper(Joindre(T("Nom"), T("Prenom")), 99), ["INFDS_FORMAT_NON_STRUCTURE"] = true,
-                    ["INFDS_BLOC_ADRESSE"] = Couper(bloc.ToString(), 799), ["INFDS_CLIENT"] = true,
-                    ["INFDS_REFERENCES_CLIENT"] = Vide(Couper(client.Reference?.Trim() ?? "", 35)), ["INFDS_ALATTENTION"] = Vide(Couper(client.Attention?.Trim() ?? "", 35)),
-                    ["INFDS_ID_ADRBS"] = Convert.ToInt32(r["IdAdresse"], CultureInfo.InvariantCulture), ["INFDS_ID_CLIEN"] = client.Id,
+                    ["Transmission"] = "IMP", ["DateEnTete"] = geste.Maintenant, ["Civilite"] = Vide(Couper(civilite, 7)),
+                    ["Nom"] = Couper(Joindre(T("Nom"), T("Prenom")), 99), ["EstAdresseLibre"] = true,
+                    ["BlocAdresse"] = Couper(bloc.ToString(), 799), ["EstClient"] = true,
+                    ["ReferencesClient"] = Vide(Couper(client.Reference?.Trim() ?? "", 35)), ["Attention"] = Vide(Couper(client.Attention?.Trim() ?? "", 35)),
+                    ["IdAdresse"] = Convert.ToInt32(r["IdAdresse"], CultureInfo.InvariantCulture), ["IdClient"] = client.Id,
                     // Les 4 385 destinataires REQUI de RIG_DEV du 01/01/2025 au 24/03/2026 : « P » sans type spécial, et le code postal à part
                     // (insertion_infodest, frmRechLET.cs:2926-2940).
-                    ["INFDS_TYPE_ADRESSE"] = Vide(special) ?? "P", ["INFDS_CODE_POSTAL"] = Vide(Couper(T("CodePostal"), 9)),
-                    ["INFDS_BOITE_POSTALE"] = Vide(T("BoitePostale")),
+                    ["TypeAdresse"] = Vide(special) ?? "P", ["CodePostal"] = Vide(Couper(T("CodePostal"), 9)),
+                    ["BoitePostale"] = Vide(T("BoitePostale")),
                     // Les DEFAULT de RIG_DEV (INFO_DESTINATAIRE), que la base V3 ne recopie pas (EcritureCommandesWeb.DestinataireAsync).
-                    ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false,
+                    ["EstPret"] = false, ["EstTransmis"] = false,
                 };
             }
         bool toque;
@@ -686,9 +686,9 @@ public static class GuichetCommandesWeb
             """, ct, new SqlParameter("@c", client.Id)))
             toque = await r.ReadAsync(ct) && r.GetBoolean(0);
         if (valeurs is null) return (null, toque);
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct);
-        var id = await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS",
-            valeurs.Where(v => v.Key == "INFDS_TRANSMISSION" || presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var presentes = await EditionsV2.ColonnesAsync(geste, "edi.DestinataireEdition", ct);
+        var id = await geste.InsererAsync("edi.DestinataireEdition", "Id",
+            valeurs.Where(v => v.Key == "Transmission" || presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         return (id, toque);
     }
 

@@ -220,21 +220,21 @@ public static class ModelesLotUn
     /// <summary>Une demande d'edition RIG_LOT_UN de la base V3 ; <paramref name="schema"/> « dbo » : la meme ligne dans RIG_DEV (le banc).</summary>
     public static async Task<Edition?> EditionAsync(SqlConnection cn, int id, CancellationToken ct, string schema = "v2")
     {
-        if (schema is not ("v2" or "dbo")) throw new ArgumentException("schema v2 ou dbo", nameof(schema));
+        var ligne = schema == "dbo" ? "(SELECT LGEDT_ID_LGEDT AS Id, LGEDT_ID_INFDS AS IdDestinataire FROM dbo.LIGNE_EDITION)" : "edi.LigneEdition";
         if (await FluxModelesHtml.LigneAsync(cn, $"""
-                SELECT DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
-                       CONVERT(nvarchar(max), DMNED_BLOC_ADRESSE_DESTINATAIRE) AS Bloc,
-                       ISNULL(DMNED_ID_INFDS, (SELECT l.LGEDT_ID_INFDS FROM {schema}.LIGNE_EDITION AS l WHERE l.LGEDT_ID_LGEDT = DMNED_ID_LGEDT)) AS Destinataire, CONVERT(nvarchar(max), DMNED_OBSERVATION) AS Observation,
-                       CONVERT(varchar(64), DMNED_NUM_DOCUMENT_EDITION) AS Document, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) AS Parametres
-                FROM {schema}.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id AND DMNED_TYPE_GENERATION = '{TypeGeneration}'
+                SELECT IdDemande, CodeMaquette, LibelleDocument, NomDestinataire,
+                       CONVERT(nvarchar(max), BlocAdresse) AS Bloc,
+                       ISNULL(e.IdDestinataire, (SELECT l.IdDestinataire FROM {ligne} AS l WHERE l.Id = e.IdLigneEdition)) AS Destinataire, CONVERT(nvarchar(max), Observation) AS Observation,
+                       CONVERT(varchar(64), NumeroDocument) AS Document, CONVERT(nvarchar(max), Parametres) AS Parametres
+                FROM {MoteurModelesHtml.SourceEditions(schema)} AS e WHERE e.Id = @id AND TypeGeneration = '{TypeGeneration}'
                 """, ct, ("@id", id)) is not { } e) return null;
         string V(string c) => FluxModelesHtml.Texte(e[c]).Trim();
         // La demande : DMNED_ID_DMND, a defaut celle du parametre NUM_DEMANDE (PlugIn_G_RIG_LOT_UN.Generer).
-        var demande = e["DMNED_ID_DMND"] as int?;
+        var demande = e["IdDemande"] as int?;
         if (demande is null && MoteurModelesHtml.ListeParametres(V("Parametres")).GetValueOrDefault("NUM_DEMANDE") is { Length: > 0 } numero)
             demande = (await FluxModelesHtml.LigneAsync(cn, schema == "dbo" ? "SELECT DMND_ID_DMND AS Id FROM dbo.DEMANDE WHERE DMND_NUM_DEMANDE = @n" : "SELECT Id FROM rcs.Demande WHERE NumeroDemande = @n", ct, ("@n", numero)))?["Id"] as int?;
         return demande is not { } d ? null
-            : new Edition(id, d, V("DMNED_CODE_MAQUETTE"), V("DMNED_LIBELLE_DOCUMENT"), V("DMNED_DESIGNATION_DESTINATAIRE"), V("Bloc"), e["Destinataire"] as int?,
+            : new Edition(id, d, V("CodeMaquette"), V("LibelleDocument"), V("NomDestinataire"), V("Bloc"), e["Destinataire"] as int?,
                           V("Observation"), V("Document") is { Length: > 0 } n ? n : null);
     }
 
@@ -264,9 +264,9 @@ public static class ModelesLotUn
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS d
-            WHERE d.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND d.DMNED_NUM_DOCUMENT_EDITION IS NULL AND d.DMNED_TYPE_GENERATION = '{TypeGeneration}'
-              AND EXISTS (SELECT 1 FROM edi.ModeleLotUn AS m WHERE m.Code = d.DMNED_CODE_MAQUETTE)
+            SELECT Id FROM edi.Edition AS d
+            WHERE d.Id IN ({string.Join(", ", marques)}) AND d.NumeroDocument IS NULL AND d.TypeGeneration = '{TypeGeneration}'
+              AND EXISTS (SELECT 1 FROM edi.ModeleLotUn AS m WHERE m.Code = d.CodeMaquette)
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);

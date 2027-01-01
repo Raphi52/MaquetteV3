@@ -64,14 +64,14 @@ internal static class OrganesEtapePcV2
         var porteur = p.Pc ? "PRCLL" : "PREVE";
         var organes = new List<Organe>();
         var juges = $"""
-            SELECT ej.Id AS Id, ej.FonctionOrgane AS Fonction, j.Abrege AS Abrege, ej.EstMissionTerminee AS FinMission, ej.DateDebut AS DateDebut,
-                   ej.DateFin AS DateFin, ej.Ordre AS Ordre
+            SELECT ej.Id, ej.FonctionOrgane AS Fonction, j.Abrege, ej.EstMissionTerminee AS FinMission, ej.DateDebut,
+                   ej.DateFin, ej.Ordre
             FROM pcol.JugeDesigne AS ej JOIN pcol.Juge AS j ON j.Id = ej.IdMagistrat
             WHERE ej.{OrganesPc.Porteur(porteur)} = @id ORDER BY ej.FonctionOrgane, ej.Ordre, ej.Id
             """;
         var mandataires = $"""
-            SELECT g.Id AS Id, g.FonctionOrgane AS Fonction, m.Abrege AS Abrege, g.TypeMission AS Mission,
-                   g.EstMissionTerminee AS FinMission, g.DateDebut AS DateDebut, g.DateFin AS DateFin, g.Ordre AS Ordre
+            SELECT g.Id, g.FonctionOrgane AS Fonction, m.Abrege, g.TypeMission AS Mission,
+                   g.EstMissionTerminee AS FinMission, g.DateDebut, g.DateFin, g.Ordre
             FROM pcol.MandataireDesigne AS g JOIN pcol.MandataireNomme AS m ON m.Id = g.IdMandataireJudiciaire
             WHERE g.{OrganesPc.Porteur(porteur)} = @id ORDER BY g.FonctionOrgane, g.Ordre, g.Id
             """;

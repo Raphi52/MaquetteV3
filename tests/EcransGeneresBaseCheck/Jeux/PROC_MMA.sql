@@ -124,7 +124,7 @@ UPDATE jeu.TypeAffaireV2 SET R_CODEAFFAIR_TYPE_DECISION_OUI = ''OPCHJ6*'', R_COD
 WHERE R_CODEAFFAIR_VALEUR = ''OPCHJ20'';
 UPDATE jeu.TypeDecisionV2 SET R_TYPEDECISI_NATURE_DOC_GED = ''ORDO'', R_TYPEDECISI_NOM_DEPOSANT_GED = ''Greffe du tribunal''
 WHERE R_TYPEDECISI_VALEUR = ''OPCHJ6'';
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION) VALUES
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION) VALUES
     (''ORDO_CHJCM6'', ''Ordonnance de changement de juge-commissaire'', ''FUSION_RIG'');
 -- Les series de l''ordonnance, a la structure de RIG_DEV (num.Compteur de la copie de dev, lu le 28/11/2026) : role JROP6 (celle de
 -- JROP : annee sur 4, « OP », 5 chiffres), repertoire general JGAFF (annee sur 4, 6 chiffres). Les numeros sont ceux de l''annee de
@@ -140,8 +140,8 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''JGAFF'' AND Annee = 202
 -- La lettre de mise en attente d''une inscription (LOT2_ATTENTE_INS, PROC_INSCRIPTION_GENERIQUE.cs:646-651), aux colonnes de RIG_DEV
 -- (PARAMETRE_EDITION lue le 04/12/2026) ; les lettres de reclamation, de refus et la facture sont de PROC_CINS.sql, LRAR_RCS de PROC_DCA.sql.
 EXEC sp_executesql N'
-IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_ATTENTE_INS'')
-    INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
+IF NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = ''LOT2_ATTENTE_INS'')
+    INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
         PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE) VALUES
         (''LOT2_ATTENTE_INS'', ''Lettre de mise en attente - inscriptions'', ''Lettre de mise en attente - inscriptions'', ''LOT2_ATTENTE_INS'', ''FUSION_RIG'',
          ''ALL_INSCRIPTIONS_LOT2'', 1, 1, ''INSCRIPTION'');';
@@ -190,8 +190,8 @@ INSERT INTO fac.CorrespondanceArticle (Id, CodeArticleRemplace, CodeArticle, Dat
     (3600513, ''24-98'', ''26-98'', ''20260302'', ''R-327'', 6), (3600514, ''24-101'', ''26-101'', ''20260302'', ''R-330'', 6);
 SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 
-IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_CMMA_1_IMP'')
-    INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
+IF NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = ''LOT2_CMMA_1_IMP'')
+    INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
         PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE) VALUES
         (''LOT2_CMMA_1_IMP'', ''certificat de mention en marge'', ''certificat de mention en marge'', ''LOT2_CMMA_1_IMP'', ''FUSION_RIG'',
          ''ALL_INSCRIPTIONS_LOT2'', 1, 0, ''INSCRIPTION'');';
@@ -323,7 +323,7 @@ SET IDENTITY_INSERT rcs.FormaliteSurete OFF;';
 -- certificat de depot (regroupement R-327 : 16-98 -> 18-98 -> 21-98 -> 24-98 en 2025), la serie EFA 2025 du nantissement N (valeur de banc, lettre A,
 -- comme EWA dans PROC_CINS.sql) et le certificat de transfert de warrant (LOT2_CERTI_TRANSF_WA).
 EXEC sp_executesql N'
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS,
     PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_ENTITE_SOURCE)
 SELECT v.Code, v.Libelle, v.Document, v.Code, ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'', v.RectoVerso, v.Avant, ''INSCRIPTION'' FROM (VALUES
     (''LOT2_CINPI_2_IMP'', ''Certificat d''''inscription'', ''Certificat d''''inscription'', 0, 1),
@@ -331,7 +331,7 @@ SELECT v.Code, v.Libelle, v.Document, v.Code, ''FUSION_RIG'', ''ALL_INSCRIPTIONS
     (''LOT2_ARECLAE_4_IMP'', ''lettre de rclamation sans rejet'', ''lettre de réclamation sans rejet'', 0, 0),
     (''LOT2_REQMMA_1_IMP'', ''certificat de dépôt annexé au bordereau '', ''réquisition de mention en marge'', 0, 0),
     (''LOT2_CERTI_TRANSF_WA'', ''certificat de transfert de WA'', ''certificat de transfert de WA'', 1, 0)) AS v (Code, Libelle, Document, RectoVerso, Avant)
-WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS p WHERE p.PRMED_CODE = v.Code);
+WHERE NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 AS p WHERE p.PRMED_CODE = v.Code);
 
 SET IDENTITY_INSERT fac.Article ON;
 INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES

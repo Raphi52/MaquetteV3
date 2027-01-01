@@ -56,7 +56,7 @@ resultat: fait
 contient: frais tarifés
 controle: SELECT COUNT(*) FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => 0
 controle: SELECT STRING_AGG(CONCAT(ar.CodeArticle, ':', ISNULL(ar.NumeroFacture, 'tarife')), ',') WITHIN GROUP (ORDER BY ar.Id) FROM fac.LigneFacture AS ar JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = ar.NumeroDemande WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => 801:tarife,822:tarife
-controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => LOT2_ENVOI_FORMA_RCS,LOT2_CDAS_CERTIF_DEP,CDAS_2_IMP,KBIS17
+controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => LOT2_ENVOI_FORMA_RCS,LOT2_CDAS_CERTIF_DEP,CDAS_2_IMP,KBIS17
 ---
 # 4. « Tarifer » sur une RECLAMATION : elle n'a pas de tableau de facturation (MetierFacture = _IsFacturerRefus, PROC_DAS.cs:186-189) -- le
 #    champ en rouge, rien d'ecrit. Jumeau : bloc 5, « Tarifer » sur un refus facture.
@@ -92,7 +92,7 @@ valeur: Facturation › Mode de facturation = Tarifer
 resultat: fait
 contient: frais tarifés
 controle: SELECT CONCAT(d.Etat, '|', CONVERT(int, d.EstFacturee), '|', (SELECT COUNT(*) FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => O|1|0
-controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => LOT2_ARECLARET_24
+controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => LOT2_ARECLARET_24
 controle: SELECT COUNT(*) FROM fac.FraisAFacturer WHERE fac.FraisAFacturer.IdDemande = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS') => 0
 ---
 # 6. LES FRAIS ENVOYES A L'INPI (lot 23 du plan-30d57fd7 ; OPE_EVT_ATTENDU.cs:40-64) ne vont qu'avec une reclamation ou un refus : au depot enregistre, le champ est rouge. Jumeau : bloc 7.
@@ -123,4 +123,4 @@ valeur: Réclamation ou refus › Frais de réclamation = 1,24
 resultat: fait
 controle: SELECT STRING_AGG(CONCAT(m.Ordre, ':', m.Motif), ',') WITHIN GROUP (ORDER BY m.Ordre) FROM rcs.ReclamationMotif AS m JOIN rcs.Reclamation AS e ON e.Id = m.IdReclamation WHERE e.IdDemande = 2637101 => 1:LIB15,2:LIB23
 controle: SELECT CONCAT(CAST(MAX(e.FraisReclamation) AS decimal(9,2)), '|', CAST(MAX(t.FraisReclamation) AS decimal(9,2))) FROM rcs.ReclamationSuite AS t JOIN rcs.Reclamation AS e ON e.Id = t.IdReclamation WHERE e.IdDemande = 2637101 => 1.24|1.24
-controle: SELECT CONCAT(MIN(m.DMEEE_TYPE), '|', MIN(m.DMEEE_TO), '|', COUNT(m.DMEEE_DATE_ENVOI), ' envoyé') FROM v2.DEMANDE_EDITION_EMAIL AS m JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = m.DMEEE_ID_DMNED WHERE e.DMNED_ID_DMND = 2637101 => LOT23DAS|depot.lot23@exemple.fr|0 envoyé
+controle: SELECT CONCAT(MIN(m.DMEEE_TYPE), '|', MIN(m.DMEEE_TO), '|', COUNT(m.DMEEE_DATE_ENVOI), ' envoyé') FROM jeu.CourrielPrepareV2 AS m JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_ID_DMNED = m.DMEEE_ID_DMNED WHERE e.DMNED_ID_DMND = 2637101 => LOT23DAS|depot.lot23@exemple.fr|0 envoyé

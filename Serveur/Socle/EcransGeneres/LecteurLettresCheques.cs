@@ -446,7 +446,7 @@ internal sealed class LecteurLettresChequesComptes : IRechercheEcran
             FROM fac.ClientNomme AS c
             CROSS APPLY (SELECT TOP (1) ca.LigneAdresse, ca.SuiteAdresse, ca.CodePostal, ca.Localite FROM fac.AdresseDeClient AS ca
                          WHERE ca.IdClient = c.Id AND ca.ParDefaut = 1 ORDER BY ca.Id) AS ad
-            OUTER APPLY (SELECT TOP (1) cs.DateSolde AS DateSolde, cs.Montant AS Montant FROM fac.SoldeClient AS cs
+            OUTER APPLY (SELECT TOP (1) cs.DateSolde, cs.Montant FROM fac.SoldeClient AS cs
                          WHERE cs.IdClient = c.Id ORDER BY cs.DateSolde DESC) AS so
             OUTER APPLY (SELECT SUM(v.Montant) AS Total FROM fac.Ventilation AS v
                          WHERE v.IdClient = c.Id AND v.DateVentilation >= CAST(CAST(so.DateSolde AS date) AS datetime)) AS pv

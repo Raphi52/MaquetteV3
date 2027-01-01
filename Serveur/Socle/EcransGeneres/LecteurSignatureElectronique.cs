@@ -107,9 +107,9 @@ internal sealed class LecteurSignatureElectronique : IRechercheEcran
                    ISNULL(dd.DCMDS_POUR_LE_PRESIDENT, 0) AS JugeRemplacant, ISNULL(d.NumeroOrdre, 1) AS NumOrdre,
                    (SELECT COUNT(*) FROM v2.VIDIGED_INDEX AS gd WHERE gd.VGIDX_ID_DCJDC = d.Id) AS DocumentsGed,
                    COALESCE(jr.Prenom, jd.Prenom, '') + ' ' + COALESCE(jr.Patronyme, jd.Patronyme, '') AS PrenomNomJuge,
-                   (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = d.NumeroSource AND e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE'
-                      AND e.DMNED_CODE_MAQUETTE NOT LIKE '%[_]CODE[_]BARRE[_]DJ') AS EditionsHorsReda,
-                   (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_VALEUR_ID_SOURCE = CAST(d.Id AS varchar(40)) AND e.DMNED_TYPE_DOCUMENT = 'JGTM') AS EditionsReda,
+                   (SELECT COUNT(*) FROM edi.Edition AS e WHERE e.ValeurSource = d.NumeroSource AND e.EntiteSource = 'DECI_JUDICIAIRE'
+                      AND e.CodeMaquette NOT LIKE '%[_]CODE[_]BARRE[_]DJ') AS EditionsHorsReda,
+                   (SELECT COUNT(*) FROM edi.Edition AS e WHERE e.ValeurSource = CAST(d.Id AS varchar(40)) AND e.TypeDocument = 'JGTM') AS EditionsReda,
                    CASE WHEN o.OODDS_ETAT IN ('SIGNE_JUGE', 'EN_COURS_GREFFIER', 'SIGNE_GREFFIER') THEN 1 ELSE 0 END AS Onglet /*tri*/
             FROM pcol.Decision AS d
             JOIN pcol.Instance AS i ON i.Id = d.IdInstance

@@ -233,7 +233,7 @@ internal static partial class Programme
         if (MoteurModelesHtml.NonRepris(m) is { } non) return Rien(non);
         var ids = new List<(int Id, int? Demande, DateTime? Creee)>();
         await using (var cmd = new SqlCommand("""
-            SELECT TOP (40) DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_DATE_CREATION FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = @m AND DMNED_CODE_PROCESSUS = @p ORDER BY DMNED_ID_DMNED DESC
+            SELECT TOP (40) Id, IdDemande, CreeLe FROM edi.Edition WHERE CodeMaquette = @m AND CodeProcessus = @p ORDER BY Id DESC
             """, v3))
         {
             cmd.Parameters.AddWithValue("@m", modele.Code);

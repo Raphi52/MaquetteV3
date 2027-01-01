@@ -7,7 +7,7 @@ Lot AMI_BANC9 | 1 document · 1 à ne pas imprimer · ouvert le {J-2} · aucune 
 Lot AMI_BANC9 | 1 document · ouvert le {J-1} · imprimante « Imprimante Amitel » · groupe BANC9-G07 | Lots ouverts | AFaire | []
 # Le detail des lots ouverts, document par document (GroupeImpression._loadDemandeEdition, :102-107 ; DataGridViewListeLot._FillRow,
 # :119-140), dans l'ordre des lots puis des groupes : 2000304 (DMNED_IMPRESSION = 0 : barre, « Ne pas imprimer », :132-139) dans le groupe
-# sans imprimante ; 1900404 dans BANC9-G07, a imprimer (« À clôturer », l'imprimante de son lot). Ecartes : les editions des groupes BANC9_*
+# sans imprimante, son nombre d'exemplaires celui de RIG v2 quand rien ne le dit, 1 ; 1900404 dans BANC9-G07, a imprimer (« À clôturer », l'imprimante de son lot). Ecartes : les editions des groupes BANC9_*
 # des lots invisibles (PROC_RELANCELOT.sql : 1900401, 1900403...) ; jumeau : 1900404, du lot visible. Ni destinataire, ni date, ni demande
 # dans ces jeux : les precisions n'en disent rien.
 # ETAT D'UN DOCUMENT : jamais fige. RIG v2 barre et retablit un document de tout lot ouvert, sans regarder l'imprimante
@@ -15,5 +15,5 @@ Lot AMI_BANC9 | 1 document · ouvert le {J-1} · imprimante « Imprimante Amitel
 # (web/src/ecrans/formes/commun.tsx:78, figee). Donc : barre = EnCours « Ne pas imprimer » (2000304, lot SANS imprimante : ce document
 # rendait « Rejetee », sans case : « Remettre à l'impression » etait injouable a l'ecran, constate le 27/11/2026) ; a imprimer = AFaire,
 # meme dans un lot sans imprimante (seule la cloture l'exige, ligne du lot).
-Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE · ne pas imprimer | Documents des lots | EnCours | []
-Courrier Amitel du banc 9 | Lot AMI_BANC9 | Documents des lots | AFaire | []
+Courrier différé du banc 10 | Lot AMI_BANC9 · adresse 12 RUE du Lot 38000 GRENOBLE · 1 exemplaire · ne pas imprimer | Documents des lots | EnCours | []
+Courrier Amitel du banc 9 | Lot AMI_BANC9 · 1 exemplaire | Documents des lots | AFaire | []

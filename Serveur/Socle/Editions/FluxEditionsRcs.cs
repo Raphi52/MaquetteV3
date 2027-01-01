@@ -258,8 +258,8 @@ internal static partial class FluxEditionsRcs
                 ? FluxModelesHtml.Texte(u["Abrege"])
                 : PremieresMajuscules(FluxModelesHtml.Texte(u["Prenom"])) + " " + FluxModelesHtml.Texte(u["Nom"]);
         etape.Operation("interlocuteur").Ult("'Votre interlocuteur :'", "Votre interlocuteur :").Ult("interlocuteur", interlocuteur);
-        var mode = await FluxModelesHtml.LigneAsync(cn, "SELECT DMNED_MODE_ENVOI FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @e", ct, ("@e", e.Id));
-        etape.Operation("Edition").Ult("ModeEnvoi", FluxInscriptions.ModeEnvoi(mode?["DMNED_MODE_ENVOI"] is { } m and not DBNull ? Convert.ToInt32(m, FluxModelesHtml.Fr) : null));
+        var mode = await FluxModelesHtml.LigneAsync(cn, "SELECT ModeEnvoi AS ModeEnvoi FROM edi.Edition WHERE Id = @e", ct, ("@e", e.Id));
+        etape.Operation("Edition").Ult("ModeEnvoi", FluxInscriptions.ModeEnvoi(mode?["ModeEnvoi"] is { } m and not DBNull ? Convert.ToInt32(m, FluxModelesHtml.Fr) : null));
     }
 
     /// <summary>Le type « @p » d'une demande : son libelle d'edition, puis son libelle.</summary>
@@ -278,16 +278,16 @@ internal static partial class FluxEditionsRcs
         // PieceJointe : les autres editions de la demande et de ses filles, du meme groupe d'impression, hors document interne et reclamation,
         // imprimees ou envoyees par courriel (sauf DCA ou DAS dematerialises).
         await using var cmd = new SqlCommand("""
-            SELECT de.DMNED_ID_DMNED, ISNULL(de.DMNED_CODE_MAQUETTE, ''), ISNULL(m.MQTT_LIBELLE, de.DMNED_LIBELLE_DOCUMENT), de.DMNED_NOMBRE_EXEMPLAIRE,
-                   ISNULL(de.DMNED_IMPRESSION, 0), ISNULL(de.DMNED_ENVOI_PAR_MAIL, 0), ISNULL(de.DMNED_NATURE_EDITION, ''), ISNULL(dm.CodeFonction, ''),
-                   ISNULL(de.DMNED_NUM_GROUPE, ''), ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, ''),
+            SELECT de.Id, ISNULL(de.CodeMaquette, ''), ISNULL(m.MQTT_LIBELLE, de.LibelleDocument), de.NombreExemplaires,
+                   ISNULL(de.EstImprimee, 0), ISNULL(de.EstEnvoyeeParCourriel, 0), ISNULL(de.NatureEdition, ''), ISNULL(dm.CodeFonction, ''),
+                   ISNULL(de.NumeroGroupe, ''), ISNULL(de.NomDestinataire, ''),
                    (SELECT x.DateCloture FROM rcs.Action AS a JOIN rcs.Depot AS r ON r.Id = a.IdDepot
                     JOIN rcs.Exercice AS x ON x.Id = r.IdExercice WHERE a.Id = dm.IdAction) AS Cloture,
                    CASE WHEN dm.CodeFonction = 'DAS' AND EXISTS (SELECT 1 FROM v2.DEMAT_DAS AS das WHERE das.DMTDAS_ID_DMND = dm.Id) THEN 1 ELSE 0 END AS DasDemat
-            FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.DMNED_ID_DMND
-            LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.DMNED_CODE_MAQUETTE
-            WHERE de.DMNED_ID_DMND = @d OR dm.IdDemandeMere = @d
-            ORDER BY CASE WHEN de.DMNED_ID_DMND = @d THEN 0 ELSE 1 END, de.DMNED_ID_DMND, de.DMNED_ID_DMNED
+            FROM edi.Edition AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.IdDemande
+            LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.CodeMaquette
+            WHERE de.IdDemande = @d OR dm.IdDemandeMere = @d
+            ORDER BY CASE WHEN de.IdDemande = @d THEN 0 ELSE 1 END, de.IdDemande, de.Id
             """, cn);
         cmd.Parameters.AddWithValue("@d", d.Id);
         var groupe = e.Groupe;
