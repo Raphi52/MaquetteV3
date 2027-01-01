@@ -98,6 +98,7 @@ internal static partial class RejouerFormalite
             "FACTU_EDITEE" when p == "1" => "posee par la premiere impression de la facture (Facture.cs:848-871), pas par la validation",
             "AFFRE_LIBELLE" when p == $"Affaire créée le {jour:dd-MM-yyyy}" && q == $"Affaire créée le {DateTime.Today:dd-MM-yyyy}" => "le jour de la facture",
             "FACTU_DESIGNATION_FACTURATION" when p == "PM " + q => "la civilite du client a ete videe depuis (RIG_DEV), la V3 lit celle d'aujourd'hui",
+            "FACTU_CLIEN_SIREN" or "FACTU_CLIEN_TVA_INTRA" when p.Length == 0 && jour < new DateTime(2026, 11, 26) => "RIG v2 les reprend du client depuis le 26/11/2026",
             "FACTU_NUMERO_GED_DONNEES_XML" when p.Length == 0 && jour < new DateTime(2026, 3, 17) => "RIG v2 ne range le XML de ses factures que depuis mars 2026",
             _ => null,
         };

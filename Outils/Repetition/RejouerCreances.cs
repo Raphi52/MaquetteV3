@@ -89,12 +89,12 @@ internal static partial class RejouerFormalite
 
         // Les dossiers de la demande ; celui de l'evenement (2V) : une des deux convocations de la contestation. Laquelle ne se compare pas : RIG v2 le pose en fabriquant les courriers, et a editions
         // egales il a retenu l'une (6531368) ou l'autre (6531379) ; sur 433 premieres de lot depuis 2025, 289 fois celle du debiteur, 144 fois celle du creancier.
-        static string Lien(string schema, string evenements) => $"DSSDM_CODE_SEQUENCEUR, CASE WHEN DSSDM_CODE_SEQUENCEUR = '2V' THEN (SELECT LEFT(EVNPR_CODE_EVE_PRO, 7) FROM {evenements} WHERE EVNPR_ID_EVNPR = TRY_CONVERT(int, DSSDM_VALEUR_SEQUENCEUR)) END AS EVENEMENT_LIE FROM {schema}.DOSSIER_DEMANDE WHERE DSSDM_ID_DMND = @d";
+        static string Lien(string liens, string evenements) => $"DSSDM_CODE_SEQUENCEUR, CASE WHEN DSSDM_CODE_SEQUENCEUR = '2V' THEN (SELECT LEFT(EVNPR_CODE_EVE_PRO, 7) FROM {evenements} WHERE EVNPR_ID_EVNPR = TRY_CONVERT(int, DSSDM_VALEUR_SEQUENCEUR)) END AS EVENEMENT_LIE FROM {liens} WHERE DSSDM_ID_DMND = @d AND DSSDM_CODE_SEQUENCEUR IS NOT NULL";
         string[] rangs = ["CRNPC_NUM_ORDRE"]; // Le rang d'une creance est le nombre de creances de la procedure : celles arrivees depuis comptent.
         ecarts += await ComparerTablesAsync(v2, v3, d, neuve,
         [
             Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"),
-            Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = Lien("dbo", "dbo.EVENEMENT_PROCEDURE"), V3 = Lien("v2", Cote("EVENEMENT_PROCEDURE")) },
+            Meme("DOSSIER_DEMANDE", "", "DSSDM_CODE_SEQUENCEUR") with { V2 = Lien("dbo.DOSSIER_DEMANDE", "dbo.EVENEMENT_PROCEDURE"), V3 = Lien(Cote("DOSSIER_DEMANDE"), Cote("EVENEMENT_PROCEDURE")) },
             Meme("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"), Meme("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_CODE_ARTICLE"),
         ], jour, sortie);
         if (!contestee && !lot)
@@ -102,7 +102,8 @@ internal static partial class RejouerFormalite
             static string Montants(string p) => string.Join(" AND ", new[] { "ADMIS_PRIVI_ECHU", "ADMIS_PRIVI_NONECHU", "ADMIS_CHIRO_ECHU", "ADMIS_CHIRO_NONECHU" }.Select(m => $"ISNULL({p}{m}, 0) = ISNULL(t.CRTRA_{m}, 0)"));
             var avant = (await LireAsync(v2, $"""
                 SELECT TOP (1) c.*, x.* FROM dbo.CREANCE_TRANSITOIRE AS t JOIN dbo.PROCEDURE_COLLECTIVE AS p ON p.PRCLL_NUM_PC = t.CRTRA_NUM_PC JOIN dbo.CREANCE_PC AS c ON c.CRNPC_ID_PRCLL = p.PRCLL_ID_PRCLL
-                JOIN dbo.CREANCIER_PC AS x ON x.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE t.CRTRA_ID_CRTRA = @t AND LTRIM(RTRIM(x.CREPC_NOM)) = LTRIM(RTRIM(t.CRTRA_NOM_CR)) AND {Montants("c.CRNPC_")} ORDER BY c.CRNPC_ID_CRNPC
+                JOIN dbo.CREANCIER_PC AS x ON x.CREPC_ID_CREPC = c.CRNPC_ID_CREPC WHERE t.CRTRA_ID_CRTRA = @t AND LTRIM(RTRIM(x.CREPC_NOM)) = LTRIM(RTRIM(t.CRTRA_NOM_CR)) AND {Montants("c.CRNPC_")}
+                ORDER BY CASE WHEN ISNULL(c.CRNPC_ADMIS_CHIRO_PROVISIONNEL, 0) = ISNULL(t.CRTRA_ADMIS_CHIRO_PROVISIONNEL, 0) AND ISNULL(c.CRNPC_ADMIS_PRIVI_PROVISIONNEL, 0) = ISNULL(t.CRTRA_ADMIS_PRIVI_PROVISIONNEL, 0) THEN 0 ELSE 1 END, c.CRNPC_ID_CRNPC
                 """, ("@t", ids[0]))).SingleOrDefault();
             var apres = (await LireAsync(v3, "SELECT TOP (1) CREANCE_PC.*, n.IdMandataire AS CREPC_ID_MNDTR, n.IdAdresse AS CREPC_ID_ADRBS, n.Civilite AS CREPC_CIVILITE, n.Denomination AS CREPC_NOM, n.Siren AS CREPC_SIREN, n.ReferencesCreancier AS CREPC_REFERENCES, " +
                 "n.ReferencesMandataire AS CREPC_REFERENCES_MAND, n.ModePresentation AS CREPC_MODE_PRESENTATION FROM {CREANCE_PC} JOIN pcol.CreanceNommee AS n ON n.Id = CRNPC_ID_CRNPC WHERE CRNPC_ID_CRNPC > @c ORDER BY CRNPC_ID_CRNPC", ("@c", borne["c"]))).SingleOrDefault();
@@ -111,6 +112,9 @@ internal static partial class RejouerFormalite
             else
             {
                 foreach (var r in rangs) avant.Remove(r);
+                // La reference du mandataire ne passe au creancier que depuis octobre 2025 (RIG_DEV : vide 981 fois sur 981 d'octobre 2024 a septembre 2025, 3 fois sur 296 ensuite ; IntegrationCreances.cs:186).
+                if (jour < new DateTime(2025, 11, 1) && T(avant, "CREPC_REFERENCES_MAND").Length == 0 && T(apres, "CREPC_REFERENCES_MAND") == T(t, "CRTRA_REF_MAND") && avant.Remove("CREPC_REFERENCES_MAND"))
+                    sortie.WriteLine("  EXCUSE CREANCE_PC.CREPC_REFERENCES_MAND : RIG v2 ne recopie la reference du mandataire que depuis octobre 2025");
                 ecarts += await ComparerLignesAsync(v2, v3, jour, "CREANCE_PC", [avant], [apres], sortie);
             }
             var apresT = (await LireAsync(v3, "SELECT * FROM {CREANCE_TRANSITOIRE} WHERE CRTRA_ID_CRTRA = @t", ("@t", ids[0]))).Single();
@@ -126,8 +130,18 @@ internal static partial class RejouerFormalite
             {
                 // L'etat, la date de mise a jour et le repertoire suivent la vie de l'instance ; la jonction, la note aussi.
                 foreach (var c in i2.Keys.Where(c => c.Contains("ETAT", StringComparison.Ordinal) || c.Contains("DATE_MAJ", StringComparison.Ordinal) || c.Contains("EXPERIAN", StringComparison.Ordinal) || c.Contains("JONCTION", StringComparison.Ordinal) || c is "INSTN_NUM_REP_GENERAL" or "INSTN_NUM_ROLE").ToList()) i2.Remove(c);
+                // Le nom courant etait remplace par le creancier seul ; RIG v2 2026.6.6 garde le nom calcule, « creancier # debiteur » (IntegrationCreances.cs:235, :305).
+                if (T(i3, "INSTN_NOM_COURANT").StartsWith(T(i2, "INSTN_NOM_COURANT") + " # ", StringComparison.Ordinal) && i2.Remove("INSTN_NOM_COURANT"))
+                    sortie.WriteLine("  EXCUSE INSTANCE.INSTN_NOM_COURANT : RIG v2 garde « creancier # debiteur » depuis 2026.6.6");
                 ecarts += await ComparerLignesAsync(v2, v3, jour, "INSTANCE", [i2], [i3], sortie);
-                ecarts += await ComparerLignesAsync(v2, v3, jour, "PARTIE", await LireAsync(v2, "SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", i2["INSTN_ID_INSTN"])),
+                var parties = await LireAsync(v2, "SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", i2["INSTN_ID_INSTN"]));
+                // L'integration ne presente jamais le debiteur par un avocat (IntegrationCreances.cs:281 : le demandeur seul) ; RIG_DEV : les 508 debiteurs « RA » depuis 2025 ont un avocat constitue depuis.
+                foreach (var p in parties.Where(p => T(p, "PRT_QUALIF_PARTIE") == "F" && T(p, "PRT_MODE_PRESENTATION") == "RA" && T(p, "PRT_ID_MNDTR_POS").Length > 0))
+                {
+                    p.Remove("PRT_MODE_PRESENTATION");
+                    sortie.WriteLine("  EXCUSE PARTIE.PRT_MODE_PRESENTATION : l'avocat du debiteur s'est constitue apres l'integration");
+                }
+                ecarts += await ComparerLignesAsync(v2, v3, jour, "PARTIE", parties,
                     await LireAsync(v3, "SELECT * FROM {PARTIE} WHERE PRT_ID_INSTN = @i ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE", ("@i", i3["INSTN_ID_INSTN"])), sortie);
                 ecarts += await ComparerLignesAsync(v2, v3, jour, "EVENEMENT_PROCEDURE", await LireAsync(v2, "SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 AND CONVERT(date, EVNPR_DATE) = @j ORDER BY EVNPR_CODE_EVE_PRO", ("@i", i2["INSTN_ID_INSTN"]), ("@j", jour)),
                     await LireAsync(v3, "SELECT * FROM {EVENEMENT_PROCEDURE} WHERE EVNPR_ID_INSTN = @i AND EVNPR_SURVENU = 1 ORDER BY EVNPR_CODE_EVE_PRO", ("@i", i3["INSTN_ID_INSTN"])), sortie);

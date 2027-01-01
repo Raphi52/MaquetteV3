@@ -1650,9 +1650,11 @@ internal static class FacturationV2
         var prix = a.SansPrix ? 0 : article.PrixUnitaire;
         var bodacc = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "BO", ct) * a.Quantite;
         var inpi = (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "IN", ct) * a.Quantite;
-        var garde = a.TauxGarde || (a.TableauFacture && article.Type != "TI" && bodacc == 0 && inpi == 0);
-        var taux = prix == 0 && !garde ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
         var autre = a.Debours ?? (decimal)await ArticlesTarifaires.ChargeAsync(geste, article.Id, "DE", ct) * a.Quantite;
+        // Une facture faite a la main garde le taux d'un article a prix nul sans charge ni debours. Avec des debours, 0 : 556 lignes sur 556 dans RIG_DEV depuis 2025 (01/01/2027) ;
+        // les 20 % sont ceux des factures groupees du compte.
+        var garde = a.TauxGarde || (a.TableauFacture && article.Type != "TI" && bodacc == 0 && inpi == 0 && autre == 0);
+        var taux = prix == 0 && !garde ? 0 : await ArticlesTarifaires.TauxTvaAsync(geste, article.Id, ct);
         var ttc = decimal.Round(prix * a.Quantite * (decimal)(1 + taux / 100), 2, MidpointRounding.ToEven) + bodacc + inpi + autre;
         return new LigneTarifee(code, a.Quantite, a.Commentaire, a.NumDemande, article.Type, await LibelleAsync(geste, article.Id, ct),
                                 prix, taux, bodacc, inpi, autre, ttc) { DeboursLibre = a.Debours is not null };

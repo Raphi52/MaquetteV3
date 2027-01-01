@@ -241,6 +241,9 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
                         if (editions.Count > 0) dit.Add($"éditions : {string.Join(", ", editions)}");
                     }
                 }
+                // L'instance enregistree renumerote ses evenements (Instance.cs:484-506) : le retour passe avant la date limite, a venir. RIG_DEV : 2 638 retours sur 2 638 ont le rang 2 apres
+                // une injonction et sa date limite, jamais le 3.
+                await EvenementsProcedureV2.RenumeroterAsync(geste, instance, ct);
             }
             else if (npai is { Cessation: true })
             {

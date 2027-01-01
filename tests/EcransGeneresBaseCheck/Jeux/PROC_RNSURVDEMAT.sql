@@ -95,6 +95,7 @@ INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EV
     (1400451, 1400441, 1, ''INJSURV14'', DATEADD(DAY, -40, @aujourdhui), 1, 0, ''B14-INJ-1''),
     (1400452, 1400442, 1, ''INJSURV14'', DATEADD(DAY, -40, @aujourdhui), 1, 0, ''B14-INJ-2''),
     (1400453, 1400443, 1, ''INJSURV14'', DATEADD(DAY, -40, @aujourdhui), 1, 0, ''B14-INJ-3''),
+    (1400458, 1400442, 2, ''INJAVENIR'', NULL, 0, 0, ''B14-AVE-2''),
     (1400454, 1400444, 1, ''INJSURV14'', DATEADD(DAY, -40, @aujourdhui), 1, 0, ''B14-INJ-4''),
     (1400455, 1400444, 2, ''RETROLE14'', DATEADD(DAY, -10, @aujourdhui), 1, 0, ''B14-RET-4''),
     (1400457, 1400447, 1, ''INJSURV14'', DATEADD(DAY, -40, @aujourdhui), 1, 0, ''B14-INJ-7'');

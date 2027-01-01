@@ -64,7 +64,8 @@ internal static partial class RejouerFormalite
         {
             ecarts += await ComparerTablesAsync(v2, v3, d, neuve,
             [
-                Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"), Meme("DOSSIER_DEMANDE", "DSSDM_ID_DMND = @d", "DSSDM_CODE_SEQUENCEUR"),
+                // Le dossier lie (« R » dans la V3) : RIG v2 le pose dans la demande meme, depuis mars 2026.
+                Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"), Meme("DOSSIER_DEMANDE", "DSSDM_ID_DMND = @d AND DSSDM_CODE_SEQUENCEUR <> 'R'", "DSSDM_CODE_SEQUENCEUR"),
                 Meme("LRAR_INFOS", $"LRARI_NUM_LRAR = '{numeros[0]}'", "LRARI_NUM_LRAR"), Meme("EVENEMENT_PROCEDURE", retour, "EVNPR_ID_EVNPR"), Meme("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"),
             ], jour, sortie);
             ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie);
