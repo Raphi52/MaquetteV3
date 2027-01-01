@@ -29,7 +29,7 @@ public sealed class DomaineRejetsSerpent : IDomaineEcrans
             },
             Confirmations = new Dictionary<string, string> { ["Déclarer le rejet traité"] = "Confirmez-vous que ce rejet a été traité ? {lignes}" },
             Rang = 5,
-            Etats = [new("AFaire", "À traiter", "a-traiter"), new("Validee", "Traité", "validee")],
+            Etats = [new("AFaire", "À traiter", "a-traiter"), new("EnCours", "En cours", "en-attente"), new("Validee", "Traité", "validee")],
             Groupes = [Identifiee, NonIdentifiee],
             Sections =
             [
@@ -43,6 +43,9 @@ public sealed class DomaineRejetsSerpent : IDomaineEcrans
             [
                 new("ALPHA SERVICES · inscription 26990012", "07 - Rubrique obligatoire absente · rubrique PS IQ · SIREN 900 300 001 · compte rendu du 29/12/2026 · envoi n° 412 du 28/12/2026", Identifiee, "AFaire", []),
                 new("BÊTA INDUSTRIE", "12 - Code postal erroné · rubrique AA BM · SIREN 900 300 002 · compte rendu du 29/12/2026 · envoi n° 412 du 28/12/2026", NonIdentifiee, "AFaire", []),
+                new("DELTA TRANSPORTS · inscription 26990015", "07 - Rubrique obligatoire absente · rubrique PS IR · SIREN 900 300 004 · compte rendu du 29/12/2026 · envoi n° 412 du 28/12/2026", Identifiee, "AFaire", []),
+                new("EPSILON BOIS", "31 - Dossier refusé · rubrique AA · SIREN 900 300 005 · compte rendu du 22/12/2026 · envoi n° 408 du 21/12/2026", NonIdentifiee, "AFaire", []),
+                new("ZÊTA PRESSE · inscription 26990003", "12 - Code postal erroné · rubrique AA BM · SIREN 900 300 006 · compte rendu du 15/12/2026 · envoi n° 403 du 14/12/2026 · traité le 16/12/2026 par MARTIN Léa", Identifiee, "Validee", []),
                 new("GAMMA CONSEIL · inscription 26990007", "07 - Rubrique obligatoire absente · rubrique PS IQ · SIREN 900 300 003 · compte rendu du 22/12/2026 · envoi n° 408 du 21/12/2026 · traité le 23/12/2026 par MARTIN Léa", Identifiee, "Validee", []),
             ],
         },

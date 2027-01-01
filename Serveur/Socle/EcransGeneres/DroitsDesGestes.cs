@@ -61,7 +61,7 @@ public static class DroitsDesGestes
         ["PROC_UTILISATEUR"] = new(["GESTUTIL"], @"Outils\Exe\Processus\PROC_UTILISATEUR\PROC_UTILISATEUR.Designer.cs:71"),
         ["PROC_XINS"] = new(["XINS"], @"RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95"),
         // RSERP n'est pas au menu de RIG v2 : son alerte l'ouvre, et corriger une inscription (XINS) est ce qu'on y fait.
-        ["PROC_RSERP"] = new(["RSERP", "XINS"], @"RIG\DLL\Processus\Inscriptions\PROC_RSERP\PROC_RSERP.Designer.cs:43"),
+        ["PROC_RSERP"] = new(["XINS"], @"RIG\DLL\Processus\Inscriptions\PROC_RSERP\PROC_RSERP.Designer.cs:43"),
         ["PROC_XXINS"] = new(["XXINS"], @"RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68"),
         ["PROC_TRA_INS"] = new(["TRA_INS"], @"menu"),
         // Un ecran pour plusieurs processus : le geste exige ensuite le droit du sien (EcrivainSuppressions.cs, EcrivainCorrections.cs).
