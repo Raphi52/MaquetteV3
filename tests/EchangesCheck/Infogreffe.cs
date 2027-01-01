@@ -153,7 +153,7 @@ internal static partial class BancInfogreffe
     /// <summary>Les lignes de RIG_DEV dont ces actes et ces pieces ont besoin, sous les noms de la V3 (cartes de l'import) ou de RIG v2.</summary>
     private static async Task RemplirAsync(SqlConnection rig, SqlConnection bg, string actes, string pieces)
     {
-        foreach (var schema in new[] { "rcs", "v2" }) if (await Scalaire(bg, $"SELECT SCHEMA_ID('{schema}')") is null) await Sql(bg, $"CREATE SCHEMA {schema}");
+        foreach (var schema in new[] { "rcs", "v2", "edi" }) if (await Scalaire(bg, $"SELECT SCHEMA_ID('{schema}')") is null) await Sql(bg, $"CREATE SCHEMA {schema}");
         await Sql(bg, $"CREATE TABLE dbo.Tires (Id int PRIMARY KEY); INSERT INTO dbo.Tires SELECT CONVERT(int, value) FROM STRING_SPLIT('{actes}', ',');");
         var depots = $"SELECT ACTDP_ID_DPTRC FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({actes})";
         foreach (var (table, filtre) in new[]
@@ -178,7 +178,7 @@ internal static partial class BancInfogreffe
                      ("MANDATAIRE", $"MNDTR_ID_MNDTR IN ({De("DEPOSANT")})"), ("EXPERIAN_HISTO_CENTRALISATION", $"EXPHC_INSTN_ID_INSTN IN ({De("ENTITE")})"),
                      ("OODRIVE_DOCUMENT_SIGNE", $"OODDS_ID_INSTN IN ({De("ENTITE")}) OR OODDS_ID_DCJDC IN ({De("DCJDC")})"),
                  })
-            await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE {filtre}", bg, Procedures.Tables.Concat<CarteTable>(Instances.Tables).Concat(PartiesInstance.Roles).FirstOrDefault(t => t.V2 == table)?.Cible ?? "v2." + table);
+            await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE {filtre}", bg, Procedures.Tables.Concat<CarteTable>(Instances.Tables).Concat(PartiesInstance.Roles).Concat(InscriptionsDesCreanciers.Tables).FirstOrDefault(t => t.V2 == table)?.Cible ?? "v2." + table);
     }
 
     /// <summary>
@@ -205,13 +205,14 @@ internal static partial class BancInfogreffe
             """);
         await Sql(bg, "CREATE SCHEMA v2");
         await Sql(bg, "CREATE SCHEMA pcol");
+        await Sql(bg, "CREATE SCHEMA edi");
         await Sql(bg, """
             CREATE TABLE pcol.Instance (Id int, NumeroRole varchar(20), EstEnvoyeeExperian bit, EnvoyeeExperianLe datetime);
             CREATE TABLE pcol.Decision (Id int, TypeDecision varchar(10), DateDecision date, EtatRedaction char(1));
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID_GEIDEDE int, GEIDEDE_ID_ENTITE int, GEIDEDE_ID_DCJDC int, GEIDEDE_NATURE_DOC varchar(15), GEIDEDE_GUID_DOCUMENT uniqueidentifier, GEIDEDE_NB_PAGES int,
                 GEIDEDE_DATE_RECEPTION datetime, GEIDEDE_ETAT_DEMAT_GEID varchar(2));
             CREATE TABLE v2.DOCUMENT_DOSSIER (DCMDS_VALEUR_ID_METIER int, DCMDS_PIECES_JOINTES bit);
-            CREATE TABLE v2.EXPERIAN_HISTO_CENTRALISATION (EXPHC_ID_EXPHC int IDENTITY, EXPHC_INSTN_ID_INSTN int, EXPHC_DCJDC_ID_DCJDC int, EXPHC_NUM_HISTO int);
+            CREATE TABLE edi.EvenementTransmis (Id int IDENTITY, IdInstance int, IdDecision int, Numero int);
             CREATE TABLE v2.DEMAT_GEIDE_PARAMETRAGE (GEIDE_VALEUR varchar(15), GEIDE_LIBELLE varchar(100), GEIDE_DONNEES_DECISION bit, GEIDE_EST_DEPOT bit);
             CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_DCJDC int, VGIDX_NATURE_DOC varchar(50)); CREATE TABLE v2.VIDIGED_DJ (VGDDJ_ID_DCJDC int);
             CREATE TABLE v2.VIDIGED_PARAMETRAGE (VGPRM_CODE varchar(20), VGPRM_TYPE varchar(20), VGPRM_EXPERIAN_GEIDE varchar(50));
@@ -228,7 +229,7 @@ internal static partial class BancInfogreffe
                 INSERT INTO pcol.Instance VALUES (@id, @role, 1, '20260101');
                 INSERT INTO pcol.Decision VALUES (@dj, @type, @rendue, 5);
                 INSERT INTO v2.DOCUMENT_DOSSIER VALUES (@dj, 0);
-                IF @histo > 0 INSERT INTO v2.EXPERIAN_HISTO_CENTRALISATION (EXPHC_INSTN_ID_INSTN, EXPHC_DCJDC_ID_DCJDC, EXPHC_NUM_HISTO) VALUES (@id, @dj, @histo);
+                IF @histo > 0 INSERT INTO edi.EvenementTransmis (IdInstance, IdDecision, Numero) VALUES (@id, @dj, @histo);
                 IF NOT EXISTS (SELECT 1 FROM v2.DEMAT_GEIDE_PARAMETRAGE WHERE GEIDE_VALEUR = @nature) INSERT INTO v2.DEMAT_GEIDE_PARAMETRAGE VALUES (@nature, @libelle, 1, 0);
                 """, ("@id", id), ("@dj", dj), ("@nature", V("natureDocument")), ("@guid", Regex.Match(V("identifiantGeideLocale"), "id=([^&]+)").Groups[1].Value), ("@pages", int.Parse(V("nbPages"), C)),
                 ("@date", DateTime.Parse(V("dateDocument"), C)), ("@role", V("numeroAffaire")), ("@type", m.Groups[4].Value), ("@libelle", V("descriptionDocument")), ("@histo", int.TryParse(V("numeroHistorique"), out var h) ? h : 0),
@@ -440,9 +441,9 @@ internal static partial class BancInfogreffe
             CREATE TABLE COMMANDEARTICLETYPEENVOI (IDCommandeArticle numeric(18,0), IDTypeEnvoi int); CREATE TABLE ARTICLE (ID varchar(20));
             CREATE TABLE INFOENTREPRISETMP (ID numeric(18,0), IDCommande numeric(18,0), Siren varchar(20), NumGestion varchar(20), RaisonSociale varchar(300));
             """);
-        foreach (var s in new[] { "v2", "rcs", "ref" }) await Sql(bg, $"CREATE SCHEMA {s}");
+        foreach (var s in new[] { "v2", "rcs", "ref", "edi" }) await Sql(bg, $"CREATE SCHEMA {s}");
         await Sql(bg, """
-            CREATE TABLE v2.DEBITEUR_TRANSCOD_NUMDEB (DEB_TRSCOD_ID_TRSCOD int, DEB_TRSCOD_ID_ENTRP int); CREATE TABLE rcs.Identite (Id int, IdPersonne int);
+            CREATE TABLE edi.SocieteSurveillee (Id int, IdIdentite int); CREATE TABLE rcs.Identite (Id int, IdPersonne int);
             CREATE TABLE rcs.PartieSureteNommee (Id int, IdIdentite int, Qualite nvarchar(16), Siren nvarchar(9), Denomination nvarchar(300), Designation nvarchar(300), CodeGreffe nvarchar(5));
             CREATE TABLE rcs.Adresse (Id int, PreAdresse nvarchar(200), NumeroVoie nvarchar(20), ComplementNumero nvarchar(20), TypeVoie nvarchar(20), NomVoie nvarchar(300), BoitePostale nvarchar(20), SuiteAdresse nvarchar(200), Localite nvarchar(100),
                 Cedex nvarchar(20), CodePostal nvarchar(20));
@@ -455,7 +456,7 @@ internal static partial class BancInfogreffe
         async Task ViderAsync()
         {
             await Sql(site, "DELETE FROM COMMANDE; DELETE FROM UTILISATEUR; DELETE FROM COMMANDECOORDONNEEENVOI; DELETE FROM COMMANDEARTICLE; DELETE FROM COMMANDEARTICLETYPEENVOI; DELETE FROM INFOENTREPRISETMP; DELETE FROM ARTICLE;");
-            await Sql(bg, "DELETE FROM v2.DEBITEUR_TRANSCOD_NUMDEB; DELETE FROM rcs.PartieSureteNommee; DELETE FROM rcs.Identite; DELETE FROM rcs.Adresse;");
+            await Sql(bg, "DELETE FROM edi.SocieteSurveillee; DELETE FROM rcs.PartieSureteNommee; DELETE FROM rcs.Identite; DELETE FROM rcs.Adresse;");
         }
         async Task ArticleAsync(long commande, int article, string code, int quantite, string siren, string gestion, string nom, int debiteur, int adresse, int? piece = null)
             => await Sql(site, """
@@ -496,7 +497,7 @@ internal static partial class BancInfogreffe
                         await Sql(bg, "INSERT INTO rcs.Adresse (Id, PreAdresse, NomVoie, SuiteAdresse, Localite, CodePostal) VALUES (@id, @pre, @voie, @suite, @ville, @cp);", ("@id", idAdresse), ("@pre", lignes.Length > 2 ? lignes[0] : null),
                             ("@voie", lignes.Length > 2 ? lignes[1] : lignes.FirstOrDefault()), ("@suite", lignes.Length > 1 ? lignes[^1] : null), ("@ville", V(adresse, "bureauDistributeur")), ("@cp", V(adresse, "codePostal")));
                     if (debiteur > 0)
-                        await Sql(bg, "INSERT INTO v2.DEBITEUR_TRANSCOD_NUMDEB VALUES (@d, @d); INSERT INTO rcs.Identite VALUES (@d, @d); INSERT INTO rcs.PartieSureteNommee VALUES (1, @d, 'Debiteur', '1', 'une fiche plus ancienne', NULL, @g), (2, @d, 'Debiteur', @siren, @nom, NULL, @g);", ("@d", debiteur), ("@g", greffe),
+                        await Sql(bg, "INSERT INTO edi.SocieteSurveillee VALUES (@d, @d); INSERT INTO rcs.Identite VALUES (@d, @d); INSERT INTO rcs.PartieSureteNommee VALUES (1, @d, 'Debiteur', '1', 'une fiche plus ancienne', NULL, @g), (2, @d, 'Debiteur', @siren, @nom, NULL, @g);", ("@d", debiteur), ("@g", greffe),
                             ("@siren", V(produit, "siren")), ("@nom", V(produit, "nomDenoRequisition")));
                     var codes = suite[1] != "4" ? [simples[int.Parse(suite[1], C) + 1]]
                         : produit.Elements("typePrivilege").Where(p => p.Value != "G" || !produit.Elements("categorieBienGage").Any()).Select(p => "ENDF_" + p.Value).Concat(produit.Elements("categorieBienGage").Select(g => "ENDG" + g.Value)).ToArray();

@@ -207,8 +207,8 @@ public static partial class InterJuridictions
         FROM pcol.AvocatNomme AS m LEFT JOIN ref.Civilite AS c ON c.Code = m.Civilite LEFT JOIN rcs.Adresse AS a ON a.Id = m.IdAdresse {JointuresAdresse}
         WHERE m.Id IN (SELECT IdPostulant FROM pcol.PartieNommee WHERE IdInstance = @id UNION ALL SELECT IdPlaidant FROM pcol.PartieNommee WHERE IdInstance = @id);
 
-        SELECT EXPHC_ID_EXPHC AS Id, EXPHC_NUM_HISTO AS Numero, EXPHC_REFERENCE AS Reference, EXPHC_APPAF_ID_APPAF AS IdAppel, EXPHC_DCJDC_ID_DCJDC AS IdDecision
-        FROM v2.EXPERIAN_HISTO_CENTRALISATION WHERE EXPHC_INSTN_ID_INSTN = @id ORDER BY EXPHC_NUM_HISTO, EXPHC_ID_EXPHC;
+        SELECT Id AS Id, Numero AS Numero, Reference AS Reference, IdAppel AS IdAppel, IdDecision AS IdDecision
+        FROM edi.EvenementTransmis WHERE IdInstance = @id ORDER BY Numero, Id;
         """;
 
     /// <summary>EdiINTERJCTInstanceEdiSortant.ExtraireRig : une affaire du tribunal.</summary>
@@ -352,7 +352,7 @@ public static partial class InterJuridictions
     }
 
     /// <summary>
-    /// v2.EXPERIAN_HISTO_CENTRALISATION : le numéro que chaque événement de l'affaire garde d'un envoi à l'autre. Un événement neuf prend le suivant du dernier de la liste ; un événement disparu perd sa ligne.
+    /// edi.EvenementTransmis : le numéro que chaque événement de l'affaire garde d'un envoi à l'autre. Un événement neuf prend le suivant du dernier de la liste ; un événement disparu perd sa ligne.
     /// </summary>
     private sealed class Historique
     {
@@ -387,14 +387,13 @@ public static partial class InterJuridictions
             foreach (var e in liste)
                 if (e.Id is { } id)
                 {
-                    if (!e.Repris) yield return new("DELETE FROM v2.EXPERIAN_HISTO_CENTRALISATION WHERE EXPHC_ID_EXPHC = @e", ("@e", id));
+                    if (!e.Repris) yield return new("DELETE FROM edi.EvenementTransmis WHERE Id = @e", ("@e", id));
                     else if (e.IdAppel != e.AncienAppel || e.Numero != e.AncienNumero)
-                        yield return new("UPDATE v2.EXPERIAN_HISTO_CENTRALISATION SET EXPHC_APPAF_ID_APPAF = @a, EXPHC_NUM_HISTO = @n WHERE EXPHC_ID_EXPHC = @e", ("@a", e.IdAppel), ("@n", e.Numero), ("@e", id));
+                        yield return new("UPDATE edi.EvenementTransmis SET IdAppel = @a, Numero = @n WHERE Id = @e", ("@a", e.IdAppel), ("@n", e.Numero), ("@e", id));
                 }
                 else
                     yield return new("""
-                        INSERT INTO v2.EXPERIAN_HISTO_CENTRALISATION (EXPHC_ID_EXPHC, EXPHC_INSTN_ID_INSTN, EXPHC_NUM_HISTO, EXPHC_REFERENCE, EXPHC_APPAF_ID_APPAF, EXPHC_DCJDC_ID_DCJDC)
-                        SELECT ISNULL(MAX(EXPHC_ID_EXPHC), 0) + 1, @i, @n, @r, @a, @d FROM v2.EXPERIAN_HISTO_CENTRALISATION WITH (UPDLOCK, HOLDLOCK)
+                        INSERT INTO edi.EvenementTransmis (IdInstance, Numero, Reference, IdAppel, IdDecision) VALUES (@i, @n, @r, @a, @d)
                         """, ("@i", instance), ("@n", e.Numero), ("@r", e.Reference), ("@a", e.IdAppel), ("@d", e.IdDecision));
         }
     }

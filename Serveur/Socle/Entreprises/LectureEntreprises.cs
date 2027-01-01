@@ -9,10 +9,8 @@ namespace RigV3.Serveur.Socle.Entreprises;
 /// TRA-015 : LIRE une entreprise du greffe et ce qui la cite, dans la base V3 du greffe (lot 10 du plan « Reconstruction de RIG —
 /// phase 3 »). L'entreprise est une PERSONNE (rcs.Personne ; ENTREPRISE de RIG v2, RCS-004), montrée sous son identité courante
 /// (rcs.Identite) : le numéro rendu est celui de cette identité, et un ancien numéro de la même personne y mène aussi. Ses dossiers sont
-/// ceux qui visent l'une de ses identités (rcs.Dossier). Ce qui la cite ailleurs est resté dans sa copie telle quelle
-/// (pcol.ProcedureCollective, pcol.Prevention) ou vise l'une de ses identités (pcol.Partie, rcs.PartieSurete, rcs.NonInscrit...), au nom de sa date : on compte donc toutes les
-/// identités de la personne (PersonnesRcs.MemePersonne). Une table v2.* absente de la base (greffe dont le transfert ne l'a pas copiée)
-/// compte pour zéro : elle n'est ni lue ni écrite (<see cref="TableV2Async"/>).
+/// ceux qui visent l'une de ses identités (rcs.Dossier). Ce qui la cite ailleurs (pcol.ProcedureCollective, pcol.Prevention, pcol.Partie,
+/// rcs.PartieSurete, rcs.NonInscrit, edi.DebiteurRecu...) vise l'une de ses identités, au nom de sa date : on compte donc toutes les identités de la personne (PersonnesRcs.MemePersonne).
 ///
 /// SOURCES (RIG v2) : la recherche de l'entreprise des processus RCS_RAPP et RCS_DISS (ULT 1RC_ENDSNI « Recherche entreprise dossier et
 /// ni ») ; la règle « dissociable » de ULT_G0DISS.cls / ULT_DISS_VERIF.cls (au moins deux dossiers, deux non-inscrits ou un dossier et un
@@ -132,14 +130,6 @@ public static class LectureEntreprises
             liste.Add(Dossier(r));
         }
         return parEntreprise;
-    }
-
-    /// <summary>La table <c>v2.<paramref name="table"/></c> existe-t-elle dans la base du greffe ?</summary>
-    internal static async Task<bool> TableV2Async(SqlConnection cn, SqlTransaction? tx, string table, CancellationToken ct)
-    {
-        await using var cmd = new SqlCommand("SELECT OBJECT_ID(@t, N'U');", cn, tx);
-        cmd.Parameters.Add(new SqlParameter("@t", SqlDbType.NVarChar, 300) { Value = "v2." + table });
-        return await cmd.ExecuteScalarAsync(ct) is int;
     }
 
     /// <summary>Le nombre de non-inscrits de l'entreprise <paramref name="id"/>, sous n'importe lequel de ses noms.</summary>

@@ -470,12 +470,12 @@ internal static partial class BancDemat
 
     // ------------------------------------------------------------------------------------------------ SQL
 
-    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, BancBodacc.Ici(connexion, sql), () => Jouer(connexion, sql, p));
     private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
-        await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 300 };
+        await using var cmd = new SqlCommand(BancBodacc.Ici(connexion, sql), cn) { CommandTimeout = 300 };
         foreach (var (n, v) in p) cmd.Parameters.AddWithValue(n, v ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync();
     }
@@ -484,7 +484,7 @@ internal static partial class BancDemat
     {
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
-        await using var cmd = new SqlCommand(sql, cn);
+        await using var cmd = new SqlCommand(BancBodacc.Ici(connexion, sql), cn);
         var v = await cmd.ExecuteScalarAsync();
         return v is DBNull ? null : v;
     }
@@ -494,7 +494,7 @@ internal static partial class BancDemat
         var lues = new List<Dictionary<string, object?>>();
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
-        await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 300 };
+        await using var cmd = new SqlCommand(BancBodacc.Ici(connexion, sql), cn) { CommandTimeout = 300 };
         await using var r = await cmd.ExecuteReaderAsync();
         while (await r.ReadAsync())
         {

@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //      personne physique, 25 jugement, 26 narratif par tranches de 300, 90 nombre de lignes). Un débiteur NON INSCRIT reçoit un numéro de gestion « 2026F00020 » :
 //      celui de son SIREN (ou de sa procédure) s'il en a déjà un, sinon le suivant de l'année. La ligne porte le numéro du FLUX en attendant celui du fichier ;
 //   2. CONSTRUIT « BDF_JUD_<n° sur 10 chiffres>1.txt » : comme celui des avis RCS, mais chaque greffe actif SANS avis y a aussi son bloc, vide (« 950000 »).
-// La V3 lit la base V3 du greffe (v2.EDI_BDF, procédures, inscrits, non-inscrits, rcs.Adresse, ref.*) et écrit la base commune. Rien n'est envoyé ici : le
+// La V3 lit la base V3 du greffe (edi.AvisBanqueFrance, procédures, inscrits, non-inscrits, rcs.Adresse, ref.*) et écrit la base commune. Rien n'est envoyé ici : le
 // dépôt chez le partenaire est TransportFichiers.cs. Banc : tests\EchangesCheck\BanqueDeFrance.cs (témoin V2, et le vrai fichier du 17/02/2026).
 //
 // DEUX ÉCARTS VOULUS. Une donnée illisible (adresse effacée, pays inconnu, date de naissance non numérique) fait lever la V2, qui garde alors une ligne 21
@@ -122,7 +122,7 @@ internal static class FichierBanqueDeFrance
                 await using var baseGreffe = await ouvrirBaseGreffe(greffe, ct);
                 await using var maj = new SqlCommand(noter, baseGreffe);
                 maj.Parameters.Add(new SqlParameter("@fichier", SqlDbType.Int) { Value = id });
-                maj.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = genereLe });
+                maj.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = genereLe });
                 maj.Parameters.Add(new SqlParameter("@ids", SqlDbType.VarChar, -1) { Value = string.Join(',', avis.Where(f => f.RigId is not null).Select(f => f.RigId)) });
                 await maj.ExecuteNonQueryAsync(ct);
             }
@@ -142,16 +142,16 @@ public static class AvisJudiciairesBanqueDeFrance
 
     private const string Classe = "EdiBanqueFranceAvisJUDEdiSortant";
 
-    /// <summary>_EdiBdfAExtraire de la V2 : sans numéro de fichier, d'effet échu, d'une procédure connue.</summary>
+    /// <summary>_EdiBdfAExtraire de la V2 : à envoyer, d'effet échu, d'une procédure connue.</summary>
     private const string AExtraire = """
-        FROM v2.EDI_BDF AS e WHERE e.EDIBDF_NUMFICHIER IS NULL AND e.EDIBDF_DATE_EFFET_JGT <= @le
-          AND EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p WHERE p.NumeroProcedure = e.EDIBDF_NUM_PC)
+        FROM edi.AvisBanqueFrance AS e WHERE e.Nature = N'Jugement' AND e.Etat = N'AEnvoyer' AND e.DateEffet <= @le
+          AND EXISTS (SELECT 1 FROM pcol.ProcedureCollective AS p WHERE p.NumeroProcedure = e.NumeroProcedure)
         """;
 
     public static async Task<bool> AvisAExtraireAsync(SqlConnection baseGreffe, DateTime le, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("SELECT TOP (1) 1 " + AExtraire, baseGreffe);
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = le });
+        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = le });
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
@@ -159,9 +159,9 @@ public static class AvisJudiciairesBanqueDeFrance
     public static async Task<BilanExtraction> ExtraireAsync(SqlConnection baseGreffe, SqlConnection commune, string greffe, Func<DateTime> maintenant, CancellationToken ct)
     {
         var ids = new List<int>();
-        await using (var cmd = new SqlCommand("SELECT e.EDIBDF_ID_EDIBDF " + AExtraire + " ORDER BY e.EDIBDF_NUM_GESTION, e.EDIBDF_ID_EDIBDF;", baseGreffe))
+        await using (var cmd = new SqlCommand("SELECT e.Id " + AExtraire + " ORDER BY e.NumeroGestion, e.Id;", baseGreffe))
         {
-            cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = maintenant() });
+            cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = maintenant() });
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
         }
@@ -186,42 +186,41 @@ public static class AvisJudiciairesBanqueDeFrance
         await using var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
         await using (var verrou = new SqlCommand("EXEC sp_getapplock @Resource = N'edi-extraire-BDF_JUD', @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = -1;", baseGreffe, tx))
             await verrou.ExecuteNonQueryAsync(ct);
-        var a = await LireAsync(baseGreffe, tx, "SELECT * FROM v2.EDI_BDF WHERE EDIBDF_ID_EDIBDF = @id AND EDIBDF_NUMFICHIER IS NULL;", ct, ("@id", id));
+        var a = await LireAsync(baseGreffe, tx, "SELECT * FROM edi.AvisBanqueFrance WHERE Id = @id AND Nature = N'Jugement' AND Etat = N'AEnvoyer';", ct, ("@id", id));
         if (a is null) return;   // pris par un autre passage
 
-        var (pc, siren, gestion) = (a.T("EDIBDF_NUM_PC"), a.T("EDIBDF_NUM_SIREN"), a.T("EDIBDF_NUM_GESTION"));
+        var (pc, siren, gestion) = (a.T("NumeroProcedure"), a.T("Siren"), a.T("NumeroGestion"));
+        var action = a["EstAnnulation"] is true ? "A" : "C";
         if (gestion.Length == 0) gestion = await NumeroNonInscritAsync(baseGreffe, tx, siren, pc, le.Year, ct);
 
-        var lignes = new List<string> { FichierBanqueDeFrance.Ligne("10  " + FluxSortants.Alphanumerique(gestion, 10) + "N" + (a.T("EDIBDF_TYPE_ENTITE") is { Length: > 0 } t ? t : " ") + siren) };
+        var lignes = new List<string> { FichierBanqueDeFrance.Ligne("10  " + FluxSortants.Alphanumerique(gestion, 10) + "N" + (a.T("TypeEntite") is { Length: > 0 } t ? t : " ") + siren) };
         var p = await PersonneAsync(baseGreffe, tx, pc, ct);
         if (p.Rubrique21.Length > 0) lignes.Add(p.Rubrique21);
         if (p.Erreur is not null) erreurs.Add($"{Classe}.CreerRubrique21 : avis {id}, procédure {pc} : {p.Erreur}");
         string Jour(string colonne) => a.D(colonne)?.ToString("yyyyMMdd", CultureInfo.InvariantCulture) ?? new string(' ', 8);
-        lignes.Add(FichierBanqueDeFrance.Ligne("25" + FluxSortants.Alphanumerique(a.T("EDIBDF_CODE_JGT_BDF"), 3) + Jour("EDIBDF_DATE_EFFET_JGT") + Jour("EDIBDF_DATE_ECH_JGT")
-            + Jour("EDIBDF_DATE_CESS_PAIEMENT") + FluxSortants.Alphanumerique(pc, 10) + a.T("EDIBDF_CODE_ACTION")));
-        var narratif = a.T("EDIBDF_NARRATIF_JGT").Trim().Replace("\r\n", " ");
+        lignes.Add(FichierBanqueDeFrance.Ligne("25" + FluxSortants.Alphanumerique(a.T("CodeJugement"), 3) + Jour("DateEffet") + Jour("DateEcheance")
+            + Jour("DateCessationPaiement") + FluxSortants.Alphanumerique(pc, 10) + action));
+        var narratif = a.T("Texte").Trim().Replace("\r\n", " ");
         for (var i = 0; i * 300 < narratif.Length; i++)
             lignes.Add(FichierBanqueDeFrance.Ligne("26" + (i + 1).ToString("00", CultureInfo.InvariantCulture) + narratif[(i * 300)..Math.Min(narratif.Length, (i + 1) * 300)]));
         lignes.Add(FichierBanqueDeFrance.Ligne("90" + (lignes.Count - 1).ToString("0000", CultureInfo.InvariantCulture)));
 
-        var entite = a.T("EDIBDF_TYPE_ENTITE");
-        var reference = a.T("EDIBDF_CODE_JGT_BDF") + " / " + a.T("EDIBDF_CODE_EVE_PRO_RIG") + (entite.Length > 0 ? " / " + entite : " ") + " / " + pc + " / " + gestion
-            + " / " + a.T("EDIBDF_CODE_ACTION") + " / " + (p.Denomination.Length > 0 ? p.Denomination : "???") + " (" + (p.EstMorale ? "PM" : "PP") + (p.EstNonInscrit ? " NI" : "") + ")"
+        var entite = a.T("TypeEntite");
+        var reference = a.T("CodeJugement") + " / " + a.T("TypeEvenement") + (entite.Length > 0 ? " / " + entite : " ") + " / " + pc + " / " + gestion
+            + " / " + action + " / " + (p.Denomination.Length > 0 ? p.Denomination : "???") + " (" + (p.EstMorale ? "PM" : "PP") + (p.EstNonInscrit ? " NI" : "") + ")"
             + (p.Message.Length > 0 ? " / " + p.Message : " ");
 
-        int flux;
         await using (var edi = (SqlTransaction)await commune.BeginTransactionAsync(ct))
         {
-            flux = await FluxSortants.EcrireAsync(commune, edi, CodeEdi, greffe, id, EtatsFluxSortant.Extrait, FluxSortants.Ansi.GetBytes(string.Join("\r\n", lignes)), "TXT",
+            await FluxSortants.EcrireAsync(commune, edi, CodeEdi, greffe, id, EtatsFluxSortant.Extrait, FluxSortants.Ansi.GetBytes(string.Join("\r\n", lignes)), "TXT",
                 FluxEntrants.Couper(reference, FluxEntrants.LongueurReference), null, le, ct);
             await edi.CommitAsync(ct);
         }
-        // La ligne porte le numéro du flux jusqu'à la construction du fichier : c'est ce qui la sort de la sélection. Une coupure avant cette écriture la laisse
+        // L'avis passe « envoyé » ; le fichier, une fois construit, lui donnera son numéro et sa date (la V2 notait le numéro du flux en attendant). Une coupure avant cette écriture la laisse
         // à extraire, et le même flux est repris (FluxSortants.EcrireAsync), pas doublé.
         await using var maj = new SqlCommand("""
-            UPDATE v2.EDI_BDF SET EDIBDF_NUMFICHIER = @flux, EDIBDF_NUM_GESTION = CASE WHEN CHARINDEX('F', @g) > 1 THEN @g ELSE EDIBDF_NUM_GESTION END WHERE EDIBDF_ID_EDIBDF = @id;
+            UPDATE edi.AvisBanqueFrance SET Etat = N'Envoye', NumeroGestion = CASE WHEN CHARINDEX('F', @g) > 1 THEN @g ELSE NumeroGestion END WHERE Id = @id;
             """, baseGreffe, tx);
-        maj.Parameters.Add(new SqlParameter("@flux", SqlDbType.BigInt) { Value = flux });
         maj.Parameters.Add(new SqlParameter("@g", SqlDbType.VarChar, 10) { Value = gestion });
         maj.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
         await maj.ExecuteNonQueryAsync(ct);
@@ -231,11 +230,11 @@ public static class AvisJudiciairesBanqueDeFrance
     /// <summary>Le numéro de gestion d'un non-inscrit : celui d'un avis précédent du même SIREN (de la même procédure sans SIREN), sinon le suivant de l'année.</summary>
     private static async Task<string> NumeroNonInscritAsync(SqlConnection cn, SqlTransaction tx, string siren, string pc, int annee, CancellationToken ct)
     {
-        var cle = siren.Length > 0 ? "EDIBDF_NUM_SIREN" : "EDIBDF_NUM_PC";
-        var deja = await LireAsync(cn, tx, $"SELECT TOP (1) EDIBDF_NUM_GESTION AS N FROM v2.EDI_BDF WHERE {cle} = @v AND EDIBDF_NUM_GESTION IS NOT NULL ORDER BY EDIBDF_ID_EDIBDF;",
+        var cle = siren.Length > 0 ? "Siren" : "NumeroProcedure";
+        var deja = await LireAsync(cn, tx, $"SELECT TOP (1) NumeroGestion AS N FROM edi.AvisBanqueFrance WHERE Nature = N'Jugement' AND {cle} = @v AND NumeroGestion IS NOT NULL ORDER BY Id;",
             ct, ("@v", siren.Length > 0 ? siren : pc));
         if (deja is not null) return deja.T("N");
-        var maxi = (await LireAsync(cn, tx, "SELECT MAX(EDIBDF_NUM_GESTION) AS N FROM v2.EDI_BDF WHERE EDIBDF_NUM_GESTION LIKE @f;", ct, ("@f", $"{annee}F%")))!.T("N");
+        var maxi = (await LireAsync(cn, tx, "SELECT MAX(NumeroGestion) AS N FROM edi.AvisBanqueFrance WHERE Nature = N'Jugement' AND NumeroGestion LIKE @f;", ct, ("@f", $"{annee}F%")))!.T("N");
         return maxi.Length == 0 ? $"{annee}F00001" : maxi[..5] + (int.Parse(maxi.AsSpan(5, 5), CultureInfo.InvariantCulture) + 1).ToString("00000", CultureInfo.InvariantCulture);
     }
 
@@ -355,8 +354,8 @@ public static class AvisJudiciairesBanqueDeFrance
     public static Task<FichierConstruit?> ConstruireAsync(SqlConnection commune, IReadOnlyCollection<string> actifs, Func<string, CancellationToken, Task<SqlConnection>> ouvrirBaseGreffe,
                                                           string? dossierSortie, string idfCft, Func<DateTime> maintenant, CancellationToken ct)
         => FichierBanqueDeFrance.ConstruireAsync(commune, CodeEdi, greffesVides: true, """
-            UPDATE v2.EDI_BDF SET EDIBDF_NUMFICHIER = @fichier, EDIBDF_DATE_INSERTION_DANS_FICHIER = @le
-            WHERE EDIBDF_ID_EDIBDF IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
+            UPDATE edi.AvisBanqueFrance SET NumeroFichier = @fichier, EnvoyeLe = @le
+            WHERE Id IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
             """, Classe, actifs, ouvrirBaseGreffe, dossierSortie, idfCft, maintenant, ct);
 
     internal static async Task<LigneLue?> LireAsync(SqlConnection cn, SqlTransaction? tx, string sql, CancellationToken ct, params (string Nom, object Valeur)[] p)

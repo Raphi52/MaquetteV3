@@ -5,6 +5,7 @@ using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Bancs;
 using RigV3.Serveur;
 using RigV3.Serveur.Numerotation.Compteur;
 using RigV3.Serveur.Socle.Echanges;
@@ -41,6 +42,8 @@ internal static partial class BancJudiciaire
         Exiger(await TourAsync(Echange(Configuration((EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie))), catalogue) == "" && !Directory.Exists(sortie), "éteint par défaut : sans Echanges:AnnoncesLegales:Greffes, aucun bordereau ne part");
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeEnvoyer);
         var flux = await Lire(b.Commune, "SELECT f.Id, f.RigId, f.Flux, f.CreeLe, f.Reference, s.Nom, s.Contenu, s.Etat FROM edi.FluxSortant f LEFT JOIN edi.FichierSortant s ON s.Id = f.IdFichier WHERE f.CodeEdi = 'JAL_JUD' ORDER BY f.Id");
+        // Un bordereau de journal a change de numero en rejoignant ceux du BODACC (edi.Bordereau) : le programme temoin lit RIG_DEV, il lui faut celui de RIG v2.
+        foreach (var f in flux) f["RigId"] = (await Lire(b.Greffe, "SELECT TRY_CONVERT(int, IdV2) AS i FROM edi.Bordereau WHERE Id = @i", ("@i", f["RigId"])))[0]["i"] ?? f["RigId"];
         var source = await File.ReadAllTextAsync(Path.Combine(sourcesV2, "Edi", "DLL", "EdiMetier", "EdiJalJud", "EdiJalJudEdiSortant.cs"));
         var debut = source.IndexOf("private string _GenererXmlParution(", StringComparison.Ordinal);
         var fin = source.IndexOf("return xmlDoc.ToString();", debut, StringComparison.Ordinal);
@@ -66,7 +69,7 @@ internal static partial class BancJudiciaire
             }
         var etats = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.BordereauJournalV2 WHERE BRDRJ_ETAT_XML = '3' AND BRDRJ_DATE_CREA_XML IS NOT NULL"))[0]["n"]!;
         Exiger(tires.Count == Tirage && flux.Count == Tirage && justes == Tirage && etats == Tirage,
-            $"{justes}/{tires.Count} bordereaux tirés au sort, octet pour octet le fichier de RIG v2, conformes au schéma, déposés et non envoyés{(code == 0 ? "" : " ; témoin : " + dit.Split('\n')[0])}{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecarts))}");
+            $"{justes}/{tires.Count} bordereaux tirés au sort, octet pour octet le fichier de RIG v2, conformes au schéma, déposés et non envoyés{(code == 0 ? "" : " ; témoin : " + string.Join(" | ", dit.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Take(3)))}{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecarts))}");
         var noms = flux.Select(f => f["Nom"] as string).ToList();
         Exiger(noms.Select((n, i) => n == $"ITPCL{Greffe}_AFG38_{DateTime.Now:yyyyMMdd}{i + 1:D4}.xml").All(x => x), $"nommés comme RIG v2, un rang par fichier du jour ({noms.FirstOrDefault()})");
 
@@ -118,13 +121,13 @@ internal static partial class BancJudiciaire
         foreach (var r in uniques)
         {
             var id = (int)r["i"]!;
-            const string publicite = "SELECT PBLCT_NUM_PARUTION, PBLCT_DATE_REALISATION, PBLCT_NUM_FACTURE, PBLCT_DATE_FACTURE, PBLCT_MONTANT_FACTURE, PBLCT_DEVISE_FACTURE, PBLCT_ETAT_PUBLICITE FROM {0}PUBLICITE WHERE PBLCT_ID_PBLCT = @i";
+            const string publicite = "SELECT PBLCT_NUM_PARUTION, PBLCT_DATE_REALISATION, PBLCT_NUM_FACTURE, PBLCT_DATE_FACTURE, CONVERT(decimal(19, 4), PBLCT_MONTANT_FACTURE) AS PBLCT_MONTANT_FACTURE, PBLCT_DEVISE_FACTURE, PBLCT_ETAT_PUBLICITE FROM {0} WHERE PBLCT_ID_PBLCT = @i";
             // Un libelle finit par l'heure de reception : il est compare sans elle.
             const string index = "SELECT DISTINCT VGIDX_TYPE_ENTITE, VGIDX_ID_ENTITE, VGIDX_NATURE_DOC, LEFT(VGIDX_LIBELLE, LEN(VGIDX_LIBELLE) - 20) Libelle, VGIDX_TYPE_DEPOSANT, VGIDX_NOM_DEPOSANT, VGIDX_ETAT, VGIDX_EXTENSION, CONVERT(varchar(36), VGIDX_GUID_DOSSIER) Dossier FROM {0}VIDIGED_INDEX WHERE VGIDX_ID_PBLCT = @i ORDER BY VGIDX_NATURE_DOC";
             async Task<string> Etat(SqlConnection cn, string schema)
             {
                 string Dire(List<Dictionary<string, object?>> lignes) => string.Join("\n", lignes.SelectMany(l => l.Where(c => c.Key != "Dossier").Select(c => $"{c.Key}={Convert.ToString(c.Value, CultureInfo.InvariantCulture)}")));
-                return Dire(await Lire(cn, publicite.Replace("{0}", schema), ("@i", id))) + "\n" + Dire(await Lire(cn, index.Replace("{0}", schema), ("@i", id)));
+                return Dire(await Lire(cn, publicite.Replace("{0}", LiensDuJeu.CibleDe(schema + "PUBLICITE")), ("@i", id))) + "\n" + Dire(await Lire(cn, index.Replace("{0}", schema), ("@i", id)));
             }
             var (v2, v3) = (await Etat(b.Rig, "dbo."), await Etat(b.Greffe, "v2."));
             pieces += v3.Split("VGIDX_NATURE_DOC").Length - 1;

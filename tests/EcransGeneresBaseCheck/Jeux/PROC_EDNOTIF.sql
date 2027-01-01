@@ -29,15 +29,6 @@
 -- lettre) : une banque de plus entrerait dans les listes des banques et des modes (PROC_GESTBANQ, PROC_GESTMODEPAIEMENT). Le client DGREFFE des
 -- notifications EDI est celui de PROC_EDCHQEMIS.sql (2209202) ; la ville du greffe 9201 (« BANC ») est celle de PROC_DEP.sql.
 -- Types de RIG_DEV (SSDT NOTIFICATION_RCS_XML.sql, TYPE_NOTIFICATION.sql, CODE_GREFFE.sql, INSCRIPTION_RCS.sql, EXPRIMER.sql, PASSAGE_CFE.sql).
-IF OBJECT_ID(N'v2.NOTIFICATION_RCS_XML') IS NULL
-    CREATE TABLE v2.NOTIFICATION_RCS_XML (NTFXML_ID_NTFXML int NOT NULL PRIMARY KEY, NTFXML_ID_ACTRC int NULL,
-        NTFXML_TYPE_NOTIFICATION varchar(3) NOT NULL, NTFXML_CODE_GREFFE varchar(4) NOT NULL, NTFXML_ETAT_TRAITMENT varchar(2) NULL,
-        NTFXML_DATE_GENERATION datetime NULL, NTFXML_DATE_RECEPTION datetime NULL, NTFXML_DATE_ENVOI datetime NULL,
-        NTFXML_LIBELLE_REJET varchar(200) NULL);
-IF COL_LENGTH('v2.NOTIFICATION_RCS_XML', 'NTFXML_ID_ENCMT') IS NULL ALTER TABLE v2.NOTIFICATION_RCS_XML ADD NTFXML_ID_ENCMT int NULL;
-IF OBJECT_ID(N'v2.TYPE_NOTIFICATION') IS NULL
-    CREATE TABLE v2.TYPE_NOTIFICATION (R_TYPENOTIFI_VALEUR varchar(3) NOT NULL PRIMARY KEY, R_TYPENOTIFI_LIBELLE_ECRAN varchar(128) NULL,
-        R_TYPENOTIFI_MONTANT money NULL, R_TYPENOTIFI_CODE_TARIF varchar(32) NULL);
 -- Les factures sont comptabilisées (fin mars 1978) : une facture non comptabilisée de 1978 arrêterait la validation des soldes des relevés de
 -- clients à février 1978 (EcrivainRelevesClients : la plus ancienne pièce non comptabilisée du greffe, Apres/PROC_RELCLI.gestes bloc 4).
 
@@ -49,7 +40,7 @@ INSERT INTO ref.Greffe (Code, Libelle, NomGreffe, TauxTva, NumeroVoie,
     (''N241'', ''TGI DE BANC NORD'', ''Greffe du TGI de Banc Nord'', 20, ''12'', ''R24'', ''DES NOTIFICATIONS'', ''59000'', ''LILLE'', NULL, NULL),
     (''N242'', ''TC DE BANC SUD'', ''Greffe du TC de Banc Sud'', 8.5, ''4'', ''R24'', ''DU MIDI'', ''13001'', ''MARSEILLE'', ''01'', ''24''),
     (''E243'', ''TC DE BANC EST'', ''Greffe du TC de Banc Est'', 20, ''8'', ''R24'', ''DE L EST'', ''67000'', ''STRASBOURG'', NULL, NULL);
-INSERT INTO v2.TYPE_NOTIFICATION (R_TYPENOTIFI_VALEUR, R_TYPENOTIFI_LIBELLE_ECRAN, R_TYPENOTIFI_MONTANT, R_TYPENOTIFI_CODE_TARIF) VALUES
+INSERT INTO edi.TypeNotification (Code, Libelle, Montant, CodeTarif) VALUES
     (''N24'', ''notification payante (banc 24)'', 4.02, ''21-98''),
     (''G24'', ''notification gratuite (banc 24)'', 0, NULL);
 INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Civilite, Type, Statut, EstComptePc, EstCompteWeb, CodeGreffe, Groupe) VALUES
@@ -99,7 +90,7 @@ INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc, IdClient, CodeArticle, 
 SELECT 2476700 + v.n, 2476400 + v.n, 100.00, 2476901, ''L24NT01'', ''78-NT24-0'' + RIGHT(''0'' + CAST(v.n AS varchar(2)), 2),
        ''782476500'' + RIGHT(''0'' + CAST(v.n AS varchar(2)), 2)
 FROM (VALUES (1), (2), (3), (4), (5), (6), (7), (8), (9), (10)) AS v (n);
-INSERT INTO v2.NOTIFICATION_RCS_XML (NTFXML_ID_NTFXML, NTFXML_ID_ACTRC, NTFXML_TYPE_NOTIFICATION, NTFXML_CODE_GREFFE, NTFXML_ETAT_TRAITMENT,
+INSERT INTO jeu.NotificationRegistreV2 (NTFXML_ID_NTFXML, NTFXML_ID_ACTRC, NTFXML_TYPE_NOTIFICATION, NTFXML_CODE_GREFFE, NTFXML_ETAT_TRAITMENT,
     NTFXML_DATE_GENERATION, NTFXML_ID_ENCMT) VALUES
     (2476801, 2476301, ''N24'', ''N241'', NULL, ''19780312'', NULL),
     (2476802, 2476302, ''N24'', ''N242'', NULL, ''19780312'', NULL),

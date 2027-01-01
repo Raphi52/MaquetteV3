@@ -178,7 +178,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (ADD_NOTIFX) de RCSIMPMT1 facture le TYPE de notification que l'agent choisit a « Construire les notifications » (4RNOT_XML, #TYPNOTIFPR) --
 /// MTS (ancien principal supprime) : 209, soit 21-49 ; MTM et MTP : 207 et 209 ; 206 et 207 pas si le chèque est a l'ordre du greffe exterieur
 /// (ULT_ADD_NOTIFX.cls:51-143, ArticlesNotification). Sans type, rien : d'ou 21-49 sur 602 des 3 024 transferts seulement. L'ecran offre le type et
-/// la case ; ecrit ici. NON REPRIS : la notification XML elle-meme (v2.NOTIFICATION_RCS_XML, generee par l'etape GNOTIF de 4R1 pour le service EDI),
+/// la case ; ecrit ici. NON REPRIS : la notification XML elle-meme (edi.NotificationGreffe, generee par l'etape GNOTIF de 4R1 pour le service EDI),
 /// les autres greffes notifies (#TYPNOTIFPR2, #TYPNOTIFSEC : secondaires), le taux de TVA du greffe notifie (206|taux, 207|taux). L'annonce A0024, ecrite, n'est pas rapprochee de la demande
 /// 7028613 (BDCCR_ID_DMND_TE ne la lie pas) : son contenu n'est pas compare. Le NIC des etablissements neufs (une sequence du greffe dans RIG_DEV ;
 /// 00011, comme en creation, ici) ; la notification ANOTIF (100 % des demandes INPI, 68 % des autres : posee a chaque transfert) ; l'etablissement
@@ -510,7 +510,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     internal const string NonRepris = "Non repris par la V3 : la liasse CFE (XML) d'un passage du guichet, que le générateur de RIG v2 produit ; " +
                                       "la pièce d'identité d'un représentant permanent.";
     /// <summary>Ce qu'un transfert ajoute aux « non repris » (voir LA NOTIFICATION AU GREFFE D'ORIGINE).</summary>
-    internal const string NonReprisTransfert = "Pour un transfert, non repris : la notification XML au greffe d'origine (v2.NOTIFICATION_RCS_XML, " +
+    internal const string NonReprisTransfert = "Pour un transfert, non repris : la notification XML au greffe d'origine (edi.NotificationGreffe, " +
                                                "que le service EDI de RIG v2 envoie) et les notifications aux greffes des établissements secondaires.";
 
     public string Procedure => "PROC_IMMAT";

@@ -71,7 +71,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         ("edi.LiasseEnvoyee", "IdAction", "une liasse CFE"),
         ("rcs.PatrimoineAffecte", "IdActionDebut", "une affectation de patrimoine"),
         ("rcs.PatrimoineAffecte", "IdActionFin", "une affectation de patrimoine"),
-        ("v2.NOTIFICATION_RCS", "NTFRC_ID_ACTRC", "une notification"), ("v2.NOTIFICATION_RCS_XML", "NTFXML_ID_ACTRC", "une notification"),
+        ("edi.NotificationGreffe", "IdAction", "une notification"),
         ("rcs.SaisineJuge", "IdAction", "une procédure du juge"),
     ];
 

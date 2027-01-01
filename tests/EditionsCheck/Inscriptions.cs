@@ -50,7 +50,7 @@ internal static partial class Programme
         // Deux éditions de mars, avant que la date de travail passe au 20/10/2026 ; le greffe de RIG_DEV éditait sous 3801 avant septembre, sous 9995 depuis.
         [4434882] = (DatesWins("20260324", "20260323"), "UPDATE ref.InformationGreffe SET CodeGreffe = '3801'"),
         // Le lot de ce bordereau n'était pas encore facturé (il l'est sous 26-019110).
-        [4430006] = ("UPDATE v2.EDI_IM_LOT SET IMLOT_NUMERO_FACTURE = NULL WHERE IMLOT_ID_IMLOT = (SELECT IMINS_ID_IMLOT FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = 90667)", ""),
+        [4430006] = ("UPDATE edi.LotInscription SET NumeroFacture = NULL WHERE Id = (SELECT IdLotInscription FROM edi.InscriptionRecue WHERE Id = 90667)", ""),
         // L'inscription 2017J000012, périmée le 19/10/2020 dans RIG_DEV, a été renouvelée en V3 le 30/12/2026.
         [4438074] = (DatesWins("20260324", "20260323") + "; UPDATE rcs.Surete SET DatePeremption = '20201019' WHERE Id = 201257", ""),
         // Le motif de la réclamation, encore attendu ce jour-là, a été satisfait depuis.

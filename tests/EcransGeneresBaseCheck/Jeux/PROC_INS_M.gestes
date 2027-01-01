@@ -35,7 +35,7 @@ geste: Agir Valider le lot
 ids: L1101001,L1101003,L1101004
 resultat: refuse
 erreur: ligne L1101001 = Le lot n'est pas entièrement traité : acceptez ou rejetez toutes ses inscriptions, puis validez-le.
-erreur: ligne L1101003 = Inscription 9106 : l'entreprise ciblée n'existe plus.
+erreur: ligne L1101003 = Inscription 9106 : il n'y a pas d'entreprise sélectionnée pour le débiteur.
 erreur: ligne L1101004 = Le lot a déjà été validé : il ne peut plus l'être.
 ---
 # 6. Facturer un lot a traiter (LotsInscription.cls, Charger). Jumeau : Apres, bloc 7.

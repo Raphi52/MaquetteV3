@@ -34,8 +34,8 @@ public static class RegistresEuropeens
 {
     public const string CodeRecu = "BRIS", CodeReponse = "BRIS_REPONSE", CodeAccuse = "BRIS_AR", CodeCompteRendu = "BRIS_CT";
 
-    /// <summary>BRSNTF_ETAT_TRAITEMENT : integre, traite par le greffe, repondu ; 8 : la reponse ne suit pas son schema.</summary>
-    public const string EtatIntegre = "1", EtatTraite = "2", EtatEnvoye = "3", EtatErreurEnvoi = "8";
+    /// <summary>edi.NotificationBris.Etat : recue, traitee par le greffe, repondue ; en erreur : la reponse ne suit pas son schema.</summary>
+    public const string EtatIntegre = "Recue", EtatTraite = "Traitee", EtatEnvoye = "Repondue", EtatErreurEnvoi = "EnErreur";
 
     private const string TraiteOk = "TRAITE_OK", Rejet = "REJET_AUTRE";
 
@@ -264,10 +264,10 @@ public static class RegistresEuropeens
             await DemandesRcs.LierAsync(g, demande.Id, ct, ("IdDossier", dossier.Id));
         }
         var piece = await ArchivageDepotsRecus.RangerPdfAsync(g, pdf, "DEPOT", formalite.PremiereVersion ? "Notification BRIS" : "Document de synthèse BRIS", f.messageId ?? "", demande.Id, dossier?.Id, g.Maintenant, ct);
-        var ligne = await g.InsererAsync("v2.BRIS_NOTIF", "BRSNTF_ID_BRSNTF", new Dictionary<string, object?>
+        var ligne = await g.InsererAsync("edi.NotificationBris", "Id", new Dictionary<string, object?>
         {
-            ["BRSNTF_DATE_CREATION"] = g.Maintenant, ["BRSNTF_ETAT_TRAITEMENT"] = EtatIntegre, ["BRSNTF_IDENTIFIANT_BRIS"] = f.messageId, ["BRSNTF_TYPE_FORMALITE"] = type,
-            ["BRSNTF_GUID_BRIS_PDF"] = piece.Guid, ["BRSNTF_ID_DMND"] = demande.Id,
+            ["RecueLe"] = g.Maintenant, ["Etat"] = EtatIntegre, ["IdentifiantBris"] = f.messageId, ["TypeFormalite"] = type,
+            ["GuidDocument"] = piece.Guid, ["IdDemande"] = demande.Id,
         }, ct);
         return (ligne, $";Demande={demande.Numero};GuidPDF={piece.Guid:D}");
     }
@@ -282,8 +282,8 @@ public static class RegistresEuropeens
     private static async Task<(int Id, string? Demande, string Guid)?> NotificationConnueAsync(GesteEnCours g, string identifiant, CancellationToken ct)
     {
         await using var r = await g.LireAsync("""
-            SELECT TOP (1) n.BRSNTF_ID_BRSNTF, d.NumeroDemande, CONVERT(varchar(40), n.BRSNTF_GUID_BRIS_PDF) FROM v2.BRIS_NOTIF AS n WITH (UPDLOCK, HOLDLOCK) LEFT JOIN rcs.Demande AS d ON d.Id = n.BRSNTF_ID_DMND
-            WHERE n.BRSNTF_IDENTIFIANT_BRIS = @i ORDER BY n.BRSNTF_ID_BRSNTF
+            SELECT TOP (1) n.Id, d.NumeroDemande, CONVERT(varchar(40), n.GuidDocument) FROM edi.NotificationBris AS n WITH (UPDLOCK, HOLDLOCK) LEFT JOIN rcs.Demande AS d ON d.Id = n.IdDemande
+            WHERE n.IdentifiantBris = @i ORDER BY n.Id
             """, ct, new SqlParameter("@i", identifiant));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? "" : r.GetString(2).ToLowerInvariant()) : null;
     }
@@ -318,8 +318,8 @@ public static class RegistresEuropeens
 
     /// <summary>Une notification que le greffe a traitee (demande validee ou reservee) ou refusee, ou deja marquee par RIG v2.</summary>
     private const string Dues = """
-        FROM v2.BRIS_NOTIF AS n LEFT JOIN rcs.Demande AS d ON d.Id = n.BRSNTF_ID_DMND
-        WHERE n.BRSNTF_ETAT_TRAITEMENT = '2' OR (n.BRSNTF_ETAT_TRAITEMENT = '1' AND d.Etat IN ('V', 'R', 'O'))
+        FROM edi.NotificationBris AS n LEFT JOIN rcs.Demande AS d ON d.Id = n.IdDemande
+        WHERE n.Etat = N'Traitee' OR (n.Etat = N'Recue' AND d.Etat IN ('V', 'R', 'O'))
         """;
 
     public static async Task<bool> ReponsesDuesAsync(SqlConnection baseGreffe, CancellationToken ct)
@@ -335,12 +335,12 @@ public static class RegistresEuropeens
         var codes = reglages.Greffes.TryGetValue(greffe, out var c) ? c : throw new InvalidOperationException($"Le greffe {greffe} n'a pas ses codes Extelia (Echanges:Bris:{greffe}:CodeClient, CodeAbonne).");
         // Ce que l'etape de fin de RIG v2 ecrit (ULT_9BRISNOTIF) : le code, et le motif du refus de la demande.
         await using (var cmd = new SqlCommand($"""
-            UPDATE n SET BRSNTF_ETAT_TRAITEMENT = '2', BRSNTF_CODE_ETAT_TRAITEMENT = CASE d.Etat WHEN 'O' THEN '{Rejet}' ELSE '{TraiteOk}' END,
-                BRSNTF_MOTIF_REJET = CASE d.Etat WHEN 'O' THEN (SELECT TOP (1) m.Texte FROM rcs.Reclamation AS r JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = r.Id WHERE r.IdDemande = d.Id ORDER BY r.Id DESC, m.Ordre) END
-            FROM v2.BRIS_NOTIF AS n JOIN rcs.Demande AS d ON d.Id = n.BRSNTF_ID_DMND WHERE n.BRSNTF_ETAT_TRAITEMENT = '1' AND d.Etat IN ('V', 'R', 'O')
+            UPDATE n SET Etat = N'Traitee', Resultat = CASE d.Etat WHEN 'O' THEN '{Rejet}' ELSE '{TraiteOk}' END,
+                MotifRejet = CASE d.Etat WHEN 'O' THEN (SELECT TOP (1) m.Texte FROM rcs.Reclamation AS r JOIN rcs.ReclamationMotif AS m ON m.IdReclamation = r.Id WHERE r.IdDemande = d.Id ORDER BY r.Id DESC, m.Ordre) END
+            FROM edi.NotificationBris AS n JOIN rcs.Demande AS d ON d.Id = n.IdDemande WHERE n.Etat = N'Recue' AND d.Etat IN ('V', 'R', 'O')
             """, baseGreffe)) await cmd.ExecuteNonQueryAsync(ct);
         var dues = new List<(int Id, string Identifiant, string Code, string Motif)>();
-        await using (var cmd = new SqlCommand("SELECT BRSNTF_ID_BRSNTF, BRSNTF_IDENTIFIANT_BRIS, BRSNTF_CODE_ETAT_TRAITEMENT, BRSNTF_MOTIF_REJET FROM v2.BRIS_NOTIF WHERE BRSNTF_ETAT_TRAITEMENT = '2' ORDER BY BRSNTF_ID_BRSNTF", baseGreffe))
+        await using (var cmd = new SqlCommand("SELECT Id, IdentifiantBris, Resultat, MotifRejet FROM edi.NotificationBris WHERE Etat = N'Traitee' ORDER BY Id", baseGreffe))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) dues.Add((r.GetInt32(0), r[1] as string ?? "", r[2] as string ?? "", r[3] as string ?? ""));
 
@@ -366,7 +366,7 @@ public static class RegistresEuropeens
                 await File.WriteAllBytesAsync(chemin, octets, ct);
             }
             // L'etat du greffe avant la validation de la base commune, comme AvocatsRpva : une panne ici ne laisse ni fichier inscrit ni notification « repondue ».
-            await using (var maj = new SqlCommand($"UPDATE v2.BRIS_NOTIF SET BRSNTF_ETAT_TRAITEMENT = @e WHERE BRSNTF_ID_BRSNTF = @id AND BRSNTF_ETAT_TRAITEMENT = '{EtatTraite}'", baseGreffe))
+            await using (var maj = new SqlCommand($"UPDATE edi.NotificationBris SET Etat = @e WHERE Id = @id AND Etat = '{EtatTraite}'", baseGreffe))
             {
                 maj.Parameters.AddWithValue("@e", erreur is null ? EtatEnvoye : EtatErreurEnvoi);
                 maj.Parameters.AddWithValue("@id", n.Id);

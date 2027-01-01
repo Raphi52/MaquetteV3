@@ -136,7 +136,8 @@ string[] endettement = [DomaineGed.Endettement];
 foreach (var d in descripteurs)
 {
     var defauts = new List<string>();
-    if (!libelleDuCode.TryGetValue(d.Code, out var libelle)) defauts.Add("son code n'est pas une entree du menu");
+    // Un ecran ecrit que l'utilisateur a fait retirer du menu (MenuAccueil.Retires : « Comptes des agents », lot 26) n'a pas de libelle a comparer ; ni au menu ni retire, il est introuvable.
+    if (!libelleDuCode.TryGetValue(d.Code, out var libelle)) { if (!MenuAccueil.Retires.Contains(d.Code)) defauts.Add("son code n'est ni une entree du menu ni un ecran retire (MenuAccueil.Retires)"); }
     else if (d.Titre != libelle) defauts.Add($"son titre « {d.Titre} » n'est pas le libelle du menu « {libelle} »");
     if (casAiguillage.Contains(d.Code)) defauts.Add("un cas de l'aiguillage le doublonne : le descripteur serait mort");
 

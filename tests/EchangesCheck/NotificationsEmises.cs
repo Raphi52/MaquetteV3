@@ -27,6 +27,8 @@ internal static partial class BancDemat
     private static async Task ImporterAsync(string cn, string table, string filtre)
     {
         await Sql(cn, $"DELETE FROM {LiensDuJeu.CibleDe("v2." + table)} WHERE {filtre}");
+        // L'inscription, la procedure, la facture (et leur client) et l'encaissement d'une notification reelle viennent apres elle, ou pas du tout.
+        await Sql(cn, "DECLARE @s nvarchar(max) = (SELECT STRING_AGG(CONVERT(nvarchar(max), N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N' NOCHECK CONSTRAINT ALL'), N';') FROM sys.tables WHERE schema_id IN (SCHEMA_ID('edi'), SCHEMA_ID('pcol'), SCHEMA_ID('fac'), SCHEMA_ID('rcs'))); EXEC (@s);");
         await CopierLignes(RigDev, cn, "dbo." + table, filtre, "v2." + table);
     }
 
@@ -39,7 +41,7 @@ internal static partial class BancDemat
             """)).Single();
         var pp = (await Lignes(RigDev, $"SELECT * FROM dbo.INSCRIT_PP WHERE INSPP_ID_DSRCS = {a["dossier"]}")).FirstOrDefault();
         await Sql(cn, """
-            ALTER TABLE rcs.Action NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.InscriptionRegistre NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Dossier NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Adresse NOCHECK CONSTRAINT ALL;
+            ALTER TABLE edi.NotificationGreffe NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Action NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.InscriptionRegistre NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Dossier NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Adresse NOCHECK CONSTRAINT ALL;
             DECLARE @identite int = NULL;
             IF @patronyme IS NOT NULL
             BEGIN
@@ -110,7 +112,7 @@ internal static partial class BancDemat
         await Sql(cn, """
             DECLARE @sql nvarchar(max) = N'';
             SELECT @sql += N'ALTER TABLE ' + OBJECT_SCHEMA_NAME(c.object_id) + N'.' + OBJECT_NAME(c.object_id) + N' ADD DEFAULT 0 FOR [' + c.name + N'];' FROM sys.columns c
-            WHERE c.object_id IN (OBJECT_ID('v2.DEMANDE_EDITION'), OBJECT_ID('v2.NOTIFICATION_RCS_XML'), OBJECT_ID('v2.GED_RIG')) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.default_object_id = 0 AND TYPE_NAME(c.system_type_id) IN ('bit', 'int', 'smallint', 'tinyint');
+            WHERE c.object_id IN (OBJECT_ID('v2.DEMANDE_EDITION'), OBJECT_ID('v2.GED_RIG')) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.default_object_id = 0 AND TYPE_NAME(c.system_type_id) IN ('bit', 'int', 'smallint', 'tinyint');
             EXEC (@sql);
             """);
         await PoserInscritAsync(cn, (await Scalaire(cn, "SELECT TOP (1) Id FROM rcs.Dossier WHERE Siren = '123456789'"))!, "ESSAI");
@@ -122,9 +124,7 @@ internal static partial class BancDemat
             SET IDENTITY_INSERT rcs.InscriptionRegistre ON; INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) VALUES (990001, '4242', 'MODIF', '20260209'); SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
             SET IDENTITY_INSERT rcs.Action ON; INSERT INTO rcs.Action (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, CodeProcessus, EtatAction) VALUES (990001, @d, 990001, 77, 'MB1B1', '1'); SET IDENTITY_INSERT rcs.Action OFF;
             UPDATE jeu.Demande SET IdAction = 990001 WHERE Id = @dmnd;
-            SET IDENTITY_INSERT v2.NOTIFICATION_RCS_XML ON;
-            INSERT INTO v2.NOTIFICATION_RCS_XML (NTFXML_ID_NTFXML, NTFXML_ID_ACTRC, NTFXML_CODE_GREFFE, NTFXML_TYPE_DESTINATAIRE, NTFXML_ETAT_TRAITMENT, NTFXML_DATE_GENERATION, NTFXML_TEXTE_MENTION, NTFXML_TYPE_NOTIFICATION, NTFXML_CODE_GREFFE_EDI) VALUES (990001, 990001, '9101', 'ASI', '2', '20260209', 'mention', 'TSS', '7801');
-            SET IDENTITY_INSERT v2.NOTIFICATION_RCS_XML OFF;
+            INSERT INTO v2.NOTIFICATION_RCS_XML (NTFXML_ID_NTFXML, NTFXML_ID_ACTRC, NTFXML_CODE_GREFFE, NTFXML_TYPE_DESTINATAIRE, NTFXML_ETAT_TRAITMENT, NTFXML_DATE_GENERATION, NTFXML_TEXTE_MENTION, NTFXML_TYPE_NOTIFICATION) VALUES (990001, 990001, '9101', 'ASI', '2', '20260209', 'mention', 'TSS');
             INSERT INTO v2.TYPE_NOTIFICATION_RCS_XML (TYPNXL_ID_NTFXML, TYPNXL_TYPE_NOTIFICATION_EDI, TYPNXL_DATE_EFFET, TYPNXL_SORT_ACTIVITE) VALUES (990001, 'TSS', '20260201', 'R');
             """);
         exiger((await Preparer()).Contains("lettre") && Directory.GetFiles(sortie).Length == 0 && (int)(await Scalaire(edi, "SELECT COUNT(*) FROM edi.FluxSortant"))! == 0, "émission : sans sa lettre, la notification attend et le dit");
@@ -260,13 +260,16 @@ internal static partial class BancDemat
             else
             {
                 await ImporterAsync(cn, "NOTIFICATION_RCS_XML", $"NTFXML_ID_NTFXML = {rig}");
-                var n = (await Lignes(cn, $"SELECT NTFXML_ID_ACTRC a, NTFXML_ID_NTXMDT m, NTFXML_ID_NTXDT d FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = {rig}")).Single();
+                var n = (await Lignes(RigDev, $"SELECT NTFXML_ID_ACTRC a, NTFXML_ID_NTXMDT m, NTFXML_ID_NTXDT d FROM dbo.NOTIFICATION_RCS_XML WHERE NTFXML_ID_NTFXML = {rig}")).Single();
                 await InscriptionReelleAsync(cn, Convert.ToInt32(n["a"]));
                 await ImporterAsync(cn, "TYPE_NOTIFICATION_RCS_XML", $"TYPNXL_ID_NTFXML = {rig}");
                 await ImporterAsync(cn, "DEMANDE", $"DMND_ID_ACTRC = {n["a"]}");
-                if (n["m"] is not null) await ImporterAsync(cn, "NOTIFICATION_RCS_XML_MANDATAIRE", $"NTXMDT_ID_NTXMDT = {n["m"]}");
-                if (n["d"] is not null) await ImporterAsync(cn, "NOTIFICATION_RCS_XML_DETAIL", $"NTXDT_ID_NTXDT = {n["d"]}");
                 await AdressesAsync(cn, $"SELECT TYPNXL_ID_ADRBS_ETAB_ORIGINE FROM dbo.TYPE_NOTIFICATION_RCS_XML WHERE TYPNXL_ID_NTFXML = {rig} UNION SELECT NTXMDT_ID_ADRBS FROM dbo.NOTIFICATION_RCS_XML_MANDATAIRE WHERE NTXMDT_ID_NTXMDT = {n["m"] ?? 0}");
+                // Son mandataire et sa description, que l'import fond dans sa ligne.
+                var m = (await Lignes(RigDev, $"SELECT * FROM dbo.NOTIFICATION_RCS_XML_MANDATAIRE WHERE NTXMDT_ID_NTXMDT = {n["m"] ?? 0}")).FirstOrDefault();
+                await Sql(cn, "UPDATE edi.NotificationGreffe SET Commentaire = @c, Mandataire = @m, CiviliteMandataire = @ci, NomMandataire = @nom, PrenomMandataire = @pre, IdAdresseMandataire = @adr, DestinatairePaiement = @pai WHERE Domaine = N'Rcs' AND Identifiant = @id",
+                    ("@c", await Scalaire(RigDev, $"SELECT NTXDT_DESCRIPTIF FROM dbo.NOTIFICATION_RCS_XML_DETAIL WHERE NTXDT_ID_NTXDT = {n["d"] ?? 0}")), ("@id", rig), ("@m", m?["NTXMDT_NOM_MANDATAIRE"]), ("@ci", m?["NTXMDT_CIVILITE"]), ("@nom", m?["NTXMDT_NOM"]),
+                    ("@pre", m?["NTXMDT_PRENOM"]), ("@adr", m?["NTXMDT_ID_ADRBS"]), ("@pai", m?["NTXMDT_DESTINATAIRE_PAIEMENT"]));
                 (obtenu, reference) = await NotificationsEmises.NotificationAsync(greffe, Greffe, rig, Convert.ToInt32(c["id"]), pieces, default);
             }
             var entier = NotificationsEmises.Enveloppe(attendu.Name.LocalName, new("0007", "0031"), DateTime.Parse(attendu.Element("dateHeureGenerationXml")!.Value), obtenu);

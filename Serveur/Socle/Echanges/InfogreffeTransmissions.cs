@@ -328,15 +328,15 @@ public static partial class TransmissionsInfogreffe
     private static async Task<IndexCompose> IndexDecisionAsync(SqlConnection cn, string greffe, GreffeInfogreffe codes, int id, DateTime le, CancellationToken ct)
     {
         var l = await LigneAsync(cn, """
-            SELECT d.*, i.NumeroRole AS INSTN_NUM_ROLE, j.TypeDecision AS DCJDC_TYPE_DECISION, j.DateDecision AS DCJDC_DATE, g.GEIDE_DONNEES_DECISION, h.EXPHC_ID_EXPHC FROM v2.DEMAT_GEIDE_DDE_EDITION AS d
+            SELECT d.*, i.NumeroRole AS INSTN_NUM_ROLE, j.TypeDecision AS DCJDC_TYPE_DECISION, j.DateDecision AS DCJDC_DATE, g.GEIDE_DONNEES_DECISION, h.Id AS IdTransmis FROM v2.DEMAT_GEIDE_DDE_EDITION AS d
             LEFT JOIN pcol.Instance AS i ON i.Id = d.GEIDEDE_ID_ENTITE LEFT JOIN pcol.Decision AS j ON j.Id = d.GEIDEDE_ID_DCJDC
             LEFT JOIN v2.DEMAT_GEIDE_PARAMETRAGE AS g ON g.GEIDE_VALEUR = d.GEIDEDE_NATURE_DOC
-            LEFT JOIN v2.EXPERIAN_HISTO_CENTRALISATION AS h ON h.EXPHC_INSTN_ID_INSTN = d.GEIDEDE_ID_ENTITE AND h.EXPHC_DCJDC_ID_DCJDC = d.GEIDEDE_ID_DCJDC
+            LEFT JOIN edi.EvenementTransmis AS h ON h.IdInstance = d.GEIDEDE_ID_ENTITE AND h.IdDecision = d.GEIDEDE_ID_DCJDC
             WHERE d.GEIDEDE_ID_GEIDEDE = @id
             """, id, ct) ?? throw new InvalidOperationException("la décision à transmettre est introuvable");
         var nature = l.Texte("GEIDEDE_NATURE_DOC");
         if (l.Vide("GEIDE_DONNEES_DECISION")) throw new InvalidOperationException($"aucun paramétrage DEMAT_GEIDE_PARAMETRAGE pour la nature de document {nature}");
-        if (l.Oui("GEIDE_DONNEES_DECISION") && l.Vide("EXPHC_ID_EXPHC")) return new IndexCompose(null, null, null, SansFlux: true);
+        if (l.Oui("GEIDE_DONNEES_DECISION") && l.Vide("IdTransmis")) return new IndexCompose(null, null, null, SansFlux: true);
         var reference = $"{nature} - {l.Texte("INSTN_NUM_ROLE")} - DJ {l.Texte("GEIDEDE_ID_DCJDC")} - {l.Texte("DCJDC_TYPE_DECISION")} - {(l.Date("DCJDC_DATE") is { } d ? d.ToString("dd/MM/yyyy HH:mm:ss", C) : "DATE=null")}";
         return await IndexJudiciaireAsync(cn, greffe, codes, le, reference, new PieceJudiciaire(0, l.Date("GEIDEDE_DATE_RECEPTION") ?? default, "INSTANCE", l.Entier("GEIDEDE_ID_ENTITE") ?? 0, nature,
             l.Guid("GEIDEDE_GUID_DOCUMENT"), l.Entier("GEIDEDE_NB_PAGES") ?? 0, "J", "", 0, l.Entier("GEIDEDE_ID_DCJDC") ?? 0, 0, ""), ct);
@@ -365,7 +365,7 @@ public static partial class TransmissionsInfogreffe
         if (depot) donnees = new XElement("donneesDecision", new XElement("numeroHistorique", "1"));
         else if (decision)
         {
-            var historique = await EntiersAsync(cn, "SELECT TOP (1) EXPHC_NUM_HISTO FROM v2.EXPERIAN_HISTO_CENTRALISATION WHERE EXPHC_INSTN_ID_INSTN = @id AND EXPHC_DCJDC_ID_DCJDC = @dj", ct,
+            var historique = await EntiersAsync(cn, "SELECT TOP (1) Numero FROM edi.EvenementTransmis WHERE IdInstance = @id AND IdDecision = @dj", ct,
                 ("@id", p.IdEntite), ("@dj", p.IdDecision));
             if (historique.Count > 0) donnees = new XElement("donneesDecision", new XElement("numeroHistorique", historique[0].ToString(C)));
         }

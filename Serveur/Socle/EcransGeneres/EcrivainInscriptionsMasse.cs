@@ -98,7 +98,7 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
         if (decision == Rejetee)
         {
             var saisi = S(SectionDecision, ChampMotif).Split(" · ", 2)[0].Trim();
-            await using (var r = await geste.LireAsync("SELECT IMREJ_VALEUR FROM v2.EDI_IM_MOTIF_REJET WHERE CONVERT(varchar(18), IMREJ_VALEUR) = @m", ct, new SqlParameter("@m", saisi)))
+            await using (var r = await geste.LireAsync("SELECT Code FROM edi.MotifRejetInscription WHERE Code = @m", ct, new SqlParameter("@m", saisi)))
                 if (await r.ReadAsync(ct)) motif = saisi;
             if (motif is null) Rouge(SectionDecision, ChampMotif, MotifAChoisir);
         }
@@ -152,13 +152,13 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
         // ---------------------------------------------------------------- Ecritures (aucun controle apres).
         var avant = new { Decision = LibelleDecision(i.Etat), Motif = i.Motif, Entreprise = debiteur.IdEntreprise };
         await geste.EcrireAsync("""
-            UPDATE v2.EDI_IM_INSCRIPTION SET IMINS_DATE_INSCRIPTION = @travail, IMINS_ETAT_TRAITEMENT = @etat, IMINS_MOTIF_REJET = @motif, IMINS_DATE_COMMENTAIRE = @date,
-                IMINS_TEXTE_COMMENTAIRE = @texte, IMINS_COMMENTAIRE_PUBLIABLE = @publiable WHERE IMINS_ID_IMINS = @id
+            UPDATE edi.InscriptionRecue SET DateInscription = @travail, Etat = @etat, MotifRejet = @motif, DateCommentaire = @date,
+                TexteCommentaire = @texte, EstCommentairePubliable = @publiable WHERE Id = @id
             """, ct, new SqlParameter("@travail", travail), new SqlParameter("@etat", decision == Acceptee ? "V" : "N"), new SqlParameter("@motif", (object?)motif ?? DBNull.Value),
             new SqlParameter("@date", commentaire.Length > 0 ? dateCommentaire!.Value.Date : DBNull.Value), new SqlParameter("@texte", commentaire.Length > 0 ? commentaire : DBNull.Value),
             new SqlParameter("@publiable", publiable), new SqlParameter("@id", id));
         if (decision == Rejetee)
-            await geste.EcrireAsync("UPDATE v2.EDI_IM_DEBITEUR SET IMDEB_ID_RPRTR = NULL WHERE IMDEB_ID_IMINS = @id", ct, new SqlParameter("@id", id));
+            await geste.EcrireAsync("UPDATE edi.DebiteurRecu SET IdIdentite = NULL WHERE IdInscriptionRecue = @id", ct, new SqlParameter("@id", id));
         else
         {
             if (nouvelle)
@@ -168,9 +168,9 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
                 entreprise = creee;
             }
             await geste.EcrireAsync("""
-                UPDATE v2.EDI_IM_DEBITEUR SET IMDEB_ID_ADRBS = @adresse, IMDEB_ID_RPRTR = @entreprise, IMDEB_NUM_ORDRE = 1, IMDEB_CIVILITE = @civilite, IMDEB_DESIGNATION = @designation,
-                    IMDEB_PATRONYME = @patronyme, IMDEB_PRENOMS = @prenoms, IMDEB_NOM_CONJOINT = @conjoint, IMDEB_FORME_JURIDIQUE_UTI = @forme, IMDEB_DENOMINATION = @denomination,
-                    IMDEB_ACTIVITE = @activite, IMDEB_NUM_SIREN = @siren WHERE IMDEB_ID_IMDEB = @id
+                UPDATE edi.DebiteurRecu SET IdAdresse = @adresse, IdIdentite = @entreprise, Ordre = 1, Civilite = @civilite, Designation = @designation,
+                    Patronyme = @patronyme, Prenoms = @prenoms, NomConjoint = @conjoint, FormeJuridique = @forme, Denomination = @denomination,
+                    Activite = @activite, Siren = @siren WHERE Id = @id
                 """, ct, new SqlParameter("@adresse", (object?)adresse ?? DBNull.Value), new SqlParameter("@entreprise", entreprise!.Value), new SqlParameter("@civilite", civilite),
                 new SqlParameter("@designation", pm ? "" : designation), new SqlParameter("@patronyme", pm ? "" : patronyme), new SqlParameter("@prenoms", pm ? "" : prenoms),
                 new SqlParameter("@conjoint", Couper(nomUsage, 35)), new SqlParameter("@forme", pm ? Couper(forme, 10) : ""), new SqlParameter("@denomination", pm ? denomination : ""),
@@ -178,8 +178,8 @@ internal sealed partial class EcrivainInscriptionsMasse : IEcrivainEcran
         }
         // EdiImUpdateLot.sql : toutes les lignes acceptees ou rejetees, le lot est « traite ».
         await geste.EcrireAsync("""
-            UPDATE v2.EDI_IM_LOT SET IMLOT_ETAT_TRAITEMENT = 'T' WHERE IMLOT_ID_IMLOT = @lot
-                AND NOT EXISTS (SELECT 1 FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMLOT = @lot AND IMINS_ETAT_TRAITEMENT NOT IN ('V', 'N'))
+            UPDATE edi.LotInscription SET Etat = 'T' WHERE Id = @lot
+                AND NOT EXISTS (SELECT 1 FROM edi.InscriptionRecue WHERE IdLotInscription = @lot AND Etat NOT IN ('V', 'N'))
             """, ct, new SqlParameter("@lot", lot.Id));
         var restantes = (await RecuesAsync(geste.Base, geste.Transaction, [lot.Id], true, ct)).Count(x => x.Etat is not ("V" or "N"));
         return IssueGeste.Ecrit(

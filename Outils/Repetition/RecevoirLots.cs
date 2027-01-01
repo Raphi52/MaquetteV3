@@ -90,9 +90,7 @@ internal static partial class RejouerFormalite
 
         // Ce que la base V3 en avait par la copie s'efface : seules les lignes que le fichier ecrira serviront.
         await ExecuterSqlAsync(v3, """
-            DECLARE @i TABLE (Id int); INSERT INTO @i SELECT IMINS_ID_IMINS FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMLOT IN (SELECT CONVERT(int, value) FROM OPENJSON(@l));
-            DELETE FROM v2.EDI_IM_DEBITEUR WHERE IMDEB_ID_IMINS IN (SELECT Id FROM @i); DELETE FROM v2.EDI_IM_ORIGINE WHERE IMORI_ID_IMINS IN (SELECT Id FROM @i);
-            DELETE FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS IN (SELECT Id FROM @i); DELETE FROM v2.EDI_IM_LOT WHERE IMLOT_ID_IMLOT IN (SELECT CONVERT(int, value) FROM OPENJSON(@l));
+            DELETE FROM edi.LotInscription WHERE Id IN (SELECT CONVERT(int, value) FROM OPENJSON(@l));
             """, ("@l", ids));
         var depot = Directory.CreateDirectory(Path.Combine(dossier, InscriptionsRecues.CodeMasse)).FullName;
         var nom = $"INS_M_{lots[0]["IMLOT_ID_DMND"] ?? lots[0]["IMLOT_ID_IMLOT"]}_{Guid.NewGuid():N}.rcv";
@@ -105,8 +103,8 @@ internal static partial class RejouerFormalite
         while (true)
         {
             var lues = await LireAsync(v3, """
-                SELECT i.IMINS_NUMERO_EDI N, i.IMINS_ID_IMINS I, d.IMDEB_ID_ADRBS A, l.IMLOT_NUMERO_EDI L, l.IMLOT_ID_IMLOT IL FROM v2.EDI_IM_INSCRIPTION i JOIN v2.EDI_IM_LOT l ON l.IMLOT_ID_IMLOT = i.IMINS_ID_IMLOT
-                JOIN v2.EDI_IM_DEBITEUR d ON d.IMDEB_ID_IMINS = i.IMINS_ID_IMINS WHERE l.IMLOT_NUMERO_EDI IN (SELECT value FROM OPENJSON(@n))
+                SELECT i.NumeroEdi N, i.Id I, d.IdAdresse A, l.NumeroEdi L, l.Id IL FROM edi.InscriptionRecue i JOIN edi.LotInscription l ON l.Id = i.IdLotInscription
+                JOIN edi.DebiteurRecu d ON d.IdInscriptionRecue = i.Id WHERE l.NumeroEdi IN (SELECT value FROM OPENJSON(@n))
                 """, ("@n", System.Text.Json.JsonSerializer.Serialize(numeros)));
             if (lues.Count >= recues.Count)
                 return (lues.ToDictionary(l => T(l, "N"), l => ((int)l["I"]!, (int)l["A"]!)), lues.GroupBy(l => T(l, "L")).ToDictionary(g => g.Key, g => (int)g.First()["IL"]!), garde);
