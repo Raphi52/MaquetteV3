@@ -86,6 +86,14 @@ export const DESSINS_HAUT: Readonly<Record<string, ReactNode>> = {
   </>,
 
   // Les registres et les parutions : le tiroir a fiches, son etiquette et son intercalaire rouge.
+  // Les annonces : le journal plié, son titre et sa pastille rouge.
+  'Annonces au BODACC': <>
+    <Pave en={[3, 2, 17, 17]} r={1.6} fond={metal} />
+    <Pave en={[0, 0, 16, 19]} r={1.6} fond={ivoire} />
+    <Aplat en={[3, 3, 10, 4]} r={0.8} fond={blanc} />
+    <Trait d="M3 10.5h10M3 14h6" />
+    <Perle x={17} y={4} r={2.4} />
+  </>,
   'Registres et parutions': <>
     <Pave en={[3, 1, 8, 8]} r={1.2} fond={email} />
     <Pave en={[4, 3, 13, 8]} r={1.2} fond={ivoire} />

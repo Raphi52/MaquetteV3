@@ -977,7 +977,10 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
     private readonly string? dossierSortie = DossierSortie(configuration);
 
     /// <summary>Les parametres de la famille (configuration, sinon les defauts).</summary>
-    public SchemaBodacc Schema(FamilleBodacc f)
+    public SchemaBodacc Schema(FamilleBodacc f) => Schema(configuration, f);
+
+    /// <summary>Les mêmes, pour l'écran « Envois au BODACC » qui contrôle ses avis par le schéma du même dossier.</summary>
+    internal static SchemaBodacc Schema(IConfiguration configuration, FamilleBodacc f)
     {
         var (cle, defaut) = f.EstPolynesie ? (CleSchemasPolynesie, AnnoncesBodacc.DossierSchemasPolynesieParDefaut) : (CleSchemas, AnnoncesBodacc.DossierSchemasParDefaut);
         var dossier = string.IsNullOrWhiteSpace(configuration[cle]) ? defaut : configuration[cle]!.Trim();
@@ -1021,7 +1024,7 @@ public sealed class EnvoiAnnoncesBodacc(CatalogueGreffes catalogue, BaseRig comm
             var debutSoiree = TimeZoneInfo.ConvertTimeFromUtc(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(debutLocal, DateTimeKind.Unspecified), tz), temps.LocalTimeZone);
             await using var baseGreffe = await catalogue.OuvrirBaseV3Async(greffe.Code, ct);
             await using var cn = await commune.OuvrirAsync(ct);
-            if (await BodaccBordereau.APreparerAsync(baseGreffe, greffe.Code, localComplet, ct)) charges.Add(ChargeExtraire);
+            if (await BodaccBordereau.APreparerAsync(baseGreffe, localComplet, ct)) charges.Add(ChargeExtraire);
             else
                 foreach (var f in AnnoncesBodacc.FamillesDe(greffe.Code))
                     if (await AnnoncesBodacc.AExtraireAsync(baseGreffe, cn, f, greffe.Code, debutSoiree, ct)) { charges.Add(ChargeExtraire); break; }

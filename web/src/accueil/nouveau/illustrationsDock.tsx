@@ -15,6 +15,7 @@ export const OBJETS_DOCK: Readonly<Record<string, string>> = {
   'DBE': 'dbe',
   'DAS': 'das',
   'Registres et parutions': 'fichier',
+  'Annonces au BODACC': 'actualites',
   'Surveillances': 'surveillances',
   'Affaires': 'affaires',
   'Audiences': 'calendrier',

@@ -183,9 +183,6 @@ public static class MenuAccueil
             new("",
             [
                 new("Registres du RCS",       "chronologique, dépôts, certifié",    "PROC_REGR"),
-                // BOAP, lot 39 du plan-9ec7f16d : 250 avis validés depuis 2025.
-                new("Avis préalable au BODACC", "annoncer la vente d'un fonds",       "PROC_BOAP"),
-                new("Parutions au BODACC",    "certificats de parution des ventes", "PROC_BODCP"),
                 // LISTEPC, lot 39 : « Procédures collectives » a déjà ses huit écrans, le maximum.
                 new("Registre des procédures collectives", "ouvertes, jugées ou closes entre deux dates", "PROC_LISTEPC"),
                 new("Retours du casier judiciaire", "les listes des bulletins revenus", "PROC_TRCJNRET"),
@@ -195,6 +192,16 @@ public static class MenuAccueil
                 new("Étiquettes des déclarations", "une étiquette par inscription du jour", "PROC_RETIQ1"),
                 // Lot 23 du plan-30d57fd7 : SURV_PARAM de RIG v2 ; « Surveillances » a déjà ses huit écrans, le maximum.
                 new("Réglages des surveillances", "console, relances, radiations d'office", "PROC_SURV_PARAM")
+            ])
+        ]),
+        // BOAP, BODCP, et BORENV avec BORCOR, TRANSBOD et XXBORENV de RIG v2 (lot 26 du plan-30d57fd7, 01/01/2027) : « Registres et parutions » avait ses huit écrans, le maximum.
+        new("Annonces au BODACC", "rcs", "O",
+        [
+            new("",
+            [
+                new("Envois au BODACC",       "préparer, contrôler, transmettre",   "PROC_BORENV"),
+                new("Avis préalable au BODACC", "annoncer la vente d'un fonds",       "PROC_BOAP"),
+                new("Parutions au BODACC",    "certificats de parution des ventes", "PROC_BODCP")
             ])
         ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.
@@ -703,6 +710,7 @@ public static class MenuAccueil
         ["PROC_BATEAU"] = ["hypothèque maritime", "hypothèque fluviale", "navire"],
         ["PROC_XXINS"] = ["suppression d'inscription"],
         ["PROC_TRA_INS"] = ["transfert d'inscriptions"],
+        ["PROC_BORENV"] = ["bordereau bodacc", "transmettre au bodacc", "régénérer un bordereau", "supprimer un bordereau", "envoi automatique", "annonces à envoyer"],
         ["PROC_XXAFF"] = ["supprimer une instance", "supprimer une prévention", "supprimer une mesure", "supprimer une relance", "libérer un numéro"],
         ["PROC_XLIENPC"] = ["lien avec une procédure", "lien avec une prévention", "déplacer un dépôt", "changer l'exercice d'un dépôt", "libérer un numéro", "corriger un paraphe"],
     };

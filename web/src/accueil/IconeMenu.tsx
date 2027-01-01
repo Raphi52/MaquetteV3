@@ -186,6 +186,7 @@ export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
   'DBE': 'organigramme',
   'DAS': 'feuilles',
   'Registres et parutions': 'livre-ouvert',
+  'Annonces au BODACC': 'megaphone',
   'Surveillances': 'oeil',
   'Affaires': 'balance',
   'Audiences': 'calendrier',
@@ -268,6 +269,8 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_RRME: 'imprimante',
   PROC_STATNANTI: 'histogramme',
   PROC_LISTEPC: 'bouee', // celle de l'operation « Procédures collectives », dont il est le registre
+  // Annonces au BODACC
+  PROC_BORENV: 'avion-papier',
   PROC_BOAP: 'feuille-signee',
   PROC_BODCP: 'feuille-depot',
   PROC_TRCJNRET: 'bouclier-barre',

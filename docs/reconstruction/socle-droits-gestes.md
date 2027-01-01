@@ -278,6 +278,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_XINS` | `XINS` | `RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95` |
 | `PROC_XXINS` | `XXINS` | `RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68` |
 | `PROC_XXAFF` | `XXAFF`, `XXAFFPR`, `XXPC`, `XXPRV`, `XXMESURE`, `XXSURV`, `XXSDCA` (le geste exige ensuite le sien) | `RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:102` |
+| `PROC_BORENV` | `BORENV`, `TRANSBOD`, `BORCOR`, `XXBORENV` (le geste exige ensuite le sien) | `RIG\DLL\Processus\BODACC\PROC_BORENV\PROC_BORENV.cs` |
 | `PROC_XLIENPC` | `XLIENPC`, `XLIENPR`, `CSDA`, `XXEXE`, `XNUMERO`, `XPARAPH` (le geste exige ensuite le sien) | `RIG\DLL\Processus\PROC_XLIEN\PROC_XLIENPC\PROC_XLIENPC.Designer.cs:70` |
 | `PROC_TRA_INS` | `TRA_INS` | menu V2 (RIG_DEV) |
 | `PROC_RENTP` | `RENTP` | menu V2 (RIG_DEV) |
