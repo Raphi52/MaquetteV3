@@ -137,7 +137,7 @@ public static class EnvoiExperian
 
     private static async Task DebiteursAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, DateTime le, List<string> erreurs, CancellationToken ct)
     {
-        var fraicheur = (await EcransGeneres.DatesTravail.EnVigueurAsync(baseGreffe, null, "WINS", le, ct)).Fraicheur.Date;
+        var fraicheur = (await Socle.Reglages.DatesTravail.EnVigueurAsync(baseGreffe, null, "WINS", le, ct)).Fraicheur.Date;
         // Le débiteur représentatif : celui de l'inscription la plus récente déjà certaine (RIG v2 : « on ne transfère que si TOUTES les inscriptions de ce jour sont saisies »).
         var debiteurs = new List<(int Numero, int Partie)>();
         await using (var r = await LectureV2.LireAsync(baseGreffe, null, $"""
