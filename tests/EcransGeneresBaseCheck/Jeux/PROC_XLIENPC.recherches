@@ -1,0 +1,25 @@
+# Les recherches de LecteurCorrections (« Corriger ou rattacher », PROC_XLIENPC ; lot 10 du plan-30d57fd7) : une affaire et son lien, un dépôt, un paraphe, un numéro tapé en entier.
+texte: XLIEN
+lignes:
+XLIEN ETA | Affaire 1990J14306 · liée à la procédure 1990P14101 · du 15/01/1990 | Affaires | AFaire | []
+XLIEN ZETA | Affaire 1990J14306 · sans procédure ni prévention · du 15/01/1990 | Affaires | AFaire | []
+XLIEN EPSILON | Affaire 1990J14305 · sans procédure ni prévention · du 15/01/1990 · tenue par la demande 26014000901 | Affaires | EnAttente | []
+XLIEN DELTA | Affaire 1990R14304 · sans procédure ni prévention · du 15/01/1990 | Affaires | AFaire | []
+XLIEN GAMMA | Affaire 1990J14303 · liée à la prévention 1990V14201 · du 15/01/1990 | Affaires | AFaire | []
+XLIEN BETA | Affaire 1990J14302 · liée à la procédure 1990P14101 · du 15/01/1990 | Affaires | AFaire | []
+XLIEN ALPHA | Affaire 1990J14301 · sans procédure ni prévention · du 15/01/1990 | Affaires | AFaire | []
+---
+# Le numéro de la procédure retrouve les affaires qui lui sont liées.
+critere: Numéro = 1990P14101
+lignes:
+DEST B | Affaire 2026DR20602 · liée à la procédure 1990P14101 | Affaires | AFaire | []
+XLIEN ETA | Affaire 1990J14306 · liée à la procédure 1990P14101 · du 15/01/1990 | Affaires | AFaire | []
+XLIEN BETA | Affaire 1990J14302 · liée à la procédure 1990P14101 · du 15/01/1990 | Affaires | AFaire | []
+---
+critere: Numéro = 2025B26301
+lignes:
+DCA26 ALPHA SARL | Dépôt 2025B26301 · dossier 2001B26001 · exercice clos le 31/12/2025 · du 01/03/2025 | Dépôts | AFaire | []
+---
+# Un numéro qui n'a la forme d'aucune série : rien.
+critere: Numéro = 9999Z99999
+lignes:

@@ -53,6 +53,18 @@ describe('Opération : l’objet entier avant de confirmer', () => {
     expect(pont.appels.mock.calls.find((x) => x[0] === 'EcranGenere.Geste')![6]).toEqual({ 'Créancier › Ville': '' })
   })
 
+  it('un objet que la base refuse : sa raison, et rien ne part', async () => {
+    const refusee = (id: string) => { const f = fiche(id); return { ...f, fiche: { ...f.fiche, lectureSeule: true, motif: 'Elle est facturée.' } } }
+    installerFauxPont({ 'EcranGenere.Lignes': () => base, 'EcranGenere.Chercher': () => base, 'EcranGenere.Fiche': (...a: unknown[]) => refusee(String(a[2])) })
+    const { container: c } = render(<EcranGenere descripteur={descripteur} />)
+    await waitFor(() => expect(coches(c)).toHaveLength(2))
+    fireEvent.click(coches(c)[0]!)
+    fireEvent.click(bouton(c, 'Suivant'))
+    await waitFor(() => expect(c.textContent).toContain('Elle est facturée.'))
+    expect(bouton(c, 'Suivant').disabled).toBe(true)
+    expect([...c.querySelectorAll<HTMLButtonElement>('.rig-frise__bouton')][2]!.disabled).toBe(true)
+  })
+
   it('plusieurs : leurs noms et les champs à remplir, sans fiche', async () => {
     const { c } = await ouvrir()
     coches(c).forEach((x) => fireEvent.click(x))
@@ -74,5 +86,26 @@ describe('Opération : l’objet entier avant de confirmer', () => {
     fireEvent.click(coches(c)[1]!)
     fireEvent.click(bouton(c, 'Suivant'))
     await waitFor(() => expect(saisieDe(c, 'Nom du créancier')?.value).toBe('TRESOR I2'))
+  })
+
+  it('une case cochée d’office : relue avant de confirmer sans qu’on y touche, « Non » une fois décochée et partie vide', async () => {
+    const libere = { ...descripteur, sections: [{ titre: 'Suppression', consigne: '', obligatoire: false, champs: [champ('Libérer le numéro', 'Case')] }] }
+    const pont = installerFauxPont({ 'EcranGenere.Lignes': () => base, 'EcranGenere.Chercher': () => base,
+      'EcranGenere.Fiche': (...a: unknown[]) => { const f = fiche(String(a[2])); return { ...f, fiche: { ...f.fiche, sections: [{ titre: 'Suppression', champs: [lu('Libérer le numéro', 'oui')] }] } } },
+      'EcranGenere.Geste': () => ({ fait: true, message: 'Supprimée.', sansEcrivain: false, ids: [] }) })
+    const { container: c } = render(<EcranGenere descripteur={libere} />)
+    await waitFor(() => expect(coches(c)).toHaveLength(2))
+    fireEvent.click(coches(c)[0]!)
+    fireEvent.click(bouton(c, 'Suivant'))
+    await waitFor(() => expect(saisieDe(c, 'Libérer le numéro')?.checked).toBe(true))
+    fireEvent.click(bouton(c, 'Suivant'))
+    expect(c.querySelector('.rig-eg-recap')?.textContent).toContain('Libérer le numéroOui')
+    fireEvent.click(bouton(c, 'Précédent'))
+    fireEvent.click(saisieDe(c, 'Libérer le numéro')!)
+    fireEvent.click(bouton(c, 'Suivant'))
+    expect(c.querySelector('.rig-eg-recap')?.textContent).toContain('Libérer le numéroNon')
+    fireEvent.click(bouton(c, 'Renouveler'))
+    await waitFor(() => expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranGenere.Geste')).toHaveLength(1))
+    expect(pont.appels.mock.calls.find((x) => x[0] === 'EcranGenere.Geste')![6]).toEqual({ 'Suppression › Libérer le numéro': '' })
   })
 })

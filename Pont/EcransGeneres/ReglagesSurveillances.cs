@@ -12,7 +12,7 @@ public sealed class DomaineReglagesSurveillances : IDomaineEcrans
             Code = "PROC_SURV_PARAM", Titre = "Réglages des surveillances", Sujet = "surveillances",
             Forme = FormeEcran.Fiche, ParLot = false, Rang = 1,
             Recherche = "Rechercher une surveillance…",
-            Criteres = [], Valider = "Enregistrer",
+            Criteres = ["Libellé"], Valider = "Enregistrer",
             Etats = [new("AFaire", "Cachée", "saisie-manuelle"), new("EnCours", "En cours", "en-attente"), new("Validee", "Dans la console", "validee")],
             Groupes = ["Surveillances Président", "Surveillances Juge Commis", "Surveillances Greffe"],
             Sections =
@@ -33,6 +33,7 @@ public sealed class DomaineReglagesSurveillances : IDomaineEcrans
             [
                 new("Activité réglementée", "SAGREM", "Surveillances Président", "Validee", []), new("Durée de la société expirée", "SDUREE", "Surveillances Juge Commis", "Validee", []),
                 new("Commerçant décédé", "S123-124 · relances désactivées", "Surveillances Greffe", "Validee", []), new("Personne morale dissoute", "S123-136 · cachée de la console", "Surveillances Greffe", "AFaire", []),
+                new("Commerçant à l'adresse inconnue", "S123-125", "Surveillances Greffe", "Validee", []), new("Dépôt des comptes annuels", "SDCA", "Surveillances Président", "Validee", []),
             ],
         },
     ];

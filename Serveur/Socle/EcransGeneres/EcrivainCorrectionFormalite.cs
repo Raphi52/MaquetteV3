@@ -201,7 +201,8 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         }
         if (sets.ContainsKey(TPassage) && f.Texte(TPassage, "CentreFormalites") != "J") suites.Add("la liasse XML du centre de formalités n'est pas refaite par la V3");
         var quoi = numeros.Formalite.Length > 0 ? $"la formalité {numeros.Formalite}" : numeros.Depot.Length > 0 ? $"le dépôt {numeros.Depot}" : $"la formalité de la demande {f.Numero}";
-        var message = supprimer ? $"{Majuscule(quoi)} est supprimée" : supprimerDepot ? $"Le dépôt {numeros.Depot} est supprimé" : apres.Count == 0 && suite.Length == 0 ? $"{Majuscule(quoi)} est enregistrée, sans changement" : $"{Majuscule(quoi)} est corrigée";
+        string Accorde(string participe) => quoi.StartsWith("le ", StringComparison.Ordinal) ? participe : participe + "e";
+        var message = supprimer ? $"{Majuscule(quoi)} est {Accorde("supprimé")}" : supprimerDepot ? $"Le dépôt {numeros.Depot} est supprimé" : apres.Count == 0 && suite.Length == 0 ? $"{Majuscule(quoi)} est {Accorde("enregistré")}, sans changement" : $"{Majuscule(quoi)} est {Accorde("corrigé")}";
         return IssueGeste.Ecrit($"{message} dans la base du greffe, demande {trace} validée{(suites.Count == 0 ? "" : " ; " + string.Join(" ; ", suites))}.", [idTexte],
             new TraceGeste("dossier", $"{quoi} ({(f.Designation.Length > 0 ? f.Designation : f.Texte(TDemande, "Nom"))})", idTexte, supprimer ? "a supprime" : "a modifie",
                 supprimer || supprimerDepot ? new { f.Tables, f.Evenements, f.Mentions, f.Parties } : avant, supprimer ? null : supprimerDepot ? new { Depot = "supprimé" } : new { Demande = trace, Suite = suite, Valeurs = apres }));

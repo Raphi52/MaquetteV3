@@ -30,7 +30,7 @@ public sealed class DomaineOuvrir : IDomaineEcrans
             Criteres = ["Numéro de rôle", "Nom courant"],
             Valider = "Valider",
             Etats = [.. EtatsEcran.Trois("À corriger", "En cours", "Corrigée"), new EtatEcran("EnAttente", "Verrouillée", "en-attente")],
-            Groupes = ["Référé", "Fond"],
+            Groupes = ["Référé", "Fond", "Prévention"],
             Sections =
             [
                 // OPE_CORRECT_INSTANCE.cs:33-43, titres et obligatoires de son Designer (:91-185). Code affaire, natures et acte se
@@ -82,6 +82,7 @@ public sealed class DomaineOuvrir : IDomaineEcrans
                 Ligne("Êta Boulangerie SARL # Thêta Import SAS", "Rôle 2026R00104 · enrôlée le 06/03/2026", "Référé", "AFaire"),
                 Ligne("Iota Études SARL # Kappa Négoce SAS", "Rôle 2026IP00105 · enrôlée le 07/03/2026", "Fond", "AFaire"),
                 Ligne("Lambda Pêche SARL # Mu Logistique SAS", "Rôle 2026J00106 · enrôlée le 09/03/2026", "Fond", "Validee"),
+                Ligne("Nu Traiteur SARL", "Rôle 2026L00107 · convocation du 10/03/2026", "Prévention", "AFaire"),
             ],
         },
 

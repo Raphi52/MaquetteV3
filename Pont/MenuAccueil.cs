@@ -205,7 +205,7 @@ public static class MenuAccueil
                 new("Dossier judiciaire",     "instance, PC ou prévention",         "PROC_VJUD"),
                 // Plan-2e5c5f29, lot 1 : la correction (PROC_XAFF) change ce que la modification ne change pas (OPE_CORRECT_INSTANCE) ;
                 // « Modifier une instance » (PROC_MJUD) tient le reste, tous metiers confondus -- son entree sans groupe, sa pastille.
-                new("Correction d'instance",  "code affaire, nature, acte",         "PROC_XAFF"),
+                new("Correction d'instance",  "référé, fond ou prévention",         "PROC_XAFF"),
                 new("Enrôlement judiciaire",  "mettre l'affaire au rôle",           "PROC_CJUD"),
                 new("Modifier une instance",  "parties, dates, événements, décision", "PROC_MJUD"),
                 new("Mesure provisoire",      "inscrire une mesure en instance",    "PROC_MESIN"),
@@ -311,8 +311,7 @@ public static class MenuAccueil
                 new("Créanciers répertoriés", "créer, corriger, désactiver un créancier habituel", "PROC_CREANREP"),
                 new("Bateaux et navires",    "leur fiche, leurs copropriétaires, leur état", "PROC_BATEAU"),
                 new("Renouveler le privilège du Trésor", "les inscriptions d'un débiteur", "PROC_RENTP"),
-                new("Transférer des inscriptions", "d'un débiteur à un autre",      "PROC_TRA_INS"),
-                new("Supprimer une inscription", "saisie par erreur",               "PROC_XXINS")
+                new("Transférer des inscriptions", "d'un débiteur à un autre",      "PROC_TRA_INS")
             ])
         ]),
         // SDEMATJUD, VNOTIF, FNIG, SUIVI_LRAR_DEMAT, COFFRE_FORT, TRANSDOC, REQUETES.
@@ -332,6 +331,18 @@ public static class MenuAccueil
                 // du tribunal digital et du coffre-fort, leur numéro d'affaire saisi (Pont/EcransGeneres/ModifierEnvois.cs).
                 new("Documents à transmettre", "tribunal digital et coffre-fort",   "PROC_TRANSDOC"),
                 new("Requêtes métier",        "exécuter une requête préparée",      "PROC_REQUETES")
+            ])
+        ]),
+        // XXAFF, XXAFFPR, XXPC, XXPRV, XXMESURE, XXSURV, XXSDCA (supprimer) ; XLIENPC, XLIENPR, CSDA, XXEXE, XNUMERO, XPARAPH (rattacher, corriger).
+        // Lot 10 du plan-30d57fd7 (31/12/2026) : les gestes rares, deux ecrans pour tous (Pont/EcransGeneres/Corrections.cs).
+        // Pas en « jud » : une huitieme operation y replierait tout le tribunal en un seul bouton (OPERATIONS_AU_PLUS, operations.ts). XXINS vient d'« États et registres ».
+        new("Corrections et suppressions", "surv", "G",
+        [
+            new("",
+            [
+                new("Corriger ou rattacher",  "lien d'une affaire, dépôt mal placé, numéro, paraphe", "PROC_XLIENPC"),
+                new("Supprimer une affaire, une procédure…", "saisie par erreur, avec son numéro", "PROC_XXAFF"),
+                new("Supprimer une inscription", "saisie par erreur",               "PROC_XXINS")
             ])
         ]),
         // EXPRESSO, GESTCOMM : le parametrage de la facturation (lot 15 du plan-0b5d53ce, Pont/EcransGeneres/Expresso.cs) ; les
@@ -606,7 +617,6 @@ public static class MenuAccueil
         "PROC_MODIF_REPER", // Repertoire
         "PROC_PARTIES", // Parties d'une instance
         "PROC_XLIEN", // Liens entre PC
-        "PROC_XXAFF", // Supprimer une instance
         "PROC_CHORGANESENMASSE", // Changer les organes
         "PROC_DEBITEURS_MULTIPLES", // Debiteurs multiples
         "PROC_DJ_OCCULTATIONS", // Occultations
@@ -692,6 +702,8 @@ public static class MenuAccueil
         ["PROC_BATEAU"] = ["hypothèque maritime", "hypothèque fluviale", "navire"],
         ["PROC_XXINS"] = ["suppression d'inscription"],
         ["PROC_TRA_INS"] = ["transfert d'inscriptions"],
+        ["PROC_XXAFF"] = ["supprimer une instance", "supprimer une prévention", "supprimer une mesure", "supprimer une relance", "libérer un numéro"],
+        ["PROC_XLIENPC"] = ["lien avec une procédure", "lien avec une prévention", "déplacer un dépôt", "changer l'exercice d'un dépôt", "libérer un numéro", "corriger un paraphe"],
     };
 
     private static string[] Suretes =>

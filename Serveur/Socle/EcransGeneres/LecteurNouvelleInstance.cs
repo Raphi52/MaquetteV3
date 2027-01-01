@@ -18,14 +18,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// FILTRE DE LA LISTE : les numeros de role de l'etape de recherche, « Instance=JROP, JRIP, JRCT, JRPC, JRREF, JRJC, JRMDE,
 /// JRORC » (PROC_XAFF.Designer.cs, EtapeRechercheInstance.MetierParamNumMetiers), lus comme
-/// CODE_AFFAIRE.R_CODEAFFAIR_TYPE_NUM_ROLE in (...) (RechercheInstance.cs:150-154). Le mode PR (JRPR, JRMC, PROC_XAFF.cs:46-48)
-/// n'a pas d'entree au menu. ORDRE : numero de role decroissant (FormRechercheInstance.cs:633).
+/// CODE_AFFAIRE.R_CODEAFFAIR_TYPE_NUM_ROLE in (...) (RechercheInstance.cs:150-154), et celles du mode PR (JRPR, JRMC, PROC_XAFF.cs:46-54 :
+/// XAFFPR, 343 demandes depuis 2025). ORDRE : numero de role decroissant (FormRechercheInstance.cs:633).
 ///
 /// RECHERCHE (IRechercheEcran) : « Numéro de rôle » et « Nom courant », les deux premiers criteres de la recherche d'instance
 /// de RIG v2 (FormRechercheInstance.cs:425-426), cherches dans les colonnes (blancs du numero retires, FormateNumRole :996),
 /// comme PROC_MJUD (LecteurInstanceJudiciaire.cs).
 ///
-/// GROUPES : « Référé » = type JRREF ; « Fond » = les sept autres.
+/// GROUPES : « Référé » = JRREF ; « Prévention » = JRPR et JRMC ; « Fond » = les sept autres.
 /// REGLE D'ETAT :
 ///   - « Verrouillée » (EnAttente) : une autre demande tient l'instance (VerrouDemandeV2, sequenceur 2J) ;
 ///   - « Corrigée » (Validee) : une demande XAFF ou XAFFPR validee sur l'instance (DOSSIER_DEMANDE 2J, V), ou un geste
@@ -42,7 +42,7 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
 {
     public string Procedure => "PROC_XAFF";
 
-    internal const string Refere = "Référé", Fond = "Fond";
+    internal const string Refere = "Référé", Fond = "Fond", Prevention = "Prévention";
     internal const string CritereRole = "Numéro de rôle", CritereNom = "Nom courant";
 
     /// <summary>Les sections et champs de la fiche, aux titres du descripteur (Ouvrir.cs) et du Designer de RIG v2.</summary>
@@ -56,7 +56,12 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereRole, CritereNom];
 
-    internal const string TypesXaff = "('JROP', 'JRIP', 'JRCT', 'JRPC', 'JRREF', 'JRJC', 'JRMDE', 'JRORC')";
+    /// <summary>Les séries de rôle de la correction d'instance, puis celles d'une prévention ou d'un mandat ad hoc : RIG v2 ouvre le même processus en mode PR (PROC_XAFF.InitParam, PROC_XAFF.cs:46-54),
+    /// sous un autre code (XAFFPR) et un autre droit (<see cref="Processus"/>). Lot 10 du plan-30d57fd7, 31/12/2026.</summary>
+    internal const string TypesXaff = "('JROP', 'JRIP', 'JRCT', 'JRPC', 'JRREF', 'JRJC', 'JRMDE', 'JRORC', 'JRPR', 'JRMC')";
+
+    /// <summary>Le processus de RIG v2 qui corrige une instance de cette série de rôle : son code de demande et son droit.</summary>
+    internal static string Processus(string serie) => serie is "JRPR" or "JRMC" ? "XAFFPR" : "XAFF";
 
     private static readonly string Requete = $$"""
         SELECT TOP (@plafond) i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.DateEnrolement AS INSTN_DATE_ENROLEMENT,
@@ -121,7 +126,7 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
             enrolement is null ? null : $"enrôlée le {FormeLigne.Date(enrolement)}",
             verrou.Length > 0 ? $"bloquée par la demande {verrou}" : null);
         return new LigneLue(nomCourant.Length > 0 ? nomCourant : $"Instance n° {(role.Length > 0 ? role : FormeLigne.Texte(r, "INSTN_ID_INSTN"))}",
-            precisions, FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_NUM_ROLE") == "JRREF" ? Refere : Fond,
+            precisions, FormeLigne.Texte(r, "R_CODEAFFAIR_TYPE_NUM_ROLE") switch { "JRREF" => Refere, "JRPR" or "JRMC" => Prevention, _ => Fond },
             verrou.Length > 0 ? "EnAttente" : corrigee ? "Validee" : "AFaire", [])
         { Id = FormeLigne.Texte(r, "INSTN_ID_INSTN") };
     }
@@ -134,7 +139,7 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
     internal sealed record InstanceXaff(int Id, string Role, string TypeInstance, string CodeAffaire, string Nature, string NatureParticuliere,
                                         string Acte, DateTime? Enrolement, DateTime? Saisine, DateTime? PremiereAudience, string NomCourant,
                                         DateTime? DateActe, string Delivrance, string TexteActe, string CodeAffaireBrut, string NatureBrute,
-                                        string ActeBrut)
+                                        string ActeBrut, string Serie)
     {
         /// <summary>Les valeurs de la fiche, par champ (format des champs de l'ecran).</summary>
         public IReadOnlyDictionary<string, string> Valeurs => new Dictionary<string, string>(StringComparer.Ordinal)
@@ -163,7 +168,7 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
     internal static async Task<InstanceXaff?> LireInstanceAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         var sql = $"""
-            SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.TypeInstance AS INSTN_TYPE_INSTANCE, i.TypeAffaire AS INSTN_CODE_AFFAIRE, ca.Libelle AS R_CODEAFFAIR_LIBELLE_ECRAN,
+            SELECT i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.TypeInstance AS INSTN_TYPE_INSTANCE, i.TypeAffaire AS INSTN_CODE_AFFAIRE, ca.Libelle AS R_CODEAFFAIR_LIBELLE_ECRAN, ca.SerieRole,
                    i.NatureAffaire AS INSTN_NATURE_AFFAIRE, na.Libelle AS R_NATUREAFFA_LIBELLE_ECRAN, i.NatureParticuliere AS INSTN_NAT_AFF_PART, i.TypeActeProcedure AS INSTN_CODE_ACTE_PROCE,
                    ac.Libelle AS R_CODEACTEPR_LIBELLE_ECRAN, i.DateEnrolement AS INSTN_DATE_ENROLEMENT, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.DatePremiereAudience AS INSTN_PREMIERE_AUDIENCE,
                    i.NomCourant AS INSTN_NOM_COURANT, i.DateActe AS INSTN_DATE_ACTE, i.ModeDelivrance AS INSTN_DELIVRANCE, i.TexteActe AS INSTN_TEXTE_ACTE
@@ -186,7 +191,7 @@ internal sealed class LecteurNouvelleInstance : IRechercheEcran, IFicheEcran
             FormeLigne.DateDe(r, "INSTN_DATE_ENROLEMENT"), FormeLigne.DateDe(r, "INSTN_DATE_SAISINE_GREFFE"),
             FormeLigne.DateDe(r, "INSTN_PREMIERE_AUDIENCE"), FormeLigne.Texte(r, "INSTN_NOM_COURANT"), FormeLigne.DateDe(r, "INSTN_DATE_ACTE"),
             FormeLigne.Texte(r, "INSTN_DELIVRANCE"), FormeLigne.Texte(r, "INSTN_TEXTE_ACTE"), FormeLigne.Texte(r, "INSTN_CODE_AFFAIRE"),
-            FormeLigne.Texte(r, "INSTN_NATURE_AFFAIRE"), FormeLigne.Texte(r, "INSTN_CODE_ACTE_PROCE"));
+            FormeLigne.Texte(r, "INSTN_NATURE_AFFAIRE"), FormeLigne.Texte(r, "INSTN_CODE_ACTE_PROCE"), FormeLigne.Texte(r, "SerieRole"));
     }
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)

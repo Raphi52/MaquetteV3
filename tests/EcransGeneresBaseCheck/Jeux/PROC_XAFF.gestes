@@ -148,3 +148,20 @@ valeur: Parties › Représentation = A
 resultat: refuse
 message: Il est impossible d'ajouter une partie en XAFF ou XAFFPR. Veuillez aller en MJUD ou MJUDPR.
 erreur: Parties › N° de la partie = Il est impossible d'ajouter une partie en XAFF ou XAFFPR. Veuillez aller en MJUD ou MJUDPR.
+---
+# 8. Lot 10 du plan-30d57fd7 (31/12/2026) : XAFFPR, une affaire de prévention corrigée par le même écran ; la demande porte le code XAFFPR. L'agent a la fonction XAFFPR (PROC_XAFF.sql). Jumeau : bloc 9.
+geste: Enregistrer
+ids: 1200004
+valeur: Corriger l'instance › Texte sur l'acte introductif = Texte de prévention, lot 10
+resultat: fait
+contient: Instance 2026P12004 corrigée dans la base du greffe : « Texte sur l'acte introductif » ; demande D{QUANTIEME}
+controle: SELECT TOP (1) CONCAT(d.CodeFonction, '|', d.Etat, '|', d.NumeroIndicatif, '|', d.Nom) FROM rcs.DemandeLiee AS d ORDER BY d.Id DESC => XAFFPR|V|2026P12004|PREVENTION BANC
+controle: SELECT TOP (1) CONCAT(Numeros, '|', (SELECT COUNT(*) FROM rcs.DemandeObjet AS o WHERE o.IdDemande = d.Id AND o.IdInstance = 1200004)) FROM rcs.Demande AS d ORDER BY d.Id DESC => 2026P12004|1
+---
+# 9. Sans la fonction XAFFPR.
+geste: Enregistrer
+agent: banc.l4.sansdroit
+ids: 1200004
+valeur: Corriger l'instance › Texte sur l'acte introductif = Autre texte
+resultat: refuse
+message: Vous n'êtes pas autorisé à exécuter le processus 'XAFF'.

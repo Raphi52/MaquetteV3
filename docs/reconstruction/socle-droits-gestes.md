@@ -85,7 +85,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 - **`PROC_DEST_REDA`** : RIG v2 l'ouvre aussi depuis l'impression légale et le retour d'audience sans vérifier de droit
   (`RigAutomate.GetFormProcessus("DEST_REDA", …)`, `OPE_IMPLEG.cs:249`, `OPE_LIST_EVE_PRO_EN_ATTENTE.cs:919`). La V3 exige `DEST_REDA`.
 - **`PROC_IMMAT`** porte la création `B1_C` seule (descripteur) : les autres variantes B1 (`B1_A`, `B1_L`, `B1_T`…) ne sont pas acceptées.
-- **Non retenus** : `XAFFPR` (correction d'une prévention, `PROC_XAFF.cs:48`) pour `PROC_XAFF` ; `INJDCA` pour `PROC_DCA_INJ` (son entrée
+- **Non retenus** : `INJDCA` pour `PROC_DCA_INJ` (son entrée
   ouvre `PROC_SDCA.dll`, pas cet écran) ; `PARAMJUD` pour `PROC_PARAM` (l'écran V3 est l'outil d'Expresso `PARAM`, « Paramètres globaux »).
 - **Défense en profondeur gardée** : `EcrivainChequesEmis`, `EcrivainJournalCaisse`, `EcrivainDatesTravail` vérifiaient déjà la fonction
   de leur écran. La route refuse maintenant avant eux ; leur contrôle reste pour les autres chemins qui les jouent.
@@ -273,9 +273,11 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_TRANSDOC` | `TRANSDOC`, `DCOFFRE`, `DCOFFRE_GED`, `DOC_TRIDIG`, `DOC_TRIDIG_GED` | `RIG\DLL\Processus\PROC_TRANSDOC\PROC_TRANSDOC\PROC_TRANSDOC.Designer.cs:53` |
 | `PROC_TROPPERCU` | `TROPPERCU` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:754` |
 | `PROC_XACTION` | `XACTION` | menu V2 (RIG_DEV) |
-| `PROC_XAFF` | `XAFF` | `RIG\DLL\Processus\PROC_XAFF\PROC_XAFF.Designer.cs:269` |
+| `PROC_XAFF` | `XAFF`, `XAFFPR` (une affaire de prévention, `PROC_XAFF.cs:48`) | `RIG\DLL\Processus\PROC_XAFF\PROC_XAFF.Designer.cs:269` |
 | `PROC_XEX` | `XEX` | `RIG\DLL\Processus\PROC_XEX\PROC_XEX.Designer.cs:56` |
 | `PROC_XINS` | `XINS` | `RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95` |
 | `PROC_XXINS` | `XXINS` | `RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68` |
+| `PROC_XXAFF` | `XXAFF`, `XXAFFPR`, `XXPC`, `XXPRV`, `XXMESURE`, `XXSURV`, `XXSDCA` (le geste exige ensuite le sien) | `RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:75` |
+| `PROC_XLIENPC` | `XLIENPC`, `XLIENPR`, `CSDA`, `XXEXE`, `XNUMERO`, `XPARAPH` (le geste exige ensuite le sien) | `RIG\DLL\Processus\PROC_XLIEN\PROC_XLIENPC\PROC_XLIENPC.cs:20` |
 | `PROC_TRA_INS` | `TRA_INS` | menu V2 (RIG_DEV) |
 | `PROC_RENTP` | `RENTP` | menu V2 (RIG_DEV) |

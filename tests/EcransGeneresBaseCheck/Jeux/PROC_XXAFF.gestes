@@ -1,0 +1,70 @@
+# Les REFUS de EcrivainSuppressions (« Supprimer une affaire, une procédure… », PROC_XXAFF ; lot 10 du plan-30d57fd7), sur les instances de Retires/PROC_XXAFF.sql et PROC_JOIN.sql. Leurs jumeaux
+# acceptés, et les autres sortes d'objets : Apres/PROC_XXAFF.gestes. SOURCE : Instance.CanDeleteInstance (Instance.cs:4154-4250), dit avec les mots de la V3.
+# 1. RIG v2 supprime l'instance de la demande : une seule.
+geste: Confirmer
+ids: AFF1400351,AFF1400352
+resultat: refuse
+message: Une suppression se fait une par une : choisissez une seule ligne.
+---
+# 2. Tenue par une demande en cours.
+geste: Confirmer
+ids: AFF1400354
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: Affaire bloquée (26014000384), demande "En cours" : MJUD par M. AUTRE BANC
+---
+# 3. Un document numérisé.
+geste: Confirmer
+ids: AFF1400352
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: L'affaire 2026M14352 ne peut pas être supprimée. Un document numérisé lui est rattaché : retirez d'abord ce lien dans « Documents judiciaires ».
+---
+# 4. UNE PIÈCE COMPTABLE : la décision au répertoire, la facture et la provision l'empêchent, chacune dite.
+geste: Confirmer
+ids: AFF1400353
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: L'affaire 2026M14353 ne peut pas être supprimée. Elle contient une décision inscrite au répertoire ou déjà rédigée : la décision se supprime d'abord, dans « Modifier une instance ». Elle porte une ou plusieurs factures : elles s'annulent d'abord par un avoir. Elle porte une ou plusieurs provisions : l'encaissement s'annule ou se déplace d'abord.
+---
+# 5. Le rôle de 2025, la saisine de 2026.
+geste: Confirmer
+ids: AFF1400355
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: L'affaire 2025M14355 ne peut pas être supprimée. L'année de saisine du tribunal (2026) n'est pas celle de son numéro 2025M14355 : à corriger d'abord dans « Correction d'instance ».
+---
+# 6. Un numéro qui n'a pas la forme de sa série.
+geste: Confirmer
+ids: AFF1400356
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: L'affaire 2026X14356 ne peut pas être supprimée. Son numéro 2026X14356 n'a pas la forme des numéros de ce type d'affaire.
+---
+# 7. Une décision rédigée et sa mesure.
+geste: Confirmer
+ids: AFF1400357
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: L'affaire 2026M14357 ne peut pas être supprimée. Elle contient une décision inscrite au répertoire ou déjà rédigée : la décision se supprime d'abord, dans « Modifier une instance ». Elle porte une ou plusieurs mesures (M14397) : elles se suppriment d'abord, dans cet écran.
+---
+# 8. Mère et fille d'une jonction, liée à une procédure.
+geste: Confirmer
+ids: AFF1400302
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: L'affaire 1990J14302 ne peut pas être supprimée. Elle est jointe à l'affaire 1990J14303 : la jonction se retire d'abord. D'autres affaires lui sont jointes (1990J14306) : leur jonction se retire d'abord.
+---
+# 9. Une procédure qui porte des affaires.
+geste: Confirmer
+ids: PC1400101
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: Vous n'êtes pas autorisé à exécuter le processus 'XXPC'.
+---
+# 10. Un objet que la liste ne porte pas.
+geste: Confirmer
+ids: AFF999999999
+valeur: Suppression › Motif = Saisie deux fois
+resultat: refuse
+message: Cet objet n'existe plus : la liste a changé.

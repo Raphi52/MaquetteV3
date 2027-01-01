@@ -60,6 +60,9 @@ public static class DroitsDesGestes
         ["PROC_XINS"] = new(["XINS"], @"RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95"),
         ["PROC_XXINS"] = new(["XXINS"], @"RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68"),
         ["PROC_TRA_INS"] = new(["TRA_INS"], @"menu"),
+        // Un ecran pour plusieurs processus : le geste exige ensuite le droit du sien (EcrivainSuppressions.cs, EcrivainCorrections.cs).
+        ["PROC_XXAFF"] = new(["XXAFF", "XXAFFPR", "XXPC", "XXPRV", "XXMESURE", "XXSURV", "XXSDCA"], @"RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:75"),
+        ["PROC_XLIENPC"] = new(["XLIENPC", "XLIENPR", "CSDA", "XXEXE", "XNUMERO", "XPARAPH"], @"RIG\DLL\Processus\PROC_XLIEN\PROC_XLIENPC\PROC_XLIENPC.cs:20"),
         ["PROC_RENTP"] = new(["RENTP"], @"menu"),
         ["PROC_CJRECT"] = new(["CJRECT"], @"menu"),
         ["PROC_CLIBALANCE"] = new(["CLIBALANCE", "CLIBALANCEW"], @"menu"),
@@ -219,7 +222,7 @@ public static class DroitsDesGestes
         ["PROC_XACTION"] = new(["XACTION"], @"menu"),
         ["PROC_XDAS"] = new(["XDAS"], @"menu"),
         ["PROC_XDCA"] = new(["XDCA"], @"menu"),
-        ["PROC_XAFF"] = new(["XAFF"], @"RIG\DLL\Processus\PROC_XAFF\PROC_XAFF.Designer.cs:269"),
+        ["PROC_XAFF"] = new(["XAFF", "XAFFPR"], @"RIG\DLL\Processus\PROC_XAFF\PROC_XAFF.Designer.cs:269"),
         ["PROC_XEX"] = new(["XEX"], @"RIG\DLL\Processus\PROC_XEX\PROC_XEX.Designer.cs:56"),
     };
 

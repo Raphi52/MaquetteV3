@@ -314,6 +314,8 @@ sansFiche = [.. sansFiche, "PROC_INS_M", "PROC_RADINS", "PROC_REN", "PROC_XINS"]
 sansFiche = [.. sansFiche, "PROC_RECHERCHE_INSCRIPTIONS"];
 // XXINS (Source\RIG\DLL\Processus\Inscriptions\PROC_XXINS), TRA_INS et RENTP (moteur VB6, MODELE_PROCESSUS de RIG_DEV) non plus : plan-502d009e, lot 5, 30/12/2026 (Pont/EcransGeneres/GestesInscriptions.cs).
 sansFiche = [.. sansFiche, "PROC_XXINS", "PROC_TRA_INS", "PROC_RENTP"];
+// Les gestes rares (lot 10 du plan-30d57fd7, 31/12/2026, Pont/EcransGeneres/Corrections.cs) : XXAFF et XLIENPC de RIG v2 n'ont pas de fiche d'ecran.
+sansFiche = [.. sansFiche, "PROC_XXAFF", "PROC_XLIENPC"];
 // PROC_RADIATION, PROC_ROF, PROC_MOF et PROC_EDI_MOF (« Radiations », lot 9 du plan-9ec7f16d, 23/12/2026) saisissent RA1, RB1, RB2, RD1, RADAC, ROF, RY, MOF,
 // EDI_MOF et EDI_ROF, formalites du MOTEUR VB6 comme B1_C (MODELE_PROCESSUS de RIG_DEV) : ni DLL ni fiche (Pont/EcransGeneres/Radiations.cs).
 sansFiche = [.. sansFiche, "PROC_RADIATION", "PROC_ROF", "PROC_MOF", "PROC_EDI_MOF"];

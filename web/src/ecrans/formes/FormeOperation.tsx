@@ -79,6 +79,8 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
   const seul = d.ficheAuxConsequences && temps > 0 && choisies.length === 1 ? choisies[0] : undefined
   const { fiche } = useFiche(d, seul, vue)
   const lue = seul ? fiche?.fiche ?? null : null
+  // La base dit que CET objet ne se traite pas (FicheEcran.LectureSeule, son motif) : l'agent le lit aux consequences, rien ne part.
+  const empeche = !!lue?.lectureSeule
   // Un AUTRE objet : ce qui etait corrige sur le premier ne passe pas sur lui.
   const dernier = useRef<string | null | undefined>(undefined)
   useEffect(() => {
@@ -125,8 +127,11 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
         rouges.poser({ ...champs, ...objets })
       })
   }
-  const remplis = d.sections.flatMap((s) => s.champs.map((c) => ({ c, v: saisies[cleChamp(s.titre, c.libelle)] ?? '' })))
-    .filter(({ v }) => v.trim() !== '')
+  // Une case que la fiche coche d'office se relit aussi avant de confirmer, laissée ou décochée : elle ne part pas tant que l'agent n'y touche pas, l'écrivain la tient alors pour cochée.
+  const remplis = d.sections.flatMap((s) => s.champs.map((c) => {
+    const saisie = saisies[cleChamp(s.titre, c.libelle)]
+    return { c, v: c.type === 'Case' && champLu(lue, s.titre, c.libelle)?.valeur === 'oui' ? (saisie ?? 'oui') || 'Non' : saisie ?? '' }
+  })).filter(({ v }) => v.trim() !== '')
 
   return (
     <div className="rig-proc__corps rig-eg" data-forme="Operation" ref={rouges.racine}>
@@ -143,7 +148,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           {Temps.map((t, k) => (
             <li key={t} className={`rig-frise__pas${k < temps ? ' rig-frise__pas--complet' : ''}${k === temps ? ' rig-frise__pas--courant' : ''}`}>
               <button type="button" className="rig-frise__bouton" aria-current={k === temps ? 'step' : undefined}
-                      disabled={k > 0 && choisies.length === 0} onClick={() => poserTemps(k)}>
+                      disabled={(k > 0 && choisies.length === 0) || (k > 1 && empeche)} onClick={() => poserTemps(k)}>
                 <span className="rig-frise__pastille">{k < temps ? '✓' : k + 1}</span>
                 <span className="rig-frise__libelle">{t}</span>
               </button>
@@ -171,6 +176,7 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
           </div>
         )}
         {temps === 1 && seul && fiche && fiche.mode !== 'base' && fiche.message && <p className="rig-eg-note" role="note">{fiche.message}</p>}
+        {temps > 0 && empeche && lue?.motif && <p className="rig-eg-note rig-eg-effet" role="note">{lue.motif}</p>}
         {temps === 1 && (
           <SectionsEnBlocs sections={sections} saisies={saisies} erreurs={rouges.erreurs} fiche={lue}
                     changer={(cle, v) => { poserSaisies((avant) => ({ ...avant, [cle]: v })); rouges.retirer(cle) }} />
@@ -191,14 +197,14 @@ function OperationSurLaListe({ d }: { d: DescripteurEcranVue }) {
         <PiedListe aide={temps === 0 ? 'Cochez les lignes à traiter, puis « Suivant » dans la barre de sélection.' : undefined}>
           {temps > 0 && <button type="button" className="rig-lm-outil" onClick={() => poserTemps(temps - 1)}>Précédent</button>}
           {temps === 0 ? null : temps === 1 ? (
-            <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={choisies.length === 0}
+            <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={choisies.length === 0 || empeche}
                     onClick={() => poserTemps(temps + 1)}>Suivant</button>
           ) : (
             <>
-              <button type="button" className="rig-lm-outil" disabled={choisies.length === 0} onClick={() => confirmer(gestes[0]!, true)}
+              <button type="button" className="rig-lm-outil" disabled={choisies.length === 0 || empeche} onClick={() => confirmer(gestes[0]!, true)}
                       title={`Joue les contrôles de RIG v2 de « ${gestes[0]} », sans rien écrire`}>Vérifier</button>
               {gestes.map((g, k) => (
-                <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`} disabled={choisies.length === 0} onClick={() => confirmer(g)}>{g}</button>
+                <button key={g} type="button" className={`rig-lm-outil${k === 0 ? ' rig-lm-outil--fort' : ''}`} disabled={choisies.length === 0 || empeche} onClick={() => confirmer(g)}>{g}</button>
               ))}
             </>
           )}

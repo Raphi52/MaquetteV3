@@ -97,6 +97,8 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
         if (geste.Demande.Ids is not [var id] || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
             || await LireInstanceAsync(geste.Base, geste.Transaction, n, ct) is not { } i)
             return IssueGeste.Refuser($"Instance introuvable dans la base du greffe ({string.Join(", ", geste.Demande.Ids)}).");
+        var processus = Processus(i.Serie);
+        if (!await EditionsEtatsV2.ProcessusAutoriseAsync(geste, processus, ct)) return IssueGeste.Refuser(EditionsEtatsV2.NonAutorise(processus));
         if (await VerrouDemandeV2.MotifAsync(geste.Base, geste.Transaction, "Instance", DemandesRcs.Instance, id, ct) is { } verrou)
             return IssueGeste.Refuser(verrou);
 
@@ -189,8 +191,8 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
         // validee, ses numeros poses par l'etape de selection (Instance.Demande_LesNumeros : role, repertoire, puis la PC).
         var sauvegarde = await SauvegardeInstanceV2.SauverAsync(geste, n, affectations, parametres, ct);
         var ecritesEtapes = await EtapesInstanceV2.EcrireAsync(geste, cible, planEtapes, ct);
-        var (demande, refusDemande) = await SauvegardeInstanceV2.DemandeInstanceAsync(geste, CodeProcessus, n, numerosAvecProcedure: true,
-            SauvegardeInstanceV2.NomDemande.NomCourant, ct);
+        var (demande, refusDemande) = await SauvegardeInstanceV2.DemandeInstanceAsync(geste, processus, n, numerosAvecProcedure: processus == "XAFF",
+            SauvegardeInstanceV2.NomDemande.NomCourant, ct, roleSeul: processus == "XAFFPR");
         if (demande is null) return IssueGeste.Refuser(refusDemande!);
 
         var editions = await EtapesInstanceV2.EditionsAsync(geste, ecritesEtapes, demande.Id, demande.Numero, ct);
@@ -206,12 +208,9 @@ internal sealed class EcrivainNouvelleInstance : IEcrivainEcran
         if (changes.Count > 0) traces.Add(new TraceGeste("affaire", $"l'instance {i.Role}", id, "a modifie", changes.Keys.ToDictionary(x => x, Avant), changes));
         traces.AddRange(ecritesEtapes.Traces);
         traces.Add(new TraceGeste("demande", $"la demande {demande.Numero}", demande.Id.ToString(CultureInfo.InvariantCulture), "a cree", null,
-            new { Numero = demande.Numero, Processus = CodeProcessus, Etat = "V", Instance = i.Role }));
+            new { Numero = demande.Numero, Processus = processus, Etat = "V", Instance = i.Role }));
         return IssueGeste.Ecrit($"Instance {i.Role} corrigée dans la base du greffe : {string.Join(" ; ", precisions)}.", [id], [.. traces]);
     }
-
-    private const string CodeProcessus = "XAFF";
-
 
     private static async Task<bool> ExisteAsync(GesteEnCours geste, string sql, string valeur, CancellationToken ct)
     {

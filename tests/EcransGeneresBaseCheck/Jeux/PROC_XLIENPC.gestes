@@ -1,0 +1,50 @@
+# Les REFUS de EcrivainCorrections (« Corriger ou rattacher », PROC_XLIENPC ; lot 10 du plan-30d57fd7), sur les instances de Retires/PROC_JOIN.sql et les dépôts des autres jeux. Leurs jumeaux acceptés :
+# Apres/PROC_XLIENPC.gestes. SOURCES : PROC_XLIENPC, PROC_XLIENPR, PROC_CSDA, PROC_XXEXE, PROC_XNUMERO, PROC_XPARAPH.
+# 1. Sans motif.
+geste: Confirmer
+ids: LIE1400301
+valeur: Correction › Procédure ou prévention = 1990P14101
+resultat: refuse
+message: Dites pourquoi vous corrigez : le motif reste au journal.
+erreur: Correction › Motif = Dites pourquoi vous corrigez : le motif reste au journal.
+---
+# 2. Un numéro que rien ne porte.
+geste: Confirmer
+ids: LIE1400301
+valeur: Correction › Motif = Mauvaise procédure
+valeur: Correction › Procédure ou prévention = 1990P99999
+resultat: refuse
+message: Aucune procédure ni prévention ne porte le numéro 1990P99999.
+erreur: Correction › Procédure ou prévention = Aucune procédure ni prévention ne porte le numéro 1990P99999.
+---
+# 3. Rien de changé.
+geste: Confirmer
+ids: LIE1400302
+valeur: Correction › Motif = Mauvaise procédure
+resultat: refuse
+message: L'affaire est déjà liée à 1990P14101 : videz le champ pour retirer le lien, ou donnez un autre numéro.
+---
+# 4. Une affaire liée à une procédure ne passe pas à une prévention d'un seul geste.
+geste: Confirmer
+ids: LIE1400302
+valeur: Correction › Motif = Mauvaise procédure
+valeur: Correction › Procédure ou prévention = 1990V14201
+resultat: refuse
+message: L'affaire est liée à la procédure 1990P14101 : retirez d'abord ce lien (champ vide), puis posez le nouveau.
+---
+# 5. Tenue par une demande en cours.
+geste: Confirmer
+ids: LIE1400305
+valeur: Correction › Motif = Mauvaise procédure
+valeur: Correction › Procédure ou prévention = 1990P14101
+resultat: refuse
+message: Affaire bloquée (26014000901), demande "En cours" : MJUD par M. AUTRE BANC
+---
+# 6. Une affaire, par un agent sans le droit XLIENPC. Jumeau : Apres, l'agent du banc.
+geste: Confirmer
+agent: banc.l4.sansdroit
+ids: LIE1400301
+valeur: Correction › Motif = Mauvaise procédure
+valeur: Correction › Procédure ou prévention = 1990P14101
+resultat: refuse
+message: Vous n'êtes pas autorisé à exécuter le processus 'XLIENPC'.

@@ -162,7 +162,7 @@
 /* La fiche en lecture : libelle a gauche, valeur a droite. */
 .rig-eg-lecture { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 16px; margin: 0; }
 .rig-eg-lecture__champ { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--rig-bord-faible); }
-.rig-eg-lecture dt { font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); }
+.rig-eg-lecture dt { flex: none; max-width: 60%; font-size: var(--rig-lettre-petite); color: var(--rig-texte-2); }
 .rig-eg-lecture dd { margin: 0; font-size: var(--rig-lettre); font-weight: 600; color: var(--rig-texte); text-align: right; }
 
 /* Le recapitulatif d'une saisie creee, en lecture seule (FormeSaisie.tsx, lot 5 du plan-0b5d53ce). */

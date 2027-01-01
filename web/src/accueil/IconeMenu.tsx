@@ -195,6 +195,7 @@ export const ICONE_OPERATION: Readonly<Record<string, NomIcone>> = {
   'Endettement': 'cadenas',
   'États et registres': 'chemise-ouverte',
   'Suivis': 'pouls',
+  'Corrections et suppressions': 'gomme',
   'Tarifs': 'etiquette',
   'Expresso': 'tasse',
   'Clients': 'fiche-contact',
@@ -335,6 +336,9 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_RENTP: 'billet',
   PROC_CREANREP: 'fiche-contact',
   PROC_BATEAU: 'ancre',
+  // Corrections et suppressions
+  PROC_XLIENPC: 'crayon-ligne',
+  PROC_XXAFF: 'feuille-barree',
   // Suivis
   PROC_SDEMATJUD: 'journal',
   PROC_VNOTIF: 'echange',

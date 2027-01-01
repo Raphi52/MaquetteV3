@@ -1,0 +1,128 @@
+# Les gestes acceptés de « Corriger ou rattacher » (PROC_XLIENPC). Données : Apres/PROC_XLIENPC.sql et Retires/PROC_JOIN.sql. Chaque geste écrit la demande validée du processus de RIG v2.
+# 1. XLIENPC, d'abord vérifié : rien d'écrit.
+geste: Confirmer
+ids: LIE1400301
+verifier: oui
+valeur: Correction › Motif = Oubliée à la saisie
+valeur: Correction › Procédure ou prévention = 1990P14101
+resultat: verifie
+contient: L'affaire 1990J14301 sera liée à la procédure 1990P14101 (CHM ALPHA).
+---
+# 2. XLIENPC : l'affaire liée à une procédure (Instance.IdProcedure), puis la demande.
+geste: Confirmer
+ids: LIE1400301
+valeur: Correction › Motif = Oubliée à la saisie
+valeur: Correction › Procédure ou prévention = 1990P14101
+resultat: fait
+contient: L'affaire 1990J14301 est liée à la procédure 1990P14101 ; demande D
+contient: validée.
+controle: SELECT IdProcedure FROM pcol.Instance WHERE Id = 1400301 => 1400101
+controle: SELECT TOP (1) CONCAT(CodeFonction, '|', Etat, '|', Nom, '|', NumeroIndicatif) FROM rcs.DemandeLiee ORDER BY Id DESC => XLIENPC|V|XLIEN ALPHA|1990J14301
+controle: SELECT TOP (1) CASE WHEN CONCAT(Avant, Apres) LIKE N'%Motif%Oubli%saisie%' THEN 1 ELSE 0 END FROM soc.Journal ORDER BY Id DESC => 1
+---
+# 3. Le lien retiré : champ vide.
+geste: Confirmer
+ids: LIE1400301
+valeur: Correction › Motif = Liée à tort
+valeur: Correction › Procédure ou prévention =
+resultat: fait
+contient: L'affaire 1990J14301 n'est plus liée à 1990P14101 ; demande D
+controle: SELECT COUNT(*) FROM pcol.Instance WHERE Id = 1400301 AND IdProcedure IS NULL => 1
+---
+# 4. XLIENPR : une prévention.
+geste: Confirmer
+ids: LIE1400301
+valeur: Correction › Motif = Oubliée à la saisie
+valeur: Correction › Procédure ou prévention = 1990 v14201
+resultat: fait
+contient: L'affaire 1990J14301 est liée à la prévention 1990V14201 ; demande D
+controle: SELECT IdPrevention FROM pcol.Instance WHERE Id = 1400301 => 1400201
+controle: SELECT TOP (1) CodeFonction FROM rcs.DemandeLiee ORDER BY Id DESC => XLIENPR
+---
+# 5. XXEXE : le dépôt sur le bon exercice.
+geste: Confirmer
+ids: DEP9750001
+valeur: Correction › Motif = Mauvais exercice
+valeur: Correction › Exercice du dépôt = 31/12/1992
+resultat: fait
+contient: Le dépôt 1992C97501 est sur l'exercice clos le 31/12/1992 ; demande D
+controle: SELECT IdExercice FROM rcs.Depot WHERE Id = 9750001 => 9750002
+controle: SELECT TOP (1) CONCAT(CodeFonction, '|', Etat, '|', NumeroIndicatif) FROM rcs.DemandeLiee ORDER BY Id DESC => XXEXE|V|1992B97501
+---
+# 6. Un exercice que le dossier n'a pas. Jumeau : bloc 5.
+geste: Confirmer
+ids: DEP9750001
+valeur: Correction › Motif = Mauvais exercice
+valeur: Correction › Exercice du dépôt = 31/12/1980
+resultat: refuse
+message: Le dossier 1992B97501 n'a pas d'exercice clos le 31/12/1980.
+---
+# 7. Un dossier qui n'existe pas. Jumeau : bloc 8.
+geste: Confirmer
+ids: DEP9750001
+valeur: Correction › Motif = Déposé sur la mauvaise société
+valeur: Correction › Dossier du dépôt = 1980B00001
+resultat: refuse
+message: Aucun dossier ne porte le numéro de gestion 1980B00001.
+---
+# 8. CSDA : le dépôt à une autre société, avec son exercice ; ses pièces repartent à l'INPI.
+geste: Confirmer
+ids: DEP9750001
+valeur: Correction › Motif = Déposé sur la mauvaise société
+valeur: Correction › Dossier du dépôt = 1992B97502
+resultat: fait
+contient: Le dépôt 1992C97501 est au dossier 1992B97502 (RATTACHE BETA) ; demande D
+controle: SELECT CONCAT(a.IdDossier, '|', x.IdDossier, '|', t.EtatInpi, '|', t.EtatInpiDonnees) FROM rcs.Action AS a JOIN rcs.Depot AS d ON d.Id = a.IdDepot JOIN rcs.Exercice AS x ON x.Id = d.IdExercice JOIN rcs.ActeDepose AS t ON t.IdDepot = d.Id WHERE d.Id = 9750001 => 9750002|9750002|1|1
+controle: SELECT TOP (1) CONCAT(CodeFonction, '|', Nom, '|', NumeroIndicatif, '|', Numeros) FROM rcs.DemandeLiee ORDER BY Id DESC => CSDA|dépôt n° 1992C97501 déplacé du dossier 1992B97501 vers le dossier 1992B97502|1992B97501|-1992C97501
+---
+# 9. XPARAPH : une donnée fausse. Jumeau : bloc 10.
+geste: Confirmer
+ids: PAR9750001
+valeur: Correction › Motif = Erreur de pages
+valeur: Correction › Nombre de pages = douze
+resultat: refuse
+message: 5 caractères, 4 au plus.
+---
+# 10. XPARAPH : corrigé.
+geste: Confirmer
+ids: PAR9750001
+valeur: Correction › Motif = Erreur de pages
+valeur: Correction › Nombre de pages = 120
+valeur: Correction › Dernier numéro = 120
+resultat: fait
+contient: Le paraphe 9297501 est corrigé ; demande D
+controle: SELECT CONCAT(PRPH_NOMBRES_PAGES, '|', PRPH_NUMERO_DERNIERE, '|', PRPH_LIBELLE) FROM v2.PARAPHE WHERE PRPH_ID_PRPH = 9750001 => 120|120|Livre du banc
+---
+# 11. XPARAPH : supprimé, son numéro rendu à la série.
+geste: Confirmer
+ids: PAR9750001
+valeur: Correction › Motif = Saisi deux fois
+valeur: Correction › Supprimer ce paraphe = oui
+valeur: Correction › Libérer le numéro = oui
+resultat: fait
+contient: Le paraphe 9297501 est supprimé ; 9297501 libéré ; demande D
+controle: SELECT COUNT(*) FROM v2.PARAPHE WHERE PRPH_ID_PRPH = 9750001 => 0
+controle: SELECT COUNT(*) FROM num.NumeroRendu WHERE Serie = 'PARA' AND Numero = '9297501' => 1
+---
+# 12. XNUMERO : un numéro jamais donné. Jumeau : bloc 13.
+geste: Confirmer
+ids: NUMRD1:A1992/097504
+valeur: Correction › Motif = Numéro perdu
+resultat: refuse
+message: Le numéro A1992/097504 n'a jamais été donné.
+---
+# 13. XNUMERO : un numéro donné que plus rien ne porte.
+geste: Confirmer
+ids: NUMRD1:A1992/097503
+valeur: Correction › Motif = Numéro perdu
+resultat: fait
+contient: Le numéro A1992/097503 est libéré ; demande D
+controle: SELECT COUNT(*) FROM num.NumeroRendu WHERE Serie = 'RD1' AND Numero = 'A1992/097503' => 1
+controle: SELECT TOP (1) CONCAT(CodeFonction, '|', Etat, '|', Nom) FROM rcs.DemandeLiee ORDER BY Id DESC => XNUMERO|V|A1992/097503
+---
+# 14. Le même, déjà libre.
+geste: Confirmer
+ids: NUMRD1:A1992/097503
+valeur: Correction › Motif = Numéro perdu
+resultat: refuse
+message: Le numéro A1992/097503 est déjà libre.
