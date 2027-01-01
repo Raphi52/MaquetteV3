@@ -111,6 +111,9 @@ public sealed class ModuleEchanges : IModuleServeur
         Planifier<EchangeInscriptions>(services);
         // Lot 17 du plan-30d57fd7 : la réponse aux organismes de surveillance, éteinte par défaut (ReponseSurveillances.cs).
         Planifier<EchangeReponseSurveillances>(services);
+        // Lot 28 du plan-30d57fd7 : les nantissements et les surveillances envoyés chaque soir à Experian, et ses rejets, éteints par défaut (EnvoiExperian.cs, RejetsExperian.cs).
+        Planifier<EchangeEnvoiExperian>(services);
+        Planifier<EchangeRejetsExperian>(services);
         // Lot 17 du plan-30d57fd7 : l'observatoire statistique du Conseil national des greffes, éteint par défaut (ObservatoireActivite.cs).
         Planifier<EchangeObservatoire>(services);
         // Lot 6 du plan-30d57fd7 : les dépôts reçus rangés dans la GED du dossier, éteint par défaut (ArchivageDepotsRecus.cs).
