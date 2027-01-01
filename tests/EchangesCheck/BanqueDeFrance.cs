@@ -188,6 +188,7 @@ internal static class BancBanqueDeFrance
             await JudiciairesAsync(m, exe, Arguments("jud"), tmp, source, Exiger);
             await MentionsAsync(m, exe, Arguments("mof"), Exiger);
             await CorrectifsAsync(m, exe, Arguments("correctifs"), Exiger);
+            await HorsFormatAsync(m, tmp, Exiger);
         }
         finally { try { Directory.Delete(tmp, true); } catch (IOException) { } }
     }
@@ -309,7 +310,15 @@ internal static class BancBanqueDeFrance
         var (a, b) = (await B.Lignes(m.V2G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "dbo")), await B.Lignes(m.V3G1.Connexion, string.Format(CultureInfo.InvariantCulture, Etats, "v2")));
         var differents = a.Zip(b).Count(p => !p.First.SequenceEqual(p.Second));
         exiger(a.Count == b.Count && differents == 0 && a.Count(l => (string)l[1]! == "3") >= 20, $"avis RCS : {a.Count} avis dans le meme etat des deux cotes ({a.Count(l => (string)l[1]! == "3")} envoyes, {a.Count(l => (string)l[1]! != "3")} retenus faute de SIREN definitif), {differents} differents");
-        // Un retour seul saisi dans un nom devient une espace et l'avis part (jumeau) ; une ligne qui n'a pas 350 caracteres ecarte son avis en erreur, sans arreter l'autre (#2062, 2026.6.6).
+        foreach (var (cn, s) in mondes) await B.Sql(cn, $"DELETE FROM {s}.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC NOT IN ({aGarder})");
+    }
+
+    /// <summary>Un retour seul saisi dans un nom devient une espace et l'avis part (jumeau) ; une ligne qui n'a pas 350 caracteres ecarte son avis en erreur, sans arreter l'autre (#2062, 2026.6.6).
+    /// fix-ok: joue en dernier, ce fichier que la V2 ne fait pas prend un numero, et decalait celui des avis judiciaires compares ensuite.</summary>
+    private static async Task HorsFormatAsync(Mondes m, string tmp, Action<bool, string> exiger)
+    {
+        var envoi = new EnvoiAvisRcsBanqueDeFrance(m.Catalogue, m.Base, m.Journal, new ReglagesSupervision(), m.Config((EnvoiAvisRcsBanqueDeFrance.CleGreffes, $"{G1},{G2}"), (EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, Path.Combine(tmp, "sortie-hors-format"))),
+            NullLogger<EnvoiAvisRcsBanqueDeFrance>.Instance);
         var deux = (await B.Lignes(m.V3G1.Connexion, "SELECT TOP (2) DBDRC_ID_DBDRC FROM v2.EDI_BDF_RCS WHERE DBDRC_ETAT = '3' ORDER BY DBDRC_ID_DBDRC")).Select(l => Convert.ToInt32(l[0], CultureInfo.InvariantCulture)).ToList();
         await B.Sql(m.V3G1.Connexion, $"UPDATE v2.EDI_BDF_RCS SET DBDRC_ETAT = '2', DBDRC_AVIS = CASE WHEN DBDRC_ID_DBDRC = {deux[0]} THEN STUFF(DBDRC_AVIS, 30, 1, CHAR(10)) ELSE STUFF(DBDRC_AVIS, 30, 1, '') END WHERE DBDRC_ID_DBDRC IN ({deux[0]}, {deux[1]})");
         foreach (var charge in new[] { EnvoiAvisRcsBanqueDeFrance.ChargeExtraire, EnvoiAvisRcsBanqueDeFrance.ChargeConstruire })
@@ -319,7 +328,6 @@ internal static class BancBanqueDeFrance
         var ecarte = await B.Lignes(m.Commune.Connexion, $"SELECT TOP (1) Etat, Erreur FROM edi.FluxSortant WHERE CodeEdi = 'BDF_RCS' AND RigId = {deux[1]} ORDER BY Id DESC");
         exiger(lignes.All(l => l.Length == 350 && !l.Any(char.IsControl)) && lignes[^1].StartsWith("9900010001", StringComparison.Ordinal) && Convert.ToInt32(ecarte[0][0], CultureInfo.InvariantCulture) == EtatsFluxSortant.ErreurIntegration
                && ((string)ecarte[0][1]!).Contains("349 caractères au lieu de 350", StringComparison.Ordinal), $"avis RCS : un retour seul dans un nom est nettoye et l'avis part ; une ligne de 349 caracteres est ecartee ({ecarte[0][1]}), fin de fichier « {lignes[^1].TrimEnd()} »");
-        foreach (var (cn, s) in mondes) await B.Sql(cn, $"DELETE FROM {s}.EDI_BDF_RCS WHERE DBDRC_ID_DBDRC NOT IN ({aGarder})");
     }
 
     // ------------------------------------------------------------------------------------------------------------------ les avis judiciaires

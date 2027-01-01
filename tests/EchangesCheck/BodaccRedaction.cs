@@ -362,6 +362,23 @@ internal static partial class BancRedactionBodacc
                 BDCCR_ETAT_XML = CASE WHEN BDCCR_ID_EVNPR IS NULL THEN NULL ELSE '1' END, BDCCR_FLUX_XML = CASE WHEN BDCCR_ID_EVNPR IS NULL THEN NULL ELSE BDCCR_FLUX_XML END WHERE BDCCR_ID_BDCRC IN (SELECT Id FROM dbo.Choisies);
             """);
 
+        // Un rapport CBC ne part que si sa demande facture l'article 26-RIMPO ou 836 (TesterArticlesCbc) : leurs vraies demandes et leurs vraies lignes de facture suivent. Celui dont la demande
+        // ne facture ni l'un ni l'autre est refuse, et lui seul.
+        var demandesCbc = await B.Lignes(Dev, $"SELECT DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_CODE_PROSS, ACTRC_ID_BDCRC FROM DEMANDE JOIN ACTION_RCS ON ACTRC_ID_ACTRC = DMND_ID_ACTRC WHERE ACTRC_ID_BDCRC IN ({string.Join(",", familles.First().Value.Append(0))})");
+        var factures = new HashSet<int>();
+        foreach (var d in demandesCbc)
+        {
+            await B.Sql(v3.Connexion, "INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, EstEnCours, IdDossier, IdAction) SELECT @i, @n, 'CBC', 'V', @f, '20260101', 0, IdDossier, Id FROM rcs.Action WHERE IdAnnonceBodacc = @b",
+                ("@i", d[0]), ("@n", d[1]), ("@f", d[2]), ("@b", d[3]));
+            foreach (var l in await B.Lignes(Dev, $"SELECT RTRIM(ARTUT_CODE_ARTICLE), ARTUT_MONTANT_TTC, ARTUT_MONTANT_BODACC FROM ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = '{d[1]}'"))
+            {
+                await B.Sql(v3.Connexion, "INSERT INTO fac.LigneFacture (NumeroDemande, CodeArticle, Libelle, Quantite, TauxTva, MontantTtc, MontantBodacc) VALUES (@n, @a, 'CBC', 1, 20, @t, @m)", ("@n", d[1]), ("@a", l[0]), ("@t", l[1]), ("@m", l[2]));
+                if (l[0] is "26-RIMPO" or "836") factures.Add((int)d[3]!);
+            }
+        }
+        var aRefuser = familles.First().Value.Where(id => !factures.Contains(id)).Order().ToList();
+        familles.First().Value.RemoveAll(aRefuser.Contains);
+
         var debut = DateTime.Now;
         var erreurs = await PreparerAsync(v3);
         var rediges = await AvisAsync(v3);
@@ -394,7 +411,8 @@ internal static partial class BancRedactionBodacc
             exiger((tirage.Count >= 20 || tirage.Count == ids.Count && tirage.Count > 0) && bons * 10 >= tirage.Count * 9, $"{nom} : {bons} identiques sur {tirage.Count} tirees au sort{(bons == tirage.Count ? "" : " ; les autres : " + string.Join(", ", tirage.Where(id => !rediges.ContainsKey(id) || ecarts.Any(e => e.Id == id))))}");
         }
         if (detail is not null) await File.WriteAllTextAsync(Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL")!, detail.ToString());
-        exiger(refus.Count == 0, $"{refus.Count} annonce(s) refusee(s) sur {prises.Count}");
+        exiger(refus.Keys.Order().SequenceEqual(aRefuser) && aRefuser.All(id => refus[id].Contains("sans article 26-RIMPO", StringComparison.Ordinal)),
+            $"{refus.Count} annonce(s) refusee(s) sur {prises.Count} : les rapports CBC que leur demande ne facture pas, et eux seuls ({string.Join(", ", refus.Keys.Order())} ; attendu {string.Join(", ", aRefuser)})");
     }
 
     /// <summary>Copie dans <paramref name="v3"/> les annonces que <paramref name="choisies"/> rend (une requete d'identifiants), et tout ce que leur avis cite ; rend l'avis que RIG v2 a garde de chacune.</summary>

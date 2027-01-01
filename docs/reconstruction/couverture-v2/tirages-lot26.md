@@ -15,7 +15,14 @@ ORDER BY HASHBYTES('SHA2_256', CONCAT(BRDRC_ID_BRDRC, 'lot26'))
 
 Rejouer : `EchangesCheck --bordereaux lot26`, avec `RIGV3_BODACC_REFERENCE=RIG_DEV`, et `RIGV3_BODACC_DOCUMENTS` pour les documents (`tests/EchangesCheck/BodaccBordereauxReels.cs`). Les annonces sont remises « à préparer » dans une base d'essai, sans leur avis ; l'écran V3 les prépare, les régénère et les transmet ; chaque avis est comparé à celui que RIG v2 a gardé.
 
-@@RESULTAT@@
+Joué le 01/01/2027, code 0 :
+
+- **20 bordereaux identiques sur 20** aux écarts nommés près, dont 18 sans aucun écart (25BB/0038 porte l'accent de la commune, 26BB/0194 l'ordre des dirigeants) : mêmes annonces, mêmes avis ; régénérés sans changement, transmis dans la base d'essai, puis plus supprimables.
+- **Suppression** : supprimer un bordereau préparé rend ses 2 annonces à préparer.
+- **9 documents de contrôle identiques sur 9** gardés par RIG v2 et comparables (ABORENVAX, BX, CX, CBX) ; 4436109 (APX) et 4445235 (CX) ne le sont pas : le bordereau du premier n'existe plus, le second est vide.
+- **3 rapports d'envoi identiques sur 3** (ATRANSBOD_1_IMP), les seuls que RIG v2 garde.
+
+Aucun envoi.
 
 ### Écarts nommés
 
