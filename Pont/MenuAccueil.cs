@@ -611,7 +611,7 @@ public static class MenuAccueil
     /// 02/12/2026, seule la recherche les ouvrait encore. Leur ecran, leur pont et leur lecture en base sont supprimes ; ne
     /// reste que leur code, pour que la fiche « Ancienne touche, nouvelle touche » dise de leurs touches qu'elles ne sont
     /// pas reprises (Pont/EcranCorrespondances.cs) au lieu de les annoncer « a venir ». Seule exception : PROC_UTILISATEUR, dont
-    /// l'écran, les gestes et le jeu d'essai sont écrits depuis le 01/01/2027 ; son retour au menu attend l'utilisateur.</summary>
+    /// l'écran, les gestes et le jeu d'essai sont écrits depuis le 01/01/2027 ; l'utilisateur a confirmé ce jour-là qu'il reste hors du menu.</summary>
     public static readonly IReadOnlySet<string> Retires = new HashSet<string>
     {
         "PROC_JOIN", // Jonction d'instances

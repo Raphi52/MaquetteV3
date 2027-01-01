@@ -37,7 +37,7 @@ Aucun envoi.
 
 Ces demandes ne gardent pas ce que l'agent a changé : rien à rejouer. Les gestes ont été lus dans le code de RIG v2 et joués dans `tests/EcransGeneresBaseCheck/Jeux/PROC_UTILISATEUR.gestes`.
 
-L'écran est écrit mais **n'est pas au menu** : l'utilisateur l'en a fait retirer le 03/12/2026. Son retour est à trancher par lui.
+L'écran est écrit mais **n'est pas au menu** : l'utilisateur l'en a fait retirer le 03/12/2026. Il l'a confirmé le 01/01/2027 : il reste hors du menu.
 
 | Geste de RIG v2 | V3 |
 |---|---|
