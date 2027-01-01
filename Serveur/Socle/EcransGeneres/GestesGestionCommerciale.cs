@@ -134,7 +134,10 @@ internal static class GestesGestionCommerciale
                           Verifier = "Vérifier l'affaire", AvoirTotal = "Faire un avoir total", Refacturer = "Refacturer",
                           DeplacerVersAffaire = "Déplacer vers une autre affaire", DeplacerVersNouvelle = "Déplacer vers une nouvelle affaire",
                           AvoirPartiel = "Faire un avoir partiel", NouvelleFacture = "Nouvelle facture", ModifierTarif = "Modifier la tarification",
-                          Consulter = "Consulter la facture", Duplicata = "Éditer un duplicata";
+                          Consulter = "Consulter la facture", Document = "Visualiser le document", Duplicata = "Éditer un duplicata";
+
+    /// <summary>VisualisationFacture.MESSAGE_AUCUNE_EDITION (RigAutomate\VisualisationFacture.cs:24 du tag 2026.6.6).</summary>
+    internal const string AucuneEdition = "Aucune édition n'a été trouvée pour cette facture";
 
     internal const string ParamNote = "Nouvelle note interne", ParamClientDestination = "Client de destination", ParamMode = "Mode de paiement",
                           ParamMontant = "Montant", ParamDate = "Date d'encaissement", ParamPayeur = "Payeur", ParamBanque = "Banque",
@@ -143,7 +146,8 @@ internal static class GestesGestionCommerciale
     /// <summary>Les saisies de l'éditeur de facture de RIG v2 que la liste reprend (le tableau des articles, le client, le mode Facturer ou Tarifer) :
     /// les champs de l'étape « Facturation » du socle (FacturationV2), au même libellé.</summary>
     internal const string ParamArticles = FacturationV2.ChampArticles, ParamClientFacture = FacturationV2.ChampClient,
-                          ParamModeFacturation = FacturationV2.ChampModeFacturation;
+                          ParamModeFacturation = FacturationV2.ChampModeFacturation,
+                          ParamSansImpression = "Garder la facture sans l'imprimer";
 
     /// <summary>Les colonnes de la grille des ventilations (FSE GridVentilation : affaire, client, montant).</summary>
     internal const string ColonneAffaire = "Affaire", ColonneClient = "Client", ColonneMontant = "Montant";
@@ -447,7 +451,7 @@ internal static class GestesGestionCommerciale
 
     /// <summary>L'affaire et le client que RIG v2 donne à l'ajout d'un encaissement depuis un nœud (MnuAjoutEncmt_Click FGG:2887-3020) ; client null :
     /// le client d'attente.</summary>
-    private static async Task<(int? Affaire, int? Client, string? Refus)> AffaireClientAsync(GesteEnCours geste, Noeud type, string cle, CancellationToken ct)
+    internal static async Task<(int? Affaire, int? Client, string? Refus)> AffaireClientAsync(GesteEnCours geste, Noeud type, string cle, CancellationToken ct)
     {
         async Task<int?> Entier(string sql, object valeur)
         {
@@ -892,21 +896,26 @@ internal static class GestesGestionCommerciale
 
     /// <summary>Le libellé de l'article en vigueur (Article.GetArticle(code), Article.cs:187-202 : ARTCL_CODE_ARTICLE_RIG, appliqué, actif) ; null s'il
     /// n'existe pas.</summary>
-    private static async Task<string?> LibelleArticleAsync(GesteEnCours geste, string code, CancellationToken ct)
+    private static async Task<string?> LibelleArticleAsync(GesteEnCours geste, string code, CancellationToken ct) => (await ArticleEnVigueurAsync(geste, code, ct))?.Libelle;
+
+    private static async Task<(string Libelle, bool Titre)?> ArticleEnVigueurAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) ISNULL(Libelle, '') FROM fac.Article
+            SELECT TOP (1) ISNULL(Libelle, ''), ISNULL(TypeArticle, '') FROM fac.Article
             WHERE CodeArticle = @c AND DateApplication <= @le AND Statut = 'A' ORDER BY DateApplication DESC
             """, ct, new SqlParameter("@c", code), new SqlParameter("@le", geste.Maintenant));
-        return await r.ReadAsync(ct) ? r.GetString(0) : null;
+        return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1).Trim() == "TI") : null;
     }
 
-    /// <summary>Écrit les articles d'une facture neuve (ArticleUtilise.CreateArticleUtilise, ArticleUtilise.cs:200-225, puis les montants recopiés).</summary>
+    /// <summary>Écrit les articles d'une facture neuve (ArticleUtilise.CreateArticleUtilise, ArticleUtilise.cs:200-225, puis les montants recopiés). Un article de composition se rattache au dernier
+    /// titre qui le précède (Facture.SaveArticleUtilise, Facture.cs:1225-1245) ; un article disparu du tarif, à aucun.</summary>
     private static async Task EcrireArticlesAsync(GesteEnCours geste, IEnumerable<ArticleFacture> lignes, int affaire, string demande, CancellationToken ct)
     {
         var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
+        int? titre = null;
         foreach (var l in lignes)
         {
+            var article = await ArticleEnVigueurAsync(geste, l.Code, ct);
             var valeurs = new Dictionary<string, object?>
             {
                 ["IdAffaire"] = affaire, ["NumeroDemande"] = demande, ["CodeArticle"] = l.Code, ["CreeLe"] = geste.Maintenant,
@@ -915,7 +924,9 @@ internal static class GestesGestionCommerciale
                 ["IdCompte"] = utilisateur,
             };
             if (l.Commentaire is { Length: > 0 } c) valeurs["Commentaire"] = c;
-            await geste.InsererAsync("fac.LigneFacture", "Id", valeurs, ct);
+            if (article is { Titre: false } && titre is { } lie) valeurs["IdLigneLiee"] = lie;
+            var id = await geste.InsererAsync("fac.LigneFacture", "Id", valeurs, ct);
+            if (article is { Titre: true }) titre = id;
         }
     }
 
@@ -1063,7 +1074,8 @@ internal static class GestesGestionCommerciale
     }
 
     // ---- Refacturer (MnuRefact_Click FGG:4796-4865 -> m_CreerRefact :4867-4941 -> l'éditeur de facture en mode Refacturation :
-    //      Facture.Refacturer, Facture.cs:548-584). ----
+    //      Facture.Refacturer, Facture.cs:548-584). L'éditeur y laisse changer le client et les articles : dans RIG_DEV, 8 des 11 refacturations tirées
+    //      au sort (lot 24 du plan-30d57fd7) partent au nom d'un autre client ou sur d'autres articles que l'origine. Une saisie vaut pour UNE facture. ----
     internal static async Task<IssueGeste> RefacturerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var (visees, erreurs) = Trier(geste, Noeud.Facture);
@@ -1090,37 +1102,81 @@ internal static class GestesGestionCommerciale
             // Refacturer : les articles recopiés tels quels ; un article de catalogue disparu passe en LIBRE, son code dans le commentaire.
             var lignes = new List<ArticleFacture>();
             foreach (var a in await ArticlesFactureAsync(geste, numero, ct))
-                lignes.Add(await LibelleArticleAsync(geste, a.Code, ct) is null
+                lignes.Add(await ArticleEnVigueurAsync(geste, a.Code, ct) is not { } tarif
                     ? a with { Code = "LIBRE", Commentaire = a.Commentaire is null ? a.Code : a.Code + " - " + a.Commentaire, Client = a.Client ?? f.Client }
-                    : a with { Client = a.Client ?? f.Client });
+                    : a with { Client = a.Client ?? f.Client, Taux = tarif.Titre ? 0 : a.Taux }); // Un titre n'a pas de taux au tableau (ArticlesDataGridView.cs:601).
             if (lignes.Count == 0) { erreurs.Add(IssueGeste.Ligne(id, $"La facture n° {numero} n'a aucun article à refacturer.")); continue; }
             aEcrire.Add((id, f, lignes));
         }
         if (aEcrire.Count == 0) return Refus(erreurs, "Aucune facture n'est sélectionnée dans la liste.");
+        var (autresArticles, autreClient) = (Saisi(geste, ParamArticles), Saisi(geste, ParamClientFacture));
+        FacturationV2.Preparation? saisie = null;
+        if (autresArticles || autreClient)
+        {
+            if (aEcrire.Count > 1)
+                return IssueGeste.Refuser("Un autre client ou d'autres articles se saisissent pour une seule facture à refacturer : cochez-en une.",
+                    [new ChampEnErreur(autreClient ? ParamClientFacture : ParamArticles, "Cochez une seule facture, ou videz ce champ pour les refacturer telles quelles.")]);
+            // Sans articles saisis, ceux de l'origine : seul le client saisi compte alors.
+            var pour = PourFacturation(geste, aEcrire[0].F.Abrege);
+            if (!autresArticles)
+                pour = geste.Pour(pour.Demande with { Valeurs = new Dictionary<string, string>(pour.Demande.Valeurs)
+                    { [GesteEcran.Cle(FacturationV2.Etape, ParamArticles)] = string.Join("\n", aEcrire[0].Lignes.Select(l => $"{l.Code} x {l.Quantite}")) } });
+            var (p, refusSaisie) = await FacturationV2.PreparerAsync(pour, null, "FACT", [], geste.Maintenant, false, ct);
+            if (p is null) return VersLaListe(refusSaisie!, erreurs);
+            if (p.Client.Id is null)
+                return IssueGeste.Refuser("Le client à facturer doit exister dans la base du greffe.", [new ChampEnErreur(ParamClientFacture, "Saisissez l'abrégé d'un client existant."), .. erreurs]);
+            if (autresArticles && p.Ignores.Count > 0)
+            {
+                var motif = $"Absents ou en sommeil dans les tarifs du greffe : {string.Join(", ", p.Ignores)}.";
+                return IssueGeste.Refuser(motif, [new ChampEnErreur(ParamArticles, motif)]);
+            }
+            await ReactiverAsync(geste, p.Client, ct);
+            saisie = p;
+        }
         var traces = new List<TraceGeste>();
         var faits = new List<string>();
         foreach (var (_, f, lignes) in aEcrire)
         {
             var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "FACT", Rattachement.PrefixeRefact + f.Numero, f.Affaire, ct);
             if (demande is null) return IssueGeste.Refuser(refus ?? "La demande de la refacturation n'a pas pu être écrite.");
-            await EcrireArticlesAsync(geste, lignes, f.Affaire!.Value, demande.Numero, ct);
+            if (autresArticles) await EcrireLignesTarifeesAsync(geste, AuxPrixDeLOrigine(saisie!.Lignes, lignes), f.Affaire!.Value, demande.Numero, saisie.Client.Id!.Value, ct);
+            else await EcrireArticlesAsync(geste, saisie is null ? lignes : [.. lignes.Select(l => l with { Client = saisie.Client.Id })], f.Affaire!.Value, demande.Numero, ct);
             var (facture, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true, marquerFacturee: false);
             if (facture is null) return IssueGeste.Refuser(refusFacture ?? "La refacturation n'a pas pu être écrite.");
             // Refacturer recopie la référence « Refact de la facture N° » et l'adresse de facturation de l'origine (Facture.cs:553-565).
-            await RecopierEnTeteAsync(geste, f.Numero, facture.Numero, Rattachement.PrefixeRefact + f.Numero, ct);
+            await RecopierEnTeteAsync(geste, f.Numero, facture.Numero, Rattachement.PrefixeRefact + f.Numero, ct, memeClient: facture.Client == f.Client);
+            await DemanderEditionFactureAsync(geste, demande.Id, demande.Numero, facture.Client, !Coche(geste, ParamSansImpression), ct);
             traces.Add(EcritureFactures.Trace(facture));
             faits.Add($"Facture n° {f.Numero} refacturée : facture n° {facture.Numero} de {CriteresConsultation.Euros(facture.Ttc)} (demande {demande.Numero})");
         }
         return new IssueGeste.Fait(Message(faits, erreurs), [.. traces], [.. aEcrire.Select(a => a.Id)]) { Erreurs = [.. erreurs] };
     }
 
+    /// <summary>Un article que l'agent garde de la facture d'origine en garde le prix (le tableau s'ouvre sur ses lignes, Facture.cs:566-584) ; un article ajouté est au tarif du jour -- RIG_DEV,
+    /// refacturation de 23-031338 le 16/12/2025 : le 801 gardé à 0,97, les articles ajoutés au tarif de 2021 en vigueur.</summary>
+    private static List<FacturationV2.LigneTarifee> AuxPrixDeLOrigine(IReadOnlyList<FacturationV2.LigneTarifee> saisies, IEnumerable<ArticleFacture> origine)
+    {
+        var gardes = origine.ToList();
+        return [.. saisies.Select(l =>
+        {
+            if ((gardes.Find(a => a.Code == l.Code && a.Quantite == l.Quantite) ?? gardes.Find(a => a.Code == l.Code)) is not { } o) return l;
+            gardes.Remove(o);
+            return o.PrixUht == l.PrixUht ? l : l with
+            {
+                PrixUht = o.PrixUht,
+                Ttc = decimal.Round(o.PrixUht * l.Quantite * (decimal)(1 + l.Taux / 100), 2, MidpointRounding.ToEven) + l.Bodacc + l.Inpi + l.Autre,
+            };
+        })];
+    }
+
     /// <summary>L'en-tête que Refacturer recopie de la facture d'origine (Facture.cs:553-565) : la référence, la désignation et l'adresse de
-    /// facturation, le tiers payeur. <paramref name="reference"/> null : celle de l'origine, comme l'avoir (AvoirV2.cs).</summary>
-    internal static async Task RecopierEnTeteAsync(GesteEnCours geste, string origine, string neuve, string? reference, CancellationToken ct)
+    /// facturation, le tiers payeur. <paramref name="reference"/> null : celle de l'origine, comme l'avoir (AvoirV2.cs).
+    /// Un autre client garde les siennes, que sa facture vient de recevoir.</summary>
+    internal static async Task RecopierEnTeteAsync(GesteEnCours geste, string origine, string neuve, string? reference, CancellationToken ct, bool memeClient = true)
     {
         // La garde d'écriture du socle lit la table visée après UPDATE (EcrivainEcran.cs, ExigerEcritureV2) : pas d'alias, une sous-requête par colonne.
         var recopiees = new[] { "NomFacturation", "LigneAdresse", "SuiteAdresse", "CodePostal", "Localite", "Pays", "IdPayeur", "AttentionClient", "IdAdresse" }
-            .Select(c => $"{c} = (SELECT o.{c} FROM fac.Facture AS o WHERE o.NumeroFacture = @origine)").ToList();
+            .Where(_ => memeClient).Select(c => $"{c} = (SELECT o.{c} FROM fac.Facture AS o WHERE o.NumeroFacture = @origine)").ToList();
         recopiees.Add("ReferenceClient = " + (reference is null ? "(SELECT o.ReferenceClient FROM fac.Facture AS o WHERE o.NumeroFacture = @origine)" : "@ref"));
         await geste.EcrireAsync($"UPDATE fac.Facture SET {string.Join(", ", recopiees)} WHERE NumeroFacture = @neuve", ct,
             new SqlParameter("@ref", (object?)reference ?? DBNull.Value), new SqlParameter("@neuve", neuve), new SqlParameter("@origine", origine));
@@ -1328,7 +1384,8 @@ internal static class GestesGestionCommerciale
         if (Valeur(geste, ParamArticles).Length == 0)
             return IssueGeste.Refuser("Saisissez les articles de la nouvelle facture.", [new ChampEnErreur(ParamArticles,
                 "Les articles de la nouvelle facture : un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »)."), .. erreurs]);
-        var (p, refus) = await FacturationV2.PreparerAsync(PourFacturation(geste, f.Abrege), null, "FACT", [], geste.Maintenant, false, ct);
+        var (p, refus) = await FacturationV2.PreparerAsync(PourFacturation(geste, f.Abrege), null, "FACT", [], geste.Maintenant, false, ct,
+            tarifDeLAnnee: (saisis, idClient) => MillesimeArticles.ConvertirAsync(geste, saisis, [], idClient, ct));
         if (p is null) return VersLaListe(refus!, erreurs);
         if (p.Client.Id is not { } client)
             return IssueGeste.Refuser("Le client à facturer doit exister dans la base du greffe.", [new ChampEnErreur(ParamClientFacture, "Saisissez l'abrégé d'un client existant."), .. erreurs]);
@@ -1340,9 +1397,107 @@ internal static class GestesGestionCommerciale
         // demande de l'affaire n'y entre pas.
         var (facture, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true, marquerFacturee: false);
         if (facture is null) return IssueGeste.Refuser(refusFacture ?? "La nouvelle facture n'a pas pu être écrite.");
+        await DemanderEditionFactureAsync(geste, demande.Id, demande.Numero, client, !Coche(geste, ParamSansImpression), ct);
         return new IssueGeste.Fait($"Nouvelle facture n° {facture.Numero} de {CriteresConsultation.Euros(facture.Ttc)} dans l'affaire {affaire} pour le client " +
                                    $"{p.Client.Abrege} (demande {demande.Numero}, {p.Lignes.Count} article{(p.Lignes.Count > 1 ? "s" : "")}).",
             [EcritureFactures.Trace(facture)], [v.Id]) { Erreurs = [.. erreurs] };
+    }
+
+    // ---- La facture d'une affaire NEUVE (PROC_FACTURE ouvert depuis l'accueil : CreateEmptyFacture sur une demande neuve, le client choisi par
+    //      « Changer de client », PROC_FACTURE.cs:400-424, :646-668 ; tag 2026.6.6), jouée par l'écran « Factures » (EcritureFactures.JouerAsync).
+    //      L'affaire « Affaire créée le jj-MM-aaaa », sans client (Affaire.CreateAffaire, RigMetier\Facture\Affaire.cs:122-134) ; la demande FACT,
+    //      état V, au nom du client, son arrivée neuve ; la facture de ses articles ; puis son édition. RIG_DEV : 6705048, 7023207, 6998254. ----
+    /// <summary>La facture d'une affaire neuve : le client et les articles saisis sous <see cref="ParamClientFacture"/> et <see cref="ParamArticles"/>.</summary>
+    internal static async Task<IssueGeste> FactureNouvelleAffaireAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        if (Valeur(geste, ParamClientFacture).Length == 0)
+            return IssueGeste.Refuser("Choisissez le client à facturer.", [new ChampEnErreur(ParamClientFacture, "Le client à facturer est obligatoire.")]);
+        if (Valeur(geste, ParamArticles).Length == 0)
+            return IssueGeste.Refuser("Saisissez les articles de la facture.", [new ChampEnErreur(ParamArticles,
+                "Un code article par ligne, suivi s'il le faut de « x » et de la quantité (« 801 x 2 »).")]);
+        var (p, refus) = await FacturationV2.PreparerAsync(PourFacturation(geste, null), null, "FACT", [], geste.Maintenant, false, ct,
+            tarifDeLAnnee: (saisis, idClient) => MillesimeArticles.ConvertirAsync(geste, saisis, [], idClient, ct));
+        if (p is null) return VersLaListe(refus!, []);
+        if (p.Client.Id is not { } client)
+            return IssueGeste.Refuser("Le client à facturer doit exister dans la base du greffe.", [new ChampEnErreur(ParamClientFacture, "Saisissez l'abrégé d'un client existant.")]);
+        if (p.Ignores.Count > 0)
+        {
+            var motif = $"Absents ou en sommeil dans les tarifs du greffe : {string.Join(", ", p.Ignores)}.";
+            return IssueGeste.Refuser(motif, [new ChampEnErreur(ParamArticles, motif)]);
+        }
+        var valeurs = new Dictionary<string, object?>
+        {
+            ["CreeLe"] = geste.Maintenant, ["Libelle"] = "Affaire créée le " + geste.Maintenant.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture),
+        };
+        if (await DemandeClotureeV2.ColonneAsync(geste, "rcs.Affaire", "IdCompteCreateur", ct)) valeurs["IdCompteCreateur"] = await DemandesRcs.CompteAsync(geste, ct);
+        var affaire = await geste.InsererAsync("rcs.Affaire", "Id", valeurs, ct);
+        var (demande, refusDemande) = await DemandeClotureeV2.EcrireAsync(geste, "FACT", await EcritureFactures.DesignationClientAsync(geste, client, ct), affaire, ct);
+        if (demande is null) return IssueGeste.Refuser(refusDemande ?? "La demande de la facture n'a pas pu être écrite.");
+        await ReactiverAsync(geste, p.Client, ct);
+        await EcrireLignesTarifeesAsync(geste, p.Lignes, affaire, demande.Numero, client, ct);
+        var (facture, refusFacture) = await EcritureFactures.FacturerDemandeAsync(geste, demande.Numero, ct, seulementLaDemande: true, marquerFacturee: false,
+            zones: EcritureFactures.ZonesSaisies(geste));
+        if (facture is null) return IssueGeste.Refuser(refusFacture ?? "La facture n'a pas pu être écrite.");
+        await DemanderEditionFactureAsync(geste, demande.Id, demande.Numero, client, !Coche(geste, ParamSansImpression), ct);
+        return IssueGeste.Ecrit($"Facture n° {facture.Numero} de {CriteresConsultation.Euros(facture.Ttc)} enregistrée pour {p.Client.EnClair}, dans la nouvelle affaire {affaire}.",
+            [facture.Numero, affaire.ToString(CultureInfo.InvariantCulture)], EcritureFactures.Trace(facture));
+    }
+
+    private static bool Coche(GesteEnCours geste, string libelle) => Valeur(geste, libelle).ToUpperInvariant() is "OUI" or "TRUE" or "1";
+
+    /// <summary>
+    /// L'édition « Facture » que PROC_FACTURE dépose avec la facture (DoGenererLesDemandesEditions, PROC_FACTURE.cs:463-516) : le réglage LOT2_FACTURE,
+    /// source FACTURE, « Facture à numéroter » -- la facture n'a pas encore son numéro quand RIG v2 l'écrit, et RIG_DEV le garde --, recto verso, adressée
+    /// au client et à sa première adresse par défaut, avec son INFO_DESTINATAIRE. Aucune pour un client « compte PC » si le greffe ne l'édite pas
+    /// (GRPAR_EDIT_FACT_COMPTE_PC, AffichageTableauEdition :324-336), ni sans le réglage. Le destinataire est « LIBRE » (DemandeEdition.cs:3421 ; toutes
+    /// celles de RIG_DEV depuis le 26/12/2025). L'impression est le choix de l'agent au tableau des éditions (RIG_DEV, 2025-2026 : oui 3 neuves sur 4,
+    /// 1 refacturation sur 5).
+    /// </summary>
+    private static async Task DemanderEditionFactureAsync(GesteEnCours geste, int idDemande, string numeroDemande, int client, bool imprimer, CancellationToken ct)
+    {
+        const string reglage = "LOT2_FACTURE";
+        bool comptePc;
+        await using (var r = await geste.LireAsync("SELECT EstComptePc FROM fac.ClientNomme WHERE Id = @c", ct, new SqlParameter("@c", client)))
+        {
+            if (!await r.ReadAsync(ct)) return;
+            comptePc = r.GetBoolean(0);
+        }
+        var designation = await EcritureFactures.DesignationClientAsync(geste, client, ct);
+        if (comptePc && !await EcrivainProceduresCollectives.ImprimerAuCompteAsync(geste, ct)) return;
+        if (await EditionsV2.ParametreAsync(geste, reglage, ct) is not { } parametre) return;
+        int? idAdresse = null;
+        await using (var r = await geste.LireAsync("SELECT TOP (1) IdAdresse FROM fac.AdresseDeClient WHERE IdClient = @c ORDER BY ParDefaut DESC, Id", ct, new SqlParameter("@c", client)))
+            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) idAdresse = r.GetInt32(0);
+        var nom = designation.Length > 75 ? designation[..75] : designation;
+        var bloc = idAdresse is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "";
+        int? destinataire = await DemandeClotureeV2.TableAsync(geste, "v2.INFO_DESTINATAIRE", ct)
+            ? await EditionsALaDemande.DestinataireAsync(geste, new Dictionary<string, object?>
+            {
+                ["INFDS_NOM_DESTINATAIRE"] = designation, ["INFDS_BLOC_ADRESSE"] = bloc.Length == 0 ? nom : nom + "|" + bloc,
+                ["INFDS_ID_ADRBS"] = idAdresse, ["INFDS_ID_CLIEN"] = client,
+            }, ct)
+            : null;
+        var edition = new EditionsEvenementV2.Edition
+        {
+            Parametres = (await EditionsEvenementV2.ReglageEditionAsync(geste, reglage, ct))?.Parametres ?? new SortedDictionary<string, string>(StringComparer.Ordinal),
+            TypeGeneration = "RIG_LOT_UN", LibelleImpose = "Facture", SansListeDestinataires = true, Impression = imprimer, LibelleSource = "Facturation",
+        };
+        edition.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "FACTURE";
+        edition.Colonnes["DMNED_VALEUR_ID_SOURCE"] = "Facture à numéroter";
+        edition.Colonnes["DMNED_RECTO_VERSO"] = true;
+        edition.Colonnes["DMNED_IMPRESSION"] = imprimer;
+        edition.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "LIBRE";
+        edition.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = designation;
+        edition.Colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc;
+        edition.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = destinataire?.ToString(CultureInfo.InvariantCulture);
+        edition.Colonnes["DMNED_ID_INFDS"] = destinataire;
+        edition.Colonnes["DMNED_CODE_CFECP"] = parametre.Cfecp;
+        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
+        edition.Colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+        {
+            ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, reglage, ct), ["NUM_DEMANDE"] = numeroDemande,
+        });
+        await EditionsEvenementV2.DeposerAsync(geste, idDemande, edition, ct);
     }
 
     // ---- Modifier la tarification (MnuModiTarif_Click FGG:4644-4691, nœud TARI -> MetierFactory.LancerFacturation(greffe, demande) : l'éditeur sur
@@ -1383,7 +1538,8 @@ internal static class GestesGestionCommerciale
                 $"Les articles de la tarification, un par ligne (« 801 x 2 ») ; elle porte aujourd'hui : {portes}."), .. erreurs]);
         string? abrege = null;
         if (anciens[0].Client is { } idClientTarif && await ClientAsync(geste, null, idClientTarif, ct) is { } c) abrege = c.Abrege;
-        var (p, refus) = await FacturationV2.PreparerAsync(PourFacturation(geste, abrege), null, "FACT", [], geste.Maintenant, false, ct);
+        var (p, refus) = await FacturationV2.PreparerAsync(PourFacturation(geste, abrege), null, "FACT", [], geste.Maintenant, false, ct,
+            tarifDeLAnnee: (saisis, idClient) => MillesimeArticles.ConvertirAsync(geste, saisis, [.. anciens.Select(a => a.Code)], idClient, ct));
         if (p is null) return VersLaListe(refus!, erreurs);
         if (p.Client.Id is not { } client)
             return IssueGeste.Refuser("Le client à facturer doit exister dans la base du greffe.", [new ChampEnErreur(ParamClientFacture, "Saisissez l'abrégé d'un client existant."), .. erreurs]);
@@ -1554,6 +1710,41 @@ internal static class GestesGestionCommerciale
         }
         if (ids.Count == 0) return Refus(erreurs, "Aucune facture n'est sélectionnée dans la liste.");
         return new IssueGeste.Fait(Message(faits, erreurs), [.. traces], [.. ids]) { Erreurs = [.. erreurs] };
+    }
+
+    // ---- Visualiser le document (lot 24 du plan-30d57fd7, 31/12/2026 ; MenuFacture.cs, tsi3bVisualiserDocument, et VisualisationFacture.cs du tag
+    //      2026.6.6 ; nœuds FACT et AVOI) : la dernière édition de facture de sa demande (Demande.GetEditionFacture, Demande.cs:1681-1697 :
+    //      DMNED_CODE_PROCESSUS LIKE '%FACT%') s'ouvre depuis la réponse du geste ; jamais produite, la V3 la fabrique à cette ouverture
+    //      (EditionsV2.DocumentAsync). Sans édition, le motif de RIG v2 en rouge. Rien n'est écrit hors du journal des gestes. ÉCART NOMMÉ : une demande
+    //      à plusieurs factures ouvre le document de la demande (RIG v2 en extrait la facture cliquée, FusionFacture.GenererPdfFacture). ----
+    internal static async Task<IssueGeste> VisualiserDocumentAsync(GesteEnCours geste, CancellationToken ct)
+    {
+        var (visees, erreurs) = Trier(geste, Noeud.Facture, Noeud.Avoir);
+        var traces = new List<TraceGeste>();
+        var editions = new List<EditionGeste>();
+        var faits = new List<string>();
+        var ids = new List<string>();
+        foreach (var (id, numero, type) in visees)
+        {
+            EditionGeste? edition = null;
+            await using (var r = await geste.LireAsync("""
+                SELECT TOP (1) e.DMNED_ID_DMNED, ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '') AS Destinataire, ISNULL(e.DMNED_LOT, '') AS Lot,
+                       ISNULL(e.DMNED_PHASE_TRAITEMENT, '') AS Phase
+                FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
+                INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
+                WHERE f.NumeroFacture = @n AND e.DMNED_CODE_PROCESSUS LIKE '%FACT%' ORDER BY e.DMNED_ID_DMNED DESC
+                """, ct, new SqlParameter("@n", numero)))
+                if (await r.ReadAsync(ct))
+                    edition = new EditionGeste($"{(type == Noeud.Avoir ? "Avoir" : "Facture")} n° {numero}", FormeLigne.Texte(r, "Destinataire").Trim(),
+                                               FormeLigne.Texte(r, "Lot").Trim(), EditionsV2.Phase(FormeLigne.Texte(r, "Phase").Trim())) { IdEdition = r.GetInt32(0), Produite = true };
+            if (edition is null) { erreurs.Add(IssueGeste.Ligne(id, $"{AucuneEdition} (n° {numero}).")); continue; }
+            editions.Add(edition);
+            faits.Add($"{edition.Document} : son document s'ouvre par « Visualiser »");
+            traces.Add(new TraceGeste("facture", $"la facture n°{numero}", numero, "a ouvert", null, null));
+            ids.Add(id);
+        }
+        if (ids.Count == 0) return Refus(erreurs, "Aucune facture n'est sélectionnée dans la liste.");
+        return new IssueGeste.Fait(Message(faits, erreurs), [.. traces], [.. ids]) { Erreurs = [.. erreurs], Editions = [.. editions] };
     }
 
     // ---- Éditer un duplicata (MnuDuplicata_Click FGG:4028-4062, nœuds FACT et AVOI -> LancerDuplicataFacture, ModGeneral.bas:2264-2330) : la

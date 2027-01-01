@@ -569,7 +569,7 @@ public static partial class PreparationDonneesDev
         WHERE de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat})
         UNION SELECT TRY_CAST(SUBSTRING(d.DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) + 15,
                      CHARINDEX(CHAR(59), d.DMND_TEXTE_PARAMETRE + CHAR(59), CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE))
-                     - CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) - 15) AS int)
+                     - NULLIF(CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE), 0) - 15) AS int)
         FROM dbo.DEMANDE d JOIN dbo.DEMANDE_EDITION de ON de.DMNED_ID_DMND = d.DMND_ID_DMND
         WHERE CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) > 0 AND de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat})
         """;
@@ -1078,6 +1078,7 @@ public static partial class PreparationDonneesDev
         // BODACC), et l'union des deux y echoue (« the query processor ran out of internal resources », ENTOURAGE_PC), le 22/12/2026.
         (string, string, int)[] DePcOuPrevention(string table, string prefixe, int lignes) =>
             [(table, $"{prefixe}_ID_PRCLL IN ({pcs})", lignes), (table, $"{prefixe}_ID_PREVE IN ({preventions})", lignes)];
+        var commandees = $"SELECT c.CMDEND_ID_ENTRP FROM dbo.COMMANDE_ETAT_ENDETTEMENT AS c WHERE c.CMDEND_ID_DMND IN ({demandes})";
         (string Table, string Filtre, int Lignes)[] tables =
         [
             ("DEMANDE", $"DMND_ID_DMND IN ({demandes})", 200),
@@ -1149,6 +1150,12 @@ public static partial class PreparationDonneesDev
             ("EDI_IM_INSCRIPTION", $"IMINS_ID_IMINS IN ({recues})", 200),
             ("EDI_IM_ORIGINE", $"IMORI_ID_IMINS IN ({recues})", 200),
             ("EDI_IM_DEBITEUR", $"IMDEB_ID_IMINS IN ({recues})", 200),
+            // La diligence d'une formalite surveillee (« info 123100 » : FluxSurveillancesRcs.SurveillanceAsync) ; le dossier et les etablissements de l'entreprise d'un etat
+            // d'endettement commande (« AdresseSiege » : FluxInscriptions.EnteteEtatAsync). Lot 24 du plan-30d57fd7.
+            ("DILIGENCE_RCS", $"DLGRC_ID_ACTRC IN (SELECT dm.DMND_ID_ACTRC FROM dbo.DEMANDE AS dm WHERE dm.DMND_ID_DMND IN ({demandes}))", 200),
+            ("COMMANDE_ETAT_ENDETTEMENT", $"CMDEND_ID_DMND IN ({demandes})", 200),
+            ("DOSSIER_RCS", $"DSSRC_ID_RPRTR IN ({commandees})", 200),
+            ("ETABLISSEMENT", $"ETBLS_ID_DSRCS IN (SELECT ds.DSSRC_ID_DSRCS FROM dbo.DOSSIER_RCS AS ds WHERE ds.DSSRC_ID_RPRTR IN ({commandees}))", 2000),
             ("DEMAT_DAS", $"DMTDAS_ID_DMND IN ({demandes})", 200),
         ];
         return [.. tables.Select(t => new CasCopie($"{nom} : {t.Table}", t.Table, t.Filtre, t.Lignes * ampleur))];
@@ -1582,6 +1589,10 @@ public static partial class PreparationDonneesDev
             // L'adresse d'un creancier et celle d'un creancier du repertoire, sans cle elles aussi : la V3 en a une (rcs.PartieSurete, rcs.Identite, lot 28).
             new("CREANCIER", ["CREND_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             new("CREANCIER_REPERTO", ["CRRPR_ID_ADRBS"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            // Les adresses d'une creance recue d'un mandataire, sans cle elles aussi : la V3 en a une (pcol.CreanceRecue). Mesure le 01/01/2027 : 32 creances et
+            // 12 contestations rejetees a l'import, le jeu entier refuse (lot 24 du plan-30d57fd7).
+            new("CREANCE_TRANSITOIRE", ["CRTRA_ID_ADRBS_CR"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
+            new("CREANCE_TRANSITOIRE", ["CRTRA_ID_ADRBS_MAND"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             // La demande d'une saisie en cours, sans cle elle aussi (rcs.SaisieDemande, lot 29).
             new("ETAPE", ["ETP_IDDMD"], "DEMANDE", ["DMND_ID_DMND"]),
             // Le dossier et l'entreprise d'une prevention, sans cle eux aussi : la V3 en a une (pcol.Prevention, lot 22).

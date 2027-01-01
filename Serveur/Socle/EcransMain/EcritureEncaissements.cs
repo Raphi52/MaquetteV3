@@ -27,8 +27,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     CreateEncaissement (:139-149 : montant, date, utilisateur, GUID), puis la demande close « Création de l'encaissement numéro
 ///     &lt;id&gt;, de &lt;payeur&gt;, du jj/mm/aaaa » au code ENCAISS, sur l'affaire de départ (:173-177, :190 ; DemandeClotureeV2).
 /// NON REPRIS (nommés, compte rendu du lot 12) : l'arrivée que RIG v2 crée à l'ouverture de la saisie (PROC_ENCAISS.cs:81-84 :
-/// ENCMT_ID_ARRV reste vide) ; le tiers payeur
-/// d'un compte PC (Encaissement.appliquerTiersPayeur) et la provision reprise du mode PV (ENCAISSEMENT_REPRIS) : refusés ; la
+/// ENCMT_ID_ARRV reste vide) ; la provision reprise du mode PV (ENCAISSEMENT_REPRIS) : refusée ; la
 /// modification d'un encaissement existant.
 /// NF525 (lot 22 du plan-0b5d53ce, 09/12/2026) : l'encaissement écrit entre dans la file FILE_TRAITEMENT, comme le pose le déclencheur
 /// trg_AfterInsertEncaissement de RIG v2, que son service de certification signe (SignatureNf525V2.cs).
@@ -143,9 +142,9 @@ public static class EcritureEncaissements
         }
         if (clients.Values.FirstOrDefault(c => c.Statut == "S") is { Abrege.Length: > 0 } sommeil)
             return IssueGeste.Refuser($"Le client {sommeil.Abrege} est en sommeil, vous ne pouvez modifier la ventilation sur ce client.");
-        if (clients.Values.FirstOrDefault(c => c.ComptePc) is { Abrege.Length: > 0 } pc)
-            return IssueGeste.Refuser($"Le client {pc.Abrege} est un compte de procédure collective : son tiers payeur (Encaissement.appliquerTiersPayeur) " +
-                                      "n'est pas repris par la V3. Rien n'est enregistré.");
+        // Encaissement.appliquerTiersPayeur : un compte PC sans payeur possible (procédure sans adresse) arrête l'enregistrement, comme RIG v2.
+        foreach (var idPc in clients.Where(c => c.Value.ComptePc).Select(c => c.Key))
+            if (await TiersPayeurCompteAsync(geste, idPc, ct) is (null, { } refusPayeur)) return IssueGeste.Refuser(refusPayeur);
         // PROC_ENCAISS.DoVerifier (:123-138) : le dernier relevé validé d'un client ventilé, à la date de l'encaissement ou après.
         if (await DemandeClotureeV2.TableAsync(geste, "fac.SoldeClient", ct))
         {
@@ -285,16 +284,34 @@ public static class EcritureEncaissements
         // NF525 : la file que le déclencheur de RIG v2 remplit (trg_AfterInsertEncaissement, SignatureNf525V2.cs).
         await SignatureNf525V2.NouvelEncaissementAsync(geste, id, ct);
         foreach (var v in ventilations)
-            await geste.InsererAsync("fac.Ventilation", "Id", new Dictionary<string, object?>
+        {
+            var valeurs = new Dictionary<string, object?>
             {
                 ["Montant"] = v.Montant, ["DateVentilation"] = date, ["IdClient"] = v.Client, ["IdAffaire"] = v.Affaire,
                 ["IdEncaissement"] = id,
-            }, ct);
+            };
+            if ((await TiersPayeurCompteAsync(geste, v.Client, ct)).Payeur is { } tiers) valeurs["IdPayeur"] = tiers;
+            await geste.InsererAsync("fac.Ventilation", "Id", valeurs, ct);
+        }
         return id;
     }
 
+    /// <summary>Le tiers payeur à poser sur la ventilation d'un compte PC (Encaissement._GetIdTiersPayeurCompte, Encaissement.cs:775-792 du tag
+    /// 2026.6.6) : celui de la procédure, du greffe, ou le débiteur créé pour elle. Ni l'un ni l'autre pour un autre client, ou un compte PC sans
+    /// procédure ni prévention (RIG v2 laisse alors la ventilation sans payeur). Le refus : le débiteur ne peut pas être créé.</summary>
+    private static async Task<(int? Payeur, string? Refus)> TiersPayeurCompteAsync(GesteEnCours geste, int client, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync("SELECT 1 FROM fac.ClientNomme WHERE Id = @c AND EstComptePc = 1", ct, new SqlParameter("@c", client)))
+            if (!await r.ReadAsync(ct)) return (null, null);
+        var (payeur, refus) = await EcritureFactures.TiersPayeurPcAsync(geste, client, ct);
+        if (payeur is not null) return (payeur, null);
+        await using var p = await geste.LireAsync("SELECT 1 WHERE EXISTS (SELECT 1 FROM pcol.ProcedureCollective WHERE IdClient = @c) " +
+            "OR EXISTS (SELECT 1 FROM pcol.Prevention WHERE IdClient = @c)", ct, new SqlParameter("@c", client));
+        return (null, await p.ReadAsync(ct) ? refus : null);
+    }
+
     /// <summary>Encaissement.GetDateVirementMini (:276-296) : le plus récent du dernier solde de CLIENT_SOLDE (tous clients) et du premier jour
-    /// du mois qui suit la dernière TVA validée (PARAMETRE_FACTURATION, identifiant « Tmmaa ») ; DateTime.MinValue sans l'un ni l'autre.</summary>
+    /// du mois qui suit la dernière TVA validée (PARAMETRE_FACTURATION, identifiant « TmmAAAA9 », ex. T0220269 : Encaissement.cs:361-382 du tag 2026.6.6) ; DateTime.MinValue sans l'un ni l'autre.</summary>
     private static async Task<DateTime> DateVirementMiniAsync(GesteEnCours geste, CancellationToken ct)
     {
         var mini = DateTime.MinValue;
@@ -302,12 +319,12 @@ public static class EcritureEncaissements
             await using (var r = await geste.LireAsync("SELECT MAX(DateSolde) FROM fac.SoldeClient", ct))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) mini = r.GetDateTime(0);
         await using (var r = await geste.LireAsync("SELECT TOP (1) Code FROM fac.ReglageFacturation WHERE Code LIKE 'T%' AND Valeur = 'Validée' ORDER BY DateEffet DESC", ct))
-                if (await r.ReadAsync(ct) && r.GetString(0).Trim() is { Length: >= 5 } t
+                // fix-ok: l'année se lisait sur deux chiffres (« 20 » de T0220269 rendait février 2020) : aucune date n'était plus refusée.
+                if (await r.ReadAsync(ct) && r.GetString(0).Trim() is { Length: >= 7 } t
                     && int.TryParse(t[1..3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var mois)
-                    && int.TryParse(t[3..5], NumberStyles.Integer, CultureInfo.InvariantCulture, out var an) && mois is >= 1 and <= 12)
+                    && int.TryParse(t[3..7], NumberStyles.None, CultureInfo.InvariantCulture, out var an) && mois is >= 1 and <= 12 && an is >= 1900 and < 9999)
                 {
-                    var siecle = (geste.Maintenant.Year - an) / 100;
-                    var tva = new DateTime(siecle * 100 + an, mois, 1).AddMonths(1);
+                    var tva = new DateTime(an, mois, 1).AddMonths(1);
                     if (tva > mini) mini = tva;
                 }
         return mini;

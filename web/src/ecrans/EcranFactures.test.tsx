@@ -617,10 +617,12 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     })
     const { container } = render(<EcranFactures dossier={AmiensBillards} />)
     const bouton = await screen.findByRole('button', { name: 'Valider la facture' })
+    fireEvent.change(screen.getByLabelText('References client'), { target: { value: 'DOSSIER 7' } })
+    fireEvent.change(screen.getByLabelText('A l\'attention de'), { target: { value: 'Service comptable' } })
     fireEvent.click(bouton)
     const refus = await screen.findByRole('alert')
     expect(refus.textContent).toBe('Refus Le client L12FAC est un compte de procédure collective : rien n’est facturé.')
-    expect(pont.appels).toHaveBeenCalledWith('EcranFactures.Facturer', 'D12FAC001')
+    expect(pont.appels).toHaveBeenCalledWith('EcranFactures.Facturer', 'D12FAC001', 'DOSSIER 7', 'Service comptable')
     expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranFactures.DemandeDe')).toHaveLength(1)
 
     refuser = false
@@ -676,6 +678,29 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     sansFactureNiEncaissement(container)
   })
 
+  // Lot 24 du plan-30d57fd7 : RIG v2 facture depuis l'accueil dans une affaire neuve (PROC_FACTURE.cs:400-424) ; la V3 ouvrait l'ecran sans pouvoir ecrire.
+  it('depuis l\'accueil avec un serveur : le client et les articles choisis font une facture dans une affaire neuve', async () => {
+    const ligne = (valeurs: string[], nom: string) => ({ id: nom, etat: 'Validee', groupe: '', precisions: '', nom, valeurs })
+    const pont = installerFauxPont({
+      'EcranFactures.DateDuJour': () => '2026-11-27',
+      'EcranFactures.DemandeDe': () => ({ numero: '', client: '', mode: 'serveur', message: null, articles: [] }),
+      'EcranGenere.Chercher': (code: unknown) => ({ mode: 'serveur', lignes: code === 'PROC_ARTICLE' ? [ligne(['PR', '801'], 'Extrait')] : code === 'PROC_GCLIENT' ? [ligne(['GAMMA'], 'Gamma Conseil')] : [] }),
+      'EcranFactures.CreerDansAffaireNeuve': () => ({ fait: true, message: 'Facture n° V3-1 enregistrée pour Gamma Conseil, dans la nouvelle affaire 12.' }),
+    })
+    render(<EcranFactures />)
+    const creer = await screen.findByRole('button', { name: 'Créer la facture' })
+    expect((creer as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Chercher : Client à facturer'), { target: { value: 'gamma' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Gamma Conseil/ }))
+    fireEvent.change(screen.getByLabelText('Chercher un article du tarif'), { target: { value: 'extrait' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Extrait/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Imprimer la facture' }))
+    await waitFor(() => expect((creer as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(creer)
+    await screen.findByText(/dans la nouvelle affaire 12/)
+    expect(pont.appels).toHaveBeenCalledWith('EcranFactures.CreerDansAffaireNeuve', 'GAMMA', '801 · Extrait', false, '', '')
+  })
+
   // Objection du juge (lot 12) : depuis l'accueil, avec le serveur, la facture de demonstration s'affichait sans mention.
   it('depuis l\'accueil avec un serveur : la facture vide de RIG v2, rien de la demonstration', async () => {
     const pont = installerFauxPont({
@@ -685,7 +710,7 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     const { container } = render(<EcranFactures />)
     await waitFor(() => expect(compte(container)).toBe('Aucun article'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFactures.DemandeDe', null)
-    expect(lignes(container)).toEqual([['Facture vide : ouverte hors d\'un dossier, elle ne reprend aucune demande (RIG v2 l\'ouvre vide).']])
+    expect(lignes(container)).toEqual([['Aucun article enregistre : choisissez le client et les articles ci-dessus.']])
     expect(valeur('N de demande')).toBe('')
     expect(valeur('Abrege')).toBe('—')
     expect(screen.queryByRole('note')).toBeNull()

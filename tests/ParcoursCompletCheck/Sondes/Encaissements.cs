@@ -52,6 +52,53 @@ public sealed class SondeEncaissements : ISondeEcran
                 '{Facture}', DATEADD(day, -1, @aujourdhui));
         """);
 
+    /// <summary>
+    /// Lot 24 du plan-30d57fd7 (31/12/2026), RIG v2 au tag 2026.6.6. LE CLIENT D'UNE PROCÉDURE : son tiers payeur est proposé (OPE_FORM_SAISIE.
+    /// DoInitZoneSaisie, #3058) et posé sur la ventilation (Encaissement.appliquerTiersPayeur) ; le jumeau : la ventilation du client ordinaire
+    /// n'en a pas. LA TVA DÉCLARÉE (« T0220269 », a71439d5f) : un virement de la veille du mois permis est refusé, le premier du mois accepté.
+    /// Rend le défaut, ou null.
+    /// </summary>
+    private static async Task<string?> ProcedureEtTvaAsync(ContexteSonde c, ClientServeur client)
+    {
+        const int ClientPc = 4200202, Payeur = 4200201;
+        await c.Sql($"""
+            INSERT INTO jeu.Payeur (Id, Libelle, EstPrincipal) VALUES ({Payeur}, 'MANDATAIRE DE LA SONDE', 1);
+            INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Prenom, Type, Civilite, EstComptePc, EstCompteWeb)
+            VALUES ({ClientPc}, 'S12PC', '411S12PC', 'COMPTE PC SONDE', '', 'C', '', 1, 0);
+            INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_ID_CLIEN, PRCLL_ID_PYEUR)
+            VALUES (4200201, '2026J42002', 'SONDE 12 PROCEDURE', 0, {ClientPc}, {Payeur});
+            INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (4200203, GETDATE(), 'SONDE 12 AFFAIRE PC');
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, IdAffaire, NumeroIndicatif, Nom)
+            VALUES (4200203, 'S12E0000003', 'V', 'IMM', GETDATE(), 4200203, 'S12-PC', 'SONDE 12 PROCEDURE');
+            INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, MontantTtc, MontantTva, DateFacture, IdClient, NomFacturation)
+            VALUES ('S12-ENC-0003', 'S12E0000003', 60.00, 10.00, GETDATE(), {ClientPc}, 'COMPTE PC SONDE');
+            INSERT INTO jeu.LigneFacture (Id, CodeArticle, Libelle, Quantite, PrixUnitaire, TauxTva, MontantBodacc,
+                MontantInpi, MontantAutre, MontantTtc, IdAffaire, IdClient, NumeroDemande, NumeroFacture, CreeLe)
+            VALUES (4200203, 'S12EMOL', 'Emolument', 1, 50.00, 20, 0, 0, 0, 60.00, 4200203, {ClientPc}, 'S12E0000003', 'S12-ENC-0003', GETDATE());
+            """);
+        var depart = await EcranEncaissements.DepartAsync(client, c.Greffe, "S12-PC");
+        if (depart is not { Payeur: "MANDATAIRE DE LA SONDE", Montant: 6000 }) return $"Client en procédure : payeur proposé « {depart.Payeur} », montant {depart.Montant}.";
+        EncaissementSaisi Saisie(string mode, DateTime jour, string titre) => new(depart.Payeur, mode, jour.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), "", titre, 1000, "",
+            4200203, [new VentilationSaisie(4200203, ClientPc, 1000)]);
+        var r = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, Saisie(JeuComptable.Mode, c.Jour, "PC-1"));
+        if (!r.Fait || r.Ids is not [var id]) return $"Encaissement du client en procédure refusé : {r.Message}";
+        var pose = await c.Valeur($"SELECT CONCAT((SELECT IdPayeur FROM fac.Ventilation WHERE IdEncaissement = {id}), '/', "
+            + $"(SELECT COUNT(*) FROM fac.Ventilation WHERE IdClient = {JeuComptable.Client} AND IdPayeur IS NOT NULL))");
+        if (pose != $"{Payeur}/0") return $"Tiers payeur posé (attendu {Payeur}/0) : {pose}.";
+
+        // La TVA du mois avant-dernier est déclarée : le premier jour permis est le premier du mois dernier.
+        var permis = new DateTime(c.Jour.Year, c.Jour.Month, 1).AddMonths(-1);
+        await c.Sql($"""
+            INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode) VALUES ('S12VI', 'Virement de la sonde', 1, 'VI');
+            INSERT INTO fac.ReglageFacturation (Code, Libelle, Valeur, DateEffet) VALUES ('T{permis.AddMonths(-1):MMyyyy}9', 'Récap TVA', 'Validée', DATEADD(YEAR, 1, GETDATE()));
+            """);
+        var avant = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, Saisie("S12VI", permis.AddDays(-1), "PC-2"));
+        var apres = await EcranEncaissements.EnregistrerAsync(client, c.Greffe, Saisie("S12VI", permis, "PC-3"));
+        await c.Sql($"DELETE FROM fac.ReglageFacturation WHERE Code = 'T{permis.AddMonths(-1):MMyyyy}9'");
+        return !avant.Fait && avant.Message.Contains("dernière validation de TVA", StringComparison.Ordinal) && apres.Fait
+            ? null : $"TVA déclarée : la veille {avant.Fait} « {avant.Message} », le premier du mois {apres.Fait} « {apres.Message} ».";
+    }
+
     public async Task<PreuveSonde> GesteAsync(ContexteSonde c)
     {
         var client = c.ClientDe(JeuComptable.Agent);
@@ -150,6 +197,8 @@ public sealed class SondeEncaissements : ISondeEcran
                      $"{relu.Ventilations.Length} ventilation(s), reste dû {(relu.Montant / 100m).ToString("0.00", CultureInfo.InvariantCulture)} (avant : 240.00) ; " +
                      $"jumeau à 90,00 ventilés refusé « {jumeau.Message} ». Centimes stricts, panne sans écriture, un reçu PDF ouvert et lu : 100,00, adresse modifiée. " +
                      "Deux lignes 140,00 et 39,99 sans édition, dossier soldé.";
+        if (await ProcedureEtTvaAsync(c, client) is { } defaut) return new(true, false, defaut);
+        preuve += " Client en procédure : payeur proposé et posé sur la ventilation ; mois de TVA déclaré refusé au virement, le suivant accepté.";
         await JeuComptable.PauseCaptureAsync(c, VariablePause, $"encaissement={id}");
         return relu is { Mode: "serveur", Montant: 14000, Ventilations: [{ Montant: 14000 }] } && montant == "100.00" && ventile == "100.00"
                && mode == JeuComptable.Mode && !jumeau.Fait && jumeau.Message.Contains("somme des ventilations", StringComparison.Ordinal)

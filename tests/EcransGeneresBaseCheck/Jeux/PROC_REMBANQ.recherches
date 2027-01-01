@@ -1,0 +1,9 @@
+# « Remise en banque », lot 24 du plan-30d57fd7 : le remis d'un encaissement est dit en entier (OPE_ACTIONS._ChargerRemis du tag 2026.6.6).
+# « N° de remis » le trouve sans la période ni « Déjà remis inclus » : le 41, un encaissement de 200,00. Le 42 n'y entre pas.
+critere: N° de remis = 41
+lignes:
+Carte (banc 12) n° R12CB09 · 200,00 € | banque BQ12 · encaissé le {J+0} · PAYEUR R12I · remis n° 41 - L12CB - 200,00 € (1 encaissement) | Cartes bancaires | EnCours | []
+---
+# Un n° illisible ne trouve rien (il n'ouvre pas toute la liste).
+critere: N° de remis = abc
+lignes:

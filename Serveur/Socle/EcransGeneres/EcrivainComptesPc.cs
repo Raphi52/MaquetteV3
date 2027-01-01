@@ -780,6 +780,8 @@ internal sealed class EcrivainTiersPayeurDefautPc : IEcrivainEcran
             if (debiteur is null) return IssueGeste.Refuser(refus!, [IssueGeste.Champ(EtapeCompte, ChampPayeur, refus!)]);
             payeur = debiteur.Value;
         }
+        if (!prevention && payeur != payeurPc && await MotifPayeurVerrouilleAsync(geste, idClient, id.Value, ct) is { } verrou)
+            return IssueGeste.Refuser(verrou, [IssueGeste.Champ(EtapeCompte, ChampPayeur, verrou)]);
         await geste.EcrireAsync(prevention
             ? "UPDATE pcol.Prevention SET IdPayeur = @p, IdClient = @c WHERE Id = @id"
             : "UPDATE pcol.ProcedureCollective SET IdPayeur = @p, IdClient = @c WHERE Id = @id", ct,
@@ -790,6 +792,35 @@ internal sealed class EcrivainTiersPayeurDefautPc : IEcrivainEcran
             [id.Value.ToString(CultureInfo.InvariantCulture)],
             new TraceGeste("affaire", objet, id.Value.ToString(CultureInfo.InvariantCulture), "a modifie",
                 new { Payeur = payeurPc, Client = clientPc }, new { Payeur = payeur, PayeurAbrege = saisiPayeur, Client = idClient, Compte = compte?.Abrege }));
+    }
+
+    /// <summary>
+    /// Le tiers payeur d'une PC engagée dans une demande au Trésor ne se change plus (lot 24 du plan-30d57fd7, 31/12/2026) : le motif, ou null.
+    /// RIG v2 2026.6.6, TpgDemandeTresor.MotifPayeurVerrouille (:251-398), que l'étape « Facture » appelle quand elle change le payeur par défaut de
+    /// la PC (OPE_FACTURE_INFOS.cs:201) ; la V3 le change ici. Une demande établie, transmise ou payée ; sinon une demande de l'ancien processus
+    /// (FACTU_DATE_DEMANDE_TPG) que les ventilations du Trésor ne couvrent pas. RIG v2 lie aussi une demande par ses écritures (TPG_ECRITURE), que
+    /// la V3 ne tient pas : la procédure de la ligne de demande suffit, elle y est toujours.
+    /// </summary>
+    private static async Task<string?> MotifPayeurVerrouilleAsync(GesteEnCours geste, int client, int pc, CancellationToken ct)
+    {
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) d.NumeroDemande FROM fac.LigneDemandeTresor AS l INNER JOIN fac.DemandeTresor AS d ON d.Id = l.IdDemandeTresor
+            WHERE l.IdProcedure = @pc AND d.Etat IN ('E', 'T', 'P') ORDER BY d.Etat, d.Id DESC
+            """, ct, new SqlParameter("@pc", pc)))
+            if (await r.ReadAsync(ct))
+                return $"Cette PC est engagée dans la demande au Trésor {r.GetString(0)} : son tiers payeur ne peut plus être modifié. Il le redeviendra lorsque cette demande aura été annulée.";
+        await using (var r = await geste.LireAsync("""
+            SELECT TOP (1) x.Jour
+            FROM (SELECT f.DateDemandeTresor AS Jour, SUM(f.MontantTtc) AS Facture,
+                         ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v INNER JOIN fac.PayeurNomme AS p ON p.Id = v.IdPayeur
+                                 WHERE v.IdClient = @c AND p.Abrege = 'TPG' AND v.DateDemandeTresor = f.DateDemandeTresor), 0) AS Regle
+                  FROM fac.Facture AS f WHERE f.IdClient = @c AND f.DateDemandeTresor IS NOT NULL GROUP BY f.DateDemandeTresor) AS x
+            WHERE x.Facture > 0 AND x.Regle < x.Facture ORDER BY x.Jour DESC
+            """, ct, new SqlParameter("@c", client)))
+            return await r.ReadAsync(ct)
+                ? $"Cette PC est engagée dans une demande au Trésor du {r.GetDateTime(0):dd/MM/yyyy}, faite dans l'ancien processus et non soldée : son tiers payeur ne peut plus être modifié. " +
+                  "Il le redeviendra lorsque cette demande aura été réglée."
+                : null;
     }
 
     /// <summary>La PC (puis la prévention) par son numéro ou l'abrégé de son compte : son id, son numéro, son client, son payeur.</summary>

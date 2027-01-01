@@ -362,6 +362,15 @@ public sealed record EcritureCourrierVue(int Numero, string Libelle, string Doss
 
     /// <summary>Le courrier vide : ses cases, et rien d'autre a saisir ; null pour un autre courrier.</summary>
     public ElementCourrierVue[]? Elements { get; init; }
+
+    /// <summary>Les autres courriers du dossier, a editer avec lui sur la meme demande.</summary>
+    public ElementCourrierVue[] Aussi { get; init; } = [];
+
+    /// <summary>Le courrier vide seul : RIG calcule son destinataire, rien a saisir.</summary>
+    public bool SansDestinataire { get; init; }
+
+    /// <summary>Le greffe fait poster ses lettres recommandees par Amitel (CourriersProposes.EnvoiAmitel).</summary>
+    public bool EnvoiAmitel { get; init; }
 }
 public sealed record ElementCourrierVue(string Code, string Libelle, bool Coche);
 public sealed record NouveauVue(string Cible, NatureVue[] Natures);
@@ -1195,6 +1204,7 @@ public sealed partial class SessionPlanTravail
             case "courrierCourriel": ChangerSaisieCourrier("courriel", Texte(valeur)); break;
             case "courrierModeleCourriel": ChangerSaisieCourrier("modeleCourriel", Texte(valeur)); break;
             case "courrierElement": CocherElementCourrier(Texte(valeur)); break;
+            case "courrierAussi": CocherCourrierAussi(Texte(valeur)); break;
             case "courrierEcrire": ValiderSaisieCourrier(); break;
             case "fermerCourrier": CourrierEnSaisie = null; break;
             case "courrierRepartir": RepartirCourrier(); break;

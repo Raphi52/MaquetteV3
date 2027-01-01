@@ -156,7 +156,7 @@ valeur: Facturation › Mode de facturation = Facturer
 valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = EXORD · commentaire : 26E16901 ordonnance de taxe
 resultat: fait
-message: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}00134 validée ; facture n°V3-26-000051 de 9,73 € TTC (dont TVA 1,62 €) pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
+message: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}00134 validée ; facture n°V3-{AA}-000051 de 9,73 € TTC (dont TVA 1,62 €) pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
 controle: SELECT COUNT(*) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.NumeroIndicatif = '2026M16901' AND d.EstFacturee = 1 AND a.IdAffaire = 1616921 AND ISNULL(a.NumeroFacture, '') <> '' AND ((a.CodeArticle = '26-EXORD' AND a.IdLigneLiee IS NULL AND a.Commentaire = '26E16901 ordonnance de taxe') OR (a.CodeArticle IN ('26-1', '26-23', '26-9') AND a.IdLigneLiee IS NOT NULL)) => 4
 controle: SELECT COUNT(*) FROM fac.Facture AS f WHERE f.ReferenceClient = '2026M16901' AND f.NumeroFacture IN (SELECT a.NumeroFacture FROM fac.LigneFacture AS a WHERE a.CodeArticle = '26-EXORD') => 1
 ---

@@ -62,7 +62,7 @@ valeur: Décision › Nature doc GED = ORDONNANCE
 valeur: Décision › Nom déposant GED = Greffe du banc
 resultat: fait
 contient: Une ordonnance générée pour le changement du juge-commissaire titulaire 'JUGEUN Jean' par 'JUGETROIS Luc' : rôle 2022OP00002 ; changement de juge en attente de l'ordonnance signée ; 2 éditions dans la file des éditions.
-contient: Facturation : PC 1990P14101 : facture n°V3-26-
+contient: Facturation : PC 1990P14101 : facture n°V3-{AA}-
 contient: pour le client CHMCPT, articles CHGTJ8, 21-30J8, 21-23J8.
 controle: SELECT COUNT(*) FROM jeu.ChangementJugeV2 AS a JOIN jeu.DecisionV2 AS d ON d.DCJDC_ID_DCJDC = a.ETJCMA_ID_DCJDC JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = d.DCJDC_ID_INSTN WHERE a.ETJCMA_ID_PRCLL = 1400101 AND a.ETJCMA_ID_JUG_A_REMPLACER = 1400501 AND a.ETJCMA_ID_JUG_NOUVEAU = 1400503 AND i.INSTN_NUM_ROLE = '2022OP00002' => 1
 controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' x ', a.Quantite, CASE WHEN a.IdLigneLiee IS NULL THEN '' ELSE ' (titre)' END, CASE WHEN a.NumeroFacture IS NULL THEN ' sans facture' ELSE '' END, ' client ', a.IdClient), ', ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.NumeroIndicatif = '2022OP00002' => CHGTJ8 x 1 client 1400601, 21-30J8 x 1 (titre) client 1400601, 21-23J8 x 1 (titre) client 1400601

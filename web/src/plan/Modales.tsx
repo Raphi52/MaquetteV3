@@ -79,6 +79,19 @@ export function Impression({ vue, plan }: { vue: ImpressionVue, plan: GestePlan 
   )
 }
 
+/** Le canal d'un courrier ; le courriel n'est pas propose a un courrier vide, que l'agent finit dans Word. */
+function CanalCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan: GestePlan }) {
+  return (
+    <Liste className="rig-saisie-champ__saisie" valeur={vue.canal} changer={(v) => plan('courrierCanal', v)}>
+      <option value="courrier">Courrier (imprimé)</option>
+      {!vue.elements && <option value="courriel">Courriel</option>}
+      <option value="lrar">Lettre recommandée avec AR (imprimé La Poste)</option>
+      <option value="lr">Lettre recommandée sans AR (imprimé La Poste)</option>
+      {vue.envoiAmitel && !vue.elements && <option value="lrar-amitel">Lettre recommandée postée par Amitel</option>}
+    </Liste>
+  )
+}
+
 /**
  * « Écrire » un courrier de la barre d'un dossier du greffe (lot 24 du plan-78e3a1ea) : comme PROC_COURRIER et son tableau d'edition lot 2
  * dans RIG v2, le destinataire et son adresse, le texte d'un courrier libre, puis le canal -- imprime et poste, ou envoye par courriel (son
@@ -95,7 +108,20 @@ export function EcritureCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan
         <div className="rig-apercu__message">{vue.dossier}</div>{' '}
         <Reprise texte={vue.reprise} repartir={() => plan('courrierRepartir')} className="rig-reprise--dans" />
 
-        {vue.elements ? (
+        {(vue.aussi?.length ?? 0) > 0 && (
+          <Bloc titre="Éditer aussi" teinte="vert" sujet="Courrier">
+            <fieldset className="rig-saisie-cases">
+              <legend className="rig-saisie-champ__libelle">Au même destinataire</legend>
+              {vue.aussi!.map((e) => (
+                <label key={e.code}>
+                  <input type="checkbox" checked={e.coche} onChange={() => plan('courrierAussi', e.code)} /> {e.libelle}
+                </label>
+              ))}
+            </fieldset>
+          </Bloc>
+        )}{' '}
+
+        {vue.elements && (
           <Bloc titre="Le contenu" teinte="orange" sujet="Courrier">
             <fieldset className="rig-saisie-cases">
               <legend className="rig-saisie-champ__libelle">Le courrier porte</legend>
@@ -106,7 +132,9 @@ export function EcritureCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan
               ))}
             </fieldset>
           </Bloc>
-        ) : (
+        )}{' '}
+
+        {!vue.sansDestinataire && (
           <>
             <Bloc titre="À qui" teinte="violet" sujet="Destinataire">
               <label className="rig-saisie-champ">
@@ -133,10 +161,7 @@ export function EcritureCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan
 
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Canal</span>{' '}
-                <Liste className="rig-saisie-champ__saisie" valeur={vue.canal} changer={(v) => plan('courrierCanal', v)}>
-                  <option value="courrier">Courrier (imprimé)</option>
-                  <option value="courriel">Courriel</option>
-                </Liste>
+                <CanalCourrier vue={vue} plan={plan} />
               </label>{' '}
 
               {parCourriel && (
@@ -159,6 +184,15 @@ export function EcritureCourrier({ vue, plan }: { vue: EcritureCourrierVue, plan
               )}
             </Bloc>{' '}
           </>
+        )}{' '}
+
+        {vue.sansDestinataire && (
+          <Bloc titre="L’envoi" teinte="cyan" sujet="Courrier">
+            <label className="rig-saisie-champ">
+              <span className="rig-saisie-champ__libelle">Canal</span>{' '}
+              <CanalCourrier vue={vue} plan={plan} />
+            </label>
+          </Bloc>
         )}{' '}
 
         <div className="rig-impression__pied">

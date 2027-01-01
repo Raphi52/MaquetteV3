@@ -52,3 +52,23 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, EstEnCou
                         ValideeLe, Nom) VALUES
     (2000170, ''D2620017000'', ''V'', ''MJUD'', ''2026-03-06'', 0, 2000170, ''2026-03-06T15:53:13'', ''MISE AU ROLE DATE PC'');
 INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES (''26-020170'', ''D2620017000'');', N'@aujourdhui datetime', @aujourdhui;
+-- « Ordonnance Trésor » (RIG v2 2026.6.6, OPE_LISTE_ORDONNANCES.cs, _ChargerTPG ; #1288, #2987) : le code affaire TPJ20 est celui des ordonnances au Tresor du juge-commissaire.
+--   - 2000180 (JC, demande au Tresor « E ») : signee sans reediter la facture de son affaire, sa piece en copie conforme a la mention des OP (aucun JC_TYPE_COPIE ici) ;
+--   - 2000181 (demande deja transmise, « T ») et 2000182 (aucune demande) : dans aucune liste, ni « Ordonnance Trésor » ni « JC ».
+INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('ORDOTPG_CODE_AFFAIRE_JC', 'Code affaire des ordonnances au Tresor du juge-commissaire', 'TPJ20');
+EXEC sp_executesql N'
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_TYPE_INSTANCE, INSTN_CODE_AFFAIRE, INSTN_DATE_ENROLEMENT,
+                         INSTN_DATE_SAISINE_GREFFE, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_ID_AFFRE, INSTN_NUMERO_SOURCE, INSTN_IP_EUROPEENNE) VALUES
+    (2000180, ''2026OS20180'', ''ORDO TRESOR'', ''JC'', ''TPJ20'', ''2025-03-06'', DATEADD(day, -20, @aujourdhui), 2000601, NULL, 2000180, NULL, NULL),
+    (2000181, ''2026OS20181'', ''ORDO TRESOR TRANSMISE'', ''JC'', ''TPJ20'', ''2025-03-06'', DATEADD(day, -20, @aujourdhui), 2000601, NULL, NULL, NULL, NULL),
+    (2000182, ''2026OS20182'', ''ORDO TRESOR SANS DEMANDE'', ''JC'', ''TPJ20'', ''2025-03-06'', DATEADD(day, -20, @aujourdhui), 2000601, NULL, NULL, NULL, NULL);
+INSERT INTO jeu.DecisionV2 (DCJDC_ID_DCJDC, DCJDC_ID_INSTN, DCJDC_NUM_ORDRE, DCJDC_DATE_PREVUE, DCJDC_DATE, DCJDC_TYPE_DECISION, DCJDC_NATURE_DOC_GED) VALUES
+    (2000180, 2000180, 1, DATEADD(day, -2, @aujourdhui), NULL, ''OPO20'', ''OPH20''), (2000181, 2000181, 1, DATEADD(day, -2, @aujourdhui), NULL, ''OPO20'', NULL),
+    (2000182, 2000182, 1, DATEADD(day, -2, @aujourdhui), NULL, ''OPO20'', NULL);
+INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_DCJDC, VGIDX_NATURE_DOC, VGIDX_GUID_DOCUMENT, VGIDX_LIBELLE, VGIDX_EXTENSION) VALUES
+    (2000180, 2000180, ''OPH20'', ''B36A0000-0000-4000-8000-000002000180'', ''2026OS20180-OPHP-JUGE'', ''pdf'');
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, EstEnCours, IdAffaire, ValideeLe, Nom) VALUES
+    (2000180, ''D2620018000'', ''V'', ''MJUD'', ''2026-03-06'', 0, 2000180, ''2026-03-06T15:53:13'', ''MISE AU ROLE TRESOR'');
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES (''26-020180'', ''D2620018000'');', N'@aujourdhui datetime', @aujourdhui;
+SET IDENTITY_INSERT fac.DemandeTresor ON; INSERT INTO fac.DemandeTresor (Id, NumeroDemande, Etat, ValideeLe) VALUES (2000180, 'D9220180', 'E', '20260601'), (2000181, 'D9220181', 'T', '20260601'); SET IDENTITY_INSERT fac.DemandeTresor OFF;
+SET IDENTITY_INSERT fac.LigneDemandeTresor ON; INSERT INTO fac.LigneDemandeTresor (Id, IdDemandeTresor, IdDecision, TotalDemande) VALUES (2000180, 2000180, 2000180, 100), (2000181, 2000181, 2000181, 100); SET IDENTITY_INSERT fac.LigneDemandeTresor OFF;

@@ -1,0 +1,26 @@
+# « Relevé de compte », lot 24 du plan-30d57fd7 : les types « Divers » (type D, groupe DS) et « Web », le statut, le solde minimum, et un seul client.
+critere: Type de compte = divers
+lignes:
+DIVERS RELEVE | L24DIV · compte 411L24DIV · solde débiteur 30,00 € · dernier solde validé le {J-60} : -30,00 € | Divers | AFaire | []
+---
+critere: Type de compte = Web
+lignes:
+WEB RELEVE | L24WEB · compte 411L24WEB · solde débiteur 40,00 € · dernier solde validé le {J-60} : -40,00 € | Web | AFaire | []
+---
+critere: Statut du compte = Clôturé
+critere: Solde minimum = 75
+lignes:
+CLI RELEVE SOMMEIL | L12RELS · compte 411L12RELS · solde débiteur 80,00 € · dernier solde validé le {J-60} : -80,00 € | Standard | AFaire | []
+---
+critere: Solde minimum = 100
+lignes:
+CLI RELEVE A | L12RELA · compte 411L12RELA · solde débiteur 150,00 € · dernier solde validé le {J-60} : -50,00 € | Standard | AFaire | []
+---
+# Un seul client, comme le relevé ouvert depuis la facture : un client divers d'un autre groupe, sans relevé demandé ni solde validé ; départ à 0.
+critere: Client = L24DND
+lignes:
+DIVERS SANS SOLDE | L24DND · compte 411L24DND · solde débiteur 12,00 € · aucun solde validé | Divers | AFaire | []
+---
+# Un type inconnu ne trouve rien (il n'ouvre pas tout le fichier des clients).
+critere: Type de compte = zzz
+lignes:

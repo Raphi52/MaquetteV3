@@ -446,6 +446,14 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_DELAI_EXPIRE, EVNPR_DATE_FIXE)
                 VALUES (3500905, 3500305, '4CLOT', @jour, 0, 0, @j7), (3500906, 3500306, '4CLOT', @jour, 0, 0, @j20);
             """, [("@jour", Jour), ("@j7", Jour.AddDays(7)), ("@j20", Jour.AddDays(20))]);
+        // La colonne « Juges commissaires » de la sélection (RIG v2 2026.6.6 ; lot 24, 31/12/2026) : le JC en mission puis le JCT, le JC hors mission
+        // exclu ; jumeau, la PC jointe sans juge.
+        await using var cnJuges = new SqlConnection(Connexion);
+        await cnJuges.OpenAsync();
+        var avecJuges = await LectureCloture.LireAsync(cnJuges, new RechercheCloture(null, null), CancellationToken.None);
+        string JugesDe(string pc) => string.Join(" | ", avecJuges.Lignes.Single(a => a.NumPc == pc).Juges ?? ["non lus"]);
+        Exiger(JugesDe("P3500305") == "M. MARTIN Paul | Mlle DURAND Claire" && JugesDe("P3500306") == "",
+            $"Clôture, juges-commissaires : le titulaire puis le suppléant, en mission seulement ({JugesDe("P3500305")}) ; aucun pour la PC jointe ({JugesDe("P3500306")})");
 
         // 7a. Sans le paramètre d'édition CLOT_LIST_PREP : RIG v2 n'a pas de liste à faire, la V3 le dit (422) et N'ÉCRIT RIEN (ni demande, ni édition).
         var avantListe = await EcritsListe();

@@ -16,8 +16,8 @@ valeur: Cabinet = CB18
 valeur: Juge = JGB18
 valeur: Date prévue = 2099-01-15
 resultat: fait
-contient: Traitements effectués : 1 injonction pour 1 dossier, rôle 2026OP
-contient: facture n°V3-26-
+contient: Traitements effectués : 1 injonction pour 1 dossier, rôle {AN}OP
+contient: facture n°V3-{AA}-
 contient: articles 26-2
 # L'ordonnance, signee en dematerialise par le juge, ne s'imprime pas (PROC_ISURV.cs:456-467, RIG v2 2026.6.6). Jumeau : PROC_DCA_INJ.gestes, bloc 4, le meme juge avant ce reglage.
 controle: SELECT STRING_AGG(CONVERT(varchar(1), e.DMNED_IMPRESSION), ',') FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.IdDossier = 1800613 AND e.DMNED_CODE_ENTITE_SOURCE = 'DECI_JUDICIAIRE' => 0

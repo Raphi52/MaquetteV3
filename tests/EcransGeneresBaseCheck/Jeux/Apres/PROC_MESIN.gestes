@@ -62,7 +62,7 @@ valeur: Facturation › Client à facturer = L3CPT
 valeur: Facturation › Articles = EXORD
 resultat: fait
 contient: Mesure 2026M16901 modifiée dans la base du greffe : demande D{QUANTIEME}
-contient:  validée ; facture n°V3-26-
+contient:  validée ; facture n°V3-{AA}-
 contient:  de 29,20 € TTC (dont TVA 4,87 €) pour le client L3CPT, articles 26-EXORD, 26-9, 26-1, 26-23.
 controle: SELECT COUNT(*) FROM fac.Facture AS f JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = f.NumeroDemande WHERE d.NumeroIndicatif = '2026M16901' AND d.EstFacturee = 1 AND f.ReferenceClient = '2026M16901' => 2
 controle: SELECT COUNT(*) FROM fac.LigneFacture AS a JOIN fac.Facture AS f ON f.NumeroFacture = a.NumeroFacture JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.NumeroIndicatif = '2026M16901' AND d.EstFacturee = 1 AND a.IdClient = 2603602 AND f.NumeroDemande = (SELECT MAX(x.NumeroDemande) FROM rcs.DemandeLiee AS x WHERE x.NumeroIndicatif = '2026M16901') AND a.NumeroDemande <> f.NumeroDemande => 8

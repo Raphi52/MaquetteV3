@@ -11,7 +11,8 @@ message: Aucun encaissement n'est coché dans la liste.
 geste: Agir Exporter vers Excel
 ids: 1600401
 resultat: fait
-message: « Recherche d'encaissements » : 2 lignes (1 encaissement), classeur enregistré sur le poste (Recherche-encaissements.xlsx).
+message: « Recherche d'encaissements » : 2 lignes (1 encaissement), 1 200,00 € encaissés, 1 200,00 € ventilés, classeur enregistré sur le poste (Recherche-encaissements.xlsx).
+# 1 200,00 € encaissés : l'encaissement ne compte qu'une fois malgré ses deux ventilations (GetExportTotalRow, RIG v2 2026.6.6 ; lot 24).
 # Les deux lignes du classeur sont les deux ventilations de 1600401, relues en base ; l'export n'y change rien.
 controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdEncaissement = 1600401 => 2
 ---

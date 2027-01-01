@@ -106,6 +106,8 @@ interface LigneClot {
   auForfait?: boolean | null
   /** Lue en base : l'identifiant de la PC, que le courrier aux debiteurs envoie ; absent en demonstration. */
   id?: number | null
+  /** Lus en base : les juges-commissaires en mission, titulaires puis suppléants ; absent en demonstration. */
+  juges?: string[] | null
 }
 
 /** Une instance de clôture enrôlée, lue en base (Pont/EcranClotureBase.cs, LigneEnrolementCloture) ; dates aaaa-mm-jj, vide = non lu. */
@@ -206,6 +208,10 @@ interface ResultatRequete { etat: 'ecrite' | 'refusee' | 'demonstration'; messag
 
 /** Ce que rend le lot des requêtes (Pont/EcranClotureBase.cs, LotRequetesCloture). */
 interface LotRequetes { lignes: { idPc: number; resultat: ResultatGesteVue }[]; recapitulatif: ResultatGesteVue | null }
+
+/** « juge M MARTIN Paul (+1) » : la colonne « Juges commissaires » de RIG v2, le premier nommé et le nombre des autres ; vide sans juge lu. */
+const jugesEnBref = ({ juges }: LigneClot): string =>
+  !juges || juges.length === 0 ? '' : `juge ${juges[0]}${juges.length > 1 ? ` (+${juges.length - 1})` : ''}`
 
 /** Les liquidateurs d'une PC, tels que la grille les nomme (« A/B » s'il y en a plusieurs) ; aucun pour « Pas de liquidateur… ». */
 const liquidateursDe = (l: LigneClot): string[] =>
@@ -865,8 +871,8 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                     {etapeSelection ? (
                       <>
                         <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : ligne.role)} />
-                        <CelluleIdentite nom={ligne.affaire} objet={[ligne.numPc, ligne.chambre].filter((t) => t !== '').join(' · ')}
-                                         titre={`${ligne.affaire} — ${ligne.numPc} · chambre ${ligne.chambre}`} />
+                        <CelluleIdentite nom={ligne.affaire} objet={[ligne.numPc, ligne.chambre, jugesEnBref(ligne)].filter((t) => t !== '').join(' · ')}
+                                         titre={`${ligne.affaire} — ${ligne.numPc} · chambre ${ligne.chambre}${ligne.juges ? `\nJuges commissaires : ${ligne.juges.join(', ') || 'aucun juge associé'}` : ''}`} />
                         <td className="rig-table__mono">{dateCourte(ligne.audience)} {ligne.heureAppel}</td>
                         <td title={ligne.classement}>
                           {ligne.classement ? <Pastille teinte={TeinteClassement[ligne.classement] ?? 'gris'}>{ligne.classement}</Pastille> : null}
@@ -910,6 +916,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                       { libelle: 'Dernier courrier envoye', valeur: ligne.dernierCourrier },
                       { libelle: 'Dirigeants', valeur: ligne.dirigeants },
                       { libelle: 'Liquidateurs', valeur: ligne.liquidateurs },
+                      { libelle: 'Juges commissaires', valeur: (ligne.juges ?? []).join(' / ') },
                       { libelle: 'Huissier', valeur: ligne.huissier },
                       { libelle: 'Code Postal - Ville', valeur: ligne.codePostalVille },
                     ]} />

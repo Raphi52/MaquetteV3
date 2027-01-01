@@ -76,6 +76,10 @@ public static class RoutesCourriers
     /// validation : imprime et poste, ou envoye par courriel (DMNED_ENVOI_PAR_MAIL, son adresse et son modele de courriel).</summary>
     public const string CanalCourrier = "courrier", CanalCourriel = "courriel";
 
+    /// <summary>L'envoi recommande de PROC_COURRIER (RIG v2 du 2026.6.6, OPE_ENVOI.cs) : l'imprime de La Poste avec (LRAR) ou sans (LR) accuse, edite avec le courrier ; ou la
+    /// lettre recommandee qu'Amitel poste elle-meme (mode d'envoi 64 et la file des recommandes du parametre d'edition), si le greffe l'a (<see cref="CourriersProposes.EnvoiAmitel"/>).</summary>
+    public const string CanalLrar = "lrar", CanalLr = "lr", CanalLrarAmitel = "lrar-amitel";
+
     /// <summary>L'adresse de <see cref="Modeles"/> pour ce dossier.</summary>
     public static string ModelesPour(string greffe, string entite, string id)
         => Modeles.Replace("{greffe}", Uri.EscapeDataString(greffe)) + $"?entite={Uri.EscapeDataString(entite)}&id={Uri.EscapeDataString(id)}";
@@ -93,7 +97,11 @@ public static class RoutesCourriers
 /// <param name="ModelesCourriel">Les modeles de courriel du greffe que le canal <see cref="RoutesCourriers.CanalCourriel"/> propose (lot 24) :
 /// ceux du tableau des editions (LecteurEditionsAttente.ModelesCourrielAsync, sans ceux reserves a Amitel pour un autre agent).</param>
 public sealed record CourriersProposes(string Entite, string IdSource, string Dossier, ModeleCourrierLu[] Modeles,
-                                       ModeleCourrielEdition[]? ModelesCourriel = null);
+                                       ModeleCourrielEdition[]? ModelesCourriel = null)
+{
+    /// <summary>Le reglage MODE_ENVOI_LRAR_ACTIF du greffe : Amitel poste ses lettres recommandees (<see cref="RoutesCourriers.CanalLrarAmitel"/>).</summary>
+    public bool EnvoiAmitel { get; init; }
+}
 
 /// <summary>Un courrier qu'on peut ecrire a partir du dossier.</summary>
 /// <param name="Code">COUJU_CODE (ou COURRIER_DIV pour un dossier RCS).</param>
@@ -122,6 +130,9 @@ public sealed record DemandeCourrier(string Entite, string IdSource, string Mode
 {
     /// <summary>Le courrier vide : les <see cref="RoutesCourriers.ElementsCourrierVide"/> que l'agent a decoches.</summary>
     public string[]? Sans { get; init; }
+
+    /// <summary>Les autres courriers a editer avec lui, au meme destinataire et par le meme envoi, sur la meme demande (les cases de PROC_COURRIER) : leurs codes.</summary>
+    public string[]? Avec { get; init; }
 }
 
 /// <summary>Une case du courrier vide : son code et son libelle.</summary>

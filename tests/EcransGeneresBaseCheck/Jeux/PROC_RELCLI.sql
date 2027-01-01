@@ -128,3 +128,13 @@ INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, MontantTtc, DateFacture, 
     (''F21ED003'', ''D21ED003'', 15.00, ''2000-02-06'', 2207233), (''F21ED004'', ''D21ED004'', 30.00, ''2000-02-01'', 2207235);
 ',
     N'@aujourdhui datetime', @aujourdhui;
+
+-- Les types « Divers » et « Web », et le client seul sans solde validé (lot 24 du plan-30d57fd7 ; tag 2026.6.6, _BuildSearchQuery).
+EXEC sp_executesql N'
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb) VALUES
+    (2207241, ''L24DIV'', ''411L24DIV'', ''DIVERS RELEVE'', ''D'', ''A'', ''DS'', 1, 0, 0), (2207242, ''L24WEB'', ''411L24WEB'', ''WEB RELEVE'', ''D'', ''A'', ''DS'', 1, 0, 1),
+    (2207243, ''L24DND'', ''411L24DND'', ''DIVERS SANS SOLDE'', ''D'', ''A'', ''ND'', 0, 0, 0);
+INSERT INTO fac.SoldeClient (DateSolde, Montant, IdClient, IdCompte) VALUES
+    (DATEADD(DAY, -60, @aujourdhui), -30.00, 2207241, NULL), (DATEADD(DAY, -60, @aujourdhui), -40.00, 2207242, NULL);
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, MontantTtc, DateFacture, IdClient) VALUES
+    (''F24R001'', ''D24REL001'', 12.00, DATEADD(DAY, -30, @aujourdhui), 2207243);', N'@aujourdhui datetime', @aujourdhui;

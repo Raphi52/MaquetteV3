@@ -23,3 +23,8 @@ IF NOT EXISTS (SELECT 1 FROM jeu.TypeAffaireV2 WHERE R_CODEAFFAIR_VALEUR = ''POP
     INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE)
     VALUES (''POP4'', ''Ordonnance au Trésor du banc'', ''JROP'', ''RP'');',
     N'@aujourdhui datetime', @aujourdhui;
+-- Lot 24 du plan-30d57fd7 : le tiers payeur verrouillé (PROC_PAYEURAFFECT.gestes) ; la PC 2470102 est dans une demande transmise, 2470107 dans une demande annulée (jumeau).
+SET IDENTITY_INSERT fac.DemandeTresor ON;
+INSERT INTO fac.DemandeTresor (Id, NumeroDemande, Etat, ValideeLe) VALUES (2470801, '26TPG000801', 'T', '20260601'), (2470802, '26TPG000802', 'A', '20260601');
+SET IDENTITY_INSERT fac.DemandeTresor OFF;
+INSERT INTO fac.LigneDemandeTresor (IdDemandeTresor, IdProcedure, TotalDemande) VALUES (2470801, 2470102, 50), (2470802, 2470107, 15);

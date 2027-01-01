@@ -6,6 +6,7 @@ using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
 using RigV3.Serveur.Socle.Editions;
+using RigV3.Serveur.Socle.Recommandes;
 
 namespace RigV3.Serveur.Socle.Courriers;
 
@@ -196,24 +197,131 @@ internal static class CourriersDuDossier
     /// de RIG v2 (destinataire et adresse exiges si le modele en a un ; le texte du courrier libre), l'edition du parametre du modele au libelle
     /// du modele, source le dossier, puis son document produit par le moteur commun. Refus : rien d'ecrit.
     /// </summary>
-    internal static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, string codeGreffe, Dossier d, ModeleCourrierLu modele, DemandeCourrier demande,
-                                                       CancellationToken ct)
+    /// <param name="avec">Les autres courriers coches (PROC_COURRIER : une edition par case, sur la meme demande), au meme destinataire et par le meme envoi.</param>
+    internal static async Task<IssueGeste> EcrireAsync(GesteEnCours geste, string codeGreffe, Dossier d, ModeleCourrierLu modele, IReadOnlyList<ModeleCourrierLu> avec,
+                                                       DemandeCourrier demande, CancellationToken ct)
     {
-        if (modele.Code == RoutesCourriers.CodeCourrierVide) return await EcrireVideAsync(geste, d, demande.Sans ?? [], ct);
+        ModeleCourrierLu[] tous = [modele, .. avec];
+        var canalVoulu = demande.Canal?.Trim().ToLowerInvariant() ?? "";
+        var recommande = canalVoulu is RoutesCourriers.CanalLrar or RoutesCourriers.CanalLr;
+        var vide = tous.FirstOrDefault(m => m.Code == RoutesCourriers.CodeCourrierVide);
+        // Le courrier vide seul n'a pas de destinataire a saisir : RIG v2 calcule celui du dossier dans le document.
+        if (vide is not null && tous.Length == 1 && (canalVoulu.Length == 0 || canalVoulu == RoutesCourriers.CanalCourrier))
+            return (await EcrireVideAsync(geste, d, demande.Sans ?? [], ct)).Issue;
         var designation = demande.Destinataire?.Trim() ?? "";
         var lignes = (demande.Adresse ?? "").Replace("\r", "", StringComparison.Ordinal).Split('\n')
                                              .Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
         var erreurs = new List<ChampEnErreur>();
-        if (modele.AvecDestinataire)
+        if (recommande || tous.Any(m => m.AvecDestinataire))
         {
-            if (designation.Length == 0) erreurs.Add(IssueGeste.Champ(Section, ChampDestinataire, $"Le courrier « {modele.Libelle} » exige un destinataire."));
+            if (designation.Length == 0) erreurs.Add(IssueGeste.Champ(Section, ChampDestinataire, $"Le courrier « {(tous.FirstOrDefault(m => m.AvecDestinataire) ?? modele).Libelle} » exige un destinataire."));
             if (lignes.Length == 0) erreurs.Add(IssueGeste.Champ(Section, ChampAdresse, "L'adresse du destinataire est obligatoire."));
         }
-        if (modele.Libre && string.IsNullOrWhiteSpace(demande.Texte))
+        if (tous.Any(m => m.Libre) && string.IsNullOrWhiteSpace(demande.Texte))
             erreurs.Add(IssueGeste.Champ(Section, ChampTexte, "Le texte du courrier libre est obligatoire."));
-        var (canal, refusCanal) = await CanalAsync(geste, modele, demande, ct);
-        erreurs.AddRange(refusCanal);
+        Courriel? canal = null;
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (recommande || canalVoulu == RoutesCourriers.CanalLrarAmitel)
+            erreurs.AddRange(await RecommandeAsync(geste, tous, canalVoulu, lignes, files, ct));
+        else
+            foreach (var m in tous)
+            {
+                (canal, var refusCanal) = await CanalAsync(geste, m, demande, ct);
+                erreurs.AddRange(refusCanal);
+                if (refusCanal.Count > 0) break;
+            }
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
+
+        // LA DEMANDE DU COURRIER (lot 24), comme PROC_COURRIER de RIG v2 : creee au code COURRIER (MetierCodeProcessus), rattachee au dossier
+        // (_RattacherDemande, PROC_COURRIER.cs:128-147 : DMND_ID_DSRCS, DMND_NUM_INDICATIF, DMND_NOM) et close par le moteur a la validation.
+        // Une seule pour tous les courriers coches ; le courrier vide pose la sienne avec sa ligne d'edition, les autres la rejoignent.
+        int idDemande;
+        string numeroDemande;
+        var traces = new List<TraceGeste>();
+        var ids = new List<string>();
+        var editions = new List<EditionGeste>();
+        var messages = new List<string>();
+        if (vide is not null)
+        {
+            var (issue, posee) = await EcrireVideAsync(geste, d, demande.Sans ?? [], ct);
+            if (issue is not IssueGeste.Fait fait || posee is null) return issue;
+            (idDemande, numeroDemande) = (posee.Id, posee.Numero);
+            traces.AddRange(fait.Traces);
+            ids.AddRange(fait.Ids);
+            editions.AddRange(fait.Editions);
+            messages.Add(fait.Message);
+        }
+        else
+        {
+            var (demandeEcrite, traceDemande, refusDemande) = await DemandeAsync(geste, d, modele, ct);
+            if (demandeEcrite is null) return IssueGeste.Refuser(refusDemande!);
+            (idDemande, numeroDemande) = (demandeEcrite.Id, demandeEcrite.Numero);
+            traces.Add(traceDemande!);
+        }
+        foreach (var m in tous.Where(m => m != vide))
+        {
+            var (ecrit, refus) = await EcrireUnAsync(geste, codeGreffe, d, m, demande, designation, lignes, canal, files.GetValueOrDefault(m.Code), idDemande, numeroDemande, ct);
+            if (ecrit is null) return IssueGeste.Refuser(refus!);
+            traces.AddRange(ecrit.Traces);
+            ids.AddRange(ecrit.Ids);
+            editions.AddRange(ecrit.Editions);
+            messages.Add(ecrit.Message);
+        }
+        if (recommande)
+        {
+            // L'imprime de La Poste et son numero (JLRAR ou JLR, source la demande) : la lettre du dossier (LettreDossier.cs) et celle de PROC_JLR s'ecrivent ainsi.
+            var (lettre, refusLettre) = await LettresRecommandees.EcrireLettreAsync(geste, codeGreffe, canalVoulu == RoutesCourriers.CanalLrar, idDemande, numeroDemande, designation, lignes, designation, ct);
+            if (lettre is null) return IssueGeste.Refuser(refusLettre!);
+            traces.AddRange(lettre.Traces);
+            ids.Add(EditionsV2.Texte(lettre.IdEdition));
+            editions.Add(lettre.Edition);
+            messages.Add($"Imprimé de La Poste n° {BordereauLrar.Identifiant(lettre.Numero)} produit.");
+        }
+        return new IssueGeste.Fait(string.Join(" ", messages), [.. traces], [.. ids]) { Editions = [.. editions] };
+    }
+
+    /// <summary>
+    /// LES REGLES DE L'ENVOI RECOMMANDE de PROC_COURRIER (_VerifierParametrageEditions et _VerifierLrarPremium, tag 2026.6.6) : pas d'adresse a l'etranger ; par Amitel, le greffe doit l'avoir
+    /// (MODE_ENVOI_LRAR_ACTIF) et chaque courrier doit avoir sa file des recommandes d'Amitel (PRMED_LOT_LRAR en « AMI… », rendue par <paramref name="files"/>) -- le courrier vide, une edition du lot 1, ne le
+    /// peut jamais.
+    /// </summary>
+    private static async Task<List<ChampEnErreur>> RecommandeAsync(GesteEnCours geste, ModeleCourrierLu[] tous, string canal, string[] lignes, Dictionary<string, string> files, CancellationToken ct)
+    {
+        var erreurs = new List<ChampEnErreur>();
+        if (tous.FirstOrDefault(m => !m.AvecDestinataire && m.Code != RoutesCourriers.CodeCourrierVide) is { } interne)
+            erreurs.Add(IssueGeste.Champ(Section, ChampCanal, $"Le courrier « {interne.Libelle} » va au document interne, sans destinataire : il ne part pas en recommandé."));
+        if (await PaysEtrangerAsync(geste, lignes, ct)) erreurs.Add(IssueGeste.Champ(Section, ChampAdresse, "Impossible de générer un recommandé pour une adresse à l'étranger."));
+        if (canal == RoutesCourriers.CanalLr && await LettresRecommandees.PlageNonCommandeeAsync(geste.Base, geste.Transaction, ct)) erreurs.Add(IssueGeste.Champ(Section, ChampCanal, LettresRecommandees.SansPlage));
+        if (canal != RoutesCourriers.CanalLrarAmitel) return erreurs;
+        if (!await EditionsEvenementV2.ModeEnvoiActifAsync(geste.Base, geste.Transaction, ct))
+        {
+            erreurs.Add(IssueGeste.Champ(Section, ChampCanal, "L'envoi recommandé par Amitel n'est pas activé dans ce greffe (paramètre MODE_ENVOI_LRAR_ACTIF)."));
+            return erreurs;
+        }
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
+        foreach (var m in tous)
+        {
+            if (m.Parametre.Length == 0)
+            {
+                erreurs.Add(IssueGeste.Champ(Section, ChampCanal, $"Le courrier « {m.Libelle} » n'a pas de paramètre d'édition : Amitel ne peut pas le poster en recommandé. Choisissez la lettre recommandée de La Poste."));
+                continue;
+            }
+            var lot = colonnes.Contains("PRMED_LOT_LRAR")
+                ? (await RelancesRsurv.Scalaire(geste, "SELECT PRMED_LOT_LRAR FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct, new SqlParameter("@c", m.Parametre)) as string)?.Trim() : null;
+            if (EditionsEvenementV2.FileAmitel(lot)) files[m.Code] = lot!.Replace("USER", geste.Agent.CompteWindows.ToUpperInvariant(), StringComparison.Ordinal);
+            else erreurs.Add(IssueGeste.Champ(Section, ChampCanal, $"Le paramètre d'édition {m.Parametre} n'a pas de file Amitel pour les LRAR (PRMED_LOT_LRAR commençant par « AMI ») : le pli ne partirait pas."));
+        }
+        return erreurs;
+    }
+
+    /// <summary>AdresseBase.isEtrangere : la derniere ligne de l'adresse nomme un pays du referentiel qui n'est pas la France.</summary>
+    private static async Task<bool> PaysEtrangerAsync(GesteEnCours geste, string[] lignes, CancellationToken ct)
+        => lignes.Length > 0 && await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) 1 FROM ref.Pays WHERE @p IN (Libelle, LibelleEdition, LibelleDeveloppe, MajusculeSansAccent) AND Code NOT IN ('', 'FRA')", ct, new SqlParameter("@p", lignes[^1])) is not (null or DBNull);
+
+    /// <summary>UNE EDITION de courrier sur la demande <paramref name="idDemande"/>, et son document. <paramref name="fileAmitel"/> : la file des recommandes qu'Amitel poste ; null, un autre envoi.</summary>
+    private static async Task<(IssueGeste.Fait? Ecrit, string? Refus)> EcrireUnAsync(GesteEnCours geste, string codeGreffe, Dossier d, ModeleCourrierLu modele, DemandeCourrier demande, string designation,
+        string[] lignes, Courriel? canal, string? fileAmitel, int idDemande, string numeroDemande, CancellationToken ct)
+    {
         if (!modele.AvecDestinataire)
         {
             designation = DocumentInterne;
@@ -225,13 +333,9 @@ internal static class CourriersDuDossier
         if (modele.Libre)
         {
             var (xml, motif) = await FluxLibreAsync(geste, codeGreffe, d, demande.Texte!, designation, bloc, modele.Libelle, ct);
-            if (xml is null) return IssueGeste.Refuser(motif!);
+            if (xml is null) return (null, motif);
             flux = xml;
         }
-        // LA DEMANDE DU COURRIER (lot 24), comme PROC_COURRIER de RIG v2 : creee au code COURRIER (MetierCodeProcessus), rattachee au dossier
-        // (_RattacherDemande, PROC_COURRIER.cs:128-147 : DMND_ID_DSRCS, DMND_NUM_INDICATIF, DMND_NOM) et close par le moteur a la validation.
-        var (demandeEcrite, traceDemande, refusDemande) = await DemandeAsync(geste, d, modele, ct);
-        if (demandeEcrite is null) return IssueGeste.Refuser(refusDemande!);
         var autres = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             ["DMNED_LIBELLE_DOCUMENT"] = modele.Libelle, ["DMNED_DESIGNATION_DESTINATAIRE"] = designation,
@@ -247,6 +351,13 @@ internal static class CourriersDuDossier
             autres["DMNED_EMAIL_TYPE"] = courriel.Modele;
             autres["DMNED_IMPRESSION"] = false;
         }
+        // Postee par Amitel : mode d'envoi 64, imprimee, dans la file des recommandes (PROC_COURRIER._GenererLesEditions) ; le numero vient avec l'envoi (Echanges/LrarEnvoi.cs).
+        if (fileAmitel is not null)
+        {
+            autres["DMNED_MODE_ENVOI"] = 64;
+            autres["DMNED_IMPRESSION"] = true;
+            autres["DMNED_LOT"] = fileAmitel;
+        }
         int id;
         EditionGeste edition;
         TraceGeste? traceProduction = null;
@@ -257,17 +368,17 @@ internal static class CourriersDuDossier
             autres["DMNED_CODE_MAQUETTE"] = modele.Code;
             autres["DMNED_CODE_PROCESSUS"] = CourriersNeufs.Processus;
             autres["DMNED_CODE_ENTITE_DESTINATAIRE"] = CourriersNeufs.DestinataireLibre;
-            id = await EditionsV2.DemandeEditionAsync(geste, demandeEcrite.Id, EditionsV2.SansParametre(modele.Libelle, MoteurModelesHtml.TypeGeneration), modele.Libelle,
+            id = await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(modele.Libelle, MoteurModelesHtml.TypeGeneration), modele.Libelle,
                                                       d.Entite, d.Id, null, null, ct, autres);
-            edition = (await EditionsV2.DuGesteAsync(geste, [demandeEcrite.Id], ct)).First(x => x.IdEdition == id);
+            edition = (await EditionsV2.DuGesteAsync(geste, [idDemande], ct)).First(x => x.IdEdition == id);
         }
         else
         {
-            (id, var refus) = await EditionsV2.DemandeEditionWordAsync(geste, demandeEcrite.Id, modele.Parametre, ct, autres, flux);
-            if (refus is not null) return IssueGeste.Refuser(refus);
+            (id, var refus) = await EditionsV2.DemandeEditionWordAsync(geste, idDemande, modele.Parametre, ct, autres, flux);
+            if (refus is not null) return (null, refus);
             var production = await MoteurEditions.ProduireUneAsync(geste, codeGreffe, id, ct);
             if (production.Edition is null || production.Trace is null)
-                return IssueGeste.Refuser(production.Motif ?? $"Le document du courrier « {modele.Libelle} » n'est pas produit.");
+                return (null, production.Motif ?? $"Le document du courrier « {modele.Libelle} » n'est pas produit.");
             (edition, traceProduction) = (production.Edition, production.Trace);
             pages = $" ({production.Pages} page{(production.Pages > 1 ? "s" : "")})";
         }
@@ -275,24 +386,24 @@ internal static class CourriersDuDossier
         var objet = $"le courrier « {modele.Libelle} » de {d.Libelle} pour {designation}";
         var creation = new TraceGeste("demande", objet.Length > 120 ? objet[..120] : objet, idTexte, "a cree", null,
             new { Courrier = modele.Code, modele.Parametre, d.Entite, Dossier = d.Id, Destinataire = designation, modele.Libre,
-                  Demande = demandeEcrite.Numero, Canal = canal is null ? RoutesCourriers.CanalCourrier : RoutesCourriers.CanalCourriel,
+                  Demande = numeroDemande, Canal = canal is not null ? RoutesCourriers.CanalCourriel : demande.Canal is { Length: > 0 } voulu ? voulu : RoutesCourriers.CanalCourrier,
                   Courriel = canal?.Adresse, ModeleCourriel = canal?.Modele });
         var suite = canal is { } c
             ? $" Envoi par courriel à {c.Adresse} (modèle {c.Modele}) : « Envoyer par courriel » dans « Documents produits »."
-            : "";
-        return new IssueGeste.Fait($"Courrier « {modele.Libelle} » produit pour {designation}{pages} : " +
-                                   $"demande {demandeEcrite.Numero} rattachée à {d.Libelle}.{suite}",
-                                   traceProduction is null ? [traceDemande!, creation] : [traceDemande!, creation, traceProduction], [idTexte])
+            : fileAmitel is not null ? " Envoi en lettre recommandée par Amitel." : "";
+        return (new IssueGeste.Fait($"Courrier « {modele.Libelle} » produit pour {designation}{pages} : " +
+                                   $"demande {numeroDemande} rattachée à {d.Libelle}.{suite}",
+                                   traceProduction is null ? [creation] : [creation, traceProduction], [idTexte])
         {
             Editions = [edition],
-        };
+        }, null);
     }
 
     /// <summary>
     /// LE COURRIER VIDE d'un dossier RCS (processus VB6 COURRIER, lot 24 du plan-9ec7f16d, 24/12/2026) : la demande, son affaire et sa ligne d'edition ECOURRIER_1, a un destinataire sans adresse
     /// (RIG v2 calcule celle du dossier dans le document) ; <paramref name="sans"/> : ce que l'agent a decoche ; le document s'ouvre dans Word (FluxEditionsALaDemande.CourrierVideAsync). Une personne : RIG v2 nomme la demande « MR DUPONT  né ».
     /// </summary>
-    private static async Task<IssueGeste> EcrireVideAsync(GesteEnCours geste, Dossier d, string[] sans, CancellationToken ct)
+    private static async Task<(IssueGeste Issue, EditionsALaDemande.Posee? Posee)> EcrireVideAsync(GesteEnCours geste, Dossier d, string[] sans, CancellationToken ct)
     {
         var retires = RoutesCourriers.ElementsCourrierVide.Select(e => e.Code).Intersect(sans).ToArray();
         var id = int.Parse(d.Id, CultureInfo.InvariantCulture);
@@ -304,9 +415,9 @@ internal static class CourriersDuDossier
         var destinataire = await EditionsALaDemande.DestinataireAsync(geste, new Dictionary<string, object?> { ["INFDS_FORMAT_NON_STRUCTURE"] = true, ["INFDS_CLIENT"] = true }, ct);
         var (posee, refus) = await EditionsALaDemande.PoserAsync(geste, new EditionsALaDemande.Demande(RoutesCourriers.ProcessusCourrier, nom.Length > 0 ? nom : d.Numero, Affaire: true, ModeArrivee: "PTT")
             { Indicatif = EditionsALaDemande.Couper(d.Numero, 14), Dossier = id }, destinataire, [new(RoutesCourriers.CodeCourrierVide, 1, "sceau-et-signature", retires.Length == 0 ? [] : [(FluxEditionsRcs.ParamSans, string.Join(",", retires))])], ct);
-        if (posee is null) return IssueGeste.Refuser(refus!);
-        return await EditionsALaDemande.EcritAsync(geste, $"Courrier vide de {d.Libelle} : demande {posee.Numero}. Son texte s'écrit dans Word.", [posee],
-            [EditionsALaDemande.Trace($"le courrier vide de {d.Libelle}", posee, new { Dossier = d.Numero })], ct);
+        if (posee is null) return (IssueGeste.Refuser(refus!), null);
+        return (await EditionsALaDemande.EcritAsync(geste, $"Courrier vide de {d.Libelle} : demande {posee.Numero}. Son texte s'écrit dans Word.", [posee],
+            [EditionsALaDemande.Trace($"le courrier vide de {d.Libelle}", posee, new { Dossier = d.Numero })], ct), posee);
     }
 
     /// <summary>L'envoi par courriel choisi : les adresses nettoyees (« ; ») et le type de modele de v2.EMAIL_MODEL.</summary>
@@ -331,7 +442,7 @@ internal static class CourriersDuDossier
         if (canal != RoutesCourriers.CanalCourriel)
         {
             erreurs.Add(IssueGeste.Champ(Section, ChampCanal,
-                $"Canal « {demande.Canal} » inconnu : {RoutesCourriers.CanalCourrier} ou {RoutesCourriers.CanalCourriel}."));
+                $"Canal « {demande.Canal} » inconnu : {string.Join(", ", RoutesCourriers.CanalCourrier, RoutesCourriers.CanalCourriel, RoutesCourriers.CanalLrar, RoutesCourriers.CanalLr)} ou {RoutesCourriers.CanalLrarAmitel}."));
             return (null, erreurs);
         }
         if (!modele.AvecDestinataire)

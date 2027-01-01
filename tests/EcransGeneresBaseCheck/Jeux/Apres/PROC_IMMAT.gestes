@@ -293,7 +293,7 @@ valeur: Passage CFE › Lieu de signature = Grenoble
 valeur: Passage CFE › Correspondance = Premier dirigeant
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-contient: Immatriculation enregistrée dans la base du greffe : dossier 2026 B
+contient: Immatriculation enregistrée dans la base du greffe : dossier {AN} B
 contient: IMMAT12 HOLDING ALPHA (SIREN 111 001 202)
 contient: 2 dirigeants dont 2 personnes morales (représentant permanent : MR LEMAIRE Paul Henri)
 contient: 2 bénéficiaires effectifs
@@ -301,7 +301,7 @@ contient: ; passage CFE greffe (liasse M0, liaison G9201
 contient: à émettre en EDI, signé par IMMAT12 HOLDING BETA (Représentant légal)). Non repris par la V3 : la liasse CFE (XML) d'un passage du guichet
 controle: SELECT CONCAT(p.CentreFormalites, '|', p.TypeLiasse, '|', CAST(p.EstTransmisEdi AS int), '|', CAST(p.EstDirect AS int), '|', CASE WHEN p.NumeroLiaison = dm.NumeroLiaison AND p.NumeroLiaison LIKE 'G9201%' THEN 'liaison' ELSE ISNULL(p.NumeroLiaison, 'null') END, '|', p.Signataire, '|', p.QualiteSignataire, '|', p.LieuSignature, '|', p.Correspondant, '|', CASE WHEN p.IdAdresseSignataire IS NULL THEN 'adresse manquante' WHEN p.IdAdresseSignataire = p.IdAdresseCorrespondance THEN 'meme adresse' ELSE 'autre adresse' END, '|', sg.Localite) FROM rcs.Dossier AS d JOIN rcs.Action AS a ON a.IdDossier = d.Id AND a.IdPassageCfe IS NOT NULL JOIN rcs.DemandeLiee AS dm ON dm.IdAction = a.Id JOIN rcs.PassageCfe AS p ON p.Id = a.IdPassageCfe JOIN rcs.Adresse AS sg ON sg.Id = p.IdAdresseSignataire WHERE d.Siren = '111001202' => G|M0|1|0|liaison|IMMAT12 HOLDING BETA|Représentant légal|Grenoble|IMMAT12 HOLDING BETA|meme adresse|GRENOBLE
 # La société : une B1 motif C, état 1 (comme la B1_C de RIG_DEV), SIREN 111001202, entreprise PM.
-controle: SELECT CONCAT(d.TypeRcs, '|', LEFT(d.NumeroGestion, 5), '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Siren = '111001202' => B1|2026B|111001202|C|1|PM|IMMAT12 HOLDING ALPHA|SAS|6420Z
+controle: SELECT CONCAT(d.TypeRcs, '|', LEFT(d.NumeroGestion, 5), '|', d.Siren, '|', d.MotifImmatriculation, '|', d.EtatDossier, '|', e.Civilite, '|', e.Denomination, '|', e.FormeJuridique, '|', e.CodeNaf) FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Siren = '111001202' => B1|{AN}B|111001202|C|1|PM|IMMAT12 HOLDING ALPHA|SAS|6420Z
 # Les événements de l'action : la création (CCREB) et la déclaration des bénéficiaires (BEF), comme le bloc 8.
 controle: SELECT STRING_AGG(ev.TypeEvenement, ',') WITHIN GROUP (ORDER BY ev.Ordre) FROM rcs.EvenementRegistre AS ev JOIN rcs.Action AS ac ON ac.Id = ev.IdAction JOIN rcs.Dossier AS d ON d.Id = ac.IdDossier WHERE d.Siren = '111001202' => CCREB,BEF
 # La date d'effet de la formalité date ses deux évènements (957 BEF sur 958), la déclaration garde la sienne, un bénéficiaire la sienne propre ; salariés et mention avant la voie (tirage au sort du lot 23,
@@ -550,9 +550,9 @@ valeur: Bénéficiaires effectifs › Bénéficiaires = [{"Dirigeant n°": "1", 
 valeur: Actes déposés › Date des statuts = 2026-11-23
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-contient: dossier 2026 D 09031 de SCI DU BANC
+contient: dossier {AN} D 09031 de SCI DU BANC
 contient: articles 26-RCIPM, 26-40, 26-52, 26-BEIMM, 26-84-1
-controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.MotifImmatriculation, '|', m.Etat, '|', m.NumeroIndicatif, '|', p.FormeJuridique, '|', p.Duree, '|', ISNULL(p.ClotureStatutaire, '-'), '|', (SELECT COUNT(*) FROM rcs.Exercice WHERE IdDossier = d.Id)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier JOIN rcs.InscritMoral AS p ON p.IdDossier = d.Id WHERE m.NumeroDemande = 'D2690300001' => D1|2026D09031|C|V|2026D09031|CI_IM|99|-|0
+controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.MotifImmatriculation, '|', m.Etat, '|', m.NumeroIndicatif, '|', p.FormeJuridique, '|', p.Duree, '|', ISNULL(p.ClotureStatutaire, '-'), '|', (SELECT COUNT(*) FROM rcs.Exercice WHERE IdDossier = d.Id)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier JOIN rcs.InscritMoral AS p ON p.IdDossier = d.Id WHERE m.NumeroDemande = 'D2690300001' => D1|{AN}D09031|C|V|{AN}D09031|CI_IM|99|-|0
 controle: SELECT STRING_AGG(CONCAT(e.TypeEvenement, ':', e.Ordre, ':', e.Texte), '|') WITHIN GROUP (ORDER BY e.Ordre) FROM rcs.EvenementRegistre AS e JOIN rcs.Action AS a ON a.Id = e.IdAction JOIN rcs.DemandeLiee AS m ON m.IdDossier = a.IdDossier WHERE m.NumeroDemande = 'D2690300001' => CCRED:1:Constitution d'une personne morale du 23/11/2026|BEF:2:Bénéficiaire effectif du 23/11/2026
 controle: SELECT STRING_AGG(CONCAT(e.TypeAdresse, ':', CONVERT(int, e.EstCommercial), ':', e.Nic, ':', e.Etat), '|') WITHIN GROUP (ORDER BY e.TypeAdresse) FROM rcs.Etablissement AS e JOIN rcs.DemandeLiee AS m ON m.IdDossier = e.IdDossier WHERE m.NumeroDemande = 'D2690300001' => EPM:0:00019:O|SPM:1:00019:O
 controle: SELECT STRING_AGG(CONCAT(c.Patronyme, ' ', c.Prenoms), '|') FROM rcs.DemandeCasierNommee AS c JOIN rcs.DemandeLiee AS m ON m.IdAction = c.IdAction WHERE m.NumeroDemande = 'D2690300001' => PIERRE Alain
@@ -568,7 +568,7 @@ valeur: Transfert depuis un autre ressort › N° de gestion hors ressort = 2012
 valeur: Transfert depuis un autre ressort › Notification au greffe d'origine = MTS — transfert, ancien principal supprimé
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-contient: dossier 2026 D 09032 de SCI VENUE D AILLEURS
+contient: dossier {AN} D 09032 de SCI VENUE D AILLEURS
 contient: arrivée 2026009302
 contient: articles 26-RCIPM, 26-40, 26-52, 834, 26-49
 controle: SELECT CONCAT(d.TypeRcs, '|', d.MotifImmatriculation, '|', CONVERT(char(10), d.DatePremiereImmatriculation, 23), '|', ISNULL(CONVERT(varchar(3), p.Duree), '-'), '|', CONVERT(char(10), p.DateExpiration, 23)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier JOIN rcs.InscritMoral AS p ON p.IdDossier = d.Id WHERE m.NumeroDemande = 'D2690300002' => D1|T|2012-12-12|-|2111-12-12

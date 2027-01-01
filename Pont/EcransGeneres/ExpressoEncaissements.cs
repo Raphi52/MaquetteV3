@@ -48,14 +48,14 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Code = "PROC_GCOM", Titre = "Gestion commerciale", Sujet = "encaissements",
             Forme = FormeEcran.File,
             Recherche = "Rechercher un payeur, un numéro de chèque, une banque…",
-            Criteres = ["N° d'affaire", "N° de facture", "N° de demande", "Payeur", "N° de chèque", "Montant", "Client", "Mode de paiement",
+            Criteres = ["N° d'affaire", "N° de facture", "N° de demande", "N° d'instance", "Payeur", "N° de chèque", "Montant", "Client", "Mode de paiement",
                         "Encaissé du", "Encaissé au"],
             Valider = "Rejeter le chèque",
             // Les menus de l'arbre (treMaintenance_MouseDown :5546-5856 ; GestesGestionCommerciale.cs) : chaque geste ne vise que les lignes où RIG v2
             // offre son menu, une autre ligne cochée est rendue en rouge.
             Gestes = ["Rejeter le chèque", "Annuler l'encaissement", "Ajouter un encaissement", "Modifier l'encaissement", "Modifier les ventilations",
-                      "Transférer sur un autre client", "Modifier le commentaire", "Éditer le reçu", "Solder la facture", "Passer en perte", "Passer en profit",
-                      "Faire un avoir total", "Faire un avoir partiel", "Refacturer", "Nouvelle facture", "Consulter la facture", "Éditer un duplicata",
+                      "Transférer sur un autre client", "Reprendre un encaissement", "Modifier le commentaire", "Éditer le reçu", "Solder la facture", "Passer en perte", "Passer en profit",
+                      "Faire un avoir total", "Faire un avoir partiel", "Refacturer", "Nouvelle facture", "Consulter la facture", "Visualiser le document", "Éditer un duplicata",
                       "Modifier la tarification", "Supprimer la tarification", "Déplacer vers une autre affaire",
                       "Déplacer vers une nouvelle affaire", "Modifier la note interne", "Vérifier l'affaire", "Éditer l'état de l'affaire"],
             // Les saisies des gestes : celles de frmEncmt_Rejet (le motif, le client et son adresse, la case de la lettre), de frmSaisie (le
@@ -65,7 +65,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                           Champ.Case("Éditer la lettre de rejet"), Champ.Texte("Nouveau commentaire"), Champ.Texte("Nouvelle note interne"),
                           Champ.Texte("Client de destination"), Champ.Texte("Mode de paiement"), Champ.Montant("Montant"), Champ.Date("Date d'encaissement"),
                           Champ.Texte("Payeur"), Champ.Texte("Banque"), Champ.Texte("N° de titre"),
-                          Champ.ListeEditable("Ventilations", "Affaire", "Client", "Montant"), Champ.Texte("Affaire de destination"),
+                          Champ.ListeEditable("Ventilations", "Affaire", "Client", "Montant"), Champ.Texte("Affaire de destination"), Champ.Texte("Affaire de l'encaissement"),
                           // L'éditeur de facture de RIG v2 (PROC_FACTURE_EXE) : son tableau d'articles, son client, Facturer ou Tarifer
                           // (GestesGestionCommerciale.cs, les champs de l'étape « Facturation » du socle FacturationV2).
                           Champ.Zone("Articles"), Champ.Texte("Client à facturer"), Champ.Liste("Mode de facturation", "Tarifer", "Facturer")],
@@ -99,6 +99,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                 ["Rejeter le chèque"] = ["AFaire", "EnCours", "Validee"], ["Annuler l'encaissement"] = ["AFaire", "EnCours", "Validee"],
                 ["Ajouter un encaissement"] = ["AFaire", "EnCours", "Validee"], ["Modifier l'encaissement"] = ["AFaire", "EnCours", "Validee"],
                 ["Modifier les ventilations"] = ["AFaire", "EnCours", "Validee"], ["Transférer sur un autre client"] = ["AFaire", "EnCours", "Validee"],
+                ["Reprendre un encaissement"] = ["AFaire", "EnCours", "Validee"],
                 ["Modifier le commentaire"] = ["AFaire", "EnCours", "Validee"], ["Éditer le reçu"] = ["AFaire", "EnCours", "Validee"],
                 ["Solder la facture"] = ["AFaire", "EnCours", "Validee"], ["Passer en perte"] = ["AFaire", "EnCours", "Validee"],
                 ["Passer en profit"] = ["AFaire", "EnCours", "Validee"], ["Supprimer la tarification"] = ["AFaire", "EnCours", "Validee"],
@@ -107,13 +108,14 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                 ["Refacturer"] = ["AFaire", "EnCours", "Validee"], ["Déplacer vers une autre affaire"] = ["AFaire", "EnCours", "Validee"],
                 ["Déplacer vers une nouvelle affaire"] = ["AFaire", "EnCours", "Validee"], ["Faire un avoir partiel"] = ["AFaire", "EnCours", "Validee"],
                 ["Nouvelle facture"] = ["AFaire", "EnCours", "Validee"], ["Consulter la facture"] = ["AFaire", "EnCours", "Validee"],
+                ["Visualiser le document"] = ["AFaire", "EnCours", "Validee"],
                 ["Éditer un duplicata"] = ["AFaire", "EnCours", "Validee"], ["Modifier la tarification"] = ["AFaire", "EnCours", "Validee"],
             },
             // Les modes de paiement des encaissements, puis les nœuds de l'arbre d'une affaire (ArbreGestionCommerciale.cs).
             Groupes = [.. GroupesModes, "Affaires", "Demandes", "Tarifications", "Factures", "Avoirs", "Ventilations"],
             Sections =
             [
-                Marche("Filtres", "Un filtre au moins (FrmGestionGene.frm:1105-1160) : un numéro (affaire, facture, demande, chèque), un payeur, un " +
+                Marche("Filtres", "Un filtre au moins (FrmGestionGene.frm:1105-1160) : un numéro (affaire, facture, demande, instance -- « J2 » pour le rôle J 2 de l'année --, chèque), un payeur, un " +
                     "montant, un mode, ou une période d'encaissement ; un client se cherche avec une période. Sans filtre : les encaissements du jour.",
                     true, "N° d'affaire", "N° de facture", "Payeur", "Encaissé du", "Encaissé au"),
                 Marche("Rejet d'un chèque", "Seul un chèque positif se rejette (« Vous ne pouvez rejeter un encaissement de remboursement ! »). " +
@@ -145,16 +147,21 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                     "régularisations du jour. Le passage en perte (en profit) d'une facture comptabilisée, hors client en compte, quand le solde de son " +
                     "client sur l'affaire est débiteur (créditeur) : un encaissement du mode paramétré dans « Facturation Expresso ».", false,
                     "Client de destination"),
+                Marche("Reprendre un encaissement", "Sur l'affaire, la demande, la tarification ou la facture à payer : l'encaissement reçu sur une autre " +
+                    "affaire y est repris, au client de la ligne. L'affaire d'origine n'a qu'un encaissement, une seule ventilation et rien à facturer. " +
+                    "Sans article, l'encaissement entier (deux régularisations du jour s'il est comptabilisé) ; déjà facturée, son seul trop-perçu.", false,
+                    "Affaire de l'encaissement"),
                 Marche("Avoir et refacturation", "L'avoir total d'une facture (droit d'avoir, client actif, articles ni introuvables ni en sommeil) : " +
                     "une demande « Avoir de la facture N° … » et la facture de ses articles en négatif, moins ce qu'un avoir précédent a déjà annulé ; plus " +
-                    "rien à annuler, il est refusé. La refacturation d'une facture comptabilisée qui a son avoir, une fois : ses articles recopiés.", false),
+                    "rien à annuler, il est refusé. La refacturation d'une facture comptabilisée qui a son avoir, une fois : ses articles recopiés ; pour une seule facture, « Client à facturer » et « Articles » de l'éditeur de facture ci-dessous les remplacent.", false),
                 Marche("Éditeur de facture", "Les menus qui ouvrent l'éditeur de facture de RIG v2, sur une seule ligne. « Nouvelle facture » (une " +
                     "facture) : une demande neuve dans l'affaire, au client de la facture (ou au client saisi), facturée de ses seuls articles. " +
                     "« Modifier la tarification » (une tarification non facturée) : ses articles remplacés par ceux saisis, puis tarifée ou facturée. " +
                     "« Faire un avoir partiel » (une facture) : les articles à annuler et leur quantité, au plus ce qui reste à annuler ; ceux qui restent " +
-                    "facturés n'y figurent pas. « Consulter la facture » : la facture et ses articles, rien n'est modifié (certification NF525). " +
+                    "facturés n'y figurent pas. « Consulter la facture » : la facture et ses articles, rien n'est modifié (certification NF525). « Visualiser le document » : le PDF de la facture ou de l'avoir. " +
                     "« Éditer un duplicata » : la ligne d'édition de la facture, créée si elle manque, prête à réimprimer en « Proximité ».", false,
-                    Champ.Zone("Articles"), Champ.Texte("Client à facturer"), Champ.Liste("Mode de facturation", "Tarifer", "Facturer")),
+                    Champ.Zone("Articles"), Champ.Texte("Client à facturer"), Champ.Liste("Mode de facturation", "Tarifer", "Facturer"),
+                    Champ.Case("Garder la facture sans l'imprimer")),
                 Marche("Déplacer une demande", "Vers une autre affaire (son numéro) ou une nouvelle affaire : la demande et ses articles changent " +
                     "d'affaire ; pas une demande d'une facture comptabilisée ou groupée ; une affaire liée à l'INPI exige le droit de comptabilité.", false,
                     "Affaire de destination"),
@@ -198,7 +205,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             [
                 // Les sections de la fiche d'un encaissement (LecteurEncaissements.LireFicheAsync) : les colonnes de la grille de RIG v2.
                 Marche("Encaissement", "Les encaissements du jour à l'ouverture, une ligne par ventilation ; un filtre pour chercher ailleurs. " +
-                    "« Exporter vers Excel » rend au poste le classeur des lignes cochées (les 17 colonnes de RIG v2) ; « Corriger l'anomalie » : " +
+                    "« Exporter vers Excel » rend au poste le classeur des lignes cochées (les colonnes de RIG v2, l'instance de l'affaire comprise, et une ligne « Total général ») ; « Corriger l'anomalie » : " +
                     "une ventilation à 0 prend le montant de l'encaissement s'il n'en a qu'une, un encaissement sans ventilation ne se supprime " +
                     "pas (certification NF525).", true,
                     "Numéro de titre", "Date d'encaissement", "Montant", "Mode de paiement", "Banque", "Payeur", "Numéro de remise", "Commentaire",
@@ -292,7 +299,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Code = "PROC_REMBANQ", Titre = "Remise en banque", Sujet = "encaissements à remettre",
             Forme = FormeEcran.File,
             Recherche = "Rechercher un payeur, un numéro de chèque, une affaire…",
-            Criteres = ["Encaissé du", "Encaissé au", "Banque", "Mode de paiement", "Utilisateur", "Déjà remis inclus"],
+            Criteres = ["Encaissé du", "Encaissé au", "Banque", "Mode de paiement", "Utilisateur", "Déjà remis inclus", "N° de remis"],
             Valider = "Bordereau définitif",
             Gestes = ["Bordereau définitif", "Brouillon", "Rééditer le remis", "Annuler le remis"],
             Confirmations = new Dictionary<string, string>
@@ -315,7 +322,8 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
             Sections =
             [
                 Marche("Filtres", "Les encaissements du jour, de tous les utilisateurs, de toutes les banques, hors régularisations (REG) et " +
-                    "provisions reprises (PV), d'un mode associé à une banque ; « Déjà remis inclus » (oui) ajoute ceux qui ont un remis.", true,
+                    "provisions reprises (PV) ; ceux dont le mode n'a pas de banque sont en fin de liste et le disent. « Déjà remis inclus » (oui) " +
+                    "ajoute ceux qui ont un remis, avec le total du remis ; « N° de remis » le trouve quelle que soit la période.", true,
                     "Encaissé du", "Encaissé au", "Banque", "Mode de paiement", "Utilisateur"),
                 Marche("Bordereau définitif", "Un numéro de remis par banque et par mode (le suivant du plus grand), coupé tous les " +
                     "EXPRESSO_REMISELIMITE encaissements (1000 par défaut) ; la banque du mode est posée sur l'encaissement. Le bordereau " +

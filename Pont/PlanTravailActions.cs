@@ -386,11 +386,34 @@ public sealed partial class SessionPlanTravail
         ChangerSaisieCourrier("sans", string.Join(',', RoutesCourriers.ElementsCourrierVide.Select(e => e.Code).Where(c => retires.Contains(c) != (c == code))));
     }
 
+    /// <summary>Les autres courriers du dossier que l'agent peut cocher avec celui-ci (les cases de PROC_COURRIER) : ceux que la V3 produit, sans texte a saisir ni document interne.</summary>
+    private static IEnumerable<ModeleCourrierLu> CourriersAussi(SaisieCourrier s)
+        => s.Proposes.Modeles.Where(m => m.Code != s.Modele.Code && m.NonProduit is null && !m.Libre && (m.AvecDestinataire || EstVide(m)));
+
+    private static string[] Coches(SaisieCourrier s)
+    {
+        var coches = s["avec"].Split('|', StringSplitOptions.RemoveEmptyEntries);
+        return [.. CourriersAussi(s).Select(m => m.Code).Where(coches.Contains)];
+    }
+
+    /// <summary>La case d'un autre courrier change.</summary>
+    private void CocherCourrierAussi(string code)
+    {
+        if (CourrierEnSaisie is not { } s || !CourriersAussi(s).Any(m => m.Code == code)) return;
+        var coches = Coches(s);
+        ChangerSaisieCourrier("avec", string.Join('|', CourriersAussi(s).Select(m => m.Code).Where(c => coches.Contains(c) != (c == code))));
+    }
+
+    private static readonly string[] Canaux = [RoutesCourriers.CanalCourriel, RoutesCourriers.CanalLrar, RoutesCourriers.CanalLr, RoutesCourriers.CanalLrarAmitel];
+
+    /// <summary>Le courrier vide seul et sans recommande : ni destinataire ni courriel a saisir.</summary>
+    private static bool VideSeul(SaisieCourrier s) => EstVide(s.Modele) && Coches(s).Length == 0 && s["canal"] == RoutesCourriers.CanalCourrier;
+
     /// <summary>Un champ de la fenetre « Écrire » change (gestes « courrier… » de la page).</summary>
     private void ChangerSaisieCourrier(string champ, string valeur)
     {
         if (CourrierEnSaisie is not { } s) return;
-        s[champ] = champ == "canal" && valeur != RoutesCourriers.CanalCourriel ? RoutesCourriers.CanalCourrier : valeur;
+        s[champ] = champ == "canal" && !Canaux.Contains(valeur) ? RoutesCourriers.CanalCourrier : valeur;
         GarderCourrier(s);
     }
 
@@ -402,15 +425,22 @@ public sealed partial class SessionPlanTravail
             || Base() is not (var serveur, var greffe) || greffe != s.Reel.Greffe) return;
         CourrierEnSaisie = null;
         GarderCourrier(s, parti: true);
-        if (EstVide(s.Modele))
+        if (VideSeul(s))
         {
             LancerEcritureCourrier(serveur, greffe, s.Reel, s.Modele, new DemandeCourrier(s.Proposes.Entite, s.Proposes.IdSource, s.Modele.Code) { Sans = Retires(s) }, s);
             return;
         }
         var courriel = s["canal"] == RoutesCourriers.CanalCourriel;
         LancerEcritureCourrier(serveur, greffe, s.Reel, s.Modele, new DemandeCourrier(s.Proposes.Entite, s.Proposes.IdSource, s.Modele.Code,
-            s["destinataire"], s["adresse"], s.Modele.Libre ? s["texte"] : null, s["canal"], courriel ? s["courriel"] : null, courriel ? s["modeleCourriel"] : null), s);
+            s["destinataire"], s["adresse"], s.Modele.Libre ? s["texte"] : null, s["canal"], courriel ? s["courriel"] : null, courriel ? s["modeleCourriel"] : null)
+        {
+            Avec = Coches(s) is { Length: > 0 } autres ? autres : null,
+            Sans = PorteLeVide(s) ? Retires(s) : null,
+        }, s);
     }
+
+    /// <summary>Le courrier vide est ecrit : lui-meme, ou coche avec un autre.</summary>
+    private static bool PorteLeVide(SaisieCourrier s) => EstVide(s.Modele) || Coches(s).Contains(RoutesCourriers.CodeCourrierVide);
 
     /// <summary>La fenetre « Écrire » ouverte, pour la page ; null sinon.</summary>
     private EcritureCourrierVue? VueEcritureCourrier()
@@ -419,7 +449,10 @@ public sealed partial class SessionPlanTravail
                                       s["courriel"], s["modeleCourriel"], s.Proposes.ModelesCourriel ?? [])
             {
                 Reprise = s.Reprise,
-                Elements = !EstVide(s.Modele) ? null : [.. RoutesCourriers.ElementsCourrierVide.Select(e => new ElementCourrierVue(e.Code, e.Libelle, !Retires(s).Contains(e.Code)))],
+                Elements = !PorteLeVide(s) ? null : [.. RoutesCourriers.ElementsCourrierVide.Select(e => new ElementCourrierVue(e.Code, e.Libelle, !Retires(s).Contains(e.Code)))],
+                Aussi = [.. CourriersAussi(s).Select(m => new ElementCourrierVue(m.Code, m.Libelle, Coches(s).Contains(m.Code)))],
+                SansDestinataire = VideSeul(s),
+                EnvoiAmitel = s.Proposes.EnvoiAmitel,
             }
             : null;
 
@@ -430,7 +463,8 @@ public sealed partial class SessionPlanTravail
                                         SaisieCourrier? saisie = null)
     {
         var cle = $"courrier-{++CourriersEcrits}";
-        var extension = modele.Neuf || EstVide(modele) ? "doc" : "pdf";
+        // Le courrier vide, coche avec un autre, est le premier document de la demande.
+        var extension = modele.Neuf || EstVide(modele) || demande.Avec?.Contains(RoutesCourriers.CodeCourrierVide) == true ? "doc" : "pdf";
         CourrierRedige = AccesGed.NouveauSelonNature("courrier", Jour(DateTime.Today)) with
         {
             Libelle = $"{modele.Libelle} - {reel.Affaire.Numero}", Origine = CourriersDivers.Origine, Extension = extension.ToUpperInvariant(), Pages = 0, Cle = cle,

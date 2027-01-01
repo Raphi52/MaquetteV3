@@ -36,7 +36,7 @@ valeur: Résultat = R17B
 valeur: Facturation = Facturer
 valeur: Imprimer les factures = oui
 resultat: fait
-contient: 3 affaires renvoyées (R17B) ; 1 édition placée dans la file des éditions ; 2026J17039 : facture n°V3-26-
+contient: 3 affaires renvoyées (R17B) ; 1 édition placée dans la file des éditions ; 2026J17039 : facture n°V3-{AA}-
 contient: de 10,00 € TTC pour le client L3CPT, articles ART17B ; 2026J17040 sans facture : aucun client sur l'affaire ; 2026J17041 sans facture : le client RENVOI SOMMEIL SARL de l'affaire n'est pas actif.
 controle: SELECT STRING_AGG(CONCAT(i.INSTN_NUM_ROLE, ':', aa.CodePlumitif), ',') WITHIN GROUP (ORDER BY i.INSTN_NUM_ROLE) FROM pcol.AppelAffaire AS aa JOIN jeu.InstanceV2 AS i ON i.INSTN_ID_INSTN = aa.IdInstance WHERE aa.Id IN (1700539, 1700540, 1700541) => 2026J17039:R17B,2026J17040:R17B,2026J17041:R17B
 controle: SELECT CONCAT(d.CodeFonction, ':', d.IdAffaire, ':', f.ReferenceClient, ':', ISNULL(f.Commentaire, ''), ':', c.Abrege, ':', a.CodeArticle, ' x ', a.Quantite, ':', a.Commentaire) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande JOIN fac.Facture AS f ON f.NumeroFacture = a.NumeroFacture JOIN fac.ClientNomme AS c ON c.Id = a.IdClient JOIN jeu.DemandeObjet AS x ON x.IdDemande = d.Id WHERE x.Nature = 'Instance' AND x.Valeur = '1700039' => MJUDS:1700960:2026J17039::L3CPT:ART17B x 1:2026J17039 RENVOI MASSE CLIENT AUD
@@ -150,3 +150,33 @@ ids: 1402536
 valeur: Résultat = DEL2
 resultat: fait
 controle: SELECT CONCAT(RPJCR_ETAT, RPJCR_ETAT_TRAITEMENT_RIG, '|', RPJCR_CODE_REJET_RIG) FROM v2.DEMAT_RPJC_REN WHERE RPJCR_ID_RPJCR = 1402552 => 2R|MISEDELIBERE
+---
+# S10. LA COPIE EXÉCUTOIRE DU PREMIER DEMANDEUR (lot 24) : une décision neuve prend le réglage de son type. Jumeau : S11 (retirée à la saisie).
+geste: Decider Saisir le résultat
+ids: 1402537
+valeur: Type de décision = CEX24
+resultat: fait
+controle: SELECT CONCAT(TypeDecision, '|', ACopieExecutoireDemandeur) FROM pcol.Decision WHERE IdInstance = 1402527 => CEX24|1
+---
+# S11a. Une ordonnance éditée en deux exemplaires n'offre pas la case ; S11b. ni une affaire du contentieux. Jumeau : S11.
+geste: Decider Saisir le résultat
+ids: 1402538
+valeur: Type de décision = CEX24D
+valeur: Copie exécutoire au premier demandeur = Oui
+resultat: refuse
+erreur: Copie exécutoire au premier demandeur = « Copie exécutoire au premier demandeur » vaut pour une ordonnance du président éditée en un seul exemplaire : le type de décision CEX24D n'en est pas une.
+---
+geste: Decider Saisir le résultat
+ids: 1402539
+valeur: Type de décision = CEX24
+valeur: Copie exécutoire au premier demandeur = Oui
+resultat: refuse
+erreur: Copie exécutoire au premier demandeur = « Copie exécutoire au premier demandeur » vaut pour une ordonnance du président éditée en un seul exemplaire : le type de décision CEX24 n'en est pas une.
+---
+# S11. L'agent retire la copie que le type donne d'office.
+geste: Decider Saisir le résultat
+ids: 1402538
+valeur: Type de décision = CEX24
+valeur: Copie exécutoire au premier demandeur = Non
+resultat: fait
+controle: SELECT CONCAT(TypeDecision, '|', ACopieExecutoireDemandeur) FROM pcol.Decision WHERE IdInstance = 1402528 => CEX24|0

@@ -133,6 +133,21 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
     /// <summary>Le bordereau définitif ou le brouillon des encaissements cochés.</summary>
     private static async Task<IssueGeste> RemettreAsync(GesteEnCours geste, int[] ids, bool definitif, CancellationToken ct)
     {
+        // OPE_MODEPAIEMENT.ControlModePaiementBanque (tag 2026.6.6, #2585) : un mode coché sans banque arrête le bordereau et le brouillon, avant tout.
+        var sansBanque = new List<(int Id, string Mode)>();
+        await using (var r = await geste.LireAsync($"""
+            SELECT e.Id, m.Code FROM fac.Encaissement AS e INNER JOIN fac.ModePaiement AS m ON m.Code = e.ModePaiement
+            WHERE e.Id IN ({string.Join(", ", ids)}) AND m.IdBanque IS NULL AND m.Code <> 'REG' ORDER BY m.Code, e.Id
+            """, ct))
+            while (await r.ReadAsync(ct)) sansBanque.Add((r.GetInt32(0), r.GetString(1).Trim()));
+        if (sansBanque.Count > 0)
+        {
+            string[] modes = [.. sansBanque.Select(s => s.Mode).Distinct()];
+            return IssueGeste.Refuser(modes.Length == 1
+                    ? $"Le mode de paiement choisi : {modes[0]} n'a pas de banque associée dans les paramètres globaux !"
+                    : $"Les modes de paiement choisis : {string.Join(", ", modes)} n'ont pas de banque associée dans les paramètres globaux !",
+                [.. sansBanque.Select(s => IssueGeste.Ligne(s.Id.ToString(CultureInfo.InvariantCulture), $"Le mode {s.Mode} n'a pas de banque associée."))]);
+        }
         var lues = await LireAsync(geste, ids, ct);
         var erreurs = new List<ChampEnErreur>();
         foreach (var id in ids.Distinct().Where(i => lues.All(l => l.Id != i)))

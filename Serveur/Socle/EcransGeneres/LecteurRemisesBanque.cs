@@ -66,9 +66,13 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
     public string Procedure => "PROC_REMBANQ";
 
     internal const string CritereDu = "Encaissé du", CritereAu = "Encaissé au", CritereBanque = "Banque", CritereMode = "Mode de paiement",
-                          CritereUtilisateur = "Utilisateur", CritereRemis = "Déjà remis inclus";
+                          CritereUtilisateur = "Utilisateur", CritereRemis = "Déjà remis inclus", CritereNumero = "N° de remis";
 
-    public IReadOnlyCollection<string> Criteres { get; } = [CritereDu, CritereAu, CritereBanque, CritereMode, CritereUtilisateur, CritereRemis];
+    // Le lot 24 du plan-30d57fd7 (31/12/2026) reprend de RIG v2 (tag 2026.6.6, PROC_REMBANQ) : LE CHOIX D'UN REMIS (OPE_ACTIONS._ChargerRemis,
+    // #2848) -- chaque encaissement remis dit son remis entier, modes, montant et nombre d'encaissements, même hors de la période ; « N° de remis »
+    // le trouve quelle que soit la période ; UN MODE SANS BANQUE (OPE_MODEPAIEMENT.ControlModePaiementBanque, #2585) -- l'encaissement se montre, en
+    // fin de liste, et dit pourquoi il ne peut pas être remis (l'écran VB6 l'écartait sans le dire).
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereDu, CritereAu, CritereBanque, CritereMode, CritereUtilisateur, CritereRemis, CritereNumero];
 
     /// <summary>La liste de frmRemiseBanq (CmdCharger_Click), une ligne par encaissement, dans son ordre ; partagée avec l'écrivain.</summary>
     internal const string Requete = """
@@ -77,13 +81,17 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
                b.Id AS IdBanque, b.Code AS CodeBanque, mp.TypeMode, mp.Libelle AS LibelleMode, u.CompteWindows AS Login,
                STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.IdAffaire) FROM fac.Ventilation AS v
                       WHERE v.IdEncaissement = e.Id FOR XML PATH('')), 1, 2, '') AS Affaires,
+               STUFF((SELECT ' / ' + m.ModePaiement FROM fac.Encaissement AS m WHERE m.NumeroRemise = e.NumeroRemise
+                      GROUP BY m.ModePaiement ORDER BY m.ModePaiement FOR XML PATH('')), 1, 3, '') AS RemisModes,
+               rem.Montant AS RemisMontant, rem.Nombre AS RemisNombre,
                COUNT(*) OVER () AS Total
         FROM fac.Encaissement AS e
         INNER JOIN fac.ModePaiement AS mp ON mp.Code = e.ModePaiement
-        INNER JOIN fac.Banque AS b ON b.Id = mp.IdBanque
+        LEFT JOIN fac.Banque AS b ON b.Id = mp.IdBanque
         LEFT JOIN soc.Compte AS u ON u.Id = e.IdCompte
-        WHERE mp.Code <> 'REG' /*filtres*/
-        ORDER BY b.Code, CONVERT(varchar(10), e.DateEncaissement, 10), u.CompteWindows, e.Id
+        OUTER APPLY (SELECT SUM(x.Montant) AS Montant, COUNT(*) AS Nombre FROM fac.Encaissement AS x WHERE x.NumeroRemise = e.NumeroRemise) AS rem
+        WHERE mp.Code <> 'REG' AND (b.Id IS NOT NULL OR (mp.IdBanque IS NULL AND mp.EstActif = 1 AND e.NumeroRemise IS NULL)) /*filtres*/
+        ORDER BY CASE WHEN b.Id IS NULL THEN 1 ELSE 0 END, b.Code, CONVERT(varchar(10), e.DateEncaissement, 10), u.CompteWindows, e.Id
         """;
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -95,15 +103,21 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
     internal static FiltresRecherche Filtres(RechercheEcran recherche, DateTime aujourdhui)
     {
         var f = new FiltresRecherche();
-        var (du, au) = CriteresBanque.Periode(recherche.Critere(CritereDu), recherche.Critere(CritereAu), aujourdhui);
-        f.Ajouter("e.DateEncaissement >= @du AND e.DateEncaissement < @auExclu", ("@du", du), ("@auExclu", au.AddDays(1)));
+        int? numero = recherche.Critere(CritereNumero) is { } saisi
+            ? int.TryParse(saisi.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var lu) ? lu : -1 : null;
+        if (numero is { } n) f.Ajouter("e.NumeroRemise = @remis", ("@remis", n));
+        else
+        {
+            var (du, au) = CriteresBanque.Periode(recherche.Critere(CritereDu), recherche.Critere(CritereAu), aujourdhui);
+            f.Ajouter("e.DateEncaissement >= @du AND e.DateEncaissement < @auExclu", ("@du", du), ("@auExclu", au.AddDays(1)));
+        }
         if (recherche.Critere(CritereBanque) is { } banque && !banque.Equals("Toutes", StringComparison.OrdinalIgnoreCase))
             f.Ajouter("b.Code = @banque", ("@banque", banque));
         if (recherche.Critere(CritereMode) is { } mode && !mode.Equals("Tous", StringComparison.OrdinalIgnoreCase))
             f.Ajouter("e.ModePaiement = @mode OR mp.Libelle = @mode", ("@mode", mode));
         else f.Ajouter("e.ModePaiement <> 'PV'");
         if (CriteresBanque.Utilisateur(recherche.Critere(CritereUtilisateur)) is { } u) f.Ajouter("u.CompteWindows = @login", ("@login", u));
-        if (!CriteresBanque.Coche(recherche.Critere(CritereRemis))) f.Ajouter("e.NumeroRemise IS NULL");
+        if (numero is null && !CriteresBanque.Coche(recherche.Critere(CritereRemis))) f.Ajouter("e.NumeroRemise IS NULL");
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
             f.Ajouter("e.NomPayeur LIKE @texte OR e.NumeroTitre LIKE @texte OR EXISTS (SELECT 1 FROM fac.Ventilation AS v " +
                       "WHERE v.IdEncaissement = e.Id AND CONVERT(varchar(12), v.IdAffaire) LIKE @texte)", ("@texte", FormeLigne.Contient(recherche.Texte)));
@@ -119,10 +133,15 @@ internal sealed class LecteurRemiseEnBanque : IRechercheEcran
         var montant = CriteresConsultation.Decimal(r, "ENCMT_MONTANT");
         var remis = CriteresConsultation.EntierDe(r, "ENCMT_REMIS");
         var comptabilise = FormeLigne.DateDe(r, "ENCMT_DATE_COMPTABILISATION") is not null;
-        var (etat, suite) = remis is null ? ("AFaire", "à remettre") : comptabilise ? ("Validee", $"remis n° {remis} · comptabilisé") : ("EnCours", $"remis n° {remis}");
+        var nombre = CriteresConsultation.EntierDe(r, "RemisNombre") ?? 0;
+        var leRemis = $"remis n° {remis} - {FormeLigne.Texte(r, "RemisModes")} - {CriteresConsultation.Euros(CriteresConsultation.Decimal(r, "RemisMontant") ?? 0m)} " +
+                      $"({nombre} encaissement{(nombre > 1 ? "s" : "")})";
+        var banque = FormeLigne.Texte(r, "CodeBanque");
+        var (etat, suite) = banque.Length == 0 ? ("AFaire", "ne peut pas être remis : son mode de paiement n'a pas de banque associée")
+            : remis is null ? ("AFaire", "à remettre") : comptabilise ? ("Validee", $"{leRemis} · comptabilisé") : ("EnCours", leRemis);
         var affaires = FormeLigne.Texte(r, "Affaires");
         return new LigneLue(LecteurGestionCommerciale.NomEncaissement(FormeLigne.Texte(r, "LibelleMode"), FormeLigne.Texte(r, "ENCMT_NUMERO_TITRE"), montant),
-            FormeLigne.Joindre($"banque {FormeLigne.Texte(r, "CodeBanque")}", $"encaissé le {FormeLigne.Date(FormeLigne.DateDe(r, "ENCMT_DATE_ENCAISSEMENT"))}",
+            FormeLigne.Joindre(banque.Length > 0 ? $"banque {banque}" : "sans banque", $"encaissé le {FormeLigne.Date(FormeLigne.DateDe(r, "ENCMT_DATE_ENCAISSEMENT"))}",
                 FormeLigne.Texte(r, "ENCMT_DESIGNATION_PAYEUR"), affaires.Length > 0 ? (affaires.Contains(',') ? $"affaires {affaires}" : $"affaire {affaires}") : null,
                 FormeLigne.Texte(r, "Login") is { Length: > 0 } l ? $"par {l}" : null, suite),
             GroupesEncaissement.DuType(FormeLigne.Texte(r, "TypeMode")), etat, []) { Id = FormeLigne.Texte(r, "ENCMT_ID_ENCMT") };

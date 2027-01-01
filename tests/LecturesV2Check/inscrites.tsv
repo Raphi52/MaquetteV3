@@ -412,3 +412,9 @@ Serveur/Socle/EcransGeneres/RelanceSupprimable.cs	DEMANDE_EDITION	3	plan-30d57fd
 Serveur/Socle/EcransGeneres/LecteurCorrections.cs	PARAPHE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/EcrivainCorrections.cs	PARAPHE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	(dynamique)	2	plan-30d57fd7 lot 10	liste des tables v2 encore presentes (sys.tables), pour ne pas effacer une table retiree
+Serveur/Socle/EcransGeneres/GestesGestionCommerciale.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 24	la derniere edition de la facture, pour l'ouvrir
+Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs	PARAMETRE_EDITION	1	plan-30d57fd7 lot 24	copie executoire : ses editions reglees par type de decision
+Serveur/Socle/EcransGeneres/EcrivainConvocations.cs	GED_RIG	1	plan-30d57fd7 lot 24	la copie de l'ordonnance numerisee suit la convocation
+Serveur/Socle/EcransGeneres/EcrivainConvocations.cs	VIDIGED_INDEX	1	plan-30d57fd7 lot 24	la copie de l'ordonnance numerisee suit la convocation
+Serveur/Socle/EcransGeneres/EcrivainConvocations.cs	VIDIGED_PARAMETRAGE	1	plan-30d57fd7 lot 24	la categorie de coffre-fort de l'ordonnance
+Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	GED_RIG	1	plan-30d57fd7 lot 24	la piece deposee gardee en GED

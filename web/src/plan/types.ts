@@ -60,13 +60,19 @@ export interface EcritureCourrierVue {
   destinataire: string
   adresse: string
   texte: string
-  /** « courrier » ou « courriel » (RoutesCourriers.CanalCourrier, CanalCourriel). */
+  /** « courrier », « courriel », « lrar », « lr » ou « lrar-amitel » (RoutesCourriers.Canal…). */
   canal: string
   courriel: string
   modeleCourriel: string
   modelesCourriel: ModeleCourrielEdition[]
   /** Le courrier vide : ses cases, et rien d'autre a saisir ; null pour un autre courrier. */
   elements?: { code: string, libelle: string, coche: boolean }[] | null
+  /** Les autres courriers du dossier, a editer avec lui. */
+  aussi?: { code: string, libelle: string, coche: boolean }[]
+  /** Le courrier vide seul : RIG calcule son destinataire. */
+  sansDestinataire?: boolean
+  /** Le greffe fait poster ses lettres recommandees par Amitel. */
+  envoiAmitel?: boolean
   /** La saisie est revenue de ce qui etait garde (Pont/PlanTravailSaisies.cs) : ce que l'agent en lit ; null sinon. */
   reprise?: string | null
 }

@@ -71,7 +71,7 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
 
     /// <summary>Le geste « Supprimer le fichier » et le champ du fichier, ceux du descripteur (Pont/EcransGeneres/Facturer.cs, PROC_INTEGCREANCE) ;
     /// l'import est le geste Ajouter, l'integration tout autre geste Agir.</summary>
-    internal const string Supprimer = "Supprimer le fichier", ChampFichier = "Fichier de créances", SaisirAudience = "Saisir l'audience";
+    internal const string Supprimer = "Supprimer le fichier", ChampFichier = "Fichier de créances", SaisirAudience = "Saisir l'audience", ChampMalgreNd = "Intégrer malgré une civilité ND";
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -91,17 +91,26 @@ internal sealed class EcrivainIntegrationCreances : IEcrivainEcran
         var audience = ContestationsCreancesV2.Audience.Lire(geste);
         var preparees = new Dictionary<int, ContestationsCreancesV2.Prevu>();
         var erreursControle = new List<ChampEnErreur>();
+        var avertissements = new List<ChampEnErreur>();
         foreach (var id in ids)
         {
             if (await CreancesPcV2.TransitoireAsync(geste, id, ct) is not { } lue || !(lue.Contestee || lue.DefautReponse)) continue;
             var (prevu, erreurs) = await ContestationsCreancesV2.PreparerAsync(geste, lue, audience, ct);
             erreursControle.AddRange(erreurs);
             if (prevu is not null) preparees[id] = prevu;
+            avertissements.AddRange(await ContestationsCreancesV2.AvertissementsAsync(geste, lue, ct));
         }
         ContestationsCreancesV2.RegrouperDatesManquantes(erreursControle);
         if (erreursControle.Count > 0)
             return IssueGeste.Refuser($"Intégration impossible : {erreursControle.Count} point{(erreursControle.Count > 1 ? "s" : "")} à compléter, en rouge. Rien n'est intégré.",
                 erreursControle.DistinctBy(e => (e.Champ, e.Id, e.Message)).ToList());
+        // Les avertissements ne se posent qu'une fois les erreurs corrigees, et se confirment (OPE_CREANCES_BASE.ConfirmerAvertissements).
+        if (avertissements.Count > 0 && !DemandeInscriptionV2.Coche(geste.Demande.Valeurs.GetValueOrDefault(ChampMalgreNd)?.Trim() ?? ""))
+        {
+            var confirmer = $"Corrigez la civilité, ou cochez « {ChampMalgreNd} » pour intégrer quand même.";
+            return IssueGeste.Refuser($"{avertissements.Count} civilité{(avertissements.Count > 1 ? "s" : "")} « ND » : Infogreffe rejettera ces affaires. {confirmer} Rien n'est intégré.",
+                [.. avertissements, new ChampEnErreur(ChampMalgreNd, confirmer)]);
+        }
 
         var traces = new List<TraceGeste>();
         var integrees = new List<string>();

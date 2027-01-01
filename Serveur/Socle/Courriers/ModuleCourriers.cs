@@ -33,7 +33,8 @@ internal sealed class ModuleCourriers : IModuleServeur
                    var amitel = await droits.AppelantAsync(http, commune, cn, ct) is { EstAmitel: true };
                    return Results.Ok(new CourriersProposes(dossier.Entite, dossier.Id, dossier.Libelle,
                                                             await CourriersDuDossier.ModelesAsync(cn, null, dossier, ct),
-                                                            await LecteurEditionsAttente.ModelesCourrielAsync(cn, amitel, ct)));
+                                                            await LecteurEditionsAttente.ModelesCourrielAsync(cn, amitel, ct))
+                                     { EnvoiAmitel = await EditionsEvenementV2.ModeEnvoiActifAsync(cn, null, ct) });
                }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);
 
@@ -46,24 +47,33 @@ internal sealed class ModuleCourriers : IModuleServeur
                    var (dossier, refus) = await CourriersDuDossier.DossierAsync(cn, null, demande.Entite, demande.IdSource, ct);
                    if (dossier is null) return Refus(refus!);
                    var modeles = await CourriersDuDossier.ModelesAsync(cn, null, dossier, ct);
-                   if (modeles.FirstOrDefault(m => string.Equals(m.Code, demande.Modele?.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } modele)
-                       return Refuse(new ResultatGeste(false,
-                           $"Le courrier « {demande.Modele} » n'est pas proposé pour {dossier.Libelle} (modèle inconnu, inactif ou d'un autre type d'entité)."));
-                   if (modele.NonProduit is { } motif) return Refuse(new ResultatGeste(false, motif));
-                   var fonction = modele.Libre || modele.Code == RoutesCourriers.CodeCourrierVide ? RoutesCourriers.FonctionLibre : RoutesCourriers.FonctionType;
-                   if (await droits.VerifierAsync(http, commune, moi, fonction, ct) is not { Autorise: true })
-                       return Results.Json(new { motif = EditionsEtatsV2.NonAutorise(fonction) }, statusCode: StatusCodes.Status403Forbidden);
+                   var tous = new List<ModeleCourrierLu>();
+                   foreach (var code in new[] { demande.Modele }.Concat(demande.Avec ?? []))
+                   {
+                       if (modeles.FirstOrDefault(m => string.Equals(m.Code, code?.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } trouve)
+                           return Refuse(new ResultatGeste(false,
+                               $"Le courrier « {code} » n'est pas proposé pour {dossier.Libelle} (modèle inconnu, inactif ou d'un autre type d'entité)."));
+                       if (trouve.NonProduit is { } motif) return Refuse(new ResultatGeste(false, motif));
+                       if (!tous.Contains(trouve)) tous.Add(trouve);
+                   }
+                   var modele = tous[0];
+                   foreach (var fonction in tous.Select(m => m.Libre || m.Code == RoutesCourriers.CodeCourrierVide ? RoutesCourriers.FonctionLibre : RoutesCourriers.FonctionType).Distinct())
+                       if (await droits.VerifierAsync(http, commune, moi, fonction, ct) is not { Autorise: true })
+                           return Results.Json(new { motif = EditionsEtatsV2.NonAutorise(fonction) }, statusCode: StatusCodes.Status403Forbidden);
                    // Le courrier est date du jour du greffe (SED-015 CA05), pas de celui du serveur.
                    if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } maintenant) return HorlogeGreffe.SansHeure(greffe);
                    // Un courrier cree dans l'application se fabrique a la fin du geste : on verifie avant qu'il se fabrique, un refus n'ecrit rien.
-                   if (modele.Neuf && await CourriersNeufs.MotifNonFabriqueAsync(cn, modele.Code, int.Parse(dossier.Id, CultureInfo.InvariantCulture), maintenant, ct) is { } non)
-                       return Refuse(new ResultatGeste(false, non));
+                   foreach (var neuf in tous.Where(m => m.Neuf))
+                       if (await CourriersNeufs.MotifNonFabriqueAsync(cn, neuf.Code, int.Parse(dossier.Id, CultureInfo.InvariantCulture), maintenant, ct) is { } non)
+                           return Refuse(new ResultatGeste(false, non));
                    var geste = new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>()) { Nom = "Ecrire" };
                    var resultat = await EcrivainsEcrans.JouerAsync(CourriersDuDossier.Ecran, nameof(CourriersDuDossier),
-                       (g, jeton) => CourriersDuDossier.EcrireAsync(g, greffe, dossier, modele, demande, jeton), cn, geste, moi, maintenant, numeros, ct);
+                       (g, jeton) => CourriersDuDossier.EcrireAsync(g, greffe, dossier, modele, [.. tous.Skip(1)], demande, jeton), cn, geste, moi, maintenant, numeros, ct);
                    if (!resultat.Fait) return Refuse(resultat);
-                   if (modele.Neuf && resultat.Editions is [{ IdEdition: > 0 } posee, ..])
-                       await ProductionV3.ProduireAsync(cn, posee.IdEdition, maintenant, ct);
+                   // Les courriers crees dans l'application, dans l'ordre ou leurs editions sont ecrites : le courrier vide en tete, l'imprime de La Poste en dernier.
+                   var ecrits = tous.Where(m => m.Code == RoutesCourriers.CodeCourrierVide).Concat(tous.Where(m => m.Code != RoutesCourriers.CodeCourrierVide)).ToList();
+                   foreach (var (courrier, posee) in ecrits.Zip(resultat.Editions ?? []))
+                       if (courrier.Neuf && posee.IdEdition > 0) await ProductionV3.ProduireAsync(cn, posee.IdEdition, maintenant, ct);
                    return Results.Ok(resultat);
                }))
            .RequireAuthorization(PolitiquesSocle.AgentAdmis);

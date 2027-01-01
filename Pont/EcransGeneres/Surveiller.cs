@@ -134,13 +134,13 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             // instances et leur LRAR (:46-95). Lecteur : Serveur/Socle/EcransGeneres/LecteurConvocations.cs (lot 7). « Citer par
             // huissier » enregistre la citation des instances cochées et met ses éditions dans la file, avec le KBIS si sa case est
             // cochée (CheckBoxEditerKbis, OPE_CITATIONS.cs:436) (EcrivainConvocations.cs ; OPE_CITATIONS.cs:241-459), puis la facture
-            // de la citation et son édition au 1er dirigeant (:214-238, :461-489 ; lot 16 du plan-0b5d53ce) ; la copie conforme (GED)
-            // n'est pas faite.
+            // de la citation et son édition au 1er dirigeant (:214-238, :461-489 ; lot 16 du plan-0b5d53ce) ; la copie conforme de
+            // l'ordonnance suit chaque édition, au coffre-fort comme elle (lot 24 du plan-30d57fd7).
             // L'huissier est EXIGE pour « Citer par huissier », le seul geste (OPE_CITATIONS.cs:276, « La saisie de l'huissier est
             // obligatoire pour l'instance … ») : l'ecran le met en rouge avant l'envoi (FormeAudience, controlerChamps ; repasse du lot 46).
             Parametres = [Champ.Date("Date de l'audience"), Champ.Requis("Huissier"), Champ.Case("Éditer le Kbis")],
             Recherche = "Rechercher une instance, un numéro de rôle, un dossier, une LRAR…",
-            Criteres = ["Date de l'audience"],
+            Criteres = ["Date de l'audience", "Montrer les affaires retirées du rôle"],
             Valider = "Citer par huissier", // proc_gconv.md, Rôle : « Gérer les citations et significations par huissier (LRAR) ».
             Rang = 5,
             // Les nœuds de l'arbre V2 (OPE_CITATIONS.cs:91-95) : coché d'office, grisé (réception, NPAI), déjà cité, sans retour.
@@ -150,7 +150,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             [
                 Marche("Audience cabinet", "Une seule audience cabinet à la fois, choisie par le sélecteur. Une audience déjà chargée est refusée.", true,
                     "Audience cabinet", "Date de l'audience"),
-                Marche("Instances", "Une instance est cochée d'office si sa LRAR porte une solution de citation et qu'aucune citation n'existe. Une réception ou un NPAI est grisé.", true,
+                Marche("Instances", "Une instance est cochée d'office si sa LRAR porte une solution de citation et qu'aucune citation n'existe. Une réception ou un NPAI est grisé. Une affaire retirée du rôle n'est pas montrée, sauf demande : elle porte alors sa décision de retrait.", true,
                     "Case cochée", "Date de LRAR", "Type de date"),
                 Marche("Huissier", "Chaque instance cochée a son huissier : sans lui, l'envoi est refusé. Le choix sur la ligne racine remplit les lignes vides.", true,
                     "Huissier"),
@@ -246,6 +246,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Parametres = [Champ.Date("Date de l'audience"), "Chambre", Champ.Liste("Mode", "Audience", "Cabinet"), "Résultat", Champ.Date("Prochaine audience"), "Audience choisie",
                           "Calendrier de procédure", Champ.Date("Départ du calendrier"), "Événements ajoutés",
                           "Type de décision", Champ.Date("Date prévue"), "Juge", "Greffier", Champ.Liste("Pièce numérisée", "Oui", "Non"),
+                          Champ.Liste("Copie exécutoire au premier demandeur", "Oui", "Non"),
                           Champ.Liste("Facturation", "Facturer", "Tarifer"), "Client à facturer",
                           Champ.Case("Imprimer les factures")],
             Recherche = "Rechercher une affaire, un numéro de rôle, un nom…",

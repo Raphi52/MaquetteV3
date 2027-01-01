@@ -49,4 +49,7 @@ INSERT INTO jeu.Payeur (Id, Abrege, Libelle, EstPrincipal) VALUES (1600442, ''L6
 UPDATE fac.Ventilation SET IdPayeur = 1600442 WHERE Id = 1600414;
 UPDATE fac.Encaissement SET SourceExterne = ''WCOUR'', IdExterne = ''L6WEB0405'' WHERE Id = 1600405;
 UPDATE fac.Encaissement SET IdCompte = (SELECT Id FROM soc.Compte WHERE IdV2 = 1600451) WHERE Id = 1600404;
+-- Lot 24 du plan-30d57fd7 (31/12/2026) : la colonne « Instance » de RIG v2 2026.6.6 ; l''affaire 1600432 en porte deux, 1600431 aucune (jumeau).
+INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_ID_AFFRE, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES
+    (1600461, 1600432, ''2025L00461'', ''L6 DELTA''), (1600462, 1600432, ''2025L00462'', ''L6 DELTA'');
 ';

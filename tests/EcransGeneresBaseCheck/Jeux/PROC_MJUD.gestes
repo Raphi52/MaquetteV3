@@ -68,10 +68,11 @@ valeur: Instance › Note sur l'affaire = Note du banc, lot 2
 resultat: fait
 message: Instance 2026J12001 enregistrée dans la base du greffe : « Saisine tribunal », « Note sur l'affaire » ; demande D{QUANTIEME}00136 validée. Non repris par la V3 : au coffre-fort, la preuve de dépôt (service Infogreffe) et la date d'envoi (base EDI).
 lignes:
-GAMMA BANC c/ DELTA BANC | Rôle 2026R12002 · Nature du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000002 | Référés | EnAttente | []
+# Triées par rôle, de la plus récente année à la plus ancienne : depuis 2027, les deux instances du jour passent devant le référé de 2026.
 # lot 8 (27/11/2026) : les IP 18019xx de PROC_IPSUIVI.sql et l'instance au fond ou l'OP que PROC_IPSUIVI.gestes cree (provision, caducite)
-Juge # CREANCIER RHO | Rôle 2026OP00001 · enrôlée le {J+0} | Ordonnances présidentielles | AFaire | []
-CREANCIER OMICRON # DEBITEUR OMICRON | Rôle 2026J81901 · enrôlée le {J+0} | Contentieux | AFaire | []
+Juge # CREANCIER RHO | Rôle {AN}OP00001 · enrôlée le {J+0} | Ordonnances présidentielles | AFaire | []
+CREANCIER OMICRON # DEBITEUR OMICRON | Rôle {AN}J81901 · enrôlée le {J+0} | Contentieux | AFaire | []
+GAMMA BANC c/ DELTA BANC | Rôle 2026R12002 · Nature du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000002 | Référés | EnAttente | []
 THETA BANC | Rôle 2026J12008 · Nature du banc · enrôlée le 15/01/2026 · bloquée par la demande 26012000008 | Contentieux | EnAttente | []
 ZETA BANC | Rôle 2026J12006 · Nature du banc · enrôlée le 15/01/2026 | Contentieux | AFaire | []
 ETA BANC | Rôle 2026J12005 · Nature du banc · enrôlée le 15/01/2026 | Contentieux | AFaire | []

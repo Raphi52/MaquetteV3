@@ -30,7 +30,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
             // taux normal en vigueur (« Taux de TVA »).
             // « Période de validité » se devine en deux dates (Champ.Deviner) : la grille ouvrait deux champs date vides pour
             // « depuis le 01/01/2000 » (bureau caché, lot 13) ; c'est le texte de la date d'application, saisi « depuis le jj/mm/aaaa ».
-            Colonnes = ["Libellé", "Code de l'article", Champ.Liste("Type d'article", "Article principal", "Titre composé"), Champ.Texte("Période de validité"), Champ.Texte("Charges liées"),
+            Colonnes = ["Libellé", "Code de l'article", Champ.Liste("Type d'article", "Article principal", "Titre composé", "Charge Bodacc", "Charge INPI", "Charge débours"), Champ.Texte("Période de validité"), Champ.Texte("Charges liées"),
                         Champ.Montant("Prix HT")],
             Recherche = "Rechercher un article : code ou libellé…",
             // Critères que la base cherche : le type et le statut (le paramètre inclureSommeil de RIG v2, PROC_ARTICLE.cs:100).
@@ -40,7 +40,9 @@ public sealed class DomaineExpresso : IDomaineEcrans
             Rang = 6,
             // États : le statut et la date d'application de la version (ARTCL_STATUT, ARTCL_DATE_APPLICATION) -- règle du lecteur.
             Etats = EtatsEcran.Trois("En sommeil", "À venir", "En vigueur"),
-            Groupes = ["Articles principaux", "Titres composés"],
+            // « Charges » (lot 24 du plan-30d57fd7) : PROC_ARTICLE les crée et les modifie par versions datées depuis RIG v2 2026.6.6 ; elles se
+            // trouvent par le critère « Type d'article », leur code ou leur libellé (EcrivainArticles.Charges.cs).
+            Groupes = ["Articles principaux", "Titres composés", "Charges"],
             // La fenetre de PROC_ARTICLE, une section par etape (lot 15 du plan-0b5d53ce) : la fiche lue (LecteurArticles.LireFicheAsync) dit
             // ce qui se saisit ; un principal et un titre n'ont pas les memes (SectionsParGroupe), ni a l'ajout (SectionsAjout).
             // fix-ok: controle final du lot 15 (04/12/2026, 4e reprise) -- mesure : EcrivainArticles.cs:82 refusait la date d'application,
@@ -48,8 +50,8 @@ public sealed class DomaineExpresso : IDomaineEcrans
             // parametres divers n'avaient de champ : ces sections n'existaient pas dans ce descripteur, l'ecran ne pouvait pas les saisir.
             Sections =
             [
-                Marche("Identification", "Le type, principal ou titre, ne change plus une fois l'article créé, ni son code (unique). La nomenclature est celle d'un article principal.", true,
-                    Champ.Liste("Type d'article", "Article principal", "Titre composé"), "Code de l'article", "Libellé", "Libellé complémentaire", "Nomenclature"),
+                Marche("Identification", "Le type ne change plus une fois l'article créé, ni son code (unique). La nomenclature est celle d'un article principal.", true,
+                    Champ.Liste("Type d'article", "Article principal", "Titre composé", "Charge Bodacc", "Charge INPI", "Charge débours"), "Code de l'article", "Libellé", "Libellé complémentaire", "Nomenclature"),
                 Marche("Statut et propagation", "Un article en sommeil ne se facture plus. Cochez « Propager » pour porter le libellé, son complément et le statut changés sur toutes les versions de l'article, comme RIG v2 le propose. « Appliquer le statut aux articles » : d'autres codes, séparés par des virgules, mis en sommeil ou réactivés avec lui, comme « Désactiver les articles sélectionnés » d'Expresso.", false,
                     Champ.Case("Actif"), Champ.Case("Propager à toutes les versions"), "Appliquer le statut aux articles"),
                 Marche("Catégorie et paramètres divers", "Valent pour toutes les versions. La catégorie : son libellé, ou « Aucune catégorie ». Chaque paramètre prend une valeur déjà portée par un article du greffe, ou reste vide ; « Copier les réglages » reprend les cinq d'un autre article (son code).", false,
@@ -71,11 +73,13 @@ public sealed class DomaineExpresso : IDomaineEcrans
             {
                 ["Articles principaux"] = ["Identification", "Statut et propagation", "Catégorie et paramètres divers", "Taux de base", "Versions et périodes", "Historisation", "Charges liées", "Utilisation"],
                 ["Titres composés"] = ["Identification", "Statut et propagation", "Catégorie et paramètres divers", "Versions et périodes", "Historisation", "Composition du titre", "Utilisation"],
+                ["Charges"] = ["Identification", "Statut et propagation", "Versions et périodes", "Utilisation"],
             },
             SectionsAjout = new Dictionary<string, string[]>
             {
                 ["Articles principaux"] = ["Identification", "Catégorie et paramètres divers", "Taux de base", "Versions et périodes"],
                 ["Titres composés"] = ["Identification", "Catégorie et paramètres divers", "Versions et périodes", "Composition du titre"],
+                ["Charges"] = ["Identification", "Versions et périodes"],
             },
             Lignes =
             [
@@ -104,7 +108,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
             Colonnes = ["Code", "Libellé", Champ.Liste("Type", "CB", "CH", "DIV", "ES", "RBT", "REG", "VI"), "Banque", Champ.Case("Actif"),
                         Champ.Case("Édition du remis visible"), Champ.Case("Groupé pour le transfert en comptabilité")],
             Recherche = "Rechercher un mode de paiement, un code, un libellé…",
-            Criteres = ["Code", "Libellé", "Type"],
+            Criteres = ["Code", "Libellé", "Type", "État"],
             // La V2 masque VALIDER (FORM_GESTMODEPAIEMENT.cs:16-17) : chaque ligne s'enregistre par la barre de son detail.
             Valider = "Valider",
             Rang = 7,

@@ -511,10 +511,13 @@ foreach (var jeu in jeux)
     var fichier = Path.ChangeExtension(jeu, ".attendu");
     if (!File.Exists(fichier)) { Exiger(false, $"jeu {code} : {Path.GetFileName(fichier)} absent (les lignes que son lecteur doit rendre)"); continue; }
     if (!lecteurs.ParProcedure.ContainsKey(code)) { Exiger(false, $"jeu {code} : aucun lecteur pour cette procedure"); continue; }
-    var attendues = File.ReadAllLines(fichier)
+    var attendues = Blocs.Fichier(fichier, jour)
         .Where(l => l.Trim() is { Length: > 0 } t && !t.StartsWith('#'))
         .Select(l => Dates(l.Trim()))
         .ToArray();
+    // « Journée du jj-mm-aaaa » : dans l'ordre des dates du jour. {J-30} passe avant ou apres {D-1+5} selon le quantieme du mois.
+    if (code == "PROC_FIGER_EXP")
+        attendues = [.. attendues.OrderBy(l => DateTime.ParseExact(l.AsSpan("Journée du ".Length, 10), "dd-MM-yyyy", System.Globalization.CultureInfo.InvariantCulture))];
     // « # jour: 1999-12-31 » : le jour de cette lecture. Un ecran par periode (« cette annee ») verrait sinon les dates fixes des autres jeux, et changerait au 1er janvier.
     var lues = await Lire(code, aujourdhui: File.ReadLines(fichier).FirstOrDefault(l => l.StartsWith("# jour: ", StringComparison.Ordinal)) is { } l ? DateTime.Parse(l[8..], System.Globalization.CultureInfo.InvariantCulture) : null);
     Comparer(lues.Lignes, attendues, $"{code} : les lignes de {Path.GetFileName(fichier)}, dans l'ordre");
@@ -614,7 +617,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
         continue;
     }
     var rang = 0;
-    foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))
+    foreach (var bloc in Blocs.Lire(Blocs.Fichier(fichier, jour)))
     {
         rang++;
         var recherche = new RechercheEcran(bloc.Texte, bloc.Criteres);
@@ -625,7 +628,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.recherches").Order(St
         Exiger(lues.Total == (bloc.Lignes?.Count ?? 0), $"{code}.recherches bloc {rang} : total = {bloc.Lignes?.Count ?? 0} ({lues.Total})");
     }
     // La meme recherche par la route : Cherchee, Chercheur ; sans recherche : Chercheur seul.
-    var premier = Blocs.Lire(File.ReadAllLines(fichier)).First();
+    var premier = Blocs.Lire(Blocs.Fichier(fichier, jour)).First();
     var parRouteCherchee = await http.GetFromJsonAsync<LignesEcran>(RoutesEcransGeneres.Pour(Greffe, code, new RechercheEcran(premier.Texte, premier.Criteres)), json);
     var parRouteSans = await http.GetFromJsonAsync<LignesEcran>(RoutesEcransGeneres.Pour(Greffe, code), json);
     // Par la route, les lignes seules (sans le champ « valeurs: », que Comparer controle au bloc 1 ci-dessus).
@@ -889,7 +892,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
         if (code == "PROC_RSURV") { await using var cnListe = new SqlConnection(greffe.Connexion); await cnListe.OpenAsync(); await ListeColleeSurveillances.Controler(cnListe, jour, Exiger); }
     }
     var rang = 0;
-    foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichier)))
+    foreach (var bloc in Blocs.Lire(Blocs.Fichier(fichier, jour)))
     {
         rang++;
         var quoi = $"{Path.GetRelativePath(dossierJeux, fichier)} bloc {rang} ({bloc.Geste?.Type} {string.Join(",", bloc.Geste?.Ids ?? [])})";
@@ -1074,6 +1077,7 @@ Task JouerChaineMaritimeAsync() => ChaineMaritime.JouerAsync(racine, Greffe, gre
     async (code, geste) => await (await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(Greffe, code), geste, json)).Content.ReadFromJsonAsync<ResultatGeste>(json), Exiger);
 if (seuls.Contains("PROC_CINS")) { await JouerChaineMaritimeAsync(); await JouerLotInscriptionsAsync(); }
 if (seuls.Contains("PROC_DEP")) await JouerDepotPreventionAsync();
+if (seuls.Length == 0 || seuls.Contains("PROC_GCOM")) await JouerFactureAffaireNeuveAsync();
 if (seuls.Length > 0)
 {
     Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
@@ -1447,12 +1451,17 @@ File.Delete(supportVidiged);
         ("1", 1, "un entier"), ("D", 2, "deux demandeurs"), ("AVD", 1, "un postulant sinon la partie"),
         ("D+AVD", 2, "CREANCIER UN deja compte comme demandeur (EntitesAjoutées)"), ("D-F", 1, "moins le defendeur"),
         ("TRESOR", 1, "un type d'institutionnel : INST_TRESOR"), ("CSE", 1, "CSE absent : le DELP"), ("F-3", 0, "jamais moins de 0"),
-        ("CR25", 0, "les creances d'une PC, rien sur une IP"),
+        ("CR25", 0, "sans creance au-dela de 25"), ("1+CR25", 1, "le reste compte"),
     };
     foreach (var (n, attendu, pourquoi) in attendus)
     {
-        var lu = (int)nombre.Invoke(null, [n, liste, new HashSet<string>(StringComparer.Ordinal) { "TRESOR" }])!;
+        var lu = (int)nombre.Invoke(null, [n, liste, new HashSet<string>(StringComparer.Ordinal) { "TRESOR" }, 0])!;
         Exiger(lu == attendu, $"articles du certificat : nombre « {n} » = {attendu} ({pourquoi}) -- lu {lu}");
+    }
+    foreach (var (creances, attendu) in new[] { (25, 0), (26, 1), (35, 10), (36, 10) })
+    {
+        var lu = (int)nombre.Invoke(null, ["CR25", liste, new HashSet<string>(StringComparer.Ordinal), creances])!;
+        Exiger(lu == attendu, $"articles du certificat : « CR25 » avec {creances} creances = {attendu} -- lu {lu}");
     }
     var condition = editionsType.GetMethod("Condition", Interne, [typeof(string), instType, typeof(IReadOnlyCollection<string>)])!;
     var inst = Activator.CreateInstance(instType, 1801701, "2026IP81701", null, null, null, null)!;
@@ -1899,6 +1908,46 @@ File.Delete(supportVidiged);
 }
 
 // ============================================================ 3g. LE DEPOT SUR UNE PREVENTION (PROC_DEPPRV, DEPPR ; lot 8 du plan-0b5d53ce)
+// « Factures » ouvert depuis l'accueil (PROC_FACTURE.cs:400-424, :646-668 ; lot 24 du plan-30d57fd7) : la facture dans une affaire neuve, par la route de
+// l'écran (RoutesFactures.Facturer). Refusés, rien d'écrit : sans client, sans article, un article inconnu. Jumeau accepté : le même, complet.
+async Task JouerFactureAffaireNeuveAsync()
+{
+    async Task<ResultatGeste?> Creer(string client, string articles, string sansImpression = "Non", string references = "", string attention = "")
+        => await (await http.PostAsJsonAsync(RigV3.Contrats.EcransMain.RoutesEcransMain.Pour(RigV3.Contrats.EcransMain.RoutesFactures.Facturer, Greffe),
+            new GesteEcran(TypeGeste.Creer, [], new Dictionary<string, string>
+            {
+                [RigV3.Contrats.EcransMain.RoutesFactures.ChampClient] = client, [RigV3.Contrats.EcransMain.RoutesFactures.ChampArticles] = articles,
+                [RigV3.Contrats.EcransMain.RoutesFactures.ChampSansImpression] = sansImpression,
+                [RigV3.Contrats.EcransMain.RoutesFactures.ChampReferences] = references, [RigV3.Contrats.EcransMain.RoutesFactures.ChampAttention] = attention,
+            }), json)).Content.ReadFromJsonAsync<ResultatGeste>(json);
+    const string Compte = "SELECT CONCAT((SELECT COUNT(*) FROM fac.Facture), '|', (SELECT COUNT(*) FROM rcs.Affaire), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION))";
+    var avant = await Valeur(Compte);
+    var sansClient = await Creer("", "26-2");
+    var sansArticle = await Creer("L22CLIA", "");
+    var inconnu = await Creer("L22CLIA", "ZZ-INCONNU");
+    var tropLong = await Creer("L22CLIA", "26-2", references: new string('r', 101));
+    Exiger(sansClient is { Fait: false } && sansClient.Erreurs.Any(e => e.Champ == "Client à facturer") && sansArticle is { Fait: false } && sansArticle.Erreurs.Any(e => e.Champ == "Articles")
+           && inconnu is { Fait: false } && inconnu.Erreurs.Any(e => e.Champ == "Articles") && tropLong is { Fait: false } && await Valeur(Compte) == avant,
+        $"facture d'une affaire neuve, refus sans rien ecrire : « {sansClient?.Message} » ; « {sansArticle?.Message} » ; « {inconnu?.Message} » ; « {tropLong?.Message} »");
+    foreach (var (sansImpression, imprimee, references, attention) in new[] { ("Non", "1", new string('r', 100), "Service comptable"), ("Oui", "0", "", "") })
+    {
+        var fait = await Creer("L22CLIA", "26-2 x 3 · Article du banc", sansImpression, references, attention);
+        var numero = fait?.Ids.FirstOrDefault() ?? "";
+        var ecrit = await Valeur($"""
+            SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.Nom, '|', CAST(d.EstFacturee AS int), '|', CASE WHEN d.IdArrivee IS NULL THEN 'sans' ELSE 'avec' END, ' arrivee|',
+                   REPLACE(a.Libelle, CONVERT(char(10), GETDATE(), 105), 'JOUR'), '|', a.IdClient, '|', f.IdClient, '|',
+                   (SELECT STRING_AGG(CONCAT(u.CodeArticle, ' x ', u.Quantite), ',') FROM fac.LigneFacture AS u WHERE u.NumeroFacture = f.NumeroFacture), '|',
+                   (SELECT STRING_AGG(CONCAT(e.DMNED_CODE_ENTITE_SOURCE, ' ', e.DMNED_VALEUR_ID_SOURCE, ' ', e.DMNED_TYPE_DESTINATAIRE, ' ', CAST(e.DMNED_IMPRESSION AS int), ' ', CAST(e.DMNED_RECTO_VERSO AS int), ' ',
+                           CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CAST(e.DMNED_ID_INFDS AS varchar(20)) THEN 'adressee' ELSE 'sans destinataire' END), ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id), '|',
+                   f.ReferenceClient, '|', f.AttentionClient)
+            FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire
+            WHERE f.NumeroFacture = '{numero.Replace("'", "''")}'
+            """);
+        Exiger(fait is { Fait: true } && ecrit == $"FACT|V|GCOM ALPHA Anne|0|avec arrivee|Affaire créée le JOUR||2260201|26-2 x 3|FACTURE Facture à numéroter LIBRE {imprimee} 1 adressee|{references}|{attention}",
+            $"facture d'une affaire neuve, impression {imprimee} : « {fait?.Message} » ; lu : {ecrit}");
+    }
+}
+
 // « Dépôts d'événement PC » (PROC_DEP) sur une PREVENTION posee ICI, apres les jeux (aucune liste relue n'en change) : 1519971 (1990V15197,
 // ouverte le 01/10/2026, compte prevention 1400601 de PROC_CHM.sql). RIG v2 : PROC_DEPPRV.cs (meme ETP_EVENEMENT, depot obligatoire, :38-42 ;
 // facture DEPPR au compte prevention, :88-101), OPE_DEPOT.cs:254-256 (certificat DEPOT_PRV « Certificat de dépôt Prévention - n° »),
@@ -2260,7 +2309,7 @@ foreach (var (code, lecteur) in lecteurs.ParProcedure.OrderBy(p => p.Key, String
     if (lues.Lignes.Count == 0 && lecteur is IRechercheEcran ouvreSurRecherche && File.Exists(fichierRecherches))
     {
         var trouvees = new List<LigneLue>();
-        foreach (var bloc in Blocs.Lire(File.ReadAllLines(fichierRecherches)))
+        foreach (var bloc in Blocs.Lire(Blocs.Fichier(fichierRecherches, jour)))
         {
             await using var cnRecherche = new SqlConnection(greffe.Connexion);
             await cnRecherche.OpenAsync();

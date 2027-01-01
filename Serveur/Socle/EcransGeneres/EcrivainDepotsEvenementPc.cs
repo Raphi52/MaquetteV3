@@ -264,7 +264,11 @@ internal sealed class EcrivainDepotsEvenementPc : IEcrivainEcran
         // prevention, apres l'ecriture des organes, de l'annonce et de la mention que leurs destinataires et leurs conditions lisent.
         var contexte = surPrevention ? await DepotsPcV2.ContextePreventionAsync(geste, pc, ct) : await DepotsPcV2.ContexteAsync(geste, pc, ct);
         var bilan = await EditionsEvenement.CreerPcAsync(geste, depot.IdDemande, depot.NumeroDemande, pc.Id, surPrevention, contexte, depot.IdEvenement, ct);
-        if (recu is not null) await DepotsPcV2.ClasserEditionsAsync(geste, depot, idCertificat, ct);
+        if (recu is not null)
+        {
+            await DepotsPcV2.ClasserEditionsAsync(geste, depot, idCertificat, ct);
+            await DepotsPcV2.EditionPieceRecueAsync(geste, recu, code, pc, surPrevention, depot.IdDemande, ct);
+        }
         // Les editions lient la demande a ce qu'elles citent (2D : 9 DEPPC sur 9, 66 DEPPR sur 67 depuis juin 2025, RIG_DEV).
         await DepotsInstanceV2.LierAuxSourcesAsync(geste, depot.IdDemande, ct);
 

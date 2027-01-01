@@ -27,8 +27,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     (NUM-020 CA02, Base\migrations\NUM-005_reprise.sql:559-560 et :856-858) -- num.Attribuer dans la transaction : un refus ne consomme
 ///     aucun numéro.
 /// LE FLUX XML de la facture, rangé dans la GED (GenererFluxXML / SetFluxXML, :790-800, FACTU_NUMERO_GED_DONNEES_XML) : RangerFluxAsync, lot 35 du plan-9ec7f16d.
-/// NON REPRIS (nommés, compte rendu du lot 12) : la demande d'édition LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:240-329) : l'édition
-/// de la facture ; la ligne d'adresse recomposée d'AdresseBase (type de voie en libellé, BP, CEDEX) -- la V3 recopie les colonnes de
+/// L'ÉDITION LOT2_FACTURE (DoGenererLesDemandesEditions, PROC_FACTURE.cs:463-516) : avec la facture d'une affaire neuve, la « Nouvelle facture » et la
+/// refacturation (GestesGestionCommerciale.DemanderEditionFactureAsync, lot 24 du plan-30d57fd7). NON REPRIS : la ligne d'adresse recomposée d'AdresseBase (type de voie en libellé, BP, CEDEX) -- la V3 recopie les colonnes de
 /// l'adresse par défaut du client (fac.AdresseDeClient) ; les
 /// encaissements saisis sur la facture (OPE_FACTU_ENCAISS : l'écran Encaissements).
 /// ADRESSE DE BASE (lot 47 du plan-0b5d53ce, 11/12/2026) : FACTU_ID_ADRBS = l'adresse de base de la première adresse par défaut du client
@@ -60,12 +60,22 @@ public static class EcritureFactures
     public static async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
         var numeroDemande = DemandeClotureeV2.Saisi(geste, RoutesFactures.ChampDemande) ?? "";
+        foreach (var zone in new[] { RoutesFactures.ChampReferences, RoutesFactures.ChampAttention })
+            if (DemandeClotureeV2.Saisi(geste, zone) is { Length: > 100 } trop)
+                return IssueGeste.Refuser($"« {zone} » : 100 caractères au plus ({trop.Length} saisis).");
+        // Ouverte depuis l'accueil, sans dossier : la facture d'une affaire neuve (GestesGestionCommerciale.FactureNouvelleAffaireAsync).
+        if (numeroDemande.Length == 0 && geste.Demande.Valeurs.ContainsKey(RoutesFactures.ChampClient))
+            return await GestesGestionCommerciale.FactureNouvelleAffaireAsync(geste, ct);
         if (numeroDemande.Length == 0) return IssueGeste.Refuser(CreationV2.Obligatoire(RoutesFactures.ChampDemande));
-        var (f, refus) = await FacturerDemandeAsync(geste, numeroDemande, ct);
+        var (f, refus) = await FacturerDemandeAsync(geste, numeroDemande, ct, zones: ZonesSaisies(geste));
         if (f is null) return IssueGeste.Refuser(refus!);
         return IssueGeste.Ecrit($"Facture n°{f.Numero} de {CriteresConsultation.Euros(f.Ttc)} TTC (dont TVA {CriteresConsultation.Euros(f.Tva)}) enregistrée pour {f.Abrege}, " +
                                 $"{f.Articles.Length} article(s) de la demande {f.Demande}.", [f.Numero], Trace(f));
     }
+
+    /// <summary>« Références client » et « À l'attention de » saisies à l'écran, null laissée vide.</summary>
+    internal static (string? References, string? Attention) ZonesSaisies(GesteEnCours geste)
+        => (DemandeClotureeV2.Saisi(geste, RoutesFactures.ChampReferences), DemandeClotureeV2.Saisi(geste, RoutesFactures.ChampAttention));
 
     /// <summary>La ligne du journal des gestes d'une facture écrite (famille « facture », « a cree »).</summary>
     internal static TraceGeste Trace(FactureEcrite f)
@@ -89,7 +99,8 @@ public static class EcritureFactures
     // la nouvelle facture d'une affaire, la refacturation) : le moteur n'y passe pas Demande.SetFacture, DMND_FACTURE reste 0 (RIG_DEV : D2632700090,
     // D2632600005, la refacturation D2004100795).
     internal static async Task<(FactureEcrite? Facture, string? Refus)> FacturerDemandeAsync(GesteEnCours geste, string numeroDemande, CancellationToken ct,
-        int? payeurChoisi = null, bool seulementLaDemande = false, bool marquerFacturee = true, bool rangerFlux = true)
+        int? payeurChoisi = null, bool seulementLaDemande = false, bool marquerFacturee = true, bool rangerFlux = true,
+        (string? References, string? Attention) zones = default)
     {
         int idDemande;
         int? affaire;
@@ -193,6 +204,13 @@ public static class EcritureFactures
             new SqlParameter("@suite", (object?)adresse.Suite ?? DBNull.Value), new SqlParameter("@cp", (object?)adresse.CodePostal ?? DBNull.Value),
             new SqlParameter("@localite", (object?)adresse.Localite ?? DBNull.Value), new SqlParameter("@pays", (object?)adresse.Pays ?? DBNull.Value),
             new SqlParameter("@tva", tva));
+        // Facture._ReprendreIdentiteClient (Facture.cs:1165-1178 du tag 2026.6.6, #2677) : SIREN, SIRET et TVA du client, avec sa désignation. Rien
+        // chez le client : NULL (les factures de RIG_DEV sans eux).
+        await geste.EcrireAsync("""
+            UPDATE fac.Facture SET SirenClient = NULLIF(LEFT(LTRIM(RTRIM(c.Siren)), 9), ''), SiretClient = NULLIF(LEFT(LTRIM(RTRIM(c.Siret)), 14), ''),
+                TvaClient = NULLIF(LEFT(LTRIM(RTRIM(c.TvaIntracommunautaire)), 20), '')
+            FROM fac.ClientNomme AS c WHERE c.Id = fac.Facture.IdClient AND fac.Facture.NumeroFacture = @numero
+            """, ct, new SqlParameter("@numero", numero));
         // Facture.UpdateInfoClient (:754-764) : l'adresse de base de la facture. Une base de banc peut ne pas porter la colonne (RIG_DEV la porte).
         if (adresse.IdAdresse is { } idAdresseBase && await DemandeClotureeV2.ColonneAsync(geste, "fac.Facture", "IdAdresse", ct))
             await geste.EcrireAsync("UPDATE fac.Facture SET IdAdresse = @a WHERE NumeroFacture = @numero", ct,
@@ -201,6 +219,11 @@ public static class EcritureFactures
         if (payeur is { } idPayeur)
             await geste.EcrireAsync("UPDATE fac.Facture SET IdPayeur = @p WHERE NumeroFacture = @numero", ct,
                 new SqlParameter("@p", idPayeur), new SqlParameter("@numero", numero));
+        // « Références client », « À l'attention de » (OPE_FACTURE_INFOS.cs:54-57), avant le flux qui les porte.
+        foreach (var (colonne, valeur) in new[] { ("ReferenceClient", zones.References), ("AttentionClient", zones.Attention) })
+            if (!string.IsNullOrWhiteSpace(valeur))
+                await geste.EcrireAsync($"UPDATE fac.Facture SET {colonne} = @v WHERE NumeroFacture = @numero", ct,
+                    new SqlParameter("@v", valeur.Trim()), new SqlParameter("@numero", numero));
         foreach (var a in articles)
             await geste.EcrireAsync("""
                 UPDATE fac.LigneFacture SET NumeroFacture = @numero, NumeroDemande = ISNULL(NumeroDemande, @demande) WHERE Id = @id
@@ -291,6 +314,20 @@ public static class EcritureFactures
     }
 
     /// <summary>
+    /// Le nom d'un client tel que RIG v2 l'écrit sur la demande, l'édition de la facture et le payeur (Client.GetDesignation, RigMetier\Facture\Client.cs:1262-1274) : sa civilité abrégée
+    /// (« Me »), jamais « PM », son nom, son prénom. FACTU_DESIGNATION_FACTURATION garde, elle, le code de la civilité (Facture._setAdresseFacture, Facture.cs:1139-1140 : « PM ROCGA »).
+    /// </summary>
+    internal static async Task<string> DesignationClientAsync(GesteEnCours geste, int client, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT LTRIM(CONCAT(CASE WHEN ISNULL(RTRIM(c.Civilite), '') IN ('', 'PM') THEN '' ELSE ISNULL(RTRIM(cv.LibelleAbrege), '') + ' ' END,
+                                RTRIM(c.Nom), CASE WHEN c.Prenom IS NULL THEN '' ELSE ' ' + RTRIM(c.Prenom) END))
+            FROM fac.ClientNomme AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite WHERE c.Id = @c
+            """, ct, new SqlParameter("@c", client));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : "";
+    }
+
+    /// <summary>
     /// CreateAndSauveTiersPayeur_ForPC / _ForPRV (Payeur.cs:191-238), sans la recherche du payeur par défaut : le payeur du client
     /// <paramref name="client"/> s'il en a un (PYEUR_ID_CLIEN), sinon un payeur « DEBITEUR » non principal à son nom et à sa première adresse.
     /// La création d'une prévention (PROC_NPC mode NPR) l'appelle directement (OPE_PREVENTION.cs:462-464, DoSauver).
@@ -300,16 +337,7 @@ public static class EcritureFactures
         await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.Payeur WHERE IdClient = @c ORDER BY Id", ct,
                          new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct)) return (r.GetInt32(0), null);
-        string libelle;
-        await using (var r = await geste.LireAsync("""
-            SELECT LTRIM(CONCAT(CASE WHEN ISNULL(RTRIM(c.Civilite), '') IN ('', 'PM') THEN '' ELSE ISNULL(RTRIM(cv.LibelleAbrege), '') + ' ' END,
-                                RTRIM(c.Nom), CASE WHEN c.Prenom IS NULL THEN '' ELSE ' ' + RTRIM(c.Prenom) END))
-            FROM fac.ClientNomme AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite WHERE c.Id = @c
-            """, ct, new SqlParameter("@c", client)))
-        {
-            await r.ReadAsync(ct);
-            libelle = r.IsDBNull(0) ? "" : r.GetString(0);
-        }
+        var libelle = await DesignationClientAsync(geste, client, ct);
         (string? Ligne, string? Suite, string? CodePostal, string? Localite)? adresse = null;
         await using (var r = await geste.LireAsync("SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite FROM fac.AdresseDeClient WHERE IdClient = @c ORDER BY Id", ct,
                          new SqlParameter("@c", client)))

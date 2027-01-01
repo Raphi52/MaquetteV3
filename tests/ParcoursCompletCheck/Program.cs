@@ -293,7 +293,7 @@ try
     var parcoursGeneres = new (string Code, string Nom, EtapeParcours[] Etapes)[]
     {
         ("PROC_IMMAT", "réclamation puis réponse validée (dossier créé)",
-            [new("Réclamation de l'immatriculation de IMMAT11 THETA LOGISTIQUE", false), new("dossier 2026 B 01103 de IMMAT11 THETA LOGISTIQUE", false)]),
+            [new("Réclamation de l'immatriculation de IMMAT11 THETA LOGISTIQUE", false), new($"dossier {jour.Year} B 01103 de IMMAT11 THETA LOGISTIQUE", false)]),
         ("PROC_IMMAT", "réclamation puis refus",
             [new("Réclamation de l'immatriculation de IMMAT11 IOTA TRANSPORTS", false), new("Refus de l'immatriculation de IMMAT11 IOTA TRANSPORTS", false)]),
         ("PROC_IMMAT", "mise en attente",
@@ -437,7 +437,7 @@ try
         var blocs = new List<Bloc>();
         foreach (var jeu in new[] { Path.Combine(dossierJeux, code + ".gestes"), Path.Combine(dossierJeux, "Apres", code + ".gestes") }.Where(File.Exists))
         {
-            var duJeu = Blocs.Lire(File.ReadAllLines(jeu));
+            var duJeu = Blocs.Lire(Blocs.Fichier(jeu, jour));
             if (Path.GetFileName(Path.GetDirectoryName(jeu)) == "Apres") blocsApres.UnionWith(duJeu);
             blocs.AddRange(duJeu);
         }
@@ -732,7 +732,7 @@ try
         var jeu = Path.Combine(dossierJeux, d.Code + ".recherches");
         if (lecteur is IRechercheEcran && File.Exists(jeu))
         {
-            var bloc = Blocs.Lire(File.ReadAllLines(jeu)).First();
+            var bloc = Blocs.Lire(Blocs.Fichier(jeu, jour)).First();
             var vue = await EcranGenere.LignesAsync(client, greffe, d.Code, new RechercheEcran(bloc.Texte, bloc.Criteres));
             var voulues = (bloc.Lignes ?? []).Select(a => Blocs.Dates(a, jour))
                 .Select(a => a.Contains(" | valeurs: ") ? a[..a.IndexOf(" | valeurs: ", StringComparison.Ordinal)] : a).ToArray();

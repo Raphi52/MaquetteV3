@@ -56,7 +56,7 @@ internal static partial class RejouerFormalite
     /// <summary>« {DEMANDE} » et « {DOSSIER_DEMANDE} » dans une requete posee a la base V3 : la demande et ce qu'elle concerne, sous leurs noms V2 (<see cref="Cote"/>), pour les lire seulement.</summary>
     private static string SousNomsV2(string sql) => Demandes.Replace(sql, m => m.Groups[2] is { Success: true } alias ? Cote(m.Groups[1].Value)[..^m.Groups[1].Length] + alias.Value : Cote(m.Groups[1].Value));
 
-    private static readonly System.Text.RegularExpressions.Regex Demandes = new(@"\{(DEMANDE|FACTURE|ARTICLE_UTILISE|DOSSIER_DEMANDE|ARRIVEE|LIGNE_RAPP_GENE|EVENEMENT_PROCEDURE|DEPOT_PC|DEPOT_RCS|INSTANCE|DECISION_JUDICIAIRE|CHEF_DEMANDE|PARTIE)\}(?: AS (\w+))?");
+    private static readonly System.Text.RegularExpressions.Regex Demandes = new(@"\{(DEMANDE|FACTURE|ARTICLE_UTILISE|DOSSIER_DEMANDE|ARRIVEE|LIGNE_RAPP_GENE|EVENEMENT_PROCEDURE|DEPOT_PC|DEPOT_RCS|INSTANCE|DECISION_JUDICIAIRE|CHEF_DEMANDE|PARTIE|CREANCE_PC|CREANCE_TRANSITOIRE)\}(?: AS (\w+))?");
 
     /// <summary>La meme requete des deux cotes, ecrite avec les noms V2 : « {EVENEMENT_RCS} » est la table V2 d'un cote, <see cref="Cote"/> de l'autre.</summary>
     private static Table Meme(string nom, string filtre, string ordre)

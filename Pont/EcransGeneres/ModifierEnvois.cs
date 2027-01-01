@@ -187,7 +187,7 @@ public sealed class DomaineModifierEnvois : IDomaineEcrans
             EtatsGestes = new Dictionary<string, string[]> { ["Rééditer la sélection"] = ["Validee"] },
             Rang = 2,
             Etats = [.. EtatsEcran.Trois("À signer", "En cours", "Signée"), new EtatEcran("EnAttente", "Demande en cours", "en-attente")],
-            Groupes = ["OP", "OP (liée à une PC)", "OP (changement de juge)", "Prévention", "IP", "JC", "Juge RCS", "Injonction DCA", "Injonction RBE", "Injonctions juge commis"],
+            Groupes = ["OP", "OP (liée à une PC)", "OP (changement de juge)", "Prévention", "IP", "JC", "Juge RCS", "Injonction DCA", "Injonction RBE", "Injonctions juge commis", "Ordonnance Trésor"],
             Sections =
             [
                 Marche("Décision rendue", "Cocher la décision rendue : une décision non rendue reste dans la liste à signer. Cocher une ligne coche aussi les suivantes de même date ; avec Ctrl, elle seule. Une instance tenue par une demande en cours ne se coche pas.", true,

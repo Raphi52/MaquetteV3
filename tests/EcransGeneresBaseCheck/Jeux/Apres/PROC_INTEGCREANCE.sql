@@ -9,6 +9,11 @@ INSERT INTO jeu.CreanceRecueV2 (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_DATE_
     CRTRA_LIGNE_ADRESSE_CR, CRTRA_CP_CR, CRTRA_VILLE_CR, CRTRA_ID_CAB, CRTRA_TYPE_CLASSEMENT, CRTRA_HEURE_CONVOC, CRTRA_LIEU_CONTEST_CREANCE)
 VALUES (2202114, DATEADD(DAY, -2, @aujourdhui), NULL, NULL, ''L12PC0001'', ''PM'', ''CREANCIER SANS DATE'', 90.00, NULL, 1, 0, ''AMITEL'',
     ''5 RUE DU LOT'', ''38000'', ''GRENOBLE'', 990101, ''CCBER'', ''12:00'', ''la salle du banc'');
+-- Son creancier a un avocat de la base : le controle de la civilite « ND » (lot 24 du plan-30d57fd7) lit sa fiche, et l''erreur 500 de 7010202 (RIG_DEV) venait de la.
+UPDATE jeu.CreanceRecueV2 SET
+    CRTRA_ID_MNDTR = (SELECT TOP (1) MNDTR_ID_MNDTR FROM jeu.AvocatNommeV2 WHERE MNDTR_CIVILITE = ''ME'' AND MNDTR_ID_ADRBS IS NOT NULL ORDER BY MNDTR_ID_MNDTR),
+    CRTRA_ID_ADRBS_MAND = (SELECT TOP (1) MNDTR_ID_ADRBS FROM jeu.AvocatNommeV2 WHERE MNDTR_CIVILITE = ''ME'' AND MNDTR_ID_ADRBS IS NOT NULL ORDER BY MNDTR_ID_MNDTR)
+WHERE CRTRA_ID_CRTRA = 2202114;
 ', N'@aujourdhui date', @aujourdhui;
 -- La lettre recommandee d'un creancier a l'etranger (Apres, bloc 17) : le code affaire KCC9, dont l'evenement 2CONCEC9 envoie au creancier (D,LRAR) une convocation dont le reglage met les
 -- recommandes dans la file Amitel AMIJUD, comme CCREAN_CONV_CRE de RIG_DEV ; l'imprime JLRAR est celui de PROC_SURVIP.sql. 2202115 vient d'Allemagne, 2202116 (son jumeau) de Grenoble.
@@ -31,4 +36,15 @@ VALUES (2202115, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''PM'', ''CREANCI
         ''CCBER'', ''12:00'', ''la salle du banc''),
        (2202118, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''SARLU'', ''CREANCIER MAL NOMME'', 40.00, @aujourdhui, 1, 0, ''AMITEL'', ''10 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL, 990101,
         ''CCBER'', ''12:00'', ''la salle du banc'');
+', N'@aujourdhui date', @aujourdhui;
+-- RIG v2 2026.6.6 : une civilite « ND » s'integre apres confirmation (bloc 14h, 14i) ; celle du mandataire manquante reste refusee (bloc 14j).
+INSERT INTO ref.Civilite (Code) SELECT 'ND' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = 'ND');
+EXEC sp_executesql N'
+INSERT INTO jeu.CreanceRecueV2 (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_NUM_PC, CRTRA_CIVILITE_CR, CRTRA_NOM_CR, CRTRA_REJETE, CRTRA_DATE_ACTE, CRTRA_CREANCE_IS_CONTESTE, CRTRA_DEFAUT_REPONSE,
+    CRTRA_NOM_FICHIER, CRTRA_LIGNE_ADRESSE_CR, CRTRA_CP_CR, CRTRA_VILLE_CR, CRTRA_CIVILITE_MAND, CRTRA_NOM_MAND, CRTRA_LIGNE_ADRESSE_MAND, CRTRA_CP_MAND, CRTRA_VILLE_MAND, CRTRA_ID_CAB,
+    CRTRA_TYPE_CLASSEMENT, CRTRA_HEURE_CONVOC, CRTRA_LIEU_CONTEST_CREANCE)
+VALUES (2202119, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''ND'', ''CREANCIER SANS CIVILITE'', 30.00, @aujourdhui, 1, 0, ''AMITEL'', ''11 RUE DU BANC'', ''38000'', ''GRENOBLE'', ''ND'',
+        ''MANDATAIRE SANS CIVILITE'', ''12 RUE DU BANC'', ''38000'', ''GRENOBLE'', 990101, ''CCBER'', ''12:00'', ''la salle du banc''),
+       (2202120, DATEADD(DAY, -1, @aujourdhui), ''L12PC0001'', ''PM'', ''CREANCIER AU MANDATAIRE SANS CIVILITE'', 20.00, @aujourdhui, 1, 0, ''AMITEL'', ''13 RUE DU BANC'', ''38000'', ''GRENOBLE'', NULL,
+        ''MANDATAIRE ANONYME'', ''14 RUE DU BANC'', ''38000'', ''GRENOBLE'', 990101, ''CCBER'', ''12:00'', ''la salle du banc'');
 ', N'@aujourdhui date', @aujourdhui;

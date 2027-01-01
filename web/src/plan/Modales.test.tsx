@@ -77,14 +77,31 @@ describe('Modales du plan de travail', () => {
     const { plan, gestes } = geste()
     const { container } = render(<EcritureCourrier plan={plan} vue={{
       numero: 1, libelle: 'Courrier vide', dossier: '2026B00914 GRILLE CONSEIL', libre: false, destinataire: '', adresse: '', texte: '', canal: 'courrier', courriel: '', modeleCourriel: '', modelesCourriel: [],
-      elements: [{ code: 'villeDate', libelle: 'Ville, le Date', coche: true }, { code: 'sceau', libelle: 'Sceau', coche: false }],
+      elements: [{ code: 'villeDate', libelle: 'Ville, le Date', coche: true }, { code: 'sceau', libelle: 'Sceau', coche: false }], sansDestinataire: true,
     }} />)
     const cases = [...container.querySelectorAll<HTMLInputElement>('input')]
     expect(cases.map((c) => [c.type, c.checked, c.parentElement!.textContent!.trim()])).toEqual([['checkbox', true, 'Ville, le Date'], ['checkbox', false, 'Sceau']])
-    expect(container.querySelector('select, textarea')).toBeNull()
+    expect(container.querySelector('textarea')).toBeNull()
+    // Lot 24 du plan-30d57fd7 : il part aussi en recommande de La Poste ; ni courriel ni envoi par Amitel (RIG v2 : une edition du lot 1).
+    expect([...container.querySelectorAll('option')].map((o) => o.value)).toEqual(['courrier', 'lrar', 'lr'])
     fireEvent.click(cases[0]!)
     fireEvent.click([...container.querySelectorAll('button')].find((b) => b.textContent === 'Écrire')!)
     expect(gestes()).toEqual([['courrierElement', 'villeDate'], ['courrierEcrire', null]])
+  })
+
+  // Lot 24 du plan-30d57fd7 (PROC_COURRIER du 2026.6.6) : plusieurs courriers a la fois, et l'envoi recommande.
+  it('Écrire : un autre courrier se coche ; l’envoi par Amitel n’est proposé que si le greffe l’a', () => {
+    const { plan, gestes } = geste()
+    const vue = { numero: 1, libelle: 'Courrier divers', dossier: '2026B00914 ZEIT', libre: false, destinataire: 'ZEIT', adresse: '38000 GRENOBLE', texte: '', canal: 'courrier', courriel: '',
+                  modeleCourriel: '', modelesCourriel: [], aussi: [{ code: 'NEUF', libelle: 'Relance', coche: false }], envoiAmitel: false }
+    const { container, rerender } = render(<EcritureCourrier plan={plan} vue={vue} />)
+    const canaux = () => [...container.querySelectorAll('option')].map((o) => o.value)
+    expect(canaux()).toEqual(['courrier', 'courriel', 'lrar', 'lr'])
+    rerender(<EcritureCourrier plan={plan} vue={{ ...vue, envoiAmitel: true }} />)
+    expect(canaux()).toEqual(['courrier', 'courriel', 'lrar', 'lr', 'lrar-amitel'])
+    fireEvent.click(container.querySelector('input[type=checkbox]')!)
+    fireEvent.change(container.querySelector('select')!, { target: { value: 'lrar' } })
+    expect(gestes()).toEqual([['courrierAussi', 'NEUF'], ['courrierCanal', 'lrar']])
   })
 
   // Lot 24 du plan-78e3a1ea (TRA-013) : la fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire -- destinataire, adresse, canal ;

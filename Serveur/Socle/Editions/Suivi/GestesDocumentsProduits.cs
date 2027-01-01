@@ -109,6 +109,8 @@ internal static class GestesDocumentsProduits
         else
         {
             Poser("DMNED_ID_DMNED_REEDITEE", id);
+            // Une reedition ne part jamais a la mise sous pli d'Amitel : elle s'imprime au greffe (OPE_TABLOT2.cs:762-766, tag 2026.6.6).
+            if (EditionsEvenementV2.FileAmitel(T("DMNED_LOT"))) Poser("DMNED_LOT", null);
             // La reedition a SON document et SON flux (GedRig.Copy) : une rotation ou une suppression de l'une ne touche pas l'autre.
             if (mode == ModesReedition.Simple) Poser("DMNED_NUM_DOCUMENT_EDITION", await CopierDocumentGedAsync(geste, document, ct));
             if (mode != ModesReedition.Donnees && T("DMNED_NUM_DOCUMENT_FLUX") is { Length: > 0 } flux)
@@ -147,7 +149,7 @@ internal static class GestesDocumentsProduits
         if (conservee is not null) message += " " + conservee;
         EditionGeste[] editions;
         if (mode == ModesReedition.Simple)
-            editions = [new EditionGeste(libelle, destinataire, T("DMNED_LOT"), EditionsV2.Phase(phase)) { IdEdition = nouvelle, Produite = true }];
+            editions = [new EditionGeste(libelle, destinataire, copie.GetValueOrDefault("DMNED_LOT") as string ?? "", EditionsV2.Phase(phase)) { IdEdition = nouvelle, Produite = true }];
         else
         {
             // Le document refait par le moteur commun (lot 1), dans la meme transaction.

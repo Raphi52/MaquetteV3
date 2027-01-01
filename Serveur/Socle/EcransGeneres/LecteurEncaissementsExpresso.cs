@@ -46,12 +46,12 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
 {
     public string Procedure => "PROC_GCOM";
 
-    internal const string CritereAffaire = "N° d'affaire", CritereFacture = "N° de facture", CritereDemande = "N° de demande", CriterePayeur = "Payeur",
+    internal const string CritereAffaire = "N° d'affaire", CritereFacture = "N° de facture", CritereDemande = "N° de demande", CritereInstance = "N° d'instance", CriterePayeur = "Payeur",
                           CritereCheque = "N° de chèque", CritereMontant = "Montant", CritereClient = "Client", CritereMode = "Mode de paiement",
                           CritereDu = "Encaissé du", CritereAu = "Encaissé au";
 
     public IReadOnlyCollection<string> Criteres { get; } =
-        [CritereAffaire, CritereFacture, CritereDemande, CriterePayeur, CritereCheque, CritereMontant, CritereClient, CritereMode, CritereDu, CritereAu];
+        [CritereAffaire, CritereFacture, CritereDemande, CritereInstance, CriterePayeur, CritereCheque, CritereMontant, CritereClient, CritereMode, CritereDu, CritereAu];
 
     private const string Requete = """
         SELECT TOP (@plafond) e.Id AS ENCMT_ID_ENCMT, e.Montant AS ENCMT_MONTANT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.NumeroTitre AS ENCMT_NUMERO_TITRE,
@@ -79,7 +79,10 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
 
     public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
-        // L'arbre des affaires nommées par un numéro d'affaire, de facture ou de demande (ArbreGestionCommerciale.cs) : l'affaire, ses demandes,
+        // Le numéro d'instance saisi devient le numéro de rôle complet, avant toute lecture ; sans catégorie de rôle connue, rien ne répond.
+        if (recherche.Critere(CritereInstance) is { } instance)
+            recherche = recherche with { Criteres = new Dictionary<string, string>(recherche.Criteres) { [CritereInstance] = await NumeroInstanceSaisi.CompleterAsync(baseGreffe, instance, aujourdhui.Year, ct) ?? "?" } };
+        // L'arbre des affaires nommées par un numéro d'affaire, de facture, de demande ou d'instance (ArbreGestionCommerciale.cs) : l'affaire, ses demandes,
         // tarifications, factures et avoirs, puis ses encaissements (ceux-ci) et leurs ventilations -- l'ordre des nœuds d'ExpandAffaire.
         var encaissements = await ChercherEncaissementsAsync(baseGreffe, recherche, aujourdhui, plafond, ct);
         var affaires = await ArbreGestionCommerciale.AffairesAsync(baseGreffe, recherche, aujourdhui, ct);
@@ -105,6 +108,9 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
         if (recherche.Critere(CritereDemande) is { } demande)
             f.Ajouter("EXISTS (SELECT 1 FROM fac.Ventilation AS v INNER JOIN rcs.Demande AS d ON d.IdAffaire = v.IdAffaire " +
                       "WHERE v.IdEncaissement = e.Id AND d.NumeroDemande = @demande)", ("@demande", demande));
+        if (recherche.Critere(CritereInstance) is { } instance)
+            f.Ajouter("EXISTS (SELECT 1 FROM fac.Ventilation AS v INNER JOIN pcol.Instance AS i ON i.IdAffaire = v.IdAffaire " +
+                      "WHERE v.IdEncaissement = e.Id AND i.NumeroRole = @instance)", ("@instance", instance));
         if (recherche.Critere(CriterePayeur) is { } payeur) f.Ajouter("e.NomPayeur LIKE @payeur", ("@payeur", FormeLigne.Contient(payeur)));
         if (recherche.Critere(CritereCheque) is { } cheque) f.Ajouter("e.NumeroTitre LIKE @cheque", ("@cheque", FormeLigne.Contient(cheque)));
         if (recherche.Critere(CritereMontant) is { } texteMontant)

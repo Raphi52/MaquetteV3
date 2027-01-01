@@ -152,6 +152,31 @@ internal static partial class DepotsPcV2
             """, ct, new SqlParameter("@d", depot.IdDemande), new SqlParameter("@v", depot.IdEvenement));
     }
 
+    /// <summary>Le document reçu, proposé au tableau d'édition pour être imprimé (RIG v2 2026.6, #1403 et #1986 : OPE_DCOFFRE._GenererLesEditionsPieces, PieceNumImpression.CreerDemandeEdition) :
+    /// « Pièce coffre AJMJ - nature (1 pièce) », après les autres éditions, document interne, impression décochée, recto verso. Un document absent des archives ou ni PDF ni TIF n'y est pas.</summary>
+    internal static async Task EditionPieceRecueAsync(GesteEnCours geste, DocumentRecu recu, CodeAvecDepot code, Pc pc, bool prevention, int idDemande, CancellationToken ct)
+    {
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.GED_RIG')", ct) is null or DBNull) return;
+        if (await RelancesRsurv.Scalaire(geste, """
+            SELECT TOP (1) g.GDRG_NUM_DOCUMENT FROM v2.DEMAT_CFEC_AJMJ AS f JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = f.CFECAJ_GUID_VIDIGED
+            WHERE f.CFECAJ_ID_CFECAJ = @f AND (g.GDRG_EXTENSION LIKE '%pdf%' OR g.GDRG_EXTENSION LIKE '%tif%')
+            """, ct, new SqlParameter("@f", recu.IdFiche)) is not string document) return;
+        var nature = recu.Nature.Length > 0 ? recu.Nature : code.NatureDocGed?.Trim() ?? "";
+        var libelle = nature.Length == 0 ? "Nature non renseignée" : await RelancesRsurv.Scalaire(geste,
+            "SELECT TOP (1) NULLIF(RTRIM(VGPRM_LIBELLE), '') FROM v2.VIDIGED_PARAMETRAGE WHERE VGPRM_TYPE = 'NATURE_DOC' AND VGPRM_CODE = @n", ct, new SqlParameter("@n", nature)) as string ?? nature;
+        var titre = $"Pièce coffre AJMJ - {libelle} (1 pièce)";
+        var table = prevention ? "pcol.Prevention" : "pcol.ProcedureCollective";
+        var source = (await EditionsV2.ColonnesAsync(geste, table, ct)).Contains("NumeroSource")
+            ? await RelancesRsurv.Scalaire(geste, $"SELECT NULLIF(NumeroSource, '') FROM {table} WHERE Id = @i", ct, new SqlParameter("@i", pc.Id)) as string : null;
+        await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(titre, "EMISSION_SIMPLE"), titre, source is null ? null : prevention ? "PREVENTION" : "PROC_COLL", source, null, null, ct,
+            new Dictionary<string, object?>
+            {
+                ["DMNED_NUM_DOCUMENT_EDITION"] = document, ["DMNED_PHASE_TRAITEMENT"] = "G", ["DMNED_IMPRESSION"] = false, ["DMNED_RECTO_VERSO"] = true,
+                ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne, ["DMNED_LES_NUMEROS"] = pc.Numero,
+                ["DMNED_NUM_ORDRE_GROUPE"] = await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) + 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)),
+            });
+    }
+
     /// <summary>L'édition « Facture » du dépôt facturé : source la procédure, au client facturé, par le programme de facture de RIG (FACT_3_IMP, RIG_LOT_UN), sans impression directe.
     /// Tout dépôt sur procédure facturé l'édite dans RIG v2, reçu au coffre-fort ou non (4 DEPPC et 15 DCOFFRE sur les 19 facturés tirés).</summary>
     internal static async Task<int?> EditionFactureAsync(GesteEnCours geste, Pc pc, bool prevention, DepotEcrit depot, int client, CancellationToken ct)

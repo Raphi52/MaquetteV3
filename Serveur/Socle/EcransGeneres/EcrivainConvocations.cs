@@ -55,11 +55,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     demande D2615200067) est facturee 24-INJCIT et sa composition 24-35, 24-12, 24-902, references client = le role, commentaire =
 ///     « 2026OP00960 Le PRESIDENT ... », et son edition « Facture » va a « M. BOUZRIBA Driss » ; 747 demandes ont cette edition.
 ///
+///   - la COPIE CONFORME de l'ordonnance (:397-449 du tag 2026.6.6 ; lot 24 du plan-30d57fd7) : la piece numerisee de la premiere decision de
+///     l'instance (VIDIGED_INDEX), rangee en GED (CreateDemandeEditionPieceNumerisee), suit CHAQUE edition de la citation : ses
+///     destinataires, au papier SURV_GCONV_PAPIER_ORDO, en « COPIE_CONFORME ». Une edition au coffre emmene sa copie, a la categorie de coffre
+///     de la nature de la piece, sinon celle de la citation. Sans piece, l'instance est citee et le message le dit (:274-284) ;
+///   - le KBIS porte le sceau et la signature (SCEAU, tag 2026.6.6 : sans lui, il sort sans signature).
+///
 /// CE QUE LA V3 NE REPREND PAS (nomme, rien en silence, avec la raison) :
 ///   - ce que EditionsEvenementV2 ne calcule pas (son en-tete) : une maquette qui en a besoin REFUSE la citation, avec son nom ;
-///   - la COPIE CONFORME de l'ordonnance (:397-433) : RIG v2 la tire de la GED (DemandeEdition.CreateDemandeEditionPieceNumerisee,
-///     DemandeEdition.cs:2608-2660 : GedRig.CreateGedRigFromVidiged), que la V3 ne reprend pas ; RIG v2 cite sans elle quand elle
-///     manque (simple avertissement, :274-284) : la citation s'enregistre et le message le dit ;
 ///   - l'adresse d'un huissier INTERVENANT (interv.Adresse.AdresseMultiLignesPourEdition, :352) : la V3 ne recompose pas l'adresse
 ///     d'edition d'un intervenant ; son destinataire s'ajoute sans adresse.
 /// LA DEMANDE GCONV validee porte sa date de validation, son arrivee et sa ligne du rapport general (SauvegardeInstanceV2.ValiderAsync ;
@@ -76,14 +79,6 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
     /// <summary>Le geste (le Valider du descripteur, Surveiller.cs) et ses parametres, au mot pres. La case Kbis est
     /// CheckBoxEditerKbis de RIG v2 (OPE_CITATIONS.cs:436).</summary>
     internal const string Citer = "Citer par huissier", ParametreHuissier = "Huissier", ParametreKbis = "Éditer le Kbis";
-
-    /// <summary>Ce que RIG v2 produit aussi a la citation et que la V3 ne fait pas (voir l'en-tete) : le message du geste le dit.</summary>
-    // fix-ok: controle du lot 7 (26/11) puis (27/11) -- la raison donnee (« pas de moteur d'editions ») etait fausse, puis les editions
-    // de la citation manquaient alors que la V3 ecrit des demandes d'edition : elles sont faites (EditionsEvenementV2) ; restait la copie
-    // conforme (GED). La facture, dite « moteur de facturation absent » -- faux depuis le socle du lot 5 (FacturationV2.FacturerInstanceAsync,
-    // ArticlesEvenementAsync, ClientInstanceAsync) --, est faite au lot 16 du plan-0b5d53ce (objection du juge, 04/12/2026).
-    internal const string NonProduites =
-        "La copie conforme de l'ordonnance n'est pas produite : RIG v2 la tire de la GED, que RIG v3 ne reprend pas.";
 
     /// <summary>Le reglage d'edition du KBIS de la citation (OPE_CITATIONS.cs:437).</summary>
     internal const string ReglageKbis = "LOT1_KBISXML_1_PDF";
@@ -104,6 +99,9 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
 
     /// <summary>Le premier dirigeant representant legal vivant : Dirigeant.NomDestinataire (Dirigeant.cs:403-420) et son adresse.</summary>
     private sealed record Dirigeant(string Nom, int? IdAdresse);
+
+    /// <summary>La piece numerisee de l'ordonnance, son libelle d'edition et sa categorie de coffre (VGPRM_EXPERIAN_COFFRE de sa nature).</summary>
+    private sealed record Ordonnance(int Id, Guid Guid, string Extension, string Libelle, string LibelleSource, string? CategorieCoffre);
 
     private sealed record Huissier(string Nom, bool EstIntervenant, string Adresse, string Email, string NomCoffre);
 
@@ -184,6 +182,8 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
         // DoPreparationObjetsBeforeOperation, GenererLesEditions puis Sauve (:241-249, :334-459, :323-332).
         var traces = new List<TraceGeste>();
         var editions = 0;
+        var sansCopie = new List<string>();
+        var papier = await ReglageAsync(geste, "SURV_GCONV_PAPIER_ORDO", ct);
         foreach (var l in lignes)
         {
             var (numero, refus) = await CreationV2.NumeroAsync(geste, "DMD", geste.Maintenant.Year, ct);
@@ -202,18 +202,22 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
                 "la citation", ct);
             if (calcul.NonRepris is { } nonRepris) return IssueGeste.Refuser(nonRepris);
 
+            var ordonnance = await OrdonnanceAsync(geste, l.IdInstance, ct);
+            if (ordonnance is null) sansCopie.Add(l.Role);
             var ids = new List<int>();
             foreach (var e in calcul.Editions)
             {
                 AjusterHuissier(e, huissier);
                 var depot = await EditionsEvenementV2.DeposerAsync(geste, idDemande, e, ct);
                 ids.Add(depot.Id);
+                if (ordonnance is not null) ids.Add(await CopieConformeAsync(geste, idDemande, l, ordonnance, e, depot, papier, ct));
                 if (reglageKbis is not { } rk) continue;
                 var edKbis = new EditionsEvenementV2.Edition
                 {
                     Parametres = new SortedDictionary<string, string>(rk.Parametres, StringComparer.Ordinal), Destinataires = e.Destinataires,
                     Impression = true, TypeGeneration = "RIG_LOT_UN", LibelleImpose = "KBIS",
                 };
+                edKbis.Parametres["SCEAU"] = "sceau-et-signature";
                 edKbis.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "DOSSIER_RCS";
                 edKbis.Colonnes["DMNED_VALEUR_ID_SOURCE"] = l.IdDossier!.Value.ToString(CultureInfo.InvariantCulture);
                 edKbis.Colonnes["DMNED_IMPRESSION"] = true;
@@ -269,9 +273,67 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
             _ => $"{editions} éditions placées dans la file des éditions.",
         };
         var factu = facturees.Count == 0 ? "" : $" Facture : {string.Join(" ; ", facturees)}.";
-        return IssueGeste.Ecrit($"{n} citation{(n > 1 ? "s" : "")} par huissier enregistrée{(n > 1 ? "s" : "")} ({huissier.Nom}). {file}{factu} {NonProduites}",
+        var copies = sansCopie.Count == 0 ? "" : $" La copie de l'ordonnance n'a pas été trouvée et ne pourra pas être imprimée pour {(sansCopie.Count > 1 ? "les instances" : "l'instance")} {string.Join(", ", sansCopie)}.";
+        return IssueGeste.Ecrit($"{n} citation{(n > 1 ? "s" : "")} par huissier enregistrée{(n > 1 ? "s" : "")} ({huissier.Nom}). {file}{factu}{copies}",
                                 [.. d.Ids], [.. traces]);
     }
+
+    /// <summary>La piece numerisee de la premiere decision de l'instance (VidigedIndex.GetVidigedIndexParDJ, VidigedIndex.cs:200-207) ; null sans piece.</summary>
+    private static async Task<Ordonnance?> OrdonnanceAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+    {
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.VIDIGED_INDEX", ct);
+        if (!colonnes.Contains("VGIDX_ID_DCJDC") || !colonnes.Contains("VGIDX_GUID_DOCUMENT")) return null;
+        var parametrage = await EditionsV2.ColonnesAsync(geste, "v2.VIDIGED_PARAMETRAGE", ct);
+        string C(string colonne) => colonnes.Contains(colonne) ? $"x.{colonne}" : $"NULL AS {colonne}";
+        await using var r = await geste.LireAsync($"""
+            SELECT TOP (1) x.VGIDX_ID_VGIDX, CONVERT(varchar(36), x.VGIDX_GUID_DOCUMENT) AS Guid, {C("VGIDX_EXTENSION")}, {C("VGIDX_LIBELLE")}, n.Libelle AS Nature, n.Coffre
+            FROM (SELECT TOP (1) Id FROM pcol.Decision WHERE IdInstance = @i
+                  ORDER BY CASE WHEN COALESCE(DateDecision, DatePrevue) IS NULL THEN 1 ELSE 0 END, COALESCE(DateDecision, DatePrevue), TypeDecision, Id) AS d
+            JOIN v2.VIDIGED_INDEX AS x ON x.VGIDX_ID_DCJDC = d.Id
+            {(parametrage.Count == 0 ? "CROSS JOIN (SELECT CAST(NULL AS varchar(255)) AS Libelle, CAST(NULL AS varchar(50)) AS Coffre) AS n" : $"""
+            OUTER APPLY (SELECT TOP (1) VGPRM_LIBELLE AS Libelle, {(parametrage.Contains("VGPRM_EXPERIAN_COFFRE") ? "VGPRM_EXPERIAN_COFFRE" : "CAST(NULL AS varchar(50))")} AS Coffre
+                         FROM v2.VIDIGED_PARAMETRAGE WHERE VGPRM_TYPE = 'NATURE_DOC' AND VGPRM_CODE = x.VGIDX_NATURE_DOC) AS n
+            """)}
+            ORDER BY x.VGIDX_ID_VGIDX
+            """, ct, new SqlParameter("@i", idInstance));
+        if (!await r.ReadAsync(ct) || !Guid.TryParse(FormeLigne.Texte(r, "Guid"), out var guid) || guid == Guid.Empty) return null;
+        string? Texte(string colonne) => FormeLigne.Texte(r, colonne).Trim() is { Length: > 0 } t ? t : null;
+        return new Ordonnance(Convert.ToInt32(r["VGIDX_ID_VGIDX"], CultureInfo.InvariantCulture), guid, Texte("VGIDX_EXTENSION") ?? "pdf",
+            Texte("Nature") is { } nature ? nature + " numérisée" : "Document numérisé", FormeLigne.Texte(r, "VGIDX_LIBELLE"), Texte("Coffre"));
+    }
+
+    /// <summary>La copie conforme qui suit une edition de la citation (voir l'en-tete) : son document en GED, puis sa demande d'edition.</summary>
+    private static async Task<int> CopieConformeAsync(GesteEnCours geste, int idDemande, Ligne l, Ordonnance o, EditionsEvenementV2.Edition citation,
+        EditionsEvenementV2.Depot depot, string? papier, CancellationToken ct)
+    {
+        var login = geste.Agent.CompteWindows;
+        var document = Guid.NewGuid().ToString("D").ToUpperInvariant();
+        await CreationV2.InsererAsync(geste, "v2.GED_RIG", "GDRG_ID_GED_RIG", new Dictionary<string, object?>
+        {
+            ["GDRG_NUM_DOCUMENT"] = document, ["GDRG_GUID_VIDIGED"] = o.Guid, ["GDRG_BASE_VIDIGED"] = TitreExecutoireV2.BaseJudiciaire,
+            ["GDRG_EXTENSION"] = o.Extension, ["GDRG_REFERENCE"] = "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_EDITION",
+            ["GDRG_LOGIN_NT_ARCHIVAGE"] = login.Length > 35 ? login[..35] : login, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
+        }, ct);
+        var copie = new EditionsEvenementV2.Edition
+        {
+            TypeGeneration = "EMISSION_SIMPLE", LibelleImpose = o.Libelle, LibelleSource = o.LibelleSource, Impression = depot.Impression || !depot.Coffre,
+            Destinataires = [.. citation.Destinataires.Select(d => d.Copie())], Cible = citation.Cible?.Copie(), SansListeDestinataires = citation.SansListeDestinataires,
+            Coffre = depot.Coffre,
+        };
+        foreach (var (colonne, valeur) in new (string, object?)[]
+        {
+            ("DMNED_CODE_ENTITE_SOURCE", "VIDIGED_INDEX"), ("DMNED_VALEUR_ID_SOURCE", o.Id.ToString(CultureInfo.InvariantCulture)),
+            ("DMNED_NUM_DOCUMENT_EDITION", document), ("DMNED_PHASE_TRAITEMENT", "E"), ("DMNED_PARAMETRAGE_COPIE_CONFORME", "COPIE_CONFORME"),
+            ("DMNED_TYPE_PAPIER", papier is { Length: > 0 } ? papier : "NORMAL"), ("DMNED_IMPRIMANTE", await TitreExecutoireV2.ImprimanteAgentAsync(geste, ct)),
+            ("DMNED_LES_NUMEROS", string.Join(" ", l.Role, l.RepGeneral).Trim()), ("DMNED_CODE_CFECP", depot.Coffre ? o.CategorieCoffre ?? depot.CodeCfecp : null),
+        })
+            copie.Colonnes[colonne] = valeur;
+        if (citation.Cible is null) copie.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne;
+        return (await EditionsEvenementV2.DeposerAsync(geste, idDemande, copie, ct)).Id;
+    }
+
+    private static async Task<string?> ReglageAsync(GesteEnCours geste, string code, CancellationToken ct)
+        => await RelancesRsurv.Scalaire(geste, "SELECT Valeur FROM soc.Reglage WHERE Code = @c", ct, new SqlParameter("@c", code)) as string;
 
     /// <summary>Instance.CommentaireFacturation (Instance.cs:379-387) de l'instance sauvee : « role nom courant », a la longueur
     /// d'ARTUT_COMMENTAIRE (255) ; sans nom courant, le role seul (GetNomCourantInstance d'une instance sans partie).</summary>

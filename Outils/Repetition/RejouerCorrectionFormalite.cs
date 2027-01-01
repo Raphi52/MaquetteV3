@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
+using RigV3.Serveur.Import;
 using static RigV3.Serveur.Socle.EcransGeneres.FormaliteCorrigeeV2;
 using FC = RigV3.Serveur.Socle.EcransGeneres.FormaliteCorrigeeV2;
 
@@ -60,7 +61,7 @@ internal static partial class RejouerFormalite
         var idAnnonce = annonceV2?["BDCCR_ID_BDCRC"] as int?;
         var visee = suite.Length > 0 ? chaine[rang - 1]["BDCCR_ID_BDCRC"] as int? : idAnnonce;
         // Le jeu ne copie que le texte de l'annonce que porte l'action : celui de la precedente, qu'un rectificatif recopie, vient de RIG_DEV.
-        if (suite.Length > 0 && (await LireAsync(v3, "SELECT BDCRCX_ID_BDCRCX FROM v2.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = @b", ("@b", visee))).Count == 0)
+        if (suite.Length > 0 && (await LireAsync(v3, $"SELECT Id FROM {TTexte} WHERE IdAnnonce = @b", ("@b", visee))).Count == 0)
         {
             await CopierAsync(v2, v3, "BODACC_RCS_XML", "BDCRCX_ID_BDCRC = @k", visee);
             await CopierAsync(v2, v3, "BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCX IN (SELECT BDCRCX_ID_BDCRCX FROM dbo.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = @k)", visee);
@@ -70,7 +71,7 @@ internal static partial class RejouerFormalite
             if (annonce is not null) await ExecuterSqlAsync(v3, "UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ("@b", annonce), ("@a", idAction));
         }
         var annonceDuJeu = f.Cle(TBodacc);
-        if (idAnnonce is not null && (await LireAsync(v3, "SELECT BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_ID_BDCRC IN (@a, @b)", ("@a", idAnnonce), ("@b", visee))).Count < (idAnnonce == visee ? 1 : 2))
+        if (idAnnonce is not null && (await LireAsync(v3, $"SELECT Id FROM {TBodacc} WHERE Id IN (@a, @b)", ("@a", idAnnonce), ("@b", visee))).Count < (idAnnonce == visee ? 1 : 2))
         { sortie.WriteLine($"{titre} : l'annonce du passage n'est pas dans ce jeu."); return 2; }
         var remises = new List<(string Table, string Cle, object? Id, string Colonne, object? Valeur)>();
         var (alteres, intouches) = (0, new List<string>());
@@ -104,8 +105,8 @@ internal static partial class RejouerFormalite
             Poser(Evenements, ListeEvenements, FC.Grille(f.Evenements, "Id", ColonnesEvenements));
             Poser(Mentions, ListeMentions, FC.Grille(f.Mentions, "Id", ColonnesMentions));
             // Un rectificatif part de l'annonce d'avant : ses personnes citees sont a elle, sans les identifiants de la neuve.
-            if (f.Tables.ContainsKey(TTexte) && suite.Length == 0) Poser(Texte, ListeParties, FC.Grille(f.Parties, "BDCRCXD_ID_BDCRCXD", ColonnesParties));
-            var sessionDe = f.Texte(TBodacc, "BDCCR_ETAT_BODACC");
+            if (f.Tables.ContainsKey(TTexte) && suite.Length == 0) Poser(Texte, ListeParties, FC.Grille(f.Parties, "Id", ColonnesParties));
+            var sessionDe = f.Texte(TBodacc, "Etat");
             var parties = f.Parties;
             var texteDuPassage = f.Cle(TTexte);
             if (suite.Length > 0)
@@ -114,9 +115,9 @@ internal static partial class RejouerFormalite
                 await Pointer(visee);
                 f = (await FC.LireAsync(v3, null, id, default))!;
                 if (!f.Tables.ContainsKey(TTexte)) foreach (var c in valeurs.Keys.Where(c => c.StartsWith(Texte + " › ", StringComparison.Ordinal)).ToList()) valeurs.Remove(c);
-                if (f.Etat != Publie) { remises.Add((TBodacc, Cles[TBodacc], visee, "BDCCR_ETAT_BODACC", f.Etat)); await ExecuterSqlAsync(v3, "UPDATE v2.BODACC SET BDCCR_ETAT_BODACC = '5' WHERE BDCCR_ID_BDCRC = @b", ("@b", visee)); }
+                if (f.Etat != Publie) { remises.Add((TBodacc, Cles[TBodacc], visee, "Etat", f.Etat)); await ExecuterSqlAsync(v3, $"UPDATE {TBodacc} SET Etat = '5' WHERE Id = @b", ("@b", visee)); }
                 if (suite == Rectificatif && f.Tables.ContainsKey(TTexte))
-                    Poser(Texte, ListeParties, FC.Grille(parties.Select(p => new Dictionary<string, object?>(p) { ["BDCRCXD_ID_BDCRCXD"] = null }), "BDCRCXD_ID_BDCRCXD", ColonnesParties));
+                    Poser(Texte, ListeParties, FC.Grille(parties.Select(p => new Dictionary<string, object?>(p) { ["Id"] = null }), "Id", ColonnesParties));
             }
 
             // L'AVANT : chaque champ modifiable altere.
@@ -136,7 +137,7 @@ internal static partial class RejouerFormalite
             if (suite.Length == 0 && f.Tables.ContainsKey(TTexte))
                 foreach (var (_, colonne) in Adresses.Where(a => f.Adresses.ContainsKey(a.Prefixe))) await Alterer(TTexte, Cles[TTexte], f.Cle(TTexte), colonne, f.Valeur(TTexte, colonne), null);
             foreach (var (table, cle, lignes, colonnes) in new[]
-                     { ("rcs.EvenementRegistre", "Id", f.Evenements, ColonnesEvenements), ("rcs.Mention", "Id", f.Mentions, ColonnesMentions), ("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", suite.Length > 0 ? [] : f.Parties, ColonnesParties) })
+                     { ("rcs.EvenementRegistre", "Id", f.Evenements, ColonnesEvenements), ("rcs.Mention", "Id", f.Mentions, ColonnesMentions), ("edi.AnnoncePersonne", "Id", suite.Length > 0 ? [] : f.Parties, ColonnesParties) })
                 foreach (var ligne in lignes)
                     foreach (var c in colonnes.Where(c => !c.Requis))
                         await Alterer(table, cle, ligne[cle], c.Nom, ligne[c.Nom], c.Nom == "Ordre" ? Convert.ToInt32(ligne[c.Nom] ?? 0, CultureInfo.InvariantCulture) + 50 : Autre(c.Genre, ligne[c.Nom]));
@@ -160,7 +161,7 @@ internal static partial class RejouerFormalite
             // L'annonce se corrige avant de partir ; suspendue ou renvoyee, elle l'a ete par ce geste.
             if (suite.Length == 0 && f.Tables.ContainsKey(TBodacc))
             {
-                await Alterer(TBodacc, Cles[TBodacc], idAnnonce, "BDCCR_ETAT_BODACC", f.Valeur(TBodacc, "BDCCR_ETAT_BODACC"), sessionDe == ApresSuspension ? Suspendu : AEnvoyer);
+                await Alterer(TBodacc, Cles[TBodacc], idAnnonce, "Etat", f.Valeur(TBodacc, "Etat"), sessionDe == ApresSuspension ? Suspendu : AEnvoyer);
                 if (sessionDe == Suspendu) Poser(Annonce, Envoi, Suspendre);
                 if (sessionDe == ApresSuspension) Poser(Annonce, Envoi, Renvoyer);
             }
@@ -218,12 +219,12 @@ internal static partial class RejouerFormalite
             if (suite.Length > 0 && Equals(annonceV3, visee)) ecarts.Add("BODACC : aucune annonce neuve");
             if (idAnnonce is not null)
             {
-                const string texte = "BDCRCX_ID_BDCRC = @k", citees = "BDCRCXD_ID_BDCRCX IN (SELECT BDCRCX_ID_BDCRCX FROM {0}.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = @k)";
+                const string texte = "BDCRCX_ID_BDCRC = @k", citees = "BDCRCXD_ID_BDCRCX IN (SELECT BDCRCX_ID_BDCRCX FROM {0} WHERE BDCRCX_ID_BDCRC = @k)";
                 string[] neufs = suite.Length > 0 ? ["BDCRCX_ID_BDCRCX", "BDCRCX_ID_BDCRC", "BDCRCXD_ID_BDCRCXD", "BDCRCXD_ID_BDCRCX"] : [];
                 await Comparer("BODACC", await V2("BODACC", "BDCCR_ID_BDCRC = @k", idAnnonce, "BDCCR_ID_BDCRC"), await V3("BODACC", "BDCCR_ID_BDCRC = @k", annonceV3, "BDCCR_ID_BDCRC"), neufs);
                 await Comparer("BODACC_RCS_XML", await V2("BODACC_RCS_XML", texte, idAnnonce, "BDCRCX_ID_BDCRCX"), await V3("BODACC_RCS_XML", texte, annonceV3, "BDCRCX_ID_BDCRCX"), neufs);
-                await Comparer("BODACC_RCS_XML_DET", await V2("BODACC_RCS_XML_DET", string.Format(CultureInfo.InvariantCulture, citees, "dbo"), idAnnonce, "BDCRCXD_ID_BDCRCXD"),
-                    await V3("BODACC_RCS_XML_DET", string.Format(CultureInfo.InvariantCulture, citees, "v2"), annonceV3, "BDCRCXD_ID_BDCRCXD"), neufs);
+                await Comparer("BODACC_RCS_XML_DET", await V2("BODACC_RCS_XML_DET", string.Format(CultureInfo.InvariantCulture, citees, "dbo.BODACC_RCS_XML"), idAnnonce, "BDCRCXD_ID_BDCRCXD"),
+                    await V3("BODACC_RCS_XML_DET", string.Format(CultureInfo.InvariantCulture, citees, Cote("BODACC_RCS_XML")), annonceV3, "BDCRCXD_ID_BDCRCXD"), neufs);
                 var etat = (await V3("BODACC", "BDCCR_ID_BDCRC = @k", annonceV3, "BDCCR_ID_BDCRC")).Single()["BDCCR_ETAT_BODACC"];
                 var attendu = suite.Length > 0 || sessionDe == ApresSuspension ? ApresSuspension : sessionDe == Suspendu ? Suspendu : AEnvoyer;
                 if (T(new() { ["e"] = etat }, "e") != attendu) ecarts.Add($"BODACC.BDCCR_ETAT_BODACC : attendu « {attendu} », V3 « {etat} »");
@@ -251,14 +252,17 @@ internal static partial class RejouerFormalite
     /// <summary>Copie des lignes de RIG_DEV dans le jeu, les colonnes communes, identifiants compris.</summary>
     private static async Task CopierAsync(SqlConnection v2, SqlConnection v3, string table, string filtre, object? cle)
     {
-        var colonnes = (await LireAsync(v3, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND is_computed = 0", ("@t", "v2." + table))).Select(c => T(c, "name")).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var ligne in await LireAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", ("@k", cle)))
+        // Chaque colonne sous le nom et la valeur que lui donne la carte de l'import ; la ligne garde son numero.
+        var carte = ModeleNeuf.DeV2(table)!;
+        var reprises = carte.Colonnes.Select(c => $"{carte.Conversions.GetValueOrDefault(c.V2)?.Sql(c.V2) ?? c.V2} AS {c.V3}");
+        if (carte.ColonneV3(carte.CleV2) is null) reprises = reprises.Prepend($"{carte.CleV2} AS Id");
+        foreach (var ligne in await LireAsync(v2, $"SELECT {string.Join(", ", reprises)} FROM dbo.{table} WHERE {filtre}", ("@k", cle)))
         {
-            var noms = ligne.Keys.Where(c => colonnes.Contains(c) && ligne[c] is not null).ToList();
+            var noms = ligne.Keys.Where(c => ligne[c] is not null).ToList();
             await ExecuterSqlAsync(v3, $"""
-                IF OBJECTPROPERTY(OBJECT_ID(N'v2.{table}'), 'TableHasIdentity') = 1 SET IDENTITY_INSERT v2.{table} ON;
-                INSERT INTO v2.{table} ({string.Join(", ", noms)}) VALUES ({string.Join(", ", noms.Select((_, i) => "@p" + i))});
-                IF OBJECTPROPERTY(OBJECT_ID(N'v2.{table}'), 'TableHasIdentity') = 1 SET IDENTITY_INSERT v2.{table} OFF;
+                SET IDENTITY_INSERT {carte.Cible} ON;
+                INSERT INTO {carte.Cible} ({string.Join(", ", noms)}) VALUES ({string.Join(", ", noms.Select((_, i) => "@p" + i))});
+                SET IDENTITY_INSERT {carte.Cible} OFF;
                 """, [.. noms.Select((c, i) => ("@p" + i, ligne[c]))]);
         }
     }

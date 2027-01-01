@@ -18,6 +18,14 @@ public static class RoutesFactures
 
     /// <summary>Le numéro de la demande à facturer (DMND_NUM_DEMANDE, celui de <see cref="DemandeDuDossier"/>).</summary>
     public const string ChampDemande = "Demande";
+
+    /// <summary>Sans <see cref="ChampDemande"/> : la facture d'une affaire neuve (l'écran ouvert depuis l'accueil). L'abrégé du client, ses articles (un
+    /// code par ligne, « 801 x 2 ») et « Oui » pour ne pas l'imprimer. Ids = [le numéro de la facture, l'affaire].</summary>
+    public const string ChampClient = "Client à facturer", ChampArticles = "Articles", ChampSansImpression = "Garder la facture sans l'imprimer";
+
+    /// <summary>« Références client » et « À l'attention de » de la facture (OPE_FACTURE_INFOS.cs:54-57 : FACTU_REFERENCES_CLIENT, FACTU_ALATTENTION,
+    /// 100 caractères), pour les deux gestes. Vides : rien d'écrit.</summary>
+    public const string ChampReferences = "Références client", ChampAttention = "À l'attention de";
 }
 
 /// <summary>

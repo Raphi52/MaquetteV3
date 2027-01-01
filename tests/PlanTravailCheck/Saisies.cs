@@ -216,6 +216,19 @@ internal static partial class Programme
                 Agir("courrierEcrire");
                 plan!.EcritureDuCourrier.GetAwaiter().GetResult();
                 Exiger(greffe.Courriers[^1] is { Modele: RoutesCourriers.CodeCourrierVide, Sans: ["sceau"] } && Gardees() == 0, "courrier vide : ecrit sans le sceau, il n'est plus garde");
+                // Lot 24 du plan-30d57fd7 (PROC_COURRIER du 2026.6.6) : un autre courrier se coche avec celui-ci, et le tout part en recommande.
+                Courrier();
+                Exiger(Ecriture() is { Elements: null, SansDestinataire: false, EnvoiAmitel: false, Aussi: [{ Code: RoutesCourriers.CodeCourrierVide, Coche: false }] }, "courrier : l'autre courrier du dossier se propose, decoche");
+                Agir("courrierAussi", RoutesCourriers.CodeCourrierVide);
+                Agir("courrierAussi", "INCONNU");
+                Agir("courrierElement", "sceau");
+                Agir("courrierCanal", "fax");
+                Exiger(Ecriture() is { Canal: "courrier" }, "courrier : un canal inconnu reste le courrier imprime");
+                Agir("courrierCanal", RoutesCourriers.CanalLrar);
+                Exiger(Ecriture() is { Elements.Length: 4, Canal: RoutesCourriers.CanalLrar }, "courrier : le courrier vide coche montre ses cases");
+                Agir("courrierEcrire");
+                plan!.EcritureDuCourrier.GetAwaiter().GetResult();
+                Exiger(greffe.Courriers[^1] is { Modele: "COURRIER_DIV", Avec: [RoutesCourriers.CodeCourrierVide], Sans: ["sceau"], Canal: RoutesCourriers.CanalLrar }, "courrier : les deux courriers partent ensemble en recommande");
                 greffe.Remettre();
             });
 

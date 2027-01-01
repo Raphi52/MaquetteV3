@@ -458,6 +458,19 @@ internal static class Banc
                && (mCours ?? "").Contains("en cours de traitement", StringComparison.Ordinal) && (mMode ?? "").StartsWith("« photocopie » n'est pas une reprise", StringComparison.Ordinal)
                && await EtatAsync(b) == etat2,
             $"SED-003 CA03 : une édition sans document, en cours, ou une reprise inconnue ne se rééditent pas, rien n'est écrit (« {mSans} », « {mCours} », « {mMode} »)");
+        // La reedition ne part jamais a la mise sous pli d'Amitel (OPE_TABLOT2.cs:762-766, tag 2026.6.6) ; son jumeau d'une file du greffe garde la sienne.
+        var lots = new List<string>();
+        var lotE1 = await ColonneAsync(b, e1, "DMNED_LOT");
+        foreach (var lot in new[] { "AMIJUD", "JUD_BANC" })
+        {
+            await Executer(b.Greffe.Connexion, "UPDATE v2.DEMANDE_EDITION SET DMNED_LOT = @l WHERE DMNED_ID_DMNED = @i", ("@l", lot), ("@i", e1));
+            var (_, rLot) = await Poster(http, RoutesEditionsSuivi.Reediter, new ReeditionDocument(e1, ModesReedition.Simple, false));
+            var nLot = int.Parse(rLot?.Ids.FirstOrDefault() ?? "0", CultureInfo.InvariantCulture);
+            lots.Add(await ColonneAsync(b, nLot, "DMNED_LOT"));
+            await Executer(b.Greffe.Connexion, "DELETE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @i", ("@i", nLot));
+        }
+        await Executer(b.Greffe.Connexion, "UPDATE v2.DEMANDE_EDITION SET DMNED_LOT = NULLIF(@l, '') WHERE DMNED_ID_DMNED = @i", ("@l", lotE1), ("@i", e1));
+        exiger(lots is ["", "JUD_BANC"], $"SED-003 CA03 : la réédition d'une lettre de la file Amitel perd sa file, celle d'une file du greffe la garde (« {string.Join(" », « ", lots)} »)");
         var (sSimple, rSimple) = await Poster(http, RoutesEditionsSuivi.Reediter, new ReeditionDocument(e1, ModesReedition.Simple, false));
         var n1 = int.Parse(rSimple?.Ids.FirstOrDefault() ?? "0", CultureInfo.InvariantCulture);
         var docN1 = await ColonneAsync(b, n1, "DMNED_NUM_DOCUMENT_EDITION");

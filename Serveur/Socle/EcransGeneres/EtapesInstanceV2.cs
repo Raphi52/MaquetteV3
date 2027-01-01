@@ -132,6 +132,8 @@ internal static partial class EtapesInstanceV2
     internal const string EditionOrdonnance = "Ordonnance", EditionCodeBarre = "Code barre", EditionAucune = "Aucune";
     /// <summary>La piece scannee d'une decision neuve (OPE_SCAN, « Import. » : le n° d'un document oceriser, lot 60 du plan-0b5d53ce).</summary>
     internal const string ChampPieceDecision = "Pièce numérisée";
+    /// <summary>ultChBCopieDemandeur : une ordonnance du président dont l'édition est en un seul exemplaire (OPE_DECISION_JUDICIAIRE_MJUDS.cs:800-808).</summary>
+    internal const string ChampCopieDemandeur = "Copie exécutoire au premier demandeur";
     // La voie de recours d'une decision (OPE_VOIE_RECOURS, titres d'OPE_VOIE_RECOURS.Designer.cs:89-187).
     internal const string ChampTypeRecours = "Type de recours", ChampJuridictionExterieure = "Juridiction extérieure",
                           ChampQualifJuridiction = "Qualifiant juridiction", ChampCodeActeRecours = "Code de l'acte du recours",
@@ -167,7 +169,7 @@ internal static partial class EtapesInstanceV2
                             ChampReferencesAvocat, ChampGreffePartie, ChampCopieDecision, ChampRepertorier, ChampRepertorierAvocat, ChampSupprimerPartie],
         [SectionAppels] = [ChampNumAppel, ChampDateAudience, ChampChambre, ChampHeure, ChampTypeClassement, ChampHeureAppel, ChampCommentaireAudience,
                            ChampSupprimerAppel],
-        [SectionDecision] = [ChampNumDecision, ChampTypeDecision, ChampDatePrevue, ChampSensGeneral, ChampJuge, ChampGreffier, ChampRessort, ChampRelancerEditions, ChampEditionDecision, ChampPieceDecision,
+        [SectionDecision] = [ChampNumDecision, ChampTypeDecision, ChampDatePrevue, ChampSensGeneral, ChampJuge, ChampGreffier, ChampRessort, ChampRelancerEditions, ChampEditionDecision, ChampPieceDecision, ChampCopieDemandeur,
                              ChampTypeRecours, ChampJuridictionExterieure, ChampQualifJuridiction, ChampCodeActeRecours, ChampDateActeRecours,
                              ChampAuteurActe, ChampTexteActe, ChampReceptionRecours, ChampEnvoiRecours, ChampDateDecisionRecours, ChampSensRecours,
                              ChampTexteRecours, ChampSupprimerDecision],
@@ -290,8 +292,20 @@ internal static partial class EtapesInstanceV2
             await DateActeAssignationAsync(geste, i, ecrits, ct);
         }
         if (plan.AppelsChanges) await AppelsRenumerotesAsync(geste, i.Id, ct);
+        if (await CivilitesNdAsync(geste, i.Id, ct)) ecrits.Precisions.Add(CiviliteNd);
         return ecrits;
     }
+
+    /// <summary>L'alerte non bloquante de RIG v2 2026.6 (#1652, OPE_PARTIE.MESSAGE_CIVILITE_NON_DETERMINEE).</summary>
+    internal const string CiviliteNd = "attention : cette affaire ne pourra pas être centralisée tant qu'il y a des civilités ND, car Infogreffe les rejette désormais";
+
+    /// <summary>Une partie, ou son avocat plaidant, porte la civilite « ND » (OPE_PARTIE._VerifierCiviliteNonDeterminee ;
+    /// OPE_MANDATAIRE.VerifierCiviliteNonDeterminee, appelee par OPE_PLAIDANT seul).</summary>
+    private static async Task<bool> CivilitesNdAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
+        => await RelancesRsurv.Scalaire(geste, """
+            SELECT COUNT(*) FROM pcol.PartieNommee AS p LEFT JOIN pcol.MandataireNomme AS m ON m.Id = p.IdPlaidant
+            WHERE p.IdInstance = @i AND (p.Civilite = 'ND' OR m.Civilite = 'ND')
+            """, ct, new SqlParameter("@i", idInstance)) is int n && n > 0;
 
     /// <summary>Les editions des decisions neuves puis des evenements survenus ecrits, rattachees a la demande du geste (la decision avant
     /// les evenements, PROC_MJUDS.cs:1260-1281 ; DoGenererLesDemandesEditions des etapes). Rend leurs precisions.
@@ -1203,20 +1217,22 @@ internal static partial class EtapesInstanceV2
     /// <summary>Le type de decision tel que CboTypeDecision_ChangementValeur le lit (null : absent de TYPE_DECISION).</summary>
     private sealed record TypeLu(string Valeur, bool? Accepte, string? Ressort, string? AvantDireDroit, string? Contradictoire, bool? Publique,
                                  bool? DebatPublic, bool Piece, string? Nature, string? Deposant, string? NomDeposant, string NumMinute,
-                                 bool AvecRedaction = true, string ParametreEdition = "");
+                                 bool AvecRedaction = true, string ParametreEdition = "", bool CopieDemandeur = false);
 
     private static async Task<TypeLu?> TypeAsync(GesteEnCours geste, string type, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("""
+        var copie = (await RelancesRsurv.ColonnesAsync(geste, "pcol.TypeDecision", ct)).Contains("ACopieExecutoireDemandeur") ? "ACopieExecutoireDemandeur" : "NULL";
+        await using var r = await geste.LireAsync($"""
             SELECT Code, EstAcceptee AS Accepte, Ressort, AvantDireDroit AS AvantDire, Contradictoire AS Contra, EstPublique AS Pub, EstDebatPublic AS Debat, APieceNumerisee AS Piece,
-                   NaturePiece AS Nature, TypeDeposant AS Deposant, NomDeposant AS NomDep, SerieRepertoire AS Minute, ARedaction AS Redaction, ParametreEdition AS Edition
+                   NaturePiece AS Nature, TypeDeposant AS Deposant, NomDeposant AS NomDep, SerieRepertoire AS Minute, ARedaction AS Redaction, ParametreEdition AS Edition,
+                   {copie} AS CopieDemandeur
             FROM pcol.TypeDecision WHERE Code = @t
             """, ct, new SqlParameter("@t", type));
         if (!await r.ReadAsync(ct)) return null;
         string? T(string c) => r[c] switch { DBNull => null, bool b => b ? "1" : "0", var x => Convert.ToString(x, CultureInfo.InvariantCulture) is { Length: > 0 } s ? s : null };
         bool? B(string c) => r[c] switch { bool b => b, DBNull => null, var x => Convert.ToInt32(x, CultureInfo.InvariantCulture) != 0 };
         return new TypeLu(FormeLigne.Texte(r, "Code"), B("Accepte"), T("Ressort"), T("AvantDire"), T("Contra"), B("Pub"), B("Debat"),
-                          B("Piece") == true, T("Nature"), T("Deposant"), T("NomDep"), T("Minute") ?? "", B("Redaction") != false, T("Edition") ?? "");
+                          B("Piece") == true, T("Nature"), T("Deposant"), T("NomDep"), T("Minute") ?? "", B("Redaction") != false, T("Edition") ?? "", B("CopieDemandeur") == true);
     }
 
     /// <summary>Le type est-il de la liste du code affaire (CODE_AFFAIRE.GetLstCodesTypesDecisionsPossible, OUI puis NON) ?</summary>
@@ -1347,6 +1363,18 @@ internal static partial class EtapesInstanceV2
             erreurs.Add(Erreur(S, ChampPieceDecision, $"Le type de décision {type} ne porte pas de pièce numérisée (TYPE_DECISION) : RIG v2 n'offre pas la numérisation pour ce type."));
             return;
         }
+        // La copie executoire du premier demandeur : celle du type sur une decision neuve ou dont le type change, sinon celle de la decision
+        // (OPE_DECISION_JUDICIAIRE_MJUDS.cs:453-459) ; la case ne se montre que sur une ordonnance du president en un exemplaire (:800-808).
+        bool? copieDemandeur = cible is null || cible.Type != type ? lu.CopieDemandeur : null;
+        if (s.GetValueOrDefault(ChampCopieDemandeur, "").Trim() is { Length: > 0 } copieSaisie)
+        {
+            var (oui, illisible) = EcrivainInjonctionsDePayer.OuiNon(copieSaisie, false);
+            if (illisible) erreurs.Add(Erreur(S, ChampCopieDemandeur, $"« {ChampCopieDemandeur} » : « Oui » ou « Non » attendu."));
+            else if (i.TypeInstance != "RP" || await ExemplairesAsync(geste, lu.ParametreEdition, ct) != 1)
+                erreurs.Add(Erreur(S, ChampCopieDemandeur, $"« {ChampCopieDemandeur} » vaut pour une ordonnance du président éditée en un seul exemplaire : le type de décision {type} n'en est pas une."));
+            copieDemandeur = oui;
+            if (erreurs.Count > n0) return;
+        }
         if (editionDecision == EditionOrdonnance && lu.ParametreEdition.Length == 0)
         {
             erreurs.Add(Erreur(S, ChampEditionDecision, $"Le type de décision {type} n'a pas d'ordonnance à éditer (TYPE_DECISION, paramètre d'édition)."));
@@ -1371,7 +1399,7 @@ internal static partial class EtapesInstanceV2
                     + "Vous devez annuler la validation greffe pour pouvoir changer le type de décision à l'aide du processus REDA."));
                 return;
             }
-            var change = ressort.Length > 0 || !(cible.Type == type && cible.DatePrevue == datePrevue && cible.Sens == sens && cible.Juge == juge && cible.Greffier == greffier);
+            var change = ressort.Length > 0 || copieDemandeur is not null || !(cible.Type == type && cible.DatePrevue == datePrevue && cible.Sens == sens && cible.Juge == juge && cible.Greffier == greffier);
             if (!change && !relancer && recours is null) return;
             var maj = new Dictionary<string, object?>
             {
@@ -1379,6 +1407,7 @@ internal static partial class EtapesInstanceV2
                 ["IdGreffierAssermente"] = greffier,
             };
             if (ressort.Length > 0) maj["Ressort"] = ressort;
+            if (copieDemandeur is { } copieVoulue) maj["ACopieExecutoireDemandeur"] = copieVoulue;
             if (cible.Type != type)
             {
                 // Un autre type change la publicite (:807-809).
@@ -1419,7 +1448,7 @@ internal static partial class EtapesInstanceV2
                 ["ExecutionProvisoire"] = "0", ["SensDecision"] = Nul(sens), ["IdJuge"] = juge, ["IdGreffierAssermente"] = greffier,
                 // Le compteur « copies facturées aux intervenants » lie a la decision (nbCopieFactInterv, OPE_PREP_DECISION.cs:301-302), 0 par
                 // defaut : RIG_DEV, 6 290 des 6 313 decisions des ordonnances KCC7 depuis 2025 a 0 (lot 3 du plan-2e5c5f29).
-                ["NombreCopies"] = 0,
+                ["NombreCopies"] = 0, ["ACopieExecutoireDemandeur"] = copieDemandeur ?? false,
             };
             await MettreAJourAsync(g, "pcol.Decision", "Id", creee.Id, maj, c);
             e.DecisionsCreees.Add(creee.Id);
@@ -1434,6 +1463,12 @@ internal static partial class EtapesInstanceV2
             e.Traces.AddRange(creee.Traces);
         });
     }
+
+    /// <summary>Le nombre d'exemplaires du parametre d'edition (PRMED_NOMBRE_EXEMPLAIRES), null sans lui.</summary>
+    private static async Task<int?> ExemplairesAsync(GesteEnCours geste, string code, CancellationToken ct)
+        => code.Length == 0 || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is null or DBNull ? null
+         : await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) PRMED_NOMBRE_EXEMPLAIRES FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct, new SqlParameter("@c", code)) is { } n and not DBNull
+             ? Convert.ToInt32(n, CultureInfo.InvariantCulture) : null;
 
     /// <summary>L'identifiant d'une ligne de <paramref name="table"/> par son abrege, active quand la table porte <paramref name="actif"/> ;
     /// null si aucune (ou si la base n'a pas la table ni la colonne de l'abrege).</summary>

@@ -123,7 +123,7 @@ internal static partial class RejouerFormalite
             await ExecuterSqlAsync(v3, "UPDATE pcol.Decision SET NumeroRepertoire = NULL WHERE IdInstance = @i AND Id > @j", ("@i", instance), ("@j", decision));
             // Le type de la decision a perdu dans RIG_DEV sa nature de depot au coffre-fort et sa nature du Tribunal digital (NULL le 24/12/2026) : celles que RIG v2 a ecrites sur les courriers de cette signature.
             await ExecuterSqlAsync(v3, "UPDATE t SET NaturePieceCoffre = @c, NaturePieceTribunalDigital = @t FROM pcol.TypeDecision AS t JOIN {DECISION_JUDICIAIRE} AS j ON j.DCJDC_TYPE_DECISION = t.Code WHERE j.DCJDC_ID_DCJDC = @j",
-                ("@j", decision), ("@c", await ReglageDAlorsAsync("DMNED_CODE_CFECP", f)), ("@t", await ReglageDAlorsAsync("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC", f)));
+                ("@j", decision), ("@c", await ReglageDAlorsAsync("DMNED_CODE_CFECP", f)), ("@t", await NatureDAlorsAsync(f)));
             // Un changement de juge : le changement redevient en attente, l'ancien juge en mission, le nouveau pas encore la.
             await ExecuterSqlAsync(v3, """
                 DECLARE @pc int, @ancien int, @neuf int, @fonction varchar(10), @jour date = (SELECT DCJDC_DATE_PREVUE FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_DCJDC = @j);
@@ -136,6 +136,11 @@ internal static partial class RejouerFormalite
                 END
                 """, ("@j", decision));
         }
+        // La nature du type va a TOUTES les pieces de la signature (_RemplirDemandeEditionEtAjouter, OPE_LISTE_ORDONNANCES.cs:3653-3670) : une seule piece sans elle, et la valeur vient
+        // du reglage d'un courrier (OP_PROC_INJDBE « NOTIF », 6600464), pas du type.
+        async Task<object?> NatureDAlorsAsync(Dictionary<string, object?> f) =>
+            (await LireAsync(v2, "SELECT TOP (1) 1 AS v FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND ISNULL(DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, '') = ''", ("@d", f["DMND_ID_DMND"]))).Count > 0
+                ? null : await ReglageDAlorsAsync("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC", f);
         async Task<object?> ReglageDAlorsAsync(string colonne, Dictionary<string, object?> f) =>
             (await LireAsync(v2, $"SELECT TOP (1) {colonne} AS v FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND {colonne} <> ''", ("@d", f["DMND_ID_DMND"]))).FirstOrDefault()?["v"];
         foreach (var (_, instance, decision) in paires)

@@ -48,7 +48,7 @@ Journée du {D-2+5:tiret} | 1 facture non comptabilisée (80,00 € TTC) | Factu
 Journée du {D-1+5:tiret} | 4 factures non comptabilisées (340,00 € TTC) | Factures | AFaire | []
 # PROC_RELCLI.sql (J-30), PROC_LCCLTCPTE.sql et PROC_LCGROUPEES.sql (J-20, J-19), Retires/PROC_FACTREEDIT.sql (J-10 à J+1), PROC_JVENTE.sql
 # (la veille à 22 h, le jour à 10 h), PROC_FIMP.sql (le jour).
-Journée du {J-30:tiret} | 1 facture non comptabilisée (200,00 € TTC) | Factures | AFaire | []
+Journée du {J-30:tiret} | 2 factures non comptabilisées (212,00 € TTC) | Factures | AFaire | []
 Journée du {J-20:tiret} | 3 factures non comptabilisées (105,00 € TTC) | Factures | AFaire | []
 Journée du {J-19:tiret} | 1 facture non comptabilisée (49,00 € TTC) | Factures | AFaire | []
 Journée du {J-10:tiret} | 1 facture non comptabilisée (125,00 € TTC) | Factures | AFaire | []

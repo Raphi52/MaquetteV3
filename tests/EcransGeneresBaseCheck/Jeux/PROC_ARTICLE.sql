@@ -30,7 +30,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     (2300103, ''L13PR03'', ''Extrait banc futur'', 3.10, ''PR'', DATEADD(YEAR, 1, @aujourdhui), ''A'', ''20250101'', (SELECT Id FROM soc.Compte WHERE IdV2 = 7), 2300191),
     -- ECARTE a l''ouverture : en sommeil (S) -- jumeau retenu 2300102 (A) ; retrouve par « Statut = tous »
     (2300104, ''L13PR04'', ''Ancien tarif banc'', 4.00, ''PR'', ''20200101'', ''S'', ''20200101'', (SELECT Id FROM soc.Compte WHERE IdV2 = 7), 2300191),
-    -- ECARTE de la grille : une charge (BO) -- jumeau retenu 2300102 (PR) ; la V2 ne l''ouvre pas comme article
+    -- ECARTE de la grille a l''ouverture : une charge (BO) -- jumeau retenu 2300102 (PR) ; retrouvee par son type ou son code (lot 24)
     (2300106, ''L13BO06'', ''Frais banc'', 1.00, ''BO'', ''20250101'', ''A'', ''20250101'', (SELECT Id FROM soc.Compte WHERE IdV2 = 7), 2300191);
 SET IDENTITY_INSERT fac.Article OFF;', N'@aujourdhui datetime', @aujourdhui;
 

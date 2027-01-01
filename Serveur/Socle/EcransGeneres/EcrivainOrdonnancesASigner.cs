@@ -860,6 +860,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
 
         // La copie conforme et le papier, selon le type de l'instance (la case de recherche de RIG v2 : IP, OP et ses variantes, RC, JC, PR).
         var prefixe = typeInstance switch { "IP" => "IP", "RP" => "OP", "RC" => "RC", "JC" => "JC", _ => c.IdPrevention is not null ? "PR" : "" };
+        // Une ordonnance au Tresor du juge-commissaire sans mention propre garde la mention presidentielle (GetCopieConforme, RIG v2 2026.6.6, #2987).
+        if (o.Groupe == Tresor && prefixe == "JC" && await CreationPcV2.ParametreAsync(geste, "JC_TYPE_COPIE", ct) is null or "") prefixe = "OP";
         var copieConforme = prefixe.Length == 0 ? null : await CreationPcV2.ParametreAsync(geste, $"{prefixe}_TYPE_COPIE", ct);
         var papierType = typeInstance switch { "RP" => "OP", "IP" => "IP", "RC" => "RC", "JC" => "JC", "PR" => "PR", _ => "" };
         var typePapier = papierType.Length == 0 ? "NORMAL" : await CreationPcV2.ParametreAsync(geste, $"{papierType}_TYPE_COPIE_PAPIER", ct) is { Length: > 0 } tp ? tp : "NORMAL";
@@ -976,6 +978,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         if (await TableAsync(geste, "fac.LigneFacture", ct)
             && await CompteAsync(geste, "SELECT COUNT(*) FROM fac.LigneFacture WHERE IdAffaire = @a AND NULLIF(NumeroFacture, '') IS NULL AND IdClient IS NOT NULL", affaire, ct) > 0)
             return (null, NonReprisTexte($"La facture des articles tarifés de l'affaire du rôle {o.Role} (Facture.CreateFactureFromTarification et le report des encaissements en attente, RattacherEncaissementNonAffect, Facture.cs:154-233 : absent du socle de facturation, lot 22)", feminin: true));
+        // Une ordonnance au Tresor ne reedite pas la facture de l'affaire (RIG v2 2026.6.6, « on ne facture pas les ordonnances TPG »).
+        if (o.Groupe == Tresor) return (null, null);
         string? numero = null;
         int? client = null;
         await using (var r = await geste.LireAsync("""

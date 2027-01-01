@@ -28,6 +28,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     ORDOSIGN_DATE_DEBUT_IDCA / _IDBE ;
 ///   « Injonctions juge commis » (_ChargerJugeCommis, :528-577) : sans PC ni prevention, code affaire = celui d'une nature de
 ///     diligence du groupe JugeCommis (NATURE_DILIGENCE.R_NATUREDILI_ID_NDILGRP), depuis ORDOSIGN_DATE_DEBUT_IDBE (sic, :553).
+///   « Ordonnance Trésor » (_ChargerTPG, RIG v2 2026.6.6, #1288 #2987) : une decision d'une demande au Tresor « E » (TPG_ORDONNANCE,
+///     TPG_DEMANDE_TRESOR ; ici fac.LigneDemandeTresor, fac.DemandeTresor), au code affaire ORDOTPG_CODE_AFFAIRE ou _JC, enrolee depuis
+///     ORDOSIGN_DATE_DEBUT_JC quand le juge-commissaire signe (ORDOTPG_TYPE_INSTN absent, ou renseigne et different de « OP »), _OP sinon.
+///     Les cases OP, OP liee a une PC, changement de juge, injonctions et JC ecartent ces deux codes. Sans aucun des deux codes, case grisee.
 /// Une borne absente des reglages laisse sa case grisee (« ult_chb_ip.Enabled = false », :155-174) : sa liste est vide. Les reglages
 /// (PARAMETRAGE de RIG v2) sont dans soc.Reglage. Une decision que plusieurs cases chargeraient est rangee dans la plus precise :
 /// injonctions, changement de juge, juge commis, OP liee a une PC, OP, prevention, IP, JC, juge RCS.
@@ -77,14 +81,21 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
     /// <summary>Les groupes du descripteur (ModifierEnvois.cs), au mot pres : les cases de la recherche de RIG v2.</summary>
     internal const string Op = "OP", OpPc = "OP (liée à une PC)", OpChangementJuge = "OP (changement de juge)", Prevention = "Prévention",
                           Ip = "IP", Jc = "JC", JugeRcs = "Juge RCS", InjonctionDca = "Injonction DCA", InjonctionRbe = "Injonction RBE",
-                          JugeCommis = "Injonctions juge commis";
+                          JugeCommis = "Injonctions juge commis", Tresor = "Ordonnance Trésor";
 
     /// <summary>Les groupes dans l'ordre du descripteur (le rang de la requete).</summary>
-    internal static readonly string[] Groupes = [Op, OpPc, OpChangementJuge, Prevention, Ip, Jc, JugeRcs, InjonctionDca, InjonctionRbe, JugeCommis];
+    internal static readonly string[] Groupes = [Op, OpPc, OpChangementJuge, Prevention, Ip, Jc, JugeRcs, InjonctionDca, InjonctionRbe, JugeCommis, Tresor];
 
     /// <summary>Les bornes et codes affaire de la recherche (OPE_LISTE_ORDONNANCES.DoChargerDonnees, :136-174).</summary>
     internal sealed record Reglages(DateTime? DebutOp, DateTime? DebutIp, DateTime? DebutJc, DateTime? DebutPrv, DateTime? DebutIdca,
-                                    DateTime? DebutIdbe, string? AffaireDca, string? AffaireRbe, string? AffaireChangementJuge, string AffairesJugeCommis);
+                                    DateTime? DebutIdbe, string? AffaireDca, string? AffaireRbe, string? AffaireChangementJuge, string AffairesJugeCommis)
+    {
+        /// <summary>« ,code,code, » : les codes affaire des ordonnances au Tresor (ORDOTPG_CODE_AFFAIRE et _JC) ; null sans aucun.</summary>
+        public string? AffairesTresor { get; init; }
+
+        /// <summary>La borne d'enrolement des ordonnances au Tresor (_ChargerTPG : celle du JC quand il signe, TpgOrdonnance.EstSignatureJugeCommissaire).</summary>
+        public DateTime? DebutTresor { get; init; }
+    }
 
     /// <summary>Une decision de la liste.</summary>
     internal sealed record Ordonnance(int Id, int IdInstance, string Role, string Nom, string Groupe, DateTime? Date, DateTime? Prevue,
@@ -118,6 +129,10 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
                    i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.TypeAffaire AS INSTN_CODE_AFFAIRE, CONVERT(bit, ISNULL(/*ipe*/, 0)) AS IpEuropeenne,
                    CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.VIDIGED_INDEX AS gx WHERE gx.VGIDX_ID_DCJDC = d.Id) THEN 1 ELSE 0 END) AS Numerisee,
                    CASE
+                     WHEN CHARINDEX(',' + i.TypeAffaire + ',', @cTresor) > 0
+                          THEN CASE WHEN i.DateEnrolement >= @dTresor AND EXISTS (SELECT 1 FROM fac.LigneDemandeTresor AS lt JOIN fac.DemandeTresor AS dt ON dt.Id = lt.IdDemandeTresor
+                                                                                  WHERE lt.IdDecision = d.Id AND (dt.Etat = 'E' OR @signees = 1)) THEN 10
+                                    WHEN i.IdPrevention IS NOT NULL AND i.DateEnrolement >= @dPrv THEN 3 END
                      WHEN i.TypeInstance = 'RP' AND i.IdProcedure IS NULL AND i.IdPrevention IS NULL AND i.DateEnrolement >= @dIdca
                           AND i.TypeAffaire = @cDca AND (@cRbe IS NULL OR i.TypeAffaire <> @cRbe) THEN 7
                      WHEN i.TypeInstance = 'RP' AND i.IdProcedure IS NULL AND i.IdPrevention IS NULL AND i.DateEnrolement >= @dIdbe
@@ -225,7 +240,7 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
     internal static async Task<Reglages> ReglagesAsync(Func<string, SqlParameter[], Task<SqlDataReader>> lire, CancellationToken ct)
     {
         var valeurs = new Dictionary<string, string>(StringComparer.Ordinal);
-        await using (var r = await lire("SELECT Code, Valeur FROM soc.Reglage WHERE Code LIKE 'ORDOSIGN[_]DATE[_]DEBUT[_]%' OR Code = 'CHJCM_CODE_AFFAIRE'", []))
+        await using (var r = await lire("SELECT Code, Valeur FROM soc.Reglage WHERE Code LIKE 'ORDOSIGN[_]DATE[_]DEBUT[_]%' OR Code IN ('CHJCM_CODE_AFFAIRE', 'ORDOTPG_CODE_AFFAIRE', 'ORDOTPG_CODE_AFFAIRE_JC', 'ORDOTPG_TYPE_INSTN')", []))
             while (await r.ReadAsync(ct)) valeurs[FormeLigne.Texte(r, "Code")] = FormeLigne.Texte(r, "Valeur");
         DateTime? Date(string code) => valeurs.TryGetValue(code, out var v)
             && DateTime.TryParse(v, CultureInfo.GetCultureInfo("fr-FR"), DateTimeStyles.None, out var d) ? d.Date : null;
@@ -258,9 +273,15 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
                 if (r["JugeCommis"] is true && !jugeCommis.Contains(code)) jugeCommis.Add(code);
             }
         }
+        var tresor = new[] { Texte("ORDOTPG_CODE_AFFAIRE"), Texte("ORDOTPG_CODE_AFFAIRE_JC") }.OfType<string>().ToArray();
+        var signeParJc = !valeurs.TryGetValue("ORDOTPG_TYPE_INSTN", out var signataire) || signataire.Length > 0 && signataire != "OP";
         return new Reglages(Date("ORDOSIGN_DATE_DEBUT_OP"), Date("ORDOSIGN_DATE_DEBUT_IP"), Date("ORDOSIGN_DATE_DEBUT_JC"),
             Date("ORDOSIGN_DATE_DEBUT_PRV"), Date("ORDOSIGN_DATE_DEBUT_IDCA"), Date("ORDOSIGN_DATE_DEBUT_IDBE"), dca, rbe,
-            Texte("CHJCM_CODE_AFFAIRE"), jugeCommis.Count == 0 ? "" : "," + string.Join(",", jugeCommis) + ",");
+            Texte("CHJCM_CODE_AFFAIRE"), jugeCommis.Count == 0 ? "" : "," + string.Join(",", jugeCommis) + ",")
+        {
+            AffairesTresor = tresor.Length == 0 ? null : "," + string.Join(",", tresor) + ",",
+            DebutTresor = Date(signeParJc ? "ORDOSIGN_DATE_DEBUT_JC" : "ORDOSIGN_DATE_DEBUT_OP"),
+        };
     }
 
     /// <summary>Les decisions de la liste (toutes, ou la seule <paramref name="id"/>), et leur nombre.</summary>
@@ -272,7 +293,7 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
         if (signees)
             reglages = reglages with
             {
-                DebutOp = Jadis, DebutIp = Jadis, DebutJc = Jadis, DebutPrv = Jadis, DebutIdca = Jadis, DebutIdbe = Jadis,
+                DebutOp = Jadis, DebutIp = Jadis, DebutJc = Jadis, DebutPrv = Jadis, DebutIdca = Jadis, DebutIdbe = Jadis, DebutTresor = Jadis,
             };
         static object Valeur(object? v) => v ?? DBNull.Value;
         var parametres = new List<SqlParameter>
@@ -282,6 +303,7 @@ internal sealed class LecteurOrdonnancesASigner : IRechercheEcran
             new("@dPrv", Valeur(reglages.DebutPrv)), new("@dIdca", Valeur(reglages.DebutIdca)), new("@dIdbe", Valeur(reglages.DebutIdbe)),
             new("@cDca", Valeur(reglages.AffaireDca)), new("@cRbe", Valeur(reglages.AffaireRbe)),
             new("@cChj", Valeur(reglages.AffaireChangementJuge)), new("@cJugeCommis", reglages.AffairesJugeCommis),
+            new("@cTresor", Valeur(reglages.AffairesTresor)), new("@dTresor", Valeur(reglages.DebutTresor)), new("@signees", signees ? 1 : 0),
         };
         // Les types des parametres nuls : datetime et varchar, pour que « >= @d » et « = @c » se comparent comme les colonnes.
         foreach (var p in parametres.Where(p => p.Value is DBNull))

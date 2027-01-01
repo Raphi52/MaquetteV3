@@ -38,13 +38,13 @@ valeur: Activité › Activité déclarée = Création et entretien de jardins.
 valeur: Activité › Code NAF = 8130Z
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-contient: Immatriculation enregistrée dans la base du greffe : dossier 2026 A 02901 de GARNIER Hugo (SIREN 290 100 031), demande D2629001001 validée
+contient: Immatriculation enregistrée dans la base du greffe : dossier {AN} A 02901 de GARNIER Hugo (SIREN 290 100 031), demande D2629001001 validée
 contient: évènement ICRE
 contient: articles 26-RCIPP, 26-41
 contient: éditions mises dans la file : lettre d'envoi de la formalité, facture, extrait Kbis
 contient: annonce BODACC A0010 à envoyer
 # Le dossier (RIG_DEV 7028686 : A1, motif 1, non micro, état 1, VAX 0101 ; numéro de gestion RGA de type A, repris par la demande).
-controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.Siren, '|', d.MotifImmatriculation, '|', CONVERT(int, d.EstAutoEntrepreneur), '|', d.EtatDossier, '|', CASE WHEN m.NumeroIndicatif = d.NumeroGestion THEN 'indicatif' ELSE '?' END, '|', m.Etat, '|', m.Nom) FROM rcs.Dossier AS d JOIN rcs.DemandeLiee AS m ON m.IdDossier = d.Id WHERE m.NumeroDemande = 'D2629001001' => A1|2026A02901|290100031|1|0|1|indicatif|V|GARNIER Hugo
+controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', d.Siren, '|', d.MotifImmatriculation, '|', CONVERT(int, d.EstAutoEntrepreneur), '|', d.EtatDossier, '|', CASE WHEN m.NumeroIndicatif = d.NumeroGestion THEN 'indicatif' ELSE '?' END, '|', m.Etat, '|', m.Nom) FROM rcs.Dossier AS d JOIN rcs.DemandeLiee AS m ON m.IdDossier = d.Id WHERE m.NumeroDemande = 'D2629001001' => A1|{AN}A02901|290100031|1|0|1|indicatif|V|GARNIER Hugo
 # L'entreprise (RIG_DEV : civilité, désignation « NOM Prénom », patronyme, prénom, forme PP, NAF, état 3, à l'adresse de l'établissement).
 controle: SELECT CONCAT(e.Civilite, '|', e.Denomination, '|', e.Patronyme, '|', e.Prenom, '|', CONVERT(char(10), e.DateNaissance, 23), '|', e.FormeJuridique, '|', ISNULL(e.ComplementDenomination, '-'), '|', e.CodeNaf) FROM rcs.Identite AS e JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id WHERE d.Siren = '290100031' => MR|GARNIER Hugo|GARNIER|Hugo|1990-04-02|PP|-|8130Z
 # L'inscrit PP (RIG_DEV : nom d'usage = le patronyme, prénom d'usage = le premier prénom, ni nom commercial, ni conjoint collaborateur ; au domicile).
@@ -60,7 +60,7 @@ controle: SELECT CONCAT(COUNT(*), '|', MAX(ISNULL(a.ActiviteDeclaree, '-')), '|'
 # L'action A1_C sans dépôt, son inscription I, son évènement ICRE (objet du dépôt) et sa mention ICRE (numéro = le chronologique, non diffusable).
 controle: SELECT CONCAT(ac.CodeProcessus, '|', ISNULL(CONVERT(varchar(12), ac.IdDepot), '-'), '|', CASE WHEN ac.IdDossier = m.IdDossier THEN 'dossier' ELSE '?' END, '|', i.TypeInscription, '|', ev.TypeEvenement, '|', CONVERT(int, ev.EstObjetDepot), '|', ev.Texte, '|', mo.TypeMention, '|', CONVERT(int, mo.EstDiffusable), '|', CASE WHEN mo.NumeroMention = i.NumeroChrono AND m.Numeros = i.NumeroChrono + '-' THEN 'chrono' ELSE '?' END) FROM rcs.DemandeLiee AS m JOIN rcs.Action AS ac ON ac.Id = m.IdAction JOIN rcs.InscriptionRegistre AS i ON i.Id = ac.IdInscriptionRegistre JOIN rcs.EvenementRegistre AS ev ON ev.IdAction = ac.Id JOIN rcs.Mention AS mo ON mo.IdAction = ac.Id WHERE m.NumeroDemande = 'D2629001001' => A1_C|-|dossier|I|ICRE|1|Immatriculation d'une personne physique (création) du 27/11/2026|ICRE|0|chrono
 # Le casier judiciaire du commerçant (RIG_DEV : sexe, patronyme, prénoms, nom du père = le patronyme, motif IRC ; état 1 « à envoyer »).
-controle: SELECT CONCAT(c.Ordre, '|', c.Sexe, '|', c.Patronyme, '|', c.Prenoms, '|', c.NomUsage, '|', c.NomPere, '|', c.LieuNaissance, '|', c.DepartementNaissance, '|', c.Nationalite, '|', c.Etat, '|', c.Registre, '|', LEFT(c.Numero, 6)) FROM rcs.DemandeCasierNommee AS c JOIN rcs.DemandeLiee AS m ON m.IdAction = c.IdAction WHERE m.NumeroDemande = 'D2629001001' => 1|M|GARNIER|Hugo Louis|GARNIER||GRENOBLE|38|FRA|1|IRC|2026CJ
+controle: SELECT CONCAT(c.Ordre, '|', c.Sexe, '|', c.Patronyme, '|', c.Prenoms, '|', c.NomUsage, '|', c.NomPere, '|', c.LieuNaissance, '|', c.DepartementNaissance, '|', c.Nationalite, '|', c.Etat, '|', c.Registre, '|', LEFT(c.Numero, 6)) FROM rcs.DemandeCasierNommee AS c JOIN rcs.DemandeLiee AS m ON m.IdAction = c.IdAction WHERE m.NumeroDemande = 'D2629001001' => 1|M|GARNIER|Hugo Louis|GARNIER||GRENOBLE|38|FRA|1|IRC|{AN}CJ
 # La facture (RIG_DEV 26-019280 : 26-RCIPP « PP DOS REIS » suivi d'une espace, 26-41 lié au titre ; 21,74 TTC dont 3,62 de TVA).
 controle: SELECT CONCAT(CAST(f.MontantTtc AS decimal(9,2)), '|', CAST(f.MontantTva AS decimal(9,2)), '|', (SELECT STRING_AGG(CONCAT(a.CodeArticle, ':', a.Quantite, ':', CAST(a.PrixUnitaire AS decimal(9,2)), ':', ISNULL('[' + a.Commentaire + ']', '-'), ':', CASE WHEN a.IdLigneLiee IS NULL THEN 'titre' ELSE 'lie' END), ',') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a WHERE a.NumeroDemande = f.NumeroDemande)) FROM fac.Facture AS f WHERE f.NumeroDemande = 'D2629001001' => 21.74|3.62|26-RCIPP:1:0.00:[PP GARNIER ]:titre,26-41:1:18.12:-:lie
 # Les éditions « lot un », différées (RIG_DEV 7028686 : EFORMA1_1_IMP 1, FACT_3_IMP 2, KBISXML_1_PDF 4 en 4 exemplaires, bac SB).
@@ -185,9 +185,9 @@ valeur: Établissement principal › Date de début d'activité = 2026-11-02
 valeur: Activité › Activité déclarée = Conseil en systèmes informatiques.
 valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
-contient: dossier 2026 I 00001 de CONSEIL Luc
+contient: dossier {AN} I 00001 de CONSEIL Luc
 contient: aucune annonce BODACC
-controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', CONVERT(int, d.EstEirl), '|', m.Numeros, '|', e.TypeEvenement, '|', e.Texte, '|', ISNULL(CONVERT(varchar(12), a.IdAnnonceBodacc), '-'), '|', (SELECT COUNT(*) FROM rcs.DemandeCasierNommee WHERE IdAction = a.Id), '|', (SELECT STRING_AGG(u.CodeArticle, ',') WITHIN GROUP (ORDER BY u.Id) FROM fac.LigneFacture AS u WHERE u.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier JOIN rcs.Action AS a ON a.Id = m.IdAction JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id WHERE m.Id = 9030004 => I1|2026I00001|1|F26/000001-|IEIRL|Immatriculation d'une EIRL du 02/11/2026|-|0|26-I1,26-78
+controle: SELECT CONCAT(d.TypeRcs, '|', d.NumeroGestion, '|', CONVERT(int, d.EstEirl), '|', m.Numeros, '|', e.TypeEvenement, '|', e.Texte, '|', ISNULL(CONVERT(varchar(12), a.IdAnnonceBodacc), '-'), '|', (SELECT COUNT(*) FROM rcs.DemandeCasierNommee WHERE IdAction = a.Id), '|', (SELECT STRING_AGG(u.CodeArticle, ',') WITHIN GROUP (ORDER BY u.Id) FROM fac.LigneFacture AS u WHERE u.NumeroDemande = m.NumeroDemande)) FROM rcs.DemandeLiee AS m JOIN rcs.Dossier AS d ON d.Id = m.IdDossier JOIN rcs.Action AS a ON a.Id = m.IdAction JOIN rcs.EvenementRegistre AS e ON e.IdAction = a.Id WHERE m.Id = 9030004 => I1|{AN}I00001|1|F{AA}/000001-|IEIRL|Immatriculation d'une EIRL du 02/11/2026|-|0|26-I1,26-78
 ---
 # LA REPRISE APRES CESSATION d'une commerçante dont l'ancien dossier (2015 A 09007) est RADIE ici : RIG v2 l'immatricule (515 A1_C sur 3 787 ont un autre
 #    dossier du même SIREN), la V3 la refusait (« déjà porté par le dossier »). Jumeau refusé : le bloc 5 du jeu principal (un dossier A1 en cours).

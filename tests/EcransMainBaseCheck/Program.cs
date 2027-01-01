@@ -293,30 +293,32 @@ async Task<AnnoncesBodaccLues> Bodacc()
     return await LectureBodacc.LireAsync(cn, jour.AddHours(15), CancellationToken.None);
 }
 string Ann(IEnumerable<AnnonceBodaccLue> l) => string.Join(",", l.Select(a => a.NumAnnonce));
+// Les annonces attendues depuis une date, dans l'ordre d'envoi : celle du 1er janvier et celle de la veille entrent dans les 60 derniers jours en janvier et en février.
+string[] AnnoncesDepuis(DateTime du) => [.. new (string Id, DateTime Envoi)[] { ("2700606", jour.AddDays(-70)), ("2700602", jour.AddDays(-30)), ("2700601", jour.AddDays(-5)),
+                                                    ("2700604", jour.AddDays(-3)), ("2700607", debutAnnee), ("2700608", debutAnnee.AddHours(-1)) }
+    .Where(a => a.Envoi >= du).OrderBy(a => a.Envoi).Select(a => a.Id)];
 
 await Sql("INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('BODACC_JUD_DATE', 'Debut BODACC judiciaire', @v);", ("@v", jour.AddDays(-60).ToString("dd/MM/yyyy")));
 var bodacc = await Bodacc();
-Exiger(Ann(bodacc.Lignes) == "2700602,2700601,2700604" && bodacc.Du == jour.AddDays(-60) && bodacc.Au == jour,
+Exiger(Ann(bodacc.Lignes) == string.Join(",", AnnoncesDepuis(jour.AddDays(-60))) && bodacc.Du == jour.AddDays(-60) && bodacc.Au == jour,
     $"BODACC, periode du reglage BODACC_JUD_DATE (J-60) a aujourd'hui : ordre de la date d'envoi ; sans l'annonce supprimee (etat 9), " +
     $"ni la PC sans numero, ni le second etablissement, ni l'annonce de J-70 ({Ann(bodacc.Lignes)})");
-var envoyee = bodacc.Lignes[0];
+var envoyee = bodacc.Lignes.Single(a => a.NumAnnonce == "2700602");
 Exiger(envoyee is { NumPc: "P2700202", TypeAnnonce: "Rectification", CodeEvePro: "JUG", NumBord: "B2706", NumFact: "F2706", NumParution: "P26-1", Dossier: "2019B27001" }
        && envoyee.Envoyee && envoyee.Envoi == jour.AddDays(-30) && envoyee.PrevueEnvoi == jour.AddDays(-30) && envoyee.Parution == jour.AddDays(-25)
        && envoyee.Transmission == jour.AddDays(-29) && envoyee.DateEvePro == jour.AddDays(-15),
     $"BODACC historique transmis malgré un avis à 1 : dates d'envoi et de transmission distinctes, PC, parution, facture, dossier ({envoyee})");
-Exiger(bodacc.Lignes[1] is { Envoi: null, TypeAnnonce: "Création", NumPc: "P2700201", NumBord: "" } && bodacc.Lignes[1].PrevueEnvoi == jour.AddDays(-5),
+var aEnvoyer = bodacc.Lignes.Single(a => a.NumAnnonce == "2700601");
+Exiger(aEnvoyer is { Envoi: null, TypeAnnonce: "Création", NumPc: "P2700201", NumBord: "" } && aEnvoyer.PrevueEnvoi == jour.AddDays(-5),
     "annonce A ENVOYER (sans bordereau) : pas de date d'envoi, sa date prevue ; type C = Création");
-Exiger(bodacc.Lignes[2] is { NumPc: "V2700301", TypeAnnonce: "Annulation", Dossier: "2021B27002", Envoi: null },
+Exiger(bodacc.Lignes.Single(a => a.NumAnnonce == "2700604") is { NumPc: "V2700301", TypeAnnonce: "Annulation", Dossier: "2021B27002", Envoi: null },
     "une prevention (sans etablissement) : son numero, son dossier ; type S = Annulation");
 await Sql("DELETE FROM soc.Reglage WHERE Code = 'BODACC_JUD_DATE'; INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('BODACC_JUD_DATE', 'Debut BODACC judiciaire', @v);",
     ("@v", jour.AddDays(-70).ToString("dd/MM/yyyy")));
-Exiger(Ann((await Bodacc()).Lignes) == "2700606,2700602,2700601,2700604", "jumeau : le reglage a J-70 fait entrer l'annonce de J-70");
+Exiger(Ann((await Bodacc()).Lignes) == string.Join(",", AnnoncesDepuis(jour.AddDays(-70))), "jumeau : le reglage a J-70 fait entrer l'annonce de J-70");
 await Sql("DELETE FROM soc.Reglage WHERE Code = 'BODACC_JUD_DATE';");
 var parDefaut = await Bodacc();
-var attendues = new (string Id, DateTime Envoi)[] { ("2700606", jour.AddDays(-70)), ("2700602", jour.AddDays(-30)), ("2700601", jour.AddDays(-5)),
-                                                    ("2700604", jour.AddDays(-3)), ("2700607", debutAnnee), ("2700608", debutAnnee.AddHours(-1)) }
-    .Where(a => a.Envoi >= debutAnnee).OrderBy(a => a.Envoi).Select(a => a.Id);
-Exiger(Ann(parDefaut.Lignes) == string.Join(",", attendues) && parDefaut.Du == debutAnnee,
+Exiger(Ann(parDefaut.Lignes) == string.Join(",", AnnoncesDepuis(debutAnnee)) && parDefaut.Du == debutAnnee,
     $"sans reglage : du 1er janvier (OPE_RECH_BOD.cs:65) -- l'annonce du 1er janvier a 0 h est dedans, celle de la veille a 23 h dehors ({Ann(parDefaut.Lignes)})");
 
 // ============================================================ 1d. DOSSIERS OUVERTS (LectureDossiersOuverts.cs)
@@ -408,10 +410,11 @@ Exiger((await EcranTeletransmission.FluxAsync(client, GreffeAbsent, "EDI")) is {
 
 await Sql("INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('BODACC_JUD_DATE', 'Debut BODACC judiciaire', @v);", ("@v", jour.AddDays(-60).ToString("dd/MM/yyyy")));
 var bodBase = await EcranBodacc.AnnoncesAsync(client, Greffe);
-Exiger(bodBase is { Mode: "serveur", Total: 3 } && bodBase.Annonces.Select(a => a.NumAnnonce).SequenceEqual(["2700602", "2700601", "2700604"])
+var annonces60 = AnnoncesDepuis(jour.AddDays(-60));
+Exiger(bodBase is { Mode: "serveur" } && bodBase.Total == annonces60.Length && bodBase.Annonces.Select(a => a.NumAnnonce).SequenceEqual(annonces60)
        && bodBase.Aujourdhui == jour.ToString("yyyy-MM-dd") && bodBase.Periode == $"du {jour.AddDays(-60):dd/MM/yyyy} au {jour:dd/MM/yyyy}"
-       && bodBase.Annonces[0] is { Envoi: var envoi, NumBord: "B2706", Dossier: "2019B27001" } && envoi == jour.AddDays(-30).ToString("yyyy-MM-dd")
-       && bodBase.Annonces[1] is { Envoi: null, Parution: null },
+       && bodBase.Annonces.Single(a => a.NumAnnonce == "2700602") is { Envoi: var envoi, NumBord: "B2706", Dossier: "2019B27001" } && envoi == jour.AddDays(-30).ToString("yyyy-MM-dd")
+       && bodBase.Annonces.Single(a => a.NumAnnonce == "2700601") is { Envoi: null, Parution: null },
     "pont BODACC branche : les annonces de la base, dates aaaa-mm-jj (null = a envoyer), la vraie date du jour, la periode de RIG v2");
 var bodDemo = await EcranBodacc.AnnoncesAsync(null, null);
 Exiger(bodDemo is { Mode: "demo", Annonces.Length: 0, Periode: "" } && bodDemo.Aujourdhui == JeuDemo.Aujourdhui.ToString("yyyy-MM-dd"),
@@ -426,7 +429,7 @@ var preparee = (await Bodacc()).Lignes.Single(a => a.NumAnnonce == "2700601");
 Exiger(preparee is { NumBord: "B2707", Envoyee: false, Envoi: null, Transmission: null } && preparee.PrevueEnvoi == jour.AddDays(-5),
     $"BODACC PCL préparé : date prévue conservée, aucun envoi ({preparee.Envoi:dd/MM/yyyy})");
 var attenteBodacc = await EcranBodacc.AnnoncesAsync(client, Greffe);
-Exiger(attenteBodacc.Annonces.Count(a => !a.Envoyee && a.Envoi is null) == 2 &&
+Exiger(attenteBodacc.Annonces.Count(a => !a.Envoyee && a.Envoi is null) == annonces60.Length - 1 &&
     (await EcranBodacc.ChercherAsync(client, Greffe, "Ouverture RJ")).Annonces.Single() is { NumBord: "B2707", Envoyee: false, Envoi: null },
     "BODACC en attente dans la liste et la recherche, un seul envoi historique");
 await Sql("UPDATE jeu.BordereauV2 SET BRDRC_DATE_TRANSMISSION='invalide' WHERE BRDRC_ID_BRDRC=2700502;");

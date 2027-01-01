@@ -12,7 +12,7 @@ valeur: Cabinet = CB18
 valeur: Heure d'appel = 09:45
 valeur: Date prévue = 2099-01-15
 resultat: fait
-contient: Traitements effectués : 1 injonction pour 1 dossier, rôle 2026OP
+contient: Traitements effectués : 1 injonction pour 1 dossier, rôle {AN}OP
 contient: frais tarifés (facturés plus tard)
 contient: articles 26-2
 controle: SELECT CONCAT(a.CodeArticle, ' x ', a.Quantite, ':', ISNULL(NULLIF(a.NumeroFacture, ''), 'sans facture'), ':', (SELECT COUNT(*) FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande), ' facture') FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.CodeFonction = 'OPE' AND d.IdDossier = 1100102 => 26-2 x 1:sans facture:0 facture

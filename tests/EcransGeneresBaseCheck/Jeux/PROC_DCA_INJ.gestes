@@ -54,7 +54,7 @@ valeur: Cabinet = CB18
 valeur: Juge = JGB18
 valeur: Date prévue = 2099-01-15
 resultat: fait
-message: Traitements effectués : 3 injonctions pour 2 dossiers, rôles 2026OP00003, 2026OP00004, 2026OP00005 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
+message: Traitements effectués : 3 injonctions pour 2 dossiers, rôles {AN}OP00003, {AN}OP00004, {AN}OP00005 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
 lignes:
 RELANCE GAMMA SARL · SIREN 511 000 403 | 1 exercice à enjoindre · clôture du 31/12/2024 · relance 1 échue | Relance restée sans effet | AFaire | []
 RELANCE SIGMA SARL · SIREN 518 004 404 | 1 exercice à enjoindre · clôture du 31/12/2024 · relance 1 échue | Relance restée sans effet | AFaire | []
@@ -67,9 +67,9 @@ INJ LAMBDA SAS · SIREN 518 006 611 | 1 exercice à enjoindre · clôture du 31/
 INJ MU SA · SIREN 518 006 612 | 1 exercice à enjoindre · clôture du 31/12/2023 · relance 1 échue | Relance restée sans effet | AFaire | []
 INJONCTION BETA SAS · SIREN 511 000 302 | Injonction du {J-30} · reçu le {J-1} | Dépôts papier | AFaire | [0,1,2]
 INJONCTION ALPHA SARL · SIREN 511 000 301 | Injonction du {J-30} · reçu le {J-2} | Dépôts dématérialisés | AFaire | [0,1,2]
-INJ BETA SAS · SIREN 518 006 602 | Injonction du {J+0} · rôle 2026OP00005 · clôture du 31/12/2023 · non régularisée | Injonction à suivre | EnCours | [0,1,2]
-INJ BETA SAS · SIREN 518 006 602 | Injonction du {J+0} · rôle 2026OP00004 · clôture du 31/12/2023 · non régularisée | Injonction à suivre | EnCours | [0,1,2]
-INJ ALPHA SAS · SIREN 518 006 601 | Injonction du {J+0} · rôle 2026OP00003 · clôture du 31/12/2023 · non régularisée | Injonction à suivre | EnCours | [0,1,2]
+INJ BETA SAS · SIREN 518 006 602 | Injonction du {J+0} · rôle {AN}OP00005 · clôture du 31/12/2023 · non régularisée | Injonction à suivre | EnCours | [0,1,2]
+INJ BETA SAS · SIREN 518 006 602 | Injonction du {J+0} · rôle {AN}OP00004 · clôture du 31/12/2023 · non régularisée | Injonction à suivre | EnCours | [0,1,2]
+INJ ALPHA SAS · SIREN 518 006 601 | Injonction du {J+0} · rôle {AN}OP00003 · clôture du 31/12/2023 · non régularisée | Injonction à suivre | EnCours | [0,1,2]
 RELANCE LAMBDA SARL · SIREN 511 000 411 | Injonction du {J-15} · non régularisée | Injonction à suivre | EnCours | [0,1,2]
 INJONCTION ETA SARL · SIREN 511 000 307 | Injonction du {J-30} · non régularisée | Injonction à suivre | EnCours | [0,1,2]
 INJONCTION ZETA SAS · SIREN 511 000 306 | Injonction du {J-30} · non régularisée | Injonction à suivre | EnCours | [0,1,2]
@@ -156,7 +156,7 @@ valeur: Greffier = GRI18
 valeur: Date prévue = 2099-02-16
 valeur: Type du cabinet à créer = L14T2
 resultat: fait
-message: Traitements effectués : 1 injonction pour 1 dossier, rôle 2026OP00006 · cabinet L14T2 du 16/02/2099 à 10:00 (créé) · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
+message: Traitements effectués : 1 injonction pour 1 dossier, rôle {AN}OP00006 · cabinet L14T2 du 16/02/2099 à 10:00 (créé) · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
 controle: SELECT COUNT(*) FROM pcol.Audience WHERE EstAudience = 0 AND DateAudience = '20990216' AND Heure = '10:00' AND Cabinet = 'L14C2' AND TypeAudience = 'L14T2' AND IdJuge = 1800062 AND IdGreffierAssermente = 1800071 => 1
 controle: SELECT COUNT(*) FROM pcol.AppelAffaire AS a JOIN pcol.Audience AS c ON c.Id = a.IdAudience JOIN rcs.Relance AS r ON r.IdInstance = a.IdInstance WHERE r.IdDiligence = 1800665 AND c.DateAudience = '20990216' AND a.TypeClassement = 'CJ' => 1
 controle: SELECT p.PRT_DESIGNATION + '|' + CAST(p.PRT_ID_ADRBS AS varchar(10)) FROM jeu.PartieNommeeV2 AS p JOIN rcs.Relance AS r ON r.IdInstance = p.PRT_ID_INSTN WHERE r.IdDiligence = 1800665 AND p.PRT_QUALIF_PARTIE = 'F' => la SAS INJ EPSILON|1800696
@@ -187,7 +187,7 @@ valeur: Cabinet = CB18
 valeur: Juge = JGB18
 valeur: Date prévue = 2099-01-15
 resultat: fait
-message: Traitements effectués : 1 injonction pour 1 dossier, rôle 2026OP00007 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
+message: Traitements effectués : 1 injonction pour 1 dossier, rôle {AN}OP00007 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
 controle: SELECT p.PRT_DESIGNATION + '|' + CAST(p.PRT_ID_ADRBS AS varchar(10)) + '|' + p.PRT_CIVILITE + '|' + p.PRT_FORME_JURIDIQUE_UTI FROM jeu.PartieNommeeV2 AS p JOIN rcs.Relance AS r ON r.IdInstance = p.PRT_ID_INSTN WHERE r.IdDiligence = 1800666 AND p.PRT_QUALIF_PARTIE = 'F' => la SA INJ ZETA|1800698|PM|D18E
 ---
 # 11. FAIT, en lot sur 4 lignes : l'etablissement referent du defendeur (DestinataireDossierV2.AdresseReferentAsync) comme
@@ -208,7 +208,7 @@ valeur: Cabinet = CB18
 valeur: Juge = JGB18
 valeur: Date prévue = 2099-01-15
 resultat: fait
-message: Traitements effectués : 4 injonctions pour 4 dossiers, rôles 2026OP00008, 2026OP00009, 2026OP00010, 2026OP00011 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
+message: Traitements effectués : 4 injonctions pour 4 dossiers, rôles {AN}OP00008, {AN}OP00009, {AN}OP00010, {AN}OP00011 · Cabinet du 15/01/2099 à 09:30 - JUGEINJ Marc · ordonnance « ORDONNANCE INJONCTION DCA 18 » en file d'édition. Récapitulatif des injonctions enregistré sur le poste.
 controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM jeu.PartieNommeeV2 AS p JOIN rcs.Relance AS r ON r.IdInstance = p.PRT_ID_INSTN WHERE r.IdDiligence = 1800709 AND p.PRT_QUALIF_PARTIE = 'F' => la SA INJ IOTA|1800782
 controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM jeu.PartieNommeeV2 AS p JOIN rcs.Relance AS r ON r.IdInstance = p.PRT_ID_INSTN WHERE r.IdDiligence = 1800710 AND p.PRT_QUALIF_PARTIE = 'F' => la SA INJ KAPPA|1800783
 controle: SELECT p.PRT_DESIGNATION + '|' + ISNULL(CAST(p.PRT_ID_ADRBS AS varchar(20)), 'sans adresse') FROM jeu.PartieNommeeV2 AS p JOIN rcs.Relance AS r ON r.IdInstance = p.PRT_ID_INSTN WHERE r.IdDiligence = 1800711 AND p.PRT_QUALIF_PARTIE = 'F' => la SAS INJ LAMBDA|sans adresse

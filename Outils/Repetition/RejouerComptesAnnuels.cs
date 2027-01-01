@@ -370,6 +370,8 @@ internal static partial class RejouerFormalite
         "DMND_EN_COURS", "DMND_FOCUS", "DMND_INTERROMPU", "NUMERO_SOURCE", "DATE_MODIFICATION",
     ];
 
+    private static readonly System.Text.RegularExpressions.Regex Millesime = new(@"^\d\d-");
+
     /// <summary>Compare les tables, colonne par colonne ; les prix au tarif de leur jour. Rend le nombre d'ecarts.</summary>
     private static async Task<int> ComparerTablesAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, Dictionary<string, object?> ecrite, Table[] tables, DateTime jour, TextWriter sortie)
     {
@@ -380,6 +382,20 @@ internal static partial class RejouerFormalite
         foreach (var t in tables)
         {
             var (avant, apres) = (await LignesAsync(v2, t.V2, t.Ordre, d), await LignesAsync(v3, t.V3, t.Ordre, ecrite));
+            static decimal N(Dictionary<string, object?> x, string c) => x.GetValueOrDefault(c) is { } v and not DBNull ? Convert.ToDecimal(v, CultureInfo.InvariantCulture) : 0;
+            List<Dictionary<string, object?>> bruts2 = [], bruts3 = [];
+            if (t.Nom == "ARTICLE_UTILISE")
+            {
+                // Le meme code deux fois : chaque quantite a la sienne. Le titre lie se compare par son code.
+                static List<Dictionary<string, object?>> Ranger(List<Dictionary<string, object?>> l)
+                {
+                    foreach (var a in l.Where(a => a.ContainsKey("ARTUT_ID_TITRE_LIE")))
+                        a["ARTUT_TITRE"] = l.Find(x => Equals(x["ARTUT_ID_ARTUT"], a["ARTUT_ID_TITRE_LIE"])) is { } titre ? Millesime.Replace(T(titre, "ARTUT_CODE_ARTICLE"), "") : "";
+                    return [.. l.OrderBy(a => T(a, "ARTUT_CODE_ARTICLE"), StringComparer.OrdinalIgnoreCase).ThenBy(a => N(a, "ARTUT_QUANTITE")).ThenBy(a => T(a, "ARTUT_TITRE"), StringComparer.OrdinalIgnoreCase)];
+                }
+                (avant, apres) = (Ranger(avant), Ranger(apres));
+                (bruts2, bruts3) = ([.. avant.Select(a => new Dictionary<string, object?>(a))], [.. apres.Select(a => new Dictionary<string, object?>(a))]);
+            }
             if (t.Nom == "FACTURE")
             {
                 await AuTarifAsync(tarifs, await LignesAsync(v2, "* FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n", "ARTUT_ID_ARTUT", d), avant, jour, vraie: true);
@@ -398,6 +414,8 @@ internal static partial class RejouerFormalite
                 {
                     var (p, q) = (await NormaliserAsync(v2, "dbo", c, avant[i][c], jour), await NormaliserAsync(v3, "v3", c, apres[i][c], DateTime.Today));
                     if (string.Equals(p, q, StringComparison.OrdinalIgnoreCase)) continue;
+                    // Le meme prix des deux cotes, que la comparaison au tarif du jour ne nomme que d'un cote.
+                    if (c is "ARTUT_PRIX_UHT" or "ARTUT_MONTANT_TTC" && bruts2.Count > i && N(bruts2[i], c) == N(bruts3[i], c)) continue;
                     // « le 25/11/2025 » des deux cotes : la relance du jour meme, que la normalisation des dates ne cache que d'un cote.
                     if (avant[i][c] is string ta && apres[i][c] is string tb && ta.Trim().Equals(tb.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
                     // Une date saisie telle quelle (la cloture) est la meme des deux cotes ; une date comptee du geste, autant de jours avant lui.

@@ -3,13 +3,28 @@
 # (jumeau L15CB « Carte banc »).
 texte: Carte ban
 lignes:
-Carte bancaire | code CB · type CB · banque à associer · inactif | Inactifs | EnCours | []
+Carte bancaire | code CB · type CB · banque à associer · inactif · 2 encaissements du 07/02/2024 au {J+0} | Inactifs | EnCours | []
 Carte banc | code L15CB · type CB · banque à associer | Actifs | EnCours | []
 ---
 # « Type » = VI : les virements (le type, pas le code : VIR, pose par le jeu, est de type VI : il y entre).
 critere: Type = VI
 lignes:
 Virement banc | code L15VI · type VI · banque L15LCL · inactif | Inactifs | Validee | []
-Virement suivi (banc 22) | code L22SVI · type VI · banque L22SUIB · inactif | Inactifs | Validee | []
-Virement LCL | code VI · type VI · banque à associer · inactif | Inactifs | EnCours | []
-Virement | code VIR · type VI · banque à associer · inactif | Inactifs | EnCours | []
+Virement suivi (banc 22) | code L22SVI · type VI · banque L22SUIB · inactif · 1 encaissement le {J-5} | Inactifs | Validee | []
+Virement LCL | code VI · type VI · banque à associer · inactif · 1 encaissement le 06/02/2024 | Inactifs | EnCours | []
+Virement | code VIR · type VI · banque à associer · inactif · 2 encaissements du 11/03/2025 au {J+0} | Inactifs | EnCours | []
+---
+# Lot 24 du plan-30d57fd7 (31/12/2026) : le filtre d'etat de RIG v2 2026.6.6 (Tous, Actif, Inactif), croise avec le type. L12TPE, L15CB et
+# L12CB sont actifs ; CB et L22SCB ne le sont pas (jumeaux : le bloc suivant).
+critere: Type = CB
+critere: État = Actif
+lignes:
+Carte (banc 12) | code L12CB · type CB · banque BQ12 · 3 encaissements le {J+0} | Actifs | Validee | []
+Terminal sans banque (banc 12) | code L12TPE · type CB · banque à associer · 1 encaissement le {J+0} | Actifs | EnCours | []
+Carte banc | code L15CB · type CB · banque à associer | Actifs | EnCours | []
+---
+critere: Type = CB
+critere: État = Inactif
+lignes:
+Carte bancaire | code CB · type CB · banque à associer · inactif · 2 encaissements du 07/02/2024 au {J+0} | Inactifs | EnCours | []
+Carte suivi (banc 22) | code L22SCB · type CB · banque L22SUIA · inactif · 1 encaissement le {J-5} | Inactifs | Validee | []
