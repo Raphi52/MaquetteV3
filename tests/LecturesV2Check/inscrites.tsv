@@ -477,18 +477,12 @@ Serveur/Socle/EcransGeneres/ValidationRapideDca.cs	DEMAT_MAJFO_DCA	1	f47dcb74	r�
 Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMAT_DAS	1	plan-30d57fd7 lot 23	règle de RIG v2 portée (lot 23, plan-30d57fd7)
 Serveur/Socle/EcransMain/LectureDocDemat.cs	DEMAT_RSM	1	plan-30d57fd7 lot 23	règle de RIG v2 portée (lot 23, plan-30d57fd7)
 Serveur/Socle/EcransMain/LecturePiecesDossier.cs	DEPOT_RCS_GED_ANNEXES	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
-Serveur/Socle/EcransGeneres/ClientInjonctionDca.cs	ENCAISSEMENT	1	827083df8	lot 23 du plan-30d57fd7 : le payeur de l'injonction
-Serveur/Socle/EcransGeneres/ClientInjonctionDca.cs	FACTURE	1	827083df8	lot 23 du plan-30d57fd7 : le payeur de l'injonction
-Serveur/Socle/EcransGeneres/ClientInjonctionDca.cs	VENTILATION	1	827083df8	lot 23 du plan-30d57fd7 : le payeur de l'injonction
-Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	ARTICLE_UTILISE	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DEMAT_RPJC_ENR	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DEMEURE_RCS	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DESTINATAIRES_EDITIONS_LOT2	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DOCUMENT_DOSSIER	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
-Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	FACTURE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	NOTIFICATION_JUD_XML	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	OODRIVE_DOCUMENT_SIGNE	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
-Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VENTILATION	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VIDIGED_DJ	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VIDIGED_INDEX	3	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	WEB_DEMANDE	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
@@ -496,10 +490,6 @@ Serveur/Socle/EcransGeneres/RelanceSupprimable.cs	DEMANDE_EDITION	3	plan-30d57fd
 Serveur/Socle/EcransGeneres/LecteurCorrections.cs	PARAPHE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/EcrivainCorrections.cs	PARAPHE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	(dynamique)	2	plan-30d57fd7 lot 10	liste des tables v2 encore presentes (sys.tables), pour ne pas effacer une table retiree
-Serveur/Socle/EcransGeneres/RepriseEncaissementV2.cs	ARTICLE_UTILISE	1	plan-30d57fd7 lot 24	la fiche d'un encaissement deja enregistre relit ses ventilations, ses factures et ses articles
-Serveur/Socle/EcransGeneres/RepriseEncaissementV2.cs	ENCAISSEMENT	1	plan-30d57fd7 lot 24	la fiche d'un encaissement deja enregistre relit ses ventilations, ses factures et ses articles
-Serveur/Socle/EcransGeneres/RepriseEncaissementV2.cs	FACTURE	1	plan-30d57fd7 lot 24	la fiche d'un encaissement deja enregistre relit ses ventilations, ses factures et ses articles
-Serveur/Socle/EcransGeneres/RepriseEncaissementV2.cs	VENTILATION	1	plan-30d57fd7 lot 24	la fiche d'un encaissement deja enregistre relit ses ventilations, ses factures et ses articles
 Serveur/Socle/EcransGeneres/GestesGestionCommerciale.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 24	la derniere edition de la facture, pour l'ouvrir
 Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs	PARAMETRE_EDITION	1	plan-30d57fd7 lot 24	copie executoire : ses editions reglees par type de decision
 Serveur/Socle/EcransGeneres/EcrivainConvocations.cs	GED_RIG	1	plan-30d57fd7 lot 24	la copie de l'ordonnance numerisee suit la convocation

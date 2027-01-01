@@ -40,7 +40,7 @@ internal static class RepriseEncaissementV2
         var (origine, ventilation, tropPercu, motif) = await ControlerAsync(geste, source, cible, ct);
         if (origine is null || ventilation is null) return IssueGeste.Refuser(new ChampEnErreur(ParamAffaire, motif!));
 
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var utilisateur = await DemandesRcs.CompteAsync(geste, ct);
         var clientOrigine = ventilation.Client;
         var enAttente = false;
         // Un trop-perçu, ou un encaissement comptabilisé qui n'est pas entre deux clients divers : deux régularisations.
