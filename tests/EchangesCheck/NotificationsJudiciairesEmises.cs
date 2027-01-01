@@ -177,9 +177,9 @@ internal static partial class BancDemat
     /// <summary>Les mêmes lignes données à la V3 : les tables v2 telles quelles, le registre rangé dans son modèle comme le fait l'import.</summary>
     private static async Task RepriseAsync(string cn, string temoin)
     {
-        await Jouer(cn, "DECLARE @s nvarchar(max) = N''; SELECT @s += N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N' NOCHECK CONSTRAINT ALL;' FROM sys.tables WHERE schema_id IN (SCHEMA_ID('rcs'), SCHEMA_ID('ref')); EXEC (@s);");
+        await Jouer(cn, "DECLARE @s nvarchar(max) = N''; SELECT @s += N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N' NOCHECK CONSTRAINT ALL;' FROM sys.tables WHERE schema_id IN (SCHEMA_ID('rcs'), SCHEMA_ID('ref'), SCHEMA_ID('pcol'), SCHEMA_ID('fac'), SCHEMA_ID('edi')); EXEC (@s);");
         await Jouer(cn, "DELETE FROM edi.NotificationGreffe; ALTER TABLE edi.NotificationGreffe NOCHECK CONSTRAINT ALL;");
-        foreach (var t in TablesNotifications.Where(t => t is not "DEMANDE_EDITION")) await PoserAsync(t);
+        foreach (var t in TablesNotifications.Where(t => t is not "DEMANDE_EDITION")) await Jouer(cn, $"DELETE FROM {LiensDuJeu.CibleDe("v2." + t)};");
 
         async Task PoserAsync(string t)
         {
@@ -226,7 +226,8 @@ internal static partial class BancDemat
             INSERT INTO rcs.PatrimoineAffecte (IdDossier, Ordre, Registre, Denomination, LieuRegistre, DateDepotInitial, NumeroDepotInitial, IdV2) SELECT AFFPA_ID_DSRCS, 1, 'RCS', AFFPA_DENOMINATION, AFFPA_LIEU_REGISTRE, AFFPA_DATE_DEPOT_INITIAL, AFFPA_NUM_DEPOT_INITIAL, AFFPA_ID_AFFPA
                 FROM [{temoin}].dbo.AFFECTATION_PATRIMOINE;
             """);
-        await PoserAsync("NOTIFICATION_JUD_XML");   // ses dossiers sont la
+        // Une procedure cherche son non-inscrit en entrant : le registre d'abord, elle ensuite, sa notification la derniere.
+        foreach (var t in TablesNotifications.Where(t => t is not "DEMANDE_EDITION").Append("NOTIFICATION_JUD_XML")) await PoserAsync(t);
         await CopierLignes(PourNet48(cn), cn, "ref.InformationGreffe", "1 = 0");
         await Jouer(cn, $"""
             IF NOT EXISTS (SELECT 1 FROM ref.InformationGreffe)
