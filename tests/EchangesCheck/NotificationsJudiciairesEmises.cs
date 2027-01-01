@@ -13,7 +13,7 @@ using RigV3.Serveur.Socle.Echanges;
 // Les tables de RIG v2 utiles à ces cas sont d'abord recopiées dans une base jetable ; le témoin et la V3 partent de la même copie.
 internal static partial class BancDemat
 {
-    private static readonly string[] TablesNotifications = ["NOTIFICATION_JUD_XML", "PROCEDURE_COLLECTIVE", "EVENEMENT_PROCEDURE", "ETABLISSEMENT_PC", "CODE_EVE_PRO", "DEMANDE", "DEMAT_NOTIF", "FACTURE", "EDI_MOF", "DOSSIER_DEMANDE",
+    private static readonly string[] TablesNotifications = ["PROCEDURE_COLLECTIVE", "EVENEMENT_PROCEDURE", "ETABLISSEMENT_PC", "CODE_EVE_PRO", "DEMANDE", "DEMAT_NOTIF", "FACTURE", "EDI_MOF", "DOSSIER_DEMANDE",
         "DEBITEUR_AUTRE", "DEMANDE_EDITION"];
 
     public static async Task NotificationsJudiciairesAsync(string racine, string sourcesV2, Action<bool, string> exiger, int parSorte)
@@ -27,7 +27,7 @@ internal static partial class BancDemat
         await using var greffeSql = new SqlConnection(cn);
         await communeSql.OpenAsync();
         await greffeSql.OpenAsync();
-        foreach (var t in TablesNotifications.Concat(["GED_RIG", "NOTIFICATION_RCS_XML"])) await CopierStructure(RigDev, cn, "dbo." + t);
+        foreach (var t in TablesNotifications.Concat(["GED_RIG"])) await CopierStructure(RigDev, cn, "dbo." + t);
         await Jouer(cn, "DECLARE @s nvarchar(max) = N''; SELECT @s += N'ALTER SCHEMA v2 TRANSFER dbo.' + QUOTENAME(name) + N';' FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo'); EXEC (@s);");
         await FabriqueesAsync(cn, edi, communeSql, greffeSql, exiger);
         if (Environment.GetEnvironmentVariable("RIGV3_FORMALITES_REFERENCE") != "RIG_DEV") { Console.WriteLine("Notifications judiciaires réelles : non jouées, RIGV3_FORMALITES_REFERENCE=RIG_DEV requis."); return; }
@@ -177,7 +177,10 @@ internal static partial class BancDemat
     private static async Task RepriseAsync(string cn, string temoin)
     {
         await Jouer(cn, "DECLARE @s nvarchar(max) = N''; SELECT @s += N'ALTER TABLE ' + QUOTENAME(SCHEMA_NAME(schema_id)) + N'.' + QUOTENAME(name) + N' NOCHECK CONSTRAINT ALL;' FROM sys.tables WHERE schema_id IN (SCHEMA_ID('rcs'), SCHEMA_ID('ref')); EXEC (@s);");
-        foreach (var t in TablesNotifications.Where(t => t is not "DEMANDE_EDITION"))
+        await Jouer(cn, "DELETE FROM edi.NotificationGreffe; ALTER TABLE edi.NotificationGreffe NOCHECK CONSTRAINT ALL;");
+        foreach (var t in TablesNotifications.Where(t => t is not "DEMANDE_EDITION")) await PoserAsync(t);
+
+        async Task PoserAsync(string t)
         {
             var cible = LiensDuJeu.CibleDe("v2." + t);
             await Jouer(cn, $"""
@@ -222,6 +225,7 @@ internal static partial class BancDemat
             INSERT INTO rcs.PatrimoineAffecte (IdDossier, Ordre, Registre, Denomination, LieuRegistre, DateDepotInitial, NumeroDepotInitial, IdV2) SELECT AFFPA_ID_DSRCS, 1, 'RCS', AFFPA_DENOMINATION, AFFPA_LIEU_REGISTRE, AFFPA_DATE_DEPOT_INITIAL, AFFPA_NUM_DEPOT_INITIAL, AFFPA_ID_AFFPA
                 FROM [{temoin}].dbo.AFFECTATION_PATRIMOINE;
             """);
+        await PoserAsync("NOTIFICATION_JUD_XML");   // ses dossiers sont la
         await CopierLignes(PourNet48(cn), cn, "ref.InformationGreffe", "1 = 0");
         await Jouer(cn, $"""
             IF NOT EXISTS (SELECT 1 FROM ref.InformationGreffe)
@@ -243,7 +247,7 @@ internal static partial class BancDemat
         async Task<string> Preparer() => string.Join(" ", await NotificationsEmises.PreparerAsync(greffe, commune, async ct => { var c = new SqlConnection(edi); await c.OpenAsync(ct); return c; }, Greffe,
             new("0007", "0031"), sortie, 0, () => le, default, _ => Task.FromResult<byte[]?>(Pdf("kbis"))));
         async Task<int> N(string cx, string table) => (int)(await Scalaire(cx, "SELECT COUNT(*) FROM " + table))!;
-        async Task<string> Etat(int id) => (string)(await Scalaire(cn, $"SELECT RTRIM(NTFJUDXML_ETAT_TRAITMENT) FROM v2.NOTIFICATION_JUD_XML WHERE NTFJUDXML_ID_NTFJUDXML = {id}"))!;
+        async Task<string> Etat(int id) => (string)(await Scalaire(cn, $"SELECT RTRIM(NTFJUDXML_ETAT_TRAITMENT) FROM jeu.NotificationJudiciaireV2 WHERE NTFJUDXML_ID_NTFJUDXML = {id}"))!;
         // Les cases sans valeur du jeu fabriqué valent 0 ou vide.
         await Jouer(cn, """
             DECLARE @s nvarchar(max) = N'';
@@ -264,14 +268,12 @@ internal static partial class BancDemat
             INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_CODE_MENTION, R_CODEEVEPRO_NOTIF_GREFFE_EXTERIEUR, R_CODEEVEPRO_AVEC_BODACC) VALUES ('1LJ', 'LJ', 1, 1);
             INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_MOF_ENREGISTRE) VALUES (1, 1, '1LJ', '20260205', 0), (2, 1, '1LJ', '20260206', 1);
             INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_NOM, DMND_ETAT_DEMANDE, DMND_ID_DSRCS) VALUES (1, 'D2600100001', 'PC ESSAI', 'V', 1), (2, 'D2600100002', 'Notification ESSAI', 'V', 1);
-            SET IDENTITY_INSERT v2.NOTIFICATION_JUD_XML ON;
-            INSERT INTO v2.NOTIFICATION_JUD_XML (NTFJUDXML_ID_NTFJUDXML, NTFJUDXML_ID_DMND, NTFJUDXML_ID_EVNPR, NTFJUDXML_ID_PRCLL, NTFJUDXML_ID_DSRCS, NTFJUDXML_CODE_GREFFE, NTFJUDXML_TYPE_NOTIFICATION, NTFJUDXML_TYPE_DESTINATAIRE, NTFJUDXML_CODE_EVE_PRO, NTFJUDXML_TEXTE_NARRATIF, NTFJUDXML_ETAT_TRAITMENT, NTFJUDXML_DATE_GENERATION, NTFJUDXML_ID_NTFJUDXML_SUPPR, NTFJUDXML_ID_EVNPR_SUPPR) VALUES
+            INSERT INTO jeu.NotificationJudiciaireV2 (NTFJUDXML_ID_NTFJUDXML, NTFJUDXML_ID_DMND, NTFJUDXML_ID_EVNPR, NTFJUDXML_ID_PRCLL, NTFJUDXML_ID_DSRCS, NTFJUDXML_CODE_GREFFE, NTFJUDXML_TYPE_NOTIFICATION, NTFJUDXML_TYPE_DESTINATAIRE, NTFJUDXML_CODE_EVE_PRO, NTFJUDXML_TEXTE_NARRATIF, NTFJUDXML_ETAT_TRAITMENT, NTFJUDXML_DATE_GENERATION, NTFJUDXML_ID_NTFJUDXML_SUPPR, NTFJUDXML_ID_EVNPR_SUPPR) VALUES
                 (1, 1, 1, 1, 1, '9101', 'PCL', 'SEC', '1LJ', 'Liquidation', '2', '20260205', NULL, NULL),
                 (2, 1, NULL, 1, 1, '9101', 'PCS', 'SEC', '1LJ', 'Suppression', '2', '20260206', 1, 1);
-            SET IDENTITY_INSERT v2.NOTIFICATION_JUD_XML OFF;
             """);
         exiger(await Preparer() == "" && Directory.GetFiles(sortie).Length == 0 && await Etat(1) == "10" && await Etat(2) == "10", "judiciaire : un évènement supprimé avant l'envoi se clôture avec son annulation, rien ne part");
-        await Jouer(cn, "UPDATE v2.NOTIFICATION_JUD_XML SET NTFJUDXML_ETAT_TRAITMENT = '2', NTFJUDXML_ERREUR = NULL WHERE NTFJUDXML_ID_NTFJUDXML = 1");
+        await Jouer(cn, "UPDATE jeu.NotificationJudiciaireV2 SET NTFJUDXML_ETAT_TRAITMENT = '2', NTFJUDXML_ERREUR = NULL WHERE NTFJUDXML_ID_NTFJUDXML = 1");
         exiger(await Preparer() == "" && Directory.GetFiles(sortie).Length == 0 && await Etat(1) == "2", "judiciaire : tant que la mention d'office n'est pas passée, la notification attend");
         await Jouer(cn, """
             UPDATE jeu.EvenementV2 SET EVNPR_MOF_ENREGISTRE = 1;
@@ -291,7 +293,7 @@ internal static partial class BancDemat
                 "judiciaire : le zip porte le Kbis et la seule lettre du greffe notifié ; Évry à son code d'échange");
         }
         // La suppression arrive après le zip : elle part à son tour, puisque l'autre greffe recevra la première.
-        await Jouer(cn, "UPDATE v2.NOTIFICATION_JUD_XML SET NTFJUDXML_ETAT_TRAITMENT = '2', NTFJUDXML_ERREUR = NULL, NTFJUDXML_ID_EVNPR = NULL WHERE NTFJUDXML_ID_NTFJUDXML = 2");
+        await Jouer(cn, "UPDATE jeu.NotificationJudiciaireV2 SET NTFJUDXML_ETAT_TRAITMENT = '2', NTFJUDXML_ERREUR = NULL, NTFJUDXML_ID_EVNPR = NULL WHERE NTFJUDXML_ID_NTFJUDXML = 2");
         erreur = await Preparer();
         exiger(erreur == "" && Directory.GetFiles(sortie, "*.zip").Length == 2 && await Etat(1) == "2" && await Etat(2) == "2" && await N(edi, "edi.FluxSortant WHERE Reference LIKE '%TypeNotif=PCS;IdGroupNotif=1;%'") == 1, "judiciaire : la suppression d'un évènement déjà préparé part à son tour " + erreur);
         exiger(await Preparer() == "" && Directory.GetFiles(sortie, "*.zip").Length == 2, "judiciaire : pas deux fois la même");
