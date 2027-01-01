@@ -86,15 +86,13 @@ internal static partial class RejouerFormalite
         return compares == 0 ? 2 : ecarts == 0 ? 0 : 4;
     }
 
-    /// <summary>Le seul ecart de texte admis : rejoue apres coup, le releve d'un jour passe se dit « arrete au » ; et la premiere facture du releve porte sa reference, que la maquette de RIG v2
-    /// n'imprime qu'a partir de la deuxieme (17 demandes relues, 01/01/2027).</summary>
+    /// <summary>Le seul ecart de texte admis : rejoue apres coup, le releve d'un jour passe se dit « arrete au ».</summary>
     private static string? ExcuseDuReleve(List<string> perdus, List<string> ajoutes)
     {
         if (perdus.Count > 0) return null;
         var restent = new List<string>(ajoutes);
         var arrete = restent.Contains("arrêté");
         while (arrete && restent.Remove("arrêté")) foreach (var mot in new[] { "Relevé", "partiel", "au", "JOUR" }) restent.Remove(mot);
-        var reference = restent.RemoveAll(m => m is "(9F9)" or "(9RJ9)" or "(9JC9)" or "(9OP9)") == 1;
-        return restent.Count > 0 ? null : string.Join(" ; ", new[] { arrete ? "« arrêté au » : le relevé est rejoué après son jour" : "", reference ? "la référence de la première facture, que RIG v2 n'imprime pas" : "" }.Where(x => x.Length > 0));
+        return arrete && restent.Count == 0 ? "« arrêté au » : le relevé est rejoué après son jour" : null;
     }
 }

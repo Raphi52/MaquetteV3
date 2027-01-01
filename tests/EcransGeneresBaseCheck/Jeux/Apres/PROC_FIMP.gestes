@@ -95,7 +95,7 @@ geste: Agir Lettres de relance
 ids: FIMPF1
 resultat: fait
 contient: niveau de relance augmenté.
-controle: SELECT CONCAT(l.PrixUnitaire, '|', l.TauxTva) FROM fac.LigneFacture AS l WHERE l.Commentaire = 'Frais de relance 3 - facture FIMPF1' => 0.00|20.00
+controle: SELECT CONCAT(l.PrixUnitaire, '|', l.TauxTva) FROM fac.LigneFacture AS l WHERE l.Commentaire = 'Frais de relance 3 - facture FIMPF1' => 0.0000|20.00
 ---
 # 10. « Passer en perte », le choix par défaut (FIMP_MODE_PAIEMENT_PERTE) : FIMPF9 (60 €) est soldée par un encaissement ventilé sur son affaire.
 geste: Agir Passer en perte
@@ -118,3 +118,40 @@ ids: FIMPF99
 resultat: refuse
 message: Aucune facture n'est passée en perte : les lignes en rouge disent pourquoi.
 erreur: ligne FIMPF99 = Cette facture n'existe plus : elle ne peut pas être relancée.
+controle: UPDATE soc.Reglage SET Valeur = 'O', AuteurModif = 'banc', DateModif = GETDATE() WHERE Code = 'FIMP_ENVOI_COURRIEL'; SELECT Valeur FROM soc.Reglage WHERE Code = 'FIMP_ENVOI_COURRIEL' => O
+---
+# LES RELANCES PAR COURRIEL (RelancesParCourriel.cs ; ProducteurLettresEdition.cs de RIG v2 : LireModeleCourriel, PartParCourriel, PreparerLenvoi). Le dernier contrôle
+# de chaque bloc pose le réglage du suivant. Rien n'est envoyé : la file seule est lue.
+# 13. Envoi coché, aucun modèle choisi (« AUCUN ») : refusé avant toute écriture. Jumeau : bloc 15.
+geste: Agir Lettres de relance
+ids: FIMPH1
+resultat: refuse
+message: L'envoi par courriel est coché, mais aucun modèle de courriel n'est choisi.
+controle: UPDATE soc.Reglage SET Valeur = 'RELFACT', AuteurModif = 'banc', DateModif = GETDATE() WHERE Code = 'FIMP_MODEL_EMAIL_DEFAUT'; SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPH1' => 2
+---
+# 14. Un modèle sans expéditeur, et aucun dans les réglages : refusé. Jumeau : bloc 15 (EXPRESSO_RELEVE_MAIL_ENVOI posé).
+geste: Agir Lettres de relance
+ids: FIMPH1
+resultat: refuse
+message: L'envoi par courriel est coché, mais aucune adresse d'expéditeur n'est paramétrée (modèle de courriel, ou EXPRESSO_RELEVE_MAIL_ENVOI).
+controle: INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('EXPRESSO_RELEVE_MAIL_ENVOI', 'Banc', 'compta.banc@amitel.fr'), ('EXPRESSO_RELEVE_MAIL_COPIE', 'Banc', 'a.banc@amitel.fr' + CHAR(13) + CHAR(10) + 'b.banc@amitel.fr'); SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPH1' => 2
+---
+# 15. FIMPH1 (adresse d'Amitel, aucune adresse postale) part par courriel ; FIMPI1 (une des deux adresses hors d'Amitel, serveur d'essai) part sur papier. Les frais par courriel
+#     laissent l'article de courrier (26-TFRBC) ; ceux sur papier le gardent.
+geste: Agir Lettres de relance
+ids: FIMPH1,FIMPI1
+resultat: fait
+contient: 1 par courriel, prête à envoyer.
+controle: SELECT STRING_AGG(CONCAT(h.NumeroFacture, '|', h.ModeEnvoi, '|', ISNULL(h.Courriel, '-'), '|', CASE WHEN h.IdEdition IS NULL THEN '-' ELSE 'lettre' END), ' + ') WITHIN GROUP (ORDER BY h.Id) FROM fac.RelanceFacture AS h WHERE h.NumeroFacture IN ('FIMPH1', 'FIMPI1') => FIMPH1|C|relance.banc@amitel.fr|lettre + FIMPI1|P|-|-
+controle: SELECT STRING_AGG(CONCAT(h.NumeroFacture, '|', l.CodeArticle), ' + ') WITHIN GROUP (ORDER BY h.NumeroFacture, l.CodeArticle) FROM fac.RelanceFacture AS h JOIN fac.LigneFacture AS l ON l.NumeroFacture = h.NumeroFactureFrais WHERE h.NumeroFacture IN ('FIMPH1', 'FIMPI1') => FIMPH1|26-TFRBF + FIMPH1|26-TFREL3 + FIMPI1|26-TFRBC + FIMPI1|26-TFRBF + FIMPI1|26-TFREL3
+controle: SELECT CONCAT(e.DMNED_IMPRESSION, '|', e.DMNED_EMAIL_TYPE, '|', e.DMNED_EMAIL_SUJET, '|', REPLACE(e.DMNED_EMAIL_CORPS, CHAR(13) + CHAR(10), '[retour]'), '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', m.DMEEE_TO, '|', CASE WHEN m.DMEEE_FROM LIKE '%<compta.banc@amitel.fr>' THEN 'de' END, '|', m.DMEEE_COPY_TO, '|', m.DMEEE_CORPS_HTML, '|', m.DMEEE_TYPE) FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE_EDITION_EMAIL AS m ON m.DMEEE_ID_DMNED = e.DMNED_ID_DMNED WHERE e.DMNED_ID_DMNED = (SELECT IdEdition FROM fac.RelanceFacture WHERE NumeroFacture = 'FIMPH1') => 0|RELFACT|Relance facture FIMPH1|Bonjour,<br />[retour]facture FIMPH1.|relance.banc@amitel.fr|relance.banc@amitel.fr|de|a.banc@amitel.fr;b.banc@amitel.fr|1|RELFACT
+controle: SELECT CONCAT(MIN(CAST(e.DMNED_IMPRESSION AS int)), '|', COUNT(m.DMEEE_ID_DMEEE)) FROM v2.DEMANDE_EDITION AS e LEFT JOIN v2.DEMANDE_EDITION_EMAIL AS m ON m.DMEEE_ID_DMNED = e.DMNED_ID_DMNED WHERE e.DMNED_NUM_GROUPE = 'RelanceFacture' AND e.DMNED_LES_NUMEROS LIKE 'FIMPI1%' => 1|0
+controle: UPDATE fac.Facture SET NiveauRelance = 0 WHERE NumeroFacture IN ('FIMPH1', 'FIMPI1'); UPDATE soc.Reglage SET Valeur = 'JAMAIS', AuteurModif = 'banc', DateModif = GETDATE() WHERE Code = 'FIMP_FRAIS_RELANCE_FREQUENCE'; DELETE FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = 'RELFACT'; SELECT 'pret' => pret
+---
+# 16. Sans modèle RELFACT, le courriel du VB6, que l'édition ne nomme pas ; fréquence « JAMAIS » : aucun frais (jumeau : le bloc 3, même niveau, fréquence RELANCE).
+geste: Agir Lettres de relance
+ids: FIMPH1
+resultat: fait
+contient: 1 par courriel, prête à envoyer.
+controle: SELECT CONCAT(h.ModeEnvoi, '|', ISNULL(h.NumeroFactureFrais, '-'), '|', e.DMNED_EMAIL_SUJET, '|', ISNULL(e.DMNED_EMAIL_TYPE, '-'), '|', CASE WHEN e.DMNED_EMAIL_CORPS LIKE '%votre facture FIMPH1 qui%' THEN 'corps' END) FROM fac.RelanceFacture AS h JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = h.IdEdition WHERE h.NumeroFacture = 'FIMPH1' AND h.Niveau = 1 => C|-|Relance : Facture FIMPH1|-|corps
+controle: DELETE FROM soc.Reglage WHERE Code IN ('FIMP_ENVOI_COURRIEL', 'FIMP_MODEL_EMAIL_DEFAUT', 'FIMP_ARTICLES_FRAIS_COURRIER', 'EXPRESSO_RELEVE_MAIL_ENVOI', 'EXPRESSO_RELEVE_MAIL_COPIE'); SELECT 'remis' => remis

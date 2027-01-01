@@ -31,4 +31,31 @@ DELETE FROM soc.Reglage WHERE Code IN (''FIMP_ARTICLES_TITRES_RELANCE'', ''FIMP_
     ''EXPRESSO_MODE_PAIEMENT_PERTE'', ''EXPRESSO_MODE_PAIEMENT_PROFIT'');
 INSERT INTO soc.Reglage (Code, Libelle, Valeur) SELECT v.c, ''Banc EcransGeneresBase lot 25 (plan-30d57fd7)'', v.v FROM (VALUES (''FIMP_ARTICLES_TITRES_RELANCE'', ''26-TFREL1;26-TFREL3''), (''FIMP_FRAIS_RELANCE_FREQUENCE'', ''RELANCE''),
     (''FIMP_JOINDRE_FACTURE'', ''O''), (''FIMP_MODE_PAIEMENT_PERTE'', ''PERTE''), (''EXPRESSO_MODE_PAIEMENT_PERTE'', ''PERTE''), (''EXPRESSO_MODE_PAIEMENT_PROFIT'', ''PROFI'')) AS v (c, v);
+-- Les relances par courriel (blocs 13 a 16) : FIMPH a une adresse Amitel sans adresse postale, FIMPI une adresse hors Amitel et une adresse postale.
+-- Le titre de la 3e relance a une composition : un article de courrier (26-TFRBC) et un article fixe (26-TFRBF).
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb, Email) VALUES
+    (2100606, ''FIMPH'', ''411FIMPH'', ''DIVERS RELANCE H'', ''D'', ''A'', ''ST'', 0, 0, 0, ''relance.banc@amitel.fr''),
+    (2100607, ''FIMPI'', ''411FIMPI'', ''DIVERS RELANCE I'', ''D'', ''A'', ''ST'', 0, 0, 0, ''relance.banc@amitel.fr;client@exemple.fr'');
+INSERT INTO jeu.ClientAdresse (Id, IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES (2100612, 2100607, ''6 PLACE DES RELANCES'', NULL, ''69002'', ''LYON'', 1);
+INSERT INTO jeu.Affaire (Id, CreeLe, Libelle) VALUES (2100707, ''20260101'', ''RELANCE H''), (2100708, ''20260101'', ''RELANCE I'');
+INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdSurete, Nom, CreeLe, ValideeLe, IdDemandeMere, IdAffaire) VALUES
+    (2100809, ''DFIMP0009'', ''V'', ''FIMP'', 0, NULL, ''RELANCE H'', ''20260101'', ''20260101'', NULL, 2100707), (2100810, ''DFIMP0010'', ''V'', ''FIMP'', 0, NULL, ''RELANCE I'', ''20260101'', ''20260101'', NULL, 2100708);
+INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient, MontantTtc, DateFacture, NiveauRelance, DateComptabilisation) VALUES
+    (''FIMPH1'', ''DFIMP0009'', 2100606, 80.00, ''20260105'', 2, ''20260106''), (''FIMPI1'', ''DFIMP0010'', 2100607, 90.00, ''20260105'', 2, ''20260106'');
+INSERT INTO jeu.LigneFacture (Id, IdAffaire, IdClient, NumeroFacture, NumeroDemande, Libelle, PrixUnitaire, Quantite, MontantBodacc, MontantInpi, MontantAutre, TauxTva, MontantTtc) VALUES
+    (2100959, 2100707, 2100606, ''FIMPH1'', ''DFIMP0009'', ''Dépôt'', 66.67, 1, 0, 0, 0, 20, 80.00), (2100960, 2100708, 2100607, ''FIMPI1'', ''DFIMP0010'', ''Dépôt'', 75, 1, 0, 0, 0, 20, 90.00);
+SET IDENTITY_INSERT fac.Article ON;
+INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
+    SELECT v.Id, v.Code, v.Libelle, v.Prix, ''PR'', ''20240501'', ''A'', a.IdGroupeArticle
+    FROM (VALUES (2100974, ''26-TFRBC'', ''Frais postaux de la relance'', 5.00), (2100975, ''26-TFRBF'', ''Frais fixes de la relance'', 40.00)) AS v (Id, Code, Libelle, Prix)
+    CROSS JOIN (SELECT IdGroupeArticle FROM fac.Article WHERE Id = 2603102) AS a;
+SET IDENTITY_INSERT fac.Article OFF;
+UPDATE fac.Article SET TypeArticle = ''TI'' WHERE Id = 2100973;
+INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (2100973, 2100974, 1), (2100973, 2100975, 1);
+-- v2.EMAIL_MODEL et v2.DEMANDE_EDITION_EMAIL : les colonnes de Jeux/PROC_RELCLI.sql, joue avant.
+INSERT INTO v2.EMAIL_MODEL (EMAILMOD_TYPE, EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_CORPS_HTML, EMAILMOD_COPY_TO) VALUES
+    (''RELFACT'', ''Relance facture'', N''Bonjour,'' + CHAR(13) + CHAR(10) + N''facture $$demande.facture.factu_numero_facture.'', '''', 1, '''');
+DELETE FROM soc.Reglage WHERE Code IN (''FIMP_ENVOI_COURRIEL'', ''FIMP_MODEL_EMAIL_DEFAUT'', ''FIMP_ARTICLES_FRAIS_COURRIER'', ''EXPRESSO_RELEVE_MAIL_ENVOI'', ''EXPRESSO_RELEVE_MAIL_COPIE'');
+INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (''FIMP_ENVOI_COURRIEL'', ''Banc EcransGeneresBase lot 25 (plan-30d57fd7)'', ''N''),
+    (''FIMP_MODEL_EMAIL_DEFAUT'', ''Banc EcransGeneresBase lot 25 (plan-30d57fd7)'', ''AUCUN''), (''FIMP_ARTICLES_FRAIS_COURRIER'', ''Banc EcransGeneresBase lot 25 (plan-30d57fd7)'', ''TFRBC;806'');
 ';

@@ -244,9 +244,9 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 Marche("Abaissement", "Chaque facture cochée passe au niveau inférieur (1 vers 0, 2 vers 1, 3 vers 2). Une facture au niveau 0 est refusée " +
                     "en rouge ; les autres sont abaissées. La relance retirée passe à « annulée » dans l'historique, et ses frais encore dus reçoivent un avoir.", false, "Niveau"),
                 Marche("Lettres de relance", "Une demande pour toute la sélection ; pour chaque facture cochée : sa lettre, la facture impayée (FIMP_JOINDRE_FACTURE) " +
-                    "et les factures de frais encore dues, prêtes à imprimer. Les frais de la relance sont facturés si leur titre est coché dans " +
+                    "et les factures de frais encore dues, prêtes à imprimer, ou par courriel si FIMP_ENVOI_COURRIEL = O et si le client a une adresse (modèle FIMP_MODEL_EMAIL_DEFAUT). Les frais de la relance sont facturés si leur titre est coché dans " +
                     "FIMP_ARTICLES_TITRES_RELANCE. Chaque facture passe ensuite au niveau suivant, et la relance entre dans l'historique. Une facture déjà " +
-                    "relancée trois fois, réglée depuis la recherche ou sans adresse est refusée en rouge ; les autres partent.", false,
+                    "relancée trois fois, réglée depuis la recherche ou sans aucune adresse est refusée en rouge ; les autres partent.", false,
                     "Articles par lettre", "Lettres", "Niveau suivant"),
                 Marche("Passage en perte, réédition, historique", "« Passer en perte » solde le reste dû de chaque facture cochée par un encaissement (perte ou profit, " +
                     "par défaut FIMP_MODE_PAIEMENT_PERTE), ventilé sur son affaire. « Rééditer la relance » rouvre les documents de la dernière relance. " +

@@ -46,7 +46,8 @@ internal static class ReleveGestionComptesPc
             var facture = releve.Lignes.Skip(i).TakeWhile(l => l.Facture == premiere.Facture).ToList();
             i += facture.Count;
             decimal?[] total = [facture.Sum(l => l.Ht), facture.Sum(l => l.Tva), facture.Sum(l => l.Bodacc), facture.Sum(l => l.Inpi), facture.Sum(l => l.Autre), facture.Sum(l => l.Debit), facture.Sum(l => l.Credit)];
-            var reference = premiere.Reference.Length > 0 ? $"({premiere.Reference})" : "";
+            // fix-ok: la maquette de RIG v2 n'imprime la référence qu'à partir de la deuxième facture du relevé (17 demandes relues, 01/01/2027) ; même document que lui.
+            var reference = rangees.Exists(r => r.Facture.Length > 0) && premiere.Reference.Length > 0 ? $"({premiere.Reference})" : "";
             if (synthetique || facture.Count == 1)
             {
                 rangees.Add(new Rangee(Jour(premiere.Date), premiere.Facture, premiere.Libelle, premiere.Affectation, total, !synthetique, synthetique ? "" : reference, true, false));

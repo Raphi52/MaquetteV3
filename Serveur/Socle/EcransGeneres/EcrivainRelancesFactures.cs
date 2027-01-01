@@ -35,13 +35,19 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 // LES LETTRES DE RELANCE (« Lettres de relance », lot 40 du plan-0b5d53ce, 09/12/2026) : plus bas, LettresAsync, et son en-tête.
 //
 // PASSAGE EN PERTE, RÉÉDITION, HISTORIQUE, et l'avoir des frais à l'abaissement : lot 25 du plan-30d57fd7 (RIG v2 2026.6.6), plus bas.
-// NON REPRIS (nommés) : l'envoi des lettres par courriel (aucune dans RIG_DEV), les listes imprimées de frmRelFacImp (liste totale, INPI, PE,
+// L'ENVOI PAR COURRIEL (985 relances sur 1 243 de RIG_DEV) : RelancesParCourriel.cs.
+// NON REPRIS (nommés) : les listes imprimées de frmRelFacImp (liste totale, INPI, PE,
 // récapitulatifs, montants).
 // ============================================================
 
 /// <summary>L'écrivain de la liste des factures impayées : ABAISSER le niveau de relance des factures cochées (Agir).</summary>
-internal sealed class EcrivainRelancesFactures : IEcrivainEcran
+internal sealed class EcrivainRelancesFactures : IEcrivainEcran, IEcrivainRegle
 {
+    private bool _production;
+
+    /// <summary>Le serveur est de production (Courriels:Production) : il écrit aux clients ; sinon, seule une adresse d'Amitel reçoit une relance par courriel.</summary>
+    public void Regler(IConfiguration configuration) => _production = Courriels.OptionsCourriels.Lire(configuration).Production;
+
     public string Procedure => "PROC_FIMP";
     public string Ecran => "Relance des factures impayées";
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
@@ -58,7 +64,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Nom switch
     {
         Abaisser => AbaisserAsync(geste, ct),
-        Lettres => LettresAsync(geste, ct),
+        Lettres => LettresAsync(geste, _production, ct),
         Perte => PerteAsync(geste, ct),
         Reediter => ReediterAsync(geste, ct),
         Historique => HistoriqueAsync(geste, ct),
@@ -190,7 +196,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
 
     private sealed record FactureCochee(string Numero, int Affaire, int IdClient, int Niveau, List<string> Lignes);
 
-    private static async Task<IssueGeste> LettresAsync(GesteEnCours geste, CancellationToken ct)
+    private static async Task<IssueGeste> LettresAsync(GesteEnCours geste, bool production, CancellationToken ct)
     {
         var lignes = geste.Demande.Ids;
         if (lignes.Length == 0) return IssueGeste.Refuser(AucuneFacture);
@@ -209,34 +215,40 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
 
         if (!await CampagneRelancesFactures.VerrouAsync(geste, "relance", ct)) return IssueGeste.Refuser(CampagneRelancesFactures.CampagneEnCours);
 
+        // Le modèle et l'expéditeur du courriel, avant toute écriture.
+        var (modele, sansCourriel) = await CampagneRelancesFactures.ModeleCourrielAsync(geste, ct);
+        if (sansCourriel is not null) return IssueGeste.Refuser(sansCourriel);
+
         var refus = new List<ChampEnErreur>();
         var lettres = await DuesAsync(geste, lignes, relance: true, refus, ct);
         void Refuser(FactureCochee f, string message) => refus.AddRange(f.Lignes.Select(l => IssueGeste.Ligne(l, message)));
 
-        // Ce que porte chaque lettre, lu AVANT toute écriture : une lettre sans adresse n'est pas faite (ProducteurLettresEdition.cs).
+        // Ce que porte chaque lettre, lu AVANT toute écriture : une lettre sur papier sans adresse n'est pas faite (ProducteurLettresEdition.cs).
         var contact = await ReglageAsync(geste, "EXPRESSO_LC_CONTACT", ct) ?? "N";
         var colonnesInstance = await EditionsV2.ColonnesAsync(geste, "pcol.Instance", ct);
-        var aFaire = new List<(FactureCochee F, CampagneRelancesFactures.ARelancer R, string Nom, object?[] Ligne)>();
+        var aFaire = new List<(FactureCochee F, CampagneRelancesFactures.ARelancer R, string Nom, object?[] Ligne, CampagneRelancesFactures.Courriel? Courriel)>();
         foreach (var (f, du) in lettres)
         {
             var (_, nom, ligne) = await LigneLettreAsync(geste, f.Numero, f.Niveau, du, maxArticles, contact, colonnesInstance.Contains("NomCourant"), ct);
-            if (LignesAdresse(ligne).Count == 0) { Refuser(f, SansAdresse); continue; }
-            aFaire.Add((f, new CampagneRelancesFactures.ARelancer(f.Numero, f.Affaire, f.IdClient, f.Niveau, du), nom, ligne));
+            var courriel = await CampagneRelancesFactures.CourrielAsync(geste, modele, f.IdClient, f.Numero, production, ct);
+            if (courriel is null && LignesAdresse(ligne).Count == 0) { Refuser(f, SansAdresse); continue; }
+            aFaire.Add((f, new CampagneRelancesFactures.ARelancer(f.Numero, f.Affaire, f.IdClient, f.Niveau, du), nom, ligne, courriel));
         }
         if (aFaire.Count == 0) return IssueGeste.Refuser(AucuneLettre, refus);
 
         // Les frais avant les lettres, qui les annoncent ; une facture dont les frais sont refusés ne part pas.
         var traces = new List<TraceGeste>();
-        var titres = await CampagneRelancesFactures.TitresAsync(geste, ct);
-        var parRelance = string.Equals(await ReglageAsync(geste, "FIMP_FRAIS_RELANCE_FREQUENCE", ct), "RELANCE", StringComparison.OrdinalIgnoreCase);
-        var envois = new List<(FactureCochee F, CampagneRelancesFactures.ARelancer R, string Nom, object?[] Ligne, List<CampagneRelancesFactures.Frais> Frais)>();
-        foreach (var (f, r, nom, ligne) in aFaire)
+        var frequence = await ReglageAsync(geste, "FIMP_FRAIS_RELANCE_FREQUENCE", ct);
+        var titres = await CampagneRelancesFactures.TitresAsync(geste, frequence, ct);
+        var parRelance = string.Equals(frequence, "RELANCE", StringComparison.OrdinalIgnoreCase);
+        var envois = new List<(FactureCochee F, CampagneRelancesFactures.ARelancer R, string Nom, object?[] Ligne, CampagneRelancesFactures.Courriel? Courriel, List<CampagneRelancesFactures.Frais> Frais)>();
+        foreach (var (f, r, nom, ligne, courriel) in aFaire)
         {
-            var (frais, refusFrais, arret, trace) = await CampagneRelancesFactures.FraisAsync(geste, r, titres, parRelance, ct);
+            var (frais, refusFrais, arret, trace) = await CampagneRelancesFactures.FraisAsync(geste, r, titres, parRelance, courriel is not null, ct);
             if (arret is not null) return IssueGeste.Refuser(arret, [.. f.Lignes.Select(l => IssueGeste.Ligne(l, arret)), .. refus]);
             if (refusFrais is not null) { Refuser(f, refusFrais); continue; }
             if (trace is not null) traces.Add(trace);
-            envois.Add((f, r, nom, ligne, frais));
+            envois.Add((f, r, nom, ligne, courriel, frais));
         }
         if (envois.Count == 0) return IssueGeste.Refuser(AucuneLettre, refus);
 
@@ -248,7 +260,10 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
         var compte = await DemandesRcs.CompteAsync(geste, ct);
         var editions = new List<int>();
         var nonJointes = new List<string>();
-        foreach (var (f, r, nom, ligne, frais) in envois)
+        // Une campagne toute par courriel joint ses factures après les lettres ; sur papier, la lettre et ses factures s'impriment à la suite.
+        var apresLesLettres = envois.TrueForAll(e => e.Courriel is not null);
+        var aJoindre = new List<Func<Task>>();
+        foreach (var (f, r, nom, ligne, courriel, frais) in envois)
         {
             object? V(string colonne) => ligne[Array.IndexOf(ColonnesLettre, colonne)];
             string T(string colonne) => Convert.ToString(V(colonne), CultureInfo.InvariantCulture) ?? "";
@@ -257,22 +272,29 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
                 T("REFERENCES_CLIENT").Replace('\r', ' '), (DateTime)V("DATE_FACTURE")!, (decimal)V("TTC_FACTURE")!, r.RestantDu,
                 [.. frais.Select(x => (x.Numero, x.Du))], [.. Enumerable.Range(1, 7).Select(n => T($"LIBELLE_ARTICLE{n}"))], T("ABREGE_CLIEN"), T("CORRESPONDANT")));
             var bloc = string.Join("|", [nom, .. adresse]);
-            var destinataire = await DemandeClotureeV2.TableAsync(geste, "v2.INFO_DESTINATAIRE", ct)
+            var destinataire = courriel is null && await DemandeClotureeV2.TableAsync(geste, "v2.INFO_DESTINATAIRE", ct)
                 ? await GestesGestionCommerciale.DestinataireFactureAsync(geste, f.IdClient, geste.Maintenant, ct) : null;
             Task<int> Deposer(string libelle, string numeros, byte[] document)
-                => CampagneRelancesFactures.DeposerAsync(geste, idDemande, libelle, numeros, document, nom, bloc, destinataire, ct);
+                => courriel is null ? CampagneRelancesFactures.DeposerAsync(geste, idDemande, libelle, numeros, document, nom, bloc, destinataire, ct)
+                    : CampagneRelancesFactures.DeposerCourrielAsync(geste, idDemande, libelle, numeros, document, courriel, ct);
 
-            editions.Add(await Deposer($"Lettre de {CampagneRelancesFactures.Ordinal(r.NiveauAtteint)} relance - facture {f.Numero}", f.Numero, pdf));
+            var lettre = await Deposer($"Lettre de {CampagneRelancesFactures.Ordinal(r.NiveauAtteint)} relance - facture {f.Numero}", f.Numero, pdf);
+            editions.Add(lettre);
             var jointes = frais.Select(x => (x.Numero, Libelle: $"Frais de {CampagneRelancesFactures.Ordinal(x.Niveau)} relance {x.Numero}", Numeros: $"{f.Numero} {x.Numero}"));
             if (joindre) jointes = jointes.Prepend((f.Numero, $"Facture impayée {f.Numero}", f.Numero));
-            foreach (var (numero, libelle, numeros) in jointes)
+            async Task Joindre()
             {
-                var (facture, manque) = await CampagneRelancesFactures.PdfFactureAsync(geste, numero, ct);
-                if (facture is not null) editions.Add(await Deposer(libelle, numeros, facture));
-                else nonJointes.Add($"{numero} ({manque?.TrimEnd('.')})");
+                foreach (var (numero, libelle, numeros) in jointes)
+                {
+                    var (facture, manque) = await CampagneRelancesFactures.PdfFactureAsync(geste, numero, ct);
+                    if (facture is not null) editions.Add(await Deposer(libelle, numeros, facture));
+                    else nonJointes.Add($"{numero} ({manque?.TrimEnd('.')})");
+                }
             }
+            if (apresLesLettres) aJoindre.Add(Joindre);
+            else await Joindre();
 
-            await HistoriserAsync(geste, f, r.NiveauAtteint, numeroDemande, destinataire, frais.Find(x => x.DeCetteRelance)?.Numero, compte, ct);
+            await HistoriserAsync(geste, f, r.NiveauAtteint, numeroDemande, courriel, lettre, destinataire, frais.Find(x => x.DeCetteRelance)?.Numero, compte, ct);
             var ecrites = await geste.EcrireAsync(
                 "UPDATE fac.Facture SET NiveauRelance = @apres WHERE NumeroFacture = @n AND ISNULL(NiveauRelance, 0) = @avant",
                 ct, new SqlParameter("@apres", r.NiveauAtteint), new SqlParameter("@n", f.Numero), new SqlParameter("@avant", f.Niveau));
@@ -281,11 +303,14 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             traces.Add(new TraceGeste("facture", $"la facture {f.Numero}", f.Numero, "a modifie", new { NiveauRelance = f.Niveau },
                 new { NiveauRelance = r.NiveauAtteint, RestantDu = r.RestantDu, Frais = frais.Select(x => x.Numero).ToArray(), Demande = numeroDemande }));
         }
+        foreach (var joindreLesSiennes in aJoindre) await joindreLesSiennes();
         traces.Add(new TraceGeste("demande", $"la demande {numeroDemande}", numeroDemande, "a cree", null, new { Relance = envois.Count, Editions = editions.Count }));
 
         static string S(int n) => n > 1 ? "s" : "";
         var facturees = traces.Count(t => t.Famille == "facture" && t.Verbe == "a cree");
+        var courriels = envois.Count(e => e.Courriel is not null);
         var message = $"{envois.Count} lettre{S(envois.Count)} de relance faite{S(envois.Count)} (demande {numeroDemande}) ; niveau de relance augmenté."
+                    + (courriels > 0 ? $" {courriels} par courriel, prête{S(courriels)} à envoyer." : "")
                     + (facturees > 0 ? $" {facturees} facture{S(facturees)} de frais créée{S(facturees)}." : "")
                     + (nonJointes.Count > 0 ? $" Facture{S(nonJointes.Count)} non jointe{S(nonJointes.Count)} : {string.Join(", ", nonJointes)}." : "")
                     + (refus.Count > 0 ? $" {refus.Count} ligne{S(refus.Count)} en rouge : sans lettre." : "");
@@ -308,8 +333,9 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             .SelectMany(l => l.Split(['\r', '\n', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))];
     }
 
-    /// <summary>La relance dans l'historique (HistoriqueRelances.Enregistrer) : active, papier, son destinataire, ses frais. L'édition reste vide, comme RIG v2 sous pli.</summary>
-    private static async Task HistoriserAsync(GesteEnCours geste, FactureCochee f, int niveau, string demande, int? destinataire, string? frais, int? compte, CancellationToken ct)
+    /// <summary>La relance dans l'historique (HistoriqueRelances.Enregistrer) : active, ses frais ; sous pli, son destinataire et aucune édition ; par courriel, l'adresse et la lettre.</summary>
+    private static async Task HistoriserAsync(GesteEnCours geste, FactureCochee f, int niveau, string demande, CampagneRelancesFactures.Courriel? courriel,
+        int lettre, int? destinataire, string? frais, int? compte, CancellationToken ct)
     {
         string? civilite = null, nom = null, prenom = null;
         await using (var r = await geste.LireAsync("SELECT Civilite, Nom, Prenom FROM fac.ClientNomme WHERE Id = @c", ct, new SqlParameter("@c", f.IdClient)))
@@ -320,7 +346,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran
             }
         await geste.InsererAsync("fac.RelanceFacture", "Id", new Dictionary<string, object?>
         {
-            ["NumeroFacture"] = f.Numero, ["Niveau"] = (byte)niveau, ["Etat"] = "A", ["ModeEnvoi"] = "P", ["RelanceeLe"] = geste.Maintenant, ["IdCompte"] = compte,
+            ["NumeroFacture"] = f.Numero, ["Niveau"] = (byte)niveau, ["Etat"] = "A", ["ModeEnvoi"] = courriel is null ? "P" : "C", ["Courriel"] = courriel?.Adresse, ["IdEdition"] = courriel is null ? null : lettre, ["RelanceeLe"] = geste.Maintenant, ["IdCompte"] = compte,
             ["NumeroDemande"] = demande, ["IdClient"] = f.IdClient, ["EstAutreDestinataire"] = false, ["IdDestinataire"] = destinataire,
             ["Civilite"] = civilite is { Length: > 8 } ? civilite[..8] : civilite, ["Nom"] = nom, ["Prenom"] = prenom, ["NumeroFactureFrais"] = frais,
         }, ct);

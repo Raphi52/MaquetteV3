@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //     « N » (annulee) et fait l'avoir de leurs frais (Etapes/OPE_RESULTATS.cs, ProposerLAvoirDesFrais) ;
 //   - le passage en perte (Metier/PassageEnPerte.cs) : un encaissement du reste du de chaque facture, ventile sur son affaire et son client.
 // Tout est dans la transaction du geste : un refus en cours de route n'ecrit rien (RIG v2 rattrape facture par facture).
-// NON PORTE, nomme : l'envoi par courriel (aucune relance par courriel dans RIG_DEV : toutes partent sous pli), le destinataire de substitution.
+// L'envoi par courriel : RelancesParCourriel.cs. NON PORTE, nomme : le destinataire de substitution.
 // ============================================================
 
 internal static partial class CampagneRelancesFactures
@@ -61,9 +61,11 @@ internal static partial class CampagneRelancesFactures
     /// <summary>Une facture de frais annoncee par la lettre : son niveau et ce qui en reste du. <paramref name="DeCetteRelance"/> : celle que porte l'historique.</summary>
     internal sealed record Frais(string Numero, int Niveau, decimal Du, bool DeCetteRelance);
 
-    /// <summary>Les articles titres coches, par niveau, a la correspondance du jour ; un titre sans tarif ne facture rien (ResoudreLesArticles).</summary>
-    internal static async Task<Dictionary<int, string>> TitresAsync(GesteEnCours geste, CancellationToken ct)
+    /// <summary>Les articles titres coches, par niveau, a la correspondance du jour ; un titre sans tarif ne facture rien (ResoudreLesArticles), ni la
+    /// frequence « JAMAIS », qui est aussi celle d'un greffe sans reglage (OPE_ETATS.cs, FraisDemandes).</summary>
+    internal static async Task<Dictionary<int, string>> TitresAsync(GesteEnCours geste, string? frequence, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(frequence) || string.Equals(frequence, "JAMAIS", StringComparison.OrdinalIgnoreCase)) return [];
         var coches = (await FacturationV2.ReglageAsync(geste, "FIMP_ARTICLES_TITRES_RELANCE", ct) ?? "")
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var titres = new Dictionary<int, string>();
@@ -151,11 +153,15 @@ internal static partial class CampagneRelancesFactures
     /// (<c>Arret</c>).
     /// </summary>
     internal static async Task<(List<Frais> Frais, string? Refus, string? Arret, TraceGeste? Trace)> FraisAsync(GesteEnCours geste, ARelancer f,
-        IReadOnlyDictionary<int, string> titres, bool parRelance, CancellationToken ct)
+        IReadOnlyDictionary<int, string> titres, bool parRelance, bool parCourriel, CancellationToken ct)
     {
         if (await EstUneFactureDeFraisAsync(geste, f.Numero, ct)) return ([], null, null, null);
         var precedents = await PrecedentsAsync(geste, f, ct);
-        if (!titres.TryGetValue(f.NiveauAtteint, out var titre)) return (precedents, null, null, null);
+        if (!titres.TryGetValue(f.NiveauAtteint, out var code)) return (precedents, null, null, null);
+        // fix-ok: le titre des frais, sans prix, garde son taux de TVA (1 867 lignes TFREL sur 1 869 a 20 % dans RIG_DEV, 01/01/2027), contrairement aux titres du tableau de facturation.
+        var article = new FacturationV2.ArticleDemande(code, 1, $"{PrefixeFrais} {f.NiveauAtteint} - facture {f.Numero}") { TauxGarde = true };
+        if (parCourriel) article = await SansCourrierAsync(geste, article, ct);
+        if (article is null) return (precedents, null, null, null);
         if (await DejaFacturesAsync(geste, f, parRelance, ct) is { } deja)
         {
             precedents.RemoveAll(p => string.Equals(p.Numero, deja, StringComparison.OrdinalIgnoreCase));
@@ -164,9 +170,7 @@ internal static partial class CampagneRelancesFactures
                 : (precedents, null, null, null);
         }
         if (await ClientAsync(geste, f.IdClient, ct) is not { } client) return ([], "Le client de cette facture est introuvable : ses frais de relance ne peuvent pas être facturés.", null, null);
-        var commentaire = $"{PrefixeFrais} {f.NiveauAtteint} - facture {f.Numero}";
-        // fix-ok: le titre des frais, sans prix, garde son taux de TVA (1 867 lignes TFREL sur 1 869 a 20 % dans RIG_DEV, 01/01/2027), contrairement aux titres du tableau de facturation.
-        var (p, refus) = await FacturationV2.PreparerAsync(geste, null, "FIMP", [new FacturationV2.ArticleDemande(titre, 1, commentaire) { TauxGarde = true }], geste.Maintenant,
+        var (p, refus) = await FacturationV2.PreparerAsync(geste, null, "FIMP", [article], geste.Maintenant,
             inpi: false, ct, clientPropose: client);
         if (p is null) return ([], "Les frais de relance ne peuvent pas être facturés : " + (refus as IssueGeste.Refus)?.Motif, null, null);
         var (demande, refusDemande) = await DemandeClotureeV2.EcrireAsync(geste, "FIMP", "Frais de relance de la facture N° " + f.Numero, f.Affaire, ct, etat: "V");

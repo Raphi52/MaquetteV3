@@ -87,8 +87,6 @@ internal static partial class RejouerFormalite
                     var (p, q) = (await NormaliserAsync(v2, "dbo", c, histoire[0][c], jour), await NormaliserAsync(v3, "v3", c, ecrite[0][c], DateTime.Today));
                     if (p == q) continue;
                     if (c is "FRLFA_ETAT" or "FRLFA_FACTURE_AVOIR" && T(histoire[0], "FRLFA_ETAT") == "N") sortie.WriteLine($"  EXCUSE FIMP_RELANCE_FACTURE.{c} : relance annulee depuis par un agent");
-                    else if (c is "FRLFA_MODE_ENVOI" && (p, q) is ("C", "P")) sortie.WriteLine($"  EXCUSE FIMP_RELANCE_FACTURE.{c} : V2 « C » (courriel), V3 « P » (papier) : l'envoi par courriel n'est pas repris, ecart nomme");
-                    else if (c is "FRLFA_EMAIL_DESTINATAIRE" && T(histoire[0], "FRLFA_MODE_ENVOI") == "C" && q.Length == 0) sortie.WriteLine($"  EXCUSE FIMP_RELANCE_FACTURE.{c} : l'envoi par courriel n'est pas repris, ecart nomme");
                     else ecarts += Compter(sortie, "FIMP_RELANCE_FACTURE", c, p, q, histoire[0]);
                 }
                 sortie.WriteLine("  FIMP_RELANCE_FACTURE : 1 ligne comparee");
