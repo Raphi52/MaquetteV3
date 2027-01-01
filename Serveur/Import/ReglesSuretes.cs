@@ -164,7 +164,8 @@ public sealed class ReglesSuretes : IReglesImport
                 new(WarrantV2, "WARRAN_ID_WARRAN", "WARRAN_ID_INSCR = INEDT_ID_INSCR"),
             ],
             ColonnesEcartees = EcartsDeListe.Ecarter("INEDT_",
-                ("sa creance est sur la meme ligne, le numero n'a plus d'objet", "ID_CNEND"), (Saisie, "ETAT_INFO"), (Envoi, "ETAT_VAX DATE_MAJ_INFOG DATE_MAJ_INTERG ETAT_TRANSMISSION DATE_MODIF_FLAG_TRANS")),
+                ("sa creance est sur la meme ligne, le numero n'a plus d'objet", "ID_CNEND"), (Saisie, "ETAT_INFO"), (Envoi, "ETAT_VAX DATE_MAJ_INFOG DATE_MAJ_INTERG"),
+                ("son envoi du soir a Experian : rcs.EnvoiExperian le porte (ReglesExperian.cs)", "ETAT_TRANSMISSION DATE_MODIF_FLAG_TRANS")),
         },
         ("TypeSurete", null), ("IdSuretePrecedente", null), ("IdNavire", null), ("Monnaie", null))
         with
@@ -194,18 +195,19 @@ public sealed class ReglesSuretes : IReglesImport
             new(CleDebiteur, "Id"), new("DBEND_ID_INSCR", "IdSurete"), new("", "Qualite", Conversion.Constante("Debiteur")), new("DBEND_NUM_ORDRE", "Ordre"),
             De("IdIdentite", "son nom : l'identite de meme numero V2", CleDebiteur), new("DBEND_ID_ADRBS", "IdAdresse"), new("DBEND_DESIGNATION", "Designation"),
             new("DBEND_NUM_MATRICULE_EMPLOYEUR", "MatriculeEmployeur"), new("DBEND_ID_COPBT", "IdCoproprieteNavire"), new("DBEND_CODE_GREFFE", "CodeGreffe"),
+            // Ce qu'Experian en lit, et qu'aucun ecran ne montre (EDI-228).
+            new("DBEND_ACTIVITE", "Activite"), new("DBEND_CODE_INSEE_NAISS", "CodeInseeNaissance"), new("DBEND_CODE_CHAMBRE_METIER", "ChambreMetiers"), new("DBEND_ID_ADRBS_DOMICILE", "IdAdresseDomicile"),
         ])
         {
             ColonnesEcartees =
             [
                 .. EcartsDeListe.Ecarter("DBEND_", ("son entreprise : c'est la personne de son nom", "ID_RPRTR"), ("la societe emettrice est une partie de l'inscription (Qualite = SocieteEmettrice)", "ID_EMTTR"),
                     ("le numero de son dossier, que sa personne donne (10 459 sur 265 186)", "NUM_GESTION"), ("faux partout (265 186 sur 265 186)", "DATE_NAISS_FORCEE"),
-                    ("precision de l'ancien bordereau, qu'aucun ecran ni etat de la V3 ne lit : l'activite (23 575), la commune de naissance (477), l'adresse du domicile (174), le conjoint (19), la situation (8), " +
-                     "la chambre des metiers (7)", "ACTIVITE CODE_INSEE_NAISS ID_ADRBS_DOMICILE NOM_CONJOINT CODE_SITUATION CODE_CHAMBRE_METIER")),
+                    ("precision de l'ancien bordereau, qu'aucun ecran, etat ni envoi de la V3 ne lit : le conjoint (19), la situation (8)", "NOM_CONJOINT CODE_SITUATION")),
                 ReglesPersonnes.SousAdresse("DBEND_ID_SSADR_X", "DBEND_ID_ADRBS"),
             ],
         },
-        ("IdSurete", null), ("IdIdentite", Debiteur), ("IdAdresse", "ADRESSE_BASE"), ("IdCoproprieteNavire", null));
+        ("IdSurete", null), ("IdIdentite", Debiteur), ("IdAdresse", "ADRESSE_BASE"), ("IdCoproprieteNavire", null), ("IdAdresseDomicile", "ADRESSE_BASE"));
 
     // ------------------------------------------------------------------------------------------------ Le creancier
 
@@ -261,11 +263,16 @@ public sealed class ReglesSuretes : IReglesImport
             new("CREND_FORME_JURIDIQUE_UTI", "FormeJuridique", Conversion.VideEnNull), new("CREND_NUM_SIREN", "SirenDeclare"),
         ], CreanciersConnus);
 
+    /// <summary>Ses cinq champs bout a bout, comme la vue Infogreffe_Segment_PS les joint ; NULL : tous vides.</summary>
+    private const string SuiteDuDomicile = "CASE WHEN CONCAT(dml.DMCEL_LIGNE_ADRESSE_1, dml.DMCEL_LIGNE_ADRESSE_2, dml.DMCEL_CODE_POSTAL, dml.DMCEL_LOCALITE_POSTALE, dml.DMCEL_CEDEX) <> '' THEN " +
+        "CONCAT(dml.DMCEL_LIGNE_ADRESSE_1, ' ', dml.DMCEL_LIGNE_ADRESSE_2, ' ', dml.DMCEL_CODE_POSTAL, ' ', dml.DMCEL_LOCALITE_POSTALE, ' ', dml.DMCEL_CEDEX) END";
+
     private static TableImport Creanciers => ReglesPersonnes.Regle("rcs.PartieSurete", Creancier, new OrigineV2(Creancier, CleCreancier,
         [
             new("CREND_ID_INSCR", "IdSurete"), new("", "Qualite", Conversion.Constante("Creancier")), new("CREND_NUM_ORDRE", "Ordre"), De("IdIdentite", "son nom : l'identite de meme numero V2", CleCreancier),
             new("CREND_ID_ADRBS", "IdAdresse"), new("CREND_RCS_VILLE", "CodeGreffe"), new("CREND_SUBROGE", "EstSubroge"), new("CREND_RESOLUTION", "AvecResolution"),
             De("DomicileElu", "son domicile elu (DOMICILE_ELU)", "dml.DMCEL_TEXTE"), De("IdAdresseDomicileElu", "son domicile elu (DOMICILE_ELU)", "dml.DMCEL_ID_ADRBS"),
+            De("SuiteDomicileElu", "l'adresse recopiee a la suite de son texte, qu'Experian lit (36 040 domiciles d'un ancien logiciel n'ont qu'elle)", SuiteDuDomicile),
         ])
         {
             Jointure = "LEFT JOIN dbo.DOMICILE_ELU AS dml ON dml.DMCEL_ID_DMCEL = CREND_ID_DMCEL",
@@ -274,8 +281,6 @@ public sealed class ReglesSuretes : IReglesImport
                 new("DOMICILE_ELU", "DMCEL_ID_DMCEL", "DMCEL_ID_DMCEL = CREND_ID_DMCEL")
                 {
                     Seules = new("1 = 1", "domicile elu d'aucun creancier (169 sur 56 736)"),
-                    Ecartees = EcartsDeListe.Ecarter("DMCEL_",
-                        ("l'adresse que RIG v2 recopiait a cote de son lien ; 36 040 domiciles d'un ancien logiciel n'ont qu'elle, et aucun ecran ni etat ne l'imprime", "LIGNE_ADRESSE_1 LIGNE_ADRESSE_2 CODE_POSTAL LOCALITE_POSTALE CEDEX")),
                 },
             ],
             ColonnesEcartees =

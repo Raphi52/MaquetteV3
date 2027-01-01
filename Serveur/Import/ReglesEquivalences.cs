@@ -13,6 +13,15 @@ public sealed class ReglesEquivalences : IReglesImport
     /// <summary>« InscriptionsRecues » : les codes des fichiers d'inscriptions et de surveillances recus (Socle/Echanges/InscriptionsRecues.cs), plusieurs separes par « ; ».</summary>
     public const string Inscriptions = "InscriptionsRecues";
 
+    /// <summary>« Experian » : les codes des segments transmis chaque soir (Socle/Echanges/EnvoiExperian.cs).</summary>
+    public const string Experian = "Experian";
+
+    private static readonly (string Table, string Code, string Norme, string Liste)[] DuSoir =
+    [
+        ("PAYS", "R_PAYS_VALEUR", "R_PAYS_PARIS", "ref.Pays"),
+        ("TYPE_BIEN", "R_TYPEBIEN_VALEUR", "R_TYPEBIEN_PARIS", "rcs.TypeBien"),
+    ];
+
     private static readonly (string Table, string Code, string Norme, string Liste)[] Recues =
     [
         ("TYPE_VOIE", "R_TYPEVOIE_VALEUR", "R_TYPEVOIE_INS_M_INS_S", "ref.TypeVoie"),
@@ -37,7 +46,8 @@ public sealed class ReglesEquivalences : IReglesImport
 
     public string Domaine => "edi";
 
-    public IEnumerable<TableImport> Tables => Emises.Select(e => (E: e, Partenaire: Nfeai)).Concat(Recues.Select(e => (E: e, Partenaire: Inscriptions))).Select(x => Regle(x.E, x.Partenaire));
+    public IEnumerable<TableImport> Tables => Emises.Select(e => (E: e, Partenaire: Nfeai)).Concat(Recues.Select(e => (E: e, Partenaire: Inscriptions)))
+        .Concat(DuSoir.Select(e => (E: e, Partenaire: Experian))).Select(x => Regle(x.E, x.Partenaire));
 
     // Une meme liste V2 sert a deux partenaires : l'etiquette (TableV2) les distingue, la source reste la table (OrigineV2).
     private static TableImport Regle((string Table, string Code, string Norme, string Liste) e, string partenaire) => ReglesPersonnes.Regle("edi.EquivalenceCode", partenaire == Nfeai ? e.Table : $"{e.Table} ({partenaire})", new OrigineV2(e.Table, e.Code,
