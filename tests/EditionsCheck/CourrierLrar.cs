@@ -243,6 +243,7 @@ internal static partial class Programme
                 UNION SELECT ELMFS_NUM_DOCUMENT FROM {baseV3}.v2.ELEMENT_FUSION);
             SELECT TOP (0) * INTO v2.GROUPE_IMPRESSION FROM {baseV3}.v2.GROUPE_IMPRESSION;
             SELECT TOP (0) * INTO edi.LettreRecommandee FROM {baseV3}.edi.LettreRecommandee;
+            ALTER TABLE edi.LettreRecommandee ADD DEFAULT 1 FOR EstAvecAccuse, DEFAULT 0 FOR EstCitation;   -- fix-ok: SELECT INTO ne recopie pas les valeurs par defaut d'EDI-024
             SELECT TOP (0) * INTO commun.RIG_PARAMETRE FROM {baseV3}.commun.RIG_PARAMETRE;
             DECLARE @sql nvarchar(max)='';
             SELECT @sql += 'CREATE SYNONYM '+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+' FOR '+QUOTENAME(@db)+'.'+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+';'
