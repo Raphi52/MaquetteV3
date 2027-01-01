@@ -29,7 +29,8 @@ internal static partial class LiensDuJeu
 
     // Une propriete : Vues (LiensDuJeu.cs) la lit pendant que la classe s'initialise.
     private static CarteTable[] DesProcedures => [.. Procedures.Tables, .. Organes.Roles, .. Instances.Tables, .. PartiesInstance.Roles,
-        .. Preventions.Tables, Creance, Preventions.Expert, Preventions.Participant, Banques.DesExpertises, CourriersJudiciaires.Modele];
+        .. Preventions.Tables, Creance, Preventions.Expert, Preventions.Participant, Banques.DesExpertises, CourriersJudiciaires.Modele,
+        Partenaires.NatureDocument, Partenaires.Kbis, Partenaires.Liasse, Partenaires.Destinataire, Partenaires.Avis, Partenaires.Siren, Partenaires.TribunalDigital, .. Registre.Tables.Where(t => t.V2 is "CFE" or "TYPE_LIASSE_CFE"), .. LesAnnonces];
 
     // ------------------------------------------------------------------------------------------------ Une creance (jeu.CreanceNommeeV2, CRNPC_*) et son creancier (jeu.CreancierV2, CREPC_*)
 
@@ -95,10 +96,10 @@ internal static partial class LiensDuJeu
     private static bool EstPersonne(CarteTable t) => t is Organes.Role && t.Colonnes.Any(c => c.V3 == "Civilite");
 
     /// <summary>La ligne ecrite <paramref name="d"/> que le jeu nomme <paramref name="numero"/>.</summary>
-    private static string EstLaLigne(CarteTable t, string d, string numero) => t == Organes.Parquetier ? $"{d}.EstParquet = 1 AND ISNULL({d}.IdV2, {d}.Id) = {numero}" : $"{d}.{Cle(t)} = {numero}";
+    private static string EstLaLigne(CarteTable t, string d, string numero) => LaLigneDeLAnnonce(t, d, numero) is { } annonce ? annonce : t == Organes.Parquetier ? $"{d}.EstParquet = 1 AND ISNULL({d}.IdV2, {d}.Id) = {numero}" : $"{d}.{Cle(t)} = {numero}";
 
     /// <summary>Les colonnes de la table du role que la carte ne nomme pas : sa sorte, son identite, son numero V2.</summary>
-    private static (string V3, string Valeur)[] EnPlus(CarteTable t) => t == Banques.DesExpertises ? [("Id", $"i.{t.CleV2}"), ("IdV2", $"i.{t.CleV2}"), ("TableV2", $"N'{t.V2}'"), ("Usage", "N'Expertise'")] : t is not Organes.Role r ? [] :
+    private static (string V3, string Valeur)[] EnPlus(CarteTable t) => EstAnnonce(t) ? EnPlusDeLAnnonce(t) : t == Banques.DesExpertises ? [("Id", $"i.{t.CleV2}"), ("IdV2", $"i.{t.CleV2}"), ("TableV2", $"N'{t.V2}'"), ("Usage", "N'Expertise'")] : t is not Organes.Role r ? [] :
     [
         ("IdV2", $"i.{t.CleV2}"),
         .. EstPersonne(t) ? [("IdIdentite", "CAST(NULL AS int)")] : Array.Empty<(string, string)>(),
@@ -124,6 +125,9 @@ internal static partial class LiensDuJeu
             $"INSERT INTO {c.Liste} (Code, EstActif) SELECT DISTINCT l.{c.Colonne}, 0 FROM {l} AS l WHERE l.{c.Colonne} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {c.Liste} AS c WHERE c.Code = l.{c.Colonne});"));
         // Une partie rejoint l'entreprise qu'elle nomme, sinon la partie habituelle dont elle vient, comme a l'import : elle y ajoute son nom, qui n'est pas le nom courant.
         var (personne, seule, reunie) = t == PartiesInstance.Partie ? ("ISNULL(IdPersonne, IdIdentite)", " AND IdPersonne IS NULL", ", IdPersonne = ISNULL(l.IdPersonne, i.IdPersonne)") : ("IdIdentite", "", "");
+        // Une ligne sans nom n'existe que reprise de RIG v2 (CK_Identite_Nommee) : elle dit sa table, comme a l'import.
+        var dits = noms.Where(c => c.Colonne is "Denomination" or "Patronyme").Select(c => $"{c.Lue} IS NULL").ToArray();
+        var origine = dits.Length == 0 ? "NULL" : $"CASE WHEN {string.Join(" AND ", dits)} THEN N'{t.V2}' END";
         var nature = PartiesInstance.Roles.Contains(t) || t.V2 is "CREANCE_PC" or "EXPERT" or "PARTICIPANT" ? "CASE WHEN Civilite IN ('MR', 'MME', 'MLLE', 'ME') THEN N'Physique' ELSE N'Morale' END" : t.Colonnes.Any(c => c.V3 == "Patronyme") ? "N'Physique'" : "N'Morale'";
         return $"""
             {(t == PartiesInstance.Partie ? "SELECT * INTO #avocats FROM #lPartieNommee;" : "")}
@@ -138,7 +142,7 @@ internal static partial class LiensDuJeu
             INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) SELECT IdIdentite, {nature}, 0 FROM {l} WHERE IdIdentite < @avant{seule};
             SET IDENTITY_INSERT rcs.Personne OFF;
             SET IDENTITY_INSERT rcs.Identite ON;
-            INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, {string.Join(", ", noms.Select(c => c.Colonne))}) SELECT IdIdentite, {personne}, IIF(IdIdentite = {personne}, 1, 0), {string.Join(", ", noms.Select(c => c.Lue))} FROM {l} WHERE IdIdentite < @avant;
+            INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, TableV2, {string.Join(", ", noms.Select(c => c.Colonne))}) SELECT IdIdentite, {personne}, IIF(IdIdentite = {personne}, 1, 0), {origine}, {string.Join(", ", noms.Select(c => c.Lue))} FROM {l} WHERE IdIdentite < @avant;
             SET IDENTITY_INSERT rcs.Identite OFF;
             """;
     }

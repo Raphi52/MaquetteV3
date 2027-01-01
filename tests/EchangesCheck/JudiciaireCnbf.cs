@@ -107,16 +107,16 @@ internal static partial class BancJudiciaire
             await tx.CommitAsync();
             return refus;
         }
-        static string Lignes(string schema) => $"SELECT t.DETD_ID_DMNED i, t.DETD_SIREN s, t.DETD_IDENUM_ID g, t.DETD_CNBF c, t.DETD_IS_TD_CNBF j, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM {schema}.DEMANDE_EDITION_TRIBUNAL_DIGITAL t JOIN {schema}.DEMANDE_EDITION e ON e.DMNED_ID_DMNED = t.DETD_ID_DMNED WHERE ";
+        static string Lignes(string destinees, string schema) => $"SELECT t.DETD_ID_DMNED i, t.DETD_SIREN s, t.DETD_IDENUM_ID g, t.DETD_CNBF c, t.DETD_IS_TD_CNBF j, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM {destinees} t JOIN {schema}.DEMANDE_EDITION e ON e.DMNED_ID_DMNED = t.DETD_ID_DMNED WHERE ";
         var (memes, total, refuses) = (0, 0, new List<string>());
         foreach (var (nom, rig) in new[] { ("RIG_DEV", b.Rig), ("RIG_RECETTE", recette) })
         {
             var source = new Banc(rig, b.Commune, b.Greffe, b.ChaineCommune, b.ChaineGreffe, b.Dossier);
-            var v2 = await Lire(rig, Lignes("dbo") + "t.DETD_CNBF IS NOT NULL ORDER BY 1");
+            var v2 = await Lire(rig, Lignes("dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL", "dbo") + "t.DETD_CNBF IS NOT NULL ORDER BY 1");
             var editions = string.Join(",", v2.Select(l => l["i"]));
             async Task Neuve(string table, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{table}') IS NOT NULL DROP TABLE v2.{table}"); await Copier(source, sql, "v2." + table); }
             await Neuve("DEMANDE_EDITION", $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions})");
-            await Neuve("DEMANDE_EDITION_TRIBUNAL_DIGITAL", "SELECT TOP (0) * FROM dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL");
+            await Lire(b.Greffe, "DELETE FROM edi.EnvoiTribunalDigital");
             await Neuve("TRIBUNAL_DIGITAL_NATURE_DOC", "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC");
             await Neuve("MANDATAIRE", $"SELECT * FROM dbo.MANDATAIRE WHERE CONVERT(varchar(12), MNDTR_ID_MNDTR) IN (SELECT DMNED_VALEUR_ID_DESTINATAIRE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions}))");
             await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL, DMNED_MODE_ENVOI = DMNED_MODE_ENVOI & ~256");
@@ -125,21 +125,21 @@ internal static partial class BancJudiciaire
                 total++;
                 // Meme sans compte IDENUM : le CNBF suffit.
                 if (await Cocher((int)l["i"]!, T(l["n"])) is { } refus) { refuses.Add($"{nom} {l["i"]} : {refus}"); continue; }
-                var v3 = (await Lire(b.Greffe, Lignes("v2") + "t.DETD_ID_DMNED = @i", ("@i", l["i"])))[0];
+                var v3 = (await Lire(b.Greffe, Lignes("jeu.EnvoiTribunalDigitalV2", "v2") + "t.DETD_ID_DMNED = @i", ("@i", l["i"])))[0];
                 var differents = l.Keys.Where(k => !Memes(l[k], v3[k])).ToList();
                 if (differents.Count == 0) memes++; else refuses.Add($"{nom} {l["i"]} : {string.Join(", ", differents)}");
             }
             if (nom != "RIG_RECETTE") continue;
             // --- D. Les refus : ni l'un ni l'autre, l'un en panne.
             var (id, nature) = ((int)v2[0]["i"]!, T(v2[0]["n"]));
-            async Task Decocher() => await Lire(b.Greffe, "DELETE FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL; UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL");
+            async Task Decocher() => await Lire(b.Greffe, "DELETE FROM edi.EnvoiTribunalDigital; UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL");
             await Decocher();
             faux.Repondre = requete => requete.Contains("keycloak", StringComparison.Ordinal) ? (200, """{"access_token":"J","expires_in":3600}""") : requete.StartsWith("GET", StringComparison.Ordinal) ? (503, "{}") : (200, """{"acquitement":{"statut":"1000"},"reponse":{"sirens":[],"personnes":[]}}""");
             var dit2 = await Cocher(id, nature) ?? "";
-            Exiger(dit2.Contains("n'a pas de compte", StringComparison.Ordinal) && dit2.Contains("HTTP 503", StringComparison.Ordinal) && (await Lire(b.Greffe, "SELECT 1 x FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL")).Count == 0, "annuaire des avocats en panne et aucun compte IDENUM : refusé, les deux motifs sont dits, rien d'écrit");
+            Exiger(dit2.Contains("n'a pas de compte", StringComparison.Ordinal) && dit2.Contains("HTTP 503", StringComparison.Ordinal) && (await Lire(b.Greffe, "SELECT 1 x FROM edi.EnvoiTribunalDigital")).Count == 0, "annuaire des avocats en panne et aucun compte IDENUM : refusé, les deux motifs sont dits, rien d'écrit");
             faux.Repondre = requete => requete.Contains("keycloak", StringComparison.Ordinal) ? (500, "{}") : (200, "{\"acquitement\":{\"statut\":\"1000\"},\"reponse\":{\"sirens\":[{\"siren\":\"" + T(v2[0]["s"]) + "\",\"has_user_account\":true}],\"personnes\":[]}}");
             AnnuaireCnbf.OublierJetons();
-            Exiger(await Cocher(id, nature) is null && (await Lire(b.Greffe, "SELECT DETD_CNBF c, DETD_IS_TD_CNBF j FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL"))[0] is var ligne && T(ligne["c"]) == T(v2[0]["c"]) && ligne["j"] is null, "annuaire des avocats en panne, compte IDENUM trouvé : destiné, « joignable par CNBF » reste inconnu");
+            Exiger(await Cocher(id, nature) is null && (await Lire(b.Greffe, "SELECT NumeroCnbf c, EstParCnbf j FROM edi.EnvoiTribunalDigital"))[0] is var ligne && T(ligne["c"]) == T(v2[0]["c"]) && ligne["j"] is null, "annuaire des avocats en panne, compte IDENUM trouvé : destiné, « joignable par CNBF » reste inconnu");
         }
         Exiger(total >= 17 && memes == total, $"{memes}/{total} lignes de RIG_DEV et RIG_RECETTE refaites comme RIG v2 : SIREN, IDENUM, CNBF, joignable, nature, mode d'envoi{(refuses.Count == 0 ? "" : " ; " + string.Join(" ; ", refuses.Take(6)))}");
 

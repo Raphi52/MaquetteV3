@@ -478,12 +478,12 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
             || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var edition)
             || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var relance)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT i.NumeroRole AS INSTN_NUM_ROLE, l.LRARI_TYPE_DATE, s.Id AS IdDossier, s.NumeroGestion, i.NumeroSource AS INSTN_NUMERO_SOURCE, i.NatureAffaire AS INSTN_NATURE_AFFAIRE,
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, l.TypeRetour AS LRARI_TYPE_DATE, s.Id AS IdDossier, s.NumeroGestion, i.NumeroSource AS INSTN_NUMERO_SOURCE, i.NatureAffaire AS INSTN_NATURE_AFFAIRE,
                    i.NatureParticuliere AS INSTN_NAT_AFF_PART, i.TypeActeProcedure AS INSTN_CODE_ACTE_PROCE, i.IdAffaire AS INSTN_ID_AFFRE, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.NomCourant AS INSTN_NOM_COURANT,
                    i.NumeroRepertoire AS INSTN_NUM_REP_GENERAL, CONVERT(bit, ISNULL(p.EstTarifee, 0)) AS Tarifer
             FROM pcol.Instance AS i WITH (UPDLOCK, HOLDLOCK)
             JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED = @edition
-            JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
+            JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR AND l.TypeLettre IS NOT NULL
             LEFT JOIN rcs.Relance AS rr ON rr.Id = @relance
             LEFT JOIN rcs.Diligence AS g ON g.Id = rr.IdDiligence
             LEFT JOIN rcs.ParametreDiligence AS p ON p.Id = g.IdParametreDiligence

@@ -2469,7 +2469,7 @@ internal sealed class EcrivainLcFournisseurs : IEcrivainEcran
         var lignesEtat = new List<string>();
         var n = numero;
         var traces = new List<TraceGeste>();
-        var bodacc = await DemandeClotureeV2.TableAsync(geste, "v2.BODACC_PAIEMENT", ct);
+        var bodacc = await DemandeClotureeV2.TableAsync(geste, "edi.PaiementAnnonce", ct);
         foreach (var l in lues)
         {
             lignesEtat.Add($"({l.Id}, '{Sql(l.Nom)}', '{Sql(l.Adresse)}', '{Sql(l.Libelle)}', '{Sql(l.Reference)}', '{n} ', '{Sql(l.Montant.ToString("# ### ###.00", ComptaGenerale.Francais).Trim())}', " +
@@ -2478,7 +2478,7 @@ internal sealed class EcrivainLcFournisseurs : IEcrivainEcran
             await geste.EcrireAsync($"UPDATE fac.LigneEcriture SET LettreChequeEditeeLe = @d{(reporter ? ", Reference = @ref" : "")} WHERE Id = @id", ct,
                 new SqlParameter("@d", geste.Maintenant.Date), new SqlParameter("@ref", $"CH N°{n}"), new SqlParameter("@id", l.Id));
             if (bodacc)
-                await geste.EcrireAsync("UPDATE v2.BODACC_PAIEMENT SET BODPA_NUM_TITRE = @t WHERE BODPA_NUMERO_PIECE = @p AND BODPA_DATE_PAIEMENT = @d", ct,
+                await geste.EcrireAsync("UPDATE edi.PaiementAnnonce SET NumeroTitre = @t WHERE NumeroPiece = @p AND PayeLe = @d", ct,
                     new SqlParameter("@t", n.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@p", l.Piece), new SqlParameter("@d", l.Date.Date));
             traces.Add(new TraceGeste("facture", $"la lettre-chèque n° {n} de {l.Nom}", l.Id.ToString(CultureInfo.InvariantCulture), "a valide", null,
                 new { Numero = n, l.Montant, Fournisseur = l.Code, Reference = reporter ? $"CH N°{n}" : l.Reference }));

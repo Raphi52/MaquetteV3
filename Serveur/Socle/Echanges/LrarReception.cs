@@ -163,7 +163,7 @@ public static partial class RetoursLrar
     }
 
     // _CreerStatutLivraisonSiManquant : une attestation de distribution vaut statut « LIVCFM » quand le dernier statut du pli n'est pas de sa
-    // famille. La piece se reconnait a son nom (« RR_ »). La V2 l'ajoute au centre, d'ou il revient en LRAR_DEMAT ; la V3 ecrit directement cette ligne, aux memes valeurs
+    // famille. La piece se reconnait a son nom (« RR_ »). La V2 l'ajoute au centre, d'ou il revient avec les statuts ; la V3 ecrit directement cette ligne, aux memes valeurs
     // (SuiviEnveloppe.CreateSuiviEnveloppe : depot, changement et enregistrement a la date de remise, site AMITEL).
     private static async Task StatutLivreAsync(SqlConnection plieuse, SqlConnection bg, SqlTransaction tx, int enveloppe, string numero, DateTime remise, DateTime maintenant, CancellationToken ct)
     {
@@ -180,15 +180,6 @@ public static partial class RetoursLrar
         }
         if (remise.Year < 2024) remise = maintenant;
         if (await DematExisteAsync(bg, tx, numero, "LIVCFM", remise.Date, ct)) return;
-        await using var cmd = new SqlCommand("""
-            INSERT INTO v2.LRAR_DEMAT (LRDMT_DATE_DEPOT, LRDMT_CODE_STATUT, LRDMT_DATE_HEURE_CHANGEMENT_STATUT, LRDMT_SITE_CHANGEMENT_STATUT,
-                LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL, LRDMT_DATE_HEURE_CREA_RIG, LRDMT_ETAT_TRAITEMENT, LRDMT_NUM_LRAR)
-            VALUES (@jour, 'LIVCFM', @le, 'AMITEL', @le, @crea, 1, @n);
-            """, bg, tx);
-        cmd.Parameters.Add(new SqlParameter("@jour", SqlDbType.DateTime) { Value = remise.Date });
-        cmd.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = remise });
-        cmd.Parameters.Add(new SqlParameter("@crea", SqlDbType.DateTime) { Value = maintenant });
-        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = numero });
-        await cmd.ExecuteNonQueryAsync(ct);
+        await EcrireStatutAsync(bg, tx, numero, "LIVCFM", remise.Date, remise, "AMITEL", remise, maintenant, ct);
     }
 }

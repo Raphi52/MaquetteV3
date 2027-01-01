@@ -16,7 +16,7 @@ controle: SELECT CONCAT(a.NumeroVoie, ' ', a.NomVoie, ' ', a.CodePostal) FROM rc
 controle: SELECT NomCommercial FROM rcs.Etablissement WHERE IdDossier = 9030101 AND TypeAdresse = 'EPP' AND EstSupprime = 0 => LA MERCERIE
 controle: SELECT STRING_AGG(RTRIM(v.TypeEvenement), ',') WITHIN GROUP (ORDER BY v.Ordre) FROM rcs.EvenementRegistre AS v JOIN rcs.DemandeLiee AS d ON d.IdAction = v.IdAction WHERE d.Id = 9030101 => DOMI,NOCOP
 controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2690301001' => 26-RCMPP,26-43,831
-controle: SELECT b.BDCCR_TYPE_BODACC FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc WHERE d.Id = 9030101 => B0001
+controle: SELECT b.BDCCR_TYPE_BODACC FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN jeu.AnnonceV2 AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc WHERE d.Id = 9030101 => B0001
 ---
 # Un micro-entrepreneur arrête pour un temps : le dossier est en sommeil, son établissement reste ouvert, rien n'est facturé.
 geste: Creer
@@ -54,7 +54,7 @@ valeur: Facturation › Client à facturer = L11DEPOT
 resultat: fait
 controle: SELECT REPLACE(REPLACE(m.Texte, CHAR(13), ''), CHAR(10), '/') FROM rcs.Mention AS m JOIN rcs.DemandeLiee AS d ON d.IdAction = m.IdAction WHERE d.Id = 9030106 AND m.TypeMention = 'MDAP' => Modification d'une déclaration d'affectation du patrimoine :/Dénomination : LES LAINES DE LUCIE/à compter du 20/11/2026
 controle: SELECT STRING_AGG(CodeArticle, ',') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE NumeroDemande = 'D2690301006' => 26-RCMPP,26-43,26-65,831
-controle: SELECT CASE WHEN x.BDCRCX_DESCRIPTIF LIKE '%Modification du nom d''usage.%' THEN 'dit' ELSE 'tu' END FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9030106 => dit
+controle: SELECT CASE WHEN x.BDCRCX_DESCRIPTIF LIKE '%Modification du nom d''usage.%' THEN 'dit' ELSE 'tu' END FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN jeu.AnnonceV2 AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN jeu.AnnonceContenuV2 AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE d.Id = 9030106 => dit
 ---
 # Sans patrimoine affecté au dossier, il n'y a pas de déclaration à modifier.
 geste: Creer

@@ -10,7 +10,7 @@ valeur: Événement › Code événement = D15PUB
 valeur: Événement › Date = 2026-11-23
 resultat: fait
 contient: Publicité JAL P0004 à envoyer (AGD, envoi le {J+0}).
-controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_PUBLICITE), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML)) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' AND CONVERT(date, e.EVNPR_DATE) = '20261123' => 1|JAL|P0004|AGD|1|1
+controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_PUBLICITE), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML)) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' AND CONVERT(date, e.EVNPR_DATE) = '20261123' => 1|JAL|P0004|AGD|1|1
 ---
 # 2. Jumeau refuse : un journal JAL inactif (ES) saisi : le champ passe en rouge, rien n'est ecrit.
 geste: Creer

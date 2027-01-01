@@ -45,7 +45,7 @@ public static class TemoinPlieuse
             var ed = new DemandeEdition(r);
             ed.Demande.DemandesEdition.Add(ed);
         }
-        foreach (var r in Lire("SELECT * FROM v2.LRAR_INFOS"))
+        foreach (var r in Lire("SELECT * FROM jeu.LettreSuivieV2"))
         {
             var n = (string)r["LRARI_NUM_LRAR"];
             Lettres[n] = new LrarInfo(n) { LRARI_ID_ENVELOPPE = new(r["LRARI_ID_ENVELOPPE"]) };

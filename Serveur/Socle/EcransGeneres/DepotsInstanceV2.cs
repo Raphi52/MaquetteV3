@@ -149,7 +149,7 @@ internal static class DepotsInstanceV2
         foreach (var (entite, nature, table, id, numero) in new[]
                  {
                      ("DEPOT_PC", DemandesRcs.DepotProcedure, "pcol.DepotProcedure", "Id", "NumeroSource"), ("EVT_PROC", DemandesRcs.Evenement, "pcol.Evenement", "Id", "NumeroSource"),
-                     ("BODACC", DemandesRcs.AnnonceBodacc, "v2.BODACC", "BDCCR_ID_BDCRC", "BDCCR_NUMERO_SOURCE"), ("PUBLICITE", DemandesRcs.AnnonceJournal, "v2.PUBLICITE", "PBLCT_ID_PBLCT", "PBLCT_NUMERO_SOURCE"),
+                     ("BODACC", DemandesRcs.AnnonceBodacc, "edi.Annonce", "Id", "GuidDocument"), ("PUBLICITE", DemandesRcs.AnnonceJournal, "edi.Annonce", "Id", "GuidDocument"),
                  })
         {
             if (await EditionsV2.ColonnesAsync(geste, table, ct) is var col && !(col.Contains(numero) && col.Contains(id))) continue;

@@ -136,7 +136,7 @@ internal static class EditionsALaDemande
     internal sealed record Annonce(int Id, int Action, int? Dossier, int? NonInscrit, string Indicatif, string Designation);
 
     /// <summary>Les annonces dont RIG v2 edite le certificat : une vente (« A0107 » ou « A000… »), parue (etat 5, ou 10 pour un confirmatif), rattachee a une action (BodaccEdiEntrant._AvisPublie).</summary>
-    internal const string EstAEditer = "(b.BDCCR_TYPE_BODACC = 'A0107' OR b.BDCCR_TYPE_BODACC LIKE 'A000%') AND b.BDCCR_ETAT_BODACC IN ('5', '10')";
+    internal const string EstAEditer = "(b.TypeAnnonce = 'A0107' OR b.TypeAnnonce LIKE 'A000%') AND b.Support = N'Bodacc' AND b.Etat IN ('5', '10')";
 
     internal static async Task<Annonce?> AnnonceAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
@@ -144,8 +144,8 @@ internal static class EditionsALaDemande
         int? dossier, nonInscrit;
         string indicatif;
         await using (var r = await geste.LireAsync($"""
-            SELECT TOP (1) a.Id, a.IdDossier, a.IdNonInscrit, d.NumeroGestion, n.Numero FROM v2.BODACC AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.BDCCR_ID_BDCRC
-            LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit WHERE b.BDCCR_ID_BDCRC = @b AND {EstAEditer} ORDER BY a.Id
+            SELECT TOP (1) a.Id, a.IdDossier, a.IdNonInscrit, d.NumeroGestion, n.Numero FROM edi.Annonce AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.Id
+            LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit WHERE b.Id = @b AND {EstAEditer} ORDER BY a.Id
             """, ct, new SqlParameter("@b", id)))
         {
             if (!await r.ReadAsync(ct)) return null;

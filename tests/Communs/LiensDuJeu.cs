@@ -26,13 +26,14 @@ namespace RigV3.Bancs;
 /// l'arrivee qu'une demande nomme sans que le jeu les ait posees entrent vides, comme son type ; le jeu qui les pose ensuite les complete. LE DEMANDEUR (EXPRIMER) est a la demande : jeu.Demande, ou jeu.DemandeurV2.
 /// UNE PROCEDURE COLLECTIVE, ses evenements, ses etats et leurs listes de codes (lot 20, 29/12/2026) : LiensDuJeu.Procedures.cs.
 /// UN JUGE, UN PARQUETIER, UN MANDATAIRE, et qui est nomme dans une procedure (lot 30, 30/12/2026) : LiensDuJeu.Organes.cs. UN CLIENT, son adresse, un payeur (lot 23) : LiensDuJeu.Clients.cs. UNE FACTURE, UN ENCAISSEMENT (lot 7) : LiensDuJeu.Factures.cs.
+/// UNE LETTRE RECOMMANDEE (lot 24, 01/01/2027) : LiensDuJeu.Recommandes.cs. UNE COMMANDE WEB : LiensDuJeu.CommandesWeb.cs.
 /// </summary>
 internal static partial class LiensDuJeu
 {
     private const string Suspendre = """
         DECLARE @s nvarchar(max) = N'';
         SELECT @s += N'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(object_id)) + N'.' + QUOTENAME(name) + N' NOCHECK CONSTRAINT ALL;' FROM sys.tables AS t
-        WHERE SCHEMA_NAME(schema_id) IN (N'rcs', N'pcol', N'fac') AND EXISTS (SELECT 1 FROM sys.foreign_keys AS k WHERE k.parent_object_id = t.object_id);
+        WHERE SCHEMA_NAME(schema_id) IN (N'rcs', N'pcol', N'fac', N'edi') AND EXISTS (SELECT 1 FROM sys.foreign_keys AS k WHERE k.parent_object_id = t.object_id);
         EXEC (@s);
         """;
 
@@ -282,17 +283,22 @@ internal static partial class LiensDuJeu
 
     private const string Codes = """
         DECLARE @s nvarchar(max) = N'';
-        SELECT @s += N'INSERT INTO ' + v.Visee + N' (Code' + CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT DISTINCT x.' + v.Colonne +
-                     CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', 0' END + N' FROM ' + v.Fille + N' AS x WHERE x.' + v.Colonne +
+        SELECT @s += N'INSERT INTO ' + v.Visee + N' (Code' + CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + CASE v.SansLibelle WHEN 0 THEN N', Libelle' ELSE N'' END + N') SELECT DISTINCT x.' + v.Colonne +
+                     CASE WHEN COL_LENGTH(v.Visee, N'EstActif') IS NULL THEN N'' ELSE N', 0' END + CASE v.SansLibelle WHEN 0 THEN N', x.' + v.Colonne ELSE N'' END + N' FROM ' + v.Fille + N' AS x WHERE x.' + v.Colonne +
                      N' IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ' + v.Visee + N' AS c WHERE c.Code = x.' + v.Colonne + N');'
         FROM (SELECT OBJECT_SCHEMA_NAME(k.referenced_object_id) + N'.' + OBJECT_NAME(k.referenced_object_id) AS Visee,
-                     OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + OBJECT_NAME(k.parent_object_id) AS Fille, COL_NAME(k.parent_object_id, k.parent_column_id) AS Colonne
+                     OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + OBJECT_NAME(k.parent_object_id) AS Fille, COL_NAME(k.parent_object_id, k.parent_column_id) AS Colonne,
+                     COLUMNPROPERTY(k.referenced_object_id, N'Libelle', 'AllowsNull') AS SansLibelle
               FROM sys.foreign_key_columns AS k
-              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol', N'fac') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code') AS v;
+              WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac', N'edi') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol', N'fac', N'edi') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code'
+                AND NOT EXISTS (SELECT 1 FROM sys.foreign_key_columns AS a WHERE a.constraint_object_id = k.constraint_object_id AND a.constraint_column_id > 1)) AS v;
         EXEC (@s);
+        -- Un type d'annonce se nomme par son support et son code : la cle a deux colonnes, la boucle ci-dessus ne le voit pas.
+        IF OBJECT_ID(N'edi.TypeAnnonce') IS NOT NULL EXEC (N'INSERT INTO edi.TypeAnnonce (Support, Code, Libelle, EstActif) SELECT DISTINCT x.Support, x.TypeAnnonce, x.TypeAnnonce, 0 FROM edi.Annonce AS x
+            WHERE x.TypeAnnonce IS NOT NULL AND NOT EXISTS (SELECT 1 FROM edi.TypeAnnonce AS c WHERE c.Support = x.Support AND c.Code = x.TypeAnnonce);');
         SET @s = N'';
-        SELECT @s += N'INSERT INTO ' + n.Liste + N' (Code' + CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +
-                     CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', 0' END + N' FROM STRING_SPLIT(N''' + l.Lus + N''', N'' '') AS x ' +
+        SELECT @s += N'INSERT INTO ' + n.Liste + N' (Code' + CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + CASE n.SansLibelle WHEN 0 THEN N', Libelle' ELSE N'' END + N') SELECT x.value' +
+                     CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', 0' END + CASE n.SansLibelle WHEN 0 THEN N', x.value' ELSE N'' END + N' FROM STRING_SPLIT(N''' + l.Lus + N''', N'' '') AS x ' +
                      N'WHERE NOT EXISTS (SELECT 1 FROM ' + n.Liste + N' AS c WHERE c.Code = x.value);'
         FROM (VALUES
             (N'ref.TypeAdresse', N'SPM EPM EC EPP ESM APA APS HRM HRP NQ NQS ASM AEPM AEC AEPP AESM AAPA AAPS AHRM AHRP'), (N'EtatEtablissement', N'C F L M O R S T X Y'),
@@ -300,7 +306,11 @@ internal static partial class LiensDuJeu
             (N'TypeInscriptionRegistre', N'B C I M N R S'), (N'TypeExercice', N'1 2 3 4 5'), (N'TypeCommande', N'AN CB CNF CNO CNRAC CNRCS D DAS DCA DCAN DJCOPIE DJEXPE F G HF HISTO IN JF K KBIS L LDAS NJA NP PECN PNOM PT PV Q R SCZ SF SM SP SS U W WA X'), (N'MotifImmatriculation', N'1 2 3 4 5 6 C E F L N T'), (N'CategorieDepot', N'A B P'),
             (N'TypeActe', N'BILA BILAS CONFI RESUL SIMPL AVIS BANQ BEN DAP DAPCPT DCEIRLAG DCEIRLRM DIV EXP LSOU PV RIMPO STC STE STMJ ACTE AGE AGO BILA1 CONC DASU FICHE ORD ORDP'),
             (N'TypeEvenementRegistre', N'9999 APAF ASSO BEF BEN BENH BENM CAC CAPI CCREB CES CES40 CESM CLOT DAP DBEN DCA DCACO DECES DENO DISS DIV DOMID DSTE EXER ICRE INSAI IRCRE ISCRB ITRCB MBE MOF NACO NANT NANTD OETSC PEEXE PEXE PFUS PFUTR PSCIS PTRAT RADIA RCAP RIMPO ROSS SEPR TEPMH TEPPM TSSEP TUPA AACT CONS CPAR DELAI DURE IEPCB ISACB ISLGB MACTM OETSA OETSL ORDRE PERT RLUNI UNIRL'),
-            (N'TypeMention', N'AAAAC ADM AIRM APAF ASCS ASCS2 ASNC ASSO BEF CAC CAPI CCREB CES40 CESM COP DAP DECES DENO DISS DIV DOMID DSTE DUREE EXER ICRE INSAI IRCRE ISCRB ITRCB JAL MBE OETSC PEEXE RAD ROSS SEPR TEPPM TSSEP TUPA AACT CONS DURE IEPCB ISACB ISLGB MACTM OETSA OETSL PERT RLUNI UNIRL')) AS l (Nom, Lus) CROSS APPLY (SELECT CASE WHEN l.Nom LIKE N'ref.%' THEN l.Nom ELSE N'rcs.' + l.Nom END) AS n (Liste);
+            (N'TypeMention', N'AAAAC ADM AIRM APAF ASCS ASCS2 ASNC ASSO BEF CAC CAPI CCREB CES40 CESM COP DAP DECES DENO DISS DIV DOMID DSTE DUREE EXER ICRE INSAI IRCRE ISCRB ITRCB JAL MBE OETSC PEEXE RAD ROSS SEPR TEPPM TSSEP TUPA AACT CONS DURE IEPCB ISACB ISLGB MACTM OETSA OETSL PERT RLUNI UNIRL'),
+            (N'TypeLiasse', N'AC0 AC2 AC4 BE C1 C2 C3 C4 C5 C6 G0 G3 M0 M2 M3 M3A M3B M3RL M4 N O P0 P0Aut P0Mic P0pl P2 P2Aut P2pl P4 P4Aut P4pl RMic'),
+            (N'edi.CategorieAnnonce', N'CGAEC CPMAU CPMI CPMSA CPP CPPAU DCA DCACO IACHA ICREA IDEUR IPMAP IPMAU IPMLG IPMT IPPAP IPPAU IPPCJ IPPDI IPPLG IPPRL IPPT MODIF RADPM RADPP VAAU VAAUM VAAUP VACTI VPMA VPMAC VPMAP VPMAS VPMLG VPMPS VPPAC VPPAP VPPAS VPPDO VPPLG VPPPA')) AS l (Nom, Lus)
+            CROSS APPLY (SELECT CASE WHEN l.Nom LIKE N'%.%' THEN l.Nom ELSE N'rcs.' + l.Nom END) AS nom (Liste) CROSS APPLY (SELECT nom.Liste, COLUMNPROPERTY(OBJECT_ID(nom.Liste), N'Libelle', 'AllowsNull')) AS n (Liste, SansLibelle)
+        WHERE OBJECT_ID(n.Liste) IS NOT NULL;
         EXEC (@s);
 
         """;
@@ -308,10 +318,10 @@ internal static partial class LiensDuJeu
     private const string Clefs = """
         SET @s = N'';
         SELECT @s += N'/*essai*/ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(k.parent_object_id)) + N'.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH CHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';/*fin*/'
-        FROM sys.foreign_keys AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac');
+        FROM sys.foreign_keys AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac', N'edi');
         -- Les regles de valeur (CHECK) aussi : une ligne du jeu peut les ignorer, ce qu'un geste ecrit ensuite, non.
         SELECT @s += N'ALTER TABLE ' + OBJECT_SCHEMA_NAME(k.parent_object_id) + N'.' + QUOTENAME(OBJECT_NAME(k.parent_object_id)) + N' WITH NOCHECK CHECK CONSTRAINT ' + QUOTENAME(k.name) + N';'
-        FROM sys.check_constraints AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac');
+        FROM sys.check_constraints AS k WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac', N'edi');
         EXEC (@s);
         """;
 
@@ -347,12 +357,13 @@ internal static partial class LiensDuJeu
         foreach (var (_, table) in Simples) await ExecuterAsync(connexion, EcrireSimple("rcs", table));
         await ExecuterAsync(connexion, Demandes);
         foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(t => SousNomsV2("rcs", t))).Concat(ProceduresSousNomsV2()).Concat(LesClients)
-            .Concat(LesPieces.Select(p => VueDeLaPiece(p.V3))).Concat(PiecesDeV2.SelectMany(p => SousNomsV2("fac", p)))) await ExecuterAsync(connexion, ordre);
+            .Concat(LesPieces.Select(p => VueDeLaPiece(p.V3))).Concat(PiecesDeV2.SelectMany(p => SousNomsV2("fac", p))).Concat(RecommandesSousNomsV2()).Concat(CommandesWebSousNomsV2())) await ExecuterAsync(connexion, ordre);
     }
 
     /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>
     public static async Task DemandesDUnExtraitAsync(string connexion)
     {
+        await ExecuterAsync(connexion, Inscrits);   // un extrait pose aussi ses non-inscrits (jeu.NonInscrit)
         await DemandesAsync(connexion);
         await ExecuterAsync(connexion, string.Concat(new[] { "Demande", "DemandeObjet", "LienDemande" }.Concat(Simples.Select(s => s.V3)).Select(t => $"ALTER TABLE rcs.{t} NOCHECK CONSTRAINT ALL;")
             .Concat(DesProcedures.Select(Ecrite).Append("pcol.Representation").Concat(LesPieces.Select(p => $"fac.{p.V3}")).Distinct().Select(t => $"IF OBJECT_ID(N'{t}') IS NOT NULL ALTER TABLE {t} NOCHECK CONSTRAINT ALL;"))));
@@ -363,10 +374,13 @@ internal static partial class LiensDuJeu
 
     private static readonly (string V2, string Vue)[] Vues =
         [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Concat(PiecesDeV2).Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
-            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2")];
+            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{Nom(t)}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes, ("v2.COMMANDE_WEB", "jeu.CommandeWebV2")];
+
+    /// <summary>Une vue pose le numero que la ligne dit : SET IDENTITY_INSERT n'y a pas cours.</summary>
+    private static readonly System.Text.RegularExpressions.Regex SansNumeroImpose = new(@"SET IDENTITY_INSERT (v2\.\w+) (?:ON|OFF);");
 
     /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit ces tables dans leur vue.</summary>
-    public static string SurLesVues(string sql) => Vues.Aggregate(sql, (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));
+    public static string SurLesVues(string sql) => Vues.Aggregate(SansNumeroImpose.Replace(sql, m => CibleDe(m.Groups[1].Value) == m.Groups[1].Value ? m.Value : ""), (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));
 
     /// <summary>
     /// LES DEMANDES SOUS LES NOMS DE RIG v2, pour un banc qui recopie des lignes de RIG_DEV ou compare la V3 a RIG v2 colonne par colonne : jeu.DemandeV2 (DMND_*) et

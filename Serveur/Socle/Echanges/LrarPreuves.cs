@@ -73,7 +73,7 @@ public static partial class RetoursLrar
             || (!string.IsNullOrWhiteSpace(lettre.PliCip) && lettre.PliCip.TrimEnd() != cip))
             throw new InvalidDataException("Aucune LRAR Premium correspondant à l’enveloppe et au pli CIP.");
 
-        // @date est un datetime (AddWithValue) : il sert aussi v2.LRAR_INFOS. edi.PieceLrar.DatePiece est en datetime2(3)
+        // @date est un datetime (AddWithValue) : il sert aussi edi.LettreRecommandee. edi.PieceLrar.DatePiece est en datetime2(3)
         // (EDI-900_regles-modele) : comparé tel quel, un datetime se lit au 1/300 s (.0033333) et ne retrouve plus la valeur
         // qu'il a lui-même inscrite (.003). La comparaison se fait donc à la précision de la colonne.
         await using var sauver = new SqlCommand("""
@@ -88,11 +88,11 @@ public static partial class RetoursLrar
                 INSERT edi.PieceLrar (IdEnveloppe,Nature,Numero,IdFlux,Nom,DatePiece,Contenu)
                     VALUES (@id,@nature,@n,@flux,@nom,@date,@pdf);
                 IF @dater=1
-                    UPDATE v2.LRAR_INFOS SET LRARI_DATE_RECEPTION=@date, LRARI_TYPE_DATE=COALESCE(NULLIF(LRARI_TYPE_DATE,''),'RECEPTION'),
-                        LRARI_MODE_TRAITEMENT=@mode
-                    WHERE LRARI_NUM_LRAR=@n AND LRARI_ID_ENVELOPPE=@id
+                    UPDATE edi.LettreRecommandee SET DateRetour=@date, TypeRetour=COALESCE(NULLIF(TypeRetour,''),'RECEPTION'),
+                        ModeTraitement=@mode
+                    WHERE Numero=@n AND IdEnveloppe=@id
                       -- Une date saisie par un agent (LRARI_UTIL_MODIF) fait foi : V2 ae2c2f5fe, Entrant:1280-1284.
-                      AND (LRARI_DATE_RECEPTION IS NULL OR ISNULL(LRARI_UTIL_MODIF,'')='');
+                      AND (DateRetour IS NULL OR ISNULL(ModifiePar,'')='');
                 SELECT 1;
             END
             """, bg, tx);
@@ -145,8 +145,8 @@ public static partial class RetoursLrar
         var vus = new HashSet<string>(StringComparer.Ordinal) { numero };
         for (var suivant = numero; ;)
         {
-            await using var cmd = new SqlCommand("SELECT TOP (1) LRARI_NUM_LRAR FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR_RENVOYE=@n ORDER BY LRARI_NUM_LRAR", bg, tx);
-            cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = suivant });
+            await using var cmd = new SqlCommand("SELECT TOP (1) Numero AS LRARI_NUM_LRAR FROM edi.LettreRecommandee WHERE NumeroRenvoi=@n ORDER BY Numero", bg, tx);
+            cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.NVarChar, 13) { Value = suivant });
             if (await cmd.ExecuteScalarAsync(ct) is not string precedent || !vus.Add(precedent)) return vus.Count - 1;
             suivant = precedent;
         }

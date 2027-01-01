@@ -16,7 +16,7 @@ public static partial class DepotsInpi
 {
     public const string CodeEdiInscriptions = "INPI_SUPDOUBLE_IMR", ParametreVersementLiasses = "INPI_SUPDOUBLE_ID_VERSEMENT_LIASSES";
 
-    private static readonly GenreInpi Inscriptions = new(CodeEdiInscriptions, "FORMALITE", "ITDI_ID_INSRC", """
+    private static readonly GenreInpi Inscriptions = new(CodeEdiInscriptions, "FORMALITE", "IdInscriptionRegistre", """
         UPDATE i SET EtatInpi = '2' FROM rcs.InscriptionRegistre i
         WHERE i.Id = @a AND i.EtatInpi = '1' AND EXISTS (SELECT 1 FROM rcs.Action a JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe WHERE a.IdInscriptionRegistre = i.Id AND p.GuidLiasse = @guid);
         IF @@ROWCOUNT <> 1 THROW 50001, 'Inscription modifiée depuis son extraction.', 1;

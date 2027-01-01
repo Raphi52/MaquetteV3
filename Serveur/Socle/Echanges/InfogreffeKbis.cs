@@ -24,8 +24,8 @@ public static partial class TransmissionsInfogreffe
 {
     /// <summary>EdiKbisXmlEdiSortant._KbisAExtraire.</summary>
     private const string KbisAEnvoyer = """
-        SELECT k.KBIS_ID_KBIS FROM v2.KBIS_XML AS k JOIN rcs.Dossier AS d ON d.Id = k.KBIS_ID_DSRCS
-        WHERE k.KBIS_DATE_TRANSMISSION IS NULL AND k.KBIS_IS_LAST = 1 AND k.KBIS_IS_VALID = 1 AND k.KBIS_HORS_REGISTRE = 0 ORDER BY k.KBIS_DATE_GENERATION, k.KBIS_ID_KBIS
+        SELECT k.Id FROM edi.KbisTransmis AS k JOIN rcs.Dossier AS d ON d.Id = k.IdDossier
+        WHERE k.TransmisLe IS NULL AND k.EstDernier = 1 AND k.EstValide = 1 AND k.EstHorsRegistre = 0 ORDER BY k.GenereLe, k.Id
         """;
 
     /// <summary>EdiKbisXmlNiEdiSortant._NonInscritsAExtraire ; depuis la version 2026.6.5 (fiche 2372, 15/12/2026), le non-inscrit qui n'est que « débiteur autre » de la procedure aussi.</summary>
@@ -50,9 +50,9 @@ public static partial class TransmissionsInfogreffe
             SELECT ISNULL(a.IdDossier, m.IdDossier) AS Dossier, m.Id AS Demande, m.ValideeLe AS Le
             FROM rcs.DemandeLiee AS m LEFT JOIN rcs.Action AS a ON a.Id = m.IdAction
             WHERE m.Etat = 'V' AND ISNULL(m.CodeFonction, '') NOT IN ('CMD_WEB', 'REQUI', 'RSURV', 'OPE', 'LRAR', 'RETOURLRAR', 'COURRIER', 'BODCP', 'BOAP', 'S123-130')
-              AND m.ValideeLe >= ISNULL((SELECT DATEADD(day, -1, MAX(k.KBIS_DATE_GENERATION)) FROM v2.KBIS_XML AS k), DATEADD(day, -1, @le))) AS v
+              AND m.ValideeLe >= ISNULL((SELECT DATEADD(day, -1, MAX(k.GenereLe)) FROM edi.KbisTransmis AS k), DATEADD(day, -1, @le))) AS v
         JOIN rcs.Dossier AS d ON d.Id = v.Dossier AND d.Genre = N'Rcs'
-        WHERE NOT EXISTS (SELECT 1 FROM v2.KBIS_XML AS k WHERE k.KBIS_ID_DSRCS = v.Dossier AND k.KBIS_IS_LAST = 1 AND k.KBIS_DATE_GENERATION >= v.Le)
+        WHERE NOT EXISTS (SELECT 1 FROM edi.KbisTransmis AS k WHERE k.IdDossier = v.Dossier AND k.EstDernier = 1 AND k.GenereLe >= v.Le)
         GROUP BY v.Dossier ORDER BY v.Dossier
         """;
 
@@ -110,14 +110,14 @@ public static partial class TransmissionsInfogreffe
     {
         await using var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
         string? dernier;
-        await using (var cmd = Commande(baseGreffe, tx, "SELECT TOP (1) KBIS_XML FROM v2.KBIS_XML WITH (UPDLOCK, HOLDLOCK) WHERE KBIS_ID_DSRCS = @id AND KBIS_IS_LAST = 1 ORDER BY KBIS_ID_KBIS DESC", [("@id", dossier)]))
+        await using (var cmd = Commande(baseGreffe, tx, "SELECT TOP (1) Contenu FROM edi.KbisTransmis WITH (UPDLOCK, HOLDLOCK) WHERE IdDossier = @id AND EstDernier = 1 ORDER BY Id DESC", [("@id", dossier)]))
             dernier = await cmd.ExecuteScalarAsync(ct) as string;
         var identique = dernier is not null && Corps(dernier) == Corps(texte);
         await ExecuterAsync(baseGreffe, tx, identique
-            ? "UPDATE v2.KBIS_XML SET KBIS_PDF = NULL, KBIS_XML_PREFORM = NULL, KBIS_ID_DMND = ISNULL(KBIS_ID_DMND, @demande) WHERE KBIS_ID_DSRCS = @id AND KBIS_IS_LAST = 1;"
+            ? "UPDATE edi.KbisTransmis SET IdDemande = ISNULL(IdDemande, @demande) WHERE IdDossier = @id AND EstDernier = 1;"
             : """
-            UPDATE v2.KBIS_XML SET KBIS_IS_LAST = 0, KBIS_PDF = NULL, KBIS_XML_PREFORM = NULL WHERE KBIS_ID_DSRCS = @id AND KBIS_IS_LAST = 1;
-            INSERT INTO v2.KBIS_XML (KBIS_XML, KBIS_ID_DSRCS, KBIS_IS_LAST, KBIS_DATE_GENERATION, KBIS_IS_VALID, KBIS_LIBELLE_ERREUR, KBIS_CATEGORIE_ERREUR, KBIS_ID_DMND, KBIS_HORS_REGISTRE)
+            UPDATE edi.KbisTransmis SET EstDernier = 0 WHERE IdDossier = @id AND EstDernier = 1;
+            INSERT INTO edi.KbisTransmis (Contenu, IdDossier, EstDernier, GenereLe, EstValide, Erreur, CategorieErreur, IdDemande, EstHorsRegistre)
             VALUES (@xml, @id, 1, @le, CASE WHEN @erreur IS NULL THEN 1 ELSE 0 END, @erreur, CASE WHEN @erreur IS NULL THEN NULL ELSE 'B' END, @demande, 0);
             """, ct, ("@id", dossier), ("@demande", demande), ("@xml", texte), ("@le", le), ("@erreur", erreur));
         await tx.CommitAsync(ct);
@@ -165,14 +165,14 @@ public static partial class TransmissionsInfogreffe
         if (codeEdi == CodeKbis)
         {
             var k = await LigneAsync(baseGreffe, """
-                SELECT k.KBIS_XML, d.NumeroGestion, d.Siren, m.Denomination, p.Patronyme, p.NomUsage, p.Prenom, p.Prenoms, p.Civilite FROM v2.KBIS_XML AS k JOIN rcs.Dossier AS d ON d.Id = k.KBIS_ID_DSRCS
-                LEFT JOIN rcs.InscritMoral AS m ON m.IdDossier = d.Id LEFT JOIN rcs.InscritPhysique AS p ON p.IdDossier = d.Id WHERE k.KBIS_ID_KBIS = @id
+                SELECT k.Contenu, d.NumeroGestion, d.Siren, m.Denomination, p.Patronyme, p.NomUsage, p.Prenom, p.Prenoms, p.Civilite FROM edi.KbisTransmis AS k JOIN rcs.Dossier AS d ON d.Id = k.IdDossier
+                LEFT JOIN rcs.InscritMoral AS m ON m.IdDossier = d.Id LEFT JOIN rcs.InscritPhysique AS p ON p.IdDossier = d.Id WHERE k.Id = @id
                 """, id, ct) ?? throw new InvalidOperationException("le Kbis est introuvable");
-            if (k.Vide("KBIS_XML")) throw new InvalidOperationException("le texte du Kbis n'est plus dans la base du greffe");
-            octets = FluxDuKbis(k.Texte("KBIS_XML"), id);
+            if (k.Vide("Contenu")) throw new InvalidOperationException("le texte du Kbis n'est plus dans la base du greffe");
+            octets = FluxDuKbis(k.Texte("Contenu"), id);
             var nom = k.Vide("Denomination") ? await NomAsync(baseGreffe, k, ct) : k.Texte("Denomination");
             reference = $"NumeroEnvoi={id.ToString(C)};NumGestion={k.Texte("NumeroGestion")};Siren={(k.Texte("Siren") is { Length: > 0 } s ? s : "???")};Denomination={(nom.Length > 0 ? nom : "???")}";
-            marque = "UPDATE v2.KBIS_XML SET KBIS_DATE_TRANSMISSION = @le WHERE KBIS_ID_KBIS = @id;";
+            marque = "UPDATE edi.KbisTransmis SET TransmisLe = @le WHERE Id = @id;";
         }
         else
         {

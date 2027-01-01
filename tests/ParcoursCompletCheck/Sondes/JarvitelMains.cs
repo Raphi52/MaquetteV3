@@ -31,14 +31,14 @@ public static class JarvitelMains
 
     /// <summary>Les deux commandes du jour, copiées de 3700001 (jouée avant elles par Sondes/CommandesWeb.cs) : le jeu est rejoué sans doublon.</summary>
     public const string Jeu = """
-        INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
-            CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_FLUX)
+        INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
+            CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_FLUX, CMDWB_CODE_GREFFE)
         SELECT v.Id, v.Reference, v.Reference + '-1', DATEADD(hour, v.Heure, @aujourdhui), c.CMDWB_FAMILLE, c.CMDWB_TYPE_PRODUIT, c.CMDWB_ORIGINE,
-               ISNULL(v.Siren, c.CMDWB_SIREN), ISNULL(v.Denomination, c.CMDWB_DENOMINATION), c.CMDWB_NOM_REQUERANT, 'A', c.CMDWB_FLUX
+               ISNULL(v.Siren, c.CMDWB_SIREN), ISNULL(v.Denomination, c.CMDWB_DENOMINATION), c.CMDWB_NOM_REQUERANT, 'A', c.CMDWB_FLUX, c.CMDWB_CODE_GREFFE
         FROM (VALUES (4100001, 'SONDE-JARVITEL-1', 11, NULL, NULL),
                      (4100002, 'SONDE-JARVITEL-2', 12, '000000000', 'SONDE JARVITEL SANS DEBITEUR')) AS v(Id, Reference, Heure, Siren, Denomination)
-        JOIN v2.COMMANDE_WEB AS c ON c.CMDWB_ID_CMDWB = 3700001
-        WHERE NOT EXISTS (SELECT 1 FROM v2.COMMANDE_WEB AS x WHERE x.CMDWB_ID_CMDWB = v.Id);
+        JOIN jeu.CommandeWebV2 AS c ON c.CMDWB_ID_CMDWB = 3700001
+        WHERE NOT EXISTS (SELECT 1 FROM jeu.CommandeWebV2 AS x WHERE x.CMDWB_ID_CMDWB = v.Id);
         """;
 
     /// <summary>Joue le parcours ; <paramref name="agent"/> est le compte du client de <paramref name="c"/>, <paramref name="lecteur"/> la session
@@ -49,7 +49,7 @@ public static class JarvitelMains
         // Droit et greffe des commandes (contrôle d'accès, 53cce24f), siège du dossier visé (contrôle de délivrance, 6ac61261) : Sondes/CommandesWeb.cs.
         await c.Sql(SondeCommandesWeb.Acces(c.Greffe));
         foreach (var lot in SondeCommandesWeb.Ressort(c.Greffe).Split("\nGO\n")) await c.Sql(lot);
-        var poses = await c.Valeur($"SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB IN ({AValider}, {AVoir}) AND CMDWB_ETAT = 'A'");
+        var poses = await c.Valeur($"SELECT COUNT(*) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB IN ({AValider}, {AVoir}) AND CMDWB_ETAT = 'A'");
         if (poses != "2")
             return new(false, false, $"commandes du jour non posées ({poses}/2 à traiter) : la commande 3700001 de Sondes/CommandesWeb.cs manque à la base");
         var serveurAvant = OutilsJarvitelCommandesWeb.Serveur;
@@ -74,7 +74,7 @@ public static class JarvitelMains
         var parametres = $$"""{"commandes":[{{AValider}},{{AVoir}}]}""";
         Task<string> Comptes() => c.Valeur("""
             SELECT STRING_AGG(CONCAT(CMDWB_ETAT, ':', n), ',') WITHIN GROUP (ORDER BY CMDWB_ETAT)
-            FROM (SELECT CMDWB_ETAT, COUNT(*) AS n FROM v2.COMMANDE_WEB GROUP BY CMDWB_ETAT) AS x
+            FROM (SELECT CMDWB_ETAT, COUNT(*) AS n FROM jeu.CommandeWebV2 GROUP BY CMDWB_ETAT) AS x
             """);
 
         // 1. REFUSER : rien n'est écrit.
@@ -102,7 +102,7 @@ public static class JarvitelMains
         var etats = await c.Valeur($"""
             SELECT STRING_AGG(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')), ',')
                    WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB)
-            FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB IN ({AValider}, {AVoir})
+            FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB IN ({AValider}, {AVoir})
             """);
         if (idV2.Length == 0 || etats != $"{AValider}=V/{idV2},{AVoir}=A/-")
             return new(true, false, $"accord : en base « {etats} » (attendu {AValider}=V/{idV2} au nom de {agent}, {AVoir}=A/-)");

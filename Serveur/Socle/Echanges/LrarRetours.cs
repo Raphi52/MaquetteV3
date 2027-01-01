@@ -164,7 +164,7 @@ public static partial class RetoursLrar
     /// <summary>Le numero de la lettre de l'enveloppe (LrarInfo.GetLrarInfoByIdEnveloppe, LrarInfo.cs:78-83 : la premiere ligne), null sinon.</summary>
     private static async Task<string?> NumeroParEnveloppeAsync(SqlConnection baseGreffe, int enveloppe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) LRARI_NUM_LRAR FROM v2.LRAR_INFOS WHERE LRARI_ID_ENVELOPPE = @e ORDER BY LRARI_NUM_LRAR;", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT TOP (1) Numero AS LRARI_NUM_LRAR FROM edi.LettreRecommandee WHERE IdEnveloppe = @e ORDER BY Numero;", baseGreffe);
         cmd.Parameters.Add(new SqlParameter("@e", SqlDbType.Int) { Value = enveloppe });
         return await cmd.ExecuteScalarAsync(ct) as string;
     }
@@ -273,15 +273,15 @@ public static partial class RetoursLrar
 
         // LrarInfo.Sauve (:149-151) : seulement les champs changes (SqlBase.cs:469-492).
         var champs = new List<(string Colonne, SqlDbType Type, int Taille, object Valeur)>();
-        if (timbre is not null) champs.Add(("LRARI_SMARTDATA", SqlDbType.VarChar, 80, timbre));
-        if (pliCip is not null) champs.Add(("LRARI_ID_PLI_CIP", SqlDbType.Char, 14, pliCip));
-        if (dateReception is not null) champs.Add(("LRARI_DATE_RECEPTION", SqlDbType.DateTime, 0, dateReception.Value));
-        if (typeDate is not null && typeDate != lettre.TypeDate) champs.Add(("LRARI_TYPE_DATE", SqlDbType.VarChar, 20, typeDate));
-        if (mode != lettre.Mode) champs.Add(("LRARI_MODE_TRAITEMENT", SqlDbType.VarChar, 40, mode));
+        if (timbre is not null) champs.Add(("Timbre", SqlDbType.NVarChar, 80, timbre));
+        if (pliCip is not null) champs.Add(("IdPliCip", SqlDbType.NVarChar, 14, pliCip));
+        if (dateReception is not null) champs.Add(("DateRetour", SqlDbType.DateTime2, 0, dateReception.Value));
+        if (typeDate is not null && typeDate != lettre.TypeDate) champs.Add(("TypeRetour", SqlDbType.NVarChar, 20, typeDate));
+        if (mode != lettre.Mode) champs.Add(("ModeTraitement", SqlDbType.NVarChar, 40, mode));
         if (champs.Count > 0)
         {
-            await using var cmd = new SqlCommand("UPDATE v2.LRAR_INFOS SET " + string.Join(", ", champs.Select((c, i) => $"{c.Colonne} = @p{i}"))
-                                               + " WHERE LRARI_NUM_LRAR = @n;", baseGreffe, tx);
+            await using var cmd = new SqlCommand("UPDATE edi.LettreRecommandee SET " + string.Join(", ", champs.Select((c, i) => $"{c.Colonne} = @p{i}"))
+                                               + " WHERE Numero = @n AND TypeLettre IS NOT NULL;", baseGreffe, tx);
             for (var i = 0; i < champs.Count; i++) cmd.Parameters.Add(new SqlParameter("@p" + i, champs[i].Type, champs[i].Taille) { Value = champs[i].Valeur });
             cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = lettre.Numero });
             await cmd.ExecuteNonQueryAsync(ct);
@@ -291,21 +291,7 @@ public static partial class RetoursLrar
         // La date de depot est une DBDate (SUIVI_ENVELOPPE.cs:113) : l'heure est remise a 0 a la lecture (DBObject.cs:496-517).
         var dateDepot = statut.DateDepot?.Date;
         if (!ignore && !await DematExisteAsync(baseGreffe, tx, lettre.Numero, statut.Code, dateDepot, ct))
-        {
-            await using var cmd = new SqlCommand("""
-                INSERT INTO v2.LRAR_DEMAT (LRDMT_DATE_DEPOT, LRDMT_CODE_STATUT, LRDMT_DATE_HEURE_CHANGEMENT_STATUT, LRDMT_SITE_CHANGEMENT_STATUT,
-                    LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL, LRDMT_DATE_HEURE_CREA_RIG, LRDMT_ETAT_TRAITEMENT, LRDMT_NUM_LRAR)
-                VALUES (@depot, @code, @changement, @site, @enregistrement, @crea, 1, @n);
-                """, baseGreffe, tx);
-            cmd.Parameters.Add(new SqlParameter("@depot", SqlDbType.DateTime) { Value = (object?)dateDepot ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.VarChar, 40) { Value = statut.Code });
-            cmd.Parameters.Add(new SqlParameter("@changement", SqlDbType.DateTime) { Value = statut.DateChangement });
-            cmd.Parameters.Add(new SqlParameter("@site", SqlDbType.VarChar, 30) { Value = (object?)NonVide(statut.Site) ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@enregistrement", SqlDbType.DateTime) { Value = (object?)statut.DateEnregistrement ?? DBNull.Value });
-            cmd.Parameters.Add(new SqlParameter("@crea", SqlDbType.DateTime) { Value = maintenant() });
-            cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = lettre.Numero });
-            await cmd.ExecuteNonQueryAsync(ct);
-        }
+            await EcrireStatutAsync(baseGreffe, tx, lettre.Numero, statut.Code, dateDepot, statut.DateChangement, NonVide(statut.Site), statut.DateEnregistrement, maintenant(), ct);
 
         // Entrant :149-157 : le renvoi, ou l'alerte quand ses trois renvois sont epuises (une seule fois : au passage qui pose « pli perdu »).
         var renvoi = false;
@@ -351,9 +337,9 @@ public static partial class RetoursLrar
     {
         var verrou = tx == null ? "" : "WITH (UPDLOCK,HOLDLOCK)";
         await using var cmd = new SqlCommand($"""
-            SELECT TOP (2) LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE_DATE, LRARI_ID_ENVELOPPE, LRARI_SMARTDATA, LRARI_ID_PLI_CIP,
-                   LRARI_MODE_TRAITEMENT, LRARI_NUM_LRAR_RENVOYE, LRARI_TYPE
-            FROM v2.LRAR_INFOS {verrou} WHERE LRARI_ID_ENVELOPPE = @e;
+            SELECT TOP (2) Numero AS LRARI_NUM_LRAR, DateRetour AS LRARI_DATE_RECEPTION, TypeRetour AS LRARI_TYPE_DATE, IdEnveloppe, Timbre AS LRARI_SMARTDATA, IdPliCip AS LRARI_ID_PLI_CIP,
+                   ModeTraitement AS LRARI_MODE_TRAITEMENT, NumeroRenvoi AS LRARI_NUM_LRAR_RENVOYE, TypeLettre AS LRARI_TYPE
+            FROM edi.LettreRecommandee {verrou} WHERE IdEnveloppe = @e;
             """, baseGreffe, tx);
         cmd.Parameters.Add(new SqlParameter("@e", SqlDbType.Int) { Value = enveloppe });
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -374,27 +360,27 @@ public static partial class RetoursLrar
     private const string RequeteSurveillance = """
         SELECT IdDiligence FROM (
         SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
-            FROM v2.LRAR_INFOS
-            INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
+            FROM edi.LettreRecommandee
+            INNER JOIN v2.DEMANDE_EDITION ON edi.LettreRecommandee.Numero = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
             INNER JOIN pcol.Evenement ON v2.DEMANDE_EDITION.DMNED_VALEUR_ID_SOURCE = pcol.Evenement.NumeroSource AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
             INNER JOIN pcol.Instance ON pcol.Instance.Id = pcol.Evenement.IdInstance
             INNER JOIN rcs.Relance ON rcs.Relance.IdInstance = pcol.Instance.Id
             INNER JOIN rcs.Diligence ON rcs.Relance.IdDiligence = rcs.Diligence.Id
-            WHERE LRARI_NUM_LRAR = @n
+            WHERE LettreRecommandee.Numero = @n AND LettreRecommandee.TypeLettre IS NOT NULL
         UNION
         SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
-            FROM v2.LRAR_INFOS
-            INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
+            FROM edi.LettreRecommandee
+            INNER JOIN v2.DEMANDE_EDITION ON edi.LettreRecommandee.Numero = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
             INNER JOIN rcs.DemandeLiee ON v2.DEMANDE_EDITION.DMNED_ID_DMND = rcs.DemandeLiee.Id
             INNER JOIN rcs.Action AS ACTION_RCS ON rcs.DemandeLiee.IdAction = ACTION_RCS.Id
             INNER JOIN rcs.Diligence ON ACTION_RCS.Id = rcs.Diligence.IdActionRcs
             INNER JOIN rcs.Relance ON rcs.Relance.IdDiligence = rcs.Diligence.Id
             INNER JOIN rcs.Dossier AS DOSSIER_RCS ON ACTION_RCS.IdDossier = DOSSIER_RCS.Id
-            WHERE LRARI_NUM_LRAR = @n
+            WHERE LettreRecommandee.Numero = @n AND LettreRecommandee.TypeLettre IS NOT NULL
         UNION
         SELECT DISTINCT(rcs.Diligence.Id) as IdDiligence
-            FROM v2.LRAR_INFOS
-            INNER JOIN v2.DEMANDE_EDITION ON v2.LRAR_INFOS.LRARI_NUM_LRAR = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
+            FROM edi.LettreRecommandee
+            INNER JOIN v2.DEMANDE_EDITION ON edi.LettreRecommandee.Numero = v2.DEMANDE_EDITION.DMNED_NUM_LRAR
             INNER JOIN rcs.DemandeLiee ON v2.DEMANDE_EDITION.DMNED_ID_DMND = rcs.DemandeLiee.Id
             INNER JOIN rcs.Dossier AS DOSSIER_RCS ON rcs.DemandeLiee.IdDossier = DOSSIER_RCS.Id
             INNER JOIN rcs.Diligence ON rcs.Diligence.Id =
@@ -405,14 +391,14 @@ public static partial class RetoursLrar
                 FROM rcs.Demande as dmndRel
                 WHERE dmndRel.Id = v2.DEMANDE_EDITION.DMNED_ID_DMND)
             INNER JOIN rcs.Relance ON rcs.Relance.IdDiligence = rcs.Diligence.Id
-            WHERE LRARI_NUM_LRAR = @n
+            WHERE LettreRecommandee.Numero = @n AND LettreRecommandee.TypeLettre IS NOT NULL
         ) as lrars;
         """;
 
     private static async Task<int?> DiligenceAsync(SqlConnection baseGreffe, string numero, CancellationToken ct, SqlTransaction? tx = null)
     {
         await using var cmd = new SqlCommand(RequeteSurveillance, baseGreffe, tx);
-        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = numero });
+        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.NVarChar, 13) { Value = numero });
         // Comme LrarInfo.cs:243-249, la dernière diligence lue est retenue.
         await using var r = await cmd.ExecuteReaderAsync(ct);
         int? id = null;
@@ -448,15 +434,36 @@ public static partial class RetoursLrar
         return true;
     }
 
-    /// <summary>LrarDemat.GetListeLrarDematByNumLRAR puis IsSameDataAs (LrarDemat.cs:94-99, :122-127).</summary>
+    /// <summary>LrarDemat.GetListeLrarDematByNumLRAR puis IsSameDataAs (LrarDemat.cs:94-99, :122-127) : la lettre a-t-elle deja ce statut, depose le meme jour ? Le code se compare a la casse pres, comme la V2 (« livreo » n'est pas « LIVREO »).</summary>
     private static async Task<bool> DematExisteAsync(SqlConnection baseGreffe, SqlTransaction tx, string numero, string code, DateTime? dateDepot, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT LRDMT_CODE_STATUT, LRDMT_DATE_DEPOT, LRDMT_NUM_LRAR FROM v2.LRAR_DEMAT WHERE LRDMT_NUM_LRAR = @n;", baseGreffe, tx);
-        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = numero });
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct))
-            if ((Texte(r, 0) ?? "") == code && Date(r, 1) == dateDepot && (Texte(r, 2) ?? "") == numero) return true;
-        return false;
+        await using var cmd = new SqlCommand("""
+            SELECT TOP (1) 1 FROM edi.StatutRecommande AS s JOIN edi.LettreRecommandee AS l ON l.Id = s.IdLettreRecommandee
+            WHERE l.Numero = @n AND l.TypeLettre IS NOT NULL AND s.CodeStatut = @code COLLATE Latin1_General_BIN2 AND (s.DateDepot = @depot OR (s.DateDepot IS NULL AND @depot IS NULL));
+            """, baseGreffe, tx);
+        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.NVarChar, 13) { Value = numero });
+        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 40) { Value = code });
+        cmd.Parameters.Add(new SqlParameter("@depot", SqlDbType.Date) { Value = (object?)dateDepot ?? DBNull.Value });
+        return await cmd.ExecuteScalarAsync(ct) is not null;
+    }
+
+    /// <summary>Le statut que La Poste donne a la lettre. Un code que le greffe ne connait pas encore entre dans sa liste, sous son propre nom : La Poste en ajoute sans prevenir.</summary>
+    private static async Task EcrireStatutAsync(SqlConnection baseGreffe, SqlTransaction tx, string numero, string code, DateTime? depot, DateTime? changement, string? site,
+        DateTime? enregistrement, DateTime recu, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("""
+            INSERT INTO edi.CodeStatutPoste (Code, Libelle) SELECT @code, @code WHERE NOT EXISTS (SELECT 1 FROM edi.CodeStatutPoste WHERE Code = @code);
+            INSERT INTO edi.StatutRecommande (IdLettreRecommandee, CodeStatut, DateDepot, DateStatut, Site, EnregistreLe, RecuLe)
+            SELECT Id, @code, @depot, @changement, @site, @enregistrement, @recu FROM edi.LettreRecommandee WHERE Numero = @n AND TypeLettre IS NOT NULL;
+            """, baseGreffe, tx);
+        cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 40) { Value = code });
+        cmd.Parameters.Add(new SqlParameter("@depot", SqlDbType.Date) { Value = (object?)depot ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@changement", SqlDbType.DateTime2) { Value = (object?)changement ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@site", SqlDbType.NVarChar, 30) { Value = (object?)site ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@enregistrement", SqlDbType.DateTime2) { Value = (object?)enregistrement ?? DBNull.Value });
+        cmd.Parameters.Add(new SqlParameter("@recu", SqlDbType.DateTime2) { Value = recu });
+        cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.NVarChar, 13) { Value = numero });
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>

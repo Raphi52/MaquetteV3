@@ -185,8 +185,8 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
             var changee = p.ModaliteInitiale is { } initiale
                 ? $"Modifié par {auteur} le {geste.Maintenant.ToString(Francais)}. Valeur initiale: {initiale}" : null;
             await geste.EcrireAsync($"""
-                UPDATE v2.LRAR_INFOS SET LRARI_DATE_VALIDATION_RIG = @quand, LRARI_DATE_RECEPTION = @d, LRARI_TYPE_DATE = @t{(citation ? ", LRARI_SLN_CITATION = 1" : "")}{(changee is null ? "" : ", LRARI_UTIL_MODIF = @modif")}
-                WHERE LRARI_NUM_LRAR = @n
+                UPDATE edi.LettreRecommandee SET DateValidation = @quand, DateRetour = @d, TypeRetour = @t{(citation ? ", EstCitation = 1" : "")}{(changee is null ? "" : ", ModifiePar = @modif")}
+                WHERE Numero = @n AND TypeLettre IS NOT NULL
                 """, ct, new SqlParameter("@quand", geste.Maintenant), new SqlParameter("@d", p.DateReception), new SqlParameter("@t", p.TypeDate),
                 new SqlParameter("@n", p.Numero), new SqlParameter("@modif", (object?)changee ?? DBNull.Value));
             if (p.ModaliteInitiale is { } avant) dit.Add($"modalité changée de « {Description(avant)} » en « {Description(p.TypeDate)} »");
@@ -359,7 +359,7 @@ internal sealed class EcrivainRetourNotificationDemat : IEcrivainEcran
     {
         string libelle = "";
         var aGerer = true;
-        await using (var r = await geste.LireAsync("SELECT PRMLI_LIBELLE, PRMLI_A_GERER FROM v2.PARAM_LRAR_INFOS WHERE PRMLI_CODE = @c", ct,
+        await using (var r = await geste.LireAsync("SELECT Libelle AS PRMLI_LIBELLE, EstAGerer AS PRMLI_A_GERER FROM edi.TypeRetourRecommande WHERE Code = @c", ct,
                          new SqlParameter("@c", modalite)))
             if (await r.ReadAsync(ct))
             {

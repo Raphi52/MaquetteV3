@@ -71,9 +71,9 @@ internal static class BancNonInscrits
             """, []);
         async Task Commande(int id, int famille, string produit, string siren, string nom, string? codeGreffe)
             => await sql("""
-                INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+                INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                     CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
-                VALUES (@id, 'IG', @r, @r, '20261001 08:34', @f, @p, @s, @n, CONVERT(varbinary(max), @flux), 'A', '20261001')
+                VALUES (@id, '9318', 'IG', @r, @r, '20261001 08:34', @f, @p, @s, @n, CONVERT(varbinary(max), @flux), 'A', '20261001')
                 """, [("@id", id), ("@r", $"NI-{id}"), ("@f", famille), ("@p", produit), ("@s", siren), ("@n", nom), ("@flux", Flux(id, produit, siren, nom, codeGreffe))]);
         await Commande(3186101, 11, "ET-CN", Siren, "GAMBIER CLEMENT", "9318");
         await Commande(3186102, 5, "FA-CF", Siren, "GAMBIER CLEMENT", null);
@@ -112,14 +112,14 @@ internal static class BancNonInscrits
             var validee = await Agir("Decider", "Valider");
             Task<string> Demande(int id) => valeur($"""
                 SELECT CONCAT(ISNULL(CAST(d.IdDossier AS varchar(12)), '(null)'), '|', d.NumeroIndicatif, '|', d.Etat) FROM rcs.DemandeLiee AS d
-                JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id} AND w.CMDWB_ETAT = 'V'
+                JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id} AND w.CMDWB_ETAT = 'V'
                 """);
             Task<string> Editions(int id) => valeur($"""
                 SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', ISNULL(e.DMNED_CODE_ENTITE_SOURCE, '-'), ':', ISNULL(e.DMNED_LES_NUMEROS, '-')), ' / ')
-                       WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
+                       WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
                 WHERE w.CMDWB_ID_CMDWB = {id}
                 """);
-            var etat = await valeur("SELECT CONCAT(k.IdIdentite, '|', k.TypesSurete) FROM rcs.CommandeEtatSurete AS k JOIN v2.COMMANDE_WEB AS w "
+            var etat = await valeur("SELECT CONCAT(k.IdIdentite, '|', k.TypesSurete) FROM rcs.CommandeEtatSurete AS k JOIN jeu.CommandeWebV2 AS w "
                                     + "ON w.CMDWB_ID_DMND = k.IdDemande WHERE w.CMDWB_ID_CMDWB = 3186101");
             Exiger(retenue is { Code: Numero } && validee.Message is { Severite: "succes" } m && m.Texte.Contains($"rattachée au non-inscrit {Numero} (demande ", StringComparison.Ordinal)
                    && await Demande(3186101) == $"(null)|{Numero}|V" && etat == "3186001|N"
@@ -171,7 +171,7 @@ internal static class BancNonInscrits
                 INSERT INTO soc.Journal (Source, IdAgent, Agent, Ecran, Famille, Objet, IdObjet, Verbe, Apres)
                 SELECT 'v3', (SELECT MIN(Id) FROM soc.Compte), 'Automate des commandes web', @ecran, 'demande', 'la commande web', CAST(CMDWB_ID_CMDWB AS varchar(12)), 'a ouvert',
                        N'{"reussi":false,"raison":"Retenez le débiteur dans le rapprochement pour rattacher la commande.","candidats":0}'
-                FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB BETWEEN 3186103 AND 3186108
+                FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB BETWEEN 3186103 AND 3186108
                 """, [("@ecran", AutomateCommandesWeb.Ecran)]);
             var neuve = await EcranCommandesWeb.OuvrirAsync(client, greffe);
             EcranCommandesWeb.Fermer(neuve.Session);

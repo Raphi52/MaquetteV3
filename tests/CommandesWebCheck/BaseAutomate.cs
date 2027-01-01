@@ -138,13 +138,6 @@ internal static partial class BancAutomate
             INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) VALUES ('FRA','FR','France',1,1),('CHE','CH','Suisse',1,0);
             
             INSERT INTO ref.TypeVoie (Code, Libelle) VALUES ('R','Rue');
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
-                CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int,
-                CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9319',
-                CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
-                CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
-                CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
-                CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
             INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb) VALUES
                 ('N', 'Nantissement fonds de commerce', '01'),
                 ('V', 'Privilège de vendeur', '02');
@@ -226,9 +219,9 @@ internal static partial class BancAutomate
             """);
         async Task Commande(int id, string origine, string reference, int famille, string etat, string? siren, string denomination, bool avecFlux)
             => await Sql("""
-                INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+                INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                     CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
-                VALUES (@id, @o, @r, @r, '20260930 08:34', @f, 'ET-CP', @s, @d, CONVERT(varbinary(max), @flux), @e, '20260930')
+                VALUES (@id, '9319', @o, @r, @r, '20260930 08:34', @f, 'ET-CP', @s, @d, CONVERT(varbinary(max), @flux), @e, '20260930')
                 """, ("@id", id), ("@o", origine), ("@r", reference), ("@f", famille), ("@s", siren), ("@d", denomination), ("@e", etat),
                 ("@flux", avecFlux ? Flux(reference, siren ?? "") : null));
         await Commande(3190401, "IG", "IG-61203-AUTO1", 2, "A", "419000001", "ALPHA AUTOMATE SARL", avecFlux: true);
@@ -278,8 +271,8 @@ internal static partial class BancAutomate
                 ? new ResultatGeste(true, bilan) { Avertissement = fin.Avertissement } : new ResultatGeste(false, "passe non finie en 60 s"));
         }
         Task<string> Etats() => Valeur("""
-            SELECT STRING_AGG(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')), ',')
-                   WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM v2.COMMANDE_WEB
+            SELECT STRING_AGG(CAST(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')) AS nvarchar(max)), ',')
+                   WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM jeu.CommandeWebV2
             """);
         // Le journal SANS les gestes de « Reglages du greffe » (famille « reglage ») : allumer ou eteindre, c'est l'administrateur qui
         // ecrit, pas l'automate.
@@ -396,7 +389,7 @@ internal static partial class BancAutomate
             finally { await Sql("INSERT soc.RoleFonction (Role,Fonction) VALUES ('BANC_AUTOMATE','PROC_COMMANDES_WEB')"); }
             await EcranCommandesWeb.AgirAsync(client, Greffe, vueAgent.Session, "Retenir", V("D3190001"));
             var validee = await EcranCommandesWeb.AgirAsync(client, Greffe, vueAgent.Session, "Decider", V("Valider"));
-            Exiger(validee.Message is { Severite: "succes" } && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190409") == "V",
+            Exiger(validee.Message is { Severite: "succes" } && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3190409") == "V",
                 $"temoin : l'agent valide 3190409 a l'ecran, choix par defaut (« {validee.Message?.Texte} »)");
         }
         finally { EcranCommandesWeb.Fermer(vueAgent.Session); }
@@ -420,28 +413,28 @@ internal static partial class BancAutomate
                           -- Le nom porte la reference sans son prefixe d'origine (« Infogreffe - N° 61203-AUTO1 du … ») : ses cinq derniers
                           -- caracteres (AUTO1, AUTO9) sont ce qui distingue les deux commandes.
                           '|', REPLACE(d.Nom, RIGHT(w.CMDWB_REFERENCE_COMMANDE, 5), '<ref>'))
-            FROM rcs.DemandeLiee AS d JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id}
+            FROM rcs.DemandeLiee AS d JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id}
             """);
         Task<string> Auteur(int id) => Valeur($"""
             SELECT CONCAT(d.NomAgent, '|', ISNULL(CAST((SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = d.IdCompte) AS varchar(10)), '-'))
-            FROM rcs.DemandeLiee AS d JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id}
+            FROM rcs.DemandeLiee AS d JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = d.Id WHERE w.CMDWB_ID_CMDWB = {id}
             """);
         Task<List<string>> Editions(int id) => Lignes($"""
             SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_PAPIER, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|',
                           e.DMNED_PHASE_TRAITEMENT, '|', ISNULL(e.DMNED_IMPRIMANTE, '(null)'), '|', ISNULL(e.DMNED_EMAIL_TYPE, '(null)'))
-            FROM v2.DEMANDE_EDITION AS e JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
+            FROM v2.DEMANDE_EDITION AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
             WHERE w.CMDWB_ID_CMDWB = {id} ORDER BY e.DMNED_ID_DMNED
             """);
         Task<string> CommandeEtat(int id) => Valeur($"""
             SELECT CONCAT(k.TypesSurete, '|', UPPER(k.Objet), '|', k.Etat, '|', ISNULL(CAST(k.IdIdentite AS varchar(10)), '-'))
-            FROM rcs.CommandeEtatSurete AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.IdDemande WHERE w.CMDWB_ID_CMDWB = {id}
+            FROM rcs.CommandeEtatSurete AS k JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = k.IdDemande WHERE w.CMDWB_ID_CMDWB = {id}
             """);
         var (demandeAuto, demandeAgent) = (await Demande(3190401), await Demande(3190409));
         var (editionsAuto, editionsAgent) = (await Editions(3190401), await Editions(3190409));
         var (etatAuto, etatAgent) = (await CommandeEtat(3190401), await CommandeEtat(3190409));
         foreach (var id in new[] { 3190401, 3190409 })
             Exiger(await Valeur($"""
-                SELECT COUNT(*) FROM v2.COMMANDE_WEB c
+                SELECT COUNT(*) FROM jeu.CommandeWebV2 c
                 JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND=c.CMDWB_ID_DMND
                 LEFT JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
                 LEFT JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
@@ -561,8 +554,8 @@ internal static partial class BancAutomate
         //     L'ENTREE QUI LE REND ROUGE : 3190402 et 3190403 ont la MEME raison ; sans les candidats du passage, elles se confondraient.
         //     « Validée » : une commande recue SANS nom (3190401, ni denomination ni flux) montre le dossier que la validation a retenu ; une
         //     commande recue avec un nom (3190409) garde le sien.
-        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_DENOMINATION = NULL, CMDWB_FLUX = NULL WHERE CMDWB_ID_CMDWB = 3190401");
-        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_DENOMINATION = 'NOM RECU BANC' WHERE CMDWB_ID_CMDWB = 3190409");
+        await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_DENOMINATION = NULL, CMDWB_FLUX = NULL WHERE CMDWB_ID_CMDWB = 3190401");
+        await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_DENOMINATION = 'NOM RECU BANC' WHERE CMDWB_ID_CMDWB = 3190409");
         var accueil = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
         try
         {
@@ -618,32 +611,32 @@ internal static partial class BancAutomate
             var prise = (await EcranCommandesWeb.AgirAsync(client, Greffe, accueil.Session, "Retenir", V("D3190005"))).Panneau?.Rapprochement;
             Exiger(prise is { ARetenue: true, Retenue.Code: "2022B19005" }, $"propositions : « Retenir » rattache le dossier propose ({prise?.Retenue?.Code})");
             // Une faute de frappe : deux chiffres du SIREN inverses, le nom mal ecrit. La recherche du rapprochement ne trouve rien.
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN = '419000010', CMDWB_DENOMINATION = 'ALFA AUTOMAT' WHERE CMDWB_ID_CMDWB = 3190402");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_SIREN = '419000010', CMDWB_DENOMINATION = 'ALFA AUTOMAT' WHERE CMDWB_ID_CMDWB = 3190402");
             var fautive = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
             var frappe = (await EcranCommandesWeb.AgirAsync(client, Greffe, fautive.Session, "Choisir", V(3190402))).Panneau?.Rapprochement;
             EcranCommandesWeb.Fermer(fautive.Session);
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN = '419999999', CMDWB_DENOMINATION = 'PERSONNE INCONNUE' WHERE CMDWB_ID_CMDWB = 3190402");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_SIREN = '419999999', CMDWB_DENOMINATION = 'PERSONNE INCONNUE' WHERE CMDWB_ID_CMDWB = 3190402");
             Exiger(frappe is { Entites: [], Face: { Dossier.Cle: "D3190001", LienSiren: "proche", LienRaison: "proche" }, Propositions: [{ Marque: "Le plus probable", Cle: "D3190001" } p0, ..] }
                    && p0.Indices[0] is { Texte: "SIREN à deux chiffres inversés", Sorte: "proche" },
                 $"propositions : une faute de frappe dans le SIREN et le nom retrouve son dossier, la raison dite ({Dites(frappe)})");
             // Le code produit recu nomme le type de non-opposition (3190404 : la commande de type CNO du jeu).
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_TYPE_PRODUIT = 'CNO-RC' WHERE CMDWB_ID_CMDWB = 3190404");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_TYPE_PRODUIT = 'CNO-RC' WHERE CMDWB_ID_CMDWB = 3190404");
             var cno = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
             var typeCno = (await EcranCommandesWeb.AgirAsync(client, Greffe, cno.Session, "Choisir", V(3190404))).Panneau;
             EcranCommandesWeb.Fermer(cno.Session);
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_TYPE_PRODUIT = 'CNO-IP' WHERE CMDWB_ID_CMDWB = 3190404");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_TYPE_PRODUIT = 'CNO-IP' WHERE CMDWB_ID_CMDWB = 3190404");
             var ip = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
             var pourquoiIp = (await EcranCommandesWeb.AgirAsync(client, Greffe, ip.Session, "Choisir", V(3190404))).Panneau?.Rapprochement?.Pourquoi;
             EcranCommandesWeb.Fermer(ip.Session);
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_TYPE_PRODUIT = 'ET-CP' WHERE CMDWB_ID_CMDWB = 3190404");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_TYPE_PRODUIT = 'ET-CP' WHERE CMDWB_ID_CMDWB = 3190404");
             Exiger(pourquoiIp?.EndsWith("la commande demande un CNO-IP : ce certificat relève du processus IP suivi, il ne se délivre pas ici.", StringComparison.Ordinal) == true,
                 $"propositions : un CNO-IP ne se délivre pas ici, l'ecran le dit au lieu d'envoyer choisir un type (« {pourquoiIp} »)");
             // Deux noms voisins, aucun au SIREN recu (« MIG » sur la copie de dev) : l'ecran ne fait pas choisir entre deux autres societes.
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN = '387596729' WHERE CMDWB_ID_CMDWB = 3190403");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_SIREN = '387596729' WHERE CMDWB_ID_CMDWB = 3190403");
             var voisins = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
             var pourquoiVoisins = (await EcranCommandesWeb.AgirAsync(client, Greffe, voisins.Session, "Choisir", V(3190403))).Panneau?.Rapprochement?.Pourquoi;
             EcranCommandesWeb.Fermer(voisins.Session);
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN = NULL WHERE CMDWB_ID_CMDWB = 3190403");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_SIREN = NULL WHERE CMDWB_ID_CMDWB = 3190403");
             Exiger(pourquoiVoisins?.Contains("aucun n'a le SIREN 387 596 729", StringComparison.Ordinal) == true,
                 $"propositions : des noms voisins sans le bon SIREN ne se choisissent pas (« {pourquoiVoisins} »)");
             Exiger(typeCno is { NonOpposition: { Produit: "CNO-RC", TypeProbable: "ReductionCapital" } n, Rapprochement.Pourquoi: { } manque } && n.SousTypes.All(t => !t.Coche)
@@ -686,21 +679,21 @@ internal static partial class BancAutomate
         //     La lecture de l'ecran s'arrete aux 500 plus anciennes, tous etats confondus : l'automate lit, lui, toutes les commandes A.
         await Sql("""
             WITH n AS (SELECT TOP (500) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS i FROM sys.all_objects AS a CROSS JOIN sys.all_objects AS b)
-            INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                 CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
-            SELECT 3195000 + i, 'IG', CONCAT('IG-HISTO-', i), CONCAT('IG-HISTO-', i), '20261001', 2, 'ET-CP', 'V', '20261001' FROM n;
+            SELECT 3195000 + i, '9319', 'IG', CONCAT('IG-HISTO-', i), CONCAT('IG-HISTO-', i), '20261001', 2, 'ET-CP', 'V', '20261001' FROM n;
             """);
         await Sql("""
-            INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                 CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
-            VALUES (3190410, 'IG', 'IG-61203-AUTO10', 'IG-61203-AUTO10', '20261101 09:00', 2, 'ET-CP', '419000001', 'ALPHA AUTOMATE SARL',
+            VALUES (3190410, '9319', 'IG', 'IG-61203-AUTO10', 'IG-61203-AUTO10', '20261101 09:00', 2, 'ET-CP', '419000001', 'ALPHA AUTOMATE SARL',
                     CONVERT(varbinary(max), @flux), 'A', '20261101')
             """, ("@flux", Flux("IG-61203-AUTO10", "419000001")));
         var (s3, r3) = await Lancer();
         Exiger(s3 == HttpStatusCode.OK && r3 is { Fait: true }
                && r3.Message == "Automate des commandes web : 6 commande(s) à traiter examinée(s), 1 validée(s), 5 laissée(s) à traiter "
                                 + "(dont 5 pour la même raison qu'au passage précédent)."
-               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190410") == "V",
+               && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3190410") == "V",
             $"apres 500 commandes en historique, la nouvelle commande a traiter est vue et validee ({(int)s3} « {r3?.Message} »)");
 
         // --- H. JAMAIS DEUX PASSES A LA FOIS : « Lancer l'automate » pendant une passe n'en lance pas une seconde, il rend celle en cours.
@@ -737,13 +730,13 @@ internal static partial class BancAutomate
             await EcranCommandesWeb.AgirAsync(client, Greffe, vueFaillite.Session, "Choisir", V(3190412));
             await EcranCommandesWeb.AgirAsync(client, Greffe, vueFaillite.Session, "Retenir", V("D3190001"));
             var parAgent = await EcranCommandesWeb.AgirAsync(client, Greffe, vueFaillite.Session, "Decider", V("Valider"));
-            Exiger(parAgent.Message is { Severite: "succes" } && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190412") == "V",
+            Exiger(parAgent.Message is { Severite: "succes" } && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3190412") == "V",
                 $"temoin non-faillite : l'agent valide 3190412 a l'ecran, choix par defaut (« {parAgent.Message?.Texte} »)");
         }
         finally { EcranCommandesWeb.Fermer(vueFaillite.Session); }
         var (sI, rI) = await Lancer();
         Exiger(sI == HttpStatusCode.OK && rI is { Fait: true, Avertissement: false }
-               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190411") == "V",
+               && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3190411") == "V",
             $"non-faillite : la passe valide 3190411 ({(int)sI} « {rI?.Message} »)");
         var (editionsFailliteAuto, editionsFailliteAgent) = (await Editions(3190411), await Editions(3190412));
         var (demandeFailliteAuto, demandeFailliteAgent) = (await Demande(3190411), await Demande(3190412));
@@ -762,7 +755,7 @@ internal static partial class BancAutomate
         var passageI2 = (await Passages()).FirstOrDefault(p => p.Commande == 3190414);
         Exiger(sI2 == HttpStatusCode.OK && rI2 is { Fait: true, Avertissement: false }
                && rI2.Message == "Automate des commandes web : 6 commande(s) à traiter examinée(s), 0 validée(s), 6 laissée(s) à traiter (dont 5 pour la même raison qu'au passage précédent)."
-               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190414 AND CMDWB_ID_DMND IS NULL") == "A"
+               && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3190414 AND CMDWB_ID_DMND IS NULL") == "A"
                && (await Editions(3190414)).Count == 0 && passageI2 is { Reussi: false }
                && passageI2.Raison.Contains("Livraison absente", StringComparison.Ordinal),
             $"sans flux, 3190414 : aucune validation, aucune édition ({rI2?.Message}, {passageI2?.Raison})");
@@ -829,7 +822,7 @@ internal static partial class BancAutomate
         finally { EcranCommandesWeb.Fermer(vueEteinte.Session); }
         await Reglage("1");
         var (sK2, rK2) = await Lancer();
-        Exiger(sK2 == HttpStatusCode.OK && rK2 is { Fait: true } && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190413") == "V",
+        Exiger(sK2 == HttpStatusCode.OK && rK2 is { Fait: true } && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3190413") == "V",
             $"rallume : la passe valide 3190413, que l'automate eteint avait laissee ({(int)sK2} « {rK2?.Message} »)");
 
         // --- L. L'INTERRUPTEUR DE L'ECRAN (ordre du chef du plan-e1519f1d : « Réglages du greffe » est retire, l'automate s'allume a cote
@@ -874,7 +867,7 @@ internal static partial class BancAutomate
             }
             Exiger(lancee is { AutomateEnCours: true, Message.Texte: SessionCommandesWeb.PasseLancee }
                    && suivieL is { AutomateEnCours: false, AutomateAllume: true, Message.Severite: "succes" }
-                   && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190416") == "V",
+                   && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3190416") == "V",
                 $"interrupteur allume : la passe lancee de l'ecran valide 3190416 (« {suivieL.Message?.Texte} »)");
 
             var eteinte = await EcranCommandesWeb.AgirAsync(clientAdmin, Greffe, vueL.Session, "BasculerAutomate", V(false));
@@ -887,7 +880,7 @@ internal static partial class BancAutomate
             var refusL2 = await EcranCommandesWeb.AgirAsync(clientAdmin, Greffe, vueL.Session, "LancerAutomate", V(null));
             Exiger(refusL2 is { AutomateEnCours: false, AutomateAllume: false, Message.Texte: SessionCommandesWeb.AutomateEteint }
                    && await Etats() == etatsL2 && await Ecrit() == ecritL2
-                   && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3190417") == "A",
+                   && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3190417") == "A",
                 $"interrupteur reeteint : « Lancer l'automate » refuse (422), 3190417 reste a traiter, rien d'ecrit ({await Ecrit()} au lieu de {ecritL2})");
         }
         finally { EcranCommandesWeb.Fermer(vueL.Session); }
@@ -910,13 +903,13 @@ internal static partial class BancAutomate
         // Deux validations par l'automate. La première commande porte la correction déjà saisie.
         await Groupe(3190621, "IG-PLI-AUTO");
         await Sql("""
-            UPDATE v2.COMMANDE_WEB SET CMDWB_ID_ADRBS_CORRIGEE=(
-                SELECT CMDWB_ID_ADRBS_CORRIGEE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=3190409)
+            UPDATE jeu.CommandeWebV2 SET CMDWB_ID_ADRBS_CORRIGEE=(
+                SELECT CMDWB_ID_ADRBS_CORRIGEE FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB=3190409)
             WHERE CMDWB_ID_CMDWB=3190621;
             """);
         var passePli = await Lancer();
         Exiger(passePli.Statut == HttpStatusCode.OK && await Valeur("""
-            SELECT COUNT(*) FROM v2.COMMANDE_WEB c JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
+            SELECT COUNT(*) FROM jeu.CommandeWebV2 c JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
             JOIN v2.DEMANDE_EDITION lettre ON lettre.DMNED_ID_DMND=d.IdDemandeMere
             JOIN v2.DEMANDE_EDITION piece ON piece.DMNED_ID_DMND=d.Id
             WHERE c.CMDWB_ID_CMDWB IN (3190621,3190622) AND c.CMDWB_ETAT='V'
@@ -931,9 +924,12 @@ internal static partial class BancAutomate
         await Reglage("0");
         async Task Groupe(int id, string reference)
         {
-            await Commande(id, "IG", reference, 2, "A", "419000001", "ALPHA AUTOMATE SARL", true);
-            await Commande(id + 1, "IG", reference, 2, "A", "419000001", "ALPHA AUTOMATE SARL", true);
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_NUMERO_SUIVI=CONCAT(@r,'-',CMDWB_ID_CMDWB) WHERE CMDWB_REFERENCE_COMMANDE=@r", ("@r", reference));
+            // Le numero de suivi d'une commande n'est qu'a elle (edi.CommandeWeb) : le sien avant de poser la suivante.
+            foreach (var n in new[] { id, id + 1 })
+            {
+                await Commande(n, "IG", reference, 2, "A", "419000001", "ALPHA AUTOMATE SARL", true);
+                await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_NUMERO_SUIVI=CONCAT(@r,'-',CMDWB_ID_CMDWB) WHERE CMDWB_REFERENCE_COMMANDE=@r", ("@r", reference));
+            }
         }
         await Groupe(3190601, "IG-PLI-ESSAI");
         var groupe = await EcranCommandesWeb.OuvrirAsync(client, Greffe);
@@ -966,7 +962,7 @@ internal static partial class BancAutomate
             var lecture = await GestePli("OuvrirCoordonnees");
             var refus = await GestePli("EnregistrerAdresse", new { id = 3190601 });
             Exiger(lecture.Coordonnees?.LectureSeule == true && refus.Message?.Severite == "avertissement"
-                && await Valeur("SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=3190601 AND CMDWB_ID_ADRBS_CORRIGEE IS NULL") == "1",
+                && await Valeur("SELECT COUNT(*) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB=3190601 AND CMDWB_ID_ADRBS_CORRIGEE IS NULL") == "1",
                 "commande traitée en lecture seule, écriture forcée refusée");
             await GestePli("FermerCoordonnees");
             await GestePli("Choisir", 3190602);
@@ -975,7 +971,7 @@ internal static partial class BancAutomate
             Exiger(envoi.Message?.Texte.Contains("mise en file pour 1") == true && bis.Message?.Severite == "avertissement"
                 && envoi.Panneau?.Enveloppe is { EnvoiEnAttente:false }
                 && await Valeur("""
-                    SELECT COUNT(*) FROM v2.COMMANDE_WEB c JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
+                    SELECT COUNT(*) FROM jeu.CommandeWebV2 c JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
                     JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND IN (d.Id,d.IdDemandeMere)
                     LEFT JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
                     LEFT JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS

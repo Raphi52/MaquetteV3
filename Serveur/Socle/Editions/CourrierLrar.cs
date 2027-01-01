@@ -103,8 +103,8 @@ internal static class CourrierLrar
                   AND e.DMNED_ID_DMND IN (SELECT c.DMNED_ID_DMND FROM v2.DEMANDE_EDITION c WHERE c.DMNED_PHASE_TRAITEMENT='C'
                       AND c.DMNED_NUM_LRAR IS NULL AND c.DMNED_LOT LIKE 'AMI%' AND c.DMNED_MODE_ENVOI & 64=64)
             ) x WHERE Numero IS NULL AND Phase='C';
-            INSERT v2.LRAR_INFOS(LRARI_NUM_LRAR,LRARI_TYPE,LRARI_SLN_CITATION)
-                SELECT DISTINCT Numero,'CIPREMIUM_LRAR',0 FROM @p p WHERE NOT EXISTS (SELECT 1 FROM v2.LRAR_INFOS l WHERE l.LRARI_NUM_LRAR=p.Numero);
+            INSERT edi.LettreRecommandee(Numero,TypeLettre,EstCitation)
+                SELECT DISTINCT Numero,'CIPREMIUM_LRAR',0 FROM @p p WHERE NOT EXISTS (SELECT 1 FROM edi.LettreRecommandee l WHERE l.Numero=p.Numero AND l.TypeLettre IS NOT NULL);
             UPDATE e SET DMNED_NUM_LRAR=p.Numero FROM v2.DEMANDE_EDITION e JOIN @p p ON p.Id=e.DMNED_ID_DMNED;
             """, cn, tx);
         cmd.Parameters.AddWithValue("@g", greffe);

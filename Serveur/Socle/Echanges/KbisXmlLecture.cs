@@ -64,7 +64,7 @@ internal sealed class ListesKbis
         ("Origine", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleDeveloppe AS Libelle FROM rcs.TypeOrigineFonds"),
         ("Exploitation", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleDeveloppe AS Libelle FROM rcs.ModeExploitation"),
         ("Role", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleDeveloppe AS Libelle FROM rcs.RoleEntourage"),
-        ("Journal", "SELECT R_JOURNALANN_VALEUR AS Code, R_JOURNALANN_DEVELOPPE_EDIT AS Libelle FROM v2.JOURNAL_ANNONCES"),
+        ("Journal", "SELECT Code AS Code, LibelleDeveloppe AS Libelle FROM edi.JournalAnnonces"),
         ("Fermeture", "SELECT Code, CodeInfogreffe AS Infogreffe, LibelleInfogreffe AS Libelle FROM rcs.DestinationEtablissement"),
         ("Arrivee", "SELECT Code AS Code, CodeInfogreffe AS Infogreffe FROM rcs.ModeArrivee"),
         ("Registre", "SELECT Code, CodeInfogreffe AS Infogreffe FROM rcs.TypeRegistre"),

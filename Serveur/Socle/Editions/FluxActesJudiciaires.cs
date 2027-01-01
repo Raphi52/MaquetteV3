@@ -16,8 +16,8 @@ internal static class FluxActesJudiciaires
     internal const string PcDeLInstance = "SELECT IdProcedure AS INSTN_ID_PRCLL FROM pcol.Instance WHERE Id = @id",
         Decision = "SELECT TOP (1) Id AS DCJDC_ID_DCJDC FROM pcol.Decision WHERE NumeroSource = @s OR CONVERT(varchar(20), Id) = @s",
         InstanceDeLaDecision = "SELECT IdInstance AS DCJDC_ID_INSTN FROM pcol.Decision WHERE Id = @id",
-        Publicite = "SELECT TOP (1) PBLCT_ID_PBLCT FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @s OR CONVERT(varchar(20), PBLCT_ID_PBLCT) = @s",
-        PcDeLaPublicite = "SELECT e.IdProcedure AS EVNPR_ID_PRCLL FROM v2.PUBLICITE AS p JOIN pcol.Evenement AS e ON e.Id = p.PBLCT_ID_EVNPR WHERE p.PBLCT_ID_PBLCT = @id";
+        Publicite = "SELECT TOP (1) p.Id FROM edi.Annonce AS p WHERE p.Support = N'Journal' AND (p.GuidDocument = @s OR CONVERT(varchar(20), " + AnnoncesEdi.NumeroGed + ") = @s)",
+        PcDeLaPublicite = "SELECT e.IdProcedure AS EVNPR_ID_PRCLL FROM edi.Annonce AS p JOIN pcol.Evenement AS e ON e.Id = p.IdEvenement WHERE p.Id = @id";
 
     /// <summary>EDIT_DJ (MDPRC_ID 1778, sequenceur « R;T;2P;2J;2W; ») : la decision, son instance, ses parties et ses chefs, la PC.</summary>
     public static async Task<XmlDocument?> DecisionAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
@@ -70,10 +70,10 @@ internal static class FluxActesJudiciaires
     public static async Task<XmlDocument?> BodaccAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
     {
         var x = await ExtractionJudiciaire.OuvrirAsync(cn, e, "EDIT_BODAC", maintenant, ct);
-        var bodacc = await x.SourceAsync("SELECT TOP (1) BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @s OR CONVERT(varchar(20), BDCCR_ID_BDCRC) = @s", DemandesRcs.AnnonceBodacc, "BODACC");
+        var bodacc = await x.SourceAsync("SELECT TOP (1) Id FROM edi.Annonce WHERE Support = N'Bodacc' AND (GuidDocument = @s OR CONVERT(varchar(20), Id) = @s)", DemandesRcs.AnnonceBodacc, "BODACC");
         await x.BodaccAsync(bodacc);
         await ProcedureAsync(x, await x.EntierAsync("""
-            SELECT e.IdProcedure AS EVNPR_ID_PRCLL FROM v2.BODACC AS b JOIN pcol.Evenement AS e ON e.Id = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @id
+            SELECT e.IdProcedure AS EVNPR_ID_PRCLL FROM edi.Annonce AS b JOIN pcol.Evenement AS e ON e.Id = b.IdEvenement WHERE b.Id = @id
             """, bodacc) ?? x.Tete(DemandesRcs.Procedure));
         await x.InstanceAsync(x.Tete(DemandesRcs.Instance), ecriteSansInstance: true);
         await x.InfoGeneraleAsync();

@@ -60,18 +60,18 @@ internal sealed class LecteurRetoursLrar : IRechercheEcran, IFicheEcran
 
     // Le pli, son parametrage de modalite et la premiere demande d'edition qui l'a emis (plus petit id).
     private const string Requete = """
-        SELECT TOP (@plafond) l.LRARI_NUM_LRAR, l.LRARI_TYPE, l.LRARI_TYPE_DATE, l.LRARI_DATE_RECEPTION, l.LRARI_NUM_LRAR_RENVOYE,
-               p.PRMLI_LIBELLE, p.PRMLI_A_GERER, e.DMNED_ID_DMNED, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_DESIGNATION_DESTINATAIRE,
+        SELECT TOP (@plafond) l.Numero AS LRARI_NUM_LRAR, l.TypeLettre AS LRARI_TYPE, l.TypeRetour AS LRARI_TYPE_DATE, l.DateRetour AS LRARI_DATE_RECEPTION, l.NumeroRenvoi AS LRARI_NUM_LRAR_RENVOYE,
+               p.Libelle AS PRMLI_LIBELLE, p.EstAGerer AS PRMLI_A_GERER, e.DMNED_ID_DMNED, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_DESIGNATION_DESTINATAIRE,
                e.DMNED_DATE_PRE_EMISSION, COUNT(*) OVER () AS Total
-        FROM v2.LRAR_INFOS AS l
-        LEFT JOIN v2.PARAM_LRAR_INFOS AS p ON p.PRMLI_CODE = l.LRARI_TYPE_DATE
+        FROM edi.LettreRecommandee AS l
+        LEFT JOIN edi.TypeRetourRecommande AS p ON p.Code = l.TypeRetour AND p.EstActif = 1
         OUTER APPLY (SELECT TOP 1 de.DMNED_ID_DMNED, de.DMNED_LIBELLE_DOCUMENT, de.DMNED_DESIGNATION_DESTINATAIRE, de.DMNED_DATE_PRE_EMISSION
-                     FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_NUM_LRAR = l.LRARI_NUM_LRAR ORDER BY de.DMNED_ID_DMNED) AS e
-        WHERE l.LRARI_TYPE IN ('LRAR', 'LR') /*filtre*/
-        ORDER BY CASE WHEN l.LRARI_DATE_RECEPTION IS NULL THEN 0 ELSE 1 END, l.LRARI_DATE_RECEPTION DESC, l.LRARI_NUM_LRAR DESC
+                     FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_NUM_LRAR = l.Numero ORDER BY de.DMNED_ID_DMNED) AS e
+        WHERE l.TypeLettre IN ('LRAR', 'LR') /*filtre*/
+        ORDER BY CASE WHEN l.DateRetour IS NULL THEN 0 ELSE 1 END, l.DateRetour DESC, l.Numero DESC
         """;
 
-    private const string Saisis = "AND l.LRARI_TYPE_DATE IS NOT NULL AND l.LRARI_TYPE_DATE <> ''";
+    private const string Saisis = "AND l.TypeRetour IS NOT NULL AND l.TypeRetour <> ''";
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", Saisis, StringComparison.Ordinal), Ligne, ct,
@@ -81,13 +81,13 @@ internal sealed class LecteurRetoursLrar : IRechercheEcran, IFicheEcran
     {
         var code = recherche.Critere(CritereCodeBarre) ?? recherche.Texte?.Trim();
         if (string.IsNullOrEmpty(code)) return LireAsync(baseGreffe, aujourdhui, plafond, ct);
-        return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", "AND l.LRARI_NUM_LRAR = @code", StringComparison.Ordinal), Ligne, ct,
+        return LectureEcran.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", "AND l.Numero = @code", StringComparison.Ordinal), Ligne, ct,
                                       new SqlParameter("@plafond", plafond), new SqlParameter("@code", code));
     }
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
     {
-        await using var r = await LectureV2.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", "AND l.LRARI_NUM_LRAR = @code", StringComparison.Ordinal), ct,
+        await using var r = await LectureV2.LireAsync(baseGreffe, Requete.Replace("/*filtre*/", "AND l.Numero = @code", StringComparison.Ordinal), ct,
                                                      new SqlParameter("@plafond", 1), new SqlParameter("@code", id));
         if (!await r.ReadAsync(ct)) return null;
         // La section « Retour » du descripteur, aux options de ses boutons radio (EcrivainRetoursLrar.Modalites) : ce que le pli porte.

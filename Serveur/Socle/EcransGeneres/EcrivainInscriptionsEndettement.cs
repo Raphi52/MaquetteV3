@@ -1289,9 +1289,6 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         }
 
         // Les éditions et leurs paramètres, lus avant toute écriture.
-        if (recommande && !await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct))
-            return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, SansLettreRecommandee,
-                $"La base du greffe n'a pas la table des lettres recommandées (LETTRE_RECOMMANDEE) : cochez « {SansLettreRecommandee} » pour refuser sans elle."));
         var initiales = await FacturationV2.ReglageAsync(geste, "INITIALES_LRAR_INSCRIPTIONS", ct) == "1";
         IEnumerable<EditionsRcsV2.EditionPrevue> Prevues(int idDemande, string numeroDemande, EditionsRcsV2.Destinataire? destinataire)
         {
@@ -1305,9 +1302,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                     SourceDemande = true,
                     LettreRecommandee = new Dictionary<string, object?>
                     {
-                        ["LTREC_DATE"] = geste.Maintenant.Date, ["LTREC_DENOMINATION"] = deno, ["LTREC_REFERENCES_1"] = null,
-                        ["LTREC_REFERENCES_2"] = ReferenceAgent(geste, initiales), ["LTREC_REFERENCES_3"] = Gauche(numeroDemande, 15),
-                        ["LTREC_AVEC_ACCUSE_RECEPTION"] = true, ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true,
+                        ["DateEnvoi"] = geste.Maintenant.Date, ["Denomination"] = deno, ["Reference1"] = null,
+                        ["Reference2"] = ReferenceAgent(geste, initiales), ["Reference3"] = Gauche(numeroDemande, 15),
+                        ["EstAvecAccuse"] = true, ["TauxRecommandation"] = "R1",
                     },
                 };
             }
@@ -1412,7 +1409,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal static async Task<EditionsRcsV2.Destinataire?> DestinataireAsync(GesteEnCours geste, int idClient, CancellationToken ct)
         => await EditionsRcsV2.DestinataireAsync(geste, idClient, null, ct) is { } d ? d with { IdAdresse = null } : null;
 
-    /// <summary>LTREC_REFERENCES_2 (DoGenererLettreRecommandee, PROC_INSCRIPTION_GENERIQUE.cs:700-706) : l'agent, ou ses initiales si le greffe
+    /// <summary>La reference 2 de la lettre (DoGenererLettreRecommandee, PROC_INSCRIPTION_GENERIQUE.cs:700-706) : l'agent, ou ses initiales si le greffe
     /// le règle (INITIALES_LRAR_INSCRIPTIONS) ou si son nom dépasse 15 caractères -- UTLST_INITIALES n'est pas dans soc.Compte, la V3 prend la
     /// première lettre de chaque mot, comme EcrivainComptesAnnuels.</summary>
     internal static string ReferenceAgent(GesteEnCours geste, bool initiales)

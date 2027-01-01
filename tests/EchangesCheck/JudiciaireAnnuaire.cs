@@ -77,7 +77,7 @@ internal static partial class BancJudiciaire
         var v2 = await Lire(b.Rig, "SELECT t.DETD_ID_DMNED i, t.DETD_SIREN s, t.DETD_IDENUM_ID g, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM DEMANDE_EDITION_TRIBUNAL_DIGITAL t JOIN DEMANDE_EDITION e ON e.DMNED_ID_DMNED = t.DETD_ID_DMNED ORDER BY 1");
         async Task Neuve(string table, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{table}') IS NOT NULL DROP TABLE v2.{table}"); await Copier(b, sql, "v2." + table); }
         await Neuve("DEMANDE_EDITION", $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(",", v2.Select(l => l["i"]))})");
-        await Neuve("DEMANDE_EDITION_TRIBUNAL_DIGITAL", "SELECT TOP (0) * FROM dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL");
+        await Lire(b.Greffe, "DELETE FROM edi.EnvoiTribunalDigital");
         await Neuve("TRIBUNAL_DIGITAL_NATURE_DOC", "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC");
         await Neuve("MANDATAIRE", "SELECT * FROM dbo.MANDATAIRE");
         await Lire(b.Greffe, "DELETE FROM jeu.PartieNommeeV2");   // celles des sections d'avant : le tirage ci-dessous serait noyé
@@ -95,7 +95,7 @@ internal static partial class BancJudiciaire
             await tx.CommitAsync();
             return refus;
         }
-        async Task<string> Etat(int id) => string.Join("|", (await Lire(b.Greffe, "SELECT t.DETD_SIREN s, t.DETD_IDENUM_ID g, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM v2.DEMANDE_EDITION e LEFT JOIN v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL t ON t.DETD_ID_DMNED = e.DMNED_ID_DMNED WHERE e.DMNED_ID_DMNED = @i", ("@i", id)))[0].Values.Select(T));
+        async Task<string> Etat(int id) => string.Join("|", (await Lire(b.Greffe, "SELECT t.DETD_SIREN s, t.DETD_IDENUM_ID g, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM v2.DEMANDE_EDITION e LEFT JOIN jeu.EnvoiTribunalDigitalV2 t ON t.DETD_ID_DMNED = e.DMNED_ID_DMNED WHERE e.DMNED_ID_DMNED = @i", ("@i", id)))[0].Values.Select(T));
         var (memes, refuses) = (0, new List<string>());
         foreach (var l in v2)
         {
@@ -129,7 +129,7 @@ internal static partial class BancJudiciaire
         }
         Exiger(await Siren("", partie["v"], "") == T(partie["s"]) && await Siren("PART_D", partie["v"], "") == T(partie["s"]) && await Siren("", avocat["v"], "Me " + T(avocat["n"])) == T(avocat["s"]) && await Siren("", avocat["v"], "Une autre société") is null
             && await Siren("INST_H", avocat["v"], T(avocat["n"])) is null, "une partie se trouve par son numéro source, un avocat par son numéro et son nom ; un numéro qui est celui d'un client ne désigne jamais un avocat");
-        await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL SET DETD_ID_TDE = 1 WHERE DETD_ID_DMNED = @i", ("@i", v2[1]["i"]));
+        await Lire(b.Greffe, "UPDATE edi.EnvoiTribunalDigital SET Etat = N'3' WHERE IdEdition = @i", ("@i", v2[1]["i"]));
         Exiger((await Changer((int)v2[1]["i"]!, true, false, null))!.Contains("déjà partie", StringComparison.Ordinal), "une édition déjà partie ne se décoche plus");
     }
 }

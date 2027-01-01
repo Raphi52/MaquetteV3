@@ -16,16 +16,16 @@ namespace RigV3.Serveur.Socle.Editions;
 internal static partial class FluxEditionsRcs
 {
     private const string KbisDuRegistre = """
-        SELECT k.KBIS_DATE_GENERATION, k.KBIS_XML_DIFF, d.Id AS IdDossier, d.NumeroGestion, d.Siren, m.Id AS IdDemande, m.CodeFonction, u.Initiales,
-               CASE WHEN k.KBIS_XML_DIFF IS NULL THEN k.KBIS_XML END AS Kbis, p.KBIS_XML AS Precedent
-        FROM rcs.RegistreAuthentique AS r JOIN v2.KBIS_XML AS k ON k.KBIS_DATE_GENERATION > r.Du AND k.KBIS_DATE_GENERATION <= r.Au JOIN rcs.Dossier AS d ON d.Id = k.KBIS_ID_DSRCS
-        LEFT JOIN rcs.Demande AS m ON m.Id = k.KBIS_ID_DMND
+        SELECT k.GenereLe, k.Differences, d.Id AS IdDossier, d.NumeroGestion, d.Siren, m.Id AS IdDemande, m.CodeFonction, u.Initiales,
+               CASE WHEN k.Differences IS NULL THEN k.Contenu END AS Kbis, p.Contenu AS Precedent
+        FROM rcs.RegistreAuthentique AS r JOIN edi.KbisTransmis AS k ON k.GenereLe > r.Du AND k.GenereLe <= r.Au JOIN rcs.Dossier AS d ON d.Id = k.IdDossier
+        LEFT JOIN rcs.Demande AS m ON m.Id = k.IdDemande
         OUTER APPLY (SELECT TOP (1) c.Initiales FROM rcs.DemandePassage AS l JOIN soc.Compte AS c ON c.Id = l.IdCompte WHERE l.IdDemande = m.Id ORDER BY l.DebuteLe DESC, c.Id) AS u
-        OUTER APPLY (SELECT TOP (1) x.KBIS_XML FROM v2.KBIS_XML AS x WHERE k.KBIS_XML_DIFF IS NULL AND x.KBIS_ID_DSRCS = k.KBIS_ID_DSRCS AND x.KBIS_ID_KBIS < k.KBIS_ID_KBIS ORDER BY x.KBIS_ID_KBIS DESC) AS p
-        WHERE r.Id = @registre AND ISNULL(k.KBIS_HORS_REGISTRE, 0) = 0 AND ISNULL(d.TypeRcs, '') NOT IN ('AC', 'I1', 'I2')
+        OUTER APPLY (SELECT TOP (1) x.Contenu FROM edi.KbisTransmis AS x WHERE k.Differences IS NULL AND x.IdDossier = k.IdDossier AND x.Id < k.Id ORDER BY x.Id DESC) AS p
+        WHERE r.Id = @registre AND ISNULL(k.EstHorsRegistre, 0) = 0 AND ISNULL(d.TypeRcs, '') NOT IN ('AC', 'I1', 'I2')
           AND NOT EXISTS (SELECT 1 FROM rcs.Traitement AS t WHERE t.Code = m.CodeFonction AND t.TypeRegistre = 'RCS')
           AND NOT EXISTS (SELECT 1 FROM rcs.Action AS a JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre WHERE a.IdDossier = d.Id AND i.IdRegistreAuthentique = r.Id)
-        ORDER BY k.KBIS_DATE_GENERATION DESC, k.KBIS_ID_KBIS DESC
+        ORDER BY k.GenereLe DESC, k.Id DESC
         """;
 
     private static async Task<bool> CorrectionsInternesAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, CancellationToken ct)
@@ -35,9 +35,9 @@ internal static partial class FluxEditionsRcs
         foreach (var k in await LignesAsync(cn, KbisDuRegistre, ct, ("@registre", registre)))
         {
             string V(string c) => FluxModelesHtml.Texte(k[c]).Trim();
-            var changements = Modification.Lire(k["KBIS_XML_DIFF"] as string ?? KbisEcarts.Comparer(k["Precedent"] as string, k["Kbis"] as string));
+            var changements = Modification.Lire(k["Differences"] as string ?? KbisEcarts.Comparer(k["Precedent"] as string, k["Kbis"] as string));
             if (changements.Count == 0) continue;
-            var le = (DateTime)k["KBIS_DATE_GENERATION"]!;
+            var le = (DateTime)k["GenereLe"]!;
             var par = k["IdDemande"] is null ? "" : V("Initiales") is { Length: > 0 } initiales ? initiales : V("CodeFonction");
             var etape = flux.Etape("KbisXml", false);
             etape.Operation("Informations Kbis").Ult("num gestion", V("NumeroGestion")).Ult("infos kbisxml", Jour(le)).Ult("Denomination", await DesignationAsync(cn, null, k["IdDossier"] as int?, null, ct))

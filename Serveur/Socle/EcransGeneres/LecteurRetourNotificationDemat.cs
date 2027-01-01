@@ -41,8 +41,8 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
 
     // Les filtres communs des trois requetes (:51-56, :70-74, :90-94).
     private const string Communs = """
-        li.LRARI_TYPE IN ('CIPREMIUM_LRAR') AND li.LRARI_MODE_TRAITEMENT = 'SURV' AND li.LRARI_DATE_VALIDATION_RIG IS NULL
-        AND li.LRARI_DATE_RECEPTION IS NOT NULL AND li.LRARI_TYPE_DATE IS NOT NULL /*pli*/
+        li.TypeLettre IN ('CIPREMIUM_LRAR') AND li.ModeTraitement = 'SURV' AND li.DateValidation IS NULL
+        AND li.DateRetour IS NOT NULL AND li.TypeRetour IS NOT NULL /*pli*/
         """;
 
     // La diligence des parametres de la demande (« IdDiligenceRcs=<id> », le dernier parametre que RelancesRsurv.DemandeAsync et PROC_RSURV
@@ -59,7 +59,7 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
     /// <summary>Les plis a valider (en tete) ; /*pli*/ : un pli et sa diligence (l'ecrivain, @numero et @diligence).</summary>
     private const string PlisSql = $"""
         SELECT p.*, n.Libelle AS LibelleNature, n.GestionDiligence AS Gestion, e.Denomination,
-               pl.PRMLI_LIBELLE, pl.PRMLI_A_GERER, li2.LRARI_NUM_LRAR_RENVOYE, li2.LRARI_ID_ENVELOPPE,
+               pl.Libelle AS LibelleRetour, pl.EstAGerer, li2.NumeroRenvoi, li2.IdEnveloppe,
                (SELECT COUNT(*) FROM rcs.Exercice AS x WHERE x.IdDiligence = p.IdDiligence) AS Exercices,
                CASE WHEN EXISTS (SELECT 1 FROM pcol.Evenement AS rt WHERE rt.IdInstance = p.IdInstance
                                  AND rt.TypeEvenement LIKE 'RETROLE%') THEN 1 ELSE 0 END AS Retire,
@@ -71,11 +71,11 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
                 AND q.Nom = 'ApresAvise' AND q.TypeParametre = 'CritereMetier' AND q.Ordre IS NULL ORDER BY q.Id) AS ApresAvise
         FROM (
             SELECT i.Id AS IdInstance, s.Id AS IdDossier, g.Id AS IdDiligence, g.NatureDiligence AS Nature,
-                   i.NumeroRole AS Role, s.NumeroGestion, s.IdIdentite, li.LRARI_NUM_LRAR AS Numero, li.LRARI_DATE_RECEPTION AS DateReception,
-                   li.LRARI_TYPE_DATE AS TypeDate
-            FROM v2.LRAR_INFOS AS li
-            INNER JOIN v2.LRAR_DEMAT AS ld ON li.LRARI_NUM_LRAR = ld.LRDMT_NUM_LRAR
-            INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
+                   i.NumeroRole AS Role, s.NumeroGestion, s.IdIdentite, li.Numero, li.DateRetour AS DateReception,
+                   li.TypeRetour AS TypeDate
+            FROM edi.LettreRecommandee AS li
+            INNER JOIN edi.StatutRecommande AS ld ON ld.IdLettreRecommandee = li.Id
+            INNER JOIN v2.DEMANDE_EDITION AS de ON li.Numero = de.DMNED_NUM_LRAR
             INNER JOIN pcol.Evenement AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.NumeroSource AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
             INNER JOIN pcol.Instance AS i ON i.Id = ev.IdInstance
             INNER JOIN rcs.Relance AS rr ON rr.IdInstance = i.Id
@@ -84,10 +84,10 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
             INNER JOIN rcs.Dossier AS s ON a.IdDossier = s.Id
             WHERE {Communs}
             UNION
-            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdIdentite, li.LRARI_NUM_LRAR,
-                   li.LRARI_DATE_RECEPTION, li.LRARI_TYPE_DATE
-            FROM v2.LRAR_INFOS AS li
-            INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
+            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdIdentite, li.Numero,
+                   li.DateRetour, li.TypeRetour
+            FROM edi.LettreRecommandee AS li
+            INNER JOIN v2.DEMANDE_EDITION AS de ON li.Numero = de.DMNED_NUM_LRAR
             INNER JOIN rcs.DemandeLiee AS d ON de.DMNED_ID_DMND = d.Id
             INNER JOIN rcs.Action AS a ON d.IdAction = a.Id
             INNER JOIN rcs.Diligence AS g ON a.Id = g.IdActionRcs
@@ -95,27 +95,27 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
             INNER JOIN rcs.Dossier AS s ON a.IdDossier = s.Id
             WHERE {Communs}
             UNION
-            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdIdentite, li.LRARI_NUM_LRAR,
-                   li.LRARI_DATE_RECEPTION, li.LRARI_TYPE_DATE
-            FROM v2.LRAR_INFOS AS li
-            INNER JOIN v2.DEMANDE_EDITION AS de ON li.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
+            SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdIdentite, li.Numero,
+                   li.DateRetour, li.TypeRetour
+            FROM edi.LettreRecommandee AS li
+            INNER JOIN v2.DEMANDE_EDITION AS de ON li.Numero = de.DMNED_NUM_LRAR
             INNER JOIN rcs.DemandeLiee AS d ON de.DMNED_ID_DMND = d.Id
             INNER JOIN rcs.Dossier AS s ON d.IdDossier = s.Id
             INNER JOIN rcs.Diligence AS g ON CHARINDEX('IdDiligenceRcs=', d.Parametre) > 0 AND g.Id = {DiligenceDesParametres}
             INNER JOIN rcs.Relance AS rr ON rr.IdDiligence = g.Id
             WHERE {Communs}
         ) AS p
-        JOIN v2.LRAR_INFOS AS li2 ON li2.LRARI_NUM_LRAR = p.Numero
+        JOIN edi.LettreRecommandee AS li2 ON li2.Numero = p.Numero AND li2.TypeLettre IS NOT NULL
         LEFT JOIN rcs.Identite AS e ON e.Id = p.IdIdentite
         LEFT JOIN rcs.NatureDiligence AS n ON n.Code = p.Nature
-        LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = p.TypeDate
+        LEFT JOIN edi.TypeRetourRecommande AS pl ON pl.Code = p.TypeDate
         """;
 
-    internal static readonly string PliSql = PlisSql.Replace("/*pli*/", "AND li.LRARI_NUM_LRAR = @numero AND g.Id = @diligence", StringComparison.Ordinal);
+    internal static readonly string PliSql = PlisSql.Replace("/*pli*/", "AND li.Numero = @numero AND g.Id = @diligence", StringComparison.Ordinal);
 
     // NodeRetourLRAR.cs:79-89 et TreeViewInstancesInjonction.cs:89-118. Le menu V2
     // appelle aussi « Preuve de dépôt » l'avis classé dans la GED. Distinguer les deux PDF.
-    private const string LienPiece = "pj.Numero = l.Numero AND pj.IdEnveloppe = l.LRARI_ID_ENVELOPPE";
+    private const string LienPiece = "pj.Numero = l.Numero AND pj.IdEnveloppe = l.IdEnveloppe";
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total,
                (SELECT STRING_AGG(pj.Nature, ',') WITHIN GROUP (ORDER BY pj.Nature DESC)
@@ -156,7 +156,7 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
             Convert.ToInt32(r["IdDiligence"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Nature"), FormeLigne.Texte(r, "LibelleNature"),
             FormeLigne.Texte(r, "Gestion"), FormeLigne.Texte(r, "Role"), FormeLigne.Texte(r, "NumeroGestion"), FormeLigne.Texte(r, "Denomination"),
             FormeLigne.Texte(r, "Numero"), FormeLigne.DateDe(r, "DateReception") ?? default, FormeLigne.Texte(r, "TypeDate"),
-            FormeLigne.Texte(r, "PRMLI_LIBELLE"), r["PRMLI_A_GERER"] is not bool g || g, FormeLigne.Texte(r, "LRARI_NUM_LRAR_RENVOYE"),
+            FormeLigne.Texte(r, "LibelleRetour"), r["EstAGerer"] is not bool g || g, FormeLigne.Texte(r, "NumeroRenvoi"),
             Convert.ToInt32(r["Exercices"], CultureInfo.InvariantCulture), Convert.ToInt32(r["Retire"], CultureInfo.InvariantCulture) == 1,
             FormeLigne.Texte(r, "ModaliteRetraitRole"), FormeLigne.Texte(r, "TraitementNpai"), FormeLigne.Texte(r, "ApresAvise"));
 

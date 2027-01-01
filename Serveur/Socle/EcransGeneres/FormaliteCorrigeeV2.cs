@@ -36,13 +36,13 @@ internal static class FormaliteCorrigeeV2
         public bool Requis { get; init; }
     }
 
-    internal const string TDemande = "rcs.Demande", TAction = "rcs.Action", TInscription = "rcs.InscriptionRegistre", TPassage = "rcs.PassageCfe", TBodacc = "v2.BODACC",
-        TTexte = "v2.BODACC_RCS_XML", TDepot = "rcs.Depot";
+    internal const string TDemande = "rcs.Demande", TAction = "rcs.Action", TInscription = "rcs.InscriptionRegistre", TPassage = "rcs.PassageCfe", TBodacc = "edi.Annonce",
+        TTexte = "edi.AnnonceContenu", TDepot = "rcs.Depot";
 
     /// <summary>La cle de chaque table, et la colonne de l'action (alias a) ou de la demande qui y mene.</summary>
     internal static readonly IReadOnlyDictionary<string, string> Cles = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [TDemande] = "Id", [TAction] = "Id", [TInscription] = "Id", [TPassage] = "Id", [TBodacc] = "BDCCR_ID_BDCRC", [TTexte] = "BDCRCX_ID_BDCRCX", [TDepot] = "Id",
+        [TDemande] = "Id", [TAction] = "Id", [TInscription] = "Id", [TPassage] = "Id", [TBodacc] = "Id", [TTexte] = "Id", [TDepot] = "Id",
     };
 
     internal static readonly Champ[] Champs =
@@ -63,31 +63,31 @@ internal static class FormaliteCorrigeeV2
         new(Passage, "Passage direct", TPassage, "EstDirect", Genre.Case), new(Passage, "Chambre de commerce", TPassage, "EstChambreCommerce", Genre.Case),
         new(Passage, "Chambre des métiers", TPassage, "EstChambreMetiers", Genre.Case), new(Passage, "Chambre d'agriculture", TPassage, "EstChambreAgriculture", Genre.Case),
         // XRBODAC, XBODACC.
-        new(Annonce, "Type d'annonce", TBodacc, "BDCCR_TYPE_ANNONCE") { Lecture = true }, new(Annonce, EtatAnnonce, TBodacc, "BDCCR_ETAT_BODACC") { Lecture = true },
-        new(Annonce, NatureAnnonce, TBodacc, "BDCCR_TYPE_BODACC", Liste: "TYPE_BODACC") { Requis = true }, new(Annonce, Tarif, TBodacc, "BDCCR_TARIF_BO_APPLIQUE", Liste: "CODE_TARIF_BODACC"),
-        new(Annonce, "Coût", TBodacc, "BDCCR_COUT_BODACC", Genre.Montant) { Lecture = true },
-        new(Annonce, "Avis préalable", TBodacc, "BDCCR_BODACC_PREALABLE", Genre.Case), new(Annonce, "Avis préalable sur un non-inscrit", TBodacc, "BDCCR_AP_SUR_NI", Genre.Case),
-        new(Annonce, "Contrôle qualité vérifié", TBodacc, "BDCCR_CONTROLE_QUALITE_VERIFIE", Genre.Case),
-        new(Annonce, "N° de parution", TBodacc, "BDCCR_NUM_PARUTION") { Lecture = true }, new(Annonce, "Motif du rejet", TBodacc, "BDCCR_MOTIF_REJET_BODACC_1") { Lecture = true },
+        new(Annonce, "Type d'annonce", TBodacc, "NatureAnnonce") { Lecture = true }, new(Annonce, EtatAnnonce, TBodacc, "Etat") { Lecture = true },
+        new(Annonce, NatureAnnonce, TBodacc, "TypeAnnonce", Liste: "TYPE_BODACC") { Requis = true }, new(Annonce, Tarif, TBodacc, "CodeTarif", Liste: "CODE_TARIF_BODACC"),
+        new(Annonce, "Coût", TBodacc, "Cout", Genre.Montant) { Lecture = true },
+        new(Annonce, "Avis préalable", TBodacc, "EstAvisPrealable", Genre.Case), new(Annonce, "Avis préalable sur un non-inscrit", TBodacc, "EstAvisSurNonInscrit", Genre.Case),
+        new(Annonce, "Contrôle qualité vérifié", TBodacc, "EstControleVerifie", Genre.Case),
+        new(Annonce, "N° de parution", TBodacc, "NumeroParution") { Lecture = true }, new(Annonce, "Motif du rejet", TBodacc, "MotifRejet1") { Lecture = true },
         // XRBODAC, XBODRCXML.
-        new(Texte, "Statut au registre", TTexte, "BDCRCX_STATUT_RCS", Liste: "STATUT_RCS"), new(Texte, "Dénomination", TTexte, "BDCRCX_DENOMINATION_USAGE"), new(Texte, "Capital", TTexte, "BDCRCX_MONTANT", Genre.Montant),
-        new(Texte, "Monnaie", TTexte, "BDCRCX_MONNAIE", Liste: "MONNAIE"), new(Texte, "Capital variable", TTexte, "BDCRCX_VARIABLE", Genre.Case),
-        new(Texte, "Patronyme", TTexte, "BDCRCX_PATRONYME"), new(Texte, "Prénoms", TTexte, "BDCRCX_PRENOMS_ETAT_CIVIL"), new(Texte, "Nom d'usage", TTexte, "BDCRCX_NOM_USAGE"),
-        new(Texte, "Pseudonyme", TTexte, "BDCRCX_PSEUDONYME"), new(Texte, "Nom commercial", TTexte, "BDCRCX_NOM_COMMERCIAL"), new(Texte, "Sigle", TTexte, "BDCRCX_SIGLE"),
-        new(Texte, "Forme juridique", TTexte, "BDCRCX_FORME_JURIDIQUE_UTI", Liste: "FORME_JURIDIQUE_UTI"), new(Texte, "Activité déclarée", TTexte, "BDCRCX_ACTIVITE_DECLAREE"),
-        new(Texte, "Qualité de l'établissement", TTexte, "BDCRCX_TYPE_ADRESSE"), new(Texte, "Date de début d'activité", TTexte, "BDCRCX_DATE_DEBUT_ACTIVITE", Genre.Date),
-        new(Texte, "Date d'effet", TTexte, "BDCRCX_DATE_EFFET", Genre.Date), new(Texte, "Radiation", TTexte, "BDCRCX_RADIATION", Genre.Case),
-        new(Texte, "Date de cessation d'activité", TTexte, "BDCRCX_DATE_CESSATION_ACTIVITE", Genre.Date), new(Texte, "Date de clôture", TTexte, "BDCRCX_DATE_CLOTURE", Genre.Date),
-        new(Texte, "Origine du fonds", TTexte, "BDCRCX_ORIGINE_FONDS"), new(Texte, "Date de publication au journal", TTexte, "BDCRCX_JOURNAL_DATE", Genre.Date), new(Texte, "Journal de publication", TTexte, "BDCRCX_JOURNAL_TITRE"),
-        new(Texte, "Oppositions", TTexte, "BDCRCX_OPPOSITIONS"), new(Texte, "Déclaration de créances", TTexte, "BDCRCX_DECLARATION_CREANCES"), new(Texte, "Descriptif des modifications", TTexte, "BDCRCX_DESCRIPTIF"),
-        new(Texte, "Catégorie", TTexte, "BDCRCX_BODACC_CATEGORIE", Liste: "BODACC_CATEGORIE"), new(Texte, "Greffe", TTexte, "BDCRCX_CODE_GREFFE", Liste: "CODE_GREFFE"),
+        new(Texte, "Statut au registre", TTexte, "StatutRcs", Liste: "STATUT_RCS"), new(Texte, "Dénomination", TTexte, "Denomination"), new(Texte, "Capital", TTexte, "MontantCapital", Genre.Montant),
+        new(Texte, "Monnaie", TTexte, "Monnaie", Liste: "MONNAIE"), new(Texte, "Capital variable", TTexte, "EstCapitalVariable", Genre.Case),
+        new(Texte, "Patronyme", TTexte, "NomPatronymique"), new(Texte, "Prénoms", TTexte, "Prenoms"), new(Texte, "Nom d'usage", TTexte, "NomUsage"),
+        new(Texte, "Pseudonyme", TTexte, "Pseudonyme"), new(Texte, "Nom commercial", TTexte, "NomCommercial"), new(Texte, "Sigle", TTexte, "Sigle"),
+        new(Texte, "Forme juridique", TTexte, "FormeJuridique", Liste: "FORME_JURIDIQUE_UTI"), new(Texte, "Activité déclarée", TTexte, "Activite"),
+        new(Texte, "Qualité de l'établissement", TTexte, "TypeAdresse"), new(Texte, "Date de début d'activité", TTexte, "DateDebutActivite", Genre.Date),
+        new(Texte, "Date d'effet", TTexte, "DateEffet", Genre.Date), new(Texte, "Radiation", TTexte, "EstRadiation", Genre.Case),
+        new(Texte, "Date de cessation d'activité", TTexte, "DateCessationActivite", Genre.Date), new(Texte, "Date de clôture", TTexte, "DateCloture", Genre.Date),
+        new(Texte, "Origine du fonds", TTexte, "OrigineFonds"), new(Texte, "Date de publication au journal", TTexte, "DateJournal", Genre.Date), new(Texte, "Journal de publication", TTexte, "TitreJournal"),
+        new(Texte, "Oppositions", TTexte, "Oppositions"), new(Texte, "Déclaration de créances", TTexte, "DeclarationCreances"), new(Texte, "Descriptif des modifications", TTexte, "Descriptif"),
+        new(Texte, "Catégorie", TTexte, "CategorieAnnonce", Liste: "BODACC_CATEGORIE"), new(Texte, "Greffe", TTexte, "CodeGreffe", Liste: "CODE_GREFFE"),
         // XRDAS_1.
         new(Depot, "N° de dépôt", TDepot, "NumeroDepot") { Lecture = true }, new(Depot, "Date du dépôt", TDepot, "DateDepot", Genre.Date) { Lecture = true },
         new(Depot, "Catégorie de dépôt", TDepot, "CategorieDepot") { Lecture = true }, new(Depot, "Dépôt gratuit à l'INPI", TDepot, "EstGratuit", Genre.Case), new(Depot, NonTransmisDepot, TDepot, "EstEnvoyeInpi", Genre.Case),
     ];
 
     /// <summary>Les adresses de l'annonce : la voie, le code postal et la commune d'une rcs.Adresse que designe la colonne.</summary>
-    internal static readonly (string Prefixe, string Colonne)[] Adresses = [("Siège", "BDCRCX_ID_ADRBS_SP"), ("Établissement", "BDCRCX_ID_ADRBS_EP")];
+    internal static readonly (string Prefixe, string Colonne)[] Adresses = [("Siège", "IdAdresseSiege"), ("Établissement", "IdAdresseEtablissement")];
     internal static string Voie(string prefixe) => $"{prefixe} — voie";
     internal static string CodePostal(string prefixe) => $"{prefixe} — code postal";
     internal static string Commune(string prefixe) => $"{prefixe} — commune";
@@ -101,9 +101,9 @@ internal static class FormaliteCorrigeeV2
     internal static readonly Colonne[] ColonnesMentions =
         [new("Ordre", "Ordre"), new("Mention", "TypeMention", Liste: "CODE_MENTION", Requis: true), new("Date de la mention", "DateMention", Genre.Date), new("Diffusée dans l'historique (oui ou non)", "EstDiffusableHistorique", Genre.Case), new("Texte", "Texte")];
     internal static readonly Colonne[] ColonnesParties =
-        [new("Type", "BDCRCXD_TYPE_DETAIL", Requis: true), new("Texte", "BDCRCXD_ADMINISTRATION"), new("SIREN", "BDCRCXD_SIREN"), new("N° de gestion", "BDCRCXD_NUM_GESTION"),
-         new("Greffe", "BDCRCXD_CODE_GREFFE", Liste: "CODE_GREFFE"), new("Statut", "BDCRCXD_STATUT_RCS", Liste: "STATUT_RCS"), new("Non-inscrit (oui ou non)", "BDCRCXD_NON_INSCRIT", Genre.Case), new("Société (oui ou non)", "BDCRCXD_PM", Genre.Case),
-         new("Dénomination", "BDCRCXD_DENOMINATION_USAGE"), new("Patronyme", "BDCRCXD_PATRONYME"), new("Prénoms", "BDCRCXD_PRENOMS"), new("Nom d'usage", "BDCRCXD_NOM_USAGE")];
+        [new("Type", "Role", Requis: true), new("Texte", "Administration"), new("SIREN", "Siren"), new("N° de gestion", "NumeroGestion"),
+         new("Greffe", "CodeGreffe", Liste: "CODE_GREFFE"), new("Statut", "StatutRcs", Liste: "STATUT_RCS"), new("Non-inscrit (oui ou non)", "EstNonInscrite", Genre.Case), new("Société (oui ou non)", "EstPersonneMorale", Genre.Case),
+         new("Dénomination", "Denomination"), new("Patronyme", "NomPatronymique"), new("Prénoms", "Prenoms"), new("Nom d'usage", "NomUsage")];
 
     /// <summary>Les types d'une personne citee (gcstrBODACC_TD_* de modFctBodacc.bas) : dirigeant, acquereur, precedent exploitant, precedent proprietaire.</summary>
     internal static readonly string[] TypesPartie = ["DIRI", "ACQ", "PE", "PPRO"];
@@ -131,7 +131,7 @@ internal static class FormaliteCorrigeeV2
         public string Texte(string table, string colonne) => Convert.ToString(Valeur(table, colonne), CultureInfo.InvariantCulture)?.Trim() ?? "";
         public int? Cle(string table) => Valeur(table, Cles[table]) is { } v ? Convert.ToInt32(v, CultureInfo.InvariantCulture) : null;
         public string Numero => Texte(TDemande, "NumeroDemande");
-        public string Etat => Texte(TBodacc, "BDCCR_ETAT_BODACC");
+        public string Etat => Texte(TBodacc, "Etat");
     }
 
     /// <summary>La valeur d'un champ au format de l'ecran (Contrats/EcransGeneres/FicheEcran.cs).</summary>
@@ -183,10 +183,10 @@ internal static class FormaliteCorrigeeV2
             if (action[lien] is { } cle && (await Lignes($"SELECT * FROM {table}{verrou} WHERE {Cles[table]} = @id", cle)).SingleOrDefault() is { } ligne) tables[table] = ligne;
         var parties = new List<Dictionary<string, object?>>();
         var adresses = new Dictionary<string, (string, string, string)>(StringComparer.Ordinal);
-        if (tables.TryGetValue(TBodacc, out var annonce) && (await Lignes($"SELECT TOP (1) * FROM {TTexte}{verrou} WHERE BDCRCX_ID_BDCRC = @id ORDER BY BDCRCX_ID_BDCRCX", annonce["BDCCR_ID_BDCRC"])).SingleOrDefault() is { } texte)
+        if (tables.TryGetValue(TBodacc, out var annonce) && (await Lignes($"SELECT TOP (1) * FROM {TTexte}{verrou} WHERE IdAnnonce = @id ORDER BY Id", annonce["Id"])).SingleOrDefault() is { } texte)
         {
             tables[TTexte] = texte;
-            parties = await Lignes("SELECT * FROM v2.BODACC_RCS_XML_DET WHERE BDCRCXD_ID_BDCRCX = @id ORDER BY BDCRCXD_ID_BDCRCXD", texte["BDCRCX_ID_BDCRCX"]);
+            parties = await Lignes("SELECT * FROM edi.AnnoncePersonne WHERE IdAnnonceContenu = @id ORDER BY Id", texte["Id"]);
             foreach (var (prefixe, colonne) in Adresses)
                 if (texte.GetValueOrDefault(colonne) is { } idAdresse && (await Lignes("SELECT NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite FROM rcs.Adresse WHERE Id = @id", idAdresse)).SingleOrDefault() is { } a)
                 {

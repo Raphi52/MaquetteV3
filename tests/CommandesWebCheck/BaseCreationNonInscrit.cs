@@ -100,11 +100,6 @@ internal static class BancCreationNonInscrit
         // ETABLISSEMENT.sql, DATE_TRAVAIL.sql), SANS leurs DEFAULT -- comme la base V3 de dev (CreationV2.DefautsRigDev).
         await Sql("""
             DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3188001) WITH NO_INFOMSGS;
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
-                CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
-                CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
-                CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
-                CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
             INSERT INTO ref.DateTravail (Code, DateTravail, DateFraicheur, EstAutomatique, EstActif) VALUES ('WINS', '20251230', NULL, 0, 1), ('WRCS', '20240102', NULL, 0, 1);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
@@ -135,7 +130,7 @@ internal static class BancCreationNonInscrit
         var lilas = ("12 RUE DES LILAS", "38000", "GRENOBLE");
         async Task Commande(int id, string? siren, string denomination, (string?, string?, string?)? entreprise)
             => await Sql("""
-                INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+                INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                     CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
                 VALUES (@id, 'IG', @r, @r, '20261201 08:34', 2, 'ET-CP', @s, @n, CONVERT(varbinary(max), @flux), 'A', '20261201')
                 """, ("@id", id), ("@r", $"CNI-{id}"), ("@s", siren), ("@n", denomination), ("@flux", Flux($"CNI-{id}", siren, denomination, entreprise)));

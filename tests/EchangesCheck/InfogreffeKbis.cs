@@ -88,7 +88,7 @@ internal static partial class BancInfogreffe
         foreach (var table in new[] { "PAYS", "NATIONALITE", "CIVILITE", "FORME_JURIDIQUE_UTI", "CODE_GREFFE", "TYPE_GREFFE", "TYPE_VOIE", "DEPARTEMENT", "MONNAIE", "CODE_NAF", "CODE_APE", "COMMUNE", "INFO_GREFFE", "TYPE_ADRESSE", "FONCTION_DIRIGEANT",
                      "CODE_DUREE_SOCIETE", "CODE_MENTION", "CODE_EVENEMENT_RCS", "ABREGE_PIECE", "CATEGORIE_DEPOT", "DIVERGENCE_REFERENCE", "ORIGINE_FONDS", "MODE_EXPLOITATION", "ROLE_ENTOURAGE", "DESTINATION_ETBLS_CFE", "TYPE_REGISTRE", "MODE_ARRIVEE" })
             await RecopierAsync(rig, ModeleNeuf.DeV2(table)!.SourceV2, bg, ModeleNeuf.DeV2(table)!.Cible);
-        await RecopierAsync(rig, "SELECT * FROM dbo.JOURNAL_ANNONCES", bg, "v2.JOURNAL_ANNONCES");
+        await RecopierAsync(rig, "SELECT * FROM dbo.JOURNAL_ANNONCES", bg, "jeu.JournalAnnoncesV2");
         // La copie met tout texte en nvarchar(max) : trier les communes demandait 427 Mo d'un coup au serveur partage (369 disponibles le 25/12/2026), la lecture expirait et faisait attendre les autres.
         foreach (var colonne in new[] { "Nom", "NomMinuscule", "CodePostal", "CodeInsee", "CodeGreffe", "Departement" }) await Sql(bg, $"ALTER TABLE ref.Commune ALTER COLUMN {colonne} nvarchar(100) NULL");
     }

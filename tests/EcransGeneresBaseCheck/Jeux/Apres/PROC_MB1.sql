@@ -38,7 +38,7 @@ UPDATE m SET EstDiffusableHistorique = 1, EstDiffusableKbis = CASE WHEN m.Code I
 JOIN (VALUES (''OETSA'', N''Ouverture d''''un nouvel établissement complémentaire situé : [ADR_ETAB_MOD] à compter du [DATE_EFFET]''), (''FUSI'', N''Fusion[AUGM_CAP] : sociétés ayant participé à l''''opération : [ENTOUR_INSC] avec date d''''effet au [DATE_EFFET]''),
     (''ABDA'', N''Achat d''''une branche d''''activité de [BA_ACT] sise [ADR_ETAB_MOD] au prix stipulé de [BA_MONTANT] - Vendeur : [BA_VENDEUR] - Lieu des oppositions : [BA_DOM_ELU] - Date d''''effet : [DATE_EFFET]''), (''NODOM'', N''[NOM_DOMAINE_PM]''),
     (''DAAC'', N''Déclaration de début d''''activité suite à l''''achat de l''''établissement sis à [ADR_PRI] au prix stipulé de [MUT_MONTANT] - Vendeur : [MUT_VENDEUR] - Lieu des oppositions : [MUT_DOM_ELU] - Date d''''effet : [DATE_EFFET]'')) AS v (c, t) ON v.c = m.Code;
-INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) SELECT ''A0004'', ''0'' WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0004'');
+INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) SELECT ''A0004'', ''0'' WHERE NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = ''A0004'');
 INSERT INTO rcs.RoleEntourage (Code, Libelle) SELECT v.c, v.c FROM (VALUES (''PPRO''), (''PE''), (''FU''), (''APA'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.RoleEntourage WHERE Code = v.c);
 INSERT INTO rcs.NatureActe (Code, Libelle) SELECT ''SSP'', N''sous seing privé'' WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureActe WHERE Code = ''SSP'');
 INSERT INTO rcs.TypeOrigineFonds (Code, Libelle) SELECT ''A'', ''achat'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeOrigineFonds WHERE Code = ''A'');

@@ -6,7 +6,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// L'ANNONCE BODACC D'UNE ACTION RCS COMME RIG v2 (plan-0b5d53ce, lot 4, socle « courriers, certificats et BODACC », 03/12/2026) : la ligne
-/// v2.BODACC « a envoyer » et son detail v2.BODACC_RCS_XML, rattachees a l'action du registre (ACTION_RCS.ACTRC_ID_BDCRC, rcs.Action.
+/// edi.Annonce « a envoyer » et son detail edi.AnnonceContenu, rattachees a l'action du registre (ACTION_RCS.ACTRC_ID_BDCRC, rcs.Action.
 /// IdAnnonceBodacc), que le flux BODACC de RIG v2 reprend (bordereau, XML, envoi). La V3 n'appelle aucun service : elle pose l'annonce.
 /// Premier utilisateur : EcrivainComptesAnnuels.cs (DCA d'une personne morale).
 ///
@@ -161,7 +161,7 @@ internal static class BodaccV2
     internal static async Task<(Annonce? Annonce, string? Refus)> PreparerDepotActesAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs entite,
         string code, DateTime dateArrivee, bool inpi, CancellationToken ct)
     {
-        var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
+        var types = await EditionsV2.ColonnesAsync(geste, "edi.TypeAnnonce", ct);
         var typeBodacc = TypeDepotActesParDefaut;
         if (await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "RubriqueBodaccMorale", ct))
         {
@@ -170,23 +170,23 @@ internal static class BodaccV2
             if (await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0) is { Length: > 0 } lu) typeBodacc = lu;
         }
         var sansType = $"Le type BODACC « {typeBodacc} » de l'évènement {code} n'existe pas dans la base du greffe : RIG v2 ne peut pas poser l'annonce du dépôt, rien n'est enregistré.";
-        if (types.Count == 0 || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0) return (null, sansType);
+        if (types.Count == 0 || (await EditionsV2.ColonnesAsync(geste, "edi.Annonce", ct)).Count == 0) return (null, sansType);
         var application = await FacturationV2.ReglageAsync(geste, "BODACC_DATE_APPLICATION_TARIF", ct) is { } d
                           && DateTime.TryParseExact(d, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lue) ? lue : (DateTime?)null;
-        var colonneTarif = application is { } a && dateArrivee < a ? "R_TYPEBODACC_TARIF_PRECEDENTE" : "R_TYPEBODACC_TARIF_EN_COURS";
+        var colonneTarif = application is { } a && dateArrivee < a ? "CodeTarifPrecedent" : "CodeTarif";
         var coutNul = await EncaisseeParInpiAsync(geste, inpi, ct);
         Annonce? annonce = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT b.R_TYPEBODACC_VALEUR AS Type, {(types.Contains(colonneTarif) ? "t.Code" : "NULL")} AS Tarif,
+            SELECT b.Code AS Type, {(types.Contains(colonneTarif) ? "t.Code" : "NULL")} AS Tarif,
                    {(types.Contains(colonneTarif) ? "t.Montant" : "NULL")} AS Montant,
                    {(types.Contains(colonneTarif) ? "t.Monnaie" : "NULL")} AS Monnaie
-            FROM v2.TYPE_BODACC AS b
+            FROM edi.TypeAnnonce AS b
             {(types.Contains(colonneTarif) ? $"LEFT JOIN fac.TarifBodacc AS t ON t.Code = b.{colonneTarif}" : "")}
-            WHERE b.R_TYPEBODACC_VALEUR = @type
+            WHERE b.Support = N'Bodacc' AND b.Code = @type
             """, ct, new SqlParameter("@type", typeBodacc)))
             if (await r.ReadAsync(ct))
                 annonce = new Annonce(typeBodacc, coutNul ? 0 : r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture),
-                    Opt(r, "Monnaie"), Opt(r, "Tarif"), "", code == RapportImpotBenefices ? "" : "VAAUM", "", null, null, null, null, null)
+                    Opt(r, "Monnaie"), Opt(r, "Tarif"), "", code == RapportImpotBenefices ? null : "VAAUM", "", null, null, null, null, null)
                 { Oppositions = OppositionsDepotActes(code), TypeFormalite = "DAS" };
         if (annonce is null) return (null, sansType);
         if (entite.EstDossier)
@@ -248,16 +248,16 @@ internal static class BodaccV2
         bool personnePhysique = false, string? colonneDuType = null)
     {
         var evts = await EditionsV2.ColonnesAsync(geste, "rcs.TypeEvenementRegistre", ct);
-        var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
+        var types = await EditionsV2.ColonnesAsync(geste, "edi.TypeAnnonce", ct);
         // Une personne physique (l'immatriculation d'un commercant, lot 29) : le type et la categorie PP de l'evenement (ICRE et IRCRE de RIG_DEV :
         // R_CODEEVENEM_BODACC_PP1 = A0010, R_CODEEVENEM_BODACC_CATEGORIE_PP = CPP ; leurs colonnes PM sont vides).
         var (colonneType, colonneCategorie) = personnePhysique ? ("RubriqueBodaccPhysique", "CategorieBodaccPhysique")
                                                                : ("RubriqueBodaccMorale", "CategorieBodaccMorale");
         // Le type d'un dossier B2 est dans sa propre colonne (ULT_GERBODIMR.cls:505 : R_CODEEVENEM_BODACC_PM2).
         if (colonneDuType is not null) colonneType = colonneDuType;
-        if (!evts.Contains(colonneType) || (await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct)).Count == 0)
+        if (!evts.Contains(colonneType) || (await EditionsV2.ColonnesAsync(geste, "edi.Annonce", ct)).Count == 0)
             return (null, SansType(evenement));
-        var tarife = types.Contains("R_TYPEBODACC_TARIF_EN_COURS");
+        var tarife = types.Contains("CodeTarif");
         string T(HashSet<string> c, string alias, string nom) => c.Contains(nom) ? $"{alias}.{nom}" : "NULL";
         Annonce? annonce = null;
         await using (var r = await geste.LireAsync($"""
@@ -267,7 +267,7 @@ internal static class BodaccV2
                    {(tarife ? "t.Monnaie" : "NULL")} AS Monnaie
             FROM rcs.TypeEvenementRegistre AS e
             {(tarife
-                ? $"LEFT JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.{colonneType} LEFT JOIN fac.TarifBodacc AS t ON t.Code = b.R_TYPEBODACC_TARIF_EN_COURS"
+                ? $"LEFT JOIN edi.TypeAnnonce AS b ON b.Support = N'Bodacc' AND b.Code = e.{colonneType} LEFT JOIN fac.TarifBodacc AS t ON t.Code = b.CodeTarif"
                 : "")}
             WHERE e.Code = @e
             """, ct, new SqlParameter("@e", evenement)))
@@ -321,23 +321,23 @@ internal static class BodaccV2
         => $"L'événement RCS « {evenement} » n'a pas de type BODACC de personne morale (CODE_EVENEMENT_RCS) : RIG v2 ne peut pas poser son annonce, rien n'est enregistré.";
 
     /// <summary>
-    /// ECRIT l'annonce preparee de l'action <paramref name="idAction"/> : la ligne v2.BODACC, son detail v2.BODACC_RCS_XML (date de cloture
+    /// ECRIT l'annonce preparee de l'action <paramref name="idAction"/> : la ligne edi.Annonce, son detail edi.AnnonceContenu (date de cloture
     /// et descriptif de l'evenement), et le lien de l'action (rcs.Action.IdAnnonceBodacc, ACTRC_ID_BDCRC). Rend l'id de l'annonce.
     /// </summary>
     internal static async Task<int> EcrireAsync(GesteEnCours geste, Annonce a, int idAction, DateTime? dateCloture, string? descriptif,
         CancellationToken ct)
     {
         var id = await EnteteAsync(geste, a, a.SurNonInscrit, ct);
-        var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
+        var detail = await EditionsV2.ColonnesAsync(geste, "edi.AnnonceContenu", ct);
         if (detail.Count > 0)
-            await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            await geste.InsererAsync("edi.AnnonceContenu", "Id", new Dictionary<string, object?>
             {
-                ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
-                ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege,
-                ["BDCRCX_DESCRIPTIF"] = descriptif, ["BDCRCX_OPPOSITIONS"] = a.Oppositions, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie,
-                ["BDCRCX_DATE_CLOTURE"] = dateCloture, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe, ["BDCRCX_VARIABLE"] = false, ["BDCRCX_RADIATION"] = false,
-                ["BDCRCX_TYPE_FORMALITE"] = a.TypeFormalite, ["BDCRCX_MONTANT"] = a.Capital, ["BDCRCX_MONNAIE"] = a.MonnaieCapital,
-            }.Where(v => detail.Contains(v.Key) && (v.Value is not null || v.Key is not ("BDCRCX_TYPE_FORMALITE" or "BDCRCX_MONTANT" or "BDCRCX_MONNAIE")))
+                ["IdAnnonce"] = id, ["StatutRcs"] = a.StatutRcs, ["Denomination"] = a.Denomination,
+                ["FormeJuridique"] = a.Forme, ["Sigle"] = a.Sigle, ["IdAdresseSiege"] = a.AdresseSiege,
+                ["Descriptif"] = descriptif, ["Oppositions"] = a.Oppositions, ["CategorieAnnonce"] = a.Categorie,
+                ["DateCloture"] = dateCloture, ["CodeGreffe"] = a.CodeGreffe, ["EstCapitalVariable"] = false, ["EstRadiation"] = false,
+                ["TypeFormalite"] = a.TypeFormalite, ["MontantCapital"] = a.Capital, ["Monnaie"] = a.MonnaieCapital,
+            }.Where(v => detail.Contains(v.Key) && (v.Value is not null || v.Key is not ("TypeFormalite" or "MontantCapital" or "Monnaie")))
              .ToDictionary(v => v.Key, v => v.Value), ct);
         // fix-ok: extension, pas un correctif (lot 6 du plan-0b5d53ce, 03/12/2026) -- mesure sur RIG_DEV (APAF D2608301332, action 1549928) :
         // l'annonce d'un depot d'actes porte A0107, categorie VAAU(M), « Art. L.236-15 du code de commerce », formalite DAS et le capital
@@ -383,8 +383,8 @@ internal static class BodaccV2
     }
 
     /// <summary>
-    /// ECRIT l'annonce d'une immatriculation (le type BODACC de l'evenement de creation, A0020 pour CCREB dans RIG_DEV) : la ligne v2.BODACC,
-    /// son detail v2.BODACC_RCS_XML et un v2.BODACC_RCS_XML_DET « DIRI » par dirigeant, puis le lien de l'action. Le detail suit ce que RIG v2
+    /// ECRIT l'annonce d'une immatriculation (le type BODACC de l'evenement de creation, A0020 pour CCREB dans RIG_DEV) : la ligne edi.Annonce,
+    /// son detail edi.AnnonceContenu et un edi.AnnoncePersonne « DIRI » par dirigeant, puis le lien de l'action. Le detail suit ce que RIG v2
     /// ecrit pour une B1_C (GERBODIMR « Gère le bodacc Immat-Modif-Rad » ; lu dans RIG_DEV le 03/12/2026, BODACC 743799 : statut B, denomination,
     /// forme, montant du capital et variable, activite declaree, adresse du siege, debut d'activite, categorie CPMI, code greffe, sans
     /// oppositions ni date de cloture). <paramref name="a"/> est complete par l'ecrivain (etat, statut, denomination, forme, sigle, siege).
@@ -394,50 +394,50 @@ internal static class BodaccV2
         string? descriptif = null, Commercant? commercant = null, FondsPublie? fonds = null)
     {
         var id = await EnteteAsync(geste, a, false, ct);
-        var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
+        var detail = await EditionsV2.ColonnesAsync(geste, "edi.AnnonceContenu", ct);
         if (detail.Count > 0)
         {
             var valeurs = new Dictionary<string, object?>
             {
-                ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
-                ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege,
-                ["BDCRCX_MONTANT"] = i.Capital, ["BDCRCX_MONNAIE"] = i.Capital is null ? null : i.Monnaie, ["BDCRCX_VARIABLE"] = i.CapitalVariable,
-                ["BDCRCX_ACTIVITE_DECLAREE"] = i.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = i.DebutActivite, ["BDCRCX_RADIATION"] = false,
-                ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe, ["BDCRCX_DESCRIPTIF"] = descriptif, ["BDCRCX_NOM_COMMERCIAL"] = i.NomCommercial,
+                ["IdAnnonce"] = id, ["StatutRcs"] = a.StatutRcs, ["Denomination"] = a.Denomination,
+                ["FormeJuridique"] = a.Forme, ["Sigle"] = a.Sigle, ["IdAdresseSiege"] = a.AdresseSiege,
+                ["MontantCapital"] = i.Capital, ["Monnaie"] = i.Capital is null ? null : i.Monnaie, ["EstCapitalVariable"] = i.CapitalVariable,
+                ["Activite"] = i.Activite, ["DateDebutActivite"] = i.DebutActivite, ["EstRadiation"] = false,
+                ["CategorieAnnonce"] = a.Categorie, ["CodeGreffe"] = a.CodeGreffe, ["Descriptif"] = descriptif, ["NomCommercial"] = i.NomCommercial,
             };
             // Un commerçant (lot 29) : son identité, son nom commercial et l'adresse de son établissement principal, sans siège.
             if (commercant is not null)
             {
-                valeurs["BDCRCX_PATRONYME"] = commercant.Patronyme;
-                valeurs["BDCRCX_PRENOMS_ETAT_CIVIL"] = commercant.Prenoms;
-                valeurs["BDCRCX_NOM_USAGE"] = commercant.NomUsage;
-                valeurs["BDCRCX_NOM_COMMERCIAL"] = commercant.NomCommercial;
-                valeurs["BDCRCX_ID_ADRBS_EP"] = commercant.AdresseEtablissement;
+                valeurs["NomPatronymique"] = commercant.Patronyme;
+                valeurs["Prenoms"] = commercant.Prenoms;
+                valeurs["NomUsage"] = commercant.NomUsage;
+                valeurs["NomCommercial"] = commercant.NomCommercial;
+                valeurs["IdAdresseEtablissement"] = commercant.AdresseEtablissement;
             }
             if (fonds is { Vente: true } vente)
             {
-                (valeurs["BDCRCX_ID_ADRBS_EP"], valeurs["BDCRCX_TYPE_ADRESSE"]) = (vente.AdresseEtablissement, vente.TypeAdresse);
-                (valeurs["BDCRCX_JOURNAL_TITRE"], valeurs["BDCRCX_JOURNAL_DATE"], valeurs["BDCRCX_ORIGINE_FONDS"]) = (vente.Journal, vente.Parution, vente.Origine);
-                (valeurs["BDCRCX_OPPOSITIONS"], valeurs["BDCRCX_DECLARATION_CREANCES"]) = (vente.Oppositions, vente.DeclarationCreances);
+                (valeurs["IdAdresseEtablissement"], valeurs["TypeAdresse"]) = (vente.AdresseEtablissement, vente.TypeAdresse);
+                (valeurs["TitreJournal"], valeurs["DateJournal"], valeurs["OrigineFonds"]) = (vente.Journal, vente.Parution, vente.Origine);
+                (valeurs["Oppositions"], valeurs["DeclarationCreances"]) = (vente.Oppositions, vente.DeclarationCreances);
             }
-            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX",
+            var idDetail = await geste.InsererAsync("edi.AnnonceContenu", "Id",
                 valeurs.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-            var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
-            if (det.Contains("BDCRCXD_ID_BDCRCX"))
+            var det = await EditionsV2.ColonnesAsync(geste, "edi.AnnoncePersonne", ct);
+            if (det.Contains("IdAnnonceContenu"))
                 foreach (var phrase in i.Administration.Where(p => p.Length > 0))
-                    await geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>
+                    await geste.InsererAsync("edi.AnnoncePersonne", "Id", new Dictionary<string, object?>
                     {
-                        ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = "DIRI", ["BDCRCXD_ADMINISTRATION"] = phrase,
-                        ["BDCRCXD_NON_INSCRIT"] = false, ["BDCRCXD_PM"] = false,
+                        ["IdAnnonceContenu"] = idDetail, ["Role"] = "DIRI", ["Administration"] = phrase,
+                        ["EstNonInscrite"] = false, ["EstPersonneMorale"] = false,
                     }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-            if (det.Contains("BDCRCXD_ID_BDCRCX") && fonds?.Ancien is { } ancien) await DetailAncienAsync(geste, det, idDetail, fonds.Vente ? "PPRO" : "PE", ancien, ct);
+            if (det.Contains("IdAnnonceContenu") && fonds?.Ancien is { } ancien) await DetailAncienAsync(geste, det, idDetail, fonds.Vente ? "PPRO" : "PE", ancien, ct);
         }
         await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct,
             new SqlParameter("@b", id), new SqlParameter("@a", idAction));
         return id;
     }
 
-    /// <summary>L'en-tete v2.BODACC d'une annonce « a envoyer » (ActionRcs.cs:257-333) : type, cout, monnaie, tarif, etat, annonce C, cases a 0 ;
+    /// <summary>L'en-tete edi.Annonce d'une annonce « a envoyer » (ActionRcs.cs:257-333) : type, cout, monnaie, tarif, etat, annonce C, cases a 0 ;
     /// <paramref name="surNonInscrit"/> : BDCCR_AP_SUR_NI. Commun au DCA, a l'immatriculation et a la modification (lot 32 : extrait tel quel).
     /// Puis L'IDENTIFIANT CLIENT de l'avis initial, pose des la validation dans la transaction de l'action (ActionRcs.Sauve, RigMetier\ActionRcs\
     /// ActionRcs.cs:780-786 ; Bodacc.PoserIdentifiantClientSiAbsent et CalculerIdentifiantClient, Bodacc\Bodacc.cs:259-274) : le code du greffe
@@ -446,17 +446,17 @@ internal static class BodaccV2
     // laissait BDCCR_IDENTIFIANT_CLIENT nul, l'annonce 743937 de RIG v2 sur le meme dossier le porte ; ActionRcs.Sauve le pose.
     private static async Task<int> EnteteAsync(GesteEnCours geste, Annonce a, bool surNonInscrit, CancellationToken ct)
     {
-        var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
-        var id = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
+        var entete = await EditionsV2.ColonnesAsync(geste, "edi.Annonce", ct);
+        var id = await geste.InsererAsync("edi.Annonce", "Id", new Dictionary<string, object?>
         {
-            ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif,
-            ["BDCCR_ETAT_BODACC"] = a.Etat, ["BDCCR_TYPE_ANNONCE"] = "C", ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
-            ["BDCCR_AP_SUR_NI"] = surNonInscrit, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
+            ["TypeAnnonce"] = a.Type, ["Cout"] = a.Cout, ["Monnaie"] = a.Monnaie, ["CodeTarif"] = a.Tarif,
+            ["Etat"] = a.Etat, ["NatureAnnonce"] = "C", ["EstAvisPrealable"] = false, ["EstElectronique"] = false,
+            ["EstAvisSurNonInscrit"] = surNonInscrit, ["EstControleVerifie"] = false,
         }.Where(v => entete.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-        if (entete.Contains("BDCCR_IDENTIFIANT_CLIENT") && a.CodeGreffe is { Length: > 0 } greffe)
+        if (entete.Contains("IdentifiantClient") && a.CodeGreffe is { Length: > 0 } greffe)
             await geste.EcrireAsync("""
-                UPDATE v2.BODACC SET BDCCR_IDENTIFIANT_CLIENT = @i
-                WHERE BDCCR_ID_BDCRC = @b AND BDCCR_IDENTIFIANT_CLIENT IS NULL AND ISNULL(BDCCR_TYPE_ANNONCE, 'C') IN ('C', '')
+                UPDATE edi.Annonce SET IdentifiantClient = @i
+                WHERE Id = @b AND IdentifiantClient IS NULL AND ISNULL(NatureAnnonce, 'C') IN ('C', '')
                 """, ct, new SqlParameter("@i", IdentifiantClient(greffe, id)), new SqlParameter("@b", id));
         return id;
     }
@@ -518,15 +518,15 @@ internal static class BodaccV2
     internal static async Task<int> EcrireRadiationAsync(GesteEnCours geste, Annonce a, int idAction, Commercant? commercant, DateTime? cessation, CancellationToken ct)
     {
         var id = await EnteteAsync(geste, a, false, ct);
-        var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
+        var detail = await EditionsV2.ColonnesAsync(geste, "edi.AnnonceContenu", ct);
         if (detail.Count > 0)
-            await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            await geste.InsererAsync("edi.AnnonceContenu", "Id", new Dictionary<string, object?>
             {
-                ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination, ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme,
-                ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege, ["BDCRCX_ID_ADRBS_EP"] = commercant?.AdresseEtablissement, ["BDCRCX_PATRONYME"] = commercant?.Patronyme,
-                ["BDCRCX_PRENOMS_ETAT_CIVIL"] = commercant?.Prenoms, ["BDCRCX_NOM_USAGE"] = commercant?.NomUsage, ["BDCRCX_NOM_COMMERCIAL"] = commercant?.NomCommercial,
-                ["BDCRCX_DATE_CESSATION_ACTIVITE"] = commercant is null ? null : cessation,
-                ["BDCRCX_VARIABLE"] = false, ["BDCRCX_RADIATION"] = true, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+                ["IdAnnonce"] = id, ["StatutRcs"] = a.StatutRcs, ["Denomination"] = a.Denomination, ["FormeJuridique"] = a.Forme,
+                ["Sigle"] = a.Sigle, ["IdAdresseSiege"] = a.AdresseSiege, ["IdAdresseEtablissement"] = commercant?.AdresseEtablissement, ["NomPatronymique"] = commercant?.Patronyme,
+                ["Prenoms"] = commercant?.Prenoms, ["NomUsage"] = commercant?.NomUsage, ["NomCommercial"] = commercant?.NomCommercial,
+                ["DateCessationActivite"] = commercant is null ? null : cessation,
+                ["EstCapitalVariable"] = false, ["EstRadiation"] = true, ["CategorieAnnonce"] = a.Categorie, ["CodeGreffe"] = a.CodeGreffe,
             }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct, new SqlParameter("@b", id), new SqlParameter("@a", idAction));
         return id;
@@ -537,12 +537,12 @@ internal static class BodaccV2
     internal static async Task<(Annonce? Annonce, string? Refus)> AvisPrealableAsync(GesteEnCours geste, DepotsRcsV2.EntiteRcs dossier, bool physique, bool principal, CancellationToken ct)
     {
         var type = physique ? "A0001" : "A0002";
-        var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
+        var types = await EditionsV2.ColonnesAsync(geste, "edi.TypeAnnonce", ct);
         var annonce = new Annonce(type, null, null, null, "", (physique ? "VPPA" : "VPMA") + (principal ? "C" : "S"), "", null, null, null, null, null) { Oppositions = "" };
-        if (types.Contains("R_TYPEBODACC_TARIF_EN_COURS"))
+        if (types.Contains("CodeTarif"))
             await using (var r = await geste.LireAsync("""
-                SELECT RTRIM(t.Code) AS Tarif, t.Montant AS Montant, RTRIM(t.Monnaie) AS Monnaie FROM v2.TYPE_BODACC AS b
-                JOIN fac.TarifBodacc AS t ON t.Code = b.R_TYPEBODACC_TARIF_EN_COURS WHERE b.R_TYPEBODACC_VALEUR = @t
+                SELECT RTRIM(t.Code) AS Tarif, t.Montant AS Montant, RTRIM(t.Monnaie) AS Monnaie FROM edi.TypeAnnonce AS b
+                JOIN fac.TarifBodacc AS t ON t.Code = b.CodeTarif WHERE b.Support = N'Bodacc' AND b.Code = @t
                 """, ct, new SqlParameter("@t", type)))
                 if (await r.ReadAsync(ct))
                     annonce = annonce with { Cout = r["Montant"] is DBNull ? null : Convert.ToDouble(r["Montant"], CultureInfo.InvariantCulture), Monnaie = Opt(r, "Monnaie"), Tarif = Opt(r, "Tarif") };
@@ -567,11 +567,11 @@ internal static class BodaccV2
     internal sealed record FondsPublie(int? AdresseEtablissement, string? TypeAdresse, string? Journal, DateTime? Parution, string? Origine, string? Oppositions, string? DeclarationCreances, bool Vente, PrecedentProprietaire? Ancien);
 
     private static Task<int> DetailAncienAsync(GesteEnCours geste, HashSet<string> det, int idDetail, string type, PrecedentProprietaire p, CancellationToken ct) =>
-        geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>
+        geste.InsererAsync("edi.AnnoncePersonne", "Id", new Dictionary<string, object?>
         {
-            ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = type, ["BDCRCXD_SIREN"] = p.Siren, ["BDCRCXD_CODE_GREFFE"] = p.Greffe, ["BDCRCXD_NON_INSCRIT"] = p.NonInscrit,
-            ["BDCRCXD_DENOMINATION_USAGE"] = p.Denomination, ["BDCRCXD_PATRONYME"] = p.Patronyme, ["BDCRCXD_PRENOMS"] = p.Prenoms, ["BDCRCXD_NOM_USAGE"] = p.Usage, ["BDCRCXD_PM"] = p.Morale,
-            ["BDCRCXD_STATUT_RCS"] = p.Gestion is { Length: > 4 } g && char.IsLetter(g[4]) ? g[4..5] : null, ["BDCRCXD_NUM_GESTION"] = p.Gestion,
+            ["IdAnnonceContenu"] = idDetail, ["Role"] = type, ["Siren"] = p.Siren, ["CodeGreffe"] = p.Greffe, ["EstNonInscrite"] = p.NonInscrit,
+            ["Denomination"] = p.Denomination, ["NomPatronymique"] = p.Patronyme, ["Prenoms"] = p.Prenoms, ["NomUsage"] = p.Usage, ["EstPersonneMorale"] = p.Morale,
+            ["StatutRcs"] = p.Gestion is { Length: > 4 } g && char.IsLetter(g[4]) ? g[4..5] : null, ["NumeroGestion"] = p.Gestion,
         }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
 
     /// <summary>Le fonds qu'annonce un avis prealable ; <paramref name="Patronyme"/> et la suite : l'acheteur commercant.</summary>
@@ -582,21 +582,21 @@ internal static class BodaccV2
     internal static async Task<int> EcrireAvisPrealableAsync(GesteEnCours geste, Annonce a, int idAction, string numeroAvis, FondsAchete f, CancellationToken ct)
     {
         var id = await EnteteAsync(geste, a, false, ct);
-        var entete = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
-        await geste.EcrireAsync($"UPDATE v2.BODACC SET BDCCR_BODACC_PREALABLE = 1{(entete.Contains("BDCCR_NUM_AP") ? ", BDCCR_NUM_AP = @n" : "")} WHERE BDCCR_ID_BDCRC = @b", ct, new SqlParameter("@n", numeroAvis), new SqlParameter("@b", id));
-        var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
+        var entete = await EditionsV2.ColonnesAsync(geste, "edi.Annonce", ct);
+        await geste.EcrireAsync($"UPDATE edi.Annonce SET EstAvisPrealable = 1{(entete.Contains("NumeroAvisPrealable") ? ", NumeroAvisPrealable = @n" : "")} WHERE Id = @b", ct, new SqlParameter("@n", numeroAvis), new SqlParameter("@b", id));
+        var detail = await EditionsV2.ColonnesAsync(geste, "edi.AnnonceContenu", ct);
         if (detail.Count > 0)
         {
-            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            var idDetail = await geste.InsererAsync("edi.AnnonceContenu", "Id", new Dictionary<string, object?>
             {
-                ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination, ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle,
-                ["BDCRCX_MONTANT"] = a.Capital, ["BDCRCX_MONNAIE"] = a.MonnaieCapital, ["BDCRCX_VARIABLE"] = false, ["BDCRCX_ACTIVITE_DECLAREE"] = f.Activite, ["BDCRCX_ID_ADRBS_SP"] = a.AdresseSiege, ["BDCRCX_ID_ADRBS_EP"] = f.IdAdresse,
-                ["BDCRCX_TYPE_ADRESSE"] = f.Qualite, ["BDCRCX_PATRONYME"] = f.Patronyme, ["BDCRCX_PRENOMS_ETAT_CIVIL"] = f.Prenoms, ["BDCRCX_NOM_USAGE"] = f.Usage, ["BDCRCX_DESCRIPTIF"] = f.Descriptif, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = f.Debut,
-                ["BDCRCX_RADIATION"] = false, ["BDCRCX_JOURNAL_TITRE"] = f.Journal, ["BDCRCX_JOURNAL_DATE"] = f.Parution, ["BDCRCX_ORIGINE_FONDS"] = f.Origine, ["BDCRCX_OPPOSITIONS"] = f.Oppositions, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie,
-                ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
+                ["IdAnnonce"] = id, ["StatutRcs"] = a.StatutRcs, ["Denomination"] = a.Denomination, ["FormeJuridique"] = a.Forme, ["Sigle"] = a.Sigle,
+                ["MontantCapital"] = a.Capital, ["Monnaie"] = a.MonnaieCapital, ["EstCapitalVariable"] = false, ["Activite"] = f.Activite, ["IdAdresseSiege"] = a.AdresseSiege, ["IdAdresseEtablissement"] = f.IdAdresse,
+                ["TypeAdresse"] = f.Qualite, ["NomPatronymique"] = f.Patronyme, ["Prenoms"] = f.Prenoms, ["NomUsage"] = f.Usage, ["Descriptif"] = f.Descriptif, ["DateDebutActivite"] = f.Debut,
+                ["EstRadiation"] = false, ["TitreJournal"] = f.Journal, ["DateJournal"] = f.Parution, ["OrigineFonds"] = f.Origine, ["Oppositions"] = f.Oppositions, ["CategorieAnnonce"] = a.Categorie,
+                ["CodeGreffe"] = a.CodeGreffe,
             }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-            var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
-            if (det.Contains("BDCRCXD_ID_BDCRCX"))
+            var det = await EditionsV2.ColonnesAsync(geste, "edi.AnnoncePersonne", ct);
+            if (det.Contains("IdAnnonceContenu"))
                 await DetailAncienAsync(geste, det, idDetail, "PPRO", f.Ancien, ct);
         }
         await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct, new SqlParameter("@b", id), new SqlParameter("@a", idAction));
@@ -605,34 +605,34 @@ internal static class BodaccV2
 
     /// <summary>
     /// ECRIT l'annonce d'une MODIFICATION (le type BODACC des evenements, B0003 « MODIF » pour DSTE, TSSEP et CAPI dans RIG_DEV) : l'en-tete
-    /// v2.BODACC, le detail v2.BODACC_RCS_XML (statut, denomination, forme, sigle, descriptif, categorie, code greffe ; le capital s'il est
+    /// edi.Annonce, le detail edi.AnnonceContenu (statut, denomination, forme, sigle, descriptif, categorie, code greffe ; le capital s'il est
     /// modifie, le nouveau siege s'il est transfere -- ni l'un ni l'autre sinon, comme les BODACC 743830 et 743764 de RIG_DEV) et un detail
     /// « DIRI » par dirigeant modifie, puis le lien de l'action. Rend l'id de l'annonce.
     /// </summary>
     internal static async Task<int> EcrireModificationAsync(GesteEnCours geste, Annonce a, int idAction, Modification m, CancellationToken ct)
     {
         var id = await EnteteAsync(geste, a, false, ct);
-        var detail = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct);
+        var detail = await EditionsV2.ColonnesAsync(geste, "edi.AnnonceContenu", ct);
         if (detail.Count > 0)
         {
-            var idDetail = await geste.InsererAsync("v2.BODACC_RCS_XML", "BDCRCX_ID_BDCRCX", new Dictionary<string, object?>
+            var idDetail = await geste.InsererAsync("edi.AnnonceContenu", "Id", new Dictionary<string, object?>
             {
-                ["BDCRCX_ID_BDCRC"] = id, ["BDCRCX_STATUT_RCS"] = a.StatutRcs, ["BDCRCX_DENOMINATION_USAGE"] = a.Denomination,
-                ["BDCRCX_FORME_JURIDIQUE_UTI"] = a.Forme, ["BDCRCX_SIGLE"] = a.Sigle, ["BDCRCX_ID_ADRBS_SP"] = m.NouveauSiege ?? m.AdresseSiege,
-                ["BDCRCX_MONTANT"] = m.Capital, ["BDCRCX_MONNAIE"] = m.Capital is null ? null : m.Monnaie, ["BDCRCX_VARIABLE"] = m.Capital is not null && m.CapitalVariable,
-                ["BDCRCX_DESCRIPTIF"] = m.Descriptif, ["BDCRCX_ACTIVITE_DECLAREE"] = m.Activite, ["BDCRCX_DATE_DEBUT_ACTIVITE"] = m.DateDebut, ["BDCRCX_DATE_EFFET"] = m.DateEffet, ["BDCRCX_NOM_COMMERCIAL"] = m.NomCommercial, ["BDCRCX_RADIATION"] = false, ["BDCRCX_BODACC_CATEGORIE"] = a.Categorie, ["BDCRCX_CODE_GREFFE"] = a.CodeGreffe,
-                ["BDCRCX_PATRONYME"] = m.Personne?.Patronyme, ["BDCRCX_PRENOMS_ETAT_CIVIL"] = m.Personne?.Prenoms, ["BDCRCX_NOM_USAGE"] = m.Personne?.NomUsage, ["BDCRCX_ID_ADRBS_EP"] = m.Fonds?.AdresseEtablissement ?? (m.Personne is { AdresseEtablissement: > 0 } p ? p.AdresseEtablissement : null),
-                ["BDCRCX_TYPE_ADRESSE"] = m.Fonds?.TypeAdresse, ["BDCRCX_JOURNAL_TITRE"] = m.Fonds?.Journal, ["BDCRCX_JOURNAL_DATE"] = m.Fonds?.Parution, ["BDCRCX_ORIGINE_FONDS"] = m.Fonds?.Origine,
-                ["BDCRCX_OPPOSITIONS"] = m.Fonds?.Oppositions, ["BDCRCX_DECLARATION_CREANCES"] = m.Fonds?.DeclarationCreances,
+                ["IdAnnonce"] = id, ["StatutRcs"] = a.StatutRcs, ["Denomination"] = a.Denomination,
+                ["FormeJuridique"] = a.Forme, ["Sigle"] = a.Sigle, ["IdAdresseSiege"] = m.NouveauSiege ?? m.AdresseSiege,
+                ["MontantCapital"] = m.Capital, ["Monnaie"] = m.Capital is null ? null : m.Monnaie, ["EstCapitalVariable"] = m.Capital is not null && m.CapitalVariable,
+                ["Descriptif"] = m.Descriptif, ["Activite"] = m.Activite, ["DateDebutActivite"] = m.DateDebut, ["DateEffet"] = m.DateEffet, ["NomCommercial"] = m.NomCommercial, ["EstRadiation"] = false, ["CategorieAnnonce"] = a.Categorie, ["CodeGreffe"] = a.CodeGreffe,
+                ["NomPatronymique"] = m.Personne?.Patronyme, ["Prenoms"] = m.Personne?.Prenoms, ["NomUsage"] = m.Personne?.NomUsage, ["IdAdresseEtablissement"] = m.Fonds?.AdresseEtablissement ?? (m.Personne is { AdresseEtablissement: > 0 } p ? p.AdresseEtablissement : null),
+                ["TypeAdresse"] = m.Fonds?.TypeAdresse, ["TitreJournal"] = m.Fonds?.Journal, ["DateJournal"] = m.Fonds?.Parution, ["OrigineFonds"] = m.Fonds?.Origine,
+                ["Oppositions"] = m.Fonds?.Oppositions, ["DeclarationCreances"] = m.Fonds?.DeclarationCreances,
             }.Where(v => detail.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-            var det = await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML_DET", ct);
-            if (det.Contains("BDCRCXD_ID_BDCRCX") && m.Fonds?.Ancien is { } ancien) await DetailAncienAsync(geste, det, idDetail, m.Fonds.Vente ? "PPRO" : "PE", ancien, ct);
-            if (det.Contains("BDCRCXD_ID_BDCRCX"))
+            var det = await EditionsV2.ColonnesAsync(geste, "edi.AnnoncePersonne", ct);
+            if (det.Contains("IdAnnonceContenu") && m.Fonds?.Ancien is { } ancien) await DetailAncienAsync(geste, det, idDetail, m.Fonds.Vente ? "PPRO" : "PE", ancien, ct);
+            if (det.Contains("IdAnnonceContenu"))
                 foreach (var phrase in m.Administration.Where(p => p.Length > 0))
-                    await geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>
+                    await geste.InsererAsync("edi.AnnoncePersonne", "Id", new Dictionary<string, object?>
                     {
-                        ["BDCRCXD_ID_BDCRCX"] = idDetail, ["BDCRCXD_TYPE_DETAIL"] = "DIRI", ["BDCRCXD_ADMINISTRATION"] = phrase,
-                        ["BDCRCXD_NON_INSCRIT"] = false, ["BDCRCXD_PM"] = false,
+                        ["IdAnnonceContenu"] = idDetail, ["Role"] = "DIRI", ["Administration"] = phrase,
+                        ["EstNonInscrite"] = false, ["EstPersonneMorale"] = false,
                     }.Where(v => det.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         }
         await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct,

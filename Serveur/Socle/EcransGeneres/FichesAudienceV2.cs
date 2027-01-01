@@ -215,12 +215,12 @@ internal static class FichesAudienceV2
         DateTime? dateLrar, citee;
         bool coche;
         await using (var r = await LectureV2.LireAsync(cn, """
-            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, de.DMNED_DATE_CREATION, l.LRARI_SLN_CITATION, l.LRARI_TYPE_DATE, pl.PRMLI_LIBELLE,
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, de.DMNED_DATE_CREATION, l.EstCitation AS LRARI_SLN_CITATION, l.TypeRetour AS LRARI_TYPE_DATE, pl.Libelle AS PRMLI_LIBELLE,
                    cit.DateEvenement AS DateCitation
             FROM pcol.Instance AS i
             JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED = @lrar
-            JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
-            LEFT JOIN v2.PARAM_LRAR_INFOS AS pl ON pl.PRMLI_CODE = l.LRARI_TYPE_DATE
+            JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR AND l.TypeLettre IS NOT NULL
+            LEFT JOIN edi.TypeRetourRecommande AS pl ON pl.Code = l.TypeRetour
             OUTER APPLY (SELECT TOP (1) c.DateEvenement FROM pcol.Evenement AS c WHERE c.IdInstance = i.Id
                            AND c.TypeEvenement = @citation ORDER BY c.NumeroOrdre, c.Id) AS cit
             WHERE i.Id = @instance

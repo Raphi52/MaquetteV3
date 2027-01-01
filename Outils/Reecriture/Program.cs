@@ -8,6 +8,7 @@ using RigV3.Reecriture;
 //       [--racine <dépôt>]      le code à réécrire ; par défaut le dépôt de l'outil
 //       [--migrations <dossier>] les tables V3 et leurs types ; par défaut Base/migrations de la racine
 //       [--modele-cible <tsv>]  le sort de chaque table V2 (reprise, découpage, fusion...) ; par défaut modele-v3/modele-cible.tsv de la racine
+//       [--fusions]             réécrit aussi une table réunie à une autre (un nom par colonne V2) ; le filtre qui distingue ses lignes reste à ajouter à la main
 //       [--ecrire]              applique ; SANS elle, mode essai : le rapport seul, aucun fichier n'est touché
 //       [--rapport <fichier.md>] écrit le rapport entier ; la sortie n'en garde que le résumé (--detail : tout)
 //       [--sql <dossier>]       chaque requête avant et après, pour la jouer contre une base

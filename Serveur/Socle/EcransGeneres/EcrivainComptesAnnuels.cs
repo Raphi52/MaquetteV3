@@ -734,10 +734,6 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         // Le refus par lettre recommandee (EnvoiRefusLRAR, PROC_DCA.cs:172-176) : son titre et ses frais (_ArticlesRefus), son mode a facturer
         // plus tard (ETP_EXERCICES.cs:462-466) et, au guichet, l'edition LRAR_RCS et sa LETTRE_RECOMMANDEE (PROC_DCA.cs:1008-1011).
         var lrar = refus && await FacturationV2.ReglageAsync(geste, "DCA_LRAR_REFUS", ct) == "1";
-        if (lrar && s.Flux is null && !await DemandeClotureeV2.TableAsync(geste, "v2.LETTRE_RECOMMANDEE", ct)
-            && EditionsRcsV2.Retenues(geste, [new EditionsRcsV2.EditionPrevue(SansLettreRecommandee, "LRAR_RCS", 0, EditionsRcsV2.TypeEdition.Immediat, null, null)]).Any())
-            return IssueGeste.Refuser(IssueGeste.Champ(EditionsRcsV2.Etape, EditionsRcsV2.ChampTableau,
-                "La base du greffe n'a pas la table des lettres recommandées (LETTRE_RECOMMANDEE) : le refus en recommandé ne peut pas être posé. Retirez la lettre recommandée (LRAR_RCS) du tableau des éditions pour enregistrer le refus sans elle."));
 
         // La facture du refus (DCA_GENERE_FACTURE_REFUS), ou le client de la lettre (ClientsAsync), lus avant toute ecriture.
         var inpi = s.Flux?.Inpi == true;
@@ -801,7 +797,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                 yield return new(SansLettreRecommandee, "LRAR_RCS", idDemande, EditionsRcsV2.TypeEdition.Immediat, lr.Designation, expedition)
                 {
                     SourceDemande = true,
-                    LettreRecommandee = new Dictionary<string, object?>(lr.Colonnes) { ["LTREC_REFERENCES_3"] = Gauche(numeroDemande, 15) },
+                    LettreRecommandee = new Dictionary<string, object?>(lr.Colonnes) { ["Reference3"] = Gauche(numeroDemande, 15) },
                 };
         }
         var (parametres, refusEdition) = await EditionsRcsV2.ParametresAsync(geste, EditionsRcsV2.Retenues(geste, Prevues(0, "", null, null)), ct, tableau: true);
@@ -981,7 +977,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
     /// <summary>
     /// La LETTRE RECOMMANDEE d'un refus au guichet (_DoAddDemandeEditionLRAR, PROC_DCA.cs:1240-1290 ; LettreRecommandee.
-    /// CreateAndInsertLettreRecommandee, RigMetier Edition\LettreRecommandee.cs:41-47) : lettre (LTREC_LETTRE), du jour, avec accuse de
+    /// CreateAndInsertLettreRecommandee, RigMetier Edition\LettreRecommandee.cs:41-47) : du jour, avec accuse de
     /// reception, taux R1 ; l'adresse de l'etablissement referent du dossier (RelancesRsurv.AdresseReferentAsync) ; le dossier ; une personne
     /// morale par sa denomination (70 caracteres), une personne physique par sa civilite, son prenom et son nom d'usage (InscritPP : la V3
     /// lit l'entreprise du dossier, rcs.Identite -- nom d'usage, sinon patronyme) ; references : le numero de gestion, l'agent (son nom,
@@ -994,12 +990,11 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         var (adresse, _) = await RelancesRsurv.AdresseReferentAsync(geste, dossier.Id, ct);
         var colonnes = new Dictionary<string, object?>
         {
-            ["LTREC_DATE"] = geste.Maintenant.Date, ["LTREC_ID_ADRBS"] = adresse, ["LTREC_ID_DSRCS"] = dossier.Id,
-            ["LTREC_REFERENCES_1"] = Gauche(dossier.Numero, 15), ["LTREC_AVEC_ACCUSE_RECEPTION"] = true, ["LTREC_TAUX_RECOMMANDATION"] = "R1",
-            ["LTREC_LETTRE"] = true,
+            ["DateEnvoi"] = geste.Maintenant.Date, ["IdAdresse"] = adresse, ["IdDossier"] = dossier.Id,
+            ["Reference1"] = Gauche(dossier.Numero, 15), ["EstAvecAccuse"] = true, ["TauxRecommandation"] = "R1",
         };
         string designation;
-        if (!dossier.PersonnePhysique) colonnes["LTREC_DENOMINATION"] = designation = Gauche(dossier.Designation, 70);
+        if (!dossier.PersonnePhysique) colonnes["Denomination"] = designation = Gauche(dossier.Designation, 70);
         else
         {
             string civilite = "", prenom = "", nom = "";
@@ -1008,13 +1003,13 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
                 FROM rcs.Dossier AS d JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.Id = @d
                 """, ct, new SqlParameter("@d", dossier.Id)))
                 if (await r.ReadAsync(ct)) (civilite, prenom, nom) = (r.GetString(0).Trim(), r.GetString(1).Trim(), r.GetString(2).Trim());
-            colonnes["LTREC_CIVILITE"] = Gauche(civilite, 7);
-            colonnes["LTREC_PRENOM"] = Gauche(prenom, 35);
-            colonnes["LTREC_NOM"] = Gauche(nom, 70);
+            colonnes["Civilite"] = Gauche(civilite, 7);
+            colonnes["Prenom"] = Gauche(prenom, 35);
+            colonnes["Nom"] = Gauche(nom, 70);
             designation = $"{civilite} {nom} {prenom}";
         }
         var agent = geste.Agent.NomAffiche.Trim();
-        colonnes["LTREC_REFERENCES_2"] = agent.Length <= 15 ? agent
+        colonnes["Reference2"] = agent.Length <= 15 ? agent
             : string.Concat(agent.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(m => char.ToUpperInvariant(m[0])));
         return new Recommandee(designation, colonnes);
     }
@@ -1525,12 +1520,12 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     private static async Task<string?> TaxeBodaccAsync(GesteEnCours geste, string evenement, CancellationToken ct)
     {
         if (!await DemandeClotureeV2.ColonneAsync(geste, "rcs.TypeEvenementRegistre", "RubriqueBodaccMorale", ct)
-            || !await DemandeClotureeV2.ColonneAsync(geste, "v2.TYPE_BODACC", "R_TYPEBODACC_TARIF_EN_COURS", ct))
+            || !await DemandeClotureeV2.ColonneAsync(geste, "edi.TypeAnnonce", "CodeTarif", ct))
             return null;
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) RTRIM(t.Code), ISNULL(t.Montant, 0)
-            FROM rcs.TypeEvenementRegistre AS e JOIN v2.TYPE_BODACC AS b ON b.R_TYPEBODACC_VALEUR = e.RubriqueBodaccMorale
-            JOIN fac.TarifBodacc AS t ON t.Code = b.R_TYPEBODACC_TARIF_EN_COURS
+            FROM rcs.TypeEvenementRegistre AS e JOIN edi.TypeAnnonce AS b ON b.Support = N'Bodacc' AND b.Code = e.RubriqueBodaccMorale
+            JOIN fac.TarifBodacc AS t ON t.Code = b.CodeTarif
             WHERE e.Code = @e
             """, ct, new SqlParameter("@e", evenement));
         if (!await r.ReadAsync(ct) || r.GetDecimal(1) <= 0) return null;

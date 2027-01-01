@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Editions;
 internal static class FluxActesRares
 {
     private const string EvenementDeLaPrevention = "SELECT IdPrevention AS EVNPR_ID_PREVE FROM pcol.Evenement WHERE Id = @id",
-        PreventionDeLInstance = "SELECT IdPrevention AS INSTN_ID_PREVE FROM pcol.Instance WHERE Id = @id", Bodacc = "SELECT TOP (1) BDCCR_ID_BDCRC FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @s";
+        PreventionDeLInstance = "SELECT IdPrevention AS INSTN_ID_PREVE FROM pcol.Instance WHERE Id = @id", Bodacc = "SELECT TOP (1) Id FROM edi.Annonce WHERE GuidDocument = @s";
 
     /// <summary>EDIT_MESUR (MDPRC_ID 1602, « T;2V;2F;2J; ») : l'expertise, son evenement et ses comptes, l'instance et ses parties.</summary>
     public static async Task<XmlDocument?> ExpertiseAsync(SqlConnection cn, MoteurModelesHtml.Edition e, DateTime maintenant, CancellationToken ct)
@@ -142,8 +142,8 @@ internal static class FluxActesRares
         var bodacc = await x.SourceAsync(Bodacc, DemandesRcs.AnnonceBodacc, "BODACC");
         await x.BodaccAsync(bodacc);
         async Task<int?> DeLAnnonce(string colonne) => await x.EntierAsync($"""
-            SELECT TOP (1) e.{colonne} FROM v2.BODACC AS b JOIN pcol.Evenement AS e ON e.Id = b.BDCCR_ID_EVNPR WHERE @id IN (b.BDCCR_ID_BDCRC, b.BDCCR_ID_PREC_BOD)
-            ORDER BY CASE WHEN b.BDCCR_ID_BDCRC = @id THEN 0 ELSE 1 END
+            SELECT TOP (1) e.{colonne} FROM edi.Annonce AS b JOIN pcol.Evenement AS e ON e.Id = b.IdEvenement WHERE @id IN (b.Id, b.IdAnnoncePrecedente)
+            ORDER BY CASE WHEN b.Id = @id THEN 0 ELSE 1 END
             """, bodacc);
         if (e.Processus.Trim().Equals("EDT_CRTBPR", StringComparison.OrdinalIgnoreCase)) await PreventionAsync(x, await DeLAnnonce("IdPrevention") ?? x.Tete(DemandesRcs.Prevention));
         else await FluxActesJudiciaires.ProcedureAsync(x, await DeLAnnonce("IdProcedure") ?? x.Tete(DemandesRcs.Procedure));

@@ -128,9 +128,9 @@ public static class LectureAlertes
               AND (SELECT MAX(FiniLe) FROM rcs.DemandePassage WHERE IdDemande = d.Id) < DATEADD(DAY, -15, CONVERT(date, GETDATE()))
             """),
         new(231, """
-            FROM v2.AVISIR INNER JOIN rcs.Dossier AS s ON s.Siren = AVSIR_SIREN AND s.Genre = 'Rcs'
-            WHERE AVSIR_DATERECU >= '2020-01-01' AND AVSIR_EVENEMENT LIKE '%90P%' AND AVSIR_INHIBE_EVENEMENT = 0
-              AND s.DateRadiation IS NULL AND s.TypeRcs <> 'AC' AND s.DateImmatriculation < AVSIR_DATERECU
+            FROM edi.AvisInsee AS v INNER JOIN rcs.Dossier AS s ON s.Siren = v.Siren AND s.Genre = 'Rcs'
+            WHERE RecuLe >= '2020-01-01' AND Evenement LIKE '%90P%' AND EstEcarte = 0
+              AND s.DateRadiation IS NULL AND s.TypeRcs <> 'AC' AND s.DateImmatriculation < RecuLe
             """),
         new(165, $"""
             {DossiersEtMentions}
@@ -203,13 +203,13 @@ public static class LectureAlertes
             INNER JOIN rcs.Action AS r ON r.IdDepot = rcs.Depot.Id INNER JOIN rcs.Dossier AS s ON s.Id = r.IdDossier
             WHERE rcs.ActeDepose.EtatInfogreffe = '9'
             """),
-        new(31, "FROM v2.BODACC WHERE BDCCR_ETAT_BODACC = '9' AND BDCCR_ID_EVNPR IS NULL"),
-        new(32, "FROM v2.KBIS_XML WHERE KBIS_LIBELLE_ERREUR IS NOT NULL AND KBIS_IS_LAST = 1 AND KBIS_CATEGORIE_ERREUR <> 'I' AND KBIS_CATEGORIE_ERREUR <> 'H'"),
+        new(31, "FROM edi.Annonce WHERE Support = N'Bodacc' AND Etat = '9' AND IdEvenement IS NULL"),
+        new(32, "FROM edi.KbisTransmis WHERE Erreur IS NOT NULL AND EstDernier = 1 AND CategorieErreur <> 'I' AND CategorieErreur <> 'H'"),
         new(127, """
-            FROM v2.BODACC INNER JOIN v2.TYPE_BODACC ON BDCCR_TYPE_BODACC = R_TYPEBODACC_VALEUR
-            WHERE BDCCR_CONTROLE_QUALITE IS NOT NULL AND BDCCR_CONTROLE_QUALITE_VERIFIE = 0 AND BDCCR_DATE_PUBLICITE >= CONVERT(datetime, '2008-01-01 00:00:00', 102)
-              AND BDCCR_DATE_PUBLICITE <= CONVERT(datetime, CAST(CAST(GETDATE() AS date) AS varchar) + ' 23:59:59', 102)
-              AND R_TYPEBODACC_BORDEREAU IN ('AP', 'ANU', 'AU', 'B', 'BR', 'C')
+            FROM edi.Annonce AS b INNER JOIN edi.TypeAnnonce AS t ON t.Support = b.Support AND t.Code = b.TypeAnnonce
+            WHERE b.Support = N'Bodacc' AND ControleQualite IS NOT NULL AND EstControleVerifie = 0 AND DatePublication >= CONVERT(datetime, '2008-01-01 00:00:00', 102)
+              AND DatePublication <= CONVERT(datetime, CAST(CAST(GETDATE() AS date) AS varchar) + ' 23:59:59', 102)
+              AND TypeBordereau IN ('AP', 'ANU', 'AU', 'B', 'BR', 'C')
             """),
         new(223, "FROM rcs.Demande WHERE Etat = 'Q' AND CodeFonction = 'REPRIPM' AND EXISTS (SELECT 1 FROM rcs.DeclarationRbe AS b WHERE b.IdDemande = rcs.Demande.Id)"),
 

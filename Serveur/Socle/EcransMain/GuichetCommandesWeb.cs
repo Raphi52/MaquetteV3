@@ -141,15 +141,15 @@ public static class GuichetCommandesWeb
             return IssueGeste.Refuser(FamilleInconnue);
         var groupement = Valeur(geste, RoutesGuichetCommandesWeb.ChampGroupement) is { Length: > 0 } g ? g : null;
         var greffe = await CodeGreffeAsync(geste, ct);
-        var operateur = await EcritureCommandesWeb.OperateurAsync(geste, ct);
+        var operateur = await DemandesRcs.CompteAsync(geste, ct);
 
         // La numérotation du greffe, sérialisée jusqu'à la fin du geste (CommandeManuelleRepository.VerrouillerNumerotationAsync).
         var references = new List<string>();
         await using (var r = await geste.LireAsync("""
-            SELECT CMDWB_REFERENCE_COMMANDE FROM v2.COMMANDE_WEB WITH (UPDLOCK, HOLDLOCK)
-            WHERE CMDWB_ORIGINE = 'MAN' AND CMDWB_CODE_GREFFE = @g AND CMDWB_REFERENCE_COMMANDE LIKE 'MAN-%'
+            SELECT Reference FROM edi.CommandeWeb WITH (UPDLOCK, HOLDLOCK)
+            WHERE Origine = 'MAN' AND CodeGreffe = @g AND Reference LIKE 'MAN-%'
             """, ct, new SqlParameter("@g", greffe)))
-            while (await r.ReadAsync(ct)) references.Add(FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim());
+            while (await r.ReadAsync(ct)) references.Add(FormeLigne.Texte(r, "Reference").Trim());
 
         string reference;
         int demande;
@@ -164,12 +164,12 @@ public static class GuichetCommandesWeb
         else
         {
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) CMDWB_ID_DMND FROM v2.COMMANDE_WEB
-                WHERE CMDWB_CODE_GREFFE = @g AND CMDWB_ORIGINE = 'MAN' AND CMDWB_REFERENCE_COMMANDE = @r AND CMDWB_ETAT IN ('S', 'A', 'T')
-                ORDER BY CMDWB_ID_CMDWB
+                SELECT TOP (1) IdDemande FROM edi.CommandeWeb
+                WHERE CodeGreffe = @g AND Origine = 'MAN' AND Reference = @r AND Etat IN ('S', 'A', 'T')
+                ORDER BY Id
                 """, ct, new SqlParameter("@g", greffe), new SqlParameter("@r", groupement));
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(GroupementIntrouvable);
-            demande = Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture);
+            demande = Convert.ToInt32(r["IdDemande"], CultureInfo.InvariantCulture);
             reference = groupement;
         }
 
@@ -196,20 +196,19 @@ public static class GuichetCommandesWeb
     {
         var suivis = new HashSet<string>(StringComparer.Ordinal);
         await using (var r = await geste.LireAsync("""
-            SELECT CMDWB_NUMERO_SUIVI FROM v2.COMMANDE_WEB WITH (UPDLOCK, HOLDLOCK) WHERE CMDWB_CODE_GREFFE = @g AND CMDWB_REFERENCE_COMMANDE = @r
+            SELECT NumeroSuivi FROM edi.CommandeWeb WITH (UPDLOCK, HOLDLOCK) WHERE CodeGreffe = @g AND Reference = @r
             """, ct, new SqlParameter("@g", greffe), new SqlParameter("@r", reference)))
-            while (await r.ReadAsync(ct)) suivis.Add(FormeLigne.Texte(r, "CMDWB_NUMERO_SUIVI"));
+            while (await r.ReadAsync(ct)) suivis.Add(FormeLigne.Texte(r, "NumeroSuivi"));
         var suivi = "";
         for (var rang = 2; suivis.Contains(suivi); rang++) suivi = rang.ToString(CultureInfo.InvariantCulture);
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.COMMANDE_WEB", ct);
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["CMDWB_ID_DMND"] = demande, ["CMDWB_CODE_GREFFE"] = greffe, ["CMDWB_ORIGINE"] = "MAN", ["CMDWB_REFERENCE_COMMANDE"] = reference,
-            ["CMDWB_NUMERO_SUIVI"] = suivi, ["CMDWB_DATE_COMMANDE"] = geste.Maintenant, ["CMDWB_FAMILLE"] = (byte)famille,
-            ["CMDWB_TYPE_PRODUIT"] = "MAN", ["CMDWB_NB_EXEMPLAIRES"] = (short)1, ["CMDWB_SITE_LOCAL"] = false, ["CMDWB_ETAT"] = "S",
-            ["CMDWB_ID_UTLST"] = operateur, ["CMDWB_DATE_CREATION"] = geste.Maintenant, ["CMDWB_DATE_MODIFICATION"] = geste.Maintenant,
+            ["IdDemande"] = demande, ["CodeGreffe"] = greffe, ["Origine"] = "MAN", ["Reference"] = reference,
+            ["NumeroSuivi"] = suivi, ["CommandeeLe"] = geste.Maintenant, ["Famille"] = (byte)famille,
+            ["TypeProduit"] = "MAN", ["NombreExemplaires"] = (short)1, ["Etat"] = "S",
+            ["IdCompte"] = operateur, ["CreeLe"] = geste.Maintenant, ["ModifieeLe"] = geste.Maintenant,
         };
-        return await geste.InsererAsync("v2.COMMANDE_WEB", "CMDWB_ID_CMDWB", valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        return await geste.InsererAsync("edi.CommandeWeb", "Id", valeurs, ct);
     }
 
     /// <summary>
@@ -245,20 +244,20 @@ public static class GuichetCommandesWeb
         int demande;
         string reference;
         await using (var r = await geste.LireAsync("""
-            SELECT CMDWB_ID_DMND, CMDWB_REFERENCE_COMMANDE FROM v2.COMMANDE_WEB WITH (UPDLOCK)
-            WHERE CMDWB_ID_CMDWB = @id AND CMDWB_ORIGINE = 'MAN' AND CMDWB_ETAT IN ('S', 'A', 'T')
+            SELECT IdDemande, Reference FROM edi.CommandeWeb WITH (UPDLOCK)
+            WHERE Id = @id AND Origine = 'MAN' AND Etat IN ('S', 'A', 'T')
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(NonModifiable);
-            demande = Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture);
-            reference = FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim();
+            demande = Convert.ToInt32(r["IdDemande"], CultureInfo.InvariantCulture);
+            reference = FormeLigne.Texte(r, "Reference").Trim();
         }
         // L'état est rejoué dans le WHERE : un traitement concurrent fait rendre zéro ligne.
-        if (await geste.EcrireAsync("DELETE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = @id AND CMDWB_ORIGINE = 'MAN' AND CMDWB_ETAT IN ('S', 'A', 'T')",
+        if (await geste.EcrireAsync("DELETE FROM edi.CommandeWeb WHERE Id = @id AND Origine = 'MAN' AND Etat IN ('S', 'A', 'T')",
                                     ct, new SqlParameter("@id", id)) == 0)
             return IssueGeste.Refuser(NonModifiable);
         var abandonnee = false;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.COMMANDE_WEB WHERE CMDWB_ID_DMND = @d", ct, new SqlParameter("@d", demande)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM edi.CommandeWeb WHERE IdDemande = @d", ct, new SqlParameter("@d", demande)))
             abandonnee = !await r.ReadAsync(ct);
         // La REQUI porte aussi les autres dossiers de sa saisie : elle ne s'abandonne qu'avec le dernier.
         if (abandonnee) await CloreAsync(geste, demande, "X", ct);
@@ -392,13 +391,13 @@ public static class GuichetCommandesWeb
         string reference, origine;
         int requi;
         await using (var r = await geste.LireAsync("""
-            SELECT CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_ID_DMND FROM v2.COMMANDE_WEB WITH (UPDLOCK) WHERE CMDWB_ID_CMDWB = @id
+            SELECT Origine, Reference, IdDemande FROM edi.CommandeWeb WITH (UPDLOCK) WHERE Id = @id
             """, ct, new SqlParameter("@id", affichee)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(EcritureCommandesWeb.Introuvable);
-            origine = FormeLigne.Texte(r, "CMDWB_ORIGINE").Trim();
-            reference = FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim();
-            requi = Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture);
+            origine = FormeLigne.Texte(r, "Origine").Trim();
+            reference = FormeLigne.Texte(r, "Reference").Trim();
+            requi = Convert.ToInt32(r["IdDemande"], CultureInfo.InvariantCulture);
         }
         if (origine != "MAN") return IssueGeste.Refuser(CommandeHorsGuichet);
         // La commande affichée porte toujours un dossier : sans lui, elle resterait « à traiter » après la validation (:1871-1876).
@@ -412,20 +411,21 @@ public static class GuichetCommandesWeb
         // PreparerLesCommandesAsync : chaque dossier reçoit sa commande dans le groupement, puis ses informations saisies (S -> A).
         var greffe = await CodeGreffeAsync(geste, ct);
         var operateur = await EcritureCommandesWeb.OperateurAsync(geste, ct);
+        var compte = await DemandesRcs.CompteAsync(geste, ct);
         var requerant = Couper(Valeur(geste, RoutesGuichetCommandesWeb.ChampRequerant) ?? "", 255);
         for (var i = 0; i < dossiers.Count; i++)
         {
             var d = dossiers[i];
-            var id = d.Commande ?? await InsererCommandeAsync(geste, greffe, reference, requi, d.Famille, operateur, ct);
+            var id = d.Commande ?? await InsererCommandeAsync(geste, greffe, reference, requi, d.Famille, compte, ct);
             dossiers[i] = d with { Commande = id };
             var enregistrees = await geste.EcrireAsync("""
-                UPDATE v2.COMMANDE_WEB
-                SET CMDWB_FAMILLE = @famille, CMDWB_SIREN = @siren, CMDWB_DENOMINATION = @denomination, CMDWB_NOM_REQUERANT = @requerant,
-                    CMDWB_ETAT = CASE WHEN CMDWB_ETAT = 'S' THEN 'A' ELSE CMDWB_ETAT END, CMDWB_ID_UTLST = @operateur, CMDWB_DATE_MODIFICATION = @maintenant
-                WHERE CMDWB_ID_CMDWB = @id AND CMDWB_ORIGINE = 'MAN' AND CMDWB_ETAT IN ('S', 'A', 'T')
+                UPDATE edi.CommandeWeb
+                SET Famille = @famille, Siren = @siren, Denomination = @denomination, NomRequerant = @requerant,
+                    Etat = CASE WHEN Etat = 'S' THEN 'A' ELSE Etat END, IdCompte = @compte, ModifieeLe = @maintenant
+                WHERE Id = @id AND Origine = 'MAN' AND Etat IN ('S', 'A', 'T')
                 """, ct, new SqlParameter("@famille", (byte)d.Famille), new SqlParameter("@siren", (object?)Vide(Chiffres(d.Siren)) ?? DBNull.Value),
                 new SqlParameter("@denomination", (object?)Vide(Couper(d.Nom, 255)) ?? DBNull.Value), new SqlParameter("@requerant", (object?)Vide(requerant) ?? DBNull.Value),
-                new SqlParameter("@operateur", (object?)operateur ?? DBNull.Value), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", id));
+                new SqlParameter("@compte", (object?)compte ?? DBNull.Value), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", id));
             if (enregistrees == 0) return IssueGeste.Refuser(NonModifiable);
         }
 
@@ -436,13 +436,13 @@ public static class GuichetCommandesWeb
             string etat, origineLue;
             int demande;
             await using (var r = await geste.LireAsync("""
-                SELECT CMDWB_ORIGINE, CMDWB_ETAT, CMDWB_ID_DMND FROM v2.COMMANDE_WEB WITH (UPDLOCK) WHERE CMDWB_ID_CMDWB = @id
+                SELECT Origine, Etat, IdDemande FROM edi.CommandeWeb WITH (UPDLOCK) WHERE Id = @id
                 """, ct, new SqlParameter("@id", d.Commande!.Value)))
             {
                 if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(EcritureCommandesWeb.Introuvable);
-                origineLue = FormeLigne.Texte(r, "CMDWB_ORIGINE").Trim();
-                etat = FormeLigne.Texte(r, "CMDWB_ETAT").Trim();
-                demande = Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture);
+                origineLue = FormeLigne.Texte(r, "Origine").Trim();
+                etat = FormeLigne.Texte(r, "Etat").Trim();
+                demande = Convert.ToInt32(r["IdDemande"], CultureInfo.InvariantCulture);
             }
             if (origineLue != "MAN") return IssueGeste.Refuser(CommandeHorsGuichet);
             if (etat == "S") return IssueGeste.Refuser(SaisieIncomplete);
@@ -488,11 +488,11 @@ public static class GuichetCommandesWeb
             if (lpluri is null) return IssueGeste.Refuser(refus!);
             await RattacherAsync(geste, lpluri.Value.Id, affaire, d, ct);
             var validees = await geste.EcrireAsync("""
-                UPDATE v2.COMMANDE_WEB
-                SET CMDWB_ETAT = 'V', CMDWB_MOTIF = NULL, CMDWB_DATE_TRAITEMENT = @maintenant, CMDWB_ID_UTLST = @operateur, CMDWB_DATE_MODIFICATION = @maintenant,
-                    CMDWB_ID_DMND = @lpluri
-                WHERE CMDWB_ID_CMDWB = @id AND CMDWB_ETAT = @etat
-                """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@operateur", (object?)operateur ?? DBNull.Value),
+                UPDATE edi.CommandeWeb
+                SET Etat = 'V', Motif = NULL, TraiteeLe = @maintenant, IdCompte = @compte, ModifieeLe = @maintenant,
+                    IdDemande = @lpluri
+                WHERE Id = @id AND Etat = @etat
+                """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@compte", (object?)compte ?? DBNull.Value),
                 new SqlParameter("@lpluri", lpluri.Value.Id), new SqlParameter("@id", d.Commande), new SqlParameter("@etat", d.Etat));
             if (validees == 0) return IssueGeste.Refuser(EcritureCommandesWeb.DejaTraitee);
             lpluris.Add(lpluri.Value);

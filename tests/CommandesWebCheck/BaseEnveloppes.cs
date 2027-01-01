@@ -47,17 +47,18 @@ internal static class BancEnveloppes
         INSERT rcs.Identite (IdPersonne,SirenDeclare,Denomination,FormeJuridique) VALUES (SCOPE_IDENTITY(),'418000001','ENTREPRISE TEST','RL');
         INSERT INTO rcs.Dossier (IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
             VALUES (SCOPE_IDENTITY(),'B1','2019B18001','418000001','20190312','C',0,'20190312','1',0,0,0,0,0);
-        UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='V';
-        INSERT v2.COMMANDE_WEB
+        UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT='V';
+        INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_FLUX,
+                CMDWB_NOM_REQUERANT, CMDWB_ID_ADRBS, CMDWB_ID_ADRBS_CORRIGEE, CMDWB_ETAT, CMDWB_ID_UTLST, CMDWB_DATE_MODIFICATION)
             SELECT n,100+n,g,o,ref,'20261001',2,CMDWB_FLUX,NULL,NULL,NULL,etat,NULL,GETDATE()
-            FROM v2.COMMANDE_WEB CROSS JOIN (VALUES
+            FROM jeu.CommandeWebV2 CROSS JOIN (VALUES
                 (2,'9321','IG','REF1','V'),(3,'9321','IG','REF1','A'),(4,'9321','IG','REF1','T'),
                 (5,'9321','IG','REF1','R'),(6,'9321','IG','REF1','V'),(7,'9321','IG','REF1','V'),
                 (8,'9321','SL','REF1','V'),(9,'9322','IG','REF1','V'),(10,'9321','IG','ref1','V'),
                 (11,'9321','MAN','REF1','V')) t(n,g,o,ref,etat);
         INSERT INTO jeu.Demande (Id,NumeroDemande,Etat,EstEnCours,CodeFonction,IdDossier,NumeroIndicatif)
             SELECT CMDWB_ID_DMND,CONCAT('D',CMDWB_ID_DMND),'V',0,'CMD_WEB',d.Id,d.NumeroGestion
-            FROM v2.COMMANDE_WEB CROSS JOIN rcs.Dossier d;
+            FROM jeu.CommandeWebV2 CROSS JOIN rcs.Dossier d;
         INSERT v2.DEMANDE_EDITION (DMNED_ID_DMND,DMNED_CODE_MAQUETTE) VALUES (106,'EXISTANTE');
         """;
 
@@ -143,12 +144,12 @@ internal static class BancEnveloppes
             AND DMEEE_TO IN ('lettre1@example.invalid','piece1@example.invalid','piece2@example.invalid')
             """) is 3 && await db.Sql("SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL") is 3,
             "courriels de la seule lettre et des deux pièces en file, aucune date d'expédition");
-        exiger(await db.Sql("SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ETAT IN ('A','T','R')") is 3 &&
+        exiger(await db.Sql("SELECT COUNT(*) FROM jeu.CommandeWebV2 WHERE CMDWB_ETAT IN ('A','T','R')") is 3 &&
             await db.Sql("SELECT COUNT(*) FROM rec.EditionCommandeWeb WHERE IdCommande IN (8,10)") is 2,
             "ouverte, en attente, rejetée, autre origine et autre casse préservées");
 
         // Les deux pièces restent à envoyer. Le deuxième flux change entre la lecture et l'envoi du premier.
-        await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ORIGINE='IG', CMDWB_REFERENCE_COMMANDE='REF2' WHERE CMDWB_ID_CMDWB IN (8,10)");
+        await db.Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_ORIGINE='IG', CMDWB_REFERENCE_COMMANDE='REF2' WHERE CMDWB_ID_CMDWB IN (8,10)");
         exiger(await EcritureCommandesWeb.LireEnveloppeAsync(cn,db.Agent,g,8,default) is { Pretes:2, PeutEnvoyer:true },
             "second pli prêt avant changement du flux");
         await db.AdresserAsync(10,"8305");

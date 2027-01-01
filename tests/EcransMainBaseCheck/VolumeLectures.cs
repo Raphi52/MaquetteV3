@@ -64,7 +64,7 @@ internal static class BancVolume
 
     /// <summary>Les SIREN joints par valeur : la table, la colonne, et le code de la table dont la copie decide (null : la sienne).</summary>
     private static readonly (string Table, string Colonne, string? CopieDe)[] Sirens =
-        [("rcs.Dossier", "Siren", null), ("rcs.Identite", "SirenDeclare", null), ("v2.AVISIR", "AVSIR_SIREN", "DSRCS")];
+        [("rcs.Dossier", "Siren", null), ("rcs.Identite", "SirenDeclare", null), ("edi.AvisInsee", "Siren", "DSRCS")];
 
     /// <summary>Les numéros par lesquels la page trouve un dossier ou une affaire. Une copie qui gardait le sien passait devant le témoin (« le
     /// plus récent, si deux portent le numéro ») : le 18/12/2026, 2014B01417 lisait « SCI SIMO » et ses 6 pièces, pas GRENOBLE FOOT 38 et ses 213

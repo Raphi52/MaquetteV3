@@ -1,18 +1,19 @@
 # « Suivi dématérialisation » (EcrivainSuiviDematerialisation) : « Valider » de l'onglet JAL (Resultat\OPE_RESULTAT_JAL.cs de RIG v2).
 # Lignes du jeu : PROC_SDEMATJUD.sql et .attendu ; l'Id d'une ligne JAL est « publicité:parution:facture » (0 sans document).
+# Dans edi.Annonce, une publicite du jeu porte son numero de RIG v2 plus un million (1908110 -> 2908110) : sa serie croisait celle du BODACC.
 # fix-ok: mesure au controle du lot 9 (27/11/2026) -- les blocs 3 et 5 attribuaient a RIG v2 le sort de la prevention absente ;
 # OPE_RESULTAT_JAL.cs:137-172 et MetierSdematJud.cs:194-195 disent le contraire : ecart de la V3, nomme, refuse a son message.
 
 # Refus : « Éditer les détails » produit un classeur Excel (ResultatRechercheRapport) -- jamais produit par la V3, donc sans jumeau.
 geste: Agir Éditer les détails
-ids: 1908110:1908210:1908211
+ids: 2908110:1908210:1908211
 resultat: refuse
 message: « Éditer les détails » produit un classeur Excel du résultat (ResultatRechercheRapport de RIG v2) : la V3 ne produit pas de classeur, rien n'est édité.
 ---
 # Refus de RIG v2 (AUCUNE_SELECTION, OPE_RESULTAT_JAL.cs:22, :108-110) : 1908101 n'a reçu aucun document, ses cases sont inactives
 # (DataGridViewSdematJud.cs:428-443). Jumeau accepte : bloc 5, 1908110 a ses deux documents.
 geste: Agir Valider
-ids: 1908101:0:0
+ids: 2908101:0:0
 resultat: refuse
 message: Vous devez sélectionner au moins une ligne
 ---
@@ -21,14 +22,14 @@ message: Vous devez sélectionner au moins une ligne
 # elle enregistre une demande vide « Génération d'édition pour 0 instance » (:89). La V3 refuse en nommant la cause, sans le
 # message AUCUNE_SELECTION (bloc 2). Jumeau accepte : bloc 5, 1908111 sur la prevention 1400201.
 geste: Agir Valider
-ids: 1908112:1908213:0
+ids: 2908112:1908213:0
 resultat: refuse
 message: Aucune ligne cochée n'a son affaire (procédure collective ou prévention) dans la base du greffe : aucune demande ne peut être créée, rien n'est mis à imprimer.
 ---
 # Refus : le document 1908215 de 1908114 n'a pas de GUID VIDIGED, sa reference GED ne peut pas s'ecrire (GedRig.cs:233) -- coche
 # avec 1908110 : rien n'est ecrit, pas meme pour 1908110. Jumeau accepte : bloc 5, les documents de 1908110 ont leur GUID.
 geste: Agir Valider
-ids: 1908110:1908210:1908211,1908114:1908215:0
+ids: 2908110:1908210:1908211,2908114:1908215:0
 resultat: refuse
 message: Le document 1908215 reçu en GED n'a pas de GUID VIDIGED : sa pièce numérisée ne peut pas être référencée, rien n'est mis à imprimer.
 ---
@@ -45,7 +46,7 @@ message: Le document 1908215 reçu en GED n'a pas de GUID VIDIGED : sa pièce nu
 # Les references GED se relisent sur les pieces de ce jeu (1908xxx) : la signature des ordonnances pose aussi des pieces numerisees
 # (PROC_ORDOSIGN.gestes, 2000144 et 2000148 ; lot 20 du plan-0b5d53ce), jouees avant dans la meme base.
 geste: Agir Valider
-ids: 1908110:1908210:1908211,1908113:0:1908214,1908111:1908212:0,1908112:1908213:0,1908101:0:0
+ids: 2908110:1908210:1908211,2908113:0:1908214,2908111:1908212:0,2908112:1908213:0,2908101:0:0
 resultat: fait
 message: 4 pièces numérisées mises à imprimer pour 2 affaires. Rien n'est imprimé ni envoyé : le service d'impression de RIG v2 n'existe pas dans la V3, rien ne sort du poste.
 controle: SELECT m.Nom + '|' + m.Etat + '|' + m.CodeFonction FROM rcs.DemandeLiee AS m WHERE m.Id = (SELECT MAX(f.IdDemandeMere) FROM rcs.DemandeLiee AS f WHERE f.CodeFonction = 'SDEMATJUD') => Génération d'édition pour 2 instances|V|SDEMATJUD
@@ -53,4 +54,4 @@ controle: SELECT STRING_AGG(dd.Nature + ':' + dd.Valeur + ':' + f.Etat + ':' + f
 controle: SELECT STRING_AGG(x, ';') WITHIN GROUP (ORDER BY x) FROM (SELECT f.NumeroIndicatif + '=' + CAST(COUNT(*) AS varchar(3)) AS x FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS f ON f.Id = e.DMNED_ID_DMND WHERE f.CodeFonction = 'SDEMATJUD' GROUP BY f.NumeroIndicatif) AS t => 1990P14103=3;1990V14201=1
 controle: SELECT STRING_AGG(e.DMNED_VALEUR_ID_SOURCE + '/' + e.DMNED_PHASE_TRAITEMENT + '/' + e.DMNED_MEDIA + '/' + CAST(e.DMNED_NOMBRE_EXEMPLAIRE AS varchar(5)) + '/' + CAST(e.DMNED_IMPRESSION AS varchar(1)) + '/' + CAST(e.DMNED_AFF_AVANT_IMPRESSION AS varchar(1)) + '/' + e.DMNED_TYPE_GENERATION + '/' + e.DMNED_LIBELLE_DOCUMENT + '/' + ISNULL(e.DMNED_IMPRIMANTE, '-'), ';') WITHIN GROUP (ORDER BY e.DMNED_VALEUR_ID_SOURCE) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS f ON f.Id = e.DMNED_ID_DMND WHERE f.CodeFonction = 'SDEMATJUD' => 1908210/P/IMPR/1/1/0/EMISSION_SIMPLE/Journal d'annonces légales numérisée/Imprimante banc 9;1908211/P/IMPR/1/1/0/EMISSION_SIMPLE/Justificatif de facture journal d'annonces légales numérisée/Imprimante banc 9;1908212/P/IMPR/1/1/0/EMISSION_SIMPLE/Journal d'annonces légales numérisée/Imprimante banc 9;1908214/P/IMPR/1/1/0/EMISSION_SIMPLE/Justificatif de facture journal d'annonces légales numérisée/Imprimante banc 9
 controle: SELECT STRING_AGG(CAST(v.VGIDX_ID_VGIDX AS varchar(10)) + ':' + g.GDRG_EXTENSION + ':' + g.GDRG_BASE_VIDIGED + ':' + CASE WHEN g.GDRG_FICHIER IS NULL THEN 'sans fichier' ELSE 'fichier' END, ';') WITHIN GROUP (ORDER BY v.VGIDX_ID_VGIDX) FROM v2.DEMANDE_EDITION AS e JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION JOIN v2.VIDIGED_INDEX AS v ON v.VGIDX_GUID_DOCUMENT = g.GDRG_GUID_VIDIGED AND CAST(v.VGIDX_ID_VGIDX AS varchar(40)) = e.DMNED_VALEUR_ID_SOURCE WHERE e.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND v.VGIDX_ID_VGIDX BETWEEN 1908000 AND 1908999 => 1908210:TIF:JUDICIAIRE:sans fichier;1908211:pdf:JUDICIAIRE:sans fichier;1908212:pdf:JUDICIAIRE:sans fichier;1908214:pdf:JUDICIAIRE:sans fichier
-controle: SELECT COUNT(*) FROM v2.PUBLICITE WHERE PBLCT_ID_PBLCT BETWEEN 1908110 AND 1908114 AND PBLCT_DATE_REALISATION IS NULL => 3
+controle: SELECT COUNT(*) FROM jeu.AnnonceJournalV2 WHERE PBLCT_ID_PBLCT BETWEEN 1908110 AND 1908114 AND PBLCT_DATE_REALISATION IS NULL => 3

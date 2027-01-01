@@ -35,6 +35,37 @@ public static class Registre
 
     public static readonly Table[] Tables =
     [
+        new("CFE", "CentreFormalites", "R_CFE_VALEUR",
+        [
+            ("R_CFE_VALEUR", "Code"), ("R_CFE_LIBELLE_ECRAN", "Libelle"), ("R_CFE_ABREGE_EDIT", "LibelleAbrege"), ("R_CFE_SIMPLIFIE_EDIT", "LibelleEdition"),
+            ("R_CFE_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_CFE_UTILISABLE_SAISIE", "EstActif"),
+        ])
+        {
+            EstListe = true,
+            HorsListe = new([new("PASSAGE_CFE", "PSSGC_CFE")]),
+            Ecartees = EcartsDeListe.Ecarter("R_CFE_",
+                (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT"),
+                (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
+                (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
+                ("l'adresse d'un centre : celle du premier greffe qui a tenu la liste, et aucun document de la V3 ne l'ecrit", "NUM_VOIE COMPLEMENT_NO TYPE_VOIE NOM_VOIE COMPLEMENT BOITE_POSTALE CODE_POSTAL LOCALITE_POSTALE CEDEX")),
+        },
+        new("TYPE_LIASSE_CFE", "TypeLiasse", "R_TYPELIASSE_VALEUR",
+        [
+            ("R_TYPELIASSE_VALEUR", "Code"), ("R_TYPELIASSE_LIBELLE_ECRAN", "Libelle"), ("R_TYPELIASSE_ABREGE_EDIT", "LibelleAbrege"), ("R_TYPELIASSE_SIMPLIFIE_EDIT", "LibelleEdition"),
+            ("R_TYPELIASSE_DEVELOPPE_EDIT", "LibelleDeveloppe"), ("R_TYPELIASSE_UTILISABLE_SAISIE", "EstActif"),
+        ])
+        {
+            EstListe = true,
+            HorsListe = new([new("PASSAGE_CFE", "PSSGC_TYPE_LIASSE_CFE", "PSSGC_TYPE_LIASSE_CFE <> ''")]),
+            Ecartees = EcartsDeListe.Ecarter("R_TYPELIASSE_",
+                (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT"),
+                (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL"), (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES"),
+                ("regle de l'ancien formulaire de liasse : la V3 compose la sienne dans le code (LiassesRegent.cs)",
+                    "EDITION_IMPRIME COMPATIBLE_A COMPATIBLE_AC COMPATIBLE_B COMPATIBLE_C COMPATIBLE_D COMPATIBLE_CREATION COMPATIBLE_MODIF COMPATIBLE_RADIATION COMPATIBLE_I C05"),
+                (EcartsDeListe.Partenaire, "VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP")),
+        },
         new("TYPE_RCS", "TypeRcs", "R_TYPERCS_VALEUR",
         [
             ("R_TYPERCS_VALEUR", "Code"), ("R_TYPERCS_LIBELLE_ECRAN", "Libelle"), ("R_TYPERCS_ABREGE_EDIT", "LibelleAbrege"),
@@ -310,7 +341,7 @@ public static class Registre
             ("ACTRC_CODE_PROSS", "CodeProcessus"), ("ACTRC_ETAT_ACTION", "EtatAction"), ("ACTRC_SUR_NOTIFICATION", "EstSurNotification")
         ])
         {
-            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdPassageCfe", "IdNonInscrit", "IdInstance"],
+            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdPassageCfe", "IdNonInscrit", "IdInstance", "IdAnnonceBodacc"],
             // RIG v2 visait un non-inscrit par le numero de sa table ; la V3 vise son dossier. Un SQL de RIG v2 range en donnee attend le premier.
             Rendues = new()
             {
@@ -322,7 +353,7 @@ public static class Registre
                 (Saisie, "ETAT_INFO"),
                 ("un depot supprime : soc.LigneSupprimee le garde", "ID_DPTRCH")),
             Numeros = ["NumeroArrivee"],
-            Visees = new() { ["IdDossier"] = "DOSSIER_RCS", ["IdNonInscrit"] = "NON_INSCRIT" },
+            Visees = new() { ["IdDossier"] = "DOSSIER_RCS", ["IdNonInscrit"] = "NON_INSCRIT", ["IdAnnonceBodacc"] = "BODACC" },
         },
         new("EVENEMENT_RCS", "EvenementRegistre", "EVNRC_ID_EVNRC",
         [

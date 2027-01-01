@@ -1,5 +1,4 @@
 -- « Avis préalable au BODACC » (lot 39 du plan-9ec7f16d). Identifiants 393xxxx. Deux acheteurs : une société (siège, SIREN, déjà un établissement principal) et un commerçant. Une demande en cours par avis reçu.
-IF COL_LENGTH('v2.JOURNAL_ANNONCES', 'R_JOURNALANN_DEVELOPPE_EDIT') IS NULL ALTER TABLE v2.JOURNAL_ANNONCES ADD R_JOURNALANN_DEVELOPPE_EDIT varchar(255) NULL;
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RAP'' AND Annee = YEAR(@aujourdhui))
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Separateur, TailleChrono, Debut, Lettre) VALUES (''RAP'', YEAR(@aujourdhui), ''ALC'', 2, NULL, 5, 1, ''AP'');
@@ -8,8 +7,9 @@ INSERT INTO rcs.NatureActe (Code, Libelle) SELECT ''SSP'', ''sous seing privé''
 INSERT INTO rcs.NatureActe (Code, Libelle) SELECT ''AUT'', ''authentique'' WHERE NOT EXISTS (SELECT 1 FROM rcs.NatureActe WHERE Code = ''AUT'');
 INSERT INTO rcs.TypeOrigineFonds (Code, Libelle) SELECT ''A'', ''achat'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeOrigineFonds WHERE Code = ''A'');
 INSERT INTO rcs.ModeExploitation (Code, Libelle) SELECT ''D'', ''direct'' WHERE NOT EXISTS (SELECT 1 FROM rcs.ModeExploitation WHERE Code = ''D'');
-INSERT INTO v2.JOURNAL_ANNONCES (R_JOURNALANN_VALEUR, R_JOURNALANN_LIBELLE_ECRAN) SELECT ''AG'', ''Les Affiches de Grenoble'' WHERE NOT EXISTS (SELECT 1 FROM v2.JOURNAL_ANNONCES WHERE R_JOURNALANN_VALEUR = ''AG'');
-UPDATE v2.JOURNAL_ANNONCES SET R_JOURNALANN_DEVELOPPE_EDIT = ''Les Affiches de Grenoble et du Dauphiné'' WHERE R_JOURNALANN_VALEUR = ''AG'';
+INSERT INTO jeu.JournalAnnoncesV2 (R_JOURNALANN_VALEUR, R_JOURNALANN_LIBELLE_ECRAN) SELECT ''AG'', ''Les Affiches de Grenoble'' WHERE NOT EXISTS (SELECT 1 FROM jeu.JournalAnnoncesV2 WHERE R_JOURNALANN_VALEUR = ''AG'');
+INSERT INTO edi.TypeAnnonce (Support, Code, Libelle, EstActif) SELECT N''Bodacc'', v.c, v.c, 1 FROM (VALUES (N''A0001''), (N''A0002'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM edi.TypeAnnonce WHERE Support = N''Bodacc'' AND Code = v.c);
+UPDATE jeu.JournalAnnoncesV2 SET R_JOURNALANN_DEVELOPPE_EDIT = ''Les Affiches de Grenoble et du Dauphiné'' WHERE R_JOURNALANN_VALEUR = ''AG'';
 SET IDENTITY_INSERT fac.Article ON;
 IF NOT EXISTS (SELECT 1 FROM fac.Article WHERE CodeArticle = ''26-BOAP'')
     INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES (3930001, ''26-BOAP'', ''Avis préalable au BODACC'', 0, ''TI'', ''20260302'', ''A'', 2300191);

@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// <summary>Ce qu'un envoi dit de son document.</summary>
 public sealed record DocumentTransmis(string Role, string NomAffaire, string Nature, bool Coffre, string Libelle, string? Siren, string? Idenum, string? SirenPartie)
 {
-    /// <summary>DETD_CNBF et DETD_IS_TD_CNBF (RIG v2 2026.6.5) : l'avocat joignable par son numero CNBF ; faux : l'annuaire des avocats ne le connait pas ; null : pas demande.</summary>
+    /// <summary>L'avocat joignable par son numero CNBF ; faux : l'annuaire des avocats ne le connait pas ; null : pas demande.</summary>
     public string? Cnbf { get; init; }
     public bool? ParCnbf { get; init; }
 }
@@ -32,12 +32,12 @@ public static class DocumentsTribunalDigital
 {
     public const string CodeEnvoi = "FLUX_TRID", CodeRetour = "FLUX_TRID_CR", CodeNumTransmission = "ENVOITRID", Plateforme = "TRID", Version = "V2018.01";
 
-    /// <summary>TDE_ETAT : pret, envoye, depose, impossible a construire, refuse par le portail.</summary>
+    /// <summary>L'etat d'un envoi : pret, envoye, depose, impossible a construire, refuse par le portail.</summary>
     private const string Pret = "2", Envoye = "3", Depose = "4", ErreurEnvoi = "8", Refuse = "9";
 
     private const string APreparer = """
-        FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL AS t JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = t.DETD_ID_DMNED
-        WHERE t.DETD_ID_TDE IS NULL AND e.DMNED_PHASE_TRAITEMENT = 'E' AND ISNULL(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION) < DATEADD(hour, -1, @le)
+        FROM edi.EnvoiTribunalDigital AS t JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = t.IdEdition
+        WHERE t.Etat IS NULL AND e.DMNED_PHASE_TRAITEMENT = 'E' AND ISNULL(e.DMNED_DATE_PRE_GENERATION, e.DMNED_DATE_CREATION) < DATEADD(hour, -1, @le)
         """;
 
     private static SqlCommand Commande(SqlConnection cn, SqlTransaction? tx, string sql, params (string Nom, object? Valeur)[] p)
@@ -66,22 +66,18 @@ public static class DocumentsTribunalDigital
 
     public static async Task<bool> DusAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, DateTime le, CancellationToken ct)
     {
-        await using var cmd = Commande(baseGreffe, null, $"SELECT TOP (1) 1 WHERE EXISTS (SELECT 1 FROM v2.TRIBUNAL_DIGITAL_ENVOI WHERE TDE_ETAT = @e) OR EXISTS (SELECT 1 {APreparer})", ("@e", Pret), ("@le", le));
+        await using var cmd = Commande(baseGreffe, null, $"SELECT TOP (1) 1 WHERE EXISTS (SELECT 1 FROM edi.EnvoiTribunalDigital WHERE Etat = @e) OR EXISTS (SELECT 1 {APreparer})", ("@e", Pret), ("@le", le));
         return await cmd.ExecuteScalarAsync(ct) is not null || (await FluxSortants.AReunirAsync(commune, null, CodeEnvoi, [greffe], ct)).Count > 0;
     }
 
     // ================================================================================================= 1. PREPARER
 
-    public static async Task PreparerAsync(SqlConnection baseGreffe, DistributeurNumeros numeros, DateTime le, CancellationToken ct)
+    public static async Task PreparerAsync(SqlConnection baseGreffe, DateTime le, CancellationToken ct)
     {
-        foreach (var id in await IdsAsync(baseGreffe, $"SELECT t.DETD_ID_DETD {APreparer} ORDER BY t.DETD_ID_DETD", ct, ("@le", le)))
+        foreach (var id in await IdsAsync(baseGreffe, $"SELECT t.Id {APreparer} ORDER BY t.Id", ct, ("@le", le)))
         {
-            await using var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
-            var geste = MessagesExtelia.Geste(baseGreffe, tx, le, numeros);
-            var envoi = await geste.InsererAsync("v2.TRIBUNAL_DIGITAL_ENVOI", "TDE_ID_TDE", new Dictionary<string, object?> { ["TDE_ETAT"] = Pret }, ct);
             // Deux passages en meme temps : le second ne trouve plus la ligne libre et n'ecrit rien.
-            await using var cmd = Commande(baseGreffe, tx, "UPDATE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL SET DETD_ID_TDE = @t WHERE DETD_ID_DETD = @id AND DETD_ID_TDE IS NULL", ("@t", envoi), ("@id", id));
-            if (await cmd.ExecuteNonQueryAsync(ct) == 1) await tx.CommitAsync(ct);
+            await ExecuterAsync(baseGreffe, null, "UPDATE edi.EnvoiTribunalDigital SET Etat = @e WHERE Id = @id AND Etat IS NULL", ct, ("@e", Pret), ("@id", id));
         }
     }
 
@@ -93,9 +89,9 @@ public static class DocumentsTribunalDigital
     {
         var codes = reglages.Greffes.TryGetValue(greffe, out var c) ? c : throw new InvalidOperationException($"Le greffe {greffe} n'a pas ses codes Extelia (Echanges:TribunalDigital:{greffe}:CodeClient, CodeAbonne).");
         var schema = Path.Combine(reglages.DossierSchemas, "EdiTRID", "trid_envoi.xsd");
-        await PreparerAsync(baseGreffe, numeros, maintenant(), ct);
+        await PreparerAsync(baseGreffe, maintenant(), ct);
         var resultats = new List<FichierTribunalDigital>();
-        foreach (var id in await IdsAsync(baseGreffe, "SELECT TDE_ID_TDE FROM v2.TRIBUNAL_DIGITAL_ENVOI WHERE TDE_ETAT = @e ORDER BY TDE_ID_TDE", ct, ("@e", Pret)))
+        foreach (var id in await IdsAsync(baseGreffe, "SELECT Id FROM edi.EnvoiTribunalDigital WHERE Etat = @e ORDER BY Id", ct, ("@e", Pret)))
         {
             var le = maintenant();
             await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
@@ -122,11 +118,11 @@ public static class DocumentsTribunalDigital
             // La base commune d'abord : une coupure entre les deux laisse l'envoi « pret », et son flux deja la est repris, jamais perdu.
             await tx.CommitAsync(ct);
             if (erreur is null)
-                await ExecuterAsync(baseGreffe, null, "UPDATE v2.TRIBUNAL_DIGITAL_ENVOI SET TDE_ETAT = @e, TDE_NUM_AFFAIRE = @r, TDE_NUMEROS_ENVOI = @n, TDE_DATE_ENVOI = @le WHERE TDE_ID_TDE = @id", ct,
+                await ExecuterAsync(baseGreffe, null, "UPDATE edi.EnvoiTribunalDigital SET Etat = @e, NumeroAffaire = @r, NumeroEnvoi = @n, EnvoyeLe = @le WHERE Id = @id", ct,
                     ("@e", Envoye), ("@r", role), ("@n", numero.ToString(CultureInfo.InvariantCulture)), ("@le", le), ("@id", id));
             else
             {
-                await ExecuterAsync(baseGreffe, null, "UPDATE v2.TRIBUNAL_DIGITAL_ENVOI SET TDE_ETAT = @e WHERE TDE_ID_TDE = @id", ct, ("@e", ErreurEnvoi), ("@id", id));
+                await ExecuterAsync(baseGreffe, null, "UPDATE edi.EnvoiTribunalDigital SET Etat = @e WHERE Id = @id", ct, ("@e", ErreurEnvoi), ("@id", id));
                 resultats.Add(new FichierTribunalDigital(null, null, null, [id], $"Tribunal digital, envoi de document {id} : {erreur}"));
             }
         }
@@ -239,8 +235,8 @@ public static class DocumentsTribunalDigital
             """, false),
         "EVT_PROC" => ("SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement WHERE NumeroSource = @v", true),
         "DEPOT_PC" => ("SELECT TOP (1) IdEvenement FROM pcol.DepotProcedure WHERE NumeroSource = @v", true),
-        "BODACC" => ("SELECT TOP (1) BDCCR_ID_EVNPR FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @v", true),
-        "PUBLICITE" => ("SELECT TOP (1) PBLCT_ID_EVNPR FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @v", true),
+        "BODACC" => ("SELECT TOP (1) IdEvenement FROM edi.Annonce WHERE GuidDocument = @v", true),
+        "PUBLICITE" => ("SELECT TOP (1) IdEvenement FROM edi.Annonce WHERE GuidDocument = @v", true),
         "CJ" => ("SELECT TOP (1) IdEvenement FROM rcs.DemandeCasier WHERE NumeroSource = @v", true),
         _ => null,
     };
@@ -301,14 +297,12 @@ public static class DocumentsTribunalDigital
         string? siren, idenum, nature, cnbf = null;
         bool coffre;
         bool? parCnbf = null;
-        // Une base reprise d'un RIG v2 d'avant la 2026.6.5 n'a pas les deux colonnes de l'annuaire des avocats.
-        var avecCnbf = (await geste.ColonnesAsync("v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL", ct)).IsSupersetOf(["DETD_CNBF", "DETD_IS_TD_CNBF"]);
-        await using (var r = await geste.LireAsync($"""
+        await using (var r = await geste.LireAsync("""
             SELECT TOP (1) ISNULL(e.DMNED_CODE_ENTITE_SOURCE, ''), ISNULL(e.DMNED_VALEUR_ID_SOURCE, ''), ISNULL(e.DMNED_LIBELLE_DOCUMENT, ''), ISNULL(e.DMNED_NUM_DOCUMENT_EDITION, ''), ISNULL(e.DMNED_PARAMETRAGE_COPIE_CONFORME, ''),
-                   NULLIF(t.DETD_SIREN, ''), NULLIF(t.DETD_IDENUM_ID, ''), n.TRDNC_VALEUR, ISNULL(n.TRDNC_ENVOI_COFFRE, 0),
-                   {(avecCnbf ? "t.DETD_CNBF, t.DETD_IS_TD_CNBF" : "NULL, NULL")}
-            FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL AS t JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = t.DETD_ID_DMNED
-            LEFT JOIN v2.TRIBUNAL_DIGITAL_NATURE_DOC AS n ON n.TRDNC_VALEUR = e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC WHERE t.DETD_ID_TDE = @id ORDER BY t.DETD_ID_DETD
+                   NULLIF(t.Siren, ''), NULLIF(t.IdentiteNumerique, ''), n.Code, ISNULL(n.EstPourCoffre, 0),
+                   t.NumeroCnbf, t.EstParCnbf
+            FROM edi.EnvoiTribunalDigital AS t JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = t.IdEdition
+            LEFT JOIN edi.NatureDocumentTribunal AS n ON n.Code = e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC WHERE t.Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Aucune édition associée à l'envoi {id}");
@@ -367,11 +361,11 @@ public static class DocumentsTribunalDigital
         var retour = racine?.SelectSingleNode("compteRenduEnvoi") ?? throw new InvalidOperationException("Impossible de lire le compte rendu d'envoi");
         var (numero, action, etat) = (MessagesExtelia.Valeur(retour, "identifiantEnvoi/numeroEnvoi"), MessagesExtelia.Valeur(retour, "action"), MessagesExtelia.Valeur(retour, "etatTraitementSes/codeEtat"));
         (int Id, string Role)? envoi = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) TDE_ID_TDE, ISNULL(TDE_NUM_AFFAIRE, '') FROM v2.TRIBUNAL_DIGITAL_ENVOI WHERE TDE_NUMEROS_ENVOI = @n ORDER BY TDE_ID_TDE", ct, new SqlParameter("@n", numero)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id, ISNULL(NumeroAffaire, '') FROM edi.EnvoiTribunalDigital WHERE NumeroEnvoi = @n ORDER BY Id", ct, new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct)) envoi = (r.GetInt32(0), r.GetString(1));
-        if (envoi is not { } e) throw new InvalidOperationException($"Il n'existe pas d'enregistrement dans la table TRIBUNAL_DIGITAL_ENVOI pour le numéro d'envoi {numero}");
+        if (envoi is not { } e) throw new InvalidOperationException($"Il n'existe pas d'enregistrement dans la table edi.EnvoiTribunalDigital pour le numéro d'envoi {numero}");
         var motif = etat == "OK" ? null : "Erreur SES : " + string.Join("\r\n", retour.SelectNodes("etatTraitementSes/erreurEnvoi")!.Cast<XmlNode>().Select(x => MessagesExtelia.Valeur(x, "libelleErreur")));
-        await geste.EcrireAsync("UPDATE v2.TRIBUNAL_DIGITAL_ENVOI SET TDE_DATE_CR = @le, TDE_ACTION = @a, TDE_ETAT = @e, TDE_ERREUR_SES = ISNULL(@m, TDE_ERREUR_SES) WHERE TDE_ID_TDE = @id", ct,
+        await geste.EcrireAsync("UPDATE edi.EnvoiTribunalDigital SET CompteRenduLe = @le, ActionRecue = @a, Etat = @e, Erreur = ISNULL(@m, Erreur) WHERE Id = @id", ct,
             new SqlParameter("@le", SqlDbType.DateTime) { Value = (object?)MessagesExtelia.Date(racine, "dateHeureGenerationXml") ?? DBNull.Value }, new SqlParameter("@a", action),
             new SqlParameter("@e", etat == "OK" ? Depose : Refuse), new SqlParameter("@m", SqlDbType.NVarChar, -1) { Value = (object?)motif ?? DBNull.Value }, new SqlParameter("@id", e.Id));
         if (motif is not null)
@@ -386,7 +380,7 @@ public static class DocumentsTribunalDigital
         await using (var cmd = Commande(commune, null, "SELECT RigId FROM edi.FluxSortant WHERE IdFichier = @f AND RigId IS NOT NULL", ("@f", idFichier)))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
-        await geste.EcrireAsync("UPDATE v2.TRIBUNAL_DIGITAL_ENVOI SET TDE_DATE_SES_AR = @le WHERE TDE_ID_TDE IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ',') WHERE value <> '')", ct,
+        await geste.EcrireAsync("UPDATE edi.EnvoiTribunalDigital SET AccuseLe = @le WHERE Id IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ',') WHERE value <> '')", ct,
             new SqlParameter("@le", SqlDbType.DateTime) { Value = recu }, new SqlParameter("@ids", string.Join(',', ids)));
     }
 }

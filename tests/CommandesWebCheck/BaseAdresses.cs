@@ -49,7 +49,7 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
     internal async Task AdresserAsync(int id, string? greffe)
     {
         await using var cn = await OuvrirAsync();
-        await using var cmd = new SqlCommand("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX=@flux WHERE CMDWB_ID_CMDWB=@id", cn);
+        await using var cmd = new SqlCommand("UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX=@flux WHERE CMDWB_ID_CMDWB=@id", cn);
         cmd.Parameters.AddWithValue("@flux", Flux(greffe));
         cmd.Parameters.AddWithValue("@id", id);
         if (await cmd.ExecuteNonQueryAsync() != 1) throw new InvalidOperationException("Commande de test introuvable.");
@@ -86,12 +86,6 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
             -- Le greffe nouveau d'une fusion doit exister (ref.AncienCodeGreffe.NouveauCode -> ref.Greffe, REF-001) : inactif, hors des listes.
             INSERT INTO ref.Greffe (Code, Etat) SELECT '9322', '0' WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = '9322');
             INSERT INTO ref.AncienCodeGreffe (Code, NouveauCode) VALUES ('9317','9321'),('8305','9322');
-            CREATE TABLE v2.COMMANDE_WEB (
-                CMDWB_ID_CMDWB int PRIMARY KEY, CMDWB_ID_DMND int, CMDWB_CODE_GREFFE varchar(4) NOT NULL,
-                CMDWB_ORIGINE varchar(3) NOT NULL, CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
-                CMDWB_FAMILLE tinyint NOT NULL, CMDWB_FLUX varbinary(max), CMDWB_NOM_REQUERANT varchar(255),
-                CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int, CMDWB_ETAT char(1) NOT NULL,
-                CMDWB_ID_UTLST int, CMDWB_DATE_MODIFICATION datetime NOT NULL);
             
             INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) VALUES ('FRA','FR','France',1,1), ('CHE','CH','Suisse',1,0), ('ZZZ','ZZ','Inactif',0,0);
             
@@ -100,11 +94,14 @@ internal sealed class BaseLivraison(string connexion, Appelant agent)
             INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
             INSERT rcs.Adresse (NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, CodeInsee, Pays)
                 VALUES ('18', 'R', 'EDI', '38000', 'GRENOBLE', '38185', 'FRA');
-            INSERT v2.COMMANDE_WEB VALUES (1,101,'9321','IG','REF1','20261001',2,@flux,'NOM EDI',SCOPE_IDENTITY(),NULL,'A',NULL,GETDATE());
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_FLUX,
+                CMDWB_NOM_REQUERANT, CMDWB_ID_ADRBS, CMDWB_ID_ADRBS_CORRIGEE, CMDWB_ETAT, CMDWB_ID_UTLST, CMDWB_DATE_MODIFICATION)
+                VALUES (1,101,'9321','IG','REF1','20261001',2,@flux,'NOM EDI',SCOPE_IDENTITY(),NULL,'A',NULL,GETDATE());
             SELECT Id FROM soc.Compte WHERE CompteWindows = 'banc.livraison';
             """, cn);
         cmd.Parameters.AddWithValue("@flux", Flux(Greffe));
-        var id = (int)(await cmd.ExecuteScalarAsync())!;
+        var id = 0;
+        await LiensDuJeu.PoserAsync(b.Connexion, cmd.CommandText, async () => id = (int)(await cmd.ExecuteScalarAsync())!);
         return new(b.Connexion, new Appelant(id, "banc.livraison", "TEST", false, false, false));
     }
 }
@@ -128,7 +125,7 @@ internal static class BancAdresses
                 ('8', 'R', 'LIBERTE AUTRE', '38000', 'AUTRE', '38999', 'FRA');
             """);
         await using var cn = await db.OuvrirAsync();
-        var original = (byte[])(await db.Sql("SELECT CMDWB_FLUX FROM v2.COMMANDE_WEB"))!;
+        var original = (byte[])(await db.Sql("SELECT CMDWB_FLUX FROM jeu.CommandeWebV2"))!;
         Task<AdresseCommandeLue?> Lire(string greffe = g) => AdressesCommandesWeb.LireAsync(cn, db.Agent, greffe, 1, default);
         var communes = await AdressesCommandesWeb.LocalitesAsync(cn, db.Agent, g, new("38000"), default);
         exiger(communes.Length == 2 && communes.All(c => c.CodePostal == "38000"), "localités du seul code postal demandé");
@@ -183,23 +180,23 @@ internal static class BancAdresses
         exiger(!(await Sauver(avant, adresse)).Fait, "correction périmée refusée");
         exiger((await Sauver(apres,null)).Fait && (await Lire())!.Destinataire.Lignes.SequenceEqual(avant.Destinataire.Lignes)
             && await db.Sql("SELECT COUNT(*) FROM rcs.Adresse") is 5, "retour au flux sans détruire la correction");
-        var relu = (byte[])(await db.Sql("SELECT CMDWB_FLUX FROM v2.COMMANDE_WEB"))!;
+        var relu = (byte[])(await db.Sql("SELECT CMDWB_FLUX FROM jeu.CommandeWebV2"))!;
         exiger(original.SequenceEqual(relu) &&
-            await db.Sql("SELECT NomVoie FROM rcs.Adresse JOIN v2.COMMANDE_WEB ON Id=CMDWB_ID_ADRBS WHERE CMDWB_NOM_REQUERANT='NOM EDI'") is "EDI",
+            await db.Sql("SELECT NomVoie FROM rcs.Adresse JOIN jeu.CommandeWebV2 ON Id=CMDWB_ID_ADRBS WHERE CMDWB_NOM_REQUERANT='NOM EDI'") is "EDI",
             "flux identique octet par octet et adresse EDI intacte");
-        await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='T'");
+        await db.Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT='T'");
         exiger((await Sauver(avant,adresse with { Voie=null, CodePostal=null, Pays="CHE" })).Fait &&
             (await Lire())!.Destinataire.CodePays == "CH", "boîte postale étrangère sans code français, état T");
         var etranger = (await Lire())!;
-        await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='V'");
+        await db.Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT='V'");
         exiger((await Lire()) is { Modifiable:false } && !(await Sauver(etranger,adresse)).Fait && !(await Sauver(etranger,null)).Fait,
             "après traitement ni correction ni retour");
-        await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='A'");
+        await db.Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT='A'");
         await db.AdresserAsync(1,"8305");
         var refusCorrection = await Sauver(etranger,adresse);
         var refusRetour = await Sauver(etranger,null);
         exiger(await Lire() is null && !refusCorrection.Fait && !refusRetour.Fait &&
-            (int?)await db.Sql("SELECT CMDWB_ID_ADRBS_CORRIGEE FROM v2.COMMANDE_WEB") == etranger.IdCorrection,
+            (int?)await db.Sql("SELECT CMDWB_ID_ADRBS_CORRIGEE FROM jeu.CommandeWebV2") == etranger.IdCorrection,
             "ligne du greffe, flux destiné à un autre greffe actif après lecture, aucune correction ni révocation");
         foreach (var code in new string?[] { "9317", "9999", "4242", null })
         {
@@ -210,18 +207,22 @@ internal static class BancAdresses
         }
         // Décision d'Arthur Lepley (conv-2956) : pas de correction tant qu'un autre membre du pli est validé.
         await db.Sql("""
-            INSERT v2.COMMANDE_WEB SELECT 2,102,'9321','IG','REF1','20261001',2,CMDWB_FLUX,'NOM EDI',CMDWB_ID_ADRBS,NULL,'V',NULL,GETDATE()
-                FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=1;
-            INSERT v2.COMMANDE_WEB SELECT 3,103,'9321','IG','REF2','20261001',2,CMDWB_FLUX,'NOM EDI',CMDWB_ID_ADRBS,NULL,'V',NULL,GETDATE()
-                FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=1;
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_FLUX,
+                CMDWB_NOM_REQUERANT, CMDWB_ID_ADRBS, CMDWB_ID_ADRBS_CORRIGEE, CMDWB_ETAT, CMDWB_ID_UTLST, CMDWB_DATE_MODIFICATION)
+                SELECT 2,102,'9321','IG','REF1','20261001',2,CMDWB_FLUX,'NOM EDI',CMDWB_ID_ADRBS,NULL,'V',NULL,GETDATE()
+                FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB=1;
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_FLUX,
+                CMDWB_NOM_REQUERANT, CMDWB_ID_ADRBS, CMDWB_ID_ADRBS_CORRIGEE, CMDWB_ETAT, CMDWB_ID_UTLST, CMDWB_DATE_MODIFICATION)
+                SELECT 3,103,'9321','IG','REF2','20261001',2,CMDWB_FLUX,'NOM EDI',CMDWB_ID_ADRBS,NULL,'V',NULL,GETDATE()
+                FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB=1;
             """);
         var pli = (await Lire())!;
         var autre = pli.Corrigee ? null : adresse;
         var refusPli = await Sauver(pli, autre);
         exiger(!refusPli.Fait && refusPli.Message.Contains("deux adresses", StringComparison.Ordinal) &&
-            (int?)await db.Sql("SELECT CMDWB_ID_ADRBS_CORRIGEE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=1") == pli.IdCorrection,
+            (int?)await db.Sql("SELECT CMDWB_ID_ADRBS_CORRIGEE FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB=1") == pli.IdCorrection,
             "autre commande du pli validée, correction refusée et adresse inchangée");
-        await db.Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT='A' WHERE CMDWB_ID_CMDWB=2");
+        await db.Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT='A' WHERE CMDWB_ID_CMDWB=2");
         exiger((await Sauver(pli, autre)).Fait, "pli sans autre commande validée, commande d'un autre pli validée ignorée");
     }
 }

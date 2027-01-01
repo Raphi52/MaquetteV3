@@ -214,8 +214,8 @@ internal static partial class BancJudiciaire
         // L'evenement de chaque source, et celui dont l'identifiant est celui de l'entite du depot (RIG v2 y prend le SIREN).
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN ({Vers("'EVT_PROC'")}) OR EVNPR_ID_EVNPR IN (SELECT DPTPC_ID_EVNPR FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")}))"
             + $" OR EVNPR_ID_EVNPR IN (SELECT VGIDX_ID_EVNPR FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})) OR EVNPR_ID_EVNPR IN ({Du("CFEC_ID_ENTITE")}) OR EVNPR_ID_EVNPR IN ({Du("CFEC_ID_EVENEMENT_PROCEDURE")})", "jeu.EvenementV2");
-        await Copier(b, "SELECT TOP (0) * FROM dbo.BODACC", "v2.BODACC");
-        await Copier(b, "SELECT TOP (0) * FROM dbo.PUBLICITE", "v2.PUBLICITE");
+        await Copier(b, "SELECT TOP (0) * FROM dbo.BODACC", "jeu.AnnonceV2");
+        await Copier(b, "SELECT TOP (0) * FROM dbo.PUBLICITE", "jeu.AnnonceJournalV2");
         await Copier(b, "SELECT * FROM dbo.PROCEDURE_COLLECTIVE", "jeu.ProcedureCollectiveV2");
         await Lire(b.Greffe, "DELETE FROM jeu.MandataireNommeV2; DELETE FROM jeu.FonctionOrganeV2; DELETE FROM rcs.CategorieDepot");
         await Copier(b, "SELECT * FROM dbo.MANDATAIRE_PC", "v2.MANDATAIRE_PC");

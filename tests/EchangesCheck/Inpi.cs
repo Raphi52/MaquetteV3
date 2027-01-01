@@ -388,7 +388,7 @@ internal static class BancInpi
                 "base V2 du témoin hors ligne, dossier de reprise retiré et catalogue VidiGED vide");
             await Traiter(EnvoiDepotsInpi.ChargeExtraire);
             Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id IN ({tous}) AND EtatInpi = '2' AND Id <> {idsJumeaux[3]}") is 0
-                   && await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR") is 1,
+                   && await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM jeu.TransmissionV2") is 1,
                 "avant le ZIP, aucun acte nouvellement envoyé, seule la transmission historique existe");
             var refusIdentite = await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat = {EtatsFluxSortant.ErreurExtraction}");
             Exiger(refusIdentite is 0, $"extraction des personnes physiques et morales : {refusIdentite} refus");
@@ -462,7 +462,7 @@ internal static class BancInpi
             .. await Monde(commune.Connexion, "SELECT Id, IdFlux, Nom, Type, Contenu, BaseVidiged, GuidVidiged, GreffeBaseVidiged FROM edi.PieceJointeSortant ORDER BY 1"),
             .. await Monde(commune.Connexion, "SELECT CodeNumTransmission, CodeGreffe, Numero FROM edi.NumTransmission ORDER BY 1, 2"),
             .. await Monde(v3.Connexion, "SELECT Id AS ACTDP_ID_ACDPS, EtatInpi AS ACTDP_INPI_ETAT FROM rcs.ActeDepose ORDER BY 1"),
-            .. await Monde(v3.Connexion, "SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM v2.INPI_TRANS_DEPOT_IMR ORDER BY 1"),
+            .. await Monde(v3.Connexion, "SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM jeu.TransmissionV2 ORDER BY 1"),
             .. Zip(zipV3),
         ];
         var ecarts = NombreEcarts(mondeV2, mondeV3);
@@ -487,7 +487,7 @@ internal static class BancInpi
             JOIN rcs.Dossier AS s ON s.Id = r.IdDossier LEFT JOIN rcs.TypeActe AS p ON p.Code = a.TypeActe
             WHERE a.Id IN ({tous})
             """)).ToDictionary(a => (int)a[0]!);
-        var transmissions = await Lignes(v3.Connexion, $"SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_ID_ACDPS IN ({tous}) ORDER BY ITDI_ID_ITDI");
+        var transmissions = await Lignes(v3.Connexion, $"SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM jeu.TransmissionV2 WHERE ITDI_ID_ACDPS IN ({tous}) ORDER BY ITDI_ID_ITDI");
         Exiger(attendus.All(a => (string)actes[a][1]! == "2") && idsJumeaux.Take(refus.Length).Where((_, i) => i != 3).All(j => (string)actes[j][1]! == "1")
                && transmissions.Count == attendus.Count + 1 && transmissions.Count(t => true.Equals(t[2])) == attendus.Count
                && transmissions.Where(t => (int)t[1]! == ids[0]).Select(t => t[2]).SequenceEqual([false, true]),
@@ -564,6 +564,9 @@ internal static class BancInpi
             zipOk &= ok;
             sequence++;
         }
+        // Ce que le greffe envoie, d'une version de la V3 a l'autre : le nom du zip porte l'heure, il ne compte pas dans l'empreinte.
+        var envoyes = string.Concat(entrees.Where(e => e.Nom.EndsWith(".XML", StringComparison.Ordinal)).OrderBy(e => e.Nom, StringComparer.Ordinal).Select(e => Encoding.Latin1.GetString(e.Octets).Replace(prefixe, "", StringComparison.Ordinal)));
+        Console.WriteLine($"    empreinte des {entrees.Count(e => e.Nom.EndsWith(".XML", StringComparison.Ordinal))} fichiers XML du zip (nom du zip ote) : SHA-256 {Convert.ToHexString(SHA256.HashData(Encoding.Latin1.GetBytes(envoyes)))}");
         Exiger(ppConformes == pp.Count, $"ZIP : {ppConformes}/{pp.Count} bordereaux PP avec dénomination exacte, nature A, forme vide et profil conforme");
         Exiger(zipOk && demandes.Count == attendus.Count,
             $"par flux, dans l'ordre (séquences 2 à {sequence - 1}) : bordereau PIJTX…XML et PDF PIJTE…PDF nommés dans sa demande ; PDF identique ou mêmes pages après retrait de la garde ; " +
@@ -607,7 +610,7 @@ internal static class BancInpi
         {
             await Traiter(EnvoiDepotsInpi.ChargeConstruire);
             Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id IN ({sansGardeId},{idGarde}) AND EtatInpi='1'") is 2
-                   && (int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR"))! == transmissions.Count
+                   && (int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM jeu.TransmissionV2"))! == transmissions.Count
                    && await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat={EtatsFluxSortant.ErreurIntegration} AND IdFichier IS NULL AND Erreur IS NOT NULL") is 2
                    && await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FichierSortant") is 1 && Directory.GetFiles(dossierSortie).Length == avant,
                 $"{motif} : deux actes à 1, refus tracés, aucune transmission, aucun ZIP même partiel");
@@ -627,7 +630,7 @@ internal static class BancInpi
         await Traiter(EnvoiDepotsInpi.ChargeConstruire);
         await Traiter(EnvoiDepotsInpi.ChargeExtraire);
         await Traiter(EnvoiDepotsInpi.ChargeConstruire);
-        Exiger((int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR"))! == transmissions.Count + 2
+        Exiger((int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM jeu.TransmissionV2"))! == transmissions.Count + 2
                && (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FluxSortant"))! == flux.Count + 2
                && await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id IN ({sansGardeId},{idGarde}) AND EtatInpi='2'") is 2
                && Directory.GetFiles(dossierSortie).Length == avant + 1
@@ -653,7 +656,7 @@ internal static class BancInpi
                 """);
             var etat = await Scalaire(v3.Connexion, $"""
                 SELECT EtatInpi AS ACTDP_INPI_ETAT FROM rcs.ActeDepose WHERE Id = {id}
-                  AND NOT EXISTS (SELECT 1 FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_ID_ACDPS = {id})
+                  AND NOT EXISTS (SELECT 1 FROM jeu.TransmissionV2 WHERE ITDI_ID_ACDPS = {id})
                 """);
             Exiger(erreur is string message && message.Contains(motifRefus, StringComparison.OrdinalIgnoreCase) && etat is "1"
                    && Directory.GetFiles(dossierSortie).Length == avant, $"PP sans {motifRefus} ni repli : erreur explicite, acte à 1, aucune pièce, transmission ni archive supplémentaire");
@@ -743,7 +746,13 @@ internal static class BancInpi
         return [.. archive.Entries.Select(e => { using var s = e.Open(); using var ms = new MemoryStream(); s.CopyTo(ms); return (e.FullName, ms.ToArray()); })];
     }
 
-    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p)
+    {
+        sql = BancBodacc.Ici(connexion, sql);
+        return LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
+    }
+
+
     private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {
         await using var cn = new SqlConnection(connexion);
@@ -755,6 +764,7 @@ internal static class BancInpi
 
     private static async Task<object?> Scalaire(string connexion, string sql)
     {
+        sql = BancBodacc.Ici(connexion, sql);
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
         await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 300 };
@@ -764,6 +774,7 @@ internal static class BancInpi
 
     private static async Task<List<object?[]>> Lignes(string connexion, string sql)
     {
+        sql = BancBodacc.Ici(connexion, sql);
         var lues = new List<object?[]>();
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
@@ -809,7 +820,7 @@ internal static class BancInpi
     /// <summary>Les lignes de <paramref name="table"/> qui passent <paramref name="filtre"/>, copiees telles quelles (identite comprise), sur les colonnes communes.</summary>
     private static async Task CopierLignes(string source, string table, string cible, string tableCible, string filtre)
     {
-        tableCible = LiensDuJeu.CibleDe(tableCible);
+        if (LiensDuJeu.CibleDe(tableCible) is var vue && vue != tableCible) { tableCible = vue; await LiensDuJeu.DemandesDUnExtraitAsync(cible); }
         async Task<HashSet<string>> Colonnes(string cn, string t) => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE is_computed = 0 AND object_id = OBJECT_ID('{t}')")).Select(l => (string)l[0]!)];
         var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
         await using var cnSource = new SqlConnection(source);

@@ -47,15 +47,15 @@ public sealed class LiassesRegentEnvoi(CatalogueGreffes catalogue, BaseRig commu
     private const string SqlARediger = """
         SELECT a.Id FROM rcs.Action a JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe JOIN rcs.InscriptionRegistre i ON i.Id = a.IdInscriptionRegistre
         WHERE a.EtatAction = '2' AND p.EstTransmisEdi = 1 AND p.NumeroLiaison LIKE 'G%' AND i.DateFormalite >= @depuis
-          AND NOT EXISTS (SELECT 1 FROM v2.CFE_LIASSE_XML_FILE f WHERE f.LIAFILE_ID_ACTRC = a.Id)
+          AND NOT EXISTS (SELECT 1 FROM edi.LiasseEnvoyee f WHERE f.IdAction = a.Id AND f.NumeroOrdre IS NULL)
           AND EXISTS (SELECT 1 FROM rcs.EvenementRegistre e JOIN edi.EquivalenceCode n ON n.Partenaire = 'NfeaiEmission' AND n.Liste = 'rcs.TypeEvenementRegistre' AND n.CodeGreffe = e.TypeEvenement
                       WHERE e.IdAction = a.Id AND n.CodePartenaire <> 'IMPO')
         ORDER BY a.Id;
         """;
 
     private const string SqlAExtraire = """
-        SELECT x.LIAXML_ID_LIAXML FROM v2.CFE_LIASSE_XML x JOIN v2.CFE_LIASSE_XML_FILE f ON f.LIAFILE_ID_LIAFILE = x.LIAXML_ID_LIAFILE
-        WHERE x.LIAXML_ETAT = 'AEnvoyer' AND x.LIAXML_DESTINATAIRE NOT LIKE '[MXC]%' AND f.LIAFILE_DATE_CREATION >= @depuis ORDER BY x.LIAXML_ID_LIAXML;
+        SELECT x.Id FROM edi.LiasseDestinataire x JOIN edi.LiasseEnvoyee f ON f.Id = x.IdLiasseEnvoyee
+        WHERE x.Etat = 'AEnvoyer' AND f.NumeroOrdre IS NULL AND x.Destinataire NOT LIKE '[MXC]%' AND f.CreeLe >= @depuis ORDER BY x.Id;
         """;
 
     private async Task<List<int>> IdsAsync(SqlConnection cn, string sql, CancellationToken ct)
@@ -122,10 +122,10 @@ public sealed class LiassesRegentEnvoi(CatalogueGreffes catalogue, BaseRig commu
         if (l.Destinataires.Count == 0) throw new InvalidDataException("aucun organisme ne reçoit cette liasse.");
         await using var cmd = new SqlCommand("""
             SET XACT_ABORT ON;
-            IF EXISTS (SELECT 1 FROM v2.CFE_LIASSE_XML_FILE WITH (UPDLOCK, HOLDLOCK) WHERE LIAFILE_ID_ACTRC = @a) RETURN;
-            INSERT INTO v2.CFE_LIASSE_XML_FILE (LIAFILE_DATE_CREATION, LIAFILE_XML, LIAFILE_ID_ACTRC, LIAFILE_LISTE_CODE_EVT) VALUES (@le, @x, @a, @evts);
+            IF EXISTS (SELECT 1 FROM edi.LiasseEnvoyee WITH (UPDLOCK, HOLDLOCK) WHERE IdAction = @a AND NumeroOrdre IS NULL) RETURN;
+            INSERT INTO edi.LiasseEnvoyee (CreeLe, Contenu, IdAction, CodesEvenement) VALUES (@le, @x, @a, @evts);
             DECLARE @f int = CONVERT(int, SCOPE_IDENTITY());
-            INSERT INTO v2.CFE_LIASSE_XML (LIAXML_ID_LIAFILE, LIAXML_DATE_CREATION, LIAXML_DESTINATAIRE, LIAXML_ETAT)
+            INSERT INTO edi.LiasseDestinataire (IdLiasseEnvoyee, CreeLe, Destinataire, Etat)
             SELECT @f, @le, value, 'AEnvoyer' FROM STRING_SPLIT(@organismes, ';', 1) ORDER BY ordinal;
             """, baseGreffe, tx);
         cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = action });
@@ -147,10 +147,10 @@ public sealed class LiassesRegentEnvoi(CatalogueGreffes catalogue, BaseRig commu
         int action, fichier;
         bool jamaisEnvoyee;
         await using (var lire = new SqlCommand("""
-            SELECT f.LIAFILE_XML, RTRIM(x.LIAXML_DESTINATAIRE), ISNULL(RTRIM(p.NumeroLiaison), ''), ISNULL(d.NumeroGestion, ''), ISNULL(f.LIAFILE_LISTE_CODE_EVT, ''), f.LIAFILE_ID_ACTRC, f.LIAFILE_ID_LIAFILE,
-                CASE WHEN x.LIAXML_DATE_ENVOI IS NULL THEN 1 ELSE 0 END
-            FROM v2.CFE_LIASSE_XML x JOIN v2.CFE_LIASSE_XML_FILE f ON f.LIAFILE_ID_LIAFILE = x.LIAXML_ID_LIAFILE JOIN rcs.Action a ON a.Id = f.LIAFILE_ID_ACTRC
-            LEFT JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe LEFT JOIN rcs.Dossier d ON d.Id = a.IdDossier WHERE x.LIAXML_ID_LIAXML = @id;
+            SELECT f.Contenu, RTRIM(x.Destinataire), ISNULL(RTRIM(p.NumeroLiaison), ''), ISNULL(d.NumeroGestion, ''), ISNULL(f.CodesEvenement, ''), f.IdAction, f.Id,
+                CASE WHEN x.EnvoyeeLe IS NULL THEN 1 ELSE 0 END
+            FROM edi.LiasseDestinataire x JOIN edi.LiasseEnvoyee f ON f.Id = x.IdLiasseEnvoyee JOIN rcs.Action a ON a.Id = f.IdAction
+            LEFT JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe LEFT JOIN rcs.Dossier d ON d.Id = a.IdDossier WHERE x.Id = @id;
             """, baseGreffe))
         {
             lire.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
@@ -175,12 +175,12 @@ public sealed class LiassesRegentEnvoi(CatalogueGreffes catalogue, BaseRig commu
         }
         await tx.CommitAsync(ct);
         await using var marquer = new SqlCommand("""
-            UPDATE v2.CFE_LIASSE_XML SET LIAXML_ETAT = 'Envoye', LIAXML_DATE_ENVOI = @le WHERE LIAXML_ID_LIAXML = @id AND LIAXML_ETAT = 'AEnvoyer';
-            UPDATE v2.CFE_LIASSE_XML_FILE SET LIAFILE_ETAT = 'E', LIAFILE_DATE_ENVOI = @le WHERE LIAFILE_ID_LIAFILE = @f;
+            UPDATE edi.LiasseDestinataire SET Etat = 'Envoye', EnvoyeeLe = @le WHERE Id = @id AND Etat = 'AEnvoyer';
+            UPDATE edi.LiasseEnvoyee SET Etat = 'E', EnvoyeeLe = @le WHERE Id = @f;
             """, baseGreffe);
         marquer.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
         marquer.Parameters.Add(new SqlParameter("@f", SqlDbType.Int) { Value = fichier });
-        marquer.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = Maintenant() });
+        marquer.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = Maintenant() });
         await marquer.ExecuteNonQueryAsync(ct);
     }
 

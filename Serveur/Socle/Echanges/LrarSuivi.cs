@@ -52,16 +52,16 @@ public static partial class RetoursLrar
                              l.LGEDT_PLIEUSE_PRIX_AFFRANCHISSEMENT, l.LGEDT_PLIEUSE_POIDS, l.LGEDT_PLIEUSE_NB_FEUILLE
                       EXCEPT SELECT s.Impression, s.Affranchissement, s.Remise, s.Prix, s.Poids, s.Feuilles);
         SET @n += @@ROWCOUNT;
-        UPDATE i SET LRARI_SMARTDATA = COALESCE(NULLIF(i.LRARI_SMARTDATA, ''), s.Timbre), LRARI_ID_PLI_CIP = COALESCE(NULLIF(i.LRARI_ID_PLI_CIP, ''), s.PliCip)
-        FROM v2.LRAR_INFOS AS i JOIN v2.DEMANDE_EDITION AS d ON d.DMNED_NUM_LRAR = i.LRARI_NUM_LRAR
-        JOIN #SuiviPlieuse AS s ON s.Type = 'DemandeEdition' AND s.IdEdition = d.DMNED_ID_DMNED AND s.IdEnveloppe = i.LRARI_ID_ENVELOPPE
-        WHERE i.LRARI_TYPE = 'CIPREMIUM_LRAR'
-          AND ((NULLIF(i.LRARI_SMARTDATA, '') IS NULL AND s.Timbre <> '') OR (NULLIF(i.LRARI_ID_PLI_CIP, '') IS NULL AND s.PliCip <> ''));
-        SELECT DISTINCT i.LRARI_NUM_LRAR, i.LRARI_MODE_TRAITEMENT, @n
+        UPDATE i SET Timbre = COALESCE(NULLIF(i.Timbre, ''), s.Timbre), IdPliCip = COALESCE(NULLIF(i.IdPliCip, ''), s.PliCip)
+        FROM edi.LettreRecommandee AS i JOIN v2.DEMANDE_EDITION AS d ON d.DMNED_NUM_LRAR = i.Numero
+        JOIN #SuiviPlieuse AS s ON s.Type = 'DemandeEdition' AND s.IdEdition = d.DMNED_ID_DMNED AND s.IdEnveloppe = i.IdEnveloppe
+        WHERE i.TypeLettre = 'CIPREMIUM_LRAR'
+          AND ((NULLIF(i.Timbre, '') IS NULL AND s.Timbre <> '') OR (NULLIF(i.IdPliCip, '') IS NULL AND s.PliCip <> ''));
+        SELECT DISTINCT i.Numero AS LRARI_NUM_LRAR, i.ModeTraitement AS LRARI_MODE_TRAITEMENT, @n
         FROM #SuiviPlieuse AS s JOIN v2.DEMANDE_EDITION AS d ON s.Type = 'DemandeEdition' AND d.DMNED_ID_DMNED = s.IdEdition
-        JOIN v2.LRAR_INFOS AS i ON i.LRARI_NUM_LRAR = d.DMNED_NUM_LRAR AND i.LRARI_ID_ENVELOPPE = s.IdEnveloppe
-        WHERE i.LRARI_TYPE = 'CIPREMIUM_LRAR' AND ISNULL(i.LRARI_MODE_TRAITEMENT, '') <> 'SURV'
-          AND (i.LRARI_MODE_TRAITEMENT IS NULL OR i.LRARI_NUM_LRAR IN (SELECT Numero FROM @lettres))
+        JOIN edi.LettreRecommandee AS i ON i.Numero = d.DMNED_NUM_LRAR AND i.IdEnveloppe = s.IdEnveloppe
+        WHERE i.TypeLettre = 'CIPREMIUM_LRAR' AND ISNULL(i.ModeTraitement, '') <> 'SURV'
+          AND (i.ModeTraitement IS NULL OR i.Numero IN (SELECT Numero FROM @lettres))
         UNION ALL SELECT NULL, NULL, @n;
         """;
 
@@ -96,7 +96,7 @@ public static partial class RetoursLrar
         {
             var neuf = await DiligenceAsync(baseGreffe, numero, ct, tx) != null ? "SURV" : mode ?? "INDEFINI";
             if (neuf == mode) continue;
-            await using var dire = new SqlCommand("UPDATE v2.LRAR_INFOS SET LRARI_MODE_TRAITEMENT = @m WHERE LRARI_NUM_LRAR = @n", baseGreffe, tx);
+            await using var dire = new SqlCommand("UPDATE edi.LettreRecommandee SET ModeTraitement = @m WHERE Numero = @n AND TypeLettre IS NOT NULL", baseGreffe, tx);
             dire.Parameters.AddWithValue("@m", neuf);
             dire.Parameters.Add(new SqlParameter("@n", SqlDbType.VarChar, 13) { Value = numero });
             await dire.ExecuteNonQueryAsync(ct);

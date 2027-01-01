@@ -790,7 +790,7 @@ internal sealed partial class ExtractionJudiciaire
         // « Bodacc » : la plus ancienne parution de la PC, celle d'un evenement « 4bod » ou celle d'une annonce.
         var parution = idPc is int pc ? FluxModelesHtml.Texte(await Scalaire("""
             SELECT MIN(x.Le) FROM (SELECT DateEvenement AS Le FROM pcol.Evenement WHERE IdProcedure = @p AND TypeEvenement = '4bod'
-                                   UNION ALL SELECT b.BDCCR_DATE_PUBLICITE FROM pcol.Evenement AS e JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = e.Id
+                                   UNION ALL SELECT b.DatePublication FROM pcol.Evenement AS e JOIN edi.Annonce AS b ON b.IdEvenement = e.Id AND b.Support = N'Bodacc'
                                    WHERE e.IdProcedure = @p) AS x
             """, ("@p", pc))) : "";
         etape.Operation("Bodacc").Ult("Date parution bodacc", parution).Ult("Date Eve", parution);

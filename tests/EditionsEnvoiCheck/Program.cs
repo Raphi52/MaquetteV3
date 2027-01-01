@@ -180,11 +180,8 @@ internal static class Banc
                 DMEER_IS_A_RENVOYER bit NOT NULL);
             -- Ce que le verdict de suppression de la liste « Documents produits » lit (lot 12 : les tables de son banc, EditionsSuiviCheck).
             CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(50) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DETD_ID_DMNED int NOT NULL,
-                DETD_SIREN varchar(9) NULL, DETD_IDENUM_ID varchar(50) NULL);
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, GEIDEDE_ID_DMNED int NOT NULL);
             CREATE TABLE v2.DEMAT_CFEC (CFEC_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, CFEC_GUID_DOCUMENT uniqueidentifier NULL);
-            CREATE TABLE v2.LRAR_INFOS (LRARI_NUM_LRAR varchar(50) NOT NULL PRIMARY KEY, LRARI_TYPE_DATE varchar(20) NULL, LRARI_DATE_RECEPTION datetime NULL);
             INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du banc|Palais du banc', 'GREFFE DU BANC', 'GREFFE DU BANC', 'Palais du banc - 38000 GRENOBLE',
                 '04.00.00.00.00', '04.00.00.00.01', 'Palais du banc');

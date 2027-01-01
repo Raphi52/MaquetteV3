@@ -338,15 +338,8 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         (string, bool, bool)? jal = null;
         if (p.NomJal is not null && code.TypePub is { } type)
         {
-            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_PUBLICITE", ct);
-            bool greffe = false, exterieure = false;
-            if (colonnes.Contains("R_TYPEPUBLIC_GREFFE_EXTERIEUR") && colonnes.Contains("R_TYPEPUBLIC_PUBLICITE_EXTERIEUR"))
-                await using (var r = await geste.LireAsync("""
-                    SELECT CONVERT(bit, ISNULL(R_TYPEPUBLIC_GREFFE_EXTERIEUR, 0)) AS G, CONVERT(bit, ISNULL(R_TYPEPUBLIC_PUBLICITE_EXTERIEUR, 0)) AS P
-                    FROM v2.TYPE_PUBLICITE WHERE R_TYPEPUBLIC_VALEUR = @t
-                    """, ct, new SqlParameter("@t", type)))
-                    if (await r.ReadAsync(ct)) (greffe, exterieure) = (r["G"] is true, r["P"] is true);
-            jal = (type, greffe, exterieure);
+            // « JAL », le seul type de publicite : ni publiee par un autre greffe ni hors du ressort (TYPE_PUBLICITE, 01/01/2027).
+            jal = (type, false, false);
         }
         else if (p.NomJal is not null) jal = ("", false, false);
         return (new Preparee(code, pc, pcMof, mof, annonce, jal), null);
@@ -392,22 +385,20 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
         {
             var idBodacc = await DepotsPcV2.EcrireAnnonceEvenementAsync(geste, annonce, prep.Pc, surPc.Id, date, masse: false, ct);
             // RIG v2 l'envoie a la date de l'evenement (BDCCR_DATE_ENVOI = dateEP, :562), passee ou non.
-            await geste.EcrireAsync("UPDATE v2.BODACC SET BDCCR_DATE_ENVOI = @d WHERE BDCCR_ID_BDCRC = @b", ct,
+            await geste.EcrireAsync("UPDATE edi.Annonce SET EnvoyeeLe = @d WHERE Id = @b", ct,
                 new SqlParameter("@d", date.Date), new SqlParameter("@b", idBodacc));
             await DossierAsync(geste, idDemande, DemandesRcs.AnnonceBodacc, idBodacc, ct);
             morceaux.Add("annonce BODACC");
         }
         if (prep.Jal is { } jal)
         {
-            var colPub = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
-            var idPublicite = await geste.InsererAsync("v2.PUBLICITE", "PBLCT_ID_PBLCT", new Dictionary<string, object?>
+            var idPublicite = await geste.InsererAsync("edi.Annonce", "Id", new Dictionary<string, object?>
             {
                 // Un evenement neuf n'a pas encore de publicite : numero d'ordre 1 (:569-572).
-                ["PBLCT_ID_EVNPR"] = surPc.Id, ["PBLCT_NUM_ORDRE"] = 1, ["PBLCT_DESTINATAIRE"] = p.NomJal, ["PBLCT_DATE_ENVOI"] = date.Date,
-                ["PBLCT_TYPE_PUBLICITE"] = jal.Type.Length == 0 ? null : jal.Type,
-                ["PBLCT_GREFFE_EXTERIEUR"] = jal.GreffeExterieur, ["PBLCT_PUBLICITE_EXTERIEURE"] = jal.PubliciteExterieure,
-                ["PBLCT_ETAT_PUBLICITE"] = jal.Type.Length == 0 ? null : "1", ["PBLCT_NUMERO_SOURCE"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-            }.Where(v => colPub.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+                ["Support"] = "Journal", ["IdEvenement"] = surPc.Id, ["NumeroOrdre"] = 1, ["Journal"] = p.NomJal, ["EnvoyeeLe"] = date.Date,
+                ["EstGreffeExterieur"] = jal.GreffeExterieur, ["EstExterieure"] = jal.PubliciteExterieure,
+                ["Etat"] = jal.Type.Length == 0 ? null : "1", ["GuidDocument"] = Guid.NewGuid().ToString().ToUpperInvariant(),
+            }, ct);
             await DossierAsync(geste, idDemande, DemandesRcs.AnnonceJournal, idPublicite, ct);
             morceaux.Add($"publicité JAL {p.NomJal}");
         }

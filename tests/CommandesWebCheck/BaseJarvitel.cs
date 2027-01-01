@@ -128,12 +128,6 @@ internal static class BancJarvitel
         // Les tables V2 que la validation et son edition lisent et ecrivent : celles de BaseAutomate.cs (aux types de RIG_DEV).
         await Sql("""
             DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3195001) WITH NO_INFOMSGS;
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
-                CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9325',
-                CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
-                CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
-                CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
-                CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
             INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb) VALUES
                 ('N', 'Nantissement fonds de commerce', '01'),
                 ('V', 'Privilège de vendeur', '02');
@@ -220,9 +214,9 @@ internal static class BancJarvitel
         // attente puis rejeter) ; une saisie au guichet et une commande en attente qu'aucun outil ne doit toucher.
         async Task Commande(int id, string origine, string reference, string etat, string? siren, string denomination, bool aujourdhui)
             => await Sql("""
-                INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+                INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                     CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
-                VALUES (@id, @o, @r, @r, @date, 2, 'ET-CP', @s, @d, CONVERT(varbinary(max), @flux), @e, @date)
+                VALUES (@id, '9325', @o, @r, @r, @date, 2, 'ET-CP', @s, @d, CONVERT(varbinary(max), @flux), @e, @date)
                 """, ("@id", id), ("@o", origine), ("@r", reference), ("@s", siren), ("@d", denomination), ("@e", etat),
                 ("@date", aujourdhui ? DateTime.Today.AddHours(8) : new DateTime(2026, 9, 30, 8, 34, 0)), ("@flux", Flux(reference, siren ?? "")));
         await Commande(3195401, "IG", "IG-61218-J1", "A", "419500001", "ALPHA JARVITEL SARL", aujourdhui: true);
@@ -235,7 +229,7 @@ internal static class BancJarvitel
         // Sa demande de reception (deja close par la reception de RIG v2) : le rejet la lit (RejetCommandesWeb.cs), sans elle il refuse.
         await Sql("""
             INSERT INTO jeu.Demande (NumeroDemande, Nom, Etat, EstEnCours, CodeFonction) VALUES ('DMD3195408', 'EDI reception 8', 'Q', 0, 'CMD_WEB');
-            UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = (SELECT MAX(Id) FROM rcs.Demande) WHERE CMDWB_ID_CMDWB = 3195408;
+            UPDATE jeu.CommandeWebV2 SET CMDWB_ID_DMND = (SELECT MAX(Id) FROM rcs.Demande) WHERE CMDWB_ID_CMDWB = 3195408;
             """);
 
         await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
@@ -339,8 +333,8 @@ internal static class BancJarvitel
             => e.TryGetProperty(nom, out var v) && v.ValueKind == JsonValueKind.Array ? [.. v.EnumerateArray().Select(x => x.GetString() ?? "")] : [];
 
         Task<string> Etats() => Valeur("""
-            SELECT STRING_AGG(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')), ',')
-                   WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM v2.COMMANDE_WEB
+            SELECT STRING_AGG(CAST(CONCAT(CMDWB_ID_CMDWB, '=', CMDWB_ETAT, '/', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-')) AS nvarchar(max)), ',')
+                   WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM jeu.CommandeWebV2
             """);
         Task<string> Ecrit() => Valeur("""
             SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|', (SELECT COUNT(*) FROM soc.Journal),
@@ -461,7 +455,7 @@ internal static class BancJarvitel
             + $"(avant : {Vu(ecranAvant)} ; relu : {Vu(ecranRelu)})");
         var auteurs = await Lignes("""
             SELECT CONCAT(w.CMDWB_ID_CMDWB, '|', d.NomAgent, '|', ISNULL(CAST((SELECT k.IdV2 FROM soc.Compte AS k WHERE k.Id = d.IdCompte) AS varchar(10)), '-'), '|', d.IdDossier)
-            FROM v2.COMMANDE_WEB AS w JOIN rcs.DemandeLiee AS d ON d.Id = w.CMDWB_ID_DMND WHERE w.CMDWB_ETAT = 'V' ORDER BY w.CMDWB_ID_CMDWB
+            FROM jeu.CommandeWebV2 AS w JOIN rcs.DemandeLiee AS d ON d.Id = w.CMDWB_ID_DMND WHERE w.CMDWB_ETAT = 'V' ORDER BY w.CMDWB_ID_CMDWB
             """);
         Exiger(auteurs.SequenceEqual([$"3195401|{SessionAgent.NomAgent}|{IdV2Agent}|3195001", $"3195402|{SessionAgent.NomAgent}|{IdV2Agent}|3195002"]),
             $"les demandes de validation portent le nom de l'agent, pas celui de l'automate ([{string.Join(" ; ", auteurs)}])");
@@ -493,7 +487,7 @@ internal static class BancJarvitel
         PorteJarvitel.Decider(Texte(rattachee.Corps, "id"), true);
         var finChoix = await Fin(Texte(rattachee.Corps, "id"));
         Exiger(Texte(finChoix, "statut") == "execute"
-               && await Valeur("SELECT CONCAT(w.CMDWB_ETAT, '|', d.IdDossier) FROM v2.COMMANDE_WEB AS w JOIN rcs.DemandeLiee AS d ON d.Id = w.CMDWB_ID_DMND WHERE w.CMDWB_ID_CMDWB = 3195404") == "V|3195005",
+               && await Valeur("SELECT CONCAT(w.CMDWB_ETAT, '|', d.IdDossier) FROM jeu.CommandeWebV2 AS w JOIN rcs.DemandeLiee AS d ON d.Id = w.CMDWB_ID_DMND WHERE w.CMDWB_ID_CMDWB = 3195404") == "V|3195005",
             $"rattachement choisi : 3195404 validee sur EPSILON ({Texte(finChoix, "statut")})");
         var mauvaiseCle = await Agir("commandes-web-traiter", """{"commandes":[3195403],"rattachements":[{"commande":3195403,"dossier":"3195003"}]}""");
         Exiger(mauvaiseCle.Code == 500 && Texte(mauvaiseCle.Corps, "erreur").Contains("« D… »", StringComparison.Ordinal),
@@ -509,7 +503,7 @@ internal static class BancJarvitel
                                                                                          string etatRendu)
         {
             OutilsJarvitelCommandesWeb.Serveur = () => avecAutrePoste(RoutesEcransMain.Pour(route, Greffe), async () =>
-                await Valeur($"UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = '{etatAutrePoste}' WHERE CMDWB_ID_CMDWB = 3195408"));
+                await Valeur($"UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT = '{etatAutrePoste}' WHERE CMDWB_ID_CMDWB = 3195408"));
             try
             {
                 var (code, reponse) = await Agir(outil, corps);
@@ -520,7 +514,7 @@ internal static class BancJarvitel
             finally
             {
                 OutilsJarvitelCommandesWeb.Serveur = () => client;
-                await Valeur($"UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = '{etatRendu}' WHERE CMDWB_ID_CMDWB = 3195408");
+                await Valeur($"UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT = '{etatRendu}' WHERE CMDWB_ID_CMDWB = 3195408");
             }
         }
         var ecritAvantCourse = await Ecrit();
@@ -531,14 +525,14 @@ internal static class BancJarvitel
             $"mise en attente deja faite sur un autre poste : le serveur la refuse a la preparation (« Vérifier »), aucune carte, rien d'ecrit "
             + $"({courseAttente.Code} « {Texte(courseAttente.Corps, "erreur")} », cartes [{string.Join(", ", courseAttente.Attente)}])");
         var attente = await Agir("commandes-web-mettre-en-attente", """{"commande":3195408,"motif":"Pièce manquante"}""");
-        var apresCarte = await Valeur("SELECT CONCAT(CMDWB_ETAT, '|', ISNULL(CMDWB_MOTIF, '-')) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3195408");
+        var apresCarte = await Valeur("SELECT CONCAT(CMDWB_ETAT, '|', ISNULL(CMDWB_MOTIF, '-')) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3195408");
         Exiger(attente.Code == 202 && Liste(attente.Corps, "lignes") is [_, "Motif : « Pièce manquante ».", OutilsJarvitelCommandesWeb.VerifiePar]
                && apresCarte == "A|-" && await Ecrit() == ecritAvantCourse,
             $"mettre en attente : la carte, verifiee par le serveur, et rien d'ecrit avant l'accord ({apresCarte} ; {attente.Corps})");
         PorteJarvitel.Decider(Texte(attente.Corps, "id"), true);
         var finAttente = await Fin(Texte(attente.Corps, "id"));
         Exiger(Texte(finAttente, "statut") == "execute"
-               && await Valeur("SELECT CONCAT(CMDWB_ETAT, '|', CMDWB_MOTIF, '|', CMDWB_ID_UTLST) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3195408") == $"T|Pièce manquante|{IdV2Agent}",
+               && await Valeur("SELECT CONCAT(CMDWB_ETAT, '|', CMDWB_MOTIF, '|', CMDWB_ID_UTLST) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3195408") == $"T|Pièce manquante|{IdV2Agent}",
             $"mise en attente au nom de l'agent ({Texte(finAttente, "statut")} {Texte(finAttente, "erreur")})");
         var deuxFois = await Agir("commandes-web-mettre-en-attente", """{"commande":3195408}""");
         var sansMotif = await Agir("commandes-web-rejeter", """{"commande":3195408}""");
@@ -557,13 +551,13 @@ internal static class BancJarvitel
             + $"({courseRejet.Code} « {Texte(courseRejet.Corps, "erreur")} », cartes [{string.Join(", ", courseRejet.Attente)}])");
         var rejet = await Agir("commandes-web-rejeter", """{"commande":3195408,"motif":"Le dossier n'est pas de ce greffe."}""");
         Exiger(rejet.Code == 202 && Liste(rejet.Corps, "lignes") is [.., OutilsJarvitelCommandesWeb.VerifiePar] && await Ecrit() == ecritAvantRejet
-               && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3195408") == "T",
+               && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3195408") == "T",
             $"rejeter : la carte, verifiee par le serveur, et rien d'ecrit ni envoye avant l'accord ({rejet.Corps})");
         PorteJarvitel.Decider(Texte(rejet.Corps, "id"), true);
         var finRejet = await Fin(Texte(rejet.Corps, "id"));
         Exiger(Texte(finRejet, "statut") == "execute"
                && Texte(Resultat(finRejet), "message").StartsWith("Commande IG-61218-J8 rejetée.", StringComparison.Ordinal)
-               && await Valeur("SELECT CONCAT(CMDWB_ETAT, '|', CMDWB_MOTIF) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3195408") == "R|Le dossier n'est pas de ce greffe.",
+               && await Valeur("SELECT CONCAT(CMDWB_ETAT, '|', CMDWB_MOTIF) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3195408") == "R|Le dossier n'est pas de ce greffe.",
             $"rejet au nom de l'agent, le message du serveur (celui de l'ecran) rendu ({Texte(finRejet, "statut")} « {Texte(Resultat(finRejet), "message")}{Texte(finRejet, "erreur")} »)");
         Exiger(await Etats() == $"3195401=V/{IdV2Agent},3195402=V/{IdV2Agent},3195403=A/-,3195404=V/{IdV2Agent},3195405=A/-,3195406=T/-,3195408=R/{IdV2Agent}",
             $"a la fin : l'ambigue reste a traiter, la saisie au guichet et l'attente d'origine ne sont jamais touchees ({etatsAvant} -> {await Etats()})");

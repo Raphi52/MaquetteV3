@@ -78,7 +78,7 @@ valeur: Événement › Code événement = D15BOD
 valeur: Événement › Date = 2026-11-09
 resultat: fait
 message: Dépôt DB1500002 créé dans la base du greffe pour la PC 1990P14104 (D15BOD du 09/11/2026) ; sans facture (l'événement D15BOD n'a pas d'article à facturer) ; sans certificat de dépôt et liste des dépôts PC créés sur la demande du lot dans la file des éditions. Annonce BODACC PB015 à envoyer.
-controle: SELECT CONCAT(e.EVNPR_TEXTE, '|', b.BDCCR_TYPE_BODACC, '|', b.BDCCR_ETAT_BODACC, '|', CASE WHEN CONVERT(date, b.BDCCR_DATE_ENVOI) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END) FROM jeu.DepotProcedureV2 AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500002' => Le 09/11/2026, dépôt de l'état du banc|PB015|1|jour
+controle: SELECT CONCAT(e.EVNPR_TEXTE, '|', b.BDCCR_TYPE_BODACC, '|', b.BDCCR_ETAT_BODACC, '|', CASE WHEN CONVERT(date, b.BDCCR_DATE_ENVOI) = CONVERT(date, GETDATE()) THEN 'jour' ELSE 'autre' END) FROM jeu.DepotProcedureV2 AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.DPTPC_ID_EVNPR JOIN jeu.AnnonceV2 AS b ON b.BDCCR_ID_EVNPR = p.DPTPC_ID_EVNPR WHERE p.DPTPC_NUM_DEPOT = 'DB1500002' => Le 09/11/2026, dépôt de l'état du banc|PB015|1|jour
 ---
 # 8. Lot 8 : le deposant de la piece numerisee en masse (OPE_ENTITE_JUD_RECHERCHE_DEPPCM.cs:359-365 ; 5 591 des 5 676 certificats des depots en
 #    masse de RIG_DEV depuis 2025 vont a l'organe deposant) : MDJ, MANDAUN en mission sur 1990P14101 ; le certificat lui est adresse.

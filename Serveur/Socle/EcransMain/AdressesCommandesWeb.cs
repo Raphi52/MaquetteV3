@@ -157,15 +157,15 @@ public static partial class AdressesCommandesWeb
     private static async Task<Source?> SourceAsync(SqlConnection cn, int id, string greffe, GesteEnCours? geste, CancellationToken ct)
     {
         var sql = $"""
-            SELECT c.CMDWB_ETAT, c.CMDWB_NOM_REQUERANT, c.CMDWB_ID_ADRBS_CORRIGEE, c.CMDWB_FLUX,
+            SELECT c.Etat, c.NomRequerant, c.IdAdresseCorrigee, c.Flux,
                    a.Id, a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, a.PreAdresse, a.SuiteAdresse,
                    a.BoitePostale, a.CodePostal, a.Localite, a.Pays, t.Libelle AS Genre,
                    p.CodeDeuxLettres AS Iso2
-            FROM v2.COMMANDE_WEB c {(geste is null ? "" : "WITH (UPDLOCK)")}
-            LEFT JOIN rcs.Adresse a ON a.Id=COALESCE(c.CMDWB_ID_ADRBS_CORRIGEE,c.CMDWB_ID_ADRBS)
+            FROM edi.CommandeWeb c {(geste is null ? "" : "WITH (UPDLOCK)")}
+            LEFT JOIN rcs.Adresse a ON a.Id=COALESCE(c.IdAdresseCorrigee,c.IdAdresse)
             LEFT JOIN ref.TypeVoie t ON t.Code=a.TypeVoie
             LEFT JOIN ref.Pays p ON p.Code=a.Pays
-            WHERE c.CMDWB_ID_CMDWB=@id AND c.CMDWB_CODE_GREFFE=@greffe
+            WHERE c.Id=@id AND c.CodeGreffe=@greffe
             """;
         SqlParameter[] p = [new("@id",id),new("@greffe",greffe)];
         Source? source;
@@ -185,12 +185,12 @@ public static partial class AdressesCommandesWeb
 
     private static Source? LireSource(SqlDataReader r)
     {
-        var correction = r["CMDWB_ID_ADRBS_CORRIGEE"] as int?;
+        var correction = r["IdAdresseCorrigee"] as int?;
         if (correction.HasValue && r["Id"] is DBNull) return null;
-        var brut = r["CMDWB_FLUX"] as byte[];
+        var brut = r["Flux"] as byte[];
         var flux = FluxCommandeWeb.Lire(brut);
         var pays = PaysDuFlux(brut,flux);
-        var nom = Texte(r,"CMDWB_NOM_REQUERANT") ?? flux.NomRequerant;
+        var nom = Texte(r,"NomRequerant") ?? flux.NomRequerant;
         string? T(string champ) => Texte(r,champ);
         string? Voie(string? type) => Vide(Joindre(T("NumeroVoie"),T("ComplementNumero"),type,T("NomVoie")));
         var adresse = r["Id"] is DBNull ? DepuisFlux(flux,pays) :
@@ -200,7 +200,7 @@ public static partial class AdressesCommandesWeb
             ? LivraisonCorrigee(r, flux, T("Iso2") ?? (France(adresse.Pays) ? "FR" : adresse.Pays))
             : new DestinataireCommande(flux.NomRequerant, [.. flux.LignesLivraison], flux.CodePostalLivraison, flux.LocaliteLivraison, pays, flux.EmailLivraison);
         flux = flux with { LignesLivraison = effectif.Lignes, CodePostalLivraison = effectif.CodePostal, LocaliteLivraison = effectif.Localite };
-        return new(T("CMDWB_ETAT")!,correction,nom,adresse,effectif,flux with { Livraison = effectif.Livraison },brut is not { Length: > 0 });
+        return new(T("Etat")!,correction,nom,adresse,effectif,flux with { Livraison = effectif.Livraison },brut is not { Length: > 0 });
     }
 
     // FluxCommandeWeb.cs:31-50 (NéoRIG) : le code pays concerne la livraison et non la réquisition.
@@ -245,8 +245,6 @@ public static partial class AdressesCommandesWeb
     internal static async Task<(FluxCommandeWeb? Flux, string? Refus)> LivraisonEffectiveAsync(GesteEnCours geste,
         string greffe, int id, FluxCommandeWeb? recu, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste,"v2.COMMANDE_WEB",ct)).Contains("CMDWB_ID_ADRBS_CORRIGEE"))
-            return (recu,null);
         // Le greffe vient de la validation ou du pli déjà autorisé, y compris pour le compte interne de l'automate.
         if (await SourceAsync(geste.Base,id,greffe,geste,ct) is not { } s) return (null,AccesRefuse);
         if (s.FluxAbsent || s.Flux.Illisible) return (null,"livraison absente ou illisible");
@@ -298,8 +296,8 @@ public static partial class AdressesCommandesWeb
         if (nouvelle == s.Correction) return IssueGeste.Refuser("L'adresse est déjà celle demandée.");
         // CoordonneesDestinataireRepository.cs:55-89. On ne touche ni au flux ni à l'adresse reçue ou partagée.
         if (await geste.EcrireAsync("""
-            UPDATE v2.COMMANDE_WEB SET CMDWB_ID_ADRBS_CORRIGEE=@adresse
-            WHERE CMDWB_ID_CMDWB=@id AND CMDWB_CODE_GREFFE=@greffe AND CMDWB_ETAT=@etat
+            UPDATE edi.CommandeWeb SET IdAdresseCorrigee=@adresse
+            WHERE Id=@id AND CodeGreffe=@greffe AND Etat=@etat
             """,ct,new SqlParameter("@adresse",(object?)nouvelle ?? DBNull.Value),new SqlParameter("@id",id),
                 new SqlParameter("@greffe",greffe),new SqlParameter("@etat",s.Etat)) != 1)
             return IssueGeste.Refuser(AccesRefuse);
@@ -315,7 +313,7 @@ public static partial class AdressesCommandesWeb
     {
         string origine, reference;
         await using (var r = await geste.LireAsync("""
-            SELECT CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=@id AND CMDWB_CODE_GREFFE=@g
+            SELECT Origine, Reference FROM edi.CommandeWeb WHERE Id=@id AND CodeGreffe=@g
             """,ct,new SqlParameter("@id",id),new SqlParameter("@g",greffe)))
         {
             if (!await r.ReadAsync(ct)) return false;
@@ -324,8 +322,8 @@ public static partial class AdressesCommandesWeb
         }
         if (string.IsNullOrWhiteSpace(reference)) return false;
         await using var m = await geste.LireAsync("""
-            SELECT CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_ETAT FROM v2.COMMANDE_WEB WITH (UPDLOCK)
-            WHERE CMDWB_ID_CMDWB<>@id AND CMDWB_CODE_GREFFE=@g AND CMDWB_ORIGINE=@origine AND CMDWB_REFERENCE_COMMANDE=@ref
+            SELECT Origine, Reference, Etat FROM edi.CommandeWeb WITH (UPDLOCK)
+            WHERE Id<>@id AND CodeGreffe=@g AND Origine=@origine AND Reference=@ref
             """,ct,new SqlParameter("@id",id),new SqlParameter("@g",greffe),new SqlParameter("@origine",origine),
             new SqlParameter("@ref",reference));
         while (await m.ReadAsync(ct))

@@ -123,12 +123,12 @@ internal static class LettreDossier
         int? collection = null;
         if (await DemandeClotureeV2.TableAsync(geste, "v2.COLLECTION", ct))
             collection = await geste.InsererAsync("v2.COLLECTION", "CLLCT_ID_CLLCT", new Dictionary<string, object?> { ["CLLCT_LIBELLE"] = "LRAR", ["CLLCT_DATE_CREATION"] = geste.Maintenant.Date }, ct);
-        await geste.InsererAsync("v2.LETTRE_RECOMMANDEE", "LTREC_ID_LTREC", new Dictionary<string, object?>
+        await EditionsRcsV2.LettreAsync(geste, lettre.Numero, new Dictionary<string, object?>
         {
-            ["LTREC_ID_ADRBS"] = idAdresse, ["LTREC_ID_DSRCS"] = lu.Vue.IdDossier, ["LTREC_ID_CLLCT"] = collection, ["LTREC_NUM_RECOMMANDE"] = numero, ["LTREC_DATE"] = geste.Maintenant.Date,
-            ["LTREC_CIVILITE"] = Vide(civilite), ["LTREC_NOM"] = Vide(nom), ["LTREC_PRENOM"] = Vide(prenom), ["LTREC_DENOMINATION"] = Vide(denomination), ["LTREC_COMPLEMENT_NOM"] = Vide(complement),
-            ["LTREC_REFERENCES_1"] = Vide(N(s.Reference1)), ["LTREC_REFERENCES_2"] = Vide(N(s.Reference2)), ["LTREC_REFERENCES_3"] = Vide(N(s.Reference3)),
-            ["LTREC_AVEC_ACCUSE_RECEPTION"] = avecAccuse, ["LTREC_TAUX_RECOMMANDATION"] = "R1", ["LTREC_LETTRE"] = true,
+            ["IdAdresse"] = idAdresse, ["IdDossier"] = lu.Vue.IdDossier, ["IdCollection"] = collection, ["DateEnvoi"] = geste.Maintenant.Date,
+            ["Civilite"] = Vide(civilite), ["Nom"] = Vide(nom), ["Prenom"] = Vide(prenom), ["Denomination"] = Vide(denomination), ["ComplementNom"] = Vide(complement),
+            ["Reference1"] = Vide(N(s.Reference1)), ["Reference2"] = Vide(N(s.Reference2)), ["Reference3"] = Vide(N(s.Reference3)),
+            ["EstAvecAccuse"] = avecAccuse, ["TauxRecommandation"] = "R1",
         }, ct);
         await geste.EcrireAsync("UPDATE rcs.Demande SET NumeroIndicatif = @g, Numeros = @n, ModifieeLe = CreeLe WHERE Id = @d", ct,
             new SqlParameter("@g", lu.Vue.Numero), new SqlParameter("@n", numero), new SqlParameter("@d", demande.Id));

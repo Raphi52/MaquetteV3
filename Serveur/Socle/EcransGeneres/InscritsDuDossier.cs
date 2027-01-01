@@ -131,7 +131,7 @@ internal static class InscritsDuDossier
         ["origines"] = await CodesAsync(cn, "SELECT Code, COALESCE(NULLIF(RTRIM(LibelleDeveloppe), ''), Libelle) FROM rcs.TypeOrigineFonds WHERE EstActif = 1 ORDER BY 2", ct),
         ["natures"] = await CodesAsync(cn, "SELECT Code, COALESCE(NULLIF(RTRIM(LibelleDeveloppe), ''), Libelle) FROM rcs.NatureActivite WHERE EstActif = 1 ORDER BY 1", ct),
         ["greffes"] = await CodesAsync(cn, "SELECT Code, COALESCE(NULLIF(RTRIM(Libelle), ''), Code) FROM ref.Greffe WHERE EstActif = 1 ORDER BY 2", ct),
-        ["journaux"] = await CodesAsync(cn, "SELECT R_JOURNALANN_VALEUR, R_JOURNALANN_LIBELLE_ECRAN FROM v2.JOURNAL_ANNONCES WHERE R_JOURNALANN_UTILISABLE_SAISIE = 1 ORDER BY 2", ct),
+        ["journaux"] = await CodesAsync(cn, "SELECT Code, Libelle FROM edi.JournalAnnonces WHERE EstActif = 1 ORDER BY 2", ct),
         ["pays"] = await ReferenceAsync(cn, ListesReference.Pays, ct), ["nationalites"] = await ReferenceAsync(cn, ListesReference.Nationalites, ct), ["civilites"] = await ReferenceAsync(cn, ListesReference.Civilites, ct),
         ["voies"] = await ReferenceAsync(cn, ListesReference.TypesVoie, ct), ["departements"] = await ReferenceAsync(cn, ListesReference.Departements, ct),
         ["pieces"] = [new("CNI", "Carte nationale d'identité"), new("PSP", "Passeport"), new("TSE", "Titre de séjour"), new("TIE", "Titre étranger"), new("ATN", "Acte de naissance")],

@@ -808,8 +808,8 @@ var clientsParAgent = new Dictionary<string, HttpClient>(StringComparer.OrdinalI
     var depot = DocumentPli("Preuve de dépôt");
     var avis = DocumentPli("Avis de réception");
     await Sql("""
-        UPDATE v2.LRAR_INFOS SET LRARI_ID_ENVELOPPE=1400425 WHERE LRARI_NUM_LRAR='2C1400000005';
-        UPDATE v2.LRAR_INFOS SET LRARI_ID_ENVELOPPE=1400426 WHERE LRARI_NUM_LRAR='2C1400000006';
+        UPDATE jeu.LettreSuivieV2 SET LRARI_ID_ENVELOPPE=1400425 WHERE LRARI_NUM_LRAR='2C1400000005';
+        UPDATE jeu.LettreSuivieV2 SET LRARI_ID_ENVELOPPE=1400426 WHERE LRARI_NUM_LRAR='2C1400000006';
         INSERT edi.PieceLrar (IdEnveloppe,Nature,Numero,IdFlux,Nom,DatePiece,Contenu) VALUES
           (1400425,'PreuveDepot','2C1400000005',11,'depot.pdf','20261211',@d),
           (1400425,'AvisReception','2C1400000005',12,'ar.pdf','20261215',@a),
@@ -1078,8 +1078,18 @@ Task JouerChaineMaritimeAsync() => ChaineMaritime.JouerAsync(racine, Greffe, gre
 if (seuls.Contains("PROC_CINS")) { await JouerChaineMaritimeAsync(); await JouerLotInscriptionsAsync(); }
 if (seuls.Contains("PROC_DEP")) await JouerDepotPreventionAsync();
 if (seuls.Length == 0 || seuls.Contains("PROC_GCOM")) await JouerFactureAffaireNeuveAsync();
+// Un 500 ne dit que son identifiant de suivi : sa cause est au journal des erreurs, qui part avec la base.
+async Task DireLesErreursAsync()
+{
+    await using var cn = new SqlConnection(commune.Connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand("SELECT Suivi, MIN(LEFT(CONCAT(Programme, ' : ', Message), 500)) FROM soc.ErreurTechnique GROUP BY Suivi", cn);
+    await using var r = await cmd.ExecuteReaderAsync();
+    while (await r.ReadAsync()) Console.WriteLine($"INFO  : erreur technique {r.GetString(0)} : {r.GetString(1)}");
+}
 if (seuls.Length > 0)
 {
+    if (echecs.Count > 0) await DireLesErreursAsync();
     Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
     return 3;
 }
@@ -2443,10 +2453,6 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ENVOI_PAR_MAIL') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ENVOI_PAR_MAIL bit NOT NULL DEFAULT (0);
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ADRESSE_MAIL_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000) NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TRIBUNAL_DIGITAL_NATURE_DOC') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL;
-        IF OBJECT_ID(N'v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL') IS NULL CREATE TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD int NOT NULL PRIMARY KEY);
-        IF COL_LENGTH('v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL', 'DETD_ID_DMNED') IS NULL ALTER TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ADD DETD_ID_DMNED int NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL', 'DETD_SIREN') IS NULL ALTER TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ADD DETD_SIREN varchar(9) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL', 'DETD_IDENUM_ID') IS NULL ALTER TABLE v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL ADD DETD_IDENUM_ID varchar(36) NULL;
         -- Les quatre cases NOT NULL que PROC_REGJUD.sql pose sans defaut, comme la base V3 (PROC_RETOURLRAR.sql:58-59) : ecrites a 0.
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_HAS_NUMLRAR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_HAS_NUMLRAR bit NOT NULL DEFAULT (0);
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IS_NON_SUPPRESSIBLE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_IS_NON_SUPPRESSIBLE bit NOT NULL DEFAULT (0);
@@ -2477,7 +2483,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
             (4100106, 4100012, 'EZ', 'Courriel en erreur', 'GREFFE BANC', '', 'NORMAL', NULL, NULL, 0, 1, NULL, 0, NULL, NULL, 1, 'x@banc.example', NULL, 0, 0, 0, 0),
             (4100201, 4100021, 'C',  'Autre affaire', 'AUTRE DESTINATAIRE', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0),
             (4100301, 4100031, 'C',  'Piège démonstration', 'DESTINATAIRE DEMO', '', 'NORMAL', NULL, NULL, 1, 1, NULL, 0, NULL, NULL, 0, NULL, NULL, 0, 0, 0, 0);
-        INSERT INTO v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL (DETD_ID_DETD, DETD_ID_DMNED, DETD_SIREN, DETD_IDENUM_ID) VALUES (4100901, 4100101, '130000001', NULL);
+        INSERT INTO jeu.EnvoiTribunalDigitalV2 (DETD_ID_DETD, DETD_ID_DMNED, DETD_SIREN, DETD_IDENUM_ID) VALUES (4100901, 4100101, '130000001', NULL);
         """, ("@j", jour));
     // Les imprimantes que le tableau des editions de RIG v2 accepte (LecteurEditionsAttente.ImprimantesAsync) : PostScript ACTIVES, puis
     // d'edition ; une imprimante d'edition qui reprend, casse a part, une PostScript (imp-ps-ea-01) ne s'y lit qu'une fois. Tables aux
@@ -2622,9 +2628,6 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMNED_REEDITEE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_DMNED_REEDITEE int NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_DESTINATAIRE varchar(16) NULL;
         IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_DESTINATAIRE varchar(40) NULL;
-        IF OBJECT_ID(N'v2.LRAR_INFOS') IS NULL
-            CREATE TABLE v2.LRAR_INFOS (LRARI_NUM_LRAR varchar(13) NOT NULL PRIMARY KEY, LRARI_DATE_RECEPTION datetime NULL,
-                LRARI_TYPE varchar(15) NOT NULL, LRARI_TYPE_DATE varchar(20) NULL, LRARI_NUM_LRAR_RENVOYE varchar(13) NULL);
         IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_BLOC_ADRESSE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_BLOC_ADRESSE varchar(150) NULL;
         IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ADRESSE_MAIL') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ADRESSE_MAIL varchar(1000) NULL;
         IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_DATE_DEMARRAGE_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_DATE_DEMARRAGE_COFFRE datetime NULL;
@@ -2735,7 +2738,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
              NULL, NULL, 'INSTANCE', '88003', NULL, NULL, NULL, NULL, NULL);
         INSERT INTO v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID_DMNED) VALUES (4100401), (4100420);
         INSERT INTO v2.DEMAT_CFEC (CFEC_ID_CFEC, CFEC_GUID_DOCUMENT) VALUES (4100951, @g1), (4100952, @g2);
-        INSERT INTO v2.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE, LRARI_TYPE_DATE) VALUES
+        INSERT INTO jeu.LettreSuivieV2 (LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE, LRARI_TYPE_DATE) VALUES
             ('EA00000000001', '20261201', 'LRAR', 'RECEPTION'), ('EA00000000002', '20261202', 'LRAR', 'PAS_ENVOYE'),
             ('EA00000000003', NULL, 'LRAR', NULL);
         """, ("@g1", G1), ("@g2", G2), ("@g3", G3));   // en texte : un VALUES a plusieurs lignes type la colonne par la plus forte valeur
@@ -2874,7 +2877,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
                        DMNED_IMPRIMANTE, DMNED_LOT, DMNED_NUM_GROUPE, CONVERT(int, DMNED_ENVOI_AU_COFFRE), DMNED_NOM_COFFRE_FORT,
                        CONVERT(int, DMNED_ENVOI_PAR_MAIL), DMNED_ADRESSE_MAIL_DESTINATAIRE), ';') WITHIN GROUP (ORDER BY DMNED_ID_DMNED)
                        FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED BETWEEN 4100100 AND 4100399),
-                      ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL),
+                      ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2),
                       ' / ', (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION), ' / ', (SELECT COUNT(*) FROM soc.Journal))
         """);
     async Task Refuse(string quoi, string numero, string siren, int? id, string champ, string message, params ChangementEditionAttente[] changements)
@@ -2934,7 +2937,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // 4100102 (P groupee : decochee, elle passe E et reste dans son groupe ; son imprimante renvoyee telle que lue n'est pas un changement),
     // 4100104 (IZ : a imprimer dans le lot AMI_BANC_EA, elle rejoint son groupe en cours BANC-EA-G1).
     var comptes = await Valeur("""
-        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL), ' / ',
+        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2), ' / ',
                       (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION))
         """);
     var journalAvant = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
@@ -2967,11 +2970,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     await Refuse("aucun changement (cas 2 : « ; » final)", Numero, SirenAffaire, null, "", "Aucun changement : rien n'est enregistré.",
                  Ch(4100101) with { AdresseCourriel = "parquet@banc.example;Greffe <greffe@banc.example>;" });
     Exiger(await Valeur("""
-               SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL), ' / ',
+               SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2), ' / ',
                              (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION))
                """) == comptes
            && await Valeur("SELECT CONCAT(DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_EMAIL_TYPE, DMNED_ID_DMND) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101") == intactAvant
-           && await Valeur("SELECT CONCAT(DETD_ID_DMNED, DETD_SIREN) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL WHERE DETD_ID_DETD = 4100901") == "4100101130000001",
+           && await Valeur("SELECT CONCAT(DETD_ID_DMNED, DETD_SIREN) FROM jeu.EnvoiTribunalDigitalV2 WHERE DETD_ID_DETD = 4100901") == "4100101130000001",
         $"editions en attente, enregistrement : rien d'insere (editions / Tribunal digital / groupes : {comptes}), le reste de la ligne et sa ligne Tribunal digital intacts");
     var traces = await Valeur("""
         SELECT STRING_AGG(CONCAT(IdObjet, ' ', Famille, ' ', Verbe, ' ', Ecran, ' : ', Objet), ' / ') WITHIN GROUP (ORDER BY IdObjet)
@@ -3237,7 +3240,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     }
     var base1 = creees.Length == 2 ? await Valeur($"""
         SELECT CONCAT(DMNED_ID_DMND, '|', DMNED_CODE_ENTITE_DESTINATAIRE, '|', DMNED_VALEUR_ID_DESTINATAIRE, '|', DMNED_EMAIL_TYPE, '|',
-                      (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL WHERE DETD_ID_DMNED = {creees[0]}))
+                      (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2 WHERE DETD_ID_DMNED = {creees[0]}))
         FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {creees[0]}
         """) : "";
     Exiger(base1 == "4100011|INST_PROC|EAINS1||0"
@@ -3514,6 +3517,7 @@ await new BancJarvitelEcrans(Exiger, greffe.Connexion, client, Greffe, Agent, ra
 
 await JouerChaineMaritimeAsync();
 await app.StopAsync();
+if (echecs.Count > 0) await DireLesErreursAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");
 return echecs.Count == 0 ? 0 : 1;

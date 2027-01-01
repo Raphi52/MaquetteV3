@@ -64,7 +64,7 @@ public sealed class ReglesPassages : IReglesImport
                 ("son signataire est sur la meme ligne, le numero n'a plus d'objet", "ID_INFCF"), ("« 0 » partout, non pertinent (523 103 sur 523 103)", "ETAT_CFE"),
                 (Fichier, "VIDI_DATE_ARCHIVAGE VIDI_EXT_AMINUM_ID_DOC VIDI_TAILLE_LIASSE VIDI_TAILLE_PJ VIDI_TAILLE_LIASSE1"), (Envoi, "ENVOI_LIASSE1_ETAT ENVOI_LIASSE1_DATEREP")),
         },
-        ("IdAdresseSignataire", "ADRESSE_BASE"), ("IdAdresseCorrespondance", "ADRESSE_BASE"));
+        ("IdAdresseSignataire", "ADRESSE_BASE"), ("IdAdresseCorrespondance", "ADRESSE_BASE"), ("CentreFormalites", null), ("TypeLiasse", null));
 
     // ------------------------------------------------------------------------------------------------ Les notes
 

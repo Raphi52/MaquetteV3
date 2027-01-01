@@ -293,7 +293,7 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
     }
 
     // ============================================================ E. COMMANDES WEB (LectureCommandesWeb.cs)
-    // 3000401 a traiter (IG, famille 2), 3000402 rejetee (SL, famille 5), 3000403 d'une famille hors de NeoRIG (7, ecartee).
+    // 3000401 a traiter (IG, famille 2), 3000402 rejetee (SL, famille 5). Une famille hors de NeoRIG est refusee par la table (CK_CommandeWeb_Famille).
     // L'agent du banc a le droit PROC_COMMANDES_WEB par son role, et chaque commande le code de CE greffe (CMDWB_CODE_GREFFE,
     // varchar(4) NOT NULL dans RIG_DEV, INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV lu le 21/12/2026) : le controle d'acces des gestes
     // et des certificats (AdressesCommandesWeb.AutoriseAsync, EcritureCommandesWeb.PreparerPiecesAsync, commit 53cce24f) les exige.
@@ -303,18 +303,14 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
         await Sql("""
             INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('PROC_COMMANDES_WEB', 'Commandes web', 'V3');
             INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'PROC_COMMANDES_WEB');
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_REFERENCE_COMMANDE varchar(50) NULL, CMDWB_NUMERO_SUIVI varchar(50) NULL,
-                CMDWB_DATE_COMMANDE datetime NULL, CMDWB_FAMILLE tinyint NULL, CMDWB_TYPE_PRODUIT varchar(10) NULL, CMDWB_ORIGINE varchar(5) NULL,
-                CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(250) NULL, CMDWB_NOM_REQUERANT varchar(250) NULL, CMDWB_ETAT char(1) NULL,
-                CMDWB_MOTIF varchar(500) NULL, CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_DMND int NULL, CMDWB_CODE_GREFFE varchar(4) NOT NULL);
-            INSERT INTO v2.COMMANDE_WEB VALUES
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE, CMDWB_SIREN,
+                    CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT, CMDWB_ID_DMND, CMDWB_CODE_GREFFE) VALUES
                 (3000401, '60324-BANC1', '60324-BANC1-1', '20261001 08:30', 2, 'ET-CP', 'IG', '412700001', 'ALPHA BASE SARL', 'REQUERANT UN', 'A', NULL, NULL, NULL, @g),
-                (3000402, 'SL-BANC-2', '2-1', '20260930 08:00', 5, 'FA-CF', 'SL', '412700002', 'BETA BASE SAS', NULL, 'R', 'Siren inconnu', '20261002', NULL, @g),
-                (3000403, 'X-BANC-3', '3-1', '20260929 08:00', 7, 'XX', 'IG', NULL, 'HORS FAMILLE', NULL, 'A', NULL, NULL, NULL, @g);
+                (3000402, 'SL-BANC-2', '2-1', '20260930 08:00', 5, 'FA-CF', 'SL', '412700002', 'BETA BASE SAS', NULL, 'R', 'Siren inconnu', '20261002', NULL, @g);
             """, [("@g", Greffe)]);
         var lues = await SurLaBase(cn => LectureCommandesWeb.LireAsync(cn, CancellationToken.None));
         Exiger(lues.Lignes.Select(c => c.Id).SequenceEqual([3000402, 3000401]) && lues.Total == 2,
-            "Commandes web : COMMANDE_WEB par date de commande ; une famille hors de NeoRIG (7) est ecartee");
+            "Commandes web : edi.CommandeWeb par date de commande");
         Exiger(lues.Lignes[0] is { Etat: "R", Origine: "SL", Famille: 5, Motif: "Siren inconnu", Denomination: "BETA BASE SAS" },
             "Commandes web : l'etat, l'origine, la famille et le motif tels que la base les porte");
         Exiger((await Http.GetFromJsonAsync<CommandesWebLues>(RoutesEcransMain.Pour(RoutesCommandesWeb.Commandes, Greffe), Json)) is { Total: 2 },
@@ -336,7 +332,7 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
         var apres = EcranCommandesWeb.Agir(vue.Session, "Decider", Valeur("Valider"));
         Exiger(apres.Message is { Severite: "avertissement", Texte: "Retenez le débiteur dans le rapprochement pour rattacher la commande." }
                && apres.Lignes.Select(l => l.Id).SequenceEqual([3000402, 3000401])
-               && await Compter("SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ETAT = 'A' AND CMDWB_ID_CMDWB = 3000401") == 1,
+               && await Compter("SELECT COUNT(*) FROM jeu.CommandeWebV2 WHERE CMDWB_ETAT = 'A' AND CMDWB_ID_CMDWB = 3000401") == 1,
             "pont Commandes web branche, sans debiteur retenu : « Valider » FERME par sa marche et dit pourquoi ; la commande reste « A traiter », rien n'est ecrit");
         var saisie = EcranCommandesWeb.Agir(vue.Session, "NouvelleCommande", Valeur(null));
         Exiger(saisie is { Message.Texte: SessionCommandesWeb.SansEcriture } && saisie.Tuiles.Sum(t => t.Nombre) == 2,
@@ -347,7 +343,8 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
         // l'entreprise du SIREN. En base, cette recherche n'est pas reprise : l'etape le dit, au lieu du rejet « aucune
         // entreprise ne correspond au SIREN » tire des entites de demonstration (TraitementCommandes.Entites).
         await Sql("""
-            INSERT INTO v2.COMMANDE_WEB VALUES
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE, CMDWB_SIREN,
+                    CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT, CMDWB_ID_DMND, CMDWB_CODE_GREFFE) VALUES
                 (3000404, '60324-BANC4', '60324-BANC4-1', '20261002 08:30', 13, 'CNO', 'IG', '412700004', 'DELTA BASE SA', NULL, 'A', NULL, NULL, NULL, @g);
             """, [("@g", Greffe)]);
         var cno = await EcranCommandesWeb.OuvrirAsync(Client, Greffe);
@@ -364,7 +361,7 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
             "pont Commandes web branche, non-opposition : le controle de delivrance n'est pas joue sur la demonstration ; l'etape et le cadre disent "
             + "pourquoi (vu : " + (etapeCno?.Manque ?? "aucune etape") + " / cadre : " + (coche.Panneau?.NonOpposition?.SansControle ?? "aucun") + ")");
         EcranCommandesWeb.Fermer(cno.Session);
-        await Sql("DELETE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3000404;", []);
+        await Sql("DELETE FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3000404;", []);
         var demo = await EcranCommandesWeb.OuvrirAsync(null, null);
         Exiger(demo is { Mode: "demo" } && demo.Tuiles.Sum(t => t.Nombre) > 0,
             "pont Commandes web sans serveur : la demonstration, mode « demo » (tests/CommandesWebCheck la joue)");

@@ -31,7 +31,7 @@ internal static partial class RejouerFormalite
 
         // L'AVANT. RIG v2 a marque le pli « citation » en le validant.
         await ExecuterSqlAsync(v3, """
-            UPDATE v2.LRAR_INFOS SET LRARI_DATE_VALIDATION_RIG = NULL, LRARI_SLN_CITATION = 0, LRARI_UTIL_MODIF = NULL WHERE LRARI_NUM_LRAR = @p;
+            UPDATE edi.LettreRecommandee SET DateValidation = NULL, EstCitation = 0, ModifiePar = NULL WHERE Numero = @p;
             DECLARE @nes TABLE (Id int);
             INSERT INTO @nes SELECT Id FROM pcol.Evenement WHERE IdInstance = @i AND ((TypeEvenement = 'RETOURNOT' AND DateEvenement = CONVERT(date, @r)) OR TypeEvenement LIKE 'RETROLE%');
             UPDATE rcs.DemandeObjet SET IdEvenement = NULL WHERE IdEvenement IN (SELECT Id FROM @nes);

@@ -60,17 +60,21 @@ internal static partial class BancLrar
             PARAM_VALEUR_STRING varchar(1000) NULL, PARAM_VALEUR_INT int NULL, PARAM_VALEUR_BOOL bit NULL);
         """;
 
-    private const string TablesGreffe = """
-        CREATE TABLE {0}.LRAR_INFOS (LRARI_NUM_LRAR varchar(13) NOT NULL PRIMARY KEY, LRARI_DATE_RECEPTION datetime NULL, LRARI_TYPE varchar(15) NOT NULL,
+    // Le suivi d'une lettre : des tables de RIG v2 ; dans la V3, edi.LettreRecommandee et edi.StatutRecommande (EDI-024), lues et posees sous ces memes noms par les vues du jeu (LiensDuJeu.Recommandes.cs).
+    private const string LettresV2 = """
+        CREATE TABLE dbo.LRAR_INFOS (LRARI_NUM_LRAR varchar(13) NOT NULL PRIMARY KEY, LRARI_DATE_RECEPTION datetime NULL, LRARI_TYPE varchar(15) NOT NULL,
             LRARI_DATE_RECEPTION_NPAI_X datetime NULL, LRARI_DATE_NON_RECLAMEE_X datetime NULL, LRARI_DATE_PAS_ENVOYE_X datetime NULL,
             -- RIG_DEV, sys.default_constraints : CreateLrarInfo ne renseigne pas ce champ au renvoi.
             LRARI_DATE_REFUSE_X datetime NULL, LRARI_TYPE_DATE varchar(20) NULL, LRARI_SLN_CITATION bit NOT NULL DEFAULT (0), LRARI_ID_ENVELOPPE int NULL,
             LRARI_SMARTDATA varchar(80) NULL, LRARI_ID_PLI_CIP char(14) NULL, LRARI_MODE_TRAITEMENT varchar(40) NULL, LRARI_DATE_VALIDATION_RIG datetime NULL,
             LRARI_UTIL_MODIF varchar(max) NULL, LRARI_NUM_LRAR_RENVOYE varchar(13) NULL);
-        CREATE TABLE {0}.LRAR_DEMAT (LRDMT_ID_LRDMT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRDMT_DATE_DEPOT datetime NOT NULL, LRDMT_CODE_STATUT varchar(40) NOT NULL,
+        CREATE TABLE dbo.LRAR_DEMAT (LRDMT_ID_LRDMT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, LRDMT_DATE_DEPOT datetime NOT NULL, LRDMT_CODE_STATUT varchar(40) NOT NULL,
             LRDMT_DATE_HEURE_CHANGEMENT_STATUT datetime NOT NULL, LRDMT_SITE_CHANGEMENT_STATUT varchar(30) NOT NULL,
             LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL datetime NOT NULL, LRDMT_DATE_HEURE_CREA_RIG datetime NOT NULL, LRDMT_ETAT_TRAITEMENT int NOT NULL,
             LRDMT_DATE_TRAITEMENT datetime NULL, LRDMT_LIBELLE_ERREUR varchar(max) NULL, LRDMT_NUM_LRAR varchar(13) NULL);
+        """;
+
+    private const string TablesGreffe = """
         CREATE TABLE {0}.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_NUM_LRAR varchar(13) NULL, DMNED_VALEUR_ID_SOURCE int NULL,
             DMNED_CODE_ENTITE_SOURCE varchar(20) NULL, DMNED_ID_DMND int NULL,
             DMNED_PLIEUSE_DATE_IMPRESSION datetime NULL, DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT datetime NULL, DMNED_PLIEUSE_DATE_REMISE datetime NULL);
@@ -85,6 +89,8 @@ internal static partial class BancLrar
     {
         public string Base(string greffe) => greffe == G1 ? BaseG1 : BaseG2;
         public bool EstV2 => Schema == "dbo";
+        public string Lettres => EstV2 ? "dbo.LRAR_INFOS" : "jeu.LettreSuivieV2";
+        public string Statuts => EstV2 ? "dbo.LRAR_DEMAT" : "jeu.StatutRecommandeV2";
     }
 
     private sealed record Parametre(string Nom, string? Greffe, int? Entier, bool? Booleen, string? Texte);
@@ -116,7 +122,7 @@ internal static partial class BancLrar
         await using var v3Commune = await BaseJetable.CreerAsync("LrarV3Commune");
         await using var v3G1 = await BaseJetable.CreerAsync("LrarV3G" + G1);
         await using var v3G2 = await BaseJetable.CreerAsync("LrarV3G" + G2);
-        foreach (var b in new[] { v3Commune, v3G1, v3G2 }) await Migrateur.AppliquerAsync(b.Connexion, migrations);
+        foreach (var b in new[] { v3Commune, v3G1, v3G2 }) { await Migrateur.AppliquerAsync(b.Connexion, migrations); await LiensDuJeu.DemandesAsync(b.Connexion); await Jouer(b.Connexion, TypesDeRetour); }
         var mv2 = new Monde("V2", v2Commun.Connexion, v2Edi.Connexion, v2G1.Connexion, v2G2.Connexion, "dbo");
         var mv3 = new Monde("V3", v3Plieuse.Connexion, v3Commune.Connexion, v3G1.Connexion, v3G2.Connexion, "v2");
         Monde[] mondes = [mv2, mv3];
@@ -138,7 +144,7 @@ internal static partial class BancLrar
         foreach (var m in mondes)
             foreach (var g in new[] { G1, G2 })
                 await Sql(m.Base(g), string.Format(CultureInfo.InvariantCulture, TablesGreffe, m.Schema) + (m.EstV2
-                    ? DiligencesV2 + "CREATE TABLE dbo.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY); CREATE TABLE dbo.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL); "
+                    ? LettresV2 + DiligencesV2 + "CREATE TABLE dbo.INSTANCE (INSTN_ID_INSTN int NOT NULL PRIMARY KEY); CREATE TABLE dbo.EVENEMENT_PROCEDURE (EVNPR_ID_EVNPR int NOT NULL PRIMARY KEY, EVNPR_NUMERO_SOURCE int NULL, EVNPR_ID_INSTN int NULL); "
                       + "CREATE TABLE dbo.ACTION_RCS (ACTRC_ID_ACTRC int NOT NULL PRIMARY KEY, ACTRC_ID_DSRCS int NULL); CREATE TABLE dbo.DOSSIER_RCS (DSSRC_ID_DSRCS int NOT NULL PRIMARY KEY); "
                       + "CREATE TABLE dbo.DEMANDE (DMND_ID_DMND int NOT NULL PRIMARY KEY, DMND_ID_ACTRC int NULL, DMND_ID_DSRCS int NULL, DMND_TEXTE_PARAMETRE varchar(max) NULL);"
                     : ""));
@@ -191,7 +197,7 @@ internal static partial class BancLrar
         {
             foreach (var m in mondes)
                 await Sql(m.Base(greffe), $"""
-                    INSERT INTO {m.Schema}.LRAR_INFOS (LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_SLN_CITATION, LRARI_ID_ENVELOPPE,
+                    INSERT INTO {m.Lettres} (LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE, LRARI_TYPE_DATE, LRARI_SLN_CITATION, LRARI_ID_ENVELOPPE,
                         LRARI_SMARTDATA, LRARI_ID_PLI_CIP, LRARI_MODE_TRAITEMENT) VALUES (@n, @d, 'CIPREMIUM_LRAR', @t, 0, @e, @s, @c, @m);
                     """, ("@n", Num(env)), ("@d", date), ("@t", type), ("@e", env), ("@s", timbre), ("@c", cip), ("@m", mode));
         }
@@ -199,7 +205,7 @@ internal static partial class BancLrar
         {
             foreach (var m in mondes)
                 await Sql(m.Base(greffe), $"""
-                    INSERT INTO {m.Schema}.LRAR_DEMAT (LRDMT_DATE_DEPOT, LRDMT_CODE_STATUT, LRDMT_DATE_HEURE_CHANGEMENT_STATUT, LRDMT_SITE_CHANGEMENT_STATUT,
+                    INSERT INTO {m.Statuts} (LRDMT_DATE_DEPOT, LRDMT_CODE_STATUT, LRDMT_DATE_HEURE_CHANGEMENT_STATUT, LRDMT_SITE_CHANGEMENT_STATUT,
                         LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL, LRDMT_DATE_HEURE_CREA_RIG, LRDMT_ETAT_TRAITEMENT, LRDMT_NUM_LRAR) VALUES (@d, @c, @ch, 'PIC ROISSY', @en, @en, 1, @n);
                     """, ("@d", depot), ("@c", code), ("@ch", changement), ("@en", changement.AddHours(1)), ("@n", Num(env)));
         }
@@ -407,7 +413,7 @@ internal static partial class BancLrar
             await Sql(m.Commun, "DELETE FROM dbo.IMP_ENVELOPPE WHERE IENV_ID_IMP_ENVELOPPE = 1014;");
             await Sql(m.Commun, "UPDATE dbo.IMP_ENVELOPPE SET IENV_CODEGREFFE = NULL WHERE IENV_ID_IMP_ENVELOPPE = 1015;");
             await Sql(m.Commun, "UPDATE dbo.IMP_ENVELOPPE SET IENV_CODEGREFFE = @g WHERE IENV_ID_IMP_ENVELOPPE = 1016;", ("@g", G2));
-            await Sql(m.BaseG1, $"UPDATE {m.Schema}.LRAR_INFOS SET LRARI_ID_ENVELOPPE = NULL WHERE LRARI_NUM_LRAR = @n;", ("@n", Num(1017)));
+            await Sql(m.BaseG1, $"UPDATE {m.Lettres} SET LRARI_ID_ENVELOPPE = NULL WHERE LRARI_NUM_LRAR = @n;", ("@n", Num(1017)));
         }
 
         // --- 6.4 L'integration, des deux cotes, puis la comparaison.
@@ -420,12 +426,12 @@ internal static partial class BancLrar
                 .Select(x => "flux " + x));
             foreach (var g in new[] { G1, G2 })
             {
-                l.AddRange((await Lignes(m.Base(g), $"SELECT * FROM {m.Schema}.LRAR_INFOS ORDER BY LRARI_NUM_LRAR;")).Select(x => g + " lettre " + x));
+                l.AddRange((await Lignes(m.Base(g), $"SELECT * FROM {m.Lettres} ORDER BY LRARI_NUM_LRAR;")).Select(x => g + " lettre " + x));
                 l.AddRange((await Lignes(m.Base(g), $"""
                     SELECT LRDMT_ID_LRDMT, LRDMT_DATE_DEPOT, LRDMT_CODE_STATUT, LRDMT_DATE_HEURE_CHANGEMENT_STATUT, LRDMT_SITE_CHANGEMENT_STATUT,
                            LRDMT_DATE_HEURE_ENREGISTREMENT_AMITEL, CASE WHEN LRDMT_DATE_HEURE_CREA_RIG >= @t THEN '{"{maintenant}"}' ELSE CONVERT(varchar(23), LRDMT_DATE_HEURE_CREA_RIG, 121) END,
                            LRDMT_ETAT_TRAITEMENT, LRDMT_DATE_TRAITEMENT, LRDMT_LIBELLE_ERREUR, LRDMT_NUM_LRAR
-                    FROM {m.Schema}.LRAR_DEMAT ORDER BY 1;
+                    FROM {m.Statuts} ORDER BY 1;
                     """, ("@t", t))).Select(x => g + " demat " + x));
             }
             return l;
@@ -482,7 +488,7 @@ internal static partial class BancLrar
             (G1, 1025, "PCHCFM,CFM"), (G1, 1012, RetoursLrar.StatutRemboursement));
         await Demats("doublon (meme code, meme date de depot -- l'heure du depot est oubliee --, meme numero) : aucune ligne de plus ; jumeau, une autre date de depot en ajoute une",
             ["f", "19"], (G1, 1008, "POCDSP,POCDSP,POCDSP"));
-        var depots1008 = await Lignes(v3G1.Connexion, "SELECT LRDMT_DATE_DEPOT FROM v2.LRAR_DEMAT WHERE LRDMT_NUM_LRAR = @n ORDER BY LRDMT_ID_LRDMT;", ("@n", Num(1008)));
+        var depots1008 = await Lignes(v3G1.Connexion, "SELECT LRDMT_DATE_DEPOT FROM jeu.StatutRecommandeV2 WHERE LRDMT_NUM_LRAR = @n ORDER BY LRDMT_ID_LRDMT;", ("@n", Num(1008)));
         Exiger(depots1008.Count == 3 && depots1008[2] == jourD.AddDays(-1).ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture),
             $"la ligne ajoutee porte la date de depot du statut, sans heure ({string.Join(", ", depots1008)})", "f");
         var ref1014 = $"E0000001014 D1014 {Cip(1014)}";
@@ -693,7 +699,7 @@ internal static partial class BancLrar
         foreach (var e in new[] { 1606, 1607, 1608 }) await Lettre(G1, e, Il(400), "PLI_PERDU", "DM" + e, Cip(e), "SURV");
         foreach (var m in mondes)
             await Sql(m.BaseG1, $"""
-                UPDATE {m.Schema}.LRAR_INFOS SET LRARI_NUM_LRAR_RENVOYE=CASE LRARI_ID_ENVELOPPE WHEN 1606 THEN @b WHEN 1607 THEN @c ELSE @fin END WHERE LRARI_ID_ENVELOPPE IN (1606,1607,1608);
+                UPDATE {m.Lettres} SET LRARI_NUM_LRAR_RENVOYE=CASE LRARI_ID_ENVELOPPE WHEN 1606 THEN @b WHEN 1607 THEN @c ELSE @fin END WHERE LRARI_ID_ENVELOPPE IN (1606,1607,1608);
                 INSERT INTO {m.Schema}.DEMANDE_EDITION (DMNED_ID_DMNED,DMNED_NUM_LRAR,DMNED_VALEUR_ID_SOURCE,DMNED_CODE_ENTITE_SOURCE,DMNED_LOT,DMNED_NUM_GROUPE,DMNED_MODE_ENVOI,DMNED_ID_DSRCS)
                 VALUES (8,@fin,900,'EVT_PROC','AMIJUD','G1',64,400);
                 """, ("@b", Num(1607)), ("@c", Num(1608)), ("@fin", Num(1605)));
@@ -726,7 +732,7 @@ internal static partial class BancLrar
             """, ("@n", Num(1601)));
         var projets = await Lignes(mv3.BaseG1, """
             SELECT e.SourceId,e.ModeEnvoi,e.Groupe,e.Dossier,e.Phase FROM edi.DemandeLrar r
-            JOIN v2.LRAR_INFOS i ON i.LRARI_NUM_LRAR=r.Numero
+            JOIN jeu.LettreSuivieV2 i ON i.LRARI_NUM_LRAR=r.Numero
             CROSS APPLY OPENJSON(r.Editions) WITH (SourceId int,ModeEnvoi int,Groupe varchar(40),Dossier int,Phase char(1)) e
             WHERE r.Nature='Renvoi' AND r.IdEnveloppe=1601 AND r.Numero=@n AND i.LRARI_NUM_LRAR_RENVOYE IS NULL
               AND r.CodeGreffe=@g AND r.IdDiligence=70 AND r.DateStatut=@date ORDER BY e.SourceId
@@ -781,17 +787,20 @@ internal static partial class BancLrar
     private static async Task<string> LettreTexte(Monde m, string greffe, int env) => string.Join(" | ", await Lignes(m.Base(greffe), $"""
         SELECT ISNULL(CONVERT(varchar(23), LRARI_DATE_RECEPTION, 121), 'NULL') + ' | ' + ISNULL(LRARI_TYPE_DATE, 'NULL') + ' | ' + ISNULL(LRARI_SMARTDATA, 'NULL') + ' | '
              + ISNULL(RTRIM(LRARI_ID_PLI_CIP), 'NULL') + ' | ' + ISNULL(LRARI_MODE_TRAITEMENT, 'NULL')
-        FROM {m.Schema}.LRAR_INFOS WHERE LRARI_NUM_LRAR = @n;
+        FROM {m.Lettres} WHERE LRARI_NUM_LRAR = @n;
         """, ("@n", "EDT" + env.ToString("D10", CultureInfo.InvariantCulture))));
 
     private static async Task<List<string>> DematTexte(Monde m, string greffe, int env) => await Lignes(m.Base(greffe),
-        $"SELECT LRDMT_CODE_STATUT FROM {m.Schema}.LRAR_DEMAT WHERE LRDMT_NUM_LRAR = @n ORDER BY LRDMT_ID_LRDMT;", ("@n", "EDT" + env.ToString("D10", CultureInfo.InvariantCulture)));
+        $"SELECT LRDMT_CODE_STATUT FROM {m.Statuts} WHERE LRDMT_NUM_LRAR = @n ORDER BY LRDMT_ID_LRDMT;", ("@n", "EDT" + env.ToString("D10", CultureInfo.InvariantCulture)));
 
     private static string Liste(IEnumerable<string> ecarts)
     {
         var l = ecarts.ToList();
         return l.Count == 0 ? "" : " -- " + string.Join(" || ", l.Take(5)) + (l.Count > 5 ? $" (+{l.Count - 5})" : "");
     }
+
+    // Les retours que l'integration date (PARAM_LRAR_INFOS de RIG v2) : une lettre ne porte qu'un type de la liste.
+    private const string TypesDeRetour = "INSERT INTO edi.TypeRetourRecommande (Code, Libelle) SELECT c, c FROM (VALUES (N'RECEPTION'), (N'NON_RECLAME'), (N'PLI_PERDU'), (N'NPAI'), (N'REFUSE')) AS v (c) WHERE OBJECT_ID(N'edi.TypeRetourRecommande') IS NOT NULL;";
 
     private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
     private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)

@@ -111,11 +111,6 @@ await Sql("""
     CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ARCHIVAGE_ETAT varchar(2) NULL);
     CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_ARCHIVAGE_ETAT varchar(2) NULL);
     CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_VALEUR_ID_SOURCE varchar(40) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL);
-    CREATE TABLE v2.BORDEREAU (BRDRC_ID_BRDRC int NOT NULL PRIMARY KEY, BRDRC_DATE_TRANSMISSION varchar(24) NULL,
-        BRDRC_TYPE_BODACC varchar(5), BRDRC_ETAT_XML varchar(2), BRDRC_ID_TRANSMISSION_XML int);
-    CREATE TABLE v2.BODACC (BDCCR_ID_BDCRC int NOT NULL PRIMARY KEY, BDCCR_ID_EVNPR int NULL, BDCCR_ID_BRDRC int NULL, BDCCR_ETAT_BODACC varchar(2) NULL,
-        BDCCR_NUMERO_ANNONCE int NULL, BDCCR_TYPE_ANNONCE varchar(1) NULL, BDCCR_DATE_ENVOI datetime NULL, BDCCR_NUM_BORDEREAU varchar(10) NULL,
-        BDCCR_NUM_PARUTION varchar(8) NULL, BDCCR_DATE_PUBLICITE datetime NULL, BDCCR_NUM_FACTURE varchar(9) NULL, BDCCR_TEXTE_BODACC varchar(max) NULL);
     """);
 
 // Deux dossiers et leurs entreprises ; deux clients ; les traitements (fiche soc.Fonction : une procedure DLL, EXE ou
@@ -276,8 +271,8 @@ await Sql("""
     INSERT INTO jeu.PreventionV2 (PREVE_ID_PREVE, PREVE_ID_DSRCS, PREVE_NUM_PRV) VALUES (2700301, 2700002, 'V2700301');
     INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_ID_PREVE, EVNPR_CODE_EVE_PRO, EVNPR_DATE) VALUES (2700401, 2700201, NULL, 'OJRJ', @j20), (2700402, 2700202, NULL, 'JUG', @j15),
         (2700403, 2700203, NULL, 'XX', @j10), (2700404, NULL, 2700301, 'PRV', @j12), (2700405, 2700201, NULL, 'CLO', @j8);
-    INSERT INTO v2.BORDEREAU VALUES (2700501, @transmis, 'B', '3', 51), (2700502, NULL, 'A_PCL', '2', NULL);
-    INSERT INTO v2.BODACC VALUES
+    INSERT INTO jeu.BordereauV2 (BRDRC_ID_BRDRC, BRDRC_NUMERO_BORDEREAU, BRDRC_DATE_TRANSMISSION, BRDRC_TYPE_BODACC, BRDRC_ETAT_XML, BRDRC_ID_TRANSMISSION_XML) VALUES (2700501, 1, @transmis, 'B', '3', 51), (2700502, 2, NULL, 'A_PCL', '2', NULL);
+    INSERT INTO jeu.AnnonceV2 (BDCCR_ID_BDCRC, BDCCR_ID_EVNPR, BDCCR_ID_BRDRC, BDCCR_ETAT_BODACC, BDCCR_NUMERO_ANNONCE, BDCCR_TYPE_ANNONCE, BDCCR_DATE_ENVOI, BDCCR_NUM_BORDEREAU, BDCCR_NUM_PARUTION, BDCCR_DATE_PUBLICITE, BDCCR_NUM_FACTURE, BDCCR_TEXTE_BODACC) VALUES
         (2700601, 2700401, NULL, '1', 2700601, 'C', @j5, NULL, NULL, NULL, NULL, 'Ouverture RJ ALPHA'),
         (2700602, 2700402, 2700501, '1', 2700602, 'M', @j30, 'B2706', 'P26-1', @j25, 'F2706', 'Rectificatif ALPHA'),
         (2700603, 2700403, NULL, '1', 2700603, 'C', @j5, NULL, NULL, NULL, NULL, 'PC sans numero'),
@@ -290,8 +285,7 @@ await Sql("""
     ("@transmis", $"{jour.AddDays(-29):dd/MM/yyyy} 14:57:51"), ("@j5", jour.AddDays(-5)), ("@j30", jour.AddDays(-30)), ("@j25", jour.AddDays(-25)),
     ("@j3", jour.AddDays(-3)), ("@j4", jour.AddDays(-4)), ("@j70", jour.AddDays(-70)), ("@debut", debutAnnee), ("@veille", debutAnnee.AddHours(-1)));
 
-await Sql("ALTER TABLE v2.BODACC ADD BDCCR_ETAT_XML varchar(2);");
-await Sql("UPDATE v2.BODACC SET BDCCR_ETAT_XML='1' WHERE BDCCR_ID_BDCRC=2700602;");
+await Sql("UPDATE jeu.AnnonceV2 SET BDCCR_ETAT_XML='1' WHERE BDCCR_ID_BDCRC=2700602;");
 async Task<AnnoncesBodaccLues> Bodacc()
 {
     await using var cn = new SqlConnection(greffe.Connexion);
@@ -428,7 +422,7 @@ Exiger(bodDemo is { Mode: "demo", Annonces.Length: 0, Periode: "" } && bodDemo.A
 
 // BodaccBordereau met déjà l'avis PCL à 2. Le bordereau n'est encore qu'en attente du transport.
 await Sql("""
-    UPDATE v2.BODACC SET BDCCR_ID_BRDRC=2700502, BDCCR_NUM_BORDEREAU='B2707',
+    UPDATE jeu.AnnonceV2 SET BDCCR_ID_BRDRC=2700502, BDCCR_NUM_BORDEREAU='B2707',
         BDCCR_ETAT_BODACC='2', BDCCR_ETAT_XML='2' WHERE BDCCR_ID_BDCRC=2700601;
     """);
 var preparee = (await Bodacc()).Lignes.Single(a => a.NumAnnonce == "2700601");
@@ -438,14 +432,14 @@ var attenteBodacc = await EcranBodacc.AnnoncesAsync(client, Greffe);
 Exiger(attenteBodacc.Annonces.Count(a => !a.Envoyee && a.Envoi is null) == annonces60.Length - 1 &&
     (await EcranBodacc.ChercherAsync(client, Greffe, "Ouverture RJ")).Annonces.Single() is { NumBord: "B2707", Envoyee: false, Envoi: null },
     "BODACC en attente dans la liste et la recherche, un seul envoi historique");
-await Sql("UPDATE v2.BORDEREAU SET BRDRC_DATE_TRANSMISSION='invalide' WHERE BRDRC_ID_BRDRC=2700502;");
+await Sql("UPDATE jeu.BordereauV2 SET BRDRC_DATE_TRANSMISSION='invalide' WHERE BRDRC_ID_BRDRC=2700502;");
 Exiger((await Bodacc()).Lignes[1] is { Envoyee: false, Envoi: null, Transmission: null }, "BODACC PCL : date illisible sans confirmation");
-await Sql("UPDATE v2.BODACC SET BDCCR_DATE_ENVOI=NULL WHERE BDCCR_ID_BDCRC=2700601;");
+await Sql("UPDATE jeu.AnnonceV2 SET BDCCR_DATE_ENVOI=NULL WHERE BDCCR_ID_BDCRC=2700601;");
 Exiger((await Bodacc()).Lignes.Single(a => a.NumAnnonce == "2700601") is { Envoyee: false, PrevueEnvoi: null, Envoi: null },
     "BODACC PCL préparé sans date prévue : visible sans date inventée");
 await Sql("""
-    UPDATE v2.BODACC SET BDCCR_DATE_ENVOI=@prevue WHERE BDCCR_ID_BDCRC=2700601;
-    UPDATE v2.BORDEREAU SET BRDRC_ETAT_XML='3', BRDRC_ID_TRANSMISSION_XML=52, BRDRC_DATE_TRANSMISSION=@date
+    UPDATE jeu.AnnonceV2 SET BDCCR_DATE_ENVOI=@prevue WHERE BDCCR_ID_BDCRC=2700601;
+    UPDATE jeu.BordereauV2 SET BRDRC_ETAT_XML='3', BRDRC_ID_TRANSMISSION_XML=52, BRDRC_DATE_TRANSMISSION=@date
     WHERE BRDRC_ID_BRDRC=2700502;
     """, ("@prevue", jour.AddDays(-5)), ("@date", $"{jour.AddDays(-1):dd/MM/yyyy} 18:02:13"));
 var relueBodacc = (await EcranBodacc.AnnoncesAsync(client, Greffe)).Annonces.Single(a => a.NumAnnonce == "2700601");
@@ -462,12 +456,12 @@ Exiger(apresBodacc.Annonces.Count(a => a.Envoyee) == 2 && appliquee.Envoyee && a
     "BODACC PCL appliqué : date du retour et date prévue distinctes dans le pont");
 await Sql("""
     DELETE edi.BodaccEnvoi WHERE IdFichier=52;
-    UPDATE v2.BORDEREAU SET BRDRC_ETAT_XML='2', BRDRC_ID_TRANSMISSION_XML=NULL, BRDRC_DATE_TRANSMISSION=NULL WHERE BRDRC_ID_BRDRC=2700502;
-    UPDATE v2.BODACC SET BDCCR_ID_BRDRC=2700502, BDCCR_NUM_BORDEREAU='B2707', BDCCR_ETAT_XML='1' WHERE BDCCR_ID_BDCRC=2700604;
+    UPDATE jeu.BordereauV2 SET BRDRC_ETAT_XML='2', BRDRC_ID_TRANSMISSION_XML=NULL, BRDRC_DATE_TRANSMISSION=NULL WHERE BRDRC_ID_BRDRC=2700502;
+    UPDATE jeu.AnnonceV2 SET BDCCR_ID_BRDRC=2700502, BDCCR_NUM_BORDEREAU='B2707', BDCCR_ETAT_XML='1' WHERE BDCCR_ID_BDCRC=2700604;
     """);
 foreach (var famille in new[] { "A", "B", "C" })
 {
-    await Sql("UPDATE v2.BORDEREAU SET BRDRC_TYPE_BODACC=@type WHERE BRDRC_ID_BRDRC=2700502;", ("@type", famille));
+    await Sql("UPDATE jeu.BordereauV2 SET BRDRC_TYPE_BODACC=@type WHERE BRDRC_ID_BRDRC=2700502;", ("@type", famille));
     var avis = (await Bodacc()).Lignes.Where(a => a.NumBord == "B2707").ToArray();
     Exiger(avis is [{ Envoyee: true, Envoi: null, Transmission: null }, { Envoyee: false, Envoi: null, Transmission: null }],
         $"BODACC {famille} partiel historique : seul l'avis à 2 est envoyé, aucune date fabriquée");
@@ -481,9 +475,9 @@ Exiger(partiels is [{ Envoyee: true, Transmission: null }, { Envoyee: false, Env
 await Sql("""
     DELETE edi.BodaccEnvoi WHERE IdFichier=52;
     DELETE edi.BodaccApplication WHERE IdFichier=52;
-    UPDATE v2.BODACC SET BDCCR_ID_BRDRC=NULL, BDCCR_NUM_BORDEREAU=NULL, BDCCR_ETAT_XML=NULL, BDCCR_ETAT_BODACC='1'
+    UPDATE jeu.AnnonceV2 SET BDCCR_ID_BRDRC=NULL, BDCCR_NUM_BORDEREAU=NULL, BDCCR_ETAT_XML=NULL, BDCCR_ETAT_BODACC='1'
     WHERE BDCCR_ID_BRDRC=2700502;
-    DELETE v2.BORDEREAU WHERE BRDRC_ID_BRDRC=2700502;
+    DELETE jeu.BordereauV2 WHERE BRDRC_ID_BRDRC=2700502;
     """);
 if (args is ["--bodacc"])
 {

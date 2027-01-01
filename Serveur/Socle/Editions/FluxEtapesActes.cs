@@ -302,14 +302,14 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Publicite");
         if (idPublicite is not int id || await Ligne("""
-                SELECT p.PBLCT_ID_PBLCT, p.PBLCT_DATE_ENVOI, p.PBLCT_DATE_REALISATION, p.PBLCT_JOURNAL_ANNONCES, p.PBLCT_DESTINATAIRE, p.PBLCT_TEXTE_JAL, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE,
-                       e.DateFixe AS EVNPR_DATE_FIXE, e.DatePact AS EVNPR_DATE_PACT, e.Texte AS EVNPR_TEXTE, c.DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = p.PBLCT_DESTINATAIRE) AS Journal
-                FROM v2.PUBLICITE AS p LEFT JOIN pcol.Evenement AS e ON e.Id = p.PBLCT_ID_EVNPR LEFT JOIN pcol.ProcedureCollective AS c ON c.Id = e.IdProcedure WHERE p.PBLCT_ID_PBLCT = @p
+                SELECT p.Id, p.EnvoyeeLe, p.DatePublication, p.JournalSaisi, p.Journal, p.Texte, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE,
+                       e.DateFixe AS EVNPR_DATE_FIXE, e.DatePact AS EVNPR_DATE_PACT, e.Texte AS EVNPR_TEXTE, c.DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = p.Journal) AS NomJournal
+                FROM edi.Annonce AS p LEFT JOIN pcol.Evenement AS e ON e.Id = p.IdEvenement LEFT JOIN pcol.ProcedureCollective AS c ON c.Id = e.IdProcedure WHERE p.Id = @p
                 """, ("@p", id)) is not { } p) return;
         var publie = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(p, "EVNPR_CODE_EVE_PRO"));
-        var op = etape.Operation("Infos Publicité").Ult("ID_PBLCT : ID publicité", T(p, "PBLCT_ID_PBLCT")).Ult("Date envoi", T(p, "PBLCT_DATE_ENVOI")).Ult("Date Realisation", T(p, "PBLCT_DATE_REALISATION"))
-            .Ult("Journal Annonces", T(p, "PBLCT_JOURNAL_ANNONCES")).Ult("JAL Destinataire code", T(p, "PBLCT_DESTINATAIRE")).Ult("JAL Destinataire libelle", T(p, "Journal"))
-            .Ult("Texte JAL EDI", T(p, "PBLCT_TEXTE_JAL")).Ult("Code Eve Pro", T(p, "EVNPR_CODE_EVE_PRO")).Ult("Date", T(p, "EVNPR_DATE")).Ult("Date fixe", T(p, "EVNPR_DATE_FIXE"))
+        var op = etape.Operation("Infos Publicité").Ult("ID_PBLCT : ID publicité", T(p, "Id")).Ult("Date envoi", T(p, "EnvoyeeLe")).Ult("Date Realisation", T(p, "DatePublication"))
+            .Ult("Journal Annonces", T(p, "JournalSaisi")).Ult("JAL Destinataire code", T(p, "Journal")).Ult("JAL Destinataire libelle", T(p, "NomJournal"))
+            .Ult("Texte JAL EDI", T(p, "Texte")).Ult("Code Eve Pro", T(p, "EVNPR_CODE_EVE_PRO")).Ult("Date", T(p, "EVNPR_DATE")).Ult("Date fixe", T(p, "EVNPR_DATE_FIXE"))
             .Ult("Date PA", T(p, "EVNPR_DATE_PACT")).Ult("Texte Evenement", T(p, "EVNPR_TEXTE")).Ult("Lib Dev Edition", publie).Ult("MAJ Lib Dev Edition", publie.ToUpper(FluxModelesHtml.Fr))
             // ULT_DCPDIFFOUV : la cessation des paiements, quand elle n'est pas le jour de l'evenement publie.
             .Ult("DCP differente de ouverture", p["PRCLL_DATE_CESS_PAIEMENT"] is DateTime cessation && !cessation.Equals(p["EVNPR_DATE"]) ? "Date de cessation des paiements le " + FluxModelesHtml.Texte(cessation) + ". " : "");
@@ -321,13 +321,13 @@ internal sealed partial class ExtractionJudiciaire
     {
         var etape = Flux.Etape("Affichage Bodacc");
         if (idBodacc is not int id || await Ligne("""
-                SELECT b.BDCCR_ID_BDCRC, b.BDCCR_DATE_ENVOI, b.BDCCR_COUT_BODACC, b.BDCCR_TEXTE_BODACC, b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUM_PARUTION, b.BDCCR_NUMERO_ANNONCE,
-                       e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.DateFixe AS EVNPR_DATE_FIXE, e.DatePact AS EVNPR_DATE_PACT, (SELECT TOP (1) PBLCT_DATE_REALISATION FROM v2.PUBLICITE WHERE PBLCT_ID_EVNPR = e.Id ORDER BY PBLCT_ID_PBLCT) AS Realisation
-                FROM v2.BODACC AS b LEFT JOIN pcol.Evenement AS e ON e.Id = b.BDCCR_ID_EVNPR WHERE b.BDCCR_ID_BDCRC = @b
+                SELECT b.Id, b.EnvoyeeLe, b.Cout, b.Texte, b.DatePublication, b.NumeroParution, b.NumeroAnnonce,
+                       e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE, e.DateFixe AS EVNPR_DATE_FIXE, e.DatePact AS EVNPR_DATE_PACT, (SELECT TOP (1) DatePublication FROM edi.Annonce WHERE IdEvenement = e.Id AND Support = N'Journal' ORDER BY Id) AS Realisation
+                FROM edi.Annonce AS b LEFT JOIN pcol.Evenement AS e ON e.Id = b.IdEvenement WHERE b.Id = @b
                 """, ("@b", id)) is not { } b) return;
         var publie = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(b, "EVNPR_CODE_EVE_PRO"));
-        var op = etape.Operation("Infos Bodacc").Ult("ID_BDCRC : ID BODACC RCS", T(b, "BDCCR_ID_BDCRC")).Ult("Date Envoi", T(b, "BDCCR_DATE_ENVOI")).Ult("Texte Bodacc", T(b, "BDCCR_TEXTE_BODACC"))
-            .Ult("Date Publication", T(b, "BDCCR_DATE_PUBLICITE")).Ult("Numero Publication", T(b, "BDCCR_NUM_PARUTION")).Ult("Numero Annonce", T(b, "BDCCR_NUMERO_ANNONCE"))
+        var op = etape.Operation("Infos Bodacc").Ult("ID_BDCRC : ID BODACC RCS", T(b, "Id")).Ult("Date Envoi", T(b, "EnvoyeeLe")).Ult("Texte Bodacc", T(b, "Texte"))
+            .Ult("Date Publication", T(b, "DatePublication")).Ult("Numero Publication", T(b, "NumeroParution")).Ult("Numero Annonce", T(b, "NumeroAnnonce"))
             .Ult("Code Eve Pro", T(b, "EVNPR_CODE_EVE_PRO")).Ult("Lib Dev Edition", publie).Ult("MAJ Lib Dev Edition", publie.ToUpper(FluxModelesHtml.Fr)).Ult("Date realisation", T(b, "Realisation"))
             .Ult("Date", T(b, "EVNPR_DATE")).Ult("Date fixe", T(b, "EVNPR_DATE_FIXE")).Ult("Date PA", T(b, "EVNPR_DATE_PACT"));
         if (T(b, "EVNPR_DATE_PACT").Length > 0) op.Ult("Poursuite Activite", " autorisée jusqu'au " + T(b, "EVNPR_DATE_PACT"));

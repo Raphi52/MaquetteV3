@@ -404,11 +404,11 @@ internal static partial class BancInfogreffe
         foreach (var t in new[] { "rcs.ActeDepose", "v2.VIDIGED_INDEX" }) await Sql(bg, $"DROP TABLE {t}");
         await RecopierAsync(rig, $"{ModeleNeuf.DeV2("ACTE_DEPOSE")!.SourceV2} WHERE ACTDP_ID_ACDPS IN ({await DeAsync(TransmissionsInfogreffe.CodeRcs)})", bg, "rcs.ActeDepose");
         await RecopierAsync(rig, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX IN ({await DeAsync(TransmissionsInfogreffe.CodeJudiciaire)})", bg, "v2.VIDIGED_INDEX");
-        await RecopierAsync(rig, $"SELECT KBIS_ID_KBIS, KBIS_LIBELLE_ERREUR, KBIS_CATEGORIE_ERREUR, KBIS_DATE_RETOUR FROM dbo.KBIS_XML WHERE KBIS_ID_KBIS IN ({await DeAsync(TransmissionsInfogreffe.CodeKbis)})", bg, "v2.KBIS_XML");
+        await RecopierAsync(rig, $"SELECT * FROM dbo.KBIS_XML WHERE KBIS_ID_KBIS IN ({await DeAsync(TransmissionsInfogreffe.CodeKbis)})", bg, "edi.KbisTransmis");
         await Sql(bg, """
             UPDATE rcs.ActeDepose SET EtatInfogreffe = '3', CompteRenduInfogreffeLe = NULL, MotifRejetInfogreffe = NULL;
             UPDATE v2.VIDIGED_INDEX SET VGIDX_ETAT_DEMAT_GEID = '3', VGIDX_ETAT_DEMAT_GEID_RECEN = NULL, VGIDX_MOTIF_REJET_DEMAT_RECEN = NULL, VGIDX_DATE_RECEPTION_DEMAT_RECEN = NULL, VGIDX_DATE_RECEPTION_DEMAT_CT = NULL;
-            UPDATE v2.KBIS_XML SET KBIS_LIBELLE_ERREUR = NULL, KBIS_CATEGORIE_ERREUR = NULL, KBIS_DATE_RETOUR = NULL;
+            UPDATE edi.KbisTransmis SET Erreur = NULL, CategorieErreur = NULL, RetourLe = NULL;
             """);
     }
 

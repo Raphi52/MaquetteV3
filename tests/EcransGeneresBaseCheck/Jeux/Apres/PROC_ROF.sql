@@ -11,5 +11,5 @@ INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImma
     (9120111, 9120111, ''A1'', ''2018A91221'', ''912011102'', ''20180115'', ''C'', 0, ''20180115'', ''1'', 0, 0, 1, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
 INSERT INTO jeu.Etablissement (Id, IdAdresse, IdDossier, TypeAdresse, EstSupprime, Ordre) VALUES (9120311, 9120001, 9120111, ''EPP'', 0, 1), (9120062, 9120001, 9120006, ''EPM'', 0, 1);
-INSERT INTO v2.AVISIR (AVSIR_ID_AVSIR, AVSIR_SIREN, AVSIR_DATERECU, AVSIR_DATEEVT, AVSIR_EVENEMENT, AVSIR_MOTIFS_EMETTEUR) VALUES
+INSERT INTO jeu.AvisInseeV2 (AVSIR_ID_AVSIR, AVSIR_SIREN, AVSIR_DATERECU, AVSIR_DATEEVT, AVSIR_EVENEMENT, AVSIR_MOTIFS_EMETTEUR) VALUES
     (9120001, ''912011102'', ''20251101'', ''20250930'', ''90P'', ''Avis plus ancien.''), (9120002, ''912011102'', ''20251201'', ''20251130'', ''90P'', ''Radiation notifiee par un avis de test.''), (9120003, ''912011102'', ''20251215'', ''20251130'', ''51P'', ''Autre avis.'');';

@@ -179,11 +179,11 @@ public static class RetoursBodacc
         int id;
         string etat, type;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) BDCCR_ID_BDCRC, BDCCR_ETAT_BODACC, BDCCR_TYPE_BODACC FROM v2.BODACC WITH (UPDLOCK) WHERE BDCCR_IDENTIFIANT_CLIENT = @c ORDER BY BDCCR_ID_BDCRC
+            SELECT TOP (1) Id, Etat, TypeAnnonce FROM edi.Annonce WITH (UPDLOCK) WHERE Support = N'Bodacc' AND IdentifiantClient = @c ORDER BY Id
             """, ct, new SqlParameter("@c", SqlDbType.VarChar, 50) { Value = identifiant }))
         {
             if (!await r.ReadAsync(ct)) throw new AnnonceInconnue($"Aucun bodacc trouvé pour l'identifiant client {identifiant} sur le greffe {greffe}");
-            (id, etat, type) = (r.GetInt32(0), FormeLigne.Texte(r, "BDCCR_ETAT_BODACC"), FormeLigne.Texte(r, "BDCCR_TYPE_BODACC"));
+            (id, etat, type) = (r.GetInt32(0), FormeLigne.Texte(r, "Etat"), FormeLigne.Texte(r, "TypeAnnonce"));
         }
         var dila = codeEdi == CodeDila;
         if (avis.SelectSingleNode("avisRejete") is { } rejet)
@@ -192,10 +192,10 @@ public static class RetoursBodacc
             // La DILA remplace les motifs et vide le bordereau ; la Polynésie n'écrit que les motifs reçus.
             await EcrireAsync(geste, id, dila
                 ? """
-                  BDCCR_ETAT_BODACC = '9', BDCCR_MOTIF_REJET_BODACC_1 = @m1, BDCCR_MOTIF_REJET_BODACC_2 = @m2, BDCCR_COMMENTAIRE = @c, BDCCR_NUM_BORDEREAU = NULL,
-                  BDCCR_IDENTIFIANT_REEMISSION = ISNULL(@r, BDCCR_IDENTIFIANT_REEMISSION)
+                  Etat = '9', MotifRejet1 = @m1, MotifRejet2 = @m2, Commentaire = @c, NumeroBordereau = NULL,
+                  IdentifiantReemission = ISNULL(@r, IdentifiantReemission)
                   """
-                : "BDCCR_ETAT_BODACC = '9', BDCCR_MOTIF_REJET_BODACC_1 = ISNULL(@m1, BDCCR_MOTIF_REJET_BODACC_1), BDCCR_MOTIF_REJET_BODACC_2 = ISNULL(@m2, BDCCR_MOTIF_REJET_BODACC_2)",
+                : "Etat = '9', MotifRejet1 = ISNULL(@m1, MotifRejet1), MotifRejet2 = ISNULL(@m2, MotifRejet2)",
                 ct, ("@m1", motifs.ElementAtOrDefault(0)), ("@m2", motifs.ElementAtOrDefault(1)), ("@c", Vide(Texte(rejet, "commentairesRejet"))), ("@r", Vide(Texte(avis, "identifiantReemission"))));
             return (null, null);
         }
@@ -203,17 +203,22 @@ public static class RetoursBodacc
 
         var qualite = dila ? Texte(p, "controleQualite") : null;
         await EcrireAsync(geste, id, """
-            BDCCR_ETAT_BODACC = @etat, BDCCR_NUM_PARUTION = @parution, BDCCR_DATE_PUBLICITE = @le, BDCCR_NUMERO_ANNONCE = @annonce, BDCCR_NUM_FACTURE = @facture,
-            BDCCR_DATE_FACTURE = @factureLe, BDCCR_MONTANT_FACTURE = @montant, BDCCR_DEVISE_FACTURE = @devise, BDCCR_URL_ANNONCE = ISNULL(@url, BDCCR_URL_ANNONCE)
+            Etat = @etat, NumeroParution = @parution, DatePublication = @le, NumeroAnnonce = @annonce, NumeroFacture = @facture,
+            DateFacture = @factureLe, MontantFacture = @montant, DeviseFacture = @devise, Url = ISNULL(@url, Url)
             """ + (dila ? """
-            , BDCCR_IDENTIFIANT_REEMISSION = NULL, BDCCR_INFOG_ETAT = '1', BDCCR_CONTROLE_QUALITE = CASE WHEN @aQualite = 1 THEN @qualite ELSE BDCCR_CONTROLE_QUALITE END,
-            BDCCR_CONTROLE_QUALITE_VERIFIE = CASE WHEN @aQualite = 1 THEN 0 ELSE BDCCR_CONTROLE_QUALITE_VERIFIE END
+            , IdentifiantReemission = NULL, ControleQualite = CASE WHEN @aQualite = 1 THEN @qualite ELSE ControleQualite END,
+            EstControleVerifie = CASE WHEN @aQualite = 1 THEN 0 ELSE EstControleVerifie END
             """ : ""), ct,
             ("@etat", dila && etat == "4" ? "10" : "5"), ("@parution", Obligatoire(p, "numeroParution")), ("@le", Jour(Obligatoire(p, "dateParution"))),
             ("@annonce", int.Parse(Obligatoire(p, "numeroAnnonce"), NumberStyles.Integer, CultureInfo.InvariantCulture)), ("@facture", Vide(Obligatoire(p, "numeroFacture"))),
             ("@factureLe", Jour(Obligatoire(p, "dateFacture"))), ("@montant", double.Parse(Obligatoire(p, "montantFacture"), NumberStyles.Float, CultureInfo.InvariantCulture)),
             ("@devise", Obligatoire(p, "deviseFacture")), ("@url", Vide(Texte(p, "URL"))), ("@aQualite", qualite is null ? 0 : 1), ("@qualite", Vide(FluxEntrants.Couper(qualite, 250))));
         if (!dila) return (null, null);
+        // L'annonce publiee est a envoyer a Infogreffe, meme si elle y est deja partie.
+        await geste.EcrireAsync("""
+            UPDATE edi.Transmission SET Etat = N'AEnvoyer' WHERE IdAnnonce = @id AND Partenaire = N'Infogreffe';
+            IF @@ROWCOUNT = 0 INSERT INTO edi.Transmission (Partenaire, IdAnnonce, Etat) VALUES (N'Infogreffe', @id, N'AEnvoyer');
+            """, ct, new SqlParameter("@id", id));
 
         // L'action du registre de l'annonce (Bodacc._LoadActionRCS), son dossier ou son non-inscrit.
         Publiee? publiee = null;
@@ -228,7 +233,7 @@ public static class RetoursBodacc
                 sansSiren = r.GetInt32(4) == 1;
             }
         if (publiee?.Dossier is not null)
-            await geste.EcrireAsync("UPDATE v2.BODACC SET BDCCR_ETAT_BODACC = @e WHERE BDCCR_ETAT_BODACC = '12' AND BDCCR_ID_BDCRC_AP = @id", ct,
+            await geste.EcrireAsync("UPDATE edi.Annonce SET Etat = @e WHERE Etat = '12' AND IdAvisPrealable = @id", ct,
                 new SqlParameter("@e", SqlDbType.VarChar, 2) { Value = sansSiren ? "7" : "8" }, new SqlParameter("@id", id));
         var urgente = type == "A0107" || type.StartsWith("A000", StringComparison.Ordinal);
         return (null, urgente && etat is not ("5" or "10") ? publiee : null);
@@ -239,7 +244,7 @@ public static class RetoursBodacc
     private static async Task EcrireAsync(GesteEnCours geste, int id, string champs, CancellationToken ct, params (string Nom, object? Valeur)[] p)
     {
         var ps = p.Select(x => x.Valeur is null or string ? new SqlParameter(x.Nom, SqlDbType.VarChar, -1) { Value = x.Valeur ?? DBNull.Value } : new SqlParameter(x.Nom, x.Valeur)).Append(new SqlParameter("@id", id));
-        await geste.EcrireAsync($"UPDATE v2.BODACC SET {champs} WHERE BDCCR_ID_BDCRC = @id", ct, [.. ps]);
+        await geste.EcrireAsync($"UPDATE edi.Annonce SET {champs} WHERE Id = @id", ct, [.. ps]);
     }
 
     /// <summary>_CreerDemandesEdition : la liste du jour (LBODCP), puis un certificat par annonce (BODCP). Tout est différé, dans le lot ouvert de la file des certificats.</summary>

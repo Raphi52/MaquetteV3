@@ -125,9 +125,9 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
         {
             Pli? pli = null;
             await using (var r = await geste.LireAsync("""
-                SELECT l.LRARI_NUM_LRAR, l.LRARI_TYPE_DATE, l.LRARI_DATE_RECEPTION FROM v2.LRAR_INFOS AS l
-                WHERE l.LRARI_NUM_LRAR = @n AND l.LRARI_TYPE IN ('LRAR', 'LR')
-                  AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_NUM_LRAR = l.LRARI_NUM_LRAR)
+                SELECT l.Numero AS LRARI_NUM_LRAR, l.TypeRetour AS LRARI_TYPE_DATE, l.DateRetour AS LRARI_DATE_RECEPTION FROM edi.LettreRecommandee AS l
+                WHERE l.Numero = @n AND l.TypeLettre IN ('LRAR', 'LR')
+                  AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_NUM_LRAR = l.Numero)
                 """, ct, new SqlParameter("@n", n)))
                 if (await r.ReadAsync(ct))
                     pli = new Pli(FormeLigne.Texte(r, "LRARI_NUM_LRAR"), FormeLigne.Texte(r, "LRARI_TYPE_DATE"), FormeLigne.DateDe(r, "LRARI_DATE_RECEPTION"));
@@ -162,7 +162,7 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
         var instancesValidees = new HashSet<int>();
         foreach (var p in plis)
         {
-            await geste.EcrireAsync("UPDATE v2.LRAR_INFOS SET LRARI_TYPE_DATE = @c, LRARI_DATE_RECEPTION = @d WHERE LRARI_NUM_LRAR = @n", ct,
+            await geste.EcrireAsync("UPDATE edi.LettreRecommandee SET TypeRetour = @c, DateRetour = @d WHERE Numero = @n AND TypeLettre IS NOT NULL", ct,
                 new SqlParameter("@c", code), new SqlParameter("@d", (object?)date ?? DBNull.Value), new SqlParameter("@n", p.Numero));
             var remises = 0;
             if (!aGerer)
@@ -245,8 +245,8 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
         // Les AUTRES plis LRAR du meme evenement (GetDemandeEditionByValeurIdSource, EVT_PROC, numero de LRAR pose), dans l'ordre.
         var autres = new List<(string Numero, string? Modalite)>();
         await using (var r = await geste.LireAsync("""
-            SELECT de.DMNED_NUM_LRAR, l.LRARI_TYPE_DATE FROM v2.DEMANDE_EDITION AS de
-            LEFT JOIN v2.LRAR_INFOS AS l ON l.LRARI_NUM_LRAR = de.DMNED_NUM_LRAR
+            SELECT de.DMNED_NUM_LRAR, l.TypeRetour AS LRARI_TYPE_DATE FROM v2.DEMANDE_EDITION AS de
+            LEFT JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR AND l.TypeLettre IS NOT NULL
             WHERE de.DMNED_VALEUR_ID_SOURCE = @s AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' AND de.DMNED_NUM_LRAR IS NOT NULL
               AND de.DMNED_NUM_LRAR <> @n
             ORDER BY de.DMNED_ID_DMNED
@@ -311,7 +311,7 @@ internal sealed class EcrivainRetoursLrar : IEcrivainEcran
     private static async Task<Dictionary<string, (string Libelle, bool AGerer)>> ParametresAsync(GesteEnCours geste, CancellationToken ct)
     {
         var parCode = new Dictionary<string, (string, bool)>(StringComparer.Ordinal);
-        await using var r = await geste.LireAsync("SELECT PRMLI_CODE, PRMLI_LIBELLE, PRMLI_A_GERER FROM v2.PARAM_LRAR_INFOS", ct);
+        await using var r = await geste.LireAsync("SELECT Code AS PRMLI_CODE, Libelle AS PRMLI_LIBELLE, EstAGerer AS PRMLI_A_GERER FROM edi.TypeRetourRecommande WHERE EstActif = 1", ct);
         while (await r.ReadAsync(ct)) parCode[FormeLigne.Texte(r, "PRMLI_CODE")] = (FormeLigne.Texte(r, "PRMLI_LIBELLE"), r.GetBoolean(2));
         return parCode;
     }

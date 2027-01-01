@@ -181,11 +181,11 @@ internal sealed class BancAlertes(Action<bool, string> exiger, string racine, st
             exiger(reste[32] is null && rates.SequenceEqual([32]) && reste.Where(c => c.Key != 32).All(c => c.Value == Attendus[c.Key]),
                 $"alertes : {quoi} n'a pas de compte, les {reste.Count - 1} autres si ({chrono.Elapsed.TotalSeconds:0.0} s)");
         }
-        await ExecuterAsync(cn, "EXEC sp_rename 'v2.KBIS_XML', 'KBIS_AILLEURS';");
+        await ExecuterAsync(cn, "EXEC sp_rename 'edi.KbisTransmis', 'KbisAilleurs';");
         await SansKbis("celle dont la table manque");
-        await ExecuterAsync(cn, "EXEC sp_rename 'v2.KBIS_AILLEURS', 'KBIS_XML';");
+        await ExecuterAsync(cn, "EXEC sp_rename 'edi.KbisAilleurs', 'KbisTransmis';");
         await using var occupe = await OuvrirAsync(b.Connexion);
-        await ExecuterAsync(occupe, "BEGIN TRANSACTION; ALTER TABLE v2.KBIS_XML ADD Occupee int NULL;");
+        await ExecuterAsync(occupe, "BEGIN TRANSACTION; ALTER TABLE edi.KbisTransmis ADD Occupee int NULL;");
         await SansKbis("celle que la base fait attendre");
         await ExecuterAsync(occupe, "ROLLBACK;");
     }

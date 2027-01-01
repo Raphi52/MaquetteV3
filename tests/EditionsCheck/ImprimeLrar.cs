@@ -340,7 +340,7 @@ internal static partial class Programme
 
     private static async Task<int> LignesLrarAsync(SqlConnection v3, string numero)
     {
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM v2.LRAR_INFOS WHERE LRARI_NUM_LRAR=@n", v3);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM edi.LettreRecommandee WHERE Numero=@n", v3);
         cmd.Parameters.AddWithValue("@n", numero);
         return (int)(await cmd.ExecuteScalarAsync())!;
     }

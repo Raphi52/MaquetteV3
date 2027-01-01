@@ -186,7 +186,7 @@ public sealed class InpiRetours(CatalogueGreffes catalogue, BaseRig commune, Jou
                         {
                             var motif = rejets.GetValueOrDefault(e.Flux);
                             await EcrireAsync(greffe, tx, e, code == CodeAr ? Recu : motif is null ? ValidePlateforme : RejetePlateforme,
-                                code == CodeAr ? "ITDI_DATE_AR = @le" : "ITDI_DATE_CT = @le, ITDI_MOTIF_REJET = @motif", le, motif ?? "", toujours: true, ct);
+                                code == CodeAr ? "AccuseeLe = @le" : "ControleeLe = @le, MotifRejet = NULLIF(@motif, N'')", le, motif ?? "", toujours: true, ct);
                         }
                     }
                     await tx.CommitAsync(ct);
@@ -232,9 +232,10 @@ public sealed class InpiRetours(CatalogueGreffes catalogue, BaseRig commune, Jou
     {
         var table = e.Inscription ? "rcs.InscriptionRegistre" : "rcs.ActeDepose";
         await using var cmd = new SqlCommand($"""
-            UPDATE v2.INPI_TRANS_DEPOT_IMR SET {dates} WHERE ITDI_ID_ITDI = @t;
+            UPDATE edi.Transmission SET {dates} WHERE Id = @t AND Partenaire = N'Inpi';
             IF @@ROWCOUNT = 0 THROW 50001, 'transmission introuvable', 1;
-            UPDATE a SET EtatInpi = @etat FROM {table} a WHERE a.Id = @a AND (@toujours = 1 OR EXISTS (SELECT 1 FROM v2.INPI_TRANS_DEPOT_IMR t WHERE t.ITDI_ID_ITDI = @t AND t.ITDI_IS_LAST = 1));
+            UPDATE edi.Transmission SET Etat = CASE WHEN RejeteeLe IS NOT NULL OR MotifRejet IS NOT NULL THEN N'Rejetee' WHEN AccepteeLe IS NOT NULL THEN N'Acceptee' ELSE N'Envoyee' END WHERE Id = @t;
+            UPDATE a SET EtatInpi = @etat FROM {table} a WHERE a.Id = @a AND (@toujours = 1 OR EXISTS (SELECT 1 FROM edi.Transmission t WHERE t.Id = @t AND t.EstDerniere = 1));
             SELECT COUNT(*) FROM {table} WHERE Id = @a;
             """, greffe, tx);
         cmd.Parameters.AddWithValue("@t", e.Transmission);
@@ -288,10 +289,10 @@ public sealed class InpiRetours(CatalogueGreffes catalogue, BaseRig commune, Jou
             var code = T(e, "codeEtatTraitement");
             var (etat, colonne) = code switch
             {
-                "ENVOI_INPI" => (Envoye, "ITDI_INPI_DATE_ENVOI"), "RECU_INPI" => (Recu, "ITDI_INPI_DATE_RECU"), "INTGR_INPI" => (Valide, "ITDI_INPI_DATE_INTGR"), "ANO_INPI" => (Rejete, "ITDI_INPI_DATE_REJET"),
+                "ENVOI_INPI" => (Envoye, "RemiseLe"), "RECU_INPI" => (Recu, "RecueLe"), "INTGR_INPI" => (Valide, "AccepteeLe"), "ANO_INPI" => (Rejete, "RejeteeLe"),
                 _ => throw new InvalidDataException($"L'état de traitement reçu {code} n'est pas géré dans les réponses ETDOC des actes et bilans.")
             };
-            await EcrireAsync(greffe, tx, envoi with { Acte = flux.RigId ?? envoi.Acte }, etat, colonne + " = @le, ITDI_MOTIF_REJET = @motif", DateTime.Parse(T(e, "dateEtat"), CultureInfo.InvariantCulture),
+            await EcrireAsync(greffe, tx, envoi with { Acte = flux.RigId ?? envoi.Acte }, etat, colonne + " = @le, MotifRejet = NULLIF(@motif, N'')", DateTime.Parse(T(e, "dateEtat"), CultureInfo.InvariantCulture),
                 etat == Rejete ? T(e, "libelleComplementaireEtatTraitement") : null, toujours: false, ct);
         }
     }

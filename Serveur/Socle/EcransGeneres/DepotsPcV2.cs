@@ -425,25 +425,17 @@ internal static partial class DepotsPcV2
             return (null, IssueGeste.Refuser(motif, [IssueGeste.Champ(etape, champCode, motif)]));
         }
 
-        var types = await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct);
-        var edi = await EditionsV2.ColonnesAsync(geste, "v2.CODE_EDI_BODACC_JUDICIAIRE", ct);
-        string T(string nom) => types.Contains(nom) ? $"t.{nom}" : $"CAST(NULL AS varchar(1)) AS {nom}";
-        var avecTarif = types.Contains("R_TYPEBODACC_TARIF_EN_COURS");
-        var avecEdi = edi.Contains("CEBJU_LIBELLE");
         string masque = "", famille = "", nature = "";
         (double Cout, string Monnaie, string Tarif)? tarif = null;
         await using (var r = await geste.LireAsync($"""
-            SELECT {T("R_TYPEBODACC_TEXTE_JUGEMENT")},
-                   {(avecTarif ? "ct.Code AS Tarif, CONVERT(float, ct.Montant) AS Montant, ct.Monnaie" : "CAST(NULL AS nvarchar(1)) AS Tarif, CAST(NULL AS float) AS Montant, CAST(NULL AS nvarchar(3)) AS Monnaie")},
-                   {(avecEdi && types.Contains("R_TYPEBODACC_FAMILLE_JUGEMENT") ? "(SELECT TOP (1) e.CEBJU_LIBELLE FROM v2.CODE_EDI_BODACC_JUDICIAIRE AS e WHERE e.CEBJU_CODE = t.R_TYPEBODACC_FAMILLE_JUGEMENT)" : "CAST(NULL AS varchar(1))")} AS Famille,
-                   {(avecEdi && types.Contains("R_TYPEBODACC_NATURE_JUGEMENT") ? "(SELECT TOP (1) e.CEBJU_LIBELLE FROM v2.CODE_EDI_BODACC_JUDICIAIRE AS e WHERE e.CEBJU_CODE = t.R_TYPEBODACC_NATURE_JUGEMENT)" : "CAST(NULL AS varchar(1))")} AS Nature
-            FROM v2.TYPE_BODACC AS t
-            {(avecTarif ? "LEFT JOIN fac.TarifBodacc AS ct ON ct.Code = t.R_TYPEBODACC_TARIF_EN_COURS" : "")}
-            WHERE t.R_TYPEBODACC_VALEUR = @t
+            SELECT t.TexteJugement, ct.Code AS Tarif, CONVERT(float, ct.Montant) AS Montant, ct.Monnaie,
+                   {AnnoncesEdi.Jugement(Import.Annonces.Bodacc, "t", "FamilleJugement")} AS Famille, {AnnoncesEdi.Jugement(Import.Annonces.Bodacc, "t", "NatureJugement")} AS Nature
+            FROM edi.TypeAnnonce AS t LEFT JOIN fac.TarifBodacc AS ct ON ct.Code = t.CodeTarif
+            WHERE t.Support = N'Bodacc' AND t.Code = @t
             """, ct, new SqlParameter("@t", code.TypeBodacc)))
             if (await r.ReadAsync(ct))
             {
-                masque = r["R_TYPEBODACC_TEXTE_JUGEMENT"] as string ?? "";
+                masque = r["TexteJugement"] as string ?? "";
                 famille = r["Famille"] as string ?? "";
                 nature = r["Nature"] as string ?? "";
                 if (r["Montant"] is double montant && r["Tarif"] is string valeur)
@@ -519,7 +511,7 @@ internal static partial class DepotsPcV2
     }
 
     /// <summary>
-    /// ECRIT l'annonce preparee sur l'evenement du depot <paramref name="d"/> : la ligne v2.BODACC « a envoyer » que le flux BODACC de RIG v2
+    /// ECRIT l'annonce preparee sur l'evenement du depot <paramref name="d"/> : la ligne edi.Annonce « a envoyer » que le flux BODACC de RIG v2
     /// reprend (bordereau, envoi ; la V3 n'appelle aucun service). Date d'envoi : la date de l'evenement si elle est a venir, sinon le jour
     /// (OPE_BODACC.cs:176-182) ; en masse (DEPPCM), le jour (:186-190). Identifiant client = code greffe + numero de PC + numero source
     /// (PreparerSauvegarde, :688-694). Lu dans RIG_DEV le 03/12/2026 (annonce 743443, 2ETAT de 2025RJ0478) : P0009, texte du masque, envoi le jour,
@@ -536,7 +528,7 @@ internal static partial class DepotsPcV2
     /// </summary>
     internal static async Task<int> EcrireAnnonceEvenementAsync(GesteEnCours geste, AnnoncePc a, Pc pc, int idEvenement, DateTime date, bool masse, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Annonce", ct);
         var source = Guid.NewGuid().ToString().ToUpperInvariant();
         var jour = geste.Maintenant.Date;
         var xml = new System.Xml.XmlDocument();
@@ -544,14 +536,14 @@ internal static partial class DepotsPcV2
         foreach (var (nom, texte) in new[] { ("famille", a.Famille), ("nature", a.Nature), ("date", date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
                                              ("complementJugement", a.Texte) })
             racine.AppendChild(xml.CreateElement(nom))!.InnerText = texte;
-        return await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
+        return await geste.InsererAsync("edi.Annonce", "Id", new Dictionary<string, object?>
         {
-            ["BDCCR_ID_EVNPR"] = idEvenement, ["BDCCR_TYPE_BODACC"] = a.Type, ["BDCCR_TEXTE_BODACC"] = a.Texte,
-            ["BDCCR_DATE_ENVOI"] = !masse && date.Date > jour ? date.Date : jour, ["BDCCR_COUT_BODACC"] = a.Cout, ["BDCCR_MONNAIE"] = a.Monnaie,
-            ["BDCCR_TARIF_BO_APPLIQUE"] = a.Tarif, ["BDCCR_ETAT_BODACC"] = BodaccV2.AEnvoyer, ["BDCCR_ETAT_XML"] = "1", ["BDCCR_TYPE_ANNONCE"] = "C",
-            ["BDCCR_NUMERO_SOURCE"] = source, ["BDCCR_IDENTIFIANT_CLIENT"] = a.CodeGreffe is null ? null : a.CodeGreffe + pc.Numero + source,
-            ["BDCCR_FLUX_XML"] = xml.InnerXml, ["BDCCR_DATE_CREA_XML"] = geste.Maintenant, ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
-            ["BDCCR_AP_SUR_NI"] = false, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
+            ["IdEvenement"] = idEvenement, ["TypeAnnonce"] = a.Type, ["Texte"] = a.Texte,
+            ["EnvoyeeLe"] = !masse && date.Date > jour ? date.Date : jour, ["Cout"] = a.Cout, ["Monnaie"] = a.Monnaie,
+            ["CodeTarif"] = a.Tarif, ["Etat"] = BodaccV2.AEnvoyer, ["EtatXml"] = "1", ["NatureAnnonce"] = "C",
+            ["GuidDocument"] = source, ["IdentifiantClient"] = a.CodeGreffe is null ? null : a.CodeGreffe + pc.Numero + source,
+            ["FluxXml"] = xml.InnerXml, ["XmlCreeLe"] = geste.Maintenant, ["EstAvisPrealable"] = false, ["EstElectronique"] = false,
+            ["EstAvisSurNonInscrit"] = false, ["EstControleVerifie"] = false,
         }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
     }
 
@@ -681,19 +673,16 @@ internal static partial class DepotsPcV2
     /// <summary>Le champ du code de l'evenement qui porte le type JAL refuse (le code passe en rouge, comme le Verifier d'OPE_PUBLICITE sur ultCBTypeJAL).</summary>
     internal const string ChampCodeJal = "Code de l'événement";
 
-    /// <summary>Le type JAL <paramref name="type"/> (v2.TYPE_JAL) : son masque du texte et ses codes EDI (v2.CODE_EDI_JAL_JUDICIAIRE, CEJJU_LIBELLE) ; null si absent.</summary>
+    /// <summary>Le type JAL <paramref name="type"/> (edi.TypeAnnonce) : son masque du texte et ses codes EDI (edi.EquivalenceCode, CEJJU_LIBELLE) ; null si absent.</summary>
     private static async Task<TypeJalLu?> TypeJalAsync(GesteEnCours geste, string type, CancellationToken ct)
     {
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.TYPE_JAL", ct)).Count == 0) return null;
-        var avecEdi = (await EditionsV2.ColonnesAsync(geste, "v2.CODE_EDI_JAL_JUDICIAIRE", ct)).Contains("CEJJU_LIBELLE");
         await using var r = await geste.LireAsync($"""
-            SELECT t.R_TYPEJAL_TEXTE_JUGEMENT,
-                   {(avecEdi ? "(SELECT TOP (1) e.CEJJU_LIBELLE FROM v2.CODE_EDI_JAL_JUDICIAIRE AS e WHERE e.CEJJU_CODE = t.R_TYPEJAL_FAMILLE_JUGEMENT)" : "CAST(NULL AS varchar(1))")} AS Famille,
-                   {(avecEdi ? "(SELECT TOP (1) e.CEJJU_LIBELLE FROM v2.CODE_EDI_JAL_JUDICIAIRE AS e WHERE e.CEJJU_CODE = t.R_TYPEJAL_NATURE_JUGEMENT)" : "CAST(NULL AS varchar(1))")} AS Nature
-            FROM v2.TYPE_JAL AS t WHERE t.R_TYPEJAL_VALEUR = @t
+            SELECT t.TexteJugement,
+                   {AnnoncesEdi.Jugement(Import.Annonces.Journal, "t", "FamilleJugement")} AS Famille, {AnnoncesEdi.Jugement(Import.Annonces.Journal, "t", "NatureJugement")} AS Nature
+            FROM edi.TypeAnnonce AS t WHERE t.Support = N'Journal' AND t.Code = @t
             """, ct, new SqlParameter("@t", type));
         if (!await r.ReadAsync(ct)) return null;
-        return new TypeJalLu(FormeLigne.Texte(r, "R_TYPEJAL_TEXTE_JUGEMENT"), FormeLigne.Texte(r, "Famille").Trim(), FormeLigne.Texte(r, "Nature").Trim());
+        return new TypeJalLu(FormeLigne.Texte(r, "TexteJugement"), FormeLigne.Texte(r, "Famille").Trim(), FormeLigne.Texte(r, "Nature").Trim());
     }
 
     /// <summary>La date de cessation des paiements de la PC (la balise DATECP du texte JAL comme du BODACC) ; null sans la colonne ou la ligne.</summary>
@@ -720,22 +709,22 @@ internal static partial class DepotsPcV2
         return xml.InnerXml;
     }
 
-    /// <summary>ECRIT la publicite JAL preparee sur l'evenement du depot <paramref name="d"/> : la ligne v2.PUBLICITE (PBLCT_ID_EVNPR), comme
+    /// <summary>ECRIT la publicite JAL preparee sur l'evenement du depot <paramref name="d"/> : la ligne edi.Annonce (PBLCT_ID_EVNPR), comme
     /// OPE_PUBLICITE l'enregistre (PreparerSauvegarde, :800-895) : etat « 1 », etat XML « 1 », identifiant client = code greffe + numero de PC
     /// + source (:824), le flux XML, la date d'envoi. Rend l'id de la publicite.</summary>
     internal static async Task<int> EcrirePubliciteJalAsync(GesteEnCours geste, PubliciteJal p, Pc pc, DepotEcrit d, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Annonce", ct);
         var source = Guid.NewGuid().ToString().ToUpperInvariant();
-        return await geste.InsererAsync("v2.PUBLICITE", "PBLCT_ID_PBLCT", new Dictionary<string, object?>
+        return await geste.InsererAsync("edi.Annonce", "Id", new Dictionary<string, object?>
         {
-            ["PBLCT_ID_EVNPR"] = d.IdEvenement, ["PBLCT_TYPE_PUBLICITE"] = p.TypePublicite, ["PBLCT_TYPE_JAL"] = p.TypeJal,
-            ["PBLCT_TYPE_ANNONCE"] = "C", ["PBLCT_DESTINATAIRE"] = p.Journal, ["PBLCT_DATE_ENVOI"] = p.DateEnvoi,
-            ["PBLCT_ETAT_PUBLICITE"] = "1", ["PBLCT_ETAT_XML"] = p.FluxXml is null ? null : "1", ["PBLCT_TEXTE_JAL"] = string.IsNullOrEmpty(p.Texte) ? null : p.Texte,
-            ["PBLCT_NUMERO_SOURCE"] = source, ["PBLCT_IDENTIFIANT_CLIENT"] = p.CodeGreffe is null ? null : p.CodeGreffe + pc.Numero + source,
-            ["PBLCT_FLUX_XML"] = p.FluxXml, ["PBLCT_DATE_CREA_XML"] = p.FluxXml is null ? null : geste.Maintenant,
+            ["IdEvenement"] = d.IdEvenement, ["Support"] = "Journal", ["TypeAnnonce"] = p.TypeJal,
+            ["NatureAnnonce"] = "C", ["Journal"] = p.Journal, ["EnvoyeeLe"] = p.DateEnvoi,
+            ["Etat"] = "1", ["EtatXml"] = p.FluxXml is null ? null : "1", ["Texte"] = string.IsNullOrEmpty(p.Texte) ? null : p.Texte,
+            ["GuidDocument"] = source, ["IdentifiantClient"] = p.CodeGreffe is null ? null : p.CodeGreffe + pc.Numero + source,
+            ["FluxXml"] = p.FluxXml, ["XmlCreeLe"] = p.FluxXml is null ? null : geste.Maintenant,
             // PBLCT_CODE_GREFFE reste vide : RIG_DEV le laisse NULL sur ses publicites (Q4 du 08/12/2026, lu par le chef).
-            ["PBLCT_PUBLICITE_EXTERIEURE"] = false, ["PBLCT_GREFFE_EXTERIEUR"] = false, ["PBLCT_NUM_ORDRE"] = 1,
+            ["EstExterieure"] = false, ["EstGreffeExterieur"] = false, ["NumeroOrdre"] = 1,
         }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
     }
 

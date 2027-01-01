@@ -69,18 +69,15 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
     // Bloc : 0 documents transmis, 1 demandes recues (l'ordre d'affichage, et le groupe de la ligne).
     private const string Requete = """
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
-        FROM (SELECT 0 AS Bloc, t.TDE_ID_TDE AS Identifiant, t.TDE_NUMEROS_ENVOI AS Numero, t.TDE_NUM_AFFAIRE AS Affaire,
-                     t.TDE_DATE_ENVOI AS DateEnvoi, t.TDE_DATE_SES_AR AS DateAccuse, t.TDE_DATE_CR AS DateCompteRendu,
-                     t.TDE_ETAT AS Etat, LEFT(t.TDE_ERREUR_SES, 160) AS Erreur, p.DMNED_LIBELLE_DOCUMENT AS Document,
+        FROM (SELECT 0 AS Bloc, t.Id AS Identifiant, t.NumeroEnvoi AS Numero, t.NumeroAffaire AS Affaire,
+                     t.EnvoyeLe AS DateEnvoi, t.AccuseLe AS DateAccuse, t.CompteRenduLe AS DateCompteRendu,
+                     t.Etat AS Etat, LEFT(t.Erreur, 160) AS Erreur, p.DMNED_LIBELLE_DOCUMENT AS Document,
                      p.DMNED_DESIGNATION_DESTINATAIRE AS Destinataire, p.DMNED_DATE_CREATION AS DateTri,
                      CAST(NULL AS varchar(20)) AS Formalite
-              FROM v2.TRIBUNAL_DIGITAL_ENVOI AS t
+              FROM edi.EnvoiTribunalDigital AS t
               CROSS APPLY (SELECT TOP (1) de.DMNED_LIBELLE_DOCUMENT, de.DMNED_DESIGNATION_DESTINATAIRE, de.DMNED_DATE_CREATION
-                           FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL AS x
-                           JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED = x.DETD_ID_DMNED
-                           WHERE x.DETD_ID_TDE = t.TDE_ID_TDE
-                           ORDER BY x.DETD_ID_DETD) AS p
-              WHERE t.TDE_DATE_ENVOI >= @debut AND t.TDE_DATE_ENVOI < @finExclue /*envoi*/
+                           FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED = t.IdEdition) AS p
+              WHERE t.EnvoyeLe >= @debut AND t.EnvoyeLe < @finExclue /*envoi*/
               UNION ALL
               SELECT 1, c.DTDCREFO_ID_DTDCREFO, c.DTDCREFO_NUM_CREFO, c.DTDCREFO_NUM_AFFAIRE, NULL, NULL, NULL, c.DTDCREFO_ETAT_TRAITEMENT_RIG,
                      LEFT(c.DTDCREFO_ERREUR_SES, 160), NULL, NULL, c.DTDCREFO_DATE_CREATION, c.DTDCREFO_TYPE_FORMALITE
@@ -131,13 +128,13 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
         if (fin is not null) demande += " AND c.DTDCREFO_DATE_CREATION < @finExclue";
         if (recherche.Critere(CritereRole) is { } role)
         {
-            envoi += " AND REPLACE(t.TDE_NUM_AFFAIRE, ' ', '') LIKE @role";
+            envoi += " AND REPLACE(t.NumeroAffaire, ' ', '') LIKE @role";
             demande += " AND REPLACE(c.DTDCREFO_NUM_AFFAIRE, ' ', '') LIKE @role";
             parametres.Add(new SqlParameter("@role", FormeLigne.Contient(CriteresConsultation.Numero(role))));
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            envoi += " AND (t.TDE_NUMEROS_ENVOI LIKE @texte OR t.TDE_NUM_AFFAIRE LIKE @texte OR p.DMNED_LIBELLE_DOCUMENT LIKE @texte)";
+            envoi += " AND (t.NumeroEnvoi LIKE @texte OR t.NumeroAffaire LIKE @texte OR p.DMNED_LIBELLE_DOCUMENT LIKE @texte)";
             demande += " AND (c.DTDCREFO_NUM_CREFO LIKE @texte OR c.DTDCREFO_NUM_AFFAIRE LIKE @texte)";
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }
@@ -153,14 +150,12 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
                           ChampDemande = "Demande", ChampFormalite = "Type de formalité", ChampRecue = "Reçue le", ChampErreur = "Erreur";
 
     private const string FicheEnvoi = """
-        SELECT t.TDE_ID_TDE, t.TDE_NUMEROS_ENVOI, t.TDE_NUM_AFFAIRE, t.TDE_DATE_ENVOI, t.TDE_DATE_CR, t.TDE_ETAT, t.TDE_ERREUR_SES,
+        SELECT t.Id, t.NumeroEnvoi, t.NumeroAffaire, t.EnvoyeLe, t.CompteRenduLe, t.Etat, t.Erreur,
                p.DMNED_LIBELLE_DOCUMENT, p.DMNED_DESIGNATION_DESTINATAIRE
-        FROM v2.TRIBUNAL_DIGITAL_ENVOI AS t
+        FROM edi.EnvoiTribunalDigital AS t
         OUTER APPLY (SELECT TOP (1) de.DMNED_LIBELLE_DOCUMENT, de.DMNED_DESIGNATION_DESTINATAIRE
-                     FROM v2.DEMANDE_EDITION_TRIBUNAL_DIGITAL AS x
-                     JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED = x.DETD_ID_DMNED
-                     WHERE x.DETD_ID_TDE = t.TDE_ID_TDE ORDER BY x.DETD_ID_DETD) AS p
-        WHERE t.TDE_ID_TDE = @id
+                     FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED = t.IdEdition) AS p
+        WHERE t.Id = @id
         """;
 
     private const string FicheDemande = """
@@ -177,18 +172,18 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
         if (!await r.ReadAsync(ct)) return null;
         if (envoi)
         {
-            var numero = FormeLigne.Texte(r, "TDE_NUMEROS_ENVOI");
+            var numero = FormeLigne.Texte(r, "NumeroEnvoi");
             var compteRendu = FormeLigne.Joindre(
-                FormeLigne.DateDe(r, "TDE_DATE_CR") is { } cr ? $"le {FormeLigne.Date(cr)}" : "en attente",
-                FormeLigne.Texte(r, "TDE_ETAT") == "4" ? "OK" : null, PremiereLigne(FormeLigne.Texte(r, "TDE_ERREUR_SES")));
+                FormeLigne.DateDe(r, "CompteRenduLe") is { } cr ? $"le {FormeLigne.Date(cr)}" : "en attente",
+                FormeLigne.Texte(r, "Etat") == "4" ? "OK" : null, PremiereLigne(FormeLigne.Texte(r, "Erreur")));
             return new FicheEcran(Procedure, id, numero.Length > 0 ? $"Envoi {numero}" : $"Envoi n° {n}",
             [
                 new SectionFiche(SectionEnvoi,
                 [
-                    new(ChampNumeroEnvoi, numero), new(ChampRole, FormeLigne.Texte(r, "TDE_NUM_AFFAIRE")),
+                    new(ChampNumeroEnvoi, numero), new(ChampRole, FormeLigne.Texte(r, "NumeroAffaire")),
                     new(ChampDocument, FormeLigne.Texte(r, "DMNED_LIBELLE_DOCUMENT")),
                     new(ChampDestinataire, FormeLigne.Texte(r, "DMNED_DESIGNATION_DESTINATAIRE")),
-                    new(ChampDateEnvoi, FormeLigne.DateFiche(FormeLigne.DateDe(r, "TDE_DATE_ENVOI"))), new(ChampCompteRendu, compteRendu),
+                    new(ChampDateEnvoi, FormeLigne.DateFiche(FormeLigne.DateDe(r, "EnvoyeLe"))), new(ChampCompteRendu, compteRendu),
                 ]),
             ]);
         }

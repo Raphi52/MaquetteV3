@@ -166,9 +166,9 @@ internal sealed partial class EcrivainModificationRcs
     /// <summary>Le jour où l'avis préalable du dossier a paru au BODACC ; null s'il n'est pas encore revenu.</summary>
     private static async Task<DateTime?> PremierAvisAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.BODACC", "BDCCR_DATE_PUBLICITE", ct) || !await DemandeClotureeV2.ColonneAsync(geste, "v2.BODACC", "BDCCR_BODACC_PREALABLE", ct)) return null;
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "edi.Annonce", "DatePublication", ct) || !await DemandeClotureeV2.ColonneAsync(geste, "edi.Annonce", "EstAvisPrealable", ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) b.BDCCR_DATE_PUBLICITE FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc WHERE a.IdDossier = @d AND b.BDCCR_BODACC_PREALABLE = 1 ORDER BY a.Id DESC
+            SELECT TOP (1) b.DatePublication FROM rcs.Action AS a JOIN edi.Annonce AS b ON b.Id = a.IdAnnonceBodacc WHERE a.IdDossier = @d AND b.EstAvisPrealable = 1 ORDER BY a.Id DESC
             """, ct, new SqlParameter("@d", dossier));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToDateTime(r.GetValue(0), CultureInfo.InvariantCulture).Date : null;
     }

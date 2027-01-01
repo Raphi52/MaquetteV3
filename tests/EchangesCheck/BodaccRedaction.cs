@@ -63,11 +63,11 @@ internal static class BancRedactionBodacc
     private static async Task<Dictionary<int, XElement>> AvisAsync(BaseJetable v3)
     {
         var avis = new Dictionary<int, XElement>();
-        foreach (var l in await B.Lignes(v3.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_FLUX_XML FROM v2.BODACC JOIN v2.BORDEREAU ON BRDRC_ID_BRDRC = BDCCR_ID_BRDRC WHERE BDCCR_ID_EVNPR IS NULL")) avis[(int)l[0]!] = XElement.Parse((string)l[1]!);
+        foreach (var l in await B.Lignes(v3.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_FLUX_XML FROM jeu.AnnonceV2 JOIN jeu.BordereauV2 ON BRDRC_ID_BRDRC = BDCCR_ID_BRDRC WHERE BDCCR_ID_EVNPR IS NULL")) avis[(int)l[0]!] = XElement.Parse((string)l[1]!);
         var parIdentifiant = new Dictionary<string, XElement>();
-        foreach (var l in await B.Lignes(v3.Connexion, "SELECT BRDRC_DONNEES_XML FROM v2.BORDEREAU WHERE BRDRC_TYPE_BODACC = 'A_PCL'"))
+        foreach (var l in await B.Lignes(v3.Connexion, "SELECT BRDRC_DONNEES_XML FROM jeu.BordereauV2 WHERE BRDRC_TYPE_BODACC = 'A_PCL'"))
             foreach (var a in XElement.Parse((string)l[0]!).Elements()) parIdentifiant[(string)a.Element("identifiantClient")!] = a;
-        foreach (var l in await B.Lignes(v3.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_IDENTIFIANT_CLIENT FROM v2.BODACC JOIN v2.BORDEREAU ON BRDRC_ID_BRDRC = BDCCR_ID_BRDRC WHERE BDCCR_ID_EVNPR IS NOT NULL"))
+        foreach (var l in await B.Lignes(v3.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_IDENTIFIANT_CLIENT FROM jeu.AnnonceV2 JOIN jeu.BordereauV2 ON BRDRC_ID_BRDRC = BDCCR_ID_BRDRC WHERE BDCCR_ID_EVNPR IS NOT NULL"))
             avis[(int)l[0]!] = parIdentifiant[(string)l[1]!];
         return avis;
     }
@@ -95,9 +95,9 @@ internal static class BancRedactionBodacc
             INSERT INTO ref.FormeJuridique (Code, Libelle, LibelleExhaustif, FileNumeroGestion) VALUES ('SARL', 'SARL', 'Société à responsabilité limitée', 'B');
             INSERT INTO ref.TypeVoie (Code, Libelle, LibelleDeveloppe) VALUES ('R', 'Rue', 'rue');
             INSERT INTO ref.Pays (Code, Libelle) SELECT 'FRA', 'France' WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = 'FRA');
-            INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_BORDEREAU, R_TYPEBODACC_DOMAINE, R_TYPEBODACC_NATURE_JUGEMENT) VALUES ('A1', 'AU', 'RCS', NULL), ('AP', 'AP', 'RCS', NULL), ('B1', 'B', 'RCS', NULL), ('C1', 'C', 'RCS', NULL), ('C0399', 'C', 'RCS', NULL),
+            INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_BORDEREAU, R_TYPEBODACC_DOMAINE, R_TYPEBODACC_NATURE_JUGEMENT) VALUES ('A1', 'AU', 'RCS', NULL), ('AP', 'AP', 'RCS', NULL), ('B1', 'B', 'RCS', NULL), ('C1', 'C', 'RCS', NULL), ('C0399', 'C', 'RCS', NULL),
                 ('J1', NULL, 'JUD', 'JGT_OUV'), ('JX', NULL, 'JUD', 'JGT_EXT1');
-            INSERT INTO v2.BODACC_CATEGORIE (R_BODACCCATE_VALEUR, R_BODACCCATE_EXHAUSTIF_EDIT, R_BODACCCATE_TYPE_CATEGORIE) VALUES ('V', 'Achat d''un fonds par une personne morale (insertion provisoire)', 'V'), ('DCA', 'Comptes annuels et rapports', NULL);
+            INSERT INTO jeu.CategorieAnnonceV2 (R_BODACCCATE_VALEUR, R_BODACCCATE_EXHAUSTIF_EDIT, R_BODACCCATE_TYPE_CATEGORIE) VALUES ('V', 'Achat d''un fonds par une personne morale (insertion provisoire)', 'V'), ('DCA', 'Comptes annuels et rapports', NULL);
             SET IDENTITY_INSERT rcs.Adresse ON; INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, TypeVoie, NomVoie, CodePostal, Localite, Pays, Cedex, EstInconnue) VALUES (1, '12', 'BIS', 'R', 'DES LILAS', '38000', 'GRENOBLE', 'FRA', '9', 0); SET IDENTITY_INSERT rcs.Adresse OFF;
             SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature, Siren) VALUES (1, N'Morale', '123456789'), (2, N'Physique', '223456789'), (3, N'Morale', '323456789'), (4, N'Physique', NULL), (5, N'Physique', '523456789'); SET IDENTITY_INSERT rcs.Personne OFF;
             SET IDENTITY_INSERT rcs.Identite ON; INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, Denomination, Sigle, FormeJuridique, Patronyme, Prenoms, NomUsage) VALUES
@@ -116,15 +116,11 @@ internal static class BancRedactionBodacc
         async Task Registre(int id, string genre, string type, int? precedente = null, string etat = "1", string statut = "B", int dossier = 1, bool surNonInscrit = false, params string[] citees)
         {
             await B.Sql(v3.Connexion, """
-                SET IDENTITY_INSERT v2.BODACC ON;
-                INSERT INTO v2.BODACC (BDCCR_ID_BDCRC, BDCCR_TYPE_ANNONCE, BDCCR_ETAT_BODACC, BDCCR_TYPE_BODACC, BDCCR_COUT_BODACC, BDCCR_MONNAIE, BDCCR_ID_PREC_BOD, BDCCR_AP_SUR_NI)
+                INSERT INTO jeu.AnnonceV2 (BDCCR_ID_BDCRC, BDCCR_TYPE_ANNONCE, BDCCR_ETAT_BODACC, BDCCR_TYPE_BODACC, BDCCR_COUT_BODACC, BDCCR_MONNAIE, BDCCR_ID_PREC_BOD, BDCCR_AP_SUR_NI)
                     VALUES (@id, @genre, @etat, @type, 87.5, 'EUR', @prec, @ni);
-                SET IDENTITY_INSERT v2.BODACC OFF;
-                SET IDENTITY_INSERT v2.BODACC_RCS_XML ON;
-                INSERT INTO v2.BODACC_RCS_XML (BDCRCX_ID_BDCRCX, BDCRCX_ID_BDCRC, BDCRCX_STATUT_RCS, BDCRCX_DENOMINATION_USAGE, BDCRCX_FORME_JURIDIQUE_UTI, BDCRCX_PATRONYME, BDCRCX_PRENOMS_ETAT_CIVIL, BDCRCX_ID_ADRBS_SP, BDCRCX_ID_ADRBS_EP, BDCRCX_ACTIVITE_DECLAREE,
+                INSERT INTO jeu.AnnonceContenuV2 (BDCRCX_ID_BDCRCX, BDCRCX_ID_BDCRC, BDCRCX_STATUT_RCS, BDCRCX_DENOMINATION_USAGE, BDCRCX_FORME_JURIDIQUE_UTI, BDCRCX_PATRONYME, BDCRCX_PRENOMS_ETAT_CIVIL, BDCRCX_ID_ADRBS_SP, BDCRCX_ID_ADRBS_EP, BDCRCX_ACTIVITE_DECLAREE,
                         BDCRCX_DESCRIPTIF, BDCRCX_ORIGINE_FONDS, BDCRCX_TYPE_ADRESSE, BDCRCX_OPPOSITIONS, BDCRCX_BODACC_CATEGORIE, BDCRCX_VARIABLE, BDCRCX_RADIATION, BDCRCX_DATE_EFFET, BDCRCX_DATE_CLOTURE, BDCRCX_CODE_GREFFE)
                     VALUES (@id, @id, @statut, 'BANC', 'SARL', 'ÉCLAIR', 'JEAN ÉLOI', 1, 1, 'commerce de détail', CASE WHEN @type = 'C0399' THEN 'La société a déposé le rapport.' WHEN @type <> 'C1' THEN 'cession du fonds' END, 'achat', 'Etablissement principal', 'au fonds vendu', CASE WHEN @type = 'C1' THEN 'DCA' ELSE 'V' END, 0, 0, '20260101', '20251231', '3801');
-                SET IDENTITY_INSERT v2.BODACC_RCS_XML OFF;
                 INSERT INTO rcs.Action (IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, IdAnnonceBodacc, CodeProcessus, EtatAction) VALUES (CASE WHEN @ni = 1 THEN NULL ELSE @dossier END, CASE WHEN @ni = 1 THEN @dossier END, 1, 1, @id, 'BANC', '2');
                 """, ("@id", id), ("@genre", genre), ("@etat", etat), ("@type", type), ("@prec", precedente), ("@ni", surNonInscrit), ("@statut", statut), ("@dossier", dossier));
             foreach (var (c, i) in citees.Select((c, i) => (c, i)))
@@ -132,7 +128,7 @@ internal static class BancRedactionBodacc
                 var pm = c[1] == 'M';   // « type|M|SIREN » : une societe ; « type|P| » : une personne non inscrite
                 var p = c.Split('|');
                 await B.Sql(v3.Connexion, """
-                    INSERT INTO v2.BODACC_RCS_XML_DET (BDCRCXD_ID_BDCRCX, BDCRCXD_TYPE_DETAIL, BDCRCXD_ADMINISTRATION, BDCRCXD_PM, BDCRCXD_NON_INSCRIT, BDCRCXD_SIREN, BDCRCXD_CODE_GREFFE, BDCRCXD_STATUT_RCS, BDCRCXD_DENOMINATION_USAGE, BDCRCXD_PATRONYME, BDCRCXD_PRENOMS, BDCRCXD_NOM_USAGE)
+                    INSERT INTO jeu.AnnoncePersonneV2 (BDCRCXD_ID_BDCRCX, BDCRCXD_TYPE_DETAIL, BDCRCXD_ADMINISTRATION, BDCRCXD_PM, BDCRCXD_NON_INSCRIT, BDCRCXD_SIREN, BDCRCXD_CODE_GREFFE, BDCRCXD_STATUT_RCS, BDCRCXD_DENOMINATION_USAGE, BDCRCXD_PATRONYME, BDCRCXD_PRENOMS, BDCRCXD_NOM_USAGE)
                     VALUES (@x, @t, CASE WHEN @t = 'DIRI' THEN 'Gérant : DURAND Paul' END, @pm, CASE WHEN @s IS NULL THEN 1 ELSE 0 END, @s, CASE WHEN @s IS NOT NULL THEN '6901' END, CASE WHEN @s IS NOT NULL THEN CASE WHEN @pm = 1 THEN 'B' ELSE 'A' END END,
                             CASE WHEN @pm = 1 THEN 'CEDANT' END, CASE WHEN @pm = 0 THEN 'MARTIN' END, CASE WHEN @pm = 0 THEN 'Anne Lise' END, CASE WHEN @pm = 0 THEN 'PETIT' END);
                     """, ("@x", id), ("@t", p[0]), ("@pm", p[1] == "M"), ("@s", p[2].Length > 0 ? p[2] : null));
@@ -140,10 +136,8 @@ internal static class BancRedactionBodacc
         }
         // Une annonce parue, que rectificatifs et annulations designent ; une autre, encore sans parution.
         await B.Sql(v3.Connexion, """
-            SET IDENTITY_INSERT v2.BODACC ON;
-            INSERT INTO v2.BODACC (BDCCR_ID_BDCRC, BDCCR_TYPE_ANNONCE, BDCCR_ETAT_BODACC, BDCCR_TYPE_BODACC, BDCCR_NUM_PARUTION, BDCCR_DATE_PUBLICITE, BDCCR_NUMERO_ANNONCE, BDCCR_NUM_BORDEREAU, BDCCR_AP_SUR_NI)
+            INSERT INTO jeu.AnnonceV2 (BDCCR_ID_BDCRC, BDCCR_TYPE_ANNONCE, BDCCR_ETAT_BODACC, BDCCR_TYPE_BODACC, BDCCR_NUM_PARUTION, BDCCR_DATE_PUBLICITE, BDCCR_NUMERO_ANNONCE, BDCCR_NUM_BORDEREAU, BDCCR_AP_SUR_NI)
                 VALUES (1, 'C', '5', 'A1', '20250012', '20250117', 345, 'X', 0), (2, 'C', '2', 'A1', NULL, NULL, NULL, 'X', 0);
-            SET IDENTITY_INSERT v2.BODACC OFF;
             """);
         await Registre(101, "C", "A1", citees: ["DIRI|P|", "PPRO|M|423456789", "PPRO|P|", "PE|P|623456789"]);
         await Registre(102, "C", "AP", statut: "A", dossier: 4, surNonInscrit: true, citees: ["ACQ|P|"]);
@@ -162,10 +156,8 @@ internal static class BancRedactionBodacc
             INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_ID_DSRCS, PRCLL_ID_NINSC, PRCLL_INSCRIT_REGISTRE_METIER, PRCLL_DEPARTEMENT_RM) VALUES (@id, 'PC', @rcs, @ni, CASE WHEN @rm IS NULL THEN 0 ELSE 1 END, @rm);
             INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_DATE) VALUES (@id, @id, '20260110');
             IF @etab = 1 INSERT INTO jeu.EtablissementProcedureV2 (ETBPC_ID_PRCLL, ETBPC_NUM_ORDRE, ETBPC_TYPE_ADRESSE, ETBPC_ID_ADRBS, ETBPC_ENSEIGNE, ETBPC_ACTIVITE) VALUES (@id, 1, 'SPM', 1, 'AUX LILAS', 'Vente/Pose');
-            SET IDENTITY_INSERT v2.BODACC ON;
-            INSERT INTO v2.BODACC (BDCCR_ID_BDCRC, BDCCR_ID_EVNPR, BDCCR_TYPE_ANNONCE, BDCCR_ETAT_BODACC, BDCCR_ETAT_XML, BDCCR_TYPE_BODACC, BDCCR_COUT_BODACC, BDCCR_MONNAIE, BDCCR_ID_PREC_BOD, BDCCR_DATE_ENVOI, BDCCR_IDENTIFIANT_CLIENT, BDCCR_FLUX_XML, BDCCR_AP_SUR_NI)
+            INSERT INTO jeu.AnnonceV2 (BDCCR_ID_BDCRC, BDCCR_ID_EVNPR, BDCCR_TYPE_ANNONCE, BDCCR_ETAT_BODACC, BDCCR_ETAT_XML, BDCCR_TYPE_BODACC, BDCCR_COUT_BODACC, BDCCR_MONNAIE, BDCCR_ID_PREC_BOD, BDCCR_DATE_ENVOI, BDCCR_IDENTIFIANT_CLIENT, BDCCR_FLUX_XML, BDCCR_AP_SUR_NI)
                 VALUES (@id, @id, @genre, @etat, CASE WHEN @etat = '3' THEN '2' ELSE '1' END, @type, 0, 'EUR', @prec, '20260111', CONCAT('3801PC', @id), @jgt, 0);
-            SET IDENTITY_INSERT v2.BODACC OFF;
             """, ("@id", id), ("@genre", genre), ("@rcs", rcs), ("@ni", nonInscrit), ("@type", type), ("@rm", rm), ("@prec", precedente), ("@etat", etat), ("@etab", etablissement),
             ("@jgt", genre == "S" ? "<jugementAnnule><famille>Jugement d'ouverture</famille><nature>Jugement d'ouverture de liquidation judiciaire</nature></jugementAnnule>"
                 : "<jugement><famille>Jugement d'ouverture</famille><nature>Jugement d'ouverture de liquidation judiciaire</nature><date>2026-01-10</date><complementJugement>Jugement  prononçant la liquidation.</complementJugement></jugement>"));
@@ -183,7 +175,7 @@ internal static class BancRedactionBodacc
         await B.Sql(v3.Connexion, "INSERT INTO jeu.DebiteurEtenduV2 (DBTAT_ID_PRCLL, DBTAT_ID_DSRCS, DBTAT_ID_NINSC, DBTAT_ID_RPRTR, DBTAT_ID_ADRBS, DBTAT_NUM_ORDRE, DBTAT_DATE_EXTENSION, DBTAT_INSCRIT_REGISTRE_METIER) VALUES (208, 2, NULL, 2, 1, 1, '20260110', 0), (208, NULL, 3, 3, 1, 2, '20250601', 0);");
         // Rejetee puis renvoyee par un agent : elle garde son ancien bordereau et son ancien avis ; elle est redigee de nouveau.
         await Registre(111, "C", "A1", etat: "8");
-        await B.Sql(v3.Connexion, "UPDATE v2.BODACC SET BDCCR_ID_BRDRC = 77, BDCCR_ETAT_XML = '1', BDCCR_FLUX_XML = '<annonce/>' WHERE BDCCR_ID_BDCRC = 111;");
+        await B.Sql(v3.Connexion, "INSERT INTO jeu.BordereauV2 (BRDRC_ID_BRDRC, BRDRC_NUMERO_BORDEREAU) VALUES (77, 'ANCIEN77'); UPDATE jeu.AnnonceV2 SET BDCCR_ID_BRDRC = 77, BDCCR_ETAT_XML = '1', BDCCR_FLUX_XML = '<annonce/>' WHERE BDCCR_ID_BDCRC = 111;");
 
         // ce que RIG v2 ecrit
         const string Tribunal = "<numeroGreffe>3801</numeroGreffe><numeroDepartement>38</numeroDepartement><tribunal><typeTribunal>Greffe du Tribunal de Commerce</typeTribunal><nomTribunal>de Grenoble</nomTribunal></tribunal>";
@@ -237,9 +229,9 @@ internal static class BancRedactionBodacc
             exiger(!rediges.ContainsKey(id) && erreurs.Count(m => m.Contains($"annonce {id} ", StringComparison.Ordinal) && m.Contains(motif, StringComparison.Ordinal)) == 1, $"annonce {id} refusee et nommee au journal ({motif})");
         exiger(erreurs.Count == 3 && !rediges.ContainsKey(110) && rediges.TryGetValue(111, out var renvoyee) && renvoyee.Element("dossier") is not null,
             $"une annonce rejetee puis renvoyee est redigee de nouveau, une annonce suspendue n'est ni preparee ni dite ({erreurs.Count} lignes au journal)" + (erreurs.Count == 3 ? "" : " : " + string.Join(" | ", erreurs)));
-        var etats = string.Join(",", (await B.Lignes(v3.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_ETAT_BODACC FROM v2.BODACC WHERE BDCCR_ID_BDCRC IN (101, 104, 109, 110, 207) ORDER BY 1")).Select(l => $"{l[0]}={l[1]}"));
+        var etats = string.Join(",", (await B.Lignes(v3.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_ETAT_BODACC FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC IN (101, 104, 109, 110, 207) ORDER BY 1")).Select(l => $"{l[0]}={l[1]}"));
         exiger(etats == "101=2,104=2,109=8,110=14,207=4", $"etats apres la preparation : envoyee (2), renvoyee apres rejet (4), refusee ou suspendue inchangee ({etats})");
-        exiger((string?)await B.Scalaire(v3.Connexion, "SELECT CONCAT(BRDRC_TYPE_BODACC, BRDRC_NOMBRE) FROM v2.BORDEREAU JOIN v2.BODACC ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BDCCR_ID_BDCRC = 112") == "CBC1"
+        exiger((string?)await B.Scalaire(v3.Connexion, "SELECT CONCAT(BRDRC_TYPE_BODACC, BRDRC_NOMBRE) FROM jeu.BordereauV2 JOIN jeu.AnnonceV2 ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BDCCR_ID_BDCRC = 112") == "CBC1"
                && AnnoncesBodacc.FamillesDe(G).Count(f => f == AnnoncesBodacc.Cbc) == 1 && !AnnoncesBodacc.FamillesDe("9871").Contains(AnnoncesBodacc.Cbc), "le rapport sur l'impot part seul, sous « CBC », jamais avec les depots de comptes ; la Polynesie n'en a pas");
         exiger((await PreparerAsync(v3)).Count == 3 && (await AvisAsync(v3)).Count == rediges.Count, "second soir : rien de prepare deux fois, les memes refus redits");
         await JusquAuFichierAsync(racine, v3, exiger);
@@ -285,11 +277,11 @@ internal static class BancRedactionBodacc
             static string Dire(List<(string Nom, XElement Liste)> fichiers) => string.Join(" ; ", fichiers.Select(f => f.Nom + " " + string.Join(",", f.Liste.Elements().GroupBy(e => e.Name.LocalName).OrderBy(g => g.Key).Select(g => $"{g.Key}={g.Count()}"))));
             var premier = Dire(await Soir(0));
             exiger(premier == "ITCBC annonce=1 ; ITDPC annulation=1,rectificatif=1 ; ITPCL annonce=6,annulation=1,rectificatif=1 ; ITRCI annonce=3,annulation=1,rectificatif=1 ; ITRCM annonce=1,annulation=1", $"un fichier par famille, avec annonces, rectificatifs et annulations ({premier})");
-            exiger((int)(await B.Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.BORDEREAU WHERE BRDRC_ETAT_XML = '3'"))! == 6 && Dire(await Soir(1)) == "", "accuse recu : les six bordereaux sont clos ; le lendemain, rien ne repart");
+            exiger((int)(await B.Scalaire(v3.Connexion, "SELECT COUNT(*) FROM jeu.BordereauV2 WHERE BRDRC_ETAT_XML = '3'"))! == 6 && Dire(await Soir(1)) == "", "accuse recu : les six bordereaux sont clos ; le lendemain, rien ne repart");
             // Ce que fait un rejet de la DILA (BodaccRetours.cs), puis « Renvoyer » (EcrivainCorrectionFormalite.cs).
-            await B.Sql(v3.Connexion, "UPDATE v2.BODACC SET BDCCR_ETAT_BODACC = '9', BDCCR_NUM_BORDEREAU = NULL, BDCCR_IDENTIFIANT_REEMISSION = 'DILA-7' WHERE BDCCR_ID_BDCRC = 101;");
+            await B.Sql(v3.Connexion, "UPDATE jeu.AnnonceV2 SET BDCCR_ETAT_BODACC = '9', BDCCR_NUM_BORDEREAU = NULL, BDCCR_IDENTIFIANT_REEMISSION = 'DILA-7' WHERE BDCCR_ID_BDCRC = 101;");
             exiger(Dire(await Soir(2)) == "", "rejetee, l'annonce attend la decision de l'agent");
-            await B.Sql(v3.Connexion, "UPDATE v2.BODACC SET BDCCR_ETAT_BODACC = '8' WHERE BDCCR_ID_BDCRC = 101;");
+            await B.Sql(v3.Connexion, "UPDATE jeu.AnnonceV2 SET BDCCR_ETAT_BODACC = '8' WHERE BDCCR_ID_BDCRC = 101;");
             var second = await Soir(3);
             exiger(Dire(second) == "ITRCI annonce=1" && (string?)second[0].Liste.Element("annonce")!.Element("identifiantClient") == "38010000000101" && (string?)second[0].Liste.Element("annonce")!.Element("identifiantReemission") == "DILA-7" && Dire(await Soir(4)) == "",
                 $"renvoyee par l'agent, elle repart seule, avec le numero de reemission du partenaire, et une seule fois ({Dire(second)})");
@@ -381,18 +373,18 @@ internal static class BancRedactionBodacc
         foreach (var bordereau in judiciaires)
             foreach (var avis in XElement.Parse("<x>" + await B.Scalaire(Dev, $"SELECT BRDRC_DONNEES_XML FROM BORDEREAU WHERE BRDRC_ID_BRDRC = {bordereau.Key}") + "</x>").Descendants("identifiantClient"))
                 if (bordereau.FirstOrDefault(l => (string)l[0]! == avis.Value.Trim()) is { } l) attendus[(int)l[1]!] = avis.Parent!;
-        var perdues = await B.Lignes(v3.Connexion, "SELECT b.BDCCR_ID_BDCRC, s.BDCCR_ID_BDCRC FROM v2.BODACC AS b JOIN v2.BODACC AS s ON s.BDCCR_ID_PREC_BOD = b.BDCCR_ID_BDCRC WHERE b.BDCCR_ID_EVNPR IS NULL AND NOT EXISTS (SELECT 1 FROM rcs.Action WHERE IdAnnonceBodacc = b.BDCCR_ID_BDCRC)");
+        var perdues = await B.Lignes(v3.Connexion, "SELECT b.BDCCR_ID_BDCRC, s.BDCCR_ID_BDCRC FROM jeu.AnnonceV2 AS b JOIN jeu.AnnonceV2 AS s ON s.BDCCR_ID_PREC_BOD = b.BDCCR_ID_BDCRC WHERE b.BDCCR_ID_EVNPR IS NULL AND NOT EXISTS (SELECT 1 FROM rcs.Action WHERE IdAnnonceBodacc = b.BDCCR_ID_BDCRC)");
         // La derniere d'abord : l'annonce corrigee deux fois reprend l'action que sa correction vient de reprendre.
         foreach (var l in perdues.OrderByDescending(l => (int)l[1]!)) await B.Sql(v3.Connexion, "INSERT INTO rcs.Action (IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, IdAnnonceBodacc, DateArrivee, CodeProcessus, EtatAction) SELECT TOP (1) IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, @b, DateArrivee, CodeProcessus, EtatAction FROM rcs.Action WHERE IdAnnonceBodacc = @s", ("@b", l[0]), ("@s", l[1]));
         // Le SIREN d'un non-inscrit qui n'en a pas est celui de sa fiche ENTREPRISE, que l'import range dans son identite.
         foreach (var l in await B.Lignes(Dev, $"SELECT NINSC_ID_NINSC, ENTRP_SIREN FROM NON_INSCRIT JOIN ENTREPRISE ON ENTRP_ID_RPRTR = NINSC_ID_RPRTR WHERE NINSC_NUM_SIREN IS NULL AND ENTRP_SIREN IS NOT NULL AND NINSC_ID_NINSC IN ({nonInscrits})"))
             await B.Sql(v3.Connexion, "UPDATE i SET SirenDeclare = @s FROM rcs.Identite AS i JOIN rcs.Dossier AS d ON d.IdIdentite = i.Id WHERE d.NumeroNonInscrit = @i", ("@s", l[1]), ("@i", l[0]));
-        await B.Sql(v3.Connexion, "CREATE INDEX IX_BancAction ON rcs.Action (IdAnnonceBodacc); CREATE INDEX IX_BancDetail ON v2.BODACC_RCS_XML_DET (BDCRCXD_ID_BDCRCX); CREATE INDEX IX_BancTexte ON v2.BODACC_RCS_XML (BDCRCX_ID_BDCRC); CREATE UNIQUE INDEX IX_BancAnnonce ON v2.BODACC (BDCCR_ID_BDCRC);");
+        await B.Sql(v3.Connexion, "CREATE INDEX IX_BancAction ON rcs.Action (IdAnnonceBodacc);");
         await B.Sql(v3.Connexion, "CREATE TABLE dbo.Choisies (Id int PRIMARY KEY);");
         foreach (var lot in prises.Chunk(1000)) await B.Sql(v3.Connexion, $"INSERT INTO dbo.Choisies VALUES {string.Join(",", lot.Select(i => $"({i})"))};");
         await B.Sql(v3.Connexion, """
-            UPDATE v2.BODACC SET BDCCR_ETAT_BODACC = '5', BDCCR_NUM_BORDEREAU = 'BANC' WHERE BDCCR_ID_BDCRC NOT IN (SELECT Id FROM dbo.Choisies);
-            UPDATE v2.BODACC SET BDCCR_NUM_BORDEREAU = NULL, BDCCR_ID_BRDRC = NULL, BDCCR_ETAT_BODACC = CASE WHEN BDCCR_ID_EVNPR IS NULL AND BDCCR_TYPE_ANNONCE <> 'C' THEN '8' ELSE '1' END,
+            UPDATE jeu.AnnonceV2 SET BDCCR_ETAT_BODACC = '5', BDCCR_NUM_BORDEREAU = 'BANC' WHERE BDCCR_ID_BDCRC NOT IN (SELECT Id FROM dbo.Choisies);
+            UPDATE jeu.AnnonceV2 SET BDCCR_NUM_BORDEREAU = NULL, BDCCR_ID_BRDRC = NULL, BDCCR_ETAT_BODACC = CASE WHEN BDCCR_ID_EVNPR IS NULL AND BDCCR_TYPE_ANNONCE <> 'C' THEN '8' ELSE '1' END,
                 BDCCR_ETAT_XML = CASE WHEN BDCCR_ID_EVNPR IS NULL THEN NULL ELSE '1' END, BDCCR_FLUX_XML = CASE WHEN BDCCR_ID_EVNPR IS NULL THEN NULL ELSE BDCCR_FLUX_XML END WHERE BDCCR_ID_BDCRC IN (SELECT Id FROM dbo.Choisies);
             """);
 

@@ -45,7 +45,9 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["ETAT_CREANCE"] = "pcol.EtatCreance", ["TYPE_MESURE"] = "pcol.TypeMesure", ["TYPE_OPERATION"] = "pcol.TypeOperationMesure", ["TYPE_PARTICIPANT"] = "pcol.TypeParticipant", ["TYPE_PRV"] = "pcol.TypePrevention",
         ["CODE_CHIFFRE"] = "pcol.TypeChiffre", ["CODE_ETAPE_CALENDRIER"] = "pcol.TypeEtapeCalendrier", ["MODE_PRESENTATION"] = "pcol.ModePresentation", ["QUALIF_JURIDICTION"] = "pcol.QualiteJuridiction",
         ["QUALIF_PROCEDURE"] = "pcol.QualiteProcedure", ["DEMAT_ORIGINE"] = "pcol.OrigineInstance",
-        ["INTERVENANT"] = "rcs.IntervenantRelance",
+        ["INTERVENANT"] = "rcs.IntervenantRelance", ["PARAM_LRAR_INFOS"] = "edi.TypeRetourRecommande", ["SUIVI_ENVELOPPE_CODE_STATUT"] = "edi.CodeStatutPoste",
+        ["CFE"] = "rcs.CentreFormalites", ["TYPE_LIASSE_CFE"] = "rcs.TypeLiasse", ["CHAMBRE_METIER"] = "ref.ChambreMetier", ["TRIBUNAL_DIGITAL_NATURE_DOC"] = "edi.NatureDocumentTribunal",
+        ["JOURNAL_ANNONCES"] = "edi.JournalAnnonces", ["BODACC_CATEGORIE"] = "edi.CategorieAnnonce", ["MOTIF_REJET_BODACC"] = "edi.MotifRejetAnnonce", ["SYNONYME_BODACC"] = "edi.ZoneRectifiee",
         ["MODE_PAIEMENT"] = "fac.ModePaiement", ["CLIENT_GROUPE_REF"] = "fac.GroupeClient", ["CODE_TARIF_BODACC"] = "fac.TarifBodacc", ["CODE_LC_MODELE"] = "fac.ModeleLettreCheque", ["COMPTA_COMPTE"] = "fac.Compte", ["COMPTA_JOURNAL"] = "fac.JournalComptable", ["COMPTA_EXERCICE"] = "fac.ExerciceComptable",
     };
 
@@ -84,6 +86,13 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
         // L'envoi d'une notification du greffe (Docaposte).
         ["ETAT_TRAITMENT"] = Fermee(("2", "A envoyer"), ("3", "Envoyé"), ("4", "Réceptionné"), ("5", "Refusé Greffe"), ("6", "Validé Greffe"), ("8", "Erreur envoi"), ("9", "Rejet Docapost"), ("10", "Clôturé")),
+        // Une annonce legale (EDI-027) : au BODACC, dans un journal ; son type, edi.TypeAnnonce, se lit par support.
+        ["ETAT_BODACC"] = Fermee(("1", "à envoyer"), ("10", "rectif. (rejet) fait, à vérifier"), ("11", "annulation à envoyer (XML)"), ("12", "envoi suspendu, attente AP"), ("13", "préparé (borenv effectué)"),
+            ("14", "envoi suspendu par le greffe"), ("2", "envoyé"), ("3", "rectif. (rejet) à envoyer"), ("4", "rectif. (rejet) envoyé"), ("5", "publicité faite, à vérifier"), ("6", "publicité faite et vérifiée"),
+            ("7", "envoi suspendu, attente siren"), ("8", "à envoyer après suspension"), ("9", "rejet Bodacc, à rectifier"), ("99", "extraction en erreur")),
+        ["ETAT_PUBLICITE"] = Fermee(("1", "à envoyer"), ("2", "envoyé"), ("5", "à vérifier"), ("6", "Vérifié OK")),
+        ["TYPE_BODACC"] = "(SELECT Code, Libelle, EstActif FROM edi.TypeAnnonce WHERE Support = N'Bodacc')",
+        ["TYPE_JAL"] = "(SELECT Code, Libelle, EstActif FROM edi.TypeAnnonce WHERE Support = N'Journal')",
     };
 
     public const string QuartierMaritime = "QUARTIER_MARITIME";

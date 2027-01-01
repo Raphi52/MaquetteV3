@@ -341,10 +341,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     private async Task CommandesWebAsync()
     {
         await Sql("""
-            IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_UTLST') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_UTLST int NULL;
-            IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_DATE_MODIFICATION') IS NULL
-                ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_DATE_MODIFICATION datetime NOT NULL DEFAULT (getdate());
-            IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_DMND') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_DMND int NULL;
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
                 INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(@aujourdhui), 'LAQC', 2, 'D', 5, 1);
             """);
@@ -356,7 +352,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         // CMDWB_CODE_GREFFE) masquait ce controle de delivrance (6ac61261) ; les donnees du banc ne portaient ni l'un ni l'autre.
         await Sql(TablesEdition);
         await Sql("""
-            IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_FLUX varbinary(max) NULL;
             IF OBJECT_ID('v2.INFO_DESTINATAIRE') IS NULL
                 CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL,
                     INFDS_DATE_EN_TETE datetime NULL, INFDS_NOM_DESTINATAIRE varchar(255) NULL, INFDS_FORMAT_NON_STRUCTURE bit NULL,
@@ -375,7 +370,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = v.c);
             """);
         await Sql("""
-            INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT,
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT,
                 CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT, CMDWB_CODE_GREFFE)
             VALUES (3700401, 'L7-CW-1', 'L7-CW-1-1', DATEADD(hour, 8, @aujourdhui), 2, 'ET-CP', 'IG', '437000001', 'L7 ALPHA WEB', NULL, 'A', NULL, NULL, @g),
                    (3700402, 'L7-CW-2', 'L7-CW-2-1', DATEADD(hour, 7, @aujourdhui), 2, 'ET-CP', 'IG', '437000002', 'L7 BETA WEB', NULL, 'T', 'Deja', NULL, @g),
@@ -383,7 +378,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
                    (3700404, 'L7-CW-4', 'L7-CW-4-1', DATEADD(hour, 5, @aujourdhui), 2, 'ET-CP', 'IG', '437000004', 'L7 DELTA WEB', NULL, 'A', NULL, NULL, @g),
                    (3700407, 'IG-L7CW7', 'L7-CW-7-1', DATEADD(hour, 9, @aujourdhui), 5, 'FA-CF', 'IG', '437000501', 'L7 OMEGA WEB SARL', NULL, 'A', NULL, NULL, @g);
             """);
-        await ExecuterSql("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX = @x WHERE CMDWB_ID_CMDWB = 3700407;", [("@x", Flux("IG-L7CW7", "FA-CF", "437000501"))]);
+        await ExecuterSql("UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX = @x WHERE CMDWB_ID_CMDWB = 3700407;", [("@x", Flux("IG-L7CW7", "FA-CF", "437000501"))]);
         // Le certificat de non-faillite de 3700407 vise L7 OMEGA WEB SARL (dossier 3700501), SANS procedure collective : le dossier 2700001
         // de Program.cs en porte trois (2700201-2700203), et le controle de delivrance de NeoRIG y refuse ce certificat (« Rattachement ou
         // diffusion de la procédure collective à vérifier. », mesure le 21/12/2026). Son siege (SPM) est dans le ressort du greffe (COMMUNE) :
@@ -411,7 +406,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe,
                 EstPerime) VALUES ('13068', 'PARADOU', 'PARADOU', '13520', @g, 0);
             """);
-        Task<string> Commande(int id) => Valeur($"SELECT CONCAT(CMDWB_ETAT, '|', ISNULL(CMDWB_MOTIF, '(null)'), '|', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '(null)')) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {id}");
+        Task<string> Commande(int id) => Valeur($"SELECT CONCAT(CMDWB_ETAT, '|', ISNULL(CMDWB_MOTIF, '(null)'), '|', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '(null)')) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {id}");
         GesteEcran Attente(int id, string? motif) => new(TypeGeste.Decider, [id.ToString()],
             motif is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampMotif] = motif }) { Nom = "Mettre en attente" };
 
@@ -460,12 +455,12 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
             var journalSans = await Journal();
             var sansDebiteur = await EcranCommandesWeb.AgirAsync(Client, Greffe, vue.Session, "Decider", V("Valider"));
             Exiger(sansDebiteur.Message is { Severite: "avertissement", Texte: "Retenez le débiteur dans le rapprochement pour rattacher la commande." }
-                   && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3000401") == "A" && await Journal() == journalSans,
+                   && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3000401") == "A" && await Journal() == journalSans,
                 $"pont Commandes web, Valider sans debiteur retenu : ferme, rien d'envoye ni d'ecrit (« {sansDebiteur.Message?.Texte} »)");
             await EcranCommandesWeb.AgirAsync(Client, Greffe, vue.Session, "Retenir", V(SessionCommandesWeb.CleDossier(2700001)));
             var sansTypes = await EcranCommandesWeb.AgirAsync(Client, Greffe, vue.Session, "Decider", V("Valider"));
             Exiger(sansTypes.Message is { Texte: SessionCommandesWeb.SansTypesRecus } && sansTypes.Panneau?.Etapes is [{ Nom: "Débiteur", Faite: true }, { Faite: false }, ..]
-                   && await Valeur("SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3000401") == "A" && await Journal() == journalSans,
+                   && await Valeur("SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3000401") == "A" && await Journal() == journalSans,
                 $"pont Commandes web, etat d'endettement au debiteur retenu : la marche « Débiteur » est faite, Valider reste ferme par les types (flux XML non lu), rien d'ecrit (« {sansTypes.Message?.Texte} »)");
 
             // 3700407, un certificat de non-faillite : son dossier concerne (3700501, par le SIREN), le certificat pre-coche, l'edition ;
@@ -487,7 +482,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
                                      d.NumeroIndicatif, '|', d.Nom, '|',
                                      (SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_NOMBRE_EXEMPLAIRE), ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED)
                                       FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id))
-                       FROM v2.COMMANDE_WEB AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700407
+                       FROM jeu.CommandeWebV2 AS c JOIN rcs.DemandeLiee AS d ON d.Id = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700407
                        """) == $"V|CMD_WEB|V|0|3700501|2020B37050|Infogreffe - N° L7CW7 du {Jour:dd/MM/yyyy}|EFORMA1_3_IMP:1,ACNF_1_IMP:1"
                    && validee.Lignes.All(l => l.Id != 3700407),
                 $"pont Commandes web, Valider : ecrit par le serveur sur le dossier retenu (demande CMD_WEB validee, dossier 3700501, nom sans le prefixe IG-, "
@@ -500,21 +495,23 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         // faux : la commande 3700402 sans dossier (CibleNonRetenue) -- sans la regle VerifierCible, elle serait validee sur rien.
         await Sql("""
             INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction) VALUES (3700402, 'L7RECEP', 'Q', 1, 'CMD_WEB');
-            UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = 3700402 WHERE CMDWB_ID_CMDWB = 3700402;
-            INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT,
+            UPDATE jeu.CommandeWebV2 SET CMDWB_ID_DMND = 3700402 WHERE CMDWB_ID_CMDWB = 3700402;
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT,
                 CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT, CMDWB_CODE_GREFFE)
             VALUES (3700405, 'L7-CW-5', 'L7-CW-5-1', DATEADD(hour, 4, @aujourdhui), 2, 'ET-CP', 'MAN', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL, @g),
                    (3700406, 'L7-CW-6', 'L7-CW-6-1', DATEADD(hour, 3, @aujourdhui), 13, 'CNO-RC', 'IG', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL, @g),
                    (3700408, 'L7-CW-8', 'L7-CW-8-1', DATEADD(hour, 2, @aujourdhui), 2, 'ET-CP', 'IG', '412700001', 'ALPHA BASE SARL', NULL, 'A', NULL, NULL, '9218');
             """);
-        await ExecuterSql("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX = @x WHERE CMDWB_ID_CMDWB = 3700406;", [("@x", Flux("L7-CW-6", "CNO-RC", "412700001"))]);
+        await ExecuterSql("UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX = @x WHERE CMDWB_ID_CMDWB = 3700406;", [("@x", Flux("L7-CW-6", "CNO-RC", "412700001"))]);
+        // edi.CommandeWeb a toujours l'adresse corrigee : la livraison se relit dans la commande recue, qu'une vraie commande porte (RIG_DEV).
+        await ExecuterSql("UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX = @x WHERE CMDWB_ID_CMDWB = 3700402;", [("@x", Flux("L7-CW-2", "ET-CP", "437000002"))]);
         GesteEcran Validation(int id, string? dossier) => new(TypeGeste.Decider, [id.ToString()],
             dossier is null ? new Dictionary<string, string>() : new Dictionary<string, string> { [RoutesTraitementCommandesWeb.ChampDossier] = dossier }) { Nom = "Valider" };
         Task<string> Validation3700402() => Valeur("""
             SELECT CONCAT(c.CMDWB_ETAT, '|', ISNULL(CAST(c.CMDWB_ID_UTLST AS varchar(10)), '(null)'), '|', CASE WHEN c.CMDWB_DATE_TRAITEMENT IS NULL THEN 'sans date' ELSE 'date' END,
                           '|', ISNULL(c.CMDWB_MOTIF, '(null)'), '|', (SELECT CONCAT(r.Etat, CAST(r.EstEnCours AS int)) FROM rcs.DemandeLiee AS r WHERE r.Id = 3700402),
                           '|', d.CodeFonction, '|', d.Etat, '|', CAST(d.EstEnCours AS int), '|', d.IdDossier, '|', d.NumeroIndicatif, '|', d.Nom)
-            FROM v2.COMMANDE_WEB AS c LEFT JOIN rcs.DemandeLiee AS d ON d.Id = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700402
+            FROM jeu.CommandeWebV2 AS c LEFT JOIN rcs.DemandeLiee AS d ON d.Id = c.CMDWB_ID_DMND WHERE c.CMDWB_ID_CMDWB = 3700402
             """);
         async Task RefusValider(string quoi, int id, string? dossier, string message)
         {
@@ -540,7 +537,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         try { await RefusValider("commande 3700402 par un agent sans le droit PROC_COMMANDES_WEB", 3700402, "2700001", AccesRefuse); }
         finally { await Sql("INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'PROC_COMMANDES_WEB');"); }
         await RefusValider("commande 3700408 d'un autre greffe (9218)", 3700408, "2700001", AccesRefuse);
-        await Sql("DELETE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 3700408;");
+        await Sql("DELETE FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 3700408;");
         var jValider = await Journal();
         var (sValide, rValide) = await Route(RoutesTraitementCommandesWeb.Valider, Validation(3700402, "2700001"));
         var lue = await Validation3700402();

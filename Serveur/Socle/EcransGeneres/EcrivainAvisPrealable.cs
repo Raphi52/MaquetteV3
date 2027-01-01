@@ -285,10 +285,10 @@ internal sealed partial class EcrivainModificationRcs
         /// <summary>Le journal d'annonces legales, par son code ou son nom.</summary>
         internal static async Task<(string Code, string Nom)?> JournalLuAsync(GesteEnCours geste, string saisi, CancellationToken ct)
         {
-            if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.JOURNAL_ANNONCES", "R_JOURNALANN_DEVELOPPE_EDIT", ct)) return (saisi, saisi);
+            if (!await DemandeClotureeV2.ColonneAsync(geste, "edi.JournalAnnonces", "LibelleDeveloppe", ct)) return (saisi, saisi);
             await using var r = await geste.LireAsync("""
-                SELECT TOP (1) RTRIM(R_JOURNALANN_VALEUR) AS Code, ISNULL(NULLIF(RTRIM(R_JOURNALANN_DEVELOPPE_EDIT), ''), RTRIM(R_JOURNALANN_VALEUR)) AS Nom FROM v2.JOURNAL_ANNONCES
-                WHERE R_JOURNALANN_VALEUR = @c OR R_JOURNALANN_DEVELOPPE_EDIT = @c ORDER BY CASE WHEN R_JOURNALANN_VALEUR = @c THEN 0 ELSE 1 END, R_JOURNALANN_VALEUR
+                SELECT TOP (1) RTRIM(Code) AS Code, ISNULL(NULLIF(RTRIM(LibelleDeveloppe), ''), RTRIM(Code)) AS Nom FROM edi.JournalAnnonces
+                WHERE Code = @c OR LibelleDeveloppe = @c ORDER BY CASE WHEN Code = @c THEN 0 ELSE 1 END, Code
                 """, ct, new SqlParameter("@c", saisi));
             return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1)) : null;
         }

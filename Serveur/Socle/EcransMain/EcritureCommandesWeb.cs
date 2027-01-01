@@ -28,9 +28,9 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     :62-67, Verifier :70-76, messages :134-140) ; le motif est facultatif, sans espaces de bord, vide = NULL, au plus 500 caractères
 ///     (NormaliserMotif :82-96) ; Valider exige une cible (VerifierCible :102-105, CibleNonRetenue :155-157) ;
 ///   - l'écriture (src\RIG.Infrastructure\Persistence\Repositories\CommandeWebTraitementRepository.cs, EnregistrerTraitementAsync
-///     :48-63) : CMDWB_ETAT, CMDWB_MOTIF, CMDWB_DATE_TRAITEMENT (NULL pour une mise en attente, maintenant pour une validation,
-///     TraiterCommandeWebService.cs:457-460), CMDWB_ID_UTLST = l'opérateur (son identifiant RIG v2, soc.Compte.IdV2 ; vide s'il n'en a
-///     pas, IdentifierOperateurAsync :778-790), CMDWB_DATE_MODIFICATION = maintenant, SOUS CONDITION de l'état lu (WHERE … CMDWB_ETAT =
+///     :48-63) : Etat, Motif, TraiteeLe (NULL pour une mise en attente, maintenant pour une validation,
+///     TraiterCommandeWebService.cs:457-460), IdCompte = l'opérateur (son compte, soc.Compte ; vide s'il n'en a
+///     pas, IdentifierOperateurAsync :778-790), ModifieeLe = maintenant, SOUS CONDITION de l'état lu (WHERE … Etat =
 ///     l'état lu) : 0 ligne = traitée entre-temps sur un autre poste (:464-465), même refus ;
 ///   - la DEMANDE : une mise en attente n'y touche pas (CloturerDemandeAsync :558-561) ; une validation (CreerDemandeDeValidationAsync
 ///     :629-668) abandonne la demande de réception encore ouverte (AbandonnerReceptionAsync :700-706 ; DemandeCycleDeVie.AbandonnerAsync :
@@ -76,7 +76,7 @@ public static partial class EcritureCommandesWeb
     /// <summary>Le nom de l'écran au journal des gestes.</summary>
     public const string Ecran = "Commandes web";
 
-    /// <summary>La longueur de CMDWB_MOTIF (TransitionsCommandeWeb.LongueurMaxMotif).</summary>
+    /// <summary>La longueur d'un motif (TransitionsCommandeWeb.LongueurMaxMotif).</summary>
     public const int LongueurMaxMotif = 500;
 
     /// <summary>Le processus des demandes de commande web (CodeProcessusCommandeWeb.CommandeWeb).</summary>
@@ -118,24 +118,24 @@ public static partial class EcritureCommandesWeb
 
         string etat, reference;
         await using (var r = await geste.LireAsync(
-            "SELECT CMDWB_ETAT, CMDWB_REFERENCE_COMMANDE, CMDWB_MOTIF, CMDWB_ORIGINE FROM v2.COMMANDE_WEB WITH (UPDLOCK) WHERE CMDWB_ID_CMDWB = @id",
+            "SELECT Etat, Reference, Motif, Origine FROM edi.CommandeWeb WITH (UPDLOCK) WHERE Id = @id",
             ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(Introuvable);
-            etat = FormeLigne.Texte(r, "CMDWB_ETAT").Trim();
-            reference = FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim();
+            etat = FormeLigne.Texte(r, "Etat").Trim();
+            reference = FormeLigne.Texte(r, "Reference").Trim();
             // Une saisie au guichet ne se traite pas commande par commande (TraiterCommandeWebService.cs:422-425) : GuichetCommandesWeb.cs.
-            if (FormeLigne.Texte(r, "CMDWB_ORIGINE").Trim() == "MAN") return IssueGeste.Refuser(RejetCommandesWeb.SaisieAuGuichet);
+            if (FormeLigne.Texte(r, "Origine").Trim() == "MAN") return IssueGeste.Refuser(RejetCommandesWeb.SaisieAuGuichet);
         }
         if (etat == "T") return IssueGeste.Refuser(DejaEnAttente);
         if (etat != "A") return IssueGeste.Refuser(DejaTraitee);
 
-        var operateur = await OperateurAsync(geste, ct);
+        var operateur = await DemandesRcs.CompteAsync(geste, ct);
         var ecrites = await geste.EcrireAsync("""
-            UPDATE v2.COMMANDE_WEB
-            SET CMDWB_ETAT = 'T', CMDWB_MOTIF = @motif, CMDWB_DATE_TRAITEMENT = NULL, CMDWB_ID_UTLST = @operateur,
-                CMDWB_DATE_MODIFICATION = @maintenant
-            WHERE CMDWB_ID_CMDWB = @id AND CMDWB_ETAT = 'A'
+            UPDATE edi.CommandeWeb
+            SET Etat = 'T', Motif = @motif, TraiteeLe = NULL, IdCompte = @operateur,
+                ModifieeLe = @maintenant
+            WHERE Id = @id AND Etat = 'A'
             """, ct,
             new SqlParameter("@motif", (object?)motif ?? DBNull.Value), new SqlParameter("@operateur", (object?)operateur ?? DBNull.Value),
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", id));
@@ -190,23 +190,22 @@ public static partial class EcritureCommandesWeb
         DateTime dateCommande;
         int? demandeReception;
         byte[]? flux;
-        // Le flux reçu porte l'adresse de livraison des documents ; une table de banc peut ne pas avoir sa colonne.
-        var colonneFlux = (await EditionsV2.ColonnesAsync(geste, "v2.COMMANDE_WEB", ct)).Contains("CMDWB_FLUX");
+        // Le flux reçu porte l'adresse de livraison des documents.
         await using (var r = await geste.LireAsync($"""
-            SELECT CMDWB_ETAT, CMDWB_REFERENCE_COMMANDE, CMDWB_ORIGINE, CMDWB_FAMILLE, CMDWB_DATE_COMMANDE, CMDWB_ID_DMND, CMDWB_CODE_GREFFE,
-                   {(colonneFlux ? "CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")}
-            FROM v2.COMMANDE_WEB WITH (UPDLOCK) WHERE CMDWB_ID_CMDWB = @id
+            SELECT Etat, Reference, Origine, Famille, CommandeeLe, IdDemande, CodeGreffe,
+                   Flux
+            FROM edi.CommandeWeb WITH (UPDLOCK) WHERE Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return (null, Introuvable);
-            if (FormeLigne.Texte(r, "CMDWB_CODE_GREFFE").Trim() != greffe) return (null, AdressesCommandesWeb.AccesRefuse);
-            etat = FormeLigne.Texte(r, "CMDWB_ETAT").Trim();
-            reference = FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim();
-            origine = FormeLigne.Texte(r, "CMDWB_ORIGINE").Trim();
-            famille = r["CMDWB_FAMILLE"] is DBNull ? 0 : Convert.ToInt32(r["CMDWB_FAMILLE"], CultureInfo.InvariantCulture);
-            dateCommande = FormeLigne.DateDe(r, "CMDWB_DATE_COMMANDE") ?? geste.Maintenant;
-            demandeReception = r["CMDWB_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture);
-            flux = r["CMDWB_FLUX"] as byte[];
+            if (FormeLigne.Texte(r, "CodeGreffe").Trim() != greffe) return (null, AdressesCommandesWeb.AccesRefuse);
+            etat = FormeLigne.Texte(r, "Etat").Trim();
+            reference = FormeLigne.Texte(r, "Reference").Trim();
+            origine = FormeLigne.Texte(r, "Origine").Trim();
+            famille = r["Famille"] is DBNull ? 0 : Convert.ToInt32(r["Famille"], CultureInfo.InvariantCulture);
+            dateCommande = FormeLigne.DateDe(r, "CommandeeLe") ?? geste.Maintenant;
+            demandeReception = r["IdDemande"] is DBNull ? null : Convert.ToInt32(r["IdDemande"], CultureInfo.InvariantCulture);
+            flux = r["Flux"] as byte[];
         }
         // Une saisie au guichet se valide dans son ensemble, avec ses clients (TraiterCommandeWebService.cs:422-425) : GuichetCommandesWeb.cs.
         if (origine == "MAN") return (null, RejetCommandesWeb.SaisieAuGuichet);
@@ -280,12 +279,12 @@ public static partial class EcritureCommandesWeb
 
         var operateur = await OperateurAsync(geste, ct);
         var ecrites = await geste.EcrireAsync("""
-            UPDATE v2.COMMANDE_WEB
-            SET CMDWB_ETAT = 'V', CMDWB_MOTIF = NULL, CMDWB_DATE_TRAITEMENT = @maintenant, CMDWB_ID_UTLST = @operateur,
-                CMDWB_DATE_MODIFICATION = @maintenant
-            WHERE CMDWB_ID_CMDWB = @id AND CMDWB_ETAT = @etat
+            UPDATE edi.CommandeWeb
+            SET Etat = 'V', Motif = NULL, TraiteeLe = @maintenant, IdCompte = @compte,
+                ModifieeLe = @maintenant
+            WHERE Id = @id AND Etat = @etat
             """, ct,
-            new SqlParameter("@operateur", (object?)operateur ?? DBNull.Value), new SqlParameter("@maintenant", geste.Maintenant),
+            new SqlParameter("@compte", (object?)await DemandesRcs.CompteAsync(geste, ct) ?? DBNull.Value), new SqlParameter("@maintenant", geste.Maintenant),
             new SqlParameter("@id", id), new SqlParameter("@etat", etat));
         if (ecrites == 0) return IssueGeste.Refuser(DejaTraitee);
 
@@ -304,7 +303,7 @@ public static partial class EcritureCommandesWeb
         await geste.EcrireAsync("UPDATE rcs.Demande SET Nom = LEFT(@nom, 255), NumeroIndicatif = LEFT(@gestion, 14) WHERE Id = @demande", ct,
             new SqlParameter("@nom", nomDemande), new SqlParameter("@gestion", gestion), new SqlParameter("@demande", demande.Id));
         await DemandesRcs.LierAsync(geste, demande.Id, ct, ("IdDossier", nonInscrit ? null : idCible));
-        await geste.EcrireAsync("UPDATE v2.COMMANDE_WEB SET CMDWB_ID_DMND = @demande WHERE CMDWB_ID_CMDWB = @id", ct,
+        await geste.EcrireAsync("UPDATE edi.CommandeWeb SET IdDemande = @demande WHERE Id = @id", ct,
             new SqlParameter("@demande", demande.Id), new SqlParameter("@id", id));
 
         // NéoRIG 75b5223b3, TraiterLotCommandesWebService.cs:69-129. Les choix sont conservés

@@ -357,13 +357,13 @@ public static class InpiFormalites
             new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@id", demande.Id));
         await DemandesRcs.LierAsync(g, demande.Id, ct, ("IdDossier", q.DossierDeLaDemande), ("IdAction", action));
         if (string.IsNullOrEmpty(m.Siren))
-            await g.InsererAsync("v2.AVISIR", "AVSIR_ID_AVSIR", new Dictionary<string, object?>
+            await g.InsererAsync("edi.AvisInsee", "Id", new Dictionary<string, object?>
             {
-                ["AVSIR_NLIAISON"] = m.Liaison, ["AVSIR_CODE_GREFFE"] = f.CodeGreffe, ["AVSIR_STATUT"] = "2",
-                ["AVSIR_DATERECU"] = g.Maintenant, ["AVSIR_INHIBE_EVENEMENT"] = false, ["AVSIR_SIREN"] = Requis(m.References, "siren"),
-                ["AVSIR_NIC"] = Requis(m.References, "nicSiege"), ["AVSIR_NIC_SIEGE"] = Requis(m.References, "nicSiege"),
-                ["AVSIR_CODE_NAF"] = Requis(m.References, "nafSiege").Replace(".", ""),
-                ["AVSIR_CODE_NAF_2"] = m.References.Element("nafEtablissementPrincipal")?.Value.Replace(".", "")
+                ["NumeroLiaison"] = m.Liaison, ["CodeGreffe"] = f.CodeGreffe, ["Statut"] = "2",
+                ["RecuLe"] = g.Maintenant, ["EstEcarte"] = false, ["Siren"] = Requis(m.References, "siren"),
+                ["Nic"] = Requis(m.References, "nicSiege"), ["NicSiege"] = Requis(m.References, "nicSiege"),
+                ["CodeNaf"] = Requis(m.References, "nafSiege").Replace(".", ""),
+                ["CodeNafEtablissement"] = m.References.Element("nafEtablissementPrincipal")?.Value.Replace(".", "")
             }, ct);
 
         var idf = m.Service.Element("IDF")!;

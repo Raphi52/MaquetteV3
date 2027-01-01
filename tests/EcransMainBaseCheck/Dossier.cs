@@ -39,11 +39,6 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         await cmd.ExecuteNonQueryAsync();
     }
 
-    // Les tables de RIG v2 que la lecture touche, aux types de RIG_DEV, réduites à ses colonnes. Un libellé du Kbis (R_xxx_DEVELOPPE_EDIT, R_xxx_LIBELLE_1MAJ)
-    // n'est pas celui de l'écran (R_xxx_LIBELLE_ECRAN) : les deux y sont, différents.
-    private const string Tables = """
-        CREATE TABLE v2.JOURNAL_ANNONCES (R_JOURNALANN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_JOURNALANN_DEVELOPPE_EDIT varchar(70) NULL);
-        """;
 
     // Les dossiers (même identifiant que leur entreprise) : 1 société au siège ici ; 2 personne physique ; 3 immatriculation secondaire, siège à
     // Lyon ; 4 radié, sans établissement ; 5 agent commercial ; 6 société étrangère ; 7 sans inscrit. Une jumelle écartée le dit sur sa ligne.
@@ -63,7 +58,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             (3, 'SAINT MARTIN D HERES', 'Saint-Martin-d''Hères', '38', '38400', 0), (4, 'LYON', 'Lyon d''ailleurs', '42', '42000', 0), (5, 'LYON', 'Lyon', '69', '69002', 0);
         INSERT INTO ref.Monnaie (Code, CodeInfogreffe, LibelleMajuscule) VALUES ('EUR', 'EUR', 'Euros');
         INSERT INTO rcs.DureeSociete (Code, LibelleDeveloppe) VALUES ('IL', 'Durée illimitée'), ('ND', 'durée non déclarée');
-        INSERT INTO v2.JOURNAL_ANNONCES VALUES ('AFF', 'Les Affiches du Banc');
+        INSERT INTO jeu.JournalAnnoncesV2 (R_JOURNALANN_VALEUR, R_JOURNALANN_DEVELOPPE_EDIT) VALUES ('AFF', 'Les Affiches du Banc');
         INSERT INTO rcs.RoleEntourage (Code, CodeInfogreffe, LibelleDeveloppe) VALUES ('PE', 'PRECEDENT_EXPLOIT', 'précédent exploitant'), ('LF', 'LOUEUR', 'loueur du fonds'), ('PPRO', 'PRECEDENT_PROPRIO', 'précédent propriétaire'),
             ('XX', 'IMPO', 'ne se transmet pas');
         INSERT INTO ref.FormeJuridique (Code, Libelle, SiegeEtranger, CodeInfogreffe, LibelleDeveloppe) VALUES ('AS', 'Sté par actions simplifiée', '0', 'SASh', 'Société par actions simplifiée'), ('DE', 'Sté de droit étranger', '1', 'SDEh', 'Société de droit étranger'),
@@ -168,7 +163,6 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
         await using var b = await BaseJetable.CreerAsync("EcrMainDossier");
         await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         await using var cn = await OuvrirAsync(b.Connexion);
-        await ExecuterAsync(cn, Tables);
         await LiensDuJeu.PoserAsync(b.Connexion, () => ExecuterAsync(cn, Lignes));
         Task<DossierLu?> Lire(string numero) => LectureDossier.LireAsync(cn, Greffe, numero, CancellationToken.None);
 

@@ -95,15 +95,6 @@ internal static class BancVolume
             "VALUES (@c, @n, @s, @v2, @v3, 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());",
             ("@c", Greffe), ("@n", "Greffe du banc du volume"), ("@s", serveurBancs.DataSource), ("@v2", "RIG_BANC_" + Greffe), ("@v3", greffe.Nom));
 
-        // Les tables V2 que l'ecran lit, aux types de RIG_DEV (comme BaseRejet.cs).
-        await Sql("""
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NOT NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
-                CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
-                CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
-                CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
-                CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
-            """);
-
         // ---- Le jeu : 815 commandes.
         int[] familles = [2, 5, 13, 11, 12];
         var lignes = new List<Ligne>();
@@ -140,7 +131,7 @@ internal static class BancVolume
                 ($"@siren{k}", l.Siren), ($"@n{k}", l.Nom.Length == 0 ? null : l.Nom), ($"@e{k}", l.Etat), ($"@m{k}", l.Motif), ($"@t{k}", l.Traitement),
             }).ToArray();
             await Sql($"""
-                INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI,
+                INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI,
                     CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_ETAT, CMDWB_MOTIF,
                     CMDWB_DATE_TRAITEMENT, CMDWB_DATE_MODIFICATION)
                 VALUES {valeurs}
@@ -182,7 +173,7 @@ internal static class BancVolume
             await using var cmd = new SqlCommand("""
                 SELECT CASE WHEN CMDWB_ORIGINE = 'MAN' THEN 'Manuelles' WHEN CMDWB_ETAT = 'T' THEN 'EnAttente' WHEN CMDWB_ETAT = 'V' THEN 'Validee'
                             ELSE 'ATraiter' END, COUNT(*)
-                FROM v2.COMMANDE_WEB GROUP BY CASE WHEN CMDWB_ORIGINE = 'MAN' THEN 'Manuelles' WHEN CMDWB_ETAT = 'T' THEN 'EnAttente'
+                FROM jeu.CommandeWebV2 GROUP BY CASE WHEN CMDWB_ORIGINE = 'MAN' THEN 'Manuelles' WHEN CMDWB_ETAT = 'T' THEN 'EnAttente'
                                                    WHEN CMDWB_ETAT = 'V' THEN 'Validee' ELSE 'ATraiter' END
                 """, cn);
             await using var r = await cmd.ExecuteReaderAsync();

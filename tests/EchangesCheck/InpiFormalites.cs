@@ -1,3 +1,4 @@
+using RigV3.Bancs;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -155,7 +156,7 @@ internal static partial class BancDemat
         }
         if (retours)
         {
-            await CopierStructure(copie, cn, "v2.INPI_TRANS_DEPOT_IMR");
+            await LiensDuJeu.DemandesDUnExtraitAsync(cn);
             await RetoursAsync(cn, edi, communeSql, baseSql, exiger);
             return;
         }
@@ -216,7 +217,7 @@ internal static partial class BancDemat
             var fichier = Directory.GetFiles(pieces, doc.Fichier, SearchOption.AllDirectories).Single();
             exiger((await File.ReadAllBytesAsync(fichier)).SequenceEqual(attendu.ToArray()), "PDF reçu et relu octet pour octet");
         }
-        exiger(await Nombre("v2.AVISIR") == 1 && await Nombre("rcs.Action") == 1 &&
+        exiger(await Nombre("jeu.AvisInseeV2") == 1 && await Nombre("rcs.Action") == 1 &&
             (decimal)(await Scalaire(cn, "SELECT AFFRE_INPI_MONTANT_TTC FROM jeu.AffaireV2"))! == 6.51m, "AVISIR, action RCS et panier TTC en euros");
         await Deposer(501, creation);
         exiger((await Passage()).Contains("déjà reçu") && await Nombre("v2.DEMAT_MAJFO") == 0, "Même ZIP sans création ni régularisation");

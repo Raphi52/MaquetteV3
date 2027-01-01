@@ -19,11 +19,11 @@ internal sealed class LecteurRadiationsOffice() : LecteurDemandesFormalite("PROC
 
     /// <summary>FrmProcROFSurveillances._requete90P : un avis reçu pendant la vie du dossier, ni écarté ni traité ; pas un établissement secondaire (AC). Un dossier par ligne, son avis le plus récent.</summary>
     private const string RequeteMicro = """
-        SELECT TOP (@plafond) s.Id, s.NumeroGestion, s.Siren, e.Denomination, e.Patronyme, e.Prenom, a.AVSIR_DATEEVT, a.AVSIR_DATERECU, a.AVSIR_MOTIFS_EMETTEUR, COUNT(*) OVER () AS Total
+        SELECT TOP (@plafond) s.Id, s.NumeroGestion, s.Siren, e.Denomination, e.Patronyme, e.Prenom, a.DateEvenement, a.RecuLe, a.MotifsEmetteur, COUNT(*) OVER () AS Total
         FROM rcs.Dossier AS s LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        CROSS APPLY (SELECT TOP (1) x.AVSIR_DATEEVT, x.AVSIR_DATERECU, x.AVSIR_MOTIFS_EMETTEUR FROM v2.AVISIR AS x
-                     WHERE x.AVSIR_SIREN = s.Siren AND x.AVSIR_EVENEMENT LIKE '%90P%' AND x.AVSIR_INHIBE_EVENEMENT = 0 AND x.AVSIR_DATERECU >= '20200101' AND x.AVSIR_DATERECU >= s.DateImmatriculation
-                     ORDER BY x.AVSIR_DATERECU DESC, x.AVSIR_ID_AVSIR DESC) AS a
+        CROSS APPLY (SELECT TOP (1) x.DateEvenement, x.RecuLe, x.MotifsEmetteur FROM edi.AvisInsee AS x
+                     WHERE x.Siren = s.Siren AND x.Evenement LIKE '%90P%' AND x.EstEcarte = 0 AND x.RecuLe >= '20200101' AND x.RecuLe >= s.DateImmatriculation
+                     ORDER BY x.RecuLe DESC, x.Id DESC) AS a
         WHERE s.Genre = 'Rcs' AND s.DateRadiation IS NULL AND s.TypeRcs <> 'AC'
         ORDER BY s.NumeroGestion, s.Id
         """;
@@ -47,11 +47,11 @@ internal sealed class LecteurRadiationsOffice() : LecteurDemandesFormalite("PROC
         var numero = FormeLigne.Texte(r, "NumeroGestion");
         var gestion = FormeLigne.NumeroGestion(numero);
         var nom = FormeLigne.Texte(r, "Denomination") is { Length: > 0 } d ? d : $"{FormeLigne.Texte(r, "Patronyme")} {FormeLigne.Texte(r, "Prenom")}".Trim();
-        var brut = FormeLigne.Texte(r, "AVSIR_DATEEVT");
+        var brut = FormeLigne.Texte(r, "DateEvenement");
         DateTime? effet = DateTime.TryParseExact(brut, ["yyyy-MM-dd", "dd/MM/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var le) ? le : null;
         return new LigneLue(nom.Length > 0 ? nom : $"Dossier {gestion}",
-            FormeLigne.Joindre($"Dossier {gestion}", $"SIREN {FormeLigne.Siren(FormeLigne.Texte(r, "Siren"))}", FormeLigne.Texte(r, "AVSIR_MOTIFS_EMETTEUR"),
-                effet is null ? null : $"effet au {FormeLigne.Date(effet)}", $"liste reçue le {FormeLigne.Date(FormeLigne.DateDe(r, "AVSIR_DATERECU"))}"), MicroEntrepreneurs, "AFaire", [])
+            FormeLigne.Joindre($"Dossier {gestion}", $"SIREN {FormeLigne.Siren(FormeLigne.Texte(r, "Siren"))}", FormeLigne.Texte(r, "MotifsEmetteur"),
+                effet is null ? null : $"effet au {FormeLigne.Date(effet)}", $"liste reçue le {FormeLigne.Date(FormeLigne.DateDe(r, "RecuLe"))}"), MicroEntrepreneurs, "AFaire", [])
         {
             Saisies = new Dictionary<string, string>
             {

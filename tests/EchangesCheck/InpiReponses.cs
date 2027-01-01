@@ -19,7 +19,7 @@ using RigV3.Serveur.Socle.Echanges;
 internal static partial class BancDemat
 {
     private static readonly string[] TablesReponses = ["DEMANDE", "AFFAIRE", "DEMAT_LIASSE_CFE", "DEMAT_DCA", "DEMAT_DAS", "DEMAT_MAJFO", "DEMAT_MAJFO_DCA", "EVENEMENT_ATTENDU", "EVENEMENT_ATTENDU_DETAIL",
-        "MOTIF_EVENEMENT", "FACTURE", "DEMANDE_EDITION", "LIGNE_EDITION", "INFO_DESTINATAIRE", "GED_RIG", "CODE_MOTIF_INPI", "CODE_MODELE_DOC"];
+        "MOTIF_EVENEMENT", "FACTURE", "DEMANDE_EDITION", "LIGNE_EDITION", "INFO_DESTINATAIRE", "GED_RIG", "CODE_MODELE_DOC"];
 
     public static async Task ReponsesAsync(string racine, Action<bool, string> exiger, int parSorte)
     {
@@ -75,11 +75,9 @@ internal static partial class BancDemat
                 SET IDENTITY_INSERT rcs.Action ON; INSERT INTO rcs.Action (Id, IdInscriptionRegistre, IdDepot, CodeProcessus, EtatAction) VALUES (5, 55, 66, 'MB1', '1'); SET IDENTITY_INSERT rcs.Action OFF;
                 INSERT INTO jeu.ReclamationV2 (EVNAT_ID_EVNAT, EVNAT_ID_DMND, EVNAT_TYPE_EVENEMENT, EVNAT_FRAIS_RECLAMATION, EVNAT_FRAIS_REFUS) VALUES (3, 1, 'RINFO', {frais}, 10.66);
                 INSERT INTO jeu.ReclamationSuiteV2 (EVATDT_ID_EVATDT, EVATDT_ID_EVNAT, EVATDT_DATE_TRAITEMENT, EVATDT_ETAT_DEMANDE) VALUES (4, 3, '20261223', '{etat}');
-                DELETE FROM ref.Motif; DELETE FROM v2.CODE_MOTIF_INPI;
-                INSERT INTO ref.Motif (Code, MotifInpi) VALUES ('PIECE', 9), ('LIBRE', NULL), ('FERME', 8), ('9PAYINPI', 8);
-                SET IDENTITY_INSERT v2.CODE_MOTIF_INPI ON;
-                INSERT INTO v2.CODE_MOTIF_INPI (CMI_ID_CMI, CMI_CODE_MOTIF, CMI_RCS_RECL, CMI_RCS_REF, CMI_DAS_RECL, CMI_DAS_REF, CMI_DCA_RECL, CMI_DCA_REF) VALUES (9, 'MISSING_ATTACHMENTS', 1, 1, 1, 1, 1, 1), (8, 'PAYMENT_ISSUE', 0, 0, 0, 0, 0, 0);
-                SET IDENTITY_INSERT v2.CODE_MOTIF_INPI OFF;
+                DELETE FROM ref.Motif; DELETE FROM edi.EquivalenceCode WHERE Partenaire = 'Inpi' AND Liste = 'MotifInpi';
+                INSERT INTO ref.Motif (Code, MotifInpi) VALUES ('PIECE', 9), ('LIBRE', NULL), ('FERME', 10), ('9PAYINPI', 8);
+                INSERT INTO edi.EquivalenceCode (Partenaire, Liste, CodeGreffe, CodePartenaire) VALUES ('Inpi', 'MotifInpi', '9', 'MISSING_ATTACHMENTS'), ('Inpi', 'MotifInpi', '8', 'PAYMENT_ISSUE'), ('Inpi', 'MotifInpi', '10', 'MISSING_ACTS');
                 {motifs}
                 INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_NUM_DOCUMENT_EDITION) VALUES
                     (1, '{(etat == 'O' ? "LOT2_ARECLARET_24_DEMAT" : "LOT1_ARECLAREJ_7_IMP")}', '{phase}', 'Lettre d’essai', 'doc1'), (1, 'FACT_3_IMP', 'E', 'Facture', 'doc2');
@@ -122,8 +120,9 @@ internal static partial class BancDemat
         exiger(objets.Select(o => ((int)o!["totalAmountExpected"]!, (int)o["regularizationFeeAmount"]!)).SequenceEqual([(3000, 124), (1300, 0)]) && (await Corps())["validationRequest"] is null
             && (string)(await Corps())["annualAccountValidationRequest"]! == "api/annual_account_validation_requests/4242", "défaut de paiement : le total de l'affaire plus le manque, les frais une seule fois " + string.Join(" ", erreurs));
 
-        await Poser('O', Motif("FERME", false, 1) + Facture);
-        exiger((await PreparerReponsesAsync(greffe, commune)).Single().Contains("n'est pas un motif de refus") && await N(edi, "edi.FluxSortant") == 0 && await N(cn, "v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ETAT_TRAITEMENT = '10'") == 0, "refus : un motif que l'INPI n'admet pas au refus est dit, rien ne part");
+        // « Actes manquants » n'existe pas pour un dépôt de comptes (CMI_DCA_REF = 0 chez RIG v2).
+        await Poser('O', Motif("FERME", false, 1) + Facture, genre: "INPI_DCA");
+        exiger((await PreparerReponsesAsync(greffe, commune)).Single().Contains("n'est pas un motif de refus") && await N(edi, "edi.FluxSortant") == 0 && await N(cn, "v2.DEMAT_DCA WHERE DMTDCA_ETAT_TRAITEMENT = '5'") == 1, "refus : un motif que l'INPI n'admet pas au refus est dit, rien ne part");
         await Poser('O', Motif("PIECE", true, 1) + Motif("LIBRE", true, 2) + Facture);
         erreurs = await PreparerReponsesAsync(greffe, commune);
         exiger(erreurs.Count == 0 && (await Corps())["rejectionReasons"]!.AsArray().Select(r => (string)r!).SequenceEqual(["OTHER"]) && (int)(await Corps())["totalAmountExpected"]! == 5842 && (int)(await Corps())["rejectionFeeAmount"]! == 1066
@@ -192,8 +191,9 @@ internal static partial class BancDemat
 
     private static async Task ReponsesReellesAsync(string cn, string edi, SqlConnection commune, SqlConnection greffe, Action<bool, string> exiger, int parSorte)
     {
-        await Jouer(cn, "DELETE FROM ref.Motif; DELETE FROM v2.CODE_MOTIF_INPI; DELETE FROM v2.CODE_MODELE_DOC;");
-        foreach (var t in new[] { "CODE_MOTIF_INPI", "CODE_MODELE_DOC" }) await CopierLignes(RigDev, cn, "dbo." + t, "1=1", "v2." + t);
+        await Jouer(cn, "DELETE FROM ref.Motif; DELETE FROM edi.EquivalenceCode WHERE Partenaire = 'Inpi' AND Liste = 'MotifInpi'; DELETE FROM v2.CODE_MODELE_DOC;");
+        await CopierLignes(RigDev, cn, "dbo.CODE_MODELE_DOC", "1=1", "v2.CODE_MODELE_DOC");
+        await BancBodacc.CopierSelection(RigDev, cn, "edi.EquivalenceCode", "SELECT 'Inpi' Partenaire, 'MotifInpi' Liste, CONVERT(varchar(20), CMI_ID_CMI) CodeGreffe, CMI_CODE_MOTIF CodePartenaire FROM dbo.CODE_MOTIF_INPI");
         await BancBodacc.CopierSelection(RigDev, cn, "ref.Motif", ModeleNeuf.DeV2("CODE_MOTIF")!.SourceV2);
         foreach (var g in GenreReponse.Tous)
         foreach (var etat in "VON")

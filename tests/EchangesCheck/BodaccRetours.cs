@@ -103,7 +103,7 @@ internal static class BancRetoursBodacc
 
     private static Task Traiter(ReceptionRetoursBodacc s, string greffe, string charge) => s.TraiterAsync(new ElementFile(1, ReceptionRetoursBodacc.NomTraitement, greffe, charge, 0), default);
 
-    private static string T(object? v) => v switch { null => "", byte[] o => Encoding.UTF8.GetString(o), DateTime d => d.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), bool b => b ? "1" : "0", _ => Convert.ToString(v, CultureInfo.InvariantCulture)! };
+    private static string T(object? v) => v switch { null => "", byte[] o => Encoding.UTF8.GetString(o), DateTime d => d.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), bool b => b ? "1" : "0", decimal d => d.ToString("G29", CultureInfo.InvariantCulture), _ => Convert.ToString(v, CultureInfo.InvariantCulture)! };
 
     private static List<string> Ecarts(IReadOnlyList<object?[]> v2, IReadOnlyList<object?[]> v3)
         => [.. v2.Count == v3.Count ? Array.Empty<string>() : [$"{v2.Count} lignes en V2, {v3.Count} en V3"],
@@ -216,7 +216,7 @@ internal static class BancRetoursBodacc
         foreach (var l in await B.Lignes(m.Commune.Connexion, "SELECT TOP (3) Type, LEFT(Message, 400), LEFT(Pile, 900) FROM soc.ErreurTechnique WHERE Type IS NOT NULL")) Console.WriteLine("    RETOURS : panne : " + string.Join(" | ", l.Select(T)));
 
         var etats2 = await B.Lignes(m.V2.Connexion, $"SELECT {Colonnes} FROM dbo.BODACC ORDER BY 1");
-        var etats3 = await B.Lignes(m.V3.Connexion, $"SELECT {Colonnes} FROM v2.BODACC ORDER BY 1");
+        var etats3 = await B.Lignes(m.V3.Connexion, $"SELECT {Colonnes} FROM jeu.AnnonceV2 ORDER BY 1");
         var ecarts = Ecarts(etats2, etats3);
         var parEtat = string.Join(", ", etats3.GroupBy(l => T(l[1])).OrderBy(g => g.Key).Select(g => $"{g.Key} : {g.Count()}"));
         exiger(vraies.Count > 200 && ecarts.Count == 0 && new[] { "5", "7", "8", "9", "10" }.All(e => etats3.Any(l => T(l[1]) == e)),
@@ -256,12 +256,12 @@ internal static class BancRetoursBodacc
         // Une annonce qui vient d'avoir son certificat (une annonce urgente sans formalite n'en a pas, dans la V2 non plus).
         var avecCertificat = (int)(await B.Scalaire(m.V3.Connexion, "SELECT TOP (1) a.IdAnnonceBodacc FROM jeu.DemandeV2 AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_CODE_PROSS = 'BODCP' AND d.DMND_DATE_CREATION >= CONVERT(date, GETDATE()) ORDER BY 1"))!;
         var temoinPanne = vraies.First(l => (int)l[0]! == avecCertificat);
-        await B.Sql(m.V3.Connexion, $"UPDATE v2.BODACC SET BDCCR_ETAT_BODACC = '2', BDCCR_NUM_PARUTION = NULL WHERE BDCCR_ID_BDCRC = {temoinPanne[0]}");
+        await B.Sql(m.V3.Connexion, $"UPDATE jeu.AnnonceV2 SET BDCCR_ETAT_BODACC = '2', BDCCR_NUM_PARUTION = NULL WHERE BDCCR_ID_BDCRC = {temoinPanne[0]}");
         await B.Sql(m.V3.Connexion, "UPDATE v2.FILE_EDITION SET FLEDT_NOM_RIG = 'ABSENTE'");
         await File.WriteAllTextAsync(Path.Combine(dossier, RetoursBodacc.CodeDila, "RETOUR4.xml"), Fichier([Avis(temoinPanne)]));
         await Traiter(service, Greffe, "recevoir");
         await Traiter(service, Greffe, "integrer");
-        async Task<string> Etat() => T(await B.Scalaire(m.V3.Connexion, $"SELECT BDCCR_ETAT_BODACC FROM v2.BODACC WHERE BDCCR_ID_BDCRC = {temoinPanne[0]}"));
+        async Task<string> Etat() => T(await B.Scalaire(m.V3.Connexion, $"SELECT BDCCR_ETAT_BODACC FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC = {temoinPanne[0]}"));
         async Task<int> Certificats() => Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM jeu.DemandeV2 WHERE DMND_CODE_PROSS = 'BODCP' AND DMND_DATE_CREATION >= CONVERT(date, GETDATE())"), CultureInfo.InvariantCulture);
         var (panneEtat, panneCertificats, encore) = (await Etat(), await Certificats(), await Dues(m, service, Greffe));
         await B.Sql(m.V3.Connexion, "UPDATE v2.FILE_EDITION SET FLEDT_NOM_RIG = 'BODCP'");
@@ -324,10 +324,10 @@ internal static class BancRetoursBodacc
             "Polynesie : schema du retour illisible, les fichiers restent en attente, une seule erreur");
         await Traiter(service, Greffe, "recevoir");
         await Traiter(service, Papeete, "integrer");
-        var ecarts = Ecarts(await B.Lignes(m.V2Pf.Connexion, $"SELECT {Colonnes} FROM dbo.BODACC ORDER BY 1"), await B.Lignes(m.V3Pf.Connexion, $"SELECT {Colonnes} FROM v2.BODACC ORDER BY 1"));
+        var ecarts = Ecarts(await B.Lignes(m.V2Pf.Connexion, $"SELECT {Colonnes} FROM dbo.BODACC ORDER BY 1"), await B.Lignes(m.V3Pf.Connexion, $"SELECT {Colonnes} FROM jeu.AnnonceV2 ORDER BY 1"));
         var flux = Ecarts(await B.Lignes(m.V2Edi.Connexion, "SELECT FLUENT_REFERENCE, RTRIM(FLUENT_CODE_GREFFE), FLUENT_ETAT, FLUENT_FLUX_TYPE, FLUENT_ERREUR FROM FLUX_ENTRANT WHERE FLUENT_CODE_EDI = 'BOPF_RETOUR' ORDER BY FLUENT_ID_FLUENT"),
                           await B.Lignes(m.Commune.Connexion, "SELECT Reference, CodeGreffe, Etat, Type, Erreur FROM edi.FluxEntrant WHERE CodeEdi = 'BOPF_RETOUR' ORDER BY Id"));
-        exiger(code == 0 && ecarts.Count == 0 && flux.Count == 0 && Convert.ToInt32(await B.Scalaire(m.V3Pf.Connexion, "SELECT COUNT(*) FROM v2.BODACC WHERE BDCCR_ETAT_BODACC = '5' AND BDCCR_URL_ANNONCE LIKE 'http://lexpol%'"), CultureInfo.InvariantCulture) == 8,
+        exiger(code == 0 && ecarts.Count == 0 && flux.Count == 0 && Convert.ToInt32(await B.Scalaire(m.V3Pf.Connexion, "SELECT COUNT(*) FROM jeu.AnnonceV2 WHERE BDCCR_ETAT_BODACC = '5' AND BDCCR_URL_ANNONCE LIKE 'http://lexpol%'"), CultureInfo.InvariantCulture) == 8,
             $"Polynesie : 8 vrais avis publies et un rejet (deux motifs), annonces et flux V3 = V2 ({B.Resume(sortie)}){(ecarts.Count + flux.Count == 0 ? ", 0 ecart" : " : " + string.Join(" ; ", ecarts.Concat(flux).Take(8)))}");
         var fichiers = Ecarts(await B.Lignes(m.V2Edi.Connexion, "SELECT FICENT_NOM_FICHIER, FICENT_ETAT FROM FICHIER_ENTRANT WHERE FICENT_CODE_EDI = 'BOPF_RETOUR' ORDER BY 1"), await B.Lignes(m.Commune.Connexion, "SELECT Nom, Etat FROM edi.FichierEntrant WHERE CodeEdi = 'BOPF_RETOUR' ORDER BY 1"));
         exiger(Convert.ToInt32(await B.Scalaire(m.Commune.Connexion, "SELECT Etat FROM edi.FichierEntrant WHERE Nom = 'ITRetour2.xml'"), CultureInfo.InvariantCulture) == 7,
@@ -335,7 +335,7 @@ internal static class BancRetoursBodacc
         await File.WriteAllBytesAsync(Path.Combine(dossier, RetoursBodacc.CodePolynesie, "ITRetour3.xml"), Fichier(Rejete("98710000099992", "Un seul motif")));
         await Traiter(service, Greffe, "recevoir");
         await Traiter(service, Papeete, "integrer");
-        exiger(string.Join("|", (await B.Lignes(m.V3Pf.Connexion, "SELECT BDCCR_ETAT_BODACC, BDCCR_MOTIF_REJET_BODACC_1, BDCCR_MOTIF_REJET_BODACC_2 FROM v2.BODACC WHERE BDCCR_IDENTIFIANT_CLIENT = '98710000099992'"))[0].Select(T)) == "9|Un seul motif|",
+        exiger(string.Join("|", (await B.Lignes(m.V3Pf.Connexion, "SELECT BDCCR_ETAT_BODACC, BDCCR_MOTIF_REJET_BODACC_1, BDCCR_MOTIF_REJET_BODACC_2 FROM jeu.AnnonceV2 WHERE BDCCR_IDENTIFIANT_CLIENT = '98710000099992'"))[0].Select(T)) == "9|Un seul motif|",
             "Polynesie : un rejet a un seul motif est integre (la V2 leve sur le second motif absent, BodaccPFRetourEdiEntrant.cs)");
     }
 

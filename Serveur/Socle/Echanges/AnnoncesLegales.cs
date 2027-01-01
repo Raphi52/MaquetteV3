@@ -36,7 +36,7 @@ public static class AnnoncesLegales
 
     public static async Task<bool> BordereauxDusAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM v2.BORDEREAU_JAL WHERE BRDRJ_ETAT_XML = @e", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM edi.Bordereau WHERE Support = N'Journal' AND EtatXml = @e", baseGreffe);
         cmd.Parameters.AddWithValue("@e", EtatPret);
         return await cmd.ExecuteScalarAsync(ct) is not null || (await FluxSortants.AReunirAsync(commune, null, CodeEdi, [greffe], ct)).Count > 0;
     }
@@ -53,7 +53,7 @@ public static class AnnoncesLegales
     {
         var resultats = new List<FichierAnnonces>();
         var prets = new List<(int Id, string? Numero, string? Avis)>();
-        await using (var cmd = new SqlCommand("SELECT BRDRJ_ID_BRDRJ, BRDRJ_NUM_BORDEREAU, BRDRJ_DONNEES_XML FROM v2.BORDEREAU_JAL WHERE BRDRJ_ETAT_XML = @e ORDER BY BRDRJ_ID_BRDRJ", baseGreffe))
+        await using (var cmd = new SqlCommand("SELECT Id, Numero, DonneesXml FROM edi.Bordereau WHERE Support = N'Journal' AND EtatXml = @e ORDER BY Id", baseGreffe))
         {
             cmd.Parameters.AddWithValue("@e", EtatPret);
             await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -74,7 +74,7 @@ public static class AnnoncesLegales
                 continue;
             }
             await FluxSortants.EcrireAsync(commune, tx, CodeEdi, greffe, id, EtatsFluxSortant.Extrait, octets, "XML", numero, null, le, ct);
-            await using (var maj = new SqlCommand("UPDATE v2.BORDEREAU_JAL SET BRDRJ_DATE_CREA_XML = @le, BRDRJ_ETAT_XML = @e WHERE BRDRJ_ID_BRDRJ = @id", baseGreffe))
+            await using (var maj = new SqlCommand("UPDATE edi.Bordereau SET XmlCreeLe = @le, EtatXml = @e WHERE Id = @id", baseGreffe))
             {
                 maj.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = le });
                 maj.Parameters.AddWithValue("@e", EtatParti);
@@ -129,7 +129,7 @@ public static class AnnoncesLegales
     private static async Task<BordereauEnvoye> EnvoyeAsync(SqlConnection baseGreffe, int bordereau, string fichier, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT ISNULL(b.BRDRJ_NB_ANNONCES, 0), ISNULL(d.DTINS_NOM_JAL_EDI, ''), d.DTINS_ADRESSE_MAIL FROM v2.BORDEREAU_JAL AS b LEFT JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS d ON d.DTINS_CODE = b.BRDRJ_DESTINATAIRE WHERE b.BRDRJ_ID_BRDRJ = @id
+            SELECT ISNULL(b.NombreAnnonces, 0), ISNULL(d.DTINS_NOM_JAL_EDI, ''), d.DTINS_ADRESSE_MAIL FROM edi.Bordereau AS b LEFT JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS d ON d.DTINS_CODE = b.Destinataire WHERE b.Id = @id
             """, baseGreffe);
         cmd.Parameters.AddWithValue("@id", bordereau);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -139,7 +139,7 @@ public static class AnnoncesLegales
 
     private static async Task<string?> JournalAsync(SqlConnection baseGreffe, int bordereau, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT d.DTINS_NOM_JAL_EDI FROM v2.BORDEREAU_JAL AS b JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS d ON d.DTINS_CODE = b.BRDRJ_DESTINATAIRE WHERE b.BRDRJ_ID_BRDRJ = @id", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT d.DTINS_NOM_JAL_EDI FROM edi.Bordereau AS b JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS d ON d.DTINS_CODE = b.Destinataire WHERE b.Id = @id", baseGreffe);
         cmd.Parameters.AddWithValue("@id", bordereau);
         return await cmd.ExecuteScalarAsync(ct) is string { Length: > 0 } nom && nom.Trim() is { Length: > 0 } net && net.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? net : null;
     }
@@ -227,27 +227,27 @@ public static class AnnoncesLegales
         string? V(string champ) => avis.Element(champ)?.Value;
         DateTime? D(string champ) => V(champ) is { } v ? DateTime.Parse(v, CultureInfo.InvariantCulture) : null;
         var identifiant = flux.Reference ?? "";
-        int id;
+        int id, numeroGed;
         int? evenement;
         var anciennes = new Dictionary<string, object?>();
-        await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) PBLCT_ID_PBLCT, PBLCT_ID_EVNPR, PBLCT_NUM_PARUTION, PBLCT_DATE_REALISATION, PBLCT_NUM_FACTURE, PBLCT_DATE_FACTURE, PBLCT_MONTANT_FACTURE, PBLCT_DEVISE_FACTURE,
-                   ISNULL(PBLCT_DESTINATAIRE, '') AS Journal, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = PBLCT_DESTINATAIRE) AS NomJournal
-            FROM v2.PUBLICITE WITH (UPDLOCK) WHERE PBLCT_IDENTIFIANT_CLIENT = @i
+        await using (var r = await geste.LireAsync($"""
+            SELECT TOP (1) p.Id, p.IdEvenement, {AnnoncesEdi.NumeroGed} AS NumeroGed, p.NumeroParution, p.DatePublication, p.NumeroFacture, p.DateFacture, CONVERT(float, p.MontantFacture) AS MontantFacture, p.DeviseFacture,
+                   ISNULL(p.Journal, '') AS Journal, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = p.Journal) AS NomJournal
+            FROM edi.Annonce AS p WITH (UPDLOCK) WHERE p.Support = N'Journal' AND p.IdentifiantClient = @i
             """, ct, new SqlParameter("@i", identifiant)))
         {
             if (identifiant.Length == 0 || !await r.ReadAsync(ct)) throw new InvalidOperationException($"La publicité avec l'id client {identifiant} est introuvable");
-            (id, evenement) = (r.GetInt32(0), r[1] as int?);
-            for (var i = 2; i < r.FieldCount; i++) anciennes[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
+            (id, evenement, numeroGed) = (r.GetInt32(0), r[1] as int?, r.GetInt32(2));
+            for (var i = 3; i < r.FieldCount; i++) anciennes[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
         }
-        var neuves = new Dictionary<string, object?> { ["PBLCT_NUM_PARUTION"] = V("numeroParution"), ["PBLCT_DATE_REALISATION"] = D("dateParution") };
-        if (V("numeroFacture") is { } facture) neuves["PBLCT_NUM_FACTURE"] = facture;
-        if (D("dateFacture") is { } dateFacture) neuves["PBLCT_DATE_FACTURE"] = dateFacture;
-        if (V("montantFacture") is { } montant) neuves["PBLCT_MONTANT_FACTURE"] = double.Parse(montant, CultureInfo.InvariantCulture);
-        if (V("deviseFacture") is { } devise) neuves["PBLCT_DEVISE_FACTURE"] = devise;
+        var neuves = new Dictionary<string, object?> { ["NumeroParution"] = V("numeroParution"), ["DatePublication"] = D("dateParution") };
+        if (V("numeroFacture") is { } facture) neuves["NumeroFacture"] = facture;
+        if (D("dateFacture") is { } dateFacture) neuves["DateFacture"] = dateFacture;
+        if (V("montantFacture") is { } montant) neuves["MontantFacture"] = double.Parse(montant, CultureInfo.InvariantCulture);
+        if (V("deviseFacture") is { } devise) neuves["DeviseFacture"] = devise;
         var k = 0;
         var noms = neuves.Keys.ToDictionary(c => c, _ => $"@v{k++}");
-        await geste.EcrireAsync($"UPDATE v2.PUBLICITE SET {string.Join(", ", noms.Select(n => $"{n.Key} = {n.Value}"))}, PBLCT_ETAT_PUBLICITE = @e WHERE PBLCT_ID_PBLCT = @id", ct,
+        await geste.EcrireAsync($"UPDATE edi.Annonce SET {string.Join(", ", noms.Select(n => $"{n.Key} = {n.Value}"))}, Etat = @e WHERE Id = @id", ct,
             [new SqlParameter("@id", id), new SqlParameter("@e", EtatPublie), .. neuves.Select(n => new SqlParameter(noms[n.Key], n.Value switch { DateTime => SqlDbType.DateTime, double => SqlDbType.Float, _ => SqlDbType.NVarChar }) { Value = n.Value ?? DBNull.Value })]);
 
         if (flux.Pieces.Count > 0)
@@ -274,14 +274,14 @@ public static class AnnoncesLegales
                 {
                     ["VGIDX_TYPE_ENTITE"] = entite, ["VGIDX_ID_ENTITE"] = idEntite, ["VGIDX_DATE_RECEPTION"] = geste.Maintenant, ["VGIDX_NATURE_DOC"] = nature,
                     ["VGIDX_LIBELLE"] = $"{role}-{nature}-{code}-{geste.Maintenant.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}", ["VGIDX_TYPE_DEPOSANT"] = "AUTRE", ["VGIDX_NOM_DEPOSANT"] = "EDI",
-                    ["VGIDX_ETAT"] = "V", ["VGIDX_GUID_DOCUMENT"] = guid, ["VGIDX_GUID_DOSSIER"] = dossier.Length > 0 ? dossier : null, ["VGIDX_ID_PBLCT"] = id, ["VGIDX_NB_PAGES"] = Pages(piece.Contenu), ["VGIDX_EXTENSION"] = "pdf",
+                    ["VGIDX_ETAT"] = "V", ["VGIDX_GUID_DOCUMENT"] = guid, ["VGIDX_GUID_DOSSIER"] = dossier.Length > 0 ? dossier : null, ["VGIDX_ID_PBLCT"] = numeroGed, ["VGIDX_NB_PAGES"] = Pages(piece.Contenu), ["VGIDX_EXTENSION"] = "pdf",
                 }, ct);
             }
         }
 
         // ConstruireListeMessageDejaPublie : la procedure est aux caracteres 5 a 14 de l'identifiant.
         var (journal, nomJournal) = (((string)anciennes["Journal"]!).Trim(), anciennes["NomJournal"] as string);
-        if (anciennes["PBLCT_NUM_PARUTION"] is not string { Length: > 0 }) return (id, null, new RetourParution(journal, nomJournal, null));
+        if (anciennes["NumeroParution"] is not string { Length: > 0 }) return (id, null, new RetourParution(journal, nomJournal, null));
         static string Dire(object? v) => v switch { null => "", DateTime d => d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), IFormattable f => f.ToString(null, CultureInfo.GetCultureInfo("fr-FR")), _ => v.ToString()! };
         var procedure = identifiant.Length >= 14 ? identifiant[4..14] : identifiant;
         var changes = neuves.Where(n => Dire(n.Value) != Dire(anciennes[n.Key])).Select(n => $"    - {LibelleCourriel(n.Key)} : ancienne valeur = '{Dire(anciennes[n.Key])}', nouvelle valeur : '{Dire(n.Value)}'\r\n").ToList();
@@ -292,12 +292,12 @@ public static class AnnoncesLegales
             new RetourParution(journal, nomJournal, double_));
     }
 
-    private static string LibelleCourriel(string colonne) => colonne == "PBLCT_DEVISE_FACTURE" ? "devise facture" : Libelles[colonne];
+    private static string LibelleCourriel(string colonne) => colonne == "DeviseFacture" ? "devise facture" : Libelles[colonne];
 
     private static readonly Dictionary<string, string> Libelles = new()
     {
-        ["PBLCT_NUM_PARUTION"] = "numéro de parution", ["PBLCT_DATE_REALISATION"] = "date de parution", ["PBLCT_NUM_FACTURE"] = "numéro de facture",
-        ["PBLCT_DATE_FACTURE"] = "date de facturation", ["PBLCT_MONTANT_FACTURE"] = "montant facturé", ["PBLCT_DEVISE_FACTURE"] = "devise",
+        ["NumeroParution"] = "numéro de parution", ["DatePublication"] = "date de parution", ["NumeroFacture"] = "numéro de facture",
+        ["DateFacture"] = "date de facturation", ["MontantFacture"] = "montant facturé", ["DeviseFacture"] = "devise",
     };
 
     /// <summary>_MiseVidigedIndex : l'affaire de l'evenement publie ; une annonce de suppression la tient de la publicite qui la remplace.</summary>
@@ -306,7 +306,7 @@ public static class AnnoncesLegales
         const string sql = """
             SELECT e.IdInstance AS EVNPR_ID_INSTN, e.IdProcedure AS EVNPR_ID_PRCLL, e.IdPrevention AS EVNPR_ID_PREVE, e.IdMesure AS EVNPR_ID_MSINS, i.NumeroRole AS INSTN_NUM_ROLE, i.IdPrevention AS INSTN_ID_PREVE, p.NumeroProcedure AS PRCLL_NUM_PC, v.NumeroPrevention AS PREVE_NUM_PRV, m.NumeroMesure AS MSINS_NUM_MESURE, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, s.Code
             FROM (SELECT @evenement AS Id, CONVERT(varchar(10), NULL) AS Code WHERE @evenement IS NOT NULL
-                  UNION ALL SELECT * FROM (SELECT TOP (1) PBLCT_ID_EVNPR AS Id, ISNULL(PBLCT_CODE_EP_SUPPR, '') AS Code FROM v2.PUBLICITE WHERE @evenement IS NULL AND PBLCT_ID_PREC_JAL = @publicite) AS x) AS s
+                  UNION ALL SELECT * FROM (SELECT TOP (1) IdEvenement AS Id, ISNULL(CodeEvenementSuppression, '') AS Code FROM edi.Annonce WHERE @evenement IS NULL AND IdAnnoncePrecedente = @publicite) AS x) AS s
             JOIN pcol.Evenement AS e ON e.Id = s.Id
             LEFT JOIN pcol.Instance AS i ON i.Id = e.IdInstance LEFT JOIN pcol.ProcedureCollective AS p ON p.Id = e.IdProcedure
             LEFT JOIN pcol.Prevention AS v ON v.Id = e.IdPrevention LEFT JOIN pcol.Mesure AS m ON m.Id = e.IdMesure

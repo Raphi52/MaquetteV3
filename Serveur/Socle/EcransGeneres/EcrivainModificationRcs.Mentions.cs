@@ -149,9 +149,9 @@ internal sealed partial class EcrivainModificationRcs
     {
         if (code.Length == 0) return "";
         var nom = code;
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.JOURNAL_ANNONCES", "R_JOURNALANN_DEVELOPPE_EDIT", ct))
+        if (await DemandeClotureeV2.ColonneAsync(geste, "edi.JournalAnnonces", "LibelleDeveloppe", ct))
         {
-            await using var r = await geste.LireAsync("SELECT ISNULL(RTRIM(R_JOURNALANN_DEVELOPPE_EDIT), '') FROM v2.JOURNAL_ANNONCES WHERE R_JOURNALANN_VALEUR = @c", ct, new SqlParameter("@c", code));
+            await using var r = await geste.LireAsync("SELECT ISNULL(RTRIM(LibelleDeveloppe), '') FROM edi.JournalAnnonces WHERE Code = @c", ct, new SqlParameter("@c", code));
             if (await r.ReadAsync(ct) && r.GetString(0) is { Length: > 0 } developpe) nom = developpe;
         }
         return $" - Publicité dans un journal d'annonces légales : {nom}{(date is { } d ? $" du {d:dd/MM/yyyy}" : "")}";

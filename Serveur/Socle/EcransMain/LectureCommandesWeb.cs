@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Commandes web » (PROC_COMMANDES_WEB, web/src/ecrans/EcranCommandesWeb.tsx) : les commandes d'états d'endettement, de
-/// certificats de non-faillite et de non-opposition reçues par le web, lues dans la base V3 du greffe (v2.COMMANDE_WEB
+/// certificats de non-faillite et de non-opposition reçues par le web, lues dans la base V3 du greffe (edi.CommandeWeb
 /// recopiée). LECTURE SEULE (LectureV2). Plan « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE : PAS D'ECRAN RIG v2. La V2 traitait ces commandes depuis les réquisitions (PROC_REQUI, fiche 275) ; l'écran et la
@@ -21,17 +21,17 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - la liste : la recherche CommandesWebSearch (RIG.Application\Rcs\CommandesWeb\CommandesWebSearch.cs:22-24), triée par
 ///     DateCommande, sans autre critère à l'ouverture ; une famille hors de FamilleCommandeWeb (2, 5, 11, 12, 13 :
 ///     RIG.Domain\Rcs\CommandesWeb\FamilleCommandeWeb.cs:12-19) est écartée (CommandeWebRepository.cs:86) ;
-///   - l'état (CMDWB_ETAT : A, T, V, R, S -- EtatCommandeWeb.cs:25-40) et l'origine (CMDWB_ORIGINE : SL, IG, MAN --
+///   - l'état (Etat : A, T, V, R, S -- EtatCommandeWeb.cs:25-40) et l'origine (Origine : SL, IG, MAN --
 ///     OrigineCommandeWeb.cs:16-28) sont rendus tels quels, le pont les traduit ;
-///   - LE FLUX XML de la commande (CMDWB_FLUX, lot 19 du plan « RIG v3 complet », 28/11/2026) : lu comme NéoRIG
+///   - LE FLUX XML de la commande (Flux, lot 19 du plan « RIG v3 complet », 28/11/2026) : lu comme NéoRIG
 ///     (<see cref="FluxCommandeWeb"/>, CommandeWebRepository.cs:121-177) -- la dénomination reçue en colonne, sinon celle du flux
 ///     (:151) ; les types d'inscription commandés traduits par le référentiel TYPE_INSCRIPTION, en UNE requête (TraduireAsync
 ///     :196-225 : le code reçu est R_TYPEINSCRI_PARIS, un code qui couvre deux types les montre ensemble, un code inconnu reste
-///     visible tel quel) ; la livraison, la référence client, les numéros de gestion et d'affaire. Une base sans la colonne
-///     CMDWB_FLUX (une table créée par un banc) se lit sans flux ; une base sans TYPE_INSCRIPTION montre les codes reçus.
+///     visible tel quel) ; la livraison, la référence client, les numéros de gestion et d'affaire. Une base sans
+///     TYPE_INSCRIPTION montre les codes reçus.
 /// NON LU : l'adresse e-mail du flux -- elle sert l'envoi des documents par courriel (IEnvoiEditionParMail de NéoRIG, un service
 /// externe) que la V3 ne fait pas ; l'adresse du débiteur et le sous-type ; les lots d'envoi.
-/// LA DEMANDE de la commande (CMDWB_ID_DMND, 1824-creer-commande-web.sql:27) : son numéro et le numéro de gestion qu'elle porte,
+/// LA DEMANDE de la commande (IdDemande, 1824-creer-commande-web.sql:27) : son numéro et le numéro de gestion qu'elle porte,
 /// posé par « Valider » (EcritureCommandesWeb.cs, lot 7 du plan « RIG v3 complet ») -- le dossier auquel la commande validée est
 /// rattachée -- et, pour une commande VALIDÉE, les éditions posées dans la file pour cette demande (DEMANDE_EDITION, lot 19 : « Ce
 /// qui a été envoyé », comme le Tableau des éditions de RIG v2 les montre). Le rapprochement (chercher le débiteur) est la recherche
@@ -58,8 +58,8 @@ public static class LectureCommandesWeb
         SqlConnection cn, string greffe, int id, CancellationToken ct)
     {
         var b = await SonderAsync(cn, ct);
-        const string filtre = "c.CMDWB_ID_CMDWB = @id AND c.CMDWB_CODE_GREFFE = @greffe";
-        var (lues, _) = await LireLignesAsync(cn, Requete(b, filtre, "c.CMDWB_ID_CMDWB", false),
+        const string filtre = "c.Id = @id AND c.CodeGreffe = @greffe";
+        var (lues, _) = await LireLignesAsync(cn, Requete(b, filtre, "c.Id", false),
             ct, new SqlParameter("@id", SqlDbType.Int) { Value = id }, new SqlParameter("@greffe", greffe));
         if (lues.Count != 1) return (null, false);
         var (ligne, flux, _) = lues[0];
@@ -80,8 +80,7 @@ public static class LectureCommandesWeb
     /// passages de l'automate), le dossier retenu par la demande et sa fiche (son nom). Une base de banc peut n'avoir ni l'un ni
     /// l'autre.</summary>
     private const string Sonde = """
-        SELECT COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') AS Flux, COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_ADRBS_CORRIGEE') AS Correction,
-               COL_LENGTH('rcs.DemandeLiee', 'NomAgent') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
+        SELECT COL_LENGTH('rcs.DemandeLiee', 'NomAgent') AS Agent, OBJECT_ID('soc.Journal') AS Journal,
                CASE WHEN COL_LENGTH('rcs.DemandeLiee', 'IdDossier') IS NOT NULL AND OBJECT_ID('rcs.Dossier') IS NOT NULL
                          AND OBJECT_ID('rcs.Identite') IS NOT NULL THEN 1 END AS Dossier,
                OBJECT_ID('rcs.NonInscrit') AS NonInscrits
@@ -100,29 +99,29 @@ public static class LectureCommandesWeb
                      WHERE d.IdDossier IS NULL AND i.NumeroGestion = d.NumeroIndicatif ORDER BY i.Id DESC) AS ni
         """;
 
-    private const string EnAttenteEnvoi = "c.CMDWB_ETAT='V' AND EXISTS (SELECT 1 FROM rec.EditionCommandeWeb a WHERE a.IdCommande=c.CMDWB_ID_CMDWB AND a.IdDemande=c.CMDWB_ID_DMND)";
+    private const string EnAttenteEnvoi = "c.Etat='V' AND EXISTS (SELECT 1 FROM rec.EditionCommandeWeb a WHERE a.IdCommande=c.Id AND a.IdDemande=c.IdDemande)";
 
     /// <summary>Ce que la sonde a trouvé dans la base.</summary>
-    private sealed record Portee(bool Flux, bool Agent, bool Journal, bool Dossier, bool NonInscrits, bool Correction);
+    private sealed record Portee(bool Agent, bool Journal, bool Dossier, bool NonInscrits, bool Correction);
 
     /// <summary>Les commandes de la base qui répondent à <paramref name="filtre"/> (une condition sur <c>c</c>), dans l'ordre
     /// <paramref name="ordre"/>, au plus @plafond quand <paramref name="plafonnee"/> ; Total : toutes celles du filtre.</summary>
     private static string Requete(Portee b, string filtre, string ordre, bool plafonnee) => $"""
-        SELECT {(plafonnee ? "TOP (@plafond) " : "")}c.CMDWB_ID_CMDWB, c.CMDWB_REFERENCE_COMMANDE, c.CMDWB_NUMERO_SUIVI, c.CMDWB_DATE_COMMANDE, c.CMDWB_FAMILLE,
-               c.CMDWB_TYPE_PRODUIT, c.CMDWB_ORIGINE, c.CMDWB_SIREN, c.CMDWB_DENOMINATION, c.CMDWB_NOM_REQUERANT, c.CMDWB_ETAT,
-               c.CMDWB_MOTIF, c.CMDWB_DATE_TRAITEMENT, d.NumeroDemande AS NumeroDemande, d.NumeroIndicatif AS DossierDemande,
-               c.CMDWB_ID_DMND, {(b.Flux ? "c.CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")},
+        SELECT {(plafonnee ? "TOP (@plafond) " : "")}c.Id, c.Reference, c.NumeroSuivi, c.CommandeeLe, c.Famille,
+               c.TypeProduit, c.Origine, c.Siren, c.Denomination, c.NomRequerant, c.Etat,
+               c.Motif, c.TraiteeLe, d.NumeroDemande AS NumeroDemande, d.NumeroIndicatif AS DossierDemande,
+               c.IdDemande, c.Flux,
                {(b.Correction ? "adr.Id AS Correction, adr.NumeroVoie, adr.ComplementNumero, adr.TypeVoie, adr.NomVoie, adr.PreAdresse, adr.SuiteAdresse, adr.BoitePostale, adr.CodePostal, adr.Localite, adr.Pays" : "NULL AS Correction")},
                CASE WHEN {EnAttenteEnvoi} THEN 1 ELSE 0 END AS EnAttenteEnvoi,
                {(b.Agent ? "d.NomAgent" : "CAST(NULL AS varchar(255))")} AS ValideePar,
                {(b.Dossier ? LectureEntreprisesRequi.Nom : "CAST(NULL AS varchar(255))")} AS NomDossier,
                {(b.Dossier && b.NonInscrits ? "ni.Nom" : "CAST(NULL AS varchar(255))")} AS NomNonInscrit, COUNT(*) OVER () AS Total
-        FROM v2.COMMANDE_WEB AS c
-        LEFT JOIN rcs.DemandeLiee AS d ON d.Id = c.CMDWB_ID_DMND
-        {(b.Correction ? "LEFT JOIN rcs.Adresse adr ON adr.Id=c.CMDWB_ID_ADRBS_CORRIGEE AND c.CMDWB_CODE_GREFFE=@greffe" : "")}
+        FROM edi.CommandeWeb AS c
+        LEFT JOIN rcs.DemandeLiee AS d ON d.Id = c.IdDemande
+        {(b.Correction ? "LEFT JOIN rcs.Adresse adr ON adr.Id=c.IdAdresseCorrigee AND c.CodeGreffe=@greffe" : "")}
         {(b.Dossier ? JointureDossier : "")}
         {(b.Dossier && b.NonInscrits ? JointureNonInscrit : "")}
-        WHERE c.CMDWB_FAMILLE IN {Familles} AND ({filtre})
+        WHERE c.Famille IN {Familles} AND ({filtre})
         ORDER BY {ordre}
         """;
 
@@ -132,17 +131,17 @@ public static class LectureCommandesWeb
     /// sien, toute autre (à traiter, rejetée) dans « À traiter ». tests/CommandesWebCheck/BaseVolume.cs compare les deux sur toutes les paires.
     /// </summary>
     private const string TableauSql = $"""
-        CASE WHEN c.CMDWB_ORIGINE = 'MAN' THEN '{TableauxCommandesWeb.Manuelles}' WHEN c.CMDWB_ETAT = 'T' THEN '{TableauxCommandesWeb.EnAttente}'
-             WHEN c.CMDWB_ETAT = 'V' THEN '{TableauxCommandesWeb.Validee}' ELSE '{TableauxCommandesWeb.ATraiter}' END
+        CASE WHEN c.Origine = 'MAN' THEN '{TableauxCommandesWeb.Manuelles}' WHEN c.Etat = 'T' THEN '{TableauxCommandesWeb.EnAttente}'
+             WHEN c.Etat = 'V' THEN '{TableauxCommandesWeb.Validee}' ELSE '{TableauxCommandesWeb.ATraiter}' END
         """;
 
     /// <summary>L'ordre d'un tableau (TraitementCommandes.Ordonner) : une file de travail, la plus ancienne d'abord ; « Validée », la plus
     /// récemment traitée d'abord ; « Commandes manuelles », la plus récemment saisie d'abord.</summary>
     private static string Ordre(string tableau) => tableau switch
     {
-        TableauxCommandesWeb.Validee => "COALESCE(c.CMDWB_DATE_TRAITEMENT, c.CMDWB_DATE_COMMANDE) DESC, c.CMDWB_ID_CMDWB DESC",
-        TableauxCommandesWeb.Manuelles => "c.CMDWB_DATE_COMMANDE DESC, c.CMDWB_ID_CMDWB DESC",
-        _ => "c.CMDWB_DATE_COMMANDE, c.CMDWB_ID_CMDWB",
+        TableauxCommandesWeb.Validee => "COALESCE(c.TraiteeLe, c.CommandeeLe) DESC, c.Id DESC",
+        TableauxCommandesWeb.Manuelles => "c.CommandeeLe DESC, c.Id DESC",
+        _ => "c.CommandeeLe, c.Id",
     };
 
     /// <summary>Un nom de tableau connu (<see cref="TableauxCommandesWeb"/>).</summary>
@@ -192,12 +191,12 @@ public static class LectureCommandesWeb
                                                        string? etat = null, string? greffe = null)
     {
         var b = await SonderAsync(baseGreffe, ct);
-        var filtre = "(@etat IS NULL OR c.CMDWB_ETAT = @etat)" + (greffe is null ? "" : " AND c.CMDWB_CODE_GREFFE = @greffe");
+        var filtre = "(@etat IS NULL OR c.Etat = @etat)" + (greffe is null ? "" : " AND c.CodeGreffe = @greffe");
         var (lues, total) = await LireLignesAsync(baseGreffe, Requete(b, filtre, Ordre(TableauxCommandesWeb.ATraiter), true), ct,
                                                   new SqlParameter("@plafond", SqlDbType.Int) { Value = plafond },
                                                   new SqlParameter("@greffe", SqlDbType.VarChar, 10) { Value = (object?)greffe ?? DBNull.Value },
                                                   new SqlParameter("@etat", SqlDbType.Char, 1) { Value = (object?)etat ?? DBNull.Value });
-        var autres = greffe is not null && b.Flux ? await AutresGreffesAsync(baseGreffe, b, greffe, ct) : null;
+        var autres = greffe is not null ? await AutresGreffesAsync(baseGreffe, b, greffe, ct) : null;
         var lignes = await CompleterAsync(baseGreffe, b, lues, ct, autres);
         return new CommandesWebLues(lignes, total, await PassagesAsync(baseGreffe, b, lignes, ct));
     }
@@ -228,19 +227,19 @@ public static class LectureCommandesWeb
         // sur le greffe de la ligne donne accès à l'adresse corrigée.
         if (!corrections) b = b with { Correction = false };
         var criteres = new CriteresSql(r);
-        var autresGreffes = b.Flux ? await AutresGreffesAsync(baseGreffe, b, greffe, ct) : [];
+        var autresGreffes = await AutresGreffesAsync(baseGreffe, b, greffe, ct);
         var parGreffe = autresGreffes.Count > 0;
 
         var comptes = new List<CompteCommandesWebLu>();
         await using (var lu = await LectureV2.LireAsync(baseGreffe, $"""
-                         SELECT {TableauSql} AS Tableau, c.CMDWB_FAMILLE AS Famille, c.CMDWB_ETAT AS Etat,
+                         SELECT {TableauSql} AS Tableau, c.Famille AS Famille, c.Etat AS Etat,
                                 {(b.Journal ? "p.Reussi, ISNULL(p.Raison, N'') AS Raison, ISNULL(p.Candidats, 0) AS Candidats"
                                             : "CAST(NULL AS bit) AS Reussi, N'' AS Raison, 0 AS Candidats")}, {(parGreffe ? "g.Code" : "''")} AS CodeGreffe, COUNT(*) AS Nombre
-                         FROM v2.COMMANDE_WEB AS c
-                         {(b.Journal ? $"LEFT JOIN ({PassagesComptes}) AS p ON p.IdObjet = CAST(c.CMDWB_ID_CMDWB AS varchar(40))" : "")}
+                         FROM edi.CommandeWeb AS c
+                         {(b.Journal ? $"LEFT JOIN ({PassagesComptes}) AS p ON p.IdObjet = CAST(c.Id AS varchar(40))" : "")}
                          {(parGreffe ? CodeGreffeSql : "")}
-                         WHERE c.CMDWB_FAMILLE IN {Familles} AND {criteres.Communs}
-                         GROUP BY {TableauSql}, c.CMDWB_FAMILLE, c.CMDWB_ETAT{(parGreffe ? ", g.Code" : "")}{(b.Journal ? ", p.Reussi, p.Raison, p.Candidats" : "")}
+                         WHERE c.Famille IN {Familles} AND {criteres.Communs}
+                         GROUP BY {TableauSql}, c.Famille, c.Etat{(parGreffe ? ", g.Code" : "")}{(b.Journal ? ", p.Reussi, p.Raison, p.Candidats" : "")}
                          """, ct, criteres.Parametres(journal: b.Journal)))
         {
             while (await lu.ReadAsync(ct))
@@ -258,13 +257,13 @@ public static class LectureCommandesWeb
         if (r.Ouverte is { } ouverte && !(ouverteRetenue = ids.Contains(ouverte)).Value)
         {
             await using var garde = await LectureV2.LireAsync(baseGreffe,
-                $"SELECT COUNT(*) FROM v2.COMMANDE_WEB AS c WHERE c.CMDWB_ID_CMDWB = @ouverte AND c.CMDWB_FAMILLE IN {Familles} AND {criteres.DuTableau}", ct,
+                $"SELECT COUNT(*) FROM edi.CommandeWeb AS c WHERE c.Id = @ouverte AND c.Famille IN {Familles} AND {criteres.DuTableau}", ct,
                 [.. criteres.Parametres(), new SqlParameter("@ouverte", SqlDbType.Int) { Value = ouverte }]);
             ouverteRetenue = await garde.ReadAsync(ct) && garde.GetInt32(0) > 0;
         }
         var references = lues.Select(l => l.Ligne.Reference).Where(x => x.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
         // En deux temps : les identifiants des commandes de ces references (et de l'ouverte), puis les seules qui manquent. Les references
-        // sont typees comme la colonne (varchar) et les lignes deja lues ecartees ici : comparees en nvarchar(max), ou ecartees par une
+        // sont typees comme la colonne (nvarchar(100)) et les lignes deja lues ecartees ici : comparees en nvarchar(max), ou ecartees par une
         // anti-jointure sur la liste, elles faisaient lire chaque commande contre chaque element (721 puis 150 ms sur 3 490 commandes,
         // sys.dm_exec_query_stats du 03/12/2026 ; 5 ms ainsi).
         // La commande ouverte s'y ajoute ici, pas dans le filtre : un « OU » sur elle y refaisait la comparaison commande par commande.
@@ -272,16 +271,16 @@ public static class LectureCommandesWeb
         if (references.Length > 0)
         {
             await using var enveloppes = await LectureV2.LireAsync(baseGreffe, $"""
-                SELECT c.CMDWB_ID_CMDWB FROM v2.COMMANDE_WEB AS c
-                WHERE c.CMDWB_FAMILLE IN {Familles}
-                  AND c.CMDWB_REFERENCE_COMMANDE IN (SELECT j.Reference FROM OPENJSON(@references) WITH (Reference varchar(100) '$') AS j)
+                SELECT c.Id FROM edi.CommandeWeb AS c
+                WHERE c.Famille IN {Familles}
+                  AND c.Reference IN (SELECT j.Reference FROM OPENJSON(@references) WITH (Reference nvarchar(100) '$') AS j)
                 """, ct, new SqlParameter("@references", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(references) });
             while (await enveloppes.ReadAsync(ct))
                 if (!ids.Contains(enveloppes.GetInt32(0))) manquantes.Add(enveloppes.GetInt32(0));
         }
         if (r.Ouverte is { } lue && !ids.Contains(lue) && !manquantes.Contains(lue)) manquantes.Add(lue);
         var autres = manquantes.Count == 0 ? [] : (await LireLignesAsync(baseGreffe, Requete(b,
-                "c.CMDWB_ID_CMDWB IN (SELECT j.Id FROM OPENJSON(@manquantes) WITH (Id int '$') AS j)", "c.CMDWB_ID_CMDWB", false), ct,
+                "c.Id IN (SELECT j.Id FROM OPENJSON(@manquantes) WITH (Id int '$') AS j)", "c.Id", false), ct,
             new SqlParameter("@manquantes", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(manquantes) },
             new SqlParameter("@greffe", SqlDbType.VarChar, 10) { Value = greffe })).Lues;
 
@@ -295,8 +294,8 @@ public static class LectureCommandesWeb
     {
         await using var s = await LectureV2.LireAsync(baseGreffe, Sonde, ct);
         await s.ReadAsync(ct);
-        return new Portee(s["Flux"] is not DBNull, s["Agent"] is not DBNull, s["Journal"] is not DBNull, s["Dossier"] is not DBNull,
-                          s["NonInscrits"] is not DBNull, s["Correction"] is not DBNull);
+        return new Portee(s["Agent"] is not DBNull, s["Journal"] is not DBNull, s["Dossier"] is not DBNull,
+                          s["NonInscrits"] is not DBNull, Correction: true);
     }
 
     /// <summary>Les lignes de <paramref name="requete"/> (<see cref="Requete"/>), leur flux et leur demande ; le Total de la requête.</summary>
@@ -310,18 +309,18 @@ public static class LectureCommandesWeb
         {
             total = Convert.ToInt32(r["Total"], CultureInfo.InvariantCulture);
             string T(string c) => FormeLigne.Texte(r, c).Trim();
-            var flux = FluxCommandeWeb.Lire(r["CMDWB_FLUX"] as byte[]);
-            var denomination = T("CMDWB_DENOMINATION") is { Length: > 0 } recue ? recue : flux.Denomination ?? "";
-            lues.Add((new CommandeWebLue(Convert.ToInt32(r["CMDWB_ID_CMDWB"], CultureInfo.InvariantCulture), T("CMDWB_REFERENCE_COMMANDE"),
-                T("CMDWB_NUMERO_SUIVI"), FormeLigne.DateDe(r, "CMDWB_DATE_COMMANDE"), Convert.ToInt32(r["CMDWB_FAMILLE"], CultureInfo.InvariantCulture),
-                T("CMDWB_TYPE_PRODUIT"), T("CMDWB_ORIGINE"), T("CMDWB_SIREN"), denomination, T("CMDWB_NOM_REQUERANT"),
-                T("CMDWB_ETAT"), T("CMDWB_MOTIF"), FormeLigne.DateDe(r, "CMDWB_DATE_TRAITEMENT"), T("NumeroDemande"), T("DossierDemande"),
+            var flux = FluxCommandeWeb.Lire(r["Flux"] as byte[]);
+            var denomination = T("Denomination") is { Length: > 0 } recue ? recue : flux.Denomination ?? "";
+            lues.Add((new CommandeWebLue(Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), T("Reference"),
+                T("NumeroSuivi"), FormeLigne.DateDe(r, "CommandeeLe"), Convert.ToInt32(r["Famille"], CultureInfo.InvariantCulture),
+                T("TypeProduit"), T("Origine"), T("Siren"), denomination, T("NomRequerant"),
+                T("Etat"), T("Motif"), FormeLigne.DateDe(r, "TraiteeLe"), T("NumeroDemande"), T("DossierDemande"),
                 Livraison: r["Correction"] is int ? AdressesCommandesWeb.LivraisonCorrigee(r, flux, null).Livraison : [.. flux.Livraison],
                 EnAttenteEnvoi: r.GetInt32(r.GetOrdinal("EnAttenteEnvoi")) == 1, ReferenceClient: flux.ReferenceClient ?? "", NumeroGestion: flux.NumeroGestion ?? "",
                 NumeroAffaire: flux.NumeroAffaire ?? "", FluxIllisible: flux.Illisible, Email: flux.EmailLivraison ?? "",
                 ValideePar: T("ValideePar"), NomDossier: T("NomNonInscrit") is { Length: > 0 } nonInscrit ? nonInscrit : T("NomDossier"),
                 DossierNonInscrit: T("NomNonInscrit").Length > 0, AdresseEntreprise: flux.AdresseEntreprise, ProduitDuFlux: flux.TypeProduit),
-                flux, r["CMDWB_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture)));
+                flux, r["IdDemande"] is DBNull ? null : Convert.ToInt32(r["IdDemande"], CultureInfo.InvariantCulture)));
         }
         return (lues, total);
     }
@@ -350,7 +349,7 @@ public static class LectureCommandesWeb
     /// vide sans elle, et pour une commande validée, que les raisons des ratées ne comptent pas. Mesuré sur les 3 490 commandes de RIG_DEV le
     /// 17/12/2026 : le flux entier, trois fois par commande, ajoutait 100 à 200 ms à chaque lecture.</summary>
     private const string CodeGreffeSql = """
-        CROSS APPLY (SELECT CASE WHEN c.CMDWB_ETAT <> 'V' THEN CAST(SUBSTRING(c.CMDWB_FLUX, 1, 8000) AS varchar(8000)) END AS Debut) AS x
+        CROSS APPLY (SELECT CASE WHEN c.Etat <> 'V' THEN CAST(SUBSTRING(c.Flux, 1, 8000) AS varchar(8000)) END AS Debut) AS x
         CROSS APPLY (SELECT CASE WHEN CHARINDEX('<codeGreffe>', x.Debut) > 0 THEN SUBSTRING(x.Debut, CHARINDEX('<codeGreffe>', x.Debut) + 12, 4) ELSE '' END AS Code) AS g
         """;
 
@@ -403,32 +402,32 @@ public static class LectureCommandesWeb
 
         public CriteresSql(RechercheCommandesWeb r)
         {
-            if (r.Du is { } du) Poser("c.CMDWB_DATE_COMMANDE >= @du", "@du", SqlDbType.DateTime, 0, du.Date);
-            if (r.Au is { } au && au.Date < DateTime.MaxValue.Date) Poser("c.CMDWB_DATE_COMMANDE < @au", "@au", SqlDbType.DateTime, 0, au.Date.AddDays(1));
+            if (r.Du is { } du) Poser("c.CommandeeLe >= @du", "@du", SqlDbType.DateTime, 0, du.Date);
+            if (r.Au is { } au && au.Date < DateTime.MaxValue.Date) Poser("c.CommandeeLe < @au", "@au", SqlDbType.DateTime, 0, au.Date.AddDays(1));
             var siren = new string([.. (r.Siren ?? "").Where(char.IsAsciiDigit)]);
-            if (siren.Length > 0) Poser("REPLACE(c.CMDWB_SIREN, ' ', '') LIKE @siren", "@siren", SqlDbType.VarChar, 40, $"%{siren}%");
+            if (siren.Length > 0) Poser("REPLACE(c.Siren, ' ', '') LIKE @siren", "@siren", SqlDbType.VarChar, 40, $"%{siren}%");
             if ((r.Reference ?? "").Trim() is { Length: > 0 } reference)
-                Poser("c.CMDWB_REFERENCE_COMMANDE LIKE @reference", "@reference", SqlDbType.NVarChar, 400, Contient(reference));
+                Poser("c.Reference LIKE @reference", "@reference", SqlDbType.NVarChar, 400, Contient(reference));
             if (r.EnAttenteEnvoi) conditions.Add(EnAttenteEnvoi);
             var rang = 0;
             foreach (var t in r.Termes ?? [])
             {
                 var nom = $"@t{rang++}";
-                string Champs(string champ) => $"c.CMDWB_DENOMINATION {champ} OR c.CMDWB_REFERENCE_COMMANDE {champ} OR c.CMDWB_NUMERO_SUIVI {champ}";
+                string Champs(string champ) => $"c.Denomination {champ} OR c.Reference {champ} OR c.NumeroSuivi {champ}";
                 switch (t.Sorte)
                 {
                     case "Siren":
-                        Poser($"REPLACE(c.CMDWB_SIREN, ' ', '') = {nom}", nom, SqlDbType.VarChar, 40, t.Texte);
+                        Poser($"REPLACE(c.Siren, ' ', '') = {nom}", nom, SqlDbType.VarChar, 40, t.Texte);
                         break;
                     case "Exact":
                         var mots = t.Texte.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                         if (mots.Length == 0) break;
                         var motif = $"%{Separateur}{string.Join(Separateur, mots.Select(Echapper))}{Separateur}%";
-                        Poser($"((' ' + c.CMDWB_DENOMINATION + ' ') {SansAccent} LIKE {nom} OR (' ' + c.CMDWB_REFERENCE_COMMANDE + ' ') {SansAccent} LIKE {nom} "
-                              + $"OR (' ' + c.CMDWB_NUMERO_SUIVI + ' ') {SansAccent} LIKE {nom})", nom, SqlDbType.NVarChar, 400, motif);
+                        Poser($"((' ' + c.Denomination + ' ') {SansAccent} LIKE {nom} OR (' ' + c.Reference + ' ') {SansAccent} LIKE {nom} "
+                              + $"OR (' ' + c.NumeroSuivi + ' ') {SansAccent} LIKE {nom})", nom, SqlDbType.NVarChar, 400, motif);
                         break;
                     case "Contient":
-                        Poser($"({Champs($"{SansAccent} LIKE {nom}")}{(t.AussiSiren ? $" OR REPLACE(c.CMDWB_SIREN, ' ', '') LIKE {nom}" : "")})",
+                        Poser($"({Champs($"{SansAccent} LIKE {nom}")}{(t.AussiSiren ? $" OR REPLACE(c.Siren, ' ', '') LIKE {nom}" : "")})",
                               nom, SqlDbType.NVarChar, 400, Contient(t.Texte));
                         break;
                     default:
@@ -436,7 +435,7 @@ public static class LectureCommandesWeb
                 }
             }
             Communs = conditions.Count == 0 ? "1 = 1" : string.Join(" AND ", conditions);
-            DuTableau = $"{Communs} AND {TableauSql} = @tableau{(r.Famille is null ? "" : " AND c.CMDWB_FAMILLE = @famille")}";
+            DuTableau = $"{Communs} AND {TableauSql} = @tableau{(r.Famille is null ? "" : " AND c.Famille = @famille")}";
             valeurs.Add(("@tableau", SqlDbType.VarChar, 20, r.Tableau));
             if (r.Famille is { } famille) valeurs.Add(("@famille", SqlDbType.Int, 0, famille));
         }

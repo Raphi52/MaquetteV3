@@ -122,12 +122,6 @@ internal static class BancDocuments
         // Les tables V2 que la validation et son edition lisent et ecrivent, aux types de RIG_DEV (EF de NéoRIG, RigDbContext.Customizations.cs).
         await Sql("""
             DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3180001) WITH NO_INFOMSGS;
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
-                CMDWB_CODE_GREFFE varchar(4) NOT NULL DEFAULT '9318',
-                CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
-                CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
-                CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
-                CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
             INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb) VALUES
                 ('N', 'Nantissement fonds de commerce', '01'),
                 ('V', 'Privilège de vendeur', '02'),
@@ -232,9 +226,9 @@ internal static class BancDocuments
         await Sql("INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CERTIF_NON_RCS_RSAC_ACTIF','Certificats RCS et RSAC','1')");
         async Task Commande(int id, string reference, string siren)
             => await Sql("""
-                INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+                INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                     CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
-                VALUES (@id, 'IG', @r, @r, '20260930 08:34', 2, 'ET-CP', @s, 'DEBITEUR BANC', CONVERT(varbinary(max), @flux), 'A', '20260930')
+                VALUES (@id, '9318', 'IG', @r, @r, '20260930 08:34', 2, 'ET-CP', @s, 'DEBITEUR BANC', CONVERT(varbinary(max), @flux), 'A', '20260930')
                 """, ("@id", id), ("@r", reference), ("@s", siren), ("@flux", Flux(reference, siren)));
         await Commande(3180401, "IG-60930-DOC1", "418000001");
         await Commande(3180402, "IG-60930-DOC2", "418000002");
@@ -277,14 +271,14 @@ internal static class BancDocuments
         }
         EnvoiDocument Etat(string modele, string adresse = "") => new(EcritureCommandesWeb.MaquetteEtatEndettement, "État d'endettement", modele, adresse);
         EnvoiDocument Lettre(string modele, string adresse = "") => new(EcritureCommandesWeb.MaquetteLettre, "Lettre d'accompagnement", modele, adresse);
-        Task<string> Etat_(int id) => Valeur($"SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {id}");
+        Task<string> Etat_(int id) => Valeur($"SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {id}");
         Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|', " +
                                        "(SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL), '|', (SELECT COUNT(*) FROM soc.Journal))");
         Task<List<string>> Editions(int id) => Lignes($"""
             SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', ISNULL(e.DMNED_EMAIL_TYPE, '(null)'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '(null)'), '|',
                           ISNULL(e.DMNED_IMPRIMANTE, '(null)'), '|', ISNULL(e.DMNED_LOT, '(null)'), '|', ISNULL(e.DMNED_NUM_GROUPE, '(null)'), '|',
                           ISNULL(CAST(e.DMNED_IMPRESSION AS int), -1), '|', ISNULL(l.LGEDT_DESTINATION_PHYSIQUE, '-'))
-            FROM v2.DEMANDE_EDITION AS e JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
+            FROM v2.DEMANDE_EDITION AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
             LEFT JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = e.DMNED_ID_LGEDT
             WHERE w.CMDWB_ID_CMDWB = {id} ORDER BY e.DMNED_ID_DMNED
             """);
@@ -292,16 +286,16 @@ internal static class BancDocuments
             SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', m.DMEEE_TYPE, '|', m.DMEEE_TO, '|', m.DMEEE_SUJET, '|', m.DMEEE_CORPS, '|', ISNULL(m.DMEEE_FROM, '(null)'),
                           '|', ISNULL(m.DMEEE_COPY_TO, '(null)'), '|', CAST(m.DMEEE_CORPS_HTML AS int), '|', CASE WHEN m.DMEEE_DATE_ENVOI IS NULL THEN 'a envoyer' ELSE 'envoye' END)
             FROM v2.DEMANDE_EDITION_EMAIL AS m JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = m.DMEEE_ID_DMNED
-            JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id} ORDER BY m.DMEEE_ID_DMEEE
+            JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id} ORDER BY m.DMEEE_ID_DMEEE
             """);
         Task<string> Autres(int id) => Valeur($"""
-            SELECT CONCAT(COUNT(*), '|', MAX(p.PSDVR_VALEUR_VARIABLE)) FROM v2.PSEUDO_VARIABLE AS p JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = p.PSDVR_ID_DEMANDE
+            SELECT CONCAT(COUNT(*), '|', MAX(p.PSDVR_VALEUR_VARIABLE)) FROM v2.PSEUDO_VARIABLE AS p JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = p.PSDVR_ID_DEMANDE
             WHERE w.CMDWB_ID_CMDWB = {id} AND p.PSDVR_NOM_VARIABLE = 'AUTRES INSCRIPTIONS'
             """);
         Task<string> CommandeEtat(int id) => Valeur($"""
             SELECT CONCAT(ISNULL(CAST(k.IdPartieSurete AS varchar(10)), '(null)'), '|', ISNULL(CAST(k.IdAdresse AS varchar(10)), '(null)'), '|',
                           (SELECT e.DMNED_LIBELLE_SOURCE FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = k.IdDemande AND e.DMNED_CODE_MAQUETTE = 'LOT2_ETAT_END_RSM'))
-            FROM rcs.CommandeEtatSurete AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.IdDemande WHERE w.CMDWB_ID_CMDWB = {id}
+            FROM rcs.CommandeEtatSurete AS k JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = k.IdDemande WHERE w.CMDWB_ID_CMDWB = {id}
             """);
 
         // Une lettre ne suffit jamais (NéoRIG 75b5223b3, DocumentsValidation.RienADelivrer).
@@ -549,7 +543,6 @@ internal static class BancDocuments
         await Commande(3180411, "IG-60930-DOC11", "418000001");
         await Commande(3180412, "IG-60930-DOC12", "418000001");
         await Sql("""
-            ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_ADRBS int, CMDWB_ID_ADRBS_CORRIGEE int;
             
             
             INSERT INTO ref.Pays (Code, CodeDeuxLettres, Libelle, EstActif, EstCee) SELECT 'FRA','FR','France',1,1 WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code='FRA');
@@ -646,7 +639,7 @@ internal static class BancDocuments
         {
             await cn.OpenAsync();
             await using var cmd = new SqlCommand("""
-                SELECT g.GDRG_FICHIER FROM v2.COMMANDE_WEB w
+                SELECT g.GDRG_FICHIER FROM jeu.CommandeWebV2 w
                 JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND=w.CMDWB_ID_DMND
                 JOIN v2.DEMANDE_EDITION_EMAIL m ON m.DMEEE_ID_DMNED=e.DMNED_ID_DMNED
                 JOIN v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT=e.DMNED_NUM_DOCUMENT_EDITION
