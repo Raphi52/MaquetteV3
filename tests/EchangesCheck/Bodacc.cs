@@ -724,7 +724,7 @@ internal static class BancBodacc
                                Edi(await Monde(commune.Connexion, baseNeuve, v3G2.Connexion, false, seuil)));
             var produits = await Lignes(commune.Connexion, $"SELECT CodeEdi,Chemin,Contenu,Id,Nom FROM edi.FichierSortant WHERE Id>{seuil};");
             Exiger(codeReel == 0 && sortieReelle.Contains("fichiers=4", StringComparison.Ordinal) && diffs.Count == 0 && produits.Count == 4,
-                $"RCI RCM DPC PCL : 4 nouvelles enveloppes comparées au code V2, flux et états compris, {diffs.Count} écart(s)");
+                $"RCI RCM DPC PCL : 4 nouvelles enveloppes comparées au code V2, flux et états compris, {diffs.Count} écart(s){(diffs.Count == 0 ? "" : " : " + string.Join(" ; ", diffs.Take(6)) + $" ; {produits.Count} fichier(s), témoin : {Resume(sortieReelle)}")}");
             foreach (var f in AnnoncesBodacc.Familles)
             {
                 var fichier = produits.SingleOrDefault(p => (string)p[0]! == f.CodeEdi);
@@ -737,7 +737,7 @@ internal static class BancBodacc
                 var erreurs = 0;
                 document.Validate((_, _) => erreurs++);
                 Exiger(zip.SequenceEqual((byte[])fichier[2]!) && erreurs == 0 && document.SelectNodes("/*/listeAvis/annonce")!.Count == 1,
-                    $"{f.PrefixeFichier} : ZIP local, un avis neuf, XSD DILA, {erreurs} erreur(s)");
+                    $"{f.PrefixeFichier} : ZIP local, un avis neuf, XSD DILA, {erreurs} erreur(s), {document.SelectNodes("/*/listeAvis/annonce")!.Count} avis");
             }
             fichiersConfirmes += 4;
             await Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire);

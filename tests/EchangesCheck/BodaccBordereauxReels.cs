@@ -13,7 +13,7 @@ using RigV3.Serveur.Socle.EcransGeneres;
 using B = BancBodacc;
 
 // « EchangesCheck --bordereaux [graine] » (lot 26 du plan-30d57fd7, 01/01/2027) : DE VRAIS BORDEREAUX DU REGISTRE, refaits par l'écran « Envois au BODACC » et comparés à RIG v2. Lecture seule dans RIG_DEV.
-//   1. QUINZE bordereaux transmis depuis 2025, tirés au sort (empreinte de leur numéro et de la graine : le tirage se rejoue). Leurs annonces sont copiées sans leur avis et remises « à envoyer » ; l'agent prépare
+//   1. VINGT bordereaux transmis depuis 2025, tirés au sort (empreinte de leur numéro et de la graine : le tirage se rejoue). Leurs annonces sont copiées sans leur avis et remises « à envoyer » ; l'agent prépare
 //      (EcrivainEnvoisBodacc), à la date limite que RIG v2 a gardée. Identique : les mêmes annonces, un seul bordereau, du même type, et chaque avis égal à celui de RIG v2 (BDCCR_FLUX_XML). Le fichier de la DILA se
 //      construit de ces avis : même contenu que celui de RIG v2, prouvé par « --tirage » et « --bodacc ». Puis régénérer (rien ne bouge), transmettre, et le second bordereau, lui, se supprime.
 //   2. LES DOCUMENTS DE CONTRÔLE que RIG v2 a gardés dans sa base (RIGV3_BODACC_DOCUMENTS : leur texte, un fichier par document, hors de Git : ils nomment des gens). Le bordereau de chacun est refait, son document
@@ -36,7 +36,7 @@ internal static partial class BancRedactionBodacc
                 lus.Add(new Reel((int)l[0]!, (string)l[1]!, (string)l[2]!, l[3] is null or DBNull ? null : Convert.ToString(l[3], CultureInfo.InvariantCulture)!.Trim(), [.. (await B.Lignes(Dev, $"SELECT BDCCR_ID_BDCRC FROM BODACC WHERE BDCCR_ID_BRDRC = {l[0]}")).Select(a => (int)a[0]!)]));
             return lus;
         }
-        var tires = await Bordereaux($"WHERE r.BRDRC_ID_BRDRC IN (SELECT TOP (15) x.BRDRC_ID_BRDRC FROM BORDEREAU AS x WHERE x.BRDRC_TYPE_BODACC IN ({Types}) AND x.BRDRC_ETAT = '2' AND x.BRDRC_DATE_CREATION >= '20250101' AND EXISTS (SELECT 1 FROM BODACC AS b WHERE b.BDCCR_ID_BRDRC = x.BRDRC_ID_BRDRC AND b.BDCCR_FLUX_XML IS NOT NULL) ORDER BY HASHBYTES('SHA2_256', CONCAT(x.BRDRC_ID_BRDRC, '{graine}')))");
+        var tires = await Bordereaux($"WHERE r.BRDRC_ID_BRDRC IN (SELECT TOP (20) x.BRDRC_ID_BRDRC FROM BORDEREAU AS x WHERE x.BRDRC_TYPE_BODACC IN ({Types}) AND x.BRDRC_ETAT = '2' AND x.BRDRC_DATE_CREATION >= '20250101' AND EXISTS (SELECT 1 FROM BODACC AS b WHERE b.BDCCR_ID_BRDRC = x.BRDRC_ID_BRDRC AND b.BDCCR_FLUX_XML IS NOT NULL) ORDER BY HASHBYTES('SHA2_256', CONCAT(x.BRDRC_ID_BRDRC, '{graine}')))");
 
         var textes = new List<(string Fichier, string Numero, string Texte)>();
         if (Environment.GetEnvironmentVariable("RIGV3_BODACC_DOCUMENTS") is { Length: > 0 } dossier)
@@ -118,7 +118,7 @@ internal static partial class BancRedactionBodacc
             if (nommes.Count > 0) ecarts.AddRange(nommes.Select(n => $"{n.Value} ecart(s) nomme(s) : {n.Key}"));
             Console.WriteLine($"    {r.Numero} ({r.Type}, {r.Annonces.Count} annonces, jusqu'au {r.Limite ?? "-"}) : {(ecarts.Count == 0 ? "identique" : string.Join(" ; ", ecarts.Take(6)) + (ecarts.Count > 6 ? $" ; et {ecarts.Count - 6} autres" : ""))}");
         }
-        Exiger(tires.Count == 15 && identiques == tires.Count, $"{identiques} bordereaux identiques sur {tires.Count} tires au sort, aux ecarts nommes pres : memes annonces, memes avis ; regeneres sans changement, transmis, plus supprimables");
+        Exiger(tires.Count == 20 && identiques == tires.Count, $"{identiques} bordereaux identiques sur {tires.Count} tires au sort, aux ecarts nommes pres : memes annonces, memes avis ; regeneres sans changement, transmis, plus supprimables");
 
         // Supprimer rend ses annonces à préparer.
         await Detacher();
@@ -164,6 +164,26 @@ internal static partial class BancRedactionBodacc
         }
         if (Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL") is { Length: > 0 } ou) await File.WriteAllTextAsync(ou, detail.ToString());
         Exiger(compares > 0 && memes == compares, $"{memes} documents de controle identiques sur {compares} gardes par RIG v2");
+
+        // Le rapport de transmission (ATRANSBOD) : les bordereaux que le document de RIG v2 cite, relus dans la base, ses annonces recomptees.
+        var (rapports, pareils) = (0, 0);
+        foreach (var f in Directory.GetFiles(Environment.GetEnvironmentVariable("RIGV3_BODACC_DOCUMENTS")!, "*_ATRANSBOD*.txt").Order(StringComparer.Ordinal))
+        {
+            var t = File.ReadAllText(f).Split("##ENTETE")[0];
+            var numerosCites = Regex.Matches(t, @"Fichier N° (\S+) :").Select(m => $"'{m.Groups[1].Value}'").Append("''").ToList();
+            var transmis = (await Bordereaux($"WHERE RTRIM(r.BRDRC_NUMERO_BORDEREAU) IN ({string.Join(",", numerosCites)}) ORDER BY r.BRDRC_ID_BRDRC")).Select(r => new DocumentsBodacc.Transmis(r.Numero, r.Type, r.Limite ?? "", r.Annonces.Count)).ToList();
+            var le = DateTime.ParseExact(Regex.Match(t, @"Le (\d\d/\d\d/\d{4}) à (\d\d:\d\d)") is var q ? $"{q.Groups[1].Value} {q.Groups[2].Value}" : "", "dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+            await using var tx = (SqlTransaction)await cn.BeginTransactionAsync();
+            using var pdf = UglyToad.PdfPig.PdfDocument.Open(DocumentsBodacc.Rapport(await GreffeDuBancAsync(cn, tx), le, transmis));
+            await tx.RollbackAsync();
+            static string SansBlanc(string x) => Regex.Replace(x.Replace('’', '\''), @"\s+", "");
+            var imprime = SansBlanc(string.Concat(pdf.GetPages().SelectMany(p => p.Letters).Select(l => l.Value)));
+            rapports++;
+            var bon = imprime.EndsWith(SansBlanc(t), StringComparison.Ordinal);
+            if (bon) pareils++;
+            Console.WriteLine($"    rapport {Path.GetFileNameWithoutExtension(f)} ({transmis.Count} bordereaux) : {(bon ? "identique" : $"different ; RIG v2 « {SansBlanc(t)} » V3 « {imprime} »")}");
+        }
+        Exiger(rapports > 0 && pareils == rapports, $"{pareils} rapports d'envoi identiques sur {rapports} gardes par RIG v2");
     }
 
     /// <summary>Un ecart dont la cause est tenue, hors du code de la V3 ; null : un vrai ecart.</summary>
@@ -173,7 +193,7 @@ internal static partial class BancRedactionBodacc
         if (e.Balise == "dossier/personneMorale/administration (memes valeurs, autre ordre)") return "ordre des dirigeants, non garanti par l'ancien VB6";
         static string SansAccent(string s) => string.Concat(s.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
         // Le nom de la commune est lu le jour de l'avis ; il a changé depuis dans la base.
-        return e.Balise.EndsWith("/ville", StringComparison.Ordinal) && SansAccent(e.V2) == SansAccent(e.V3) ? "accent d'une commune, corrige depuis dans la base" : null;
+        return e.Balise.EndsWith("/ville", StringComparison.Ordinal) && SansAccent(e.V2) == SansAccent(e.V3) ? "accent d'une commune : la base ne l'a pas aujourd'hui" : null;
     }
 
     private static async Task<RigV3.Serveur.Socle.Editions.GreffeEditions.Tribunal> GreffeDuBancAsync(SqlConnection cn, SqlTransaction tx)

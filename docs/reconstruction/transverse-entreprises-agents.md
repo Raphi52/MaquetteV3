@@ -13,7 +13,8 @@ Bancs : `.\tests.ps1 TransverseEntreprisesAgents` (règles et routes) et `.\test
 
 - La demande partait de l'écran généré « Rapprocher des acteurs » (`PROC_RAPPACTEUR`) et de l'écran « Comptes des
   agents » (`PROC_UTILISATEUR`). **Les deux sont retirés de la V3 depuis le 03/12/2026** (commit `4beff5fb`, liste `Retires` de
-  `Pont\MenuAccueil.cs`) et ce lot **ne les ressuscite pas** (même décision que les lots 4 et 11). De plus, `PROC_RAPPACTEUR`
+  `Pont\MenuAccueil.cs`) et ce lot **ne les ressuscite pas** (même décision que les lots 4 et 11). « Comptes des agents » est revenu le
+  01/01/2027 (lot 26 du plan-30d57fd7), refait : `Pont\EcransGeneres\ComptesEtRoles.cs`. De plus, `PROC_RAPPACTEUR`
   rapprochait des **juges et des mandataires** (fonction V2 `RAPPACTEUR`), pas des entreprises.
 - La vraie source V2 de TRA-015 est dans `PROCESSUS_ET_FONCTIONALITE` de RIG_DEV (lue en lecture seule le 19/12/2026) : trois
   processus VB6 sans fiche — **`RCS_RAPP`** « Rapprocher un dossier RCS à une entreprise », **`RCS_DISS`** « Dissociation
@@ -181,7 +182,7 @@ SansV2, rouge au début du passage (les fichiers des agents absents de `dependan
   les dossiers visent le nouveau, les procédures, parties et inscriptions déjà écrites gardent celui de leur date (RIG v2 les renommait).
   Une civilité ou une forme juridique hors de sa liste est refusée avec son motif.
 - **TRA-016 n'a pas d'écran** : la liste des agents, leurs postes et les scanners sont prouvés par le banc (chaque relecture est une
-  nouvelle requête au serveur) ; « Comptes des agents » reste retiré. Le critère du lot ne porte l'écran que sur les entreprises.
+  nouvelle requête au serveur) ; « Comptes des agents » restait alors retiré (il est revenu le 01/01/2027). Le critère du lot ne porte l'écran que sur les entreprises.
 - **Mesure du carnet** : `avancement_carnet.py` n'est pas sur ce poste (carnet absent) ; chaque CA est cité « TRA-015 CAxx » /
   « TRA-016 CAxx » par `tests\TransverseEntreprisesAgentsCheck\Program.cs` et, pour TRA-015, par `tests\EcransGeneresBaseCheck\Jeux\PROC_RCS_RAPP.gestes`.
 

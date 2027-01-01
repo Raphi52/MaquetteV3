@@ -36,11 +36,12 @@ internal static class FichierBanqueDeFrance
     /// <summary>
     /// ConstruireFichier() des deux EDI (EdiBanqueFranceAvisRCSEdiSortant.cs:157-245, EdiBanqueFranceAvisJUDEdiSortant.cs, « Construire fichier ») : les flux de
     /// tous les greffes en UN fichier, inscrit dans la base commune, déposé dans <paramref name="dossierSortie"/>, puis <paramref name="noter"/> écrit son numéro
-    /// et sa date dans la base de chaque greffe (@fichier, @le, @ids). <paramref name="greffesVides"/> : un greffe actif sans avis a son bloc vide.
+    /// et sa date dans la base de chaque greffe (@fichier, @le, @ids). <paramref name="greffesVides"/> : un greffe actif sans avis a son bloc vide. <paramref name="anomalie"/> : un flux hors format est écarté en
+    /// erreur d'intégration, les autres partent ; tous écartés, aucun fichier (avis RCS seulement, comme RIG v2 2026.6.6).
     /// </summary>
     internal static async Task<FichierConstruit?> ConstruireAsync(SqlConnection commune, string codeEdi, bool greffesVides, string noter, string classe,
         IReadOnlyCollection<string> actifs, Func<string, CancellationToken, Task<SqlConnection>> ouvrirBaseGreffe, string? dossierSortie, string idfCft,
-        Func<DateTime> maintenant, CancellationToken ct)
+        Func<DateTime> maintenant, CancellationToken ct, Func<string, string?>? anomalie = null)
     {
         var erreurs = new List<string>();
         await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
@@ -52,6 +53,23 @@ internal static class FichierBanqueDeFrance
         }
         var flux = await FluxSortants.AReunirAsync(commune, tx, codeEdi, actifs, ct);
         if (flux.Count == 0) return null;
+        if (anomalie is not null)
+        {
+            var conformes = new List<FluxAReunir>();
+            foreach (var f in flux)
+                if (anomalie(FluxSortants.Ansi.GetString(f.Flux).TrimEnd('\r', '\n')) is { } a)
+                {
+                    erreurs.Add($"{classe}.ConstruireFichier : flux {f.Id} du greffe {f.CodeGreffe} écarté du fichier {codeEdi} : {a}");
+                    await FluxSortants.EcarterAsync(commune, tx, f.Id, erreurs[^1], ct);
+                }
+                else conformes.Add(f);
+            if (conformes.Count == 0)
+            {
+                await tx.CommitAsync(ct);
+                return new FichierConstruit(0, "", [], 0, null, erreurs);   // pas de fichier vide, mais les erreurs vont au journal
+            }
+            flux = conformes;
+        }
 
         var genereLe = maintenant();
         var id = await FluxSortants.InscrireFichierAsync(commune, tx, codeEdi, "TXT", idfCft, maintenant(), ct);

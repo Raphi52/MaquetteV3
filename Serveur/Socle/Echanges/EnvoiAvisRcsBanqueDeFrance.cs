@@ -116,7 +116,7 @@ public sealed class EnvoiAvisRcsBanqueDeFrance(CatalogueGreffes catalogue, BaseR
             {
                 var actifs = (await catalogue.ListerAsync(ct)).Where(f => f.BaseV3CreeeLe is not null && EstActif(f.Code)).Select(f => f.Code).ToList();
                 var fichier = await AvisRcsBanqueDeFrance.ConstruireAsync(cn, actifs, catalogue.OuvrirBaseV3Async, dossierSortie, idfCft, () => DateTime.Now, ct);
-                if (fichier is not null)
+                if (fichier is { Flux: > 0 })
                     log.LogInformation("Banque de France : fichier {Nom} construit ({Flux} avis), depose dans {Chemin}", fichier.Nom, fichier.Flux, fichier.Chemin);
                 erreurs = fichier?.Erreurs ?? [];
             }

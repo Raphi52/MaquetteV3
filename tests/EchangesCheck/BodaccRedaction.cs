@@ -123,7 +123,7 @@ internal static partial class BancRedactionBodacc
                 INSERT INTO jeu.AnnonceContenuV2 (BDCRCX_ID_BDCRCX, BDCRCX_ID_BDCRC, BDCRCX_STATUT_RCS, BDCRCX_DENOMINATION_USAGE, BDCRCX_FORME_JURIDIQUE_UTI, BDCRCX_PATRONYME, BDCRCX_PRENOMS_ETAT_CIVIL, BDCRCX_ID_ADRBS_SP, BDCRCX_ID_ADRBS_EP, BDCRCX_ACTIVITE_DECLAREE,
                         BDCRCX_DESCRIPTIF, BDCRCX_ORIGINE_FONDS, BDCRCX_TYPE_ADRESSE, BDCRCX_OPPOSITIONS, BDCRCX_BODACC_CATEGORIE, BDCRCX_VARIABLE, BDCRCX_RADIATION, BDCRCX_DATE_EFFET, BDCRCX_DATE_CLOTURE, BDCRCX_CODE_GREFFE)
                     VALUES (@id, @id, @statut, 'BANC', 'SARL', 'ÉCLAIR', 'JEAN ÉLOI', 1, 1, 'commerce de détail', CASE WHEN @type = 'C0399' THEN 'La société a déposé le rapport.' WHEN @type <> 'C1' THEN 'cession du fonds' END, 'achat', 'Etablissement principal', 'au fonds vendu', CASE WHEN @type = 'C1' THEN 'DCA' ELSE 'V' END, 0, 0, '20260101', '20251231', '3801');
-                INSERT INTO rcs.Action (IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, IdAnnonceBodacc, CodeProcessus, EtatAction) VALUES (CASE WHEN @ni = 1 THEN NULL ELSE @dossier END, CASE WHEN @ni = 1 THEN @dossier END, 1, 1, @id, 'BANC', '2');
+                INSERT INTO rcs.Action (IdDossier, IdNonInscrit, IdInscriptionRegistre, IdDepot, IdAnnonceBodacc, CodeProcessus, EtatAction, DateArrivee) VALUES (CASE WHEN @ni = 1 THEN NULL ELSE @dossier END, CASE WHEN @ni = 1 THEN @dossier END, 1, 1, @id, 'BANC', '2', '20260105');
                 """, ("@id", id), ("@genre", genre), ("@etat", etat), ("@type", type), ("@prec", precedente), ("@ni", surNonInscrit), ("@statut", statut), ("@dossier", dossier));
             foreach (var (c, i) in citees.Select((c, i) => (c, i)))
             {
@@ -412,9 +412,10 @@ internal static partial class BancRedactionBodacc
             ("TYPE_BODACC", "1 = 1"), ("BODACC_CATEGORIE", "1 = 1"), ("JURIDICTION_EXTERIEURE", "1 = 1"),
             ("BODACC", $"BDCCR_ID_BDCRC IN ({choisies}) OR BDCCR_ID_BDCRC IN (SELECT BDCCR_ID_PREC_BOD FROM BODACC WHERE BDCCR_ID_BDCRC IN ({choisies})) OR BDCCR_ID_BDCRC IN ({suivantes})"),
             ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN ({choisies})"), ("BODACC_RCS_XML_DET", $"BDCRCXD_ID_BDCRCX IN (SELECT BDCRCX_ID_BDCRCX FROM BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC IN ({choisies}))"),
+            ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"),   // avant sa procedure : le jeu la refuse sans lui
             ("EVENEMENT_PROCEDURE", $"EVNPR_ID_EVNPR IN (SELECT BDCCR_ID_EVNPR FROM BODACC WHERE BDCCR_ID_BDCRC IN ({choisies}))"), ("PROCEDURE_COLLECTIVE", $"PRCLL_ID_PRCLL IN ({procedures})"),
             ("DEBITEUR_AUTRE", $"DBTAT_ID_PRCLL IN ({procedures})"), ("ETABLISSEMENT_PC", $"ETBPC_ID_PRCLL IN ({procedures})"),
-            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"), ("NON_INSCRIT", $"NINSC_ID_NINSC IN ({nonInscrits})"),
+            ("DOSSIER_RCS", $"DSSRC_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PM", $"INSPM_ID_DSRCS IN ({dossiers})"), ("INSCRIT_PP", $"INSPP_ID_DSRCS IN ({dossiers})"),
             ("INSCRIPTION_RCS", $"INSRC_ID_INSRC IN (SELECT ACTRC_ID_INSRC FROM ACTION_RCS WHERE {actions})"), ("DEPOT_RCS", $"DPTRC_ID_DPTRC IN (SELECT ACTRC_ID_DPTRC FROM ACTION_RCS WHERE {actions})"),
             ("ACTION_RCS", actions), ("AFFECTATION_PATRIMOINE", $"AFFPA_ID_DSRCS IN ({dossiers})"),
         })

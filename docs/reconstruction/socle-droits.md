@@ -80,7 +80,7 @@ ne touche pas un compte Amitel) ; `RigMetier\Admin\ExpressoMenu.cs:26-39`.
 | Serveur | `Serveur\Socle\Comptes\ServiceComptes.cs` | créer, modifier, désactiver, supprimer, rôles ; journaux dans la transaction |
 | Serveur | `Serveur\Socle\Comptes\JournalGestes.cs` | écrire et lire les journaux (gestes, droits, événements), y compris pour la recopie |
 | Serveur | `Serveur\Socle\Comptes\RepriseDroits.cs` | la reprise au passage, et la lecture d'une base V2 (`DonneesV2`) |
-| Écran | `Pont\EcranComptes.cs`, `web\src\ecrans\EcranComptes.tsx` (+ `.test.tsx`) | l'écran ; sans `RIGV3_SERVEUR`, les comptes de `JeuDemo` en lecture seule |
+| Écran | `Pont\EcransGeneres\ComptesEtRoles.cs`, `Serveur\Socle\EcransGeneres\EcrivainComptes.cs`, `EcrivainRoles.cs` | « Comptes des agents » et « Rôles et droits », écrans générés (lot 26 du plan-30d57fd7, 01/01/2027) |
 | Menu | `Pont\MenuAccueil.cs`, `Pont\CatalogueEcrans.cs`, `web\src\plan\Aiguillage.tsx` | une entrée chacun (`PROC_UTILISATEUR`, « Comptes des agents ») |
 | Banc | `tests\SocleDroitsCheck\` (+ `OracleDroitsV2.cs`, `BaseV2Jetable.cs`) | un contrôle par critère ; comparaison avec RIG_DEV |
 | Banc voisin | `tests\MenuGestesCheck\Program.cs` | `PROC_UTILISATEUR` ajouté aux procédures sans fiche (elle a un dossier de sources V2) |

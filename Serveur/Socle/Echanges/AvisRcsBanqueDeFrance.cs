@@ -98,6 +98,32 @@ public static class AvisRcsBanqueDeFrance
         return new BilanExtraction(greffe, ids.Count, extraits, erreurs);
     }
 
+    /// <summary>Un caractère de contrôle saisi dans un nom (retour seul, tabulation) devient une espace ; les vrais sauts de ligne CR+LF restent.
+    /// La largeur des lignes ne change pas (EdiBanqueFranceAvisRCSEdiSortant.cs, NettoyerCaracteresControle, 2026.6.6).</summary>
+    internal static string Nettoyer(string flux)
+    {
+        var c = flux.ToCharArray();
+        for (var i = 0; i < c.Length; i++)
+            if (c[i] == '\r' && i + 1 < c.Length && c[i + 1] == '\n') i++;
+            else if (char.IsControl(c[i])) c[i] = ' ';
+        return new string(c);
+    }
+
+    /// <summary>L'anomalie d'un flux, ou null : des lignes de 350 caractères séparées par CR+LF, sans caractère de contrôle (ControlerFormatFlux, 2026.6.6).</summary>
+    internal static string? Anomalie(string flux)
+    {
+        if (flux.Length == 0) return "flux vide";
+        var lignes = flux.Split("\r\n");
+        for (var i = 0; i < lignes.Length; i++)
+        {
+            var extrait = Nettoyer(lignes[i]).TrimEnd();
+            if (extrait.Length > 60) extrait = extrait[..60] + "…";
+            if (lignes[i].AsSpan().IndexOfAnyInRange('\0', '\u001f') is var j and >= 0) return $"ligne {i + 1} : caractère de contrôle (code {(int)lignes[i][j]}) en position {j + 1} : « {extrait} »";
+            if (lignes[i].Length != Largeur) return $"ligne {i + 1} de {lignes[i].Length} caractères au lieu de {Largeur} : « {extrait} »";
+        }
+        return null;
+    }
+
     private static async Task ExtraireAsync(SqlConnection baseGreffe, SqlConnection commune, string greffe, int id, DateTime le,
                                             List<string> erreurs, CancellationToken ct)
     {
@@ -125,7 +151,7 @@ public static class AvisRcsBanqueDeFrance
         var etat = EtatsFluxSortant.Extrait;
         if (dossierTrouve)
         {
-            flux = FluxSortants.Ansi.GetBytes(avis.Replace("#NUSIREN#", siren ?? "").TrimEnd('\r', '\n'));
+            flux = FluxSortants.Ansi.GetBytes(Nettoyer(avis.Replace("#NUSIREN#", siren ?? "").TrimEnd('\r', '\n')));
             reference = processus + " / " + siren + " / " + numGestion;
             if (reference.Length > 1024) reference = reference[..1024];   // FLUSOR_REFERENCE.VerifieLongueurMax(true)
         }
@@ -169,5 +195,5 @@ public static class AvisRcsBanqueDeFrance
         => FichierBanqueDeFrance.ConstruireAsync(commune, CodeEdi, greffesVides: false, """
             UPDATE v2.EDI_BDF_RCS SET DBDRC_ID_TRANSMISSION = @fichier, DBDRC_DATE_ENVOI = @le
             WHERE DBDRC_ID_DBDRC IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','));
-            """, Classe, greffesActifs, ouvrirBaseGreffe, dossierSortie, idfCft, maintenant, ct);
+            """, Classe, greffesActifs, ouvrirBaseGreffe, dossierSortie, idfCft, maintenant, ct, Anomalie);
 }

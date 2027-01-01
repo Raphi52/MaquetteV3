@@ -36,7 +36,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   5. l'imprimante saisie est une imprimante d'edition du greffe (la liste n'offre qu'elles) -- en rouge sur le champ « Imprimante » ;
 ///   6. la cloture : une imprimante -- « Vous devez choisir une imprimante pour pouvoir clôturer » (DoVerifier, :52-54), au mot pres,
 ///      en rouge sur le champ « Imprimante » comme l'ErreurValidation de RIG v2 sur sa liste, et sur la ligne du lot ;
-///   7. l'imprimante reservee a Amitel (IMPED_ONLY_AMITEL, :56-58) : l'avertissement de RIG v2, sans blocage, dans le message.
+///   7. l'imprimante reservee a Amitel (IMPED_ONLY_AMITEL, :56-58) : l'avertissement de RIG v2, sans blocage, dans le message ;
+///   8. la file reservee a Amitel : cloturee par Amitel seul, et pas sur l'imprimante d'Amitel (RefusFileAmitelAsync).
 /// Traces : famille « demande », « a modifie », l'impression du document, ou la phase et la date de fin du lot. Ecrivant
 /// le lot, la V3 ecrit aussi ce que RIG v2 trace par une Demande « seule » validee « Clôture LOT {nom} ({n} document(s)) »
 /// (OPE_LISTE_LOT._CreerDemande, :140-143) : cette demande n'est qu'une trace, remplacee par le journal des gestes (decision du chef du
@@ -193,6 +194,7 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
             if (lot is null) return IssueGeste.Refuser($"Lot introuvable parmi les lots d'éditions différées ouverts ({id}).");
             lots.Add(lot);
         }
+        if (nom == Cloturer && await RefusFileAmitelAsync(geste, lots, imprimante, ct) is { } refusAmitel) return refusAmitel;
         // DoVerifier (:52-54) : la liste vide, en rouge sur le champ, et chaque lot sans imprimante sur sa ligne.
         if (nom == Cloturer && imprimante is null && lots.Where(l => l.Imprimante.Length == 0).ToList() is { Count: > 0 } sansImprimante)
             return IssueGeste.Refuser(SansImprimante, [new ChampEnErreur(ChampImprimante, SansImprimante), .. sansImprimante.Select(l => IssueGeste.Ligne(l.Groupe, SansImprimante))]);
@@ -243,6 +245,21 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
                     + (amitel.Count == 0 ? "" : $" Attention, l'imprimante choisie est l'imprimante d'Amitel ({string.Join(", ", amitel.Distinct())}).");
         return IssueGeste.Ecrit(message, [.. lots.Select(l => l.Groupe)], [.. traces]);
     }
+
+    /// <summary>La file réservée à Amitel (nom de lot en « AMI », GroupeImpression.cs:147-158) ne se clôture que par Amitel, et jamais sur son imprimante : elle est au greffe
+    /// (OPE_EDT_DIFF_LOT._ClotureAutorisee, 2026.6.6). Les autres files gardent le simple avertissement.</summary>
+    private static async Task<IssueGeste?> RefusFileAmitelAsync(GesteEnCours geste, List<Lot> lots, string? imprimante, CancellationToken ct)
+    {
+        foreach (var l in lots.Where(l => l.Nom.StartsWith("AMI", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (!geste.Agent.EstAmitel) return IssueGeste.Refuser(FileAmitel, [IssueGeste.Ligne(l.Groupe, FileAmitel)]);
+            if (await ImprimanteAmitelAsync(geste, imprimante ?? l.Imprimante, ct)) return IssueGeste.Refuser(FileAmitelImprimante, [new ChampEnErreur(ChampImprimante, FileAmitelImprimante), IssueGeste.Ligne(l.Groupe, FileAmitelImprimante)]);
+        }
+        return null;
+    }
+
+    private const string FileAmitel = "Cette file est réservée à Amitel : seul un utilisateur Amitel peut la clôturer.",
+                         FileAmitelImprimante = "La clôture d'une file Amitel ne peut pas imprimer sur l'imprimante d'Amitel. Choisissez une autre imprimante avant de clôturer.";
 
     /// <summary>Le document « E-&lt;id&gt; » d'un lot ouvert ; null sinon.</summary>
     private static async Task<Document?> DocumentAsync(GesteEnCours geste, string id, CancellationToken ct)

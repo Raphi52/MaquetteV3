@@ -211,6 +211,16 @@ public static class FluxSortants
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
+    /// <summary>Un flux hors format quitte la file en erreur d'intégration : il ne part pas, et n'est pas repris à chaque construction.</summary>
+    public static async Task EcarterAsync(SqlConnection commune, SqlTransaction tx, int idFlux, string erreur, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("UPDATE edi.FluxSortant SET Etat = @etat, Erreur = @err WHERE Id = @id;", commune, tx);
+        cmd.Parameters.Add(new SqlParameter("@etat", SqlDbType.Int) { Value = EtatsFluxSortant.ErreurIntegration });
+        cmd.Parameters.Add(new SqlParameter("@err", SqlDbType.NVarChar, -1) { Value = erreur });
+        cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idFlux });
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
     /// <summary>
     /// Au jour J, la numerotation des fichiers continue celle de la base EDI de la V2 (FICSOR_ID_FICSOR : 13 405 718 dans
     /// EDI_GREFFE_2025 le 19/12/2026) : le prochain fichier porte <paramref name="dernierV2"/> + 1, jamais un numero deja envoye.
