@@ -174,7 +174,7 @@ public static class InscriptionsDesCreanciers
     {
         var regle = t.Regle();
         return t != Transmis ? regle
-            : regle with { Origine = regle.Origine! with { Ecartees = [new("ins.Id IS NULL", "l'histoire d'une instance que RIG v2 a supprimee : aucun envoi ne la relira")] } };
+            : ReglesPersonnes.Regle(regle.Cible, null, regle.Origine! with { Ecartees = [new("ins.Id IS NULL", "l'histoire d'une instance que RIG v2 a supprimee : aucun envoi ne la relira")] }, [.. t.Liens.Select(l => (l, (string?)null))]);
     }
 }
 
@@ -188,5 +188,5 @@ public sealed class ReglesInscriptionsRecues : IReglesImport
     public IEnumerable<TableImport> Tables => [.. InscriptionsDesCreanciers.Tables.Select(InscriptionsDesCreanciers.Regle), ReglesPersonnes.Regle("edi.EquivalenceCode", "EDI_IS_CATALOGUE", new OrigineV2("EDI_IS_CATALOGUE", "ISCAT_CODE_CATALOGUE",
         [
             new("", "Partenaire", Conversion.Constante(Surveillances)), new("", "Liste", Conversion.Constante(Privilege)), new("ISCAT_CODE_CATALOGUE", "CodeGreffe"), new("ISCAT_TYPE_PRIVILEGE", "CodePartenaire"),
-        ]) { EstComplement = true, ColonnesEcartees = EcartsDeListe.Ecarter("ISCAT_", ("le libelle du catalogue : aucun ecran ne le lit", "TYPE_INSCRIPTION_EXPERIAN TYPE_INSCRIPTION_RIG")) })];
+        ]) { ColonnesEcartees = EcartsDeListe.Ecarter("ISCAT_", ("le libelle du catalogue : aucun ecran ne le lit", "TYPE_INSCRIPTION_EXPERIAN TYPE_INSCRIPTION_RIG")) })];
 }
