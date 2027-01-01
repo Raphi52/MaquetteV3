@@ -7,14 +7,17 @@
 # moins longtemps possible. On ecrit et on compile base eteinte, puis tous les tests passent dans UNE fenetre.
 #
 #   - Toutes les commandes sont jouees, meme apres un rouge : la liste entiere des echecs en une seule fenetre. Code 1 si l'une echoue.
-#   - Autant de fenetres a la fois que Docker a de coeurs (.wslconfig ; RIGV3_SQL_PLACES pour changer) ; les suivantes passent dans l'ORDRE D'ARRIVEE. Chaque
+#   - Deux fenetres de plus que Docker n'a de coeurs (.wslconfig ; RIGV3_SQL_PLACES pour changer) ; les suivantes passent dans l'ORDRE D'ARRIVEE. Autant que
+#     de coeurs, jusqu'au 01/01/2027 : six fenetres ouvertes, une charge de 2 a 3,5 sur 6 coeurs, et trois autres qui attendaient (conv-3115) : une fenetre passe
+#     une bonne part de son temps hors du serveur (compilation, Word, calcul). Chaque
 #     banc a sa base jetable et verifier-copie.ps1 son port reserve : rien ne les oblige a s'attendre. Une seule place, jusqu'au
 #     30/12/2026 : cinq lots ont attendu plus de deux heures des essais de quatre minutes (conv-3309). La derniere fermee eteint.
 #   - Chaque commande laisse sa duree dans sql-durees.jsonl, avec les places et le nombre de fenetres ouvertes a son depart et a sa
 #     fin (la plus grande) : de quoi comparer deux reglages.
 #   - Une fenetre qui attend tient un ticket dans sql-attente\ : Windows l'efface avec elle, un ticket que personne ne tient est
 #     celui d'un poste arrete d'un coup. Sans cet ordre, le 29/12/2026, une fenetre a attendu 1 h 17 et une autre, arrivee 50 min
-#     apres, est passee.
+#     apres, est passee. Une place restee libre 10 s est prise meme sans etre en tete : celles de devant comptent moins de places (copie de
+#     travail en retard) et ne la voient pas. Le 01/01/2027, l'une d'elles a bloque ainsi toute la file (conv-3115).
 #   - Base deja allumee par quelqu'un d'autre : elle est laissee allumee a la fin. Allumee par une fenetre tuee avant la fin
 #     (repere sql-allumee.txt = la date de demarrage du conteneur) : elle est reprise, et eteinte.
 #   - Donnees partagees aux collegues pendant la fenetre (donnees-dev.ps1 -Partager retire le repere) : elle reste allumee.
@@ -38,7 +41,7 @@ function Tenir-Bascule { while (-not ($b = Ouvrir (Join-Path $dossier 'sql-bascu
 # Docker qui ne repond pas : 4, et l'allumage dira l'echec.
 $nombre = 4
 if ($env:RIGV3_SQL_PLACES) { $nombre = [math]::Max(1, [int]$env:RIGV3_SQL_PLACES) }
-elseif ((& docker info --format '{{.NCPU}}' 2>$null | Out-String) -match '^\s*([1-9]\d*)\s*$') { $nombre = [int]$Matches[1] }
+elseif ((& docker info --format '{{.NCPU}}' 2>$null | Out-String) -match '^\s*([1-9]\d*)\s*$') { $nombre = [int]$Matches[1] + 2 }
 $places = Join-Path $dossier 'sql-places'
 $file = Join-Path $dossier 'sql-attente'
 New-Item -ItemType Directory -Force $file, $places | Out-Null
@@ -48,14 +51,17 @@ $rang = '{0:d19}-{1}' -f [DateTime]::UtcNow.Ticks, $PID
 $ticket = New-Object IO.FileStream((Join-Path $file $rang), 'CreateNew', 'ReadWrite', 'None', 4096, 'DeleteOnClose')
 $place = $null
 $annonce = -1
+$libreDepuis = $null
 while (-not $place) {
     $devant = 0
     foreach ($autre in Get-ChildItem $file -File | Where-Object Name -lt $rang) {
         try { [IO.File]::Delete($autre.FullName) } catch { $devant++ }
     }
-    if ($devant -eq 0) {
-        foreach ($n in 1..$nombre) { if ($place = Ouvrir (Join-Path $places "$n")) { break } }
-    }
+    $ouverte = $null
+    foreach ($n in 1..$nombre) { if ($ouverte = Ouvrir (Join-Path $places "$n")) { break } }
+    if (-not $ouverte) { $libreDepuis = $null }
+    elseif ($devant -eq 0 -or ($libreDepuis -and ((Get-Date) - $libreDepuis).TotalSeconds -ge 10)) { $place = $ouverte }
+    else { $ouverte.Dispose(); if (-not $libreDepuis) { $libreDepuis = Get-Date } }
     if (-not $place) {
         if ($devant -ne $annonce) { Write-Host "Les $nombre places SQL sont prises : attente, $devant avant celle-ci dans la file."; $annonce = $devant }
         Start-Sleep -Seconds 2
