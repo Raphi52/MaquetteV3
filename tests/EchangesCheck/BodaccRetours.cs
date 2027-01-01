@@ -103,7 +103,7 @@ internal static class BancRetoursBodacc
 
     private static Task Traiter(ReceptionRetoursBodacc s, string greffe, string charge) => s.TraiterAsync(new ElementFile(1, ReceptionRetoursBodacc.NomTraitement, greffe, charge, 0), default);
 
-    private static string T(object? v) => v switch { null => "", byte[] o => Encoding.UTF8.GetString(o), DateTime d => d.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), bool b => b ? "1" : "0", _ => Convert.ToString(v, CultureInfo.InvariantCulture)! };
+    private static string T(object? v) => v switch { null => "", byte[] o => Encoding.UTF8.GetString(o), DateTime d => d.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), bool b => b ? "1" : "0", decimal d => d.ToString("G29", CultureInfo.InvariantCulture), _ => Convert.ToString(v, CultureInfo.InvariantCulture)! };
 
     private static List<string> Ecarts(IReadOnlyList<object?[]> v2, IReadOnlyList<object?[]> v3)
         => [.. v2.Count == v3.Count ? Array.Empty<string>() : [$"{v2.Count} lignes en V2, {v3.Count} en V3"],

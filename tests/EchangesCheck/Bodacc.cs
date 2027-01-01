@@ -201,9 +201,8 @@ internal static class BancBodacc
                 WHERE r.BRDRC_ETAT_XML='3' AND b.BDCCR_ETAT_XML='1'
                 GROUP BY r.BRDRC_ID_BRDRC,r.BRDRC_TYPE_BODACC;
                 SET IDENTITY_INSERT {schema}.BORDEREAU OFF;
-                UPDATE b SET BDCCR_ID_BRDRC=r.BRDRC_ID_BRDRC, BDCCR_NUM_BORDEREAU=r.BRDRC_NUMERO_BORDEREAU
-                FROM {schema}.BODACC b JOIN {schema}.BORDEREAU r ON r.BRDRC_ID_BRDRC=800000+b.BDCCR_ID_BRDRC
-                WHERE b.BDCCR_ETAT_XML='1';
+                UPDATE {schema}.BODACC SET BDCCR_ID_BRDRC=800000+BDCCR_ID_BRDRC, BDCCR_NUM_BORDEREAU=CONCAT('TEST',BDCCR_ID_BRDRC)
+                WHERE BDCCR_ETAT_XML='1' AND 800000+BDCCR_ID_BRDRC IN (SELECT BRDRC_ID_BRDRC FROM {schema}.BORDEREAU);
                 """);
 
         // Les bordereaux B du second greffe sont historiques dans la copie. Rattacher un avis a
