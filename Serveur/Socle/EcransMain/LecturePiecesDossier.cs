@@ -92,7 +92,7 @@ public static class LecturePiecesDossier
     private const string RequeteFormalites = """
         SELECT i.Id AS INSRC_ID_INSRC, a.Id AS IdAction, a.CodeProcessus, i.NumeroChrono AS INSRC_NUM_CHRONO, i.DateFormalite AS INSRC_DATE_FORMALITE, c.Id AS IdPassage, c.NumeroLiaison, c.AncienNumeroLiaison,
                c.DateCfe, c.GuidLiasse, c.PagesLiasse, c.GuidFeuillet1, c.PagesFeuillet1, c.GuidPieces,
-               c.PagesPieces, t.Libelle AS R_TYPELIASSE_LIBELLE_ECRAN, b.Id AS IdAnnonce, b.Url, b.DatePublication, d.Nom, d.Mere,
+               c.PagesPieces, CASE WHEN t.EstActif = 1 OR t.Libelle <> t.Code THEN t.Libelle END AS R_TYPELIASSE_LIBELLE_ECRAN, b.Id AS IdAnnonce, b.Url, b.DatePublication, d.Nom, d.Mere,
                (SELECT TOP (1) l.NumeroLiaison FROM rcs.DemandeLiee AS l WHERE l.IdAction = a.Id AND l.NumeroLiaison IS NOT NULL ORDER BY l.Id) AS Liaison
         FROM rcs.Action AS a
         JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre

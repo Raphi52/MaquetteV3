@@ -221,6 +221,9 @@ INSERT INTO rcs.ActeDepose (IdDepot, TypeActe, GuidDocument, EstSansDocument, Id
     (22, 'CONFI', @g, 0, NULL, NULL, NULL, NULL, 1);
 
 INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_BORDEREAU) VALUES ('T1', 'AP'), ('T2', 'ZZ');
+-- La procedure et son evenement, que l'annonce rejetee nomme.
+INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_ID_DSRCS, PRCLL_NUM_PC) VALUES (5, 1, 'P5');
+INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_PRCLL, EVNPR_CODE_EVE_PRO, EVNPR_DATE) VALUES (5, 5, 'OJRJ', '20250101');
 INSERT INTO jeu.AnnonceV2 (BDCCR_ETAT_BODACC, BDCCR_ID_EVNPR, BDCCR_CONTROLE_QUALITE, BDCCR_CONTROLE_QUALITE_VERIFIE, BDCCR_TYPE_BODACC, BDCCR_DATE_PUBLICITE) VALUES
     ('9', NULL, NULL, 0, 'T1', '20250101'),                  -- compte 31 ; rien au controle
     ('9', 5, NULL, 0, 'T1', '20250101'),                     -- rejet d'une procedure, pas du registre
