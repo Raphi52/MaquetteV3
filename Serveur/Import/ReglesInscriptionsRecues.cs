@@ -59,7 +59,8 @@ public static class InscriptionsDesCreanciers
         {
             Liens = ["IdLotInscription", "IdSurete", "IdDemande", "TypeSurete", "MotifRejet", "IdAdresseRecue"], Visees = new() { ["IdAdresseRecue"] = "ADRESSE_BASE" },
             Numeros = ["NumeroEdi", "NumeroInscription"], Sommes = ["MontantTotal", "MontantRecu"],
-            Complements = [.. Sous("IMORI_", Recues).Select(c => new ColonneReprise(c.Item1, c.Item2, c.Item1 == "IMORI_DATE_EXPIRATION" ? Conversion.JourSeul : c.Item1 == "IMORI_MONNAIE" ? SansBlancs : null))],
+            Complements = [.. Sous("IMORI_", Recues).Select(c => new ColonneReprise("", c.Item2, new("ce que le creancier a envoye (EDI_IM_ORIGINE)",
+                (c.Item1 == "IMORI_DATE_EXPIRATION" ? Conversion.JourSeul.Expression : c.Item1 == "IMORI_MONNAIE" ? SansBlancs.Expression : "{0}").Replace("{0}", c.Item1, StringComparison.Ordinal))))],
             Jointure = "LEFT JOIN dbo.EDI_IM_ORIGINE ON IMORI_ID_IMINS = IMINS_ID_IMINS",
             Jointes =
             [
