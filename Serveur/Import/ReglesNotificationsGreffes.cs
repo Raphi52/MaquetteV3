@@ -34,7 +34,7 @@ public static class NotificationsEntreGreffes
             ("VALEUR", "Code"), ("LIBELLE_ECRAN", "Libelle"), ("MONTANT", "Montant"), ("CODE_TARIF", "CodeTarif"), ("UTILISABLE_SAISIE", "EstActif"),
         ]))
         {
-            EstListe = true,
+            EstListe = true, Sommes = ["Montant"],
             HorsListe = new([new("NOTIFICATION_RCS_XML", "NTFXML_TYPE_NOTIFICATION"), new("NOTIFICATION_RCS", "NTFRC_TYPE_NOTIFICATION"), new("NOTIFICATION_JUD_XML", "NTFJUDXML_TYPE_NOTIFICATION")])
             {
                 Connus =
@@ -56,7 +56,7 @@ public static class NotificationsEntreGreffes
         ]))
         {
             EstUneSource = true, Filtre = "f.Domaine = N'Rcs'", Liens = ["IdAction", "IdEncaissement", "TypeNotification", "CodeGreffe", "IdAdresseMandataire"],
-            Visees = new() { ["IdAdresseMandataire"] = "ADRESSE_BASE", ["IdAction"] = "ACTION_RCS" },
+            Visees = new() { ["IdAdresseMandataire"] = "ADRESSE_BASE" },
             Complements =
             [
                 new("", "Domaine", Conversion.Constante(Registre)), new("NTFXML_ID_NTFXML", "Identifiant"), new("NTFXML_ID_ENCMT", "Reglement", EnReglement),
@@ -124,7 +124,7 @@ public static class NotificationsEntreGreffes
             ("ID_ACTRC", "IdAction"), ("ID_ENCMT", "IdEncaissement"), ("TYPE_NOTIFICATION", "TypeNotification"), ("CODE_GREFFE", "CodeGreffe"), ("DATE_FORMALITE", "CreeLe"), ("DATE_ENVOI", "EnvoyeeLe"), ("TEXTE_NOTIFICATION", "Texte"),
         ]))
         {
-            EstUneSource = true, Filtre = "f.Domaine = N'Courrier'", Liens = ["IdAction", "IdEncaissement", "TypeNotification", "CodeGreffe"], Visees = new() { ["IdAction"] = "ACTION_RCS" },
+            EstUneSource = true, Filtre = "f.Domaine = N'Courrier'", Liens = ["IdAction", "IdEncaissement", "TypeNotification", "CodeGreffe"],
             Complements = [new("", "Domaine", Conversion.Constante(Papier)), new("NTFRC_ID_NTFRC", "Identifiant"), new("NTFRC_ID_ENCMT", "Reglement", EnReglement)],
             Jointure = SonEncaissement("NTFRC_ID_ENCMT"), Conversions = new() { ["NTFRC_ID_ENCMT"] = LEncaissement },
             Ecartees = EcartsDeListe.Ecarter("NTFRC_", ("le suivi du bordereau papier, arrete en 2002 : aucun ecran ne le lit", "NUM_ORDRE NUM_BORDEREAU ETAT_NOTIF")),

@@ -268,7 +268,7 @@ internal static partial class BancDemat
                 // Son mandataire et sa description, que l'import fond dans sa ligne.
                 var m = (await Lignes(RigDev, $"SELECT * FROM dbo.NOTIFICATION_RCS_XML_MANDATAIRE WHERE NTXMDT_ID_NTXMDT = {n["m"] ?? 0}")).FirstOrDefault();
                 await Sql(cn, "UPDATE edi.NotificationGreffe SET Commentaire = @c, Mandataire = @m, CiviliteMandataire = @ci, NomMandataire = @nom, PrenomMandataire = @pre, IdAdresseMandataire = @adr, DestinatairePaiement = @pai WHERE Domaine = N'Rcs' AND Identifiant = @id",
-                    ("@c", await Scalaire(RigDev, $"SELECT NTXDT_DESCRIPTIF FROM dbo.NOTIFICATION_RCS_XML_DETAIL WHERE NTXDT_ID_NTXDT = {n["d"] ?? 0}")), ("@id", rig), ("@m", m?["NTXMDT_MANDATAIRE"]), ("@ci", m?["NTXMDT_CIVILITE"]), ("@nom", m?["NTXMDT_NOM"]),
+                    ("@c", await Scalaire(RigDev, $"SELECT NTXDT_DESCRIPTIF FROM dbo.NOTIFICATION_RCS_XML_DETAIL WHERE NTXDT_ID_NTXDT = {n["d"] ?? 0}")), ("@id", rig), ("@m", m?["NTXMDT_NOM_MANDATAIRE"]), ("@ci", m?["NTXMDT_CIVILITE"]), ("@nom", m?["NTXMDT_NOM"]),
                     ("@pre", m?["NTXMDT_PRENOM"]), ("@adr", m?["NTXMDT_ID_ADRBS"]), ("@pai", m?["NTXMDT_DESTINATAIRE_PAIEMENT"]));
                 (obtenu, reference) = await NotificationsEmises.NotificationAsync(greffe, Greffe, rig, Convert.ToInt32(c["id"]), pieces, default);
             }
