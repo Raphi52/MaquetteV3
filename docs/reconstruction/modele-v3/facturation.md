@@ -82,6 +82,8 @@ jeux d'essai `tests/Communs/LiensDuJeu.Factures.cs` (`jeu.Facture`, `jeu.Encaiss
 6. **`ARTICLE_UTILISE_CHARGE` n'a pas de table V3** : la table est vide dans la base de dev, et aucun écran ne la lit.
 7. **Le contrôle de l'import** compare au centime les sommes par facture, par exercice et par encaissement.
 
+**Le retour à RIG v2 pendant la bêta** (`Serveur/Recopie/RetourBeta.cs`) lit encore l'affaire, la demande et la facturation dans le schéma `v2` : ce mécanisme part avec le lot 11, il n'a pas été converti.
+
 ## 5. Même facture, même encaissement, avant et après
 
 Avant = le serveur du code d'avant le lot (tables `v2`) ; après = le serveur du lot (tables `fac`). Même base (une restauration de la base de dev), même
