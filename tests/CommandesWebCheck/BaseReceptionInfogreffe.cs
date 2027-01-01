@@ -77,7 +77,7 @@ internal static class BancReceptionInfogreffe
         => s.Length == 0 ? table : ModeleNeuf.DeV2(table) is { } t ? $"(SELECT {t.ColonnesSousNomsV2("f")} FROM {t.Cible} AS f) AS {table}" : throw new InvalidOperationException(table);
 
     /// <summary>Une demande d'edition, sa ligne, son destinataire : leur vue du banc rend aussi les colonnes que la V3 ne garde pas.</summary>
-    private static string DuJeu(string s, string table) => s.Length == 0 ? table : LiensDuJeu.CibleDe("v2." + table);
+    private static string DuJeu(string s, string table) => s.Length == 0 ? table : RigV3.Bancs.LiensDuJeu.CibleDe("v2." + table);
 
     /// <summary>La meme lecture des deux cotes ; {s} : « v2. » ou rien. Ni les identifiants, ni les dates, ni les numeros, ni ce que l'impression change ensuite.</summary>
     private static string Export(string s, string file) => $$"""
