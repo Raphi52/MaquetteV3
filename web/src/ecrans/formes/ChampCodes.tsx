@@ -14,7 +14,7 @@ export function ChampCodes({ codes, valeur, changer, disabled = false, ...reste 
         <button key={code} type="button" className="rig-eg-codes__choisi" disabled={disabled} aria-label={`Retirer ${nom(code)}`} onClick={() => changer(choisis.filter((x) => x !== code).join(', '))}>{nom(code)} <span aria-hidden="true">×</span></button>
       ))}
       {/* Neuf a chaque choix : le champ se vide pour le suivant. */}
-      {!disabled && <ChampCode {...reste} key={choisis.length} codes={codes.filter((c) => !choisis.includes(c.code))} valeur="" placeholder={choisis.length > 0 ? 'Ajouter un autre type' : 'Choisir un type'}
+      {!disabled && <ChampCode {...reste} key={choisis.length} codes={codes.filter((c) => !choisis.includes(c.code))} valeur="" placeholder={choisis.length > 0 ? 'Ajouter…' : 'Choisir…'}
                  changer={(v) => { if (codes.some((c) => c.code === v)) changer([...choisis, v].join(', ')) }} />}
     </span>
   )

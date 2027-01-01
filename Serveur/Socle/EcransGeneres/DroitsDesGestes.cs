@@ -57,6 +57,8 @@ public static class DroitsDesGestes
         ["PROC_RADINS"] = new(["RAD_INS"], @"RIG\DLL\Processus\Inscriptions\PROC_RADINS\PROC_RADINS.Designer.cs:119"),
         ["PROC_REN"] = new(["REN"], @"RIG\DLL\Processus\Inscriptions\PROC_REN\PROC_REN.Designer.cs:121"),
         ["PROC_CREANREP"] = new(["CREANREP", "XCREANREP"], @"RIG\DLL\Processus\Inscriptions\PROC_CREANREP\PROC_CREANREP.Designer.cs:53"),
+        ["PROC_ROLE"] = new(["GESTROLE"], @"Outils\Exe\Processus\PROC_ROLE\PROC_ROLE.Designer.cs:85"),
+        ["PROC_UTILISATEUR"] = new(["GESTUTIL"], @"Outils\Exe\Processus\PROC_UTILISATEUR\PROC_UTILISATEUR.Designer.cs:71"),
         ["PROC_XINS"] = new(["XINS"], @"RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95"),
         ["PROC_XXINS"] = new(["XXINS"], @"RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68"),
         ["PROC_TRA_INS"] = new(["TRA_INS"], @"menu"),

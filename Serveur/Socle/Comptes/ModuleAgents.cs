@@ -28,7 +28,7 @@ internal sealed class ModuleAgents : IModuleServeur
         groupe.MapPost(RoutesAgents.Postes, (string greffe, DemandeSurCompte q, HttpContext h, CatalogueGreffes c, ServiceDroits d, BaseRig b,
                                              CancellationToken ct)
             => SurLaBase(h, c, d, b, greffe, RoutesAgents.FonctionAgents, amitel: false, ct, async (cn, moi, baseV2) =>
-                await ServiceComptes.CompteGerableAsync(cn, moi, q.Id, ct) is { } compte
+                await ServiceComptes.CompteGerableAsync(cn, null, moi, q.Id, ct) is { } compte
                     ? Results.Ok(await PostesAgents.LireAsync(cn, null, baseV2, compte, ct))
                     : Results.NotFound(new { motif = ServiceComptes.MessageIntrouvable })));
 

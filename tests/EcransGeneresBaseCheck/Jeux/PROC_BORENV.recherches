@@ -1,0 +1,44 @@
+# La date : hier écarte l'annonce du jour (003). Le type : une ligne et ses bordereaux. Le numéro : ce bordereau, même ancien. La période : les transmis de ces jours, les préparés restent.
+critere: Type de bordereau = A RCS urgents
+lignes:
+A RCS urgents | 3 annonces · du 15/06/2007 au {J-0} · jamais envoyé · 1 facturation à vérifier : D2639260003 facturée 30,00 €, transmise 87,50 € | À préparer | AFaire | []
+Bordereau 26L26/101 | A RCS urgents · 1 annonce · formalités jusqu'au {J-2} · préparé le {J-2} | Préparés, à transmettre | EnCours | []
+---
+critere: N° de bordereau = 26L26/105
+lignes:
+Bordereau 26L26/105 | A RCS non urgents · 1 annonce · préparé le {M-2} · transmis le {M-2} | Transmis | Validee | []
+---
+critere: N° de bordereau = 26L26/106
+lignes:
+---
+critere: Formalités jusqu'au = {J-1}
+lignes:
+Avis préalables | 1 annonce · du {J-1} · jamais envoyé | À préparer | AFaire | []
+A RCS urgents | 2 annonces · du 15/06/2007 au {J-3} · jamais envoyé | À préparer | AFaire | []
+B RCS urgents | 1 annonce · du {J-1} · jamais envoyé | À préparer | AFaire | []
+B RCS modifications | 1 annonce · du {J-2} · dernier envoi le {J-3} | À préparer | AFaire | []
+B RCS radiations | 1 annonce · du {J-1} · jamais envoyé | À préparer | AFaire | []
+C dépôts de comptes annuels | 1 annonce · du {J-4} · jamais envoyé | À préparer | AFaire | []
+Bordereau 26L26/103 | C dépôts de comptes annuels · 0 annonce · préparé le {J-2} | Préparés, à transmettre | EnCours | []
+Bordereau 26L26/102 | B RCS radiations · 1 annonce · préparé le {J-2} · 1 sans avis, à régénérer | Préparés, à transmettre | EnCours | []
+Bordereau 26L26/101 | A RCS urgents · 1 annonce · formalités jusqu'au {J-2} · préparé le {J-2} | Préparés, à transmettre | EnCours | []
+Bordereau 26L26/104 | B RCS modifications · 1 annonce · formalités jusqu'au {J-3} · préparé le {J-3} · transmis le {J-3} | Transmis | Validee | []
+Urgents : avis préalables, A et B urgents | Chaque soir | Envoi automatique | EnAttente | []
+Non urgents : A, B et radiations | Chaque soir, jusqu'à J-7 | Envoi automatique | EnAttente | []
+Dépôts de comptes annuels (C) | Jamais | Envoi automatique | EnAttente | []
+---
+critere: Transmis entre = {M-3}|{M-1}
+lignes:
+Avis préalables | 1 annonce · du {J-1} · jamais envoyé | À préparer | AFaire | []
+A RCS urgents | 3 annonces · du 15/06/2007 au {J-0} · jamais envoyé · 1 facturation à vérifier : D2639260003 facturée 30,00 €, transmise 87,50 € | À préparer | AFaire | []
+B RCS urgents | 1 annonce · du {J-1} · jamais envoyé | À préparer | AFaire | []
+B RCS modifications | 1 annonce · du {J-2} · dernier envoi le {J-3} | À préparer | AFaire | []
+B RCS radiations | 1 annonce · du {J-1} · jamais envoyé | À préparer | AFaire | []
+C dépôts de comptes annuels | 1 annonce · du {J-4} · jamais envoyé | À préparer | AFaire | []
+Bordereau 26L26/103 | C dépôts de comptes annuels · 0 annonce · préparé le {J-2} | Préparés, à transmettre | EnCours | []
+Bordereau 26L26/102 | B RCS radiations · 1 annonce · préparé le {J-2} · 1 sans avis, à régénérer | Préparés, à transmettre | EnCours | []
+Bordereau 26L26/101 | A RCS urgents · 1 annonce · formalités jusqu'au {J-2} · préparé le {J-2} | Préparés, à transmettre | EnCours | []
+Bordereau 26L26/105 | A RCS non urgents · 1 annonce · préparé le {M-2} · transmis le {M-2} | Transmis | Validee | []
+Urgents : avis préalables, A et B urgents | Chaque soir | Envoi automatique | EnAttente | []
+Non urgents : A, B et radiations | Chaque soir, jusqu'à J-7 | Envoi automatique | EnAttente | []
+Dépôts de comptes annuels (C) | Jamais | Envoi automatique | EnAttente | []

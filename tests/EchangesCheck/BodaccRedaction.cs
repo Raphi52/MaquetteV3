@@ -22,7 +22,7 @@ using Bdf = BancBanqueDeFrance;
 //   2. avec RIGV3_BODACC_REFERENCE=RIG_DEV (lecture seule), DE VRAIES ANNONCES depuis 2025, toutes ou n par famille, au sort : leurs donnees copiees sans leur avis, remises « a envoyer »,
 //      preparees, puis comparees a l'avis que RIG v2 a garde (BDCCR_FLUX_XML ; en judiciaire, BRDRC_DONNEES_XML). Un ecart n'affiche que les noms des balises ; ses valeurs, qui nomment des
 //      gens, vont dans le fichier RIGV3_REDACTION_DETAIL (hors Git), s'il est demande.
-internal static class BancRedactionBodacc
+internal static partial class BancRedactionBodacc
 {
     private const string G = "3801";
     private const string Dev = @"Server=SQL-DEV\DEV;Database=RIG_DEV;Integrated Security=True;TrustServerCertificate=True;ApplicationIntent=ReadOnly";
@@ -47,6 +47,8 @@ internal static class BancRedactionBodacc
         await Migrateur.AppliquerAsync(v3.Connexion, Path.Combine(racine, "Base", "migrations"));
         foreach (var t in TablesV2) await B.CopierStructure(structure, "dbo." + t, v3.Connexion, "v2." + t);
         await B.Sql(v3.Connexion, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut) VALUES ('RBOE', @a, 'ALSC', 2, 'BB', '/', 4, 1), ('DMD', @a, 'LAQC', 2, 'D', '', 5, 1); IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);", ("@a", DateTime.Today.Year));
+        // L'envoi automatique du soir (lot 26 du plan-30d57fd7) : sans ces reglages, les annonces du registre attendent l'agent.
+        await B.Sql(v3.Connexion, "INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('BODACC_AUTO_URGENTS', 'x', 'O'), ('BODACC_AUTO_NON_URGENTS', 'x', 'QUOTIDIEN_J7'), ('BODACC_AUTO_DCA', 'x', 'QUOTIDIEN_J7'), ('BODACC_AUTO_CBC', 'x', 'QUOTIDIEN_J7');");
         return v3;
     }
 
@@ -177,6 +179,17 @@ internal static class BancRedactionBodacc
         await Registre(111, "C", "A1", etat: "8");
         await B.Sql(v3.Connexion, "INSERT INTO jeu.BordereauV2 (BRDRC_ID_BRDRC, BRDRC_NUMERO_BORDEREAU) VALUES (77, 'ANCIEN77'); UPDATE jeu.AnnonceV2 SET BDCCR_ID_BRDRC = 77, BDCCR_ETAT_XML = '1', BDCCR_FLUX_XML = '<annonce/>' WHERE BDCCR_ID_BDCRC = 111;");
 
+        // Le rapport sur l'impot part seul s'il est facture (TesterArticlesCbc) ; 113, le meme sans facture, attend l'agent.
+        await Registre(113, "C", "C0399");
+        await B.Sql(v3.Connexion, """
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, CodeFonction, CreeLe, EstEnCours, IdDossier, IdAction) SELECT 26112, 'D2600100112', 'PM BANC', 'V', 'BANC', '20260106', 0, 1, Id FROM rcs.Action WHERE IdAnnonceBodacc = 112;
+            INSERT INTO fac.LigneFacture (NumeroDemande, CodeArticle, Libelle, Quantite, TauxTva, MontantTtc, MontantBodacc) VALUES ('D2600100112', '26-RIMPO', 'Rapport', 1, 20, 87.5, 87.5);
+            """);
+        var mercredi = new DateTime(2026, 1, 7); var lundi = new DateTime(2026, 1, 5);
+        exiger((BordereauxRegistre.LimiteDuSoir("BODACC_AUTO_URGENTS", "O", mercredi), BordereauxRegistre.LimiteDuSoir("BODACC_AUTO_DCA", "QUOTIDIEN_J7", mercredi), BordereauxRegistre.LimiteDuSoir("BODACC_AUTO_DCA", "HEBDO_LUNDI", lundi)) == (mercredi, mercredi.AddDays(-7), lundi)
+               && new[] { ("BODACC_AUTO_URGENTS", "N"), ("BODACC_AUTO_URGENTS", null), ("BODACC_AUTO_DCA", "NON"), ("BODACC_AUTO_DCA", "HEBDO_LUNDI"), ("BODACC_AUTO_DCA", "O") }.All(r => BordereauxRegistre.LimiteDuSoir(r.Item1, r.Item2, mercredi) is null),
+            "envoi automatique : chaque soir, a J-7, le lundi ; regle absente, a non ou un autre jour : rien (BodaccAutoService.DateLimite)");
+
         // ce que RIG v2 ecrit
         const string Tribunal = "<numeroGreffe>3801</numeroGreffe><numeroDepartement>38</numeroDepartement><tribunal><typeTribunal>Greffe du Tribunal de Commerce</typeTribunal><nomTribunal>de Grenoble</nomTribunal></tribunal>";
         static string Rcs(string siren, string greffe, string statut, string registre = "RCS") => $"<inscriptionRCS><numeroImmatriculation><numeroIdentification>{siren}</numeroIdentification><codeRCS>{registre}</codeRCS><nomGreffeImmat>{greffe}</nomGreffeImmat><statutRCS>{statut}</statutRCS></numeroImmatriculation></inscriptionRCS>";
@@ -225,15 +238,15 @@ internal static class BancRedactionBodacc
         foreach (var (id, (quoi, attendu)) in attendus)
             exiger(rediges.TryGetValue(id, out var a) && XNode.DeepEquals(a, XElement.Parse(attendu)), quoi + (rediges.TryGetValue(id, out a) ? Ecarts(XElement.Parse(attendu), a) is { Count: > 0 } e ? " : " + string.Join(" ; ", e.Select(x => $"{x.Balise} « {x.V2} » / « {x.V3} »")) : ""
                 : " : " + (erreurs.FirstOrDefault(m => m.Contains($"annonce {id} ", StringComparison.Ordinal)) ?? "absent")));
-        foreach (var (id, motif) in new[] { (109, "attendre sa parution"), (209, "Pas d'établissement"), (210, "SIREN du débiteur manquant") })
+        foreach (var (id, motif) in new[] { (109, "attendre sa parution"), (209, "Pas d'établissement"), (210, "SIREN du débiteur manquant"), (113, "sans article 26-RIMPO") })
             exiger(!rediges.ContainsKey(id) && erreurs.Count(m => m.Contains($"annonce {id} ", StringComparison.Ordinal) && m.Contains(motif, StringComparison.Ordinal)) == 1, $"annonce {id} refusee et nommee au journal ({motif})");
-        exiger(erreurs.Count == 3 && !rediges.ContainsKey(110) && rediges.TryGetValue(111, out var renvoyee) && renvoyee.Element("dossier") is not null,
-            $"une annonce rejetee puis renvoyee est redigee de nouveau, une annonce suspendue n'est ni preparee ni dite ({erreurs.Count} lignes au journal)" + (erreurs.Count == 3 ? "" : " : " + string.Join(" | ", erreurs)));
+        exiger(erreurs.Count == 4 && !rediges.ContainsKey(110) && rediges.TryGetValue(111, out var renvoyee) && renvoyee.Element("dossier") is not null,
+            $"une annonce rejetee puis renvoyee est redigee de nouveau, une annonce suspendue n'est ni preparee ni dite ({erreurs.Count} lignes au journal)" + (erreurs.Count == 4 ? "" : " : " + string.Join(" | ", erreurs)));
         var etats = string.Join(",", (await B.Lignes(v3.Connexion, "SELECT BDCCR_ID_BDCRC, BDCCR_ETAT_BODACC FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC IN (101, 104, 109, 110, 207) ORDER BY 1")).Select(l => $"{l[0]}={l[1]}"));
         exiger(etats == "101=2,104=2,109=8,110=14,207=4", $"etats apres la preparation : envoyee (2), renvoyee apres rejet (4), refusee ou suspendue inchangee ({etats})");
         exiger((string?)await B.Scalaire(v3.Connexion, "SELECT CONCAT(BRDRC_TYPE_BODACC, BRDRC_NOMBRE) FROM jeu.BordereauV2 JOIN jeu.AnnonceV2 ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BDCCR_ID_BDCRC = 112") == "CBC1"
                && AnnoncesBodacc.FamillesDe(G).Count(f => f == AnnoncesBodacc.Cbc) == 1 && !AnnoncesBodacc.FamillesDe("9871").Contains(AnnoncesBodacc.Cbc), "le rapport sur l'impot part seul, sous « CBC », jamais avec les depots de comptes ; la Polynesie n'en a pas");
-        exiger((await PreparerAsync(v3)).Count == 3 && (await AvisAsync(v3)).Count == rediges.Count, "second soir : rien de prepare deux fois, les memes refus redits");
+        exiger((await PreparerAsync(v3)).Count == 4 && (await AvisAsync(v3)).Count == rediges.Count, "second soir : rien de prepare deux fois, les memes refus redits");
         await JusquAuFichierAsync(racine, v3, exiger);
     }
 
@@ -285,7 +298,7 @@ internal static class BancRedactionBodacc
             var second = await Soir(3);
             exiger(Dire(second) == "ITRCI annonce=1" && (string?)second[0].Liste.Element("annonce")!.Element("identifiantClient") == "38010000000101" && (string?)second[0].Liste.Element("annonce")!.Element("identifiantReemission") == "DILA-7" && Dire(await Soir(4)) == "",
                 $"renvoyee par l'agent, elle repart seule, avec le numero de reemission du partenaire, et une seule fois ({Dire(second)})");
-            var journal = string.Join(" | ", (await B.Lignes(commune.Connexion, "SELECT DISTINCT LEFT(Message, 200) FROM soc.ErreurTechnique WHERE Message NOT LIKE '%annonce 109 %' AND Message NOT LIKE '%annonce 209 %' AND Message NOT LIKE '%annonce 210 %'")).Select(l => l[0]));
+            var journal = string.Join(" | ", (await B.Lignes(commune.Connexion, "SELECT DISTINCT LEFT(Message, 200) FROM soc.ErreurTechnique WHERE Message NOT LIKE '%annonce 109 %' AND Message NOT LIKE '%annonce 209 %' AND Message NOT LIKE '%annonce 210 %' AND Message NOT LIKE '%annonce 113 %'")).Select(l => l[0]));
             exiger(journal.Length == 0, "aucune autre erreur au journal" + (journal.Length == 0 ? "" : " : " + journal));
         }
         finally { try { Directory.Delete(sortie, true); } catch (IOException) { } }
@@ -340,6 +353,53 @@ internal static class BancRedactionBodacc
         await using var v3 = await BaseAsync(racine, Dev, "RedactionReelle");
         // Les identifiants, tels quels ou par la date quand tout est joue : une liste de 55 000 numeros ne tient pas dans une requete.
         var choisies = taille > 0 ? $"SELECT CONVERT(int, value) FROM STRING_SPLIT('{string.Join(",", prises)}', ',')" : $"SELECT b.BDCCR_ID_BDCRC FROM BODACC AS b WHERE {Depuis} AND NOT {Hors}";
+        var attendus = await CopierAnnoncesAsync(v3, choisies);
+        await B.Sql(v3.Connexion, "CREATE TABLE dbo.Choisies (Id int PRIMARY KEY);");
+        foreach (var lot in prises.Chunk(1000)) await B.Sql(v3.Connexion, $"INSERT INTO dbo.Choisies VALUES {string.Join(",", lot.Select(i => $"({i})"))};");
+        await B.Sql(v3.Connexion, """
+            UPDATE jeu.AnnonceV2 SET BDCCR_ETAT_BODACC = '5', BDCCR_NUM_BORDEREAU = 'BANC' WHERE BDCCR_ID_BDCRC NOT IN (SELECT Id FROM dbo.Choisies);
+            UPDATE jeu.AnnonceV2 SET BDCCR_NUM_BORDEREAU = NULL, BDCCR_ID_BRDRC = NULL, BDCCR_ETAT_BODACC = CASE WHEN BDCCR_ID_EVNPR IS NULL AND BDCCR_TYPE_ANNONCE <> 'C' THEN '8' ELSE '1' END,
+                BDCCR_ETAT_XML = CASE WHEN BDCCR_ID_EVNPR IS NULL THEN NULL ELSE '1' END, BDCCR_FLUX_XML = CASE WHEN BDCCR_ID_EVNPR IS NULL THEN NULL ELSE BDCCR_FLUX_XML END WHERE BDCCR_ID_BDCRC IN (SELECT Id FROM dbo.Choisies);
+            """);
+
+        var debut = DateTime.Now;
+        var erreurs = await PreparerAsync(v3);
+        var rediges = await AvisAsync(v3);
+        Console.WriteLine($"    {prises.Count} vraies annonces envoyees depuis 2025 preparees en {(DateTime.Now - debut).TotalSeconds:0} s, {erreurs.Count} ligne(s) au journal");
+        var refus = erreurs.Select(e => (Id: Regex.Match(e, @"annonce (\d+) : ") is { Success: true } m ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : 0, Motif: e)).Where(e => e.Id > 0).ToDictionary(e => e.Id, e => e.Motif[(e.Motif.IndexOf(" : ", StringComparison.Ordinal) + 3)..]);
+        var detail = Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL") is { Length: > 0 } ou ? new StringBuilder() : null;
+        // Quelques annonces de 2026 ont ete ecrites par la base de dev elle-meme, sous son greffe d'essai 9995 : ici le greffe est 3801, son en-tete ne se compare pas.
+        var essais = attendus.Values.Where(a => (string?)a.Element("dossier")?.Element("numeroGreffe") == "9995").ToList();
+        foreach (var a in essais.Concat(attendus.Where(a => essais.Contains(a.Value)).Select(a => rediges.GetValueOrDefault(a.Key)!)).Where(a => a is not null).ToList())
+            {
+                foreach (var balise in new[] { "numeroGreffe", "numeroDepartement", "tribunal" }) a.Element("dossier")!.Element(balise)?.Remove();
+                a.Descendants("nomGreffeImmat").Where(e => e.Value is "." or "Ville Amitel Dev").Remove();   // le nom de ce greffe d'essai a change
+            }
+        if (essais.Count > 0) Console.WriteLine($"    {essais.Count} annonces ecrites sous le greffe d'essai 9995 : comparees sans l'en-tete du greffe");
+        foreach (var (nom, ids) in familles)
+        {
+            var (identiques, ecarts, refusees) = (0, new List<(int Id, List<Ecart> Ecarts)>(), new List<int>());
+            foreach (var id in ids)
+                if (!rediges.TryGetValue(id, out var v3Avis)) refusees.Add(id);
+                else if (!attendus.TryGetValue(id, out var v2Avis)) ecarts.Add((id, [new("(avis absent du bordereau de RIG v2)", "", "")]));
+                else if (Ecarts(v2Avis, v3Avis) is { Count: > 0 } e) ecarts.Add((id, e));
+                else identiques++;
+            Console.WriteLine($"    {nom} : {ids.Count} annonces, {identiques} identiques, {ecarts.Count} differentes, {refusees.Count} refusees");
+            foreach (var g in refusees.GroupBy(id => Regex.Replace(refus.GetValueOrDefault(id, "ni redigee ni refusee"), @"'[^']*'|\d+", "#")).OrderByDescending(g => g.Count()).Take(12)) Console.WriteLine($"        refus, {g.Count()} fois (dont {g.First()}) : {(g.Key.Length > 220 ? g.Key[..220] : g.Key)}");
+            foreach (var g in ecarts.GroupBy(e => string.Join(" + ", e.Ecarts.Select(x => x.Balise))).OrderByDescending(g => g.Count()).Take(25)) Console.WriteLine($"        ecart, {g.Count()} fois (dont {g.First().Id}) : {g.Key}");
+            foreach (var (id, e) in ecarts) detail?.AppendLine(CultureInfo.InvariantCulture, $"{nom}\t{id}\t{string.Join(" | ", e.Select(x => { var i = Math.Max(0, x.V2.Zip(x.V3).TakeWhile(p => p.First == p.Second).Count() - 15); return $"{x.Balise} : V2 « {x.V2[i..Math.Min(x.V2.Length, i + 70)]} » V3 « {x.V3[i..Math.Min(x.V3.Length, i + 70)]} »"; }))}");
+            foreach (var id in refusees) detail?.AppendLine(CultureInfo.InvariantCulture, $"{nom}\t{id}\tREFUS {refus.GetValueOrDefault(id)}");
+            var tirage = ids.Take(25).ToList();
+            var bons = tirage.Count(id => rediges.ContainsKey(id) && ecarts.All(e => e.Id != id));
+            exiger((tirage.Count >= 20 || tirage.Count == ids.Count && tirage.Count > 0) && bons * 10 >= tirage.Count * 9, $"{nom} : {bons} identiques sur {tirage.Count} tirees au sort{(bons == tirage.Count ? "" : " ; les autres : " + string.Join(", ", tirage.Where(id => !rediges.ContainsKey(id) || ecarts.Any(e => e.Id == id))))}");
+        }
+        if (detail is not null) await File.WriteAllTextAsync(Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL")!, detail.ToString());
+        exiger(refus.Count == 0, $"{refus.Count} annonce(s) refusee(s) sur {prises.Count}");
+    }
+
+    /// <summary>Copie dans <paramref name="v3"/> les annonces que <paramref name="choisies"/> rend (une requete d'identifiants), et tout ce que leur avis cite ; rend l'avis que RIG v2 a garde de chacune.</summary>
+    private static async Task<Dictionary<int, XElement>> CopierAnnoncesAsync(BaseJetable v3, string choisies)
+    {
         // L'annonce qu'une autre corrige a perdu son action : la nouvelle l'a prise (ULT_G0BODREC.cls). Le jour de son envoi, elle l'avait encore : on la lui rend.
         var suivantes = $"SELECT s.BDCCR_ID_BDCRC FROM BODACC AS s WHERE s.BDCCR_ID_PREC_BOD IN ({choisies})";
         var actions = $"ACTRC_ID_BDCRC IN ({choisies}) OR ACTRC_ID_BDCRC IN ({suivantes})";
@@ -380,46 +440,6 @@ internal static class BancRedactionBodacc
         foreach (var l in await B.Lignes(Dev, $"SELECT NINSC_ID_NINSC, ENTRP_SIREN FROM NON_INSCRIT JOIN ENTREPRISE ON ENTRP_ID_RPRTR = NINSC_ID_RPRTR WHERE NINSC_NUM_SIREN IS NULL AND ENTRP_SIREN IS NOT NULL AND NINSC_ID_NINSC IN ({nonInscrits})"))
             await B.Sql(v3.Connexion, "UPDATE i SET SirenDeclare = @s FROM rcs.Identite AS i JOIN rcs.Dossier AS d ON d.IdIdentite = i.Id WHERE d.NumeroNonInscrit = @i", ("@s", l[1]), ("@i", l[0]));
         await B.Sql(v3.Connexion, "CREATE INDEX IX_BancAction ON rcs.Action (IdAnnonceBodacc);");
-        await B.Sql(v3.Connexion, "CREATE TABLE dbo.Choisies (Id int PRIMARY KEY);");
-        foreach (var lot in prises.Chunk(1000)) await B.Sql(v3.Connexion, $"INSERT INTO dbo.Choisies VALUES {string.Join(",", lot.Select(i => $"({i})"))};");
-        await B.Sql(v3.Connexion, """
-            UPDATE jeu.AnnonceV2 SET BDCCR_ETAT_BODACC = '5', BDCCR_NUM_BORDEREAU = 'BANC' WHERE BDCCR_ID_BDCRC NOT IN (SELECT Id FROM dbo.Choisies);
-            UPDATE jeu.AnnonceV2 SET BDCCR_NUM_BORDEREAU = NULL, BDCCR_ID_BRDRC = NULL, BDCCR_ETAT_BODACC = CASE WHEN BDCCR_ID_EVNPR IS NULL AND BDCCR_TYPE_ANNONCE <> 'C' THEN '8' ELSE '1' END,
-                BDCCR_ETAT_XML = CASE WHEN BDCCR_ID_EVNPR IS NULL THEN NULL ELSE '1' END, BDCCR_FLUX_XML = CASE WHEN BDCCR_ID_EVNPR IS NULL THEN NULL ELSE BDCCR_FLUX_XML END WHERE BDCCR_ID_BDCRC IN (SELECT Id FROM dbo.Choisies);
-            """);
-
-        var debut = DateTime.Now;
-        var erreurs = await PreparerAsync(v3);
-        var rediges = await AvisAsync(v3);
-        Console.WriteLine($"    {prises.Count} vraies annonces envoyees depuis 2025 preparees en {(DateTime.Now - debut).TotalSeconds:0} s, {erreurs.Count} ligne(s) au journal ; {perdues.Count} annonces corrigees depuis ont repris leur action");
-        var refus = erreurs.Select(e => (Id: Regex.Match(e, @"annonce (\d+) : ") is { Success: true } m ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : 0, Motif: e)).Where(e => e.Id > 0).ToDictionary(e => e.Id, e => e.Motif[(e.Motif.IndexOf(" : ", StringComparison.Ordinal) + 3)..]);
-        var detail = Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL") is { Length: > 0 } ou ? new StringBuilder() : null;
-        // Quelques annonces de 2026 ont ete ecrites par la base de dev elle-meme, sous son greffe d'essai 9995 : ici le greffe est 3801, son en-tete ne se compare pas.
-        var essais = attendus.Values.Where(a => (string?)a.Element("dossier")?.Element("numeroGreffe") == "9995").ToList();
-        foreach (var a in essais.Concat(attendus.Where(a => essais.Contains(a.Value)).Select(a => rediges.GetValueOrDefault(a.Key)!)).Where(a => a is not null).ToList())
-            {
-                foreach (var balise in new[] { "numeroGreffe", "numeroDepartement", "tribunal" }) a.Element("dossier")!.Element(balise)?.Remove();
-                a.Descendants("nomGreffeImmat").Where(e => e.Value is "." or "Ville Amitel Dev").Remove();   // le nom de ce greffe d'essai a change
-            }
-        if (essais.Count > 0) Console.WriteLine($"    {essais.Count} annonces ecrites sous le greffe d'essai 9995 : comparees sans l'en-tete du greffe");
-        foreach (var (nom, ids) in familles)
-        {
-            var (identiques, ecarts, refusees) = (0, new List<(int Id, List<Ecart> Ecarts)>(), new List<int>());
-            foreach (var id in ids)
-                if (!rediges.TryGetValue(id, out var v3Avis)) refusees.Add(id);
-                else if (!attendus.TryGetValue(id, out var v2Avis)) ecarts.Add((id, [new("(avis absent du bordereau de RIG v2)", "", "")]));
-                else if (Ecarts(v2Avis, v3Avis) is { Count: > 0 } e) ecarts.Add((id, e));
-                else identiques++;
-            Console.WriteLine($"    {nom} : {ids.Count} annonces, {identiques} identiques, {ecarts.Count} differentes, {refusees.Count} refusees");
-            foreach (var g in refusees.GroupBy(id => Regex.Replace(refus.GetValueOrDefault(id, "ni redigee ni refusee"), @"'[^']*'|\d+", "#")).OrderByDescending(g => g.Count()).Take(12)) Console.WriteLine($"        refus, {g.Count()} fois (dont {g.First()}) : {(g.Key.Length > 220 ? g.Key[..220] : g.Key)}");
-            foreach (var g in ecarts.GroupBy(e => string.Join(" + ", e.Ecarts.Select(x => x.Balise))).OrderByDescending(g => g.Count()).Take(25)) Console.WriteLine($"        ecart, {g.Count()} fois (dont {g.First().Id}) : {g.Key}");
-            foreach (var (id, e) in ecarts) detail?.AppendLine(CultureInfo.InvariantCulture, $"{nom}\t{id}\t{string.Join(" | ", e.Select(x => { var i = Math.Max(0, x.V2.Zip(x.V3).TakeWhile(p => p.First == p.Second).Count() - 15); return $"{x.Balise} : V2 « {x.V2[i..Math.Min(x.V2.Length, i + 70)]} » V3 « {x.V3[i..Math.Min(x.V3.Length, i + 70)]} »"; }))}");
-            foreach (var id in refusees) detail?.AppendLine(CultureInfo.InvariantCulture, $"{nom}\t{id}\tREFUS {refus.GetValueOrDefault(id)}");
-            var tirage = ids.Take(25).ToList();
-            var bons = tirage.Count(id => rediges.ContainsKey(id) && ecarts.All(e => e.Id != id));
-            exiger((tirage.Count >= 20 || tirage.Count == ids.Count && tirage.Count > 0) && bons * 10 >= tirage.Count * 9, $"{nom} : {bons} identiques sur {tirage.Count} tirees au sort{(bons == tirage.Count ? "" : " ; les autres : " + string.Join(", ", tirage.Where(id => !rediges.ContainsKey(id) || ecarts.Any(e => e.Id == id))))}");
-        }
-        if (detail is not null) await File.WriteAllTextAsync(Environment.GetEnvironmentVariable("RIGV3_REDACTION_DETAIL")!, detail.ToString());
-        exiger(refus.Count == 0, $"{refus.Count} annonce(s) refusee(s) sur {prises.Count}");
+        return attendus;
     }
 }

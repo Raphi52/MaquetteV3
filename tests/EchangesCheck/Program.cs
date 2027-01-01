@@ -122,6 +122,8 @@ if (args is ["--retours"]) { await BancRetoursBodacc.JouerAsync(racine, sourcesV
 if (args is ["--tirage"]) { await BancTirageBodacc.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }
 // « --redaction [n] » : les avis que la V3 rédige depuis les données (lot 28 du plan-9ec7f16d, BodaccRedaction.cs) ; avec RIGV3_BODACC_REFERENCE=RIG_DEV, toutes les annonces depuis 2025, ou n par famille.
 if (args is ["--redaction", ..]) { await BancRedactionBodacc.JouerAsync(racine, Exiger, args.Length > 1 ? int.Parse(args[1]) : 0); return Fin(); }
+// « --bordereaux [graine] » : de vrais bordereaux du registre, refaits par l'écran « Envois au BODACC » (lot 26 du plan-30d57fd7, BodaccBordereauxReels.cs).
+if (args is ["--bordereaux", ..]) { await BancRedactionBodacc.BordereauxAsync(racine, Exiger, args.ElementAtOrDefault(1) ?? "lot26"); return Fin(); }
 if (args is ["--kbis-ecarts"]) { await BancKbisEcarts.JouerAsync(racine, sourcesV2, Exiger); return Fin(); }   // lot 39 du plan-9ec7f16d
 if (args is ["--plieuse"]) { await BancEnvoiLrar.JouerAsync(Exiger); return Fin(); }
 // « --lrar-reel [graine] » : de vrais plis de RIG_DEV tires au sort (LrarReel.cs, lot 3 du plan-30d57fd7).

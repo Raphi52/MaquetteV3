@@ -1,0 +1,15 @@
+# Les désactivés, que la liste écarte.
+texte: l26.
+critere: Statut = Désactivés
+lignes:
+Omar AUTEUR | l26.auteur · Ecrans generes · 1 rôle · désactivé | Agents du greffe | EnCours | []
+Nina PARTI | l26.parti · Ecrans generes · 2 rôles · désactivé | Agents du greffe | EnCours | []
+---
+texte: paula
+critere: Comptes = Amitel
+lignes:
+Paula AMITEL | l26.amitel · Ecrans generes · 1 rôle | Agents d'Amitel | Validee | []
+---
+texte: paula
+critere: Comptes = Greffe
+lignes:

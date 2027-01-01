@@ -1,0 +1,12 @@
+# Tous les rôles du banc ; ceux de ce jeu (L26_*) viennent de PROC_UTILISATEUR.sql.
+Nouveau rôle | ce qu'il ouvre et à qui | Créer | AFaire | []
+BANC | Banc EcransGeneresBase · 14 fonctions · 8 agents | Rôles du greffe | Validee | []
+BANC_L10 | Banc lot 10, rapprocher seulement · 1 fonction · 1 agent | Rôles du greffe | Validee | []
+BANC_L3 | Banc lot 3, sans droit · aucune fonction · 1 agent | Rôles du greffe | EnCours | []
+BANC_L4 | Banc lot 4, sans droit · aucune fonction · 1 agent | Rôles du greffe | EnCours | []
+GestionDesHabilitations | Gestion des habilitations · 2 fonctions · aucun agent | Rôles du greffe | AFaire | []
+L26_AGENT | Agent du registre · 1 fonction · 2 agents | Rôles du greffe | Validee | []
+L26_AMITEL | Exploitation · 1 fonction · aucun agent · réservé à Amitel | Rôles réservés | AFaire | []
+L26_LECTURE | Lecture seule · aucune fonction · aucun agent | Rôles du greffe | EnCours | []
+L26_NU | Sans fonction · aucune fonction · aucun agent | Rôles du greffe | EnCours | []
+L26_VIDE | À supprimer · 1 fonction · 1 agent | Rôles du greffe | Validee | []

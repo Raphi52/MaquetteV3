@@ -96,8 +96,7 @@ public static class PostesAgents
     public static async Task<PostesAgent> LireAsync(SqlConnection cn, SqlTransaction? tx, string baseV2, CompteAgent compte, CancellationToken ct)
     {
         var scanners = await ScannersActifsAsync(cn, tx, ct);
-        // Dans une transaction (relecture après l'écriture), la base a déjà été vérifiée : EtatBaseV2Async n'en prend pas.
-        if (tx is null && await EcritureScannerDefaut.EtatBaseV2Async(cn, baseV2, ct) == 0)
+        if (await EcritureScannerDefaut.EtatBaseV2Async(cn, baseV2, ct, tx) == 0)
             return Vide(compte, MotifBaseAbsente(baseV2), scanners);
         var b = Sql.Q(baseV2);
         await using var cmd = new SqlCommand($"""
@@ -121,10 +120,19 @@ public static class PostesAgents
     /// <summary>Donne ses postes à l'agent, dans sa fiche RIG v2, avec la ligne du journal, en une transaction ; le motif d'un refus sinon.</summary>
     public static async Task<ResultatPostes> ModifierAsync(SqlConnection cn, Appelant appelant, string baseV2, DemandePostes d, CancellationToken ct)
     {
-        if (await ServiceComptes.CompteGerableAsync(cn, appelant, d.IdCompte, ct) is not { } compte) return new(false, ServiceComptes.MessageIntrouvable, null);
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        var resultat = await ModifierAsync(cn, tx, appelant, baseV2, d, ct);
+        if (resultat.Fait) await tx.CommitAsync(ct); else await tx.RollbackAsync(ct);
+        return resultat;
+    }
+
+    /// <summary>Le même geste dans la transaction <paramref name="tx"/>, que l'appelant valide (« Comptes des agents », EcrivainComptes.cs).</summary>
+    internal static async Task<ResultatPostes> ModifierAsync(SqlConnection cn, SqlTransaction tx, Appelant appelant, string baseV2, DemandePostes d, CancellationToken ct)
+    {
+        if (await ServiceComptes.CompteGerableAsync(cn, tx, appelant, d.IdCompte, ct) is not { } compte) return new(false, ServiceComptes.MessageIntrouvable, null);
         foreach (var (libelle, _, max, lire) in Colonnes)
             if ((lire(d)?.Trim().Length ?? 0) is var n && n > max) return new(false, $"{libelle} dépasse {max} caractères ({n} saisis) : rien n'est enregistré.", null);
-        var avant = await LireAsync(cn, null, baseV2, compte, ct);
+        var avant = await LireAsync(cn, tx, baseV2, compte, ct);
         if (!avant.Disponible) return new(false, avant.Motif, avant);
         var scanner = NulSiVide(d.ScannerDefaut);
         if (scanner is not null && !avant.Scanners.Contains(scanner, StringComparer.Ordinal)) return new(false, MotifScannerInconnu(scanner), avant);
@@ -133,34 +141,24 @@ public static class PostesAgents
 
         var b = Sql.Q(baseV2);
         // Le numéro du scanner : celui de SCANNER au même nom dans RIG v2 (ProfilScanner.GetScannerIdByNom) ; NULL sans nom ou sans table.
-        var numero = await EcritureScannerDefaut.EtatBaseV2Async(cn, baseV2, ct) == 2
+        var numero = await EcritureScannerDefaut.EtatBaseV2Async(cn, baseV2, ct, tx) == 2
             ? $"(SELECT TOP (1) SCANR_ID_SCANR FROM {b}.dbo.SCANNER WHERE LTRIM(RTRIM(SCANR_NOM)) = @UTLST_SCANNER_DEFAUT ORDER BY SCANR_ID_SCANR)"
             : "CAST(NULL AS int)";
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
-        try
+        await using (var cmd = new SqlCommand($"""
+            UPDATE {b}.dbo.UTILISATEUR SET {string.Join(", ", Colonnes.Select(c => $"{c.Colonne} = @{c.Colonne}"))},
+                UTLST_ID_SCANNER_DEFAUT = CASE WHEN @UTLST_SCANNER_DEFAUT IS NULL THEN NULL ELSE {numero} END
+            WHERE UTLST_LOGIN = @login;
+            """, cn, tx))
         {
-            await using (var cmd = new SqlCommand($"""
-                UPDATE {b}.dbo.UTILISATEUR SET {string.Join(", ", Colonnes.Select(c => $"{c.Colonne} = @{c.Colonne}"))},
-                    UTLST_ID_SCANNER_DEFAUT = CASE WHEN @UTLST_SCANNER_DEFAUT IS NULL THEN NULL ELSE {numero} END
-                WHERE UTLST_LOGIN = @login;
-                """, cn, tx))
-            {
-                foreach (var (_, colonne, max, lire) in Colonnes)
-                    cmd.Parameters.Add(new SqlParameter("@" + colonne, SqlDbType.VarChar, max) { Value = (object?)NulSiVide(lire(d)) ?? DBNull.Value });
-                cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.VarChar, Math.Max(1, compte.CompteWindows.Length)) { Value = compte.CompteWindows });
-                await cmd.ExecuteNonQueryAsync(ct);
-            }
-            var apres = await LireAsync(cn, tx, baseV2, compte, ct);
-            await JournalGestes.EcrireAsync(cn, tx, appelant, d.Ecran, Famille, $"les postes du compte {compte.CompteWindows}", compte.Id.ToString(),
-                "a modifie", Instantane(avant), Instantane(apres), ct);
-            await tx.CommitAsync(ct);
-            return new(true, null, apres);
+            foreach (var (_, colonne, max, lire) in Colonnes)
+                cmd.Parameters.Add(new SqlParameter("@" + colonne, SqlDbType.VarChar, max) { Value = (object?)NulSiVide(lire(d)) ?? DBNull.Value });
+            cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.VarChar, Math.Max(1, compte.CompteWindows.Length)) { Value = compte.CompteWindows });
+            await cmd.ExecuteNonQueryAsync(ct);
         }
-        catch
-        {
-            await tx.RollbackAsync(CancellationToken.None);
-            throw;
-        }
+        var apres = await LireAsync(cn, tx, baseV2, compte, ct);
+        await JournalGestes.EcrireAsync(cn, tx, appelant, d.Ecran, Famille, $"les postes du compte {compte.CompteWindows}", compte.Id.ToString(),
+            "a modifie", Instantane(avant), Instantane(apres), ct);
+        return new(true, null, apres);
     }
 
     /// <summary>Les scanners ACTIFS du greffe, par leur nom de pilote (v2.SCANNER de la base V3, comme LectureScanners).</summary>

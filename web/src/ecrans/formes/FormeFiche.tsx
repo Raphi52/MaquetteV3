@@ -114,6 +114,16 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
       () => { poserSaisies(() => ({})); revenir(); relire() }).then((r) => rouges.poser(erreursDeChamps(r)))
   }
 
+  // LA CONFIRMATION (lot 26 du plan-30d57fd7, 01/01/2027), comme la File et l'Etat : un geste que RIG v2 fait confirmer (« Voulez-vous vraiment supprimer ce rôle ? ») ne part
+  // qu'apres « Oui ». Demande depuis la liste, il ouvre d'abord la fiche : la question se pose devant ce qui va disparaitre.
+  const [attente, poserAttente] = useRepere<{ fiche: string; geste: string } | null>('action à confirmer', null)
+  const ouvrir = (l: LigneTenue) => {
+    poserOuverte({ groupe: l.groupe, id: l.id ?? null, i: l.i }); rouges.poser({})
+    if (!commencee(cleFiche(l))) poserSection(null)
+    annoncer(commencee(cleFiche(l)) ? 'Votre saisie est revenue, elle n’est pas encore enregistrée.' : null)
+  }
+  const aConfirmer = (geste: string) => d.confirmations?.[geste] !== undefined
+
   const lotOffert = d.parLot !== false
   const lot = lotOffert && <ModeParLot ouvert={parLot && !sel}><FicheParLot d={d} lues={lignesLues} mode={<ChoixMode parLot basculer={poserParLot} />} /></ModeParLot>
   if (!sel) {
@@ -123,13 +133,9 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
                       gestes={{
                         ouvrir: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) || d.colonnes.length > 0 ? 'Ouvrir la fiche' : 'Modifier'),
                         gestes: (l, lueIci) => ((lueIci ? lueIci.lectureSeule : figee(l.etat)) ? []
-                          : d.gestes.filter((g) => lueIci?.gestesInactifs?.[g] === undefined).map((g) => ({ libelle: g, agir: () => agir(g, l, lueIci, {}) }))),
+                          : d.gestes.filter((g) => lueIci?.gestesInactifs?.[g] === undefined).map((g) => ({ libelle: g, agir: () => { if (aConfirmer(g)) { ouvrir(l); poserAttente({ fiche: cleFiche(l), geste: g }) } else agir(g, l, lueIci, {}) } }))),
                       }}
-                      ouvrir={(l) => {
-                        poserOuverte({ groupe: l.groupe, id: l.id ?? null, i: l.i }); rouges.poser({})
-                        if (!commencee(cleFiche(l))) poserSection(null)
-                        annoncer(commencee(cleFiche(l)) ? 'Votre saisie est revenue, elle n’est pas encore enregistrée.' : null)
-                      }} />{lot}</ChoixDuDossier.Provider>
+                      ouvrir={(l) => { poserAttente(null); ouvrir(l) }} />{lot}</ChoixDuDossier.Provider>
   }
 
   // Une fiche relue hors de la liste n'a pas de ligne : la base dit son nom.
@@ -241,6 +247,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
   // Un bouton gris dit pourquoi, sous l'en-tete et au survol (comme FormeConsultation.tsx) ; une raison vide : le geste n'a pas de sens ici, il ne se montre pas.
   const inactifs = fiche?.gestesInactifs ?? {}
   const gestes = lecture ? [] : d.gestes.filter((g) => inactifs[g] !== '')
+  const question = attente?.fiche === cleFiche(sel) && gestes.includes(attente.geste) && !inactifs[attente.geste] ? attente.geste : null
   const raisons = [...new Set(gestes.flatMap((g) => inactifs[g] ?? []))].map((r) => `${gestes.filter((g) => inactifs[g] === r).join(', ')} : ${r}`)
   return (
     <ChoixDuDossier.Provider value={codes}><div className="rig-proc__corps rig-eg" data-forme="Fiche" ref={rouges.racine}>
@@ -265,7 +272,16 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
                        {vueFiche && vueFiche.mode !== 'base' && vueFiche.message && <p className="rig-eg-note" role="note">{vueFiche.message}</p>}
                      </>}>
         <Annonce texte={annonce} />
-        {(enregistrable || gestes.length > 0) && (
+        {question !== null && (
+          <PiedListe>
+            <span className="rig-eg-lot" role="alertdialog" aria-label={`Confirmer « ${question} »`}>
+              <span className="rig-eg-lot__compte">{d.confirmations![question]!.replace('{lignes}', `« ${nom} »`)}</span>
+              <button type="button" className="rig-lm-outil rig-lm-outil--fort" onClick={() => { poserAttente(null); agir(question, sel, fiche, saisies) }}>Oui</button>
+              <button type="button" className="rig-lm-outil" onClick={() => poserAttente(null)}>Non</button>
+            </span>
+          </PiedListe>
+        )}
+        {question === null && (enregistrable || gestes.length > 0) && (
           <PiedListe>
             {enregistrable && (
               <div className="rig-eg-principaux">
@@ -279,7 +295,7 @@ export function FormeFiche({ d }: { d: DescripteurEcranVue }) {
               </div>
             )}
             {gestes.map((g) => (
-              <button key={g} type="button" className="rig-lm-outil" disabled={!!inactifs[g]} title={inactifs[g]} onClick={() => { if (!rouges.retenir(choix, annoncer)) agir(g, sel, fiche, saisies) }}>{g}</button>
+              <button key={g} type="button" className="rig-lm-outil" disabled={!!inactifs[g]} title={inactifs[g]} onClick={() => { if (rouges.retenir(choix, annoncer)) return; if (aConfirmer(g)) poserAttente({ fiche: cleFiche(sel), geste: g }); else agir(g, sel, fiche, saisies) }}>{g}</button>
             ))}
           </PiedListe>
         )}

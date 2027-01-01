@@ -194,16 +194,6 @@ public static class MenuAccueil
                 new("Réglages des surveillances", "console, relances, radiations d'office", "PROC_SURV_PARAM")
             ])
         ]),
-        // BOAP, BODCP, et BORENV avec BORCOR, TRANSBOD et XXBORENV de RIG v2 (lot 26 du plan-30d57fd7, 01/01/2027) : « Registres et parutions » avait ses huit écrans, le maximum.
-        new("Annonces au BODACC", "rcs", "O",
-        [
-            new("",
-            [
-                new("Envois au BODACC",       "préparer, contrôler, transmettre",   "PROC_BORENV"),
-                new("Avis préalable au BODACC", "annoncer la vente d'un fonds",       "PROC_BOAP"),
-                new("Parutions au BODACC",    "certificats de parution des ventes", "PROC_BODCP")
-            ])
-        ]),
         // VJUD, MJUD, MESIN, EF (enrolement), TRIDIG, GEDJUD.
         new("Affaires", "jud", "J",
         [
@@ -338,6 +328,17 @@ public static class MenuAccueil
                 // du tribunal digital et du coffre-fort, leur numéro d'affaire saisi (Pont/EcransGeneres/ModifierEnvois.cs).
                 new("Documents à transmettre", "tribunal digital et coffre-fort",   "PROC_TRANSDOC"),
                 new("Requêtes métier",        "exécuter une requête préparée",      "PROC_REQUETES")
+            ])
+        ]),
+        // BOAP, BODCP, et BORENV avec BORCOR, TRANSBOD et XXBORENV de RIG v2 (lot 26 du plan-30d57fd7, 01/01/2027) : « Registres et parutions » avait ses huit écrans, le maximum.
+        // Pas en « rcs » : une huitieme operation y replierait tout le registre en un seul bouton (OPERATIONS_AU_PLUS, operations.ts), comme « Corrections et suppressions » pour le tribunal.
+        new("Annonces au BODACC", "surv", "O",
+        [
+            new("",
+            [
+                new("Envois au BODACC",       "préparer, contrôler, transmettre",   "PROC_BORENV"),
+                new("Avis préalable au BODACC", "annoncer la vente d'un fonds",       "PROC_BOAP"),
+                new("Parutions au BODACC",    "certificats de parution des ventes", "PROC_BODCP")
             ])
         ]),
         // XXAFF, XXAFFPR, XXPC, XXPRV, XXMESURE, XXSURV, XXSDCA (supprimer) ; XLIENPC, XLIENPR, CSDA, XXEXE, XNUMERO, XPARAPH (rattacher, corriger).
@@ -601,7 +602,11 @@ public static class MenuAccueil
         new("Impressions",                       "files, lots, imprimantes, en attente",    "PROC_IMPRESSIONS"),
         // Ecran NEUF de la V3 (pilote de la recherche nationale, plan-d1422f81 lot 4, 10/12/2026) : qui voit quoi dans la recherche
         // « Dans tous les greffes ». Pres des reglages : « Reglages du greffe » (PROC_REGLAGES_GREFFE) est retire depuis le 03/12/2026.
-        new("Qui voit quoi",                     "la recherche dans les autres greffes",    "PROC_VISIBILITE_RECHERCHE")
+        new("Qui voit quoi",                     "la recherche dans les autres greffes",    "PROC_VISIBILITE_RECHERCHE"),
+        // GESTUTIL et GESTROLE de RIG v2 (lot 26 du plan-30d57fd7, 01/01/2027, Pont/EcransGeneres/ComptesEtRoles.cs). « Comptes des agents » était retiré depuis le 03/12/2026 : le lot 26 le
+        // redemande nommément. Hors des opérations : ce sont des réglages du greffe, pas un travail du terrain.
+        new("Comptes des agents",                "créer, rôles, postes, désactiver",        "PROC_UTILISATEUR"),
+        new("Rôles et droits",                   "ce que chaque rôle ouvre, et à qui",      "PROC_ROLE")
     ];
 
     /// <summary>Les ecrans RETIRES de la V3 le 03/12/2026 (conv-2336), a la demande de l'utilisateur : hors du menu depuis le
@@ -668,7 +673,6 @@ public static class MenuAccueil
         "PROC_SUPP_ACTEUR_JUD", // Remplacer un acteur
         "PROC_CNI", // Non-inscrits
         "PROC_ACCUEIL_PARAM", // Mon accueil
-        "PROC_UTILISATEUR", // Comptes des agents
         "PROC_WIKI", // Aide du greffe
         "PROC_WEB_BROWSER", // Page web interne
         "PROC_CERTIFICAT", // Certificat NF525 de la V3

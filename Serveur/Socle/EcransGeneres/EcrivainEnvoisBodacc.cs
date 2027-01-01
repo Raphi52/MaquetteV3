@@ -95,7 +95,7 @@ internal sealed class EcrivainEnvoisBodacc : IEcrivainEcran, IEcrivainRegle
     {
         var noms = new Dictionary<int, string>();
         await using var r = await geste.LireAsync("""
-            SELECT a.IdAnnonceBodacc AS Id, CONCAT(COALESCE(NULLIF(d.NumeroGestion, ''), d.NumeroNonInscrit), ' ', COALESCE(NULLIF(x.Denomination, ''), CONCAT(x.NomPatronymique, ' ', x.Prenoms))) AS Nom
+            SELECT a.IdAnnonceBodacc AS Id, CONCAT(COALESCE(NULLIF(d.NumeroGestion, ''), CONVERT(varchar(20), d.NumeroNonInscrit)), ' ', COALESCE(NULLIF(x.Denomination, ''), CONCAT(x.NomPatronymique, ' ', x.Prenoms))) AS Nom
             FROM rcs.Action AS a INNER JOIN rcs.Dossier AS d ON d.Id = ISNULL(a.IdDossier, a.IdNonInscrit) LEFT JOIN edi.AnnonceContenu AS x ON x.IdAnnonce = a.IdAnnonceBodacc
             WHERE a.IdAnnonceBodacc IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@ids, ','))
             """, ct, new SqlParameter("@ids", string.Join(',', ecartees.Select(e => e.Id))));

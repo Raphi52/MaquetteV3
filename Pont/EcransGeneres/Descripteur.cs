@@ -410,6 +410,7 @@ public sealed record DescripteurEcran
     /// (OPE_VUE_GLOBALE.cs:90-96). « {Libelle} » y cite une saisie de l'action (<see cref="Parametres"/>), « {lignes} » les noms des
     /// lignes visees. Le geste ne part qu'apres « Oui » (web/src/ecrans/formes/FormeFile.tsx) ; une saisie citee vide, la question ne
     /// se pose pas et l'ecrivain refuse. Geste absent : il part aussitot. Lot 6 du plan « Copie de dev de RIG v3 enrichie ».</summary>
+    // Une Fiche aussi (lot 26 du plan-30d57fd7, FormeFiche.tsx) : la question porte sur la fiche ouverte.
     public IReadOnlyDictionary<string, string> Confirmations { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Une <see cref="FormeEcran.File"/> : le geste de la fiche RIG v2 qui AJOUTE a la file sans ligne cochee, avec les saisies de

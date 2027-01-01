@@ -1,0 +1,9 @@
+# Ce que le rôle ouvre, par code ou par libellé ; qui l'a.
+critere: Écran ou fonction = Ouvrir un dossier
+lignes:
+L26_AGENT | Agent du registre · 1 fonction · 2 agents | Rôles du greffe | Validee | []
+L26_VIDE | À supprimer · 1 fonction · 1 agent | Rôles du greffe | Validee | []
+---
+critere: Agent = l26.auteur
+lignes:
+L26_AGENT | Agent du registre · 1 fonction · 2 agents | Rôles du greffe | Validee | []

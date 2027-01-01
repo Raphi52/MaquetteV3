@@ -76,6 +76,7 @@ public sealed record VueComptes(CompteAgent[] Comptes, ServiceGreffe[] Services,
 /// <param name="Roles">A la creation : les roles a donner d'emblee (un compte sans role n'ouvre pas RIG,
 /// SOC-001 CA05). Ignore a la modification (les roles passent par <see cref="RoutesComptes.Role"/>).</param>
 /// <param name="Ecran">L'ecran d'ou part le geste, pour le journal (SOC-016 CA01).</param>
+/// <param name="EstAmitel">La marque « agent d'Amitel », que seul un agent d'Amitel pose (OPE_EDITION_UTILISATEUR.cs) ; null : inchangee.</param>
 public sealed record DemandeCompte(
     int? Id,
     string CompteWindows,
@@ -84,7 +85,8 @@ public sealed record DemandeCompte(
     string Civilite,
     int? IdService,
     string[]? Roles,
-    string? Ecran);
+    string? Ecran,
+    bool? EstAmitel = null);
 
 /// <summary>Un geste sur un compte existant (desactiver, supprimer).</summary>
 public sealed record DemandeSurCompte(int Id, string? Ecran);

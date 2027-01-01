@@ -393,6 +393,8 @@ sansFiche = [.. sansFiche, "PROC_REGR", "PROC_BODCP", "PROC_TRCJNRET"];
 sansFiche = [.. sansFiche, "PROC_LISTEPC", "PROC_BOAP"];
 // Les envois au BODACC (lot 26 du plan-30d57fd7, 01/01/2027, Pont/EcransGeneres/EnvoisBodacc.cs) : BORENV, BORCOR, TRANSBOD et XXBORENV en un écran.
 sansFiche = [.. sansFiche, "PROC_BORENV"];
+// « Comptes des agents » et « Rôles et droits » (lot 26, Pont/EcransGeneres/ComptesEtRoles.cs) : Outils\Exe\Processus\PROC_UTILISATEUR et PROC_ROLE de RIG v2, menu GESTUTIL et GESTROLE.
+sansFiche = [.. sansFiche, "PROC_UTILISATEUR", "PROC_ROLE"];
 // « Relances des surveillances » et « Injonctions des surveillances » (lot 10 du plan-9ec7f16d, 23/12/2026) : SURVEILLANCES\PROC_RSURV\PROC_RSURV.cs et PROC_ISURV\PROC_ISURV.cs de
 // RIG v2, menu V2 RSURV et ISURV ; leurs classes existent, sans fiche proc_*.md.
 sansFiche = [.. sansFiche, "PROC_RSURV", "PROC_ISURV"];

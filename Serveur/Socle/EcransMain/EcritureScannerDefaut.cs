@@ -81,14 +81,14 @@ public static class EcritureScannerDefaut
     /// test de son état AVANT tout OBJECT_ID, dans une autre branche du IF (mesuré le 19/12/2026, lot 7 du plan-72560f4a : 500 sur la liste
     /// des scanners de la copie de dev, base V2 hors ligne ; tests/SansV2Check, section 5). Une base en lecture seule aussi : c'est l'archive d'un greffe passe (SOC-208).
     /// </summary>
-    internal static async Task<int> EtatBaseV2Async(SqlConnection baseGreffe, string baseV2, CancellationToken ct)
+    internal static async Task<int> EtatBaseV2Async(SqlConnection baseGreffe, string baseV2, CancellationToken ct, SqlTransaction? tx = null)
     {
         var b = Sql.Q(baseV2);
         await using var cmd = new SqlCommand($"""
             IF DB_ID(@base) IS NULL OR DATABASEPROPERTYEX(@base, 'Status') <> N'ONLINE' OR DATABASEPROPERTYEX(@base, 'Updateability') = N'READ_ONLY' SELECT 0;
             ELSE SELECT CASE WHEN OBJECT_ID(N'{b}.dbo.UTILISATEUR') IS NULL THEN 0
                              WHEN OBJECT_ID(N'{b}.dbo.SCANNER') IS NULL THEN 1 ELSE 2 END;
-            """, baseGreffe);
+            """, baseGreffe, tx);
         cmd.Parameters.Add(new SqlParameter("@base", SqlDbType.NVarChar, 128) { Value = baseV2 });
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
     }

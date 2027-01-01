@@ -1,0 +1,87 @@
+# « Comptes des agents » (EcrivainComptes.cs ; données : PROC_UTILISATEUR.sql). Chaque geste laisse sa demande GESTUTIL validée.
+# Créer : un login pris, une civilité absente ; jumeau : le bloc d'après.
+geste: Enregistrer
+ids: neuf
+valeur: Identité › Compte Windows = l26.parti
+valeur: Identité › Civilité = MME
+valeur: Identité › Nom = NEUVE
+valeur: Identité › Prénom = Lea
+valeur: Identité › Service = 1
+resultat: refuse
+erreur: Identité › Compte Windows = Ce login existe déjà : l26.parti
+---
+geste: Enregistrer
+ids: neuf
+valeur: Identité › Compte Windows = l26.neuve
+valeur: Identité › Nom = NEUVE
+valeur: Identité › Prénom = Lea
+valeur: Identité › Service = 1
+resultat: refuse
+erreur: Identité › Civilité = La civilité est obligatoire (7 caractères au plus).
+---
+geste: Enregistrer
+ids: neuf
+valeur: Identité › Compte Windows = l26.neuve
+valeur: Identité › Civilité = MME
+valeur: Identité › Nom = NEUVE
+valeur: Identité › Prénom = Lea
+valeur: Identité › Service = 1
+valeur: Rôles › Rôles de l'agent = L26_AGENT, L26_LECTURE
+resultat: fait
+message: L'agent Lea NEUVE est créé.
+controle: SELECT STRING_AGG(r.Role, ',') WITHIN GROUP (ORDER BY r.Role) FROM soc.CompteRole AS r INNER JOIN soc.Compte AS c ON c.Id = r.IdCompte WHERE c.CompteWindows = 'l26.neuve' => L26_AGENT,L26_LECTURE
+controle: SELECT TOP (1) CONCAT(CodeFonction, '|', Etat, '|', Nom) FROM rcs.DemandeLiee ORDER BY Id DESC => GESTUTIL|V|Création/Modification de l'utilisateur : l26.neuve
+---
+# Les rôles : un rôle réservé à Amitel ne se donne pas depuis le greffe ; rien n'est écrit, même pas le rôle libre du même geste. Jumeau : un agent d'Amitel.
+geste: Enregistrer
+ids: 2600101
+valeur: Rôles › Rôles de l'agent = L26_AGENT, L26_AMITEL, L26_LECTURE, L26_VIDE
+resultat: refuse
+erreur: Rôles › Rôles de l'agent = Le rôle « L26_AMITEL » n'est pas attribuable par ce compte.
+---
+geste: Enregistrer
+agent: l26.amitel
+ids: 2600101
+valeur: Identité › Nom = PARTIE
+valeur: Identité › Désactivé =
+valeur: Rôles › Rôles de l'agent = L26_AGENT, L26_AMITEL, L26_VIDE
+resultat: fait
+message: La fiche de Nina PARTIE est enregistrée : il ouvre de nouveau RIG.
+controle: SELECT CONCAT(Nom, '|', Desactive, '|', (SELECT COUNT(*) FROM soc.CompteRole WHERE IdCompte = 2600101)) FROM soc.Compte WHERE Id = 2600101 => PARTIE|0|3
+controle: SELECT STRING_AGG(CONVERT(nvarchar(max), x.Nom), ' ; ') WITHIN GROUP (ORDER BY x.Id) FROM (SELECT TOP (2) Id, Nom FROM rcs.DemandeLiee ORDER BY Id DESC) AS x => Modification des rôles de l'utilisateur : l26.parti ; Création/Modification de l'utilisateur : l26.parti
+fiche: 2600101
+Identité › Nom = PARTIE
+Identité › Désactivé =
+Rôles › Rôles de l'agent = L26_AGENT, L26_AMITEL, L26_VIDE
+---
+# La marque d'Amitel et un compte d'Amitel ne se touchent pas depuis le greffe.
+geste: Enregistrer
+ids: 2600102
+valeur: Identité › Agent d'Amitel = oui
+resultat: refuse
+erreur: Identité › Agent d'Amitel = Seul un agent d'Amitel déclare un agent d'Amitel.
+---
+geste: Enregistrer
+ids: 2600103
+valeur: Identité › Nom = AUTRE
+resultat: refuse
+message: Ce compte n'existe pas, ou il est géré par Amitel.
+---
+# Supprimer : un agent qui a fait une demande se désactive, il ne disparaît pas ; jumeau : celui qui n'a jamais agi.
+geste: Enregistrer Supprimer l'agent
+ids: 2600102
+resultat: refuse
+message: Omar AUTEUR a déjà agi dans RIG : son nom reste sur ses gestes, il ne se supprime pas. Cochez « Désactivé » pour lui fermer RIG.
+---
+geste: Enregistrer Supprimer l'agent
+ids: 2600101
+resultat: fait
+message: L'agent Nina PARTIE est supprimé.
+controle: SELECT (SELECT COUNT(*) FROM soc.Compte WHERE Id = 2600101) + (SELECT COUNT(*) FROM soc.CompteRole WHERE IdCompte = 2600101) => 0
+controle: SELECT TOP (1) Nom FROM rcs.DemandeLiee ORDER BY Id DESC => Suppression de l'utilisateur : l26.parti
+---
+geste: Enregistrer
+ids: 2600102
+valeur: Identité › Nom = AUTEUR
+resultat: refuse
+message: Rien à enregistrer : la fiche de Omar AUTEUR ne change pas.

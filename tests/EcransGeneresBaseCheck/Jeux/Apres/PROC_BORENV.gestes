@@ -1,0 +1,116 @@
+# « Envois au BODACC » (EcrivainEnvoisBodacc.cs ; données : ../PROC_BORENV.sql). Rien ne part : le bordereau transmis attend l'échange du soir.
+# Préparer : rien de coché ; une date illisible ; une date d'avant 2008.
+geste: Agir Préparer les bordereaux
+ids:
+resultat: refuse
+message: Cochez au moins un type d'annonces du groupe « À préparer ».
+---
+geste: Agir Préparer les bordereaux
+ids: p:AU
+valeur: Formalités jusqu'au = 2007-12-31
+resultat: refuse
+erreur: Formalités jusqu'au = La date limite est antérieure au 01/01/2008.
+---
+# Une annonce en erreur (007 : l'annonce qu'elle corrige n'a pas paru) : rien n'est préparé, même pas le bordereau d'à côté (jumeau : bloc suivant).
+geste: Agir Préparer les bordereaux
+ids: p:AU,p:BR
+resultat: refuse
+contient: aucun bordereau n'est préparé
+contient: 2026B92601 ENVOI BODACC
+---
+# Deux types, trois lignes : les B urgents et les modifications font un seul bordereau B.
+geste: Agir Préparer les bordereaux
+ids: p:AP,p:AU,p:BU,p:B,p:C
+resultat: fait
+contient: Ils restent à transmettre.
+controle: SELECT CONCAT(COUNT(*), '|', SUM(NombreAnnonces), '|', STRING_AGG(TypeBordereau, ',') WITHIN GROUP (ORDER BY Id), '|', MIN(Etat), MAX(Etat)) FROM edi.Bordereau WHERE Id > 3926106 => 4|7|AP,AU,B,C|11
+controle: SELECT CONCAT(COUNT(*), '|', MIN(b.Etat), MAX(b.Etat), '|', SUM(CASE WHEN b.FluxXml IS NULL THEN 1 ELSE 0 END)) FROM edi.Annonce AS b INNER JOIN edi.Bordereau AS r ON r.Id = b.IdBordereau WHERE r.Id > 3926106 => 7|1313|0
+controle: SELECT CONCAT(CodeFonction, '|', Etat) FROM rcs.DemandeLiee WHERE Id = (SELECT MAX(IdDemande) FROM edi.Bordereau WHERE Id > 3926106) => BORENV|V
+---
+# Plus rien à préparer à cette date.
+geste: Agir Préparer les bordereaux
+ids: p:AP
+resultat: refuse
+message: Aucune annonce à mettre en bordereau à cette date.
+---
+# Régénérer : un transmis, un vide, un absent ; jumeau : 102, qui retrouve son avis.
+geste: Agir Régénérer
+ids: b:3926104
+resultat: refuse
+erreur: ligne b:3926104 = Ce bordereau a déjà été envoyé au Bodacc. Impossible de le corriger.
+---
+geste: Agir Régénérer
+ids: b:3926103
+resultat: refuse
+erreur: ligne b:3926103 = Ce bordereau ne contient aucune annonce.
+---
+geste: Agir Régénérer
+ids: b:3926106
+resultat: refuse
+erreur: ligne b:3926106 = Le bordereau 26L26/106 (type A_PCL) n'est pas un bordereau Bodacc RCS.
+---
+# Transmettre : 102 n'a pas ses avis (jumeau : après régénération).
+geste: Agir Transmettre
+ids: b:3926102
+resultat: refuse
+erreur: ligne b:3926102 = 1 annonce sans avis. Impossible de continuer : régénérez d'abord le bordereau 26L26/102.
+---
+geste: Agir Régénérer
+ids: b:3926102
+resultat: fait
+contient: Bordereau 26L26/102 (type BR) régénéré
+controle: SELECT CONCAT(CASE WHEN FluxXml IS NULL THEN 'sans' ELSE 'avis' END, '|', Etat, '|', EtatXml) FROM edi.Annonce WHERE Id = 3926032 => avis|13|1
+---
+geste: Agir Transmettre
+ids: b:3926101,b:3926102
+resultat: fait
+contient: 26L26/101, 26L26/102, 2 annonces. Le prochain envoi électronique au BODACC les prendra.
+controle: SELECT CONCAT(COUNT(*), '|', MIN(Etat), MIN(EtatXml), '|', MAX(DATEDIFF(day, TransmisLe, GETDATE()))) FROM edi.Bordereau WHERE Id IN (3926101, 3926102) AND IdFluxSortant IS NULL => 2|22|0
+controle: SELECT CONCAT(MIN(Etat), MAX(Etat), '|', COUNT(TeletransmiseLe)) FROM edi.Annonce WHERE Id IN (3926031, 3926032) => 22|2
+---
+geste: Agir Transmettre
+ids: b:3926101
+resultat: refuse
+erreur: ligne b:3926101 = Le bordereau 26L26/101 a déjà été transmis au Bodacc.
+---
+geste: Agir Transmettre
+ids: b:3926103
+resultat: refuse
+erreur: ligne b:3926103 = Aucune annonce n'a été trouvée dans ce bordereau.
+---
+# Supprimer : jamais un transmis ; un bordereau vide, oui.
+geste: Agir Supprimer
+ids: b:3926104
+resultat: refuse
+erreur: ligne b:3926104 = Suppression impossible : le bordereau 26L26/104 (type B) a déjà été transmis au Bodacc.
+---
+# Le droit de préparer n'est pas celui de supprimer.
+geste: Agir Supprimer
+agent: banc.l4.sansdroit
+ids: b:3926103
+resultat: refuse
+message: Vous n'êtes pas autorisé à exécuter le processus 'XXBORENV'.
+---
+geste: Agir Supprimer
+ids: b:3926103
+resultat: fait
+contient: Bordereau supprimé
+controle: SELECT COUNT(*) FROM edi.Bordereau WHERE Id = 3926103 => 0
+---
+# L'envoi automatique : un choix que ce réglage n'offre pas, puis celui qu'il offre.
+geste: Agir Changer l'envoi automatique
+ids: r:BODACC_AUTO_URGENTS
+valeur: Envoi automatique = Le lundi, jusqu'au jour même
+resultat: refuse
+erreur: ligne r:BODACC_AUTO_URGENTS = Les urgents partent « Chaque soir » ou « Jamais ».
+---
+geste: Agir Changer l'envoi automatique
+ids: r:BODACC_AUTO_URGENTS
+resultat: refuse
+erreur: Envoi automatique = Choisissez quand ces annonces partent seules.
+---
+geste: Agir Changer l'envoi automatique
+ids: r:BODACC_AUTO_NON_URGENTS,r:BODACC_AUTO_DCA
+valeur: Envoi automatique = Le lundi, jusqu'au jour même
+resultat: fait
+controle: SELECT STRING_AGG(Valeur, ',') FROM soc.Reglage WHERE Code IN ('BODACC_AUTO_NON_URGENTS', 'BODACC_AUTO_DCA') => HEBDO_LUNDI,HEBDO_LUNDI

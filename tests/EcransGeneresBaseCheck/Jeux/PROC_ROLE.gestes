@@ -1,0 +1,72 @@
+# « Rôles et droits » (EcrivainRoles.cs). Chaque partie changée laisse sa demande GESTROLE validée, comme les trois écrans de RIG v2. Joué avant PROC_UTILISATEUR.gestes.
+geste: Enregistrer
+ids: neuf
+valeur: Rôle › Nom du rôle = l26_agent
+valeur: Rôle › Libellé = Doublon
+resultat: refuse
+erreur: Rôle › Nom du rôle = Ce nom de rôle existe déjà : l26_agent
+---
+geste: Enregistrer
+ids: neuf
+valeur: Rôle › Nom du rôle = L26_GUICHET
+valeur: Rôle › Libellé = Guichet
+valeur: Rôle › Réservé à Amitel = oui
+valeur: Ce que le rôle ouvre › Écrans et fonctions = L26OUVRIR, L26EXPLOIT
+valeur: Agents › Agents qui ont ce rôle = l26.auteur, inconnu
+resultat: refuse
+erreur: Rôle › Réservé à Amitel = Seul un agent d'Amitel réserve un rôle à Amitel.
+erreur: Ce que le rôle ouvre › Écrans et fonctions = La fonction « L26EXPLOIT » est réservée : ce compte ne la donne ni ne la retire.
+erreur: Agents › Agents qui ont ce rôle = Aucun agent « inconnu » dans ce greffe.
+---
+# Jumeau : le même rôle, sans rien de réservé. La caisse touche la comptabilité : évènement 130.
+geste: Enregistrer
+ids: neuf
+valeur: Rôle › Nom du rôle = L26_GUICHET
+valeur: Rôle › Libellé = Guichet
+valeur: Ce que le rôle ouvre › Écrans et fonctions = L26OUVRIR, L26CAISSE
+valeur: Agents › Agents qui ont ce rôle = l26.auteur
+resultat: fait
+message: Le rôle L26_GUICHET est créé : 2 fonctions, 1 agent.
+controle: SELECT STRING_AGG(Fonction, ',') WITHIN GROUP (ORDER BY Fonction) FROM soc.RoleFonction WHERE Role = 'L26_GUICHET' => L26CAISSE,L26OUVRIR
+controle: SELECT STRING_AGG(CONVERT(nvarchar(max), x.Nom), ' ; ') WITHIN GROUP (ORDER BY x.Id) FROM (SELECT TOP (3) Id, Nom FROM rcs.DemandeLiee WHERE CodeFonction = 'GESTROLE' ORDER BY Id DESC) AS x => Création/Modification du rôle : L26_GUICHET ; Modification des processus du rôle : L26_GUICHET ; Modification des utilisateurs du rôle : L26_GUICHET
+controle: SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Code = 130 AND Detail LIKE 'Rôle L26_GUICHET changé%données : L26CAISSE' => 1
+---
+geste: Enregistrer
+ids: r:L26_GUICHET
+valeur: Ce que le rôle ouvre › Écrans et fonctions = L26OUVRIR
+valeur: Agents › Agents qui ont ce rôle =
+resultat: fait
+message: Le rôle L26_GUICHET est enregistré : 1 fonction, 0 agent.
+controle: SELECT CONCAT((SELECT COUNT(*) FROM soc.RoleFonction WHERE Role = 'L26_GUICHET'), (SELECT COUNT(*) FROM soc.CompteRole WHERE Role = 'L26_GUICHET')) => 10
+---
+# Un rôle réservé à Amitel : ni modifié, ni supprimé depuis le greffe ; jumeau : un agent d'Amitel.
+geste: Enregistrer
+ids: r:L26_AMITEL
+valeur: Rôle › Libellé = Autre
+resultat: refuse
+message: Ce rôle n'est pas modifiable : il est commun à tous les greffes.
+---
+geste: Enregistrer
+agent: l26.amitel
+ids: r:L26_AMITEL
+valeur: Rôle › Libellé = Exploitation du greffe
+resultat: fait
+message: Le rôle L26_AMITEL est enregistré : 1 fonction, 0 agent.
+---
+geste: Enregistrer
+ids: r:L26_LECTURE
+valeur: Rôle › Libellé = Lecture seule
+resultat: refuse
+message: Rien à enregistrer : le rôle L26_LECTURE ne change pas.
+---
+geste: Enregistrer Supprimer le rôle
+ids: r:L26_NU
+resultat: fait
+message: Le rôle L26_NU est supprimé.
+---
+geste: Enregistrer Supprimer le rôle
+ids: r:L26_GUICHET
+resultat: fait
+message: Le rôle L26_GUICHET est supprimé.
+controle: SELECT (SELECT COUNT(*) FROM soc.Role WHERE Nom = 'L26_GUICHET') + (SELECT COUNT(*) FROM soc.RoleFonction WHERE Role = 'L26_GUICHET') => 0
+controle: SELECT TOP (1) Nom FROM rcs.DemandeLiee WHERE CodeFonction = 'GESTROLE' ORDER BY Id DESC => Suppression du rôle : L26_GUICHET

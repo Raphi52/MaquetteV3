@@ -81,9 +81,9 @@ internal static class BordereauxRegistre
             SELECT d.Id, d.NumeroDemande, d.Transmis, SUM(f.MontantBodacc) AS Facture
             FROM demandes AS d INNER JOIN fac.LigneFacture AS f ON f.NumeroDemande = d.NumeroDemande
             WHERE d.CodeFonction NOT LIKE 'rd%' GROUP BY d.Id, d.NumeroDemande, d.Transmis HAVING SUM(f.MontantBodacc) <> d.Transmis)
-        SELECT Id, NumeroDemande, Facture, Transmis FROM ecarts
+        SELECT Id, NumeroDemande, Facture, Transmis, 0 AS Total FROM ecarts
         UNION ALL
-        SELECT d.Id, ISNULL(MIN(d.NumeroDemande), ''), NULL, NULL FROM demandes AS d
+        SELECT d.Id, ISNULL(MIN(d.NumeroDemande), ''), NULL, NULL, 0 FROM demandes AS d
         WHERE d.TypeAnnonce = '{AnnoncesBodacc.TypeCbc}' AND d.Id NOT IN (SELECT Id FROM ecarts)
           AND NOT EXISTS (SELECT 1 FROM fac.LigneFacture AS f WHERE f.NumeroDemande = d.NumeroDemande AND f.CodeArticle IN ('26-RIMPO', '836'))
         GROUP BY d.Id ORDER BY Id

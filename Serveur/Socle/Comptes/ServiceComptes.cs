@@ -8,7 +8,9 @@ namespace RigV3.Serveur.Socle.Comptes;
 /// CREER, MODIFIER, DESACTIVER, SUPPRIMER UN COMPTE ET DONNER SES ROLES (SOC-004 T02, SOC-005 T02).
 ///
 /// Chaque geste est UNE transaction : le compte, ses roles, le journal des gestes (SOC-016), le journal
-/// des droits et l'evenement 130 (SOC-005) sont ecrits ensemble ou pas du tout.
+/// des droits et l'evenement 130 (SOC-005) sont ecrits ensemble ou pas du tout. Il se joue aussi DANS la transaction
+/// d'un autre : la surcharge qui la recoit n'ouvre ni ne valide rien (ecrans « Comptes des agents » et « Rôles et droits »,
+/// EcrivainComptes.cs et EcrivainRoles.cs, ou plusieurs de ces gestes n'en font qu'un).
 /// Regles de la V2, relues avant de coder :
 ///  - compte deja enregistre (sans tenir compte des majuscules) : « Ce login existe deja : X »
 ///    (OPE_EDITION_UTILISATEUR.cs:156-159) ;
@@ -53,23 +55,46 @@ public sealed class ServiceComptes
 
     // ---------------------------------------------------------------- gestes
 
+    private static async Task<ResultatCompte> EnUneFoisAsync(SqlConnection cn, Func<SqlTransaction, Task<ResultatCompte>> geste, CancellationToken ct)
+    {
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        var resultat = await geste(tx);
+        if (resultat.Fait) await tx.CommitAsync(ct); else await tx.RollbackAsync(ct);
+        return resultat;
+    }
+
+    public Task<ResultatCompte> CreerAsync(SqlConnection cn, Appelant appelant, string greffe, DemandeCompte d, CancellationToken ct)
+        => EnUneFoisAsync(cn, tx => CreerAsync(cn, tx, appelant, greffe, d, ct), ct);
+
+    public Task<ResultatCompte> ModifierAsync(SqlConnection cn, Appelant appelant, DemandeCompte d, CancellationToken ct)
+        => EnUneFoisAsync(cn, tx => ModifierAsync(cn, tx, appelant, d, ct), ct);
+
+    public Task<ResultatCompte> DesactiverAsync(SqlConnection cn, Appelant appelant, DemandeSurCompte d, CancellationToken ct)
+        => EnUneFoisAsync(cn, tx => ActiverAsync(cn, tx, appelant, d, desactiver: true, ct), ct);
+
+    public Task<ResultatCompte> SupprimerAsync(SqlConnection cn, Appelant appelant, DemandeSurCompte d, CancellationToken ct)
+        => EnUneFoisAsync(cn, tx => SupprimerAsync(cn, tx, appelant, d, ct), ct);
+
+    public Task<ResultatCompte> RoleAsync(SqlConnection cn, Appelant appelant, DemandeRole d, CancellationToken ct)
+        => EnUneFoisAsync(cn, tx => RoleAsync(cn, tx, appelant, d, ct), ct);
+
     /// <summary>SOC-004 CA01, CA02, CA07 : creer un compte actif, unique sans majuscules, avec son abrege et son code greffe.</summary>
     /// <param name="greffe">Le greffe de la requete (son code au catalogue) : le code greffe d'un compte que le greffe cree,
     /// comme le RIG.Common.CodeGreffeRig de la V2 (OPE_EDITION_UTILISATEUR.cs:165).</param>
-    public async Task<ResultatCompte> CreerAsync(SqlConnection cn, Appelant appelant, string greffe, DemandeCompte d, CancellationToken ct)
+    internal static async Task<ResultatCompte> CreerAsync(SqlConnection cn, SqlTransaction tx, Appelant appelant, string greffe, DemandeCompte d, CancellationToken ct)
     {
         if (Valider(d) is { } invalide) return Refus(invalide);
+        if (d.EstAmitel == true && !appelant.EstAmitel) return Refus(MessageMarqueAmitel);
         var login = d.CompteWindows.Trim();
         var codeGreffe = appelant.EstAmitel ? CodeGreffeAmitel : greffe;
 
-        if (await CompteParLoginAsync(cn, null, login, ct) is not null) return Refus(MessageDejaPris(login));
+        if (await CompteParLoginAsync(cn, tx, login, ct) is not null) return Refus(MessageDejaPris(login));
         var roles = (d.Roles ?? []).Select(r => r.Trim()).Where(r => r.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var connus = await LireRolesAsync(cn, null, ct);
+        var connus = await LireRolesAsync(cn, tx, ct);
         foreach (var r in roles)
             if (connus.FirstOrDefault(x => string.Equals(x.Nom, r, StringComparison.OrdinalIgnoreCase)) is not { } role || !appelant.Voit(role.ReserveAmitel, role.ReserveAdministrateur))
                 return Refus(MessageRoleNonAttribuable(r));
 
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         int id;
         try
         {
@@ -78,9 +103,9 @@ public sealed class ServiceComptes
             // aucun compte ne se creait plus depuis la V3 d'un greffe en recopie).
             await using var cmd = new SqlCommand("""
                 DECLARE @ids TABLE (Id int);
-                INSERT INTO soc.Compte (CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive, DateCreation)
+                INSERT INTO soc.Compte (CompteWindows, Nom, Prenom, Abrege, Civilite, CodeGreffe, IdService, Desactive, EstAmitel, DateCreation)
                 OUTPUT INSERTED.Id INTO @ids
-                VALUES (@login, @nom, @prenom, @abrege, @civilite, @greffe, @service, 0, GETDATE());
+                VALUES (@login, @nom, @prenom, @abrege, @civilite, @greffe, @service, 0, @amitel, GETDATE());
                 SELECT Id FROM @ids;
                 """, cn, tx);
             cmd.Parameters.Add(new SqlParameter("@login", SqlDbType.NVarChar, 35) { Value = login });
@@ -89,45 +114,44 @@ public sealed class ServiceComptes
             cmd.Parameters.Add(new SqlParameter("@abrege", SqlDbType.NVarChar, 16) { Value = Abrege(login) });
             cmd.Parameters.Add(new SqlParameter("@civilite", SqlDbType.NVarChar, 7) { Value = d.Civilite.Trim() });
             cmd.Parameters.Add(new SqlParameter("@greffe", SqlDbType.NVarChar, 4) { Value = codeGreffe });
+            cmd.Parameters.Add(new SqlParameter("@amitel", SqlDbType.Bit) { Value = d.EstAmitel == true });
             cmd.Parameters.Add(new SqlParameter("@service", SqlDbType.Int) { Value = d.IdService!.Value });
             id = (int)(await cmd.ExecuteScalarAsync(ct))!;
         }
         catch (SqlException e) when (e.Number is 2627 or 2601)
         {
             // Deux creations du meme compte au meme instant : l'unicite de la base tranche.
-            await tx.RollbackAsync(ct);
             return Refus(MessageDejaPris(login));
         }
         var cree = (await LireComptesAsync(cn, tx, id, ct))[0];
         await JournalGestes.EcrireAsync(cn, tx, appelant, d.Ecran, Famille, $"le compte {login}", id.ToString(), "a cree", null, Instantane(cree), ct);
         foreach (var r in roles)
             await DonnerRoleAsync(cn, tx, appelant, d.Ecran, cree, connus.First(x => string.Equals(x.Nom, r, StringComparison.OrdinalIgnoreCase)).Nom, ajouter: true, ct);
-        await tx.CommitAsync(ct);
-        return new ResultatCompte(true, null, (await LireComptesAsync(cn, null, id, ct))[0]);
+        return new ResultatCompte(true, null, (await LireComptesAsync(cn, tx, id, ct))[0]);
     }
 
     /// <summary>SOC-004 : corriger le compte, le nom, le prenom, la civilite ou le service d'un compte.</summary>
-    public async Task<ResultatCompte> ModifierAsync(SqlConnection cn, Appelant appelant, DemandeCompte d, CancellationToken ct)
+    internal static async Task<ResultatCompte> ModifierAsync(SqlConnection cn, SqlTransaction tx, Appelant appelant, DemandeCompte d, CancellationToken ct)
     {
         if (d.Id is not { } id) return Refus("Aucun compte designe.");
         if (Valider(d) is { } invalide) return Refus(invalide);
         var login = d.CompteWindows.Trim();
-        if (await CompteGerableAsync(cn, appelant, id, ct) is not { } avant) return RefusIntrouvable();
+        if (await CompteGerableAsync(cn, tx, appelant, id, ct) is not { } avant) return RefusIntrouvable();
+        if (d.EstAmitel is { } amitel && amitel != avant.EstAmitel && !appelant.EstAmitel) return Refus(MessageMarqueAmitel);
         // V2 : le doublon n'est cherche que si le compte change (OPE_EDITION_UTILISATEUR.cs:156).
         if (!string.Equals(login, avant.CompteWindows, StringComparison.Ordinal)
-            && await CompteParLoginAsync(cn, null, login, ct) is { } autre && autre.Id != id)
+            && await CompteParLoginAsync(cn, tx, login, ct) is { } autre && autre.Id != id)
             return Refus(MessageDejaPris(login));
 
-        var apres = avant with { CompteWindows = login, Nom = d.Nom.Trim(), Prenom = d.Prenom.Trim(), Civilite = d.Civilite.Trim(), Abrege = Abrege(login), IdService = d.IdService };
+        var apres = avant with { CompteWindows = login, Nom = d.Nom.Trim(), Prenom = d.Prenom.Trim(), Civilite = d.Civilite.Trim(), Abrege = Abrege(login), IdService = d.IdService, EstAmitel = d.EstAmitel ?? avant.EstAmitel };
         if (Instantane(apres).Equals(Instantane(avant)))
             return new ResultatCompte(true, "Aucun changement.", avant);
 
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         try
         {
             await using var cmd = new SqlCommand("""
                 UPDATE soc.Compte SET CompteWindows = @login, Nom = @nom, Prenom = @prenom, Civilite = @civilite,
-                                      Abrege = @abrege, IdService = @service
+                                      Abrege = @abrege, IdService = @service, EstAmitel = @amitel
                 WHERE Id = @id;
                 """, cn, tx);
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
@@ -136,36 +160,35 @@ public sealed class ServiceComptes
             cmd.Parameters.Add(new SqlParameter("@prenom", SqlDbType.NVarChar, 35) { Value = apres.Prenom });
             cmd.Parameters.Add(new SqlParameter("@civilite", SqlDbType.NVarChar, 7) { Value = apres.Civilite });
             cmd.Parameters.Add(new SqlParameter("@abrege", SqlDbType.NVarChar, 16) { Value = apres.Abrege });
+            cmd.Parameters.Add(new SqlParameter("@amitel", SqlDbType.Bit) { Value = apres.EstAmitel });
             cmd.Parameters.Add(new SqlParameter("@service", SqlDbType.Int) { Value = d.IdService!.Value });
             await cmd.ExecuteNonQueryAsync(ct);
         }
         catch (SqlException e) when (e.Number is 2627 or 2601)
         {
-            await tx.RollbackAsync(ct);
             return Refus(MessageDejaPris(login));
         }
         var relu = (await LireComptesAsync(cn, tx, id, ct))[0];
         await JournalGestes.EcrireAsync(cn, tx, appelant, d.Ecran, Famille, $"le compte {login}", id.ToString(), "a modifie",
             Instantane(avant), Instantane(relu), ct);
-        await tx.CommitAsync(ct);
         return new ResultatCompte(true, null, relu);
     }
 
-    /// <summary>SOC-004 CA03 : desactiver un compte ; il n'ouvre plus RIG, ses gestes gardent son nom.</summary>
-    public async Task<ResultatCompte> DesactiverAsync(SqlConnection cn, Appelant appelant, DemandeSurCompte d, CancellationToken ct)
+    /// <summary>SOC-004 CA03 : desactiver un compte ; il n'ouvre plus RIG, ses gestes gardent son nom. Ou le reactiver : la case
+    /// « Inactif » de RIG v2 se decoche (OPE_EDITION_UTILISATEUR.cs, UTLST_DESACTIVE).</summary>
+    internal static async Task<ResultatCompte> ActiverAsync(SqlConnection cn, SqlTransaction tx, Appelant appelant, DemandeSurCompte d, bool desactiver, CancellationToken ct)
     {
-        if (await CompteGerableAsync(cn, appelant, d.Id, ct) is not { } avant) return RefusIntrouvable();
-        if (avant.Desactive) return new ResultatCompte(false, $"Le compte {avant.CompteWindows} est déjà désactivé.", avant);
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
-        await using (var cmd = new SqlCommand("UPDATE soc.Compte SET Desactive = 1 WHERE Id = @id;", cn, tx))
+        if (await CompteGerableAsync(cn, tx, appelant, d.Id, ct) is not { } avant) return RefusIntrouvable();
+        if (avant.Desactive == desactiver) return new ResultatCompte(false, $"Le compte {avant.CompteWindows} est déjà {(desactiver ? "désactivé" : "actif")}.", avant);
+        await using (var cmd = new SqlCommand("UPDATE soc.Compte SET Desactive = @d WHERE Id = @id;", cn, tx))
         {
+            cmd.Parameters.Add(new SqlParameter("@d", SqlDbType.Bit) { Value = desactiver });
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = d.Id });
             await cmd.ExecuteNonQueryAsync(ct);
         }
         var relu = (await LireComptesAsync(cn, tx, d.Id, ct))[0];
-        await JournalGestes.EcrireAsync(cn, tx, appelant, d.Ecran, Famille, $"le compte {avant.CompteWindows}", d.Id.ToString(), "a desactive",
-            new { desactive = false }, new { desactive = true }, ct);
-        await tx.CommitAsync(ct);
+        await JournalGestes.EcrireAsync(cn, tx, appelant, d.Ecran, Famille, $"le compte {avant.CompteWindows}", d.Id.ToString(), desactiver ? "a desactive" : "a modifie",
+            new { desactive = !desactiver }, new { desactive = desactiver }, ct);
         return new ResultatCompte(true, null, relu);
     }
 
@@ -173,15 +196,14 @@ public sealed class ServiceComptes
     /// SOC-004 CA04 : seul un compte qui n'a JAMAIS agi se supprime. A agi : il est l'auteur d'une ligne
     /// d'un journal de la V3, ou il vient de la V2 (sa trace -- demandes, factures -- y est encore).
     /// </summary>
-    public async Task<ResultatCompte> SupprimerAsync(SqlConnection cn, Appelant appelant, DemandeSurCompte d, CancellationToken ct)
+    internal static async Task<ResultatCompte> SupprimerAsync(SqlConnection cn, SqlTransaction tx, Appelant appelant, DemandeSurCompte d, CancellationToken ct)
     {
-        if (await CompteGerableAsync(cn, appelant, d.Id, ct) is not { } avant) return RefusIntrouvable();
-        if (await AAgiAsync(cn, d.Id, ct))
-            return new ResultatCompte(false,
-                $"Le compte {avant.CompteWindows} a déjà agi : il ne peut pas être supprimé, son nom doit rester l'auteur de ses gestes. Désactivez-le.",
-                avant, ProposerDesactivation: true);
+        if (await CompteGerableAsync(cn, tx, appelant, d.Id, ct) is not { } avant) return RefusIntrouvable();
+        ResultatCompte DejaAgi() => new(false,
+            $"Le compte {avant.CompteWindows} a déjà agi : il ne peut pas être supprimé, son nom doit rester l'auteur de ses gestes. Désactivez-le.",
+            avant, ProposerDesactivation: true);
+        if (await AAgiAsync(cn, tx, d.Id, ct)) return DejaAgi();
 
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         foreach (var role in avant.Roles)
             await JournalGestes.EcrireDroitAsync(cn, tx, appelant, d.Ecran, avant.Id, avant.CompteWindows, role, ajout: false, ct);
         await using (var cmd = new SqlCommand("""
@@ -191,28 +213,28 @@ public sealed class ServiceComptes
             """, cn, tx))
         {
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = d.Id });
-            await cmd.ExecuteNonQueryAsync(ct);
+            // Une demande, une affaire ou une piece porte encore son nom (FK_Demande_Compte et les autres cles vers soc.Compte) :
+            // la base refuse, et c'est le meme refus. L'appelant annule ce qui precede.
+            try { await cmd.ExecuteNonQueryAsync(ct); }
+            catch (SqlException e) when (e.Number == 547) { return DejaAgi(); }
         }
         await JournalGestes.EcrireAsync(cn, tx, appelant, d.Ecran, Famille, $"le compte {avant.CompteWindows}", d.Id.ToString(), "a supprime",
             Instantane(avant), null, ct);
-        await tx.CommitAsync(ct);
         return new ResultatCompte(true, null, null);
     }
 
     /// <summary>SOC-005 CA01, CA02 et SOC-002 CA03 : donner ou retirer un role que l'appelant peut attribuer.</summary>
-    public async Task<ResultatCompte> RoleAsync(SqlConnection cn, Appelant appelant, DemandeRole d, CancellationToken ct)
+    internal static async Task<ResultatCompte> RoleAsync(SqlConnection cn, SqlTransaction tx, Appelant appelant, DemandeRole d, CancellationToken ct)
     {
-        if (await CompteGerableAsync(cn, appelant, d.IdCompte, ct) is not { } compte) return RefusIntrouvable();
-        var role = (await LireRolesAsync(cn, null, ct)).FirstOrDefault(r => string.Equals(r.Nom, (d.Role ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+        if (await CompteGerableAsync(cn, tx, appelant, d.IdCompte, ct) is not { } compte) return RefusIntrouvable();
+        var role = (await LireRolesAsync(cn, tx, ct)).FirstOrDefault(r => string.Equals(r.Nom, (d.Role ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
         if (role is null || !appelant.Voit(role.ReserveAmitel, role.ReserveAdministrateur)) return Refus(MessageRoleNonAttribuable(d.Role ?? ""), compte);
         var aDeja = compte.Roles.Contains(role.Nom, StringComparer.OrdinalIgnoreCase);
         if (d.Ajouter && aDeja) return new ResultatCompte(false, $"Le compte {compte.CompteWindows} a déjà le rôle « {role.Nom} ».", compte);
         if (!d.Ajouter && !aDeja) return new ResultatCompte(false, $"Le compte {compte.CompteWindows} n'a pas le rôle « {role.Nom} ».", compte);
 
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         await DonnerRoleAsync(cn, tx, appelant, d.Ecran, compte, role.Nom, d.Ajouter, ct);
-        await tx.CommitAsync(ct);
-        return new ResultatCompte(true, null, (await LireComptesAsync(cn, null, d.IdCompte, ct))[0]);
+        return new ResultatCompte(true, null, (await LireComptesAsync(cn, tx, d.IdCompte, ct))[0]);
     }
 
     /// <summary>Le changement de role, ses deux journaux et, s'il touche la comptabilite, l'evenement 130.</summary>
@@ -255,6 +277,8 @@ public sealed class ServiceComptes
     /// <summary>Le texte de la V2 (OPE_EDITION_UTILISATEUR.cs:157).</summary>
     public static string MessageDejaPris(string login) => $"Ce login existe déjà : {login}";
 
+    internal const string MessageMarqueAmitel = "Seul un agent d'Amitel déclare un agent d'Amitel.";
+
     private static string MessageRoleNonAttribuable(string role) => $"Le rôle « {role.Trim()} » n'est pas attribuable par ce compte.";
 
     private static string? Valider(DemandeCompte d)
@@ -279,16 +303,16 @@ public sealed class ServiceComptes
     internal const string MessageIntrouvable = "Ce compte n'existe pas, ou il est géré par Amitel.";
 
     /// <summary>Le compte, s'il existe et si l'appelant peut le gerer (regles Amitel de la V2) ; sinon null.</summary>
-    internal static async Task<CompteAgent?> CompteGerableAsync(SqlConnection cn, Appelant appelant, int id, CancellationToken ct)
+    internal static async Task<CompteAgent?> CompteGerableAsync(SqlConnection cn, SqlTransaction? tx, Appelant appelant, int id, CancellationToken ct)
     {
-        var lus = await LireComptesAsync(cn, null, id, ct);
+        var lus = await LireComptesAsync(cn, tx, id, ct);
         if (lus.Length == 0) return null;
         var c = lus[0];
         if (!appelant.EstAmitel && (c.EstAmitel || c.EstAdministrateur)) return null;
         return c;
     }
 
-    private static async Task<bool> AAgiAsync(SqlConnection cn, int id, CancellationToken ct)
+    private static async Task<bool> AAgiAsync(SqlConnection cn, SqlTransaction tx, int id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
             SELECT CASE WHEN EXISTS (SELECT 1 FROM soc.Compte WHERE Id = @id AND IdV2 IS NOT NULL)
@@ -296,7 +320,7 @@ public sealed class ServiceComptes
                           OR EXISTS (SELECT 1 FROM soc.JournalDroits WHERE IdAuteur = @id)
                           OR EXISTS (SELECT 1 FROM soc.EvenementTechnique WHERE IdAuteur = @id)
                         THEN 1 ELSE 0 END;
-            """, cn);
+            """, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
         return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
     }
@@ -348,8 +372,8 @@ public sealed class ServiceComptes
 
     /// <summary>Les valeurs d'un compte qu'un geste peut changer : l'avant et l'apres du journal (SOC-016 CA01).</summary>
     private static InstantaneCompte Instantane(CompteAgent c)
-        => new(c.CompteWindows, c.Nom, c.Prenom, c.Civilite, c.Abrege, c.IdService, c.Service, c.CodeGreffe, c.Desactive);
+        => new(c.CompteWindows, c.Nom, c.Prenom, c.Civilite, c.Abrege, c.IdService, c.Service, c.CodeGreffe, c.Desactive, c.EstAmitel);
 
     private sealed record InstantaneCompte(string Compte, string Nom, string Prenom, string Civilite, string Abrege,
-                                           int? IdService, string Service, string? CodeGreffe, bool Desactive);
+                                           int? IdService, string Service, string? CodeGreffe, bool Desactive, bool Amitel);
 }

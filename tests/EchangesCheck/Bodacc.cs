@@ -652,6 +652,7 @@ internal static class BancBodacc
         await Sql(baseNeuve, $"""
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
             VALUES ('RBOE', {aujourdhui.Year}, 'ALSC', 2, 'BB', '/', 4, 1), ('DMD', {aujourdhui.Year}, 'LAQC', 2, 'D', '', 5, 1);
+            INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('BODACC_AUTO_URGENTS', 'x', 'O'), ('BODACC_AUTO_NON_URGENTS', 'x', 'QUOTIDIEN_J7'), ('BODACC_AUTO_DCA', 'x', 'QUOTIDIEN_J7'), ('BODACC_AUTO_CBC', 'x', 'QUOTIDIEN_J7');
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
             INSERT INTO ref.Pays (Code) SELECT v.c FROM (VALUES ('FRA')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = v.c);
             INSERT INTO rcs.Adresse (CodePostal, Localite, Pays, EstInconnue) VALUES ('38000', 'GRENOBLE', 'FRA', 0);
@@ -685,7 +686,7 @@ internal static class BancBodacc
                 Exiger(prepares.Count == 1, $"{famille.PrefixeFichier} : un bordereau par cas témoin");
                 if (prepares.Count != 1) continue;
                 var p = prepares.Single();
-                var xml = XElement.Parse((string)p[4]!);
+                var xml = XElement.Parse((string)p[judiciaire ? 4 : 5]!);   // le registre tient ses avis sur ses annonces, comme RIG v2
                 var cree = judiciaire ? xml.Elements("annonce").Single() : xml;
                 var temoin = XElement.Parse(attendu);
                 var premierEcart = temoin.Descendants().Zip(cree.Descendants())
@@ -791,7 +792,7 @@ internal static class BancBodacc
             FROM jeu.AnnonceV2 JOIN jeu.BordereauV2 ON BRDRC_ID_BRDRC=BDCCR_ID_BRDRC WHERE BDCCR_ID_BDCRC={neuf};
             """);
         Exiger(crees.Count == 1 && crees[0][0] is string avisNeuf && avisNeuf.Contains("BANC &amp; CIE", StringComparison.Ordinal)
-            && avisNeuf == (string?)crees[0][1] && (string?)crees[0][2] == "C" && Convert.ToInt32(crees[0][3]) == 1
+            && crees[0][1] is null && (string?)crees[0][2] == "C" && Convert.ToInt32(crees[0][3]) == 1
             && (string?)crees[0][4] == "1" && (string?)crees[0][5] == "2" && Directory.GetFiles(dossierSortie).Length == fichiersConfirmes + 1,
             "DPC neuve : XML du depot, bordereau, etats et fichier local");
         await Traiter(G1, EnvoiAnnoncesBodacc.ChargeExtraire);
