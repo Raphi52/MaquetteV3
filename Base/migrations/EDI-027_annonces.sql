@@ -314,10 +314,25 @@ CREATE INDEX IX_Transmission_IdAnnonce ON edi.Transmission (IdAnnonce) WHERE IdA
 
 -- ------------------------------------------------------------------------------------------------------------ CE QUI LES NOMME
 
+-- Une base deja importee cite des journaux que la liste n'a pas encore : ils y entrent par leur code, inactifs ; l'import leur donne leur libelle (comme EDI-026).
+INSERT INTO edi.JournalAnnonces (Code, Libelle, EstActif)
+SELECT JournalAnnonces, JournalAnnonces, 0 FROM rcs.DossierMorale WHERE JournalAnnonces IS NOT NULL UNION SELECT JournalAnnonces, JournalAnnonces, 0 FROM rcs.OrigineFonds WHERE JournalAnnonces IS NOT NULL;
 ALTER TABLE rcs.DossierMorale ADD CONSTRAINT FK_DossierMorale_JournalAnnonces FOREIGN KEY (JournalAnnonces) REFERENCES edi.JournalAnnonces (Code);
 ALTER TABLE rcs.OrigineFonds ADD CONSTRAINT FK_OrigineFonds_JournalAnnonces FOREIGN KEY (JournalAnnonces) REFERENCES edi.JournalAnnonces (Code);
-ALTER TABLE rcs.Action ADD CONSTRAINT FK_Action_AnnonceBodacc FOREIGN KEY (IdAnnonceBodacc) REFERENCES edi.Annonce (Id);
-ALTER TABLE rcs.DemandeObjet ADD CONSTRAINT FK_DemandeObjet_AnnonceBodacc FOREIGN KEY (IdAnnonceBodacc) REFERENCES edi.Annonce (Id);
+
+-- L'annonce d'un journal prend un numero neuf : l'objet d'une demande qui la nomme par l'ancien repart de l'import, qui le traduit.
+IF OBJECT_ID(N'imp.Correspondance') IS NOT NULL
+    EXEC (N'DELETE c FROM imp.Correspondance AS c WHERE c.TableV3 = N''rcs.DemandeObjet'' AND EXISTS (SELECT 1 FROM rcs.DemandeObjet AS o WHERE o.Id = c.IdV3 AND o.IdAnnonceJournal IS NOT NULL);');
+DELETE FROM rcs.DemandeObjet WHERE IdAnnonceJournal IS NOT NULL;
+-- Une base deja importee recoit ces cles sans relire ses lignes : les annonces n'arrivent qu'a l'import suivant, qui les rend fiables (MoteurImport.FiabiliserClesAsync).
+IF EXISTS (SELECT 1 FROM rcs.Action WHERE IdAnnonceBodacc IS NOT NULL)
+    ALTER TABLE rcs.Action WITH NOCHECK ADD CONSTRAINT FK_Action_AnnonceBodacc FOREIGN KEY (IdAnnonceBodacc) REFERENCES edi.Annonce (Id);
+ELSE
+    ALTER TABLE rcs.Action ADD CONSTRAINT FK_Action_AnnonceBodacc FOREIGN KEY (IdAnnonceBodacc) REFERENCES edi.Annonce (Id);
+IF EXISTS (SELECT 1 FROM rcs.DemandeObjet WHERE IdAnnonceBodacc IS NOT NULL)
+    ALTER TABLE rcs.DemandeObjet WITH NOCHECK ADD CONSTRAINT FK_DemandeObjet_AnnonceBodacc FOREIGN KEY (IdAnnonceBodacc) REFERENCES edi.Annonce (Id);
+ELSE
+    ALTER TABLE rcs.DemandeObjet ADD CONSTRAINT FK_DemandeObjet_AnnonceBodacc FOREIGN KEY (IdAnnonceBodacc) REFERENCES edi.Annonce (Id);
 ALTER TABLE rcs.DemandeObjet ADD CONSTRAINT FK_DemandeObjet_AnnonceJournal FOREIGN KEY (IdAnnonceJournal) REFERENCES edi.Annonce (Id);
 
 -- Le libelle d'une nature de jugement va jusqu'a 120 caracteres.

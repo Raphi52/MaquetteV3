@@ -52,3 +52,24 @@ Règles d'import : `Serveur/Import/ReglesPartenaires.cs`. Jeux d'essai : une vue
 - **Un Kbis dont la demande n'existe plus** perd ce lien : aucune clé ne le tenait dans RIG v2.
 - **Un envoi au Tribunal digital** se fait en remplissant `Etat` : vide, l'édition est destinée mais pas encore partie.
 - **L'historique des avis et des retours d'organismes** est gardé, même quand aucun écran ne le montre (`tests/ModeleV3Check/Program.cs`, `ColonnesInscrites`).
+
+## 4. Les annonces légales (EDI-027)
+
+Règles d'import : `Serveur/Import/ReglesAnnonces.cs`. Jeux d'essai : `tests/Communs/LiensDuJeu.Annonces.cs` (`jeu.AnnonceV2`, `jeu.AnnonceJalV2`, `jeu.BordereauV2`…).
+
+| Table de RIG v2 | Table V3 |
+|---|---|
+| `BODACC`, `PUBLICITE` | `edi.Annonce` ; `Support` dit laquelle : `Bodacc` ou `Journal` |
+| `BORDEREAU`, `BORDEREAU_JAL` | `edi.Bordereau`, même colonne `Support` |
+| `TYPE_BODACC`, `TYPE_JAL` | `edi.TypeAnnonce`, même colonne `Support` |
+| `BODACC_RCS_XML`, `BODACC_RCS_XML_DET` | `edi.AnnonceContenu`, `edi.AnnoncePersonne` |
+| `BODACC_MODIF`, `BODACC_PAIEMENT` | `edi.RectificatifAnnonce`, `edi.PaiementAnnonce` |
+| `INPI_TRANS_DEPOT_IMR`, l'état d'une annonce chez Infogreffe (`BDCCR_INFOG_*`) | `edi.Transmission`, une ligne par envoi à un partenaire |
+| `JOURNAL_ANNONCES`, `BODACC_CATEGORIE`, `MOTIF_REJET_BODACC`, `SYNONYME_BODACC` | `edi.JournalAnnonces`, `edi.CategorieAnnonce`, `edi.MotifRejetAnnonce`, `edi.ZoneRectifiee` |
+| `CODE_EDI_*`, `CODE_MOTIF_INPI` | `edi.EquivalenceCode` |
+
+1. **Une annonce du BODACC garde son numéro ; celle d'un journal en prend un neuf**, parce que les deux suites se croisaient. L'ancien reste dans `IdV2`.
+2. **Le numéro d'annonce n'est pas une clé.** Il recommence à chaque parution, et un rejet n'en a pas.
+3. **L'identité dans `edi.AnnonceContenu` est figée** : c'est le texte publié, il ne suit pas le dossier. Seules les adresses pointent vers `rcs.Adresse`.
+4. **Ce que l'INPI admet comme motif** (réclamation, refus) est écrit dans `InpiReponses.Admis`, relevé sur les 13 lignes de `CODE_MOTIF_INPI` : c'est la règle du guichet unique, la même pour tous les greffes.
+5. **Un rectificatif et les blocs d'avant le XML** sont gardés sans qu'un écran les montre.

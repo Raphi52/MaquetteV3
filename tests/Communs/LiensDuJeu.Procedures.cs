@@ -72,8 +72,9 @@ internal static partial class LiensDuJeu
 
     /// <summary>Une procedure ou une prevention sans non-inscrit connu est une faute du jeu ; sans entreprise, elle prend celle de son dossier, sinon une societe a elle.</summary>
     private static string Entreprise(CarteTable t) => $"""
-        IF EXISTS (SELECT 1 FROM inserted AS i WHERE i.{t.CleV2[..5]}_ID_DSRCS IS NULL AND i.{t.CleV2[..5]}_ID_NINSC IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = i.{t.CleV2[..5]}_ID_NINSC))
-            THROW 51000, N'jeu.{Nom(t)}V2 : son non-inscrit (jeu.NonInscrit) se pose avant elle', 1;
+        DECLARE @sans nvarchar(200) = (SELECT N'jeu.{Nom(t)}V2 : son non-inscrit (jeu.NonInscrit) se pose avant elle : ' + CAST(MIN(i.{t.CleV2[..5]}_ID_NINSC) AS nvarchar(20)) + N', ' + CAST(COUNT(*) AS nvarchar(20)) + N' ligne(s)' FROM inserted AS i
+            WHERE i.{t.CleV2[..5]}_ID_DSRCS IS NULL AND i.{t.CleV2[..5]}_ID_NINSC IS NOT NULL AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS n WHERE n.NumeroNonInscrit = i.{t.CleV2[..5]}_ID_NINSC));
+        IF @sans IS NOT NULL THROW 51000, @sans, 1;
         UPDATE l SET IdIdentite = d.IdIdentite FROM #l{t.V3} AS l JOIN rcs.Dossier AS d ON d.Id = l.IdDossier WHERE l.IdIdentite IS NULL;
         IF EXISTS (SELECT 1 FROM #l{t.V3} WHERE IdIdentite IS NULL)
         BEGIN
