@@ -39,7 +39,7 @@ internal static class Sauvegardes
             throw new InvalidOperationException($"La sauvegarde {sauvegarde} ne se lit plus ({e.Message})", e);
         }
         await using var cmd = new SqlCommand($"RESTORE DATABASE [{cible}] FROM DISK = @f WITH {string.Join(", ", deplacements)}, RECOVERY; " +
-                                             $"ALTER DATABASE [{cible}] SET RECOVERY SIMPLE;", master) { CommandTimeout = 0 };
+                                             $"ALTER DATABASE [{cible}] SET RECOVERY SIMPLE; ALTER DATABASE [{cible}] SET DELAYED_DURABILITY = FORCED;", master) { CommandTimeout = 0 };
         cmd.Parameters.AddWithValue("@f", sauvegarde);
         await cmd.ExecuteNonQueryAsync(ct);
     }
