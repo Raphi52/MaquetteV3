@@ -210,10 +210,14 @@ CREATE INDEX IX_EnvoiTribunalDigital_Etat ON edi.EnvoiTribunalDigital (Etat, Env
 CREATE INDEX IX_EnvoiTribunalDigital_NumeroEnvoi ON edi.EnvoiTribunalDigital (NumeroEnvoi) WHERE NumeroEnvoi IS NOT NULL;
 GO
 
--- Le centre et le type d'un passage deja la entrent dans leur liste, inactifs, avant de la viser.
-INSERT INTO rcs.CentreFormalites (Code, Libelle, EstActif) SELECT DISTINCT p.CentreFormalites, p.CentreFormalites, 0 FROM rcs.PassageCfe AS p;
-INSERT INTO rcs.TypeLiasse (Code, Libelle, EstActif) SELECT DISTINCT p.TypeLiasse, p.TypeLiasse, 0 FROM rcs.PassageCfe AS p WHERE p.TypeLiasse IS NOT NULL;
-ALTER TABLE rcs.PassageCfe ADD CONSTRAINT FK_PassageCfe_CentreFormalites FOREIGN KEY (CentreFormalites) REFERENCES rcs.CentreFormalites (Code);
-ALTER TABLE rcs.PassageCfe ADD CONSTRAINT FK_PassageCfe_TypeLiasse FOREIGN KEY (TypeLiasse) REFERENCES rcs.TypeLiasse (Code);
+-- Une base deja importee cite des centres et des types que la liste n'a pas encore : l'import suivant la remplit et rend la cle fiable (comme RCS-012).
+IF EXISTS (SELECT 1 FROM rcs.PassageCfe)
+    ALTER TABLE rcs.PassageCfe WITH NOCHECK ADD CONSTRAINT FK_PassageCfe_CentreFormalites FOREIGN KEY (CentreFormalites) REFERENCES rcs.CentreFormalites (Code);
+ELSE
+    ALTER TABLE rcs.PassageCfe ADD CONSTRAINT FK_PassageCfe_CentreFormalites FOREIGN KEY (CentreFormalites) REFERENCES rcs.CentreFormalites (Code);
+IF EXISTS (SELECT 1 FROM rcs.PassageCfe WHERE TypeLiasse IS NOT NULL)
+    ALTER TABLE rcs.PassageCfe WITH NOCHECK ADD CONSTRAINT FK_PassageCfe_TypeLiasse FOREIGN KEY (TypeLiasse) REFERENCES rcs.TypeLiasse (Code);
+ELSE
+    ALTER TABLE rcs.PassageCfe ADD CONSTRAINT FK_PassageCfe_TypeLiasse FOREIGN KEY (TypeLiasse) REFERENCES rcs.TypeLiasse (Code);
 CREATE INDEX IX_PassageCfe_CentreFormalites ON rcs.PassageCfe (CentreFormalites);
 CREATE INDEX IX_PassageCfe_TypeLiasse ON rcs.PassageCfe (TypeLiasse) WHERE TypeLiasse IS NOT NULL;

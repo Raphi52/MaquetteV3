@@ -314,11 +314,15 @@ CREATE INDEX IX_Transmission_IdAnnonce ON edi.Transmission (IdAnnonce) WHERE IdA
 
 -- ------------------------------------------------------------------------------------------------------------ CE QUI LES NOMME
 
--- Une base deja importee cite des journaux que la liste n'a pas encore : ils y entrent par leur code, inactifs ; l'import leur donne leur libelle (comme EDI-026).
-INSERT INTO edi.JournalAnnonces (Code, Libelle, EstActif)
-SELECT JournalAnnonces, JournalAnnonces, 0 FROM rcs.DossierMorale WHERE JournalAnnonces IS NOT NULL UNION SELECT JournalAnnonces, JournalAnnonces, 0 FROM rcs.OrigineFonds WHERE JournalAnnonces IS NOT NULL;
-ALTER TABLE rcs.DossierMorale ADD CONSTRAINT FK_DossierMorale_JournalAnnonces FOREIGN KEY (JournalAnnonces) REFERENCES edi.JournalAnnonces (Code);
-ALTER TABLE rcs.OrigineFonds ADD CONSTRAINT FK_OrigineFonds_JournalAnnonces FOREIGN KEY (JournalAnnonces) REFERENCES edi.JournalAnnonces (Code);
+-- Une base deja importee cite des journaux que la liste n'a pas encore : l'import suivant la remplit et rend la cle fiable (comme EDI-026).
+IF EXISTS (SELECT 1 FROM rcs.DossierMorale WHERE JournalAnnonces IS NOT NULL)
+    ALTER TABLE rcs.DossierMorale WITH NOCHECK ADD CONSTRAINT FK_DossierMorale_JournalAnnonces FOREIGN KEY (JournalAnnonces) REFERENCES edi.JournalAnnonces (Code);
+ELSE
+    ALTER TABLE rcs.DossierMorale ADD CONSTRAINT FK_DossierMorale_JournalAnnonces FOREIGN KEY (JournalAnnonces) REFERENCES edi.JournalAnnonces (Code);
+IF EXISTS (SELECT 1 FROM rcs.OrigineFonds WHERE JournalAnnonces IS NOT NULL)
+    ALTER TABLE rcs.OrigineFonds WITH NOCHECK ADD CONSTRAINT FK_OrigineFonds_JournalAnnonces FOREIGN KEY (JournalAnnonces) REFERENCES edi.JournalAnnonces (Code);
+ELSE
+    ALTER TABLE rcs.OrigineFonds ADD CONSTRAINT FK_OrigineFonds_JournalAnnonces FOREIGN KEY (JournalAnnonces) REFERENCES edi.JournalAnnonces (Code);
 
 -- L'annonce d'un journal prend un numero neuf : l'objet d'une demande qui la nomme par l'ancien repart de l'import, qui le traduit.
 IF OBJECT_ID(N'imp.Correspondance') IS NOT NULL
