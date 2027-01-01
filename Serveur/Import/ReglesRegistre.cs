@@ -341,7 +341,7 @@ public static class Registre
             ("ACTRC_CODE_PROSS", "CodeProcessus"), ("ACTRC_ETAT_ACTION", "EtatAction"), ("ACTRC_SUR_NOTIFICATION", "EstSurNotification")
         ])
         {
-            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdPassageCfe", "IdNonInscrit", "IdInstance"],
+            Liens = ["IdDossier", "IdDepot", "IdInscriptionRegistre", "IdPassageCfe", "IdNonInscrit", "IdInstance", "IdAnnonceBodacc"],
             // RIG v2 visait un non-inscrit par le numero de sa table ; la V3 vise son dossier. Un SQL de RIG v2 range en donnee attend le premier.
             Rendues = new()
             {
@@ -353,7 +353,7 @@ public static class Registre
                 (Saisie, "ETAT_INFO"),
                 ("un depot supprime : soc.LigneSupprimee le garde", "ID_DPTRCH")),
             Numeros = ["NumeroArrivee"],
-            Visees = new() { ["IdDossier"] = "DOSSIER_RCS", ["IdNonInscrit"] = "NON_INSCRIT" },
+            Visees = new() { ["IdDossier"] = "DOSSIER_RCS", ["IdNonInscrit"] = "NON_INSCRIT", ["IdAnnonceBodacc"] = "BODACC" },
         },
         new("EVENEMENT_RCS", "EvenementRegistre", "EVNRC_ID_EVNRC",
         [
