@@ -7,8 +7,8 @@
 # moins longtemps possible. On ecrit et on compile base eteinte, puis tous les tests passent dans UNE fenetre.
 #
 #   - Toutes les commandes sont jouees, meme apres un rouge : la liste entiere des echecs en une seule fenetre. Code 1 si l'une echoue.
-#   - Deux fenetres de plus que Docker n'a de coeurs (.wslconfig ; RIGV3_SQL_PLACES pour changer) ; les suivantes passent dans l'ORDRE D'ARRIVEE. Autant que
-#     de coeurs, jusqu'au 01/01/2027 : six fenetres ouvertes, une charge de 2 a 3,5 sur 6 coeurs, et trois autres qui attendaient (conv-3115) : une fenetre passe
+#   - Deux fenetres par coeur de Docker (.wslconfig ; RIGV3_SQL_PLACES pour changer) ; les suivantes passent dans l'ORDRE D'ARRIVEE. Deux de plus que de
+#     coeurs, jusqu'au 01/01/2027 a 16 h : huit fenetres ouvertes, une charge de 1,7 a 3,2 sur 6 coeurs, et cinq qui attendaient (conv-3033) : une fenetre passe
 #     une bonne part de son temps hors du serveur (compilation, Word, calcul). Chaque
 #     banc a sa base jetable et verifier-copie.ps1 son port reserve : rien ne les oblige a s'attendre. Une seule place, jusqu'au
 #     30/12/2026 : cinq lots ont attendu plus de deux heures des essais de quatre minutes (conv-3309). La derniere fermee eteint.
@@ -41,7 +41,7 @@ function Tenir-Bascule { while (-not ($b = Ouvrir (Join-Path $dossier 'sql-bascu
 # Docker qui ne repond pas : 4, et l'allumage dira l'echec.
 $nombre = 4
 if ($env:RIGV3_SQL_PLACES) { $nombre = [math]::Max(1, [int]$env:RIGV3_SQL_PLACES) }
-elseif ((& docker info --format '{{.NCPU}}' 2>$null | Out-String) -match '^\s*([1-9]\d*)\s*$') { $nombre = [int]$Matches[1] + 2 }
+elseif ((& docker info --format '{{.NCPU}}' 2>$null | Out-String) -match '^\s*([1-9]\d*)\s*$') { $nombre = 2 * [int]$Matches[1] }
 $places = Join-Path $dossier 'sql-places'
 $file = Join-Path $dossier 'sql-attente'
 New-Item -ItemType Directory -Force $file, $places | Out-Null
