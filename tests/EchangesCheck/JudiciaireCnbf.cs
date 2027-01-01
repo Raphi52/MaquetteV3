@@ -97,7 +97,7 @@ internal static partial class BancJudiciaire
             : (200, """{"acquitement":{"statut":"1000"},"reponse":{"sirens":[],"personnes":[]}}""");
         await using var recette = new SqlConnection(Serveur + "RIG_RECETTE");
         await recette.OpenAsync();
-        var colonnes = new HashSet<string>(["DMNED_MODE_ENVOI"], StringComparer.OrdinalIgnoreCase);
+        var colonnes = new HashSet<string>(["ModeEnvoi"], StringComparer.OrdinalIgnoreCase);
         async Task<string?> Cocher(int id, string nature)
         {
             await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
@@ -107,16 +107,18 @@ internal static partial class BancJudiciaire
             await tx.CommitAsync();
             return refus;
         }
-        static string Lignes(string destinees, string schema) => $"SELECT t.DETD_ID_DMNED i, t.DETD_SIREN s, t.DETD_IDENUM_ID g, t.DETD_CNBF c, t.DETD_IS_TD_CNBF j, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM {destinees} t JOIN {schema}.DEMANDE_EDITION e ON e.DMNED_ID_DMNED = t.DETD_ID_DMNED WHERE ";
+        static string Lignes(string destinees, string editions) => $"SELECT t.DETD_ID_DMNED i, t.DETD_SIREN s, t.DETD_IDENUM_ID g, t.DETD_CNBF c, t.DETD_IS_TD_CNBF j, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM {destinees} t JOIN {editions} e ON e.DMNED_ID_DMNED = t.DETD_ID_DMNED WHERE ";
         var (memes, total, refuses) = (0, 0, new List<string>());
         foreach (var (nom, rig) in new[] { ("RIG_DEV", b.Rig), ("RIG_RECETTE", recette) })
         {
             var source = new Banc(rig, b.Commune, b.Greffe, b.ChaineCommune, b.ChaineGreffe, b.Dossier);
-            var v2 = await Lire(rig, Lignes("dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL", "dbo") + "t.DETD_CNBF IS NOT NULL ORDER BY 1");
+            var v2 = await Lire(rig, Lignes("dbo.DEMANDE_EDITION_TRIBUNAL_DIGITAL", "dbo.DEMANDE_EDITION") + "t.DETD_CNBF IS NOT NULL ORDER BY 1");
             var editions = string.Join(",", v2.Select(l => l["i"]));
             async Task Neuve(string table, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{table}') IS NOT NULL DROP TABLE v2.{table}"); await Copier(source, sql, "v2." + table); }
-            await Neuve("DEMANDE_EDITION", $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions})");
+            // Le meme numero dit une autre edition dans chaque base : celles d'avant s'en vont, ce qui les nomme d'abord.
             await Lire(b.Greffe, "DELETE FROM edi.EnvoiTribunalDigital");
+            await Lire(b.Greffe, $"DELETE FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED IN ({editions})");
+            await Copier(source, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions})", "v2.DEMANDE_EDITION");
             await Neuve("TRIBUNAL_DIGITAL_NATURE_DOC", "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC");
             await Neuve("MANDATAIRE", $"SELECT * FROM dbo.MANDATAIRE WHERE CONVERT(varchar(12), MNDTR_ID_MNDTR) IN (SELECT DMNED_VALEUR_ID_DESTINATAIRE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({editions}))");
             await Lire(b.Greffe, "UPDATE jeu.DemandeEditionV2 SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL, DMNED_MODE_ENVOI = DMNED_MODE_ENVOI & ~256");
@@ -125,7 +127,7 @@ internal static partial class BancJudiciaire
                 total++;
                 // Meme sans compte IDENUM : le CNBF suffit.
                 if (await Cocher((int)l["i"]!, T(l["n"])) is { } refus) { refuses.Add($"{nom} {l["i"]} : {refus}"); continue; }
-                var v3 = (await Lire(b.Greffe, Lignes("jeu.EnvoiTribunalDigitalV2", "v2") + "t.DETD_ID_DMNED = @i", ("@i", l["i"])))[0];
+                var v3 = (await Lire(b.Greffe, Lignes("jeu.EnvoiTribunalDigitalV2", "jeu.DemandeEditionV2") + "t.DETD_ID_DMNED = @i", ("@i", l["i"])))[0];
                 var differents = l.Keys.Where(k => !Memes(l[k], v3[k])).ToList();
                 if (differents.Count == 0) memes++; else refuses.Add($"{nom} {l["i"]} : {string.Join(", ", differents)}");
             }

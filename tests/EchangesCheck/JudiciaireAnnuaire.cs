@@ -87,7 +87,7 @@ internal static partial class BancJudiciaire
         await Neuve("PROCEDURE_COLLECTIVE", "SELECT TOP (0) * FROM dbo.PROCEDURE_COLLECTIVE");
         await Lire(b.Greffe, "UPDATE jeu.DemandeEditionV2 SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL, DMNED_MODE_ENVOI = NULL");
         faux.Repondre = _ => (200, "{\"acquitement\":{\"statut\":\"1000\"},\"reponse\":{\"sirens\":" + JsonSerializer.Serialize(v2.Select(l => new { siren = l["s"], has_user_account = true }).Distinct()) + ",\"personnes\":[]}}");
-        var colonnes = new HashSet<string>(["DMNED_MODE_ENVOI"], StringComparer.OrdinalIgnoreCase);
+        var colonnes = new HashSet<string>(["ModeEnvoi"], StringComparer.OrdinalIgnoreCase);
         async Task<string?> Changer(int id, bool avant, bool? coche, string? nature, bool branche = true)
         {
             await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
