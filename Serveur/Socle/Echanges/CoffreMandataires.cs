@@ -102,7 +102,7 @@ public sealed class CoffreMandataires(CatalogueGreffes catalogue, BaseRig commun
         {
             if (d.Elements("metadonnee").FirstOrDefault(m => (string?)m.Element("codeMetadonnees") == "NUMERO_AFF")?.Element("valeurMetadonnees")?.Value is not { } affaire || affaires.Contains(affaire)) continue;
             var id = (string?)d.Element("docId") ?? "";
-            await using var fiche = new SqlCommand("SELECT TOP (1) 1 FROM v2.DEMAT_CFEC_AJMJ WHERE CFECAJ_ID_DOC_COFFRE = @i", greffe);
+            await using var fiche = new SqlCommand("SELECT TOP (1) 1 FROM edi.DepotMandataire WHERE NumeroExterne = @i", greffe);
             fiche.Parameters.AddWithValue("@i", id);
             await using var flux = new SqlCommand("SELECT TOP (1) 1 FROM edi.FluxEntrant f JOIN edi.PieceJointeEntrant p ON p.IdFlux = f.Id WHERE f.CodeEdi = @c AND p.Nom LIKE @i + '.%'", commune);
             flux.Parameters.AddWithValue("@c", DematMandataires.Code);

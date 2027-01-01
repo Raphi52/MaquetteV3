@@ -2247,6 +2247,8 @@ erDiagram
 
 ### 4.15 Dépôts dématérialisés
 
+Construit par EDI-060 (lot 33). Ce qui diffère de ce dessin, et pourquoi, est dans [echanges.md](echanges.md) § 8 : les noms déclarés restent écrits sur la ligne reçue (aucun lien vers `rcs.Identite`, `rcs.Personne` ni `pcol.Mandataire`), chaque nature a sa vue, et l'audience d'origine d'un renvoi reste en texte.
+
 ```mermaid
 erDiagram
     rcs_Demande |o--o{ DepotDemat : "IdDemande"

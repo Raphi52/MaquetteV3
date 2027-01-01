@@ -612,8 +612,8 @@ internal static partial class RejouerFormalite
         // La notification d'un autre greffe dont la demande est nee (DEMAT_NOTIF) : sa reference passe sur la facture.
         foreach (var n in await LireAsync(v2, "SELECT * FROM dbo.DEMAT_NOTIF WHERE DMTNTF_ID_DMND = @i", ("@i", d["DMND_ID_DMND"])))
             await ExecuterSqlAsync(v3, """
-                INSERT INTO v2.DEMAT_NOTIF (DMTNTF_DATE_CREATION, DMTNTF_ETAT_TRAITEMENT, DMTNTF_ID_DMND, DMTNTF_CODE_GREFFE_EMETTEUR, DMTNTF_REFERENCE_FORMALITE, DMTNTF_TYPE_NOTIF, DMTNTF_SIREN, DMTNTF_TEXTE_MENTION)
-                SELECT GETDATE(), '2', Id, @g, @r, @t, @s, @m FROM rcs.Demande WHERE NumeroDemande = @n
+                INSERT INTO edi.DepotDemat (Nature, RecuLe, Etat, IdDemande, Emetteur, NumeroFormalite, Type, Siren, Texte)
+                SELECT N'Notification', GETDATE(), '2', Id, @g, @r, @t, @s, @m FROM rcs.Demande WHERE NumeroDemande = @n
                 """, ("@n", numero), ("@g", n["DMTNTF_CODE_GREFFE_EMETTEUR"]), ("@r", n["DMTNTF_REFERENCE_FORMALITE"]), ("@t", n["DMTNTF_TYPE_NOTIF"]), ("@s", n["DMTNTF_SIREN"]), ("@m", n["DMTNTF_TEXTE_MENTION"]));
         return numero;
     }

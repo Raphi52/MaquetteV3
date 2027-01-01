@@ -18,14 +18,14 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - LA VALIDATION est refusée tant qu'une pièce reste à qualifier (DoVerifier) ; une mention ou un renouvellement l'est aussi quand une pièce d'acte ne se reprend pas (PROC_MMA.cs:228-252,
 ///     PROC_REN.cs:585-615), une radiation l'ignore (PROC_RADINS._ReconcilierActesRsm) ; un renouvellement d'un type à un seul acte refuse l'acte de trop ;
 ///   - LE CLIENT À FACTURER est d'office le compte du déclarant ; LE NOM de la demande garde le numéro d'Infogreffe (_ConserverNumInfogreffeDansNomDemande) ;
-///   - LA RÉPONSE à Infogreffe et l'archivage des pièces suivent l'écriture (PorterDecisionRsmAsync ; DMTRSM_ARCHIVAGE_ETAT « 1 »).
+///   - LA RÉPONSE à Infogreffe et l'archivage des pièces suivent l'écriture (PorterDecisionRsmAsync ; EtatArchivage « 1 »).
 /// </summary>
 internal static class DemandeRsmV2
 {
     /// <summary>La formalité reçue : sa demande, son numéro d'Infogreffe, le type d'inscription qu'elle nomme (vide : aucun), le numéro d'inscription transmis.</summary>
     internal sealed record Formalite(DemandeRsm Demande, string NumeroInfogreffe, string Type, string NumeroVise);
 
-    /// <summary>La formalité que chaque écran reprend (DMTRSM_TYPE_FORMALITE).</summary>
+    /// <summary>La formalité que chaque écran reprend (Type).</summary>
     private static readonly Dictionary<string, (string Type, string Quoi)> Formalites = new(StringComparer.Ordinal)
     {
         [EcrivainRadiationInscription.Processus] = ("FORMALITE_RAD_RSM", "une radiation"),
@@ -39,7 +39,7 @@ internal static class DemandeRsmV2
     internal static async Task<(EcrivainMentionsEnMarge.Demande? Demande, IssueGeste? Refus)> LireAsync(GesteEnCours geste, EcrivainMentionsEnMarge.Demande d, CancellationToken ct)
     {
         var numero = CreationV2.Saisi(geste, LecteurMentionsEnMarge.SectionDecision, ChampDemandeRsm);
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_RSM", ct))
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.SureteRecue", ct))
             return numero.Length == 0 ? (d, null) : (null, Rouge("La base du greffe n'a pas la table des formalités RSM (DEMAT_RSM) : aucune formalité n'y est reçue."));
         if (d.Id == 0 && numero.Length == 0) return (d, null);
         if (d.Id != 0 && numero.Length > 0 && numero != d.Numero) return (null, Rouge($"La demande {d.Numero} est déjà ouverte : videz ce champ, ou choisissez l'inscription dans la liste pour reprendre {numero}."));
@@ -47,16 +47,16 @@ internal static class DemandeRsmV2
         int id, idDemat;
         string code, etat, type, categorie, json, uuid, infogreffe;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id, RTRIM(d.CodeFonction) AS Code, RTRIM(d.Etat) AS Etat, d.NumeroDemande, m.DMTRSM_ID_DMTRSM, m.DMTRSM_TYPE_FORMALITE, m.DMTRSM_CATEGORIE_SURETE,
-                   m.DMTRSM_JSON_FORMALITE, m.DMTRSM_UUID_FORMALITE, m.DMTRSM_NUM_INFOGREFFE
-            FROM rcs.Demande AS d WITH (UPDLOCK, HOLDLOCK) LEFT JOIN v2.DEMAT_RSM AS m ON m.DMTRSM_ID_DMND = d.Id
-            WHERE (@id <> 0 AND d.Id = @id) OR (@id = 0 AND d.NumeroDemande = @n) ORDER BY m.DMTRSM_ID_DMTRSM DESC
+            SELECT TOP (1) d.Id, RTRIM(d.CodeFonction) AS Code, RTRIM(d.Etat) AS Etat, d.NumeroDemande, m.Id AS IdDemat, m.Type, m.CategorieSurete,
+                   m.Json, m.UuidFormalite, m.NumeroExterne
+            FROM rcs.Demande AS d WITH (UPDLOCK, HOLDLOCK) LEFT JOIN edi.SureteRecue AS m ON m.IdDemande = d.Id
+            WHERE (@id <> 0 AND d.Id = @id) OR (@id = 0 AND d.NumeroDemande = @n) ORDER BY m.Id DESC
             """, ct, new SqlParameter("@id", d.Id), new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return (null, Rouge($"Aucune demande ne porte le numéro {numero}."));
-            (id, code, etat, idDemat) = (r.GetInt32(0), FormeLigne.Texte(r, "Code"), FormeLigne.Texte(r, "Etat"), r["DMTRSM_ID_DMTRSM"] is int x ? x : 0);
-            (type, categorie, json) = (FormeLigne.Texte(r, "DMTRSM_TYPE_FORMALITE").Trim(), FormeLigne.Texte(r, "DMTRSM_CATEGORIE_SURETE").Trim(), FormeLigne.Texte(r, "DMTRSM_JSON_FORMALITE"));
-            (uuid, infogreffe) = (FormeLigne.Texte(r, "DMTRSM_UUID_FORMALITE").Trim(), FormeLigne.Texte(r, "DMTRSM_NUM_INFOGREFFE").Trim());
+            (id, code, etat, idDemat) = (r.GetInt32(0), FormeLigne.Texte(r, "Code"), FormeLigne.Texte(r, "Etat"), r["IdDemat"] is int x ? x : 0);
+            (type, categorie, json) = (FormeLigne.Texte(r, "Type").Trim(), FormeLigne.Texte(r, "CategorieSurete").Trim(), FormeLigne.Texte(r, "Json"));
+            (uuid, infogreffe) = (FormeLigne.Texte(r, "UuidFormalite").Trim(), FormeLigne.Texte(r, "NumeroExterne").Trim());
         }
         // Une demande rouverte que l'agent avait saisie lui-même n'a pas de formalité : elle se traite comme avant.
         if (idDemat == 0) return d.Id != 0 ? (d, null) : (null, Rouge($"La demande {numero} n'a pas été reçue par le flux RSM (aucune ligne DEMAT_RSM)."));
@@ -88,11 +88,11 @@ internal static class DemandeRsmV2
     /// <summary>Les pièces à qualifier de la formalité (DematCrefoPJ.IsAQualifier : sans type, ou d'une catégorie qui n'est ni une liasse, ni un acte, ni un justificatif) ; null : aucune.</summary>
     internal static async Task<string?> AQualifierAsync(GesteEnCours geste, int idDemat, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_CREFO_PJ", ct)) return null;
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.PieceDepot", ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT COUNT(*) FROM v2.DEMAT_CREFO_PJ AS p LEFT JOIN v2.TYPE_PJ_CREFO AS t ON t.R_TYPEPJCREF_VALEUR = p.DMCOPJ_TYPE_PJ_CREFO
-            WHERE p.DMCOPJ_ID_DMTRSM = @d AND ISNULL(p.DMCOPJ_SUPPRIME, 0) = 0
-              AND ISNULL(UPPER(RTRIM(t.R_TYPEPJCREF_CATEG_PJ)), '') NOT IN ('1-LIASSE1', '1-LIASSE2', '1-LIASSEBE', '2-ACTE', '3-JUSTIF')
+            SELECT COUNT(*) FROM edi.PieceDepot AS p LEFT JOIN edi.TypePieceDepot AS t ON t.Code = p.TypePiece
+            WHERE p.IdDepotDemat = @d AND p.EstSupprimee = 0
+              AND ISNULL(UPPER(RTRIM(t.Categorie)), '') NOT IN ('1-LIASSE1', '1-LIASSE2', '1-LIASSEBE', '2-ACTE', '3-JUSTIF')
             """, ct, new SqlParameter("@d", idDemat));
         await r.ReadAsync(ct);
         var n = r.GetInt32(0);
@@ -161,7 +161,7 @@ internal static class DemandeRsmV2
     {
         if (d.Rsm is not { } f) return "";
         if (etat == "V")
-            await geste.EcrireAsync("UPDATE v2.DEMAT_RSM SET DMTRSM_ARCHIVAGE_ETAT = '1' WHERE DMTRSM_ID_DMTRSM = @id AND DMTRSM_ARCHIVAGE_ETAT IS NULL", ct, new SqlParameter("@id", f.Demande.IdDemat));
+            await geste.EcrireAsync("UPDATE edi.SureteRecue SET EtatArchivage = '1' WHERE Id = @id AND EtatArchivage IS NULL", ct, new SqlParameter("@id", f.Demande.IdDemat));
         var issue = await PorterDecisionRsmAsync(geste, f.Demande, etat, detail ?? await DernierDetailAsync(geste, d.Id, ct), ct);
         return $" ; formalité RSM {d.Numero} : {issue}" + (f.NumeroVise.Length > 0 && f.NumeroVise != d.NumeroInscription ? $" ; Infogreffe visait l'inscription {f.NumeroVise}" : "");
     }

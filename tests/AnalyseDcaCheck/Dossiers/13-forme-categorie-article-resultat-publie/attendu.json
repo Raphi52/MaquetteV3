@@ -10,7 +10,7 @@
     "verification_siren": {
       "verdict": "Conforme",
       "trouve": "123456789",
-      "source": "DMTDCA_CODE_IDENTIFIANT (flux 900013)",
+      "source": "Siren (flux 900013)",
       "attendu": "123456789",
       "sourceAttendue": "rcs.Dossier.Siren (dossier 2015B00042)"
     },
@@ -60,7 +60,7 @@
     "coherence_niveau_confidentialite": {
       "verdict": "Conforme",
       "trouve": "bilan confidentiel non, résultat confidentiel oui, présentation simplifiée non",
-      "source": "DMTDCA_RESULTAT_CONFI",
+      "source": "EstResultatConfidentiel",
       "attendu": "niveau 2",
       "sourceAttendue": "niveauConfidentialite"
     },
@@ -76,7 +76,7 @@
       "trouve": "PJ_103-500000003-compte_de_resultat.pdf",
       "source": "dossier des pièces du flux",
       "attendu": "PJ_149-500000002-declaration_de_confidentialite_du_compte_de_resultat.pdf",
-      "sourceAttendue": "DMTDCA_NOM_FICHIER"
+      "sourceAttendue": "NomFichier"
     },
     "bilan_lisible": {
       "verdict": "Conforme",
@@ -111,7 +111,7 @@
       "trouve": "présente",
       "source": "PJ_233-500000001-bilan_et_annexes.pdf, page 4",
       "attendu": "présente",
-      "sourceAttendue": "DMTDCA_DISPENSE_ANNEXE"
+      "sourceAttendue": "EstDispenseAnnexe"
     },
     "presence_declaration_confidentialite": {
       "verdict": "Conforme",
@@ -180,7 +180,7 @@
     "verification_frais_dca": {
       "verdict": "Conforme",
       "trouve": "44,77 € payés au guichet unique le 10/04/2025 : AC102 12,76 €, BO025 25 €, FP001 1,56 €, IN545 5,45 €",
-      "source": "JSON INPI du flux 900013 (v2.DEMAT_DCA.DMTDCA_XMLT) : annualAccount.carts (paniers payés au guichet unique)",
+      "source": "JSON INPI du flux 900013 (edi.ComptesRecus.Technique) : annualAccount.carts (paniers payés au guichet unique)",
       "attendu": "aucun frais de relance ni d'injonction en plus du dépôt",
       "sourceAttendue": "rcs.Exercice.IdDiligence (dossier 2015B00042)",
       "raison": "l'exercice 2 n'a jamais été relancé pour non-dépôt (aucune diligence)"
@@ -190,7 +190,7 @@
       "trouve": "31/12/2024",
       "source": "PJ_233-500000001-bilan_et_annexes.pdf, page 1 : « BILAN - ACTIF au 31/12/2024 »",
       "attendu": "31/12/2024",
-      "sourceAttendue": "JSON INPI du flux 900013 (v2.DEMAT_DCA.DMTDCA_XMLT) : annualAccount.content.comptesAnnuels.dateCloture",
+      "sourceAttendue": "JSON INPI du flux 900013 (edi.ComptesRecus.Technique) : annualAccount.content.comptesAnnuels.dateCloture",
       "raison": "la date de clôture imprimée sur « PJ_233-500000001-bilan_et_annexes.pdf » (page 1) est celle de l'exercice déposé"
     },
     "coherence_forme_juridique": {

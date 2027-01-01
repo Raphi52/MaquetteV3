@@ -50,15 +50,15 @@ internal static class EcritureConsultationJud
         string traitement, etatFlux, reference;
         int? idDemande;
         await using (var r = await geste.LireAsync("""
-            SELECT r.RPJCE_ETAT_TRAITEMENT_RIG, r.RPJCE_ETAT, r.RPJCE_REFERENCE_DEMANDE, r.RPJCE_ID_DMND
-            FROM v2.DEMAT_RPJC_ENR AS r WHERE r.RPJCE_ID_RPJCE = @id
+            SELECT r.Suite, r.Etat, r.NumeroExterne, r.IdDemande
+            FROM edi.EnrolementRecu AS r WHERE r.Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cet enrôlement n'est plus dans la base du greffe : relisez la liste.");
-            traitement = FormeLigne.Texte(r, "RPJCE_ETAT_TRAITEMENT_RIG").Trim();
-            etatFlux = FormeLigne.Texte(r, "RPJCE_ETAT").Trim();
-            reference = FormeLigne.Texte(r, "RPJCE_REFERENCE_DEMANDE").Trim();
-            idDemande = r["RPJCE_ID_DMND"] is int d ? d : null;
+            traitement = FormeLigne.Texte(r, "Suite").Trim();
+            etatFlux = FormeLigne.Texte(r, "Etat").Trim();
+            reference = FormeLigne.Texte(r, "NumeroExterne").Trim();
+            idDemande = r["IdDemande"] is int d ? d : null;
         }
         if (traitement.Length > 0)
             return IssueGeste.Refuser($"Cet enrôlement est déjà traité ({(traitement == "A" ? "Accepté" : traitement == "R" ? "Refusé" : traitement)}) : sa demande est close.");
@@ -78,9 +78,9 @@ internal static class EcritureConsultationJud
         var duSite = await EnrolementsSiteWeb.RefuserAsync(geste, id, motif, ct);
         var etatEcrit = duSite ? EnrolementsSiteWeb.EtatSansReponse : AvocatsRpva.EtatTraite;
         await geste.EcrireAsync("""
-            UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = 'R', RPJCE_TYPE_REJET_RIG = @type, RPJCE_MOTIF_REJET_RIG = @motif,
-                   RPJCE_ETAT = @etat, RPJCE_DATE_TRAITEMENT_RIG = @maintenant
-            WHERE RPJCE_ID_RPJCE = @id
+            UPDATE edi.EnrolementRecu SET Suite = 'R', TypeRejet = @type, MotifRejet = @motif,
+                   Etat = @etat, TraiteLe = @maintenant
+            WHERE Id = @id
             """, ct, new SqlParameter("@type", type), new SqlParameter("@motif", motif), new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etatEcrit),
             new SqlParameter("@id", id));
         var demandeValidee = idDemande is { } dmnd && await geste.EcrireAsync(

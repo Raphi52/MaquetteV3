@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (rcs.Demande) ; son mode (guichet / DCADEMAT) et son etat (« EtatDemande Qualifiee / Validee / Reclamee /
 /// Refusee / Supprimee », regle coeur 1) pilotent l'ecran. Le code processus de la demande est DMND_CODE_PROSS :
 /// « DCA » au guichet, « DCADEMAT » pour un depot dematerialise (RIG_DEV, lu le 24/11/2026 : 360 270 et 88 411
-/// demandes). Le depot dematerialise a sa ligne v2.DEMAT_DCA (DMTDCA_ID_DMND) : origine du flux (INPI_DCA,
+/// demandes). Le depot dematerialise a sa ligne edi.ComptesRecus (IdDemande) : origine du flux (INPI_DCA,
 /// CREFO_DCA, CREFO...), millesime et cloture de l'exercice. Au guichet, l'exercice depose se lit par l'action de
 /// la demande (DMND_ID_ACTRC -> rcs.Action.IdDepot -> rcs.Depot.IdExercice -> rcs.Exercice).
 /// Le dossier : DMND_ID_DSRCS -> rcs.Dossier (fiche reprise de DOSSIER_RCS) -> rcs.Identite (designation).
@@ -44,7 +44,7 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         SELECT TOP (@plafond)
                d.Id AS DMND_ID_DMND, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, d.ValideeLe AS DMND_DATE_VALIDATION,
                s.NumeroGestion, s.Siren, e.Denomination, x.DateCloture AS EXRCC_DATE_CLOTURE,
-               m.DMTDCA_ORIGINE, m.DMTDCA_EXERCICE_MILLESIME, m.DMTDCA_DATE_CLOTURE, m.DMTDCA_CONFIDENTIALITE, m.DMTDCA_RESULTAT_CONFI, m.DMTDCA_PRESENTATION_SIMPLIFIEE, m.DMTDCA_XML,
+               m.Portail, m.Millesime, m.DateCloture, m.EstConfidentiel, m.EstResultatConfidentiel, m.EstPresentationSimplifiee, m.Fonctionnel,
                CASE WHEN d.CodeFonction = 'DCADEMAT' AND d.Etat = 'N' AND EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'DCADEMAT_VALIDATION_RAPIDE' AND LTRIM(RTRIM(Valeur)) = '1')
                     THEN 1 ELSE 0 END AS Rapide, reclame.DateCloture AS ClotureReclamee,
                COUNT(*) OVER () AS Total
@@ -54,10 +54,10 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         LEFT JOIN rcs.Action AS a ON a.Id = d.IdAction
         LEFT JOIN rcs.Depot AS p ON p.Id = a.IdDepot
         LEFT JOIN rcs.Exercice AS x ON x.Id = p.IdExercice
-        OUTER APPLY (SELECT TOP (1) dm.DMTDCA_ORIGINE, dm.DMTDCA_EXERCICE_MILLESIME, dm.DMTDCA_DATE_CLOTURE, dm.DMTDCA_CONFIDENTIALITE, dm.DMTDCA_RESULTAT_CONFI,
-                            dm.DMTDCA_PRESENTATION_SIMPLIFIEE, CONVERT(nvarchar(max), dm.DMTDCA_XML) AS DMTDCA_XML
-                     FROM v2.DEMAT_DCA AS dm WHERE dm.DMTDCA_ID_DMND = d.Id
-                     ORDER BY dm.DMTDCA_ID_DMTDCA DESC) AS m
+        OUTER APPLY (SELECT TOP (1) dm.Portail, dm.Millesime, dm.DateCloture, dm.EstConfidentiel, dm.EstResultatConfidentiel,
+                            dm.EstPresentationSimplifiee, CONVERT(nvarchar(max), dm.Fonctionnel) AS Fonctionnel
+                     FROM edi.ComptesRecus AS dm WHERE dm.IdDemande = d.Id
+                     ORDER BY dm.Id DESC) AS m
         OUTER APPLY (SELECT TOP (1) DateCloture FROM rcs.Exercice WHERE d.Etat = 'N' AND IdDemandeReclamation = d.Id ORDER BY Id DESC) AS reclame
         WHERE d.CodeFonction IN ('DCA', 'DCADEMAT') AND d.Etat <> 'X'
         ORDER BY CASE WHEN d.Etat IN ('A', 'Q', 'R') THEN 0
@@ -74,8 +74,8 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
     {
         var demat = FormeLigne.Texte(r, "DMND_CODE_PROSS") == "DCADEMAT";
         var etatV2 = FormeLigne.Texte(r, "DMND_ETAT_DEMANDE");
-        var cloture = FormeLigne.DateDe(r, "EXRCC_DATE_CLOTURE") ?? FormeLigne.DateDe(r, "DMTDCA_DATE_CLOTURE");
-        var millesime = FormeLigne.Texte(r, "DMTDCA_EXERCICE_MILLESIME");
+        var cloture = FormeLigne.DateDe(r, "EXRCC_DATE_CLOTURE") ?? FormeLigne.DateDe(r, "DateCloture");
+        var millesime = FormeLigne.Texte(r, "Millesime");
         var (etat, faites) = Etat(etatV2, demat, exerciceConnu: cloture is not null || millesime.Length > 0);
 
         var creee = FormeLigne.DateDe(r, "DMND_DATE_CREATION");
@@ -99,7 +99,7 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
         // La regularisation d'un depot dematerialise s'ouvre remplie, avec le bouton « Validation rapide » si le greffe l'a (ValidationRapideDca).
         var gestion = FormeLigne.Texte(r, "NumeroGestion");
         var rapide = Convert.ToInt32(r["Rapide"], System.Globalization.CultureInfo.InvariantCulture) == 1 && gestion.Length > 0;
-        return new LigneLue(Nom(r), FormeLigne.Joindre(demat ? Origine(FormeLigne.Texte(r, "DMTDCA_ORIGINE")) : null, demat ? Publicite(r) : null, exercice, quand, inconnu),
+        return new LigneLue(Nom(r), FormeLigne.Joindre(demat ? Origine(FormeLigne.Texte(r, "Portail")) : null, demat ? Publicite(r) : null, exercice, quand, inconnu),
                             demat ? Dematerialise : Guichet, etat, faites)
         {
             // La demande : la ligne rouvre le tableau de ses editions (RoutesEcransGeneres.EditionsDemande, lot 5 du plan-0b5d53ce).
@@ -152,11 +152,11 @@ internal sealed class LecteurComptesAnnuels : ILecteurEcran
     /// <summary>Ce que le deposant a demande de ne pas publier (FluxDepotDcaV2.Declaree) ; null : tout est public.</summary>
     private static string? Publicite(SqlDataReader r)
     {
-        var flux = FluxDepotDcaV2.Declaree(r["DMTDCA_XML"] as string, r["DMTDCA_CONFIDENTIALITE"] is true, r["DMTDCA_RESULTAT_CONFI"] is true, r["DMTDCA_PRESENTATION_SIMPLIFIEE"] is true);
+        var flux = FluxDepotDcaV2.Declaree(r["Fonctionnel"] as string, r["EstConfidentiel"] is true, r["EstResultatConfidentiel"] is true, r["EstPresentationSimplifiee"] is true);
         return flux.Bilan ? "comptes confidentiels" : flux.Resultat ? "résultat confidentiel" : flux.Simplifiee ? "présentation simplifiée" : null;
     }
 
-    /// <summary>L'origine d'un depot dematerialise (DMTDCA_ORIGINE : INPI_DCA, CREFO_DCA, CREFO, CREFO_REFU, DEMAT_DCA...).</summary>
+    /// <summary>L'origine d'un depot dematerialise (Portail : INPI_DCA, CREFO_DCA, CREFO, CREFO_REFU, DEMAT_DCA...).</summary>
     private static string Origine(string origine)
         => origine.StartsWith("INPI", StringComparison.OrdinalIgnoreCase) ? "Flux INPI"
          : origine.StartsWith("CREFO", StringComparison.OrdinalIgnoreCase) ? "Flux CREFO"

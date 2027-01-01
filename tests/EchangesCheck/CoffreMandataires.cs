@@ -6,6 +6,7 @@ using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur;
@@ -113,7 +114,7 @@ internal static partial class BancDemat
         await using var greffe = await BaseJetable.CreerAsync("CoffreGreffe");
         var (edi, cn) = (commune.Connexion, greffe.Connexion);
         foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
-        await Jouer(cn, "IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2'); IF OBJECT_ID('v2.DEMAT_CFEC_AJMJ') IS NULL CREATE TABLE v2.DEMAT_CFEC_AJMJ (CFECAJ_ID_CFECAJ int IDENTITY PRIMARY KEY, CFECAJ_ID_DOC_COFFRE varchar(50));");
+        await Jouer(cn, "IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2');"); await LiensDuJeu.DemandesAsync(cn);
         var serveur = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
         var instance = serveur.DataSource;
         serveur.Remove("Data Source");
@@ -160,7 +161,7 @@ internal static partial class BancDemat
         exiger(apresCoupure == (2, 1) && await Flux() == 2, "coupure pendant le téléchargement : dite au journal ; Infogreffe tient le document pour lu, il ne revient pas dans les non lus");
         await Traiter(CoffreMandataires.Verifier);
         exiger(await Flux() == 3 && await N(edi, "edi.PieceJointeEntrant WHERE Nom = '103.pdf'") == 1, "la vérification le rattrape");
-        await Jouer(cn, "INSERT INTO v2.DEMAT_CFEC_AJMJ (CFECAJ_ID_DOC_COFFRE) VALUES ('104')");
+        await Jouer(cn, "INSERT INTO jeu.DepotMandataireV2 (CFECAJ_ID_DOC_COFFRE) VALUES ('104')");
         doublure.Documents.Add(Doc("104", "VU.pdf", "2026RJ0004"));
         await Traiter(CoffreMandataires.Verifier);
         exiger(await Flux() == 3, "jumeau : un document que RIG v2 avait déjà intégré n'est pas repris");
@@ -195,7 +196,7 @@ internal static partial class BancDemat
         await baseGreffe.OpenAsync();
         await using var baseEdi = new SqlConnection(edi);
         await baseEdi.OpenAsync();
-        await Jouer(cn, $"INSERT INTO v2.DEMAT_CFEC_AJMJ (CFECAJ_ID_DOC_COFFRE) VALUES ('{doublure.Documents[0].Element("docId")!.Value}')");
+        await Jouer(cn, $"INSERT INTO jeu.DepotMandataireV2 (CFECAJ_ID_DOC_COFFRE) VALUES ('{doublure.Documents[0].Element("docId")!.Value}')");
         using var http = new HttpClient();
         foreach (var (mode, lent) in new[] { ("NonLus", false), ("NonLus", true), ("Verif", false) })
         {

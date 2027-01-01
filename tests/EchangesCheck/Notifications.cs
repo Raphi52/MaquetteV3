@@ -46,18 +46,18 @@ internal static partial class BancDemat
             "un zip de trois notifications : les trois intégrées, chacune à sa façon " + erreur);
         exiger(await N(cn, "jeu.DemandeV2 WHERE DMND_CODE_PROSS='RY' AND DMND_ETAT_DEMANDE='Q' AND DMND_ID_DSRCS IS NOT NULL") == 1
             && await N(cn, "jeu.DemandeV2 WHERE DMND_CODE_PROSS='NOTIF_EDI' AND DMND_ETAT_DEMANDE='A' AND DMND_ID_DSRCS IS NULL AND DMND_NOM='Notification ESSAI'") == 1
-            && await N(cn, "v2.DEMAT_NOTIF WHERE DMTNTF_CODE_GREFFE_EMETTEUR='9101' AND DMTNTF_TYPE_NOTIF='RCS'") == 2 && await N(cn, "v2.DEMAT_NOTIF_FICHIERS WHERE DTNFIC_TYPE_DOCUMENT='KB'") == 2
+            && await N(cn, "jeu.NotificationRecueV2 WHERE DMTNTF_CODE_GREFFE_EMETTEUR='9101' AND DMTNTF_TYPE_NOTIF='RCS'") == 2 && await N(cn, "jeu.FichierNotificationV2 WHERE DTNFIC_TYPE_DOCUMENT='KB'") == 2
             && Directory.GetFiles(Path.Combine(pieces, Greffe, NotificationsGreffes.Reception), "*", SearchOption.AllDirectories).Length == 4, "transfert du siège : radiation du dossier ; SIREN inconnu : demande laissée à l'agent ; fichiers rangés");
         exiger((await Jouer("lot.zip", lot)).Contains("déjà") && (await Jouer("autre.zip", ZipNotifications(Notif("4", "SIE", "IMS"), Notif("5", "SIE", "IMS", "6901")))).Contains("6901")
-            && await N(cn, "v2.DEMAT_NOTIF WHERE DMTNTF_TYPE_NOTIF='RCS'") == 2, "même zip, et zip qui vise aussi un greffe resté à RIG v2 : refusés sans rien écrire");
+            && await N(cn, "jeu.NotificationRecueV2 WHERE DMTNTF_TYPE_NOTIF='RCS'") == 2, "même zip, et zip qui vise aussi un greffe resté à RIG v2 : refusés sans rien écrire");
         exiger(await Jouer("seul.zip", ZipNotifications(Notif("4", "SIE", "IMS"))) == "" && await N(cn, "jeu.DemandeV2 WHERE DMND_CODE_PROSS='MY'") == 1, "jumeau : le même envoi pour ce seul greffe est pris");
         await Jouer("melange.zip", ZipNotifications(Notif("6", "SEC", "PCL TPE"), Notif("7", "SEC", ""), Notif("8", "SIE", "IMS", piece: "absent.PDF")));
-        exiger(await N(edi, "edi.FluxEntrant WHERE Etat=7") == 3 && await N(cn, "v2.DEMAT_NOTIF WHERE DMTNTF_TYPE_NOTIF='RCS'") == 3, "événements mêlés, absents, ou pièce manquante : en erreur, rien dans le greffe");
+        exiger(await N(edi, "edi.FluxEntrant WHERE Etat=7") == 3 && await N(cn, "jeu.NotificationRecueV2 WHERE DMTNTF_TYPE_NOTIF='RCS'") == 3, "événements mêlés, absents, ou pièce manquante : en erreur, rien dans le greffe");
         await Sql(edi, "UPDATE edi.FluxEntrant SET Etat=1 WHERE CodeEdi LIKE 'NOTIFICATIONS%' AND Etat=2");
         await NotificationsGreffes.IntegrerAsync(commune, greffe, Greffe, pieces, new DistributeurNumeros(), default);
-        exiger(await N(cn, "v2.DEMAT_NOTIF WHERE DMTNTF_TYPE_NOTIF='RCS'") == 3 && !await NotificationsGreffes.EnAttenteAsync(commune, Greffe, default), "coupure entre les deux bases : aucune notification en double");
+        exiger(await N(cn, "jeu.NotificationRecueV2 WHERE DMTNTF_TYPE_NOTIF='RCS'") == 3 && !await NotificationsGreffes.EnAttenteAsync(commune, Greffe, default), "coupure entre les deux bases : aucune notification en double");
         exiger(await N(edi, "edi.FluxSortant") == 0, "aucune réponse envoyée");
-        exiger(await N(cn, "v2.DEMAT_NOTIF n JOIN v2.DEMAT_NOTIF_FICHIERS f ON f.DTNFIC_ID_DMTNTF = n.DMTNTF_ID_DMTNTF JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = f.DTNFIC_GUID_VIDIGED WHERE n.DMTNTF_TYPE_NOTIF='PCL' AND n.DMTNTF_ID_DMND IS NULL AND g.GDRG_BASE_VIDIGED='JUDICIAIRE'") == 1,
+        exiger(await N(cn, "jeu.NotificationRecueV2 n JOIN jeu.FichierNotificationV2 f ON f.DTNFIC_ID_DMTNTF = n.DMTNTF_ID_DMTNTF JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = f.DTNFIC_GUID_VIDIGED WHERE n.DMTNTF_TYPE_NOTIF='PCL' AND n.DMTNTF_ID_DMND IS NULL AND g.GDRG_BASE_VIDIGED='JUDICIAIRE'") == 1,
             "judiciaire : une seule ligne, sans demande, et son zip dans la GED");
         await EmissionAsync(cn, edi, commune, greffe, Jouer, exiger);
         if (Environment.GetEnvironmentVariable("RIGV3_FORMALITES_REFERENCE") != "RIG_DEV") { Console.WriteLine("Notifications réelles : non jouées, RIGV3_FORMALITES_REFERENCE=RIG_DEV requis."); return; }
@@ -115,7 +115,7 @@ internal static partial class BancDemat
             }
             var refus = await Jouer($"reel-{c["id"]}.zip", ZipNotifications([.. XElement.Load(new MemoryStream((byte[])c["x"]!)).Elements("notification")]));
             if (refus != "") { ecarts++; Console.WriteLine($"  écart notification {c["rig"]} : {refus}"); continue; }
-            var v3 = (await Lignes(cn, $"SELECT TOP (1) n.*, d.DMND_NOM nom, d.DMND_NUM_INDICATIF gestion FROM v2.DEMAT_NOTIF n JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND ORDER BY n.DMTNTF_ID_DMTNTF DESC")).Single();
+            var v3 = (await Lignes(cn, $"SELECT TOP (1) n.*, d.DMND_NOM nom, d.DMND_NUM_INDICATIF gestion FROM jeu.NotificationRecueV2 n JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = n.DMTNTF_ID_DMND ORDER BY n.DMTNTF_ID_DMTNTF DESC")).Single();
             var reference = new ParametresV2((string)(await Scalaire(edi, "SELECT TOP (1) Reference FROM edi.FluxEntrant WHERE CodeEdi='NOTIFICATIONS_RCS' ORDER BY Id DESC"))!);
             static string? Net(object? v) => v?.ToString()?.ReplaceLineEndings("\n").Trim() is { Length: > 0 } t ? t : null;
             var champs = new[] { "DMTNTF_CODE_IDENTIFIANT", "DMTNTF_SIREN", "DMTNTF_NUM_GESTION", "DMTNTF_CODE_GREFFE_EMETTEUR", "DMTNTF_IDENTIFIANT", "DMTNTF_REFERENCE_FORMALITE", "DMTNTF_TYPE_NOTIF", "DMTNTF_TEXTE_MENTION", "nom", "gestion" }

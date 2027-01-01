@@ -51,7 +51,7 @@ internal sealed class ModuleEcransMain : IModuleServeur
 
         // fix-ok: pas un correctif -- le lot 6 du plan-676a4b19 ajoute une route par ecran fait main branche (consultation
         // judiciaire, actes, affaires, requisitions), une edition par ecran ; chacune prouvee par EcransMainBaseCheck. Puis
-        // la route du XML : le controle final a mesure que RPJCE_FLUX est dans DEMAT_RPJC_ENR (DEMAT_RPJC_ENR.sql:15), que
+        // la route du XML : le controle final a mesure que Flux est dans DEMAT_RPJC_ENR (DEMAT_RPJC_ENR.sql:15), que
         // l'ecran disait « non relu » a tort.
         // Lot 6 : « Consultation judiciaire » (LectureConsultationJud.cs).
         routes.MapGet(RoutesConsultationJud.Enrolements, (string greffe, CatalogueGreffes c, CancellationToken ct)

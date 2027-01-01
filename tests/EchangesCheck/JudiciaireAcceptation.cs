@@ -37,7 +37,7 @@ internal static partial class BancJudiciaire
         foreach (var t in tires)
         {
             var issue = await Accepter(t["i"]);
-            var id = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN i FROM v2.DEMAT_RPJC_ENR WHERE RPJCE_ID_RPJCE = @i AND RPJCE_ETAT_TRAITEMENT_RIG = 'A' AND RPJCE_ETAT = '2'", ("@i", t["i"]))).SingleOrDefault()?["i"];
+            var id = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN i FROM jeu.EnrolementRecuV2 WHERE RPJCE_ID_RPJCE = @i AND RPJCE_ETAT_TRAITEMENT_RIG = 'A' AND RPJCE_ETAT = '2'", ("@i", t["i"]))).SingleOrDefault()?["i"];
             if (id is null) { refuses.Add($"{t["i"]} ({issue.Message})"); continue; }
             acceptes++;
             async Task<List<Dictionary<string, object?>>> Deux(SqlConnection cn, string sql, string schema, string appels, object? instance) => await Lire(cn, LiensDuJeu.SurLesVues(sql.Replace("{0}", schema).Replace("{A}", appels)), ("@i", instance), ("@d", t["d"]));
@@ -77,7 +77,7 @@ internal static partial class BancJudiciaire
         // --- Les refus : deja traite ; une audience introuvable, puis la meme retrouvee ; rien n'est ecrit.
         Exiger((await Accepter(tires[0]["i"])).Message.Contains("vient d'être traité", StringComparison.Ordinal), "un enrôlement déjà accepté ne crée pas une seconde affaire");
         var avant = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.InstanceV2"))[0]["n"]!;
-        await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL WHERE RPJCE_ID_RPJCE = @i; DELETE FROM pcol.Audience;", ("@i", tires[0]["i"]));
+        await Lire(b.Greffe, "UPDATE jeu.EnrolementRecuV2 SET RPJCE_ETAT_TRAITEMENT_RIG = NULL WHERE RPJCE_ID_RPJCE = @i; DELETE FROM pcol.Audience;", ("@i", tires[0]["i"]));
         var sans = await Accepter(tires[0]["i"]);
         Exiger(sans.Message.Contains("Aucune audience ne correspond", StringComparison.Ordinal) && (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.InstanceV2"))[0]["n"]! == avant, "une audience introuvable : refusé, rien n'est écrit");
     }
@@ -105,7 +105,7 @@ internal static partial class BancJudiciaire
         // Un numéro de répertoire (JGAFF) tient en 10 caractères, un numéro de rôle en 11.
         foreach (var t in (await Lire(b.Greffe, "SELECT DISTINCT R_CODEAFFAIR_TYPE_NUM_ROLE t FROM jeu.TypeAffaireV2 WHERE R_CODEAFFAIR_INFOGREFFE IS NOT NULL AND R_CODEAFFAIR_TYPE_NUM_ROLE <> ''")).Select(l => ((string)l["t"]!).Trim()).Append("JGAFF").Distinct())
             await Lire(b.Greffe, "INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) SELECT @t, y, 'LAQC', 2, LEFT(@t, 1), IIF(@t = 'JGAFF', 4, 5), 1 FROM (VALUES (2024), (2025), (2026), (2027)) a(y)", ("@t", t));
-        await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1', RPJCE_DATE_TRAITEMENT_RIG = NULL, RPJCE_ID_INSTN = NULL; UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q', DMND_NUM_INDICATIF = NULL, DMND_LES_NUMEROS = NULL, DMND_DATE_VALIDATION = NULL");
+        await Lire(b.Greffe, "UPDATE jeu.EnrolementRecuV2 SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1', RPJCE_DATE_TRAITEMENT_RIG = NULL, RPJCE_ID_INSTN = NULL; UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q', DMND_NUM_INDICATIF = NULL, DMND_LES_NUMEROS = NULL, DMND_DATE_VALIDATION = NULL");
     }
 
     /// <summary>Ce que l'avocat a transmis pour une colonne, traduit par les tables de RIG_DEV ; une colonne imprevue rend une valeur qui n'egale rien.</summary>

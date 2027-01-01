@@ -207,9 +207,9 @@ public static class DematActes
     private static async Task<DemandeDuDepot?> RetrouverAsync(GesteEnCours g, int id, CancellationToken ct)
     {
         await using var r = await g.LireAsync("""
-            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.IdAffaire AS DMND_ID_AFFRE, s.DMTDAS_ID_DMTDAS, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE
-            FROM v2.DEMAT_DAS s WITH (UPDLOCK, HOLDLOCK) JOIN rcs.Demande d ON d.Id = s.DMTDAS_ID_DMND
-            WHERE s.DMTDAS_IDREQUEST = @id ORDER BY s.DMTDAS_ID_DMTDAS
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.IdAffaire AS DMND_ID_AFFRE, s.Id, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE
+            FROM edi.ActesRecus s WITH (UPDLOCK, HOLDLOCK) JOIN rcs.Demande d ON d.Id = s.IdDemande
+            WHERE s.IdRequete = @id ORDER BY s.Id
             """, ct, new SqlParameter("@id", id.ToString(CultureInfo.InvariantCulture)));
         return await r.ReadAsync(ct) ? new(r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.GetInt32(2), r[3].ToString()!.Trim(),
             r.IsDBNull(4) ? null : r[4].ToString()!.Trim(), r[5].ToString()!.Trim()) : null;
@@ -218,7 +218,7 @@ public static class DematActes
     private static async Task<bool> DejaIntegreAsync(GesteEnCours g, DemandeDuDepot demande, Depot das, FluxEntrantAIntegrer flux, CancellationToken ct)
     {
         if (flux.CodeEdi == Code) return true;   // meme identifiant INPI : la V2 ne recoit jamais deux fois un depot (nom de fichier unique)
-        await using var r = await g.LireAsync("SELECT 1 FROM v2.DEMAT_MAJFO WHERE MAJFO_ID_DMTDAS = @d AND MAJFO_ID_FLUENT = @f AND MAJFO_SENS = 'E'", ct,
+        await using var r = await g.LireAsync("SELECT 1 FROM edi.MessageFormalite WHERE IdDepotDemat = @d AND IdFluxEntrant = @f AND Sens = 'E'", ct,
             new SqlParameter("@d", demande.Das), new SqlParameter("@f", flux.Id));
         return await r.ReadAsync(ct);
     }
@@ -227,7 +227,7 @@ public static class DematActes
     private static async Task<string?> DoublonAsync(GesteEnCours g, string? national, CancellationToken ct)
     {
         await using var r = await g.LireAsync("""
-            SELECT TOP (1) DMTDAS_IDREQUEST, DMTDAS_DATE_CREATION, DMTDAS_ID_DMTDAS FROM v2.DEMAT_DAS WHERE DMTDAS_NUMERO_NATIONAL_INPI = @n ORDER BY DMTDAS_ID_DMTDAS
+            SELECT TOP (1) IdRequete, RecuLe, Id FROM edi.ActesRecus WHERE NumeroNational = @n ORDER BY Id
             """, ct, new SqlParameter("@n", (object?)national ?? DBNull.Value));
         return await r.ReadAsync(ct) ? $"Le numéro national INPI {national} est déjà associée au DAS d'id request {r[0]} qui a été créé dans RIG le " +
             $"{r.GetDateTime(1).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} (id DEMAT_DAS : {r.GetInt32(2)})" : null;
@@ -255,15 +255,15 @@ public static class DematActes
             """, ct, new SqlParameter("@nom", nom), new SqlParameter("@gestion", (object?)dossier?.NumeroGestion ?? DBNull.Value),
             new SqlParameter("@liasse", das.Liasse), new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@id", cree.Id));
         await DemandesRcs.LierAsync(g, cree.Id, ct, ("IdDossier", dossier?.Id));
-        var id = await g.InsererAsync("v2.DEMAT_DAS", "DMTDAS_ID_DMTDAS", new Dictionary<string, object?>
+        var id = await g.InsererAsync("edi.ActesRecus", "Id", new Dictionary<string, object?>
         {
-            ["DMTDAS_DATE_CREATION"] = g.Maintenant, ["DMTDAS_ETAT_TRAITEMENT"] = DematComptesAnnuels.EtatDematIntegre, ["DMTDAS_CODE_EMETTEUR"] = "J0001",
-            ["DMTDAS_NUM_CREFO"] = das.Id.ToString(CultureInfo.InvariantCulture), ["DMTDAS_IDREQUEST"] = das.Id.ToString(CultureInfo.InvariantCulture),
-            ["DMTDAS_NUMERO_NATIONAL_INPI"] = das.T("numNat"), ["DMTDAS_SIREN"] = FluxEntrants.Couper(das.T("siren"), 9), ["DMTDAS_NUM_GESTION"] = dossier?.NumeroGestion,
-            ["DMTDAS_ID_DMND"] = cree.Id, ["DMTDAS_ARCHIVAGE_ETAT"] = "1",
-            ["DMTDAS_XML_FONCTIONNEL"] = await FonctionnelAsync(g, das, f, dossier?.NumeroGestion, ct),
-            ["DMTDAS_XML_PAIEMENT"] = DematComptesAnnuels.XmlPaiement(Declarant(das), das.Montant / 100d, das.T("referenceMandataire"), das.T("created")),
-            ["DMTDAS_XML_TECHNIQUE"] = Encoding.UTF8.GetString(f.Piece(Das)!.Contenu).TrimStart('\uFEFF')
+            ["RecuLe"] = g.Maintenant, ["Etat"] = DematComptesAnnuels.EtatDematIntegre, ["Emetteur"] = "J0001",
+            ["NumeroExterne"] = das.Id.ToString(CultureInfo.InvariantCulture), ["IdRequete"] = das.Id.ToString(CultureInfo.InvariantCulture),
+            ["NumeroNational"] = das.T("numNat"), ["Siren"] = FluxEntrants.Couper(das.T("siren"), 9), ["NumeroGestion"] = dossier?.NumeroGestion,
+            ["IdDemande"] = cree.Id, ["EtatArchivage"] = "1",
+            ["Fonctionnel"] = await FonctionnelAsync(g, das, f, dossier?.NumeroGestion, ct),
+            ["Paiement"] = DematComptesAnnuels.XmlPaiement(Declarant(das), das.Montant / 100d, das.T("referenceMandataire"), das.T("created")),
+            ["Technique"] = Encoding.UTF8.GetString(f.Piece(Das)!.Contenu).TrimStart('\uFEFF')
         }, ct);
         return new(cree.Id, cree.IdAffaire, id, cree.Numero, nom, CreationV2.EtatQualifiee);
     }
@@ -279,16 +279,16 @@ public static class DematActes
     private static async Task RegulariserAsync(GesteEnCours g, DemandeDuDepot demande, FluxEntrantAIntegrer f, CancellationToken ct)
     {
         int ordre;
-        await using (var r = await g.LireAsync("SELECT ISNULL(MAX(MAJFO_NUM_ORDRE), 1) + 1 FROM v2.DEMAT_MAJFO WHERE MAJFO_ID_DMTDAS = @d AND MAJFO_SENS = 'E'", ct,
+        await using (var r = await g.LireAsync("SELECT ISNULL(MAX(Ordre), 1) + 1 FROM edi.MessageFormalite WHERE IdDepotDemat = @d AND Sens = 'E'", ct,
             new SqlParameter("@d", demande.Das)))
         {
             await r.ReadAsync(ct);
             ordre = Convert.ToInt32(r[0], CultureInfo.InvariantCulture);
         }
-        await g.InsererAsync("v2.DEMAT_MAJFO", "MAJFO_ID_MAJFO", new Dictionary<string, object?>
+        await g.InsererAsync("edi.MessageFormalite", "Id", new Dictionary<string, object?>
         {
-            ["MAJFO_ID_DMTDAS"] = demande.Das, ["MAJFO_ID_DMND"] = demande.Id, ["MAJFO_ID_FLUENT"] = f.Id, ["MAJFO_SENS"] = "E", ["MAJFO_DATE_CREATION"] = g.Maintenant,
-            ["MAJFO_CLOTUREE"] = false, ["MAJFO_NUM_ORDRE"] = ordre, ["MAJFO_XML_TECHNIQUE"] = Encoding.UTF8.GetString(f.Piece(Das)!.Contenu).TrimStart('\uFEFF')
+            ["IdDepotDemat"] = demande.Das, ["IdDemande"] = demande.Id, ["IdFluxEntrant"] = f.Id, ["Sens"] = "E", ["CreeLe"] = g.Maintenant,
+            ["EstCloture"] = false, ["Ordre"] = ordre, ["Technique"] = Encoding.UTF8.GetString(f.Piece(Das)!.Contenu).TrimStart('\uFEFF')
         }, ct);
     }
 
@@ -302,8 +302,8 @@ public static class DematActes
         static string Jour(string? v) => (DematComptesAnnuels.Date(v) ?? DateTime.MinValue).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var types = new List<(string Code, string[] Inpi, string Abrege, string? CodeInfogreffe)>();
         await using (var r = await g.LireAsync("""
-            SELECT RTRIM(t.R_TYPEPJCREF_VALEUR), t.R_TYPEPJCREF_INPI_PJ, RTRIM(t.R_TYPEPJCREF_ABREGE_PIECE), a.CodeInfogreffe
-            FROM v2.TYPE_PJ_CREFO t LEFT JOIN rcs.TypeActe a ON a.Code = t.R_TYPEPJCREF_ABREGE_PIECE ORDER BY t.R_TYPEPJCREF_VALEUR
+            SELECT RTRIM(t.Code), t.LibelleInpi, RTRIM(t.TypeActe), a.CodeInfogreffe
+            FROM edi.TypePieceDepot t LEFT JOIN rcs.TypeActe a ON a.Code = t.TypeActe ORDER BY t.Code
             """, ct))
             while (await r.ReadAsync(ct))
                 types.Add((r.GetString(0), r[1].ToString()!.Split(';', StringSplitOptions.TrimEntries), r[2].ToString()!, r.IsDBNull(3) ? null : r.GetString(3)));

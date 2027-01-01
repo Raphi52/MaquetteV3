@@ -5,8 +5,8 @@
     "dateCloture": null, "dateCreation": "2024-11-15T10:00:00", "confidentialite": true, "resultatConfidentiel": false,
     "presentationSimplifiee": false, "dispenseAnnexes": false,
     "fichiers": [
-      { "colonne": "DMTDCA_NOM_FICHIER", "nom": "1-Bilan Complet.pdf" },
-      { "colonne": "DMTDCA_NOM_FICHIER_DECLA_CONFI", "nom": "2-Déclaration de confidentialité.pdf" }
+      { "colonne": "NomFichier", "nom": "1-Bilan Complet.pdf" },
+      { "colonne": "FichierConfidentialite", "nom": "2-Déclaration de confidentialité.pdf" }
     ]
   },
   "inpi": {

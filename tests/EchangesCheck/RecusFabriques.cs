@@ -149,13 +149,10 @@ internal static partial class BancDemat
         await Jouer(cn, """
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY, GDRG_NUM_DOCUMENT varchar(50), GDRG_GUID_VIDIGED uniqueidentifier, GDRG_BASE_VIDIGED varchar(20), GDRG_EXTENSION varchar(10), GDRG_NOM_FICHIER varchar(255),
                 GDRG_FICHIER varbinary(max), GDRG_FICHIER_PDF varbinary(max), GDRG_DATE_FICHIER_PDF datetime, GDRG_REFERENCE varchar(100), GDRG_LOGIN_NT_ARCHIVAGE varchar(35), GDRG_DATE_ARCHIVAGE datetime);
-            CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int, DMTDAS_ID_DMND int, DMTDAS_ARCHIVAGE_ETAT varchar(2), DMTDAS_DATE_ARCHIVAGE datetime, DMTDAS_NUMERO_NATIONAL_INPI varchar(20));
-            CREATE TABLE v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMCOPJ int, DMCOPJ_ID_DMTDAS int, DMCOPJ_ID_DMTLCF int, DMCOPJ_TYPE_PJ_CREFO varchar(20), DMCOPJ_NUM_ORDRE int, DMCOPJ_NOM_FICHIER varchar(255), DMCOPJ_GUID_GED_RIG uniqueidentifier, DMCOPJ_SUPPRIME bit);
-            CREATE TABLE v2.TYPE_PJ_CREFO (R_TYPEPJCREF_VALEUR varchar(20), R_TYPEPJCREF_CATEG_PJ varchar(20), R_TYPEPJCREF_ABREGE_PIECE varchar(10), R_TYPEPJCREF_NUM_ORDRE int);
-            INSERT INTO v2.TYPE_PJ_CREFO VALUES ('PV', '2-ACTE', 'PVAG', 1), ('STATUTS', '2-ACTE', 'STAT', 2), ('ID', '3-JUSTIF', NULL, 1), ('A-QUALIFIER', '9', NULL, 9);
+            INSERT INTO jeu.TypePieceDepotV2 (R_TYPEPJCREF_VALEUR, R_TYPEPJCREF_CATEG_PJ, R_TYPEPJCREF_ABREGE_PIECE, R_TYPEPJCREF_NUM_ORDRE) VALUES ('PV', '2-ACTE', 'PVAG', 1), ('STATUTS', '2-ACTE', 'STAT', 2), ('ID', '3-JUSTIF', NULL, 1), ('A-QUALIFIER', '9', NULL, 9);
             INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_ETAT_DEMANDE, DMND_ID_ACTRC) VALUES (1, 'V', 1), (2, 'V', 2), (3, 'Q', 3);
-            INSERT INTO v2.DEMAT_DAS VALUES (1, 1, '1', NULL, 'J1'), (2, 2, '1', NULL, 'J2'), (3, 3, '1', NULL, 'J3');
-            INSERT INTO v2.DEMAT_CREFO_PJ VALUES (1, 1, NULL, 'PV', 1, 'pv.pdf', NULL, 0), (2, 1, NULL, 'STATUTS', 2, 'statuts.pdf', NULL, 0), (3, 1, NULL, 'ID', 3, 'id.pdf', NULL, 0), (4, 1, NULL, 'PV', 4, 'retiree.pdf', NULL, 1),
+            INSERT INTO jeu.ActesRecusV2 (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND, DMTDAS_ARCHIVAGE_ETAT, DMTDAS_DATE_ARCHIVAGE, DMTDAS_NUMERO_NATIONAL_INPI) VALUES (1, 1, '1', NULL, 'J1'), (2, 2, '1', NULL, 'J2'), (3, 3, '1', NULL, 'J3');
+            INSERT INTO jeu.PieceDepotV2 (DMCOPJ_ID_DMCOPJ, DMCOPJ_ID_DMTDAS, DMCOPJ_ID_DMTLCF, DMCOPJ_TYPE_PJ_CREFO, DMCOPJ_NUM_ORDRE, DMCOPJ_NOM_FICHIER, DMCOPJ_GUID_GED_RIG, DMCOPJ_SUPPRIME) VALUES (1, 1, NULL, 'PV', 1, 'pv.pdf', NULL, 0), (2, 1, NULL, 'STATUTS', 2, 'statuts.pdf', NULL, 0), (3, 1, NULL, 'ID', 3, 'id.pdf', NULL, 0), (4, 1, NULL, 'PV', 4, 'retiree.pdf', NULL, 1),
                 (5, 2, NULL, 'A-QUALIFIER', 1, 'x.pdf', NULL, 0), (6, 3, NULL, 'PV', 1, 'pv.pdf', NULL, 0);
             DELETE FROM rcs.ActeDepose; DELETE FROM rcs.Depot;
             """);
@@ -175,7 +172,7 @@ internal static partial class BancDemat
             File.WriteAllBytes(Path.Combine(Dossier(2), "x.pdf"), Blanc(1, 1));
             var erreurs = await Archiver(bg, ArchivageDepotsRecus.Actes, pieces);
             var actes = string.Join(" ", (await Lignes(cn, "SELECT NombrePages p FROM rcs.ActeDepose ORDER BY Id")).Select(l => l["p"] ?? "-"));
-            var etats = string.Join(" ", (await Lignes(cn, "SELECT DMTDAS_ARCHIVAGE_ETAT e FROM v2.DEMAT_DAS ORDER BY DMTDAS_ID_DMTDAS")).Select(l => l["e"]));
+            var etats = string.Join(" ", (await Lignes(cn, "SELECT DMTDAS_ARCHIVAGE_ETAT e FROM jeu.ActesRecusV2 ORDER BY DMTDAS_ID_DMTDAS")).Select(l => l["e"]));
             exiger(erreurs.Count == 1 && erreurs[0].Contains("A-QUALIFIER") && etats == "2 6 1" && actes == "3 4 - - - -" && await Combien(cn, "rcs.Depot WHERE NombrePages = 4 AND GuidBordereauMandataire IS NOT NULL") == 1,
                 $"archivage fabriqué : chaque acte sa pièce avec sa page de garde (dont celui que l'agent a renommé), les autres sur le dépôt ; pièce à qualifier refusée, demande non validée laissée (états {etats}, pages {actes})");
         }

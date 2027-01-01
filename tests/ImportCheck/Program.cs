@@ -702,6 +702,21 @@ Exiger(rangee.Etat == "Fini" && ranges == "Zoe,Marc,Abel", $"J. des identifiants
 await Executer(v3.Connexion, "DROP TABLE fus.Rangee; DELETE FROM imp.Correspondance WHERE TableV3 = N'fus.Rangee';");
 await Executer(v2.Connexion, "DROP TABLE dbo.RANGEE;");
 
+// Une ligne refusee (valeur en double) par une table qui garde les numeros de la V2 : la table suivante, qui les garde aussi, ecrit sa bonne ligne
+// quel que soit l'ordre des deux (IDENTITY_INSERT restait ouvert sur la premiere, et toutes ses lignes etaient refusees, lot 33).
+await Executer(v2.Connexion, "CREATE TABLE dbo.GARDEE (GAR_ID int NOT NULL PRIMARY KEY, GAR_NOM varchar(20) NOT NULL); INSERT INTO dbo.GARDEE VALUES (7, 'Meme'), (8, 'Meme');");
+await Executer(v3.Connexion, """
+    CREATE TABLE fus.GardeeUn (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_GardeeUn PRIMARY KEY, IdV2 int NULL, Nom nvarchar(20) NOT NULL CONSTRAINT UX_GardeeUn_Nom UNIQUE);
+    CREATE UNIQUE INDEX UX_GardeeUn_IdV2 ON fus.GardeeUn (IdV2) WHERE IdV2 IS NOT NULL;
+    CREATE TABLE fus.GardeeDeux (Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_GardeeDeux PRIMARY KEY, IdV2 int NULL, Nom nvarchar(20) NOT NULL CONSTRAINT UX_GardeeDeux_Nom UNIQUE);
+    CREATE UNIQUE INDEX UX_GardeeDeux_IdV2 ON fus.GardeeDeux (IdV2) WHERE IdV2 IS NOT NULL;
+    """);
+TableImport Gardee(string table) => Tiree(table, new OrigineV2("GARDEE", "GAR_ID", [new("GAR_ID", "Id"), new("GAR_NOM", "Nom")]), "1 = 1");
+var gardees = await MoteurImport.ImporterAsync(new OptionsImport(v2.Connexion, v3.Connexion) { SeulementNouveaux = true, Regles = [new Domaine("fus", [.. TouteFusion(), Gardee("fus.GardeeUn"), Gardee("fus.GardeeDeux")])] });
+Exiger(gardees.Etat == "Ecart" && gardees.Rejets.Count == 2, $"J. une ligne refusee d'une table aux numeros gardes : la table suivante ecrit sa bonne ligne, un seul refus par table ({gardees.Etat}, {gardees.Motif} ; {string.Join(" ; ", gardees.Rejets.Select(x => $"{x.TableV3} {x.IdV2} : {x.Motif}"))})");
+await Executer(v3.Connexion, "DROP TABLE fus.GardeeUn, fus.GardeeDeux; DELETE FROM imp.Correspondance WHERE TableV3 LIKE N'fus.Gardee%';");
+await Executer(v2.Connexion, "DROP TABLE dbo.GARDEE;");
+
 // --- K. Une liste de codes, et les gardes de la carte -------------------------------------------------------------------------------------------
 Exiger(await Texte(v3.Connexion, "SELECT STRING_AGG(CONCAT(Code, '=', Libelle), ',') WITHIN GROUP (ORDER BY Code) FROM fus.Couleur;") == "R=Rouge,V=Vert"
        && await Valeur(v3.Connexion, "SELECT COUNT(*) FROM imp.Correspondance WHERE TableV3 = N'fus.Couleur';") is 0,

@@ -248,11 +248,11 @@ internal static partial class BancJudiciaire
         // --- Le volume depuis 2025, et le tirage.
         foreach (var f in FamilleRpva.Toutes)
         {
-            var date = f.Prefixe + (f == FamilleRpva.Conclusions ? "DATE_TRANSMISSION" : "DATE_DEMANDE");
-            Console.WriteLine($"INFO  : {f.CodeEdi}, {(await Lire(b.Rig, $"SELECT COUNT(*) n FROM {f.Table[3..]} WHERE {date} >= '{Depuis}'"))[0]["n"]} demandes reçues depuis 2025 dans RIG_DEV");
+            var date = PrefixeV2(f) + (f == FamilleRpva.Conclusions ? "DATE_TRANSMISSION" : "DATE_DEMANDE");
+            Console.WriteLine($"INFO  : {f.CodeEdi}, {(await Lire(b.Rig, $"SELECT COUNT(*) n FROM {TableV2(f)} WHERE {date} >= '{Depuis}'"))[0]["n"]} demandes reçues depuis 2025 dans RIG_DEV");
         }
         async Task<List<Dictionary<string, object?>>> Tirer(FamilleRpva f, string filtre)
-            => await Lire(b.Rig, $"SELECT TOP ({Tirage}) * FROM {f.Table[3..]} WHERE {f.Prefixe}DATE_CREATION >= '{Depuis}' AND {f.Prefixe}FLUX IS NOT NULL AND {filtre} ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), {f.Cle}))");
+            => await Lire(b.Rig, $"SELECT TOP ({Tirage}) * FROM {TableV2(f)} WHERE {PrefixeV2(f)}DATE_CREATION >= '{Depuis}' AND {PrefixeV2(f)}FLUX IS NOT NULL AND {filtre} ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), {CleV2(f)}))");
 
         // --- Ce que les integrations lisent : les avocats, les affaires et leurs appels (sans note : elle n'etait pas encore posee), les motifs de renvoi.
         await Copier(b, "SELECT * FROM dbo.MANDATAIRE", "jeu.AvocatNommeV2");
@@ -262,7 +262,7 @@ internal static partial class BancJudiciaire
             SELECT APPAF_ID_APPAF Id, APPAF_ID_INSTN IdInstance, APPAF_NUM_ORDRE NumeroOrdre, APPAF_ID_ADNC IdAudience, ISNULL(APPAF_TYPE_CLASSEMENT, '') TypeClassement, APPAF_HEURE_APPEL HeureAppel
             FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IS NOT NULL AND APPAF_ID_ADNC IS NOT NULL
             """, "pcol.AppelAffaire");
-        foreach (var f in FamilleRpva.Toutes) await Copier(b, $"SELECT TOP (0) * FROM dbo.{f.Table[3..]}", f.Table);
+        foreach (var f in FamilleRpva.Toutes) await Copier(b, $"SELECT TOP (0) * FROM dbo.{TableV2(f)}", VueV2(f));
 
         // --- A. L'integration, par le planificateur.
         var (reception, sortie) = (Path.Combine(b.Dossier, "recus"), Path.Combine(b.Dossier, "sortie"));
@@ -278,7 +278,7 @@ internal static partial class BancJudiciaire
             foreach (var l in await Tirer(f, "1 = 1"))
             {
                 recus.Add((f, l));
-                await File.WriteAllBytesAsync(Path.Combine(reception, (string)l[f.Prefixe + "NOM_FICHIER_ORIGINE"]!), Fichier(f, (byte[])l[f.Prefixe + "FLUX"]!, client + abonne));
+                await File.WriteAllBytesAsync(Path.Combine(reception, (string)l[PrefixeV2(f) + "NOM_FICHIER_ORIGINE"]!), Fichier(f, (byte[])l[PrefixeV2(f) + "FLUX"]!, client + abonne));
                 // Un avocat que cette inscription a fait creer n'existait pas encore quand elle est arrivee.
                 if (f == FamilleRpva.Inscription && (l["RPJCI_MOTIF_TRAITEMENT_RIG"] as string)?.StartsWith("Rejet automatique", StringComparison.Ordinal) != true)
                     await Lire(b.Greffe, "DELETE FROM jeu.AvocatNommeV2 WHERE MNDTR_NUMERO_CNBF = @c", ("@c", l["RPJCI_NUMERO_CNBF"]));
@@ -297,12 +297,12 @@ internal static partial class BancJudiciaire
             var tires = recus.Where(x => x.F == f).Select(x => x.V2).ToList();
             foreach (var v2 in tires)
             {
-                var v3 = (await Lire(b.Greffe, $"SELECT * FROM {f.Table} WHERE {f.Prefixe}NOM_FICHIER_ORIGINE = @n", ("@n", v2[f.Prefixe + "NOM_FICHIER_ORIGINE"]))).SingleOrDefault();
-                var differents = v3 is null ? ["absente"] : Colonnes[f.CodeEdi].Where(c => !Memes(v2[f.Prefixe + c], v3[f.Prefixe + c])).Select(c => c == "FLUX" ? "FLUX " + PremierEcart((byte[])v2[f.Prefixe + c]!, v3[f.Prefixe + c] as byte[]) : c).ToList();
+                var v3 = (await Lire(b.Greffe, $"SELECT * FROM {VueV2(f)} WHERE {PrefixeV2(f)}NOM_FICHIER_ORIGINE = @n", ("@n", v2[PrefixeV2(f) + "NOM_FICHIER_ORIGINE"]))).SingleOrDefault();
+                var differents = v3 is null ? ["absente"] : Colonnes[f.CodeEdi].Where(c => !Memes(v2[PrefixeV2(f) + c], v3[PrefixeV2(f) + c])).Select(c => c == "FLUX" ? "FLUX " + PremierEcart((byte[])v2[PrefixeV2(f) + c]!, v3[PrefixeV2(f) + c] as byte[]) : c).ToList();
                 if (v3 is not null && f == FamilleRpva.Enrolement) differents.AddRange(await EcartsDemandeAsync(b, (int)v2["RPJCE_ID_DMND"]!, (int)v3["RPJCE_ID_DMND"]!, (int)v3["RPJCE_ID_RPJCE"]!));
                 if (v3 is not null && f == FamilleRpva.Renvoi) differents.AddRange(await EcartsNoteAsync(b, v2));
                 if (differents.Count == 0) justes++;
-                else ecarts.Add($"{v2[f.Cle]} ({string.Join(", ", differents)})");
+                else ecarts.Add($"{v2[CleV2(f)]} ({string.Join(", ", differents)})");
             }
             Exiger(tires.Count == Tirage && justes >= tires.Count * 0.9, $"{f.CodeEdi} : {justes}/{tires.Count} demandes tirées au sort intégrées comme RIG v2{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecarts))}");
         }
@@ -312,23 +312,25 @@ internal static partial class BancJudiciaire
         var (construit, sortieConstruction) = await Lancer("dotnet", "build", Path.Combine(racine, "tests", "EchangesCheck", "OracleV2", "OracleRpva.proj"), "--nologo", "-v:q", $"-p:OutputPath={temoin}", $"-p:SourcesV2={sourcesV2}");
         Exiger(construit == 0, "témoin : les classes de RIG v2 qui écrivent les réponses se compilent telles quelles (net48)" + (construit == 0 ? "" : " : " + string.Join(" | ", sortieConstruction.Split('\n').Where(l => l.Contains("error")).Take(2))));
         if (construit != 0) return;
-        await Lire(b.Greffe, string.Concat(FamilleRpva.Toutes.Select(f => $"DELETE FROM {f.Table};")) + "UPDATE pcol.AppelAffaire SET NoteAudience = NULL;");
+        await Lire(b.Greffe, string.Concat(FamilleRpva.Toutes.Select(f => $"DELETE FROM {VueV2(f)};")) + "UPDATE pcol.AppelAffaire SET NoteAudience = NULL;");
         var traitees = new List<(FamilleRpva F, int Id)>();
         foreach (var f in FamilleRpva.Toutes)
         {
-            var ids = (await Tirer(f, $"{f.Prefixe}ETAT_TRAITEMENT_RIG IN ('A', 'R')")).Select(l => (int)l[f.Cle]!).ToList();
+            var ids = (await Tirer(f, $"{PrefixeV2(f)}ETAT_TRAITEMENT_RIG IN ('A', 'R')")).Select(l => (int)l[CleV2(f)]!).ToList();
             // Les refus sont rares : les dix derniers de RIG v2 s'ajoutent au tirage.
-            ids.AddRange((await Lire(b.Rig, $"SELECT TOP (10) {f.Cle} i FROM {f.Table[3..]} WHERE {f.Prefixe}ETAT_TRAITEMENT_RIG = 'R' ORDER BY {f.Cle} DESC")).Select(l => (int)l["i"]!).Except(ids).ToList());
-            await Copier(b, $"SELECT * FROM dbo.{f.Table[3..]} WHERE {f.Cle} IN ({string.Join(",", ids)})", f.Table);
-            await Lire(b.Greffe, $"UPDATE {f.Table} SET {f.Prefixe}ETAT = '2'");
+            ids.AddRange((await Lire(b.Rig, $"SELECT TOP (10) {CleV2(f)} i FROM {TableV2(f)} WHERE {PrefixeV2(f)}ETAT_TRAITEMENT_RIG = 'R' ORDER BY {CleV2(f)} DESC")).Select(l => (int)l["i"]!).Except(ids).ToList());
+            await Copier(b, $"SELECT * FROM dbo.{TableV2(f)} WHERE {CleV2(f)} IN ({string.Join(",", ids)})", VueV2(f));
+            await Lire(b.Greffe, $"UPDATE {VueV2(f)} SET {PrefixeV2(f)}ETAT = '2'");
             traitees.AddRange(ids.Select(i => (f, i)));
         }
         var le = new DateTime(2026, 12, 23, 18, 30, 15);
         var reglages = new ReglagesRpva(destinataire, "BANC", Schemas, new Dictionary<string, GreffeInfogreffe> { [Greffe] = new(client, abonne, Greffe) });
         var fichiers = await AvocatsRpva.RepondreAsync(b.Commune, commune.OuvrirAsync, b.Greffe, Greffe, reglages, sortie, () => le, default);
-        var flux = (await Lire(b.Commune, "SELECT Id, CodeEdi, RigId, Flux, Etat FROM edi.FluxSortant")).ToDictionary(l => (string)l["CodeEdi"]! + "-" + l["RigId"]);
+        // Un envoi porte le numero V3 du depot ; RIG v2 et ce banc, celui d'avant.
+        var numeros = (await Lire(b.Greffe, "SELECT Id, NumeroDossier FROM edi.DepotDemat")).ToDictionary(l => (int)l["Id"]!, l => (int)l["NumeroDossier"]!);
+        var flux = (await Lire(b.Commune, "SELECT Id, CodeEdi, RigId, Flux, Etat FROM edi.FluxSortant")).ToDictionary(l => (string)l["CodeEdi"]! + "-" + numeros[(int)l["RigId"]!]);
         // Le chrono d'une inscription compte les envois de l'enrolement de meme numero (defaut de RIG v2, repris).
-        string Chrono(FamilleRpva f, int id) => f == FamilleRpva.Inscription && fichiers.Any(x => x.Nom?.Contains("TCRENRP", StringComparison.Ordinal) == true && x.IdDemat == id) ? "2" : "1";
+        string Chrono(FamilleRpva f, int id) => f == FamilleRpva.Inscription && fichiers.Any(x => x.Nom?.Contains("TCRENRP", StringComparison.Ordinal) == true && numeros[x.IdDemat] == id) ? "2" : "1";
         Directory.CreateDirectory(Path.Combine(b.Dossier, "v2"));
         var liste = Path.Combine(b.Dossier, "liste.txt");
         await File.WriteAllLinesAsync(liste, traitees.Select(t => $"{t.F.CodeEdi};{t.Id};{Chrono(t.F, t.Id)};{le:s}"));
@@ -364,12 +366,12 @@ internal static partial class BancJudiciaire
         {
             var f = FamilleRpva.Toutes.Single(x => x.CodeEdi == (string)e["c"]!);
             var (id, octets) = ((int)e["i"]!, (byte[])e["f"]!);
-            await Lire(b.Greffe, $"DELETE FROM {f.Table} WHERE {f.Cle} = @i", ("@i", id));
-            await Copier(b, $"SELECT * FROM dbo.{f.Table[3..]} WHERE {f.Cle} = {id}", f.Table);
+            await Lire(b.Greffe, $"DELETE FROM {VueV2(f)} WHERE {CleV2(f)} = @i", ("@i", id));
+            await Copier(b, $"SELECT * FROM dbo.{TableV2(f)} WHERE {CleV2(f)} = {id}", VueV2(f));
             // L'affaire d'un enrolement venait d'etre creee : son seul appel etait le premier, les suivants (renvois) sont arrives apres la reponse.
-            if (f == FamilleRpva.Enrolement) await Lire(b.Greffe, "DELETE a FROM pcol.AppelAffaire AS a JOIN v2.DEMAT_RPJC_ENR AS r ON r.RPJCE_ID_INSTN = a.IdInstance WHERE r.RPJCE_ID_RPJCE = @i AND a.NumeroOrdre > 1", ("@i", id));
+            if (f == FamilleRpva.Enrolement) await Lire(b.Greffe, "DELETE a FROM pcol.AppelAffaire AS a JOIN jeu.EnrolementRecuV2 AS r ON r.RPJCE_ID_INSTN = a.IdInstance WHERE r.RPJCE_ID_RPJCE = @i AND a.NumeroOrdre > 1", ("@i", id));
             var chrono = MessagesExtelia.Valeur(MessagesExtelia.Lire(octets).DocumentElement, "reponseGreffe/numeroEnvoi");
-            var (doc, reference) = await AvocatsRpva.ComposerAsync(b.Greffe, Greffe, f, id, reglages.Greffes[Greffe], reglages, (DateTime)e["d"]!, chrono == "" ? 0 : int.Parse(chrono, CultureInfo.InvariantCulture), default);
+            var (doc, reference) = await AvocatsRpva.ComposerAsync(b.Greffe, Greffe, f, (int)(await Lire(b.Greffe, $"SELECT Id FROM {f.Table} WHERE NumeroDossier = @i", ("@i", id)))[0]["Id"]!, reglages.Greffes[Greffe], reglages, (DateTime)e["d"]!, chrono == "" ? 0 : int.Parse(chrono, CultureInfo.InvariantCulture), default);
             if (MessagesExtelia.Ecrire(doc).AsSpan().SequenceEqual(octets) && reference == (string)e["r"]!) reels++;
             else ecartsReels.Add($"{e["c"]} {id} ({(MessagesExtelia.Ecrire(doc).AsSpan().SequenceEqual(octets) ? "référence" : PremierEcart(octets, MessagesExtelia.Ecrire(doc)))})");
         }
@@ -379,6 +381,12 @@ internal static partial class BancJudiciaire
     }
 
     /// <summary>Le fichier de la plateforme refait autour du flux garde par RIG v2 : l'en-tete, et pour un zip des pieces fabriquees.</summary>
+    // Une famille sous les noms de RIG v2 : sa table, sa cle, le prefixe de ses colonnes, et la vue du jeu qui les rend.
+    private static string TableV2(FamilleRpva f) => RigV3.Serveur.Import.DepotsDemat.De(f.Table)!.V2;
+    private static string CleV2(FamilleRpva f) => RigV3.Serveur.Import.DepotsDemat.De(f.Table)!.CleV2;
+    private static string PrefixeV2(FamilleRpva f) => CleV2(f)[..(CleV2(f).IndexOf('_') + 1)];
+    private static string VueV2(FamilleRpva f) => LiensDuJeu.CibleDe("v2." + TableV2(f));
+
     private static byte[] Fichier(FamilleRpva f, byte[] flux, string destinataire, string? sauf = null)
     {
         var doc = new XmlDocument();
@@ -445,7 +453,7 @@ internal static partial class BancJudiciaire
             "<fichierEnErreur><nomFichier>f.xml</nomFichier><indexEnErreur><erreur><codeErreur>E1</codeErreur><libelleErreur>Un</libelleErreur></erreur><erreur><codeErreur>E2</codeErreur><libelleErreur>Deux</libelleErreur></erreur></indexEnErreur></fichierEnErreur>"));
         await File.WriteAllTextAsync(Path.Combine(reception, Nom(4, "CTFIC")), Accuse("FW_CTFIC", Nom(999, "CRREN"), "TC"));
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeRecevoir, EchangeJudiciaire.ChargeIntegrer);
-        async Task<string> Etat(int id) => (await Lire(b.Greffe, "SELECT CONCAT(RPJCR_ETAT, '|', RPJCR_MOTIF_REJET_EXTELIA_CT, '|', CONVERT(varchar(19), RPJCR_DATE_RECEPTION_EXTELIA_CT, 126)) e FROM v2.DEMAT_RPJC_REN WHERE RPJCR_ID_RPJCR = @i", ("@i", id)))[0]["e"] as string ?? "";
+        async Task<string> Etat(int id) => (await Lire(b.Greffe, "SELECT CONCAT(RPJCR_ETAT, '|', RPJCR_MOTIF_REJET_EXTELIA_CT, '|', CONVERT(varchar(19), RPJCR_DATE_RECEPTION_EXTELIA_CT, 126)) e FROM jeu.RenvoiRecuV2 WHERE RPJCR_ID_RPJCR = @i", ("@i", id)))[0]["e"] as string ?? "";
         var (valide, rejete) = (await Etat(renvois[0].IdDemat), await Etat(renvois[1].IdDemat));
         exiger(valide == "4||2026-12-23T19:00:00" && rejete == "9|f.xml : E1 - Un; E2 - Deux|2026-12-23T19:00:00", $"comptes rendus : accepté -> état 4, rejeté -> état 9 et son motif ({valide} ; {rejete})");
         exiger((await JournalAsync(b)).Any(j => j.Contains("n'a pas été préparé par la V3", StringComparison.Ordinal)), "un accusé d'un fichier inconnu est dit au journal, rien n'est changé");

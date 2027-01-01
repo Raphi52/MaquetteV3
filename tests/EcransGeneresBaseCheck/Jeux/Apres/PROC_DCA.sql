@@ -38,7 +38,7 @@ INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeL
     (2635104, 2635004, ''D2635104'', ''Q'', ''DCADEMAT'', ''20261020'', 2635304, NULL),
     (2635106, 2635005, ''D2635106'', ''Q'', ''DCADEMAT'', ''20261020'', 2635305, NULL), (2635107, 2635006, ''D2635107'', ''Q'', ''DCADEMAT'', ''20261020'', 2635306, NULL);
 DECLARE @carte nvarchar(max) = N''<paiement><paiementCarteBleue><nomPayeur>CABINET PAYEUR LOT35</nomPayeur><adressePayeur><numeroDeVoie>4</numeroDeVoie><libelleDeVoie>rue du Payeur</libelleDeVoie><codePostal>38000</codePostal><localite>Grenoble</localite><codePays>FR</codePays></adressePayeur><adresseEmail>depot.lot35@exemple.fr</adresseEmail><referencePaiement>REFLOT35</referencePaiement></paiementCarteBleue></paiement>'';
-INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE, DMTDCA_DEPOT_EMETTEUR,
+INSERT INTO jeu.ComptesRecusV2 (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE, DMTDCA_DEPOT_EMETTEUR,
     DMTDCA_CONFIDENTIALITE, DMTDCA_RESULTAT_CONFI, DMTDCA_PRESENTATION_SIMPLIFIEE, DMTDCA_NOM_FICHIER, DMTDCA_NOM_FICHIER_DECLA_CONFI, DMTDCA_NOM_FICHIER_RESULTAT_CONFI, DMTDCA_TYPE_COMPTE, DMTDCA_XML, DMTDCA_XML_PAIEMENT) VALUES
     (2635202, 2635102, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 0, 0, 0, ''bilan-omega.pdf'', ''confi-omega.pdf'', ''resultat-omega.pdf'', ''DCA'', N''<depot><infoDepot><confidentialiteCompteResultat>true</confidentialiteCompteResultat></infoDepot></depot>'', @carte),
     (2635203, 2635103, ''INPI_DCA'', ''2025'', ''20251231'', ''INPI'', 0, 0, 0, ''bilan-phi.pdf'', NULL, NULL, ''DCA'', N''<depot><infoDepot/></depot>'', @carte),
@@ -48,7 +48,6 @@ INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTD
 
 -- VALIDATION RAPIDE (lot 23 du plan-30d57fd7) : deux depots INPI au 31/12/2020, de UPSILON (2635007) et de XI (2635008), que PROC_DCA.gestes reclame puis valide ;
 -- la reponse du deposant (DEMAT_MAJFO_DCA, sens E) les met dans l'alerte 59, « Régularisations de DCA démat ».
-IF OBJECT_ID('v2.DEMAT_MAJFO_DCA') IS NULL CREATE TABLE v2.DEMAT_MAJFO_DCA (MAJFO_ID_DMND int NULL, MAJFO_SENS varchar(1) NOT NULL, MAJFO_DATE_CREATION datetime NOT NULL);
 INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('DCADEMAT_VALIDATION_RAPIDE', 'Validation rapide des régularisations', '0');
 SET IDENTITY_INSERT rcs.Personne ON;
 INSERT INTO rcs.Personne (Id, Nature) VALUES (2635007, 'Morale'), (2635008, 'Morale');
@@ -66,8 +65,8 @@ EXEC sp_executesql N'
 INSERT INTO jeu.Affaire (Id, CreeLe) VALUES (2635307, ''20261020''), (2635308, ''20261020'');
 INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, CreeLe, IdAffaire, EstArriveeSaisie) VALUES
     (2635108, 2635007, ''D2635108'', ''Q'', ''DCADEMAT'', ''20261020'', 2635307, NULL), (2635109, 2635008, ''D2635109'', ''Q'', ''DCADEMAT'', ''20261020'', 2635308, NULL);
-INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE, DMTDCA_DEPOT_EMETTEUR,
+INSERT INTO jeu.ComptesRecusV2 (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE, DMTDCA_DEPOT_EMETTEUR,
     DMTDCA_CONFIDENTIALITE, DMTDCA_RESULTAT_CONFI, DMTDCA_PRESENTATION_SIMPLIFIEE, DMTDCA_NOM_FICHIER, DMTDCA_TYPE_COMPTE, DMTDCA_XML) VALUES
     (2635207, 2635108, ''INPI_DCA'', ''2020'', ''20201231'', ''INPI'', 0, 0, 0, ''bilan-upsilon.pdf'', ''DCA'', N''<depot><infoDepot/></depot>''),
     (2635208, 2635109, ''INPI_DCA'', ''2020'', ''20201231'', ''INPI'', 0, 0, 0, ''bilan-xi.pdf'', ''DCA'', N''<depot><infoDepot/></depot>'');
-INSERT INTO v2.DEMAT_MAJFO_DCA (MAJFO_ID_DMND, MAJFO_SENS, MAJFO_DATE_CREATION) VALUES (2635108, ''E'', ''20990101''), (2635109, ''E'', ''20990101'');';
+INSERT INTO jeu.MessageComptesV2 (MAJFO_ID_DMND, MAJFO_ID_DMTDCA, MAJFO_SENS, MAJFO_DATE_CREATION) VALUES (2635108, 2635207, ''E'', ''20990101''), (2635109, 2635208, ''E'', ''20990101'');';

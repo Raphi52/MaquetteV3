@@ -13,11 +13,11 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// listes selon son parametre TypeDoc (TypeProcDematDoc.cs:46-70) : DOC_TRIDIG, les documents du tribunal digital, et
 /// DCOFFRE, ceux deposes au coffre-fort du greffe par un AJMJ. A l'ouverture, LoadDGV (Etapes\OPE_LISTE_FLUX_DOC.cs:624-663)
 /// lit « SELECT * FROM DEMANDE WHERE DMND_CODE_PROSS = <TypeDoc> AND DMND_ETAT_DEMANDE = 'Q' » (l. 629-631), puis, par
-/// demande, sa fiche de document : DEMAT_TRIBUNAL_DIGITAL_CREFO (DTDCREFO_ID_DMND) pour DOC_TRIDIG, DEMAT_CFEC_AJMJ
-/// (CFECAJ_ID_DMND) pour DCOFFRE ; une demande sans fiche n'a pas de ligne (l. 673-674 et 693-694). La fiche est la premiere
+/// demande, sa fiche de document : DEMAT_TRIBUNAL_DIGITAL_CREFO (IdDemande) pour DOC_TRIDIG, DEMAT_CFEC_AJMJ
+/// (IdDemande) pour DCOFFRE ; une demande sans fiche n'a pas de ligne (l. 673-674 et 693-694). La fiche est la premiere
 /// que rend le SELECT sans ORDER BY de GetDematTridCREFOByDemande / GetDematCfecAjmjByDemande (DematTriDigCREFO.cs:340,
 /// DematCfecAjmj.cs:108) : ici, la plus petite cle. Colonnes de la grille V2 (l. 676-704) : recue le (date de creation de la
-/// fiche), n° de demande, libelle (DMND_NOM), affaire (DTDCREFO_NUM_AFFAIRE / CFECAJ_NUMERO_AFF, editable), et pour le
+/// fiche), n° de demande, libelle (DMND_NOM), affaire (NumeroAffaire / NumeroAffaire, editable), et pour le
 /// coffre-fort le type de document et le SIREN. Dans la base V3, ces trois tables sont les tables V2 telles quelles (v2.*).
 ///
 /// FILTRES : code processus DOC_TRIDIG ou DCOFFRE, demande qualifiee (Q), avec sa fiche de document. Ordre : celui de la
@@ -56,15 +56,15 @@ internal sealed class LecteurTransmissionDocuments : IFicheEcran
                COALESCE(t.Recue, c.Recue) AS Recue, COALESCE(t.Affaire, c.Affaire) AS Affaire, c.TypeDocument, c.Siren,
                COUNT(*) OVER () AS Total
         FROM rcs.Demande AS d
-        OUTER APPLY (SELECT TOP (1) f.DTDCREFO_DATE_CREATION AS Recue, f.DTDCREFO_NUM_AFFAIRE AS Affaire
-                     FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f
-                     WHERE d.CodeFonction = 'DOC_TRIDIG' AND f.DTDCREFO_ID_DMND = d.Id
-                     ORDER BY f.DTDCREFO_ID_DTDCREFO) AS t
-        OUTER APPLY (SELECT TOP (1) f.CFECAJ_DATE_CREATION AS Recue, f.CFECAJ_NUMERO_AFF AS Affaire,
-                            f.CFECAJ_TYPE_DOC AS TypeDocument, f.CFECAJ_NUM_SIREN AS Siren
-                     FROM v2.DEMAT_CFEC_AJMJ AS f
-                     WHERE d.CodeFonction = 'DCOFFRE' AND f.CFECAJ_ID_DMND = d.Id
-                     ORDER BY f.CFECAJ_ID_CFECAJ) AS c
+        OUTER APPLY (SELECT TOP (1) f.RecuLe AS Recue, f.NumeroAffaire AS Affaire
+                     FROM edi.DepotTribunalDigital AS f
+                     WHERE d.CodeFonction = 'DOC_TRIDIG' AND f.IdDemande = d.Id
+                     ORDER BY f.Id) AS t
+        OUTER APPLY (SELECT TOP (1) f.RecuLe AS Recue, f.NumeroAffaire AS Affaire,
+                            f.TypeDocument, f.Siren
+                     FROM edi.DepotMandataire AS f
+                     WHERE d.CodeFonction = 'DCOFFRE' AND f.IdDemande = d.Id
+                     ORDER BY f.Id) AS c
         WHERE d.CodeFonction IN ('DOC_TRIDIG', 'DCOFFRE') AND d.Etat = 'Q'
           AND COALESCE(t.Recue, c.Recue) IS NOT NULL /*demande*/
         ORDER BY COALESCE(t.Recue, c.Recue), d.Id

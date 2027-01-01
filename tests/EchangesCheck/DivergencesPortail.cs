@@ -172,7 +172,7 @@ internal static partial class BancDemat
             INSERT INTO rcs.Divergence (Id, IdDossier, IdAction, IdDemande, Statut, EstSansCourrier, Origine, MotifDivergence, CommentaireMotif, EtatTraitement, EtatAvancement) VALUES ({id}, 1, 9, 50, {statut}, {sansCourrier}, 'Signalement', {(motif is null ? "NULL" : $"'{motif}'")}, N'Déjà / fait', 'AEnvoyer', '{etat}');
             SET IDENTITY_INSERT rcs.Divergence OFF;
             INSERT INTO rcs.DivergenceDetail (IdDivergence, TypeDivergence) VALUES ({id}, '{type}');
-            INSERT INTO v2.DIVERGENCE_DEMAT (DIVDMT_ID_DIVDMT, DIVDMT_ID_DIVER, DIVDMT_NUM_DIV) VALUES ({id}, {id}, '{id}');
+            INSERT INTO jeu.DivergenceRecueV2 (DIVDMT_ID_DIVDMT, DIVDMT_ID_DIVER, DIVDMT_NUM_DIV) VALUES ({id}, {id}, '{id}');
             DELETE FROM v2.DEMANDE_EDITION;
             {(lettre is null ? "" : $"INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_CODE_MAQUETTE) VALUES (50, '{lettre}');")}
             """);
@@ -185,7 +185,7 @@ internal static partial class BancDemat
             && await N(edi, "edi.FichierSortant WHERE Nom = 'BEDIV_3801_1_Rejete' AND IdfCft = 'Rejete'") == 1 && await N(cn, "rcs.Divergence WHERE EtatTraitement = 'Envoye' AND DateTraitement = '2026-01-12T18:30:00'") == 1, "un refus et son motif, l'écriture de RIG v2 ; aucune relance");
         foreach (var (id, motif) in new[] { (2, (string?)null), (3, "SANS") }) await Poser(id, "Refuse", motif, "BE_DIV_NOM");
         exiger((await Preparer()).Count == 2 && await N(edi, "edi.FichierSortant") == 1 && await N(cn, "rcs.Divergence WHERE EtatTraitement = 'AEnvoyer'") == 2, "jumeaux : un refus sans motif, ou dont le motif n'a pas de code au portail, est dit et attend");
-        await Jouer(cn, "DELETE FROM v2.DIVERGENCE_DEMAT WHERE DIVDMT_ID_DIVER IN (2, 3)");
+        await Jouer(cn, "DELETE FROM jeu.DivergenceRecueV2 WHERE DIVDMT_ID_DIVER IN (2, 3)");
         await Poser(4, "Accepte", null, "BE_DIV_NOM", lettre: "REGUL_BE_47_1");
         await Preparer();
         exiger(await N(cn, "rcs.Diligence d JOIN rcs.Relance r ON r.IdDiligence = d.Id WHERE d.IdActionRcs = 9 AND d.NatureDiligence = 'SDIVBE47-1' AND d.EtatDiligence = '1' AND d.EtatRelance = '2' AND r.NumeroOrdre = 1 AND r.TypeRelance = 'A' AND r.Auteur = '3'") == 1, "acceptée : la diligence et sa première relance, par lettre");
@@ -221,7 +221,7 @@ internal static partial class BancDemat
 
     private static async Task ReponsesPortailReellesAsync(string cn, string edi, SqlConnection greffe, SqlConnection commune, Action<bool, string> exiger)
     {
-        await Jouer(cn, "DELETE FROM rcs.Relance; DELETE FROM rcs.Diligence; DELETE FROM rcs.DivergenceDetail; DELETE FROM rcs.Divergence; DELETE FROM v2.DIVERGENCE_DEMAT; DELETE FROM rcs.TypeDivergence; DELETE FROM rcs.MotifDivergence; DELETE FROM v2.PARAMETRE_EDITION; DELETE FROM jeu.DemandeV2;");
+        await Jouer(cn, "DELETE FROM rcs.Relance; DELETE FROM rcs.Diligence; DELETE FROM rcs.DivergenceDetail; DELETE FROM rcs.Divergence; DELETE FROM jeu.DivergenceRecueV2; DELETE FROM rcs.TypeDivergence; DELETE FROM rcs.MotifDivergence; DELETE FROM v2.PARAMETRE_EDITION; DELETE FROM jeu.DemandeV2;");
         await VerserAsync(cn, "rcs.TypeDivergence", "SELECT DIVREF_CODE_REFERENCE Code, DIVREF_LIBELLE Libelle, DIVREF_SYNONYME LibelleAbrege, DIVREF_NUM_ORDRE Ordre, DIVREF_ID_INFOGREFFE CodeInfogreffe FROM dbo.DIVERGENCE_REFERENCE");
         await VerserAsync(cn, "rcs.MotifDivergence", "SELECT RTRIM(DIVTM_VALEUR) Code, DIVTM_LIBELLE_ECRAN Libelle, DIVTM_CODE_INFOGREFFE CodeInfogreffe FROM dbo.DIVERGENCE_TYPE_MOTIF");
         await CopierLignes(RigDev, cn, "dbo.PARAMETRE_EDITION", "PRMED_CODE IN ('LOT2_REGUL_BE_47_1', 'LOT2_REL_DIVBE_47')", "v2.PARAMETRE_EDITION");

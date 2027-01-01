@@ -12,7 +12,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 /// Dans l'ordre :
 ///   1. CE QUE LE NOM ANNONCE (<see cref="AnnonceDuNom"/>) : le code PJ_xxx que l'INPI met en tete du fichier
 ///      (« PJ_232-422669146-bilan_compte_de_resultat_et_annexes.pdf », prefixes NEW- et REMOVED- des regularisations), sinon la colonne
-///      v2.DEMAT_DCA.DMTDCA_NOM_FICHIER* qui declare ce fichier (« 1-Bilan Complet.pdf » assemble par RIG v2), sinon les mots du nom.
+///      edi.ComptesRecus.NomFichier* qui declare ce fichier (« 1-Bilan Complet.pdf » assemble par RIG v2), sinon les mots du nom.
 ///      Les codes sont ceux releves sur le partage INTEGRATION_BILANS_DEMAT$ le 2026-12-18 (7 254 fichiers du greffe 3801, 35 codes).
 ///   2. CE QUE LE TEXTE MONTRE (<see cref="Detecter"/>) : les TITRES de chaque page (« BILAN - ACTIF », « N° 2052 ... COMPTE DE RESULTAT »,
 ///      « DECISIONS DE L'ASSOCIE UNIQUE », « DECLARATION DE CONFIDENTIALITE »...), releves sur les pieces de la copie de dev (greffe 9995).
@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 public static partial class ClassementPieces
 {
     /// <summary>
-    /// Ce que le NOM d'une piece annonce : ses natures, leur libelle, d'ou vient l'annonce (« code PJ_232 », « v2.DEMAT_DCA.DMTDCA_NOM_FICHIER »,
+    /// Ce que le NOM d'une piece annonce : ses natures, leur libelle, d'ou vient l'annonce (« code PJ_232 », « edi.ComptesRecus.NomFichier »,
     /// « nom du fichier »). <see cref="Assemblage"/> : un fichier que RIG v2 assemble a partir des pieces du depot (« 1-Bilan Complet.pdf ») et
     /// qui peut tout porter. <see cref="Retiree"/> : piece retiree par une regularisation (prefixe REMOVED-).
     /// </summary>
@@ -99,7 +99,7 @@ public static partial class ClassementPieces
     private static partial Regex NomInpi();
 
     /// <summary>
-    /// Ce que le nom de <paramref name="fichier"/> annonce : son code PJ_xxx, sinon la colonne de v2.DEMAT_DCA qui le declare
+    /// Ce que le nom de <paramref name="fichier"/> annonce : son code PJ_xxx, sinon la colonne de edi.ComptesRecus qui le declare
     /// (<paramref name="declares"/>), sinon les mots de son nom. Null : le nom n'annonce rien.
     /// </summary>
     public static Annonce? AnnonceDuNom(string fichier, IReadOnlyList<FichierDeclare> declares)
@@ -121,20 +121,20 @@ public static partial class ClassementPieces
         return ParMots(Path.GetFileNameWithoutExtension(nom));
     }
 
-    /// <summary>La colonne de v2.DEMAT_DCA qui declare un fichier dit ce qu'il est (FluxDca.ColonnesFichiers).</summary>
+    /// <summary>La colonne de edi.ComptesRecus qui declare un fichier dit ce qu'il est (FluxDca.ColonnesFichiers).</summary>
     private static Annonce? ParColonne(FichierDeclare declare, string nom)
     {
-        var origine = $"v2.DEMAT_DCA.{declare.Colonne}";
+        var origine = $"edi.ComptesRecus.{declare.Colonne}";
         return declare.Colonne switch
         {
             // Les comptes que RIG v2 assemble (« 1-Bilan Complet.pdf », « 1-Bilan Annuel.pdf ») : les mots du nom precisent ce qu'ils portent.
-            "DMTDCA_NOM_FICHIER" => (ParMots(Path.GetFileNameWithoutExtension(nom)) is { SeulementAutre: false } mots ? mots : new Annonce([BA, BP], "comptes annuels", origine))
+            "NomFichier" => (ParMots(Path.GetFileNameWithoutExtension(nom)) is { SeulementAutre: false } mots ? mots : new Annonce([BA, BP], "comptes annuels", origine))
                                     with { Origine = origine, Assemblage = true },
-            "DMTDCA_NOM_FICHIER_DECLA_CONFI" => new Annonce([DC], "déclaration de confidentialité", origine),
-            "DMTDCA_NOM_FICHIER_RESULTAT_CONFI" => new Annonce([CR], "compte de résultat confidentiel", origine),
-            "DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE" => new Annonce([BS], "présentation simplifiée", origine, Assemblage: true),
-            "DMTDCA_NOM_FICHIER_RAPPORT_CAC" => new Annonce([CAC], "rapport du commissaire aux comptes", origine),
-            "DMTDCA_NOM_FICHIER_BORDEREAU_MANDATAIRE" => new Annonce([AU], "bordereau du mandataire / document de synthèse", origine),
+            "FichierConfidentialite" => new Annonce([DC], "déclaration de confidentialité", origine),
+            "FichierResultatConfidentiel" => new Annonce([CR], "compte de résultat confidentiel", origine),
+            "FichierPresentationSimplifiee" => new Annonce([BS], "présentation simplifiée", origine, Assemblage: true),
+            "FichierRapportCommissaire" => new Annonce([CAC], "rapport du commissaire aux comptes", origine),
+            "FichierBordereauMandataire" => new Annonce([AU], "bordereau du mandataire / document de synthèse", origine),
             _ => null,
         };
     }

@@ -83,7 +83,7 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
     private readonly IReadOnlyList<ControleIa> _controlesIa = controlesIa ?? [];
     private DateTime Maintenant() => horloge?.Invoke() ?? DateTime.Now;
 
-    /// <summary>L'analyse du flux <paramref name="idFlux"/>, lu dans la base du greffe. Flux absent de v2.DEMAT_DCA ou base en erreur :
+    /// <summary>L'analyse du flux <paramref name="idFlux"/>, lu dans la base du greffe. Flux absent de edi.ComptesRecus ou base en erreur :
     /// une analyse Impossible avec la raison, jamais une exception.</summary>
     public async Task<Analyse> AnalyserAsync(SqlConnection baseGreffe, int idFlux, CancellationToken ct)
     {
@@ -94,7 +94,7 @@ public sealed class MoteurAnalyse(ILecteurPieces? pieces, ILecteurIa? ia, IReadO
             JournalAnalyse.Journal?.LogError(ex, "Analyse DCA, flux {Flux} : lecture de la base en erreur", idFlux);
             return Impossible(idFlux, $"lecture de la base en erreur : {ex.Message}");
         }
-        return dossier is null ? Impossible(idFlux, $"flux introuvable : aucune ligne v2.DEMAT_DCA ne porte l'identifiant {idFlux}")
+        return dossier is null ? Impossible(idFlux, $"flux introuvable : aucune ligne edi.ComptesRecus ne porte l'identifiant {idFlux}")
                                : await AnalyserAsync(dossier, ct);
     }
 

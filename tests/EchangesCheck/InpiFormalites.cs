@@ -197,7 +197,7 @@ internal static partial class BancDemat
         async Task<int> Nombre(string table) => (int)(await Scalaire(cn, "SELECT COUNT(*) FROM " + table))!;
         async Task Deposer(int id, byte[] contenu) => await File.WriteAllBytesAsync(Path.Combine(boite, $"3801_{id}.zip"), contenu);
         var erreur = await Passage();
-        exiger(erreur == "" && await Nombre("v2.DEMAT_LIASSE_CFE") == 1, "INPI_FORMA : création avec arrivée, action et affaire " + erreur);
+        exiger(erreur == "" && await Nombre("jeu.LiasseRecueV2") == 1, "INPI_FORMA : création avec arrivée, action et affaire " + erreur);
         if (erreur != "") return;
         var demandes = await LectureDemandes.LireAsync(baseSql, new(null, null, null, null, null, [], false, 50), default);
         var docs = await LectureDocDemat.LireAsync(baseSql, default);
@@ -220,7 +220,7 @@ internal static partial class BancDemat
         exiger(await Nombre("jeu.AvisInseeV2") == 1 && await Nombre("rcs.Action") == 1 &&
             (decimal)(await Scalaire(cn, "SELECT AFFRE_INPI_MONTANT_TTC FROM jeu.AffaireV2"))! == 6.51m, "AVISIR, action RCS et panier TTC en euros");
         await Deposer(501, creation);
-        exiger((await Passage()).Contains("déjà reçu") && await Nombre("v2.DEMAT_MAJFO") == 0, "Même ZIP sans création ni régularisation");
+        exiger((await Passage()).Contains("déjà reçu") && await Nombre("jeu.MessageFormaliteV2") == 0, "Même ZIP sans création ni régularisation");
         await Deposer(504, Formalite(504, national: "T501"));
         exiger((await Passage()).Contains("Numéro national") && await Nombre("jeu.DemandeV2") == 1, "Autre id, même numéro national refusé");
         var modification = Formalite(502, "M");
@@ -248,13 +248,13 @@ internal static partial class BancDemat
         exiger(oracle(correction, true, true, "B1_C")[0] == "3801_MAJ_501.zip", "V2 : régularisation admise sur le même id");
         await File.WriteAllBytesAsync(Path.Combine(maj, "3801_MAJ_501.zip"), correction);
         erreur = await Passage();
-        exiger(erreur == "" && await Nombre("v2.DEMAT_MAJFO WHERE MAJFO_NUM_ORDRE=2 AND MAJFO_SENS='E'") == 1 &&
-            await Nombre("jeu.DemandeV2") == 3 && await Nombre("v2.DEMAT_CREFO_PJ WHERE DMCOPJ_SUPPRIME=1") == 1 &&
-            await Nombre("v2.DEMAT_CREFO_PJ WHERE DMCOPJ_ETAT_INFOGREFFE='Nouvelle'") == 1, "AMENDED : même demande, reçu retiré et nouvelle pièce " + erreur);
+        exiger(erreur == "" && await Nombre("jeu.MessageFormaliteV2 WHERE MAJFO_NUM_ORDRE=2 AND MAJFO_SENS='E'") == 1 &&
+            await Nombre("jeu.DemandeV2") == 3 && await Nombre("jeu.PieceDepotV2 WHERE DMCOPJ_SUPPRIME=1") == 1 &&
+            await Nombre("jeu.PieceDepotV2 WHERE DMCOPJ_ETAT_INFOGREFFE='Nouvelle'") == 1, "AMENDED : même demande, reçu retiré et nouvelle pièce " + erreur);
         await File.WriteAllBytesAsync(Path.Combine(maj, "3801_MAJ_501.zip"), correction);
-        exiger((await Passage()).Contains("déjà reçu") && await Nombre("v2.DEMAT_MAJFO") == 1, "Même régularisation ignorée au second dépôt");
+        exiger((await Passage()).Contains("déjà reçu") && await Nombre("jeu.MessageFormaliteV2") == 1, "Même régularisation ignorée au second dépôt");
         await Sql(edi, "UPDATE edi.FluxEntrant SET Etat=1 WHERE CodeEdi='INPI_FORMA_MAJ'");
-        exiger(await Passage() == "" && await Nombre("v2.DEMAT_MAJFO") == 1 && !await InpiFormalites.EnAttenteAsync(communeSql, Greffe, default),
+        exiger(await Passage() == "" && await Nombre("jeu.MessageFormaliteV2") == 1 && !await InpiFormalites.EnAttenteAsync(communeSql, Greffe, default),
             "Interruption entre les deux bases : aucun doublon ni flux en attente au redémarrage");
         await ArchivesFormalitesAsync(cn, edi, communeSql, Passage, oracle, exiger);
         exiger((int)(await Scalaire(edi, "SELECT COUNT(*) FROM edi.FluxSortant"))! == 0, "Aucune réponse INPI produite");
@@ -312,9 +312,9 @@ internal static partial class BancDemat
                 SELECT d.DMND_CODE_PROSS procRcs, d.DMND_NOM nom, d.DMND_ETAT_DEMANDE etat, a.AFFRE_INPI_MONTANT_TTC montant,
                     l.DMTLCF_NUMERO_NATIONAL_INPI [national], l.DMTLCF_CODE_EMETTEUR emetteur, l.DMTLCF_NUM_LIAISON_EMETTEUR liaison,
                     l.DMTLCF_ID_FLUENT flux, p.DMCOPJ_ID_INPI id, p.DMCOPJ_NUM_ORDRE rang, p.DMCOPJ_TYPE_PJ_CREFO genre
-                FROM v2.DEMAT_LIASSE_CFE l JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND=l.DMTLCF_ID_DMND
+                FROM jeu.LiasseRecueV2 l JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND=l.DMTLCF_ID_DMND
                 JOIN jeu.AffaireV2 a ON a.AFFRE_ID_AFFRE=d.DMND_ID_AFFRE
-                JOIN v2.DEMAT_CREFO_PJ p ON p.DMCOPJ_ID_DMTLCF=l.DMTLCF_ID_DMTLCF
+                JOIN jeu.PieceDepotV2 p ON p.DMCOPJ_ID_DMTLCF=l.DMTLCF_ID_DMTLCF
                 WHERE l.DMTLCF_NUM_CREFO='{req}' ORDER BY p.DMCOPJ_INDICE
                 """);
             static bool Egal(object? a, object? b) => a?.ToString()?.TrimEnd() == b?.ToString()?.TrimEnd();

@@ -4,20 +4,7 @@
 -- ceux de PROC_POOLEDITION.sql, joue avant lui (ordre alphabetique) -- dossiers 200401 « EDITION ALPHA SARL » (2020B40401)
 -- et 200402 « EDITION BETA SAS » (2020B40402), demande 200421 (dossier 200401). Ses actions (rcs.Action) n'ont
 -- ni depot ni demande qui les vise ; ses procedures collectives n'ont pas de dossier (PRCLL_ID_DSRCS NULL).
--- Les tables V2 lues, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026), colonnes lues.
-IF OBJECT_ID(N'v2.ETAT_DEMAT_NOTIF') IS NULL
-    CREATE TABLE v2.ETAT_DEMAT_NOTIF (R_ETATDEMATN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_ETATDEMATN_LIBELLE_ECRAN varchar(128) NOT NULL);
-IF OBJECT_ID(N'v2.DEMAT_NOTIF') IS NULL
-    CREATE TABLE v2.DEMAT_NOTIF (DMTNTF_ID_DMTNTF int NOT NULL PRIMARY KEY, DMTNTF_DATE_CREATION datetime NOT NULL,
-        DMTNTF_ETAT_TRAITEMENT varchar(2) NULL, DMTNTF_DATE_RECEPTION_AT datetime NULL, DMTNTF_NUM_GESTION varchar(10) NULL,
-        DMTNTF_ID_DMND int NULL, DMTNTF_CODE_GREFFE_EMETTEUR varchar(4) NULL, DMTNTF_TYPE_NOTIF varchar(5) NULL);
 -- jeu.ProcedureCollectiveV2 est creee par le banc (Program.cs, section 1b), identifiant en IDENTITY : meme forme ici.
-
--- Les etats, libelles de RIG_DEV.
-INSERT INTO v2.ETAT_DEMAT_NOTIF (R_ETATDEMATN_VALEUR, R_ETATDEMATN_LIBELLE_ECRAN)
-SELECT v.c, v.l FROM (VALUES ('1', 'En Attente'), ('2', 'Traité Greffe'), ('3', 'Envoyé'), ('4', 'Réceptionné'), ('8', 'Erreur envoi'),
-    ('9', 'Rejet Docapost')) AS v (c, l)
-WHERE NOT EXISTS (SELECT 1 FROM v2.ETAT_DEMAT_NOTIF AS t WHERE t.R_ETATDEMATN_VALEUR = v.c);
 
 -- Les actions qui portent les notifications RCS (code processus hors de ceux des autres lecteurs du banc).
 SET IDENTITY_INSERT rcs.Action ON;
@@ -73,7 +60,7 @@ INSERT INTO jeu.NotificationJudiciaireV2 (NTFJUDXML_ID_NTFJUDXML, NTFJUDXML_ID_P
     (1400205, 1400212, NULL, 1400221, '3402', 'PCL', '2', DATEADD(DAY, -40, @aujourdhui), NULL, NULL, NULL);
 
 -- Recues. La date filtree et l'ordre : la creation (« reception » dans la V2), croissante.
-INSERT INTO v2.DEMAT_NOTIF (DMTNTF_ID_DMTNTF, DMTNTF_DATE_CREATION, DMTNTF_ETAT_TRAITEMENT, DMTNTF_DATE_RECEPTION_AT, DMTNTF_NUM_GESTION,
+INSERT INTO jeu.NotificationRecueV2 (DMTNTF_ID_DMTNTF, DMTNTF_DATE_CREATION, DMTNTF_ETAT_TRAITEMENT, DMTNTF_DATE_RECEPTION_AT, DMTNTF_NUM_GESTION,
     DMTNTF_ID_DMND, DMTNTF_CODE_GREFFE_EMETTEUR, DMTNTF_TYPE_NOTIF) VALUES
     -- en attente, liee a une demande : le dossier de la demande, son numero de gestion l'emporte sur celui de la notification
     (1400301, DATEADD(HOUR, -40, @aujourdhui), '1', DATEADD(HOUR, -41, @aujourdhui), '1999B00001', 200421, '6901', 'RCS'),

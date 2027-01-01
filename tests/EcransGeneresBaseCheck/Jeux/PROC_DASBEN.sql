@@ -110,16 +110,11 @@ WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS x WHERE x.PRMED_CODE = v
 
 -- La reprise dematerialisee : la demande DASBEN qualifiee D1515100224 que le flux ACIS a posee sur le non-inscrit GAMMA, avec son
 -- DEMAT_DAS non traite (types de RIG_DEV ; PROC_GINPI.sql et PROC_INPIPAY.sql, joues apres, creent la table a leur forme si elle manque).
-IF OBJECT_ID(N'v2.DEMAT_DAS') IS NULL
-    CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_NUMERO_NATIONAL_INPI varchar(50) NULL);
-IF COL_LENGTH('v2.DEMAT_DAS', 'DMTDAS_DATE_CREATION') IS NULL ALTER TABLE v2.DEMAT_DAS ADD DMTDAS_DATE_CREATION datetime NULL;
-IF COL_LENGTH('v2.DEMAT_DAS', 'DMTDAS_ETAT_TRAITEMENT') IS NULL ALTER TABLE v2.DEMAT_DAS ADD DMTDAS_ETAT_TRAITEMENT varchar(2) NULL;
-IF COL_LENGTH('v2.DEMAT_DAS', 'DMTDAS_CODE_EMETTEUR') IS NULL ALTER TABLE v2.DEMAT_DAS ADD DMTDAS_CODE_EMETTEUR varchar(20) NULL;
 EXEC sp_executesql N'
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, Nom, NumeroIndicatif,
     IdDossier, IdNonInscrit, IdAction) VALUES
     (1510224, ''D1515100224'', ''Q'', ''DASBEN'', 0, ''DASBEN NI GAMMA SAS'', ''NI15212'', NULL, 1510212, NULL);
-INSERT INTO v2.DEMAT_DAS (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND, DMTDAS_DATE_CREATION, DMTDAS_ETAT_TRAITEMENT, DMTDAS_CODE_EMETTEUR)
+INSERT INTO jeu.ActesRecusV2 (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND, DMTDAS_DATE_CREATION, DMTDAS_ETAT_TRAITEMENT, DMTDAS_CODE_EMETTEUR)
 VALUES (1510271, 1510224, CAST(@aujourdhui AS date), ''1'', ''G7501'');', N'@aujourdhui datetime', @aujourdhui;
 -- ============================================================ LES FRAIS D'UN REFUS ET D'UNE RECLAMATION DU DBE (lot 47 du plan-0b5d53ce, 11/12/2026)
 -- FacturationV2.ArticlesDasbenAsync (PROC_DASBEN.cs:856-915) : les reglages de RIG_DEV (lus le 11/12/2026 sur la copie de dev et la copie

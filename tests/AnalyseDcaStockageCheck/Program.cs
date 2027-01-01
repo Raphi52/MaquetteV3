@@ -27,7 +27,7 @@ using RigV3.Serveur.Socle.Greffes;
 //   1. la migration SOC-026 : jouee sur une base jetable apres SOC-025, ses gardes (une seule analyse en cours par flux, etat Finie avec
 //      synthese, Impossible avec raison, JSON valide, un seul avis qui fait foi par controle) ; puis jouee sur la copie de dev, sans table v2,
 //      ELLE SEULE : une autre migration en attente sur la copie partagee arrete le banc sans rien y jouer (MigrationCopieDevAsync) ;
-//   2. l'empreinte de la ligne v2.DEMAT_DCA (base jetable, copie de la ligne 89220) : la meme d'une base a l'autre, inchangee par les colonnes
+//   2. l'empreinte de la ligne edi.ComptesRecus (base jetable, copie de la ligne 89220) : la meme d'une base a l'autre, inchangee par les colonnes
 //      de suivi de RIG v2, changee par ce que le flux declare -> analyse perimee ; partage injoignable -> « on ne sait pas » ;
 //   3. les routes, sur un dossier de pieces de TRAVAIL (copie locale des pieces de 89220 : le partage n'est jamais ecrit) : 400 (absent, non
 //      numerique, negatif, nul), 404 flux inconnu, rien d'ecrit ; double lancement (sequentiel et 5 demandes simultanees) = une seule ligne ;
@@ -88,7 +88,7 @@ internal static class Programme
             return 1;
         }
         var v2Avant = await InstantaneV2Async(dev);
-        Console.WriteLine($"v2.* avant : {v2Avant.Count} tables, {v2Avant.Values.Sum(v => v.Lignes)} lignes");
+        Console.WriteLine($"v2.* et edi.* avant : {v2Avant.Count} tables, {v2Avant.Values.Sum(v => v.Lignes)} lignes");
 
         var agent = await AgentDuBancAsync(dev);
         Console.WriteLine($"Agent du banc : {agent} (l'agent de l'utilisateur, {dev.Compte}, n'est pas employé)");
@@ -107,14 +107,13 @@ internal static class Programme
             catch (IOException e) { Console.WriteLine($"(dossier de travail {travail} non retiré : {e.Message})"); }
         }
 
-        Titre("v2.* inchangé (copie de dev)");
+        Titre("v2.* et edi.* inchangés (copie de dev)");
         var v2Apres = await InstantaneV2Async(dev);
         var changees = v2Avant.Keys.Union(v2Apres.Keys)
             .Where(t => !v2Avant.TryGetValue(t, out var a) || !v2Apres.TryGetValue(t, out var b) || a != b).ToList();
-        Console.WriteLine($"v2.* avant : {v2Avant.Count} tables, {v2Avant.Values.Sum(v => v.Lignes)} lignes ; après : {v2Apres.Count} tables, {v2Apres.Values.Sum(v => v.Lignes)} lignes");
-        Console.WriteLine($"v2.DEMAT_DCA : {v2Avant.GetValueOrDefault("DEMAT_DCA").Lignes} lignes avant, {v2Apres.GetValueOrDefault("DEMAT_DCA").Lignes} après");
+        Console.WriteLine($"v2.* et edi.* avant : {v2Avant.Count} tables, {v2Avant.Values.Sum(v => v.Lignes)} lignes ; après : {v2Apres.Count} tables, {v2Apres.Values.Sum(v => v.Lignes)} lignes");
         Exiger(v2Avant.Count > 100 && changees.Count == 0,
-            $"aucune table v2.* n'a bougé : {v2Avant.Count} tables, même nombre de lignes et même somme de contrôle avant / après{(changees.Count == 0 ? "" : " -- CHANGÉES : " + string.Join(", ", changees.Take(10)))}");
+            $"aucune table v2.* ni edi.* n'a bougé : {v2Avant.Count} tables, même nombre de lignes et même somme de contrôle avant / après{(changees.Count == 0 ? "" : " -- CHANGÉES : " + string.Join(", ", changees.Take(10)))}");
 
         if (reelle is { } r)
         {
@@ -168,9 +167,10 @@ internal static class Programme
             Exiger(await Valeur<int>(jetable.Connexion, "SELECT COUNT(*) FROM soc.AvisAnalyseDepot WHERE IdAnalyse = 3;") == 2,
                    "jumeau : l'avis précédent marqué remplacé, le nouveau est accepté et l'ancien reste");
 
-            Titre("empreinte de la ligne v2.DEMAT_DCA (copie de la ligne 89220 dans la base jetable)");
-            await Executer(jetable.Connexion, "IF SCHEMA_ID('v2') IS NULL EXEC('CREATE SCHEMA v2');");
-            await Executer(jetable.Connexion, $"SELECT * INTO v2.DEMAT_DCA FROM [{dev.BaseV3}].v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA = {FluxReel};");
+            Titre("empreinte de la ligne edi.ComptesRecus (copie de la ligne 89220 dans la base jetable)");
+            // La vue, remplacée par une table : le banc change la ligne copiée sans monter le dépôt et ses contenus.
+            await Executer(jetable.Connexion, "DROP VIEW edi.ComptesRecus;");
+            await Executer(jetable.Connexion, $"SELECT * INTO edi.ComptesRecus FROM [{dev.BaseV3}].edi.ComptesRecus WHERE Id = {FluxReel};");
             static async Task<string?> Empreinte(string chaine, int idFlux = FluxReel)
             {
                 await using var cn = new SqlConnection(chaine);
@@ -180,19 +180,19 @@ internal static class Programme
             var deLaCopie = await Empreinte(dev.Base(dev.BaseV3));
             var initiale = await Empreinte(jetable.Connexion);
             Exiger(initiale is { Length: 64 } && initiale == deLaCopie, $"la même ligne donne la même empreinte d'une base à l'autre ({initiale?[..12]}…)");
-            await Executer(jetable.Connexion, $"UPDATE v2.DEMAT_DCA SET DMTDCA_ETAT_TRAITEMENT = '9', DMTDCA_JSON_IA = '{{}}', DMTDCA_DATE_TRAITEMENT_IA = SYSDATETIME() WHERE DMTDCA_ID_DMTDCA = {FluxReel};");
+            await Executer(jetable.Connexion, $"UPDATE edi.ComptesRecus SET Etat = '9', Analyse = '{{}}', AnalyseLe = SYSDATETIME() WHERE Id = {FluxReel};");
             Exiger(await Empreinte(jetable.Connexion) == initiale,
                    "les colonnes de suivi de RIG v2 (état de traitement, JSON et date de son IA) ne changent pas l'empreinte : valider ne périme pas");
-            await Executer(jetable.Connexion, $"UPDATE v2.DEMAT_DCA SET DMTDCA_RAISON_SOCIALE = 'SOCIETE CORRIGEE PAR LE BANC' WHERE DMTDCA_ID_DMTDCA = {FluxReel};");
+            await Executer(jetable.Connexion, $"UPDATE edi.ComptesRecus SET RaisonSociale = 'SOCIETE CORRIGEE PAR LE BANC' WHERE Id = {FluxReel};");
             var corrigee = await Empreinte(jetable.Connexion);
             var (pieces, _) = StockageAnalyses.EtatDesPieces(new OptionsPieces { Racine = Path.GetTempPath() }, "banc", FluxReel);
             var analyse = new AnalyseStockee(1, FluxReel, MoteurAnalyse.Version, initiale!, pieces, "Finie", null, "AReviser", null, "[]", "banc", DateTime.Now, DateTime.Now);
             var (perimee, raison) = StockageAnalyses.Peremption(analyse, new EtatDuFlux(corrigee!, pieces, null), null);
-            Exiger(corrigee != initiale && perimee == true && raison!.Contains("v2.DEMAT_DCA", StringComparison.Ordinal),
+            Exiger(corrigee != initiale && perimee == true && raison!.Contains("edi.ComptesRecus", StringComparison.Ordinal),
                    $"ce que le flux déclare a changé (raison sociale) : nouvelle empreinte, analyse périmée (« {raison} »)");
             var (aJour, _) = StockageAnalyses.Peremption(analyse, new EtatDuFlux(initiale!, pieces, null), null);
             Exiger(aJour == false, "jumeau : la même empreinte de ligne et de pièces = analyse à jour");
-            Exiger(await Empreinte(jetable.Connexion, FluxInconnu) is null, "un flux absent de v2.DEMAT_DCA n'a pas d'empreinte (la route rend 404)");
+            Exiger(await Empreinte(jetable.Connexion, FluxInconnu) is null, "un flux absent de edi.ComptesRecus n'a pas d'empreinte (la route rend 404)");
             var injoignable = StockageAnalyses.EtatDesPieces(new OptionsPieces { Racine = Path.Combine(Path.GetTempPath(), $"partage-absent-{Guid.NewGuid():N}") }, "3801", FluxReel);
             var (inconnu, pourquoi) = StockageAnalyses.Peremption(analyse, new EtatDuFlux(initiale!, injoignable.Empreinte, injoignable.NonVerifiees), null);
             Exiger(inconnu is null && pourquoi!.Contains("partage injoignable", StringComparison.Ordinal),
@@ -249,7 +249,7 @@ internal static class Programme
 
     private static async Task RoutesSurPiecesDeTravailAsync(DonneesDev dev, string agent, string travail, HashSet<int> essais)
     {
-        FluxEnPanne = await Valeur<int>(dev.Base(dev.BaseV3), $"SELECT TOP (1) DMTDCA_ID_DMTDCA FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA NOT IN ({FluxReel}, {FluxSansPieces}) ORDER BY 1 DESC;");
+        FluxEnPanne = await Valeur<int>(dev.Base(dev.BaseV3), $"SELECT TOP (1) Id FROM edi.ComptesRecus WHERE Id NOT IN ({FluxReel}, {FluxSansPieces}) ORDER BY 1 DESC;");
         Titre("routes sur un dossier de pièces de travail (copie locale des pièces du flux 89220)");
         var partage = OptionsPieces.Lire(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -304,7 +304,7 @@ internal static class Programme
                 Exiger(code == HttpStatusCode.BadRequest && Motif(corps).Contains(attendu, StringComparison.Ordinal),
                        $"{verbe} {Route(flux)} : 400 « {Motif(corps)} »");
             }
-        Exiger(await Valeur<int>(baseV3, $"SELECT COUNT(*) FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA = {FluxInconnu};") == 0, $"le flux {FluxInconnu} n'existe pas dans la copie");
+        Exiger(await Valeur<int>(baseV3, $"SELECT COUNT(*) FROM edi.ComptesRecus WHERE Id = {FluxInconnu};") == 0, $"le flux {FluxInconnu} n'existe pas dans la copie");
         foreach (var verbe in new[] { HttpMethod.Post, HttpMethod.Get })
         {
             var (code, corps) = await Appeler(h, verbe, Route(FluxInconnu.ToString(CultureInfo.InvariantCulture)));
@@ -526,7 +526,7 @@ internal static class Programme
         Exiger(parNumero.Code == HttpStatusCode.OK && lu?.NumeroGestion == DossierReel && f is { IdDemande: 7080016, EtatDemande: "V", Cloture: "2025-12-31" }
                && f.Origine.StartsWith("INPI", StringComparison.Ordinal),
                $"dossier {DossierReel} : {(int)parNumero.Code}, {lu?.Flux.Count} flux, dont {FluxReel} (demande {f?.IdDemande}, état {f?.EtatDemande}, {f?.Origine}, "
-               + $"clôture {f?.Cloture} lue dans le JSON INPI : la colonne DMTDCA_DATE_CLOTURE d'un flux INPI est vide)");
+               + $"clôture {f?.Cloture} lue dans le JSON INPI : la colonne DateCloture d'un flux INPI est vide)");
         var parSiren = await Appeler(h, HttpMethod.Get, RoutesAnalyseDepots.PourDossier(greffe, SirenReel));
         Exiger(parSiren.Code == HttpStatusCode.OK && Lu(parSiren)?.NumeroGestion == DossierReel && Lu(parSiren)!.Flux.Any(x => x.IdFlux == FluxReel),
                $"SIREN {SirenReel} : {(int)parSiren.Code}, le dernier dossier de ce SIREN ({Lu(parSiren)?.NumeroGestion}) et le même flux {FluxReel}");
@@ -623,7 +623,7 @@ internal static class Programme
 
     private static async Task<Dictionary<string, (long Lignes, int? Somme)>> InstantaneV2Async(DonneesDev dev)
     {
-        var tables = (await Lignes(dev.Base(dev.BaseV3), "SELECT name FROM sys.tables WHERE schema_id = SCHEMA_ID('v2') ORDER BY name;")).Select(l => (string)l[0]!).ToList();
+        var tables = (await Lignes(dev.Base(dev.BaseV3), "SELECT SCHEMA_NAME(schema_id) + '.' + name FROM sys.tables WHERE SCHEMA_NAME(schema_id) IN ('v2', 'edi') ORDER BY 1;")).Select(l => (string)l[0]!).ToList();
         var etat = new Dictionary<string, (long, int?)>(StringComparer.OrdinalIgnoreCase);
         await using var cn = new SqlConnection(dev.Base(dev.BaseV3));
         await cn.OpenAsync();
@@ -631,7 +631,7 @@ internal static class Programme
         {
             try
             {
-                await using var cmd = new SqlCommand($"SELECT COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM v2.[{t.Replace("]", "]]")}];", cn) { CommandTimeout = 120 };
+                await using var cmd = new SqlCommand($"SELECT COUNT_BIG(*), CHECKSUM_AGG(BINARY_CHECKSUM(*)) FROM {t};", cn) { CommandTimeout = 120 };
                 await using var r = await cmd.ExecuteReaderAsync();
                 await r.ReadAsync();
                 etat[t] = (r.GetInt64(0), r.IsDBNull(1) ? null : r.GetInt32(1));
@@ -639,7 +639,7 @@ internal static class Programme
             catch (SqlException)
             {
                 // Une table sans colonne comparable (BINARY_CHECKSUM) : son nombre de lignes seul.
-                await using var cmd = new SqlCommand($"SELECT COUNT_BIG(*) FROM v2.[{t.Replace("]", "]]")}];", cn) { CommandTimeout = 120 };
+                await using var cmd = new SqlCommand($"SELECT COUNT_BIG(*) FROM {t};", cn) { CommandTimeout = 120 };
                 etat[t] = ((long)(await cmd.ExecuteScalarAsync())!, null);
             }
         }

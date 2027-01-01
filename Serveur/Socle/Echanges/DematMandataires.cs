@@ -127,7 +127,7 @@ public static class DematMandataires
     {
         var d = Lire(flux.Flux!);
         var docId = T(d, "docId")!;
-        await using (var r = await g.LireAsync("SELECT TOP (1) CFECAJ_ID_CFECAJ FROM v2.DEMAT_CFEC_AJMJ WITH (UPDLOCK, HOLDLOCK) WHERE CFECAJ_ID_DOC_COFFRE = @i", ct, new SqlParameter("@i", docId)))
+        await using (var r = await g.LireAsync("SELECT TOP (1) Id FROM edi.DepotMandataire WITH (UPDLOCK, HOLDLOCK) WHERE NumeroExterne = @i", ct, new SqlParameter("@i", docId)))
             if (await r.ReadAsync(ct)) throw new InvalidDataException($"Impossible d'intégrer le document AJMJ car il existe déjà un enregistrement pour le document d'id coffre {docId} (id RIG {r.GetInt32(0)}).");
         var piece = flux.Pieces.SingleOrDefault() ?? throw new InvalidDataException("Impossible de traiter le flux car il n'y a pas de pièce jointe");
         var (nom, contenu) = (T(d, "nom") ?? "", piece.Contenu);
@@ -149,11 +149,11 @@ public static class DematMandataires
                 NomAgent = ISNULL((SELECT TOP (1) Nom FROM soc.Compte WHERE CompteWindows = @agent ORDER BY Id), @agent) WHERE Id = @id;
             """, ct, new SqlParameter("@agent", DematComptesAnnuels.AgentEdi), new SqlParameter("@affaire", demande.IdAffaire), new SqlParameter("@id", demande.Id), new SqlParameter("@numero", affaire ?? ""),
             new SqlParameter("@nom", $"{affaire} réception dépôt coffre : {nom}, {Meta(d, "NOM_AFF")}"));
-        var id = await g.InsererAsync("v2.DEMAT_CFEC_AJMJ", "CFECAJ_ID_CFECAJ", new Dictionary<string, object?>
+        var id = await g.InsererAsync("edi.DepotMandataire", "Id", new Dictionary<string, object?>
         {
-            ["CFECAJ_DATE_CREATION"] = g.Maintenant, ["CFECAJ_DEMAT_ETAT"] = "1", ["CFECAJ_ID_DOC_COFFRE"] = docId, ["CFECAJ_NOM_DOCUMENT"] = nom, ["CFECAJ_DATE_DEPOT"] = deposeLe,
-            ["CFECAJ_NOM_DEPOSANT"] = T(d, "userTag"), ["CFECAJ_COFFRE_DEPOSANT"] = T(d, "nomCoffreEmetteur"), ["CFECAJ_NUMERO_AFF"] = affaire, ["CFECAJ_NUM_SIREN"] = siren, ["CFECAJ_TYPE_DOC"] = Meta(d, "TYPE_DOC"),
-            ["CFECAJ_NOM_AFF"] = Meta(d, "NOM_AFF"), ["CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT"] = type, ["CFECAJ_NUM_AFF_DEPOSANT"] = numeroDeposant, ["CFECAJ_ID_DMND"] = demande.Id, ["CFECAJ_GUID_VIDIGED"] = guid.ToString("D")
+            ["RecuLe"] = g.Maintenant, ["Etat"] = "1", ["NumeroExterne"] = docId, ["NomFichier"] = nom, ["DeposeLe"] = deposeLe,
+            ["NomDeposant"] = T(d, "userTag"), ["CoffreDeposant"] = T(d, "nomCoffreEmetteur"), ["NumeroAffaire"] = affaire, ["Siren"] = siren, ["TypeDocument"] = Meta(d, "TYPE_DOC"),
+            ["NomAffaire"] = Meta(d, "NOM_AFF"), ["TypeDepot"] = type, ["NumeroAffaireDeposant"] = numeroDeposant, ["IdDemande"] = demande.Id, ["GuidPiece"] = guid.ToString("D")
         }, ct);
         var reference = $"{demande.Numero}, {flux.Reference}{(type is null ? "" : ", type : " + type)}{(numeroDeposant is null ? "" : ", n°aff déposant : " + numeroDeposant)}";
         return (id, FluxEntrants.Couper(reference, FluxEntrants.LongueurReference));

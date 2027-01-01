@@ -14,30 +14,16 @@ namespace RigV3.Serveur.Socle.References;
 /// RigDatabase\dbo\Stored Procedures, sur le fichier des communes de La Poste) ; la saisie d'identite, RIG\DLL\Processus\PROC_BE\OPE_IDENTITE.cs
 /// (DoVerifier, :69-95) ; les listes des tables de reference, PROC_GTABREF\Model\FactoryHelper.cs (TEXTE_REQUETE_VALEUR, :4-9).
 /// LA BASE V3 (lot 40, 22/12/2026) : les listes communes et les communes au modele cible (ref.Civilite... ref.Commune, REF-002_modele-cible.sql,
-/// remplies par l'import) ; les etats de PC et les types de depot AJMJ, sans table neuve, dans le schema v2 (<see cref="CatalogueReferences"/>).
+/// remplies par l'import), les etats de PC (pcol.EtatProcedure) et les types de depot AJMJ (edi.TypeDepotMandataire) ; <see cref="CatalogueReferences"/>.
 /// </summary>
 public static class ReferencesCommunes
 {
-    /// <summary>Les colonnes de la table <paramref name="source"/>, nommee avec son schema (vide : la table n'est pas dans la base du greffe).</summary>
-    internal static async Task<HashSet<string>> ColonnesAsync(SqlConnection cn, SqlTransaction? tx, string source, CancellationToken ct)
-    {
-        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var cmd = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(@t)", cn, tx);
-        cmd.Parameters.AddWithValue("@t", source);
-        await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
-        return colonnes;
-    }
-
     /// <summary>
-    /// La liste est-elle reprise dans la base du greffe ? Une liste de codes de ref (sa table, creee par REF-002, est dans toute base V3) : si
-    /// l'import y a mis ses valeurs. Une table du schema v2 (recopiee telle quelle) : si elle est dans la base.
+    /// La liste est-elle reprise dans la base du greffe ? Sa table est dans toute base V3 : elle l'est si l'import y a mis ses valeurs.
     /// </summary>
     internal static async Task<bool> RepriseAsync(SqlConnection cn, SqlTransaction? tx, ListeRef l, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand(l.EstRef ? $"SELECT CASE WHEN EXISTS (SELECT 1 FROM {l.Source}) THEN 1 ELSE 0 END"
-                                                      : "SELECT CASE WHEN OBJECT_ID(@t, N'U') IS NULL THEN 0 ELSE 1 END", cn, tx);
-        cmd.Parameters.AddWithValue("@t", l.Source);
+        await using var cmd = new SqlCommand($"SELECT CASE WHEN EXISTS (SELECT 1 FROM {l.Source}) THEN 1 ELSE 0 END", cn, tx);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 1;
     }
 
@@ -66,19 +52,16 @@ public static class ReferencesCommunes
                                                         CancellationToken ct, string? code = null)
     {
         if (CatalogueReferences.Trouver(liste) is not { } l) return new ListeReference(liste, "", [], CatalogueReferences.Inconnue(liste));
-        // Une table du schema v2 a les colonnes de la base de son greffe ; une liste de ref, toutes celles que le catalogue nomme (REF-002).
-        var colonnes = l.EstRef ? null : await ColonnesAsync(cn, tx, l.Source, ct);
-        if (colonnes is { Count: 0 }) return new ListeReference(l.Nom, l.Libelle, [], CatalogueReferences.NonReprise(l));
-        string Ou(string? c) => c is not null && (colonnes is null || colonnes.Contains(c)) ? c : "NULL";
-        var statistiques = l.Nom == ListesReference.EtatsPc ? Ou("RegimeStatistique") : "NULL";
+        static string Ou(string? c) => c ?? "NULL";
+        var statistiques = l.Nom == ListesReference.EtatsPc ? "RegimeStatistique" : "NULL";
         var filtre = new List<string>();
-        if (!avecNonSaisissables) filtre.Add($"{l.Saisie} = 1");
-        if (code is not null) filtre.Add($"{l.Valeur} = @code");
+        if (!avecNonSaisissables) filtre.Add("EstActif = 1");
+        if (code is not null) filtre.Add("Code = @code");
         var sql = $"""
-            SELECT {l.Valeur}, ISNULL({l.LibelleEcran}, ''), CONVERT(bit, ISNULL({l.Saisie}, 0)), {Ou(l.Abrege)}, {Ou(l.Simplifie)}, {Ou(l.Developpe)},
+            SELECT Code, ISNULL(Libelle, ''), EstActif, {Ou(l.Abrege)}, {Ou(l.Simplifie)}, {Ou(l.Developpe)},
                    {Ou(l.Majuscule)}, {statistiques}
             FROM {l.Source} {(filtre.Count > 0 ? "WHERE " + string.Join(" AND ", filtre) : "")}
-            ORDER BY {(avecNonSaisissables ? l.Valeur : l.LibelleEcran)}
+            ORDER BY {(avecNonSaisissables ? "Code" : "Libelle")}
             """;
         var valeurs = new List<ValeurReference>();
         await using (var cmd = new SqlCommand(sql, cn, tx))
@@ -96,8 +79,8 @@ public static class ReferencesCommunes
                 });
             }
         }
-        // Rien de lu dans une liste de ref : vide, l'import ne l'a pas reprise ; sinon, aucune valeur ne repond (saisie seule, code absent).
-        if (valeurs.Count == 0 && l.EstRef && !await RepriseAsync(cn, tx, l, ct))
+        // Rien de lu : vide, l'import ne l'a pas reprise ; sinon, aucune valeur ne repond (saisie seule, code absent).
+        if (valeurs.Count == 0 && !await RepriseAsync(cn, tx, l, ct))
             return new ListeReference(l.Nom, l.Libelle, [], CatalogueReferences.NonReprise(l));
         if (!string.IsNullOrWhiteSpace(texte))
         {
@@ -124,7 +107,7 @@ public static class ReferencesCommunes
             var (repris, valeurs, saisissables) = (await RepriseAsync(cn, null, l, ct), 0, 0);
             if (repris)
             {
-                await using var cmd = new SqlCommand($"SELECT COUNT(*), ISNULL(SUM(CASE WHEN {l.Saisie} = 1 THEN 1 ELSE 0 END), 0) FROM {l.Source}", cn);
+                await using var cmd = new SqlCommand($"SELECT COUNT(*), ISNULL(SUM(CASE WHEN EstActif = 1 THEN 1 ELSE 0 END), 0) FROM {l.Source}", cn);
                 await using var r = await cmd.ExecuteReaderAsync(ct);
                 await r.ReadAsync(ct);
                 (valeurs, saisissables) = (r.GetInt32(0), r.GetInt32(1));

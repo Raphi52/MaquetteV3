@@ -20,7 +20,7 @@ using RigV3.Serveur.Socle.Greffes;
 //     des cinq exercices, inventaire, rapport du commissaire), un PJ_232 dont une page est blanche (scan) et une autre ne porte que le tampon
 //     DocuSign, un scan PJ_103, une declaration de confidentialite (dont la ligne « Annexe 1-5 a l'article A.123-61-1 » n'est PAS une annexe),
 //     un document de synthese qui liste « Compte de resultat », une piece retiree (REMOVED-), un « 1-Bilan Complet.pdf » declare dans
-//     v2.DEMAT_DCA, un rapport du commissaire qui joint le bilan, les pieces de publication simplifiee, des formulaires 2050 / 2051 au titre
+//     edi.ComptesRecus, un rapport du commissaire qui joint le bilan, les pieces de publication simplifiee, des formulaires 2050 / 2051 au titre
 //     dessine, une annexe seule nommee PJ_232 (« Frais d'etablissement » n'y prouve pas le bilan), un PDF CORROMPU, un PDF TRONQUE, un
 //     fichier NON PDF, une piece dans un sous-dossier et un Thumbs.db (qui n'est pas une piece) ;
 //   - flux 102 : un dossier qui ne contient qu'un Thumbs.db (vide) ; flux 106 : un dossier vide ; flux 103 : absent ; greffe 0000 : absent ;
@@ -94,9 +94,9 @@ internal static class Programme
         return Echecs.Count == 0 ? 0 : 1;
     }
 
-    /// <summary>Les noms que v2.DEMAT_DCA declare pour un flux d'essai (ce que FichiersDeclaresAsync lirait en base).</summary>
+    /// <summary>Les noms que edi.ComptesRecus declare pour un flux d'essai (ce que FichiersDeclaresAsync lirait en base).</summary>
     private static IReadOnlyList<FichierDeclare> Declares(int id) => id == 101
-        ? [new FichierDeclare("DMTDCA_NOM_FICHIER", "1-Bilan Complet.pdf"), new FichierDeclare("DMTDCA_NOM_FICHIER_BORDEREAU_MANDATAIRE", "2-Document de synthèse.pdf")]
+        ? [new FichierDeclare("NomFichier", "1-Bilan Complet.pdf"), new FichierDeclare("FichierBordereauMandataire", "2-Document de synthèse.pdf")]
         : [];
 
     /// <summary>Lit un flux ; une exception est un echec (le contrat : jamais d'exception).</summary>
@@ -362,9 +362,9 @@ internal static class Programme
         Douteux(f, "REMOVED-PJ_102-1006-bilan_actif_passif.pdf", "pièce retirée du dépôt (préfixe REMOVED-)", BA, BP);
         Exiger(Piece(f, "REMOVED-PJ_102-1006-bilan_actif_passif.pdf")?.Reperages.Any(r => r.Nature == BA && r.Page == 1 && r.Phrase == "Bilan Actif") == true,
                "pièce retirée : le titre lu est gardé (page et phrase), avec son doute");
-        // Le fichier assemble par RIG v2, declare dans DMTDCA_NOM_FICHIER : il peut tout porter ; ce que le texte ne montre pas reste un doute.
+        // Le fichier assemble par RIG v2, declare dans NomFichier : il peut tout porter ; ce que le texte ne montre pas reste un doute.
         Surs(f, "1-Bilan Complet.pdf", (BA, 1), (AF, 3));
-        Douteux(f, "1-Bilan Complet.pdf", "v2.DEMAT_DCA.DMTDCA_NOM_FICHIER", BP, CR, AN);
+        Douteux(f, "1-Bilan Complet.pdf", "edi.ComptesRecus.NomFichier", BP, CR, AN);
         // Le rapport du commissaire qui joint le bilan : le bilan y est un doute.
         Surs(f, "PJ_235-1010-rapport_cac.pdf", (CAC, 1));
         Douteux(f, "PJ_235-1010-rapport_cac.pdf", "le nom annonce : code PJ_235", BA);
@@ -394,8 +394,8 @@ internal static class Programme
         Exiger(ClassementPieces.AnnonceDuNom("PJ_232-422669146-bilan_compte_de_resultat_et_annexes.pdf", []) is { Origine: "code PJ_232" } a232
                && a232.Natures.SequenceEqual([BA, BP, CR, AN]), "l'exemple réel PJ_232-422669146-... annonce bilan actif, passif, compte de résultat et annexes");
         Exiger(ClassementPieces.AnnonceDuNom("NEW-PJ_236-1-pv.pdf", []) is { Retiree: false } n236 && n236.Natures.SequenceEqual([AF]), "NEW-PJ_236 : le code est lu malgré le préfixe NEW-");
-        Exiger(ClassementPieces.AnnonceDuNom("3-Compte de résultat.pdf", [new FichierDeclare("DMTDCA_NOM_FICHIER_RESULTAT_CONFI", "3-Compte de résultat.pdf")])
-               is { Origine: "v2.DEMAT_DCA.DMTDCA_NOM_FICHIER_RESULTAT_CONFI" } c && c.Natures.SequenceEqual([CR]), "un nom déclaré dans v2.DEMAT_DCA est classé par sa colonne");
+        Exiger(ClassementPieces.AnnonceDuNom("3-Compte de résultat.pdf", [new FichierDeclare("FichierResultatConfidentiel", "3-Compte de résultat.pdf")])
+               is { Origine: "edi.ComptesRecus.FichierResultatConfidentiel" } c && c.Natures.SequenceEqual([CR]), "un nom déclaré dans edi.ComptesRecus est classé par sa colonne");
         Exiger(ClassementPieces.AnnonceDuNom("2-Déclaration de confidentialité.pdf", []) is { Origine: "nom du fichier" } dn && dn.Natures.SequenceEqual([DC]),
                "jumeau : le même genre de nom, non déclaré, est classé par ses mots");
         Exiger(ClassementPieces.AnnonceDuNom("PJ_999-1-rapport_de_gestion.pdf", []) is { } inconnu && inconnu.Natures.SequenceEqual([NaturePiece.RapportGestion])
@@ -560,7 +560,7 @@ internal static class Programme
         Console.WriteLine("=== lecture seule");
         string? refus = null;
         try { LectureV2.ExigerLecture(LecturePdf.RequeteFichiersDeclares); } catch (Exception ex) { refus = ex.Message; }
-        Exiger(refus is null && LecturePdf.RequeteFichiersDeclares.Contains("FROM v2.DEMAT_DCA", StringComparison.Ordinal),
+        Exiger(refus is null && LecturePdf.RequeteFichiersDeclares.Contains("FROM edi.ComptesRecus", StringComparison.Ordinal),
                $"la requête des noms déclarés est une lecture ({refus}) : {LecturePdf.RequeteFichiersDeclares}");
     }
 

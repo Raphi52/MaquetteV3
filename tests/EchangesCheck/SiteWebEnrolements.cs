@@ -102,12 +102,12 @@ internal static partial class BancJudiciaire
         foreach (var t in tires)
         {
             var (web, le) = ((int)t["web"]!, (DateTime)t["le"]!);
-            var id = (int)(await Lire(b.Greffe, "SELECT RPJCE_ID_RPJCE i FROM v2.DEMAT_RPJC_ENR WHERE RPJCE_REFERENCE_DEMANDE = @w", ("@w", V(web))))[0]["i"]!;
+            var id = (int)(await Lire(b.Greffe, "SELECT RPJCE_ID_RPJCE i FROM jeu.EnrolementRecuV2 WHERE RPJCE_REFERENCE_DEMANDE = @w", ("@w", V(web))))[0]["i"]!;
             if (premier == 0) premier = id;
             var issue = await Accepter(id, le, (TraitementEnrolement.Etat, "A"));
             if (issue is not IssueGeste.Fait) { refus.Add($"{web} : {(issue as IssueGeste.Refus)?.Motif}"); continue; }
             acceptes++;
-            var n = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN n, DMND_NUM_DEMANDE num FROM v2.DEMAT_RPJC_ENR JOIN jeu.DemandeV2 ON DMND_ID_DMND = RPJCE_ID_DMND WHERE RPJCE_ID_RPJCE = @i AND RPJCE_ETAT = '10' AND RPJCE_ETAT_TRAITEMENT_RIG = 'A'", ("@i", id)))[0];
+            var n = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN n, DMND_NUM_DEMANDE num FROM jeu.EnrolementRecuV2 JOIN jeu.DemandeV2 ON DMND_ID_DMND = RPJCE_ID_DMND WHERE RPJCE_ID_RPJCE = @i AND RPJCE_ETAT = '10' AND RPJCE_ETAT_TRAITEMENT_RIG = 'A'", ("@i", id)))[0];
             var memes = true;
             var siennes = new SortedSet<string>(StringComparer.Ordinal);
             foreach (var (quoi, v2, v3) in new (string, string, string)[]
@@ -115,7 +115,7 @@ internal static partial class BancJudiciaire
                 ("affaire", Affaire("dbo.INSTANCE"), Affaire("jeu.InstanceV2")), ("partie", PartiesDe("dbo.PARTIE"), PartiesDe("jeu.PartieNommeeV2")),
                 ("audience", "SELECT APPAF_ID_ADNC a, APPAF_TYPE_CLASSEMENT c, APPAF_HEURE_APPEL h FROM APPEL_AFFAIRE WHERE APPAF_ID_INSTN = @n AND APPAF_NUM_ORDRE = 1", "SELECT IdAudience a, TypeClassement c, HeureAppel h FROM pcol.AppelAffaire WHERE IdInstance = @n AND NumeroOrdre = 1"),
                 ("chef de demande", Chef("dbo.CHEF_DEMANDE"), Chef("jeu.ChefDemandeV2")),
-                ("demande du site", Web("dbo."), Web("v2.")),
+                ("demande du site", Web("dbo.WEB_DEMANDE"), Web("jeu.DemandeSiteWebV2")),
                 ("événement", "SELECT EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED, EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED FROM EVENEMENT_PROCEDURE WHERE EVNPR_ID_INSTN = @n AND EVNPR_NUM_ORDRE = 1",
                     "SELECT EVNPR_CODE_EVE_PRO, EVNPR_DATE, EVNPR_SURVENU, EVNPR_AVEC_PIECE_NUMERISE, EVNPR_NATURE_DOC_GED, EVNPR_TYPE_DEPOSANT_GED, EVNPR_ID_DEPOSANT_GED FROM jeu.EvenementV2 WHERE EVNPR_ID_INSTN = @n AND EVNPR_NUM_ORDRE = 1"),
                 ("article", "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT, ARTUT_MONTANT_TTC, ARTUT_ID_CLIEN FROM ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @d ORDER BY ARTUT_CODE_ARTICLE, ARTUT_ID_ARTUT",
@@ -148,18 +148,18 @@ internal static partial class BancJudiciaire
         // --- La confirmation : aux mots de RIG v2, a l'avocat, et seulement pour un enrolement accepte du site.
         await Lire(b.Greffe, "UPDATE ref.InformationGreffe SET SiteLocal = 'http://www.greffe-du-banc.fr'; IF OBJECT_ID('v2.PARAM_EDITIONS') IS NOT NULL DROP TABLE v2.PARAM_EDITIONS; SELECT CONVERT(varchar(50), 'de Grenoble') PRMED_DE_NOM_MIN INTO v2.PARAM_EDITIONS;");
         var courriel = await EnrolementsSiteWeb.ConfirmationAsync(b.Greffe, premier, "greffe@exemple.fr", default);
-        var role = V((await Lire(b.Greffe, "SELECT INSTN_NUM_ROLE r FROM jeu.InstanceV2 JOIN v2.DEMAT_RPJC_ENR ON RPJCE_ID_INSTN = INSTN_ID_INSTN WHERE RPJCE_ID_RPJCE = @i", ("@i", premier)))[0]["r"]);
+        var role = V((await Lire(b.Greffe, "SELECT INSTN_NUM_ROLE r FROM jeu.InstanceV2 JOIN jeu.EnrolementRecuV2 ON RPJCE_ID_INSTN = INSTN_ID_INSTN WHERE RPJCE_ID_RPJCE = @i", ("@i", premier)))[0]["r"]);
         Exiger(courriel is not null && courriel.Destinataires == V(tires[0]["mail"]) && courriel.Sujet == $"Greffe de Commerce de Grenoble : Confirmation de votre demande d'enrôlement du {(DateTime)tires[0]["le"]!:dd/MM/yyyy}" && courriel.Html.Contains($"Numéro de rôle : {role}<br />", StringComparison.Ordinal),
             "la confirmation porte le sujet de RIG v2, le numéro de rôle, et va à l'adresse de l'avocat");
 
         // --- Refuser ; ce qui manque au greffe.
-        await Lire(b.Greffe, "UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1' WHERE RPJCE_ID_RPJCE = @i", ("@i", premier));
+        await Lire(b.Greffe, "UPDATE jeu.EnrolementRecuV2 SET RPJCE_ETAT_TRAITEMENT_RIG = NULL, RPJCE_ETAT = '1' WHERE RPJCE_ID_RPJCE = @i", ("@i", premier));
         var audienceV2 = await Lire(b.Greffe, "SELECT * INTO #aud FROM pcol.Audience; DELETE FROM pcol.Audience; SELECT COUNT(*) n FROM jeu.InstanceV2");
         var sans = await Accepter(premier, (DateTime)tires[0]["le"]!, (TraitementEnrolement.Etat, "A"));
         Exiger(sans is IssueGeste.Refus { Motif: var motif } && motif.Contains("n'existe pas au greffe", StringComparison.Ordinal) && Equals((await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.InstanceV2"))[0]["n"], audienceV2[0]["n"]), "une audience inconnue : refusé, rien n'est écrit");
         Exiger((await LectureConsultationJud.LireXmlAsync(b.Greffe, premier, default)).Anomalies!.Contains("Audience non trouvée", StringComparison.Ordinal), "et l'agent le lit avant d'accepter");
         var rejet = await Accepter(premier, DateTime.Now, (TraitementEnrolement.Etat, "R"), (TraitementEnrolement.TypeRejet, "MQPIECE"), (TraitementEnrolement.MotifRejet, "Il manque l'assignation"));
-        var suivi = (await Lire(b.Greffe, "SELECT WDMND_ETAT e, WDMND_MOTIF_REJET m, RPJCE_ETAT s FROM v2.WEB_DEMANDE JOIN v2.DEMAT_RPJC_ENR ON RPJCE_REFERENCE_DEMANDE = CONVERT(varchar(12), WDMND_ID_WEB) WHERE RPJCE_ID_RPJCE = @i", ("@i", premier)))[0];
+        var suivi = (await Lire(b.Greffe, "SELECT WDMND_ETAT e, WDMND_MOTIF_REJET m, RPJCE_ETAT s FROM jeu.DemandeSiteWebV2 JOIN jeu.EnrolementRecuV2 ON RPJCE_REFERENCE_DEMANDE = CONVERT(varchar(12), WDMND_ID_WEB) WHERE RPJCE_ID_RPJCE = @i", ("@i", premier)))[0];
         Exiger(rejet is IssueGeste.Fait && V(suivi["e"]) == "R" && V(suivi["m"]) == "Il manque l'assignation" && V(suivi["s"]) == "10", "un refus : l'avocat lit le motif sur le site, rien ne part à la plateforme des avocats");
         Exiger(await EnrolementsSiteWeb.ConfirmationAsync(b.Greffe, premier, "greffe@exemple.fr", default) is null, "un refus n'a pas de confirmation, comme dans RIG v2");
 
@@ -167,7 +167,7 @@ internal static partial class BancJudiciaire
         // La presentation de la partie change a l'audience (« NC », non comparante) : seule celle du demandeur se compare.
         static string PartiesDe(string s) => $"SELECT PRT_QUALIF_PARTIE, PRT_NUM_ORDRE, PRT_CIVILITE, PRT_DESIGNATION, PRT_SIREN, PRT_FORME_JURIDIQUE_UTI, PRT_ID_RPRTR, PRT_ID_PRTRP, PRT_ABREGE, PRT_ID_ADRBS, PRT_ID_MNDTR_POS, PRT_ID_MNDTR_PLAI, PRT_DATE_ACTE, CASE WHEN PRT_QUALIF_PARTIE = 'D' THEN PRT_MODE_PRESENTATION END Presentation FROM {s} WHERE PRT_ID_INSTN = @n AND PRT_QUALIF_PARTIE IN ('D', 'F') ORDER BY PRT_QUALIF_PARTIE, PRT_NUM_ORDRE";
         static string Chef(string s) => $"SELECT CHFDM_CODE_CHEF, CHFDM_SOMME FROM {s} WHERE CHFDM_ID_INSTN = @n AND CHFDM_NUM_ORDRE = 1";
-        static string Web(string s) => $"SELECT WDMND_ID_WEB, WDMND_TYPE_DEMANDE_WEB, WDMND_ETAT, WDMND_MOTIF_REJET, WDMND_DATE, WDMND_ADRESSE_MAIL FROM {s}WEB_DEMANDE WHERE WDMND_ID_INSTN = @n";
+        static string Web(string table) => $"SELECT WDMND_ID_WEB, WDMND_TYPE_DEMANDE_WEB, WDMND_ETAT, WDMND_MOTIF_REJET, WDMND_DATE, WDMND_ADRESSE_MAIL FROM {table} WHERE WDMND_ID_INSTN = @n";
     }
 
     /// <summary>La base du greffe : celle de l'acceptation des avocats, plus les parties repertoriees, les dossiers des societes assignees et le reglage de leur nom.</summary>

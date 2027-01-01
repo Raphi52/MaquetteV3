@@ -134,8 +134,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA RÉPONSE AU GUICHET UNIQUE (lot 56, 12/12/2026) : RIG v2 ne l'écrit pas pendant la formalité. Son service EDI la construit seul
 /// (Edi\DLL\EdiMetier\EdiFluxGenerique\InpiFormalite\InpiFormaFinEdiSortant.cs:155-191) : il choisit chaque demande de l'INPI (DEMAT_LIASSE_CFE
 /// d'origine INPI_FORMA, posée à l'arrivée) VALIDÉE (« V ») ou REFUSÉE (« O ») sans réponse DEMAT_MAJFO, par son action (DMND_ID_ACTRC, de même
-/// code processus que la demande) et l'inscription de cette action (« V » : MAJFO_ID_INSRC), ou le dernier détail de son évènement attendu
-/// (« O » : MAJFO_ID_EVATDT) ; la réclamation (« N ») de même, par InpiFormaReclamEdiSortant.cs. La V3 pose exactement ces données (la demande
+/// code processus que la demande) et l'inscription de cette action (« V » : IdInscriptionRegistre), ou le dernier détail de son évènement attendu
+/// (« O » : IdReclamationSuite) ; la réclamation (« N ») de même, par InpiFormaReclamEdiSortant.cs. La V3 pose exactement ces données (la demande
 /// V/O/N, son action reprise avec son code et son inscription, l'évènement attendu et son détail) : le service de RIG v2 envoie la réponse.
 /// LE PASSAGE CFE (lot 56, 12/12/2026) : une demande de l'INPI (3 577 des 3 582 B1_C recues depuis 2025) arrive avec son passage CFE, pose par le
 /// flux a l'arrivee (PASSAGE_CFE « J », liasse M0, numero de liaison J..., lie a l'action : ACTION_RCS.ACTRC_ID_PSSCF = rcs.Action.IdPassageCfe) ;
@@ -2773,7 +2773,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     private static async Task RepriseSecondaireAsync(GesteEnCours geste, int idDemande, Dictionary<string, string> reprises, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT d.Siren, e.Denomination, e.FormeJuridique, e.Sigle, h.CodeGreffe AS CodeGreffe, a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite
+            SELECT d.Siren, e.Denomination, e.FormeJuridique, e.Sigle, h.CodeGreffe, a.NumeroVoie, a.TypeVoie, a.NomVoie, a.CodePostal, a.Localite
             FROM rcs.DemandeLiee AS m
             JOIN rcs.Dossier AS d ON d.Id = m.IdDossier
             JOIN rcs.Identite AS e ON e.Id = d.IdIdentite

@@ -244,17 +244,15 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
 
     // ============================================================ D. COFFRE-FORT (LectureCoffreFort.cs)
     // 3000301 traite le 01/06/2004, etat 3 depose (vert) ; 3000302 traite le 01/05/2004, etat 8 en erreur (rouge) ; 3000303 etat 3
-    // SANS date de depot (orange, meme un 3) ; 3000304 d'un etat absent de DEMAT_ETAT (pas montre).
+    // SANS date de depot (orange, meme un 3) ; 3000304 d'un etat que la liste n'a pas (pas montre).
     private async Task CoffreFortAsync()
     {
         await Sql("""
-            CREATE TABLE v2.DEMAT_ETAT (R_DEMATETAT_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_DEMATETAT_LIBELLE_ECRAN varchar(70) NULL);
             CREATE TABLE v2.DEMAT_CFEC (CFEC_ID_CFEC int NOT NULL PRIMARY KEY, CFEC_NUM_ENTITE varchar(30) NULL, CFEC_TYPE_ENTITE varchar(30) NULL,
                 CFEC_NATURE_DOC varchar(20) NULL, CFEC_TYPE_DE_DESTINATAIRE varchar(20) NULL, CFEC_ID_DESTINATAIRE int NULL, CFEC_ETAT varchar(4) NULL,
                 CFEC_ERREUR varchar(500) NULL, CFEC_NOM_DOCUMENT_DS_COFFRE varchar(250) NULL, CFEC_IDENTIFIANT_DEPOT varchar(50) NULL,
                 CFEC_DATE_TRAITEMENT_RIG datetime NULL, CFEC_DATE_RECEPTION_AR datetime NULL, CFEC_DATE_DEPOT datetime NULL,
                 CFEC_DATE_ACCUSE_RECEPTION datetime NULL, CFEC_DATE_LECTURE datetime NULL);
-            INSERT INTO v2.DEMAT_ETAT VALUES ('3', 'Déposé'), ('8', 'Erreur de dépôt');
             IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY);
             IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_LIBELLE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_LIBELLE varchar(255) NULL;
             IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_NOM_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_NOM_COFFRE varchar(255) NULL;
@@ -268,9 +266,9 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
             """, []);
         var lus = await SurLaBase(cn => LectureCoffreFort.LireAsync(cn, CancellationToken.None));
         Exiger(lus.Lignes.Select(d => d.Id).SequenceEqual([3000303, 3000301, 3000302]) && lus.Total == 3,
-            $"Coffre-fort : l'historique DEMAT_CFEC par date de traitement RIG, le plus recent d'abord ; un etat absent de DEMAT_ETAT n'est pas montre " +
+            $"Coffre-fort : l'historique DEMAT_CFEC par date de traitement RIG, le plus recent d'abord ; un etat que la liste n'a pas n'est pas montre " +
             $"({string.Join(",", lus.Lignes.Select(d => d.Id))})");
-        Exiger(lus.Lignes[1] is { Entite: "2004J00007", Nature: "ACAD", AbregeDestinataire: "LIQ20", NomDestinataire: "LIQUIDE", LibelleEtat: "Déposé",
+        Exiger(lus.Lignes[1] is { Entite: "2004J00007", Nature: "ACAD", AbregeDestinataire: "LIQ20", NomDestinataire: "LIQUIDE", LibelleEtat: "Envoyé à Extelia",
                                   NomDocument: "decision.pdf", IdentifiantDepot: "DEP-1" } && lus.Lignes[1].AccuseReception == new DateTime(2004, 6, 3),
             "Coffre-fort : l'entite, la nature, le mandataire destinataire (abrege, nom), le libelle de l'etat, le document et les dates");
         Exiger((await SurLaBase(cn => LectureCoffreFort.LireAsync(cn, CancellationToken.None, plafond: 1))) is { Lignes.Length: 1, Total: 3 },
@@ -280,7 +278,7 @@ internal sealed record BancLot20(Func<string, (string Nom, object? Valeur)[], Ta
         var pont = await EcranCoffreFort.DepotsAsync(Client, Greffe);
         Exiger(pont is { Mode: "serveur", Total: 3 }
                && pont.Depots[2] is { Code: "3000302", Statut: "alerte", Etat: "8 - Destinataire inconnu", Erreur: "Destinataire inconnu", ATransmettre: false }
-               && pont.Depots[1] is { Statut: "ok", Etat: "3 - Déposé", Destinataire: "LIQUIDE", AvisDepotCoffre: "2004-06-02", EnvoiInfogreffe: null, Coffre: "" }
+               && pont.Depots[1] is { Statut: "ok", Etat: "3 - Envoyé à Extelia", Destinataire: "LIQUIDE", AvisDepotCoffre: "2004-06-02", EnvoiInfogreffe: null, Coffre: "" }
                && pont.Depots[0] is { Statut: "attente", Destinataire: "TRIBUNAL" },
             "pont Coffre-fort branche : l'etat et la couleur de RIG v2 (8 rouge, 3 vert, sans depot orange), rien d'invente (envoi Infogreffe, coffre)");
         Exiger(pont.Depots[1].Historique.SequenceEqual(["03/06/2004 — accusé de réception du destinataire", "02/06/2004 — déposé dans le coffre",

@@ -35,7 +35,7 @@ internal static partial class BancJudiciaire
             FROM {0}DEMAT_TRIBUNAL_DIGITAL_CREFO c JOIN {0}DEMANDE d ON d.DMND_ID_DMND = c.DTDCREFO_ID_DMND LEFT JOIN {0}AFFAIRE a ON a.AFFRE_ID_AFFRE = d.DMND_ID_AFFRE LEFT JOIN {0}ARRIVEE r ON r.ARRV_ID_ARRV = d.DMND_ID_ARRV
             LEFT JOIN {0}ENCAISSEMENT e ON e.ENCMT_ID_ARRV = d.DMND_ID_ARRV AND e.ENCMT_EXT_SOURCE = 'EDI' LEFT JOIN {0}INSTANCE i ON i.INSTN_ID_INSTN = c.DTDCREFO_ID_INSTN
             """;
-        await Copier(b, "SELECT TOP (0) * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO", "v2.DEMAT_TRIBUNAL_DIGITAL_CREFO");
+        await Copier(b, "SELECT TOP (0) * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO", "jeu.DepotTribunalDigitalV2");
         await Copier(b, "SELECT TOP (0) * FROM dbo.GED_RIG", "v2.GED_RIG");
 
         var tirees = await Lire(b.Rig, string.Format(CultureInfo.InvariantCulture, saisines.Replace("SELECT c.*", $"SELECT TOP ({Tirage}) c.*"), "dbo.")
@@ -101,15 +101,15 @@ internal static partial class BancJudiciaire
         // --- B. Les reponses que RIG v2 a envoyees.
         var reglages = new ReglagesTribunalDigital("10200001", null, Schemas, "Grenoble", new Dictionary<string, GreffeInfogreffe> { [Greffe] = new(client, abonne, extelia) });
         var envoyees = await Lire(edi, "SELECT FLUSOR_RIG_ID i, FLUSOR_FLUX f, FLUSOR_DATE_CREATION d, FLUSOR_REFERENCE r FROM FLUX_SORTANT WHERE FLUSOR_CODE_EDI = 'MAJFO_JUD' AND FLUSOR_CODE_GREFFE = @g AND FLUSOR_FLUX IS NOT NULL AND FLUSOR_ETAT = 2", ("@g", Greffe));
-        await Lire(b.Greffe, "DELETE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO; DELETE FROM jeu.DemandeV2;");
+        await Lire(b.Greffe, "DELETE FROM jeu.DepotTribunalDigitalV2; DELETE FROM jeu.DemandeV2;");
         var liste = string.Join(",", envoyees.Select(e => e["i"]));
-        await Copier(b, $"SELECT * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO IN ({liste})", "v2.DEMAT_TRIBUNAL_DIGITAL_CREFO");
+        await Copier(b, $"SELECT * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO IN ({liste})", "jeu.DepotTribunalDigitalV2");
         await Copier(b, $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DTDCREFO_ID_DMND FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO IN ({liste}))", "jeu.DemandeV2");
         // Leur dossier recu, refait avec le nom du flux d'origine : la base commune du banc est jetable.
         var sansNom = 0;
         foreach (var e in envoyees)
         {
-            var s = (await Lire(b.Greffe, "SELECT * FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO = @i", ("@i", e["i"])))[0];
+            var s = (await Lire(b.Greffe, "SELECT * FROM jeu.DepotTribunalDigitalV2 WHERE DTDCREFO_ID_DTDCREFO = @i", ("@i", e["i"])))[0];
             s["DMND_CODE_PROSS"] = ""; s["ENCMT_MONTANT"] = null;
             var type = (string)s["DTDCREFO_TYPE_FORMALITE"]!;
             if (await NomRecu(e["i"], type) is not { } nom) { sansNom++; continue; }
@@ -122,7 +122,7 @@ internal static partial class BancJudiciaire
         {
             var octets = (byte[])e["f"]!;
             var indice = int.Parse(MessagesExtelia.Valeur(MessagesExtelia.Lire(octets).DocumentElement, "formalite/identifiantTransmission/indiceTransmission"), CultureInfo.InvariantCulture);
-            await Lire(b.Greffe, "UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_INDICE_TRANSMISSION = @i WHERE DTDCREFO_ID_DTDCREFO = @id", ("@i", indice - 1), ("@id", e["i"]));
+            await Lire(b.Greffe, "UPDATE jeu.DepotTribunalDigitalV2 SET DTDCREFO_INDICE_TRANSMISSION = @i WHERE DTDCREFO_ID_DTDCREFO = @id", ("@i", indice - 1), ("@id", e["i"]));
             var (doc, reference, _) = await SaisinesTribunalDigital.ComposerAsync(b.Commune, b.Greffe, Greffe, (int)e["i"]!, reglages.Greffes[Greffe], reglages, DateTime.Parse(MessagesExtelia.Valeur(MessagesExtelia.Lire(octets).DocumentElement, "dateHeureGenerationXml"), CultureInfo.InvariantCulture), default);
             var v3 = MessagesExtelia.Ecrire(doc);
             if (Encoding.UTF8.GetString(octets).Contains("REFUS_GREFFE", StringComparison.Ordinal)) refus++;
@@ -132,7 +132,7 @@ internal static partial class BancJudiciaire
         Exiger(envoyees.Count >= 20 && reelles >= envoyees.Count * 0.9, $"{reelles}/{envoyees.Count} réponses ({refus} refus, {sansNom} sans nom d'origine) identiques aux octets que RIG v2 a envoyés{(ecartsReels.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecartsReels))}");
 
         // Les memes, preparees par le planificateur : un zip, un XML qui les porte toutes, rien d'envoye.
-        await Lire(b.Greffe, "UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_ETAT_DEMAT = '2'");
+        await Lire(b.Greffe, "UPDATE jeu.DepotTribunalDigitalV2 SET DTDCREFO_ETAT_DEMAT = '2'");
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeEnvoyer);
         var zips = Directory.Exists(sortie) ? Directory.GetFiles(sortie, "*.zip") : [];
         var reunies = 0;
@@ -142,15 +142,15 @@ internal static partial class BancJudiciaire
             var octets = MessagesExtelia.Octets(zip.Entries.Single());
             if (MessagesExtelia.Valider(octets, Path.Combine(Schemas, "EdiFluxGenerique", "dmat_majfo.xsd")) is null) reunies = MessagesExtelia.Lire(octets).DocumentElement!.SelectNodes("formalite")!.Count;
         }
-        var envoyes = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ETAT_DEMAT = '3'"))[0]["n"]!;
+        var envoyes = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.DepotTribunalDigitalV2 WHERE DTDCREFO_ETAT_DEMAT = '3'"))[0]["n"]!;
         Exiger(reunies == envoyees.Count && envoyes == envoyees.Count, $"{reunies} réponses réunies en un zip valide par le schéma du portail, déposé et non envoyé ({(zips.Length == 1 ? "un fichier" : zips.Length + " fichiers")})");
 
         // --- C. Les retours du portail.
         var retours = await Lire(edi, "SELECT FLUENT_RIG_ID i, FLUENT_FLUX f FROM FLUX_ENTRANT WHERE FLUENT_CODE_EDI = 'MAJFO_JUD' AND FLUENT_CODE_GREFFE = @g AND FLUENT_FLUX IS NOT NULL AND FLUENT_ETAT = 2 ORDER BY FLUENT_ID_FLUENT", ("@g", Greffe));
         var vises = string.Join(",", retours.Select(e => e["i"]).Distinct());
-        await Lire(b.Greffe, $"DELETE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO IN ({vises})");
-        await Copier(b, $"SELECT * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO IN ({vises})", "v2.DEMAT_TRIBUNAL_DIGITAL_CREFO");
-        await Lire(b.Greffe, "UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_ETAT_DEMAT = '3', DTDCREFO_DATE_SES_ACCEPTEE = NULL, DTDCREFO_DATE_SES_TRANSMISION_TRIDIG = NULL, DTDCREFO_DATE_TRIDIG_RECU = NULL, DTDCREFO_DATE_SES_REJETEE = NULL, DTDCREFO_ERREUR_SES = NULL");
+        await Lire(b.Greffe, $"DELETE FROM jeu.DepotTribunalDigitalV2 WHERE DTDCREFO_ID_DTDCREFO IN ({vises})");
+        await Copier(b, $"SELECT * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO IN ({vises})", "jeu.DepotTribunalDigitalV2");
+        await Lire(b.Greffe, "UPDATE jeu.DepotTribunalDigitalV2 SET DTDCREFO_ETAT_DEMAT = '3', DTDCREFO_DATE_SES_ACCEPTEE = NULL, DTDCREFO_DATE_SES_TRANSMISION_TRIDIG = NULL, DTDCREFO_DATE_TRIDIG_RECU = NULL, DTDCREFO_DATE_SES_REJETEE = NULL, DTDCREFO_ERREUR_SES = NULL");
         var numeroFichier = 100;
         foreach (var e in retours) await File.WriteAllBytesAsync(Path.Combine(reception, Nom(++numeroFichier, "MAJFO")), Zip(client + abonne, (byte[])e["f"]!));
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeRecevoir, EchangeJudiciaire.ChargeIntegrer);
@@ -158,8 +158,8 @@ internal static partial class BancJudiciaire
         var ids = retours.Select(e => (int)e["i"]!).Distinct().ToList();
         foreach (var id in ids)
         {
-            const string sql = "DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO = @i";
-            var (v2, v3) = ((await Lire(b.Rig, "SELECT * FROM " + sql, ("@i", id)))[0], (await Lire(b.Greffe, "SELECT * FROM v2." + sql, ("@i", id)))[0]);
+            const string sql = " WHERE DTDCREFO_ID_DTDCREFO = @i";
+            var (v2, v3) = ((await Lire(b.Rig, "SELECT * FROM DEMAT_TRIBUNAL_DIGITAL_CREFO" + sql, ("@i", id)))[0], (await Lire(b.Greffe, "SELECT * FROM jeu.DepotTribunalDigitalV2" + sql, ("@i", id)))[0]);
             var differents = new[] { "DTDCREFO_ETAT_DEMAT", "DTDCREFO_DATE_SES_ACCEPTEE", "DTDCREFO_DATE_SES_TRANSMISION_TRIDIG", "DTDCREFO_DATE_TRIDIG_RECU", "DTDCREFO_DATE_SES_REJETEE", "DTDCREFO_ERREUR_SES" }.Where(c => !Memes(v2[c], v3[c])).ToList();
             if (differents.Count == 0) bons++; else ecartsRetours.Add($"{id} ({string.Join(", ", differents)})");
         }
@@ -172,24 +172,24 @@ internal static partial class BancJudiciaire
             + "<erreurFormalite><codeErreur>REPONSE_INTERDITE</codeErreur><libelleErreur>Close.</libelleErreur><fichierEnErreur>f.xml</fichierEnErreur><rubriqueEnErreur>DMAT_MAJFO/x</rubriqueEnErreur><valeurEnErreur>v</valeurEnErreur></erreurFormalite></etatFormalite></majEtatSes></formalite></DMAT_MAJFO>";
         await File.WriteAllBytesAsync(Path.Combine(reception, Nom(200, "MAJFO")), Zip(client + abonne, Encoding.UTF8.GetBytes(rejet)));
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeRecevoir, EchangeJudiciaire.ChargeIntegrer);
-        var rejetee = (await Lire(b.Greffe, "SELECT DTDCREFO_ETAT_DEMAT e, DTDCREFO_ERREUR_SES m FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO = @i", ("@i", retours[0]["i"])))[0];
+        var rejetee = (await Lire(b.Greffe, "SELECT DTDCREFO_ETAT_DEMAT e, DTDCREFO_ERREUR_SES m FROM jeu.DepotTribunalDigitalV2 WHERE DTDCREFO_ID_DTDCREFO = @i", ("@i", retours[0]["i"])))[0];
         Exiger((string?)rejetee["e"] == "9" && (string?)rejetee["m"] == "REPONSE_INTERDITE - Close.\r\nf.xml\r\nDMAT_MAJFO/x - v\r\n", $"un rejet du portail passe la saisine à l'état 9 avec son motif ({rejetee["e"]})");
 
         async Task<(int Saisines, string Journal)> Deposer(int n, params (Dictionary<string, object?>, string, byte[]?)[] parties)
         {
-            var (avant, j) = ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO"))[0]["n"]!, (await JournalAsync(b)).Count);
+            var (avant, j) = ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.DepotTribunalDigitalV2"))[0]["n"]!, (await JournalAsync(b)).Count);
             await File.WriteAllBytesAsync(Path.Combine(reception, Nom(n, "CREFO")), FichierSaisines(client + abonne, parties));
             await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeRecevoir, EchangeJudiciaire.ChargeIntegrer);
-            return ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO"))[0]["n"]! - avant, string.Join(" ", (await JournalAsync(b)).Skip(j)));
+            return ((int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.DepotTribunalDigitalV2"))[0]["n"]! - avant, string.Join(" ", (await JournalAsync(b)).Skip(j)));
         }
         Dictionary<string, object?> Inventee(string type, string numero, string? affaire) => new(StringComparer.OrdinalIgnoreCase)
         { ["DTDCREFO_TYPE_FORMALITE"] = type, ["DTDCREFO_CODE_EMETTEUR"] = "TRIBUNAL_DIGITAL", ["DTDCREFO_NUM_CREFO"] = numero, ["DTDCREFO_NUM_AFFAIRE"] = affaire, ["DMND_CODE_PROSS"] = "", ["ENCMT_MONTANT"] = null };
         var role = (string)(await Lire(b.Greffe, "SELECT TOP (1) INSTN_NUM_ROLE r FROM jeu.InstanceV2 WHERE INSTN_NUM_ROLE LIKE '2024J%' ORDER BY INSTN_ID_INSTN"))[0]["r"]!;
         var connue = await Deposer(300, (Inventee("TD_TRANS_DOCUMENT", "900001", role), "BANCA", null));
-        var etatConnue = (string)(await Lire(b.Greffe, "SELECT DTDCREFO_ETAT_DEMAT e FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_NUM_CREFO = '900001'"))[0]["e"]!;
+        var etatConnue = (string)(await Lire(b.Greffe, "SELECT DTDCREFO_ETAT_DEMAT e FROM jeu.DepotTribunalDigitalV2 WHERE DTDCREFO_NUM_CREFO = '900001'"))[0]["e"]!;
         Exiger(connue == (1, "") && etatConnue == "1", "une saisine sur une affaire connue entre, prête à traiter");
         var introuvable = await Deposer(301, (Inventee("TD_TRANS_DOCUMENT", "900002", "1999Z99999"), "BANCB", null));
-        var etatIntrouvable = (string)(await Lire(b.Greffe, "SELECT DTDCREFO_ETAT_DEMAT e FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_NUM_CREFO = '900002'"))[0]["e"]!;
+        var etatIntrouvable = (string)(await Lire(b.Greffe, "SELECT DTDCREFO_ETAT_DEMAT e FROM jeu.DepotTribunalDigitalV2 WHERE DTDCREFO_NUM_CREFO = '900002'"))[0]["e"]!;
         Exiger(introuvable.Saisines == 1 && etatIntrouvable == "10" && introuvable.Journal.Contains("1999Z99999 est introuvable", StringComparison.Ordinal), "un numéro d'affaire inconnu : la saisine entre à l'état 10 et le journal dit quoi corriger, comme RIG v2");
         var doublon = await Deposer(302, (Inventee("TD_TRANS_DOCUMENT", "900001", role), "BANCA", null), (Inventee("TD_OUV_PROC_COLL", "900003", null), "BANCC", null));
         Exiger(doublon.Saisines == 1 && doublon.Journal.Contains("il existe déjà un enregistrement", StringComparison.Ordinal), "une saisine déjà reçue est refusée, l'autre saisine du même fichier entre");
