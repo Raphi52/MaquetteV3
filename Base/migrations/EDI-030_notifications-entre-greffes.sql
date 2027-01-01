@@ -21,7 +21,7 @@ CREATE TABLE edi.TypeNotification (
 CREATE TABLE edi.NotificationGreffe (
     Id int IDENTITY(1, 1) NOT NULL CONSTRAINT PK_NotificationGreffe PRIMARY KEY,
     Domaine nvarchar(10) NOT NULL CONSTRAINT CK_NotificationGreffe_Domaine CHECK (Domaine IN (N'Rcs', N'Judiciaire', N'Courrier')),
-    Identifiant int NOT NULL CONSTRAINT DF_NotificationGreffe_Identifiant DEFAULT (NEXT VALUE FOR edi.NumeroNotification),
+    Identifiant int NOT NULL,                   -- son defaut est pose plus bas : SQL Server refuse une suite apres un CHECK dans la meme instruction
     TypeNotification nvarchar(5) NOT NULL CONSTRAINT FK_NotificationGreffe_TypeNotification REFERENCES edi.TypeNotification (Code),
     CodeGreffe nvarchar(4) NOT NULL CONSTRAINT FK_NotificationGreffe_CodeGreffe REFERENCES ref.Greffe (Code),           -- le destinataire
     TypeDestinataire nvarchar(3) NULL,          -- ce que le debiteur a chez lui : siege (SIE), secondaire (SEC), ancien siege (ASI)
@@ -50,7 +50,7 @@ CREATE TABLE edi.NotificationGreffe (
     IdAdresseMandataire int NULL CONSTRAINT FK_NotificationGreffe_AdresseMandataire REFERENCES rcs.Adresse (Id),
     DestinatairePaiement nvarchar(1) NULL,
     -- L'evenement supprime : sa notification en a une autre, qui l'annule.
-    IdNotificationSupprimee int NULL,           -- sa cle est posee plus bas : SQL Server refuse une suite en valeur par defaut dans une table qui se vise elle-meme
+    IdNotificationSupprimee int NULL CONSTRAINT FK_NotificationGreffe_NotificationSupprimee REFERENCES edi.NotificationGreffe (Id),
     NumeroEvenementSupprime int NULL,           -- il n'existe plus : son numero, pour le flux
     SupprimeePar nvarchar(100) NULL,
     SupprimeeLe datetime2(3) NULL,
@@ -61,7 +61,7 @@ CREATE TABLE edi.NotificationGreffe (
     CONSTRAINT CK_NotificationGreffe_Encaissement CHECK (IdEncaissement IS NULL OR Reglement = N'Reglee'),
     CONSTRAINT CK_NotificationGreffe_ARegler CHECK (Domaine <> N'Rcs' OR Reglement IS NOT NULL)
 );
-ALTER TABLE edi.NotificationGreffe ADD CONSTRAINT FK_NotificationGreffe_NotificationSupprimee FOREIGN KEY (IdNotificationSupprimee) REFERENCES edi.NotificationGreffe (Id);
+ALTER TABLE edi.NotificationGreffe ADD CONSTRAINT DF_NotificationGreffe_Identifiant DEFAULT (NEXT VALUE FOR edi.NumeroNotification) FOR Identifiant;
 CREATE UNIQUE INDEX UX_NotificationGreffe_IdV2 ON edi.NotificationGreffe (TableV2, IdV2) WHERE IdV2 IS NOT NULL;
 CREATE INDEX IX_NotificationGreffe_TypeNotification ON edi.NotificationGreffe (TypeNotification);
 CREATE INDEX IX_NotificationGreffe_CodeGreffe ON edi.NotificationGreffe (CodeGreffe);
