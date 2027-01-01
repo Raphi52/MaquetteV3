@@ -153,7 +153,7 @@ internal static partial class BancInfogreffe
     /// <summary>Les lignes de RIG_DEV dont ces actes et ces pieces ont besoin, sous les noms de la V3 (cartes de l'import) ou de RIG v2.</summary>
     private static async Task RemplirAsync(SqlConnection rig, SqlConnection bg, string actes, string pieces)
     {
-        foreach (var schema in new[] { "rcs", "v2" }) if (await Scalaire(bg, $"SELECT SCHEMA_ID('{schema}')") is null) await Sql(bg, $"CREATE SCHEMA {schema}");
+        foreach (var schema in new[] { "rcs", "v2", "edi" }) if (await Scalaire(bg, $"SELECT SCHEMA_ID('{schema}')") is null) await Sql(bg, $"CREATE SCHEMA {schema}");
         await Sql(bg, $"CREATE TABLE dbo.Tires (Id int PRIMARY KEY); INSERT INTO dbo.Tires SELECT CONVERT(int, value) FROM STRING_SPLIT('{actes}', ',');");
         var depots = $"SELECT ACTDP_ID_DPTRC FROM dbo.ACTE_DEPOSE WHERE ACTDP_ID_ACDPS IN ({actes})";
         foreach (var (table, filtre) in new[]
@@ -178,7 +178,7 @@ internal static partial class BancInfogreffe
                      ("MANDATAIRE", $"MNDTR_ID_MNDTR IN ({De("DEPOSANT")})"), ("EXPERIAN_HISTO_CENTRALISATION", $"EXPHC_INSTN_ID_INSTN IN ({De("ENTITE")})"),
                      ("OODRIVE_DOCUMENT_SIGNE", $"OODDS_ID_INSTN IN ({De("ENTITE")}) OR OODDS_ID_DCJDC IN ({De("DCJDC")})"),
                  })
-            await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE {filtre}", bg, Procedures.Tables.Concat<CarteTable>(Instances.Tables).Concat(PartiesInstance.Roles).FirstOrDefault(t => t.V2 == table)?.Cible ?? "v2." + table);
+            await RecopierAsync(rig, $"SELECT * FROM dbo.{table} WHERE {filtre}", bg, Procedures.Tables.Concat<CarteTable>(Instances.Tables).Concat(PartiesInstance.Roles).Concat(InscriptionsDesCreanciers.Tables).FirstOrDefault(t => t.V2 == table)?.Cible ?? "v2." + table);
     }
 
     /// <summary>
@@ -205,6 +205,7 @@ internal static partial class BancInfogreffe
             """);
         await Sql(bg, "CREATE SCHEMA v2");
         await Sql(bg, "CREATE SCHEMA pcol");
+        await Sql(bg, "CREATE SCHEMA edi");
         await Sql(bg, """
             CREATE TABLE pcol.Instance (Id int, NumeroRole varchar(20), EstEnvoyeeExperian bit, EnvoyeeExperianLe datetime);
             CREATE TABLE pcol.Decision (Id int, TypeDecision varchar(10), DateDecision date, EtatRedaction char(1));
@@ -440,7 +441,7 @@ internal static partial class BancInfogreffe
             CREATE TABLE COMMANDEARTICLETYPEENVOI (IDCommandeArticle numeric(18,0), IDTypeEnvoi int); CREATE TABLE ARTICLE (ID varchar(20));
             CREATE TABLE INFOENTREPRISETMP (ID numeric(18,0), IDCommande numeric(18,0), Siren varchar(20), NumGestion varchar(20), RaisonSociale varchar(300));
             """);
-        foreach (var s in new[] { "v2", "rcs", "ref" }) await Sql(bg, $"CREATE SCHEMA {s}");
+        foreach (var s in new[] { "v2", "rcs", "ref", "edi" }) await Sql(bg, $"CREATE SCHEMA {s}");
         await Sql(bg, """
             CREATE TABLE edi.SocieteSurveillee (Id int, IdIdentite int); CREATE TABLE rcs.Identite (Id int, IdPersonne int);
             CREATE TABLE rcs.PartieSureteNommee (Id int, IdIdentite int, Qualite nvarchar(16), Siren nvarchar(9), Denomination nvarchar(300), Designation nvarchar(300), CodeGreffe nvarchar(5));

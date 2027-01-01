@@ -73,3 +73,35 @@ Règles d'import : `Serveur/Import/ReglesAnnonces.cs`. Jeux d'essai : `tests/Com
 3. **L'identité dans `edi.AnnonceContenu` est figée** : c'est le texte publié, il ne suit pas le dossier. Seules les adresses pointent vers `rcs.Adresse`.
 4. **Ce que l'INPI admet comme motif** (réclamation, refus) est écrit dans `InpiReponses.Admis`, relevé sur les 13 lignes de `CODE_MOTIF_INPI` : c'est la règle du guichet unique, la même pour tous les greffes.
 5. **Un rectificatif et les blocs d'avant le XML** sont gardés sans qu'un écran les montre.
+
+## 5. La Banque de France, les mentions d'office et les registres européens (EDI-028)
+
+Règles d'import : `Serveur/Import/ReglesBanqueDeFrance.cs`. Jeux d'essai : `tests/Communs/LiensDuJeu.BanqueDeFrance.cs`.
+
+| Table de RIG v2 | Table V3 |
+|---|---|
+| `EDI_BDF_RCS`, `EDI_BDF` | `edi.AvisBanqueFrance` ; `Nature` dit laquelle : avis du registre ou avis d'un jugement |
+| `EDI_MOF` | `edi.MentionTransmise` |
+| `BRIS_NOTIF` | `edi.NotificationBris` |
+
+1. **Un avis garde le numéro du fichier parti**, pas un lien vers ce fichier : il est dans la base commune, et les fichiers d'avant la reprise n'y sont pas.
+2. **Le jour de la bascule**, un avis extrait dont le fichier n'est pas encore parti se réextrait : le flux en attente porte l'ancien numéro.
+
+## 6. Les inscriptions et les surveillances reçues des créanciers (EDI-029)
+
+Règles d'import : `Serveur/Import/ReglesInscriptionsRecues.cs`. Jeux d'essai : `tests/Communs/LiensDuJeu.InscriptionsRecues.cs` (`jeu.LotInscriptionV2`, `jeu.InscriptionRecueV2`…).
+
+| Table de RIG v2 | Table V3 |
+|---|---|
+| `EDI_IM_CREANCIER`, `EDI_IM_LOT`, `EDI_IM_DEBITEUR` | `edi.CreancierEmetteur`, `edi.LotInscription`, `edi.DebiteurRecu` |
+| `EDI_IM_INSCRIPTION`, `EDI_IM_ORIGINE` | `edi.InscriptionRecue` : une seule ligne ; les colonnes « Recu » et « Recue » gardent ce que le créancier a envoyé |
+| `EDI_IM_TARIF`, `EDI_IM_MOTIF_REJET`, `EDI_IS_MOTIF_REJET` | `edi.TarifInscription`, `edi.MotifRejetInscription`, `edi.MotifRejetSurveillance` |
+| `EDI_IS_LOT`, `EDI_IS_DEBITEUR` | `edi.LotSurveillance`, `edi.DebiteurSurveille` |
+| `EDI_IS_CATALOGUE` | `edi.EquivalenceCode`, partenaire `Surveillances` |
+| `DEBITEUR_TRANSCOD_NUMDEB` | `edi.SocieteSurveillee` |
+| `EXPERIAN_HISTO_CENTRALISATION` | `edi.EvenementTransmis` |
+
+1. **Le numéro d'une société surveillée est celui que les partenaires connaissent** : il ne change jamais. L'entreprise disparue laisse son numéro, sans lien : il ne se redonne pas.
+2. **Une entreprise disparue laisse un lien vide**, sur un débiteur reçu comme ailleurs. L'écran dit alors qu'aucune entreprise n'est choisie ; RIG v2 disait qu'elle n'existait plus.
+3. **Les noms restent écrits sur la ligne reçue** : c'est ce que le créancier a envoyé, pas une fiche du greffe.
+4. **`edi.EvenementTransmis` est repris, pas archivé** : l'envoi suivant d'une instance reprend le rang du dernier événement. Ceux d'une instance disparue (987) ne sont pas repris.

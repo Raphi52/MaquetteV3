@@ -16,11 +16,11 @@ internal static partial class LiensDuJeu
 {
     /// <summary>
     /// Une base jetable SANS les migrations, faite de quelques tables recopiees de RIG v2 (<paramref name="sql"/> y lit) : <paramref name="table"/>, si elle est
-    /// des procedures, recoit chaque colonne sous le nom et la valeur que lui donne la carte de l'import. Son schema est cree. Une autre table : rien ne change.
+    /// des procedures ou des inscriptions recues, recoit chaque colonne sous le nom et la valeur que lui donne la carte de l'import. Son schema est cree. Une autre table : rien ne change.
     /// </summary>
     public static async Task<(string Sql, string Table)> EnTableNeuveAsync(string sql, Microsoft.Data.SqlClient.SqlConnection cible, string table)
     {
-        if (DesProcedures.FirstOrDefault(t => t.Cible == table) is not { } neuve) return (sql, table);
+        if (DesProcedures.Concat(InscriptionsDesCreanciers.Tables).FirstOrDefault(t => t.Cible == table) is not { } neuve) return (sql, table);
         await using (var schema = new Microsoft.Data.SqlClient.SqlCommand($"IF SCHEMA_ID('{neuve.Schema}') IS NULL EXEC ('CREATE SCHEMA {neuve.Schema}')", cible)) await schema.ExecuteNonQueryAsync();
         // L'import vise la ligne du dossier ; ici, sans dossiers importes, le non-inscrit porte son numero en negatif, comme dans la base V3.
         var colonnes = neuve.Colonnes.Select(c => DuDebiteur(c.V2) ? $"COALESCE(x.{c.V2}, -x.{c.V2[..5]}_ID_NINSC) AS IdDossier" : $"{neuve.Conversions.GetValueOrDefault(c.V2)?.Sql("x." + c.V2) ?? "x." + c.V2} AS {c.V3}");

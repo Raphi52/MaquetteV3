@@ -385,6 +385,7 @@ await Sql("""
     INSERT INTO soc.Fonction (Code, Libelle, TypeV2) SELECT v.Code, v.Code, 'PROCVB6' FROM (VALUES ('MB1'), ('MD1')) AS v (Code)
     WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction AS f WHERE f.Code = v.Code);
     INSERT INTO rcs.TypeRcs (Code) SELECT 'D1' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeRcs WHERE Code = 'D1');
+    INSERT INTO rcs.CentreFormalites (Code, Libelle) SELECT 'J', N'INPI' WHERE NOT EXISTS (SELECT 1 FROM rcs.CentreFormalites WHERE Code = 'J');
     INSERT INTO rcs.MotifImmatriculation (Code) SELECT '1' WHERE NOT EXISTS (SELECT 1 FROM rcs.MotifImmatriculation WHERE Code = '1');
     INSERT INTO rcs.Dossier (NumeroGestion, TypeRcs, DateImmatriculation, MotifImmatriculation, ModifieLe, EtatDossier) VALUES ('2026D00001', 'D1', '20260101', '1', '20260101', '1');
     """);

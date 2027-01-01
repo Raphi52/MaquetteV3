@@ -83,6 +83,8 @@ public static class BanqueDeFrance
         {
             Liens = ["IdDemande"], EstRecente = true,
             Conversions = new() { ["BRSNTF_ETAT_TRAITEMENT"] = new("l'etat en toutes lettres (DEMAT_ETAT)", "CASE {0} WHEN '1' THEN N'Recue' WHEN '2' THEN N'Traitee' WHEN '3' THEN N'Repondue' WHEN '8' THEN N'EnErreur' END") },
+            // La requete de l'alerte 191 de RIG v2 cherche le code : il se rend tel quel a qui lit la table sous ses noms V2.
+            Rendues = new() { ["BRSNTF_ETAT_TRAITEMENT"] = "CASE f.Etat WHEN N'Recue' THEN '1' WHEN N'Traitee' THEN '2' WHEN N'Repondue' THEN '3' WHEN N'EnErreur' THEN '8' END" },
             Ecartees = EcartsDeListe.Ecarter("BRSNTF_", ("vide partout : RIG v2 ne l'a jamais ecrite", "DATE_TRAITEMENT_RIG")),
         };
 
