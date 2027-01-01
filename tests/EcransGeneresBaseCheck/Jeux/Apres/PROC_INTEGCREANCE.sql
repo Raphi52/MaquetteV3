@@ -10,9 +10,10 @@ INSERT INTO jeu.CreanceRecueV2 (CRTRA_ID_CRTRA, CRTRA_DATE_CREATION, CRTRA_DATE_
 VALUES (2202114, DATEADD(DAY, -2, @aujourdhui), NULL, NULL, ''L12PC0001'', ''PM'', ''CREANCIER SANS DATE'', 90.00, NULL, 1, 0, ''AMITEL'',
     ''5 RUE DU LOT'', ''38000'', ''GRENOBLE'', 990101, ''CCBER'', ''12:00'', ''la salle du banc'');
 -- Son creancier a un avocat de la base : le controle de la civilite « ND » (lot 24 du plan-30d57fd7) lit sa fiche, et l''erreur 500 de 7010202 (RIG_DEV) venait de la.
-UPDATE c SET CRTRA_ID_MNDTR = m.MNDTR_ID_MNDTR, CRTRA_ID_ADRBS_MAND = m.MNDTR_ID_ADRBS
-FROM jeu.CreanceRecueV2 AS c CROSS JOIN (SELECT TOP (1) MNDTR_ID_MNDTR, MNDTR_ID_ADRBS FROM jeu.AvocatNommeV2 WHERE MNDTR_CIVILITE = ''ME'' AND MNDTR_ID_ADRBS IS NOT NULL ORDER BY MNDTR_ID_MNDTR) AS m
-WHERE c.CRTRA_ID_CRTRA = 2202114;
+UPDATE jeu.CreanceRecueV2 SET
+    CRTRA_ID_MNDTR = (SELECT TOP (1) MNDTR_ID_MNDTR FROM jeu.AvocatNommeV2 WHERE MNDTR_CIVILITE = ''ME'' AND MNDTR_ID_ADRBS IS NOT NULL ORDER BY MNDTR_ID_MNDTR),
+    CRTRA_ID_ADRBS_MAND = (SELECT TOP (1) MNDTR_ID_ADRBS FROM jeu.AvocatNommeV2 WHERE MNDTR_CIVILITE = ''ME'' AND MNDTR_ID_ADRBS IS NOT NULL ORDER BY MNDTR_ID_MNDTR)
+WHERE CRTRA_ID_CRTRA = 2202114;
 ', N'@aujourdhui date', @aujourdhui;
 -- La lettre recommandee d'un creancier a l'etranger (Apres, bloc 17) : le code affaire KCC9, dont l'evenement 2CONCEC9 envoie au creancier (D,LRAR) une convocation dont le reglage met les
 -- recommandes dans la file Amitel AMIJUD, comme CCREAN_CONV_CRE de RIG_DEV ; l'imprime JLRAR est celui de PROC_SURVIP.sql. 2202115 vient d'Allemagne, 2202116 (son jumeau) de Grenoble.

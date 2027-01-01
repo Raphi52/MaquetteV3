@@ -293,7 +293,7 @@ try
     var parcoursGeneres = new (string Code, string Nom, EtapeParcours[] Etapes)[]
     {
         ("PROC_IMMAT", "réclamation puis réponse validée (dossier créé)",
-            [new("Réclamation de l'immatriculation de IMMAT11 THETA LOGISTIQUE", false), new("dossier 2026 B 01103 de IMMAT11 THETA LOGISTIQUE", false)]),
+            [new("Réclamation de l'immatriculation de IMMAT11 THETA LOGISTIQUE", false), new($"dossier {jour.Year} B 01103 de IMMAT11 THETA LOGISTIQUE", false)]),
         ("PROC_IMMAT", "réclamation puis refus",
             [new("Réclamation de l'immatriculation de IMMAT11 IOTA TRANSPORTS", false), new("Refus de l'immatriculation de IMMAT11 IOTA TRANSPORTS", false)]),
         ("PROC_IMMAT", "mise en attente",

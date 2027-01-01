@@ -45,6 +45,8 @@ INSERT INTO jeu.Ventilation (Id, IdPayeur, IdEncaissement, IdAffaire, IdClient, 
     (2204105, NULL, 2204005, 2204302, 2204201, 25.00, DATEADD(DAY, -8, @aujourdhui));
 INSERT INTO jeu.EncaissementRejete (Id, Sens, NumeroTitre, CreeLe, DateEncaissement, Montant, Raison,
     NomPayeur) VALUES
-    (2204401, ''Recu'', ''J12CHQ06'', DATEADD(DAY, -25, @aujourdhui), DATEADD(HOUR, 10, DATEADD(DAY, -30, @aujourdhui)), 90.00, ''Provision insuffisante'', ''PAYEUR J12F'');
+    (2204401, ''Recu'', ''J12CHQ06'', DATEADD(DAY, -25, @aujourdhui), DATEADD(HOUR, 10, DATEADD(DAY, -30, @aujourdhui)), 90.00, ''Provision insuffisante'', ''PAYEUR J12F''),
+    -- rejeté aujourd''hui, d''un chèque que la base n''a pas : il est de l''année en cours toute l''année, la liste d''ouverture n''est donc jamais vide, même en janvier
+    (2204402, ''Recu'', ''J12CHQ07'', @aujourdhui, @aujourdhui, 35.00, ''Compte clôturé'', ''PAYEUR J12G'');
 ',
     N'@aujourdhui datetime', @aujourdhui;

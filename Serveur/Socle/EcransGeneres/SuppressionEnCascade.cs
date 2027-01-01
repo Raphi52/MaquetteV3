@@ -61,6 +61,8 @@ internal static class SuppressionEnCascade
         ["pcol.Instance.IdInstancePrincipale"] = Refuse("Affaires jointes"),
         ["pcol.DepotProcedure.IdEvenement"] = Refuse("Dépôts"),
         ["fac.LigneDemandeTresor.IdDecision"] = Refuse("Demande au Trésor"),
+        ["fac.LigneDemandeTresor.IdInstance"] = Refuse("Demande au Trésor"),
+        ["fac.LigneFacture.IdInstance"] = Garde("Lignes de facture", "Gardées, sans lien avec l'affaire"),
         ["rcs.DemandeCasier.IdEvenement"] = Refuse("Demandes de casier judiciaire"),
         ["rcs.Action.IdInstance"] = Efface("Actions au registre"),
         ["rcs.Note.IdAction"] = Garde("Notes du registre", "Gardées, sans l'action"),

@@ -94,5 +94,7 @@ INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES (''F14382'', ''260
 -- document du dossier sur sa decision 1400395.
 INSERT INTO v2.VIDIGED_INDEX (VGIDX_ID_VGIDX, VGIDX_ID_ENTITE, VGIDX_TYPE_ENTITE, VGIDX_ID_DCJDC) VALUES (1400391, 1400352, ''INSTANCE'', NULL);
 INSERT INTO jeu.LigneFacture (Id, IdAffaire, MontantTtc) VALUES (1400392, 1400853, 120);
+-- 1400351 : une ligne de facture sans montant la nomme (fac.LigneFacture.IdInstance) : gardee, sans le lien.
+INSERT INTO jeu.LigneFacture (Id, IdInstance, MontantTtc) VALUES (1400398, 1400351, 0);
 INSERT INTO jeu.Ventilation (Id, IdAffaire, Montant) VALUES (1400393, 1400853, 50);
 INSERT INTO v2.DOCUMENT_DOSSIER (DCMDS_ID_DCMDS, DCMDS_VALEUR_ID_METIER) VALUES (1400396, 1400395);';

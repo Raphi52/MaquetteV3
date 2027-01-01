@@ -3,3 +3,4 @@
 # client : « Destinataire à saisir » (AFaire). Les rejets écrits par les gestes (PROC_GCOM.gestes, PROC_REJET.gestes) viennent après.
 # {N-30} : en janvier, le rejet est de l'année passée, il n'est pas attendu (Blocs.Fichier) ; PROC_REJET.recherches le lit toute l'année.
 Chèque J12CHQ06 | encaissé le {N-30} · 90,00 € · PAYEUR J12F · Provision insuffisante · destinataire à saisir | Chèques rejetés | AFaire | []
+Chèque J12CHQ07 | encaissé le {J+0} · 35,00 € · PAYEUR J12G · Compte clôturé · destinataire à saisir | Chèques rejetés | AFaire | []

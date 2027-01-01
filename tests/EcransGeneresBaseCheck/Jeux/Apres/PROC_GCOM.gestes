@@ -384,13 +384,13 @@ resultat: fait
 contient: , 2 articles).
 controle: SELECT STRING_AGG(CodeArticle, ' ') WITHIN GROUP (ORDER BY Id) FROM fac.LigneFacture WHERE IdAffaire = 2260308 AND Quantite = 7 => 24-2 24-50
 ---
-# 91. Au compte de la PC 2026RJ7407, ouverte le 10/01/2025 : le 26-2 tapé prend le tarif de 2024.
+# 91. Au compte de la PC 2025RJ2497, ouverte le 10/01/2025 : le 26-2 tapé prend le tarif de 2024.
 geste: Agir Nouvelle facture
 ids: FACT26-GC22-07
-valeur: Client à facturer = 26RJ7407
+valeur: Client à facturer = L24PC
 valeur: Articles = 26-2 x 9
 resultat: fait
-contient: pour le client 26RJ7407
+contient: pour le client L24PC
 controle: SELECT CodeArticle FROM fac.LigneFacture WHERE IdAffaire = 2260308 AND Quantite = 9 => 24-2
 # Facture._ReprendreIdentiteClient (tag 2026.6.6, #2677) : SIREN, SIRET et TVA du client sur la facture créée ; celle du bloc 90 (client sans eux) les a vides.
 controle: SELECT CONCAT(f.SirenClient, '|', f.SiretClient, '|', f.TvaClient) FROM fac.Facture AS f WHERE f.NumeroFacture = (SELECT NumeroFacture FROM fac.LigneFacture WHERE IdAffaire = 2260308 AND Quantite = 9) => 552100554|55210055400013|FR82552100554

@@ -18,7 +18,7 @@ SELECT 2260702, Id, 2260701, ''FACT_3_IMP'', ''IMP'', ''Brouillon'', 1 FROM rcs.
 --   2260323 comptabilisé, d'un client en compte (1600421) : deux régularisations ; 2260324 facturée 20,00 et encaissée 50,00 : le trop-perçu de 30,00.
 --   Refusées : 2260325 facturée en entier (jumeau 2260324), 2260326 un article non facturé, 2260327 deux encaissements, 2260328 un encaissement scindé, 2260329 rien.
 -- 2. Le tarif de l'année (MillesimeArticles.cs) : la tarification D22GC0020 porte un 26-2 (tarif 2026) ; 24-50 et 24-2, anciens articles encore actifs du catalogue ;
---   la PC 2026RJ7407 (compte 26RJ7407) est ouverte en 2025, au tarif de 2024.
+--   la PC 2025RJ2497 (client L24PC, à elle seule : une facture au compte 26RJ7407 changerait les jeux PCCHANGEPYEUR et RELCPTEPC) est ouverte en 2025, au tarif de 2024.
 -- 3. Refacturer à un autre client ou sur d'autres articles : 26-GC24-03 et 26-GC24-04 (affaire 2260330), comptabilisées, ont chacune leur avoir ;
 --   26-GC24-05 : un titre (26-DCA, enregistré à tort à 20 %) et son 26-2 ; 26-GC24-06 : un 26-2 à l'ancien prix de 0,97. L24ER : un article sans prix, soumis à la TVA.
 EXEC sp_executesql N'
@@ -78,14 +78,18 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
     FROM (VALUES (''24-2'', ''Certificat 2024.'', 1.01), (''24-50'', ''Dépôt des comptes annuels 2024.'', 4.95), (''L24ER'', ''Article sans prix.'', 0)) AS v (Code, Libelle, Prix)
     CROSS JOIN (SELECT IdGroupeArticle FROM fac.Article WHERE Id = 2603102) AS a;
 SET IDENTITY_INSERT fac.Article OFF;
-UPDATE pcol.ProcedureCollective SET DateOuverture = ''20250110'' WHERE Id = 2470107;
+INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Civilite, Type, Statut, EstComptePc, EstCompteWeb) VALUES (2260497, ''L24PC'', ''411L24PC'', ''PC AU TARIF 2024'', ''PM'', ''C'', ''A'', 0, 0);
+-- L6ALPHA (1600421, PROC_RECHENC.sql) n''a pas d''adresse, exigée par « Refacturer » à un autre client.
+INSERT INTO jeu.ClientAdresse (IdClient, LigneAdresse, SuiteAdresse, CodePostal, Localite, ParDefaut) VALUES
+    (2260497, ''97 rue du Tarif'', NULL, ''38000'', ''GRENOBLE'', 1), (1600421, ''21 rue ALPHA'', NULL, ''38000'', ''GRENOBLE'', 1);
+INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_ID_CLIEN, PRCLL_NOM_AFFAIRE, PRCLL_DATE_OUVERTURE) VALUES (2260497, ''2025RJ2497'', 2260497, ''PC AU TARIF 2024'', ''20250110'');
 ';
--- Le SIREN, le SIRET et la TVA du client, repris sur sa facture (Facture._ReprendreIdentiteClient, #2677) : le client de la PC 2026RJ7407 les a, le client divers non.
+-- Le SIREN, le SIRET et la TVA du client, repris sur sa facture (Facture._ReprendreIdentiteClient, #2677) : le client de la PC 2025RJ2497 les a, le client divers non.
 IF COL_LENGTH('fac.Facture', 'SirenClient') IS NULL ALTER TABLE fac.Facture ADD SirenClient varchar(9) NULL;
 IF COL_LENGTH('fac.Facture', 'SiretClient') IS NULL ALTER TABLE fac.Facture ADD SiretClient nvarchar(14) NULL;
 IF COL_LENGTH('fac.Facture', 'TvaClient') IS NULL ALTER TABLE fac.Facture ADD TvaClient nvarchar(20) NULL;
-UPDATE c SET Siret = N'55210055400013', TvaIntracommunautaire = N'FR82552100554' FROM fac.Client AS c INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id WHERE p.Id = 2470107;
-UPDATE i SET SirenDeclare = '552100554' FROM rcs.Identite AS i INNER JOIN fac.Client AS c ON c.IdIdentite = i.Id INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id WHERE p.Id = 2470107;
+UPDATE c SET Siret = N'55210055400013', TvaIntracommunautaire = N'FR82552100554' FROM fac.Client AS c INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id WHERE p.Id = 2260497;
+UPDATE i SET SirenDeclare = '552100554' FROM rcs.Identite AS i INNER JOIN fac.Client AS c ON c.IdIdentite = i.Id INNER JOIN pcol.ProcedureCollective AS p ON p.IdClient = c.Id WHERE p.Id = 2260497;
 -- « Visualiser le document » (lot 24, VisualisationFacture.cs) : la facture 26-GC22-01 a deux éditions de facture, la dernière s'ouvre ; 26-GC22-02 n'en a pas.
 EXEC sp_executesql N'
 INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_PROCESSUS, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_PHASE_TRAITEMENT, DMNED_HAS_NUMLRAR, DMNED_IS_NON_SUPPRESSIBLE, DMNED_HAS_NUMLR, DMNED_MASQUER_COFFRE_FORT)

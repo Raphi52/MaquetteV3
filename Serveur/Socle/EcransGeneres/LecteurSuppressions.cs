@@ -261,7 +261,7 @@ internal sealed class AffaireSupprimable : ObjetSupprimable
                (SELECT COUNT(*) FROM pcol.Decision AS d WHERE d.IdInstance = i.Id AND d.TypeDecision IS NOT NULL AND EXISTS (SELECT 1 FROM v2.DOCUMENT_DOSSIER AS dd WHERE dd.DCMDS_VALEUR_ID_METIER = d.Id)) AS Redigees,
                (SELECT COUNT(*) FROM pcol.Decision AS d JOIN v2.VIDIGED_INDEX AS g ON g.VGIDX_ID_DCJDC = d.Id WHERE d.IdInstance = i.Id AND d.TypeDecision IS NOT NULL) AS DecisionsNumerisees,
                (SELECT COUNT(*) FROM pcol.Decision AS d WHERE d.IdInstance = i.Id AND d.TypeDecision IS NOT NULL AND (d.IdAppelDelibere IS NOT NULL OR d.IdAppelPrononce IS NOT NULL)) AS DecisionsAppelees,
-               (SELECT COUNT(*) FROM fac.LigneDemandeTresor AS t JOIN pcol.Decision AS d ON d.Id = t.IdDecision WHERE d.IdInstance = i.Id) AS Tresor,
+               (SELECT COUNT(*) FROM fac.LigneDemandeTresor AS t LEFT JOIN pcol.Decision AS d ON d.Id = t.IdDecision WHERE d.IdInstance = i.Id OR t.IdInstance = i.Id) AS Tresor,
                (SELECT COUNT(*) FROM pcol.DepotProcedure AS dp JOIN pcol.Evenement AS e ON e.Id = dp.IdEvenement WHERE e.IdInstance = i.Id) AS Depots,
                (SELECT ISNULL(SUM(au.MontantTtc), 0) FROM fac.LigneFacture AS au WHERE au.IdAffaire = i.IdAffaire) AS Factures,
                (SELECT ISNULL(SUM(ve.Montant), 0) FROM fac.Ventilation AS ve WHERE ve.IdAffaire = i.IdAffaire) AS Provisions,
