@@ -24,3 +24,13 @@ Lot 24 du plan-ed72ac5b (01/01/2027), schéma `edi`. Le format des fichiers envo
 5. **Le non-inscrit d'une lettre est son dossier** (`IdDossier`), comme partout.
 6. **Un statut inconnu de la liste y entre inactif**, son code pour seul nom.
 7. **Non repris** : les quatre dates d'avant le type de retour, que RIG v2 avait déjà traduites ; l'état de traitement d'un statut, qui valait 1 partout.
+
+## 2. Les commandes web (EDI-025)
+
+`edi.CommandeWeb` est `COMMANDE_WEB` : une commande reçue d'Infogreffe (`IG`), du site du greffe (`SL`) ou saisie au guichet (`MAN`). Une commande est unique par greffe, référence et numéro de suivi.
+
+- **Ce qui se lit** : la demande (`rcs.Demande`), l'adresse reçue et l'adresse corrigée (`rcs.Adresse`), l'agent qui l'a traitée (`soc.Compte`).
+- **Ce qui ne se reprend pas** : `CMDWB_SITE_LOCAL`, qui redit l'origine (vérifié sur toutes les lignes de RIG_DEV).
+- **Ce que la table refuse** : une famille hors de 2, 5, 11, 12 et 13, un état hors de S, A, T, V et R. RIG_DEV n'en porte aucune.
+- **Le flux reçu** (`Flux`) est gardé à l'octet près : c'est lui que l'on relit pour la livraison et pour la réponse à Infogreffe.
+- **Dans un jeu d'essai** : `jeu.CommandeWebV2`, aux colonnes de RIG v2 (`tests/Communs/LiensDuJeu.CommandesWeb.cs`).

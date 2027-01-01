@@ -66,17 +66,6 @@ public sealed class SondeCommandesWeb : ISondeEcran
 
     public string? Jeu => new SondeRequisitions().Jeu + """
 
-        IF OBJECT_ID('v2.COMMANDE_WEB') IS NULL
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_REFERENCE_COMMANDE varchar(100) NULL,
-                CMDWB_NUMERO_SUIVI varchar(100) NULL, CMDWB_DATE_COMMANDE datetime NULL, CMDWB_FAMILLE tinyint NULL, CMDWB_TYPE_PRODUIT varchar(10) NULL,
-                CMDWB_ORIGINE varchar(3) NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL, CMDWB_NOM_REQUERANT varchar(250) NULL,
-                CMDWB_ETAT char(1) NOT NULL DEFAULT ('A'), CMDWB_MOTIF varchar(500) NULL, CMDWB_DATE_TRAITEMENT datetime NULL);
-        IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_UTLST') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_UTLST int NULL;
-        IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_DATE_MODIFICATION') IS NULL
-            ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_DATE_MODIFICATION datetime NOT NULL DEFAULT (getdate());
-        IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_ID_DMND') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_ID_DMND int NULL;
-        IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_FLUX') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_FLUX varbinary(max) NULL;
-        IF COL_LENGTH('v2.COMMANDE_WEB', 'CMDWB_CODE_GREFFE') IS NULL ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_CODE_GREFFE varchar(4) NULL;
 
         INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb)
         SELECT t.v, t.l, t.p
@@ -146,7 +135,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
 
 
         EXEC sp_executesql N'
-        INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
+        INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
             CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_FLUX)
         SELECT TOP (1) 3700001, ''SONDE-LOT7-1'', ''SONDE-LOT7-1-1'', DATEADD(hour, 8, @aujourdhui), 5, ''FA-CF'', ''IG'', s.Siren,
                e.Denomination, ''REQUERANT SONDE'', ''A'',
@@ -162,7 +151,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
           AND NOT EXISTS (SELECT 1 FROM jeu.ProcedureCollectiveV2 AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
           AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
         ORDER BY s.Id;
-        INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
+        INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
             CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_FLUX)
         SELECT TOP (1) 4900001, ''IG-SONDE19'', ''SONDE-LOT19-1-1'', DATEADD(hour, 9, @aujourdhui), 2, ''ET-CP'', ''IG'', s.Siren,
                e.Denomination, ''REQUERANT SONDE'', ''A'',
@@ -180,11 +169,11 @@ public sealed class SondeCommandesWeb : ISondeEcran
           AND NOT EXISTS (SELECT 1 FROM jeu.ProcedureCollectiveV2 AS p WHERE p.PRCLL_ID_RPRTR = s.IdIdentite)
           AND NOT EXISTS (SELECT 1 FROM rcs.Dossier AS d WHERE d.Siren = s.Siren AND d.Id <> s.Id)
         ORDER BY s.Id DESC;
-        INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
+        INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE,
             CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, CMDWB_ETAT, CMDWB_FLUX)
         SELECT 4900002, ''IG-SONDE19C'', ''SONDE-LOT19-2-1'', DATEADD(hour, 10, @aujourdhui), CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_ORIGINE,
                CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_NOM_REQUERANT, ''A'', CMDWB_FLUX
-        FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = 4900001;',
+        FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = 4900001;',
             N'@aujourdhui datetime', @aujourdhui;
         """;
 
@@ -198,11 +187,11 @@ public sealed class SondeCommandesWeb : ISondeEcran
         var etat = await ValiderAsync(c, IdEtat, "LOT2_ETAT_END_RSM", TypesAsync);
         if (etat is { Fait: false } or { Relu: false }) return etat;
         var types = await c.Valeur($"""
-            SELECT k.TypesSurete FROM rcs.CommandeEtatSurete AS k JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = k.IdDemande
+            SELECT k.TypesSurete FROM rcs.CommandeEtatSurete AS k JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = k.IdDemande
             WHERE w.CMDWB_ID_CMDWB = {IdEtat}
             """);
         var exemplaires = await c.Valeur($"""
-            SELECT e.DMNED_NOMBRE_EXEMPLAIRE FROM v2.DEMANDE_EDITION AS e JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
+            SELECT e.DMNED_NOMBRE_EXEMPLAIRE FROM v2.DEMANDE_EDITION AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
             WHERE w.CMDWB_ID_CMDWB = {IdEtat} AND e.DMNED_CODE_MAQUETTE = 'LOT2_ETAT_END_RSM'
             """);
         return types == "N,V,Y,D" && exemplaires == "2"
@@ -224,7 +213,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
         SELECT DISTINCT r.Role, 'PROC_COMMANDES_WEB' FROM soc.CompteRole AS r JOIN soc.Compte AS a ON a.Id = r.IdCompte
         WHERE a.CodeGreffe = '{greffe}'
           AND NOT EXISTS (SELECT 1 FROM soc.RoleFonction AS x WHERE x.Role = r.Role AND x.Fonction = 'PROC_COMMANDES_WEB');
-        UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE = '{greffe}' WHERE CMDWB_CODE_GREFFE IS NULL;
+        UPDATE jeu.CommandeWebV2 SET CMDWB_CODE_GREFFE = '{greffe}' WHERE CMDWB_ID_CMDWB IN (3700001, 4900001, 4900002);
         """;
 
     /// <summary>
@@ -245,7 +234,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
         INSERT INTO ref.Pays (Code) SELECT 'FRA' WHERE NOT EXISTS (SELECT 1 FROM ref.Pays WHERE Code = 'FRA');
         DECLARE @dossier int, @adresse int;
         DECLARE sieges CURSOR LOCAL FAST_FORWARD FOR
-            SELECT DISTINCT s.Id FROM v2.COMMANDE_WEB AS w JOIN rcs.Dossier AS s ON s.Siren = w.CMDWB_SIREN
+            SELECT DISTINCT s.Id FROM jeu.CommandeWebV2 AS w JOIN rcs.Dossier AS s ON s.Siren = w.CMDWB_SIREN
             WHERE w.CMDWB_FAMILLE = 5 AND w.CMDWB_CODE_GREFFE = '{greffe}'
               AND NOT EXISTS (SELECT 1 FROM rcs.Etablissement AS e JOIN rcs.Adresse AS a ON a.Id = e.IdAdresse
                               WHERE e.IdDossier = s.Id AND e.EstSupprime = 0 AND a.EstInconnue = 0);
@@ -313,7 +302,7 @@ public sealed class SondeCommandesWeb : ISondeEcran
                 SELECT CONCAT(SUM(CASE WHEN e.DMNED_CODE_MAQUETTE = 'EFORMA1_3_IMP' THEN 1 ELSE 0 END), '|',
                               SUM(CASE WHEN e.DMNED_CODE_MAQUETTE = '{maquette}' THEN 1 ELSE 0 END), '|',
                               SUM(CASE WHEN e.DMNED_PHASE_TRAITEMENT = 'C' THEN 1 ELSE 0 END), '|', COUNT(*))
-                FROM v2.DEMANDE_EDITION AS e JOIN v2.COMMANDE_WEB AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
+                FROM v2.DEMANDE_EDITION AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
                 WHERE w.CMDWB_ID_CMDWB = {id}
                 """);
             if (editions != "1|1|2|2")

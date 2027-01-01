@@ -191,7 +191,7 @@ internal static class BancReceptionInfogreffe
         var numeros = new DistributeurNumeros();
         Task<BilanCommandesInfogreffe> Integrer() => CommandesInfogreffe.IntegrerAsync(cn, g, Greffe, Reglages, numeros, () => DateTime.Now, default);
         Task<BilanFichierInfogreffe> Recevoir(int n, byte[] contenu) => CommandesInfogreffe.RecevoirAsync(cn, Greffe, Nom(n), contenu, null, DateTime.Now, default);
-        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM v2.COMMANDE_WEB), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
+        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM jeu.CommandeWebV2), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
 
         // ------------------------------------------------------------------------------------------------ A. LE TEMOIN
         var produits = Fichier([
@@ -247,7 +247,7 @@ internal static class BancReceptionInfogreffe
             await Integrer();
             Exiger(await Compte() == avant, $"une panne entre la base du greffe et le flux, puis la reprise : aucune demande en double ({await Compte()})");
             Exiger(await Un(cn, "SELECT COUNT(*) FROM edi.FluxSortant") == "5", $"une seule réponse OK par commande servie, malgré les reprises ({await Un(cn, "SELECT COUNT(*) FROM edi.FluxSortant")})");
-            Exiger(await Un(g, "SELECT STRING_AGG(CONCAT(CMDWB_TYPE_PRODUIT, ':', CMDWB_ETAT, ':', Etat), ',') WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM v2.COMMANDE_WEB JOIN rcs.DemandeLiee ON Id = CMDWB_ID_DMND") == "FA-CF:A:Q,ET-PREQ:A:Q,CNO-RC:A:Q",
+            Exiger(await Un(g, "SELECT STRING_AGG(CONCAT(CMDWB_TYPE_PRODUIT, ':', CMDWB_ETAT, ':', Etat), ',') WITHIN GROUP (ORDER BY CMDWB_ID_CMDWB) FROM jeu.CommandeWebV2 JOIN rcs.DemandeLiee ON Id = CMDWB_ID_DMND") == "FA-CF:A:Q,ET-PREQ:A:Q,CNO-RC:A:Q",
                 "les commandes à décider sont « à traiter », leur demande ouverte, sans édition");
             var ecran = (await LectureCommandesWeb.LireAsync(g, default, int.MaxValue, "A", Greffe)).Lignes;
             Exiger(ecran.Select(l => l.Reference).Distinct().SequenceEqual(["BANC-4"]) && ecran.Length == 3, $"l'écran Commandes web lit les 3 commandes déposées ({string.Join(", ", ecran.Select(l => l.Reference))})");
@@ -304,15 +304,15 @@ internal static class BancReceptionInfogreffe
             var sortants = await Un(cn, "SELECT COUNT(*) FROM edi.FluxSortant");
             await Recevoir(6, Fichier([Commande("BANC-SL", "x", liv, Document("S40", "EX-CP", Simple(Gestion)), Document("S41", "ET-CP", new XElement("identifiantPrivilegeNantissement", new XElement("siren", "999000001"), new XElement("typePrivilege", "01"))))], "00000000"));
             b = await Integrer();
-            Exiger(b is { Servies: 1, Deposees: 1 } && await Un(cn, "SELECT COUNT(*) FROM edi.FluxSortant") == sortants && await Un(g, "SELECT CONCAT(CMDWB_ORIGINE, CMDWB_SITE_LOCAL) FROM v2.COMMANDE_WEB WHERE CMDWB_REFERENCE_COMMANDE = 'BANC-SL'") == "SL1",
+            Exiger(b is { Servies: 1, Deposees: 1 } && await Un(cn, "SELECT COUNT(*) FROM edi.FluxSortant") == sortants && await Un(g, "SELECT CONCAT(CMDWB_ORIGINE, CMDWB_SITE_LOCAL) FROM jeu.CommandeWebV2 WHERE CMDWB_REFERENCE_COMMANDE = 'BANC-SL'") == "SL1",
                 "une commande du site du greffe : servie ou déposée (origine SL), sans réponse à Infogreffe");
             await Recevoir(7, Fichier([Commande("BANC-BS", "x", liv, Document("S42", "BI-BD", Bilan(Gestion, "2025-12-31", "2026-06-30", "43")))]));
             Exiger((await Integrer()).Erreurs is [var sansPiece] && sansPiece.Contains("L'ActeDepose n'a pas été trouvé"), "un bilan simplifié que le dépôt n'a pas : refusé et dit");
 
             // La reponse differee : OK pour une validee, KO trois jours apres un rejet, jamais deux fois ; le fichier depose, rien n'est envoye.
             await Lire(g, """
-                UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = 'V', CMDWB_DATE_TRAITEMENT = GETDATE() WHERE CMDWB_NUMERO_SUIVI = 'S6';
-                UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = 'R', CMDWB_MOTIF = 'Débiteur inconnu', CMDWB_DATE_TRAITEMENT = DATEADD(day, -2, GETDATE()) WHERE CMDWB_NUMERO_SUIVI = 'S7';
+                UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT = 'V', CMDWB_DATE_TRAITEMENT = GETDATE() WHERE CMDWB_NUMERO_SUIVI = 'S6';
+                UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT = 'R', CMDWB_MOTIF = 'Débiteur inconnu', CMDWB_DATE_TRAITEMENT = DATEADD(day, -2, GETDATE()) WHERE CMDWB_NUMERO_SUIVI = 'S7';
                 """);
             Task<int> Repondre(DateTime le) => CommandesInfogreffe.RepondreDecideesAsync(cn, g, Greffe, Reglages, le, default);
             var (r1, r2, r3, r4) = (await Repondre(DateTime.Now), await Repondre(DateTime.Now), await Repondre(DateTime.Now.AddDays(2)), await Repondre(DateTime.Now.AddDays(9)));
@@ -573,7 +573,7 @@ internal static class BancReceptionInfogreffe
         static string SansAccent(string s) => string.Concat(s.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));
         const string Adresse = "CONCAT('ADR ', UPPER(CONCAT({0})))";
         var deV2 = await Exporter(rig, "", vraies.Select(v => v.Demande), "UNION ALL SELECT idd, 30, " + string.Format(Adresse, "ADRBS_NUM_VOIE, '|', ADRBS_COMPLEMENT_NO, '|', ADRBS_TYPE_VOIE, '|', LTRIM(ADRBS_NOM_VOIE), '|', ADRBS_CODE_POSTAL, '|', ADRBS_LOCALITE_POSTALE, '|', ADRBS_PAYS, '|', ADRBS_PRE_ADRESSE, '|', ADRBS_SUITE_ADRESSE, '|', ADRBS_BOITE_POSTALE, '|', ADRBS_CEDEX") + " FROM COMMANDE_WEB JOIN #d ON idd = CMDWB_ID_DMND LEFT JOIN ADRESSE_BASE ON ADRBS_ID_ADRBS = CMDWB_ID_ADRBS");
-        var deV3 = await Exporter(g, "v2.", rigIds.Where(x => x.Id is not null).Select(x => x.Id!.Value), "UNION ALL SELECT idd, 30, " + string.Format(Adresse, "a.NumeroVoie, '|', a.ComplementNumero, '|', a.TypeVoie, '|', LTRIM(a.NomVoie), '|', a.CodePostal, '|', a.Localite, '|', a.Pays, '|', a.PreAdresse, '|', a.SuiteAdresse, '|', a.BoitePostale, '|', a.Cedex") + " FROM v2.COMMANDE_WEB JOIN #d ON idd = CMDWB_ID_DMND LEFT JOIN rcs.Adresse a ON a.Id = CMDWB_ID_ADRBS");
+        var deV3 = await Exporter(g, "v2.", rigIds.Where(x => x.Id is not null).Select(x => x.Id!.Value), "UNION ALL SELECT idd, 30, " + string.Format(Adresse, "a.NumeroVoie, '|', a.ComplementNumero, '|', a.TypeVoie, '|', LTRIM(a.NomVoie), '|', a.CodePostal, '|', a.Localite, '|', a.Pays, '|', a.PreAdresse, '|', a.SuiteAdresse, '|', a.BoitePostale, '|', a.Cedex") + " FROM jeu.CommandeWebV2 JOIN #d ON idd = CMDWB_ID_DMND LEFT JOIN rcs.Adresse a ON a.Id = CMDWB_ID_ADRBS");
         var montrer = Environment.GetEnvironmentVariable("RIGV3_INFOGREFFE_ECARTS") == "1";
         var (adressesEgales, adressesAuxAccents, adresses, reprises) = (0, 0, 0, 0);
         var excusees = new List<int>();

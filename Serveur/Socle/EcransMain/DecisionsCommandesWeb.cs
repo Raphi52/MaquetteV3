@@ -101,13 +101,11 @@ public static class DecisionsCommandesWeb
             if (cible <= 0 || ni && !string.IsNullOrWhiteSpace(choix.GetValueOrDefault(ChampDossier)))
                 return Refuser(EcritureCommandesWeb.CibleNonRetenue);
 
-            // CommandeWebRepository.cs:133,168. Les premières reprises n'avaient pas la colonne du compteur.
-            bool compteur = (await Lire("SELECT COL_LENGTH('v2.COMMANDE_WEB','CMDWB_NB_EXEMPLAIRES')", r => !r.IsDBNull(0))).Single();
             var c = (await Lire($"""
-                SELECT CMDWB_FAMILLE,CMDWB_SIREN,CMDWB_TYPE_PRODUIT,CMDWB_DATE_COMMANDE,CMDWB_ETAT,CMDWB_ORIGINE,
-                       CMDWB_DATE_MODIFICATION,CMDWB_FLUX,CMDWB_REFERENCE_COMMANDE,CMDWB_ID_DMND,
-                       {(compteur ? "CMDWB_NB_EXEMPLAIRES" : "1")},CMDWB_CODE_GREFFE
-                FROM v2.COMMANDE_WEB WITH (HOLDLOCK) WHERE CMDWB_ID_CMDWB=@id
+                SELECT Famille,Siren,TypeProduit,CommandeeLe,Etat,Origine,
+                       ModifieeLe,Flux,Reference,IdDemande,
+                       NombreExemplaires,CodeGreffe
+                FROM edi.CommandeWeb WITH (HOLDLOCK) WHERE Id=@id
                 """, r => new { Famille = Convert.ToInt32(r[0]), Siren = Texte(r,1), Produit = Texte(r,2).ToUpperInvariant(),
                     Date = Date(r,3), Etat = Texte(r,4), Origine = Texte(r,5), Modification = r[6], Flux = r[7] as byte[],
                     Reference = Texte(r,8), Demande = Texte(r,9), Nombre = Nombre(Texte(r,10)), Greffe = Texte(r,11) }, ("@id",commande))).SingleOrDefault();

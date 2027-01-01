@@ -131,17 +131,16 @@ public static class CreationNonInscritCommandesWeb
     {
         if (!int.TryParse(geste.Demande.Ids.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var commande))
             return IssueGeste.Refuser(EcritureCommandesWeb.Introuvable);
-        var colonneFlux = (await EditionsV2.ColonnesAsync(geste, "v2.COMMANDE_WEB", ct)).Contains("CMDWB_FLUX");
         FluxNonInscrit flux;
         await using (var r = await geste.LireAsync($"""
-            SELECT CMDWB_SIREN, CMDWB_DENOMINATION, {(colonneFlux ? "CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")}
-            FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = @id
+            SELECT Siren, Denomination, Flux
+            FROM edi.CommandeWeb WHERE Id = @id
             """, ct, new SqlParameter("@id", commande)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(EcritureCommandesWeb.Introuvable);
-            var lu = FluxCommandeWeb.Lire(r["CMDWB_FLUX"] as byte[]);
-            var denomination = FormeLigne.Texte(r, "CMDWB_DENOMINATION").Trim();
-            flux = new FluxNonInscrit(FormeLigne.Texte(r, "CMDWB_SIREN"), denomination.Length > 0 ? denomination : lu.Denomination, lu.AdresseEntreprise);
+            var lu = FluxCommandeWeb.Lire(r["Flux"] as byte[]);
+            var denomination = FormeLigne.Texte(r, "Denomination").Trim();
+            flux = new FluxNonInscrit(FormeLigne.Texte(r, "Siren"), denomination.Length > 0 ? denomination : lu.Denomination, lu.AdresseEntreprise);
         }
 
         // 0. La règle, sans base (CreerNonInscritService.cs:72-76).

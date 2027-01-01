@@ -59,17 +59,11 @@ internal static class BancConsultation
             -- Le greffe nouveau d'une fusion doit exister (ref.AncienCodeGreffe.NouveauCode -> ref.Greffe, REF-001) : inactif, hors des listes.
             INSERT INTO ref.Greffe (Code, Etat) SELECT @g, '0' WHERE NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = @g);
             INSERT INTO ref.AncienCodeGreffe (Code, NouveauCode) VALUES ('9359', @g);
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int PRIMARY KEY, CMDWB_REFERENCE_COMMANDE varchar(100),
-                CMDWB_CODE_GREFFE varchar(4) NOT NULL,
-                CMDWB_NUMERO_SUIVI varchar(100), CMDWB_SIREN varchar(9), CMDWB_ETAT char(1), CMDWB_FLUX varbinary(max),
-                CMDWB_ORIGINE varchar(3), CMDWB_DATE_COMMANDE datetime, CMDWB_FAMILLE tinyint, CMDWB_TYPE_PRODUIT varchar(10),
-                CMDWB_DENOMINATION varchar(255), CMDWB_NOM_REQUERANT varchar(255), CMDWB_MOTIF varchar(500),
-                CMDWB_DATE_TRAITEMENT datetime, CMDWB_ID_DMND int, CMDWB_DATE_MODIFICATION datetime);
-            INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_SIREN, CMDWB_ETAT,
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_SIREN, CMDWB_ETAT,
                 CMDWB_ORIGINE, CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_DENOMINATION, CMDWB_DATE_MODIFICATION)
             VALUES (7, @g, 'TEST-7', 'S7', '418500005', 'A', 'IG', GETDATE(), 2, 'ET-CP', 'TEST', GETDATE()),
                    (8, @g, 'TEST-8', 'S8', NULL, 'A', 'IG', GETDATE(), 2, 'ET-CP', 'SANS SIREN', GETDATE());
-            UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX = CONVERT(varbinary(max),
+            UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX = CONVERT(varbinary(max),
               '<documentParIdentifiantCommande><coordonneesLivraison><adresseLigne1>TEST</adresseLigne1></coordonneesLivraison><document><identifiantDocument><codeGreffe>9360</codeGreffe></identifiantDocument></document></documentParIdentifiantCommande>');
             """);
 
@@ -151,9 +145,9 @@ internal static class BancConsultation
             await Sql("UPDATE soc.Compte SET CodeGreffe='9361' WHERE CompteWindows=@compte");
             await RefusSansAppel("agent affecté à un autre greffe");
             await Sql("UPDATE soc.Compte SET CodeGreffe=@g WHERE CompteWindows=@compte");
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE='9361' WHERE CMDWB_ID_CMDWB=7");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_CODE_GREFFE='9361' WHERE CMDWB_ID_CMDWB=7");
             await RefusSansAppel("ligne d’un autre greffe malgré le flux local", HttpStatusCode.NotFound);
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE=@g WHERE CMDWB_ID_CMDWB=7");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_CODE_GREFFE=@g WHERE CMDWB_ID_CMDWB=7");
 
             var nombre = sources.Appels;
             Verifier((await Lire(ConsultationCommandeWeb.Kbis, 8)).Pages.Length == 0, "une autre ligne ne peut pas être interrogée");
@@ -170,7 +164,7 @@ internal static class BancConsultation
                 Verifier(await Poster(fausse) == HttpStatusCode.Conflict, "identité, état et SIREN relus en base");
             Verifier(sources.Appels == nombre, "aucune requête nationale pour les refus");
             Task Destinataire(string code) => Sql($"""
-                UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX = CONVERT(varbinary(max),
+                UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX = CONVERT(varbinary(max),
                 '<documentParIdentifiantCommande><document><identifiantDocument><codeGreffe>{code}</codeGreffe></identifiantDocument></document></documentParIdentifiantCommande>') WHERE CMDWB_ID_CMDWB = 7;
                 """);
             await Destinataire("9361");
@@ -181,9 +175,9 @@ internal static class BancConsultation
             await RefusSansAppel("greffe d’essai différent");
             await Destinataire("9359");
             Verifier((await Lire(ConsultationCommandeWeb.Kbis)).Pages.Length == 1, "ancien code fusionné dans ce greffe");
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX = 0x3C WHERE CMDWB_ID_CMDWB = 7");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX = 0x3C WHERE CMDWB_ID_CMDWB = 7");
             await RefusSansAppel("flux illisible");
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX = NULL WHERE CMDWB_ID_CMDWB = 7");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX = NULL WHERE CMDWB_ID_CMDWB = 7");
             sources.Pendant = () => Sql(retirer);
             nombre = sources.Appels;
             Verifier(await Poster(demande with { Source = ConsultationCommandeWeb.Rne }) == HttpStatusCode.Forbidden
@@ -199,7 +193,7 @@ internal static class BancConsultation
             sources.Illisible = true;
             Verifier((await Lire(ConsultationCommandeWeb.Rne)).Pages.Length == 0, "HTML refusé au lieu d’un PDF");
             sources.Illisible = false;
-            sources.Pendant = () => Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = 'T' WHERE CMDWB_ID_CMDWB = 7");
+            sources.Pendant = () => Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT = 'T' WHERE CMDWB_ID_CMDWB = 7");
             Verifier((await Lire(ConsultationCommandeWeb.Kbis)).Motif?.Contains("changé") == true, "état modifié pendant le téléchargement");
         }
         finally { EcranCommandesWeb.Fermer(vue.Session); }

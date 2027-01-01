@@ -11,7 +11,7 @@ namespace RigV3Desktop.Pont;
 /// L'ouverture de l'ecran « Commandes web » sur la base du greffe (PROC_COMMANDES_WEB). Plan « RIG v3 100 % fonctionnel », lot 20
 /// (27/11/2026), sur la marche du lot 17 ; gestes ecrits et recherche du debiteur : plan « RIG v3 complet », lot 7 (28/11/2026).
 ///
-/// Branche au serveur, la session part des commandes de la base (v2.COMMANDE_WEB, Serveur/Socle/EcransMain/LectureCommandesWeb.cs)
+/// Branche au serveur, la session part des commandes de la base (edi.CommandeWeb, Serveur/Socle/EcransMain/LectureCommandesWeb.cs)
 /// au lieu de TraitementCommandes.JeuDemoCommandes() ; les regles de l'ecran (onglets, recherche, escalier) ne changent pas.
 /// SANS serveur : la demonstration, comme avant (tests/CommandesWebCheck la joue). En panne : AUCUNE commande et le motif.
 /// </summary>

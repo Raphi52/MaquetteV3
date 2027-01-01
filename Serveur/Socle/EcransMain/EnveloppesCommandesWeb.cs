@@ -39,8 +39,8 @@ public static partial class EcritureCommandesWeb
             ? LectureV2.LireAsync(cn, sql, ct, p) : geste.LireAsync(sql, ct, p);
         ClePli cle;
         await using (var r = await Lire("""
-            SELECT CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE FROM v2.COMMANDE_WEB
-            WHERE CMDWB_ID_CMDWB=@id AND CMDWB_CODE_GREFFE=@g
+            SELECT Origine, Reference FROM edi.CommandeWeb
+            WHERE Id=@id AND CodeGreffe=@g
             """, new("@id", id), new("@g", greffe)))
         {
             if (!await r.ReadAsync(ct)) return (null, []);
@@ -66,25 +66,25 @@ public static partial class EcritureCommandesWeb
         var membres = new List<MembrePli>();
         var destinations = new HashSet<string?>(StringComparer.Ordinal);
         await using var lecteur = await Lire($"""
-            SELECT c.CMDWB_ID_CMDWB, c.CMDWB_ID_DMND, c.CMDWB_ORIGINE, c.CMDWB_REFERENCE_COMMANDE,
-                   c.CMDWB_DATE_COMMANDE, c.CMDWB_FAMILLE, c.CMDWB_ETAT, a.Choix, d.IdDossier AS DMND_ID_DSRCS,
+            SELECT c.Id, c.IdDemande, c.Origine, c.Reference,
+                   c.CommandeeLe, c.Famille, c.Etat, a.Choix, d.IdDossier AS DMND_ID_DSRCS,
                    d.NumeroDemande AS DMND_NUM_DEMANDE, d.NumeroIndicatif AS DMND_NUM_INDICATIF,
-                   CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION e WHERE e.DMNED_ID_DMND=c.CMDWB_ID_DMND)
+                   CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION e WHERE e.DMNED_ID_DMND=c.IdDemande)
                         THEN 1 ELSE 0 END AS Editee,
                    CASE WHEN d.Etat='V' AND d.EstEnCours=0 AND d.IdDemandeMere IS NULL
-                        THEN 1 ELSE 0 END AS Valide, c.CMDWB_FLUX
-            FROM v2.COMMANDE_WEB c {(geste is null ? "" : "WITH (UPDLOCK)")}
-            LEFT JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
-            LEFT JOIN rec.EditionCommandeWeb a ON a.IdCommande=c.CMDWB_ID_CMDWB AND a.IdDemande=c.CMDWB_ID_DMND
-            WHERE c.CMDWB_CODE_GREFFE=@g AND c.CMDWB_ORIGINE=@origine
-              AND (c.CMDWB_ID_CMDWB=@id OR (@grouper=1 AND c.CMDWB_REFERENCE_COMMANDE=@reference))
-            ORDER BY c.CMDWB_ID_CMDWB
+                        THEN 1 ELSE 0 END AS Valide, c.Flux
+            FROM edi.CommandeWeb c {(geste is null ? "" : "WITH (UPDLOCK)")}
+            LEFT JOIN rcs.DemandeLiee d ON d.Id=c.IdDemande
+            LEFT JOIN rec.EditionCommandeWeb a ON a.IdCommande=c.Id AND a.IdDemande=c.IdDemande
+            WHERE c.CodeGreffe=@g AND c.Origine=@origine
+              AND (c.Id=@id OR (@grouper=1 AND c.Reference=@reference))
+            ORDER BY c.Id
             """, new("@g", greffe), new("@origine", cle.Origine), new("@id", id),
             new("@grouper", !seule), new("@reference", cle.Reference));
         while (await lecteur.ReadAsync(ct))
         {
             if (lecteur.GetString(2).Trim() != cle.Origine || (lecteur[3] as string ?? "") != cle.Reference) continue;
-            destinations.Add(FluxCommandeWeb.Lire(lecteur["CMDWB_FLUX"] as byte[]).CodeGreffe);
+            destinations.Add(FluxCommandeWeb.Lire(lecteur["Flux"] as byte[]).CodeGreffe);
             membres.Add(new(lecteur.GetInt32(0), lecteur[1] as int?, lecteur.GetDateTime(4),
                 Convert.ToInt32(lecteur[5], CultureInfo.InvariantCulture), lecteur.GetString(6).Trim(),
                 lecteur.GetInt32(11) == 1, lecteur[7] as string, lecteur[8] as int?,
@@ -104,8 +104,8 @@ public static partial class EcritureCommandesWeb
     {
         if (string.IsNullOrWhiteSpace(reference)) return false;
         await using var r = await geste.LireAsync("""
-            SELECT CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE FROM v2.COMMANDE_WEB
-            WHERE CMDWB_ID_CMDWB<>@id AND CMDWB_CODE_GREFFE=@g AND CMDWB_ORIGINE=@origine AND CMDWB_REFERENCE_COMMANDE=@ref
+            SELECT Origine, Reference FROM edi.CommandeWeb
+            WHERE Id<>@id AND CodeGreffe=@g AND Origine=@origine AND Reference=@ref
             """, ct, new("@id", id), new("@g", greffe), new("@origine", origine), new("@ref", reference));
         while (await r.ReadAsync(ct))
             if (r.GetString(0).Trim() == origine && r.GetString(1) == reference) return true;
@@ -129,10 +129,10 @@ public static partial class EcritureCommandesWeb
         {
             // Le dernier geste peut être un rejet. Ne lancer l'édition que si une validation attend réellement.
             await using (var cmd = new SqlCommand("""
-                SELECT TOP (1) 1 FROM v2.COMMANDE_WEB c
-                JOIN v2.COMMANDE_WEB m ON m.CMDWB_REFERENCE_COMMANDE=c.CMDWB_REFERENCE_COMMANDE AND m.CMDWB_ORIGINE=c.CMDWB_ORIGINE
-                JOIN rec.EditionCommandeWeb a ON a.IdCommande=m.CMDWB_ID_CMDWB AND a.IdDemande=m.CMDWB_ID_DMND
-                WHERE c.CMDWB_ID_CMDWB=@id AND m.CMDWB_ETAT='V'
+                SELECT TOP (1) 1 FROM edi.CommandeWeb c
+                JOIN edi.CommandeWeb m ON m.Reference=c.Reference AND m.Origine=c.Origine
+                JOIN rec.EditionCommandeWeb a ON a.IdCommande=m.Id AND a.IdDemande=m.IdDemande
+                WHERE c.Id=@id AND m.Etat='V'
                 """, cn))
             {
                 cmd.Parameters.AddWithValue("@id", id);
@@ -182,17 +182,17 @@ public static partial class EcritureCommandesWeb
         ChoixPli choix;
         string? destination;
         await using (var r = await geste.LireAsync("""
-            SELECT d.IdDossier AS DMND_ID_DSRCS, d.NumeroIndicatif AS DMND_NUM_INDICATIF, c.CMDWB_FAMILLE, c.CMDWB_FLUX
-            FROM v2.COMMANDE_WEB c WITH (UPDLOCK)
-            JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
-            WHERE c.CMDWB_ID_CMDWB=@id AND c.CMDWB_CODE_GREFFE=@g AND c.CMDWB_ETAT='V' AND c.CMDWB_ORIGINE<>'MAN'
+            SELECT d.IdDossier AS DMND_ID_DSRCS, d.NumeroIndicatif AS DMND_NUM_INDICATIF, c.Famille, c.Flux
+            FROM edi.CommandeWeb c WITH (UPDLOCK)
+            JOIN rcs.DemandeLiee d ON d.Id=c.IdDemande
+            WHERE c.Id=@id AND c.CodeGreffe=@g AND c.Etat='V' AND c.Origine<>'MAN'
               AND d.Id=@demande AND d.Etat='V' AND d.EstEnCours=0 AND d.IdDemandeMere IS NULL
               AND NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND=@demande)
               AND NOT EXISTS (SELECT 1 FROM rec.EditionCommandeWeb WHERE IdCommande=@id AND IdDemande=@demande)
             """, ct, new("@id", id), new("@g", greffe), new("@demande", demande)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser("Cette commande n'attend pas de pièces.");
-            destination = FluxCommandeWeb.Lire(r["CMDWB_FLUX"] as byte[]).CodeGreffe;
+            destination = FluxCommandeWeb.Lire(r["Flux"] as byte[]).CodeGreffe;
             if (r.IsDBNull(0) != nonInscrit.HasValue) return IssueGeste.Refuser(CibleDisparue);
             int famille = Convert.ToInt32(r[2], CultureInfo.InvariantCulture);
             if (documents is null && famille is 2 or 11 or 12) documents = Composer(valeurs, famille);

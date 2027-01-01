@@ -101,14 +101,7 @@ internal static class BancGuichet
         // les tarifs a la definition des jeux de EcransGeneresBaseCheck (PROC_ARTICLE.sql, PROC_DCA.sql).
         await Sql("""
             DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3190001) WITH NO_INFOMSGS;
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int IDENTITY(3190401, 1) NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NOT NULL,
-                CMDWB_CODE_GREFFE varchar(4) NOT NULL, CMDWB_ORIGINE varchar(3) NOT NULL, CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL,
-                CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL, CMDWB_FAMILLE tinyint NOT NULL,
-                CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_NB_EXEMPLAIRES smallint NOT NULL, CMDWB_SITE_LOCAL bit NOT NULL,
-                CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL, CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL,
-                CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL, CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL,
-                CMDWB_DATE_CREATION datetime NOT NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL,
-                CONSTRAINT UQ_CMDWB_COMMANDE UNIQUE (CMDWB_CODE_GREFFE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI));
+            DBCC CHECKIDENT(N'edi.CommandeWeb', RESEED, 3190401) WITH NO_INFOMSGS;
             DBCC CHECKIDENT(N'rcs.Commande', RESEED, 3190501) WITH NO_INFOMSGS;
             CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(3180301, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL,
                 LGEDT_CODE_MODELE_DOC varchar(50) NULL, LGEDT_TRANSMISSION varchar(3) NULL, LGEDT_NUM_ORDRE smallint NULL, LGEDT_NOMBRE smallint NULL,
@@ -232,14 +225,14 @@ internal static class BancGuichet
         // commande d'Infogreffe.
         await Sql("""
             INSERT INTO jeu.Demande (NumeroDemande, Nom, Etat, EstEnCours, CodeFonction) VALUES ('D2619000001', 'Ancienne', 'V', 0, 'REQUI');
-            INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_DMND, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+            INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_DMND, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                 CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_NB_EXEMPLAIRES, CMDWB_SITE_LOCAL, CMDWB_ETAT, CMDWB_DATE_CREATION, CMDWB_DATE_MODIFICATION) VALUES
                 (3190101, @g, 'MAN', 'MAN-0041', '', '20260101', 2, 'MAN', 1, 0, 'V', '20260101', '20260101'),
                 (3190101, '9999', 'MAN', 'MAN-9999', '', '20260101', 2, 'MAN', 1, 0, 'V', '20260101', '20260101'),
                 (3190101, @g, 'MAN', 'MAN-3801-0098', '', '20260101', 2, 'MAN', 1, 0, 'V', '20260101', '20260101'),
                 (3190101, @g, 'IG', 'IG-61203-GUI1', 'IG-61203-GUI1', '20261203', 2, 'ET-CP', 1, 0, 'A', '20261203', '20261203');
             """, ("@g", Greffe));
-        var commandeIg = int.Parse(await Valeur("SELECT CMDWB_ID_CMDWB FROM v2.COMMANDE_WEB WHERE CMDWB_ORIGINE = 'IG'"), CultureInfo.InvariantCulture);
+        var commandeIg = int.Parse(await Valeur("SELECT CMDWB_ID_CMDWB FROM jeu.CommandeWebV2 WHERE CMDWB_ORIGINE = 'IG'"), CultureInfo.InvariantCulture);
 
         await using var app = ServeurRig.Construire(["--environment", "Development"], s =>
         {
@@ -279,7 +272,7 @@ internal static class BancGuichet
             SELECT CONCAT(CMDWB_REFERENCE_COMMANDE, '|', CMDWB_NUMERO_SUIVI, '|', CMDWB_ETAT, '|', CMDWB_FAMILLE, '|', ISNULL(CMDWB_SIREN, '-'), '|',
                           ISNULL(CMDWB_DENOMINATION, '-'), '|', ISNULL(CMDWB_NOM_REQUERANT, '-'), '|', CMDWB_CODE_GREFFE, '|', CMDWB_TYPE_PRODUIT, '|',
                           ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '-'))
-            FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {id}
+            FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {id}
             """);
         Task<string> Demande(int id) => Valeur($"""
             SELECT CONCAT(CodeFonction, '|', Etat, '|', CAST(EstEnCours AS int), '|', ISNULL(Nom, '-'), '|',
@@ -296,12 +289,12 @@ internal static class BancGuichet
         var journal0 = await Journal();
         var (sF, rF) = await Creer(9);
         Exiger(sF == HttpStatusCode.UnprocessableEntity && rF.Message == GuichetCommandesWeb.FamilleInconnue && await Journal() == journal0
-               && await Compter("v2.COMMANDE_WEB") == "4",
+               && await Compter("jeu.CommandeWebV2") == "4",
             $"créer, famille inconnue : refusée au mot près de NéoRIG (CommandesWebErrors.FamilleInconnue), rien d'écrit (lu : « {rF.Message} »)");
         Exiger(GuichetCommandesWeb.FamilleInconnue == "Choisissez le type de la commande.", "le message de la famille est celui de NéoRIG");
         var (s1, r1) = await Creer(2);
         var c1 = Id(r1);
-        var requi = int.Parse(await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {c1}"), CultureInfo.InvariantCulture);
+        var requi = int.Parse(await Valeur($"SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {c1}"), CultureInfo.InvariantCulture);
         Exiger(s1 == HttpStatusCode.OK && r1.Fait && r1.Ids[1] == "MAN-0042" && r1.Message == GuichetCommandesWeb.Creee("MAN-0042")
                && await Commande(c1) == $"MAN-0042||S|2|-|-|-|{Greffe}|MAN|{IdV2Agent}"
                && await Demande(requi) == $"REQUI|Q|1|Guichet — saisie du {jour}|-|-|-|-|{IdV2Agent}",
@@ -316,7 +309,7 @@ internal static class BancGuichet
         var (sG, rG) = await Creer(5, "MAN-0042");
         var c2 = Id(rG);
         Exiger(sG == HttpStatusCode.OK && rG.Message == GuichetCommandesWeb.AjouteeAuGroupement("MAN-0042") && await Commande(c2) == $"MAN-0042|2|S|5|-|-|-|{Greffe}|MAN|{IdV2Agent}"
-               && await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {c2}") == requi.ToString(CultureInfo.InvariantCulture)
+               && await Valeur($"SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {c2}") == requi.ToString(CultureInfo.InvariantCulture)
                && await Valeur("SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'REQUI' AND EstEnCours = 1") == "1",
             $"ajouter une commande : même référence, n° de suivi « 2 » (UQ_CMDWB_COMMANDE), MÊME REQUI, aucune demande de plus (lu : {await Commande(c2)})");
         var (sGi, rGi) = await Creer(2, "MAN-0999");
@@ -433,8 +426,8 @@ internal static class BancGuichet
         var (sV, rV) = await Valider(c1, [Alpha(c1, ["V"]), Beta(c2)], new(facture, destinataire, true, false, false), "CABINET GUICHET");
         var numeroRequi = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {requi}");
         var affaire = await Valeur($"SELECT IdAffaire FROM rcs.DemandeLiee WHERE Id = {requi}");
-        var lp1 = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {c1}");
-        var lp2 = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {c2}");
+        var lp1 = await Valeur($"SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {c1}");
+        var lp2 = await Valeur($"SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {c2}");
         var num1 = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {lp1}");
         var num2 = await Valeur($"SELECT NumeroDemande FROM rcs.DemandeLiee WHERE Id = {lp2}");
         var numeroFacture = await Valeur($"SELECT NumeroFacture FROM fac.Facture WHERE NumeroDemande = '{numeroRequi}'");
@@ -501,7 +494,7 @@ internal static class BancGuichet
         // --- 6. NON FACTURABLE avec un destinataire seul : passe ; aucun client facturé, aucun article, la REQUI close tout de suite.
         var (_, rNf) = await Creer(2);
         var cNf = Id(rNf);
-        var requiNf = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {cNf}");
+        var requiNf = await Valeur($"SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {cNf}");
         var (sNf, rNfv) = await Valider(cNf, [Alpha(cNf, ["V"], 1)], new(null, new ClientChoisiGuichet(3190704, "T-1"), true, true, true));
         Exiger(sNf == HttpStatusCode.OK && rNfv.Message == $"{GuichetCommandesWeb.Validee(1, "MAN-0043")} {GuichetCommandesWeb.Editees(1)}"
                && (await Demande(int.Parse(requiNf, CultureInfo.InvariantCulture))).StartsWith("REQUI|V|0|", StringComparison.Ordinal)
@@ -515,7 +508,7 @@ internal static class BancGuichet
         // --- 7. UN ARTICLE ABSENT DES TARIFS (PNXE en sommeil) : la saisie validée, AUCUN article, la REQUI reste ouverte, dit en avertissement.
         var (_, rAb) = await Creer(2);
         var cAb = Id(rAb);
-        var requiAb = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {cAb}");
+        var requiAb = await Valeur($"SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {cAb}");
         var (sAb, rAbv) = await Valider(cAb, [Alpha(cAb, ["X"], 1)], new(facture, null, false, false, false));
         Exiger(sAb == HttpStatusCode.OK && rAbv.Avertissement
                && rAbv.Message.StartsWith(GuichetCommandesWeb.ArticleAbsent(GuichetCommandesWeb.Validee(1, "MAN-0044"), "PNXE"), StringComparison.Ordinal)
@@ -529,14 +522,14 @@ internal static class BancGuichet
         var a1 = Id(rA1);
         var (_, rA2) = await Creer(5, rA1.Ids[1]);
         var a2 = Id(rA2);
-        var requiA = int.Parse(await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {a1}"), CultureInfo.InvariantCulture);
+        var requiA = int.Parse(await Valeur($"SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {a1}"), CultureInfo.InvariantCulture);
         GesteEcran Annuler(int id) => new(TypeGeste.Supprimer, [id.ToString(CultureInfo.InvariantCulture)], new Dictionary<string, string>());
         var (sX1, rX1) = await Poster(RoutesGuichetCommandesWeb.Annuler, Annuler(a2));
         var gardee = await Demande(requiA);
         var (sX2, rX2) = await Poster(RoutesGuichetCommandesWeb.Annuler, Annuler(a1));
         Exiger(sX1 == HttpStatusCode.OK && rX1.Message == GuichetCommandesWeb.Annulee(rA1.Ids[1]) && gardee.StartsWith("REQUI|Q|1|", StringComparison.Ordinal)
                && sX2 == HttpStatusCode.OK && (await Demande(requiA)).StartsWith("REQUI|X|0|", StringComparison.Ordinal)
-               && await Valeur($"SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB IN ({a1}, {a2})") == "0",
+               && await Valeur($"SELECT COUNT(*) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB IN ({a1}, {a2})") == "0",
             $"annuler : la sœur supprimée, la REQUI gardée tant qu'une commande la porte ({gardee}) ; la dernière supprimée, la REQUI abandonnée « X » "
             + $"(lu : {await Demande(requiA)})");
         var (sX3, rX3) = await Poster(RoutesGuichetCommandesWeb.Annuler, Annuler(c1));
@@ -632,7 +625,7 @@ internal static class BancGuichet
             }
             var refusSoeur = await Geste("Decider", "Valider");
             Exiger(refusSoeur.Message is { Severite: "avertissement" } ms && ms.Texte.StartsWith("Le dossier « MAN-0045 (commande n° ", StringComparison.Ordinal)
-                   && refusSoeur.Panneau?.Id == soeur && await Valeur($"SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {idNouvelle}") == "S",
+                   && refusSoeur.Panneau?.Id == soeur && await Valeur($"SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {idNouvelle}") == "S",
                 $"pont : une commande de la saisie sans dossier ne peut pas partir (Dossier_Refuse), elle s'ouvre, rien n'est envoyé (lu : « {refusSoeur.Message?.Texte} »)");
             // fix-ok: objection du contrôle final du lot 3, mesurée : ce banc validait « Annuler la commande » au premier clic sur la seule
             // commande affichée (l'écart avec NéoRIG) ; il exige maintenant la confirmation et toute la saisie supprimée, et « Retirer » pour une seule.
@@ -642,12 +635,12 @@ internal static class BancGuichet
             Exiger(retiree.Message is null && retiree.Panneau?.Id == idNouvelle
                    && retiree.Panneau.Guichet is { Valider: "Valider la commande", Commandes.Length: 1, Annulation: null }
                    && retiree.Panneau.Rapprochement?.Retenue is { Code: "2019B19001" }
-                   && await Valeur($"SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {soeur}") == "0"
-                   && await Valeur($"SELECT CMDWB_ETAT FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {idNouvelle}") == "S",
+                   && await Valeur($"SELECT COUNT(*) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {soeur}") == "0"
+                   && await Valeur($"SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {idNouvelle}") == "S",
                 $"pont, « Retirer » une commande de la saisie : la sœur supprimée par le serveur, la première reste et s'ouvre avec son dossier "
                 + $"(lu : « {retiree.Message?.Texte} », panneau {retiree.Panneau?.Id})");
             var validee = await Geste("Decider", "Valider");
-            var requiPont = await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {idNouvelle}");
+            var requiPont = await Valeur($"SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {idNouvelle}");
             Exiger(validee.Message is { } mv && mv.Texte.StartsWith(GuichetCommandesWeb.FactureFaite(GuichetCommandesWeb.Validee(1, "MAN-0045")), StringComparison.Ordinal)
                    && validee.Panneau is null && (await Commande(idNouvelle)).StartsWith("MAN-0045||V|2|419000001|ALPHA GUICHET SARL|ALPHA GUICHET SARL|", StringComparison.Ordinal)
                    && await Valeur($"SELECT CodeFonction FROM rcs.DemandeLiee WHERE Id = {requiPont}") == "LPLURI"
@@ -683,8 +676,8 @@ internal static class BancGuichet
             // l'autre commande d'abord, l'affichée ensuite --, la REQUI abandonnée avec la dernière (Q -> X), « Commande {0} annulée. ».
             var premiere = (await Geste("NouvelleCommande")).Panneau!.Id;
             var seconde = (await Geste("AjouterCommande")).Panneau!.Id;
-            var requiSaisie = int.Parse(await Valeur($"SELECT CMDWB_ID_DMND FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {premiere}"), CultureInfo.InvariantCulture);
-            string Deux() => $"SELECT COUNT(*) FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB IN ({premiere}, {seconde})";
+            var requiSaisie = int.Parse(await Valeur($"SELECT CMDWB_ID_DMND FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {premiere}"), CultureInfo.InvariantCulture);
+            string Deux() => $"SELECT COUNT(*) FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB IN ({premiere}, {seconde})";
             var question = await Geste("AnnulerSaisie");
             var apresQuestion = await Valeur(Deux());
             var refermee = await Geste("GarderSaisie");

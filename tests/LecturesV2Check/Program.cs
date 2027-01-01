@@ -276,7 +276,7 @@ partial class Program
     /// PCOL-004 à PCOL-007, RCS-219) ; 232 depuis le lot 21 (30/12/2026 : les instances, leurs compositions et leurs codes, PCOL-008, PCOL-009, RCS-019 ; docs/reconstruction/modele-v3/instances.md), 202 avec les codes des parties et des décisions, les notes et les réponses du défendeur (31/12/2026, lot 31, PCOL-010 et PCOL-011), 145 avec les demandes, les décisions et les recours (PCOL-012), 101 avec les parties, leurs avocats et les parties habituelles (PCOL-013, RCS-221) ; 0 depuis le lot 22 (31/12/2026 : les préventions, les créances, les mesures et les chiffres, PCOL-014 à PCOL-017, FAC-001, EDI-220).
     /// Facturation : 349 au relevé ; 163 depuis la première moitié du lot 23 (31/12/2026 : les tarifs et la TVA, les banques et les modes de paiement, les réglages, la comptabilité, les clients et les payeurs,
     /// FAC-002 à FAC-005 ; docs/reconstruction/modele-v3/facturation.md). 0 depuis le lot 7 (31/12/2026 : les factures, leurs lignes, les encaissements, les ventilations et la suite du Trésor, FAC-006 et FAC-007).
-    /// Éditions et échanges : 315 avec le lot 24 (01/01/2027 : les lettres recommandées, leur suivi et les statuts de La Poste, EDI-024 ; docs/reconstruction/modele-v3/echanges.md).
+    /// Éditions et échanges : 307 avec le lot 24 (01/01/2027 : les lettres recommandées, leur suivi et les statuts de La Poste, les commandes web, EDI-024 et EDI-025 ; docs/reconstruction/modele-v3/echanges.md).
     /// </summary>
     static readonly Dictionary<string, int> Plafonds = new(StringComparer.Ordinal)
     {
@@ -284,7 +284,7 @@ partial class Program
         ["dossiers RCS"] = 0,
         ["procédures collectives et audiences"] = 0,
         ["facturation"] = 0,
-        ["éditions et échanges"] = 315,
+        ["éditions et échanges"] = 307,
         ["documents"] = 81,
         [NonReprise] = 0,
     };

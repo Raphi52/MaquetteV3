@@ -328,8 +328,8 @@ public static class CommandesInfogreffe
     {
         var (reference, suivi) = (FluxEntrants.Couper(c.identifiantCommande!.referenceCommande, 100)!, FluxEntrants.Couper(d.identifiantSuiviCommande ?? "", 100)!);
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) c.CMDWB_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.COMMANDE_WEB AS c WITH (UPDLOCK, HOLDLOCK) LEFT JOIN rcs.Demande AS d ON d.Id = c.CMDWB_ID_DMND
-            WHERE c.CMDWB_CODE_GREFFE = @g AND c.CMDWB_REFERENCE_COMMANDE = @r AND c.CMDWB_NUMERO_SUIVI = @s
+            SELECT TOP (1) c.IdDemande, d.NumeroDemande AS DMND_NUM_DEMANDE FROM edi.CommandeWeb AS c WITH (UPDLOCK, HOLDLOCK) LEFT JOIN rcs.Demande AS d ON d.Id = c.IdDemande
+            WHERE c.CodeGreffe = @g AND c.Reference = @r AND c.NumeroSuivi = @s
             """, ct, new SqlParameter("@g", greffe), new SqlParameter("@r", reference), new SqlParameter("@s", suivi)))
             if (await r.ReadAsync(ct))
                 return r.IsDBNull(1) ? throw new CommandeRefusee($"Commande déjà posée au greffe mais demande {r[0]} introuvable") : new Issue(r.GetInt32(0), r.GetString(1), true, DejaRecue: true);
@@ -349,16 +349,16 @@ public static class CommandesInfogreffe
         var (demande, numero) = await DemandeAsync(geste, titre, indicatif, dossier, c, close: false, ct, complement);
         var voies = await AdresseCommandeInfogreffe.TypesDeVoie.LireAsync(geste, ct);
         var adresse = await AdresseCommandeInfogreffe.DecouperAsync(geste, c.coordonneesLivraison, voies, ct);
-        await geste.InsererAsync("v2.COMMANDE_WEB", "CMDWB_ID_CMDWB", new Dictionary<string, object?>
+        await geste.InsererAsync("edi.CommandeWeb", "Id", new Dictionary<string, object?>
         {
-            ["CMDWB_ID_DMND"] = demande, ["CMDWB_ID_FLUENT"] = f.Id, ["CMDWB_CODE_GREFFE"] = greffe, ["CMDWB_ORIGINE"] = siteLocal ? "SL" : "IG",
-            ["CMDWB_REFERENCE_COMMANDE"] = reference, ["CMDWB_NUMERO_SUIVI"] = suivi, ["CMDWB_DATE_COMMANDE"] = c.identifiantCommande.dateHeureCommande,
-            ["CMDWB_TYPE_MEDIA"] = Texte(c.identifiantCommande.typeMedia, 50), ["CMDWB_FAMILLE"] = (byte)d.Famille, ["CMDWB_TYPE_PRODUIT"] = Texte(d.identifiantDocument.typeDeProduit, 10),
-            ["CMDWB_NB_EXEMPLAIRES"] = checked((short)Math.Max(1, d.Exemplaires)), ["CMDWB_COMMENTAIRE"] = Texte(d.commentaire, 500), ["CMDWB_SITE_LOCAL"] = siteLocal,
-            ["CMDWB_SIREN"] = Texte(siren, 9), ["CMDWB_DENOMINATION"] = Texte((objet as PrivilegeInfogreffe)?.nomDenoRequisition, 255), ["CMDWB_FLUX"] = f.Flux,
-            ["CMDWB_NOM_REQUERANT"] = Texte(AdresseCommandeInfogreffe.NomDuRequerant(c.coordonneesLivraison, voies), 255),
-            ["CMDWB_ID_ADRBS"] = adresse is null ? null : await AdresseCommandeInfogreffe.ReprendreOuCreerAsync(geste, adresse, ct),
-            ["CMDWB_ETAT"] = "A", ["CMDWB_DATE_CREATION"] = geste.Maintenant, ["CMDWB_DATE_MODIFICATION"] = geste.Maintenant,
+            ["IdDemande"] = demande, ["IdFluxEntrant"] = f.Id, ["CodeGreffe"] = greffe, ["Origine"] = siteLocal ? "SL" : "IG",
+            ["Reference"] = reference, ["NumeroSuivi"] = suivi, ["CommandeeLe"] = c.identifiantCommande.dateHeureCommande,
+            ["TypeMedia"] = Texte(c.identifiantCommande.typeMedia, 50), ["Famille"] = (byte)d.Famille, ["TypeProduit"] = Texte(d.identifiantDocument.typeDeProduit, 10),
+            ["NombreExemplaires"] = checked((short)Math.Max(1, d.Exemplaires)), ["Commentaire"] = Texte(d.commentaire, 500),
+            ["Siren"] = Texte(siren, 9), ["Denomination"] = Texte((objet as PrivilegeInfogreffe)?.nomDenoRequisition, 255), ["Flux"] = f.Flux,
+            ["NomRequerant"] = Texte(AdresseCommandeInfogreffe.NomDuRequerant(c.coordonneesLivraison, voies), 255),
+            ["IdAdresse"] = adresse is null ? null : await AdresseCommandeInfogreffe.ReprendreOuCreerAsync(geste, adresse, ct),
+            ["Etat"] = "A", ["CreeLe"] = geste.Maintenant, ["ModifieeLe"] = geste.Maintenant,
         }, ct);
         return new Issue(demande, numero, true);
 
@@ -617,8 +617,8 @@ public static class CommandesInfogreffe
         => reglages.Greffes.TryGetValue(greffe, out var g) ? g : throw new InvalidOperationException($"Le greffe {greffe} n'a pas ses codes Extelia (section Echanges:Infogreffe:{greffe}).");
 
     private const string ARepondre = """
-        FROM v2.COMMANDE_WEB WHERE CMDWB_CODE_GREFFE = @g AND CMDWB_ORIGINE = 'IG' AND CMDWB_DATE_REPONSE_EDI IS NULL
-          AND (CMDWB_ETAT = 'V' OR (CMDWB_ETAT = 'R' AND ISNULL(CMDWB_DATE_TRAITEMENT, CMDWB_DATE_MODIFICATION) <= @limite))
+        FROM edi.CommandeWeb WHERE CodeGreffe = @g AND Origine = 'IG' AND RepondueLe IS NULL
+          AND (Etat = 'V' OR (Etat = 'R' AND ISNULL(TraiteeLe, ModifieeLe) <= @limite))
         """;
 
     private static SqlCommand Commande(string sql, SqlConnection cn, string greffe, DateTime maintenant)
@@ -640,7 +640,7 @@ public static class CommandesInfogreffe
     public static async Task<int> RepondreDecideesAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, ReglagesInfogreffe reglages, DateTime maintenant, CancellationToken ct)
     {
         var dues = new List<(int Id, int? Flux, string Reference, string Suivi, string Etat, string? Motif)>();
-        await using (var cmd = Commande($"SELECT CMDWB_ID_CMDWB, CMDWB_ID_FLUENT, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_ETAT, CMDWB_MOTIF {ARepondre} ORDER BY CMDWB_ID_CMDWB", baseGreffe, greffe, maintenant))
+        await using (var cmd = Commande($"SELECT Id, IdFluxEntrant, Reference, NumeroSuivi, Etat, Motif {ARepondre} ORDER BY Id", baseGreffe, greffe, maintenant))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct))
                 dues.Add((r.GetInt32(0), r.IsDBNull(1) ? null : r.GetInt32(1), r.GetString(2), r.GetString(3), r.GetString(4), r.IsDBNull(5) ? null : r.GetString(5)));
@@ -648,7 +648,7 @@ public static class CommandesInfogreffe
         foreach (var c in dues)
         {
             await using var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct);
-            await using var marque = new SqlCommand("UPDATE v2.COMMANDE_WEB SET CMDWB_DATE_REPONSE_EDI = @le WHERE CMDWB_ID_CMDWB = @id AND CMDWB_ETAT = @e AND CMDWB_DATE_REPONSE_EDI IS NULL", baseGreffe, tx);
+            await using var marque = new SqlCommand("UPDATE edi.CommandeWeb SET RepondueLe = @le WHERE Id = @id AND Etat = @e AND RepondueLe IS NULL", baseGreffe, tx);
             marque.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = maintenant });
             marque.Parameters.AddWithValue("@id", c.Id);
             marque.Parameters.AddWithValue("@e", c.Etat);

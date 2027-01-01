@@ -434,12 +434,12 @@ public static partial class RetoursLrar
         return true;
     }
 
-    /// <summary>LrarDemat.GetListeLrarDematByNumLRAR puis IsSameDataAs (LrarDemat.cs:94-99, :122-127) : la lettre a-t-elle deja ce statut, depose le meme jour ?</summary>
+    /// <summary>LrarDemat.GetListeLrarDematByNumLRAR puis IsSameDataAs (LrarDemat.cs:94-99, :122-127) : la lettre a-t-elle deja ce statut, depose le meme jour ? Le code se compare a la casse pres, comme la V2 (« livreo » n'est pas « LIVREO »).</summary>
     private static async Task<bool> DematExisteAsync(SqlConnection baseGreffe, SqlTransaction tx, string numero, string code, DateTime? dateDepot, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
             SELECT TOP (1) 1 FROM edi.StatutRecommande AS s JOIN edi.LettreRecommandee AS l ON l.Id = s.IdLettreRecommandee
-            WHERE l.Numero = @n AND l.TypeLettre IS NOT NULL AND s.CodeStatut = @code AND (s.DateDepot = @depot OR (s.DateDepot IS NULL AND @depot IS NULL));
+            WHERE l.Numero = @n AND l.TypeLettre IS NOT NULL AND s.CodeStatut = @code COLLATE Latin1_General_BIN2 AND (s.DateDepot = @depot OR (s.DateDepot IS NULL AND @depot IS NULL));
             """, baseGreffe, tx);
         cmd.Parameters.Add(new SqlParameter("@n", SqlDbType.NVarChar, 13) { Value = numero });
         cmd.Parameters.Add(new SqlParameter("@code", SqlDbType.NVarChar, 40) { Value = code });

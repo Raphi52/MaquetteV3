@@ -109,11 +109,6 @@ internal static class BancRejet
 
         // Les tables V2 que le rejet lit et ecrit, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de la copie de dev, 03/12/2026).
         await Sql("""
-            CREATE TABLE v2.COMMANDE_WEB (CMDWB_ID_CMDWB int NOT NULL PRIMARY KEY, CMDWB_ID_DMND int NOT NULL, CMDWB_ORIGINE varchar(3) NOT NULL,
-                CMDWB_REFERENCE_COMMANDE varchar(100) NOT NULL, CMDWB_NUMERO_SUIVI varchar(100) NOT NULL, CMDWB_DATE_COMMANDE datetime NOT NULL,
-                CMDWB_FAMILLE tinyint NOT NULL, CMDWB_TYPE_PRODUIT varchar(10) NOT NULL, CMDWB_SIREN varchar(9) NULL, CMDWB_DENOMINATION varchar(255) NULL,
-                CMDWB_NOM_REQUERANT varchar(255) NULL, CMDWB_FLUX varbinary(max) NULL, CMDWB_ETAT char(1) NOT NULL, CMDWB_MOTIF varchar(500) NULL,
-                CMDWB_DATE_TRAITEMENT datetime NULL, CMDWB_ID_UTLST int NULL, CMDWB_DATE_MODIFICATION datetime NOT NULL);
             INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, EstEnCours, CodeFonction) VALUES
                 (3170101, 'DMD3170101', 'EDI reception 1', 'Q', 0, 'CMD_WEB'),
                 (3170102, 'DMD3170102', 'EDI reception 2', 'Q', 1, 'CMD_WEB'),
@@ -126,7 +121,7 @@ internal static class BancRejet
             """);
         async Task Commande(int id, int demande, string origine, string reference, int famille, string etat, byte[]? flux, string? siren = "349808923")
             => await Sql("""
-                INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
+                INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_ID_DMND, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI, CMDWB_DATE_COMMANDE,
                     CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_DENOMINATION, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
                 VALUES (@id, @d, @o, @r, @r, '20260930 08:34', @f, 'FA-CF', @s, 'ALPHA REJET SARL', CONVERT(varbinary(max), @flux), @e, '20260930')
                 """, ("@id", id), ("@d", demande), ("@o", origine), ("@r", reference), ("@f", famille), ("@s", siren), ("@e", etat),
@@ -177,7 +172,7 @@ internal static class BancRejet
         Task<string> Ligne(int id) => Valeur($"""
             SELECT CONCAT(CMDWB_ETAT, '|', ISNULL(CMDWB_MOTIF, '(null)'), '|', ISNULL(CAST(CMDWB_ID_UTLST AS varchar(10)), '(null)'), '|',
                           ISNULL(CONVERT(varchar(10), CMDWB_DATE_TRAITEMENT, 120), '(null)'), '|', CONVERT(varchar(10), CMDWB_DATE_MODIFICATION, 120))
-            FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = {id}
+            FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {id}
             """);
         Task<string> Demande(int id) => Valeur($"""
             SELECT CONCAT(Etat, '|', CAST(EstEnCours AS int), '|', ISNULL(Nom, '(null)'), '|', ISNULL(NomAgent, '(null)'),
@@ -281,7 +276,7 @@ internal static class BancRejet
             await sansBoite.StartAsync();
             var httpSans = sansBoite.GetTestClient();
             httpSans.DefaultRequestHeaders.Add(RoutesIdentite.EnTeteCompte, Agent);
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = 'A', CMDWB_MOTIF = NULL WHERE CMDWB_ID_CMDWB = 3170404");
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT = 'A', CMDWB_MOTIF = NULL WHERE CMDWB_ID_CMDWB = 3170404");
             var avant = Eml().Length;
             var (s3, r3) = await Rejeter(httpSans, 3170404, "Hors ressort");
             Exiger(s3 == HttpStatusCode.OK && r3 is { Fait: true } && (await Ligne(3170404)).StartsWith("R|Hors ressort|", StringComparison.Ordinal)
@@ -346,7 +341,7 @@ internal static class BancRejet
                && Reprise(revenue.Saisie).GetRawText() == Reprise(preparee.Saisie).GetRawText(),
             $"reprise : la commande et le motif de rejet prepare reviennent (lu : {revenue.Panneau?.Id}, « {revenue.Panneau?.Pied?.Bande?.MotifSaisi} »)");
         EcranCommandesWeb.Fermer(revenue.Session);
-        await Sql($"UPDATE v2.COMMANDE_WEB SET CMDWB_ETAT = 'V', CMDWB_DATE_TRAITEMENT = GETDATE() WHERE CMDWB_ID_CMDWB = {idRepris}");
+        await Sql($"UPDATE jeu.CommandeWebV2 SET CMDWB_ETAT = 'V', CMDWB_DATE_TRAITEMENT = GETDATE() WHERE CMDWB_ID_CMDWB = {idRepris}");
         var traitee = await EcranCommandesWeb.RouvrirAsync(client, Greffe, Reprise(preparee.Saisie));
         Exiger(traitee.Message is { Severite: "avertissement" } mt && mt.Texte.Contains("IG-60930-REPRIS", StringComparison.Ordinal)
                && mt.Texte.Contains("entre-temps", StringComparison.Ordinal) && traitee.Saisie is null && traitee.Panneau is { Pied: null, Traitee: not null },

@@ -34,15 +34,15 @@ internal static partial class BancAutomate
             var xml = Encoding.UTF8.GetString(Flux(reference, siren)).Replace("ET-CP", produit)
                 .Replace("<nbExemplaires>1", $"<nbExemplaires>{quantite}");
             return Sql("""
-                INSERT INTO v2.COMMANDE_WEB (CMDWB_ID_CMDWB, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI,
+                INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI,
                   CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_NB_EXEMPLAIRES, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
-                VALUES (@id,'IG',@r,@r,DATEADD(day,-2,GETDATE()),@f,@p,@s,@q,@x,'A',GETDATE())
+                VALUES (@id, '9318','IG',@r,@r,DATEADD(day,-2,GETDATE()),@f,@p,@s,@q,@x,'A',GETDATE())
                 """, ("@id", id), ("@r", reference), ("@f", famille), ("@p", produit), ("@s", siren), ("@q",quantite), ("@x", Encoding.UTF8.GetBytes(xml)));
         }
         Task<string> Pieces(int id) => valeur($"""
             SELECT CONCAT(c.CMDWB_ETAT, '|', STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_NOMBRE_EXEMPLAIRE), ',')
                 WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED))
-            FROM v2.COMMANDE_WEB c LEFT JOIN v2.DEMANDE_EDITION e ON c.CMDWB_ID_DMND=e.DMNED_ID_DMND
+            FROM jeu.CommandeWebV2 c LEFT JOIN v2.DEMANDE_EDITION e ON c.CMDWB_ID_DMND=e.DMNED_ID_DMND
             WHERE c.CMDWB_ID_CMDWB={id} GROUP BY c.CMDWB_ETAT
             """);
         async Task<CommandePreparee> Preparer(int id)
@@ -61,7 +61,6 @@ internal static partial class BancAutomate
             return verifier ? resultat.ControlesPasses && !resultat.Fait : resultat.Fait;
         }
         await Sql("""
-            ALTER TABLE v2.COMMANDE_WEB ADD CMDWB_NB_EXEMPLAIRES int;
             ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_ENTITE_SOURCE varchar(16), PRMED_LISTE varchar(max);
             ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_AFF_AVANT_IMPRESSION bit;
             """);
@@ -123,7 +122,7 @@ internal static partial class BancAutomate
         exiger(reprise.Panneau is { Id: 3190539, Pied.Bande.MotifSaisi: "a relire" } && await Pieces(3190539) == "A|:",
             $"reprise : rien n'est validé d'office ({await Pieces(3190539)}, « {reprise.Message?.Texte} »)");
         EcranCommandesWeb.Fermer(reprise.Session);
-        await Sql("DELETE FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB=3190539");
+        await Sql("DELETE FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB=3190539");
 
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
@@ -362,11 +361,11 @@ internal static partial class BancAutomate
         await Sql("UPDATE soc.Compte SET CodeGreffe='9312' WHERE CompteWindows=@a", ("@a",Agent));
         exiger(!await Valider(3190518,temoin,verifier:true) && await Comptes()==compte, "autre greffe de l'agent : validation refusée");
         await Sql("UPDATE soc.Compte SET CodeGreffe=@g WHERE CompteWindows=@a", ("@g",Greffe), ("@a",Agent));
-        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE='9312' WHERE CMDWB_ID_CMDWB=3190518");
+        await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_CODE_GREFFE='9312' WHERE CMDWB_ID_CMDWB=3190518");
         exiger((await Preparer(3190518)).Valeurs is null && !await Valider(3190518,temoin,verifier:true)
             && await Comptes()==compte, "greffe de la ligne différent : préparation et validation refusées");
         await Sql("""
-            UPDATE v2.COMMANDE_WEB SET CMDWB_CODE_GREFFE='9319' WHERE CMDWB_ID_CMDWB=3190518;
+            UPDATE jeu.CommandeWebV2 SET CMDWB_CODE_GREFFE='9319' WHERE CMDWB_ID_CMDWB=3190518;
             
             INSERT INTO ref.Greffe (Code, Etat, Ville, Libelle) VALUES ('9312','1','Autre','Autre'),('9317','1','Ancien','Ancien'),('9999','0','Essai','Essai');
             
@@ -378,7 +377,7 @@ internal static partial class BancAutomate
         {
             var xml = Encoding.UTF8.GetString(Flux("IG-CERT-3190518","419000001")).Replace("ET-CP","CNF")
                 .Replace("<siren>", $"<codeGreffe>{code}</codeGreffe><siren>");
-            await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_FLUX=@x WHERE CMDWB_ID_CMDWB=3190518", ("@x",Encoding.UTF8.GetBytes(xml)));
+            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_FLUX=@x WHERE CMDWB_ID_CMDWB=3190518", ("@x",Encoding.UTF8.GetBytes(xml)));
             var controle = await Lire(3190518, negatif);
             temoin[ChampsDecisionCommandeWeb.Version] = controle.Version;
             bool permis = code != "9312";
@@ -407,11 +406,11 @@ internal static partial class BancAutomate
         exiger(sansSource is { Refus:not null, FailliteAveree:false, FaillitePossible:false }
             && !await Valider(3190504, choix) && await Pieces(3190504)=="A|:", "numéro source absent : aucun certificat forcé");
         await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_NUMERO_SOURCE='SOURCE-CIBLE' WHERE PRCLL_ID_PRCLL=3191201");
-        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN='419000003' WHERE CMDWB_ID_CMDWB=3190504");
+        await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_SIREN='419000003' WHERE CMDWB_ID_CMDWB=3190504");
         var ecart = await Lire(3190504, choix);
         exiger(ecart is { FailliteAveree:false, ConfirmationRequise:true, Refus:null } && !await Valider(3190504, choix)
             && await Pieces(3190504)=="A|:", "SIREN divergent : réserve, impossible de réutiliser l'accord précédent");
-        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_SIREN='419000005' WHERE CMDWB_ID_CMDWB=3190504");
+        await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_SIREN='419000005' WHERE CMDWB_ID_CMDWB=3190504");
         await Sql("UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_ID_DSRCS=3190003 WHERE PRCLL_ID_PRCLL=3191201");
         var autre = await Lire(3190504, choix);
         exiger(autre is { FailliteAveree:false, FaillitePossible:false, Refus:not null }, "procédure d'un autre dossier : aucune substitution");
@@ -544,7 +543,7 @@ internal static partial class BancAutomate
             && await valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE='FS_TEST' AND DMNED_AFF_AVANT_IMPRESSION=1")=="1",
             "fusion : confirmation liée au projet, arrêt pour report avant impression");
         await Ajouter(3190511,"CNO-RC",13,"419000001");
-        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_DATE_COMMANDE=DATEADD(day,1,GETDATE()) WHERE CMDWB_ID_CMDWB=3190511");
+        await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_DATE_COMMANDE=DATEADD(day,1,GETDATE()) WHERE CMDWB_ID_CMDWB=3190511");
         cno.Remove(ChampsDecisionCommandeWeb.Opposition);
         var futur = await Lire(3190511,cno);
         exiger(futur is { Refus:not null, Jours:30 } && !await Valider(3190511,cno) && await Pieces(3190511)=="A|:",
@@ -553,7 +552,7 @@ internal static partial class BancAutomate
         await Ajouter(3190514,"CNO-RC",13,"419000001");
         cno.Remove(ChampsDecisionCommandeWeb.Confirmation);
         cno[ChampsDecisionCommandeWeb.Version] = (await Lire(3190514,cno)).Version;
-        await Sql("UPDATE v2.COMMANDE_WEB SET CMDWB_FAMILLE=2 WHERE CMDWB_ID_CMDWB=3190514");
+        await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_FAMILLE=2 WHERE CMDWB_ID_CMDWB=3190514");
         compte = await Comptes();
         exiger(!await Valider(3190514,new(cno) { ["Types"]="N" }) && await Comptes()==compte && await Pieces(3190514)=="A|:",
             "famille modifiée après contrôle : aucune validation comme état d'endettement");
@@ -598,7 +597,7 @@ internal static partial class BancAutomate
         rcs[ChampsDecisionCommandeWeb.Version] = (await Lire(3190512,rcs)).Version;
         exiger(await Valider(3190512,rcs) && await Pieces(3190512)=="V|EFORMA1_3_IMP:1,CETBNQ_1_IMP:2"
             && await valeur("""
-                SELECT p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE p JOIN v2.COMMANDE_WEB w ON w.CMDWB_ID_DMND=p.PSDVR_ID_DEMANDE
+                SELECT p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE p JOIN jeu.CommandeWebV2 w ON w.CMDWB_ID_DMND=p.PSDVR_ID_DEMANDE
                 WHERE w.CMDWB_ID_CMDWB=3190512 AND p.PSDVR_NOM_VARIABLE='ETBLS_PARUTION'
                 """)=="2", "non-inscription RCS sur l'établissement choisi, deux exemplaires");
 
@@ -644,7 +643,7 @@ internal static partial class BancAutomate
                 new ChoixPieceCommande(3190542,"ACNF_1_IMP",true) }) };
         exiger(await Valider(3190542,retirer) && await Pieces(3190542)=="V|EFORMA1_3_IMP:1,CETBNQ_1_IMP:2"
             && await valeur("""
-                SELECT COUNT(*) FROM v2.LIGNE_EDITION l JOIN v2.COMMANDE_WEB c ON c.CMDWB_ID_DMND=l.LGEDT_ID_DMND
+                SELECT COUNT(*) FROM v2.LIGNE_EDITION l JOIN jeu.CommandeWebV2 c ON c.CMDWB_ID_DMND=l.LGEDT_ID_DMND
                 WHERE c.CMDWB_ID_CMDWB=3190542 AND l.LGEDT_CODE_MODELE_DOC='ACNF_1_IMP'
                 """)=="0", "retrait individuel de la non-faillite, aucune ligne ni pièce jointe, deux non-RCS conservés");
 

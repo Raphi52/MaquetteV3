@@ -122,7 +122,7 @@ internal static partial class BancLrar
         await using var v3Commune = await BaseJetable.CreerAsync("LrarV3Commune");
         await using var v3G1 = await BaseJetable.CreerAsync("LrarV3G" + G1);
         await using var v3G2 = await BaseJetable.CreerAsync("LrarV3G" + G2);
-        foreach (var b in new[] { v3Commune, v3G1, v3G2 }) { await Migrateur.AppliquerAsync(b.Connexion, migrations); await LiensDuJeu.DemandesAsync(b.Connexion); }
+        foreach (var b in new[] { v3Commune, v3G1, v3G2 }) { await Migrateur.AppliquerAsync(b.Connexion, migrations); await LiensDuJeu.DemandesAsync(b.Connexion); await Jouer(b.Connexion, TypesDeRetour); }
         var mv2 = new Monde("V2", v2Commun.Connexion, v2Edi.Connexion, v2G1.Connexion, v2G2.Connexion, "dbo");
         var mv3 = new Monde("V3", v3Plieuse.Connexion, v3Commune.Connexion, v3G1.Connexion, v3G2.Connexion, "v2");
         Monde[] mondes = [mv2, mv3];
@@ -488,7 +488,7 @@ internal static partial class BancLrar
             (G1, 1025, "PCHCFM,CFM"), (G1, 1012, RetoursLrar.StatutRemboursement));
         await Demats("doublon (meme code, meme date de depot -- l'heure du depot est oubliee --, meme numero) : aucune ligne de plus ; jumeau, une autre date de depot en ajoute une",
             ["f", "19"], (G1, 1008, "POCDSP,POCDSP,POCDSP"));
-        var depots1008 = await Lignes(v3G1.Connexion, "SELECT LRDMT_DATE_DEPOT FROM v2.LRAR_DEMAT WHERE LRDMT_NUM_LRAR = @n ORDER BY LRDMT_ID_LRDMT;", ("@n", Num(1008)));
+        var depots1008 = await Lignes(v3G1.Connexion, "SELECT LRDMT_DATE_DEPOT FROM jeu.StatutRecommandeV2 WHERE LRDMT_NUM_LRAR = @n ORDER BY LRDMT_ID_LRDMT;", ("@n", Num(1008)));
         Exiger(depots1008.Count == 3 && depots1008[2] == jourD.AddDays(-1).ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture),
             $"la ligne ajoutee porte la date de depot du statut, sans heure ({string.Join(", ", depots1008)})", "f");
         var ref1014 = $"E0000001014 D1014 {Cip(1014)}";
@@ -732,7 +732,7 @@ internal static partial class BancLrar
             """, ("@n", Num(1601)));
         var projets = await Lignes(mv3.BaseG1, """
             SELECT e.SourceId,e.ModeEnvoi,e.Groupe,e.Dossier,e.Phase FROM edi.DemandeLrar r
-            JOIN v2.LRAR_INFOS i ON i.LRARI_NUM_LRAR=r.Numero
+            JOIN jeu.LettreSuivieV2 i ON i.LRARI_NUM_LRAR=r.Numero
             CROSS APPLY OPENJSON(r.Editions) WITH (SourceId int,ModeEnvoi int,Groupe varchar(40),Dossier int,Phase char(1)) e
             WHERE r.Nature='Renvoi' AND r.IdEnveloppe=1601 AND r.Numero=@n AND i.LRARI_NUM_LRAR_RENVOYE IS NULL
               AND r.CodeGreffe=@g AND r.IdDiligence=70 AND r.DateStatut=@date ORDER BY e.SourceId
@@ -798,6 +798,9 @@ internal static partial class BancLrar
         var l = ecarts.ToList();
         return l.Count == 0 ? "" : " -- " + string.Join(" || ", l.Take(5)) + (l.Count > 5 ? $" (+{l.Count - 5})" : "");
     }
+
+    // Les retours que l'integration date (PARAM_LRAR_INFOS de RIG v2) : une lettre ne porte qu'un type de la liste.
+    private const string TypesDeRetour = "INSERT INTO edi.TypeRetourRecommande (Code, Libelle) SELECT c, c FROM (VALUES (N'RECEPTION'), (N'NON_RECLAME'), (N'PLI_PERDU'), (N'NPAI'), (N'REFUSE')) AS v (c) WHERE OBJECT_ID(N'edi.TypeRetourRecommande') IS NOT NULL;";
 
     private static Task Sql(string connexion, string sql, params (string Nom, object? Valeur)[] p) => LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
     private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)

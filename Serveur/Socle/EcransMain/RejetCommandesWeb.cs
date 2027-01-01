@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     caractères (NormaliserMotif :82-96 ; MotifRejetRequis :142-144, MotifTropLong :146-148) ;
 ///   - l'écriture (src\RIG.Infrastructure\Persistence\Repositories\CommandeWebTraitementRepository.cs, EnregistrerTraitementAsync
 ///     :48-64) : CMDWB_ETAT = R, CMDWB_MOTIF = le motif, CMDWB_DATE_TRAITEMENT = maintenant (seule la mise en attente la laisse vide,
-///     TraiterCommandeWebService.cs:501), CMDWB_ID_UTLST = l'opérateur (soc.Compte.IdV2, vide s'il n'en a pas, IdentifierOperateurAsync
+///     TraiterCommandeWebService.cs:501), IdCompte = l'opérateur (soc.Compte, vide s'il n'en a pas, IdentifierOperateurAsync
 ///     :779-791), CMDWB_DATE_MODIFICATION = maintenant, WHERE CMDWB_ETAT = l'état lu ;
 ///   - LA DEMANDE : un rejet n'en CRÉE AUCUNE (seule la validation en crée une, :523). Il CLÔT la demande de réception de la commande
 ///     (CMDWB_ID_DMND), « refusée » (O), et seulement si elle est encore EN COURS (CloturerDemandeAsync :562-598) : absente,
@@ -135,31 +135,31 @@ public static class RejetCommandesWeb
         if (motif is null) return IssueGeste.Refuser(MotifRejetRequis);
         if (motif.Length > EcritureCommandesWeb.LongueurMaxMotif) return IssueGeste.Refuser(EcritureCommandesWeb.MotifTropLong);
 
-        var operateur = await EcritureCommandesWeb.OperateurAsync(geste, ct);
+        var operateur = await DemandesRcs.CompteAsync(geste, ct);
         string etat, reference, origine;
         DateTime dateCommande;
         int? idDemande;
         await using (var r = await geste.LireAsync("""
-            SELECT CMDWB_ETAT, CMDWB_REFERENCE_COMMANDE, CMDWB_ORIGINE, CMDWB_DATE_COMMANDE, CMDWB_ID_DMND
-            FROM v2.COMMANDE_WEB WITH (UPDLOCK) WHERE CMDWB_ID_CMDWB = @id
+            SELECT Etat, Reference, Origine, CommandeeLe, IdDemande
+            FROM edi.CommandeWeb WITH (UPDLOCK) WHERE Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(EcritureCommandesWeb.Introuvable);
-            etat = FormeLigne.Texte(r, "CMDWB_ETAT").Trim();
-            reference = FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim();
-            origine = FormeLigne.Texte(r, "CMDWB_ORIGINE").Trim();
-            dateCommande = FormeLigne.DateDe(r, "CMDWB_DATE_COMMANDE") ?? geste.Maintenant;
-            idDemande = r["CMDWB_ID_DMND"] is DBNull ? null : Convert.ToInt32(r["CMDWB_ID_DMND"], CultureInfo.InvariantCulture);
+            etat = FormeLigne.Texte(r, "Etat").Trim();
+            reference = FormeLigne.Texte(r, "Reference").Trim();
+            origine = FormeLigne.Texte(r, "Origine").Trim();
+            dateCommande = FormeLigne.DateDe(r, "CommandeeLe") ?? geste.Maintenant;
+            idDemande = r["IdDemande"] is DBNull ? null : Convert.ToInt32(r["IdDemande"], CultureInfo.InvariantCulture);
         }
         // Une saisie au guichet ne se traite pas commande par commande (:424-425), puis la transition (:427-428).
         if (origine == "MAN") return IssueGeste.Refuser(SaisieAuGuichet);
         if (etat is not ("A" or "T")) return IssueGeste.Refuser(EcritureCommandesWeb.DejaTraitee);
 
         var ecrites = await geste.EcrireAsync("""
-            UPDATE v2.COMMANDE_WEB
-            SET CMDWB_ETAT = 'R', CMDWB_MOTIF = @motif, CMDWB_DATE_TRAITEMENT = @maintenant, CMDWB_ID_UTLST = @operateur,
-                CMDWB_DATE_MODIFICATION = @maintenant
-            WHERE CMDWB_ID_CMDWB = @id AND CMDWB_ETAT = @etat
+            UPDATE edi.CommandeWeb
+            SET Etat = 'R', Motif = @motif, TraiteeLe = @maintenant, IdCompte = @operateur,
+                ModifieeLe = @maintenant
+            WHERE Id = @id AND Etat = @etat
             """, ct,
             new SqlParameter("@motif", motif), new SqlParameter("@operateur", (object?)operateur ?? DBNull.Value),
             new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@id", id), new SqlParameter("@etat", etat));
@@ -270,18 +270,17 @@ public static class RejetCommandesWeb
         string reference, siren;
         DateTime dateCommande;
         byte[]? flux;
-        var colonneFlux = (await ColonnesAsync(fait.Base, ct)).Contains("CMDWB_FLUX");
         await using (var r = await LectureV2.LireAsync(fait.Base, $"""
-            SELECT CMDWB_REFERENCE_COMMANDE, CMDWB_DATE_COMMANDE, CMDWB_SIREN,
-                   {(colonneFlux ? "CMDWB_FLUX" : "CAST(NULL AS varbinary(max)) AS CMDWB_FLUX")}
-            FROM v2.COMMANDE_WEB WHERE CMDWB_ID_CMDWB = @id
+            SELECT Reference, CommandeeLe, Siren,
+                   Flux
+            FROM edi.CommandeWeb WHERE Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return NonNotifie($"la commande web {id} est introuvable");
-            reference = FormeLigne.Texte(r, "CMDWB_REFERENCE_COMMANDE").Trim();
-            dateCommande = FormeLigne.DateDe(r, "CMDWB_DATE_COMMANDE") ?? DateTime.MinValue;
-            siren = FormeLigne.Texte(r, "CMDWB_SIREN").Trim();
-            flux = r["CMDWB_FLUX"] as byte[];
+            reference = FormeLigne.Texte(r, "Reference").Trim();
+            dateCommande = FormeLigne.DateDe(r, "CommandeeLe") ?? DateTime.MinValue;
+            siren = FormeLigne.Texte(r, "Siren").Trim();
+            flux = r["Flux"] as byte[];
         }
         var lu = FluxCommandeWeb.Lire(flux);
         var rejet = new RejetANotifier(reference, dateCommande, Propre(lu.TypeProduit), Propre(siren) ?? Propre(lu.SirenDocument),
@@ -298,14 +297,6 @@ public static class RejetCommandesWeb
             EtatsCourriel.Ignore => Depose(destinataire, envoi.FichierDepot),
             _ => NonNotifie(envoi.Erreur ?? "le courriel n'a pas pu partir"),
         };
-    }
-
-    private static async Task<HashSet<string>> ColonnesAsync(SqlConnection cn, CancellationToken ct)
-    {
-        var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await LectureV2.LireAsync(cn, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('v2.COMMANDE_WEB')", ct);
-        while (await r.ReadAsync(ct)) colonnes.Add(r.GetString(0));
-        return colonnes;
     }
 
     private static string? Propre(string? valeur) => string.IsNullOrWhiteSpace(valeur) ? null : valeur.Trim();

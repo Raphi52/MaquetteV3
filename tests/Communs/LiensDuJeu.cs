@@ -26,7 +26,7 @@ namespace RigV3.Bancs;
 /// l'arrivee qu'une demande nomme sans que le jeu les ait posees entrent vides, comme son type ; le jeu qui les pose ensuite les complete. LE DEMANDEUR (EXPRIMER) est a la demande : jeu.Demande, ou jeu.DemandeurV2.
 /// UNE PROCEDURE COLLECTIVE, ses evenements, ses etats et leurs listes de codes (lot 20, 29/12/2026) : LiensDuJeu.Procedures.cs.
 /// UN JUGE, UN PARQUETIER, UN MANDATAIRE, et qui est nomme dans une procedure (lot 30, 30/12/2026) : LiensDuJeu.Organes.cs. UN CLIENT, son adresse, un payeur (lot 23) : LiensDuJeu.Clients.cs. UNE FACTURE, UN ENCAISSEMENT (lot 7) : LiensDuJeu.Factures.cs.
-/// UNE LETTRE RECOMMANDEE (lot 24, 01/01/2027) : LiensDuJeu.Recommandes.cs.
+/// UNE LETTRE RECOMMANDEE (lot 24, 01/01/2027) : LiensDuJeu.Recommandes.cs. UNE COMMANDE WEB : LiensDuJeu.CommandesWeb.cs.
 /// </summary>
 internal static partial class LiensDuJeu
 {
@@ -348,7 +348,7 @@ internal static partial class LiensDuJeu
         foreach (var (_, table) in Simples) await ExecuterAsync(connexion, EcrireSimple("rcs", table));
         await ExecuterAsync(connexion, Demandes);
         foreach (var ordre in DemandesSousNomsV2().Concat(Simples.SelectMany(t => SousNomsV2("rcs", t))).Concat(ProceduresSousNomsV2()).Concat(LesClients)
-            .Concat(LesPieces.Select(p => VueDeLaPiece(p.V3))).Concat(PiecesDeV2.SelectMany(p => SousNomsV2("fac", p))).Concat(RecommandesSousNomsV2())) await ExecuterAsync(connexion, ordre);
+            .Concat(LesPieces.Select(p => VueDeLaPiece(p.V3))).Concat(PiecesDeV2.SelectMany(p => SousNomsV2("fac", p))).Concat(RecommandesSousNomsV2()).Concat(CommandesWebSousNomsV2())) await ExecuterAsync(connexion, ordre);
     }
 
     /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>
@@ -364,7 +364,7 @@ internal static partial class LiensDuJeu
 
     private static readonly (string V2, string Vue)[] Vues =
         [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Concat(PiecesDeV2).Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
-            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes];
+            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes, ("v2.COMMANDE_WEB", "jeu.CommandeWebV2")];
 
     /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit ces tables dans leur vue.</summary>
     public static string SurLesVues(string sql) => Vues.Aggregate(sql, (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));
