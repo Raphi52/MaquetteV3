@@ -569,7 +569,7 @@ public static partial class PreparationDonneesDev
         WHERE de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat})
         UNION SELECT TRY_CAST(SUBSTRING(d.DMND_TEXTE_PARAMETRE, CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) + 15,
                      CHARINDEX(CHAR(59), d.DMND_TEXTE_PARAMETRE + CHAR(59), CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE))
-                     - CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) - 15) AS int)
+                     - NULLIF(CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE), 0) - 15) AS int)
         FROM dbo.DEMANDE d JOIN dbo.DEMANDE_EDITION de ON de.DMNED_ID_DMND = d.DMND_ID_DMND
         WHERE CHARINDEX('IdDiligenceRcs=', d.DMND_TEXTE_PARAMETRE) > 0 AND de.DMNED_NUM_LRAR IN ({PlisSurveillancesDemat})
         """;

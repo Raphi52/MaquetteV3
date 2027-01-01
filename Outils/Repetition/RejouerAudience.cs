@@ -134,6 +134,21 @@ internal static partial class RejouerFormalite
             ("@n", bornes["e"]), ("@i", instance)));
         await ComparerAsync("ETAPE_CALENDRIER", calendrier.Length == 0 ? [] : await LireAsync(v2, "SELECT ETPCA_DATE, ETPCA_CODE_ETAPE_CALENDRIER FROM dbo.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i ORDER BY ETPCA_NUM_ORDRE", ("@i", instance)),
             calendrier.Length == 0 ? [] : await LireAsync(v3, "SELECT ETPCA_DATE, ETPCA_CODE_ETAPE_CALENDRIER FROM v2.ETAPE_CALENDRIER WHERE ETPCA_ID_INSTN = @i ORDER BY ETPCA_NUM_ORDRE", ("@i", instance)));
+        // Une decision redigee ou rendue par une demande SUIVANTE de la meme affaire (redaction, mise a jour, signature) a recu depuis sa date, son numero et ses etats : la demande rejouee ne les a pas ecrits.
+        await using (var rigDev = new SqlConnection(Source))
+        {
+            await rigDev.OpenAsync();
+            var suites = decisions.Count == 0 ? [] : await LireAsync(rigDev, """
+                SELECT DISTINCT x.DMND_CODE_PROSS AS c, x.DMND_ID_DMND AS n FROM dbo.DOSSIER_DEMANDE AS l JOIN dbo.DEMANDE AS x ON x.DMND_ID_DMND = l.DSSDM_ID_DMND
+                WHERE l.DSSDM_CODE_SEQUENCEUR = '2J' AND l.DSSDM_VALEUR_SEQUENCEUR = CONVERT(varchar(20), @i) AND x.DMND_ID_DMND > @d AND x.DMND_CODE_PROSS IN ('REDA', 'IMPLEG', 'MJUD', 'ORDOSIGN')
+                """, ("@i", instance), ("@d", idDemande));
+            if (suites.Count > 0)
+            {
+                sortie.WriteLine($"  DECISION_JUDICIAIRE : date, minute et etats non compares, ecrits depuis par {string.Join(", ", suites.Select(x => $"{T(x, "c")} {T(x, "n")}"))}");
+                foreach (var j in decisions)
+                    foreach (var c in new[] { "DCJDC_DATE", "DCJDC_NUM_REPERTOIRE", "DCJDC_RESSORT", "DCJDC_CONTRADICTOIRE", "DCJDC_SENS_GENERAL", "DCJDC_ETAT_REDACTION", "DCJDC_ETAT_STABILITE", "DCJDC_ETAT_DIFFUSION" }) j.Remove(c);
+            }
+        }
         await ComparerAsync("DECISION_JUDICIAIRE", decisions, await LireAsync(v3, "SELECT * FROM {DECISION_JUDICIAIRE} WHERE DCJDC_ID_DCJDC > @n AND DCJDC_ID_INSTN = @i", ("@n", bornes["j"]), ("@i", instance)));
         await ComparerAsync("ARTICLE_UTILISE", articles, await LireAsync(v3, "SELECT ARTUT_CODE_ARTICLE, ARTUT_QUANTITE, ARTUT_PRIX_UHT FROM v2.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_CODE_ARTICLE",
             ("@n", neuve["DMND_NUM_DEMANDE"])));

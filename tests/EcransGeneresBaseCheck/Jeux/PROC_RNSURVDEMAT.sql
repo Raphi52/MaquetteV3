@@ -98,10 +98,10 @@ INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_NUM_ORDRE, EV
     (1400454, 1400444, 1, ''INJSURV14'', DATEADD(DAY, -40, @aujourdhui), 1, 0, ''B14-INJ-4''),
     (1400455, 1400444, 2, ''RETROLE14'', DATEADD(DAY, -10, @aujourdhui), 1, 0, ''B14-RET-4''),
     (1400457, 1400447, 1, ''INJSURV14'', DATEADD(DAY, -40, @aujourdhui), 1, 0, ''B14-INJ-7'');
--- Les demandes des relances sans injonction : 1400475 porte l''action de 1400425 ; 1400476 le dossier 1400406 et sa diligence en parametre.
+-- Les demandes des relances sans injonction : 1400475 porte l''action de 1400425 ; ses parametres ne nomment aucune diligence (ouvrir le pli tombait en erreur) ; 1400476 le dossier 1400406 et sa diligence en parametre.
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, IdAction, IdDossier,
                         Parametre) VALUES
-    (1400475, ''01014004750'', ''V'', ''RSURV'', 0, 1400415, 1400405, NULL),
+    (1400475, ''01014004750'', ''V'', ''RSURV'', 0, 1400415, 1400405, ''NumRelance=1;''),
     (1400476, ''01014004760'', ''V'', ''RSURV'', 0, NULL, 1400406, ''NumRelance=1;NatureDiligence=S123-136;IdDiligenceRcs=1400426''),
     (1400478, ''01014004780'', ''V'', ''RSURV'', 0, 1400418, 1400408, NULL);
 -- Les plis (lettres electroniques des surveillances, suivies par La Poste). 2C1400000007 est deja valide, 2C1400000008 n''est pas en

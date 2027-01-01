@@ -317,6 +317,20 @@ public static class EcritureFactures
     }
 
     /// <summary>
+    /// Le nom d'un client tel que RIG v2 l'écrit sur la demande, l'édition de la facture et le payeur (Client.GetDesignation, RigMetier\Facture\Client.cs:1262-1274) : sa civilité abrégée
+    /// (« Me »), jamais « PM », son nom, son prénom. FACTU_DESIGNATION_FACTURATION garde, elle, le code de la civilité (Facture._setAdresseFacture, Facture.cs:1139-1140 : « PM ROCGA »).
+    /// </summary>
+    internal static async Task<string> DesignationClientAsync(GesteEnCours geste, int client, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync("""
+            SELECT LTRIM(CONCAT(CASE WHEN ISNULL(RTRIM(c.Civilite), '') IN ('', 'PM') THEN '' ELSE ISNULL(RTRIM(cv.LibelleAbrege), '') + ' ' END,
+                                RTRIM(c.Nom), CASE WHEN c.Prenom IS NULL THEN '' ELSE ' ' + RTRIM(c.Prenom) END))
+            FROM fac.ClientNomme AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite WHERE c.Id = @c
+            """, ct, new SqlParameter("@c", client));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetString(0) : "";
+    }
+
+    /// <summary>
     /// CreateAndSauveTiersPayeur_ForPC / _ForPRV (Payeur.cs:191-238), sans la recherche du payeur par défaut : le payeur du client
     /// <paramref name="client"/> s'il en a un (PYEUR_ID_CLIEN), sinon un payeur « DEBITEUR » non principal à son nom et à sa première adresse.
     /// La création d'une prévention (PROC_NPC mode NPR) l'appelle directement (OPE_PREVENTION.cs:462-464, DoSauver).
@@ -326,16 +340,7 @@ public static class EcritureFactures
         await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM fac.Payeur WHERE IdClient = @c ORDER BY Id", ct,
                          new SqlParameter("@c", client)))
             if (await r.ReadAsync(ct)) return (r.GetInt32(0), null);
-        string libelle;
-        await using (var r = await geste.LireAsync("""
-            SELECT LTRIM(CONCAT(CASE WHEN ISNULL(RTRIM(c.Civilite), '') IN ('', 'PM') THEN '' ELSE ISNULL(RTRIM(cv.LibelleAbrege), '') + ' ' END,
-                                RTRIM(c.Nom), CASE WHEN c.Prenom IS NULL THEN '' ELSE ' ' + RTRIM(c.Prenom) END))
-            FROM fac.ClientNomme AS c LEFT JOIN ref.Civilite AS cv ON cv.Code = c.Civilite WHERE c.Id = @c
-            """, ct, new SqlParameter("@c", client)))
-        {
-            await r.ReadAsync(ct);
-            libelle = r.IsDBNull(0) ? "" : r.GetString(0);
-        }
+        var libelle = await DesignationClientAsync(geste, client, ct);
         (string? Ligne, string? Suite, string? CodePostal, string? Localite)? adresse = null;
         await using (var r = await geste.LireAsync("SELECT TOP (1) LigneAdresse, SuiteAdresse, CodePostal, Localite FROM fac.AdresseDeClient WHERE IdClient = @c ORDER BY Id", ct,
                          new SqlParameter("@c", client)))

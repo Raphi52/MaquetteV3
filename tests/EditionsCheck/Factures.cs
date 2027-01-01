@@ -35,6 +35,17 @@ internal static partial class Programme
     /// n'a plus le flux.</summary>
     private static readonly int[] EditionsFactureAnciennes = [4435665, 4433369, 4432605, 4431557, 4431291];
 
+    /// <summary>La phrase que RIG v2 n'imprime plus (2026.6.6, WI 2439 : Facture.cs:2193-2196 et 2223-2227) ; les documents d'avant la portent encore.</summary>
+    private const string RemboursementInpi = "Le remboursement vous sera reversé par le site guichet-unique.inpi.fr";
+
+    private static List<Mot> SansRemboursementInpi(List<Mot> mots)
+    {
+        var phrase = RemboursementInpi.Split(' ');
+        for (var k = 0; k + phrase.Length <= mots.Count; k++)
+            if (phrase.Select((m, i) => mots[k + i].Texte == m).All(x => x)) return [.. mots.Take(k), .. mots.Skip(k + phrase.Length)];
+        return mots;
+    }
+
     private static async Task FacturesAsync(SqlConnection v3, SqlConnection v2, string sortie)
     {
         Console.WriteLine();
@@ -75,6 +86,8 @@ internal static partial class Programme
             else
             {
                 var fluxV2 = XDocument.Parse(Encoding.UTF8.GetString(octetsXml).TrimStart('\uFEFF'));
+                foreach (var u in fluxV2.Descendants("ULT").Where(u => u.Value.Contains(RemboursementInpi, StringComparison.Ordinal)))
+                    u.Value = Regex.Replace(u.Value, @"\r?\n?" + Regex.Escape(RemboursementInpi), "");
                 ComparerFlux(prefixe, fluxV2, fluxV3);
             }
 
@@ -84,7 +97,7 @@ internal static partial class Programme
             var pdfV2 = await DocumentV2Async(v2, document);
             if (pdfV2 is null || !pdfV2.AsSpan().StartsWith("%PDF"u8)) { Exiger(false, $"{prefixe} : le document V2 {document} n'est pas un PDF lisible"); continue; }
             await File.WriteAllBytesAsync(Path.Combine(sortie, $"facture-{id}-v2.pdf"), pdfV2);
-            var motsV2 = MotsPdf(pdfV2);
+            var motsV2 = SansRemboursementInpi(MotsPdf(pdfV2));
             var motsV3 = MotsPdf(pdfV3);
             ComparerChamps(prefixe, ChampsFacture(motsV2, enService), ChampsFacture(motsV3, enService));
             if (enService)

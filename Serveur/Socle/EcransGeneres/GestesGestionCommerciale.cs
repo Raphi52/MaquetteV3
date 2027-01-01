@@ -1424,7 +1424,7 @@ internal static class GestesGestionCommerciale
         };
         if (await DemandeClotureeV2.ColonneAsync(geste, "rcs.Affaire", "IdCompteCreateur", ct)) valeurs["IdCompteCreateur"] = await DemandesRcs.CompteAsync(geste, ct);
         var affaire = await geste.InsererAsync("rcs.Affaire", "Id", valeurs, ct);
-        var (demande, refusDemande) = await DemandeClotureeV2.EcrireAsync(geste, "FACT", p.Client.Nom, affaire, ct);
+        var (demande, refusDemande) = await DemandeClotureeV2.EcrireAsync(geste, "FACT", await EcritureFactures.DesignationClientAsync(geste, client, ct), affaire, ct);
         if (demande is null) return IssueGeste.Refuser(refusDemande ?? "La demande de la facture n'a pas pu être écrite.");
         await ReactiverAsync(geste, p.Client, ct);
         await EcrireLignesTarifeesAsync(geste, p.Lignes, affaire, demande.Numero, client, ct);
@@ -1449,16 +1449,13 @@ internal static class GestesGestionCommerciale
     private static async Task DemanderEditionFactureAsync(GesteEnCours geste, int idDemande, string numeroDemande, int client, bool imprimer, CancellationToken ct)
     {
         const string reglage = "LOT2_FACTURE";
-        string designation;
         bool comptePc;
-        await using (var r = await geste.LireAsync("""
-            SELECT LTRIM(RTRIM(CONCAT(ISNULL(RTRIM(Civilite), ''), ' ', ISNULL(RTRIM(Nom), ''), ' ', ISNULL(RTRIM(Prenom), '')))), EstComptePc FROM fac.ClientNomme WHERE Id = @c
-            """, ct, new SqlParameter("@c", client)))
+        await using (var r = await geste.LireAsync("SELECT EstComptePc FROM fac.ClientNomme WHERE Id = @c", ct, new SqlParameter("@c", client)))
         {
             if (!await r.ReadAsync(ct)) return;
-            designation = r.GetString(0);
-            comptePc = r.GetBoolean(1);
+            comptePc = r.GetBoolean(0);
         }
+        var designation = await EcritureFactures.DesignationClientAsync(geste, client, ct);
         if (comptePc && !await EcrivainProceduresCollectives.ImprimerAuCompteAsync(geste, ct)) return;
         if (await EditionsV2.ParametreAsync(geste, reglage, ct) is not { } parametre) return;
         int? idAdresse = null;

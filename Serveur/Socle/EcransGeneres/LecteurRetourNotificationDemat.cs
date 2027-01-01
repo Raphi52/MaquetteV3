@@ -49,10 +49,11 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
     // ecrivent ; la V2 la decoupe par REPLACE/SUBSTRING, :82-86). Le separateur « ; » s'ecrit CHAR(59) : une lecture V2 ne porte aucun
     // point-virgule (LectureV2.ExigerLecture). fix-ok: mesure au banc du 04/12/2026 -- « Lecture V2 refusee : seule une requete SELECT
     // seule est permise » sur ';' (t.Contains(';'), LectureV2.cs:23) ; les autres retouches de ce fichier neuf sont sa construction.
+    // NULLIF : le moteur lit aussi les demandes sans diligence (« NumRelance=1;… »), ou la longueur serait negative et toute la page tomberait.
     private const string DiligenceDesParametres = """
         TRY_CAST(SUBSTRING(d.Parametre, CHARINDEX('IdDiligenceRcs=', d.Parametre) + 15,
                            CHARINDEX(CHAR(59), d.Parametre + CHAR(59), CHARINDEX('IdDiligenceRcs=', d.Parametre))
-                           - CHARINDEX('IdDiligenceRcs=', d.Parametre) - 15) AS int)
+                           - NULLIF(CHARINDEX('IdDiligenceRcs=', d.Parametre), 0) - 15) AS int)
         """;
 
     /// <summary>Les plis a valider (en tete) ; /*pli*/ : un pli et sa diligence (l'ecrivain, @numero et @diligence).</summary>

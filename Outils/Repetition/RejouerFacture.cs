@@ -25,17 +25,42 @@ internal static partial class RejouerFormalite
         var f = d is null ? null : (await LireAsync(v2, "SELECT * FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE = @n", ("@n", d["DMND_NUM_DEMANDE"]))).SingleOrDefault();
         if (d is null || f is null) { sortie.WriteLine($"FACT {idDemande} : pas une facture validee de la copie."); return 2; }
         var (jour, nom) = (Convert.ToDateTime(d["DMND_DATE_VALIDATION"], CultureInfo.InvariantCulture).Date, T(d, "DMND_NOM"));
-        const string colonnes = "SELECT ARTUT_CODE_ARTICLE AS c, ARTUT_QUANTITE AS q, ARTUT_MONTANT_AUTRE AS a, ARTUT_PRIX_UHT AS p, ARTUT_COMMENTAIRE AS t FROM dbo.ARTICLE_UTILISE WHERE";
+        const string colonnes = "SELECT ARTUT_ID_ARTUT AS i, ARTUT_ID_TITRE_LIE AS l, ARTUT_CODE_ARTICLE AS c, ARTUT_QUANTITE AS q, ARTUT_MONTANT_AUTRE AS a, ARTUT_PRIX_UHT AS p, ARTUT_COMMENTAIRE AS t FROM dbo.ARTICLE_UTILISE WHERE";
         // L'ordre de la saisie est celui des identifiants a l'envers : l'editeur de RIG v2 ecrit sa liste en partant du bas.
         string Texte(List<Dictionary<string, object?>> l) => string.Join("\n", l.Select(x => $"{T(x, "c")} x {T(x, "q")}" + (Convert.ToDecimal(x["p"] ?? 0m, CultureInfo.InvariantCulture) == 0 && x["a"] is decimal a && a != 0
             ? FormattableString.Invariant($" · débours : {a / Math.Max(1, Convert.ToInt32(x["q"], CultureInfo.InvariantCulture)):0.00}") : "") + (T(x, "t").Length > 0 ? " · commentaire : " + T(x, "t").ReplaceLineEndings(" ") : "")));
+        // Ce qu'un titre compose ne se saisit que s'il differe de sa composition d'aujourd'hui (« = code x quantité » sous le titre, 0 pour ce que l'agent a retire).
+        async Task<string> ArticlesSaisisAsync(List<Dictionary<string, object?>> l)
+        {
+            var lignes = new List<string>();
+            foreach (var titre in l.Where(x => x["l"] is null or 0 || l.All(y => !Equals(y["i"], x["l"]))))
+            {
+                lignes.Add(Texte([titre]));
+                var composes = l.Where(x => Equals(x["l"], titre["i"])).Select(x => (Code: T(x, "c"), Quantite: T(x, "q"))).ToList();
+                var actuels = (await LireAsync(v3, """
+                    SELECT f.CodeArticle AS c, ISNULL(x.Quantite, 1) AS q FROM fac.ArticleComposant AS x JOIN fac.Article AS t ON t.Id = x.IdArticle
+                    JOIN fac.Article AS f ON f.Id = x.IdArticleCompris WHERE t.CodeArticle = @c
+                    """, ("@c", T(titre, "c")))).Select(x => (Code: T(x, "c"), Quantite: T(x, "q"))).ToList();
+                lignes.AddRange(composes.Where(x => composes.Count(y => y.Code == x.Code) > 1 || !actuels.Contains(x)).Select(x => $"= {x.Code} x {x.Quantite}"));
+                lignes.AddRange(actuels.Select(x => x.Code).Distinct().Where(x => composes.All(y => y.Code != x)).Select(x => $"= {x} x 0"));
+            }
+            return string.Join("\n", lignes);
+        }
         var articles = await LireAsync(v2, $"{colonnes} ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_ID_ARTUT", ("@n", d["DMND_NUM_DEMANDE"]));
         var saisies = new Dictionary<string, string>();
         var nees = await LireAsync(v2, "SELECT DMNED_IMPRESSION AS i FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION <= DATEADD(minute, 5, @v)", ("@d", idDemande), ("@v", d["DMND_DATE_VALIDATION"]));
         if (nees.Count > 0 && nees.All(e => !Vrai(e["i"]))) saisies[RoutesFactures.ChampSansImpression] = "oui";
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
-        http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
         var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM {DEMANDE}")).Single()["d"];
+        // « Refacturer » est a la gestion commerciale : un agent du greffe qui en a le droit.
+        var compte = jeu.Compte;
+        if (nom.StartsWith("Refact ", StringComparison.Ordinal))
+        {
+            var agents = await LireAsync(v3, "SELECT TOP (1) c.CompteWindows AS n FROM soc.Compte AS c WHERE c.Desactive = 0 AND c.IdService IS NOT NULL AND EXISTS (SELECT 1 FROM soc.Droit AS d WHERE d.IdCompte = c.Id AND d.Fonction = 'GCOM') ORDER BY c.Id");
+            if (agents.Count == 0) { sortie.WriteLine($"FACT {idDemande} : aucun compte du jeu n'a la gestion commerciale."); return 2; }
+            compte = T(agents[0], "n");
+        }
+        http.DefaultRequestHeaders.Add("X-RigV3-Compte", compte);
         string route;
         GesteEcran geste;
         if (Regex.Match(nom, @"^Refact de la facture N° (\S+)$") is { Success: true } m)
@@ -49,13 +74,13 @@ internal static partial class RejouerFormalite
             else await ClientDuJeuAsync(v3, avant["c"], sortie);
             string Cle(List<Dictionary<string, object?>> l) => string.Join(" ", l.Select(x => $"{T(x, "c")}x{T(x, "q")}").Order(StringComparer.Ordinal));
             var anciens = await LireAsync(v2, $"{colonnes} ARTUT_NUMERO_FACTURE = @f ORDER BY ARTUT_ID_ARTUT", ("@f", origine));
-            if (Cle(anciens) != Cle(articles) || Texte(anciens) != Texte(articles)) saisies[RoutesFactures.ChampArticles] = Texte(articles);
+            if (Cle(anciens) != Cle(articles) || Texte(anciens) != Texte(articles)) saisies[RoutesFactures.ChampArticles] = await ArticlesSaisisAsync(articles);
             (route, geste) = (RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_GCOM"), new GesteEcran(TypeGeste.Agir, ["FACT" + origine], saisies) { Nom = "Refacturer" });
         }
         else
         {
             saisies[RoutesFactures.ChampClient] = await ClientDuJeuAsync(v3, f["FACTU_ID_CLIEN"], sortie);
-            saisies[RoutesFactures.ChampArticles] = Texte(articles);
+            saisies[RoutesFactures.ChampArticles] = await ArticlesSaisisAsync(articles);
             if (T(f, "FACTU_REFERENCES_CLIENT") is { Length: > 0 } references) saisies[RoutesFactures.ChampReferences] = references;
             if (T(f, "FACTU_ALATTENTION") is { Length: > 0 } attention) saisies[RoutesFactures.ChampAttention] = attention;
             (route, geste) = (RoutesFactures.Facturer.Replace("{greffe}", Uri.EscapeDataString(jeu.Greffe), StringComparison.Ordinal), new GesteEcran(TypeGeste.Creer, [], saisies));
@@ -71,6 +96,8 @@ internal static partial class RejouerFormalite
         {
             "DMNED_TYPE_DESTINATAIRE" when p.Length == 0 && q == "LIBRE" && jour < new DateTime(2025, 12, 26) => "RIG v2 l'ecrit depuis le 26/12/2025",
             "FACTU_EDITEE" when p == "1" => "posee par la premiere impression de la facture (Facture.cs:848-871), pas par la validation",
+            "AFFRE_LIBELLE" when p == $"Affaire créée le {jour:dd-MM-yyyy}" && q == $"Affaire créée le {DateTime.Today:dd-MM-yyyy}" => "le jour de la facture",
+            "FACTU_DESIGNATION_FACTURATION" when p == "PM " + q => "la civilite du client a ete videe depuis (RIG_DEV), la V3 lit celle d'aujourd'hui",
             "FACTU_NUMERO_GED_DONNEES_XML" when p.Length == 0 && jour < new DateTime(2026, 3, 17) => "RIG v2 ne range le XML de ses factures que depuis mars 2026",
             _ => null,
         };

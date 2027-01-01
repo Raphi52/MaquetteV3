@@ -97,6 +97,7 @@ resultat: fait
 contient: Contestation de CREANCIER SANS DATE : instance
 controle: SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id), '|', (SELECT STRING_AGG(s.Nature, ',') FROM jeu.DemandeObjet AS s WHERE s.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Nom = 'Contestation créance CREANCIER SANS DATE' => 0|Procedure
 controle: SELECT CONCAT(CONVERT(varchar(10), i.INSTN_DATE_ACTE, 103), '|', i.INSTN_TEXTE_ACTE, '|', CONVERT(varchar(10), t.CRTRA_DATE_ACTE, 103)) FROM jeu.InstanceV2 AS i JOIN jeu.CreanceRecueV2 AS t ON t.CRTRA_ID_CRTRA = i.INSTN_ID_CRTRA WHERE i.INSTN_ID_CRTRA = 2202114 => 05/11/2026|requête du représentant des créanciers du 05/11/2026|05/11/2026
+controle: SELECT CASE WHEN CRTRA_ID_MNDTR IS NULL THEN 'sans avocat' ELSE 'avec son avocat' END FROM jeu.CreanceRecueV2 WHERE CRTRA_ID_CRTRA = 2202114 => avec son avocat
 ---
 # 14g. Lot 31 du plan-ed72ac5b : une civilite que la liste n'a pas est refusee sur sa ligne, la partie ne pourrait pas la porter (FK_Identite_Civilite). « SOCIETE » ne sert plus : un créancier du banc la porte (pcol.Creancier), elle est donc dans la liste. Jumeau accepte : bloc 14f (« PM »).
 geste: Agir Intégrer les créances sélectionnées

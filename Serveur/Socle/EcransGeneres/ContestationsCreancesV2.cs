@@ -362,7 +362,7 @@ internal static class ContestationsCreancesV2
     /// <summary>La civilite du mandataire du creancier : celle de sa fiche, sinon celle du fichier ; « » si elle manque, null sans mandataire.</summary>
     private static async Task<string?> CiviliteMandataireAsync(GesteEnCours geste, CreancesPcV2.Transitoire t, CancellationToken ct)
         => t.IdMandataire is { } id
-            ? await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(Civilite, '') AS Civilite FROM pcol.Mandataire WHERE Id = @id", ct, new SqlParameter("@id", id)) as string
+            ? await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(Civilite, '') AS Civilite FROM pcol.AvocatNomme WHERE Id = @id", ct, new SqlParameter("@id", id)) as string
             : t.Lignes.NomMand.Length > 0 ? t.Lignes.CiviliteMand : null;
 
     /// <summary>
