@@ -262,8 +262,8 @@ internal static class EditionsEvenementV2
 
     /// <summary>
     /// LES EDITIONS D'UN EVENEMENT DE PROCEDURE COLLECTIVE OU DE PREVENTION (CreateDemandeEdition, branche PC et prevention, :2661-2688) :
-    /// le code-barre de sa piece numerisee sans depot, puis les maquettes de type « P » ; pour chacune de ses annonces BODACC (v2.BODACC,
-    /// BDCCR_ID_EVNPR), les maquettes « B », source BODACC ; pour chacune de ses publicites (v2.PUBLICITE, PBLCT_ID_EVNPR), les maquettes
+    /// le code-barre de sa piece numerisee sans depot, puis les maquettes de type « P » ; pour chacune de ses annonces BODACC (edi.Annonce,
+    /// BDCCR_ID_EVNPR), les maquettes « B », source BODACC ; pour chacune de ses publicites (edi.Annonce, PBLCT_ID_EVNPR), les maquettes
     /// « J », source PUBLICITE, le journal (INST_JAL) restreint a celui de la publicite (GetSpecifiquesActeursJudiciaires, strDestJAL,
     /// :226-235) ; pour chacun de ses casiers (rcs.DemandeCasier, IdEvenement), les maquettes « C », source CJ. Les destinataires : la
     /// liste de la PC (<see cref="ListePcAsync"/>) ou de la prevention (<see cref="ListePreventionAsync"/>) ; les conditions :
@@ -280,22 +280,16 @@ internal static class EditionsEvenementV2
         await CodeBarreAsync(x, editions, ct);
         await GroupeAsync(x, "P", editions, manques, toutOuRien: false, ct);
         if (eve.Id is { } idEve)
-            // fix-ok: cle (lot 37, 08/12/2026) -- la cle de v2.BODACC est BDCCR_ID_BDCRC (colonne identite de RIG_DEV, comme BodaccV2.cs:340),
-            // pas « BDCCR_ID_BDCCR » : trier par « {colonne}_ID_{colonne} » rendait l'erreur SQL 207 a tout depot PC dont le code pose une annonce
-            // BODACC (mesure sur la copie de dev : 4PROJREP, POST PROC_DEP en 500) ; le banc ne la voyait pas, son v2.BODACC porte une cle
-            // BDCCR_ID_BDCCR qui n'existe pas dans RIG v2 (Jeux/PROC_DCA.sql:238).
             foreach (var (type, table, evenement, cle, source, destJal) in new[]
                      {
-                         ("B", "v2.BODACC", "BDCCR_ID_EVNPR", "BDCCR_ID_BDCRC", "BDCCR_NUMERO_SOURCE", (string?)null),
-                         ("J", "v2.PUBLICITE", "PBLCT_ID_EVNPR", "PBLCT_ID_PBLCT", "PBLCT_NUMERO_SOURCE", "PBLCT_DESTINATAIRE"),
+                         ("B", "edi.Annonce", "Support = N'Bodacc' AND IdEvenement", "Id", "GuidDocument", (string?)null),
+                         ("J", "edi.Annonce", "Support = N'Journal' AND IdEvenement", "Id", "GuidDocument", "Journal"),
                          ("C", "rcs.DemandeCasier", "IdEvenement", "Id", "NumeroSource", null),
                      })
             {
-                var col = await RelancesRsurv.ColonnesAsync(geste, table, ct);
-                if (!Toutes(col, evenement, source, cle)) continue;
                 var lignes = new List<(string Source, string Jal)>();
                 await using (var r = await geste.LireAsync($"""
-                    SELECT {source}, {(destJal is not null && col.Contains(destJal) ? destJal : "CAST(NULL AS varchar(20))")}
+                    SELECT {source}, {destJal ?? "CAST(NULL AS nvarchar(1))"}
                     FROM {table} WHERE {evenement} = @e ORDER BY {cle}
                     """, ct, new SqlParameter("@e", idEve)))
                     while (await r.ReadAsync(ct)) lignes.Add((FormeLigne.Texte(r, source), r.IsDBNull(1) ? "" : FormeLigne.Texte(r, destJal!)));

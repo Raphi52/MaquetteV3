@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     l'année (MAJMontantGratuit :687-770 ; valeurs de la fiche : 1,16, taxe -5, gratuites 0,87).
 /// CONTRÔLES, avant toute écriture, EN ROUGE : une facture cochée qui n'est plus à payer (payée entre-temps, introuvable), la date de
 ///   paiement, une période ou un trimestre illisible.
-/// ÉCRITURE : v2.BODACC_PAIEMENT ; les éditions posées dans la file des éditions (EditionsEtatsV2.PoserAsync, processus = la clé du menu Expresso : BODACC, RELVEBOD).
+/// ÉCRITURE : edi.PaiementAnnonce ; les éditions posées dans la file des éditions (EditionsEtatsV2.PoserAsync, processus = la clé du menu Expresso : BODACC, RELVEBOD).
 /// NON REPRIS (nommés) : « Créer l'écriture comptable » (chkEcriture, :238-345 : la pièce de deux lignes au journal paramétré, compte BODACC
 ///   au débit, banque au crédit, par la classe PIECE.Insertion de RIG_CliSerL_FactMet, numérotée au compteur du journal) et l'enregistrement
 ///   de ses paramètres (cmdSauverParam_Click :141-195, PARAMETRAGE BODACCGEST_*) -- la pièce comptable est le socle de la comptabilité
@@ -76,17 +76,17 @@ internal sealed class EcrivainGestionBodacc : IEcrivainEcran
             decimal? somme = null;
             int nb = 0;
             await using (var r = await geste.LireAsync("""
-                SELECT ROUND(SUM(b.BDCCR_MONTANT_FACTURE), 2), COUNT(*) FROM v2.BODACC AS b
-                WHERE b.BDCCR_NUM_FACTURE = @f AND LEFT(b.BDCCR_TYPE_BODACC, 1) = @t
-                  AND NOT EXISTS (SELECT 1 FROM v2.BODACC_PAIEMENT AS p WITH (UPDLOCK, HOLDLOCK) WHERE p.BODPA_NUM_FACTURE = b.BDCCR_NUM_FACTURE)
+                SELECT ROUND(SUM(b.MontantFacture), 2), COUNT(*) FROM edi.Annonce AS b
+                WHERE b.Support = N'Bodacc' AND b.NumeroFacture = @f AND LEFT(b.TypeAnnonce, 1) = @t
+                  AND NOT EXISTS (SELECT 1 FROM edi.PaiementAnnonce AS p WITH (UPDLOCK, HOLDLOCK) WHERE p.NumeroFactureBodacc = b.NumeroFacture)
                 """, ct, new SqlParameter("@f", facture), new SqlParameter("@t", type)))
                 if (await r.ReadAsync(ct) && !r.IsDBNull(0)) (somme, nb) = (Convert.ToDecimal(r.GetValue(0), CultureInfo.InvariantCulture), r.GetInt32(1));
             if (somme is null || nb == 0) { erreurs.Add(IssueGeste.Ligne(id, $"La facture BODACC {facture} n'est plus à payer : relisez la liste.")); continue; }
             if (somme.Value <= 0m) { erreurs.Add(IssueGeste.Ligne(id, $"La facture BODACC {facture} n'a pas de montant à payer.")); continue; }
-            var idPaiement = await geste.InsererAsync("v2.BODACC_PAIEMENT", "BODPA_ID_BODPA", new Dictionary<string, object?>
+            var idPaiement = await geste.InsererAsync("edi.PaiementAnnonce", "Id", new Dictionary<string, object?>
             {
-                ["BODPA_NUM_FACTURE"] = facture, ["BODPA_DATE_PAIEMENT"] = date, ["BODPA_NUM_TITRE"] = cheque ?? "", ["BODPA_MONTANT"] = somme.Value,
-                ["BODPA_NUMERO_PIECE"] = null,
+                ["NumeroFactureBodacc"] = facture, ["PayeLe"] = date, ["NumeroTitre"] = cheque ?? "", ["Montant"] = somme.Value,
+                ["NumeroPiece"] = null,
             }, ct);
             var cle = idPaiement.ToString(CultureInfo.InvariantCulture);
             traces.Add(new TraceGeste("facture", $"le paiement de la facture BODACC {facture}", cle, "a cree", null,
@@ -106,7 +106,7 @@ internal sealed class EcrivainGestionBodacc : IEcrivainEcran
         var c = LecteurGestionBodacc.Lire(new RechercheEcran(null, geste.Demande.Valeurs), geste.Maintenant);
         int n = 0;
         decimal total = 0m;
-        await using (var r = await geste.LireAsync(LecteurGestionBodacc.Requete(c, "v2."), ct))
+        await using (var r = await geste.LireAsync(LecteurGestionBodacc.Requete(c), ct))
             while (await r.ReadAsync(ct))
             {
                 n++;
@@ -121,7 +121,7 @@ internal sealed class EcrivainGestionBodacc : IEcrivainEcran
             LecteurGestionBodacc.NonFacturees => "BODACC non facturé",
             _ => "BODACC - Factures à payer",
         }) + $"\r\n du {c.Du.ToString("dd MMMM yyyy", francais)} au {c.Au.ToString("dd MMMM yyyy", francais)}";
-        var (idEdition, edition) = await GestesExpertises.PoserAsync(geste, "BODACC", titre, "Expresso_BODACC_Suivi.rpt", LecteurGestionBodacc.Requete(c, ""), n, total, ct);
+        var (idEdition, edition) = await GestesExpertises.PoserAsync(geste, "BODACC", titre, "Expresso_BODACC_Suivi.rpt", LecteurGestionBodacc.RequeteDeLEtat(c), n, total, ct);
         var cle = idEdition.ToString(CultureInfo.InvariantCulture);
         var court = titre.Replace("\r\n", "", StringComparison.Ordinal);
         return new IssueGeste.Fait($"{court} : {n} ligne{(n > 1 ? "s" : "")}, {CriteresConsultation.Euros(total)}, placé dans la file des éditions.",

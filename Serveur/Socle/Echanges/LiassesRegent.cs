@@ -150,10 +150,10 @@ internal static class LiassesRegent
                     de.CodePartenaire destination, e.AutreDestination destinationAutre, e.DateFinEmploi finEmploi, e.AvecSalarie salarieOui, e.SansSalarie salarieNon,
                     e.NombreSalaries salaries, e.NombreSalariesEntreprise salariesEntreprise, e.EstAmbulant ambulant,
                     (SELECT TOP (1) nd.Nom FROM rcs.NomDomaine nd WHERE nd.IdEtablissement = e.Id ORDER BY nd.Id) domaine, (SELECT TOP (1) nd.Etat FROM rcs.NomDomaine nd WHERE nd.IdEtablissement = e.Id ORDER BY nd.Id) etatDomaine,
-                    j.R_JOURNALANN_DEVELOPPE_EDIT journal, mf.DateAnnonce dateJournal, a.Id activite, a.ActiviteDeclaree declaree, a.Resume resume, a.EstPermanente permanente, a.EstSaisonniere saisonniere,
+                    j.LibelleDeveloppe journal, mf.DateAnnonce dateJournal, a.Id activite, a.ActiviteDeclaree declaree, a.Resume resume, a.EstPermanente permanente, a.EstSaisonniere saisonniere,
                     a.EstAmbulante activiteAmbulante, na.CodePartenaire nature, a.AutreNature autreNature, a.Surface surface, a.Modification origineActivite, a.AutreModification origineActiviteAutre
                 FROM rcs.Etablissement e LEFT JOIN rcs.Activite a ON a.IdEtablissement = e.Id AND a.Niveau <> 'Branche' LEFT JOIN rcs.TypeOrigineFonds o ON o.Code = e.OrigineFonds
-                LEFT JOIN rcs.OrigineFonds mf ON mf.IdEtablissement = e.Id AND mf.Nature = 'Mutation' AND mf.IdActivite IS NULL LEFT JOIN v2.JOURNAL_ANNONCES j ON j.R_JOURNALANN_VALEUR = mf.JournalAnnonces
+                LEFT JOIN rcs.OrigineFonds mf ON mf.IdEtablissement = e.Id AND mf.Nature = 'Mutation' AND mf.IdActivite IS NULL LEFT JOIN edi.JournalAnnonces j ON j.Code = mf.JournalAnnonces
                 LEFT JOIN edi.EquivalenceCode et ON et.Partenaire = 'NfeaiEmission' AND et.Liste = 'rcs.EtatEtablissement' AND et.CodeGreffe = e.Etat
                 LEFT JOIN edi.EquivalenceCode ca ON ca.Partenaire = 'NfeaiEmission' AND ca.Liste = 'rcs.CategorieEtablissement' AND ca.CodeGreffe = e.Categorie
                 LEFT JOIN edi.EquivalenceCode og ON og.Partenaire = 'NfeaiEmission' AND og.Liste = 'rcs.TypeOrigineFonds' AND og.CodeGreffe = e.OrigineFonds

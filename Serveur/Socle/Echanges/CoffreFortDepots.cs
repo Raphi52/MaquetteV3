@@ -193,8 +193,8 @@ public static class DepotsCoffreFort
             "EVT_PROC" => AffaireDEvenement + "(SELECT TOP (1) Id FROM pcol.Evenement WHERE NumeroSource = @v)",
             // La piece mere cherche un depot par son NUMERO : son numero source n'en trouve aucun, et l'edition n'a pas d'affaire.
             "DEPOT_PC" => AffaireDEvenement + $"(SELECT TOP (1) IdEvenement FROM pcol.DepotProcedure WHERE {(mere ? "NumeroDepot" : "NumeroSource")} = @v)",
-            "BODACC" => AffaireDEvenement + $"({Par("BDCCR_ID_EVNPR", "v2.BODACC", "BDCCR_ID_BDCCR", "BDCCR_NUMERO_SOURCE")})",
-            "PUBLICITE" => AffaireDEvenement + "(SELECT TOP (1) PBLCT_ID_EVNPR FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @v)",
+            "BODACC" => AffaireDEvenement + $"({Par("IdEvenement", "edi.Annonce", "Id", "GuidDocument")})",
+            "PUBLICITE" => AffaireDEvenement + "(SELECT TOP (1) IdEvenement FROM edi.Annonce WHERE GuidDocument = @v)",
             "CJ" when mere => AffaireDEvenement + "(SELECT IdEvenement FROM rcs.DemandeCasier WHERE Id = @n)",
             _ => null,
         };

@@ -235,8 +235,8 @@ public static class DocumentsTribunalDigital
             """, false),
         "EVT_PROC" => ("SELECT TOP (1) Id AS EVNPR_ID_EVNPR FROM pcol.Evenement WHERE NumeroSource = @v", true),
         "DEPOT_PC" => ("SELECT TOP (1) IdEvenement FROM pcol.DepotProcedure WHERE NumeroSource = @v", true),
-        "BODACC" => ("SELECT TOP (1) BDCCR_ID_EVNPR FROM v2.BODACC WHERE BDCCR_NUMERO_SOURCE = @v", true),
-        "PUBLICITE" => ("SELECT TOP (1) PBLCT_ID_EVNPR FROM v2.PUBLICITE WHERE PBLCT_NUMERO_SOURCE = @v", true),
+        "BODACC" => ("SELECT TOP (1) IdEvenement FROM edi.Annonce WHERE GuidDocument = @v", true),
+        "PUBLICITE" => ("SELECT TOP (1) IdEvenement FROM edi.Annonce WHERE GuidDocument = @v", true),
         "CJ" => ("SELECT TOP (1) IdEvenement FROM rcs.DemandeCasier WHERE NumeroSource = @v", true),
         _ => null,
     };

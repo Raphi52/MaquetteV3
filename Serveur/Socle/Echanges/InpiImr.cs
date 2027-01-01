@@ -169,7 +169,7 @@ public static partial class DepotsInpi
     private sealed record GenreInpi(string CodeEdi, string BaseGed, string Colonne, string SqlEnvoye,
         Func<SqlConnection, int, Guid, type_demandeArchivageCentralisation, CancellationToken, Task<byte[]>> LirePdf);
 
-    private static readonly GenreInpi Depots = new(CodeEdi, "DEPOT", "ITDI_ID_ACDPS", """
+    private static readonly GenreInpi Depots = new(CodeEdi, "DEPOT", "IdActeDepose", """
         UPDATE rcs.ActeDepose SET EtatInpi = '2'
         WHERE Id = @a AND GuidDocument = @guid AND EtatInpi = '1';
         IF @@ROWCOUNT <> 1 THROW 50001, 'Acte modifié depuis son extraction.', 1;
@@ -938,8 +938,8 @@ public static partial class DepotsInpi
     private static async Task<int> TransmissionAsync(SqlConnection baseGreffe, SqlTransaction tx, string colonne, int id, DateTime dateEnvoi, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"""
-            UPDATE v2.INPI_TRANS_DEPOT_IMR SET ITDI_IS_LAST = 0 WHERE {colonne} = @a;
-            INSERT INTO v2.INPI_TRANS_DEPOT_IMR ({colonne}, ITDI_IS_LAST, ITDI_DATE_ENVOI) VALUES (@a, 1, @d);
+            UPDATE edi.Transmission SET EstDerniere = 0 WHERE {colonne} = @a AND Partenaire = N'Inpi';
+            INSERT INTO edi.Transmission (Partenaire, {colonne}, EstDerniere, Etat, EnvoyeeLe) VALUES (N'Inpi', @a, 1, N'Envoyee', @d);
             SELECT CONVERT(int, SCOPE_IDENTITY());
             """, baseGreffe, tx);
         cmd.Parameters.Add(new SqlParameter("@a", SqlDbType.Int) { Value = id });

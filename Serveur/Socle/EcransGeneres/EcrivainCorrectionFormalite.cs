@@ -97,13 +97,13 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         }
         var evenements = await GrilleAsync(geste, "rcs.EvenementRegistre", Evenements, ListeEvenements, ColonnesEvenements, f.Evenements, "Id", erreurs, ct);
         var mentions = await GrilleAsync(geste, "rcs.Mention", Mentions, ListeMentions, ColonnesMentions, f.Mentions, "Id", erreurs, ct);
-        var parties = f.Tables.ContainsKey(TTexte) ? await GrilleAsync(geste, "v2.BODACC_RCS_XML_DET", Texte, ListeParties, ColonnesParties, f.Parties, "BDCRCXD_ID_BDCRCXD", erreurs, ct) : null;
-        if (parties?.FirstOrDefault(p => !TypesPartie.Contains(p.Valeurs["BDCRCXD_TYPE_DETAIL"] as string)) is not null)
+        var parties = f.Tables.ContainsKey(TTexte) ? await GrilleAsync(geste, "edi.AnnoncePersonne", Texte, ListeParties, ColonnesParties, f.Parties, "Id", erreurs, ct) : null;
+        if (parties?.FirstOrDefault(p => !TypesPartie.Contains(p.Valeurs["Role"] as string)) is not null)
             erreurs.Add(IssueGeste.Champ(Texte, ListeParties, $"Le type d'une personne citée est {string.Join(", ", TypesPartie)}."));
         foreach (var (section, champ, saisies, lues, cle, colonnes) in new[]
                  {
                      (Evenements, ListeEvenements, evenements, f.Evenements, "Id", ColonnesEvenements), (Mentions, ListeMentions, mentions, f.Mentions, "Id", ColonnesMentions),
-                     (Texte, ListeParties, parties, f.Parties, "BDCRCXD_ID_BDCRCXD", ColonnesParties),
+                     (Texte, ListeParties, parties, f.Parties, "Id", ColonnesParties),
                  })
             if (saisies is not null) Noter(section, champ, Grille(lues, cle, colonnes), geste.Valeur(section, champ)!);
         if (mentions is { Count: > 0 } && f.Valeur(TAction, "IdDossier") is null)
@@ -114,7 +114,7 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         if (suite.Length > 0)
         {
             if (suite is not (Rectificatif or Annulation)) erreurs.Add(IssueGeste.Champ(Annonce, Suite, $"« {suite} » : choisissez « {Rectificatif} » ou « {Annulation} »."));
-            else if (etat != Publie || f.Texte(TBodacc, "BDCCR_TYPE_ANNONCE") == Suppressive)
+            else if (etat != Publie || f.Texte(TBodacc, "NatureAnnonce") == Suppressive)
                 erreurs.Add(IssueGeste.Champ(Annonce, Suite, "Seule une annonce publiée, qui n'est pas elle-même une annulation, se rectifie ou s'annule."));
             if (envoi.Length > 0) erreurs.Add(IssueGeste.Champ(Annonce, Envoi, "L'annonce publiée ne se suspend plus : la nouvelle annonce partira d'elle-même."));
         }
@@ -129,11 +129,11 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         {
             var vers = (envoi, etat) switch { (Suspendre, AEnvoyer or ApresSuspension) => Suspendu, (Renvoyer, Rejet or Suspendu or AttenteSiren) => ApresSuspension, _ => null };
             if (vers is null) erreurs.Add(IssueGeste.Champ(Annonce, Envoi, envoi == Suspendre ? "Seule une annonce à envoyer se suspend." : "Seule une annonce suspendue, rejetée ou en attente du SIREN se renvoie."));
-            else { Changer(TBodacc, "BDCCR_ETAT_BODACC", vers); Noter(Annonce, Envoi, etat, vers); }
+            else { Changer(TBodacc, "Etat", vers); Noter(Annonce, Envoi, etat, vers); }
         }
-        if (etat == Prepare && sets.GetValueOrDefault(TBodacc)?.ContainsKey("BDCCR_TYPE_BODACC") == true)
+        if (etat == Prepare && sets.GetValueOrDefault(TBodacc)?.ContainsKey("TypeAnnonce") == true)
             erreurs.Add(IssueGeste.Champ(Annonce, NatureAnnonce, "L'annonce est préparée pour l'envoi : sa nature ne change plus."));
-        await TariferAsync(geste, sets, suite.Length > 0 || f.Texte(TBodacc, "BDCCR_TYPE_ANNONCE") is Rectification or Suppressive, ct);
+        await TariferAsync(geste, sets, suite.Length > 0 || f.Texte(TBodacc, "NatureAnnonce") is Rectification or Suppressive, ct);
 
         // 3. LE DEPOT ET LA SUPPRESSION.
         var actesInpi = await DepotAsync(geste, f, sets, erreurs, ct);
@@ -330,19 +330,19 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
     }
 
     private static Task EcrirePartiesAsync(GesteEnCours geste, int idTexte, List<Dictionary<string, object?>> lues, List<LigneSaisie> saisies, CancellationToken ct)
-        => EcrireGrilleAsync(geste, "v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", lues, saisies, new() { ["BDCRCXD_ID_BDCRCX"] = idTexte }, ct);
+        => EcrireGrilleAsync(geste, "edi.AnnoncePersonne", "Id", lues, saisies, new() { ["IdAnnonceContenu"] = idTexte }, ct);
 
     /// <summary>Le tarif que donne une nature changee, le cout et la monnaie que donne un tarif change (ULT_MAJTRFBOD.cls, ULT_MAJCOUTBOD.cls).</summary>
     private static async Task TariferAsync(GesteEnCours geste, Dictionary<string, Dictionary<string, object?>> sets, bool rectifie, CancellationToken ct)
     {
         if (!sets.TryGetValue(TBodacc, out var s)) return;
-        if (s.TryGetValue("BDCCR_TYPE_BODACC", out var nature) && nature is string && !s.ContainsKey("BDCCR_TARIF_BO_APPLIQUE"))
+        if (s.TryGetValue("TypeAnnonce", out var nature) && nature is string && !s.ContainsKey("CodeTarif"))
         {
-            await using var r = await geste.LireAsync("SELECT R_TYPEBODACC_TARIF_EN_COURS FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = @t", ct, new SqlParameter("@t", nature));
-            if (await r.ReadAsync(ct)) s["BDCCR_TARIF_BO_APPLIQUE"] = FormeLigne.Texte(r, "R_TYPEBODACC_TARIF_EN_COURS") is { Length: > 0 } t ? t : null;
+            await using var r = await geste.LireAsync("SELECT CodeTarif FROM edi.TypeAnnonce WHERE Support = N'Bodacc' AND Code = @t", ct, new SqlParameter("@t", nature));
+            if (await r.ReadAsync(ct)) s["CodeTarif"] = FormeLigne.Texte(r, "CodeTarif") is { Length: > 0 } t ? t : null;
         }
-        if (!s.TryGetValue("BDCCR_TARIF_BO_APPLIQUE", out var tarif)) return;
-        (s["BDCCR_COUT_BODACC"], s["BDCCR_MONNAIE"]) = tarif is string code ? await CoutAsync(geste, code, rectifie, ct) : (null, null);
+        if (!s.TryGetValue("CodeTarif", out var tarif)) return;
+        (s["Cout"], s["Monnaie"]) = tarif is string code ? await CoutAsync(geste, code, rectifie, ct) : (null, null);
     }
 
     private static async Task<(object? Cout, object? Monnaie)> CoutAsync(GesteEnCours geste, string tarif, bool rectifie, CancellationToken ct)
@@ -360,25 +360,25 @@ internal sealed partial class EcrivainCorrectionFormalite : IEcrivainEcran
         var ancienne = f.Tables[TBodacc];
         var corrigee = sets.GetValueOrDefault(TBodacc) ?? [];
         object? A(string c) => corrigee.TryGetValue(c, out var v) ? v : ancienne.GetValueOrDefault(c) is string t ? t.Trim() : ancienne.GetValueOrDefault(c);
-        var (cout, monnaie) = A("BDCCR_TARIF_BO_APPLIQUE") is string tarif ? await CoutAsync(geste, tarif, true, ct) : (null, null);
-        var id = await geste.InsererAsync(TBodacc, "BDCCR_ID_BDCRC", new Dictionary<string, object?>
+        var (cout, monnaie) = A("CodeTarif") is string tarif ? await CoutAsync(geste, tarif, true, ct) : (null, null);
+        var id = await geste.InsererAsync(TBodacc, "Id", new Dictionary<string, object?>
         {
-            ["BDCCR_TYPE_ANNONCE"] = annule ? Suppressive : Rectification, ["BDCCR_ETAT_BODACC"] = ApresSuspension, ["BDCCR_ID_PREC_BOD"] = f.Cle(TBodacc), ["BDCCR_TYPE_BODACC"] = A("BDCCR_TYPE_BODACC"),
-            ["BDCCR_BODACC_PREALABLE"] = A("BDCCR_BODACC_PREALABLE") is true, ["BDCCR_AP_SUR_NI"] = A("BDCCR_AP_SUR_NI") is true, ["BDCCR_TARIF_BO_APPLIQUE"] = A("BDCCR_TARIF_BO_APPLIQUE"),
-            ["BDCCR_COUT_BODACC"] = cout, ["BDCCR_MONNAIE"] = monnaie, ["BDCCR_ETAT_ELECT"] = false, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = A("BDCCR_CONTROLE_QUALITE_VERIFIE") is true && corrigee.ContainsKey("BDCCR_CONTROLE_QUALITE_VERIFIE"),
+            ["NatureAnnonce"] = annule ? Suppressive : Rectification, ["Etat"] = ApresSuspension, ["IdAnnoncePrecedente"] = f.Cle(TBodacc), ["TypeAnnonce"] = A("TypeAnnonce"),
+            ["EstAvisPrealable"] = A("EstAvisPrealable") is true, ["EstAvisSurNonInscrit"] = A("EstAvisSurNonInscrit") is true, ["CodeTarif"] = A("CodeTarif"),
+            ["Cout"] = cout, ["Monnaie"] = monnaie, ["EstElectronique"] = false, ["EstControleVerifie"] = A("EstControleVerifie") is true && corrigee.ContainsKey("EstControleVerifie"),
         }, ct);
         if (f.Tables.TryGetValue(TTexte, out var texte))
         {
             // L'annulation ne recopie que l'identite, la categorie, le greffe et la radiation (ULT_G0BODANN.cls, RecupererDonneesXMLAnnulation).
-            string[] reprises = ["BDCRCX_STATUT_RCS", "BDCRCX_PATRONYME", "BDCRCX_PRENOMS_ETAT_CIVIL", "BDCRCX_NOM_USAGE", "BDCRCX_PSEUDONYME", "BDCRCX_DENOMINATION_USAGE", "BDCRCX_BODACC_CATEGORIE", "BDCRCX_CODE_GREFFE", "BDCRCX_RADIATION"];
-            var neuf = texte.Where(c => c.Key is not ("BDCRCX_ID_BDCRCX" or "BDCRCX_ID_BDCRC") && (!annule || reprises.Contains(c.Key) || c.Key == "BDCRCX_VARIABLE")).ToDictionary(c => c.Key, c => c.Value);
-            if (annule && neuf.ContainsKey("BDCRCX_VARIABLE")) neuf["BDCRCX_VARIABLE"] = false;
+            string[] reprises = ["StatutRcs", "NomPatronymique", "Prenoms", "NomUsage", "Pseudonyme", "Denomination", "CategorieAnnonce", "CodeGreffe", "EstRadiation"];
+            var neuf = texte.Where(c => c.Key is not ("Id" or "IdAnnonce" or "IdV2") && (!annule || reprises.Contains(c.Key) || c.Key == "EstCapitalVariable")).ToDictionary(c => c.Key, c => c.Value);
+            if (annule && neuf.ContainsKey("EstCapitalVariable")) neuf["EstCapitalVariable"] = false;
             foreach (var (c, v) in sets.GetValueOrDefault(TTexte) ?? []) neuf[c] = await ColonneAsync(geste, v, ct);
-            neuf["BDCRCX_ID_BDCRC"] = id;
-            var idTexte = await geste.InsererAsync(TTexte, "BDCRCX_ID_BDCRCX", neuf, ct);
-            var citees = parties?.Select(p => p.Valeurs) ?? f.Parties.Select(p => p.Where(c => c.Key is not ("BDCRCXD_ID_BDCRCXD" or "BDCRCXD_ID_BDCRCX")).ToDictionary(c => c.Key, c => c.Value));
-            foreach (var p in citees.Where(p => !annule || (p["BDCRCXD_TYPE_DETAIL"] as string)?.Trim() == "ACQ"))
-                await geste.InsererAsync("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCXD", new Dictionary<string, object?>(p) { ["BDCRCXD_ID_BDCRCX"] = idTexte }, ct);
+            neuf["IdAnnonce"] = id;
+            var idTexte = await geste.InsererAsync(TTexte, "Id", neuf, ct);
+            var citees = parties?.Select(p => p.Valeurs) ?? f.Parties.Select(p => p.Where(c => c.Key is not ("Id" or "IdAnnonceContenu" or "IdV2")).ToDictionary(c => c.Key, c => c.Value));
+            foreach (var p in citees.Where(p => !annule || (p["Role"] as string)?.Trim() == "ACQ"))
+                await geste.InsererAsync("edi.AnnoncePersonne", "Id", new Dictionary<string, object?>(p) { ["IdAnnonceContenu"] = idTexte }, ct);
         }
         await geste.EcrireAsync("UPDATE rcs.Action SET IdAnnonceBodacc = @b WHERE Id = @a", ct, new SqlParameter("@b", id), new SqlParameter("@a", f.Cle(TAction)));
         return annule ? "annulation de l'annonce à envoyer" : "rectificatif de l'annonce à envoyer";

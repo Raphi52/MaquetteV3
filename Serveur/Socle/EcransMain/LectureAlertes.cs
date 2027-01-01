@@ -203,13 +203,13 @@ public static class LectureAlertes
             INNER JOIN rcs.Action AS r ON r.IdDepot = rcs.Depot.Id INNER JOIN rcs.Dossier AS s ON s.Id = r.IdDossier
             WHERE rcs.ActeDepose.EtatInfogreffe = '9'
             """),
-        new(31, "FROM v2.BODACC WHERE BDCCR_ETAT_BODACC = '9' AND BDCCR_ID_EVNPR IS NULL"),
+        new(31, "FROM edi.Annonce WHERE Support = N'Bodacc' AND Etat = '9' AND IdEvenement IS NULL"),
         new(32, "FROM edi.KbisTransmis WHERE Erreur IS NOT NULL AND EstDernier = 1 AND CategorieErreur <> 'I' AND CategorieErreur <> 'H'"),
         new(127, """
-            FROM v2.BODACC INNER JOIN v2.TYPE_BODACC ON BDCCR_TYPE_BODACC = R_TYPEBODACC_VALEUR
-            WHERE BDCCR_CONTROLE_QUALITE IS NOT NULL AND BDCCR_CONTROLE_QUALITE_VERIFIE = 0 AND BDCCR_DATE_PUBLICITE >= CONVERT(datetime, '2008-01-01 00:00:00', 102)
-              AND BDCCR_DATE_PUBLICITE <= CONVERT(datetime, CAST(CAST(GETDATE() AS date) AS varchar) + ' 23:59:59', 102)
-              AND R_TYPEBODACC_BORDEREAU IN ('AP', 'ANU', 'AU', 'B', 'BR', 'C')
+            FROM edi.Annonce AS b INNER JOIN edi.TypeAnnonce AS t ON t.Support = b.Support AND t.Code = b.TypeAnnonce
+            WHERE b.Support = N'Bodacc' AND ControleQualite IS NOT NULL AND EstControleVerifie = 0 AND DatePublication >= CONVERT(datetime, '2008-01-01 00:00:00', 102)
+              AND DatePublication <= CONVERT(datetime, CAST(CAST(GETDATE() AS date) AS varchar) + ' 23:59:59', 102)
+              AND TypeBordereau IN ('AP', 'ANU', 'AU', 'B', 'BR', 'C')
             """),
         new(223, "FROM rcs.Demande WHERE Etat = 'Q' AND CodeFonction = 'REPRIPM' AND EXISTS (SELECT 1 FROM rcs.DeclarationRbe AS b WHERE b.IdDemande = rcs.Demande.Id)"),
 

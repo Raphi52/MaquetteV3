@@ -466,20 +466,20 @@ public static class DecisionsCommandesWeb
                 }
                 var dates = await Lire(jal ? """
                     SELECT pm.DateAnnonceDissolution AS INSPM_DISSO_JAL_DATE FROM rcs.InscritMoral AS pm WITH (HOLDLOCK)
-                    JOIN v2.JOURNAL_ANNONCES AS j WITH (HOLDLOCK) ON j.R_JOURNALANN_VALEUR=pm.JournalAnnonces
+                    JOIN edi.JournalAnnonces AS j WITH (HOLDLOCK) ON j.Code=pm.JournalAnnonces
                     WHERE pm.IdDossier=@id AND EXISTS (
                       SELECT 1 FROM rcs.Action AS a WITH (HOLDLOCK)
                       JOIN rcs.EvenementRegistre AS e WITH (HOLDLOCK) ON e.IdAction=a.Id
                       WHERE a.IdDossier=@id AND UPPER(e.TypeEvenement)='TUPA')
                     ORDER BY pm.DateAnnonceDissolution
                     """ : """
-                    SELECT b.BDCCR_DATE_PUBLICITE FROM rcs.Action AS a WITH (HOLDLOCK)
+                    SELECT b.DatePublication FROM rcs.Action AS a WITH (HOLDLOCK)
                     JOIN rcs.EvenementRegistre AS e WITH (HOLDLOCK) ON e.IdAction=a.Id
-                    JOIN v2.BODACC AS b WITH (HOLDLOCK) ON b.BDCCR_ID_BDCRC=a.IdAnnonceBodacc
-                    JOIN v2.BODACC_RCS_XML AS x WITH (HOLDLOCK) ON x.BDCRCX_ID_BDCRC=b.BDCCR_ID_BDCRC
+                    JOIN edi.Annonce AS b WITH (HOLDLOCK) ON b.Id=a.IdAnnonceBodacc
+                    JOIN edi.AnnonceContenu AS x WITH (HOLDLOCK) ON x.IdAnnonce=b.Id
                     WHERE a.IdDossier=@id AND ((@fs=1 AND (UPPER(e.TypeEvenement) LIKE 'PFU%'
                       OR UPPER(e.TypeEvenement) IN ('PSCIS','APAF'))) OR (@fs=0 AND UPPER(e.TypeEvenement)='TUPA'))
-                    ORDER BY b.BDCCR_DATE_PUBLICITE
+                    ORDER BY b.DatePublication
                     """, r => Date(r,0), ("@id",cible), ("@fs",fusion));
                 absente = dates.Count == 0;
                 incomplet = !absente && dates.All(d => d is null);

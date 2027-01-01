@@ -71,7 +71,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// (EditionsEvenement.CreerPcAsync) -- maquettes « P » du code, « B » de son annonce BODACC, une ligne par destinataire.
 ///
 /// LA PUBLICITE JAL DE L'EVENEMENT (lot 37 du plan-0b5d53ce, 08/12/2026, OPE_PUBLICITE) : le journal et le texte, controles avant toute
-/// ecriture (DepotsPcV2.PubliciteJalAsync) puis la ligne v2.PUBLICITE sur l'evenement (DepotsPcV2.EcrirePubliciteJalAsync) ; le texte de
+/// ecriture (DepotsPcV2.PubliciteJalAsync) puis la ligne edi.Annonce sur l'evenement (DepotsPcV2.EcrirePubliciteJalAsync) ; le texte de
 /// l'annonce BODACC lit le journal et la date d'envoi de cette publicite (NOMJAL, DATEENVJAL).
 /// LES DIRIGEANTS DE LA PC OU DE LA PREVENTION (lot 37 du plan-0b5d53ce, 08/12/2026 ; l'etape ETP_DIRIGEANTS_PC, PROC_DEPPC.Designer.cs:31,
 /// PROC_DEPPRV.Designer.cs:30 ; OPE_DIRIGEANTS_PC.cs) : « Dirigeants » ajoutes, « Dirigeants retirés » (PDIR, DIR2…), controles avant toute

@@ -25,27 +25,27 @@ internal sealed class LecteurCorrectionFormalite : IRechercheEcran, IFicheEcran
 
     internal const string PasPartie = "Annonce pas encore envoyée", Partie = "Annonce envoyée", SansAnnonce = "Sans annonce";
 
-    private const string Requete = """
+    private static readonly string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (
         SELECT d.Id, d.NumeroDemande, d.Nom, d.CodeFonction, d.ValideeLe, s.NumeroGestion, e.Denomination, e.Patronyme, e.Prenom,
-               i.NumeroChrono, p.NumeroDepot, b.BDCCR_ID_BDCRC, b.BDCCR_ETAT_BODACC, eb.R_ETATBODACC_LIBELLE_ECRAN AS EtatAnnonce, x.Corrigee,
-               CASE WHEN b.BDCCR_ID_BDCRC IS NOT NULL AND ISNULL(b.BDCCR_ETAT_BODACC, '') NOT IN ('2', '5', '6') THEN 1 ELSE 0 END AS PasPartie
+               i.NumeroChrono, p.NumeroDepot, b.Id AS IdAnnonce, b.Etat, eb.Libelle AS EtatAnnonce, x.Corrigee,
+               CASE WHEN b.Id IS NOT NULL AND ISNULL(b.Etat, '') NOT IN ('2', '5', '6') THEN 1 ELSE 0 END AS PasPartie
         FROM rcs.DemandeLiee AS d
         JOIN rcs.Action AS a ON a.Id = d.IdAction
         LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
         LEFT JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
         LEFT JOIN rcs.Depot AS p ON p.Id = a.IdDepot
-        LEFT JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc
-        LEFT JOIN v2.ETAT_BODACC AS eb ON eb.R_ETATBODACC_VALEUR = b.BDCCR_ETAT_BODACC
+        LEFT JOIN edi.Annonce AS b ON b.Id = a.IdAnnonceBodacc
+        LEFT JOIN {ListeDeCodes.Fermees["ETAT_BODACC"]} AS eb ON eb.Code = b.Etat
         OUTER APPLY (SELECT MAX(c.ValideeLe) AS Corrigee FROM rcs.DemandeObjet AS o JOIN rcs.Demande AS c ON c.Id = o.IdDemande WHERE o.IdDemandeVisee = d.Id AND c.CodeFonction = 'XACTION' AND c.Etat = 'V') AS x
         WHERE d.Etat = 'V' AND d.CodeFonction NOT IN ('XACTION', 'MDEMANDE', 'XDEMANDE') AND /*filtre*/
         ) AS l
         ORDER BY l.PasPartie DESC, l.ValideeLe DESC, l.Id DESC
         """;
 
-    private const string Recentes = "((b.BDCCR_ID_BDCRC IS NOT NULL AND ISNULL(b.BDCCR_ETAT_BODACC, '') NOT IN ('2', '5', '6') AND d.ValideeLe >= DATEADD(MONTH, -3, @aujourdhui)) " +
+    private const string Recentes = "((b.Id IS NOT NULL AND ISNULL(b.Etat, '') NOT IN ('2', '5', '6') AND d.ValideeLe >= DATEADD(MONTH, -3, @aujourdhui)) " +
                                     "OR d.ValideeLe >= DATEADD(DAY, -15, @aujourdhui))";
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -73,7 +73,7 @@ internal sealed class LecteurCorrectionFormalite : IRechercheEcran, IFicheEcran
         string T(string c) => FormeLigne.Texte(r, c);
         var entreprise = T("Patronyme").Length > 0 ? $"{T("Patronyme")} {T("Prenom")}".Trim() : T("Denomination");
         var corrigee = FormeLigne.DateDe(r, "Corrigee");
-        var annonce = r["BDCCR_ID_BDCRC"] is not DBNull;
+        var annonce = r["IdAnnonce"] is not DBNull;
         return new LigneLue(entreprise.Length > 0 ? entreprise : T("Nom") is { Length: > 0 } n ? n : $"Demande {T("NumeroDemande")}",
             FormeLigne.Joindre($"Demande {T("NumeroDemande")} ({T("CodeFonction")})", T("NumeroGestion").Length > 0 ? $"dossier {FormeLigne.NumeroGestion(T("NumeroGestion"))}" : null,
                 T("NumeroChrono").Length > 0 ? $"formalité {T("NumeroChrono")}" : null, T("NumeroDepot").Length > 0 ? $"dépôt {T("NumeroDepot")}" : null,
@@ -86,8 +86,8 @@ internal sealed class LecteurCorrectionFormalite : IRechercheEcran, IFicheEcran
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n) || await FormaliteCorrigeeV2.LireAsync(baseGreffe, null, n, ct) is not { } f) return null;
         var libelleEtat = "";
-        await using (var r = await LectureV2.LireAsync(baseGreffe, "SELECT R_ETATBODACC_LIBELLE_ECRAN FROM v2.ETAT_BODACC WHERE R_ETATBODACC_VALEUR = @e", ct, new SqlParameter("@e", f.Etat)))
-            if (await r.ReadAsync(ct)) libelleEtat = FormeLigne.Texte(r, "R_ETATBODACC_LIBELLE_ECRAN");
+        await using (var r = await LectureV2.LireAsync(baseGreffe, $"SELECT e.Libelle FROM {ListeDeCodes.Fermees["ETAT_BODACC"]} AS e WHERE e.Code = @e", ct, new SqlParameter("@e", f.Etat)))
+            if (await r.ReadAsync(ct)) libelleEtat = FormeLigne.Texte(r, "Libelle");
         var sections = new List<SectionFiche>();
         var figee = Figee(f.Etat);
         SectionFiche Section(string titre, params ChampFiche[] autres) => new(titre,
@@ -103,7 +103,7 @@ internal sealed class LecteurCorrectionFormalite : IRechercheEcran, IFicheEcran
         if (f.Tables.ContainsKey(TBodacc)) sections.Add(Section(Annonce, Saisie(Envoi), Saisie(Suite)));
         if (f.Tables.ContainsKey(TTexte))
             sections.Add(Section(Texte, [.. Adresses.SelectMany(a => f.Adresses.GetValueOrDefault(a.Prefixe) is var (voie, cp, commune)
-                ? new[] { Saisie(Voie(a.Prefixe), voie ?? ""), Saisie(CodePostal(a.Prefixe), cp ?? ""), Saisie(Commune(a.Prefixe), commune ?? "") } : []), Saisie(ListeParties, Grille(f.Parties, "BDCRCXD_ID_BDCRCXD", ColonnesParties))]));
+                ? new[] { Saisie(Voie(a.Prefixe), voie ?? ""), Saisie(CodePostal(a.Prefixe), cp ?? ""), Saisie(Commune(a.Prefixe), commune ?? "") } : []), Saisie(ListeParties, Grille(f.Parties, "Id", ColonnesParties))]));
         if (f.Tables.ContainsKey(TDepot)) sections.Add(Section(Depot));
         sections.Add(new SectionFiche(Suppression, [.. new[] { SupprimerFormalite, LibererFormalite, SupprimerDepot, LibererDepot }.Select(c => Saisie(c))]));
         sections.Add(new SectionFiche(SectionEditions, [Saisie(SansKbis)]));

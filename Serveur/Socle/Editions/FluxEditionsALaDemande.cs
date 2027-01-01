@@ -184,31 +184,30 @@ internal static partial class FluxEditionsRcs
     private static async Task<bool> CertificatParutionAsync(FluxXml flux, SqlConnection cn, IReadOnlyDictionary<string, string> p, CancellationToken ct)
     {
         if (Identifiants(p, ParamBodacc) is not [var id] || await FluxModelesHtml.LigneAsync(cn, """
-                SELECT b.BDCCR_TYPE_BODACC, b.BDCCR_DATE_PUBLICITE, b.BDCCR_NUM_PARUTION, x.*, fj.LibelleExhaustif AS Forme, prec.BDCCR_DATE_PUBLICITE AS DatePrec, prec.BDCCR_NUM_PARUTION AS NumeroPrec
-                FROM v2.BODACC AS b JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = x.BDCRCX_FORME_JURIDIQUE_UTI
-                LEFT JOIN v2.BODACC AS prec ON prec.BDCCR_ID_BDCRC = b.BDCCR_ID_PREC_BOD WHERE b.BDCCR_ID_BDCRC = @b
+                SELECT b.TypeAnnonce, b.DatePublication, b.NumeroParution, x.*, fj.LibelleExhaustif AS Forme, prec.DatePublication AS DatePrec, prec.NumeroParution AS NumeroPrec
+                FROM edi.Annonce AS b JOIN edi.AnnonceContenu AS x ON x.IdAnnonce = b.Id LEFT JOIN ref.FormeJuridique AS fj ON fj.Code = x.FormeJuridique
+                LEFT JOIN edi.Annonce AS prec ON prec.Id = b.IdAnnoncePrecedente WHERE b.Id = @b
                 """, ct, ("@b", id)) is not { } b) return false;
         string V(string c) => FluxModelesHtml.Texte(b[c]).Trim();
-        string X(string c) => V("BDCRCX_" + c);
         static string Si(string valeur, string titre) => valeur.Length > 0 ? titre : "";
         static string NomUsage(string nom) => Si(nom, "- nom d'usage :");
         var etape = flux.Etape("Certificat de parution au Bodacc", false);
         etape.Operation("BODACC Prec").Ult("Bodacc precedent", V("NumeroPrec").Length > 0 ? $"n° {V("NumeroPrec")} du {Jour(b["DatePrec"])} et rectificatif" : "");
-        var (origine, activite, oppositions, creances) = (X("ORIGINE_FONDS"), X("ACTIVITE_DECLAREE"), X("OPPOSITIONS"), X("DECLARATION_CREANCES"));
-        var adresse = b["BDCRCX_ID_ADRBS_EP"] is int idAdresse ? await AdresseBodaccAsync(cn, idAdresse, ct) : "";
-        etape.Operation("Editer le Bodacc").Ult("Numéro de parution", V("BDCCR_NUM_PARUTION")).Ult("Date de parution", Jour(b["BDCCR_DATE_PUBLICITE"])).Ult("LF", "|").Ult("Origine du fonds", origine)
+        var (origine, activite, oppositions, creances) = (V("OrigineFonds"), V("Activite"), V("Oppositions"), V("DeclarationCreances"));
+        var adresse = b["IdAdresseEtablissement"] is int idAdresse ? await AdresseBodaccAsync(cn, idAdresse, ct) : "";
+        etape.Operation("Editer le Bodacc").Ult("Numéro de parution", V("NumeroParution")).Ult("Date de parution", Jour(b["DatePublication"])).Ult("LF", "|").Ult("Origine du fonds", origine)
             .Ult("phrase_carac", Si(origine, "dont les caractéristiques sont reprises ci-après.")).Ult("Titre nouveau", Si(origine, "|NOUVEAU PROPRIETAIRE :"))
-            .Ult("Désignation", Si(origine, Phrase(X("DENOMINATION_USAGE"), V("Forme"), X("PRENOMS_ETAT_CIVIL"), X("PATRONYME"), NomUsage(X("NOM_USAGE")), X("NOM_USAGE"))))
+            .Ult("Désignation", Si(origine, Phrase(V("Denomination"), V("Forme"), V("Prenoms"), V("NomPatronymique"), NomUsage(V("NomUsage")), V("NomUsage"))))
             .Ult("Titre activité", Si(activite, "|ACTIVITE :")).Ult("Activité", activite).Ult("Titre adresse", Si(adresse, "||ADRESSE :")).Ult("Adresse établissement", adresse)
             .Ult("Titre déclaration", Si(creances, "||DECLARATION DE CREANCES :")).Ult("Déclaration de créances", creances)
             .Ult("Titre oppositions", Si(oppositions, "||DOMICILE ELU POUR LES OPPOSITIONS :")).Ult("Oppositions", oppositions).Ult("Titre commentaire", "|COMMENTAIRE :")
             // ULT_0DESCBOD : le texte de l'annonce, s'il nomme l'ancien proprietaire (ou une annonce A0107).
-            .Ult("Descriptif", V("BDCCR_TYPE_BODACC") == "A0107" || X("DESCRIPTIF").Contains("ancien ", StringComparison.Ordinal) ? X("DESCRIPTIF") : "");
-        foreach (var d in await LignesAsync(cn, "SELECT * FROM v2.BODACC_RCS_XML_DET WHERE BDCRCXD_ID_BDCRCX = @x AND BDCRCXD_TYPE_DETAIL IN ('PPRO', 'ACQ') ORDER BY BDCRCXD_ID_BDCRCXD", ct, ("@x", b["BDCRCX_ID_BDCRCX"])))
+            .Ult("Descriptif", V("TypeAnnonce") == "A0107" || V("Descriptif").Contains("ancien ", StringComparison.Ordinal) ? V("Descriptif") : "");
+        foreach (var d in await LignesAsync(cn, "SELECT * FROM edi.AnnoncePersonne WHERE IdAnnonceContenu = @x AND Role IN ('PPRO', 'ACQ') ORDER BY Id", ct, ("@x", b["Id"])))
         {
-            string D(string c) => FluxModelesHtml.Texte(d["BDCRCXD_" + c]).Trim();
-            if (D("TYPE_DETAIL") == "ACQ") etape.Operation("Editer autres acquéreurs").Ult("LF", "|").Ult("Désignation ACQ", Phrase(D("PRENOMS"), D("PATRONYME"), D("DENOMINATION_USAGE")));
-            else if (Phrase(D("PRENOMS"), D("PATRONYME"), NomUsage(D("NOM_USAGE")), D("NOM_USAGE"), D("DENOMINATION_USAGE")) is { Length: > 0 } precedent)
+            string D(string c) => FluxModelesHtml.Texte(d[c]).Trim();
+            if (D("Role") == "ACQ") etape.Operation("Editer autres acquéreurs").Ult("LF", "|").Ult("Désignation ACQ", Phrase(D("Prenoms"), D("NomPatronymique"), D("Denomination")));
+            else if (Phrase(D("Prenoms"), D("NomPatronymique"), NomUsage(D("NomUsage")), D("NomUsage"), D("Denomination")) is { Length: > 0 } precedent)
                 etape.Operation("Editer précédent propriétaire").Ult("Titre précédent", "|PRECEDENT PROPRIETAIRE :").Ult("Désignation PPRO", precedent);
         }
         EtapePiedGreffe(flux, await GreffeAsync(cn, ct));
@@ -232,13 +231,13 @@ internal static partial class FluxEditionsRcs
     {
         foreach (var id in Identifiants(p, ParamBodacc))
             if (await FluxModelesHtml.LigneAsync(cn, """
-                    SELECT TOP (1) b.BDCCR_NUM_BORDEREAU, b.BDCCR_DATE_PUBLICITE, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, n.Numero AS NumeroNi
-                    FROM v2.BODACC AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.BDCCR_ID_BDCRC LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit
-                    WHERE b.BDCCR_ID_BDCRC = @b
+                    SELECT TOP (1) b.NumeroBordereau, b.DatePublication, a.IdDossier, a.IdNonInscrit, s.NumeroGestion, n.Numero AS NumeroNi
+                    FROM edi.Annonce AS b JOIN rcs.Action AS a ON a.IdAnnonceBodacc = b.Id LEFT JOIN rcs.Dossier AS s ON s.Id = a.IdDossier LEFT JOIN rcs.NonInscrit AS n ON n.IdDossier = a.IdNonInscrit
+                    WHERE b.Id = @b
                     """, ct, ("@b", id)) is { } b)
                 flux.Etape("parution", false).Operation("parution").Ult("denomination", await DesignationAsync(cn, null, b["IdDossier"] as int?, b["IdNonInscrit"] as int?, ct))
                     .Ult("num gestion", FluxModelesHtml.Texte(b["NumeroNi"]).Trim() is { Length: > 0 } ni ? ni : FluxModelesHtml.Texte(b["NumeroGestion"]).Trim())
-                    .Ult("num bordereau", FluxModelesHtml.Texte(b["BDCCR_NUM_BORDEREAU"]).Trim()).Ult("date parution", Jour(b["BDCCR_DATE_PUBLICITE"]));
+                    .Ult("num bordereau", FluxModelesHtml.Texte(b["NumeroBordereau"]).Trim()).Ult("date parution", Jour(b["DatePublication"]));
         return true;
     }
 

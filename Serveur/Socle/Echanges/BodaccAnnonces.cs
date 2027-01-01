@@ -32,7 +32,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //      fichier, toutes les annonces, puis « xsi:noNamespaceSchemaLocation », valide, zippe : IT{RCI,RCM,PCL,DPC}<aaaammjj><4 chiffres>.XML.zip ;
 //   3. ENVOIE le fichier (CFT). La V3 ne fait aucun envoi. Contrairement a la V2, les etats du greffe
 //      ne changent qu'apres un retour positif du transport pour le ZIP exact. Sans lecteur, attente durable.
-// La V3 lit et ecrit la base V3 du greffe (v2.BODACC, v2.BORDEREAU, v2.TYPE_BODACC, rcs.InscriptionRegistre, rcs.Action,
+// La V3 lit et ecrit la base V3 du greffe (edi.Annonce, edi.Bordereau, edi.TypeAnnonce, rcs.InscriptionRegistre, rcs.Action,
 // rcs.Dossier) et la base commune (edi.*). Banc de preuve, qui compare au code V2 joue sur les memes annonces de la copie de dev :
 // tests\EchangesCheck\Bodacc.cs. Planification : EnvoiAnnoncesBodacc (fin de ce fichier).
 //
@@ -129,10 +129,10 @@ public static class AnnoncesBodacc
     /// Exclure les transmissions dès la sélection, sans réécrire les lignes historiques.
     /// </summary>
     private static string SqlAExtraire(FamilleBodacc f) => f.ParBordereau
-        ? $"SELECT BRDRC_ID_BRDRC, BRDRC_ID_BRDRC FROM v2.BORDEREAU WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BRDRC_TYPE_BODACC IN {Types(f)}"
-        : $"SELECT BDCCR_ID_BDCRC, BRDRC_ID_BRDRC FROM v2.BODACC INNER JOIN v2.BORDEREAU ON BDCCR_ID_BRDRC = BRDRC_ID_BRDRC WHERE BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND BDCCR_ETAT_XML = '1' AND BRDRC_TYPE_BODACC IN {Types(f)}"
+        ? $"SELECT Id, Id FROM edi.Bordereau WHERE Support = N'Bodacc' AND EtatXml = '2' AND IdFluxSortant IS NULL AND TypeBordereau IN {Types(f)}"
+        : $"SELECT a.Id, b.Id FROM edi.Annonce AS a INNER JOIN edi.Bordereau AS b ON a.IdBordereau = b.Id WHERE b.Support = N'Bodacc' AND b.EtatXml = '2' AND b.IdFluxSortant IS NULL AND a.EtatXml = '1' AND b.TypeBordereau IN {Types(f)}"
           // Le depot de comptes sans le rapport sur l'impot, ni une vieille annonce sans type : le « <> » de RIG v2 les ecarte toutes les deux (BodaccCEdiSortant.cs:127).
-          + (f == C ? $" AND BDCCR_TYPE_BODACC <> '{TypeCbc}'" : "");
+          + (f == C ? $" AND a.TypeAnnonce <> '{TypeCbc}'" : "");
 
     /// <summary>
     /// Y a-t-il, pour cette famille dans ce greffe, une annonce a extraire qui n'a pas eu de flux depuis <paramref name="debutSoiree"/> ?
@@ -221,8 +221,8 @@ public static class AnnoncesBodacc
             """, ("@cle", $"edi-construire-{f.CodeEdi}"));
 
     private static string EmpreinteSource(FamilleBodacc f) => f.ParBordereau
-        ? "HASHBYTES('SHA2_256', CONVERT(nvarchar(max), BRDRC_DONNEES_XML))"
-        : "HASHBYTES('SHA2_256', CONCAT(BDCCR_TYPE_ANNONCE, N':', CONVERT(nvarchar(max), BDCCR_FLUX_XML)))";
+        ? "HASHBYTES('SHA2_256', DonneesXml)"
+        : "HASHBYTES('SHA2_256', CONCAT(NatureAnnonce, N':', FluxXml))";
 
     /// <summary>
     /// ExtraireRig(greffe, id) de la V2 (BodaccAEdiSortant.cs:39-116 ; PCL : BodaccPclEdiSortant.cs:39-108). Vrai si l'annonce est traitee
@@ -235,8 +235,8 @@ public static class AnnoncesBodacc
         {
             // L'annonce (PCL : le bordereau), ou rien : « Impossible de charger le bodacc d'id {0} sur le greffe {1} » (:43-46).
             var ligne = await LireAsync(baseGreffe, f.ParBordereau
-                ? $"SELECT {EmpreinteSource(f)} AS Empreinte, BRDRC_DONNEES_XML AS Xml, BRDRC_NUMERO_BORDEREAU AS Numero, BRDRC_NOMBRE AS Nombre FROM v2.BORDEREAU WHERE BRDRC_ID_BRDRC = @id;"
-                : $"SELECT {EmpreinteSource(f)} AS Empreinte, BDCCR_TYPE_ANNONCE AS TypeAnnonce, BDCCR_FLUX_XML AS Xml, BDCCR_ID_BRDRC AS Bordereau, BDCCR_IDENTIFIANT_CLIENT AS Identifiant, BDCCR_TYPE_BODACC AS TypeBodacc FROM v2.BODACC WHERE BDCCR_ID_BDCRC = @id;",
+                ? $"SELECT {EmpreinteSource(f)} AS Empreinte, DonneesXml AS Xml, Numero AS Numero, NombreAnnonces AS Nombre FROM edi.Bordereau WHERE Id = @id;"
+                : $"SELECT {EmpreinteSource(f)} AS Empreinte, NatureAnnonce AS TypeAnnonce, FluxXml AS Xml, IdBordereau AS Bordereau, IdentifiantClient AS Identifiant, TypeAnnonce AS TypeBodacc FROM edi.Annonce WHERE Id = @id;",
                 ct, ("@id", id));
             if (ligne is null)
             {
@@ -367,7 +367,7 @@ public static class AnnoncesBodacc
     {
         var reference = new ParametresV2();
         var iso = typeBodacc is null ? null
-            : await LireAsync(baseGreffe, "SELECT R_TYPEBODACC_ISO AS Iso FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = @t;", ct, ("@t", typeBodacc));
+            : await LireAsync(baseGreffe, "SELECT CodeIso AS Iso FROM edi.TypeAnnonce WHERE Support = N'Bodacc' AND Code = @t;", ct, ("@t", typeBodacc));
         reference.Fixer("TypeBodacc", iso is null ? "" : Texte(iso["Iso"]) ?? "");
         var action = await LireAsync(baseGreffe, """
             SELECT TOP (1) a.CodeProcessus, d.NumeroGestion, i.NumeroChrono AS Chrono, CASE WHEN i.Id IS NULL THEN 0 ELSE 1 END AS AInscription
@@ -877,24 +877,24 @@ public static class AnnoncesBodacc
             // d'un bordereau entierement transmis. Conserver toute transmission historique.
             var sql = f.ParBordereau
                 ? $"""
-                    UPDATE v2.BORDEREAU SET BRDRC_ETAT_XML = '3', BRDRC_DATE_TRANSMISSION = @le, BRDRC_ID_TRANSMISSION_XML = @flux
-                    WHERE BRDRC_ID_BRDRC = @id AND @id = @b AND BRDRC_TYPE_BODACC IN {Types(f)}
-                      AND BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL AND {EmpreinteSource(f)} = @source;
+                    UPDATE edi.Bordereau SET EtatXml = '3', TransmisLe = @le, IdFluxSortant = @flux
+                    WHERE Id = @id AND @id = @b AND TypeBordereau IN {Types(f)}
+                      AND EtatXml = '2' AND IdFluxSortant IS NULL AND {EmpreinteSource(f)} = @source;
                     IF @@ROWCOUNT <> 1 THROW 51000, 'Bordereau PCL absent, modifie ou deja transmis', 1;
                     """
                 : $"""
-                    UPDATE a SET BDCCR_ETAT_XML = '2'
-                    FROM v2.BODACC a JOIN v2.BORDEREAU b WITH (UPDLOCK, HOLDLOCK) ON b.BRDRC_ID_BRDRC = a.BDCCR_ID_BRDRC
-                    WHERE a.BDCCR_ID_BDCRC = @id AND a.BDCCR_ID_BRDRC = @b AND a.BDCCR_ETAT_XML = '1'
-                      AND b.BRDRC_TYPE_BODACC IN {Types(f)} AND b.BRDRC_ETAT_XML IN ('2','3') AND {EmpreinteSource(f)} = @source;
+                    UPDATE a SET EtatXml = '2'
+                    FROM edi.Annonce a JOIN edi.Bordereau b WITH (UPDLOCK, HOLDLOCK) ON b.Id = a.IdBordereau
+                    WHERE a.Id = @id AND a.IdBordereau = @b AND a.EtatXml = '1'
+                      AND b.TypeBordereau IN {Types(f)} AND b.EtatXml IN ('2','3') AND {EmpreinteSource(f)} = @source;
                     IF @@ROWCOUNT <> 1 THROW 51000, 'Annonce BODACC absente, modifiee ou deja transmise', 1;
-                    UPDATE v2.BORDEREAU SET BRDRC_ETAT_XML = '3', BRDRC_DATE_TRANSMISSION = @le, BRDRC_ID_TRANSMISSION_XML = @flux
-                    WHERE BRDRC_ID_BRDRC = @b AND BRDRC_ETAT_XML = '2' AND BRDRC_ID_TRANSMISSION_XML IS NULL
-                      AND NOT EXISTS (SELECT 1 FROM v2.BODACC WITH (UPDLOCK, HOLDLOCK) WHERE BDCCR_ID_BRDRC = @b
-                                      AND (BDCCR_ETAT_XML IS NULL OR BDCCR_ETAT_XML <> '2'));
+                    UPDATE edi.Bordereau SET EtatXml = '3', TransmisLe = @le, IdFluxSortant = @flux
+                    WHERE Id = @b AND EtatXml = '2' AND IdFluxSortant IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM edi.Annonce WITH (UPDLOCK, HOLDLOCK) WHERE IdBordereau = @b
+                                      AND (EtatXml IS NULL OR EtatXml <> '2'));
                     """;
             await EcrireAsync(cn, tx, ct, sql, ("@id", s.RigId), ("@b", s.Bordereau), ("@source", s.Empreinte),
-                ("@flux", s.IdFlux), ("@le", confirmeLe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)));
+                ("@flux", s.IdFlux), ("@le", confirmeLe));
             // Un bordereau A/B/C peut être transmis en plusieurs fois. Sa date de clôture
             // ne date pas chaque avis. Conserver le retour sans toucher à la date prévue.
             await EcrireAsync(cn, tx, ct, """

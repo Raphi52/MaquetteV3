@@ -2150,8 +2150,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     /// <summary>Vrai si le journal d'annonces légales <paramref name="code"/> existe dans RIG v2 (JOURNAL_ANNONCES, R_JOURNALANN_VALEUR).</summary>
     private static async Task<bool> JournalAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.JOURNAL_ANNONCES", ct)) return false;
-        await using var r = await geste.LireAsync("SELECT 1 FROM v2.JOURNAL_ANNONCES WHERE R_JOURNALANN_VALEUR = @c", ct, new SqlParameter("@c", code));
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.JournalAnnonces", ct)) return false;
+        await using var r = await geste.LireAsync("SELECT 1 FROM edi.JournalAnnonces WHERE Code = @c", ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct);
     }
 

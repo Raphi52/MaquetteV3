@@ -407,6 +407,19 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         return await r.ReadAsync(ct);
     }
 
+    /// <summary>
+    /// Ce que le guichet unique admet d'un de ses 13 motifs (v2.CODE_MOTIF_INPI, CMI_RCS/DAS/DCA_RECL et _REF, releve sur RIG_DEV le 01/01/2027), selon la demande : au registre (RCS), un depot d'actes (DAS),
+    /// un depot de comptes (DCA). Un refus s'ecrit toujours ; seules les reclamations au registre et les depots en ecartent.
+    /// </summary>
+    private static bool Admis(string droit, int? motif, bool refus) => motif switch
+    {
+        1 or 4 or 8 or 9 or 11 or 12 => true,
+        2 or 3 or 5 or 6 => droit == "RCS",
+        7 or 13 => refus,
+        10 => droit is "RCS" or "DAS",
+        _ => false,
+    };
+
     private static async Task<(decimal FraisReclamation, decimal FraisRefus, List<MotifSaisi> Motifs, decimal? Affaire)> EvenementAsync(GesteEnCours g, Due due, CancellationToken ct)
     {
         var (reclamation, refus, affaire) = (0m, 0m, (decimal?)null);
@@ -418,13 +431,17 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
             if (await r.ReadAsync(ct)) (reclamation, refus, affaire) = (D(r[0]), D(r[1]), r.IsDBNull(2) ? null : D(r[3]));
         var motifs = new List<MotifSaisi>();
         await using (var r = await g.LireAsync($"""
-            SELECT RTRIM(m.Motif), m.Texte, m.EstLeve, m.Ordre, m.MontantManquant, i.CMI_ID_CMI, RTRIM(i.CMI_CODE_MOTIF), i.CMI_{due.Genre.Droit}_RECL, i.CMI_{due.Genre.Droit}_REF
-            FROM rcs.ReclamationMotif m LEFT JOIN ref.Motif c ON c.Code = m.Motif LEFT JOIN v2.CODE_MOTIF_INPI i ON i.CMI_ID_CMI = c.MotifInpi
+            SELECT RTRIM(m.Motif), m.Texte, m.EstLeve, m.Ordre, m.MontantManquant, c.MotifInpi, RTRIM(i.CodePartenaire)
+            FROM rcs.ReclamationMotif m LEFT JOIN ref.Motif c ON c.Code = m.Motif LEFT JOIN edi.EquivalenceCode i ON i.Partenaire = N'Inpi' AND i.Liste = N'MotifInpi' AND i.CodeGreffe = CONVERT(nvarchar(20), c.MotifInpi)
             WHERE m.IdReclamation = @e ORDER BY m.Id
             """, ct, new SqlParameter("@e", (object?)due.Evenement ?? DBNull.Value)))
             while (await r.ReadAsync(ct))
-                motifs.Add(new(r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), Convert.ToBoolean(r[2]), Convert.ToInt32(r[3]), D(r[4]), r.IsDBNull(5) ? null : r.GetInt32(5), r.IsDBNull(6) ? null : r.GetString(6),
-                    !r.IsDBNull(7) && Convert.ToBoolean(r[7]), !r.IsDBNull(8) && Convert.ToBoolean(r[8])));
+            {
+                // Un motif que l'INPI ne connait pas n'a pas de numero chez elle.
+                var inpi = r.IsDBNull(6) ? (int?)null : r.GetInt32(5);
+                motifs.Add(new(r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), Convert.ToBoolean(r[2]), Convert.ToInt32(r[3]), D(r[4]), inpi, r.IsDBNull(6) ? null : r.GetString(6),
+                    Admis(due.Genre.Droit, inpi, refus: false), Admis(due.Genre.Droit, inpi, refus: true)));
+            }
         return (reclamation, refus, motifs, affaire);
     }
 

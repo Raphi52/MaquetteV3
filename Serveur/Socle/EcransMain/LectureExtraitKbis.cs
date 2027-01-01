@@ -251,22 +251,22 @@ internal static class LectureExtraitKbis
     // La parution d'une mutation de fonds et celle d'une location-gerance, aux memes noms. Les mutations nommees par un etablissement
     // ou par une branche : chaque liste cherche par son index, puis UNION (voir PLUSIEURS LISTES, en tete).
     private static readonly string RequeteMutations = $"""
-        SELECT m.Id AS Id, m.IdActivite AS IdBranche, m.IdEntourage AS IdEntourage, m.TexteActe AS TexteActe, j.R_JOURNALANN_DEVELOPPE_EDIT AS Journal,
+        SELECT m.Id AS Id, m.IdActivite AS IdBranche, m.IdEntourage AS IdEntourage, m.TexteActe AS TexteActe, j.LibelleDeveloppe AS Journal,
                m.DateAnnonce AS Parution, m.LienAnnonces AS LienParution, m.DateSecondeAnnonce AS Parution2
         FROM (SELECT i.Id FROM {Dans("@ids")} AS i (Id)
               UNION SELECT b.Id FROM rcs.OrigineFonds AS b WHERE b.Nature = N'Mutation' AND b.IdActivite IN {Dans("@branches")}) AS k
         INNER JOIN rcs.OrigineFonds AS m ON m.Id = k.Id
-        LEFT JOIN v2.JOURNAL_ANNONCES AS j ON j.R_JOURNALANN_VALEUR = m.JournalAnnonces
+        LEFT JOIN edi.JournalAnnonces AS j ON j.Code = m.JournalAnnonces
         WHERE m.Montant <> -1
         ORDER BY m.Id
         """;
 
     private static readonly string RequeteLocations = $"""
-        SELECT l.Id AS Id, l.IdActivite AS IdBranche, l.IdEntourage AS IdEntourage, l.TexteActe AS TexteActe, j.R_JOURNALANN_DEVELOPPE_EDIT AS Journal,
+        SELECT l.Id AS Id, l.IdActivite AS IdBranche, l.IdEntourage AS IdEntourage, l.TexteActe AS TexteActe, j.LibelleDeveloppe AS Journal,
                l.DateAnnonce AS Parution, l.LienAnnonces AS LienParution, l.DateSecondeAnnonce AS Parution2,
                l.DateEffet AS Effet, l.DateExpiration AS Expiration, l.EstTaciteReconduction AS Tacite, l.TexteDerogation AS Derogation
         FROM rcs.OrigineFonds AS l
-        LEFT JOIN v2.JOURNAL_ANNONCES AS j ON j.R_JOURNALANN_VALEUR = l.JournalAnnonces
+        LEFT JOIN edi.JournalAnnonces AS j ON j.Code = l.JournalAnnonces
         WHERE l.Id IN {Dans("@ids")}
               OR l.Nature = N'LocationGerance' AND l.IdActivite IN {Dans("@branches")}
         ORDER BY l.Id

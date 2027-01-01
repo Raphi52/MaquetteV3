@@ -103,10 +103,10 @@ public static partial class InterJuridictions
     private static readonly string LireProcedure = LireAffaireSuivie(Procedures) + """
 
 
-        SELECT e.DateEvenement AS Date, e.DatePact AS PoursuiteJusquAu, b.BDCCR_TYPE_BODACC AS Type, b.BDCCR_DATE_PUBLICITE AS Parution, b.BDCCR_NUMERO_ANNONCE AS Annonce
-        FROM pcol.Evenement AS e JOIN v2.BODACC AS b ON b.BDCCR_ID_EVNPR = e.Id
+        SELECT e.DateEvenement AS Date, e.DatePact AS PoursuiteJusquAu, b.TypeAnnonce AS Type, b.DatePublication AS Parution, b.NumeroAnnonce AS Annonce
+        FROM pcol.Evenement AS e JOIN edi.Annonce AS b ON b.IdEvenement = e.Id AND b.Support = N'Bodacc'
         WHERE e.IdProcedure = @id AND e.EstSurvenu = 1
-        ORDER BY COALESCE(e.DateMaximale, e.DateMinimale, e.DateFixe) DESC, e.NumeroOrdre DESC, e.Id DESC, b.BDCCR_DATE_PUBLICITE DESC, b.BDCCR_ID_BDCRC;
+        ORDER BY COALESCE(e.DateMaximale, e.DateMinimale, e.DateFixe) DESC, e.NumeroOrdre DESC, e.Id DESC, b.DatePublication DESC, b.Id;
 
         SELECT TypeEvenement AS Code, MAX(COALESCE(DateMaximale, DateMinimale, DateFixe)) AS Echeance FROM pcol.Evenement
         WHERE IdProcedure = @id AND EstSurvenu = 0 AND EstDelaiExpire = 0 AND TypeEvenement IN ('1RJFINPO', '4CLO') GROUP BY TypeEvenement;

@@ -52,19 +52,49 @@ internal sealed class LecteurGestionBodacc : IRechercheEcran
         return new Choix(option, du, au, r.Critere(ParamDatePayees)?.Contains("paiement", StringComparison.OrdinalIgnoreCase) == true);
     }
 
-    /// <summary>La requête de RequeteChargement (:68-104) sur la base du greffe (préfixe « v2. ») ou au texte de RIG v2 (préfixe vide), les
-    /// dates écrites comme CD() (« 'aaaa-mm-jj hh:mm:ss' ») et CDInf() (« CONVERT(DATETIME,'aaaa-mm-jj 23:59:59',102) »).</summary>
-    internal static string Requete(Choix c, string prefixe)
+    private static (string Du, string Au) Bornes(Choix c) => ($"'{c.Du:yyyy-MM-dd} 00:00:00'", $"CONVERT(DATETIME,'{c.Au:yyyy-MM-dd} 23:59:59',102)");
+
+    /// <summary>Les factures ou les envois que l'option demande (RequeteChargement, :68-104), dans la base du greffe.</summary>
+    internal static string Requete(Choix c)
     {
-        var du = $"'{c.Du:yyyy-MM-dd} 00:00:00'";
-        var au = $"CONVERT(DATETIME,'{c.Au:yyyy-MM-dd} 23:59:59',102)";
-        var positif = prefixe.Length > 0 ? "TRY_CONVERT(bigint, BDCCR_NUM_FACTURE) > 0" : "BDCCR_NUM_FACTURE > 0";
+        const string Type = "LEFT(a.TypeAnnonce, 1)";
+        var (du, au) = Bornes(c);
+        return c.Option switch
+        {
+            Payees => $"""
+                SELECT {Type} AS TypeBod, p.NumeroFactureBodacc AS NUM_FACTURE, a.DateFacture AS DATEREQ, COUNT(*) AS nb, ROUND(p.Montant, 2) AS SommeFacture, p.PayeLe AS DatePaiement,
+                       p.NumeroTitre AS NumTitre, p.NumeroPiece AS NumPiece
+                FROM edi.Annonce AS a JOIN edi.PaiementAnnonce AS p ON a.NumeroFacture = p.NumeroFactureBodacc
+                WHERE a.Support = N'Bodacc' AND {(c.ParPaiement ? "p.PayeLe" : "a.DateFacture")} BETWEEN {du} AND {au}
+                GROUP BY p.NumeroFactureBodacc, a.DateFacture, {Type}, p.PayeLe, p.NumeroTitre, p.NumeroPiece, ROUND(p.Montant, 2)
+                ORDER BY {(c.ParPaiement ? "p.PayeLe" : "a.DateFacture")} DESC, p.NumeroFactureBodacc, {Type}
+                """,
+            NonFacturees => $"""
+                SELECT {Type} AS TypeBod, a.NumeroFacture AS NUM_FACTURE, a.EnvoyeeLe AS DATEREQ, COUNT(*) AS nb, ROUND(SUM(a.Cout), 2) AS SommeFacture, '' AS DatePaiement, '' AS NumTitre, '' AS NumPiece
+                FROM edi.Annonce AS a
+                WHERE a.Support = N'Bodacc' AND a.NumeroFacture IS NULL AND a.EnvoyeeLe BETWEEN {du} AND {au}
+                GROUP BY a.NumeroFacture, {Type}, a.EnvoyeeLe ORDER BY a.EnvoyeeLe, {Type}
+                """,
+            _ => $"""
+                SELECT {Type} AS TypeBod, a.NumeroFacture AS NUM_FACTURE, a.DateFacture AS DATEREQ, COUNT(*) AS nb, ROUND(SUM(a.MontantFacture), 2) AS SommeFacture, '' AS DatePaiement, '' AS NumTitre, '' AS NumPiece
+                FROM edi.Annonce AS a
+                WHERE a.Support = N'Bodacc' AND TRY_CONVERT(bigint, a.NumeroFacture) > 0 AND a.DateFacture BETWEEN {du} AND {au}
+                  AND NOT EXISTS (SELECT 1 FROM edi.PaiementAnnonce AS p WHERE p.NumeroFactureBodacc = a.NumeroFacture)
+                GROUP BY a.NumeroFacture, a.DateFacture, {Type} ORDER BY a.DateFacture, a.NumeroFacture, {Type}
+                """,
+        };
+    }
+
+    /// <summary>La même au texte de RIG v2 : l'édition posée le porte en paramètre, et son état Crystal le joue. Les dates écrites comme CD() (« 'aaaa-mm-jj hh:mm:ss' ») et CDInf() (« CONVERT(DATETIME,'aaaa-mm-jj 23:59:59',102) »).</summary>
+    internal static string RequeteDeLEtat(Choix c)
+    {
+        var (du, au) = Bornes(c);
         return c.Option switch
         {
             Payees =>
                 "select left(BDCCR_TYPE_BODACC,1) as TypeBod, BODPA_NUM_FACTURE as NUM_FACTURE, BDCCR_DATE_FACTURE as DATEREQ, count(*) as nb," +
                 " round(BODPA_montant,2) as SommeFacture, BODPA_DATE_PAIEMENT as DatePaiement, BODPA_NUM_TITRE as NumTitre, BODPA_NUMERO_PIECE as NumPiece" +
-                $" from {prefixe}bodacc right outer join {prefixe}bodacc_paiement on BDCCR_NUM_FACTURE = BODPA_NUM_FACTURE" +
+                $" from bodacc right outer join bodacc_paiement on BDCCR_NUM_FACTURE = BODPA_NUM_FACTURE" +
                 (c.ParPaiement ? $" Where BODPA_DATE_PAIEMENT >= {du} and BODPA_DATE_PAIEMENT <= {au}" : $" Where BDCCR_DATE_FACTURE >= {du} and BDCCR_DATE_FACTURE <= {au}") +
                 " and BDCCR_NUM_FACTURE is not null" +
                 " group by BODPA_NUM_FACTURE, BDCCR_DATE_FACTURE, left(BDCCR_TYPE_BODACC,1), BODPA_DATE_PAIEMENT, BODPA_NUM_TITRE, BODPA_NUMERO_PIECE, round(BODPA_montant,2)" +
@@ -72,13 +102,13 @@ internal sealed class LecteurGestionBodacc : IRechercheEcran
             NonFacturees =>
                 "select left(BDCCR_TYPE_BODACC,1) as TypeBod, BDCCR_NUM_FACTURE as NUM_FACTURE, BDCCR_DATE_ENVOI as DATEREQ, count(*) as nb, round(sum(BDCCR_COUT_BODACC),2) as SommeFacture," +
                 " '' as DatePaiement, '' as NumTitre, '' as NumPiece" +
-                $" from {prefixe}bodacc Where BDCCR_NUM_FACTURE Is Null and BDCCR_DATE_ENVOI >= {du} and BDCCR_DATE_ENVOI <= {au}" +
+                $" from bodacc Where BDCCR_NUM_FACTURE Is Null and BDCCR_DATE_ENVOI >= {du} and BDCCR_DATE_ENVOI <= {au}" +
                 " group by BDCCR_NUM_FACTURE, left(BDCCR_TYPE_BODACC,1), BDCCR_DATE_ENVOI order by BDCCR_DATE_ENVOI, left(BDCCR_TYPE_BODACC,1)",
             _ =>
                 "select left(BDCCR_TYPE_BODACC,1) as TypeBod, BDCCR_NUM_FACTURE as NUM_FACTURE, BDCCR_DATE_FACTURE as DATEREQ, count(*) as nb, round(sum(BDCCR_montant_facture),2) as SommeFacture," +
                 " '' as DatePaiement, '' as NumTitre, '' as NumPiece" +
-                $" from {prefixe}bodacc left outer join {prefixe}bodacc_paiement on BDCCR_NUM_FACTURE = BODPA_NUM_FACTURE" +
-                $" Where BODPA_NUM_FACTURE Is Null And BDCCR_NUM_FACTURE Is Not Null and {positif}" +
+                $" from bodacc left outer join bodacc_paiement on BDCCR_NUM_FACTURE = BODPA_NUM_FACTURE" +
+                $" Where BODPA_NUM_FACTURE Is Null And BDCCR_NUM_FACTURE Is Not Null and BDCCR_NUM_FACTURE > 0" +
                 $" and BDCCR_DATE_FACTURE >= {du} and BDCCR_DATE_FACTURE <= {au}" +
                 " group by BDCCR_NUM_FACTURE, BDCCR_DATE_FACTURE, left(BDCCR_TYPE_BODACC,1) order by BDCCR_DATE_FACTURE, BDCCR_NUM_FACTURE, left(BDCCR_TYPE_BODACC,1)",
         };
@@ -97,7 +127,7 @@ internal sealed class LecteurGestionBodacc : IRechercheEcran
         var lignes = new List<LigneLue>();
         var total = 0;
         var texte = recherche.Critere(CritereFacture) ?? recherche.Texte?.Trim();
-        await using var r = await LectureV2.LireAsync(baseGreffe, Requete(c, "v2."), ct);
+        await using var r = await LectureV2.LireAsync(baseGreffe, Requete(c), ct);
         while (await r.ReadAsync(ct))
         {
             var somme = Convert.ToDecimal(r["SommeFacture"] is DBNull ? 0m : r["SommeFacture"], CultureInfo.InvariantCulture);
@@ -157,12 +187,12 @@ internal sealed class LecteurReleveBodacc : IRechercheEcran
     /// <summary>Les comptes de m_RenvoieBodacc (:637-662), en une requête : pour chaque type (A, B, C, P), gratuit ou non, rectificatif ou non,
     /// reversé ou non. BDCCR_TYPE_BODACC LIKE 'X%' : la première lettre.</summary>
     internal const string Comptes = """
-        SELECT UPPER(LEFT(BDCCR_TYPE_BODACC, 1)) AS Typ, CASE WHEN BDCCR_COUT_BODACC = 0 THEN 1 ELSE 0 END AS Gratuit,
-               CASE WHEN BDCCR_TYPE_ANNONCE <> 'C' THEN 1 ELSE 0 END AS Rectif, CASE WHEN BDCCR_CONTROLE_QUALITE IS NOT NULL THEN 1 ELSE 0 END AS NonRev, COUNT(*) AS Nb
-        FROM v2.BODACC WHERE BDCCR_DATE_PUBLICITE >= @debut AND BDCCR_DATE_PUBLICITE <= @finSoir
-          AND LEFT(BDCCR_TYPE_BODACC, 1) IN ('A', 'B', 'C', 'P') AND BDCCR_COUT_BODACC IS NOT NULL AND BDCCR_TYPE_ANNONCE IS NOT NULL
-        GROUP BY UPPER(LEFT(BDCCR_TYPE_BODACC, 1)), CASE WHEN BDCCR_COUT_BODACC = 0 THEN 1 ELSE 0 END, CASE WHEN BDCCR_TYPE_ANNONCE <> 'C' THEN 1 ELSE 0 END,
-                 CASE WHEN BDCCR_CONTROLE_QUALITE IS NOT NULL THEN 1 ELSE 0 END
+        SELECT UPPER(LEFT(TypeAnnonce, 1)) AS Typ, CASE WHEN Cout = 0 THEN 1 ELSE 0 END AS Gratuit,
+               CASE WHEN NatureAnnonce <> 'C' THEN 1 ELSE 0 END AS Rectif, CASE WHEN ControleQualite IS NOT NULL THEN 1 ELSE 0 END AS NonRev, COUNT(*) AS Nb
+        FROM edi.Annonce WHERE Support = N'Bodacc' AND DatePublication >= @debut AND DatePublication <= @finSoir
+          AND LEFT(TypeAnnonce, 1) IN ('A', 'B', 'C', 'P') AND Cout IS NOT NULL AND NatureAnnonce IS NOT NULL
+        GROUP BY UPPER(LEFT(TypeAnnonce, 1)), CASE WHEN Cout = 0 THEN 1 ELSE 0 END, CASE WHEN NatureAnnonce <> 'C' THEN 1 ELSE 0 END,
+                 CASE WHEN ControleQualite IS NOT NULL THEN 1 ELSE 0 END
         """;
 
     /// <summary>Une ligne du relevé (« G » ou « P ») : NOMBRE (initiales reversées), RECTIF (rectificatives reversées) et NONREV (initiales non

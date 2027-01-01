@@ -73,9 +73,9 @@ internal sealed partial class EcrivainCorrectionFormalite
             if (f.Cle(TBodacc) is { } annonce)
             {
                 await Delier("IdAnnonceBodacc");
-                await Effacer("v2.BODACC_RCS_XML_DET", "BDCRCXD_ID_BDCRCX IN (SELECT BDCRCX_ID_BDCRCX FROM v2.BODACC_RCS_XML WHERE BDCRCX_ID_BDCRC = @id)", annonce);
-                await Effacer(TTexte, "BDCRCX_ID_BDCRC = @id", annonce);
-                await Effacer(TBodacc, "BDCCR_ID_BDCRC = @id", annonce);
+                await Effacer("edi.AnnoncePersonne", "IdAnnonceContenu IN (SELECT Id FROM edi.AnnonceContenu WHERE IdAnnonce = @id)", annonce);
+                await Effacer(TTexte, "IdAnnonce = @id", annonce);
+                await Effacer(TBodacc, "Id = @id", annonce);
             }
             if (f.Cle(TPassage) is { } passage) { await Delier("IdPassageCfe"); await Effacer(TPassage, "Id = @id", passage); }
             nom += $" - Suppression formalité {chrono} {(libererFormalite ? "avec" : "sans")} libération du numéro.";

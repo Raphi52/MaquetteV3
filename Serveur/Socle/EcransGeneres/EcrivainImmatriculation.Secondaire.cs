@@ -417,9 +417,9 @@ internal sealed partial class EcrivainImmatriculation
                 {
                     Etat = BodaccV2.AEnvoyer, StatutRcs = formalite.TypeRcs[..1], Denomination = denomination.Length > 200 ? denomination[..200] : denomination, Forme = forme, Sigle = sigle, CodeGreffe = greffePrincipal,
                 }, idAction, new BodaccV2.Modification("Mise en activité de la société." + (codeOrigine == "LG" ? " Origine : Fonds reçu en location gérance." : ""), null, null, false, null, []), ct);
-                if ((await EditionsV2.ColonnesAsync(geste, "v2.BODACC_RCS_XML", ct)).Contains("BDCRCX_DATE_DEBUT_ACTIVITE"))
+                if ((await EditionsV2.ColonnesAsync(geste, "edi.AnnonceContenu", ct)).Contains("DateDebutActivite"))
                     await geste.EcrireAsync("""
-                        UPDATE v2.BODACC_RCS_XML SET BDCRCX_ACTIVITE_DECLAREE = @a, BDCRCX_NOM_COMMERCIAL = @n, BDCRCX_DATE_DEBUT_ACTIVITE = @d WHERE BDCRCX_ID_BDCRC = @b
+                        UPDATE edi.AnnonceContenu SET Activite = @a, NomCommercial = @n, DateDebutActivite = @d WHERE IdAnnonce = @b
                         """, ct, new SqlParameter("@a", activite), new SqlParameter("@n", (object?)NulSiVide(S(EtapeEtablissement, ChampNomCommercial)) ?? DBNull.Value),
                         new SqlParameter("@d", debut), new SqlParameter("@b", idAnnonce));
             }

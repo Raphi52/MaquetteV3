@@ -18,16 +18,16 @@ internal static class BodaccBordereau
     // États : « 1 » à envoyer ; au registre « 8 », à envoyer après une suspension ou un rejet, l'état où naissent aussi rectificatifs et annulations (modFctBodacc.bas, ClauseWhereBORENV) ;
     // en judiciaire « 3 », à renvoyer après un rejet (OPE_A_ENVOYER.cs:141-160).
     private static string Candidats(bool reserver, string greffe) => $"""
-        SELECT b.BDCCR_ID_BDCRC, CASE WHEN b.BDCCR_ID_EVNPR IS NOT NULL THEN 'A_PCL' WHEN b.BDCCR_TYPE_BODACC='{AnnoncesBodacc.TypeCbc}' THEN 'CBC' ELSE t.R_TYPEBODACC_BORDEREAU END
-        FROM v2.BODACC b {(reserver ? "WITH (UPDLOCK)" : "")} JOIN v2.TYPE_BODACC t ON t.R_TYPEBODACC_VALEUR=b.BDCCR_TYPE_BODACC
-        WHERE b.BDCCR_TYPE_ANNONCE IN ('C','M','S')
-          AND b.BDCCR_NUM_BORDEREAU IS NULL AND (b.BDCCR_ID_BRDRC IS NULL OR b.BDCCR_ETAT_BODACC IN ('3','8'))
-          AND (b.BDCCR_DATE_ENVOI IS NULL OR b.BDCCR_DATE_ENVOI < DATEADD(day,1,CONVERT(date,@jour)))
-          AND ((b.BDCCR_ID_EVNPR IS NULL AND (b.BDCCR_ETAT_BODACC='1' AND b.BDCCR_FLUX_XML IS NULL AND b.BDCCR_ETAT_XML IS NULL OR b.BDCCR_ETAT_BODACC='8')
-                AND t.R_TYPEBODACC_BORDEREAU IN ('AP','AU','ANU','B','BR','C'))
-            OR (b.BDCCR_ID_EVNPR IS NOT NULL AND t.R_TYPEBODACC_DOMAINE='JUD' AND b.BDCCR_FLUX_XML IS NOT NULL
-                AND (b.BDCCR_ETAT_BODACC='1' AND b.BDCCR_ETAT_XML='1' OR b.BDCCR_ETAT_BODACC='3')))
-          {(AnnoncesBodacc.EstPolynesie(greffe) ? "AND (b.BDCCR_ID_EVNPR IS NOT NULL OR t.R_TYPEBODACC_BORDEREAU <> 'C')" : "")}
+        SELECT b.Id, CASE WHEN b.IdEvenement IS NOT NULL THEN 'A_PCL' WHEN b.TypeAnnonce='{AnnoncesBodacc.TypeCbc}' THEN 'CBC' ELSE t.TypeBordereau END
+        FROM edi.Annonce b {(reserver ? "WITH (UPDLOCK)" : "")} JOIN edi.TypeAnnonce t ON t.Support=b.Support AND t.Code=b.TypeAnnonce
+        WHERE b.Support=N'Bodacc' AND b.NatureAnnonce IN ('C','M','S')
+          AND b.NumeroBordereau IS NULL AND (b.IdBordereau IS NULL OR b.Etat IN ('3','8'))
+          AND (b.EnvoyeeLe IS NULL OR b.EnvoyeeLe < DATEADD(day,1,CONVERT(date,@jour)))
+          AND ((b.IdEvenement IS NULL AND (b.Etat='1' AND b.FluxXml IS NULL AND b.EtatXml IS NULL OR b.Etat='8')
+                AND t.TypeBordereau IN ('AP','AU','ANU','B','BR','C'))
+            OR (b.IdEvenement IS NOT NULL AND t.Domaine='JUD' AND b.FluxXml IS NOT NULL
+                AND (b.Etat='1' AND b.EtatXml='1' OR b.Etat='3')))
+          {(AnnoncesBodacc.EstPolynesie(greffe) ? "AND (b.IdEvenement IS NOT NULL OR t.TypeBordereau <> 'C')" : "")}
         """;
 
     public static async Task<bool> APreparerAsync(SqlConnection cn, string greffe, DateTime jour, CancellationToken ct)
@@ -74,24 +74,24 @@ internal static class BodaccBordereau
             // MajFluxBodacc (:1713) concatène les avis. PROC_ENV_BOD (:135,420) enregistre listeAvis.
             var donnees = f.ParBordereau ? new XElement(f.Liste, avis.Select(a => a.Xml)).ToString()
                 : string.Concat(avis.Select(a => a.Xml.ToString(SaveOptions.DisableFormatting)));
-            var bord = await geste.InsererAsync("v2.BORDEREAU", "BRDRC_ID_BRDRC", new Dictionary<string, object?>
+            var bord = await geste.InsererAsync("edi.Bordereau", "Id", new Dictionary<string, object?>
             {
-                ["BRDRC_ID_DMND"] = demande.Id, ["BRDRC_NUMERO_BORDEREAU"] = numero, ["BRDRC_TYPE_BODACC"] = groupe.Key,
-                ["BRDRC_NOMBRE"] = avis.Count, ["BRDRC_MODE_SELECTION"] = "D",
-                ["BRDRC_MINIMUM"] = avis.Min(a => a.Date).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-                ["BRDRC_MAXIMUM"] = avis.Max(a => a.Date).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-                ["BRDRC_DATE_CREATION"] = f.ParBordereau ? null : jour, ["BRDRC_DATE_CREA_XML"] = f.ParBordereau ? jour.Date : jour,
-                ["BRDRC_DONNEES_XML"] = donnees, ["BRDRC_ETAT_XML"] = "2"
+                ["IdDemande"] = demande.Id, ["Numero"] = numero, ["TypeBordereau"] = groupe.Key,
+                ["NombreAnnonces"] = avis.Count, ["ModeSelection"] = "D",
+                ["BorneDebut"] = avis.Min(a => a.Date).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                ["BorneFin"] = avis.Max(a => a.Date).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                ["CreeLe"] = f.ParBordereau ? null : jour, ["XmlCreeLe"] = f.ParBordereau ? jour.Date : jour,
+                ["DonneesXml"] = donnees, ["EtatXml"] = "2"
             }, ct);
             foreach (var a in avis)
             {
                 var nb = await geste.EcrireAsync("""
-                    UPDATE v2.BODACC SET BDCCR_ID_BRDRC=@bord, BDCCR_NUM_BORDEREAU=@numero, BDCCR_ETAT_BODACC=CASE BDCCR_ETAT_BODACC WHEN '3' THEN '4' ELSE '2' END,
-                        BDCCR_IDENTIFIANT_CLIENT=@client, BDCCR_ETAT_XML=CASE WHEN @pcl=1 THEN '2' ELSE '1' END,
-                        BDCCR_DATE_ENVOI=CASE WHEN @pcl=1 THEN BDCCR_DATE_ENVOI ELSE @jour END,
-                        BDCCR_DATE_CREA_XML=CASE WHEN @pcl=1 THEN BDCCR_DATE_CREA_XML ELSE @jour END,
-                        BDCCR_FLUX_XML=CASE WHEN @pcl=1 THEN CONVERT(varchar(max),BDCCR_FLUX_XML) ELSE @xml END
-                    WHERE BDCCR_ID_BDCRC=@id AND BDCCR_ETAT_BODACC IN ('1','3','8') AND (BDCCR_ID_BRDRC IS NULL OR BDCCR_ETAT_BODACC IN ('3','8')) AND BDCCR_NUM_BORDEREAU IS NULL
+                    UPDATE edi.Annonce SET IdBordereau=@bord, NumeroBordereau=@numero, Etat=CASE Etat WHEN '3' THEN '4' ELSE '2' END,
+                        IdentifiantClient=@client, EtatXml=CASE WHEN @pcl=1 THEN '2' ELSE '1' END,
+                        EnvoyeeLe=CASE WHEN @pcl=1 THEN EnvoyeeLe ELSE @jour END,
+                        XmlCreeLe=CASE WHEN @pcl=1 THEN XmlCreeLe ELSE @jour END,
+                        FluxXml=CASE WHEN @pcl=1 THEN FluxXml ELSE @xml END
+                    WHERE Id=@id AND Etat IN ('1','3','8') AND (IdBordereau IS NULL OR Etat IN ('3','8')) AND NumeroBordereau IS NULL
                     """, ct, new SqlParameter("@bord", bord), new SqlParameter("@numero", numero), new SqlParameter("@id", a.Id),
                     new SqlParameter("@client", a.Identifiant), new SqlParameter("@pcl", f.ParBordereau), new SqlParameter("@jour", jour),
                     new SqlParameter("@xml", a.Xml.ToString(SaveOptions.DisableFormatting)));

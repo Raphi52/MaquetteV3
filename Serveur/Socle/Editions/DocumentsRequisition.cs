@@ -328,15 +328,15 @@ internal static partial class FluxEditionsRcs
         // RIG v2 cherche l'annonce d'une fusion si le certificat de fusion est la PREMIERE ligne d'edition de sa demande (LignesEditions[0]), celle d'une transmission sinon.
         var premiere = await ScalaireAsync(cn, "SELECT TOP (1) LGEDT_CODE_MODELE_DOC FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @p ORDER BY LGEDT_NUM_ORDRE, LGEDT_ID_LGEDT", e.IdDemande, ct);
         var annonce = premiere.Trim() != "7CNO_3_IMP" ? await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) i.DateAnnonceDissolution AS PublieeAuJournal, j.R_JOURNALANN_LIBELLE_ECRAN AS Journal, x.BDCRCX_DESCRIPTIF AS Avis, b.BDCCR_DATE_PUBLICITE AS Publiee, b.BDCCR_NUM_PARUTION AS Parution
+            SELECT TOP (1) i.DateAnnonceDissolution AS PublieeAuJournal, j.Libelle AS Journal, x.Descriptif AS Avis, b.DatePublication AS Publiee, b.NumeroParution AS Parution
             FROM rcs.Action AS a JOIN rcs.EvenementRegistre AS v ON v.IdAction = a.Id JOIN rcs.InscritMoral AS i ON i.IdDossier = a.IdDossier
-            JOIN v2.JOURNAL_ANNONCES AS j ON j.R_JOURNALANN_VALEUR = i.JournalAnnonces
-            LEFT JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc LEFT JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC
+            JOIN edi.JournalAnnonces AS j ON j.Code = i.JournalAnnonces
+            LEFT JOIN edi.Annonce AS b ON b.Id = a.IdAnnonceBodacc LEFT JOIN edi.AnnonceContenu AS x ON x.IdAnnonce = b.Id
             WHERE v.TypeEvenement = 'tupa' AND a.IdDossier = @d ORDER BY i.DateAnnonceDissolution DESC
             """, ct, ("@d", dossier.Id)) : await FluxModelesHtml.LigneAsync(cn, """
-            SELECT TOP (1) x.BDCRCX_DESCRIPTIF AS Avis, b.BDCCR_DATE_PUBLICITE AS Publiee, b.BDCCR_NUM_PARUTION AS Parution
+            SELECT TOP (1) x.Descriptif AS Avis, b.DatePublication AS Publiee, b.NumeroParution AS Parution
             FROM rcs.Action AS a JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.EvenementRegistre AS v ON v.IdAction = a.Id
-            JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC
+            JOIN edi.Annonce AS b ON b.Id = a.IdAnnonceBodacc JOIN edi.AnnonceContenu AS x ON x.IdAnnonce = b.Id
             WHERE (v.TypeEvenement LIKE 'pfu%' OR v.TypeEvenement IN ('pscis', 'apaf')) AND a.IdDossier = @d ORDER BY p.DateDepot DESC
             """, ct, ("@d", dossier.Id));
         var references = FluxModelesHtml.Texte(dest?["Refs"]);

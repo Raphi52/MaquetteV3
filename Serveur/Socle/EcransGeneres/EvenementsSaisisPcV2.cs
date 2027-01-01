@@ -133,7 +133,7 @@ internal static class EvenementsSaisisPcV2
     /// suppression recopie : son type (BODACC ou JAL ; null pour une publicité sans type), son texte, la famille et la nature EDI de ce type, le type de
     /// publicité, son journal, le code et la date de l'évènement supprimé (posés seulement quand RIG v2 les pose), et le code SUPBOD ou SUPJAL lu.</summary>
     internal sealed record AnnonceEnvoyee(bool Bodacc, int Id, Evenement Evenement, string? Type, string? Texte, string Famille, string Nature,
-                                          string? TypePublicite, string? Journal, bool AvecEvenementSupprime, DepotsPcV2.CodeAvecDepot Code, bool Exterieure = false);
+                                          string? Journal, bool AvecEvenementSupprime, DepotsPcV2.CodeAvecDepot Code, bool Exterieure = false);
 
     /// <summary>Le dépôt de l'évènement visé qui change : son id, son numéro, sa date d'avant et la nouvelle (null : inchangée), sa catégorie d'avant et
     /// la nouvelle (null : inchangée).</summary>
@@ -421,11 +421,9 @@ internal static class EvenementsSaisisPcV2
             // La base de RIG v2 le refuse aussi (la cle CFNIG_ID_CSRJD) : le jugement declare garde la demande de casier dont il vient.
             if (await CompterAsync(geste, "rcs.InterdictionGerer", ["IdDemandeCasier"], "IdDemandeCasier IN (SELECT c.Id FROM rcs.DemandeCasier AS c WHERE c.IdEvenement = @id)", ct, new SqlParameter("@id", e.Id)) > 0)
                 return (null, Rouge(ChampSupprimer, $"Vous ne pouvez pas supprimer {quoi} car son casier judiciaire a servi à une déclaration au fichier national des interdits de gérer (FNIG)."));
-            var colonnesPub = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
-            if (colonnesPub.Contains("PBLCT_ID_EVNPR"))
             {
                 var documents = await CompterAsync(geste, "v2.VIDIGED_INDEX", ["VGIDX_ID_PBLCT"],
-                    "VGIDX_ID_PBLCT IN (SELECT PBLCT_ID_PBLCT FROM v2.PUBLICITE WHERE PBLCT_ID_EVNPR = @id)", ct, new SqlParameter("@id", e.Id));
+                    "VGIDX_ID_PBLCT IN (SELECT " + AnnoncesEdi.NumeroGed + " FROM edi.Annonce AS p WHERE p.IdEvenement = @id AND p.Support = N'Journal')", ct, new SqlParameter("@id", e.Id));
                 if (documents > 0)
                     return (null, Rouge(ChampSupprimer, $"{Majuscule(quoi)} a {(documents == 1 ? "un document lié à la publicité" : documents + " documents liés à la publicité")}. " +
                         "Veuillez les supprimer via le processus GEDJUD avant de pouvoir supprimer l'évènement de procédure."));
@@ -463,39 +461,28 @@ internal static class EvenementsSaisisPcV2
     {
         var annonces = new List<AnnonceEnvoyee>();
         var avecSupprime = new HashSet<int>();
-        var colBodacc = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
-        var colPub = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
-        var lues = new List<(bool Bodacc, int Id, string? Type, string? Texte, string Famille, string Nature, string? TypePublicite, string? Journal, bool Exterieure)>();
-        if (colBodacc.Contains("BDCCR_ID_EVNPR") && colBodacc.Contains("BDCCR_NUM_BORDEREAU"))
+        var lues = new List<(bool Bodacc, int Id, string? Type, string? Texte, string Famille, string Nature, string? Journal, bool Exterieure)>();
         {
-            var edi = (await EditionsV2.ColonnesAsync(geste, "v2.CODE_EDI_BODACC_JUDICIAIRE", ct)).Contains("CEBJU_LIBELLE")
-                      && (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_BODACC", ct)).Contains("R_TYPEBODACC_FAMILLE_JUGEMENT");
             await using var r = await geste.LireAsync($"""
-                SELECT b.BDCCR_ID_BDCRC, b.BDCCR_TYPE_BODACC, b.BDCCR_TEXTE_BODACC,
-                       {(edi ? "(SELECT TOP (1) x.CEBJU_LIBELLE FROM v2.TYPE_BODACC AS t JOIN v2.CODE_EDI_BODACC_JUDICIAIRE AS x ON x.CEBJU_CODE = t.R_TYPEBODACC_FAMILLE_JUGEMENT WHERE t.R_TYPEBODACC_VALEUR = b.BDCCR_TYPE_BODACC)" : "CAST(NULL AS varchar(1))")} AS Famille,
-                       {(edi ? "(SELECT TOP (1) x.CEBJU_LIBELLE FROM v2.TYPE_BODACC AS t JOIN v2.CODE_EDI_BODACC_JUDICIAIRE AS x ON x.CEBJU_CODE = t.R_TYPEBODACC_NATURE_JUGEMENT WHERE t.R_TYPEBODACC_VALEUR = b.BDCCR_TYPE_BODACC)" : "CAST(NULL AS varchar(1))")} AS Nature
-                FROM v2.BODACC AS b WHERE b.BDCCR_ID_EVNPR = @id AND ISNULL(b.BDCCR_NUM_BORDEREAU, '') <> '' ORDER BY b.BDCCR_ID_BDCRC
+                SELECT b.Id, b.TypeAnnonce, b.Texte,
+                       {AnnoncesEdi.Jugement(Import.Annonces.Bodacc, "t", "FamilleJugement")} AS Famille, {AnnoncesEdi.Jugement(Import.Annonces.Bodacc, "t", "NatureJugement")} AS Nature
+                FROM edi.Annonce AS b LEFT JOIN edi.TypeAnnonce AS t ON t.Support = b.Support AND t.Code = b.TypeAnnonce
+                WHERE b.Support = N'Bodacc' AND b.IdEvenement = @id AND ISNULL(b.NumeroBordereau, '') <> '' ORDER BY b.Id
                 """, ct, new SqlParameter("@id", e.Id));
             while (await r.ReadAsync(ct))
-                lues.Add((true, r.GetInt32(0), r["BDCCR_TYPE_BODACC"] as string, r["BDCCR_TEXTE_BODACC"] as string,
+                lues.Add((true, r.GetInt32(0), r["TypeAnnonce"] as string, r["Texte"] as string,
                           (r["Famille"] as string ?? "").Trim() is { Length: > 0 } f ? f : "Type BODACC du CodeEvePro ne définit pas de FamilleJugement",
-                          (r["Nature"] as string ?? "").Trim() is { Length: > 0 } n ? n : "Type BODACC du CodeEvePro ne définit pas de NatureJugement", null, null, false));
+                          (r["Nature"] as string ?? "").Trim() is { Length: > 0 } n ? n : "Type BODACC du CodeEvePro ne définit pas de NatureJugement", null, false));
         }
-        if (colPub.Contains("PBLCT_ID_EVNPR") && colPub.Contains("PBLCT_NUM_BORDEREAU"))
         {
-            var edi = (await EditionsV2.ColonnesAsync(geste, "v2.CODE_EDI_JAL_JUDICIAIRE", ct)).Contains("CEJJU_LIBELLE")
-                      && (await EditionsV2.ColonnesAsync(geste, "v2.TYPE_JAL", ct)).Contains("R_TYPEJAL_FAMILLE_JUGEMENT");
-            string Col(string c) => colPub.Contains(c) ? $"pb.{c}" : $"CAST(NULL AS varchar(10)) AS {c}";
-            await using var r = await geste.LireAsync($"""
-                SELECT pb.PBLCT_ID_PBLCT, {Col("PBLCT_TYPE_JAL")}, {Col("PBLCT_TEXTE_JAL")}, {Col("PBLCT_TYPE_PUBLICITE")}, {Col("PBLCT_DESTINATAIRE")},
-                       {(colPub.Contains("PBLCT_PUBLICITE_EXTERIEURE") ? "CAST(ISNULL(pb.PBLCT_PUBLICITE_EXTERIEURE, 0) AS bit)" : "CAST(0 AS bit)")} AS Exterieure
-                FROM v2.PUBLICITE AS pb WHERE pb.PBLCT_ID_EVNPR = @id AND ISNULL(pb.PBLCT_NUM_BORDEREAU, '') <> '' ORDER BY pb.PBLCT_ID_PBLCT
+            await using var r = await geste.LireAsync("""
+                SELECT pb.Id, pb.TypeAnnonce, pb.Texte, pb.Journal, pb.EstExterieure AS Exterieure
+                FROM edi.Annonce AS pb WHERE pb.Support = N'Journal' AND pb.IdEvenement = @id AND ISNULL(pb.NumeroBordereau, '') <> '' ORDER BY pb.Id
                 """, ct, new SqlParameter("@id", e.Id));
-            var pubs = new List<(int Id, string? TypeJal, string? Texte, string? TypePub, string? Journal, bool Exterieure)>();
+            var pubs = new List<(int Id, string? TypeJal, string? Texte, string? Journal, bool Exterieure)>();
             while (await r.ReadAsync(ct))
-                pubs.Add((r.GetInt32(0), FormeLigne.Texte(r, "PBLCT_TYPE_JAL").Trim() is { Length: > 0 } t ? t : null, r["PBLCT_TEXTE_JAL"] as string,
-                          FormeLigne.Texte(r, "PBLCT_TYPE_PUBLICITE").Trim() is { Length: > 0 } tp ? tp : null,
-                          FormeLigne.Texte(r, "PBLCT_DESTINATAIRE").Trim() is { Length: > 0 } j ? j : null, r["Exterieure"] is true));
+                pubs.Add((r.GetInt32(0), FormeLigne.Texte(r, "TypeAnnonce").Trim() is { Length: > 0 } t ? t : null, r["Texte"] as string,
+                          FormeLigne.Texte(r, "Journal").Trim() is { Length: > 0 } j ? j : null, r["Exterieure"] is true));
             await r.DisposeAsync();
             foreach (var pub in pubs)
             {
@@ -515,18 +502,17 @@ internal static class EvenementsSaisisPcV2
                 }
                 var famille = "Type JAL du CodeEvePro ne définit pas de FamilleJugement";
                 var nature = "Type JAL du CodeEvePro ne définit pas de NatureJugement";
-                if (edi && typeJal is not null)
-                    await using (var t = await geste.LireAsync("""
-                        SELECT (SELECT TOP (1) x.CEJJU_LIBELLE FROM v2.CODE_EDI_JAL_JUDICIAIRE AS x WHERE x.CEJJU_CODE = j.R_TYPEJAL_FAMILLE_JUGEMENT) AS Famille,
-                               (SELECT TOP (1) x.CEJJU_LIBELLE FROM v2.CODE_EDI_JAL_JUDICIAIRE AS x WHERE x.CEJJU_CODE = j.R_TYPEJAL_NATURE_JUGEMENT) AS Nature
-                        FROM v2.TYPE_JAL AS j WHERE j.R_TYPEJAL_VALEUR = @t
+                if (typeJal is not null)
+                    await using (var t = await geste.LireAsync($"""
+                        SELECT {AnnoncesEdi.Jugement(Import.Annonces.Journal, "j", "FamilleJugement")} AS Famille, {AnnoncesEdi.Jugement(Import.Annonces.Journal, "j", "NatureJugement")} AS Nature
+                        FROM edi.TypeAnnonce AS j WHERE j.Support = N'Journal' AND j.Code = @t
                         """, ct, new SqlParameter("@t", typeJal)))
                         if (await t.ReadAsync(ct))
                         {
                             if ((t["Famille"] as string ?? "").Trim() is { Length: > 0 } f) famille = f;
                             if ((t["Nature"] as string ?? "").Trim() is { Length: > 0 } n) nature = n;
                         }
-                lues.Add((false, pub.Id, typeJal, texte, famille, nature, pub.TypePub, pub.Journal, pub.Exterieure));
+                lues.Add((false, pub.Id, typeJal, texte, famille, nature, pub.Journal, pub.Exterieure));
             }
             // Le code et la date de l'évènement supprimé ne vont sur la publicité de suppression que dans la branche sans type ni texte (:654-661).
             foreach (var pub in pubs.Where(x => x.TypeJal is null && string.IsNullOrEmpty(x.Texte))) avecSupprime.Add(pub.Id);
@@ -537,7 +523,7 @@ internal static class EvenementsSaisisPcV2
             if (await DepotsPcV2.CodeAsync(geste, codeSup, ct, avecDepot: false) is not { } code)
                 return ([], Rouge(ChampSupprimer, $"{(a.Bodacc ? "L'annonce BODACC" : "La publicité JAL")} de {quoi} est déjà envoyée : sa suppression pose un évènement {codeSup}, " +
                                                   $"que la base du greffe n'a pas (CODE_EVE_PRO). Rien n'est supprimé : faites compléter les tables de référence."));
-            annonces.Add(new AnnonceEnvoyee(a.Bodacc, a.Id, e, a.Type, a.Texte, a.Famille, a.Nature, a.TypePublicite, a.Journal,
+            annonces.Add(new AnnonceEnvoyee(a.Bodacc, a.Id, e, a.Type, a.Texte, a.Famille, a.Nature, a.Journal,
                 a.Bodacc || avecSupprime.Contains(a.Id), code, a.Exterieure));
         }
         return (annonces, null);
@@ -716,38 +702,38 @@ internal static class EvenementsSaisisPcV2
             (double Cout, string Monnaie) tarif = (0, "EUR");
             await using (var r = await geste.LireAsync("SELECT CONVERT(float, Montant) AS Montant, Monnaie FROM fac.TarifBodacc WHERE Code = '7'", ct))
                 if (await r.ReadAsync(ct)) tarif = (r["Montant"] as double? ?? 0, (r["Monnaie"] as string ?? "EUR").Trim());
-            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.BODACC", ct);
-            idAnnonce = await geste.InsererAsync("v2.BODACC", "BDCCR_ID_BDCRC", new Dictionary<string, object?>
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Annonce", ct);
+            idAnnonce = await geste.InsererAsync("edi.Annonce", "Id", new Dictionary<string, object?>
             {
-                ["BDCCR_ID_EVNPR"] = survenu.Id, ["BDCCR_TYPE_ANNONCE"] = "S", ["BDCCR_ID_PREC_BOD"] = a.Id, ["BDCCR_TYPE_BODACC"] = a.Type,
-                ["BDCCR_TEXTE_BODACC"] = a.Texte, ["BDCCR_CODE_EP_SUPPR"] = a.Evenement.Code, ["BDCCR_DATE_EP_SUPPR"] = a.Evenement.Date,
-                ["BDCCR_DATE_ENVOI"] = jour, ["BDCCR_COUT_BODACC"] = tarif.Cout, ["BDCCR_MONNAIE"] = tarif.Monnaie, ["BDCCR_TARIF_BO_APPLIQUE"] = "7",
-                ["BDCCR_ETAT_BODACC"] = BodaccV2.AEnvoyer, ["BDCCR_ETAT_XML"] = "1", ["BDCCR_NUMERO_SOURCE"] = source, ["BDCCR_IDENTIFIANT_CLIENT"] = identifiant,
-                ["BDCCR_FLUX_XML"] = xml.InnerXml, ["BDCCR_DATE_CREA_XML"] = geste.Maintenant, ["BDCCR_BODACC_PREALABLE"] = false, ["BDCCR_ETAT_ELECT"] = false,
-                ["BDCCR_AP_SUR_NI"] = false, ["BDCCR_CONTROLE_QUALITE_VERIFIE"] = false,
+                ["IdEvenement"] = survenu.Id, ["NatureAnnonce"] = "S", ["IdAnnoncePrecedente"] = a.Id, ["TypeAnnonce"] = a.Type,
+                ["Texte"] = a.Texte, ["CodeEvenementSuppression"] = a.Evenement.Code, ["DateEvenementSuppression"] = a.Evenement.Date,
+                ["EnvoyeeLe"] = jour, ["Cout"] = tarif.Cout, ["Monnaie"] = tarif.Monnaie, ["CodeTarif"] = "7",
+                ["Etat"] = BodaccV2.AEnvoyer, ["EtatXml"] = "1", ["GuidDocument"] = source, ["IdentifiantClient"] = identifiant,
+                ["FluxXml"] = xml.InnerXml, ["XmlCreeLe"] = geste.Maintenant, ["EstAvisPrealable"] = false, ["EstElectronique"] = false,
+                ["EstAvisSurNonInscrit"] = false, ["EstControleVerifie"] = false,
             }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         }
         else
         {
             table = "PUBLICITE";
-            var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PUBLICITE", ct);
+            var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Annonce", ct);
             var valeurs = new Dictionary<string, object?>
             {
-                ["PBLCT_ID_EVNPR"] = survenu.Id, ["PBLCT_NUM_ORDRE"] = 1, ["PBLCT_TYPE_PUBLICITE"] = a.TypePublicite, ["PBLCT_ETAT_PUBLICITE"] = "1",
+                ["IdEvenement"] = survenu.Id, ["Support"] = "Journal", ["NumeroOrdre"] = 1, ["Etat"] = "1",
                 // CreatePublicite (Publicite.cs:363-371) pose l'extérieure de la publicité envoyée dans les deux colonnes.
-                ["PBLCT_PUBLICITE_EXTERIEURE"] = a.Exterieure, ["PBLCT_GREFFE_EXTERIEUR"] = a.Exterieure,
-                ["PBLCT_TYPE_ANNONCE"] = "S", ["PBLCT_ID_PREC_JAL"] = a.Id, ["PBLCT_TYPE_JAL"] = a.Type, ["PBLCT_TEXTE_JAL"] = a.Texte,
-                ["PBLCT_DESTINATAIRE"] = a.Journal, ["PBLCT_DATE_ENVOI"] = jour, ["PBLCT_NUMERO_SOURCE"] = source, ["PBLCT_IDENTIFIANT_CLIENT"] = identifiant,
+                ["EstExterieure"] = a.Exterieure, ["EstGreffeExterieur"] = a.Exterieure,
+                ["NatureAnnonce"] = "S", ["IdAnnoncePrecedente"] = a.Id, ["TypeAnnonce"] = a.Type, ["Texte"] = a.Texte,
+                ["Journal"] = a.Journal, ["EnvoyeeLe"] = jour, ["GuidDocument"] = source, ["IdentifiantClient"] = identifiant,
                 // Sans type JAL, RIG v2 n'a pas de flux à générer (Publicite.GetFluxXML lit le type) : ni flux ni état XML, comme EcrirePubliciteJalAsync.
-                ["PBLCT_FLUX_XML"] = a.Type is null ? null : xml.InnerXml, ["PBLCT_DATE_CREA_XML"] = a.Type is null ? null : geste.Maintenant,
-                ["PBLCT_ETAT_XML"] = a.Type is null ? null : "1",
+                ["FluxXml"] = a.Type is null ? null : xml.InnerXml, ["XmlCreeLe"] = a.Type is null ? null : geste.Maintenant,
+                ["EtatXml"] = a.Type is null ? null : "1",
             };
             if (a.AvecEvenementSupprime)
             {
-                valeurs["PBLCT_CODE_EP_SUPPR"] = a.Evenement.Code;
-                valeurs["PBLCT_DATE_EP_SUPPR"] = a.Evenement.Date;
+                valeurs["CodeEvenementSuppression"] = a.Evenement.Code;
+                valeurs["DateEvenementSuppression"] = a.Evenement.Date;
             }
-            idAnnonce = await geste.InsererAsync("v2.PUBLICITE", "PBLCT_ID_PBLCT", valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            idAnnonce = await geste.InsererAsync("edi.Annonce", "Id", valeurs.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         }
         return (survenu.Id,
         [
@@ -873,18 +859,8 @@ internal static class EvenementsSaisisPcV2
         }
         // Une annonce ou une publicité ENVOYÉE (bordereau) reste en base, détachée de l'évènement (BodaccJud.Delete, :296-304 ; Publicite.Delete, :463-473) ;
         // les autres, et les casiers, se suppriment.
-        foreach (var (table, colonne, bordereau) in new[] { ("v2.BODACC", "BDCCR_ID_EVNPR", "BDCCR_NUM_BORDEREAU"), ("v2.PUBLICITE", "PBLCT_ID_EVNPR", "PBLCT_NUM_BORDEREAU"),
-                                                             ("rcs.DemandeCasier", "IdEvenement", null) })
-        {
-            var colonnesTable = await EditionsV2.ColonnesAsync(geste, table, ct);
-            if (!colonnesTable.Contains(colonne)) continue;
-            if (bordereau is not null && colonnesTable.Contains(bordereau))
-            {
-                await geste.EcrireAsync($"UPDATE {table} SET {colonne} = NULL WHERE {colonne} = @id AND ISNULL({bordereau}, '') <> ''", ct, new SqlParameter("@id", e.Id));
-                await geste.EcrireAsync($"DELETE FROM {table} WHERE {colonne} = @id AND ISNULL({bordereau}, '') = ''", ct, new SqlParameter("@id", e.Id));
-            }
-            else await geste.EcrireAsync($"DELETE FROM {table} WHERE {colonne} = @id", ct, new SqlParameter("@id", e.Id));
-        }
+        await AnnoncesEdi.DetacherDeLEvenementAsync(geste, e.Id, ct);
+        await geste.EcrireAsync("DELETE FROM rcs.DemandeCasier WHERE IdEvenement = @id", ct, new SqlParameter("@id", e.Id));
         var colonnesAttente = await EditionsV2.ColonnesAsync(geste, "pcol.EvenementEnAttente", ct);
         if (colonnesAttente.Contains("IdEvenementInstance") && colonnesAttente.Contains("IdEvenementProcedure"))
             await geste.EcrireAsync("DELETE FROM pcol.EvenementEnAttente WHERE IdEvenementInstance = @id OR IdEvenementProcedure = @id", ct,

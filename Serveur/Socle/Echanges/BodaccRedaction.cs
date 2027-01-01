@@ -28,16 +28,16 @@ internal static class BodaccRedaction
 
     /// <summary>L'annonce, le greffe qui la publie et la parution de l'annonce qu'elle rectifie ou annule.</summary>
     private const string Commun = """
-        SELECT b.BDCCR_TYPE_ANNONCE, b.BDCCR_IDENTIFIANT_CLIENT, b.BDCCR_IDENTIFIANT_REEMISSION, b.BDCCR_COUT_BODACC, b.BDCCR_MONNAIE,
+        SELECT b.NatureAnnonce, b.IdentifiantClient, b.IdentifiantReemission, CONVERT(float, b.Cout) AS Cout, b.Monnaie AS MonnaieTarif,
             g.CodeGreffeBodacc AS Numero, g.Ville AS Ville, t.TypeTribunalBodacc AS Tribunal,
-            prec.BDCCR_NUM_PARUTION AS Parution, prec.BDCCR_DATE_PUBLICITE AS Publiee, prec.BDCCR_NUMERO_ANNONCE AS NumeroAnnonce,
+            prec.NumeroParution AS Parution, prec.DatePublication AS Publiee, prec.NumeroAnnonce AS NumeroAnnonce,
         """;
     private const string DuGreffe = """
 
-        LEFT JOIN v2.BODACC prec ON prec.BDCCR_ID_BDCRC=b.BDCCR_ID_PREC_BOD
+        LEFT JOIN edi.Annonce prec ON prec.Id=b.IdAnnoncePrecedente
         JOIN ref.Greffe g ON g.Code=@g
         JOIN ref.TypeGreffe t ON t.Code=g.TypeGreffe
-        WHERE b.BDCCR_ID_BDCRC=@id
+        WHERE b.Id=@id
         """;
 
     private sealed class Ligne(Dictionary<string, object> valeurs)
@@ -77,7 +77,7 @@ internal static class BodaccRedaction
     private static string Mots(string texte, bool premier = false, bool uneLettre = false) => MentionsOfficeV2.MajusculePremiereLettreMots(texte, uneLettre, premier);
     private static string Limite(string s, int max) => s[..Math.Min(max, s.Length)];
 
-    private static (string Racine, bool Annule, bool Corrige) Genre(Ligne a) => a.Texte("BDCCR_TYPE_ANNONCE") switch
+    private static (string Racine, bool Annule, bool Corrige) Genre(Ligne a) => a.Texte("NatureAnnonce") switch
     {
         "C" => ("annonce", false, false),
         "M" => ("rectificatif", false, true),
@@ -98,7 +98,7 @@ internal static class BodaccRedaction
             : ("AEIOUY".Contains(char.ToUpperInvariant(ville[0])) ? "d'" : "de ") + ville;
         var dossier = new XElement("dossier", Champ("numeroGreffe", a.Texte("Numero")), Champ("numeroDepartement", departement),
             new XElement("tribunal", Champ("typeTribunal", tribunal), Champ("nomTribunal", f.ParBordereau ? Mots(nom) : nom)));
-        return (new XElement(racine, Champ("identifiantClient", identifiant), Champ("identifiantReemission", a.Texte("BDCCR_IDENTIFIANT_REEMISSION")), dossier), dossier);
+        return (new XElement(racine, Champ("identifiantClient", identifiant), Champ("identifiantReemission", a.Texte("IdentifiantReemission")), dossier), dossier);
     }
 
     /// <summary>AjouterElementAvisPrecedent, GenererParutionAvisPrecedentline : où l'annonce corrigée a paru. Tant qu'elle n'a pas paru, rien ne peut la désigner.</summary>
@@ -137,26 +137,26 @@ internal static class BodaccRedaction
     // ConstruireRequeteBordereau (modFctBodaccXML.bas:1548-1703). Un avis préalable peut porter sur un non-inscrit : l'action vise alors IdNonInscrit, un dossier comme un autre.
     private const string Registre = Commun + """
 
-            b.BDCCR_AP_SUR_NI, d.Siren, d.NumeroGestion, d.EstAutoEntrepreneur,
+            b.EstAvisSurNonInscrit, d.Siren, d.NumeroGestion, d.EstAutoEntrepreneur,
             x.*, a.DateArrivee, i.DateFormalite AS Formalite, p.DateDepot AS Depot,
-            c.R_BODACCCATE_EXHAUSTIF_EDIT AS Categorie, c.R_BODACCCATE_TYPE_CATEGORIE AS Nature,
+            c.LibelleDeveloppe AS Categorie, c.TypeCategorie AS Nature,
             fj.LibelleExhaustif AS Forme, gi.Ville AS Immat
-        FROM v2.BODACC b
-        JOIN v2.BODACC_RCS_XML x ON x.BDCRCX_ID_BDCRC=b.BDCCR_ID_BDCRC
-        JOIN rcs.Action a ON a.IdAnnonceBodacc=b.BDCCR_ID_BDCRC
+        FROM edi.Annonce b
+        JOIN edi.AnnonceContenu x ON x.IdAnnonce=b.Id
+        JOIN rcs.Action a ON a.IdAnnonceBodacc=b.Id
         JOIN rcs.Dossier d ON d.Id=ISNULL(a.IdDossier,a.IdNonInscrit)
         LEFT JOIN rcs.InscriptionRegistre i ON i.Id=a.IdInscriptionRegistre
         LEFT JOIN rcs.Depot p ON p.Id=a.IdDepot
-        LEFT JOIN v2.BODACC_CATEGORIE c ON c.R_BODACCCATE_VALEUR=x.BDCRCX_BODACC_CATEGORIE
-        LEFT JOIN ref.FormeJuridique fj ON fj.Code=x.BDCRCX_FORME_JURIDIQUE_UTI
-        LEFT JOIN ref.Greffe gi ON gi.Code=x.BDCRCX_CODE_GREFFE
+        LEFT JOIN edi.CategorieAnnonce c ON c.Code=x.CategorieAnnonce
+        LEFT JOIN ref.FormeJuridique fj ON fj.Code=x.FormeJuridique
+        LEFT JOIN ref.Greffe gi ON gi.Code=x.CodeGreffe
         """ + DuGreffe;
 
     private const string Citees = """
-        SELECT x.BDCRCXD_TYPE_DETAIL, x.BDCRCXD_ADMINISTRATION, x.BDCRCXD_SIREN, x.BDCRCXD_NUM_GESTION, x.BDCRCXD_NON_INSCRIT, x.BDCRCXD_PM, x.BDCRCXD_STATUT_RCS,
-            x.BDCRCXD_DENOMINATION_USAGE, x.BDCRCXD_PATRONYME, x.BDCRCXD_PRENOMS, x.BDCRCXD_NOM_USAGE, g.Ville
-        FROM v2.BODACC_RCS_XML_DET x LEFT JOIN ref.Greffe g ON g.Code=x.BDCRCXD_CODE_GREFFE
-        WHERE x.BDCRCXD_ID_BDCRCX=@id ORDER BY x.BDCRCXD_ID_BDCRCXD
+        SELECT x.Role, x.Administration, x.Siren, x.NumeroGestion, x.EstNonInscrite, x.EstPersonneMorale, x.StatutRcs,
+            x.Denomination, x.NomPatronymique, x.Prenoms, x.NomUsage, g.Ville
+        FROM edi.AnnoncePersonne x LEFT JOIN ref.Greffe g ON g.Code=x.CodeGreffe
+        WHERE x.IdAnnonceContenu=@id ORDER BY x.Id
         """;
 
     /// <summary>Bodacc.NettoyageTexteBodacc (RigMetier\Bodacc\Bodacc.cs:359-436), que RIG v2 passe sur chaque texte du registre sauf la dénomination et la catégorie : tabulations, retours à la
@@ -180,11 +180,11 @@ internal static class BodaccRedaction
     /// <summary>AjouterElementEntourage : une personne que l'annonce cite, société ou personne physique, avec son immatriculation.</summary>
     private static XElement Citee(Ligne p, FamilleBodacc f)
     {
-        string X(string cle) => Nettoyer(p.Brut("BDCRCXD_" + cle));
-        var numero = Siren(p.Texte("BDCRCXD_SIREN")) ?? (f.EstPolynesie ? NumeroPolynesie(p.Texte("BDCRCXD_NUM_GESTION")) : null);
-        var inscription = p.Oui("BDCRCXD_NON_INSCRIT") ? NonInscrit() : Immatriculation(numero, "RCS", p.Texte("Ville"), p.Texte("BDCRCXD_STATUT_RCS"));
-        return p.Oui("BDCRCXD_PM") ? new("personneMorale", Champ("denomination", X("DENOMINATION_USAGE")), inscription)
-            : new("personnePhysique", Champ("nom", X("PATRONYME")), Prenoms(p.Brut("BDCRCXD_PRENOMS")), Champ("nomUsage", X("NOM_USAGE")), inscription);
+        string X(string cle) => Nettoyer(p.Brut(cle));
+        var numero = Siren(p.Texte("Siren")) ?? (f.EstPolynesie ? NumeroPolynesie(p.Texte("NumeroGestion")) : null);
+        var inscription = p.Oui("EstNonInscrite") ? NonInscrit() : Immatriculation(numero, "RCS", p.Texte("Ville"), p.Texte("StatutRcs"));
+        return p.Oui("EstPersonneMorale") ? new("personneMorale", Champ("denomination", X("Denomination")), inscription)
+            : new("personnePhysique", Champ("nom", X("NomPatronymique")), Prenoms(p.Brut("Prenoms")), Champ("nomUsage", X("NomUsage")), inscription);
     }
 
     private static async Task<Avis> RegistreAsync(GesteEnCours geste, int id, string greffe, FamilleBodacc f, CancellationToken ct)
@@ -192,16 +192,16 @@ internal static class BodaccRedaction
         var a = f.TypesBordereau == AnnoncesBodacc.A.TypesBordereau;
         var c = f == AnnoncesBodacc.C || f == AnnoncesBodacc.Cbc;
         var r = await UneAsync(geste, Registre, "Dossier ou référence du greffe absent.", ct, ("@id", id), ("@g", greffe));
-        string X(string cle) => Nettoyer(r.Brut("BDCRCX_" + cle));
-        string? Jour(string cle) => r.Jour("BDCRCX_" + cle);
+        string X(string cle) => Nettoyer(r.Brut(cle));
+        string? Jour(string cle) => r.Jour(cle);
         var (racine, annule, corrige) = Genre(r);
-        var identifiant = r.Texte("BDCCR_IDENTIFIANT_CLIENT") is { Length: > 0 } donne ? donne : BodaccV2.IdentifiantClient(greffe, id);
+        var identifiant = r.Texte("IdentifiantClient") is { Length: > 0 } donne ? donne : BodaccV2.IdentifiantClient(greffe, id);
         var ville = r.Texte("Ville");
         var (xml, dossier) = Tete(r, racine, identifiant, greffe, f, r.Texte("Tribunal"), ville);
 
-        var statut = r.Texte("BDCRCX_STATUT_RCS");
+        var statut = r.Texte("StatutRcs");
         XElement inscription;
-        if (r.Oui("BDCCR_AP_SUR_NI")) inscription = NonInscrit();
+        if (r.Oui("EstAvisSurNonInscrit")) inscription = NonInscrit();
         else
         {
             // BODACC_SIREN_FACULTATIF (« pour Papeete notamment ») : sans SIREN, le numero de gestion fait l'identification (NumeroFormatePapeete).
@@ -209,39 +209,39 @@ internal static class BodaccRedaction
             inscription = Immatriculation(numero ?? throw new InvalidDataException("SIREN manquant ou incomplet."), "RCS", r.Texte("Immat") is { Length: > 0 } v ? v : ville, statut);
         }
         var date = (c ? r["Depot"] : a && r["DateArrivee"] is DateTime ? r["DateArrivee"] : r["Formalite"]) as DateTime?;
-        if (date is null || r["BDCCR_COUT_BODACC"] is DBNull) throw new InvalidDataException("Date de dépôt ou tarif manquant.");
-        var facture = new XElement("facturation", Champ("dateDepotAvis", Date(date.Value)), Champ("montantTarif", Montant(r["BDCCR_COUT_BODACC"])), Champ("devise", r.Texte("BDCCR_MONNAIE")));
+        if (date is null || r["Cout"] is DBNull) throw new InvalidDataException("Date de dépôt ou tarif manquant.");
+        var facture = new XElement("facturation", Champ("dateDepotAvis", Date(date.Value)), Champ("montantTarif", Montant(r["Cout"])), Champ("devise", r.Texte("MonnaieTarif")));
         var precedent = corrige ? Precedent(r, f) : null;
 
-        var denomination = Champ("denomination", r.Texte("BDCRCX_DENOMINATION_USAGE"));
-        var siege = annule ? null : await AdresseDuRegistreAsync(geste, r.Cle("BDCRCX_ID_ADRBS_SP"), "adresseFrance", ct);
+        var denomination = Champ("denomination", r.Texte("Denomination"));
+        var siege = annule ? null : await AdresseDuRegistreAsync(geste, r.Cle("IdAdresseSiege"), "adresseFrance", ct);
         var forme = Champ("formeJuridique", Nettoyer(r.Brut("Forme")));
-        var sigle = Champ("sigle", X("SIGLE"));
-        var descriptif = Champ("descriptif", X("DESCRIPTIF"));
+        var sigle = Champ("sigle", X("Sigle"));
+        var descriptif = Champ("descriptif", X("Descriptif"));
         if (c)
         {
             dossier.Add(inscription, denomination);
             if (!annule)
             {
                 dossier.Add(sigle, forme, siege);
-                xml.Add(new XElement("depot", Champ("dateCloture", Jour("DATE_CLOTURE")), f == AnnoncesBodacc.Cbc ? null : Champ("typeDepot", r.Texte("Categorie")), descriptif));
+                xml.Add(new XElement("depot", Champ("dateCloture", Jour("DateCloture")), f == AnnoncesBodacc.Cbc ? null : Champ("typeDepot", r.Texte("Categorie")), descriptif));
             }
             xml.Add(facture, precedent);
             return new(id, identifiant, xml, date.Value);
         }
 
-        var citees = await LignesAsync(geste, Citees, ct, ("@id", r["BDCRCX_ID_BDCRCX"]));
-        List<XElement> De(string type) => [.. citees.Where(p => p.Texte("BDCRCXD_TYPE_DETAIL") == type).Select(p => Citee(p, f))];
+        var citees = await LignesAsync(geste, Citees, ct, ("@id", r["Id"]));
+        List<XElement> De(string type) => [.. citees.Where(p => p.Texte("Role") == type).Select(p => Citee(p, f))];
         XElement? Groupe(string nom, string type) => De(type) is { Count: > 0 } personnes ? new XElement(nom, personnes) : null;
-        var ep = annule ? null : await AdresseDuRegistreAsync(geste, r.Cle("BDCRCX_ID_ADRBS_EP"), a ? "adresse" : "adresseFrance", ct);
-        var activite = Champ("activite", X("ACTIVITE_DECLAREE"));
-        var commercial = Champ("nomCommercial", X("NOM_COMMERCIAL"));
+        var ep = annule ? null : await AdresseDuRegistreAsync(geste, r.Cle("IdAdresseEtablissement"), a ? "adresse" : "adresseFrance", ct);
+        var activite = Champ("activite", X("Activite"));
+        var commercial = Champ("nomCommercial", X("NomCommercial"));
         var pp = statut == "A";
         if (pp)
         {
-            var personne = new XElement("personnePhysique", Champ("nom", X("PATRONYME")), Prenoms(r.Brut("BDCRCX_PRENOMS_ETAT_CIVIL")),
-                r.Oui("EstAutoEntrepreneur") ? Champ("StatutQualite", "autoentrepreneur") : null, Champ("nomUsage", X("NOM_USAGE")));
-            if (!a || !annule) personne.Add(Champ("pseudonyme", X("PSEUDONYME")));
+            var personne = new XElement("personnePhysique", Champ("nom", X("NomPatronymique")), Prenoms(r.Brut("Prenoms")),
+                r.Oui("EstAutoEntrepreneur") ? Champ("StatutQualite", "autoentrepreneur") : null, Champ("nomUsage", X("NomUsage")));
+            if (!a || !annule) personne.Add(Champ("pseudonyme", X("Pseudonyme")));
             personne.Add(annule ? null : commercial, inscription);
             if (!a && !annule) personne.Add(activite, ep);
             dossier.Add(personne);
@@ -250,19 +250,19 @@ internal static class BodaccRedaction
         else
         {
             XElement? capital = null;
-            if (r["BDCRCX_MONTANT"] is not DBNull)
+            if (r["MontantCapital"] is not DBNull)
             {
-                var (montant, monnaie) = (Montant(r["BDCRCX_MONTANT"]), r.Texte("BDCRCX_MONNAIE"));
-                capital = r.Oui("BDCRCX_VARIABLE") ? new("capital", Champ("capitalVariable", montant + " " + monnaie)) : new("capital", Champ("montantcapital", montant), Champ("devise", monnaie));
+                var (montant, monnaie) = (Montant(r["MontantCapital"]), r.Texte("Monnaie"));
+                capital = r.Oui("EstCapitalVariable") ? new("capital", Champ("capitalVariable", montant + " " + monnaie)) : new("capital", Champ("montantcapital", montant), Champ("devise", monnaie));
             }
-            var administration = citees.Where(p => p.Texte("BDCRCXD_TYPE_DETAIL") == "DIRI").Select(p => Champ("administration", Nettoyer(p.Brut("BDCRCXD_ADMINISTRATION")))).ToList();
+            var administration = citees.Where(p => p.Texte("Role") == "DIRI").Select(p => Champ("administration", Nettoyer(p.Brut("Administration")))).ToList();
             dossier.Add(a
                 ? new XElement("personneMorale", denomination, forme, commercial, sigle, administration, inscription, capital, siege)
                 : new XElement("personneMorale", denomination, forme, capital, commercial, administration, sigle, inscription, activite,
                     siege is null ? null : new XElement("siegeSocial", siege), ep is null ? null : new XElement("etablissementPrincipal", ep)));
         }
-        var effet = Champ("dateEffet", Jour("DATE_EFFET"));
-        var debut = Champ("dateCommencementActivite", Jour("DATE_DEBUT_ACTIVITE"));
+        var effet = Champ("dateEffet", Jour("DateEffet"));
+        var debut = Champ("dateCommencementActivite", Jour("DateDebutActivite"));
         if (a)
         {
             dossier.Add(De("ACQ"));
@@ -274,26 +274,26 @@ internal static class BodaccRedaction
                 acte.Add(Champ("categorie" + char.ToUpperInvariant(genre[0]) + genre[1..], r.Texte("Categorie")), genre == "creation" ? null : effet, debut);
                 if (genre == "vente")
                 {
-                    if (X("JOURNAL_TITRE").Length > 0 || Jour("JOURNAL_DATE") is not null)
-                        acte.Add(new XElement("journal", Champ("titre", X("JOURNAL_TITRE")), Champ("date", Jour("JOURNAL_DATE"))));
-                    acte.Add(Champ("oppositions", X("OPPOSITIONS")), Champ("declarationCreances", X("DECLARATION_CREANCES")));
+                    if (X("TitreJournal").Length > 0 || Jour("DateJournal") is not null)
+                        acte.Add(new XElement("journal", Champ("titre", X("TitreJournal")), Champ("date", Jour("DateJournal"))));
+                    acte.Add(Champ("oppositions", X("Oppositions")), Champ("declarationCreances", X("DeclarationCreances")));
                 }
                 acte.Add(descriptif);
             }
             xml.Add(facture, new XElement("acte", acte));
             if (!annule)
             {
-                var etablissement = new XElement("etablissement", Champ("origineFonds", X("ORIGINE_FONDS")), Champ("qualiteEtablissement", X("TYPE_ADRESSE")), activite, ep);
+                var etablissement = new XElement("etablissement", Champ("origineFonds", X("OrigineFonds")), Champ("qualiteEtablissement", X("TypeAdresse")), activite, ep);
                 xml.Add(etablissement.HasElements ? etablissement : null, Groupe("precedentProprietaire", "PPRO"), Groupe("precedentExploitant", "PE"));
             }
             xml.Add(precedent);
         }
         else
         {
-            var radiation = r.Oui("BDCRCX_RADIATION") || r.Texte("BDCRCX_TYPE_FORMALITE") == "RAD";
+            var radiation = r.Oui("EstRadiation") || r.Texte("TypeFormalite") == "RAD";
             xml.Add(new XElement("acte", annule ? new XElement(radiation ? "radiationAuRCS" : "modificationsGenerales", "O")
                 : !radiation ? new XElement("modificationsGenerales", Groupe("precedentExploitant", "PE"), descriptif, effet, debut)
-                : new XElement("radiationAuRCS", pp ? new XElement("radiationPP", Champ("dateCessationActivitePP", Jour("DATE_CESSATION_ACTIVITE"))) : Champ("radiationPM", "O"))), facture, precedent);
+                : new XElement("radiationAuRCS", pp ? new XElement("radiationPP", Champ("dateCessationActivitePP", Jour("DateCessationActivite"))) : Champ("radiationPM", "O"))), facture, precedent);
         }
         return new(id, identifiant, xml, date.Value);
     }
@@ -303,11 +303,11 @@ internal static class BodaccRedaction
     // ILigneGenXML_IPubliciteJudiciaire.ListePersonnes : la procédure (ou la prévention) de l'évènement, son débiteur, sa juridiction quand elle est extérieure.
     private const string Judiciaire = Commun + """
 
-            b.BDCCR_DATE_ENVOI AS Envoi, b.BDCCR_FLUX_XML AS Jugement, ev.IdProcedure AS Procedure_, ev.IdPrevention AS Prevention, ev.DateEvenement AS DateEvenement,
-            ty.R_TYPEBODACC_NATURE_JUGEMENT AS Nature, j.Ville AS VilleExterieure, j.NomTribunal AS TribunalExterieur, pc.JuridictionExterieure AS Exterieure
-        FROM v2.BODACC b
-        JOIN pcol.Evenement ev ON ev.Id=b.BDCCR_ID_EVNPR
-        LEFT JOIN v2.TYPE_BODACC ty ON ty.R_TYPEBODACC_VALEUR=b.BDCCR_TYPE_BODACC
+            b.EnvoyeeLe AS Envoi, b.FluxXml AS Jugement, ev.IdProcedure AS Procedure_, ev.IdPrevention AS Prevention, ev.DateEvenement AS DateEvenement,
+            ty.NatureJugement AS Nature, j.Ville AS VilleExterieure, j.NomTribunal AS TribunalExterieur, pc.JuridictionExterieure AS Exterieure
+        FROM edi.Annonce b
+        JOIN pcol.Evenement ev ON ev.Id=b.IdEvenement
+        LEFT JOIN edi.TypeAnnonce ty ON ty.Support=b.Support AND ty.Code=b.TypeAnnonce
         LEFT JOIN pcol.ProcedureCollective pc ON pc.Id=ev.IdProcedure
         LEFT JOIN ref.Juridiction j ON j.Code=pc.JuridictionExterieure
         """ + DuGreffe;
@@ -349,11 +349,11 @@ internal static class BodaccRedaction
     {
         var r = await UneAsync(geste, Judiciaire, "Évènement de procédure ou référence du greffe absent.", ct, ("@id", id), ("@g", greffe));
         var (racine, annule, corrige) = Genre(r);
-        var identifiant = r.Texte("BDCCR_IDENTIFIANT_CLIENT");
+        var identifiant = r.Texte("IdentifiantClient");
         var (pc, prevention) = (r.Cle("Procedure_"), r.Cle("Prevention"));
         var exterieure = r.Texte("Exterieure").Length > 0;
         var (xml, dossier) = Tete(r, racine, identifiant, greffe, f, exterieure ? TribunalExterieur(r.Texte("TribunalExterieur")) : r.Texte("Tribunal"), r.Texte(exterieure ? "VilleExterieure" : "Ville"));
-        if (r["Envoi"] is not DateTime envoi || r["BDCCR_COUT_BODACC"] is DBNull) throw new InvalidDataException("Date de dépôt ou tarif manquant.");
+        if (r["Envoi"] is not DateTime envoi || r["Cout"] is DBNull) throw new InvalidDataException("Date de dépôt ou tarif manquant.");
 
         var extension = r.Texte("Nature").StartsWith("JGT_EXT", StringComparison.Ordinal) ? r["DateEvenement"] : null;
         var debiteurs = await LignesAsync(geste, Debiteurs, ct, ("@pc", pc), ("@prevention", prevention), ("@extension", extension));
@@ -363,8 +363,8 @@ internal static class BodaccRedaction
 
         var jugement = XElement.Parse(r.SansRetour("Jugement").Trim().Replace("  ", " "));
         if (jugement.Name != (annule ? "jugementAnnule" : "jugement")) throw new InvalidDataException("Jugement manquant.");
-        xml.Add(new XElement("facturation", Champ("dateDepotAvis", Date(envoi)), Champ("montantTarif", Convert.ToString(r["BDCCR_COUT_BODACC"], CultureInfo.InvariantCulture)),
-            Champ("devise", r.Texte("BDCCR_MONNAIE"))), jugement, corrige ? Precedent(r, f) : null);
+        xml.Add(new XElement("facturation", Champ("dateDepotAvis", Date(envoi)), Champ("montantTarif", Convert.ToString(r["Cout"], CultureInfo.InvariantCulture)),
+            Champ("devise", r.Texte("MonnaieTarif"))), jugement, corrige ? Precedent(r, f) : null);
         return new(id, identifiant, xml, envoi);
     }
 
