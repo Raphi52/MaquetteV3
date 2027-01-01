@@ -28,7 +28,7 @@ public static class ReponseSurveillances
 
     internal static async Task<bool> DueAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM v2.EDI_IS_LOT WHERE ISLOT_ETAT_TRAITEMENT = 'V'", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM edi.LotSurveillance WHERE Etat = 'V'", baseGreffe);
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
@@ -40,10 +40,10 @@ public static class ReponseSurveillances
     {
         var (lots, erreurs) = (new List<(int Id, string Numero, string Client, string Arrivee, string Nom)>(), new List<string>());
         await using (var r = await LectureV2.LireAsync(baseGreffe, null, """
-            SELECT ISLOT_ID_ISLOT, ISLOT_NUMERO_EDI, ISLOT_CODE_CLIENT, CONVERT(varchar(10), ISLOT_DATE_ARRIVEE, 112) AS Arrivee, ISLOT_NOM_CLIENT FROM v2.EDI_IS_LOT WHERE ISLOT_ETAT_TRAITEMENT = 'V'
-            ORDER BY ISLOT_NUMERO_EDI, ISLOT_ID_ISLOT
+            SELECT Id, NumeroEdi, CodeClient, CONVERT(varchar(10), RecuLe, 112) AS Arrivee, NomClient FROM edi.LotSurveillance WHERE Etat = 'V'
+            ORDER BY NumeroEdi, Id
             """, ct))
-            while (await r.ReadAsync(ct)) lots.Add(((int)r[0], T(r, "ISLOT_NUMERO_EDI"), T(r, "ISLOT_CODE_CLIENT"), T(r, "Arrivee"), T(r, "ISLOT_NOM_CLIENT")));
+            while (await r.ReadAsync(ct)) lots.Add(((int)r[0], T(r, "NumeroEdi"), T(r, "CodeClient"), T(r, "Arrivee"), T(r, "NomClient")));
         if (lots.Count == 0) return (null, erreurs);
 
         var le = maintenant();
@@ -81,7 +81,7 @@ public static class ReponseSurveillances
             await tx.CommitAsync(ct);
         }
         // EdiIsCloturerLot.sql.
-        await using var clore = new SqlCommand("UPDATE v2.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'E', ISLOT_DATE_CLOTURE = @le WHERE ISLOT_ETAT_TRAITEMENT = 'V' AND ISLOT_ID_ISLOT IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@lots, ','))", baseGreffe);
+        await using var clore = new SqlCommand("UPDATE edi.LotSurveillance SET Etat = 'E', ClosLe = @le WHERE Etat = 'V' AND Id IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@lots, ','))", baseGreffe);
         clore.Parameters.Add(new SqlParameter("@le", System.Data.SqlDbType.DateTime) { Value = le });
         clore.Parameters.AddWithValue("@lots", string.Join(',', aClore));
         if (aClore.Count > 0) await clore.ExecuteNonQueryAsync(ct);
@@ -106,19 +106,19 @@ public static class ReponseSurveillances
         var suite = le.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + "51" + greffe + "NAN";
         L("0601" + suite);
         await using var r = await LectureV2.LireAsync(baseGreffe, null, """
-            SELECT d.ISDEB_NUM_SURVEILLANCE, d.ISDEB_REF_CLIENT, d.ISDEB_SIREN, d.ISDEB_CODE_CATALOGUE_IP, d.ISDEB_TYPE_MOUVEMENT, ISNULL(d.ISDEB_ID_TRSCOD, 0) AS Surveille, d.ISDEB_DENOMINATION, a.Id AS IdAdresse,
+            SELECT d.NumeroSurveillance, d.ReferenceClient, d.Siren, d.CodeCatalogue, d.TypeMouvement, ISNULL(d.IdSocieteSurveillee, 0) AS Surveille, d.Denomination, a.Id AS IdAdresse,
                 a.NumeroVoie, a.ComplementNumero, a.TypeVoie, a.NomVoie, ISNULL(a.PreAdresse + ' ', '') + ISNULL(a.SuiteAdresse, '') AS Suite, a.CodePostal, a.Localite
-            FROM v2.EDI_IS_DEBITEUR AS d LEFT JOIN rcs.Adresse AS a ON a.Id = ISNULL(d.ISDEB_ID_ADRBS_CIBLE, d.ISDEB_ID_ADRBS) WHERE d.ISDEB_ID_ISLOT = @lot ORDER BY d.ISDEB_ID_ISDEB
+            FROM edi.DebiteurSurveille AS d LEFT JOIN rcs.Adresse AS a ON a.Id = ISNULL(d.IdAdresseSurveillee, d.IdAdresse) WHERE d.IdLotSurveillance = @lot ORDER BY d.Id
             """, ct, new SqlParameter("@lot", lot.Id));
         while (await r.ReadAsync(ct))
         {
-            var numero = T(r, "ISDEB_NUM_SURVEILLANCE");
+            var numero = T(r, "NumeroSurveillance");
             if (r["IdAdresse"] is DBNull) { sansAdresse.Add(numero); continue; }
             dossiers++;
             L("0602" + suite + lot.Numero + numero);
-            L("0642001" + lot.Client + lot.Arrivee + "  " + T(r, "ISDEB_REF_CLIENT").PadRight(15) + T(r, "ISDEB_SIREN").PadLeft(10) + T(r, "ISDEB_CODE_CATALOGUE_IP").PadRight(6) + "  " + T(r, "ISDEB_TYPE_MOUVEMENT")
+            L("0642001" + lot.Client + lot.Arrivee + "  " + T(r, "ReferenceClient").PadRight(15) + T(r, "Siren").PadLeft(10) + T(r, "CodeCatalogue").PadRight(6) + "  " + T(r, "TypeMouvement")
               + new string(' ', 8) + T(r, "Surveille").PadLeft(8, '0'));
-            L("0642010" + T(r, "ISDEB_DENOMINATION").PadRight(64));
+            L("0642010" + T(r, "Denomination").PadRight(64));
             L("0642011");
             L("0642012" + A(T(r, "NumeroVoie") + T(r, "ComplementNumero"), 8) + A(T(r, "TypeVoie"), 4) + A(T(r, "NomVoie"), 20) + A(T(r, "Suite"), 32));
             L("0642013" + A(T(r, "CodePostal"), 5) + A(T(r, "Localite"), 26) + lot.Nom.PadRight(42));

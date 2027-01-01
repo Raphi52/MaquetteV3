@@ -122,7 +122,7 @@ internal sealed partial class EcrivainInscriptionsMasse
                 creees.Add(new { Recue = i.Numero, Decision = LibelleDecision(i.Etat), Inscription = numero });
             }
             await geste.EcrireAsync("""
-                UPDATE v2.EDI_IM_LOT SET IMLOT_ETAT_TRAITEMENT = 'V', IMLOT_ID_UTLST = (SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @demande) WHERE IMLOT_ID_IMLOT = @lot
+                UPDATE edi.LotInscription SET Etat = 'V', IdCompte = (SELECT d.IdCompte FROM rcs.Demande AS d WHERE d.Id = @demande) WHERE Id = @lot
                 """, ct, new SqlParameter("@demande", globale.Id), new SqlParameter("@lot", lot.Id));
             traces.Add(new TraceGeste("demande", $"le lot d'inscriptions {lot.Numero}", Texte(lot.Id), "a modifie", new { Etat = LibelleEtat(lot.Etat) },
                 new { Etat = LibelleEtat("V"), Demande = globale.Numero, Inscriptions = creees }));
@@ -143,7 +143,6 @@ internal sealed partial class EcrivainInscriptionsMasse
         foreach (var d in i.Debiteurs)
         {
             if (d.IdEntreprise is null) return "il n'y a pas d'entreprise sélectionnée pour le débiteur.";
-            if (!d.EntrepriseConnue) return "l'entreprise ciblée n'existe plus.";
             if (d.Designation.Length + d.Denomination.Length == 0) return "la désignation et la dénomination sont vides pour le débiteur.";
         }
         return null;
@@ -182,7 +181,7 @@ internal sealed partial class EcrivainInscriptionsMasse
                     ["IdAdresse"] = d.IdAdresse, ["Civilite"] = Vide(d.Civilite), ["Designation"] = Vide(d.Designation), ["Patronyme"] = Vide(d.Patronyme), ["Prenoms"] = Vide(d.Prenoms),
                     ["Denomination"] = Vide(d.Denomination), ["Siren"] = Vide(d.Siren),
                 }, ct, d.Ordre, connue: d.IdEntreprise);
-                await geste.EcrireAsync("UPDATE v2.EDI_IM_DEBITEUR SET IMDEB_ID_DBEND = @debiteur WHERE IMDEB_ID_IMDEB = @id", ct, new SqlParameter("@debiteur", idDebiteur), new SqlParameter("@id", d.Id));
+                await geste.EcrireAsync("UPDATE edi.DebiteurRecu SET IdPartieSurete = @debiteur WHERE Id = @id", ct, new SqlParameter("@debiteur", idDebiteur), new SqlParameter("@id", d.Id));
             }
         }
         var (demande, refusDemande) = await DemandeAsync(geste, $"c/ {i.Premier?.Nom} ({lot.Numero})", i.Etat == "N" ? "O" : i.Etat, i.Etat, registre, false, ct, numero, idInscription, idFormalite);
@@ -200,8 +199,8 @@ internal sealed partial class EcrivainInscriptionsMasse
             }, ct);
         }
         await geste.EcrireAsync("""
-            UPDATE v2.EDI_IM_INSCRIPTION SET IMINS_ID_DMND = @demande, IMINS_ID_INSCR = ISNULL(@inscription, IMINS_ID_INSCR), IMINS_NUM_INSCRIPTION = ISNULL(@numero, IMINS_NUM_INSCRIPTION)
-            WHERE IMINS_ID_IMINS = @id
+            UPDATE edi.InscriptionRecue SET IdDemande = @demande, IdSurete = ISNULL(@inscription, IdSurete), NumeroInscription = ISNULL(@numero, NumeroInscription)
+            WHERE Id = @id
             """, ct, new SqlParameter("@demande", demande.Id), new SqlParameter("@inscription", (object?)idInscription ?? DBNull.Value), new SqlParameter("@numero", (object?)numero ?? DBNull.Value),
             new SqlParameter("@id", i.Id));
         return (numero, null);
@@ -290,10 +289,10 @@ internal sealed partial class EcrivainInscriptionsMasse
         var recues = (await RecuesAsync(geste.Base, geste.Transaction, [.. lots.Select(l => l.Id)], true, ct)).Where(i => i.Etat == "V").ToLookup(i => i.IdLot);
         var avecCourrier = (await FacturationV2.ReglageAsync(geste, "IM_CODE_ARTICLE_AVEC_COURRIER", ct))?.Trim() == "OUI";
         var tarifs = new List<(string Article, string[] Types, bool Courrier, bool Renouvellement, bool? SousSeuil)>();
-        await using (var r = await geste.LireAsync("SELECT IMTRF_CODE_ARTICLE, IMTRF_TYPE_INSCRIPTION, IMTRF_COURRIER, IMTRF_RENOUVELLEMENT, IMTRF_INFERIEUR_SEUIL FROM v2.EDI_IM_TARIF ORDER BY IMTRF_CODE_ARTICLE", ct))
+        await using (var r = await geste.LireAsync("SELECT CodeArticle, TypesSurete, EstParCourrier, EstRenouvellement, EstSousSeuil FROM edi.TarifInscription ORDER BY CodeArticle", ct))
             while (await r.ReadAsync(ct))
-                tarifs.Add((FormeLigne.Texte(r, "IMTRF_CODE_ARTICLE").Trim(), FormeLigne.Texte(r, "IMTRF_TYPE_INSCRIPTION").Split(';', StringSplitOptions.TrimEntries), Vrai(r["IMTRF_COURRIER"]) == true,
-                            Vrai(r["IMTRF_RENOUVELLEMENT"]) == true, Vrai(r["IMTRF_INFERIEUR_SEUIL"])));
+                tarifs.Add((FormeLigne.Texte(r, "CodeArticle").Trim(), FormeLigne.Texte(r, "TypesSurete").Split(';', StringSplitOptions.TrimEntries), Vrai(r["EstParCourrier"]) == true,
+                            Vrai(r["EstRenouvellement"]) == true, Vrai(r["EstSousSeuil"])));
         // colArticle.cls, CodeArticle : le tarif sans seuil d'abord, sinon celui du cote ou tombe le montant (20 800 euros, 136 439 francs).
         string Article(Recue i)
         {
@@ -310,9 +309,9 @@ internal sealed partial class EcrivainInscriptionsMasse
             }
 
         async Task EtatAsync(int? demande, string? facture) => await geste.EcrireAsync("""
-            UPDATE v2.EDI_IM_LOT SET IMLOT_ETAT_TRAITEMENT = 'F', IMLOT_ID_DMND = ISNULL(@demande, IMLOT_ID_DMND),
-                IMLOT_NUMERO_FACTURE = CASE WHEN LEN(@facture) <= COL_LENGTH('v2.EDI_IM_LOT', 'IMLOT_NUMERO_FACTURE') THEN @facture ELSE IMLOT_NUMERO_FACTURE END -- FactureDuLot
-            WHERE IMLOT_ID_IMLOT IN (SELECT CONVERT(int, value) FROM OPENJSON(@lots))
+            UPDATE edi.LotInscription SET Etat = 'F', IdDemande = ISNULL(@demande, IdDemande),
+                NumeroFacture = @facture
+            WHERE Id IN (SELECT CONVERT(int, value) FROM OPENJSON(@lots))
             """, ct, new SqlParameter("@demande", (object?)demande ?? DBNull.Value), new SqlParameter("@facture", (object?)facture ?? DBNull.Value), new SqlParameter("@lots", $"[{string.Join(',', lots.Select(l => l.Id))}]"));
         TraceGeste[] Traces(string? demande, string? facture) => [.. lots.Select(l => new TraceGeste("demande", $"le lot d'inscriptions {l.Numero}", Texte(l.Id), "a modifie",
             new { Etat = LibelleEtat(l.Etat) }, new { Etat = LibelleEtat("F"), Demande = demande, Facture = facture }))];

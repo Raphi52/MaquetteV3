@@ -83,11 +83,11 @@ internal static partial class RejouerFormalite
         Pareil("FORMALITE_ENDETTEMENT", "FMEDT_ID_INSCR = @i", "FMEDT_ID_FMEDT"), Pareil("CREANCIER", "CREND_ID_INSCR = @i", "CREND_NUM_ORDRE"), Pareil("DEBITEUR_END", "DBEND_ID_INSCR = @i", "DBEND_NUM_ORDRE"),
         Pareil("BIEN_CONCERNE", "BNCNC_ID_INSCR = @i", "BNCNC_ID_BNCNC"), Pareil("ZONE_NOTE", "ZNNT_ID_INSCR = @i", "ZNNT_ID_ZNNT"),
         Pareil("EDI_IM_INSCRIPTION", "IMINS_ID_DMND = @d", "IMINS_ID_IMINS"),
-        ("EDI_IM_DEBITEUR", "SELECT x.* FROM dbo.EDI_IM_DEBITEUR AS x JOIN dbo.EDI_IM_INSCRIPTION ON IMINS_ID_IMINS = IMDEB_ID_IMINS WHERE IMINS_ID_DMND = @d", "SELECT x.* FROM v2.EDI_IM_DEBITEUR AS x JOIN v2.EDI_IM_INSCRIPTION ON IMINS_ID_IMINS = IMDEB_ID_IMINS WHERE IMINS_ID_DMND = @d", ""),
+        ("EDI_IM_DEBITEUR", "SELECT x.* FROM dbo.EDI_IM_DEBITEUR AS x JOIN dbo.EDI_IM_INSCRIPTION ON IMINS_ID_IMINS = IMDEB_ID_IMINS WHERE IMINS_ID_DMND = @d", $"SELECT * FROM {Cote("EDI_IM_DEBITEUR")} WHERE IMDEB_ID_IMINS IN (SELECT Id FROM edi.InscriptionRecue WHERE IdDemande = @d)", ""),
         Pareil("FACTURE", "FACTU_NUM_DEMANDE = @n", "FACTU_NUMERO_FACTURE"), Pareil("ARTICLE_UTILISE", "ARTUT_NUM_DEMANDE = @n", "ARTUT_ID_ARTUT"),
         // Le lot est rouvert des deux cotes a l'etat « émis » de RIG v2 : l'envoi au concentrateur n'est pas un geste de cet ecran.
         ("EDI_IM_LOT", "SELECT IMLOT_NUMERO_EDI, IIF(IMLOT_ETAT_TRAITEMENT = 'E', 'F', IMLOT_ETAT_TRAITEMENT) AS IMLOT_ETAT_TRAITEMENT, IMLOT_DATE_ARRIVEE, IMLOT_NUMERO_FACTURE FROM dbo.EDI_IM_LOT WHERE IMLOT_ID_DMND = @d ORDER BY IMLOT_NUMERO_EDI",
-            "SELECT IMLOT_NUMERO_EDI, IMLOT_ETAT_TRAITEMENT, IMLOT_DATE_ARRIVEE, (SELECT fac.Facture.NumeroFacture FROM fac.Facture WHERE fac.Facture.NumeroDemande = @n) AS IMLOT_NUMERO_FACTURE FROM v2.EDI_IM_LOT WHERE IMLOT_ID_DMND = @d ORDER BY IMLOT_NUMERO_EDI", ""),
+            "SELECT NumeroEdi AS IMLOT_NUMERO_EDI, Etat AS IMLOT_ETAT_TRAITEMENT, RecuLe AS IMLOT_DATE_ARRIVEE, (SELECT fac.Facture.NumeroFacture FROM fac.Facture WHERE fac.Facture.NumeroDemande = @n) AS IMLOT_NUMERO_FACTURE FROM edi.LotInscription WHERE IdDemande = @d ORDER BY NumeroEdi", ""),
     ];
 
     /// <summary>Ce que l'edition devient une fois demandee (l'imprimante, la generation), et ce qu'un autre service pose : hors du geste.</summary>
@@ -111,7 +111,8 @@ internal static partial class RejouerFormalite
         if (colonne == "MNMRG_TEXTE_MENTION") return System.Text.RegularExpressions.Regex.Replace(T(new() { ["T"] = valeur }, "T").ReplaceLineEndings(" "), @"\b\d{4}[A-Z]{1,2}\d{5,6}\b", "9999X999999");
         // Le dossier d'une demande de validation : une des inscriptions du lot, la derniere que RIG v2 lisait, sans ordre (Inscriptions.cls, Charger). Compare au lot.
         if (colonne == "DSSDM_VALEUR_SEQUENCEUR")
-            return T((await LireAsync(cn, $"SELECT IMLOT_NUMERO_EDI AS L FROM {(schema == "dbo" ? "dbo" : "v2")}.EDI_IM_INSCRIPTION JOIN {(schema == "dbo" ? "dbo" : "v2")}.EDI_IM_LOT ON IMLOT_ID_IMLOT = IMINS_ID_IMLOT WHERE IMINS_ID_IMINS = TRY_CONVERT(int, @x)", ("@x", valeur))).FirstOrDefault() ?? [], "L");
+            return T((await LireAsync(cn, schema == "dbo" ? "SELECT IMLOT_NUMERO_EDI AS L FROM dbo.EDI_IM_INSCRIPTION JOIN dbo.EDI_IM_LOT ON IMLOT_ID_IMLOT = IMINS_ID_IMLOT WHERE IMINS_ID_IMINS = TRY_CONVERT(int, @x)"
+                : "SELECT l.NumeroEdi AS L FROM edi.InscriptionRecue AS i JOIN edi.LotInscription AS l ON l.Id = i.IdLotInscription WHERE i.Id = TRY_CONVERT(int, @x)", ("@x", valeur))).FirstOrDefault() ?? [], "L");
         var texte = System.Text.RegularExpressions.Regex.Replace(await NormaliserAsync(cn, schema, colonne, valeur, geste), " {2,}", " ");
         // La V3 range un texte vide la ou RIG v2 range le meme vide : deja egal ; les numeros gardent leur forme.
         return new[] { "NUM_INSCRIPTION", "NUM_REGISTRE", "PARAMETRE_GENERATION" }.Any(c => colonne.EndsWith(c, StringComparison.Ordinal)) ? string.Concat(texte.Select(c => char.IsAsciiDigit(c) ? '9' : c)) : texte;
@@ -209,10 +210,10 @@ internal static partial class RejouerFormalite
             else
             // Le lot tel que RIG v2 l'avait recu.
             await ExecuterSqlAsync(v3, """
-                UPDATE v2.EDI_IM_DEBITEUR SET IMDEB_ID_RPRTR = NULL, IMDEB_ID_DBEND = NULL WHERE IMDEB_ID_IMINS IN (SELECT IMINS_ID_IMINS FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMLOT IN (SELECT CONVERT(int, value) FROM OPENJSON(@l)));
-                UPDATE v2.EDI_IM_INSCRIPTION SET IMINS_ID_INSCR = NULL, IMINS_ID_DMND = NULL, IMINS_NUM_INSCRIPTION = NULL, IMINS_ETAT_TRAITEMENT = 'A', IMINS_MOTIF_REJET = NULL, IMINS_DATE_INSCRIPTION = NULL
-                    WHERE IMINS_ID_IMLOT IN (SELECT CONVERT(int, value) FROM OPENJSON(@l));
-                UPDATE v2.EDI_IM_LOT SET IMLOT_ETAT_TRAITEMENT = 'A', IMLOT_ID_UTLST = NULL, IMLOT_ID_DMND = NULL, IMLOT_NUMERO_FACTURE = NULL WHERE IMLOT_ID_IMLOT IN (SELECT CONVERT(int, value) FROM OPENJSON(@l));
+                UPDATE edi.DebiteurRecu SET IdIdentite = NULL, IdPartieSurete = NULL WHERE IdInscriptionRecue IN (SELECT Id FROM edi.InscriptionRecue WHERE IdLotInscription IN (SELECT CONVERT(int, value) FROM OPENJSON(@l)));
+                UPDATE edi.InscriptionRecue SET IdSurete = NULL, IdDemande = NULL, NumeroInscription = NULL, Etat = N'A', MotifRejet = NULL, DateInscription = NULL
+                    WHERE IdLotInscription IN (SELECT CONVERT(int, value) FROM OPENJSON(@l));
+                UPDATE edi.LotInscription SET Etat = N'A', IdCompte = NULL, IdDemande = NULL, NumeroFacture = NULL WHERE Id IN (SELECT CONVERT(int, value) FROM OPENJSON(@l));
                 """, ("@l", ids));
             foreach (var lot in lots)
             {
@@ -263,7 +264,7 @@ internal static partial class RejouerFormalite
                 if (!valide.Fait) { refus++; sortie.WriteLine($"  REFUS validation {numero} : {valide.Message}"); continue; }
                 foreach (var i in recues)
                 {
-                    var neuve = (await LireAsync(v3, "SELECT IMINS_ID_DMND, IMINS_DATE_INSCRIPTION FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = @i", ("@i", i["IMINS_ID_IMINS"]))).Single();
+                    var neuve = (await LireAsync(v3, "SELECT IdDemande AS IMINS_ID_DMND, CAST(DateInscription AS datetime) AS IMINS_DATE_INSCRIPTION FROM edi.InscriptionRecue WHERE Id = @i", ("@i", i["IMINS_ID_IMINS"]))).Single();
                     Noter("inscriptions", await ComparerDemandeAsync(v2, v3, (int)i["IMINS_ID_DMND"]!, (int)neuve["IMINS_ID_DMND"]!, ((DateTime)i["IMINS_DATE_INSCRIPTION"]!).Date, ((DateTime)neuve["IMINS_DATE_INSCRIPTION"]!).Date,
                         $"{numero}/{T(i, "IMINS_NUMERO_EDI")}", sortie, parColonne));
                 }
@@ -274,7 +275,7 @@ internal static partial class RejouerFormalite
             }
             var facture = await Jouer("Facturer les lots", [.. lots.Select(l => "L" + T(l, "IMLOT_ID_IMLOT"))]);
             if (!facture.Fait) { refus++; sortie.WriteLine($"  REFUS facturation {facturation} : {facture.Message}"); continue; }
-            var demande = (int)(await LireAsync(v3, "SELECT IMLOT_ID_DMND FROM v2.EDI_IM_LOT WHERE IMLOT_ID_IMLOT = @l", ("@l", lots[0]["IMLOT_ID_IMLOT"]))).Single()["IMLOT_ID_DMND"]!;
+            var demande = (int)(await LireAsync(v3, "SELECT IdDemande AS IMLOT_ID_DMND FROM edi.LotInscription WHERE Id = @l", ("@l", lots[0]["IMLOT_ID_IMLOT"]))).Single()["IMLOT_ID_DMND"]!;
             Noter("facturations", await ComparerDemandeAsync(v2, v3, facturation, demande, DateTime.MinValue, DateTime.MinValue, $"facture {facturation}", sortie, parColonne));
         }
         sortie.WriteLine($"{tirees.Count} facturations rejouees, {refus} refus de la V3 ; {string.Join(", ", parType.Select(t => $"{t.Value} {t.Key}"))}.");

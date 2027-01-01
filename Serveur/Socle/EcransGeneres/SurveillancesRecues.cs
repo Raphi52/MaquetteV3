@@ -1,3 +1,4 @@
+using RigV3.Serveur.Import;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
@@ -30,7 +31,7 @@ internal static class SurveillancesRecuesV2
     }
 
     internal sealed record Recue(int Id, int IdLot, string Numero, string Reference, DateTime? Demandee, string Catalogue, string Privilege, string Etat, string Mouvement, string LibelleMotif, string Siren,
-                                 string Denomination, int? IdAdresse, int? IdEntreprise, bool EntrepriseConnue, int? IdAdresseCible, string NomEntreprise)
+                                 string Denomination, int? IdAdresse, int? IdEntreprise, int? IdAdresseCible, string NomEntreprise)
     {
         public bool General => Privilege == "G";
     }
@@ -45,10 +46,10 @@ internal static class SurveillancesRecuesV2
     {
         var lots = new List<Lot>();
         await using var r = await LectureV2.LireAsync(cn, tx, """
-            SELECT ISLOT_ID_ISLOT, ISLOT_NUMERO_EDI, ISLOT_ETAT_TRAITEMENT, ISLOT_DATE_ARRIVEE, ISLOT_NOM_CLIENT FROM v2.EDI_IS_LOT WHERE ISLOT_ID_ISLOT IN (SELECT CONVERT(int, value) FROM OPENJSON(@ids))
-            ORDER BY ISLOT_DATE_ARRIVEE, ISLOT_NOM_CLIENT, ISLOT_NUMERO_EDI
+            SELECT Id, NumeroEdi, Etat, RecuLe, NomClient FROM edi.LotSurveillance WHERE Id IN (SELECT CONVERT(int, value) FROM OPENJSON(@ids))
+            ORDER BY RecuLe, NomClient, NumeroEdi
             """, ct, new SqlParameter("@ids", $"[{string.Join(',', ids)}]"));
-        while (await r.ReadAsync(ct)) lots.Add(new(r.GetInt32(0), T(r, "ISLOT_NUMERO_EDI"), T(r, "ISLOT_ETAT_TRAITEMENT"), FormeLigne.DateDe(r, "ISLOT_DATE_ARRIVEE"), T(r, "ISLOT_NOM_CLIENT")));
+        while (await r.ReadAsync(ct)) lots.Add(new(r.GetInt32(0), T(r, "NumeroEdi"), T(r, "Etat"), FormeLigne.DateDe(r, "RecuLe"), T(r, "NomClient")));
         return lots;
     }
 
@@ -57,14 +58,14 @@ internal static class SurveillancesRecuesV2
     {
         var recues = new List<Recue>();
         await using var r = await LectureV2.LireAsync(cn, tx, $"""
-            SELECT d.*, c.ISCAT_TYPE_PRIVILEGE, m.ISREJ_LIBELLE, e.Id AS Entreprise, COALESCE(NULLIF(e.Denomination, ''), LTRIM(CONCAT(e.Patronyme, ' ', e.Prenom))) AS NomEntreprise
-            FROM v2.EDI_IS_DEBITEUR AS d LEFT JOIN v2.EDI_IS_CATALOGUE AS c ON c.ISCAT_CODE_CATALOGUE = d.ISDEB_CODE_CATALOGUE_IP LEFT JOIN v2.EDI_IS_MOTIF_REJET AS m ON m.ISREJ_VALEUR = d.ISDEB_TYPE_MOUVEMENT
-            LEFT JOIN rcs.Identite AS e ON e.Id = d.ISDEB_ID_RPRTR WHERE d.{(parLot ? "ISDEB_ID_ISLOT" : "ISDEB_ID_ISDEB")} = @id ORDER BY d.ISDEB_ID_ISDEB
-            """, ct, new SqlParameter("@id", id));
+            SELECT d.*, c.CodePartenaire AS Privilege, m.Libelle, COALESCE(NULLIF(e.Denomination, ''), LTRIM(CONCAT(e.Patronyme, ' ', e.Prenom))) AS NomEntreprise
+            FROM edi.DebiteurSurveille AS d LEFT JOIN edi.EquivalenceCode AS c ON c.Partenaire = @partenaire AND c.Liste = @liste AND c.CodeGreffe = d.CodeCatalogue LEFT JOIN edi.MotifRejetSurveillance AS m ON m.Code = d.TypeMouvement
+            LEFT JOIN rcs.Identite AS e ON e.Id = d.IdIdentite WHERE d.{(parLot ? "IdLotSurveillance" : "Id")} = @id ORDER BY d.Id
+            """, ct, new SqlParameter("@id", id), new SqlParameter("@partenaire", ReglesInscriptionsRecues.Surveillances), new SqlParameter("@liste", ReglesInscriptionsRecues.Privilege));
         while (await r.ReadAsync(ct))
-            recues.Add(new((int)r["ISDEB_ID_ISDEB"], (int)r["ISDEB_ID_ISLOT"], T(r, "ISDEB_NUM_SURVEILLANCE"), T(r, "ISDEB_REF_CLIENT"), FormeLigne.DateDe(r, "ISDEB_DATE_DEMANDE"), T(r, "ISDEB_CODE_CATALOGUE_IP"),
-                T(r, "ISCAT_TYPE_PRIVILEGE"), T(r, "ISDEB_ETAT_TRAITEMENT"), T(r, "ISDEB_TYPE_MOUVEMENT"), T(r, "ISREJ_LIBELLE"), T(r, "ISDEB_SIREN"), T(r, "ISDEB_DENOMINATION"), r["ISDEB_ID_ADRBS"] as int?,
-                r["ISDEB_ID_RPRTR"] as int?, r["Entreprise"] is int, r["ISDEB_ID_ADRBS_CIBLE"] as int?, T(r, "NomEntreprise")));
+            recues.Add(new((int)r["Id"], (int)r["IdLotSurveillance"], T(r, "NumeroSurveillance"), T(r, "ReferenceClient"), FormeLigne.DateDe(r, "DemandeeLe"), T(r, "CodeCatalogue"),
+                T(r, "Privilege"), T(r, "Etat"), T(r, "TypeMouvement"), T(r, "Libelle"), T(r, "Siren"), T(r, "Denomination"), r["IdAdresse"] as int?,
+                r["IdIdentite"] as int?, r["IdAdresseSurveillee"] as int?, T(r, "NomEntreprise")));
         return recues;
     }
 
@@ -108,7 +109,7 @@ internal sealed class EcrivainSurveillancesRecues : IEcrivainEcran
         if (decision == EcrivainInscriptionsMasse.Rejetee)
         {
             var saisi = S(dec, EcrivainInscriptionsMasse.ChampMotif).Split(" · ", 2)[0].Trim();
-            await using var r = await geste.LireAsync("SELECT RTRIM(ISREJ_VALEUR) FROM v2.EDI_IS_MOTIF_REJET WHERE ISREJ_VALEUR = @m", ct, new SqlParameter("@m", saisi));
+            await using var r = await geste.LireAsync("SELECT RTRIM(Code) FROM edi.MotifRejetSurveillance WHERE Code = @m", ct, new SqlParameter("@m", saisi));
             if (await r.ReadAsync(ct)) motif = r.GetString(0);
             else Rouge(dec, EcrivainInscriptionsMasse.ChampMotif, MotifAChoisir);
         }
@@ -157,18 +158,18 @@ internal sealed class EcrivainSurveillancesRecues : IEcrivainEcran
             }
             // Un privilège général prend l'adresse où l'entreprise est déjà surveillée (RIG v2 : « TOP 1 » sans tri, donc l'ordre de son index, le plus petit numéro d'adresse ; 225 sur 225) ; un spécifique, celle que l'agent a retenue.
             await using (var r = await geste.LireAsync($"""
-                SELECT TOP (1) DEB_TRSCOD_ID_TRSCOD, DEB_TRSCOD_ID_ADRBS FROM v2.DEBITEUR_TRANSCOD_NUMDEB WITH (UPDLOCK, HOLDLOCK) WHERE DEB_TRSCOD_ID_ENTRP = @e {(s.General ? "" : "AND DEB_TRSCOD_ID_ADRBS = @a")}
-                ORDER BY DEB_TRSCOD_ID_ADRBS, DEB_TRSCOD_ID_TRSCOD
+                SELECT TOP (1) Id, IdAdresse FROM edi.SocieteSurveillee WITH (UPDLOCK, HOLDLOCK) WHERE IdIdentite = @e {(s.General ? "" : "AND IdAdresse = @a")}
+                ORDER BY IdAdresse, Id
                 """, ct, new SqlParameter("@e", entreprise!.Value), new SqlParameter("@a", adresse!.Value)))
                 if (await r.ReadAsync(ct)) (surveille, adresse) = (r.GetInt32(0), r.IsDBNull(1) ? adresse : r.GetInt32(1));
-            surveille ??= await geste.InsererAsync("v2.DEBITEUR_TRANSCOD_NUMDEB", "DEB_TRSCOD_ID_TRSCOD", new Dictionary<string, object?> { ["DEB_TRSCOD_ID_ENTRP"] = entreprise, ["DEB_TRSCOD_ID_ADRBS"] = adresse }, ct);
+            surveille ??= await geste.InsererAsync("edi.SocieteSurveillee", "Id", new Dictionary<string, object?> { ["IdIdentite"] = entreprise, ["IdAdresse"] = adresse }, ct);
         }
         await geste.EcrireAsync("""
-            UPDATE v2.EDI_IS_DEBITEUR SET ISDEB_ID_RPRTR = @e, ISDEB_ID_ADRBS_CIBLE = @a, ISDEB_ID_TRSCOD = @t, ISDEB_ETAT_TRAITEMENT = @etat, ISDEB_TYPE_MOUVEMENT = @m WHERE ISDEB_ID_ISDEB = @id
+            UPDATE edi.DebiteurSurveille SET IdIdentite = @e, IdAdresseSurveillee = @a, IdSocieteSurveillee = @t, Etat = @etat, TypeMouvement = @m WHERE Id = @id
             """, ct, new SqlParameter("@e", (object?)entreprise ?? DBNull.Value), new SqlParameter("@a", accepte ? adresse!.Value : DBNull.Value), new SqlParameter("@t", (object?)surveille ?? DBNull.Value),
             new SqlParameter("@etat", accepte ? "V" : "N"), new SqlParameter("@m", accepte ? nouvelle ? Creee : Existante : motif!), new SqlParameter("@id", id));
         // EdiIsUpdateLotTraite.sql : plus aucune surveillance en attente.
-        await geste.EcrireAsync("UPDATE v2.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'T' WHERE ISLOT_ID_ISLOT = @l AND NOT EXISTS (SELECT 1 FROM v2.EDI_IS_DEBITEUR WHERE ISDEB_ID_ISLOT = @l AND ISDEB_ETAT_TRAITEMENT = 'A')", ct,
+        await geste.EcrireAsync("UPDATE edi.LotSurveillance SET Etat = 'T' WHERE Id = @l AND NOT EXISTS (SELECT 1 FROM edi.DebiteurSurveille WHERE IdLotSurveillance = @l AND Etat = 'A')", ct,
             new SqlParameter("@l", lot.Id));
         var restantes = (await SurveillancesRecuesV2.RecuesAsync(geste.Base, geste.Transaction, lot.Id, true, ct)).Count(x => x.Etat == "A");
         return IssueGeste.Ecrit($"Surveillance {s.Numero} {decision.ToLowerInvariant()}{(accepte && nouvelle ? ", nouvelle entreprise créée" : "")}. " +
@@ -201,7 +202,7 @@ internal sealed class EcrivainSurveillancesRecues : IEcrivainEcran
                 """, ct, P());
             await geste.EcrireAsync("UPDATE rcs.Affaire SET Libelle = @libelle, IdCompteCreateur = (SELECT d.IdCompte FROM rcs.Demande AS d WHERE d.Id = @id) WHERE Id = @affaire", ct, P());
             await geste.EcrireAsync("UPDATE rcs.Arrivee SET Nom = @libelle WHERE Id = (SELECT IdArrivee FROM rcs.Demande WHERE Id = @id)", ct, P());
-            await geste.EcrireAsync("UPDATE v2.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_ID_DMND = @id, ISLOT_ID_UTLST = (SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @id) WHERE ISLOT_ID_ISLOT = @islot", ct, P());
+            await geste.EcrireAsync("UPDATE edi.LotSurveillance SET Etat = 'V', IdDemande = @id, IdCompte = (SELECT d.IdCompte FROM rcs.Demande AS d WHERE d.Id = @id) WHERE Id = @islot", ct, P());
             traces.Add(new TraceGeste("demande", $"le lot de surveillances {lot.Numero}", lot.Id.ToString(CultureInfo.InvariantCulture), "a modifie", new { Etat = SurveillancesRecuesV2.LibelleEtat(lot.Etat) },
                 new { Etat = SurveillancesRecuesV2.LibelleEtat("V"), Demande = demande.Numero }));
         }
@@ -218,7 +219,7 @@ internal sealed class LecteurSurveillancesRecues : IRechercheEcran, IFicheEcran
     public string Procedure => SurveillancesRecuesV2.CodeProcedure;
     public IReadOnlyCollection<string> Criteres { get; } = [CritereLot, CritereSiren, CritereDepuis, CritereJusqua, CritereEtat];
 
-    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => ListeAsync(baseGreffe, "l.ISLOT_ETAT_TRAITEMENT IN ('A', 'T')", plafond, ct);
+    public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct) => ListeAsync(baseGreffe, "l.Etat IN ('A', 'T')", plafond, ct);
 
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
@@ -229,30 +230,30 @@ internal sealed class LecteurSurveillancesRecues : IRechercheEcran, IFicheEcran
             conditions.Add(condition);
             parametres.Add(new SqlParameter(nom, lire(valeur.Trim())));
         }
-        const string dansLot = "EXISTS (SELECT 1 FROM v2.EDI_IS_DEBITEUR AS d WHERE d.ISDEB_ID_ISLOT = l.ISLOT_ID_ISLOT AND ";
-        Si(recherche.Critere(CritereLot), "l.ISLOT_NUMERO_EDI IN (SELECT value FROM OPENJSON(@lots))", "@lots", v => System.Text.Json.JsonSerializer.Serialize(v.Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries)));
-        Si(recherche.Critere(CritereSiren), dansLot + "d.ISDEB_SIREN = @siren)", "@siren", v => v.Replace(" ", "", StringComparison.Ordinal));
-        Si(recherche.Critere(CritereDepuis), "l.ISLOT_DATE_ARRIVEE >= @depuis", "@depuis", v => CreationV2.Date(v) ?? DateTime.MaxValue);
-        Si(recherche.Critere(CritereJusqua), "l.ISLOT_DATE_ARRIVEE <= @jusqua", "@jusqua", v => CreationV2.Date(v) ?? new DateTime(1753, 1, 1));
-        Si(recherche.Critere(CritereEtat), "l.ISLOT_ETAT_TRAITEMENT = @etat", "@etat", v => new[] { "A", "T", "V", "E" }.FirstOrDefault(e => SurveillancesRecuesV2.LibelleEtat(e) == v) ?? "");
-        Si(recherche.Texte, "(l.ISLOT_NUMERO_EDI LIKE @texte OR l.ISLOT_NOM_CLIENT LIKE @texte OR " + dansLot + "(d.ISDEB_NUM_SURVEILLANCE LIKE @texte OR d.ISDEB_DENOMINATION LIKE @texte OR d.ISDEB_SIREN LIKE @texte)))", "@texte", FormeLigne.Contient);
+        const string dansLot = "EXISTS (SELECT 1 FROM edi.DebiteurSurveille AS d WHERE d.IdLotSurveillance = l.Id AND ";
+        Si(recherche.Critere(CritereLot), "l.NumeroEdi IN (SELECT value FROM OPENJSON(@lots))", "@lots", v => System.Text.Json.JsonSerializer.Serialize(v.Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries)));
+        Si(recherche.Critere(CritereSiren), dansLot + "d.Siren = @siren)", "@siren", v => v.Replace(" ", "", StringComparison.Ordinal));
+        Si(recherche.Critere(CritereDepuis), "l.RecuLe >= @depuis", "@depuis", v => CreationV2.Date(v) ?? DateTime.MaxValue);
+        Si(recherche.Critere(CritereJusqua), "l.RecuLe <= @jusqua", "@jusqua", v => CreationV2.Date(v) ?? new DateTime(1753, 1, 1));
+        Si(recherche.Critere(CritereEtat), "l.Etat = @etat", "@etat", v => new[] { "A", "T", "V", "E" }.FirstOrDefault(e => SurveillancesRecuesV2.LibelleEtat(e) == v) ?? "");
+        Si(recherche.Texte, "(l.NumeroEdi LIKE @texte OR l.NomClient LIKE @texte OR " + dansLot + "(d.NumeroSurveillance LIKE @texte OR d.Denomination LIKE @texte OR d.Siren LIKE @texte)))", "@texte", FormeLigne.Contient);
         return conditions.Count == 0 ? LireAsync(baseGreffe, aujourdhui, plafond, ct) : ListeAsync(baseGreffe, string.Join(" AND ", conditions), plafond, ct, [.. parametres]);
     }
 
     private static Task<LignesLues> ListeAsync(SqlConnection baseGreffe, string filtre, int plafond, CancellationToken ct, params SqlParameter[] parametres) => LectureEcran.LireAsync(baseGreffe, $"""
-        SELECT x.*, n.*, u.Login FROM (SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total FROM v2.EDI_IS_LOT AS l WHERE {filtre} ORDER BY l.ISLOT_DATE_ARRIVEE, l.ISLOT_NOM_CLIENT, l.ISLOT_NUMERO_EDI) AS x
-        CROSS APPLY (SELECT ISNULL(SUM(CASE WHEN d.ISDEB_ETAT_TRAITEMENT = 'A' THEN 1 ELSE 0 END), 0) AS EnAttente, ISNULL(SUM(CASE WHEN d.ISDEB_ETAT_TRAITEMENT = 'V' THEN 1 ELSE 0 END), 0) AS Acceptees,
-            ISNULL(SUM(CASE WHEN d.ISDEB_ETAT_TRAITEMENT = 'N' THEN 1 ELSE 0 END), 0) AS Rejetees FROM v2.EDI_IS_DEBITEUR AS d WHERE d.ISDEB_ID_ISLOT = x.ISLOT_ID_ISLOT) AS n
-        OUTER APPLY (SELECT TOP (1) CompteWindows AS Login FROM soc.Compte WHERE IdV2 = x.ISLOT_ID_UTLST ORDER BY Id) AS u ORDER BY x.ISLOT_DATE_ARRIVEE, x.ISLOT_NOM_CLIENT, x.ISLOT_NUMERO_EDI
+        SELECT x.*, n.*, u.Login FROM (SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total FROM edi.LotSurveillance AS l WHERE {filtre} ORDER BY l.RecuLe, l.NomClient, l.NumeroEdi) AS x
+        CROSS APPLY (SELECT ISNULL(SUM(CASE WHEN d.Etat = 'A' THEN 1 ELSE 0 END), 0) AS EnAttente, ISNULL(SUM(CASE WHEN d.Etat = 'V' THEN 1 ELSE 0 END), 0) AS Acceptees,
+            ISNULL(SUM(CASE WHEN d.Etat = 'N' THEN 1 ELSE 0 END), 0) AS Rejetees FROM edi.DebiteurSurveille AS d WHERE d.IdLotSurveillance = x.Id) AS n
+        OUTER APPLY (SELECT TOP (1) CompteWindows AS Login FROM soc.Compte WHERE Id = x.IdCompte) AS u ORDER BY x.RecuLe, x.NomClient, x.NumeroEdi
         """, r =>
     {
         string T(string c) => FormeLigne.Texte(r, c).Trim();
         static string Accord(string nombre, string mot) => $"{nombre} {mot}{(nombre is "0" or "1" ? "" : "s")}";
-        var (numero, client, etat, arrive) = (T("ISLOT_NUMERO_EDI"), T("ISLOT_NOM_CLIENT"), T("ISLOT_ETAT_TRAITEMENT"), FormeLigne.DateDe(r, "ISLOT_DATE_ARRIVEE"));
+        var (numero, client, etat, arrive) = (T("NumeroEdi"), T("NomClient"), T("Etat"), FormeLigne.DateDe(r, "RecuLe"));
         return new LigneLue(FormeLigne.Joindre(numero, client), FormeLigne.Joindre(FormeLigne.Date(arrive), $"{T("EnAttente")} à traiter", Accord(T("Acceptees"), "acceptée"), Accord(T("Rejetees"), "rejetée")), Groupe,
             SurveillancesRecuesV2.EtatEcran(etat), [])
         {
-            Id = SurveillancesRecuesV2.PrefixeLot + T("ISLOT_ID_ISLOT"), Valeurs = [numero, client, FormeLigne.DateFiche(arrive), T("EnAttente"), T("Acceptees"), T("Rejetees"), T("Login")],
+            Id = SurveillancesRecuesV2.PrefixeLot + T("Id"), Valeurs = [numero, client, FormeLigne.DateFiche(arrive), T("EnAttente"), T("Acceptees"), T("Rejetees"), T("Login")],
             Filtres = new Dictionary<string, string> { [CritereEtat] = SurveillancesRecuesV2.LibelleEtat(etat) },
         };
     }, ct, [.. parametres, new SqlParameter("@plafond", plafond)]);
@@ -289,14 +290,14 @@ internal sealed class LecteurSurveillancesRecues : IRechercheEcran, IFicheEcran
         var fige = lot.Fige;
         ChampFiche C(string libelle, string? valeur) => new(libelle, valeur ?? "") { Modifiable = !fige };
         static string N(int? n) => n?.ToString(CultureInfo.InvariantCulture) ?? "";
-        var debiteur = new Debiteur(s.Id, 1, s.IdEntreprise, s.EntrepriseConnue, s.IdAdresse, "PM", "", "", "", "", s.Denomination, s.Siren, "", "", "");
+        var debiteur = new Debiteur(s.Id, 1, s.IdEntreprise, s.IdAdresse, "PM", "", "", "", "", s.Denomination, s.Siren, "", "", "");
         var trouvees = fige ? [] : await LecteurInscriptionsMasse.EntreprisesAsync(cn, debiteur, cherche, ct);
         var lignes = trouvees.Select(x => new[]
         {
             (x.NonInscrit ? "N" : "D") + N(x.Id), N(x.IdAdresse), x.Designation, FormeLigne.Joindre(x.Adresse, $"{x.CodePostal} {x.Ville}"), x.Siren, x.Gestion, N(x.NbInscriptions), x.ProcedureCollective ? "oui" : "",
             x.Radie ? "oui" : "", x.Personne, x.TypeAdresse,
         }).ToList();
-        var (retenue, adresse) = s is { Etat: "V", EntrepriseConnue: true } ? ("E" + N(s.IdEntreprise), N(s.IdAdresseCible)) : ("", N(s.IdAdresse));
+        var (retenue, adresse) = s is { Etat: "V", IdEntreprise: not null } ? ("E" + N(s.IdEntreprise), N(s.IdAdresseCible)) : ("", N(s.IdAdresse));
         if (retenue.Length > 0) lignes.Insert(0, [retenue, adresse, s.NomEntreprise, await LecteurInscriptionsMasse.AdresseAsync(cn, s.IdAdresseCible, ct), s.Siren, "", "", "", "", "PM", "retenue"]);
         // frmDebiteurs.vb, EntrepriseUnique : un privilège général sur une entreprise trouvée seule n'a rien à choisir, elle est retenue d'office.
         else if (s is { Etat: "A", General: true } && trouvees.Select(x => (x.NonInscrit, x.Id)).Distinct().Count() == 1) (retenue, adresse) = (lignes[0][0], lignes[0][1].Length > 0 ? lignes[0][1] : adresse);
@@ -322,7 +323,7 @@ internal sealed class LecteurSurveillancesRecues : IRechercheEcran, IFicheEcran
             ]),
             new SectionFiche(LecteurInscriptionsMasse.SectionListes,
             [
-                new("Motifs de rejet", "") { Colonnes = ["Motif"], Lignes = await LecteurInscriptionsMasse.CodesAsync(cn, "SELECT CONCAT(RTRIM(ISREJ_VALEUR), ' · ', RTRIM(ISREJ_LIBELLE)) FROM v2.EDI_IS_MOTIF_REJET ORDER BY ISREJ_VALEUR", ct) },
+                new("Motifs de rejet", "") { Colonnes = ["Motif"], Lignes = await LecteurInscriptionsMasse.CodesAsync(cn, "SELECT CONCAT(RTRIM(Code), ' · ', RTRIM(Libelle)) FROM edi.MotifRejetSurveillance ORDER BY Code", ct) },
                 new("Civilités", "") { Colonnes = ["Civilité"], Lignes = await LecteurInscriptionsMasse.CodesAsync(cn, "SELECT Code FROM ref.Civilite WHERE Code <> 'ND' ORDER BY Code", ct) },
             ]),
         ]) { LectureSeule = fige, Motif = fige ? $"lot {SurveillancesRecuesV2.LibelleEtat(lot.Etat).ToLowerInvariant()}" : null };

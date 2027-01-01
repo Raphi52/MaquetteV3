@@ -10,7 +10,11 @@ internal static partial class LiensDuJeu
     private static (string V2, string Vue)[] LesAvis =>
         [("v2.EDI_BDF_RCS", "jeu.AvisRegistreV2"), ("v2.EDI_BDF", "jeu.AvisJugementV2"), ("v2.EDI_MOF", "jeu.MentionOfficeV2"), ("v2.BRIS_NOTIF", "jeu.NotificationBrisV2")];
 
-    private sealed record Sous(string Vue, string Table, string Filtre, string Cle, (string V2, string Lue, string V3, string Ecrite)[] Colonnes, (string V3, string Valeur)[] Constantes, string Avant = "", string Ecartees = "");
+    private sealed record Sous(string Vue, string Table, string Filtre, string Cle, (string V2, string Lue, string V3, string Ecrite)[] Colonnes, (string V3, string Valeur)[] Constantes, string Avant = "", string Ecartees = "")
+    {
+        /// <summary>Sa ligne complete celle d'une autre vue, deja posee, au lieu d'en ajouter une.</summary>
+        public bool EstComplement { get; init; }
+    }
 
     private static string TypesDEvenement(string colonne)
         => $"INSERT INTO pcol.TypeEvenement (Code, Libelle, EstActif) SELECT DISTINCT i.{colonne}, i.{colonne}, 0 FROM inserted AS i WHERE i.{colonne} <> '' AND NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS c WHERE c.Code = i.{colonne});";
@@ -64,10 +68,18 @@ internal static partial class LiensDuJeu
 
     private static IEnumerable<string> AvisSousNomsV2()
     {
-        foreach (var s in Avis)
+        foreach (var s in Avis.Concat(Recues))
         {
             yield return $"IF OBJECT_ID(N'edi.{s.Table}') IS NOT NULL AND OBJECT_ID(N'jeu.{s.Vue}') IS NULL EXEC (N'{Echappe($"CREATE VIEW jeu.{s.Vue} AS SELECT f.Id + 0 AS {s.Cle}, {string.Join(", ", s.Colonnes.Select(c => $"{c.Lue} AS {c.V2}"))}{s.Ecartees} FROM (SELECT 1 AS u) AS u LEFT JOIN edi.{s.Table} AS f ON 1 = 1 WHERE f.Id IS NOT NULL AND {s.Filtre}")}');";
             var ecrites = s.Colonnes.Select(c => (c.V3, Valeur: c.Ecrite)).Concat(s.Constantes).ToList();
+            var corriger = $"{s.Avant} UPDATE f SET {string.Join(", ", ecrites.Where(c => c.V3 != "Nature").Select(c => $"{c.V3} = {c.Valeur}"))} FROM edi.{s.Table} AS f JOIN inserted AS i ON i.{s.Cle} = f.Id;";
+            yield return Declencheur("Corriger" + s.Vue, s.Vue, "UPDATE", corriger);
+            if (s.EstComplement)
+            {
+                yield return Declencheur("Poser" + s.Vue, s.Vue, "INSERT", $"IF EXISTS (SELECT 1 FROM inserted AS i WHERE NOT EXISTS (SELECT 1 FROM edi.{s.Table} AS f WHERE f.Id = i.{s.Cle})) THROW 51000, N'jeu.{s.Vue} : sa ligne se pose apres celle qu''elle complete', 1; {corriger}");
+                yield return Declencheur("Retirer" + s.Vue, s.Vue, "DELETE", $"UPDATE edi.{s.Table} SET {string.Join(", ", ecrites.Select(c => $"{c.V3} = NULL"))} WHERE Id IN (SELECT {s.Cle} FROM deleted);");
+                continue;
+            }
             yield return Declencheur("Poser" + s.Vue, s.Vue, "INSERT", $"""
                 {s.Avant}
                 DECLARE @n int = (SELECT ISNULL(MAX(Id), 0) FROM edi.{s.Table});
@@ -77,7 +89,6 @@ internal static partial class LiensDuJeu
                 INSERT INTO edi.{s.Table} (Id, {string.Join(", ", ecrites.Select(c => c.V3))}) SELECT i.{s.Cle}, {string.Join(", ", ecrites.Select(c => c.Valeur))} FROM #poses AS i;
                 SET IDENTITY_INSERT edi.{s.Table} OFF;
                 """);
-            yield return Declencheur("Corriger" + s.Vue, s.Vue, "UPDATE", $"{s.Avant} UPDATE f SET {string.Join(", ", ecrites.Where(c => c.V3 != "Nature").Select(c => $"{c.V3} = {c.Valeur}"))} FROM edi.{s.Table} AS f JOIN inserted AS i ON i.{s.Cle} = f.Id;");
             yield return Declencheur("Retirer" + s.Vue, s.Vue, "DELETE", $"DELETE FROM edi.{s.Table} WHERE Id IN (SELECT {s.Cle} FROM deleted);");
         }
     }

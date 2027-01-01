@@ -2583,7 +2583,9 @@ erDiagram
 | `edi.NotificationGreffe` | `NOTIFICATION_RCS_XML`, `NOTIFICATION_RCS`, `NOTIFICATION_JUD_XML`, `NOTIFICATION_RCS_XML_DOSSIER`, `NOTIFICATION_RCS_XML_MANDATAIRE` | Une ligne = une notification à un autre greffe. Réunie avec les notifications judiciaires (9 colonnes de suivi de même nom). | 7 |
 | `edi.NotificationChangement` | `NOTIFICATION_RCS_XML_DETAIL` | 46 colonnes « avant, après, date » de 18 informations : une ligne par information changée au lieu de colonnes presque toutes vides. | 0 |
 | `edi.InscriptionRecue` | `EDI_IM_INSCRIPTION`, `EDI_IM_ORIGINE` | Une inscription reçue dans un lot, réunie avec EDI_IM_ORIGINE (88 678 pour 88 678). | 0 |
-| `edi.DebiteurSurveille` | `DEBITEUR_TRANSCOD_NUMDEB`, `EDI_IS_DEBITEUR` | Une ligne = une société surveillée pour un client ; reçoit son numéro d'échange. | 0 |
+| `edi.DebiteurSurveille` | `EDI_IS_DEBITEUR` | Une ligne = une société surveillée pour un client. | 0 |
+| `edi.SocieteSurveillee` | `DEBITEUR_TRANSCOD_NUMDEB` | Le numéro sous lequel les partenaires connaissent une entreprise à une adresse. | 2 |
+| `edi.EvenementTransmis` | `EXPERIAN_HISTO_CENTRALISATION` | Un événement d'instance déjà transmis, et son rang chez le partenaire. | 2 |
 | `edi.EquivalenceCode` | `CODE_EDI_BODACC_JUDICIAIRE`, `CODE_MOTIF_IFG`, `CODE_MOTIF_INPI`, `CODE_EDI_JAL_JUDICIAIRE`, `DEMAT_GEIDE_PARAMETRAGE`, `TYPE_MENTION_BDF`, `EDI_IS_CATALOGUE`, `EXPERIAN_CORRESP_EDI`, `EXPERIAN_PARAM_IP`, `CODE_EVENEMENT_EXPERIAN`, `INFOGREFFE_J22`, `INFOGREFFE_J29`, `INFOGREFFE_J32`, `TYPE_NOTIF_EVENEMENT` | Équivalences de codes avec un partenaire : quatorze petites tables de même forme (code RIG, code partenaire, libellé), une seule. | 3 |
 | `edi.FluxEntrant` | `EDI_DOSSIER` | Demande contenue dans un fichier reçu : la V3 a déjà cette table (EDI-068), son lecteur suit. | 1 |
 | `edi.FichierEntrant` | `EDI_FICHIER` | Fichier reçu d'un partenaire : la V3 a déjà cette table (EDI-068). | 0 |

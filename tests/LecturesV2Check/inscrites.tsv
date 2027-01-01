@@ -17,7 +17,6 @@ Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_DAS	1	cfbaa5d3
 Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_DCA	1	cfbaa5d3	
 Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_LIASSE_CFE	1	cfbaa5d3	
 Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	1	cfbaa5d3	
-Serveur/Socle/Echanges/InterJuridictionsExtractions.cs	EXPERIAN_HISTO_CENTRALISATION	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/Echanges/InterJuridictionsExtractions.cs	OODRIVE_DOCUMENT_SIGNE	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/EcransGeneres/PiecesNumerisees.cs	GED_RIG	1	d00eac77	
 Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	DEMANDE_EDITION	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
@@ -44,8 +43,6 @@ Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	DEMANDE_EDITION	1	d6989
 Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	DEMANDE_EDITION_EMAIL	1	d6989d61	
 Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	DEMANDE_EDITION_SUPPRIMEE	1	d6989d61	
 Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	GED_RIG	1	d6989d61	
-Serveur/Socle/Entreprises/GestesEntreprises.cs	(dynamique)	1	0188c0fe	
-Serveur/Socle/Entreprises/LectureEntreprises.cs	(dynamique)	1	0188c0fe	
 Serveur/Socle/EnvoiDocuments/EnvoiDesDocuments.cs	DEMANDE_EDITION	1	97ef877f	
 Serveur/Socle/EnvoiDocuments/EnvoiDesDocuments.cs	GED_RIG	1	97ef877f	
 Serveur/Socle/EnvoiDocuments/FileCourriels.cs	DEMANDE_EDITION	1	97ef877f	
@@ -116,12 +113,6 @@ Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DAS	1	plan-9ec7f16d lot 4	co
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DCA	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/Editions/EtatsCommande.cs	DEMANDE_EDITION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	DEMANDE_EDITION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_CREANCIER	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_DEBITEUR	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_INSCRIPTION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_LOT	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_MOTIF_REJET	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	EDI_IM_ORIGINE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	MAQUETTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	PARAM_EDITIONS	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxReclamations.cs	DEMAT_DCA	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
@@ -184,13 +175,11 @@ Serveur/Socle/Echanges/BodaccRetours.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 14
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DEMAT_GEIDE_DDE_EDITION	4	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DEMAT_GEIDE_PARAMETRAGE	3	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	DOCUMENT_DOSSIER	1	plan-9ec7f16d lot 16	
-Serveur/Socle/Echanges/InfogreffeTransmissions.cs	EXPERIAN_HISTO_CENTRALISATION	2	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	OODRIVE_DOCUMENT_SIGNE	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	VIDIGED_DJ	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	VIDIGED_INDEX	4	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	VIDIGED_PARAMETRAGE	3	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InterditsDeGerer.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 17	
-Serveur/Socle/Echanges/SiteWebCommandes.cs	DEBITEUR_TRANSCOD_NUMDEB	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/TribunalDigital.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	8	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/TribunalDigital.cs	GED_RIG	1	plan-9ec7f16d lot 17	
 Serveur/Socle/EcransMain/AcceptationEnrolement.cs	DEMAT_RPJC_ENR	2	plan-9ec7f16d lot 17	
@@ -206,24 +195,6 @@ Serveur/Socle/Editions/DocumentsRequisition.cs	PSEUDO_VARIABLE	2	plan-9ec7f16d l
 Serveur/Socle/Editions/ListeCreancesContestees.cs	DEMANDE_EDITION	2	plan-9ec7f16d lot 12	
 Serveur/Socle/Editions/ListeCreancesContestees.cs	PARAMETRE_EDITION	1	plan-9ec7f16d lot 12	
 Serveur/Socle/Editions/ListeDepotsPc.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 12	
-Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.Lot.cs	EDI_IM_TARIF	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/EcrivainInscriptionsMasse.cs	EDI_IM_MOTIF_REJET	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_CREANCIER	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/InscriptionsMasseV2.cs	EDI_IM_MOTIF_REJET	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_CREANCIER	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_DEBITEUR	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_INSCRIPTION	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_LOT	1	plan-9ec7f16d lot 11	les inscriptions en masse
-Serveur/Socle/EcransGeneres/LecteurInscriptionsMasse.cs	EDI_IM_MOTIF_REJET	1	plan-9ec7f16d lot 11	les inscriptions en masse
 Serveur/Socle/Echanges/DematActes.cs	DEMAT_DAS	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/DematActes.cs	DEMAT_MAJFO	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/DematActes.cs	TYPE_PJ_CREFO	1	lot 15 du plan-9ec7f16d	
@@ -299,23 +270,11 @@ Serveur/Socle/Echanges/AvocatsAcceptation.cs	VIDIGED_PARAMETRAGE	1	lot 29	plan-9
 Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	DEMANDE_EDITION	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	GED_RIG	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	VIDIGED_INDEX	1	lot 29	plan-9ec7f16d lot 29
-Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	DEBITEUR_TRANSCOD_NUMDEB	1	plan-30d57fd7 lot 6	écran des surveillances reçues
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_CREFO_PJ	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_DAS	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_DCA	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_LIASSE_CFE	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
-Serveur/Socle/Echanges/InscriptionsRecues.cs	EDI_IM_CREANCIER	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
-Serveur/Socle/Echanges/InscriptionsRecues.cs	EDI_IM_DEBITEUR	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
-Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	EDI_IM_INSCRIPTION	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
-Serveur/Socle/Echanges/InscriptionsRecues.cs	EDI_IM_INSCRIPTION	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
-Serveur/Socle/Echanges/InscriptionsRecues.cs	EDI_IM_LOT	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
-Serveur/Socle/Echanges/InscriptionsRecues.cs	EDI_IM_ORIGINE	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
-Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	EDI_IS_CATALOGUE	1	plan-30d57fd7 lot 6	écran des surveillances reçues
-Serveur/Socle/Echanges/InscriptionsRecues.cs	EDI_IS_DEBITEUR	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
-Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	EDI_IS_DEBITEUR	1	plan-30d57fd7 lot 6	écran des surveillances reçues
-Serveur/Socle/Echanges/InscriptionsRecues.cs	EDI_IS_LOT	1	plan-30d57fd7 lot 6	inscriptions et surveillances reçues par fichier
-Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	EDI_IS_LOT	1	plan-30d57fd7 lot 6	écran des surveillances reçues
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	GED_RIG	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	TYPE_PJ_CREFO	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
@@ -323,7 +282,6 @@ Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_CT	1	plan-30d57fd7 lo
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_FICHIERS	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_NOTIF_CT_FICHIERS	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	PASSAGE_CFE_GED_ANNEXES	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
-Serveur/Socle/EcransGeneres/SurveillancesRecues.cs	EDI_IS_MOTIF_REJET	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
 Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	DEMANDE_EDITION	1	lot 32 du plan-9ec7f16d	
 Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	DIVERGENCE_DEMAT	1	lot 32 du plan-9ec7f16d	
 Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	PARAMETRE_EDITION	1	lot 32 du plan-9ec7f16d	
@@ -353,9 +311,6 @@ Serveur/Socle/Echanges/CasierDossierNumerique.cs	PASSAGE_CFE_GED_ANNEXES	1	lot 4
 Serveur/Socle/EcransMain/SortiePieces.cs	GROUPE_IMPRESSION	1	70c88e95	conv-3132
 Serveur/Socle/EcransMain/SortiePieces.cs	IMPRIMANTE_EDITION	1	70c88e95	conv-3132
 Serveur/Socle/Echanges/ObservatoireActivite.cs	CNG_REQUETES	1	plan-30d57fd7 lot 17	observatoire statistique : les requêtes du greffe
-Serveur/Socle/Echanges/ReponseSurveillances.cs	EDI_IS_DEBITEUR	1	plan-30d57fd7 lot 17	réponse aux organismes de surveillance
-Serveur/Socle/Echanges/ReponseSurveillances.cs	EDI_IS_LOT	1	plan-30d57fd7 lot 17	réponse aux organismes de surveillance
-Serveur/Socle/EcransGeneres/EcrivainSuppressionInscription.cs	EDI_IM_INSCRIPTION	1	5125d6f5	plan-502d009e lot 5 : suppression d'une inscription reçue par fichier
 Serveur/Socle/Editions/FluxEtatEndettement.cs	DEMANDE_EDITION	1	a7297208	etat d'endettement (plan-502d009e) : lignes d'edition, articles et factures de la demande
 Serveur/Socle/Editions/FluxEtatEndettement.cs	INFO_DESTINATAIRE	1	a7297208	etat d'endettement (plan-502d009e) : lignes d'edition, articles et factures de la demande
 Serveur/Socle/Editions/FluxEtatEndettement.cs	LIGNE_EDITION	1	a7297208	etat d'endettement (plan-502d009e) : lignes d'edition, articles et factures de la demande

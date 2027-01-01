@@ -33,7 +33,7 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
     internal static string EtatEcran(string etat) => etat switch { "A" => "AFaire", "T" => "EnCours", "V" => "Validee", "F" => "Facture", _ => "Emis" };
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
-        => ListeAsync(baseGreffe, "l.IMLOT_ETAT_TRAITEMENT IN ('A', 'T', 'V')", plafond, ct);
+        => ListeAsync(baseGreffe, "l.Etat IN ('A', 'T', 'V')", plafond, ct);
 
     public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
@@ -46,42 +46,42 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
             parametres.Add(new SqlParameter(nom, lire(valeur)));
         }
         // Plusieurs numeros colles : separes par « ; » dans RIG v2, ici aussi par une virgule ou un espace.
-        Si(recherche.Critere(CritereLot), "l.IMLOT_NUMERO_EDI IN (SELECT value FROM OPENJSON(@lots))", "@lots",
+        Si(recherche.Critere(CritereLot), "l.NumeroEdi IN (SELECT value FROM OPENJSON(@lots))", "@lots",
             v => System.Text.Json.JsonSerializer.Serialize(v.ToUpperInvariant().Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries)));
-        const string dansLot = "EXISTS (SELECT 1 FROM v2.EDI_IM_INSCRIPTION AS i LEFT JOIN v2.EDI_IM_DEBITEUR AS d ON d.IMDEB_ID_IMINS = i.IMINS_ID_IMINS WHERE i.IMINS_ID_IMLOT = l.IMLOT_ID_IMLOT AND ";
-        Si(recherche.Critere(CritereInscription), dansLot + "@inscription IN (i.IMINS_NUM_INSCRIPTION, i.IMINS_NUMERO_EDI))", "@inscription", v => v);
-        Si(recherche.Critere(CritereSiren), dansLot + "d.IMDEB_NUM_SIREN = @siren)", "@siren", v => v.Replace(" ", "", StringComparison.Ordinal));
-        Si(recherche.Critere(CritereDepuis), "l.IMLOT_DATE_ARRIVEE >= @depuis", "@depuis", v => CreationV2.Date(v) ?? DateTime.MaxValue);
-        Si(recherche.Critere(CritereJusqua), "l.IMLOT_DATE_ARRIVEE <= @jusqua", "@jusqua", v => CreationV2.Date(v) ?? new DateTime(1753, 1, 1));
-        Si(recherche.Critere(CritereEtat), "l.IMLOT_ETAT_TRAITEMENT = @etat", "@etat", v => new[] { "A", "T", "V", "F", "E" }.FirstOrDefault(e => LibelleEtat(e) == v) ?? "");
-        Si(string.IsNullOrWhiteSpace(recherche.Texte) ? null : recherche.Texte, $"(l.IMLOT_NUMERO_EDI LIKE @texte OR c.IMCRN_NOM LIKE @texte OR {FactureDuLot} LIKE @texte OR " + dansLot +
-            "(i.IMINS_NUM_INSCRIPTION LIKE @texte OR i.IMINS_NUMERO_EDI LIKE @texte OR d.IMDEB_DENOMINATION LIKE @texte OR d.IMDEB_DESIGNATION LIKE @texte OR d.IMDEB_NUM_SIREN LIKE @texte)))",
+        const string dansLot = "EXISTS (SELECT 1 FROM edi.InscriptionRecue AS i LEFT JOIN edi.DebiteurRecu AS d ON d.IdInscriptionRecue = i.Id WHERE i.IdLotInscription = l.Id AND ";
+        Si(recherche.Critere(CritereInscription), dansLot + "@inscription IN (i.NumeroInscription, i.NumeroEdi))", "@inscription", v => v);
+        Si(recherche.Critere(CritereSiren), dansLot + "d.Siren = @siren)", "@siren", v => v.Replace(" ", "", StringComparison.Ordinal));
+        Si(recherche.Critere(CritereDepuis), "l.RecuLe >= @depuis", "@depuis", v => CreationV2.Date(v) ?? DateTime.MaxValue);
+        Si(recherche.Critere(CritereJusqua), "l.RecuLe <= @jusqua", "@jusqua", v => CreationV2.Date(v) ?? new DateTime(1753, 1, 1));
+        Si(recherche.Critere(CritereEtat), "l.Etat = @etat", "@etat", v => new[] { "A", "T", "V", "F", "E" }.FirstOrDefault(e => LibelleEtat(e) == v) ?? "");
+        Si(string.IsNullOrWhiteSpace(recherche.Texte) ? null : recherche.Texte, $"(l.NumeroEdi LIKE @texte OR c.Nom LIKE @texte OR {FactureDuLot} LIKE @texte OR " + dansLot +
+            "(i.NumeroInscription LIKE @texte OR i.NumeroEdi LIKE @texte OR d.Denomination LIKE @texte OR d.Designation LIKE @texte OR d.Siren LIKE @texte)))",
             "@texte", FormeLigne.Contient);
         return conditions.Count == 0 ? LireAsync(baseGreffe, aujourdhui, plafond, ct) : ListeAsync(baseGreffe, string.Join(" AND ", conditions), plafond, ct, [.. parametres]);
     }
 
     private static Task<LignesLues> ListeAsync(SqlConnection baseGreffe, string filtre, int plafond, CancellationToken ct, params SqlParameter[] parametres)
         => LectureEcran.LireAsync(baseGreffe, $"""
-            SELECT x.*, u.Login FROM (SELECT TOP (@plafond) l.IMLOT_ID_IMLOT, l.IMLOT_NUMERO_EDI, l.IMLOT_ETAT_TRAITEMENT, l.IMLOT_DATE_ARRIVEE, {FactureDuLot} AS IMLOT_NUMERO_FACTURE, l.IMLOT_ID_UTLST, c.IMCRN_CIVILITE, c.IMCRN_NOM,
-                COUNT(*) OVER () AS Total, ROW_NUMBER() OVER (ORDER BY {OrdreLots}) AS Rang FROM v2.EDI_IM_LOT AS l LEFT JOIN v2.EDI_IM_CREANCIER AS c ON c.IMCRN_ID_IMCRN = l.IMLOT_ID_IMCRN
+            SELECT x.*, u.Login FROM (SELECT TOP (@plafond) l.Id, l.NumeroEdi, l.Etat, l.RecuLe, {FactureDuLot} AS NumeroFacture, l.IdCompte, c.Civilite, c.Nom,
+                COUNT(*) OVER () AS Total, ROW_NUMBER() OVER (ORDER BY {OrdreLots}) AS Rang FROM edi.LotInscription AS l LEFT JOIN edi.CreancierEmetteur AS c ON c.Id = l.IdCreancierEmetteur
                 WHERE {filtre} ORDER BY {OrdreLots}) AS y
-            CROSS APPLY (SELECT y.*, n.* FROM (SELECT SUM(CASE WHEN i.IMINS_ETAT_TRAITEMENT = 'A' THEN 1 ELSE 0 END) AS EnAttente, SUM(CASE WHEN i.IMINS_ETAT_TRAITEMENT = 'V' THEN 1 ELSE 0 END) AS Acceptees,
-                SUM(CASE WHEN i.IMINS_ETAT_TRAITEMENT = 'N' THEN 1 ELSE 0 END) AS Rejetees, MAX(t.Libelle) AS LibelleType, MAX(i.IMINS_TYPE_INSCRIPTION) AS CodeType, COUNT(DISTINCT i.IMINS_TYPE_INSCRIPTION) AS Types
-                FROM v2.EDI_IM_INSCRIPTION AS i LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.IMINS_TYPE_INSCRIPTION WHERE i.IMINS_ID_IMLOT = y.IMLOT_ID_IMLOT) AS n) AS x
-            OUTER APPLY (SELECT TOP (1) CompteWindows AS Login FROM soc.Compte WHERE IdV2 = x.IMLOT_ID_UTLST ORDER BY Id) AS u ORDER BY x.Rang
+            CROSS APPLY (SELECT y.*, n.* FROM (SELECT SUM(CASE WHEN i.Etat = 'A' THEN 1 ELSE 0 END) AS EnAttente, SUM(CASE WHEN i.Etat = 'V' THEN 1 ELSE 0 END) AS Acceptees,
+                SUM(CASE WHEN i.Etat = 'N' THEN 1 ELSE 0 END) AS Rejetees, MAX(t.Libelle) AS LibelleType, MAX(i.TypeSurete) AS CodeType, COUNT(DISTINCT i.TypeSurete) AS Types
+                FROM edi.InscriptionRecue AS i LEFT JOIN rcs.TypeSurete AS t ON t.Code = i.TypeSurete WHERE i.IdLotInscription = y.Id) AS n) AS x
+            OUTER APPLY (SELECT TOP (1) CompteWindows AS Login FROM soc.Compte WHERE Id = x.IdCompte) AS u ORDER BY x.Rang
             """, r =>
         {
-            var etat = FormeLigne.Texte(r, "IMLOT_ETAT_TRAITEMENT").Trim();
+            var etat = FormeLigne.Texte(r, "Etat").Trim();
             string N(string colonne) => r[colonne] is DBNull ? "0" : Convert.ToString(r[colonne], CultureInfo.InvariantCulture)!;
             static string Accord(string nombre, string mot) => $"{nombre} {mot}{(nombre is "0" or "1" ? "" : "s")}";
-            var (numero, facture) = (FormeLigne.Texte(r, "IMLOT_NUMERO_EDI"), FormeLigne.Texte(r, "IMLOT_NUMERO_FACTURE").Trim());
-            var creancier = AvecCivilite(FormeLigne.Texte(r, "IMCRN_CIVILITE").Trim(), FormeLigne.Texte(r, "IMCRN_NOM"));
+            var (numero, facture) = (FormeLigne.Texte(r, "NumeroEdi"), FormeLigne.Texte(r, "NumeroFacture").Trim());
+            var creancier = AvecCivilite(FormeLigne.Texte(r, "Civilite").Trim(), FormeLigne.Texte(r, "Nom"));
             var type = r["Types"] is int and > 1 ? "Plusieurs types" : LecteurRechercheInscriptions.Clair(FormeLigne.Texte(r, "LibelleType").Trim(), FormeLigne.Texte(r, "CodeType"));
-            var arrive = FormeLigne.DateDe(r, "IMLOT_DATE_ARRIVEE");
+            var arrive = FormeLigne.DateDe(r, "RecuLe");
             return new LigneLue(FormeLigne.Joindre(numero, creancier), FormeLigne.Joindre(FormeLigne.Date(arrive), type, $"{N("EnAttente")} à traiter", Accord(N("Acceptees"), "acceptée"),
                 Accord(N("Rejetees"), "rejetée"), facture.Length > 0 ? $"facture {facture}" : null), Groupe, EtatEcran(etat), [])
             {
-                Id = PrefixeLot + Convert.ToString(r["IMLOT_ID_IMLOT"], CultureInfo.InvariantCulture),
+                Id = PrefixeLot + Convert.ToString(r["Id"], CultureInfo.InvariantCulture),
                 Valeurs = [numero, creancier, FormeLigne.DateFiche(arrive), type, N("EnAttente"), N("Acceptees"), N("Rejetees"), facture, FormeLigne.Texte(r, "Login")],
                 Filtres = new Dictionary<string, string> { [LigneLue.NatureFiltre] = type, [CritereEtat] = LibelleEtat(etat) },
             };
@@ -129,7 +129,7 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
         var d = i.Premier;
         var fige = lot.Fige;
         ChampFiche S(string libelle, string? valeur) => new(libelle, valeur ?? "") { Modifiable = !fige };
-        var retenue = i.Etat == "V" && d is { EntrepriseConnue: true, IdEntreprise: { } e } ? "E" + e.ToString(CultureInfo.InvariantCulture) : "";
+        var retenue = i.Etat == "V" && d is { IdEntreprise: { } e } ? "E" + e.ToString(CultureInfo.InvariantCulture) : "";
         var trouvees = fige || d is null ? [] : await EntreprisesAsync(cn, d, cherche, ct);
         var lignes = trouvees.Select(x => new[]
         {
@@ -168,7 +168,7 @@ internal sealed class LecteurInscriptionsMasse : IRechercheEcran, IFicheEcran
             ]),
             new SectionFiche(SectionListes,
             [
-                new("Motifs de rejet", "") { Colonnes = ["Motif"], Lignes = await CodesAsync(cn, "SELECT CONCAT(CONVERT(varchar(18), IMREJ_VALEUR), ' · ', RTRIM(IMREJ_LIBELLE)) FROM v2.EDI_IM_MOTIF_REJET ORDER BY IMREJ_VALEUR", ct) },
+                new("Motifs de rejet", "") { Colonnes = ["Motif"], Lignes = await CodesAsync(cn, "SELECT CONCAT(Code, ' · ', RTRIM(Libelle)) FROM edi.MotifRejetInscription ORDER BY Code", ct) },
                 new("Civilités", "") { Colonnes = ["Civilité"], Lignes = await CodesAsync(cn, "SELECT Code FROM ref.Civilite WHERE Code <> 'ND' ORDER BY Code", ct) },
             ]),
         ]) { LectureSeule = fige, Motif = fige ? $"lot {LibelleEtat(lot.Etat).ToLowerInvariant()}" : null };

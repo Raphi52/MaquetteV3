@@ -172,46 +172,43 @@ internal sealed partial class FluxInscriptions
         var source = e.EntiteSource == "IM_INSCR" ? e.IdSource
             : (await FluxModelesHtml.DossierDemandeAsync(cn, e.IdDemande, ct)).GetValueOrDefault(DemandesRcs.InscriptionRecue)?.FirstOrDefault();
         if (!int.TryParse(source, CultureInfo.InvariantCulture, out var id)
-            || await x.UneAsync("SELECT * FROM v2.EDI_IM_INSCRIPTION WHERE IMINS_ID_IMINS = @p", id) is not { } i) return null;
+            || await x.UneAsync("SELECT * FROM edi.InscriptionRecue WHERE Id = @p", id) is not { } i) return null;
         var cle = id.ToString(CultureInfo.InvariantCulture);
         x._flux.Etape("inscription");
         var etape = x._flux.Etape("inscription IM");
-        var rejet = await x.UneAsync("SELECT * FROM v2.EDI_IM_MOTIF_REJET WHERE IMREJ_VALEUR = TRY_CONVERT(numeric(18, 0), @p)", i.T("IMINS_MOTIF_REJET"));
-        etape.Operation("inscription IM").Ult("3E - EDI_IM_INSCRIPTION", cle).Ult("num EDI", i.T("IMINS_NUMERO_EDI"))
-            .Ult("type inscription", (await x.TypeAsync(i.T("IMINS_TYPE_INSCRIPTION")))?.T("LibelleDeveloppe"))
-            .Ult("num inscription", i.T("IMINS_NUM_INSCRIPTION")).Ult("date inscription", i.DOuVide("IMINS_DATE_INSCRIPTION"))
-            .Ult("références", i.T("IMINS_REFERENCE_CONTRAT") is { Length: > 0 } r ? "références : " + r : "").Ult("code motif rejet", i.T("IMINS_MOTIF_REJET"))
-            .Ult("3E3 - EDI_IM_MOTIF_REJET", rejet?.T("IMREJ_VALEUR").Trim()).Ult("libellé motif rejet", rejet?.T("IMREJ_LIBELLE"));
-        Description(etape, "description du bien IM", "3E - EDI_IM_INSCRIPTION", cle, i.T("IMINS_DESCRIPTION_BIEN"));
-        if (i.T("IMINS_TEXTE_COMMENTAIRE") is { Length: > 0 } commentaire)
-            etape.Operation("commentaire IM").Ult("3E - EDI_IM_INSCRIPTION", cle).Ult("publiable/non publiable", i.B("IMINS_COMMENTAIRE_PUBLIABLE") ? "publiable" : "non publiable")
-                .Ult("texte commentaire", commentaire).Ult("date commentaire", i.DOuVide("IMINS_DATE_COMMENTAIRE")).Ult("opé cond si texte comm vide", commentaire);
-        Montant(etape, "montant garanti IM", "3E - EDI_IM_INSCRIPTION", cle, i, "IMINS_");
-        if (await x.UneAsync("SELECT * FROM v2.EDI_IM_LOT WHERE IMLOT_ID_IMLOT = @p", i.N("IMINS_ID_IMLOT")) is { } lot)
+        var rejet = await x.UneAsync("SELECT * FROM edi.MotifRejetInscription WHERE Code = @p", i.T("MotifRejet"));
+        etape.Operation("inscription IM").Ult("3E - EDI_IM_INSCRIPTION", cle).Ult("num EDI", i.T("NumeroEdi"))
+            .Ult("type inscription", (await x.TypeAsync(i.T("TypeSurete")))?.T("LibelleDeveloppe"))
+            .Ult("num inscription", i.T("NumeroInscription")).Ult("date inscription", i.DOuVide("DateInscription"))
+            .Ult("références", i.T("ReferenceContrat") is { Length: > 0 } r ? "références : " + r : "").Ult("code motif rejet", i.T("MotifRejet"))
+            .Ult("3E3 - EDI_IM_MOTIF_REJET", rejet?.T("Code").Trim()).Ult("libellé motif rejet", rejet?.T("Libelle"));
+        Description(etape, "description du bien IM", "3E - EDI_IM_INSCRIPTION", cle, i.T("DescriptionBien"));
+        if (i.T("TexteCommentaire") is { Length: > 0 } commentaire)
+            etape.Operation("commentaire IM").Ult("3E - EDI_IM_INSCRIPTION", cle).Ult("publiable/non publiable", i.B("EstCommentairePubliable") ? "publiable" : "non publiable")
+                .Ult("texte commentaire", commentaire).Ult("date commentaire", i.DOuVide("DateCommentaire")).Ult("opé cond si texte comm vide", commentaire);
+        Montant(etape, "montant garanti IM", "3E - EDI_IM_INSCRIPTION", cle, i, "MontantTotal", "Monnaie");
+        if (await x.UneAsync("SELECT * FROM edi.LotInscription WHERE Id = @p", i.N("IdLotInscription")) is { } lot)
         {
-            etape.Operation("lot IM").Ult("3E1 - EDI_IM_LOT", lot.T("IMLOT_ID_IMLOT")).Ult("date arrivée", lot.DOuVide("IMLOT_DATE_ARRIVEE"))
-                .Ult("num EDI", lot.T("IMLOT_NUMERO_EDI")).Ult("num facture", lot.T("IMLOT_NUMERO_FACTURE"));
-            if (await x.UneAsync("SELECT * FROM v2.EDI_IM_CREANCIER WHERE IMCRN_ID_IMCRN = @p", lot.N("IMLOT_ID_IMCRN")) is { } creancier)
-                etape.Operation("créancier IM").Ult("3E11 - EDI_IM_CREANCIER", creancier.T("IMCRN_ID_IMCRN")).Ult("civilité", await x.CiviliteDeveloppeeAsync(creancier.T("IMCRN_CIVILITE")))
-                    .Ult("nom", creancier.T("IMCRN_NOM")).Ult("adresse", await x.AdresseAsync(creancier["IMCRN_ID_ADRBS"], "\r\n"));
+            etape.Operation("lot IM").Ult("3E1 - EDI_IM_LOT", lot.T("Id")).Ult("date arrivée", lot.DOuVide("RecuLe"))
+                .Ult("num EDI", lot.T("NumeroEdi")).Ult("num facture", lot.T("NumeroFacture"));
+            if (await x.UneAsync("SELECT * FROM edi.CreancierEmetteur WHERE Id = @p", lot.N("IdCreancierEmetteur")) is { } creancier)
+                etape.Operation("créancier IM").Ult("3E11 - EDI_IM_CREANCIER", creancier.T("Id")).Ult("civilité", await x.CiviliteDeveloppeeAsync(creancier.T("Civilite")))
+                    .Ult("nom", creancier.T("Nom")).Ult("adresse", await x.AdresseAsync(creancier["IdAdresse"], "\r\n"));
         }
-        foreach (var d in await x.LignesAsync("SELECT * FROM v2.EDI_IM_DEBITEUR WHERE IMDEB_ID_IMINS = @p ORDER BY IMDEB_NUM_ORDRE, IMDEB_ID_IMDEB", id))
-            etape.Operation("débiteur IM").Ult("3E11 - EDI_IM_ DEBITEUR", d.T("IMDEB_ID_IMDEB")).Ult("civilité", await x.CiviliteDeveloppeeAsync(d.T("IMDEB_CIVILITE")))
-                .Ult("désignation", d.T("IMDEB_DESIGNATION")).Ult("dénomination", d.T("IMDEB_DENOMINATION")).Ult("adresse", await x.AdresseAsync(d["IMDEB_ID_ADRBS"], "\r\n"))
-                .Ult("forme juridique", d.T("IMDEB_LIBELLE_FORME_JURI")).Ult("siren", d.T("IMDEB_NUM_SIREN"));
+        foreach (var d in await x.LignesAsync("SELECT * FROM edi.DebiteurRecu WHERE IdInscriptionRecue = @p ORDER BY Ordre, Id", id))
+            etape.Operation("débiteur IM").Ult("3E11 - EDI_IM_ DEBITEUR", d.T("Id")).Ult("civilité", await x.CiviliteDeveloppeeAsync(d.T("Civilite")))
+                .Ult("désignation", d.T("Designation")).Ult("dénomination", d.T("Denomination")).Ult("adresse", await x.AdresseAsync(d["IdAdresse"], "\r\n"))
+                .Ult("forme juridique", d.T("LibelleFormeJuridique")).Ult("siren", d.T("Siren"));
 
         var origine = x._flux.Etape("inscription IM origine");
-        if (await x.UneAsync("SELECT TOP (1) * FROM v2.EDI_IM_ORIGINE WHERE IMORI_ID_IMINS = @p ORDER BY IMORI_ID_IMORI", id) is { } o)
-        {
-            origine.Operation("inscription IM origine").Ult("3E4 - EDI_IM_ORIGINE", cle).Ult("civilité", await x.CiviliteDeveloppeeAsync(o.T("IMORI_CIVILITE")))
-                .Ult("désignation", o.T("IMORI_DESIGNATION")).Ult("dénomination", o.T("IMORI_DENOMINATION")).Ult("adresse", await x.AdresseAsync(o["IMORI_ID_ADRBS"], "\r\n"))
-                .Ult("siren", o.T("IMORI_NUM_SIREN"));
-            Description(origine, "description du bien IM origine", "3E4 - EDI_IM_ORIGINE", cle, o.T("IMORI_DESCRIPTION_BIEN"));
-            Montant(origine, "montant garanti IM origine", "3E4 - EDI_IM_ORIGINE", cle, o, "IMORI_");
-            if (!o.Vide("IMORI_DATE_EXPIRATION") && i.T("IMINS_TYPE_INSCRIPTION").Trim() == "R")
-                origine.Operation("date expiration IM origine").Ult("3E - EDI_IM_INSCRIPTION", cle).Ult("type inscription", i.T("IMINS_TYPE_INSCRIPTION"))
-                    .Ult("3E4 - EDI_IM_ORIGINE", cle).Ult("date expiration", o.D("IMORI_DATE_EXPIRATION")).Ult("opé cond si date vide ou type <> R", o.D("IMORI_DATE_EXPIRATION"));
-        }
+        origine.Operation("inscription IM origine").Ult("3E4 - EDI_IM_ORIGINE", cle).Ult("civilité", await x.CiviliteDeveloppeeAsync(i.T("CiviliteRecue")))
+            .Ult("désignation", i.T("DesignationRecue")).Ult("dénomination", i.T("DenominationRecue")).Ult("adresse", await x.AdresseAsync(i["IdAdresseRecue"], "\r\n"))
+            .Ult("siren", i.T("SirenRecu"));
+        Description(origine, "description du bien IM origine", "3E4 - EDI_IM_ORIGINE", cle, i.T("DescriptionRecue"));
+        Montant(origine, "montant garanti IM origine", "3E4 - EDI_IM_ORIGINE", cle, i, "MontantRecu", "MonnaieRecue");
+        if (!i.Vide("DateExpirationRecue") && i.T("TypeSurete").Trim() == "R")
+            origine.Operation("date expiration IM origine").Ult("3E - EDI_IM_INSCRIPTION", cle).Ult("type inscription", i.T("TypeSurete"))
+                .Ult("3E4 - EDI_IM_ORIGINE", cle).Ult("date expiration", i.D("DateExpirationRecue")).Ult("opé cond si date vide ou type <> R", i.D("DateExpirationRecue"));
         x._flux.Etape("Commit Transaction").Operation("Commit Transaction").Ult("Commit Transaction", "");
         foreach (XmlAttribute a in x._flux.Document.SelectNodes("//ULT/@VALEUR")!.Cast<XmlAttribute>())
             a.Value = a.Value.Replace("\r", ";cr;", StringComparison.Ordinal).Replace("\n", ";lf;", StringComparison.Ordinal);
@@ -222,11 +219,11 @@ internal sealed partial class FluxInscriptions
             if (texte.Length > 0) etape.Operation(operation).Ult(sequenceur, cle).Ult("description du bien", texte).Ult("opé cond si description vide", texte);
         }
 
-        static void Montant(FluxXml.Noeud etape, string operation, string sequenceur, string cle, Ligne l, string prefixe)
+        static void Montant(FluxXml.Noeud etape, string operation, string sequenceur, string cle, Ligne l, string total, string monnaie)
         {
-            if (l.Vide(prefixe + "MONTANT_TOTAL")) return;
-            var montant = l.Nombre(prefixe + "MONTANT_TOTAL", "0.####");
-            etape.Operation(operation).Ult(sequenceur, cle).Ult("montant total", montant).Ult("monnaie", l.T(prefixe + "MONNAIE")).Ult("opé cond si montant vide", montant);
+            if (l.Vide(total)) return;
+            var montant = l.Nombre(total, "0.####");
+            etape.Operation(operation).Ult(sequenceur, cle).Ult("montant total", montant).Ult("monnaie", l.T(monnaie)).Ult("opé cond si montant vide", montant);
         }
     }
 
