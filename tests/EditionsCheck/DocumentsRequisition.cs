@@ -192,7 +192,7 @@ internal static partial class Programme
             ("BODACC", $"BDCCR_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
-            await RecopierAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", cn, "v2." + table);
+            await RecopierAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", cn, table switch { "JOURNAL_ANNONCES" => "edi.JournalAnnonces", "BODACC" => "edi.Annonce", "BODACC_RCS_XML" => "edi.AnnonceContenu", _ => "v2." + table });
         await RecopierAsync(v2, "SELECT FACTU_NUMERO_FACTURE AS NumeroFacture, FACTU_NUM_DEMANDE AS NumeroDemande, FACTU_ID_CLIEN AS IdClient, FACTU_REFERENCES_CLIENT AS ReferenceClient FROM dbo.FACTURE "
                               + $"WHERE FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}))", cn, "fac.Facture");
         await RecopierDemandesAsync(v2, cn, $"DMND_ID_DMND IN ({demandes})");
