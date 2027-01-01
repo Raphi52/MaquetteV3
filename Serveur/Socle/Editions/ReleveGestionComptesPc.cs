@@ -173,7 +173,8 @@ internal static class ReleveGestionComptesPc
         if (y + 82 > Bas) { Page(); y = 42; }
         doc.Bande(14, y, 558, 13, XColor.FromArgb(255, 255, 128), 1.5);
         decimal[] totaux = [releve.Lignes.Sum(l => l.Ht ?? 0), releve.Lignes.Sum(l => l.Tva ?? 0), releve.Lignes.Sum(l => l.Bodacc ?? 0), releve.Lignes.Sum(l => l.Inpi ?? 0), releve.Lignes.Sum(l => l.Autre ?? 0), debits, credits];
-        for (var n = 0; n < totaux.Length; n++) doc.TexteADroite(Droites[n], y + 3, DocumentPdf.Montant(totaux[n]), petitGras, XColors.Blue);
+        // fix-ok: RIG v2 laisse vide le total « Crédit » d'un compte sans encaissement (4 relevés sur 4, 01/01/2027) ; les autres totaux nuls s'impriment « 0,00 ».
+        for (var n = 0; n < totaux.Length; n++) if (n < totaux.Length - 1 || credits != 0) doc.TexteADroite(Droites[n], y + 3, DocumentPdf.Montant(totaux[n]), petitGras, XColors.Blue);
         y += 25;
         foreach (var (libelle, montant, unite, saut) in new[] { ("Total des factures", debits, "TTC", 14.5), ("Total des provisions", credits, "TTC", 16.0), ("Solde", solde, "€", 18.5) })
         {
