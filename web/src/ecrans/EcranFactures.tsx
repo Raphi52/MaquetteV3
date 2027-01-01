@@ -658,17 +658,23 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
           </div>
         )}
         {affaireNeuve && (
-          <div className="rig-lm-fiche__champs" role="group" aria-label="Nouvelle facture" style={{ padding: '0 var(--rig-esp-3)', display: 'grid', gap: 'var(--rig-esp-3)' }}>
-            <ChoixClient libelle="Client à facturer" abrege={nouveauClient} changer={(v) => saisir('nouveauClient', v, '')} />
-            <ChoixArticles texte={nouveauxArticles} changer={(v) => saisir('nouveauxArticles', v, '')} />
-            <div className="rig-criteres__actions">
-              <label><input type="checkbox" checked={imprimer} onChange={(e) => saisir('sansImpression', !e.target.checked, false)} /> Imprimer la facture</label>{' '}
-              <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || nouveauClient === '' || nouveauxArticles.trim() === ''}
-                      title={nouveauClient === '' ? 'Choisissez le client à facturer.' : nouveauxArticles.trim() === '' ? 'Ajoutez au moins un article.' : undefined}
-                      onClick={() => { void creerFacture() }}>
-                Créer la facture
-              </button>
-            </div>
+          <div className="rig-criteres__bloc" style={{ padding: '0 var(--rig-esp-3)' }}>
+            <Mosaique>
+              <Bloc titre="Nouvelle facture" teinte="bleu" sujet="Facture" large>
+                <div style={{ display: 'grid', gap: 'var(--rig-esp-3)' }}>
+                  <ChoixClient libelle="Client à facturer" abrege={nouveauClient} changer={(v) => saisir('nouveauClient', v, '')} />
+                  <ChoixArticles texte={nouveauxArticles} changer={(v) => saisir('nouveauxArticles', v, '')} />
+                  <div className="rig-criteres__actions">
+                    <label><input type="checkbox" checked={imprimer} onChange={(e) => saisir('sansImpression', !e.target.checked, false)} /> Imprimer la facture</label>{' '}
+                    <button type="button" className="rig-bouton rig-bouton--fort" disabled={envoi || nouveauClient === '' || nouveauxArticles.trim() === ''}
+                            title={nouveauClient === '' ? 'Choisissez le client à facturer.' : nouveauxArticles.trim() === '' ? 'Ajoutez au moins un article.' : undefined}
+                            onClick={() => { void creerFacture() }}>
+                      Créer la facture
+                    </button>
+                  </div>
+                </div>
+              </Bloc>
+            </Mosaique>
           </div>
         )}
         <Annonce texte={annonce} />

@@ -77,6 +77,7 @@ const CHAMPS_LIBRES: Record<string, string> = {
   'Modales.vue.destinataire': 'gardé sous AFFAIRE_COURRIER (« Écrire un courrier ») ou AFFAIRE_MAIL (« Envoyer par mail »)',
   'Modales.vue.message': '« Envoyer par mail », gardé sous AFFAIRE_MAIL',
   'Modales.vue.elements.coche': 'les cases du courrier vide, gardées avec « Écrire un courrier » sous AFFAIRE_COURRIER (champ « sans », Pont/PlanTravailActions.cs)',
+  'Modales.vue.aussi.coche': 'les courriers à éditer en même temps, gardés avec « Écrire un courrier » sous AFFAIRE_COURRIER (champ « avec », Pont/PlanTravailActions.cs)',
   'Modales.vue.imprimante': 'l’imprimante choisie est retenue aussitôt pour l’agent (AccueilEtat.MemoriserImprimante)',
   ...chacun('Modales', 'vue.file vue.papier vue.exemplaires', 'le réglage d’UNE impression, choisi juste avant de la lancer : pas gardé'),
   ...chacun('SortiePieces', 'v.destinataires v.modele v.sujet v.corps', '« Envoyer par mail » une pièce d’un dossier du greffe, tenu par le C# (Pont/DossierDuGreffeSortie.cs) et gardé sous AFFAIRE_ENVOI_PIECES'),
