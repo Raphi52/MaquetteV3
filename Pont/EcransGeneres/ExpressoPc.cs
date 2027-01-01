@@ -325,12 +325,16 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
             Code = "PROC_RELCPTEPC", Titre = "Gestion des comptes PC", Sujet = "comptes PC",
             Forme = FormeEcran.File,
             Recherche = "Rechercher un compte PC, une PC, un nom…",
-            Criteres = ["Du compte", "Au compte", "Etat", "Tiers payeur", "Solde de", "Solde à", "Date d'arrêté", "N° Siren"],
+            Criteres = ["Du compte", "Au compte", "Etat", "Tiers payeur", "Solde de", "Solde à", "Date d'arrêté", "N° Siren", "Périmètre", "État de la procédure", "Type de PC",
+                        "Code de clôture", "Procédure du", "Procédure au", "Impécunieuses seulement"],
             Valider = "Visualiser",
-            Gestes = ["Visualiser", "Mettre en sommeil", "Passer toutes les écritures à", "Perte/Profit", "Appliquer provision", "Provisionner",
+            Gestes = ["Visualiser", "Imprimer la sélection", "Mettre en sommeil", "Passer toutes les écritures à", "Perte/Profit", "Appliquer provision", "Provisionner",
                       "Porter une facture", "Avoir global", "Avoir global hors débours"],
             Parametres = ["Du compte", "Au compte", Champ.Liste("Etat", "Actifs", "Tous", "En sommeil"), "Tiers payeur", Champ.Montant("Solde de"),
-                          Champ.Montant("Solde à"), Champ.Date("Date d'arrêté"), "N° Siren", Champ.Date("Relevé du"), Champ.Case("Un état par tiers payeur"),
+                          Champ.Montant("Solde à"), Champ.Date("Date d'arrêté"), "N° Siren",
+                          Champ.Liste("Périmètre", "Comptes PC", "Préventions"), Champ.Liste("État de la procédure", "Toutes", "Ouverte", "Clôturée", "En attente"),
+                          Champ.Liste("Type de PC", "Tous", "Avec plan", "Sans plan", "RJ", "Sauvegarde", "LJ"), "Code de clôture", Champ.Date("Procédure du"), Champ.Date("Procédure au"),
+                          Champ.Case("Impécunieuses seulement"), Champ.Date("Relevé du"), Champ.Case("Un état par tiers payeur"),
                           Champ.Case("Synthétique"), Champ.Case("Avec lettre d'envoi"),
                           Champ.Liste("Destinataire", "au client", "au mandataire", "au liquidateur", "à l'administrateur", "au CEP"),
                           Champ.Montant("Provision"), "Mode de paiement", Champ.Montant("Montant"), "Payeur", "Banque", "N° de titre", "Code article",
@@ -349,14 +353,15 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
             },
             Rang = 6,
             Etats = EtatsEcran.Trois("À provisionner", "Créditeur", "Soldé"),
-            Groupes = ["Comptes PC"],
+            Groupes = ["Comptes PC", "Préventions"],
             Sections =
             [
                 Marche("Comptes PC", "Les comptes PC qui reçoivent un relevé (actifs par défaut), du compte … au compte, d'un tiers payeur, au solde de … à … : leur PC, leur " +
-                    "payeur par défaut, leur solde (encaissé - facturé) à la date d'arrêté et leur provision à demander. Cochez les comptes à traiter.", true,
+                    "payeur par défaut, leur solde (encaissé - facturé) à la date d'arrêté et leur provision à demander. « Préventions » montre les comptes des préventions. Les dates de procédure portent sur " +
+                    "l'ouverture d'une PC ouverte, sur la clôture d'une PC clôturée. Cochez les comptes à traiter.", true,
                     "Compte", "N° PC", "Payeur", Champ.Montant("Solde"), Champ.Montant("Provision")),
-                Marche("Relevé et actions", "« Visualiser » pose le relevé de compte PC dans la file des éditions (un état par tiers payeur, depuis une date, synthétique, avec " +
-                    "lettre d'envoi). « Mettre en sommeil » : les comptes soldés. « Passer toutes les écritures à » : le tiers payeur saisi (un payeur principal ou " +
+                Marche("Relevé et actions", "« Visualiser » fait un relevé PDF par compte coché (ou un par tiers payeur), depuis une date, détaillé ou synthétique, avec ou sans " +
+                    "lettre d'envoi. « Imprimer la sélection » : le détail chiffré des comptes cochés sur un seul document. « Mettre en sommeil » : les comptes soldés. « Passer toutes les écritures à » : le tiers payeur saisi (un payeur principal ou " +
                     "« DEBITEUR »). « Perte/Profit » solde les comptes par un encaissement de régularisation. « Appliquer provision » : la provision à demander. Sur UN " +
                     "compte : « Provisionner » (un encaissement), « Porter une facture », « Avoir global » (débours compris ou non).", false),
             ],

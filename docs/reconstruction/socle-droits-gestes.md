@@ -254,7 +254,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_REJET` | `REJET` | `RIG\DLL\Processus\PROC_REJET\PROC_REJET.Designer.cs:42` |
 | `PROC_REJETS_BILANS` | `VDCAREJ` | `RIG\DLL\Processus\PROC_REJETS_BILANS\PROC_REJETS_BILANS.designer.cs:55` |
 | `PROC_RELCLI` | `RELCLI` | `RIG\DLL\Processus\PROC_RELCLI\PROC_RELCLI.Designer.cs:70` |
-| `PROC_RELCPTEPC` | `RELCPTEPC` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:796` |
+| `PROC_RELCPTEPC` | `RELCPTEPC`, `GPC`, `GPR` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:796` |
 | `PROC_RELVEBOD` | `RELVEBOD` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:929` |
 | `PROC_REMBANQ` | `REMBANQ` | `RIG\DLL\Processus\PROC_REMBANQ\PROC_REMBANQ.Designer.cs:43` |
 | `PROC_REPRIPM` | `REPRIPM`, `REPRIPM2`, `REPRIPP` | menu V2 (RIG_DEV) |
@@ -277,7 +277,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_XEX` | `XEX` | `RIG\DLL\Processus\PROC_XEX\PROC_XEX.Designer.cs:56` |
 | `PROC_XINS` | `XINS` | `RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95` |
 | `PROC_XXINS` | `XXINS` | `RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68` |
-| `PROC_XXAFF` | `XXAFF`, `XXAFFPR`, `XXPC`, `XXPRV`, `XXMESURE`, `XXSURV`, `XXSDCA` (le geste exige ensuite le sien) | `RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:75` |
-| `PROC_XLIENPC` | `XLIENPC`, `XLIENPR`, `CSDA`, `XXEXE`, `XNUMERO`, `XPARAPH` (le geste exige ensuite le sien) | `RIG\DLL\Processus\PROC_XLIEN\PROC_XLIENPC\PROC_XLIENPC.cs:20` |
+| `PROC_XXAFF` | `XXAFF`, `XXAFFPR`, `XXPC`, `XXPRV`, `XXMESURE`, `XXSURV`, `XXSDCA` (le geste exige ensuite le sien) | `RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:102` |
+| `PROC_XLIENPC` | `XLIENPC`, `XLIENPR`, `CSDA`, `XXEXE`, `XNUMERO`, `XPARAPH` (le geste exige ensuite le sien) | `RIG\DLL\Processus\PROC_XLIEN\PROC_XLIENPC\PROC_XLIENPC.Designer.cs:70` |
 | `PROC_TRA_INS` | `TRA_INS` | menu V2 (RIG_DEV) |
 | `PROC_RENTP` | `RENTP` | menu V2 (RIG_DEV) |

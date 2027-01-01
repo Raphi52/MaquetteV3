@@ -1,0 +1,41 @@
+# « Demandes d'ordonnance au Trésor » (LecteurDemandesTresor, PROC_ORDOTPG, lot 25 du plan-30d57fd7). Données : PROC_PCORDTRESOR.sql et PROC_PCTPG.sql.
+# 1. Un état choisi remplace « en cours et transmises ».
+critere: État de la demande = Annulée
+lignes:
+Demande 26TPG000802 | Annulée · du 01/06/2026 · 1 PC · demandé 15,00 € · reçu 0,00 € · solde -15,00 € | Demandes au Trésor | Rejetee | []
+---
+# 2. Un numéro de demande cherche dans tous les états.
+critere: N° de demande = 26TPG000802
+lignes:
+Demande 26TPG000802 | Annulée · du 01/06/2026 · 1 PC · demandé 15,00 € · reçu 0,00 € · solde -15,00 € | Demandes au Trésor | Rejetee | []
+---
+# 3. Les PC des demandes : une ligne par PC, le montant reçu proposé sur une demande transmise (il se saisit, la ligne ne l'écrit pas).
+critere: Vue = PC des demandes
+lignes:
+PC 2026RJ7402 | BALISE TRANSPORTS · demande 26TPG000801 (transmise) · demandé 50,00 € · reçu 0,00 € · solde PC -50,00 € | PC des demandes | EnCours | []
+---
+# 4. Validée avant la période : rien (jumeau : 5).
+critere: Demande validée = 02/06/2026|
+lignes:
+---
+# 5. Validée dans la période, et montant demandé d'au moins 50.
+critere: Demande validée = 01/06/2026|01/06/2026
+critere: Montant demandé minimum = 50
+lignes:
+Demande 26TPG000801 | Transmise · du 01/06/2026 · 1 PC · demandé 50,00 € · reçu 0,00 € · solde -50,00 € | Demandes au Trésor | EnCours | []
+---
+# 6. « Nouvelle demande » ne montre au départ que les PC clôturées : celles du jeu sont ouvertes (jumeau : 7).
+critere: Vue = Nouvelle demande
+lignes:
+---
+# 7. Ouvertes : 26RJ7404 doit 40,00 au Trésor et a un mandataire en mission. 26RJ7405 n'a qu'une mission terminée ; 26RJ7406 est créditrice (20,00 facturés, 60,00 encaissés).
+critere: Vue = Nouvelle demande
+critere: État de la procédure = Ouvertes
+lignes:
+PC 2026RJ7404 | DRISSE HABITAT · à demander 40,00 € · solde PC 35,00 € · comptabilisée le {J-15} · ouverte le {J-200} · sans juge · mandataire MANDATAIRE BANC | PC à demander au Trésor | AFaire | []
+---
+# 8. Un mandataire d'un autre nom : rien.
+critere: Vue = Nouvelle demande
+critere: État de la procédure = Ouvertes
+critere: Mandataire = INCONNU
+lignes:

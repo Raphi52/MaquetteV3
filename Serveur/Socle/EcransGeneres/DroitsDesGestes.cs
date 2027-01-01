@@ -61,8 +61,8 @@ public static class DroitsDesGestes
         ["PROC_XXINS"] = new(["XXINS"], @"RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68"),
         ["PROC_TRA_INS"] = new(["TRA_INS"], @"menu"),
         // Un ecran pour plusieurs processus : le geste exige ensuite le droit du sien (EcrivainSuppressions.cs, EcrivainCorrections.cs).
-        ["PROC_XXAFF"] = new(["XXAFF", "XXAFFPR", "XXPC", "XXPRV", "XXMESURE", "XXSURV", "XXSDCA"], @"RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:75"),
-        ["PROC_XLIENPC"] = new(["XLIENPC", "XLIENPR", "CSDA", "XXEXE", "XNUMERO", "XPARAPH"], @"RIG\DLL\Processus\PROC_XLIEN\PROC_XLIENPC\PROC_XLIENPC.cs:20"),
+        ["PROC_XXAFF"] = new(["XXAFF", "XXAFFPR", "XXPC", "XXPRV", "XXMESURE", "XXSURV", "XXSDCA"], @"RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:102"),
+        ["PROC_XLIENPC"] = new(["XLIENPC", "XLIENPR", "CSDA", "XXEXE", "XNUMERO", "XPARAPH"], @"RIG\DLL\Processus\PROC_XLIEN\PROC_XLIENPC\PROC_XLIENPC.Designer.cs:70"),
         ["PROC_RENTP"] = new(["RENTP"], @"menu"),
         ["PROC_CJRECT"] = new(["CJRECT"], @"menu"),
         ["PROC_CLIBALANCE"] = new(["CLIBALANCE", "CLIBALANCEW"], @"menu"),
@@ -174,6 +174,7 @@ public static class DroitsDesGestes
         ["PROC_OPE"] = new(["OPE", "OPE_TRIDIG"], @"RIG\DLL\Processus\PROC_OPE\PROC_OPE.Designer.cs:211"),
         ["PROC_ORDOJC"] = new(["MJUD"], @"RIG\DLL\Processus\PROC_MJUD\Processus\PROC_MJUD.Designer.cs:321"),
         ["PROC_ORDOSIGN"] = new(["ORDOSIGN", "ORDOSIGN_EXE"], @"RIG\DLL\Processus\PROC_ORDOSIGN\PROC_ORDOSIGN.Designer.cs:135"),
+        ["PROC_ORDOTPG"] = new(["OTPG"], @"RIG\DLL\Processus\PROC_ORDOTPG\PROC_ORDOTPG.Designer.cs:88"),
         ["PROC_PARAM"] = new(["PARAM"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:604"),
         ["PROC_PARAMEXPRESSO"] = new(["PARAMEXPRESSO"], @"menu"),
         ["PROC_PASSAGE_COMPTA"] = new(["PASSAGE_COMPTA"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:1089"),
@@ -196,7 +197,8 @@ public static class DroitsDesGestes
         ["PROC_REJET"] = new(["REJET"], @"RIG\DLL\Processus\PROC_REJET\PROC_REJET.Designer.cs:42"),
         ["PROC_REJETS_BILANS"] = new(["VDCAREJ"], @"RIG\DLL\Processus\PROC_REJETS_BILANS\PROC_REJETS_BILANS.designer.cs:55"),
         ["PROC_RELCLI"] = new(["RELCLI"], @"RIG\DLL\Processus\PROC_RELCLI\PROC_RELCLI.Designer.cs:70"),
-        ["PROC_RELCPTEPC"] = new(["RELCPTEPC"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:796"),
+        // « Gestion des procédures collectives » (GPC) et « des préventions » (GPR) de RIG v2 2026.6.6 y sont réunies : l'un des trois droits suffit.
+        ["PROC_RELCPTEPC"] = new(["RELCPTEPC", "GPC", "GPR"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:796"),
         ["PROC_RELVEBOD"] = new(["RELVEBOD"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:929"),
         ["PROC_REMBANQ"] = new(["REMBANQ"], @"RIG\DLL\Processus\PROC_REMBANQ\PROC_REMBANQ.Designer.cs:43"),
         ["PROC_REPRIPM"] = new(["REPRIPM", "REPRIPM2", "REPRIPP", "REPRIPP2", "REPRIAC"], @"menu"),

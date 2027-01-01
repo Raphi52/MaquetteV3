@@ -663,6 +663,8 @@ internal static partial class RejouerFormalite
         texte = texte.ReplaceLineEndings(" / ");
         // Le nom d'une demande de paraphe porte ses numeros (« ALPES MENUISERIE 2600123  2600124 »).
         if (colonne == "DMND_NOM") texte = Regex.Replace(texte, @"\b2\d{6}\b", "9999999");
+        // Le numero d'une demande au Tresor (« 2026TPG0055 »).
+        if (colonne == "DMND_NOM") texte = Regex.Replace(texte, @"\b\d{4}TPG\d{4}\b", "9999TPG9999");
         // La copie rejouee d'une demande recue porte « X » a la place de son « D ».
         if (colonne.EndsWith("NUM_DEMANDE", StringComparison.Ordinal) && texte.StartsWith('X')) texte = "D" + texte[1..];
         // Le numero de la demande dans les parametres d'une edition, celui du depot dans son libelle, le rang de l'evenement dans sa source.

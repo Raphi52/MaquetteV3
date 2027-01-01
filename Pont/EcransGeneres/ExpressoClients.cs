@@ -201,28 +201,31 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
         {
             // frmRelFacImp.frm : « Charger » (la liste, #LA :2538-2557 ; le reste dû, imputation :2714-2810) et l'abaissement du niveau
             // (m_DecrementerNiveau :1262-1325). La liste s'ouvre vide. Lecteur : LecteurRelancesFactures.cs ; écrivain : EcrivainRelancesFactures.cs.
-            // « Lettres de relance » (lot 40) : la case « Lettre(s) de relance » et « Imprimer » (cmdImprimer_Click :1152-1198) -- une lettre par facture
-            // cochée, posée dans la file des éditions (une édition par client), puis le niveau suivant ; écrivain : EcrivainRelancesFactures.LettresAsync.
-            // Le VB6 n'écrit aucun historique de relance (FIMP_RELANCE : aucune écriture, voir EcrivainRelancesFactures.cs).
+            // Lettres, frais, historique, passage en perte : la campagne de RIG v2 2026.6.6 (lot 25 du plan-30d57fd7, CampagneRelancesFactures.cs).
             // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : son titre n'est pas le libellé du menu « Factures impayées ») : le titre suit le menu.
             Code = "PROC_FIMP", Titre = "Factures impayées", Sujet = "factures impayées",
             Forme = FormeEcran.File,
             Recherche = "Rechercher une facture ou un client…",
             Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin",
-                        "INPI", "Autres", "Utilisateur"],
+                        "INPI", "Autres", "Utilisateur", "Factures de frais"],
             Valider = "Abaisser le niveau de relance des factures cochées",
             // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : « question du geste … absent des gestes de l'ecran ») : la question vise un geste de Gestes.
             // Valider ne sert de geste que si Gestes est vide (web/src/ecrans/formes/commun.tsx, gestesDe) : même bouton, même route qu'avant.
-            Gestes = ["Abaisser le niveau de relance des factures cochées", "Lettres de relance"],
+            Gestes = ["Abaisser le niveau de relance des factures cochées", "Lettres de relance", "Passer en perte", "Rééditer la relance", "Historique des relances"],
             // Les lettres visent toute facture cochée, mise en demeure comprise : RIG v2 la laisse cocher et la refuse (« déjà relancée trois fois »,
             // frmRelFacImp.frm:1523-1531), la V3 la met en rouge.
-            EtatsGestes = new Dictionary<string, string[]> { ["Lettres de relance"] = ["AFaire", "EnCours", "Validee"] },
+            EtatsGestes = new Dictionary<string, string[]>
+            {
+                ["Lettres de relance"] = ["AFaire", "EnCours", "Validee"], ["Passer en perte"] = ["AFaire", "EnCours", "Validee"],
+                ["Rééditer la relance"] = ["EnCours", "Validee"], ["Historique des relances"] = ["AFaire", "EnCours", "Validee"],
+            },
             // Le nombre maximum d'articles imprimés par lettre (cboMaxArticles, 1 à 7 ; vide : 7, m_dtpInitialiser :2444-2446).
-            Parametres = [Champ.Liste("Articles par lettre", "1", "2", "3", "4", "5", "6", "7")],
+            Parametres = [Champ.Liste("Articles par lettre", "1", "2", "3", "4", "5", "6", "7"), Champ.Liste("Passage en perte ou profit", "Perte", "Profit")],
             // frmRelFacImp.frm:1358-1362 : la question avant l'abaissement ; {lignes} cite les factures cochées.
             Confirmations = new Dictionary<string, string>
             {
-                ["Abaisser le niveau de relance des factures cochées"] = "Vous allez ramener {lignes} au niveau de relance précédent. Confirmez-vous ?",
+                ["Abaisser le niveau de relance des factures cochées"] = "Vous allez ramener {lignes} au niveau de relance précédent. Les frais de la relance annulée reçoivent un avoir. Confirmez-vous ?",
+                ["Passer en perte"] = "Vous allez solder {lignes} par un encaissement de perte ou de profit. Confirmez-vous ?",
             },
             Rang = 4,
             Etats = EtatsEcran.Trois("Jamais relancée", "Relancée", "Mise en demeure"),
@@ -232,18 +235,22 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
                 Marche("Filtres", "Période de création des factures (par défaut : du 1er du mois à aujourd'hui), niveau de relance, client, montant minimum " +
                     "(par défaut : EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0 €) et maximum du reste dû d'un client, utilisateur qui a créé la facture. " +
                     "« INPI » et « Autres » filtrent les affaires en attente de paiement INPI : vide ou « oui » = coché, « non » = décoché. Un numéro de " +
-                    "moins de 9 caractères se complète (« 650 » devient 26-000650). Une recherche par numéro ignore seulement la période ; le niveau, " +
-                    "le client, les montants, les types et l'utilisateur s'y appliquent. Rien n'est lu avant Rechercher.", true,
-                    "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période", "INPI", "Autres", "Utilisateur"),
+                    "moins de 9 caractères se complète (« 650 » devient 26-000650). Un numéro saisi est le seul critère : les autres sont ignorés. " +
+                    "« Factures de frais » (non par défaut) affiche aussi les factures de frais de relance. Rien n'est lu avant Rechercher.", true,
+                    "Niveau de relance", "Client", "Montant minimum", "Montant maximum", "Période", "INPI", "Autres", "Utilisateur", "Factures de frais"),
                 Marche("Sélection", "Les factures à abaisser ou à relancer se cochent. Une nouvelle recherche remet la sélection à zéro. Les listes imprimées " +
                     "de frmRelFacImp (liste totale, INPI, PE, récapitulatifs) ne sont pas encore portées.", true,
                     "Case à cocher", "Facture", "Restant dû"),
                 Marche("Abaissement", "Chaque facture cochée passe au niveau inférieur (1 vers 0, 2 vers 1, 3 vers 2). Une facture au niveau 0 est refusée " +
-                    "en rouge ; les autres sont abaissées.", false, "Niveau"),
-                Marche("Lettres de relance", "Une lettre par facture cochée (« 1er », « 2ème » ou « 3ème » rappel selon son niveau), placée dans la file des " +
-                    "éditions, une édition par client ; puis chaque facture relancée passe au niveau suivant. Une facture déjà relancée trois fois, ou réglée " +
-                    "depuis la recherche, est refusée en rouge, sans lettre ; les autres partent. « Articles par lettre » : 7 par défaut.", false,
+                    "en rouge ; les autres sont abaissées. La relance retirée passe à « annulée » dans l'historique, et ses frais encore dus reçoivent un avoir.", false, "Niveau"),
+                Marche("Lettres de relance", "Une demande pour toute la sélection ; pour chaque facture cochée : sa lettre, la facture impayée (FIMP_JOINDRE_FACTURE) " +
+                    "et les factures de frais encore dues, prêtes à imprimer, ou par courriel si FIMP_ENVOI_COURRIEL = O et si le client a une adresse (modèle FIMP_MODEL_EMAIL_DEFAUT). Les frais de la relance sont facturés si leur titre est coché dans " +
+                    "FIMP_ARTICLES_TITRES_RELANCE. Chaque facture passe ensuite au niveau suivant, et la relance entre dans l'historique. Une facture déjà " +
+                    "relancée trois fois, réglée depuis la recherche ou sans aucune adresse est refusée en rouge ; les autres partent.", false,
                     "Articles par lettre", "Lettres", "Niveau suivant"),
+                Marche("Passage en perte, réédition, historique", "« Passer en perte » solde le reste dû de chaque facture cochée par un encaissement (perte ou profit, " +
+                    "par défaut FIMP_MODE_PAIEMENT_PERTE), ventilé sur son affaire. « Rééditer la relance » rouvre les documents de la dernière relance. " +
+                    "« Historique des relances » liste les relances de la facture, avec leurs frais et leurs avoirs.", false, "Passage en perte ou profit"),
             ],
             // fix-ok: cause mesurée (EcransGeneresCheck, 05/12/2026 : « aucune ligne de demonstration ») : huit exemples anonymes, un par combinaison d'état et de niveau.
             Lignes =
@@ -270,7 +277,7 @@ public sealed class DomaineExpressoClients : IDomaineEcrans
             Forme = FormeEcran.File,
             Recherche = "Rechercher une facture ou un client…",
             Criteres = ["Niveau de relance", "Client", "Numéros de facture", "Montant minimum", "Montant maximum", "Date de début", "Date de fin",
-                        "INPI", "Autres", "Utilisateur"],
+                        "INPI", "Autres", "Utilisateur", "Factures de frais"],
             Parametres =
             [
                 Champ.Liste("Liste à imprimer", "Liste complète", "Avec adresse clients", "Avec libellés articles", "Avec montants détaillés"),

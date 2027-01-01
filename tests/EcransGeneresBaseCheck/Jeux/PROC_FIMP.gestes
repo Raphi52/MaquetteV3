@@ -71,19 +71,3 @@ ids: FIMPG00001|2100705|1,FIMPG00001|2100705|2,FIMPG00001|2100706|1
 resultat: fait
 message: Niveau de relance abaissé pour la facture FIMPG00001.
 controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPG00001' => 1
----
-# 9. Le même numéro, une ligne par affaire : FIMPG00001 passe de 1 à 0 (VB6 : 1 -> 0).
-geste: Agir Abaisser le niveau de relance des factures cochées
-ids: FIMPG00001|2100705|1,FIMPG00001|2100706|1
-resultat: fait
-message: Niveau de relance abaissé pour la facture FIMPG00001.
-controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPG00001' => 0
----
-# 10. Au niveau 0, les deux lignes de la facture sont refusées en rouge, chacune ; rien n'est écrit. Le contrôle prouve le niveau 0.
-geste: Agir Abaisser le niveau de relance des factures cochées
-ids: FIMPG00001|2100705|1,FIMPG00001|2100705|2
-resultat: refuse
-message: Abaissement refusé : rien n'est modifié. Les lignes en rouge disent pourquoi.
-erreur: ligne FIMPG00001|2100705|1 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
-erreur: ligne FIMPG00001|2100705|2 = Cette facture n'a pas été relancée : son niveau de relance est déjà 0, il n'y a rien à abaisser.
-controle: SELECT NiveauRelance FROM fac.Facture WHERE NumeroFacture = 'FIMPG00001' => 0

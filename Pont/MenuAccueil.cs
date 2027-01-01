@@ -509,6 +509,7 @@ public static class MenuAccueil
             new("",
             [
                 new("Ordonnances au Trésor",   "demander au Trésor les comptes dus", "PROC_PCORDTRESOR"),
+                new("Demandes d'ordonnance au Trésor","créer, suivre et payer les demandes","PROC_ORDOTPG"),
                 new("PC demandées au Trésor",  "refaire une demande au Trésor",      "PROC_PCTPG"),
                 new("État des comptes PC",     "facturé et encaissé par tiers payeur","PROC_PCETAT"),
                 new("Liste des encaissements PC","les provisions des comptes PC",    "PROC_PCLENCAISS"),

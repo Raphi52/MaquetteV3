@@ -15,8 +15,6 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   - les affaires retenues (#LA, :2538-2557) : une affaire qui a une facture de la période (FACTU_DATE_CREATION, jour inclus)
 //     ou de la liste de numéros ; clients autres que « C » (CLIEN_TYPE <> 'C') ; l'utilisateur (FACTU_ID_UTLST) et le niveau
 //     de relance (FACTU_NIVEAU_RELANCE), en recherche par numéro comme en recherche normale ;
-//   - les demandes (#LA et #FD joignent DEMANDE sans en choisir une) : TOUTES les affaires d'une demande comptent. Une facture rattachée à
-//     plusieurs affaires a une ligne par rattachement, comme frmRelFacImp. RIG_DEV en porte 195 demandes (mesuré le 07/12/2026, SELECT seul) ;
 //   - les types de relance (#C, :2575-2625) : « INPI » et « Autres » (chkINPI, chkRelStandard, cochés par défaut). « Autres » : l'affaire
 //     n'a pas de montant INPI, ou son montant INPI est encaissé. « INPI » : son montant INPI reste dû. Les deux cochés : aucun filtre ;
 //   - le reste dû du couple affaire / client : imputation des règlements (ventilations) et des avoirs sur ses factures, portage de
@@ -24,31 +22,34 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 //   - le seuil par défaut : EXPRESSO_RELANCE, sinon GRPAR_ROMPU, sinon 0 (OPE_CRITERES, GetSeuilParDefaut) ; le seuil et le plafond saisis
 //     (« Montant minimum » et « maximum ») filtrent le reste dû du couple (#P, :2569), en recherche par numéro comme en recherche normale ;
 //   - la saisie de numéros de moins de 9 caractères se complète (CmdCharger_Click, ModGeneral.bas m_AutoCreeNumFactu) : CompletionNumeroFacture.
-// Une recherche par numéro de facture : le numéro remplace seulement la période (CmdCharger_Click, TxtNumFacture : la période n'est pas lue).
-// Le niveau, le client, les montants, les types de relance et l'utilisateur s'y appliquent comme en recherche normale. Le mode Créances
-// garde la date de fin pour les ventilations (VENTI_DATE_VENTILATION, :2642) dans les deux recherches.
+//
+// DEPUIS LE 01/01/2027 (lot 25 du plan-30d57fd7) : LA RECHERCHE DE RIG v2 2026.6.6 (PROC_FIMP\DataAccess\RequeteFacturesImpayees.cs), qui s'écarte du VB6 :
+//   - une recherche par numéro n'a pas d'autre critère : période, niveau, client, montants, types et utilisateur sont ignorés, tout reste dû
+//     d'un centime sort. Le mode Créances garde la date de fin pour les ventilations ;
+//   - une facture n'a qu'une ligne : celle de sa demande retenue (DemandeRetenue), même si sa demande est rattachée à plusieurs affaires ;
+//   - des frais de relance annulés par leur avoir sortent du calcul, tous les deux (#PF) ;
+//   - les factures de frais ne s'affichent que sur demande (« Factures de frais »), mais comptent dans le reste dû.
 //
 // NON REPRIS (nommés, à arbitrer) :
 //   - les éditions imprimées de frmRelFacImp (liste totale, liste INPI et PE, récapitulatifs, montants : chkListe*, chkMontants) : non portées.
 //     Elles sont des états Crystal (m_RemplirCrystal, :1332-1849) qui lisent des tables temporaires globales (##RELFACTIMPAY, :1433-1434) ;
 //     la V3 n'a pas de service qui rende ces modèles à partir d'une demande. « Visualiser » (mode Créances) refuse en le disant ;
 //   - le type « PE » (chkPE) : son filtre est désactivé dans le VB6 (ligne :2631, commentée) : rien à porter ;
-//   - le passage en perte (lot 22, frmRelFacImp.frm:2071). Les lettres de relance sont portées (lot 40, EcrivainRelancesFactures.LettresAsync).
-// HORS VB6 (vérifié) : les factures de frais de relance (articles TFREL, RIG v2 #TF / #FR / #PF) n'existent pas dans RIG_Factu_Expresso (aucune
-// occurrence de TFREL ni de « frais » dans frmRelFacImp.frm) : pas un geste de cet écran. Le VB6 n'écrit pas d'historique de relance (voir
-// EcrivainRelancesFactures.cs). Une date de début après la date de fin, ou un critère qui ne se lit pas, rend une liste vide (VB6 demande
+// Une date de début après la date de fin, ou un critère qui ne se lit pas, rend une liste vide (VB6 demande
 // d'inverser les dates : la V3 ne pose pas la question).
 // ============================================================
 
 /// <summary>
 /// Une facture d'un couple affaire / client (clients autres que « C »), avec la ventilation du couple. Rang : le rang de la ligne de cette
-/// facture dans son affaire (une facture rattachée deux fois à une même affaire, par deux lignes de demande, a deux lignes : 1 et 2).
+/// facture dans son affaire (toujours 1 : une facture n'a qu'une ligne). FraisDe : la facture dont celle-ci porte les frais de relance, ou vide.
+/// Relancee : la date de sa dernière relance encore active.
 /// </summary>
 internal sealed record FactureDuCouple(int Affaire, int IdClient, string Numero, DateTime DateCreation, decimal Montant, int Niveau,
-    string Abrege, string Nom, decimal VentileCouple, int Rang = 1);
+    string Abrege, string Nom, decimal VentileCouple, int Rang = 1, string FraisDe = "", DateTime? Relancee = null);
 
 /// <summary>Une facture restant due, avec le montant relancé (ImputationRelances.CalculerRestantDu).</summary>
-internal sealed record FactureImpayee(FactureDuCouple Facture, decimal RestantDu);
+/// <param name="SuitSonOrigine">Des frais de relance dont la facture d'origine reste due : la lettre de l'origine les réclame, ils n'ont pas la leur.</param>
+internal sealed record FactureImpayee(FactureDuCouple Facture, decimal RestantDu, bool SuitSonOrigine = false);
 
 /// <summary>
 /// Répartit les règlements et les avoirs d'un couple sur ses factures et dit lesquelles restent dues : portage de
@@ -93,16 +94,21 @@ internal static class ImputationRelances
         if (totalAvoir < 0m) ventileCouple -= totalAvoir;
         decimal solde = ventileCouple;
         decimal soldeApresDernierePrise = 0m;
+        // L'origine, plus ancienne que ses frais, est passée avant eux (tri par numéro) ; absente du couple, ses frais la suivent.
+        HashSet<string> vues = new(StringComparer.OrdinalIgnoreCase), dues = new(StringComparer.OrdinalIgnoreCase);
         for (int k = debut; k < fin; k++)
         {
             var facture = factures[k];
             // Seules les factures (montant > 0) sont imputées : les avoirs sont déjà dans le ventilé (RIG v2 : FACTU_MONTANT_TTC > 0).
             if (facture.Montant <= 0m) continue;
+            vues.Add(facture.Numero);
             solde -= facture.Montant;
             // Soldée : le règlement la couvre (:124-132). Le solde d'après-dernière-prise n'est pas mis à jour (comme RIG v2).
             if (solde > -seuil || solde >= 0m) continue;
+            dues.Add(facture.Numero);
             if (facture.Montant >= seuil && dansLaPeriode(facture))
-                impayees.Add(new FactureImpayee(facture, CalculerRestantDu(facture.Montant, ventileCouple, solde, soldeApresDernierePrise)));
+                impayees.Add(new FactureImpayee(facture, CalculerRestantDu(facture.Montant, ventileCouple, solde, soldeApresDernierePrise),
+                    facture.FraisDe.Length > 0 && (!vues.Contains(facture.FraisDe) || dues.Contains(facture.FraisDe))));
             soldeApresDernierePrise = solde;
         }
     }
@@ -135,7 +141,7 @@ public static class CompletionNumeroFacture
         return string.Join(';', jetons.Select(j => CompleterJeton(j, annee)));
     }
 
-    private static string CompleterJeton(string jeton, int annee)
+    internal static string CompleterJeton(string jeton, int annee)
     {
         if (jeton.Contains('/')) return jeton;
         // Format REPLAY (AAAA[FA|AV]CCCCCCC) : l'année à 4 chiffres avant FA ou AV, puis un compteur sur 7 chiffres.
@@ -171,16 +177,30 @@ public static class CompletionNumeroFacture
 
 /// <summary>Les critères de la liste, lus comme OPE_CRITERES. Une valeur qui ne se lit pas rend null : liste vide.</summary>
 internal sealed record CriteresListeFactures(string? Numeros, int? Niveau, decimal? Minimum, decimal? Maximum, DateTime Debut, DateTime Fin,
-    string? Client, string? Texte, bool Inpi = true, bool Autres = true, string? Utilisateur = null)
+    string? Client, string? Texte, bool Inpi = true, bool Autres = true, string? Utilisateur = null, bool AvecFrais = false)
 {
     public bool ParNumero => Numeros is not null;
 
+    /// <summary>Un reste dû d'un centime suffit à une recherche par numéro (SEUIL_RECHERCHE_PAR_NUMERO).</summary>
+    internal const decimal SeuilParNumero = 0.01m;
+
     public static CriteresListeFactures? Lire(RechercheEcran recherche, DateTime aujourdhui)
     {
+        // « Factures de frais » (_ultCheckBoxFrais, décochée par défaut) ; elle vaut aussi pour une recherche par numéro.
+        if (!LireCoche(recherche.Critere(LecteurRelancesFactures.CritereFrais) ?? "non", out var frais)) return null;
+        var texte = Nettoye(recherche.Texte);
+        // Un numéro saisi est le seul critère (RequeteFacturesImpayees.Construire, parNumero). La date de fin ne sert qu'au mode Créances.
+        if (LireNumeros(NumerosComplets(recherche, aujourdhui.Year)) is { } numeros)
+        {
+            LireDate(recherche.Critere(LecteurRelancesFactures.CritereFin), aujourdhui.Date, out var finDeNumero);
+            LireMontant(recherche.Critere(LecteurRelancesFactures.CritereMinimum), out var rompu);   // il reste dans le titre de l'état des créances
+            return new CriteresListeFactures(numeros, null, rompu, null, DateTime.MinValue, finDeNumero, null, texte, AvecFrais: frais);
+        }
+
         // Les types de relance (VB6 chkINPI et chkRelStandard, cochés par défaut) : vide ou « oui » = coché ; « non » = décoché.
         if (!LireCoche(recherche.Critere(LecteurRelancesFactures.CritereInpi), out var inpi)
             || !LireCoche(recherche.Critere(LecteurRelancesFactures.CritereAutres), out var autres)) return null;
-        // Aucun type coché : CmdCharger_Click refuse (« Aucun type de relance n'est coché »).
+        // Aucun type coché : la recherche est refusée (« Aucun type de relance n'est coché. »).
         if (!inpi && !autres) return null;
         var utilisateur = recherche.Critere(LecteurRelancesFactures.CritereUtilisateur);
 
@@ -194,31 +214,22 @@ internal sealed record CriteresListeFactures(string? Numeros, int? Niveau, decim
         }
         if (!LireMontant(recherche.Critere(LecteurRelancesFactures.CritereMinimum), out var minimum)) return null;
         if (!LireMontant(recherche.Critere(LecteurRelancesFactures.CritereMaximum), out var maximum)) return null;
-        var client = Nettoye(recherche.Critere(LecteurRelancesFactures.CritereClient));
-        var texte = Nettoye(recherche.Texte);
-
-        var numeros = LireNumeros(NumerosComplets(recherche, aujourdhui.Year));
-        // Recherche par numéro (CmdCharger_Click, TxtNumFacture) : le numéro remplace la seule période. Le niveau, le client, les montants,
-        // les types et l'utilisateur restent (#LA, #C, #P). La date de fin ne sert qu'au mode Créances (VB6 dtpDateFin, :2642).
-        if (numeros is not null)
-        {
-            LireDate(recherche.Critere(LecteurRelancesFactures.CritereFin), aujourdhui.Date, out var finDeNumero);
-            return new CriteresListeFactures(numeros, niveau, minimum, maximum, DateTime.MinValue, finDeNumero, client, texte, inpi, autres, utilisateur);
-        }
 
         // Période : par défaut, du 1er du mois à aujourd'hui (VB6 dtpDateDebut / dtpDateFin).
         if (!LireDate(recherche.Critere(LecteurRelancesFactures.CritereDebut), new DateTime(aujourdhui.Year, aujourdhui.Month, 1), out var debut)
             || !LireDate(recherche.Critere(LecteurRelancesFactures.CritereFin), aujourdhui.Date, out var fin)
             || debut > fin)
             return null;
-        return new CriteresListeFactures(null, niveau, minimum, maximum, debut, fin, client, texte, inpi, autres, utilisateur);
+        return new CriteresListeFactures(null, niveau, minimum, maximum, debut, fin, Nettoye(recherche.Critere(LecteurRelancesFactures.CritereClient)), texte,
+            inpi, autres, utilisateur, frais);
     }
 
-    /// <summary>La saisie de numéros, complétée comme CmdCharger_Click (moins de 9 caractères) ; null si le critère est vide.</summary>
+    /// <summary>Les numéros saisis, chacun complété (CriteresFacturesImpayees.AffecterNumerosFacture) ; null si le critère est vide.</summary>
     private static string? NumerosComplets(RechercheEcran recherche, int annee)
     {
         if (!recherche.Criteres.TryGetValue(LecteurRelancesFactures.CritereNumeros, out var brut) || string.IsNullOrWhiteSpace(brut)) return null;
-        return CompletionNumeroFacture.Completer(brut, annee);
+        return string.Join(',', brut.Replace(" ", "").ToUpperInvariant().Split([';', ','], StringSplitOptions.RemoveEmptyEntries)
+            .Select(n => CompletionNumeroFacture.CompleterJeton(n, annee)).Distinct());
     }
 
     /// <summary>« F21R0001, F21R0002 » ou « F21R0001;F21R0002 » : les numéros saisis, séparés par des virgules ; null s'il n'y en a aucun.</summary>
@@ -276,11 +287,12 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     internal const string CritereNiveau = "Niveau de relance", CritereClient = "Client", CritereNumeros = "Numéros de facture",
                           CritereMinimum = "Montant minimum", CritereMaximum = "Montant maximum",
                           CritereDebut = "Date de début", CritereFin = "Date de fin",
-                          CritereInpi = "INPI", CritereAutres = "Autres", CritereUtilisateur = "Utilisateur";
+                          CritereInpi = "INPI", CritereAutres = "Autres", CritereUtilisateur = "Utilisateur",
+                          CritereFrais = "Factures de frais";
 
     /// <summary>Les critères de la liste, communs aux deux écrans (PROC_FIMP et PROC_CREANCESCLI).</summary>
     internal static readonly string[] CriteresCommuns =
-        [CritereNiveau, CritereClient, CritereNumeros, CritereMinimum, CritereMaximum, CritereDebut, CritereFin, CritereInpi, CritereAutres, CritereUtilisateur];
+        [CritereNiveau, CritereClient, CritereNumeros, CritereMinimum, CritereMaximum, CritereDebut, CritereFin, CritereInpi, CritereAutres, CritereUtilisateur, CritereFrais];
 
     public IReadOnlyCollection<string> Criteres { get; } = CriteresCommuns;
 
@@ -300,20 +312,65 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande AND d.IdAffaire IS NOT NULL
         """;
 
+    /// <summary>La demande retenue d'une facture (RequeteFacturesImpayees.DemandeRetenue) : le numéro d'une demande n'est pas unique. Celle qui a une
+    /// arrivée d'abord, puis la plus petite affaire, puis la plus ancienne.</summary>
+    internal static string DemandeRetenue(string numeroDemande) => $"""
+        (SELECT TOP (1) x.Id, x.IdAffaire, x.IdArrivee FROM rcs.Demande AS x WHERE x.NumeroDemande = {numeroDemande}
+         ORDER BY CASE WHEN x.IdArrivee IS NULL THEN 1 ELSE 0 END, x.IdAffaire, x.Id)
+        """;
+
     /// <summary>Les lignes lues : toutes les factures des couples dont l'affaire est dans la portée, avec la ventilation du couple.
-    /// En mode Créances, une ventilation ne compte qu'à la date de fin (@finSuivant : le jour suivant, exclu).</summary>
+    /// En mode Créances, une ventilation ne compte qu'à la date de fin (@finSuivant : le jour suivant, exclu).
+    /// #FD : les factures des affaires, chacune dans la seule affaire de sa demande retenue ; FraisDe (#FR) : l'origine d'une facture de frais (le lien
+    /// de l'historique, sinon le commentaire de son article) ; AnnuleHisto, AnnuleArticle (#PF) : la facture de frais qu'un avoir annule, la paire
+    /// étant retirée par <see cref="SansFraisAnnules"/>. Un seul SELECT : LectureV2 n'en laisse pas passer d'autre.</summary>
+    // fix-ok: cause mesurée (banc du 01/01/2027, « seule une requete SELECT seule est permise ») : la recherche de RIG v2 passe par des tables temporaires, LectureV2 non.
     internal static string RequeteSql(string portee, bool creances) => $"""
-        SELECT F.Affaire, F.IdClient, F.Numero, F.DateCreation, F.Montant, F.Niveau, F.Abrege, F.Nom, ISNULL(V.Montant, 0) AS Ventile
-        FROM ({FacturesSql}) AS F
+        SELECT fd.IdAffaire AS Affaire, fd.IdClient, fd.NumeroFacture AS Numero, f.DateFacture AS DateCreation, fd.MontantTtc AS Montant, ISNULL(f.NiveauRelance, 0) AS Niveau,
+               c.Abrege, c.Nom, ISNULL(V.Montant, 0) AS Ventile,
+               CASE WHEN fd.MontantTtc > 0 THEN COALESCE(HF.Origine, TF.Origine) END AS FraisDe,
+               CASE WHEN fd.MontantTtc < 0 THEN HA.Frais END AS AnnuleHisto,
+               CASE WHEN fd.MontantTtc < 0 THEN (SELECT MIN(SUBSTRING(l.Commentaire, LEN(N'Avoir de la facture N°') + 2, 100)) FROM fac.LigneFacture AS l
+                                                 WHERE l.NumeroFacture = fd.NumeroFacture AND l.Commentaire LIKE N'Avoir de la facture N° %') END AS AnnuleArticle,
+               HR.RelanceeLe AS Relancee
+        FROM (SELECT DISTINCT f.NumeroFacture, d.IdAffaire, f.IdClient, f.MontantTtc, f.NumeroDemande
+              FROM rcs.Demande AS d JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande JOIN fac.ClientNomme AS c ON c.Id = f.IdClient AND c.Type <> 'C'
+              WHERE d.IdAffaire IN {portee}) AS fd
+        CROSS APPLY {DemandeRetenue("fd.NumeroDemande")} AS dr
+        JOIN fac.Facture AS f ON f.NumeroFacture = fd.NumeroFacture JOIN fac.ClientNomme AS c ON c.Id = fd.IdClient
+        LEFT JOIN (SELECT h.NumeroFactureFrais AS Frais, h.NumeroFacture AS Origine, ROW_NUMBER() OVER (PARTITION BY h.NumeroFactureFrais ORDER BY h.Id DESC) AS Rang
+                   FROM fac.RelanceFacture AS h WHERE h.NumeroFactureFrais IS NOT NULL) AS HF ON HF.Frais = fd.NumeroFacture AND HF.Rang = 1
+        LEFT JOIN (SELECT l.NumeroFacture, MIN(LTRIM(RTRIM(SUBSTRING(l.Commentaire, CHARINDEX(' - facture ', l.Commentaire) + 11, 100)))) AS Origine
+                   FROM fac.LigneFacture AS l
+                   WHERE l.CodeArticle IN (SELECT a.CodeArticle FROM fac.Article AS a WHERE a.CodeArticle LIKE '[0-9][0-9]-TFREL[0-9]')
+                     AND l.Commentaire LIKE 'Frais de relance% - facture %' GROUP BY l.NumeroFacture) AS TF ON TF.NumeroFacture = fd.NumeroFacture
+        LEFT JOIN (SELECT h.NumeroAvoir AS Avoir, MAX(h.NumeroFactureFrais) AS Frais FROM fac.RelanceFacture AS h
+                   WHERE h.NumeroAvoir IS NOT NULL GROUP BY h.NumeroAvoir) AS HA ON HA.Avoir = fd.NumeroFacture
+        LEFT JOIN (SELECT h.NumeroFacture, h.RelanceeLe, ROW_NUMBER() OVER (PARTITION BY h.NumeroFacture ORDER BY h.Id DESC) AS Rang
+                   FROM fac.RelanceFacture AS h WHERE h.Etat = 'A') AS HR ON HR.NumeroFacture = fd.NumeroFacture AND HR.Rang = 1
         LEFT JOIN (SELECT v.IdAffaire AS Affaire, v.IdClient AS IdClient,
                           SUM({(creances ? "CASE WHEN v.DateVentilation < @finSuivant THEN ISNULL(v.Montant, 0) ELSE 0 END" : "v.Montant")}) AS Montant
-                   FROM fac.Ventilation AS v
-                   WHERE v.IdAffaire IN {portee}
-                   GROUP BY v.IdAffaire, v.IdClient) AS V
-            ON V.Affaire = F.Affaire AND V.IdClient = F.IdClient
-        WHERE F.Affaire IN {portee}
-        ORDER BY F.Affaire, F.IdClient, F.Numero
+                   FROM fac.Ventilation AS v WHERE v.IdAffaire IN {portee} GROUP BY v.IdAffaire, v.IdClient) AS V
+            ON V.Affaire = fd.IdAffaire AND V.IdClient = fd.IdClient
+        WHERE dr.IdAffaire = fd.IdAffaire
+        ORDER BY fd.IdAffaire, fd.IdClient, fd.NumeroFacture
         """;
+
+    /// <summary>#PF : une facture de frais et l'avoir de même montant qui l'annule, dans le même couple, sortent ensemble de la liste. En mode Créances,
+    /// un avoir fait après la date de fin n'annule pas encore des frais plus anciens : il sort seul.</summary>
+    private static List<FactureDuCouple> SansFraisAnnules(List<(FactureDuCouple Facture, string[] Annule)> lues, DateTime? finSuivant)
+    {
+        var frais = lues.Where(l => l.Facture.FraisDe.Length > 0).ToLookup(l => l.Facture.Numero, l => l.Facture, StringComparer.OrdinalIgnoreCase);
+        var retirees = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (avoir, annule) in lues)
+            foreach (var f in annule.SelectMany(n => frais[n]))
+            {
+                if (f.Affaire != avoir.Affaire || f.IdClient != avoir.IdClient || f.Montant != -avoir.Montant) continue;
+                retirees.Add(avoir.Numero);
+                if (finSuivant is not { } fin || avoir.DateCreation < fin || f.DateCreation >= fin) retirees.Add(f.Numero);
+            }
+        return [.. lues.Select(l => l.Facture).Where(f => !retirees.Contains(f.Numero))];
+    }
 
     /// <summary>frmRelFacImp : rien n'est chargé à l'ouverture, la recherche lance la liste (« Charger »).</summary>
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
@@ -349,7 +406,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
             if (idUtilisateur is null) return ([], criteres.Minimum ?? 0m);   // un login sans agent : aucune facture ne lui appartient
         }
 
-        // Le seuil et le plafond valent en recherche par numéro comme en recherche normale (#P, :2569 : txtRompu, txtRompuMax).
+        // Le seuil et le plafond ne filtrent pas une recherche par numéro : tout reste dû d'un centime est retenu.
         var seuil = criteres.Minimum ?? await SeuilParDefautAsync(baseGreffe, ct);
         var plafondReste = criteres.Maximum ?? PlafondParDefaut;
 
@@ -357,8 +414,9 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         if (criteres.Client is not null)
             factures = factures.Where(f => string.Equals(f.Abrege, criteres.Client, StringComparison.OrdinalIgnoreCase)).ToList();
 
-        var impayees = ImputationRelances.Imputer(factures, seuil, plafondReste,
-            f => criteres.ParNumero || f.DateCreation.Date >= criteres.Debut.Date && f.DateCreation.Date <= criteres.Fin.Date);
+        var impayees = ImputationRelances.Imputer(factures, criteres.ParNumero ? CriteresListeFactures.SeuilParNumero : seuil, plafondReste,
+            f => (criteres.AvecFrais || f.FraisDe.Length == 0)
+                && (criteres.ParNumero || f.DateCreation.Date >= criteres.Debut.Date && f.DateCreation.Date <= criteres.Fin.Date));
         if (criteres.Texte is not null)
             impayees = impayees.Where(i => i.Facture.Numero.Contains(criteres.Texte, StringComparison.OrdinalIgnoreCase)
                                         || i.Facture.Abrege.Contains(criteres.Texte, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -382,9 +440,9 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         var etat = f.Niveau == 0 ? "AFaire" : f.Niveau >= 3 ? "Validee" : "EnCours";
         var precisions = FormeLigne.Joindre($"client {f.Abrege}", f.Nom, $"du {FormeLigne.Date(f.DateCreation)}",
             $"montant {CriteresConsultation.Euros(f.Montant)}", $"restant dû {CriteresConsultation.Euros(impayee.RestantDu)}",
-            $"niveau {f.Niveau}");
-        // L'identifiant d'une ligne : « numéro|affaire|rang », une ligne par rattachement de la facture (frmRelFacImp). Le numéro seul
-        // ne suffirait pas : une facture rattachée à deux affaires aurait deux lignes de même identifiant. EcrivainRelancesFactures lit le numéro.
+            $"niveau {f.Niveau}", f.Relancee is { } le ? $"relancée le {FormeLigne.Date(le)}" : "",
+            f.FraisDe.Length > 0 ? $"frais de relance de la facture {f.FraisDe}" : "");
+        // L'identifiant d'une ligne : « numéro|affaire|rang ». EcrivainRelancesFactures y lit le numéro.
         return new LigneLue(f.Numero, precisions, Groupe, etat, []) { Id = CleLigne(f) };
     }
 
@@ -446,13 +504,13 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
         if (idUtilisateur is { } utilisateurId) parametres.Add(new SqlParameter("@utilisateur", utilisateurId));
 
         await using var r = await baseGreffe(RequeteSql(portee, creances), ct, parametres.ToArray());
-        return await CouplesAsync(r, ct);
+        return await CouplesAsync(r, creances ? criteres.Fin.Date.AddDays(1) : null, ct);
     }
 
     /// <summary>Les factures des couples lues par <see cref="RequeteSql"/> (aussi dans la transaction des lettres de relance, EcrivainRelancesFactures).</summary>
-    internal static async Task<List<FactureDuCouple>> CouplesAsync(SqlDataReader r, CancellationToken ct)
+    internal static async Task<List<FactureDuCouple>> CouplesAsync(SqlDataReader r, DateTime? finSuivant, CancellationToken ct)
     {
-        var lues = new List<FactureDuCouple>();
+        var lues = new List<(FactureDuCouple, string[])>();
         // Le rang d'une ligne : la facture rattachée deux fois à une même affaire (deux lignes de demande) garde une ligne par rattachement.
         // RequeteSql trie par affaire puis numéro : les lignes d'une même (affaire, facture) se suivent.
         var rangs = new Dictionary<(int Affaire, string Numero), int>();
@@ -462,13 +520,15 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
             var numero = FormeLigne.Texte(r, "Numero");
             var cle = (affaire, numero);
             rangs[cle] = rangs.GetValueOrDefault(cle) + 1;
-            lues.Add(new FactureDuCouple(
+            lues.Add((new FactureDuCouple(
                 affaire, Convert.ToInt32(r["IdClient"], CultureInfo.InvariantCulture),
                 numero, (DateTime)r["DateCreation"], Convert.ToDecimal(r["Montant"], CultureInfo.InvariantCulture),
                 Convert.ToInt32(r["Niveau"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Nom"),
-                Convert.ToDecimal(r["Ventile"], CultureInfo.InvariantCulture), rangs[cle]));
+                Convert.ToDecimal(r["Ventile"], CultureInfo.InvariantCulture), rangs[cle],
+                FormeLigne.Texte(r, "FraisDe").Trim(), r["Relancee"] as DateTime?),
+                [FormeLigne.Texte(r, "AnnuleHisto").Trim(), FormeLigne.Texte(r, "AnnuleArticle").Trim()]));
         }
-        return lues;
+        return SansFraisAnnules(lues, finSuivant);
     }
 
     /// <summary>Les jointures des types de relance (VB6 #C) : le montant INPI de l'affaire, ses encaissements INPI (VI ; VT non daté en mode

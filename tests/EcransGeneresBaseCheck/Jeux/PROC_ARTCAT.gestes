@@ -17,12 +17,12 @@ resultat: refuse
 message: Une catégorie ayant le même libellé existe déjà dans la base de données.
 erreur: Libellé = Une catégorie ayant le même libellé existe déjà dans la base de données.
 ---
-# CREEE : le libelle mis en forme comme la V2 (premiere lettre en majuscule, le reste en minuscules, :211-212) ; l'identifiant suit le plus grand.
+# CREEE : le libelle tel qu'il est tape (OPE_ARTCATLIST.cs, DoSauve, 2026.6.6) ; l'identifiant suit le plus grand.
 geste: Ajouter
 valeur: Libellé = ventes PUBLIQUES banc
 resultat: fait
-message: Catégorie « Ventes publiques banc » créée.
-controle: SELECT CONCAT(Id, '/', Libelle) FROM fac.CategorieArticle WHERE Libelle LIKE 'Ventes publiques banc' => 2315905/Ventes publiques banc
+message: Catégorie « ventes PUBLIQUES banc » créée.
+controle: SELECT CONCAT(Id, '/', Libelle) FROM fac.CategorieArticle WHERE Libelle LIKE 'Ventes publiques banc' => 2315905/ventes PUBLIQUES banc
 ---
 # Refus : renommer en un libelle qu'une AUTRE categorie porte. Jumeau accepte : le bloc suivant.
 geste: Modifier
@@ -32,13 +32,13 @@ resultat: refuse
 message: Une catégorie ayant le même libellé existe déjà dans la base de données.
 erreur: Libellé = Une catégorie ayant le même libellé existe déjà dans la base de données.
 ---
-# RENOMMEE (ARTICLE_CATEGORIE.MiseAJour : « Update ARTICLE_CATEGORIE SET Libelle = … »), mise en forme.
+# RENOMMEE (ARTICLE_CATEGORIE.MiseAJour : « Update ARTICLE_CATEGORIE SET Libelle = … »), telle que tapee.
 geste: Modifier
 ids: 2315904
 valeur: Libellé = RENOMMÉE banc
 resultat: fait
-message: Catégorie « L15 à renommer » renommée « Renommée banc ».
-controle: SELECT Libelle FROM fac.CategorieArticle WHERE Id = 2315904 => Renommée banc
+message: Catégorie « L15 à renommer » renommée « RENOMMÉE banc ».
+controle: SELECT Libelle FROM fac.CategorieArticle WHERE Id = 2315904 => RENOMMÉE banc
 ---
 # Refus : supprimer une categorie qu'un article porte (EtatSupprimable : 24-L15V, 26-L15V et la ventilation de 26-L15V), la ligne en rouge.
 # Jumeau accepte : le bloc suivant (2315903, sans article).
@@ -59,4 +59,4 @@ controle: SELECT COUNT(*) FROM fac.CategorieArticle WHERE Id = 2315903 => 0
 geste: Supprimer
 ids: 2315905
 resultat: fait
-message: Catégorie « Ventes publiques banc » supprimée.
+message: Catégorie « ventes PUBLIQUES banc » supprimée.

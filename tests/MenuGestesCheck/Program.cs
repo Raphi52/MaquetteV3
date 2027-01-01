@@ -293,6 +293,9 @@ sansFiche = [.. sansFiche, "PROC_RCS_RAPP"];
 // « Relance des factures impayées » (outil VB6 d'Expresso : RELFACIMP, frmRelFacImp.frm) ; proc_fimp.md est absente des fiches. Le banc du
 // lot 21 (09ebac55) ne l'a pas vu : sans le dossier des fiches, ce contrôle n'est pas joué. Écran : Pont/EcransGeneres/ExpressoClients.cs.
 sansFiche = [.. sansFiche, "PROC_FIMP"];
+// « Demandes d'ordonnance au Trésor » (PROC_ORDOTPG, lot 25 du plan-30d57fd7, 01/01/2027) : une DLL de RIG v2 2026.6.6 (RIG\DLL\Processus\PROC_ORDOTPG) SANS fiche
+// proc_ordotpg.md. Écran : Pont/EcransGeneres/DemandesTresor.cs.
+sansFiche = [.. sansFiche, "PROC_ORDOTPG"];
 // fix-ok: même cause, mesurée au banc MenuGestesCheck (chef du plan-0b5d53ce, 08/12/2026, travail du lot 21 en 118b9d5a) : « Créances clients »
 // (PROC_CREANCESCLI) n'a pas de fiche proc_creancescli.md ; c'est le menu Expresso CREANCESCLI (frmLeft.frm:919, :1319), frmRelFacImp.frm en mode « Creances ».
 sansFiche = [.. sansFiche, "PROC_CREANCESCLI"];

@@ -73,7 +73,7 @@ geste: Enregistrer
 ids: EXPRESSO_MODE_PAIEMENT_PROFIT
 valeur: Paramètre › Valeur = L15CH
 resultat: fait
-message: Paramètre EXPRESSO_MODE_PAIEMENT_PROFIT enregistré : « L15CH » (avant : vide).
+message: Paramètre EXPRESSO_MODE_PAIEMENT_PROFIT enregistré : « L15CH » (avant : « PROFI »).
 controle: SELECT Valeur FROM soc.Reglage WHERE Code = 'EXPRESSO_MODE_PAIEMENT_PROFIT' => L15CH
 ---
 # 10. Une case : « oui » s'ecrit « 1 », comme la V2 (OPE_FACTURATION.cs:102). Jumeau du refus : bloc 11.

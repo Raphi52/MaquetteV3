@@ -356,3 +356,10 @@ Serveur/Socle/EcransGeneres/EcrivainConvocations.cs	GED_RIG	1	plan-30d57fd7 lot 
 Serveur/Socle/EcransGeneres/EcrivainConvocations.cs	VIDIGED_INDEX	1	plan-30d57fd7 lot 24	la copie de l'ordonnance numerisee suit la convocation
 Serveur/Socle/EcransGeneres/EcrivainConvocations.cs	VIDIGED_PARAMETRAGE	1	plan-30d57fd7 lot 24	la categorie de coffre-fort de l'ordonnance
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	GED_RIG	1	plan-30d57fd7 lot 24	la piece deposee gardee en GED
+Serveur/Socle/EcransGeneres/CampagneRelancesFactures.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 25	le niveau de relance se lit dans les editions FIMP
+Serveur/Socle/EcransGeneres/CampagneRelancesFactures.cs	INFO_DESTINATAIRE	1	plan-30d57fd7 lot 25	le destinataire de la relance
+Serveur/Socle/EcransGeneres/CampagneRelancesFactures.cs	LIGNE_EDITION	1	plan-30d57fd7 lot 25	le niveau de relance se lit dans les editions FIMP
+Serveur/Socle/EcransGeneres/EcrivainDemandesTresor.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 25	les documents precedents marques remplaces
+Serveur/Socle/EcransGeneres/EcrivainRelancesFactures.cs	INFO_DESTINATAIRE	1	plan-30d57fd7 lot 25	le destinataire de la relance
+Serveur/Socle/EcransGeneres/RelancesParCourriel.cs	DEMANDE_EDITION_EMAIL	1	plan-30d57fd7 lot 25	le courriel de relance depose dans la file d'envoi
+Serveur/Socle/EcransGeneres/RelancesParCourriel.cs	EMAIL_MODEL	1	plan-30d57fd7 lot 25	le modele du courriel de relance

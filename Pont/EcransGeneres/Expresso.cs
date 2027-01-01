@@ -224,7 +224,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
 
         // PROC_ARTCAT, « Catégories d'articles » (outil ARTCAT d'Expresso, frmArticleCatGestion.frm) : les categories que la fiche d'un article
         // propose (« Catégorie et paramètres divers »). Lecteur et ecrivain : LecteurCategoriesArticles.cs, EcrivainCategoriesArticles.cs. Un
-        // libelle unique, mis en forme comme la V2 (premiere lettre en majuscule) ; une categorie qu'un article porte ne se supprime pas.
+        // libelle unique, garde tel qu'il est tape ; une categorie qu'un article porte ne se supprime pas.
         new DescripteurEcran
         {
             Code = "PROC_ARTCAT", Titre = "Catégories d'articles", Sujet = "catégories d'articles",
@@ -238,7 +238,7 @@ public sealed class DomaineExpresso : IDomaineEcrans
             Groupes = ["Catégories"],
             Sections =
             [
-                Marche("Catégorie", "Le libellé est obligatoire et unique (sans tenir compte des majuscules) ; il s'écrit avec une majuscule en tête, comme RIG v2. Une catégorie qu'un article porte ne se supprime pas.", true,
+                Marche("Catégorie", "Le libellé est obligatoire et unique (sans tenir compte des majuscules). Une catégorie qu'un article porte ne se supprime pas.", true,
                     "Libellé", Champ.Nombre("Articles")),
             ],
             Lignes =

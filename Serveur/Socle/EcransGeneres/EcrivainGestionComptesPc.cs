@@ -167,28 +167,36 @@ internal static class RelevesComptesPc
 /// (l'abrégé ; un numéro de PC « 26RJ0080 » se lit 26RJ0080), d'un tiers payeur (celui de la PC ; « Pas de payeur » : aucun), d'un SIREN, au solde
 /// de … à … ; une ligne par compte (la première PC du compte, :2929-2931), son payeur, son solde (encaissé - facturé TTC) à la date d'arrêté et sa
 /// provision (CLIEN_SEUIL_COMPTE). État : débiteur (solde négatif) « À provisionner », créditeur « Créditeur », soldé « Soldé ». Id : le client.
-/// ÉCARTS NOMMÉS : les filtres de l'ouverture, de l'état des solutions et du code de clôture (cboFiltreCloture, cboCodeCloture, :2758-2870) et le
-/// type de PC (strTypePC) ne sont pas repris ; l'onglet « Préventions » (binPrev, groupe PR) n'est pas rangé dans ce lot.
+/// Les critères de l'écran récent de RIG v2 (PROC_GPCCP 2026.6.6, 01/01/2027) -- « Préventions » (groupe PR), l'état, le type et la clôture de la procédure, ses dates,
+/// l'impécuniosité, les payeurs débiteurs -- : ComptesPcGpc (ComptesPcGpc.cs).
 /// </summary>
 internal sealed class LecteurGestionComptesPc : IRechercheEcran
 {
     public string Procedure => "PROC_RELCPTEPC";
 
     internal const string CritereDu = "Du compte", CritereAu = "Au compte", CritereEtat = "Etat", CritereTiers = "Tiers payeur", CritereSoldeDe = "Solde de",
-                          CritereSoldeA = "Solde à", CritereArrete = "Date d'arrêté", CritereSiren = "N° Siren", Groupe = "Comptes PC";
+                          CritereSoldeA = "Solde à", CritereArrete = "Date d'arrêté", CritereSiren = "N° Siren", Groupe = "Comptes PC", GroupePreventions = "Préventions";
 
-    public IReadOnlyCollection<string> Criteres { get; } = [CritereDu, CritereAu, CritereEtat, CritereTiers, CritereSoldeDe, CritereSoldeA, CritereArrete, CritereSiren];
+    public IReadOnlyCollection<string> Criteres { get; } = [CritereDu, CritereAu, CritereEtat, CritereTiers, CritereSoldeDe, CritereSoldeA, CritereArrete, CritereSiren, .. ComptesPcGpc.Criteres];
 
     /// <summary>La requête des comptes, et la date d'arrêté (23:59:59) : relue par l'écran et par les gestes (le solde des comptes cochés).</summary>
     internal static string Requete(string filtres) => $"""
         SELECT TOP (@plafond) x.*, COUNT(*) OVER () AS Total FROM (
             SELECT c.Id, c.Abrege, c.Nom, c.Statut, ISNULL(c.SeuilCompte, 0) AS Seuil, p.NumeroProcedure AS PRCLL_NUM_PC, p.Id AS PRCLL_ID_PRCLL, py.Abrege AS PYEUR_ABREGE,
+                   RTRIM(c.Groupe) AS Groupe, p.EstAuForfait,
                    ISNULL((SELECT SUM(v.Montant) FROM fac.Ventilation AS v WHERE v.IdClient = c.Id AND v.DateVentilation <= @arrete), 0)
                    - ISNULL((SELECT SUM(f.MontantTtc) FROM fac.Facture AS f WHERE f.IdClient = c.Id AND f.DateFacture <= @arrete), 0) AS Solde
             FROM fac.ClientNomme AS c
-            OUTER APPLY (SELECT TOP (1) NumeroProcedure, Id, IdPayeur, IdIdentite FROM pcol.ProcedureCollective WHERE IdClient = c.Id ORDER BY Id) AS p
+            OUTER APPLY (SELECT TOP (1) x.* FROM (
+                    SELECT pc.NumeroProcedure, pc.Id, pc.IdPayeur, pc.IdIdentite, pc.EstAuForfait, pc.EstExterieure, pc.Solution, pc.SecondeSolution, pc.MotifCloture, pc.DateCloture, pc.DateSauvegarde,
+                           pc.DateOuverture, COALESCE(pc.DateOuverture, pc.DateSauvegarde, pc.DateRetablissementProfessionnel) AS Ouverture
+                    FROM pcol.ProcedureCollective AS pc WHERE c.Groupe = 'PC' AND pc.IdClient = c.Id
+                    UNION ALL
+                    SELECT pv.NumeroPrevention, pv.Id, pv.IdPayeur, pv.IdIdentite, CAST(0 AS bit), CAST(0 AS bit), pv.Solution, pv.SecondeSolution, pv.MotifCloture, pv.DateCloture, NULL,
+                           pv.DateOuverture, pv.DateOuverture
+                    FROM pcol.Prevention AS pv WHERE c.Groupe = 'PR' AND pv.IdClient = c.Id) AS x ORDER BY x.Id) AS p
             LEFT JOIN fac.PayeurNomme AS py ON py.Id = p.IdPayeur
-            WHERE c.EstComptePc = 1 AND c.Groupe = 'PC' AND c.ReleveFacture = 1 {filtres}
+            WHERE c.EstComptePc = 1 AND c.Groupe IN ('PC', 'PR') AND c.ReleveFacture = 1 {filtres}
         ) AS x WHERE 1 = 1 /*solde*/
         ORDER BY x.Abrege
         """;
@@ -196,9 +204,10 @@ internal sealed class LecteurGestionComptesPc : IRechercheEcran
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => ChercherAsync(baseGreffe, new RechercheEcran(null, new Dictionary<string, string>()), aujourdhui, plafond, ct);
 
-    public Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
+    public async Task<LignesLues> ChercherAsync(SqlConnection baseGreffe, RechercheEcran recherche, DateTime aujourdhui, int plafond, CancellationToken ct)
     {
         var f = new FiltresRecherche();
+        ComptesPcGpc.Filtrer(f, recherche);
         var etat = recherche.Critere(CritereEtat)?.Trim() ?? "Actifs";
         if (etat.StartsWith("Actif", StringComparison.OrdinalIgnoreCase)) f.Ajouter("ISNULL(c.Statut, '') <> 'S'");
         else if (etat.StartsWith("En sommeil", StringComparison.OrdinalIgnoreCase)) f.Ajouter("c.Statut = 'S'");
@@ -207,6 +216,7 @@ internal sealed class LecteurGestionComptesPc : IRechercheEcran
         if (recherche.Critere(CritereTiers)?.Trim() is { Length: > 0 } tiers)
         {
             if (tiers.Equals("Pas de payeur", StringComparison.OrdinalIgnoreCase)) f.Ajouter("py.Id IS NULL");
+            else if (tiers.Equals("DEBITEUR", StringComparison.OrdinalIgnoreCase)) f.Ajouter("py.EstPrincipal = 0");
             else f.Ajouter("py.Abrege = @tiers", ("@tiers", tiers.ToUpperInvariant()));
         }
         if (recherche.Critere(CritereSiren)?.Trim() is { Length: > 0 } siren)
@@ -217,7 +227,7 @@ internal sealed class LecteurGestionComptesPc : IRechercheEcran
         var parametres = new List<SqlParameter> { new("@plafond", plafond), new("@arrete", Arrete(recherche, aujourdhui)) };
         if (CriteresConsultation.Montant(recherche.Critere(CritereSoldeDe)) is { } de) { bornes.Add("AND x.Solde >= @soldeDe"); parametres.Add(new("@soldeDe", de)); }
         if (CriteresConsultation.Montant(recherche.Critere(CritereSoldeA)) is { } a) { bornes.Add("AND x.Solde <= @soldeA"); parametres.Add(new("@soldeA", a)); }
-        return LectureEcran.LireAsync(baseGreffe, Requete(f.EnSuite).Replace("/*solde*/", string.Join(" ", bornes), StringComparison.Ordinal), Ligne, ct,
+        return await LectureEcran.LireAsync(baseGreffe, Requete(f.EnSuite).Replace("/*solde*/", string.Join(" ", bornes), StringComparison.Ordinal), Ligne, ct,
             f.Parametres([.. parametres]));
     }
 
@@ -231,11 +241,12 @@ internal sealed class LecteurGestionComptesPc : IRechercheEcran
         var seuil = CriteresConsultation.Decimal(r, "Seuil") ?? 0m;
         var numPc = FormeLigne.Texte(r, "PRCLL_NUM_PC");
         var payeur = FormeLigne.Texte(r, "PYEUR_ABREGE");
+        var prevention = FormeLigne.Texte(r, "Groupe") == "PR";
         return new LigneLue(FormeLigne.Texte(r, "Abrege"),
-            FormeLigne.Joindre(numPc.Length > 0 ? $"PC {numPc}" : "pas de PC métier", FormeLigne.Texte(r, "Nom"), payeur.Length > 0 ? $"payeur {payeur}" : "Pas de payeur",
+            FormeLigne.Joindre(prevention ? numPc.Length > 0 ? $"prévention {numPc}" : "pas de prévention" : numPc.Length > 0 ? $"PC {numPc}" : "pas de PC métier", FormeLigne.Texte(r, "Nom"), payeur.Length > 0 ? $"payeur {payeur}" : "Pas de payeur",
                 $"solde {CriteresConsultation.Euros(solde)}", seuil != 0 ? $"provision {CriteresConsultation.Euros(seuil)}" : null,
                 FormeLigne.Texte(r, "Statut") == "S" ? "en sommeil" : null),
-            Groupe, solde == 0 ? "Validee" : solde < 0 ? "AFaire" : "EnCours", [])
+            prevention ? GroupePreventions : Groupe, solde == 0 ? "Validee" : solde < 0 ? "AFaire" : "EnCours", [])
         { Id = FormeLigne.Texte(r, "Id") };
     }
 }
@@ -243,10 +254,8 @@ internal sealed class LecteurGestionComptesPc : IRechercheEcran
 /// <summary>
 /// « Gestion des comptes PC » (PROC_RELCPTEPC, frmReleveCptePC.frm) : les gestes sur les comptes cochés. Les messages et questions sont ceux de
 /// RIG v2, au mot près ; une question de RIG v2 est la confirmation du geste (descripteur).
-///   - « VISUALISER » (cmdImprimer_Click :1166-1271) : le relevé de compte PC des comptes cochés (RelevesComptesPc) -- « Un état par tiers payeur »
-///     (chkPartiel) : un relevé partiel par payeur de leurs factures et ventilations (:1180-1216) ; « Relevé du » (DptDebut), la date d'arrêté
-///     (DtpFin), « Synthétique » (optCourte : type M), la lettre d'envoi et son destinataire (cboDest : au client, au mandataire, au liquidateur, à
-///     l'administrateur, au CEP, :1247-1262) ;
+///   - « VISUALISER » : un relevé PDF par compte coché, ou un par tiers payeur (« Un état par tiers payeur »), détaillé ou synthétique, depuis une date, arrêté à une date, avec
+///     ou sans lettre d'envoi ; « IMPRIMER LA SÉLECTION » : le détail des comptes cochés sur un seul document -- ComptesPcGpc (PROC_GPCCP de RIG v2 2026.6.6) ;
 ///   - « METTRE EN SOMMEIL » (cmdSommeil_Click :2240-2321) : les comptes soldés (« UPDATE CLIENT SET CLIEN_STATUT = 'S', CLIEN_DATE_DERNIERE_MODIF,
 ///     clien_id_utlst ») ; un compte non soldé est ignoré, en rouge ; tous non soldés : « Ce compte n'est pas soldé. Le traitement est annulé. » ;
 ///   - « PASSER TOUTES LES ÉCRITURES À » (cmdToutTPG_Click :2323-2443) : le tiers payeur saisi (un payeur principal ou DEBITEUR, créé s'il manque :
@@ -281,7 +290,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
 
     internal const string Visualiser = "Visualiser", Sommeil = "Mettre en sommeil", ToutPasser = "Passer toutes les écritures à", PerteProfit = "Perte/Profit",
                           Provision = "Appliquer provision", Provisionner = "Provisionner", Facturer = "Porter une facture", Avoir = "Avoir global",
-                          AvoirHorsDebours = "Avoir global hors débours";
+                          AvoirHorsDebours = "Avoir global hors débours", ImprimerSelection = "Imprimer la sélection";
     internal const string ParamParPayeur = "Un état par tiers payeur", ParamReleveDu = "Relevé du", ParamSynthetique = "Synthétique",
                           ParamLettre = "Avec lettre d'envoi", ParamDestinataire = "Destinataire", ParamTiers = "Tiers payeur", ParamProvision = "Provision",
                           ParamMode = "Mode de paiement", ParamMontant = "Montant", ParamPayeur = "Payeur", ParamBanque = "Banque", ParamTitre = "N° de titre",
@@ -291,7 +300,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
     /// <summary>Les destinataires de la lettre d'envoi (cboDest, Form_Load :2565-2569) et leur code (strAvecLettre, :1248-1259).</summary>
     internal static readonly string[] Destinataires = ["au client", "au mandataire", "au liquidateur", "à l'administrateur", "au CEP"];
 
-    private sealed record CompteLu(int Id, string Abrege, string Nom, string? Statut, string? NumPc, int? IdPc, decimal Solde);
+    private sealed record CompteLu(int Id, string Abrege, string Nom, string? Statut, string? NumPc, int? IdPc, decimal Solde, bool Prevention);
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
     {
@@ -308,14 +317,15 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
                 new SqlParameter("@plafond", 1), new SqlParameter("@arrete", arrete), new SqlParameter("@id", id));
             if (await r.ReadAsync(ct))
                 comptes.Add(new CompteLu(id, FormeLigne.Texte(r, "Abrege"), FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "Statut"), FormeLigne.Texte(r, "PRCLL_NUM_PC") is { Length: > 0 } n ? n : null,
-                    CriteresConsultation.EntierDe(r, "PRCLL_ID_PRCLL"), CriteresConsultation.Decimal(r, "Solde") ?? 0m));
+                    CriteresConsultation.EntierDe(r, "PRCLL_ID_PRCLL"), CriteresConsultation.Decimal(r, "Solde") ?? 0m, FormeLigne.Texte(r, "Groupe") == "PR"));
             else erreurs.Add(IssueGeste.Ligne(cle, "Ce compte PC n'existe plus : relisez la liste."));
         }
         if (comptes.Count == 0 && nom != PerteProfit)
-            return IssueGeste.Refuser(nom == Visualiser ? "Aucune PC n'est sélectionnée dans la liste." : "Vous n'avez selectionné aucun compte.", erreurs);
+            return IssueGeste.Refuser(nom is Visualiser or ImprimerSelection ? "Aucun compte n'est coché : il n'y a rien à éditer." : "Vous n'avez selectionné aucun compte.", erreurs);
         return nom switch
         {
             Visualiser => await VisualiserAsync(geste, comptes, arrete, V, ct),
+            ImprimerSelection => await ComptesPcGpc.ImprimerSelectionAsync(geste, [.. comptes.Select(c => c.Id)], arrete, ct),
             Sommeil => await SommeilAsync(geste, comptes, erreurs, ct),
             ToutPasser => await ToutPasserAsync(geste, comptes, erreurs, V(ParamTiers), ct),
             PerteProfit => await PerteProfitAsync(geste, comptes, erreurs, ct),
@@ -345,17 +355,15 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         foreach (var c in comptes)
         {
             if (!partiel) { liste.Add(new RelevesComptesPc.Compte(c.Id, null)); continue; }
-            // Un état par mandataire et par compte (:1184-1215) : les payeurs des factures, puis ceux des ventilations.
-            var payeurs = new List<int>();
-            await using (var r = await geste.LireAsync("""
+            // Un état par tiers payeur et par compte : les payeurs de ses factures et de ses ventilations. Sans écriture, aucun état (MetierEditionGpcCp._ConstruireDemandes).
+            await using var r = await geste.LireAsync("""
                 SELECT DISTINCT IdPayeur FROM fac.Facture WHERE IdClient = @c AND IdPayeur IS NOT NULL
                 UNION SELECT DISTINCT IdPayeur FROM fac.Ventilation WHERE IdClient = @c AND IdPayeur IS NOT NULL
-                """, ct, new SqlParameter("@c", c.Id)))
-                while (await r.ReadAsync(ct)) payeurs.Add(r.GetInt32(0));
-            liste.AddRange(payeurs.Count == 0 ? [new RelevesComptesPc.Compte(c.Id, null)] : payeurs.Select(p => new RelevesComptesPc.Compte(c.Id, p)));
+                """, ct, new SqlParameter("@c", c.Id));
+            while (await r.ReadAsync(ct)) liste.Add(new RelevesComptesPc.Compte(c.Id, r.GetInt32(0)));
         }
-        return await RelevesComptesPc.PoserAsync(geste, liste,
-            new RelevesComptesPc.Options(partiel, du?.Date, arrete.Date, CriteresConsultation.OuiNon(v(ParamSynthetique)) == true, lettre), ct);
+        if (liste.Count == 0) return IssueGeste.Refuser("Aucune écriture n'est affectée à un tiers payeur sur les comptes cochés : aucun état par tiers payeur à éditer.");
+        return await ComptesPcGpc.VisualiserAsync(geste, liste, new RelevesComptesPc.Options(partiel, du?.Date, arrete.Date, CriteresConsultation.OuiNon(v(ParamSynthetique)) == true, lettre), ct);
     }
 
     private static async Task<IssueGeste> SommeilAsync(GesteEnCours geste, List<CompteLu> comptes, List<ChampEnErreur> erreurs, CancellationToken ct)
@@ -406,7 +414,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
                 new SqlParameter("@p", payeur), new SqlParameter("@c", c.Id));
             var ventilations = await geste.EcrireAsync("UPDATE fac.Ventilation SET IdPayeur = @p WHERE IdClient = @c AND DateDemandeTresor IS NULL", ct,
                 new SqlParameter("@p", payeur), new SqlParameter("@c", c.Id));
-            await geste.EcrireAsync("UPDATE pcol.ProcedureCollective SET IdPayeur = @p WHERE IdClient = @c", ct, new SqlParameter("@p", payeur), new SqlParameter("@c", c.Id));
+            await geste.EcrireAsync(c.Prevention ? "UPDATE pcol.Prevention SET IdPayeur = @p WHERE IdClient = @c" : "UPDATE pcol.ProcedureCollective SET IdPayeur = @p WHERE IdClient = @c", ct, new SqlParameter("@p", payeur), new SqlParameter("@c", c.Id));
             traces.Add(new TraceGeste("facture", $"les écritures du compte PC {c.Abrege}", c.Id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
                 new { Payeur = abrege, IdPayeur = payeur, Factures = factures, Ventilations = ventilations }));
             faits.Add($"{c.Abrege} ({factures} facture{(factures > 1 ? "s" : "")}, {ventilations} encaissement{(ventilations > 1 ? "s" : "")})");
@@ -417,9 +425,12 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
 
     private static async Task<IssueGeste> PerteProfitAsync(GesteEnCours geste, List<CompteLu> comptes, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
-        if (await FacturationV2.ReglageAsync(geste, "EXPRESSO_MODE_PAIEMENT_PERTE", ct) is not { Length: > 0 } modePerte)
+        // Les réglages de l'écran récent de RIG v2 (GPCCP_*), sinon ceux de l'ancien Expresso.
+        if ((await FacturationV2.ReglageAsync(geste, "GPCCP_MODE_PAIEMENT_PERTE", ct) is { Length: > 0 } gpcPerte ? gpcPerte
+             : await FacturationV2.ReglageAsync(geste, "EXPRESSO_MODE_PAIEMENT_PERTE", ct)) is not { Length: > 0 } modePerte)
             return IssueGeste.Refuser("Le mode de paiement PERTE n'a pas été paramétré.");
-        if (await FacturationV2.ReglageAsync(geste, "EXPRESSO_MODE_PAIEMENT_PROFIT", ct) is not { Length: > 0 } modeProfit)
+        if ((await FacturationV2.ReglageAsync(geste, "GPCCP_MODE_PAIEMENT_PROFIT", ct) is { Length: > 0 } gpcProfit ? gpcProfit
+             : await FacturationV2.ReglageAsync(geste, "EXPRESSO_MODE_PAIEMENT_PROFIT", ct)) is not { Length: > 0 } modeProfit)
             return IssueGeste.Refuser("Le mode de paiement PROFIT n'a pas été paramétré.");
         if (comptes.Count == 0) return IssueGeste.Refuser("Vous n'avez selectionné aucun compte.", erreurs);
         var aSolder = comptes.Where(c => Math.Abs(c.Solde) > 0m).ToList();
@@ -433,9 +444,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         int nbPerte = 0, nbProfit = 0;
         foreach (var c in aSolder)
         {
-            int? payeur = null;
-            await using (var r = await geste.LireAsync("SELECT TOP (1) IdPayeur AS PRCLL_ID_PYEUR FROM pcol.ProcedureCollective WHERE IdClient = @c ORDER BY Id", ct, new SqlParameter("@c", c.Id)))
-                if (await r.ReadAsync(ct) && !r.IsDBNull(0)) payeur = r.GetInt32(0);
+            var payeur = await PayeurParDefautAsync(geste, c, ct);
             var cleCompte = c.Id.ToString(CultureInfo.InvariantCulture);
             var (demande, arrivee, refusDemande) = await ComptesPcExpresso.DemandeFactAsync(geste, $"Solde du compte PC : {cleCompte})", $"SOLDE du Cmpt PC d'ID {cleCompte}",
                 facturee: false, ct);
@@ -465,6 +474,14 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
         }
         return new IssueGeste.Fait($"{comptes.Count} comptes ont été mis à jour (provision à demander : {CriteresConsultation.Euros(montant)}).", [.. traces],
             [.. comptes.Select(c => c.Id.ToString(CultureInfo.InvariantCulture))]);
+    }
+
+    /// <summary>Le tiers payeur par défaut de la PC du compte, ou de sa prévention.</summary>
+    private static async Task<int?> PayeurParDefautAsync(GesteEnCours geste, CompteLu c, CancellationToken ct)
+    {
+        await using var r = await geste.LireAsync(c.Prevention ? "SELECT TOP (1) IdPayeur FROM pcol.Prevention WHERE IdClient = @c ORDER BY Id"
+                                                               : "SELECT TOP (1) IdPayeur FROM pcol.ProcedureCollective WHERE IdClient = @c ORDER BY Id", ct, new SqlParameter("@c", c.Id));
+        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
     }
 
     /// <summary>UN compte actif coché (les menus du compte sélectionné, :3383-3419).</summary>
@@ -517,9 +534,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
             if (debiteur is null) return IssueGeste.Refuser(refus!, [new ChampEnErreur(ParamTiers, refus!)]);
             tiers = debiteur.Value;
         }
-        if (tiers is null)
-            await using (var r = await geste.LireAsync("SELECT TOP (1) IdPayeur AS PRCLL_ID_PYEUR FROM pcol.ProcedureCollective WHERE IdClient = @c ORDER BY Id", ct, new SqlParameter("@c", c.Id)))
-                if (await r.ReadAsync(ct) && !r.IsDBNull(0)) tiers = r.GetInt32(0);
+        tiers ??= await PayeurParDefautAsync(geste, c, ct);
         var encaissement = await GestesGestionCommerciale.InsererEncaissementAsync(geste, montant, geste.Maintenant, mode!, v(ParamTitre), v(ParamBanque), v(ParamPayeur), null,
             arrivee, utilisateur, ct);
         await GestesGestionCommerciale.InsererVentilationAsync(geste, encaissement, demande.IdAffaire, c.Id, tiers, montant, geste.Maintenant, ct);
@@ -596,9 +611,7 @@ internal sealed class EcrivainGestionComptesPc : IEcrivainEcran
             return IssueGeste.Refuser($"La somme facturée est négative ou nulle pour chaque taux de TVA du compte {c.Abrege}. Aucun avoir ne sera fait.");
 
         // Le payeur : celui de la PC, sinon le payeur par défaut du greffe (:3663-3676) ; la désignation sans « PM » (:3680-3683).
-        int? payeur = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) IdPayeur AS PRCLL_ID_PYEUR FROM pcol.ProcedureCollective WHERE IdClient = @c ORDER BY Id", ct, new SqlParameter("@c", c.Id)))
-            if (await r.ReadAsync(ct) && !r.IsDBNull(0)) payeur = r.GetInt32(0);
+        var payeur = await PayeurParDefautAsync(geste, c, ct);
         payeur ??= CriteresConsultation.Entier(await ComptesPcExpresso.ParametreGreffeAsync(geste, "GRPAR_ID_PAYEUR_DEFAUT", ct)) is { } g && g > 0 ? g : null;
         var compte = await ComptesPcExpresso.CompteAsync(geste, null, c.Id, ct)
             ?? throw new InvalidOperationException($"Compte {c.Abrege} : introuvable dans la même transaction.");

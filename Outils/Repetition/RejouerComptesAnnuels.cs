@@ -364,6 +364,8 @@ internal static partial class RejouerFormalite
         "DATE_ENVOI", "BORDEREAU", "PARUTION", "DMTDCA_CONFIDENTIALITE", "DMTDCA_RESULTAT_CONFI", "DMTDCA_PRESENTATION", "DATE_PUBLICITE", "ETAT_ELECT", "NUMERO_ANNONCE", "FLUX_XML", "ETAT_XML", "DATE_CREA_XML", "URL_ANNONCE", "INFOG_", "DATE_FACTURE", "MONTANT_FACTURE", "BDCCR_NUM_FACTURE", "DEVISE_FACTURE", "ETAT_BODACC",
         // La numerisation de la piece, la saisie du bilan et son envoi a Infogreffe ; l'identifiant que l'envoi au BODACC donne a l'annonce.
         "FORME_PIECE", "NBR_PAGES", "SAISIE_BILAN", "INFOGREFFE", "EMPREINTE_MD5", "PAGE_GARDE", "BDCCR_IDENTIFIANT_CLIENT",
+        // PHASE_TRAITEMENT reste hors comparaison : RIG_DEV est relue apres le passage du service d'edition, qui laisse toujours « E »
+        // (editee) ; la V3 est lue juste apres la validation, « P » (prete) ou « G » (a generer). Comparer mesurerait le service, pas l'ecran.
         // Le XML des parametres, que le service d'edition de la V3 fabrique s'il manque (EditionsRcsV2.cs:44) ; les dates d'une reclamation, jouee ici le jour meme.
         "DMNED_PARAMETRE_GENERATION", "EVNAT_DATE_TRANSMIS", "EVATDT_DATE_TRAITEMENT",
  "DMEEE_RETRY", "DMEEE_ERREUR", "DATE_RETRY",

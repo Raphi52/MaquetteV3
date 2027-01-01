@@ -60,6 +60,9 @@ internal static class Rejeux
         new("rejouer-creances", "integration des creances recues, INTCREA (jeu : demandes-a-soi --judiciaires)", (id, t) => R.CreanceAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-retour-lrar", "retours de recommandes demat des surveillances, RETOURLRAR (jeu : demandes-a-soi --judiciaires)", (id, t) => R.RetourLrarAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-facture", "refacturation, ou facture d'une affaire neuve, FACT (jeu : demandes-a-soi --judiciaires)", (id, t) => R.FactureAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-relance", "relance d'une facture impayee, FIMP (jeu : demandes-a-soi --judiciaires --affaires)", (id, t) => R.RelanceAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-tresor", "demande d'ordonnance au Tresor, OTPG (jeu : demandes-a-soi --judiciaires, avec la mere et les filles de chaque demande)", (id, t) => R.TresorAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-releves-comptes", "releves et details de comptes PC, GPC (jeu : demandes-a-soi --judiciaires)", (id, t) => R.RelevesComptesAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-affaire", "modification d'une affaire, MJUD (jeu : demandes-a-soi --judiciaires)", (id, t) => R.AffaireAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-procedure", "modification d'une procedure collective, MPC (jeu : demandes-a-soi --judiciaires)", (id, t) => R.ProcedureCollectiveAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
     ];
