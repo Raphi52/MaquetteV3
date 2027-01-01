@@ -22,6 +22,8 @@ Greffe 3801, demandes et éditions de RIG_DEV depuis 2025, `avancement.py --usag
 
 Après le lot 23 (31/12/2026) : écrans terminés **50,5 %** (48,5 % commencés, 1,0 % pas faits), contre 47,7 % juste avant. Repassent « couvert » les six écrans déjà tirés au sort à 90 % et dont le changement n'est qu'un chemin de plus (radiation, renouvellement et correction d'inscription, immatriculations A1_C et B1_C, INS_S). Dépôts d'actes, de comptes, de procédure en masse, saisie d'inscription et relances restent « partiel » : leur tirage est sous 90 % ou à refaire (lot 37).
 
+Après le lot 24 (01/01/2027) : aucune ligne « à porter » ne reste au numéro 24. Écrans terminés **55,8 %** contre 50,5 % au départ du lot (43,4 % commencés, 0,8 % pas faits). Repassent « couvert » PROC_INTEGCREANCE et PROC_MJUDS (18 demandes sur 20 sans écart), et le document SURV_REGUL_123100 (10 sur 10). PROC_ORDOSIGN, PROC_FACTURE et PROC_RETOURLRAR restent « partiel » : sous 90 %, leurs écarts sont nommés dans `tirages-lot24.md`. Les autres écrans du lot ont leurs règles reprises et jouées au banc, mais aucune comparaison neuve à RIG v2 : ils restent « partiel » aussi.
+
 La baisse ne dit pas que ces écrans ne marchent plus : elle dit que RIG v2 en fait désormais plus qu'eux. Dépôts de comptes, ordonnances à signer, modification d'affaire, contestations de créances et factures en font l'essentiel. Côté documents, c'est la seule facture (FACT_3_IMP).
 
 ## 1. Écrans « couvert » qui ont changé d'au moins 20 lignes (36 ; à porter : 18)
@@ -187,7 +189,7 @@ Sans dossier à eux, ils suivent l'écran ou la bibliothèque qui les porte (inj
 
 | Source V2 | Élément | Commits et tickets | Ce qui change pour l'agent | Tri | Preuve ou raison | Lot | Ligne d'inventaire |
 |---|---|---|---|---|---|---|---|
-| Outils/DLL/RigMetier | Facture | #2439 | La phrase de remboursement de l'INPI ne s'imprime plus quand elle est sans objet. | déjà dans la V3 | `Serveur/Socle/Editions/Facture.cs` : la phrase ne s'imprime que si un remboursement de l'INPI est attendu. | 24 | editions.md, FACT_3_IMP |
+| Outils/DLL/RigMetier | Facture | #2439 | La phrase de remboursement de l'INPI ne s'imprime plus quand elle est sans objet. | déjà dans la V3 | `Serveur/Socle/Editions/Facture.cs` : la phrase ne s'imprime plus, comme RIG v2 au tag 2026.6.6. | 24 | editions.md, FACT_3_IMP |
 | Outils/DLL/RigMetier | Facture | #2677 | La facture porte le SIREN, le SIRET et la TVA du client. | déjà dans la V3 | `Serveur/Socle/EcransMain/EcritureFactures.cs` les enregistre avec la facture. RIG v2 ne les imprime pas non plus. | 24 | editions.md, FACT_3_IMP |
 | Outils/DLL/RigMetier | Facture, Encaissement | #2945 #2074 #3058 #1479 #1918 | Solde courant sans la part de l'INPI, reprise d'un trop-perçu, comptes des remises. | déjà dans la V3 | Trop-perçu repris : `Serveur/Socle/EcransGeneres/RepriseEncaissementV2.cs`. Payeur par défaut : `Serveur/Socle/EcransMain/LectureEncaissements.cs`. Solde initial d'un client neuf : `Serveur/Socle/EcransMain/EcritureClients.cs:294`. Journal par défaut des remises : `Serveur/Socle/EcransGeneres/EcrivainComptabiliteGenerale.cs:47`. Le solde sans la part de l'INPI (#2945) s'affiche dans la relance des impayés : lot 25, ligne PROC_FIMP. | 24 | ecrans.md, PROC_FACTURE |
 | Outils/DLL/RigMetier | Encaissement | a71439d5f | Une date antérieure à la dernière déclaration de TVA est refusée. | déjà dans la V3 | `Serveur/Socle/EcransMain/EcritureEncaissements.cs` : date refusée avant la dernière déclaration de TVA. | 24 | ecrans.md, PROC_ENCAISS |
