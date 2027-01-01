@@ -2,7 +2,7 @@
 // creation, puis PrendreAsync/TerminerAsync ecrits (ils etaient vides, vu a la relecture avant compilation), puis l'etat
 // « en erreur » pose AVANT TerminerAsync : JournalErreurs.EcrireAsync ne leve jamais (catch -> LogCritical), seul
 // TerminerAsync peut lever si la base commune lache. Mesure : SocleSupervisionCheck CA02 (etat « en erreur », element
-// remis en attente, alerte avec son greffe) vert, exit 0. Le cas « base commune muette » est lu, pas joue par le banc.
+// remis en attente, alerte avec son greffe) vert, exit 0. Le cas « base commune muette » est joue par PanneDeBase.cs (meme banc).
 using System.Collections.Concurrent;
 using System.Data;
 using Microsoft.Data.SqlClient;
@@ -249,20 +249,48 @@ public sealed class MoteurTraitements(IEnumerable<ITraitementDeFond> inscrits, B
     protected override async Task ExecuteAsync(CancellationToken arret)
     {
         if (!reglages.Automatique || traitements.Count == 0 || commune.Connexion is null) return;
+        var panneBase = new PanneSuivie(reglages.AttenteFile);
+        var pannesFile = traitements.Keys.ToDictionary(nom => nom, _ => new PanneSuivie(reglages.AttenteFile));
         while (!arret.IsCancellationRequested)
         {
-            foreach (var nom in traitements.Keys)
-            {
-                try { await PasserAsync(nom, arret); }
-                catch (Exception e) when (e is not OperationCanceledException || !arret.IsCancellationRequested)
+            // Un seul essai pour tous : base commune muette, chaque traitement echouerait de la meme facon.
+            if (await BaseRepondAsync(panneBase, arret))
+                foreach (var nom in traitements.Keys)
                 {
-                    // La file elle-meme est injoignable (base commune) : on le journalise et on repasse plus tard.
-                    log.LogError(e, "Traitement {Traitement} : file injoignable : {Cause}", nom, e.Message);
+                    var panne = pannesFile[nom];
+                    if (panne.Attente > TimeSpan.Zero) continue;
+                    try
+                    {
+                        await PasserAsync(nom, arret);
+                        panne.Reussite();
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException || !arret.IsCancellationRequested)
+                    {
+                        // La base vient de tomber : c'est elle la panne, et les traitements suivants echoueraient aussi.
+                        if (!await BaseRepondAsync(panneBase, arret)) break;
+                        // La base repond, pas la file de ce traitement : on le journalise et on repasse plus tard.
+                        if (panne.Echec(e)) log.LogError(e, "Traitement {Traitement} : file injoignable : {Cause}", nom, e.Message);
+                    }
                 }
-            }
-            try { await reveil.WaitAsync(reglages.AttenteFile, arret); }
+            var attente = panneBase.Attente;
+            try { await reveil.WaitAsync(attente > reglages.AttenteFile ? attente : reglages.AttenteFile, arret); }
             catch (OperationCanceledException) when (arret.IsCancellationRequested) { return; }
         }
+    }
+
+    /// <summary>La base commune repond-elle ? Sa panne est ecrite une fois (rappel par heure), son retour aussi.</summary>
+    private async Task<bool> BaseRepondAsync(PanneSuivie panne, CancellationToken arret)
+    {
+        try { await using var cn = await commune.OuvrirAsync(arret); }
+        catch (Exception e) when (e is not OperationCanceledException || !arret.IsCancellationRequested)
+        {
+            if (panne.Echec(e))
+                log.LogError(e, "Traitements de fond en pause, base commune injoignable (essais de plus en plus espaces) : {Cause}", e.Message);
+            return false;
+        }
+        if (panne.Reussite() is { } fin)
+            log.LogWarning("Traitements de fond repris : base commune de nouveau joignable apres {Duree} et {Echecs} essai(s) en echec.", fin.Duree, fin.Echecs);
+        return true;
     }
 
     /// <summary>Prend le plus ancien element en attente (« en cours ») ; null si la file est vide. READPAST : deux
