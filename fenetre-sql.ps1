@@ -100,15 +100,16 @@ try {
         $ensemble = Compter-Places
         & powershell -NoProfile -ExecutionPolicy Bypass -Command "$commande; exit `$LASTEXITCODE"
         $code = $LASTEXITCODE
-        Write-Host "=== code $code : $commande"
+        # Compte avant d'etre dit : sans console (fil arrete), Write-Host echoue, et le 01/01/2027 un banc rouge a ainsi rendu le code 0.
         if ($code -ne 0) { $rouges++ }
+        Write-Host "=== code $code : $commande"
         $ligne = [ordered]@{ debut = $depart.ToString('s'); secondes = [math]::Round(((Get-Date) - $depart).TotalSeconds); code = $code; places = $nombre
             ensemble = [math]::Max($ensemble, (Compter-Places)); dossier = (Get-Location).Path; commande = $commande } | ConvertTo-Json -Compress
         # Deux fenetres qui ecrivent au meme instant : la seconde reessaie. Un releve manque ne rougit pas un essai.
         foreach ($essai in 1..20) { try { [IO.File]::AppendAllText((Join-Path $dossier 'sql-durees.jsonl'), "$ligne`n"); break } catch [IO.IOException] { Start-Sleep -Milliseconds 100 } }
     }
 }
-catch { Write-Host "ECHEC : $_" -ForegroundColor Red; $rouges++ }
+catch { $rouges++; Write-Host "ECHEC : $_" -ForegroundColor Red }
 finally {
     $bascule = Tenir-Bascule
     $place.Dispose()
