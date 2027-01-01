@@ -125,6 +125,9 @@ internal static partial class LiensDuJeu
             $"INSERT INTO {c.Liste} (Code, EstActif) SELECT DISTINCT l.{c.Colonne}, 0 FROM {l} AS l WHERE l.{c.Colonne} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM {c.Liste} AS c WHERE c.Code = l.{c.Colonne});"));
         // Une partie rejoint l'entreprise qu'elle nomme, sinon la partie habituelle dont elle vient, comme a l'import : elle y ajoute son nom, qui n'est pas le nom courant.
         var (personne, seule, reunie) = t == PartiesInstance.Partie ? ("ISNULL(IdPersonne, IdIdentite)", " AND IdPersonne IS NULL", ", IdPersonne = ISNULL(l.IdPersonne, i.IdPersonne)") : ("IdIdentite", "", "");
+        // Une ligne sans nom n'existe que reprise de RIG v2 (CK_Identite_Nommee) : elle dit sa table, comme a l'import.
+        var dits = noms.Where(c => c.Colonne is "Denomination" or "Patronyme").Select(c => $"{c.Lue} IS NULL").ToArray();
+        var origine = dits.Length == 0 ? "NULL" : $"CASE WHEN {string.Join(" AND ", dits)} THEN N'{t.V2}' END";
         var nature = PartiesInstance.Roles.Contains(t) || t.V2 is "CREANCE_PC" or "EXPERT" or "PARTICIPANT" ? "CASE WHEN Civilite IN ('MR', 'MME', 'MLLE', 'ME') THEN N'Physique' ELSE N'Morale' END" : t.Colonnes.Any(c => c.V3 == "Patronyme") ? "N'Physique'" : "N'Morale'";
         return $"""
             {(t == PartiesInstance.Partie ? "SELECT * INTO #avocats FROM #lPartieNommee;" : "")}
@@ -139,7 +142,7 @@ internal static partial class LiensDuJeu
             INSERT INTO rcs.Personne (Id, Nature, EstEntreprise) SELECT IdIdentite, {nature}, 0 FROM {l} WHERE IdIdentite < @avant{seule};
             SET IDENTITY_INSERT rcs.Personne OFF;
             SET IDENTITY_INSERT rcs.Identite ON;
-            INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, {string.Join(", ", noms.Select(c => c.Colonne))}) SELECT IdIdentite, {personne}, IIF(IdIdentite = {personne}, 1, 0), {string.Join(", ", noms.Select(c => c.Lue))} FROM {l} WHERE IdIdentite < @avant;
+            INSERT INTO rcs.Identite (Id, IdPersonne, EstCourante, TableV2, {string.Join(", ", noms.Select(c => c.Colonne))}) SELECT IdIdentite, {personne}, IIF(IdIdentite = {personne}, 1, 0), {origine}, {string.Join(", ", noms.Select(c => c.Lue))} FROM {l} WHERE IdIdentite < @avant;
             SET IDENTITY_INSERT rcs.Identite OFF;
             """;
     }

@@ -93,7 +93,7 @@ internal static class BancPieces
             (42, 'G', 'G380003', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL), (43, 'G', 'G380009', NULL, NULL, 'M2', @g, 1, NULL, NULL, NULL, NULL), (44, 'G', 'G380004', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL);
         SET IDENTITY_INSERT rcs.PassageCfe OFF;
         INSERT INTO v2.PASSAGE_CFE_GED_ANNEXES VALUES (70, 40, 'Pouvoir', NULL, @g, 1), (71, 43, 'AUTRE annexe', NULL, @g, 1);
-        INSERT INTO jeu.AnnonceV2 VALUES (50, '20260118', 'https://www.bodacc.fr/annonce/1'), (51, '20260218', NULL);
+        INSERT INTO jeu.AnnonceV2 (BDCCR_ID_BDCRC, BDCCR_DATE_PUBLICITE, BDCCR_URL_ANNONCE) VALUES (50, '20260118', 'https://www.bodacc.fr/annonce/1'), (51, '20260218', NULL);
         SET IDENTITY_INSERT rcs.Action ON;
         INSERT INTO rcs.Action (Id, IdDossier, IdDepot, IdInscriptionRegistre, IdPassageCfe, IdAnnonceBodacc, CodeProcessus, EtatAction) VALUES
             (1, 1, 10, NULL, NULL, NULL, 'DEPOT', '2'), (2, 1, 11, NULL, NULL, NULL, 'DEPOT', '2'), (3, 1, 12, NULL, NULL, NULL, 'COMPTES', '2'), (4, 1, 13, NULL, NULL, NULL, 'COMPTES', '2'),

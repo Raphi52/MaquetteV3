@@ -293,6 +293,9 @@ internal static partial class LiensDuJeu
               WHERE OBJECT_SCHEMA_NAME(k.parent_object_id) IN (N'rcs', N'pcol', N'fac', N'edi') AND OBJECT_SCHEMA_NAME(k.referenced_object_id) IN (N'rcs', N'ref', N'pcol', N'fac', N'edi') AND COL_NAME(k.referenced_object_id, k.referenced_column_id) = N'Code'
                 AND NOT EXISTS (SELECT 1 FROM sys.foreign_key_columns AS a WHERE a.constraint_object_id = k.constraint_object_id AND a.constraint_column_id > 1)) AS v;
         EXEC (@s);
+        -- Un type d'annonce se nomme par son support et son code : la cle a deux colonnes, la boucle ci-dessus ne le voit pas.
+        IF OBJECT_ID(N'edi.TypeAnnonce') IS NOT NULL EXEC (N'INSERT INTO edi.TypeAnnonce (Support, Code, Libelle, EstActif) SELECT DISTINCT x.Support, x.TypeAnnonce, x.TypeAnnonce, 0 FROM edi.Annonce AS x
+            WHERE x.TypeAnnonce IS NOT NULL AND NOT EXISTS (SELECT 1 FROM edi.TypeAnnonce AS c WHERE c.Support = x.Support AND c.Code = x.TypeAnnonce);');
         SET @s = N'';
         SELECT @s += N'INSERT INTO ' + n.Liste + N' (Code' + CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', EstActif' END + N') SELECT x.value' +
                      CASE WHEN COL_LENGTH(n.Liste, N'EstActif') IS NULL THEN N'' ELSE N', 0' END + N' FROM STRING_SPLIT(N''' + l.Lus + N''', N'' '') AS x ' +

@@ -142,7 +142,7 @@ public static class Annonces
             ("CONTROLE_QUALITE_VERIFIE", "EstControleVerifie"), ("ID_BDCRC_AP", "IdAvisPrealable"), ("URL_ANNONCE", "Url"),
         ]))
         {
-            EstUneSource = true, Filtre = "f.Support = N'Bodacc'", Complements = Sur(Bodacc), Liens = ["IdBordereau", "IdEvenement", "IdAnnoncePrecedente", "IdAvisPrealable"],
+            EstUneSource = true, Filtre = "f.Support = N'Bodacc'", Complements = Sur(Bodacc), Liens = ["IdBordereau", "IdEvenement", "IdAnnoncePrecedente", "IdAvisPrealable"], Sommes = ["Cout", "MontantFacture"],
             Visees = new() { ["IdBordereau"] = "BORDEREAU", ["IdAnnoncePrecedente"] = "BODACC", ["IdAvisPrealable"] = "BODACC" },
             Conversions = new()
             {
@@ -164,7 +164,7 @@ public static class Annonces
             ("DATE_LIBRE", "DateLibre"), ("TEXTE_LIBRE", "TexteLibre"),
         ]))
         {
-            EstUneSource = true, Filtre = "f.Support = N'Journal'", Complements = Sur(Journal), Liens = ["IdBordereau", "IdEvenement", "IdAnnoncePrecedente"], Visees = new() { ["IdBordereau"] = "BORDEREAU_JAL", ["IdAnnoncePrecedente"] = "PUBLICITE" },
+            EstUneSource = true, Filtre = "f.Support = N'Journal'", Complements = Sur(Journal), Liens = ["IdBordereau", "IdEvenement", "IdAnnoncePrecedente"], Sommes = ["MontantFacture"], Visees = new() { ["IdBordereau"] = "BORDEREAU_JAL", ["IdAnnoncePrecedente"] = "PUBLICITE" },
             Jointure = "LEFT JOIN (SELECT evx.EVNPR_ID_EVNPR AS Id FROM dbo.EVENEMENT_PROCEDURE AS evx) AS evt ON evt.Id = PBLCT_ID_EVNPR",
             Conversions = new()
             {
@@ -185,7 +185,7 @@ public static class Annonces
             ("CODE_GREFFE", "CodeGreffe"),
         ]))
         {
-            Liens = ["IdAnnonce", "IdAdresseSiege", "IdAdresseEtablissement", "IdAdresseCedant", "CategorieAnnonce"],
+            Liens = ["IdAnnonce", "IdAdresseSiege", "IdAdresseEtablissement", "IdAdresseCedant", "CategorieAnnonce"], Sommes = ["MontantCapital"],
             Visees = new() { ["IdAnnonce"] = "BODACC", ["IdAdresseSiege"] = "ADRESSE_BASE", ["IdAdresseEtablissement"] = "ADRESSE_BASE", ["IdAdresseCedant"] = "ADRESSE_BASE" },
             Conversions = new()
             {

@@ -1078,8 +1078,18 @@ Task JouerChaineMaritimeAsync() => ChaineMaritime.JouerAsync(racine, Greffe, gre
 if (seuls.Contains("PROC_CINS")) { await JouerChaineMaritimeAsync(); await JouerLotInscriptionsAsync(); }
 if (seuls.Contains("PROC_DEP")) await JouerDepotPreventionAsync();
 if (seuls.Length == 0 || seuls.Contains("PROC_GCOM")) await JouerFactureAffaireNeuveAsync();
+// Un 500 ne dit que son identifiant de suivi : sa cause est au journal des erreurs, qui part avec la base.
+async Task DireLesErreursAsync()
+{
+    await using var cn = new SqlConnection(commune.Connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand("SELECT Suivi, MIN(LEFT(CONCAT(Programme, ' : ', Message), 500)) FROM soc.ErreurTechnique GROUP BY Suivi", cn);
+    await using var r = await cmd.ExecuteReaderAsync();
+    while (await r.ReadAsync()) Console.WriteLine($"INFO  : erreur technique {r.GetString(0)} : {r.GetString(1)}");
+}
 if (seuls.Length > 0)
 {
+    if (echecs.Count > 0) await DireLesErreursAsync();
     Console.WriteLine($"MISE AU POINT : seuls les gestes de {string.Join(", ", seuls)} sont joues, {echecs.Count} echec(s) -- pas un vert du banc.");
     return 3;
 }
@@ -3507,6 +3517,7 @@ await new BancJarvitelEcrans(Exiger, greffe.Connexion, client, Greffe, Agent, ra
 
 await JouerChaineMaritimeAsync();
 await app.StopAsync();
+if (echecs.Count > 0) await DireLesErreursAsync();
 Console.WriteLine();
 Console.WriteLine(echecs.Count == 0 ? "EcransGeneresBaseCheck : VERT" : $"EcransGeneresBaseCheck : ROUGE ({echecs.Count} echec(s))");
 return echecs.Count == 0 ? 0 : 1;

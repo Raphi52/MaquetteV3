@@ -128,7 +128,7 @@ public static class LectureAlertes
               AND (SELECT MAX(FiniLe) FROM rcs.DemandePassage WHERE IdDemande = d.Id) < DATEADD(DAY, -15, CONVERT(date, GETDATE()))
             """),
         new(231, """
-            FROM edi.AvisInsee INNER JOIN rcs.Dossier AS s ON s.Siren = Siren AND s.Genre = 'Rcs'
+            FROM edi.AvisInsee AS v INNER JOIN rcs.Dossier AS s ON s.Siren = v.Siren AND s.Genre = 'Rcs'
             WHERE RecuLe >= '2020-01-01' AND Evenement LIKE '%90P%' AND EstEcarte = 0
               AND s.DateRadiation IS NULL AND s.TypeRcs <> 'AC' AND s.DateImmatriculation < RecuLe
             """),

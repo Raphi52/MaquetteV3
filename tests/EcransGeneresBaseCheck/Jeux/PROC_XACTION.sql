@@ -21,7 +21,7 @@ INSERT INTO rcs.Identite (IdPersonne, Id, IdAdresse, Civilite, Denomination, Pat
 SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rcs.Dossier ON;
 INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise) VALUES
-    (9210201, 9210201, ''B1'', ''2020B92101'', ''20200115'', ''C'', 0, ''20200115'', ''1'', 0, 0, 0, 0, 0), (9210202, 9210202, ''B1'', ''2020B92102'', ''20200115'', ''C'', 0, ''20200115'', ''1'', 0, 0, 0, 0, 0), (9210203, ''A1'', ''2026A92103'', ''20260115'', ''C'', 0, ''20260115'', ''1'', 0, 0, 0, 0, 0),
+    (9210201, 9210201, ''B1'', ''2020B92101'', ''20200115'', ''C'', 0, ''20200115'', ''1'', 0, 0, 0, 0, 0), (9210202, 9210202, ''B1'', ''2020B92102'', ''20200115'', ''C'', 0, ''20200115'', ''1'', 0, 0, 0, 0, 0), (9210203, 9210203, ''A1'', ''2026A92103'', ''20260115'', ''C'', 0, ''20260115'', ''1'', 0, 0, 0, 0, 0),
     (9210204, 9210204, ''B1'', ''2020B92104'', ''20200115'', ''C'', 0, ''20200115'', ''1'', 0, 0, 0, 0, 0), (9210205, 9210205, ''B1'', ''2020B92105'', ''20200115'', ''C'', 0, ''20200115'', ''1'', 0, 0, 0, 0, 0);
 SET IDENTITY_INSERT rcs.Dossier OFF;
 SET IDENTITY_INSERT rcs.InscriptionRegistre ON;
@@ -37,7 +37,7 @@ SET IDENTITY_INSERT rcs.PassageCfe OFF;
     (9210201, ''Y0001'', ''C'', ''1'', ''Y'', 11, ''EUR'', 0, 0, 0, 0), (9210203, ''Y0001'', ''C'', ''5'', ''Y'', 11, ''EUR'', 0, 0, 1, 0), (9210204, ''Y0001'', ''C'', ''1'', ''Y'', 11, ''EUR'', 0, 0, 0, 0);
 INSERT INTO jeu.AnnonceContenuV2 (BDCRCX_ID_BDCRCX, BDCRCX_ID_BDCRC, BDCRCX_DENOMINATION_USAGE, BDCRCX_PATRONYME, BDCRCX_PRENOMS_ETAT_CIVIL, BDCRCX_DESCRIPTIF, BDCRCX_ACTIVITE_DECLAREE, BDCRCX_VARIABLE, BDCRCX_RADIATION, BDCRCX_ID_ADRBS_SP) VALUES
     (9210201, 9210201, ''CORRIGE ALPHA'', NULL, NULL, ''Modification du capitale.'', NULL, 0, 0, 9210201), (9210203, 9210203, NULL, ''CORRIGE'', ''Gaston Emile'', NULL, ''Vente de légumes'', 0, 0, NULL), (9210204, 9210204, ''CORRIGE DELTA'', NULL, NULL, ''À supprimer.'', NULL, 0, 0, NULL);
-INSERT INTO jeu.AnnoncePersonneV2 (BDCRCXD_ID_BDCRCXD, BDCRCXD_ID_BDCRCX, BDCRCXD_TYPE_DETAIL, BDCRCXD_ADMINISTRATION, BDCRCXD_NON_INSCRIT, BDCRCXD_PM) VALUES (9210201, 9210201, ''DIRI'', ''Gérant : EXEMPLE Anne'', 0, 0), (9210203, ''ACQ'', ''Acquéreur du banc'', 0, 0);
+INSERT INTO jeu.AnnoncePersonneV2 (BDCRCXD_ID_BDCRCXD, BDCRCXD_ID_BDCRCX, BDCRCXD_TYPE_DETAIL, BDCRCXD_ADMINISTRATION, BDCRCXD_NON_INSCRIT, BDCRCXD_PM) VALUES (9210201, 9210201, ''DIRI'', ''Gérant : EXEMPLE Anne'', 0, 0), (9210203, 9210203, ''ACQ'', ''Acquéreur du banc'', 0, 0);
 SET IDENTITY_INSERT rcs.Action ON;
 INSERT INTO rcs.Action (Id, IdDossier, IdDepot, IdInscriptionRegistre, IdPassageCfe, IdAnnonceBodacc, CodeProcessus, EtatAction, DateArrivee, NumeroArrivee) VALUES
     (9210201, 9210201, 9210201, 9210201, 9210201, 9210201, ''MB1'', ''2'', ''20260530'', ''921001''), (9210202, 9210202, 9210202, NULL, NULL, NULL, ''DAS'', ''2'', ''20260530'', ''921002''), (9210203, 9210203, NULL, 9210203, NULL, 9210203, ''A1_C'', ''2'', ''20260530'', ''921003''),

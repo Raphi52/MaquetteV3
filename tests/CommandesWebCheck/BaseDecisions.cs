@@ -36,7 +36,7 @@ internal static partial class BancAutomate
             return Sql("""
                 INSERT INTO jeu.CommandeWebV2 (CMDWB_ID_CMDWB, CMDWB_CODE_GREFFE, CMDWB_ORIGINE, CMDWB_REFERENCE_COMMANDE, CMDWB_NUMERO_SUIVI,
                   CMDWB_DATE_COMMANDE, CMDWB_FAMILLE, CMDWB_TYPE_PRODUIT, CMDWB_SIREN, CMDWB_NB_EXEMPLAIRES, CMDWB_FLUX, CMDWB_ETAT, CMDWB_DATE_MODIFICATION)
-                VALUES (@id, '9318','IG',@r,@r,DATEADD(day,-2,GETDATE()),@f,@p,@s,@q,@x,'A',GETDATE())
+                VALUES (@id, '9319','IG',@r,@r,DATEADD(day,-2,GETDATE()),@f,@p,@s,@q,@x,'A',GETDATE())
                 """, ("@id", id), ("@r", reference), ("@f", famille), ("@p", produit), ("@s", siren), ("@q",quantite), ("@x", Encoding.UTF8.GetBytes(xml)));
         }
         Task<string> Pieces(int id) => valeur($"""

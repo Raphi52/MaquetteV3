@@ -19,7 +19,7 @@ EXEC sp_executesql N'
 INSERT INTO v2.FILE_EDITION (FLEDT_ID_FLEDT, FLEDT_NOM_RIG, FLEDT_IMPRESSION_AUTO) VALUES (9720001, ''BODCP'', 0);
 INSERT INTO ref.Civilite (Code) SELECT ''PM'' WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite WHERE Code = ''PM'');
 SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) VALUES (9720001, ''Morale''), (9720002, ''Morale''); SET IDENTITY_INSERT rcs.Personne OFF;
-SET IDENTITY_INSERT rcs.Identite ON; INSERT INTO rcs.Identite (IdPersonne, Id, Civilite, Denomination) VALUES (9720001, ''PM'', N''PARUTION ALPHA''), (9720002, ''PM'', N''PARUTION BETA''); SET IDENTITY_INSERT rcs.Identite OFF;
+SET IDENTITY_INSERT rcs.Identite ON; INSERT INTO rcs.Identite (IdPersonne, Id, Civilite, Denomination) VALUES (9720001, 9720001, ''PM'', N''PARUTION ALPHA''), (9720002, 9720002, ''PM'', N''PARUTION BETA''); SET IDENTITY_INSERT rcs.Identite OFF;
 SET IDENTITY_INSERT rcs.Dossier ON;
 INSERT INTO rcs.Dossier (Id, IdIdentite, TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, EstSansActivite, ModifieLe, EtatDossier, EstSirenProvisoire, EstAccre, EstAutoEntrepreneur, EstEirl, EstAutoEntrepreneurRegularise)
 VALUES (9720001, 9720001, ''B1'', ''2020B97201'', ''597200017'', ''20200101'', ''C'', 0, ''20200101'', ''1'', 0, 0, 0, 0, 0);

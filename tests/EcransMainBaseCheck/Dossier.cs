@@ -58,7 +58,7 @@ internal sealed class BancDossier(Action<bool, string> exiger, string racine, st
             (3, 'SAINT MARTIN D HERES', 'Saint-Martin-d''Hères', '38', '38400', 0), (4, 'LYON', 'Lyon d''ailleurs', '42', '42000', 0), (5, 'LYON', 'Lyon', '69', '69002', 0);
         INSERT INTO ref.Monnaie (Code, CodeInfogreffe, LibelleMajuscule) VALUES ('EUR', 'EUR', 'Euros');
         INSERT INTO rcs.DureeSociete (Code, LibelleDeveloppe) VALUES ('IL', 'Durée illimitée'), ('ND', 'durée non déclarée');
-        INSERT INTO jeu.JournalAnnoncesV2 VALUES ('AFF', 'Les Affiches du Banc');
+        INSERT INTO jeu.JournalAnnoncesV2 (R_JOURNALANN_VALEUR, R_JOURNALANN_DEVELOPPE_EDIT) VALUES ('AFF', 'Les Affiches du Banc');
         INSERT INTO rcs.RoleEntourage (Code, CodeInfogreffe, LibelleDeveloppe) VALUES ('PE', 'PRECEDENT_EXPLOIT', 'précédent exploitant'), ('LF', 'LOUEUR', 'loueur du fonds'), ('PPRO', 'PRECEDENT_PROPRIO', 'précédent propriétaire'),
             ('XX', 'IMPO', 'ne se transmet pas');
         INSERT INTO ref.FormeJuridique (Code, Libelle, SiegeEtranger, CodeInfogreffe, LibelleDeveloppe) VALUES ('AS', 'Sté par actions simplifiée', '0', 'SASh', 'Société par actions simplifiée'), ('DE', 'Sté de droit étranger', '1', 'SDEh', 'Société de droit étranger'),

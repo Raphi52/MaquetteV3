@@ -730,7 +730,7 @@ Exiger(cLd == HttpStatusCode.OK && CleValide(numeroLd) && await Val("""
     """, demandeLd) == "LRAR|V|2020B08001|3980201||PTT|affaire", $"LRAR : la demande validée du dossier, son arrivée PTT, son affaire ({cLd}, {bLd})");
 Exiger(await Val("""
     SELECT CONCAT(LTREC_ID_ADRBS, '|', LTREC_ID_DSRCS, '|', LTREC_DENOMINATION, '|', LTREC_NOM, '|', LTREC_REFERENCES_1, '|', LTREC_REFERENCES_2, '|', LTREC_REFERENCES_3, '|',
-                  CAST(LTREC_AVEC_ACCUSE_RECEPTION AS int), '|', LTREC_TAUX_RECOMMANDATION, '|', CAST(LTREC_LETTRE AS int)) FROM jeu.EnvoiRecommandeV2 WHERE LTREC_NUM_RECOMMANDE = @n
+                  CAST(LTREC_AVEC_ACCUSE_RECEPTION AS int), '|', LTREC_TAUX_RECOMMANDATION, '|', CAST(LTREC_LETTRE AS int)) FROM jeu.EnvoiRecommandeV2 WHERE LTREC_NUM_RECOMMANDE = REPLACE(@n, ' ', '')
     """, demandeLd) == "3980403|3980201|VIVANTE BANC||2020B08001|RR / DCA|123456789012345|1|R1|1", "LRAR : la lettre garde l'adresse du dossier (la même fiche), ses trois références, le taux R1");
 const string lignesLrar = """
     SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, ' ', l.LGEDT_IMP_BAC, ' ', l.LGEDT_REGLE_DESTINATAIRE, ' ', i.INFDS_NOM_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE)
@@ -751,7 +751,7 @@ var (cPl, rPl, bPl) = await SaisirDossier(new SaisieLettreDossier("2020B08003", 
 var numeroPl = Regex.Match(rPl?.Message ?? "", @"n° (2D [\d ]+\d) enregistrée").Groups[1].Value;
 Exiger(cPl == HttpStatusCode.OK && await Val("""
     SELECT CONCAT(l.LTREC_CIVILITE, '|', l.LTREC_NOM, '|', l.LTREC_PRENOM, '|', CAST(l.LTREC_AVEC_ACCUSE_RECEPTION AS int), '|', a.NumeroVoie, '|', a.Localite, '|', (SELECT NumeroVoie FROM rcs.Adresse WHERE Id = 3980403))
-    FROM jeu.EnvoiRecommandeV2 AS l JOIN rcs.Adresse AS a ON a.Id = l.LTREC_ID_ADRBS WHERE l.LTREC_NUM_RECOMMANDE = @n
+    FROM jeu.EnvoiRecommandeV2 AS l JOIN rcs.Adresse AS a ON a.Id = l.LTREC_ID_ADRBS WHERE l.LTREC_NUM_RECOMMANDE = REPLACE(@n, ' ', '')
     """, ("@n", numeroPl)) == "MR|CESSE|Mohamed|0|9|SAINT-MARTIN-D'HÈRES|8", $"LRAR : adresse corrigée = une fiche neuve, celle du dossier intacte ; lettre simple d'une personne physique ({cPl}, {bPl})");
 Exiger(await Val(lignesLrar, ("@n", numeroPl)) == "ILRAR_1_IMP 1 SB3   / ECOURRIER_3_IMP 4 NORMAL PROXIMITE Document interne", "LRAR : lettre simple ILRAR_1, courrier NPAI des impôts");
 
