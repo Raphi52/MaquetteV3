@@ -9,8 +9,8 @@ valeur: Évènements › Évènements de la formalité = [{"id": "9210201", "Ord
 valeur: Mentions › Mentions de la formalité = [{"Mention": "XMEN2", "Texte": "Mention neuve"}]
 valeur: Dépôt › Non transmis à l'INPI = oui
 resultat: fait
-controle: SELECT CONCAT(BDCCR_TARIF_BO_APPLIQUE, '|', CAST(BDCCR_COUT_BODACC AS int), '|', BDCCR_ETAT_BODACC) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 9210201 => Z|22|1
-controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', a.NomVoie, '|', a.CodePostal) FROM v2.BODACC_RCS_XML AS x JOIN rcs.Adresse AS a ON a.Id = x.BDCRCX_ID_ADRBS_SP WHERE x.BDCRCX_ID_BDCRC = 9210201 => Modification du capital.|5 rue du Texte Juste|38000
+controle: SELECT CONCAT(BDCCR_TARIF_BO_APPLIQUE, '|', CAST(BDCCR_COUT_BODACC AS int), '|', BDCCR_ETAT_BODACC) FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC = 9210201 => Z|22|1
+controle: SELECT CONCAT(x.BDCRCX_DESCRIPTIF, '|', a.NomVoie, '|', a.CodePostal) FROM jeu.AnnonceContenuV2 AS x JOIN rcs.Adresse AS a ON a.Id = x.BDCRCX_ID_ADRBS_SP WHERE x.BDCRCX_ID_BDCRC = 9210201 => Modification du capital.|5 rue du Texte Juste|38000
 controle: SELECT STRING_AGG(CONCAT(Ordre, RTRIM(TypeEvenement), ':', Texte), ',') WITHIN GROUP (ORDER BY Ordre) FROM rcs.EvenementRegistre WHERE IdAction = 9210201 => 1XEVT1:Texte juste,2PTRAT:Ajouté
 controle: SELECT STRING_AGG(CONCAT(RTRIM(TypeMention), ':', NumeroMention, ':', CAST(EstDiffusable AS int)), ',') FROM rcs.Mention WHERE IdAction = 9210201 => XMEN2:F26/921001:0
 controle: SELECT CONCAT(CAST(d.EstEnvoyeInpi AS int), '|', a.EtatInpi, '|', DATEDIFF(day, p.ModifieLe, GETDATE())) FROM rcs.Depot AS d JOIN rcs.ActeDepose AS a ON a.IdDepot = d.Id CROSS JOIN rcs.PassageCfe AS p WHERE d.Id = 9210201 AND p.Id = 9210201 => 1|0|0
@@ -22,7 +22,7 @@ ids: 9210201
 valeur: Annonce BODACC › Envoi de l'annonce = Suspendre l'envoi
 valeur: Éditions › Sans extrait Kbis = oui
 resultat: fait
-controle: SELECT BDCCR_ETAT_BODACC FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 9210201 => 14
+controle: SELECT BDCCR_ETAT_BODACC FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC = 9210201 => 14
 controle: SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XACTION' AND d.IdDemandeVisee = 9210201 => 1
 ---
 # Un rectificatif : une annonce neuve, au texte corrigé ; l'ancienne reste telle que publiée (ULT_G0BODREC.cls). Le nom de la demande porte le premier prénom.
@@ -31,8 +31,8 @@ ids: 9210203
 valeur: Annonce BODACC › Publier ensuite = Un rectificatif
 valeur: Texte de l'annonce › Activité déclarée = Vente de fruits
 resultat: fait
-controle: SELECT CONCAT(b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ID_PREC_BOD, '|', CAST(b.BDCCR_COUT_BODACC AS int), '|', x.BDCRCX_ACTIVITE_DECLAREE, '|', t.BDCRCXD_ADMINISTRATION) FROM rcs.Action AS a JOIN v2.BODACC AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN v2.BODACC_RCS_XML_DET AS t ON t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 9210203 => M|8|9210203|4|Vente de fruits|Acquéreur du banc
-controle: SELECT CONCAT(b.BDCCR_ETAT_BODACC, '|', x.BDCRCX_ACTIVITE_DECLAREE) FROM v2.BODACC AS b JOIN v2.BODACC_RCS_XML AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE b.BDCCR_ID_BDCRC = 9210203 => 5|Vente de légumes
+controle: SELECT CONCAT(b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ID_PREC_BOD, '|', CAST(b.BDCCR_COUT_BODACC AS int), '|', x.BDCRCX_ACTIVITE_DECLAREE, '|', t.BDCRCXD_ADMINISTRATION) FROM rcs.Action AS a JOIN jeu.AnnonceV2 AS b ON b.BDCCR_ID_BDCRC = a.IdAnnonceBodacc JOIN jeu.AnnonceContenuV2 AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC JOIN jeu.AnnoncePersonneV2 AS t ON t.BDCRCXD_ID_BDCRCX = x.BDCRCX_ID_BDCRCX WHERE a.Id = 9210203 => M|8|9210203|4|Vente de fruits|Acquéreur du banc
+controle: SELECT CONCAT(b.BDCCR_ETAT_BODACC, '|', x.BDCRCX_ACTIVITE_DECLAREE) FROM jeu.AnnonceV2 AS b JOIN jeu.AnnonceContenuV2 AS x ON x.BDCRCX_ID_BDCRC = b.BDCCR_ID_BDCRC WHERE b.BDCCR_ID_BDCRC = 9210203 => 5|Vente de légumes
 controle: SELECT TOP (1) CONCAT(Nom, '|', Numeros, '|', NumeroIndicatif, '|', IdAction) FROM rcs.DemandeLiee WHERE CodeFonction = 'XACTION' AND IdDemandeVisee = 9210203 ORDER BY Id DESC => MR CORRIGE Gaston|F26/921003-|2026A92103|9210203
 ---
 # La formalité supprimée, avec son dépôt, son annonce, ses évènements et ses mentions (ULT_SUPPACTX.cls).
@@ -40,5 +40,5 @@ geste: Enregistrer
 ids: 9210204
 valeur: Suppression › Supprimer la formalité = oui
 resultat: fait
-controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Action WHERE Id = 9210204), (SELECT COUNT(*) FROM rcs.Depot WHERE Id = 9210204), (SELECT COUNT(*) FROM rcs.InscriptionRegistre WHERE Id = 9210204), (SELECT COUNT(*) FROM rcs.EvenementRegistre WHERE IdAction = 9210204), (SELECT COUNT(*) FROM rcs.Mention WHERE IdAction = 9210204), (SELECT COUNT(*) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 9210204), (SELECT COUNT(*) FROM rcs.PassageCfe WHERE Id = 9210204)) => 0000000
+controle: SELECT CONCAT((SELECT COUNT(*) FROM rcs.Action WHERE Id = 9210204), (SELECT COUNT(*) FROM rcs.Depot WHERE Id = 9210204), (SELECT COUNT(*) FROM rcs.InscriptionRegistre WHERE Id = 9210204), (SELECT COUNT(*) FROM rcs.EvenementRegistre WHERE IdAction = 9210204), (SELECT COUNT(*) FROM rcs.Mention WHERE IdAction = 9210204), (SELECT COUNT(*) FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC = 9210204), (SELECT COUNT(*) FROM rcs.PassageCfe WHERE Id = 9210204)) => 0000000
 controle: SELECT TOP (1) CONCAT(Nom, '|', Numeros, '|', NumeroIndicatif, '|', IdAction) FROM rcs.DemandeLiee WHERE CodeFonction = 'XACTION' AND IdDemandeVisee = 9210204 ORDER BY Id DESC => CORRIGE DELTA - Suppression formalité F26/921004 sans libération du numéro. - Suppression dépôt A2026/921004 sans libération du numéro.||2020B92104|

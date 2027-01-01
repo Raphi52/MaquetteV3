@@ -286,7 +286,7 @@ internal static partial class BancDemat
         await StructureV2Async(cn, TablesRegent);
         await Jouer(cn, string.Concat(new[] { "rcs.Action", "rcs.Dossier", "rcs.EvenementRegistre", "rcs.TypeEvenementRegistre", "rcs.Adresse", "rcs.Identite", "rcs.DossierMorale", "rcs.DossierPhysique", "rcs.Etablissement", "rcs.Activite", "rcs.OrigineFonds", "rcs.Entourage", "ref.Greffe", "ref.Commune", "ref.InformationGreffe" }
             .Select(t => $"IF OBJECT_ID('{t}') IS NOT NULL ALTER TABLE {t} NOCHECK CONSTRAINT ALL;")));
-        await CopierLignes(sourceRegent, cn, "dbo.JOURNAL_ANNONCES", "1=1", "v2.JOURNAL_ANNONCES");
+        await CopierLignes(sourceRegent, cn, "dbo.JOURNAL_ANNONCES", "1=1", "jeu.JournalAnnoncesV2");
         foreach (var (t, voulues) in new (string, string[])[]
         {
             ("CIVILITE", ["Code", "Libelle"]), ("TYPE_VOIE", ["Code", "Libelle"]), ("PAYS", ["Code", "Libelle", "CodeNfeaiEmission"]),

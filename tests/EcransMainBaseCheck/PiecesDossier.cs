@@ -37,7 +37,6 @@ internal static class BancPieces
             DPTGA_LIBELLE_PIECE varchar(256) NULL, DPTGA_DATE_PIECE datetime NULL, DPTGA_VIDI_GUID uniqueidentifier NULL, DPTGA_VIDI_NB_PAGE int NULL);
         CREATE TABLE v2.PASSAGE_CFE_GED_ANNEXES (PSSDT_ID_PSSDT int NOT NULL PRIMARY KEY, PSSDT_ID_PSSCF int NOT NULL, PSSDT_LIBELLE_PIECE varchar(256) NOT NULL, PSSDT_DATE_PIECE datetime NULL,
             PSSDT_VIDI_GUID uniqueidentifier NULL, PSSDT_VIDI_NB_PAGE int NULL);
-        CREATE TABLE v2.BODACC (BDCCR_ID_BDCRC int NOT NULL PRIMARY KEY, BDCCR_DATE_PUBLICITE datetime NULL, BDCCR_URL_ANNONCE varchar(max) NULL);
         CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_NUM_DOCUMENT_EDITION varchar(40) NULL, DMNED_DATE_PRE_GENERATION datetime NULL,
             DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_LIBELLE_SOURCE varchar(max) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NOT NULL);
         CREATE TABLE v2.GED_RIG (GDRG_NUM_DOCUMENT varchar(40) NOT NULL PRIMARY KEY, GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_FICHIER_PDF varbinary(max) NULL,
@@ -94,7 +93,7 @@ internal static class BancPieces
             (42, 'G', 'G380003', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL), (43, 'G', 'G380009', NULL, NULL, 'M2', @g, 1, NULL, NULL, NULL, NULL), (44, 'G', 'G380004', NULL, NULL, 'ZZ', NULL, NULL, NULL, NULL, NULL, NULL);
         SET IDENTITY_INSERT rcs.PassageCfe OFF;
         INSERT INTO v2.PASSAGE_CFE_GED_ANNEXES VALUES (70, 40, 'Pouvoir', NULL, @g, 1), (71, 43, 'AUTRE annexe', NULL, @g, 1);
-        INSERT INTO v2.BODACC VALUES (50, '20260118', 'https://www.bodacc.fr/annonce/1'), (51, '20260218', NULL);
+        INSERT INTO jeu.AnnonceV2 VALUES (50, '20260118', 'https://www.bodacc.fr/annonce/1'), (51, '20260218', NULL);
         SET IDENTITY_INSERT rcs.Action ON;
         INSERT INTO rcs.Action (Id, IdDossier, IdDepot, IdInscriptionRegistre, IdPassageCfe, IdAnnonceBodacc, CodeProcessus, EtatAction) VALUES
             (1, 1, 10, NULL, NULL, NULL, 'DEPOT', '2'), (2, 1, 11, NULL, NULL, NULL, 'DEPOT', '2'), (3, 1, 12, NULL, NULL, NULL, 'COMPTES', '2'), (4, 1, 13, NULL, NULL, NULL, 'COMPTES', '2'),

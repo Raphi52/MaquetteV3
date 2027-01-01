@@ -1,3 +1,4 @@
+using RigV3.Bancs;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -155,7 +156,7 @@ internal static partial class BancDemat
         }
         if (retours)
         {
-            await CopierStructure(copie, cn, "v2.INPI_TRANS_DEPOT_IMR");
+            await LiensDuJeu.DemandesDUnExtraitAsync(cn);
             await RetoursAsync(cn, edi, communeSql, baseSql, exiger);
             return;
         }

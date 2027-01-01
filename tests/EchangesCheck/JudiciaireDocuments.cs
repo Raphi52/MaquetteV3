@@ -106,8 +106,8 @@ internal static partial class BancJudiciaire
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_NUMERO_SOURCE IN ({Vers("'EVT_PROC'")}) OR EVNPR_ID_EVNPR IN (SELECT DPTPC_ID_EVNPR FROM dbo.DEPOT_PC WHERE DPTPC_NUMERO_SOURCE IN ({Vers("'DEPOT_PC'")}))", "jeu.EvenementV2");
         await Copier(b, $"SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_NUMERO_SOURCE IN ({Vers("'DECI_JUDICIAIRE'")}) OR CONVERT(varchar(12), DCJDC_ID_DCJDC) IN ({Vers("'DECISION_JUD'")})", "jeu.DecisionV2");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})", "v2.VIDIGED_INDEX");
-        // Une procédure ou une prévention dont le dossier est un non-inscrit : ce dossier se pose avant elle.
-        await Copier(b, "SELECT NINSC_ID_NINSC AS Id, CONVERT(bit, 1) AS EstMorale, 'NON-INSCRIT ' + CONVERT(varchar(12), NINSC_ID_NINSC) AS Denomination FROM dbo.NON_INSCRIT WHERE NINSC_ID_NINSC IN (SELECT PRCLL_ID_NINSC FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_DSRCS IS NULL) OR NINSC_ID_NINSC IN (SELECT PREVE_ID_NINSC FROM dbo.PREVENTION WHERE PREVE_ID_DSRCS IS NULL)", "jeu.NonInscrit");
+        // Une procédure ou une prévention dont le dossier est un non-inscrit : ce dossier se pose avant elle, même quand RIG v2 ne l'a plus.
+        await Copier(b, "SELECT n.Id, CONVERT(bit, 1) AS EstMorale, 'NON-INSCRIT ' + CONVERT(varchar(12), n.Id) AS Denomination FROM (SELECT PRCLL_ID_NINSC AS Id FROM dbo.PROCEDURE_COLLECTIVE WHERE PRCLL_ID_DSRCS IS NULL UNION SELECT PREVE_ID_NINSC FROM dbo.PREVENTION WHERE PREVE_ID_DSRCS IS NULL) AS n WHERE n.Id IS NOT NULL", "jeu.NonInscrit");
         await Copier(b, "SELECT * FROM dbo.PROCEDURE_COLLECTIVE", "jeu.ProcedureCollectiveV2");
         await Copier(b, "SELECT * FROM dbo.PREVENTION", "jeu.PreventionV2");
         await Copier(b, "SELECT * FROM dbo.MESURE", "jeu.MesureV2");

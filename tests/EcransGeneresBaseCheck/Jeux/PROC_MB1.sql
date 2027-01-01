@@ -31,15 +31,9 @@
 -- de RIG_DEV (lot44-bodacc6.txt, R2 et R3 : aucune autre valeur).
 
 -- ---------------------------------------------------------------- LES COLONNES (types de RIG_DEV)
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_DESCRIPTIF') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_DESCRIPTIF varchar(max) NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONTANT') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONTANT money NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONNAIE') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONNAIE varchar(3) NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_ID_ADRBS_SP') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_ID_ADRBS_SP int NULL;
 -- Lot 44 : le dirigeant modifie (DOMID « M », changement de fonction « F » / « Z »), l'etablissement ferme par une cessation, l'inscrit PM
 -- dissous, la mention diffusable selon son code (CODE_MENTION), les journaux d'annonces legales (types de RIG_DEV).
 -- DENO : l'ancienne dénomination de l'inscrit PM (INSCRIT_PM.AncienneDenomination, varchar(max) dans RIG_DEV).
-IF OBJECT_ID(N'v2.JOURNAL_ANNONCES') IS NULL
-    CREATE TABLE v2.JOURNAL_ANNONCES (R_JOURNALANN_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_JOURNALANN_LIBELLE_ECRAN varchar(35) NOT NULL);
 -- La dispense de publication (ULT_GESTBTNBOD.cs:41-78) : INSCRIT_PM.PublicationBodacc (tinyint dans RIG_DEV ; PROC_IMMAT.sql l'ajoute
 -- avant, en varchar(1)) et CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_ASSOCIE_UNIQUE (bit, defaut 0, RigDatabase\dbo\Tables\CODE_EVENEMENT_RCS.sql:106).
 
@@ -71,8 +65,8 @@ UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''B0003'', Categorie
 WHERE Code IN (''DSTE'', ''TSSEP'', ''CAPI'');
 IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''3'')
     INSERT INTO fac.TarifBodacc (Code, Libelle, Montant, Monnaie) VALUES (''3'', ''Modification'', 116.00, ''EUR'');
-IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''B0003'')
-    INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''B0003'', ''3'');
+IF NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = ''B0003'')
+    INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''B0003'', ''3'');
 
 -- Lot 44 : DOMID (pas objet du depot, pas de type BODACC), CESM (pas objet du depot) et DISS, aux valeurs de RIG_DEV ; leurs mentions
 -- (CODE_MENTION : type O, diffusables au Kbis CESM, DISS, TSSEP ; a l''historique toutes) ; les journaux AF.FR et INFO ; les fonctions GERAN et LIQ.
@@ -89,9 +83,9 @@ SELECT v.c, ''O'', ''1'', ''1'', ''1'' FROM (VALUES (''DSTE''), (''TSSEP''), (''
 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention AS x WHERE x.Code = v.c);
 UPDATE rcs.TypeMention SET EstDiffusableKbis = CASE WHEN Code IN (''CESM'', ''DISS'', ''TSSEP'') THEN 1 ELSE 0 END,
     EstDiffusableHistorique = 1 WHERE Code IN (''DSTE'', ''TSSEP'', ''CAPI'', ''DOMID'', ''CESM'', ''DISS'');
-INSERT INTO v2.JOURNAL_ANNONCES (R_JOURNALANN_VALEUR, R_JOURNALANN_LIBELLE_ECRAN)
+INSERT INTO jeu.JournalAnnoncesV2 (R_JOURNALANN_VALEUR, R_JOURNALANN_LIBELLE_ECRAN)
 SELECT v.c, v.l FROM (VALUES (''AF.FR'', ''Affiches.fr''), (''INFO'', ''MESINFO/l''''essor38.fr'')) AS v (c, l)
-WHERE NOT EXISTS (SELECT 1 FROM v2.JOURNAL_ANNONCES AS x WHERE x.R_JOURNALANN_VALEUR = v.c);
+WHERE NOT EXISTS (SELECT 1 FROM jeu.JournalAnnoncesV2 AS x WHERE x.R_JOURNALANN_VALEUR = v.c);
 -- DENO, aux valeurs de RIG_DEV (lot44-deno.txt : objet du dépôt dans les 4 DENO seuls relevés, annonce B0003 MODIF, texte « Modification de
 -- la dénomination de la personne morale du <date> ») ; sa mention (Kbis 0, historique 1 : D2628600015, D2604700617, D2603701519).
 INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi)

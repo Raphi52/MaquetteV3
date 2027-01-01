@@ -122,7 +122,7 @@ await Sql("""
     WHERE NOT EXISTS (SELECT 1 FROM soc.Fonction f WHERE f.Code = v.Code);
     INSERT INTO soc.RoleFonction (Role, Fonction) VALUES ('BANC', 'JLR'), ('BANC', 'BORDLR'), ('BANC', 'RETOURLRAR'), ('BANC', 'NPAI'), ('BANC', 'LRAR');
 
-    INSERT INTO rcs.ModeArrivee (Code, Libelle, LibelleAbrege, EstActif) VALUES ('PTT', 'Courrier', 'PTT', 1), ('AUT', 'Autre', 'AUT', 1);
+    INSERT INTO rcs.ModeArrivee (Code, Libelle, LibelleAbrege, EstActif) SELECT v.Code, v.Libelle, v.Code, 1 FROM (VALUES ('PTT', 'Courrier'), ('AUT', 'Autre')) AS v (Code, Libelle) WHERE NOT EXISTS (SELECT 1 FROM rcs.ModeArrivee AS m WHERE m.Code = v.Code);
     DBCC CHECKIDENT(N'rcs.Arrivee', RESEED, 7069000) WITH NO_INFOMSGS;
     DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 5499000) WITH NO_INFOMSGS;
     INSERT INTO rcs.Traitement (Code, Libelle) VALUES ('SDCA', N'Surveillances des dépôts de comptes annuels'),

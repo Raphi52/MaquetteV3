@@ -408,7 +408,7 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
     }
 
     /// <summary>
-    /// Ce que le guichet unique admet d'un de ses 13 motifs (v2.CODE_MOTIF_INPI, CMI_RCS/DAS/DCA_RECL et _REF, releve sur RIG_DEV le 01/01/2027), selon la demande : au registre (RCS), un depot d'actes (DAS),
+    /// Ce que le guichet unique admet d'un de ses 13 motifs (RIG v2 : CODE_MOTIF_INPI, CMI_RCS/DAS/DCA_RECL et _REF, releve sur RIG_DEV le 01/01/2027), selon la demande : au registre (RCS), un depot d'actes (DAS),
     /// un depot de comptes (DCA). Un refus s'ecrit toujours ; seules les reclamations au registre et les depots en ecartent.
     /// </summary>
     private static bool Admis(string droit, int? motif, bool refus) => motif switch

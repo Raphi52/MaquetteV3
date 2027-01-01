@@ -85,9 +85,6 @@ INSERT INTO jeu.InscritMoral (IdDossier, FormeJuridique, DelaiAssemblee) VALUES 
 -- definition de PROC_TARIFS.sql, ARTICLE_UTILISE celle de PROC_JVENTE.sql, FACTURE celle de tous les jeux, TYPE_BODACC celle de
 -- PROC_GESTBOD.sql et PROC_SURVBOD.sql (tous joues apres, qui ne la creent que s'ils la trouvent absente), plus les colonnes ecrites ;
 -- ARTICLE_CORRESP_PERIODE et CODE_TARIF_BODACC, qu'aucun autre jeu ne cree, aux types de RIG_DEV.
-IF OBJECT_ID(N'v2.TYPE_BODACC') IS NULL
-    CREATE TABLE v2.TYPE_BODACC (R_TYPEBODACC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEBODACC_BORDEREAU varchar(3) NULL);
-IF COL_LENGTH('v2.TYPE_BODACC', 'R_TYPEBODACC_TARIF_EN_COURS') IS NULL ALTER TABLE v2.TYPE_BODACC ADD R_TYPEBODACC_TARIF_EN_COURS varchar(1) NULL;
 
 -- La serie des factures de la V3 (num.Compteur, comme tests/ParcoursCompletCheck/Sondes/JeuComptable.cs).
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'FACV3')
@@ -161,7 +158,7 @@ SET IDENTITY_INSERT fac.CorrespondanceArticle OFF;
 IF NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''DCA'')
     INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie) VALUES (''DCA'', NULL);
 UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccMorale = ''C0331'' WHERE Code = ''DCA'';
-INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''C0331'', ''6'');
+INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''C0331'', ''6'');
 INSERT INTO fac.TarifBodacc (Code, Libelle, Montant) VALUES (''6'', ''Dépôt des comptes annuels'', 25.00);';
 
 -- ============================================================ LES EDITIONS ET L'ANNONCE BODACC DU DEPOT (lot 4 du plan-0b5d53ce, 03/12/2026)
@@ -170,28 +167,7 @@ INSERT INTO fac.TarifBodacc (Code, Libelle, Montant) VALUES (''6'', ''Dépôt de
 -- numerisation, :1140-1157) ; les sept parametres que PROC_DCA._DoGenererLesEditions (:1050-1165) nomme pour un depot valide au guichet,
 -- colonnes de PARAMETRE_EDITION de RIG_DEV -- sauf LOT1_KBISXML_1_PDF, que PROC_GCONV.sql (joue apres) pose a SA valeur (maquette KBIS17,
 -- « Extrait Kbis », dans la liste XML du parametre, que RIG v2 lit quand la colonne est vide : ParametreEdition.LibelleDocument, :258-266). Tables aux types de RIG_DEV : INFO_DESTINATAIRE (AjouterAdresse, DemandeEdition.cs:2437-2457),
--- BODACC et BODACC_RCS_XML (ActionRcs.AddBodaccDCA, ActionRcs.cs:257-333). v2.BODACC : PROC_FIBEN, PROC_GESTBOD, PROC_SDEMATJUD et
--- PROC_SURVBOD (joues APRES ce jeu) la creent, si elle manque, sur une cle de banc BDCCR_ID_BDCCR qu'ils remplissent eux-memes ; ce jeu,
--- joue le premier, la cree a leur forme, BDCCR_ID_BDCRC (la cle de RIG_DEV) en colonne, et donne a BDCCR_ID_BDCCR une valeur par defaut
--- (sequence du banc) : une annonce ecrite par la V3, qui ne connait que BDCCR_ID_BDCRC, y entre comme dans RIG_DEV.
-IF OBJECT_ID(N'v2.SEQ_BANC_BODACC') IS NULL EXEC sp_executesql N'CREATE SEQUENCE v2.SEQ_BANC_BODACC AS int START WITH 2604001';
-IF OBJECT_ID(N'v2.BODACC') IS NULL
-    CREATE TABLE v2.BODACC (BDCCR_ID_BDCCR int NOT NULL CONSTRAINT DF_BANC_BODACC_ID DEFAULT (NEXT VALUE FOR v2.SEQ_BANC_BODACC) PRIMARY KEY,
-        BDCCR_TYPE_BODACC varchar(5) NULL, BDCCR_DATE_PUBLICITE datetime NULL, BDCCR_COUT_BODACC float NULL, BDCCR_TYPE_ANNONCE varchar(1) NULL);
-IF COL_LENGTH('v2.BODACC', 'BDCCR_ID_BDCRC') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_ID_BDCRC int NULL;
-IF COL_LENGTH('v2.BODACC', 'BDCCR_MONNAIE') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_MONNAIE varchar(3) NULL;
-IF COL_LENGTH('v2.BODACC', 'BDCCR_TARIF_BO_APPLIQUE') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_TARIF_BO_APPLIQUE varchar(10) NULL;
-IF COL_LENGTH('v2.BODACC', 'BDCCR_ETAT_BODACC') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_ETAT_BODACC varchar(2) NULL;
-IF COL_LENGTH('v2.BODACC', 'BDCCR_BODACC_PREALABLE') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_BODACC_PREALABLE bit NOT NULL DEFAULT (0);
-IF COL_LENGTH('v2.BODACC', 'BDCCR_ETAT_ELECT') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_ETAT_ELECT bit NOT NULL DEFAULT (0);
-IF COL_LENGTH('v2.BODACC', 'BDCCR_AP_SUR_NI') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_AP_SUR_NI bit NOT NULL DEFAULT (0);
-IF COL_LENGTH('v2.BODACC', 'BDCCR_CONTROLE_QUALITE_VERIFIE') IS NULL ALTER TABLE v2.BODACC ADD BDCCR_CONTROLE_QUALITE_VERIFIE bit NOT NULL DEFAULT (0);
-IF OBJECT_ID(N'v2.BODACC_RCS_XML') IS NULL
-    CREATE TABLE v2.BODACC_RCS_XML (BDCRCX_ID_BDCRCX int IDENTITY NOT NULL PRIMARY KEY, BDCRCX_ID_BDCRC int NOT NULL,
-        BDCRCX_STATUT_RCS varchar(1) NULL, BDCRCX_DENOMINATION_USAGE varchar(200) NULL, BDCRCX_FORME_JURIDIQUE_UTI varchar(10) NULL,
-        BDCRCX_VARIABLE bit NOT NULL DEFAULT (0), BDCRCX_SIGLE varchar(128) NULL, BDCRCX_ID_ADRBS_SP int NULL, BDCRCX_DESCRIPTIF varchar(max) NULL,
-        BDCRCX_RADIATION bit NOT NULL DEFAULT (0), BDCRCX_OPPOSITIONS varchar(512) NULL, BDCRCX_BODACC_CATEGORIE varchar(5) NULL,
-        BDCRCX_DATE_CLOTURE datetime NULL, BDCRCX_CODE_GREFFE varchar(4) NULL);
+-- BODACC et BODACC_RCS_XML (ActionRcs.AddBodaccDCA, ActionRcs.cs:257-333).
 -- v2.INFO_DESTINATAIRE a la forme de PROC_RELANCEFILE.sql (joue apres, qui y pose ses lignes par identifiant), plus les colonnes ecrites.
 IF OBJECT_ID(N'v2.INFO_DESTINATAIRE') IS NULL
     CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int NOT NULL PRIMARY KEY, INFDS_ID_TRTED int NULL, INFDS_LOT_TRANSMIS bit NOT NULL DEFAULT 0);

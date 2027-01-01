@@ -17,11 +17,6 @@
 -- ---------------------------------------------------------------- LES TABLES (types de RIG_DEV, sys.columns de la copie de dev du 04/12/2026)
 -- L'evenement en personne physique (ICRE, IRCRE : R_CODEEVENEM_BODACC_PP1 = A0010, categorie CPP ; leurs colonnes PM sont vides dans RIG_DEV).
 -- L'annonce d'un commercant : son identite, son nom commercial, l'adresse de son etablissement principal (annonce 743901 de RIG_DEV).
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_PATRONYME') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_PATRONYME varchar(70) NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_PRENOMS_ETAT_CIVIL') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_PRENOMS_ETAT_CIVIL varchar(62) NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_NOM_USAGE') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_NOM_USAGE varchar(70) NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_NOM_COMMERCIAL') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_NOM_COMMERCIAL varchar(2048) NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_ID_ADRBS_EP') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_ID_ADRBS_EP int NULL;
 -- L'etablissement d'un commercant (ETBLS_ORIGINE_FONDS C, MODE_EXPLOITATION D, NOM_COMMERCIAL).
 
 -- ---------------------------------------------------------------- LES DONNEES
@@ -34,8 +29,8 @@ IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''RGA'')
 INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi)
 SELECT v.c, NULL, ''1'', ''1'' FROM (VALUES (''ICRE''), (''IRCRE'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre AS x WHERE x.Code = v.c);
 UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccPhysique = ''A0010'', CategorieBodaccPhysique = ''CPP'' WHERE Code IN (''ICRE'', ''IRCRE'');
-IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0010'')
-    INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0010'', ''0'');
+IF NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = ''A0010'')
+    INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0010'', ''0'');
 
 -- Les articles de la facture d''un commercant (RIG_DEV, facture 26-019280 de D2608300090) : le titre 26-RCIPP sans composition (son
 -- commentaire « PP <NOM> »), l''immatriculation par creation 26-41 (18,12 HT, le 201 BIS de RIG v2 ; libelles de RIG_DEV) ; correspondances 21 -> 24 -> 26.
@@ -134,8 +129,8 @@ SELECT v.c, NULL FROM (VALUES (''ITRCA''), (''IEIRL'')) AS v (c) WHERE NOT EXIST
 UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccPhysique = ''A0022'', CategorieBodaccPhysique = ''IPPT'' WHERE Code = ''ITRCA'';
 IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''2'')
     INSERT INTO fac.TarifBodacc (Code, Libelle, Montant) VALUES (''2'', ''Transfert, mutation RCS A'', 70);
-IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0022'')
-    INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0022'', ''2'');
+IF NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = ''A0022'')
+    INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''A0022'', ''2'');
 -- Les articles (prix de RIG_DEV au 22/12/2026) : le 201 (39), la notification (46, 48), la taxe 832, l''EIRL (I1, 78).
 -- Le dossier radie d''un ancien commercant : son SIREN 903000073 revient (motif 2, « reprise apres cessation »).
 SET IDENTITY_INSERT rcs.Personne ON; INSERT INTO rcs.Personne (Id, Nature) VALUES (9031007, ''Physique''); SET IDENTITY_INSERT rcs.Personne OFF;

@@ -180,7 +180,7 @@ contient: , son annonce BODACC PB015, 1 édition en file : « Duplicata BODACC �
 controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', CONVERT(varchar(10), d.DPTPC_DATE, 23), '|', LEFT(d.DPTPC_NUM_DEPOT, 4), '|', CASE WHEN d.DPTPC_NUMERO_SOURCE IS NULL THEN 'sans source' ELSE 'source' END) FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => S5B|2026-02-20|DB15|source
 controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN jeu.DepotProcedureV2 AS d ON de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 => 0
 controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CONVERT(varchar(10), e.EVNPR_DATE, 23)) FROM jeu.EvenementV2 AS e WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => D15BOD|1|2026-02-20
-controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', b.BDCCR_MONNAIE) FROM v2.BODACC AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => PB015|C|1|1|EUR
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', b.BDCCR_MONNAIE) FROM jeu.AnnonceV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => PB015|C|1|1|EUR
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Valeur = '1316103' AND d.CodeFonction = 'MPC' => 2
 #     La FICHE relue liste l'evenement ajoute et rend ses saisies (vides) : sans la section « Événements », l'ecran ne les proposait pas a l'agent.
 fiche: P-1316103
@@ -298,7 +298,7 @@ resultat: fait
 contient: Prévention 2027V16201 enregistrée dans la base du greffe ; l'évènement D15BOD du 20/02/2026, son dépôt n° DB15
 contient: , son annonce BODACC PB015.
 controle: SELECT CONCAT(e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CONVERT(varchar(10), e.EVNPR_DATE, 23)) FROM jeu.EvenementV2 AS e WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => D15BOD|1|2026-02-20
-controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', b.BDCCR_MONNAIE, '|', CASE WHEN b.BDCCR_IDENTIFIANT_CLIENT LIKE '%2027V16201' + b.BDCCR_NUMERO_SOURCE THEN 'identifiant de la prevention' ELSE ISNULL(b.BDCCR_IDENTIFIANT_CLIENT, 'sans identifiant') END) FROM v2.BODACC AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => PB015|C|1|1|EUR|identifiant de la prevention
+controle: SELECT CONCAT(b.BDCCR_TYPE_BODACC, '|', b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', b.BDCCR_MONNAIE, '|', CASE WHEN b.BDCCR_IDENTIFIANT_CLIENT LIKE '%2027V16201' + b.BDCCR_NUMERO_SOURCE THEN 'identifiant de la prevention' ELSE ISNULL(b.BDCCR_IDENTIFIANT_CLIENT, 'sans identifiant') END) FROM jeu.AnnonceV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => PB015|C|1|1|EUR|identifiant de la prevention
 controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', LEFT(d.DPTPC_NUM_DEPOT, 4)) FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => S5B|DB15
 ---
 # 22. Jumeau du bloc 18 pour une PC EXTERIEURE (PRCLL_EXTERIEUR = 1, P-1316106, au forfait) : l'evenement est ajoute, SANS annonce BODACC
@@ -309,7 +309,7 @@ valeur: Événements › Code de l'évènement survenu = D15BOD
 valeur: Événements › Date de l'évènement survenu = 2026-03-10
 resultat: fait
 contient: PC 2027P16106 enregistrée dans la base du greffe ; l'évènement D15BOD du 10/03/2026, son dépôt n° DB15
-controle: SELECT COUNT(*) FROM v2.BODACC AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => 0
+controle: SELECT COUNT(*) FROM jeu.AnnonceV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316106 AND e.EVNPR_CODE_EVE_PRO = 'D15BOD' => 0
 ---
 # 22 bis. LE CASIER JUDICIAIRE (lot 30b, 09/12/2026 ; CasierEvenementPcV2.cs) : MPCCJ est un code « avec casier judiciaire » (R_CODEEVEPRO_AVEC_CASIER_JUDICIAIRE,
 #     PROC_MPC.sql) : sur une PC non exterieure, RIG v2 cree le casier de l'evenement (OPE_EVENEMENT.cs:606-617). Refus : P-1316103 n'a ni inscrit PP ni
@@ -331,7 +331,7 @@ valeur: Événements › Code de l'évènement survenu = MPCJAL
 valeur: Événements › Date de l'évènement survenu = 2026-03-02
 resultat: fait
 contient: l'évènement MPCJAL du 02/03/2026, sa publicité au journal d'annonces légales (AGD, à envoyer)
-controle: SELECT CONCAT(p.PBLCT_DESTINATAIRE, '|', p.PBLCT_ETAT_PUBLICITE) FROM v2.PUBLICITE AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'MPCJAL' => AGD|1
+controle: SELECT CONCAT(p.PBLCT_DESTINATAIRE, '|', p.PBLCT_ETAT_PUBLICITE) FROM jeu.AnnonceJournalV2 AS p JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = p.PBLCT_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316103 AND e.EVNPR_CODE_EVE_PRO = 'MPCJAL' => AGD|1
 ---
 # 23. L'AJOUT d'un evenement A VENIR (une ligne « code jj/mm/aaaa », au plus tard le), sur P-1316103 : EcrireAVenirAsync (EVNPR_SURVENU = 0,
 #     EVNPR_DATE_MAXI = la date saisie).
@@ -416,7 +416,7 @@ valeur: Événements › Sans certificat de dépôt = oui
 resultat: fait
 contient: Prévention 2027V16201 enregistrée dans la base du greffe ; l'évènement D15FAC du 22/02/2026, son dépôt n° DC15
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_PREVE = 1316201 AND EVNPR_CODE_EVE_PRO = 'D15FAC' AND EVNPR_SURVENU = 1 => 1
-controle: SELECT COUNT(*) FROM v2.BODACC AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => 0
+controle: SELECT COUNT(*) FROM jeu.AnnonceV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => 0
 controle: SELECT CONCAT(d.DPTPC_CATEGORIE_DEPOT, '|', LEFT(d.DPTPC_NUM_DEPOT, 4), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_VALEUR_ID_SOURCE = d.DPTPC_NUMERO_SOURCE)) FROM jeu.DepotProcedureV2 AS d JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = d.DPTPC_ID_EVNPR WHERE e.EVNPR_ID_PREVE = 1316201 AND e.EVNPR_CODE_EVE_PRO = 'D15FAC' => S5C|DC15|0
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id WHERE dd.Valeur = '1316201' AND d.CodeFonction = 'MODPR' AND d.Etat = 'V' => 6
 ---
@@ -1395,7 +1395,7 @@ valeur: Événements › Supprimer aussi les évènements liés = oui
 resultat: fait
 contient: évènement n° 1 (MPCSV) supprimé, avec 1 évènement lié
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_EVNPR IN (1316883, 1316884) => 0
-controle: SELECT CONCAT((SELECT COUNT(*) FROM jeu.DepotProcedureV2 WHERE DPTPC_ID_DPTPC = 1316896), '|', (SELECT COUNT(*) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 1316891), '|', (SELECT COUNT(*) FROM rcs.DemandeCasierNommee WHERE Id = 1316893), '|', (SELECT COUNT(*) FROM jeu.EvenementEnAttenteV2 WHERE EVNPA_ID_EVNPA = 1316895)) => 0|0|0|0
+controle: SELECT CONCAT((SELECT COUNT(*) FROM jeu.DepotProcedureV2 WHERE DPTPC_ID_DPTPC = 1316896), '|', (SELECT COUNT(*) FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC = 1316891), '|', (SELECT COUNT(*) FROM rcs.DemandeCasierNommee WHERE Id = 1316893), '|', (SELECT COUNT(*) FROM jeu.EvenementEnAttenteV2 WHERE EVNPA_ID_EVNPA = 1316895)) => 0|0|0|0
 controle: SELECT CONCAT(COUNT(*), '|', MAX(Numero)) FROM num.NumeroRendu WHERE Serie = 'MPCDP' => 1|2026MD00003
 controle: SELECT STRING_AGG(CONCAT(EVNPR_ID_EVNPR % 1000, ':', EVNPR_NUM_ORDRE), ',') WITHIN GROUP (ORDER BY EVNPR_NUM_ORDRE) FROM jeu.EvenementV2 WHERE EVNPR_ID_PRCLL = 1316108 => 882:1,885:2,886:3,887:4,888:5,881:6
 controle: SELECT COUNT(*) FROM soc.Journal WHERE IdObjet IN ('1316883', '1316884') AND Famille = 'affaire' AND Verbe = 'a supprime' => 2
@@ -1482,8 +1482,8 @@ valeur: Événements › Supprimer l'évènement = oui
 resultat: fait
 contient: évènement n° 2 (MPCSV) supprimé, SUPBOD pour l'annonce BODACC déjà envoyée
 controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_EVNPR = 1316886 => 0
-controle: SELECT CONCAT(b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_TYPE_BODACC, '|', b.BDCCR_ID_PREC_BOD, '|', b.BDCCR_CODE_EP_SUPPR, '|', CONVERT(varchar(10), b.BDCCR_DATE_EP_SUPPR, 23), '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', CASE WHEN b.BDCCR_FLUX_XML LIKE '<jugementAnnule>%' THEN 'jugementAnnule' ELSE ISNULL(b.BDCCR_FLUX_XML, 'sans flux') END, '|', e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CASE WHEN CONVERT(date, e.EVNPR_DATE) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE CONVERT(varchar(10), e.EVNPR_DATE, 23) END) FROM v2.BODACC AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316108 AND b.BDCCR_TYPE_ANNONCE = 'S' => S|MPCB|1316892|MPCSV|2026-03-16|7|1|1|jugementAnnule|SUPBOD|1|du jour
-controle: SELECT CONCAT(COUNT(*), '|', ISNULL(CONVERT(varchar(12), MAX(BDCCR_ID_EVNPR)), 'detachee')) FROM v2.BODACC WHERE BDCCR_ID_BDCRC = 1316892 => 1|detachee
+controle: SELECT CONCAT(b.BDCCR_TYPE_ANNONCE, '|', b.BDCCR_TYPE_BODACC, '|', b.BDCCR_ID_PREC_BOD, '|', b.BDCCR_CODE_EP_SUPPR, '|', CONVERT(varchar(10), b.BDCCR_DATE_EP_SUPPR, 23), '|', b.BDCCR_TARIF_BO_APPLIQUE, '|', b.BDCCR_ETAT_BODACC, '|', b.BDCCR_ETAT_XML, '|', CASE WHEN b.BDCCR_FLUX_XML LIKE '<jugementAnnule>%' THEN 'jugementAnnule' ELSE ISNULL(b.BDCCR_FLUX_XML, 'sans flux') END, '|', e.EVNPR_CODE_EVE_PRO, '|', e.EVNPR_SURVENU, '|', CASE WHEN CONVERT(date, e.EVNPR_DATE) = CONVERT(date, GETDATE()) THEN 'du jour' ELSE CONVERT(varchar(10), e.EVNPR_DATE, 23) END) FROM jeu.AnnonceV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.BDCCR_ID_EVNPR WHERE e.EVNPR_ID_PRCLL = 1316108 AND b.BDCCR_TYPE_ANNONCE = 'S' => S|MPCB|1316892|MPCSV|2026-03-16|7|1|1|jugementAnnule|SUPBOD|1|du jour
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(CONVERT(varchar(12), MAX(BDCCR_ID_EVNPR)), 'detachee')) FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC = 1316892 => 1|detachee
 ---
 # 135. LE PASSAGE D'UN A VENIR EN SURVENU (lot 30b ; ULTCheckBSurvenu, OPE_EVENEMENT.cs:1119-1141 : la case n'est visible que sur un a venir enregistre,
 #      :698-700). Les n° apres le bloc 134 : 1 = 1316885, 2 = 1316887, 3 = 1316888, 4 = 1316881, 5 = le SUPBOD du jour, 6 = 1316882 (MPCFU a venir).

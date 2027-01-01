@@ -22,7 +22,7 @@ internal static partial class BancDemat
             await Sql(cn, """
                 ALTER TABLE rcs.ActeDepose NOCHECK CONSTRAINT ALL;
                 IF NOT EXISTS (SELECT 1 FROM rcs.ActeDepose WHERE Id = @a) BEGIN SET IDENTITY_INSERT rcs.ActeDepose ON; INSERT INTO rcs.ActeDepose (Id, IdDepot, Ordre, TypeActe, EtatInpi) VALUES (@a, 1, 1, 'STAT', '2'); SET IDENTITY_INSERT rcs.ActeDepose OFF; END
-                SET IDENTITY_INSERT v2.INPI_TRANS_DEPOT_IMR ON; INSERT INTO v2.INPI_TRANS_DEPOT_IMR (ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST, ITDI_DATE_ENVOI) VALUES (@t, @a, @d, '20260210'); SET IDENTITY_INSERT v2.INPI_TRANS_DEPOT_IMR OFF;
+                INSERT INTO jeu.TransmissionV2 (ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST, ITDI_DATE_ENVOI) VALUES (@t, @a, @d, '20260210');
                 """, ("@a", f.Acte), ("@t", f.Transmission), ("@d", f.Dernier));
         }
     }
@@ -47,7 +47,7 @@ internal static partial class BancDemat
             var recu = await InpiRetours.RecevoirAsync(commune, code, nom, xml, null, g => g == actif, default);
             return recu.Erreur ?? string.Join(" ", await InpiRetours.IntegrerAsync(commune, greffe, actif, default));
         }
-        async Task<string> Etat(int acte) => string.Join("|", (await Lignes(cn, $"SELECT RTRIM(a.EtatInpi) e, t.* FROM rcs.ActeDepose a JOIN v2.INPI_TRANS_DEPOT_IMR t ON t.ITDI_ID_ACDPS = a.Id WHERE a.Id = {acte} ORDER BY ITDI_ID_ITDI")).Select(l =>
+        async Task<string> Etat(int acte) => string.Join("|", (await Lignes(cn, $"SELECT RTRIM(a.EtatInpi) e, t.* FROM rcs.ActeDepose a JOIN jeu.TransmissionV2 t ON t.ITDI_ID_ACDPS = a.Id WHERE a.Id = {acte} ORDER BY ITDI_ID_ITDI")).Select(l =>
             $"{l["e"]}{(l["ITDI_DATE_AR"] is null ? "" : " ar")}{(l["ITDI_DATE_CT"] is null ? "" : " ct")}{(l["ITDI_INPI_DATE_RECU"] is null ? "" : " recu")}{(l["ITDI_INPI_DATE_INTGR"] is null ? "" : " intgr")}{(l["ITDI_INPI_DATE_REJET"] is null ? "" : " rejet")} {l["ITDI_MOTIF_REJET"]}".Trim()));
         async Task<int> N(string cx, string table) => (int)(await Scalaire(cx, "SELECT COUNT(*) FROM " + table))!;
 
@@ -63,7 +63,7 @@ internal static partial class BancDemat
             "compte rendu à rejet partiel : l'acte sain est validé, les deux rejetés portent leur motif, par leur numéro ou par leur pièce");
         await EnvoiInpiAsync(cn, edi, "envoi2.zip", Greffe, (504, 14, 24, true));
         exiger(await Jouer(InpiRetours.CodeCt, "ct2.xml", Accuse("FW_CTFIC", "envoi2.zip", "RT", EnErreur("envoi2.zip", "", "zip abîmé"))) == "" && await N(edi, "edi.FichierSortant WHERE Etat = 7 AND Erreur LIKE '%zip abîmé%'") == 1, "erreur du zip entier : gardée sur le fichier");
-        await Sql(cn, "UPDATE v2.INPI_TRANS_DEPOT_IMR SET ITDI_IS_LAST = 0 WHERE ITDI_ID_ITDI = 24");
+        await Sql(cn, "UPDATE jeu.TransmissionV2 SET ITDI_IS_LAST = 0 WHERE ITDI_ID_ITDI = 24");
         var etats = EtatsDocuments(EtatDocument(501, 11, Greffe, "RECU_INPI", "INTGR_INPI"), EtatDocument(502, 12, Greffe, "ANO_INPI"), EtatDocument(504, 14, Greffe, "INTGR_INPI"));
         exiger((await Jouer(InpiRetours.CodeEtat, "etat.xml", etats)) == "" && await Etat(11) == "9 ar ct recu intgr" && await Etat(12) == "8 ar ct rejet illisible" && await Etat(14) == "7 ct intgr",
             "états des documents : reçu puis validé, rejeté avec son motif ; une ancienne transmission est datée sans changer l'acte");
@@ -91,7 +91,7 @@ internal static partial class BancDemat
         foreach (var f in fichiers)
         {
             if (!parFichier.TryGetValue(Convert.ToInt32(f["id"]), out var flux)) continue;
-            await Sql(cn, "DELETE FROM v2.INPI_TRANS_DEPOT_IMR; DELETE FROM rcs.ActeDepose");
+            await Sql(cn, "DELETE FROM jeu.TransmissionV2; DELETE FROM rcs.ActeDepose");
             var code = ((string)flux[0]["g"]!).Trim();
             await EnvoiInpiAsync(cn, edi, (string)f["n"]!, code, [.. flux.Select(x => (Convert.ToInt32(x["id"]), Convert.ToInt32(x["rig"]), int.Parse(new ParametresV2((string)x["r"]!).Lire("Itdi")!), true))]);
             var refus = await Jouer(InpiRetours.CodeAr, (string)f["nar"]!, contenus[Convert.ToInt32(f["iar"])], code) + await Jouer(InpiRetours.CodeCt, (string)f["nct"]!, contenus[Convert.ToInt32(f["ict"])], code);
@@ -104,7 +104,7 @@ internal static partial class BancDemat
                 if (Convert.ToInt32(x["e"]) == 0 && (x["err"] as string)?.TrimEnd() is { } annule && annule.StartsWith(Renvoi, StringComparison.Ordinal) && annule.EndsWith(')')) (x["e"], x["err"]) = (7, annule[Renvoi.Length..^1]);
                 var trouve = v3[Convert.ToInt32(x["id"])];
                 if (x["err"] is not null) rejetes++;
-                var motif = await Scalaire(cn, $"SELECT ITDI_MOTIF_REJET FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_ID_ACDPS = {x["rig"]}") as string;
+                var motif = await Scalaire(cn, $"SELECT ITDI_MOTIF_REJET FROM jeu.TransmissionV2 WHERE ITDI_ID_ACDPS = {x["rig"]}") as string;
                 static string Net(object? t) => t?.ToString()?.ReplaceLineEndings("\n").Trim() ?? "";
                 if (refus != "" || Convert.ToInt32(x["e"]) != Convert.ToInt32(trouve["Etat"]) || Net(x["err"]) != Net(trouve["Erreur"]) || Net(x["err"]) != Net(motif)) { ecarts++; if (ecarts < 10) Console.WriteLine($"  écart compte rendu {f["id"]} flux {x["id"]} {refus}"); }
             }
@@ -113,7 +113,7 @@ internal static partial class BancDemat
 
         // 2. Les états des documents du greffe : chaque flux gardé, dans l'ordre reçu.
         var cas = await Lignes(EdiDev, "SELECT e.FLUENT_ID_FLUENT id, e.FLUENT_REFERENCE r, e.FLUENT_FLUX x, s.FLUSOR_ID_FLUSOR fs, s.FLUSOR_RIG_ID rig, s.FLUSOR_REFERENCE rs FROM dbo.FLUX_ENTRANT e JOIN dbo.FLUX_SORTANT s ON s.FLUSOR_ID_FLUSOR = e.FLUENT_ID_FLUSOR WHERE e.FLUENT_CODE_EDI='INPI_SUPDOUBLE' AND e.FLUENT_CODE_GREFFE='3801' AND e.FLUENT_FLUX IS NOT NULL AND s.FLUSOR_CODE_EDI='INPI_SUPDOUBLE_DEPOT' ORDER BY e.FLUENT_ID_FLUENT");
-        await Sql(cn, "DELETE FROM v2.INPI_TRANS_DEPOT_IMR; DELETE FROM rcs.ActeDepose");
+        await Sql(cn, "DELETE FROM jeu.TransmissionV2; DELETE FROM rcs.ActeDepose");
         await Sql(edi, "DELETE FROM edi.PieceJointeSortant; DELETE FROM edi.FluxSortant; DELETE FROM edi.FichierSortant");
         var v2 = (await Lignes(RigDev, $"SELECT t.*, RTRIM(a.ACTDP_INPI_ETAT) etat FROM dbo.INPI_TRANS_DEPOT_IMR t JOIN dbo.ACTE_DEPOSE a ON a.ACTDP_ID_ACDPS = t.ITDI_ID_ACDPS WHERE t.ITDI_ID_ITDI IN ({string.Join(",", cas.Select(c => new ParametresV2((string)c["rs"]!).Lire("Itdi")).Distinct())})")).ToDictionary(l => Convert.ToInt32(l["ITDI_ID_ITDI"]));
         await EnvoiInpiAsync(cn, edi, "reels.zip", Greffe, [.. cas.DistinctBy(c => c["fs"]).Select(c => (Convert.ToInt32(c["fs"]), Convert.ToInt32(c["rig"]), int.Parse(new ParametresV2((string)c["rs"]!).Lire("Itdi")!))).Where(t => v2.ContainsKey(t.Item3))
@@ -122,7 +122,7 @@ internal static partial class BancDemat
         if (erreur != "") Console.WriteLine("  " + erreur[..Math.Min(600, erreur.Length)]);
         var recus = (await Lignes(edi, "SELECT Reference FROM edi.FluxEntrant WHERE CodeEdi = 'INPI_SUPDOUBLE' AND IdFichier = (SELECT MAX(Id) FROM edi.FichierEntrant) ORDER BY Id")).Select(l => l["Reference"]!.ToString()).ToList();
         var (faux, integres) = (0, 0);
-        foreach (var l in await Lignes(cn, "SELECT t.*, RTRIM(a.EtatInpi) etat FROM v2.INPI_TRANS_DEPOT_IMR t JOIN rcs.ActeDepose a ON a.Id = t.ITDI_ID_ACDPS"))
+        foreach (var l in await Lignes(cn, "SELECT t.*, RTRIM(a.EtatInpi) etat FROM jeu.TransmissionV2 t JOIN rcs.ActeDepose a ON a.Id = t.ITDI_ID_ACDPS"))
         {
             var t = v2[Convert.ToInt32(l["ITDI_ID_ITDI"])];
             // Une date que RIG v2 a en plus vient d'un fichier reçu après la dernière copie de sa base d'échanges.

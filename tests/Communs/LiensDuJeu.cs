@@ -364,7 +364,7 @@ internal static partial class LiensDuJeu
 
     private static readonly (string V2, string Vue)[] Vues =
         [("v2.DEMANDE", "jeu.DemandeV2"), ("v2.DOSSIER_DEMANDE", "jeu.DossierDemandeV2"), ("v2.EXPRIMER", "jeu.DemandeurV2"), .. Simples.Concat(PiecesDeV2).Select(s => ($"v2.{s.V2}", $"jeu.{s.V3}V2")),
-            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{t.V3}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes, ("v2.COMMANDE_WEB", "jeu.CommandeWebV2")];
+            .. DesProcedures.Select(t => ($"v2.{t.V2}", $"jeu.{Nom(t)}V2")), ("v2.CREANCIER_PC", "jeu.CreancierV2"), .. LesRecommandes, ("v2.COMMANDE_WEB", "jeu.CommandeWebV2")];
 
     /// <summary>Une requete ecrite pour RIG v2 et rejouee sur la base V3 (« v2. » devant ses tables) : elle lit ces tables dans leur vue.</summary>
     public static string SurLesVues(string sql) => Vues.Aggregate(sql, (s, v) => System.Text.RegularExpressions.Regex.Replace(s, System.Text.RegularExpressions.Regex.Escape(v.V2) + @"\b", v.Vue));

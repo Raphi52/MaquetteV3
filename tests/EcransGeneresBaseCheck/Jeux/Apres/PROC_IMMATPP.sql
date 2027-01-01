@@ -26,7 +26,7 @@ INSERT INTO rcs.TypeMention (Code, Nature) SELECT ''IACH'', ''O'' WHERE NOT EXIS
 -- Le fonds repris (lot 11 du plan-30d57fd7) : l''évènement d''un achat et son annonce A0003 (RIG_DEV), l''extrait 26-55 (2,03 HT, lignée R-213).
 INSERT INTO rcs.TypeEvenementRegistre (Code, SynonymesSaisie, LibelleEdition, CodeInpi) SELECT ''IACH'', NULL, ''1'', ''1'' WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeEvenementRegistre WHERE Code = ''IACH'');
 UPDATE rcs.TypeEvenementRegistre SET RubriqueBodaccPhysique = ''A0003'', CategorieBodaccPhysique = ''CPP'' WHERE Code = ''IACH'';
-INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) SELECT ''A0003'', ''0'' WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''A0003'');
+INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) SELECT ''A0003'', ''0'' WHERE NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = ''A0003'');
 SET IDENTITY_INSERT fac.Article ON;
 INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES
     (3403102, ''26-55'', ''Extrait du registre du commerce et des sociétés.'', 2.03, ''PR'', ''20260302'', ''A'', 2300191);

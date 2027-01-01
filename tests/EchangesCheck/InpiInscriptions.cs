@@ -166,8 +166,6 @@ internal static partial class BancDemat
             UPDATE rcs.InscriptionRegistre SET EtatInpi = '1' WHERE Id IN ({string.Join(",", toutes)});
             DELETE FROM commun.RIG_PARAMETRE;
             INSERT INTO commun.RIG_PARAMETRE (PARAM_NOM, PARAM_VALEUR_INT) VALUES ('{DepotsInpi.ParametreVersementLiasses}', 38);
-            CREATE TABLE v2.INPI_TRANS_DEPOT_IMR (ITDI_ID_ITDI int IDENTITY NOT NULL, ITDI_ID_ACDPS int NULL, ITDI_ID_INSRC int NULL, ITDI_IS_LAST bit NOT NULL, ITDI_DATE_ENVOI datetime NULL, ITDI_DATE_AR datetime NULL, ITDI_DATE_CT datetime NULL, ITDI_MOTIF_REJET varchar(max) NULL,
-                ITDI_INPI_DATE_ENVOI datetime NULL, ITDI_INPI_DATE_RECU datetime NULL, ITDI_INPI_DATE_INTGR datetime NULL, ITDI_INPI_DATE_REJET datetime NULL);
             CREATE TABLE v2.GED_RIG (GDRG_GUID_VIDIGED uniqueidentifier NULL, GDRG_BASE_VIDIGED varchar(20) NULL, GDRG_NOM_FICHIER varchar(200) NULL, GDRG_FICHIER varbinary(max) NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_DATE_FICHIER_PDF datetime NULL, GDRG_DATE_ARCHIVAGE datetime NULL);
             """);
         byte[] Pdf(int pages)
@@ -236,7 +234,7 @@ internal static partial class BancDemat
                     && technique.Descendants().Any(x => x.Name.LocalName == "numeroDeLiasseMBE") && technique.Descendants().Any(x => x.Name.LocalName == "numeroDeLiasseRcs"), "la mention d'office a son identifiant propre, la formalité et sa déclaration se citent l'une l'autre");
             }
             Exiger((await Lignes(cn, $"SELECT EtatInpi e FROM rcs.InscriptionRegistre WHERE Id IN ({string.Join(",", toutes)}) ORDER BY CASE WHEN Id = {radiation} THEN 0 ELSE 1 END")).Select(l => (string)l["e"]!).SequenceEqual(["1", "2", "2", "2", "2"])
-                && (await Lignes(cn, "SELECT ITDI_ID_INSRC i FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_IS_LAST = 1 AND ITDI_ID_ACDPS IS NULL")).Count == 4, "les quatre parties sont « envoyées » et ont leur ligne de transmission ; la refusée reste à envoyer");
+                && (await Lignes(cn, "SELECT ITDI_ID_INSRC i FROM jeu.TransmissionV2 WHERE ITDI_IS_LAST = 1 AND ITDI_ID_ACDPS IS NULL")).Count == 4, "les quatre parties sont « envoyées » et ont leur ligne de transmission ; la refusée reste à envoyer");
             await Jouer(cn, $"UPDATE rcs.InscriptionRegistre SET EtatInpi = '9' WHERE Id = {radiation}");
             Exiger(await Dues(service) == 0, "plus rien n'est dû");
             await Traiter(service);
@@ -248,14 +246,14 @@ internal static partial class BancDemat
             var ar = Encoding.UTF8.GetBytes($"<FW_ARFIC><nomFichierRecu>{Path.GetFileName(zips[0])}</nomFichierRecu><dateHeureFichierRecu>2026-01-13T01:00:00</dateHeureFichierRecu></FW_ARFIC>");
             var recu = await InpiRetours.RecevoirAsync(cnEdi, InpiRetours.CodeAr, "ar.xml", ar, null, _ => true, default);
             var erreurs = await InpiRetours.IntegrerAsync(cnEdi, cnGreffe, Greffe, default);
-            Exiger(recu.Erreur is null && erreurs.Count == 0 && (await Lignes(cn, "SELECT 1 x FROM rcs.InscriptionRegistre WHERE EtatInpi = '5'")).Count == 4 && (await Lignes(cn, "SELECT 1 x FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_DATE_AR IS NOT NULL")).Count == 4,
+            Exiger(recu.Erreur is null && erreurs.Count == 0 && (await Lignes(cn, "SELECT 1 x FROM rcs.InscriptionRegistre WHERE EtatInpi = '5'")).Count == 4 && (await Lignes(cn, "SELECT 1 x FROM jeu.TransmissionV2 WHERE ITDI_DATE_AR IS NOT NULL")).Count == 4,
                 "l'accusé de la plateforme passe les quatre inscriptions « reçues » et date leur transmission");
             var envoi = (await Lignes(edi, $"SELECT Id FROM edi.FluxSortant WHERE CodeEdi = '{DepotsInpi.CodeEdiInscriptions}' AND RigId = {isolee}"))[0]["Id"];
             var etat = Encoding.UTF8.GetBytes($"<DBOR_ETAT_DOCUMENT><document><referenceVersementOrigine><identifiantVersement>038{isolee}</identifiantVersement><emetteurVersement>{Greffe}</emetteurVersement></referenceVersementOrigine><referenceCentralisationOrigine><identifiantOrigine>{envoi}</identifiantOrigine></referenceCentralisationOrigine><etatDocument><codeEtatTraitement>ANO_INPI</codeEtatTraitement><dateEtat>2026-01-14</dateEtat><libelleComplementaireEtatTraitement>illisible</libelleComplementaireEtatTraitement></etatDocument></document></DBOR_ETAT_DOCUMENT>");
             await InpiRetours.RecevoirAsync(cnEdi, InpiRetours.CodeEtat, "etat.xml", etat, null, _ => true, default);
             erreurs = await InpiRetours.IntegrerAsync(cnEdi, cnGreffe, Greffe, default);
             foreach (var x in erreurs) Console.WriteLine("  retour : " + x);
-            Exiger(erreurs.Count == 0 && (await Lignes(cn, $"SELECT 1 x FROM rcs.InscriptionRegistre i JOIN v2.INPI_TRANS_DEPOT_IMR t ON t.ITDI_ID_INSRC = i.Id WHERE i.Id = {isolee} AND i.EtatInpi = '8' AND t.ITDI_MOTIF_REJET = 'illisible'")).Count == 1, "le rejet de l'INPI revient à l'inscription, avec son motif");
+            Exiger(erreurs.Count == 0 && (await Lignes(cn, $"SELECT 1 x FROM rcs.InscriptionRegistre i JOIN jeu.TransmissionV2 t ON t.ITDI_ID_INSRC = i.Id WHERE i.Id = {isolee} AND i.EtatInpi = '8' AND t.ITDI_MOTIF_REJET = 'illisible'")).Count == 1, "le rejet de l'INPI revient à l'inscription, avec son motif");
         }
         finally { Directory.Delete(sortie, true); }
     }

@@ -2,8 +2,6 @@
 -- client L11DEPOT, inscrit personne physique) et PROC_EDI_MOF (adresse 9120001). Identifiants 91201xx, noms fictifs. Le dossier porte le numero de sa demande.
 --   9120101 RA1 A1 commercant (guichet unique) ; 9120102 RB1 B1 dissoute, avec actes ; 9120103 RB2 secondaire ; 9120104 RD1 societe civile ; 9120105 RADAC agent commercial ;
 --   9120106 RA1 reclamee puis validee ; 9120107 RB1 d'un dossier deja radie ; 9120108 RB1 supprimee, pas une ligne ; 9120109 RB1 absorbee ; 9120110 RA1 refusee.
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_DATE_CESSATION_ACTIVITE') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_DATE_CESSATION_ACTIVITE datetime NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_RADIATION') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_RADIATION bit NULL;
 EXEC sp_executesql N'
 MERGE rcs.TypeEvenementRegistre AS c USING (VALUES
     (''RADI'', N''Radiation suite à cessation totale d''''activité'', 1, NULL, NULL, ''B0010'', ''RADPP''), (''RAC'', N''Radiation d''''un agent commercial'', 0, NULL, NULL, NULL, NULL),
@@ -21,7 +19,7 @@ MERGE rcs.TypeMention AS c USING (VALUES
     (''RTUPA'', N''Radiation par suite de transmission universelle du patrimoine de la société à l''''associé unique à compter du [DATE_EFFET]'')
     ) AS v (c, t) ON c.Code = v.c
 WHEN MATCHED THEN UPDATE SET TexteParDefaut = v.t WHEN NOT MATCHED THEN INSERT (Code, Nature, TexteParDefaut) VALUES (v.c, ''O'', v.t);
-INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) SELECT v.c, ''0'' FROM (VALUES (''B0010''), (''B0020'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = v.c);
+INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) SELECT v.c, ''0'' FROM (VALUES (''B0010''), (''B0020'')) AS v (c) WHERE NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = v.c);
 INSERT INTO rcs.TypeActe (Code, LibelleDeveloppe) SELECT v.c, v.t FROM (VALUES (''AGE'', N''Procès-verbal d''''assemblée générale extraordinaire''), (''CCLO'', N''Comptes de clôture'')) AS v (c, t)
 WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeActe WHERE Code = v.c);
 SET IDENTITY_INSERT rcs.Personne ON;

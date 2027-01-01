@@ -47,7 +47,7 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
 
     /// <summary>Les colonnes tirees d'AILLEURS que de la ligne V2 (les chiffres d'un exercice, le texte d'une mention : deux tables V2, une ligne V3) : chacune par
     /// sa conversion, qui lit <see cref="Jointure"/>.</summary>
-    internal ColonneReprise[] Complements { get; init; } = [];
+    public ColonneReprise[] Complements { get; init; } = [];
 
     /// <summary>La table jointe que lisent <see cref="Complements"/> et les conversions, au plus une ligne par ligne V2 (<see cref="OrigineV2.Jointure"/>).</summary>
     public string? Jointure { get; init; }

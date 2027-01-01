@@ -9,7 +9,7 @@ FROM rcs.TypeEvenementRegistre AS e JOIN (VALUES (''TSPP'', N''Transfert du prin
 INSERT INTO rcs.TypeMention (Code, Nature, EstDiffusableKbis, EstDiffusableHistorique) SELECT v.c, ''O'', v.k, 1 FROM (VALUES (''TSPP'', 1), (''DOMIP'', 0), (''NOCOP'', 0), (''CTEM'', 1), (''COLL'', 0), (''NUSA'', 0)) AS v (c, k) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeMention WHERE Code = v.c);
 IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''1'')
     INSERT INTO fac.TarifBodacc (Code, Libelle, Montant, Monnaie) VALUES (''1'', ''Modification RCS A'', 45.00, ''EUR'');
-IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''B0001'') INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''B0001'', ''1'');
+IF NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = ''B0001'') INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS) VALUES (''B0001'', ''1'');
 -- Les articles de RIG_DEV : 26-RCMPP et 26-43 (32,20 HT), la taxe 831 sans prix ; 26-RCMAC, 26-62 et 26-63 (2,03 HT). Le 802 est celui de PROC_MMA.sql, joué après : posé ici s''il manque, aux mêmes valeurs.
 SET IDENTITY_INSERT fac.Article ON;
 INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle) VALUES

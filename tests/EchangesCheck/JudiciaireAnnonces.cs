@@ -27,9 +27,9 @@ internal static partial class BancJudiciaire
         await edi.OpenAsync();
         Console.WriteLine($"INFO  : Annonces légales, {(await Lire(b.Rig, $"SELECT COUNT(*) n FROM BORDEREAU_JAL WHERE BRDRJ_DATE_CREATION >= '{Depuis}'"))[0]["n"]} bordereaux depuis 2025 dans RIG_DEV");
         var tires = (await Lire(b.Rig, $"SELECT TOP ({Tirage}) BRDRJ_ID_BRDRJ i FROM BORDEREAU_JAL WHERE BRDRJ_DATE_CREATION >= '{Depuis}' AND BRDRJ_ETAT_XML = '3' ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), BRDRJ_ID_BRDRJ))")).Select(l => (int)l["i"]!).ToList();
-        await Copier(b, $"SELECT * FROM dbo.BORDEREAU_JAL WHERE BRDRJ_ID_BRDRJ IN ({string.Join(",", tires)})", "v2.BORDEREAU_JAL");
+        await Copier(b, $"SELECT * FROM dbo.BORDEREAU_JAL WHERE BRDRJ_ID_BRDRJ IN ({string.Join(",", tires)})", "jeu.BordereauJournalV2");
         await Copier(b, "SELECT * FROM dbo.DESTINATAIRE_INSTITUTIONNEL", "v2.DESTINATAIRE_INSTITUTIONNEL");
-        await Lire(b.Greffe, "UPDATE v2.BORDEREAU_JAL SET BRDRJ_ETAT_XML = '2', BRDRJ_DATE_CREA_XML = NULL");
+        await Lire(b.Greffe, "UPDATE jeu.BordereauJournalV2 SET BRDRJ_ETAT_XML = '2', BRDRJ_DATE_CREA_XML = NULL");
         var (reception, sortie) = (Path.Combine(b.Dossier, "jal-recus"), Path.Combine(b.Dossier, "jal-sortie"));
         Directory.CreateDirectory(reception);
         var commune = new BaseRig(b.ChaineCommune);
@@ -64,7 +64,7 @@ internal static partial class BancJudiciaire
                 if (v2.AsSpan().SequenceEqual(v3) && File.Exists(depose) && (await File.ReadAllBytesAsync(depose)).AsSpan().SequenceEqual(v2)) justes++;
                 else ecarts.Add($"{f["RigId"]} ({(f["Nom"] is null ? "aucun fichier" : PremierEcart(v2, v3))})");
             }
-        var etats = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.BORDEREAU_JAL WHERE BRDRJ_ETAT_XML = '3' AND BRDRJ_DATE_CREA_XML IS NOT NULL"))[0]["n"]!;
+        var etats = (int)(await Lire(b.Greffe, "SELECT COUNT(*) n FROM jeu.BordereauJournalV2 WHERE BRDRJ_ETAT_XML = '3' AND BRDRJ_DATE_CREA_XML IS NOT NULL"))[0]["n"]!;
         Exiger(tires.Count == Tirage && flux.Count == Tirage && justes == Tirage && etats == Tirage,
             $"{justes}/{tires.Count} bordereaux tirés au sort, octet pour octet le fichier de RIG v2, conformes au schéma, déposés et non envoyés{(code == 0 ? "" : " ; témoin : " + dit.Split('\n')[0])}{(ecarts.Count == 0 ? "" : " ; écarts : " + string.Join(" ; ", ecarts))}");
         var noms = flux.Select(f => f["Nom"] as string).ToList();
@@ -83,14 +83,14 @@ internal static partial class BancJudiciaire
         // --- C. Les retours.
         var retours = await Lire(edi, "SELECT FLUENT_RIG_ID i, FLUENT_REFERENCE r, FLUENT_FLUX f FROM FLUX_ENTRANT WHERE FLUENT_CODE_EDI = 'JAL_JUD' AND FLUENT_CODE_GREFFE = @g AND FLUENT_FLUX IS NOT NULL AND FLUENT_ETAT = 2 ORDER BY FLUENT_ID_FLUENT", ("@g", Greffe));
         var ids = string.Join(",", retours.Select(r => r["i"]).Distinct());
-        await Copier(b, $"SELECT * FROM dbo.PUBLICITE WHERE PBLCT_ID_PBLCT IN ({ids}) OR PBLCT_ID_PREC_JAL IN ({ids})", "v2.PUBLICITE");
+        await Copier(b, $"SELECT * FROM dbo.PUBLICITE WHERE PBLCT_ID_PBLCT IN ({ids}) OR PBLCT_ID_PREC_JAL IN ({ids})", "jeu.AnnonceJournalV2");
         await Copier(b, $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE EVNPR_ID_EVNPR IN (SELECT PBLCT_ID_EVNPR FROM dbo.PUBLICITE WHERE PBLCT_ID_PBLCT IN ({ids}) OR PBLCT_ID_PREC_JAL IN ({ids}))", "jeu.EvenementV2");
         await Copier(b, "SELECT PRCLL_ID_PRCLL, PRCLL_NUM_PC FROM dbo.PROCEDURE_COLLECTIVE", "jeu.ProcedureCollectiveV2");
         await Copier(b, "SELECT PREVE_ID_PREVE, PREVE_NUM_PRV FROM dbo.PREVENTION", "jeu.PreventionV2");
         await Copier(b, "SELECT MSINS_ID_MSINS, MSINS_NUM_MESURE FROM dbo.MESURE", "jeu.MesureV2");
         await Copier(b, "SELECT TOP (1) * FROM dbo.VIDIGED_INDEX ORDER BY VGIDX_ID_VGIDX", "v2.VIDIGED_INDEX");
         if ((await Lire(b.Greffe, "SELECT OBJECT_ID('v2.GED_RIG') c"))[0]["c"] is null) await Copier(b, "SELECT TOP (0) * FROM dbo.GED_RIG", "v2.GED_RIG");
-        await Lire(b.Greffe, "UPDATE v2.PUBLICITE SET PBLCT_ETAT_PUBLICITE = '3', PBLCT_NUM_PARUTION = NULL, PBLCT_DATE_REALISATION = NULL, PBLCT_NUM_FACTURE = NULL, PBLCT_DATE_FACTURE = NULL, PBLCT_MONTANT_FACTURE = NULL, PBLCT_DEVISE_FACTURE = NULL");
+        await Lire(b.Greffe, "UPDATE jeu.AnnonceJournalV2 SET PBLCT_ETAT_PUBLICITE = '3', PBLCT_NUM_PARUTION = NULL, PBLCT_DATE_REALISATION = NULL, PBLCT_NUM_FACTURE = NULL, PBLCT_DATE_FACTURE = NULL, PBLCT_MONTANT_FACTURE = NULL, PBLCT_DEVISE_FACTURE = NULL");
         byte[] Retour(IEnumerable<(string Identifiant, XElement Avis)> avis, bool pieces = true)
         {
             var lus = avis.ToList();
@@ -144,9 +144,9 @@ internal static partial class BancJudiciaire
         var inconnu = await Deposer("inconnu.zip", Retour([(Greffe + "INCONNU", modele)]));
         Exiger(inconnu.Contains("est introuvable", StringComparison.Ordinal), "une annonce inconnue du greffe est refusée et dite");
         var sansPiece = await Deposer("sans-piece.zip", Retour([(cle, Change("numeroParution", "9999"))], pieces: false));
-        var parution = (string?)(await Lire(b.Greffe, "SELECT PBLCT_NUM_PARUTION p FROM v2.PUBLICITE WHERE PBLCT_IDENTIFIANT_CLIENT = @i", ("@i", cle)))[0]["p"];
+        var parution = (string?)(await Lire(b.Greffe, "SELECT PBLCT_NUM_PARUTION p FROM jeu.AnnonceJournalV2 WHERE PBLCT_IDENTIFIANT_CLIENT = @i", ("@i", cle)))[0]["p"];
         Exiger(sansPiece.Contains("Impossible de trouver dans le zip", StringComparison.Ordinal) && parution != "9999", "un PDF annoncé et absent : le zip entier est refusé, rien n'est écrit");
-        await Lire(b.Greffe, "UPDATE v2.BORDEREAU_JAL SET BRDRJ_ETAT_XML = '2' WHERE BRDRJ_ID_BRDRJ = @a; UPDATE v2.BORDEREAU_JAL SET BRDRJ_ETAT_XML = '2', BRDRJ_DESTINATAIRE = 'ZZZ' WHERE BRDRJ_ID_BRDRJ = @b", ("@a", tires[0]), ("@b", tires[1]));
+        await Lire(b.Greffe, "UPDATE jeu.BordereauJournalV2 SET BRDRJ_ETAT_XML = '2' WHERE BRDRJ_ID_BRDRJ = @a; UPDATE jeu.BordereauJournalV2 SET BRDRJ_ETAT_XML = '2', BRDRJ_DESTINATAIRE = 'ZZZ' WHERE BRDRJ_ID_BRDRJ = @b", ("@a", tires[0]), ("@b", tires[1]));
         var (avantFichiers, avantJournal) = (Directory.GetFiles(sortie, "*", SearchOption.AllDirectories).Length, (await JournalAsync(b)).Count);
         await TourAsync(echange, catalogue, EchangeJudiciaire.ChargeEnvoyer);
         var ditSortie = string.Join(" ", (await JournalAsync(b)).Skip(avantJournal));

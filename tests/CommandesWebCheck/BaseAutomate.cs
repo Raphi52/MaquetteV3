@@ -924,9 +924,12 @@ internal static partial class BancAutomate
         await Reglage("0");
         async Task Groupe(int id, string reference)
         {
-            await Commande(id, "IG", reference, 2, "A", "419000001", "ALPHA AUTOMATE SARL", true);
-            await Commande(id + 1, "IG", reference, 2, "A", "419000001", "ALPHA AUTOMATE SARL", true);
-            await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_NUMERO_SUIVI=CONCAT(@r,'-',CMDWB_ID_CMDWB) WHERE CMDWB_REFERENCE_COMMANDE=@r", ("@r", reference));
+            // Le numero de suivi d'une commande n'est qu'a elle (edi.CommandeWeb) : le sien avant de poser la suivante.
+            foreach (var n in new[] { id, id + 1 })
+            {
+                await Commande(n, "IG", reference, 2, "A", "419000001", "ALPHA AUTOMATE SARL", true);
+                await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_NUMERO_SUIVI=CONCAT(@r,'-',CMDWB_ID_CMDWB) WHERE CMDWB_REFERENCE_COMMANDE=@r", ("@r", reference));
+            }
         }
         await Groupe(3190601, "IG-PLI-ESSAI");
         var groupe = await EcranCommandesWeb.OuvrirAsync(client, Greffe);

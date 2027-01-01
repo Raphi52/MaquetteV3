@@ -388,7 +388,7 @@ internal static class BancInpi
                 "base V2 du témoin hors ligne, dossier de reprise retiré et catalogue VidiGED vide");
             await Traiter(EnvoiDepotsInpi.ChargeExtraire);
             Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id IN ({tous}) AND EtatInpi = '2' AND Id <> {idsJumeaux[3]}") is 0
-                   && await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR") is 1,
+                   && await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM jeu.TransmissionV2") is 1,
                 "avant le ZIP, aucun acte nouvellement envoyé, seule la transmission historique existe");
             var refusIdentite = await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat = {EtatsFluxSortant.ErreurExtraction}");
             Exiger(refusIdentite is 0, $"extraction des personnes physiques et morales : {refusIdentite} refus");
@@ -462,7 +462,7 @@ internal static class BancInpi
             .. await Monde(commune.Connexion, "SELECT Id, IdFlux, Nom, Type, Contenu, BaseVidiged, GuidVidiged, GreffeBaseVidiged FROM edi.PieceJointeSortant ORDER BY 1"),
             .. await Monde(commune.Connexion, "SELECT CodeNumTransmission, CodeGreffe, Numero FROM edi.NumTransmission ORDER BY 1, 2"),
             .. await Monde(v3.Connexion, "SELECT Id AS ACTDP_ID_ACDPS, EtatInpi AS ACTDP_INPI_ETAT FROM rcs.ActeDepose ORDER BY 1"),
-            .. await Monde(v3.Connexion, "SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM v2.INPI_TRANS_DEPOT_IMR ORDER BY 1"),
+            .. await Monde(v3.Connexion, "SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM jeu.TransmissionV2 ORDER BY 1"),
             .. Zip(zipV3),
         ];
         var ecarts = NombreEcarts(mondeV2, mondeV3);
@@ -487,7 +487,7 @@ internal static class BancInpi
             JOIN rcs.Dossier AS s ON s.Id = r.IdDossier LEFT JOIN rcs.TypeActe AS p ON p.Code = a.TypeActe
             WHERE a.Id IN ({tous})
             """)).ToDictionary(a => (int)a[0]!);
-        var transmissions = await Lignes(v3.Connexion, $"SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_ID_ACDPS IN ({tous}) ORDER BY ITDI_ID_ITDI");
+        var transmissions = await Lignes(v3.Connexion, $"SELECT ITDI_ID_ITDI, ITDI_ID_ACDPS, ITDI_IS_LAST FROM jeu.TransmissionV2 WHERE ITDI_ID_ACDPS IN ({tous}) ORDER BY ITDI_ID_ITDI");
         Exiger(attendus.All(a => (string)actes[a][1]! == "2") && idsJumeaux.Take(refus.Length).Where((_, i) => i != 3).All(j => (string)actes[j][1]! == "1")
                && transmissions.Count == attendus.Count + 1 && transmissions.Count(t => true.Equals(t[2])) == attendus.Count
                && transmissions.Where(t => (int)t[1]! == ids[0]).Select(t => t[2]).SequenceEqual([false, true]),
@@ -607,7 +607,7 @@ internal static class BancInpi
         {
             await Traiter(EnvoiDepotsInpi.ChargeConstruire);
             Exiger(await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id IN ({sansGardeId},{idGarde}) AND EtatInpi='1'") is 2
-                   && (int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR"))! == transmissions.Count
+                   && (int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM jeu.TransmissionV2"))! == transmissions.Count
                    && await Scalaire(commune.Connexion, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE Etat={EtatsFluxSortant.ErreurIntegration} AND IdFichier IS NULL AND Erreur IS NOT NULL") is 2
                    && await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FichierSortant") is 1 && Directory.GetFiles(dossierSortie).Length == avant,
                 $"{motif} : deux actes à 1, refus tracés, aucune transmission, aucun ZIP même partiel");
@@ -627,7 +627,7 @@ internal static class BancInpi
         await Traiter(EnvoiDepotsInpi.ChargeConstruire);
         await Traiter(EnvoiDepotsInpi.ChargeExtraire);
         await Traiter(EnvoiDepotsInpi.ChargeConstruire);
-        Exiger((int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM v2.INPI_TRANS_DEPOT_IMR"))! == transmissions.Count + 2
+        Exiger((int)(await Scalaire(v3.Connexion, "SELECT COUNT(*) FROM jeu.TransmissionV2"))! == transmissions.Count + 2
                && (int)(await Scalaire(commune.Connexion, "SELECT COUNT(*) FROM edi.FluxSortant"))! == flux.Count + 2
                && await Scalaire(v3.Connexion, $"SELECT COUNT(*) FROM rcs.ActeDepose WHERE Id IN ({sansGardeId},{idGarde}) AND EtatInpi='2'") is 2
                && Directory.GetFiles(dossierSortie).Length == avant + 1
@@ -653,7 +653,7 @@ internal static class BancInpi
                 """);
             var etat = await Scalaire(v3.Connexion, $"""
                 SELECT EtatInpi AS ACTDP_INPI_ETAT FROM rcs.ActeDepose WHERE Id = {id}
-                  AND NOT EXISTS (SELECT 1 FROM v2.INPI_TRANS_DEPOT_IMR WHERE ITDI_ID_ACDPS = {id})
+                  AND NOT EXISTS (SELECT 1 FROM jeu.TransmissionV2 WHERE ITDI_ID_ACDPS = {id})
                 """);
             Exiger(erreur is string message && message.Contains(motifRefus, StringComparison.OrdinalIgnoreCase) && etat is "1"
                    && Directory.GetFiles(dossierSortie).Length == avant, $"PP sans {motifRefus} ni repli : erreur explicite, acte à 1, aucune pièce, transmission ni archive supplémentaire");

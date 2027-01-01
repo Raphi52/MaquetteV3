@@ -422,8 +422,6 @@ internal static partial class BancAutomate
             && await Pieces(3190504)=="A|:", "maquette absente : commande, demandes, journal, événement et éditions inchangés");
 
         await Sql("""
-            CREATE TABLE v2.BODACC(BDCCR_ID_BDCRC int,BDCCR_DATE_PUBLICITE datetime);
-            CREATE TABLE v2.BODACC_RCS_XML(BDCRCX_ID_BDCRC int);
             SET IDENTITY_INSERT rcs.PassageCfe ON;
             INSERT INTO rcs.PassageCfe (Id, CentreFormalites, DateCfe) VALUES (1,'G',DATEADD(day,-8,GETDATE())),(2,'G',GETDATE()),(3,'G',DATEADD(day,-30,GETDATE()));
             SET IDENTITY_INSERT rcs.PassageCfe OFF;
@@ -509,8 +507,8 @@ internal static partial class BancAutomate
         await Sql("""
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('FS_TEST','Fusion');
             INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CMDWEB_MAQUETTE_CNO_FS','Fusion','FS_TEST');
-            INSERT INTO v2.BODACC VALUES (2,GETDATE());
-            INSERT INTO v2.BODACC_RCS_XML VALUES (2);
+            INSERT INTO jeu.AnnonceV2 (BDCCR_ID_BDCRC, BDCCR_DATE_PUBLICITE) VALUES (2,GETDATE());
+            INSERT INTO jeu.AnnonceContenuV2 (BDCRCX_ID_BDCRC) VALUES (2);
             UPDATE rcs.Action SET IdAnnonceBodacc=2,IdPassageCfe=3 WHERE IdDossier=3190001;
             INSERT INTO rcs.EvenementRegistre (IdAction, Ordre, TypeEvenement, DateEffet) SELECT Id,2,'PFU',GETDATE() FROM rcs.Action WHERE IdDossier=3190001;
             """);
@@ -559,8 +557,7 @@ internal static partial class BancAutomate
 
         await Ajouter(3190515,"CNO-TUP",13,"419000001");
         await Sql("""
-            CREATE TABLE v2.JOURNAL_ANNONCES(R_JOURNALANN_VALEUR varchar(10));
-            INSERT INTO v2.JOURNAL_ANNONCES VALUES ('JAL1');
+            INSERT INTO jeu.JournalAnnoncesV2 (R_JOURNALANN_VALEUR) VALUES ('JAL1');
             INSERT INTO jeu.InscritMoral (IdDossier, JournalAnnonces) VALUES (3190001,'JAL1');
             INSERT INTO rcs.EvenementRegistre (IdAction, Ordre, TypeEvenement, DateEffet) SELECT MIN(Id),3,'TUPA',GETDATE() FROM rcs.Action WHERE IdDossier=3190001;
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('TUP_TEST','Transmission');

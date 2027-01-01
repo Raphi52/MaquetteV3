@@ -75,21 +75,8 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, Nom,
 -- ou PROC_DCA_RELANCE.sql (joues APRES ce jeu) creent sont creees ici, si elles manquent, a l'IDENTIQUE de leur CREATE ; les colonnes de ce
 -- lot sont ajoutees nullables. Les gestes se jouent apres TOUS les jeux : le compteur FACV3, les periodes tarifaires, l'article 801 et les
 -- parametres LOT2_ENVOI_FORMA_RCS, DCA_FACTURE_DCA et LOT1_KBISXML_1_PDF de PROC_DCA.sql et PROC_GCONV.sql y sont.
-IF OBJECT_ID(N'v2.TYPE_BODACC') IS NULL
-    CREATE TABLE v2.TYPE_BODACC (R_TYPEBODACC_VALEUR varchar(5) NOT NULL PRIMARY KEY, R_TYPEBODACC_BORDEREAU varchar(3) NULL);
-IF COL_LENGTH('v2.TYPE_BODACC', 'R_TYPEBODACC_TARIF_EN_COURS') IS NULL ALTER TABLE v2.TYPE_BODACC ADD R_TYPEBODACC_TARIF_EN_COURS varchar(1) NULL;
-IF COL_LENGTH('v2.TYPE_BODACC', 'R_TYPEBODACC_TARIF_PRECEDENTE') IS NULL ALTER TABLE v2.TYPE_BODACC ADD R_TYPEBODACC_TARIF_PRECEDENTE varchar(1) NULL;
 -- Le detail de l'annonce (BODACC_RCS_XML, a l'identique de PROC_DCA.sql) et ce qu'une annonce de depot d'actes y ecrit en plus : la formalite,
 -- le capital et sa monnaie (OPE_BODACC.cs:97-117).
-IF OBJECT_ID(N'v2.BODACC_RCS_XML') IS NULL
-    CREATE TABLE v2.BODACC_RCS_XML (BDCRCX_ID_BDCRCX int IDENTITY NOT NULL PRIMARY KEY, BDCRCX_ID_BDCRC int NOT NULL,
-        BDCRCX_STATUT_RCS varchar(1) NULL, BDCRCX_DENOMINATION_USAGE varchar(200) NULL, BDCRCX_FORME_JURIDIQUE_UTI varchar(10) NULL,
-        BDCRCX_VARIABLE bit NOT NULL DEFAULT (0), BDCRCX_SIGLE varchar(128) NULL, BDCRCX_ID_ADRBS_SP int NULL, BDCRCX_DESCRIPTIF varchar(max) NULL,
-        BDCRCX_RADIATION bit NOT NULL DEFAULT (0), BDCRCX_OPPOSITIONS varchar(512) NULL, BDCRCX_BODACC_CATEGORIE varchar(5) NULL,
-        BDCRCX_DATE_CLOTURE datetime NULL, BDCRCX_CODE_GREFFE varchar(4) NULL);
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_TYPE_FORMALITE') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_TYPE_FORMALITE varchar(3) NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONTANT') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONTANT money NULL;
-IF COL_LENGTH('v2.BODACC_RCS_XML', 'BDCRCX_MONNAIE') IS NULL ALTER TABLE v2.BODACC_RCS_XML ADD BDCRCX_MONNAIE varchar(3) NULL;
 -- Le refus facture plus tard (ReclamationRefusV2.cs) : la table a l'IDENTIQUE du CREATE de PROC_DCA.sql (lot 5 du plan-0b5d53ce), joue apres.
 -- La liste des codes de l'etape (OPE_EVENEMENT.FiltrerComboEvenement) et le depot gratuit d'office (_GestionDepotInpiGratuit).
 -- Le type BODACC du code (ETP_DEPOT._GestionOperationExerciceBodacc, ETP_DEPOT.cs:750-754 : R_CODEEVENEM_BODACC_PM1, sinon A0107) : la
@@ -124,13 +111,13 @@ INSERT INTO ref.Motif (Code, Libelle, LibelleDeveloppe, EstActif, EstReclamation
 SELECT v.c, v.l, v.t, 1, v.rc, v.rf FROM (VALUES (''LIB15'', ''motif à saisie libre'', ''Veuillez'', 1, 1), (''RFDAS15'', ''Acte non conforme'', ''Acte non conforme (banc)'', 0, 1)) AS v(c, l, t, rc, rf)
 WHERE NOT EXISTS (SELECT 1 FROM ref.Motif WHERE Code = v.c);
 -- Le type BODACC A0107 de RIG_DEV : tarif en cours 0 (0 EUR), precedent 4 (143 EUR) ; BODACC_DATE_APPLICATION_TARIF 01/01/2019.
-INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS, R_TYPEBODACC_TARIF_PRECEDENTE) VALUES (''A0107'', ''0'', ''4'');
+INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS, R_TYPEBODACC_TARIF_PRECEDENTE) VALUES (''A0107'', ''0'', ''4'');
 INSERT INTO fac.TarifBodacc (Code, Libelle, Montant, Monnaie) VALUES
     (''0'', ''Sans frais'', 0, ''EUR''), (''4'', ''Ancien tarif'', 143, ''EUR'');
-IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''B0003'')
-    INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS, R_TYPEBODACC_TARIF_PRECEDENTE) VALUES (''B0003'', ''3'', ''3'');
-IF NOT EXISTS (SELECT 1 FROM v2.TYPE_BODACC WHERE R_TYPEBODACC_VALEUR = ''C0399'')
-    INSERT INTO v2.TYPE_BODACC (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS, R_TYPEBODACC_TARIF_PRECEDENTE) VALUES (''C0399'', ''A'', ''A'');
+IF NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = ''B0003'')
+    INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS, R_TYPEBODACC_TARIF_PRECEDENTE) VALUES (''B0003'', ''3'', ''3'');
+IF NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 WHERE R_TYPEBODACC_VALEUR = ''C0399'')
+    INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_TARIF_EN_COURS, R_TYPEBODACC_TARIF_PRECEDENTE) VALUES (''C0399'', ''A'', ''A'');
 IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''3'')
     INSERT INTO fac.TarifBodacc (Code, Libelle, Montant, Monnaie) VALUES (''3'', ''Modification'', 116.00, ''EUR'');
 IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''A'')

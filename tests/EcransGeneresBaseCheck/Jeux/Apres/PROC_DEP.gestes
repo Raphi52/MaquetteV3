@@ -11,9 +11,9 @@ valeur: Événement survenu › Code de l'événement = D15PUB
 valeur: Événement survenu › Date = 2026-11-08
 resultat: fait
 contient: Publicité JAL P0004 à envoyer (AGD, envoi le {J+0}).
-controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_PUBLICITE), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_TYPE_ANNONCE), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML), '|', CASE WHEN CONVERT(date, MAX(b.PBLCT_DATE_ENVOI)) = CONVERT(date, GETDATE()) THEN 'aujourdhui' ELSE 'autre' END) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => 1|JAL|P0004|C|AGD|1|1|aujourdhui
-controle: SELECT CASE WHEN MAX(b.PBLCT_TEXTE_JAL) = N'Jugement publié par les Affiches de Grenoble et du Dauphiné le ' + FORMAT(GETDATE(), 'd MMMM yyyy', 'fr-FR') + '.' THEN 'texte-ok' ELSE 'texte-autre' END FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => texte-ok
-controle: SELECT LEFT(MAX(b.PBLCT_FLUX_XML), CHARINDEX('<complementJugement>', MAX(b.PBLCT_FLUX_XML)) - 1) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => <jugement><famille>Avis de dépôt du banc</famille><nature>Ouverture du banc</nature><date>2026-11-08</date>
+controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_PUBLICITE), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_TYPE_ANNONCE), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML), '|', CASE WHEN CONVERT(date, MAX(b.PBLCT_DATE_ENVOI)) = CONVERT(date, GETDATE()) THEN 'aujourdhui' ELSE 'autre' END) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => 1|JAL|P0004|C|AGD|1|1|aujourdhui
+controle: SELECT CASE WHEN MAX(b.PBLCT_TEXTE_JAL) = N'Jugement publié par les Affiches de Grenoble et du Dauphiné le ' + FORMAT(GETDATE(), 'd MMMM yyyy', 'fr-FR') + '.' THEN 'texte-ok' ELSE 'texte-autre' END FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => texte-ok
+controle: SELECT LEFT(MAX(b.PBLCT_FLUX_XML), CHARINDEX('<complementJugement>', MAX(b.PBLCT_FLUX_XML)) - 1) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => <jugement><famille>Avis de dépôt du banc</famille><nature>Ouverture du banc</nature><date>2026-11-08</date>
 ---
 # 27. Lot 37 : un journal JAL inactif (« ES », DTINS_ACTIF = 0) : le champ passe en rouge ; la liste ne donne que les journaux actifs, comme la combo
 #     de RIG v2 (DESTINATAIRE_INSTITUTIONNEL, DTINS_TYPE = JAL). Rien n'est écrit : toujours la seule publicité du bloc 26.
@@ -25,7 +25,7 @@ valeur: Événement survenu › Journal d'annonces légales = ES
 resultat: refuse
 message: « ES » n'est pas un journal d'annonces légales actif dans la base du greffe (journaux JAL : AGD (Les Affiches de Grenoble et du Dauphiné)).
 erreur: Événement survenu › Journal d'annonces légales = « ES » n'est pas un journal d'annonces légales actif dans la base du greffe (journaux JAL : AGD (Les Affiches de Grenoble et du Dauphiné)).
-controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => 1
+controle: SELECT COUNT(*) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' => 1
 ---
 # 28. Lot 37 : D15PUBI (type JAL P0009 : son masque porte <DATEPUBJAL>, la parution, sans valeur à la création) avec le journal AGD et sans texte
 #     saisi : le texte calculé garde « VEUILLEZ COMPLETER » ; en mode EDI (JAL_ENVOIE_EDI = 1, OPE_PUBLICITE.Verifier), le champ « Texte de la publicité
@@ -38,7 +38,7 @@ valeur: Événement survenu › Journal d'annonces légales = AGD
 resultat: refuse
 message: Vous devez saisir les informations manquantes dans le texte du JAL (« Texte de la publicité JAL »).
 erreur: Événement survenu › Texte de la publicité JAL = Vous devez saisir les informations manquantes dans le texte du JAL (« Texte de la publicité JAL »).
-controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBI' => 0
+controle: SELECT COUNT(*) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBI' => 0
 ---
 # 29. Lot 37 : jumeau du bloc 28 : l'agent complète la parution dans « Texte de la publicité JAL » (il remplace le texte calculé) : la publicité est écrite
 #     (type JAL P0009, état 1, état XML 1, journal AGD, envoi aujourd'hui).
@@ -50,7 +50,7 @@ valeur: Événement survenu › Journal d'annonces légales = AGD
 valeur: Événement survenu › Texte de la publicité JAL = Jugement publié par les Affiches de Grenoble et du Dauphiné, parution du 9 décembre 2026.
 resultat: fait
 contient: Publicité JAL P0009 à envoyer (AGD, envoi le {J+0}).
-controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_PUBLICITE), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_TYPE_ANNONCE), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML), '|', MAX(b.PBLCT_TEXTE_JAL), '|', CASE WHEN CONVERT(date, MAX(b.PBLCT_DATE_ENVOI)) = CONVERT(date, GETDATE()) THEN 'aujourdhui' ELSE 'autre' END) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBI' => 1|JAL|P0009|C|AGD|1|1|Jugement publié par les Affiches de Grenoble et du Dauphiné, parution du 9 décembre 2026.|aujourdhui
+controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_PUBLICITE), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_TYPE_ANNONCE), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML), '|', MAX(b.PBLCT_TEXTE_JAL), '|', CASE WHEN CONVERT(date, MAX(b.PBLCT_DATE_ENVOI)) = CONVERT(date, GETDATE()) THEN 'aujourdhui' ELSE 'autre' END) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBI' => 1|JAL|P0009|C|AGD|1|1|Jugement publié par les Affiches de Grenoble et du Dauphiné, parution du 9 décembre 2026.|aujourdhui
 ---
 # 30. Lot 37 : D15PUBX (type JAL P0005 sans codes EDI) en mode EDI : le code passe en rouge (« Informations manquantes », OPE_PUBLICITE.Verifier) ;
 #     rien n'est écrit pour ce code.
@@ -62,7 +62,7 @@ valeur: Événement survenu › Journal d'annonces légales = AGD
 resultat: refuse
 message: Informations manquantes pour le JAL du code D15PUBX : le type JAL « P0005 » n'a pas de famille ou de nature EDI. Faites compléter le type JAL (tables de référence).
 erreur: Événement survenu › Code de l'événement = Informations manquantes pour le JAL du code D15PUBX : le type JAL « P0005 » n'a pas de famille ou de nature EDI. Faites compléter le type JAL (tables de référence).
-controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBX' => 0
+controle: SELECT COUNT(*) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBX' => 0
 ---
 # 31. Lot 37 : D15PUBN (publicité sans type JAL : RIG v2 ne rédige ni texte ni flux, MiseAJourJAL) : la publicité est écrite (type de publicité JAL,
 #     sans type JAL, sans texte, sans flux) ; aucun contrôle EDI ne porte sur un type absent.
@@ -73,7 +73,7 @@ valeur: Événement survenu › Date = 2026-11-08
 valeur: Événement survenu › Journal d'annonces légales = AGD
 resultat: fait
 contient: Publicité JAL à envoyer (AGD, envoi le {J+0}).
-controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(b.PBLCT_TYPE_JAL), '-'), '|', ISNULL(NULLIF(MAX(b.PBLCT_TEXTE_JAL), ''), '-'), '|', ISNULL(MAX(b.PBLCT_FLUX_XML), '-')) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBN' => 1|-|-|-
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(b.PBLCT_TYPE_JAL), '-'), '|', ISNULL(NULLIF(MAX(b.PBLCT_TEXTE_JAL), ''), '-'), '|', ISNULL(MAX(b.PBLCT_FLUX_XML), '-')) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBN' => 1|-|-|-
 ---
 # 32. Lot 37 : réglage JAL_ENVOIE_EDI = 0 (mode restreint, OPE_PUBLICITE.cs:260-276) : la publicité est enregistrée SANS type JAL, sans texte, sans flux
 #     ni état XML, et le message dit qu'elle ne part pas par EDI. Code D15PUB (type P0004 au bloc 26) : seule la ligne de ce bloc n'a pas de type JAL.
@@ -85,7 +85,7 @@ valeur: Événement survenu › Date = 2026-11-08
 valeur: Événement survenu › Journal d'annonces légales = AGD
 resultat: fait
 contient: Publicité JAL enregistrée, sans envoi EDI (AGD, envoi le {J+0}).
-controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(b.PBLCT_TYPE_JAL), '-'), '|', ISNULL(NULLIF(MAX(b.PBLCT_TEXTE_JAL), ''), '-'), '|', ISNULL(MAX(b.PBLCT_FLUX_XML), '-'), '|', ISNULL(MAX(b.PBLCT_ETAT_XML), '-'), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE)) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' AND b.PBLCT_TYPE_JAL IS NULL => 1|-|-|-|-|AGD|1
+controle: SELECT CONCAT(COUNT(*), '|', ISNULL(MAX(b.PBLCT_TYPE_JAL), '-'), '|', ISNULL(NULLIF(MAX(b.PBLCT_TEXTE_JAL), ''), '-'), '|', ISNULL(MAX(b.PBLCT_FLUX_XML), '-'), '|', ISNULL(MAX(b.PBLCT_ETAT_XML), '-'), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE)) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' AND b.PBLCT_TYPE_JAL IS NULL => 1|-|-|-|-|AGD|1
 ---
 # 33. Lot 37 : réglage à 0 et un texte saisi : le champ n'est pas repris en mode restreint (RIG v2 le cache) ; D15PUB passe en rouge sur « Texte de
 #     la publicité JAL », rien n'est écrit : sa seule publicité sans type JAL reste celle du bloc 32.
@@ -99,7 +99,7 @@ valeur: Événement survenu › Texte de la publicité JAL = Jugement publié pa
 resultat: refuse
 message: Ce greffe n'envoie pas ses JAL par EDI (réglage « JAL_ENVOIE_EDI » à 0) : le texte de la publicité n'est pas repris, effacez-le.
 erreur: Événement survenu › Texte de la publicité JAL = Ce greffe n'envoie pas ses JAL par EDI (réglage « JAL_ENVOIE_EDI » à 0) : le texte de la publicité n'est pas repris, effacez-le.
-controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' AND b.PBLCT_TYPE_JAL IS NULL => 1
+controle: SELECT COUNT(*) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUB' AND b.PBLCT_TYPE_JAL IS NULL => 1
 ---
 # 34. Lot 37 : jumeau du bloc 32 : réglage remis à 1 (EDI) ; D15PUBI, dont le texte reste incomplet, repasse en rouge (Verifier, OPE_PUBLICITE.cs:739-786)
 #     et rien n'est écrit : sa publicité reste seule (bloc 29).
@@ -112,7 +112,7 @@ valeur: Événement survenu › Journal d'annonces légales = AGD
 resultat: refuse
 message: Vous devez saisir les informations manquantes dans le texte du JAL (« Texte de la publicité JAL »).
 erreur: Événement survenu › Texte de la publicité JAL = Vous devez saisir les informations manquantes dans le texte du JAL (« Texte de la publicité JAL »).
-controle: SELECT COUNT(*) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBI' => 1
+controle: SELECT COUNT(*) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15PUBI' => 1
 ---
 # 35. Lot 37 : les DIRIGEANTS du dépôt (ETP_DIRIGEANTS_PC, OPE_DIRIGEANTS_PC) : une fonction que FONCTION_DIRIGEANT n'a pas (la liste de RIG v2) :
 #     le champ « Dirigeants » passe en rouge, rien n'est écrit. Jumeau accepté : bloc 37.
@@ -232,4 +232,4 @@ valeur: Événement survenu › Code de l'événement = D15COL
 valeur: Événement survenu › Date = 2026-11-25
 resultat: fait
 contient: Publicité JAL P0025 à envoyer (AGD, envoi le {J+0}).
-controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML), '|', MAX(b.PBLCT_TEXTE_JAL)) FROM v2.PUBLICITE AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15COL' => 1|P0025|AGD|1|1|L'état de collocation a été déposé au greffe du tribunal judiciaire de Grenoble.
+controle: SELECT CONCAT(COUNT(*), '|', MAX(b.PBLCT_TYPE_JAL), '|', MAX(b.PBLCT_DESTINATAIRE), '|', MAX(b.PBLCT_ETAT_PUBLICITE), '|', MAX(b.PBLCT_ETAT_XML), '|', MAX(b.PBLCT_TEXTE_JAL)) FROM jeu.AnnonceJournalV2 AS b JOIN jeu.EvenementV2 AS e ON e.EVNPR_ID_EVNPR = b.PBLCT_ID_EVNPR WHERE e.EVNPR_CODE_EVE_PRO = 'D15COL' => 1|P0025|AGD|1|1|L'état de collocation a été déposé au greffe du tribunal judiciaire de Grenoble.
