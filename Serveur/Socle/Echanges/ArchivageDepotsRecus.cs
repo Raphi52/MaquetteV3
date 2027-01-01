@@ -32,7 +32,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// code-barres : le code-barres sert au numériseur du papier, or rien n'est numérisé ici).
 ///
 /// LA PIÈCE D'UN ACTE. RIG v2 garde le lien (ACTDP_ID_DMCOPJ), que la base V3 n'a pas. Il se retrouve par la nature de l'acte et son rang parmi les pièces reçues de cette nature
-/// (TYPE_PJ_CREFO.R_TYPEPJCREF_ABREGE_PIECE) : 42 345 des 42 633 actes reçus depuis 2025 ont la nature de leur pièce (RIG_DEV, 25/12/2026). L'agent peut avoir changé la nature d'un acte :
+/// (TYPE_PJ_CREFO.TypeActe) : 42 345 des 42 633 actes reçus depuis 2025 ont la nature de leur pièce (RIG_DEV, 25/12/2026). L'agent peut avoir changé la nature d'un acte :
 /// s'il reste un seul acte et une seule pièce, ils vont ensemble ; au-delà le dépôt s'arrête et le dit.
 ///
 /// NON REPRIS : les occultations d'adresse (dépôt « B… ») : RIG v2 les exclut de sa tâche des actes et une seule sur 150 a été archivée depuis 2025 ; la purge du dossier de travail est
@@ -57,31 +57,31 @@ public static class ArchivageDepotsRecus
     private static string Dus(string nature) => nature switch
     {
         Dca => $"""
-            SELECT x.DMTDCA_ID_DMTDCA FROM v2.DEMAT_DCA AS x JOIN rcs.Demande AS d ON d.Id = x.DMTDCA_ID_DMND AND d.Etat = 'V'
-            WHERE x.DMTDCA_ARCHIVAGE_ETAT = '{EtatAArchiver}' ORDER BY 1
+            SELECT x.Id FROM edi.ComptesRecus AS x JOIN rcs.Demande AS d ON d.Id = x.IdDemande AND d.Etat = 'V'
+            WHERE x.EtatArchivage = '{EtatAArchiver}' ORDER BY 1
             """,
         Actes => $"""
-            SELECT x.DMTDAS_ID_DMTDAS FROM v2.DEMAT_DAS AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMTDAS_ID_DMND AND d.Etat = 'V'
+            SELECT x.Id FROM edi.ActesRecus AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.IdDemande AND d.Etat = 'V'
             JOIN rcs.Action AS a ON a.Id = d.IdAction
-            WHERE x.DMTDAS_ARCHIVAGE_ETAT = '{EtatAArchiver}' AND x.DMTDAS_NUMERO_NATIONAL_INPI NOT LIKE 'B%'
-              AND EXISTS (SELECT 1 FROM v2.DEMAT_CREFO_PJ AS p WHERE p.DMCOPJ_ID_DMTDAS = x.DMTDAS_ID_DMTDAS AND p.DMCOPJ_SUPPRIME = 0)
+            WHERE x.EtatArchivage = '{EtatAArchiver}' AND x.NumeroNational NOT LIKE 'B%'
+              AND EXISTS (SELECT 1 FROM edi.PieceDepot AS p WHERE p.IdDepotDemat = x.Id AND p.EstSupprimee = 0)
               AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS t WHERE t.IdDepot = a.IdDepot)
             ORDER BY 1
             """,
         Liasses => $"""
-            SELECT x.DMTLCF_ID_DMTLCF FROM v2.DEMAT_LIASSE_CFE AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMTLCF_ID_DMND AND d.Etat = 'V'
+            SELECT x.Id FROM edi.LiasseRecue AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.IdDemande AND d.Etat = 'V'
             JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
-            WHERE x.DMTLCF_ARCHIVAGE_ETAT = '{EtatAArchiver}'
-              AND EXISTS (SELECT 1 FROM v2.DEMAT_CREFO_PJ AS p WHERE p.DMCOPJ_ID_DMTLCF = x.DMTLCF_ID_DMTLCF AND p.DMCOPJ_SUPPRIME = 0)
+            WHERE x.EtatArchivage = '{EtatAArchiver}'
+              AND EXISTS (SELECT 1 FROM edi.PieceDepot AS p WHERE p.IdDepotDemat = x.Id AND p.EstSupprimee = 0)
             ORDER BY 1
             """,
         // RIG v2 pose « 1 » et le passage à la validation de la demande (ULT_9GEDNOTIF). Ici la demande validée suffit : depuis 2024, les 2 547 notifications RCS de demandes « V » de RIG_DEV
         // sont archivées, toutes sur le passage de l'inscription de leur demande ; aucune autre ne l'est.
         Notifications => $"""
-            SELECT x.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMTNTF_ID_DMND AND d.Etat = 'V' JOIN rcs.Action AS a ON a.Id = d.IdAction
-            WHERE x.DMTNTF_TYPE_NOTIF = 'RCS' AND ISNULL(x.DMTNTF_ARCHIVAGE_ETAT, '{EtatAArchiver}') = '{EtatAArchiver}' AND ISNULL(x.DMTNTF_ID_PSSCF, a.IdPassageCfe) IS NOT NULL ORDER BY 1
+            SELECT x.Id FROM edi.NotificationRecue AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.IdDemande AND d.Etat = 'V' JOIN rcs.Action AS a ON a.Id = d.IdAction
+            WHERE x.Type = 'RCS' AND ISNULL(x.EtatArchivage, '{EtatAArchiver}') = '{EtatAArchiver}' AND ISNULL(x.IdPassageCfe, a.IdPassageCfe) IS NOT NULL ORDER BY 1
             """,
-        ReponsesNotifications => $"SELECT DMTCT_ID_DMTCT FROM v2.DEMAT_NOTIF_CT WHERE DMTCT_ARCHIVAGE_ETAT = '{EtatAArchiver}' AND DMTCT_ID_PSSCF IS NOT NULL ORDER BY 1",
+        ReponsesNotifications => $"SELECT Id FROM edi.ReponseNotificationRecue WHERE EtatArchivage = '{EtatAArchiver}' AND IdPassageCfe IS NOT NULL ORDER BY 1",
         // Un bordereau que le moteur d'éditions n'a pas encore produit attend le passage suivant.
         Bordereaux => $"""
             SELECT f.Id FROM rcs.FormaliteSurete AS f
@@ -105,11 +105,11 @@ public static class ArchivageDepotsRecus
     /// <summary>Où l'état se suit ; Date : la colonne du jour du rangement (une formalité de sûreté n'en a pas : la pièce rangée porte le sien).</summary>
     private static (string Table, string Etat, string? Date, string Id) Suivi(string nature) => nature switch
     {
-        Dca => ("v2.DEMAT_DCA", "DMTDCA_ARCHIVAGE_ETAT", "DMTDCA_DATE_ARCHIVAGE", "DMTDCA_ID_DMTDCA"),
-        Actes => ("v2.DEMAT_DAS", "DMTDAS_ARCHIVAGE_ETAT", "DMTDAS_DATE_ARCHIVAGE", "DMTDAS_ID_DMTDAS"),
-        Liasses => ("v2.DEMAT_LIASSE_CFE", "DMTLCF_ARCHIVAGE_ETAT", "DMTLCF_DATE_ARCHIVAGE", "DMTLCF_ID_DMTLCF"),
-        Notifications => ("v2.DEMAT_NOTIF", "DMTNTF_ARCHIVAGE_ETAT", "DMTNTF_DATE_ARCHIVAGE", "DMTNTF_ID_DMTNTF"),
-        ReponsesNotifications => ("v2.DEMAT_NOTIF_CT", "DMTCT_ARCHIVAGE_ETAT", "DMTCT_DATE_ARCHIVAGE", "DMTCT_ID_DMTCT"),
+        Dca => ("edi.ComptesRecus", "EtatArchivage", "ArchiveLe", "Id"),
+        Actes => ("edi.ActesRecus", "EtatArchivage", "ArchiveLe", "Id"),
+        Liasses => ("edi.LiasseRecue", "EtatArchivage", "ArchiveLe", "Id"),
+        Notifications => ("edi.NotificationRecue", "EtatArchivage", "ArchiveLe", "Id"),
+        ReponsesNotifications => ("edi.ReponseNotificationRecue", "EtatArchivage", "ArchiveLe", "Id"),
         _ => ("rcs.FormaliteSurete", "EtatArchivage", null, "Id"),
     };
 
@@ -122,13 +122,14 @@ public static class ArchivageDepotsRecus
         {
             ct.ThrowIfCancellationRequested();
             string? erreur = null;
+            var numero = nature == Bordereaux ? id : await DepotsDemat.NumeroDossierAsync(baseGreffe, null, id, ct);
             var dossier = nature switch
             {
-                Dca => Path.Combine(racine, greffe, Dix(id)),
-                Actes => Path.Combine(racine, greffe, DematActes.Code, Dix(id)),
-                Liasses => Path.Combine(racine, greffe, InpiFormalites.Code, Dix(id)),
-                Notifications => Path.Combine(racine, greffe, NotificationsGreffes.Reception, Dix(id)),
-                ReponsesNotifications => Path.Combine(racine, greffe, NotificationsReponses.PiecesRcs, Dix(id)),
+                Dca => Path.Combine(racine, greffe, Dix(numero)),
+                Actes => Path.Combine(racine, greffe, DematActes.Code, Dix(numero)),
+                Liasses => Path.Combine(racine, greffe, InpiFormalites.Code, Dix(numero)),
+                Notifications => Path.Combine(racine, greffe, NotificationsGreffes.Reception, Dix(numero)),
+                ReponsesNotifications => Path.Combine(racine, greffe, NotificationsReponses.PiecesRcs, Dix(numero)),
                 _ => null,
             };
             await using (var tx = (SqlTransaction)await baseGreffe.BeginTransactionAsync(ct))
@@ -179,8 +180,8 @@ public static class ArchivageDepotsRecus
     // Les dossiers de travail de RIG v2 et leurs délais par défaut, en mois, après un refus (_GetDelaiConservationRefus).
     private static readonly (string Dossier, string Table, string Id, string Demande, int MoisRefus)[] Purgeables =
     [
-        ("", "v2.DEMAT_DCA", "DMTDCA_ID_DMTDCA", "DMTDCA_ID_DMND", 6), (DematActes.Code, "v2.DEMAT_DAS", "DMTDAS_ID_DMTDAS", "DMTDAS_ID_DMND", 12),
-        (InpiFormalites.Code, "v2.DEMAT_LIASSE_CFE", "DMTLCF_ID_DMTLCF", "DMTLCF_ID_DMND", 12), (NotificationsGreffes.Reception, "v2.DEMAT_NOTIF", "DMTNTF_ID_DMTNTF", "DMTNTF_ID_DMND", 6),
+        ("", "edi.ComptesRecus", "NumeroDossier", "IdDemande", 6), (DematActes.Code, "edi.ActesRecus", "NumeroDossier", "IdDemande", 12),
+        (InpiFormalites.Code, "edi.LiasseRecue", "NumeroDossier", "IdDemande", 12), (NotificationsGreffes.Reception, "edi.NotificationRecue", "NumeroDossier", "IdDemande", 6),
     ];
 
     /// <summary>
@@ -329,10 +330,10 @@ public static class ArchivageDepotsRecus
     {
         var g = r.Geste;
         var x = await LigneAsync(g, """
-            SELECT DMTDCA_NOM_FICHIER, DMTDCA_NOM_FICHIER_DECLA_CONFI, DMTDCA_NOM_FICHIER_RESULTAT_CONFI, DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE, DMTDCA_NOM_FICHIER_RAPPORT_CAC,
-                   DMTDCA_NOM_FICHIER_BORDEREAU_MANDATAIRE FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA = @id
+            SELECT NomFichier, FichierConfidentialite, FichierResultatConfidentiel, FichierPresentationSimplifiee, FichierRapportCommissaire,
+                   FichierBordereauMandataire FROM edi.ComptesRecus WHERE Id = @id
             """, ct, new SqlParameter("@id", id)) ?? throw new InvalidDataException("Dépôt introuvable.");
-        string Nom(string suffixe) => T(x["DMTDCA_NOM_FICHIER" + suffixe]);
+        string Nom(string colonne) => T(x[colonne]);
         var depots = await LignesAsync(g, $"""
             SELECT DISTINCT {ColonnesDepot}, p.EstConfidentiel, p.EstResultatConfidentiel, p.EstPresentationSimplifiee
             FROM rcs.Depot AS p JOIN rcs.Action AS a ON a.IdDepot = p.Id JOIN rcs.Dossier AS o ON o.Id = a.IdDossier
@@ -340,7 +341,7 @@ public static class ArchivageDepotsRecus
             """, ct, new SqlParameter("@id", id));
         if (depots.Count == 0) throw new InvalidDataException("Rien n'est à archiver pour ce dépôt de comptes annuels.");
         // Le rapport du commissaire absent du dossier ne bloque pas, comme RIG v2 ; le réglage DESACTIVER_CAC l'ignore.
-        var cac = Nom("_RAPPORT_CAC");
+        var cac = Nom("FichierRapportCommissaire");
         if (cac.Length > 0 && await LigneAsync(g, "SELECT Valeur FROM soc.Reglage WHERE Code = 'DESACTIVER_CAC'", ct) is { } reglage && T(reglage["Valeur"]).ToLowerInvariant() is "1" or "true" or "oui") cac = "";
 
         foreach (var d in depots)
@@ -355,36 +356,36 @@ public static class ArchivageDepotsRecus
             (int Id, string Libelle) Acte(string code, string absent) => actes.TryGetValue(code, out var a) ? a
                 : throw new InvalidDataException($"{absent} Ajoutez l'acte au dépôt, puis relancez l'archivage.");
 
-            var nomBilan = Nom("") is { Length: > 0 } b ? b : Nom("_PRESENTATION_SIMPLIFIEE");
+            var nomBilan = Nom("NomFichier") is { Length: > 0 } b ? b : Nom("FichierPresentationSimplifiee");
             if (nomBilan.Length == 0) throw new InvalidDataException("Aucun nom de fichier Bilan renseigné : numérisez le dépôt à la main.");
             var bilan = Acte("BILA", "L'acte du bilan est manquant.");
             var aRanger = new List<(int Id, string Libelle, char Lettre, bool Garde, List<byte[]> Pdf)> { (bilan.Id, bilan.Libelle, 'X', true, [GardeDepot(r, d, bilan.Libelle), r.Lire(nomBilan)]) };
             if (resultat)
             {
-                if (Nom("_RESULTAT_CONFI").Length == 0) throw new InvalidDataException("Le nom du fichier du compte de résultat confidentiel est manquant.");
+                if (Nom("FichierResultatConfidentiel").Length == 0) throw new InvalidDataException("Le nom du fichier du compte de résultat confidentiel est manquant.");
                 var a = Acte("RESUL", "Il s'agit d'un bilan avec compte de résultat confidentiel mais le compte de résultat est manquant.");
-                List<byte[]> pdf = [r.Lire(Nom("_RESULTAT_CONFI"))];
+                List<byte[]> pdf = [r.Lire(Nom("FichierResultatConfidentiel"))];
                 if (cac.Length > 0 && Fichier(r, cac) is { } rapport) pdf.Add(rapport);
                 aRanger.Add((a.Id, a.Libelle, 'F', false, pdf));
             }
             if (confidentiel || resultat || simplifiee)
             {
-                if (Nom("_DECLA_CONFI").Length == 0) throw new InvalidDataException("Le nom du fichier de la déclaration de confidentialité est manquant.");
+                if (Nom("FichierConfidentialite").Length == 0) throw new InvalidDataException("Le nom du fichier de la déclaration de confidentialité est manquant.");
                 var a = simplifiee ? Acte("SIMPL", "L'acte de déclaration de publication simplifiée est manquant.") : Acte("CONFI", "L'acte de déclaration de confidentialité est manquant.");
-                aRanger.Add((a.Id, a.Libelle, 'O', false, [r.Lire(Nom("_DECLA_CONFI"))]));
+                aRanger.Add((a.Id, a.Libelle, 'O', false, [r.Lire(Nom("FichierConfidentialite"))]));
             }
             if (simplifiee)
             {
-                if (Nom("_PRESENTATION_SIMPLIFIEE").Length == 0) throw new InvalidDataException("Le nom du fichier de la présentation simplifiée est manquant.");
+                if (Nom("FichierPresentationSimplifiee").Length == 0) throw new InvalidDataException("Le nom du fichier de la présentation simplifiée est manquant.");
                 var a = Acte("BILAS", "L'acte de présentation simplifiée est manquant.");
-                aRanger.Add((a.Id, a.Libelle, 'X', false, [r.Lire(Nom("_PRESENTATION_SIMPLIFIEE"))]));
+                aRanger.Add((a.Id, a.Libelle, 'X', false, [r.Lire(Nom("FichierPresentationSimplifiee"))]));
             }
             foreach (var a in aRanger)
             {
                 var piece = await r.RangerAsync(a.Pdf, BaseDepot, a.Libelle, "ACTE_DEPOSE.ACTDP_GUID_VIDIGED", a.Id, d["IdDossier"] as int?, d["DateDepot"] as DateTime?, ct);
                 await ActeRangeAsync(g, a.Id, piece, $"{r.Greffe}{a.Lettre}{a.Id:D8}", a.Garde, ct);
             }
-            if (Nom("_BORDEREAU_MANDATAIRE") is { Length: > 0 } synthese)
+            if (Nom("FichierBordereauMandataire") is { Length: > 0 } synthese)
                 await DepotRangeAsync(g, (int)d["Depot"]!, await r.RangerAsync([r.Lire(synthese)], BaseDepot, "Document de synthèse du dépôt", "DEPOT_RCS.DPTRC_GUID_VIDIGED_BordereauMandataire",
                     (int)d["Depot"]!, d["IdDossier"] as int?, d["DateDepot"] as DateTime?, ct), ct);
         }
@@ -400,21 +401,21 @@ public static class ArchivageDepotsRecus
 
     private sealed record PieceRecue(int Id, string Type, string Categorie, string Abrege, int? OrdreDuType, string Nom, string? Ged);
 
-    private static async Task<List<PieceRecue>> PiecesAsync(GesteEnCours g, int id, bool liasse, CancellationToken ct)
+    private static async Task<List<PieceRecue>> PiecesAsync(GesteEnCours g, int id, CancellationToken ct)
     {
         var pieces = (await LignesAsync(g, $"""
-            SELECT p.DMCOPJ_ID_DMCOPJ, RTRIM(p.DMCOPJ_TYPE_PJ_CREFO) AS Type, RTRIM(t.R_TYPEPJCREF_CATEG_PJ) AS Categorie, RTRIM(t.R_TYPEPJCREF_ABREGE_PIECE) AS Abrege, t.R_TYPEPJCREF_NUM_ORDRE AS OrdreDuType,
-                   p.DMCOPJ_NOM_FICHIER, p.DMCOPJ_GUID_GED_RIG
-            FROM v2.DEMAT_CREFO_PJ AS p LEFT JOIN v2.TYPE_PJ_CREFO AS t ON t.R_TYPEPJCREF_VALEUR = p.DMCOPJ_TYPE_PJ_CREFO
-            WHERE p.{(liasse ? "DMCOPJ_ID_DMTLCF" : "DMCOPJ_ID_DMTDAS")} = @id AND p.DMCOPJ_SUPPRIME = 0 ORDER BY p.DMCOPJ_NUM_ORDRE, p.DMCOPJ_ID_DMCOPJ
+            SELECT p.Id, RTRIM(p.TypePiece) AS Type, RTRIM(t.Categorie) AS Categorie, RTRIM(t.TypeActe) AS Abrege, t.Ordre AS OrdreDuType,
+                   p.NomFichier, p.GuidPiece
+            FROM edi.PieceDepot AS p LEFT JOIN edi.TypePieceDepot AS t ON t.Code = p.TypePiece
+            WHERE p.IdDepotDemat = @id AND p.EstSupprimee = 0 ORDER BY p.Ordre, p.Id
             """, ct, new SqlParameter("@id", id)))
-            .Select(l => new PieceRecue((int)l["DMCOPJ_ID_DMCOPJ"]!, T(l["Type"]), T(l["Categorie"]), T(l["Abrege"]), l["OrdreDuType"] is { } o ? Convert.ToInt32(o, CultureInfo.InvariantCulture) : null,
-                T(l["DMCOPJ_NOM_FICHIER"]), T(l["DMCOPJ_GUID_GED_RIG"]) is { Length: > 0 } ged ? ged : null)).ToList();
+            .Select(l => new PieceRecue((int)l["Id"]!, T(l["Type"]), T(l["Categorie"]), T(l["Abrege"]), l["OrdreDuType"] is { } o ? Convert.ToInt32(o, CultureInfo.InvariantCulture) : null,
+                T(l["NomFichier"]), T(l["GuidPiece"]) is { Length: > 0 } ged ? ged : null)).ToList();
         if (pieces.Count(p => p.Type == "A-QUALIFIER") is > 0 and var n) throw new InvalidDataException($"Archivage impossible car il reste {n} PJ en « A-QUALIFIER ».");
         return pieces;
     }
 
-    /// <summary>DocumentGed.SetFullFilePathName : une pièce est dans le dossier de travail, ou déjà dans GED_RIG (DMCOPJ_GUID_GED_RIG).</summary>
+    /// <summary>DocumentGed.SetFullFilePathName : une pièce est dans le dossier de travail, ou déjà dans GED_RIG (GuidPiece).</summary>
     private static async Task<byte[]> ContenuAsync(Rangement r, PieceRecue p, CancellationToken ct) => p.Ged is null ? r.Lire(p.Nom) : await DocumentGedAsync(r.Geste, p.Ged, ct);
 
     private static async Task<byte[]> DocumentGedAsync(GesteEnCours g, string numero, CancellationToken ct)
@@ -432,11 +433,11 @@ public static class ArchivageDepotsRecus
     private static async Task ActesAsync(Rangement r, int id, bool liasse, CancellationToken ct)
     {
         var g = r.Geste;
-        var pieces = await PiecesAsync(g, id, liasse, ct);
+        var pieces = await PiecesAsync(g, id, ct);
         var d = await LigneAsync(g, $"""
-            SELECT {ColonnesDepot} FROM {(liasse ? "v2.DEMAT_LIASSE_CFE AS x JOIN rcs.DemandeLiee AS q ON q.Id = x.DMTLCF_ID_DMND" : "v2.DEMAT_DAS AS x JOIN rcs.DemandeLiee AS q ON q.Id = x.DMTDAS_ID_DMND")}
+            SELECT {ColonnesDepot} FROM {(liasse ? "edi.LiasseRecue AS x JOIN rcs.DemandeLiee AS q ON q.Id = x.IdDemande" : "edi.ActesRecus AS x JOIN rcs.DemandeLiee AS q ON q.Id = x.IdDemande")}
             JOIN rcs.Action AS a ON a.Id = q.IdAction JOIN rcs.Depot AS p ON p.Id = a.IdDepot JOIN rcs.Dossier AS o ON o.Id = a.IdDossier
-            WHERE x.{(liasse ? "DMTLCF_ID_DMTLCF" : "DMTDAS_ID_DMTDAS")} = @id
+            WHERE x.Id = @id
             """, ct, new SqlParameter("@id", id));
         if (d is null) return;   // une liasse sans dépôt d'actes
         var actes = await LignesAsync(g, """
@@ -487,14 +488,14 @@ public static class ArchivageDepotsRecus
     {
         var g = r.Geste;
         await ActesAsync(r, id, true, ct);
-        var pieces = await PiecesAsync(g, id, true, ct);
+        var pieces = await PiecesAsync(g, id, ct);
         const string Champs = """
             c.Id AS IdPassage, c.TypeLiasse, c.NumeroLiaison, c.GuidFeuillet1, c.GuidPieces, a.IdDossier, o.NumeroGestion, o.Siren, i.DateFormalite, q.NumeroDemande
             """;
         Task<Dictionary<string, object?>?> Passage(string action) => LigneAsync(g, $"""
-            SELECT {Champs} FROM v2.DEMAT_LIASSE_CFE AS x JOIN rcs.DemandeLiee AS q ON q.Id = x.DMTLCF_ID_DMND JOIN rcs.Action AS a ON a.Id = {action}
+            SELECT {Champs} FROM edi.LiasseRecue AS x JOIN rcs.DemandeLiee AS q ON q.Id = x.IdDemande JOIN rcs.Action AS a ON a.Id = {action}
             JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN rcs.PassageCfe AS c ON c.Id = a.IdPassageCfe
-            WHERE x.DMTLCF_ID_DMTLCF = @id
+            WHERE x.Id = @id
             """, ct, new SqlParameter("@id", id));
         var principal = await Passage("q.IdAction");
         if (principal is null) return;   // sans inscription au registre, RIG v2 n'archive que les actes
@@ -548,10 +549,10 @@ public static class ArchivageDepotsRecus
         var c = await LigneAsync(g, """
             SELECT c.Id AS IdPassage, c.NumeroLiaison, c.TypeLiasse, a.Id AS IdAction, a.IdDossier, a.DateArrivee, o.NumeroGestion, o.Siren, i.DateFormalite, i.NumeroChrono,
                 COALESCE(m.Denomination, CONCAT_WS(' ', RTRIM(p.Civilite), RTRIM(COALESCE(p.NomUsage, p.Patronyme)), RTRIM(p.Prenom))) AS Nom
-            FROM v2.DEMAT_NOTIF AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMTNTF_ID_DMND JOIN rcs.Action AS a ON a.Id = d.IdAction
-            JOIN rcs.PassageCfe AS c ON c.Id = ISNULL(x.DMTNTF_ID_PSSCF, a.IdPassageCfe) JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
+            FROM edi.NotificationRecue AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.IdDemande JOIN rcs.Action AS a ON a.Id = d.IdAction
+            JOIN rcs.PassageCfe AS c ON c.Id = ISNULL(x.IdPassageCfe, a.IdPassageCfe) JOIN rcs.Dossier AS o ON o.Id = a.IdDossier JOIN rcs.InscriptionRegistre AS i ON i.Id = a.IdInscriptionRegistre
             OUTER APPLY (SELECT TOP (1) z.Denomination FROM rcs.InscritMoral AS z WHERE z.IdDossier = o.Id) AS m OUTER APPLY (SELECT TOP (1) z.* FROM rcs.InscritPhysique AS z WHERE z.IdDossier = o.Id) AS p
-            WHERE x.DMTNTF_ID_DMTNTF = @id
+            WHERE x.Id = @id
             """, ct, new SqlParameter("@id", id)) ?? throw new InvalidDataException("Le passage de la formalité ouverte par la notification est introuvable.");
         var dit = $"({T(c["NumeroGestion"])} / {T(c["NumeroLiaison"])})";
         if (T(c["NumeroLiaison"]).Length == 0) throw new InvalidDataException($"Le numéro de liaison est vide {dit}.");
@@ -572,11 +573,11 @@ public static class ArchivageDepotsRecus
                 new SqlParameter("@guid", piece.Guid), new SqlParameter("@pages", piece.Pages), new SqlParameter("@id", passage));
         }
 
-        var recues = await FichiersNotifAsync(r, "SELECT DTNFIC_NOM_FICHIER AS Nom FROM v2.DEMAT_NOTIF_FICHIERS WHERE DTNFIC_ID_DMTNTF = @id ORDER BY DTNFIC_TYPE_DOCUMENT DESC, DTNFIC_ID_DTNFIC", id, ct);
+        var recues = await FichiersNotifAsync(r, "SELECT NomFichier AS Nom FROM edi.PieceDepot WHERE IdDepotDemat = @id ORDER BY TypeDocument DESC, Id", id, ct);
         await Ranger([bordereau], "Liasse", "Bordereau de modification d'office");
         if (recues.Count > 0) await Ranger(recues, "Pieces", "Notification reçue");
         // « 2 » : validée dans RIG, la réponse au greffe émetteur peut partir (ULT_9GEDNOTIF, NotificationsEmises.cs).
-        await g.EcrireAsync("UPDATE v2.DEMAT_NOTIF SET DMTNTF_ID_PSSCF = @p, DMTNTF_ETAT_TRAITEMENT = CASE DMTNTF_ETAT_TRAITEMENT WHEN '1' THEN '2' ELSE DMTNTF_ETAT_TRAITEMENT END, DMTNTF_DATE_TRAITEMENT_RIG = ISNULL(DMTNTF_DATE_TRAITEMENT_RIG, @le) WHERE DMTNTF_ID_DMTNTF = @id", ct,
+        await g.EcrireAsync("UPDATE edi.NotificationRecue SET IdPassageCfe = @p, Etat = CASE Etat WHEN '1' THEN '2' ELSE Etat END, TraiteLe = ISNULL(TraiteLe, @le) WHERE Id = @id", ct,
             new SqlParameter("@p", passage), new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", id));
     }
 
@@ -599,14 +600,14 @@ public static class ArchivageDepotsRecus
     {
         var g = r.Geste;
         var c = await LigneAsync(g, """
-            SELECT TOP (1) x.DMTCT_ID_PSSCF, RTRIM(x.DMTCT_GREFFE_EMETTEUR) AS Emetteur, a.IdDossier FROM v2.DEMAT_NOTIF_CT AS x JOIN rcs.Action AS a ON a.IdPassageCfe = x.DMTCT_ID_PSSCF
-            WHERE x.DMTCT_ID_DMTCT = @id ORDER BY a.Id
+            SELECT TOP (1) x.IdPassageCfe, RTRIM(x.Emetteur) AS Emetteur, a.IdDossier FROM edi.ReponseNotificationRecue AS x JOIN rcs.Action AS a ON a.IdPassageCfe = x.IdPassageCfe
+            WHERE x.Id = @id ORDER BY a.Id
             """, ct, new SqlParameter("@id", id)) ?? throw new InvalidDataException("L'inscription de la notification d'origine est introuvable.");
         var libelle = $"Pièce jointe ({T(c["Emetteur"])})";
-        var recues = await FichiersNotifAsync(r, "SELECT DTCTFIC_NOM_FICHIER AS Nom FROM v2.DEMAT_NOTIF_CT_FICHIERS WHERE DTCTFIC_ID_DMTCT = @id ORDER BY DTCTFIC_TYPE_DOCUMENT, DTCTFIC_ID_DTCTFIC", id, ct);
+        var recues = await FichiersNotifAsync(r, "SELECT NomFichier AS Nom FROM edi.PieceDepot WHERE IdDepotDemat = @id ORDER BY TypeDocument, Id", id, ct);
         var annexe = await g.InsererAsync("v2.PASSAGE_CFE_GED_ANNEXES", "PSSDT_ID_PSSDT", new Dictionary<string, object?>
         {
-            ["PSSDT_ID_PSSCF"] = c["DMTCT_ID_PSSCF"], ["PSSDT_IS_DEMAT"] = true, ["PSSDT_DATE_CREATION"] = g.Maintenant, ["PSSDT_NOM_UTILISATEUR_CREATION"] = g.Agent.CompteWindows,
+            ["PSSDT_ID_PSSCF"] = c["IdPassageCfe"], ["PSSDT_IS_DEMAT"] = true, ["PSSDT_DATE_CREATION"] = g.Maintenant, ["PSSDT_NOM_UTILISATEUR_CREATION"] = g.Agent.CompteWindows,
             ["PSSDT_LIBELLE_PIECE"] = libelle, ["PSSDT_DATE_PIECE"] = g.Maintenant, ["PSSDT_VIDI_DATE_ARCHIVAGE"] = g.Maintenant, ["PSSDT_VIDI_EXTENTION"] = ".pdf",
         }, ct);
         if (recues.Count == 0) return;

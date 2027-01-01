@@ -5,7 +5,7 @@ namespace ParcoursCompletCheck;
 /// <summary>
 /// « Consultation judiciaire » (PROC_CJUD, Pont/EcranConsultationJud*.cs) : refuser un enrolement RPVA (« Saisie de la demande » de
 /// RIG v2, OPE_CJUDINFOG), puis le relire par le pont : traite « Refusé », son type et son motif de rejet. Lot 8 du plan « parcours
-/// complet » (28/11/2026). Le jeu cree v2.DEMAT_RPJC_ENR aux types de RIG_DEV (absente des jeux des ecrans generes : le 500
+/// complet » (28/11/2026). Le jeu cree jeu.EnrolementRecuV2 aux types de RIG_DEV (absente des jeux des ecrans generes : le 500
 /// « Invalid object name » du 28/11) et un enrolement integre (1), non traite, porte par sa demande en cours ; identifiants 38000xx.
 /// </summary>
 // fix-ok: cause mesurée au parcours du 26/12/2026 -- le refus lit maintenant le fichier d'origine (SiteWebEnrolements.RefuserAsync : un
@@ -17,16 +17,10 @@ public sealed class SondeConsultationJud : ISondeEcran
     public string Code => "PROC_CJUD";
 
     public string? Jeu => """
-        IF OBJECT_ID(N'v2.DEMAT_RPJC_ENR') IS NULL
-            CREATE TABLE v2.DEMAT_RPJC_ENR (RPJCE_ID_RPJCE int NOT NULL PRIMARY KEY, RPJCE_DATE_CREATION datetime NULL, RPJCE_ETAT varchar(2) NULL,
-                RPJCE_ETAT_TRAITEMENT_RIG varchar(2) NULL, RPJCE_DATE_TRAITEMENT_RIG datetime NULL, RPJCE_TYPE_REJET_RIG varchar(100) NULL,
-                RPJCE_MOTIF_REJET_RIG varchar(max) NULL, RPJCE_REFERENCE_DEMANDE varchar(10) NULL, RPJCE_ID_DMND int NULL, RPJCE_FLUX varbinary(max) NULL,
-                RPJCE_ID_INSTN int NULL);
-        IF COL_LENGTH(N'v2.DEMAT_RPJC_ENR', N'RPJCE_NOM_FICHIER_ORIGINE') IS NULL ALTER TABLE v2.DEMAT_RPJC_ENR ADD RPJCE_NOM_FICHIER_ORIGINE varchar(128) NULL;
         EXEC sp_executesql N'
         INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, CreeLe)
             VALUES (3800101, ''D3800101'', ''I'', 1, ''CJUDINFOG'', @aujourdhui);
-        INSERT INTO v2.DEMAT_RPJC_ENR (RPJCE_ID_RPJCE, RPJCE_DATE_CREATION, RPJCE_ETAT, RPJCE_REFERENCE_DEMANDE, RPJCE_ID_DMND)
+        INSERT INTO jeu.EnrolementRecuV2 (RPJCE_ID_RPJCE, RPJCE_DATE_CREATION, RPJCE_ETAT, RPJCE_REFERENCE_DEMANDE, RPJCE_ID_DMND)
             VALUES (3800001, @aujourdhui, ''1'', ''RPVA38001'', 3800101);
         ', N'@aujourdhui datetime', @aujourdhui;
         """;

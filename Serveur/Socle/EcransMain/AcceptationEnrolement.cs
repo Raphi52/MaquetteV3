@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///   - pcol.Partie : les defendeurs « F » puis les demandeurs « D », avec leur avocat (postulant ou plaidant), leur adresse, leur assignation ;
 ///   - pcol.AppelAffaire : la premiere audience, classement « REF » pour un refere (type 09), « ANL » sinon ;
 ///   - pcol.Note : le paiement (note 1) et les tarifs (note 2), au texte de RIG v2 ;
-///   - v2.DEMAT_RPJC_ENR : accepte, a renvoyer a la plateforme ; la demande validee, au role de l'affaire.
+///   - edi.EnrolementRecu : accepte, a renvoyer a la plateforme ; la demande validee, au role de l'affaire.
 /// Un code que la V3 ne sait pas traduire, une audience introuvable, une partie sans nom : REFUSE, rien d'ecrit ; RIG v2 ouvre sa saisie pour que
 /// l'agent complete ; la V3 offre le code affaire, la nature et la date de l'acte : depuis 2025, 509 audiences sur 509 et tous les codes transmis etaient connus du greffe.
 /// PUIS (lot 29 du plan-9ec7f16d, 25/12/2026) : l'evenement d'enrolement et son placet, la facture, l'assignation classee au dossier numerique (Echanges/AvocatsAcceptation.cs).
@@ -60,9 +60,9 @@ internal static class AcceptationEnrolement
         DateTime demandeLe;
         string reference, etatFlux, cnbf, numeroDemande;
         await using (var r = await geste.LireAsync("""
-            SELECT e.RPJCE_FLUX, e.RPJCE_ID_DMND, e.RPJCE_DATE_DEMANDE, e.RPJCE_REFERENCE_DEMANDE, e.RPJCE_ETAT, d.IdAffaire AS DMND_ID_AFFRE, e.RPJCE_CNBF_DEMANDE, d.NumeroDemande AS DMND_NUM_DEMANDE
-            FROM v2.DEMAT_RPJC_ENR AS e WITH (UPDLOCK, HOLDLOCK) LEFT JOIN rcs.Demande AS d ON d.Id = e.RPJCE_ID_DMND
-            WHERE e.RPJCE_ID_RPJCE = @id AND ISNULL(e.RPJCE_ETAT_TRAITEMENT_RIG, '') = ''
+            SELECT e.Flux, e.IdDemande, e.DeposeLe, e.NumeroExterne, e.Etat, d.IdAffaire AS DMND_ID_AFFRE, e.Cnbf, d.NumeroDemande AS DMND_NUM_DEMANDE
+            FROM edi.EnrolementRecu AS e WITH (UPDLOCK, HOLDLOCK) LEFT JOIN rcs.Demande AS d ON d.Id = e.IdDemande
+            WHERE e.Id = @id AND ISNULL(e.Suite, '') = ''
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) throw new Refus("Cet enrôlement vient d'être traité.");
@@ -103,7 +103,7 @@ internal static class AcceptationEnrolement
         var acte = Saisi(TraitementEnrolement.DateActe) is not { Length: > 0 } jour ? defendeurs.Select(d => d.Reste["DateActe"] as DateTime?).Min()
             : DateTime.TryParse(jour, Francais, DateTimeStyles.None, out var lue) ? lue.Date : throw new Refus($"« {jour} » n'est pas une date.");
         geste.Proposer(TraitementEnrolement.Section, TraitementEnrolement.DateActe, acte?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "");
-        var pieces = geste.Demande.Verifier ? [] : await lirePieces(id, ct);
+        var pieces = geste.Demande.Verifier ? [] : await lirePieces(await DepotsDemat.NumeroDossierAsync(geste.Base, geste.Transaction, id, ct), ct);
 
         var saisie = new InstanceSaisie(codeAffaire, nature, "", Assignation, acte, demandeLe.Date, geste.Maintenant.Date, null);
         if (VerifierDates(saisie) is { } dates) throw new Refus(dates);
@@ -161,7 +161,7 @@ internal static class AcceptationEnrolement
     internal static async Task CloreAsync(GesteEnCours geste, int id, int idDemande, InstanceCreee instance, string etatFlux, CancellationToken ct)
     {
         await geste.EcrireAsync("""
-            UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_ETAT_TRAITEMENT_RIG = 'A', RPJCE_ETAT = @etat, RPJCE_DATE_TRAITEMENT_RIG = @le, RPJCE_ID_INSTN = @i WHERE RPJCE_ID_RPJCE = @id;
+            UPDATE edi.EnrolementRecu SET Suite = 'A', Etat = @etat, TraiteLe = @le, IdInstance = @i WHERE Id = @id;
             UPDATE rcs.Demande SET Etat = 'V', EstEnCours = 0, ValideeLe = @le, NumeroIndicatif = LEFT(@role, 14), Numeros = LEFT(@numeros, 128) WHERE Id = @d;
             """, ct, Parametre("@le", geste.Maintenant), new SqlParameter("@etat", etatFlux), new SqlParameter("@i", instance.Id), new SqlParameter("@id", id), new SqlParameter("@role", instance.NumRole),
             new SqlParameter("@numeros", $"{instance.NumRole} {instance.NumRepGeneral}".Trim()), new SqlParameter("@d", idDemande));

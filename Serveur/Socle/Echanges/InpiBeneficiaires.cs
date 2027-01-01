@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 
 /// <summary>
 /// Les bénéficiaires effectifs d'une formalité de l'INPI (lot 15 du plan-9ec7f16d) : le complément que RIG v2 en tire et range dans
-/// DEMAT_LIASSE_CFE.DMTLCF_XML_COMPLEMENT (LiasseCfeEdiV2._GetXmlComplementaireBe, 27 315 des 37 358 liasses depuis 2025), et ce que la
+/// DEMAT_LIASSE_CFE.Complement (LiasseCfeEdiV2._GetXmlComplementaireBe, 27 315 des 37 358 liasses depuis 2025), et ce que la
 /// référence du flux en dit (EdiInpiFormalite.TraiterFichier, InpiForma.GetReferenceFluxEdi…). L'ordre des éléments est celui des classes
 /// de la V2 (dmat_complementaire_form.cs puis dmat_complementaire_form.Inpi.cs).
 /// </summary>

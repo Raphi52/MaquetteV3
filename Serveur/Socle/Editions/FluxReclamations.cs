@@ -377,7 +377,7 @@ internal static partial class FluxEditionsRcs
         {
             if (!_demat.Lu)
             {
-                var r = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) ISNULL(DMTDCA_ORIGINE, '') AS Origine, ISNULL(DMTDCA_DEPOT_EMETTEUR, '') AS Emetteur FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMND = @d ORDER BY DMTDCA_ID_DMTDCA",
+                var r = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) ISNULL(Portail, '') AS Origine, ISNULL(Emetteur, '') AS Emetteur FROM edi.ComptesRecus WHERE IdDemande = @d ORDER BY Id",
                                                           ct, ("@d", idDemande));
                 _demat = (true, r is null ? null : FluxModelesHtml.Texte(r["Origine"]).Trim(), r is not null && FluxModelesHtml.Texte(r["Emetteur"]).Trim() == "INPI");
             }

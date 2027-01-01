@@ -125,21 +125,21 @@ internal static partial class BancDemat
             INSERT INTO ref.FormeJuridique (Code, LibelleDeveloppe, CodeNfeaiReception, EstCapitalVariable) VALUES ('RL', N'Société à responsabilité limitée', '5400;5499', 0), ('RL_V', N'La même à capital variable', '5499', 1);
             INSERT INTO ref.CommunePostale (CodePostal, Nom, CodeInsee) VALUES ('38000', 'GRENOBLE', '38185'); INSERT INTO ref.VoiePostale (CodeInsee, TypeVoie, Nom) VALUES ('38185', 'R', N'du Test');
             INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_NUM_DEMANDE) VALUES (1, 'D2600100001'); 
-            SET IDENTITY_INSERT v2.DEMAT_LIASSE_CFE ON; INSERT INTO v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF, DMTLCF_ORIGINE, DMTLCF_DATE_CREATION, DMTLCF_XML, DMTLCF_ID_DMND) VALUES (1, 'INPI_FORMA', '20260209', @x, 1), (2, 'INPI_FORMA', '20250101', @x, 1); SET IDENTITY_INSERT v2.DEMAT_LIASSE_CFE OFF;
-            SET IDENTITY_INSERT v2.DEMAT_CREFO_PJ ON; INSERT INTO v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMCOPJ, DMCOPJ_ID_DMTLCF, DMCOPJ_TYPE_PJ_CREFO, DMCOPJ_NOM_FICHIER) VALUES (11, 1, 'ACTST-S1', '11-statuts.pdf'), (12, 1, 'PJ_11', '12-carte.pdf'), (13, 1, 'PJ_99', '13-autre.pdf'), (14, 1, 'PJ_11', '14-perdue.pdf'), (21, 2, 'PJ_11', '12-carte.pdf');
-            SET IDENTITY_INSERT v2.DEMAT_CREFO_PJ OFF;
+            INSERT INTO jeu.LiasseRecueV2 (DMTLCF_ID_DMTLCF, DMTLCF_ORIGINE, DMTLCF_DATE_CREATION, DMTLCF_XML, DMTLCF_ID_DMND) VALUES (1, 'INPI_FORMA', '20260209', @x, 1), (2, 'INPI_FORMA', '20250101', @x, 1); 
+            INSERT INTO jeu.PieceDepotV2 (DMCOPJ_ID_DMCOPJ, DMCOPJ_ID_DMTLCF, DMCOPJ_TYPE_PJ_CREFO, DMCOPJ_NOM_FICHIER) VALUES (11, 1, 'ACTST-S1', '11-statuts.pdf'), (12, 1, 'PJ_11', '12-carte.pdf'), (13, 1, 'PJ_99', '13-autre.pdf'), (14, 1, 'PJ_11', '14-perdue.pdf'), (21, 2, 'PJ_11', '12-carte.pdf');
+            
             """, ("@x", Formalite));
         async Task<List<DemandesControlePieces.PieceAControler>> Dues(bool sansIdentite = false) => await DemandesControlePieces.ADemanderAsync(sql, new DateTime(2026, 1, 1), sansIdentite, default);
-        async Task<int> N(string filtre) => (int)(await Scalaire(cn, "SELECT COUNT(*) FROM v2.DEMAT_PJ_CONTROLE WHERE " + filtre))!;
+        async Task<int> N(string filtre) => (int)(await Scalaire(cn, "SELECT COUNT(*) FROM jeu.ControlePieceV2 WHERE " + filtre))!;
         var dues = await Dues();
         exiger(dues.Select(d => d.Id).SequenceEqual([11, 12, 14]) && (await Dues(true)).Select(d => d.Id).SequenceEqual([11]), "contrôle des pièces : les statuts et les pièces d'identité des formalités reçues depuis la date choisie, rien d'autre");
         Task<string?> Demander(DemandesControlePieces.PieceAControler p) => DemandesControlePieces.DemanderAsync(sql, Greffe, p, pieces, envoi, le, default);
         exiger((await Demander(dues[0]))?.Contains("--domaines ref") == true && await N("1 = 1") == 0 && !Directory.Exists(envoi), "contrôle des pièces : types de voie pas encore repris, la demande est refusée et le dit");
         await Jouer(cn, "UPDATE ref.TypeVoie SET CodeNfeaiReception = 'RUE'");
         var refus = await Demander(dues[0]);
-        var id = (await Lignes(cn, "SELECT DMCTLPJ_ID_DMCTLPJ id FROM v2.DEMAT_PJ_CONTROLE")).Select(l => l["id"]).SingleOrDefault();
+        var id = (await Lignes(cn, "SELECT DMCTLPJ_ID_DMCTLPJ id FROM jeu.ControlePieceV2")).Select(l => l["id"]).SingleOrDefault();
         var nom = $"{Greffe}_{id}_D2600100001_11-statuts";
-        exiger(refus is null && await N("DMCTLPJ_ETAT_TRAITEMENT = '1' AND DMCTLPJ_ID_DMCOPJ = 11 AND DMCTLPJ_ID_DEMAT = 1 AND DMCTLPJ_TYPE_DEMAT = '1'") == 1 && Directory.GetFiles(envoi).Select(Path.GetFileName).Order().SequenceEqual([nom + ".json", nom + ".pdf"]),
+        exiger(refus is null && await N("DMCTLPJ_ETAT_TRAITEMENT = '1' AND DMCTLPJ_ID_DMCOPJ = 11 AND EXISTS (SELECT 1 FROM jeu.PieceDepotV2 WHERE DMCOPJ_ID_DMCOPJ = 11 AND DMCOPJ_ID_DMTLCF = 1)") == 1 && Directory.GetFiles(envoi).Select(Path.GetFileName).Order().SequenceEqual([nom + ".json", nom + ".pdf"]),
             "contrôle des pièces : la ligne « en cours », la pièce et sa demande au nom de RIG v2 " + refus);
         var json = File.Exists(Path.Combine(envoi, nom + ".json")) ? JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(envoi, nom + ".json")))! : null;
         exiger(json is not null && json["donneesAExtraire"]![0]!.AsArray().Select(d => (string?)d!["valeurAttendue"]).SequenceEqual(["Société à responsabilité limitée", "99", "ESSAI \"Nord/Sud\"", "4 B Rue du Test 38000 GRENOBLE", "1500,5", "3112"]),
@@ -150,10 +150,10 @@ internal static partial class BancDemat
         exiger((await Demander(dues[2]))?.Contains("14-perdue.pdf") == true && await N("1 = 1") == 2 && Directory.GetFiles(envoi).Length == 4, "contrôle des pièces : un fichier absent est dit, aucune ligne ni fichier n'en reste");
         exiger((await Dues()).Select(d => d.Id).SequenceEqual([14]), "contrôle des pièces : une pièce demandée ne l'est pas deux fois");
         // Une régularisation arrive pendant que les statuts sont en cours, la carte déjà contrôlée.
-        await Jouer(cn, "UPDATE v2.DEMAT_PJ_CONTROLE SET DMCTLPJ_ETAT_TRAITEMENT = '2', DMCTLPJ_DATE_TRAITEMENT = '20260210 10:00' WHERE DMCTLPJ_ID_DMCOPJ = 12; INSERT INTO v2.DEMAT_MAJFO (MAJFO_ID_DMTLCF, MAJFO_SENS, MAJFO_DATE_CREATION, MAJFO_XML_FONCTIONNEL) VALUES (1, 'E', '20260211', @x)", ("@x", Formalite.Replace("MARTIN", "DURAND")));
+        await Jouer(cn, "UPDATE jeu.ControlePieceV2 SET DMCTLPJ_ETAT_TRAITEMENT = '2', DMCTLPJ_DATE_TRAITEMENT = '20260210 10:00' WHERE DMCTLPJ_ID_DMCOPJ = 12; INSERT INTO jeu.MessageFormaliteV2 (MAJFO_ID_DMTLCF, MAJFO_SENS, MAJFO_DATE_CREATION, MAJFO_XML_FONCTIONNEL) VALUES (1, 'E', '20260211', @x)", ("@x", Formalite.Replace("MARTIN", "DURAND")));
         dues = await Dues();
         exiger(dues.Select(d => d.Id).SequenceEqual([12, 14]) && await Demander(dues[0]) is null && Directory.GetFiles(envoi, "*12-carte.json").Any(f => File.ReadAllText(f).Contains("DURAND")), "contrôle des pièces : une régularisation redemande la carte, avec la formalité corrigée ; les statuts en cours attendent leur réponse");
-        await Jouer(cn, "UPDATE v2.DEMAT_PJ_CONTROLE SET DMCTLPJ_ETAT_TRAITEMENT = '2', DMCTLPJ_DATE_TRAITEMENT = '20260212' WHERE DMCTLPJ_ID_DMCOPJ = 11");
+        await Jouer(cn, "UPDATE jeu.ControlePieceV2 SET DMCTLPJ_ETAT_TRAITEMENT = '2', DMCTLPJ_DATE_TRAITEMENT = '20260212' WHERE DMCTLPJ_ID_DMCOPJ = 11");
         exiger((await Dues()).Select(d => d.Id).SequenceEqual([14]), "contrôle des pièces : la réponse arrivée après la régularisation ne relance pas les statuts, comme dans RIG v2");
         Directory.Delete(racine, true);
     }

@@ -19,12 +19,6 @@ public sealed class SondeArrivee : ISondeEcran
 
     public string? Jeu => """
         DBCC CHECKIDENT(N'rcs.Arrivee', RESEED, 3700001) WITH NO_INFOMSGS;
-        IF OBJECT_ID('v2.DEMAT_LIASSE_CFE') IS NULL
-            CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ARCHIVAGE_ETAT varchar(2) NULL);
-        IF OBJECT_ID('v2.DEMAT_DAS') IS NULL
-            CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_ARCHIVAGE_ETAT varchar(2) NULL);
-        IF COL_LENGTH('v2.DEMAT_LIASSE_CFE', 'DMTLCF_ARCHIVAGE_ETAT') IS NULL ALTER TABLE v2.DEMAT_LIASSE_CFE ADD DMTLCF_ARCHIVAGE_ETAT varchar(2) NULL;
-        IF COL_LENGTH('v2.DEMAT_DAS', 'DMTDAS_ARCHIVAGE_ETAT') IS NULL ALTER TABLE v2.DEMAT_DAS ADD DMTDAS_ARCHIVAGE_ETAT varchar(2) NULL;
         IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD')
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
             VALUES ('ARRD', YEAR(@aujourdhui), DATEPART(dayofyear, @aujourdhui), 'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);

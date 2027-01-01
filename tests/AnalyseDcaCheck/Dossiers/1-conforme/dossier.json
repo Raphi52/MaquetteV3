@@ -5,9 +5,9 @@
     "dateCloture": null, "dateCreation": "2025-04-10T09:00:00", "confidentialite": false, "resultatConfidentiel": true,
     "presentationSimplifiee": false, "dispenseAnnexes": false,
     "fichiers": [
-      { "colonne": "DMTDCA_NOM_FICHIER", "nom": "1-Bilan Annuel.pdf" },
-      { "colonne": "DMTDCA_NOM_FICHIER_DECLA_CONFI", "nom": "2-Déclaration de confidentialité.pdf" },
-      { "colonne": "DMTDCA_NOM_FICHIER_RESULTAT_CONFI", "nom": "3-Compte de résultat.pdf" }
+      { "colonne": "NomFichier", "nom": "1-Bilan Annuel.pdf" },
+      { "colonne": "FichierConfidentialite", "nom": "2-Déclaration de confidentialité.pdf" },
+      { "colonne": "FichierResultatConfidentiel", "nom": "3-Compte de résultat.pdf" }
     ]
   },
   "inpi": {

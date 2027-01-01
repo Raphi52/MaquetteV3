@@ -25,7 +25,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     0. toute saisie remplie hors de celles-ci refuse (jamais un depot qui ignore ce que l'agent a saisi, comme le DCA) ;
 ///     1. obligatoires (MetierObligatoire) : Date de depot, Date d'arrivee, Code evenement (OPE_ACTES.Designer.cs:80, :91, :135), Acte et
 ///        Date de l'acte (OPE_ACTE_DEPOSE.Designer.cs:69, :78) ; en reprise dematerialisee, la date d'arrivee vide prend celle du flux
-///        (DMTDAS_DATE_CREATION, PROC_DASBEN.cs:681) ; OPE_ACTES.DoVerifier (OPE_ACTES.cs:150-171), au mot pres : la date d'arrivee et la date
+///        (RecuLe, PROC_DASBEN.cs:681) ; OPE_ACTES.DoVerifier (OPE_ACTES.cs:150-171), au mot pres : la date d'arrivee et la date
 ///        de depot au plus le jour du geste, la date de depot d'un an au plus ; une date d'arrivee de plus de six mois AVERTIT (non bloquant) ;
 ///     2. l'entreprise : un dossier RCS ou un non-inscrit de la base (ModeDASBEN DossierRCS / NonInscrit) ;
 ///     3. le code evenement est un de ceux que la liste propose (OPE_ACTES.cs:33-55) : un BEN, BENH ou BENM deja depose -> BENM seul ;
@@ -468,12 +468,12 @@ internal sealed class EcrivainDepotsBeneficiaires : IEcrivainEcran
     /// MAJFO) ; null sinon.</summary>
     private static async Task<DemandeDemat?> DemandeDematAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DAS", ct)) return null;
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.ActesRecus", ct)) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id, x.DMTDAS_DATE_CREATION, d.IdDossier, d.IdNonInscrit
-            FROM rcs.DemandeLiee AS d WITH (UPDLOCK) JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.Id
+            SELECT TOP (1) d.Id, x.RecuLe, d.IdDossier, d.IdNonInscrit
+            FROM rcs.DemandeLiee AS d WITH (UPDLOCK) JOIN edi.ActesRecus AS x ON x.IdDemande = d.Id
             WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DASBEN' AND d.Etat = 'Q'
-                  AND ISNULL(x.DMTDAS_ETAT_TRAITEMENT, '') <> '10' AND ISNULL(x.DMTDAS_CODE_EMETTEUR, '') NOT IN ('ARRIVEE', 'J0001')
+                  AND ISNULL(x.Etat, '') <> '10' AND ISNULL(x.Emetteur, '') NOT IN ('ARRIVEE', 'J0001')
             """, ct, new SqlParameter("@n", numero.Trim()));
         if (!await r.ReadAsync(ct)) return null;
         int? Id(int i) => r.IsDBNull(i) ? null : Convert.ToInt32(r.GetValue(i), CultureInfo.InvariantCulture);

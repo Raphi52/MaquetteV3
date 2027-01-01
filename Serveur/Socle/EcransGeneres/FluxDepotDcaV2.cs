@@ -12,10 +12,10 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// EcrivainComptesAnnuels.cs ; la confidentialite, aussi par le panneau « Analyse du dépôt » (AnalyseDepots/DossierDca.cs) et la liste (LecteurComptesAnnuels.cs).
 ///
 /// SOURCE (ancien RIG, D:\RigApplication\Source ; mesures sur RIG_DEV le 24/12/2026) :
-///   - LA CONFIDENTIALITE : RIG v2 laisse DMTDCA_CONFIDENTIALITE, _RESULTAT_CONFI et _PRESENTATION_SIMPLIFIEE a 0 et relit le flux a chaque ouverture
+///   - LA CONFIDENTIALITE : RIG v2 laisse EstConfidentiel, _RESULTAT_CONFI et _PRESENTATION_SIMPLIFIEE a 0 et relit le flux a chaque ouverture
 ///     (FluxGeneriqueDca.cs:201-206 : infoDepot porte UN de confidentialite, confidentialiteCompteResultat, publicationSimplifiee ; PROC_DCA.cs:1722-1730 coche les cases).
 ///     Un depot recu par RIG v2 et traite dans la V3 paraissait donc non confidentiel ;
-///   - LE PAYEUR (DMTDCA_XML_PAIEMENT ; OPE_FACTU_RCS._CreateClientFromInfosDemat) : le client propose est le payeur -- celui du compte, sinon le client divers de ce nom
+///   - LE PAYEUR (Paiement ; OPE_FACTU_RCS._CreateClientFromInfosDemat) : le client propose est le payeur -- celui du compte, sinon le client divers de ce nom
 ///     a cette adresse, sinon un client divers neuf --, ses references sont celles du paiement et son courriel celui du flux (FDDA 17931). Sur 4 728 depots de novembre 2025 a
 ///     fevrier 2026 : courriel du flux 97 %, references du paiement 94 % quand le client est le payeur et qu'aucune reclamation n'a precede (5 sur 1 633 apres une reclamation) ;
 ///   - LE COURRIEL AU DEPOSANT (PROC_DCA.cs:1167-1200 ; DemandeEditionEmail.CreateDemandeEditionEmail, DemandeEditionEmail.cs:239-265) : chaque edition au deposant qui a un
@@ -27,7 +27,7 @@ internal static class FluxDepotDcaV2
     /// <summary>Ce que le flux declare de la publicite des comptes. <paramref name="Lu"/> faux : le flux est absent ou illisible.</summary>
     internal sealed record Confidentialite(bool Lu, bool Bilan, bool Resultat, bool Simplifiee);
 
-    /// <summary>La confidentialite declaree par le flux <paramref name="xml"/> (DMTDCA_XML).</summary>
+    /// <summary>La confidentialite declaree par le flux <paramref name="xml"/> (Fonctionnel).</summary>
     internal static Confidentialite LireConfidentialite(string? xml)
     {
         if (Racine(xml) is not { } racine) return new(false, false, false, false);
@@ -40,7 +40,7 @@ internal static class FluxDepotDcaV2
     internal static Confidentialite Declaree(string? xml, bool bilan, bool resultat, bool simplifiee)
         => LireConfidentialite(xml) is { Lu: true } flux ? flux : new(false, bilan, resultat, simplifiee);
 
-    // fix-ok: cause mesuree (lot 35, demande 6720088) -- la V3 ne lisait que DMTDCA_TYPE_COMPTE, que RIG v2 laisse vide : un depot consolide passait en comptes sociaux et annulait le depot
+    // fix-ok: cause mesuree (lot 35, demande 6720088) -- la V3 ne lisait que TypeComptes, que RIG v2 laisse vide : un depot consolide passait en comptes sociaux et annulait le depot
     // social de l'exercice. RIG_DEV depuis juin 2025 : 45 des 47 flux « CONSO » sont des DCACO, 1 seul sur 15 190 sans.
     /// <summary>Le flux annonce-t-il des comptes consolides (identifiantDepot/typeDeCompte « CONSO », FluxGeneriqueDca.cs:203) ?</summary>
     internal static bool Consolides(string? xml) => Racine(xml)?.Descendants().FirstOrDefault(e => e.Name.LocalName == "typeDeCompte")?.Value.Trim() == "CONSO";
@@ -64,11 +64,11 @@ internal static class FluxDepotDcaV2
 
     /// <summary>Le payeur du flux <paramref name="idDemat"/> ; null si la base ou le flux ne le dit pas (un flux sans paiement, un nom « . »).</summary>
     internal static Task<Payeur?> PayeurAsync(GesteEnCours geste, int idDemat, CancellationToken ct)
-        => PayeurAsync(geste, "v2.DEMAT_DCA", "DMTDCA_XML_PAIEMENT", "DMTDCA_ID_DMTDCA", idDemat, ct);
+        => PayeurAsync(geste, "edi.ComptesRecus", "Paiement", "Id", idDemat, ct);
 
     /// <summary>Le meme, du flux d'un depot d'actes (DEMAT_DAS, par la demande) : RIG v2 lit le paiement des deux de la meme facon (MetierInfosDemat.Paiement).</summary>
     internal static Task<Payeur?> PayeurDepotActesAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
-        => PayeurAsync(geste, "v2.DEMAT_DAS", "DMTDAS_XML_PAIEMENT", "DMTDAS_ID_DMND", idDemande, ct);
+        => PayeurAsync(geste, "edi.ActesRecus", "Paiement", "IdDemande", idDemande, ct);
 
     private static async Task<Payeur?> PayeurAsync(GesteEnCours geste, string table, string colonne, string cle, int valeur, CancellationToken ct)
     {

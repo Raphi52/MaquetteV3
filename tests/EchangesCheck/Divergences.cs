@@ -160,7 +160,7 @@ internal static partial class BancDemat
         {
             await DivergencesBeneficiaires.RecevoirAsync(commune, Greffe, $"BEDIV_3801_{id}.zip", ZipDivergence(Json(message(id, siren, nature, nom, prenoms, 0, "2.0"))), null, default);
             var erreurs = await DivergencesBeneficiaires.IntegrerAsync(commune, greffe, Greffe, new DistributeurNumeros(), default, declarations: declarations);
-            var codes = await Lignes(cn, $"SELECT r.CodeRapport c FROM rcs.DivergenceRapport r JOIN rcs.DivergenceDetail t ON t.Id = r.IdDivergenceDetail JOIN v2.DIVERGENCE_DEMAT m ON m.DIVDMT_ID_DIVER = t.IdDivergence WHERE m.DIVDMT_NUM_DIV = '{id}' AND r.CodeRapport <> 5 ORDER BY r.Id");
+            var codes = await Lignes(cn, $"SELECT r.CodeRapport c FROM rcs.DivergenceRapport r JOIN rcs.DivergenceDetail t ON t.Id = r.IdDivergenceDetail JOIN jeu.DivergenceRecueV2 m ON m.DIVDMT_ID_DIVER = t.IdDivergence WHERE m.DIVDMT_NUM_DIV = '{id}' AND r.CodeRapport <> 5 ORDER BY r.Id");
             return (string.Join(" ", erreurs), string.Join(",", codes.Select(l => l["c"])));
         }
         var absent = await Recevoir(40, "444444444", "1", "Rossi", "clemence");
@@ -214,7 +214,7 @@ internal static partial class BancDemat
             if (erreurs.Count > 0) ecarts.Add("refusée : " + erreurs[0]);
             else
             {
-                var id = (int)(await Scalaire(cn, "SELECT DIVDMT_ID_DIVER FROM v2.DIVERGENCE_DEMAT WHERE DIVDMT_NUM_DIV = '" + numero.Replace("'", "''") + "'"))!;
+                var id = (int)(await Scalaire(cn, "SELECT DIVDMT_ID_DIVER FROM jeu.DivergenceRecueV2 WHERE DIVDMT_NUM_DIV = '" + numero.Replace("'", "''") + "'"))!;
                 var v3 = (await Lignes(cn, $"SELECT d.*, t.IdBeneficiaireEffectif, t.NomSignale, t.TypeDivergence, q.DMND_NOM, q.DMND_NUM_INDICATIF, q.DMND_CODE_PROSS, a.CodeProcessus FROM rcs.Divergence d JOIN rcs.DivergenceDetail t ON t.IdDivergence = d.Id JOIN jeu.DemandeV2 q ON q.DMND_ID_DMND = d.IdDemande JOIN rcs.Action a ON a.Id = d.IdAction WHERE d.Id = {id}")).Single();
                 // Un bénéficiaire « non trouvé » (IsTrouve=0) mais rattaché l'a été ensuite par un agent : RIG v2 l'écrit vide à la réception.
                 foreach (var (colonne, attendu) in new[] { ("IdDossier", m["DIVER_ID_DSRCS"]), ("Demandeur", m["DIVER_DEMANDEUR"]), ("SirenDemandeur", m["DIVER_DEMANDEUR_SIREN"]), ("CourrielDemandeur", m["DIVER_DEMANDEUR_EMAIL"]), ("Description", m["DIVER_DEMANDEUR_DESCRIPTION"]),
@@ -259,7 +259,7 @@ internal static partial class BancDemat
     private static async Task ChargerDivergenceAsync(string cn, int dossier, int divergence, DateTime le, string cites)
     {
         var jour = $"'{le:yyyyMMdd HH:mm:ss}'";
-        await Jouer(cn, "DELETE FROM rcs.DivergenceRapport; DELETE FROM rcs.DivergenceDetail; DELETE FROM doc.Piece; DELETE FROM v2.DIVERGENCE_DEMAT; DELETE FROM v2.GED_RIG; DELETE FROM rcs.Divergence; DELETE FROM rcs.BeneficiaireEffectif; DELETE FROM rcs.ActeDepose; DELETE FROM rcs.Depot; DELETE FROM jeu.AffaireV2; DELETE FROM jeu.ArriveeV2;");
+        await Jouer(cn, "DELETE FROM rcs.DivergenceRapport; DELETE FROM rcs.DivergenceDetail; DELETE FROM doc.Piece; DELETE FROM jeu.DivergenceRecueV2; DELETE FROM v2.GED_RIG; DELETE FROM rcs.Divergence; DELETE FROM rcs.BeneficiaireEffectif; DELETE FROM rcs.ActeDepose; DELETE FROM rcs.Depot; DELETE FROM jeu.AffaireV2; DELETE FROM jeu.ArriveeV2;");
         var siren = (await Lignes(RigDev, $"SELECT DSSRC_SIREN s FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS = {dossier}"))[0]["s"];
         var dossiers = await Lignes(RigDev, $"SELECT 0 id, 0 action_, 0 passage, DSSRC_ID_DSRCS dossier FROM dbo.DOSSIER_RCS WHERE DSSRC_SIREN = '{siren}'");
         await DossiersRegentAsync(cn, dossiers);
@@ -272,13 +272,13 @@ internal static partial class BancDemat
         foreach (var l in await Lignes(RigDev, $"SELECT ACTRC_ID_ACTRC a, ACTRC_ID_DPTRC d FROM dbo.ACTION_RCS WHERE ACTRC_ID_DPTRC IS NOT NULL AND ACTRC_ID_DSRCS = {dossier}")) await Jouer(cn, $"UPDATE rcs.Action SET IdDepot = {l["d"]} WHERE Id = {l["a"]}");
         await VerserAsync(cn, "rcs.Divergence", $"SELECT DIVER_ID_DIVER Id, DIVER_ID_DSRCS IdDossier, DIVER_DEMANDEUR Demandeur, DIVER_DEMANDEUR_SIREN SirenDemandeur, DIVER_STATUS Statut, DIVER_ETAT_AVANCEMENT EtatAvancement, DIVER_DATE_CREATION CreeLe FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS = {dossier} AND DIVER_ID_DIVER < {divergence}");
         await VerserAsync(cn, "rcs.DivergenceDetail", $"SELECT DIVDET_ID_DIVDET Id, DIVDET_ID_DIVER IdDivergence, DIVDET_ID_BENEF IdBeneficiaireEffectif, DIVREF_CODE_REFERENCE TypeDivergence, DIVDET_IDENTIFICATION_BENEF NomSignale FROM dbo.DIVERGENCE_DETAIL JOIN dbo.DIVERGENCE_REFERENCE ON DIVREF_ID_DIVREF = DIVDET_ID_DIVREF JOIN dbo.DIVERGENCE ON DIVER_ID_DIVER = DIVDET_ID_DIVER WHERE DIVER_ID_DSRCS = {dossier} AND DIVDET_ID_DIVER < {divergence}");
-        await CopierLignes(RigDev, cn, "dbo.DIVERGENCE_DEMAT", $"DIVDMT_ID_DIVER IN (SELECT DIVER_ID_DIVER FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS = {dossier} AND DIVER_ID_DIVER < {divergence})", "v2.DIVERGENCE_DEMAT");
+        await CopierLignes(RigDev, cn, "dbo.DIVERGENCE_DEMAT", $"DIVDMT_ID_DIVER IN (SELECT DIVER_ID_DIVER FROM dbo.DIVERGENCE WHERE DIVER_ID_DSRCS = {dossier} AND DIVER_ID_DIVER < {divergence})", "jeu.DivergenceRecueV2");
         foreach (Match c in Regex.Matches(cites, @"^- (\d\d/\d\d/\d{4}) - Demandeur : (.*?) - Signalement (non démat|n° (\S+)) - Statut Rig : (.*?) - Statut Infogreffe : (.*?)\r?$", RegexOptions.Multiline))
         {
             var statut = c.Groups[5].Value switch { "Réceptionné" => -1, "En attente de la société" => 0, "Traité" => 1, _ => 2 };
             var etat = c.Groups[6].Value switch { "Enregistré" => "Enregistre", "Accepté" => "Accepte", "Refusé" => "Refuse", "En réclamation" => "EnReclamation", _ => "Aucun" };
-            var lequel = c.Groups[4].Success ? $"Id IN (SELECT DIVDMT_ID_DIVER FROM v2.DIVERGENCE_DEMAT WHERE DIVDMT_NUM_DIV = '{c.Groups[4].Value}')"
-                : $"Id NOT IN (SELECT DIVDMT_ID_DIVER FROM v2.DIVERGENCE_DEMAT) AND CONVERT(char(10), CreeLe, 103) = '{c.Groups[1].Value}'";
+            var lequel = c.Groups[4].Success ? $"Id IN (SELECT DIVDMT_ID_DIVER FROM jeu.DivergenceRecueV2 WHERE DIVDMT_NUM_DIV = '{c.Groups[4].Value}')"
+                : $"Id NOT IN (SELECT DIVDMT_ID_DIVER FROM jeu.DivergenceRecueV2) AND CONVERT(char(10), CreeLe, 103) = '{c.Groups[1].Value}'";
             await Jouer(cn, $"UPDATE rcs.Divergence SET Statut = {statut}, EtatAvancement = '{etat}' WHERE {lequel}");
         }
     }

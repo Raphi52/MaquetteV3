@@ -4,7 +4,7 @@
     "raisonSociale": "TRANSPORTS DU VERCORS", "formeJuridique": "", "typeCompte": "", "millesime": "2024", "dureeMois": null,
     "dateCloture": null, "dateCreation": "2025-04-10T09:00:00", "confidentialite": false, "resultatConfidentiel": false,
     "presentationSimplifiee": false, "dispenseAnnexes": false,
-    "fichiers": [ { "colonne": "DMTDCA_NOM_FICHIER", "nom": "1-Comptes annuels.pdf" } ]
+    "fichiers": [ { "colonne": "NomFichier", "nom": "1-Comptes annuels.pdf" } ]
   },
   "inpi": {
     "lu": true, "siren": "555666777", "denomination": "TRANSPORTS DU VERCORS", "dateCloture": "2024-12-31", "dateDebut": "2024-01-01",

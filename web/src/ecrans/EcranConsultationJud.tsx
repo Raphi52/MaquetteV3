@@ -22,7 +22,7 @@
 // ne changent pas.
 //
 // LA BASE DU GREFFE (plan « RIG v3 100 % fonctionnel », lot 6, 26/11/2026, marche du lot 17) : les enrolements viennent du
-// pont (Pont/EcranConsultationJudBase.cs → Serveur/Socle/EcransMain/LectureConsultationJud.cs), DEMAT_RPJC_ENR de la base :
+// pont (Pont/EcranConsultationJudBase.cs → Serveur/Socle/EcransMain/LectureConsultationJud.cs), edi.EnrolementRecu de la base :
 // etat du flux et traitement aux libelles de RIG v2 (eDematEtat ; Accepté / Refusé / En attente), type et motif de rejet,
 // dates, role de l'instance creee a l'acceptation. « Visualiser le XML » lit le flux RPJCE_FLUX de l'enrolement A LA DEMANDE
 // (EcranConsultationJud.Xml, par son id), comme la V2 qui l'ecrit dans un fichier et l'ouvre (PROC_CJUD.cs:437-455). Le nombre

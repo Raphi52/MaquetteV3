@@ -790,7 +790,7 @@ valeur: Exercices › Date d'arrivée = 2026-11-06
 resultat: refuse
 message: Il manque la pièce jointe de déclaration de confidentialité. Validation impossible.
 erreur: Pièces jointes › Déclaration de confidentialité = Il manque la pièce jointe de déclaration de confidentialité. Validation impossible.
-controle: SELECT CONCAT(Etat, '|', COALESCE(CONVERT(varchar(10), (SELECT DMTDCA_ARCHIVAGE_ETAT FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA = 2605201)), 'NULL')) FROM rcs.DemandeLiee WHERE Id = 2605101 => Q|NULL
+controle: SELECT CONCAT(Etat, '|', COALESCE(CONVERT(varchar(10), (SELECT DMTDCA_ARCHIVAGE_ETAT FROM jeu.ComptesRecusV2 WHERE DMTDCA_ID_DMTDCA = 2605201)), 'NULL')) FROM rcs.DemandeLiee WHERE Id = 2605101 => Q|NULL
 ---
 # 46b. Lot 64 (recette DCA, 12/12/2026) : un DCA DEMATERIALISE sans date d'arrivee -- RIG v2 la pre-remplit de la date de CREATION du
 #     flux (OPE_ACTES.cs:74-77 : DematDca.DMTDCA_DATE_CREATION, le 05/11/2026 14:10 pour KAPPA, PROC_DCA.sql en fin), pas de celle du dernier
@@ -816,7 +816,7 @@ valeur: Exercices › Date de clôture = 2025-12-31
 valeur: Exercices › Date d'arrivée = 2026-11-06
 resultat: fait
 message: Dépôt des comptes annuels {AN}C000016 enregistré dans la base du greffe pour DCA26 LAMBDA SAS (2001 B 26011), exercice clos le 31/12/2025, arrivée 2026000020, flux INPI_DCA validé ; facture n°V3-{AA}-000030 de 37,13 € TTC (dont TVA 2,02 €) pour le nouveau client divers PM DCA26 LAMBDA SAS, articles 26-51, 26-2, 26-141, 835 ; non facturés (absents ou en sommeil dans les tarifs du greffe) : 21-DCADEMAT ; éditions mises dans la file : lettre d'envoi formalité RCS, Facture, Certificat de dépôt des comptes, Extrait Kbis ; annonce BODACC C0331 à envoyer.
-controle: SELECT CONCAT(Etat, '|', CodeFonction, '|', (SELECT DMTDCA_ARCHIVAGE_ETAT FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA = 2605202)) FROM rcs.DemandeLiee WHERE Id = 2605102 => V|DCADEMAT|1
+controle: SELECT CONCAT(Etat, '|', CodeFonction, '|', (SELECT DMTDCA_ARCHIVAGE_ETAT FROM jeu.ComptesRecusV2 WHERE DMTDCA_ID_DMTDCA = 2605202)) FROM rcs.DemandeLiee WHERE Id = 2605102 => V|DCADEMAT|1
 # La demande du flux n'avait pas d'affaire : le depot lui en cree une (Demande._loadAffaire), celle que porte sa facture.
 controle: SELECT CASE WHEN d.IdAffaire IS NOT NULL AND EXISTS (SELECT 1 FROM rcs.Affaire AS a WHERE a.Id = d.IdAffaire) THEN 'affaire' ELSE 'sans affaire' END FROM rcs.DemandeLiee AS d WHERE d.Id = 2605102 => affaire
 controle: SELECT CONCAT(a.CodeProcessus, '|', p.IdDepotDemat, '|', CONVERT(int, p.EstConfidentiel), '|', (SELECT STRING_AGG(CONCAT(Ordre, ':', TypeActe), ',') WITHIN GROUP (ORDER BY Ordre) FROM rcs.ActeDepose WHERE IdDepot = p.Id)) FROM rcs.Depot AS p JOIN rcs.Action AS a ON a.IdDepot = p.Id WHERE p.IdDepotDemat = 2605202 => DCADEMAT|2605202|1|1:BILA,2:CONFI

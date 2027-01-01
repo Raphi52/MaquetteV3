@@ -6,13 +6,6 @@
 -- Les deux tables des documents, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026),
 -- colonnes lues. Les lignes passent par sp_executesql : une colonne ajoutee dans ce meme lot d'instructions n'existe pas
 -- encore quand SQL Server le compile.
-IF OBJECT_ID(N'v2.DEMAT_TRIBUNAL_DIGITAL_CREFO') IS NULL
-    CREATE TABLE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO (DTDCREFO_ID_DTDCREFO int NOT NULL PRIMARY KEY,
-        DTDCREFO_DATE_CREATION datetime NOT NULL, DTDCREFO_ID_DMND int NULL, DTDCREFO_NUM_AFFAIRE varchar(20) NULL);
-IF OBJECT_ID(N'v2.DEMAT_CFEC_AJMJ') IS NULL
-    CREATE TABLE v2.DEMAT_CFEC_AJMJ (CFECAJ_ID_CFECAJ int NOT NULL PRIMARY KEY, CFECAJ_DATE_CREATION datetime NOT NULL,
-        CFECAJ_NUMERO_AFF varchar(255) NULL, CFECAJ_NUM_SIREN varchar(255) NULL, CFECAJ_TYPE_DOC varchar(255) NULL,
-        CFECAJ_ID_DMND int NOT NULL);
 
 EXEC sp_executesql N'
 INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, Nom) VALUES
@@ -42,13 +35,14 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, Nom) VAL
     (1200026, ''26001200026'', ''Q'', ''DCOFFRE_GED'', DATEADD(DAY, -5, @aujourdhui), ''COFFRE GED''),
     -- qualifiee avec deux fiches : une ligne, la premiere fiche (plus petite cle), qui porte le numero
     (1200027, ''26001200027'', ''Q'', ''DCOFFRE'', DATEADD(DAY, -3, @aujourdhui), ''2019RJ477 réception dépôt coffre : crfm.pdf, COFFRE DEUX FICHES'');
-INSERT INTO v2.DEMAT_TRIBUNAL_DIGITAL_CREFO (DTDCREFO_ID_DTDCREFO, DTDCREFO_DATE_CREATION, DTDCREFO_ID_DMND, DTDCREFO_NUM_AFFAIRE) VALUES
-    (1200111, DATEADD(HOUR, -150, @aujourdhui), 1200011, NULL),
-    (1200112, DATEADD(HOUR, -100, @aujourdhui), 1200012, ''2026F00012''),
-    (1200113, DATEADD(HOUR, -100, @aujourdhui), 1200013, ''2026F00013''),
-    (1200115, DATEADD(HOUR, -20, @aujourdhui), 1200015, ''   ''),
-    (1200125, DATEADD(HOUR, -40, @aujourdhui), 1200025, ''2026F00025'');
-INSERT INTO v2.DEMAT_CFEC_AJMJ (CFECAJ_ID_CFECAJ, CFECAJ_DATE_CREATION, CFECAJ_NUMERO_AFF, CFECAJ_NUM_SIREN, CFECAJ_TYPE_DOC, CFECAJ_ID_DMND) VALUES
+-- acceptees (A) : en attente, elles entreraient dans « Tribunal digital » (LecteurTribunalDigital)
+INSERT INTO jeu.DepotTribunalDigitalV2 (DTDCREFO_ID_DTDCREFO, DTDCREFO_DATE_CREATION, DTDCREFO_ID_DMND, DTDCREFO_NUM_AFFAIRE, DTDCREFO_ETAT_TRAITEMENT_RIG) VALUES
+    (1200111, DATEADD(HOUR, -150, @aujourdhui), 1200011, NULL, ''A''),
+    (1200112, DATEADD(HOUR, -100, @aujourdhui), 1200012, ''2026F00012'', ''A''),
+    (1200113, DATEADD(HOUR, -100, @aujourdhui), 1200013, ''2026F00013'', ''A''),
+    (1200115, DATEADD(HOUR, -20, @aujourdhui), 1200015, ''   '', ''A''),
+    (1200125, DATEADD(HOUR, -40, @aujourdhui), 1200025, ''2026F00025'', ''A'');
+INSERT INTO jeu.DepotMandataireV2 (CFECAJ_ID_CFECAJ, CFECAJ_DATE_CREATION, CFECAJ_NUMERO_AFF, CFECAJ_NUM_SIREN, CFECAJ_TYPE_DOC, CFECAJ_ID_DMND) VALUES
     (1200221, DATEADD(HOUR, -120, @aujourdhui), ''2024RJ0020'', ''852198969'', ''Dépôt en matière de procédure collective'', 1200021),
     (1200222, DATEADD(HOUR, -44, @aujourdhui), NULL, NULL, ''Avis (courrier)'', 1200022),
     (1200223, DATEADD(HOUR, -120, @aujourdhui), ''2024RJ0023'', ''852198923'', ''Avis (courrier)'', 1200023),

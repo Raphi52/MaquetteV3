@@ -74,15 +74,15 @@ internal sealed record GenreReponse(string Edi, string Nom, string Table, string
 {
     public static readonly GenreReponse[] Tous =
     [
-        new("INPI_FORMA", "formalité", "v2.DEMAT_LIASSE_CFE", "DMTLCF_ID_DMTLCF", "DMTLCF_ID_DMND",
-            "x.DMTLCF_ORIGINE = 'INPI_FORMA' AND x.DMTLCF_ETAT_TRAITEMENT <> '10' AND d.CodeFonction NOT IN ('DAS', 'DASNI', 'DASBEN') AND a.Id IS NOT NULL",
-            "DMTLCF_NUM_CREFO", "DMTLCF_NUMERO_NATIONAL_INPI", "DMTLCF_NUM_LIAISON_EMETTEUR", "DMTLCF_ETAT_TRAITEMENT", "v2.DEMAT_MAJFO", "MAJFO_ID_DMTLCF", "MAJFO_ID_INSRC",
+        new("INPI_FORMA", "formalité", "edi.LiasseRecue", "Id", "IdDemande",
+            "x.Portail = 'INPI_FORMA' AND x.Etat <> '10' AND d.CodeFonction NOT IN ('DAS', 'DASNI', 'DASBEN') AND a.Id IS NOT NULL",
+            "NumeroExterne", "NumeroNational", "NumeroLiaison", "Etat", "edi.MessageFormalite", "IdDepotDemat", "IdInscriptionRegistre",
             "api/validation_requests", "RCS"),
-        new("INPI_DCA", "comptes annuels", "v2.DEMAT_DCA", "DMTDCA_ID_DMTDCA", "DMTDCA_ID_DMND", "x.DMTDCA_ORIGINE = 'INPI_DCA'",
-            "DMTDCA_IDREQUEST", "DMTDCA_NUMERO_NATIONAL_INPI", null, "DMTDCA_ETAT_TRAITEMENT", "v2.DEMAT_MAJFO_DCA", "MAJFO_ID_DMTDCA", "MAJFO_ID_DPTRC",
+        new("INPI_DCA", "comptes annuels", "edi.ComptesRecus", "Id", "IdDemande", "x.Portail = 'INPI_DCA'",
+            "IdRequete", "NumeroNational", null, "Etat", "edi.MessageComptes", "IdDepotDemat", "IdDepot",
             "api/annual_account_validation_requests", "DCA"),
-        new("INPI_DAS", "dépôt d'acte", "v2.DEMAT_DAS", "DMTDAS_ID_DMTDAS", "DMTDAS_ID_DMND", "x.DMTDAS_CODE_EMETTEUR = 'J0001'",
-            "DMTDAS_IDREQUEST", "DMTDAS_NUMERO_NATIONAL_INPI", null, "DMTDAS_ETAT_TRAITEMENT", "v2.DEMAT_MAJFO", "MAJFO_ID_DMTDAS", "MAJFO_ID_DPTRC",
+        new("INPI_DAS", "dépôt d'acte", "edi.ActesRecus", "Id", "IdDemande", "x.Emetteur = 'J0001'",
+            "IdRequete", "NumeroNational", null, "Etat", "edi.MessageFormalite", "IdDepotDemat", "IdDepot",
             "api/acte_deposit_validation_requests", "DAS")
     ];
 
@@ -163,13 +163,13 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
                 LEFT JOIN rcs.Action a ON a.Id = d.IdAction AND a.CodeProcessus = d.CodeFonction
                 OUTER APPLY (SELECT TOP (1) v.Id FROM rcs.Reclamation v WHERE v.IdDemande = d.Id AND v.TypeReclamation <> 'RETOURNER' ORDER BY v.Id) e
                 OUTER APPLY (SELECT TOP (1) t.Id FROM rcs.ReclamationSuite t WHERE t.IdReclamation = e.Id
-                    {(g.EstFormalite ? $"AND (d.Etat <> 'N' OR NOT EXISTS (SELECT 1 FROM {g.Suivi} q WHERE q.MAJFO_ID_EVATDT = t.Id))" : "")}
+                    {(g.EstFormalite ? $"AND (d.Etat <> 'N' OR NOT EXISTS (SELECT 1 FROM {g.Suivi} q WHERE q.IdReclamationSuite = t.Id))" : "")}
                     ORDER BY {(g.EstFormalite ? "CASE WHEN d.Etat = 'N' THEN t.TraiteeLe END, " : "")}t.Id DESC) s
                 WHERE d.Etat IN ('V', 'O', 'N') AND d.ModifieeLe < DATEADD(hour, -@delai, @maintenant) AND {g.Filtre}
                   AND (d.Etat = 'V' OR s.Id IS NOT NULL {(g.EstFormalite ? "OR d.Etat = 'O'" : "")})
                   AND NOT EXISTS (SELECT 1 FROM {g.Suivi} m WHERE m.{g.Lien} = x.{g.Id} AND (d.Etat = 'V' AND (m.{g.Objet} = {(g.EstFormalite ? "a.IdInscriptionRegistre" : "a.IdDepot")}
-                        {(g.Edi == "INPI_DAS" ? "OR x.DMTDAS_NUMERO_NATIONAL_INPI LIKE 'B%' AND m.MAJFO_EMETTEUR = 'INPI_DAS_FIN'" : "")})
-                      OR d.Etat <> 'V' AND m.MAJFO_ID_EVATDT = s.Id))
+                        {(g.Edi == "INPI_DAS" ? "OR x.NumeroNational LIKE 'B%' AND m.Emetteur = 'INPI_DAS_FIN'" : "")})
+                      OR d.Etat <> 'V' AND m.IdReclamationSuite = s.Id))
                 ORDER BY d.Id
                 """, greffe) { CommandTimeout = 120 };
             cmd.Parameters.AddWithValue("@delai", delaiHeures);
@@ -279,7 +279,7 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         }
         foreach (var id in candidats)
         {
-            await using var r = await g.LireAsync($"SELECT 1 FROM {due.Genre.Suivi} WHERE MAJFO_ID_FLUSOR = @f AND {due.Genre.Lien} = @x", ct, new SqlParameter("@f", id), new SqlParameter("@x", due.Depot));
+            await using var r = await g.LireAsync($"SELECT 1 FROM {due.Genre.Suivi} WHERE IdFluxSortant = @f AND {due.Genre.Lien} = @x", ct, new SqlParameter("@f", id), new SqlParameter("@x", due.Depot));
             if (!await r.ReadAsync(ct)) return id;
         }
         return null;
@@ -289,21 +289,21 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
     private static async Task SuivreAsync(GesteEnCours g, SqlConnection commune, SqlTransaction? tx, Due due, int flux, CancellationToken ct)
     {
         int ordre;
-        await using (var r = await g.LireAsync($"SELECT ISNULL(MAX(MAJFO_NUM_ORDRE), 0) + 1 FROM {due.Genre.Suivi} WITH (UPDLOCK, HOLDLOCK) WHERE {due.Genre.Lien} = @x AND MAJFO_SENS = 'S'", ct, new SqlParameter("@x", due.Depot)))
+        await using (var r = await g.LireAsync($"SELECT ISNULL(MAX(Ordre), 0) + 1 FROM {due.Genre.Suivi} WITH (UPDLOCK, HOLDLOCK) WHERE {due.Genre.Lien} = @x AND Sens = 'S'", ct, new SqlParameter("@x", due.Depot)))
         {
             await r.ReadAsync(ct);
             ordre = Convert.ToInt32(r[0], CultureInfo.InvariantCulture);
         }
         var valeurs = new Dictionary<string, object?>
         {
-            [due.Genre.Lien] = due.Depot, ["MAJFO_SENS"] = "S", ["MAJFO_DATE_CREATION"] = g.Maintenant, ["MAJFO_NUM_ORDRE"] = (short)ordre, ["MAJFO_INDICE_TRANS"] = ordre.ToString(CultureInfo.InvariantCulture),
-            ["MAJFO_ID_DMND"] = due.Demande, ["MAJFO_ID_FLUSOR"] = flux
+            [due.Genre.Lien] = due.Depot, ["Sens"] = "S", ["CreeLe"] = g.Maintenant, ["Ordre"] = (short)ordre, ["IndiceTransmission"] = ordre.ToString(CultureInfo.InvariantCulture),
+            ["IdDemande"] = due.Demande, ["IdFluxSortant"] = flux
         };
-        if (due.Etat != 'V') valeurs["MAJFO_ID_EVATDT"] = due.Suite;
-        else if (Occultation(due)) valeurs["MAJFO_EMETTEUR"] = due.CodeEdi;
+        if (due.Etat != 'V') valeurs["IdReclamationSuite"] = due.Suite;
+        else if (Occultation(due)) valeurs["Emetteur"] = due.CodeEdi;
         else valeurs[due.Genre.Objet] = due.Objet;
-        if (due.Genre.Suivi == "v2.DEMAT_MAJFO") valeurs["MAJFO_CLOTUREE"] = due.Genre.EstFormalite && due.Etat != 'N';
-        var id = await g.InsererAsync(due.Genre.Suivi, "MAJFO_ID_MAJFO", valeurs, ct);
+        if (due.Genre.Suivi == "edi.MessageFormalite") valeurs["EstCloture"] = due.Genre.EstFormalite && due.Etat != 'N';
+        var id = await g.InsererAsync(due.Genre.Suivi, "Id", valeurs, ct);
         if (due.Etat != 'N')
             await g.EcrireAsync($"UPDATE {due.Genre.Table} SET {due.Genre.Etat} = '{Clos}' WHERE {due.Genre.Id} = @x", ct, new SqlParameter("@x", due.Depot));
         await using var lier = new SqlCommand("UPDATE edi.FluxSortant SET RigId = @r WHERE Id = @f", commune, tx);

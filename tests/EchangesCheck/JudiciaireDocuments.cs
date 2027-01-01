@@ -153,8 +153,8 @@ internal static partial class BancJudiciaire
             ($"Echanges:TribunalDigital:{Greffe}:CodeGreffeExtelia", nous.CodeGreffeExtelia), ($"Echanges:TribunalDigital:{Greffe}:Nom", "Grenoble"), (EnvoiAvisRcsBanqueDeFrance.CleDossierSortie, sortie)];
         var commune = new BaseRig(b.ChaineCommune);
         EchangeTribunalDigital Echange(IConfiguration c) => new(new CatalogueGreffes(commune, c), commune, new DistributeurNumeros(), new JournalErreurs(commune, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, NullLogger<EchangeTribunalDigital>.Instance);
-        await Lire(b.Greffe, "IF OBJECT_ID('v2.DEMAT_TRIBUNAL_DIGITAL_CREFO') IS NOT NULL DELETE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO");
-        await Copier(b, "SELECT TOP (0) * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO", "v2.DEMAT_TRIBUNAL_DIGITAL_CREFO");
+        await Lire(b.Greffe, "IF OBJECT_ID('jeu.DepotTribunalDigitalV2') IS NOT NULL DELETE FROM jeu.DepotTribunalDigitalV2");
+        await Copier(b, "SELECT TOP (0) * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO", "jeu.DepotTribunalDigitalV2");
         var sans = Configuration(cles);
         await TourAsync(Echange(sans), new CatalogueGreffes(commune, sans));
         Exiger((await Lire(b.Greffe, "SELECT COUNT(*) n FROM edi.EnvoiTribunalDigital WHERE Etat IS NOT NULL"))[0]["n"] is 0, "éteint par défaut : sans Echanges:TribunalDigital:DestinataireDocuments, aucun document n'est préparé");

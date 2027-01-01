@@ -940,6 +940,15 @@ public static class MoteurImport
             rejetees++;
             if (rejets.Count < JournalImport.RejetsParTable) rejets.Add(new Rejet(t.Nom, ValeurImport.Exacte(idV2), motif));
         }
+        // fix-ok: mesure sur SQL Server 2022 (lot 33) -- une ecriture en bloc qui garde les numeros, refusee (cle en double), laisse IDENTITY_INSERT ouvert sur sa table :
+        // la table suivante etait refusee (« already ON ») et la transaction perdue, CompleterCopieCheck.
+        async Task DefaireAsync(string jalon)
+        {
+            tx.Rollback(jalon);
+            if (iId < 0) return;
+            await using var fermer = new SqlCommand($"SET IDENTITY_INSERT {t.NomSql} OFF", cn, tx);
+            await fermer.ExecuteNonQueryAsync(ct);
+        }
         async Task EcrireAsync(DataTable lignes, SqlBulkCopy vers)
         {
             if (lignes.Rows.Count == 0) return;
@@ -951,7 +960,8 @@ public static class MoteurImport
             }
             catch (Exception e) when (e is SqlException or InvalidOperationException)
             {
-                tx.Rollback("paquet");
+                if (tx.Connection is null) throw;   // SQL Server a deja tout defait (interblocage, memoire) : sa raison remonte, pas « SqlTransaction est termine »
+                await DefaireAsync("paquet");
                 var seule = lignes.Clone();
                 foreach (DataRow ligne in lignes.Rows)
                 {
@@ -965,7 +975,8 @@ public static class MoteurImport
                     }
                     catch (Exception refusee) when (refusee is SqlException or InvalidOperationException)
                     {
-                        tx.Rollback("ligne");
+                        if (tx.Connection is null) throw;
+                        await DefaireAsync("ligne");
                         Rejeter(ligne[iIdV2], "refusee par la base V3 : " + refusee.Message);
                     }
                 }

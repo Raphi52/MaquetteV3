@@ -4,7 +4,7 @@
     "raisonSociale": "SCIERIE DU PLATEAU", "formeJuridique": "", "typeCompte": "", "millesime": "2024", "dureeMois": null,
     "dateCloture": null, "dateCreation": "2025-06-20T14:00:00", "confidentialite": false, "resultatConfidentiel": false,
     "presentationSimplifiee": false, "dispenseAnnexes": false,
-    "fichiers": [ { "colonne": "DMTDCA_NOM_FICHIER", "nom": "1-Bilan Complet.pdf" } ]
+    "fichiers": [ { "colonne": "NomFichier", "nom": "1-Bilan Complet.pdf" } ]
   },
   "inpi": {
     "lu": true, "siren": "444555666", "denomination": "SCIERIE DU PLATEAU", "dateCloture": "2024-12-31", "dateDebut": "2024-01-01",

@@ -44,7 +44,7 @@ internal static partial class BancDemat
             ALTER TABLE rcs.Depot NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Action NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.ActeDepose NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Dossier NOCHECK CONSTRAINT ALL;
             ALTER TABLE rcs.InscriptionRegistre NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.PassageCfe NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.Surete NOCHECK CONSTRAINT ALL; ALTER TABLE rcs.FormaliteSurete NOCHECK CONSTRAINT ALL;
             """);
-        await CopierLignes(sourceRegent, cn, "dbo.TYPE_PJ_CREFO", "1 = 1", "v2.TYPE_PJ_CREFO");
+        await CopierLignes(sourceRegent, cn, "dbo.TYPE_PJ_CREFO", "1 = 1", "jeu.TypePieceDepotV2");
         await using var bg = new SqlConnection(cn);
         await bg.OpenAsync();
         var pieces = Path.Combine(Path.GetTempPath(), $"rigv3-archivage-{Guid.NewGuid():N}");
@@ -128,8 +128,8 @@ internal static partial class BancDemat
         string Tirage(int n, string filtre) => $"SELECT * FROM (SELECT TOP ({n}) x.DMTDCA_ID_DMTDCA id FROM dbo.DEMAT_DCA x JOIN dbo.DEPOT_RCS p ON p.DPTRC_ID_DMTDCA = x.DMTDCA_ID_DMTDCA WHERE x.DMTDCA_ARCHIVAGE_ETAT = '2' AND x.DMTDCA_DATE_ARCHIVAGE >= '20260101' AND {filtre} ORDER BY HASHBYTES('MD5', CONCAT('{Graine}', x.DMTDCA_ID_DMTDCA))) t";
         var ids = await IdsAsync(string.Join(" UNION ", Tirage(40, "1 = 1"), Tirage(10, "p.DPTRC_DIFFUSABILITE_CONFIDENTIELLE = 1"), Tirage(10, "p.DPTRC_RESULTAT_CONFIDENTIEL = 1"), Tirage(10, "p.DPTRC_PRESENTATION_SIMPLIFIEE = 1")));
         await RegistreAsync(cn, await IdsAsync($"SELECT DMTDCA_ID_DMND FROM dbo.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA IN ({ids})"), true);
-        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_DCA", $"DMTDCA_ID_DMTDCA IN ({ids})", "v2.DEMAT_DCA");
-        await Jouer(cn, "UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = '1', DMTDCA_DATE_ARCHIVAGE = NULL");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_DCA", $"DMTDCA_ID_DMTDCA IN ({ids})", "jeu.ComptesRecusV2");
+        await Jouer(cn, "UPDATE jeu.ComptesRecusV2 SET DMTDCA_ARCHIVAGE_ETAT = '1', DMTDCA_DATE_ARCHIVAGE = NULL");
         var demats = await Lignes(sourceRegent, $"SELECT x.*, p.DPTRC_ID_DPTRC depot, p.DPTRC_VIDI_NB_PAGE pages, p.DPTRC_RESULTAT_CONFIDENTIEL resultat FROM dbo.DEMAT_DCA x JOIN dbo.DEPOT_RCS p ON p.DPTRC_ID_DMTDCA = x.DMTDCA_ID_DMTDCA WHERE x.DMTDCA_ID_DMTDCA IN ({ids})");
         var actes = await Lignes(sourceRegent, $"{ActesV2} WHERE a.ACTDP_ID_DPTRC IN ({string.Join(",", demats.Select(d => d["depot"]))})");
         foreach (var d in demats)
@@ -151,12 +151,12 @@ internal static partial class BancDemat
         var retire = Path.Combine(pieces, Greffe, ((int)prive["DMTDCA_ID_DMTDCA"]!).ToString("D10", CultureInfo.InvariantCulture), ((string)prive["DMTDCA_NOM_FICHIER"]!).Trim());
         File.Move(retire, retire + ".x");
         var erreurs = await Archiver(bg, ArchivageDepotsRecus.Dca, pieces);
-        exiger(erreurs.Count == 1 && erreurs[0].Contains("introuvable") && await Combien(cn, $"v2.DEMAT_DCA WHERE DMTDCA_ARCHIVAGE_ETAT = '6' AND DMTDCA_ID_DMTDCA = {prive["DMTDCA_ID_DMTDCA"]}") == 1
+        exiger(erreurs.Count == 1 && erreurs[0].Contains("introuvable") && await Combien(cn, $"jeu.ComptesRecusV2 WHERE DMTDCA_ARCHIVAGE_ETAT = '6' AND DMTDCA_ID_DMTDCA = {prive["DMTDCA_ID_DMTDCA"]}") == 1
             && await Combien(cn, $"rcs.ActeDepose WHERE GuidDocument IS NOT NULL AND IdDepot = {prive["depot"]}") == 0, $"comptes annuels, bilan absent du dossier : état « 6 », rien d'écrit, le motif est dit ({string.Join(" | ", erreurs.Take(3))})");
         File.Move(retire + ".x", retire);
-        await Jouer(cn, "UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = '1' WHERE DMTDCA_ARCHIVAGE_ETAT = '6'");
+        await Jouer(cn, "UPDATE jeu.ComptesRecusV2 SET DMTDCA_ARCHIVAGE_ETAT = '1' WHERE DMTDCA_ARCHIVAGE_ETAT = '6'");
         erreurs = await Archiver(bg, ArchivageDepotsRecus.Dca, pieces, purger: true);
-        exiger(erreurs.Count == 0 && await Combien(cn, "v2.DEMAT_DCA WHERE DMTDCA_ARCHIVAGE_ETAT = '2' AND DMTDCA_DATE_ARCHIVAGE IS NOT NULL") == demats.Count, $"comptes annuels : {demats.Count} dépôts rangés ({string.Join(" | ", erreurs.Take(3))})");
+        exiger(erreurs.Count == 0 && await Combien(cn, "jeu.ComptesRecusV2 WHERE DMTDCA_ARCHIVAGE_ETAT = '2' AND DMTDCA_DATE_ARCHIVAGE IS NOT NULL") == demats.Count, $"comptes annuels : {demats.Count} dépôts rangés ({string.Join(" | ", erreurs.Take(3))})");
         exiger(!Directory.Exists(Path.GetDirectoryName(retire)) && Directory.EnumerateDirectories(Path.Combine(pieces, Greffe)).Count() == demats.Count - 1, "purge : le dossier de travail part seulement quand elle est demandée, les pièces une fois en GED");
 
         var lus = await ActesRangesAsync(bg, cn);
@@ -189,8 +189,8 @@ internal static partial class BancDemat
         var ids = await IdsAsync(liasse ? string.Join(" UNION ", Tirage(40, "1 = 1"), Tirage(15, "d.DMND_ID_ACTION_2 IS NOT NULL")) : Tirage(50, "1 = 1"));
         await RegistreAsync(cn, await IdsAsync($"SELECT {p}_ID_DMND FROM dbo.{table} WHERE {p}_ID_{p} IN ({ids})"), false);
         await CopierLignes(sourceRegent, cn, "dbo." + table, $"{p}_ID_{p} IN ({ids})", "v2." + table);
-        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_CREFO_PJ", $"{lien} IN ({ids})", "v2.DEMAT_CREFO_PJ");
-        await Jouer(cn, $"UPDATE v2.{table} SET {p}_ARCHIVAGE_ETAT = '1', {p}_DATE_ARCHIVAGE = NULL; UPDATE v2.DEMAT_CREFO_PJ SET DMCOPJ_GUID_GED_RIG = NULL;");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_CREFO_PJ", $"{lien} IN ({ids})", "jeu.PieceDepotV2");
+        await Jouer(cn, $"UPDATE v2.{table} SET {p}_ARCHIVAGE_ETAT = '1', {p}_DATE_ARCHIVAGE = NULL; UPDATE jeu.PieceDepotV2 SET DMCOPJ_GUID_GED_RIG = NULL;");
 
         var demats = await Lignes(sourceRegent, $"""
             SELECT x.{p}_ID_{p} id, d.DMND_NUM_DEMANDE demande, a.ACTRC_ID_DPTRC depot, r.DPTRC_VIDI_NB_PAGE pages, a.ACTRC_ID_PSSCF passage, b.ACTRC_ID_PSSCF passage2 FROM dbo.{table} x JOIN dbo.DEMANDE d ON d.DMND_ID_DMND = x.{p}_ID_DMND
@@ -242,7 +242,7 @@ internal static partial class BancDemat
         {
             var q = recues.First(q => Equals(q["id"], enGed["piece"]));
             var fichier = Path.Combine(pieces, Greffe, liasse ? InpiFormalites.Code : DematActes.Code, ((int)q["demat"]!).ToString("D10", CultureInfo.InvariantCulture), ((string)q["nom"]!).Trim());
-            await Jouer(cn, "INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER) VALUES ('0A1B2C3D-0000-4000-8000-00000000ACED', 'piece.pdf', 'pdf', @f); UPDATE v2.DEMAT_CREFO_PJ SET DMCOPJ_GUID_GED_RIG = '0A1B2C3D-0000-4000-8000-00000000ACED' WHERE DMCOPJ_ID_DMCOPJ = @i",
+            await Jouer(cn, "INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER) VALUES ('0A1B2C3D-0000-4000-8000-00000000ACED', 'piece.pdf', 'pdf', @f); UPDATE jeu.PieceDepotV2 SET DMCOPJ_GUID_GED_RIG = '0A1B2C3D-0000-4000-8000-00000000ACED' WHERE DMCOPJ_ID_DMCOPJ = @i",
                 ("@f", RigV3.Serveur.Socle.Ged.GedGreffe.Archive("piece.pdf", File.ReadAllBytes(fichier))), ("@i", q["id"]));
             File.Delete(fichier);
         }
@@ -288,11 +288,11 @@ internal static partial class BancDemat
             """);
         var ids = string.Join(",", notifs.Select(n => n["id"]));
         await RegistreAsync(cn, string.Join(",", notifs.Select(n => n["demande"])), true);
-        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF", $"DMTNTF_ID_DMTNTF IN ({ids})", "v2.DEMAT_NOTIF");
-        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_FICHIERS", $"DTNFIC_ID_DMTNTF IN ({ids})", "v2.DEMAT_NOTIF_FICHIERS");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF", $"DMTNTF_ID_DMTNTF IN ({ids})", "jeu.NotificationRecueV2");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_FICHIERS", $"DTNFIC_ID_DMTNTF IN ({ids})", "jeu.FichierNotificationV2");
         // Comme à la réception par la V3 : ni état d'archivage ni passage.
-        await Jouer(cn, "UPDATE v2.DEMAT_NOTIF SET DMTNTF_ARCHIVAGE_ETAT = NULL, DMTNTF_DATE_ARCHIVAGE = NULL, DMTNTF_ID_PSSCF = NULL, DMTNTF_ETAT_TRAITEMENT = '1'; UPDATE rcs.PassageCfe SET EstDematerialise = 0");
-        var fichiers = await Lignes(cn, "SELECT DTNFIC_ID_DMTNTF id, RTRIM(DTNFIC_NOM_FICHIER) nom, ROW_NUMBER() OVER (PARTITION BY DTNFIC_ID_DMTNTF ORDER BY DTNFIC_TYPE_DOCUMENT DESC, DTNFIC_ID_DTNFIC) rang, COUNT(*) OVER (PARTITION BY DTNFIC_ID_DMTNTF) nb FROM v2.DEMAT_NOTIF_FICHIERS");
+        await Jouer(cn, "UPDATE jeu.NotificationRecueV2 SET DMTNTF_ARCHIVAGE_ETAT = NULL, DMTNTF_DATE_ARCHIVAGE = NULL, DMTNTF_ID_PSSCF = NULL, DMTNTF_ETAT_TRAITEMENT = '1'; UPDATE rcs.PassageCfe SET EstDematerialise = 0");
+        var fichiers = await Lignes(cn, "SELECT DTNFIC_ID_DMTNTF id, RTRIM(DTNFIC_NOM_FICHIER) nom, ROW_NUMBER() OVER (PARTITION BY DTNFIC_ID_DMTNTF ORDER BY DTNFIC_TYPE_DOCUMENT DESC, DTNFIC_ID_DTNFIC) rang, COUNT(*) OVER (PARTITION BY DTNFIC_ID_DMTNTF) nb FROM jeu.FichierNotificationV2");
         foreach (var f in fichiers)
         {
             var (rang, nb) = (Convert.ToInt32(f["rang"]), Convert.ToInt32(f["nb"]));
@@ -300,12 +300,12 @@ internal static partial class BancDemat
         }
         await Jouer(cn, $"UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q' WHERE DMND_ID_DMND = {notifs[0]["demande"]}");
         var erreurs = await Archiver(bg, ArchivageDepotsRecus.Notifications, pieces);
-        exiger(erreurs.Count == 0 && await Combien(cn, "v2.DEMAT_NOTIF WHERE DMTNTF_ARCHIVAGE_ETAT IS NULL") == 1, $"notifications : celle dont la demande n'est pas validée attend ({string.Join(" | ", erreurs.Take(3))})");
+        exiger(erreurs.Count == 0 && await Combien(cn, "jeu.NotificationRecueV2 WHERE DMTNTF_ARCHIVAGE_ETAT IS NULL") == 1, $"notifications : celle dont la demande n'est pas validée attend ({string.Join(" | ", erreurs.Take(3))})");
         await Jouer(cn, $"UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'V' WHERE DMND_ID_DMND = {notifs[0]["demande"]}");
         erreurs = await Archiver(bg, ArchivageDepotsRecus.Notifications, pieces);
         var v3 = (await Lignes(cn, """
             SELECT n.DMTNTF_ID_DMTNTF id, c.Id passage, c.PagesLiasse bordereau, ISNULL(c.PagesPieces, 0) pj, c.EstDematerialise demat, CASE WHEN g.GDRG_ID_GED_RIG IS NULL THEN 0 ELSE 1 END g
-            FROM v2.DEMAT_NOTIF n JOIN rcs.PassageCfe c ON c.Id = n.DMTNTF_ID_PSSCF LEFT JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = c.GuidPieces
+            FROM jeu.NotificationRecueV2 n JOIN rcs.PassageCfe c ON c.Id = n.DMTNTF_ID_PSSCF LEFT JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = c.GuidPieces
             WHERE n.DMTNTF_ARCHIVAGE_ETAT = '2' AND n.DMTNTF_ETAT_TRAITEMENT = '2'
             """)).ToDictionary(l => (int)l["id"]!);
         static string Dit(Dictionary<string, object?>? l) => l is null ? "rien" : $"passage {l["passage"]}, bordereau {l["bordereau"]}, pièces {l["g"]}/{l["pj"]}, {l["demat"]}";
@@ -324,10 +324,10 @@ internal static partial class BancDemat
         await RegistreAsync(cn, "0", true);
         var actions = ModeleNeuf.DeV2("ACTION_RCS")!;
         await VerserAsync(cn, actions.Cible, $"SELECT * FROM ({actions.SourceV2}) s WHERE s.Id IN ({string.Join(",", reponses.Select(x => x["action"]).Distinct())})");
-        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_CT", $"DMTCT_ID_DMTCT IN ({ids})", "v2.DEMAT_NOTIF_CT");
-        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_CT_FICHIERS", $"DTCTFIC_ID_DMTCT IN ({ids})", "v2.DEMAT_NOTIF_CT_FICHIERS");
-        await Jouer(cn, "UPDATE v2.DEMAT_NOTIF_CT SET DMTCT_ARCHIVAGE_ETAT = '1', DMTCT_DATE_ARCHIVAGE = NULL");
-        foreach (var f in await Lignes(cn, "SELECT DTCTFIC_ID_DMTCT id, RTRIM(DTCTFIC_NOM_FICHIER) nom, ROW_NUMBER() OVER (PARTITION BY DTCTFIC_ID_DMTCT ORDER BY DTCTFIC_TYPE_DOCUMENT, DTCTFIC_ID_DTCTFIC) rang, COUNT(*) OVER (PARTITION BY DTCTFIC_ID_DMTCT) nb FROM v2.DEMAT_NOTIF_CT_FICHIERS"))
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_CT", $"DMTCT_ID_DMTCT IN ({ids})", "jeu.ReponseNotificationRecueV2");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMAT_NOTIF_CT_FICHIERS", $"DTCTFIC_ID_DMTCT IN ({ids})", "jeu.FichierReponseV2");
+        await Jouer(cn, "UPDATE jeu.ReponseNotificationRecueV2 SET DMTCT_ARCHIVAGE_ETAT = '1', DMTCT_DATE_ARCHIVAGE = NULL");
+        foreach (var f in await Lignes(cn, "SELECT DTCTFIC_ID_DMTCT id, RTRIM(DTCTFIC_NOM_FICHIER) nom, ROW_NUMBER() OVER (PARTITION BY DTCTFIC_ID_DMTCT ORDER BY DTCTFIC_TYPE_DOCUMENT, DTCTFIC_ID_DTCTFIC) rang, COUNT(*) OVER (PARTITION BY DTCTFIC_ID_DMTCT) nb FROM jeu.FichierReponseV2"))
         {
             var (rang, nb) = (Convert.ToInt32(f["rang"]), Convert.ToInt32(f["nb"]));
             Poser(NotificationsReponses.PiecesRcs, (int)f["id"]!, (string)f["nom"]!, rang < nb ? 1 : Math.Max(1, Convert.ToInt32(reponses.First(n => Equals(n["id"], f["id"]))["pages"]) - nb + 1), rang);
@@ -349,7 +349,7 @@ internal static partial class BancDemat
         var racine = Path.Combine(pieces, "purge");
         async Task Cas(int id, string etat, int mois)
         {
-            await Jouer(cn, $"INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND) VALUES ({id}, {id}); INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_ETAT_DEMANDE, DMND_DATE_MODIFICATION) VALUES ({id}, '{etat}', @d)", ("@d", LeArchivage.AddMonths(-mois)));
+            await Jouer(cn, $"INSERT INTO jeu.ComptesRecusV2 (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND) VALUES ({id}, {id}); INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_ETAT_DEMANDE, DMND_DATE_MODIFICATION) VALUES ({id}, '{etat}', @d)", ("@d", LeArchivage.AddMonths(-mois)));
             File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(racine, Greffe, id.ToString("D10", CultureInfo.InvariantCulture))).FullName, "a.pdf"), "x");
         }
         await Cas(1, "O", 7); await Cas(2, "O", 5); await Cas(3, "T", 4); await Cas(4, "V", 40); await Cas(5, "Q", 40);

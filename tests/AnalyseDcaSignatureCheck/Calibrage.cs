@@ -94,14 +94,12 @@ internal static class Calibrage
             ApplicationIntent = ApplicationIntent.ReadOnly, ConnectTimeout = 15, ApplicationName = "AnalyseDcaSignatureCheck (lecture seule)",
         }.ConnectionString;
         var depots = new List<(int Flux, string Etat)>();
-        string schema;
         await using (var cn = new SqlConnection(cs))
         {
             await cn.OpenAsync();
-            schema = (string?)await LectureV2.ValeurAsync(cn, "SELECT CASE WHEN OBJECT_ID(N'v2.DEMAT_DCA') IS NOT NULL THEN 'v2' ELSE 'dbo' END", CancellationToken.None) ?? "dbo";
             await using var r = await LectureV2.LireAsync(cn, $"""
                 SELECT m.DMTDCA_ID_DMTDCA, d.DMND_ETAT_DEMANDE
-                FROM {schema}.DEMANDE AS d JOIN {schema}.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
+                FROM dbo.DEMANDE AS d JOIN dbo.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.DMND_ID_DMND
                 WHERE d.DMND_CODE_PROSS = 'DCADEMAT' AND d.DMND_ETAT_DEMANDE IN ('V', 'N', 'O') AND d.DMND_DATE_CREATION >= @du
                 ORDER BY m.DMTDCA_ID_DMTDCA
                 """, CancellationToken.None, new SqlParameter("@du", du));
@@ -122,7 +120,7 @@ internal static class Calibrage
             {
                 await using var cn = new SqlConnection(cs);
                 await cn.OpenAsync(ct);
-                var dossier = await DossierDca.LireAsync(cn, d.Flux, ct, schema == "dbo" ? SchemaDca.RigV2 : SchemaDca.V3);
+                var dossier = await DossierDca.LireAsync(cn, d.Flux, ct, SchemaDca.RigV2);
                 if (dossier is null) return;
                 var lues = await new LecturePdf(pieces, options, (_, _) => Task.FromResult(dossier.Flux.Fichiers)).LireAsync(d.Flux, ct);
                 if (lues.Introuvables is not null) return;

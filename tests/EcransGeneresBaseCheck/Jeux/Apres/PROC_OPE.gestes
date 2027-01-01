@@ -149,7 +149,7 @@ valeur: Tribunal digital › Réponse = Refuser
 valeur: Tribunal digital › Motif du rejet = Pièces manquantes
 resultat: fait
 contient: Requête du tribunal digital D2614020003 refusée dans la base du greffe, sans instance
-controle: SELECT CONCAT(Etat, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', DTDCREFO_TYPE_REJET, '|', DTDCREFO_MOTIF_REJET, '|', ISNULL(CAST(DTDCREFO_ID_INSTN AS varchar(10)), 'sans'), '|', (SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_AFFRE = IdAffaire)) FROM rcs.DemandeLiee JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ON DTDCREFO_ID_DMND = Id WHERE Id = 1402003 => O|R|REFUS_GREFFE|Pièces manquantes|sans|0
+controle: SELECT CONCAT(Etat, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', DTDCREFO_TYPE_REJET, '|', DTDCREFO_MOTIF_REJET, '|', ISNULL(CAST(DTDCREFO_ID_INSTN AS varchar(10)), 'sans'), '|', (SELECT COUNT(*) FROM jeu.InstanceV2 WHERE INSTN_ID_AFFRE = IdAffaire)) FROM rcs.DemandeLiee JOIN jeu.DepotTribunalDigitalV2 ON DTDCREFO_ID_DMND = Id WHERE Id = 1402003 => O|R|REFUS_GREFFE|Pièces manquantes|sans|0
 controle: SELECT STRING_AGG(CodeArticle, ',') FROM fac.LigneFacture WHERE NumeroDemande = 'D2614020003' => 18-OPREQREFUS
 ---
 # 12. Déjà traitée : elle ne se reprend pas. Jumeau : bloc 13 (l'autre requête).
@@ -170,7 +170,7 @@ valeur: Demandeur › Désignation = OPE DIGITALE
 valeur: Facturation › Mode de facturation = Ne pas facturer
 resultat: fait
 contient: requête du tribunal digital D2614020004 acceptée
-controle: SELECT CONCAT(Etat, '|', CodeFonction, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', INSTN_DEMAT_ORIGINE, '|', IIF(DTDCREFO_ID_INSTN = INSTN_ID_INSTN, 1, 0), '|', INSTN_NOM_COURANT) FROM rcs.DemandeLiee JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ON DTDCREFO_ID_DMND = Id JOIN jeu.InstanceV2 ON INSTN_ID_AFFRE = IdAffaire WHERE Id = 1402004 => V|OPE_TRIDIG|A|TRIDIG|1|OPE DIGITALE
+controle: SELECT CONCAT(Etat, '|', CodeFonction, '|', DTDCREFO_ETAT_TRAITEMENT_RIG, '|', INSTN_DEMAT_ORIGINE, '|', IIF(DTDCREFO_ID_INSTN = INSTN_ID_INSTN, 1, 0), '|', INSTN_NOM_COURANT) FROM rcs.DemandeLiee JOIN jeu.DepotTribunalDigitalV2 ON DTDCREFO_ID_DMND = Id JOIN jeu.InstanceV2 ON INSTN_ID_AFFRE = IdAffaire WHERE Id = 1402004 => V|OPE_TRIDIG|A|TRIDIG|1|OPE DIGITALE
 ---
 # 20. RÉCLAMER sans motif (ETP_RECLAM_REFUS.cs:443). Jumeau : bloc 21.
 geste: Creer

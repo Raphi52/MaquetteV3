@@ -132,7 +132,7 @@ internal static class LiassesRegent
                     h.EstForain forain, h.EstCessationDeces deces, h.DateFinEmploi finEmploi, h.IdAdresseDomicile domicile, cv.CodePartenaire civilite, pn.CodeNfeaiEmission nomPays,
                     ISNULL((SELECT TOP (1) x.CodeGreffePourAdresse FROM ref.InformationGreffe x ORDER BY x.Id), @g) greffeAdresse,
                     (SELECT x.CodePartenaire FROM edi.EquivalenceCode x WHERE x.Partenaire = 'NfeaiEmission' AND x.Liste = 'ref.Greffe' AND x.CodeGreffe = @g) emetteur,
-                    (SELECT COUNT(*) FROM rcs.DemandeLiee q JOIN v2.DEMAT_LIASSE_CFE l ON l.DMTLCF_ID_DMND = q.Id WHERE q.IdAction = a.Id AND q.CodeFonction = a.CodeProcessus) demat,
+                    (SELECT COUNT(*) FROM rcs.DemandeLiee q JOIN edi.LiasseRecue l ON l.IdDemande = q.Id WHERE q.IdAction = a.Id AND q.CodeFonction = a.CodeProcessus) demat,
                     (SELECT TOP (1) t.ActiviteDeclaree FROM rcs.Activite t WHERE t.IdDossier = d.Id AND t.Niveau = 'Inscrit' ORDER BY t.Id) activite
                 FROM rcs.Action a JOIN rcs.Dossier d ON d.Id = a.IdDossier JOIN rcs.PassageCfe p ON p.Id = a.IdPassageCfe
                 LEFT JOIN rcs.InscritMoral m ON m.IdDossier = d.Id LEFT JOIN edi.EquivalenceCode fj ON fj.Partenaire = 'NfeaiEmission' AND fj.Liste = 'ref.FormeJuridique' AND fj.CodeGreffe = m.FormeJuridique

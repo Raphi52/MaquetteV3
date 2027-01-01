@@ -10,7 +10,7 @@ namespace ParcoursCompletCheck;
 /// :125-126) et un évènement sans document indexé (« Document non numérisé », :103-106), rien d'écrit ni de journal. Lot 10 du plan
 /// « RIG v3 complet, mesuré par le banc du parcours complet » (28/11/2026).
 ///
-/// LE JEU : DEMAT_ETAT (absente : 500 au 28/11) créée si absente et ses états 2, 3, 4, 8 (libellés de RIG_DEV) ; les colonnes de DEMAT_CFEC
+/// LE JEU : les colonnes de DEMAT_CFEC
 /// que la lecture et le geste lisent (le banc n'en a que deux), aux types de RIG_DEV (RigDatabase\dbo\Tables\DEMAT_CFEC.sql, nullables :
 /// la table a déjà des lignes) ; VGIDX_ID_EVNPR de VIDIGED_INDEX ; deux évènements 4000001 et 4000002 (d'une instance 4000001 absente : aucun écran
 /// judiciaire ne les liste), un index GED du premier (sans entité : la GED judiciaire ne le liste pas), et trois dépôts 4000001 (8, le
@@ -23,9 +23,6 @@ public sealed class SondeCoffreFort : ISondeEcran
     public string Code => "PROC_COFFRE_FORT";
 
     public string? Jeu => $"""
-        IF OBJECT_ID('v2.DEMAT_ETAT') IS NULL
-            CREATE TABLE v2.DEMAT_ETAT (R_DEMATETAT_VALEUR varchar(2) NOT NULL PRIMARY KEY, R_DEMATETAT_LIBELLE_ECRAN varchar(35) NOT NULL,
-                R_DEMATETAT_SYNONYME varchar(2) NOT NULL, R_DEMATETAT_UTILISABLE_SAISIE bit NOT NULL, R_DEMATETAT_DEVELOPPE_EDIT varchar(200) NOT NULL);
         IF OBJECT_ID('v2.DEMAT_CFEC') IS NULL CREATE TABLE v2.DEMAT_CFEC (CFEC_ID_CFEC int NOT NULL PRIMARY KEY);
         IF COL_LENGTH('v2.DEMAT_CFEC', 'CFEC_DATE_CREATION') IS NULL ALTER TABLE v2.DEMAT_CFEC ADD CFEC_DATE_CREATION datetime NULL;
         IF COL_LENGTH('v2.DEMAT_CFEC', 'CFEC_DATE_TRAITEMENT_RIG') IS NULL ALTER TABLE v2.DEMAT_CFEC ADD CFEC_DATE_TRAITEMENT_RIG datetime NULL;
@@ -56,13 +53,6 @@ public sealed class SondeCoffreFort : ISondeEcran
         IF COL_LENGTH('v2.VIDIGED_INDEX', 'VGIDX_ID_EVNPR') IS NULL ALTER TABLE v2.VIDIGED_INDEX ADD VGIDX_ID_EVNPR int NULL;
         -- Lot 16 : le compte rendu de la transmission, dans la file des editions (EcritureCoffreFort.cs) -- type de RIG_DEV (varchar(max)).
         EXEC sp_executesql N'
-        INSERT INTO v2.DEMAT_ETAT (R_DEMATETAT_VALEUR, R_DEMATETAT_LIBELLE_ECRAN, R_DEMATETAT_SYNONYME, R_DEMATETAT_UTILISABLE_SAISIE, R_DEMATETAT_DEVELOPPE_EDIT)
-        SELECT e.v, e.l, e.v, 1, e.d FROM (VALUES
-            (''2'', ''Traité par le greffe'', ''Le fichier a été traité par le greffe''),
-            (''3'', ''Envoyé à Extelia'', ''La réponse a été générée et envoyée à Extelia''),
-            (''4'', ''Validé par Extelia'', ''La réponse a été validée par Extelia (état final)''),
-            (''8'', ''Erreur d''''envoi à Extelia'', ''La génération de la réponse a échouée.'')) AS e (v, l, d)
-        WHERE NOT EXISTS (SELECT 1 FROM v2.DEMAT_ETAT AS x WHERE x.R_DEMATETAT_VALEUR = e.v);
         INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES (4000001, ''2026J00401'', ''SONDE COFFRE-FORT'');
         INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_CODE_EVE_PRO, EVNPR_DATE) VALUES (4000001, 4000001, ''L10EP'', DATEADD(day, -10, @aujourdhui)),
             (4000002, 4000001, ''L10EP'', DATEADD(day, -10, @aujourdhui));

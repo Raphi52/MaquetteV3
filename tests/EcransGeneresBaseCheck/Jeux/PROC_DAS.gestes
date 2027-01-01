@@ -267,7 +267,7 @@ message: Dépôt 2026000004 enregistré dans la base du greffe pour DAS GAMMA SA
 controle: SELECT CONCAT(d.Etat, '|', CONVERT(int, d.EstEnCours), '|', CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'affaire' END, '|', CONVERT(varchar(8), a.DateArrivee, 112), '|', a.EtatAction, '|', CASE WHEN a.IdDepot IS NULL THEN 'sans depot' ELSE 'depot' END, '|', CONVERT(int, d.EstFacturee)) FROM rcs.DemandeLiee AS d JOIN rcs.Action AS a ON a.Id = d.IdAction WHERE d.Id = 1517101 => V|0|affaire|20251218|2|depot|1
 controle: SELECT STRING_AGG(ar.CodeArticle, ',') WITHIN GROUP (ORDER BY ar.Id) FROM fac.Facture AS f JOIN fac.LigneFacture AS ar ON ar.NumeroFacture = f.NumeroFacture WHERE f.NumeroDemande = 'D1517101001' => 801
 controle: SELECT STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', ISNULL(e.DMNED_LOT, '-'), ':', CONVERT(int, e.DMNED_IMPRESSION)), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = 1517101 => LOT2_ENVOI_FORMA_RCS:AMIDCA:0 ; FACT_3_IMP:AMIDCA:0 ; LOT2_CDAS_CERTIF_DEP:AMIDCA:1 ; CDAS_2_IMP:-:1 ; KBIS17:-:0
-controle: SELECT CONCAT(x.DMTDAS_ETAT_TRAITEMENT, '|', x.DMTDAS_CODE_EMETTEUR) FROM v2.DEMAT_DAS AS x WHERE x.DMTDAS_ID_DMTDAS = 1517201 => 1|J0001
+controle: SELECT CONCAT(x.DMTDAS_ETAT_TRAITEMENT, '|', x.DMTDAS_CODE_EMETTEUR) FROM jeu.ActesRecusV2 AS x WHERE x.DMTDAS_ID_DMTDAS = 1517201 => 1|J0001
 controle: SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'DAS' AND NumeroIndicatif = '2001B15102' AND Id <> 1517101 AND IdAction = (SELECT IdAction FROM rcs.DemandeLiee WHERE Id = 1517101) => 0
 ---
 # 17. LA REPONSE A UNE RECLAMATION sans date de reception : « Réclamation ou refus › Date de réception » en rouge (ETP_RECLAM_REFUS.cs:290-303).

@@ -5,7 +5,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 // LE MODELE DE L'ANALYSE DES DEPOTS DE COMPTES ANNUELS DEMATERIALISES (DCA). Lot 1 du plan-d1e0a60a, cadrage : docs/analyse-dca/cadrage.md.
 //
 // Une analyse est une suite de CONTROLES ; chacun rend un VERDICT (Conforme, Non conforme, Je ne sais pas, Sans objet) et sa PREUVE :
-// la valeur trouvee, la valeur attendue, et d'ou chacune vient -- un champ de la base (« v2.DEMAT_DCA.DMTDCA_CODE_IDENTIFIANT ») ou une
+// la valeur trouvee, la valeur attendue, et d'ou chacune vient -- un champ de la base (« edi.ComptesRecus.Siren ») ou une
 // piece, sa page et la phrase recopiee. Jamais de silence : un controle qui ne peut pas trancher rend « Je ne sais pas » et sa raison ;
 // une analyse qui ne peut pas tourner rend l'etat « Impossible » et sa raison.
 //
@@ -47,7 +47,7 @@ public enum Synthese
 }
 
 /// <summary>
-/// D'ou vient une valeur : un CHAMP de la base ou du flux (son nom complet, ex. « v2.DEMAT_DCA.DMTDCA_CODE_IDENTIFIANT (flux 89220) »),
+/// D'ou vient une valeur : un CHAMP de la base ou du flux (son nom complet, ex. « edi.ComptesRecus.Siren (flux 89220) »),
 /// ou une PIECE, sa PAGE (1 = la premiere) et la PHRASE recopiee de cette page. L'un ou l'autre, jamais vide. <see cref="Lecture"/> : comment
 /// la page a ete lue quand ce n'est pas sa couche texte -- « lue par reconnaissance de texte (confiance 91 %) » pour une page scannee
 /// (PagePiece.Reconnaissance, OcrPages.cs) : le greffier sait que la phrase vient d'une lecture d'image.
@@ -82,7 +82,7 @@ public sealed record ResultatControle(string Id, string Libelle, string Theme, V
                                       string? MotifReclamation, int Etage);
 
 /// <summary>
-/// L'analyse d'UN flux DEMAT_DCA (v2.DEMAT_DCA.DMTDCA_ID_DMTDCA). <see cref="VersionMoteur"/> : la version des regles qui l'a produite
+/// L'analyse d'UN flux DEMAT_DCA (edi.ComptesRecus.Id). <see cref="VersionMoteur"/> : la version des regles qui l'a produite
 /// (MoteurAnalyse.Version), pour que le banc compare des analyses comparables. <see cref="Raison"/> : celle d'un etat Impossible.
 /// <see cref="Synthese"/> est nulle tant que l'analyse n'est pas finie ; <see cref="TexteReclamation"/> n'existe que pour « A reclamer ».
 /// </summary>

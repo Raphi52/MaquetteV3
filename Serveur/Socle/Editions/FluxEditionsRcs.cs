@@ -283,7 +283,7 @@ internal static partial class FluxEditionsRcs
                    ISNULL(de.NumeroGroupe, ''), ISNULL(de.NomDestinataire, ''),
                    (SELECT x.DateCloture FROM rcs.Action AS a JOIN rcs.Depot AS r ON r.Id = a.IdDepot
                     JOIN rcs.Exercice AS x ON x.Id = r.IdExercice WHERE a.Id = dm.IdAction) AS Cloture,
-                   CASE WHEN dm.CodeFonction = 'DAS' AND EXISTS (SELECT 1 FROM v2.DEMAT_DAS AS das WHERE das.DMTDAS_ID_DMND = dm.Id) THEN 1 ELSE 0 END AS DasDemat
+                   CASE WHEN dm.CodeFonction = 'DAS' AND EXISTS (SELECT 1 FROM edi.ActesRecus AS das WHERE das.IdDemande = dm.Id) THEN 1 ELSE 0 END AS DasDemat
             FROM edi.Edition AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.IdDemande
             LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.CodeMaquette
             WHERE de.IdDemande = @d OR dm.IdDemandeMere = @d

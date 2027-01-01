@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// <summary>
 /// La réponse JSON de l'INPI devient le XML que RIG v2 en tirait (lot 15 du plan-9ec7f16d) : AmiJson.DeserializeJson (DataContractJsonSerializer,
 /// apostrophes typographiques redressées) puis AmiSerialisation.SerializeObjetToString. Ce XML est celui des zips reçus et des colonnes
-/// DMTLCF_XMLT, DMTDAS_XML_TECHNIQUE et DMTDCA_XMLT : comparé sur de vraies réponses gardées par RIG v2 (tests/EchangesCheck/InpiConnecteur.cs).
+/// Technique, Technique et Technique : comparé sur de vraies réponses gardées par RIG v2 (tests/EchangesCheck/InpiConnecteur.cs).
 /// </summary>
 public static partial class InpiConversion
 {

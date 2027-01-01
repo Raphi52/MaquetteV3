@@ -3,12 +3,6 @@
 --   2. les lignes. « compte N » : la ligne que compte l'alerte N ; les autres ne s'en ecartent que par ce que dit leur commentaire.
 
 -- ============================================================ 1. LES TABLES
-CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ORIGINE varchar(16) NULL, DMTLCF_NUM_LIAISON_EMETTEUR varchar(14) NULL, DMTLCF_ID_DMND_PJ int NULL);
-CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_CODE_EMETTEUR varchar(20) NOT NULL);
-CREATE TABLE v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMTLCF int NULL, DMCOPJ_ID_DMTDAS int NULL, DMCOPJ_GUID_GED_RIG uniqueidentifier NULL);
-CREATE TABLE v2.DEMAT_MAJFO (MAJFO_ID_DMND int NULL, MAJFO_ID_DMTLCF int NULL, MAJFO_ID_DMTDAS int NULL, MAJFO_SENS varchar(1) NOT NULL, MAJFO_DATE_CREATION datetime NOT NULL);
-CREATE TABLE v2.DEMAT_MAJFO_DCA (MAJFO_ID_DMND int NULL, MAJFO_SENS varchar(1) NOT NULL, MAJFO_DATE_CREATION datetime NOT NULL);
-CREATE TABLE v2.DEMAT_NOTIF (DMTNTF_ID_DMND int NULL);
 
 -- ============================================================ 2. LES LIGNES
 DECLARE @j date = CONVERT(date, GETDATE()), @g uniqueidentifier = NEWID();
@@ -63,6 +57,7 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, IdTypeDemande, Etat, CodeFonction, N
     (51, 'D51', NULL, 'N', 'ALERTREG', NULL), -- compte 33, une fois pour ses deux dernieres lignes ; compte 251
     (52, 'D52', NULL, 'N', 'ALERTMIX', NULL), -- compte 33 : registre et tribunal
     (53, 'D53', NULL, 'N', 'ALERTREG', NULL), -- compte 33 : finie la veille du quinzieme jour, une minute avant minuit
+    (99, 'D99', NULL, 'V', NULL, NULL),       -- celle dont la liasse 32 est une piece
     (54, 'D54', NULL, 'N', 'ALERTREG', NULL), -- compte 33 : sa ligne pas encore finie n'efface pas la precedente
     (55, 'D55', NULL, 'N', 'ALERTREG', NULL), -- finie il y a quinze jours, pas plus
     (56, 'D56', NULL, 'N', 'ALERTREG', NULL), -- reprise depuis : sa DERNIERE ligne est d'hier
@@ -78,24 +73,25 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, IdTypeDemande, Etat, CodeFonction, N
     (66, 'D66', NULL, 'W', NULL, NULL),       -- payee, sans traitement
     (67, 'D67', NULL, 'W', 'ALERTREG', NULL), -- paiement refuse
     (68, 'D68', NULL, 'V', 'ALERTREG', NULL); -- payee, deja validee
-INSERT INTO v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF, DMTLCF_ID_DMND, DMTLCF_ORIGINE, DMTLCF_NUM_LIAISON_EMETTEUR, DMTLCF_ID_DMND_PJ) VALUES
+INSERT INTO jeu.LiasseRecueV2 (DMTLCF_ID_DMTLCF, DMTLCF_ID_DMND, DMTLCF_ORIGINE, DMTLCF_NUM_LIAISON_EMETTEUR, DMTLCF_ID_DMND_PJ) VALUES
     (1, 1, 'ARRIVEE', NULL, NULL), (2, 2, 'ARRIVEE', NULL, NULL), (3, 3, 'ARRIVEE', NULL, NULL), (4, 4, 'ARRIVEE', NULL, NULL), (5, 5, 'ARRIVEE', NULL, NULL), (6, 6, 'ARRIVEE', NULL, NULL),
     (7, 7, 'ARRIVEE', NULL, NULL), (10, 10, 'ARRIVEE', NULL, NULL), (11, 11, 'ARRIVEE', NULL, NULL),
     (20, 20, NULL, 'J1', NULL), (120, 20, NULL, 'J2', NULL), (21, 21, NULL, 'X1', NULL), (22, 22, NULL, 'J3', NULL),
     (30, 30, NULL, 'J4', NULL), (31, 31, NULL, 'J5', NULL), (32, 32, NULL, 'J6', 99), (33, 33, NULL, 'J7', NULL);
-INSERT INTO v2.DEMAT_DAS (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND, DMTDAS_CODE_EMETTEUR) VALUES (8, 8, 'ARRIVEE'), (9, 9, 'ARRIVEE'), (23, 23, 'J0001'), (24, 24, 'J0001'), (25, 25, 'J0001'),
+INSERT INTO jeu.ActesRecusV2 (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND, DMTDAS_CODE_EMETTEUR) VALUES (8, 8, 'ARRIVEE'), (9, 9, 'ARRIVEE'), (23, 23, 'J0001'), (24, 24, 'J0001'), (25, 25, 'J0001'),
     (26, 26, 'AUTRE'), (27, 27, 'J0001'), (34, 34, 'AUTRE'), (35, 35, 'AUTRE');
-INSERT INTO v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMTLCF, DMCOPJ_ID_DMTDAS, DMCOPJ_GUID_GED_RIG) VALUES (2, NULL, @g), (5, NULL, @g), (5, NULL, NEWID()), (6, NULL, @g), (7, NULL, NULL), (10, NULL, @g), (11, NULL, @g), (NULL, 8, @g), (NULL, 9, @g);
+INSERT INTO jeu.PieceDepotV2 (DMCOPJ_ID_DMTLCF, DMCOPJ_ID_DMTDAS, DMCOPJ_GUID_GED_RIG) VALUES (2, NULL, @g), (5, NULL, @g), (5, NULL, NEWID()), (6, NULL, @g), (7, NULL, NULL), (10, NULL, @g), (11, NULL, @g), (NULL, 8, @g), (NULL, 9, @g);
 SET IDENTITY_INSERT rcs.Reclamation ON;
 INSERT INTO rcs.Reclamation (Id, IdDemande, TypeReclamation) SELECT value, value, 'RINFO' FROM STRING_SPLIT('10 11 30 31 32 34 35 36 37', ' ');
 SET IDENTITY_INSERT rcs.Reclamation OFF;
 INSERT INTO rcs.ReclamationSuite (IdReclamation, TraiteeLe, RecueLe) VALUES (10, '20260110', '20260115'), (11, '20260110', NULL),
     (30, '20260110', NULL), (31, '20260110', NULL), (31, '20260120', NULL), (32, '20260110', NULL), (34, '20260110', NULL), (35, '20260110', NULL), (36, '20260110', NULL), (37, '20260110', NULL);
 INSERT INTO rcs.ReclamationMotif (IdReclamation, Ordre, Motif, EstLeve) VALUES (10, 1, '9LIB', 0), (10, 2, '9LIB', 0), (10, 3, '9LIB', 1), (11, 1, '9LIB', 0);
-INSERT INTO v2.DEMAT_MAJFO (MAJFO_ID_DMND, MAJFO_ID_DMTLCF, MAJFO_ID_DMTDAS, MAJFO_SENS, MAJFO_DATE_CREATION) VALUES
+INSERT INTO jeu.MessageFormaliteV2 (MAJFO_ID_DMND, MAJFO_ID_DMTLCF, MAJFO_ID_DMTDAS, MAJFO_SENS, MAJFO_DATE_CREATION) VALUES
     (30, 30, NULL, 'E', '20260112'), (31, 31, NULL, 'E', '20260112'), (32, 32, NULL, 'E', '20260112'), (33, 33, NULL, 'E', '20260112'), (34, NULL, 34, 'E', '20260112'), (35, NULL, 35, 'S', '20260112');
-INSERT INTO v2.DEMAT_MAJFO_DCA (MAJFO_ID_DMND, MAJFO_SENS, MAJFO_DATE_CREATION) VALUES (36, 'E', '20260112'), (37, 'E', '20260108');
-INSERT INTO v2.DEMAT_NOTIF (DMTNTF_ID_DMND) VALUES (40), (41), (42);
+INSERT INTO jeu.ComptesRecusV2 (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND) VALUES (36, 36), (37, 37);
+INSERT INTO jeu.MessageComptesV2 (MAJFO_ID_DMND, MAJFO_ID_DMTDCA, MAJFO_SENS, MAJFO_DATE_CREATION) VALUES (36, 36, 'E', '20260112'), (37, 37, 'E', '20260108');
+INSERT INTO jeu.NotificationRecueV2 (DMTNTF_ID_DMND) VALUES (40), (41), (42);
 INSERT INTO edi.NotificationBris (IdDemande, Etat, RecueLe) VALUES (43, 'Recue', '20260110'), (44, 'Traitee', '20260110');
 INSERT INTO jeu.NotificationRegistreV2 (NTFXML_ID_NTFXML, NTFXML_TYPE_NOTIFICATION, NTFXML_CODE_GREFFE, NTFXML_ETAT_TRAITMENT) VALUES (1, 'TSS', '3801', '5'), (2, 'TSS', '3801', '8'), (3, 'TSS', '3801', '9'), (4, 'TSS', '3801', '3'), (5, 'TSS', '3801', NULL);   -- compte 63 : les trois premieres
 INSERT INTO rcs.DeclarationRbe (IdDemande) VALUES (45), (45), (47);

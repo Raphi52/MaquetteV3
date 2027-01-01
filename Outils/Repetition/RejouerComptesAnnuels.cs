@@ -91,7 +91,7 @@ internal static partial class RejouerFormalite
                 UPDATE rcs.Demande SET IdClient = NULL, ReferenceClient = NULL, AttentionClient = NULL WHERE Id = @d AND @etat <> 'I' AND CodeFonction = 'DCADEMAT';
                 DELETE FROM fac.FraisAFacturer WHERE IdDemande = @d;
                 UPDATE rcs.Reclamation SET IdDemande = @autre WHERE IdDemande = @d;
-                UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = NULL WHERE DMTDCA_ID_DMND = @d;
+                UPDATE edi.ComptesRecus SET EtatArchivage = NULL WHERE IdDemande = @d;
                 UPDATE rcs.Demande SET Etat = @etat, CreeLe = @cree, Numeros = NULL, EstFacturee = 0, ValideeLe = NULL, ModifieeLe = NULL,
                        Parametre = NULL, IdClientExpedition = NULL, NomAgent = CASE WHEN CodeFonction = 'DCADEMAT' THEN 'AMISERVICE' ELSE NomAgent END WHERE Id = @d;
                 DELETE FROM rcs.DemandeObjet WHERE IdDemande = @d AND Nature = 'Action' AND Role = 'Principal';

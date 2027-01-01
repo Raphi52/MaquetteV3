@@ -614,11 +614,11 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
     internal static async Task<Notif?> NotificationAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT DMTNTF_ID_DMTNTF, DMTNTF_TYPE_NOTIF, DMTNTF_SIREN, DMTNTF_REFERENCE_FORMALITE FROM v2.DEMAT_NOTIF
-            WHERE DMTNTF_ID_DMTNTF = @n AND DMTNTF_ETAT_TRAITEMENT = '1' AND DMTNTF_ID_DMND IS NULL
+            SELECT Id, Type, Siren, NumeroFormalite FROM edi.NotificationRecue
+            WHERE Id = @n AND Etat = '1' AND IdDemande IS NULL
             """, ct, new SqlParameter("@n", id));
         return await r.ReadAsync(ct)
-            ? new Notif(id, FormeLigne.Texte(r, "DMTNTF_TYPE_NOTIF").Trim(), FormeLigne.Texte(r, "DMTNTF_SIREN").Trim(), FormeLigne.Texte(r, "DMTNTF_REFERENCE_FORMALITE").Trim())
+            ? new Notif(id, FormeLigne.Texte(r, "Type").Trim(), FormeLigne.Texte(r, "Siren").Trim(), FormeLigne.Texte(r, "NumeroFormalite").Trim())
             : null;
     }
 
@@ -626,9 +626,9 @@ internal sealed class EcrivainNouvellesProcedures : IEcrivainEcran
     /// d'un rejet.</summary>
     internal static Task TraiterNotificationAsync(GesteEnCours geste, Notif n, int idDemande, string? motif, CancellationToken ct)
         => geste.EcrireAsync("""
-            UPDATE v2.DEMAT_NOTIF SET DMTNTF_ETAT_TRAITEMENT = '2', DMTNTF_DATE_TRAITEMENT_RIG = @maintenant, DMTNTF_ID_DMND = @d,
-                   DMTNTF_MOTIF_REJET = COALESCE(@motif, DMTNTF_MOTIF_REJET)
-            WHERE DMTNTF_ID_DMTNTF = @n
+            UPDATE edi.NotificationRecue SET Etat = '2', TraiteLe = @maintenant, IdDemande = @d,
+                   MotifRejet = COALESCE(@motif, MotifRejet)
+            WHERE Id = @n
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@d", idDemande),
             new SqlParameter("@motif", (object?)motif ?? DBNull.Value), new SqlParameter("@n", n.Id));
 

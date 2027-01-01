@@ -37,7 +37,7 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = ''OPE_LISTE_CODE_AFFAIRE_FACT_MANUELLE'')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (''OPE_LISTE_CODE_AFFAIRE_FACT_MANUELLE'', N''Codes facturés à la main (banc)'', ''OPM2'');
-INSERT INTO v2.DEMAT_TRIBUNAL_DIGITAL_CREFO (DTDCREFO_ID_DTDCREFO, DTDCREFO_DATE_CREATION, DTDCREFO_ETAT_DEMAT, DTDCREFO_ETAT_TRAITEMENT_RIG, DTDCREFO_TYPE_FORMALITE, DTDCREFO_NUM_CREFO, DTDCREFO_ID_DMND) VALUES
+INSERT INTO jeu.DepotTribunalDigitalV2 (DTDCREFO_ID_DTDCREFO, DTDCREFO_DATE_CREATION, DTDCREFO_ETAT_DEMAT, DTDCREFO_ETAT_TRAITEMENT_RIG, DTDCREFO_TYPE_FORMALITE, DTDCREFO_NUM_CREFO, DTDCREFO_ID_DMND) VALUES
     (1402951, ''20260304'', ''1'', NULL, ''TD_RQT_PRESIDENT'', ''26001402951'', 1402003), (1402952, ''20260305'', ''1'', NULL, ''TD_RQT_PRESIDENT'', ''26001402952'', 1402004);';
 -- LOT 34 (24/12/2026), blocs 24 à 29 : trois avocats SANS ABRÉGÉ, comme RIG v2 en choisit dans sa liste (35 de 200 ordonnances facturées de RIG_DEV) : deux homonymes (1402601,
 -- 1402602) et une seule de son nom (1402603, avec son courriel) ; un client et son courriel ; un code affaire aux vrais événements NOP et OPPIECES, chacun avec sa pièce.

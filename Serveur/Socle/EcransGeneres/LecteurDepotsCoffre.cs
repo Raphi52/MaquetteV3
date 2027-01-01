@@ -14,24 +14,24 @@ public sealed class LecteurDepotsCoffre : ILecteurEcran
     public string Procedure => "PROC_DCOFFRE";
 
     private const string Requete = """
-        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, f.CFECAJ_NUMERO_AFF, f.CFECAJ_NOM_DEPOSANT, f.CFECAJ_DATE_DEPOT, f.CFECAJ_DATE_TRAITEMENT_RIG,
-               t.CFECAJTD_LIBELLE_ECRAN, t.CFECAJTD_CODE_EVE_PRO, COUNT(*) OVER () AS Total
+        SELECT TOP (@plafond) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE, d.CreeLe AS DMND_DATE_CREATION, f.NumeroAffaire, f.NomDeposant, f.DeposeLe, f.TraiteLe,
+               t.Libelle, t.TypeEvenement, COUNT(*) OVER () AS Total
         FROM rcs.Demande AS d
-        CROSS APPLY (SELECT TOP (1) x.* FROM v2.DEMAT_CFEC_AJMJ AS x WHERE x.CFECAJ_ID_DMND = d.Id ORDER BY x.CFECAJ_ID_CFECAJ) AS f
-        LEFT JOIN v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT AS t ON t.CFECAJTD_VALEUR = f.CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT
+        CROSS APPLY (SELECT TOP (1) x.* FROM edi.DepotMandataire AS x WHERE x.IdDemande = d.Id ORDER BY x.Id) AS f
+        LEFT JOIN edi.TypeDepotMandataire AS t ON t.Code = f.TypeDepot
         WHERE d.CodeFonction = 'DCOFFRE' AND d.Etat IN ('Q', 'V', 'O')
         ORDER BY CASE d.Etat WHEN 'Q' THEN 0 ELSE 1 END, CASE d.Etat WHEN 'Q' THEN d.CreeLe END, d.CreeLe DESC, d.Id
         """;
 
-    /// <summary>Le document recu : la piece numerisee de sa fiche (CFECAJ_GUID_VIDIGED, DematCfecAjmj.FichierPdf) ; null si la demande n'en a pas, ou si la GED de la base V3 ne l'a pas.</summary>
+    /// <summary>Le document recu : la piece numerisee de sa fiche (GuidPiece, DematCfecAjmj.FichierPdf) ; null si la demande n'en a pas, ou si la GED de la base V3 ne l'a pas.</summary>
     public static async Task<DocumentEdition?> DocumentAsync(SqlConnection baseGreffe, string demande, CancellationToken ct)
     {
         string piece;
         await using (var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT TOP (1) f.CFECAJ_GUID_VIDIGED FROM v2.DEMAT_CFEC_AJMJ AS f JOIN rcs.Demande AS d ON d.Id = f.CFECAJ_ID_DMND
-            WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DCOFFRE' ORDER BY f.CFECAJ_ID_CFECAJ
+            SELECT TOP (1) f.GuidPiece FROM edi.DepotMandataire AS f JOIN rcs.Demande AS d ON d.Id = f.IdDemande
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DCOFFRE' ORDER BY f.Id
             """, ct, new SqlParameter("@n", demande)))
-            piece = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "CFECAJ_GUID_VIDIGED") : "";
+            piece = await r.ReadAsync(ct) ? FormeLigne.Texte(r, "GuidPiece") : "";
         return Guid.TryParse(piece, out var guid) ? await PiecesNumerisees.DocumentAsync(baseGreffe, guid, ct) : null;
     }
 
@@ -43,13 +43,13 @@ public sealed class LecteurDepotsCoffre : ILecteurEcran
             {
                 "V" => ("Traités", "Validee", new[] { 0, 1, 3 }), "O" => ("Traités", "Rejetee", new[] { 0 }), _ => ("À traiter", "AFaire", Array.Empty<int>()),
             };
-            var affaire = EcrivainDepotsCoffre.NumeroPc(T("CFECAJ_NUMERO_AFF"));
+            var affaire = EcrivainDepotsCoffre.NumeroPc(T("NumeroAffaire"));
             var saisies = new Dictionary<string, string> { [GesteEcran.Cle(DepotsPcV2.EtapeDocument, EcrivainDepotsCoffre.ChampDemande)] = T("DMND_NUM_DEMANDE") };
             if (affaire.Length > 0) saisies[GesteEcran.Cle(EcrivainDepotsEvenementPc.EtapeProcedure, EcrivainDepotsEvenementPc.ChampNumero)] = affaire;
-            if (T("CFECAJTD_CODE_EVE_PRO") is { Length: > 0 } code) saisies[GesteEcran.Cle(EcrivainDepotsEvenementPc.EtapeEvenement, EcrivainDepotsEvenementPc.ChampCode)] = code;
-            if (FormeLigne.DateDe(r, "CFECAJ_DATE_DEPOT") is { } depot) saisies[GesteEcran.Cle(DepotsPcV2.EtapeDocument, EcrivainDepotsCoffre.ChampDateDepot)] = depot.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (T("TypeEvenement") is { Length: > 0 } code) saisies[GesteEcran.Cle(EcrivainDepotsEvenementPc.EtapeEvenement, EcrivainDepotsEvenementPc.ChampCode)] = code;
+            if (FormeLigne.DateDe(r, "DeposeLe") is { } depot) saisies[GesteEcran.Cle(DepotsPcV2.EtapeDocument, EcrivainDepotsCoffre.ChampDateDepot)] = depot.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             return new LigneLue(T("DMND_NOM") is { Length: > 0 } nom ? nom : $"Demande {T("DMND_NUM_DEMANDE")}",
-                FormeLigne.Joindre($"Demande {T("DMND_NUM_DEMANDE")}", affaire.Length > 0 ? $"procédure {affaire}" : null, T("CFECAJTD_LIBELLE_ECRAN"), T("CFECAJ_NOM_DEPOSANT") is { Length: > 0 } d ? $"déposé par {d}" : null,
+                FormeLigne.Joindre($"Demande {T("DMND_NUM_DEMANDE")}", affaire.Length > 0 ? $"procédure {affaire}" : null, T("Libelle"), T("NomDeposant") is { Length: > 0 } d ? $"déposé par {d}" : null,
                     $"reçu le {FormeLigne.Date(FormeLigne.DateDe(r, "DMND_DATE_CREATION"))}", etat switch { "Validee" => "accepté", "Rejetee" => "refusé", _ => null }),
                 groupe, etat, faites) { Id = T("DMND_ID_DMND"), Saisies = etat == "AFaire" ? saisies : new Dictionary<string, string>() };
         }, ct, new SqlParameter("@plafond", plafond));

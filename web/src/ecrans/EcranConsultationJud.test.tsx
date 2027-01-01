@@ -226,7 +226,7 @@ describe('EcranConsultationJud', () => {
   // le serveur ne les calculait pas ; il les rend desormais avec le XML (AnomaliesEnrolement.cs), l'ecran les lit au choix d'une ligne.
   const AnomaliesLues = 'Pas de valeur trouvée pour la nature d\'affaire infogreffe : NC9\r\n'
     + 'La valeur n\'est pas paramétrée sous RIG pour la table CIVILITE et pour ce code XX ( - )'
-  // La base du greffe (lot 6 du plan « RIG v3 100 % fonctionnel ») : le pont rend les enrolements de DEMAT_RPJC_ENR, sans
+  // La base du greffe (lot 6 du plan « RIG v3 100 % fonctionnel ») : le pont rend les enrolements de edi.EnrolementRecu, sans
   // pieces (flux entrant de la base EDI) : l'ecran le dit, il n'affiche ni 0 ni un champ vide. Le XML (RPJCE_FLUX) se lit A LA
   // DEMANDE, par l'id de l'enrolement, comme « Visualiser le XML » de la V2 ; avec lui, les ANOMALIES que le serveur y calcule comme la
   // V2 (lot 17 du plan « RIG v3 complet ») : choisir un enrolement les lit et les montre ; sans XML, le champ dit pourquoi.

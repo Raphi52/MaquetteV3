@@ -107,7 +107,7 @@ internal static partial class BancDemat
         var erreurs = await InpiFormalites.IntegrerAsync(commune, greffe, Greffe, pieces, new DistributeurNumeros(), default);
         if (erreurs.Count > 0) return ["intégration refusée (" + string.Join(" ", erreurs) + ")"];
 
-        var v3 = (await Lignes(cn, $"SELECT l.*, RTRIM(d.DMND_CODE_PROSS) proc_ FROM v2.DEMAT_LIASSE_CFE l JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = l.DMTLCF_ID_DMND WHERE l.DMTLCF_NUM_CREFO = '{req}'")).Single();
+        var v3 = (await Lignes(cn, $"SELECT l.*, RTRIM(d.DMND_CODE_PROSS) proc_ FROM jeu.LiasseRecueV2 l JOIN jeu.DemandeV2 d ON d.DMND_ID_DMND = l.DMTLCF_ID_DMND WHERE l.DMTLCF_NUM_CREFO = '{req}'")).Single();
         var ecarts = new List<string>();
         static string? Net(object? v) => v?.ToString()?.TrimEnd() is { Length: > 0 } t ? t.Replace("\r\n", "\n") : null;
         // DMTLCF_ETAT_TRAITEMENT n'est pas comparé : la copie donne l'état d'après l'archivage, l'intégration pose « 2 » des deux côtés.
@@ -132,7 +132,7 @@ internal static partial class BancDemat
                 if (a.GetValueOrDefault(cle) != c.GetValueOrDefault(cle)) ecarts.Add(cle == "Proc" ? $"Proc {a.GetValueOrDefault(cle)} -> {c.GetValueOrDefault(cle)}" : cle);
         }
         else if ((string)cas["procActuel"]! != (string)v3["proc_"]!) ecarts.Add($"processus {cas["procActuel"]} -> {v3["proc_"]} (sans flux V2)");
-        var deposees = (await Lignes(cn, $"SELECT DMCOPJ_ID_INPI id, DMCOPJ_TYPE_PJ_CREFO genre FROM v2.DEMAT_CREFO_PJ WHERE DMCOPJ_ID_DMTLCF = {v3["DMTLCF_ID_DMTLCF"]} ORDER BY DMCOPJ_INDICE"));
+        var deposees = (await Lignes(cn, $"SELECT DMCOPJ_ID_INPI id, DMCOPJ_TYPE_PJ_CREFO genre FROM jeu.PieceDepotV2 WHERE DMCOPJ_ID_DMTLCF = {v3["DMTLCF_ID_DMTLCF"]} ORDER BY DMCOPJ_INDICE"));
         var genres = pjs.Where(p => p["id"] is not null).DistinctBy(p => Convert.ToInt32(p["id"])).ToDictionary(p => Convert.ToInt32(p["id"]), p => p["genre"]!.ToString()!.Trim());
         if (!deposees.Select(p => Convert.ToInt32(p["id"])).SequenceEqual(attendues) || deposees.Any(p => genres[Convert.ToInt32(p["id"])] != p["genre"]!.ToString()!.Trim())) ecarts.Add("pièces");
         return ecarts;

@@ -9,20 +9,20 @@ using RigV3.Serveur.Socle.EcransMain;
 namespace RigV3.Serveur.Socle.AnalyseDepots;
 
 /// <summary>
-/// CE QUE DIT LA BASE pour UN flux DEMAT_DCA, assemble en LECTURE SEULE : la ligne v2.DEMAT_DCA (ce que le flux declare, ses fichiers,
-/// son JSON INPI DMTDCA_XMLT), sa demande (rcs.Demande), le dossier RCS (rcs.Dossier, rcs.Identite, rcs.InscritMoral et son capital,
+/// CE QUE DIT LA BASE pour UN flux DEMAT_DCA, assemble en LECTURE SEULE : la ligne edi.ComptesRecus (ce que le flux declare, ses fichiers,
+/// son JSON INPI Technique), sa demande (rcs.Demande), le dossier RCS (rcs.Dossier, rcs.Identite, rcs.InscritMoral et son capital,
 /// rcs.Activite), ses dirigeants (rcs.DirigeantNomme) et ses exercices (rcs.Exercice et le dernier depot de chacun, rcs.Depot).
 ///
 /// Les requetes reprennent celles qui lisent deja ces tables, sans en inventer :
 ///   - le flux et sa demande : la jointure de EcrivainComptesAnnuels.DematAsync (EcrivainComptesAnnuels.cs:1055-1070 : rcs.Demande JOIN
-///     v2.DEMAT_DCA ON DMTDCA_ID_DMND = DMND_ID_DMND), ici par l'identifiant du flux ; l'INPI = DMTDCA_DEPOT_EMETTEUR « INPI »
+///     edi.ComptesRecus ON IdDemande = DMND_ID_DMND), ici par l'identifiant du flux ; l'INPI = Emetteur « INPI »
 ///     (DematDCA.IsInpi) ; « m.* » plutot qu'une liste : une colonne absente d'une base de greffe plus ancienne est vide (Rangee) ;
 ///   - le dossier : la requete de LectureDossier.cs (inscrit PM, capital, activite, forme), le dossier par son id, sinon par son numero,
 ///     sinon le DERNIER de ce SIREN (MetierTypeNumeros « Siren=LAST », EcrivainComptesAnnuels.ParSirenAsync) ;
 ///   - les dirigeants : les jointures de LectureExtraitKbis.RequeteDirigeants (dirigeants non supprimes, dans l'ordre de RIG v2) ;
 ///   - les exercices : ceux du geste (EcrivainComptesAnnuels.cs « Les exercices du dossier ») et le dernier depot DCA / DCACO de chacun
 ///     (EcrivainComptesAnnuels.DernierDepotAsync), HORS le depot fait par ce flux lui-meme (DPTRC_ID_DMTDCA) : un flux deja valide ne se
-///     compte pas comme un depot anterieur de son propre exercice ; et HORS les depots dates APRES l'arrivee du flux (DMTDCA_DATE_CREATION,
+///     compte pas comme un depot anterieur de son propre exercice ; et HORS les depots dates APRES l'arrivee du flux (RecuLe,
 ///     lot 8) : un depot posterieur n'en fait pas un doublon -- c'est l'autre qui le serait. Mesure : flux 89201 de RIG_DEV, bloque a tort
 ///     en dca-1.1.0 par un depot du 03/12/2026 que seule la copie V3 de dev porte, un mois apres l'arrivee du flux ;
 ///   - le greffe de la base (lot 10, verification_greffe) : la requete de LectureExtraitKbis.RequeteGreffe (ref.InformationGreffe, le ressort) ; le
@@ -38,7 +38,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 public sealed record DossierDca
 {
     public required FluxDca Flux { get; init; }
-    public FluxInpi Inpi { get; init; } = FluxInpi.Absent("pas de JSON INPI dans le flux (DMTDCA_XMLT vide)");
+    public FluxInpi Inpi { get; init; } = FluxInpi.Absent("pas de JSON INPI dans le flux (Technique vide)");
     public DemandeDca? Demande { get; init; }
     public DossierRcsDca? Dossier { get; init; }
     public IReadOnlyList<DirigeantDca> Dirigeants { get; init; } = [];
@@ -51,7 +51,7 @@ public sealed record DossierDca
     public string? ReglageIllisible { get; init; }
 
     /// <summary>
-    /// La date de cloture du depot et d'ou elle vient : DMTDCA_DATE_CLOTURE si la ligne du flux la porte -- RIG v2 ne la pose que pour les
+    /// La date de cloture du depot et d'ou elle vient : DateCloture si la ligne du flux la porte -- RIG v2 ne la pose que pour les
     /// anciens flux XBRL (EdiDematDCA\DematDCADemande.cs:128), jamais pour un flux INPI ou CREFO (FluxGeneriqueDca._CreerInpiDematDca,
     /// :697-730 ; flux 89220 de la copie de dev : colonne vide) --, sinon le JSON INPI (comptesAnnuels.dateCloture, puis
     /// dateFinExerciceComptable) : le meme repli que RIG v2 (PROC_DCA.cs:1687-1688, « if (dateCloture == null) dateCloture =
@@ -59,17 +59,17 @@ public sealed record DossierDca
     /// </summary>
     public (DateTime? Date, Source Source) Cloture()
     {
-        if (Flux.DateCloture is { } flux) return (flux.Date, Source.DeChamp(ChampFlux("DMTDCA_DATE_CLOTURE")));
+        if (Flux.DateCloture is { } flux) return (flux.Date, Source.DeChamp(ChampFlux("DateCloture")));
         if (Inpi.Lu && Inpi.DateCloture is { } c) return (c.Date, Source.DeChamp(ChampInpi("annualAccount.content.comptesAnnuels.dateCloture")));
         if (Inpi.Lu && Inpi.DateFin is { } f) return (f.Date, Source.DeChamp(ChampInpi("annualAccount.content.comptesAnnuels.dateFinExerciceComptable")));
-        return (null, Source.DeChamp(ChampFlux("DMTDCA_DATE_CLOTURE")));
+        return (null, Source.DeChamp(ChampFlux("DateCloture")));
     }
 
-    /// <summary>Le nom complet d'une colonne du flux, pour une preuve : « v2.DEMAT_DCA.DMTDCA_CODE_IDENTIFIANT (flux 89220) ».</summary>
-    public string ChampFlux(string colonne) => $"v2.DEMAT_DCA.{colonne} (flux {Flux.IdFlux})";
+    /// <summary>Le nom complet d'une colonne du flux, pour une preuve : « edi.ComptesRecus.Siren (flux 89220) ».</summary>
+    public string ChampFlux(string colonne) => $"edi.ComptesRecus.{colonne} (flux {Flux.IdFlux})";
 
     /// <summary>Un champ du JSON INPI du flux, pour une preuve.</summary>
-    public string ChampInpi(string chemin) => $"JSON INPI du flux {Flux.IdFlux} (v2.DEMAT_DCA.DMTDCA_XMLT) : {chemin}";
+    public string ChampInpi(string chemin) => $"JSON INPI du flux {Flux.IdFlux} (edi.ComptesRecus.Technique) : {chemin}";
 
     /// <summary>Un champ du dossier RCS, pour une preuve : « rcs.InscritMoral.DateExpiration (dossier 2019B00123) ».</summary>
     public string ChampDossier(string champ) => $"{champ} (dossier {Dossier?.NumeroGestion ?? "introuvable"})";
@@ -80,8 +80,8 @@ public sealed record DossierDca
 
     private const string RequeteFlux = """
         SELECT m.*, d.Id AS DMND_ID_DMND, d.CodeFonction AS DMND_CODE_PROSS, d.Etat AS DMND_ETAT_DEMANDE, d.IdDossier AS DMND_ID_DSRCS, d.Nom AS DMND_NOM, d.NumeroDemande AS DMND_NUM_DEMANDE
-        FROM v2.DEMAT_DCA AS m LEFT JOIN rcs.DemandeLiee AS d ON d.Id = m.DMTDCA_ID_DMND
-        WHERE m.DMTDCA_ID_DMTDCA = @flux
+        FROM edi.ComptesRecus AS m LEFT JOIN rcs.DemandeLiee AS d ON d.Id = m.IdDemande
+        WHERE m.Id = @flux
         """;
 
     /// <summary>Le greffe de la base : son ressort et sa ville (LectureExtraitKbis.RequeteGreffe).</summary>
@@ -276,7 +276,7 @@ public sealed record DossierDca
         }
         return new DossierDca
         {
-            Flux = flux, Inpi = FluxInpi.Lire(f.T("DMTDCA_XMLT")), Demande = demande, Dossier = dossier, Dirigeants = dirigeants, Exercices = exercices,
+            Flux = flux, Inpi = FluxInpi.Lire(f.T("Technique")), Demande = demande, Dossier = dossier, Dirigeants = dirigeants, Exercices = exercices,
             Greffe = greffe, FacturerRelances = facturer, ReglageIllisible = reglageIllisible,
         };
     }
@@ -291,25 +291,25 @@ public sealed record DossierDca
 /// </summary>
 public enum SchemaDca { V3, RigV2 }
 
-/// <summary>Ce que la ligne v2.DEMAT_DCA declare (colonnes DMTDCA_*).</summary>
+/// <summary>Ce que la ligne edi.ComptesRecus declare (colonnes DMTDCA_*).</summary>
 public sealed record FluxDca
 {
     public int IdFlux { get; init; }
     public int? IdDemande { get; init; }
-    /// <summary>DMTDCA_ORIGINE : INPI_DCA, CREFO_DCA, CREFO, DEMAT_DCA...</summary>
+    /// <summary>Portail : INPI_DCA, CREFO_DCA, CREFO, DEMAT_DCA...</summary>
     public string Origine { get; init; } = "";
-    /// <summary>DMTDCA_DEPOT_EMETTEUR : « INPI » pour un flux de l'INPI (DematDCA.IsInpi).</summary>
+    /// <summary>Emetteur : « INPI » pour un flux de l'INPI (DematDCA.IsInpi).</summary>
     public string Emetteur { get; init; } = "";
-    /// <summary>DMTDCA_CODE_IDENTIFIANT : le SIREN declare par le flux.</summary>
+    /// <summary>Siren : le SIREN declare par le flux.</summary>
     public string Siren { get; init; } = "";
     public string NumeroGestion { get; init; } = "";
-    /// <summary>DMTDCA_RAISON_SOCIALE (50 caracteres au plus : RIG v2 la tronque, FluxGeneriqueDca.cs:707).</summary>
+    /// <summary>RaisonSociale (50 caracteres au plus : RIG v2 la tronque, FluxGeneriqueDca.cs:707).</summary>
     public string RaisonSociale { get; init; } = "";
     public string FormeJuridique { get; init; } = "";
-    /// <summary>DMTDCA_TYPE_COMPTE : « DCACO » pour des comptes consolides.</summary>
+    /// <summary>TypeComptes : « DCACO » pour des comptes consolides.</summary>
     public string TypeCompte { get; init; } = "";
     public string Millesime { get; init; } = "";
-    /// <summary>DMTDCA_EXERCICE_DUREE, en mois.</summary>
+    /// <summary>DureeExercice, en mois.</summary>
     public int? DureeMois { get; init; }
     public DateTime? DateCloture { get; init; }
     public DateTime? DateCreation { get; init; }
@@ -317,36 +317,36 @@ public sealed record FluxDca
     public bool ResultatConfidentiel { get; init; }
     public bool PresentationSimplifiee { get; init; }
     public bool DispenseAnnexes { get; init; }
-    /// <summary>Les fichiers que la ligne declare (DMTDCA_NOM_FICHIER*), colonne par colonne ; un nom vide n'y est pas.</summary>
+    /// <summary>Les fichiers que la ligne declare (NomFichier*), colonne par colonne ; un nom vide n'y est pas.</summary>
     public IReadOnlyList<FichierDeclare> Fichiers { get; init; } = [];
 
     public bool Inpi => Emetteur.Trim().Equals("INPI", StringComparison.OrdinalIgnoreCase);
 
     internal static readonly string[] ColonnesFichiers =
-        ["DMTDCA_NOM_FICHIER", "DMTDCA_NOM_FICHIER_DECLA_CONFI", "DMTDCA_NOM_FICHIER_RESULTAT_CONFI", "DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE",
-         "DMTDCA_NOM_FICHIER_RAPPORT_CAC", "DMTDCA_NOM_FICHIER_BORDEREAU_MANDATAIRE"];
+        ["NomFichier", "FichierConfidentialite", "FichierResultatConfidentiel", "FichierPresentationSimplifiee",
+         "FichierRapportCommissaire", "FichierBordereauMandataire"];
 
-    internal static FluxDca De(Rangee f) => De(f, EcransGeneres.FluxDepotDcaV2.Declaree(f.T("DMTDCA_XML"),
-        f.B("DMTDCA_CONFIDENTIALITE"), f.B("DMTDCA_RESULTAT_CONFI"), f.B("DMTDCA_PRESENTATION_SIMPLIFIEE")));
+    internal static FluxDca De(Rangee f) => De(f, EcransGeneres.FluxDepotDcaV2.Declaree(f.T("Fonctionnel"),
+        f.B("EstConfidentiel"), f.B("EstResultatConfidentiel"), f.B("EstPresentationSimplifiee")));
 
     // La confidentialite vient du flux -- RIG v2 laisse les colonnes a 0 et relit le flux (FluxDepotDcaV2, lot 35 du plan-9ec7f16d).
     private static FluxDca De(Rangee f, EcransGeneres.FluxDepotDcaV2.Confidentialite declare) => new()
     {
-        IdFlux = f.N("DMTDCA_ID_DMTDCA") ?? 0, IdDemande = f.N("DMTDCA_ID_DMND"), Origine = f.T("DMTDCA_ORIGINE"), Emetteur = f.T("DMTDCA_DEPOT_EMETTEUR"),
-        Siren = f.T("DMTDCA_CODE_IDENTIFIANT"), NumeroGestion = f.T("DMTDCA_NUM_GESTION"), RaisonSociale = f.T("DMTDCA_RAISON_SOCIALE"),
-        FormeJuridique = f.T("DMTDCA_FORME_JURIDIQUE"), TypeCompte = f.T("DMTDCA_TYPE_COMPTE"), Millesime = f.T("DMTDCA_EXERCICE_MILLESIME"),
-        DureeMois = f.N("DMTDCA_EXERCICE_DUREE"), DateCloture = f.D("DMTDCA_DATE_CLOTURE")?.Date, DateCreation = f.D("DMTDCA_DATE_CREATION"),
+        IdFlux = f.N("Id") ?? 0, IdDemande = f.N("IdDemande"), Origine = f.T("Portail"), Emetteur = f.T("Emetteur"),
+        Siren = f.T("Siren"), NumeroGestion = f.T("NumeroGestion"), RaisonSociale = f.T("RaisonSociale"),
+        FormeJuridique = f.T("FormeJuridique"), TypeCompte = f.T("TypeComptes"), Millesime = f.T("Millesime"),
+        DureeMois = f.N("DureeExercice"), DateCloture = f.D("DateCloture")?.Date, DateCreation = f.D("RecuLe"),
         Confidentialite = declare.Bilan, ResultatConfidentiel = declare.Resultat,
-        PresentationSimplifiee = declare.Simplifiee, DispenseAnnexes = f.B("DMTDCA_DISPENSE_ANNEXE"),
+        PresentationSimplifiee = declare.Simplifiee, DispenseAnnexes = f.B("EstDispenseAnnexe"),
         Fichiers = [.. ColonnesFichiers.Where(c => f.T(c).Length > 0).Select(c => new FichierDeclare(c, f.T(c)))],
     };
 }
 
-/// <summary>Un fichier que la ligne v2.DEMAT_DCA declare : sa colonne et son nom.</summary>
+/// <summary>Un fichier que la ligne edi.ComptesRecus declare : sa colonne et son nom.</summary>
 public sealed record FichierDeclare(string Colonne, string Nom);
 
 /// <summary>
-/// Ce que le JSON INPI du flux declare (DMTDCA_XMLT : l'objet InpiDca.DcaInpi serialise en XML par AmiSerialisation, FluxGeneriqueDca.cs:725,
+/// Ce que le JSON INPI du flux declare (Technique : l'objet InpiDca.DcaInpi serialise en XML par AmiSerialisation, FluxGeneriqueDca.cs:725,
 /// dont « JsonComplet » porte le JSON recu de l'INPI ; RigServiceWeb\InpiDca.Json.cs). <see cref="Lu"/> faux : pas de JSON INPI (flux CREFO,
 /// colonne vide) ou illisible, <see cref="Raison"/> dit lequel.
 /// </summary>
@@ -389,10 +389,10 @@ public sealed record FluxInpi
 
     public static FluxInpi Absent(string raison) => new() { Lu = false, Raison = raison };
 
-    /// <summary>Lit DMTDCA_XMLT : le XML de DcaInpi (son JsonComplet s'il est rempli, sinon ses elements), ou un JSON brut.</summary>
+    /// <summary>Lit Technique : le XML de DcaInpi (son JsonComplet s'il est rempli, sinon ses elements), ou un JSON brut.</summary>
     public static FluxInpi Lire(string? xmlt)
     {
-        if (string.IsNullOrWhiteSpace(xmlt)) return Absent("pas de JSON INPI dans le flux (DMTDCA_XMLT vide : flux CREFO ou ancien)");
+        if (string.IsNullOrWhiteSpace(xmlt)) return Absent("pas de JSON INPI dans le flux (Technique vide : flux CREFO ou ancien)");
         try
         {
             var texte = xmlt.Trim();
@@ -404,11 +404,11 @@ public sealed record FluxInpi
                 var lu = De(chemin => Element(xml.Root, chemin));
                 return lu.Lu ? lu with { Paiements = PaiementsXml(xml.Root) } : lu;
             }
-            return JsonNode.Parse(texte) is JsonObject json ? DeJson(json) : Absent("DMTDCA_XMLT n'est ni du XML ni un objet JSON");
+            return JsonNode.Parse(texte) is JsonObject json ? DeJson(json) : Absent("Technique n'est ni du XML ni un objet JSON");
         }
         catch (Exception ex) when (ex is System.Xml.XmlException or System.Text.Json.JsonException)
         {
-            return Absent($"DMTDCA_XMLT illisible : {ex.Message}");
+            return Absent($"Technique illisible : {ex.Message}");
         }
     }
 

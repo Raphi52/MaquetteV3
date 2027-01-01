@@ -330,8 +330,8 @@ internal static partial class RejouerFormalite
         var nom = T(d, "DMND_NOM");
         var suite = nom.IndexOf(" : ", StringComparison.Ordinal);
         var neuve = await CopierLigneAsync(v3, "rcs.Demande", "Id", id, new() { ["NumeroDemande"] = numero, ["Etat"] = "Q", ["Nom"] = suite < 0 ? nom : nom[(suite + 3)..], ["ValideeLe"] = null, ["NumeroIndicatif"] = null, ["Numeros"] = null, ["EstFacturee"] = false, ["IdV2"] = null });
-        var fiche = (await LireAsync(v3, "SELECT TOP (1) CFECAJ_ID_CFECAJ AS i FROM v2.DEMAT_CFEC_AJMJ WHERE CFECAJ_ID_DMND = @d ORDER BY 1", ("@d", id))).Single()["i"];
-        await CopierLigneAsync(v3, "v2.DEMAT_CFEC_AJMJ", "CFECAJ_ID_CFECAJ", fiche, new() { ["CFECAJ_ID_DMND"] = neuve, ["CFECAJ_DEMAT_ETAT"] = "1", ["CFECAJ_ETAT_TRAITEMENT_RIG"] = null, ["CFECAJ_DATE_TRAITEMENT_RIG"] = null });
+        var fiche = (await LireAsync(v3, "SELECT TOP (1) Id AS i FROM edi.DepotMandataire WHERE IdDemande = @d ORDER BY 1", ("@d", id))).Single()["i"];
+        await CopierLigneAsync(v3, "edi.DepotDemat", "Id", fiche, new() { ["IdDemande"] = neuve, ["Etat"] = "1", ["Suite"] = null, ["TraiteLe"] = null, ["IdV2"] = null });
         var deposant = T((await LireAsync(v2, "SELECT TOP (1) RTRIM(g.GRRPC_FONCTION_PC) + ' ' + RTRIM(m.MNDPC_ABREGE) AS x FROM dbo.GERER_PC AS g JOIN dbo.MANDATAIRE_PC AS m ON m.MNDPC_ID_MNDPC = g.GRRPC_ID_MNDPC WHERE g.GRRPC_ID_PRCLL = @p AND g.GRRPC_ID_MNDPC = @m ORDER BY CASE WHEN g.GRRPC_FONCTION_PC = (SELECT TOP (1) DMNED_CODE_ENTITE_DESTINATAIRE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'DEPOT_PC') THEN 0 ELSE 1 END, ISNULL(g.GRRPC_FIN_MISSION, 0), g.GRRPC_NUM_ORDRE", ("@d", id), ("@p", e["EVNPR_ID_PRCLL"]), ("@m", e["EVNPR_ID_DEPOSANT_GED"]))).FirstOrDefault() ?? d, "x");
         string Jour(object? t) => t is DateTime x ? x.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "";
         var s = new Dictionary<string, string>
@@ -377,10 +377,11 @@ internal static partial class RejouerFormalite
         var colonnes = (await LireAsync(v3, "SELECT name AS n FROM sys.columns WHERE object_id = OBJECT_ID(@t) AND is_computed = 0", ("@t", "v2." + table))).Select(x => T(x, "n")).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var identite = (await LireAsync(v3, "SELECT 1 AS n FROM sys.identity_columns WHERE object_id = OBJECT_ID(@t)", ("@t", "v2." + table))).Count > 0;
         var n = 0;
-        var carte = Procedures.Tables.Concat<CarteTable>(Organes.Roles).FirstOrDefault(t => t.V2 == table);
+        var carte = Procedures.Tables.Concat<CarteTable>(Organes.Roles).Concat(DepotsDemat.Tables).FirstOrDefault(t => t.V2 == table);
         foreach (var l in await LireAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", [.. p.Where(x => filtre.Contains(x.Item1, StringComparison.Ordinal))]))
         {
             if (carte is Organes.Role role) { n += await ApporterRoleAsync(v3, role, l); continue; }
+            if (carte is DepotsDemat.Depot or { CleV2: "CFECAJTD_VALEUR" }) { n += await ApporterDuDepotAsync(v3, carte, l); continue; }
             if (carte is not null) { n += await ApporterAsync(v3, carte, l); continue; }
             var c = l.Where(x => colonnes.Contains(x.Key) && x.Value is not null).ToList();
             var sql = $"IF NOT EXISTS (SELECT 1 FROM v2.{table} WHERE {cle} = @cle) BEGIN {(identite ? $"SET IDENTITY_INSERT v2.{table} ON; " : "")}INSERT INTO v2.{table} ({string.Join(", ", c.Select(x => x.Key))}) VALUES ({string.Join(", ", c.Select((_, i) => "@c" + i))}); {(identite ? $"SET IDENTITY_INSERT v2.{table} OFF; " : "")}SELECT 1 AS n END";
@@ -404,6 +405,21 @@ internal static partial class RejouerFormalite
                 SELECT 1 AS n;
             END
             """, [("@cle", ligne[carte.CleV2]), ("@dossier", ligne.GetValueOrDefault("PRCLL_ID_DSRCS")), .. c.Select((x, i) => ("@c" + i, ligne[x.V2]))])).Count;
+    }
+
+    /// <summary>Un depot dematerialise de RIG v2 sans contenu, sous un numero neuf qui garde le sien en IdV2 ; ou un code de la liste des types de depot.</summary>
+    private static async Task<int> ApporterDuDepotAsync(SqlConnection v3, CarteTable carte, Dictionary<string, object?> ligne)
+    {
+        var depot = carte as DepotsDemat.Depot;
+        var c = carte.Colonnes.Where(x => (depot is null || x.V2 != carte.CleV2) && ligne.GetValueOrDefault(x.V2) is { } v && !(v is string s && s.Trim().Length == 0)).ToList();
+        var (table, cle) = depot is null ? (carte.Cible, "Code") : (depot.Table, "IdV2");
+        return (await LireAsync(v3, $"""
+            IF NOT EXISTS (SELECT 1 FROM {table} WHERE {cle} = @cle{(depot is null ? "" : $" AND Nature = N'{depot.Nature}'")})
+            BEGIN
+                INSERT INTO {table} ({(depot is null ? "" : "Nature, IdV2, ")}{string.Join(", ", c.Select(x => x.V3))}) VALUES ({(depot is null ? "" : $"N'{depot.Nature}', @cle, ")}{string.Join(", ", c.Select((_, i) => "@c" + i))});
+                SELECT 1 AS n;
+            END
+            """, [("@cle", ligne[carte.CleV2]), .. c.Select((x, i) => ("@c" + i, ligne[x.V2]))])).Count;
     }
 
     /// <summary>Un juge, un mandataire ou un organe nomme de RIG v2, s'il n'y est pas : sa ligne dans la table du role et, pour une personne, son identite. Seuls un parquetier et un mandataire nomme

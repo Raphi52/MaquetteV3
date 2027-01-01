@@ -19,7 +19,7 @@
     "dispenseAnnexes": false,
     "fichiers": [
       {
-        "colonne": "DMTDCA_NOM_FICHIER",
+        "colonne": "NomFichier",
         "nom": "BILAN.pdf"
       }
     ]

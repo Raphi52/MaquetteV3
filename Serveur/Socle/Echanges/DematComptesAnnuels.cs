@@ -283,13 +283,13 @@ public static class DematComptesAnnuels
 
     private sealed record DematExistante(int Id, string? Etat, DemandeDuFlux Demande);
 
-    /// <summary>La ligne DEMAT_DCA deja creee pour ce depot de l'INPI (DematDCA.ClauseSelect("DMTDCA_IDREQUEST", ..., 1, origine INPI_DCA), :414).</summary>
+    /// <summary>La ligne DEMAT_DCA deja creee pour ce depot de l'INPI (DematDCA.ClauseSelect("IdRequete", ..., 1, origine INPI_DCA), :414).</summary>
     private static async Task<DematExistante?> DematParIdRequestAsync(GesteEnCours geste, int idRequest, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.DMTDCA_ID_DMTDCA, m.Id AS DMND_ID_DMND, m.NumeroDemande AS DMND_NUM_DEMANDE, m.Nom AS DMND_NOM, m.CodeFonction AS DMND_CODE_PROSS, m.Etat AS DMND_ETAT_DEMANDE
-            FROM v2.DEMAT_DCA AS d LEFT JOIN rcs.Demande AS m ON m.Id = d.DMTDCA_ID_DMND
-            WHERE d.DMTDCA_IDREQUEST = @id AND d.DMTDCA_ORIGINE = @origine ORDER BY d.DMTDCA_ID_DMTDCA
+            SELECT TOP (1) d.Id, m.Id AS DMND_ID_DMND, m.NumeroDemande AS DMND_NUM_DEMANDE, m.Nom AS DMND_NOM, m.CodeFonction AS DMND_CODE_PROSS, m.Etat AS DMND_ETAT_DEMANDE
+            FROM edi.ComptesRecus AS d LEFT JOIN rcs.Demande AS m ON m.Id = d.IdDemande
+            WHERE d.IdRequete = @id AND d.Portail = @origine ORDER BY d.Id
             """, ct, new SqlParameter("@id", idRequest.ToString(CultureInfo.InvariantCulture)), new SqlParameter("@origine", Origine));
         if (!await r.ReadAsync(ct)) return null;
         string? T(int i) => r.IsDBNull(i) ? null : Convert.ToString(r.GetValue(i), CultureInfo.InvariantCulture);
@@ -300,7 +300,7 @@ public static class DematComptesAnnuels
     private static async Task<string?> DoublonAsync(GesteEnCours geste, string? numNat, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) DMTDCA_ID_DMTDCA, DMTDCA_IDREQUEST, DMTDCA_DATE_CREATION FROM v2.DEMAT_DCA WHERE DMTDCA_NUMERO_NATIONAL_INPI = @n ORDER BY DMTDCA_ID_DMTDCA
+            SELECT TOP (1) Id, IdRequete, RecuLe FROM edi.ComptesRecus WHERE NumeroNational = @n ORDER BY Id
             """, ct, new SqlParameter("@n", (object?)numNat ?? DBNull.Value));
         if (!await r.ReadAsync(ct)) return null;
         return $"Le numéro national INPI {numNat} est déjà associée au DCA d'id request {(r.IsDBNull(1) ? "" : r.GetString(1))} qui a été créé dans RIG le " +
@@ -384,21 +384,21 @@ public static class DematComptesAnnuels
         // La ligne DEMAT_DCA (_CreerInpiDematDca) : NOM_FICHIER « tmp » jusqu'au depot des pieces ; chaines coupees a leur colonne (TronqueChaines).
         var comptes = dca.E("annualAccount/content/comptesAnnuels")
                       ?? throw new InvalidOperationException("annualAccount.content.comptesAnnuels absent du DCA");
-        var idDemat = await geste.InsererAsync("v2.DEMAT_DCA", "DMTDCA_ID_DMTDCA", new Dictionary<string, object?>
+        var idDemat = await geste.InsererAsync("edi.ComptesRecus", "Id", new Dictionary<string, object?>
         {
-            ["DMTDCA_DATE_CREATION"] = geste.Maintenant, ["DMTDCA_ETAT_TRAITEMENT"] = EtatDematIntegre, ["DMTDCA_DATE_RECEPTION_AT"] = geste.Maintenant,
-            ["DMTDCA_NOM_FICHIER"] = "tmp", ["DMTDCA_CODE_IDENTIFIANT"] = Vide(FluxEntrants.Couper(siren, 9)),
-            ["DMTDCA_NUM_GESTION"] = Vide(FluxEntrants.Couper(numGestion, 10)),
-            ["DMTDCA_RAISON_SOCIALE"] = Vide(FluxEntrants.Couper(dca.T("annualAccount/companyName"), 50)), ["DMTDCA_DEPOT_EMETTEUR"] = "INPI",
-            ["DMTDCA_NUMERO_NATIONAL_INPI"] = Vide(FluxEntrants.Couper(dca.T("annualAccount/numNat"), 50)),
-            ["DMTDCA_IDREQUEST"] = dca.Id.ToString(CultureInfo.InvariantCulture), ["DMTDCA_ID_DMND"] = cree.Id,
-            ["DMTDCA_CONFIDENTIALITE"] = Booleen(Fils(Sous(comptes, "compteBilan"), "confidentiel")) ?? false,
-            ["DMTDCA_RESULTAT_CONFI"] = Booleen(Fils(Sous(comptes, "compteResultat"), "confidentiel")) ?? false,
-            ["DMTDCA_PRESENTATION_SIMPLIFIEE"] = Booleen(Fils(comptes, "depotSimplifie")) ?? false,   // FDDA 17310
-            ["DMTDCA_ORIGINE"] = Origine,
-            ["DMTDCA_XML"] = XmlFonctionnel(dca, f.CodeGreffe, numGestion ?? ""), ["DMTDCA_XML_PAIEMENT"] = XmlPaiement(dca),
-            ["DMTDCA_XMLT"] = Encoding.UTF8.GetString(f.Piece(FichierDca)!.Contenu).TrimStart('\uFEFF'),
-            ["DMTDCA_DISPENSE_ANNEXE"] = false, ["DMTDCA_PURGE"] = false,
+            ["RecuLe"] = geste.Maintenant, ["Etat"] = EtatDematIntegre, ["AccuseLe"] = geste.Maintenant,
+            ["NomFichier"] = "tmp", ["Siren"] = Vide(FluxEntrants.Couper(siren, 9)),
+            ["NumeroGestion"] = Vide(FluxEntrants.Couper(numGestion, 10)),
+            ["RaisonSociale"] = Vide(FluxEntrants.Couper(dca.T("annualAccount/companyName"), 50)), ["Emetteur"] = "INPI",
+            ["NumeroNational"] = Vide(FluxEntrants.Couper(dca.T("annualAccount/numNat"), 50)),
+            ["IdRequete"] = dca.Id.ToString(CultureInfo.InvariantCulture), ["IdDemande"] = cree.Id,
+            ["EstConfidentiel"] = Booleen(Fils(Sous(comptes, "compteBilan"), "confidentiel")) ?? false,
+            ["EstResultatConfidentiel"] = Booleen(Fils(Sous(comptes, "compteResultat"), "confidentiel")) ?? false,
+            ["EstPresentationSimplifiee"] = Booleen(Fils(comptes, "depotSimplifie")) ?? false,   // FDDA 17310
+            ["Portail"] = Origine,
+            ["Fonctionnel"] = XmlFonctionnel(dca, f.CodeGreffe, numGestion ?? ""), ["Paiement"] = XmlPaiement(dca),
+            ["Technique"] = Encoding.UTF8.GetString(f.Piece(FichierDca)!.Contenu).TrimStart('\uFEFF'),
+            ["EstDispenseAnnexe"] = false, ["EstPurge"] = false,
         }, ct);
 
         // Les pieces (metropole : depot synchrone ; l'asynchrone des greffes delocalises, INPI_PJ_DEPOT, n'est pas repris).
@@ -409,27 +409,27 @@ public static class DematComptesAnnuels
 
     // « Mise à jour des noms de fichiers dans la table DEMAT_DCA » (fin de DeposerPiecesDcaInpi) : un nom vide laisse celui d'avant.
     private static async Task NommerPiecesAsync(GesteEnCours geste, int idDemat, NomsDesPieces noms, CancellationToken ct)
-        =>
-        await geste.EcrireAsync("""
-            UPDATE v2.DEMAT_DCA SET DMTDCA_NOM_FICHIER = NULLIF(@bilan, ''),
-                   DMTDCA_NOM_FICHIER_DECLA_CONFI = ISNULL(NULLIF(@confi, ''), DMTDCA_NOM_FICHIER_DECLA_CONFI),
-                   DMTDCA_NOM_FICHIER_RESULTAT_CONFI = ISNULL(NULLIF(@resultat, ''), DMTDCA_NOM_FICHIER_RESULTAT_CONFI),
-                   DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE = ISNULL(NULLIF(@simplifie, ''), DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE),
-                   DMTDCA_NOM_FICHIER_RAPPORT_CAC = ISNULL(NULLIF(@cac, ''), DMTDCA_NOM_FICHIER_RAPPORT_CAC),
-                   DMTDCA_NOM_FICHIER_BORDEREAU_MANDATAIRE = ISNULL(NULLIF(@synthese, ''), DMTDCA_NOM_FICHIER_BORDEREAU_MANDATAIRE)
-            WHERE DMTDCA_ID_DMTDCA = @id
+        => await geste.EcrireAsync("""
+            UPDATE edi.ComptesRecus SET NomFichier = NULLIF(@bilan, '') WHERE Id = @id;
+            UPDATE edi.DepotComptes SET
+                   FichierConfidentialite = ISNULL(NULLIF(@confi, ''), FichierConfidentialite),
+                   FichierResultatConfidentiel = ISNULL(NULLIF(@resultat, ''), FichierResultatConfidentiel),
+                   FichierPresentationSimplifiee = ISNULL(NULLIF(@simplifie, ''), FichierPresentationSimplifiee),
+                   FichierRapportCommissaire = ISNULL(NULLIF(@cac, ''), FichierRapportCommissaire),
+                   FichierBordereauMandataire = ISNULL(NULLIF(@synthese, ''), FichierBordereauMandataire)
+            WHERE IdDepotDemat = @id
             """, ct, new SqlParameter("@bilan", noms.Bilan), new SqlParameter("@confi", noms.Confi), new SqlParameter("@resultat", noms.Resultat),
             new SqlParameter("@simplifie", noms.BilanSimplifie), new SqlParameter("@cac", noms.Cac), new SqlParameter("@synthese", noms.Synthese),
             new SqlParameter("@id", idDemat));
 
-    // Un depot rejoue apres une coupure (memes octets que la ligne DEMAT_DCA), ou une regularisation deja notee pour ce flux.
+    // Un depot rejoue apres une coupure (meme contenu que le depot recu ; RIG v2 le gardait sans les caracteres hors de sa page de code), ou une regularisation deja notee pour ce flux.
     private static async Task<bool> DejaIntegreAsync(GesteEnCours geste, int idDemat, FluxEntrantAIntegrer f, CancellationToken ct)
     {
         await using var r = f.CodeEdi == CodeMaj
-            ? await geste.LireAsync("SELECT 1 FROM v2.DEMAT_MAJFO_DCA WHERE MAJFO_ID_DMTDCA = @d AND MAJFO_ID_FLUENT = @f AND MAJFO_SENS = 'E'", ct,
+            ? await geste.LireAsync("SELECT 1 FROM edi.MessageComptes WHERE IdDepotDemat = @d AND IdFluxEntrant = @f AND Sens = 'E'", ct,
                 new SqlParameter("@d", idDemat), new SqlParameter("@f", f.Id))
-            : await geste.LireAsync("SELECT 1 FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMTDCA = @d AND DMTDCA_XMLT = @x", ct, new SqlParameter("@d", idDemat),
-                new SqlParameter("@x", SqlDbType.VarChar, -1) { Value = Encoding.UTF8.GetString(f.Piece(FichierDca)!.Contenu).TrimStart('\uFEFF') });
+            : await geste.LireAsync("SELECT 1 FROM edi.ComptesRecus WHERE Id = @d AND Technique IN (@x, CONVERT(nvarchar(max), CONVERT(varchar(max), @x)))", ct, new SqlParameter("@d", idDemat),
+                new SqlParameter("@x", SqlDbType.NVarChar, -1) { Value = Encoding.UTF8.GetString(f.Piece(FichierDca)!.Contenu).TrimStart('\uFEFF') });
         return await r.ReadAsync(ct);
     }
 
@@ -441,19 +441,19 @@ public static class DematComptesAnnuels
         int ordre;
         string? gestion;
         await using (var r = await geste.LireAsync("""
-            SELECT (SELECT ISNULL(MAX(m.MAJFO_NUM_ORDRE), 1) + 1 FROM v2.DEMAT_MAJFO_DCA m WHERE m.MAJFO_ID_DMTDCA = d.DMTDCA_ID_DMTDCA AND m.MAJFO_SENS = 'E'), d.DMTDCA_NUM_GESTION
-            FROM v2.DEMAT_DCA d WHERE d.DMTDCA_ID_DMTDCA = @d
+            SELECT (SELECT ISNULL(MAX(m.Ordre), 1) + 1 FROM edi.MessageComptes m WHERE m.IdDepotDemat = d.Id AND m.Sens = 'E'), d.NumeroGestion
+            FROM edi.ComptesRecus d WHERE d.Id = @d
             """, ct, new SqlParameter("@d", origine.Id)))
         {
             await r.ReadAsync(ct);
             (ordre, gestion) = (Convert.ToInt32(r[0], CultureInfo.InvariantCulture), r.IsDBNull(1) ? null : r.GetString(1).TrimEnd());
         }
-        await geste.InsererAsync("v2.DEMAT_MAJFO_DCA", "MAJFO_ID_MAJFO", new Dictionary<string, object?>
+        await geste.InsererAsync("edi.MessageComptes", "Id", new Dictionary<string, object?>
         {
-            ["MAJFO_ID_DMTDCA"] = origine.Id, ["MAJFO_SENS"] = "E", ["MAJFO_DATE_CREATION"] = geste.Maintenant, ["MAJFO_NUM_ORDRE"] = ordre, ["MAJFO_ID_DMND"] = origine.Demande.Id,
-            ["MAJFO_ID_FLUENT"] = f.Id, ["MAJFO_EMETTEUR"] = "INPI", ["MAJFO_INDICE_TRANS"] = dca.T("annualAccount/id"),
-            ["MAJFO_XML_FONCTIONNEL"] = XmlFonctionnel(dca, f.CodeGreffe, gestion ?? ""), ["MAJFO_XML_PAIEMENT"] = XmlPaiement(dca),
-            ["MAJFO_XML_TECHNIQUE"] = Encoding.UTF8.GetString(f.Piece(FichierDca)!.Contenu).TrimStart('\uFEFF'),
+            ["IdDepotDemat"] = origine.Id, ["Sens"] = "E", ["CreeLe"] = geste.Maintenant, ["Ordre"] = ordre, ["IdDemande"] = origine.Demande.Id,
+            ["IdFluxEntrant"] = f.Id, ["Emetteur"] = "INPI", ["IndiceTransmission"] = dca.T("annualAccount/id"),
+            ["Fonctionnel"] = XmlFonctionnel(dca, f.CodeGreffe, gestion ?? ""), ["Paiement"] = XmlPaiement(dca),
+            ["Technique"] = Encoding.UTF8.GetString(f.Piece(FichierDca)!.Contenu).TrimStart('\uFEFF'),
         }, ct);
         if (MontantInpi(dca) is { } montant)
             await geste.EcrireAsync("""
@@ -462,8 +462,8 @@ public static class DematComptesAnnuels
         var comptes = dca.E("annualAccount/content/comptesAnnuels") ?? throw new InvalidOperationException("annualAccount.content.comptesAnnuels absent du DCA");
         depot.Remplacer(Path.Combine(dossierPieces, f.CodeGreffe, origine.Id.ToString("D10", CultureInfo.InvariantCulture)));
         await geste.EcrireAsync("""
-            UPDATE v2.DEMAT_DCA SET DMTDCA_NOM_FICHIER_DECLA_CONFI = NULL, DMTDCA_NOM_FICHIER_RESULTAT_CONFI = NULL, DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE = NULL
-            WHERE DMTDCA_ID_DMTDCA = @d
+            UPDATE edi.ComptesRecus SET FichierConfidentialite = NULL, FichierResultatConfidentiel = NULL, FichierPresentationSimplifiee = NULL
+            WHERE Id = @d
             """, ct, new SqlParameter("@d", origine.Id));
         await NommerPiecesAsync(geste, origine.Id, await DeposerPiecesAsync(geste, f, comptes, catalogue, depot.Chemin!, true, ct), ct);
     }
@@ -525,7 +525,7 @@ public static class DematComptesAnnuels
     {
         var types = new List<TypePieceCrefo>();
         await using (var r = await geste.LireAsync("""
-            SELECT R_TYPEPJCREF_CATEG_PJ, R_TYPEPJCREF_VALEUR, R_TYPEPJCREF_INPI_PJ, R_TYPEPJCREF_NUM_ORDRE FROM v2.TYPE_PJ_CREFO
+            SELECT Categorie, Code, LibelleInpi, Ordre FROM edi.TypePieceDepot
             """, ct))
             while (await r.ReadAsync(ct))
                 types.Add(new TypePieceCrefo(r.IsDBNull(0) ? "" : r.GetString(0), r.IsDBNull(1) ? "" : r.GetString(1), r.IsDBNull(2) ? "" : r.GetString(2),
@@ -540,7 +540,7 @@ public static class DematComptesAnnuels
         static Func<TypePieceCrefo, bool> Hors(params string[] valeurs) => t => !valeurs.Contains(t.Valeur);
         string Assembler(string nom, IEnumerable<TypePieceCrefo> typesPj, bool synthese = false)
         {
-            // L'ordre de la V2 : ORDER BY R_TYPEPJCREF_NUM_ORDRE (NULL d'abord), et dans un type, les pieces dans l'ordre recu.
+            // L'ordre de la V2 : ORDER BY Ordre (NULL d'abord), et dans un type, les pieces dans l'ordre recu.
             var sources = new List<byte[]>();
             foreach (var t in synthese ? typesPj.OrderByDescending(t => t.Categorie, StringComparer.Ordinal).ThenBy(t => t.Ordre ?? int.MinValue).ThenBy(t => t.Valeur, StringComparer.Ordinal)
                                        : typesPj.OrderBy(t => t.Ordre ?? int.MinValue).ThenBy(t => t.Valeur, StringComparer.Ordinal))
@@ -629,7 +629,7 @@ public static class DematComptesAnnuels
     // ------------------------------------------------------------------------------------------------ LES XML DE LA LIGNE DEMAT_DCA
 
     /// <summary>
-    /// DMTDCA_XML : RenseignerXmlDmtdca de la V2 (:875-994), serialise comme AmiSerialisation.SerializeObjetToString(objet, false, true, true)
+    /// Fonctionnel : RenseignerXmlDmtdca de la V2 (:875-994), serialise comme AmiSerialisation.SerializeObjetToString(objet, false, true, true)
     /// (XmlSerializer, declaration utf-8, indentation, sans espaces de noms). Les ecarts de la V2 sont gardes : la fin d'exercice ecrase son
     /// debut (:957-961, dateFin reste 0001-01-01), une date illisible vaut 0001-01-01.
     /// </summary>
@@ -680,7 +680,7 @@ public static class DematComptesAnnuels
         return Serialiser(x);
     }
 
-    /// <summary>DMTDCA_XML_PAIEMENT : RenseignerXmlPaiement de la V2 (:784-874) -- toujours une « carte bleue », le payeur etant le declarant.</summary>
+    /// <summary>Paiement : RenseignerXmlPaiement de la V2 (:784-874) -- toujours une « carte bleue », le payeur etant le declarant.</summary>
     public static string XmlPaiement(DcaInpiRecu dca)
         // « temporairement, en attendant GreffeCarts, on enleve manuellement le montant INPI de 5.45 ».
         => XmlPaiement(dca.E("annualAccount/content/declarant"),

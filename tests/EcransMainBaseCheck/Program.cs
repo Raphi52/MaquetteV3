@@ -109,8 +109,6 @@ foreach (var (code, nomBase) in new[] { (Greffe, greffe.Nom), (GreffeMuet, $"{Ba
 // (rec.DossierRcs, rcs.Identite, fac.ClientNomme, soc.Compte, soc.Fonction : Serveur/Recopie/FichesV3.cs, ReprisesPhase1.cs).
 await Sql("""
     CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
-    CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ARCHIVAGE_ETAT varchar(2) NULL);
-    CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_ARCHIVAGE_ETAT varchar(2) NULL);
     """);
 
 // Deux dossiers et leurs entreprises ; deux clients ; les traitements (fiche soc.Fonction : une procedure DLL, EXE ou
@@ -220,8 +218,8 @@ await Sql("""
     INSERT INTO jeu.Arrivee (Id, NumeroArrivee, ModeArrivee, ArriveeLe, Nom, ReferenceExpediteur, EstPaiementJoint, CaseCourrier) VALUES (2700101, 'A27000101', 'PTT', @j1, 'CABINET ALPHA', 'REF-ALPHA', 1, 'A'),
                                   (2700102, 'A27000102', 'EDI', @j2, 'INFOGREFFE', 'LIASSE-27', 0, ''),
                                   (2700103, 'A27000103', 'ACC', @j5, 'GUICHET BETA', NULL, 0, 'B');
-    INSERT INTO v2.DEMAT_LIASSE_CFE VALUES (2700001, 2700111, '1');      -- en attente d'archivage : reste a numeriser
-    INSERT INTO v2.DEMAT_DAS VALUES (2700001, 2700120, '2');             -- archive en GED : numerise
+    INSERT INTO jeu.LiasseRecueV2 (DMTLCF_ID_DMTLCF, DMTLCF_ID_DMND, DMTLCF_ARCHIVAGE_ETAT) VALUES (2700001, 2700111, '1');      -- en attente d'archivage : reste a numeriser
+    INSERT INTO jeu.ActesRecusV2 (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND, DMTDAS_ARCHIVAGE_ETAT) VALUES (2700001, 2700120, '2');             -- archive en GED : numerise
     INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_VALEUR_ID_SOURCE, DMNED_CODE_MAQUETTE) VALUES (2700001, '2700111', 'LOT2_ATTES_PROV'), (2700002, '2700120', 'LOT2_ARRIVEE_1_IMP');
     """, ("@j1", jour.AddDays(-1).AddHours(10)), ("@j2", jour.AddDays(-2).AddHours(9)), ("@j5", jour.AddDays(-5).AddHours(16)));
 // L'arrivee postale : sa demande d'arrivee (la mere) et la demande saisie (la fille) ; l'arrivee EDI : sa seule demande.
@@ -649,19 +647,16 @@ Exiger((await EcranGestionAudiences.VueAsync(client, GreffeAbsent)) is { Mode: "
 // role de l'instance creee a l'acceptation, du plus recent au plus ancien. Identifiants 1 640 0xx (lot 6 : 1 600 000 a
 // 1 699 999). Joue apres les sections 4 et 5 : ses instances et demandes n'y entrent pas (autres tables lues).
 await Sql("""
-    CREATE TABLE v2.DEMAT_RPJC_ENR (RPJCE_ID_RPJCE int NOT NULL PRIMARY KEY, RPJCE_DATE_CREATION datetime NULL, RPJCE_ETAT varchar(2) NULL,
-        RPJCE_ETAT_TRAITEMENT_RIG varchar(2) NULL, RPJCE_DATE_TRAITEMENT_RIG datetime NULL, RPJCE_TYPE_REJET_RIG varchar(100) NULL,
-        RPJCE_MOTIF_REJET_RIG varchar(max) NULL, RPJCE_REFERENCE_DEMANDE varchar(10) NULL, RPJCE_ID_DMND int NULL, RPJCE_ID_INSTN int NULL);
     INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) VALUES (1640101, '2026J64001', 'ENROLE ALPHA');
     INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction) VALUES (1640201, 'D1640201', 'V', 0, 'CJUD');
     -- 1640001 : accepte, valide par Docapost (4), instance et demande ; 1640002 : integre (1), pas encore traite (jumeau de
     -- 1640001 : ni instance ni demande, sa reference RPVA) ; 1640003 : refuse, rejete (9), le plus ancien ; 1640004 : un etat
-    -- hors de eDematEtat (77), montre tel quel.
-    INSERT INTO v2.DEMAT_RPJC_ENR VALUES
+    -- hors de eDematEtat (99), montre tel quel.
+    INSERT INTO jeu.EnrolementRecuV2 (RPJCE_ID_RPJCE, RPJCE_DATE_CREATION, RPJCE_ETAT, RPJCE_ETAT_TRAITEMENT_RIG, RPJCE_DATE_TRAITEMENT_RIG, RPJCE_TYPE_REJET_RIG, RPJCE_MOTIF_REJET_RIG, RPJCE_REFERENCE_DEMANDE, RPJCE_ID_DMND, RPJCE_ID_INSTN) VALUES
         (1640001, '20260302 10:00', '4', 'A', '20260303', NULL, NULL, 'R164001', 1640201, 1640101),
         (1640002, '20260303 09:00', '1', NULL, NULL, NULL, NULL, 'R164002', NULL, NULL),
         (1640003, '20260301 08:00', '9', 'R', '20260302', 'Pièce manquante', 'Dossier incomplet', 'R164003', NULL, NULL),
-        (1640004, '20260228 08:00', '77', NULL, NULL, NULL, NULL, 'R164004', NULL, NULL);
+        (1640004, '20260228 08:00', '99', NULL, NULL, NULL, NULL, 'R164004', NULL, NULL);
     """);
 await using (var cn = new SqlConnection(greffe.Connexion))
 {
@@ -675,7 +670,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger(enr.Lignes[0] is { Role: "", Denomination: "", EtatDemat: "Intégré avec succès", EtatTraitement: "En attente", Demande: "" } && enr.Lignes[0].Traitement is null,
         "consultation judiciaire : pas encore traite -> « En attente », sans instance ni demande");
     Exiger(enr.Lignes[2] is { EtatDemat: "Rejeté", EtatTraitement: "Refusé", TypeRejet: "Pièce manquante", MotifRejet: "Dossier incomplet" }
-           && enr.Lignes[3].EtatDemat == "77",
+           && enr.Lignes[3].EtatDemat == "99",
         "consultation judiciaire : refuse (R) avec type et motif ; un etat hors eDematEtat reste son code");
     var un = await LectureConsultationJud.LireAsync(cn, CancellationToken.None, plafond: 1);
     Exiger(un.Lignes.Length == 1 && un.Total == 4, $"consultation judiciaire : plafond 1 -> une ligne, total 4 ({un.Total})");
@@ -695,8 +690,7 @@ Exiger(cjBase.Lignes[1].Id == "1640001" && EcranConsultationJud.Exemple().Lignes
 // « Visualiser le XML » (ult_ButtonvisuXML) : RPJCE_FLUX de l'enrolement, lu a la demande (PROC_CJUD.cs:437-455), en UTF-8
 // (accents gardes). Jumeaux : un enrolement sans flux (null, dit) ; un enrolement absent (Existe faux, dit).
 const string FluxBanc = "<demandeEnrolement><referenceDemande>R164001</referenceDemande><demandeur>Société Écluse</demandeur></demandeEnrolement>";
-await Sql("ALTER TABLE v2.DEMAT_RPJC_ENR ADD RPJCE_FLUX varbinary(max) NULL;");
-await Sql("UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_FLUX = @flux WHERE RPJCE_ID_RPJCE = 1640001;", ("@flux", System.Text.Encoding.UTF8.GetBytes(FluxBanc)));
+await Sql("UPDATE jeu.EnrolementRecuV2 SET RPJCE_FLUX = @flux WHERE RPJCE_ID_RPJCE = 1640001;", ("@flux", System.Text.Encoding.UTF8.GetBytes(FluxBanc)));
 await using (var cn = new SqlConnection(greffe.Connexion))
 {
     await cn.OpenAsync();
@@ -734,7 +728,7 @@ await Sql("""
     INSERT INTO v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE, EXPCE_CODE, EXPCE_LIBELLE) VALUES ('FORME_JURIDIQUE_UTI', 'FJ99', 'Forme du banc');
     INSERT INTO jeu.AvocatNommeV2 (MNDTR_ID_MNDTR, MNDTR_ABREGE, MNDTR_NOM, MNDTR_ACTIF, MNDTR_NUMERO_CNBF) VALUES (1640301, 'MARTIN', 'MARTIN Paul', 1, 'CNBF64'), (1640302, 'DURAND', 'DURAND Pierre', 1, 'CNBF64'),
         (1640303, 'ANCIEN', 'ANCIEN Avocat', 0, 'CNBF64');
-    INSERT INTO v2.DEMAT_RPJC_ENR (RPJCE_ID_RPJCE, RPJCE_DATE_CREATION, RPJCE_ETAT, RPJCE_REFERENCE_DEMANDE) VALUES (1640005, '20200101', '1', 'R164005');
+    INSERT INTO jeu.EnrolementRecuV2 (RPJCE_ID_RPJCE, RPJCE_DATE_CREATION, RPJCE_ETAT, RPJCE_REFERENCE_DEMANDE) VALUES (1640005, '20200101', '1', 'R164005');
     """);
 const string XmlComplet = """
     <demandeEnrolement>
@@ -753,7 +747,7 @@ const string XmlComplet = """
       <audience><dateAudience>2031-04-02</dateAudience><heureAudience>09:30</heureAudience></audience>
     </demandeEnrolement>
     """;
-await Sql("UPDATE v2.DEMAT_RPJC_ENR SET RPJCE_FLUX = @flux WHERE RPJCE_ID_RPJCE = 1640005;", ("@flux", System.Text.Encoding.UTF8.GetBytes(XmlComplet)));
+await Sql("UPDATE jeu.EnrolementRecuV2 SET RPJCE_FLUX = @flux WHERE RPJCE_ID_RPJCE = 1640005;", ("@flux", System.Text.Encoding.UTF8.GetBytes(XmlComplet)));
 string AnomaliesAttendues = string.Join("\r\n",
     "Pas de valeur trouvée pour la nature d'affaire infogreffe : NC9",
     "La valeur n'est pas paramétrée sous RIG pour la table FORME_JURIDIQUE_UTI et pour ce code FJ99 ( - Forme du banc)",
@@ -793,7 +787,6 @@ Exiger((await EcranConsultationJud.VueAsync(client, GreffeAbsent)) is { Mode: "e
 // pas encore dans la GED (ACTDP_GUID_VIDIGED vide), OPE_RESULTAT.cs:393-431 ; criteres de ChargerDonnees (:450-541). Chaque
 // refus a son jumeau retenu (1641031). Identifiants 1 641 0xx.
 await Sql("""
-    CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL);
     INSERT INTO rcs.CategorieDepot (Code, Libelle, EstComptesAnnuels) VALUES ('A64', 'Depots actes banc', 0), ('B64', 'Comptes banc', 1), ('C64', 'Ordonnances banc', NULL);
     INSERT INTO rcs.TypeActe (Code, Synonyme, LibelleDeveloppe) VALUES ('PV64', 'PVAG', 'Proces-verbal du banc'), ('ST64', 'STAT', 'Statuts du banc');
     SET IDENTITY_INSERT rcs.Personne ON;
@@ -831,7 +824,7 @@ await Sql("""
     SET IDENTITY_INSERT rcs.ActeDepose OFF;
     INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, EstEnCours, CodeFonction, IdAction) VALUES
         (1641041, 'D1641041', 'V', 0, 'DAS', 1641011);
-    INSERT INTO v2.DEMAT_DAS (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND) VALUES (1641051, 1641041);
+    INSERT INTO jeu.ActesRecusV2 (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND) VALUES (1641051, 1641041);
     """, ("@hier", jour.AddDays(-1)));
 RechercheActes Actes(string numero = "", string[]? abreges = null, string categorie = "", DateTime? du = null, DateTime? au = null,
                      bool sansDocument = false, int plafond = 50) => new(numero, abreges ?? [], categorie, du, au, sansDocument, plafond);
@@ -1434,13 +1427,6 @@ await Sql("""
         VGPRM_LIBELLE varchar(1000) NULL, VGPRM_TYPE varchar(50) NULL);
     IF COL_LENGTH('v2.VIDIGED_DJ', 'VGDDJ_GUID_DOCUMENT') IS NULL ALTER TABLE v2.VIDIGED_DJ ADD VGDDJ_GUID_DOCUMENT uniqueidentifier NULL;
     IF COL_LENGTH('v2.VIDIGED_DJ', 'VGDDJ_NUM_ORDRE') IS NULL ALTER TABLE v2.VIDIGED_DJ ADD VGDDJ_NUM_ORDRE smallint NULL;
-    IF OBJECT_ID(N'v2.DEMAT_CREFO_PJ') IS NULL CREATE TABLE v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMCOPJ int NOT NULL PRIMARY KEY, DMCOPJ_ID_DMTLCF int NULL,
-        DMCOPJ_ID_DMTDAS int NULL, DMCOPJ_TYPE_PJ_CREFO varchar(50) NOT NULL, DMCOPJ_NUM_ORDRE smallint NOT NULL, DMCOPJ_NOM_FICHIER varchar(128) NOT NULL,
-        DMCOPJ_DATE_PIECE date NULL, DMCOPJ_SUPPRIME bit NOT NULL, DMCOPJ_ETAT_INFOGREFFE char(15) NULL);
-    IF OBJECT_ID(N'v2.TYPE_PJ_CREFO') IS NULL CREATE TABLE v2.TYPE_PJ_CREFO (R_TYPEPJCREF_VALEUR varchar(50) NOT NULL PRIMARY KEY,
-        R_TYPEPJCREF_LIBELLE_ECRAN varchar(100) NOT NULL, R_TYPEPJCREF_ABREGE_PIECE varchar(16) NULL);
-    IF COL_LENGTH('v2.DEMAT_LIASSE_CFE', 'DMTLCF_DATE_CREATION') IS NULL ALTER TABLE v2.DEMAT_LIASSE_CFE ADD DMTLCF_DATE_CREATION datetime NULL;
-    IF COL_LENGTH('v2.DEMAT_DAS', 'DMTDAS_DATE_CREATION') IS NULL ALTER TABLE v2.DEMAT_DAS ADD DMTDAS_DATE_CREATION datetime NULL;
     """);
 // GED : l'instance 2150001, la PC 2150101, la prevention 2150201, la mesure 2150301 ; deux decisions de l'instance, 2150401
 // rendue le 02/06/2004 et 2150402 sans date (prevue le 10/06), liees au document 2150601 dans l'ordre 2 puis 1 (la premiere
@@ -1511,11 +1497,11 @@ Exiger((await EcranGedJud.DocumentsAsync(client, GreffeAbsent)) is { Mode: "erre
 await Sql("""
     INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, NumeroIndicatif, Etat, EstEnCours, CodeFonction) VALUES
         (2150801, 'D2150801', 'Demat - BANC ALPHA', 'B11D01', 'V', 0, 'DOC_DEMAT'), (2150802, 'D2150802', 'Demat - BANC BETA', NULL, 'V', 0, 'DOC_DEMAT');
-    INSERT INTO v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF, DMTLCF_ID_DMND, DMTLCF_DATE_CREATION) VALUES (2150901, 2150801, '20040601'), (2150902, 2150802, '20040501');
-    INSERT INTO v2.DEMAT_DAS (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND, DMTDAS_DATE_CREATION) VALUES (2150951, NULL, '20040701');
-    INSERT INTO v2.TYPE_PJ_CREFO (R_TYPEPJCREF_VALEUR, R_TYPEPJCREF_LIBELLE_ECRAN, R_TYPEPJCREF_ABREGE_PIECE) VALUES
+    INSERT INTO jeu.LiasseRecueV2 (DMTLCF_ID_DMTLCF, DMTLCF_ID_DMND, DMTLCF_DATE_CREATION) VALUES (2150901, 2150801, '20040601'), (2150902, 2150802, '20040501');
+    INSERT INTO jeu.ActesRecusV2 (DMTDAS_ID_DMTDAS, DMTDAS_ID_DMND, DMTDAS_DATE_CREATION) VALUES (2150951, NULL, '20040701');
+    INSERT INTO jeu.TypePieceDepotV2 (R_TYPEPJCREF_VALEUR, R_TYPEPJCREF_LIBELLE_ECRAN, R_TYPEPJCREF_ABREGE_PIECE) VALUES
         ('PJ_KBIS_B11', 'Extrait Kbis', 'KBIS'), ('PJ_STAT_B11', 'Statuts', 'STAT');
-    INSERT INTO v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMCOPJ, DMCOPJ_ID_DMTLCF, DMCOPJ_ID_DMTDAS, DMCOPJ_TYPE_PJ_CREFO, DMCOPJ_NUM_ORDRE, DMCOPJ_NOM_FICHIER,
+    INSERT INTO jeu.PieceDepotV2 (DMCOPJ_ID_DMCOPJ, DMCOPJ_ID_DMTLCF, DMCOPJ_ID_DMTDAS, DMCOPJ_TYPE_PJ_CREFO, DMCOPJ_NUM_ORDRE, DMCOPJ_NOM_FICHIER,
         DMCOPJ_DATE_PIECE, DMCOPJ_SUPPRIME, DMCOPJ_ETAT_INFOGREFFE) VALUES
         (2151001, 2150901, NULL, 'PJ_STAT_B11', 2, 'statuts.pdf', '20040528', 0, 'ACQ'),
         (2151002, 2150901, NULL, 'PJ_KBIS_B11', 1, 'kbis.pdf', NULL, 1, NULL),
@@ -1539,14 +1525,9 @@ await using (var cn = new SqlConnection(greffe.Connexion))
 // Les pieces d'une formalite d'inscription recue d'Infogreffe (RIG v2 2026.6.6, ViewModelDocuments.cs, IdDematRsm) : la demat dit la
 // demande, donc le dossier. La piece est retiree ensuite : les comptes d'apres restent ceux du jeu.
 await Sql("""
-    IF COL_LENGTH('v2.DEMAT_CREFO_PJ', 'DMCOPJ_ID_DMTRSM') IS NULL ALTER TABLE v2.DEMAT_CREFO_PJ ADD DMCOPJ_ID_DMTRSM int NULL;
-    IF OBJECT_ID(N'v2.DEMAT_RSM') IS NULL CREATE TABLE v2.DEMAT_RSM (DMTRSM_ID_DMTRSM int NOT NULL PRIMARY KEY, DMTRSM_ID_DMND int NULL,
-        DMTRSM_DATE_CREATION datetime NULL);
-    """);
-await Sql("""
-    INSERT INTO v2.DEMAT_RSM (DMTRSM_ID_DMTRSM, DMTRSM_ID_DMND, DMTRSM_DATE_CREATION)
-        SELECT 2150971, DMTLCF_ID_DMND, '20240901' FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMTLCF = 2150901;
-    INSERT INTO v2.DEMAT_CREFO_PJ (DMCOPJ_ID_DMCOPJ, DMCOPJ_ID_DMTRSM, DMCOPJ_TYPE_PJ_CREFO, DMCOPJ_NUM_ORDRE, DMCOPJ_NOM_FICHIER, DMCOPJ_SUPPRIME)
+    INSERT INTO jeu.SureteRecueV2 (DMTRSM_ID_DMTRSM, DMTRSM_ID_DMND, DMTRSM_DATE_CREATION)
+        SELECT 2150971, DMTLCF_ID_DMND, '20240901' FROM jeu.LiasseRecueV2 WHERE DMTLCF_ID_DMTLCF = 2150901;
+    INSERT INTO jeu.PieceDepotV2 (DMCOPJ_ID_DMCOPJ, DMCOPJ_ID_DMTRSM, DMCOPJ_TYPE_PJ_CREFO, DMCOPJ_NUM_ORDRE, DMCOPJ_NOM_FICHIER, DMCOPJ_SUPPRIME)
         VALUES (2151009, 2150971, 'PJ_INCONNU_B11', 1, 'bordereau.pdf', 0);
     """);
 await using (var cn = new SqlConnection(greffe.Connexion))
@@ -1556,7 +1537,7 @@ await using (var cn = new SqlConnection(greffe.Connexion))
     Exiger(recues.Total == 5 && recues.Lignes[0] is { Id: 2151009, Dossier: "B11D01", Demat: "Inscription 2150971" },
         "pieces demat : une inscription recue d'Infogreffe ouvre ses pieces sous le dossier de sa demande");
 }
-await Sql("DELETE FROM v2.DEMAT_CREFO_PJ WHERE DMCOPJ_ID_DMCOPJ = 2151009; DELETE FROM v2.DEMAT_RSM WHERE DMTRSM_ID_DMTRSM = 2150971;");
+await Sql("DELETE FROM jeu.PieceDepotV2 WHERE DMCOPJ_ID_DMCOPJ = 2151009; DELETE FROM jeu.SureteRecueV2 WHERE DMTRSM_ID_DMTRSM = 2150971;");
 var dematPont = await EcranDocDemat.PiecesAsync(client, Greffe);
 Exiger(dematPont is { Mode: "serveur", Message: null, Total: 4 }
        && dematPont.Pieces.Single(p => p.Id == "2151002") is { Etat: "Supprimée", Date: "" }

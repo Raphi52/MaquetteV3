@@ -89,13 +89,6 @@ await Sql("""
     DBCC CHECKIDENT(N'rcs.Arrivee', RESEED, 7069000) WITH NO_INFOMSGS;
     DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 5499000) WITH NO_INFOMSGS;
     -- Ce que la recherche des demandes (ecran Demandes, LectureDemandes.cs) joint, aux types de RIG_DEV (banc TransverseDemandesCheck).
-    CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL);
-    CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMTLCF_ID_DMND int NULL, DMTLCF_ID_DSRCS int NULL,
-        DMTLCF_NUM_GESTION varchar(10) NULL, DMTLCF_ORIGINE varchar(16) NULL, DMTLCF_ARCHIVAGE_ETAT varchar(2) NULL, DMTLCF_DATE_CREATION datetime NOT NULL,
-        DMTLCF_ETAT_TRAITEMENT varchar(2) NULL);
-    CREATE TABLE v2.DEMAT_DAS (DMTDAS_ID_DMTDAS int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMTDAS_ID_DMND int NULL, DMTDAS_DATE_CREATION datetime NOT NULL,
-        DMTDAS_ETAT_TRAITEMENT varchar(2) NOT NULL, DMTDAS_CODE_EMETTEUR varchar(20) NOT NULL, DMTDAS_NUM_CREFO varchar(30) NOT NULL, DMTDAS_SIREN varchar(9) NULL,
-        DMTDAS_NUM_GESTION varchar(10) NULL, DMTDAS_ARCHIVAGE_ETAT varchar(2) NULL);
     INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_IMPRESSION) VALUES
         ('LOT2_ATTES_PROV', N'Attestation provisoire de dépôt', N'Attestation provisoire de dépôt', 'FUSION_RIG', NULL, 'LOT2_ATTES_PROV', 1),
         ('LOT2_ARRIVEE_1_IMP', N'Bordereau de numérisation', N'Bordereau de numérisation', 'BORDEREAU', NULL, 'LOT2_ARRIVEE_1_IMP', 1);
@@ -195,7 +188,7 @@ async Task<(HttpStatusCode Code, T? Corps, string Brut)> Poster<T>(string route,
 Task<(HttpStatusCode Code, ResultatGeste? Corps, string Brut)> Pli(PliArrivee pli, string compte = Agent) => Poster<ResultatGeste>(RoutesArrivees.Plis, pli, compte);
 async Task<string> Empreinte() => await Val("""
     SELECT CONCAT((SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM rcs.Affaire), '/',
-                  (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '/', (SELECT COUNT(*) FROM v2.DEMAT_LIASSE_CFE), '/', (SELECT COUNT(*) FROM soc.Journal), '/',
+                  (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '/', (SELECT COUNT(*) FROM jeu.LiasseRecueV2), '/', (SELECT COUNT(*) FROM soc.Journal), '/',
                   (SELECT ISNULL(SUM(CONVERT(bigint, Chrono)), 0) FROM num.Compteur WHERE Type IN ('ARRD', 'DMD')))
     """);
 DemandeDuPli Demande(string type, string nom, string? dossier = null, bool numerisation = false, int? designe = null, bool attestation = false)
@@ -252,7 +245,7 @@ Exiger(fille == $"DCA|Q|DCA depot des comptes annuels|cat|arrivee-du-pli|fille|1
 Exiger(await Val($"SELECT CONCAT(COUNT(*), '|', MAX(EtatSortie), '|', CASE WHEN MAX(FiniLe) IS NULL THEN 'ouverte' ELSE 'close' END) FROM rcs.DemandePassage WHERE IdDemande = {IdDemande(numeroFille)}")
        == "1||ouverte",
     "TRA-004 CA03 : la demande saisie a sa ligne 1 du rapport general OUVERTE (CreateLigneRappGene(false) ; RIG_DEV : D2616200074)");
-Exiger(await Val($"SELECT COUNT(*) FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMND = {IdDemande(numeroFille)}") == "0"
+Exiger(await Val($"SELECT COUNT(*) FROM jeu.LiasseRecueV2 WHERE DMTLCF_ID_DMND = {IdDemande(numeroFille)}") == "0"
        && await Val($"SELECT COUNT(*) FROM jeu.DemandeEditionV2") == "0",
     "TRA-004 CA05 jumeau : sans numerisation ni attestation cochees, aucune ligne de dematerialisation ni edition");
 Exiger(await Val($"SELECT COUNT(*) FROM soc.Journal WHERE Ecran = N'Arrivée du courrier' AND Famille = 'demande' AND Verbe = 'a cree' AND Objet IN (@a, @m) OR Objet LIKE @f",
@@ -330,14 +323,14 @@ Exiger(c5 == HttpStatusCode.OK && ids5.Length == 4, $"TRA-004 CA05 : un pli de d
 var demat = await Val($"""
     SELECT CONCAT((SELECT c.IdV2 FROM soc.Compte AS c WHERE c.Id = d.IdCompte), '|', l.DMTLCF_ORIGINE, '|', l.DMTLCF_ARCHIVAGE_ETAT, '|', l.DMTLCF_ETAT_TRAITEMENT, '|',
                   CASE WHEN d.Parametre = CONCAT('TypeDemat=FOR;IdDemat=', l.DMTLCF_ID_DMTLCF) THEN 'parametre' ELSE ISNULL(d.Parametre, 'sans') END)
-    FROM rcs.DemandeLiee d JOIN v2.DEMAT_LIASSE_CFE l ON l.DMTLCF_ID_DMND = d.Id WHERE d.NumeroDemande = @n
+    FROM rcs.DemandeLiee d JOIN jeu.LiasseRecueV2 l ON l.DMTLCF_ID_DMND = d.Id WHERE d.NumeroDemande = @n
     """, ("@n", numImmat));
 Exiger(demat == "102|ARRIVEE|1|1|parametre",
     $"TRA-004 CA05 : une IMMAT numerisee a l'utilisateur designe pour agent, une liasse CFE d'origine ARRIVEE en attente d'archivage, « TypeDemat=FOR;IdDemat=n » ({demat})");
 var das = await Val($"""
     SELECT CONCAT((SELECT c.IdV2 FROM soc.Compte AS c WHERE c.Id = d.IdCompte), '|', s.DMTDAS_CODE_EMETTEUR, '|', s.DMTDAS_NUM_CREFO, '|', s.DMTDAS_ARCHIVAGE_ETAT, '|', s.DMTDAS_NUM_GESTION, '|',
                   CASE WHEN d.Parametre = CONCAT('TypeDemat=DAS;IdDemat=', s.DMTDAS_ID_DMTDAS) THEN 'parametre' ELSE ISNULL(d.Parametre, 'sans') END)
-    FROM rcs.DemandeLiee d JOIN v2.DEMAT_DAS s ON s.DMTDAS_ID_DMND = d.Id WHERE d.NumeroDemande = @n
+    FROM rcs.DemandeLiee d JOIN jeu.ActesRecusV2 s ON s.DMTDAS_ID_DMND = d.Id WHERE d.NumeroDemande = @n
     """, ("@n", numDas));
 Exiger(das == "101|ARRIVEE|0|1|2020B00030|parametre",
     $"TRA-004 CA05 : un DAS numerise sans utilisateur designe garde l'agent, et sa ligne DEMAT_DAS (emetteur ARRIVEE, CREFO « 0 », en attente) ({das})");

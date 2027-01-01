@@ -32,7 +32,7 @@ réception dépôt coffre : test.pdf, | reçu le {J-2} · Avis (courrier) · num
 Demande n° 26001200015 | reçu le {J-1} · numéro d'affaire à saisir · demande n° 26001200015 | Tribunal digital | AFaire | []
 fiche: 1200011
 Document › Numéro d'affaire = 2026F00011
-controle: SELECT DTDCREFO_NUM_AFFAIRE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDCREFO = 1200111 => 2026F00011
+controle: SELECT DTDCREFO_NUM_AFFAIRE FROM jeu.DepotTribunalDigitalV2 WHERE DTDCREFO_ID_DTDCREFO = 1200111 => 2026F00011
 ---
 # Numero d'affaire du coffre-fort (1200027, deux fiches) : la PREMIERE fiche (1200227) le recoit, la seconde (1200228) ne change pas.
 geste: Modifier
@@ -40,4 +40,4 @@ ids: 1200027
 valeur: Numéro d'affaire = 2019RJ478
 resultat: fait
 message: Numéro d'affaire 2019RJ478 enregistré : 2019RJ477 réception dépôt coffre : crfm.pdf, COFFRE DEUX FICHES.
-controle: SELECT CFECAJ_NUMERO_AFF + ' / ' + ISNULL((SELECT CFECAJ_NUMERO_AFF FROM v2.DEMAT_CFEC_AJMJ WHERE CFECAJ_ID_CFECAJ = 1200228), 'vide') FROM v2.DEMAT_CFEC_AJMJ WHERE CFECAJ_ID_CFECAJ = 1200227 => 2019RJ478 / vide
+controle: SELECT CFECAJ_NUMERO_AFF + ' / ' + ISNULL((SELECT CFECAJ_NUMERO_AFF FROM jeu.DepotMandataireV2 WHERE CFECAJ_ID_CFECAJ = 1200228), 'vide') FROM jeu.DepotMandataireV2 WHERE CFECAJ_ID_CFECAJ = 1200227 => 2019RJ478 / vide

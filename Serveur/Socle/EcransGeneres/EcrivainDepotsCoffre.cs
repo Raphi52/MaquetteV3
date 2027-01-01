@@ -37,17 +37,17 @@ internal sealed class EcrivainDepotsCoffre : IEcrivainEcran
         DepotsPcV2.DocumentRecu recu;
         string affaire, codeEvenement, coffre;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.Etat AS DMND_ETAT_DEMANDE, d.Nom AS DMND_NOM, d.IdAffaire AS DMND_ID_AFFRE, f.CFECAJ_ID_CFECAJ, f.CFECAJ_DATE_DEPOT, f.CFECAJ_NUMERO_AFF, f.CFECAJ_COFFRE_DEPOSANT, t.CFECAJTD_CODE_EVE_PRO
-            FROM rcs.Demande AS d JOIN v2.DEMAT_CFEC_AJMJ AS f ON f.CFECAJ_ID_DMND = d.Id
-            LEFT JOIN v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT AS t ON t.CFECAJTD_VALEUR = f.CFECAJ_DEMAT_CFEC_AJMJ_TYPE_DEPOT
-            WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DCOFFRE' ORDER BY f.CFECAJ_ID_CFECAJ
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.Etat AS DMND_ETAT_DEMANDE, d.Nom AS DMND_NOM, d.IdAffaire AS DMND_ID_AFFRE, f.Id, f.DeposeLe, f.NumeroAffaire, f.CoffreDeposant, t.TypeEvenement
+            FROM rcs.Demande AS d JOIN edi.DepotMandataire AS f ON f.IdDemande = d.Id
+            LEFT JOIN edi.TypeDepotMandataire AS t ON t.Code = f.TypeDepot
+            WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DCOFFRE' ORDER BY f.Id
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser(IssueGeste.Champ(etape, ChampDemande, $"La demande « {numero} » n'est pas un document reçu au coffre-fort."));
             if (FormeLigne.Texte(r, "DMND_ETAT_DEMANDE") != "Q") return IssueGeste.Refuser(IssueGeste.Champ(etape, ChampDemande, $"Le document de la demande {numero} est déjà traité."));
-            recu = new DepotsPcV2.DocumentRecu(r.GetInt32(0), numero, FormeLigne.Texte(r, "DMND_NOM"), r["DMND_ID_AFFRE"] is int a ? a : null, Convert.ToInt32(r["CFECAJ_ID_CFECAJ"], CultureInfo.InvariantCulture),
-                (FormeLigne.DateDe(r, "CFECAJ_DATE_DEPOT") ?? geste.Maintenant).Date);
-            (affaire, codeEvenement, coffre) = (NumeroPc(FormeLigne.Texte(r, "CFECAJ_NUMERO_AFF")), FormeLigne.Texte(r, "CFECAJTD_CODE_EVE_PRO").Trim(), FormeLigne.Texte(r, "CFECAJ_COFFRE_DEPOSANT").Trim());
+            recu = new DepotsPcV2.DocumentRecu(r.GetInt32(0), numero, FormeLigne.Texte(r, "DMND_NOM"), r["DMND_ID_AFFRE"] is int a ? a : null, Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture),
+                (FormeLigne.DateDe(r, "DeposeLe") ?? geste.Maintenant).Date);
+            (affaire, codeEvenement, coffre) = (NumeroPc(FormeLigne.Texte(r, "NumeroAffaire")), FormeLigne.Texte(r, "TypeEvenement").Trim(), FormeLigne.Texte(r, "CoffreDeposant").Trim());
         }
         // Ce que RIG v2 remplit en ouvrant le document : la procédure du déposant, l'événement de son type de dépôt daté du jour, la date du dépôt.
         var propositions = new Dictionary<string, string>();
@@ -158,8 +158,8 @@ internal static partial class DepotsPcV2
     {
         if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.GED_RIG')", ct) is null or DBNull) return;
         if (await RelancesRsurv.Scalaire(geste, """
-            SELECT TOP (1) g.GDRG_NUM_DOCUMENT FROM v2.DEMAT_CFEC_AJMJ AS f JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = f.CFECAJ_GUID_VIDIGED
-            WHERE f.CFECAJ_ID_CFECAJ = @f AND (g.GDRG_EXTENSION LIKE '%pdf%' OR g.GDRG_EXTENSION LIKE '%tif%')
+            SELECT TOP (1) g.GDRG_NUM_DOCUMENT FROM edi.DepotMandataire AS f JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = f.GuidPiece
+            WHERE f.Id = @f AND (g.GDRG_EXTENSION LIKE '%pdf%' OR g.GDRG_EXTENSION LIKE '%tif%')
             """, ct, new SqlParameter("@f", recu.IdFiche)) is not string document) return;
         var nature = recu.Nature.Length > 0 ? recu.Nature : code.NatureDocGed?.Trim() ?? "";
         var libelle = nature.Length == 0 ? "Nature non renseignée" : await RelancesRsurv.Scalaire(geste,
@@ -206,17 +206,17 @@ internal static partial class DepotsPcV2
 
     /// <summary>La fiche du document traitée par le greffe : état 2 (eDematEtat.TraiteGreffe), acceptée (« A ») ou refusée (« R », motif).</summary>
     internal static Task<int> FicheTraiteeAsync(GesteEnCours geste, DocumentRecu recu, string decision, string? motif, CancellationToken ct) =>
-        geste.EcrireAsync("UPDATE v2.DEMAT_CFEC_AJMJ SET CFECAJ_DEMAT_ETAT = '2', CFECAJ_ETAT_TRAITEMENT_RIG = @e, CFECAJ_DATE_TRAITEMENT_RIG = @j, CFECAJ_MOTIF_REJET = @m WHERE CFECAJ_ID_CFECAJ = @f", ct,
+        geste.EcrireAsync("UPDATE edi.DepotMandataire SET Etat = '2', Suite = @e, TraiteLe = @j, MotifRejet = @m WHERE Id = @f", ct,
             new SqlParameter("@e", decision), new SqlParameter("@j", geste.Maintenant), new SqlParameter("@m", (object?)motif ?? DBNull.Value), new SqlParameter("@f", recu.IdFiche));
 
     /// <summary>La fiche acceptée, et le document mis en attente de numérisation avec son événement, son dépôt et son certificat (DEMAT_CFEC_AJMJ_VIDIGED).</summary>
     internal static async Task TraiterDocumentAsync(GesteEnCours geste, DocumentRecu recu, CodeAvecDepot code, DepotEcrit depot, Deposant? deposant, int? certificat, CancellationToken ct)
     {
         await FicheTraiteeAsync(geste, recu, "A", null, ct);
-        await geste.InsererAsync("v2.DEMAT_CFEC_AJMJ_VIDIGED", "CFECAJV_ID_CFECAJV", new Dictionary<string, object?>
+        await geste.InsererAsync("edi.PieceDepot", "Id", new Dictionary<string, object?>
         {
-            ["CFECAJV_ID_CFECAJ"] = recu.IdFiche, ["CFECAJV_ID_EVNPR"] = depot.IdEvenement, ["CFECAJV_ID_DPTPC"] = depot.IdDepot, ["CFECAJV_ID_DMNED"] = certificat, ["CFECAJV_DEMAT_ETAT"] = "2", ["CFECAJV_FORCER_VIDIGED_SANS_DMNED"] = false,
-            ["CFECAJV_DATE_CREATION"] = geste.Maintenant, ["CFECAJV_NATURE_DOC"] = code.NatureDocGed, ["CFECAJV_TYPE_DEPOSANT"] = deposant is null ? code.TypeDeposantGed : TypeDeposant(deposant), ["CFECAJV_ID_DEPOSANT"] = deposant?.IdMandataire,
+            ["IdDepotDemat"] = recu.IdFiche, ["IdEvenement"] = depot.IdEvenement, ["IdDepotProcedure"] = depot.IdDepot, ["IdEdition"] = certificat, ["Etat"] = "2", ["EstSansEdition"] = false,
+            ["RecueLe"] = geste.Maintenant, ["TypeDocument"] = code.NatureDocGed, ["TypeDeposant"] = deposant is null ? code.TypeDeposantGed : TypeDeposant(deposant), ["NumeroDeposant"] = deposant?.IdMandataire,
         }, ct);
     }
 }

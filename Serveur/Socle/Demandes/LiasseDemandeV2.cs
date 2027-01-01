@@ -20,12 +20,12 @@ internal static class LiasseDemandeV2
 
     private static readonly Source[] Sources =
     [
-        new("v2.DEMAT_LIASSE_CFE", "DMTLCF_ID_DMTLCF", "DMTLCF_ID_DMND",
-            [(Fonctionnel, "DMTLCF_XML"), (Technique, "DMTLCF_XMLT"), (Paiement, "DMTLCF_XML_PAIEMENT"), (Complement, "DMTLCF_XML_COMPLEMENT")], "v2.DEMAT_MAJFO", "MAJFO_ID_DMTLCF"),
-        new("v2.DEMAT_DAS", "DMTDAS_ID_DMTDAS", "DMTDAS_ID_DMND",
-            [(Fonctionnel, "DMTDAS_XML_FONCTIONNEL"), (Technique, "DMTDAS_XML_TECHNIQUE"), (Paiement, "DMTDAS_XML_PAIEMENT")], "v2.DEMAT_MAJFO", "MAJFO_ID_DMTDAS"),
-        new("v2.DEMAT_DCA", "DMTDCA_ID_DMTDCA", "DMTDCA_ID_DMND",
-            [(Fonctionnel, "DMTDCA_XML"), (Technique, "DMTDCA_XMLT"), (Paiement, "DMTDCA_XML_PAIEMENT")], "v2.DEMAT_MAJFO_DCA", "MAJFO_ID_DMTDCA"),
+        new("edi.LiasseRecue", "Id", "IdDemande",
+            [(Fonctionnel, "Fonctionnel"), (Technique, "Technique"), (Paiement, "Paiement"), (Complement, "Complement")], "edi.MessageFormalite", "IdDepotDemat"),
+        new("edi.ActesRecus", "Id", "IdDemande",
+            [(Fonctionnel, "Fonctionnel"), (Technique, "Technique"), (Paiement, "Paiement")], "edi.MessageFormalite", "IdDepotDemat"),
+        new("edi.ComptesRecus", "Id", "IdDemande",
+            [(Fonctionnel, "Fonctionnel"), (Technique, "Technique"), (Paiement, "Paiement")], "edi.MessageComptes", "IdDepotDemat"),
     ];
 
     internal static async Task<LiassesDemande> LireAsync(SqlConnection cn, int idDemande, CancellationToken ct)
@@ -35,9 +35,9 @@ internal static class LiasseDemandeV2
             if (!(await LectureDemande.ColonnesAsync(cn, null, s.Table, ct)).IsSupersetOf([s.Cle, s.Demande, .. s.Fichiers.Select(f => f.Colonne)])) continue;
             var liasses = await LignesAsync(cn, $"SELECT TOP (1) {s.Cle}, {string.Join(", ", s.Fichiers.Select(f => f.Colonne))} FROM {s.Table} WHERE {s.Demande} = @id ORDER BY {s.Cle}", idDemande, ct);
             if (liasses.Count == 0) continue;
-            string[] maj = ["MAJFO_XML_FONCTIONNEL", "MAJFO_XML_TECHNIQUE"];
-            var suites = (await LectureDemande.ColonnesAsync(cn, null, s.TableMaj, ct)).IsSupersetOf([s.CleMaj, "MAJFO_ID_MAJFO", .. maj])
-                ? await LignesAsync(cn, $"SELECT {string.Join(", ", maj)} FROM {s.TableMaj} WHERE {s.CleMaj} = @id ORDER BY MAJFO_ID_MAJFO", Convert.ToInt32(liasses[0][0]), ct) : [];
+            string[] maj = ["Fonctionnel", "Technique"];
+            var suites = (await LectureDemande.ColonnesAsync(cn, null, s.TableMaj, ct)).IsSupersetOf([s.CleMaj, "Id", .. maj])
+                ? await LignesAsync(cn, $"SELECT {string.Join(", ", maj)} FROM {s.TableMaj} WHERE {s.CleMaj} = @id ORDER BY Id", Convert.ToInt32(liasses[0][0]), ct) : [];
             var fichiers = new List<FichierLiasse>();
             void Ajouter(string titre, object? contenu)
             {

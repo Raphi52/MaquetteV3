@@ -613,6 +613,20 @@ static class Refonte
         ("pcol.Solution", "lue par la recherche des surveillances (RechercheSurveillancesV2), qui compose son nom de RIG v2 selon la surveillance", "EstSurveilleeDissolution"),
         ("pcol.Evenement", "la voie de recours que l'évènement suit (1 601 dans RIG_DEV) : le lien sert à la reprise des voies de recours (lot 31)", "NumeroSourceRecours"),
         ("pcol.Evenement", "la personne qu'une sanction vise (938 évènements de RIG_DEV), gardée avec l'évènement ; aucun écran ne la montre encore", "CiviliteSanctionne NomSanctionne PrenomSanctionne"),
+        // Lot 33 (EDI-060) : les dépôts dématérialisés.
+        ("edi.DemandeRenvoi", "ce que l'avocat a demandé, tel que reçu : aucun écran ne le montre, la suite donnée est lue ; gardé avec le dépôt",
+            "NatureRenvoi NomNaissance ReferenceSaisine NumeroAudienceInitiale HeureAudienceInitiale HeureConvocationInitiale ChambreInitiale NumeroAudienceDemandee HeureAudienceDemandee " +
+            "HeureConvocationDemandee ChambreDemandee AutreMotif"),
+        ("edi.DepotDemat", "l'audience qu'un retour d'audience reçu désigne : aucun écran ne la relit, gardée avec le dépôt", "IdAudience"),
+        ("edi.EchangeDepot", "le journal des sûretés mobilières reçu du portail : l'évènement et son auteur, tels que reçus", "CodeEvenement AuteurEvenement"),
+        ("edi.Emetteur", "ce que chaque émetteur envoie et reçoit : réglage de RIG v2, aucun calcul n'en dépend", "EstDemat EnvoieFormalites RecoitFormalites EnvoieComptes RecoitComptes EnvoieActes RecoitActes"),
+        ("edi.MotifRenvoi", "la liste fermée des motifs de renvoi du portail : la demande de renvoi en garde le code", "Libelle EstDateObligatoire"),
+        ("edi.PaiementDepot", "le paiement annoncé avec un dépôt : pièce comptable gardée, aucun écran ne la montre",
+            "Id IdDepotDemat TypeClient CompteClient ModePaiement NomPayeur PrenomPayeur IdAdressePayeur CourrielPayeur Montant PayeLe Reference ReferenceVirement"),
+        ("edi.TarifDepot", "les montants annoncés avec un dépôt : pièce comptable gardée, aucun écran ne les montre", "Id IdDepotDemat Nomenclature Rubrique MontantHt MontantTva MontantTtc"),
+        ("edi.PieceDepot", "le nom du déposant tel que reçu avec la pièce : aucun écran ne le montre", "NomDeposant"),
+        ("edi.StructureAvocat", "le cabinet de chaque avocat selon le CNB : aucun écran ne le lit, gardé comme l'annuaire reçu", "Id NumeroCnbf NumeroCnbfStructure Siren IdDepotDemat"),
+        ("edi.TypePieceDepot", "réglage du type de pièce de RIG v2, repris pour l'écran de paramétrage : aucun calcul n'en dépend", "EstVisualisable TypeAcis LibelleInfogreffe"),
     ];
 
     static Refonte()

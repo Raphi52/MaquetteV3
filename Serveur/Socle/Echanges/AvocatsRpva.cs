@@ -30,16 +30,16 @@ namespace RigV3.Serveur.Socle.Echanges;
 
 /// <summary>Une famille d'echange : ses codes EDI, son noeud, ses types de fichiers Extelia (EDI_SORTANT, EDI_ENTRANT de la base EDI), ses schemas.</summary>
 public sealed record FamilleRpva(string CodeEdi, string TypeRecu, string Racine, string Noeud, string SchemaRecu, string TypeReponse, string RacineReponse,
-                                 string SchemaReponse, string VersionReponse, string CodeNumTransmission, bool Zip, string Table, string Prefixe, string Cle)
+                                 string SchemaReponse, string VersionReponse, string CodeNumTransmission, bool Zip, string Table)
 {
     public static readonly FamilleRpva Enrolement = new("DEMAT_RPJC_ENR", "DEENR", "RPJC_DEENR", "demandeEnrolement", "rpjc_demande_enrolement.xsd", "CRENR", "RPJC_CRENR",
-        "rpjc_reponse_enrolement.xsd", "V2007.01", "CRENRRPJC", true, "v2.DEMAT_RPJC_ENR", "RPJCE_", "RPJCE_ID_RPJCE");
+        "rpjc_reponse_enrolement.xsd", "V2007.01", "CRENRRPJC", true, "edi.EnrolementRecu");
     public static readonly FamilleRpva Inscription = new("DEMAT_RPJC_INS", "DEINS", "RPJC_DEINS", "demandeInscription", "rpjc_demande_inscription.xsd", "CRINS", "RPJC_CRINS",
-        "rpjc_reponse_inscription.xsd", "V2007.01", "CRINSRPJC", false, "v2.DEMAT_RPJC_INS", "RPJCI_", "RPJCI_ID_RPJCI");
+        "rpjc_reponse_inscription.xsd", "V2007.01", "CRINSRPJC", false, "edi.AvocatRecu");
     public static readonly FamilleRpva Renvoi = new("DEMAT_RPJC_REN", "DEREN", "RPJC_DEREN", "demandeRenvoi", "rpjc_demande_renvoi.xsd", "CRREN", "RPJC_CRREN",
-        "rpjc_reponse_renvoi.xsd", "V2007.01", "CRRENRPJC", false, "v2.DEMAT_RPJC_REN", "RPJCR_", "RPJCR_ID_RPJCR");
+        "rpjc_reponse_renvoi.xsd", "V2007.01", "CRRENRPJC", false, "edi.RenvoiRecu");
     public static readonly FamilleRpva Conclusions = new("DEMAT_RPJC_CNC", "TRCNC", "RPJC_TRCNC", "transmissionConclusions", "rpjc_transmission_conclusions.xsd", "AICNC", "RPJC_AICNC",
-        "rpjc_accuse_integration_conclusions.xsd", "V2011.02", "AICNCRPJC", true, "v2.DEMAT_RPJC_TRCNC", "RPJCC_", "RPJCC_ID_RPJCC");
+        "rpjc_accuse_integration_conclusions.xsd", "V2011.02", "AICNCRPJC", true, "edi.ConclusionsRecues");
 
     public static readonly IReadOnlyList<FamilleRpva> Toutes = [Enrolement, Inscription, Renvoi, Conclusions];
 }
@@ -218,7 +218,7 @@ public static class AvocatsRpva
 
     private static async Task<int?> DejaIntegreAsync(GesteEnCours geste, FamilleRpva f, string nomFichier, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync($"SELECT TOP (1) {f.Cle} FROM {f.Table} WITH (UPDLOCK, HOLDLOCK) WHERE {f.Prefixe}NOM_FICHIER_ORIGINE = @n", ct, new SqlParameter("@n", nomFichier));
+        await using var r = await geste.LireAsync($"SELECT TOP (1) Id FROM {f.Table} WITH (UPDLOCK, HOLDLOCK) WHERE NomFichier = @n", ct, new SqlParameter("@n", nomFichier));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
 
@@ -249,10 +249,10 @@ public static class AvocatsRpva
         var (reference, cnbf) = (MessagesExtelia.Valeur(demande, "referenceDemande"), MessagesExtelia.Valeur(demande, "cnbfAvocatDemande"));
         await AvocatAsync(geste, cnbf, "Une demande d'enrôlement RPJC", "la demande d'enrôlement", ct);
         var cree = await MessagesExtelia.DemandeAsync(geste, Processus, "RPJC Enrôlement", $"Demande enrôlement RPJC {reference} cnbf : {cnbf}", "AUT", ct);
-        var id = await geste.InsererAsync("v2.DEMAT_RPJC_ENR", "RPJCE_ID_RPJCE", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("edi.EnrolementRecu", "Id", new Dictionary<string, object?>
         {
-            ["RPJCE_DATE_CREATION"] = geste.Maintenant, ["RPJCE_ETAT"] = EtatIntegre, ["RPJCE_REFERENCE_DEMANDE"] = reference, ["RPJCE_DATE_DEMANDE"] = MessagesExtelia.Date(demande, "dateHeureDemande"),
-            ["RPJCE_CNBF_DEMANDE"] = cnbf, ["RPJCE_ID_DMND"] = cree.Id, ["RPJCE_NOM_FICHIER_ORIGINE"] = nomFichier, ["RPJCE_FLUX"] = flux.Flux,
+            ["RecuLe"] = geste.Maintenant, ["Etat"] = EtatIntegre, ["NumeroExterne"] = reference, ["DeposeLe"] = MessagesExtelia.Date(demande, "dateHeureDemande"),
+            ["Cnbf"] = cnbf, ["IdDemande"] = cree.Id, ["NomFichier"] = nomFichier, ["Flux"] = flux.Flux,
         }, ct);
         if (demande.SelectSingleNode("paiement/paiementCarteBleue") is { } carte)
         {
@@ -290,16 +290,16 @@ public static class AvocatsRpva
         if (rejet is null) courriels.Add(CourrielsEchanges.Inscription(flux.CodeGreffe, geste.Base.Database, type, flux.Reference ?? "", geste.Maintenant));
         string?[] Trois(string nom, int longueur) => [.. identite.SelectNodes("coordonneesIntervenant/" + nom)!.Cast<XmlNode>().Take(3).Select(n => (string?)FluxEntrants.Couper(n.InnerText, longueur)), .. new string?[3]];
         var (telephones, fax, adresses) = (Trois("numeroTelephone", 30), Trois("numeroFax", 30), Trois("email", 80));
-        return await geste.InsererAsync("v2.DEMAT_RPJC_INS", "RPJCI_ID_RPJCI", new Dictionary<string, object?>
+        return await geste.InsererAsync("edi.AvocatRecu", "Id", new Dictionary<string, object?>
         {
-            ["RPJCI_DATE_CREATION"] = geste.Maintenant, ["RPJCI_ETAT"] = rejet is null ? EtatIntegre : EtatTraite, ["RPJCI_ETAT_TRAITEMENT_RIG"] = rejet is null ? null : "R",
-            ["RPJCI_DATE_TRAITEMENT_RIG"] = rejet is null ? null : geste.Maintenant, ["RPJCI_MOTIF_TRAITEMENT_RIG"] = rejet,
-            ["RPJCI_REFERENCE_DEMANDE"] = MessagesExtelia.Valeur(demande, "referenceDemande"), ["RPJCI_DATE_DEMANDE"] = MessagesExtelia.Date(demande, "dateHeureDemande"), ["RPJCI_TYPE_MAJ"] = type,
-            ["RPJCI_NOM_FICHIER_ORIGINE"] = nomFichier, ["RPJCI_NUMERO_CNBF"] = avocat is null ? null : cnbf, ["RPJCI_NUMERO_CNBF_STRUCTURE"] = Texte(avocat, "numeroCnbfStructure", 6),
-            ["RPJCI_TYPE_INTERVENANT"] = avocat is null ? null : "A", ["RPJCI_PP"] = physique is not null, ["RPJCI_NOM"] = Texte(physique, "nom", 50), ["RPJCI_PRENOM"] = Texte(physique, "prenom", 50),
-            ["RPJCI_FORME_JURIDIQUE"] = physique is null ? Texte(qui, "formeJuridique", 10) : null, ["RPJCI_DENOMINATION"] = physique is null ? Texte(qui, "denomination", 200) : null,
-            ["RPJCI_NUMERO_SIREN"] = Texte(qui, "numeroSiren", 9), ["RPJCI_TELEPHONE"] = telephones[0], ["RPJCI_TELEPHONE2"] = telephones[1], ["RPJCI_TELEPHONE3"] = telephones[2],
-            ["RPJCI_FAX"] = fax[0], ["RPJCI_FAX2"] = fax[1], ["RPJCI_FAX3"] = fax[2], ["RPJCI_MAIL"] = adresses[0], ["RPJCI_MAIL2"] = adresses[1], ["RPJCI_MAIL3"] = adresses[2], ["RPJCI_FLUX"] = flux.Flux,
+            ["RecuLe"] = geste.Maintenant, ["Etat"] = rejet is null ? EtatIntegre : EtatTraite, ["Suite"] = rejet is null ? null : "R",
+            ["TraiteLe"] = rejet is null ? null : geste.Maintenant, ["MotifRejet"] = rejet,
+            ["NumeroExterne"] = MessagesExtelia.Valeur(demande, "referenceDemande"), ["DeposeLe"] = MessagesExtelia.Date(demande, "dateHeureDemande"), ["TypeMaj"] = type,
+            ["NomFichier"] = nomFichier, ["Cnbf"] = avocat is null ? null : cnbf, ["CnbfStructure"] = Texte(avocat, "numeroCnbfStructure", 6),
+            ["TypeIntervenant"] = avocat is null ? null : "A", ["EstPersonnePhysique"] = physique is not null, ["Nom"] = Texte(physique, "nom", 50), ["Prenom"] = Texte(physique, "prenom", 50),
+            ["FormeJuridique"] = physique is null ? Texte(qui, "formeJuridique", 10) : null, ["Denomination"] = physique is null ? Texte(qui, "denomination", 200) : null,
+            ["Siren"] = Texte(qui, "numeroSiren", 9), ["Telephone"] = telephones[0], ["Telephone2"] = telephones[1], ["Telephone3"] = telephones[2],
+            ["Fax"] = fax[0], ["Fax2"] = fax[1], ["Fax3"] = fax[2], ["Courriel"] = adresses[0], ["Courriel2"] = adresses[1], ["Courriel3"] = adresses[2], ["Flux"] = flux.Flux,
         }, ct);
     }
 
@@ -308,11 +308,11 @@ public static class AvocatsRpva
     {
         string V(string chemin) => MessagesExtelia.Valeur(demande, chemin);
         var avocat = await AvocatAsync(geste, V("cnbfAvocatDemande"), "Une demande de renvoi RPJC", "la demande de renvoi", ct);
-        var id = await geste.InsererAsync("v2.DEMAT_RPJC_REN", "RPJCR_ID_RPJCR", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("edi.RenvoiRecu", "Id", new Dictionary<string, object?>
         {
-            ["RPJCR_DATE_CREATION"] = geste.Maintenant, ["RPJCR_ETAT"] = EtatIntegre, ["RPJCR_REFERENCE_DEMANDE"] = V("referenceDemande"), ["RPJCR_DATE_DEMANDE"] = MessagesExtelia.Date(demande, "dateHeureDemande"),
-            ["RPJCR_CNBF_DEMANDE"] = V("cnbfAvocatDemande"), ["RPJCR_NUMERO_AFFAIRE"] = V("affaire/numeroAffaire"), ["RPJCR_NOM_FICHIER_ORIGINE"] = nomFichier, ["RPJCR_FLUX"] = flux.Flux,
-            ["RPJCR_DATE_AUDIENCE_INITIALE"] = Jour(V("audienceInitiale/dateAudience")), ["RPJCR_DATE_RENVOI_DEMANDEE"] = Jour(V("audienceRenvoi/dateAudience")),
+            ["RecuLe"] = geste.Maintenant, ["Etat"] = EtatIntegre, ["NumeroExterne"] = V("referenceDemande"), ["DeposeLe"] = MessagesExtelia.Date(demande, "dateHeureDemande"),
+            ["Cnbf"] = V("cnbfAvocatDemande"), ["NumeroAffaire"] = V("affaire/numeroAffaire"), ["NomFichier"] = nomFichier, ["Flux"] = flux.Flux,
+            ["DateAudienceInitiale"] = Jour(V("audienceInitiale/dateAudience")), ["DateRenvoiDemandee"] = Jour(V("audienceRenvoi/dateAudience")),
         }, ct);
         var (dit, ancienneNote) = await NoterAppelAsync(geste, demande, avocat, flux.CodeGreffe, id, courriels, ct);
         if (dit is not null) aDire.Add($"demande de renvoi RPJC {id} : {dit}");
@@ -371,13 +371,13 @@ public static class AvocatsRpva
         var affaire = V("affaire/numeroAffaire");
         var connue = await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) 1 FROM pcol.Instance WHERE NumeroRole = @n", ct, new SqlParameter("@n", affaire)) is not null;
         var rejet = connue ? null : $"Rejet automatique : Aucune instance de numéro {affaire} n'existe dans notre base de donnée.";
-        var id = await geste.InsererAsync("v2.DEMAT_RPJC_TRCNC", "RPJCC_ID_RPJCC", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("edi.ConclusionsRecues", "Id", new Dictionary<string, object?>
         {
-            ["RPJCC_DATE_CREATION"] = geste.Maintenant, ["RPJCC_ETAT"] = connue ? EtatIntegre : EtatTraite, ["RPJCC_ETAT_TRAITEMENT_RIG"] = connue ? null : "R",
-            ["RPJCC_DATE_TRAITEMENT_RIG"] = connue ? null : geste.Maintenant, ["RPJCC_MOTIF_TRAITEMENT_RIG"] = rejet,
-            ["RPJCC_REFERENCE_TRANSMISSION"] = V("referenceTransmission"), ["RPJCC_DATE_TRANSMISSION"] = MessagesExtelia.Date(demande, "dateHeureTransmission"), ["RPJCC_NOM_FICHIER_ORIGINE"] = nomFichier,
-            ["RPJCC_CNBF_TRANSMISSION"] = V("cnbfAvocatTransmission"), ["RPJCC_NUMERO_AFFAIRE"] = affaire, ["RPJCC_TYPE_DOCUMENT"] = V("documentParPartieRepresentee[1]/pieceJointe[1]/codeTypePieceJointe"),
-            ["RPJCC_NB_PIECES"] = connue ? flux.Pieces.Count : null, ["RPJCC_FLUX"] = flux.Flux,
+            ["RecuLe"] = geste.Maintenant, ["Etat"] = connue ? EtatIntegre : EtatTraite, ["Suite"] = connue ? null : "R",
+            ["TraiteLe"] = connue ? null : geste.Maintenant, ["MotifRejet"] = rejet,
+            ["NumeroExterne"] = V("referenceTransmission"), ["DeposeLe"] = MessagesExtelia.Date(demande, "dateHeureTransmission"), ["NomFichier"] = nomFichier,
+            ["Cnbf"] = V("cnbfAvocatTransmission"), ["NumeroAffaire"] = affaire, ["TypeDocument"] = V("documentParPartieRepresentee[1]/pieceJointe[1]/codeTypePieceJointe"),
+            ["NombrePieces"] = connue ? flux.Pieces.Count : null, ["Flux"] = flux.Flux,
         }, ct);
         courriels.Add(CourrielsEchanges.Conclusions(flux.CodeGreffe, geste.Base.Database, id, rejet, geste.Maintenant));
         return id;
@@ -407,14 +407,14 @@ public static class AvocatsRpva
 
         // La date : celle de l'accuse recu (FICENT_DATE_CREATION), ou celle que la plateforme donne pour un renvoi.
         DateTime? le = f == FamilleRpva.Renvoi ? MessagesExtelia.Date(doc.DocumentElement, "dateHeureFichierRecu") : geste.Maintenant;
-        var colonneDate = f == FamilleRpva.Conclusions ? "DATE_RECEPTION_EXTELIA_AI" : compteRendu ? "DATE_RECEPTION_EXTELIA_CT" : "DATE_RECEPTION_EXTELIA_AR";
+        var colonneDate = compteRendu || f == FamilleRpva.Conclusions ? "AccuseLe" : "AccuseRetourLe";
         var valide = MessagesExtelia.Valeur(doc.DocumentElement, "etatTraitementFichier") == "TC";
         foreach (var id in lignes)
         {
-            var ecrites = await geste.EcrireAsync($"UPDATE {f.Table} SET {f.Prefixe}{colonneDate} = @le WHERE {f.Cle} = @id", ct, new SqlParameter("@le", (object?)le ?? DBNull.Value), new SqlParameter("@id", id));
+            var ecrites = await geste.EcrireAsync($"UPDATE {f.Table} SET {colonneDate} = @le WHERE @id IN (Id, NumeroDossier)", ct, new SqlParameter("@le", (object?)le ?? DBNull.Value), new SqlParameter("@id", id));
             if (ecrites == 0) throw new InvalidOperationException($"Impossible de trouver la demande RPJC d'id {id} sur le greffe {greffe}");
             if (compteRendu)
-                await geste.EcrireAsync($"UPDATE {f.Table} SET {f.Prefixe}ETAT = @etat, {f.Prefixe}{(f == FamilleRpva.Conclusions ? "MOTIF_REJET_EXTELIA_AI" : "MOTIF_REJET_EXTELIA_CT")} = ISNULL(@motif, {f.Prefixe}{(f == FamilleRpva.Conclusions ? "MOTIF_REJET_EXTELIA_AI" : "MOTIF_REJET_EXTELIA_CT")}) WHERE {f.Cle} = @id",
+                await geste.EcrireAsync($"UPDATE {f.Table} SET Etat = @etat, MotifRejetPortail = ISNULL(@motif, MotifRejetPortail) WHERE @id IN (Id, NumeroDossier)",
                     ct, new SqlParameter("@etat", valide ? EtatValide : EtatRejete), new SqlParameter("@motif", SqlDbType.NVarChar, -1) { Value = valide ? DBNull.Value : Erreurs(doc) }, new SqlParameter("@id", id));
             if (compteRendu && !valide) courriels.Add(CourrielsEchanges.RejetPlateforme(f, greffe, geste.Base.Database, id, Erreurs(doc), geste.Maintenant));
         }
@@ -432,8 +432,8 @@ public static class AvocatsRpva
     public static async Task<bool> ReponsesDuesAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT CASE WHEN EXISTS (SELECT 1 FROM v2.DEMAT_RPJC_ENR WHERE RPJCE_ETAT = '2') OR EXISTS (SELECT 1 FROM v2.DEMAT_RPJC_INS WHERE RPJCI_ETAT = '2')
-                     OR EXISTS (SELECT 1 FROM v2.DEMAT_RPJC_REN WHERE RPJCR_ETAT = '2') OR EXISTS (SELECT 1 FROM v2.DEMAT_RPJC_TRCNC WHERE RPJCC_ETAT = '2') THEN 1 ELSE 0 END
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM edi.EnrolementRecu WHERE Etat = '2') OR EXISTS (SELECT 1 FROM edi.AvocatRecu WHERE Etat = '2')
+                     OR EXISTS (SELECT 1 FROM edi.RenvoiRecu WHERE Etat = '2') OR EXISTS (SELECT 1 FROM edi.ConclusionsRecues WHERE Etat = '2') THEN 1 ELSE 0 END
             """, baseGreffe);
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) == 1;
     }
@@ -446,23 +446,23 @@ public static class AvocatsRpva
         var fichiers = new List<FichierRpva>();
         foreach (var f in FamilleRpva.Toutes)
         {
-            var ids = new List<int>();
-            await using (var cmd = new SqlCommand($"SELECT {f.Cle} FROM {f.Table} WHERE {f.Prefixe}ETAT = '{EtatTraite}' ORDER BY {f.Cle}", baseGreffe))
+            var ids = new List<(int Id, int Numero)>();
+            await using (var cmd = new SqlCommand($"SELECT Id, NumeroDossier FROM {f.Table} WHERE Etat = '{EtatTraite}' ORDER BY Id", baseGreffe))
             await using (var r = await cmd.ExecuteReaderAsync(ct))
-                while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
-            foreach (var id in ids)
+                while (await r.ReadAsync(ct)) ids.Add((r.GetInt32(0), r.GetInt32(1)));
+            foreach (var (id, numero) in ids)
             {
                 ct.ThrowIfCancellationRequested();
-                fichiers.Add(await RepondreAUneAsync(commune, ouvrirCommune, baseGreffe, greffe, f, id, codes, reglages, dossierSortie, maintenant(), ct));
+                fichiers.Add(await RepondreAUneAsync(commune, ouvrirCommune, baseGreffe, greffe, f, id, numero, codes, reglages, dossierSortie, maintenant(), ct));
             }
         }
         return fichiers;
     }
 
     private static async Task<FichierRpva> RepondreAUneAsync(SqlConnection commune, Func<CancellationToken, Task<SqlConnection>> ouvrirCommune, SqlConnection baseGreffe, string greffe, FamilleRpva f,
-        int id, GreffeInfogreffe codes, ReglagesRpva reglages, string dossierSortie, DateTime le, CancellationToken ct)
+        int id, int numeroDossier, GreffeInfogreffe codes, ReglagesRpva reglages, string dossierSortie, DateTime le, CancellationToken ct)
     {
-        var chrono = await NumeroEnvoiAsync(commune, f, id, ct);
+        var chrono = await NumeroEnvoiAsync(commune, f, id, numeroDossier, ct);
         XmlDocument? doc = null;
         string? erreur;
         string reference = "";
@@ -489,7 +489,7 @@ public static class AvocatsRpva
             await File.WriteAllBytesAsync(chemin, octets!, ct);
         }
         // L'etat du greffe avant la validation de la base commune : une panne ici ne laisse ni fichier inscrit ni demande « envoyee » ; un fichier depose est reecrit.
-        await using (var maj = new SqlCommand($"UPDATE {f.Table} SET {f.Prefixe}ETAT = @e WHERE {f.Cle} = @id AND {f.Prefixe}ETAT = '{EtatTraite}'", baseGreffe))
+        await using (var maj = new SqlCommand($"UPDATE {f.Table} SET Etat = @e WHERE Id = @id AND Etat = '{EtatTraite}'", baseGreffe))
         {
             maj.Parameters.AddWithValue("@e", erreur is null ? EtatEnvoye : EtatErreurEnvoi);
             maj.Parameters.AddWithValue("@id", id);
@@ -501,12 +501,13 @@ public static class AvocatsRpva
 
     /// <summary>« numeroEnvoi » : les envois deja faits pour cette ligne, plus un. RIG v2 compte ceux de DEMAT_RPJC_ENR aussi pour une INSCRIPTION
     /// (RPJCInsEdiSortant.cs : copier-coller de la requete) ; la V3 l'ecrit a l'identique, la plateforme ne s'en sert que comme chrono.</summary>
-    private static async Task<int> NumeroEnvoiAsync(SqlConnection commune, FamilleRpva f, int id, CancellationToken ct)
+    private static async Task<int> NumeroEnvoiAsync(SqlConnection commune, FamilleRpva f, int id, int numeroDossier, CancellationToken ct)
     {
         if (f == FamilleRpva.Conclusions) return 0;
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM edi.FluxSortant WHERE CodeEdi = @edi AND IdFichier IS NOT NULL AND RigId = @id", commune);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM edi.FluxSortant WHERE CodeEdi = @edi AND IdFichier IS NOT NULL AND RigId IN (@id, @numero)", commune);
         cmd.Parameters.AddWithValue("@edi", f == FamilleRpva.Renvoi ? f.CodeEdi : FamilleRpva.Enrolement.CodeEdi);
         cmd.Parameters.AddWithValue("@id", id);
+        cmd.Parameters.AddWithValue("@numero", numeroDossier);   // un envoi de RIG v2 porte le numero qu'avait la demande
         return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) + 1;
     }
 
@@ -517,9 +518,9 @@ public static class AvocatsRpva
     internal static async Task<(XmlDocument Document, string Reference)> ComposerAsync(SqlConnection baseGreffe, string greffe, FamilleRpva f, int id, GreffeInfogreffe codes, ReglagesRpva reglages,
         DateTime le, int numeroEnvoi, CancellationToken ct)
     {
-        var l = await LigneAsync(baseGreffe, $"SELECT * FROM {f.Table} WHERE {f.Cle} = @p", id, ct) ?? throw new InvalidOperationException($"Impossible de charger la demat RPJC d'id {id} sur le greffe {greffe}");
-        string T(string colonne) => Texte(l, f.Prefixe + colonne);
-        DateTime D(string colonne) => l[f.Prefixe + colonne] as DateTime? ?? DateVide;
+        var l = await LigneAsync(baseGreffe, $"SELECT * FROM {f.Table} WHERE Id = @p", id, ct) ?? throw new InvalidOperationException($"Impossible de charger la demat RPJC d'id {id} sur le greffe {greffe}");
+        string T(string colonne) => Texte(l, colonne);
+        DateTime D(string colonne) => l[colonne] as DateTime? ?? DateVide;
         var doc = MessagesExtelia.Creer(f.RacineReponse, f.SchemaReponse);
         var racine = doc.DocumentElement!;
         MessagesExtelia.Ajouter(racine, "version", f.VersionReponse);
@@ -528,64 +529,64 @@ public static class AvocatsRpva
         MessagesExtelia.Ajouter(racine, "dateHeureGenerationXml", le);
         // Le commentaire, toujours vide : ecrit vide par l'inscription et le renvoi, omis par les deux autres.
         if (f == FamilleRpva.Inscription || f == FamilleRpva.Renvoi) MessagesExtelia.Ajouter(racine, "commentaire", "");
-        var etat = T("ETAT_TRAITEMENT_RIG");
+        var etat = T("Suite");
 
         if (f == FamilleRpva.Conclusions)
         {
             var accuse = MessagesExtelia.Noeud(racine, "accuseIntegrationConclusions");
-            MessagesExtelia.Ajouter(accuse, "referenceTransmission", T("REFERENCE_TRANSMISSION"));
-            MessagesExtelia.Ajouter(accuse, "cnbfAvocatTransmission", T("CNBF_TRANSMISSION"));
-            MessagesExtelia.Ajouter(accuse, "dateHeureTraitementGreffe", D("DATE_TRAITEMENT_RIG"));
+            MessagesExtelia.Ajouter(accuse, "referenceTransmission", T("NumeroExterne"));
+            MessagesExtelia.Ajouter(accuse, "cnbfAvocatTransmission", T("Cnbf"));
+            MessagesExtelia.Ajouter(accuse, "dateHeureTraitementGreffe", D("TraiteLe"));
             var affaire = MessagesExtelia.Noeud(accuse, "affaire");
             MessagesExtelia.Ajouter(affaire, "codeGreffe", greffe);
-            MessagesExtelia.Ajouter(affaire, "numeroAffaire", T("NUMERO_AFFAIRE"));
+            MessagesExtelia.Ajouter(affaire, "numeroAffaire", T("NumeroAffaire"));
             MessagesExtelia.Ajouter(accuse, "conclusionsIntegrees", etat switch { "A" => "O", "R" => "N", _ => "ERR" });
-            MessagesExtelia.Ajouter(accuse, "commentaireIntegration", FluxEntrants.Couper(T("MOTIF_TRAITEMENT_RIG"), 300));
-            return (doc, T("REFERENCE_TRANSMISSION") + " " + T("CNBF_TRANSMISSION"));
+            MessagesExtelia.Ajouter(accuse, "commentaireIntegration", FluxEntrants.Couper(T("MotifRejet"), 300));
+            return (doc, T("NumeroExterne") + " " + T("Cnbf"));
         }
 
         var demande = MessagesExtelia.Noeud(racine, f.Noeud);
-        MessagesExtelia.Ajouter(demande, "referenceDemande", T("REFERENCE_DEMANDE"));
-        MessagesExtelia.Ajouter(demande, "dateHeureDemande", D("DATE_DEMANDE"));
+        MessagesExtelia.Ajouter(demande, "referenceDemande", T("NumeroExterne"));
+        MessagesExtelia.Ajouter(demande, "dateHeureDemande", D("DeposeLe"));
         string reference;
         if (f == FamilleRpva.Inscription)
         {
             var intervenant = MessagesExtelia.Noeud(demande, "identificationIntervenantDemande");
-            var structure = T("NUMERO_CNBF_STRUCTURE");
-            if (T("TYPE_INTERVENANT") == "A")
+            var structure = T("CnbfStructure");
+            if (T("TypeIntervenant") == "A")
             {
                 var avocat = MessagesExtelia.Noeud(intervenant, "identificationAvocat");
-                MessagesExtelia.Ajouter(avocat, "numeroCnbf", T("NUMERO_CNBF"));
+                MessagesExtelia.Ajouter(avocat, "numeroCnbf", T("Cnbf"));
                 if (structure.Length > 0) MessagesExtelia.Ajouter(avocat, "numeroCnbfStructure", structure);
             }
-            MessagesExtelia.Ajouter(demande, "typeMiseAJour", T("TYPE_MAJ"));
-            var nom = l["RPJCI_PP"] is true ? (T("NOM") + " " + T("PRENOM")).TrimEnd() : T("DENOMINATION");
-            reference = $"{nom} {T("NUMERO_CNBF")}{(structure.Length > 0 ? $"(Struct {structure})" : "")}";
+            MessagesExtelia.Ajouter(demande, "typeMiseAJour", T("TypeMaj"));
+            var nom = l["EstPersonnePhysique"] is true ? (T("Nom") + " " + T("Prenom")).TrimEnd() : T("Denomination");
+            reference = $"{nom} {T("Cnbf")}{(structure.Length > 0 ? $"(Struct {structure})" : "")}";
         }
         else
         {
-            MessagesExtelia.Ajouter(demande, "cnbfAvocatDemande", T("CNBF_DEMANDE"));
-            reference = $"{T(f == FamilleRpva.Renvoi ? "NUMERO_AFFAIRE" : "REFERENCE_DEMANDE")} {T("CNBF_DEMANDE")}";
+            MessagesExtelia.Ajouter(demande, "cnbfAvocatDemande", T("Cnbf"));
+            reference = $"{T(f == FamilleRpva.Renvoi ? "NumeroAffaire" : "NumeroExterne")} {T("Cnbf")}";
         }
-        MessagesExtelia.Ajouter(demande, "nomFichierOrigine", T("NOM_FICHIER_ORIGINE"));
+        MessagesExtelia.Ajouter(demande, "nomFichierOrigine", T("NomFichier"));
 
         var reponse = MessagesExtelia.Noeud(racine, "reponseGreffe");
         MessagesExtelia.Ajouter(reponse, "numeroEnvoi", numeroEnvoi.ToString(CultureInfo.InvariantCulture));
         MessagesExtelia.Ajouter(reponse, "codeGreffe", greffe);
-        MessagesExtelia.Ajouter(reponse, "dateHeureReponseGreffe", D("DATE_TRAITEMENT_RIG"));
+        MessagesExtelia.Ajouter(reponse, "dateHeureReponseGreffe", D("TraiteLe"));
         MessagesExtelia.Ajouter(reponse, "statutReponseGreffe", etat);
         if (f == FamilleRpva.Inscription)
         {
-            if (T("MOTIF_TRAITEMENT_RIG") is { Length: > 0 } motif) MessagesExtelia.Ajouter(reponse, "observationGreffe", motif);
+            if (T("MotifRejet") is { Length: > 0 } motif) MessagesExtelia.Ajouter(reponse, "observationGreffe", motif);
         }
         else if (etat == "A") await AccepteeAsync(baseGreffe, f, l, MessagesExtelia.Noeud(reponse, "demandeAcceptee"), ct);
         else if (etat == "R")
         {
             var refus = MessagesExtelia.Noeud(reponse, "demandeRefusee");
             var renvoi = f == FamilleRpva.Renvoi;
-            MessagesExtelia.Ajouter(refus, "codeMotifRefus", T(renvoi ? "CODE_REJET_RIG" : "TYPE_REJET_RIG"));
-            if (renvoi || T("MOTIF_REJET_RIG").Length > 0) MessagesExtelia.Ajouter(refus, "observationGreffe", T("MOTIF_REJET_RIG"));
-            if (renvoi) MessagesExtelia.Ajouter(refus, "dateHeureComplementaire", D("DATE_PRONONCE_REJET_RIG"));
+            MessagesExtelia.Ajouter(refus, "codeMotifRefus", T("TypeRejet"));
+            if (renvoi || T("MotifRejet").Length > 0) MessagesExtelia.Ajouter(refus, "observationGreffe", T("MotifRejet"));
+            if (renvoi) MessagesExtelia.Ajouter(refus, "dateHeureComplementaire", D("DatePrononce"));
         }
         return (doc, reference);
     }
@@ -599,18 +600,18 @@ public static class AvocatsRpva
             var a = await LigneAsync(baseGreffe, $"""
                 SELECT TOP (1) i.NumeroRole AS INSTN_NUM_ROLE, a.HeureAppel, {audience} FROM pcol.Instance AS i LEFT JOIN pcol.AppelAffaire AS a ON a.IdInstance = i.Id LEFT JOIN pcol.Audience AS u ON u.Id = a.IdAudience
                 WHERE i.Id = @p ORDER BY a.NumeroOrdre DESC
-                """, l["RPJCE_ID_INSTN"], ct) ?? throw new InvalidOperationException("l'instance de l'enrôlement accepté est introuvable");
+                """, l["IdInstance"], ct) ?? throw new InvalidOperationException("l'instance de l'enrôlement accepté est introuvable");
             if (a["Id"] is not int id) throw new InvalidOperationException($"Il n'y a aucun appel d'affaire pour l'instance : {Texte(a, "INSTN_NUM_ROLE")}");
             MessagesExtelia.Ajouter(acceptee, "numeroAffaire", Texte(a, "INSTN_NUM_ROLE"));
             Audience(id.ToString("D10", CultureInfo.InvariantCulture), a, Texte(a, "HeureAppel"), Texte(a, "Chambre"), "");
             return;
         }
-        if (l["RPJCR_ID_AUDIENCE_CHOISIE"] is not int choisie) throw new InvalidOperationException("Il n'y a aucune audience choisie");
+        if (l["IdAudienceChoisie"] is not int choisie) throw new InvalidOperationException("Il n'y a aucune audience choisie");
         var u = await LigneAsync(baseGreffe, $"""
             SELECT {audience}, (SELECT CASE WHEN COUNT(*) = 1 THEN MAX(p.HeureAppel) END FROM pcol.AppelAffaire AS p JOIN pcol.Instance AS i ON i.Id = p.IdInstance
                 WHERE p.IdAudience = u.Id AND i.NumeroRole = @r) AS HeureAppel FROM pcol.Audience AS u WHERE u.Id = @p
-            """, choisie, ct, new SqlParameter("@r", l["RPJCR_NUMERO_AFFAIRE"] ?? DBNull.Value)) ?? throw new InvalidOperationException($"l'audience choisie {choisie} est introuvable");
-        MessagesExtelia.Ajouter(acceptee, "numeroAffaire", Texte(l, "RPJCR_NUMERO_AFFAIRE"));
+            """, choisie, ct, new SqlParameter("@r", l["NumeroAffaire"] ?? DBNull.Value)) ?? throw new InvalidOperationException($"l'audience choisie {choisie} est introuvable");
+        MessagesExtelia.Ajouter(acceptee, "numeroAffaire", Texte(l, "NumeroAffaire"));
         var cabinet = Texte(u, "Cabinet");
         Audience(choisie.ToString(CultureInfo.InvariantCulture), u, Texte(u, "HeureAppel") is { } h && h != Texte(u, "Heure") ? h : "",
             u["EstAudience"] is true ? Texte(u, "Chambre") : cabinet.Length > 5 ? "CJ" : cabinet, Texte(u, "Section"));

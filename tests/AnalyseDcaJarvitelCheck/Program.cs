@@ -209,7 +209,7 @@ internal static class Programme
                "la liste de l'écran coupée à son plafond ne cache aucun dépôt qui attend (ils viennent en tête) : le résumé ne le prétend pas");
         var sansFlux = Depots(r).Where(x => Nombre(x, "flux") < 0).ToList();
         Exiger(sansFlux.All(x => Texte(x, "analyse").StartsWith("flux non lu", StringComparison.Ordinal) && Texte(x, "suite").StartsWith("aucun geste", StringComparison.Ordinal)),
-               $"une demande qui attend sans ligne v2.DEMAT_DCA (copie de dev réduite) : listée « flux non lu », aucun geste proposé ({sansFlux.Count})");
+               $"une demande qui attend sans ligne edi.ComptesRecus (copie de dev réduite) : listée « flux non lu », aucun geste proposé ({sansFlux.Count})");
 
         // dca-a-traiter, un dossier : le flux 89220 et la synthese de sa derniere analyse, avec la version du moteur.
         var derniere = await DerniereAnalyseAsync(v3, FluxValide);
@@ -337,8 +337,8 @@ internal static class Programme
         foreach (var (id, dossier) in new (int, string?)[] { (FluxValide, DossierValide), (FluxReclame, null) })
         {
             var numero = dossier ?? await Valeur<string>(v3.Connexion, """
-                SELECT s.NumeroGestion FROM v2.DEMAT_DCA m JOIN rcs.DemandeLiee d ON d.Id = m.DMTDCA_ID_DMND JOIN rcs.Dossier s ON s.Id = d.IdDossier
-                WHERE m.DMTDCA_ID_DMTDCA = @f;
+                SELECT s.NumeroGestion FROM edi.ComptesRecus m JOIN rcs.DemandeLiee d ON d.Id = m.IdDemande JOIN rcs.Dossier s ON s.Id = d.IdDossier
+                WHERE m.Id = @f;
                 """, ("@f", id));
             var lu = await AnalyseDca.FluxAsync(s.Client, dev.Greffe, numero);
             var f = lu.Valeur?.Flux.FirstOrDefault(x => x.IdFlux == id);
@@ -485,6 +485,7 @@ internal static class Programme
             new ParametresDcaReclamer(dossierR, FluxReclame, CodeMotif, MalgreAvertissements: malgreR));
         var gesteR = OutilsJarvitelAnalyseDca.GesteDuPlan(planR);
         var clotureR = DateTime.Parse(flux[FluxReclame].Cloture!, System.Globalization.CultureInfo.InvariantCulture);
+        List<string> bouge = [];
         var autreDate = clotureR.AddYears(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var changee = gesteR is null ? null : await EcranGenere.GesteAsync(s.Client, dev.Greffe, OutilsJarvitelAnalyseDca.Ecran, OutilsJarvitelAnalyseDca.Demat,
             gesteR with { Valeurs = new Dictionary<string, string>(gesteR.Valeurs) { [OutilsJarvitelAnalyseDca.Cloture] = autreDate }, Verifier = true });
@@ -492,9 +493,9 @@ internal static class Programme
         Exiger(gesteR?.Valeurs.GetValueOrDefault(OutilsJarvitelAnalyseDca.FluxAnalyse) == FluxReclame.ToString(System.Globalization.CultureInfo.InvariantCulture)
                && changee is { Fait: false, ControlesPasses: false } && changee.Message.StartsWith(raison, StringComparison.Ordinal)
                && changee.Erreurs.Any(e => e.Champ == OutilsJarvitelAnalyseDca.FluxAnalyse)
-               && Differences(avant, await InstantaneAsync(v3.Connexion)).Count == 0,
+               && (bouge = Differences(avant, await InstantaneAsync(v3.Connexion))).Count == 0,
                $"dca-reclamer porte le flux analysé {FluxReclame} jusqu'au geste ({gesteR?.Valeurs.GetValueOrDefault(OutilsJarvitelAnalyseDca.FluxAnalyse) ?? "absent"}) ; "
-               + $"sa clôture changée pour le {autreDate}, le serveur refuse avec la raison, rien n'est écrit (« {Court(changee?.Message ?? "aucun geste préparé")} »)");
+               + $"sa clôture changée pour le {autreDate}, le serveur refuse avec la raison, rien n'est écrit (« {Court(changee?.Message ?? "aucun geste préparé")} »){(bouge.Count == 0 ? "" : " ; a bougé : " + string.Join(", ", bouge))}");
 
         Exiger(PorteJarvitel.Decider(Texte(carteR.Corps, "id"), false) && Texte(await s.Fin(Texte(carteR.Corps, "id")), "statut") == "refuse"
                && Differences(avant, await InstantaneAsync(v3.Connexion)).Count == 0,
@@ -513,7 +514,7 @@ internal static class Programme
                + $"la demande de {FluxValide} n'a pas bougé (état {etatAutre}){(Texte(executeeR, "erreur") is { Length: > 0 } er ? " — " + er : "")}");
         traces = await Lignes(v3.Connexion, "SELECT CONCAT(Agent, '|', ISNULL(Jarvitel, '-')) FROM soc.Journal WHERE Id > @id ORDER BY Id;", ("@id", journalAvant));
         Exiger(traces.Count > 0 && traces.All(t => t == $"{nomAgent}|{Fil}"),
-               $"la réclamation se lit « par Jarvitel » au journal des gestes ({traces.Count} ligne(s))");
+               $"la réclamation se lit « par Jarvitel » au journal des gestes ({traces.Count} ligne(s) : {string.Join(", ", traces.Distinct())})");
         var ecritures = HistoriqueJarvitel.Lister().SingleOrDefault(x => x.Fil == Fil)?.Messages.Count(m => m.De == MessageEchange.Ecriture) ?? 0;
         Exiger(ecritures == 2, $"les 2 écritures confirmées sont notées dans la conversation du fil {Fil} (les refusées n'y sont pas) : {ecritures}");
 
@@ -553,8 +554,8 @@ internal static class Programme
             return null;
         }
         var resultats = synthese == "AReclamer"
-            ? """[{"id":"presence_signature","libelle":"Comptes signés","theme":"Signature","verdict":"NonConforme","preuve":{"trouve":"aucune signature","deTrouve":{"piece":"PJ1.pdf","page":1,"phrase":"BILAN"},"attendu":"une signature","dAttendu":{"champ":"v2.DEMAT_DCA"}},"raison":"essai du banc","motifReclamation":"Les comptes ne sont pas signés.","etage":1}]"""
-            : """[{"id":"presence_bilan","libelle":"Bilan présent","theme":"Cohérence des pièces","verdict":"Conforme","preuve":{"trouve":"bilan","deTrouve":{"piece":"PJ1.pdf","page":1,"phrase":"BILAN"},"attendu":"un bilan","dAttendu":{"champ":"v2.DEMAT_DCA.DMTDCA_NOM_FICHIER"}},"raison":"essai du banc","motifReclamation":null,"etage":1}]""";
+            ? """[{"id":"presence_signature","libelle":"Comptes signés","theme":"Signature","verdict":"NonConforme","preuve":{"trouve":"aucune signature","deTrouve":{"piece":"PJ1.pdf","page":1,"phrase":"BILAN"},"attendu":"une signature","dAttendu":{"champ":"edi.ComptesRecus"}},"raison":"essai du banc","motifReclamation":"Les comptes ne sont pas signés.","etage":1}]"""
+            : """[{"id":"presence_bilan","libelle":"Bilan présent","theme":"Cohérence des pièces","verdict":"Conforme","preuve":{"trouve":"bilan","deTrouve":{"piece":"PJ1.pdf","page":1,"phrase":"BILAN"},"attendu":"un bilan","dAttendu":{"champ":"edi.ComptesRecus.NomFichier"}},"raison":"essai du banc","motifReclamation":null,"etage":1}]""";
         var id = await Valeur<int>(v3, """
             INSERT INTO soc.AnalyseDepot (IdFlux, VersionMoteur, EmpreinteFlux, EmpreintePieces, Etat, Synthese, TexteReclamation, Resultats, LanceePar, FinLe)
             OUTPUT INSERTED.Id VALUES (@f, @v, @ef, @ep, 'Finie', @s, @t, @r, @a, SYSDATETIME());
@@ -584,6 +585,7 @@ internal static class Programme
                 s.Logging.SetMinimumLevel(LogLevel.Warning);
                 s.Configuration["ConnectionStrings:" + BaseRig.NomConnexion] = commune;
                 s.Configuration[CatalogueGreffes.CleAuthentification] = authentification;
+                s.Configuration[RigV3.Serveur.Socle.EcransMain.AutomateCommandesWeb.CleMinutes] = "1440";   // l'automate des commandes web ecrivait au milieu d'un « rien n'est ecrit » (01/01/2027)
                 s.Configuration.AddJsonFile(Path.Combine(racine, "Serveur", "appsettings.Development.json"), optional: false);
             });
             await app.StartAsync();

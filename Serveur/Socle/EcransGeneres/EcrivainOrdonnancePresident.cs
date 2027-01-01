@@ -392,9 +392,9 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
         CancellationToken ct)
     {
         await geste.EcrireAsync("""
-            UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_ETAT_DEMAT = '2', DTDCREFO_DATE_TRAITEMENT_RIG = @maintenant, DTDCREFO_ETAT_TRAITEMENT_RIG = @etat,
-                   DTDCREFO_TYPE_REJET = @type, DTDCREFO_MOTIF_REJET = @motif, DTDCREFO_ID_INSTN = @i
-            WHERE DTDCREFO_ID_DTDCREFO = @f
+            UPDATE edi.DepotTribunalDigital SET Etat = '2', TraiteLe = @maintenant, Suite = @etat,
+                   TypeRejet = @type, MotifRejet = @motif, IdInstance = @i
+            WHERE Id = @f
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", typeRejet is null ? "A" : "R"),
             new SqlParameter("@type", (object?)typeRejet ?? DBNull.Value), new SqlParameter("@motif", (object?)motif ?? DBNull.Value), Entier("@i", idInstance),
             new SqlParameter("@f", formalite.IdFormalite));

@@ -116,10 +116,7 @@ await Sql("""
     INSERT INTO jeu.HistoriqueEtatV2 (PETHT_ID_PRCLL, PETHT_DATE_CREATION, PETHT_PCETAT) VALUES (1, '20260301', 'LJ');
     INSERT INTO jeu.SuiteEtatV2 (PETSV_ID_PETSV, PETSV_AVANT, PETSV_APRES) VALUES (1, 'ORJ', 'LJ'), (2, 'ORJ', 'CLO'), (3, 'ANC', 'LJ');
     INSERT INTO jeu.EffetEtatV2 (PETDJ_ID_PETDJ, PETDJ_ETAT) VALUES (1, 'ANC'), (2, 'ORJ');
-    CREATE TABLE v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT (CFECAJTD_VALEUR varchar(10) NOT NULL PRIMARY KEY, CFECAJTD_LIBELLE_ECRAN varchar(500) NOT NULL,
-        CFECAJTD_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1, CFECAJTD_CODE_EVE_PRO varchar(10) NULL, CFECAJTD_DATE_CREATION datetime NOT NULL,
-        CFECAJTD_AUTEUR_CREATION varchar(255) NOT NULL);
-    INSERT INTO v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT VALUES ('RAP', N'Rapport du mandataire', 1, NULL, '20250101', 'AMITEL');
+    INSERT INTO jeu.TypeDepotMandataireV2 (CFECAJTD_VALEUR, CFECAJTD_LIBELLE_ECRAN, CFECAJTD_UTILISABLE_SAISIE) VALUES ('RAP', N'Rapport du mandataire', 1);
     """);
 // Les listes communes au modele cible : le vrai import les verse dans ref.*, puis les copies v2.* sont retirees.
 await LiensDuJeu.RetablirAsync(b.Connexion);
@@ -254,7 +251,7 @@ var refusLimite = await Tenir(new ValeurATenir(ListesReference.TypesDepotAjmj, "
 var ajmj = await Tenir(new ValeurATenir(ListesReference.TypesDepotAjmj, "RAP", Saisissable: false));
 Exiger(refusLimite.Code == HttpStatusCode.Forbidden && Motif(refusLimite.Brut) == "Vous n'êtes pas autorisé à exécuter le processus 'GTABREF'."
        && ajmj.Code == HttpStatusCode.OK && ajmj.R is { Fait: true, Valeur.Saisissable: false }
-       && await Ligne("DEMAT_CFEC_AJMJ_TYPE_DEPOT", "CFECAJTD_UTILISABLE_SAISIE", "CFECAJTD_VALEUR", "RAP") == "0"
+       && await Val("SELECT CONVERT(int, EstActif) FROM edi.TypeDepotMandataire WHERE Code = 'RAP'") == "0"
        && await Journal("DEMAT_CFEC_AJMJ_TYPE_DEPOT|RAP", "a modifie") == 1,
     $"TRA-022 CA03 : tenir une liste exige la fonction GTABREF (« {Motif(refusLimite.Brut)} ») ; avec elle, « utilisable en saisie » d'un type de depot AJMJ se modifie, au journal des gestes");
 var libelleAjmj = await Tenir(new ValeurATenir(ListesReference.TypesDepotAjmj, "RAP", Libelle: "Rapport"));

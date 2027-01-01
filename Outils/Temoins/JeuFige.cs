@@ -129,6 +129,21 @@ public sealed class BasesDuPassage : IAsyncDisposable
                 UPDATE p SET PBLCT_ID_BRDRJ = NULL FROM dbo.PUBLICITE AS p
                 WHERE p.PBLCT_ID_BRDRJ IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.BORDEREAU_JAL AS b WHERE b.BRDRJ_ID_BRDRJ = p.PBLCT_ID_BRDRJ);
                 """, ct);
+            // Meme cause (lot 33) : un depot dematerialise y cite une demande, un dossier, une instance ou une audience restes sur RIG_DEV (433 depots, 83 renvois, 81 avocats, mesure le 01/01/2027).
+            // edi.DepotDemat, edi.DemandeRenvoi et edi.StructureAvocat en font des cles : le lien est retire. La suite d'un renvoi absent, et le renvoi dont le depot est absent,
+            // n'ont plus rien a quoi se rattacher : ils quittent la copie du passage.
+            await ExecuterAsync(bases.ConnexionCopie, """
+                UPDATE x SET DMTDAS_ID_DMND_PJ = NULL FROM dbo.DEMAT_DAS AS x WHERE x.DMTDAS_ID_DMND_PJ IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.DEMANDE AS v WHERE v.DMND_ID_DMND = x.DMTDAS_ID_DMND_PJ);
+                UPDATE x SET DMTLCF_ID_DSRCS = NULL FROM dbo.DEMAT_LIASSE_CFE AS x WHERE x.DMTLCF_ID_DSRCS IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.DOSSIER_RCS AS v WHERE v.DSSRC_ID_DSRCS = x.DMTLCF_ID_DSRCS);
+                UPDATE x SET DMTRSM_ID_DMND = NULL FROM dbo.DEMAT_RSM AS x WHERE x.DMTRSM_ID_DMND IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.DEMANDE AS v WHERE v.DMND_ID_DMND = x.DMTRSM_ID_DMND);
+                UPDATE x SET RAPTU_ID_AUDNC = NULL FROM dbo.DEMAT_RAPTURE AS x WHERE x.RAPTU_ID_AUDNC IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.AUDIENCE_CABINET AS v WHERE v.AUDNC_ID_ADNC = x.RAPTU_ID_AUDNC);
+                UPDATE x SET RAPTU_ID_INSTN = NULL FROM dbo.DEMAT_RAPTURE AS x WHERE x.RAPTU_ID_INSTN IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.INSTANCE AS v WHERE v.INSTN_ID_INSTN = x.RAPTU_ID_INSTN);
+                UPDATE x SET WDMND_ID_INSTN = NULL FROM dbo.WEB_DEMANDE AS x WHERE x.WDMND_ID_INSTN IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.INSTANCE AS v WHERE v.INSTN_ID_INSTN = x.WDMND_ID_INSTN);
+                UPDATE x SET RPJCR_ID_AUDIENCE_CHOISIE = NULL FROM dbo.DEMAT_RPJC_REN AS x WHERE x.RPJCR_ID_AUDIENCE_CHOISIE IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.AUDIENCE_CABINET AS v WHERE v.AUDNC_ID_ADNC = x.RPJCR_ID_AUDIENCE_CHOISIE);
+                UPDATE x SET CNBFC_ID_RPJCI = NULL FROM dbo.CNBF_CORRESP_STRUCTURE AS x WHERE x.CNBFC_ID_RPJCI IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.DEMAT_RPJC_INS AS v WHERE v.RPJCI_ID_RPJCI = x.CNBFC_ID_RPJCI);
+                DELETE x FROM dbo.DEMAT_RPJC_REN_HISTO AS x WHERE NOT EXISTS (SELECT 1 FROM dbo.DEMAT_RPJC_REN AS v WHERE v.RPJCR_ID_RPJCR = x.RPJCRH_ID_RPJCR);
+                DELETE x FROM dbo.DEMAT_TRIBUNAL_DIGITAL_REN AS x WHERE NOT EXISTS (SELECT 1 FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO AS v WHERE v.DTDCREFO_ID_DTDREN = x.DTDREN_ID_DTDREN);
+                """, ct);
             // L'agent des temoins lit TOUT : la fonction « Commandes web », nee dans la V3, n'est donnee a personne dans une base transferee, et
             // ses routes n'ouvrent qu'a un agent DU greffe (AdressesCommandesWeb.AutoriseAsync). Dans la copie du passage seulement.
             await ExecuterAsync(bases.ConnexionV3, """

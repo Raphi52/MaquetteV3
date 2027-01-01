@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// LES ANOMALIES D'UN ENROLEMENT RPJC (« Consultation judiciaire », champ Anomalies) : RIG v2 les calcule en lisant le XML de la demande
-/// d'enrolement (RPJCE_FLUX) pour en creer l'instance, et les affiche telles quelles. Plan « RIG v3 complet », lot 17, 28/11/2026 :
+/// d'enrolement (Flux) pour en creer l'instance, et les affiche telles quelles. Plan « RIG v3 complet », lot 17, 28/11/2026 :
 /// l'ecran disait « Non lu par RIG v3 : la V2 les calcule en lisant le XML ». Lecture seule : rien n'est cree ni ecrit.
 ///
 /// SOURCE (ancien RIG, version commitee de D:\RigApplication) : PROC_CJUD.cs:443-479 (XmlDocument.Load, puis
@@ -68,7 +68,7 @@ public static class AnomaliesEnrolement
     /// <summary>La culture des postes de RIG v2 : ses dates (ToShortDateString, DateTime.Parse).</summary>
     private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
 
-    /// <summary>Les anomalies du flux <paramref name="flux"/> (RPJCE_FLUX) : une par ligne, vide s'il n'y en a pas.</summary>
+    /// <summary>Les anomalies du flux <paramref name="flux"/> (Flux) : une par ligne, vide s'il n'y en a pas.</summary>
     public static async Task<string> CalculerAsync(SqlConnection baseGreffe, byte[] flux, CancellationToken ct)
     {
         var doc = new XmlDocument { XmlResolver = null };

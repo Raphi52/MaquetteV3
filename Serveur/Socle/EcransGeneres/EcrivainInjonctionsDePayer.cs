@@ -593,15 +593,15 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
     }
 
     /// <summary>La requête du tribunal digital de numéro de demande <paramref name="numero"/> : une demande <paramref name="codeProcessus"/> (IPE_TRIDIG, ou OPE_TRIDIG pour une ordonnance) en attente, en
-    /// cours ou interrompue, et sa formalité pas encore traitée (DTDCREFO_ETAT_TRAITEMENT_RIG vide).</summary>
+    /// cours ou interrompue, et sa formalité pas encore traitée (Suite vide).</summary>
     internal static async Task<Formalite?> FormaliteAsync(GesteEnCours geste, string numero, CancellationToken ct, string codeProcessus = CodeTribunalDigital)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE, f.DTDCREFO_ID_DTDCREFO
-            FROM rcs.Demande AS d JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f ON f.DTDCREFO_ID_DMND = d.Id
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.IdAffaire AS DMND_ID_AFFRE, f.Id
+            FROM rcs.Demande AS d JOIN edi.DepotTribunalDigital AS f ON f.IdDemande = d.Id
             WHERE d.NumeroDemande = @n AND d.CodeFonction = @code AND d.Etat IN ('W', 'I', 'C')
-                  AND NULLIF(LTRIM(RTRIM(f.DTDCREFO_ETAT_TRAITEMENT_RIG)), '') IS NULL
-            ORDER BY f.DTDCREFO_ID_DTDCREFO DESC
+                  AND NULLIF(LTRIM(RTRIM(f.Suite)), '') IS NULL
+            ORDER BY f.Id DESC
             """, ct, new SqlParameter("@code", codeProcessus), new SqlParameter("@n", numero.Trim()));
         if (!await r.ReadAsync(ct)) return null;
         return new Formalite(r.GetInt32(0), FormeLigne.Texte(r, "DMND_NUM_DEMANDE"), r.IsDBNull(2) ? null : r.GetInt32(2), r.GetInt32(3));
