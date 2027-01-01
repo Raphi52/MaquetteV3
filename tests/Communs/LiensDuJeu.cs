@@ -356,6 +356,7 @@ internal static partial class LiensDuJeu
     /// <summary>Pour un extrait de RIG_DEV : <see cref="DemandesAsync"/>, les cles des demandes suspendues (l'extrait n'a pas tout ce qu'une demande nomme).</summary>
     public static async Task DemandesDUnExtraitAsync(string connexion)
     {
+        await ExecuterAsync(connexion, Inscrits);   // un extrait pose aussi ses non-inscrits (jeu.NonInscrit)
         await DemandesAsync(connexion);
         await ExecuterAsync(connexion, string.Concat(new[] { "Demande", "DemandeObjet", "LienDemande" }.Concat(Simples.Select(s => s.V3)).Select(t => $"ALTER TABLE rcs.{t} NOCHECK CONSTRAINT ALL;")
             .Concat(DesProcedures.Select(Ecrite).Append("pcol.Representation").Concat(LesPieces.Select(p => $"fac.{p.V3}")).Distinct().Select(t => $"IF OBJECT_ID(N'{t}') IS NOT NULL ALTER TABLE {t} NOCHECK CONSTRAINT ALL;"))));

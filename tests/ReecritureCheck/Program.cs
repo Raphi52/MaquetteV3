@@ -366,6 +366,13 @@ Refus("table découpée en plusieurs tables V3", "la table se découpe en plusie
 Refus("table fusionnée avec une autre", "la table fusionne avec TABLE_F2 dans ess.Fusion",
     """return g.Lire("SELECT 1 FROM v2.TABLE_F1 WHERE FUS1_NOM = 'X'").Read();""", null, Carte("TABLE_A", "TABLE_F1"));
 {
+    // --fusions : les noms changent, et la correspondance dit quel filtre reste à écrire.
+    var reunie = Correspondance.De(cartes, ["TABLE_F1"], neuves, fusions: true);
+    var b = Passer(Methode("""return g.Lire("SELECT 1 FROM v2.TABLE_F1 WHERE FUS1_NOM = 'X'").Read();"""), reunie);
+    Exiger(Essai(b) == Methode("""return g.Lire("SELECT 1 FROM ess.Fusion WHERE Nom = 'X'").Read();""") && reunie.Fautes.Any(f => f.Contains("TABLE_F1 : réunie à TABLE_F2 dans ess.Fusion ; ses lectures veulent ce filtre")),
+        "A. --fusions : une table réunie à une autre change de nom, le filtre à ajouter est dit", Essai(b) + "\n" + string.Join("\n", reunie.Fautes));
+}
+{
     // Le modèle cible du plan (docs/reconstruction/modele-v3/modele-cible.tsv) prime sur la carte : ce qu'il refond se refait à la main.
     var fichier = Path.Combine(temporaire.FullName, "modele-cible.tsv");
     File.WriteAllText(fichier, "TableV2\tSort\tTablesV3\tLot\tMotif\r\nTABLE_A\treprise\tess.Alpha\t1\tx\r\nTABLE_B\tdécoupage\tess.Beta;ess.BetaDetail\t1\tx\r\nTABLE_C\tcodes\tess.Alpha\t1\tx\r\nTABLE_F1\tarchive\t-\t1\tx\r\n");
