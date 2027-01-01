@@ -27,8 +27,8 @@ internal static partial class BancDemat
     private static async Task ImporterAsync(string cn, string table, string filtre)
     {
         await Sql(cn, $"DELETE FROM {LiensDuJeu.CibleDe("v2." + table)} WHERE {filtre}");
-        // L'inscription, la procedure et l'encaissement d'une notification reelle viennent apres elle, ou pas du tout.
-        await Sql(cn, "ALTER TABLE edi.NotificationGreffe NOCHECK CONSTRAINT ALL");
+        // L'inscription, la procedure (et son client) et l'encaissement d'une notification reelle viennent apres elle, ou pas du tout.
+        await Sql(cn, "ALTER TABLE edi.NotificationGreffe NOCHECK CONSTRAINT ALL; ALTER TABLE pcol.ProcedureCollective NOCHECK CONSTRAINT ALL");
         await CopierLignes(RigDev, cn, "dbo." + table, filtre, "v2." + table);
     }
 

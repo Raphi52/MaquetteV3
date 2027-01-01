@@ -45,6 +45,7 @@ internal static partial class BancDemat
             VALUES (1, 1, 'B1', '2020B00001', '111111111', '20200101', 'X', '20260110', '5', 'AEnvoyer', '20260112'), (2, 2, 'B1', '2020B00002', '222222222', '20200101', 'X', '20260110', '1', NULL, NULL);
             SET IDENTITY_INSERT rcs.Dossier OFF;
             INSERT INTO rcs.CentreFormalites (Code, Libelle) SELECT 'G', 'Greffe' WHERE NOT EXISTS (SELECT 1 FROM rcs.CentreFormalites WHERE Code = 'G');
+            INSERT INTO rcs.TypeLiasse (Code, Libelle) SELECT x.c, x.c FROM (VALUES ('O'), ('M2')) x(c) WHERE NOT EXISTS (SELECT 1 FROM rcs.TypeLiasse t WHERE t.Code = x.c);
             SET IDENTITY_INSERT rcs.PassageCfe ON;
             INSERT INTO rcs.PassageCfe (Id, CentreFormalites, TypeLiasse) VALUES (10, 'G', 'O'), (20, 'G', 'O'), (30, 'G', 'O'), (40, 'G', 'M2');
             SET IDENTITY_INSERT rcs.PassageCfe OFF;

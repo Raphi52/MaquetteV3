@@ -186,7 +186,7 @@ internal static partial class BancDemat
             var cible = LiensDuJeu.CibleDe("v2." + t);
             await Jouer(cn, $"""
                 DELETE FROM {cible};
-                DECLARE @c nvarchar(max) = (SELECT STRING_AGG(CONVERT(nvarchar(max), QUOTENAME(name)), N', ') FROM sys.columns WHERE object_id = OBJECT_ID('{cible}') AND is_computed = 0);
+                DECLARE @c nvarchar(max) = (SELECT STRING_AGG(CONVERT(nvarchar(max), QUOTENAME(name)), N', ') FROM sys.columns WHERE object_id = OBJECT_ID('{cible}') AND is_computed = 0 AND TYPE_NAME(system_type_id) <> 'sql_variant');
                 DECLARE @i bit = OBJECTPROPERTY(OBJECT_ID('{cible}'), 'TableHasIdentity');
                 DECLARE @s nvarchar(max) = CASE WHEN @i = 1 THEN N'SET IDENTITY_INSERT {cible} ON; ' ELSE N'' END + N'INSERT INTO {cible} (' + @c + N') SELECT ' + @c + N' FROM [{temoin}].dbo.{t};' + CASE WHEN @i = 1 THEN N' SET IDENTITY_INSERT {cible} OFF;' ELSE N'' END;
                 EXEC (@s);
