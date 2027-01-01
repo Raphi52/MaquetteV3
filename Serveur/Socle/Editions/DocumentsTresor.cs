@@ -41,14 +41,15 @@ internal static class DocumentsTresor
         var lignes = new List<Ligne>();
         foreach (var f in factures)
         {
-            var premiere = true;
+            // La colonne « Greffe » porte le total de la facture, hors debours, sur sa premiere ligne (ART_HT ; la somme des articles s'en ecarte de quelques centimes) ; les debours restent a leur article.
+            var (premiere, greffe) = (true, Math.Round(f.Ttc - f.Articles.Sum(a => a.Debours), 2));
             foreach (var a in f.Articles)
             {
                 var prefixe = a.Quantite <= 1 ? a.Code : a.Type == "TI" || a.Code.StartsWith('8') || a.Code.StartsWith('9') ? $"{a.Quantite} " : $"{a.Quantite}x{a.Code}";
                 var libelle = string.Join(" - ", prefixe, a.Libelle, a.Commentaire);
                 // « ?? false || … » de RIG v2 (TableTemporaireOrdo.cs:98) se lit « l'indicateur de l'article, sinon le code » : le code ne sert qu'a un article inconnu.
                 var huissier = a.EstHuissier ?? (a.Code.StartsWith("HUIS", StringComparison.Ordinal) || a.Code == "826");
-                lignes.Add(new Ligne(f.Date, f.Numero, premiere, libelle.Length > 258 ? libelle[..258] : libelle, Math.Round(a.Ttc - a.Debours, 2), huissier ? a.Debours : 0, huissier ? 0 : a.Debours, 0));
+                lignes.Add(new Ligne(f.Date, f.Numero, premiere, libelle.Length > 258 ? libelle[..258] : libelle, premiere ? greffe : 0, huissier ? a.Debours : 0, huissier ? 0 : a.Debours, 0));
                 premiere = false;
             }
         }
@@ -109,7 +110,7 @@ internal static class DocumentsTresor
         doc.Texte(0, 16.1, "Greffe du Tribunal de Commerce", new XFont("Times New Roman", 14.2, XFontStyleEx.BoldItalic), 594, XStringAlignment.Center);
         doc.Trait(21, 40.4, 574.5, 40.4, 1);
         doc.TraitDuPied(773.4);
-        var pied = new[] { greffe.Nom }.Concat(greffe.Adresse).Where(l => l.Length > 0).ToList();
+        var pied = greffe.Lignes;
         for (var i = 0; i < pied.Count; i++) doc.Texte(100, 780.3 + 10.55 * i, pied[i], DocumentPdf.Police(8), 409, XStringAlignment.Center);
     }
 

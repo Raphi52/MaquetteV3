@@ -41,8 +41,32 @@ internal static partial class RejouerFormalite
 
         // Les reglages du jour de la demande : le demandeur (le nom de la fille : « PC ... - demandeur # debiteur ») et la sorte d'ordonnance.
         if (filles.Select(f => Regex.Match(T(f, "DMND_NOM"), @"PC \S+ - (.+?) # ")).FirstOrDefault(x => x.Success) is { } demandeur)
-            await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v WHERE Code = 'ORDOTPG_NOM_DEMANDEUR'", ("@v", demandeur.Groups[1].Value));
-        if (filles.Count > 0) await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v WHERE Code = 'ORDOTPG_TYPE_INSTN'", ("@v", filles.Exists(f => T(f, "DMND_NUM_INDICATIF").Contains("JC", StringComparison.Ordinal)) ? "JC" : "OP"));
+            await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = N'rejeu', DateModif = SYSDATETIME() WHERE Code = 'ORDOTPG_NOM_DEMANDEUR'", ("@v", demandeur.Groups[1].Value));
+        if (filles.Count > 0) await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = N'rejeu', DateModif = SYSDATETIME() WHERE Code = 'ORDOTPG_TYPE_INSTN'", ("@v", filles.Exists(f => T(f, "DMND_NUM_INDICATIF").Contains("JC", StringComparison.Ordinal)) ? "JC" : "OP"));
+
+        // Les evenements du code affaire sont ceux de ce jour-la (RIG_DEV en a change le 10/12/2026 : 4DREQJC et REQ, puis NJCTRESPC) : les codes-barres de la demande les nomment.
+        foreach (var (type, serie) in new[] { ("JCTRESPC", "JC"), ("OPTRESPC", "OP") })
+        {
+            var codes = await LireAsync(v2, "SELECT SUBSTRING(e.DMNED_LIBELLE_DOCUMENT, 14, CHARINDEX(' du ', e.DMNED_LIBELLE_DOCUMENT) - 14) AS c, MIN(e.DMNED_ID_DMNED) AS n FROM dbo.DEMANDE_EDITION AS e JOIN dbo.DEMANDE AS f ON f.DMND_ID_DMND = e.DMNED_ID_DMND "
+                + "WHERE f.DMND_ID_DMND_MERE = @m AND f.DMND_NUM_INDICATIF LIKE '____' + @s + '%' AND e.DMNED_LIBELLE_DOCUMENT LIKE 'Code barre : % du %' GROUP BY SUBSTRING(e.DMNED_LIBELLE_DOCUMENT, 14, CHARINDEX(' du ', e.DMNED_LIBELLE_DOCUMENT) - 14) ORDER BY 2", ("@m", mere), ("@s", serie));
+            if (codes.Count > 0) await ExecuterSqlAsync(v3, "UPDATE pcol.TypeAffaire SET EvenementsCreation = @v WHERE Code = @c", ("@v", string.Join(";", codes.Select(c => T(c, "c")))), ("@c", type));
+        }
+
+        // L'instance encore la dit tous ses evenements de creation, avec ou sans piece (REQTRESPC n'a pas de code-barre).
+        foreach (var i in await LireAsync(origine, "SELECT i.INSTN_TYPE_INSTANCE AS t, STRING_AGG(RTRIM(e.EVNPR_CODE_EVE_PRO), ';') WITHIN GROUP (ORDER BY e.EVNPR_NUM_ORDRE) AS c FROM dbo.DEMANDE AS f JOIN dbo.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = f.DMND_ID_DMND "
+                     + "AND s.DSSDM_CODE_SEQUENCEUR = '2J' JOIN dbo.INSTANCE AS i ON i.INSTN_ID_INSTN = TRY_CONVERT(int, s.DSSDM_VALEUR_SEQUENCEUR) JOIN dbo.EVENEMENT_PROCEDURE AS e ON e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN WHERE f.DMND_ID_DMND_MERE = @m GROUP BY i.INSTN_ID_INSTN, i.INSTN_TYPE_INSTANCE", ("@m", mere)))
+            await ExecuterSqlAsync(v3, "UPDATE pcol.TypeAffaire SET EvenementsCreation = @v WHERE Code = @c", ("@v", T(i, "c")), ("@c", T(i, "t") == "JC" ? "JCTRESPC" : "OPTRESPC"));
+        // Le greffier de la requete et les factures choisies : l'etat des frais de la demande les imprime (une demande annulee n'a plus d'ecritures).
+        var imprimes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var e in await LireAsync(origine, "SELECT s.DSSDM_VALEUR_SEQUENCEUR AS pc, e.DMNED_NUM_DOCUMENT_EDITION AS n FROM dbo.DEMANDE AS f JOIN dbo.DOSSIER_DEMANDE AS s ON s.DSSDM_ID_DMND = f.DMND_ID_DMND AND s.DSSDM_CODE_SEQUENCEUR = '2P' "
+                     + "JOIN dbo.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = f.DMND_ID_DMND WHERE f.DMND_ID_DMND_MERE = @m AND e.DMNED_LIBELLE_DOCUMENT LIKE N'État des frais%' ORDER BY e.DMNED_ID_DMNED", ("@m", mere)))
+            if (await FichierGedAsync(origine, "dbo", T(e, "n")) is [(byte)'%', (byte)'P', ..] pdf)
+            {
+                using var etat = UglyToad.PdfPig.PdfDocument.Open(pdf);
+                imprimes.TryAdd(T(e, "pc"), string.Join(" ", etat.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text)));
+            }
+        if (imprimes.Values.Select(t => Regex.Match(t, @"Je soussigné, (.+?), ([gG])reffier")).FirstOrDefault(x => x.Success) is { } certifie)
+            await ExecuterSqlAsync(v3, "UPDATE soc.Reglage SET Valeur = @v, AuteurModif = N'rejeu', DateModif = SYSDATETIME() WHERE Code = 'ORDOTPG_NOM_SIGNATAIRE_REQUETE'", ("@v", certifie.Groups[2].Value == "g" ? certifie.Groups[1].Value : ""));
 
         var tpg = (await LireAsync(v3, "SELECT TOP (1) Id FROM fac.PayeurNomme WHERE Abrege = 'TPG' ORDER BY Id")).Single()["Id"];
         var ordonnances = await LireAsync(origine, "SELECT o.* FROM dbo.TPG_ORDONNANCE AS o JOIN dbo.TPG_DEMANDE_TRESOR AS t ON t.TPGDT_ID_TPGDT = o.TPGOR_ID_TPGDT WHERE t.TPGDT_ID_DMND_MERE = @m", ("@m", mere));
@@ -53,7 +77,12 @@ internal static partial class RejouerFormalite
                 UPDATE fac.Facture SET IdPayeur = @t, DateDemandeTresor = NULL WHERE IdClient = @c;
                 UPDATE fac.Ventilation SET IdPayeur = @t, DateDemandeTresor = '19000101' WHERE IdClient = @c;
                 """, ("@pc", p["Id"]), ("@c", p["Client"]), ("@t", tpg));
-            if (ordonnances.Find(o => T(o, "TPGOR_ID_PRCLL") == T(p, "Id")) is not { } ordo) continue;
+            if (ordonnances.Find(o => T(o, "TPGOR_ID_PRCLL") == T(p, "Id")) is not { } ordo)
+            {
+                if (imprimes.TryGetValue(T(p, "Id"), out var etat))
+                    await ExecuterSqlAsync(v3, "UPDATE fac.Facture SET DateDemandeTresor = '19000101' WHERE IdClient = @c AND CHARINDEX(NumeroFacture, @t) = 0", ("@c", p["Client"]), ("@t", etat));
+                continue;
+            }
             var ecritures = await LireAsync(origine, "SELECT * FROM dbo.TPG_ECRITURE WHERE TPGEC_ID_TPGOR = @o", ("@o", ordo["TPGOR_ID_TPGOR"]));
             if (ecritures.Count == 0) continue;
             await ExecuterSqlAsync(v3, "UPDATE fac.Facture SET DateDemandeTresor = '19000101' WHERE IdClient = @c", ("@c", p["Client"]));
@@ -71,7 +100,7 @@ internal static partial class RejouerFormalite
         };
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
-        http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
+        http.DefaultRequestHeaders.Add("X-RigV3-Compte", await AgentAyantDroitAsync(v3, jeu.Compte, "OTPG"));
         async Task<bool> Jouer(string geste, string[] ids, Dictionary<string, string> saisies)
         {
             var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_ORDOTPG"), new GesteEcran(TypeGeste.Agir, ids, saisies) { Nom = geste }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
@@ -94,8 +123,18 @@ internal static partial class RejouerFormalite
                 : T(x, "DMND_NOM").StartsWith(nom[..8], StringComparison.Ordinal));
         if (neuve is null) { sortie.WriteLine($"  ECART : la V3 n'a pas ecrit la demande « {nom} »\n  OTPG {idDemande} : 1 ecart(s)"); return 4; }
 
-        _excuserAffaire = (colonne, p, _, _) => colonne switch
+        _excuserAffaire = (colonne, p, q, _) => colonne switch
         {
+            "AFFRE_LIBELLE" when p == $"Affaire créée le {jour:dd-MM-yyyy}" && q == $"Affaire créée le {DateTime.Today:dd-MM-yyyy}" => "le jour de la demande",
+            "INSTN_NUM_ROLE" or "INSTN_NUM_REP_GENERAL" when p.Length == q.Length && p[4..^5] == q[4..^5] => "le numero suivant de la meme serie",
+            "DSSDM_VALEUR_SEQUENCEUR" when p.Length > 0 && p.All(char.IsAsciiDigit) && q.Length > 0 && q.All(char.IsAsciiDigit) => "l'identifiant de la ligne neuve",
+            // RIG_DEV : JCTRES jusqu'au 04/10/2026, JCTRESPC depuis (C2, PN, JCTRESORPC, Q et sa decision : les deux ordonnances du 10/12/2026), sans changement de code.
+            "INSTN_CODE_AFFAIRE" or "INSTN_NATURE_AFFAIRE" or "INSTN_QUALIF_JURIDICTION" or "INSTN_QUALIF_PROCEDURE" or "INSTN_CODE_ACTE_PROCE" or "INSTN_TEXTE_ACTE" or "DCJDC_TYPE_DECISION" or "DCJDC_TYPE_DEPOSANT_GED"
+                or "DCJDC_NOM_DEPOSANT_GED" or "DMNED_LIBELLE_SOURCE" when jour < new DateTime(2026, 12, 10) && (p, q) is ("JCTRES", "JCTRESPC" or "JCTRESORPC") or ("CJC", "C2") or ("CS", "PN") or ("QPC", "Q") or ("JCTRESACC", "JCTRESPC")
+                or ("JUGE", "AUTRE") or ("", "Juge commissaire") or ("requête autre en matière PC du JOUR", "requête du JOUR") => "le code affaire du greffe a change de reglage depuis (JCTRES, puis JCTRESPC)",
+            "PRT_CIVILITE" when (p, q) is ("ME", "PM") => "ORDOTPG_CIVILITE_DEMANDEUR a change depuis : le rejeu prend le reglage du jour",
+            "PRT_ID_ADRBS" when p.Length == 0 && jour < new DateTime(2026, 9, 8) => "RIG v2 pose l'adresse de la partie depuis le 08/09/2026",
+            "DMNED_IMPRESSION" when p == "1" && q.Length == 0 => "les juges signent ce type d'ordonnance en dematerialise depuis",
             "DMND_NOM" when liberee && !p.StartsWith("Instance", StringComparison.Ordinal) => "RIG v2 a reecrit la fille de sa memoire apres l'avoir renommee : le role est retire, le nom est revenu",
             _ => null,
         };
@@ -121,17 +160,17 @@ internal static partial class RejouerFormalite
             if (fille)
             {
                 // Les documents d'une reedition s'ajoutent a la meme demande : seule la premiere generation est celle de la creation.
-                var reedites = await LireAsync(v2, "SELECT COUNT(*) AS n FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION > DATEADD(MINUTE, 2, (SELECT MIN(DMNED_DATE_CREATION) FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d))", ("@d", idDemande));
+                var reedites = await LireAsync(v2, "SELECT COUNT(*) AS n FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_ID_DMNED_REEDITEE IS NOT NULL", ("@d", idDemande));
                 if (T(reedites[0], "n") != "0")
                 {
-                    await ExecuterSqlAsync(v2, "DELETE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION > DATEADD(MINUTE, 2, (SELECT MIN(DMNED_DATE_CREATION) FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d))", ("@d", idDemande));
+                    await ExecuterSqlAsync(v2, "DELETE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_ID_DMNED_REEDITEE IS NOT NULL", ("@d", idDemande));
                     sortie.WriteLine($"  {T(reedites[0], "n")} edition(s) d'une reedition, hors de la creation");
                 }
                 ecarts += await ComparerEditionsAsync(v2, v3, d, neuve, jour, sortie, ApresLaSignature);
                 // Le texte de chaque document : meme modele, meme destinataire, dans l'ordre de creation.
-                const string imprimes = "SELECT DMNED_CODE_MAQUETTE AS q, DMNED_LIBELLE_DOCUMENT AS l, DMNED_VALEUR_ID_DESTINATAIRE AS i, DMNED_NUM_DOCUMENT_EDITION AS n FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED";
-                var apresEux = await LireAsync(v3, imprimes, ("@d", neuve["DMND_ID_DMND"]));
-                foreach (var e in await LireAsync(v2, imprimes, ("@d", idDemande)))
+                string Imprimes(string schema) => $"SELECT DMNED_CODE_MAQUETTE AS q, DMNED_LIBELLE_DOCUMENT AS l, DMNED_VALEUR_ID_DESTINATAIRE AS i, DMNED_NUM_DOCUMENT_EDITION AS n FROM {schema}.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED";
+                var apresEux = await LireAsync(v3, Imprimes("v2"), ("@d", neuve["DMND_ID_DMND"]));
+                foreach (var e in await LireAsync(v2, Imprimes("dbo"), ("@d", idDemande)))
                     if (apresEux.Find(x => GreffeDuModele.Replace(T(x, "q"), "") == GreffeDuModele.Replace(T(e, "q"), "") && T(x, "i") == T(e, "i")) is { } memeDocument)
                     {
                         apresEux.Remove(memeDocument);

@@ -23,7 +23,7 @@ INSERT INTO fac.ModePaiement (Code, Libelle, EstActif, TypeMode) SELECT v.c, v.l
     WHERE NOT EXISTS (SELECT 1 FROM fac.ModePaiement AS m WHERE m.Code = v.c);
 SET IDENTITY_INSERT fac.Article ON;
 INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, DateApplication, Statut, IdGroupeArticle)
-    SELECT v.Id, v.Code, v.Libelle, 10.00, ''PR'', ''20240501'', ''A'', a.IdGroupeArticle
+    SELECT v.Id, v.Code, v.Libelle, CASE v.Id WHEN 2100973 THEN 0 ELSE 10.00 END, ''PR'', ''20240501'', ''A'', a.IdGroupeArticle
     FROM (VALUES (2100971, ''26-TFREL1'', ''Frais de première relance.''), (2100973, ''26-TFREL3'', ''Frais de troisième relance.'')) AS v (Id, Code, Libelle)
     CROSS JOIN (SELECT IdGroupeArticle FROM fac.Article WHERE Id = 2603102) AS a;
 SET IDENTITY_INSERT fac.Article OFF;

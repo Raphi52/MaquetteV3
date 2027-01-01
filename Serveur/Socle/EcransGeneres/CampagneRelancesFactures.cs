@@ -165,7 +165,8 @@ internal static partial class CampagneRelancesFactures
         }
         if (await ClientAsync(geste, f.IdClient, ct) is not { } client) return ([], "Le client de cette facture est introuvable : ses frais de relance ne peuvent pas être facturés.", null, null);
         var commentaire = $"{PrefixeFrais} {f.NiveauAtteint} - facture {f.Numero}";
-        var (p, refus) = await FacturationV2.PreparerAsync(geste, null, "FIMP", [new FacturationV2.ArticleDemande(titre, 1, commentaire)], geste.Maintenant,
+        // fix-ok: le titre des frais, sans prix, garde son taux de TVA (1 867 lignes TFREL sur 1 869 a 20 % dans RIG_DEV, 01/01/2027), contrairement aux titres du tableau de facturation.
+        var (p, refus) = await FacturationV2.PreparerAsync(geste, null, "FIMP", [new FacturationV2.ArticleDemande(titre, 1, commentaire) { TauxGarde = true }], geste.Maintenant,
             inpi: false, ct, clientPropose: client);
         if (p is null) return ([], "Les frais de relance ne peuvent pas être facturés : " + (refus as IssueGeste.Refus)?.Motif, null, null);
         var (demande, refusDemande) = await DemandeClotureeV2.EcrireAsync(geste, "FIMP", "Frais de relance de la facture N° " + f.Numero, f.Affaire, ct, etat: "V");

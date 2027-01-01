@@ -92,7 +92,7 @@ internal static class LettreRelanceFacture
 
         // Le pied du greffe, et le coupon a renvoyer.
         doc.TraitDuPied(762.7);
-        var lignesPied = new[] { c.Greffe.Nom }.Concat(c.Greffe.Adresse).Where(l => l.Length > 0).ToList();
+        var lignesPied = c.Greffe.Lignes;
         for (var i = 0; i < lignesPied.Count; i++) doc.Texte(90, 768 + 10.6 * i, lignesPied[i], pied, 326, XStringAlignment.Center);
         doc.Texte(438.5, 763, "Coupon à joindre à votre réglement", petitGras);
         // Le decoupage : un pointille en haut et a gauche seulement.

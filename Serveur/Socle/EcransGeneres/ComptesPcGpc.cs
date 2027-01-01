@@ -108,7 +108,7 @@ internal static class ComptesPcGpc
             }
         var titre = ReleveGestionComptesPc.TitreDetail(comptes.Count, arrete);
         var pdf = ReleveGestionComptesPc.Detail(comptes, arrete, await GreffeEditions.PiedExpressoAsync(geste.Base, ct, geste.Transaction));
-        return await RangerAsync(geste, groupePc ? "GPC" : "GPR", [(titre, pdf, null, null, null)], $"Détail de {comptes.Count} compte{(comptes.Count > 1 ? "s" : "")}, solde {CriteresConsultation.Euros(comptes.Sum(c => c.Solde))}", "", [], ct);
+        return await RangerAsync(geste, groupePc ? "GPC" : "GPR", [(titre, pdf, null, "Document interne", null)], $"Détail de {comptes.Count} compte{(comptes.Count > 1 ? "s" : "")}, solde {CriteresConsultation.Euros(comptes.Sum(c => c.Solde))}", "", [], ct);
     }
 
     private static async Task<IssueGeste> RangerAsync(GesteEnCours geste, string code, IReadOnlyList<(string Libelle, byte[] Pdf, string? Reference, string? Designation, string? Adresse)> documents, string resume, string suite,

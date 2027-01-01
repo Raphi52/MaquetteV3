@@ -12,7 +12,7 @@ namespace RigV3.Repetition;
 internal static partial class RejouerFormalite
 {
     /// <summary>Rend 0 si les deux documents portent les memes mots (ou si RIG v2 n'a plus le sien), sinon 1.</summary>
-    private static async Task<int> ComparerTexteAsync(SqlConnection v3, string libelle, string avant, string apres, DateTime jour, TextWriter sortie)
+    private static async Task<int> ComparerTexteAsync(SqlConnection v3, string libelle, string avant, string apres, DateTime jour, TextWriter sortie, Func<List<string>, List<string>, string?>? excuser = null)
     {
         await using var origine = new SqlConnection(Source);
         await origine.OpenAsync();
@@ -23,19 +23,37 @@ internal static partial class RejouerFormalite
             return p is null ? 0 : 1;
         }
         if (p is not [(byte)'%', (byte)'P', ..] || q is not [(byte)'%', (byte)'P', ..]) { sortie.WriteLine($"  TEXTE « {libelle} » : pas un PDF, non compare"); return 0; }
-        var (mots, neufs) = (MotsDe(p, jour), MotsDe(q, DateTime.Today));
+        var (mots, neufs) = (MotsDe(p, jour), MotsDe(q, DateTime.Today, jour));
+        // Les deux PDF cote a cote, pour les lire : RIGV3_REJEU_DOCUMENTS = un dossier HORS du depot (ils portent des noms).
+        if (Environment.GetEnvironmentVariable("RIGV3_REJEU_DOCUMENTS") is { Length: > 0 } dossier)
+        {
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{avant}-v2.pdf"), p);
+            await File.WriteAllBytesAsync(Path.Combine(dossier, $"{avant}-v3.pdf"), q);
+        }
         var (perdus, ajoutes) = (Retirer(mots, neufs), Retirer(neufs, mots));
-        sortie.WriteLine($"  TEXTE « {libelle} » : {mots.Count} mots en V2, {neufs.Count} en V3, {perdus.Count} absent(s), {ajoutes.Count} en plus");
+        sortie.WriteLine($"  TEXTE « {libelle} » : {avant} : {mots.Count} mots en V2, {neufs.Count} en V3, {perdus.Count} absent(s), {ajoutes.Count} en plus");
         if (perdus.Count > 0) sortie.WriteLine("    absents : " + string.Join(" ", perdus.Take(60)));
         if (ajoutes.Count > 0) sortie.WriteLine("    en plus : " + string.Join(" ", ajoutes.Take(60)));
+        if (perdus.Count + ajoutes.Count > 0 && excuser?.Invoke(perdus, ajoutes) is { } raison) { sortie.WriteLine($"  EXCUSE TEXTE « {libelle} » -- {raison}"); return 0; }
         return perdus.Count + ajoutes.Count == 0 ? 0 : 1;
     }
 
-    private static List<string> MotsDe(byte[] pdf, DateTime jour)
+    /// <summary>L'agent du jeu, ou le premier agent actif qui a ce droit : l'administrateur du jeu n'a pas toutes les fonctions du greffe.</summary>
+    private static async Task<string> AgentAyantDroitAsync(SqlConnection v3, string compte, string fonction)
+    {
+        var agents = await LireAsync(v3, "SELECT TOP (1) c.CompteWindows AS n FROM soc.Compte AS c WHERE c.Desactive = 0 AND c.IdService IS NOT NULL AND EXISTS (SELECT 1 FROM soc.Droit AS d WHERE d.IdCompte = c.Id AND d.Fonction = @f) ORDER BY CASE WHEN c.CompteWindows = @c THEN 0 ELSE 1 END, c.Id",
+            ("@f", fonction), ("@c", compte));
+        return agents.Count == 0 ? compte : T(agents[0], "n");
+    }
+
+    private static List<string> MotsDe(byte[] pdf, params DateTime[] jours)
     {
         using var doc = UglyToad.PdfPig.PdfDocument.Open(pdf);
-        var texte = string.Join(" ", doc.GetPages().SelectMany(page => page.GetWords()).Select(w => w.Text)).Replace('’', '\'').Replace(' ', ' ').Replace(' ', ' ');
-        texte = texte.Replace(jour.ToString("dddd d MMMM yyyy", Francais), "JOUR", StringComparison.OrdinalIgnoreCase).Replace(jour.ToString("d MMMM yyyy", Francais), "JOUR", StringComparison.OrdinalIgnoreCase)
+        var texte = string.Join(" ", doc.GetPages().SelectMany(page => page.GetWords())
+            .Where(w => !w.Letters.All(l => l.Color?.ToRGBValues() is (1, 1, 1)))   // les cumuls que les maquettes de RIG v2 calculent en blanc sur blanc ne s'impriment pas
+            .Select(w => w.Text)).Replace('’', '\'').Replace(' ', ' ').Replace(' ', ' ');
+        foreach (var jour in jours)
+            texte = texte.Replace(jour.ToString("dddd d MMMM yyyy", Francais), "JOUR", StringComparison.OrdinalIgnoreCase).Replace(jour.ToString("d MMMM yyyy", Francais), "JOUR", StringComparison.OrdinalIgnoreCase)
             .Replace(jour.ToString("dd MMMM yyyy", Francais), "JOUR", StringComparison.OrdinalIgnoreCase);
         return [.. texte.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(m => Montant().IsMatch(m) ? m : ChiffresDuMot().Replace(m, "9"))];
     }

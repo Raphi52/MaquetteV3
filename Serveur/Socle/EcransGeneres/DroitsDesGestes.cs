@@ -197,7 +197,8 @@ public static class DroitsDesGestes
         ["PROC_REJET"] = new(["REJET"], @"RIG\DLL\Processus\PROC_REJET\PROC_REJET.Designer.cs:42"),
         ["PROC_REJETS_BILANS"] = new(["VDCAREJ"], @"RIG\DLL\Processus\PROC_REJETS_BILANS\PROC_REJETS_BILANS.designer.cs:55"),
         ["PROC_RELCLI"] = new(["RELCLI"], @"RIG\DLL\Processus\PROC_RELCLI\PROC_RELCLI.Designer.cs:70"),
-        ["PROC_RELCPTEPC"] = new(["RELCPTEPC"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:796"),
+        // « Gestion des procédures collectives » (GPC) et « des préventions » (GPR) de RIG v2 2026.6.6 y sont réunies : l'un des trois droits suffit.
+        ["PROC_RELCPTEPC"] = new(["RELCPTEPC", "GPC", "GPR"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:796"),
         ["PROC_RELVEBOD"] = new(["RELVEBOD"], @"VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:929"),
         ["PROC_REMBANQ"] = new(["REMBANQ"], @"RIG\DLL\Processus\PROC_REMBANQ\PROC_REMBANQ.Designer.cs:43"),
         ["PROC_REPRIPM"] = new(["REPRIPM", "REPRIPM2", "REPRIPP", "REPRIPP2", "REPRIAC"], @"menu"),

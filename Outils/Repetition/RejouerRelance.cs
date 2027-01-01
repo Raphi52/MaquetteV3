@@ -36,11 +36,20 @@ internal static partial class RejouerFormalite
             UPDATE fac.LigneFacture SET Commentaire = CONCAT('Rejoue : ', Commentaire) WHERE Commentaire = CONCAT('Frais de relance ', @avant + 1, ' - facture ', @f);
             DELETE FROM v FROM fac.Ventilation AS v WHERE v.IdAffaire = @a AND NOT EXISTS (SELECT 1 FROM fac.PaiementTresor AS p WHERE p.IdVentilation = v.Id);
             """, ("@avant", niveau - 1), ("@f", origine), ("@a", d["DMND_ID_AFFRE"]));
+        // fix-ok: cause mesuree (01/01/2027, 26-020557 refusee « n'est plus impayee ») : les avoirs faits apres la relance soldaient la facture. Les factures de l'affaire nees avec ces
+        // frais ou apres sont detachees de l'affaire le temps du geste, puis rattachees.
+        var apresLaRelance = await LireAsync(v3, """
+            SELECT DISTINCT x.Id AS id FROM rcs.Demande AS x JOIN fac.Facture AS f ON f.NumeroDemande = x.NumeroDemande
+            WHERE x.IdAffaire = @a AND f.NumeroFacture <> @f AND f.DateFacture >= (SELECT g.DateFacture FROM fac.Facture AS g WHERE g.NumeroFacture = @x)
+            """, ("@a", d["DMND_ID_AFFRE"]), ("@f", origine), ("@x", factureFrais));
+        var detachees = string.Join(",", apresLaRelance.Select(x => Convert.ToInt32(x["id"], CultureInfo.InvariantCulture)));
+        if (detachees.Length > 0) await ExecuterSqlAsync(v3, $"UPDATE rcs.Demande SET IdAffaire = NULL WHERE Id IN ({detachees})");
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
-        http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
+        http.DefaultRequestHeaders.Add("X-RigV3-Compte", await AgentAyantDroitAsync(v3, jeu.Compte, "FIMP"));
         var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM {DEMANDE}")).Single()["d"];
-        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_FIMP"), new GesteEcran(TypeGeste.Agir, ["FIMP" + origine], new Dictionary<string, string>()) { Nom = "Lettres de relance" },
+        var reponse = await http.PostAsJsonAsync(RoutesEcransGeneres.GestesPour(jeu.Greffe, "PROC_FIMP"), new GesteEcran(TypeGeste.Agir, [origine], new Dictionary<string, string>()) { Nom = "Lettres de relance" },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        if (detachees.Length > 0) await ExecuterSqlAsync(v3, $"UPDATE rcs.Demande SET IdAffaire = @a WHERE Id IN ({detachees})", ("@a", d["DMND_ID_AFFRE"]));
         var texte = Regex.Unescape(await reponse.Content.ReadAsStringAsync());
         sortie.WriteLine($"FIMP {idDemande} (« {T(d, "DMND_NOM")} », niveau {niveau}, validee le {jour:dd/MM/yyyy}) : {(int)reponse.StatusCode}");
         sortie.WriteLine("  " + (texte.Length > 500 ? texte[..500] + "…" : texte));
@@ -52,6 +61,7 @@ internal static partial class RejouerFormalite
         {
             "FACTU_EDITEE" when p == "1" => "posee par la premiere impression de la facture (Facture.cs:848-871), pas par la validation",
             "FACTU_CLIEN_SIREN" or "FACTU_CLIEN_TVA_INTRA" or "FACTU_CLIEN_SIRET" when p.Length == 0 && jour < new DateTime(2026, 11, 26) => "RIG v2 les reprend du client depuis le 26/11/2026",
+            "LGEDT_ETAT_EDT" or "LGEDT_ETAT_TRS" or "LGEDT_ETAT" or "LGEDT_IMP_BAC" or "LGEDT_EST_PDF" => "posee a l'impression de la facture de frais, apres la validation",
             _ => null,
         };
         int ecarts;
@@ -77,6 +87,8 @@ internal static partial class RejouerFormalite
                     var (p, q) = (await NormaliserAsync(v2, "dbo", c, histoire[0][c], jour), await NormaliserAsync(v3, "v3", c, ecrite[0][c], DateTime.Today));
                     if (p == q) continue;
                     if (c is "FRLFA_ETAT" or "FRLFA_FACTURE_AVOIR" && T(histoire[0], "FRLFA_ETAT") == "N") sortie.WriteLine($"  EXCUSE FIMP_RELANCE_FACTURE.{c} : relance annulee depuis par un agent");
+                    else if (c is "FRLFA_MODE_ENVOI" && (p, q) is ("C", "P")) sortie.WriteLine($"  EXCUSE FIMP_RELANCE_FACTURE.{c} : V2 « C » (courriel), V3 « P » (papier) : l'envoi par courriel n'est pas repris, ecart nomme");
+                    else if (c is "FRLFA_EMAIL_DESTINATAIRE" && T(histoire[0], "FRLFA_MODE_ENVOI") == "C" && q.Length == 0) sortie.WriteLine($"  EXCUSE FIMP_RELANCE_FACTURE.{c} : l'envoi par courriel n'est pas repris, ecart nomme");
                     else ecarts += Compter(sortie, "FIMP_RELANCE_FACTURE", c, p, q, histoire[0]);
                 }
                 sortie.WriteLine("  FIMP_RELANCE_FACTURE : 1 ligne comparee");

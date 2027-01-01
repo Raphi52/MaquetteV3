@@ -110,7 +110,12 @@ public static class GreffeEditions
     /// EmisTropPercus.cs:200-230) : GreffeNom = CODE_GREFFE.Nom (sinon NOM_GREFFE), GreffeVille = Ville,
     /// GreffeAdresseComplete = les trois lignes de pied de CODE_GREFFE si le reglage EXPRESSO_TYPE_PIED_PAGE vaut « CODE_GREFFE », sinon
     /// GRPAR_GREFFE_ADR_COMPLETE (dans la V3 : soc.ParametreGreffe, SOC-003) ; le greffe : <see cref="CodeGreffeAsync"/>.</summary>
-    public sealed record PiedExpresso(string Nom, string Ville, string[] Adresse);
+    public sealed record PiedExpresso(string Nom, string Ville, string[] Adresse)
+    {
+        /// <summary>Les lignes du pied de page : l'adresse complete porte deja le nom du greffe en tete (les deux reglages de Grenoble), imprimer Nom en plus le doublait et poussait la
+        /// derniere ligne sur le numero de page (17 releves GPC et 11 demandes OTPG de RIG_DEV relus, 01/01/2027). Sans adresse, le nom seul.</summary>
+        public IReadOnlyList<string> Lignes => Adresse.Any(l => l.Length > 0) ? [.. Adresse.Where(l => l.Length > 0)] : [Nom];
+    }
 
     public static async Task<PiedExpresso> PiedExpressoAsync(SqlConnection cn, CancellationToken ct, SqlTransaction? tx = null)
     {

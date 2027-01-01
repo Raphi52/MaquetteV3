@@ -282,21 +282,21 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
         CancellationToken ct)
     {
         int instance = 0;
-        string role = "", type = "", source = "";
+        string type = "", source = "";
         int? juge = null;
         await using (var r = await geste.LireAsync("""
-            SELECT i.Id, i.NumeroRole, j.TypeDecision, j.NumeroSource, j.IdJuge FROM fac.LigneDemandeTresor AS l INNER JOIN pcol.Decision AS j ON j.Id = l.IdDecision
+            SELECT i.Id, j.TypeDecision, j.NumeroSource, j.IdJuge FROM fac.LigneDemandeTresor AS l INNER JOIN pcol.Decision AS j ON j.Id = l.IdDecision
             INNER JOIN pcol.Instance AS i ON i.Id = j.IdInstance WHERE l.Id = @l
             """, ct, new SqlParameter("@l", idLigne)))
-            if (await r.ReadAsync(ct)) (instance, role, type, source, juge) = (r.GetInt32(0), FormeLigne.Texte(r, "NumeroRole"), FormeLigne.Texte(r, "TypeDecision"), FormeLigne.Texte(r, "NumeroSource"), CriteresConsultation.EntierDe(r, "IdJuge"));
+            if (await r.ReadAsync(ct)) (instance, type, source, juge) = (r.GetInt32(0), FormeLigne.Texte(r, "TypeDecision"), FormeLigne.Texte(r, "NumeroSource"), CriteresConsultation.EntierDe(r, "IdJuge"));
         if (instance > 0)
         {
             await EtapesInstanceV2.EditionDecisionAsync(geste, idFille, numeroFille, type, source, juge, p.Code.TypeInstance, ct, codeCoffre: false);
-            foreach (var (_, evenement) in await SurvenusAsync(geste, instance, ct))
+            // Comme toute autre ordonnance : une édition par destinataire, au document interne, avec les numéros du rôle, de la PC et du répertoire, et le code-barre de la pièce.
+            foreach (var (id, evenement) in await SurvenusAsync(geste, instance, ct))
             {
-                var calcul = await EditionsEvenementV2.CalculerAsync(geste, new EditionsEvenementV2.Instance(instance, role, null, p.Nature, p.Code.NatAffPart, p.Acte), evenement, "l'ordonnance au Trésor", ct);
-                if (calcul.NonRepris is { } nonRepris) return nonRepris;
-                foreach (var e in calcul.Editions) await EditionsEvenementV2.DeposerAsync(geste, idFille, e, ct);
+                var bilan = await EditionsEvenement.CreerAsync(geste, idFille, numeroFille, id, ct, codeBarre: evenement.AvecPieceNumerisee);
+                if (bilan.NonRepris.Count > 0) return string.Join(" ; ", bilan.NonRepris);
             }
         }
         await DocumentsDemandeTresor.DeposerAsync(geste, idLigne, idFille, groupe, CriteresConsultation.OuiNon(Parametre(geste, ParamRecap)) == true, ct);

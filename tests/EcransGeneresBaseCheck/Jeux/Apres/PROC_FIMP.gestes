@@ -90,6 +90,13 @@ resultat: refuse
 message: Aucune relance à rééditer : les lignes en rouge disent pourquoi.
 erreur: ligne FIMPF9 = Aucune relance enregistrée à rééditer pour FIMPF9.
 ---
+# 9 bis. La 3e relance de FIMPF1 : le titre 26-TFREL3, sans prix, garde son taux de TVA (20 % sur 1 867 des 1 869 lignes TFREL de RIG_DEV, 01/01/2027).
+geste: Agir Lettres de relance
+ids: FIMPF1
+resultat: fait
+contient: niveau de relance augmenté.
+controle: SELECT CONCAT(l.PrixUnitaire, '|', l.TauxTva) FROM fac.LigneFacture AS l WHERE l.Commentaire = 'Frais de relance 3 - facture FIMPF1' => 0.00|20.00
+---
 # 10. « Passer en perte », le choix par défaut (FIMP_MODE_PAIEMENT_PERTE) : FIMPF9 (60 €) est soldée par un encaissement ventilé sur son affaire.
 geste: Agir Passer en perte
 ids: FIMPF9

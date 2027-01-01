@@ -254,7 +254,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_REJET` | `REJET` | `RIG\DLL\Processus\PROC_REJET\PROC_REJET.Designer.cs:42` |
 | `PROC_REJETS_BILANS` | `VDCAREJ` | `RIG\DLL\Processus\PROC_REJETS_BILANS\PROC_REJETS_BILANS.designer.cs:55` |
 | `PROC_RELCLI` | `RELCLI` | `RIG\DLL\Processus\PROC_RELCLI\PROC_RELCLI.Designer.cs:70` |
-| `PROC_RELCPTEPC` | `RELCPTEPC` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:796` |
+| `PROC_RELCPTEPC` | `RELCPTEPC`, `GPC`, `GPR` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:796` |
 | `PROC_RELVEBOD` | `RELVEBOD` | `VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:929` |
 | `PROC_REMBANQ` | `REMBANQ` | `RIG\DLL\Processus\PROC_REMBANQ\PROC_REMBANQ.Designer.cs:43` |
 | `PROC_REPRIPM` | `REPRIPM`, `REPRIPM2`, `REPRIPP` | menu V2 (RIG_DEV) |

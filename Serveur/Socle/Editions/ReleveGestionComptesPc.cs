@@ -243,11 +243,11 @@ internal static class ReleveGestionComptesPc
             page++;
             Entete(doc);
             Pied(doc, greffe, page, pages);
-            doc.Texte(0, 45, titre, DocumentPdf.Police(8.9), 578, XStringAlignment.Center);
+            doc.Texte(0, 57, titre, DocumentPdf.Police(8.9), 578, XStringAlignment.Center);
             foreach (var (texte, centre) in new[] { ("Compte", 34.0), ("N° PC", 90.0), ("Nom", 180.0), ("Tiers payeur", 282.0), ("Solde", 345.0), ("Émol. HT", 386.0), ("TVA", 424.0), ("BODACC", 460.0), ("Débours", 497.0), ("Encaissé", 543.0) })
-                doc.Texte(centre - 40, 65, texte, entete, 80, XStringAlignment.Center);
-            doc.Trait(10, 76, 568, 76, 0.3);
-            y = 82;
+                doc.Texte(centre - 40, 77, texte, entete, 80, XStringAlignment.Center);
+            doc.Trait(10, 88, 568, 88, 0.3);
+            y = 94;
         }
         void Montants(decimal[] valeurs, double haut)
         {
@@ -283,7 +283,7 @@ internal static class ReleveGestionComptesPc
     {
         doc.TraitDuPied(776.5);
         var y = 781.0;
-        foreach (var ligne in new[] { greffe.Nom }.Concat(greffe.Adresse).Where(l => l.Length > 0)) { doc.Texte(90, y, ligne, DocumentPdf.Police(8), 348, XStringAlignment.Center); y += 10.6; }
+        foreach (var ligne in greffe.Lignes) { doc.Texte(90, y, ligne, DocumentPdf.Police(8), 348, XStringAlignment.Center); y += 10.6; }
         doc.Texte(90, 816, $"page {page.ToString(CultureInfo.InvariantCulture)}/{pages.ToString(CultureInfo.InvariantCulture)}", DocumentPdf.Police(8.9), 360, XStringAlignment.Center);
     }
 

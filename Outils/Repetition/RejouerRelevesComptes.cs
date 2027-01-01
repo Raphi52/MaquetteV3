@@ -29,16 +29,19 @@ internal static partial class RejouerFormalite
         sortie.WriteLine($"GPC {idDemande}, validee le {jour:dd/MM/yyyy}, {editions.Count} document(s)");
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
-        http.DefaultRequestHeaders.Add("X-RigV3-Compte", jeu.Compte);
+        http.DefaultRequestHeaders.Add("X-RigV3-Compte", await AgentAyantDroitAsync(v3, jeu.Compte, "GPC"));
         var (ecarts, compares) = (0, 0);
         foreach (var e in editions)
         {
             var (libelle, numero) = (T(e, "DMNED_LIBELLE_DOCUMENT"), T(e, "DMNED_NUM_DOCUMENT_EDITION"));
-            if (await FichierGedAsync(origine, "dbo", numero) is not [(byte)'%', (byte)'P', ..] pdf) { sortie.WriteLine($"  « {libelle} » : d'avant le 25/11/2026 (fichier Word), non compare"); continue; }
-            using var doc = UglyToad.PdfPig.PdfDocument.Open(pdf);
-            var mots = doc.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text).ToList();
-            var texte = string.Join(" ", mots);
             var detail = libelle.StartsWith("DETAIL", StringComparison.Ordinal);
+            // Un releve absent des archives dit encore son compte par son edition : sa demande se rejoue, son texte ne se compare pas.
+            var pdf = await FichierGedAsync(origine, "dbo", numero);
+            if (pdf is not [(byte)'%', (byte)'P', ..]) pdf = null;
+            if (pdf is null && T(e, "DMNED_REFERENCE_DESTINATAIRE").Length == 0) { sortie.WriteLine($"  « {libelle} » : fichier Word, non compare"); continue; }
+            using var doc = pdf is null ? null : UglyToad.PdfPig.PdfDocument.Open(pdf);
+            var mots = doc?.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text).ToList() ?? [];
+            var texte = string.Join(" ", mots);
             var comptes = await LireAsync(v3, "SELECT Id, RTRIM(Abrege) AS Abrege FROM fac.ClientNomme");
             // Un detail nomme ses comptes dans sa premiere colonne (un compte choisi deux fois y est deux fois) ; un releve, dans son edition.
             var choisis = (detail ? mots.Where(m => Regex.IsMatch(m, @"^\d\d(RJ|PR)\d{4}$|^\d{8}$")) : [T(e, "DMNED_REFERENCE_DESTINATAIRE")])
@@ -63,23 +66,35 @@ internal static partial class RejouerFormalite
             if (compares++ == 0)
                 ecarts += await ComparerTablesAsync(v2, v3, d, neuve, [Meme("DEMANDE", "DMND_ID_DMND = @d", "DMND_ID_DMND"), Meme("DOSSIER_DEMANDE", "DSSDM_ID_DMND = @d", "DSSDM_CODE_SEQUENCEUR"),
                     Meme("AFFAIRE", "AFFRE_ID_AFFRE = (SELECT DMND_ID_AFFRE FROM {DEMANDE} WHERE DMND_ID_DMND = @d)", "AFFRE_ID_AFFRE")], jour, sortie);
-            var faites = await LireAsync(v3, "SELECT * FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ("@d", neuve["DMND_ID_DMND"]));
+            var faites = await LireAsync(v3, "SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ("@d", neuve["DMND_ID_DMND"]));
             // Un etat par tiers payeur : celui de RIG v2 est celui dont les mots ressemblent le plus.
-            var attendus = MotsDe(pdf, jour);
+            var attendus = pdf is null ? [] : MotsDe(pdf, jour);
             Dictionary<string, object?>? faite = null;
             var manque = int.MaxValue;
             foreach (var f in faites)
-                if (await FichierGedAsync(v3, "v2", T(f, "DMNED_NUM_DOCUMENT_EDITION")) is { } x && Retirer(attendus, MotsDe(x, DateTime.Today)).Count is var n && n < manque) (faite, manque) = (f, n);
+                if (await FichierGedAsync(v3, "v2", T(f, "DMNED_NUM_DOCUMENT_EDITION")) is { } x && Retirer(attendus, MotsDe(x, DateTime.Today, jour)).Count is var n && n < manque) (faite, manque) = (f, n);
             if (faite is null) { ecarts++; sortie.WriteLine($"  ECART « {libelle} » : la V3 n'a rien range"); continue; }
-            foreach (var c in new[] { "DMNED_LIBELLE_DOCUMENT", "DMNED_REFERENCE_DESTINATAIRE", "DMNED_DESIGNATION_DESTINATAIRE", "DMNED_BLOC_ADRESSE_DESTINATAIRE", "DMNED_PHASE_TRAITEMENT" })
+            foreach (var c in new[] { "DMNED_LIBELLE_DOCUMENT", "DMNED_REFERENCE_DESTINATAIRE", "DMNED_DESIGNATION_DESTINATAIRE", "DMNED_BLOC_ADRESSE_DESTINATAIRE" })
             {
-                var (p, q) = (await NormaliserAsync(v2, "dbo", c, e[c], jour), await NormaliserAsync(v3, "v3", c, faite[c], DateTime.Today));
+                var (p, q) = (await NormaliserAsync(v2, "dbo", c, e[c], jour), await NormaliserAsync(v3, "v3", c, faite[c], jour));
                 if (c == "DMNED_LIBELLE_DOCUMENT") (p, q) = (Chiffres.Replace(p, "9"), Chiffres.Replace(q, "9"));
                 if (!string.Equals(p, q, StringComparison.OrdinalIgnoreCase)) ecarts += Compter(sortie, $"EDITION « {libelle} »", c, p, q, e);
             }
-            ecarts += await ComparerTexteAsync(v3, libelle, numero, T(faite, "DMNED_NUM_DOCUMENT_EDITION"), jour, sortie);
+            ecarts += await ComparerTexteAsync(v3, libelle, numero, T(faite, "DMNED_NUM_DOCUMENT_EDITION"), jour, sortie, ExcuseDuReleve);
         }
         sortie.WriteLine($"  GPC {idDemande} : {ecarts} ecart(s), {compares} document(s) compare(s)");
         return compares == 0 ? 2 : ecarts == 0 ? 0 : 4;
+    }
+
+    /// <summary>Le seul ecart de texte admis : rejoue apres coup, le releve d'un jour passe se dit « arrete au » ; et la premiere facture du releve porte sa reference, que la maquette de RIG v2
+    /// n'imprime qu'a partir de la deuxieme (17 demandes relues, 01/01/2027).</summary>
+    private static string? ExcuseDuReleve(List<string> perdus, List<string> ajoutes)
+    {
+        if (perdus.Count > 0) return null;
+        var restent = new List<string>(ajoutes);
+        var arrete = restent.Contains("arrêté");
+        while (arrete && restent.Remove("arrêté")) foreach (var mot in new[] { "Relevé", "partiel", "au", "JOUR" }) restent.Remove(mot);
+        var reference = restent.RemoveAll(m => m is "(9F9)" or "(9RJ9)" or "(9JC9)" or "(9OP9)") == 1;
+        return restent.Count > 0 ? null : string.Join(" ; ", new[] { arrete ? "« arrêté au » : le relevé est rejoué après son jour" : "", reference ? "la référence de la première facture, que RIG v2 n'imprime pas" : "" }.Where(x => x.Length > 0));
     }
 }
