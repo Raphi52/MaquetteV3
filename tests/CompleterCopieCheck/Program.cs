@@ -253,6 +253,10 @@ try
            && (await Lignes(v3, $"SELECT DMND_NOM FROM v2.DEMANDE WHERE DMND_ID_DMND = {premieres[2]}"))[0] == "CHANGEE PAR L'APPLICATION",
         $"les {preferences.Count} preferences, la fiche et la demande changees dans l'application sont intactes ; cles et contraintes que la copie ne verifie plus : {(nonVerifiees.Count == 0 ? "aucune" : string.Join(", ", nonVerifiees))} ({nonVerifieesAvant.Count} ne l'etaient pas avant)");
 
+    async Task<int> Sauvegardes(params string[] noms) => await Nombre(Chaine("master"), "SELECT COUNT(*) FROM sys.dm_os_enumerate_filesystem(CONVERT(nvarchar(400), SERVERPROPERTY('InstanceDefaultBackupPath')), N'*_avant_complement.bak') " +
+        $"WHERE file_or_directory_name IN ({string.Join(", ", noms.Select(n => $"N'{n}_avant_complement.bak'"))})");
+    Exiger(await Sauvegardes(nomCopie, nomV3) == 2, "les deux bases, gardees, ont chacune leur sauvegarde d'avant le complement");
+
     // ====================================================================================================
     // 4. Un second passage
     // ====================================================================================================
@@ -334,6 +338,28 @@ try
     var refusee = await MettreAJour();
     Exiger(refusee.Count == 1 && refusee[0].StartsWith("ATTENTION", StringComparison.Ordinal) && refusee[0].Contains(Migration, StringComparison.Ordinal) && await Nombre(v3, "SELECT COUNT(*) FROM soc.Fonction WHERE Domaine IS NOT NULL OR CategorieGed IS NOT NULL") == 0,
         $"une migration dont le texte a change est dite, rien n'est ecrit et le jeu s'ouvre quand meme ({string.Join(" ; ", refusee)})");
+
+    // ====================================================================================================
+    // 6. Les memes bases sous un nom jetable (le jeu d'une copie de travail) : completees sans sauvegarde, elles se refont
+    // ====================================================================================================
+    async Task Renommer(string de, string vers) => await Executer(Chaine("master"), $"ALTER DATABASE [{de}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; ALTER DATABASE [{de}] MODIFY NAME = [{vers}]; ALTER DATABASE [{vers}] SET MULTI_USER;");
+    await Executer(copie, $"DELETE FROM dbo.DEMANDE WHERE DMND_ID_DMND = {libre};");
+    await Executer(v3, $"DELETE FROM v2.DEMANDE WHERE DMND_ID_DMND = {libre};");
+    var (jetableCopie, jetableV3) = (BaseJetable.Prefixe + nomCopie, BaseJetable.Prefixe + nomV3);
+    await Executer(v3, $"UPDATE rec.Transfert SET BaseV2 = N'{jetableCopie}' WHERE BaseV2 = N'{nomCopie}';");
+    await Renommer(nomCopie, jetableCopie);
+    await Renommer(nomV3, jetableV3);
+    try
+    {
+        var jetable = await CompleterCopie.CompleterAsync(new OptionsCompleter { Source = source.Connexion, Copie = Chaine(jetableCopie), BaseV3 = Chaine(jetableV3), Elargir = elargir, Forcer = true });
+        Exiger(jetable is { Copie: 1, V3: 1 } && await Sauvegardes(jetableCopie, jetableV3) == 0,
+            $"sous un nom jetable, la demande {libre} retiree revient (+{jetable?.Copie} / +{jetable?.V3}) et aucune sauvegarde n'est prise");
+    }
+    finally
+    {
+        await Renommer(jetableCopie, nomCopie);
+        await Renommer(jetableV3, nomV3);
+    }
 }
 finally
 {
