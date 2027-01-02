@@ -135,34 +135,33 @@ internal static class TitreExecutoireV2
 
         // L'edition (DemandeEdition.CreateDemandeEdition EMISSION_SIMPLE, puis les colonnes posees, :408-427).
         var securise = await CreationPcV2.ParametreAsync(geste, "IP_EXECUTOIRE_PAPIER_SECURISE", ct) == "1";
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "edi.Edition", ct);
         var ligne = RelancesRsurv.ValeursEdition(geste, idDemande);
-        ligne["DMNED_TYPE_GENERATION"] = "EMISSION_SIMPLE";
-        ligne["DMNED_PHASE_TRAITEMENT"] = "E";                                                   // PHASE_TRAITEMENT_GENERE (:411)
-        ligne["DMNED_LIBELLE_DOCUMENT"] = "Titre exécutoire " + (titre.TypeInstance == "IP" ? "IP" : titre.TypeInstance == "RP" ? "OP" : "");
-        ligne["DMNED_MEDIA"] = "IMPR";
-        ligne["DMNED_CODE_ENTITE_SOURCE"] = "VIDIGED_INDEX";
-        ligne["DMNED_VALEUR_ID_SOURCE"] = titre.Piece.Id.ToString(CultureInfo.InvariantCulture);
-        ligne["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed;
-        ligne["DMNED_RECTO_VERSO"] = true;
-        ligne["DMNED_AGRAFAGE"] = false;
-        ligne["DMNED_AFF_AVANT_IMPRESSION"] = false;
-        ligne["DMNED_IMPRESSION"] = true;
-        ligne["DMNED_IMPRIMANTE"] = await ImprimanteAsync(geste, ct);
-        ligne["DMNED_LOT"] = null;
-        ligne["DMNED_TYPE_PAPIER"] = securise ? "SECURISE" : "NORMAL";
-        ligne["DMNED_NOMBRE_EXEMPLAIRE"] = 1;
-        ligne["DMNED_TYPE_DESTINATAIRE"] = destinataire is null ? null : "ENTITE";                // RIG_DEV : ENTITE (SURVIP 3108582), NULL (IPSUIVI 4215024)
-        ligne["DMNED_DESIGNATION_DESTINATAIRE"] = destinataire is null || destinataire.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : destinataire.Libelle;
+        ligne["TypeGeneration"] = "EMISSION_SIMPLE";
+        ligne["Etat"] = "E"; // PHASE_TRAITEMENT_GENERE (:411)
+        ligne["LibelleDocument"] = "Titre exécutoire " + (titre.TypeInstance == "IP" ? "IP" : titre.TypeInstance == "RP" ? "OP" : "");
+        ligne["EntiteSource"] = "VIDIGED_INDEX";
+        ligne["ValeurSource"] = titre.Piece.Id.ToString(CultureInfo.InvariantCulture);
+        ligne["NumeroDocument"] = numeroGed;
+        ligne["EstRectoVerso"] = true;
+        ligne["EstAgrafee"] = false;
+        ligne["EstAfficheeAvantImpression"] = false;
+        ligne["EstImprimee"] = true;
+        ligne["NomImprimante"] = await ImprimanteAsync(geste, ct);
+        ligne["NomFile"] = null;
+        ligne["TypePapier"] = securise ? "SECURISE" : "NORMAL";
+        ligne["NombreExemplaires"] = 1;
+        ligne["TypeDestinataire"] = destinataire is null ? null : "ENTITE"; // RIG_DEV : ENTITE (SURVIP 3108582), NULL (IPSUIVI 4215024)
+        ligne["NomDestinataire"] = destinataire is null || destinataire.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : destinataire.Libelle;
         if (destinataire is { EstDocumentInterne: false } d)
         {
-            ligne["DMNED_CODE_ENTITE_DESTINATAIRE"] = d.Code.Length == 0 ? null : d.Code;
-            ligne["DMNED_VALEUR_ID_DESTINATAIRE"] = d.Valeur.Length == 0 ? null : d.Valeur;
-            ligne["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Adresse.Length == 0 ? null : d.Adresse;
+            ligne["EntiteDestinataire"] = d.Code.Length == 0 ? null : d.Code;
+            ligne["ValeurDestinataire"] = d.Valeur.Length == 0 ? null : d.Valeur;
+            ligne["BlocAdresse"] = d.Adresse.Length == 0 ? null : d.Adresse;
         }
-        ligne["DMNED_LIBELLE_SOURCE"] = titre.Piece.Libelle.Length == 0 ? null : titre.Piece.Libelle;
-        ligne["DMNED_LES_NUMEROS"] = lesNumeros;
-        return await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+        ligne["LibelleSource"] = titre.Piece.Libelle.Length == 0 ? null : titre.Piece.Libelle;
+        ligne["Numeros"] = lesNumeros;
+        return await geste.InsererAsync("edi.Edition", "Id",
             ligne.Where(c => colonnes.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
     }
 

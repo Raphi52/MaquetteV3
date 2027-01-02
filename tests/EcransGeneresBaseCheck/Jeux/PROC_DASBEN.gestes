@@ -94,7 +94,7 @@ controle: SELECT CONVERT(varchar(1), p.EstGratuit) + '|' + CONVERT(varchar(10), 
 controle: SELECT STRING_AGG(CONCAT(u.CodeArticle, ' x', u.Quantite, ':', CAST(u.MontantTtc AS decimal(9,2))), ',') WITHIN GROUP (ORDER BY u.Id) FROM fac.LigneFacture AS u JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = u.NumeroDemande JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE p.NumeroDepot = '2026B000002' => 26-BENMOD x1:0.00,26-84-2 x1:33.80,822 x1:5.90
 # Les editions dans l'ordre de PROC_DASBEN._DoGenererLesEditions (:1478-1520) : lettre d'envoi, facture, certificat (:1508), bordereau
 # de numerisation (:1598, reglage DASBEN_IMP_BNUM 1), KBis d'un dossier.
-controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE p.NumeroDepot = '2026B000002' => Lettre d'envoi,Facture,Certificat bénéficiaire effectif,Bordereau de numérisation acte,Extrait Kbis
+controle: SELECT STRING_AGG(e.DMNED_LIBELLE_DOCUMENT, ',') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 AS e JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND JOIN rcs.Action AS a ON a.Id = d.IdAction JOIN rcs.Depot AS p ON p.Id = a.IdDepot WHERE p.NumeroDepot = '2026B000002' => Lettre d'envoi,Facture,Certificat bénéficiaire effectif,Bordereau de numérisation acte,Extrait Kbis
 # Les dates de mise a jour Intergreffe et Infogreffe = le jour du geste (PROC_DASBEN.cs:1075-1076) ; l'etat de transmission « M » (:1078)
 # n'est ecrit que si la colonne existe : la base du banc ne l'a pas.
 ---

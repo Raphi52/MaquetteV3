@@ -288,7 +288,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             Source = new EditionsRcsV2.SourceEdition("PROC_COLL", p.NumeroSource),
             Imprimer = imprimer,
             // Une ENTITE, au seul numero de la procedure (RIG_DEV : toutes les factures MPC).
-            TypeDestinataire = "ENTITE", Colonnes = new Dictionary<string, object?> { ["DMNED_LES_NUMEROS"] = p.Numero },
+            TypeDestinataire = "ENTITE", Colonnes = new Dictionary<string, object?> { ["Numeros"] = p.Numero },
         };
 
     /// <summary>L'impression d'office de l'edition Facture (OPE_FACTU_GESTCOM.cs:1537-1548), lue sur le client FACTURE (RIG v2 :

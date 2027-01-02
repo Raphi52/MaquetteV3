@@ -24,7 +24,7 @@ valeur: Procédures › Date de début = 1999-03-01
 valeur: Procédures › Date de fin = 1999-03-31
 resultat: fait
 contient: Registre des procédures collectives du 01/03/1999 au 31/03/1999 édité : 2 procédure(s), demande 
-controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', SUBSTRING(e.DMNED_PARAMETRE_GENERATION, CHARINDEX('TITREETAT', e.DMNED_PARAMETRE_GENERATION) + 11, 69), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'LISTEPC') => LOT2_REG_PC|registre des PC-1|Liste des 2 procédures collectives du 01/03/1999 au 31/03/1999 - Tous|0
+controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', SUBSTRING(e.DMNED_PARAMETRE_GENERATION, CHARINDEX('TITREETAT', e.DMNED_PARAMETRE_GENERATION) + 11, 69), '|', (SELECT COUNT(*) FROM jeu.LigneEditionV2 AS l WHERE l.LGEDT_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'LISTEPC') => LOT2_REG_PC|registre des PC-1|Liste des 2 procédures collectives du 01/03/1999 au 31/03/1999 - Tous|0
 ---
 # Une seule date : ce jour.
 geste: Creer
@@ -32,7 +32,7 @@ valeur: Procédures › Événements = Clôtures
 valeur: Procédures › Date de début = 1999-03-10
 resultat: fait
 contient: Registre des procédures collectives du 10/03/1999 édité : 1 procédure(s), demande 
-controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', SUBSTRING(e.DMNED_PARAMETRE_GENERATION, CHARINDEX('TITREETAT', e.DMNED_PARAMETRE_GENERATION) + 11, 72), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'LISTEPC') => LOT2_REG_PC|registre des PC-1|Liste des 1 procédures collectives du 10/03/1999 au 10/03/1999 - Clôture|0
+controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', SUBSTRING(e.DMNED_PARAMETRE_GENERATION, CHARINDEX('TITREETAT', e.DMNED_PARAMETRE_GENERATION) + 11, 72), '|', (SELECT COUNT(*) FROM jeu.LigneEditionV2 AS l WHERE l.LGEDT_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'LISTEPC') => LOT2_REG_PC|registre des PC-1|Liste des 1 procédures collectives du 10/03/1999 au 10/03/1999 - Clôture|0
 ---
 geste: Creer
 valeur: Procédures › Événements = Tous les événements
@@ -60,4 +60,4 @@ valeur: Juge ou mandataire › Fonction = Juge-commissaire titulaire
 valeur: Juge ou mandataire › Nom ou abrégé = duroc
 resultat: fait
 contient: édité : 1 procédure(s), demande 
-controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', SUBSTRING(e.DMNED_PARAMETRE_GENERATION, CHARINDEX('TITREETAT', e.DMNED_PARAMETRE_GENERATION) + 11, 112), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'LISTEPC') => LOT2_REG_PC|registre des PC-1|Liste des 1 procédures collectives du 01/03/1999 au 31/03/1999 pour Mr DUROC (juge-commissaire titulaire) - Tous|0
+controle: SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', SUBSTRING(e.DMNED_PARAMETRE_GENERATION, CHARINDEX('TITREETAT', e.DMNED_PARAMETRE_GENERATION) + 11, 112), '|', (SELECT COUNT(*) FROM jeu.LigneEditionV2 AS l WHERE l.LGEDT_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'LISTEPC') => LOT2_REG_PC|registre des PC-1|Liste des 1 procédures collectives du 01/03/1999 au 31/03/1999 pour Mr DUROC (juge-commissaire titulaire) - Tous|0

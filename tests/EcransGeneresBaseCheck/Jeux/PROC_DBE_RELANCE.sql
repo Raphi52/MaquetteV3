@@ -73,14 +73,7 @@ SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, Nu
 -- la requete les lit, ce jeu ne les fait pas varier.
 -- Ce que l'ecrivain ecrit (diligence, relance, demandes) : les colonnes de RIG_DEV que le banc n'a pas encore a ce point.
 -- Reglages, parametre d'edition et groupe de la nature (a l'identique de PROC_DCA_RELANCE.sql et PROC_MDIL.sql).
-IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
-    CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
-        PRMED_RECTO_VERSO bit NOT NULL DEFAULT 0, PRMED_AFFICHER_AVANT_IMPRESSION bit NOT NULL DEFAULT 0, PRMED_CODE_CFECP varchar(50) NULL,
-        PRMED_LISTE varchar(4000) NOT NULL DEFAULT '', PRMED_CODE_ENTITE_SOURCE varchar(16) NULL, PRMED_CODE_PROCESSUS varchar(40) NULL,
-        PRMED_CODE_MAQUETTE varchar(40) NULL, PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_NOMBRE_EXEMPLAIRES int NOT NULL DEFAULT 1,
-        PRMED_READ_ONLY bit NOT NULL DEFAULT 0, PRMED_NUM_GROUPE_IMPRESSION varchar(30) NULL, PRMED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL);
 -- Le libelle du document d'un parametre (le titre de la liste, PRMED_LIBELLE_DOCUMENT de RIG_DEV) : la liste des dossiers relances (lot 18).
-IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LIBELLE_DOCUMENT varchar(100) NULL;
 -- Le code du groupe (NDILGRP_CODE varchar(50) dans RIG_DEV, lu le 27/11/2026 : 1 = « President ») : PROC_ORDOSIGN.sql, joue apres, l'ecrit.
 -- Les compteurs RA1 (arrivee) et DMD (demandes) s'ils manquent (NUM-001), comme PROC_DAS.sql.
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'RA1')
@@ -169,13 +162,13 @@ SELECT v.*, ''Nature'' FROM (VALUES
     (1800251, ''SDBE'', ''RSURV'', 1, ''CodeParamEdition'', ''LOT2_REL_RDBE''), (1800252, ''SDBE'', ''RSURV'', 1, ''DelaiRelance'', ''Mois=1''),
     (1800253, ''SDBE'', ''RSURV'', 1, ''FileImpression'', ''AMIRCSRBE''), (1800254, ''SDBE'', ''RSURV'', NULL, ''EnvoiEdi'', ''0''),
     (1800255, ''SDBE'', ''RSURV'', NULL, ''EditionListAspose'', ''1''), (1800256, ''SDBE'', ''RSURV'', NULL, ''CodeParamEditionListAspose'', ''LRNRBE_1_LIST_IMP'')) AS v (Id, NatureDiligence, CodeProcessus, Ordre, Nom, Valeur); SET IDENTITY_INSERT rcs.ReglageDiligence OFF;
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP,
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_CODE_CFECP,
     PRMED_TYPE_GENERATION) VALUES (''LOT2_REL_RDBE'', ''Relance Greffe DBE'', 1, 0, NULL, ''FUSION_RIG'');
 -- fix-ok: lot 18 (04/12/2026), cause mesuree : le jeu ne configurait pas la liste SDBE (EditionListAspose absent), donc le chemin de la liste (XML
 -- dans la GED, demande FUSION_ASPOSE) ne partait jamais ; RIG_DEV la configure (dbo.NATURE_DILIGENCE_PARAM, SDBE RSURV, lu le 04/12/2026).
 -- La liste des dossiers relances (RIG_DEV, parametre LRNRBE_1_LIST_IMP : titre « Liste dossiers 1ère relance RBE », maquette LOT2_SRBE_1_LST_DOSS,
 -- FUSION_ASPOSE, lu le 04/12/2026 dans la copie RIG_DEV ; EditionListAspose et CodeParamEditionListAspose de SDBE sans numero de relance).
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION) VALUES
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION) VALUES
     (''LRNRBE_1_LIST_IMP'', ''Liste des dossiers pour relance pour non dépôt RBE'', ''Liste dossiers 1ère relance RBE'', ''LOT2_SRBE_1_LST_DOSS'', ''FUSION_ASPOSE'');
 ',
     N'@aujourdhui datetime', @aujourdhui;

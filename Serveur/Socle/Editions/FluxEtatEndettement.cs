@@ -31,16 +31,16 @@ internal static class EtatsEndettement
 
     /// <summary>Les états de la période, ceux d'avant 2023 (ITREU) et les autres. {0} : la condition sur le modèle ITREU.</summary>
     private const string Etats = """
-        SELECT N'L' + CONVERT(nvarchar(12), l.LGEDT_ID_LGEDT) AS Cle, l.LGEDT_DATE_EDT AS Le, l.LGEDT_ID_DMND AS IdDemande, l.LGEDT_ID_LGEDT AS Ligne, CONVERT(int, NULL) AS Commande,
-               l.LGEDT_ID_INFDS AS Info, CONVERT(nvarchar(255), NULL) AS Destinataire, CONVERT(nvarchar(255), NULL) AS Nomme
-        FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_CODE_MODELE_DOC {0} AND l.LGEDT_DATE_EDT >= @du AND l.LGEDT_DATE_EDT {1} @fin
+        SELECT N'L' + CONVERT(nvarchar(12), l.Id) AS Cle, l.EditeeLe AS Le, l.IdDemande, l.Id AS Ligne, CONVERT(int, NULL) AS Commande,
+               l.IdDestinataire AS Info, CONVERT(nvarchar(255), NULL) AS Destinataire, CONVERT(nvarchar(255), NULL) AS Nomme
+        FROM edi.LigneEdition AS l WHERE l.CodeModele {0} AND l.EditeeLe >= @du AND l.EditeeLe {1} @fin
         UNION ALL
         SELECT N'C' + e.Source, e.Le, e.IdDemande, NULL, TRY_CONVERT(int, e.Source), e.Info, e.Destinataire, e.Nomme
-        FROM (SELECT DMNED_VALEUR_ID_SOURCE AS Source, DMNED_DATE_CREATION AS Le, DMNED_ID_DMND AS IdDemande, DMNED_ID_INFDS AS Info, DMNED_DESIGNATION_DESTINATAIRE AS Destinataire, DMNED_LIBELLE_SOURCE AS Nomme,
-                     ROW_NUMBER() OVER (PARTITION BY DMNED_VALEUR_ID_SOURCE ORDER BY DMNED_DATE_CREATION, DMNED_ID_DMNED) AS Rang
-              FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'ETAT_ENDETTEMENT' AND DMNED_CODE_ENTITE_SOURCE = 'CMD_ETAT_END') AS e
+        FROM (SELECT ValeurSource AS Source, CreeLe AS Le, IdDemande AS IdDemande, IdDestinataire AS Info, NomDestinataire AS Destinataire, LibelleSource AS Nomme,
+                     ROW_NUMBER() OVER (PARTITION BY ValeurSource ORDER BY CreeLe, Id) AS Rang
+              FROM edi.Edition WHERE CodeProcessus = 'ETAT_ENDETTEMENT' AND EntiteSource = 'CMD_ETAT_END') AS e
         WHERE e.Rang = 1 AND e.Le >= @du AND e.Le {1} @fin
-          AND NOT EXISTS (SELECT 1 FROM v2.LIGNE_EDITION AS x WHERE x.LGEDT_ID_DMND = e.IdDemande AND x.LGEDT_CODE_MODELE_DOC {0} AND x.LGEDT_DATE_EDT IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM edi.LigneEdition AS x WHERE x.IdDemande = e.IdDemande AND x.CodeModele {0} AND x.EditeeLe IS NOT NULL)
         """;
 
     /// <summary>« Du » compris, « au » compris jusqu'à sa dernière heure ; <paramref name="borneV2"/> : « au » à minuit, comme RIG v2 (le banc).</summary>
@@ -63,7 +63,7 @@ internal static class EtatsEndettement
                    (SELECT STRING_AGG(CONVERT(nvarchar(max), RTRIM(p.X_SLCTN_TYPE)), ',') FROM v2.PRECISER_SELECTION AS p WHERE p.X_SLCTN_ID_LGEDT = s.Ligne AND p.X_SLCTN_TYPE <> 'ADRESSE') AS Selection,
                    -- Le nom écrit sur l'état le jour de sa délivrance, d'abord : le débiteur a pu en changer depuis.
                    COALESCE(NULLIF(LTRIM(RTRIM(s.Nomme)), ''), NULLIF(LTRIM(RTRIM(b.Denomination)), ''), NULLIF({Nom("i")}, ''), NULLIF(LTRIM(RTRIM(b.Designation)), ''), n.Navire) AS Debiteur,
-                   COALESCE(NULLIF(LTRIM(RTRIM(cl.Nom)), ''), NULLIF(LTRIM(RTRIM(f.INFDS_NOM_DESTINATAIRE)), ''), s.Destinataire) AS Client,
+                   COALESCE(NULLIF(LTRIM(RTRIM(cl.Nom)), ''), NULLIF(LTRIM(RTRIM(f.Nom)), ''), s.Destinataire) AS Client,
                    (SELECT STRING_AGG(CONVERT(nvarchar(max), RTRIM(a.Libelle)), '|') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a WHERE a.NumeroDemande = d.NumeroDemande) AS Article,
                    COALESCE((SELECT TOP (1) t.NumeroFacture FROM fac.Facture AS t WHERE t.NumeroDemande = d.NumeroDemande ORDER BY t.NumeroFacture),
                             (SELECT TOP (1) t.NumeroFacture FROM rcs.Demande AS o JOIN fac.Facture AS t ON t.NumeroDemande = o.NumeroDemande
@@ -76,7 +76,7 @@ internal static class EtatsEndettement
             OUTER APPLY (SELECT TOP (1) CONCAT(N'Bateau ', RTRIM(v.Nom), CASE WHEN v.Abrege <> '' THEN CONCAT(N' (', RTRIM(v.Abrege), N')') END) AS Navire FROM rcs.Navire AS v
                          WHERE v.NumeroEnregistrement = c.NumeroNavire AND c.NumeroNavire <> '' ORDER BY v.Id DESC) AS n
             LEFT JOIN fac.ClientNomme AS cl ON cl.Id = d.IdClient
-            LEFT JOIN v2.INFO_DESTINATAIRE AS f ON f.INFDS_ID_INFDS = s.Info
+            LEFT JOIN edi.DestinataireEdition AS f ON f.Id = s.Info
             ORDER BY s.Le, s.Cle
             """, ct, Bornes(du, au, borneV2));
         return [.. lues.Select(l =>

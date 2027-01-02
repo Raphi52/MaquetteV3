@@ -208,10 +208,10 @@ internal static partial class Programme
     {
         var ids = new List<int>();
         await using (var cmd = new SqlCommand("""
-            SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de JOIN rcs.Demande AS d ON d.Id = de.DMNED_ID_DMND
-            WHERE de.DMNED_CODE_MAQUETTE = 'FACT_3_IMP' AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT de.Id FROM edi.Edition AS de JOIN rcs.Demande AS d ON d.Id = de.IdDemande
+            WHERE de.CodeMaquette = 'FACT_3_IMP' AND de.NumeroDocument IS NULL
               AND EXISTS (SELECT 1 FROM fac.Facture AS f WHERE f.NumeroDemande = d.NumeroDemande)
-            ORDER BY de.DMNED_ID_DMNED DESC
+            ORDER BY de.Id DESC
             """, v3))
         await using (var r = await cmd.ExecuteReaderAsync())
             while (await r.ReadAsync()) ids.Add(r.GetInt32(0));

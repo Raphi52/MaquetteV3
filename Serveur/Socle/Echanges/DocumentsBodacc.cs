@@ -368,7 +368,7 @@ internal static class DocumentsBodacc
         => await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "DEMANDE", demande.ToString(CultureInfo.InvariantCulture), null, "Production", ct,
             new Dictionary<string, object?>
             {
-                ["DMNED_PHASE_TRAITEMENT"] = "P", ["DMNED_NUM_GROUPE"] = groupe, ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne, ["DMNED_CODE_MAQUETTE"] = maquette,
-                ["DMNED_NUM_DOCUMENT_EDITION"] = await EditionsV2.RangerPdfAsync(geste, pdf, ct),
+                ["Etat"] = "P", ["NumeroGroupe"] = groupe, ["NomDestinataire"] = EditionsEvenementV2.DocumentInterne, ["CodeMaquette"] = maquette,
+                ["NumeroDocument"] = await EditionsV2.RangerPdfAsync(geste, pdf, ct),
             });
 }

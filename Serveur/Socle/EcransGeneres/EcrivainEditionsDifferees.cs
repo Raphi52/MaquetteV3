@@ -109,9 +109,9 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
         foreach (var d in documents)
         {
             await using var r = await geste.LireAsync("""
-                SELECT ISNULL(DMNED_DESIGNATION_DESTINATAIRE, '') AS Destinataire, ISNULL(DMNED_LOT, '') AS Lot,
-                       CONVERT(bit, CASE WHEN DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 0 ELSE 1 END) AS Produite
-                FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id
+                SELECT ISNULL(NomDestinataire, '') AS Destinataire, ISNULL(NomFile, '') AS Lot,
+                       CONVERT(bit, CASE WHEN NumeroDocument IS NULL THEN 0 ELSE 1 END) AS Produite
+                FROM edi.Edition WHERE Id = @id
                 """, ct, new SqlParameter("@id", d.Id));
             if (!await r.ReadAsync(ct)) continue;
             var produite = Convert.ToBoolean(r["Produite"], CultureInfo.InvariantCulture);
@@ -150,7 +150,7 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
         {
             // _TraiterEditionsCochees (:58-73) : la phase P <-> E, l'impression ; le groupe reste (voir l'en-tete).
             var phase = imprimer ? (d.Phase == "E" ? "P" : d.Phase) : (d.Phase == "P" ? "E" : d.Phase);
-            await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = @i, DMNED_PHASE_TRAITEMENT = @p, DMNED_NUM_GROUPE = @g WHERE DMNED_ID_DMNED = @id",
+            await geste.EcrireAsync("UPDATE edi.Edition SET EstImprimee = @i, Etat = @p, NumeroGroupe = @g WHERE Id = @id",
                 ct, new SqlParameter("@i", imprimer), new SqlParameter("@p", (object?)NullSiVide(phase) ?? DBNull.Value), new SqlParameter("@g", d.Groupe),
                 new SqlParameter("@id", d.Id));
             traces.Add(new TraceGeste("demande", $"le document « {d.Libelle} » du lot {d.Lot}", d.Id.ToString(CultureInfo.InvariantCulture), "a modifie",
@@ -186,10 +186,10 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
             if (id.StartsWith("E-", StringComparison.Ordinal))
                 return IssueGeste.Refuser($"« {nom} » se joue sur la ligne du lot (« {LotsOuverts} »), pas sur un de ses documents ({id}).");
             Lot? lot = null;
-            await using (var r = await geste.LireAsync(Requete.Replace("/*groupe*/", "AND g.GPIMP_NUM_GROUPE = @g", StringComparison.Ordinal),
+            await using (var r = await geste.LireAsync(Requete.Replace("/*groupe*/", "AND g.NumeroGroupe = @g", StringComparison.Ordinal),
                              ct, new SqlParameter("@plafond", 1), new SqlParameter("@g", id)))
                 if (await r.ReadAsync(ct))
-                    lot = new Lot(FormeLigne.Texte(r, "GPIMP_NUM_GROUPE"), FormeLigne.Texte(r, "LOT_NOM"), FormeLigne.Texte(r, "GPIMP_NOM_IMPRIMANTE"),
+                    lot = new Lot(FormeLigne.Texte(r, "NumeroGroupe"), FormeLigne.Texte(r, "Lot"), FormeLigne.Texte(r, "NomImprimante"),
                                   Convert.ToInt32(r["NB"], CultureInfo.InvariantCulture));
             if (lot is null) return IssueGeste.Refuser($"Lot introuvable parmi les lots d'éditions différées ouverts ({id}).");
             lots.Add(lot);
@@ -206,7 +206,7 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
         if (imprimante is not null)
             foreach (var l in lots.Where(l => l.Imprimante != imprimante))
             {
-                await geste.EcrireAsync("UPDATE v2.GROUPE_IMPRESSION SET GPIMP_NOM_IMPRIMANTE = @i WHERE GPIMP_NUM_GROUPE = @g AND GPIMP_DATE_FIN IS NULL", ct,
+                await geste.EcrireAsync("UPDATE edi.Impression SET NomImprimante = @i WHERE NumeroGroupe = @g AND FinieLe IS NULL", ct,
                     new SqlParameter("@i", imprimante), new SqlParameter("@g", l.Groupe));
                 traces.Add(new TraceGeste("demande", $"l'imprimante du lot {l.Nom}", l.Groupe, "a modifie",
                     new Dictionary<string, string> { ["Imprimante"] = l.Imprimante }, new Dictionary<string, string> { ["Imprimante"] = imprimante }));
@@ -230,9 +230,9 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
         foreach (var l in lots)
         {
             // SauvegardeFinale (:83-88) : un document barre quitte le groupe (_TraiterEditionsCochees, :59-60).
-            retires += await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_GROUPE = NULL WHERE DMNED_NUM_GROUPE = @g AND DMNED_IMPRESSION = 0",
+            retires += await geste.EcrireAsync("UPDATE edi.Edition SET NumeroGroupe = NULL WHERE NumeroGroupe = @g AND EstImprimee = 0",
                 ct, new SqlParameter("@g", l.Groupe));
-            await geste.EcrireAsync("UPDATE v2.GROUPE_IMPRESSION SET GPIMP_PHASE_TRAITEMENT = @p, GPIMP_DATE_FIN = @fin WHERE GPIMP_NUM_GROUPE = @g AND GPIMP_DATE_FIN IS NULL",
+            await geste.EcrireAsync("UPDATE edi.Impression SET Etat = @p, FinieLe = @fin WHERE NumeroGroupe = @g AND FinieLe IS NULL",
                 ct, new SqlParameter("@p", PhasePret), new SqlParameter("@fin", geste.Maintenant), new SqlParameter("@g", l.Groupe));
             if (await ImprimanteAmitelAsync(geste, l.Imprimante, ct)) amitel.Add(l.Imprimante);
             traces.Add(new TraceGeste("demande", $"Clôture LOT {l.Nom} ({l.Documents} document(s))", l.Groupe, "a modifie",
@@ -265,12 +265,12 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
     private static async Task<Document?> DocumentAsync(GesteEnCours geste, string id, CancellationToken ct)
     {
         if (!int.TryParse(id.AsSpan(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) return null;
-        await using var r = await geste.LireAsync(RequeteDocuments.Replace("/*document*/", "AND e.DMNED_ID_DMNED = @id", StringComparison.Ordinal), ct,
+        await using var r = await geste.LireAsync(RequeteDocuments.Replace("/*document*/", "AND e.Id = @id", StringComparison.Ordinal), ct,
                                                   new SqlParameter("@plafond", 1), new SqlParameter("@id", n));
         if (!await r.ReadAsync(ct)) return null;
-        var libelle = FormeLigne.Texte(r, "DMNED_LIBELLE_DOCUMENT");
-        return new Document(n, libelle.Length > 0 ? libelle : $"Document {n}", FormeLigne.Texte(r, "LOT_NOM"), FormeLigne.Texte(r, "GPIMP_NUM_GROUPE"),
-                            r["DMNED_IMPRESSION"] is not bool b || b, FormeLigne.Texte(r, "DMNED_PHASE_TRAITEMENT"));
+        var libelle = FormeLigne.Texte(r, "LibelleDocument");
+        return new Document(n, libelle.Length > 0 ? libelle : $"Document {n}", FormeLigne.Texte(r, "Lot"), FormeLigne.Texte(r, "NumeroGroupe"),
+                            r["EstImprimee"] is not bool b || b, FormeLigne.Texte(r, "Etat"));
     }
 
     private static string? NullSiVide(string s) => s.Length == 0 ? null : s;

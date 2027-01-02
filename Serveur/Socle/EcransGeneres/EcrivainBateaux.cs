@@ -246,7 +246,7 @@ internal sealed class EcrivainBateaux : IEcrivainEcran
             numero = FormeLigne.Texte(r, "NumeroEnregistrement");
         }
         if (await PiecesRequi.LireNavireAsync(geste, numero, ct) is not { } navire) return IssueGeste.Refuser("Ce navire n'a pas de fiche en cours : enregistrez-la d'abord.");
-        var (sortie, refusSortie) = await EcritureDocumentsRequi.SortieAsync(geste, null, await EcritureCommandesWeb.OperateurAsync(geste, ct), ct);
+        var (sortie, refusSortie) = await EcritureDocumentsRequi.SortieAsync(geste, null, await DemandesRcs.CompteAsync(geste, ct), ct);
         if (sortie is null) return IssueGeste.Refuser(refusSortie!);
         var (demande, numeroDemande, refus) = await EditionsV2.DemandeProcessusValideeAsync(geste, "LPLURI", $"État des inscriptions - navire {navire.Nom}", ct);
         if (refus is not null) return IssueGeste.Refuser(refus);

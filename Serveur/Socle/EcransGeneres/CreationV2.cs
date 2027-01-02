@@ -34,12 +34,12 @@ internal static class CreationV2
             },
             // Lot 9 (27/11/2026, « Valider » de Suivi dematerialisation) : les colonnes NOT NULL a DEFAULT de ces deux tables (lues
             // dans sys.default_constraints de RIG_DEV ce jour), que la base V3 garde sans leur defaut (PROC_REGJUD.sql:47-50).
-            ["v2.DEMANDE_EDITION"] = new Dictionary<string, object>
+            ["edi.Edition"] = new Dictionary<string, object>
             {
-                ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)1, ["DMNED_IMPRESSION"] = true, ["DMNED_PAPIER_TRAME"] = false, ["DMNED_AGRAFAGE"] = false,
-                ["DMNED_RECTO_VERSO"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_GROUPAGE_AUTOMATIQUE"] = true,
-                ["DMNED_RESUME"] = false, ["DMNED_READ_ONLY"] = false, ["DMNED_ENVOI_PAR_MAIL"] = false, ["DMNED_HAS_NUMLRAR"] = false,
-                ["DMNED_IS_NON_SUPPRESSIBLE"] = false, ["DMNED_HAS_NUMLR"] = false, ["DMNED_MASQUER_COFFRE_FORT"] = false,
+                ["NombreExemplaires"] = (short)1, ["EstImprimee"] = true, ["EstAgrafee"] = false,
+                ["EstRectoVerso"] = false, ["EstAfficheeAvantImpression"] = false, ["EstGroupeeAutomatiquement"] = true,
+                ["EstResume"] = false, ["EstLectureSeule"] = false, ["EstEnvoyeeParCourriel"] = false,
+                ["EstNonSupprimable"] = false,
             },
             ["v2.GED_RIG"] = new Dictionary<string, object> { ["GDRG_VIDIGED_X"] = 0 },
         };
@@ -533,14 +533,6 @@ internal static class CreationV2
             WHERE IdDemande = @demande AND FiniLe IS NULL
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", etatSortie),
             new SqlParameter("@demande", idDemande));
-    }
-
-    /// <summary>L'identifiant RIG v2 de l'agent du geste (soc.Compte.IdV2), null s'il n'en a pas.</summary>
-    internal static async Task<int?> IdV2Async(GesteEnCours geste, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-            new SqlParameter("@c", geste.Agent.CompteWindows));
-        return await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
     }
 
     /// <summary>Une ligne du rapport general (LigneRappGene.CreateLigneRappGene, LigneRappGene.cs:53-74, puis Cloturer, :82-92) : la demande,

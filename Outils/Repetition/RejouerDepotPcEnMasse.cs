@@ -85,7 +85,7 @@ internal static partial class RejouerFormalite
         ], jour, sortie);
         ecarts += await ComparerEditionsAsync(v2, v3, d, fille, jour, sortie, ApresLaSignature);
         ecarts += await ComparerEvenementAsync(v2, v3, evenement, depot, borne, jour, sortie);
-        var liste = await LireAsync(v3, "SELECT DMNED_CODE_MAQUETTE AS m, DMNED_LIBELLE_SOURCE AS s FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ("@d", lot["DMND_ID_DMND"]));
+        var liste = await LireAsync(v3, "SELECT DMNED_CODE_MAQUETTE AS m, DMNED_LIBELLE_SOURCE AS s FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND = @d", ("@d", lot["DMND_ID_DMND"]));
         if (liste.Count != 1 || !T(liste[0], "m").EndsWith("LDEPPCM", StringComparison.Ordinal) || T(liste[0], "s") != T(procedure, "PRCLL_NUM_PC"))
         { ecarts++; sortie.WriteLine($"  ECART liste du lot : {string.Join(", ", liste.Select(l => $"{T(l, "m")} « {T(l, "s")} »"))}"); }
         sortie.WriteLine($"  DEPPCM {idDemande} : {ecarts} ecart(s)");

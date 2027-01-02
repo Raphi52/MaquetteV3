@@ -918,23 +918,23 @@ internal static class FacturationV2
     /// Null sinon.</summary>
     private static async Task<int?> ClientDesEditionsAsync(GesteEnCours geste, int idDemande, int idClientFacture, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct)).Contains("INFDS_ID_CLIEN")) return null;
-        var colonnesEdition = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        var colonnesLigne = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_EDITION", ct);
-        var avecEditions = colonnesEdition.Contains("DMNED_ID_DMND") && colonnesEdition.Contains("DMNED_ID_INFDS");
-        var avecLignes = new[] { "LGEDT_ID_DMND", "LGEDT_ID_INFDS", "LGEDT_ID_LGEDT" }.All(colonnesLigne.Contains);
+        if (!(await EditionsV2.ColonnesAsync(geste, "edi.DestinataireEdition", ct)).Contains("IdClient")) return null;
+        var colonnesEdition = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
+        var colonnesLigne = await EditionsV2.ColonnesAsync(geste, "edi.LigneEdition", ct);
+        var avecEditions = colonnesEdition.Contains("IdDemande") && colonnesEdition.Contains("IdDestinataire");
+        var avecLignes = new[] { "IdDemande", "IdDestinataire", "Id" }.All(colonnesLigne.Contains);
         if (!avecEditions && !avecLignes) return null;
         // L'ordre de Demande.DemandesEdition, sur les colonnes que la base porte (une base de banc peut ne pas avoir l'imprimante).
-        var ordre = string.Join(", ", new[] { "DMNED_IMPRIMANTE", "DMNED_NUM_ORDRE_GROUPE", "DMNED_ID_DMNED" }.Where(colonnesEdition.Contains).Select(c => "e." + c));
+        var ordre = string.Join(", ", new[] { "NomImprimante", "OrdreGroupe", "Id" }.Where(colonnesEdition.Contains).Select(c => "e." + c));
         var editions = avecEditions ? $"""
-            SELECT TOP (1) i.INFDS_ID_CLIEN FROM v2.DEMANDE_EDITION AS e JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS
-            WHERE e.DMNED_ID_DMND = @d ORDER BY {ordre}
+            SELECT TOP (1) i.IdClient FROM edi.Edition AS e JOIN edi.DestinataireEdition AS i ON i.Id = e.IdDestinataire
+            WHERE e.IdDemande = @d ORDER BY {ordre}
             """ : "SELECT CAST(NULL AS int) WHERE 1 = 0";
         var lignes = avecLignes ? """
-            SELECT TOP (1) i.INFDS_ID_CLIEN FROM v2.LIGNE_EDITION AS l JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
-            WHERE l.LGEDT_ID_DMND = @d ORDER BY l.LGEDT_ID_LGEDT
+            SELECT TOP (1) i.IdClient FROM edi.LigneEdition AS l JOIN edi.DestinataireEdition AS i ON i.Id = l.IdDestinataire
+            WHERE l.IdDemande = @d ORDER BY l.Id
             """ : "SELECT CAST(NULL AS int) WHERE 1 = 0";
-        var aDesEditions = avecEditions ? "EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = @d)" : "1 = 0";
+        var aDesEditions = avecEditions ? "EXISTS (SELECT 1 FROM edi.Edition AS x WHERE x.IdDemande = @d)" : "1 = 0";
         await using var r = await geste.LireAsync($"""
             SELECT CASE WHEN {aDesEditions} THEN ({editions}) ELSE ({lignes}) END
             """, ct, new SqlParameter("@d", idDemande));
@@ -2063,18 +2063,18 @@ internal static class FacturationV2
             Parametres = new SortedDictionary<string, string>(reglage.Parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN",
             LibelleImpose = "Facture", Impression = imprimer, SansListeDestinataires = true, LibelleSource = nomSource ?? nomDemande,
         };
-        e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
-        e.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
-        e.Colonnes["DMNED_VALEUR_ID_SOURCE"] = numeroSource;
-        e.Colonnes["DMNED_IMPRESSION"] = imprimer;
-        e.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
-        e.Colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = partie?.Code;
-        e.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = avocat is not null ? avocat.NumeroSource : partie?.Valeur ?? id.ToString(CultureInfo.InvariantCulture);
-        e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = designation;
-        e.Colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = adresse is { Length: > 0 } bloc ? bloc : null;
-        e.Colonnes["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = courriel is { Length: > 0 } ? courriel : null;
-        e.Colonnes["DMNED_LES_NUMEROS"] = numeros.Length > 0 ? numeros : null;
-        e.Colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+        e.Colonnes["EstGroupeeAutomatiquement"] = true;
+        e.Colonnes["EntiteSource"] = "INSTANCE";
+        e.Colonnes["ValeurSource"] = numeroSource;
+        e.Colonnes["EstImprimee"] = imprimer;
+        e.Colonnes["TypeDestinataire"] = "ENTITE";
+        e.Colonnes["EntiteDestinataire"] = partie?.Code;
+        e.Colonnes["ValeurDestinataire"] = avocat is not null ? avocat.NumeroSource : partie?.Valeur ?? id.ToString(CultureInfo.InvariantCulture);
+        e.Colonnes["NomDestinataire"] = designation;
+        e.Colonnes["BlocAdresse"] = adresse is { Length: > 0 } bloc ? bloc : null;
+        e.Colonnes["CourrielDestinataire"] = courriel is { Length: > 0 } ? courriel : null;
+        e.Colonnes["Numeros"] = numeros.Length > 0 ? numeros : null;
+        e.Colonnes["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
         {
             ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, ReglageFactureDemande, ct), ["NUM_DEMANDE"] = numeroDemande,
         });

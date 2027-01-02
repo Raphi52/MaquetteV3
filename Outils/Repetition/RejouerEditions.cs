@@ -23,11 +23,12 @@ internal static partial class RejouerFormalite
     // Des proprietes, pas des champs : l'ordre d'initialisation d'une classe « partial » suit celui des fichiers, et celui-ci passe avant RejouerFormalite.cs, dont il lit les tables.
     private static Table LignesPosees => Meme("LIGNE_EDITION", "LGEDT_ID_DMND = @d", "LGEDT_NUM_ORDRE") with
     {
-        V2 = SansImpression + " FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d", V3 = SansImpression + " FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d",
+        V2 = SansImpression + " FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d", V3 = SansImpression + " FROM {LIGNE_EDITION} WHERE LGEDT_ID_DMND = @d",
     };
 
     /// <summary>La file ou part le destinataire se compare par son nom ; « transmis » vient apres.</summary>
-    private static string DestinataireEtFile(string s) => $"i.*, (SELECT f.FLEDT_NOM_RIG FROM {s}.TRAITEMENT_EDITION AS t JOIN {s}.FILE_EDITION AS f ON f.FLEDT_ID_FLEDT = t.TRTED_ID_FLEDT WHERE t.TRTED_ID_TRTED = i.INFDS_ID_TRTED) AS NOM_FILE "
+    private static string DestinataireEtFile(string s) => "i.*, (SELECT " + (s == "dbo" ? "f.FLEDT_NOM_RIG FROM dbo.TRAITEMENT_EDITION AS t JOIN dbo.FILE_EDITION AS f ON f.FLEDT_ID_FLEDT = t.TRTED_ID_FLEDT WHERE t.TRTED_ID_TRTED"
+            : "f.Code FROM edi.Impression AS t JOIN edi.FileImpression AS f ON f.Id = t.IdFileImpression WHERE t.Id") + " = i.INFDS_ID_TRTED) AS NOM_FILE "
         + $"FROM {s}.INFO_DESTINATAIRE AS i WHERE i.INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM {s}.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d)";
 
     private static Table[] TablesEdition =>
@@ -63,7 +64,7 @@ internal static partial class RejouerFormalite
         RegistreV3 = """
         r.Premier AS PREMIER, r.Dernier AS DERNIER, CONVERT(varchar(30), r.Du, 121) AS DEBUT, CONVERT(varchar(30), r.Au, 121) AS FIN, LEN(r.Numero) AS LONGUEUR_NUMERO,
         (SELECT COUNT(*) FROM rcs.InscriptionRegistre WHERE IdRegistreAuthentique = r.Id) AS FORMALITES FROM rcs.RegistreAuthentique AS r
-        WHERE r.IdLigneEdition IN (SELECT LGEDT_ID_LGEDT FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @d)
+        WHERE r.IdLigneEdition IN (SELECT LGEDT_ID_LGEDT FROM {LIGNE_EDITION} WHERE LGEDT_ID_DMND = @d)
         """;
 
     private static Table[] TablesRegistre =>
@@ -161,7 +162,7 @@ internal static partial class RejouerFormalite
                 continue;
             }
             // Le geste peut poser plusieurs demandes (les reponses et les agents commerciaux sans casier) : celle du meme modele.
-            var ecrite = (await LireAsync(v3, $"SELECT TOP (1) d.* FROM {{DEMANDE}} AS d LEFT JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND IN ({string.Join(", ", r.Ids)}) AND ISNULL(l.LGEDT_CODE_MODELE_DOC, '') = @m", ("@m", modeles.FirstOrDefault() ?? ""))).SingleOrDefault();
+            var ecrite = (await LireAsync(v3, $"SELECT TOP (1) d.* FROM {{DEMANDE}} AS d LEFT JOIN {{LIGNE_EDITION}} AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND WHERE d.DMND_ID_DMND IN ({string.Join(", ", r.Ids)}) AND ISNULL(l.LGEDT_CODE_MODELE_DOC, '') = @m", ("@m", modeles.FirstOrDefault() ?? ""))).SingleOrDefault();
             if (ecrite is null) { sortie.WriteLine($"  ECART : aucune demande {modeles.FirstOrDefault() ?? code} posee par la V3"); pire = Math.Max(pire, 4); continue; }
             var (bonnes, total) = await ComparerGuichetAsync(v2, v3, d, ecrite, e.Tables, sortie);
             sortie.WriteLine($"  {bonnes} ligne(s) identique(s) sur {total}");

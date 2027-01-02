@@ -44,8 +44,8 @@ internal sealed class LecteurRetourAudience : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre, CritereMode];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) aa.Id AS Id, i.NumeroRole AS Role, i.NomCourant AS NomCourant,
-               aa.NumeroAppel AS NumAppel, aa.TypeClassement AS TypeClassement, aa.CodePlumitif AS Resultat,
+        SELECT TOP (@plafond) aa.Id, i.NumeroRole AS Role, i.NomCourant,
+               aa.NumeroAppel AS NumAppel, aa.TypeClassement, aa.CodePlumitif AS Resultat,
                CONVERT(bit, ISNULL(tc.EstPrononce, 0)) AS Prononce, {{AudiencesV2.Libelle}} AS Audience,
                (SELECT TOP (1) a2.DateAudience FROM pcol.AppelAffaire AS aa2
                 JOIN pcol.Audience AS a2 ON a2.Id = aa2.IdAudience AND a2.DateAudience > a.DateAudience

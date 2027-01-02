@@ -1167,38 +1167,38 @@ internal static partial class DepotsPcV2
         {
             ["HAS_OBSERVATION"] = await ObservationAsync(geste, parametre.Code, ct), ["NUM_DEMANDE"] = depot.NumeroDemande,
         });
-        var colonnes = new Dictionary<string, object?> { ["DMNED_PARAMETRE_GENERATION"] = generation, ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE" };
+        var colonnes = new Dictionary<string, object?> { ["Parametres"] = generation, ["TypeDestinataire"] = "ENTITE" };
         // Ce que l'edition garde du parametre et de la procedure, sur les 24 certificats de RIG_DEV tires au sort le 23/12/2026 (DEPPC et DCOFFRE) : maquette, processus, recto verso, libelle de la source, numeros.
         if (await EditionsEvenementV2.ReglageEditionAsync(geste, parametre.Code, ct) is { } reglage)
         {
             string P(string cle) => reglage.Parametres.GetValueOrDefault(cle, "").Trim();
-            if (P("CODE_MAQUETTE").Length > 0) colonnes["DMNED_CODE_MAQUETTE"] = P("CODE_MAQUETTE");
-            if (P("CODE_PROCESSUS").Length > 0) colonnes["DMNED_CODE_PROCESSUS"] = P("CODE_PROCESSUS");
-            if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["DMNED_RECTO_VERSO"] = true;
+            if (P("CODE_MAQUETTE").Length > 0) colonnes["CodeMaquette"] = P("CODE_MAQUETTE");
+            if (P("CODE_PROCESSUS").Length > 0) colonnes["CodeProcessus"] = P("CODE_PROCESSUS");
+            if (P("RECTO_VERSO") is "1" or "True" or "true") colonnes["EstRectoVerso"] = true;
         }
-        if (!prevention) colonnes["DMNED_LIBELLE_SOURCE"] = "Dépôt PC";
-        colonnes["DMNED_LES_NUMEROS"] = numeros ?? await RelancesRsurv.Scalaire(geste, "SELECT Numeros AS DMND_LES_NUMEROS FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", depot.IdDemande)) as string;
+        if (!prevention) colonnes["LibelleSource"] = "Dépôt PC";
+        colonnes["Numeros"] = numeros ?? await RelancesRsurv.Scalaire(geste, "SELECT Numeros AS DMND_LES_NUMEROS FROM rcs.Demande WHERE Id = @d", ct, new SqlParameter("@d", depot.IdDemande)) as string;
         if (autre is not null)
         {
             // Un autre destinataire de la PC ou de la prevention, coche par l'agent au tableau des editions de RIG v2 (une demande par
             // destinataire coche, DecouperDemandeEditionParDestinataire, DemandeEdition.cs:2747-2760) : le meme que le deposant, depuis la liste.
-            colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = autre.Code;
-            colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = autre.Valeur.Length == 0 ? null : autre.Valeur;
-            colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = autre.Libelle;
-            colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = autre.Adresse.Length == 0 ? null : autre.Adresse;
-            colonnes["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = autre.Email.Length == 0 ? null : autre.Email;
-            colonnes["DMNED_REFERENCE_DESTINATAIRE"] = autre.Reference;
-            colonnes["DMNED_NOM_COFFRE_FORT"] = autre.NomCoffre.Length == 0 ? null : autre.NomCoffre;
-            colonnes["DMNED_ENVOI_AU_COFFRE"] = autre.NomCoffre.Length > 0;
-            colonnes["DMNED_CODE_CFECP"] = autre.NomCoffre.Length == 0 ? null : parametre.Cfecp ?? EditionsEvenementV2.NatureCoffreParDefaut;
+            colonnes["EntiteDestinataire"] = autre.Code;
+            colonnes["ValeurDestinataire"] = autre.Valeur.Length == 0 ? null : autre.Valeur;
+            colonnes["NomDestinataire"] = autre.Libelle;
+            colonnes["BlocAdresse"] = autre.Adresse.Length == 0 ? null : autre.Adresse;
+            colonnes["CourrielDestinataire"] = autre.Email.Length == 0 ? null : autre.Email;
+            colonnes["ReferenceDestinataire"] = autre.Reference;
+            colonnes["NomCoffre"] = autre.NomCoffre.Length == 0 ? null : autre.NomCoffre;
+            colonnes["EstEnvoyeeAuCoffre"] = autre.NomCoffre.Length > 0;
+            colonnes["CodePieceCoffre"] = autre.NomCoffre.Length == 0 ? null : parametre.Cfecp ?? EditionsEvenementV2.NatureCoffreParDefaut;
         }
         else if (deposant is null)
         {
             // Le document interne (DemandeEdition.SauveIEdition, RigMetier\Edition\DemandeEdition.cs:3903-3912) : sa designation, ni adresse,
             // ni courriel, ni coffre-fort -- les 3 212 certificats PC « interne » de RIG_DEV depuis 2025.
-            colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne";
-            colonnes["DMNED_ENVOI_AU_COFFRE"] = false;
-            colonnes["DMNED_CODE_CFECP"] = null; // sans coffre, la nature s'efface (DemandeEdition.Sauve, DemandeEdition.cs:3933-3937 ; RIG_DEV : vide sur les 4 032 certificats internes de MPC depuis 2025)
+            colonnes["NomDestinataire"] = "Document interne";
+            colonnes["EstEnvoyeeAuCoffre"] = false;
+            colonnes["CodePieceCoffre"] = null; // sans coffre, la nature s'efface (DemandeEdition.Sauve, DemandeEdition.cs:3933-3937 ; RIG_DEV : vide sur les 4 032 certificats internes de MPC depuis 2025)
         }
         else
         {
@@ -1206,15 +1206,15 @@ internal static partial class DepotsPcV2
             // (DestinatairesEditionsLot2.cs:1630-1651) -- code = sa fonction, valeur = MANDATAIRE_PC, son nom complet, son adresse, son courriel,
             // son numero interne, son coffre-fort (IEditionIsEnvoiAuCoffre : un nom de coffre, DemandeEdition.cs:3594-3608). Comme le certificat
             // 4448423 de RIG_DEV : LIQ, 665, « SELARL BERTHELOT & Associés ... », « 16 Rue Général Mangin|38100 GRENOBLE ».
-            colonnes["DMNED_CODE_ENTITE_DESTINATAIRE"] = deposant.Fonction;
-            colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = deposant.IdMandataire.ToString(CultureInfo.InvariantCulture);
-            colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = deposant.Designation;
-            colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = deposant.Adresse;
-            colonnes["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = deposant.Mail;
-            colonnes["DMNED_REFERENCE_DESTINATAIRE"] = deposant.Reference;
-            colonnes["DMNED_NOM_COFFRE_FORT"] = deposant.Coffre;
-            colonnes["DMNED_ENVOI_AU_COFFRE"] = deposant.Coffre is { Length: > 0 };
-            if (deposant.Coffre is not { Length: > 0 }) colonnes["DMNED_CODE_CFECP"] = null;
+            colonnes["EntiteDestinataire"] = deposant.Fonction;
+            colonnes["ValeurDestinataire"] = deposant.IdMandataire.ToString(CultureInfo.InvariantCulture);
+            colonnes["NomDestinataire"] = deposant.Designation;
+            colonnes["BlocAdresse"] = deposant.Adresse;
+            colonnes["CourrielDestinataire"] = deposant.Mail;
+            colonnes["ReferenceDestinataire"] = deposant.Reference;
+            colonnes["NomCoffre"] = deposant.Coffre;
+            colonnes["EstEnvoyeeAuCoffre"] = deposant.Coffre is { Length: > 0 };
+            if (deposant.Coffre is not { Length: > 0 }) colonnes["CodePieceCoffre"] = null;
         }
         return await EditionsV2.DemandeEditionAsync(geste, depot.IdDemande, parametre,
             $"{titre ?? (prevention ? "Certificat de dépôt Prévention" : "Certificat de dépôt PC")} - {depot.NumeroDepot}", ParametreCertificat,
@@ -1230,10 +1230,9 @@ internal static partial class DepotsPcV2
     /// <summary>HAS_OBSERVATION d'une edition (ParametreEdition.cs:298 : PRMED_HAS_OBSERVATION du parametre), « 1 » ou « 0 ».</summary>
     internal static async Task<string> ObservationAsync(GesteEnCours geste, string codeParametre, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct)).Contains("PRMED_HAS_OBSERVATION")) return "0";
-        await using var r = await geste.LireAsync("SELECT TOP (1) CONVERT(int, ISNULL(PRMED_HAS_OBSERVATION, 0)) FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c",
+        await using var r = await geste.LireAsync("SELECT AvecObservation FROM edi.ModeleEdition WHERE Code = @c",
             ct, new SqlParameter("@c", codeParametre));
-        return await r.ReadAsync(ct) && r.GetInt32(0) == 1 ? "1" : "0";
+        return await r.ReadAsync(ct) && r.GetBoolean(0) ? "1" : "0";
     }
 
     /// <summary>Le nom du greffe des editions, RigGreffe.ParametresEdition.TypeEtNomGreffeMin (RigTools\TOOLS\RigGreffe.cs:1585) :

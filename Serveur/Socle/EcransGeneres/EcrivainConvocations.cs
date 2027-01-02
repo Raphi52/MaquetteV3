@@ -218,14 +218,14 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
                     Impression = true, TypeGeneration = "RIG_LOT_UN", LibelleImpose = "KBIS",
                 };
                 edKbis.Parametres["SCEAU"] = "sceau-et-signature";
-                edKbis.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "DOSSIER_RCS";
-                edKbis.Colonnes["DMNED_VALEUR_ID_SOURCE"] = l.IdDossier!.Value.ToString(CultureInfo.InvariantCulture);
-                edKbis.Colonnes["DMNED_IMPRESSION"] = true;
+                edKbis.Colonnes["EntiteSource"] = "DOSSIER_RCS";
+                edKbis.Colonnes["ValeurSource"] = l.IdDossier!.Value.ToString(CultureInfo.InvariantCulture);
+                edKbis.Colonnes["EstImprimee"] = true;
                 if (depot.Coffre)
                 {
-                    edKbis.Colonnes["DMNED_ENVOI_AU_COFFRE"] = true;
-                    edKbis.Colonnes["DMNED_IMPRESSION"] = depot.Impression;
-                    edKbis.Colonnes["DMNED_CODE_CFECP"] = depot.CodeCfecp;
+                    edKbis.Colonnes["EstEnvoyeeAuCoffre"] = true;
+                    edKbis.Colonnes["EstImprimee"] = depot.Impression;
+                    edKbis.Colonnes["CodePieceCoffre"] = depot.CodeCfecp;
                 }
                 ids.Add((await EditionsEvenementV2.DeposerAsync(geste, idDemande, edKbis, ct)).Id);
             }
@@ -322,13 +322,13 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
         };
         foreach (var (colonne, valeur) in new (string, object?)[]
         {
-            ("DMNED_CODE_ENTITE_SOURCE", "VIDIGED_INDEX"), ("DMNED_VALEUR_ID_SOURCE", o.Id.ToString(CultureInfo.InvariantCulture)),
-            ("DMNED_NUM_DOCUMENT_EDITION", document), ("DMNED_PHASE_TRAITEMENT", "E"), ("DMNED_PARAMETRAGE_COPIE_CONFORME", "COPIE_CONFORME"),
-            ("DMNED_TYPE_PAPIER", papier is { Length: > 0 } ? papier : "NORMAL"), ("DMNED_IMPRIMANTE", await TitreExecutoireV2.ImprimanteAgentAsync(geste, ct)),
-            ("DMNED_LES_NUMEROS", string.Join(" ", l.Role, l.RepGeneral).Trim()), ("DMNED_CODE_CFECP", depot.Coffre ? o.CategorieCoffre ?? depot.CodeCfecp : null),
+            ("EntiteSource", "VIDIGED_INDEX"), ("ValeurSource", o.Id.ToString(CultureInfo.InvariantCulture)),
+            ("NumeroDocument", document), ("Etat", "E"), ("CopieConforme", "COPIE_CONFORME"),
+            ("TypePapier", papier is { Length: > 0 } ? papier : "NORMAL"), ("NomImprimante", await TitreExecutoireV2.ImprimanteAgentAsync(geste, ct)),
+            ("Numeros", string.Join(" ", l.Role, l.RepGeneral).Trim()), ("CodePieceCoffre", depot.Coffre ? o.CategorieCoffre ?? depot.CodeCfecp : null),
         })
             copie.Colonnes[colonne] = valeur;
-        if (citation.Cible is null) copie.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne;
+        if (citation.Cible is null) copie.Colonnes["NomDestinataire"] = EditionsEvenementV2.DocumentInterne;
         return (await EditionsEvenementV2.DeposerAsync(geste, idDemande, copie, ct)).Id;
     }
 
@@ -356,15 +356,15 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
         SortedDictionary<string, string> parametres, CancellationToken ct)
     {
         int? info = null;
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.DestinataireEdition", ct);
         if (colonnes.Count > 0)
         {
             var bloc = dirigeant.IdAdresse is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "";
-            info = await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS", new Dictionary<string, object?>
+            info = await geste.InsererAsync("edi.DestinataireEdition", "Id", new Dictionary<string, object?>
             {
-                ["INFDS_NOM_DESTINATAIRE"] = dirigeant.Nom, ["INFDS_CLIENT"] = false, ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_FORMAT_NON_STRUCTURE"] = false,
-                ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false,
-                ["INFDS_BLOC_ADRESSE"] = dirigeant.IdAdresse is null ? bloc : (bloc.Length > 75 ? bloc[..75] : bloc) + "|" + bloc,
+                ["Nom"] = dirigeant.Nom, ["EstClient"] = false, ["Transmission"] = "IMP", ["EstAdresseLibre"] = false,
+                ["EstPret"] = false, ["EstTransmis"] = false,
+                ["BlocAdresse"] = dirigeant.IdAdresse is null ? bloc : (bloc.Length > 75 ? bloc[..75] : bloc) + "|" + bloc,
             }.Where(v => colonnes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
         }
         var e = new EditionsEvenementV2.Edition
@@ -372,14 +372,14 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
             Parametres = new SortedDictionary<string, string>(parametres, StringComparer.Ordinal), TypeGeneration = "RIG_LOT_UN",
             LibelleImpose = LibelleFacture, SansListeDestinataires = true, Impression = false, LibelleSource = l.NomCourant,
         };
-        e.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
-        e.Colonnes["DMNED_VALEUR_ID_SOURCE"] = l.Instance.NumeroSource;
-        e.Colonnes["DMNED_IMPRESSION"] = false;
-        e.Colonnes["DMNED_ID_INFDS"] = info;
-        e.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne";
-        e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
-        e.Colonnes["DMNED_LES_NUMEROS"] = string.Join(" ", l.Role, l.RepGeneral);
-        e.Colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+        e.Colonnes["EntiteSource"] = "INSTANCE";
+        e.Colonnes["ValeurSource"] = l.Instance.NumeroSource;
+        e.Colonnes["EstImprimee"] = false;
+        e.Colonnes["IdDestinataire"] = info;
+        e.Colonnes["NomDestinataire"] = "Document interne";
+        e.Colonnes["EstGroupeeAutomatiquement"] = true;
+        e.Colonnes["Numeros"] = string.Join(" ", l.Role, l.RepGeneral);
+        e.Colonnes["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
         {
             ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, ReglageFacture, ct), ["NUM_DEMANDE"] = numeroDemande,
         });
@@ -418,8 +418,8 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
             autre.ParDefaut = "0";
         if (huissier.NomCoffre.Length > 0)
         {
-            e.Colonnes["DMNED_ENVOI_AU_COFFRE"] = true;
-            e.Colonnes["DMNED_IMPRESSION"] = false;
+            e.Colonnes["EstEnvoyeeAuCoffre"] = true;
+            e.Colonnes["EstImprimee"] = false;
         }
     }
 
@@ -482,8 +482,8 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
                    i.NatureParticuliere AS INSTN_NAT_AFF_PART, i.TypeActeProcedure AS INSTN_CODE_ACTE_PROCE, i.IdAffaire AS INSTN_ID_AFFRE, i.DateSaisine AS INSTN_DATE_SAISINE_GREFFE, i.NomCourant AS INSTN_NOM_COURANT,
                    i.NumeroRepertoire AS INSTN_NUM_REP_GENERAL, CONVERT(bit, ISNULL(p.EstTarifee, 0)) AS Tarifer
             FROM pcol.Instance AS i WITH (UPDLOCK, HOLDLOCK)
-            JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED = @edition
-            JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR AND l.TypeLettre IS NOT NULL
+            JOIN edi.Edition AS de ON de.Id = @edition
+            JOIN edi.LettreRecommandee AS l ON l.Numero = de.NumeroRecommande AND l.TypeLettre IS NOT NULL
             LEFT JOIN rcs.Relance AS rr ON rr.Id = @relance
             LEFT JOIN rcs.Diligence AS g ON g.Id = rr.IdDiligence
             LEFT JOIN rcs.ParametreDiligence AS p ON p.Id = g.IdParametreDiligence

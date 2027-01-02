@@ -206,8 +206,8 @@ internal static class EcritureDepotsJud
             editions.Add(await EditionsV2.DemandeEditionAsync(geste, idDemande.Value, parametre, certificat, "DEPOT_PC", numeroSource, null, null, ct,
                 new Dictionary<string, object?>
                 {
-                    ["DMNED_ENVOI_AU_COFFRE"] = true,
-                    ["DMNED_PARAMETRE_GENERATION"] = new XElement("PARAMETRES", liste.Select(p => new XAttribute(p.Key, p.Value))).ToString(SaveOptions.DisableFormatting),
+                    ["EstEnvoyeeAuCoffre"] = true,
+                    ["Parametres"] = new XElement("PARAMETRES", liste.Select(p => new XAttribute(p.Key, p.Value))).ToString(SaveOptions.DisableFormatting),
                 }));
         }
 

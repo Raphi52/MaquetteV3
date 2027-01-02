@@ -155,7 +155,7 @@ internal static partial class RejouerFormalite
         // Les editions nees a la validation ; celles que RIG_DEV a refaites depuis (novembre 2026) n'en sont pas.
         var nees = await LireAsync(v2, "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION < DATEADD(day, 1, @j) ORDER BY DMNED_LIBELLE_DOCUMENT, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_DESIGNATION_DESTINATAIRE",
             ("@d", idDemande), ("@j", d["DMND_DATE_VALIDATION"]));
-        var faites = await LireAsync(v3, "SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_LIBELLE_DOCUMENT, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_DESIGNATION_DESTINATAIRE", ("@d", neuve["DMND_ID_DMND"]));
+        var faites = await LireAsync(v3, "SELECT * FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND = @d ORDER BY DMNED_LIBELLE_DOCUMENT, DMNED_CODE_ENTITE_DESTINATAIRE, DMNED_DESIGNATION_DESTINATAIRE", ("@d", neuve["DMND_ID_DMND"]));
         // Une edition que l'agent a decochee au tableau des editions perd sa source et son mode d'envoi (7029192, le document interne ; 7029191, le meme garde les siens) :
         // comparee sur ce qui la designe. Dans la V3, la meme coche se fait au tableau des editions.
         foreach (var n in nees.Where(n => !Vrai(n["DMNED_IMPRESSION"]) && T(n, "DMNED_CODE_ENTITE_SOURCE").Length == 0))

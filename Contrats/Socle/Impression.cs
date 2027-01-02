@@ -7,7 +7,7 @@ namespace RigV3.Contrats.Socle;
 //   SED-007 liberer ses impressions en attente sur l'imprimante partagee du greffe (PaperCut).
 // Le serveur : Serveur/Socle/Impression (ModuleImpression.cs) ; l'ecran « Impressions » (PROC_IMPRESSIONS, ecran NEUF de la V3) l'appelle par son
 // pont (Pont/EcranImpressions.cs, web/src/ecrans/EcranImpressions.tsx). Mode d'emploi : docs/reconstruction/editions-impression.md.
-// La file elle-meme (v2.DEMANDE_EDITION dans un v2.GROUPE_IMPRESSION ouvert) est celle du panneau Éditions (EditionsAttente.cs, ChangementEditionAttente.Lot)
+// La file elle-meme (edi.Edition dans un groupe ouvert d'edi.Impression) est celle du panneau Éditions (EditionsAttente.cs, ChangementEditionAttente.Lot)
 // et de l'ecran « Éditions différées » (PROC_EDT_DIFF) : ce contrat ne la double pas, il l'imprime.
 //
 // SOURCES V2 (D:\RigApplication\Source) : RIG\DLL\Processus\PROC_EDT_DIFF (les files differees et leur cloture), PROC_RELANCELOT (les lots, leurs
@@ -122,7 +122,7 @@ public sealed record ImpressionFile(string Groupe, string? Imprimante);
 public sealed record GroupeImpressionLu(string Groupe, string Lot, string Imprimante, string Phase, string Etat, DateTime? Debut, DateTime? Fin,
                                         int Editions, int Imprimees, bool Relancable, string? Motif);
 
-/// <summary>Un lot du greffe (v2.LOT) et ses groupes recents : les non emis, puis les cinq derniers emis (GroupeImpression.AFFICHAGE.TOP5).</summary>
+/// <summary>Un lot du greffe (edi.FileImpression) et ses groupes recents : les non emis, puis les cinq derniers emis (GroupeImpression.AFFICHAGE.TOP5).</summary>
 public sealed record LotImpressionLu(string Nom, bool Direct, bool Actif, string Imprimante, int Erreurs, GroupeImpressionLu[] Groupes);
 
 /// <summary>Un travail d'impression envoye (commun.TRAVAIL_IMPRESSION) : son statut (« Termine », « Retenu », « Erreur »), ce qu'il porte et, en

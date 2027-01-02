@@ -137,33 +137,8 @@ internal static class Banc
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3940401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
-                DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
-                DMNED_NUM_DOCUMENT_FLUX varchar(50) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
-                DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL,
-                DMNED_REFERENCE_DESTINATAIRE varchar(100) NULL, DMNED_IMPRESSION bit NULL, DMNED_AFF_AVANT_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL,
-                DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_TYPE_PAPIER varchar(50) NULL, DMNED_NUM_GROUPE varchar(50) NULL,
-                DMNED_NOMBRE_EXEMPLAIRE int NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_MODE_ENVOI int NULL, DMNED_ENVOI_AU_COFFRE bit NULL,
-                DMNED_NOM_COFFRE_FORT varchar(255) NULL, DMNED_CODE_CFECP varchar(20) NULL, DMNED_ENVOI_PAR_MAIL bit NULL,
-                DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(500) NULL, DMNED_EMAIL_TYPE varchar(50) NULL, DMNED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL,
-                DMNED_TYPE_DOCUMENT varchar(10) NULL, DMNED_NUM_LRAR varchar(50) NULL, DMNED_ID_EMAIL_ENVOYE int NULL, DMNED_ID_DMNED_REEDITEE int NULL,
-                DMNED_DATE_CREATION datetime NULL, DMNED_DATE_PRE_EMISSION datetime NULL, DMNED_DATE_PRE_GENERATION datetime NULL,
-                DMNED_UTILISATEUR varchar(50) NULL, DMNED_INTERLOCUTEUR varchar(50) NULL, DMNED_ETAT_EMISSION varchar(5) NULL,
-                DMNED_PLIEUSE_DATE_IMPRESSION datetime NULL, DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT datetime NULL, DMNED_PLIEUSE_DATE_REMISE datetime NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_SUPPRIMEE (DMNES_ID_DMNES int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMNES_ID_DMNED int NOT NULL,
-                DMNES_ID_DMND int NULL, DMNES_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNES_ETAT_EMISSION varchar(5) NOT NULL,
-                DMNES_LIBELLE_DOCUMENT varchar(255) NOT NULL, DMNES_CODE_MAQUETTE varchar(40) NULL, DMNES_TYPE_GENERATION varchar(32) NULL,
-                DMNES_NUM_DOCUMENT_EDITION varchar(50) NULL, DMNES_NUM_DOCUMENT_FLUX varchar(50) NULL, DMNES_DESIGNATION_DESTINATAIRE varchar(255) NULL,
-                DMNES_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL, DMNES_IMPRESSION bit NULL, DMNES_AFF_AVANT_IMPRESSION bit NULL, DMNES_LOT varchar(255) NULL,
-                DMNES_DATE_CREATION datetime NULL, DMNES_UTILISATEUR varchar(50) NULL, DMNES_ADRESSE_MAIL_DESTINATAIRE varchar(500) NULL,
-                DMNES_AUTEUR_SUPPRESSION varchar(100) NULL, DMNES_DATE_SUPPRESSION datetime NULL);
-            CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(50) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL);
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, GEIDEDE_ID_DMNED int NOT NULL);
             CREATE TABLE v2.DEMAT_CFEC (CFEC_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, CFEC_GUID_DOCUMENT uniqueidentifier NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NOT NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_HISTO (DMNEH_ID_DMNEH int IDENTITY(1, 1) NOT NULL PRIMARY KEY,
-                DMNEH_ID_DMNED int NOT NULL CONSTRAINT FK_BANC_SUIVI_HISTO FOREIGN KEY REFERENCES v2.DEMANDE_EDITION (DMNED_ID_DMNED));
             CREATE TABLE v2.JOURNAL_EVENEMENT (JREVT_ID_JREVT int IDENTITY(1, 1) NOT NULL PRIMARY KEY, JREVT_NOM_TABLE varchar(255) NULL,
                 JREVT_CHAMP_CLE varchar(255) NULL, JREVT_VALEUR_CLE varchar(255) NULL, JREVT_LIBELLE_EVENEMENT varchar(3000) NULL);
             INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
@@ -236,19 +211,19 @@ internal static class Banc
         int demande = Demande, string? maquette = "BANC_PAGES", string destinataire = "Maître Jean MANDATAIRE", string? courriel = null,
         string? utilisateur = null)
         => int.Parse(await Valeur(b.Greffe.Connexion, """
-            INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
+            INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
                 DMNED_NUM_DOCUMENT_EDITION, DMNED_NUM_DOCUMENT_FLUX, DMNED_DESIGNATION_DESTINATAIRE, DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_IMPRESSION,
                 DMNED_AFF_AVANT_IMPRESSION, DMNED_CODE_PROCESSUS, DMNED_TYPE_PAPIER, DMNED_NOMBRE_EXEMPLAIRE, DMNED_ENVOI_AU_COFFRE, DMNED_ENVOI_PAR_MAIL,
                 DMNED_ADRESSE_MAIL_DESTINATAIRE, DMNED_DATE_CREATION, DMNED_UTILISATEUR)
-            OUTPUT INSERTED.DMNED_ID_DMNED
-            VALUES (@d, @p, @l, @m, 'FUSION_RIG', @doc, @f, @dest, '1 rue du Banc|38000 GRENOBLE', 1, 0, 'EDIT_BANC', 'NORMAL', 1, 0, 0, @mail, @c, @u)
+            VALUES (@d, @p, @l, @m, 'FUSION_RIG', @doc, @f, @dest, '1 rue du Banc|38000 GRENOBLE', 1, 0, 'EDIT_BANC', 'NORMAL', 1, 0, 0, @mail, @c, @u);
+            SELECT MAX(Id) FROM edi.Edition;
             """, ("@d", demande), ("@p", phase), ("@l", libelle), ("@m", maquette), ("@doc", document), ("@f", flux), ("@dest", destinataire),
             ("@mail", courriel), ("@c", creee), ("@u", utilisateur)), CultureInfo.InvariantCulture);
 
     /// <summary>Une colonne d'une edition (vide : NULL ; « absente » : pas de ligne).</summary>
     private static Task<string> ColonneAsync(Bases b, int id, string colonne)
-        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(255), {colonne}), '') FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id "
-                                     + "UNION ALL SELECT 'absente' WHERE NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id)", ("@id", id));
+        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(255), {colonne}), '') FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id "
+                                     + "UNION ALL SELECT 'absente' WHERE NOT EXISTS (SELECT 1 FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id)", ("@id", id));
 
     /// <summary>Le PDF (ou l'image) du document <paramref name="numero"/> de la GED, decompresse.</summary>
     private static async Task<byte[]?> FichierGedAsync(Bases b, string numero)
@@ -269,7 +244,7 @@ internal static class Banc
 
     /// <summary>Ce qu'un geste change : les editions, les supprimees, la GED et le journal des gestes.</summary>
     private static Task<string> EtatAsync(Bases b) => Valeur(b.Greffe.Connexion, """
-        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_SUPPRIMEE), ' / ',
+        SELECT CONCAT((SELECT COUNT(*) FROM jeu.DemandeEditionV2), ' / ', (SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = 'edi.Edition'), ' / ',
                       (SELECT COUNT(*) FROM v2.GED_RIG), ' / ', (SELECT STRING_AGG(CONVERT(varchar(64), HASHBYTES('SHA2_256', CONVERT(varbinary(max), GDRG_FICHIER)), 2), ',') WITHIN GROUP (ORDER BY GDRG_ID_GED_RIG) FROM v2.GED_RIG), ' / ',
                       (SELECT COUNT(*) FROM soc.Journal))
         """);
@@ -361,7 +336,7 @@ internal static class Banc
         await Executer(b.Greffe.Connexion, "INSERT INTO v2.DEMAT_CFEC (CFEC_GUID_DOCUMENT) VALUES (@g)", ("@g", Guid.Parse(docCoffre)));
         var e3 = await EditionAsync(b, "Lettre avec courriel", "E", jour.AddDays(-3), document: await RangerAsync(b, pdfE1!, "pdf"),
                                     destinataire: "Société COURRIEL", courriel: "greffe.banc@exemple.fr");
-        await Executer(b.Greffe.Connexion, "INSERT INTO v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMNED) VALUES (@id)", ("@id", e3));
+        await Executer(b.Greffe.Connexion, "INSERT INTO jeu.CourrielPrepareV2 (DMEEE_ID_DMNED) VALUES (@id)", ("@id", e3));
         var e4 = await EditionAsync(b, "Lettre à régénérer", "E", jour.AddDays(-4), document: await RangerAsync(b, pdfE1!, "pdf"),
                                     flux: await RangerAsync(b, Encoding.Latin1.GetBytes(Flux), "xml"));
         var e5 = await EditionAsync(b, "Photo du pli", "E", jour.AddDays(-5), document: await RangerAsync(b, PngRouge(), "png"), demande: DemandeImage,
@@ -463,13 +438,13 @@ internal static class Banc
         var lotE1 = await ColonneAsync(b, e1, "DMNED_LOT");
         foreach (var lot in new[] { "AMIJUD", "JUD_BANC" })
         {
-            await Executer(b.Greffe.Connexion, "UPDATE v2.DEMANDE_EDITION SET DMNED_LOT = @l WHERE DMNED_ID_DMNED = @i", ("@l", lot), ("@i", e1));
+            await Executer(b.Greffe.Connexion, "UPDATE jeu.DemandeEditionV2 SET DMNED_LOT = @l WHERE DMNED_ID_DMNED = @i", ("@l", lot), ("@i", e1));
             var (_, rLot) = await Poster(http, RoutesEditionsSuivi.Reediter, new ReeditionDocument(e1, ModesReedition.Simple, false));
             var nLot = int.Parse(rLot?.Ids.FirstOrDefault() ?? "0", CultureInfo.InvariantCulture);
             lots.Add(await ColonneAsync(b, nLot, "DMNED_LOT"));
-            await Executer(b.Greffe.Connexion, "DELETE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @i", ("@i", nLot));
+            await Executer(b.Greffe.Connexion, "DELETE FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @i", ("@i", nLot));
         }
-        await Executer(b.Greffe.Connexion, "UPDATE v2.DEMANDE_EDITION SET DMNED_LOT = NULLIF(@l, '') WHERE DMNED_ID_DMNED = @i", ("@l", lotE1), ("@i", e1));
+        await Executer(b.Greffe.Connexion, "UPDATE jeu.DemandeEditionV2 SET DMNED_LOT = NULLIF(@l, '') WHERE DMNED_ID_DMNED = @i", ("@l", lotE1), ("@i", e1));
         exiger(lots is ["", "JUD_BANC"], $"SED-003 CA03 : la réédition d'une lettre de la file Amitel perd sa file, celle d'une file du greffe la garde (« {string.Join(" », « ", lots)} »)");
         var (sSimple, rSimple) = await Poster(http, RoutesEditionsSuivi.Reediter, new ReeditionDocument(e1, ModesReedition.Simple, false));
         var n1 = int.Parse(rSimple?.Ids.FirstOrDefault() ?? "0", CultureInfo.InvariantCulture);
@@ -511,7 +486,7 @@ internal static class Banc
         var (sRemplace, rRemplace) = await Poster(http, RoutesEditionsSuivi.Reediter, new ReeditionDocument(n1, ModesReedition.Simple, true));
         var n5 = int.Parse(rRemplace?.Ids.FirstOrDefault() ?? "0", CultureInfo.InvariantCulture);
         exiger(sRemplace == HttpStatusCode.OK && rRemplace is { Avertissement: false } && await ColonneAsync(b, n1, "DMNED_ID_DMND") == "absente"
-               && await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION_SUPPRIMEE WHERE DMNES_ID_DMNED = @id", ("@id", n1)) == "1"
+               && await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = 'edi.Edition' AND IdLigne = @id", ("@id", n1)) == "1"
                && await ColonneAsync(b, n5, "DMNED_ID_DMNED_REEDITEE") == e1.ToString(CultureInfo.InvariantCulture),
             $"SED-003 CA05 : une ancienne supprimable est remplacée -- supprimée (copie dans les supprimées), la nouvelle {n5} n'est pas sa réédition (« {rRemplace?.Message} »)");
 
@@ -534,10 +509,10 @@ internal static class Banc
             "SED-003 CA06 : la liste donne le même verdict avant le geste (« Supprimer » grisé avec son motif)");
         var (sSuppr, rSuppr) = await Poster(http, RoutesEditionsSuivi.Supprimer, new DocumentSuivi(e1));
         exiger(sSuppr == HttpStatusCode.OK && await ColonneAsync(b, e1, "DMNED_ID_DMND") == "absente"
-               && await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(DMNES_AUTEUR_SUPPRESSION), '') FROM v2.DEMANDE_EDITION_SUPPRIMEE WHERE DMNES_ID_DMNED = @id", ("@id", e1)) == Agent
+               && await Valeur(b.Greffe.Connexion, "SELECT ISNULL(MAX(SupprimeePar), '') FROM soc.LigneSupprimee WHERE TableV3 = 'edi.Edition' AND IdLigne = @id", ("@id", e1)) == Agent
                && await ColonneAsync(b, n5, "DMNED_ID_DMNED_REEDITEE") == ""
                && await DernierJournalAsync(b) == $"a supprime|Documents produits|{e1}|demande",
-            $"SED-003 CA06 : la jumelle supprimable se supprime -- copiée dans v2.DEMANDE_EDITION_SUPPRIMEE à son auteur, sa réédition détachée, au journal (« {rSuppr?.Message} »)");
+            $"SED-003 CA06 : la jumelle supprimable se supprime -- copiée dans soc.LigneSupprimee à son auteur, sa réédition détachée, au journal (« {rSuppr?.Message} »)");
 
         // ---------------------------------------------------------------- SED-003 CA02 : les supprimees, sur demande.
         var (_, sansSuppr) = await Liste(http);
@@ -552,7 +527,7 @@ internal static class Banc
         var r1Id = int.Parse(rRest?.Ids.FirstOrDefault() ?? "0", CultureInfo.InvariantCulture);
         exiger(sRest == HttpStatusCode.OK && await ColonneAsync(b, r1Id, "DMNED_LIBELLE_DOCUMENT") == "Certificat du banc"
                && await ColonneAsync(b, r1Id, "DMNED_NUM_DOCUMENT_EDITION") == docE1 && await ColonneAsync(b, r1Id, "DMNED_UTILISATEUR") == Agent
-               && await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM v2.DEMANDE_EDITION_SUPPRIMEE WHERE DMNES_ID_DMNED = @id", ("@id", e1)) == "0"
+               && await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = 'edi.Edition' AND IdLigne = @id", ("@id", e1)) == "0"
                && await DernierJournalAsync(b) == $"a cree|Documents produits|{r1Id}|demande",
             $"SED-003 CA07 : l'édition supprimée revient ({r1Id}), son document et ses valeurs, sa ligne retirée des supprimées, au journal (« {rRest?.Message} »)");
         var (sDeux, rDeux) = await Poster(http, RoutesEditionsSuivi.Restaurer, new DocumentSuivi(e1));

@@ -61,9 +61,8 @@ internal static class ImprimeurGroupes
     private static async Task<Groupe?> GroupeAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT GPIMP_NUM_GROUPE, ISNULL(GPIMP_NOM_LOT, '') AS Lot, ISNULL(GPIMP_NOM_IMPRIMANTE, '') AS Imprimante,
-                   ISNULL(GPIMP_PHASE_TRAITEMENT, '') AS Phase, GPIMP_DATE_FIN
-            FROM v2.GROUPE_IMPRESSION WITH (UPDLOCK, ROWLOCK) WHERE GPIMP_NUM_GROUPE = @g
+            SELECT g.NumeroGroupe, ISNULL((SELECT l.Nom FROM edi.FileImpression AS l WHERE l.Id = g.IdFileImpression), N'') AS Lot, ISNULL(g.NomImprimante, N'') AS Imprimante, g.Etat, g.FinieLe
+            FROM edi.Impression AS g WITH (UPDLOCK, ROWLOCK) WHERE g.NumeroGroupe = @g
             """, ct, new SqlParameter("@g", numero));
         if (!await r.ReadAsync(ct)) return null;
         return new Groupe(r.GetString(0).Trim(), r.GetString(1).Trim(), r.GetString(2).Trim(), r.GetString(3).Trim().ToUpperInvariant(),
@@ -75,12 +74,12 @@ internal static class ImprimeurGroupes
     {
         var editions = new List<Edition>();
         await using var r = await geste.LireAsync("""
-            SELECT e.DMNED_ID_DMNED, ISNULL(e.DMNED_LIBELLE_DOCUMENT, '') AS Libelle, ISNULL(e.DMNED_PHASE_TRAITEMENT, '') AS Phase,
-                   CONVERT(bit, ISNULL(e.DMNED_IMPRESSION, 0)) AS Impression, e.DMNED_NOMBRE_EXEMPLAIRE AS Exemplaires,
-                   ISNULL(CONVERT(varchar(64), e.DMNED_NUM_DOCUMENT_EDITION), '') AS Document, ISNULL(e.DMNED_UTILISATEUR, '') AS Utilisateur
-            FROM v2.DEMANDE_EDITION AS e WITH (UPDLOCK, ROWLOCK)
-            WHERE e.DMNED_NUM_GROUPE = @g
-            ORDER BY e.DMNED_NUM_ORDRE_GROUPE, e.DMNED_ID_DMNED
+            SELECT e.Id, ISNULL(e.LibelleDocument, '') AS Libelle, ISNULL(e.Etat, '') AS Phase,
+                   CONVERT(bit, ISNULL(e.EstImprimee, 0)) AS Impression, e.NombreExemplaires AS Exemplaires,
+                   ISNULL(CONVERT(varchar(64), e.NumeroDocument), '') AS Document, ISNULL(e.CreePar, '') AS Utilisateur
+            FROM edi.Edition AS e WITH (UPDLOCK, ROWLOCK)
+            WHERE e.NumeroGroupe = @g
+            ORDER BY e.OrdreGroupe, e.Id
             """, ct, new SqlParameter("@g", groupe));
         while (await r.ReadAsync(ct))
         {
@@ -110,7 +109,7 @@ internal static class ImprimeurGroupes
 
         async Task<Envoi> EchecAsync(string motif)
         {
-            await geste.EcrireAsync("UPDATE v2.GROUPE_IMPRESSION SET GPIMP_PHASE_TRAITEMENT = @p WHERE GPIMP_NUM_GROUPE = @g", ct,
+            await geste.EcrireAsync("UPDATE edi.Impression SET Etat = @p WHERE NumeroGroupe = @g", ct,
                 new SqlParameter("@p", PhasesImpression.Erreur), new SqlParameter("@g", numero));
             var travail = await TravailAsync(geste, codeGreffe, groupe, titre, physique.Length > 0 ? physique : logique, utilisateur, Echouee,
                                              editions.Count, 0, 0, motif, null, editions, ct);
@@ -170,13 +169,13 @@ internal static class ImprimeurGroupes
 
         foreach (var (e, _) in pdfs)
         {
-            await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = @p WHERE DMNED_ID_DMNED = @id", ct,
+            await geste.EcrireAsync("UPDATE edi.Edition SET Etat = @p WHERE Id = @id", ct,
                 new SqlParameter("@p", PhasesImpression.Emis), new SqlParameter("@id", e.Id));
             traces.Add(new TraceGeste("demande", Borne($"l'édition « {e.Libelle} » du {titre.ToLowerInvariant()}", 120), e.Id.ToString(CultureInfo.InvariantCulture),
                                       "a modifie", new { Phase = e.Phase }, new { Phase = PhasesImpression.Emis, Travail = travailOk }));
         }
         await geste.EcrireAsync("""
-            UPDATE v2.GROUPE_IMPRESSION SET GPIMP_PHASE_TRAITEMENT = @p, GPIMP_DATE_FIN = COALESCE(GPIMP_DATE_FIN, @fin) WHERE GPIMP_NUM_GROUPE = @g
+            UPDATE edi.Impression SET Etat = @p, FinieLe = COALESCE(FinieLe, @fin) WHERE NumeroGroupe = @g
             """, ct, new SqlParameter("@p", PhasesImpression.Emis), new SqlParameter("@fin", geste.Maintenant), new SqlParameter("@g", numero));
         traces.Add(TraceGroupe(groupe, titre, PhasesImpression.Emis, travailOk, null));
         return new Envoi(true, retenue, logique, physique, null, sortie, pdfs.Count, pages, travailOk, traces, produites);

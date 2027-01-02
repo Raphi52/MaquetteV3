@@ -22,7 +22,7 @@ controle: SELECT COUNT(*) FROM soc.FileTraitement AS t INNER JOIN fac.Facture AS
 # L'en-tête, l'arrivée, le client de la demande et l'édition sont ceux de la facture annulée (FrmGestionGene.frm m_CreerAvoir, ModGeneral.bas
 # m_CreerLigneEdition ; AvoirV2.cs) : ni l'adresse du client aujourd'hui, ni une seconde ligne d'édition sur la facture.
 controle: SELECT CONCAT(f.LigneAdresse, '|', f.ReferenceClient, '|', CASE WHEN d.IdArrivee = o.IdArrivee THEN 'meme arrivee' ELSE 'autre arrivee' END, '|', (SELECT COUNT(*) FROM jeu.DemandeurV2 AS x WHERE x.X_EXPRM_ID_DMND = d.Id AND x.X_EXPRM_ID_CLIEN = 2260201)) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande INNER JOIN rcs.DemandeLiee AS o ON o.NumeroDemande = 'D22GC0007' WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' => TSA 35562|2025OP08045|meme arrivee|1
-controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_DESTINATION_PHYSIQUE, ' ', l.LGEDT_ID_INFDS, ' ', d.CodeFonction), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM v2.LIGNE_EDITION AS l INNER JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' OR d.NumeroDemande = 'D22GC0007' => FACT_3_IMP Brouillon 2260701 XGC22 / FACT_3_IMP Brouillon 2260701 AVOIR
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_DESTINATION_PHYSIQUE, ' ', l.LGEDT_ID_INFDS, ' ', d.CodeFonction), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM jeu.LigneEditionV2 AS l INNER JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.Nom = 'Avoir de la facture N° 26-GC22-06' OR d.NumeroDemande = 'D22GC0007' => FACT_3_IMP Brouillon 2260701 XGC22 / FACT_3_IMP Brouillon 2260701 AVOIR
 ---
 # 48. Encore : le reste à annuler est nul (:3270-3299, « Facture deja entierement annulee »). Jumeau accepté : bloc 47.
 geste: Agir Faire un avoir total
@@ -49,7 +49,7 @@ contient: de 8,53 € (demande
 controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', CAST(f.MontantTtc AS money), '|', f.ReferenceClient) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => FACT|V|2260307|8.53|Refact de la facture N° 26-GC22-06
 controle: SELECT MAX(CAST(EstFacturee AS int)) FROM rcs.DemandeLiee WHERE Nom = 'Refact de la facture N° 26-GC22-06' => 0
 # L'édition de la refacturation (LOT2_FACTURE, PROC_FACTURE.cs:463-516), gardée sans impression au choix de l'agent ; le bloc 71 est imprimé. Lot 24 du plan-30d57fd7.
-controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_GENERATION, '|', CAST(e.DMNED_IMPRESSION AS int), '|', CAST(e.DMNED_READ_ONLY AS int), '|', e.DMNED_DESIGNATION_DESTINATAIRE) FROM v2.DEMANDE_EDITION AS e INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => FACTURE|Facture à numéroter|Facture|RIG_LOT_UN|0|1|GCOM ALPHA Anne
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_GENERATION, '|', CAST(e.DMNED_IMPRESSION AS int), '|', CAST(e.DMNED_READ_ONLY AS int), '|', e.DMNED_DESIGNATION_DESTINATAIRE) FROM jeu.DemandeEditionV2 AS e INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => FACTURE|Facture à numéroter|Facture|RIG_LOT_UN|0|1|GCOM ALPHA Anne
 controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', CAST(a.MontantTtc AS money)), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a INNER JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Nom = 'Refact de la facture N° 26-GC22-06' => 26-2 2 2.47 / 26-50 1 6.06
 ---
 # 51. Une seconde refacturation (:4841-4848). Jumeau accepté : bloc 50.
@@ -190,14 +190,14 @@ geste: Agir Éditer un duplicata
 ids: FACT26-GC22-07
 resultat: fait
 message: Duplicata de la facture n° 26-GC22-07 : sa ligne d'édition FACT_3_IMP (demande D22GC0009) est prête en « Proximité », à réimprimer depuis le tableau des éditions de la demande.
-controle: SELECT CONCAT(l.LGEDT_TRANSMISSION, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_NOMBRE, '|', l.LGEDT_ETAT, '|', CAST(l.LGEDT_RECTO_VERSO AS int), '|', i.INFDS_NOM_DESTINATAIRE, '|', i.INFDS_BLOC_ADRESSE, '|', i.INFDS_TRANSMISSION, '|', i.INFDS_ID_CLIEN) FROM v2.LIGNE_EDITION AS l INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = 2260409 AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => IMP|Proximité|1|1|1|1|GCOM ALPHA Anne|GCOM ALPHA Anne|12 rue des Encaissements|Bâtiment B|38000 GRENOBLE|IMP|2260201
+controle: SELECT CONCAT(l.LGEDT_TRANSMISSION, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_NOMBRE, '|', l.LGEDT_ETAT, '|', CAST(l.LGEDT_RECTO_VERSO AS int), '|', i.INFDS_NOM_DESTINATAIRE, '|', i.INFDS_BLOC_ADRESSE, '|', i.INFDS_TRANSMISSION, '|', i.INFDS_ID_CLIEN) FROM jeu.LigneEditionV2 AS l INNER JOIN jeu.InfoDestinataireV2 AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = 2260409 AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => IMP|Proximité|1|1|1|1|GCOM ALPHA Anne|GCOM ALPHA Anne|12 rue des Encaissements|Bâtiment B|38000 GRENOBLE|IMP|2260201
 ---
 # 68. Encore : la ligne existe déjà en « Proximité » (ModGeneral.bas:2299-2302), rien n'est réécrit -- une seule ligne. Jumeau : bloc 67.
 geste: Agir Éditer un duplicata
 ids: FACT26-GC22-07
 resultat: fait
 contient: Duplicata de la facture n° 26-GC22-07
-controle: SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = 2260409 AND LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => 1
+controle: SELECT COUNT(*) FROM jeu.LigneEditionV2 WHERE LGEDT_ID_DMND = 2260409 AND LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => 1
 ---
 # 69. « Nouvelle facture » sans article (l'éditeur s'ouvre vide). Jumeau accepté : bloc 71.
 geste: Agir Nouvelle facture
@@ -228,7 +228,7 @@ contient: , 1 article).
 controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.IdAffaire, '|', d.IdArrivee, '|', f.IdClient, '|', (SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ', CAST(a.PrixUnitaire AS money), ' ', a.IdClient), ' / ') FROM fac.LigneFacture AS a WHERE a.NumeroDemande = d.NumeroDemande AND a.NumeroFacture = f.NumeroFacture)) FROM rcs.DemandeLiee AS d INNER JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.Nom = 'GCOM ALPHA' AND d.IdAffaire = 2260308 => FACT|V|2260308|2260905|2260201|26-2 2 1.03 2260201
 # La demande d'une facture faite dans l'éditeur n'est pas marquée « facturée » par le moteur (EstFacturee 0 : D2632700090, D2632600005 de RIG_DEV).
 controle: SELECT CONCAT(COUNT(*), '|', MAX(CAST(EstFacturee AS int))) FROM rcs.DemandeLiee WHERE Nom = 'GCOM ALPHA' AND IdAffaire = 2260308 => 1|0
-controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_GENERATION, '|', CAST(e.DMNED_IMPRESSION AS int), '|', CAST(e.DMNED_READ_ONLY AS int), '|', e.DMNED_DESIGNATION_DESTINATAIRE) FROM v2.DEMANDE_EDITION AS e INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'GCOM ALPHA' AND d.IdAffaire = 2260308 => FACTURE|Facture à numéroter|Facture|RIG_LOT_UN|1|1|GCOM ALPHA Anne
+controle: SELECT CONCAT(e.DMNED_CODE_ENTITE_SOURCE, '|', e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_GENERATION, '|', CAST(e.DMNED_IMPRESSION AS int), '|', CAST(e.DMNED_READ_ONLY AS int), '|', e.DMNED_DESIGNATION_DESTINATAIRE) FROM jeu.DemandeEditionV2 AS e INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND WHERE d.Nom = 'GCOM ALPHA' AND d.IdAffaire = 2260308 => FACTURE|Facture à numéroter|Facture|RIG_LOT_UN|1|1|GCOM ALPHA Anne
 ---
 # 72. « Modifier la tarification » vise une tarification (MnuModiTarif, nœud TARI). Jumeau accepté : bloc 75.
 geste: Agir Modifier la tarification

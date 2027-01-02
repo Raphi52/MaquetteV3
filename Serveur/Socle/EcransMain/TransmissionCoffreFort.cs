@@ -48,8 +48,8 @@ public static class TransmissionCoffreFort
         SELECT 'DECISION_JUDICIAIRE', j.Id, t.DestinatairesCoffre, ISNULL(i.NumeroRole, ''), ISNULL(i.NomCourant, ''), t.Code, x.Document, ISNULL(j.DateDecision, j.DatePrevue),
                ISNULL(TRY_CONVERT(int, j.EtatRedaction), 0), t.Libelle, i.IdProcedure, i.IdPrevention, t.NaturePieceCoffre
         FROM pcol.Decision AS j JOIN pcol.TypeDecision AS t ON t.Code = j.TypeDecision LEFT JOIN pcol.Instance AS i ON i.Id = j.IdInstance
-        OUTER APPLY (SELECT TOP (1) TRY_CONVERT(uniqueidentifier, CONVERT(varchar(40), DMNED_NUM_DOCUMENT_EDITION)) AS Document FROM v2.DEMANDE_EDITION
-                     WHERE DMNED_VALEUR_ID_SOURCE = CONVERT(varchar(40), j.Id) AND DMNED_CODE_ENTITE_SOURCE IN ('reda_deci_jud', 'DECISION_JUD') AND DMNED_TYPE_DOCUMENT = 'JGTC' ORDER BY DMNED_ID_DMNED DESC) AS x
+        OUTER APPLY (SELECT TOP (1) TRY_CONVERT(uniqueidentifier, CONVERT(varchar(40), NumeroDocument)) AS Document FROM edi.Edition
+                     WHERE ValeurSource = CONVERT(varchar(40), j.Id) AND EntiteSource IN ('reda_deci_jud', 'DECISION_JUD') AND TypeDocument = 'JGTC' ORDER BY Id DESC) AS x
         WHERE t.DestinatairesCoffre IS NOT NULL AND 
         """;
 

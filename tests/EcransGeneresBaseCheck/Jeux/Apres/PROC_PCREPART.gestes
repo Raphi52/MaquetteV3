@@ -6,4 +6,4 @@ valeur: Journal = oui
 resultat: fait
 contient: Ventilation du coût des PC actives au
 contient: placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'PCREPART' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_PCRepart.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%1 as chkHuis, 1 as chkJour%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'PCREPART' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_PCRepart.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%1 as chkHuis, 1 as chkJour%' => 1

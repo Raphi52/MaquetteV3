@@ -1361,7 +1361,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
     internal static readonly (string Table, string Colonne)[] Utilisations =
     [
         ("rcs.Demande", "IdClient"), ("fac.LigneFacture", "IdClient"), ("fac.Ventilation", "IdClient"),
-        ("fac.EncaissementRejete", "IdClient"), ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("rcs.Demande", "IdClientExpedition"),
+        ("fac.EncaissementRejete", "IdClient"), ("edi.DestinataireEdition", "IdClient"), ("rcs.Demande", "IdClientExpedition"),
         ("rcs.Affaire", "IdClient"),
     ];
 
@@ -1400,7 +1400,7 @@ internal sealed class LecteurStatistiquesClientsDivers : IRechercheEcran
         var avecTypeVoie = await ColonneAsync(cn, "ref.TypeVoie", "Libelle", ct);
         var typeVoie = avecTypeVoie ? "tv.Libelle" : "a.TypeVoie";
         var jointureVoie = avecTypeVoie
-            ? "OUTER APPLY (SELECT TOP (1) t.Libelle AS Libelle FROM ref.TypeVoie AS t WHERE t.Code = a.TypeVoie) AS tv" : "";
+            ? "OUTER APPLY (SELECT TOP (1) t.Libelle FROM ref.TypeVoie AS t WHERE t.Code = a.TypeVoie) AS tv" : "";
         static string N(string x) => $"REPLACE(REPLACE(REPLACE(REPLACE(LTRIM(RTRIM(ISNULL({x}, ''))) COLLATE SQL_Latin1_General_CP1_CI_AI, '-', ''), ' ', ''), '.', ''), ',', '')";
         return await LectureEcran.LireAsync(cn, $"""
             SELECT TOP (@plafond) COUNT(*) AS Nb, MIN(c.Nom) AS Nom, MIN(ISNULL(c.Prenom, '')) AS Prenom, MIN(ISNULL(c.Civilite, '')) AS Civilite,

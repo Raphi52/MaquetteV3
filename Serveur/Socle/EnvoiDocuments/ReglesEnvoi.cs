@@ -14,9 +14,8 @@ internal static class ReglesEnvoi
     /// <summary>Pourquoi « Envoyer par courriel » ne se fait pas ; null : il se fait. Un document deja parti se renvoie (une nouvelle ligne, comme
     /// « Renvoyer par mail » des demandes de RIG v2, OPE_RESULTATS.tsmiRenvoyerMail_Click) ; un courriel en file part maintenant ; un courriel en
     /// erreur se relance (son geste a lui).</summary>
-    internal static string? MotifNonEnvoyable(EditionCourriel e, LigneCourriel? l, bool filePresente)
+    internal static string? MotifNonEnvoyable(EditionCourriel e, LigneCourriel? l)
     {
-        if (!filePresente) return MessagesEnvoiDocuments.SansFile;
         if (e.Document is null) return MessagesEnvoiDocuments.NonProduit(e.Libelle);
         if (l?.Etat == EtatsCourrielDocument.Erreur) return MessagesEnvoiDocuments.EnErreur(e.Libelle);
         if (l?.Etat == EtatsCourrielDocument.AEnvoyer) return null;
@@ -35,12 +34,11 @@ internal static class ReglesEnvoi
 
     /// <summary>Pourquoi « Annuler l'envoi » ne se fait pas (DemandeEditionEmail.IsEnvoiAnnulable, :386-388 : ni parti ni deja annule) ; null : il
     /// se fait.</summary>
-    internal static string? MotifNonAnnulable(LigneCourriel? l, bool colonneAnnulation)
+    internal static string? MotifNonAnnulable(LigneCourriel? l)
     {
         if (l is null) return MessagesEnvoiDocuments.AucunCourriel;
         if (l.Annulee is not null) return MessagesEnvoiDocuments.DejaAnnule;
-        if (l.Envoyee is not null) return MessagesEnvoiDocuments.DejaParti;
-        return colonneAnnulation ? null : MessagesEnvoiDocuments.SansAnnulation;
+        return l.Envoyee is not null ? MessagesEnvoiDocuments.DejaParti : null;
     }
 
     /// <summary>La phase d'une edition sortie de l'erreur (OPE_POOL._RetirerPhaseErreur, :944-952) : EZ -> E, PZ -> P, une autre « …Z » sans son Z ;
@@ -102,10 +100,8 @@ internal static class CourrielsDesDocuments
     {
         var resultat = new Dictionary<int, CourrielDuDocument>();
         if (ids.Count == 0) return resultat;
-        var c = await FileCourriels.ColonnesAsync(cn, null, FileCourriels.Table, ct);
-        var presente = FileCourriels.Presente(c);
         var editions = await FileCourriels.EditionsAsync(cn, null, ids, ct);
-        var dernieres = await FileCourriels.DernieresAsync(cn, null, c, ids, ct);
+        var dernieres = await FileCourriels.DernieresAsync(cn, null, ids, ct);
         foreach (var (id, e) in editions)
         {
             var l = dernieres.GetValueOrDefault(id);
@@ -119,8 +115,7 @@ internal static class CourrielsDesDocuments
                 _ => "",
             };
             resultat[id] = new CourrielDuDocument(etat, libelle, l?.Erreur, l?.Envoyee, l?.A ?? e.Adresse,
-                ReglesEnvoi.MotifNonEnvoyable(e, l, presente), ReglesEnvoi.MotifNonRelancable(e, l),
-                ReglesEnvoi.MotifNonAnnulable(l, c.Contains("DMEEE_DATE_ANNULATION")));
+                ReglesEnvoi.MotifNonEnvoyable(e, l), ReglesEnvoi.MotifNonRelancable(e, l), ReglesEnvoi.MotifNonAnnulable(l));
         }
         return resultat;
     }

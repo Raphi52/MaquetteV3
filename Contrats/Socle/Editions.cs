@@ -9,7 +9,7 @@ namespace RigV3.Contrats.Socle;
 public static class RoutesEditions
 {
     /// <summary>
-    /// POST, corps <see cref="DemandeProduction"/> : PRODUIRE le document de chaque edition demandee (v2.DEMANDE_EDITION) depuis la maquette
+    /// POST, corps <see cref="DemandeProduction"/> : PRODUIRE le document de chaque edition demandee (edi.Edition) depuis la maquette
     /// Word du greffe et les donnees de l'edition -- son flux, ou celui que la V3 compose pour son entite source -- puis le ranger dans
     /// GED_RIG (DMNED_NUM_DOCUMENT_EDITION) en PDF. Rend un ResultatGeste (Contrats/EcransGeneres/GesteEcran.cs) : 200 Fait des qu'un document
     /// est produit, Editions = les documents produits (Produite, IdEdition : RoutesEcransGeneres.DocumentEdition les ouvre), Erreurs = une

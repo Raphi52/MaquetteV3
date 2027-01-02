@@ -76,8 +76,8 @@ public static class EtatsCommande
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT DMNED_ID_DMNED, ISNULL(DMNED_CODE_MAQUETTE, '') FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND DMNED_NUM_DOCUMENT_EDITION IS NULL AND DMNED_TYPE_GENERATION = '{TypeGeneration}'
+            SELECT Id, ISNULL(CodeMaquette, '') FROM edi.Edition
+            WHERE Id IN ({string.Join(", ", marques)}) AND NumeroDocument IS NULL AND TypeGeneration = '{TypeGeneration}'
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);

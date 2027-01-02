@@ -174,14 +174,14 @@ public static partial class RetoursLrar
     {
         await using var cmd = new SqlCommand("""
             DECLARE @groupe varchar(40) = (
-                SELECT TOP (1) GPIMP_NUM_GROUPE FROM v2.GROUPE_IMPRESSION
-                WHERE GPIMP_PHASE_TRAITEMENT='I' AND GPIMP_DATE_FIN IS NULL AND GPIMP_NOM_LOT=(
-                    SELECT TOP (1) DMNED_LOT FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_LRAR=@n ORDER BY DMNED_ID_DMNED)
-                ORDER BY GPIMP_DATE_DEBUT DESC);
+                SELECT TOP (1) g.NumeroGroupe FROM edi.Impression AS g JOIN edi.FileImpression AS l ON l.Id=g.IdFileImpression
+                WHERE g.Etat=N'I' AND g.FinieLe IS NULL AND l.Genre=N'Lot' AND l.Nom=(
+                    SELECT TOP (1) NomFile FROM edi.Edition WHERE NumeroRecommande=@n ORDER BY Id)
+                ORDER BY g.DebuteeLe DESC);
             DECLARE @editions nvarchar(max) = (
-                SELECT DMNED_ID_DMNED AS SourceId, DMNED_MODE_ENVOI AS ModeEnvoi,
-                    COALESCE(@groupe,DMNED_NUM_GROUPE) AS Groupe, DMNED_ID_DSRCS AS Dossier, 'P' AS Phase
-                FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_LRAR=@n ORDER BY DMNED_ID_DMNED FOR JSON PATH, INCLUDE_NULL_VALUES);
+                SELECT Id AS SourceId, ModeEnvoi,
+                    COALESCE(@groupe,NumeroGroupe) AS Groupe, CAST(NULL AS int) AS Dossier, 'P' AS Phase
+                FROM edi.Edition WHERE NumeroRecommande=@n ORDER BY Id FOR JSON PATH, INCLUDE_NULL_VALUES);
             INSERT edi.DemandeLrar (IdEnveloppe,Nature,CodeGreffe,Numero,DateStatut,IdDiligence,Editions)
             SELECT @id,'Renvoi',@g,@n,@date,@d,@editions WHERE @editions <> '[]' AND NOT EXISTS (
                 SELECT 1 FROM edi.DemandeLrar WITH (UPDLOCK,HOLDLOCK) WHERE IdEnveloppe=@id AND Nature='Renvoi')

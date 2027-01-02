@@ -371,7 +371,7 @@ internal static class RegularisationInjonctionV2
         {
             if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, p.TypeDecision!, decision.NumeroSource, ct) is { } edition)
             {
-                if (p.File.Length > 0) edition.Colonnes["DMNED_LOT"] = p.File;
+                if (p.File.Length > 0) edition.Colonnes["NomFile"] = p.File;
                 await EditionsEvenementV2.DeposerAsync(geste, idDemande, edition, ct);
                 editions.Add(edition.Libelle);
             }
@@ -384,7 +384,7 @@ internal static class RegularisationInjonctionV2
             if (calcul.NonRepris is { } nonRepris) return new Retrait(parties, editions, traces, nombreArticles, nonRepris);
             foreach (var e in calcul.Editions)
             {
-                if (p.File.Length > 0) e.Colonnes["DMNED_LOT"] = p.File;
+                if (p.File.Length > 0) e.Colonnes["NomFile"] = p.File;
                 await EditionsEvenementV2.DeposerAsync(geste, idDemande, e, ct);
                 editions.Add(e.Libelle);
             }

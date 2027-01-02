@@ -124,12 +124,12 @@ internal static class EditionsLegalesV2
             var papier = lettre == 'L' || !imprimee ? "NORMAL" : reglages.GetValueOrDefault(s.Reglage) is { Length: > 0 } p ? p : "NORMAL";
             await EcrireAsync(qui, $"{d.Role} {s.Nom}", s.CleReda, imprimee, new Dictionary<string, object?>
             {
-                ["DMNED_TYPE_DOCUMENT"] = s.TypeDocument, ["DMNED_READ_ONLY"] = lettre != 'L', ["DMNED_TYPE_PAPIER"] = papier,
-                ["DMNED_TYPE_GENERATION"] = lettre == 'L' ? "REDA_LETTRE" : "REDA_EDITION",
-                ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)(lettre == 'L' && int.TryParse(reglages.GetValueOrDefault("REDA_NB_LETTRE_ENVOI"), out var nb) ? nb : exemplaires),
-                ["DMNED_RECTO_VERSO"] = papier == "SECURISE" || reglages.GetValueOrDefault("REDA_RECTO_VERSO") == "1",
-                ["DMNED_AGRAFAGE"] = reglages.GetValueOrDefault("REDA_AGRAFAGE") == "1", ["DMNED_IMPRIMANTE"] = minute.Imprimante,
-                ["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = d.NatureTribunalDigital,
+                ["TypeDocument"] = s.TypeDocument, ["EstLectureSeule"] = lettre != 'L', ["TypePapier"] = papier,
+                ["TypeGeneration"] = lettre == 'L' ? "REDA_LETTRE" : "REDA_EDITION",
+                ["NombreExemplaires"] = (short)(lettre == 'L' && int.TryParse(reglages.GetValueOrDefault("REDA_NB_LETTRE_ENVOI"), out var nb) ? nb : exemplaires),
+                ["EstRectoVerso"] = papier == "SECURISE" || reglages.GetValueOrDefault("REDA_RECTO_VERSO") == "1",
+                ["EstAgrafee"] = reglages.GetValueOrDefault("REDA_AGRAFAGE") == "1", ["NomImprimante"] = minute.Imprimante,
+                ["NatureTribunalDigital"] = d.NatureTribunalDigital,
             }, !auCoffre ? null : choix?.Lettre == 'G' ? CoffreDeLaGrosse : d.TypeCoffre, auCoffre);
             bilan += new Bilan(1, imprimee ? 1 : 0, auCoffre ? 1 : 0);
         }
@@ -143,10 +143,10 @@ internal static class EditionsLegalesV2
             e.Parametres["CODE_ENTITE_SOURCE"] = "DECISION_JUD";
             e.Parametres["VALEUR_ENTITE_SOURCE"] = idDecision.ToString(CultureInfo.InvariantCulture);
             foreach (var (colonne, valeur) in colonnes) e.Colonnes[colonne] = valeur;
-            if (!imprimee) e.Colonnes["DMNED_TYPE_PAPIER"] = "NORMAL";
-            e.Colonnes["DMNED_CODE_CFECP"] = typeCoffre;
-            e.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
-            e.Colonnes["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES {(typeCoffre == CoffreDeLaGrosse ? AjouteParLAgent : "")}LISTE_ENTITE_DESTINATION=\"\" NE_PAS_GENERER=\"0\" NUM_DEMANDE=\"{numeroDemande}\" REDA_KEY=\"{cle}\" />";
+            if (!imprimee) e.Colonnes["TypePapier"] = "NORMAL";
+            e.Colonnes["CodePieceCoffre"] = typeCoffre;
+            e.Colonnes["EstGroupeeAutomatiquement"] = true;
+            e.Colonnes["Parametres"] = $"<PARAMETRES {(typeCoffre == CoffreDeLaGrosse ? AjouteParLAgent : "")}LISTE_ENTITE_DESTINATION=\"\" NE_PAS_GENERER=\"0\" NUM_DEMANDE=\"{numeroDemande}\" REDA_KEY=\"{cle}\" />";
             await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, $"{d.Role} {d.Repertoire}".Trim(), e, ct);
         }
     }
@@ -160,32 +160,32 @@ internal static class EditionsLegalesV2
     /// </summary>
     private static async Task AccorderAsync(GesteEnCours geste, int idDemande, bool coffre, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        // Une edition de la demande au meme destinataire que la ligne ecrite (le socle n'ecrit que « v2.DEMANDE_EDITION » nommee, sans alias).
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
+        // Une edition de la demande au meme destinataire que la ligne ecrite (le socle n'ecrit que « edi.Edition » nommee, sans alias).
         static string Autre(string sorte) => $"""
-            FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = @d AND {sorte}
-              AND x.DMNED_CODE_ENTITE_DESTINATAIRE = v2.DEMANDE_EDITION.DMNED_CODE_ENTITE_DESTINATAIRE AND x.DMNED_VALEUR_ID_DESTINATAIRE = v2.DEMANDE_EDITION.DMNED_VALEUR_ID_DESTINATAIRE
+            FROM edi.Edition AS x WHERE x.IdDemande = @d AND {sorte}
+              AND x.EntiteDestinataire = edi.Edition.EntiteDestinataire AND x.ValeurDestinataire = edi.Edition.ValeurDestinataire
             """;
-        const string legale = "x.DMNED_TYPE_DOCUMENT LIKE 'JGT[GCEL]'", evenement = "ISNULL(x.DMNED_TYPE_DOCUMENT, '') NOT LIKE 'JGT_'";
-        var modes = colonnes.Contains("DMNED_MODE_ENVOI") ? await EditionsEvenementV2.ModeEnvoiAsync(geste, false, null, true, false, ct) : null;
+        const string legale = "x.TypeDocument LIKE 'JGT[GCEL]'", evenement = "ISNULL(x.TypeDocument, '') NOT LIKE 'JGT_'";
+        var modes = colonnes.Contains("ModeEnvoi") ? await EditionsEvenementV2.ModeEnvoiAsync(geste, false, null, true, false, ct) : null;
         SqlParameter Demande() => new("@d", idDemande);
-        if (coffre && new[] { "DMNED_NOM_COFFRE_FORT", "DMNED_CODE_CFECP", "DMNED_ENVOI_AU_COFFRE" }.All(colonnes.Contains))
+        if (coffre && new[] { "NomCoffre", "CodePieceCoffre", "EstEnvoyeeAuCoffre" }.All(colonnes.Contains))
             await geste.EcrireAsync($"""
-                UPDATE v2.DEMANDE_EDITION SET DMNED_ENVOI_AU_COFFRE = 1, DMNED_IMPRESSION = 0{(modes is null ? "" : ", DMNED_MODE_ENVOI = @mode")},
-                       DMNED_CODE_CFECP = ISNULL(DMNED_CODE_CFECP, (SELECT TOP (1) x.DMNED_CODE_CFECP {Autre(legale)} AND x.DMNED_ENVOI_AU_COFFRE = 1))
-                WHERE DMNED_ID_DMND = @d AND ISNULL(DMNED_TYPE_DOCUMENT, '') NOT LIKE 'JGT_' AND NULLIF(DMNED_NOM_COFFRE_FORT, '') IS NOT NULL
-                  AND EXISTS (SELECT 1 {Autre(legale)} AND x.DMNED_ENVOI_AU_COFFRE = 1)
+                UPDATE edi.Edition SET EstEnvoyeeAuCoffre = 1, EstImprimee = 0{(modes is null ? "" : ", ModeEnvoi = @mode")},
+                       CodePieceCoffre = ISNULL(CodePieceCoffre, (SELECT TOP (1) x.CodePieceCoffre {Autre(legale)} AND x.EstEnvoyeeAuCoffre = 1))
+                WHERE IdDemande = @d AND ISNULL(TypeDocument, '') NOT LIKE 'JGT_' AND NULLIF(NomCoffre, '') IS NOT NULL
+                  AND EXISTS (SELECT 1 {Autre(legale)} AND x.EstEnvoyeeAuCoffre = 1)
                 """, ct, [Demande(), .. modes is null ? Array.Empty<SqlParameter>() : [new SqlParameter("@mode", modes)]]);
         await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE_EDITION SET DMNED_ENVOI_PAR_MAIL = 1, DMNED_IMPRESSION = (SELECT TOP (1) x.DMNED_IMPRESSION {Autre(evenement)} AND x.DMNED_ENVOI_PAR_MAIL = 1)
-                   {(colonnes.Contains("DMNED_EMAIL_TYPE") ? $", DMNED_EMAIL_TYPE = (SELECT TOP (1) x.DMNED_EMAIL_TYPE {Autre(evenement)} AND x.DMNED_ENVOI_PAR_MAIL = 1)" : "")}
-            WHERE DMNED_ID_DMND = @d AND DMNED_TYPE_DOCUMENT LIKE 'JGT[GCE]' AND EXISTS (SELECT 1 {Autre(evenement)} AND x.DMNED_ENVOI_PAR_MAIL = 1)
+            UPDATE edi.Edition SET EstEnvoyeeParCourriel = 1, EstImprimee = (SELECT TOP (1) x.EstImprimee {Autre(evenement)} AND x.EstEnvoyeeParCourriel = 1)
+                   {(colonnes.Contains("TypeCourriel") ? $", TypeCourriel = (SELECT TOP (1) x.TypeCourriel {Autre(evenement)} AND x.EstEnvoyeeParCourriel = 1)" : "")}
+            WHERE IdDemande = @d AND TypeDocument LIKE 'JGT[GCE]' AND EXISTS (SELECT 1 {Autre(evenement)} AND x.EstEnvoyeeParCourriel = 1)
             """, ct, Demande());
         await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0{(modes is null ? "" : ", DMNED_MODE_ENVOI = 0")}
-            WHERE DMNED_ID_DMND = @d AND DMNED_TYPE_DOCUMENT = 'JGTL' AND EXISTS (SELECT 1 {Autre(evenement)})
+            UPDATE edi.Edition SET EstImprimee = 0{(modes is null ? "" : ", ModeEnvoi = 0")}
+            WHERE IdDemande = @d AND TypeDocument = 'JGTL' AND EXISTS (SELECT 1 {Autre(evenement)})
             """, ct, Demande());
-        await geste.EcrireAsync($"DELETE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_TYPE_DOCUMENT = 'JGTL' AND EXISTS (SELECT 1 {Autre("x.DMNED_TYPE_DOCUMENT = 'NOTIF'")})", ct, Demande());
+        await geste.EcrireAsync($"DELETE FROM edi.Edition WHERE IdDemande = @d AND TypeDocument = 'JGTL' AND EXISTS (SELECT 1 {Autre("x.TypeDocument = 'NOTIF'")})", ct, Demande());
     }
 
     /// <summary>_NbDestiDecisionSupp (DocumentREDA.cs:1209-1236) : « 1;DIR;PROC » = une edition du greffe, et le dirigeant et le procureur ; « 1+DEM » ajoute au nombre un

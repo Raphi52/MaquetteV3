@@ -159,10 +159,10 @@ internal static class LectureExtraitKbis
         """;
 
     private const string RequeteGreffe = """
-        SELECT g.Code AS Greffe, g.CodeInfogreffe AS CodeGreffe, g.NomGreffe AS NomGreffe, g.Ville AS VilleGreffe,
-               g.NumeroVoie AS NumeroVoie, g.ComplementNumero AS ComplementNumero, tv.Libelle AS Voie,
-               g.NomVoie AS NomVoie, g.BoitePostale AS BoitePostale, g.SuiteAdresse AS SuiteAdresse,
-               g.CodePostal AS CodePostal, g.LocalitePostale AS Localite, g.Cedex AS Cedex,
+        SELECT g.Code AS Greffe, g.CodeInfogreffe AS CodeGreffe, g.NomGreffe, g.Ville AS VilleGreffe,
+               g.NumeroVoie, g.ComplementNumero, tv.Libelle AS Voie,
+               g.NomVoie, g.BoitePostale, g.SuiteAdresse,
+               g.CodePostal, g.LocalitePostale AS Localite, g.Cedex,
                (SELECT TOP (1) i.CodeGreffePourAdresse FROM ref.InformationGreffe AS i) AS Ressort
         FROM ref.Greffe AS g
         LEFT JOIN ref.TypeVoie AS tv ON tv.Code = g.TypeVoie
@@ -219,10 +219,10 @@ internal static class LectureExtraitKbis
         """;
 
     private static readonly string RequeteEtablissements = $"""
-        SELECT et.Id AS Id, et.TypeAdresse AS TypeAdresse, et.Ordre AS Ordre, et.EstSupprime AS Supprime, et.NumeroInfogreffe,
-               et.IdAdresse AS IdAdresse, et.DateDebut AS Debut, et.NomCommercial AS NomCommercial, et.Enseigne AS Enseigne,
+        SELECT et.Id, et.TypeAdresse, et.Ordre, et.EstSupprime AS Supprime, et.NumeroInfogreffe,
+               et.IdAdresse, et.DateDebut AS Debut, et.NomCommercial, et.Enseigne,
                et.StatutLocal, et.Domiciliataire, et.SirenDomiciliataire, gd.CodeInfogreffe AS CodeGreffeDomiciliation, gd.Ville AS VilleDomiciliation,
-               et.TexteOrigine AS TexteOrigine, et.TexteExploitation AS TexteExploitation, {Import.Etablissements.MutationDe("et")} AS IdMutation, {Import.Etablissements.LocationDe("et")} AS IdLocation,
+               et.TexteOrigine, et.TexteExploitation, {Import.Etablissements.MutationDe("et")} AS IdMutation, {Import.Etablissements.LocationDe("et")} AS IdLocation,
                et.EstEnAttentePiece AS AttentePiece, {Import.Etablissements.NomDomaineDe("et")} AS NomDomaine, et.EstCommercial, et.Categorie, et.IdActionFermeture, et.EstAmbulant,
                et.NumeroEtranger, et.LieuEtranger, et.CodeRegistreEtranger,
                et.CodeGreffe AS Greffe, gr.CodeInfogreffe AS CodeGreffe, gr.Ville AS VilleGreffe,
@@ -238,7 +238,7 @@ internal static class LectureExtraitKbis
         """;
 
     private static readonly string RequeteBranches = $"""
-        SELECT b.Id AS Id, b.IdEtablissement AS IdEtablissement, b.Enseigne AS Enseigne, b.ActiviteDeclaree AS Activite,
+        SELECT b.Id, b.IdEtablissement, b.Enseigne, b.ActiviteDeclaree AS Activite,
                b.EstAmbulante AS Ambulante, b.EstSaisonniere AS Saisonniere, b.DateDebut AS Debut, b.EstEnAttentePiece AS AttentePiece,
                {ColonnesExploitation}
         FROM rcs.Etablissement AS et
@@ -251,7 +251,7 @@ internal static class LectureExtraitKbis
     // La parution d'une mutation de fonds et celle d'une location-gerance, aux memes noms. Les mutations nommees par un etablissement
     // ou par une branche : chaque liste cherche par son index, puis UNION (voir PLUSIEURS LISTES, en tete).
     private static readonly string RequeteMutations = $"""
-        SELECT m.Id AS Id, m.IdActivite AS IdBranche, m.IdEntourage AS IdEntourage, m.TexteActe AS TexteActe, j.LibelleDeveloppe AS Journal,
+        SELECT m.Id, m.IdActivite AS IdBranche, m.IdEntourage, m.TexteActe, j.LibelleDeveloppe AS Journal,
                m.DateAnnonce AS Parution, m.LienAnnonces AS LienParution, m.DateSecondeAnnonce AS Parution2
         FROM (SELECT i.Id FROM {Dans("@ids")} AS i (Id)
               UNION SELECT b.Id FROM rcs.OrigineFonds AS b WHERE b.Nature = N'Mutation' AND b.IdActivite IN {Dans("@branches")}) AS k
@@ -262,7 +262,7 @@ internal static class LectureExtraitKbis
         """;
 
     private static readonly string RequeteLocations = $"""
-        SELECT l.Id AS Id, l.IdActivite AS IdBranche, l.IdEntourage AS IdEntourage, l.TexteActe AS TexteActe, j.LibelleDeveloppe AS Journal,
+        SELECT l.Id, l.IdActivite AS IdBranche, l.IdEntourage, l.TexteActe, j.LibelleDeveloppe AS Journal,
                l.DateAnnonce AS Parution, l.LienAnnonces AS LienParution, l.DateSecondeAnnonce AS Parution2,
                l.DateEffet AS Effet, l.DateExpiration AS Expiration, l.EstTaciteReconduction AS Tacite, l.TexteDerogation AS Derogation
         FROM rcs.OrigineFonds AS l
@@ -275,16 +275,16 @@ internal static class LectureExtraitKbis
     // Propre : l'entourage est celui d'un etablissement ou d'une branche (vivant, et nomme) ; sinon celui que nomme une mutation ou une location.
     // Les trois listes cherchent chacune par son index (IX_Entourage_Etablissement, IX_Entourage_Activite, la cle), puis UNION (voir PLUSIEURS LISTES, en tete).
     private static readonly string RequeteEntourages = $"""
-        SELECT e.Id, CASE WHEN e.IdActivite IS NULL THEN e.IdEtablissement END AS IdEtablissement, e.IdActivite AS IdBranche, e.Role AS Role,
+        SELECT e.Id, CASE WHEN e.IdActivite IS NULL THEN e.IdEtablissement END AS IdEtablissement, e.IdActivite AS IdBranche, e.Role,
                ro.CodeInfogreffe AS CodeRole, ro.LibelleDeveloppe AS LibelleRole, e.Texte AS Complement,
                ISNULL(cv.EstToujoursPersonnePhysique, 0) AS EstPhysique,
                CASE WHEN e.EstSupprime = 0 AND (ISNULL(CONVERT(varchar(30), e.Denomination), '') <> '' OR ISNULL(e.Patronyme, '') <> '' OR ISNULL(e.NomUsage, '') <> '')
                     THEN CONVERT(bit, 1) ELSE CONVERT(bit, 0) END AS Propre,
                {Personne("e", "Patronyme", "Prenoms", "NomUsage", "NULL", "DateNaissance", "NULL", "LieuNaissance",
                          "ArrondissementNaissance", "e.IdAdresse")},
-               e.Denomination AS Denomination, e.Sigle AS Sigle, e.Siren AS Siren, e.NumeroEtranger AS NumeroEtranger,
-               e.LieuEtranger AS LieuEtranger, e.CodeRegistreEtranger AS RegistreEtranger, {Morale}
-        FROM (SELECT x.Id AS Id FROM rcs.EntourageNomme AS x WHERE x.IdActivite IS NULL AND x.IdEtablissement IN {Dans("@etablissements")}
+               e.Denomination, e.Sigle, e.Siren, e.NumeroEtranger,
+               e.LieuEtranger, e.CodeRegistreEtranger AS RegistreEtranger, {Morale}
+        FROM (SELECT x.Id FROM rcs.EntourageNomme AS x WHERE x.IdActivite IS NULL AND x.IdEtablissement IN {Dans("@etablissements")}
               UNION SELECT x.Id FROM rcs.EntourageNomme AS x WHERE x.IdActivite IS NOT NULL AND x.IdActivite IN {Dans("@branches")}
               UNION SELECT i.Id FROM {Dans("@ids")} AS i (Id)) AS k
         INNER JOIN rcs.EntourageNomme AS e ON e.Id = k.Id
@@ -310,7 +310,7 @@ internal static class LectureExtraitKbis
         """;
 
     private const string RequeteHorsRessort = """
-        SELECT h.TypeRcs AS TypeRcs, h.EstSupprimee AS Supprime, h.IdAdresse AS IdAdresse, h.Activite AS Activite, h.NumeroEtranger AS NumeroEtranger, h.LieuRegistre AS LieuRegistre, h.CodeRegistreEtranger AS CodeRegistreEtranger,
+        SELECT h.TypeRcs, h.EstSupprimee AS Supprime, h.IdAdresse, h.Activite, h.NumeroEtranger, h.LieuRegistre, h.CodeRegistreEtranger,
                h.CodeGreffe AS Greffe, g.CodeInfogreffe AS CodeGreffe, g.Ville AS VilleGreffe,
                p.CodeInfogreffe AS CodePays, p.LibelleDeveloppe AS Pays, ISNULL(p.EstCee, 0) AS Europe
         FROM rcs.ImmatriculationExterieure AS h
@@ -336,7 +336,7 @@ internal static class LectureExtraitKbis
         """;
 
     private const string RequetePatrimoines = """
-        SELECT a.Ordre AS Ordre, a.Denomination AS Denomination, a.Objet AS Objet, a.ClotureExercice AS ClotureExercice, a.DateRenoncement AS DateRenoncement, a.IdAdresse AS IdAdresse
+        SELECT a.Ordre, a.Denomination, a.Objet, a.ClotureExercice, a.DateRenoncement, a.IdAdresse
         FROM rcs.PatrimoineAffecte AS a WHERE a.IdDossier = @id ORDER BY a.DateDepotInitial, a.Id
         """;
 
@@ -355,7 +355,7 @@ internal static class LectureExtraitKbis
         """;
 
     private const string RequeteCommunes = """
-        SELECT c.Nom AS Nom, c.NomMinuscule AS NomMinuscule, c.Departement AS Departement, c.CodePostal AS CodePostal
+        SELECT c.Nom, c.NomMinuscule, c.Departement, c.CodePostal
         FROM ref.Commune AS c WHERE c.Nom IN (SELECT x.value FROM STRING_SPLIT(@noms, '|') AS x)
         ORDER BY CASE WHEN c.EstPerime = 0 THEN 1 ELSE 2 END, c.Id
         """;

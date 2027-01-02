@@ -330,7 +330,7 @@ internal static partial class EtapesInstanceV2
             if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, type, source, ct, ("CODE_BARRE_DJ", libelle)) is { } codeBarre)
             {
                 codeBarre.LibelleSource = "Décision judiciaire"; // DecisionJudiciaire.cs:1650-1654 : sans le type (RIG_DEV : 1 661 codes barres de decision)
-                codeBarre.Colonnes["DMNED_TYPE_DESTINATAIRE"] = null;
+                codeBarre.Colonnes["TypeDestinataire"] = null;
                 await DeposerDecisionAsync(geste, idDemande, numeroDemande, source, codeBarre, ct);
                 precisions.Add("code barre de numérisation de la décision");
             }
@@ -352,8 +352,8 @@ internal static partial class EtapesInstanceV2
         CancellationToken ct, bool codeCoffre = true)
     {
         if (await EcrivainMiseAuPointChambres.EditionDecisionAsync(geste, type, source, ct) is not { } edition) return false;
-        if (!codeCoffre) edition.Colonnes.Remove("DMNED_CODE_CFECP");
-        edition.Colonnes["DMNED_TYPE_DOCUMENT"] = null; // meme quand le reglage en porte un (ORDO_ADM_CREANCE « NOTIF ») : 0 sur 14 en MJUD dans RIG_DEV depuis 2025
+        if (!codeCoffre) edition.Colonnes.Remove("CodePieceCoffre");
+        edition.Colonnes["TypeDocument"] = null; // meme quand le reglage en porte un (ORDO_ADM_CREANCE « NOTIF ») : 0 sur 14 en MJUD dans RIG_DEV depuis 2025
         // Apres le parametre d'edition, comme RIG v2 (CreateDemandeEdition l'applique, puis :485 pose DMNED_IMPRESSION) : le parametre
         // IMPRESSION du reglage (« 1 » pour ORDO_JC1 et ORDO_JC1_DR de RIG_DEV) ne doit pas reprendre la main (DeposerAsync l'ecrit en dernier).
         if (await SigneEnDematerialiseAsync(geste, juge, typeInstance, ct))
@@ -374,7 +374,7 @@ internal static partial class EtapesInstanceV2
         var role = await RelancesRsurv.Scalaire(geste, """
             SELECT i.NumeroRole AS INSTN_NUM_ROLE FROM pcol.Decision AS d JOIN pcol.Instance AS i ON i.Id = d.IdInstance WHERE d.NumeroSource = @s
             """, ct, new SqlParameter("@s", source)) as string;
-        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;                              // comme les editions d'evenement (EditionsEvenement.CreerAsync)
+        edition.Colonnes["EstGroupeeAutomatiquement"] = true; // comme les editions d'evenement (EditionsEvenement.CreerAsync)
         foreach (var parDestinataire in EditionsEvenementV2.Decouper([edition]))
             await EditionsEvenementV2.EcrireParDestinataireAsync(geste, idDemande, numeroDemande, role ?? "", parDestinataire, ct);
     }
@@ -412,8 +412,8 @@ internal static partial class EtapesInstanceV2
         await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "VIDI_IDX_TMP_OCR",
             idAttente.ToString(CultureInfo.InvariantCulture), null, null, ct, new Dictionary<string, object?>
             {
-                ["DMNED_IMPRESSION"] = false, ["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed, ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne",
-                ["DMNED_LES_NUMEROS"] = role,
+                ["EstImprimee"] = false, ["NumeroDocument"] = numeroGed, ["NomDestinataire"] = "Document interne",
+                ["Numeros"] = role,
             });
         return $"pièce scannée n° {doc.Id} jointe à la décision, en attente d'archivage différé{(doc.Ocr ? "" : " sans OCR")} (VIDIGED_INDEX_TMP_OCR n° {idAttente})";
     }
@@ -1466,8 +1466,8 @@ internal static partial class EtapesInstanceV2
 
     /// <summary>Le nombre d'exemplaires du parametre d'edition (PRMED_NOMBRE_EXEMPLAIRES), null sans lui.</summary>
     private static async Task<int?> ExemplairesAsync(GesteEnCours geste, string code, CancellationToken ct)
-        => code.Length == 0 || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.PARAMETRE_EDITION')", ct) is null or DBNull ? null
-         : await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) PRMED_NOMBRE_EXEMPLAIRES FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct, new SqlParameter("@c", code)) is { } n and not DBNull
+        => code.Length == 0 ? null
+         : await RelancesRsurv.Scalaire(geste, "SELECT NombreExemplaires FROM edi.ModeleEdition WHERE Code = @c", ct, new SqlParameter("@c", code)) is { } n and not DBNull
              ? Convert.ToInt32(n, CultureInfo.InvariantCulture) : null;
 
     /// <summary>L'identifiant d'une ligne de <paramref name="table"/> par son abrege, active quand la table porte <paramref name="actif"/> ;

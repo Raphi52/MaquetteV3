@@ -61,12 +61,12 @@ internal sealed class LecteurRetoursLrar : IRechercheEcran, IFicheEcran
     // Le pli, son parametrage de modalite et la premiere demande d'edition qui l'a emis (plus petit id).
     private const string Requete = """
         SELECT TOP (@plafond) l.Numero AS LRARI_NUM_LRAR, l.TypeLettre AS LRARI_TYPE, l.TypeRetour AS LRARI_TYPE_DATE, l.DateRetour AS LRARI_DATE_RECEPTION, l.NumeroRenvoi AS LRARI_NUM_LRAR_RENVOYE,
-               p.Libelle AS PRMLI_LIBELLE, p.EstAGerer AS PRMLI_A_GERER, e.DMNED_ID_DMNED, e.DMNED_LIBELLE_DOCUMENT, e.DMNED_DESIGNATION_DESTINATAIRE,
-               e.DMNED_DATE_PRE_EMISSION, COUNT(*) OVER () AS Total
+               p.Libelle AS PRMLI_LIBELLE, p.EstAGerer AS PRMLI_A_GERER, e.Id, e.LibelleDocument, e.NomDestinataire,
+               e.PreEmiseLe, COUNT(*) OVER () AS Total
         FROM edi.LettreRecommandee AS l
         LEFT JOIN edi.TypeRetourRecommande AS p ON p.Code = l.TypeRetour AND p.EstActif = 1
-        OUTER APPLY (SELECT TOP 1 de.DMNED_ID_DMNED, de.DMNED_LIBELLE_DOCUMENT, de.DMNED_DESIGNATION_DESTINATAIRE, de.DMNED_DATE_PRE_EMISSION
-                     FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_NUM_LRAR = l.Numero ORDER BY de.DMNED_ID_DMNED) AS e
+        OUTER APPLY (SELECT TOP 1 de.Id, de.LibelleDocument, de.NomDestinataire, de.PreEmiseLe
+                     FROM edi.Edition AS de WHERE de.NumeroRecommande = l.Numero ORDER BY de.Id) AS e
         WHERE l.TypeLettre IN ('LRAR', 'LR') /*filtre*/
         ORDER BY CASE WHEN l.DateRetour IS NULL THEN 0 ELSE 1 END, l.DateRetour DESC, l.Numero DESC
         """;
@@ -114,11 +114,11 @@ internal sealed class LecteurRetoursLrar : IRechercheEcran, IFicheEcran
         if (modalite.Length == 0)
         {
             // Pas encore revenu (l. 707) : la demande d'edition qui l'a emis, ou le refus de la V2 s'il n'en a pas.
-            var emis = FormeLigne.DateDe(r, "DMNED_DATE_PRE_EMISSION");
-            var precisionsSans = r["DMNED_ID_DMNED"] is DBNull
+            var emis = FormeLigne.DateDe(r, "PreEmiseLe");
+            var precisionsSans = r["Id"] is DBNull
                 ? FormeLigne.Joindre(NonReconnu, lr)
-                : FormeLigne.Joindre(FormeLigne.Texte(r, "DMNED_LIBELLE_DOCUMENT"),
-                                     FormeLigne.Texte(r, "DMNED_DESIGNATION_DESTINATAIRE") is { Length: > 0 } a ? $"à {a}" : null,
+                : FormeLigne.Joindre(FormeLigne.Texte(r, "LibelleDocument"),
+                                     FormeLigne.Texte(r, "NomDestinataire") is { Length: > 0 } a ? $"à {a}" : null,
                                      emis is null ? null : $"émis le {FormeLigne.Date(emis)}", "aucun retour saisi", lr);
             return new LigneLue($"Pli {numero}", precisionsSans, SansRetour, "AFaire", []) { Id = numero };
         }

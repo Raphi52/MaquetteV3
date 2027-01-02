@@ -76,6 +76,9 @@ internal static class BancReceptionInfogreffe
     private static string De(string s, string table)
         => s.Length == 0 ? table : ModeleNeuf.DeV2(table) is { } t ? $"(SELECT {t.ColonnesSousNomsV2("f")} FROM {t.Cible} AS f) AS {table}" : throw new InvalidOperationException(table);
 
+    /// <summary>Une demande d'edition, sa ligne, son destinataire : leur vue du banc rend aussi les colonnes que la V3 ne garde pas.</summary>
+    private static string DuJeu(string s, string table) => s.Length == 0 ? table : RigV3.Bancs.LiensDuJeu.CibleDe("v2." + table);
+
     /// <summary>La meme lecture des deux cotes ; {s} : « v2. » ou rien. Ni les identifiants, ni les dates, ni les numeros, ni ce que l'impression change ensuite.</summary>
     private static string Export(string s, string file) => $$"""
         SELECT Id d, 1 o, CONCAT('DEM ', Nom, '|', NumeroIndicatif, '|', Etat, '|', EstEnCours, '|', CodeFonction, '|', IdTypeDemande, '|', Agent, '|', IdDossier, '|', Entreprise, '|', IdAffaire,
@@ -85,13 +88,13 @@ internal static class BancReceptionInfogreffe
         UNION ALL SELECT idd, 3, CONCAT('RAP ', LRPGN_NUM_LIGNE, '|', LRPGN_ID_UTLST, '|', LRPGN_ETAT_DEMANDE_SORTIE, '|', IIF(LRPGN_HEURE_DEBUT_SAISIE IS NULL, 0, 1), IIF(LRPGN_HEURE_FIN IS NULL, 0, 1)) FROM {{De(s, "LIGNE_RAPP_GENE")}} JOIN #d ON idd = LRPGN_ID_DMND
         UNION ALL SELECT idd, 3 + LGEDT_NUM_ORDRE, CONCAT('LIG ', LGEDT_NUM_ORDRE, '|', LGEDT_CODE_MODELE_DOC, '|', LGEDT_TRANSMISSION, '|', LGEDT_DESTINATION_PHYSIQUE, '|', LGEDT_NOMBRE, '|', LGEDT_IMP_BAC, '|', LGEDT_SCEAU, '|', LGEDT_RECTO_VERSO, LGEDT_DIFFERE, LGEDT_RETENTION, LGEDT_HORS_EDITION_MQT, LGEDT_FICHIER_SOURCE,
           LGEDT_NOMBRE_MODIF, LGEDT_WORD_VISIBLE, LGEDT_CERTIFICAT_ELECTRONIQUE, LGEDT_IMPRIMER, LGEDT_NON_SUPPRESSIBLE, LGEDT_NON_MODIFIABLE, '|', LGEDT_ID_UTLST, '|', LGEDT_ARTICLE, LGEDT_EMAIL_TYPE, LGEDT_PERSONNALISATION, '|',
-          CASE WHEN LGEDT_TEXTE_PARAMETRE LIKE 'FLUX[_]ID=%;FLUX[_]CODEGREFFE=%;%' THEN STUFF(LGEDT_TEXTE_PARAMETRE, 1, CHARINDEX(';', LGEDT_TEXTE_PARAMETRE, CHARINDEX('FLUX_CODEGREFFE', LGEDT_TEXTE_PARAMETRE)), '') ELSE 'SANS FLUX ' + ISNULL(LGEDT_TEXTE_PARAMETRE, '') END) FROM {{s}}LIGNE_EDITION JOIN #d ON idd = LGEDT_ID_DMND
+          CASE WHEN LGEDT_TEXTE_PARAMETRE LIKE 'FLUX[_]ID=%;FLUX[_]CODEGREFFE=%;%' THEN STUFF(LGEDT_TEXTE_PARAMETRE, 1, CHARINDEX(';', LGEDT_TEXTE_PARAMETRE, CHARINDEX('FLUX_CODEGREFFE', LGEDT_TEXTE_PARAMETRE)), '') ELSE 'SANS FLUX ' + ISNULL(LGEDT_TEXTE_PARAMETRE, '') END) FROM {{DuJeu(s, "LIGNE_EDITION")}} JOIN #d ON idd = LGEDT_ID_DMND
         UNION ALL SELECT DISTINCT idd, 8, CONCAT('DES ', INFDS_TRANSMISSION, '|', INFDS_NOM_DESTINATAIRE, '|', INFDS_BLOC_ADRESSE, '|', INFDS_NOM_VOIE, '|', INFDS_CODE_POSTAL, '|', INFDS_LOCALITE_POSTALE, '|', INFDS_PAYS, '|', INFDS_TYPE_ADRESSE, '|', INFDS_CLIENT, INFDS_FORMAT_NON_STRUCTURE, '|', INFDS_CIVILITE, INFDS_NUMERO_VOIE,
-          INFDS_COMPLEMENT_NO, INFDS_TYPE_VOIE, INFDS_COMPLEMENT_NOM, INFDS_CEDEX, INFDS_BOITE_POSTALE, INFDS_ID_ADRBS, '|', FLEDT_NOM_RIG) FROM {{s}}LIGNE_EDITION JOIN #d ON idd = LGEDT_ID_DMND JOIN {{s}}INFO_DESTINATAIRE ON INFDS_ID_INFDS = LGEDT_ID_INFDS
-          LEFT JOIN {{s}}TRAITEMENT_EDITION ON TRTED_ID_TRTED = INFDS_ID_TRTED LEFT JOIN {{s}}FILE_EDITION ON FLEDT_ID_FLEDT = TRTED_ID_FLEDT
+          INFDS_COMPLEMENT_NO, INFDS_TYPE_VOIE, INFDS_COMPLEMENT_NOM, INFDS_CEDEX, INFDS_BOITE_POSTALE, INFDS_ID_ADRBS, '|', FLEDT_NOM_RIG) FROM {{DuJeu(s, "LIGNE_EDITION")}} JOIN #d ON idd = LGEDT_ID_DMND JOIN {{DuJeu(s, "INFO_DESTINATAIRE")}} ON INFDS_ID_INFDS = LGEDT_ID_INFDS
+          LEFT JOIN {{De(s, "TRAITEMENT_EDITION")}} ON TRTED_ID_TRTED = INFDS_ID_TRTED LEFT JOIN {{De(s, "FILE_EDITION")}} ON FLEDT_ID_FLEDT = TRTED_ID_FLEDT
         UNION ALL SELECT idd, 8 + rang, CONCAT('EDT ', DMNED_CODE_MAQUETTE, '|', DMNED_LIBELLE_DOCUMENT, '|', DMNED_LOT, '|', DMNED_IMPRIMANTE, '|', DMNED_MEDIA, '|', DMNED_ETAT_EMISSION, '|', DMNED_NOMBRE_EXEMPLAIRE, '|', DMNED_TYPE_PAPIER, '|', DMNED_RECTO_VERSO, DMNED_IMPRESSION, DMNED_PAPIER_TRAME, DMNED_AGRAFAGE, DMNED_READ_ONLY, '|',
           DMNED_TYPE_GENERATION, '|', DMNED_CODE_PROCESSUS, DMNED_CODE_ENTITE_SOURCE, '|', RTRIM(DMNED_DESIGNATION_DESTINATAIRE), '|', DMNED_BLOC_ADRESSE_DESTINATAIRE, '|', DMNED_UTILISATEUR, '|', DMNED_INTERLOCUTEUR, '|', DMNED_PARAMETRE_GENERATION)
-          FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY DMNED_ID_DMND ORDER BY DMNED_ID_DMNED) rang FROM #d INNER LOOP JOIN {{s}}DEMANDE_EDITION ON DMNED_ID_DMND = idd WHERE ISNULL(DMNED_OBSERVATION, '') NOT LIKE 'GenDoc%') e WHERE rang <= 2
+          FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY DMNED_ID_DMND ORDER BY DMNED_ID_DMNED) rang FROM #d INNER LOOP JOIN {{DuJeu(s, "DEMANDE_EDITION")}} ON DMNED_ID_DMND = idd WHERE ISNULL(DMNED_OBSERVATION, '') NOT LIKE 'GenDoc%') e WHERE rang <= 2
         UNION ALL SELECT idd, 20, CONCAT('WEB ', CMDWB_CODE_GREFFE, '|', CMDWB_ORIGINE, '|', CMDWB_REFERENCE_COMMANDE, '|', CMDWB_NUMERO_SUIVI, '|', CONVERT(varchar(23), CMDWB_DATE_COMMANDE, 126), '|', CMDWB_TYPE_MEDIA, '|', CMDWB_FAMILLE, '|', CMDWB_TYPE_PRODUIT, '|', CMDWB_NB_EXEMPLAIRES, '|', CMDWB_COMMENTAIRE, '|', CMDWB_SITE_LOCAL, '|',
           CMDWB_SIREN, '|', CMDWB_DENOMINATION, '|', CMDWB_ETAT, '|', CMDWB_MOTIF, '|', CMDWB_NOM_REQUERANT, '|', CONVERT(varchar(64), HASHBYTES('SHA2_256', CMDWB_FLUX), 2)) FROM {{De(s, "COMMANDE_WEB")}} JOIN #d ON idd = CMDWB_ID_DMND
         {{file}} ORDER BY d, o
@@ -144,7 +147,7 @@ internal static class BancReceptionInfogreffe
             INSERT INTO rcs.TypeDemande (Id, Reference, Niveau, IdFamille, IdDomaine, Abrege, LibelleEcran, FamilleDossier, EstRegistreArrivee) VALUES
                 (1, 'ADM', 1, NULL, NULL, 'ADM', 'Administration', 'sceau-et-signature', 0), (2, 'OUTILS', 2, NULL, 1, 'OUTILS', 'Outils', NULL, 0), (2309, 'CMD_WEB', 4, 2, 1, 'CMD_WEB', 'Commande infogreffe', NULL, 0);
             SET IDENTITY_INSERT rcs.TypeDemande OFF;
-            INSERT INTO v2.FILE_EDITION (FLEDT_LIBELLE, FLEDT_DEFAUT, FLEDT_ACTIVE, FLEDT_NUM_ORDRE, FLEDT_IMPRESSION_AUTO, FLEDT_IMPRIMANTE1, FLEDT_NOM_RIG, FLEDT_REPARTIR, FLEDT_METHODE_TRI) VALUES ('Editions AMITEL Commandes', 0, 1, 1, 0, 'Production', 'AMITEL', 0, '0');
+            INSERT INTO jeu.FileEditionV2 (FLEDT_LIBELLE, FLEDT_ACTIVE, FLEDT_NUM_ORDRE, FLEDT_IMPRESSION_AUTO, FLEDT_IMPRIMANTE1, FLEDT_NOM_RIG) VALUES ('Editions AMITEL Commandes', 1, 1, 0, 'Production', 'AMITEL');
             """);
 
         SqlConnection? rig = new(RigDev);
@@ -192,7 +195,7 @@ internal static class BancReceptionInfogreffe
         var numeros = new DistributeurNumeros();
         Task<BilanCommandesInfogreffe> Integrer() => CommandesInfogreffe.IntegrerAsync(cn, g, Greffe, Reglages, numeros, () => DateTime.Now, default);
         Task<BilanFichierInfogreffe> Recevoir(int n, byte[] contenu) => CommandesInfogreffe.RecevoirAsync(cn, Greffe, Nom(n), contenu, null, DateTime.Now, default);
-        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM jeu.CommandeWebV2), '/', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE))");
+        async Task<string> Compte() => await Un(g, "SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '/', (SELECT COUNT(*) FROM jeu.CommandeWebV2), '/', (SELECT COUNT(*) FROM jeu.LigneEditionV2), '/', (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '/', (SELECT COUNT(*) FROM rcs.Arrivee), '/', (SELECT COUNT(*) FROM jeu.InfoDestinataireV2))");
 
         // ------------------------------------------------------------------------------------------------ A. LE TEMOIN
         var produits = Fichier([
@@ -349,8 +352,8 @@ internal static class BancReceptionInfogreffe
         Task<BilanPlisInfogreffe> Preparer() => PlisInfogreffe.PreparerAsync(g, Greffe, dossier, DateTime.Now, default);
         static int Pages(string f) { using var d = PdfSharp.Pdf.IO.PdfReader.Open(f, PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import); return d.PageCount; }
         // Les editions deja tirees par RIG v2 (FLUX_CODEGREFFE d'une base EDI) ne sont pas a la V3.
-        var attendus = Convert.ToInt32(await Un("SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP'"));
-        var pieces = Convert.ToInt32(await Un("SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')"));
+        var attendus = Convert.ToInt32(await Un("SELECT COUNT(*) FROM jeu.LigneEditionV2 WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP'"));
+        var pieces = Convert.ToInt32(await Un("SELECT COUNT(*) FROM jeu.LigneEditionV2 WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')"));
         var du = await PlisInfogreffe.DusAsync(g, default);
         var (a, b) = (await Preparer(), await Preparer());
         exiger(du && pieces > 0 && a.Prets == attendus - pieces && a.Erreurs.Count == pieces && a.Erreurs.All(e => e.Contains("absent de la GED")) && b is { Prets: 0, Erreurs.Count: 0 } && !await PlisInfogreffe.DusAsync(g, default),
@@ -361,12 +364,12 @@ internal static class BancReceptionInfogreffe
         var c = await Preparer();
         var fichiers = Directory.GetFiles(dossier);
         // Un recapitulatif d'une page, puis la piece de deux pages autant de fois que demande.
-        var justes = Convert.ToInt32(await Un("SELECT SUM(1 + 2 * LGEDT_NOMBRE) FROM v2.LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')"));
+        var justes = Convert.ToInt32(await Un("SELECT SUM(1 + 2 * LGEDT_NOMBRE) FROM jeu.LigneEditionV2 WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')"));
         var numeros = new List<string>();
-        await using (var cmd = new SqlCommand("SELECT DISTINCT NumeroDemande FROM rcs.DemandeLiee JOIN v2.LIGNE_EDITION ON LGEDT_ID_DMND = Id WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')", g))
+        await using (var cmd = new SqlCommand("SELECT DISTINCT NumeroDemande FROM rcs.DemandeLiee JOIN jeu.LigneEditionV2 ON LGEDT_ID_DMND = Id WHERE LGEDT_CODE_MODELE_DOC IN ('CMDACTE_1_PDF', 'CMDBILAN_1_PDF')", g))
         await using (var r = await cmd.ExecuteReaderAsync()) while (await r.ReadAsync()) numeros.Add(r.GetString(0).Trim().Replace('/', '-'));
         var pages = fichiers.Where(f => numeros.Any(n => f.EndsWith($"_{n}.pdf"))).Sum(Pages);
-        exiger(c.Prets == pieces && c.Erreurs.Count == 0 && fichiers.Length == attendus && pages == justes && Convert.ToInt32(await Un("SELECT COUNT(*) FROM v2.LIGNE_EDITION WHERE LGEDT_TEXTE_PARAMETRE LIKE '%FLUX[_]CODEGREFFE=RIGV3%' AND (LGEDT_DATE_EDT IS NULL OR LGEDT_ETAT_EDT <> 'E' OR LGEDT_PLIEUSE_DATE_IMPRESSION IS NOT NULL)")) == 0,
+        exiger(c.Prets == pieces && c.Erreurs.Count == 0 && fichiers.Length == attendus && pages == justes && Convert.ToInt32(await Un("SELECT COUNT(*) FROM jeu.LigneEditionV2 WHERE LGEDT_TEXTE_PARAMETRE LIKE '%FLUX[_]CODEGREFFE=RIGV3%' AND (LGEDT_DATE_EDT IS NULL OR LGEDT_ETAT_EDT <> 'E' OR LGEDT_PLIEUSE_DATE_IMPRESSION IS NOT NULL)")) == 0,
             $"leurs images arrivées : {fichiers.Length} plis pour {attendus} commandes servies, {pages} pages de pièces pour {justes} attendues, lignes « éditées », rien d'imprimé");
         if (Environment.GetEnvironmentVariable("RIGV3_INFOGREFFE_PLIS") is { Length: > 0 } copie) foreach (var f in fichiers) File.Copy(f, Path.Combine(copie, Path.GetFileName(f)), true);
         note($"plis : {string.Join(", ", fichiers.Select(f => $"{Path.GetFileName(f)} {Pages(f)} p."))}");
@@ -559,7 +562,7 @@ internal static class BancReceptionInfogreffe
             var lues = new Dictionary<int, List<string>>();
             await using var cmd = new SqlCommand(Export(s, adresses), c) { CommandTimeout = 600 };
             await using var r = await cmd.ExecuteReaderAsync();
-            while (await r.ReadAsync()) { if (!lues.TryGetValue(r.GetInt32(0), out var l)) lues[r.GetInt32(0)] = l = []; l.Add(Normaliser(s.Length > 0 ? r.GetString(2) : DeRigDev(r.GetString(2)))); }
+            while (await r.ReadAsync()) { if (!lues.TryGetValue(r.GetInt32(0), out var l)) lues[r.GetInt32(0)] = l = []; l.Add(s.Length > 0 ? Normaliser(r.GetString(2)) : SousSaForme(Normaliser(DeRigDev(r.GetString(2))))); }
             return lues;
         }
         // Ce que RIG_DEV change a une ligne APRES la reception, ou parce qu'il est une copie d'essai du greffe 3801 et non le greffe 3801 :
@@ -569,6 +572,10 @@ internal static class BancReceptionInfogreffe
         //   - CMDWB_CODE_GREFFE : le code de cette copie d'essai ;
         //   - DMND_EN_COURS : 1 sur les 108 demandes ouvertes du 03/12/2026, la version de RIG v2 suivie ici (son mode d'emploi, § 1) ; 0 avant elle.
         static string DeRigDev(string l) => Regex.Replace(Regex.Replace(Regex.Replace(l, @"^(EDT (?:[^|]*\|){8}\d)\d", "${1}1").Replace(";codeGreffeVidiged=" + Greffe, ""), "NOMBRE_LIGNE_SQL=\"\\d+\"", "NOMBRE_LIGNE_SQL=\"2\"").Replace("|Q|0|CMD_WEB|", "|Q|1|CMD_WEB|"), @"^WEB \d{4}\|", $"WEB {Greffe}|");
+        // Le bordereau : RIG v2 range sa requete SQL entiere, la V3 sa forme et le numero de commande (lot 34 du plan-ed72ac5b). Seule cette requete exacte, aux blancs pres, est traduite.
+        static string SousSaForme(string l) => Regex.Replace(l, "REQUETE_SQL=(select .*?'NUMERO_COMMANDE'\\)\\s*=\\s*'([^']*)')", m => new[] { true, false }.Any(ordonnance => SansBlancs(m.Groups[1].Value) == SansBlancs(DocumentsCommande.RequeteBordereauV2(m.Groups[2].Value, ordonnance)))
+            ? "REQUETE_SQL=" + DocumentsCommande.FormeBordereau + m.Groups[2].Value : m.Value, RegexOptions.IgnoreCase);
+        static string SansBlancs(string s) => Regex.Replace(s, @"\s+", "").ToUpperInvariant();
         // Le XML des parametres se compare attribut par attribut.
         static string Normaliser(string l) => l.IndexOf("<PARAMETRES ", StringComparison.Ordinal) is >= 0 and var i ? l[..i] + string.Join(";", XElement.Parse(l[i..]).Attributes().Select(a => a.Name + "=" + Regex.Replace(a.Value, @"\s+", " ").Trim()).Order(StringComparer.Ordinal)) : l;
         static string SansAccent(string s) => string.Concat(s.Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark));

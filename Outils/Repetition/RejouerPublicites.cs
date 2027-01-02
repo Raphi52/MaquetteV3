@@ -72,7 +72,7 @@ internal static partial class RejouerFormalite
                 await LireAsync(v3, $"SELECT * FROM {{EVENEMENT_PROCEDURE}} WHERE EVNPR_ID_EVNPR IN ({string.Join(",", faits)}) ORDER BY EVNPR_ID_EVNPR"), sortie);
 
         var nees = await LireAsync(v2, "SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_DATE_CREATION < DATEADD(day, 1, @j) ORDER BY DMNED_ID_DMNED", ("@d", idDemande), ("@j", d["DMND_DATE_VALIDATION"]));
-        var produites = await LireAsync(v3, "SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ("@d", neuve["DMND_ID_DMND"]));
+        var produites = await LireAsync(v3, "SELECT * FROM {DEMANDE_EDITION} WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ("@d", neuve["DMND_ID_DMND"]));
         ecarts += await ComparerEditionsLegalesAsync(v2, v3, jour, nees, produites, sortie);
         sortie.WriteLine($"  EPENATTENTE {idDemande} : {ecarts} ecart(s), {produites.Count} edition(s) de plus en V3");
         return ecarts == 0 ? 0 : 4;

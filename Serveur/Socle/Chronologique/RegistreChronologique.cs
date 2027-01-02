@@ -126,9 +126,9 @@ internal static class RegistreChronologique
         var idEdition = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(libelle, MoteurEditions.TypesProduits[0]), libelle,
             null, null, null, null, ct, new Dictionary<string, object?>
             {
-                ["DMNED_CODE_MAQUETTE"] = MaquetteRegistreChronologique.Code, ["DMNED_NUM_DOCUMENT_FLUX"] = numeroFlux, ["DMNED_PHASE_TRAITEMENT"] = "I",
-                ["DMNED_IMPRESSION"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_DESIGNATION_DESTINATAIRE"] = Destinataire,
-                ["DMNED_CODE_PROCESSUS"] = RoutesRegistreChronologique.Fonction, ["DMNED_LIBELLE_SOURCE"] = "Registre chronologique",
+                ["CodeMaquette"] = MaquetteRegistreChronologique.Code, ["NumeroDonnees"] = numeroFlux, ["Etat"] = "I",
+                ["EstImprimee"] = false, ["EstAfficheeAvantImpression"] = false, ["NomDestinataire"] = Destinataire,
+                ["CodeProcessus"] = RoutesRegistreChronologique.Fonction, ["LibelleSource"] = "Registre chronologique",
             });
         var production = await MoteurEditions.ProduireUneAsync(geste, codeGreffe, idEdition, ct);
         if (production.Edition is null || production.Trace is null || production.Document is null)

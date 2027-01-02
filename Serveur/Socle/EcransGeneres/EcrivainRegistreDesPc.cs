@@ -77,8 +77,8 @@ internal sealed class EcrivainRegistreDesPc : IEcrivainEcran
         const string libelle = "registre des PC-1";
         await EditionsV2.DemandeEditionAsync(geste, posee.Id, EditionsV2.SansParametre(libelle, "FUSION_CRYSTAL"), libelle, null, null, "Emission directe", null, ct, new Dictionary<string, object?>
         {
-            ["DMNED_CODE_MAQUETTE"] = RegistreDesPc.Maquette, ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne", ["DMNED_AFF_AVANT_IMPRESSION"] = true, ["DMNED_GROUPAGE_AUTOMATIQUE"] = false,
-            ["DMNED_PARAMETRE_GENERATION"] = RegistreDesPc.Parametres(choix, await GreffeAsync(geste, ct), titre, posee.Numero),
+            ["CodeMaquette"] = RegistreDesPc.Maquette, ["NomDestinataire"] = "Document interne", ["EstAfficheeAvantImpression"] = true, ["EstGroupeeAutomatiquement"] = false,
+            ["Parametres"] = RegistreDesPc.Parametres(choix, await GreffeAsync(geste, ct), titre, posee.Numero),
         });
         return await EditionsALaDemande.EcritAsync(geste, $"Registre des procédures collectives {periode} édité : {nombre} procédure(s), demande {posee.Numero} validée.", [posee],
             [EditionsALaDemande.Trace($"le registre des procédures collectives {periode}", posee, new { Type = type.Libelle, Etendue = periode, Organe = abrege, Procedures = nombre })], ct);
@@ -97,8 +97,8 @@ internal sealed class EcrivainRegistreDesPc : IEcrivainEcran
     {
         var trouves = new List<(string Abrege, string Nom)>();
         await using (var r = await geste.LireAsync(juge
-                ? $"SELECT DISTINCT j.Abrege AS Abrege, {OrganesPc.CiviliteNomPrenom("j.Civilite", "j.Patronyme", "j.Prenom")} AS Nom FROM pcol.Juge AS j WHERE ISNULL(j.Abrege, '') <> '' AND (j.Abrege = @t OR j.Patronyme LIKE @contient) ORDER BY 1"
-                : $"SELECT DISTINCT m.Abrege AS Abrege, {OrganesPc.CiviliteNomPrenom("m.Civilite", "m.Denomination", "m.ComplementDenomination")} AS Nom FROM pcol.MandataireNomme AS m WHERE ISNULL(m.Abrege, '') <> '' AND (m.Abrege = @t OR m.Denomination LIKE @contient) ORDER BY 1",
+                ? $"SELECT DISTINCT j.Abrege, {OrganesPc.CiviliteNomPrenom("j.Civilite", "j.Patronyme", "j.Prenom")} AS Nom FROM pcol.Juge AS j WHERE ISNULL(j.Abrege, '') <> '' AND (j.Abrege = @t OR j.Patronyme LIKE @contient) ORDER BY 1"
+                : $"SELECT DISTINCT m.Abrege, {OrganesPc.CiviliteNomPrenom("m.Civilite", "m.Denomination", "m.ComplementDenomination")} AS Nom FROM pcol.MandataireNomme AS m WHERE ISNULL(m.Abrege, '') <> '' AND (m.Abrege = @t OR m.Denomination LIKE @contient) ORDER BY 1",
                 ct, new SqlParameter("@t", saisi), new SqlParameter("@contient", FormeLigne.Contient(saisi))))
             while (await r.ReadAsync(ct)) trouves.Add((FormeLigne.Texte(r, "Abrege").Trim(), FormeLigne.Texte(r, "Nom").Trim()));
         var exacts = trouves.Where(t => t.Abrege.Equals(saisi, StringComparison.OrdinalIgnoreCase)).ToList();

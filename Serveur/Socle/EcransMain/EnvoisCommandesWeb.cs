@@ -6,6 +6,7 @@ using RigV3.Contrats.EcransGeneres;
 using RigV3.Contrats.EcransMain;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Greffes;
+using RigV3.Serveur.Socle.EnvoiDocuments;
 
 namespace RigV3.Serveur.Socle.EcransMain;
 
@@ -117,7 +118,7 @@ public static class EnvoisCommandesWeb
         var presentes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using var r = await lire("""
             SELECT o.name FROM sys.objects AS o WHERE o.schema_id = SCHEMA_ID('v2') AND o.type IN ('U', 'V', 'SN')
-              AND o.name IN ('PARAMETRE_LIGNE_EDITION', 'IMPRIMANTE_PS', 'LOT', 'GROUPE_IMPRESSION', 'DEMANDE_EDITION_EMAIL')
+              AND o.name IN ('PARAMETRE_LIGNE_EDITION', 'IMPRIMANTE_PS')
             """);
         while (await r.ReadAsync(ct)) presentes.Add(r.GetString(0));
         return presentes;
@@ -159,9 +160,8 @@ public static class EnvoisCommandesWeb
         if (file is null) return (null, voulue ?? ImprimanteParDefaut, null);
         string? imprimanteDeLaFile = null;
         var existe = false;
-        if (tables.Contains("LOT"))
-            await using (var r = await lire("SELECT LOT_NOM_IMPRIMANTE FROM v2.LOT WHERE LOT_NOM = @nom", new SqlParameter("@nom", file)))
-                if (existe = await r.ReadAsync(ct)) imprimanteDeLaFile = Vide(r["LOT_NOM_IMPRIMANTE"] as string);
+        await using (var r = await lire("SELECT NomImprimante FROM edi.FileImpression WHERE Genre = N'Lot' AND Nom = @nom", new SqlParameter("@nom", file)))
+            if (existe = await r.ReadAsync(ct)) imprimanteDeLaFile = Vide(r["NomImprimante"] as string);
         return existe ? (file, voulue ?? imprimanteDeLaFile ?? ImprimanteParDefaut, null)
                       : (null, ImprimanteParDefaut, $"la file d'édition {file} n'existe pas dans ce greffe");
     }
@@ -189,27 +189,10 @@ public static class EnvoisCommandesWeb
         /// </summary>
         public async Task<Dictionary<string, object?>> RangerAsync(GesteEnCours geste, CancellationToken ct)
         {
-            if (File is not null && Groupe is null)
-            {
-                await using (var r = await geste.LireAsync("""
-                    SELECT TOP (1) GPIMP_NUM_GROUPE FROM v2.GROUPE_IMPRESSION
-                    WHERE GPIMP_NOM_LOT = @nom AND GPIMP_PHASE_TRAITEMENT = 'I' AND GPIMP_DATE_FIN IS NULL ORDER BY GPIMP_DATE_DEBUT DESC
-                    """, ct, new SqlParameter("@nom", File)))
-                    if (await r.ReadAsync(ct)) Groupe = FormeLigne.Texte(r, "GPIMP_NUM_GROUPE");
-                if (Groupe is null)
-                {
-                    var neuf = Guid.NewGuid().ToString("D").ToUpperInvariant();
-                    await geste.EcrireAsync("""
-                        INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_NOM_IMPRIMANTE, GPIMP_DATE_DEBUT, GPIMP_PHASE_TRAITEMENT)
-                        VALUES (@groupe, @nom, @imprimante, @maintenant, 'I')
-                        """, ct, new SqlParameter("@groupe", neuf), new SqlParameter("@nom", File), new SqlParameter("@imprimante", Imprimante),
-                        new SqlParameter("@maintenant", geste.Maintenant));
-                    Groupe = neuf;
-                }
-            }
+            if (File is not null) Groupe ??= (await Impression.FilesDifferees.GroupeOuvertAsync(geste, File, Imprimante, ct)).Groupe;
             return new(StringComparer.OrdinalIgnoreCase)
             {
-                ["DMNED_LOT"] = File, ["DMNED_NUM_GROUPE"] = Groupe, ["DMNED_IMPRIMANTE"] = Imprimante, ["DMNED_IMPRESSION"] = true,
+                ["NomFile"] = File, ["NumeroGroupe"] = Groupe, ["NomImprimante"] = Imprimante, ["EstImprimee"] = true,
             };
         }
     }
@@ -272,7 +255,7 @@ public static class EnvoisCommandesWeb
     /// <summary>Les colonnes du mail d'une demande d'édition (vides : le document reste au courrier).</summary>
     internal static Dictionary<string, object?> Colonnes(Mail? mail) => new(StringComparer.OrdinalIgnoreCase)
     {
-        ["DMNED_EMAIL_TYPE"] = mail?.Modele, ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = mail?.Adresse,
+        ["TypeCourriel"] = mail?.Modele, ["CourrielDestinataire"] = mail?.Adresse,
     };
 
     /// <summary>
@@ -288,12 +271,12 @@ public static class EnvoisCommandesWeb
         {
             var editions = new List<(int Id, string Type, string Adresse, string Document)>();
             await using (var r = await geste.LireAsync("""
-                SELECT DMNED_ID_DMNED, DMNED_EMAIL_TYPE, DMNED_ADRESSE_MAIL_DESTINATAIRE, DMNED_LIBELLE_DOCUMENT FROM v2.DEMANDE_EDITION
-                WHERE DMNED_ID_DMND = @d AND DMNED_EMAIL_TYPE IS NOT NULL ORDER BY DMNED_ID_DMNED
+                SELECT Id AS Id, TypeCourriel AS TypeCourriel, CourrielDestinataire AS CourrielDestinataire, LibelleDocument AS LibelleDocument FROM edi.Edition
+                WHERE IdDemande = @d AND TypeCourriel IS NOT NULL ORDER BY Id
                 """, ct, new SqlParameter("@d", idDemande)))
                 while (await r.ReadAsync(ct))
-                    editions.Add((Convert.ToInt32(r["DMNED_ID_DMNED"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "DMNED_EMAIL_TYPE").Trim(),
-                                  FormeLigne.Texte(r, "DMNED_ADRESSE_MAIL_DESTINATAIRE"), FormeLigne.Texte(r, "DMNED_LIBELLE_DOCUMENT").Trim()));
+                    editions.Add((Convert.ToInt32(r["Id"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "TypeCourriel").Trim(),
+                                  FormeLigne.Texte(r, "CourrielDestinataire"), FormeLigne.Texte(r, "LibelleDocument").Trim()));
             if (editions.Count == 0) return NonEnvoye("aucun document de la demande ne porte de modèle de mail");
             var destinataires = new List<string>();
             foreach (var e in editions)
@@ -312,20 +295,11 @@ public static class EnvoisCommandesWeb
             if (types.FirstOrDefault(t => !modeles.ContainsKey(t)) is { } absent)
                 return NonEnvoye($"le modèle de mail « {absent} » n'est pas paramétré pour ce greffe");
 
-            // DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE : NOT NULL, DEFAULT ((0)) dans RIG_DEV, que la base V3 ne recopie pas (mesuré au bureau caché
-            // le 03/12/2026 : « Cannot insert the value NULL ») ; NéoRIG le laisse à ce défaut. Écrit si la table le porte.
-            var formatOrigine = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_EMAIL", ct)).Contains("DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE");
             for (var i = 0; i < editions.Count; i++)
             {
                 var m = modeles[editions[i].Type];
-                var ligne = new Dictionary<string, object?>
-                {
-                    ["DMEEE_ID_DMNED"] = editions[i].Id, ["DMEEE_TYPE"] = editions[i].Type, ["DMEEE_SUJET"] = m.Sujet, ["DMEEE_CORPS"] = m.Corps,
-                    ["DMEEE_FROM"] = m.De, ["DMEEE_COPY_TO"] = m.Copie, ["DMEEE_CORPS_HTML"] = m.Html, ["DMEEE_TO"] = destinataires[i],
-                    ["DMEEE_DATE_CREATION"] = geste.Maintenant,
-                };
-                if (formatOrigine) ligne["DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false;
-                await geste.InsererAsync("v2.DEMANDE_EDITION_EMAIL", "DMEEE_ID_DMEEE", ligne, ct);
+                await FileCourriels.PreparerAsync(geste.Base, geste.Transaction,
+                    new CourrielAPreparer(editions[i].Id, editions[i].Type, m.Sujet, m.Corps, m.De, m.Copie, m.Html, destinataires[i]), geste.Maintenant, ct);
             }
             return null;
         }

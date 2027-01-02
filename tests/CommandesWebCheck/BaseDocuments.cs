@@ -73,6 +73,7 @@ internal static class BancDocuments
         await using var greffe = await BaseJetable.CreerAsync("CwDocsGreffe");
         await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
         await Migrateur.AppliquerAsync(greffe.Connexion, Path.Combine(racine, "Base", "migrations"));
+        await LiensDuJeu.EditionsAsync(greffe.Connexion);
 
         async Task Executer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
         {
@@ -126,44 +127,15 @@ internal static class BancDocuments
                 ('N', 'Nantissement fonds de commerce', '01'),
                 ('V', 'Privilège de vendeur', '02'),
                 ('D', 'Déclaration de créance', '20');
-            CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
-                PRMED_RECTO_VERSO bit NOT NULL, PRMED_CODE_PROCESSUS varchar(40) NULL, PRMED_CODE_MAQUETTE varchar(40) NULL,
-                PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_TYPE_PAPIER varchar(10) NULL);
-            INSERT INTO v2.PARAMETRE_EDITION VALUES ('LOT2_ETAT_END_RSM', 'Etat d''endettement', 1, 'ETAT_ENDETTEMENT', 'LOT2_ETAT_END_RSM', 'FUSION_RIG', 'SECURISE');
+            INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_CODE_PROCESSUS, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_TYPE_PAPIER) VALUES ('LOT2_ETAT_END_RSM', 'Etat d''endettement', 1, 'ETAT_ENDETTEMENT', 'LOT2_ETAT_END_RSM', 'FUSION_RIG', 'SECURISE');
             CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI ');
-            CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(3180201, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL,
-                INFDS_DATE_EN_TETE datetime NULL, INFDS_NOM_DESTINATAIRE varchar(255) NULL, INFDS_FORMAT_NON_STRUCTURE bit NULL,
-                INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CODE_POSTAL varchar(9) NULL, INFDS_LOCALITE_POSTALE varchar(35) NULL, INFDS_CLIENT bit NULL);
-            CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(3180301, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL,
-                LGEDT_CODE_MODELE_DOC varchar(50) NULL, LGEDT_TRANSMISSION varchar(3) NULL, LGEDT_NUM_ORDRE smallint NULL, LGEDT_NOMBRE smallint NULL,
-                LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_SCEAU varchar(100) NULL,
-                LGEDT_IMP_BAC varchar(20) NULL, LGEDT_DESTINATION_PHYSIQUE varchar(255) NULL, LGEDT_RECTO_VERSO bit NULL, LGEDT_ID_INFDS int NULL,
-                LGEDT_ID_UTLST int NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3180401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_DATE_CREATION datetime NULL, DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL,
-                DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_TYPE_PAPIER varchar(10) NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL,
-                DMNED_ID_LGEDT int NULL, DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_TYPE_GENERATION varchar(32) NULL,
-                DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
-                DMNED_LIBELLE_SOURCE varchar(max) NULL, DMNED_LES_NUMEROS varchar(128) NULL, DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL,
-                DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_LOT varchar(255) NULL,
-                DMNED_NUM_GROUPE varchar(40) NULL, DMNED_IMPRESSION bit NULL, DMNED_EMAIL_TYPE varchar(40) NULL,
-                DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY(3180501, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NOT NULL,
-                DMEEE_TYPE varchar(40) NOT NULL, DMEEE_SUJET varchar(200) NOT NULL, DMEEE_CORPS varchar(4000) NOT NULL, DMEEE_FROM varchar(200) NULL,
-                DMEEE_COPY_TO varchar(max) NULL, DMEEE_CORPS_HTML bit NOT NULL, DMEEE_TO varchar(max) NULL, DMEEE_DATE_CREATION datetime NOT NULL,
-                DMEEE_DATE_ENVOI datetime NULL, DMEEE_ERREUR varchar(1000) NULL,
-                -- NOT NULL SANS le DEFAULT ((0)) de RIG_DEV, comme la base V3 de dev (mesure au bureau cache le 03/12/2026 : « Cannot insert the value NULL »).
-                DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL);
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3180701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
             CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(255) NOT NULL PRIMARY KEY, R_IMPRIMANTE_ACTIVATION bit NOT NULL);
             INSERT INTO v2.IMPRIMANTE_PS VALUES ('IMP_A', 1), ('IMP_B', 1), ('proximité', 1), ('IMP_INACTIVE', 0);
-            CREATE TABLE v2.LOT (LOT_NOM varchar(255) NOT NULL PRIMARY KEY, LOT_NOM_IMPRIMANTE varchar(255) NULL);
-            INSERT INTO v2.LOT VALUES ('FILE_BANC', 'IMP_DE_LA_FILE');
-            CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL,
-                GPIMP_DATE_DEBUT datetime NULL, GPIMP_DATE_FIN datetime NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL, GPIMP_PHASE_TRAITEMENT varchar(10) NULL);
-            INSERT INTO v2.GROUPE_IMPRESSION VALUES ('G-ANCIEN', 'FILE_BANC', '20260901', NULL, 'IMP_A', 'I'), ('G-OUVERT', 'FILE_BANC', '20261001', NULL, 'IMP_A', 'I'),
+            INSERT INTO jeu.LotV2 (LOT_NOM, LOT_NOM_IMPRIMANTE) VALUES ('FILE_BANC', 'IMP_DE_LA_FILE');
+            INSERT INTO jeu.GroupeImpressionV2 (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_DATE_FIN, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT) VALUES ('G-ANCIEN', 'FILE_BANC', '20260901', NULL, 'IMP_A', 'I'), ('G-OUVERT', 'FILE_BANC', '20261001', NULL, 'IMP_A', 'I'),
                 ('G-FERME', 'FILE_BANC', '20261101', '20261102', 'IMP_A', 'I');
             CREATE TABLE v2.PARAMETRE_LIGNE_EDITION (PLGEDT_ID_PLGEDT int NOT NULL PRIMARY KEY, PLGEDT_CODE_PROC varchar(40) NOT NULL,
                 PLGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, PLGEDT_EMAIL_TYPE varchar(40) NULL);
@@ -272,20 +244,20 @@ internal static class BancDocuments
         EnvoiDocument Etat(string modele, string adresse = "") => new(EcritureCommandesWeb.MaquetteEtatEndettement, "État d'endettement", modele, adresse);
         EnvoiDocument Lettre(string modele, string adresse = "") => new(EcritureCommandesWeb.MaquetteLettre, "Lettre d'accompagnement", modele, adresse);
         Task<string> Etat_(int id) => Valeur($"SELECT CMDWB_ETAT FROM jeu.CommandeWebV2 WHERE CMDWB_ID_CMDWB = {id}");
-        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|', " +
-                                       "(SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL), '|', (SELECT COUNT(*) FROM soc.Journal))");
+        Task<string> Ecrit() => Valeur("SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '|', " +
+                                       "(SELECT COUNT(*) FROM jeu.CourrielPrepareV2), '|', (SELECT COUNT(*) FROM soc.Journal))");
         Task<List<string>> Editions(int id) => Lignes($"""
             SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', ISNULL(e.DMNED_EMAIL_TYPE, '(null)'), '|', ISNULL(e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '(null)'), '|',
                           ISNULL(e.DMNED_IMPRIMANTE, '(null)'), '|', ISNULL(e.DMNED_LOT, '(null)'), '|', ISNULL(e.DMNED_NUM_GROUPE, '(null)'), '|',
                           ISNULL(CAST(e.DMNED_IMPRESSION AS int), -1), '|', ISNULL(l.LGEDT_DESTINATION_PHYSIQUE, '-'))
-            FROM v2.DEMANDE_EDITION AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
-            LEFT JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = e.DMNED_ID_LGEDT
+            FROM jeu.DemandeEditionV2 AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
+            LEFT JOIN jeu.LigneEditionV2 AS l ON l.LGEDT_ID_LGEDT = e.DMNED_ID_LGEDT
             WHERE w.CMDWB_ID_CMDWB = {id} ORDER BY e.DMNED_ID_DMNED
             """);
         Task<List<string>> Mails(int id) => Lignes($"""
             SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', m.DMEEE_TYPE, '|', m.DMEEE_TO, '|', m.DMEEE_SUJET, '|', m.DMEEE_CORPS, '|', ISNULL(m.DMEEE_FROM, '(null)'),
                           '|', ISNULL(m.DMEEE_COPY_TO, '(null)'), '|', CAST(m.DMEEE_CORPS_HTML AS int), '|', CASE WHEN m.DMEEE_DATE_ENVOI IS NULL THEN 'a envoyer' ELSE 'envoye' END)
-            FROM v2.DEMANDE_EDITION_EMAIL AS m JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = m.DMEEE_ID_DMNED
+            FROM jeu.CourrielPrepareV2 AS m JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_ID_DMNED = m.DMEEE_ID_DMNED
             JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id} ORDER BY m.DMEEE_ID_DMEEE
             """);
         Task<string> Autres(int id) => Valeur($"""
@@ -294,7 +266,7 @@ internal static class BancDocuments
             """);
         Task<string> CommandeEtat(int id) => Valeur($"""
             SELECT CONCAT(ISNULL(CAST(k.IdPartieSurete AS varchar(10)), '(null)'), '|', ISNULL(CAST(k.IdAdresse AS varchar(10)), '(null)'), '|',
-                          (SELECT e.DMNED_LIBELLE_SOURCE FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = k.IdDemande AND e.DMNED_CODE_MAQUETTE = 'LOT2_ETAT_END_RSM'))
+                          (SELECT e.DMNED_LIBELLE_SOURCE FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = k.IdDemande AND e.DMNED_CODE_MAQUETTE = 'LOT2_ETAT_END_RSM'))
             FROM rcs.CommandeEtatSurete AS k JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = k.IdDemande WHERE w.CMDWB_ID_CMDWB = {id}
             """);
 
@@ -363,11 +335,11 @@ internal static class BancDocuments
 
         // --- D. LE JUMEAU SANS MAIL, groupe ferme : BETA (une D non commandee, une N radiee ailleurs) -> pas d'AUTRES INSCRIPTIONS ; sans
         // imprimante choisie, celle du greffe (IMP_A) ; sans groupe ouvert, un groupe NEUF de la file, a l'imprimante de l'edition.
-        await Sql("UPDATE v2.GROUPE_IMPRESSION SET GPIMP_DATE_FIN = '20261201' WHERE GPIMP_NUM_GROUPE IN ('G-OUVERT', 'G-ANCIEN')");
+        await Sql("UPDATE jeu.GroupeImpressionV2 SET GPIMP_DATE_FIN = '20261201' WHERE GPIMP_NUM_GROUPE IN ('G-OUVERT', 'G-ANCIEN')");
         var (sD, rD) = await Poster(RoutesTraitementCommandesWeb.Valider, Validation(3180402, null, Defaut));
         var editionsD = await Editions(3180402);
         var groupeD = await Valeur("SELECT CONCAT(COUNT(*), '|', MAX(GPIMP_NUM_GROUPE), '|', MAX(GPIMP_NOM_IMPRIMANTE), '|', MAX(GPIMP_PHASE_TRAITEMENT), '|', "
-                                   + "MAX(CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'ferme' END)) FROM v2.GROUPE_IMPRESSION "
+                                   + "MAX(CASE WHEN GPIMP_DATE_FIN IS NULL THEN 'ouvert' ELSE 'ferme' END)) FROM jeu.GroupeImpressionV2 "
                                    + "WHERE GPIMP_NUM_GROUPE NOT IN ('G-ANCIEN', 'G-OUVERT', 'G-FERME')");
         var neuf = groupeD.Split('|').ElementAtOrDefault(1) ?? "?";
         Exiger(sD == HttpStatusCode.OK && rD is { Fait: true, Avertissement: false } && groupeD == $"1|{neuf}|IMP_A|I|ouvert" && Guid.TryParse(neuf, out _)
@@ -640,8 +612,8 @@ internal static class BancDocuments
             await cn.OpenAsync();
             await using var cmd = new SqlCommand("""
                 SELECT g.GDRG_FICHIER FROM jeu.CommandeWebV2 w
-                JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND=w.CMDWB_ID_DMND
-                JOIN v2.DEMANDE_EDITION_EMAIL m ON m.DMEEE_ID_DMNED=e.DMNED_ID_DMNED
+                JOIN jeu.DemandeEditionV2 e ON e.DMNED_ID_DMND=w.CMDWB_ID_DMND
+                JOIN jeu.CourrielPrepareV2 m ON m.DMEEE_ID_DMNED=e.DMNED_ID_DMNED
                 JOIN v2.GED_RIG g ON g.GDRG_NUM_DOCUMENT=e.DMNED_NUM_DOCUMENT_EDITION
                 WHERE w.CMDWB_ID_CMDWB=3180411 AND e.DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM'
                   AND e.DMNED_PHASE_TRAITEMENT='P' AND e.DMNED_NOMBRE_EXEMPLAIRE=2 AND e.DMNED_IMPRESSION=1
@@ -706,7 +678,6 @@ internal static class BancDocuments
             (NULL, 'EditionTexteLegaux', '20200101', 'Mention commune'),
             ('N', '25', '20210101', 'Mention N'),
             ('N', '25', '20990101', 'Future');
-        ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_EDITION varchar(64) NULL;
         CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY PRIMARY KEY,GDRG_NUM_DOCUMENT varchar(64),
             GDRG_FICHIER varbinary(max),GDRG_NOM_FICHIER varchar(128),GDRG_EXTENSION varchar(12),
             GDRG_REFERENCE varchar(128),GDRG_LOGIN_NT_ARCHIVAGE varchar(35),GDRG_DATE_ARCHIVAGE datetime);

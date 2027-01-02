@@ -25,7 +25,7 @@ internal static class DocumentsDemandeTresor
             await EditionsV2.DemandeEditionAsync(geste, idFille, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "PROC_COLL", idPc.ToString(CultureInfo.InvariantCulture), null, "Production", ct,
                 new Dictionary<string, object?>
                 {
-                    ["DMNED_PHASE_TRAITEMENT"] = "P", ["DMNED_NUM_GROUPE"] = groupe, ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne, ["DMNED_LIBELLE_SOURCE"] = "Procédure Collective", ["DMNED_NUM_DOCUMENT_EDITION"] = await EditionsV2.RangerPdfAsync(geste, pdf, ct),
+                    ["Etat"] = "P", ["NumeroGroupe"] = groupe, ["NomDestinataire"] = EditionsEvenementV2.DocumentInterne, ["LibelleSource"] = "Procédure Collective", ["NumeroDocument"] = await EditionsV2.RangerPdfAsync(geste, pdf, ct),
                 });
         }
     }

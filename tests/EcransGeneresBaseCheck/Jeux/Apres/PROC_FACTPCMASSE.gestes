@@ -12,7 +12,7 @@ resultat: fait
 contient: Compte 26RJ7408 : facture n° V3-
 contient: (article L13PR01, tiers payeur L14A), sa ligne d'édition FACT_3_IMP.
 controle: SELECT CONCAT(a.Libelle, '|', d.Etat, '|', d.CodeFonction, '|', CONVERT(int, d.EstFacturee), '|', f.IdPayeur, '|', f.IdClient, '|', f.NomFacturation) FROM rcs.DemandeLiee AS d JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire JOIN fac.Facture AS f ON f.NumeroDemande = d.NumeroDemande WHERE d.Nom = 'FACTURE du Cmpt N° 26RJ7408' AND f.IdClient = 2470008 AND d.Id = (SELECT MAX(x.Id) FROM rcs.DemandeLiee AS x WHERE x.Nom = 'FACTURE du Cmpt N° 26RJ7408') => FACTURE du compte client : 26RJ7408 - Saisie en masse|V|FACT|1|2400201|2470008|HAUBAN BOIS
-controle: SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.Nom = 'FACTURE du Cmpt N° 26RJ7408' AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => 1
+controle: SELECT COUNT(*) FROM jeu.LigneEditionV2 AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.Nom = 'FACTURE du Cmpt N° 26RJ7408' AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => 1
 ---
 # 2. Un TITRE (L15TI0) : la ligne du titre à 0, puis sa composition aux prix de ses articles (:1201-1249).
 geste: Creer

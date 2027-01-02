@@ -56,7 +56,7 @@ internal sealed class LecteurGestionCommerciale : IRechercheEcran
     private const string Requete = """
         SELECT TOP (@plafond) e.Id AS ENCMT_ID_ENCMT, e.Montant AS ENCMT_MONTANT, e.DateEncaissement AS ENCMT_DATE_ENCAISSEMENT, e.NomPayeur AS ENCMT_DESIGNATION_PAYEUR, e.NumeroTitre AS ENCMT_NUMERO_TITRE,
                e.ModePaiement AS ENCMT_MODE_PAIEMENT, e.NomBanque AS ENCMT_DESIGNATION_BANQUE, e.DateComptabilisation AS ENCMT_DATE_COMPTABILISATION, e.NumeroRemise AS ENCMT_REMIS, e.Commentaire AS ENCMT_COMMENTAIRE,
-               mp.Libelle AS Mode, mp.TypeMode AS TypeMode,
+               mp.Libelle AS Mode, mp.TypeMode,
                STUFF((SELECT DISTINCT ', ' + CONVERT(varchar(12), v.IdAffaire) FROM fac.Ventilation AS v
                       WHERE v.IdEncaissement = e.Id AND v.IdAffaire IS NOT NULL FOR XML PATH('')), 1, 2, '') AS Affaires,
                (SELECT TOP (1) LTRIM(RTRIM(CONCAT(c.Nom, ' ', c.Prenom))) FROM fac.Ventilation AS v INNER JOIN fac.ClientNomme AS c ON c.Id = v.IdClient

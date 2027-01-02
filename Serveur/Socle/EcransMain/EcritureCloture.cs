@@ -195,7 +195,7 @@ public static class EcritureCloture
                 if (await EditionsV2.ParametreAsync(geste, edition, ct) is not { } parametre) continue;
                 var maquette = await MaquetteAsync(geste, edition, ct);
                 await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, null, "EVT_PROC", numeroSource, null, null, ct,
-                    new Dictionary<string, object?> { ["DMNED_CODE_MAQUETTE"] = maquette, ["DMNED_CODE_PROCESSUS"] = "EDIT_EP" });
+                    new Dictionary<string, object?> { ["CodeMaquette"] = maquette, ["CodeProcessus"] = "EDIT_EP" });
                 lesEditions.Add(parametre.Libelle);
                 editees++;
             }
@@ -343,8 +343,8 @@ public static class EcritureCloture
             var (idEdition, refusEdition) = await EditionsV2.DemandeEditionWordAsync(geste, idDemande, ParametreListePreparatoire, ct,
                 new Dictionary<string, object?>
                 {
-                    ["DMNED_DESIGNATION_DESTINATAIRE"] = liquidateur, ["DMNED_EMAIL_TYPE"] = TypeCourrielListePreparatoire,
-                    ["DMNED_IMPRESSION"] = true, ["DMNED_ENVOI_PAR_MAIL"] = false,
+                    ["NomDestinataire"] = liquidateur, ["TypeCourriel"] = TypeCourrielListePreparatoire,
+                    ["EstImprimee"] = true, ["EstEnvoyeeParCourriel"] = false,
                 }, xml);
             if (refusEdition is not null) return IssueGeste.Refuser($"{refusEdition} Rien n'est enregistré.");
             traces.Add(new TraceGeste("demande", $"la liste préparatoire de {liquidateur}", EditionsV2.Texte(idEdition), "a cree", null,
@@ -1650,7 +1650,7 @@ public static class EcritureCloture
         if (await RequeteDuDebiteurAsync(geste, c.CodeActe, ct)) return (0, null);
         var destinataires = await DestinatairesConvocationAsync(geste, idDemande, ct);
         if (destinataires.Count == 0) return (0, null);
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "edi.Edition", ct);
         var nombre = 0;
         foreach (var code in await EcrivainInjonctionsDePayer.CodesCreationAsync(geste, c.CodeAffaire, ct))
         {
@@ -1672,23 +1672,23 @@ public static class EcritureCloture
             foreach (var d in destinataires)
             {
                 var ligne = RelancesRsurv.ValeursEdition(geste, idDemande);
-                ligne["DMNED_LIBELLE_DOCUMENT"] = piece.Libelle.Length == 0 ? null : piece.Libelle;
-                ligne["DMNED_CODE_ENTITE_SOURCE"] = "VIDIGED_INDEX";
-                ligne["DMNED_VALEUR_ID_SOURCE"] = piece.Id.ToString(CultureInfo.InvariantCulture);
-                ligne["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed;
-                ligne["DMNED_TYPE_GENERATION"] = "EMISSION_SIMPLE";
-                ligne["DMNED_PHASE_TRAITEMENT"] = "E";
-                ligne["DMNED_RECTO_VERSO"] = true;
-                ligne["DMNED_ENVOI_PAR_MAIL"] = false;
-                ligne["DMNED_LES_NUMEROS"] = d.LesNumeros;
-                ligne["DMNED_CODE_ENTITE_DESTINATAIRE"] = d.Code;
-                ligne["DMNED_VALEUR_ID_DESTINATAIRE"] = d.Valeur;
-                ligne["DMNED_TYPE_DESTINATAIRE"] = d.Type;
-                ligne["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation;
-                ligne["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Adresse;
-                ligne["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = d.Courriel;
-                ligne["DMNED_NOM_COFFRE_FORT"] = d.Coffre;
-                await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+                ligne["LibelleDocument"] = piece.Libelle.Length == 0 ? null : piece.Libelle;
+                ligne["EntiteSource"] = "VIDIGED_INDEX";
+                ligne["ValeurSource"] = piece.Id.ToString(CultureInfo.InvariantCulture);
+                ligne["NumeroDocument"] = numeroGed;
+                ligne["TypeGeneration"] = "EMISSION_SIMPLE";
+                ligne["Etat"] = "E";
+                ligne["EstRectoVerso"] = true;
+                ligne["EstEnvoyeeParCourriel"] = false;
+                ligne["Numeros"] = d.LesNumeros;
+                ligne["EntiteDestinataire"] = d.Code;
+                ligne["ValeurDestinataire"] = d.Valeur;
+                ligne["TypeDestinataire"] = d.Type;
+                ligne["NomDestinataire"] = d.Designation;
+                ligne["BlocAdresse"] = d.Adresse;
+                ligne["CourrielDestinataire"] = d.Courriel;
+                ligne["NomCoffre"] = d.Coffre;
+                await geste.InsererAsync("edi.Edition", "Id",
                     ligne.Where(x => colonnes.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value), ct);
             }
             nombre++;
@@ -1716,17 +1716,17 @@ public static class EcritureCloture
     /// </summary>
     private static async Task<List<DestinataireConvocation>> DestinatairesConvocationAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "edi.Edition", ct);
         var lignes = new List<DestinataireConvocation>();
         var vus = new HashSet<string>(StringComparer.Ordinal);
-        await using var r = await geste.LireAsync("SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED", ct,
+        await using var r = await geste.LireAsync("SELECT * FROM edi.Edition WHERE IdDemande = @d ORDER BY Id", ct,
                                                   new SqlParameter("@d", idDemande));
         string? T(string nom) => colonnes.Contains(nom) && FormeLigne.Texte(r, nom) is { Length: > 0 } texte ? texte : null;
         while (await r.ReadAsync(ct))
         {
-            var d = new DestinataireConvocation(T("DMNED_LES_NUMEROS"), T("DMNED_CODE_ENTITE_DESTINATAIRE"), T("DMNED_VALEUR_ID_DESTINATAIRE"),
-                T("DMNED_TYPE_DESTINATAIRE"), T("DMNED_DESIGNATION_DESTINATAIRE"), T("DMNED_BLOC_ADRESSE_DESTINATAIRE"),
-                T("DMNED_ADRESSE_MAIL_DESTINATAIRE"), T("DMNED_NOM_COFFRE_FORT"));
+            var d = new DestinataireConvocation(T("Numeros"), T("EntiteDestinataire"), T("ValeurDestinataire"),
+                T("TypeDestinataire"), T("NomDestinataire"), T("BlocAdresse"),
+                T("CourrielDestinataire"), T("NomCoffre"));
             if (vus.Add($"{d.Code}|{d.Valeur}|{d.Designation}")) lignes.Add(d);
         }
         return lignes;
@@ -1754,11 +1754,10 @@ public static class EcritureCloture
         return await r.ReadAsync(ct) && r["Valeur"] is string v ? v.Trim() : "";
     }
 
-    /// <summary>La maquette du paramètre d'édition <paramref name="code"/> (PRMED_CODE_MAQUETTE) ; null si la base ne la porte pas.</summary>
+    /// <summary>La maquette du paramètre d'édition <paramref name="code"/> ; null s'il n'en a pas, ou n'existe pas.</summary>
     internal static async Task<string?> MaquetteAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct)).Contains("PRMED_CODE_MAQUETTE")) return null;
-        await using var r = await geste.LireAsync("SELECT PRMED_CODE_MAQUETTE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct, new SqlParameter("@c", code));
-        return await r.ReadAsync(ct) && r["PRMED_CODE_MAQUETTE"] is string m ? m.Trim() : null;
+        await using var r = await geste.LireAsync("SELECT CodeMaquette FROM edi.ModeleEdition WHERE Code = @c", ct, new SqlParameter("@c", code));
+        return await r.ReadAsync(ct) && r["CodeMaquette"] is string m ? m.Trim() : null;
     }
 }

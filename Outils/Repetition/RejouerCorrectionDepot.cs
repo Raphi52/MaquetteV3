@@ -70,7 +70,7 @@ internal static partial class RejouerFormalite
         if (f.Tables.TryGetValue(TExercice, out var exercice)) photos.Add((TExercice, [exercice]));
         photos.Add(("rcs.EvenementRegistre", f.Evenements));
         photos.Add(("rcs.ActeDepose", f.Pieces));
-        var phases = await LireAsync(v3, "SELECT DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT FROM v2.DEMANDE_EDITION JOIN {DEMANDE} ON DMND_ID_DMND = DMNED_ID_DMND WHERE DMND_ID_ACTRC = @a", ("@a", idAction));
+        var phases = await LireAsync(v3, "SELECT DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT FROM {DEMANDE_EDITION} JOIN {DEMANDE} ON DMND_ID_DMND = DMNED_ID_DMND WHERE DMND_ID_ACTRC = @a", ("@a", idAction));
         var (alteres, intouches) = (0, new List<string>());
         async Task Alterer(string table, object? idLigne, string colonne, object? altere)
         {
@@ -186,7 +186,7 @@ internal static partial class RejouerFormalite
             Comparer("trace LIGNE_RAPP_GENE", [.. rapportV2.Select(SansPoste)], [.. rapportV3.Select(SansPoste)], c => c is "LRPGN_ID_LRPGN" or "LRPGN_ID_DMND" or "LRPGN_DATE_EFFECTIVE");
             Comparer("trace ARRIVEE", await LireAsync(v2, "SELECT * FROM dbo.ARRIVEE WHERE ARRV_ID_ARRV = @k", ("@k", x["DMND_ID_ARRV"])), await LireAsync(v3, "SELECT * FROM {ARRIVEE} WHERE ARRV_ID_ARRV = @k", ("@k", trace["DMND_ID_ARRV"])),
                 c => c is "ARRV_ID_ARRV" or "ARRV_NUM_ARRIVEE" or "ARRV_DATE_ARRIVEE");
-            var editionsV3 = await LireAsync(v3, "SELECT * FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND = @k ORDER BY LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC", ("@k", trace["DMND_ID_DMND"]));
+            var editionsV3 = await LireAsync(v3, "SELECT * FROM {LIGNE_EDITION} WHERE LGEDT_ID_DMND = @k ORDER BY LGEDT_NUM_ORDRE, LGEDT_CODE_MODELE_DOC", ("@k", trace["DMND_ID_DMND"]));
             foreach (var (a, b, sens) in new[] { (editionsV2, editionsV3, "manque en V3"), (editionsV3, editionsV2, "en trop en V3") })
                 foreach (var e in a.Where(e => b.All(q => T(q, "LGEDT_CODE_MODELE_DOC") != T(e, "LGEDT_CODE_MODELE_DOC")))) ecarts.Add($"trace LIGNE_EDITION : {T(e, "LGEDT_CODE_MODELE_DOC")} {sens}");
             List<Dictionary<string, object?>> Communes(List<Dictionary<string, object?>> a, List<Dictionary<string, object?>> b) => [.. a.Where(e => b.Any(q => T(q, "LGEDT_CODE_MODELE_DOC") == T(e, "LGEDT_CODE_MODELE_DOC")))];
@@ -209,7 +209,7 @@ internal static partial class RejouerFormalite
                         ELSE BEGIN SET IDENTITY_INSERT {table} ON; INSERT INTO {table} (Id, {string.Join(", ", noms)}) VALUES (@id, {string.Join(", ", noms.Select((_, i) => "@p" + i))}); SET IDENTITY_INSERT {table} OFF; END
                         """, [("@id", ligne["Id"]), .. noms.Select((c, i) => ("@p" + i, ligne[c]))]);
                 }
-            foreach (var p in phases) await ExecuterSqlAsync(v3, "UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = @p WHERE DMNED_ID_DMNED = @id", ("@p", p["DMNED_PHASE_TRAITEMENT"]), ("@id", p["DMNED_ID_DMNED"]));
+            foreach (var p in phases) await ExecuterSqlAsync(v3, "UPDATE edi.Edition SET Etat = @p WHERE Id = @id", ("@p", p["DMNED_PHASE_TRAITEMENT"]), ("@id", p["DMNED_ID_DMNED"]));
         }
     }
 }

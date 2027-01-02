@@ -55,8 +55,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (l. 344-345), fille de la demande du lot (DMND_ID_DMND_MERE, l. 348), ses parametres (LstIdExer, NumRelance,
 ///     NatureDiligence, IdDiligenceRcs : l. 130, 207-209, au format ListeParametre « cle=valeur;... »), validee (l. 246) ;
 ///     et UNE demande du lot, « Relance des DCA - n occurence(s) » (PROC_RDCA.cs:115-119), validee ;
-///   - v2.DEMANDE_EDITION : le courrier de la relance, si le reglage CodeParamEdition de la relance N designe un parametre
-///     d'edition (v2.PARAMETRE_EDITION) -- sans lui, RIG v2 ne cree aucun courrier (l. 365) : la V3 non plus, et le dit. Les
+///   - edi.Edition : le courrier de la relance, si le reglage CodeParamEdition de la relance N designe un parametre
+///     d'edition (edi.ModeleEdition) -- sans lui, RIG v2 ne cree aucun courrier (l. 365) : la V3 non plus, et le dit. Les
 ///     valeurs de DemandeEdition.CreateDemandeEdition (DemandeEdition.cs) et CreateDemandeEditionByParametreGeneration :
 ///     phase « C » (a generer), papier NORMAL, media IMPR, un exemplaire, libelle = celui du parametre + « SDCA » (l. 366),
 ///     recto-verso et affichage avant impression du parametre, file d'impression (reglage FileImpression), destinataire = le

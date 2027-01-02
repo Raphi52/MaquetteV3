@@ -82,10 +82,6 @@ INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, EstEnCours, Nom,
 -- Le type BODACC du code (ETP_DEPOT._GestionOperationExerciceBodacc, ETP_DEPOT.cs:750-754 : R_CODEEVENEM_BODACC_PM1, sinon A0107) : la
 -- colonne, a la definition de PROC_DCA.sql (joue apres celui-ci).
 -- Les colonnes des parametres d'edition que PROC_DCA.sql ajoute (meme definition).
-IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LIBELLE_DOCUMENT varchar(255) NULL;
-IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_IMPRESSION') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_IMPRESSION bit NOT NULL DEFAULT (1);
-IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_TYPE_PAPIER') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_TYPE_PAPIER varchar(16) NULL;
-IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_NATURE_EDITION') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_NATURE_EDITION varchar(32) NULL;
 
 EXEC sp_executesql N'
 -- Les codes : MOD15 (types A1 B1 C1 D1), MOD16, APAF (apport partiel : annonce BODACC), NACO et PEXE (exercice, B1 D1).
@@ -128,7 +124,7 @@ IF NOT EXISTS (SELECT 1 FROM fac.TarifBodacc WHERE Code = ''A'')
 -- que PROC_DASBEN.sql pose (lot 7, principal a 0 : blocs 5 et 8). Leurs montants ne sont compares a RIG v2 NULLE PART : ni ici, ni sur la copie de dev
 -- (16 articles de tarif, aucun du depot d''actes : la journee du lot 6 y a facture l''article GRATUIT).
 -- Les parametres d''edition du depot d''actes (RIG_DEV) : certificat, bordereau, lettre de refus, lettre de reclamation.
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE,
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE,
     PRMED_CODE_PROCESSUS, PRMED_IMPRESSION, PRMED_RECTO_VERSO, PRMED_TYPE_PAPIER, PRMED_CODE_ENTITE_SOURCE, PRMED_NATURE_EDITION)
 SELECT v.c, v.l, v.d, v.t, v.m, v.p, v.i, 0, v.pa, v.s, v.n
 FROM (VALUES
@@ -137,7 +133,7 @@ FROM (VALUES
     (''LOT2_ARECLARET_24'', ''Notification refus - non conformité'', ''Notification refus - non conformité'', ''FUSION_RIG'', ''LOT2_ARECLARET_24'', ''ARECLARET'', 1, NULL, ''DOSSIER_RCS'', ''REFUS''),
     (''LOT2_RECLAM_RCS'', ''Lettre de réclam pour le RCS'', ''Lettre de réclam pour le RCS'', ''FUSION_RIG'', ''LOT2_RECLAM_RCS'', ''RECLAM'', 1, NULL, ''DOSSIER_RCS'', ''RECLAMATION'')
 ) AS v(c, l, d, t, m, p, i, pa, s, n)
-WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = v.c);';
+WHERE NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = v.c);';
 
 -- Les reglages de RIG_DEV : DAS_EDITION 1 (differe AMITEL, toque differe greffe), DAS_IMP_BNUM 1, DAS_GENERE_FACTURE_REFUS 1,
 -- DAS_REFUS_LRAR et DAS_RECLAM_LRAR 0 (lettre simple), BODACC_DATE_APPLICATION_TARIF 01/01/2019.
@@ -213,7 +209,7 @@ INSERT INTO rcs.ReclamationMotif (IdReclamation, Motif, Ordre, Texte, EstLeve) V
 -- facturee), pour les deux demandes reclamees ; leur reponse (bloc 18) et leur refus (bloc 21) la facturent (PROC_DAS.cs:927, :988-991).
 INSERT INTO jeu.FraisAFacturer (CreeLe, IdDossier, IdDemande, CodeProcessus, Etat, ModeEnvoi)
 VALUES (''19910301'', 1510102, 1517103, ''DAS'', ''N'', ''LS''), (''19910302'', 1510102, 1517104, ''DAS'', ''N'', ''LS'');
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE,
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE,
     PRMED_CODE_PROCESSUS, PRMED_IMPRESSION, PRMED_RECTO_VERSO, PRMED_TYPE_PAPIER, PRMED_CODE_ENTITE_SOURCE, PRMED_NATURE_EDITION)
 SELECT v.c, v.l, v.d, v.t, v.m, v.p, v.i, 0, NULL, v.s, v.n
 FROM (VALUES
@@ -222,7 +218,7 @@ FROM (VALUES
     (''LOT2_ARECLARET_23'', ''Notification refus - non régularisé'', ''Notification refus - non régular'', ''FUSION_RIG'', ''LOT2_ARECLARET_23'', ''ARECLARET_LOT2'', 1, ''DOSSIER_RCS'', ''REFUS''),
     (''LOT2_ARECLARET_24_DEMAT'', ''Notification refus - non conformité'', ''Notification refus - non conform'', ''FUSION_RIG'', ''LOT2_ARECLARET_24'', ''ARECLARET_LOT2'', 1, ''DOSSIER_RCS'', ''REFUS'')
 ) AS v(c, l, d, t, m, p, i, s, n)
-WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = v.c);';
+WHERE NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = v.c);';
 INSERT INTO soc.Reglage (Code, Libelle, Valeur)
 SELECT c, 'Banc EcransGeneresBase lot 6 (plan-0b5d53ce)', v FROM (VALUES ('DAS_DEMAT_EDITER_COURRIER_VALIDATION', '1'),
     ('DAS_DEMAT_EDITER_COURRIER_RECLAMATION', '1'), ('DAS_COURRIER_REFUS_DIFFERE', '0')) AS r (c, v)
@@ -233,7 +229,6 @@ WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS x WHERE x.Code = r.c);
 -- passe avant le sien), la table LRAR_INFOS au texte de PROC_BORDLR.sql, et le compteur LRARN de RIG_DEV (NUMERO_METIER lu le 03/12/2026 :
 -- annee 2000, structure LC, lettre 2C, chrono sur 10, prochain 347399335). Le parametre d'edition JLRAR est celui de PROC_SURVIP.sql (la
 -- liste de RIG_DEV : NUMLRAR="", maquette 3801_JLRAR, processus EDIT_LRAR, papier LRAR) : tous les .sql passent avant les .gestes.
-IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_LRAR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_LRAR varchar(13) NULL;
 EXEC sp_executesql N'
 IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = ''LRARN'' AND Annee = 2000)
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES (''LRARN'', 2000, ''LC'', 4, ''2C'', 10, 347399335);';

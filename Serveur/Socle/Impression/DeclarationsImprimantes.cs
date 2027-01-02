@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.Impression;
 
 /// <summary>
 /// SED-006 -- DECLARER LES IMPRIMANTES DU GREFFE ET LES NOMS QUE LES DOCUMENTS UTILISENT (lot 13 du plan-78e3a1ea). Un document, un lot ou une
-/// file appellent une imprimante par un NOM LOGIQUE (DMNED_IMPRIMANTE, LOT_NOM_IMPRIMANTE, GPIMP_NOM_IMPRIMANTE) ; le greffe le declare et le
+/// file appellent une imprimante par un NOM LOGIQUE (DMNED_IMPRIMANTE, NomImprimante d'un lot ou d'un groupe) ; le greffe le declare et le
 /// redirige vers une imprimante PHYSIQUE (v2.IMPRIMANTE_EDITION : IMPED_NOM_LOGIQUE -> IMPED_NOM_PHYSIQUE), avec ses types de papier (les
 /// etiquettes BAC_* de v2.TAG_POSTSCRIPT). Le service d'impression de la V3 (ImprimeurGroupes) n'imprime que sur un nom declare.
 ///
@@ -61,11 +61,11 @@ internal static class DeclarationsImprimantes
         var appels = new List<(string Nom, int Editions, int Groupes, int Lots)>();
         await using (var cmd = new SqlCommand("""
             SELECT UPPER(Nom), SUM(Editions), SUM(Groupes), SUM(Lots) FROM (
-                SELECT LTRIM(RTRIM(DMNED_IMPRIMANTE)) AS Nom, 1 AS Editions, 0 AS Groupes, 0 AS Lots FROM v2.DEMANDE_EDITION
-                WHERE DMNED_IMPRIMANTE IS NOT NULL AND ISNULL(DMNED_PHASE_TRAITEMENT, '') <> 'E'
-                UNION ALL SELECT LTRIM(RTRIM(GPIMP_NOM_IMPRIMANTE)), 0, 1, 0 FROM v2.GROUPE_IMPRESSION
-                WHERE GPIMP_NOM_IMPRIMANTE IS NOT NULL AND ISNULL(GPIMP_PHASE_TRAITEMENT, '') <> 'E'
-                UNION ALL SELECT LTRIM(RTRIM(LOT_NOM_IMPRIMANTE)), 0, 0, 1 FROM v2.LOT WHERE LOT_NOM_IMPRIMANTE IS NOT NULL
+                SELECT LTRIM(RTRIM(NomImprimante)) AS Nom, 1 AS Editions, 0 AS Groupes, 0 AS Lots FROM edi.Edition
+                WHERE NomImprimante IS NOT NULL AND ISNULL(Etat, '') <> 'E'
+                UNION ALL SELECT LTRIM(RTRIM(NomImprimante)), 0, 1, 0 FROM edi.Impression
+                WHERE NumeroGroupe IS NOT NULL AND NomImprimante IS NOT NULL AND Etat <> N'E'
+                UNION ALL SELECT LTRIM(RTRIM(NomImprimante)), 0, 0, 1 FROM edi.FileImpression WHERE Genre = N'Lot' AND NomImprimante IS NOT NULL
             ) AS a WHERE Nom <> '' GROUP BY UPPER(Nom)
             """, cn))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
@@ -196,8 +196,8 @@ internal static class DeclarationsImprimantes
             """, ct, new SqlParameter("@n", saisi)))
             if (await r.ReadAsync(ct)) (nom, physique) = (r.GetString(0).Trim(), r.GetString(1).Trim());
         if (nom is null) return IssueGeste.Refuser($"L'imprimante « {saisi} » n'est pas déclarée dans le greffe : rien n'est supprimé.");
-        var groupes = await CompterAsync(geste, "SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION WHERE UPPER(GPIMP_NOM_IMPRIMANTE) = UPPER(@n)", nom, ct);
-        var lots = await CompterAsync(geste, "SELECT COUNT(*) FROM v2.LOT WHERE UPPER(LOT_NOM_IMPRIMANTE) = UPPER(@n)", nom, ct);
+        var groupes = await CompterAsync(geste, "SELECT COUNT(*) FROM edi.Impression WHERE NumeroGroupe IS NOT NULL AND NomImprimante = @n", nom, ct);
+        var lots = await CompterAsync(geste, "SELECT COUNT(*) FROM edi.FileImpression WHERE Genre = N'Lot' AND NomImprimante = @n", nom, ct);
         if (groupes + lots > 0)
             return IssueGeste.Refuser($"L'imprimante « {nom} » est encore appelée par {groupes} groupe(s) d'impression et {lots} lot(s) : RIG v2 renvoie ces appels "
                                       + "vers une imprimante de remplacement avant de la supprimer. Redirigez-la plutôt vers une autre imprimante physique. Rien n'est supprimé.");

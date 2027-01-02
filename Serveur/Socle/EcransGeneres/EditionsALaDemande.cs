@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// EdiCasierJudiciaire\CasierJudiciaireEdiEntrant.cs:340-500. BODCP, LBODCP et TRCJNRET n'ont pas d'agent dans RIG v2 : le service EDI les pose au retour de la DILA ou du casier national. Une
 /// reception de la V3 qui integre ces retours appelle les memes methodes (<see cref="CertificatAsync"/>, <see cref="ListeParutionsAsync"/>, <see cref="RetourCasierAsync"/>) dans son geste.
 /// CE QUI S'ECRIT : la demande validee (arrivee, categorie, ligne du rapport), ses lignes d'edition « lot 1 » et leur destinataire, comme RIG v2 ; EN PLUS la demande d'edition de la V3
-/// (v2.DEMANDE_EDITION) qui porte ce que le document couvre, d'ou « Visualiser » le fabrique.
+/// (edi.Edition) qui porte ce que le document couvre, d'ou « Visualiser » le fabrique.
 /// </summary>
 internal static class EditionsALaDemande
 {
@@ -60,23 +60,23 @@ internal static class EditionsALaDemande
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, id, d.Processus, "V", ct, modeArrivee: d.ModeArrivee);
         if (refusArrivee is not null) return (null, refusArrivee);
 
-        var agent = await CreationV2.IdV2Async(geste, ct);
+        var compte = await DemandesRcs.CompteAsync(geste, ct);
         var (nom, bloc) = await DestinataireLuAsync(geste, destinataire, ct);
-        var deLaLigne = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_EDITION", ct);
+        var deLaLigne = await EditionsV2.ColonnesAsync(geste, "edi.LigneEdition", ct);
         var (posees, editions) = (new List<int>(), new List<int>());
         foreach (var l in lignes)
         {
-            var ligne = await LignesEditionV2.AjouterAsync(geste, id, l.Modele, l.Ordre, null, l.Sceau, ct, rectoVerso: l.RectoVerso, idDestinataire: destinataire, idUtilisateur: agent, differe: l.Differe);
+            var ligne = await LignesEditionV2.AjouterAsync(geste, id, l.Modele, l.Ordre, null, l.Sceau, ct, rectoVerso: l.RectoVerso, idDestinataire: destinataire, idCompte: compte, differe: l.Differe);
             posees.Add(ligne);
-            if (l.Regle is not null && deLaLigne.Contains("LGEDT_REGLE_DESTINATAIRE"))
-                await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_REGLE_DESTINATAIRE = @r WHERE LGEDT_ID_LGEDT = @l", ct, new SqlParameter("@r", l.Regle), new SqlParameter("@l", ligne));
-            if (l.Certifie && deLaLigne.Contains("LGEDT_CERTIFICAT_ELECTRONIQUE"))
-                await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_CERTIFICAT_ELECTRONIQUE = 1, LGEDT_EST_PDF = 1 WHERE LGEDT_ID_LGEDT = @l", ct, new SqlParameter("@l", ligne));
+            if (l.Regle is not null && deLaLigne.Contains("RegleDestinataire"))
+                await geste.EcrireAsync("UPDATE edi.LigneEdition SET RegleDestinataire = @r WHERE Id = @l", ct, new SqlParameter("@r", l.Regle), new SqlParameter("@l", ligne));
+            if (l.Certifie && deLaLigne.Contains("EstCertifiee"))
+                await geste.EcrireAsync("UPDATE edi.LigneEdition SET EstCertifiee = 1, EstPdf = 1 WHERE Id = @l", ct, new SqlParameter("@l", ligne));
             if (!ModelesLotUn.ALaDemande.TryGetValue(l.Modele, out var libelle)) continue; // Un document que la V3 ne fabrique pas : sa ligne seule, l'ecran le dit.
             editions.Add(await EditionsV2.DemandeEditionAsync(geste, id, EditionsV2.SansParametre(libelle, ModelesLotUn.TypeGeneration), libelle, null, null, null, null, ct, new Dictionary<string, object?>
             {
-                ["DMNED_CODE_MAQUETTE"] = l.Modele, ["DMNED_CODE_PROCESSUS"] = d.Processus, ["DMNED_ID_INFDS"] = destinataire, ["DMNED_DESIGNATION_DESTINATAIRE"] = nom, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc,
-                ["DMNED_RECTO_VERSO"] = l.RectoVerso, ["DMNED_PARAMETRE_GENERATION"] = "<PARAMETRES " + string.Join(" ", l.Parametres.Select(p => $"{p.Cle}=\"{SecurityElement.Escape(p.Valeur)}\"")) + " />",
+                ["CodeMaquette"] = l.Modele, ["CodeProcessus"] = d.Processus, ["IdDestinataire"] = destinataire, ["NomDestinataire"] = nom, ["BlocAdresse"] = bloc,
+                ["EstRectoVerso"] = l.RectoVerso, ["Parametres"] = "<PARAMETRES " + string.Join(" ", l.Parametres.Select(p => $"{p.Cle}=\"{SecurityElement.Escape(p.Valeur)}\"")) + " />",
             }));
         }
         return (new Posee(id, numero, [.. posees], [.. editions]), null);
@@ -84,7 +84,7 @@ internal static class EditionsALaDemande
 
     private static async Task<(string? Nom, string? Bloc)> DestinataireLuAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT INFDS_NOM_DESTINATAIRE, INFDS_BLOC_ADRESSE FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_INFDS = @i", ct, new SqlParameter("@i", id));
+        await using var r = await geste.LireAsync("SELECT Nom AS Nom, BlocAdresse AS BlocAdresse FROM edi.DestinataireEdition WHERE Id = @i", ct, new SqlParameter("@i", id));
         return await r.ReadAsync(ct) ? (r.IsDBNull(0) ? null : r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1)) : (null, null);
     }
 
@@ -93,36 +93,29 @@ internal static class EditionsALaDemande
     {
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_FORMAT_NON_STRUCTURE"] = false, ["INFDS_CLIENT"] = false, ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false,
+            ["Transmission"] = "IMP", ["EstAdresseLibre"] = false, ["EstClient"] = false, ["EstPret"] = false, ["EstTransmis"] = false,
         };
         foreach (var (c, v) in propres) valeurs[c] = v;
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct);
-        return await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS", valeurs.Where(v => v.Key == "INFDS_TRANSMISSION" || presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var presentes = await EditionsV2.ColonnesAsync(geste, "edi.DestinataireEdition", ct);
+        return await geste.InsererAsync("edi.DestinataireEdition", "Id", valeurs.Where(v => v.Key == "Transmission" || presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
     }
 
     /// <summary>FileEdition.GetFileEdition(nom) puis son lot ouvert (GetTraitementEditionOuverte), cree s'il n'y en a pas ; null : le greffe n'a pas cette file.</summary>
     internal static async Task<int?> LotOuvertAsync(GesteEnCours geste, string? nom, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.FILE_EDITION", ct)) return null;
         int file;
-        object? auto, imprimante;
+        object? imprimante;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) f.FLEDT_ID_FLEDT, f.FLEDT_IMPRESSION_AUTO, f.FLEDT_IMPRIMANTE1,
-                   (SELECT TOP (1) t.TRTED_ID_TRTED FROM v2.TRAITEMENT_EDITION AS t WITH (UPDLOCK, HOLDLOCK) WHERE t.TRTED_ID_FLEDT = f.FLEDT_ID_FLEDT AND t.TRTED_CLOTURE = 0 ORDER BY t.TRTED_ID_TRTED)
-            FROM v2.FILE_EDITION AS f WHERE f.FLEDT_NOM_RIG = @n ORDER BY f.FLEDT_ID_FLEDT
+            SELECT TOP (1) f.Id, f.NomImprimante,
+                   (SELECT TOP (1) t.Id FROM edi.Impression AS t WITH (UPDLOCK, HOLDLOCK) WHERE t.IdFileImpression = f.Id AND t.NumeroGroupe IS NULL AND t.Etat = N'I' ORDER BY t.Id)
+            FROM edi.FileImpression AS f WHERE f.Code = @n ORDER BY f.Id
             """, ct, new SqlParameter("@n", (object?)nom ?? DBNull.Value)))
         {
             if (!await r.ReadAsync(ct)) return null;
-            if (!r.IsDBNull(3)) return r.GetInt32(3);
-            (file, auto, imprimante) = (r.GetInt32(0), r[1], r[2]);
+            if (!r.IsDBNull(2)) return r.GetInt32(2);
+            (file, imprimante) = (r.GetInt32(0), r[1]);
         }
-        var lot = await geste.InsererAsync("v2.TRAITEMENT_EDITION", "TRTED_ID_TRTED", new Dictionary<string, object?>
-        {
-            ["TRTED_ID_FLEDT"] = file, ["TRTED_DATE_OUVERTURE"] = geste.Maintenant, ["TRTED_CLOTURE"] = false, ["TRTED_EN_COURS"] = false, ["TRTED_FIN_TRANSMISSION"] = false,
-            ["TRTED_IMPRESSION"] = false, ["TRTED_IMPRESSION_AUTO"] = auto is true, ["TRTED_IMPRIMANTE1"] = imprimante is DBNull ? null : imprimante, ["TRTED_REPARTIR"] = false,
-        }, ct);
-        await geste.EcrireAsync("UPDATE v2.FILE_EDITION SET FLEDT_ID_TRTED = @t WHERE FLEDT_ID_FLEDT = @f", ct, new SqlParameter("@t", lot), new SqlParameter("@f", file));
-        return lot;
+        return await geste.InsererAsync("edi.Impression", "Id", new Dictionary<string, object?> { ["IdFileImpression"] = file, ["DebuteeLe"] = geste.Maintenant, ["NomImprimante"] = imprimante is DBNull ? null : imprimante }, ct);
     }
 
     /// <summary>La file d'edition de RIG v2 n'est pas au greffe : RIG v2 ne pose rien non plus (« échec récupération file édition différée »).</summary>
@@ -159,7 +152,7 @@ internal static class EditionsALaDemande
     internal static async Task<(Posee? Posee, string? Refus)> CertificatAsync(GesteEnCours geste, Annonce a, CancellationToken ct)
     {
         if (await LotOuvertAsync(geste, FileBodacc, ct) is not { } lot) return (null, SansFile(FileBodacc));
-        var destinataire = await DestinataireAsync(geste, new Dictionary<string, object?> { ["INFDS_ID_TRTED"] = lot, ["INFDS_NOM_DESTINATAIRE"] = Couper(a.Designation, 255), ["INFDS_BLOC_ADRESSE"] = await AdresseDOrigineAsync(geste, a.Action, ct) }, ct);
+        var destinataire = await DestinataireAsync(geste, new Dictionary<string, object?> { ["IdImpression"] = lot, ["Nom"] = Couper(a.Designation, 255), ["BlocAdresse"] = await AdresseDOrigineAsync(geste, a.Action, ct) }, ct);
         return await PoserAsync(geste, new Demande("BODCP", a.Designation) { Indicatif = Couper(a.Indicatif, 14), Action = a.Action, Dossier = a.NonInscrit is null ? a.Dossier : null, NonInscrit = a.NonInscrit }, destinataire,
         [
             new("EFORMA1_1_IMP", 1, "signature", [], Differe: true),
@@ -171,7 +164,7 @@ internal static class EditionsALaDemande
     internal static async Task<(Posee? Posee, string? Refus)> ListeParutionsAsync(GesteEnCours geste, IReadOnlyList<Annonce> annonces, CancellationToken ct)
     {
         if (await LotOuvertAsync(geste, FileBodacc, ct) is not { } lot) return (null, SansFile(FileBodacc));
-        var destinataire = await DestinataireAsync(geste, new Dictionary<string, object?> { ["INFDS_ID_TRTED"] = lot, ["INFDS_NOM_DESTINATAIRE"] = "Document interne" }, ct);
+        var destinataire = await DestinataireAsync(geste, new Dictionary<string, object?> { ["IdImpression"] = lot, ["Nom"] = "Document interne" }, ct);
         return await PoserAsync(geste, new Demande("LBODCP", "Liste des certificats de parution au Bodacc"), destinataire,
             [new("LBODCP_1_IMP", 1, "", [(FluxEditionsRcs.ParamBodacc, string.Join(",", annonces.Select(a => a.Id)))], Differe: true, RectoVerso: true)], ct);
     }
@@ -180,13 +173,13 @@ internal static class EditionsALaDemande
     /// d'edition « EFORMA ». La premiere trouvee tranche, meme vide ou « Document interne ».</summary>
     private static async Task<string?> AdresseDOrigineAsync(GesteEnCours geste, int action, CancellationToken ct)
     {
-        const string lignes = "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE d.IdAction = @a AND ";
+        const string lignes = "SELECT TOP (1) i.BlocAdresse FROM rcs.DemandeLiee AS d JOIN edi.LigneEdition AS l ON l.IdDemande = d.Id JOIN edi.DestinataireEdition AS i ON i.Id = l.IdDestinataire WHERE d.IdAction = @a AND ";
         foreach (var requete in new[]
                  {
-                     lignes + "l.LGEDT_CODE_MODELE_DOC LIKE 'EFORMA1%' ORDER BY d.Id, l.LGEDT_ID_LGEDT",
-                     lignes + "l.LGEDT_TRANSMISSION = 'IMP' AND l.LGEDT_CODE_MODELE_DOC NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP') ORDER BY d.Id, l.LGEDT_ID_LGEDT",
-                     "SELECT TOP (1) i.INFDS_BLOC_ADRESSE FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = e.DMNED_ID_INFDS "
-                     + "WHERE d.IdAction = @a AND e.DMNED_CODE_PROCESSUS LIKE 'EFORMA%' ORDER BY d.Id, e.DMNED_ID_DMNED",
+                     lignes + "l.CodeModele LIKE 'EFORMA1%' ORDER BY d.Id, l.Id",
+                     lignes + "l.Transmission = 'IMP' AND l.CodeModele NOT IN ('ANOTIF_1_IMP', 'BRDART3_1_IMP', 'KBISXML_1_PDF', 'AINPI_1_IMP') ORDER BY d.Id, l.Id",
+                     "SELECT TOP (1) i.BlocAdresse FROM rcs.DemandeLiee AS d JOIN edi.Edition AS e ON e.IdDemande = d.Id JOIN edi.DestinataireEdition AS i ON i.Id = e.IdDestinataire "
+                     + "WHERE d.IdAction = @a AND e.CodeProcessus LIKE 'EFORMA%' ORDER BY d.Id, e.Id",
                  })
         {
             await using var r = await geste.LireAsync(requete, ct, new SqlParameter("@a", action));
@@ -211,7 +204,7 @@ internal static class EditionsALaDemande
         if (await LotOuvertAsync(geste, FileCasier, ct) is not { } lot) return (null, SansFile(FileCasier));
         var destinataire = await DestinataireAsync(geste, new Dictionary<string, object?>
         {
-            ["INFDS_ID_TRTED"] = lot, ["INFDS_TRANSMISSION"] = "DOC", ["INFDS_NOM_DESTINATAIRE"] = await CodeGreffeAsync(geste, ct),
+            ["IdImpression"] = lot, ["Transmission"] = "DOC", ["Nom"] = await CodeGreffeAsync(geste, ct),
         }, ct);
         return await PoserAsync(geste, new Demande("TRCJNRET", nom), destinataire, [new(modele, 1, "", [(FluxEditionsRcs.ParamCasiers, string.Join(",", casiers))], Differe: true)], ct);
     }
@@ -224,7 +217,7 @@ internal static class EditionsALaDemande
     internal static async Task<int> AuGreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
         var code = await CodeGreffeAsync(geste, ct);
-        var valeurs = new Dictionary<string, object?> { ["INFDS_REFERENCES_CLIENT"] = code, ["INFDS_FORMAT_NON_STRUCTURE"] = true };
+        var valeurs = new Dictionary<string, object?> { ["ReferencesClient"] = code, ["EstAdresseLibre"] = true };
         await using (var r = await geste.LireAsync("""
             SELECT g.*, t.NomGreffeMinuscule AS NomDuGreffe, v.LibelleDeveloppe AS LibelleVoie, p.Libelle AS LibellePays, m.PRMED_DE_NOM_MIN AS DeVille
             FROM ref.Greffe AS g LEFT JOIN ref.TypeGreffe AS t ON t.Code = g.TypeGreffe LEFT JOIN ref.TypeVoie AS v ON v.Code = g.TypeVoie LEFT JOIN ref.Pays AS p ON p.Code = 'FRA'
@@ -235,9 +228,9 @@ internal static class EditionsALaDemande
                 string V(string c) => FormeLigne.Texte(r, c).Trim();
                 object? Ou(string c) => V(c) is { Length: > 0 } v ? v : null;
                 var nom = $"{V("NomDuGreffe")} {V("DeVille")}";
-                valeurs["INFDS_NOM_DESTINATAIRE"] = nom;
-                valeurs["INFDS_BLOC_ADRESSE"] = $"{nom}|{V("NumeroVoie")}  {V("LibelleVoie")} {V("NomVoie")}|{V("CodePostal")} - {V("LocalitePostale")}|{V("LibellePays")}";
-                (valeurs["INFDS_NUMERO_VOIE"], valeurs["INFDS_TYPE_VOIE"], valeurs["INFDS_NOM_VOIE"], valeurs["INFDS_CODE_POSTAL"], valeurs["INFDS_LOCALITE_POSTALE"], valeurs["INFDS_PAYS"])
+                valeurs["Nom"] = nom;
+                valeurs["BlocAdresse"] = $"{nom}|{V("NumeroVoie")}  {V("LibelleVoie")} {V("NomVoie")}|{V("CodePostal")} - {V("LocalitePostale")}|{V("LibellePays")}";
+                (valeurs["NumeroVoie"], valeurs["TypeVoie"], valeurs["NomVoie"], valeurs["CodePostal"], valeurs["Localite"], valeurs["Pays"])
                     = (Ou("NumeroVoie"), Ou("TypeVoie"), Ou("NomVoie"), Ou("CodePostal"), Ou("LocalitePostale"), "FRA");
             }
         return await DestinataireAsync(geste, valeurs, ct);

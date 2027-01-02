@@ -135,8 +135,8 @@ internal static partial class Programme
         // ---- C. « Visualiser » une edition KBISXML_1_PDF non produite.
         var nonProduites = new List<int>();
         await using (var cmd = new SqlCommand($"""
-            SELECT TOP (20) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION
-            WHERE DMNED_CODE_MAQUETTE = '{Kbis.Maquette}' AND DMNED_NUM_DOCUMENT_EDITION IS NULL ORDER BY DMNED_ID_DMNED DESC
+            SELECT TOP (20) Id FROM edi.Edition
+            WHERE CodeMaquette = '{Kbis.Maquette}' AND NumeroDocument IS NULL ORDER BY Id DESC
             """, v3))
         await using (var r = await cmd.ExecuteReaderAsync())
             while (await r.ReadAsync()) nonProduites.Add(r.GetInt32(0));
@@ -169,7 +169,7 @@ internal static partial class Programme
             // La demande posee par le banc ne reste pas : les autres cas et le passage suivant voient la base comme avant.
             if (posee is > 0)
             {
-                await using var retrait = new SqlCommand("DELETE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @e AND DMNED_NUM_DOCUMENT_EDITION IS NULL", v3);
+                await using var retrait = new SqlCommand("DELETE FROM edi.Edition WHERE Id = @e AND NumeroDocument IS NULL", v3);
                 retrait.Parameters.AddWithValue("@e", posee.Value);
                 Exiger(await retrait.ExecuteNonQueryAsync() == 1, $"kbis : la demande {posee} posee par le banc est retiree de la base V3");
             }
@@ -192,11 +192,11 @@ internal static partial class Programme
             idDossier = await r.ReadAsync(ct) ? r.GetString(0) : throw new InvalidDataException($"le dossier {numero} n'est pas dans la base V3");
         var (libelle, valeurs) = await EditionsV2.RepriseParametreAsync(geste, "LOT1_KBISXML_1_PDF", ct)
             ?? throw new InvalidDataException("le reglage d'edition LOT1_KBISXML_1_PDF n'est pas dans la base V3");
-        if ((valeurs.GetValueOrDefault("DMNED_CODE_MAQUETTE") as string)?.Trim() != Kbis.Maquette)
+        if ((valeurs.GetValueOrDefault("CodeMaquette") as string)?.Trim() != Kbis.Maquette)
             throw new InvalidDataException($"le reglage LOT1_KBISXML_1_PDF ne vise pas la maquette {Kbis.Maquette}");
-        valeurs["DMNED_IMPRESSION"] = false;
-        valeurs["DMNED_AFF_AVANT_IMPRESSION"] = false;
-        valeurs["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsRcsV2.DocumentInterne;
+        valeurs["EstImprimee"] = false;
+        valeurs["EstAfficheeAvantImpression"] = false;
+        valeurs["NomDestinataire"] = EditionsRcsV2.DocumentInterne;
         var id = await EditionsV2.DemandeEditionAsync(geste, null, new EditionsV2.ParametreEdition("LOT1_KBISXML_1_PDF", libelle, "RIG_LOT_UN", null, null),
             libelle, "DOSSIER_RCS", idDossier, null, null, ct, valeurs);
         await tx.CommitAsync(ct);

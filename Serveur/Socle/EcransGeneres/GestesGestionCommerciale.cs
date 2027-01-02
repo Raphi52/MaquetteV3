@@ -1491,11 +1491,11 @@ internal static class GestesGestionCommerciale
             if (await r.ReadAsync(ct) && !r.IsDBNull(0)) idAdresse = r.GetInt32(0);
         var nom = designation.Length > 75 ? designation[..75] : designation;
         var bloc = idAdresse is { } a ? await EditionsEvenement.BlocAdresseAsync(geste, a, ct) : "";
-        int? destinataire = await DemandeClotureeV2.TableAsync(geste, "v2.INFO_DESTINATAIRE", ct)
+        int? destinataire = await DemandeClotureeV2.TableAsync(geste, "edi.DestinataireEdition", ct)
             ? await EditionsALaDemande.DestinataireAsync(geste, new Dictionary<string, object?>
             {
-                ["INFDS_NOM_DESTINATAIRE"] = designation, ["INFDS_BLOC_ADRESSE"] = bloc.Length == 0 ? nom : nom + "|" + bloc,
-                ["INFDS_ID_ADRBS"] = idAdresse, ["INFDS_ID_CLIEN"] = client,
+                ["Nom"] = designation, ["BlocAdresse"] = bloc.Length == 0 ? nom : nom + "|" + bloc,
+                ["IdAdresse"] = idAdresse, ["IdClient"] = client,
             }, ct)
             : null;
         var edition = new EditionsEvenementV2.Edition
@@ -1503,18 +1503,18 @@ internal static class GestesGestionCommerciale
             Parametres = (await EditionsEvenementV2.ReglageEditionAsync(geste, reglage, ct))?.Parametres ?? new SortedDictionary<string, string>(StringComparer.Ordinal),
             TypeGeneration = "RIG_LOT_UN", LibelleImpose = "Facture", SansListeDestinataires = true, Impression = imprimer, LibelleSource = "Facturation",
         };
-        edition.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "FACTURE";
-        edition.Colonnes["DMNED_VALEUR_ID_SOURCE"] = "Facture à numéroter";
-        edition.Colonnes["DMNED_RECTO_VERSO"] = true;
-        edition.Colonnes["DMNED_IMPRESSION"] = imprimer;
-        edition.Colonnes["DMNED_TYPE_DESTINATAIRE"] = "LIBRE";
-        edition.Colonnes["DMNED_DESIGNATION_DESTINATAIRE"] = designation;
-        edition.Colonnes["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc;
-        edition.Colonnes["DMNED_VALEUR_ID_DESTINATAIRE"] = destinataire?.ToString(CultureInfo.InvariantCulture);
-        edition.Colonnes["DMNED_ID_INFDS"] = destinataire;
-        edition.Colonnes["DMNED_CODE_CFECP"] = parametre.Cfecp;
-        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
-        edition.Colonnes["DMNED_PARAMETRE_GENERATION"] = DepotsPcV2.Generation(new Dictionary<string, string>
+        edition.Colonnes["EntiteSource"] = "FACTURE";
+        edition.Colonnes["ValeurSource"] = "Facture à numéroter";
+        edition.Colonnes["EstRectoVerso"] = true;
+        edition.Colonnes["EstImprimee"] = imprimer;
+        edition.Colonnes["TypeDestinataire"] = "LIBRE";
+        edition.Colonnes["NomDestinataire"] = designation;
+        edition.Colonnes["BlocAdresse"] = bloc;
+        edition.Colonnes["ValeurDestinataire"] = destinataire?.ToString(CultureInfo.InvariantCulture);
+        edition.Colonnes["IdDestinataire"] = destinataire;
+        edition.Colonnes["CodePieceCoffre"] = parametre.Cfecp;
+        edition.Colonnes["EstGroupeeAutomatiquement"] = true;
+        edition.Colonnes["Parametres"] = DepotsPcV2.Generation(new Dictionary<string, string>
         {
             ["HAS_OBSERVATION"] = await DepotsPcV2.ObservationAsync(geste, reglage, ct), ["NUM_DEMANDE"] = numeroDemande,
         });
@@ -1749,11 +1749,11 @@ internal static class GestesGestionCommerciale
         {
             EditionGeste? edition = null;
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) e.DMNED_ID_DMNED, ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, '') AS Destinataire, ISNULL(e.DMNED_LOT, '') AS Lot,
-                       ISNULL(e.DMNED_PHASE_TRAITEMENT, '') AS Phase
+                SELECT TOP (1) e.Id, ISNULL(e.NomDestinataire, '') AS Destinataire, ISNULL(e.NomFile, '') AS Lot,
+                       ISNULL(e.Etat, '') AS Phase
                 FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande
-                INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
-                WHERE f.NumeroFacture = @n AND e.DMNED_CODE_PROCESSUS LIKE '%FACT%' ORDER BY e.DMNED_ID_DMNED DESC
+                INNER JOIN edi.Edition AS e ON e.IdDemande = d.Id
+                WHERE f.NumeroFacture = @n AND e.CodeProcessus LIKE '%FACT%' ORDER BY e.Id DESC
                 """, ct, new SqlParameter("@n", numero)))
                 if (await r.ReadAsync(ct))
                     edition = new EditionGeste($"{(type == Noeud.Avoir ? "Avoir" : "Facture")} n° {numero}", FormeLigne.Texte(r, "Destinataire").Trim(),
@@ -1798,8 +1798,8 @@ internal static class GestesGestionCommerciale
             int? ligne = null;
             string? destination = null;
             await using (var r = await geste.LireAsync("""
-                SELECT TOP (1) LGEDT_ID_LGEDT, LGEDT_DESTINATION_PHYSIQUE FROM v2.LIGNE_EDITION
-                WHERE LGEDT_ID_DMND = @d AND LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' ORDER BY LGEDT_ID_LGEDT
+                SELECT TOP (1) Id AS Id, Destination AS Destination FROM edi.LigneEdition
+                WHERE IdDemande = @d AND CodeModele = 'FACT_3_IMP' ORDER BY Id
                 """, ct, new SqlParameter("@d", idDemande)))
                 if (await r.ReadAsync(ct)) { ligne = r.GetInt32(0); destination = r.IsDBNull(1) ? null : r.GetString(1); }
             if (ligne is { } existante)
@@ -1807,7 +1807,7 @@ internal static class GestesGestionCommerciale
                 // « La ligne existe... On force à Proximité si ce n'est pas le cas » (ModGeneral.bas:2299-2302).
                 if (destination != "Proximité")
                 {
-                    await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_DESTINATION_PHYSIQUE = N'Proximité' WHERE LGEDT_ID_LGEDT = @l", ct,
+                    await geste.EcrireAsync("UPDATE edi.LigneEdition SET Destination = N'Proximité' WHERE Id = @l", ct,
                         new SqlParameter("@l", existante));
                     traces.Add(new TraceGeste("facture", $"la ligne d'édition de la facture n°{numero}", existante.ToString(CultureInfo.InvariantCulture),
                         "a modifie", new { Destination = destination }, new { Destination = "Proximité" }));
@@ -1864,16 +1864,16 @@ internal static class GestesGestionCommerciale
         }
         if (idAdresse is { } deBase && await EditionsEvenement.BlocAdresseAsync(geste, deBase, ct) is { Length: > 0 } bloc0) lignes = bloc0;
         var bloc = designation + "|" + lignes;
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct);
+        var presentes = await EditionsV2.ColonnesAsync(geste, "edi.DestinataireEdition", ct);
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_DATE_EN_TETE"] = (dateFacture ?? geste.Maintenant).Date,
-            ["INFDS_NOM_DESTINATAIRE"] = designation.Length > 99 ? designation[..99] : designation, ["INFDS_FORMAT_NON_STRUCTURE"] = true,
-            ["INFDS_BLOC_ADRESSE"] = bloc.Length > 799 ? bloc[..799] : bloc, ["INFDS_CLIENT"] = true, ["INFDS_LOT_PRET"] = false,
-            ["INFDS_LOT_TRANSMIS"] = false, ["INFDS_ID_CLIEN"] = client, ["INFDS_TYPE_ADRESSE"] = typeAdresse,
+            ["Transmission"] = "IMP", ["DateEnTete"] = (dateFacture ?? geste.Maintenant).Date,
+            ["Nom"] = designation.Length > 99 ? designation[..99] : designation, ["EstAdresseLibre"] = true,
+            ["BlocAdresse"] = bloc.Length > 799 ? bloc[..799] : bloc, ["EstClient"] = true, ["EstPret"] = false,
+            ["EstTransmis"] = false, ["IdClient"] = client, ["TypeAdresse"] = typeAdresse,
         };
-        return await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS",
-            valeurs.Where(x => x.Key == "INFDS_TRANSMISSION" || presentes.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value), ct);
+        return await geste.InsererAsync("edi.DestinataireEdition", "Id",
+            valeurs.Where(x => x.Key == "Transmission" || presentes.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value), ct);
     }
 
     /// <summary>insertion_lgedition (frmGenererLigneEdition.frm:171-190), au mot près : FACT_3_IMP, transmission IMP, « Proximité », ordre 1, un
@@ -1881,22 +1881,22 @@ internal static class GestesGestionCommerciale
     /// <paramref name="autres"/> : les colonnes qu'un avoir reprend de la ligne de sa facture (AvoirV2.cs).
     internal static async Task<int> LigneEditionFactureAsync(GesteEnCours geste, int idDemande, int? idDestinataire, CancellationToken ct, IReadOnlyDictionary<string, object?>? autres = null)
     {
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.LIGNE_EDITION", ct);
+        var presentes = await EditionsV2.ColonnesAsync(geste, "edi.LigneEdition", ct);
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["LGEDT_ID_DMND"] = idDemande, ["LGEDT_ID_INFDS"] = idDestinataire, ["LGEDT_CODE_MODELE_DOC"] = "FACT_3_IMP", ["LGEDT_TRANSMISSION"] = "IMP",
-            ["LGEDT_DESTINATION_PHYSIQUE"] = "Proximité", ["LGEDT_NUM_ORDRE"] = (short)1, ["LGEDT_NOMBRE"] = (short)1, ["LGEDT_DIFFERE"] = false,
-            ["LGEDT_RETENTION"] = false, ["LGEDT_PERSONNALISATION"] = "", ["LGEDT_NUM_DIAGNOSTIQUE"] = 0, ["LGEDT_SCEAU"] = "",
-            ["LGEDT_NOMBRE_MODIF"] = false, ["LGEDT_WORD_VISIBLE"] = false, ["LGEDT_ETAT"] = "1", ["LGEDT_RECTO_VERSO"] = true,
+            ["IdDemande"] = idDemande, ["IdDestinataire"] = idDestinataire, ["CodeModele"] = "FACT_3_IMP", ["Transmission"] = "IMP",
+            ["Destination"] = "Proximité", ["Ordre"] = (short)1, ["NombreExemplaires"] = (short)1, ["EstDifferee"] = false,
+            ["Personnalisation"] = "", ["NumeroDiagnostic"] = 0, ["Sceau"] = "",
+            ["EstNombreModifiable"] = false, ["EstWordVisible"] = false, ["EstPrete"] = "1", ["EstRectoVerso"] = true,
             // Les colonnes NOT NULL que RIG v2 laisse à leur DEFAULT (LIGNE_EDITION de RIG_DEV, lu le 10/12/2026 sur sa copie : LGEDT_IMPRIMER ((1)),
             // les autres ((0))), que la base V3 ne recopie pas (LignesEditionV2).
-            ["LGEDT_TRAITEE"] = false, ["LGEDT_HORS_EDITION_MQT"] = false, ["LGEDT_EN_COURS"] = false, ["LGEDT_A_EDITER"] = false,
-            ["LGEDT_A_TRANSMETTRE"] = false, ["LGEDT_FICHIER_SOURCE"] = false, ["LGEDT_CERTIFICAT_ELECTRONIQUE"] = false, ["LGEDT_EST_PDF"] = false,
-            ["LGEDT_IMPRIMER"] = true, ["LGEDT_NON_SUPPRESSIBLE"] = false, ["LGEDT_NON_MODIFIABLE"] = false,
+            ["EstAEditer"] = false,
+            ["EstCertifiee"] = false, ["EstPdf"] = false,
+            ["EstImprimee"] = true, ["EstNonSupprimable"] = false, ["EstNonModifiable"] = false,
         };
         foreach (var (colonne, valeur) in autres ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
-        string[] essentielles = ["LGEDT_ID_DMND", "LGEDT_CODE_MODELE_DOC", "LGEDT_TRANSMISSION"];
-        return await geste.InsererAsync("v2.LIGNE_EDITION", "LGEDT_ID_LGEDT",
+        string[] essentielles = ["IdDemande", "CodeModele", "Transmission"];
+        return await geste.InsererAsync("edi.LigneEdition", "Id",
             valeurs.Where(x => essentielles.Contains(x.Key) || presentes.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value), ct);
     }
 }

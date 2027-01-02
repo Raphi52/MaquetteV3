@@ -25,7 +25,7 @@ namespace RigV3.Serveur.Socle.Courriers;
 ///   - un dossier RCS : PROC_COURRIER.cs (« Edition d'un courrier sur un dossier RCS ») et son courrier divers COURRIER_DIV (:20-27), au
 ///     destinataire saisi (OPE_DESTINATAIRE : designation et bloc adresse, :206-213), le parametre d'edition exige (« Le paramètre d'édition
 ///     {0} n'existe pas dans ce greffe. », _VerifierParametrageEditions, :150-155).
-/// CE QUE FAIT LA V3 : le modele est relu ICI dans la base du greffe (edi.CourrierJudiciaire, v2.PARAMETRE_EDITION, v2.MAQUETTE) ; l'edition est
+/// CE QUE FAIT LA V3 : le modele est relu ICI dans la base du greffe (edi.CourrierJudiciaire, edi.ModeleEdition, v2.MAQUETTE) ; l'edition est
 /// posee par EditionsV2.DemandeEditionWordAsync puis PRODUITE en PDF par le moteur commun (MoteurEditions.ProduireUneAsync, lot 1), dans le
 /// meme geste : un courrier qui ne se produit pas n'ecrit rien. Les donnees du dossier viennent de l'extracteur de son entite
 /// (ExtracteursCourriers.cs, ExtracteurProcedureCollective du lot 1).
@@ -109,7 +109,7 @@ internal static class CourriersDuDossier
         var lus = new List<(string Code, string Libelle, string Parametre, bool AvecDestinataire)>();
         if (d.Entite == RoutesCourriers.EntiteDossierRcs)
         {
-            await using var cmd = new SqlCommand("SELECT TOP (1) PRMED_LIBELLE FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", cn, tx);
+            await using var cmd = new SqlCommand("SELECT TOP (1) Libelle FROM edi.ModeleEdition WHERE Code = @c", cn, tx);
             cmd.Parameters.AddWithValue("@c", RoutesCourriers.CodeCourrierDiversRcs);
             var libelle = Convert.ToString(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture)?.Trim();
             lus.Add((RoutesCourriers.CodeCourrierDiversRcs, string.IsNullOrEmpty(libelle) ? "Courrier divers" : libelle,
@@ -169,11 +169,11 @@ internal static class CourriersDuDossier
     {
         if (parametre.Length == 0) return $"Le courrier « {libelle} » n'a pas de Code de Paramètre Edition.";
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) ISNULL(p.PRMED_TYPE_GENERATION, ''), ISNULL(p.PRMED_CODE_MAQUETTE, ''), ISNULL(m.MQTT_NUM_DOCUMENT_DOCX, ''),
+            SELECT TOP (1) ISNULL(p.TypeGeneration, ''), ISNULL(p.CodeMaquette, ''), ISNULL(m.MQTT_NUM_DOCUMENT_DOCX, ''),
                    CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX) THEN 1 ELSE 0 END)
-            FROM v2.PARAMETRE_EDITION AS p
-            OUTER APPLY (SELECT TOP (1) x.MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE AS x WHERE x.MQTT_CODE_MAQUETTE = p.PRMED_CODE_MAQUETTE) AS m
-            WHERE p.PRMED_CODE = @c
+            FROM edi.ModeleEdition AS p
+            OUTER APPLY (SELECT TOP (1) x.MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE AS x WHERE x.MQTT_CODE_MAQUETTE = p.CodeMaquette) AS m
+            WHERE p.Code = @c
             """, cn, tx);
         cmd.Parameters.AddWithValue("@c", parametre);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -298,7 +298,6 @@ internal static class CourriersDuDossier
             erreurs.Add(IssueGeste.Champ(Section, ChampCanal, "L'envoi recommandé par Amitel n'est pas activé dans ce greffe (paramètre MODE_ENVOI_LRAR_ACTIF)."));
             return erreurs;
         }
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
         foreach (var m in tous)
         {
             if (m.Parametre.Length == 0)
@@ -306,10 +305,9 @@ internal static class CourriersDuDossier
                 erreurs.Add(IssueGeste.Champ(Section, ChampCanal, $"Le courrier « {m.Libelle} » n'a pas de paramètre d'édition : Amitel ne peut pas le poster en recommandé. Choisissez la lettre recommandée de La Poste."));
                 continue;
             }
-            var lot = colonnes.Contains("PRMED_LOT_LRAR")
-                ? (await RelancesRsurv.Scalaire(geste, "SELECT PRMED_LOT_LRAR FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c", ct, new SqlParameter("@c", m.Parametre)) as string)?.Trim() : null;
+            var lot = (await RelancesRsurv.Scalaire(geste, "SELECT NomFileRecommande FROM edi.ModeleEdition WHERE Code = @c", ct, new SqlParameter("@c", m.Parametre)) as string)?.Trim();
             if (EditionsEvenementV2.FileAmitel(lot)) files[m.Code] = lot!.Replace("USER", geste.Agent.CompteWindows.ToUpperInvariant(), StringComparison.Ordinal);
-            else erreurs.Add(IssueGeste.Champ(Section, ChampCanal, $"Le paramètre d'édition {m.Parametre} n'a pas de file Amitel pour les LRAR (PRMED_LOT_LRAR commençant par « AMI ») : le pli ne partirait pas."));
+            else erreurs.Add(IssueGeste.Champ(Section, ChampCanal, $"Le paramètre d'édition {m.Parametre} n'a pas de file Amitel pour ses lettres recommandées (une file dont le nom commence par « AMI ») : le pli ne partirait pas."));
         }
         return erreurs;
     }
@@ -338,25 +336,25 @@ internal static class CourriersDuDossier
         }
         var autres = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["DMNED_LIBELLE_DOCUMENT"] = modele.Libelle, ["DMNED_DESIGNATION_DESTINATAIRE"] = designation,
-            ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc, ["DMNED_LIBELLE_SOURCE"] = designation,
-            ["DMNED_CODE_ENTITE_SOURCE"] = d.Entite, ["DMNED_VALEUR_ID_SOURCE"] = d.Id,
+            ["LibelleDocument"] = modele.Libelle, ["NomDestinataire"] = designation,
+            ["BlocAdresse"] = bloc, ["LibelleSource"] = designation,
+            ["EntiteSource"] = d.Entite, ["ValeurSource"] = d.Id,
         };
         // LE CANAL choisi avant d'ecrire (le tableau d'edition lot 2 de RIG v2, MetierTableauEdition de PROC_COURRIER) : par courriel, l'edition
         // porte l'envoi, son adresse et son modele (ceux que le batch d'envoi relit, EditionLot2EnvoieMail.cs:104-114), et n'est pas imprimee.
         if (canal is { } courriel)
         {
-            autres["DMNED_ENVOI_PAR_MAIL"] = true;
-            autres["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = courriel.Adresse;
-            autres["DMNED_EMAIL_TYPE"] = courriel.Modele;
-            autres["DMNED_IMPRESSION"] = false;
+            autres["EstEnvoyeeParCourriel"] = true;
+            autres["CourrielDestinataire"] = courriel.Adresse;
+            autres["TypeCourriel"] = courriel.Modele;
+            autres["EstImprimee"] = false;
         }
         // Postee par Amitel : mode d'envoi 64, imprimee, dans la file des recommandes (PROC_COURRIER._GenererLesEditions) ; le numero vient avec l'envoi (Echanges/LrarEnvoi.cs).
         if (fileAmitel is not null)
         {
-            autres["DMNED_MODE_ENVOI"] = 64;
-            autres["DMNED_IMPRESSION"] = true;
-            autres["DMNED_LOT"] = fileAmitel;
+            autres["ModeEnvoi"] = 64;
+            autres["EstImprimee"] = true;
+            autres["NomFile"] = fileAmitel;
         }
         int id;
         EditionGeste edition;
@@ -365,9 +363,9 @@ internal static class CourriersDuDossier
         if (modele.Neuf)
         {
             // Fabrique et range apres le geste (ModuleCourriers, ProductionV3.ProduireAsync) : le moteur relit la demande d'edition validee, son numero compris.
-            autres["DMNED_CODE_MAQUETTE"] = modele.Code;
-            autres["DMNED_CODE_PROCESSUS"] = CourriersNeufs.Processus;
-            autres["DMNED_CODE_ENTITE_DESTINATAIRE"] = CourriersNeufs.DestinataireLibre;
+            autres["CodeMaquette"] = modele.Code;
+            autres["CodeProcessus"] = CourriersNeufs.Processus;
+            autres["EntiteDestinataire"] = CourriersNeufs.DestinataireLibre;
             id = await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(modele.Libelle, MoteurModelesHtml.TypeGeneration), modele.Libelle,
                                                       d.Entite, d.Id, null, null, ct, autres);
             edition = (await EditionsV2.DuGesteAsync(geste, [idDemande], ct)).First(x => x.IdEdition == id);
@@ -412,7 +410,7 @@ internal static class CourriersDuDossier
             SELECT p.Civilite, COALESCE(NULLIF(p.NomUsage, ''), p.Patronyme) AS Nom, c.EstSexeFeminin FROM rcs.InscritPhysique AS p LEFT JOIN ref.Civilite AS c ON c.Code = p.Civilite WHERE p.IdDossier = @d
             """, ct, new SqlParameter("@d", id)))
             if (await r.ReadAsync(ct)) nom = $"{FormeLigne.Texte(r, "Civilite").Trim()} {FormeLigne.Texte(r, "Nom").Trim()}  {(r["EstSexeFeminin"] is true ? "née" : "né")}".Trim();
-        var destinataire = await EditionsALaDemande.DestinataireAsync(geste, new Dictionary<string, object?> { ["INFDS_FORMAT_NON_STRUCTURE"] = true, ["INFDS_CLIENT"] = true }, ct);
+        var destinataire = await EditionsALaDemande.DestinataireAsync(geste, new Dictionary<string, object?> { ["EstAdresseLibre"] = true, ["EstClient"] = true }, ct);
         var (posee, refus) = await EditionsALaDemande.PoserAsync(geste, new EditionsALaDemande.Demande(RoutesCourriers.ProcessusCourrier, nom.Length > 0 ? nom : d.Numero, Affaire: true, ModeArrivee: "PTT")
             { Indicatif = EditionsALaDemande.Couper(d.Numero, 14), Dossier = id }, destinataire, [new(RoutesCourriers.CodeCourrierVide, 1, "sceau-et-signature", retires.Length == 0 ? [] : [(FluxEditionsRcs.ParamSans, string.Join(",", retires))])], ct);
         if (posee is null) return (IssueGeste.Refuser(refus!), null);
@@ -451,11 +449,11 @@ internal static class CourriersDuDossier
                 $"Le courrier « {modele.Libelle} » va au document interne, sans destinataire : il ne part pas par courriel."));
             return (null, erreurs);
         }
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        if (new[] { "DMNED_ENVOI_PAR_MAIL", "DMNED_ADRESSE_MAIL_DESTINATAIRE", "DMNED_EMAIL_TYPE" }.Where(c => !colonnes.Contains(c)).ToArray() is { Length: > 0 } manque)
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
+        if (new[] { "EstEnvoyeeParCourriel", "CourrielDestinataire", "TypeCourriel" }.Where(c => !colonnes.Contains(c)).ToArray() is { Length: > 0 } manque)
         {
             erreurs.Add(IssueGeste.Champ(Section, ChampCanal,
-                $"La base du greffe ne porte pas l'envoi d'une édition par courriel (v2.DEMANDE_EDITION sans {string.Join(", ", manque)})."));
+                $"La base du greffe ne porte pas l'envoi d'une édition par courriel (edi.Edition sans {string.Join(", ", manque)})."));
             return (null, erreurs);
         }
         var adresse = AdresseCourriel.Nettoyer(demande.Courriel);

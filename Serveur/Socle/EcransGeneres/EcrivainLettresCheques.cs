@@ -789,8 +789,8 @@ internal sealed class EcrivainChequesPerdus : IEcrivainEcran
         var idEdition = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(titre, "FUSION_ASPOSE"), titre, null, null, null, null, ct,
             new Dictionary<string, object?>
             {
-                ["DMNED_LIBELLE_SOURCE"] = "Chèques émis perdus", ["DMNED_PHASE_TRAITEMENT"] = "E", ["DMNED_NUM_DOCUMENT_EDITION"] = numero,
-                ["DMNED_IMPRESSION"] = false,
+                ["LibelleSource"] = "Chèques émis perdus", ["Etat"] = "E", ["NumeroDocument"] = numero,
+                ["EstImprimee"] = false,
             });
         var cle = EditionsV2.Texte(idEdition);
         var n = lignes.Count;

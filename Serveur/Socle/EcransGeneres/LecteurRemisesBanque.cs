@@ -528,7 +528,7 @@ internal sealed class LecteurSuiviEncaissements : IRechercheEcran, ILectureDeLAg
             SELECT m.Compte, MIN(m.Libelle) AS Libelle, STRING_AGG(m.Mode, ', ') WITHIN GROUP (ORDER BY m.Mode) AS Modes, MAX(m.Prive) AS Prive,
                    SUM(m.Remis) AS Remis, SUM(m.NonRemis) AS NonRemis
             FROM (
-                SELECT b.NumeroCompte AS Compte, cc.Libelle AS Libelle, mpb.Code AS Mode, ISNULL(CAST(cc.EstPrive AS int), 0) AS Prive,
+                SELECT b.NumeroCompte AS Compte, cc.Libelle, mpb.Code AS Mode, ISNULL(CAST(cc.EstPrive AS int), 0) AS Prive,
                        (SELECT ISNULL(SUM(e.Montant), 0) FROM fac.Encaissement AS e CROSS JOIN ({Exercice}) AS exo
                         WHERE e.DateComptabilisation IS NULL AND e.NumeroRemise IS NOT NULL AND e.ModePaiement = mpb.Code
                           AND e.DateEncaissement >= CAST(exo.Du AS date) AND e.DateEncaissement < DATEADD(day, 1, CAST(exo.Au AS date))) AS Remis,

@@ -212,8 +212,8 @@ internal sealed class EcrivainPublicitesEnAttente : IEcrivainEcran
                     await DepotsPcV2.ContexteAsync(geste, pc, ct), ep, ct);
                 posees.AddRange(bilan.Editions);
                 nonRepris.AddRange(bilan.NonRepris);
-                if ((await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct)) is var colEd && colEd.Contains("DMNED_TYPE_DOCUMENT") && colEd.Contains("DMNED_IMPRESSION"))
-                    await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMND = @d AND DMNED_TYPE_DOCUMENT = 'PJAL'", ct,
+                if ((await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct)) is var colEd && colEd.Contains("TypeDocument") && colEd.Contains("EstImprimee"))
+                    await geste.EcrireAsync("UPDATE edi.Edition SET EstImprimee = 0 WHERE IdDemande = @d AND TypeDocument = 'PJAL'", ct,
                         new SqlParameter("@d", demande.Id));
             }
             editions += posees.Count;

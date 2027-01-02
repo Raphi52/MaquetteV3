@@ -70,10 +70,10 @@ internal static partial class Programme
             ("rcs.Navire", "SELECT BTEAU_ID_BTEAU AS Id, BTEAU_NOM AS Nom, BTEAU_ABREGE AS Abrege, BTEAU_NUM_ENREGISTREMENT AS NumeroEnregistrement FROM dbo.BATEAU"),
             ("fac.ClientNomme", $"SELECT CLIEN_ID_CLIEN AS Id, CLIEN_NOM AS Nom FROM dbo.CLIENT WHERE CLIEN_ID_CLIEN IN (SELECT X_EXPRM_ID_CLIEN FROM dbo.EXPRIMER WHERE X_EXPRM_ID_DMND IN ({demandes}))"),
             ("v2.EXPRIMER", $"SELECT X_EXPRM_ID_DMND, X_EXPRM_ID_CLIEN FROM dbo.EXPRIMER WHERE X_EXPRM_ID_DMND IN ({demandes})"),
-            ("v2.LIGNE_EDITION", $"SELECT LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_DATE_EDT, LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE {itreu}"),
+            ("edi.LigneEdition", $"SELECT LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_DATE_EDT, LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE {itreu}"),
             ("v2.PRECISER_SELECTION", $"SELECT X_SLCTN_ID_LGEDT, X_SLCTN_TYPE FROM dbo.PRECISER_SELECTION WHERE X_SLCTN_ID_LGEDT IN (SELECT LGEDT_ID_LGEDT FROM dbo.LIGNE_EDITION WHERE {itreu})"),
-            ("v2.DEMANDE_EDITION", $"SELECT DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_PROCESSUS, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, DMNED_DATE_CREATION, DMNED_ID_INFDS, DMNED_DESIGNATION_DESTINATAIRE, DMNED_LIBELLE_SOURCE FROM dbo.DEMANDE_EDITION WHERE {nouveaux}"),
-            ("v2.INFO_DESTINATAIRE", $"SELECT INFDS_ID_INFDS, INFDS_NOM_DESTINATAIRE FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE {itreuDuMois} UNION SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE {nouveaux})"),
+            ("edi.Edition", $"SELECT DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_PROCESSUS, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, DMNED_DATE_CREATION, DMNED_ID_INFDS, DMNED_DESIGNATION_DESTINATAIRE, DMNED_LIBELLE_SOURCE, DMNED_PARAMETRE_GENERATION FROM dbo.DEMANDE_EDITION WHERE {nouveaux}"),
+            ("edi.DestinataireEdition", $"SELECT INFDS_ID_INFDS, INFDS_NOM_DESTINATAIRE FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE {itreuDuMois} UNION SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE {nouveaux})"),
             ("fac.LigneFacture", $"SELECT ARTUT_ID_ARTUT AS Id, ARTUT_NUM_DEMANDE AS NumeroDemande, ARTUT_LIBELLE AS Libelle FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE IN ({numeros})"),
             ("fac.Facture", $"SELECT FACTU_NUMERO_FACTURE AS NumeroFacture, FACTU_NUM_DEMANDE AS NumeroDemande FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE IN ({numeros})"),
         ];
@@ -86,7 +86,7 @@ internal static partial class Programme
             await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
         await RecopierAsync(v3, "SELECT * FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM v2.ELEMENT_FUSION)", cn, "v2.GED_RIG");
         await SqlAsync(cn, "CREATE TABLE edi.ModeleLotUn (Id int IDENTITY, Code nvarchar(40), Version int, Fichier nvarchar(260), Contenu varbinary(max), Empreinte binary(32), ReprisLe datetime2 DEFAULT SYSDATETIME(), Origine nvarchar(260) NULL)");
-        foreach (var index in new[] { "rcs.FormaliteSurete (IdSurete)", "rcs.ActeSurete (IdFormalite)", "rcs.ActeSurete (IdSurete)", "rcs.Surete (Id)", "v2.PRECISER_SELECTION (X_SLCTN_ID_LGEDT)", "v2.LIGNE_EDITION (LGEDT_ID_DMND)", "rcs.CommandeEtatSurete (Id)" })
+        foreach (var index in new[] { "rcs.FormaliteSurete (IdSurete)", "rcs.ActeSurete (IdFormalite)", "rcs.ActeSurete (IdSurete)", "rcs.Surete (Id)", "v2.PRECISER_SELECTION (X_SLCTN_ID_LGEDT)", "edi.LigneEdition (IdDemande)", "rcs.CommandeEtatSurete (Id)" })
             await SqlAsync(cn, $"CREATE INDEX IX_{index.GetHashCode(StringComparison.Ordinal) & 0xFFFFFF:X} ON {index}");
     }
 
@@ -235,8 +235,7 @@ internal static partial class Programme
     private static async Task DocumentRegistreAsync(SqlConnection cn, LecteurWord word, string dossier)
     {
         const string code = "ARRME_1_IMP";
-        await SqlAsync(cn, "ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PARAMETRE_GENERATION nvarchar(max) NULL");
-        await SqlAsync(cn, "INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_PARAMETRE_GENERATION) VALUES (1, N'<PARAMETRES DU=\"2010-03-01\" AU=\"2010-03-31\" />')");
+        await SqlAsync(cn, "INSERT INTO edi.Edition (Id, Parametres) VALUES (1, N'<PARAMETRES DU=\"2010-03-01\" AU=\"2010-03-31\" />')");
         var date = new DateTime(2026, 12, 30);
         var e = new ModelesLotUn.Edition(1, 0, code, code, "", "", null, "", null);
         if (await ModelesLotUn.FluxAsync(cn, e, date, default) is not { } flux) { Exiger(false, "registre imprimé : la V3 extrait ses données"); return; }

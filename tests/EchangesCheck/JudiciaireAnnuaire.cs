@@ -76,16 +76,18 @@ internal static partial class BancJudiciaire
         // --- B. La ligne de chaque edition que RIG v2 a destinee au portail.
         var v2 = await Lire(b.Rig, "SELECT t.DETD_ID_DMNED i, t.DETD_SIREN s, t.DETD_IDENUM_ID g, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM DEMANDE_EDITION_TRIBUNAL_DIGITAL t JOIN DEMANDE_EDITION e ON e.DMNED_ID_DMNED = t.DETD_ID_DMNED ORDER BY 1");
         async Task Neuve(string table, string sql) { await Lire(b.Greffe, $"IF OBJECT_ID('v2.{table}') IS NOT NULL DROP TABLE v2.{table}"); await Copier(b, sql, "v2." + table); }
-        await Neuve("DEMANDE_EDITION", $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(",", v2.Select(l => l["i"]))})");
+        // Les sections d'avant en ont déjà posé, et d'autres lignes les nomment : elles restent, seules les absentes arrivent.
+        var posees = (await Lire(b.Greffe, "SELECT DMNED_ID_DMNED i FROM jeu.DemandeEditionV2")).Select(l => l["i"]).ToHashSet();
+        await Copier(b, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(",", v2.Select(l => l["i"]).Where(i => !posees.Contains(i)).DefaultIfEmpty(0))})", "v2.DEMANDE_EDITION");
         await Lire(b.Greffe, "DELETE FROM edi.EnvoiTribunalDigital");
         await Neuve("TRIBUNAL_DIGITAL_NATURE_DOC", "SELECT * FROM dbo.TRIBUNAL_DIGITAL_NATURE_DOC");
         await Neuve("MANDATAIRE", "SELECT * FROM dbo.MANDATAIRE");
         await Lire(b.Greffe, "DELETE FROM jeu.PartieNommeeV2");   // celles des sections d'avant : le tirage ci-dessous serait noyé
         await Neuve("PARTIE", "SELECT TOP (40) * FROM dbo.PARTIE WHERE PRT_SIREN <> '' AND PRT_NUMERO_SOURCE <> '' AND PRT_QUALIF_PARTIE IN ('D', 'I') ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), PRT_ID_PRT))");
         await Neuve("PROCEDURE_COLLECTIVE", "SELECT TOP (0) * FROM dbo.PROCEDURE_COLLECTIVE");
-        await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL, DMNED_MODE_ENVOI = NULL");
+        await Lire(b.Greffe, "UPDATE jeu.DemandeEditionV2 SET DMNED_TRIBUNAL_DIGITAL_NATURE_DOC = NULL, DMNED_MODE_ENVOI = NULL");
         faux.Repondre = _ => (200, "{\"acquitement\":{\"statut\":\"1000\"},\"reponse\":{\"sirens\":" + JsonSerializer.Serialize(v2.Select(l => new { siren = l["s"], has_user_account = true }).Distinct()) + ",\"personnes\":[]}}");
-        var colonnes = new HashSet<string>(["DMNED_MODE_ENVOI"], StringComparer.OrdinalIgnoreCase);
+        var colonnes = new HashSet<string>(["ModeEnvoi"], StringComparer.OrdinalIgnoreCase);
         async Task<string?> Changer(int id, bool avant, bool? coche, string? nature, bool branche = true)
         {
             await using var tx = (SqlTransaction)await b.Greffe.BeginTransactionAsync();
@@ -95,7 +97,7 @@ internal static partial class BancJudiciaire
             await tx.CommitAsync();
             return refus;
         }
-        async Task<string> Etat(int id) => string.Join("|", (await Lire(b.Greffe, "SELECT t.DETD_SIREN s, t.DETD_IDENUM_ID g, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM v2.DEMANDE_EDITION e LEFT JOIN jeu.EnvoiTribunalDigitalV2 t ON t.DETD_ID_DMNED = e.DMNED_ID_DMNED WHERE e.DMNED_ID_DMNED = @i", ("@i", id)))[0].Values.Select(T));
+        async Task<string> Etat(int id) => string.Join("|", (await Lire(b.Greffe, "SELECT t.DETD_SIREN s, t.DETD_IDENUM_ID g, e.DMNED_TRIBUNAL_DIGITAL_NATURE_DOC n, e.DMNED_MODE_ENVOI m FROM jeu.DemandeEditionV2 e LEFT JOIN jeu.EnvoiTribunalDigitalV2 t ON t.DETD_ID_DMNED = e.DMNED_ID_DMNED WHERE e.DMNED_ID_DMNED = @i", ("@i", id)))[0].Values.Select(T));
         var (memes, refuses) = (0, new List<string>());
         foreach (var l in v2)
         {
@@ -117,7 +119,7 @@ internal static partial class BancJudiciaire
         Exiger((await Changer(premier, false, true, "JUGEMENT"))!.Contains("2001 Clé inconnue", StringComparison.Ordinal), "l'annuaire refuse la demande : son motif est dit");
         faux.Dispose();
         Exiger(await Changer(premier, false, true, "JUGEMENT") == "L'annuaire du Tribunal digital ne répond pas." && await Etat(premier) == etat, "l'annuaire ne répond pas : refusé, et aucun refus n'a rien écrit");
-        await Lire(b.Greffe, "UPDATE v2.DEMANDE_EDITION SET DMNED_CODE_ENTITE_DESTINATAIRE = 'PART_POI' WHERE DMNED_ID_DMNED = @i", ("@i", premier));
+        await Lire(b.Greffe, "UPDATE jeu.DemandeEditionV2 SET DMNED_CODE_ENTITE_DESTINATAIRE = 'PART_POI' WHERE DMNED_ID_DMNED = @i", ("@i", premier));
         Exiger(await Changer(premier, false, true, "JUGEMENT") == EditionTribunalDigital.SansIdentite, "l'avocat d'un intervenant n'est jamais destinataire du portail, comme dans RIG v2");
         // Le destinataire sans code : par son numero source ; un numero nu n'est un avocat que si l'edition porte son nom.
         var partie = (await Lire(b.Greffe, "SELECT TOP (1) PRT_NUMERO_SOURCE v, PRT_SIREN s FROM jeu.PartieNommeeV2 WHERE PRT_QUALIF_PARTIE = 'D'"))[0];

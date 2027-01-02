@@ -60,7 +60,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     D2608301388 créée le 24/03/2026 à 15:59:29, validée à 16:00:08 ;
 ///   - le DOSSIER (rcs.Dossier = DOSSIER_RCS) : DSSRC_DATE_MAJ, DSSRC_DATE_MAJ_INFOG et DSSRC_DATE_MAJ_INTERG au jour de la validation
 ///     (la règle que suivent 2 110 reprises sur 3 238) ;
-///   - les éditions « lot un » (v2.LIGNE_EDITION, LignesEditionV2.AjouterAsync) : la lettre EFORMA1_1_IMP (rang 1) d'abord, sauf case
+///   - les éditions « lot un » (edi.LigneEdition, LignesEditionV2.AjouterAsync) : la lettre EFORMA1_1_IMP (rang 1) d'abord, sauf case
 ///     « Sans lettre d'envoi » cochée à l'étape « Éditions » (la même case que l'immatriculation), puis KBISXML_2_PDF rang 1 et KBISXML_1_PDF
 ///     rang 2 ; un exemplaire, bac SB (la lettre : NORMAL), recto verso, sceau « sceau-et-signature » (la lettre : « signature »), non différées ;
 ///   - le Kbis XML : le message batch « Regeneration KBIS de &lt;dossier&gt; » part dans la file du greffe (MessagesBatchV2.EnfilerKbisAsync,

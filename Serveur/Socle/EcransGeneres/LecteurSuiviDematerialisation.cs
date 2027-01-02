@@ -91,7 +91,7 @@ internal sealed class LecteurSuiviDematerialisation : ILecteurEcran
 
     private static readonly string RequeteBodacc = $$"""
         SELECT TOP (@plafond) b.Id, b.DatePublication AS DateParution, b.EnvoyeeLe AS DateEnvoi,
-               b.NumeroParution AS NumParution, b.Etat, e.DateEvenement AS DateEvenement,
+               b.NumeroParution AS NumParution, b.Etat, e.DateEvenement,
                c.Libelle AS Evenement, pc.NumeroProcedure AS NumPc, pc.NomAffaire AS NomPc,
                pv.NumeroPrevention AS NumPrv, pv.NomAffaire AS NomPrv, br.XmlCreeLe AS DateEdi, COUNT(*) OVER () AS Total
         FROM edi.Annonce AS b

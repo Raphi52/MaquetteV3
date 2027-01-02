@@ -272,7 +272,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran, IEcrivainRegle
                 T("REFERENCES_CLIENT").Replace('\r', ' '), (DateTime)V("DATE_FACTURE")!, (decimal)V("TTC_FACTURE")!, r.RestantDu,
                 [.. frais.Select(x => (x.Numero, x.Du))], [.. Enumerable.Range(1, 7).Select(n => T($"LIBELLE_ARTICLE{n}"))], T("ABREGE_CLIEN"), T("CORRESPONDANT")));
             var bloc = string.Join("|", [nom, .. adresse]);
-            var destinataire = courriel is null && await DemandeClotureeV2.TableAsync(geste, "v2.INFO_DESTINATAIRE", ct)
+            var destinataire = courriel is null && await DemandeClotureeV2.TableAsync(geste, "edi.DestinataireEdition", ct)
                 ? await GestesGestionCommerciale.DestinataireFactureAsync(geste, f.IdClient, geste.Maintenant, ct) : null;
             Task<int> Deposer(string libelle, string numeros, byte[] document)
                 => courriel is null ? CampagneRelancesFactures.DeposerAsync(geste, idDemande, libelle, numeros, document, nom, bloc, destinataire, ct)
@@ -452,7 +452,7 @@ internal sealed class EcrivainRelancesFactures : IEcrivainEcran, IEcrivainRegle
             var numero = NumeroDeLigne(ligne);
             if (cochees.FirstOrDefault(f => f.Numero == numero) is { } deja) { deja.Lignes.Add(ligne); continue; }
             await using var r = await geste.LireAsync($"""
-                SELECT ISNULL(f.NiveauRelance, 0) AS Niveau, f.IdClient AS IdClient, d.IdAffaire AS Affaire
+                SELECT ISNULL(f.NiveauRelance, 0) AS Niveau, f.IdClient, d.IdAffaire AS Affaire
                 FROM fac.Facture AS f WITH (UPDLOCK) JOIN fac.ClientNomme AS c ON c.Id = f.IdClient AND c.Type <> 'C'
                 CROSS APPLY {LecteurRelancesFactures.DemandeRetenue("f.NumeroDemande")} AS d
                 WHERE f.NumeroFacture = @n

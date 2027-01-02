@@ -76,7 +76,7 @@ internal static partial class Programme
             {
                 var pdfV2 = await WordProtege.ConvertirAsync(doc, ".doc");
                 await ComparerChamps(v3, e);
-                var numero = await NumeroAttribueAsync(v3, "v2");
+                var numero = await NumeroAttribueAsync(v3, "SELECT NumeroRecommande FROM edi.Edition WHERE Id=@id");
                 var document = (await MoteurModelesHtml.DocumentAsync(v3, e, e.Creation, default, word: false))?.Contenu
                     ?? throw new InvalidDataException("Imprimé non produit.");
                 // Le témoin de mise en page : le DOC de RIG v2, ses trois codes (illisibles sans la police) remplacés par les barres de la V3.
@@ -234,25 +234,30 @@ internal static partial class Programme
         await Sql("CREATE SCHEMA pcol");   // les audiences et les appels (PCOL-001, lot 6 du plan-ed72ac5b), lus par le flux judiciaire
         // Le greffe de la base : ref.InformationGreffe (REF-001, rempli par l'import du domaine des referentiels), recopie pour etre change.
         await Sql($"""
-            SELECT TOP (0) * INTO v2.DEMANDE_EDITION FROM {baseV3}.v2.DEMANDE_EDITION;
+            SELECT TOP (0) * INTO edi.Edition FROM {baseV3}.edi.Edition;
             SELECT * INTO ref.InformationGreffe FROM {baseV3}.ref.InformationGreffe;
             UPDATE ref.InformationGreffe SET CodeGreffe=@greffe;
             SELECT * INTO v2.GED_RIG FROM {baseV3}.v2.GED_RIG
             WHERE GDRG_NUM_DOCUMENT IN (
                 SELECT MQTT_NUM_DOCUMENT FROM {baseV3}.v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE=@modele
                 UNION SELECT ELMFS_NUM_DOCUMENT FROM {baseV3}.v2.ELEMENT_FUSION);
-            SELECT TOP (0) * INTO v2.GROUPE_IMPRESSION FROM {baseV3}.v2.GROUPE_IMPRESSION;
+            SELECT * INTO edi.FileImpression FROM {baseV3}.edi.FileImpression;
+            SELECT TOP (0) * INTO edi.Impression FROM {baseV3}.edi.Impression;
+            ALTER TABLE edi.Impression ADD DEFAULT N'I' FOR Etat;   -- fix-ok: SELECT INTO ne recopie pas les valeurs par defaut d'EDI-040
             SELECT TOP (0) * INTO edi.LettreRecommandee FROM {baseV3}.edi.LettreRecommandee;
             ALTER TABLE edi.LettreRecommandee ADD DEFAULT 1 FOR EstAvecAccuse, DEFAULT 0 FOR EstCitation;   -- fix-ok: SELECT INTO ne recopie pas les valeurs par defaut d'EDI-024
             SELECT TOP (0) * INTO commun.RIG_PARAMETRE FROM {baseV3}.commun.RIG_PARAMETRE;
             DECLARE @sql nvarchar(max)='';
+            SELECT @sql += 'ALTER TABLE edi.Edition ADD DEFAULT '+d.definition+' FOR '+QUOTENAME(c.name)+';'   -- SELECT INTO ne recopie pas les valeurs par defaut
+            FROM {baseV3}.sys.default_constraints d JOIN {baseV3}.sys.columns c ON c.object_id=d.parent_object_id AND c.column_id=d.parent_column_id
+            WHERE d.parent_object_id=OBJECT_ID(@db+'.edi.Edition');
             SELECT @sql += 'CREATE SYNONYM '+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+' FOR '+QUOTENAME(@db)+'.'+QUOTENAME(s.name)+'.'+QUOTENAME(t.name)+';'
             FROM {baseV3}.sys.objects t JOIN {baseV3}.sys.schemas s ON s.schema_id=t.schema_id
-            WHERE t.type IN ('U','V') AND ((s.name='v2' AND t.name NOT IN ('DEMANDE_EDITION','GED_RIG','GROUPE_IMPRESSION'))
+            WHERE t.type IN ('U','V') AND ((s.name='v2' AND t.name <> 'GED_RIG')
                OR (s.name='ref' AND t.name <> 'InformationGreffe')
                OR s.name='pcol'
                OR (s.name='soc' AND t.name IN ('Compte','Reglage','ParametreGreffe'))
-               OR (s.name='edi' AND t.name <> 'LettreRecommandee')
+               OR (s.name='edi' AND t.name NOT IN ('Edition','LettreRecommandee','FileImpression','Impression'))
                OR s.name IN ('fac','rcs'));   -- ses vues aussi : rcs.InscritMoral, que l'edition lit (lot 26)
             -- L'extraction résout aussi les références par nom de table. Une seule
             -- validation pour toutes ces relations, sans recopier les documents.
@@ -265,10 +270,10 @@ internal static partial class Programme
         await Sql(SchemaPlieuse.Tables);
         await Sql("INSERT commun.RIG_PARAMETRE(PARAM_NOM,PARAM_CODE_GREFFE,PARAM_VALEUR_BOOL) VALUES ('MODE_ENVOI_LRAR_ACTIF',NULL,1),('MODE_ENVOI_LRAR_ACTIF','3801',0)");
         await using var original = new SqlCommand("""
-            SELECT e.DMNED_CODE_ENTITE_DESTINATAIRE,e.DMNED_VALEUR_ID_DESTINATAIRE,e.DMNED_LES_NUMEROS,d.NumeroDemande,
-                   e.DMNED_TYPE_PAPIER,e.DMNED_RECTO_VERSO,e.DMNED_TYPE_DOCUMENT
-            FROM v2.DEMANDE_EDITION e JOIN rcs.Demande d ON d.Id=e.DMNED_ID_DMND
-            WHERE e.DMNED_ID_DMNED=@id AND d.CodeFonction='ORDOSIGN' AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_LOT='AMIJUD'
+            SELECT e.EntiteDestinataire,e.ValeurDestinataire,e.Numeros,d.NumeroDemande,
+                   e.TypePapier,e.EstRectoVerso,e.TypeDocument
+            FROM edi.Edition e JOIN rcs.Demande d ON d.Id=e.IdDemande
+            WHERE e.Id=@id AND d.CodeFonction='ORDOSIGN' AND e.ModeEnvoi & 64=64 AND e.NomFile='AMIJUD'
             """, v3);
         original.Parameters.AddWithValue("@id", e.Id);
         await using var r = await original.ExecuteReaderAsync();
@@ -298,7 +303,7 @@ internal static partial class Programme
             var id = (await EcrivainOrdonnancesASigner.DeposerEditionsAsync(geste, e.IdDemande!.Value, demande, numeros, lettres, null, default)).Single();
             if (essai)
             {
-                await using var mode = new SqlCommand("SELECT DMNED_MODE_ENVOI FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED=@id", cn, tx);
+                await using var mode = new SqlCommand("SELECT ModeEnvoi FROM edi.Edition WHERE Id=@id", cn, tx);
                 mode.Parameters.AddWithValue("@id", id);
                 Exiger(await mode.ExecuteScalarAsync() is DBNull, "LRAR : désactivation du greffe prioritaire sur le réglage commun");
                 await tx.RollbackAsync();
@@ -322,19 +327,19 @@ internal static partial class Programme
         await comparerChamps(cn, await MoteurModelesHtml.EditionAsync(cn, id, default)
             ?? throw new InvalidDataException("Notification déposée illisible."));
         var passage = e.Creation.AddMonths(1);
-        await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_BLOC_ADRESSE_DESTINATAIRE=NULL");
+        await Sql("UPDATE edi.Edition SET BlocAdresse=NULL");
         var ko = await envoi.PasserAsync(passage, default);
         Exiger(ko is { Recus: 0, Attente.Count: 1 } && await Nombre("""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT COUNT(*) FROM edi.Edition WHERE Etat='C' AND NumeroDocument IS NULL
               AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE)
             """) == 1 && await Nombre("SELECT COUNT(*) FROM v2.GED_RIG") == ressources,
             "LRAR : demande enregistrée, adresse absente signalée, aucune archive ni remise");
-        await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_BLOC_ADRESSE_DESTINATAIRE=@a", new SqlParameter("@a", e.BlocAdresse));
+        await Sql("UPDATE edi.Edition SET BlocAdresse=@a", new SqlParameter("@a", e.BlocAdresse));
         // Provoquer la panne après les deux écritures en GED, au dernier changement
         // d'état. Ni un succès apparent ni une archive orpheline ne doivent survivre.
         await Sql("""
-            CREATE TRIGGER v2.RefusPassageP ON v2.DEMANDE_EDITION AFTER UPDATE AS
-            IF EXISTS (SELECT 1 FROM inserted WHERE DMNED_PHASE_TRAITEMENT='P')
+            CREATE TRIGGER edi.RefusPassageP ON edi.Edition AFTER UPDATE AS
+            IF EXISTS (SELECT 1 FROM inserted WHERE Etat='P')
                 THROW 51004,'Passage en P interrompu par le test',1;
             """);
         var refus = false;
@@ -342,11 +347,11 @@ internal static partial class Programme
         try { lu = "aucune erreur : " + string.Join(" ; ", (await envoi.PasserAsync(e.Creation, default)).Attente); }
         catch (SqlException ex) { refus = ex.Number == 51004; lu = ex.Message; }
         Exiger(refus && await Nombre("""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NULL
-              AND NOT EXISTS (SELECT 1 FROM v2.GROUPE_IMPRESSION) AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE)
+            SELECT COUNT(*) FROM edi.Edition WHERE Etat='C' AND NumeroDocument IS NULL
+              AND NOT EXISTS (SELECT 1 FROM edi.Impression) AND NOT EXISTS (SELECT 1 FROM dbo.IMP_ENVELOPPE)
             """) == 1 && await Nombre("SELECT COUNT(*) FROM v2.GED_RIG") == ressources,
             $"LRAR : échec après archivage remonté, demande en C, aucune archive ni groupe orphelin{(refus ? "" : $" ({lu})")}");
-        await Sql("DROP TRIGGER v2.RefusPassageP");
+        await Sql("DROP TRIGGER edi.RefusPassageP");
         // La validation du témoin suit la création de 1 013 secondes. Au premier
         // passage le DOC et son PDF sont durables, le délai de remise court encore.
         var reprise = await envoi.PasserAsync(e.Creation, default);
@@ -354,10 +359,10 @@ internal static partial class Programme
         await using var lecture = new SqlConnection(simulation.Connexion);
         await lecture.OpenAsync();
         await using var archive = new SqlCommand("""
-            SELECT g.GDRG_FICHIER,g.GDRG_NOM_FICHIER,g.GDRG_FICHIER_PDF,e.DMNED_BLOC_ADRESSE_DESTINATAIRE
-            FROM v2.DEMANDE_EDITION e JOIN v2.GED_RIG g ON e.DMNED_NUM_DOCUMENT_EDITION=g.GDRG_NUM_DOCUMENT
-            JOIN v2.GROUPE_IMPRESSION p ON p.GPIMP_NUM_GROUPE=e.DMNED_NUM_GROUPE
-            WHERE e.DMNED_ID_DMNED=@id AND e.DMNED_PHASE_TRAITEMENT='P' AND p.GPIMP_NOM_LOT='AMIJUD'
+            SELECT g.GDRG_FICHIER,g.GDRG_NOM_FICHIER,g.GDRG_FICHIER_PDF,e.BlocAdresse
+            FROM edi.Edition e JOIN v2.GED_RIG g ON e.NumeroDocument=g.GDRG_NUM_DOCUMENT
+            JOIN edi.Impression p ON p.NumeroGroupe=e.NumeroGroupe JOIN edi.FileImpression f ON f.Id=p.IdFileImpression
+            WHERE e.Id=@id AND e.Etat='P' AND f.Nom='AMIJUD'
               AND g.GDRG_DATE_FICHIER_PDF>g.GDRG_DATE_ARCHIVAGE AND g.GDRG_EXTENSION='doc'
             """, lecture);
         archive.Parameters.AddWithValue("@id", id);
@@ -377,17 +382,17 @@ internal static partial class Programme
         var copie = await Deposer(true);
         var relance = await envoi.PasserAsync(passage, default);
         Exiger(await Nombre($"""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED IN ({avant},{copie}) AND DMNED_LOT IS NULL AND DMNED_NUM_LRAR IS NULL
+            SELECT COUNT(*) FROM edi.Edition
+            WHERE Id IN ({avant},{copie}) AND NomFile IS NULL AND NumeroRecommande IS NULL
             """) == 2, "LRAR : rééditions avant et après remise sans lot ni numéro");
         Exiger(resultats.Sum(x => x.Recus) == 1 && resultats.All(x => x.Attente.Count == 0)
-            && relance is { Recus: 0, Attente.Count: 0 } && await Nombre($"SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED={copie} AND DMNED_MODE_ENVOI & 64=0") == 1,
+            && relance is { Recus: 0, Attente.Count: 0 } && await Nombre($"SELECT COUNT(*) FROM edi.Edition WHERE Id={copie} AND ModeEnvoi & 64=0") == 1,
             "LRAR : deux passages concurrents, réédition et relance, une seule remise");
         await using var remise = new SqlCommand("""
             SELECT COUNT(*) FROM dbo.IMP_FICHIER f JOIN dbo.IMP_ENVELOPPE p ON p.IENV_ID_IMP_ENVELOPPE=f.IFIC_ID_IMP_ENVELOPPE
             JOIN edi.LettreRecommandee l ON l.IdEnveloppe=p.IENV_ID_IMP_ENVELOPPE
-            JOIN v2.DEMANDE_EDITION e ON e.DMNED_NUM_LRAR=l.Numero AND e.DMNED_ID_DMNED=f.IFIC_FICHIER_ID
-            WHERE e.DMNED_ID_DMNED=@id AND e.DMNED_PHASE_TRAITEMENT='E' AND l.TypeLettre='CIPREMIUM_LRAR'
+            JOIN edi.Edition e ON e.NumeroRecommande=l.Numero AND e.Id=f.IFIC_FICHIER_ID
+            WHERE e.Id=@id AND e.Etat='E' AND l.TypeLettre='CIPREMIUM_LRAR'
               AND l.Numero=@numero AND f.IFIC_FICHIER_PDF=@pdf AND p.IENV_BLOC_ADRESSE=@adresse
               AND (SELECT COUNT(*) FROM dbo.IMP_ENVELOPPE)=1 AND (SELECT COUNT(*) FROM dbo.IMP_FICHIER)=1 AND (SELECT COUNT(*) FROM v2.GED_RIG)=@total
             """, cn);

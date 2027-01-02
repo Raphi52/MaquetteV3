@@ -91,7 +91,7 @@ internal static partial class BancDemat
         var (edi, cn) = (commune.Connexion, greffe.Connexion);
         foreach (var b in new[] { commune, greffe }) await Migrateur.AppliquerAsync(b.Connexion, Path.Combine(racine, "Base", "migrations"));
         var reelles = await ChoisirSourceAsync();
-        await StructureV2Async(cn, [.. TablesInscriptions, "DIVERGENCE_DEMAT", "DEMANDE_EDITION", "PARAMETRE_EDITION", "GED_RIG", "AFFAIRE", "ARRIVEE"]);
+        await StructureV2Async(cn, [.. TablesInscriptions, "DIVERGENCE_DEMAT", "DEMANDE_EDITION", "GED_RIG", "AFFAIRE", "ARRIVEE"]);
         await Jouer(cn, string.Concat(new[] { "rcs.Action", "rcs.Dossier", "rcs.Adresse", "rcs.Identite", "rcs.DossierMorale", "rcs.DossierPhysique", "rcs.EvenementRegistre", "rcs.InscriptionRegistre", "rcs.Depot", "rcs.ActeDepose", "rcs.BeneficiaireEffectif",
             "rcs.Divergence", "rcs.DivergenceDetail", "rcs.Diligence", "rcs.Relance", "ref.InformationGreffe" }.Select(t => $"ALTER TABLE {t} NOCHECK CONSTRAINT ALL;")));
         await Jouer(cn, $"INSERT INTO ref.InformationGreffe (CodeGreffe) VALUES ('{Greffe}')");
@@ -165,7 +165,7 @@ internal static partial class BancDemat
             SET IDENTITY_INSERT rcs.Dossier OFF;
             INSERT INTO rcs.DossierMorale (IdDossier, IdIdentite) VALUES (1, 1);
             INSERT INTO jeu.DemandeV2 (DMND_ID_DMND, DMND_NUM_DEMANDE, DMND_CODE_PROSS) VALUES (50, 'D2600100001', 'DBEN');
-            INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_CODE_MAQUETTE) VALUES ('LOT2_REGUL_BE_47_1', 'REGUL_BE_47_1'), ('LOT2_REL_DIVBE_47', 'SURV_REL_DIVBE_47');
+            INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_CODE_MAQUETTE) VALUES ('LOT2_REGUL_BE_47_1', 'REGUL_BE_47_1'), ('LOT2_REL_DIVBE_47', 'SURV_REL_DIVBE_47');
             """);
         async Task Poser(int id, string etat, string? motif, string type, int sansCourrier = 0, int statut = 0, string? lettre = null) => await Jouer(cn, $"""
             SET IDENTITY_INSERT rcs.Divergence ON;
@@ -173,8 +173,8 @@ internal static partial class BancDemat
             SET IDENTITY_INSERT rcs.Divergence OFF;
             INSERT INTO rcs.DivergenceDetail (IdDivergence, TypeDivergence) VALUES ({id}, '{type}');
             INSERT INTO jeu.DivergenceRecueV2 (DIVDMT_ID_DIVDMT, DIVDMT_ID_DIVER, DIVDMT_NUM_DIV) VALUES ({id}, {id}, '{id}');
-            DELETE FROM v2.DEMANDE_EDITION;
-            {(lettre is null ? "" : $"INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_CODE_MAQUETTE) VALUES (50, '{lettre}');")}
+            DELETE FROM jeu.DemandeEditionV2;
+            {(lettre is null ? "" : $"INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_CODE_MAQUETTE) VALUES (50, '{lettre}');")}
             """);
         var le = new DateTime(2026, 1, 12, 18, 30, 0);
         Task<IReadOnlyList<string>> Preparer() => DivergencesPortail.PreparerAsync(greffe, commune, Greffe, () => le, null, default);
@@ -221,10 +221,10 @@ internal static partial class BancDemat
 
     private static async Task ReponsesPortailReellesAsync(string cn, string edi, SqlConnection greffe, SqlConnection commune, Action<bool, string> exiger)
     {
-        await Jouer(cn, "DELETE FROM rcs.Relance; DELETE FROM rcs.Diligence; DELETE FROM rcs.DivergenceDetail; DELETE FROM rcs.Divergence; DELETE FROM jeu.DivergenceRecueV2; DELETE FROM rcs.TypeDivergence; DELETE FROM rcs.MotifDivergence; DELETE FROM v2.PARAMETRE_EDITION; DELETE FROM jeu.DemandeV2;");
+        await Jouer(cn, "DELETE FROM rcs.Relance; DELETE FROM rcs.Diligence; DELETE FROM rcs.DivergenceDetail; DELETE FROM rcs.Divergence; DELETE FROM jeu.DivergenceRecueV2; DELETE FROM rcs.TypeDivergence; DELETE FROM rcs.MotifDivergence; DELETE FROM jeu.ParametreEditionV2; DELETE FROM jeu.DemandeV2;");
         await VerserAsync(cn, "rcs.TypeDivergence", "SELECT DIVREF_CODE_REFERENCE Code, DIVREF_LIBELLE Libelle, DIVREF_SYNONYME LibelleAbrege, DIVREF_NUM_ORDRE Ordre, DIVREF_ID_INFOGREFFE CodeInfogreffe FROM dbo.DIVERGENCE_REFERENCE");
         await VerserAsync(cn, "rcs.MotifDivergence", "SELECT RTRIM(DIVTM_VALEUR) Code, DIVTM_LIBELLE_ECRAN Libelle, DIVTM_CODE_INFOGREFFE CodeInfogreffe FROM dbo.DIVERGENCE_TYPE_MOTIF");
-        await CopierLignes(RigDev, cn, "dbo.PARAMETRE_EDITION", "PRMED_CODE IN ('LOT2_REGUL_BE_47_1', 'LOT2_REL_DIVBE_47')", "v2.PARAMETRE_EDITION");
+        await CopierLignes(RigDev, cn, "dbo.PARAMETRE_EDITION", "PRMED_CODE IN ('LOT2_REGUL_BE_47_1', 'LOT2_REL_DIVBE_47')", "jeu.ParametreEditionV2");
         var envois = await Lignes(EdiDev, "SELECT FLUSOR_RIG_ID i, FLUSOR_REFERENCE r, FLUSOR_DATE_CREATION le, FLUSOR_FLUX x FROM dbo.FLUX_SORTANT WHERE FLUSOR_CODE_EDI = 'BE_DIVERGENCE' AND FLUSOR_CODE_GREFFE = '3801' AND FLUSOR_ETAT = 2");
         var (egales, relances, ouvertes) = (0, 0, 0);
         foreach (var e in envois)
@@ -237,8 +237,8 @@ internal static partial class BancDemat
             await Jouer(cn, "DELETE FROM rcs.Relance; DELETE FROM rcs.Diligence;");
             await ChargerDivergenceAsync(cn, (int)v2["d"]!, id + 1, le, "");
             await CopierLignes(RigDev, cn, "dbo.DEMANDE", $"DMND_ID_DMND = {v2["q"]}", "jeu.DemandeV2");
-            await Jouer(cn, "DELETE FROM v2.DEMANDE_EDITION");
-            await CopierLignes(RigDev, cn, "dbo.DEMANDE_EDITION", $"DMNED_ID_DMND = {v2["q"]}", "v2.DEMANDE_EDITION");
+            await Jouer(cn, "DELETE FROM jeu.DemandeEditionV2");
+            await CopierLignes(RigDev, cn, "dbo.DEMANDE_EDITION", $"DMNED_ID_DMND = {v2["q"]}", "jeu.DemandeEditionV2");
             await using (var poser = new SqlCommand("UPDATE rcs.Divergence SET IdAction = @a, IdDemande = @q, MotifDivergence = @m, CommentaireMotif = @c, EtatAvancement = @av, EstSansCourrier = @s, Statut = @st, EtatTraitement = 'AEnvoyer', DateTraitement = NULL WHERE Id = @id", greffe))
             {
                 foreach (var (nom, valeur) in new[] { ("@a", v2["a"]), ("@q", v2["q"]), ("@m", v2["m"]), ("@c", v2["c"]), ("@av", v2["av"]), ("@s", v2["s"]), ("@st", (int)Convert.ToInt32(v2["st"]) == 2 && (v2["le"] as DateTime? ?? le) > le ? 0 : v2["st"]), ("@id", id) })

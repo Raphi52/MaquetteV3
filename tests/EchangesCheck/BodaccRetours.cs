@@ -135,9 +135,9 @@ internal static class BancRetoursBodacc
         })
             await Bdf.CopierAsync(source, m.V2.Connexion, m.V3.Connexion, table, filtre);
         // Ce que la V3 ecrit en plus de l'annonce : la demande, son arrivee, son rapport, le lot ouvert de la file des certificats.
-        foreach (var t in new[] { "ARRIVEE", "LIGNE_RAPP_GENE", "FILE_EDITION", "TRAITEMENT_EDITION" }) await B.CopierStructure(source, "dbo." + t, m.V3.Connexion, "v2." + t);
-        await B.CopierLignes(source, "dbo.FILE_EDITION", m.V3.Connexion, "v2.FILE_EDITION", "FLEDT_NOM_RIG = 'BODCP'");
-        if (Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM v2.FILE_EDITION"), CultureInfo.InvariantCulture) == 0) await B.Sql(m.V3.Connexion, "INSERT INTO v2.FILE_EDITION (FLEDT_NOM_RIG, FLEDT_IMPRESSION_AUTO) VALUES ('BODCP', 0)");
+        foreach (var t in new[] { "ARRIVEE", "LIGNE_RAPP_GENE" }) await B.CopierStructure(source, "dbo." + t, m.V3.Connexion, "v2." + t);
+        await B.CopierLignes(source, "dbo.FILE_EDITION", m.V3.Connexion, "jeu.FileEditionV2", "FLEDT_NOM_RIG = 'BODCP'");
+        if (Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM jeu.FileEditionV2"), CultureInfo.InvariantCulture) == 0) await B.Sql(m.V3.Connexion, "INSERT INTO jeu.FileEditionV2 (FLEDT_NOM_RIG, FLEDT_IMPRESSION_AUTO) VALUES ('BODCP', 0)");
         await B.Sql(m.V3.Connexion, """
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
@@ -238,14 +238,14 @@ internal static class BancRetoursBodacc
             SELECT d.DMND_ID_DMND, CONCAT('DEMANDE|', d.DMND_CODE_PROSS, '|', d.DMND_NOM, '|', d.DMND_NUM_INDICATIF, '|', d.DMND_ID_DSRCS, '|', d.DMND_ID_AUTRE, '|', d.DMND_ID_ACTRC, '|', CONVERT(int, d.DMND_ARRIVEE_SAISIE)),
                    CONCAT('LIGNE|', l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_SCEAU, '|', CONVERT(int, l.LGEDT_RECTO_VERSO), '|', CONVERT(int, l.LGEDT_DIFFERE), '|', l.LGEDT_TRANSMISSION, '|',
                           i.INFDS_NOM_DESTINATAIRE, '|', i.INFDS_TRANSMISSION, '|', REPLACE(REPLACE(ISNULL(i.INFDS_BLOC_ADRESSE, ''), CHAR(13), '\r'), CHAR(10), '\n'))
-            FROM jeu.DemandeV2 AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
+            FROM jeu.DemandeV2 AS d JOIN jeu.LigneEditionV2 AS l ON l.LGEDT_ID_DMND = d.DMND_ID_DMND JOIN jeu.InfoDestinataireV2 AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
             WHERE d.DMND_CODE_PROSS IN ('LBODCP', 'BODCP') AND d.DMND_DATE_CREATION >= CONVERT(date, GETDATE()) ORDER BY d.DMND_ID_DMND, l.LGEDT_NUM_ORDRE
             """)).GroupBy(l => (int)l[0]!).Select(g => T(g.First()[1]) + "\n" + string.Join("\n", g.Select(l => T(l[2])))).Order(StringComparer.Ordinal).ToList();
         var differentes = demandes2.Except(demandes3).Concat(demandes3.Except(demandes2)).ToList();
         exiger(demandes3.Count > 20 && demandes2.Count == demandes3.Count && differentes.Count == 0,
             $"certificats de parution : {demandes3.Count - 1} annonces urgentes et la liste du jour, demandes V3 = decisions de la V2 (nom, numero, liens, lettre et certificat, sceau, recto verso, adresse de la formalite){(differentes.Count == 0 ? ", 0 ecart" : $" : {demandes2.Count} en V2, {demandes3.Count} en V3, {differentes.Count} differentes ; premiere differe au caractere {demandes2.Zip(demandes3).Where(p => p.First != p.Second).Select(p => p.First.Zip(p.Second).TakeWhile(c => c.First == c.Second).Count()).FirstOrDefault()}")}");
-        exiger(Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM v2.TRAITEMENT_EDITION WHERE TRTED_CLOTURE = 0"), CultureInfo.InvariantCulture) == 1
-               && Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED = (SELECT FLEDT_ID_TRTED FROM v2.FILE_EDITION WHERE FLEDT_NOM_RIG = 'BODCP')"), CultureInfo.InvariantCulture) == demandes3.Count,
+        exiger(Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM jeu.TraitementEditionV2 WHERE TRTED_CLOTURE = 0"), CultureInfo.InvariantCulture) == 1
+               && Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM jeu.InfoDestinataireV2 WHERE INFDS_ID_TRTED = (SELECT FLEDT_ID_TRTED FROM jeu.FileEditionV2 WHERE FLEDT_NOM_RIG = 'BODCP')"), CultureInfo.InvariantCulture) == demandes3.Count,
             "certificats de parution : tous dans le meme lot ouvert de la file BODCP ; rien n'est imprime");
 
         // Le meme fichier revient : rien. Une panne au milieu : ni annonce ni certificat, puis tout au passage suivant.
@@ -257,14 +257,14 @@ internal static class BancRetoursBodacc
         var avecCertificat = (int)(await B.Scalaire(m.V3.Connexion, "SELECT TOP (1) a.IdAnnonceBodacc FROM jeu.DemandeV2 AS d JOIN rcs.Action AS a ON a.Id = d.DMND_ID_ACTRC WHERE d.DMND_CODE_PROSS = 'BODCP' AND d.DMND_DATE_CREATION >= CONVERT(date, GETDATE()) ORDER BY 1"))!;
         var temoinPanne = vraies.First(l => (int)l[0]! == avecCertificat);
         await B.Sql(m.V3.Connexion, $"UPDATE jeu.AnnonceV2 SET BDCCR_ETAT_BODACC = '2', BDCCR_NUM_PARUTION = NULL WHERE BDCCR_ID_BDCRC = {temoinPanne[0]}");
-        await B.Sql(m.V3.Connexion, "UPDATE v2.FILE_EDITION SET FLEDT_NOM_RIG = 'ABSENTE'");
+        await B.Sql(m.V3.Connexion, "UPDATE jeu.FileEditionV2 SET FLEDT_NOM_RIG = 'ABSENTE'");
         await File.WriteAllTextAsync(Path.Combine(dossier, RetoursBodacc.CodeDila, "RETOUR4.xml"), Fichier([Avis(temoinPanne)]));
         await Traiter(service, Greffe, "recevoir");
         await Traiter(service, Greffe, "integrer");
         async Task<string> Etat() => T(await B.Scalaire(m.V3.Connexion, $"SELECT BDCCR_ETAT_BODACC FROM jeu.AnnonceV2 WHERE BDCCR_ID_BDCRC = {temoinPanne[0]}"));
         async Task<int> Certificats() => Convert.ToInt32(await B.Scalaire(m.V3.Connexion, "SELECT COUNT(*) FROM jeu.DemandeV2 WHERE DMND_CODE_PROSS = 'BODCP' AND DMND_DATE_CREATION >= CONVERT(date, GETDATE())"), CultureInfo.InvariantCulture);
         var (panneEtat, panneCertificats, encore) = (await Etat(), await Certificats(), await Dues(m, service, Greffe));
-        await B.Sql(m.V3.Connexion, "UPDATE v2.FILE_EDITION SET FLEDT_NOM_RIG = 'BODCP'");
+        await B.Sql(m.V3.Connexion, "UPDATE jeu.FileEditionV2 SET FLEDT_NOM_RIG = 'BODCP'");
         await Traiter(service, Greffe, "integrer");
         exiger(panneEtat == "2" && panneCertificats == demandes3.Count - 1 && encore == "integrer" && await Etat() == "5" && await Certificats() == demandes3.Count,
             "panne des certificats : l'annonce reste a integrer, rien a moitie ; au passage suivant, elle est publiee avec son certificat (la V2 perdait le certificat)");

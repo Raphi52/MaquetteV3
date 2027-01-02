@@ -21,7 +21,7 @@ valeur: Banque = CDC26
 resultat: fait
 contient: Balance des expertises (Banque CDC26) du 01 janvier 2001 au 31 décembre 2001 :
 contient: placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Balance des expertises (Banque CDC26)%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Balance des expertises (Banque CDC26)%' => 1
 ---
 # 4. Le grand livre de toutes les banques : Expresso_ExpertiseGL.rpt.
 geste: Agir Imprimer

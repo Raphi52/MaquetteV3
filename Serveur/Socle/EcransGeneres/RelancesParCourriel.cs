@@ -1,13 +1,14 @@
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RigV3.Serveur.Socle.Editions;
+using RigV3.Serveur.Socle.EnvoiDocuments;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
 // ============================================================
 // LES RELANCES PAR COURRIEL (PROC_FIMP de RIG v2 2026.6.6, Editions/ProducteurLettresEdition.cs : LireModeleCourriel, PartParCourriel, PreparerLenvoi ; lot 25 du
 // plan-30d57fd7, 01/01/2027). RIG_DEV : 985 relances sur 1 243 sont parties par courriel. Le patron est celui des releves (EcrivainRelevesClients.cs) : chaque
-// edition de la relance (lettre, facture, frais) porte le courriel, n'est pas a imprimer, et a sa ligne dans v2.DEMANDE_EDITION_EMAIL. RIEN N'EST ENVOYE ICI :
+// edition de la relance (lettre, facture, frais) porte le courriel, n'est pas a imprimer, et a sa ligne dans soc.CourrielEnvoye. RIEN N'EST ENVOYE ICI :
 // le geste remplit la file ; le service d'envoi de la V3 la traite quand il est allume, et ne remet rien hors production (OptionsCourriels).
 //   - reglages : FIMP_ENVOI_COURRIEL (« O »), FIMP_MODEL_EMAIL_DEFAUT (RELFACT ; « AUCUN » : pas de modele) ; expediteur et copie du modele, a defaut
 //     EXPRESSO_RELEVE_MAIL_ENVOI et EXPRESSO_RELEVE_MAIL_COPIE ; sans modele RELFACT, le courriel du VB6 ;
@@ -94,16 +95,12 @@ internal static partial class CampagneRelancesFactures
         var edition = await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, null, null, null, Imprimante, ct,
             new Dictionary<string, object?>
             {
-                ["DMNED_PHASE_TRAITEMENT"] = "G", ["DMNED_NUM_GROUPE"] = Groupe, ["DMNED_LES_NUMEROS"] = lesNumeros,
-                ["DMNED_NUM_DOCUMENT_EDITION"] = await EditionsV2.RangerPdfAsync(geste, pdf, ct), ["DMNED_IMPRESSION"] = false,
-                ["DMNED_EMAIL_TYPE"] = type, ["DMNED_EMAIL_SUJET"] = c.Sujet, ["DMNED_EMAIL_CORPS"] = c.Corps, ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = c.Adresse,
+                ["Etat"] = "G", ["NumeroGroupe"] = Groupe, ["Numeros"] = lesNumeros,
+                ["NumeroDocument"] = await EditionsV2.RangerPdfAsync(geste, pdf, ct), ["EstImprimee"] = false,
+                ["TypeCourriel"] = type, ["SujetCourriel"] = c.Sujet, ["CorpsCourriel"] = c.Corps, ["CourrielDestinataire"] = c.Adresse,
             });
-        await geste.InsererAsync("v2.DEMANDE_EDITION_EMAIL", "DMEEE_ID_DMEEE", new Dictionary<string, object?>
-        {
-            ["DMEEE_ID_DMNED"] = edition, ["DMEEE_TO"] = c.Adresse, ["DMEEE_FROM"] = c.Modele.De, ["DMEEE_SUJET"] = c.Sujet, ["DMEEE_CORPS"] = c.Corps,
-            ["DMEEE_CORPS_HTML"] = c.Modele.Html, ["DMEEE_COPY_TO"] = c.Modele.CopieA, ["DMEEE_TYPE"] = type, ["DMEEE_DATE_CREATION"] = geste.Maintenant,
-            ["DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false,
-        }, ct);
+        await FileCourriels.PreparerAsync(geste.Base, geste.Transaction,
+            new CourrielAPreparer(edition, type, c.Sujet, c.Corps, c.Modele.De, c.Modele.CopieA, c.Modele.Html, c.Adresse), geste.Maintenant, ct);
         return edition;
     }
 }

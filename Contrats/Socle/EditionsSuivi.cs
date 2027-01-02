@@ -63,7 +63,7 @@ public static class ModesReedition
 /// d'edition, un libelle, un destinataire (designation ou courriel), la date de creation, ses seules editions, et les supprimees.</summary>
 public sealed record CriteresSuivi(string? Numero, string? Libelle, string? Destinataire, DateOnly? Du, DateOnly? Au, bool MesEditions, bool AvecSupprimees);
 
-/// <summary>Un document produit (une ligne de v2.DEMANDE_EDITION qui a son document, ou une edition supprimee).</summary>
+/// <summary>Un document produit (une ligne de edi.Edition qui a son document, ou une edition supprimee).</summary>
 /// <param name="IdEdition">DMNED_ID_DMNED (d'une supprimee : celui qu'elle avait, DMNES_ID_DMNED).</param>
 /// <param name="Phase">La phase de RIG v2 (E, P, G...) ; <paramref name="Etat"/> la dit en mots.</param>
 /// <param name="Reedition">« Originale », « Réédition », suivie de « Rééditée » quand une autre la reedite (PoolEdition.cs:1507-1514).</param>

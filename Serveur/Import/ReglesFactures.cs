@@ -314,14 +314,14 @@ public static class Factures
     public static readonly Table EditionOrdonnance = new("TPG_EDITION", "EditionDemandeTresor", "TPGED_ID_TPGED",
         [("TPGED_ID_TPGED", "Id"), ("TPGED_ID_TPGOR", "IdLigneDemandeTresor"), ("TPGED_ID_DMNED", "IdEdition")])
     {
-        EstUneSource = true, Filtre = "f.TableV2 = N'TPG_EDITION'", Liens = ["IdDemandeTresor", "IdLigneDemandeTresor"],
-        Visees = new() { ["IdDemandeTresor"] = DemandeDesOrdonnances, ["IdLigneDemandeTresor"] = LienDuTresor },
+        EstUneSource = true, Filtre = "f.TableV2 = N'TPG_EDITION'", Liens = ["IdDemandeTresor", "IdLigneDemandeTresor", "IdEdition"],
+        Visees = new() { ["IdDemandeTresor"] = DemandeDesOrdonnances, ["IdLigneDemandeTresor"] = LienDuTresor, ["IdEdition"] = "DEMANDE_EDITION" },
         Jointure = "LEFT JOIN (SELECT orx.TPGOR_ID_TPGOR AS Id, orx.TPGOR_ID_TPGDT AS IdDemande FROM dbo.TPG_ORDONNANCE AS orx) AS ord ON ord.Id = TPGED_ID_TPGOR",
         Complements = [new("", "IdDemandeTresor", new("la demande de son ordonnance", "ord.IdDemande"))],
     };
 
     public static readonly Table EditionMemoire = new("OTIJ_EDITION", "EditionDemandeTresor", "OTJED_ID_OTJED", [("OTJED_ID_OTJME", "IdDemandeTresor"), ("OTJED_ID_DMNED", "IdEdition")])
-    { EstUneSource = true, Filtre = "f.TableV2 = N'OTIJ_EDITION'", Liens = ["IdDemandeTresor"], Visees = new() { ["IdDemandeTresor"] = DemandeDuMemoire } };
+    { EstUneSource = true, Filtre = "f.TableV2 = N'OTIJ_EDITION'", Liens = ["IdDemandeTresor", "IdEdition"], Visees = new() { ["IdDemandeTresor"] = DemandeDuMemoire, ["IdEdition"] = "DEMANDE_EDITION" } };
 
     public static readonly Table[] Tables =
     [

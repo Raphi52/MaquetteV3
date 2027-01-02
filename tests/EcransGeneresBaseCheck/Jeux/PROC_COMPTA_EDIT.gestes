@@ -16,7 +16,7 @@ valeur: Édition = Balance générale
 valeur: Exercice = L23EX
 resultat: fait
 contient: Balance générale (
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'COMPTA_EDIT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Compta_Balance.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%BALANCE GENERALE%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'COMPTA_EDIT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Compta_Balance.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%BALANCE GENERALE%' => 1
 ---
 # 3. Le journal des écritures de L23OD.
 geste: Agir Visualiser
@@ -25,7 +25,7 @@ valeur: Exercice = L23EX
 valeur: Journaux = L23OD
 resultat: fait
 contient: Journal des écritures (
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'COMPTA_EDIT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Compta_Journal.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%JOURNAL DES ECRITURES (JOURNAL OD BANC 23)%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'COMPTA_EDIT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Compta_Journal.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%JOURNAL DES ECRITURES (JOURNAL OD BANC 23)%' => 1
 ---
 # 4. Le grand livre des comptes de classe 6.
 geste: Agir Visualiser
@@ -34,4 +34,4 @@ valeur: Exercice = L23EX
 valeur: Comptes = 6
 resultat: fait
 contient: Grand livre (
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'COMPTA_EDIT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Compta_GrandLivre.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%GRAND LIVRE DES COMPTES%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'COMPTA_EDIT' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_Compta_GrandLivre.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%GRAND LIVRE DES COMPTES%' => 1

@@ -8,7 +8,7 @@ namespace ParcoursCompletCheck;
 /// de suppression de RIG v2, reprises par le moteur commun, rotation écrite dans le PDF, droit POOL_EDIT) est prouvé par tests/EditionsSuiviCheck ;
 /// ici, le parcours par le pont.
 ///
-/// LE JEU : un document produit (v2.DEMANDE_EDITION 1200001 sur une demande des jeux, document 12000000-...-001 rangé dans GED_RIG), les tables et
+/// LE JEU : un document produit (jeu.DemandeEditionV2 1200001 sur une demande des jeux, document 12000000-...-001 rangé dans GED_RIG), les tables et
 /// colonnes que le verdict de suppression lit créées si absentes -- une table absente rend la suppression invérifiable, donc refusée
 /// (LecteurEditionsAttente, écart (c)) ; la fonction POOL_EDIT donnée aux rôles du banc dès le jeu (la lecture mesurée avant les gestes l'exige).
 /// LE GESTE : « Supprimer » puis « Restaurer », PAR LE PONT ; jumeau refusé joué d'abord : pivoter la page de 45° -- le refus, rien d'écrit
@@ -18,22 +18,6 @@ public sealed class SondeDocumentsProduits : ISondeEcran
 {
     private const string Document = "12000000-0000-0000-0000-000000000001";
 
-    /// <summary>Les colonnes de v2.DEMANDE_EDITION que la lecture et le verdict de suppression lisent (aux types de RIG v2).</summary>
-    private static readonly (string Nom, string Type)[] Colonnes =
-    [
-        ("DMNED_ID_DMND", "int"), ("DMNED_DESIGNATION_DESTINATAIRE", "varchar(255)"), ("DMNED_BLOC_ADRESSE_DESTINATAIRE", "varchar(800)"),
-        ("DMNED_TYPE_PAPIER", "varchar(50)"), ("DMNED_LIBELLE_DOCUMENT", "varchar(255)"), ("DMNED_PHASE_TRAITEMENT", "varchar(10)"),
-        ("DMNED_LOT", "varchar(255)"), ("DMNED_NUM_GROUPE", "varchar(50)"), ("DMNED_IMPRESSION", "bit"), ("DMNED_NOMBRE_EXEMPLAIRE", "int"),
-        ("DMNED_IMPRIMANTE", "varchar(255)"), ("DMNED_ENVOI_AU_COFFRE", "bit"), ("DMNED_NOM_COFFRE_FORT", "varchar(255)"), ("DMNED_CODE_CFECP", "varchar(20)"),
-        ("DMNED_ENVOI_PAR_MAIL", "bit"), ("DMNED_ADRESSE_MAIL_DESTINATAIRE", "varchar(500)"), ("DMNED_TRIBUNAL_DIGITAL_NATURE_DOC", "varchar(50)"),
-        ("DMNED_NUM_DOCUMENT_EDITION", "varchar(50)"), ("DMNED_TYPE_DOCUMENT", "varchar(10)"), ("DMNED_CODE_ENTITE_SOURCE", "varchar(16)"),
-        ("DMNED_VALEUR_ID_SOURCE", "varchar(40)"), ("DMNED_NUM_LRAR", "varchar(50)"), ("DMNED_ID_EMAIL_ENVOYE", "int"), ("DMNED_DATE_CREATION", "datetime"),
-    ];
-
-    /// <summary>Les cases que RIG_DEV met a 0 par defaut, et que des jeux creent obligatoires sans defaut (Sondes/Recommandes.cs).</summary>
-    private static readonly string[] CasesSansDefaut =
-        ["DMNED_HAS_NUMLR", "DMNED_HAS_NUMLRAR", "DMNED_IS_NON_SUPPRESSIBLE", "DMNED_MASQUER_COFFRE_FORT", "DMNED_ENVOI_PAR_MAIL"];
-
     public string Code => EcranDocumentsProduits.Code;
 
     public string? Jeu => $"""
@@ -41,31 +25,14 @@ public sealed class SondeDocumentsProduits : ISondeEcran
         IF NOT EXISTS (SELECT 1 FROM soc.Fonction WHERE Code = 'POOL_EDIT') INSERT INTO soc.Fonction (Code, Libelle, TypeV2) VALUES ('POOL_EDIT', 'Pool d''édition lot 2', 'DLL');
         INSERT INTO soc.RoleFonction (Role, Fonction) SELECT r.Nom, 'POOL_EDIT' FROM soc.Role AS r
         WHERE NOT EXISTS (SELECT 1 FROM soc.RoleFonction AS f WHERE f.Role = r.Nom AND f.Fonction = 'POOL_EDIT');
-        IF OBJECT_ID('v2.DEMANDE_EDITION') IS NULL CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY);
-        {string.Concat(Colonnes.Select(c => $"IF COL_LENGTH('v2.DEMANDE_EDITION', '{c.Nom}') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD {c.Nom} {c.Type} NULL;\n"))}
-        IF OBJECT_ID('v2.GROUPE_IMPRESSION') IS NULL
-            CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(50) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL);
         IF OBJECT_ID('v2.DEMAT_GEIDE_DDE_EDITION') IS NULL
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID int IDENTITY (1, 1) NOT NULL PRIMARY KEY, GEIDEDE_ID_DMNED int NOT NULL);
         IF OBJECT_ID('v2.DEMAT_CFEC') IS NULL CREATE TABLE v2.DEMAT_CFEC (CFEC_ID int IDENTITY (1, 1) NOT NULL PRIMARY KEY);
         IF COL_LENGTH('v2.DEMAT_CFEC', 'CFEC_GUID_DOCUMENT') IS NULL ALTER TABLE v2.DEMAT_CFEC ADD CFEC_GUID_DOCUMENT uniqueidentifier NULL;
-        IF OBJECT_ID('v2.DEMANDE_EDITION_SUPPRIMEE') IS NULL
-            CREATE TABLE v2.DEMANDE_EDITION_SUPPRIMEE (DMNES_ID_DMNES int IDENTITY (1, 1) NOT NULL PRIMARY KEY, DMNES_ID_DMNED int NOT NULL,
-                DMNES_ID_DMND int NULL, DMNES_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNES_ETAT_EMISSION varchar(5) NOT NULL,
-                DMNES_LIBELLE_DOCUMENT varchar(255) NOT NULL, DMNES_DESIGNATION_DESTINATAIRE varchar(255) NULL,
-                DMNES_AUTEUR_SUPPRESSION varchar(100) NULL, DMNES_DATE_SUPPRESSION datetime NULL);
-        IF COL_LENGTH('v2.DEMANDE_EDITION_SUPPRIMEE', 'DMNES_NUM_DOCUMENT_EDITION') IS NULL ALTER TABLE v2.DEMANDE_EDITION_SUPPRIMEE ADD DMNES_NUM_DOCUMENT_EDITION varchar(50) NULL;
         IF OBJECT_ID('v2.GED_RIG') IS NULL
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY (1, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL,
                 GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL,
                 GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL);
-        {string.Concat(CasesSansDefaut.Select(c => $"""
-        IF COL_LENGTH('v2.DEMANDE_EDITION', '{c}') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.default_constraints AS d
-                INNER JOIN sys.columns AS k ON k.object_id = d.parent_object_id AND k.column_id = d.parent_column_id
-                WHERE d.parent_object_id = OBJECT_ID('v2.DEMANDE_EDITION') AND k.name = '{c}')
-            ALTER TABLE v2.DEMANDE_EDITION ADD DEFAULT (0) FOR {c};
-
-        """))}
         EXEC sp_executesql N'
         -- Une demande des jeux ; une seule, minimale, si aucune.
         DECLARE @demande int = (SELECT MIN(Id) FROM rcs.DemandeLiee);
@@ -77,15 +44,13 @@ public sealed class SondeDocumentsProduits : ISondeEcran
         IF NOT EXISTS (SELECT 1 FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = ''{Document}'')
             INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_NOM_FICHIER, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE)
             VALUES (''{Document}'', ''pdf'', CONVERT(varbinary(max), ''%PDF-1.4 sonde''), ''{Document}.pdf'', ''sonde'', @jour);
-        IF NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_DOCUMENT_EDITION = ''{Document}'')
+        IF NOT EXISTS (SELECT 1 FROM jeu.DemandeEditionV2 WHERE DMNED_NUM_DOCUMENT_EDITION = ''{Document}'')
         BEGIN
             DECLARE @id int = 1200001;
-            WHILE EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id) SET @id += 1;
-            IF COLUMNPROPERTY(OBJECT_ID(''v2.DEMANDE_EDITION''), ''DMNED_ID_DMNED'', ''IsIdentity'') = 1 SET IDENTITY_INSERT v2.DEMANDE_EDITION ON;
-            INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT,
+            WHILE EXISTS (SELECT 1 FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id) SET @id += 1;
+            INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_DATE_CREATION, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT,
                 DMNED_DESIGNATION_DESTINATAIRE, DMNED_NUM_DOCUMENT_EDITION, DMNED_IMPRESSION, DMNED_ENVOI_AU_COFFRE, DMNED_ENVOI_PAR_MAIL)
             VALUES (@id, @demande, @jour, ''E'', N''Certificat de la sonde'', N''Maître SONDE SUIVI'', ''{Document}'', 1, 0, 0);
-            IF COLUMNPROPERTY(OBJECT_ID(''v2.DEMANDE_EDITION''), ''DMNED_ID_DMNED'', ''IsIdentity'') = 1 SET IDENTITY_INSERT v2.DEMANDE_EDITION OFF;
         END', N'@jour datetime', @jour = @aujourdhui;
         """;
 
@@ -104,7 +69,7 @@ public sealed class SondeDocumentsProduits : ISondeEcran
             || await c.Commune(Droit) != "0")
             return new(false, false, "la fonction POOL_EDIT ne se donne pas aux rôles du banc (base du greffe, base commune)");
         // Le document du jeu, cherche par son numero d'edition (le critere « n° d'édition » de la liste).
-        var id = await c.Valeur($"SELECT MIN(DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_DOCUMENT_EDITION = '{Document}'");
+        var id = await c.Valeur($"SELECT MIN(DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_NUM_DOCUMENT_EDITION = '{Document}'");
         var criteres = new CriteresDocumentsVue(id, null, null, null, null, false, true);
         var lue = await EcranDocumentsProduits.LireAsync(c.Client, c.Greffe, criteres);
         if (lue is not { Mode: EcranDocumentsProduits.Serveur } || lue.Documents.FirstOrDefault(d => !d.Supprimee) is not { } document)

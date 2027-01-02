@@ -17,7 +17,7 @@ public static class RoutesCourriers
 
     /// <summary>
     /// POST, corps <see cref="DemandeCourrier"/> : ECRIRE le courrier -- la demande <see cref="ProcessusCourrier"/> close, rattachee au dossier
-    /// (lot 24 : comme PROC_COURRIER de RIG v2), l'edition du modele posee sur elle (v2.DEMANDE_EDITION, son parametre d'edition) avec son
+    /// (lot 24 : comme PROC_COURRIER de RIG v2), l'edition du modele posee sur elle (edi.Edition, son parametre d'edition) avec son
     /// destinataire, son canal (<see cref="CanalCourrier"/> ou <see cref="CanalCourriel"/> et son modele de courriel) et, pour le courrier
     /// libre, le texte saisi, puis son document produit en PDF par le moteur commun (GED_RIG). Rend un ResultatGeste : Editions[0].IdEdition
     /// ouvre le document (RoutesEcransGeneres.DocumentEdition). 422 refus (rien d'ecrit), 403 sans la fonction de RIG v2

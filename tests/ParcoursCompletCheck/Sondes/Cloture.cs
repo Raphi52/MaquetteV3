@@ -86,25 +86,10 @@ public sealed class SondeCloture : ISondeEcran
         -- 09/12/2026) : sans elle, « Invalid column name 'PRCLL_ID_PRCLL_PC_JOINTE' » et un 500 (mesuré au parcours du 19/12/2026, lot 2 du plan-72560f4a).
         -- Celle du banc (PROC_SUPP_ACTEUR_JUD.sql:34) n'a que l'id, la PC, le nom et l'intervenant répertorié (mesuré le 28/11/2026).
         -- Lot 22 : l'huissier de la PC tel que la grille et la convocation le lisent, et le répertoire des huissiers (types de RIG_DEV).
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_DESTINATAIRE varchar(16) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_DESTINATAIRE varchar(40) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DESIGNATION_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_DESTINATAIRE varchar(10) NULL;
-        IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LIBELLE_DOCUMENT varchar(300) NULL;
         IF OBJECT_ID(N'v2.CEP_EDITION') IS NULL
             CREATE TABLE v2.CEP_EDITION (CEPED_ID_CEPED int NOT NULL PRIMARY KEY, CEPED_CODE_EVE_PRO varchar(10) NOT NULL, CEPED_TYPE_EP varchar(1) NOT NULL,
                 CEPED_CODE_EDITION varchar(20) NOT NULL, CEPED_DESTI_MODE_ENVOI varchar(250) NULL, CEPED_CONDITION varchar(250) NULL,
                 CEPED_AUTRE_PARAMETRE varchar(100) NULL);
-        IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
-            CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
-                PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_LISTE varchar(4000) NOT NULL);
-        IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_CODE_MAQUETTE') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_MAQUETTE varchar(40) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(16) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_SOURCE varchar(40) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_MAQUETTE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_MAQUETTE varchar(40) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_PROCESSUS') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_PROCESSUS varchar(40) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMND') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_DMND int NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LIBELLE_DOCUMENT varchar(255) NULL;
         IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JRPC')
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JRPC', YEAR(@aujourdhui), 'ALC', 4, 'F', 5, 1);
         IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JGAFF')
@@ -137,17 +122,17 @@ public sealed class SondeCloture : ISondeEcran
             INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
             VALUES (4100122, 'ED_CLOTLJ', 'I', '01CLOTLJ', 'DI', '-NAIMP'), (4100123, 'ED_CLOTLJ', 'I', 'CONV_HUIS_CLOT', 'HUI', '-NAIMP');
         -- Le récapitulatif des enrôlements (RecapitulatifSaisine, OPE_SELECT_PC.cs:2324), comme RIG_DEV (lu le 28/11/2026).
-        IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'CLOT_RECAP')
-            INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT)
+        IF NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = 'CLOT_RECAP')
+            INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT)
             VALUES ('CLOT_RECAP', 'CLOT : Récapitulatif', 'FUSION_RIG', '<PARAMETRES LIBELLE_DOCUMENT="CLOT : Récapitulatif" CODE_MAQUETTE="LOT2_CLOT_RECAP" TYPE_GENERATION="FUSION_RIG" />',
                     'LOT2_CLOT_RECAP', 'CLOT : Récapitulatif');
-        INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE)
+        INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE)
         SELECT p.Code, p.Libelle, 'FUSION_RIG', p.Liste, p.Maquette FROM (VALUES
             ('INCIT_RDEB_CLOT_PC', 'Incitation requête débiteur clôture PC', '', 'LOT2_INCIT_REQ_CLOT'),
             ('01CLOTLJ', 'Chemise clôture LJ', '<PARAMETRES CODE_ENTITE_SOURCE="EVT_PROC" CODE_MAQUETTE="3801_01CLOTLJ" CODE_PROCESSUS="EDIT_EPI" HAS_OBSERVATION="0" IMPRESSION="1" LIBELLE_DOCUMENT="Chemise clôture LJ" NOMBRE_EXEMPLAIRES="1" TYPE_GENERATION="FUSION_RIG" />', NULL),
             ('CONV_HUIS_CLOT', 'Convoc. clôture par huissier', '<PARAMETRES CODE_ENTITE_SOURCE="EVT_PROC" CODE_MAQUETTE="3801_CONV_HUIS_CLOT" CODE_PROCESSUS="EDIT_EPI" HAS_OBSERVATION="0" IMPRESSION="1" LIBELLE_DOCUMENT="Convoc. clôture par huissier" NOMBRE_EXEMPLAIRES="1" TYPE_GENERATION="FUSION_RIG" />', NULL)
             ) AS p (Code, Libelle, Liste, Maquette)
-        WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS x WHERE x.PRMED_CODE = p.Code);
+        WHERE NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 AS x WHERE x.PRMED_CODE = p.Code);
         IF NOT EXISTS (SELECT 1 FROM jeu.TypeAffaireV2 WHERE R_CODEAFFAIR_VALEUR = 'FCLIA7')
             INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_TYPE_INSTANCE,
                 R_CODEAFFAIR_NUM_REPERTOIRE, R_CODEAFFAIR_NATURE_AFF, R_CODEAFFAIR_CODE_ACTE_PRO, R_CODEAFFAIR_NAT_AFF_PART)
@@ -270,7 +255,7 @@ public sealed class SondeCloture : ISondeEcran
         // 3. L'enrôlement des deux PC : la première à l'audience du jour + 14 (09:30, appel 09:45), la seconde à celle du jour + 21 (14:00, appel
         //    14:15) avec l'huissier choisi dans la grille ; classement par défaut (CLOT_SO_TYPECLA = PC).
         string Recapitulatifs() => $"""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+            SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
             WHERE d.CodeFonction = 'CLOT' AND d.Etat = 'V' AND de.DMNED_CODE_MAQUETTE = 'LOT2_CLOT_RECAP'
               AND de.DMNED_LIBELLE_DOCUMENT LIKE 'CLOT : R%capitulatif'
             """;
@@ -322,7 +307,7 @@ public sealed class SondeCloture : ISondeEcran
               AND EXISTS (SELECT 1 FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id AND x.Nature = 'Evenement')
             """);
         async Task<string> Editions(LigneEnrolementCloture x, string condition = "") => await c.Valeur($"""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN jeu.EvenementV2 AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
+            SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS de JOIN jeu.EvenementV2 AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
             WHERE ev.EVNPR_ID_INSTN = {x.IdInstance} AND ev.EVNPR_CODE_EVE_PRO = 'ED_CLOTLJ' AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC' {condition}
             """);
         var (demande1, demande2) = (await Demande(e, PcSo, "SONDE ENROLEMENT SO"), await Demande(e2, PcSecond, "SONDE SANS HUISSIER"));
@@ -346,7 +331,7 @@ public sealed class SondeCloture : ISondeEcran
         var lusMulti = await EcranCloture.EnrolementsAsync(c.Client, c.Greffe, jour, jour);
         var m = lusMulti.Lignes.FirstOrDefault(l => l.NumPc == NumPcMulti);
         var huissiersMulti = m is null || !multi.Fait ? "0" : await c.Valeur($"""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN jeu.EvenementV2 AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
+            SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS de JOIN jeu.EvenementV2 AS ev ON ev.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
             WHERE ev.EVNPR_ID_INSTN = {m.IdInstance} AND ev.EVNPR_CODE_EVE_PRO = 'ED_CLOTLJ' AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
               AND de.DMNED_CODE_ENTITE_DESTINATAIRE = 'HUI' AND de.DMNED_LIBELLE_DOCUMENT LIKE 'Convoc.%huissier'
               AND de.DMNED_DESIGNATION_DESTINATAIRE IN ('SONDE HUISSIER MULTI 1', 'SONDE HUISSIER MULTI 2')
@@ -383,7 +368,7 @@ public sealed class SondeCloture : ISondeEcran
         var relue = apres.Lignes.FirstOrDefault(l => l.NumPc == NumPc);
         var jour = c.Jour.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         var courriers = await c.Valeur($"""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN jeu.EvenementV2 AS e ON e.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
+            SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS de JOIN jeu.EvenementV2 AS e ON e.EVNPR_NUMERO_SOURCE = de.DMNED_VALEUR_ID_SOURCE
             WHERE e.EVNPR_ID_PRCLL = {Pc} AND e.EVNPR_CODE_EVE_PRO = 'CLOTINCITR' AND e.EVNPR_SURVENU = 1 AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
               AND de.DMNED_CODE_MAQUETTE = 'LOT2_INCIT_REQ_CLOT'
             """);

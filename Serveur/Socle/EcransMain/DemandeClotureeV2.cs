@@ -58,13 +58,6 @@ internal static class DemandeClotureeV2
         return (new Ecrite(id, numero), null);
     }
 
-    /// <summary>L'utilisateur RIG v2 de l'agent (soc.Compte.IdV2, repris de UTILISATEUR) ; null s'il n'en a pas.</summary>
-    internal static async Task<int?> UtilisateurV2Async(GesteEnCours geste, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE Id = @agent", ct, new SqlParameter("@agent", geste.Agent.Id));
-        return await r.ReadAsync(ct) && !r.IsDBNull(0) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : null;
-    }
-
     /// <summary>Vrai si la base du greffe porte la table <paramref name="table"/>.</summary>
     internal static Task<bool> TableAsync(GesteEnCours geste, string table, CancellationToken ct) => TableAsync(geste.Base, geste.Transaction, table, ct);
 

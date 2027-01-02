@@ -457,19 +457,19 @@ internal static class FormaliteOfficeV2
             ecrites.Add(libelle ?? parametre.Libelle);
         }
         if (nbCertificat > 0)
-            await EditionAsync("LOT2_MOFRCSED", null, new() { ["DMNED_RECTO_VERSO"] = true, ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)nbCertificat });
+            await EditionAsync("LOT2_MOFRCSED", null, new() { ["EstRectoVerso"] = true, ["NombreExemplaires"] = (short)nbCertificat });
         await EditionAsync("LOT1_KBISXML_1_PDF", null, new()
         {
-            ["DMNED_IMPRESSION"] = nbKbis > 0, ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)(nbKbis == 0 ? 1 : nbKbis), ["DMNED_RECTO_VERSO"] = true,
+            ["EstImprimee"] = nbKbis > 0, ["NombreExemplaires"] = (short)(nbKbis == 0 ? 1 : nbKbis), ["EstRectoVerso"] = true,
         });
-        if (nbBordereau > 0) await EditionAsync("LOT2_BNUM_FORMA", null, new() { ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)nbBordereau });
+        if (nbBordereau > 0) await EditionAsync("LOT2_BNUM_FORMA", null, new() { ["NombreExemplaires"] = (short)nbBordereau });
         if (facture)
         {
             var destinataire = await DestinataireDossierV2.DestinataireAsync(geste, d.Id, d.AvecCivilite, d.PersonneMorale, ct);
             await EditionAsync("LOT2_FACTURE", "Facture", new()
             {
-                ["DMNED_IMPRESSION"] = false, ["DMNED_TYPE_GENERATION"] = "RIG_LOT_UN", ["DMNED_DESIGNATION_DESTINATAIRE"] = destinataire.Designation,
-                ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = destinataire.Bloc,
+                ["EstImprimee"] = false, ["TypeGeneration"] = "RIG_LOT_UN", ["NomDestinataire"] = destinataire.Designation,
+                ["BlocAdresse"] = destinataire.Bloc,
             });
         }
         return ecrites;

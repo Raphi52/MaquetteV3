@@ -641,11 +641,11 @@ internal sealed partial class EcrivainOrdonnancePresident : IEcrivainEcran
                 """, ct, new SqlParameter("@r", role), new SqlParameter("@f", facture.Facture.Numero));
         var edition = await FacturationV2.EditionFactureInstanceAsync(geste, idInstance ?? 0, demande.Id, demande.Numero, facture.Facture.Numero, facture.Facture.Client, preparation.Client, ct);
         // L'edition de la facture ne passe pas par le tableau (absente, en-tete) : groupee, en lecture seule, sans mode d'envoi (RIG_DEV, 7019581, 7021723 et 7021735).
-        var modes = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct)).Contains("DMNED_MODE_ENVOI");
+        var modes = (await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct)).Contains("ModeEnvoi");
         await geste.EcrireAsync($"""
-            UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = @imprimer, DMNED_GROUPAGE_AUTOMATIQUE = 1, DMNED_READ_ONLY = 1, {(modes ? "DMNED_MODE_ENVOI = NULL, " : "")}DMNED_LIBELLE_SOURCE = ISNULL(@libelle, DMNED_LIBELLE_SOURCE),
-                   DMNED_ADRESSE_MAIL_DESTINATAIRE = ISNULL(@courriel, DMNED_ADRESSE_MAIL_DESTINATAIRE)
-            WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'INSTANCE' AND DMNED_LIBELLE_DOCUMENT = 'Facture'
+            UPDATE edi.Edition SET EstImprimee = @imprimer, EstGroupeeAutomatiquement = 1, EstLectureSeule = 1, {(modes ? "ModeEnvoi = NULL, " : "")}LibelleSource = ISNULL(@libelle, LibelleSource),
+                   CourrielDestinataire = ISNULL(@courriel, CourrielDestinataire)
+            WHERE IdDemande = @d AND EntiteSource = 'INSTANCE' AND LibelleDocument = 'Facture'
             """, ct, new SqlParameter("@imprimer", libelleRefus is not null), new SqlParameter("@libelle", (object?)libelleRefus ?? DBNull.Value),
             new SqlParameter("@courriel", courriel?.Trim() is { Length: > 0 } c ? c : DBNull.Value), new SqlParameter("@d", demande.Id));
         return ($"{facture.Message()} ; {edition}", [.. facture.Traces(idClientCree)], null);

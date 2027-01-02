@@ -124,9 +124,9 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
                     {
                         // Importation.cs:202-217. Pas de lettre d'envoi exploitable.
                         await using var erreur = new SqlCommand("""
-                            UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT='PZ'
-                            WHERE DMNED_ID_DMND=@d AND DMNED_DESIGNATION_DESTINATAIRE=@nom AND DMNED_LOT=@lot
-                              AND DMNED_PHASE_TRAITEMENT LIKE '%P%'
+                            UPDATE edi.Edition SET Etat='PZ'
+                            WHERE IdDemande=@d AND NomDestinataire=@nom AND NomFile=@lot
+                              AND Etat LIKE '%P%'
                             """, cn, tx);
                         erreur.Parameters.AddWithValue("@d", premiere.Demande);
                         erreur.Parameters.AddWithValue("@nom", premiere.Nom);
@@ -191,30 +191,30 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
     // avant sélection des recommandés. Exception de la V2 pour une réclamation en un seul groupe.
     private const string Editions = """
         WITH pretes AS (
-            SELECT e.*, COUNT(*) OVER(PARTITION BY DMNED_ID_DMND,DMNED_LOT) AS Nb
-            FROM v2.GROUPE_IMPRESSION g JOIN v2.DEMANDE_EDITION e ON g.GPIMP_NUM_GROUPE=e.DMNED_NUM_GROUPE
-            WHERE g.GPIMP_NOM_LOT=@file AND DMNED_PHASE_TRAITEMENT='P'
+            SELECT e.*, COUNT(*) OVER(PARTITION BY e.IdDemande,e.NomFile) AS Nb
+            FROM edi.FileImpression f JOIN edi.Impression g ON g.IdFileImpression=f.Id JOIN edi.Edition e ON g.NumeroGroupe=e.NumeroGroupe
+            WHERE f.Genre=N'Lot' AND f.Nom=@file AND e.Etat='P'
         )
-        SELECT e.DMNED_ID_DMNED, d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.ValideeLe AS DMND_DATE_VALIDATION,
-               d.IdAffaire AS DMND_ID_AFFRE,d.IdDossier AS DMND_ID_DSRCS,e.DMNED_LOT,e.DMNED_NUM_LRAR,e.DMNED_DESIGNATION_DESTINATAIRE,
-               e.DMNED_BLOC_ADRESSE_DESTINATAIRE,e.DMNED_MODE_ENVOI,e.DMNED_CODE_MAQUETTE,e.DMNED_NUM_DOCUMENT_EDITION,
-               e.DMNED_NOMBRE_EXEMPLAIRE,e.DMNED_RECTO_VERSO,e.DMNED_TYPE_PAPIER,e.DMNED_IMPRESSION,NULL,0,0,
+        SELECT e.Id, d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.ValideeLe AS DMND_DATE_VALIDATION,
+               d.IdAffaire AS DMND_ID_AFFRE,d.IdDossier AS DMND_ID_DSRCS,e.NomFile,e.NumeroRecommande,e.NomDestinataire,
+               e.BlocAdresse,e.ModeEnvoi,e.CodeMaquette,e.NumeroDocument,
+               e.NombreExemplaires,e.EstRectoVerso,e.TypePapier,e.EstImprimee,NULL,0,0,
                LEFT(CONCAT(LEFT(ref.Valeur,IIF(34-LEN(ref.Initiales)<0,0,34-LEN(ref.Initiales))),'/',ref.Initiales),35),
-               e.DMNED_CODE_PROCESSUS
-        FROM pretes e JOIN rcs.DemandeLiee d ON d.Id=e.DMNED_ID_DMND
+               e.CodeProcessus
+        FROM pretes e JOIN rcs.DemandeLiee d ON d.Id=e.IdDemande
         LEFT JOIN soc.Compte u ON u.Id=d.IdCompte
         LEFT JOIN rcs.Dossier s ON s.Id=d.IdDossier
         -- EntiteMere.cs:217-221,301-305. L'événement se recherche par numéro source.
         -- Les initiales de l'agent sont celles de sa fiche (UTLST_INITIALES, « PBO ») ; calculées seulement si la reprise ne les a pas (SOC-124).
         OUTER APPLY (
             SELECT TOP (1) inst.NumeroRole FROM pcol.Instance inst
-            WHERE (e.DMNED_CODE_ENTITE_SOURCE='INSTANCE' AND
-                  CASE WHEN TRY_CONVERT(int,e.DMNED_VALEUR_ID_SOURCE)>0
-                       THEN IIF(inst.Id=TRY_CONVERT(int,e.DMNED_VALEUR_ID_SOURCE),1,0)
-                       ELSE IIF(inst.NumeroSource=e.DMNED_VALEUR_ID_SOURCE,1,0) END=1)
-               OR (e.DMNED_CODE_ENTITE_SOURCE='EVT_PROC' AND EXISTS (
+            WHERE (e.EntiteSource='INSTANCE' AND
+                  CASE WHEN TRY_CONVERT(int,e.ValeurSource)>0
+                       THEN IIF(inst.Id=TRY_CONVERT(int,e.ValeurSource),1,0)
+                       ELSE IIF(inst.NumeroSource=e.ValeurSource,1,0) END=1)
+               OR (e.EntiteSource='EVT_PROC' AND EXISTS (
                     SELECT 1 FROM pcol.Evenement ev
-                    WHERE ev.NumeroSource=e.DMNED_VALEUR_ID_SOURCE AND ev.IdInstance=inst.Id))
+                    WHERE ev.NumeroSource=e.ValeurSource AND ev.IdInstance=inst.Id))
             ORDER BY inst.Id
         ) i
         -- La référence imprimée sous l'expéditeur : « référence/initiales », 35 caractères (Importation.cs:107-108,195-231 et
@@ -228,35 +228,35 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
                                         NULLIF(LTRIM(RTRIM(s.NumeroGestion)),''),d.NumeroDemande,''))) Valeur
         ) ref
         CROSS APPLY (
-            SELECT COUNT(*) attendues FROM v2.DEMANDE_EDITION x
-            WHERE x.DMNED_ID_DMND=e.DMNED_ID_DMND AND x.DMNED_LOT=e.DMNED_LOT AND x.DMNED_LOT LIKE 'AMI%'
-              AND x.DMNED_IMPRESSION=1 AND x.DMNED_ID_DMNED_REEDITEE IS NULL
+            SELECT COUNT(*) attendues FROM edi.Edition x
+            WHERE x.IdDemande=e.IdDemande AND x.NomFile=e.NomFile AND x.NomFile LIKE 'AMI%'
+              AND x.EstImprimee=1 AND x.IdEditionRefaite IS NULL
         ) lot
         CROSS APPLY (
-            SELECT COUNT(CASE WHEN x.DMNED_LOT LIKE 'AMI%' AND x.DMNED_PHASE_TRAITEMENT<>'E' THEN 1 END) restantes,
-                   COUNT(CASE WHEN x.DMNED_LOT LIKE 'AMI%' AND x.DMNED_PHASE_TRAITEMENT='P' THEN 1 END) pretes,
-                   COUNT(DISTINCT CASE WHEN x.DMNED_PHASE_TRAITEMENT<>'E' THEN ISNULL(x.DMNED_NUM_GROUPE,'') END) groupes
-            FROM v2.DEMANDE_EDITION x WHERE x.DMNED_ID_DMND=d.Id
+            SELECT COUNT(CASE WHEN x.NomFile LIKE 'AMI%' AND x.Etat<>'E' THEN 1 END) restantes,
+                   COUNT(CASE WHEN x.NomFile LIKE 'AMI%' AND x.Etat='P' THEN 1 END) pretes,
+                   COUNT(DISTINCT CASE WHEN x.Etat<>'E' THEN ISNULL(x.NumeroGroupe,'') END) groupes
+            FROM edi.Edition x WHERE x.IdDemande=d.Id
         ) a
-        WHERE e.DMNED_MODE_ENVOI>=0 AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_ID_DMNED_REEDITEE IS NULL
+        WHERE e.ModeEnvoi>=0 AND e.ModeEnvoi & 64=64 AND e.IdEditionRefaite IS NULL
           AND (lot.attendues=0 OR lot.attendues=e.Nb OR (a.restantes=e.Nb AND a.pretes=e.Nb AND a.groupes=1))
-        ORDER BY e.DMNED_ID_DMNED
+        ORDER BY e.Id
         """;
 
     // TraitementEdition.GetTraitementEditionNonFini:110 et SelectLigneEdition:383.
     // Une ligne non différée peut accompagner le recommandé (Importation.cs:397).
     private const string Lignes = """
-        SELECT l.LGEDT_ID_LGEDT,d.Id AS DMND_ID_DMND,d.NumeroDemande AS DMND_NUM_DEMANDE,d.CodeFonction AS DMND_CODE_PROSS,d.ValideeLe AS DMND_DATE_VALIDATION,
-               d.IdAffaire AS DMND_ID_AFFRE,d.IdDossier AS DMND_ID_DSRCS,f.FLEDT_NOM_RIG,NULL,i.INFDS_NOM_DESTINATAIRE,i.INFDS_BLOC_ADRESSE,i.INFDS_MODE_ENVOI,
-               l.LGEDT_CODE_MODELE_DOC,l.LGEDT_NUM_GED_DOCUMENT,l.LGEDT_NOMBRE,l.LGEDT_RECTO_VERSO,l.LGEDT_IMP_BAC,l.LGEDT_DIFFERE,
-               i.INFDS_ID_INFDS,t.TRTED_ID_TRTED,l.LGEDT_NUM_ORDRE,'',''
-        FROM v2.FILE_EDITION f JOIN v2.TRAITEMENT_EDITION t ON t.TRTED_ID_FLEDT=f.FLEDT_ID_FLEDT
-        JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_TRTED=t.TRTED_ID_TRTED
-        JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_INFDS=i.INFDS_ID_INFDS
-        JOIN rcs.DemandeLiee d ON d.Id=l.LGEDT_ID_DMND
-        WHERE f.FLEDT_NOM_RIG=@file AND t.TRTED_FIN_TRANSMISSION=0 AND i.INFDS_LOT_TRANSMIS=0
-          AND (i.INFDS_TYPE_ADRESSE='P' OR i.INFDS_TYPE_ADRESSE IS NULL)
-        ORDER BY t.TRTED_ID_TRTED,d.Id,l.LGEDT_ID_INFDS,l.LGEDT_NUM_ORDRE,l.LGEDT_ID_LGEDT
+        SELECT l.Id,d.Id AS DMND_ID_DMND,d.NumeroDemande AS DMND_NUM_DEMANDE,d.CodeFonction AS DMND_CODE_PROSS,d.ValideeLe AS DMND_DATE_VALIDATION,
+               d.IdAffaire AS DMND_ID_AFFRE,d.IdDossier AS DMND_ID_DSRCS,f.Code,NULL,i.Nom,i.BlocAdresse,i.ModeEnvoi,
+               l.CodeModele,l.NumeroDocument,l.NombreExemplaires,l.EstRectoVerso,l.Bac,l.EstDifferee,
+               i.Id,t.Id,l.Ordre,'',''
+        FROM edi.FileImpression f JOIN edi.Impression t ON t.IdFileImpression=f.Id
+        JOIN edi.DestinataireEdition i ON i.IdImpression=t.Id
+        JOIN edi.LigneEdition l ON l.IdDestinataire=i.Id
+        JOIN rcs.DemandeLiee d ON d.Id=l.IdDemande
+        WHERE f.Code=@file AND t.NumeroGroupe IS NULL AND t.Etat<>N'E' AND i.EstTransmis=0
+          AND (i.TypeAdresse='P' OR i.TypeAdresse IS NULL)
+        ORDER BY t.Id,d.Id,l.IdDestinataire,l.Ordre,l.Id
         """;
 
     private static async Task<List<Piece>> Lire(SqlConnection cn, SqlTransaction tx, FileImport file, DateTime maintenant, CancellationToken ct)
@@ -373,15 +373,15 @@ public sealed class EnvoiLrar(IConfiguration configuration, BaseRig commune, ILo
         {
             piece.Value = p.Id;
             cmd.CommandText = p.Ligne ? """
-                UPDATE v2.LIGNE_EDITION SET LGEDT_ETAT_EDT='E',LGEDT_ETAT='1',LGEDT_DATE_EDT=@date WHERE LGEDT_ID_LGEDT=@piece;
+                UPDATE edi.LigneEdition SET EtatEdition='E',EstPrete='1',EditeeLe=@date WHERE Id=@piece;
                 IF @@ROWCOUNT<>1 THROW 51001,'Ligne absente',1;
-                UPDATE v2.INFO_DESTINATAIRE SET INFDS_LOT_TRANSMIS=1
-                WHERE INFDS_ID_INFDS=(SELECT LGEDT_ID_INFDS FROM v2.LIGNE_EDITION WHERE LGEDT_ID_LGEDT=@piece);
+                UPDATE edi.DestinataireEdition SET EstTransmis=1
+                WHERE Id=(SELECT IdDestinataire FROM edi.LigneEdition WHERE Id=@piece);
                 """ : """
-                IF NOT EXISTS (SELECT 1 FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE=@g)
-                    INSERT v2.GROUPE_IMPRESSION(GPIMP_NUM_GROUPE,GPIMP_PHASE_TRAITEMENT) VALUES(@g,'E');
-                UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT='E', DMNED_NUM_LRAR=@numero, DMNED_NUM_GROUPE=@g, DMNED_LOT=@file
-                    WHERE DMNED_ID_DMNED=@piece AND DMNED_PHASE_TRAITEMENT='P';
+                IF NOT EXISTS (SELECT 1 FROM edi.Impression WHERE NumeroGroupe=@g)
+                    INSERT edi.Impression(NumeroGroupe,Etat) VALUES(@g,N'E');
+                UPDATE edi.Edition SET Etat='E', NumeroRecommande=@numero, NumeroGroupe=@g, NomFile=@file
+                    WHERE Id=@piece AND Etat='P';
                 IF @@ROWCOUNT<>1 THROW 51002,'Édition indisponible',1;
                 """;
             await cmd.ExecuteNonQueryAsync(ct);

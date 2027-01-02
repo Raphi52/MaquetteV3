@@ -17,6 +17,8 @@ public static class TemoinPlieuse
 {
     internal static DbConnection Base;
     internal static string Greffe;
+    /// <summary>Les tables que la V3 a réunies, sous leur vue du jeu : LiensDuJeu, que ce projet à part ne voit pas.</summary>
+    public static Func<string, string> SousNomsDuJeu = sql => sql;
     internal static readonly Dictionary<int, Demande> Demandes = new();
     internal static readonly List<ImpEnveloppe> Plis = new();
     internal static readonly Dictionary<string, LrarInfo> Lettres = new();
@@ -40,7 +42,7 @@ public static class TemoinPlieuse
         Demandes.Clear();
         foreach (var r in Lire("SELECT d.*, u.UTLST_INITIALES FROM jeu.DemandeV2 d LEFT JOIN v2.UTILISATEUR u ON u.UTLST_ID_UTLST=d.DMND_ID_UTLST"))
             Demandes.Add((int)r["DMND_ID_DMND"], new Demande(r));
-        foreach (var r in Lire("SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND IS NOT NULL"))
+        foreach (var r in Lire("SELECT * FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND IS NOT NULL"))
         {
             var ed = new DemandeEdition(r);
             ed.Demande.DemandesEdition.Add(ed);
@@ -131,7 +133,7 @@ namespace RIG.SQL
         public static string MakeComparaisonIN(string champ, List<int> ids) => champ + " IN (" + string.Join(",", ids) + ")";
         public static List<T> GetListe<T>(string sql, string g, object parent, bool cache)
         {
-            var ids = Lire(System.Text.RegularExpressions.Regex.Replace(sql.Replace("dbo.", "v2."), @"\bv2\.DEMANDE\b", "jeu.DemandeV2")).Select(r => (int)r[0]).ToHashSet();
+            var ids = Lire(SousNomsDuJeu(sql.Replace("dbo.", "v2."))).Select(r => (int)r[0]).ToHashSet();
             if (typeof(T) == typeof(Demande)) return ids.Select(id => Demandes[id]).Cast<T>().ToList();
             return Demandes.Values.SelectMany(d => d.DemandesEdition).Where(e => ids.Contains(e.Id)).Cast<T>().ToList();
         }
@@ -156,7 +158,7 @@ namespace RIG.SQL
     {
         public SqlRigConnectionReadOnly(string g) { }
         public List<T> SelectListe<T>(string sql, int n) => Lire(sql).Select(r => (T)r[0]).ToList();
-        public SqlRigDataReader select(string sql) => new(Lire(sql.Replace("[dbo]", "[v2]")));
+        public SqlRigDataReader select(string sql) => new(Lire(SousNomsDuJeu(System.Text.RegularExpressions.Regex.Replace(sql, @"\[dbo\]\.\[(\w+)\]", "v2.$1"))));
     }
     public class RigParametre
     {
@@ -299,7 +301,7 @@ namespace RIG.METIER
         public static FileEdition GetFileEdition(string f, string g) => new(f);
         public string CodeGreffe => Greffe;
         public List<TraitementEdition> GetTraitementEditionNonFini() =>
-            Lire("SELECT TRTED_ID_TRTED FROM v2.TRAITEMENT_EDITION JOIN v2.FILE_EDITION ON FLEDT_ID_FLEDT=TRTED_ID_FLEDT WHERE TRTED_FIN_TRANSMISSION=0 AND FLEDT_NOM_RIG="
+            Lire("SELECT TRTED_ID_TRTED FROM jeu.TraitementEditionV2 JOIN jeu.FileEditionV2 ON FLEDT_ID_FLEDT=TRTED_ID_FLEDT WHERE TRTED_FIN_TRANSMISSION=0 AND FLEDT_NOM_RIG="
                 + new DBString(nom).ToSQL()).Select(r => new TraitementEdition((int)r[0])).ToList();
         public void GetTraitementEditionOuverte() { }
     }
@@ -311,7 +313,7 @@ namespace RIG.METIER
         public void Cloturer(string f) { }
         // TraitementEdition.cs:383-406, SelectLigneEdition(true, true).
         public List<LigneEdition> SelectLigneEdition(bool imp, bool postal) =>
-            Lire("SELECT l.*, i.* FROM v2.LIGNE_EDITION l JOIN v2.INFO_DESTINATAIRE i ON INFDS_ID_INFDS=LGEDT_ID_INFDS WHERE INFDS_ID_TRTED="
+            Lire("SELECT l.*, i.* FROM jeu.LigneEditionV2 l JOIN jeu.InfoDestinataireV2 i ON INFDS_ID_INFDS=LGEDT_ID_INFDS WHERE INFDS_ID_TRTED="
                 + TRTED_ID_TRTED_TRAITEMENT_EDITION.Valeur + " AND INFDS_LOT_TRANSMIS=0 AND (INFDS_TYPE_ADRESSE='P' OR INFDS_TYPE_ADRESSE IS NULL)")
                 .Select(r => new LigneEdition(r)).ToList();
     }

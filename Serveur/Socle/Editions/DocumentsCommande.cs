@@ -13,8 +13,8 @@ namespace RigV3.Serveur.Socle.Editions;
 ///   - l'extraction (Extraction\PlugIn_E_REPORT_SQL.cs) joue la requete ecrite dans la demande d'edition (REQUETE_SQL, « #NUMERO_GROUPE# » = le groupe d'impression)
 ///     et en fait un XML, une ligne « demande_edition » par document du groupe ; le nombre de lignes devient le parametre NOMBRE_LIGNE_SQL ;
 ///   - la fusion (Fusion\FusionXML2HTML.cs) repete le bloc « REPORT_SQL.NOEUD » du modele pour chaque ligne, puis pose les parametres (<see cref="EtatsCommande.Poser"/>).
-/// La V3 ne joue JAMAIS le SQL d'une demande d'edition : elle reconnait les requetes que RIG v2 ecrit, mot pour mot, et refait leur lecture. Une autre requete
-/// (six bordereaux retouches a la main en septembre et octobre 2026, sur 4 407 depuis 2025) n'est pas fabriquee.
+/// La V3 ne joue JAMAIS le SQL d'une demande d'edition : l'import reconnait les requetes que RIG v2 ecrit, mot pour mot, et n'en garde que la forme et le numero de commande
+/// (<see cref="Import.RequetesRangees"/>) ; la V3 ecrit la meme forme, et refait la lecture. Une autre requete (six bordereaux retouches a la main en septembre et octobre 2026, sur 4 407 depuis 2025) n'est pas fabriquee.
 /// </summary>
 public static class DocumentsCommande
 {
@@ -31,7 +31,7 @@ public static class DocumentsCommande
     private const string Fin = "  else null end As PARAM from demande_edition where dmned_num_groupe = #NUMERO_GROUPE# and dbo.getparametreedition (dmned_parametre_generation, 'NUMERO_COMMANDE')='";
 
     /// <summary>La requete du bordereau d'un jugement, d'un etat ou (<paramref name="ordonnance"/>) d'une ordonnance : EdiTraitementCommande*.CreateEditionBordereauRIG.</summary>
-    public static string RequeteBordereau(string suivi, bool ordonnance)
+    public static string RequeteBordereauV2(string suivi, bool ordonnance)
         => Entete + "Case dmned_libelle_document  when 'Jugement' then ' numéro ' + dbo.GetParametreEdition (dmned_parametre_generation, 'num_role')   + ' en date du '   + dbo.GetParametreEdition (dmned_parametre_generation, 'date_jugement')"
            + "  when 'Extrait KBIS' then   'de la société '   + dbo.GetParametreEdition (dmned_parametre_generation, 'denomination_sociale')   + ' - ('   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_gestion')   + ')'"
            + "  when 'Bilan' then   'de la société '   + dbo.GetParametreEdition (dmned_parametre_generation, 'denomination_sociale')   + ' - ('   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_gestion')   + ') pour l''année'   + dbo.GetParametreEdition (dmned_parametre_generation, 'annee')"
@@ -41,32 +41,27 @@ public static class DocumentsCommande
            + Fin + suivi.Replace("'", "''") + "'";
 
     /// <summary>La requete du bordereau d'un certificat de non-opposition (EdiTraitementCommandeNonOpposition).</summary>
-    private static string RequeteNonOpposition(string suivi)
+    public static string RequeteNonOppositionV2(string suivi)
         => Entete + " Case  when DMNED_LIBELLE_DOCUMENT like '%certificat de non-opposition%' and  dbo.GetParametreEdition (dmned_parametre_generation, 'num_siren') is not null then '- (RCS : '   + dbo.GetParametreEdition (dmned_parametre_generation, 'num_siren')   + ')'"
            + Fin + suivi.Replace("'", "''") + "'";
 
     /// <summary>La requete de la liste des editions (PARAMETRE_EDITION « RECAP_CMD », PRMED_LISTE).</summary>
-    private const string RequeteListe = "select ltrim (rtrim(dmned_designation_destinataire)) as  'NOM', Case dbo.GetParametreEdition (dmned_parametre_generation, 'CODE_MAQUETTE') when 'RPT_EXTRAIT'  then 'Report d''extrait' when 'RPT_ETAT_ENDETTEMENT' then 'Report d''état d''inscription'"
+    public const string RequeteListeV2 = "select ltrim (rtrim(dmned_designation_destinataire)) as  'NOM', Case dbo.GetParametreEdition (dmned_parametre_generation, 'CODE_MAQUETTE') when 'RPT_EXTRAIT'  then 'Report d''extrait' when 'RPT_ETAT_ENDETTEMENT' then 'Report d''état d''inscription'"
         + " when 'RPT_ETAT_FAILLITE' then 'Report d''état de faillite' when 'RPT_JUGEMENT' then 'Report d''état de faillite' else dmned_libelle_document end As 'LIBELLE_DOCUMENT', dmned_nombre_exemplaire as 'QUANTITE',"
         + " dbo.GetParametreEdition (dmned_parametre_generation, 'DATE_COMMANDE') as DATE_COMMANDE, isnull (isnull (dbo.GetParametreEdition (dmned_parametre_generation, 'NUM_GESTION'), dbo.GetParametreEdition (dmned_parametre_generation, 'NUM_SIREN')),"
         + " dbo.GetParametreEdition (dmned_parametre_generation, 'NUM_ROLE')) as NUM_DOSSIER, Case dbo.GetParametreEdition (dmned_parametre_generation, 'ORIGINE') when '2'  then 'Infogreffe' when '4'  then 'Site local' when '8'  then 'borne d''acceuil' when '16' then 'Minitel' end As 'ORIGINE',"
         + " dbo.GetParametreEdition (dmned_parametre_generation, 'NUMERO_COMMANDE') as 'NUMERO_COMMANDE' from demande_edition where dmned_num_groupe = #NUMERO_GROUPE# and not DMNED_CODE_MAQUETTE like 'BORDEREAU_%' and not DMNED_CODE_MAQUETTE = 'RECAP_CMD' order by dmned_num_ordre_groupe";
 
-    private static readonly Regex Suivi = new(@"'NUMERO_COMMANDE'\)='((?:[^']|'')*)'$", RegexOptions.CultureInvariant);
+    /// <summary>Ce que garde l'edition a la place de la requete : sa forme, suivie du numero de commande d'un bordereau.</summary>
+    public const string FormeBordereau = "BORDEREAU_COMMANDE:", FormeNonOpposition = "BORDEREAU_NON_OPPOSITION:", FormeListe = "EDITIONS_DU_LOT";
 
     private enum Forme { Bordereau, NonOpposition, Liste }
 
     /// <summary>La forme de la requete de cette edition et son numero de commande ; null : une requete que la V3 ne connait pas.</summary>
     private static (Forme Forme, string Commande)? Reconnaitre(string requete)
-    {
-        static string Net(string s) => Regex.Replace(s, @"\s+", " ").Trim();
-        var r = Net(requete);
-        if (r == Net(RequeteListe)) return (Forme.Liste, "");
-        if (Suivi.Match(r) is not { Success: true } m) return null;
-        var commande = m.Groups[1].Value.Replace("''", "'");
-        if (r == Net(RequeteBordereau(commande, false)) || r == Net(RequeteBordereau(commande, true))) return (Forme.Bordereau, commande);
-        return r == Net(RequeteNonOpposition(commande)) ? (Forme.NonOpposition, commande) : null;
-    }
+        => requete == FormeListe ? (Forme.Liste, "")
+           : requete.StartsWith(FormeBordereau, StringComparison.Ordinal) ? (Forme.Bordereau, requete[FormeBordereau.Length..])
+           : requete.StartsWith(FormeNonOpposition, StringComparison.Ordinal) ? (Forme.NonOpposition, requete[FormeNonOpposition.Length..]) : null;
 
     private static string Requete(MoteurModelesHtml.Edition e) => e.Parametres.GetValueOrDefault("REQUETE_SQL") ?? e.Parametres.GetValueOrDefault("SQL") ?? "";
 
@@ -81,8 +76,8 @@ public static class DocumentsCommande
         var parDemande = q.Forme != Forme.Liste && e.Groupe.Length == 0 && e.IdDemande is not null;
         // L'ordre : celui du groupe pour la liste ; le bordereau n'en demande pas, RIG v2 rend les documents dans l'ordre de leur creation.
         await using var cmd = new SqlCommand($"""
-            SELECT DMNED_LIBELLE_DOCUMENT, DMNED_NOMBRE_EXEMPLAIRE, DMNED_DESIGNATION_DESTINATAIRE, DMNED_CODE_MAQUETTE, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION)
-            FROM v2.DEMANDE_EDITION WHERE {(parDemande ? "DMNED_ID_DMND = @d" : "DMNED_NUM_GROUPE = @g")} ORDER BY {(q.Forme == Forme.Liste ? "DMNED_NUM_ORDRE_GROUPE, " : "")}DMNED_ID_DMNED
+            SELECT LibelleDocument AS LibelleDocument, NombreExemplaires AS NombreExemplaires, NomDestinataire AS NomDestinataire, CodeMaquette AS CodeMaquette, CONVERT(nvarchar(max), Parametres)
+            FROM edi.Edition WHERE {(parDemande ? "IdDemande = @d" : "NumeroGroupe = @g")} ORDER BY {(q.Forme == Forme.Liste ? "OrdreGroupe, " : "")}Id
             """, cn);
         if (parDemande) cmd.Parameters.AddWithValue("@d", e.IdDemande!.Value); else cmd.Parameters.AddWithValue("@g", e.Groupe);
         var doc = new XmlDocument();
@@ -219,9 +214,9 @@ public static class DocumentsCommande
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT DMNED_ID_DMNED, CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION) FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND DMNED_NUM_DOCUMENT_EDITION IS NULL AND DMNED_TYPE_GENERATION = '{EtatsCommande.TypeGeneration}'
-              AND DMNED_CODE_MAQUETTE IN ('{Bordereau}', '{Liste}')
+            SELECT Id, CONVERT(nvarchar(max), Parametres) FROM edi.Edition
+            WHERE Id IN ({string.Join(", ", marques)}) AND NumeroDocument IS NULL AND TypeGeneration = '{EtatsCommande.TypeGeneration}'
+              AND CodeMaquette IN ('{Bordereau}', '{Liste}')
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);

@@ -983,7 +983,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
                 await cn.OpenAsync();
                 await using var cmd = new SqlCommand("""
                     SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g
-                    JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
+                    JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
                     WHERE e.DMNED_ID_DMNED = @id
                     """, cn);
                 cmd.Parameters.AddWithValue("@id", int.Parse(idEdition));
@@ -1019,7 +1019,7 @@ foreach (var fichier in Directory.GetFiles(dossierJeux, "*.gestes").Order(String
                 await cn.OpenAsync();
                 await using var cmd = new SqlCommand("""
                     SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g
-                    JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_NUM_DOCUMENT_FLUX = g.GDRG_NUM_DOCUMENT
+                    JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_NUM_DOCUMENT_FLUX = g.GDRG_NUM_DOCUMENT
                     JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND
                     WHERE e.DMNED_TYPE_GENERATION = 'FUSION_ASPOSE' AND (e.DMNED_CODE_MAQUETTE = 'LOT2_CCREAN_LST_CONT' OR (d.CodeFonction = 'SRBE' AND d.IdDossier IS NULL))
                     ORDER BY e.DMNED_ID_DMNED DESC
@@ -1333,11 +1333,10 @@ Exiger(lecteurs.ParProcedure.GetValueOrDefault(corriger.Code) is IRechercheEcran
 // document « L6-PDF-01 » de la GED du banc (PROC_PDF.sql), comme le service d'edition de RIG v2 l'y poserait : elle est produite et
 // s'ouvre en PDF ; sa lettre d'envoi, non produite, le dit (jumeau).
 var demandeAlpha = int.Parse(await Valeur("SELECT TOP (1) Id FROM rcs.DemandeLiee WHERE IdDossier = 2601001 AND CodeFonction = 'DCA' AND Etat = 'V' ORDER BY Id"));
-var factureAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT = 'Facture'"));
-var envoiAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT <> 'Facture' ORDER BY DMNED_ID_DMNED"));
-await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'L6-PDF-01' WHERE DMNED_ID_DMNED = {factureAlpha}");
+var factureAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT = 'Facture'"));
+var envoiAlpha = int.Parse(await Valeur($"SELECT TOP (1) DMNED_ID_DMNED FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMND = {demandeAlpha} AND DMNED_LIBELLE_DOCUMENT <> 'Facture' ORDER BY DMNED_ID_DMNED"));
+await Sql($"UPDATE jeu.DemandeEditionV2 SET DMNED_NUM_DOCUMENT_EDITION = 'L6-PDF-01' WHERE DMNED_ID_DMNED = {factureAlpha}");
 // Le lien vers la ligne d'edition et le parametre de celle-ci, que lit un document produit (ModelesLotUn.EditionAsync, ActeNumerise.ActesAsync) : les tables reduites des jeux ne les ont pas, RIG v2 si.
-await Sql("IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_LGEDT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_LGEDT int NULL; IF COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_TEXTE_PARAMETRE') IS NULL ALTER TABLE v2.LIGNE_EDITION ADD LGEDT_TEXTE_PARAMETRE varchar(max) NULL;");
 var editionsAlpha = await http.GetFromJsonAsync<EditionGeste[]>(RoutesEcransGeneres.EditionsDemandePour(Greffe, demandeAlpha), json) ?? [];
 var docFacture = await http.GetFromJsonAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(Greffe, factureAlpha), json);
 var docEnvoi = await http.GetFromJsonAsync<DocumentEdition>(RoutesEcransGeneres.DocumentEditionPour(Greffe, envoiAlpha), json);
@@ -1357,7 +1356,7 @@ await Sql("""
     INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_FICHIER_PDF, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE, GDRG_NOM_FICHIER)
     VALUES ('L5-DOC-01', 'doc', 0xD0CF11E0A1B11AE1000000000000000042414E43, NULL, 'banc', '20261203', 'lettre-envoi.doc')
     """);
-await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'L5-DOC-01' WHERE DMNED_ID_DMNED = {envoiAlpha}");
+await Sql($"UPDATE jeu.DemandeEditionV2 SET DMNED_NUM_DOCUMENT_EDITION = 'L5-DOC-01' WHERE DMNED_ID_DMNED = {envoiAlpha}");
 var ouvertsParWindows = new List<string>();
 var wordParPont = await EcranGenere.OuvrirEditionAsync(client, Greffe, envoiAlpha, ouvertsParWindows.Add);
 var pdfParPontEdition = await EcranGenere.OuvrirEditionAsync(client, Greffe, factureAlpha, ouvertsParWindows.Add);
@@ -1371,7 +1370,7 @@ Exiger(wordParPont is { Mode: "word", Document: null } && wordParPont.Message!.C
     $"({docEcrit?.Length} octets écrits) ; la facture « {pdfParPontEdition.Mode} » ({pdfParPontEdition.Document?.Type})");
 foreach (var fichierOuvert in ouvertsParWindows) File.Delete(fichierOuvert);
 
-await Sql($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED IN ({factureAlpha}, {envoiAlpha})");
+await Sql($"UPDATE jeu.DemandeEditionV2 SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED IN ({factureAlpha}, {envoiAlpha})");
 await Sql("DELETE FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = 'L5-DOC-01'");
 
 // LE TITRE EXECUTOIRE RANGE EN GED (lot 20 du plan-0b5d53ce) : celui de 1801401 (PROC_SURVIP.gestes, bloc 5) et celui de 1801704
@@ -1389,7 +1388,7 @@ foreach (var (piece, ip) in new[] { (1801997, "2026IP81401"), (1801999, "2026IP8
     {
         await cn.OpenAsync();
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g JOIN v2.DEMANDE_EDITION AS x ON x.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
+            SELECT TOP (1) g.GDRG_FICHIER FROM v2.GED_RIG AS g JOIN jeu.DemandeEditionV2 AS x ON x.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT
             WHERE x.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND x.DMNED_VALEUR_ID_SOURCE = @p AND x.DMNED_LIBELLE_DOCUMENT LIKE N'Titre exécutoire%'
             """, cn);
         cmd.Parameters.AddWithValue("@p", piece.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -1645,7 +1644,7 @@ File.Delete(supportVidiged);
         var alerteApresLot = await NombreAlerte223();
         Exiger(alerteAvantLot == 1 && alerteApresLot == 1,
             $"alerte 223 (REPRIPM à valider) : {alerteAvantLot} -> {alerteApresLot} ; seule D2600707, qui a un historique RBE, y compte avant et après le lot");
-        Exiger(await Valeur("SELECT COUNT(*) FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.NumeroDemande = 'D2600731' AND l.LGEDT_CODE_MODELE_DOC = 'EFORMA1_1_IMP'") == "0",
+        Exiger(await Valeur("SELECT COUNT(*) FROM jeu.LigneEditionV2 AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.NumeroDemande = 'D2600731' AND l.LGEDT_CODE_MODELE_DOC = 'EFORMA1_1_IMP'") == "0",
             "la case « Sans lettre d'envoi » du lot retire la lettre EFORMA1_1_IMP de la reprise D2600731");
     }
 
@@ -1673,19 +1672,19 @@ File.Delete(supportVidiged);
     const string LotsDeppcm = "SELECT COUNT(*) FROM rcs.DemandeLiee WHERE CodeFonction = 'DEPPCM' AND IdDemandeMere IS NULL";
     const string DernierLot = """
         SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee AS f WHERE f.IdDemandeMere = m.Id), '|',
-                      (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.Id), '|',
-                      (SELECT MAX(e.DMNED_LIBELLE_SOURCE) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.Id AND e.DMNED_LIBELLE_DOCUMENT = 'Liste des dépôts PC crées'))
+                      (SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = m.Id), '|',
+                      (SELECT MAX(e.DMNED_LIBELLE_SOURCE) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = m.Id AND e.DMNED_LIBELLE_DOCUMENT = 'Liste des dépôts PC crées'))
         FROM rcs.DemandeLiee AS m WHERE m.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DEPPCM' AND IdDemandeMere IS NULL)
         """;
     // Les parametres de generation de la liste (PROC_DEPPCM.cs:41-84) : GreffeNom (TYPE_GREFFE + PARAM_EDITIONS de PROC_DEP.sql), HAS_OBSERVATION,
-    // NUM_DEMANDE = la demande du lot, SQL = la requete des depots du lot (chaque ligne ecrite y ajoute son numero source), TitreEtat.
+    // NUM_DEMANDE = la demande du lot, SQL = les numeros source des depots du lot (ListeDepotsPc ; chaque ligne ecrite y ajoute le sien), TitreEtat.
     const string ParametresLot = """
         SELECT CONCAT(CASE WHEN g.p LIKE '<PARAMETRES GreffeNom="Greffe du Tribunal de Commerce du Banc" HAS_OBSERVATION="0" NUM_DEMANDE="'
-                                         + RTRIM(m.NumeroDemande) + '" SQL="select %' THEN 'tete' ELSE 'tete ' + ISNULL(g.p, '?') END, '|',
+                                         + RTRIM(m.NumeroDemande) + '" SQL="DEPOTS_PC:%' THEN 'tete' ELSE 'tete ' + ISNULL(g.p, '?') END, '|',
                       (SELECT COUNT(*) FROM jeu.DepotProcedureV2 AS dp WHERE CHARINDEX('''' + dp.DPTPC_NUMERO_SOURCE + '''', g.p) > 0), '|',
-                      CASE WHEN g.p LIKE '%where %DPTPC_NUMERO_SOURCE% in (''%'', ''%'', ''%'')" TitreEtat="Liste des dépôts PC créés" />' THEN 'titre' ELSE 'titre?' END)
+                      CASE WHEN g.p LIKE '%DEPOTS_PC:''%'', ''%'', ''%''" TitreEtat="Liste des dépôts PC créés" />' THEN 'titre' ELSE 'titre?' END)
         FROM rcs.DemandeLiee AS m
-        CROSS APPLY (SELECT MAX(e.DMNED_PARAMETRE_GENERATION) AS p FROM v2.DEMANDE_EDITION AS e
+        CROSS APPLY (SELECT MAX(e.DMNED_PARAMETRE_GENERATION) AS p FROM jeu.DemandeEditionV2 AS e
                      WHERE e.DMNED_ID_DMND = m.Id AND e.DMNED_LIBELLE_DOCUMENT = 'Liste des dépôts PC crées') AS g
         WHERE m.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'DEPPCM' AND IdDemandeMere IS NULL)
         """;
@@ -1921,7 +1920,7 @@ async Task JouerFactureAffaireNeuveAsync()
                 [RigV3.Contrats.EcransMain.RoutesFactures.ChampSansImpression] = sansImpression,
                 [RigV3.Contrats.EcransMain.RoutesFactures.ChampReferences] = references, [RigV3.Contrats.EcransMain.RoutesFactures.ChampAttention] = attention,
             }), json)).Content.ReadFromJsonAsync<ResultatGeste>(json);
-    const string Compte = "SELECT CONCAT((SELECT COUNT(*) FROM fac.Facture), '|', (SELECT COUNT(*) FROM rcs.Affaire), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION))";
+    const string Compte = "SELECT CONCAT((SELECT COUNT(*) FROM fac.Facture), '|', (SELECT COUNT(*) FROM rcs.Affaire), '|', (SELECT COUNT(*) FROM jeu.DemandeEditionV2))";
     var avant = await Valeur(Compte);
     var sansClient = await Creer("", "26-2");
     var sansArticle = await Creer("L22CLIA", "");
@@ -1939,7 +1938,7 @@ async Task JouerFactureAffaireNeuveAsync()
                    REPLACE(a.Libelle, CONVERT(char(10), GETDATE(), 105), 'JOUR'), '|', a.IdClient, '|', f.IdClient, '|',
                    (SELECT STRING_AGG(CONCAT(u.CodeArticle, ' x ', u.Quantite), ',') FROM fac.LigneFacture AS u WHERE u.NumeroFacture = f.NumeroFacture), '|',
                    (SELECT STRING_AGG(CONCAT(e.DMNED_CODE_ENTITE_SOURCE, ' ', e.DMNED_VALEUR_ID_SOURCE, ' ', e.DMNED_TYPE_DESTINATAIRE, ' ', CAST(e.DMNED_IMPRESSION AS int), ' ', CAST(e.DMNED_RECTO_VERSO AS int), ' ',
-                           CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CAST(e.DMNED_ID_INFDS AS varchar(20)) THEN 'adressee' ELSE 'sans destinataire' END), ',') FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id), '|',
+                           CASE WHEN e.DMNED_VALEUR_ID_DESTINATAIRE = CAST(e.DMNED_ID_INFDS AS varchar(20)) THEN 'adressee' ELSE 'sans destinataire' END), ',') FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = d.Id), '|',
                    f.ReferenceClient, '|', f.AttentionClient)
             FROM fac.Facture AS f INNER JOIN rcs.Demande AS d ON d.NumeroDemande = f.NumeroDemande INNER JOIN rcs.Affaire AS a ON a.Id = d.IdAffaire
             WHERE f.NumeroFacture = '{numero.Replace("'", "''")}'
@@ -1975,7 +1974,7 @@ async Task JouerDepotPreventionAsync()
         INSERT INTO fac.ArticleParEvenement (Id, TypeEvenement, Famille, CodeArticle, Nombre, Condition, Ordre) VALUES
             (1519991, 'D15PRV', 'P', '26-2', '1', '+HF', 1), (1519992, 'D15PRVX', 'P', '26-2', '1', '+PM', 1);
         SET IDENTITY_INSERT fac.ArticleParEvenement OFF;
-        INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_CODE_MAQUETTE, PRMED_CODE_PROCESSUS, PRMED_TYPE_GENERATION) VALUES
+        INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_CODE_MAQUETTE, PRMED_CODE_PROCESSUS, PRMED_TYPE_GENERATION) VALUES
             ('DEPOT_PRV', 'certificat de dépôt Prévention', '3801_DEPOT_PRV', 'EDIT_DEPOT', 'FUSION_RIG');
         """);
     async Task<ResultatGeste?> DeposerPrv(string code, string date, string? texte = null)
@@ -2018,7 +2017,7 @@ async Task JouerDepotPreventionAsync()
                       -- Le destinataire tel que RIG v2 l'enregistre (aucun certificat PC de RIG_DEV ne garde LISTE_ENTITE_DESTINATION) : le document interne.
                       CASE WHEN e.DMNED_PARAMETRE_GENERATION LIKE '<PARAMETRES HAS_OBSERVATION="0" NUM_DEMANDE="%" />' AND e.DMNED_TYPE_DESTINATAIRE = 'ENTITE'
                                 AND e.DMNED_DESIGNATION_DESTINATAIRE = 'Document interne' AND e.DMNED_CODE_ENTITE_DESTINATAIRE IS NULL THEN 'interne' ELSE '?' END)
-        FROM jeu.DepotProcedureV2 AS p JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DR1500001'
+        FROM jeu.DepotProcedureV2 AS p JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_VALEUR_ID_SOURCE = p.DPTPC_NUMERO_SOURCE WHERE p.DPTPC_NUM_DEPOT = 'DR1500001'
         """);
     const string ChampCode = "Événement survenu › Code de l'événement", ChampArticles = "Facturation › Articles",
                  ChampTexteMof = "Événement survenu › Texte de la mention d'office";
@@ -2061,7 +2060,7 @@ await JouerDepotPreventionAsync();
 // EDIT_RECU, FUSION_RIG, IMPR, source ENCAISSEMENT et GUID de l'encaissement, destinataire ENCMT_DESIGNATION_PAYEUR, bloc « ligne|code postal
 // localite », et l'adresse du reçu posee sur l'encaissement (ENCMT_RECU_ID_ADRBS : l'adresse de base 2603504 de L3CPT).
 {
-    const string Recus = "SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT'";
+    const string Recus = "SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT'";
     const string DemandesZeta = "SELECT COUNT(*) FROM rcs.DemandeLiee WHERE IdDossier = 2601006 AND CodeFonction = 'DCA'";
     var recusAvant = await Valeur(Recus);
     var demandesZetaAvant = await Valeur(DemandesZeta);
@@ -2086,7 +2085,7 @@ await JouerDepotPreventionAsync();
         FROM rcs.DemandeLiee AS d
         JOIN fac.Ventilation AS v ON v.IdAffaire = d.IdAffaire
         JOIN fac.Encaissement AS e ON e.Id = v.IdEncaissement
-        JOIN v2.DEMANDE_EDITION AS m ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.Guid
+        JOIN jeu.DemandeEditionV2 AS m ON m.DMNED_CODE_ENTITE_SOURCE = 'ENCAISSEMENT' AND m.DMNED_VALEUR_ID_SOURCE = e.Guid
         WHERE d.Id = {demandeRecu}
         """);
     const string RecuAttendu = "Reçu de provision|LOT2_RECU|EDIT_RECU|FUSION_RIG|IMPR|CABINET DU BANC LOT3|4 place du Compte / 38000 GRENOBLE|2603504|guid de l encaissement|demande du depot";
@@ -2434,21 +2433,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
 // LigneLue des ecrans generes (lu plus haut, sa signature) : les editions en attente se comparent en texte, sur place.
 {
     await Sql("""
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_BLOC_ADRESSE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(max) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_PAPIER') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_PAPIER varchar(10) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOMBRE_EXEMPLAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOMBRE_EXEMPLAIRE smallint NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IMPRIMANTE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_IMPRIMANTE varchar(255) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ENVOI_AU_COFFRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ENVOI_AU_COFFRE bit NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOM_COFFRE_FORT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOM_COFFRE_FORT varchar(max) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_CFECP') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_CFECP varchar(50) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ENVOI_PAR_MAIL') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ENVOI_PAR_MAIL bit NOT NULL DEFAULT (0);
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ADRESSE_MAIL_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TRIBUNAL_DIGITAL_NATURE_DOC') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL;
         -- Les quatre cases NOT NULL que PROC_REGJUD.sql pose sans defaut, comme la base V3 (PROC_RETOURLRAR.sql:58-59) : ecrites a 0.
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_HAS_NUMLRAR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_HAS_NUMLRAR bit NOT NULL DEFAULT (0);
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IS_NON_SUPPRESSIBLE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_IS_NON_SUPPRESSIBLE bit NOT NULL DEFAULT (0);
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_HAS_NUMLR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_HAS_NUMLR bit NOT NULL DEFAULT (0);
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_MASQUER_COFFRE_FORT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_MASQUER_COFFRE_FORT bit NOT NULL DEFAULT (0);
         """);
     // L'affaire (2001B88001), une AUTRE affaire du greffe (2001B88002), et un piege : une demande sans dossier dont l'indicatif est le
     // numero d'une affaire de demonstration (004151, FondsDemo de Pont/PlanTravail.cs).
@@ -2458,9 +2443,9 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, NumeroIndicatif) VALUES
             (4100011, 88001, '26004100011', 'V', 'MPC', '2001B88001'), (4100012, 88001, '26004100012', 'V', 'DCA', '2001B88001'),
             (4100021, 88002, '26004100021', 'V', 'MPC', '2001B88002'), (4100031, NULL, '26004100031', 'V', 'MPC', '004151');
-        INSERT INTO v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT)
+        INSERT INTO jeu.GroupeImpressionV2 (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT)
             VALUES ('BANC-EA-G1', 'AMI_BANC_EA', @j, 'IMP-LOT-EA', 'I');
-        INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+        INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
             DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_TYPE_PAPIER, DMNED_LOT, DMNED_NUM_GROUPE, DMNED_IMPRESSION, DMNED_NOMBRE_EXEMPLAIRE, DMNED_IMPRIMANTE,
             DMNED_ENVOI_AU_COFFRE, DMNED_NOM_COFFRE_FORT, DMNED_CODE_CFECP, DMNED_ENVOI_PAR_MAIL, DMNED_ADRESSE_MAIL_DESTINATAIRE,
             DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, DMNED_HAS_NUMLRAR, DMNED_IS_NON_SUPPRESSIBLE, DMNED_HAS_NUMLR, DMNED_MASQUER_COFFRE_FORT) VALUES
@@ -2539,7 +2524,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         + "lot «  » groupe «  » | impression oui x2 sur « IMP-GREFFE-01 » modifiable, imprimante modifiable | "
         + "coffre non «  »  modifiable | courriel oui « parquet@banc.example »  modifiable | tribunal oui « 130000001 » JUGEMENT modifiable",
         "4100103 | GT 3 - Génération en cours... (en cours) | dem 26004100012 DCA | GREFFE BANC /  / ENTETE | Lettre de relance | "
-        + "lot «  » groupe «  » | impression oui x? sur «  » fige, imprimante figee | coffre non «  »  fige | courriel non «  »  fige | tribunal non «  »  fige",
+        + "lot «  » groupe «  » | impression oui x1 sur «  » fige, imprimante figee | coffre non «  »  fige | courriel non «  »  fige | tribunal non «  »  fige",
         "4100104 | IZ 1 - ERREUR en Initialisation !!! | dem 26004100012 DCA | GREFFE BANC /  / NORMAL | Injonction | "
         + "lot «  » groupe «  » | impression non x1 sur «  » modifiable, imprimante modifiable | "
         + "coffre non «  »  modifiable | courriel non «  »  modifiable | tribunal non «  »  modifiable",
@@ -2610,23 +2595,9 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // Colonnes aux types de RIG_DEV (SQL-DEV\DEV, lues le 05/12/2026), ajoutees si un jeu ne les a pas posees.
     // fix-ok: pas un correctif -- section neuve du lot 2 du plan-b3b4f134.
     await Sql("""
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_DOCUMENT_EDITION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_EDITION varchar(40) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_DOCUMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_DOCUMENT varchar(15) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(16) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_SOURCE varchar(40) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_LRAR') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_LRAR varchar(13) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_EMAIL_ENVOYE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_EMAIL_ENVOYE int NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMNED_REEDITEE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_DMNED_REEDITEE int NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_DESTINATAIRE varchar(16) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_DESTINATAIRE varchar(40) NULL;
         IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_BLOC_ADRESSE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_BLOC_ADRESSE varchar(150) NULL;
         IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ADRESSE_MAIL') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ADRESSE_MAIL varchar(1000) NULL;
         IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_DATE_DEMARRAGE_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_DATE_DEMARRAGE_COFFRE datetime NULL;
-        IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
-            CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL);
-        IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_AFFICHER') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_AFFICHER bit NOT NULL DEFAULT (0);
-        IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LISTE') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LISTE varchar(4000) NOT NULL DEFAULT '';
-        IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_ENTITE_SOURCE varchar(16) NULL;
         """);
     EditionAttenteLue? Lue(EditionsAttenteLues? lues, int id) => lues?.Lignes.FirstOrDefault(e => e.Id == id);
     static string Verdict(EditionAttenteLue e) => $"{e.Id} : " + (e.Supprimable ? "supprimable" : $"refus « {e.MotifNonSupprimable} »");
@@ -2680,7 +2651,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         INSERT INTO jeu.Demande (Id, IdDossier, NumeroDemande, Etat, CodeFonction, NumeroIndicatif) VALUES
             (4100041, 88003, '26004100041', 'V', 'MPC', '2001B88003'), (4100042, 88003, '26004100042', 'V', 'DCA', '2001B88003'),
             (4100043, 88003, '26004100043', 'V', 'MPC', '2001B88003');
-        INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+        INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
             DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_TYPE_PAPIER, DMNED_IMPRESSION, DMNED_NOMBRE_EXEMPLAIRE, DMNED_ENVOI_AU_COFFRE, DMNED_NOM_COFFRE_FORT,
             DMNED_CODE_CFECP, DMNED_ENVOI_PAR_MAIL, DMNED_ADRESSE_MAIL_DESTINATAIRE, DMNED_HAS_NUMLRAR, DMNED_IS_NON_SUPPRESSIBLE, DMNED_HAS_NUMLR,
             DMNED_MASQUER_COFFRE_FORT, DMNED_NUM_DOCUMENT_EDITION, DMNED_TYPE_DOCUMENT, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE,
@@ -2810,7 +2781,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // (EA_DOC_AUTRE ; INSTANCE n'est que la source de 4100431, d'une demande qui n'est pas lue). Jumeau de l'affaire : 2001B88001, dont les
     // editions n'ont pas de source, n'a que les documents sans source.
     await Sql("""
-        INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_AFFICHER, PRMED_LISTE, PRMED_CODE_ENTITE_SOURCE) VALUES
+        INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_AFFICHER, PRMED_LISTE, PRMED_CODE_ENTITE_SOURCE) VALUES
             ('EA_DOC_B', 'Courrier banc B', 1, '<PARAMETRES CODE_ENTITE_SOURCE="DOSSIER_RCS" TYPE_GENERATION="FUSION_RIG" />', 'DOSSIER_RCS'),
             ('EA_DOC_A', 'Courrier banc A', 1, '<PARAMETRES TYPE_GENERATION="FUSION_RIG" CODE_ENTITE_SOURCE="dossier_rcs" />', 'dossier_rcs'),
             ('EA_DOC_SANS', 'Courrier banc sans source', 1, '<PARAMETRES TYPE_GENERATION="FUSION_RIG" />', NULL),
@@ -2841,13 +2812,10 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
 // section 7 ; messages attendus ecrits en toutes lettres (l'ecrivain est interne au serveur). Les REFUS d'abord, sur les donnees d'origine : chacun rend son message sur sa ligne, et RIEN ne bouge (editions, lignes Tribunal
 // digital, groupes, journal des gestes). Puis les jumeaux acceptes : colonnes changees seules, aucune ligne inseree, une trace par edition.
 {
-    // Le modele de courriel (DMNED_EMAIL_TYPE, DEMANDE_EDITION.sql:51) de l'edition au courriel ; un lot direct (v2.LOT, jeu PROC_EDT_DIFF).
+    // Le modele de courriel (DMNED_EMAIL_TYPE, DEMANDE_EDITION.sql:51) de l'edition au courriel ; un lot direct (jeu.LotV2, jeu PROC_EDT_DIFF).
     await Sql("""
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_EMAIL_TYPE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_EMAIL_TYPE varchar(40) NULL;
-        """);
-    await Sql("""
-        UPDATE v2.DEMANDE_EDITION SET DMNED_EMAIL_TYPE = 'BANC_MODELE' WHERE DMNED_ID_DMNED = 4100101;
-        INSERT INTO v2.LOT (LOT_NOM, LOT_ACTIF, LOT_DIRECT) VALUES ('DIRECT_BANC_EA', 1, 1);
+        UPDATE jeu.DemandeEditionV2 SET DMNED_EMAIL_TYPE = 'BANC_MODELE' WHERE DMNED_ID_DMNED = 4100101;
+        INSERT INTO jeu.LotV2 (LOT_NOM, LOT_ACTIF, LOT_DIRECT) VALUES ('DIRECT_BANC_EA', 1, 1);
         """);
     const string Numero = "2001B88001", SirenAffaire = "488 000 001";
     async Task<(HttpStatusCode Code, ResultatGeste? R)> Enregistrer(string numero, string siren, params ChangementEditionAttente[] changements)
@@ -2861,15 +2829,15 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         SELECT CONCAT(DMNED_ID_DMNED, '|', DMNED_PHASE_TRAITEMENT, '|imp ', CONVERT(int, DMNED_IMPRESSION), ' x', DMNED_NOMBRE_EXEMPLAIRE, ' « ',
                       DMNED_IMPRIMANTE, ' » lot « ', DMNED_LOT, ' » groupe « ', DMNED_NUM_GROUPE, ' »|coffre ', CONVERT(int, DMNED_ENVOI_AU_COFFRE),
                       ' « ', DMNED_NOM_COFFRE_FORT, ' »|mel ', CONVERT(int, DMNED_ENVOI_PAR_MAIL), ' « ', DMNED_ADRESSE_MAIL_DESTINATAIRE, ' »')
-        FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {id}
+        FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = {id}
         """);
     Task<string> Etat() => Valeur("""
         SELECT CONCAT((SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, CONVERT(int, DMNED_IMPRESSION), DMNED_NOMBRE_EXEMPLAIRE,
                        DMNED_IMPRIMANTE, DMNED_LOT, DMNED_NUM_GROUPE, CONVERT(int, DMNED_ENVOI_AU_COFFRE), DMNED_NOM_COFFRE_FORT,
                        CONVERT(int, DMNED_ENVOI_PAR_MAIL), DMNED_ADRESSE_MAIL_DESTINATAIRE), ';') WITHIN GROUP (ORDER BY DMNED_ID_DMNED)
-                       FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED BETWEEN 4100100 AND 4100399),
-                      ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2),
-                      ' / ', (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION), ' / ', (SELECT COUNT(*) FROM soc.Journal))
+                       FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED BETWEEN 4100100 AND 4100399),
+                      ' / ', (SELECT COUNT(*) FROM jeu.DemandeEditionV2), ' / ', (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2),
+                      ' / ', (SELECT COUNT(*) FROM jeu.GroupeImpressionV2), ' / ', (SELECT COUNT(*) FROM soc.Journal))
         """);
     async Task Refuse(string quoi, string numero, string siren, int? id, string champ, string message, params ChangementEditionAttente[] changements)
     {
@@ -2928,11 +2896,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // 4100102 (P groupee : decochee, elle passe E et reste dans son groupe ; son imprimante renvoyee telle que lue n'est pas un changement),
     // 4100104 (IZ : a imprimer dans le lot AMI_BANC_EA, elle rejoint son groupe en cours BANC-EA-G1).
     var comptes = await Valeur("""
-        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2), ' / ',
-                      (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION))
+        SELECT CONCAT((SELECT COUNT(*) FROM jeu.DemandeEditionV2), ' / ', (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2), ' / ',
+                      (SELECT COUNT(*) FROM jeu.GroupeImpressionV2))
         """);
     var journalAvant = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
-    var intactAvant = await Valeur("SELECT CONCAT(DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_EMAIL_TYPE, DMNED_ID_DMND) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101");
+    var intactAvant = await Valeur("SELECT CONCAT(DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_EMAIL_TYPE, DMNED_ID_DMND) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 4100101");
     var (codeFait, fait) = await Enregistrer(Numero, SirenAffaire,
         Ch(4100101) with { Exemplaires = 3, Imprimante = "IMP-GREFFE-02", CoffreFort = true, NomCoffreFort = "3801_GRENOBLE_PARQUET",
                            // Cas 1, 2 et 3 (conv-2444) : espaces autour du « ; », « ; » final, adresse nommee ; la base garde l'adresse nettoyee.
@@ -2961,10 +2929,10 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     await Refuse("aucun changement (cas 2 : « ; » final)", Numero, SirenAffaire, null, "", "Aucun changement : rien n'est enregistré.",
                  Ch(4100101) with { AdresseCourriel = "parquet@banc.example;Greffe <greffe@banc.example>;" });
     Exiger(await Valeur("""
-               SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ', (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2), ' / ',
-                             (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION))
+               SELECT CONCAT((SELECT COUNT(*) FROM jeu.DemandeEditionV2), ' / ', (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2), ' / ',
+                             (SELECT COUNT(*) FROM jeu.GroupeImpressionV2))
                """) == comptes
-           && await Valeur("SELECT CONCAT(DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_EMAIL_TYPE, DMNED_ID_DMND) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101") == intactAvant
+           && await Valeur("SELECT CONCAT(DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE, DMNED_EMAIL_TYPE, DMNED_ID_DMND) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 4100101") == intactAvant
            && await Valeur("SELECT CONCAT(DETD_ID_DMNED, DETD_SIREN) FROM jeu.EnvoiTribunalDigitalV2 WHERE DETD_ID_DETD = 4100901") == "4100101130000001",
         $"editions en attente, enregistrement : rien d'insere (editions / Tribunal digital / groupes : {comptes}), le reste de la ligne et sa ligne Tribunal digital intacts");
     var traces = await Valeur("""
@@ -2995,13 +2963,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
         IF OBJECT_ID(N'v2.EMAIL_MODEL') IS NULL CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(50) NOT NULL PRIMARY KEY);
         IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_LIBELLE_ECRAN') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_LIBELLE_ECRAN varchar(100) NULL;
         IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_ONLY_AMITEL') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_ONLY_AMITEL bit NOT NULL DEFAULT (0);
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_EMAIL_SUJET') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_EMAIL_SUJET varchar(200) NULL;
-        IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_EMAIL_CORPS') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_EMAIL_CORPS varchar(max) NULL;
         """);
     await Sql("""
         INSERT INTO v2.EMAIL_MODEL (EMAILMOD_TYPE, EMAILMOD_LIBELLE_ECRAN, EMAILMOD_ONLY_AMITEL) VALUES
             ('BANC_MODELE', 'Modèle du banc', 0), ('BANC_AUTRE', 'Autre modèle du banc', 0), ('BANC_AMITEL', 'Réservé Amitel', 1);
-        UPDATE v2.DEMANDE_EDITION SET DMNED_EMAIL_SUJET = 'Ancien sujet', DMNED_EMAIL_CORPS = 'Ancien corps' WHERE DMNED_ID_DMNED = 4100101;
+        UPDATE jeu.DemandeEditionV2 SET DMNED_EMAIL_SUJET = 'Ancien sujet', DMNED_EMAIL_CORPS = 'Ancien corps' WHERE DMNED_ID_DMNED = 4100101;
         """);
     static string Modeles(EditionsAttenteLues? lues) => string.Join(" ; ", (lues?.ModelesCourriel ?? []).Select(m => $"{m.Type} = {m.Libelle}"));
     async Task<EditionsAttenteLues?> LuesAffaire()
@@ -3034,7 +3000,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     var modelesEcrits = await Valeur("""
         SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, ' ', DMNED_EMAIL_TYPE, ' « ', DMNED_EMAIL_SUJET, ' » « ', DMNED_EMAIL_CORPS, ' » mel ',
                               CONVERT(int, DMNED_ENVOI_PAR_MAIL), ' ', DMNED_ADRESSE_MAIL_DESTINATAIRE), ' / ') WITHIN GROUP (ORDER BY DMNED_ID_DMNED)
-        FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN (4100101, 4100104)
+        FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED IN (4100101, 4100104)
         """);
     var traceModele = await Valeur("SELECT TOP (1) CONCAT(Avant, ' -> ', Apres) FROM soc.Journal WHERE IdObjet = '4100101' AND Famille = 'demande' ORDER BY Id DESC");
     Exiger(codeModele == HttpStatusCode.OK && faitModele is { Fait: true }
@@ -3049,21 +3015,20 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // RIG v2 pose depuis le parametre d'edition (DemandeEdition.cs:4158-4171). Colonne int NULL comme dans RIG_DEV.
     // ECRITURE : RIG v2 ne change pas le mode d'une edition deja en file (en-tete de EcrivainEditionsAttente.cs, MODE D'ENVOI) -- un autre
     // mode est refuse, le masque reste ; le mode lu renvoye n'est pas un changement ; jumeau accepte : renvoye avec un autre changement.
-    await Sql("IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_MODE_ENVOI') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_MODE_ENVOI int NULL;");
-    (int? Masque, string Attendu)[] modesBanc =
+        (int? Masque, string Attendu)[] modesBanc =
         [(64, "lrar"), (1024, "lr"), (1088, "lrar"), (576, "lrar"), (8, "simple"), (520, "simple"), (0, "simple"), (-1, "simple"), (null, "simple")];
     var modesObtenus = new List<string>();
     foreach (var (masque, _) in modesBanc)
     {
-        await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_MODE_ENVOI = @m WHERE DMNED_ID_DMNED = 4100101", ("@m", masque));
+        await Sql("UPDATE jeu.DemandeEditionV2 SET DMNED_MODE_ENVOI = @m WHERE DMNED_ID_DMNED = 4100101", ("@m", masque));
         var lu = (await LuesAffaire())?.Lignes.FirstOrDefault(l => l.Id == 4100101)?.Impression.ModeEnvoi ?? "illisible";
         modesObtenus.Add($"{masque?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "NULL"} -> {lu}");
     }
     var modesAttendus = modesBanc.Select(m => $"{m.Masque?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "NULL"} -> {m.Attendu}");
     Exiger(modesObtenus.SequenceEqual(modesAttendus),
         $"editions en attente, mode d'envoi lu du masque de RIG v2 : 64 en lrar, 1024 en lr, LRAR avant LR, -1, NULL et le reste en simple ({string.Join(" ; ", modesObtenus)})");
-    await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_MODE_ENVOI = 64 WHERE DMNED_ID_DMNED = 4100101");
-    Task<string> MasqueBanc() => Valeur("SELECT ISNULL(CONVERT(varchar(11), DMNED_MODE_ENVOI), 'NULL') FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101");
+    await Sql("UPDATE jeu.DemandeEditionV2 SET DMNED_MODE_ENVOI = 64 WHERE DMNED_ID_DMNED = 4100101");
+    Task<string> MasqueBanc() => Valeur("SELECT ISNULL(CONVERT(varchar(11), DMNED_MODE_ENVOI), 'NULL') FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 4100101");
     await Refuse("mode d'envoi change sur une edition en file (LRAR -> LR)", Numero, SirenAffaire, 4100101, ColonnesEditionAttente.Impression,
                  "Le mode d'envoi (Simple, LR, LRAR) ne se change pas sur une édition déjà en file : RIG v2 le pose à la création de l'édition.",
                  Ch(4100101) with { ModeEnvoi = "lr" });
@@ -3071,15 +3036,15 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     await Refuse("aucun changement (le mode d'envoi de la base renvoye)", Numero, SirenAffaire, null, "", "Aucun changement : rien n'est enregistré.",
                  Ch(4100101) with { ModeEnvoi = "lrar" });
     var (codeMode, faitMode) = await Enregistrer(Numero, SirenAffaire, Ch(4100101) with { ModeEnvoi = "lrar", Exemplaires = 4 });
-    var apresJumeauMode = await Valeur("SELECT CONCAT(DMNED_MODE_ENVOI, ' x', DMNED_NOMBRE_EXEMPLAIRE) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101");
+    var apresJumeauMode = await Valeur("SELECT CONCAT(DMNED_MODE_ENVOI, ' x', DMNED_NOMBRE_EXEMPLAIRE) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 4100101");
     Exiger(masqueApresRefus == "64" && codeMode == HttpStatusCode.OK && faitMode is { Fait: true } && apresJumeauMode == "64 x4",
         $"editions en attente, mode d'envoi : le refus laisse le masque ({masqueApresRefus}) ; jumeau, le mode lu renvoye avec 4 exemplaires "
         + $"est enregistre sans toucher au masque ({(int)codeMode} « {faitMode?.Message} » ; {apresJumeauMode})");
-    await Sql("UPDATE v2.DEMANDE_EDITION SET DMNED_MODE_ENVOI = NULL, DMNED_NOMBRE_EXEMPLAIRE = 3 WHERE DMNED_ID_DMNED = 4100101");
+    await Sql("UPDATE jeu.DemandeEditionV2 SET DMNED_MODE_ENVOI = NULL, DMNED_NOMBRE_EXEMPLAIRE = 3 WHERE DMNED_ID_DMNED = 4100101");
     // La suite (section 9) part des editions telles que les jumeaux d'origine les laissent.
     await Sql("""
-        UPDATE v2.DEMANDE_EDITION SET DMNED_EMAIL_TYPE = 'BANC_MODELE' WHERE DMNED_ID_DMNED = 4100101;
-        UPDATE v2.DEMANDE_EDITION SET DMNED_EMAIL_TYPE = NULL, DMNED_ENVOI_PAR_MAIL = 0, DMNED_ADRESSE_MAIL_DESTINATAIRE = NULL WHERE DMNED_ID_DMNED = 4100104;
+        UPDATE jeu.DemandeEditionV2 SET DMNED_EMAIL_TYPE = 'BANC_MODELE' WHERE DMNED_ID_DMNED = 4100101;
+        UPDATE jeu.DemandeEditionV2 SET DMNED_EMAIL_TYPE = NULL, DMNED_ENVOI_PAR_MAIL = 0, DMNED_ADRESSE_MAIL_DESTINATAIRE = NULL WHERE DMNED_ID_DMNED = 4100104;
         """);
 }
 
@@ -3088,34 +3053,24 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
 // 8 telles qu'elles les laissent ; messages ecrits en toutes lettres. Les REFUS d'abord : chacun rend son motif sur l'ajout (ajout:<rang>)
 // ou sur l'edition, et RIEN ne bouge (editions, copies des supprimees, historique, evenements, journal des gestes). Puis les jumeaux
 // acceptes : la demande d'edition creee, relue par la route GET ; l'edition retiree, absente de la relecture, sa copie dans
-// v2.DEMANDE_EDITION_SUPPRIMEE, son historique et ses evenements effaces, la reeditee qui la designait detachee. Tables de la suppression
+// soc.LigneSupprimee, son historique et ses evenements effaces, la reeditee qui la designait detachee. Tables de la suppression
 // aux types de RIG v2 (BaseDeDonnées\RigDatabase\dbo\Tables), creees si absentes ; l'historique porte la cle etrangere de RIG v2 vers
 // DEMANDE_EDITION : l'edition ne s'efface qu'apres lui.
 {
     await Sql("""
-        IF OBJECT_ID(N'v2.DEMANDE_EDITION_SUPPRIMEE') IS NULL
-            CREATE TABLE v2.DEMANDE_EDITION_SUPPRIMEE (DMNES_ID_DMNES int IDENTITY (1, 1) NOT NULL PRIMARY KEY, DMNES_ID_DMNED int NOT NULL,
-                DMNES_ID_DMND int NULL, DMNES_PHASE_TRAITEMENT varchar(10) NOT NULL, DMNES_ETAT_EMISSION varchar(5) NOT NULL,
-                DMNES_LIBELLE_DOCUMENT varchar(255) NOT NULL, DMNES_DESIGNATION_DESTINATAIRE varchar(255) NULL,
-                DMNES_AUTEUR_SUPPRESSION varchar(100) NULL, DMNES_DATE_SUPPRESSION datetime NULL);
-        IF OBJECT_ID(N'v2.DEMANDE_EDITION_HISTO') IS NULL
-            CREATE TABLE v2.DEMANDE_EDITION_HISTO (DMNEH_ID_DMNEH int IDENTITY (1, 1) NOT NULL PRIMARY KEY,
-                DMNEH_ID_DMNED int NOT NULL CONSTRAINT FK_BANC_DEMANDE_EDITION_HISTO FOREIGN KEY REFERENCES v2.DEMANDE_EDITION (DMNED_ID_DMNED));
         IF OBJECT_ID(N'v2.JOURNAL_EVENEMENT') IS NULL
             CREATE TABLE v2.JOURNAL_EVENEMENT (JREVT_ID_JREVT int IDENTITY (1, 1) NOT NULL PRIMARY KEY, JREVT_NOM_TABLE varchar(255) NULL,
                 JREVT_CHAMP_CLE varchar(255) NULL, JREVT_VALEUR_CLE varchar(255) NULL, JREVT_LIBELLE_EVENEMENT varchar(3000) NULL);
-        IF OBJECT_ID(N'v2.DEMANDE_EDITION_EMAIL') IS NULL
-            CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY (1, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NOT NULL);
         """);
     // 4100414 (88003, supprimable en 7b) se retirera : son historique, son evenement, et la reeditee 4100422 qui la designe. Jumeaux qui
     // restent : l'historique et l'evenement de 4100413, qui a un courriel prepare (refusee).
     await Sql("""
-        INSERT INTO v2.DEMANDE_EDITION_HISTO (DMNEH_ID_DMNED) VALUES (4100414), (4100413);
+        INSERT INTO jeu.EvenementEditionV2 (DMNEH_ID_DMNED) VALUES (4100414), (4100413);
         INSERT INTO v2.JOURNAL_EVENEMENT (JREVT_NOM_TABLE, JREVT_CHAMP_CLE, JREVT_VALEUR_CLE, JREVT_LIBELLE_EVENEMENT) VALUES
             ('DEMANDE_EDITION', 'DMNED_ID_DMNED', '4100414', 'Banc : evenement de l''edition retiree'),
             ('DEMANDE_EDITION', 'DMNED_ID_DMNED', '4100413', 'Banc : evenement d''une edition qui reste');
-        INSERT INTO v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMNED) VALUES (4100413);
-        INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
+        INSERT INTO jeu.CourrielPrepareV2 (DMEEE_ID_DMNED) VALUES (4100413);
+        INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
             DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_TYPE_PAPIER, DMNED_IMPRESSION, DMNED_NOMBRE_EXEMPLAIRE, DMNED_ENVOI_AU_COFFRE, DMNED_NOM_COFFRE_FORT,
             DMNED_CODE_CFECP, DMNED_ENVOI_PAR_MAIL, DMNED_ADRESSE_MAIL_DESTINATAIRE, DMNED_HAS_NUMLRAR, DMNED_IS_NON_SUPPRESSIBLE, DMNED_HAS_NUMLR,
             DMNED_MASQUER_COFFRE_FORT, DMNED_NUM_DOCUMENT_EDITION, DMNED_TYPE_DOCUMENT, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE,
@@ -3139,11 +3094,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     }
     // Ce qu'un envoi changerait : les editions du banc, les tables de la suppression, le journal des gestes.
     Task<string> EtatEA() => Valeur("""
-        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION), ' / ',
+        SELECT CONCAT((SELECT COUNT(*) FROM jeu.DemandeEditionV2), ' / ',
                       (SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, DMNED_NOMBRE_EXEMPLAIRE, CONVERT(int, DMNED_IMPRESSION),
                                                 DMNED_DESIGNATION_DESTINATAIRE, DMNED_ID_DMNED_REEDITEE), ';') WITHIN GROUP (ORDER BY DMNED_ID_DMNED)
-                       FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED BETWEEN 4100100 AND 4100499), ' / ',
-                      (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_SUPPRIMEE), ' / ', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_HISTO), ' / ',
+                       FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED BETWEEN 4100100 AND 4100499), ' / ',
+                      (SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = 'edi.Edition'), ' / ', (SELECT COUNT(*) FROM jeu.EvenementEditionV2), ' / ',
                       (SELECT COUNT(*) FROM v2.JOURNAL_EVENEMENT), ' / ', (SELECT COUNT(*) FROM soc.Journal))
         """);
     async Task RefuseEA(string quoi, string numero, string siren, string[] attendues, ChangementEditionAttente[] changements,
@@ -3208,12 +3163,12 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // AJOUTS ACCEPTES (2001B88001) : la copie de 4100101 pour le procureur institutionnel (son coffre, son courriel decoche), et le document
     // EA_DOC_SANS (de la source de 4100101, aucune) au document interne, sur la demande de 4100101 et avec ses reglages d'impression.
     var journalAjout = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
-    var editionsAvant = int.Parse(await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION"));
-    var modeleAvant = await Valeur("SELECT CONCAT(DMNED_DESIGNATION_DESTINATAIRE, DMNED_NOMBRE_EXEMPLAIRE, DMNED_EMAIL_TYPE, CONVERT(int, DMNED_ENVOI_PAR_MAIL)) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101");
+    var editionsAvant = int.Parse(await Valeur("SELECT COUNT(*) FROM jeu.DemandeEditionV2"));
+    var modeleAvant = await Valeur("SELECT CONCAT(DMNED_DESIGNATION_DESTINATAIRE, DMNED_NOMBRE_EXEMPLAIRE, DMNED_EMAIL_TYPE, CONVERT(int, DMNED_ENVOI_PAR_MAIL)) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 4100101");
     var (codeAjout, ajout) = await EnvoyerEA(N1, S1, aucun, [new(ProcureurEA, 4100101), new(InterneEA, 4100101, "EA_DOC_SANS")]);
     var creees = (ajout?.Ids ?? []).Select(int.Parse).ToArray();
     Exiger(codeAjout == HttpStatusCode.OK && ajout is { Fait: true, Message: "2 éditions ajoutées." } && creees.Length == 2 && creees.All(i => i > 0)
-           && int.Parse(await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION")) == editionsAvant + 2,
+           && int.Parse(await Valeur("SELECT COUNT(*) FROM jeu.DemandeEditionV2")) == editionsAvant + 2,
         $"editions en attente, ajout : 200, deux demandes d'edition creees ({(int)codeAjout} « {ajout?.Message} » [{string.Join(", ", creees)}])");
     var relu = await LuesEA(N1, S1);
     string[] ajoutees =
@@ -3232,11 +3187,11 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     var base1 = creees.Length == 2 ? await Valeur($"""
         SELECT CONCAT(DMNED_ID_DMND, '|', DMNED_CODE_ENTITE_DESTINATAIRE, '|', DMNED_VALEUR_ID_DESTINATAIRE, '|', DMNED_EMAIL_TYPE, '|',
                       (SELECT COUNT(*) FROM jeu.EnvoiTribunalDigitalV2 WHERE DETD_ID_DMNED = {creees[0]}))
-        FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = {creees[0]}
+        FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = {creees[0]}
         """) : "";
     Exiger(base1 == "4100011|INST_PROC|EAINS1||0"
            && relu?.Lignes.FirstOrDefault(l => creees.Length == 2 && l.Id == creees[1]) is { Supprimable: true }
-           && await Valeur("SELECT CONCAT(DMNED_DESIGNATION_DESTINATAIRE, DMNED_NOMBRE_EXEMPLAIRE, DMNED_EMAIL_TYPE, CONVERT(int, DMNED_ENVOI_PAR_MAIL)) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100101") == modeleAvant,
+           && await Valeur("SELECT CONCAT(DMNED_DESIGNATION_DESTINATAIRE, DMNED_NOMBRE_EXEMPLAIRE, DMNED_EMAIL_TYPE, CONVERT(int, DMNED_ENVOI_PAR_MAIL)) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 4100101") == modeleAvant,
         $"editions en attente, ajout : l'institutionnel par son code d'entite et sa valeur, sans modele de courriel ni ligne Tribunal digital ; le document interne se retire ; le modele 4100101 intact ({base1})");
     var tracesAjout = await Valeur($"""
         SELECT STRING_AGG(CONCAT(Famille, ' ', Verbe, ' : ', Objet), ' / ') WITHIN GROUP (ORDER BY Id) FROM soc.Journal
@@ -3249,8 +3204,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // Le jumeau accepte du doublon : la meme edition, une fois creee, ne se recree pas.
     await RefuseEA("ajout du meme destinataire au meme document, une fois cree", N1, S1, ["ajout:0||Cette édition existe déjà."], aucun, [new(ProcureurEA, 4100101)]);
 
-    // SUPPRESSION ACCEPTEE (2001B88003) : 4100414, supprimable en 7b -- absente de la relecture, sa copie dans les supprimees (etat « E »
-    // faute d'etat d'emission), son historique et son evenement effaces (ceux de 4100413 restent), la reeditee 4100422 detachee.
+    // SUPPRESSION ACCEPTEE (2001B88003) : 4100414, supprimable en 7b -- absente de la relecture, sa copie dans les supprimees, son historique et son evenement effaces (ceux de 4100413 restent), la reeditee 4100422 detachee.
     var journalRetrait = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
     var (codeRetrait, retrait) = await EnvoyerEA(N3, S3, aucun, suppressions: [4100414]);
     Exiger(codeRetrait == HttpStatusCode.OK && retrait is { Fait: true, Message: "1 édition retirée." } && (retrait.Ids ?? []).SequenceEqual(["4100414"]),
@@ -3259,16 +3213,16 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     Exiger(apresRetrait is { Total: 17 } && apresRetrait.Lignes.All(l => l.Id != 4100414) && apresRetrait.Lignes.Any(l => l.Id == 4100413),
         $"editions en attente, suppression : la relecture n'a plus 4100414, et garde 4100413 ({apresRetrait?.Total} lignes)");
     var effets = await Valeur("""
-        SELECT CONCAT((SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100414), ' | ',
-                      (SELECT CONCAT(DMNES_ID_DMND, ' ', DMNES_PHASE_TRAITEMENT, ' ', DMNES_ETAT_EMISSION, ' ', DMNES_LIBELLE_DOCUMENT, ' ',
-                                     CASE WHEN LEN(DMNES_AUTEUR_SUPPRESSION) > 0 AND DMNES_DATE_SUPPRESSION IS NOT NULL THEN 'auteur et date' ELSE 'SANS' END)
-                       FROM v2.DEMANDE_EDITION_SUPPRIMEE WHERE DMNES_ID_DMNED = 4100414), ' | ',
-                      (SELECT STRING_AGG(CONVERT(varchar(10), DMNEH_ID_DMNED), ',') FROM v2.DEMANDE_EDITION_HISTO), ' | ',
+        SELECT CONCAT((SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 4100414), ' | ',
+                      (SELECT CONCAT(JSON_VALUE(Contenu, '$.IdDemande'), ' ', JSON_VALUE(Contenu, '$.Etat'), ' ', JSON_VALUE(Contenu, '$.LibelleDocument'), ' ',
+                                     CASE WHEN LEN(SupprimeePar) > 0 AND SupprimeeLe IS NOT NULL THEN 'auteur et date' ELSE 'SANS' END)
+                       FROM soc.LigneSupprimee WHERE TableV3 = 'edi.Edition' AND IdLigne = 4100414), ' | ',
+                      (SELECT STRING_AGG(CONVERT(varchar(10), DMNEH_ID_DMNED), ',') FROM jeu.EvenementEditionV2), ' | ',
                       (SELECT STRING_AGG(JREVT_VALEUR_CLE, ',') FROM v2.JOURNAL_EVENEMENT), ' | ',
-                      (SELECT CONCAT('reeditee ', ISNULL(CONVERT(varchar(10), DMNED_ID_DMNED_REEDITEE), 'detachee')) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 4100422))
+                      (SELECT CONCAT('reeditee ', ISNULL(CONVERT(varchar(10), DMNED_ID_DMNED_REEDITEE), 'detachee')) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 4100422))
         """);
-    Exiger(effets == "0 | 4100041 C E Recommandé sans retour auteur et date | 4100413 | 4100413 | reeditee detachee",
-        $"editions en attente, suppression : l'edition effacee, sa copie dans v2.DEMANDE_EDITION_SUPPRIMEE, historique et evenement effaces, reeditee detachee ({effets})");
+    Exiger(effets == "0 | 4100041 C Recommandé sans retour auteur et date | 4100413 | 4100413 | reeditee detachee",
+        $"editions en attente, suppression : l'edition effacee, sa copie dans soc.LigneSupprimee, historique et evenement effaces, reeditee detachee ({effets})");
     var traceRetrait = await Valeur("SELECT CONCAT(Famille, ' ', Verbe, ' : ', Objet) FROM soc.Journal WHERE IdObjet = '4100414' AND Verbe = 'a supprime'");
     Exiger(int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == journalRetrait + 1
            && traceRetrait == "demande a supprime : l'édition « Recommandé sans retour » pour GREFFE BANC SUP",

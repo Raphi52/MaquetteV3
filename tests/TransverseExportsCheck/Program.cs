@@ -92,9 +92,6 @@ await Executer(commune.Connexion,
 await Sql("""
     INSERT INTO jeu.Affaire (Id, Libelle, CreeLe) VALUES (7000001, 'Affaire Alpha', '20260105'), (7000002, 'Affaire Beta', '20260210'), (7000003, 'Affaire Gamma', '20260315'),
                                   (7000009, 'Hors intervalle', '20260401');
-    CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_PHASE_TRAITEMENT varchar(10) NOT NULL,
-        DMNED_LIBELLE_DOCUMENT varchar(255) NOT NULL, DMNED_DATE_CREATION datetime NULL, DMNED_TYPE_GENERATION varchar(40) NULL,
-        DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_LIBELLE_SOURCE varchar(255) NULL, DMNED_UTILISATEUR varchar(32) NULL);
     SET IDENTITY_INSERT commun.REQUETE ON;
     INSERT INTO commun.REQUETE (REQ_ID_REQ, REQ_CODE_GREFFE, REQ_NOM, REQ_DOMAINE, REQ_SQL, REQ_DESCRIPTION, REQ_DESACTIVEE, REQ_DATE_CREATION, REQ_USER_CREATION) VALUES
     (500001, NULL, 'Affaires du banc TRA-026', 'BANC',
@@ -295,7 +292,7 @@ Exiger(saisie is { Code: HttpStatusCode.OK, Resultat.Fait: true }
                                 && !l.StartsWith("Resultat!3 ", StringComparison.Ordinal) && !l.Contains("Total", StringComparison.Ordinal))
               .Select(l => l.Split(" : ")[1].Split(" | ")[0]).SequenceEqual(["7000002", "7000003", "7000009"]),
     $"TRA-026 CA05 : les criteres SAISIS remplacent les valeurs par defaut (7000002 a 7000009 : trois affaires) (lu : {saisie.Code}, {saisie.Resultat?.Message})");
-var editions = await Compter("SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_TYPE_GENERATION = 'REPORT_SQL' AND DMNED_CODE_PROCESSUS = 'REQUETES' AND DMNED_LIBELLE_DOCUMENT = 'Affaires du banc TRA-026'");
+var editions = await Compter("SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_TYPE_GENERATION = 'REPORT_SQL' AND DMNED_CODE_PROCESSUS = 'REQUETES' AND DMNED_LIBELLE_DOCUMENT = 'Affaires du banc TRA-026'");
 var journalApres = await Compter("SELECT COUNT(*) FROM soc.Journal");
 Exiger(editions == 2 && journalApres > journalAvant,
     $"TRA-026 CA05 : chaque execution est placee dans la file des editions (REPORT_SQL, processus REQUETES : {editions} sur 2) et tracee au journal des gestes ({journalAvant} -> {journalApres})");
@@ -303,7 +300,7 @@ Exiger(editions == 2 && journalApres > journalAvant,
 // ============================================================ 6. CA06 : CE QU'UNE REQUETE PREPAREE NE FAIT PAS
 
 var affairesAvant = await Compter("SELECT COUNT(*) FROM rcs.Affaire");
-var editionsAvant = await Compter("SELECT COUNT(*) FROM v2.DEMANDE_EDITION");
+var editionsAvant = await Compter("SELECT COUNT(*) FROM jeu.DemandeEditionV2");
 var supprime = await Lancer(500002);
 var rien = await Lancer(500001, "Première affaire = 1 ; Dernière affaire = 2");
 Exiger(supprime is { Code: HttpStatusCode.UnprocessableEntity, Resultat: { Fait: false, Fichier: null } }
@@ -312,7 +309,7 @@ Exiger(supprime is { Code: HttpStatusCode.UnprocessableEntity, Resultat: { Fait:
 Exiger(rien is { Code: HttpStatusCode.UnprocessableEntity, Resultat: { Fait: false, Fichier: null } }
        && rien.Resultat.Message == "« Affaires du banc TRA-026 » : Nombre de données extraites : 0. Il n'y a aucune donnée à exporter.",
     $"TRA-026 CA06 : une requete sans resultat est refusee avec le message de RIG v2 (lu : {rien.Code}, {rien.Resultat?.Message})");
-Exiger(await Compter("SELECT COUNT(*) FROM rcs.Affaire") == affairesAvant && await Compter("SELECT COUNT(*) FROM v2.DEMANDE_EDITION") == editionsAvant,
+Exiger(await Compter("SELECT COUNT(*) FROM rcs.Affaire") == affairesAvant && await Compter("SELECT COUNT(*) FROM jeu.DemandeEditionV2") == editionsAvant,
     $"TRA-026 CA06 : refusees, rien n'est ecrit -- les {affairesAvant} affaires et les {editionsAvant} editions restent");
 
 await app.StopAsync();

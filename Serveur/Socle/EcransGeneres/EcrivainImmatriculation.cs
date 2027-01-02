@@ -60,7 +60,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   - chaque dirigeant (rcs.Dirigeant : fonction, nouveau « N », ordre ; rcs.Identite : qui il est) et sa demande au
 ///     casier judiciaire national (rcs.DemandeCasier : etat 1 « à envoyer », motif IRC, que le service CJN de RIG v2 reprend) ;
 ///   - la DEMANDE validee (V, dossier, action, numero indicatif = le numero de gestion, numeros « chrono-depot », date de validation) ; sa
-///     facture (FacturationV2.EcrireAsync) ; les editions « lot un » qu'une B1_C validee porte dans RIG_DEV (300 sur 300, v2.LIGNE_EDITION,
+///     facture (FacturationV2.EcrireAsync) ; les editions « lot un » qu'une B1_C validee porte dans RIG_DEV (300 sur 300, edi.LigneEdition,
 ///     differees : EFORMA1_1_IMP lettre d'envoi, KBISXML_2_PDF et KBISXML_1_PDF (4) Kbis, FACT_3_IMP facture, CDAS_1_IMP certificat de depot)
 ///     -- LignesEditionV2 ; l'annonce BODACC de creation (BodaccV2.EcrireImmatriculationAsync : capital, activite, siege, debut, une phrase
 ///     par dirigeant, categorie CPMI).
@@ -2805,7 +2805,7 @@ internal sealed partial class EcrivainImmatriculation : IEcrivainEcran
     /// MB2B1 de RIG_DEV) : le service d'édition l'adresse au greffe de l'immatriculation principale. Une base sans la colonne ne la porte pas.</summary>
     internal static async Task NotificationGreffeAsync(GesteEnCours geste, int idLigne, CancellationToken ct)
     {
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.LIGNE_EDITION", "LGEDT_REGLE_DESTINATAIRE", ct))
-            await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_REGLE_DESTINATAIRE = 'NOTIF_IG' WHERE LGEDT_ID_LGEDT = @id", ct, new SqlParameter("@id", idLigne));
+        if (await DemandeClotureeV2.ColonneAsync(geste, "edi.LigneEdition", "RegleDestinataire", ct))
+            await geste.EcrireAsync("UPDATE edi.LigneEdition SET RegleDestinataire = 'NOTIF_IG' WHERE Id = @id", ct, new SqlParameter("@id", idLigne));
     }
 }

@@ -75,8 +75,8 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
                    li.TypeRetour AS TypeDate
             FROM edi.LettreRecommandee AS li
             INNER JOIN edi.StatutRecommande AS ld ON ld.IdLettreRecommandee = li.Id
-            INNER JOIN v2.DEMANDE_EDITION AS de ON li.Numero = de.DMNED_NUM_LRAR
-            INNER JOIN pcol.Evenement AS ev ON de.DMNED_VALEUR_ID_SOURCE = ev.NumeroSource AND de.DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC'
+            INNER JOIN edi.Edition AS de ON li.Numero = de.NumeroRecommande
+            INNER JOIN pcol.Evenement AS ev ON de.ValeurSource = ev.NumeroSource AND de.EntiteSource = 'EVT_PROC'
             INNER JOIN pcol.Instance AS i ON i.Id = ev.IdInstance
             INNER JOIN rcs.Relance AS rr ON rr.IdInstance = i.Id
             INNER JOIN rcs.Diligence AS g ON rr.IdDiligence = g.Id
@@ -87,8 +87,8 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
             SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdIdentite, li.Numero,
                    li.DateRetour, li.TypeRetour
             FROM edi.LettreRecommandee AS li
-            INNER JOIN v2.DEMANDE_EDITION AS de ON li.Numero = de.DMNED_NUM_LRAR
-            INNER JOIN rcs.DemandeLiee AS d ON de.DMNED_ID_DMND = d.Id
+            INNER JOIN edi.Edition AS de ON li.Numero = de.NumeroRecommande
+            INNER JOIN rcs.DemandeLiee AS d ON de.IdDemande = d.Id
             INNER JOIN rcs.Action AS a ON d.IdAction = a.Id
             INNER JOIN rcs.Diligence AS g ON a.Id = g.IdActionRcs
             INNER JOIN rcs.Relance AS rr ON rr.IdDiligence = g.Id
@@ -98,8 +98,8 @@ internal sealed class LecteurRetourNotificationDemat : ILecteurEcran
             SELECT NULL, s.Id, g.Id, g.NatureDiligence, NULL, s.NumeroGestion, s.IdIdentite, li.Numero,
                    li.DateRetour, li.TypeRetour
             FROM edi.LettreRecommandee AS li
-            INNER JOIN v2.DEMANDE_EDITION AS de ON li.Numero = de.DMNED_NUM_LRAR
-            INNER JOIN rcs.DemandeLiee AS d ON de.DMNED_ID_DMND = d.Id
+            INNER JOIN edi.Edition AS de ON li.Numero = de.NumeroRecommande
+            INNER JOIN rcs.DemandeLiee AS d ON de.IdDemande = d.Id
             INNER JOIN rcs.Dossier AS s ON d.IdDossier = s.Id
             INNER JOIN rcs.Diligence AS g ON CHARINDEX('IdDiligenceRcs=', d.Parametre) > 0 AND g.Id = {DiligenceDesParametres}
             INNER JOIN rcs.Relance AS rr ON rr.IdDiligence = g.Id

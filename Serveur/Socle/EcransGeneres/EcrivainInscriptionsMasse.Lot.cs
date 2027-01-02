@@ -223,7 +223,7 @@ internal sealed partial class EcrivainInscriptionsMasse
                  })
             maquettes[etat] = await EditionsV2.RepriseParametreAsync(geste, code, ct) is { } lu ? new(lu.Libelle, lu.Valeurs)
                 : new(defaut, new(StringComparer.OrdinalIgnoreCase)
-                    { ["DMNED_CODE_PROCESSUS"] = "EDIT_INSCR", ["DMNED_CODE_MAQUETTE"] = etat switch { "A" => "IM_BORD_INS_ATT", "N" => "IM_BORD_INS_REJ", _ => "IM_BORD_INS_ACC" } });
+                    { ["CodeProcessus"] = "EDIT_INSCR", ["CodeMaquette"] = etat switch { "A" => "IM_BORD_INS_ATT", "N" => "IM_BORD_INS_REJ", _ => "IM_BORD_INS_ACC" } });
         return maquettes;
     }
 
@@ -232,8 +232,8 @@ internal sealed partial class EcrivainInscriptionsMasse
             Couper($"{maquette.Libelle} c/ {i.Premier?.Nom} n° {i.Numero}{(i.NumeroInscription.Length > 0 ? $" ({i.NumeroInscription})" : "")}", 255), "IM_INSCR", Texte(i.Id), "Emission directe", null, ct,
             new Dictionary<string, object?>(maquette.Valeurs, StringComparer.OrdinalIgnoreCase)
             {
-                ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne", ["DMNED_IMPRESSION"] = true, ["DMNED_GROUPAGE_AUTOMATIQUE"] = false, ["DMNED_CODE_ENTITE_SOURCE"] = "IM_INSCR",
-                ["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES NUM_DEMANDE=\"{demande.Numero}\" />", ["DMNED_MODE_ENVOI"] = 8,
+                ["NomDestinataire"] = "Document interne", ["EstImprimee"] = true, ["EstGroupeeAutomatiquement"] = false, ["EntiteSource"] = "IM_INSCR",
+                ["Parametres"] = $"<PARAMETRES NUM_DEMANDE=\"{demande.Numero}\" />", ["ModeEnvoi"] = 8,
             });
 
     /// <summary>« Imprimer le lot » ou « l'inscription » (LotsInscription.cls, ImprimerBordereau ; Inscription.cls, ImprimerBordereau) : un lot qui n'est pas valide dans RIG
@@ -335,8 +335,8 @@ internal sealed partial class EcrivainInscriptionsMasse
         if (facture is null) return IssueGeste.Refuser(refusEcrite!);
         await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametre, Couper($"facture {references}", 255), null, null, "Emission directe", null, ct, new Dictionary<string, object?>
         {
-            ["DMNED_CODE_MAQUETTE"] = "FACT_3_IMP", ["DMNED_CODE_PROCESSUS"] = "FACT", ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne", ["DMNED_READ_ONLY"] = true, ["DMNED_NUM_ORDRE_GROUPE"] = 1,
-            ["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES NUM_DEMANDE=\"{demande.Numero}\" />", ["DMNED_MODE_ENVOI"] = 8,
+            ["CodeMaquette"] = "FACT_3_IMP", ["CodeProcessus"] = "FACT", ["NomDestinataire"] = "Document interne", ["EstLectureSeule"] = true, ["OrdreGroupe"] = 1,
+            ["Parametres"] = $"<PARAMETRES NUM_DEMANDE=\"{demande.Numero}\" />", ["ModeEnvoi"] = 8,
         });
         await EtatAsync(demande.Id, facture.Facture.Numero);
         return new IssueGeste.Fait($"Facture {facture.Facture.Numero} de {facture.Facture.Ttc.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"))} € TTC pour {references}.", Traces(demande.Numero, facture.Facture.Numero), ids)

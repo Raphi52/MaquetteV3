@@ -34,7 +34,7 @@ internal static class ArticlesTarifaires
     private static async Task<double> ChargeAsync(SqlConnection cnx, SqlTransaction? tx, DateTime le, int id, string type, CancellationToken ct)
     {
         await using var r = await LecteurArticles.Lire(cnx, tx, """
-            SELECT TOP (1) a.PrixUnitaire AS PrixUnitaire FROM fac.Article AS a INNER JOIN fac.ArticleComposant AS c ON a.Id = c.IdArticleCompris
+            SELECT TOP (1) a.PrixUnitaire FROM fac.Article AS a INNER JOIN fac.ArticleComposant AS c ON a.Id = c.IdArticleCompris
             WHERE c.IdArticle = @id AND a.TypeArticle = @type AND a.DateApplication <= @le AND a.Statut = 'A'
             ORDER BY a.Id DESC
             """, ct, new SqlParameter("@id", id), new SqlParameter("@type", type), new SqlParameter("@le", le));
@@ -82,7 +82,7 @@ internal static class ArticlesTarifaires
             if (article.Type == "TI")
             {
                 await using var r = await LecteurArticles.Lire(cnx, null, """
-                    SELECT f.Id AS Id, ISNULL(f.PrixUnitaire, 0), CONVERT(int, ISNULL(c.Quantite, 1)) FROM fac.ArticleComposant AS c
+                    SELECT f.Id, ISNULL(f.PrixUnitaire, 0), CONVERT(int, ISNULL(c.Quantite, 1)) FROM fac.ArticleComposant AS c
                     JOIN fac.Article AS f ON f.Id = c.IdArticleCompris WHERE c.IdArticle = @t AND f.Statut = 'A'
                     """, ct, new SqlParameter("@t", article.Id));
                 while (await r.ReadAsync(ct)) composants.Add((r.GetInt32(0), r.GetDecimal(1), r.GetInt32(2)));

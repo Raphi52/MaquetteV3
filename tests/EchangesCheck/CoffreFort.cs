@@ -142,15 +142,15 @@ internal static partial class BancJudiciaire
         // --- B. Les depots crees.
         async Task Cocher(IEnumerable<int> ids) => await Lire(b.Greffe, $"""
             DELETE FROM v2.DEMAT_CFEC; DELETE FROM v2.DEMAT_CFEC_DMNED;
-            UPDATE v2.DEMANDE_EDITION SET DMNED_ENVOI_AU_COFFRE = 0;
-            UPDATE v2.DEMANDE_EDITION SET DMNED_ENVOI_AU_COFFRE = 1, DMNED_PHASE_TRAITEMENT = 'E', DMNED_ENVOI_PAR_MAIL = 0, DMNED_BATCH_POST_EDITION = NULL
+            UPDATE jeu.DemandeEditionV2 SET DMNED_ENVOI_AU_COFFRE = 0;
+            UPDATE jeu.DemandeEditionV2 SET DMNED_ENVOI_AU_COFFRE = 1, DMNED_PHASE_TRAITEMENT = 'E', DMNED_ENVOI_PAR_MAIL = 0, DMNED_BATCH_POST_EDITION = NULL
             WHERE DMNED_ID_DMNED IN (SELECT DCNED_ID_DMNED FROM jeuCfec.Lien WHERE DCNED_ID_CFEC IN ({string.Join(",", ids)}));
             """);
         async Task<List<Dictionary<string, object?>>> Depots() => await Lire(b.Greffe, "SELECT c.*, (SELECT STRING_AGG(CONVERT(varchar(12), l.DCNED_ID_DMNED), ',') WITHIN GROUP (ORDER BY l.DCNED_ID_DMNED) FROM v2.DEMAT_CFEC_DMNED l WHERE l.DCNED_ID_CFEC = c.CFEC_ID_CFEC) AS EDITIONS FROM v2.DEMAT_CFEC c ORDER BY c.CFEC_ID_CFEC");
         var liens = (await Lire(b.Greffe, "SELECT DCNED_ID_CFEC c, DCNED_ID_DMNED e FROM jeuCfec.Lien")).GroupBy(l => (int)l["c"]!).ToDictionary(g => g.Key, g => string.Join(",", g.Select(l => (int)l["e"]!).Order()));
         var aCreer = tires.Where(t => t.Key is not "pièce numérisée").SelectMany(t => t.Value).Select(k => (int)flux[k]["r"]!).ToList();
         // Une piece numerisee effacee de RIG_DEV depuis (VIDIGED_INDEX) : le role de son edition ne se retrouve plus, aucune des deux versions ne la reunirait aujourd'hui.
-        var perdus = (await Lire(b.Greffe, $"SELECT DISTINCT l.DCNED_ID_CFEC c FROM jeuCfec.Lien l JOIN v2.DEMANDE_EDITION d ON d.DMNED_ID_DMNED = l.DCNED_ID_DMNED WHERE d.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND l.DCNED_ID_CFEC IN ({string.Join(",", aCreer)}) AND NOT EXISTS (SELECT 1 FROM v2.VIDIGED_INDEX v WHERE CONVERT(varchar(12), v.VGIDX_ID_VGIDX) = d.DMNED_VALEUR_ID_SOURCE)")).Select(l => (int)l["c"]!).ToHashSet();
+        var perdus = (await Lire(b.Greffe, $"SELECT DISTINCT l.DCNED_ID_CFEC c FROM jeuCfec.Lien l JOIN jeu.DemandeEditionV2 d ON d.DMNED_ID_DMNED = l.DCNED_ID_DMNED WHERE d.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX' AND l.DCNED_ID_CFEC IN ({string.Join(",", aCreer)}) AND NOT EXISTS (SELECT 1 FROM v2.VIDIGED_INDEX v WHERE CONVERT(varchar(12), v.VGIDX_ID_VGIDX) = d.DMNED_VALEUR_ID_SOURCE)")).Select(l => (int)l["c"]!).ToHashSet();
         aCreer.RemoveAll(perdus.Contains);
         await Cocher(aCreer);
         var bilan = await DepotsCoffreFort.CreerAsync(b.Greffe, Greffe, new DistributeurNumeros(), () => DateTime.Now, default);
@@ -169,7 +169,7 @@ internal static partial class BancJudiciaire
         Exiger(encore is { Crees: 0, Relances: 0 } && (await Depots()).Count == crees.Count, "un second passage ne crée rien");
         // L'agent recoche une edition deja deposee : le meme depot repart. Un destinataire sans coffre : ecarte, dit au journal, jamais repris.
         var premier = (int)crees[0]["CFEC_ID_ENTITE"]!;
-        await Lire(b.Greffe, "UPDATE v2.DEMAT_CFEC SET CFEC_ETAT = '4'; UPDATE v2.DEMANDE_EDITION SET DMNED_ENVOI_AU_COFFRE = 1 WHERE DMNED_ID_DMNED = @e; UPDATE v2.DEMANDE_EDITION SET DMNED_ENVOI_AU_COFFRE = 1, DMNED_NOM_COFFRE_FORT = NULL WHERE DMNED_ID_DMNED = @s", ("@e", premier), ("@s", crees[^1]["CFEC_ID_ENTITE"]));
+        await Lire(b.Greffe, "UPDATE v2.DEMAT_CFEC SET CFEC_ETAT = '4'; UPDATE jeu.DemandeEditionV2 SET DMNED_ENVOI_AU_COFFRE = 1 WHERE DMNED_ID_DMNED = @e; UPDATE jeu.DemandeEditionV2 SET DMNED_ENVOI_AU_COFFRE = 1, DMNED_NOM_COFFRE_FORT = NULL WHERE DMNED_ID_DMNED = @s", ("@e", premier), ("@s", crees[^1]["CFEC_ID_ENTITE"]));
         var relance = await DepotsCoffreFort.CreerAsync(b.Greffe, Greffe, new DistributeurNumeros(), () => DateTime.Now, default);
         var apres = await Depots();
         Exiger(relance is { Crees: 0, Relances: 1, ADire.Count: 1 } && apres.Count == crees.Count && apres.Count(l => (string)l["CFEC_ETAT"]! == "2") == 1 && (await DepotsCoffreFort.CreerAsync(b.Greffe, Greffe, new DistributeurNumeros(), () => DateTime.Now, default)) is { Crees: 0, Relances: 0, ADire.Count: 0 },
@@ -202,7 +202,7 @@ internal static partial class BancJudiciaire
         await Copier(b, Du("*"), "v2.DEMAT_CFEC");
         await Copier(b, $"SELECT * FROM {liens}", "v2.DEMAT_CFEC_DMNED");
         await Copier(b, $"SELECT DCNED_ID_CFEC, DCNED_ID_DMNED FROM {liens}", "jeuCfec.Lien");
-        await Copier(b, $"SELECT * FROM {editions}", "v2.DEMANDE_EDITION");
+        await Copier(b, $"SELECT * FROM {editions}", "jeu.DemandeEditionV2");
         await Copier(b, $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM {editions})", "jeu.DemandeV2");
         foreach (var t in new[] { "DEMAT_CFEC_PARAMETRAGE", "TYPE_CFEC", "DESTINATAIRE_INSTITUTIONNEL", "VIDIGED_PARAMETRAGE", "TYPE_DECISION", "NATURE_AFFAIRE", "PREVENTION", "MESURE" }) await Copier(b, $"SELECT * FROM dbo.{t}", "v2." + t);
         await Copier(b, "SELECT CHFPC_ID_PRCLL, CHFPC_ID_PREVE, CHFPC_CHIFFRE_AFFAIRE, CHFPC_SALARIES_OUVERTURE FROM dbo.CHIFFRES_PC", "jeu.ChiffresProcedureV2");
@@ -239,7 +239,7 @@ internal static partial class BancJudiciaire
         var (echange, catalogue) = (Echange(configuration), new CatalogueGreffes(commune, configuration));
         // Le document de chaque edition : celui de la GED, ou fabrique quand RIG_DEV ne le garde pas.
         await Copier(b, "SELECT TOP (0) * FROM dbo.GED_RIG", "v2.GED_RIG");
-        var pieces = (await Lire(b.Greffe, $"SELECT DISTINCT DMNED_NUM_DOCUMENT_EDITION d FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_DOCUMENT_EDITION <> '' AND DMNED_ID_DMNED IN (SELECT DCNED_ID_DMNED FROM jeuCfec.Lien WHERE DCNED_ID_CFEC IN ({string.Join(",", fichiers.SelectMany(f => f))}))")).Select(l => (string)l["d"]!).ToList();
+        var pieces = (await Lire(b.Greffe, $"SELECT DISTINCT DMNED_NUM_DOCUMENT_EDITION d FROM jeu.DemandeEditionV2 WHERE DMNED_NUM_DOCUMENT_EDITION <> '' AND DMNED_ID_DMNED IN (SELECT DCNED_ID_DMNED FROM jeuCfec.Lien WHERE DCNED_ID_CFEC IN ({string.Join(",", fichiers.SelectMany(f => f))}))")).Select(l => (string)l["d"]!).ToList();
         await Copier(b, $"SELECT * FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT IN ({string.Join(",", pieces.Select(p => $"'{p.Replace("'", "''")}'").DefaultIfEmpty("''"))})", "v2.GED_RIG");
         var fabriques = (await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.GED_RIG WHERE GDRG_FICHIER IS NULL AND GDRG_FICHIER_PDF IS NULL"))[0]["n"];
         await Lire(b.Greffe, "UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF = @p, GDRG_DATE_FICHIER_PDF = DATEADD(day, 1, GDRG_DATE_ARCHIVAGE) WHERE GDRG_FICHIER IS NULL AND GDRG_FICHIER_PDF IS NULL", ("@p", PdfFabrique));

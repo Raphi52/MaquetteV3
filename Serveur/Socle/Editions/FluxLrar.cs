@@ -13,7 +13,7 @@ internal static class FluxLrar
         if (await x.EvenementAsync() is not int evenement) return null;
         // NUMLRAR est attribué à la création. Une visualisation ne doit jamais en tirer un second.
         var ligne = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT de.DMNED_NUM_LRAR, ev.TypeEvenement AS EVNPR_CODE_EVE_PRO,
+            SELECT de.NumeroRecommande, ev.TypeEvenement AS EVNPR_CODE_EVE_PRO,
                    COALESCE(NULLIF(u.Initiales,''),UPPER(LEFT(u.Prenom,1)+LEFT(u.Nom,1))) AS Initiales,
                    i.NumeroRole AS INSTN_NUM_ROLE, a.Audience,
                    CASE WHEN ev.IdInstance IS NOT NULL THEN COALESCE(NULLIF(pc.NumeroProcedure,''),pr.NumeroPrevention)
@@ -21,7 +21,7 @@ internal static class FluxLrar
                         WHEN ev.IdPrevention IS NOT NULL THEN pr.NumeroPrevention ELSE m.NumeroMesure END AS Numero,
                    CASE WHEN ev.IdInstance IS NOT NULL THEN n.Synonyme
                         ELSE ev.TypeEvenement END AS Nature
-            FROM v2.DEMANDE_EDITION de JOIN rcs.Demande d ON d.Id=de.DMNED_ID_DMND
+            FROM edi.Edition de JOIN rcs.Demande d ON d.Id=de.IdDemande
             LEFT JOIN soc.Compte u ON u.Id=d.IdCompte
             JOIN pcol.Evenement ev ON ev.Id=@evenement
             LEFT JOIN pcol.Instance i ON i.Id=ev.IdInstance
@@ -32,11 +32,11 @@ internal static class FluxLrar
             OUTER APPLY (SELECT TOP (1) CONVERT(varchar(10),c.DateAudience,103)+ISNULL(' (ch. '+c.Chambre+')','') Audience
                          FROM pcol.AppelAffaire p JOIN pcol.Audience c ON c.Id=p.IdAudience
                          WHERE p.IdInstance=i.Id ORDER BY c.DateAudience DESC) a
-            WHERE de.DMNED_ID_DMNED=@id
+            WHERE de.Id=@id
             """, ct, ("@id", e.Id), ("@evenement", evenement));
         if (ligne is null) return null;
         string Lire(string cle) => FluxModelesHtml.Texte(ligne[cle]);
-        var numero = Lire("DMNED_NUM_LRAR").Trim();
+        var numero = Lire("NumeroRecommande").Trim();
         if (numero.Length == 0) numero = e.Parametres.GetValueOrDefault("NUMLRAR") ?? e.Parametres.GetValueOrDefault("NUMLR", "");
         if (string.IsNullOrWhiteSpace(numero)) return null;
         await x.DestinataireAsync();

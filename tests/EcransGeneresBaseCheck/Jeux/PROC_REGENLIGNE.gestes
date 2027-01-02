@@ -17,7 +17,7 @@ geste: Creer
 valeur: Demande › N° de demande = D22GC0006
 resultat: fait
 message: La ligne d'édition a été générée correctement : facture 26-GC22-05 de la demande D22GC0006, FACT_3_IMP en « Proximité ».
-controle: SELECT CONCAT(l.LGEDT_TRANSMISSION, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_ETAT, '|', i.INFDS_TRANSMISSION, '|', i.INFDS_ID_CLIEN) FROM v2.LIGNE_EDITION AS l INNER JOIN v2.INFO_DESTINATAIRE AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = 2260406 AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => IMP|Proximité|1|1|IMP|2260201
+controle: SELECT CONCAT(l.LGEDT_TRANSMISSION, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_ETAT, '|', i.INFDS_TRANSMISSION, '|', i.INFDS_ID_CLIEN) FROM jeu.LigneEditionV2 AS l INNER JOIN jeu.InfoDestinataireV2 AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = 2260406 AND l.LGEDT_CODE_MODELE_DOC = 'FACT_3_IMP' => IMP|Proximité|1|1|IMP|2260201
 ---
 # 4. Encore : « La ligne d'édition existe déjà ». Jumeau accepté : bloc 3.
 geste: Creer

@@ -37,7 +37,7 @@ geste: Agir Liste des remboursements
 ids: 2545321:2545221,2545324:2545221
 resultat: fait
 message: Liste des trop perçus (2 affaires, 50,00 €) dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'TROPPERCU' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TROPQCINQ%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'TROPPERCU' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TROPQCINQ%' => 1
 controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdAffaire IN (2545321, 2545324) AND Montant < 0 => 0
 ---
 # 6. La lettre-chèque n° 7001 de 2545321 (30,00), et une affaire sans trop-perçu cochée avec elle : la bonne part, la refusée reste en rouge. L'encaissement
@@ -52,7 +52,7 @@ message: 1 lettre-chèque (BQ45 - BANQUE DES TROP PERCUS 45 (L45RBT), n° 7001) 
 erreur: ligne 2545399:2545221 = L'affaire n° 2545399 n'a plus de trop-perçu à rembourser à ce client (affaire en cours, ou soldée) : relisez la liste.
 controle: SELECT COUNT(*) FROM fac.Encaissement AS e INNER JOIN fac.Ventilation AS v ON v.IdEncaissement = e.Id WHERE e.NumeroTitre = '7001' AND e.Montant = -30 AND e.ModePaiement = 'L45RBT' AND e.NomBanque = 'BANQUE DES TROP PERCUS 45' AND e.DateEncaissement = CAST(CAST(GETDATE() AS date) AS datetime) AND v.IdAffaire = 2545321 AND v.IdClient = 2545221 AND v.Montant = -30 AND v.DateVentilation = CAST(CAST(GETDATE() AS date) AS datetime) => 1
 controle: SELECT CompteurLettreCheque FROM fac.Banque WHERE Id = 2545901 => 7002
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'TROPPERCU' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ45_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TRENTE EUROS%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'TROPPERCU' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_LC_BQ45_TropPercu.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TRENTE EUROS%' => 1
 ---
 # 7. Le virement de 2545324 (20,00) : le même encaissement, sans numéro de titre ; le compteur de la banque ne bouge pas.
 geste: Agir Virement

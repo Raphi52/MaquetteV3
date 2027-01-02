@@ -65,7 +65,7 @@ geste: Agir Visualiser le compte
 ids: 2626011
 resultat: fait
 message: État du compte de la mesure 2001E26011 : 4 écritures, solde 1 210,00 €, experts Architecte : M. EXPERT UN. Dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Etat du compte de la mesure n° 2001E26011 - instance n° 2001R26001%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE 'Etat du compte de la mesure n° 2001E26011 - instance n° 2001R26001%' => 1
 ---
 # 8. Imprimer sans compte coché : refusé (:723-728). Jumeau accepté : bloc 9.
 geste: Agir Imprimer l'état des comptes

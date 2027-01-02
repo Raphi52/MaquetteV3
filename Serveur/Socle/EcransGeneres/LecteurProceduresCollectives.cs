@@ -190,7 +190,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     // Le type en clair : le libelle ecran de TYPE_PC (ProcedureCollective.cs:2608-2612, TYPE_PC.GetTYPE_PC) ou de TYPE_PRV ; le
     // code si la table n'a pas la valeur (RIG_DEV en a d'anciennes : « 4 », « 11 »...).
     private const string Affaires = """
-        SELECT 'P' AS Lettre, p.Id AS Id, p.Id AS IdProcedure, CAST(NULL AS int) AS IdPrevention, p.NumeroProcedure AS Numero, p.NomAffaire AS Nom,
+        SELECT 'P' AS Lettre, p.Id, p.Id AS IdProcedure, CAST(NULL AS int) AS IdPrevention, p.NumeroProcedure AS Numero, p.NomAffaire AS Nom,
                COALESCE(tpc.Libelle, p.TypeProcedure) AS Type, p.DateOuverture AS Ouverture
         FROM pcol.ProcedureCollective AS p
         LEFT JOIN pcol.TypeProcedure AS tpc ON tpc.Code = p.TypeProcedure
@@ -360,7 +360,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
     private const string FichePc = """
         SELECT p.NumeroProcedure AS Numero, p.NomAffaire AS Nom, CAST(NULL AS date) AS Creation, p.DateOuverture AS Ouverture,
                p.DateCessationPaiements AS Cessation, p.DateSolution AS Solution, p.DateSecondeSolution AS Solution2, p.DateCloture AS Cloture,
-               p.EstAuForfait AS Forfait, c.Type AS TypeClient, p.IdClient AS IdClient, p.NumeroSource AS NumeroSource,
+               p.EstAuForfait AS Forfait, c.Type AS TypeClient, p.IdClient, p.NumeroSource,
                (SELECT rg.Valeur FROM soc.Reglage AS rg
                 WHERE rg.Code = CASE WHEN c.Type = 'C' THEN 'MPC_TYPE_FACTURATION_CLIENT_EN_COMPTE' ELSE 'MPC_TYPE_FACTURATION_CLIENT_DIVERS' END) AS Facturation,
                p.EstNonDiffusable AS NonDiffusable, p.InformationsComplementaires AS InfoMinitel, p.NomDebiteurPrincipal AS NomDebiteur,

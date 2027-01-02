@@ -77,7 +77,7 @@ geste: Agir Imprimer la liste
 ids: 2267001,2267003
 resultat: fait
 contient: (2 chèques) : placée dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS d INNER JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_EDITION WHERE d.DMNED_LIBELLE_SOURCE = 'Chèques émis perdus' AND d.DMNED_PHASE_TRAITEMENT = 'E' AND d.DMNED_LIBELLE_DOCUMENT LIKE 'LISTE DES CHEQUES EMIS RATES DU %' AND g.GDRG_EXTENSION = 'docx' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS d INNER JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_EDITION WHERE d.DMNED_LIBELLE_SOURCE = 'Chèques émis perdus' AND d.DMNED_PHASE_TRAITEMENT = 'E' AND d.DMNED_LIBELLE_DOCUMENT LIKE 'LISTE DES CHEQUES EMIS RATES DU %' AND g.GDRG_EXTENSION = 'docx' => 1
 ---
 # 9. Supprimer le chèque perdu 2267002 (cmdSupprimer_Click :195-197).
 geste: Supprimer

@@ -17,7 +17,7 @@ internal sealed class LecteurRegistreDesPc : IRechercheEcran
     private const string Requete = """
         SELECT TOP (@plafond) d.Id, d.NumeroDemande, d.CreeLe, d.NomAgent, d.Etat, e.Parametre, COUNT(*) OVER () AS Total
         FROM rcs.Demande AS d
-        OUTER APPLY (SELECT TOP (1) CONVERT(nvarchar(max), x.DMNED_PARAMETRE_GENERATION) AS Parametre FROM v2.DEMANDE_EDITION AS x WHERE x.DMNED_ID_DMND = d.Id ORDER BY x.DMNED_ID_DMNED) AS e
+        OUTER APPLY (SELECT TOP (1) CONVERT(nvarchar(max), x.Parametres) AS Parametre FROM edi.Edition AS x WHERE x.IdDemande = d.Id ORDER BY x.Id) AS e
         WHERE d.CodeFonction = 'LISTEPC' AND /*filtres*/
         ORDER BY d.CreeLe DESC, d.Id DESC
         """;

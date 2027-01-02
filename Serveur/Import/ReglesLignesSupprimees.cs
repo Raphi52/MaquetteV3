@@ -74,6 +74,8 @@ public sealed class ReglesLignesSupprimees : IReglesImport
                 ("MSINSS_NUMERO_LIBERE", "EstNumeroLibere"), ("MSINSS_TYPE_NUM_MESURE_A_LIBERER", "TypeNumeroALiberer"), ("MSINSS_ANNEE_DE_LIBERATION", "AnneeLiberation"),
                 ("MSINSS_INFO_SUPPRESSION", "InformationSuppression"),
             ]),
+        // Lot 34 (01/01/2027) : une edition supprimee se restaure depuis l'ecran des documents produits.
+        Histo("DEMANDE_EDITION_SUPPRIMEE", "DMNES_ID_DMNES", Editions.Edition, "DMNED_", "DMNES_", "DMNES_DATE_SUPPRESSION", ["DMNED_ID_DMNED_REEDITEE"], [], "DMNES_AUTEUR_SUPPRESSION"),
         new("soc.LigneSupprimee", $"""
             SELECT AUDNCS_ID_AUDNCS AS IdV2, N'pcol.Audience' AS TableV3, AUDNCS_ID_AUDNC AS IdLigne, {Audience} AS Contenu,
                    AUDNCS_AUTEUR_SUPPRESSION AS SupprimeePar, AUDNCS_DATE_SUPPRESSION AS SupprimeeLe

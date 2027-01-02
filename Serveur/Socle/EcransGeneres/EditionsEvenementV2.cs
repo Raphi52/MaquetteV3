@@ -7,7 +7,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 
 /// <summary>
 /// LE CALCUL UNIQUE des EDITIONS d'un evenement de procedure d'une INSTANCE, comme RIG v2 le fait a la validation, puis leur mise
-/// dans la file des editions (v2.DEMANDE_EDITION). Plan « RIG v3 100 % fonctionnel », lot 7, 27/11/2026 ; REUNI au lot 20 du
+/// dans la file des editions (edi.Edition). Plan « RIG v3 100 % fonctionnel », lot 7, 27/11/2026 ; REUNI au lot 20 du
 /// plan-0b5d53ce (04/12/2026) avec EditionsEvenement.cs, qui calculait a part les editions des parties : un seul calcul ici, pour la
 /// signature des ordonnances (EcrivainOrdonnancesASigner), les injonctions de payer et le suivi IP (EditionsEvenement.CreerAsync), et
 /// les ecrans qui ne visent que les destinataires institutionnels (Convocations, Renvoyer, Mise au point des chambres, injonctions
@@ -313,7 +313,7 @@ internal static class EditionsEvenementV2
             ["LIBELLE_DOCUMENT"] = $"Code barre : {eve.Code} du {(eve.Date is { } j ? j.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "")}",
         };
         var calculees = Generer(x, p, Liste([], x.Parents), codeBarre.Impression, coffre: false, courriel: false, lotAmitel: null, forceLotAmitel: false);
-        foreach (var e in calculees) e.Colonnes["DMNED_CODE_CFECP"] = codeBarre.CodeCfecp;
+        foreach (var e in calculees) e.Colonnes["CodePieceCoffre"] = codeBarre.CodeCfecp;
         editions.AddRange(calculees);
     }
 
@@ -692,8 +692,8 @@ internal static class EditionsEvenementV2
         };
         edition.Parametres["LOT"] = edition.Lot ?? "";
         // Le code de depot du coffre et le modele de courriel du premier destinataire qui en porte (:3446-3456).
-        if (coffre && liste.FirstOrDefault(e => !string.IsNullOrEmpty(e.CodeDepotCoffre)) is { } depot) edition.Colonnes["DMNED_CODE_CFECP"] = depot.CodeDepotCoffre;
-        if (courriel && liste.FirstOrDefault(e => !string.IsNullOrEmpty(e.ModeleMail)) is { } modele) edition.Colonnes["DMNED_EMAIL_TYPE"] = modele.ModeleMail;
+        if (coffre && liste.FirstOrDefault(e => !string.IsNullOrEmpty(e.CodeDepotCoffre)) is { } depot) edition.Colonnes["CodePieceCoffre"] = depot.CodeDepotCoffre;
+        if (courriel && liste.FirstOrDefault(e => !string.IsNullOrEmpty(e.ModeleMail)) is { } modele) edition.Colonnes["TypeCourriel"] = modele.ModeleMail;
         if (string.IsNullOrEmpty(lotAmitel) || x.LotsActifs is null || !x.LotsActifs.Contains(lotAmitel)) return [edition];
         bool SansAdresseOuInterne(Destinataire d) => d.BoiteInterne || d.Adresse.Length == 0;
         var coches = liste.Where(e => e.ParDefaut == "1").ToList();
@@ -793,7 +793,7 @@ internal static class EditionsEvenementV2
     {
         if (e.Cible is not { NomCoffre.Length: > 0 } cible || !(e.Coffre || cible.CoffreOuvert)) return;
         e.Coffre = true;
-        if (e.Colonnes.GetValueOrDefault("DMNED_CODE_CFECP") is not string { Length: > 0 }) e.Colonnes["DMNED_CODE_CFECP"] = NatureCoffreParDefaut;
+        if (e.Colonnes.GetValueOrDefault("CodePieceCoffre") is not string { Length: > 0 }) e.Colonnes["CodePieceCoffre"] = NatureCoffreParDefaut;
     }
 
     private static void Ajouter(List<Destinataire> dans, IEnumerable<Destinataire> quoi)
@@ -891,26 +891,23 @@ internal static class EditionsEvenementV2
         GesteEnCours geste, string code, CancellationToken ct)
         => await ReglageAsync(geste, code, ct) is { } r ? (r.Parametres, r.CodeDocument, r.Impression) : null;
 
-    /// <summary>Le reglage <paramref name="code"/> ; une colonne que la base du greffe n'a pas (base de banc partielle) vaut vide.</summary>
+    /// <summary>Le reglage <paramref name="code"/>.</summary>
     private static async Task<Reglage?> ReglageAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
-        if (!col.Contains("PRMED_LISTE")) return null;
-        string C(string nom, string type) => col.Contains(nom) ? nom : $"CAST(NULL AS {type}) AS {nom}";
-        await using var r = await geste.LireAsync($"""
-            SELECT CAST(PRMED_LISTE AS nvarchar(max)) AS PRMED_LISTE, {C("PRMED_CODE_DOCUMENT", "varchar(20)")}, {C("PRMED_IMPRESSION", "bit")},
-                   {C("PRMED_LIBELLE", "varchar(255)")}, {C("PRMED_LOT_SUBSTITUTION", "varchar(50)")}, {C("PRMED_CODE_CFECP", "varchar(50)")},
-                   {C("PRMED_TRIBUNAL_DIGITAL_NATURE_DOC", "varchar(50)")}
-            FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @c
+        await using var r = await geste.LireAsync("""
+            SELECT Parametres, CodeDocument, EstImprime,
+                   Libelle, NomFileSubstitution, CodePieceCoffre,
+                   NatureTribunalDigital
+            FROM edi.ModeleEdition WHERE Code = @c
             """, ct, new SqlParameter("@c", code));
         if (!await r.ReadAsync(ct)) return null;
-        var liste = Parametres(FormeLigne.Texte(r, "PRMED_LISTE"));
+        var liste = Parametres(FormeLigne.Texte(r, "Parametres"));
         // La nature Tribunal digital du reglage (DemandeEdition.cs:714, :2598) quand sa liste n'en a pas : « AR » de JLRAR.
-        if (liste.Count > 0 && liste.GetValueOrDefault("TRIBUNAL_DIGITAL_NATURE_DOC", "").Length == 0 && FormeLigne.Texte(r, "PRMED_TRIBUNAL_DIGITAL_NATURE_DOC") is { Length: > 0 } nature)
+        if (liste.Count > 0 && liste.GetValueOrDefault("TRIBUNAL_DIGITAL_NATURE_DOC", "").Length == 0 && FormeLigne.Texte(r, "NatureTribunalDigital") is { Length: > 0 } nature)
             liste["TRIBUNAL_DIGITAL_NATURE_DOC"] = nature;
-        return new Reglage(liste, FormeLigne.Texte(r, "PRMED_CODE_DOCUMENT"), r["PRMED_IMPRESSION"] is true,
-                           FormeLigne.Texte(r, "PRMED_LIBELLE"), FormeLigne.Texte(r, "PRMED_LOT_SUBSTITUTION"),
-                           FormeLigne.Texte(r, "PRMED_CODE_CFECP") is { Length: > 0 } cfecp ? cfecp : null);
+        return new Reglage(liste, FormeLigne.Texte(r, "CodeDocument"), r["EstImprime"] is true,
+                           FormeLigne.Texte(r, "Libelle"), FormeLigne.Texte(r, "NomFileSubstitution"),
+                           FormeLigne.Texte(r, "CodePieceCoffre") is { Length: > 0 } cfecp ? cfecp : null);
     }
 
     private static readonly Regex Attribut = new("([A-Za-z_0-9]+)=\"([^\"]*)\"", RegexOptions.Compiled);
@@ -932,15 +929,18 @@ internal static class EditionsEvenementV2
         return p;
     }
 
-    /// <summary>Lot.GetListeLotActif (Edition\Lot.cs:84-86, « LOT_ACTIF = 1 ») ; null si la base n'a pas la table.</summary>
+    /// <summary>Lot.GetListeLotActif (Edition\Lot.cs:84-86, « LOT_ACTIF = 1 ») ; null si le greffe n'a aucun lot.</summary>
     private static async Task<HashSet<string>?> LotsActifsAsync(GesteEnCours geste, CancellationToken ct)
     {
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.LOT", ct);
-        if (!col.Contains("LOT_NOM")) return null;
         var lots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var r = await geste.LireAsync(col.Contains("LOT_ACTIF") ? "SELECT LOT_NOM FROM v2.LOT WHERE LOT_ACTIF = 1" : "SELECT LOT_NOM FROM v2.LOT", ct);
-        while (await r.ReadAsync(ct)) lots.Add(FormeLigne.Texte(r, "LOT_NOM"));
-        return lots;
+        var aucun = true;
+        await using var r = await geste.LireAsync("SELECT Nom, EstActive FROM edi.FileImpression WHERE Genre = N'Lot'", ct);
+        while (await r.ReadAsync(ct))
+        {
+            aucun = false;
+            if (r.GetBoolean(1)) lots.Add(FormeLigne.Texte(r, "Nom"));
+        }
+        return aucun ? null : lots;
     }
 
     /// <summary>La maquette « _LR » / « _LRAR » si elle existe (Maquette.GetMaquette, Maquette\Maquette.cs:118), sinon la maquette
@@ -1532,20 +1532,7 @@ internal static class EditionsEvenementV2
     /// <summary>Les champs de DEMANDE_EDITION de RIG v2 (DemandeEdition.ListeChamps) : les colonnes de la table dans RIG_DEV
     /// (sys.columns de SQL-DEV\DEV, lu le 27/11/2026). Un parametre dont le nom (getParametreCs) est l'un d'eux va sur sa colonne
     /// (SetChamp) ; les autres restent dans DMNED_PARAMETRE_GENERATION.</summary>
-    private static readonly HashSet<string> ChampsV2 = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "ID_DMNED", "CODE_ENTITE_SOURCE", "VALEUR_ID_SOURCE", "CODE_ENTITE_DESTINATAIRE", "VALEUR_ID_DESTINATAIRE", "NUM_DOCUMENT_EDITION",
-        "NUM_DOCUMENT_FLUX", "ID_DMND", "ID_DMNED_REEDITEE", "IMPRIMANTE", "TYPE_DESTINATAIRE", "MEDIA", "LOT", "ETAT_EMISSION", "TYPE_DOCUMENT",
-        "PHASE_TRAITEMENT", "NUM_GROUPE", "NUM_ORDRE_GROUPE", "UTILISATEUR", "DATE_PRE_EMISSION", "DATE_PRE_GENERATION", "NOMBRE_EXEMPLAIRE",
-        "DESIGNATION_DESTINATAIRE", "BLOC_ADRESSE_DESTINATAIRE", "ADRESSE_MAIL_DESTINATAIRE", "IMPRESSION", "PAPIER_TRAME", "TYPE_PAPIER",
-        "AGRAFAGE", "RECTO_VERSO", "TYPE_GENERATION", "PARAMETRE_GENERATION", "TRI_EDITION", "AFF_AVANT_IMPRESSION", "INTERLOCUTEUR",
-        "LIBELLE_DOCUMENT", "LIBELLE_ERREUR", "NB_TENTATIVES", "GROUPAGE_AUTOMATIQUE", "DATE_CREATION", "RESUME", "NUM_LRAR", "READ_ONLY",
-        "LES_NUMEROS", "PARAMETRAGE_COPIE_CONFORME", "CODE_MAQUETTE", "CODE_PROCESSUS", "BATCH_POST_EDITION", "ENVOI_PAR_MAIL", "EMAIL_TYPE",
-        "EMAIL_SUJET", "EMAIL_CORPS", "ID_EMAIL_ENVOYE", "ID_DSRCS", "HAS_NUMLRAR", "IS_NON_SUPPRESSIBLE", "HAS_NUMLR", "REFERENCE_DESTINATAIRE",
-        "LIBELLE_SOURCE", "MASQUER_COFFRE_FORT", "MAIL_ENVOYE_VALIDATION", "ENVOI_AU_COFFRE", "NOM_COFFRE_FORT", "CODE_CFECP", "OBSERVATION",
-        "ID_INFDS", "ID_LGEDT", "ID_DETD_X", "TRIBUNAL_DIGITAL_NATURE_DOC", "PLIEUSE_DATE_IMPRESSION", "PLIEUSE_DATE_AFFRANCHISSEMENT",
-        "PLIEUSE_DATE_REMISE", "NATURE_EDITION", "MODE_ENVOI",
-    };
+    private static readonly Dictionary<string, string?> ChampsV2 = Import.Editions.ColonnesDeLEdition();
 
     /// <summary>Les noms de parametre que RIG v2 renomme avant de les poser (getParametreCs, EvenementProcedure.cs:3546-3580).</summary>
     private static string NomCs(string parametre) => parametre switch
@@ -1561,7 +1548,7 @@ internal static class EditionsEvenementV2
     };
 
     /// <summary>
-    /// Ecrit <paramref name="e"/> dans la file (v2.DEMANDE_EDITION), rattachee a la demande <paramref name="idDemande"/> ; rend son id.
+    /// Ecrit <paramref name="e"/> dans la file (edi.Edition), rattachee a la demande <paramref name="idDemande"/> ; rend son id.
     /// L'ordre de RIG v2 : les valeurs de CreateDemandeEdition (DemandeEdition.cs:536-565), l'impression du reglage (:3420), chaque
     /// parametre sur sa colonne ou dans DMNED_PARAMETRE_GENERATION (:3422-3429), le courriel, le coffre, le libelle source
     /// (:3433-3475), puis ce que le geste pose apres (<see cref="Edition.Colonnes"/>). Les colonnes NOT NULL sans defaut dans la base
@@ -1576,54 +1563,55 @@ internal static class EditionsEvenementV2
         else if (e.Cible is not null) p["LISTE_ENTITE_DESTINATION"] = "";                       // decoupee, pas la 1re de sa source (:2768-2770)
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["DMNED_DATE_CREATION"] = geste.Maintenant, ["DMNED_TYPE_PAPIER"] = "NORMAL", ["DMNED_MEDIA"] = "IMPR", ["DMNED_ETAT_EMISSION"] = "N",
-            ["DMNED_PHASE_TRAITEMENT"] = "C", ["DMNED_UTILISATEUR"] = compte, ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)1, ["DMNED_IMPRESSION"] = true,
-            ["DMNED_PAPIER_TRAME"] = false, ["DMNED_AGRAFAGE"] = false, ["DMNED_RECTO_VERSO"] = false,
-            ["DMNED_TYPE_GENERATION"] = e.TypeGeneration ?? RelancesRsurv.TypeGeneration(p.GetValueOrDefault("TYPE_GENERATION", ""), ""),
-            ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_INTERLOCUTEUR"] = compte, ["DMNED_LIBELLE_DOCUMENT"] = e.Libelle,
-            ["DMNED_GROUPAGE_AUTOMATIQUE"] = true, ["DMNED_RESUME"] = false, ["DMNED_READ_ONLY"] = false, ["DMNED_ID_DMND"] = idDemande,
-            ["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = Vide(p.GetValueOrDefault("TRIBUNAL_DIGITAL_NATURE_DOC", "")),
-            ["DMNED_ENVOI_PAR_MAIL"] = false, ["DMNED_HAS_NUMLRAR"] = false, ["DMNED_IS_NON_SUPPRESSIBLE"] = false, ["DMNED_HAS_NUMLR"] = false,
-            ["DMNED_MASQUER_COFFRE_FORT"] = false, ["DMNED_ENVOI_AU_COFFRE"] = false,
+            ["CreeLe"] = geste.Maintenant, ["TypePapier"] = "NORMAL",
+            ["Etat"] = "C", ["CreePar"] = compte, ["NombreExemplaires"] = (short)1, ["EstImprimee"] = true,
+            ["EstAgrafee"] = false, ["EstRectoVerso"] = false,
+            ["TypeGeneration"] = e.TypeGeneration ?? RelancesRsurv.TypeGeneration(p.GetValueOrDefault("TYPE_GENERATION", ""), ""),
+            ["EstAfficheeAvantImpression"] = false, ["LibelleDocument"] = e.Libelle,
+            ["EstGroupeeAutomatiquement"] = true, ["EstResume"] = false, ["EstLectureSeule"] = false, ["IdDemande"] = idDemande,
+            ["NatureTribunalDigital"] = Vide(p.GetValueOrDefault("TRIBUNAL_DIGITAL_NATURE_DOC", "")),
+            ["EstEnvoyeeParCourriel"] = false, ["EstNonSupprimable"] = false,
+            ["EstEnvoyeeAuCoffre"] = false,
         };
-        valeurs["DMNED_IMPRESSION"] = e.Impression;
+        valeurs["EstImprimee"] = e.Impression;
         var types = await TypesColonnesAsync(geste, ct);
         var reste = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var (nom, valeur) in p)
         {
             if (nom is "PARAMETRE_GENERATION" or "ID_DMNED") continue;                          // la liste elle-meme, la cle (CorrigeParametre)
             var cs = NomCs(nom);
-            if (!ChampsV2.Contains(cs) || Champ(types.GetValueOrDefault("DMNED_" + cs), valeur) is not { } champ) { reste[cs] = valeur; continue; }
-            valeurs["DMNED_" + cs] = champ.Valeur;
+            if (ChampsV2.TryGetValue(cs, out var colonne) && colonne is null) continue;             // une colonne de RIG v2 que la V3 n'a pas reprise
+            if (colonne is null || Champ(types.GetValueOrDefault(colonne), valeur) is not { } champ) { reste[cs] = valeur; continue; }
+            valeurs[colonne] = champ.Valeur;
         }
-        if (e.LibelleImpose is { } libelle) valeurs["DMNED_LIBELLE_DOCUMENT"] = libelle;
-        if (valeurs.GetValueOrDefault("DMNED_ADRESSE_MAIL_DESTINATAIRE") is null && !string.IsNullOrEmpty(e.Courriel))
-            valeurs["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = e.Courriel;
-        if (e.Coffre) valeurs["DMNED_ENVOI_AU_COFFRE"] = true;
-        if (e.Courriels) valeurs["DMNED_ENVOI_PAR_MAIL"] = true;
+        if (e.LibelleImpose is { } libelle) valeurs["LibelleDocument"] = libelle;
+        if (valeurs.GetValueOrDefault("CourrielDestinataire") is null && !string.IsNullOrEmpty(e.Courriel))
+            valeurs["CourrielDestinataire"] = e.Courriel;
+        if (e.Coffre) valeurs["EstEnvoyeeAuCoffre"] = true;
+        if (e.Courriels) valeurs["EstEnvoyeeParCourriel"] = true;
         // Une edition decoupee par le lot Amitel (GenereDemandeEdition, :3484-3492) : son destinataire (DecouperDemandeEditionParDestinataire,
         // DemandeEdition.cs:2747-2760).
         if (e.Cible is { } cible)
         {
-            valeurs["DMNED_CODE_ENTITE_DESTINATAIRE"] = Vide(cible.Code);
-            valeurs["DMNED_VALEUR_ID_DESTINATAIRE"] = Vide(cible.Valeur);
-            valeurs["DMNED_DESIGNATION_DESTINATAIRE"] = cible.EstDocumentInterne ? DocumentInterne : cible.Libelle;
-            valeurs["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
-            valeurs["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = Vide(cible.Adresse);
-            valeurs["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = Vide(cible.Email);
-            valeurs["DMNED_NOM_COFFRE_FORT"] = Vide(cible.NomCoffre);
-            valeurs["DMNED_REFERENCE_DESTINATAIRE"] = cible.Reference;                          // DemandeEdition.cs:3300
+            valeurs["EntiteDestinataire"] = Vide(cible.Code);
+            valeurs["ValeurDestinataire"] = Vide(cible.Valeur);
+            valeurs["NomDestinataire"] = cible.EstDocumentInterne ? DocumentInterne : cible.Libelle;
+            valeurs["TypeDestinataire"] = "ENTITE";
+            valeurs["BlocAdresse"] = Vide(cible.Adresse);
+            valeurs["CourrielDestinataire"] = Vide(cible.Email);
+            valeurs["NomCoffre"] = Vide(cible.NomCoffre);
+            valeurs["ReferenceDestinataire"] = cible.Reference; // DemandeEdition.cs:3300
         }
-        valeurs["DMNED_MODE_ENVOI"] = await ModeEnvoiAsync(geste, e.Impression, p.GetValueOrDefault("MODE_ENVOI"), e.Coffre, e.Courriels, ct);
-        if (e.LibelleSource is { } source) valeurs["DMNED_LIBELLE_SOURCE"] = source;
-        valeurs["DMNED_PARAMETRE_GENERATION"] = new XElement("PARAMETRES", reste.Select(kv => new XAttribute(kv.Key, kv.Value)))
+        valeurs["ModeEnvoi"] = await ModeEnvoiAsync(geste, e.Impression, p.GetValueOrDefault("MODE_ENVOI"), e.Coffre, e.Courriels, ct);
+        if (e.LibelleSource is { } source) valeurs["LibelleSource"] = source;
+        valeurs["Parametres"] = new XElement("PARAMETRES", reste.Select(kv => new XAttribute(kv.Key, kv.Value)))
             .ToString(SaveOptions.DisableFormatting);
-        foreach (var (colonne, valeur) in e.Colonnes) valeurs[colonne] = valeur;
+        foreach (var (posee, valeur) in e.Colonnes) valeurs[posee] = valeur;
         EditionsV2.VerrouillerFacture(valeurs);
-        var id = await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+        var id = await geste.InsererAsync("edi.Edition", "Id",
             valeurs.Where(v => types.ContainsKey(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
-        return new Depot(id, valeurs["DMNED_ENVOI_AU_COFFRE"] is true, valeurs["DMNED_IMPRESSION"] is true,
-                         valeurs.GetValueOrDefault("DMNED_CODE_CFECP"));
+        return new Depot(id, valeurs["EstEnvoyeeAuCoffre"] is true, valeurs["EstImprimee"] is true,
+                         valeurs.GetValueOrDefault("CodePieceCoffre"));
     }
 
     /// <summary>La demande ecrite : son id, et les valeurs finales que la citation recopie sur le KBIS (OPE_CITATIONS.cs:448-452).</summary>
@@ -1656,13 +1644,13 @@ internal static class EditionsEvenementV2
         }
     }
 
-    /// <summary>Les colonnes de v2.DEMANDE_EDITION dans la base du greffe, avec leur type SQL.</summary>
+    /// <summary>Les colonnes de edi.Edition dans la base du greffe, avec leur type SQL.</summary>
     private static async Task<Dictionary<string, string>> TypesColonnesAsync(GesteEnCours geste, CancellationToken ct)
     {
         var types = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         await using var r = await geste.LireAsync("""
             SELECT c.name, t.name AS Type FROM sys.columns AS c JOIN sys.types AS t ON t.user_type_id = c.user_type_id
-            WHERE c.object_id = OBJECT_ID(N'v2.DEMANDE_EDITION')
+            WHERE c.object_id = OBJECT_ID(N'edi.Edition')
             """, ct);
         while (await r.ReadAsync(ct)) types[r.GetString(0)] = r.GetString(1);
         return types;
@@ -1684,7 +1672,7 @@ internal static class EditionsEvenementV2
                 new XAttribute("KEY_DESTINATAIRE", e.Cle))))
             .ToString(SaveOptions.DisableFormatting);
     /// <summary>
-    /// Ecrit une edition DECOUPEE (<see cref="Edition.Cible"/> : une ligne v2.DEMANDE_EDITION par destinataire, comme RIG_DEV la montre
+    /// Ecrit une edition DECOUPEE (<see cref="Edition.Cible"/> : une ligne edi.Edition par destinataire, comme RIG_DEV la montre
     /// pour la signature d'une ordonnance -- DEMANDE_EDITION 4436486 a 4436493, demande D2627700031 -- et pour les injonctions de payer --
     /// 4450095 a 4450104, demande 7077894), rattachee a la demande <paramref name="idDemande"/> ; rend son id. Les colonnes : celles de
     /// DecouperDemandeEditionParDestinataire (Edition\DemandeEdition.cs:2747-2760 : destinataire, designation, « Document interne » pour
@@ -1698,53 +1686,53 @@ internal static class EditionsEvenementV2
     internal static async Task<int> EcrireParDestinataireAsync(GesteEnCours geste, int idDemande, string? numeroDemande, string lesNumeros,
                                                                Edition e, CancellationToken ct)
     {
-        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnes = await RelancesRsurv.ColonnesAsync(geste, "edi.Edition", ct);
         var d = e.Cible ?? new Destinataire { ParDefaut = "1" };
         string L(string nom) => e.Parametres.GetValueOrDefault(nom, "");
         static string? Nul(string s) => s.Length == 0 ? null : s;
         var ligne = RelancesRsurv.ValeursEdition(geste, idDemande);
-        ligne["DMNED_LIBELLE_DOCUMENT"] = e.Libelle;
-        ligne["DMNED_CODE_ENTITE_SOURCE"] = Nul(L("CODE_ENTITE_SOURCE"));
-        ligne["DMNED_VALEUR_ID_SOURCE"] = Nul(L("VALEUR_ENTITE_SOURCE"));
-        ligne["DMNED_CODE_ENTITE_DESTINATAIRE"] = Nul(d.Code);
-        ligne["DMNED_VALEUR_ID_DESTINATAIRE"] = Nul(d.Valeur);
-        ligne["DMNED_TYPE_DESTINATAIRE"] = "ENTITE";
-        ligne["DMNED_DESIGNATION_DESTINATAIRE"] = d.EstDocumentInterne ? DocumentInterne : d.Libelle;
-        ligne["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = Nul(d.Adresse);
-        ligne["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = Nul(d.Email);
-        ligne["DMNED_NOM_COFFRE_FORT"] = Nul(d.NomCoffre);
-        ligne["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference;                                      // DemandeEdition.cs:3300
-        ligne["DMNED_ENVOI_AU_COFFRE"] = e.Coffre;
-        ligne["DMNED_ENVOI_PAR_MAIL"] = e.Courriels;
+        ligne["LibelleDocument"] = e.Libelle;
+        ligne["EntiteSource"] = Nul(L("CODE_ENTITE_SOURCE"));
+        ligne["ValeurSource"] = Nul(L("VALEUR_ENTITE_SOURCE"));
+        ligne["EntiteDestinataire"] = Nul(d.Code);
+        ligne["ValeurDestinataire"] = Nul(d.Valeur);
+        ligne["TypeDestinataire"] = "ENTITE";
+        ligne["NomDestinataire"] = d.EstDocumentInterne ? DocumentInterne : d.Libelle;
+        ligne["BlocAdresse"] = Nul(d.Adresse);
+        ligne["CourrielDestinataire"] = Nul(d.Email);
+        ligne["NomCoffre"] = Nul(d.NomCoffre);
+        ligne["ReferenceDestinataire"] = d.Reference; // DemandeEdition.cs:3300
+        ligne["EstEnvoyeeAuCoffre"] = e.Coffre;
+        ligne["EstEnvoyeeParCourriel"] = e.Courriels;
         // Le sujet et le corps du modele du greffe, comme le tableau des editions les pose (TreeviewDestinataire.ModeleEmail) ; rien ne part ici. Lot 38 du plan-9ec7f16d.
-        if (e.Courriels && e.Colonnes.GetValueOrDefault("DMNED_EMAIL_TYPE") is string { Length: > 0 } typeModele && (await EditionsV2.ColonnesAsync(geste, "v2.EMAIL_MODEL", ct)) is var modeles && modeles.Contains("EMAILMOD_SUJET") && modeles.Contains("EMAILMOD_CORPS"))
+        if (e.Courriels && e.Colonnes.GetValueOrDefault("TypeCourriel") is string { Length: > 0 } typeModele && (await EditionsV2.ColonnesAsync(geste, "v2.EMAIL_MODEL", ct)) is var modeles && modeles.Contains("EMAILMOD_SUJET") && modeles.Contains("EMAILMOD_CORPS"))
             await using (var r = await geste.LireAsync("SELECT TOP (1) EMAILMOD_SUJET, CONVERT(varchar(max), EMAILMOD_CORPS) AS Corps FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @t", ct, new SqlParameter("@t", typeModele)))
-                if (await r.ReadAsync(ct)) (ligne["DMNED_EMAIL_SUJET"], ligne["DMNED_EMAIL_CORPS"]) = (Nul(FormeLigne.Texte(r, "EMAILMOD_SUJET")), Nul(FormeLigne.Texte(r, "Corps")));
-        ligne["DMNED_LOT"] = e.Lot;
-        ligne["DMNED_TYPE_PAPIER"] = L("TYPE_PAPIER") is { Length: > 0 } tp ? tp : "NORMAL";
-        ligne["DMNED_TYPE_GENERATION"] = e.TypeGeneration ?? RelancesRsurv.TypeGeneration(L("TYPE_GENERATION"), "");
-        ligne["DMNED_CODE_MAQUETTE"] = Nul(L("CODE_MAQUETTE"));
-        ligne["DMNED_CODE_PROCESSUS"] = Nul(L("CODE_PROCESSUS"));
-        ligne["DMNED_TYPE_DOCUMENT"] = e.TypeDocument;
-        ligne["DMNED_NOMBRE_EXEMPLAIRE"] = int.TryParse(L("NOMBRE_EXEMPLAIRES"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 1;
-        ligne["DMNED_RECTO_VERSO"] = L("RECTO_VERSO") == "1";
-        ligne["DMNED_IMPRESSION"] = e.Impression;
-        ligne["DMNED_AFF_AVANT_IMPRESSION"] = L("AFFICHER_AVANT_IMPRESSION") == "1";
-        ligne["DMNED_GROUPAGE_AUTOMATIQUE"] = L("GROUPAGE_AUTOMATIQUE") == "1";
-        ligne["DMNED_READ_ONLY"] = L("READ_ONLY") == "1";
-        ligne["DMNED_IS_NON_SUPPRESSIBLE"] = L("NON_SUPPRESSIBLE") == "1";
-        ligne["DMNED_LIBELLE_SOURCE"] = e.LibelleSource;
-        ligne["DMNED_LES_NUMEROS"] = lesNumeros;
-        ligne["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = Nul(L("TRIBUNAL_DIGITAL_NATURE_DOC"));       // « AR » de l'imprime JLRAR (RIG_DEV 4428233)
-        if (e.OrdreGroupe is { } ordre) ligne["DMNED_NUM_ORDRE_GROUPE"] = ordre;
+                if (await r.ReadAsync(ct)) (ligne["SujetCourriel"], ligne["CorpsCourriel"]) = (Nul(FormeLigne.Texte(r, "EMAILMOD_SUJET")), Nul(FormeLigne.Texte(r, "Corps")));
+        ligne["NomFile"] = e.Lot;
+        ligne["TypePapier"] = L("TYPE_PAPIER") is { Length: > 0 } tp ? tp : "NORMAL";
+        ligne["TypeGeneration"] = e.TypeGeneration ?? RelancesRsurv.TypeGeneration(L("TYPE_GENERATION"), "");
+        ligne["CodeMaquette"] = Nul(L("CODE_MAQUETTE"));
+        ligne["CodeProcessus"] = Nul(L("CODE_PROCESSUS"));
+        ligne["TypeDocument"] = e.TypeDocument;
+        ligne["NombreExemplaires"] = int.TryParse(L("NOMBRE_EXEMPLAIRES"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 1;
+        ligne["EstRectoVerso"] = L("RECTO_VERSO") == "1";
+        ligne["EstImprimee"] = e.Impression;
+        ligne["EstAfficheeAvantImpression"] = L("AFFICHER_AVANT_IMPRESSION") == "1";
+        ligne["EstGroupeeAutomatiquement"] = L("GROUPAGE_AUTOMATIQUE") == "1";
+        ligne["EstLectureSeule"] = L("READ_ONLY") == "1";
+        ligne["EstNonSupprimable"] = L("NON_SUPPRESSIBLE") == "1";
+        ligne["LibelleSource"] = e.LibelleSource;
+        ligne["Numeros"] = lesNumeros;
+        ligne["NatureTribunalDigital"] = Nul(L("TRIBUNAL_DIGITAL_NATURE_DOC")); // « AR » de l'imprime JLRAR (RIG_DEV 4428233)
+        if (e.OrdreGroupe is { } ordre) ligne["OrdreGroupe"] = ordre;
         var mode = e.Parametres.TryGetValue("MODE_ENVOI", out var m) && m.Length > 0 && m != "EMISSION_SIMPLE" ? m : null;
-        ligne["DMNED_PARAMETRE_GENERATION"] =
+        ligne["Parametres"] =
             $"<PARAMETRES HAS_OBSERVATION=\"{(L("HAS_OBSERVATION") is { Length: > 0 } ho ? ho : "0")}\"{(mode is null ? "" : $" MODE_ENVOI=\"{mode}\"")}"
             + $"{(numeroDemande is { Length: > 0 } nd ? $" NUM_DEMANDE=\"{nd}\"" : "")} />";
-        if (await ModeEnvoiAsync(geste, e.Impression, mode, e.Coffre, e.Courriels, ct) is { } masque) ligne["DMNED_MODE_ENVOI"] = masque;
+        if (await ModeEnvoiAsync(geste, e.Impression, mode, e.Coffre, e.Courriels, ct) is { } masque) ligne["ModeEnvoi"] = masque;
         foreach (var (colonne, valeur) in e.Colonnes) ligne[colonne] = valeur;
         EditionsV2.VerrouillerFacture(ligne);
-        return await geste.InsererAsync("v2.DEMANDE_EDITION", "DMNED_ID_DMNED",
+        return await geste.InsererAsync("edi.Edition", "Id",
             ligne.Where(c => colonnes.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
     }
 

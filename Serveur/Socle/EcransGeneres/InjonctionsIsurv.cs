@@ -62,7 +62,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     (CreateDiligenceRcsParametreInjonction, DiligenceRcsParametre.cs:31-45), relance numero suivant, auteur « 4 », intervenant
 ///     « 1 », du jour, type IDCA / IDBE (NatureDiligence.CodeTypeRelance, NatureDiligence.cs:18-23), portant l'instance ; etat
 ///     relance = 2 x le nombre de relances ; pour SDCA, l'etat DCA de l'exercice = cet etat deux fois (« 44 ») ;
-///   - v2.DEMANDE_EDITION : l'ordonnance, si le type de decision a un parametre d'edition present dans la base (_GenererEditions,
+///   - edi.Edition : l'ordonnance, si le type de decision a un parametre d'edition present dans la base (_GenererEditions,
 ///     :405-447 ; RelancesRsurv.EditionAsync, entite DECI_JUDICIAIRE, numero source de la decision) ;
 ///   - la demande du lot « ISURV », « Injonctions du groupe <groupe> - n occurence(s) » (:651-652), validee.
 /// Deux exercices d'une meme diligence : la V3 relit ses relances avant chaque injonction (numero et etat suivants).

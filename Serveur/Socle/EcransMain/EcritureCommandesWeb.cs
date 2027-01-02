@@ -41,7 +41,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     et le numéro DMD de la demande : CreationV2.CreerDemandeAsync, comme le moteur de RIG v2.
 /// Types des colonnes : Documentation\scripts\1824-creer-commande-web.sql:47-52 (CMDWB_ID_DMND :27).
 /// L'ÉDITION DE LA VALIDATION (lot 19 du plan « RIG v3 complet », 28/11/2026) : ses documents sont POSÉS DANS LA FILE DES ÉDITIONS
-/// (v2.DEMANDE_EDITION, phase C), que le service d'édition de RIG v2 relit (décision des lots 1 et 3 du plan) -- comme NéoRIG
+/// (edi.Edition, phase C), que le service d'édition de RIG v2 relit (décision des lots 1 et 3 du plan) -- comme NéoRIG
 /// (TraiterCommandeWebService.cs:15-35, :160-170 ; EditionValidationDemandeEditionV2.cs:277-315, :509-660) :
 ///   - les documents viennent du CHOIX de l'agent (RoutesTraitementCommandesWeb.ChampTypes, ChampQuantite, ChampCertificats) et sont
 ///     composés comme DocumentsValidation.Pour (DocumentsValidation.cs:240-280) : l'état d'endettement (LOT2_ETAT_END_RSM, les types
@@ -277,7 +277,7 @@ public static partial class EcritureCommandesWeb
         if (avecChoix && await AppliquerPiecesAsync(geste, greffe, lu, commun, ct) is { } anomalie)
             return IssueGeste.Refuser(anomalie);
 
-        var operateur = await OperateurAsync(geste, ct);
+        var operateur = await DemandesRcs.CompteAsync(geste, ct);
         var ecrites = await geste.EcrireAsync("""
             UPDATE edi.CommandeWeb
             SET Etat = 'V', Motif = NULL, TraiteeLe = @maintenant, IdCompte = @compte,
@@ -445,7 +445,7 @@ public static partial class EcritureCommandesWeb
         // Saisie au guichet exclue plus haut : sans flux, pas de destinataire (EditionValidationDemandeEditionV2.cs:521-525).
         if (v.Flux is null) return ([], "aucun flux reçu");
         if (v.Entreprise is not { } entreprise) return ([], "l'entreprise du dossier rattaché est introuvable");
-        await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ct, new SqlParameter("@d", v.Demande)))
+        await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM edi.Edition WHERE IdDemande = @d", ct, new SqlParameter("@d", v.Demande)))
             if (await r.ReadAsync(ct)) return ([], "ses documents ont déjà été édités");
 
         ParametreEtat? parametre = null;
@@ -496,7 +496,7 @@ public static partial class EcritureCommandesWeb
         foreach (var certificat in certificats)
         {
             var champs = Sortir(certificat.Maquette);
-            champs["DMNED_AFF_AVANT_IMPRESSION"] = certificat.Certificat!.Vue.AvantImpression;
+            champs["EstAfficheeAvantImpression"] = certificat.Certificat!.Vue.AvantImpression;
             await Lot1Async(geste, v, destinataire, idDestinataire, certificat.Maquette, libelles[certificat.Maquette], certificat.Exemplaires,
                             sceau!, "SECURISE", ++rang, rectoVerso, imprimante, champs, ct);
             editees.Add(libelles[certificat.Maquette]);
@@ -513,9 +513,9 @@ public static partial class EcritureCommandesWeb
                 Entete(v, destinataire, document.Exemplaires, f.RectoVerso, f.Papier,
                     $"<PARAMETRES HAS_OBSERVATION=\"0\" NUM_DEMANDE=\"{v.NumeroDemande}\" />", new(Sortir(document.Maquette))
                     {
-                        ["DMNED_CODE_MAQUETTE"] = document.Maquette, ["DMNED_CODE_PROCESSUS"] = f.Processus,
-                        ["DMNED_LIBELLE_SOURCE"] = v.NumeroDemande, ["DMNED_LES_NUMEROS"] = f.Numero ?? v.Gestion,
-                        ["DMNED_AFF_AVANT_IMPRESSION"] = piece.Vue.AvantImpression,
+                        ["CodeMaquette"] = document.Maquette, ["CodeProcessus"] = f.Processus,
+                        ["LibelleSource"] = v.NumeroDemande, ["Numeros"] = f.Numero ?? v.Gestion,
+                        ["EstAfficheeAvantImpression"] = piece.Vue.AvantImpression,
                     }));
             editees.Add(piece.Vue.Libelle);
         }
@@ -538,10 +538,10 @@ public static partial class EcritureCommandesWeb
                 "CMD_ETAT_END", EditionsV2.Texte(commande), sortie.File, imprimante, ct, Entete(v, destinataire, etat.Exemplaires, parametre.RectoVerso,
                     parametre.TypePapier, $"<PARAMETRES HAS_OBSERVATION=\"0\" NUM_DEMANDE=\"{v.NumeroDemande}\" />", new(Sortir(MaquetteEtatEndettement))
                     {
-                        ["DMNED_CODE_MAQUETTE"] = parametre.Maquette, ["DMNED_CODE_PROCESSUS"] = parametre.Processus,
+                        ["CodeMaquette"] = parametre.Maquette, ["CodeProcessus"] = parametre.Processus,
                         // Le débiteur à l'adresse retenue nomme la source, sinon le dossier (EditionEtatEndettementRequi.cs:113-119).
-                        ["DMNED_LIBELLE_SOURCE"] = debiteur.Id is null ? v.Designation : debiteur.Nom ?? "",
-                        ["DMNED_LES_NUMEROS"] = v.Siren.Length > 0 ? v.Siren : null,
+                        ["LibelleSource"] = debiteur.Id is null ? v.Designation : debiteur.Nom ?? "",
+                        ["Numeros"] = v.Siren.Length > 0 ? v.Siren : null,
                     }));
             editees.Add(LibelleEtat);
         }
@@ -556,7 +556,7 @@ public static partial class EcritureCommandesWeb
     {
         var attendues = pieces.Select(p => (p.Maquette, p.Exemplaires)).ToList();
         await using var lignes = await geste.LireAsync("""
-            SELECT DMNED_CODE_MAQUETTE, DMNED_NOMBRE_EXEMPLAIRE FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND=@demande
+            SELECT CodeMaquette AS CodeMaquette, NombreExemplaires AS NombreExemplaires FROM edi.Edition WHERE IdDemande=@demande
             """, ct, new SqlParameter("@demande", demande));
         while (await lignes.ReadAsync(ct))
             if (lignes.IsDBNull(0) || lignes.IsDBNull(1) ||
@@ -598,11 +598,11 @@ public static partial class EcritureCommandesWeb
         var ligne = await LignesEditionV2.AjouterAsync(geste, v.Demande, maquette, (short)numOrdre, imprimante, sceau.Trim(), ct, (short)exemplaires, bac,
                                                        rectoVerso, idDestinataire, v.Operateur);
         await EditionsV2.DemandeEditionAsync(geste, v.Demande, EditionsV2.SansParametre(libelle, "RIG_LOT_UN"), libelle, v.Dossier is null ? null : "DOSSIER_RCS",
-            v.Dossier is { } dossier ? EditionsV2.Texte(dossier) : null, sortie.GetValueOrDefault("DMNED_LOT") as string, imprimante, ct, Entete(v, destinataire, exemplaires, rectoVerso, bac,
+            v.Dossier is { } dossier ? EditionsV2.Texte(dossier) : null, sortie.GetValueOrDefault("NomFile") as string, imprimante, ct, Entete(v, destinataire, exemplaires, rectoVerso, bac,
                 $"<PARAMETRES GARDER_EDITION_LOT1=\"1\" NUM_DEMANDE=\"{v.NumeroDemande}\" />", new(sortie, StringComparer.OrdinalIgnoreCase)
                 {
-                    ["DMNED_CODE_MAQUETTE"] = maquette, ["DMNED_CODE_PROCESSUS"] = "REQUI", ["DMNED_ID_LGEDT"] = ligne,
-                    ["DMNED_LIBELLE_SOURCE"] = v.NumeroDemande, ["DMNED_LES_NUMEROS"] = v.Dossier is null ? null : v.Gestion,
+                    ["CodeMaquette"] = maquette, ["CodeProcessus"] = "REQUI", ["IdLigneEdition"] = ligne,
+                    ["LibelleSource"] = v.NumeroDemande, ["Numeros"] = v.Dossier is null ? null : v.Gestion,
                 }));
     }
 
@@ -614,10 +614,10 @@ public static partial class EcritureCommandesWeb
     {
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["DMNED_TYPE_PAPIER"] = papier, ["DMNED_TYPE_DESTINATAIRE"] = "LIBRE", ["DMNED_NOMBRE_EXEMPLAIRE"] = (short)exemplaires,
-            ["DMNED_RECTO_VERSO"] = rectoVerso, ["DMNED_PARAMETRE_GENERATION"] = parametres,
-            ["DMNED_DESIGNATION_DESTINATAIRE"] = destinataire.Nom, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = destinataire.Bloc,
-            ["DMNED_NB_TENTATIVES"] = 0, ["DMNED_MODE_ENVOI"] = 8,
+            ["TypePapier"] = papier, ["TypeDestinataire"] = "LIBRE", ["NombreExemplaires"] = (short)exemplaires,
+            ["EstRectoVerso"] = rectoVerso, ["Parametres"] = parametres,
+            ["NomDestinataire"] = destinataire.Nom, ["BlocAdresse"] = destinataire.Bloc,
+            ["ModeEnvoi"] = 8,
         };
         foreach (var (colonne, valeur) in propres) valeurs[colonne] = valeur;
         return valeurs;
@@ -637,37 +637,34 @@ public static partial class EcritureCommandesWeb
     private static async Task<int> DestinataireAsync(GesteEnCours geste, (string Nom, string Bloc, string? CodePostal, string? Localite) d,
                                                      CancellationToken ct)
     {
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct);
+        var presentes = await EditionsV2.ColonnesAsync(geste, "edi.DestinataireEdition", ct);
         var valeurs = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
-            ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_DATE_EN_TETE"] = geste.Maintenant, ["INFDS_NOM_DESTINATAIRE"] = d.Nom,
-            ["INFDS_FORMAT_NON_STRUCTURE"] = true, ["INFDS_BLOC_ADRESSE"] = d.Bloc, ["INFDS_CODE_POSTAL"] = d.CodePostal,
-            ["INFDS_LOCALITE_POSTALE"] = d.Localite, ["INFDS_CLIENT"] = false,
+            ["Transmission"] = "IMP", ["DateEnTete"] = geste.Maintenant, ["Nom"] = d.Nom,
+            ["EstAdresseLibre"] = true, ["BlocAdresse"] = d.Bloc, ["CodePostal"] = d.CodePostal,
+            ["Localite"] = d.Localite, ["EstClient"] = false,
             // Les DEFAULT de RIG_DEV (INFO_DESTINATAIRE, lu le 28/11/2026), que la base V3 ne recopie pas.
-            ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false,
+            ["EstPret"] = false, ["EstTransmis"] = false,
         };
         // INFDS_TRANSMISSION fait la ligne : toujours écrite (une table qui ne l'a pas lève, rien d'écrit).
-        return await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS",
-            valeurs.Where(x => x.Key == "INFDS_TRANSMISSION" || presentes.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value), ct);
+        return await geste.InsererAsync("edi.DestinataireEdition", "Id",
+            valeurs.Where(x => x.Key == "Transmission" || presentes.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value), ct);
     }
 
-    /// <summary>Le paramètre d'édition de l'état (PARAMETRE_EDITION LOT2_ETAT_END_RSM) ; null s'il n'existe pas.</summary>
+    /// <summary>Le paramètre d'édition de l'état (edi.ModeleEdition LOT2_ETAT_END_RSM) ; null s'il n'existe pas.</summary>
     internal sealed record ParametreEtat(string TypeGeneration, string Maquette, string? Processus, string TypePapier, bool RectoVerso);
 
     internal static async Task<ParametreEtat?> ParametreEtatAsync(GesteEnCours geste, CancellationToken ct, string code = MaquetteEtatEndettement)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
-        if (!colonnes.Contains("PRMED_CODE")) return null;
-        string C(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
-        await using var r = await geste.LireAsync($"""
-            SELECT {C("PRMED_TYPE_GENERATION")}, {C("PRMED_CODE_MAQUETTE")}, {C("PRMED_CODE_PROCESSUS")}, {C("PRMED_TYPE_PAPIER")}, {C("PRMED_RECTO_VERSO")}
-            FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code
+        await using var r = await geste.LireAsync("""
+            SELECT TypeGeneration, CodeMaquette, CodeProcessus, TypePapier, EstRectoVerso
+            FROM edi.ModeleEdition WHERE Code = @code
             """, ct, new SqlParameter("@code", code));
         if (!await r.ReadAsync(ct)) return null;
         string Ou(string colonne, string defaut) => FormeLigne.Texte(r, colonne).Trim() is { Length: > 0 } t ? t : defaut;
-        return new ParametreEtat(Ou("PRMED_TYPE_GENERATION", GenerationEtat), Ou("PRMED_CODE_MAQUETTE", code),
-                                 FormeLigne.Texte(r, "PRMED_CODE_PROCESSUS").Trim() is { Length: > 0 } pr ? pr : null, Ou("PRMED_TYPE_PAPIER", "SECURISE"),
-                                 r["PRMED_RECTO_VERSO"] is bool rv && rv);
+        return new ParametreEtat(Ou("TypeGeneration", GenerationEtat), Ou("CodeMaquette", code),
+                                 FormeLigne.Texte(r, "CodeProcessus").Trim() is { Length: > 0 } pr ? pr : null, Ou("TypePapier", "SECURISE"),
+                                 r["EstRectoVerso"] is bool rv && rv);
     }
 
     /// <summary>Un réglage du greffe (soc.Reglage, le PARAMETRAGE de RIG v2 repris : SOC-003_reglages.sql) ; null s'il n'existe pas.</summary>
@@ -708,13 +705,5 @@ public static partial class EcritureCommandesWeb
             "MAN" => $"Guichet — saisie du {date}",
             _ => $"Infogreffe - N° {sansPrefixe} du {date}",
         };
-    }
-
-    /// <summary>L'opérateur dans les tables de RIG v2 : l'utilisateur V2 du compte (soc.Compte.IdV2), vide s'il n'en a pas.</summary>
-    internal static async Task<int?> OperateurAsync(GesteEnCours geste, CancellationToken ct)
-    {
-        await using var r = await geste.LireAsync("SELECT IdV2 FROM soc.Compte WHERE CompteWindows = @c", ct,
-                                                  new SqlParameter("@c", geste.Agent.CompteWindows));
-        return await r.ReadAsync(ct) && r["IdV2"] is int v ? v : null;
     }
 }

@@ -204,7 +204,7 @@ public static class InterdictionsEchues
                     var demande = await MessagesExtelia.DemandeAsync(geste, "XEX", m.Gestion, NomDemande, "AUT", ct, etat: "V");
                     await geste.EcrireAsync(DemandesRcs.Lier("IdDossier", "@dossier", "@d"), ct, new SqlParameter("@dossier", m.Dossier), new SqlParameter("@d", demande.Id));
                     var ligne = await LignesEditionV2.AjouterAsync(geste, demande.Id, "KBISXML_1_PDF", 1, "Brouillon", "sceau-et-signature", ct, bac: "SB", rectoVerso: true);
-                    await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_EST_PDF = 1 WHERE LGEDT_ID_LGEDT = @l", ct, new SqlParameter("@l", ligne));
+                    await geste.EcrireAsync("UPDATE edi.LigneEdition SET EstPdf = 1 WHERE Id = @l", ct, new SqlParameter("@l", ligne));
                     // _RenvoyerAExtelia : MiseAjourKBisXml(demande, forcer) -- le Kbis du dossier est refait et repart.
                     var (_, refus) = await MessagesBatchV2.EnfilerKbisAsync(geste, m.Dossier, ct, demande.Numero, forcer: true);
                     if (refus is not null) throw new InvalidOperationException(refus);

@@ -140,15 +140,15 @@ internal static partial class DepotsPcV2
     internal static async Task ClasserEditionsAsync(GesteEnCours geste, DepotEcrit depot, int? certificat, CancellationToken ct)
     {
         await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_ORDRE_GROUPE = n.Rang, DMNED_GROUPAGE_AUTOMATIQUE = 1
-            FROM (SELECT DMNED_ID_DMNED, ROW_NUMBER() OVER (ORDER BY CASE DMNED_CODE_ENTITE_SOURCE WHEN 'EVT_PROC' THEN 0 WHEN 'DEPOT_PC' THEN 1 ELSE 2 END, DMNED_ID_DMNED) AS Rang FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d) AS n
-            WHERE n.DMNED_ID_DMNED = v2.DEMANDE_EDITION.DMNED_ID_DMNED
+            UPDATE edi.Edition SET OrdreGroupe = n.Rang, EstGroupeeAutomatiquement = 1
+            FROM (SELECT Id, ROW_NUMBER() OVER (ORDER BY CASE EntiteSource WHEN 'EVT_PROC' THEN 0 WHEN 'DEPOT_PC' THEN 1 ELSE 2 END, Id) AS Rang FROM edi.Edition WHERE IdDemande = @d) AS n
+            WHERE n.Id = edi.Edition.Id
             """, ct, new SqlParameter("@d", depot.IdDemande));
         if (certificat is { } c)
-            await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0, DMNED_ENVOI_AU_COFFRE = 0 WHERE DMNED_ID_DMNED = @e", ct, new SqlParameter("@e", c));
+            await geste.EcrireAsync("UPDATE edi.Edition SET EstImprimee = 0, EstEnvoyeeAuCoffre = 0 WHERE Id = @e", ct, new SqlParameter("@e", c));
         await geste.EcrireAsync("""
             INSERT INTO rcs.DemandeObjet (IdDemande, Nature, IdEvenement)
-            SELECT @d, N'Evenement', @v WHERE EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_CODE_ENTITE_SOURCE = 'EVT_PROC')
+            SELECT @d, N'Evenement', @v WHERE EXISTS (SELECT 1 FROM edi.Edition WHERE IdDemande = @d AND EntiteSource = 'EVT_PROC')
             """, ct, new SqlParameter("@d", depot.IdDemande), new SqlParameter("@v", depot.IdEvenement));
     }
 
@@ -171,9 +171,9 @@ internal static partial class DepotsPcV2
         await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(titre, "EMISSION_SIMPLE"), titre, source is null ? null : prevention ? "PREVENTION" : "PROC_COLL", source, null, null, ct,
             new Dictionary<string, object?>
             {
-                ["DMNED_NUM_DOCUMENT_EDITION"] = document, ["DMNED_PHASE_TRAITEMENT"] = "G", ["DMNED_IMPRESSION"] = false, ["DMNED_RECTO_VERSO"] = true,
-                ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne, ["DMNED_LES_NUMEROS"] = pc.Numero,
-                ["DMNED_NUM_ORDRE_GROUPE"] = await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) + 1 FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d", ct, new SqlParameter("@d", idDemande)),
+                ["NumeroDocument"] = document, ["Etat"] = "G", ["EstImprimee"] = false, ["EstRectoVerso"] = true,
+                ["NomDestinataire"] = EditionsEvenementV2.DocumentInterne, ["Numeros"] = pc.Numero,
+                ["OrdreGroupe"] = await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) + 1 FROM edi.Edition WHERE IdDemande = @d", ct, new SqlParameter("@d", idDemande)),
             });
     }
 
@@ -195,10 +195,10 @@ internal static partial class DepotsPcV2
         };
         foreach (var (colonne, valeur) in new (string, object?)[]
                  {
-                     ("DMNED_CODE_ENTITE_SOURCE", prevention ? "PREVENTION" : "PROC_COLL"), ("DMNED_VALEUR_ID_SOURCE", numeroSource), ("DMNED_VALEUR_ID_DESTINATAIRE", client.ToString(CultureInfo.InvariantCulture)),
-                     ("DMNED_TYPE_DESTINATAIRE", "ENTITE"), ("DMNED_DESIGNATION_DESTINATAIRE", nom), ("DMNED_BLOC_ADRESSE_DESTINATAIRE", (await FacturationV2.AdresseClientAsync(geste, client, ct))?.Bloc),
-                     ("DMNED_IMPRESSION", false), ("DMNED_GROUPAGE_AUTOMATIQUE", true), ("DMNED_READ_ONLY", true), ("DMNED_LES_NUMEROS", pc.Numero),
-                     ("DMNED_PARAMETRE_GENERATION", Generation(new Dictionary<string, string> { ["HAS_OBSERVATION"] = await ObservationAsync(geste, EcrivainChangementJuge.ReglageFacture, ct), ["NUM_DEMANDE"] = depot.NumeroDemande })),
+                     ("EntiteSource", prevention ? "PREVENTION" : "PROC_COLL"), ("ValeurSource", numeroSource), ("ValeurDestinataire", client.ToString(CultureInfo.InvariantCulture)),
+                     ("TypeDestinataire", "ENTITE"), ("NomDestinataire", nom), ("BlocAdresse", (await FacturationV2.AdresseClientAsync(geste, client, ct))?.Bloc),
+                     ("EstImprimee", false), ("EstGroupeeAutomatiquement", true), ("EstLectureSeule", true), ("Numeros", pc.Numero),
+                     ("Parametres", Generation(new Dictionary<string, string> { ["HAS_OBSERVATION"] = await ObservationAsync(geste, EcrivainChangementJuge.ReglageFacture, ct), ["NUM_DEMANDE"] = depot.NumeroDemande })),
                  })
             e.Colonnes[colonne] = valeur;
         return (await EditionsEvenementV2.DeposerAsync(geste, depot.IdDemande, e, ct)).Id;

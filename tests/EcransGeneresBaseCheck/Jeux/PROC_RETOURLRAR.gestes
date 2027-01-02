@@ -67,7 +67,7 @@ valeur: Retour › Date non renseignée = oui
 resultat: fait
 message: Pli 1A2110102 : Non envoyé · date non précisée sur l'imprimé. 1 demande d'édition remise en file d'émission.
 controle: SELECT LRARI_TYPE_DATE + ' / ' + ISNULL(CONVERT(varchar(10), LRARI_DATE_RECEPTION, 103), 'sans date') FROM jeu.LettreSuivieV2 WHERE LRARI_NUM_LRAR = '1A2110102' => PAS_ENVOYE / sans date
-controle: SELECT DMNED_PHASE_TRAITEMENT + ' / ' + CONVERT(varchar(10), DMNED_DATE_PRE_EMISSION, 103) + ' / ' + ISNULL(DMNED_LOT, 'sans lot') FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = 2110102 => E / 01/01/1900 / sans lot
+controle: SELECT DMNED_PHASE_TRAITEMENT + ' / ' + CONVERT(varchar(10), DMNED_DATE_PRE_EMISSION, 103) + ' / ' + ISNULL(DMNED_LOT, 'sans lot') FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 2110102 => E / 01/01/1900 / sans lot
 ---
 # Un retour deja saisi sans date (1A1200004, incomplet) se corrige : la V2 demande d'ecraser, la confirmation de l'operation en tient
 # lieu, puis « Date reception mise a jour » (ChangementDateReception, l. 899-984). INCOMPLET etait « a gerer » : aucun courriel.

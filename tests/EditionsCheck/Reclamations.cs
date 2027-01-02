@@ -57,7 +57,7 @@ internal static partial class Programme
     {
         await using var cmd = new SqlCommand($"""
             SELECT CONCAT(d.DMND_NUM_DEMANDE, '|', f.FMEDT_ID_INSCR, '|', f.FMEDT_ID_MNMRG, '|', f.FMEDT_ID_RDTTL)
-            FROM {schema}.DEMANDE_EDITION AS e JOIN {(schema == "v2" ? "(SELECT Id AS DMND_ID_DMND, NumeroDemande AS DMND_NUM_DEMANDE, IdFormaliteSurete AS DMND_ID_FMEDT FROM rcs.DemandeLiee)" : "dbo.DEMANDE")} AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
+            FROM {(schema == "v2" ? "(SELECT Id AS DMNED_ID_DMNED, IdDemande AS DMNED_ID_DMND FROM edi.Edition)" : "dbo.DEMANDE_EDITION")} AS e JOIN {(schema == "v2" ? "(SELECT Id AS DMND_ID_DMND, NumeroDemande AS DMND_NUM_DEMANDE, IdFormaliteSurete AS DMND_ID_FMEDT FROM rcs.DemandeLiee)" : "dbo.DEMANDE")} AS d ON d.DMND_ID_DMND = e.DMNED_ID_DMND
             LEFT JOIN {schema}.FORMALITE_ENDETTEMENT AS f ON f.FMEDT_ID_FMEDT = d.DMND_ID_FMEDT
             WHERE e.DMNED_ID_DMNED = @i
             """, cn);
@@ -76,7 +76,7 @@ internal static partial class Programme
         await JouerAsync("BEGIN TRANSACTION");
         try
         {
-            await JouerAsync($"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {id}");
+            await JouerAsync($"UPDATE edi.Edition SET NumeroDocument = NULL WHERE Id = {id}");
             var offerte = (await MaquettesV3.FabricablesAsync(v3, [id], CancellationToken.None)).Contains(id);
             var document = await MaquettesV3.DocumentEditionAsync(v3, id, DateTime.Now, CancellationToken.None);
             var mots = document is null ? 0 : word.Lire(document.Contenu!, Path.GetExtension(document.Nom))?.SelectMany(Mots).Count() ?? 0;

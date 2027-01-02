@@ -657,7 +657,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
                 if (bilan.Editions.Count == 0) continue;
                 edites[s.IdDemande] = s.IdEvenement;
                 if (!deposees.TryGetValue(s.IdDemande, out var liste)) deposees[s.IdDemande] = liste = [];
-                await using var r = await geste.LireAsync("SELECT DMNED_ID_DMNED FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d AND DMNED_ID_DMNED > @n ORDER BY 1", ct,
+                await using var r = await geste.LireAsync("SELECT Id AS Id FROM edi.Edition WHERE IdDemande = @d AND Id > @n ORDER BY 1", ct,
                     new SqlParameter("@d", s.IdDemande), new SqlParameter("@n", avant));
                 while (await r.ReadAsync(ct)) liste.Add(r.GetInt32(0));
             }
@@ -864,10 +864,10 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
             Parametres = parametres, Destinataires = destinataires, Impression = impression, TypeGeneration = "RIG_LOT_UN",
             LibelleImpose = LibelleEditionFacture, LibelleSource = instance.NomCourant, Courriel = client.Email.Length > 0 ? client.Email : null,
         };
-        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
-        edition.Colonnes["DMNED_CODE_CFECP"] = parametre.Cfecp;
-        edition.Colonnes["DMNED_CODE_ENTITE_SOURCE"] = "INSTANCE";
-        edition.Colonnes["DMNED_VALEUR_ID_SOURCE"] = instance.Editions.NumeroSource;
+        edition.Colonnes["EstGroupeeAutomatiquement"] = true;
+        edition.Colonnes["CodePieceCoffre"] = parametre.Cfecp;
+        edition.Colonnes["EntiteSource"] = "INSTANCE";
+        edition.Colonnes["ValeurSource"] = instance.Editions.NumeroSource;
         return edition;
     }
 
@@ -922,7 +922,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
     {
         var trouvees = new List<(int, string)>();
         await using var r = await geste.LireAsync($$"""
-            SELECT a.Id AS Id, {{AudiencesV2.Libelle}} AS Libelle
+            SELECT a.Id, {{AudiencesV2.Libelle}} AS Libelle
             FROM pcol.Audience AS a {{AudiencesV2.Jointures}}
             WHERE a.DateAudience >= @jour AND a.DateAudience < DATEADD(day, 1, @jour) AND a.EstAudience = @audience
               AND (@chambre IS NULL OR a.Chambre = @chambre)
@@ -1002,7 +1002,7 @@ internal sealed partial class EcrivainRetourAudience : IEcrivainEcran
     }
 
     private static async Task<int> DerniereEditionAsync(GesteEnCours geste, CancellationToken ct)
-        => Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(MAX(DMNED_ID_DMNED), 0) FROM v2.DEMANDE_EDITION", ct), CultureInfo.InvariantCulture);
+        => Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(MAX(Id), 0) FROM edi.Edition", ct), CultureInfo.InvariantCulture);
 
     // ------------------------------------------------------------------ LECTURES
 

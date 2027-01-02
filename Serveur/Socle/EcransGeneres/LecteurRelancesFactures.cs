@@ -305,7 +305,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
     /// </summary>
     private const string FacturesSql = """
         SELECT f.NumeroFacture AS Numero, f.DateFacture AS DateCreation, f.MontantTtc AS Montant,
-               f.IdClient AS IdClient, ISNULL(f.NiveauRelance, 0) AS Niveau, f.IdCompte AS IdUtilisateur,
+               f.IdClient, ISNULL(f.NiveauRelance, 0) AS Niveau, f.IdCompte AS IdUtilisateur,
                c.Abrege, c.Nom, d.IdAffaire AS Affaire
         FROM fac.Facture AS f
         JOIN fac.ClientNomme AS c ON c.Id = f.IdClient AND c.Type <> 'C'
@@ -348,7 +348,7 @@ internal sealed class LecteurRelancesFactures : IRechercheEcran
                    WHERE h.NumeroAvoir IS NOT NULL GROUP BY h.NumeroAvoir) AS HA ON HA.Avoir = fd.NumeroFacture
         LEFT JOIN (SELECT h.NumeroFacture, h.RelanceeLe, ROW_NUMBER() OVER (PARTITION BY h.NumeroFacture ORDER BY h.Id DESC) AS Rang
                    FROM fac.RelanceFacture AS h WHERE h.Etat = 'A') AS HR ON HR.NumeroFacture = fd.NumeroFacture AND HR.Rang = 1
-        LEFT JOIN (SELECT v.IdAffaire AS Affaire, v.IdClient AS IdClient,
+        LEFT JOIN (SELECT v.IdAffaire AS Affaire, v.IdClient,
                           SUM({(creances ? "CASE WHEN v.DateVentilation < @finSuivant THEN ISNULL(v.Montant, 0) ELSE 0 END" : "v.Montant")}) AS Montant
                    FROM fac.Ventilation AS v WHERE v.IdAffaire IN {portee} GROUP BY v.IdAffaire, v.IdClient) AS V
             ON V.Affaire = fd.IdAffaire AND V.IdClient = fd.IdClient

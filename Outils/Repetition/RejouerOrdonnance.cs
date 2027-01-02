@@ -159,7 +159,7 @@ internal static partial class RejouerFormalite
         if (jour < new DateTime(2025, 11, 1))
             foreach (var n in nees.Where(n => T(n, "DMNED_CODE_ENTITE_SOURCE") == "DECI_JUDICIAIRE" && Vrai(n["DMNED_IMPRESSION"]))) { n.Remove("DMNED_IMPRESSION"); sortie.WriteLine("  DEMANDE_EDITION : ordonnance imprimee avant la signature a l'ecran, impression non comparee"); }
         if (nees.Count == 0) sortie.WriteLine("  DEMANDE_EDITION : aucune edition d'origine dans la copie : non comparee");
-        else await Comparer("DEMANDE_EDITION", nees, await LireAsync(v3, $"SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d {ordre}", ("@d", neuve["DMND_ID_DMND"])));
+        else await Comparer("DEMANDE_EDITION", nees, await LireAsync(v3, $"SELECT * FROM {{DEMANDE_EDITION}} WHERE DMNED_ID_DMND = @d {ordre}", ("@d", neuve["DMND_ID_DMND"])));
         sortie.WriteLine($"  OPE {idDemande} : {ecarts} ecart(s)");
         return ecarts == 0 ? 0 : 4;
     }

@@ -7,8 +7,8 @@ INSERT INTO rcs.TypeActeSurete (Code, Libelle, TexteParDefaut, EstDateObligatoir
 INSERT INTO rcs.ActeParTypeSurete (TypeSurete, TypeActe, EstAdmisInscription, EstAdmisRadiation, EstAuteurObligatoire) VALUES
     (''C'', ''BR'', 0, 1, 0), (''H'', ''BR'', 0, 1, 0),
     (''C'', ''SSP'', 1, 0, 0);
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS)
-    SELECT ''LOT2_CRADINS_1_IMP'', ''certificat de radiation'', ''certificat de radiation'', ''LOT2_CRADINS_1_IMP'', ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'' WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''LOT2_CRADINS_1_IMP'');
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LIBELLE_DOCUMENT, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_CODE_PROCESSUS)
+    SELECT ''LOT2_CRADINS_1_IMP'', ''certificat de radiation'', ''certificat de radiation'', ''LOT2_CRADINS_1_IMP'', ''FUSION_RIG'', ''ALL_INSCRIPTIONS_LOT2'' WHERE NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = ''LOT2_CRADINS_1_IMP'');
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NomVoie, CodePostal, Localite, Pays) VALUES (1102501, ''1 rue du Prêteur'', ''38000'', ''GRENOBLE'', ''FRA''), (1102502, ''2 rue du Débiteur'', ''38100'', ''GRENOBLE'', ''FRA'');
 SET IDENTITY_INSERT rcs.Adresse OFF;

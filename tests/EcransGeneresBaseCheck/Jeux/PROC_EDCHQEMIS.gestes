@@ -29,9 +29,9 @@ geste: Agir Voir
 ids: 2200703,2200705
 resultat: fait
 message: Chèques émis entre le 10/06/2025 et le 12/06/2025 : 2 remboursements, 45,00 €, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025' AND DMNED_CODE_PROCESSUS = 'EDCHQEMIS' AND DMNED_TYPE_GENERATION = 'FUSION_CRYSTAL' AND DMNED_PHASE_TRAITEMENT = 'C' AND DMNED_ID_DMND IS NULL => 1
-controle: SELECT CONCAT(x.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(60)'), '|', x.value('(/PARAMETRES/@NB_LIGNES)[1]', 'int'), '|', x.value('(/PARAMETRES/@TOTAL)[1]', 'varchar(20)')) FROM (SELECT CAST(DMNED_PARAMETRE_GENERATION AS xml) AS x FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025') AS d => Expresso_EMIS_TROPPERCU.rpt|2|45.00
-controle: SELECT CASE WHEN x.value('(/PARAMETRES/@TOTAL)[1]', 'decimal(19,2)') = (SELECT SUM(fac.Encaissement.Montant) FROM fac.Encaissement WHERE fac.Encaissement.Id IN (2200703, 2200705)) THEN 'TOTAL = SELECT' ELSE 'TOTAL <> SELECT' END FROM (SELECT CAST(DMNED_PARAMETRE_GENERATION AS xml) AS x FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025') AS d => TOTAL = SELECT
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025' AND DMNED_CODE_PROCESSUS = 'EDCHQEMIS' AND DMNED_TYPE_GENERATION = 'FUSION_CRYSTAL' AND DMNED_PHASE_TRAITEMENT = 'C' AND DMNED_ID_DMND IS NULL => 1
+controle: SELECT CONCAT(x.value('(/PARAMETRES/@NOMRPT)[1]', 'varchar(60)'), '|', x.value('(/PARAMETRES/@NB_LIGNES)[1]', 'int'), '|', x.value('(/PARAMETRES/@TOTAL)[1]', 'varchar(20)')) FROM (SELECT CAST(DMNED_PARAMETRE_GENERATION AS xml) AS x FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025') AS d => Expresso_EMIS_TROPPERCU.rpt|2|45.00
+controle: SELECT CASE WHEN x.value('(/PARAMETRES/@TOTAL)[1]', 'decimal(19,2)') = (SELECT SUM(fac.Encaissement.Montant) FROM fac.Encaissement WHERE fac.Encaissement.Id IN (2200703, 2200705)) THEN 'TOTAL = SELECT' ELSE 'TOTAL <> SELECT' END FROM (SELECT CAST(DMNED_PARAMETRE_GENERATION AS xml) AS x FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis entre le 10/06/2025 et le 12/06/2025') AS d => TOTAL = SELECT
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Chèques émis' AND Famille = 'demande' AND Objet = N'l''édition « Chèques émis entre le 10/06/2025 et le 12/06/2025 »' AND Verbe = 'a cree' => 1
 ---
 # Une notification seule : le titre « pour notifications » (EmisTropPercus.cs:164).
@@ -39,11 +39,11 @@ geste: Agir Voir
 ids: 2200705
 resultat: fait
 message: Chèques émis pour notifications entre le 12/06/2025 et le 12/06/2025 : 1 remboursement, 25,00 €, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis pour notifications entre le 12/06/2025 et le 12/06/2025' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis pour notifications entre le 12/06/2025 et le 12/06/2025' => 1
 ---
 # Un trop-perçu seul : le titre « pour trop perçus » (EmisTropPercus.cs:169, la date sans l'heure : en tête de l'écrivain).
 geste: Agir Voir
 ids: 2200703
 resultat: fait
 message: Chèques émis pour trop perçus entre le 10/06/2025 et le 10/06/2025 : 1 remboursement, 20,00 €, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis pour trop perçus entre le 10/06/2025 et le 10/06/2025' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = N'Chèques émis pour trop perçus entre le 10/06/2025 et le 10/06/2025' => 1

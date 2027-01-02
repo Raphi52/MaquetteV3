@@ -81,6 +81,7 @@ internal static partial class BancAutomate
         await using var greffe = await BaseJetable.CreerAsync("CwAutoGreffe");
         await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
         await Migrateur.AppliquerAsync(greffe.Connexion, Path.Combine(racine, "Base", "migrations"));
+        await LiensDuJeu.EditionsAsync(greffe.Connexion);
 
         async Task Executer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
         {
@@ -141,33 +142,9 @@ internal static partial class BancAutomate
             INSERT INTO rcs.TypeSurete (Code, Libelle, CodeCommandeWeb) VALUES
                 ('N', 'Nantissement fonds de commerce', '01'),
                 ('V', 'Privilège de vendeur', '02');
-            CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
-                PRMED_RECTO_VERSO bit NOT NULL, PRMED_CODE_PROCESSUS varchar(40) NULL, PRMED_CODE_MAQUETTE varchar(40) NULL,
-                PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_TYPE_PAPIER varchar(10) NULL);
-            INSERT INTO v2.PARAMETRE_EDITION VALUES ('LOT2_ETAT_END_RSM', 'Etat d''endettement', 1, 'ETAT_ENDETTEMENT', 'LOT2_ETAT_END_RSM', 'FUSION_RIG', 'SECURISE');
+            INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_CODE_PROCESSUS, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_TYPE_PAPIER) VALUES ('LOT2_ETAT_END_RSM', 'Etat d''endettement', 1, 'ETAT_ENDETTEMENT', 'LOT2_ETAT_END_RSM', 'FUSION_RIG', 'SECURISE');
             CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
             INSERT INTO v2.CODE_MODELE_DOC VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI ');
-            CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int IDENTITY(3190201, 1) NOT NULL PRIMARY KEY, INFDS_TRANSMISSION varchar(3) NULL,
-                INFDS_DATE_EN_TETE datetime NULL, INFDS_NOM_DESTINATAIRE varchar(255) NULL, INFDS_FORMAT_NON_STRUCTURE bit NULL,
-                INFDS_BLOC_ADRESSE varchar(800) NULL, INFDS_CODE_POSTAL varchar(9) NULL, INFDS_LOCALITE_POSTALE varchar(35) NULL, INFDS_CLIENT bit NULL);
-            CREATE TABLE v2.LIGNE_EDITION (LGEDT_ID_LGEDT int IDENTITY(3190301, 1) NOT NULL PRIMARY KEY, LGEDT_ID_DMND int NULL,
-                LGEDT_CODE_MODELE_DOC varchar(50) NULL, LGEDT_TRANSMISSION varchar(3) NULL, LGEDT_NUM_ORDRE smallint NULL, LGEDT_NOMBRE smallint NULL,
-                LGEDT_ETAT_EDT varchar(1) NULL, LGEDT_ETAT varchar(1) NULL, LGEDT_ETAT_TRS varchar(1) NULL, LGEDT_SCEAU varchar(100) NULL,
-                LGEDT_IMP_BAC varchar(20) NULL, LGEDT_DESTINATION_PHYSIQUE varchar(255) NULL, LGEDT_RECTO_VERSO bit NULL, LGEDT_ID_INFDS int NULL,
-                LGEDT_ID_UTLST int NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3190401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_DATE_CREATION datetime NULL, DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL,
-                DMNED_CODE_MAQUETTE varchar(40) NULL, DMNED_TYPE_PAPIER varchar(10) NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL,
-                DMNED_ID_LGEDT int NULL, DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_TYPE_GENERATION varchar(32) NULL,
-                DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
-                DMNED_LIBELLE_SOURCE varchar(max) NULL, DMNED_LES_NUMEROS varchar(128) NULL, DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL,
-                DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_LOT varchar(255) NULL,
-                DMNED_NUM_GROUPE varchar(40) NULL, DMNED_IMPRESSION bit NULL, DMNED_EMAIL_TYPE varchar(40) NULL,
-                DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(1000) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY(3190501, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NOT NULL,
-                DMEEE_TYPE varchar(40) NOT NULL, DMEEE_SUJET varchar(200) NOT NULL, DMEEE_CORPS varchar(4000) NOT NULL, DMEEE_FROM varchar(200) NULL,
-                DMEEE_COPY_TO varchar(max) NULL, DMEEE_CORPS_HTML bit NOT NULL, DMEEE_TO varchar(max) NULL, DMEEE_DATE_CREATION datetime NOT NULL,
-                DMEEE_DATE_ENVOI datetime NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL);
             CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3190701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
                 PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
             CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(255) NOT NULL PRIMARY KEY, R_IMPRIMANTE_ACTIVATION bit NOT NULL);
@@ -277,7 +254,7 @@ internal static partial class BancAutomate
         // Le journal SANS les gestes de « Reglages du greffe » (famille « reglage ») : allumer ou eteindre, c'est l'administrateur qui
         // ecrit, pas l'automate.
         Task<string> Ecrit() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '|',
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee), '|', (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '|',
                           (SELECT COUNT(*) FROM soc.Journal WHERE Famille <> 'reglage'),
                           '|', (SELECT COUNT(*) FROM soc.Compte WHERE CompteWindows = 'rigv3.automate-commandes-web'))
             """);
@@ -422,7 +399,7 @@ internal static partial class BancAutomate
         Task<List<string>> Editions(int id) => Lignes($"""
             SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_LIBELLE_DOCUMENT, '|', e.DMNED_TYPE_PAPIER, '|', e.DMNED_NOMBRE_EXEMPLAIRE, '|',
                           e.DMNED_PHASE_TRAITEMENT, '|', ISNULL(e.DMNED_IMPRIMANTE, '(null)'), '|', ISNULL(e.DMNED_EMAIL_TYPE, '(null)'))
-            FROM v2.DEMANDE_EDITION AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
+            FROM jeu.DemandeEditionV2 AS e JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND
             WHERE w.CMDWB_ID_CMDWB = {id} ORDER BY e.DMNED_ID_DMNED
             """);
         Task<string> CommandeEtat(int id) => Valeur($"""
@@ -435,9 +412,9 @@ internal static partial class BancAutomate
         foreach (var id in new[] { 3190401, 3190409 })
             Exiger(await Valeur($"""
                 SELECT COUNT(*) FROM jeu.CommandeWebV2 c
-                JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND=c.CMDWB_ID_DMND
-                LEFT JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
-                LEFT JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
+                JOIN jeu.DemandeEditionV2 e ON e.DMNED_ID_DMND=c.CMDWB_ID_DMND
+                LEFT JOIN jeu.LigneEditionV2 l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
+                LEFT JOIN jeu.InfoDestinataireV2 i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
                 WHERE c.CMDWB_ID_CMDWB={id}
                   AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE='ETUDE AUTOMATE BANC|12 bis Rue DE LA LIBERTÉ|38000 GRENOBLE'
                   AND (e.DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM' OR (e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP'
@@ -910,8 +887,8 @@ internal static partial class BancAutomate
         var passePli = await Lancer();
         Exiger(passePli.Statut == HttpStatusCode.OK && await Valeur("""
             SELECT COUNT(*) FROM jeu.CommandeWebV2 c JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
-            JOIN v2.DEMANDE_EDITION lettre ON lettre.DMNED_ID_DMND=d.IdDemandeMere
-            JOIN v2.DEMANDE_EDITION piece ON piece.DMNED_ID_DMND=d.Id
+            JOIN jeu.DemandeEditionV2 lettre ON lettre.DMNED_ID_DMND=d.IdDemandeMere
+            JOIN jeu.DemandeEditionV2 piece ON piece.DMNED_ID_DMND=d.Id
             WHERE c.CMDWB_ID_CMDWB IN (3190621,3190622) AND c.CMDWB_ETAT='V'
               AND lettre.DMNED_BLOC_ADRESSE_DESTINATAIRE='ETUDE AUTOMATE BANC|12 bis Rue DE LA LIBERTÉ|38000 GRENOBLE'
               AND piece.DMNED_BLOC_ADRESSE_DESTINATAIRE=CASE WHEN c.CMDWB_ID_CMDWB=3190621 THEN lettre.DMNED_BLOC_ADRESSE_DESTINATAIRE
@@ -972,9 +949,9 @@ internal static partial class BancAutomate
                 && envoi.Panneau?.Enveloppe is { EnvoiEnAttente:false }
                 && await Valeur("""
                     SELECT COUNT(*) FROM jeu.CommandeWebV2 c JOIN rcs.DemandeLiee d ON d.Id=c.CMDWB_ID_DMND
-                    JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMND IN (d.Id,d.IdDemandeMere)
-                    LEFT JOIN v2.LIGNE_EDITION l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
-                    LEFT JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
+                    JOIN jeu.DemandeEditionV2 e ON e.DMNED_ID_DMND IN (d.Id,d.IdDemandeMere)
+                    LEFT JOIN jeu.LigneEditionV2 l ON l.LGEDT_ID_LGEDT=e.DMNED_ID_LGEDT
+                    LEFT JOIN jeu.InfoDestinataireV2 i ON i.INFDS_ID_INFDS=l.LGEDT_ID_INFDS
                     WHERE c.CMDWB_ID_CMDWB=3190601 AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE='ETUDE AUTOMATE BANC|60 AV DE LA VALLEE|13520 PARADOU'
                       AND ((e.DMNED_ID_DMND=d.Id AND e.DMNED_CODE_MAQUETTE='LOT2_ETAT_END_RSM')
                         OR (e.DMNED_ID_DMND=d.IdDemandeMere AND e.DMNED_CODE_MAQUETTE='EFORMA1_3_IMP'

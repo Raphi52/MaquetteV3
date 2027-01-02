@@ -102,8 +102,8 @@ public static partial class EcritureCommandesWeb
         if (v.Flux is null || correction.Destination != Destination(v.Flux, v.Gestion, v.Siren, v.Designation)) return Perimee;
         var numero = await EcrivainListeDeliberes.RangerAsync(geste, correction.Document, "maquette.doc", ct);
         int n = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT='P', DMNED_NUM_DOCUMENT_EDITION=@numero
-            WHERE DMNED_ID_DMND=@demande AND DMNED_CODE_MAQUETTE=@modele AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+            UPDATE edi.Edition SET Etat='P', NumeroDocument=@numero
+            WHERE IdDemande=@demande AND CodeMaquette=@modele AND NumeroDocument IS NULL
             """, ct, new("@numero", numero), new("@demande", v.Demande), new("@modele", d.Maquette));
         return n == 1 ? null : Inconnue;
     }

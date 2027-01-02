@@ -27,7 +27,7 @@ valeur: Période = 01/02/2017|28/02/2017
 valeur: Montant des rompus = 1
 resultat: fait
 message: Encaissements non utilisés entre le mercredi 1 février 2017 et le mardi 28 février 2017 : 2 encaissements, 60,00 € non utilisés, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'NONUTIL' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="60.00"%' AND DMNED_PARAMETRE_GENERATION NOT LIKE '%2271106%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'NONUTIL' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="60.00"%' AND DMNED_PARAMETRE_GENERATION NOT LIKE '%2271106%' => 1
 ---
 # 4. L'état de février (Expresso_EncmtNonUtil.rpt), le même que le bloc 3 (deux états posés) : 2271102 (20,00) et 2271104 (40,00), les demandes de leurs affaires, le titre avec les
 # jours en toutes lettres (:518-522).
@@ -37,7 +37,7 @@ valeur: Période = 01/02/2017|28/02/2017
 valeur: Montant des rompus = 1
 resultat: fait
 message: Encaissements non utilisés entre le mercredi 1 février 2017 et le mardi 28 février 2017 : 2 encaissements, 60,00 € non utilisés, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'NONUTIL' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_EncmtNonUtil.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="60.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%26227140002%' => 2
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'NONUTIL' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_EncmtNonUtil.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="60.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%26227140002%' => 2
 controle: SELECT COUNT(*) FROM fac.Ventilation WHERE IdAffaire IN (2271301, 2271302) => 4
 ---
 # 5. Sur la date d'affaire, détaillé (Expresso_EncmtNonUtilDetail.rpt, avec les codes de processus) : 2271102 et 2271106 (20,00 + 20,00).
@@ -49,4 +49,4 @@ valeur: Sur date d'affaire = Oui
 valeur: Affichage détaillé = Oui
 resultat: fait
 message: Encaissements non utilisés entre le mercredi 1 février 2017 et le mardi 28 février 2017 : 2 encaissements, 40,00 € non utilisés, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'NONUTIL' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_EncmtNonUtilDetail.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="40.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%XNU22%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'NONUTIL' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_EncmtNonUtilDetail.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="40.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%XNU22%' => 1

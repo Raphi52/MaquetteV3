@@ -19,7 +19,7 @@ geste: Agir Imprimer
 ids: 51222101
 resultat: fait
 message: SUIVI DES ENCAISSEMENTS : 1 compte, 2 lignes non remises, 120,00 €, placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_PROCESSUS = 'SUIVIENCAISS' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_SuiviEncaiss.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="120.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%SoldePrecedent%' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_PROCESSUS = 'SUIVIENCAISS' AND DMNED_PARAMETRE_GENERATION LIKE '%Expresso_SuiviEncaiss.rpt%' AND DMNED_PARAMETRE_GENERATION LIKE '%NB_LIGNES="2"%' AND DMNED_PARAMETRE_GENERATION LIKE '%TOTAL="120.00"%' AND DMNED_PARAMETRE_GENERATION LIKE '%SoldePrecedent%' => 1
 ---
 # 4. Le compte 51222103 n'a qu'un encaissement remis : rien à imprimer (:70-73, au mot près). Jumeau : bloc 3.
 geste: Agir Imprimer

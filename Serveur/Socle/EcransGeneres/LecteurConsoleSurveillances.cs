@@ -44,7 +44,7 @@ internal sealed class LecteurConsoleSurveillances : ILecteurEcran
 
     /// <summary>Les surveillances de la console (en tete), la nature, sa gestion, son groupe et ses parametres ; @nature : une seule (l'ecrivain).</summary>
     internal const string SurveillancesSql = """
-        SELECT n.Code AS Nature, n.Libelle AS Libelle, g.Code AS CodeGroupe,
+        SELECT n.Code AS Nature, n.Libelle, g.Code AS CodeGroupe,
                g.Libelle AS Groupe, g.Ordre, n.GestionDiligence AS Gestion,
                ind.Nb AS NbIndicateurs, i.DateHeure, i.NombreARelancer, i.NombreAEnjoindre,
                i.NombreARadier, i.DerniereRelanceLe, i.DerniereInjonctionLe, i.DerniereRadiationLe,
@@ -57,17 +57,17 @@ internal sealed class LecteurConsoleSurveillances : ILecteurEcran
         OUTER APPLY (SELECT COUNT(*) AS Nb FROM rcs.IndicateurNatureDiligence AS x WHERE x.NatureDiligence = n.Code) AS ind
         OUTER APPLY (SELECT TOP (1) x.* FROM rcs.IndicateurNatureDiligence AS x WHERE x.NatureDiligence = n.Code
                      ORDER BY x.Id) AS i
-        OUTER APPLY (SELECT TOP (1) p.Valeur AS Valeur FROM rcs.ReglageDiligence AS p WHERE p.Niveau = 'Nature' AND p.NatureDiligence = n.Code
+        OUTER APPLY (SELECT TOP (1) p.Valeur FROM rcs.ReglageDiligence AS p WHERE p.Niveau = 'Nature' AND p.NatureDiligence = n.Code
                      AND p.Nom = 'SansRelance' AND p.Ordre IS NULL ORDER BY p.Id) AS sr
-        OUTER APPLY (SELECT TOP (1) p.Valeur AS Valeur FROM rcs.ReglageDiligence AS p WHERE p.Niveau = 'Nature' AND p.NatureDiligence = n.Code
+        OUTER APPLY (SELECT TOP (1) p.Valeur FROM rcs.ReglageDiligence AS p WHERE p.Niveau = 'Nature' AND p.NatureDiligence = n.Code
                      AND p.Nom = 'SansRadiation' AND p.Ordre IS NULL ORDER BY p.Id) AS sx
-        OUTER APPLY (SELECT TOP (1) q.Valeur AS Valeur FROM rcs.ReglageDiligence AS q
+        OUTER APPLY (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q
                      WHERE q.Niveau = 'Groupe' AND q.GroupeDiligence = g.Code AND q.Nom = 'DelaiDateLastRelance') AS dr
-        OUTER APPLY (SELECT TOP (1) q.Valeur AS Valeur FROM rcs.ReglageDiligence AS q
+        OUTER APPLY (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q
                      WHERE q.Niveau = 'Groupe' AND q.GroupeDiligence = g.Code AND q.Nom = 'DelaiDateLastInjonction') AS di
-        OUTER APPLY (SELECT TOP (1) q.Valeur AS Valeur FROM rcs.ReglageDiligence AS q
+        OUTER APPLY (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q
                      WHERE q.Niveau = 'Groupe' AND q.GroupeDiligence = g.Code AND q.Nom = 'DelaiDateLastRadiation') AS dx
-        OUTER APPLY (SELECT TOP (1) q.Valeur AS Valeur FROM rcs.ReglageDiligence AS q
+        OUTER APPLY (SELECT TOP (1) q.Valeur FROM rcs.ReglageDiligence AS q
                      WHERE q.Niveau = 'Groupe' AND q.GroupeDiligence = g.Code AND q.Nom = 'NbRelancesMaxARechercher') AS nb
         WHERE n.EstActif = 1 AND n.GestionDiligence IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM rcs.ReglageDiligence AS v WHERE v.Niveau = 'Nature' AND v.NatureDiligence = n.Code

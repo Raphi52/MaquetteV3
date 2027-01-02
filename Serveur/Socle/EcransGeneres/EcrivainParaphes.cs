@@ -117,16 +117,16 @@ internal sealed class EcrivainParaphes : IEcrivainEcran
 
         var editions = new List<string>();
         var destinataire = await DestinataireClientAsync(geste, facture.Facture.Client, ct);
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var compte = await DemandesRcs.CompteAsync(geste, ct);
         foreach (var (modele, sans, libelle, rectoVerso) in new[] { ("FACT_3_IMP", SansFacture, "facture", true), ("CPARAPH_1_IMP", SansCertificat, "certificat de paraphe", false) })
             if (!EditionsRcsV2.Coche(S(EditionsRcsV2.Etape, sans)))
             {
-                await LignesEditionV2.AjouterAsync(geste, demande.Id, modele, 1, null, "sceau-et-signature", ct, rectoVerso: rectoVerso, idDestinataire: destinataire, idUtilisateur: utilisateur);
+                await LignesEditionV2.AjouterAsync(geste, demande.Id, modele, 1, null, "sceau-et-signature", ct, rectoVerso: rectoVerso, idDestinataire: destinataire, idCompte: compte);
                 editions.Add(libelle);
             }
         if (facturation.Expedition is { Id: { } expedition } && expedition != facture.Facture.Client)
         {
-            await LignesEditionV2.AjouterAsync(geste, demande.Id, "EFORMA1_4_IMP", 1, null, "signature", ct, idDestinataire: await DestinataireClientAsync(geste, expedition, ct), idUtilisateur: utilisateur);
+            await LignesEditionV2.AjouterAsync(geste, demande.Id, "EFORMA1_4_IMP", 1, null, "signature", ct, idDestinataire: await DestinataireClientAsync(geste, expedition, ct), idCompte: compte);
             editions.Add("lettre d'envoi");
         }
 
@@ -167,18 +167,18 @@ internal sealed class EcrivainParaphes : IEcrivainEcran
             var baseLue = r["Id"] is int;
             valeurs = new Dictionary<string, object?>
             {
-                ["INFDS_ID_ADRBS"] = baseLue ? r["Id"] : null, ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_DATE_EN_TETE"] = geste.Maintenant.Date, ["INFDS_CIVILITE"] = Vide(T("Civilite")),
-                ["INFDS_NOM_DESTINATAIRE"] = nom.Length > 255 ? nom[..255] : nom, ["INFDS_FORMAT_NON_STRUCTURE"] = true, ["INFDS_BLOC_ADRESSE"] = $"{nom}|{bloc}",
+                ["IdAdresse"] = baseLue ? r["Id"] : null, ["Transmission"] = "IMP", ["DateEnTete"] = geste.Maintenant.Date, ["Civilite"] = Vide(T("Civilite")),
+                ["Nom"] = nom.Length > 255 ? nom[..255] : nom, ["EstAdresseLibre"] = true, ["BlocAdresse"] = $"{nom}|{bloc}",
                 // Le complément d'adresse n'est que dans le bloc. Le type de voie sur trois lettres, celui de l'adresse du client (« Rue », « Ave », « Che »).
-                ["INFDS_NUMERO_VOIE"] = Vide(T("NumeroVoie")), ["INFDS_COMPLEMENT_NO"] = Vide(T("ComplementNumero")), ["INFDS_TYPE_VOIE"] = T("Voie") is { Length: > 0 } v ? v[..Math.Min(3, v.Length)] : null,
-                ["INFDS_NOM_VOIE"] = T("NomVoie") is { Length: > 0 } n ? n[..Math.Min(35, n.Length)] : null, ["INFDS_BOITE_POSTALE"] = Vide(T("BoitePostale")),
-                ["INFDS_CODE_POSTAL"] = Vide(baseLue ? T("CodePostal") : T("CpClient")), ["INFDS_LOCALITE_POSTALE"] = (baseLue ? T("Localite") : T("LocaliteClient")) is { Length: > 0 } l ? l[..Math.Min(35, l.Length)] : null,
-                ["INFDS_CEDEX"] = Vide(T("Cedex")), ["INFDS_PAYS"] = Vide(baseLue ? T("Pays") : T("PaysClient")), ["INFDS_CLIENT"] = true, ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false,
-                ["INFDS_ID_CLIEN"] = client, ["INFDS_TYPE_ADRESSE"] = T("TypeAdresse") is { Length: > 0 } t ? t : "P",
+                ["NumeroVoie"] = Vide(T("NumeroVoie")), ["ComplementNumero"] = Vide(T("ComplementNumero")), ["TypeVoie"] = T("Voie") is { Length: > 0 } v ? v[..Math.Min(3, v.Length)] : null,
+                ["NomVoie"] = T("NomVoie") is { Length: > 0 } n ? n[..Math.Min(35, n.Length)] : null, ["BoitePostale"] = Vide(T("BoitePostale")),
+                ["CodePostal"] = Vide(baseLue ? T("CodePostal") : T("CpClient")), ["Localite"] = (baseLue ? T("Localite") : T("LocaliteClient")) is { Length: > 0 } l ? l[..Math.Min(35, l.Length)] : null,
+                ["Cedex"] = Vide(T("Cedex")), ["Pays"] = Vide(baseLue ? T("Pays") : T("PaysClient")), ["EstClient"] = true, ["EstPret"] = false, ["EstTransmis"] = false,
+                ["IdClient"] = client, ["TypeAdresse"] = T("TypeAdresse") is { Length: > 0 } t ? t : "P",
             };
         }
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.INFO_DESTINATAIRE", ct);
-        return await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS", valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+        var presentes = await EditionsV2.ColonnesAsync(geste, "edi.DestinataireEdition", ct);
+        return await geste.InsererAsync("edi.DestinataireEdition", "Id", valeurs.Where(v => presentes.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
     }
 
     private static string? Vide(string t) => t.Length == 0 ? null : t;

@@ -77,7 +77,7 @@ internal static partial class RejouerFormalite
         if (restees.Count > 0) { ecarts++; sortie.WriteLine($"  ECART DECISION_JUDICIAIRE : {restees.Count} decision(s) non rendue(s) avant signature"); }
 
         // Les editions, decision par decision : deux decisions d'une audience ecrivent parfois au meme avocat.
-        var produites = await LireAsync(v3, $"SELECT * FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({Ids(processus)}) ORDER BY DMNED_ID_DMNED");
+        var produites = await LireAsync(v3, $"SELECT * FROM {{DEMANDE_EDITION}} WHERE DMNED_ID_DMND IN ({Ids(processus)}) ORDER BY DMNED_ID_DMNED");
         var enPlus = 0;
         foreach (var dj in decisions)
         {

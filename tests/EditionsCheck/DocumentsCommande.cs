@@ -60,7 +60,7 @@ internal static partial class Programme
         await RecopierAsync(v2, $"""
             SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({ids})
                OR DMNED_NUM_GROUPE IN (SELECT DMNED_NUM_GROUPE FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({ids}) AND DMNED_NUM_GROUPE <> '')
-            """, cn, "v2.DEMANDE_EDITION");
+            """, cn, "edi.Edition");
         using var word = new LecteurWord();
         foreach (var par in tirage.GroupBy(t => t.Code))
         {
@@ -100,7 +100,8 @@ internal static partial class Programme
         foreach (var schema in new[] { "v2", "ref", "rcs" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
         foreach (var table in new[] { "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe" }) await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
         await SqlAsync(cn, $"UPDATE ref.InformationGreffe SET CodeGreffe = '{await ScalaireAsync(recette, "SELECT CODE_GREFFE_POURADRESSE FROM dbo.INFO_GREFFE")}'");
-        await RecopierAsync(recette, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)})", cn, "v2.DEMANDE_EDITION");
+        // Colonnes nommees : RIG_RECETTE n'a pas DEMANDE_EDITION_IMPRESSION_DIFFEREE, que l'import joint pour la date voulue.
+        await RecopierAsync(recette, $"SELECT {string.Join(", ", RigV3.Serveur.Import.Editions.Edition.Colonnes.Select(c => c.V2))} FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)})", cn, "edi.Edition");
         await RecopierDemandesAsync(recette, cn, $"DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)}))");
         await RecopierAsync(recette, "SELECT * FROM dbo.PARAM_EDITIONS", cn, "v2.PARAM_EDITIONS");
         await RecopierAsync(recette, "SELECT * FROM dbo.ELEMENT_FUSION", cn, "v2.ELEMENT_FUSION");
@@ -201,7 +202,7 @@ internal static partial class Programme
         await using var cn = new SqlConnection(jetable.Connexion);
         await cn.OpenAsync();
         await SqlAsync(cn, "CREATE SCHEMA v2");
-        await RecopierAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)})", cn, "v2.DEMANDE_EDITION");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)})", cn, "edi.Edition");
         var editions = new List<MoteurModelesHtml.Edition>();
         foreach (var id in ids) editions.Add((await MoteurModelesHtml.EditionAsync(cn, id, CancellationToken.None, type: "FUSION_CRYSTAL"))!);
         var sources = string.Join(", ", editions.SelectMany(e => Regex.Matches(e.Parametres["SQL"], "'[0-9A-F-]{36}'").Select(m => m.Value)).Distinct());
@@ -214,7 +215,7 @@ internal static partial class Programme
             var date = await DateDocumentV2Async(v2, e.NumeroDocument!);
             var depots = await ListeDepotsPc.DepotsAsync(cn, e.Parametres["SQL"], CancellationToken.None);
             // « Visualiser » : la meme edition, videe de son document, est offerte et rendue.
-            await SqlAsync(cn, $"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {e.Id}");
+            await SqlAsync(cn, $"UPDATE edi.Edition SET NumeroDocument = NULL WHERE Id = {e.Id}");
             var offerte = (await ListeDepotsPc.FabricablesAsync(cn, [e.Id], CancellationToken.None)).Contains(e.Id);
             var pdfV3 = (await ListeDepotsPc.DocumentAsync(cn, e.Id, date, CancellationToken.None))?.Contenu;
             var pdfV2 = PdfParWord((await DocumentV2Async(v2, e.NumeroDocument!))!, sortie);

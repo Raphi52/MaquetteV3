@@ -158,13 +158,6 @@ internal static class Banc
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3930401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
-                DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
-                DMNED_NUM_DOCUMENT_FLUX varchar(50) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
-                DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL,
-                DMNED_REFERENCE_DESTINATAIRE varchar(100) NULL, DMNED_IMPRESSION bit NULL, DMNED_AFF_AVANT_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL,
-                DMNED_CODE_PROCESSUS varchar(40) NULL);
             INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du Tribunal de Commerce de Grenoble|PL Firmin Gautier', 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE',
                 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE', 'Palais de Justice Place Firmin Gautier CS 90150 - 38019 GRENOBLE CEDEX 1',
@@ -242,11 +235,11 @@ internal static class Banc
         string? flux = null, string? destinataire = null, string? adresse = null, bool impression = true, bool afficher = false, string type = "FUSION_RIG",
         string? document = null)
         => int.Parse(await Valeur(b.Greffe.Connexion, """
-            INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
+            INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
                 DMNED_NUM_DOCUMENT_EDITION, DMNED_NUM_DOCUMENT_FLUX, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, DMNED_DESIGNATION_DESTINATAIRE,
                 DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_IMPRESSION, DMNED_AFF_AVANT_IMPRESSION, DMNED_CODE_PROCESSUS)
-            OUTPUT INSERTED.DMNED_ID_DMNED
-            VALUES (3930501, @p, @l, @m, @t, @d, @f, @s, @i, @dest, @adr, @imp, @aff, 'EDIT_PC')
+            VALUES (3930501, @p, @l, @m, @t, @d, @f, @s, @i, @dest, @adr, @imp, @aff, 'EDIT_PC');
+            SELECT MAX(Id) FROM edi.Edition;
             """, ("@p", phase), ("@l", libelle), ("@m", maquette), ("@t", type), ("@d", document), ("@f", flux), ("@s", source), ("@i", idSource),
             ("@dest", destinataire), ("@adr", adresse), ("@imp", impression), ("@aff", afficher)), CultureInfo.InvariantCulture);
 
@@ -255,7 +248,7 @@ internal static class Banc
         await using var cn = new SqlConnection(b.Greffe.Connexion);
         await cn.OpenAsync();
         await using var cmd = new SqlCommand("SELECT ISNULL(DMNED_PHASE_TRAITEMENT, ''), ISNULL(DMNED_NUM_DOCUMENT_EDITION, ''), ISNULL(DMNED_NUM_DOCUMENT_FLUX, '') " +
-                                             "FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", cn);
+                                             "FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id", cn);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync();
         await r.ReadAsync();

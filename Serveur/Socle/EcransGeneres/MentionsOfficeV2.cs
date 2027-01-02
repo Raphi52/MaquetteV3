@@ -807,10 +807,10 @@ internal static partial class MentionsOfficeV2
             suppression = await EditionsV2.DemandeEditionAsync(geste, idDemande, parametre, "", "EVT_PROC", numeroSource, null, null, ct,
                 new Dictionary<string, object?>
                 {
-                    ["DMNED_IS_NON_SUPPRESSIBLE"] = true, ["DMNED_CODE_PROCESSUS"] = P("CODE_PROCESSUS"), ["DMNED_CODE_MAQUETTE"] = P("CODE_MAQUETTE"),
-                    ["DMNED_LIBELLE_SOURCE"] = $"{p.Code.Code} - {date:dd/MM/yyyy} (EP {(ordre is null or DBNull ? "sans n° ordre" : $"n° {ordre}")})", ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE",
-                    ["DMNED_DESIGNATION_DESTINATAIRE"] = EditionsEvenementV2.DocumentInterne, ["DMNED_LES_NUMEROS"] = numeroPc, ["DMNED_ENVOI_AU_COFFRE"] = false,
-                    ["DMNED_NOMBRE_EXEMPLAIRE"] = int.TryParse(P("NOMBRE_EXEMPLAIRES") as string, out var exemplaires) ? exemplaires : 1,
+                    ["EstNonSupprimable"] = true, ["CodeProcessus"] = P("CODE_PROCESSUS"), ["CodeMaquette"] = P("CODE_MAQUETTE"),
+                    ["LibelleSource"] = $"{p.Code.Code} - {date:dd/MM/yyyy} (EP {(ordre is null or DBNull ? "sans n° ordre" : $"n° {ordre}")})", ["TypeDestinataire"] = "ENTITE",
+                    ["NomDestinataire"] = EditionsEvenementV2.DocumentInterne, ["Numeros"] = numeroPc, ["EstEnvoyeeAuCoffre"] = false,
+                    ["NombreExemplaires"] = int.TryParse(P("NOMBRE_EXEMPLAIRES") as string, out var exemplaires) ? exemplaires : 1,
                 });
         }
         else if (p.Mention)

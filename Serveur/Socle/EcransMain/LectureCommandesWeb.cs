@@ -109,7 +109,7 @@ public static class LectureCommandesWeb
     private static string Requete(Portee b, string filtre, string ordre, bool plafonnee) => $"""
         SELECT {(plafonnee ? "TOP (@plafond) " : "")}c.Id, c.Reference, c.NumeroSuivi, c.CommandeeLe, c.Famille,
                c.TypeProduit, c.Origine, c.Siren, c.Denomination, c.NomRequerant, c.Etat,
-               c.Motif, c.TraiteeLe, d.NumeroDemande AS NumeroDemande, d.NumeroIndicatif AS DossierDemande,
+               c.Motif, c.TraiteeLe, d.NumeroDemande, d.NumeroIndicatif AS DossierDemande,
                c.IdDemande, c.Flux,
                {(b.Correction ? "adr.Id AS Correction, adr.NumeroVoie, adr.ComplementNumero, adr.TypeVoie, adr.NomVoie, adr.PreAdresse, adr.SuiteAdresse, adr.BoitePostale, adr.CodePostal, adr.Localite, adr.Pays" : "NULL AS Correction")},
                CASE WHEN {EnAttenteEnvoi} THEN 1 ELSE 0 END AS EnAttenteEnvoi,
@@ -162,24 +162,24 @@ public static class LectureCommandesWeb
 
     /// <summary>Les éditions de la demande des commandes validées, dans l'ordre où elles ont été posées. Une colonne que la table
     /// d'un banc n'a pas se lit vide (<paramref name="colonnes"/> : celles de la base).</summary>
-    private static string RequeteEditions(IReadOnlySet<string> colonnes, bool mails, bool pseudo)
+    private static string RequeteEditions(IReadOnlySet<string> colonnes, bool pseudo)
     {
         string C(string nom) => colonnes.Contains(nom) ? $"e.{nom}" : $"NULL AS {nom}";
         // « AUTRES INSCRIPTIONS » : la pseudo-variable est celle de la DEMANDE (EcritureCommandesWeb), seule l'édition de l'état
         // (source CMD_ETAT_END) l'imprime -- la lettre de la même demande ne la porte pas.
         // fix-ok: la lecture des éditions ne relisait pas PSEUDO_VARIABLE (banc CommandesWebCheck rouge, « lecture LOT2_ETAT_END_RSM= » sur ALPHA).
-        var autres = pseudo && colonnes.Contains("DMNED_CODE_ENTITE_SOURCE")
-            ? "CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'CMD_ETAT_END' THEN (SELECT TOP (1) p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE AS p "
-              + $"WHERE p.PSDVR_ID_DEMANDE = e.DMNED_ID_DMND AND p.PSDVR_NOM_VARIABLE = '{EnvoisCommandesWeb.AutresInscriptions}') END"
+        var autres = pseudo && colonnes.Contains("EntiteSource")
+            ? "CASE WHEN e.EntiteSource = 'CMD_ETAT_END' THEN (SELECT TOP (1) p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE AS p "
+              + $"WHERE p.PSDVR_ID_DEMANDE = e.IdDemande AND p.PSDVR_NOM_VARIABLE = '{EnvoisCommandesWeb.AutresInscriptions}') END"
             : "NULL";
         return $"""
-            SELECT e.DMNED_ID_DMND, {C("DMNED_LIBELLE_DOCUMENT")}, {C("DMNED_CODE_MAQUETTE")}, {C("DMNED_TYPE_PAPIER")},
-                   {C("DMNED_NOMBRE_EXEMPLAIRE")}, {C("DMNED_PHASE_TRAITEMENT")}, {C("DMNED_IMPRIMANTE")}, {C("DMNED_EMAIL_TYPE")},
-                   {C("DMNED_ADRESSE_MAIL_DESTINATAIRE")}, {autres} AS AutresInscriptions,
-                   {(mails ? "(SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL AS m WHERE m.DMEEE_ID_DMNED = e.DMNED_ID_DMNED)" : "0")} AS Mails
-            FROM v2.DEMANDE_EDITION AS e
-            WHERE e.DMNED_ID_DMND IN (SELECT CAST(j.value AS int) FROM OPENJSON(@demandes) AS j)
-            ORDER BY e.DMNED_ID_DMND, e.DMNED_ID_DMNED
+            SELECT e.IdDemande, {C("LibelleDocument")}, {C("CodeMaquette")}, {C("TypePapier")},
+                   {C("NombreExemplaires")}, {C("Etat")}, {C("NomImprimante")}, {C("TypeCourriel")},
+                   {C("CourrielDestinataire")}, {autres} AS AutresInscriptions,
+                   (SELECT COUNT(*) FROM soc.CourrielEnvoye AS m WHERE m.IdEdition = e.Id) AS Mails
+            FROM edi.Edition AS e
+            WHERE e.IdDemande IN (SELECT CAST(j.value AS int) FROM OPENJSON(@demandes) AS j)
+            ORDER BY e.IdDemande, e.Id
             """;
     }
 
@@ -232,7 +232,7 @@ public static class LectureCommandesWeb
 
         var comptes = new List<CompteCommandesWebLu>();
         await using (var lu = await LectureV2.LireAsync(baseGreffe, $"""
-                         SELECT {TableauSql} AS Tableau, c.Famille AS Famille, c.Etat AS Etat,
+                         SELECT {TableauSql} AS Tableau, c.Famille, c.Etat,
                                 {(b.Journal ? "p.Reussi, ISNULL(p.Raison, N'') AS Raison, ISNULL(p.Candidats, 0) AS Candidats"
                                             : "CAST(NULL AS bit) AS Reussi, N'' AS Raison, 0 AS Candidats")}, {(parGreffe ? "g.Code" : "''")} AS CodeGreffe, COUNT(*) AS Nombre
                          FROM edi.CommandeWeb AS c
@@ -362,7 +362,7 @@ public static class LectureCommandesWeb
     {
         var autres = new Dictionary<string, string>(StringComparer.Ordinal);
         await using var r = await LectureV2.LireAsync(baseGreffe, $"""
-            SELECT g.Code AS Code, COALESCE(NULLIF(LTRIM(RTRIM(g.Ville)), ''), g.Libelle) AS Ville
+            SELECT g.Code, COALESCE(NULLIF(LTRIM(RTRIM(g.Ville)), ''), g.Libelle) AS Ville
             FROM ref.Greffe AS g
             WHERE g.Code <> @greffe AND ISNULL(g.Etat, '') <> '0'
               AND NOT EXISTS (SELECT 1 FROM ref.AncienCodeGreffe AS a WHERE a.Code = g.Code AND a.NouveauCode = @greffe)
@@ -490,22 +490,21 @@ public static class LectureCommandesWeb
     {
         var parDemande = new Dictionary<int, List<EditionCommandeLue>>();
         var colonnes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using (var c = await LectureV2.LireAsync(baseGreffe, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('v2.DEMANDE_EDITION')", ct))
+        await using (var c = await LectureV2.LireAsync(baseGreffe, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('edi.Edition')", ct))
             while (await c.ReadAsync(ct)) colonnes.Add(c.GetString(0));
-        if (!colonnes.Contains("DMNED_ID_DMND") || !colonnes.Contains("DMNED_ID_DMNED")) return parDemande;
-        var mails = await LectureV2.ValeurAsync(baseGreffe, "SELECT CASE WHEN OBJECT_ID('v2.DEMANDE_EDITION_EMAIL') IS NULL THEN 0 ELSE 1 END", ct) is 1;
+        if (!colonnes.Contains("IdDemande") || !colonnes.Contains("Id")) return parDemande;
         var pseudo = await LectureV2.ValeurAsync(baseGreffe, "SELECT CASE WHEN OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL THEN 0 ELSE 1 END", ct) is 1;
-        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEditions(colonnes, mails, pseudo), ct,
+        await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEditions(colonnes, pseudo), ct,
                                                       new SqlParameter("@demandes", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(demandes) });
         while (await r.ReadAsync(ct))
         {
-            var demande = Convert.ToInt32(r["DMNED_ID_DMND"], CultureInfo.InvariantCulture);
+            var demande = Convert.ToInt32(r["IdDemande"], CultureInfo.InvariantCulture);
             if (!parDemande.TryGetValue(demande, out var liste)) parDemande[demande] = liste = [];
-            liste.Add(new EditionCommandeLue(FormeLigne.Texte(r, "DMNED_LIBELLE_DOCUMENT").Trim(), FormeLigne.Texte(r, "DMNED_CODE_MAQUETTE").Trim(),
-                FormeLigne.Texte(r, "DMNED_TYPE_PAPIER").Trim(),
-                r["DMNED_NOMBRE_EXEMPLAIRE"] is DBNull ? 1 : Convert.ToInt32(r["DMNED_NOMBRE_EXEMPLAIRE"], CultureInfo.InvariantCulture),
-                FormeLigne.Texte(r, "DMNED_PHASE_TRAITEMENT").Trim(), FormeLigne.Texte(r, "DMNED_IMPRIMANTE").Trim(),
-                FormeLigne.Texte(r, "DMNED_EMAIL_TYPE").Trim(), FormeLigne.Texte(r, "DMNED_ADRESSE_MAIL_DESTINATAIRE").Trim(),
+            liste.Add(new EditionCommandeLue(FormeLigne.Texte(r, "LibelleDocument").Trim(), FormeLigne.Texte(r, "CodeMaquette").Trim(),
+                FormeLigne.Texte(r, "TypePapier").Trim(),
+                r["NombreExemplaires"] is DBNull ? 1 : Convert.ToInt32(r["NombreExemplaires"], CultureInfo.InvariantCulture),
+                FormeLigne.Texte(r, "Etat").Trim(), FormeLigne.Texte(r, "NomImprimante").Trim(),
+                FormeLigne.Texte(r, "TypeCourriel").Trim(), FormeLigne.Texte(r, "CourrielDestinataire").Trim(),
                 Convert.ToInt32(r["Mails"], CultureInfo.InvariantCulture), FormeLigne.Texte(r, "AutresInscriptions").Trim()));
         }
         return parDemande;

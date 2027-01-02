@@ -25,7 +25,7 @@ lignes:
 2013B60001 | KBIS INTERNE ALPHA SARL · 523 006 010 · 1 Kbis interne, le dernier le 15/01/2025 | Dossiers RCS | EnCours | []
 controle: SELECT CONCAT(Etat, '|', IdDossier, '|', NumeroIndicatif, '|', Nom) FROM rcs.DemandeLiee WHERE CodeFonction = 'XEX' AND IdDossier = 2300602 => V|2300602|2013B60002|KBIS INTERNE BETA SAS
 # L'extrait pose pour le service Kbis (lot 12 du plan-0b5d53ce) : la ligne « lot un » du parametrage XEX, comme les 171 XEX validees de RIG_DEV.
-controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_TRANSMISSION, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_NOMBRE, '|', CONVERT(int, l.LGEDT_DIFFERE), '|', l.LGEDT_ETAT_EDT, '|', l.LGEDT_SCEAU, '|', l.LGEDT_IMP_BAC), ',') FROM v2.LIGNE_EDITION AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XEX' AND d.IdDossier = 2300602 => KBISXML_1_PDF|PDF|Proximité|1|1|0|I|sceau-et-signature|SB
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, '|', l.LGEDT_TRANSMISSION, '|', l.LGEDT_DESTINATION_PHYSIQUE, '|', l.LGEDT_NUM_ORDRE, '|', l.LGEDT_NOMBRE, '|', CONVERT(int, l.LGEDT_DIFFERE), '|', l.LGEDT_ETAT_EDT, '|', l.LGEDT_SCEAU, '|', l.LGEDT_IMP_BAC), ',') FROM jeu.LigneEditionV2 AS l JOIN rcs.DemandeLiee AS d ON d.Id = l.LGEDT_ID_DMND WHERE d.CodeFonction = 'XEX' AND d.IdDossier = 2300602 => KBISXML_1_PDF|PDF|Proximité|1|1|0|I|sceau-et-signature|SB
 fiche: 2300602
 Dossier RCS › Numéro de gestion = 2013B60002
 Demande › Désignation = KBIS INTERNE BETA SAS

@@ -107,8 +107,8 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
                 edition = await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametre, null, "DOSSIER_RCS", dossier, lot, null, ct,
                     new Dictionary<string, object?>
                     {
-                        ["DMNED_LIBELLE_SOURCE"] = d.NumeroGestion, ["DMNED_RECTO_VERSO"] = rectoVerso, ["DMNED_AFF_AVANT_IMPRESSION"] = avantImpression,
-                        ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = bloc, ["DMNED_CODE_MAQUETTE"] = maquette,
+                        ["LibelleSource"] = d.NumeroGestion, ["EstRectoVerso"] = rectoVerso, ["EstAfficheeAvantImpression"] = avantImpression,
+                        ["NomDestinataire"] = d.Designation, ["BlocAdresse"] = bloc, ["CodeMaquette"] = maquette,
                     });
                 editions++;
                 listees.Add((d, typeLettre));
@@ -203,13 +203,10 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
     /// <summary>Recto verso, affichage avant impression et maquette du parametre (:168-170) ; le parametre existe (lu juste avant).</summary>
     private static async Task<(bool RectoVerso, bool AvantImpression, string? Maquette)> OptionsAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.PARAMETRE_EDITION", ct);
-        string Colonne(string nom) => colonnes.Contains(nom) ? nom : $"NULL AS {nom}";
         await using var r = await geste.LireAsync(
-            $"SELECT {Colonne("PRMED_RECTO_VERSO")}, {Colonne("PRMED_AFFICHER_AVANT_IMPRESSION")}, {Colonne("PRMED_CODE_MAQUETTE")} " +
-            "FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = @code", ct, new SqlParameter("@code", code));
+            "SELECT EstRectoVerso, EstAfficheAvantImpression, CodeMaquette FROM edi.ModeleEdition WHERE Code = @code", ct, new SqlParameter("@code", code));
         await r.ReadAsync(ct);
-        return (r["PRMED_RECTO_VERSO"] is true, r["PRMED_AFFICHER_AVANT_IMPRESSION"] is true,
-                r["PRMED_CODE_MAQUETTE"] is DBNull ? null : FormeLigne.Texte(r, "PRMED_CODE_MAQUETTE"));
+        return (r["EstRectoVerso"] is true, r["EstAfficheAvantImpression"] is true,
+                r["CodeMaquette"] is DBNull ? null : FormeLigne.Texte(r, "CodeMaquette"));
     }
 }

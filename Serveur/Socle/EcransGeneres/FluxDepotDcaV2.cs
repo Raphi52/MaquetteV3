@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Microsoft.Data.SqlClient;
 using RigV3.Contrats.EcransGeneres;
 using RigV3.Serveur.Socle.EcransMain;
+using RigV3.Serveur.Socle.EnvoiDocuments;
 
 namespace RigV3.Serveur.Socle.EcransGeneres;
 
@@ -161,22 +162,21 @@ internal static class FluxDepotDcaV2
 
     /// <summary>
     /// PREPARE le courriel des editions de <paramref name="idDemande"/> (<paramref name="ids"/>, celles que le geste vient d'ecrire) : pour chacune qui part a un destinataire dont le
-    /// courriel est connu, le modele, l'objet, le texte et le mode d'envoi « courriel » sur l'edition, et sa ligne dans la file des courriels (v2.DEMANDE_EDITION_EMAIL), sans envoi.
+    /// courriel est connu, le modele, l'objet, le texte et le mode d'envoi « courriel » sur l'edition, et sa ligne dans la file des courriels (soc.CourrielEnvoye), sans envoi.
     /// Rend les adresses.
     /// </summary>
     internal static async Task<IReadOnlyList<string>> PreparerCourrielAsync(GesteEnCours geste, IReadOnlyList<int> ids, Modele modele, CancellationToken ct)
     {
-        var edition = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        var file = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_EMAIL", ct);
-        if (file.Count == 0 || !edition.Contains("DMNED_EMAIL_TYPE")) return [];
+        var edition = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
+        if (!edition.Contains("TypeCourriel")) return [];
         var adresses = new List<string>();
         foreach (var id in ids)
         {
             string adresse;
             bool imprimee;
             await using (var r = await geste.LireAsync("""
-                SELECT RTRIM(DMNED_ADRESSE_MAIL_DESTINATAIRE), CONVERT(bit, ISNULL(DMNED_IMPRESSION, 0)) FROM v2.DEMANDE_EDITION
-                WHERE DMNED_ID_DMNED = @i AND ISNULL(DMNED_ADRESSE_MAIL_DESTINATAIRE, '') <> '' AND ISNULL(DMNED_DESIGNATION_DESTINATAIRE, @interne) <> @interne
+                SELECT RTRIM(CourrielDestinataire), CONVERT(bit, ISNULL(EstImprimee, 0)) FROM edi.Edition
+                WHERE Id = @i AND ISNULL(CourrielDestinataire, '') <> '' AND ISNULL(NomDestinataire, @interne) <> @interne
                 """, ct, new SqlParameter("@i", id), new SqlParameter("@interne", EditionsRcsV2.DocumentInterne)))
             {
                 if (!await r.ReadAsync(ct)) continue;
@@ -184,17 +184,14 @@ internal static class FluxDepotDcaV2
             }
             var pose = new Dictionary<string, object?>
             {
-                ["DMNED_EMAIL_TYPE"] = modele.Type, ["DMNED_EMAIL_SUJET"] = modele.Sujet, ["DMNED_EMAIL_CORPS"] = modele.Corps, ["DMNED_MAIL_ENVOYE_VALIDATION"] = true,
+                ["TypeCourriel"] = modele.Type, ["SujetCourriel"] = modele.Sujet, ["CorpsCourriel"] = modele.Corps, ["EstCourrielALaValidation"] = true,
                 // _MAJModeEnvoi (DemandeEdition.cs:1235-1290) : 8 une lettre imprimee, 512 un courriel ; RIG_DEV : 520 imprimee et envoyee, 512 envoyee seulement.
-                ["DMNED_MODE_ENVOI"] = (imprimee ? 8 : 0) + 512,
+                ["ModeEnvoi"] = (imprimee ? 8 : 0) + 512,
             }.Where(c => edition.Contains(c.Key)).ToList();
-            await geste.EcrireAsync($"UPDATE v2.DEMANDE_EDITION SET {string.Join(", ", pose.Select((c, n) => $"{c.Key} = @v{n}"))} WHERE DMNED_ID_DMNED = @i", ct,
+            await geste.EcrireAsync($"UPDATE edi.Edition SET {string.Join(", ", pose.Select((c, n) => $"{c.Key} = @v{n}"))} WHERE Id = @i", ct,
                 [.. pose.Select((c, n) => new SqlParameter($"@v{n}", c.Value ?? DBNull.Value)), new SqlParameter("@i", id)]);
-            await geste.InsererAsync("v2.DEMANDE_EDITION_EMAIL", "DMEEE_ID_DMEEE", new Dictionary<string, object?>
-            {
-                ["DMEEE_ID_DMNED"] = id, ["DMEEE_TYPE"] = modele.Type, ["DMEEE_SUJET"] = modele.Sujet, ["DMEEE_CORPS"] = modele.Corps, ["DMEEE_FROM"] = modele.De, ["DMEEE_COPY_TO"] = modele.Copie,
-                ["DMEEE_CORPS_HTML"] = modele.Html, ["DMEEE_TO"] = adresse, ["DMEEE_DATE_CREATION"] = geste.Maintenant, ["DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false,
-            }.Where(c => file.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value), ct);
+            await FileCourriels.PreparerAsync(geste.Base, geste.Transaction,
+                new CourrielAPreparer(id, modele.Type, modele.Sujet, modele.Corps, modele.De, modele.Copie, modele.Html, adresse), geste.Maintenant, ct);
             if (!adresses.Contains(adresse, StringComparer.OrdinalIgnoreCase)) adresses.Add(adresse);
         }
         return adresses;

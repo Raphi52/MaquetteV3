@@ -210,7 +210,7 @@ internal static partial class BancJudiciaire
         await using var g = new SqlConnection(baseListes.Connexion);
         await g.OpenAsync();
         using var b = new Banc(commun.Rig, commun.Commune, g, commun.ChaineCommune, baseListes.Connexion, Directory.CreateTempSubdirectory("rigv3-listes-").FullName);
-        foreach (var s in new[] { "v2", "rcs", "ref", "soc" }) await Lire(g, $"CREATE SCHEMA {s}");
+        foreach (var s in new[] { "v2", "rcs", "ref", "soc", "edi" }) await Lire(g, $"CREATE SCHEMA {s}");
         const string nes = "DSSRC_DATE_IMMAT >= '20250320'";
         foreach (var (sql, table) in new[]
         {
@@ -299,10 +299,10 @@ internal static partial class BancJudiciaire
         // --- Les dates de depart de vraies commandes du site, les sept derniers jours d'expedition de RIG_DEV.
         var dernier = (DateTime)(await Lire(b.Rig, "SELECT MAX(LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT) m FROM LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND LGEDT_TEXTE_PARAMETRE LIKE '%SL-GTC3801-%'"))[0]["m"]!;
         var jour = dernier.Date.AddDays(1);
-        await Copier(b, $"SELECT * FROM LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND LGEDT_PLIEUSE_DATE_IMPRESSION BETWEEN '{jour.AddDays(-20):yyyyMMdd}' AND '{jour:yyyyMMdd}'", "v2.LIGNE_EDITION");
-        await Copier(b, "SELECT TOP (0) * FROM DEMANDE_EDITION", "v2.DEMANDE_EDITION");
-        await Copier(b, "SELECT DMND_ID_DMND Id, DMND_NUM_DEMANDE NumeroDemande FROM DEMANDE WHERE DMND_ID_DMND IN (" + string.Join(',', (await Lire(g, "SELECT DISTINCT LGEDT_ID_DMND d FROM v2.LIGNE_EDITION WHERE LGEDT_ID_DMND IS NOT NULL")).Select(l => l["d"])) + ")", "rcs.Demande");
-        var parties = (await Lire(g, "SELECT CONVERT(varchar(max), LGEDT_TEXTE_PARAMETRE) p, LGEDT_PLIEUSE_DATE_IMPRESSION i, LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT a, (SELECT NumeroDemande FROM rcs.Demande WHERE Id = LGEDT_ID_DMND) n FROM v2.LIGNE_EDITION"))
+        await Copier(b, $"SELECT LGEDT_CODE_MODELE_DOC CodeModele, LGEDT_TEXTE_PARAMETRE Parametres, LGEDT_PLIEUSE_DATE_IMPRESSION ImprimeeLe, LGEDT_PLIEUSE_DATE_AFFRANCHISSEMENT AffranchieLe, LGEDT_ID_DMND IdDemande FROM LIGNE_EDITION WHERE LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND LGEDT_PLIEUSE_DATE_IMPRESSION BETWEEN '{jour.AddDays(-20):yyyyMMdd}' AND '{jour:yyyyMMdd}'", "edi.LigneEdition");
+        await Copier(b, "SELECT TOP (0) DMNED_TYPE_GENERATION TypeGeneration, DMNED_CODE_MAQUETTE CodeMaquette, DMNED_PARAMETRE_GENERATION Parametres, DMNED_PLIEUSE_DATE_IMPRESSION ImprimeeLe, DMNED_PLIEUSE_DATE_AFFRANCHISSEMENT AffranchieLe, DMNED_ID_DMND IdDemande FROM DEMANDE_EDITION", "edi.Edition");
+        await Copier(b, "SELECT DMND_ID_DMND Id, DMND_NUM_DEMANDE NumeroDemande FROM DEMANDE WHERE DMND_ID_DMND IN (" + string.Join(',', (await Lire(g, "SELECT DISTINCT IdDemande d FROM edi.LigneEdition WHERE IdDemande IS NOT NULL")).Select(l => l["d"])) + ")", "rcs.Demande");
+        var parties = (await Lire(g, "SELECT CONVERT(varchar(max), l.Parametres) p, l.ImprimeeLe i, l.AffranchieLe a, (SELECT d.NumeroDemande FROM rcs.Demande d WHERE d.Id = l.IdDemande) n FROM edi.LigneEdition l"))
             .Select(l => (Commande: Regex.Match((string)l["p"]!, "REFERENCE=SL-GTC3801-([0-9]+)").Groups[1].Value, I: l["i"] as DateTime?, A: l["a"] as DateTime?, N: l["n"])).Where(p => p.Commande.Length > 0).ToList();
         foreach (var c in parties.Select(p => p.Commande).Distinct()) await Lire(site, "INSERT INTO COMMANDEARTICLE (IDCommande) VALUES (@c)", ("@c", c));
         var dejaRendue = parties.First(p => p.A > jour.AddDays(-DatesSiteWeb.Jours)).Commande;

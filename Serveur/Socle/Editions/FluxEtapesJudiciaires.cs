@@ -74,7 +74,7 @@ internal sealed partial class ExtractionJudiciaire
     {
         var dossier = tetes ?? await FluxModelesHtml.DossierDemandeAsync(cn, e.IdDemande, ct);
         var de = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT ISNULL(DMNED_CODE_ENTITE_DESTINATAIRE, '') AS Code, ISNULL(DMNED_VALEUR_ID_DESTINATAIRE, '') AS Valeur FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id
+            SELECT ISNULL(EntiteDestinataire, '') AS Code, ISNULL(ValeurDestinataire, '') AS Valeur FROM edi.Edition WHERE Id = @id
             """, ct, ("@id", e.Id));
         var liste = MoteurModelesHtml.ListeParametres(e.Liste);
         var destination = tetes is null ? FluxModelesHtml.Texte(de?["Code"]).Trim() : CourriersNeufs.DestinataireLibre;

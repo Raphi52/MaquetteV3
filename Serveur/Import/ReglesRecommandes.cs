@@ -38,7 +38,7 @@ public sealed class ReglesRecommandes : IReglesImport
                 new("LTREC_ID_NINSC", "le non-inscrit est le dossier de la lettre (IdDossier)", ColonneEcartee.Toutes),
                 .. EcartsDeListe.Ecarter("LTREC_", ("la sous-adresse : elle est dans l'adresse (rcs.Adresse)", "ID_SSADR_X"), ("une lettre, et non un paquet : vrai partout, RIG v2 n'envoie rien d'autre", "LETTRE")),
             ],
-        }, ("IdAdresse", "ADRESSE_BASE"), ("IdDossier", LienImport.SelonLaLigne), ("IdAction", null), ("IdDemande", null), ("TypeRetour", null));
+        }, ("IdAdresse", "ADRESSE_BASE"), ("IdDossier", LienImport.SelonLaLigne), ("IdAction", null), ("IdDemande", null), ("IdEdition", "DEMANDE_EDITION"), ("TypeRetour", null));
 
     private static TableImport Suivis => ReglesPersonnes.Regle("edi.LettreRecommandee", Suivi, new OrigineV2(Suivi, "LRARI_NUM_LRAR",
         [
@@ -73,7 +73,10 @@ public static class Recommandes
 
     public sealed record Table(string V2, string V3, string CleV2, (string V2, string V3)[] Colonnes) : CarteTable(V2, V3, CleV2, Colonnes)
     {
-        public override string Schema => Recommandes.Schema;
+        /// <summary>Le schema de la table neuve, quand elle sert a plus que les editions (soc.CourrielEnvoye).</summary>
+        public string Rangee { get; init; } = Recommandes.Schema;
+
+        public override string Schema => Rangee;
     }
 
     private static readonly Table TypeRetour = new("PARAM_LRAR_INFOS", "TypeRetourRecommande", "PRMLI_CODE", [("PRMLI_CODE", "Code"), ("PRMLI_LIBELLE", "Libelle"), ("PRMLI_A_GERER", "EstAGerer")])

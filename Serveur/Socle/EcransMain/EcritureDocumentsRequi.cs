@@ -200,9 +200,9 @@ internal static class EcritureDocumentsRequi
     internal static async Task<Destinataire?> LireDestinataireAsync(GesteEnCours geste, int? info, bool toque, CancellationToken ct)
     {
         if (info is not { } id) return null;
-        await using var r = await geste.LireAsync("SELECT INFDS_NOM_DESTINATAIRE, INFDS_BLOC_ADRESSE FROM v2.INFO_DESTINATAIRE WHERE INFDS_ID_INFDS = @i", ct,
+        await using var r = await geste.LireAsync("SELECT Nom AS Nom, BlocAdresse AS BlocAdresse FROM edi.DestinataireEdition WHERE Id = @i", ct,
                                                   new SqlParameter("@i", id));
-        return await r.ReadAsync(ct) ? new(id, FormeLigne.Texte(r, "INFDS_NOM_DESTINATAIRE"), FormeLigne.Texte(r, "INFDS_BLOC_ADRESSE"), toque) : null;
+        return await r.ReadAsync(ct) ? new(id, FormeLigne.Texte(r, "Nom"), FormeLigne.Texte(r, "BlocAdresse"), toque) : null;
     }
 
     /// <summary>Les réglages de la sortie ; le refus de RIG v2 quand REQUI_EDITION demande une file que le greffe ne déclare pas (:1716, :1731).</summary>
@@ -310,11 +310,11 @@ internal static class EcritureDocumentsRequi
                                                        s.Destinataire?.Id, s.Agent);
         // Une copie d'acte n'a rien à fusionner : RIG v2 la pose déjà éditée (LGEDT_ETAT_EDT « E »).
         if (d.Parametre is not null)
-            await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_TEXTE_PARAMETRE = @p, LGEDT_ETAT_EDT = 'E' WHERE LGEDT_ID_LGEDT = @l", ct, new SqlParameter("@p", d.Parametre), new SqlParameter("@l", ligne));
+            await geste.EcrireAsync("UPDATE edi.LigneEdition SET Parametres = @p, EtatEdition = 'E' WHERE Id = @l", ct, new SqlParameter("@p", d.Parametre), new SqlParameter("@l", ligne));
         await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(libelle, "RIG_LOT_UN"), libelle, null, null, s.File, s.Imprimante, ct,
             Entete(s, d.Nombre, s.RectoVerso, d.Bac, $"<PARAMETRES GARDER_EDITION_LOT1=\"1\" NUM_DEMANDE=\"{numero}\" />", s.Destinataire?.Nom ?? "", new()
             {
-                ["DMNED_CODE_MAQUETTE"] = d.Modele, ["DMNED_CODE_PROCESSUS"] = "REQUI", ["DMNED_ID_LGEDT"] = ligne, ["DMNED_LIBELLE_SOURCE"] = numero,
+                ["CodeMaquette"] = d.Modele, ["CodeProcessus"] = "REQUI", ["IdLigneEdition"] = ligne, ["LibelleSource"] = numero,
             }));
     }
 
@@ -334,10 +334,10 @@ internal static class EcritureDocumentsRequi
                 await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(libelle, "REDA_EDITION"), libelle, "DECISION_JUD", EditionsV2.Texte(d.Id), null, s.Imprimante, ct,
                     new Dictionary<string, object?>
                     {
-                        ["DMNED_TYPE_DOCUMENT"] = type, ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE", ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne", ["DMNED_READ_ONLY"] = true,
-                        ["DMNED_NOMBRE_EXEMPLAIRE"] = checked((short)nombre), ["DMNED_TYPE_PAPIER"] = papier, ["DMNED_RECTO_VERSO"] = papier == "SECURISE" || rectoVerso, ["DMNED_AGRAFAGE"] = agrafage,
-                        ["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES CLE=\"2\" LISTE_ENTITE_DESTINATION=\"\" NE_PAS_GENERER=\"0\" NUM_DEMANDE=\"{numero}\" REDA_KEY=\"{cle}\" />",
-                        ["DMNED_LES_NUMEROS"] = $"{d.Role} {d.Repertoire}", ["DMNED_TRIBUNAL_DIGITAL_NATURE_DOC"] = d.Nature, ["DMNED_CODE_CFECP"] = d.Coffre, ["DMNED_NB_TENTATIVES"] = 0, ["DMNED_MODE_ENVOI"] = 8,
+                        ["TypeDocument"] = type, ["TypeDestinataire"] = "ENTITE", ["NomDestinataire"] = "Document interne", ["EstLectureSeule"] = true,
+                        ["NombreExemplaires"] = checked((short)nombre), ["TypePapier"] = papier, ["EstRectoVerso"] = papier == "SECURISE" || rectoVerso, ["EstAgrafee"] = agrafage,
+                        ["Parametres"] = $"<PARAMETRES CLE=\"2\" LISTE_ENTITE_DESTINATION=\"\" NE_PAS_GENERER=\"0\" NUM_DEMANDE=\"{numero}\" REDA_KEY=\"{cle}\" />",
+                        ["Numeros"] = $"{d.Role} {d.Repertoire}", ["NatureTribunalDigital"] = d.Nature, ["CodePieceCoffre"] = d.Coffre, ["ModeEnvoi"] = 8,
                     });
             }
         return poses;
@@ -355,8 +355,8 @@ internal static class EcritureDocumentsRequi
         await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(Libelle, p.TypeGeneration), Libelle, "CMD_ETAT_END", EditionsV2.Texte(commande), s.File, s.Imprimante, ct,
             new Dictionary<string, object?>
             {
-                ["DMNED_CODE_MAQUETTE"] = p.Maquette, ["DMNED_CODE_PROCESSUS"] = p.Processus, ["DMNED_LIBELLE_SOURCE"] = "NAVIRE", ["DMNED_TYPE_PAPIER"] = p.TypePapier, ["DMNED_RECTO_VERSO"] = p.RectoVerso,
-                ["DMNED_DESIGNATION_DESTINATAIRE"] = s.Destinataire?.Nom ?? "interne", ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = s.Destinataire?.Bloc ?? "",
+                ["CodeMaquette"] = p.Maquette, ["CodeProcessus"] = p.Processus, ["LibelleSource"] = "NAVIRE", ["TypePapier"] = p.TypePapier, ["EstRectoVerso"] = p.RectoVerso,
+                ["NomDestinataire"] = s.Destinataire?.Nom ?? "interne", ["BlocAdresse"] = s.Destinataire?.Bloc ?? "",
             });
         return new(p.Maquette, 1);
     }
@@ -378,23 +378,22 @@ internal static class EcritureDocumentsRequi
             Entete(s, c.ExemplairesEtat, parametre.RectoVerso, parametre.TypePapier, $"<PARAMETRES HAS_OBSERVATION=\"0\" NUM_DEMANDE=\"{numero}\" />",
                 s.Destinataire?.Nom ?? "interne", new()
                 {
-                    ["DMNED_CODE_MAQUETTE"] = parametre.Maquette, ["DMNED_CODE_PROCESSUS"] = parametre.Processus,
-                    ["DMNED_LIBELLE_SOURCE"] = debiteur.Nom ?? c.Cible.Nom, ["DMNED_LES_NUMEROS"] = c.Cible.Siren.Length > 0 ? c.Cible.Siren : null,
+                    ["CodeMaquette"] = parametre.Maquette, ["CodeProcessus"] = parametre.Processus,
+                    ["LibelleSource"] = debiteur.Nom ?? c.Cible.Nom, ["Numeros"] = c.Cible.Siren.Length > 0 ? c.Cible.Siren : null,
                 }));
     }
 
     private static Dictionary<string, object?> Entete(Sortie s, int exemplaires, bool rectoVerso, string papier, string parametres, string destinataire,
                                                       Dictionary<string, object?> propres)
     {
-        propres["DMNED_TYPE_PAPIER"] = papier;
-        propres["DMNED_TYPE_DESTINATAIRE"] = "LIBRE";
-        propres["DMNED_NOMBRE_EXEMPLAIRE"] = checked((short)exemplaires);
-        propres["DMNED_RECTO_VERSO"] = rectoVerso;
-        propres["DMNED_PARAMETRE_GENERATION"] = parametres;
-        propres["DMNED_DESIGNATION_DESTINATAIRE"] = destinataire;
-        propres["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = s.Destinataire?.Bloc ?? "";
-        propres["DMNED_NB_TENTATIVES"] = 0;
-        propres["DMNED_MODE_ENVOI"] = 8;
+        propres["TypePapier"] = papier;
+        propres["TypeDestinataire"] = "LIBRE";
+        propres["NombreExemplaires"] = checked((short)exemplaires);
+        propres["EstRectoVerso"] = rectoVerso;
+        propres["Parametres"] = parametres;
+        propres["NomDestinataire"] = destinataire;
+        propres["BlocAdresse"] = s.Destinataire?.Bloc ?? "";
+        propres["ModeEnvoi"] = 8;
         return propres;
     }
 

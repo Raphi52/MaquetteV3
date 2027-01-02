@@ -95,8 +95,8 @@ internal sealed class EcrivainListeDeliberes : IEcrivainEcran
         var id = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(titre, "FUSION_ASPOSE"), titre, null, null, null, null, ct,
             new Dictionary<string, object?>
             {
-                ["DMNED_LIBELLE_SOURCE"] = "Liste des délibérés", ["DMNED_PHASE_TRAITEMENT"] = "E", ["DMNED_NUM_DOCUMENT_EDITION"] = numero,
-                ["DMNED_IMPRESSION"] = false,
+                ["LibelleSource"] = "Liste des délibérés", ["Etat"] = "E", ["NumeroDocument"] = numero,
+                ["EstImprimee"] = false,
             });
         var n = instances.Length;
         var trace = new TraceGeste("demande", $"l'édition « {titre} »", EditionsV2.Texte(id), "a cree", null,

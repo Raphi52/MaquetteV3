@@ -44,7 +44,7 @@ internal static partial class Programme
         ("v2.GED_RIG", "SELECT GDRG_ID_GED_RIG, GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_FICHIER, GDRG_FICHIER_PDF, GDRG_DATE_ARCHIVAGE, GDRG_DATE_FICHIER_PDF, GDRG_GUID_VIDIGED, GDRG_BASE_VIDIGED FROM dbo.GED_RIG "
                        + "WHERE GDRG_NUM_DOCUMENT IN (SELECT DCMDS_NUM_DOCUMENT_1 FROM dbo.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER IN ({0}))"),
         ("v2.SECTION_MAQUETTE", "SELECT * FROM dbo.SECTION_MAQUETTE"), ("v2.PARAM_EDITIONS", "SELECT * FROM dbo.PARAM_EDITIONS"),
-        ("v2.PARAMETRE_EDITION", "SELECT PRMED_CODE, PRMED_CODE_MAQUETTE FROM dbo.PARAMETRE_EDITION"), ("v2.MAQUETTE", "SELECT MQTT_CODE_MAQUETTE, MQTT_NUM_DOCUMENT FROM dbo.MAQUETTE"),
+        ("edi.ModeleEdition", "SELECT PRMED_CODE AS Code, PRMED_CODE_MAQUETTE AS CodeMaquette FROM dbo.PARAMETRE_EDITION"), ("v2.MAQUETTE", "SELECT MQTT_CODE_MAQUETTE, MQTT_NUM_DOCUMENT FROM dbo.MAQUETTE"),
         ("pcol.Annotation", "SELECT * FROM dbo.ANNOTATION WHERE ANNOT_ID_DCJDC IN ({0})"),
         ("pcol.Juge", "SELECT * FROM dbo.JUGE"), ("pcol.Siege", "SELECT * FROM dbo.SIEGER"), ("pcol.Composition", "SELECT * FROM dbo.COMPOSITION"),
         ("v2.VIDIGED_DJ", "SELECT * FROM dbo.VIDIGED_DJ WHERE VGDDJ_ID_DCJDC IN ({0})"),
@@ -101,7 +101,7 @@ internal static partial class Programme
         await using var jetable = await BaseJetable.CreerAsync("MinutesTirees");
         await using var cn = new SqlConnection(jetable.Connexion);
         await cn.OpenAsync();
-        foreach (var schema in new[] { "v2", "soc", "pcol", "ref" }) await new SqlCommand($"CREATE SCHEMA {schema}", cn).ExecuteNonQueryAsync();
+        foreach (var schema in new[] { "v2", "soc", "pcol", "ref", "edi" }) await new SqlCommand($"CREATE SCHEMA {schema}", cn).ExecuteNonQueryAsync();
         foreach (var (table, requete) in SourcesDocument)
             await RecopierAsync(v2, string.Format(CultureInfo.InvariantCulture, requete, string.Join(", ", decisions)), cn, table);
         await RecopierAsync(v3, "SELECT TypeEdition, Partie, Version, Fichier, Origine FROM soc.GabaritReda", cn, "soc.GabaritReda");
@@ -151,8 +151,9 @@ internal static partial class Programme
         foreach (var (edition, decision, attendu) in v2Lignes)
         {
             var posee = await MinutesAudience.DemandeMinuteAsync(cn, null, decision, default, seule: true);
-            var ecarts = attendu.Where(c => Valeur(posee.Colonnes.GetValueOrDefault(c.Key)) != c.Value)
-                .Select(c => $"{c.Key} V2 « {c.Value} » V3 « {Valeur(posee.Colonnes.GetValueOrDefault(c.Key))} »").ToList();
+            string Obtenu(string colonne) => Valeur(posee.Colonnes.GetValueOrDefault(RigV3.Serveur.Import.Editions.ColonnesDeLEdition()[colonne["DMNED_".Length..]]!));
+            var ecarts = attendu.Where(c => Obtenu(c.Key) != c.Value)
+                .Select(c => $"{c.Key} V2 « {c.Value} » V3 « {Obtenu(c.Key)} »").ToList();
             if (ecarts.Count == 0 && posee.Garder) identiques++;
             else Console.WriteLine($"INFO  : minute {edition} (décision {decision}) : {(posee.Garder ? "" : "non gardée ; ")}{string.Join(" ; ", ecarts)}");
         }
@@ -184,7 +185,7 @@ internal static partial class Programme
             new GesteEcran(TypeGeste.Agir, [id.ToString(CultureInfo.InvariantCulture)], new Dictionary<string, string>()), agent, DateTime.Now, new DistributeurNumeros(), default);
         async Task<int> Minutes()
         {
-            await using var cmd = new SqlCommand("SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_TYPE_DOCUMENT = 'JGTM' AND DMNED_VALEUR_ID_SOURCE = '449921'", cn);
+            await using var cmd = new SqlCommand("SELECT COUNT(*) FROM edi.Edition WHERE TypeDocument = 'JGTM' AND ValeurSource = '449921'", cn);
             return (int)(await cmd.ExecuteScalarAsync())!;
         }
         const string jugement = "(SELECT DCMDS_NUM_DOCUMENT_1 FROM v2.DOCUMENT_DOSSIER WHERE DCMDS_CODE_ENTITE = 'REDA_DECI_JUD' AND DCMDS_VALEUR_ID_METIER = @e)";
@@ -202,7 +203,7 @@ internal static partial class Programme
         var fait = await Jouer(decision);
         Exiger(fait is { Fait: true, Editions: [{ IdEdition: > 0 }] } && await Minutes() == avant + 1, $"{prefixe} : une minute de plus au tableau des éditions ({fait.Message})");
         if (fait.Editions is not [{ IdEdition: var edition }]) return;
-        var ligne = await LigneAsync(cn, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition);
+        var ligne = await LigneAsync(cn, "jeu.DemandeEditionV2", "DMNED_ID_DMNED", edition);
         var demande = await LigneAsync(cn, "jeu.DemandeV2", "DMND_ID_DMND", ligne!["DMNED_ID_DMND"]!);
         var dossier = await LigneAsync(cn, "jeu.DossierDemandeV2", "DSSDM_ID_DMND", ligne["DMNED_ID_DMND"]!);
         Exiger((string)demande!["DMND_CODE_PROSS"]! == "REDA" && (string)demande["DMND_ETAT_DEMANDE"]! == "V" && Regex.IsMatch((string)demande["DMND_LES_NUMEROS"]!, @"^\S+ \S+")

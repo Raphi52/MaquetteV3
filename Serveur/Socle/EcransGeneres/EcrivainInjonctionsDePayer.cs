@@ -63,7 +63,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// CE QUI S'ÉCRIT : rcs.Affaire et rcs.Demande IPE VALIDÉE (ou la demande IPE_TRIDIG reprise), son DOSSIER_DEMANDE 2J ; pcol.Instance (rôle
 /// de la série du code affaire, répertoire JGAFF) ; pcol.Partie (demandeurs DOIP avec copie de la décision, défendeur FOIP lié à son
-/// dossier) ; pcol.Decision préparée ; pcol.ChefDemande ; la facture (articles, facture, encaissement) ; v2.DEMANDE_EDITION du
+/// dossier) ; pcol.Decision préparée ; pcol.ChefDemande ; la facture (articles, facture, encaissement) ; edi.Edition du
 /// KBis ou du certificat ; la formalité Tribunal digital traitée. Trace : famille « affaire », « a cree », puis la facture.
 /// Et (lot 9 du plan-0b5d53ce, 03/12/2026) : LES ÉVÉNEMENTS -- ceux de création du code affaire (R_CODEAFFAIR_CODE_EVE_PRO_CREA,
 /// OPE_INSTANCE.cs:414-430 : « NIP;IPPIECES » pour PDIP), survenus du jour, et ceux que l'agent ajoute à l'étape « Événements »
@@ -419,8 +419,8 @@ internal sealed class EcrivainInjonctionsDePayer : IEcrivainEcran
             await EditionsV2.DemandeEditionAsync(geste, demande.Id, parametreOrdonnance, null, "DECI_JUDICIAIRE", sourceDecision, null, null, ct,
                 new Dictionary<string, object?>
                 {
-                    ["DMNED_LIBELLE_SOURCE"] = type.Valeur, ["DMNED_LES_NUMEROS"] = creeeInstance.NumRole,
-                    ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne", ["DMNED_IMPRESSION"] = !demat,
+                    ["LibelleSource"] = type.Valeur, ["Numeros"] = creeeInstance.NumRole,
+                    ["NomDestinataire"] = "Document interne", ["EstImprimee"] = !demat,
                 });
             ordonnance = parametreOrdonnance.Libelle + (demat ? " (non imprimée : le juge signe en démat)" : "");
         }

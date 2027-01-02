@@ -56,9 +56,9 @@ public static class ListeCreancesContestees
     /// <summary>Ce qu'une liste reprend de la convocation qu'elle accompagne.</summary>
     private static readonly string[] Reprises =
     [
-        "DMNED_CODE_ENTITE_SOURCE", "DMNED_VALEUR_ID_SOURCE", "DMNED_MODE_ENVOI", "DMNED_IMPRESSION", "DMNED_IMPRIMANTE", "DMNED_LOT", "DMNED_TYPE_PAPIER", "DMNED_RECTO_VERSO", "DMNED_ENVOI_AU_COFFRE",
-        "DMNED_CODE_CFECP", "DMNED_NOM_COFFRE_FORT", "DMNED_TRIBUNAL_DIGITAL_NATURE_DOC", "DMNED_TYPE_DESTINATAIRE", "DMNED_CODE_ENTITE_DESTINATAIRE", "DMNED_VALEUR_ID_DESTINATAIRE",
-        "DMNED_DESIGNATION_DESTINATAIRE", "DMNED_BLOC_ADRESSE_DESTINATAIRE", "DMNED_ADRESSE_MAIL_DESTINATAIRE", "DMNED_LES_NUMEROS",
+        "EntiteSource", "ValeurSource", "ModeEnvoi", "EstImprimee", "NomImprimante", "NomFile", "TypePapier", "EstRectoVerso", "EstEnvoyeeAuCoffre",
+        "CodePieceCoffre", "NomCoffre", "NatureTribunalDigital", "TypeDestinataire", "EntiteDestinataire", "ValeurDestinataire",
+        "NomDestinataire", "BlocAdresse", "CourrielDestinataire", "Numeros",
     ];
 
     /// <summary>Pose une liste par convocation du debiteur trouvee sur <paramref name="demandes"/> ; rend le nombre de listes, ou pourquoi il n'y en a pas (null : rien a dire).
@@ -69,10 +69,10 @@ public static class ListeCreancesContestees
         if ((await CreationPcV2.ParametreAsync(geste, Reglage, ct))?.Trim() != "1") return (0, null);
         var marques = demandes.Select((_, i) => $"@d{i}").ToArray();
         var convocations = new List<(int Demande, Dictionary<string, object?> Valeurs)>();
-        var colonnes = Reprises.Intersect(await RelancesRsurv.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct), StringComparer.OrdinalIgnoreCase).ToList();
+        var colonnes = Reprises.Intersect(await RelancesRsurv.ColonnesAsync(geste, "edi.Edition", ct), StringComparer.OrdinalIgnoreCase).ToList();
         await using (var r = await geste.LireAsync($"""
-            SELECT DMNED_ID_DMND, {string.Join(", ", colonnes)} FROM v2.DEMANDE_EDITION AS e WHERE DMNED_ID_DMND IN ({string.Join(", ", marques)})
-              AND EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION AS p WHERE p.PRMED_CODE_MAQUETTE = e.DMNED_CODE_MAQUETTE AND p.PRMED_CODE LIKE '%CONV%' AND p.PRMED_CODE LIKE '%DEB%') ORDER BY DMNED_ID_DMNED
+            SELECT IdDemande, {string.Join(", ", colonnes)} FROM edi.Edition AS e WHERE IdDemande IN ({string.Join(", ", marques)})
+              AND EXISTS (SELECT 1 FROM edi.ModeleEdition AS p WHERE p.CodeMaquette = e.CodeMaquette AND p.Code LIKE '%CONV%' AND p.Code LIKE '%DEB%') ORDER BY Id
             """, ct, [.. demandes.Select((d, i) => new SqlParameter(marques[i], d))]))
             while (await r.ReadAsync(ct))
                 convocations.Add((r.GetInt32(0), colonnes.Where(c => r[c] is not DBNull).ToDictionary(c => c, c => (object?)r[c])));
@@ -84,7 +84,7 @@ public static class ListeCreancesContestees
         var flux = await FluxAsync(geste.Base, geste.Transaction, instances, ct);
         foreach (var (demande, valeurs) in convocations)
         {
-            valeurs["DMNED_LIBELLE_SOURCE"] = numeroPc;
+            valeurs["LibelleSource"] = numeroPc;
             if (await EditionsV2.DemandeEditionWordAsync(geste, demandeDuLot ?? demande, Parametre, ct, valeurs, flux) is { Refus: { } refus }) return (0, refus);
         }
         return (convocations.Count, null);

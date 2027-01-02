@@ -136,9 +136,13 @@ internal static partial class BancRequisitions
                         SELECT CONCAT('LDEC ', DMNED_CODE_ENTITE_SOURCE, ' ', DMNED_VALEUR_ID_SOURCE, ' ', DMNED_TYPE_DOCUMENT, ' ', DMNED_LIBELLE_DOCUMENT, ' ', DMNED_LES_NUMEROS, ' ', DMNED_NOMBRE_EXEMPLAIRE, ' ', DMNED_TYPE_PAPIER, ' ',
                                DMNED_RECTO_VERSO, ' ', DMNED_TYPE_GENERATION, ' ', DMNED_DESIGNATION_DESTINATAIRE, ' ', DMNED_TRIBUNAL_DIGITAL_NATURE_DOC, ' ',
                         """;
-                    const string Ldec = Edition + """
+                    const string Editee = """
+                        SELECT CONCAT('LDEC ', ed.EntiteSource, ' ', ed.ValeurSource, ' ', ed.TypeDocument, ' ', ed.LibelleDocument, ' ', ed.Numeros, ' ', ed.NombreExemplaires, ' ', ed.TypePapier, ' ',
+                               ed.EstRectoVerso, ' ', ed.TypeGeneration, ' ', ed.NomDestinataire, ' ', ed.NatureTribunalDigital, ' ',
+                        """;
+                    const string Ldec = Editee + """
                          d.Nom, ' ', d.NumeroIndicatif, ' ', d.Numeros, ' ', d.IdAffaire, ' ', d.Etat, d.EstEnCours, ' ', o.Nature, '=', o.IdInstance)
-                        FROM rcs.Demande AS d JOIN v2.DEMANDE_EDITION ON DMNED_ID_DMND = d.Id JOIN rcs.DemandeObjet AS o ON o.IdDemande = d.Id WHERE d.Id = @d ORDER BY DMNED_ID_DMNED
+                        FROM rcs.Demande AS d JOIN edi.Edition AS ed ON ed.IdDemande = d.Id JOIN rcs.DemandeObjet AS o ON o.IdDemande = d.Id WHERE d.Id = @d ORDER BY ed.Id
                         """;
                     const string LdecV2 = Edition + """
                          DMND_NOM, ' ', DMND_NUM_INDICATIF, ' ', DMND_LES_NUMEROS, ' ', DMND_ID_AFFRE, ' ', DMND_ETAT_DEMANDE, DMND_EN_COURS, ' ', IIF(DSSDM_CODE_SEQUENCEUR = 'DECISION_JUD', 'Instance', DSSDM_CODE_SEQUENCEUR), '=', DSSDM_VALEUR_SEQUENCEUR)

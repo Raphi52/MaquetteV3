@@ -58,7 +58,7 @@ public sealed record CourrielCompose(
 public sealed record PieceCourriel(string Nom, byte[] Contenu);
 
 /// <summary>
-/// Le courriel d'une ligne de la file des courriels d'edition (v2.DEMANDE_EDITION_EMAIL : objet, texte, expediteur, copie, destinataires, deja
+/// Le courriel d'une ligne de la file des courriels d'edition (soc.CourrielEnvoye : objet, texte, expediteur, copie, destinataires, deja
 /// fixes a sa preparation) et les documents qu'il porte par lien : ce que EditionLot2EmettreMails remet a EmailEnvoye (DemandeEditionEmail.
 /// EnvoyerMail, DemandeEditionEmail.cs:629-647 : reponse nulle, liens des pieces). SED-008, lot 14 du plan-78e3a1ea.
 /// </summary>

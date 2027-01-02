@@ -71,7 +71,7 @@ internal static partial class BancLrar
         }
         foreach (var (titre, sql) in new[]
         {
-            ("lettres du jour (edition, demande, processus, phase, n° de lettre)", "SELECT DMNED_ID_DMNED, NumeroDemande, CodeFonction, DMNED_PHASE_TRAITEMENT, DMNED_NUM_LRAR, DMNED_PLIEUSE_DATE_IMPRESSION, DMNED_PLIEUSE_DATE_REMISE FROM v2.DEMANDE_EDITION JOIN rcs.Demande ON Id = DMNED_ID_DMND WHERE DMNED_MODE_ENVOI & 64 = 64 AND DMNED_DATE_CREATION >= CONVERT(date, DATEADD(DAY, -1, SYSDATETIME()))"),
+            ("lettres du jour (edition, demande, processus, phase, n° de lettre)", "SELECT DMNED_ID_DMNED, NumeroDemande, CodeFonction, DMNED_PHASE_TRAITEMENT, DMNED_NUM_LRAR, DMNED_PLIEUSE_DATE_IMPRESSION, DMNED_PLIEUSE_DATE_REMISE FROM jeu.DemandeEditionV2 JOIN rcs.Demande ON Id = DMNED_ID_DMND WHERE DMNED_MODE_ENVOI & 64 = 64 AND DMNED_DATE_CREATION >= CONVERT(date, DATEADD(DAY, -1, SYSDATETIME()))"),
             ("plis (enveloppe, demande, pli CIP, etat, pieces)", "SELECT IENV_ID_IMP_ENVELOPPE, IENV_NUM_DEMANDE, IENV_CIP_ID_PLI, IENV_ETAT, (SELECT COUNT(*) FROM dbo.IMP_FICHIER WHERE IFIC_ID_IMP_ENVELOPPE = IENV_ID_IMP_ENVELOPPE) FROM dbo.IMP_ENVELOPPE"),
             ("statuts au centre", "SELECT COUNT(*) FROM dbo.SUIVI_ENVELOPPE"),
             ("lettre (n°, date, type, timbre, mode)", "SELECT LRARI_NUM_LRAR, LRARI_DATE_RECEPTION, LRARI_TYPE_DATE, LRARI_SMARTDATA, LRARI_MODE_TRAITEMENT FROM jeu.LettreSuivieV2 WHERE LRARI_ID_ENVELOPPE IN (SELECT IENV_ID_IMP_ENVELOPPE FROM dbo.IMP_ENVELOPPE)"),

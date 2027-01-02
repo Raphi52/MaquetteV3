@@ -246,10 +246,10 @@ internal sealed partial class FluxInscriptions
             await x.EcrireAsync("""
                 UPDATE m SET EstEditee = 1
                 FROM rcs.FormaliteSurete AS m JOIN rcs.DemandeLiee AS d ON d.IdSurete = m.IdSurete
-                JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
-                WHERE e.DMNED_ID_DMNED = @p AND m.Nature = N'Mention' AND m.EstEditee = 0
-                  AND ISNULL(e.DMNED_NUM_ORDRE_GROUPE, 0) = (SELECT MAX(ISNULL(g.DMNED_NUM_ORDRE_GROUPE, 0)) FROM v2.DEMANDE_EDITION AS g
-                                                             WHERE g.DMNED_NUM_GROUPE = e.DMNED_NUM_GROUPE AND g.DMNED_CODE_PROCESSUS = e.DMNED_CODE_PROCESSUS)
+                JOIN edi.Edition AS e ON e.IdDemande = d.Id
+                WHERE e.Id = @p AND m.Nature = N'Mention' AND m.EstEditee = 0
+                  AND ISNULL(e.OrdreGroupe, 0) = (SELECT MAX(ISNULL(g.OrdreGroupe, 0)) FROM edi.Edition AS g
+                                                             WHERE g.NumeroGroupe = e.NumeroGroupe AND g.CodeProcessus = e.CodeProcessus)
                 """, idEdition);
         else if (e.Processus.Equals("ETAT_ENDETTEMENT", StringComparison.OrdinalIgnoreCase) && await x.CommandeAsync() is { } commande && commande.Vide("DateEdition"))
             await x.EcrireAsync("UPDATE rcs.CommandeEtatSurete SET DateEdition = @date WHERE Id = @p AND DateEdition IS NULL",
@@ -344,7 +344,7 @@ internal sealed partial class FluxInscriptions
         etape.Operation("dossier RCS");
         (await ReferencesClientAsync(etape, demande)).Ult("adresse destinataire", (_e.Designation + "|" + _e.BlocAdresse).Replace("\r\n", "|", StringComparison.Ordinal));
         await InterlocuteurAsync(etape, demande, principale);
-        etape.Operation("Edition").Ult("ModeEnvoi", ModeEnvoi((await UneAsync("SELECT DMNED_MODE_ENVOI FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @p", _e.Id))?.N("DMNED_MODE_ENVOI")));
+        etape.Operation("Edition").Ult("ModeEnvoi", ModeEnvoi((await UneAsync("SELECT ModeEnvoi AS ModeEnvoi FROM edi.Edition WHERE Id = @p", _e.Id))?.N("ModeEnvoi")));
     }
 
     /// <summary>DemandeEditionPourServices.GetLibelleModeEnvoi : un seul mode, la lettre simple n'est pas dite.</summary>
@@ -496,16 +496,16 @@ internal sealed partial class FluxInscriptions
             .Ult("objet envoi CINS", $"Votre demande {edition} a été régularisée par les services du greffe.");
 
         foreach (var piece in await LignesAsync("""
-            SELECT de.DMNED_NOMBRE_EXEMPLAIRE, ISNULL(m.MQTT_LIBELLE, de.DMNED_LIBELLE_DOCUMENT) AS Modele
-            FROM v2.DEMANDE_EDITION AS de LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.DMNED_CODE_MAQUETTE
-            WHERE de.DMNED_ID_DMND = @p AND (de.DMNED_IMPRESSION = 1 OR de.DMNED_ENVOI_PAR_MAIL = 1) AND ISNULL(de.DMNED_NATURE_EDITION, '') <> 'RECLAMATION'
-              AND de.DMNED_ID_DMNED <> @edition AND ISNULL(de.DMNED_NUM_GROUPE, '') = @groupe AND ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, '') <> 'Document interne'
-            ORDER BY de.DMNED_IMPRIMANTE, de.DMNED_NUM_ORDRE_GROUPE, de.DMNED_ID_DMNED
+            SELECT de.NombreExemplaires, ISNULL(m.MQTT_LIBELLE, de.LibelleDocument) AS Modele
+            FROM edi.Edition AS de LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.CodeMaquette
+            WHERE de.IdDemande = @p AND (de.EstImprimee = 1 OR de.EstEnvoyeeParCourriel = 1) AND ISNULL(de.NatureEdition, '') <> 'RECLAMATION'
+              AND de.Id <> @edition AND ISNULL(de.NumeroGroupe, '') = @groupe AND ISNULL(de.NomDestinataire, '') <> 'Document interne'
+            ORDER BY de.NomImprimante, de.OrdreGroupe, de.Id
             """, (principale ?? demande).N("Id"), ("@edition", _e.Id), ("@groupe", _e.Groupe)))
         {
             var modele = piece.T("Modele");
             etape.Operation("piece jointe").Ult("code modele doc", modele.Length == 0 ? "" : char.ToUpper(modele[0], FluxModelesHtml.Fr) + modele[1..])
-                .Ult("nb exemplaires", piece.N("DMNED_NOMBRE_EXEMPLAIRE").ToString(CultureInfo.InvariantCulture));
+                .Ult("nb exemplaires", piece.N("NombreExemplaires").ToString(CultureInfo.InvariantCulture));
         }
     }
 

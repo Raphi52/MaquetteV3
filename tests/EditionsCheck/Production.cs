@@ -75,8 +75,8 @@ internal static partial class Programme
         if (!await ImporterAsync(cn, v2, "DEMANDE_EDITION", "DMNED_ID_DMNED", edition, prefixe)) return;
         if (ligneV2["DMNED_ID_DMND"] is int demande && !await ImporterAsync(cn, v2, "DEMANDE", "DMND_ID_DMND", demande, prefixe)) return;
         // La copie : l'edition remise « a generer », comme le service d'edition de RIG v2 l'a prise.
-        await Ecrire(cn, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL, DMNED_PHASE_TRAITEMENT = 'C' WHERE DMNED_ID_DMNED = @e", edition);
-        var avant = await LigneAsync(cn, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition);
+        await Ecrire(cn, "UPDATE edi.Edition SET NumeroDocument = NULL, Etat = 'C' WHERE Id = @e", edition);
+        var avant = await LigneAsync(cn, "jeu.DemandeEditionV2", "DMNED_ID_DMNED", edition);
         if (avant is null) { Exiger(false, $"{prefixe} : la base V3 porte l'édition"); return; }
         var gedAvant = await CompterGedAsync(cn);
 
@@ -84,7 +84,7 @@ internal static partial class Programme
         var vue = await EditionsV2.DocumentAsync(cn, edition, DateTime.Now, CancellationToken.None);
         if (vue?.Type == PaquetMinuteReda.Type)
         {
-            Exiger(await LigneAsync(cn, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition) is { } p && p["DMNED_NUM_DOCUMENT_EDITION"] is null,
+            Exiger(await LigneAsync(cn, "jeu.DemandeEditionV2", "DMNED_ID_DMNED", edition) is { } p && p["DMNED_NUM_DOCUMENT_EDITION"] is null,
                 $"{prefixe} : le paquet envoyé au poste ne range rien tant que Word ne l'a pas assemblé");
             var assemblee = await AssemblageMinuteReda.DocumentAssembleAsync(vue);
             if (assemblee.Contenu is null) { Exiger(false, $"{prefixe} : le Word du poste l'assemble ({assemblee.Motif})"); return; }
@@ -98,7 +98,7 @@ internal static partial class Programme
         await File.WriteAllBytesAsync(Path.Combine(sortie, $"production-{edition}-v3{Path.GetExtension(vue.Nom)}"), produit);
 
         // 2. L'etat de la base apres la production, compare a RIG v2.
-        var apres = await LigneAsync(cn, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition);
+        var apres = await LigneAsync(cn, "jeu.DemandeEditionV2", "DMNED_ID_DMNED", edition);
         var numV3 = apres?["DMNED_NUM_DOCUMENT_EDITION"] as string;
         Exiger(numV3 is not null && Guid.TryParseExact(numV3.Trim(), "D", out _) && numV3.Trim() == numV3.Trim().ToUpperInvariant()
                && numV3.Trim().Length == numV2.Trim().Length,
@@ -112,7 +112,9 @@ internal static partial class Programme
             $"{prefixe} : phase « {apres["DMNED_PHASE_TRAITEMENT"]} » comme RIG v2 (« {ligneV2["DMNED_PHASE_TRAITEMENT"]} » ; SetPhaseGenere, impression simulée)");
         var bougees = avant.Keys.Where(c => c is not ("DMNED_NUM_DOCUMENT_EDITION" or "DMNED_PHASE_TRAITEMENT") && !Pareil(avant[c], apres[c])).ToList();
         Exiger(bougees.Count == 0, $"{prefixe} : rien d'autre de la demande d'édition ne bouge ({(bougees.Count == 0 ? "aucune autre colonne" : string.Join(", ", bougees))})");
-        var ecartsDemande = apres.Keys.Where(c => ligneV2.ContainsKey(c) && c != "DMNED_NUM_DOCUMENT_EDITION" && !Pareil(apres[c], ligneV2[c])).ToList();
+        // DMNED_NB_TENTATIVES : 0 ou vide dans toutes les demandes de RIG v2 (7 026 lues le 01/01/2027), la V3 ne la reprend pas ; un compte réel resterait un écart.
+        var ecartsDemande = apres.Keys.Where(c => ligneV2.ContainsKey(c) && c != "DMNED_NUM_DOCUMENT_EDITION" && !Pareil(apres[c], ligneV2[c])
+            && !(c == "DMNED_NB_TENTATIVES" && apres[c] is null && Convert.ToInt32(ligneV2[c], CultureInfo.InvariantCulture) == 0)).ToList();
         Console.WriteLine($"INFO  : {prefixe} : demande d'édition V3 et RIG v2, colonnes différentes hors le numéro de document : "
                           + (ecartsDemande.Count == 0 ? "aucune" : string.Join(", ", ecartsDemande.Select(c => $"{c} (V3 « {apres[c]} », V2 « {ligneV2[c]} »)"))));
         Exiger(ecartsDemande.Count == 0, $"{prefixe} : la demande d'édition de la V3 est celle de RIG v2 après son service ({ecartsDemande.Count} écart(s))");
@@ -143,7 +145,7 @@ internal static partial class Programme
             $"{prefixe} : « Visualiser » relit le document rangé, octet pour octet ({relu?.Nom ?? relu?.Motif})");
         Exiger(relu?.Type != PaquetMinuteReda.Type, $"{prefixe} : « Visualiser » ne renvoie plus de paquet à assembler");
         Exiger(await CompterGedAsync(cn) == gedAvant + 1
-               && (await LigneAsync(cn, "v2.DEMANDE_EDITION", "DMNED_ID_DMNED", edition))?["DMNED_NUM_DOCUMENT_EDITION"] as string == numV3,
+               && (await LigneAsync(cn, "jeu.DemandeEditionV2", "DMNED_ID_DMNED", edition))?["DMNED_NUM_DOCUMENT_EDITION"] as string == numV3,
             $"{prefixe} : relire ne fabrique ni ne range rien de plus (GED et lien inchangés)");
         var offerte = await EditionsV2.VisualisablesAsync(cn, [new EditionGeste(quoi, "", "", "") { IdEdition = edition }], CancellationToken.None);
         Exiger(offerte.Single().Produite, $"{prefixe} : le tableau des éditions la marque produite (« Visualiser » offert)");

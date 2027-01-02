@@ -451,15 +451,15 @@ public static class CommandesInfogreffe
     {
         // Une panne entre les deux bases laisse la demande ecrite et le flux « extrait » : la demande de CE flux est reprise, pas refaite.
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id
-            WHERE d.CodeFonction = @p AND d.IdDossier = @s AND l.LGEDT_CODE_MODELE_DOC = 'CMDWEB_1_IMP' AND l.LGEDT_TEXTE_PARAMETRE LIKE @f
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.DemandeLiee AS d JOIN edi.LigneEdition AS l ON l.IdDemande = d.Id
+            WHERE d.CodeFonction = @p AND d.IdDossier = @s AND l.CodeModele = 'CMDWEB_1_IMP' AND l.Parametres LIKE @f
             """, ct, new SqlParameter("@p", Processus), new SqlParameter("@s", dossier), new SqlParameter("@f", $"FLUX[_]ID={f.Id.ToString(CultureInfo.InvariantCulture)};FLUX[_]CODEGREFFE={BaseDesFlux};%")))
             if (await r.ReadAsync(ct)) return new Issue(r.GetInt32(0), r.GetString(1), false);
 
         var (demande, numero) = await DemandeAsync(geste, titre, gestion, dossier, c, close: true, ct);
         var destinataire = await DestinataireAsync(geste, c.coordonneesLivraison!, ct);
         var sceau = await SceauAsync(geste, ct);
-        var utilisateur = await UtilisateurAsync(geste, demande, ct);
+        var compte = await CompteAsync(geste, demande, ct);
         ParametresV2 Flux() => new ParametresV2().Fixer("FLUX_ID", f.Id.ToString(CultureInfo.InvariantCulture)).Fixer("FLUX_CODEGREFFE", BaseDesFlux);
         await LigneAsync("CMDWEB_1_IMP", 1, 1, "NORMAL", false, Flux().Fixer("REFERENCE", c.identifiantCommande!.referenceCommande).Fixer("IDENT_CLIENT", c.identificationClient ?? "")
             .Fixer("DATE_CMD", c.identifiantCommande.dateHeureCommande.ToString(@"dd\/MM\/yyyy à HH\hmm", CultureInfo.InvariantCulture)));
@@ -471,8 +471,8 @@ public static class CommandesInfogreffe
 
         async Task LigneAsync(string code, short rang, int nombre, string bacLigne, bool rectoVerso, ParametresV2 texte)
         {
-            var ligne = await LignesEditionV2.AjouterAsync(geste, demande, code, rang, Imprimante, sceau, ct, checked((short)nombre), bacLigne, rectoVerso, destinataire, utilisateur, differe: true);
-            await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_TEXTE_PARAMETRE = @t WHERE LGEDT_ID_LGEDT = @l", ct, new SqlParameter("@t", texte.ToString()), new SqlParameter("@l", ligne));
+            var ligne = await LignesEditionV2.AjouterAsync(geste, demande, code, rang, Imprimante, sceau, ct, checked((short)nombre), bacLigne, rectoVerso, destinataire, compte, differe: true);
+            await geste.EcrireAsync("UPDATE edi.LigneEdition SET Parametres = @t WHERE Id = @l", ct, new SqlParameter("@t", texte.ToString()), new SqlParameter("@l", ligne));
         }
     }
 
@@ -485,9 +485,9 @@ public static class CommandesInfogreffe
     /// <summary>Le nom du type, relu par le recapitulatif (MetierRig.GetTypeProduitByName).</summary>
     private static string NomFamille(FamilleInfogreffe f) => f.ToString();
 
-    private static async Task<int?> UtilisateurAsync(GesteEnCours geste, int demande, CancellationToken ct)
+    private static async Task<int?> CompteAsync(GesteEnCours geste, int demande, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT k.IdV2 FROM rcs.Demande AS d JOIN soc.Compte AS k ON k.Id = d.IdCompte WHERE d.Id = @d", ct, new SqlParameter("@d", demande));
+        await using var r = await geste.LireAsync("SELECT d.IdCompte FROM rcs.Demande AS d WHERE d.Id = @d", ct, new SqlParameter("@d", demande));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) ? r.GetInt32(0) : null;
     }
 
@@ -520,12 +520,12 @@ public static class CommandesInfogreffe
         if (codePostal.Length + ville.Length + nom.Length == 0) throw new CommandeRefusee("L'adresse de la commande KBIS est incorrecte. ");
         var bloc = nom + "|" + voie.Trim() + "|" + (codePostal.Length > 0 ? codePostal + " " : "") + ville
                    + (pays is not ("" or "FRA") ? "|" + libelle.ToUpper(CultureInfo.GetCultureInfo("fr-FR")) : "");
-        return await geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS", new Dictionary<string, object?>
+        return await geste.InsererAsync("edi.DestinataireEdition", "Id", new Dictionary<string, object?>
         {
-            ["INFDS_ID_TRTED"] = await LotOuvertAsync(geste, await EcritureCommandesWeb.ReglageAsync(geste, "DIFFERE_PROCESSUS_CMD_WEB", ct), ct), ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_NOM_DESTINATAIRE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(nom, 255)),
-            ["INFDS_FORMAT_NON_STRUCTURE"] = false, ["INFDS_BLOC_ADRESSE"] = FluxEntrants.Couper(bloc.Replace("||", "|"), 800), ["INFDS_NOM_VOIE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(voie, 35)),
-            ["INFDS_CODE_POSTAL"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(codePostal, 9)), ["INFDS_LOCALITE_POSTALE"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(ville, 35)),
-            ["INFDS_PAYS"] = AdresseCommandeInfogreffe.Vide(pays), ["INFDS_CLIENT"] = false, ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false, ["INFDS_TYPE_ADRESSE"] = "P",
+            ["IdImpression"] = await LotOuvertAsync(geste, await EcritureCommandesWeb.ReglageAsync(geste, "DIFFERE_PROCESSUS_CMD_WEB", ct), ct), ["Transmission"] = "IMP", ["Nom"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(nom, 255)),
+            ["EstAdresseLibre"] = false, ["BlocAdresse"] = FluxEntrants.Couper(bloc.Replace("||", "|"), 800), ["NomVoie"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(voie, 35)),
+            ["CodePostal"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(codePostal, 9)), ["Localite"] = AdresseCommandeInfogreffe.Vide(FluxEntrants.Couper(ville, 35)),
+            ["Pays"] = AdresseCommandeInfogreffe.Vide(pays), ["EstClient"] = false, ["EstPret"] = false, ["EstTransmis"] = false, ["TypeAdresse"] = "P",
         }, ct);
     }
 
@@ -557,8 +557,8 @@ public static class CommandesInfogreffe
         var (suivi, l) = (d.identifiantSuiviCommande ?? "", c.coordonneesLivraison!);
         // Meme reprise que ServirAsync : ces editions portent le numero de suivi de la commande.
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
-            WHERE d.CodeFonction = @p AND d.CreeLe >= (SELECT DATEADD(day, -31, @le)) AND e.DMNED_PARAMETRE_GENERATION LIKE @s
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande AS d JOIN edi.Edition AS e ON e.IdDemande = d.Id
+            WHERE d.CodeFonction = @p AND d.CreeLe >= (SELECT DATEADD(day, -31, @le)) AND e.Parametres LIKE @s
             """, ct, new SqlParameter("@p", Processus), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@s", $"%NUMERO[_]COMMANDE=\"{suivi}\"%REFERENCE[_]COMMANDE=\"{c.identifiantCommande!.referenceCommande}\"%")))
             if (await r.ReadAsync(ct)) return new Issue(r.GetInt32(0), r.GetString(1), false);
 
@@ -573,7 +573,7 @@ public static class CommandesInfogreffe
         await EditionAsync(1, "BORDEREAU_RIG", ordonnance ? "Bordereau d'ordonnance" : "Bordereau de jugement", false, nom + " ", adresse.Replace("|", "\r\n"),
             ("Adresse", adresse.Split('|')[0]), ("ADRESSE_POSTALE_DESTINATAIRE", adresse.Split('|')[0]), ("CODE_POSTAL_DESTINATAIRE", codePostal), ("DATE_COMMANDE", jour),
             ("LIBELLE_DOCUMENT_COMMANDE", court), ("NOMBRE_LIGNE_SQL", "2"), ("NUMERO_COMMANDE", suivi), ("ORIGINE", "2"), ("REFERENCE_COMMANDE", c.identifiantCommande.referenceCommande!),
-            ("REQUETE_SQL", DocumentsCommande.RequeteBordereau(suivi, ordonnance)), ("TYPE_DE_DOCUMENT", type), ("VILLE_DESTINATAIRE", ville));
+            ("REQUETE_SQL", DocumentsCommande.FormeBordereau + suivi), ("TYPE_DE_DOCUMENT", type), ("VILLE_DESTINATAIRE", ville));
         if (ordonnance)
             await EditionAsync(2, "RPT_ORDONNANCE", "Commande ordonnance JC ou PDT en matière de procédure collective", true, nom, adresse,
                 ("Adresse", adresse), ("DATE_COMMANDE", jour), ("DATE_DECISION", MessagesInfogreffe.Jour(o.dateJugement)), ("LIBELLE_DOCUMENT_COMMANDE", court), ("NOM_AFFAIRE", await AffaireAsync(geste, o.numeroAffaire, ct)),
@@ -589,9 +589,9 @@ public static class CommandesInfogreffe
         async Task EditionAsync(int rang, string maquette, string libelle, bool rectoVerso, string designation, string bloc, params (string Cle, string? Valeur)[] parametres)
             => await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(libelle, "REPORT_SQL"), libelle, null, null, "CommandeJudiciaire", Imprimante, ct, new Dictionary<string, object?>
             {
-                ["DMNED_CODE_MAQUETTE"] = maquette, ["DMNED_NOMBRE_EXEMPLAIRE"] = checked((short)d.Exemplaires), ["DMNED_RECTO_VERSO"] = rectoVerso, ["DMNED_NB_TENTATIVES"] = 0, ["DMNED_MODE_ENVOI"] = 8,
-                ["DMNED_DESIGNATION_DESTINATAIRE"] = FluxEntrants.Couper(designation, 255), ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = FluxEntrants.Couper(bloc, 800),
-                ["DMNED_PARAMETRE_GENERATION"] = new XElement("PARAMETRES", parametres.Where(p => p.Valeur is not null).Select(p => new XAttribute(p.Cle, p.Valeur!))).ToString(SaveOptions.DisableFormatting),
+                ["CodeMaquette"] = maquette, ["NombreExemplaires"] = checked((short)d.Exemplaires), ["EstRectoVerso"] = rectoVerso, ["ModeEnvoi"] = 8,
+                ["NomDestinataire"] = FluxEntrants.Couper(designation, 255), ["BlocAdresse"] = FluxEntrants.Couper(bloc, 800),
+                ["Parametres"] = new XElement("PARAMETRES", parametres.Where(p => p.Valeur is not null).Select(p => new XAttribute(p.Cle, p.Valeur!))).ToString(SaveOptions.DisableFormatting),
             });
     }
 

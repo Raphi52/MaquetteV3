@@ -22,14 +22,14 @@ valeur: Étendue › Du n° = F99/974001
 valeur: Étendue › Au n° = F99/974002
 resultat: fait
 contient: Registre chronologique du n° F99/974001 au n° F99/974002 édité, demande 
-controle: SELECT CONCAT(d.Nom, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, '|', CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'affaire' END) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'REGR') => registre chrono|LCHRORC_1_IMP 2|affaire
+controle: SELECT CONCAT(d.Nom, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, '|', CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'affaire' END) FROM rcs.DemandeLiee AS d JOIN jeu.LigneEditionV2 AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'REGR') => registre chrono|LCHRORC_1_IMP 2|affaire
 ---
 geste: Creer
 valeur: Registre › Registre à éditer = Registre des dépôts d'actes
 valeur: Étendue › Date de début = 2026-06-01
 resultat: fait
 contient: Registre des dépôts d'actes du 01/06/2026 édité, demande 
-controle: SELECT CONCAT(d.Nom, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'REGR') => registre des dépôts d'actes|PDAS_1_IMP 3
+controle: SELECT CONCAT(d.Nom, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE) FROM rcs.DemandeLiee AS d JOIN jeu.LigneEditionV2 AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'REGR') => registre des dépôts d'actes|PDAS_1_IMP 3
 ---
 # Le registre certifie jusqu'a hier : les deux formalites de la societe, ni celle de l'agent commercial, ni celle d'avant le registre precedent.
 geste: Creer
@@ -37,7 +37,7 @@ valeur: Registre › Registre à éditer = Registre des formalités certifié
 valeur: Étendue › Date de fin = {J-1:saisie}
 resultat: fait
 contient:  certifié : 2 formalité(s), du F99/974001 au F99/974002, demande 
-controle: SELECT CONCAT(r.Premier, '|', r.Dernier, '|', (SELECT COUNT(*) FROM rcs.InscriptionRegistre AS i WHERE i.IdRegistreAuthentique = r.Id), '|', l.LGEDT_CODE_MODELE_DOC, '|', CASE WHEN r.Du = (SELECT Au FROM rcs.RegistreAuthentique WHERE Id = 9740001) THEN 'a la suite' ELSE 'TROU' END) FROM rcs.RegistreAuthentique AS r JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_LGEDT = r.IdLigneEdition WHERE l.LGEDT_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'REGR') => F99/974001|F99/974002|2|LCHRORC_3_IMP|a la suite
+controle: SELECT CONCAT(r.Premier, '|', r.Dernier, '|', (SELECT COUNT(*) FROM rcs.InscriptionRegistre AS i WHERE i.IdRegistreAuthentique = r.Id), '|', l.LGEDT_CODE_MODELE_DOC, '|', CASE WHEN r.Du = (SELECT Au FROM rcs.RegistreAuthentique WHERE Id = 9740001) THEN 'a la suite' ELSE 'TROU' END) FROM rcs.RegistreAuthentique AS r JOIN jeu.LigneEditionV2 AS l ON l.LGEDT_ID_LGEDT = r.IdLigneEdition WHERE l.LGEDT_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'REGR') => F99/974001|F99/974002|2|LCHRORC_3_IMP|a la suite
 ---
 geste: Creer
 valeur: Registre › Registre à éditer = Registre des formalités certifié
@@ -51,8 +51,8 @@ valeur: Registre › Registre à éditer = Registre des dépôts de comptes
 valeur: Étendue › Date de début = 2026-06-01
 resultat: fait
 contient: Registre des dépôts de comptes du 01/06/2026 édité, demande 
-controle: SELECT CONCAT(d.Nom, '|', STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE), ' ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'REGR') GROUP BY d.Id, d.Nom => registre des dépôts de comptes|PDCA_1_IMP 4|1
-controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ' ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'REGR' AND Nom LIKE 'Registre des formalités certifié%') => LCHRORC_3_IMP CORRINT_1_IMP
+controle: SELECT CONCAT(d.Nom, '|', STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE), ' ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE), '|', (SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN jeu.LigneEditionV2 AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'REGR') GROUP BY d.Id, d.Nom => registre des dépôts de comptes|PDCA_1_IMP 4|1
+controle: SELECT STRING_AGG(e.DMNED_CODE_MAQUETTE, ' ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'REGR' AND Nom LIKE 'Registre des formalités certifié%') => LCHRORC_3_IMP CORRINT_1_IMP
 ---
 geste: Creer
 valeur: Registre › Registre à éditer = Registre des arrivées des formalités
@@ -66,7 +66,7 @@ valeur: Étendue › Date de début = 2026-06-01
 valeur: Étendue › Date de fin = 2026-06-03
 resultat: fait
 contient: Registre des arrivées des formalités du 01/06/2026 au 03/06/2026 édité, demande 
-controle: SELECT CONCAT(d.Nom, '|', STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE), ' ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE), '|', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'REGR') GROUP BY d.Id, d.Nom => Registre des arrivées des formalités : du 01/06/2026 au 03/06/2026|LRDADF_1_IMP 14|1
+controle: SELECT CONCAT(d.Nom, '|', STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE), ' ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE), '|', (SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d JOIN jeu.LigneEditionV2 AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'REGR') GROUP BY d.Id, d.Nom => Registre des arrivées des formalités : du 01/06/2026 au 03/06/2026|LRDADF_1_IMP 14|1
 ---
 # Le registre general de l'endettement (REGE) : par dates seulement.
 geste: Creer
@@ -81,7 +81,7 @@ valeur: Étendue › Date de début = 2026-05-01
 valeur: Étendue › Date de fin = 2026-05-31
 resultat: fait
 contient: Registre général de l'endettement du 01/05/2026 au 31/05/2026 édité, demande 
-controle: SELECT CONCAT(d.CodeFonction, '|', d.Nom, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, '|', CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'affaire' END) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'REGE') => REGE|registre général|LENTREE_2_IMP 5|affaire
+controle: SELECT CONCAT(d.CodeFonction, '|', d.Nom, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, '|', CASE WHEN d.IdAffaire IS NULL THEN 'sans affaire' ELSE 'affaire' END) FROM rcs.DemandeLiee AS d JOIN jeu.LigneEditionV2 AS l ON l.LGEDT_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'REGE') => REGE|registre général|LENTREE_2_IMP 5|affaire
 ---
 # Les casiers par etat (VCJNETAT) : le rejet, propose d'office ; l'autre casier envoye ce mois-la est revenu.
 geste: Creer
@@ -96,4 +96,4 @@ valeur: Étendue › Date de début = 1999-03-01
 valeur: Étendue › Date de fin = 1999-03-31
 resultat: fait
 contient: Casiers judiciaires par état du 01/03/1999 au 31/03/1999, 1 casier(s) édité, demande 
-controle: SELECT CONCAT(d.CodeFonction, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, '|', CASE WHEN CHARINDEX('CASIERS="9740001"', CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION)) > 0 THEN 'le rejet' ELSE 'AUTRE' END) FROM rcs.DemandeLiee AS d JOIN v2.LIGNE_EDITION AS l ON l.LGEDT_ID_DMND = d.Id JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'VCJNETAT') => VCJNETAT|ACJNETAT_1_IMP 1|le rejet
+controle: SELECT CONCAT(d.CodeFonction, '|', l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_NUM_ORDRE, '|', CASE WHEN CHARINDEX('CASIERS="9740001"', CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION)) > 0 THEN 'le rejet' ELSE 'AUTRE' END) FROM rcs.DemandeLiee AS d JOIN jeu.LigneEditionV2 AS l ON l.LGEDT_ID_DMND = d.Id JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'VCJNETAT') => VCJNETAT|ACJNETAT_1_IMP 1|le rejet

@@ -215,11 +215,11 @@ internal static class FichesAudienceV2
         DateTime? dateLrar, citee;
         bool coche;
         await using (var r = await LectureV2.LireAsync(cn, """
-            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, de.DMNED_DATE_CREATION, l.EstCitation AS LRARI_SLN_CITATION, l.TypeRetour AS LRARI_TYPE_DATE, pl.Libelle AS PRMLI_LIBELLE,
+            SELECT i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, de.CreeLe, l.EstCitation AS LRARI_SLN_CITATION, l.TypeRetour AS LRARI_TYPE_DATE, pl.Libelle AS PRMLI_LIBELLE,
                    cit.DateEvenement AS DateCitation
             FROM pcol.Instance AS i
-            JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMNED = @lrar
-            JOIN edi.LettreRecommandee AS l ON l.Numero = de.DMNED_NUM_LRAR AND l.TypeLettre IS NOT NULL
+            JOIN edi.Edition AS de ON de.Id = @lrar
+            JOIN edi.LettreRecommandee AS l ON l.Numero = de.NumeroRecommande AND l.TypeLettre IS NOT NULL
             LEFT JOIN edi.TypeRetourRecommande AS pl ON pl.Code = l.TypeRetour
             OUTER APPLY (SELECT TOP (1) c.DateEvenement FROM pcol.Evenement AS c WHERE c.IdInstance = i.Id
                            AND c.TypeEvenement = @citation ORDER BY c.NumeroOrdre, c.Id) AS cit
@@ -229,7 +229,7 @@ internal static class FichesAudienceV2
             if (!await r.ReadAsync(ct)) return null;
             role = FormeLigne.Texte(r, "INSTN_NUM_ROLE");
             nom = FormeLigne.Texte(r, "INSTN_NOM_COURANT");
-            dateLrar = FormeLigne.DateDe(r, "DMNED_DATE_CREATION");
+            dateLrar = FormeLigne.DateDe(r, "CreeLe");
             citee = FormeLigne.DateDe(r, "DateCitation");
             var code = FormeLigne.Texte(r, "LRARI_TYPE_DATE");
             typeDate = FormeLigne.Texte(r, "PRMLI_LIBELLE") is { Length: > 0 } lib ? lib : code;
@@ -248,9 +248,9 @@ internal static class FichesAudienceV2
 
         int editions = 0, kbis = 0;
         await using (var r = await LectureV2.LireAsync(cn, """
-            SELECT ISNULL(SUM(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'DOSSIER_RCS' THEN 0 ELSE 1 END), 0) AS Editions,
-                   ISNULL(SUM(CASE WHEN e.DMNED_CODE_ENTITE_SOURCE = 'DOSSIER_RCS' THEN 1 ELSE 0 END), 0) AS Kbis
-            FROM rcs.Demande AS d JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.Id
+            SELECT ISNULL(SUM(CASE WHEN e.EntiteSource = 'DOSSIER_RCS' THEN 0 ELSE 1 END), 0) AS Editions,
+                   ISNULL(SUM(CASE WHEN e.EntiteSource = 'DOSSIER_RCS' THEN 1 ELSE 0 END), 0) AS Kbis
+            FROM rcs.Demande AS d JOIN edi.Edition AS e ON e.IdDemande = d.Id
             WHERE d.CodeFonction = 'GCONV' AND d.Nom = 'GCONV instance ' + @role
             """, ct, new SqlParameter("@role", role)))
             if (await r.ReadAsync(ct))

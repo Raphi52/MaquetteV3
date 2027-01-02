@@ -58,7 +58,7 @@ internal sealed class LecteurDossierJudiciaire : IRechercheEcran, IFicheEcran
     // Bloc : 0 instance, 1 PC, 2 prevention. /*i*/, /*p*/, /*r*/ : les filtres de chaque bloc.
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
-        FROM (SELECT 0 AS Bloc, i.Id AS Id, i.NumeroRole AS Numero, i.NomCourant AS Nom,
+        FROM (SELECT 0 AS Bloc, i.Id, i.NumeroRole AS Numero, i.NomCourant AS Nom,
                      i.DateEnrolement AS DateCle, i.TypeAffaire AS Code, {Evenements("IdInstance", "i.Id")}
               FROM pcol.Instance AS i WHERE 1 = 1 /*i*/
               UNION ALL

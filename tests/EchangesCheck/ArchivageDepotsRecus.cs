@@ -371,18 +371,18 @@ internal static partial class BancDemat
         await RegistreAsync(cn, "0", true);
         string Ids(string c) => string.Join(",", tires.Select(t => t[c]).OfType<int>().Append(0));
         await CopierLignes(sourceRegent, cn, "dbo.EDI_IM_INSCRIPTION", $"IMINS_ID_IMINS IN ({Ids("masse")})", "v2.EDI_IM_INSCRIPTION");
-        await CopierLignes(sourceRegent, cn, "dbo.DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({Ids("edition")})", "v2.DEMANDE_EDITION");
+        await CopierLignes(sourceRegent, cn, "dbo.DEMANDE_EDITION", $"DMNED_ID_DMNED IN ({Ids("edition")})", "jeu.DemandeEditionV2");
         await VerserAsync(cn, "rcs.Surete", $"SELECT INEDT_ID_INSCR Id, INEDT_NUM_INSCRIPTION NumeroInscription, RTRIM(INEDT_TYPE_INSCRIPTION) TypeSurete, INEDT_DATE_INSCRIPTION DateInscription, INEDT_PAR_TRANSFERT EstParTransfert, INEDT_RENOUVELABLE EstRenouvelable, ISNULL(INEDT_DATE_DIFFUSION, INEDT_DATE_INSCRIPTION) DateDiffusion FROM dbo.INSCRIPTION WHERE INEDT_ID_INSCR IN ({Ids("inscription")})");
         await VerserAsync(cn, "rcs.FormaliteSurete", $"SELECT FMEDT_ID_FMEDT Id, FMEDT_ID_INSCR IdSurete, 'Inscription' Nature, 1 Ordre, FMEDT_DATE_FORMALITE DateFormalite, '1' EtatArchivage FROM dbo.FORMALITE_ENDETTEMENT WHERE FMEDT_ID_FMEDT IN ({Ids("id")})");
-        await Jouer(cn, "UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = CONCAT('BORD-', DMNED_ID_DMNED)");
+        await Jouer(cn, "UPDATE jeu.DemandeEditionV2 SET DMNED_NUM_DOCUMENT_EDITION = CONCAT('BORD-', DMNED_ID_DMNED)");
         foreach (var t in tires)
             await Jouer(cn, "INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER) VALUES (@n, 'b.pdf', 'pdf', @f)", ("@n", $"BORD-{t["edition"]}"),
                 ("@f", RigV3.Serveur.Socle.Ged.GedGreffe.Archive("b.pdf", Blanc(Math.Max(1, Convert.ToInt32(t["pages"]) - 1), 7))));
         // Un bordereau pas encore produit attend.
-        await Jouer(cn, $"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {tires[0]["edition"]}");
+        await Jouer(cn, $"UPDATE jeu.DemandeEditionV2 SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {tires[0]["edition"]}");
         var erreurs = await Archiver(bg, ArchivageDepotsRecus.Bordereaux, pieces);
         exiger(erreurs.Count == 0 && await Combien(cn, "rcs.FormaliteSurete WHERE EtatArchivage = '1'") == 1, $"bordereaux : celui que le moteur n'a pas encore produit attend ({string.Join(" | ", erreurs.Take(3))})");
-        await Jouer(cn, $"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = 'BORD-{tires[0]["edition"]}' WHERE DMNED_ID_DMNED = {tires[0]["edition"]}");
+        await Jouer(cn, $"UPDATE jeu.DemandeEditionV2 SET DMNED_NUM_DOCUMENT_EDITION = 'BORD-{tires[0]["edition"]}' WHERE DMNED_ID_DMNED = {tires[0]["edition"]}");
         erreurs = await Archiver(bg, ArchivageDepotsRecus.Bordereaux, pieces);
         var v3 = (await Lignes(cn, "SELECT f.Id id, f.PagesDocument pages, f.EtatArchivage etat FROM rcs.FormaliteSurete f JOIN v2.GED_RIG g ON g.GDRG_GUID_VIDIGED = f.GuidDocument"))
             .ToDictionary(l => (int)l["id"]!, l => $"{l["pages"]} {l["etat"]}");

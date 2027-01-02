@@ -3,6 +3,7 @@ using Microsoft.Data.SqlClient;
 using RigV3.Contrats.Socle;
 using RigV3.Serveur.Socle.Courriels;
 using RigV3.Serveur.Socle.EcransGeneres;
+using RigV3.Serveur.Socle.EnvoiDocuments;
 
 namespace RigV3.Serveur.Socle.Ged;
 
@@ -26,7 +27,7 @@ namespace RigV3.Serveur.Socle.Ged;
 ///     (Outils\DLL\RigMetier\Edition\DemandeEditionEmail.cs:242-269 : le courriel de l'edition, objet et texte de l'edition sinon du modele,
 ///     expediteur et copie du modele).
 /// ECARTS NOMMES (docs\reconstruction\editions-ged.md) : la V3 ne cree pas la demande par entite que RIG v2 cree puis cloture (la trace est
-/// le journal des gestes, comme les registres judiciaires) ; l'edition est EMISE (E) et son courriel prepare dans DEMANDE_EDITION_EMAIL, que
+/// le journal des gestes, comme les registres judiciaires) ; l'edition est EMISE (E) et son courriel prepare dans soc.CourrielEnvoye, que
 /// le passage de la file envoie (SED-008, lot 14) -- RIG v2 la pose en G et son tableau des editions l'emet ; les destinataires sont saisis
 /// (RIG v2 propose aussi juges, mandataires, parties, experts, institutionnels et listes de distribution de l'affaire).
 /// </summary>
@@ -349,7 +350,7 @@ internal static class ClasseurJudiciaire
     /// <summary>
     /// SED-010 : diffuser les documents <paramref name="d"/>.Documents par courriel. Par document, une copie de son fichier dans GED_RIG ; par
     /// destinataire, une edition d'emission simple (sans impression, envoyee par courriel, designation et adresse, objet et texte, entite
-    /// source de l'affaire) emise, et son courriel prepare (v2.DEMANDE_EDITION_EMAIL) que le passage de la file envoie. Refus, rien d'ecrit :
+    /// source de l'affaire) emise, et son courriel prepare (soc.CourrielEnvoye) que le passage de la file envoie. Refus, rien d'ecrit :
     /// aucun document, aucun destinataire ou adresse, adresse invalide, liste trop longue, document absent, sans affaire ou illisible.
     /// </summary>
     internal static async Task<IssueGeste> DiffuserAsync(GesteEnCours geste, DiffusionGed d, CancellationToken ct)
@@ -398,7 +399,6 @@ internal static class ClasseurJudiciaire
         var objet = (d.Objet ?? "").Trim() is { Length: > 0 } o ? o : sujetModele;
         var texte = (d.Texte ?? "") is { Length: > 0 } t ? t : corpsModele;
         var login = geste.Agent.CompteWindows;
-        var formatOrigine = (await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION_EMAIL", ct)).Contains("DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE");
         var editions = new List<int>();
         // La demande du processus, sans nom ni dossier, ouverte avant celles des affaires et validee avec elles (Processus.demande : les 19 envois
         // de RIG_DEV rejoues par RigV3.Repetition rejouer-diffusion-judiciaire).
@@ -431,22 +431,17 @@ internal static class ClasseurJudiciaire
                     new Dictionary<string, object?>
                     {
                         // Un courriel (512) a une adresse libre, marque « envoye a la validation » (DemandeEdition.cs:3919) : les 71 editions rejouees de RIG_DEV.
-                        ["DMNED_MODE_ENVOI"] = 512, ["DMNED_TYPE_DESTINATAIRE"] = "LIBRE", ["DMNED_MAIL_ENVOYE_VALIDATION"] = true, ["DMNED_LIBELLE_SOURCE"] = LibelleSource(doc.TypeEntite!),
-                        ["DMNED_IMPRESSION"] = false, ["DMNED_ENVOI_PAR_MAIL"] = true, ["DMNED_DESIGNATION_DESTINATAIRE"] = GedGreffe.Borne(designation, 255),
-                        ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = GedGreffe.Borne(adresse, 500), ["DMNED_PHASE_TRAITEMENT"] = "E",
-                        ["DMNED_NUM_DOCUMENT_EDITION"] = copie, ["DMNED_CODE_PROCESSUS"] = null,
-                        ["DMNED_EMAIL_SUJET"] = objet.Length > 0 ? objet : null, ["DMNED_EMAIL_CORPS"] = texte.Length > 0 ? texte : null,
-                        ["DMNED_EMAIL_TYPE"] = code, ["DMNED_PARAMETRAGE_COPIE_CONFORME"] = tampon.Length > 0 ? tampon : null,
+                        ["ModeEnvoi"] = 512, ["TypeDestinataire"] = "LIBRE", ["EstCourrielALaValidation"] = true, ["LibelleSource"] = LibelleSource(doc.TypeEntite!),
+                        ["EstImprimee"] = false, ["EstEnvoyeeParCourriel"] = true, ["NomDestinataire"] = GedGreffe.Borne(designation, 255),
+                        ["CourrielDestinataire"] = GedGreffe.Borne(adresse, 500), ["Etat"] = "E",
+                        ["NumeroDocument"] = copie, ["CodeProcessus"] = null,
+                        ["SujetCourriel"] = objet.Length > 0 ? objet : null, ["CorpsCourriel"] = texte.Length > 0 ? texte : null,
+                        ["TypeCourriel"] = code, ["CopieConforme"] = tampon.Length > 0 ? tampon : null,
                     });
                 // CreateDemandeEditionEmail (:242-269) : l'objet et le texte de l'edition, le type, la copie et le format du modele ; l'expediteur
                 // laisse vide est celui du modele au moment de l'envoi (EnvoiDesDocuments.EnvoyerGroupeAsync).
-                var ligne = new Dictionary<string, object?>
-                {
-                    ["DMEEE_ID_DMNED"] = id, ["DMEEE_TYPE"] = code, ["DMEEE_SUJET"] = objet.Length > 0 ? objet : doc.Libelle, ["DMEEE_CORPS"] = texte,
-                    ["DMEEE_COPY_TO"] = copieModele, ["DMEEE_CORPS_HTML"] = html, ["DMEEE_TO"] = adresse, ["DMEEE_DATE_CREATION"] = geste.Maintenant,
-                };
-                if (formatOrigine) ligne["DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false;
-                await geste.InsererAsync("v2.DEMANDE_EDITION_EMAIL", "DMEEE_ID_DMEEE", ligne, ct);
+                await FileCourriels.PreparerAsync(geste.Base, geste.Transaction,
+                    new CourrielAPreparer(id, code, objet.Length > 0 ? objet : doc.Libelle, texte, null, copieModele, html, adresse), geste.Maintenant, ct);
                 editions.Add(id);
             }
         }

@@ -71,12 +71,12 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (SELECT 0 AS Bloc, t.Id AS Identifiant, t.NumeroEnvoi AS Numero, t.NumeroAffaire AS Affaire,
                      t.EnvoyeLe AS DateEnvoi, t.AccuseLe AS DateAccuse, t.CompteRenduLe AS DateCompteRendu,
-                     t.Etat, LEFT(t.Erreur, 160) AS Erreur, p.DMNED_LIBELLE_DOCUMENT AS Document,
-                     p.DMNED_DESIGNATION_DESTINATAIRE AS Destinataire, p.DMNED_DATE_CREATION AS DateTri,
+                     t.Etat, LEFT(t.Erreur, 160) AS Erreur, p.LibelleDocument AS Document,
+                     p.NomDestinataire AS Destinataire, p.CreeLe AS DateTri,
                      CAST(NULL AS varchar(20)) AS Formalite
               FROM edi.EnvoiTribunalDigital AS t
-              CROSS APPLY (SELECT TOP (1) de.DMNED_LIBELLE_DOCUMENT, de.DMNED_DESIGNATION_DESTINATAIRE, de.DMNED_DATE_CREATION
-                           FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED = t.IdEdition) AS p
+              CROSS APPLY (SELECT TOP (1) de.LibelleDocument, de.NomDestinataire, de.CreeLe
+                           FROM edi.Edition AS de WHERE de.Id = t.IdEdition) AS p
               WHERE t.EnvoyeLe >= @debut AND t.EnvoyeLe < @finExclue /*envoi*/
               UNION ALL
               SELECT 1, c.Id, c.NumeroExterne, c.NumeroAffaire, NULL, NULL, NULL, c.Suite,
@@ -134,7 +134,7 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
-            envoi += " AND (t.NumeroEnvoi LIKE @texte OR t.NumeroAffaire LIKE @texte OR p.DMNED_LIBELLE_DOCUMENT LIKE @texte)";
+            envoi += " AND (t.NumeroEnvoi LIKE @texte OR t.NumeroAffaire LIKE @texte OR p.LibelleDocument LIKE @texte)";
             demande += " AND (c.NumeroExterne LIKE @texte OR c.NumeroAffaire LIKE @texte)";
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }
@@ -151,10 +151,10 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
 
     private const string FicheEnvoi = """
         SELECT t.Id, t.NumeroEnvoi, t.NumeroAffaire, t.EnvoyeLe, t.CompteRenduLe, t.Etat, t.Erreur,
-               p.DMNED_LIBELLE_DOCUMENT, p.DMNED_DESIGNATION_DESTINATAIRE
+               p.LibelleDocument, p.NomDestinataire
         FROM edi.EnvoiTribunalDigital AS t
-        OUTER APPLY (SELECT TOP (1) de.DMNED_LIBELLE_DOCUMENT, de.DMNED_DESIGNATION_DESTINATAIRE
-                     FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED = t.IdEdition) AS p
+        OUTER APPLY (SELECT TOP (1) de.LibelleDocument, de.NomDestinataire
+                     FROM edi.Edition AS de WHERE de.Id = t.IdEdition) AS p
         WHERE t.Id = @id
         """;
 
@@ -181,8 +181,8 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
                 new SectionFiche(SectionEnvoi,
                 [
                     new(ChampNumeroEnvoi, numero), new(ChampRole, FormeLigne.Texte(r, "NumeroAffaire")),
-                    new(ChampDocument, FormeLigne.Texte(r, "DMNED_LIBELLE_DOCUMENT")),
-                    new(ChampDestinataire, FormeLigne.Texte(r, "DMNED_DESIGNATION_DESTINATAIRE")),
+                    new(ChampDocument, FormeLigne.Texte(r, "LibelleDocument")),
+                    new(ChampDestinataire, FormeLigne.Texte(r, "NomDestinataire")),
                     new(ChampDateEnvoi, FormeLigne.DateFiche(FormeLigne.DateDe(r, "EnvoyeLe"))), new(ChampCompteRendu, compteRendu),
                 ]),
             ]);

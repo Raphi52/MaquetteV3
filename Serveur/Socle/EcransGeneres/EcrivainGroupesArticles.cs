@@ -180,7 +180,7 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
     private static async Task<GroupeLu?> LireAsync(GesteEnCours geste, int id, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT g.Id AS Id, g.Libelle AS Libelle, g.TypeArticle AS TypeArticle, g.IdTauxTva AS IdTauxTva, t.Code AS Code, g.NumeroCompteVente AS NumeroCompteVente, g.LibelleCompteVente AS LibelleCompteVente
+            SELECT g.Id, g.Libelle, g.TypeArticle, g.IdTauxTva, t.Code, g.NumeroCompteVente, g.LibelleCompteVente
             FROM fac.GroupeArticle AS g WITH (UPDLOCK) LEFT JOIN fac.TauxTva AS t ON t.Id = g.IdTauxTva
             WHERE g.Id = @id
             """, ct, new SqlParameter("@id", id));

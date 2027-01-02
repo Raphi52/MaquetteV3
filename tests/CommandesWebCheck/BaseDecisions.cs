@@ -42,7 +42,7 @@ internal static partial class BancAutomate
         Task<string> Pieces(int id) => valeur($"""
             SELECT CONCAT(c.CMDWB_ETAT, '|', STRING_AGG(CONCAT(e.DMNED_CODE_MAQUETTE, ':', e.DMNED_NOMBRE_EXEMPLAIRE), ',')
                 WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED))
-            FROM jeu.CommandeWebV2 c LEFT JOIN v2.DEMANDE_EDITION e ON c.CMDWB_ID_DMND=e.DMNED_ID_DMND
+            FROM jeu.CommandeWebV2 c LEFT JOIN jeu.DemandeEditionV2 e ON c.CMDWB_ID_DMND=e.DMNED_ID_DMND
             WHERE c.CMDWB_ID_CMDWB={id} GROUP BY c.CMDWB_ETAT
             """);
         async Task<CommandePreparee> Preparer(int id)
@@ -61,12 +61,8 @@ internal static partial class BancAutomate
             return verifier ? resultat.ControlesPasses && !resultat.Fait : resultat.Fait;
         }
         await Sql("""
-            ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_ENTITE_SOURCE varchar(16), PRMED_LISTE varchar(max);
-            ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_AFF_AVANT_IMPRESSION bit;
-            """);
-        await Sql("""
             INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_LIBELLE_ECRAN) VALUES ('CERTFAILL', 'C', 'certificat de faillite');
-            INSERT INTO v2.PARAMETRE_EDITION VALUES
+            INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_CODE_PROCESSUS, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_TYPE_PAPIER, PRMED_CODE_ENTITE_SOURCE, PRMED_LISTE) VALUES
                 ('F','Faillite',0,'REQUI','CERT_F','FUSION_RIG','SECURISE','PROC_COLL',NULL),
                 ('LF','Lettre',0,'REQUI','LETTRE_F','FUSION_RIG','NORMAL','DOSSIER_RCS',NULL),
                 ('O','Opposition',0,'REQUI','CERT_O','FUSION_RIG','SECURISE','DOSSIER_RCS',NULL);
@@ -92,7 +88,7 @@ internal static partial class BancAutomate
         // NéoRIG 75b5223b3, DetailCommandeWebNode.cs:2049-2056 : même si le flux indique 2,
         // la non-faillite part à un exemplaire. DocumentsValidation.cs:406-433 le reporte sur la substitution.
         exiger(passe.R is { Fait:true } && pieces == "V|LETTRE_F:1,CERT_F:1" && await valeur("""
-            SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE='CERT_F' AND DMNED_CODE_ENTITE_SOURCE='PROC_COLL'
+            SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE='CERT_F' AND DMNED_CODE_ENTITE_SOURCE='PROC_COLL'
               AND DMNED_VALEUR_ID_SOURCE='SOURCE-CIBLE' AND DMNED_TYPE_GENERATION='FUSION_RIG' AND DMNED_AFF_AVANT_IMPRESSION=1
             """) == "1" && await valeur("SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_CODE_EVE_PRO='CERTFAILL' AND EVNPR_ID_PRCLL=3191201") == "1",
             $"faillite autorisée, deux passes, une seule édition et un seul événement ({pieces}, {passe.R?.Message})");
@@ -131,8 +127,8 @@ internal static partial class BancAutomate
         Task<DecisionCommandeWebLue> Lire(int id, Dictionary<string,string> choix)
             => DecisionsCommandesWeb.LireAsync(cn, agent, Greffe, id, choix, DateTime.Now, CancellationToken.None);
         async Task<string> Comptes() => await valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee),'/',(SELECT COUNT(*) FROM v2.DEMANDE_EDITION),'/',
-                (SELECT COUNT(*) FROM v2.LIGNE_EDITION),'/',(SELECT COUNT(*) FROM jeu.EvenementV2),'/',
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.DemandeLiee),'/',(SELECT COUNT(*) FROM jeu.DemandeEditionV2),'/',
+                (SELECT COUNT(*) FROM jeu.LigneEditionV2),'/',(SELECT COUNT(*) FROM jeu.EvenementV2),'/',
                 (SELECT COUNT(*) FROM soc.Journal))
             """);
         await Ajouter(3190502, "CNF");
@@ -538,7 +534,7 @@ internal static partial class BancAutomate
         fusion[ChampsDecisionCommandeWeb.Confirmation] = "1";
         exiger(projet.ConfirmationRequise && !await Valider(3190510,new(fusion) { [ChampsDecisionCommandeWeb.Projet]=projets.Projets.First().Cle })
             && await Valider(3190510,fusion) && await Pieces(3190510)=="V|EFORMA1_3_IMP:1,FS_TEST:2"
-            && await valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE='FS_TEST' AND DMNED_AFF_AVANT_IMPRESSION=1")=="1",
+            && await valeur("SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE='FS_TEST' AND DMNED_AFF_AVANT_IMPRESSION=1")=="1",
             "fusion : confirmation liée au projet, arrêt pour report avant impression");
         await Ajouter(3190511,"CNO-RC",13,"419000001");
         await Sql("UPDATE jeu.CommandeWebV2 SET CMDWB_DATE_COMMANDE=DATEADD(day,1,GETDATE()) WHERE CMDWB_ID_CMDWB=3190511");
@@ -572,7 +568,7 @@ internal static partial class BancAutomate
             $"TUP : publication au journal incomplète à confirmer, publication BODACC distincte ({jal.Refus}, {bodacc.Refus})");
         tup[ChampsDecisionCommandeWeb.Confirmation] = "1";
         exiger(await Valider(3190515,tup) && await Pieces(3190515)=="V|EFORMA1_3_IMP:1,TUP_TEST:2"
-            && await valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE='TUP_TEST' AND DMNED_AFF_AVANT_IMPRESSION=1")=="1",
+            && await valeur("SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE='TUP_TEST' AND DMNED_AFF_AVANT_IMPRESSION=1")=="1",
             "TUP confirmée : deux exemplaires et relecture obligatoire avant impression");
 
         await Ajouter(3190512,"CNF",siren:"419000001");
@@ -640,7 +636,7 @@ internal static partial class BancAutomate
                 new ChoixPieceCommande(3190542,"ACNF_1_IMP",true) }) };
         exiger(await Valider(3190542,retirer) && await Pieces(3190542)=="V|EFORMA1_3_IMP:1,CETBNQ_1_IMP:2"
             && await valeur("""
-                SELECT COUNT(*) FROM v2.LIGNE_EDITION l JOIN jeu.CommandeWebV2 c ON c.CMDWB_ID_DMND=l.LGEDT_ID_DMND
+                SELECT COUNT(*) FROM jeu.LigneEditionV2 l JOIN jeu.CommandeWebV2 c ON c.CMDWB_ID_DMND=l.LGEDT_ID_DMND
                 WHERE c.CMDWB_ID_CMDWB=3190542 AND l.LGEDT_CODE_MODELE_DOC='ACNF_1_IMP'
                 """)=="0", "retrait individuel de la non-faillite, aucune ligne ni pièce jointe, deux non-RCS conservés");
 

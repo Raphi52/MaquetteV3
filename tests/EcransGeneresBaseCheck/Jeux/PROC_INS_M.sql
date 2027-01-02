@@ -51,4 +51,4 @@ INSERT INTO soc.Reglage (Code, Libelle, Valeur) SELECT v.c, v.l, v.v FROM (VALUE
     ('IM_ID_CLIENT_EXPERIAN', 'Client facture des inscriptions en masse (banc)', '2603602'), ('IM_AFFICHER_LOT_SUIVANT', 'Enchainer sur le lot suivant (banc)', 'OUI')) AS v (c, l, v)
     WHERE NOT EXISTS (SELECT 1 FROM soc.Reglage AS r WHERE r.Code = v.c);
 EXEC(N'INSERT INTO edi.TarifInscription (CodeArticle, TypesSurete, EstParCourrier, EstRenouvellement, EstSousSeuil) VALUES (''24-PNLM'', ''C;L'', 0, NULL, NULL), (''24-PNLMC'', ''C;L'', 1, NULL, NULL), (''24-PNLM'', ''R'', 0, NULL, 1);
-INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE) SELECT ''IM_FACTURE'', ''facture des inscriptions en masse'' WHERE NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = ''IM_FACTURE'');');
+INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE) SELECT ''IM_FACTURE'', ''facture des inscriptions en masse'' WHERE NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = ''IM_FACTURE'');');

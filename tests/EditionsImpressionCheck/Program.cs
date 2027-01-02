@@ -116,6 +116,7 @@ internal static partial class Banc
         var greffe = await BaseJetable.CreerAsync("EdImpressionGreffe");
         await Migrateur.AppliquerAsync(commune.Connexion, Path.Combine(racine, "Base", "migrations"));
         await Migrateur.AppliquerAsync(greffe.Connexion, Path.Combine(racine, "Base", "migrations"));
+        await RigV3.Bancs.LiensDuJeu.EditionsAsync(greffe.Connexion);
         await Executer(greffe.Connexion, """
             INSERT INTO soc.Service (CodeGreffe, Abrege, Nom) VALUES (@g, 'EDI', N'Éditions');
             INSERT INTO soc.Role (Nom, Libelle) VALUES ('BANC_IMPRESSION', 'Banc de l''impression'), ('BANC_LECTURE', 'Banc : sans les fonctions');
@@ -151,24 +152,6 @@ internal static partial class Banc
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int NOT NULL PRIMARY KEY, INFDS_ID_ADRBS int NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3950401, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
-                DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
-                DMNED_NUM_DOCUMENT_FLUX varchar(50) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
-                DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL,
-                DMNED_REFERENCE_DESTINATAIRE varchar(100) NULL, DMNED_IMPRESSION bit NULL, DMNED_AFF_AVANT_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL,
-                DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_TYPE_PAPIER varchar(50) NULL, DMNED_NUM_GROUPE varchar(40) NULL, DMNED_NUM_ORDRE_GROUPE int NULL,
-                DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_ID_INFDS int NULL, DMNED_DATE_CREATION datetime NULL,
-                DMNED_UTILISATEUR varchar(50) NULL, DMNED_ENVOI_AU_COFFRE bit NULL, DMNED_ENVOI_PAR_MAIL bit NULL);
-            CREATE TABLE v2.LOT (LOT_NOM varchar(255) NOT NULL PRIMARY KEY, LOT_NUM_ORDRE tinyint NULL, LOT_ACTIF bit NULL,
-                LOT_IMPRESSION_AUTO bit NULL, LOT_HEURE_IMPRESSION_AUTO datetime NULL, LOT_NOM_IMPRIMANTE varchar(255) NULL, LOT_DIRECT bit NULL,
-                LOT_PERIODE_AFFICHAGE tinyint NULL DEFAULT 0, LOT_CODE_PARAMETRE_EDITION varchar(20) NULL, LOT_TAILLE_POSTSCRIPT int NULL,
-                LOT_TRI_AUTO bit NULL, LOT_VISIBLE_EDTDIFF bit NOT NULL DEFAULT 1, LOT_IS_IMPRESSION_SUPPLEMENTAIRE_ACTIVE bit NOT NULL DEFAULT 0,
-                LOT_IMPRIMANTE_SUPPLEMENTAIRE varchar(255) NULL);
-            CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL,
-                GPIMP_DATE_DEBUT datetime NULL, GPIMP_DATE_FIN datetime NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL, GPIMP_NB_TENTATIVES tinyint NULL,
-                GPIMP_PHASE_TRAITEMENT varchar(10) NOT NULL);
             CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL,
                 IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
             CREATE TABLE v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG varchar(255) NOT NULL, TAGPS_NOM_IMPRIMANTE varchar(255) NOT NULL,
@@ -182,7 +165,7 @@ internal static partial class Banc
             INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction, NumeroIndicatif, NomAgent) VALUES (3950501, 'D2635500001', 'V', '20261201', 'EDIT_BANC', '2021B09501', 'banc.impression');
             SET IDENTITY_INSERT rcs.Demande OFF;
             -- Les lots : un direct, quatre files differees (dont une sans imprimante et une d'Amitel), un inactif.
-            INSERT INTO v2.LOT (LOT_NOM, LOT_NUM_ORDRE, LOT_ACTIF, LOT_NOM_IMPRIMANTE, LOT_DIRECT, LOT_VISIBLE_EDTDIFF) VALUES
+            INSERT INTO jeu.LotV2 (LOT_NOM, LOT_NUM_ORDRE, LOT_ACTIF, LOT_NOM_IMPRIMANTE, LOT_DIRECT, LOT_VISIBLE_EDTDIFF) VALUES
                 ('DIRECT_BANC', 1, 1, NULL, 1, 1), ('FILE_BANC', 2, 1, 'IMP_ACCUEIL', 0, 1), ('FILE_ERREUR', 3, 1, 'IMP_FANTOME', 0, 1),
                 ('FILE_SANS', 4, 1, NULL, 0, 1), ('AMI_BANC', 5, 1, 'IMP_AMITEL', 0, 1), ('FILE_INACTIF', 6, 0, NULL, 0, 1);
             -- L'imprimante d'Amitel, deja declaree (reservee).
@@ -253,29 +236,29 @@ internal static partial class Banc
     {
         var flux = await RangerAsync(b, Encoding.Latin1.GetBytes(Flux(contenu)), "xml", "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX");
         return int.Parse(await Valeur(b.Greffe.Connexion, """
-            INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
+            INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
                 DMNED_NUM_DOCUMENT_EDITION, DMNED_NUM_DOCUMENT_FLUX, DMNED_DESIGNATION_DESTINATAIRE, DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_IMPRESSION,
                 DMNED_AFF_AVANT_IMPRESSION, DMNED_CODE_PROCESSUS, DMNED_TYPE_PAPIER, DMNED_NOMBRE_EXEMPLAIRE, DMNED_NUM_GROUPE, DMNED_DATE_CREATION,
                 DMNED_UTILISATEUR, DMNED_ENVOI_AU_COFFRE, DMNED_ENVOI_PAR_MAIL)
-            OUTPUT INSERTED.DMNED_ID_DMNED
             VALUES (@d, @p, @l, 'BANC_PIECE', 'FUSION_RIG', @doc, @f, 'Maître Jean MANDATAIRE', '1 rue du Banc|38000 GRENOBLE', @i, 0, 'EDIT_BANC', 'NORMAL', @x,
-                @g, SYSDATETIME(), @u, 0, 0)
+                @g, SYSDATETIME(), @u, 0, 0);
+            SELECT MAX(Id) FROM edi.Edition;
             """, ("@d", Demande), ("@p", phase), ("@l", libelle), ("@doc", document), ("@f", flux), ("@i", impression), ("@x", exemplaires), ("@g", groupe),
             ("@u", Agent)), CultureInfo.InvariantCulture);
     }
 
     private static Task<string> ColonneAsync(Bases b, int id, string colonne)
-        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(255), {colonne}), '') FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ("@id", id));
+        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(255), {colonne}), '') FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id", ("@id", id));
 
     private static Task<string> GroupeAsync(Bases b, string groupe, string colonne)
-        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(255), {colonne}, 126), '') FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = @g", ("@g", groupe));
+        => Valeur(b.Greffe.Connexion, $"SELECT ISNULL(CONVERT(varchar(255), {colonne}, 126), '') FROM jeu.GroupeImpressionV2 WHERE GPIMP_NUM_GROUPE = @g", ("@g", groupe));
 
     /// <summary>Ce qu'un geste change : editions (groupe, phase, document), groupes, imprimantes, etiquettes, retenues, travaux, journal.</summary>
     private static Task<string> EtatAsync(Bases b) => Valeur(b.Greffe.Connexion, """
         SELECT CONCAT((SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, ':', DMNED_PHASE_TRAITEMENT, ':', DMNED_NUM_GROUPE, ':', DMNED_LOT, ':', DMNED_IMPRESSION, ':',
-                                                DMNED_NUM_DOCUMENT_EDITION), ',') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION), ' / ',
+                                                DMNED_NUM_DOCUMENT_EDITION), ',') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2), ' / ',
                       (SELECT STRING_AGG(CONCAT(GPIMP_NUM_GROUPE, ':', GPIMP_PHASE_TRAITEMENT, ':', GPIMP_NOM_IMPRIMANTE, ':', CONVERT(varchar(30), GPIMP_DATE_FIN, 126)), ',')
-                       WITHIN GROUP (ORDER BY GPIMP_NUM_GROUPE) FROM v2.GROUPE_IMPRESSION), ' / ',
+                       WITHIN GROUP (ORDER BY GPIMP_NUM_GROUPE) FROM jeu.GroupeImpressionV2), ' / ',
                       (SELECT STRING_AGG(CONCAT(IMPED_NOM_LOGIQUE, ':', IMPED_NOM_PHYSIQUE), ',') WITHIN GROUP (ORDER BY IMPED_NOM_LOGIQUE) FROM v2.IMPRIMANTE_EDITION), ' / ',
                       (SELECT COUNT(*) FROM v2.TAG_POSTSCRIPT), ' / ',
                       (SELECT STRING_AGG(CONCAT(PPC_ID_PPC, ':', PPC_NE_PAS_IMPRIMER, ':', CONVERT(varchar(30), PPC_DATE_IMPRESSION, 126)), ',') WITHIN GROUP (ORDER BY PPC_ID_PPC)
@@ -430,11 +413,11 @@ internal static partial class Banc
 
         var (stMettre, mettre) = await Poster(http, RoutesImpression.MettreEnFile, new MiseEnFile("FILE_BANC", [e1, e2, e3]));
         var groupe = mettre?.Ids?.FirstOrDefault() ?? "";
-        var groupesApres1 = await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION");
+        var groupesApres1 = await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM jeu.GroupeImpressionV2");
         var (stMettre2, _) = await Poster(http, RoutesImpression.MettreEnFile, new MiseEnFile("file_banc", [e4]));
-        var groupesApres2 = await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION");
+        var groupesApres2 = await Valeur(b.Greffe.Connexion, "SELECT COUNT(*) FROM jeu.GroupeImpressionV2");
         var mDeja = await Refus(http, RoutesImpression.MettreEnFile, new MiseEnFile("FILE_BANC", [e1]));
-        var dansGroupe = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, ':', DMNED_LOT, ':', DMNED_IMPRESSION), ',') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM v2.DEMANDE_EDITION WHERE DMNED_NUM_GROUPE = @g", ("@g", groupe));
+        var dansGroupe = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(CONCAT(DMNED_ID_DMNED, ':', DMNED_LOT, ':', DMNED_IMPRESSION), ',') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2 WHERE DMNED_NUM_GROUPE = @g", ("@g", groupe));
         exiger(stMettre == HttpStatusCode.OK && stMettre2 == HttpStatusCode.OK && groupesApres1 == "1" && groupesApres2 == "1"
                && await GroupeAsync(b, groupe, "GPIMP_PHASE_TRAITEMENT") == "I" && await GroupeAsync(b, groupe, "GPIMP_NOM_LOT") == "FILE_BANC"
                && await GroupeAsync(b, groupe, "GPIMP_NOM_IMPRIMANTE") == "IMP_ACCUEIL" && await GroupeAsync(b, groupe, "GPIMP_DATE_FIN") == ""
@@ -449,7 +432,7 @@ internal static partial class Banc
             $"SED-004 CA01 : la file ouverte, ses documents dans l'ordre du groupe, pas encore produits ; les files où accumuler (ni le lot direct ni l'inactif) et les imprimantes ({string.Join(",", files?.LotsDifferes ?? [])})");
 
         // « Ne pas imprimer » sur le quatrieme, comme dans « Éditions différées » (EcrivainEditionsDifferees) : il quitte la file a la cloture.
-        await Executer(b.Greffe.Connexion, "UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMNED = @id", ("@id", e4));
+        await Executer(b.Greffe.Connexion, "UPDATE jeu.DemandeEditionV2 SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMNED = @id", ("@id", e4));
 
         // Les refus de l'impression : une file sans imprimante, une imprimante inconnue, la file d'Amitel.
         var e9 = await EditionAsync(b, "Pièce sans imprimante", "DOCUMENT NEUF");
@@ -517,7 +500,7 @@ internal static partial class Banc
             $"SED-005 CA01 : le pont de l'écran lit ses quatre parties sur le serveur ({vue.Mode} ; lots {vue.Lots.Mode}, files {vue.Files.Mode}, imprimantes {vue.Imprimantes.Mode}, en attente {vue.Attente.Mode})");
 
         // Les refus de la relance : une file encore ouverte (I), un groupe en cours d'emission (PT), un groupe inconnu, rien a relancer.
-        await Executer(b.Greffe.Connexion, "INSERT INTO v2.GROUPE_IMPRESSION VALUES ('G-EN-COURS-BANC', 'FILE_BANC', SYSDATETIME(), NULL, 'IMP_ACCUEIL', NULL, 'PT')");
+        await Executer(b.Greffe.Connexion, "INSERT INTO jeu.GroupeImpressionV2 (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT) VALUES ('G-EN-COURS-BANC', 'FILE_BANC', SYSDATETIME(), 'IMP_ACCUEIL', 'PT')");
         var etat7 = await EtatAsync(b);
         var mInitial = await Refus(http, RoutesImpression.Relancer, new RelanceLot(groupeSans, false));
         var mPt = await Refus(http, RoutesImpression.Relancer, new RelanceLot("G-EN-COURS-BANC", true));
@@ -526,7 +509,7 @@ internal static partial class Banc
         exiger(mInitial.Contains("« Initial »") && mPt.Contains("« En cours d'émission »") && mGroupeInconnu.Contains("introuvable")
                && mRienARelancer.Contains("Tout réimprimer") && await EtatAsync(b) == etat7,
             $"SED-005 CA04 : une file ouverte, un groupe en cours d'émission, un groupe inconnu, un groupe sans document manquant ne se relancent pas « Imprimer » ; rien n'est écrit ({mInitial} | {mPt} | {mRienARelancer})");
-        await Executer(b.Greffe.Connexion, "DELETE FROM v2.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE = 'G-EN-COURS-BANC'");
+        await Executer(b.Greffe.Connexion, "DELETE FROM jeu.GroupeImpressionV2 WHERE GPIMP_NUM_GROUPE = 'G-EN-COURS-BANC'");
 
         // La relance : l'imprimante declaree (SED-006), le groupe en erreur relance par le PONT de l'ecran, puis « Tout réimprimer ».
         await Poster(http, RoutesImpression.Imprimantes, new RedirectionImprimante("IMP_FANTOME", "FANTOME-1"));

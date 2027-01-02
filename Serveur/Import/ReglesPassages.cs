@@ -112,7 +112,7 @@ public sealed class ReglesPassages : IReglesImport
             new("RGAUT_MIN", "Premier"), new("RGAUT_MAX", "Dernier"), new("RGAUT_DATE_MIN", "Du"), new("RGAUT_DATE_MAX", "Au"),
         ])
         { ColonnesEcartees = EcartsDeListe.Ecarter("RGAUT_", ("« F » partout : le registre des formalites (3 194 sur 3 194)", "TYPE_REGISTRE"), ("« 1 » partout (3 194 sur 3 194)", "ETAT_REGISTRE")) },
-        ("IdCompte", null)) with { Numeros = [new("Numero", "SELECT RGAUT_NUM_REGISTRE FROM dbo.REGISTRE_AUTHENTIQUE")] };
+        ("IdLigneEdition", "LIGNE_EDITION"), ("IdCompte", null)) with { Numeros = [new("Numero", "SELECT RGAUT_NUM_REGISTRE FROM dbo.REGISTRE_AUTHENTIQUE")] };
 }
 
 /// <summary>

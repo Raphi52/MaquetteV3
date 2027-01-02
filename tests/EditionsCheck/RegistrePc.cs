@@ -14,8 +14,8 @@ internal static partial class Programme
         Console.WriteLine();
         Console.WriteLine("=== LOT2_REG_PC : le registre des procédures collectives");
         var (toutes, gardees, reconnues) = (new List<(int Demande, int Edition, string Sql)>(), new List<(int Demande, int Edition, string Numero)>(), 0);
-        await using (var cmd = new SqlCommand("""
-            SELECT d.DMND_ID_DMND, e.DMNED_ID_DMNED, CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), CASE WHEN g.GDRG_NUM_DOCUMENT IS NULL THEN '' ELSE CONVERT(varchar(64), e.DMNED_NUM_DOCUMENT_EDITION) END
+        await using (var cmd = new SqlCommand($"""
+            SELECT d.DMND_ID_DMND, e.DMNED_ID_DMNED, {RigV3.Serveur.Import.RequetesRangees.EnForme.Sql("e.DMNED_PARAMETRE_GENERATION")}, CASE WHEN g.GDRG_NUM_DOCUMENT IS NULL THEN '' ELSE CONVERT(varchar(64), e.DMNED_NUM_DOCUMENT_EDITION) END
             FROM dbo.DEMANDE AS d JOIN dbo.DEMANDE_EDITION AS e ON e.DMNED_ID_DMND = d.DMND_ID_DMND LEFT JOIN dbo.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION AND g.GDRG_FICHIER IS NOT NULL
             WHERE d.DMND_CODE_PROSS = 'LISTEPC' AND d.DMND_DATE_CREATION >= '20250101' AND e.DMNED_CODE_MAQUETTE = 'LOT2_REG_PC' ORDER BY d.DMND_ID_DMND
             """, v2))
@@ -54,12 +54,12 @@ internal static partial class Programme
         await RecopierAsync(v2, $"SELECT APPAF_ID_APPAF AS Id, APPAF_ID_INSTN AS IdInstance, APPAF_ID_ADNC AS IdAudience FROM dbo.APPEL_AFFAIRE WHERE APPAF_ID_INSTN IN (SELECT INSTN_ID_INSTN FROM dbo.INSTANCE WHERE INSTN_ID_PRCLL IN ({pc}))", cn, "pcol.AppelAffaire");
         await RecopierAsync(v2, "SELECT AUDNC_ID_ADNC AS Id, AUDNC_DATE AS DateAudience FROM dbo.AUDIENCE_CABINET", cn, "pcol.Audience");
         await RecopierAsync(v2, $"SELECT ADRBS_ID_ADRBS AS Id, ADRBS_CODE_POSTAL AS CodePostal, ADRBS_LOCALITE_POSTALE AS Localite FROM dbo.ADRESSE_BASE WHERE ADRBS_ID_ADRBS IN (SELECT PRCLL_ID_ADRBS FROM dbo.PROCEDURE_COLLECTIVE WHERE {periode})", cn, "rcs.Adresse");
-        await RecopierAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", lus.Select(g => g.Edition))})", cn, "v2.DEMANDE_EDITION");
+        await RecopierAsync(v2, $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", lus.Select(g => g.Edition))})", cn, "edi.Edition");
         var identiques = 0;
         foreach (var (demande, id, numero) in lus)
         {
             var date = await DateDocumentV2Async(v2, numero);
-            await SqlAsync(cn, $"UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION = NULL WHERE DMNED_ID_DMNED = {id}");
+            await SqlAsync(cn, $"UPDATE edi.Edition SET NumeroDocument = NULL WHERE Id = {id}");
             var offerte = (await RegistreDesPc.FabricablesAsync(cn, [id], CancellationToken.None)).Contains(id);
             var pdfV3 = (await RegistreDesPc.DocumentAsync(cn, id, date, CancellationToken.None))?.Contenu;
             var pdfV2 = PdfParWord((await DocumentV2Async(v2, numero))!, sortie);

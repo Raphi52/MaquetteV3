@@ -1143,8 +1143,8 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "VIDI_IDX_TMP_OCR",
             idAttente.ToString(CultureInfo.InvariantCulture), null, null, ct, new Dictionary<string, object?>
             {
-                ["DMNED_IMPRESSION"] = false, ["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed, ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne",
-                ["DMNED_LES_NUMEROS"] = role,
+                ["EstImprimee"] = false, ["NumeroDocument"] = numeroGed, ["NomDestinataire"] = "Document interne",
+                ["Numeros"] = role,
             });
         return $"pièce scannée n° {doc.Id} rattachée à l'événement {codeEve}, en attente d'archivage différé{(doc.Ocr ? "" : " sans OCR")} (VIDIGED_INDEX_TMP_OCR n° {idAttente})";
     }

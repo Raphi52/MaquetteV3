@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Arrivees;
 /// <summary>
 /// ÉDITER LE REGISTRE DES ARRIVÉES (TRA-005, lot 6 du plan-78e3a1ea, 20/12/2026) : les arrivées que la recherche de l'écran trouve
 /// (LectureArrivees, mêmes filtres, même ordre, même plafond), en PDF, par le SEUL moteur des documents (MoteurEditions, lot 1 :
-/// ProduireUneAsync dans ce geste). Le geste pose une édition « Registre des arrivées » (v2.DEMANDE_EDITION, document interne, sans
+/// ProduireUneAsync dans ce geste). Le geste pose une édition « Registre des arrivées » (edi.Edition, document interne, sans
 /// demande : la trace est le journal des gestes, comme les registres judiciaires), son flux de données dans la GED (EditionsV2.FluxAsync :
 /// une étape « Registre », puis une étape « Arrivee » par ligne) et sa maquette Word si le greffe ne l'a pas (MaquetteRegistre) ; le moteur
 /// fusionne, met en page, range le PDF dans GED_RIG et passe l'édition « émise » (E). Le document s'ouvre ensuite par la route commune
@@ -39,9 +39,9 @@ internal static class RegistreArrivees
         var id = await EditionsV2.DemandeEditionAsync(geste, null, EditionsV2.SansParametre(Libelle, MoteurEditions.TypesProduits[0]), Libelle, null, null,
             null, null, ct, new Dictionary<string, object?>
             {
-                ["DMNED_CODE_MAQUETTE"] = MaquetteRegistre.Code, ["DMNED_NUM_DOCUMENT_FLUX"] = numeroFlux, ["DMNED_PHASE_TRAITEMENT"] = "I",
-                ["DMNED_IMPRESSION"] = false, ["DMNED_AFF_AVANT_IMPRESSION"] = false, ["DMNED_DESIGNATION_DESTINATAIRE"] = Destinataire,
-                ["DMNED_CODE_PROCESSUS"] = PlisArrivee.ProcessusArrivee, ["DMNED_LIBELLE_SOURCE"] = "Arrivée",
+                ["CodeMaquette"] = MaquetteRegistre.Code, ["NumeroDonnees"] = numeroFlux, ["Etat"] = "I",
+                ["EstImprimee"] = false, ["EstAfficheeAvantImpression"] = false, ["NomDestinataire"] = Destinataire,
+                ["CodeProcessus"] = PlisArrivee.ProcessusArrivee, ["LibelleSource"] = "Arrivée",
             });
         var production = await MoteurEditions.ProduireUneAsync(geste, codeGreffe, id, ct);
         if (production.Edition is null || production.Trace is null)

@@ -31,7 +31,7 @@ internal sealed class EcrivainEtatEndettement : IEcrivainEcran
         var choisies = TypesInscription.Cases.Where(c => Coche(c.Libelle) || toutes && c.Case != "X").Select(c => c.Case).ToHashSet(StringComparer.Ordinal);
         if (choisies.Count == 0) return IssueGeste.Refuser(new ChampEnErreur(TypesInscription.Toutes, "Choisissez les inscriptions de l'état : toutes, ou au moins un type."));
 
-        var (sortie, refusSortie) = await EcritureDocumentsRequi.SortieAsync(geste, null, await EcritureCommandesWeb.OperateurAsync(geste, ct), ct);
+        var (sortie, refusSortie) = await EcritureDocumentsRequi.SortieAsync(geste, null, await DemandesRcs.CompteAsync(geste, ct), ct);
         if (sortie is null) return IssueGeste.Refuser(refusSortie!);
         var (erreurs, traces, demandes, noms) = (new List<ChampEnErreur>(), new List<TraceGeste>(), new List<int>(), new List<string>());
         foreach (var id in ids)
@@ -96,8 +96,8 @@ internal sealed class EcrivainStatistiquesNantissements : IEcrivainEcran
         if (refusDemande is not null) return IssueGeste.Refuser(refusDemande);
         await EditionsV2.DemandeEditionAsync(geste, id, EditionsV2.SansParametre(Libelle, MoteurModelesHtml.TypeGeneration), Libelle, null, null, null, null, ct, new Dictionary<string, object?>
         {
-            ["DMNED_CODE_MAQUETTE"] = EtatsEndettement.ModeleStatistiques, ["DMNED_CODE_PROCESSUS"] = EtatsEndettement.ProcessusStatistiques, ["DMNED_DESIGNATION_DESTINATAIRE"] = "Document interne",
-            ["DMNED_PARAMETRE_GENERATION"] = $"<PARAMETRES {EtatsEndettement.ParamFin}=\"{PeriodeEcran.Jour(au)}\" {EtatsEndettement.ParamDebut}=\"{PeriodeEcran.Jour(du)}\" />",
+            ["CodeMaquette"] = EtatsEndettement.ModeleStatistiques, ["CodeProcessus"] = EtatsEndettement.ProcessusStatistiques, ["NomDestinataire"] = "Document interne",
+            ["Parametres"] = $"<PARAMETRES {EtatsEndettement.ParamFin}=\"{PeriodeEcran.Jour(au)}\" {EtatsEndettement.ParamDebut}=\"{PeriodeEcran.Jour(du)}\" />",
         });
         return new IssueGeste.Fait($"Statistiques des nantissements du {PeriodeEcran.Jour(du)} au {PeriodeEcran.Jour(au)} éditées, demande {numero}.",
             [new TraceGeste("demande", "les statistiques des nantissements", id.ToString(CultureInfo.InvariantCulture), "a cree", null, new { Demande = numero, Du = du, Au = au })], [id.ToString(CultureInfo.InvariantCulture)])

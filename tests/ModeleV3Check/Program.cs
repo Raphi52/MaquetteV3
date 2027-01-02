@@ -162,6 +162,14 @@ finally
     try { Directory.Delete(dossierEssai, recursive: true); } catch (IOException) { }
 }
 
+// --- 2 bis. Chaque source d'import passe la seule porte vers une base V2 (LectureV2) : un « ; » ou un mot qui ecrit, meme dans un texte, l'arretait a l'import (lot 34) ---
+{
+    static string? Refus(string sql) { try { RigV3.Serveur.Socle.Greffes.LectureV2.ExigerLecture(sql); return null; } catch (InvalidOperationException e) { return e.Message; } }
+    var sources = RigV3.Serveur.Import.DomainesImport.Decouvrir().SelectMany(r => r.Tables).ToList();
+    var refusees = sources.Where(t => Refus(t.Source) is not null).Select(t => t.Cible).Distinct().ToList();
+    Exiger(sources.Count > 0 && refusees.Count == 0, $"les {sources.Count} sources d'import sont des lectures seules, lisibles sur une base V2 {(refusees.Count == 0 ? "" : ": refusees " + string.Join(", ", refusees))}");
+}
+
 // --- 3. Contre-epreuves de R14 et R15, sur du code et un modele cible d'essai ----------
 {
     HashSet<string>[] code =
@@ -520,6 +528,9 @@ static class Refonte
         ["edi.LiasseDestinataire.RetourSuiviLe"] = "le retour de CFE-Net et la suite donnee, dont l'ecran de RIG v2 n'est pas repris : historique",
         ["edi.LiasseDestinataire.IdCompteSuivi"] = "le retour de CFE-Net et la suite donnee, dont l'ecran de RIG v2 n'est pas repris : historique",
         ["edi.LiasseDestinataire.RetourCommentaire"] = "le retour de CFE-Net et la suite donnee, dont l'ecran de RIG v2 n'est pas repris : historique",
+        ["edi.Edition.ImpressionPrevueLe"] = "la date d'impression voulue dans RIG v2 (DEMANDE_EDITION_IMPRESSION_DIFFEREE, 4 lignes) : gardée avec l'édition ; aucun écran ne la montre",
+        ["edi.EditionSuivi.SurvenuLe"] = "quand une édition a été validée ou réimprimée dans RIG v2 : historique gardé ; la V3 tient ses gestes dans soc.Journal",
+        ["edi.EditionSuivi.ImprimeeLe"] = "quand une réimpression de RIG v2 est sortie : historique gardé ; la V3 tient ses gestes dans soc.Journal",
         ["edi.Annonce.DateLibre"] = "ce que l'annonce portait avant le XML ou hors de ses ecrans : historique de la formalite publiee",
         ["edi.Annonce.TexteLibre"] = "ce que l'annonce portait avant le XML ou hors de ses ecrans : historique de la formalite publiee",
         ["edi.Annonce.BlocElectronique"] = "ce que l'annonce portait avant le XML ou hors de ses ecrans : historique de la formalite publiee",
@@ -617,6 +628,7 @@ static class Refonte
         ("edi.TarifDepot", "les montants annoncés avec un dépôt : pièce comptable gardée, aucun écran ne les montre", "Id IdDepotDemat Nomenclature Rubrique MontantHt MontantTva MontantTtc"),
         ("edi.PieceDepot", "le nom du déposant tel que reçu avec la pièce : aucun écran ne le montre", "NomDeposant"),
         ("edi.StructureAvocat", "le cabinet de chaque avocat selon le CNB : aucun écran ne le lit, gardé comme l'annuaire reçu", "Id NumeroCnbf NumeroCnbfStructure Siren IdDepotDemat"),
+        ("edi.TypeDepotMandataire", "lue et tenue par la fenêtre des références (ReferencesCommunes, TenueReferences), qui compose le nom de la table", "EstActif"),
         ("edi.TypePieceDepot", "réglage du type de pièce de RIG v2, repris pour l'écran de paramétrage : aucun calcul n'en dépend", "EstVisualisable TypeAcis LibelleInfogreffe"),
     ];
 

@@ -148,7 +148,7 @@ internal sealed partial class EcrivainOrdonnancePresident
         edition.Parametres["CODE_ENTITE_SOURCE"] = "INSTANCE";
         edition.Parametres["VALEUR_ENTITE_SOURCE"] = Convert.ToString(await RelancesRsurv.Scalaire(geste, "SELECT NumeroSource AS INSTN_NUMERO_SOURCE FROM pcol.Instance WHERE Id = @i", ct,
             new SqlParameter("@i", idInstance)), CultureInfo.InvariantCulture) ?? "";
-        edition.Colonnes["DMNED_GROUPAGE_AUTOMATIQUE"] = true;
+        edition.Colonnes["EstGroupeeAutomatiquement"] = true;
         await EditionsEvenementV2.EcrireParDestinataireAsync(geste, demande.Id, demande.Numero, "", edition, ct);
         return $"lettre de réclamation à {destinataire.Libelle} placée dans la file des éditions";
     }

@@ -119,8 +119,8 @@ internal static class ComptesPcGpc
         foreach (var d in documents)
             await EditionsV2.DemandeEditionAsync(geste, demande, EditionsV2.SansParametre(d.Libelle, "EMISSION_SIMPLE"), d.Libelle, null, null, null, "Production", ct, new Dictionary<string, object?>
             {
-                ["DMNED_PHASE_TRAITEMENT"] = "P", ["DMNED_NUM_DOCUMENT_EDITION"] = await EditionsV2.RangerPdfAsync(geste, d.Pdf, ct), ["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference,
-                ["DMNED_DESIGNATION_DESTINATAIRE"] = d.Designation, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = d.Adresse,
+                ["Etat"] = "P", ["NumeroDocument"] = await EditionsV2.RangerPdfAsync(geste, d.Pdf, ct), ["ReferenceDestinataire"] = d.Reference,
+                ["NomDestinataire"] = d.Designation, ["BlocAdresse"] = d.Adresse,
             });
         var cle = demande.ToString(CultureInfo.InvariantCulture);
         return new IssueGeste.Fait($"{resume} : rangé{(documents.Count > 1 ? "s" : "")} sous la demande {numero}.{suite}",

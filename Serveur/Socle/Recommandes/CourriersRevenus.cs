@@ -74,7 +74,7 @@ internal static class CourriersRevenus
         await using (var cmd = new SqlCommand("""
             SELECT TOP (1) d.Id AS DMND_ID_DMND FROM rcs.Demande AS d WHERE d.NumeroDemande = @c
             UNION ALL
-            SELECT TOP (1) de.DMNED_ID_DMND FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_NUM_LRAR = @c AND de.DMNED_ID_DMND IS NOT NULL
+            SELECT TOP (1) de.IdDemande FROM edi.Edition AS de WHERE de.NumeroRecommande = @c AND de.IdDemande IS NOT NULL
             """, cn, tx))
         {
             cmd.Parameters.AddWithValue("@c", code);

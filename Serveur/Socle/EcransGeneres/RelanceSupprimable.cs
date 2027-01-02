@@ -144,16 +144,16 @@ internal sealed class RelanceSupprimable : ObjetSupprimable
     /// <summary>Les courriers de la demande s'effacent tous, ou aucun : un seul déjà émis, ou qui ne se supprime pas, les garde. Gardés, ceux qui attendent l'impression ne s'impriment plus.</summary>
     private static async Task EffacerCourriersAsync(GesteEnCours geste, SuppressionEnCascade.Lire lire, int demande, CancellationToken ct)
     {
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
-        if (!colonnes.Contains("DMNED_ID_DMND")) return;
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
+        if (!colonnes.Contains("IdDemande")) return;
         var editions = new List<(int Id, bool Partie)>();
-        await using (var r = await lire("SELECT DMNED_ID_DMNED, CASE WHEN DMNED_PHASE_TRAITEMENT LIKE 'E%' THEN 1 ELSE 0 END FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @id", Id(demande)))
+        await using (var r = await lire("SELECT Id AS Id, CASE WHEN Etat LIKE 'E%' THEN 1 ELSE 0 END FROM edi.Edition WHERE IdDemande = @id", Id(demande)))
             while (await r.ReadAsync(ct)) editions.Add((r.GetInt32(0), r.GetInt32(1) == 1));
         if (editions.Count == 0) return;
         var motifs = await LecteurEditionsAttente.MotifsSuppressionAsync(geste, [.. editions.Select(x => x.Id)], ct);
         if (editions.TrueForAll(x => !x.Partie && motifs.TryGetValue(x.Id, out var motif) && motif is null))
             foreach (var (edition, _) in editions) await EcrivainEditionsAttente.SupprimerAsync(geste, edition, colonnes, ct);
-        else await geste.EcrireAsync("UPDATE v2.DEMANDE_EDITION SET DMNED_IMPRESSION = 0 WHERE DMNED_ID_DMND = @id AND DMNED_PHASE_TRAITEMENT = 'P' AND DMNED_IMPRESSION = 1", ct, Id(demande));
+        else await geste.EcrireAsync("UPDATE edi.Edition SET EstImprimee = 0 WHERE IdDemande = @id AND Etat = 'P' AND EstImprimee = 1", ct, Id(demande));
     }
 
     private static async Task<List<int>> IdsAsync(SuppressionEnCascade.Lire lire, string sql, CancellationToken ct, params SqlParameter[] parametres)

@@ -100,9 +100,9 @@ public sealed partial class NotificationsEmises
         if ((await DebiteurRepondsAsync(greffe, id, ct)).Gestion is { } gestion) pieces.Add(await KbisAsync(gestion, kbis));
         if ((int)n["Facturee"]! == 1)
         {
-            var facture = (await LireAsync(greffe, "SELECT TOP (1) DMNED_NUM_DOCUMENT_EDITION FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @id AND DMNED_CODE_PROCESSUS = 'FACT' ORDER BY DMNED_ID_DMNED", demande, ct)).FirstOrDefault()
+            var facture = (await LireAsync(greffe, "SELECT TOP (1) NumeroDocument AS NumeroDocument FROM edi.Edition WHERE IdDemande = @id AND CodeProcessus = 'FACT' ORDER BY Id", demande, ct)).FirstOrDefault()
                 ?? throw new InvalidDataException("la demande est facturée, mais sa facture n'est pas à éditer.");
-            pieces.Add(new("FA", "Facture", await PdfAsync(greffe, facture["DMNED_NUM_DOCUMENT_EDITION"] as string, "Facture", ct)));
+            pieces.Add(new("FA", "Facture", await PdfAsync(greffe, facture["NumeroDocument"] as string, "Facture", ct)));
         }
         pieces.AddRange(await LettresAuGreffeAsync(greffe, demande, NotificationsGreffes.GreffeEchange(n["Emetteur"] as string ?? ""), "CO", "Courrier au greffe", ct));
         return pieces;
@@ -116,12 +116,12 @@ public sealed partial class NotificationsEmises
     {
         var pieces = new List<Piece>();
         foreach (var e in await LireAsync(greffe, $"""
-            SELECT DMNED_ID_DMNED, DMNED_PHASE_TRAITEMENT, DMNED_NUM_DOCUMENT_EDITION FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMND = @id AND DMNED_CODE_ENTITE_DESTINATAIRE = 'ETSEXT' AND DMNED_VALEUR_ID_DESTINATAIRE = '{codeGreffe.Replace("'", "''")}' ORDER BY DMNED_ID_DMNED
+            SELECT Id, Etat, NumeroDocument FROM edi.Edition
+            WHERE IdDemande = @id AND EntiteDestinataire = 'ETSEXT' AND ValeurDestinataire = '{codeGreffe.Replace("'", "''")}' ORDER BY Id
             """, demande, ct))
         {
-            if (e["DMNED_PHASE_TRAITEMENT"] is not ("E" or "P" or "PT")) throw new InvalidDataException($"l'édition {e["DMNED_ID_DMNED"]} n'est pas prête à être envoyée.");
-            pieces.Add(new(type, libelle, await PdfAsync(greffe, e["DMNED_NUM_DOCUMENT_EDITION"] as string, libelle, ct)));
+            if (e["Etat"] is not ("E" or "P" or "PT")) throw new InvalidDataException($"l'édition {e["Id"]} n'est pas prête à être envoyée.");
+            pieces.Add(new(type, libelle, await PdfAsync(greffe, e["NumeroDocument"] as string, libelle, ct)));
         }
         return pieces;
     }

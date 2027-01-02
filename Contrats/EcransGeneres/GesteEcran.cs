@@ -166,7 +166,7 @@ public sealed record ResultatGeste(bool Fait, string Message)
     /// Lot 21 du plan-0b5d53ce (07/12/2026) : le socle ne remplaçait pas le préfixe tapé.</summary>
     public IReadOnlyDictionary<string, string> Remplacements { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>Les editions qu'un geste FAIT a mises dans la file (v2.DEMANDE_EDITION de ses demandes), comme le tableau des editions que
+    /// <summary>Les editions qu'un geste FAIT a mises dans la file (edi.Edition de ses demandes), comme le tableau des editions que
     /// RIG v2 montre apres la validation : document, destinataire, file, etat. Vide : aucune edition, ou un ecrivain qui ne les rend pas.
     /// Lot 5 du plan-0b5d53ce (03/12/2026, decision du chef : « le lot 5 montre sur le DCA les editions de la demande »).</summary>
     public EditionGeste[] Editions { get; init; } = [];

@@ -48,4 +48,4 @@ valeur: Banque = CDC26
 valeur: Mois de l'état = 2001-06-15
 resultat: fait
 message: État de rapprochement des expertises de la banque CDC26 arrêté au 30/06/2001 : solde comptable -1 100,00 €, solde du relevé -1 110,00 €, 4 écritures ; placé dans la file des éditions.
-controle: SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT LIKE 'ETAT DE RAPPROCHEMENTDES EXPERTISES%BANQUE CDC26' => 1
+controle: SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT LIKE 'ETAT DE RAPPROCHEMENTDES EXPERTISES%BANQUE CDC26' => 1

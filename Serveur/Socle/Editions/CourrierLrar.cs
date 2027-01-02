@@ -74,13 +74,13 @@ internal static class CourrierLrar
     // Une lettre simple de la même demande et de la même file se fabrique aussi : la plieuse attend toutes les pièces de la
     // demande avant d'en prendre une (EnveloppeAImprimer._FiltrerEditionNonGenerees). RIG_DEV depuis 2025 : 54 demandes.
     private const string Eligible = """
-        e.DMNED_TYPE_GENERATION='FUSION_RIG'
-        AND e.DMNED_PHASE_TRAITEMENT='C' AND e.DMNED_LOT LIKE 'AMI%'
-        AND e.DMNED_IMPRESSION=1 AND (e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_NUM_LRAR LIKE 'EDT%'
-            OR e.DMNED_MODE_ENVOI & 64=0 AND e.DMNED_NUM_LRAR IS NULL AND EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION r
-                WHERE r.DMNED_ID_DMND=e.DMNED_ID_DMND AND r.DMNED_LOT=e.DMNED_LOT AND r.DMNED_MODE_ENVOI & 64=64
-                  AND r.DMNED_IMPRESSION=1 AND r.DMNED_ID_DMNED_REEDITEE IS NULL))
-        AND e.DMNED_ID_DMNED_REEDITEE IS NULL AND e.DMNED_NUM_DOCUMENT_EDITION IS NULL
+        e.TypeGeneration='FUSION_RIG'
+        AND e.Etat='C' AND e.NomFile LIKE 'AMI%'
+        AND e.EstImprimee=1 AND (e.ModeEnvoi & 64=64 AND e.NumeroRecommande LIKE 'EDT%'
+            OR e.ModeEnvoi & 64=0 AND e.NumeroRecommande IS NULL AND EXISTS (SELECT 1 FROM edi.Edition r
+                WHERE r.IdDemande=e.IdDemande AND r.NomFile=e.NomFile AND r.ModeEnvoi & 64=64
+                  AND r.EstImprimee=1 AND r.IdEditionRefaite IS NULL))
+        AND e.IdEditionRefaite IS NULL AND e.NumeroDocument IS NULL
         AND d.ValideeLe IS NOT NULL
         """;
 
@@ -94,18 +94,18 @@ internal static class CourrierLrar
         await using var cmd = new SqlCommand($"""
             DECLARE @p TABLE(Id int PRIMARY KEY, Numero varchar(13));
             INSERT @p SELECT Id, COALESCE(Existant,'EDT'+RIGHT('0000000000'+CONVERT(varchar(10),Premiere),10)) FROM (
-                SELECT e.DMNED_ID_DMNED Id, e.DMNED_NUM_LRAR Numero, e.DMNED_PHASE_TRAITEMENT Phase,
-                       MIN(e.DMNED_ID_DMNED) OVER(PARTITION BY e.DMNED_ID_DMND,e.DMNED_LOT,e.DMNED_DESIGNATION_DESTINATAIRE,e.DMNED_BLOC_ADRESSE_DESTINATAIRE) Premiere,
-                       MIN(IIF(e.DMNED_NUM_LRAR LIKE 'EDT%',e.DMNED_NUM_LRAR,NULL)) OVER(PARTITION BY e.DMNED_ID_DMND,e.DMNED_LOT,e.DMNED_DESIGNATION_DESTINATAIRE,e.DMNED_BLOC_ADRESSE_DESTINATAIRE) Existant
-                FROM v2.DEMANDE_EDITION e JOIN rcs.Demande d ON d.Id=e.DMNED_ID_DMND
-                WHERE d.ValideeLe IS NOT NULL AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_IMPRESSION=1
-                  AND e.DMNED_ID_DMNED_REEDITEE IS NULL AND {FileDuCentre}
-                  AND e.DMNED_ID_DMND IN (SELECT c.DMNED_ID_DMND FROM v2.DEMANDE_EDITION c WHERE c.DMNED_PHASE_TRAITEMENT='C'
-                      AND c.DMNED_NUM_LRAR IS NULL AND c.DMNED_LOT LIKE 'AMI%' AND c.DMNED_MODE_ENVOI & 64=64)
+                SELECT e.Id Id, e.NumeroRecommande Numero, e.Etat Phase,
+                       MIN(e.Id) OVER(PARTITION BY e.IdDemande,e.NomFile,e.NomDestinataire,e.BlocAdresse) Premiere,
+                       MIN(IIF(e.NumeroRecommande LIKE 'EDT%',e.NumeroRecommande,NULL)) OVER(PARTITION BY e.IdDemande,e.NomFile,e.NomDestinataire,e.BlocAdresse) Existant
+                FROM edi.Edition e JOIN rcs.Demande d ON d.Id=e.IdDemande
+                WHERE d.ValideeLe IS NOT NULL AND e.ModeEnvoi & 64=64 AND e.EstImprimee=1
+                  AND e.IdEditionRefaite IS NULL AND {FileDuCentre}
+                  AND e.IdDemande IN (SELECT c.IdDemande FROM edi.Edition c WHERE c.Etat='C'
+                      AND c.NumeroRecommande IS NULL AND c.NomFile LIKE 'AMI%' AND c.ModeEnvoi & 64=64)
             ) x WHERE Numero IS NULL AND Phase='C';
             INSERT edi.LettreRecommandee(Numero,TypeLettre,EstCitation)
                 SELECT DISTINCT Numero,'CIPREMIUM_LRAR',0 FROM @p p WHERE NOT EXISTS (SELECT 1 FROM edi.LettreRecommandee l WHERE l.Numero=p.Numero AND l.TypeLettre IS NOT NULL);
-            UPDATE e SET DMNED_NUM_LRAR=p.Numero FROM v2.DEMANDE_EDITION e JOIN @p p ON p.Id=e.DMNED_ID_DMNED;
+            UPDATE e SET NumeroRecommande=p.Numero FROM edi.Edition e JOIN @p p ON p.Id=e.Id;
             """, cn, tx);
         cmd.Parameters.AddWithValue("@g", greffe);
         await cmd.ExecuteNonQueryAsync(ct);
@@ -115,7 +115,7 @@ internal static class CourrierLrar
     /// <summary>L'edition <c>e</c> est dans une file du centre d'impression, et l'envoi electronique du greffe @g n'est pas coupe.</summary>
     private static readonly string FileDuCentre = $"""
         EXISTS (SELECT 1 FROM commun.RIG_PARAMETRE WHERE PARAM_CODE_GREFFE=@g AND PARAM_NOM='MISE_SOUS_PLI2'
-                          AND PARAM_VALEUR_STRING=e.DMNED_LOT AND PARAM_VALEUR_INT=2)
+                          AND PARAM_VALEUR_STRING=e.NomFile AND PARAM_VALEUR_INT=2)
               AND ISNULL({Plieuse.Reglage("CI_PREMIUM_DESACTIVATION", "PARAM_VALEUR_BOOL")},0)=0
         """;
 
@@ -130,9 +130,9 @@ internal static class CourrierLrar
         await NumeroterAsync(cn, greffe, ct);
         var ids = new List<int>();
         await using var cmd = new SqlCommand($"""
-            SELECT e.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION e JOIN rcs.Demande d ON d.Id=e.DMNED_ID_DMND
+            SELECT e.Id FROM edi.Edition e JOIN rcs.Demande d ON d.Id=e.IdDemande
             WHERE {Eligible} AND {FileDuCentre}
-            ORDER BY e.DMNED_ID_DMNED
+            ORDER BY e.Id
             """, cn);
         cmd.Parameters.AddWithValue("@g", greffe);
         await using (var r = await cmd.ExecuteReaderAsync(ct))
@@ -152,17 +152,17 @@ internal static class CourrierLrar
     private static async Task<List<Annexe>> AnnexesAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT a.IdEdition, a.Nature, e.DMNED_NUM_DOCUMENT_EDITION, e.DMNED_VALEUR_ID_SOURCE,
-                   CONVERT(nvarchar(max),e.DMNED_PARAMETRE_GENERATION), CONVERT(nvarchar(max),e.DMNED_OBSERVATION),
-                   e.DMNED_CODE_ENTITE_SOURCE, e.DMNED_CODE_MAQUETTE, e.DMNED_CODE_PROCESSUS
+            SELECT a.IdEdition, a.Nature, e.NumeroDocument, e.ValeurSource,
+                   CONVERT(nvarchar(max),e.Parametres), CONVERT(nvarchar(max),e.Observation),
+                   e.EntiteSource, e.CodeMaquette, e.CodeProcessus
             FROM rec.AnnexeOrdonnance a
-            JOIN v2.DEMANDE_EDITION l ON l.DMNED_ID_DMNED=a.IdNotification
-            LEFT JOIN v2.DEMANDE_EDITION e ON e.DMNED_ID_DMNED=a.IdEdition AND e.DMNED_ID_DMND=l.DMNED_ID_DMND
-                AND e.DMNED_DESIGNATION_DESTINATAIRE=l.DMNED_DESIGNATION_DESTINATAIRE
-                AND e.DMNED_BLOC_ADRESSE_DESTINATAIRE=l.DMNED_BLOC_ADRESSE_DESTINATAIRE
-                AND e.DMNED_LOT=l.DMNED_LOT AND e.DMNED_MODE_ENVOI & 64=64 AND e.DMNED_IMPRESSION=1
-                AND e.DMNED_PHASE_TRAITEMENT='C' AND e.DMNED_ID_DMNED_REEDITEE IS NULL
-                AND e.DMNED_NUM_LRAR=l.DMNED_NUM_LRAR AND ISNULL(e.DMNED_AFF_AVANT_IMPRESSION,0)=0
+            JOIN edi.Edition l ON l.Id=a.IdNotification
+            LEFT JOIN edi.Edition e ON e.Id=a.IdEdition AND e.IdDemande=l.IdDemande
+                AND e.NomDestinataire=l.NomDestinataire
+                AND e.BlocAdresse=l.BlocAdresse
+                AND e.NomFile=l.NomFile AND e.ModeEnvoi & 64=64 AND e.EstImprimee=1
+                AND e.Etat='C' AND e.IdEditionRefaite IS NULL
+                AND e.NumeroRecommande=l.NumeroRecommande AND ISNULL(e.EstAfficheeAvantImpression,0)=0
             WHERE a.IdNotification=@id ORDER BY a.IdEdition
             """, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
@@ -184,11 +184,11 @@ internal static class CourrierLrar
         var demande = MoteurModelesHtml.ListeParametres(a.Parametres).GetValueOrDefault("NUM_DEMANDE");
         if (string.IsNullOrWhiteSpace(demande)) throw new InvalidDataException("Demande facturée absente.");
         await using var cmd = new SqlCommand("""
-            SELECT f.NumeroFacture AS FACTU_NUMERO_FACTURE FROM v2.DEMANDE_EDITION l
-            JOIN rcs.Demande d ON d.Id=l.DMNED_ID_DMND
+            SELECT f.NumeroFacture AS FACTU_NUMERO_FACTURE FROM edi.Edition l
+            JOIN rcs.Demande d ON d.Id=l.IdDemande
             JOIN rcs.Demande origine ON origine.IdAffaire=d.IdAffaire AND origine.NumeroDemande=@demande
             JOIN fac.Facture f ON f.NumeroDemande=origine.NumeroDemande
-            WHERE l.DMNED_ID_DMNED=@id
+            WHERE l.Id=@id
             """, cn);
         cmd.Parameters.AddWithValue("@id", id);
         cmd.Parameters.AddWithValue("@demande", demande);
@@ -248,10 +248,10 @@ internal static class CourrierLrar
         // ne peut publier ni une deuxième archive ni une version périmée.
         await using var tx = await Plieuse.OuvrirEtapeAsync(cn, System.Data.IsolationLevel.Serializable, ct);
         await using var verrou = new SqlCommand($"""
-            SELECT e.DMNED_UTILISATEUR, e.DMNED_DESIGNATION_DESTINATAIRE, e.DMNED_BLOC_ADRESSE_DESTINATAIRE,
-                   e.DMNED_VALEUR_ID_SOURCE, CONVERT(nvarchar(max), e.DMNED_PARAMETRE_GENERATION), e.DMNED_AFF_AVANT_IMPRESSION, e.DMNED_LOT
-            FROM v2.DEMANDE_EDITION e WITH (UPDLOCK,HOLDLOCK) JOIN rcs.Demande d ON d.Id=e.DMNED_ID_DMND
-            WHERE e.DMNED_ID_DMNED=@id AND {Eligible}
+            SELECT e.CreePar, e.NomDestinataire, e.BlocAdresse,
+                   e.ValeurSource, CONVERT(nvarchar(max), e.Parametres), e.EstAfficheeAvantImpression, e.NomFile
+            FROM edi.Edition e WITH (UPDLOCK,HOLDLOCK) JOIN rcs.Demande d ON d.Id=e.IdDemande
+            WHERE e.Id=@id AND {Eligible}
             """, cn, tx);
         verrou.Parameters.AddWithValue("@id", id);
         string login, lot;
@@ -278,31 +278,25 @@ internal static class CourrierLrar
                 UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF=@pdf, GDRG_NB_PAGE=@pages, GDRG_DATE_FICHIER_PDF=@fin
                 WHERE GDRG_NUM_DOCUMENT=@num AND GDRG_DATE_ARCHIVAGE < @fin;
                 IF @@ROWCOUNT<>1 THROW 51002,'Annexe non archivée',1;
-                UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION=@num WHERE DMNED_ID_DMNED=@edition;
+                UPDATE edi.Edition SET NumeroDocument=@num WHERE Id=@edition;
                 IF @@ROWCOUNT<>1 THROW 51003,'Annexe non liée',1;
                 """, ct, new("@pdf", contenu), new("@pages", pages), new("@fin", maintenant()), new("@num", lien), new("@edition", annexe.Id));
         }
         var numero = await EcrivainListeDeliberes.RangerAsync(geste, document, "maquette.doc", ct);
+        var (groupe, _) = await Impression.FilesDifferees.GroupeOuvertAsync(geste, lot, "", ct);
         await geste.EcrireAsync("""
             UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF=@pdf, GDRG_NB_PAGE=@pages, GDRG_DATE_FICHIER_PDF=@fin
             WHERE GDRG_NUM_DOCUMENT=@num AND GDRG_DATE_ARCHIVAGE < @fin;
             IF @@ROWCOUNT<>1 THROW 51002,'PDF non archivé',1;
-            DECLARE @g varchar(40)=(SELECT TOP (1) GPIMP_NUM_GROUPE FROM v2.GROUPE_IMPRESSION WITH (UPDLOCK,HOLDLOCK)
-                WHERE GPIMP_NOM_LOT=@lot AND GPIMP_PHASE_TRAITEMENT='I' AND GPIMP_DATE_FIN IS NULL ORDER BY GPIMP_DATE_DEBUT DESC);
-            IF @g IS NULL BEGIN
-                SET @g=CONVERT(varchar(40),NEWID());
-                INSERT v2.GROUPE_IMPRESSION(GPIMP_NUM_GROUPE,GPIMP_NOM_LOT,GPIMP_PHASE_TRAITEMENT,GPIMP_DATE_DEBUT)
-                    VALUES(@g,@lot,'I',@fin);
-            END;
-            UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_DOCUMENT_EDITION=@num, DMNED_NUM_GROUPE=@g,
-                DMNED_DATE_PRE_GENERATION=@date, DMNED_PHASE_TRAITEMENT='P' WHERE DMNED_ID_DMNED=@id AND DMNED_PHASE_TRAITEMENT='C';
+            UPDATE edi.Edition SET NumeroDocument=@num, NumeroGroupe=@g,
+                PreGenereeLe=@date, Etat='P' WHERE Id=@id AND Etat='C';
             IF @@ROWCOUNT<>1 THROW 51003,'Édition non préparée',1;
-            UPDATE v2.DEMANDE_EDITION SET DMNED_NUM_GROUPE=@g, DMNED_DATE_PRE_GENERATION=@date, DMNED_PHASE_TRAITEMENT='P'
-            WHERE DMNED_ID_DMNED IN (SELECT IdEdition FROM rec.AnnexeOrdonnance WHERE IdNotification=@id)
-              AND DMNED_PHASE_TRAITEMENT='C' AND DMNED_NUM_DOCUMENT_EDITION IS NOT NULL;
+            UPDATE edi.Edition SET NumeroGroupe=@g, PreGenereeLe=@date, Etat='P'
+            WHERE Id IN (SELECT IdEdition FROM rec.AnnexeOrdonnance WHERE IdNotification=@id)
+              AND Etat='C' AND NumeroDocument IS NOT NULL;
             IF @@ROWCOUNT<>@attendues THROW 51003,'Pli incomplet',1;
             """, ct, new("@pdf", pdf), new("@fin", maintenant()), new("@num", numero), new("@date", date), new("@id", id),
-            new("@pages", Plieuse.VerifierPdf(pdf)), new("@lot", lot), new("@attendues", annexes.Count));
+            new("@pages", Plieuse.VerifierPdf(pdf)), new("@g", groupe), new("@attendues", annexes.Count));
         await tx.CommitAsync(ct);
     }
 }

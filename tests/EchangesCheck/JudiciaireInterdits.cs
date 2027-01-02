@@ -199,7 +199,7 @@ internal static partial class BancJudiciaire
         }
         // Le jumeau : la meme interdiction, encore en cours.
         await Lire(b.Greffe, "INSERT INTO rcs.Mention (IdDossier, Ordre, EstDiffusable, EstDiffusableHistorique, DateJugement, DureeInterdiction) SELECT TOP (1) IdDossier, 2, 1, 1, DATEADD(year, -1, GETDATE()), 60 FROM rcs.Mention");
-        if ((await Lire(b.Greffe, "SELECT OBJECT_ID('v2.LIGNE_EDITION') i"))[0]["i"] is null) await Copier(b, "SELECT TOP (0) * FROM dbo.LIGNE_EDITION", "v2.LIGNE_EDITION");
+        if ((await Lire(b.Greffe, "SELECT OBJECT_ID('jeu.LigneEditionV2') i"))[0]["i"] is null) await Copier(b, "SELECT TOP (0) * FROM dbo.LIGNE_EDITION", "jeu.LigneEditionV2");
         var configuration = Configuration(("Echanges:InterdictionsEchues:Greffes", Greffe));
         EchangeInterdictionsEchues Echange(IConfiguration c) => new(new CatalogueGreffes(commune, c), commune, new DistributeurNumeros(), new JournalErreurs(commune, NullLogger<JournalErreurs>.Instance), new ReglagesSupervision(), c, NullLogger<EchangeInterdictionsEchues>.Instance);
         var catalogue = new CatalogueGreffes(commune, configuration);

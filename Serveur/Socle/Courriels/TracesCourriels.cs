@@ -111,7 +111,7 @@ public static class TracesCourriels
     /// LIGNE_EDITION.LGEDT_ID_DMND, :213, :220) ; la V3 relie l'envoi a sa ligne par soc.TraceEnvoi.IdLigneEdition. Chaque envoi porte ce
     /// numero (CourrielSuivi.Demande, la colonne « N° demande », :100).
     /// LES COURRIELS DE RIG v2 (lot 8 du plan « copie de dev enrichie », 01/12/2026) : ceux que l'ecran V2 liste (<see cref="EnvoisV2Sql"/>),
-    /// lus dans les tables V2 recopiees de la base du greffe, sont dans la meme liste, aux memes criteres. Sans eux, un greffe passe a la
+    /// importes dans les memes tables (EDI-043), sont dans la meme liste, aux memes criteres. Sans eux, un greffe passe a la
     /// V3 voyait cet ecran vide (copie de dev : 0 courriel, RIG_DEV en liste 201 324) tant que la V3 n'avait rien envoye.
     /// fix-ok: cause mesuree le 01/12/2026 -- copie de dev, serveur 5080, greffe 3801 : « Courriels envoyés » a 0 ligne car cette requete
     /// ne lisait que soc.TraceEnvoi ; la sonde PROC_MAIL_LOT1 du parcours (3 courriels V2 poses) rendait 0 envoi avant ce changement.
@@ -120,11 +120,6 @@ public static class TracesCourriels
                                                           string? modele, string? etat, int? max, CancellationToken ct, string? demande = null)
     {
         var plafond = max is > 0 ? Math.Min(max.Value, RoutesCourriels.MaximumParDefaut) : RoutesCourriels.MaximumParDefaut;
-        var v2 = await TablesV2Async(cn, ct);
-        var numero = v2.Demande ? "d.NumeroDemande" : "CAST(NULL AS varchar(11))";
-        var jointure = v2.Demande
-            ? "LEFT JOIN v2.LIGNE_EDITION AS le ON le.LGEDT_ID_LGEDT = e.IdLigneEdition LEFT JOIN rcs.Demande AS d ON d.Id = le.LGEDT_ID_DMND"
-            : "";
         await using var cmd = new SqlCommand($"""
             WITH Envois AS (
                 SELECT t.Suivi, MIN(t.DateCreation) AS Debut, {EtatSql} AS Etat,
@@ -132,13 +127,13 @@ public static class TracesCourriels
                        MAX(t.Copie) AS Copie, MAX(t.Sujet) AS Sujet, MAX(t.NbPieces) AS NbPieces, MAX(t.IdCourriel) AS IdCourriel,
                        MAX(CASE WHEN t.Succes = 0 THEN t.ErreurMessage END) AS Erreur, MAX(t.UtilisateurWindows) AS Agent,
                        MAX(t.FichierDepot) AS FichierDepot, MAX(t.IdLigneEdition) AS IdLigneEdition
-                FROM soc.TraceEnvoi t
+                FROM soc.TraceEnvoi t WHERE t.TableV2 IS NULL   -- pas les nouveaux essais de RIG v2 (EDI-043)
                 GROUP BY t.Suivi),
             Tous AS (
                 SELECT e.Suivi, e.Debut, e.Etat, e.TypeModele, e.Expediteur, e.Destinataires, e.Copie, e.Sujet, e.NbPieces, e.IdCourriel,
-                       e.Erreur, e.Agent, e.FichierDepot, {numero} AS Demande, CAST(NULL AS int) AS CourrielV2
-                FROM Envois AS e {jointure}
-                {(v2.Courriels ? "UNION ALL " + EnvoisV2Sql(v2) : "")})
+                       e.Erreur, e.Agent, e.FichierDepot, d.NumeroDemande AS Demande, CAST(NULL AS int) AS CourrielV2
+                FROM Envois AS e LEFT JOIN edi.LigneEdition AS le ON le.Id = e.IdLigneEdition LEFT JOIN rcs.Demande AS d ON d.Id = le.IdDemande
+                UNION ALL {EnvoisV2Sql})
             SELECT TOP (@max) Suivi, Debut, Etat, TypeModele, Expediteur, Destinataires, Copie, Sujet, NbPieces, IdCourriel,
                    Erreur, Agent, FichierDepot, Demande, CourrielV2
             FROM Tous
@@ -209,42 +204,16 @@ public static class TracesCourriels
             await using var cmd = new SqlCommand("SELECT Corps, CorpsHtml FROM soc.CourrielEnvoye WHERE Id = @id;", cn);
             cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = id });
             await using var r = await cmd.ExecuteReaderAsync(ct);
-            if (await r.ReadAsync(ct)) { corps = r.GetString(0); html = r.GetBoolean(1); }
+            if (await r.ReadAsync(ct)) { corps = Chaine(r, 0); html = r.GetBoolean(1); }
         }
         return new DetailCourriel(envoi, corps, html, [.. etapes]);
     }
 
-    /// <summary>Les tables V2 recopiees que lit la liste (une base de banc peut ne pas les avoir).</summary>
-    /// <param name="Demande">La ligne d'edition et sa demande : le « N° demande ».</param>
-    /// <param name="Courriels">Les courriels envoyes de RIG v2 et le lien de la ligne d'edition vers eux.</param>
-    /// <param name="Historique">L'historique des envois d'une ligne d'edition (LIGNE_EDITION_EMAIL_HISTO).</param>
-    /// <param name="Modele">Le modele de courriel de la ligne d'edition (LGEDT_EMAIL_TYPE).</param>
-    private sealed record TablesV2(bool Demande, bool Courriels, bool Historique, bool Modele);
-
-    /// <summary>
-    /// Les tables V2 presentes, lues avant de les joindre, comme la V2 teste la presence de son historique (_TableHistoExiste, :189-201) :
-    /// sans la ligne d'edition et sa demande, aucun numero, et le filtre « N° demande » ne retient rien.
-    /// </summary>
-    private static async Task<TablesV2> TablesV2Async(SqlConnection cn, CancellationToken ct)
-    {
-        await using var test = new SqlCommand("""
-            SELECT CASE WHEN COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ID_DMND') IS NOT NULL AND COL_LENGTH('rcs.DemandeLiee', 'NumeroDemande') IS NOT NULL
-                        THEN 1 ELSE 0 END,
-                   CASE WHEN COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_ID_EMAILENV') IS NOT NULL AND COL_LENGTH('v2.EMAIL_ENVOYE', 'EMAILENV_DATE') IS NOT NULL
-                        THEN 1 ELSE 0 END,
-                   CASE WHEN COL_LENGTH('v2.LIGNE_EDITION_EMAIL_HISTO', 'LEEH_ID_EMAILENV') IS NOT NULL THEN 1 ELSE 0 END,
-                   CASE WHEN COL_LENGTH('v2.LIGNE_EDITION', 'LGEDT_EMAIL_TYPE') IS NOT NULL THEN 1 ELSE 0 END;
-            """, cn);
-        await using var r = await test.ExecuteReaderAsync(ct);
-        await r.ReadAsync(ct);
-        return new(r.GetInt32(0) == 1, r.GetInt32(1) == 1, r.GetInt32(2) == 1, r.GetInt32(3) == 1);
-    }
-
     /// <summary>
     /// Les courriels de RIG v2, trouves comme son ecran les trouve (OPE_LISTE_MAILS_LOT1._ConstruireRequete, :208-231) : le courriel envoye
-    /// (EMAIL_ENVOYE) d'une ligne d'edition, par l'historique (LIGNE_EDITION_EMAIL_HISTO, un enregistrement par envoi) et, pour les envois
-    /// d'avant lui, par le lien direct LIGNE_EDITION.LGEDT_ID_EMAILENV, sans doublon (l'UNION des couples ligne-courriel) ; heure =
-    /// EMAILENV_DATE, modele = LGEDT_EMAIL_TYPE, toujours « Envoyé » (:166, la V2 ne garde pas les echecs). UNE ligne par courriel, comme un
+    /// (soc.CourrielEnvoye, sans numero de suivi) d'une ligne d'edition, par l'historique (edi.EditionCourriel, un enregistrement par envoi) et, pour les envois
+    /// d'avant lui, par le lien direct edi.LigneEdition.IdCourriel, sans doublon (l'UNION des couples ligne-courriel) ; heure =
+    /// sa date d'envoi, modele = celui de la ligne, toujours « Envoyé » (:166, la V2 ne garde pas les echecs). UNE ligne par courriel, comme un
     /// envoi de la V3 (la V2 en montrait une par ligne d'edition : 47 543 des 67 378 courriels de RIG_DEV partent pour plusieurs) ; ses
     /// pieces = ses lignes d'edition (30 des 31 courriels de RIG_DEV dont la trace compte les pieces en ont autant) ; son n° de demande =
     /// celui que cherche « N° demande » s'il est sur l'une de ses lignes, le plus petit sinon (2 courriels de RIG_DEV couvrent deux demandes).
@@ -253,40 +222,32 @@ public static class TracesCourriels
     /// periode etait cochee. Memes colonnes que la partie V3 de <see cref="ListerAsync"/>, numero de suivi en moins, le courriel en plus ;
     /// lit le parametre @demande.
     /// </summary>
-    private static string EnvoisV2Sql(TablesV2 v2)
-    {
-        var historique = v2.Historique ? "SELECT h.LEEH_ID_LGEDT, h.LEEH_ID_EMAILENV FROM v2.LIGNE_EDITION_EMAIL_HISTO AS h UNION " : "";
-        var numero = v2.Demande
-            ? "CASE WHEN MAX(CASE WHEN d.NumeroDemande = @demande THEN 1 ELSE 0 END) = 1 THEN @demande ELSE MIN(d.NumeroDemande) END"
-            : "CAST(NULL AS varchar(11))";
-        return $"""
-            SELECT CAST(NULL AS uniqueidentifier), MAX(ee.EMAILENV_DATE), '{EtatsCourriel.Envoye}', {(v2.Modele ? "MAX(le.LGEDT_EMAIL_TYPE)" : "CAST(NULL AS varchar(40))")},
-                   MAX(ee.EMAILENV_FROM), MAX(ee.EMAILENV_TO), MAX(ee.EMAILENV_COPY_TO), MAX(ee.EMAILENV_SUJET), COUNT(*), CAST(NULL AS int),
-                   CAST(NULL AS varchar(max)), CAST(NULL AS varchar(100)), CAST(NULL AS nvarchar(400)), {numero}, p.Courriel
-            FROM ({historique}SELECT l.LGEDT_ID_LGEDT, l.LGEDT_ID_EMAILENV FROM v2.LIGNE_EDITION AS l WHERE l.LGEDT_ID_EMAILENV IS NOT NULL)
-                 AS p (Ligne, Courriel)
-            JOIN v2.LIGNE_EDITION AS le ON le.LGEDT_ID_LGEDT = p.Ligne
-            JOIN v2.EMAIL_ENVOYE AS ee ON ee.EMAILENV_ID_EMAILENV = p.Courriel
-            {(v2.Demande ? "LEFT JOIN rcs.Demande AS d ON d.Id = le.LGEDT_ID_DMND" : "")}
-            WHERE ee.EMAILENV_DATE IS NOT NULL
-            GROUP BY p.Courriel
-            """;
-    }
+    private const string EnvoisV2Sql = $"""
+        SELECT CAST(NULL AS uniqueidentifier), MAX(ee.DateEnvoi), '{EtatsCourriel.Envoye}', MAX(le.TypeCourriel),
+               MAX(ee.Expediteur), MAX(ee.Destinataires), MAX(ee.Copie), MAX(ee.Sujet), COUNT(*), CAST(NULL AS int),
+               CAST(NULL AS nvarchar(max)), CAST(NULL AS nvarchar(100)), CAST(NULL AS nvarchar(400)),
+               CASE WHEN MAX(CASE WHEN d.NumeroDemande = @demande THEN 1 ELSE 0 END) = 1 THEN @demande ELSE MIN(d.NumeroDemande) END, p.Courriel
+        FROM (SELECT h.IdLigneEdition, h.IdCourriel FROM edi.EditionCourriel AS h WHERE h.IdLigneEdition IS NOT NULL
+              UNION SELECT l.Id, l.IdCourriel FROM edi.LigneEdition AS l WHERE l.IdCourriel IS NOT NULL) AS p (Ligne, Courriel)
+        JOIN edi.LigneEdition AS le ON le.Id = p.Ligne
+        JOIN soc.CourrielEnvoye AS ee ON ee.Id = p.Courriel
+        LEFT JOIN rcs.Demande AS d ON d.Id = le.IdDemande
+        WHERE ee.DateEnvoi IS NOT NULL AND ee.Suivi IS NULL
+        GROUP BY p.Courriel
+        """;
 
     /// <summary>
-    /// Un courriel de RIG v2 en detail : sa ligne et son texte, lu dans EMAIL_ENVOYE comme le double-clic de la V2
+    /// Un courriel de RIG v2 en detail : sa ligne et son texte, lu comme le double-clic de la V2
     /// (OPE_LISTE_MAILS_LOT1._Dgv_CellDoubleClick, :114-137) ; aucune etape (la V3 ne l'a pas envoye). Null si ce courriel n'est celui
     /// d'aucune ligne d'edition.
     /// </summary>
     private static async Task<DetailCourriel?> DetailV2Async(SqlConnection cn, int courriel, CancellationToken ct)
     {
-        var v2 = await TablesV2Async(cn, ct);
-        if (!v2.Courriels) return null;
         await using var cmd = new SqlCommand($"""
-            SELECT TOP (1) v.*, c.EMAILENV_CORPS, c.EMAILENV_CORPS_HTML
-            FROM ({EnvoisV2Sql(v2)}) AS v (Suivi, Debut, Etat, TypeModele, Expediteur, Destinataires, Copie, Sujet, NbPieces, IdCourriel, Erreur,
+            SELECT TOP (1) v.*, c.Corps, c.CorpsHtml
+            FROM ({EnvoisV2Sql}) AS v (Suivi, Debut, Etat, TypeModele, Expediteur, Destinataires, Copie, Sujet, NbPieces, IdCourriel, Erreur,
                                           Agent, FichierDepot, Demande, CourrielV2)
-            JOIN v2.EMAIL_ENVOYE AS c ON c.EMAILENV_ID_EMAILENV = v.CourrielV2
+            JOIN soc.CourrielEnvoye AS c ON c.Id = v.CourrielV2
             WHERE v.CourrielV2 = @courriel;
             """, cn);
         cmd.Parameters.Add(Texte("@demande", null, 50));
@@ -297,7 +258,7 @@ public static class TracesCourriels
     }
 
     /// <summary>
-    /// Le numero de suivi d'un courriel de RIG v2. La V2 n'en donne pas : EMAIL_ENVOYE n'a que son identifiant. La V3 en compose un, fixe :
+    /// Le numero de suivi d'un courriel de RIG v2. La V2 n'en donne pas : le courriel n'a que son identifiant. La V3 en compose un, fixe :
     /// l'identifiant du courriel dans les 4 premiers octets (le premier groupe du numero ecrit, en hexadecimal), les 12 autres nuls, ce
     /// qu'aucun numero tire au sort (Guid.NewGuid de ServiceCourriels, NEWID) ne peut etre : son octet 8 porte la variante 10xxxxxx de la
     /// RFC 4122.
@@ -333,7 +294,7 @@ public static class TracesCourriels
         while (true)
         {
             await using var cmd = new SqlCommand(
-                "DELETE TOP (10000) FROM soc.TraceEnvoi WHERE DateCreation < DATEADD(DAY, -@jours, GETDATE());", cn) { CommandTimeout = 60 };
+                "DELETE TOP (10000) FROM soc.TraceEnvoi WHERE TableV2 IS NULL AND DateCreation < DATEADD(DAY, -@jours, GETDATE());", cn) { CommandTimeout = 60 };
             cmd.Parameters.Add(new SqlParameter("@jours", SqlDbType.Int) { Value = jours });
             var effacees = await cmd.ExecuteNonQueryAsync(ct);
             total += effacees;

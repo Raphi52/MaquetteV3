@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// L'ETAT (decision du chef du plan, lot 4 : « une edition = une demande dans la file des editions, comme EcrivainFileEditions.cs ») :
 /// RIG v2 genere ces etats Crystal a l'ecran (RigCrystalReport, D:\RigApplication\Source\DllRapportCrystal\RigCrystalFactu), sans
 /// DEMANDE_EDITION ; RIG v3 n'a pas de generateur Crystal (hors perimetre du plan : l'impression reelle des editions). Le geste pose
-/// donc l'etat dans la file des editions (v2.DEMANDE_EDITION, phase C « creee ») par EditionsV2.DemandeEditionAsync (les valeurs de
+/// donc l'etat dans la file des editions (edi.Edition, phase C « creee ») par EditionsV2.DemandeEditionAsync (les valeurs de
 /// creation de DemandeEdition.CreateDemandeEdition, DemandeEdition.cs:536-570), sans demande V2 ni entite source (DMNED_ID_DMND vide,
 /// comme les registres judiciaires : la trace est le journal des gestes), type FUSION_CRYSTAL, le processus V2 (DMNED_CODE_PROCESSUS),
 /// et la liste de parametres que la V2 donne a son etat (_GetLstParam : CodeGreffe, TitreEtat, NOMRPT, REQUETE -- JournalCaisse.cs:241-247,
@@ -71,13 +71,13 @@ internal static class EditionsEtatsV2
     {
         var parametre = new EditionsV2.ParametreEdition(etat.Processus, etat.Titre, "FUSION_CRYSTAL", null, null);
         var id = await EditionsV2.DemandeEditionAsync(geste, null, parametre, Couper(etat.Titre, 255), null, null, null, null, ct);
-        var colonnes = await EditionsV2.ColonnesAsync(geste, "v2.DEMANDE_EDITION", ct);
+        var colonnes = await EditionsV2.ColonnesAsync(geste, "edi.Edition", ct);
         var apres = new List<(string Colonne, object Valeur)>();
-        if (colonnes.Contains("DMNED_CODE_PROCESSUS")) apres.Add(("DMNED_CODE_PROCESSUS", etat.Processus));
-        if (colonnes.Contains("DMNED_PARAMETRE_GENERATION")) apres.Add(("DMNED_PARAMETRE_GENERATION", ListeParametre(etat)));
+        if (colonnes.Contains("CodeProcessus")) apres.Add(("CodeProcessus", etat.Processus));
+        if (colonnes.Contains("Parametres")) apres.Add(("Parametres", ListeParametre(etat)));
         if (apres.Count > 0)
             await geste.EcrireAsync(
-                $"UPDATE v2.DEMANDE_EDITION SET {string.Join(", ", apres.Select(a => $"{a.Colonne} = @{a.Colonne}"))} WHERE DMNED_ID_DMNED = @id", ct,
+                $"UPDATE edi.Edition SET {string.Join(", ", apres.Select(a => $"{a.Colonne} = @{a.Colonne}"))} WHERE Id = @id", ct,
                 [.. apres.Select(a => new SqlParameter("@" + a.Colonne, a.Valeur)), new SqlParameter("@id", id)]);
         return id;
     }
@@ -88,7 +88,7 @@ internal static class EditionsEtatsV2
     {
         var parametres = new Dictionary<string, string>
         {
-            ["TitreEtat"] = etat.Titre, ["NOMRPT"] = etat.NomRpt, ["REQUETE"] = etat.Requete,
+            ["TitreEtat"] = etat.Titre, ["NOMRPT"] = etat.NomRpt, ["REQUETE"] = Import.ModeleNeuf.AvecTablesCommunes(etat.Requete),
             ["NB_LIGNES"] = etat.Lignes.ToString(CultureInfo.InvariantCulture), ["TOTAL"] = etat.Total.ToString("0.00", CultureInfo.InvariantCulture),
         };
         foreach (var (cle, montant) in etat.Autres ?? new Dictionary<string, decimal>()) parametres[cle] = montant.ToString("0.00", CultureInfo.InvariantCulture);

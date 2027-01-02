@@ -654,7 +654,7 @@ public static class MoteurModelesHtml
         await using var cmd = new SqlCommand("""
             SELECT m.MQTT_CODE_MAQUETTE, ISNULL(m.MQTT_LIBELLE, ''), ISNULL(e.Nombre, 0)
             FROM v2.MAQUETTE AS m
-            LEFT JOIN (SELECT DMNED_CODE_MAQUETTE AS Code, COUNT(*) AS Nombre FROM v2.DEMANDE_EDITION GROUP BY DMNED_CODE_MAQUETTE) AS e
+            LEFT JOIN (SELECT CodeMaquette AS Code, COUNT(*) AS Nombre FROM edi.Edition GROUP BY CodeMaquette) AS e
                    ON e.Code = m.MQTT_CODE_MAQUETTE
             WHERE m.MQTT_TYPE_MAQUETTE = 'RIG' AND EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT AND g.GDRG_FICHIER IS NOT NULL)
             ORDER BY ISNULL(e.Nombre, 0) DESC, m.MQTT_CODE_MAQUETTE
@@ -691,13 +691,13 @@ public static class MoteurModelesHtml
         SqlConnection cn, string code, int max, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"""
-            SELECT TOP (@max) d.DMNED_ID_DMNED, ISNULL(d.DMNED_DESIGNATION_DESTINATAIRE, ''), ISNULL(dm.NumeroDemande, ''), d.DMNED_DATE_CREATION,
-                   CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END, ISNULL(d.DMNED_CODE_PROCESSUS, '')
-            FROM v2.DEMANDE_EDITION AS d
-            LEFT JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_FLUX
-            LEFT JOIN rcs.Demande AS dm ON dm.Id = d.DMNED_ID_DMND
-            WHERE d.DMNED_CODE_MAQUETTE = @c AND d.DMNED_TYPE_GENERATION IN ('{TypeGeneration}', 'INFOGREFFE')
-            ORDER BY CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END DESC, d.DMNED_ID_DMNED DESC
+            SELECT TOP (@max) d.Id, ISNULL(d.NomDestinataire, ''), ISNULL(dm.NumeroDemande, ''), d.CreeLe,
+                   CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END, ISNULL(d.CodeProcessus, '')
+            FROM edi.Edition AS d
+            LEFT JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = d.NumeroDonnees
+            LEFT JOIN rcs.Demande AS dm ON dm.Id = d.IdDemande
+            WHERE d.CodeMaquette = @c AND d.TypeGeneration IN ('{TypeGeneration}', 'INFOGREFFE')
+            ORDER BY CASE WHEN f.GDRG_FICHIER IS NULL THEN 0 ELSE 1 END DESC, d.Id DESC
             """, cn);
         cmd.Parameters.AddWithValue("@c", code);
         cmd.Parameters.AddWithValue("@max", max);
@@ -718,7 +718,7 @@ public static class MoteurModelesHtml
     {
         byte[]? octets;
         await using (var cmd = new SqlCommand("""
-            SELECT f.GDRG_FICHIER FROM v2.DEMANDE_EDITION AS d JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = d.DMNED_NUM_DOCUMENT_FLUX WHERE d.DMNED_ID_DMNED = @id
+            SELECT f.GDRG_FICHIER FROM edi.Edition AS d JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = d.NumeroDonnees WHERE d.Id = @id
             """, cn))
         {
             cmd.Parameters.AddWithValue("@id", e.Id);
@@ -823,7 +823,7 @@ public static class MoteurModelesHtml
         return e is null ? (nom, null) : (Path.GetFileName(e.FullName), Octets(e));
     }
 
-    /// <summary>Une demande d'edition FUSION_RIG lue dans la base V3 (v2.DEMANDE_EDITION) : ce que la fusion et l'extraction en prennent.</summary>
+    /// <summary>Une demande d'edition FUSION_RIG lue dans la base V3 (edi.Edition) : ce que la fusion et l'extraction en prennent.</summary>
     public sealed record Edition(int Id, int? IdDemande, string Maquette, string Processus, string EntiteSource, string IdSource, string Liste,
                                  string Designation, string BlocAdresse, string Reference, string Libelle, DateTime Creation, DateTime? PreGeneration,
                                  string? NumeroDocument, string Groupe, IReadOnlyDictionary<string, string> Parametres)
@@ -836,19 +836,37 @@ public static class MoteurModelesHtml
         }
     }
 
+    /// <summary>Les demandes d'edition : la table de la base V3, ou celle de RIG v2 (« dbo ») pour le banc qui compare les deux.</summary>
+    internal static string SourceEditions(string schema)
+        => schema switch
+        {
+            "v2" => "edi.Edition",
+            // La ligne d'origine dans RIG_DEV, lue par le banc sous les noms de la table neuve.
+            "dbo" => """
+                (SELECT DMNED_ID_DMNED AS Id, DMNED_ID_DMND AS IdDemande, DMNED_ID_INFDS AS IdDestinataire, DMNED_ID_LGEDT AS IdLigneEdition,
+                        DMNED_CODE_MAQUETTE AS CodeMaquette, DMNED_CODE_PROCESSUS AS CodeProcessus, DMNED_CODE_ENTITE_SOURCE AS EntiteSource,
+                        DMNED_VALEUR_ID_SOURCE AS ValeurSource, DMNED_PARAMETRE_GENERATION AS Parametres, DMNED_DESIGNATION_DESTINATAIRE AS NomDestinataire,
+                        DMNED_BLOC_ADRESSE_DESTINATAIRE AS BlocAdresse, DMNED_REFERENCE_DESTINATAIRE AS ReferenceDestinataire,
+                        DMNED_LIBELLE_DOCUMENT AS LibelleDocument, DMNED_DATE_CREATION AS CreeLe, DMNED_DATE_PRE_GENERATION AS PreGenereeLe,
+                        DMNED_NUM_DOCUMENT_EDITION AS NumeroDocument, DMNED_TYPE_GENERATION AS TypeGeneration, DMNED_NUM_GROUPE AS NumeroGroupe,
+                        DMNED_OBSERVATION AS Observation
+                 FROM dbo.DEMANDE_EDITION)
+                """,
+            _ => throw new ArgumentException("schema v2 ou dbo", nameof(schema)),
+        };
+
     /// <summary>L'edition <paramref name="id"/> si c'est une FUSION_RIG ; null sinon. <paramref name="schema"/> : « v2 » dans la base V3 ; le banc
     /// lit la meme ligne dans RIG_DEV (« dbo ») pour fabriquer le document de la meme demande que RIG v2. <paramref name="type"/> : un autre type de
     /// generation (REPORT_SQL des etats de commande, <see cref="EtatsCommande"/>).</summary>
     public static async Task<Edition?> EditionAsync(SqlConnection cn, int id, CancellationToken ct, string schema = "v2", string type = TypeGeneration)
     {
-        if (schema is not ("v2" or "dbo")) throw new ArgumentException("schema v2 ou dbo", nameof(schema));
         await using var cmd = new SqlCommand($"""
-            SELECT DMNED_ID_DMNED, DMNED_ID_DMND, ISNULL(DMNED_CODE_MAQUETTE, ''), ISNULL(DMNED_CODE_PROCESSUS, ''), ISNULL(DMNED_CODE_ENTITE_SOURCE, ''),
-                   ISNULL(DMNED_VALEUR_ID_SOURCE, ''), ISNULL(CONVERT(nvarchar(max), DMNED_PARAMETRE_GENERATION), ''), ISNULL(DMNED_DESIGNATION_DESTINATAIRE, ''),
-                   ISNULL(CONVERT(nvarchar(max), DMNED_BLOC_ADRESSE_DESTINATAIRE), ''), ISNULL(DMNED_REFERENCE_DESTINATAIRE, ''),
-                   ISNULL(DMNED_LIBELLE_DOCUMENT, ''), DMNED_DATE_CREATION, DMNED_DATE_PRE_GENERATION, CONVERT(varchar(64), DMNED_NUM_DOCUMENT_EDITION),
-                   ISNULL(DMNED_TYPE_GENERATION, ''), ISNULL(DMNED_NUM_GROUPE, '')
-            FROM {schema}.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id
+            SELECT Id, IdDemande, ISNULL(CodeMaquette, ''), ISNULL(CodeProcessus, ''), ISNULL(EntiteSource, ''),
+                   ISNULL(ValeurSource, ''), ISNULL(CONVERT(nvarchar(max), Parametres), ''), ISNULL(NomDestinataire, ''),
+                   ISNULL(CONVERT(nvarchar(max), BlocAdresse), ''), ISNULL(ReferenceDestinataire, ''),
+                   ISNULL(LibelleDocument, ''), CreeLe, PreGenereeLe, CONVERT(varchar(64), NumeroDocument),
+                   ISNULL(TypeGeneration, ''), ISNULL(NumeroGroupe, '')
+            FROM {SourceEditions(schema)} AS e WHERE e.Id = @id
             """, cn);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -946,9 +964,9 @@ public static class MoteurModelesHtml
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT DMNED_ID_DMNED, ISNULL(DMNED_CODE_PROCESSUS, ''), ISNULL(DMNED_CODE_MAQUETTE, '') FROM v2.DEMANDE_EDITION
-            WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND DMNED_NUM_DOCUMENT_EDITION IS NULL
-              AND DMNED_TYPE_GENERATION IN ('{TypeGeneration}', 'INFOGREFFE')
+            SELECT Id, ISNULL(CodeProcessus, ''), ISNULL(CodeMaquette, '') FROM edi.Edition
+            WHERE Id IN ({string.Join(", ", marques)}) AND NumeroDocument IS NULL
+              AND TypeGeneration IN ('{TypeGeneration}', 'INFOGREFFE')
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);

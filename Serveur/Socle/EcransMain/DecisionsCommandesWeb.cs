@@ -141,12 +141,12 @@ public static class DecisionsCommandesWeb
             // EditionsV2.DemandeEditionAsync ne garde que les colonnes disponibles dans la reprise.
             // Un certificat ne peut être considéré comme édité sans ses informations de génération.
             var file = (await Lire("""
-                SELECT COL_LENGTH('v2.DEMANDE_EDITION','DMNED_CODE_MAQUETTE'),
-                       COL_LENGTH('v2.DEMANDE_EDITION','DMNED_NOMBRE_EXEMPLAIRE'),
-                       COL_LENGTH('v2.DEMANDE_EDITION','DMNED_TYPE_GENERATION'),
-                       COL_LENGTH('v2.DEMANDE_EDITION','DMNED_CODE_ENTITE_SOURCE'),
-                       COL_LENGTH('v2.DEMANDE_EDITION','DMNED_VALEUR_ID_SOURCE'),
-                       COL_LENGTH('v2.DEMANDE_EDITION','DMNED_AFF_AVANT_IMPRESSION')
+                SELECT COL_LENGTH('edi.Edition','CodeMaquette'),
+                       COL_LENGTH('edi.Edition','NombreExemplaires'),
+                       COL_LENGTH('edi.Edition','TypeGeneration'),
+                       COL_LENGTH('edi.Edition','EntiteSource'),
+                       COL_LENGTH('edi.Edition','ValeurSource'),
+                       COL_LENGTH('edi.Edition','EstAfficheeAvantImpression')
                 """, r => new { Complete = !Enumerable.Range(0,5).Any(r.IsDBNull), Relecture = !r.IsDBNull(5) })).Single();
             if (!file.Complete) return Refuser("La file des éditions ne permet pas de produire tous les certificats.");
             if (pieces.Any(p => p.Vue.AvantImpression) && !file.Relecture)
@@ -514,9 +514,9 @@ public static class DecisionsCommandesWeb
             async Task Ajouter(string code, bool estLettre)
             {
                 var modele = (await Lire("""
-                    SELECT ISNULL(PRMED_CODE_MAQUETTE,PRMED_CODE),PRMED_CODE_ENTITE_SOURCE,PRMED_CODE_PROCESSUS,
-                           ISNULL(PRMED_TYPE_GENERATION,'FUSION_RIG'),ISNULL(PRMED_TYPE_PAPIER,'SECURISE'),PRMED_RECTO_VERSO,PRMED_LISTE
-                    FROM v2.PARAMETRE_EDITION WITH (HOLDLOCK) WHERE PRMED_CODE=@m
+                    SELECT ISNULL(CodeMaquette,Code),EntiteSource,CodeProcessus,
+                           ISNULL(TypeGeneration,'FUSION_RIG'),ISNULL(TypePapier,'SECURISE'),EstRectoVerso,Parametres
+                    FROM edi.ModeleEdition WITH (HOLDLOCK) WHERE Code=@m
                     """, r => new { Code=Texte(r,0), Source=Texte(r,1), Processus=Texte(r,2), Generation=Texte(r,3),
                         Papier=Texte(r,4), Recto=r[5] is true, Options=Texte(r,6) }, ("@m",code))).SingleOrDefault();
                 if (modele is null || modele.Code.Length == 0 || modele.Generation.Length == 0)

@@ -129,11 +129,11 @@ internal static class DepotsInstanceV2
             await EditionsV2.DemandeEditionAsync(geste, idDemande, EditionsV2.SansParametre(libelle, "EMISSION_SIMPLE"), libelle, "VIDI_IDX_TMP_OCR", idAttente.ToString(CultureInfo.InvariantCulture),
                 null, null, ct, new Dictionary<string, object?>
                 {
-                    ["DMNED_IMPRESSION"] = !d.EstDocumentInterne && !coffre, ["DMNED_NUM_DOCUMENT_EDITION"] = numeroGed, ["DMNED_TYPE_DESTINATAIRE"] = "ENTITE",
-                    ["DMNED_CODE_ENTITE_DESTINATAIRE"] = Nul(d.Code), ["DMNED_VALEUR_ID_DESTINATAIRE"] = Nul(d.Valeur),
-                    ["DMNED_DESIGNATION_DESTINATAIRE"] = d.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : d.Libelle, ["DMNED_BLOC_ADRESSE_DESTINATAIRE"] = Nul(d.Adresse),
-                    ["DMNED_ADRESSE_MAIL_DESTINATAIRE"] = Nul(d.Email), ["DMNED_REFERENCE_DESTINATAIRE"] = d.Reference, ["DMNED_NOM_COFFRE_FORT"] = Nul(d.NomCoffre),
-                    ["DMNED_ENVOI_AU_COFFRE"] = coffre, ["DMNED_CODE_CFECP"] = coffre ? EditionsEvenementV2.NatureCoffreParDefaut : null, ["DMNED_LES_NUMEROS"] = numeros,
+                    ["EstImprimee"] = !d.EstDocumentInterne && !coffre, ["NumeroDocument"] = numeroGed, ["TypeDestinataire"] = "ENTITE",
+                    ["EntiteDestinataire"] = Nul(d.Code), ["ValeurDestinataire"] = Nul(d.Valeur),
+                    ["NomDestinataire"] = d.EstDocumentInterne ? EditionsEvenementV2.DocumentInterne : d.Libelle, ["BlocAdresse"] = Nul(d.Adresse),
+                    ["CourrielDestinataire"] = Nul(d.Email), ["ReferenceDestinataire"] = d.Reference, ["NomCoffre"] = Nul(d.NomCoffre),
+                    ["EstEnvoyeeAuCoffre"] = coffre, ["CodePieceCoffre"] = coffre ? EditionsEvenementV2.NatureCoffreParDefaut : null, ["Numeros"] = numeros,
                 });
         }
         return $"pièce numérisée n° {doc.Id} jointe à l'événement, {piece.Destinataires.Count} édition{(piece.Destinataires.Count > 1 ? "s" : "")}, en attente d'archivage";
@@ -155,10 +155,10 @@ internal static class DepotsInstanceV2
             if (await EditionsV2.ColonnesAsync(geste, table, ct) is var col && !(col.Contains(numero) && col.Contains(id))) continue;
             var valeurs = new List<string>();
             await using (var r = await geste.LireAsync($"""
-                SELECT TOP (1) s.{id} FROM v2.DEMANDE_EDITION AS e JOIN {table} AS s ON s.{numero} = e.DMNED_VALEUR_ID_SOURCE
-                WHERE e.DMNED_ID_DMND = @d AND e.DMNED_CODE_ENTITE_SOURCE = @s
+                SELECT TOP (1) s.{id} FROM edi.Edition AS e JOIN {table} AS s ON s.{numero} = e.ValeurSource
+                WHERE e.IdDemande = @d AND e.EntiteSource = @s
                   AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS x WHERE x.IdDemande = @d AND x.Nature = @q)
-                ORDER BY e.DMNED_ID_DMNED
+                ORDER BY e.Id
                 """, ct, new SqlParameter("@d", idDemande), new SqlParameter("@s", entite), new SqlParameter("@q", nature)))
                 while (await r.ReadAsync(ct)) valeurs.Add(Convert.ToString(r[0], CultureInfo.InvariantCulture)!);
             await EditionsV2.LierAsync(geste, idDemande, null, valeurs.Select(v => (nature, v)), ct);

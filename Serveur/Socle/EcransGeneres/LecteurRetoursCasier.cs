@@ -22,9 +22,9 @@ internal sealed class LecteurRetoursCasier : IRechercheEcran
         LEFT JOIN rcs.Action AS a ON a.Id = c.IdAction LEFT JOIN rcs.Dossier AS d ON d.Id = a.IdDossier
         OUTER APPLY (SELECT MIN(m.CreeLe) AS Liste FROM rcs.Demande AS m
                      WHERE m.CodeFonction = 'TRCJNRET' AND m.CreeLe >= c.RecueLe
-                       AND (NOT EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.Id)
-                            OR EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = m.Id
-                                         AND REPLACE(CONVERT(varchar(max), e.DMNED_PARAMETRE_GENERATION), '"', ',') LIKE CONCAT('%,', c.Id, ',%')))) AS l
+                       AND (NOT EXISTS (SELECT 1 FROM edi.Edition AS e WHERE e.IdDemande = m.Id)
+                            OR EXISTS (SELECT 1 FROM edi.Edition AS e WHERE e.IdDemande = m.Id
+                                         AND REPLACE(CONVERT(varchar(max), e.Parametres), '"', ',') LIKE CONCAT('%,', c.Id, ',%')))) AS l
         WHERE c.RecueLe IS NOT NULL AND c.Etat IN ('2', '3', '8') AND /*filtres*/
         ORDER BY CASE WHEN l.Liste IS NULL THEN 0 ELSE 1 END, c.RecueLe DESC, c.Id DESC
         """;

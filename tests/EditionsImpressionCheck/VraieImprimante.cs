@@ -131,7 +131,7 @@ internal static partial class Banc
         exiger(app.Services.GetRequiredService<IImprimantePhysique>() is ImprimanteWindows, "IMPRIMANTE : « Impression:Mode » = « Windows » choisit la vraie");
         using var http = Client(app, Agent);
         await Executer(b.Greffe.Connexion, """
-            INSERT INTO v2.LOT (LOT_NOM, LOT_NUM_ORDRE, LOT_ACTIF, LOT_NOM_IMPRIMANTE, LOT_DIRECT, LOT_VISIBLE_EDTDIFF) VALUES ('FILE_VRAIE', 7, 1, 'IMP_PDF', 0, 1), ('FILE_PERDUE', 8, 1, 'IMP_PERDUE', 0, 1);
+            INSERT INTO jeu.LotV2 (LOT_NOM, LOT_NUM_ORDRE, LOT_ACTIF, LOT_NOM_IMPRIMANTE, LOT_DIRECT, LOT_VISIBLE_EDTDIFF) VALUES ('FILE_VRAIE', 7, 1, 'IMP_PDF', 0, 1), ('FILE_PERDUE', 8, 1, 'IMP_PERDUE', 0, 1);
             """);
         await Poster(http, RoutesImpression.Imprimantes, new RedirectionImprimante("IMP_PDF", VraieImprimante.File));
         await Poster(http, RoutesImpression.Imprimantes, new RedirectionImprimante("IMP_PERDUE", VraieImprimante.Inconnue));
@@ -148,7 +148,7 @@ internal static partial class Banc
         var attendues = new List<OcrPages.Image>();
         foreach (var (id, fois) in new[] { (ids[0], 1), (ids[1], 2), (ids[2], 1) })
         {
-            var archive = await Octets(b.Greffe.Connexion, "SELECT CONVERT(varbinary(max), g.GDRG_FICHIER) FROM v2.GED_RIG g JOIN v2.DEMANDE_EDITION e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT WHERE e.DMNED_ID_DMNED = @id", ("@id", id));
+            var archive = await Octets(b.Greffe.Connexion, "SELECT CONVERT(varbinary(max), g.GDRG_FICHIER) FROM v2.GED_RIG g JOIN jeu.DemandeEditionV2 e ON e.DMNED_NUM_DOCUMENT_EDITION = g.GDRG_NUM_DOCUMENT WHERE e.DMNED_ID_DMNED = @id", ("@id", id));
             using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(archive!));
             using var m = new MemoryStream();
             using (var e = zip.Entries[0].Open()) e.CopyTo(m);

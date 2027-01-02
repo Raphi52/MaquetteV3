@@ -302,8 +302,8 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
         await DocumentsDemandeTresor.DeposerAsync(geste, idLigne, idFille, groupe, CriteresConsultation.OuiNon(Parametre(geste, ParamRecap)) == true, ct);
         await geste.EcrireAsync("""
             INSERT INTO fac.EditionDemandeTresor (IdDemandeTresor, IdLigneDemandeTresor, IdEdition)
-            SELECT @d, @l, e.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS e
-            WHERE e.DMNED_ID_DMND = @f AND NOT EXISTS (SELECT 1 FROM fac.EditionDemandeTresor AS x WHERE x.IdEdition = e.DMNED_ID_DMNED)
+            SELECT @d, @l, e.Id FROM edi.Edition AS e
+            WHERE e.IdDemande = @f AND NOT EXISTS (SELECT 1 FROM fac.EditionDemandeTresor AS x WHERE x.IdEdition = e.Id)
             """, ct, new SqlParameter("@d", demande.Id), new SqlParameter("@l", idLigne), new SqlParameter("@f", idFille));
         return null;
     }
@@ -538,7 +538,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
                 (fille, numeroFille, var refus) = await FilleAsync(geste, ligne.IdPc, ligne.NumPc, ligne.IdInstance, ligne.IdDecision, mere, ct);
                 if (refus is not null) return IssueGeste.Refuser(refus);
             }
-            var derniere = await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(MAX(DMNED_ID_DMNED), 0) FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @f", ct, new SqlParameter("@f", fille)) as int? ?? 0;
+            var derniere = await RelancesRsurv.Scalaire(geste, "SELECT ISNULL(MAX(Id), 0) FROM edi.Edition WHERE IdDemande = @f", ct, new SqlParameter("@f", fille)) as int? ?? 0;
             if (await EditerAsync(geste, demande, ligne.Id, fille, groupe, numeroFille!, parametrage, ct) is { } refusEdition) return IssueGeste.Refuser(refusEdition);
             await MarquerPrecedentesAsync(geste, fille, derniere, ct);
             editions.AddRange((await EditionsV2.DuGesteAsync(geste, [fille], ct)).Where(e => e.IdEdition > derniere));
@@ -602,7 +602,7 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
     private static async Task<(int Id, string? Numero)> FilleExistanteAsync(GesteEnCours geste, LigneDemande ligne, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id, d.NumeroDemande FROM fac.EditionDemandeTresor AS t INNER JOIN v2.DEMANDE_EDITION AS e ON e.DMNED_ID_DMNED = t.IdEdition INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.DMNED_ID_DMND
+            SELECT TOP (1) d.Id, d.NumeroDemande FROM fac.EditionDemandeTresor AS t INNER JOIN edi.Edition AS e ON e.Id = t.IdEdition INNER JOIN rcs.DemandeLiee AS d ON d.Id = e.IdDemande
             WHERE t.IdLigneDemandeTresor = @l AND d.IdDemandeMere IS NOT NULL AND d.Etat <> 'X'
               AND NOT EXISTS (SELECT 1 FROM rcs.DemandeObjet AS o WHERE o.IdDemande = d.Id AND o.IdProcedure <> @pc) ORDER BY d.Id
             """, ct, new SqlParameter("@l", ligne.Id), new SqlParameter("@pc", ligne.IdPc));
@@ -613,13 +613,13 @@ internal sealed class EcrivainDemandesTresor : IEcrivainEcran
     /// le plus récent d'abord, chacun une seule fois. L'ancien passe alors en grisé dans les éditions.</summary>
     private static async Task MarquerPrecedentesAsync(GesteEnCours geste, int fille, int derniere, CancellationToken ct)
         => await geste.EcrireAsync("""
-            WITH x AS (SELECT e.DMNED_ID_DMNED AS Id, IIF(e.DMNED_ID_DMNED > @n, 1, 0) AS Neuve, c.Cle,
-                              ROW_NUMBER() OVER (PARTITION BY IIF(e.DMNED_ID_DMNED > @n, 1, 0), c.Cle ORDER BY IIF(e.DMNED_ID_DMNED > @n, e.DMNED_ID_DMNED, -e.DMNED_ID_DMNED)) AS Rang
-                       FROM v2.DEMANDE_EDITION AS e
-                       CROSS APPLY (SELECT CONCAT(e.DMNED_CODE_MAQUETTE, '|', e.DMNED_TYPE_DESTINATAIRE, '|', e.DMNED_VALEUR_ID_DESTINATAIRE, '|',
-                                        LEFT(e.DMNED_LIBELLE_DOCUMENT, ISNULL(NULLIF(CHARINDEX(' du ', e.DMNED_LIBELLE_DOCUMENT), 0) - 1, 4000))) AS Cle) AS c
-                       WHERE e.DMNED_ID_DMND = @f)
-            UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMNED_REEDITEE = a.Id FROM v2.DEMANDE_EDITION INNER JOIN x AS n ON n.Id = DMNED_ID_DMNED AND n.Neuve = 1
+            WITH x AS (SELECT e.Id, IIF(e.Id > @n, 1, 0) AS Neuve, c.Cle,
+                              ROW_NUMBER() OVER (PARTITION BY IIF(e.Id > @n, 1, 0), c.Cle ORDER BY IIF(e.Id > @n, e.Id, -e.Id)) AS Rang
+                       FROM edi.Edition AS e
+                       CROSS APPLY (SELECT CONCAT(e.CodeMaquette, '|', e.TypeDestinataire, '|', e.ValeurDestinataire, '|',
+                                        LEFT(e.LibelleDocument, ISNULL(NULLIF(CHARINDEX(' du ', e.LibelleDocument), 0) - 1, 4000))) AS Cle) AS c
+                       WHERE e.IdDemande = @f)
+            UPDATE edi.Edition SET IdEditionRefaite = a.Id FROM edi.Edition INNER JOIN x AS n ON n.Id = Edition.Id AND n.Neuve = 1
             INNER JOIN x AS a ON a.Neuve = 0 AND a.Cle = n.Cle AND a.Rang = n.Rang
             """, ct, new SqlParameter("@f", fille), new SqlParameter("@n", derniere));
 

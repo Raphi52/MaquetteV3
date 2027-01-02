@@ -56,9 +56,9 @@ internal static class TamponCopieConforme
     internal static async Task<string> TypeAsync(SqlConnection cn, SqlTransaction? tx, int idEdition, CancellationToken ct)
     {
         // Les jeux reduits des bancs n'ont pas la colonne.
-        await using (var col = new SqlCommand("SELECT COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PARAMETRAGE_COPIE_CONFORME')", cn, tx))
+        await using (var col = new SqlCommand("SELECT COL_LENGTH('edi.Edition', 'CopieConforme')", cn, tx))
             if (await col.ExecuteScalarAsync(ct) is null or DBNull) return "";
-        await using var cmd = new SqlCommand("SELECT DMNED_PARAMETRAGE_COPIE_CONFORME FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", cn, tx);
+        await using var cmd = new SqlCommand("SELECT CopieConforme AS CopieConforme FROM edi.Edition WHERE Id = @id", cn, tx);
         cmd.Parameters.AddWithValue("@id", idEdition);
         return (await cmd.ExecuteScalarAsync(ct) as string)?.Trim() ?? "";
     }

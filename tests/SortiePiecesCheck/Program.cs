@@ -74,8 +74,8 @@ internal static class Banc
 
     /// <summary>Tout ce qu'un geste écrit, compté : un refus ne change rien.</summary>
     private static Task<string> Etat() => Valeur("""
-        SELECT CONCAT((SELECT COUNT(*) FROM rcs.Demande), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.GED_RIG), '/',
-                      (SELECT COUNT(*) FROM v2.GROUPE_IMPRESSION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL), '/', (SELECT COUNT(*) FROM soc.Journal))
+        SELECT CONCAT((SELECT COUNT(*) FROM rcs.Demande), '/', (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '/', (SELECT COUNT(*) FROM v2.GED_RIG), '/',
+                      (SELECT COUNT(*) FROM jeu.GroupeImpressionV2), '/', (SELECT COUNT(*) FROM jeu.CourrielPrepareV2), '/', (SELECT COUNT(*) FROM soc.Journal))
         """);
 
     private static async Task PreparerAsync(string racine)
@@ -104,18 +104,6 @@ internal static class Banc
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(1, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL, GDRG_EXTENSION varchar(10) NOT NULL,
                 GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL, GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL,
                 GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_DATE_FICHIER_PDF datetime NULL, GDRG_NB_PAGE int NULL, GDRG_GUID_VIDIGED uniqueidentifier NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL, DMNED_PHASE_TRAITEMENT varchar(10) NULL,
-                DMNED_ETAT_EMISSION varchar(5) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
-                DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL, DMNED_NUM_GROUPE varchar(40) NULL,
-                DMNED_NUM_ORDRE_GROUPE int NULL, DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_DATE_CREATION datetime NULL,
-                DMNED_UTILISATEUR varchar(50) NULL, DMNED_ENVOI_PAR_MAIL bit NULL, DMNED_EMAIL_TYPE varchar(40) NULL, DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(max) NULL,
-                DMNED_EMAIL_SUJET varchar(200) NULL, DMNED_EMAIL_CORPS varchar(4000) NULL, DMNED_PARAMETRAGE_COPIE_CONFORME varchar(40) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NULL, DMEEE_TYPE varchar(40) NULL,
-                DMEEE_SUJET varchar(200) NULL, DMEEE_CORPS varchar(4000) NULL, DMEEE_FROM varchar(200) NULL, DMEEE_COPY_TO varchar(max) NULL, DMEEE_CORPS_HTML bit NOT NULL,
-                DMEEE_TO varchar(max) NULL, DMEEE_DATE_CREATION datetime NOT NULL, DMEEE_DATE_ENVOI datetime NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_RETRY int NULL,
-                DMEEE_DATE_RETRY datetime NULL, DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL, DMEEE_DATE_ANNULATION datetime NULL, DMEEE_AUTEUR_ANNULATION varchar(50) NULL);
-            CREATE TABLE v2.GROUPE_IMPRESSION (GPIMP_NUM_GROUPE varchar(40) NOT NULL PRIMARY KEY, GPIMP_NOM_LOT varchar(255) NULL, GPIMP_DATE_DEBUT datetime NULL,
-                GPIMP_DATE_FIN datetime NULL, GPIMP_NOM_IMPRIMANTE varchar(255) NULL, GPIMP_NB_TENTATIVES tinyint NULL, GPIMP_PHASE_TRAITEMENT varchar(10) NOT NULL);
             CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL, IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
             INSERT INTO v2.IMPRIMANTE_EDITION VALUES ('Production', 'COPIEUR-RCS', 0), ('Guichet', 'ACCUEIL', 0), ('BROUILLON', 'ACCUEIL', 0), ('Amitel', 'AMITEL-7', 1), ('Sans port', '', 0);
             """, ("@g", Greffe), ("@a", Agent), ("@l", Lecteur));
@@ -192,6 +180,7 @@ internal static class Banc
         await using var greffe = await BaseJetable.CreerAsync("SortieGreffe");
         (Base, Commune) = (greffe.Connexion, commune.Connexion);
         foreach (var b in new[] { Commune, Base }) await Migrateur.AppliquerAsync(b, Path.Combine(racine, "Base", "migrations"));
+        await RigV3.Bancs.LiensDuJeu.EditionsAsync(Base);
         await PreparerAsync(racine);
         var bancs = new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs());
         await Executer(Commune, "INSERT INTO soc.Greffe (CodeGreffe, Nom, Serveur, BaseV2, BaseV3, EstBeta, EstOutreMer, Fuseau, ModifiePar, ModifieLe) VALUES (@c, 'Greffe du banc', @s, @v2, @v3, 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME())",
@@ -199,9 +188,9 @@ internal static class Banc
 
         await RangerAsync(Pdf(301, 2), "pdf", Statuts);
         await RangerAsync(Pdf(302, 1), "pdf", Bilan);
-        var lettre = int.Parse(await Valeur("INSERT INTO v2.DEMANDE_EDITION (DMNED_LIBELLE_DOCUMENT, DMNED_PHASE_TRAITEMENT, DMNED_NUM_DOCUMENT_EDITION) OUTPUT INSERTED.DMNED_ID_DMNED VALUES ('Lettre', 'E', @n)",
+        var lettre = int.Parse(await Valeur("INSERT INTO jeu.DemandeEditionV2 (DMNED_LIBELLE_DOCUMENT, DMNED_PHASE_TRAITEMENT, DMNED_NUM_DOCUMENT_EDITION) VALUES ('Lettre', 'E', @n); SELECT MAX(Id) FROM edi.Edition",
             ("@n", await RangerAsync(Pdf(303, 1), "pdf", null))), CultureInfo.InvariantCulture);
-        var image = int.Parse(await Valeur("INSERT INTO v2.DEMANDE_EDITION (DMNED_LIBELLE_DOCUMENT, DMNED_PHASE_TRAITEMENT, DMNED_NUM_DOCUMENT_EDITION) OUTPUT INSERTED.DMNED_ID_DMNED VALUES ('Plan', 'E', @n)",
+        var image = int.Parse(await Valeur("INSERT INTO jeu.DemandeEditionV2 (DMNED_LIBELLE_DOCUMENT, DMNED_PHASE_TRAITEMENT, DMNED_NUM_DOCUMENT_EDITION) VALUES ('Plan', 'E', @n); SELECT MAX(Id) FROM edi.Edition",
             ("@n", await RangerAsync("II*\0image"u8.ToArray(), "tif", null))), CultureInfo.InvariantCulture);
         PieceASortir statuts = new("Statuts", Numerisee: Statuts), bilan = new("Bilan", Numerisee: Bilan), courrier = new("Lettre", Edition: lettre), plan = new("Plan", Edition: image),
                      absente = new("Pas reprise", Numerisee: PasReprise);
@@ -257,8 +246,8 @@ internal static class Banc
                    && Largeurs(feuilles[0]).SequenceEqual([301, 301, 301, 301]), $"une pièce numérisée de deux pages, en deux exemplaires, sort sur l'imprimante physique de « Production » ({r.Message})");
             exiger(await Valeur("SELECT CONCAT(CodeFonction, '|', Etat, '|', Nom) FROM rcs.Demande") == "VGED|V|Impression du document Statuts (2022B00004)",
                 "sa demande : VGED, validée, à son nom");
-            exiger(await Valeur("SELECT CONCAT(DMNED_PHASE_TRAITEMENT, '|', DMNED_IMPRIMANTE, '|', DMNED_NOMBRE_EXEMPLAIRE, '|', DMNED_TYPE_GENERATION) FROM v2.DEMANDE_EDITION WHERE DMNED_LIBELLE_DOCUMENT = 'Statuts'") == "E|Production|2|EMISSION_SIMPLE"
-                   && await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS e JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION WHERE e.DMNED_LIBELLE_DOCUMENT = 'Statuts' AND g.GDRG_GUID_VIDIGED IS NULL") == "1"
+            exiger(await Valeur("SELECT CONCAT(DMNED_PHASE_TRAITEMENT, '|', DMNED_IMPRIMANTE, '|', DMNED_NOMBRE_EXEMPLAIRE, '|', DMNED_TYPE_GENERATION) FROM jeu.DemandeEditionV2 WHERE DMNED_LIBELLE_DOCUMENT = 'Statuts'") == "E|Production|2|EMISSION_SIMPLE"
+                   && await Valeur("SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS e JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.DMNED_NUM_DOCUMENT_EDITION WHERE e.DMNED_LIBELLE_DOCUMENT = 'Statuts' AND g.GDRG_GUID_VIDIGED IS NULL") == "1"
                    && await Empreinte(Statuts) == avant, "son édition est émise et a SA copie du fichier : la pièce d'origine n'est ni partagée ni touchée");
 
             // ---- 3. Plusieurs pièces : un seul envoi, dans l'ordre ; ce qui manque se dit.
@@ -287,9 +276,9 @@ internal static class Banc
             exiger(code == HttpStatusCode.OK && r is { Fait: true, Avertissement: false } && recus.Select(c => c.Receveur).SequenceEqual(["client@societe.example", "maitre@etude.example"]), $"un courriel par destinataire ({r.Message})");
             exiger(recus.Length == 2 && recus.All(c => c.Pieces.SequenceEqual([301, 301, 303])), $"chacun porte les deux pièces (lu : {string.Join(" / ", recus.Select(c => string.Join(",", c.Pieces)))})");
             exiger(recus.Length == 2 && recus.All(c => c.Objet == "Vos deux pièces" && c.Corps.Contains("Bonjour,<br/>les voici.", StringComparison.Ordinal)), $"l'objet et le texte de l'agent (lu : {recus.FirstOrDefault()?.Objet})");
-            exiger(await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_DATE_ENVOI IS NOT NULL AND DMEEE_ERREUR IS NULL") == "4"
+            exiger(await Valeur("SELECT COUNT(*) FROM jeu.CourrielPrepareV2 WHERE DMEEE_DATE_ENVOI IS NOT NULL AND DMEEE_ERREUR IS NULL") == "4"
                    && await Valeur("SELECT TOP (1) Nom FROM rcs.Demande ORDER BY Id DESC") == "Envoi par courriel d'un dépôt : Pièces (2022B00004)"
-                   && await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_ENVOI_PAR_MAIL = 1") == "0", "la file de RIG v2 : une édition par pièce et par destinataire, toutes parties");
+                   && await Valeur("SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_ENVOI_PAR_MAIL = 1") == "0", "la file de RIG v2 : une édition par pièce et par destinataire, toutes parties");
 
             // ---- 6. Sans objet ni texte : ceux du modèle ; un modèle mis en forme garde le sien.
             var deja = Courriers();
@@ -341,7 +330,7 @@ internal static class Banc
             File.WriteAllText(depot, "la boîte de dépôt est un fichier");
             (code, r) = await Poster(RoutesSortiePieces.Envoyer, new EnvoiPieces("Bilan (2022B00004)", [bilan], "panne@etude.example", "PIECE"));
             exiger(code == HttpStatusCode.OK && r.Avertissement && r.Message.StartsWith("Non parti : panne@etude.example", StringComparison.Ordinal) && !r.Message.Contains("est partie", StringComparison.Ordinal)
-                   && await Valeur("SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL WHERE DMEEE_TO = 'panne@etude.example' AND DMEEE_ERREUR IS NOT NULL AND DMEEE_DATE_ENVOI IS NULL") == "1",
+                   && await Valeur("SELECT COUNT(*) FROM jeu.CourrielPrepareV2 WHERE DMEEE_TO = 'panne@etude.example' AND DMEEE_ERREUR IS NOT NULL AND DMEEE_DATE_ENVOI IS NULL") == "1",
                 $"le canal en panne : « non parti », gardé en erreur pour être relancé ({r.Message})");
         }
         finally { if (Directory.Exists(dossier)) Directory.Delete(dossier, recursive: true); }

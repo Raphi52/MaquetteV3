@@ -164,7 +164,7 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
 
         // ------------------------------------------------------------ C. RÉQUISITIONS
         Task<string> CommandesEcrites() => Valeur("""
-            SELECT CONCAT((SELECT COUNT(*) FROM rcs.Commande), '|', (SELECT COUNT(*) FROM v2.LIGNE_EDITION), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee), '|',
+            SELECT CONCAT((SELECT COUNT(*) FROM rcs.Commande), '|', (SELECT COUNT(*) FROM jeu.LigneEditionV2), '|', (SELECT COUNT(*) FROM rcs.DemandeLiee), '|',
                           (SELECT ISNULL(SUM(Chrono), 0) FROM num.Compteur WHERE Type = 'DMD'), '|', (SELECT COUNT(*) FROM soc.Journal))
             """);
         var (codeR, trouvees) = await Lire("requisitions-chercher", """{"raisonSociale":"REQUI"}""");

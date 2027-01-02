@@ -243,7 +243,7 @@ public sealed class DivergencesPortail(CatalogueGreffes catalogue, BaseRig commu
         if (relance is not null)
         {
             // RIG v2 cherche deux fois la même lettre (le recommandé « JLRAR » qu'il voulait lire en second ne l'est jamais) : la lettre demandée suffit à dire « A ».
-            await using var l = await g.LireAsync("SELECT TOP (1) 1 FROM v2.DEMANDE_EDITION e JOIN v2.PARAMETRE_EDITION p ON p.PRMED_CODE_MAQUETTE = e.DMNED_CODE_MAQUETTE WHERE e.DMNED_ID_DMND = @q AND p.PRMED_CODE = @p", ct,
+            await using var l = await g.LireAsync("SELECT TOP (1) 1 FROM edi.Edition e JOIN edi.ModeleEdition p ON p.CodeMaquette = e.CodeMaquette WHERE e.IdDemande = @q AND p.Code = @p", ct,
                 new SqlParameter("@q", (object?)demande ?? DBNull.Value), new SqlParameter("@p", relance == "SDIVBE47" ? "LOT2_REL_DIVBE_47" : "LOT2_REGUL_BE_47_1"));
             parLettre = await l.ReadAsync(ct);
         }

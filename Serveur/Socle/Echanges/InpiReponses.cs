@@ -458,7 +458,7 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
             _ => []
         };
         var editions = new List<(string Code, string Phase, string Libelle, string? Ged)>();
-        await using (var r = await g.LireAsync("SELECT ISNULL(DMNED_CODE_MAQUETTE, ''), ISNULL(DMNED_PHASE_TRAITEMENT, ''), ISNULL(DMNED_LIBELLE_DOCUMENT, ''), DMNED_NUM_DOCUMENT_EDITION FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMND = @d ORDER BY DMNED_ID_DMNED",
+        await using (var r = await g.LireAsync("SELECT ISNULL(CodeMaquette, ''), ISNULL(Etat, ''), ISNULL(LibelleDocument, ''), NumeroDocument AS NumeroDocument FROM edi.Edition WHERE IdDemande = @d ORDER BY Id",
             ct, new SqlParameter("@d", due.Demande)))
             while (await r.ReadAsync(ct))
             {
@@ -473,10 +473,10 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         if (due.Etat == 'V') return lettres;
         // Les lignes d'édition de la première génération, que seul RIG v2 écrit : une réclamation ne joint que celles du dernier envoi au client.
         await using var l = await g.LireAsync($"""
-            SELECT RTRIM(l.LGEDT_CODE_MODELE_DOC), COALESCE(NULLIF(RTRIM(c.R_CODEMODELE_DEVELOPPE_EDIT), ''), RTRIM(c.R_CODEMODELE_LIBELLE_ECRAN), '') FROM v2.LIGNE_EDITION l LEFT JOIN v2.CODE_MODELE_DOC c ON c.R_CODEMODELE_VALEUR = l.LGEDT_CODE_MODELE_DOC
-            WHERE l.LGEDT_ID_DMND = @d AND {(due.Etat == 'O' ? "(l.LGEDT_CODE_MODELE_DOC LIKE 'ARECLARET%' OR l.LGEDT_CODE_MODELE_DOC LIKE 'FACT[_]%')"
-                : "l.LGEDT_CODE_MODELE_DOC LIKE 'ARECLAREJ%' AND l.LGEDT_ID_INFDS = (SELECT MAX(i.INFDS_ID_INFDS) FROM v2.LIGNE_EDITION k JOIN v2.INFO_DESTINATAIRE i ON i.INFDS_ID_INFDS = k.LGEDT_ID_INFDS WHERE k.LGEDT_ID_DMND = @d AND i.INFDS_CLIENT = 1)")}
-            ORDER BY l.LGEDT_DESTINATION_PHYSIQUE, l.LGEDT_NUM_ORDRE, l.LGEDT_ID_LGEDT
+            SELECT RTRIM(l.CodeModele), COALESCE(NULLIF(RTRIM(c.R_CODEMODELE_DEVELOPPE_EDIT), ''), RTRIM(c.R_CODEMODELE_LIBELLE_ECRAN), '') FROM edi.LigneEdition l LEFT JOIN v2.CODE_MODELE_DOC c ON c.R_CODEMODELE_VALEUR = l.CodeModele
+            WHERE l.IdDemande = @d AND {(due.Etat == 'O' ? "(l.CodeModele LIKE 'ARECLARET%' OR l.CodeModele LIKE 'FACT[_]%')"
+                : "l.CodeModele LIKE 'ARECLAREJ%' AND l.IdDestinataire = (SELECT MAX(i.Id) FROM edi.LigneEdition k JOIN edi.DestinataireEdition i ON i.Id = k.IdDestinataire WHERE k.IdDemande = @d AND i.EstClient = 1)")}
+            ORDER BY l.Destination, l.Ordre, l.Id
             """, ct, new SqlParameter("@d", due.Demande));
         while (await l.ReadAsync(ct))
             if (editions.All(e => e.Code != l.GetString(0))) lettres.Add(new(Nom(l.GetString(1)), null));   // la facture refaite par la V3 remplace celle de RIG v2

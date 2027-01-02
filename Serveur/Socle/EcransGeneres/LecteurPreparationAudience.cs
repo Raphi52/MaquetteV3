@@ -58,7 +58,7 @@ internal sealed class LecteurPreparationAudience : IRechercheEcran, IFicheEcran
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDate, CritereChambre, CritereMode];
 
     private static readonly string Requete = $$"""
-        SELECT TOP (@plafond) a.Id AS Id, a.EstAudience AS EstAudience, {{AudiencesV2.Libelle}} AS Audience,
+        SELECT TOP (@plafond) a.Id, a.EstAudience, {{AudiencesV2.Libelle}} AS Audience,
                CONVERT(bit, ISNULL(a.ANumerosAppelAttribues, 0)) AS NumerosAttribues,
                (SELECT COUNT(*) FROM pcol.AppelAffaire AS aa WHERE aa.IdAudience = a.Id) AS Affaires,
                COUNT(*) OVER () AS Total

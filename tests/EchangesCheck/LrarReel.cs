@@ -362,12 +362,12 @@ internal static partial class BancLrar
     private static async Task SuiviReelAsync(string rig, string edi, string v2Commun, string v2G, string v3Centre, string v3G, SqlConnection centre, SqlConnection greffe,
         List<LettreReelle> lettres, string nums, string exe, string[] arguments, Action<bool, string> exiger)
     {
-        Task<List<string>> Editions(string cn, string schema) => Lignes(cn, $"SELECT DMNED_ID_DMNED, {Dates} FROM {schema}.DEMANDE_EDITION WHERE DMNED_NUM_LRAR IN ({nums}) ORDER BY 1");
-        Task<List<string>> LignesLot1(string cn, string schema) => Lignes(cn, $"SELECT LGEDT_ID_LGEDT, {DatesLigne} FROM {schema}.LIGNE_EDITION ORDER BY 1");
+        Task<List<string>> Editions(string cn, string schema) => Lignes(cn, $"SELECT DMNED_ID_DMNED, {Dates} FROM {LiensDuJeu.CibleDe(schema + ".DEMANDE_EDITION")} WHERE DMNED_NUM_LRAR IN ({nums}) ORDER BY 1");
+        Task<List<string>> LignesLot1(string cn, string schema) => Lignes(cn, $"SELECT LGEDT_ID_LGEDT, {DatesLigne} FROM {LiensDuJeu.CibleDe(schema + ".LIGNE_EDITION")} ORDER BY 1");
         var production = (await Editions(v2G, "dbo"), await LignesLot1(v2G, "dbo"));
         foreach (var cn in new[] { v2Commun, v3Centre }) await RemplirCentreAsync(cn, v2G, lettres, nums);
         foreach (var (cn, s) in new[] { (v2G, "dbo"), (v3G, "v2") })
-            await Sql(cn, $"UPDATE {s}.DEMANDE_EDITION SET {Dates.Replace(",", " = NULL,")} = NULL; UPDATE {s}.LIGNE_EDITION SET {DatesLigne.Replace(",", " = NULL,")} = NULL; UPDATE {LiensDuJeu.CibleDe(s + ".LRAR_INFOS")} SET LRARI_SMARTDATA = NULL, LRARI_ID_PLI_CIP = NULL, LRARI_MODE_TRAITEMENT = NULL;");
+            await Sql(cn, $"UPDATE {LiensDuJeu.CibleDe(s + ".DEMANDE_EDITION")} SET {Dates.Replace(",", " = NULL,")} = NULL; UPDATE {LiensDuJeu.CibleDe(s + ".LIGNE_EDITION")} SET {DatesLigne.Replace(",", " = NULL,")} = NULL; UPDATE {LiensDuJeu.CibleDe(s + ".LRAR_INFOS")} SET LRARI_SMARTDATA = NULL, LRARI_ID_PLI_CIP = NULL, LRARI_MODE_TRAITEMENT = NULL;");
         var requete = string.Format(CultureInfo.InvariantCulture, (string)(await Scalaire(edi, "SELECT EDISOR_SQL_DATARIG_EXTRAIRE FROM EDI_SORTANT WHERE EDISOR_CODE_EDI = 'PLIEUSE_SUIVI'"))!, "@g");
         var (code, dit) = await Lancer(exe, [.. arguments, "--suivi", requete]);
         var changees = await RetoursLrar.SuivreAsync(centre, greffe, Reel, DateTime.Now, default);

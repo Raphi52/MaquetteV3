@@ -85,7 +85,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
     /// <summary>Les écritures de la liste préparatoire : les demandes « Liste préparatoire », les éditions de sa maquette, et TOUS les évènements.</summary>
     private async Task<string> EcritsListe() => await Lire(
         "SELECT CONVERT(varchar(10), (SELECT COUNT(*) FROM rcs.DemandeLiee WHERE Nom LIKE N'Liste préparatoire%')) + '|' + "
-        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ')) + '|' + "
+        + "CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ')) + '|' + "
         + "CONVERT(varchar(10), (SELECT COUNT(*) FROM jeu.EvenementV2))");
 
     /// <summary>Les écritures du geste : les évènements de convocation et les demandes « Impr. Convocs » du banc.</summary>
@@ -119,23 +119,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             -- La demande, ses liens (2J instance, 2P PC, 2V évènement) et les éditions d'un évènement : les colonnes qu'ecrivent CreationV2 / EditionsV2 /
             -- EvenementsProcedureV2 / EditionsEvenement (celles du parcours de clôture, Sondes/Cloture.cs).
             IF COL_LENGTH('v2.CEP_EDITION', 'CEPED_AUTRE_PARAMETRE') IS NULL ALTER TABLE v2.CEP_EDITION ADD CEPED_AUTRE_PARAMETRE varchar(100) NULL;
-            IF OBJECT_ID(N'v2.PARAMETRE_EDITION') IS NULL
-                CREATE TABLE v2.PARAMETRE_EDITION (PRMED_CODE varchar(40) NOT NULL PRIMARY KEY, PRMED_LIBELLE varchar(100) NOT NULL,
-                    PRMED_TYPE_GENERATION varchar(15) NULL, PRMED_LISTE varchar(4000) NOT NULL);
-            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_CODE_MAQUETTE') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_MAQUETTE varchar(40) NULL;
-            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_LIBELLE_DOCUMENT varchar(300) NULL;
-            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_CODE_DOCUMENT') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_CODE_DOCUMENT varchar(20) NULL;
-            IF COL_LENGTH('v2.PARAMETRE_EDITION', 'PRMED_IMPRESSION') IS NULL ALTER TABLE v2.PARAMETRE_EDITION ADD PRMED_IMPRESSION bit NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ID_DMND') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ID_DMND int NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_PROCESSUS') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_PROCESSUS varchar(40) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_MAQUETTE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_MAQUETTE varchar(40) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LIBELLE_DOCUMENT varchar(255) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_SOURCE varchar(40) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(16) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_DESTINATAIRE varchar(16) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_DESTINATAIRE varchar(40) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DESIGNATION_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_DESTINATAIRE varchar(10) NULL;
             -- Les destinataires institutionnels des éditions d'évènement (EditionsEvenementV2, « RMPC »), vides dans le banc.
             IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY);
             IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_TYPE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_TYPE varchar(5) NULL;
@@ -166,26 +149,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF COL_LENGTH('v2.GED_RIG', 'GDRG_LOGIN_NT_ARCHIVAGE') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_LOGIN_NT_ARCHIVAGE varchar(35) NULL;
             IF COL_LENGTH('v2.GED_RIG', 'GDRG_DATE_ARCHIVAGE') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_DATE_ARCHIVAGE datetime NULL;
             -- Les colonnes de la ligne d'édition que la requête écrit et que le banc relit (une colonne absente serait omise sans bruit).
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_GENERATION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_GENERATION varchar(30) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_IMPRESSION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_IMPRESSION bit NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ENVOI_PAR_MAIL') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ENVOI_PAR_MAIL bit NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_PHASE_TRAITEMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_PHASE_TRAITEMENT varchar(1) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_RECTO_VERSO') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_RECTO_VERSO bit NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_SOURCE varchar(30) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_SOURCE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_SOURCE varchar(36) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_DOCUMENT_EDITION') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_EDITION varchar(40) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LES_NUMEROS') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LES_NUMEROS varchar(250) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_LIBELLE_DOCUMENT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_LIBELLE_DOCUMENT varchar(250) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_ENTITE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_ENTITE_DESTINATAIRE varchar(30) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_VALEUR_ID_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_VALEUR_ID_DESTINATAIRE varchar(36) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_DESTINATAIRE varchar(20) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_DESIGNATION_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_DESIGNATION_DESTINATAIRE varchar(250) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_BLOC_ADRESSE_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(500) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ADRESSE_MAIL_DESTINATAIRE') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(250) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NOM_COFFRE_FORT') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NOM_COFFRE_FORT varchar(100) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_CODE_PROCESSUS') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_CODE_PROCESSUS varchar(10) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_MEDIA') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_MEDIA varchar(10) NULL;
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_TYPE_PAPIER') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_TYPE_PAPIER varchar(10) NULL;
             """, []);
         await Sql("""
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'DMD')
@@ -216,8 +179,8 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = 'CLOTCONV3')
                 INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
                 VALUES (4500131, 'CLOTCONV3', 'I', 'CONV_REQ_CLOT', 'DI', '');
-            IF NOT EXISTS (SELECT 1 FROM v2.PARAMETRE_EDITION WHERE PRMED_CODE = 'CONV_REQ_CLOT')
-                INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT,
+            IF NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = 'CONV_REQ_CLOT')
+                INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT,
                     PRMED_CODE_DOCUMENT, PRMED_IMPRESSION)
                 VALUES ('CONV_REQ_CLOT', 'Convocation sur requête', 'FUSION_RIG',
                     '<PARAMETRES CODE_ENTITE_SOURCE="EVT_PROC" CODE_MAQUETTE="3801_CONV_REQ_CLOT" CODE_PROCESSUS="EDIT_EPI" HAS_OBSERVATION="0" IMPRESSION="1" LIBELLE_DOCUMENT="Convocation sur requête" NOMBRE_EXEMPLAIRES="1" TYPE_GENERATION="FUSION_RIG" />',
@@ -324,7 +287,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             """);
         Exiger(liens == "1|1", $"Convocations : la demande porte son lien 2P (la PC) et son lien 2V (l'évènement de convocation) ({liens})");
         var editions = await Lire("""
-            SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+            SELECT CONVERT(varchar(10), COUNT(*)) FROM jeu.DemandeEditionV2 AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
             WHERE d.Nom LIKE N'Impr. Convocs : REQUETE UN' AND (de.DMNED_CODE_ENTITE_SOURCE IS NULL OR de.DMNED_CODE_ENTITE_SOURCE <> 'VIDIGED_INDEX')
             """);
         Exiger(editions == "1", $"Convocations : la convocation est dans la file des éditions de la demande, une fois ; la requête numérisée (3 bis) n'est pas comptée ({editions})");
@@ -340,13 +303,13 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
                        CONVERT(int, de.DMNED_IMPRESSION) AS Impr, CONVERT(int, de.DMNED_ENVOI_PAR_MAIL) AS Mail,
                        de.DMNED_PHASE_TRAITEMENT AS Phase, CONVERT(int, de.DMNED_RECTO_VERSO) AS Recto,
                        de.DMNED_MEDIA AS Media, de.DMNED_TYPE_PAPIER AS Papier, ISNULL(de.DMNED_CODE_PROCESSUS, 'NULL') AS Processus,
-                       CASE WHEN EXISTS (SELECT 1 FROM v2.DEMANDE_EDITION AS c WHERE c.DMNED_ID_DMND = de.DMNED_ID_DMND AND c.DMNED_ID_DMNED <> de.DMNED_ID_DMNED
+                       CASE WHEN EXISTS (SELECT 1 FROM jeu.DemandeEditionV2 AS c WHERE c.DMNED_ID_DMND = de.DMNED_ID_DMND AND c.DMNED_ID_DMNED <> de.DMNED_ID_DMNED
                                          AND ISNULL(c.DMNED_LES_NUMEROS, '') = ISNULL(de.DMNED_LES_NUMEROS, '')
                                          AND ISNULL(c.DMNED_CODE_ENTITE_DESTINATAIRE, '') = ISNULL(de.DMNED_CODE_ENTITE_DESTINATAIRE, '')
                                          AND ISNULL(c.DMNED_DESIGNATION_DESTINATAIRE, '') = ISNULL(de.DMNED_DESIGNATION_DESTINATAIRE, '')) THEN 1 ELSE 0 END AS Copie,
                        CASE WHEN EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_GUID_VIDIGED = @guid AND g.GDRG_NUM_DOCUMENT = de.DMNED_NUM_DOCUMENT_EDITION)
                             THEN 1 ELSE 0 END AS Ged
-                FROM rcs.DemandeLiee AS d JOIN v2.DEMANDE_EDITION AS de ON de.DMNED_ID_DMND = d.Id
+                FROM rcs.DemandeLiee AS d JOIN jeu.DemandeEditionV2 AS de ON de.DMNED_ID_DMND = d.Id
                 WHERE d.Nom LIKE N'Impr. Convocs : REQUETE UN' AND de.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX'
             ) AS x
             """, ("@guid", GuidRequete));
@@ -364,9 +327,9 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             $"Convocations : le débiteur (acte PC) est convoqué (statut {(int)statutDebiteur}, « {okDebiteur?.Message} »)");
         var pieceDebiteur = await Lire("""
             SELECT CONCAT((SELECT COUNT(*) FROM v2.VIDIGED_INDEX WHERE VGIDX_ID_VGIDX = 3500602), '|',
-                          (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+                          (SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
                            WHERE d.Nom LIKE N'Impr. Convocs : DEBITEUR DE SA REQUETE' AND de.DMNED_CODE_ENTITE_SOURCE = 'VIDIGED_INDEX'), '|',
-                          (SELECT COUNT(*) FROM v2.DEMANDE_EDITION AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
+                          (SELECT COUNT(*) FROM jeu.DemandeEditionV2 AS de JOIN rcs.DemandeLiee AS d ON d.Id = de.DMNED_ID_DMND
                            WHERE d.Nom LIKE N'Impr. Convocs : DEBITEUR DE SA REQUETE'))
             """);
         Exiger(pieceDebiteur == "1|0|1",
@@ -417,7 +380,6 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         // dans l'ordre NUM_ORDRE et non celui d'insertion), une adresse, deux juges en mission (JC avant JCT, le JC hors mission exclu), un
         // mandataire HORS mission (B, MDJ) que RIG v2 rend quand même dans Liquidateurs. Le schéma et les lignes s'ajoutent ici, avant 7a : la liste les lit dès 7a.
         await Sql("""
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_NUM_DOCUMENT_FLUX') IS NULL ALTER TABLE v2.DEMANDE_EDITION ADD DMNED_NUM_DOCUMENT_FLUX varchar(36) NULL;
             IF COL_LENGTH('v2.GED_RIG', 'GDRG_FICHIER') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_FICHIER varbinary(max) NULL;
             IF COL_LENGTH('v2.GED_RIG', 'GDRG_NOM_FICHIER') IS NULL ALTER TABLE v2.GED_RIG ADD GDRG_NOM_FICHIER varchar(255) NULL;
             """, []);
@@ -466,7 +428,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
 
         // Le paramètre posé (la maquette du banc) : il sert aux deux gestes suivants.
         await Sql("""
-            INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT,
+            INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT,
                 PRMED_CODE_DOCUMENT, PRMED_IMPRESSION)
             VALUES ('CLOT_LIST_PREP', 'Liste préparatoire à l''enrôlement', 'FUSION_ASPOSE', '<PARAMETRES/>', 'CLOT_LIST_PREP_MAQ',
                 'Liste préparatoire à l''enrôlement', 'CLOTLP', 1);
@@ -490,14 +452,14 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         var ecritsListe = await EcritsListe();
         Exiger(ecritsListe == "1|2|" + evenementsAvant, $"Liste préparatoire : une demande et deux éditions de la maquette, aucun évènement de plus ({ecritsListe})");
         var imprimees = await Lire("""
-            SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.DEMANDE_EDITION
+            SELECT CONVERT(varchar(10), COUNT(*)) FROM jeu.DemandeEditionV2
             WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_IMPRESSION = 1 AND DMNED_ENVOI_PAR_MAIL = 0
             """);
         Exiger(imprimees == "2", $"Liste préparatoire : les deux éditions sont à IMPRIMER, sans courriel ({imprimees})");
         var parLiquidateur = await Lire("""
             SELECT CONVERT(varchar(10), SUM(CASE WHEN DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR A%' THEN 1 ELSE 0 END)) + '|' +
                    CONVERT(varchar(10), SUM(CASE WHEN DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR B%' THEN 1 ELSE 0 END))
-            FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ'
+            FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ'
             """);
         Exiger(parLiquidateur == "1|1", $"Liste préparatoire : une édition pour le liquidateur A et une pour le B ({parLiquidateur})");
         Exiger(evenementsApres == evenementsAvant, $"Liste préparatoire : aucun évènement écrit sur les PC ({evenementsAvant} -> {evenementsApres})");
@@ -507,10 +469,10 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         // 7d. LE CONTENU DE LA LISTE : le fichier de données de la fusion (ListePreparatoireXmlV2), lu dans la GED comme le service le relit.
         // Chaque édition de 7c porte son fichier : la page, puis une ligne par PC, attribut par attribut (RIG v2 : sMemoryTraitementsMASSEClotPC).
         string Date(int jours) => Jour.AddDays(jours).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-        var sansFichier = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_NUM_DOCUMENT_FLUX IS NULL");
+        var sansFichier = await Lire("SELECT CONVERT(varchar(10), COUNT(*)) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_NUM_DOCUMENT_FLUX IS NULL");
         Exiger(sansFichier == "0", $"Liste préparatoire : chaque édition porte son fichier de données, aucune n'est sans fichier ({sansFichier} sans fichier)");
-        var numA = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR A%' ORDER BY DMNED_ID_DMNED");
-        var numB = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR B%' ORDER BY DMNED_ID_DMNED");
+        var numA = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR A%' ORDER BY DMNED_ID_DMNED");
+        var numB = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR B%' ORDER BY DMNED_ID_DMNED");
         var ecartsA = Verifie(await DocumentDe(numA), PageAttendue(2, "M LIQUIDATEUR A"),
             LigneAttendue("P3500301", "LISTE A", Date(10), "- M LIQUIDATEUR A"),
             LigneAttendue("P3500302", "LISTE A BIS", Date(5), "- M LIQUIDATEUR A"));
@@ -522,7 +484,7 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         var (statutContenu, rContenu) = await ListePreparatoire(["3500305", "3500306"]);
         Exiger(statutContenu == HttpStatusCode.OK && rContenu is { Fait: true },
             $"Liste préparatoire, PC enrichies (dirigeants, adresse, juges, PC jointe, mandataire hors mission) : 200 (rendu {(int)statutContenu} « {rContenu?.Message} »)");
-        var numC = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR A%' ORDER BY DMNED_ID_DMNED DESC");
+        var numC = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'CLOT_LIST_PREP_MAQ' AND DMNED_DESIGNATION_DESTINATAIRE LIKE '%LIQUIDATEUR A%' ORDER BY DMNED_ID_DMNED DESC");
         var ecartsC = Verifie(await DocumentDe(numC), PageAttendue(2, "M LIQUIDATEUR A"),
             LigneAttendue("P3500305", "PC ENRICHIE", Date(7), "- M LIQUIDATEUR B\r\n- M LIQUIDATEUR A", pcJointes: "* P3500306",
                           dirigeants: "- SOCIETE HOLDING\r\n- M DUPONT Jean", adresses: "- 12 RUE DU BANC 75001 PARIS\r\n- <ADRESSE NON CONNUE>",
@@ -743,14 +705,14 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             new GesteEcran(TypeGeste.Agir, ["3500204"], new Dictionary<string, string>()), Json);
         Exiger(refusRecap.StatusCode == HttpStatusCode.UnprocessableEntity, $"Récapitulatif : une instance d'un autre code affaire est refusée ({(int)refusRecap.StatusCode})");
         await Sql("""
-            INSERT INTO v2.PARAMETRE_EDITION (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT,
+            INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT,
                 PRMED_CODE_DOCUMENT, PRMED_IMPRESSION)
             VALUES ('CLOT_RECAP', 'CLOT : Récapitulatif', 'FUSION_ASPOSE', '<PARAMETRES/>', 'LOT2_CLOT_RECAP', 'Récapitulatif des enrôlements', 'CLOTRE', 1);
             """, []);
         var recap = await Http.PostAsJsonAsync(RoutesEcransMain.Pour(RoutesCloture.RecapitulatifRequetes, Greffe),
             new GesteEcran(TypeGeste.Agir, [instB, instC], new Dictionary<string, string>()), Json);
         var rRecap = await recap.Content.ReadFromJsonAsync<ResultatGeste>(Json);
-        var numRecap = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM v2.DEMANDE_EDITION WHERE DMNED_CODE_MAQUETTE = 'LOT2_CLOT_RECAP' ORDER BY DMNED_ID_DMNED DESC");
+        var numRecap = await Lire("SELECT TOP (1) DMNED_NUM_DOCUMENT_FLUX FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'LOT2_CLOT_RECAP' ORDER BY DMNED_ID_DMNED DESC");
         Exiger(recap.StatusCode == HttpStatusCode.OK && rRecap is { Fait: true } && numRecap.Length > 0,
             $"Récapitulatif : 200, une édition LOT2_CLOT_RECAP avec son fichier ({(int)recap.StatusCode} « {rRecap?.Message} », fichier « {numRecap} »)");
         if (numRecap.Length > 0)

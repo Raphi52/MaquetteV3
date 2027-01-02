@@ -208,7 +208,7 @@ internal sealed class EcrivainClientsExpresso : IEcrivainEcran
 // CE QUE RIG v2 ÉCRIT : RIEN en base. Ses trois fenêtres VB6 (D:\RigApplication\Source\VB6\Exe\Rig\RIG_Factu_Expresso) ouvrent un état
 // Crystal à l'écran (FrmCrystal.LancerEditionCrystal) sur une requête ou sur une table temporaire globale (##LISTE_CLIENT_COMPTE,
 // ##CLIETIQUETTE), détruite après l'aperçu. La V3 n'a pas de générateur Crystal : chaque « Visualiser » pose l'état dans la FILE DES ÉDITIONS
-// (v2.DEMANDE_EDITION, phase C, type FUSION_CRYSTAL : EditionsEtatsV2.PoserAsync), avec le fichier Crystal de RIG v2 (NOMRPT), son titre
+// (edi.Edition, phase C, type FUSION_CRYSTAL : EditionsEtatsV2.PoserAsync), avec le fichier Crystal de RIG v2 (NOMRPT), son titre
 // (TitreEtat) et la requête qui relit EXACTEMENT ses lignes (REQUETE). Une table temporaire de RIG v2 devient une table de valeurs écrites en
 // clair dans la requête (TableEtat.Requete) : ses lignes sont celles que RIG v2 y insérait, dans le même ordre.
 // TRACE : famille « demande », « a cree », l'édition posée (le titre, le fichier Crystal, le nombre de lignes).
@@ -248,9 +248,9 @@ internal static class EditionsPosees
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         var lues = new List<EditionGeste>();
         await using var r = await geste.LireAsync($"""
-            SELECT DMNED_ID_DMNED, ISNULL(DMNED_LIBELLE_DOCUMENT, '') AS Document, ISNULL(DMNED_DESIGNATION_DESTINATAIRE, '') AS Destinataire,
-                   ISNULL(DMNED_LOT, '') AS Lot, ISNULL(DMNED_PHASE_TRAITEMENT, '') AS Phase
-            FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", marques)}) ORDER BY DMNED_ID_DMNED
+            SELECT Id, ISNULL(LibelleDocument, '') AS Document, ISNULL(NomDestinataire, '') AS Destinataire,
+                   ISNULL(NomFile, '') AS Lot, ISNULL(Etat, '') AS Phase
+            FROM edi.Edition WHERE Id IN ({string.Join(", ", marques)}) ORDER BY Id
             """, ct, [.. ids.Select((id, i) => new SqlParameter(marques[i], id))]);
         while (await r.ReadAsync(ct))
             lues.Add(new EditionGeste(FormeLigne.Texte(r, "Document").Trim(), FormeLigne.Texte(r, "Destinataire").Trim(), FormeLigne.Texte(r, "Lot").Trim(),
@@ -721,10 +721,10 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
         }
         // Les lignes d'édition : INFO_DESTINATAIRE et LIGNE_EDITION, que la base d'un banc peut ne pas porter.
         await DemandesAsync("-- LIGNES EDITIONS --",
-            await DemandeClotureeV2.ColonneAsync(geste, "v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN", ct) && await DemandeClotureeV2.ColonneAsync(geste, "v2.LIGNE_EDITION", "LGEDT_ID_DMND", ct)
+            await DemandeClotureeV2.ColonneAsync(geste, "edi.DestinataireEdition", "IdClient", ct) && await DemandeClotureeV2.ColonneAsync(geste, "edi.LigneEdition", "IdDemande", ct)
                 ? """
-                  SELECT d.IdAffaire AS DMND_ID_AFFRE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.INFO_DESTINATAIRE AS i INNER JOIN v2.LIGNE_EDITION AS l ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS
-                  INNER JOIN rcs.Demande AS d ON l.LGEDT_ID_DMND = d.Id WHERE i.INFDS_ID_CLIEN = @c ORDER BY d.Id
+                  SELECT d.IdAffaire AS DMND_ID_AFFRE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM edi.DestinataireEdition AS i INNER JOIN edi.LigneEdition AS l ON i.Id = l.IdDestinataire
+                  INNER JOIN rcs.Demande AS d ON l.IdDemande = d.Id WHERE i.IdClient = @c ORDER BY d.Id
                   """ : null);
         await DemandesAsync("-- CLIENT EXPEDITION (Nouveaux processus) --",
             "SELECT IdAffaire AS DMND_ID_AFFRE, NumeroDemande AS DMND_NUM_DEMANDE FROM rcs.Demande WHERE IdClientExpedition = @c ORDER BY Id");
@@ -786,7 +786,7 @@ internal sealed class EcrivainClientsDivers : IEcrivainEcran
     [
         ("fac.LigneFacture", "IdClient"), ("fac.EncaissementRejete", "IdClient"), ("fac.Facture", "IdClient"),
         ("fac.Ventilation", "IdClient"), ("rcs.Demande", "IdClient"), ("rcs.Demande", "IdClientExpedition"),
-        ("v2.INFO_DESTINATAIRE", "INFDS_ID_CLIEN"), ("fac.Lettrage", "IdClient"), ("pcol.Mandataire", "IdClient"), ("rcs.Affaire", "IdClient"),
+        ("edi.DestinataireEdition", "IdClient"), ("fac.Lettrage", "IdClient"), ("pcol.Mandataire", "IdClient"), ("rcs.Affaire", "IdClient"),
     ];
 
     private static async Task<IssueGeste> FusionnerAsync(GesteEnCours geste, string texte, ClientDivers copie, string abregeMaitre, CancellationToken ct)

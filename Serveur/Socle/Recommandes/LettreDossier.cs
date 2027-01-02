@@ -144,24 +144,24 @@ internal static class LettreDossier
     /// <summary>Les lignes d'edition du tableau de RIG v2 : l'imprime (rang 1 sans accuse, 2 avec), le courrier NPAI (rang 3, ou 4 pour les impots), chacune a son destinataire.</summary>
     private static async Task EditionsV2Async(GesteEnCours geste, int demande, bool avecAccuse, string npai, CancellationToken ct)
     {
-        var utilisateur = await DemandeClotureeV2.UtilisateurV2Async(geste, ct);
+        var compte = await DemandesRcs.CompteAsync(geste, ct);
         var imprime = await DestinataireAsync(geste, null, ct);
-        await LignesEditionV2.AjouterAsync(geste, demande, avecAccuse ? "ILRAR_2_IMP" : "ILRAR_1_IMP", (short)(avecAccuse ? 2 : 1), null, "sceau-et-signature", ct, bac: "SB3", idDestinataire: imprime, idUtilisateur: utilisateur);
+        await LignesEditionV2.AjouterAsync(geste, demande, avecAccuse ? "ILRAR_2_IMP" : "ILRAR_1_IMP", (short)(avecAccuse ? 2 : 1), null, "sceau-et-signature", ct, bac: "SB3", idDestinataire: imprime, idCompte: compte);
         if (npai.Length == 0) return;
         // « Document interne | Ne pas expédier » : la regle de destinataire PROXIMITE du moteur.
         var interne = await DestinataireAsync(geste, "Document interne|Ne pas expédier|   | - |", ct);
         var impots = npai == RoutesRecommandes.CourrierNpaiImpots;
-        var ligne = await LignesEditionV2.AjouterAsync(geste, demande, impots ? "ECOURRIER_3_IMP" : "ECOURRIER_2_IMP", (short)(impots ? 4 : 3), null, "sceau-et-signature", ct, idDestinataire: interne, idUtilisateur: utilisateur);
-        if (await DemandeClotureeV2.ColonneAsync(geste, "v2.LIGNE_EDITION", "LGEDT_REGLE_DESTINATAIRE", ct))
-            await geste.EcrireAsync("UPDATE v2.LIGNE_EDITION SET LGEDT_REGLE_DESTINATAIRE = 'PROXIMITE' WHERE LGEDT_ID_LGEDT = @l", ct, new SqlParameter("@l", ligne));
+        var ligne = await LignesEditionV2.AjouterAsync(geste, demande, impots ? "ECOURRIER_3_IMP" : "ECOURRIER_2_IMP", (short)(impots ? 4 : 3), null, "sceau-et-signature", ct, idDestinataire: interne, idCompte: compte);
+        if (await DemandeClotureeV2.ColonneAsync(geste, "edi.LigneEdition", "RegleDestinataire", ct))
+            await geste.EcrireAsync("UPDATE edi.LigneEdition SET RegleDestinataire = 'PROXIMITE' WHERE Id = @l", ct, new SqlParameter("@l", ligne));
     }
 
     private static Task<int> DestinataireAsync(GesteEnCours geste, string? interne, CancellationToken ct)
-        => geste.InsererAsync("v2.INFO_DESTINATAIRE", "INFDS_ID_INFDS", new Dictionary<string, object?>
+        => geste.InsererAsync("edi.DestinataireEdition", "Id", new Dictionary<string, object?>
         {
-            ["INFDS_TRANSMISSION"] = "IMP", ["INFDS_FORMAT_NON_STRUCTURE"] = true, ["INFDS_CLIENT"] = interne is null, ["INFDS_LOT_PRET"] = false, ["INFDS_LOT_TRANSMIS"] = false,
-            ["INFDS_NOM_DESTINATAIRE"] = interne is null ? null : "Document interne", ["INFDS_COMPLEMENT_NOM"] = interne is null ? null : "Ne pas expédier",
-            ["INFDS_BLOC_ADRESSE"] = interne, ["INFDS_TYPE_ADRESSE"] = interne is null ? null : "I",
+            ["Transmission"] = "IMP", ["EstAdresseLibre"] = true, ["EstClient"] = interne is null, ["EstPret"] = false, ["EstTransmis"] = false,
+            ["Nom"] = interne is null ? null : "Document interne", ["ComplementNom"] = interne is null ? null : "Ne pas expédier",
+            ["BlocAdresse"] = interne, ["TypeAdresse"] = interne is null ? null : "I",
         }, ct);
 
     private static string? Vide(string t) => t.Length == 0 ? null : t;

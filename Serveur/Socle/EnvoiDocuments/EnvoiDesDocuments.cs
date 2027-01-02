@@ -34,12 +34,12 @@ internal sealed record ModeleEnvoi(string Type, string Sujet, string Corps, bool
 ///      renseignés. » ;
 ///   2. une adresse sans « @ » est le code d'une liste de diffusion du greffe : remplacee par ses adresses si elle est active et judiciaire,
 ///      sinon retiree (RemplacerListesDiffusions, :675-718) ; une adresse mal formee ensuite : « Adresse(s) mail invalide(s) : … », rien ne part ;
-///   3. le document de chaque edition est son PDF produit par le moteur commun du lot 1 (v2.GED_RIG, DMNED_NUM_DOCUMENT_EDITION ; regle 8 du
+///   3. le document de chaque edition est son PDF produit par le moteur commun du lot 1 (v2.GED_RIG, edi.Edition.NumeroDocument ; regle 8 du
 ///      plan : la V3 n'a pas d'autre fabrique), publie et donne par lien (<see cref="PublicationDocuments"/>) ; un document joint une fois ;
 ///   4. le courriel part par le socle des courriels (ServiceCourriels.EnvoyerDocumentsAsync : habillage du greffe, remise -- hors production,
 ///      la boite de depot --, trace, soc.CourrielEnvoye) ;
-///   5. parti : chaque ligne datee, son erreur effacee, l'edition n'attend plus d'envoi (DMNED_ENVOI_PAR_MAIL = 0), le lien edition ↔ courriel
-///      dans sed.CourrielDocument ; en echec : la premiere ligne garde l'erreur, les autres « Erreur lors de l'envoi » (Mail.cs:226-229), aucune
+///   5. parti : chaque ligne datee, son erreur effacee, l'edition n'attend plus d'envoi (EstEnvoyeeParCourriel = 0), le lien edition ↔ courriel
+///      dans edi.EditionCourriel ; en echec : la premiere ligne garde l'erreur, les autres « Erreur lors de l'envoi » (Mail.cs:226-229), aucune
 ///      n'est datee -- l'edition garde sa phase (EditionLot2EmettreMails ne la touche pas : l'alerte d'accueil 252 la compte, LectureAlertes).
 /// Toutes les lectures et ecritures d'un envoi sont dans UNE transaction de la base du greffe, ses lignes verrouillees : deux agents, ou un agent
 /// et un passage, n'envoient pas le meme courriel deux fois. Le courriel et sa trace s'ecrivent hors de cette transaction (SOC-006 : un envoi
@@ -72,13 +72,11 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
     /// </summary>
     public async Task<ResultatGeste> EnvoyerAsync(SqlConnection cn, string greffe, Appelant agent, EnvoiParCourriel demande, DateTime maintenant, CancellationToken ct)
     {
-        var c = await FileCourriels.ColonnesAsync(cn, null, FileCourriels.Table, ct);
-        if (!FileCourriels.Presente(c)) return Refus(MessagesEnvoiDocuments.SansFile);
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         var editions = await FileCourriels.EditionsAsync(cn, tx, [demande.Id], ct);
         if (!editions.TryGetValue(demande.Id, out var e)) return Refus(MessagesEnvoiDocuments.Inconnue(demande.Id));
-        var derniere = (await FileCourriels.DernieresAsync(cn, tx, c, [demande.Id], ct, verrouiller: true)).GetValueOrDefault(demande.Id);
-        if (ReglesEnvoi.MotifNonEnvoyable(e, derniere, true) is { } motif) return Refus(motif);
+        var derniere = (await FileCourriels.DernieresAsync(cn, tx, [demande.Id], ct, verrouiller: true)).GetValueOrDefault(demande.Id);
+        if (ReglesEnvoi.MotifNonEnvoyable(e, derniere) is { } motif) return Refus(motif);
         var adresse = HabillageCourriel.Nettoyer(demande.Adresse);
 
         LigneCourriel ligne;
@@ -87,7 +85,7 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
             ligne = derniere;
             if (adresse.Length > 0 && adresse != derniere.A)
             {
-                await FileCourriels.EcrireAsync(cn, tx, $"UPDATE {FileCourriels.Table} SET DMEEE_TO = @a WHERE DMEEE_ID_DMEEE = @id", ct, ("@a", adresse), ("@id", ligne.Id));
+                await FileCourriels.EcrireAsync(cn, tx, "UPDATE soc.CourrielEnvoye SET Destinataires = @a WHERE Id = @id", ct, ("@a", adresse), ("@id", ligne.Id));
                 ligne = ligne with { A = adresse };
             }
         }
@@ -97,12 +95,12 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
             if (modele is null) return Refus(MessagesEnvoiDocuments.ModeleInconnu(e.TypeModele!));
             var a = adresse.Length > 0 ? adresse : HabillageCourriel.Nettoyer(e.Adresse);
             if (a.Length == 0) return Refus(MessagesEnvoiDocuments.SansAdresse(e.Libelle));
-            ligne = await PreparerAsync(cn, tx, c, e, modele, a, maintenant, ct);
+            ligne = await PreparerAsync(cn, tx, e, modele, a, maintenant, ct);
         }
         if (adresse.Length > 0) await ReporterAdresseAsync(cn, tx, e.Id, adresse, ct);
 
         var issue = await EnvoyerGroupeAsync(cn, tx, greffe, [ligne], editions, ModeGeste, agent, maintenant, ct);
-        await EnregistrerAsync(cn, tx, c, [ligne], issue, maintenant, agent, ct);
+        await EnregistrerAsync(cn, tx, [ligne], issue, maintenant, agent, ct);
         await JournalGestes.EcrireAsync(cn, tx, agent, Ecran, "demande", Objet(e), Texte(e.Id), "a cree", null,
             new { courriel = ligne.Id, destinataires = issue.Parti ? issue.Destinataires : ligne.A, parti = issue.Parti, erreur = issue.Erreur }, ct);
         await tx.CommitAsync(ct);
@@ -116,18 +114,16 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
     /// </summary>
     internal async Task<IssueEnvoi> EnvoyerEnsembleAsync(SqlConnection cn, string greffe, Appelant agent, int[] ids, DateTime maintenant, CancellationToken ct)
     {
-        var c = await FileCourriels.ColonnesAsync(cn, null, FileCourriels.Table, ct);
-        if (!FileCourriels.Presente(c)) return IssueEnvoi.Echec(MessagesEnvoiDocuments.SansFile);
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         var editions = await FileCourriels.EditionsAsync(cn, tx, ids, ct);
         var lignes = new List<LigneCourriel>();
         foreach (var e in ids.Select(id => editions[id]))
         {
             if (await ModeleAsync(cn, tx, e.TypeModele ?? "", ct) is not { } modele) return IssueEnvoi.Echec(MessagesEnvoiDocuments.ModeleInconnu(e.TypeModele ?? ""));
-            lignes.Add(await PreparerAsync(cn, tx, c, e, modele, HabillageCourriel.Nettoyer(e.Adresse), maintenant, ct));
+            lignes.Add(await PreparerAsync(cn, tx, e, modele, HabillageCourriel.Nettoyer(e.Adresse), maintenant, ct));
         }
         var issue = await EnvoyerGroupeAsync(cn, tx, greffe, lignes, editions, ModeGeste, agent, maintenant, ct);
-        await EnregistrerAsync(cn, tx, c, lignes, issue, maintenant, agent, ct);
+        await EnregistrerAsync(cn, tx, lignes, issue, maintenant, agent, ct);
         foreach (var l in lignes)
             await JournalGestes.EcrireAsync(cn, tx, agent, Ecran, "demande", Objet(editions[l.IdEdition]), Texte(l.IdEdition), "a cree", null,
                 new { courriel = l.Id, destinataires = issue.Parti ? issue.Destinataires : l.A, parti = issue.Parti, erreur = issue.Erreur }, ct);
@@ -136,21 +132,12 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
     }
 
     /// <summary>La ligne de la file d'une edition (DemandeEditionEmail.CreateDemandeEditionEmail) : son objet et son texte, sinon ceux du modele.</summary>
-    private static async Task<LigneCourriel> PreparerAsync(SqlConnection cn, SqlTransaction tx, HashSet<string> c, EditionCourriel e, ModeleEnvoi modele, string adresse,
+    private static async Task<LigneCourriel> PreparerAsync(SqlConnection cn, SqlTransaction tx, EditionCourriel e, ModeleEnvoi modele, string adresse,
                                                            DateTime maintenant, CancellationToken ct)
     {
-        var colonnes = new Dictionary<string, object?>
-        {
-            ["DMEEE_ID_DMNED"] = e.Id, ["DMEEE_TYPE"] = modele.Type, ["DMEEE_SUJET"] = e.Sujet ?? modele.Sujet, ["DMEEE_CORPS"] = e.Corps ?? modele.Corps,
-            ["DMEEE_FROM"] = modele.Expediteur, ["DMEEE_COPY_TO"] = modele.Copie, ["DMEEE_CORPS_HTML"] = modele.CorpsHtml, ["DMEEE_TO"] = adresse,
-            ["DMEEE_DATE_CREATION"] = maintenant,
-        };
-        // NOT NULL dans RIG_DEV (DEFAULT 0) et dans la base V3 de dev (sans DEFAULT) ; RIG v2 le prend de la maquette (CreateDemandeEditionEmail :265).
-        if (c.Contains("DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE")) colonnes["DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false;
-        var id = Convert.ToInt32(await FileCourriels.ValeurAsync(cn, tx,
-            $"INSERT INTO {FileCourriels.Table} ({string.Join(", ", colonnes.Keys)}) OUTPUT INSERTED.DMEEE_ID_DMEEE VALUES ({string.Join(", ", colonnes.Keys.Select(k => "@" + k))})",
-            ct, [.. colonnes.Select(kv => ("@" + kv.Key, kv.Value))]), CultureInfo.InvariantCulture);
-        return (await FileCourriels.LignesAsync(cn, tx, c, [id], ct))[0];
+        var id = await FileCourriels.PreparerAsync(cn, tx,
+            new CourrielAPreparer(e.Id, modele.Type, e.Sujet ?? modele.Sujet, e.Corps ?? modele.Corps, modele.Expediteur, modele.Copie, modele.CorpsHtml, adresse), maintenant, ct);
+        return (await FileCourriels.LignesAsync(cn, tx, [id], ct))[0];
     }
 
     /// <summary>
@@ -161,12 +148,10 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
     /// </summary>
     public async Task<ResultatGeste> RelancerAsync(SqlConnection cn, string greffe, Appelant agent, EnvoiParCourriel demande, DateTime maintenant, CancellationToken ct)
     {
-        var c = await FileCourriels.ColonnesAsync(cn, null, FileCourriels.Table, ct);
-        if (!FileCourriels.Presente(c)) return Refus(MessagesEnvoiDocuments.SansFile);
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         var editions = await FileCourriels.EditionsAsync(cn, tx, [demande.Id], ct);
         if (!editions.TryGetValue(demande.Id, out var e)) return Refus(MessagesEnvoiDocuments.Inconnue(demande.Id));
-        var derniere = (await FileCourriels.DernieresAsync(cn, tx, c, [demande.Id], ct, verrouiller: true)).GetValueOrDefault(demande.Id);
+        var derniere = (await FileCourriels.DernieresAsync(cn, tx, [demande.Id], ct, verrouiller: true)).GetValueOrDefault(demande.Id);
         if (ReglesEnvoi.MotifNonRelancable(e, derniere) is { } motif) return Refus(motif);
         var ligne = derniere!;
         var adresse = HabillageCourriel.Nettoyer(demande.Adresse);
@@ -176,19 +161,19 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
             if (invalides.Count > 0) return Refus(MessagesEnvoiDocuments.AdressesInvalides(invalides));
         }
         var avant = new { erreur = ligne.Erreur, destinataires = ligne.A, phase = e.Phase };
-        await FileCourriels.EcrireAsync(cn, tx, $"UPDATE {FileCourriels.Table} SET DMEEE_ERREUR = NULL{(adresse.Length > 0 ? ", DMEEE_TO = @a" : "")} WHERE DMEEE_ID_DMEEE = @id",
+        await FileCourriels.EcrireAsync(cn, tx, $"UPDATE soc.CourrielEnvoye SET Erreur = NULL{(adresse.Length > 0 ? ", Destinataires = @a" : "")} WHERE Id = @id",
                                         ct, ("@a", adresse), ("@id", ligne.Id));
         ligne = ligne with { Erreur = null, A = adresse.Length > 0 ? adresse : ligne.A };
         if (adresse.Length > 0) await ReporterAdresseAsync(cn, tx, e.Id, adresse, ct);
         if (ReglesEnvoi.HorsErreur(e.Phase) is { } phase)
         {
-            await FileCourriels.EcrireAsync(cn, tx, "UPDATE v2.DEMANDE_EDITION SET DMNED_PHASE_TRAITEMENT = @p WHERE DMNED_ID_DMNED = @id", ct, ("@p", phase), ("@id", e.Id));
+            await FileCourriels.EcrireAsync(cn, tx, "UPDATE edi.Edition SET Etat = @p WHERE Id = @id", ct, ("@p", phase), ("@id", e.Id));
             e = e with { Phase = phase };
             editions[e.Id] = e;
         }
 
         var issue = await EnvoyerGroupeAsync(cn, tx, greffe, [ligne], editions, ModeRelance, agent, maintenant, ct);
-        await EnregistrerAsync(cn, tx, c, [ligne], issue, maintenant, agent, ct);
+        await EnregistrerAsync(cn, tx, [ligne], issue, maintenant, agent, ct);
         await JournalGestes.EcrireAsync(cn, tx, agent, Ecran, "demande", Objet(e), Texte(e.Id), "a modifie", avant,
             new { erreur = issue.Erreur, destinataires = ligne.A, phase = e.Phase, parti = issue.Parti }, ct);
         await tx.CommitAsync(ct);
@@ -202,18 +187,16 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
     /// </summary>
     public async Task<ResultatGeste> AnnulerAsync(SqlConnection cn, Appelant agent, EnvoiParCourriel demande, DateTime maintenant, CancellationToken ct)
     {
-        var c = await FileCourriels.ColonnesAsync(cn, null, FileCourriels.Table, ct);
-        if (!FileCourriels.Presente(c)) return Refus(MessagesEnvoiDocuments.SansFile);
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         var editions = await FileCourriels.EditionsAsync(cn, tx, [demande.Id], ct);
         if (!editions.TryGetValue(demande.Id, out var e)) return Refus(MessagesEnvoiDocuments.Inconnue(demande.Id));
-        var derniere = (await FileCourriels.DernieresAsync(cn, tx, c, [demande.Id], ct, verrouiller: true)).GetValueOrDefault(demande.Id);
-        if (ReglesEnvoi.MotifNonAnnulable(derniere, c.Contains("DMEEE_DATE_ANNULATION")) is { } motif) return Refus(motif);
+        var derniere = (await FileCourriels.DernieresAsync(cn, tx, [demande.Id], ct, verrouiller: true)).GetValueOrDefault(demande.Id);
+        if (ReglesEnvoi.MotifNonAnnulable(derniere) is { } motif) return Refus(motif);
         var ligne = derniere!;
-        var autres = await FileCourriels.MemeMessageAsync(cn, tx, c, ligne, ct);
-        await FileCourriels.EcrireAsync(cn, tx, $"""
-            UPDATE {FileCourriels.Table} SET DMEEE_DATE_ANNULATION = @m{(c.Contains("DMEEE_AUTEUR_ANNULATION") ? ", DMEEE_AUTEUR_ANNULATION = @a" : "")}
-            WHERE DMEEE_ID_DMEEE = @id
+        var autres = await FileCourriels.MemeMessageAsync(cn, tx, ligne, ct);
+        await FileCourriels.EcrireAsync(cn, tx, """
+            UPDATE soc.CourrielEnvoye SET AnnuleLe = @m, AnnulePar = @a
+            WHERE Id = @id
             """, ct, ("@m", maintenant), ("@a", FileCourriels.Couper(agent.CompteWindows, 50)), ("@id", ligne.Id));
         await JournalGestes.EcrireAsync(cn, tx, agent, Ecran, "demande", Objet(e), Texte(e.Id), "a desactive",
             new { courriel = ligne.Id, etat = ligne.Etat, erreur = ligne.Erreur }, new { courriel = ligne.Id, annuleLe = maintenant }, ct);
@@ -233,39 +216,35 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
     public async Task<PassageEnvoi> PasserAsync(string greffe, DateTime maintenant, CancellationToken ct)
     {
         await using var cn = await catalogue.OuvrirBaseV3Async(greffe, ct);
-        var c = await FileCourriels.ColonnesAsync(cn, null, FileCourriels.Table, ct);
-        if (!FileCourriels.Presente(c)) return new PassageEnvoi(0, 0, 0, 0, [MessagesEnvoiDocuments.SansFile]);
         var messages = new List<string>();
 
         var relances = 0;
         var (essais, jours) = (await ParametreAsync(cn, greffe, ParametreEssais, ct), await ParametreAsync(cn, greffe, ParametreJours, ct));
         if (essais is null || jours is null)
             messages.Add($"Relance automatique éteinte : le paramètre {(essais is null ? ParametreEssais : ParametreJours)} n'existe pas pour ce greffe (commun.RIG_PARAMETRE).");
-        else if (!c.Contains("DMEEE_RETRY") || !c.Contains("DMEEE_DATE_RETRY"))
-            messages.Add("Relance automatique éteinte : la file du greffe n'a pas les colonnes DMEEE_RETRY et DMEEE_DATE_RETRY.");
         else
         {
             await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
-            relances = (await FileCourriels.RelancerEnErreurAsync(cn, tx, c, maintenant, jours.Value, essais.Value, ct)).Length;
+            relances = (await FileCourriels.RelancerEnErreurAsync(cn, tx, maintenant, jours.Value, essais.Value, ct)).Length;
             await tx.CommitAsync(ct);
             if (relances > 0) messages.Add($"{relances} envoi(s) en échec remis en file.");
         }
 
         int groupes = 0, envoyes = 0, erreurs = 0;
-        var file = await FileCourriels.AEnvoyerAsync(cn, c, maintenant, FileCourriels.PlafondPassage, ct);
+        var file = await FileCourriels.AEnvoyerAsync(cn, maintenant, FileCourriels.PlafondPassage, ct);
         foreach (var groupe in file.GroupBy(l => l.Groupe, StringComparer.Ordinal))
         {
             try
             {
                 await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
                 // Relues et verrouillees : une ligne partie, annulee ou en erreur depuis la lecture de la file n'est plus envoyee.
-                var lignes = (await FileCourriels.LignesAsync(cn, tx, c, [.. groupe.Select(l => l.Id)], ct))
+                var lignes = (await FileCourriels.LignesAsync(cn, tx, [.. groupe.Select(l => l.Id)], ct))
                              .Where(l => l.Etat == EtatsCourrielDocument.AEnvoyer).ToList();
                 if (lignes.Count == 0) { await tx.CommitAsync(ct); continue; }
                 groupes++;
                 var editions = await FileCourriels.EditionsAsync(cn, tx, [.. lignes.Select(l => l.IdEdition)], ct);
                 var issue = await EnvoyerGroupeAsync(cn, tx, greffe, lignes, editions, ModePassage, null, maintenant, ct);
-                await EnregistrerAsync(cn, tx, c, lignes, issue, maintenant, null, ct);
+                await EnregistrerAsync(cn, tx, lignes, issue, maintenant, null, ct);
                 await tx.CommitAsync(ct);
                 if (issue.Parti) { envoyes += lignes.Count; messages.Add($"Courriel parti à {issue.Destinataires} ({lignes.Count} document(s)) ."); }
                 else { erreurs += lignes.Count; messages.Add($"Courriel pour {groupe.First().A} en échec : {issue.Erreur}"); }
@@ -334,26 +313,24 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
         return new IssueEnvoi(true, null, HabillageCourriel.Nettoyer(a), resultat.FichierDepot, resultat.IdCourriel, liens);
     }
 
-    private static async Task EnregistrerAsync(SqlConnection cn, SqlTransaction tx, HashSet<string> c, IReadOnlyList<LigneCourriel> lignes, IssueEnvoi issue,
+    private static async Task EnregistrerAsync(SqlConnection cn, SqlTransaction tx, IReadOnlyList<LigneCourriel> lignes, IssueEnvoi issue,
                                                DateTime maintenant, Appelant? agent, CancellationToken ct)
     {
-        var colonnesEdition = await FileCourriels.ColonnesAsync(cn, tx, "v2.DEMANDE_EDITION", ct);
         for (var i = 0; i < lignes.Count; i++)
         {
             var l = lignes[i];
             if (!issue.Parti)
             {
-                await FileCourriels.EcrireAsync(cn, tx, $"UPDATE {FileCourriels.Table} SET DMEEE_ERREUR = @e WHERE DMEEE_ID_DMEEE = @id", ct,
+                await FileCourriels.EcrireAsync(cn, tx, "UPDATE soc.CourrielEnvoye SET Erreur = @e WHERE Id = @id", ct,
                     ("@e", FileCourriels.Couper(i == 0 ? issue.Erreur : ErreurGroupe, 1000)), ("@id", l.Id));
                 continue;
             }
-            await FileCourriels.EcrireAsync(cn, tx, $"UPDATE {FileCourriels.Table} SET DMEEE_DATE_ENVOI = @m, DMEEE_ERREUR = NULL WHERE DMEEE_ID_DMEEE = @id", ct,
+            await FileCourriels.EcrireAsync(cn, tx, "UPDATE soc.CourrielEnvoye SET DateEnvoi = @m, Erreur = NULL WHERE Id = @id", ct,
                 ("@m", maintenant), ("@id", l.Id));
-            if (colonnesEdition.Contains("DMNED_ENVOI_PAR_MAIL"))
-                await FileCourriels.EcrireAsync(cn, tx, "UPDATE v2.DEMANDE_EDITION SET DMNED_ENVOI_PAR_MAIL = 0 WHERE DMNED_ID_DMNED = @id", ct, ("@id", l.IdEdition));
+            await FileCourriels.EcrireAsync(cn, tx, "UPDATE edi.Edition SET EstEnvoyeeParCourriel = 0 WHERE Id = @id", ct, ("@id", l.IdEdition));
             if (issue.IdCourriel is { } idCourriel)
                 await FileCourriels.EcrireAsync(cn, tx, """
-                    INSERT INTO sed.CourrielDocument (IdCourriel, IdEdition, IdLigneCourriel, Lien, EnvoyeLe, Agent)
+                    INSERT INTO edi.EditionCourriel (IdCourriel, IdEdition, IdCourrielPrepare, Lien, EnvoyeLe, Agent)
                     VALUES (@c, @e, @l, @lien, @m, @a)
                     """, ct, ("@c", idCourriel), ("@e", l.IdEdition), ("@l", l.Id), ("@lien", FileCourriels.Couper(issue.Liens.GetValueOrDefault(l.IdEdition, ""), 1000)),
                     ("@m", maintenant), ("@a", FileCourriels.Couper(agent?.NomAffiche, 80)));
@@ -425,10 +402,7 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
     }
 
     private static Task ReporterAdresseAsync(SqlConnection cn, SqlTransaction tx, int idEdition, string adresse, CancellationToken ct)
-        => FileCourriels.EcrireAsync(cn, tx, """
-            IF COL_LENGTH('v2.DEMANDE_EDITION', 'DMNED_ADRESSE_MAIL_DESTINATAIRE') IS NOT NULL
-                UPDATE v2.DEMANDE_EDITION SET DMNED_ADRESSE_MAIL_DESTINATAIRE = @a WHERE DMNED_ID_DMNED = @id
-            """, ct, ("@a", adresse), ("@id", idEdition));
+        => FileCourriels.EcrireAsync(cn, tx, "UPDATE edi.Edition SET CourrielDestinataire = @a WHERE Id = @id", ct, ("@a", adresse), ("@id", idEdition));
 
     // ================================================================ OUTILS
 

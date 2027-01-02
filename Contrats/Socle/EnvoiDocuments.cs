@@ -21,7 +21,7 @@ public static class RoutesEnvoiDocuments
 {
     /// <summary>POST <see cref="EnvoiParCourriel"/> : envoie maintenant le document produit de l'edition <c>Id</c> au destinataire de l'edition (ou a
     /// <c>Adresse</c>, reportee sur l'edition), au modele de courriel de l'edition. Le courriel deja prepare en file part ; sinon une ligne est
-    /// preparee (v2.DEMANDE_EDITION_EMAIL) puis envoyee.</summary>
+    /// preparee (soc.CourrielEnvoye) puis envoyee.</summary>
     public const string Envoyer = "/socle/greffes/{greffe}/editions/courriel/envoyer";
 
     /// <summary>POST <see cref="EnvoiParCourriel"/> : relance l'envoi en echec de l'edition <c>Id</c>, a l'adresse corrigee <c>Adresse</c> si elle est
@@ -51,7 +51,7 @@ public sealed record EnvoiParCourriel(int Id, string? Adresse = null);
 /// tentes (un par groupe), <paramref name="Envoyes"/> partis, <paramref name="Erreurs"/> en echec, et pour chacun une phrase.</summary>
 public sealed record PassageEnvoi(int Relances, int Groupes, int Envoyes, int Erreurs, string[] Messages);
 
-/// <summary>L'etat du courriel d'un document produit, celui de sa derniere ligne de v2.DEMANDE_EDITION_EMAIL (colonnes « Mail », « Date d'envoi »
+/// <summary>L'etat du courriel d'un document produit, celui de sa derniere ligne de soc.CourrielEnvoye (colonnes « Mail », « Date d'envoi »
 /// et teinte de la File des editions, OPE_POOL.GetItem).</summary>
 public static class EtatsCourrielDocument
 {
@@ -61,20 +61,20 @@ public static class EtatsCourrielDocument
     /// <summary>En file : il partira au prochain passage (orange dans RIG v2).</summary>
     public const string AEnvoyer = "a-envoyer";
 
-    /// <summary>Parti (DMEEE_DATE_ENVOI).</summary>
+    /// <summary>Parti (DateEnvoi).</summary>
     public const string Envoye = "envoye";
 
-    /// <summary>En echec (DMEEE_ERREUR, sans date d'envoi) : il se relance (orange-rouge dans RIG v2).</summary>
+    /// <summary>En echec (Erreur, sans date d'envoi) : il se relance (orange-rouge dans RIG v2).</summary>
     public const string Erreur = "erreur";
 
-    /// <summary>Annule (DMEEE_DATE_ANNULATION) : il ne partira plus (gris dans RIG v2).</summary>
+    /// <summary>Annule (AnnuleLe) : il ne partira plus (gris dans RIG v2).</summary>
     public const string Annule = "annule";
 }
 
 /// <summary>Le courriel d'un document produit, lu avec la liste des documents (DocumentProduit.Courriel).</summary>
 /// <param name="Etat">Un de <see cref="EtatsCourrielDocument"/>.</param>
 /// <param name="Libelle">L'etat en mots (« Envoyé le 21/12/2026 à … », « En erreur : … »).</param>
-/// <param name="Destinataires">Les destinataires de la ligne (DMEEE_TO), sinon l'adresse de l'edition.</param>
+/// <param name="Destinataires">Les destinataires de la ligne (Destinataires), sinon l'adresse de l'edition.</param>
 /// <param name="MotifNonEnvoyable">Pourquoi « Envoyer par courriel » est grise ; null : il se fait.</param>
 /// <param name="MotifNonRelancable">Pourquoi « Relancer l'envoi » est grise ; null : il se fait.</param>
 /// <param name="MotifNonAnnulable">Pourquoi « Annuler l'envoi » est grise ; null : il se fait.</param>
@@ -85,10 +85,6 @@ public sealed record CourrielDuDocument(string Etat, string Libelle, string? Err
 public static class MessagesEnvoiDocuments
 {
     public static string Inconnue(int id) => $"Aucune édition ne porte l'identifiant {id} dans la base du greffe.";
-
-    public const string SansFile = "La base du greffe n'a pas la file des courriels d'édition (v2.DEMANDE_EDITION_EMAIL) : aucun document ne s'y envoie.";
-
-    public const string SansAnnulation = "La base du greffe ne garde pas l'annulation d'un envoi (colonne DMEEE_DATE_ANNULATION absente) : rien n'est annulé.";
 
     public static string SansAdresse(string libelle) => $"L'édition « {libelle} » n'a pas d'adresse de courriel : saisissez celle du destinataire.";
 

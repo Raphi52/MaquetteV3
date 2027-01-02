@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.Editions;
 
 /// <summary>
 /// LE MOTEUR COMMUN DES DOCUMENTS DU GREFFE (SED-001, lot 1 du plan-78e3a1ea, 18/12/2026, fil chef conv-892) : le SEUL chemin par lequel
-/// la V3 fabrique un document. Une edition (v2.DEMANDE_EDITION) devient un PDF : sa maquette Word du greffe (v2.MAQUETTE, document .docx de
+/// la V3 fabrique un document. Une edition (edi.Edition) devient un PDF : sa maquette Word du greffe (v2.MAQUETTE, document .docx de
 /// GED_RIG) est fusionnee avec ses donnees (<see cref="FusionMaquette"/>), mise en page (<see cref="RenduPdf"/>), rangee dans GED_RIG et
 /// attachee a l'edition (DMNED_NUM_DOCUMENT_EDITION), qui avance de phase. Avant ce lot, la V3 posait les editions dans la file et attendait
 /// le service d'edition de RIG v2 : aucun document n'etait fabrique (constat de fin du plan precedent).
@@ -92,9 +92,9 @@ internal static class MoteurEditions
         await Ged.GedGreffe.RangerProduitAsync(geste, id, e.Libelle, e.EntiteSource, e.IdSource, numero, fabrication.Pages, fabrication.Pdf.Length, ct);
         var phase = e.AfficherAvantImpression ? "G" : e.Impression ? "P" : "E";
         var ecrites = await geste.EcrireAsync("""
-            UPDATE v2.DEMANDE_EDITION
-            SET DMNED_NUM_DOCUMENT_EDITION = @n, DMNED_PHASE_TRAITEMENT = @p, DMNED_NUM_DOCUMENT_FLUX = COALESCE(@f, DMNED_NUM_DOCUMENT_FLUX)
-            WHERE DMNED_ID_DMNED = @id AND DMNED_NUM_DOCUMENT_EDITION IS NULL
+            UPDATE edi.Edition
+            SET NumeroDocument = @n, Etat = @p, NumeroDonnees = COALESCE(@f, NumeroDonnees)
+            WHERE Id = @id AND NumeroDocument IS NULL
             """, ct, new SqlParameter("@n", numero), new SqlParameter("@p", phase), new SqlParameter("@f", (object?)numeroFlux ?? DBNull.Value),
             new SqlParameter("@id", id));
         if (ecrites != 1) throw new InvalidOperationException($"L'édition {id} a reçu un document pendant sa production.");
@@ -117,13 +117,13 @@ internal static class MoteurEditions
     internal static async Task<LigneEdition?> LireAsync(SqlConnection cn, SqlTransaction? tx, int id, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT e.DMNED_ID_DMNED, ISNULL(e.DMNED_PHASE_TRAITEMENT, ''), ISNULL(e.DMNED_LIBELLE_DOCUMENT, ''), ISNULL(e.DMNED_CODE_MAQUETTE, ''),
-                   ISNULL(e.DMNED_TYPE_GENERATION, ''), ISNULL(e.DMNED_NUM_DOCUMENT_EDITION, ''), ISNULL(e.DMNED_NUM_DOCUMENT_FLUX, ''),
-                   ISNULL(e.DMNED_CODE_ENTITE_SOURCE, ''), ISNULL(e.DMNED_VALEUR_ID_SOURCE, ''), ISNULL(e.DMNED_DESIGNATION_DESTINATAIRE, ''),
-                   ISNULL(e.DMNED_BLOC_ADRESSE_DESTINATAIRE, ''), ISNULL(e.DMNED_REFERENCE_DESTINATAIRE, ''),
-                   (SELECT d.NumeroDemande FROM rcs.Demande AS d WHERE d.Id = e.DMNED_ID_DMND),
-                   ISNULL(e.DMNED_IMPRESSION, 0), ISNULL(e.DMNED_AFF_AVANT_IMPRESSION, 0), ISNULL(e.DMNED_LOT, ''), ISNULL(e.DMNED_CODE_PROCESSUS, '')
-            FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMNED = @id
+            SELECT e.Id, ISNULL(e.Etat, ''), ISNULL(e.LibelleDocument, ''), ISNULL(e.CodeMaquette, ''),
+                   ISNULL(e.TypeGeneration, ''), ISNULL(e.NumeroDocument, ''), ISNULL(e.NumeroDonnees, ''),
+                   ISNULL(e.EntiteSource, ''), ISNULL(e.ValeurSource, ''), ISNULL(e.NomDestinataire, ''),
+                   ISNULL(e.BlocAdresse, ''), ISNULL(e.ReferenceDestinataire, ''),
+                   (SELECT d.NumeroDemande FROM rcs.Demande AS d WHERE d.Id = e.IdDemande),
+                   ISNULL(e.EstImprimee, 0), ISNULL(e.EstAfficheeAvantImpression, 0), ISNULL(e.NomFile, ''), ISNULL(e.CodeProcessus, '')
+            FROM edi.Edition AS e WHERE e.Id = @id
             """, cn, tx);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);

@@ -173,29 +173,6 @@ internal static class Banc
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION (DMNED_ID_DMNED int IDENTITY(3970701, 1) NOT NULL PRIMARY KEY, DMNED_ID_DMND int NULL,
-                DMNED_PHASE_TRAITEMENT varchar(10) NULL, DMNED_LIBELLE_DOCUMENT varchar(255) NULL, DMNED_CODE_MAQUETTE varchar(40) NULL,
-                DMNED_TYPE_GENERATION varchar(32) NULL, DMNED_PARAMETRE_GENERATION varchar(max) NULL, DMNED_NUM_DOCUMENT_EDITION varchar(50) NULL,
-                DMNED_NUM_DOCUMENT_FLUX varchar(50) NULL, DMNED_CODE_ENTITE_SOURCE varchar(16) NULL, DMNED_VALEUR_ID_SOURCE varchar(40) NULL,
-                DMNED_DESIGNATION_DESTINATAIRE varchar(255) NULL, DMNED_BLOC_ADRESSE_DESTINATAIRE varchar(800) NULL,
-                DMNED_REFERENCE_DESTINATAIRE varchar(100) NULL, DMNED_IMPRESSION bit NULL, DMNED_AFF_AVANT_IMPRESSION bit NULL, DMNED_LOT varchar(255) NULL,
-                DMNED_CODE_PROCESSUS varchar(40) NULL, DMNED_TYPE_PAPIER varchar(50) NULL, DMNED_NUM_GROUPE varchar(40) NULL, DMNED_NUM_ORDRE_GROUPE int NULL,
-                DMNED_NOMBRE_EXEMPLAIRE smallint NULL, DMNED_IMPRIMANTE varchar(255) NULL, DMNED_ID_INFDS int NULL, DMNED_DATE_CREATION datetime NULL,
-                DMNED_UTILISATEUR varchar(50) NULL, DMNED_ENVOI_AU_COFFRE bit NULL, DMNED_ENVOI_PAR_MAIL bit NULL, DMNED_EMAIL_TYPE varchar(40) NULL,
-                DMNED_ADRESSE_MAIL_DESTINATAIRE varchar(max) NULL, DMNED_EMAIL_SUJET varchar(200) NULL, DMNED_EMAIL_CORPS varchar(4000) NULL,
-                DMNED_ID_EMAIL_ENVOYE int NULL, DMNED_MODE_ENVOI int NULL, DMNED_NOM_COFFRE_FORT varchar(255) NULL, DMNED_CODE_CFECP varchar(20) NULL,
-                DMNED_TRIBUNAL_DIGITAL_NATURE_DOC varchar(50) NULL, DMNED_TYPE_DOCUMENT varchar(10) NULL, DMNED_NUM_LRAR varchar(50) NULL,
-                DMNED_TYPE_DESTINATAIRE varchar(20) NULL, DMNED_MAIL_ENVOYE_VALIDATION bit NULL, DMNED_LIBELLE_SOURCE varchar(100) NULL,
-                DMNED_PARAMETRAGE_COPIE_CONFORME varchar(50) NULL, DMNED_ID_DMNED_REEDITEE int NULL, DMNED_INTERLOCUTEUR varchar(50) NULL, DMNED_ETAT_EMISSION varchar(5) NULL, DMNED_MEDIA varchar(10) NULL);
-            CREATE TABLE v2.INFO_DESTINATAIRE (INFDS_ID_INFDS int NOT NULL PRIMARY KEY, INFDS_ID_ADRBS int NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_EMAIL (DMEEE_ID_DMEEE int IDENTITY(3970801, 1) NOT NULL PRIMARY KEY, DMEEE_ID_DMNED int NULL,
-                DMEEE_TYPE varchar(40) NULL, DMEEE_SUJET varchar(200) NULL, DMEEE_CORPS varchar(4000) NULL, DMEEE_FROM varchar(200) NULL,
-                DMEEE_COPY_TO varchar(max) NULL, DMEEE_CORPS_HTML bit NOT NULL, DMEEE_TO varchar(max) NULL, DMEEE_DATE_CREATION datetime NOT NULL,
-                DMEEE_DATE_ENVOI datetime NULL, DMEEE_ERREUR varchar(1000) NULL, DMEEE_RETRY int NULL, DMEEE_DATE_RETRY datetime NULL,
-                DMEEE_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL, DMEEE_DATE_ANNULATION datetime NULL, DMEEE_AUTEUR_ANNULATION varchar(50) NULL);
-            CREATE TABLE v2.DEMANDE_EDITION_EMAIL_RETRY (DMEER_ID_DMEER int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMEER_ID_DMEEE int NOT NULL,
-                DMEER_DATE_ENVOI datetime NULL, DMEER_EMAIL varchar(128) NULL, DMEER_ERREUR varchar(max) NULL, DMEER_DATE_CREATION datetime NULL,
-                DMEER_IS_A_RENVOYER bit NOT NULL);
             -- Les affaires judiciaires et leurs decisions (les colonnes que la GED lit).
             -- La GED judiciaire de RIG v2 (VIDIGED_*), colonnes et nullites de RIG_DEV.
             CREATE TABLE v2.VIDIGED_PARAMETRAGE_COPIE_CONFORME (VGPRMCC_ID_VGPRMCC int IDENTITY(1, 1) NOT NULL PRIMARY KEY, VGPRMCC_VALEUR varchar(50) NOT NULL, VGPRMCC_LIBELLE varchar(100) NULL,
@@ -318,18 +295,18 @@ internal static class Banc
     private static async Task<int> EditionAsync(Bases b, string libelle, string phase, string? entite, int? source, string? document = null,
                                                 string? flux = null, string? maquette = "BANC_GED", DateTime? creee = null)
         => int.Parse(await Valeur(b.Greffe.Connexion, """
-            INSERT INTO v2.DEMANDE_EDITION (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
+            INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_CODE_MAQUETTE, DMNED_TYPE_GENERATION,
                 DMNED_NUM_DOCUMENT_EDITION, DMNED_NUM_DOCUMENT_FLUX, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, DMNED_DESIGNATION_DESTINATAIRE,
                 DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_IMPRESSION, DMNED_AFF_AVANT_IMPRESSION, DMNED_CODE_PROCESSUS, DMNED_TYPE_PAPIER, DMNED_NOMBRE_EXEMPLAIRE,
                 DMNED_ENVOI_AU_COFFRE, DMNED_ENVOI_PAR_MAIL, DMNED_DATE_CREATION, DMNED_UTILISATEUR)
-            OUTPUT INSERTED.DMNED_ID_DMNED
             VALUES (3970651, @p, @l, @m, 'FUSION_RIG', @doc, @f, @e, @s, 'Maître Jean MANDATAIRE', '1 rue du Banc|38000 GRENOBLE', 0, 0, 'EDIT_BANC', 'NORMAL', 1,
-                    0, 0, @c, 'banc.ged')
+                    0, 0, @c, 'banc.ged');
+            SELECT MAX(Id) FROM edi.Edition;
             """, ("@p", phase), ("@l", libelle), ("@m", maquette), ("@doc", document), ("@f", flux), ("@e", entite),
             ("@s", source?.ToString(CultureInfo.InvariantCulture)), ("@c", creee ?? DateTime.Now)), CultureInfo.InvariantCulture);
 
     private static Task<string> DocumentDe(Bases b, int edition)
-        => Valeur(b.Greffe.Connexion, "SELECT ISNULL(DMNED_NUM_DOCUMENT_EDITION, '') FROM v2.DEMANDE_EDITION WHERE DMNED_ID_DMNED = @id", ("@id", edition));
+        => Valeur(b.Greffe.Connexion, "SELECT ISNULL(DMNED_NUM_DOCUMENT_EDITION, '') FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @id", ("@id", edition));
 
     private static Task<byte[]?> ArchiveDe(Bases b, string numero)
         => Octets(b.Greffe.Connexion, "SELECT TOP (1) CONVERT(varbinary(max), GDRG_FICHIER) FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT = @n ORDER BY GDRG_ID_GED_RIG DESC",
@@ -355,7 +332,7 @@ internal static class Banc
         SELECT CONCAT((SELECT COUNT(*) FROM sed.DocumentGed), '/', (SELECT COUNT(*) FROM v2.GED_RIG), '/', (SELECT COUNT(*) FROM v2.VIDIGED_INDEX), '/',
                       (SELECT CHECKSUM_AGG(CHECKSUM(VGIDX_NATURE_DOC, VGIDX_ETAT)) FROM v2.VIDIGED_INDEX), '/',
                       (SELECT COUNT(*) FROM v2.VIDIGED_DJ), '/', (SELECT CHECKSUM_AGG(CHECKSUM(VGDDJ_GUID_DOCUMENT, VGDDJ_ID_DCJDC, VGDDJ_NUM_ORDRE)) FROM v2.VIDIGED_DJ), '/',
-                      (SELECT COUNT(*) FROM v2.VIDIGED_HISTO), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION), '/', (SELECT COUNT(*) FROM v2.DEMANDE_EDITION_EMAIL), '/',
+                      (SELECT COUNT(*) FROM v2.VIDIGED_HISTO), '/', (SELECT COUNT(*) FROM jeu.DemandeEditionV2), '/', (SELECT COUNT(*) FROM jeu.CourrielPrepareV2), '/',
                       (SELECT COUNT(*) FROM sed.ControleGed), '/', (SELECT COUNT(*) FROM soc.Journal))
         """);
 
@@ -694,10 +671,10 @@ internal static class Banc
                                      e.DMNED_DESIGNATION_DESTINATAIRE, '|', e.DMNED_ADRESSE_MAIL_DESTINATAIRE, '|', e.DMNED_EMAIL_SUJET, '|', e.DMNED_CODE_ENTITE_SOURCE, '|',
                                      e.DMNED_VALEUR_ID_SOURCE, '|', e.DMNED_EMAIL_TYPE, '|', m.DMEEE_TO, '|', m.DMEEE_SUJET, '|', m.DMEEE_CORPS, '|', m.DMEEE_TYPE, '|',
                                      m.DMEEE_COPY_TO), ' ; ') WITHIN GROUP (ORDER BY e.DMNED_ID_DMNED)
-            FROM v2.DEMANDE_EDITION AS e JOIN v2.DEMANDE_EDITION_EMAIL AS m ON m.DMEEE_ID_DMNED = e.DMNED_ID_DMNED WHERE e.DMNED_TYPE_GENERATION = 'EMISSION_SIMPLE'
+            FROM jeu.DemandeEditionV2 AS e JOIN jeu.CourrielPrepareV2 AS m ON m.DMEEE_ID_DMNED = e.DMNED_ID_DMNED WHERE e.DMNED_TYPE_GENERATION = 'EMISSION_SIMPLE'
             """);
         var copies = await Valeur(b.Greffe.Connexion, """
-            SELECT CONCAT(COUNT(DISTINCT e.DMNED_NUM_DOCUMENT_EDITION), '|', MIN(e.DMNED_NUM_DOCUMENT_EDITION)) FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_TYPE_GENERATION = 'EMISSION_SIMPLE'
+            SELECT CONCAT(COUNT(DISTINCT e.DMNED_NUM_DOCUMENT_EDITION), '|', MIN(e.DMNED_NUM_DOCUMENT_EDITION)) FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_TYPE_GENERATION = 'EMISSION_SIMPLE'
             """);
         var numeroCopie = copies.Split('|') is [_, var n] ? n : "";
         var archiveCopie = numeroCopie.Length > 0 ? await ArchiveDe(b, numeroCopie) : null;
@@ -712,7 +689,7 @@ internal static class Banc
         var demandeDiffusion = await Valeur(b.Greffe.Connexion, """
             SELECT STRING_AGG(CONCAT(d.Etat, '|', d.Nom, '|', d.NumeroIndicatif, '|', d.Numeros, '|', s.Nature, ':', s.Valeur, '|',
                 n.Editions), ' ; ') FROM rcs.DemandeLiee AS d LEFT JOIN jeu.DemandeObjet AS s ON s.IdDemande = d.Id
-            CROSS APPLY (SELECT COUNT(*) AS Editions FROM v2.DEMANDE_EDITION AS e WHERE e.DMNED_ID_DMND = d.Id) AS n
+            CROSS APPLY (SELECT COUNT(*) AS Editions FROM jeu.DemandeEditionV2 AS e WHERE e.DMNED_ID_DMND = d.Id) AS n
             WHERE d.CodeFonction = 'GEDJUD_EDITION'
             """);
         exiger(demandeDiffusion == $"V||||:|0 ; V|BANC GED|{NumeroPc}|{NumeroPc}|Procedure:{Pc}|2",

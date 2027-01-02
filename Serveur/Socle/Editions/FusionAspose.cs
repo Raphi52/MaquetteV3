@@ -82,9 +82,9 @@ public static class FusionAspose
     public static async Task<DocumentEdition?> DocumentAsync(SqlConnection cn, int idEdition, CancellationToken ct)
     {
         var e = await FluxModelesHtml.LigneAsync(cn, """
-            SELECT ISNULL(de.DMNED_CODE_MAQUETTE, '') AS Maquette, ISNULL(de.DMNED_LIBELLE_DOCUMENT, '') AS Libelle, g.GDRG_FICHIER AS Flux
-            FROM v2.DEMANDE_EDITION AS de JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = de.DMNED_NUM_DOCUMENT_FLUX
-            WHERE de.DMNED_ID_DMNED = @id AND de.DMNED_TYPE_GENERATION = @t AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL
+            SELECT ISNULL(de.CodeMaquette, '') AS Maquette, ISNULL(de.LibelleDocument, '') AS Libelle, g.GDRG_FICHIER AS Flux
+            FROM edi.Edition AS de JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = de.NumeroDonnees
+            WHERE de.Id = @id AND de.TypeGeneration = @t AND de.NumeroDocument IS NULL
             """, ct, ("@id", idEdition), ("@t", TypeGeneration));
         if (e?["Flux"] is not byte[] fichier || Flux(fichier) is not { } xml) return null;
         var code = ((string)e["Maquette"]!).Trim();
@@ -103,11 +103,11 @@ public static class FusionAspose
         if (ids.Count == 0) return fabricables;
         var marques = ids.Select((_, i) => $"@e{i}").ToArray();
         await using var cmd = new SqlCommand($"""
-            SELECT de.DMNED_ID_DMNED FROM v2.DEMANDE_EDITION AS de
-            JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = de.DMNED_NUM_DOCUMENT_FLUX
-            JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.DMNED_CODE_MAQUETTE
+            SELECT de.Id FROM edi.Edition AS de
+            JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = de.NumeroDonnees
+            JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.CodeMaquette
             JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
-            WHERE de.DMNED_ID_DMNED IN ({string.Join(", ", marques)}) AND de.DMNED_NUM_DOCUMENT_EDITION IS NULL AND de.DMNED_TYPE_GENERATION = @t
+            WHERE de.Id IN ({string.Join(", ", marques)}) AND de.NumeroDocument IS NULL AND de.TypeGeneration = @t
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);

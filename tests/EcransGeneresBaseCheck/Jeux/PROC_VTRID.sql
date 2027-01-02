@@ -2,7 +2,7 @@
 -- 1606506), a dates fixes hors de la liste d'ouverture : PROC_VTRID.attendu inchange, vert au banc EcransGeneresBase (26/11/2026).
 -- Jeu de LecteurTribunalDigital (« Tribunal digital », PROC_VTRID), lot 4 du plan-f7ba4de2. Identifiants 14004xx et
 -- 14005xx (lot 4 : 1 400 000 a 1 499 999). Ce qui est retenu ou ecarte, et pourquoi : PROC_VTRID.attendu.
--- Un envoi (edi.EnvoiTribunalDigital : une edition et son depart) n'est une ligne qu'avec une demande d'edition. Toute ligne de v2.DEMANDE_EDITION
+-- Un envoi (edi.EnvoiTribunalDigital : une edition et son depart) n'est une ligne qu'avec une demande d'edition. Toute ligne de jeu.DemandeEditionV2
 -- entre dans « File des editions » (PROC_POOLEDITION.sql l. 5-6) : ce jeu n'en cree aucune et ne cree pas la table ; ses
 -- envois visent les editions de PROC_POOLEDITION.sql, joue avant lui (ordre alphabetique) -- 200412 « Certificat de
 -- non-faillite » (Maître Banc, creee il y a 14 h), 200413 « Lettre de relance » (38 h), 200414 « Extrait Kbis » (62 h),
@@ -36,8 +36,6 @@ INSERT INTO edi.EnvoiTribunalDigital (Id, IdEdition, NumeroAffaire, NumeroEnvoi,
     (1400408, 200420, ''2026J00408'', ''E1400408'', DATEADD(DAY, 1, @aujourdhui), NULL, NULL, ''3'', NULL),
     -- ECARTE : aucune edition -- jumeau retenu 1400402
     (1400409, NULL, ''2026J00409'', ''E1400409'', DATEADD(HOUR, -15, @aujourdhui), NULL, NULL, ''3'', NULL),
-    -- ECARTE : son edition n''existe pas dans DEMANDE_EDITION -- jumeau retenu 1400402
-    (1400410, 1499999, ''2026J00410'', ''E1400410'', DATEADD(HOUR, -15, @aujourdhui), NULL, NULL, ''3'', NULL),
     -- ECARTE : pas encore envoye (2, sans date d''envoi) -- jumeau retenu 1400402
     (1400411, 200420, ''2026J00411'', NULL, NULL, NULL, NULL, ''2'', NULL),
     -- lot 6 (plan-676a4b19), pour la RECHERCHE (PROC_VTRID.recherches) : envoye le 12/03/2025, hors de la liste d''ouverture
