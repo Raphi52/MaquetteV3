@@ -1,0 +1,5 @@
+# « Rejets Serpent » (données : PROC_RSERP.sql) : les rejets à traiter, le compte rendu le plus récent en tête, puis le dernier rangé. Écarté : 1107002, déjà traité.
+DEBITEUR 1 · inscription 2022C910001 | 07 - RUBRIQUE OBLIGATOIRE ABSENTE · rubrique PS IQ · SIREN 511 020 201 · compte rendu du {J-2} · envoi n° 412 du {J-3} | Inscription identifiée | AFaire | []
+DEBITEUR 2 | 31 - DOSSIER REFUSÉ · rubrique AA · SIREN 511 020 202 · compte rendu du {J-4} · envoi n° 410 du {J-5} | Inscription non identifiée | AFaire | []
+DEBITEUR 1 | 12 - CODE POSTAL ERRONÉ · rubrique AA BM · SIREN 511 020 201 · compte rendu du {J-4} · envoi n° 410 du {J-5} | Inscription non identifiée | AFaire | []
+DEBITEUR 9 | 99 - DOSSIER INCONNU · SIREN 511 020 209 · compte rendu du {J-6} | Inscription non identifiée | AFaire | []

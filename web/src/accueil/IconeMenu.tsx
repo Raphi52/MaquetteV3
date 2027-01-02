@@ -336,6 +336,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_XINS: 'crayon-ligne',
   PROC_XXINS: 'interdit',
   PROC_TRA_INS: 'echange',
+  PROC_RSERP: 'retour',
   PROC_RENTP: 'billet',
   PROC_CREANREP: 'fiche-contact',
   PROC_BATEAU: 'ancre',

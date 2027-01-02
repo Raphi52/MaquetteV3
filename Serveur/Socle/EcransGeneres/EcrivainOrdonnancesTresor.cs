@@ -443,7 +443,7 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
     internal static async Task<string?> SupprimerOrdonnanceAsync(GesteEnCours geste, Ordonnance o, string numPc, CancellationToken ct, string motif = "Annulation demande TPG")
     {
         await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", o.Instance, ct);
-        await geste.EcrireAsync("DELETE FROM pcol.Partie WHERE IdInstance = @i", ct, new SqlParameter("@i", o.Instance));
+        await geste.EcrireSansRenvoiAsync(DemandesRcs.AffaireEffacee, "DELETE FROM pcol.Partie WHERE IdInstance = @i", ct, new SqlParameter("@i", o.Instance));
         await DemandesRcs.SupprimerInstanceAsync(geste, o.Instance, ct);
 
         // 3 - Libération des numéros (:1218-1270), dans l'année du rôle (« Left(strRoleComplet, 4) »).

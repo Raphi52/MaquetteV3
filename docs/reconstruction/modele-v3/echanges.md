@@ -98,7 +98,8 @@ Règles d'import : `Serveur/Import/ReglesInscriptionsRecues.cs`. Jeux d'essai : 
 | `EDI_IM_TARIF`, `EDI_IM_MOTIF_REJET`, `EDI_IS_MOTIF_REJET` | `edi.TarifInscription`, `edi.MotifRejetInscription`, `edi.MotifRejetSurveillance` |
 | `EDI_IS_LOT`, `EDI_IS_DEBITEUR` | `edi.LotSurveillance`, `edi.DebiteurSurveille` |
 | `EDI_IS_CATALOGUE` | `edi.EquivalenceCode`, partenaire `Surveillances` |
-| `DEBITEUR_TRANSCOD_NUMDEB` | `edi.SocieteSurveillee` |
+| `DEBITEUR_TRANSCOD_NUMDEB` | `edi.SocieteSurveillee` ; `edi.DebiteurExperian` dit quel débiteur d'inscription porte quel numéro (EDI-228) |
+| `REJET_SERPENT` | `edi.RejetExperian` (EDI-228) |
 | `EXPERIAN_HISTO_CENTRALISATION` | `edi.EvenementTransmis` |
 
 1. **Le numéro d'une société surveillée est celui que les partenaires connaissent** : il ne change jamais. L'entreprise disparue laisse son numéro, sans lien : il ne se redonne pas.

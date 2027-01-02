@@ -154,6 +154,7 @@ Le code entre guillemets inversés est celui de la procédure de RIG V2 : c'est 
 | États et registres | Bateaux et navires | leur fiche, leurs copropriétaires, leur état | `PROC_BATEAU` | dans la V3 |
 | États et registres | Renouveler le privilège du Trésor | les inscriptions d'un débiteur | `PROC_RENTP` | dans la V3 |
 | États et registres | Transférer des inscriptions | d'un débiteur à un autre | `PROC_TRA_INS` | dans la V3 |
+| États et registres | Rejets Serpent | ce qu'Experian a refusé | `PROC_RSERP` | dans la V3 |
 | États et registres | Supprimer une inscription | saisie par erreur | `PROC_XXINS` | dans la V3 |
 | Suivis | Notifications | échanges entre greffes | `PROC_VNOTIF` | dans la V3 |
 | Suivis | Demandes FNIG | alimenter le fichier des interdits | `PROC_FNIG` | dans la V3 |

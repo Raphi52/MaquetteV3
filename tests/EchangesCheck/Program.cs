@@ -66,9 +66,12 @@ if (args is ["--office"]) { await BancDemat.OfficeAsync(racine, Exiger); return 
 // « --recus-fabriques » : les mêmes sur des fichiers fabriqués, toujours joués.
 if (args is ["--recus-fabriques"]) { await BancDemat.RecusFabriquesAsync(racine, Exiger); return Fin(); }
 if (args is ["--inscriptions-recues"]) { await BancDemat.InscriptionsRecuesAsync(racine, Exiger); return Fin(); }
+if (args is ["--envoi-experian", ..]) { await BancDemat.EnvoiExperianAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 240); return Fin(); }   // lot 28 du plan-30d57fd7 (EnvoiExperian.cs)
 if (args is ["--reponse-surveillances", ..]) { await BancDemat.ReponseSurveillancesAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 120); return Fin(); }   // lot 17 du plan-30d57fd7
 // « --observatoire » : les chiffres mensuels du Conseil national des greffes contre RIG v2, six mois de 3801 et deux de Lyon et Saint-Étienne ; « --observatoire-temoin » : RIG v2 seul, base éteinte (lot 17, ObservatoireActivite.cs).
 if (args is ["--observatoire" or "--observatoire-temoin"]) { await BancDemat.ObservatoireAsync(racine, sourcesV2, Exiger, args[0] == "--observatoire-temoin"); return Fin(); }
+// « --renvoi » : chaque écriture du serveur sur ces tables est dans la liste, avec la règle de RIG v2 ; sans base (lot 29, RenvoiRegistre.cs).
+if (args is ["--renvoi"]) { BancDemat.Renvoi(racine, Exiger); return Fin(); }
 // « --interjct [extraction] [n] » : l'activité judiciaire envoyée à l'interconnexion des juridictions, n vrais cas de chaque extraction contre RIG v2 (lot 18, InterJuridictions.cs).
 if (args is ["--interjct", ..]) { await BancDemat.InterJuridictionsAsync(racine, sourcesV2, Exiger, args.ElementAtOrDefault(1), int.Parse(args.ElementAtOrDefault(2) ?? "60")); return Fin(); }
 // « --maritime » : les hypothèques maritimes au portail des sûretés mobilières, contre le code de RIG v2 et une doublure ; les envois gardés avec RIGV3_FORMALITES_REFERENCE=RIG_DEV (lot 19 du plan-30d57fd7, HypothequesMaritimes.cs).
@@ -97,6 +100,7 @@ if (!synthetique && args.Length == 0) await BancDemat.FormalitesAsync(racine, so
 // Le reste du lot 15, avec ses seuls jeux fabriqués tant que RIGV3_FORMALITES_REFERENCE n'est pas posé : une commande chacun pour les vrais cas.
 if (!synthetique && args.Length == 0)
 {
+    BancDemat.Renvoi(racine, Exiger);
     await BancDemat.ConnecteurAsync(racine, Exiger);
     await BancDemat.CoffreAsync(racine, sourcesV2, Exiger);
     await BancDemat.ReponsesAsync(racine, Exiger, 20);

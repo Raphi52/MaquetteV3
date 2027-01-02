@@ -292,9 +292,7 @@ internal sealed class EcrivainMentionsEnMarge : IEcrivainEcran
         foreach (var apporte in actes) await EcrivainInscriptionsEndettement.EcrireActeAsync(geste, d.IdInscription, apporte, ct, idFormalite);
         // L'inscription enregistree avec sa mention (Inscription.Sauve, PROC_MMA.cs:139) : sa date de mise a jour du jour (Inscription.cs:1748-1749) et,
         // pour une mention NJD, sa nouvelle date de peremption (7 bis).
-        await geste.EcrireAsync($"UPDATE rcs.Surete SET ModifieeLe = @jour{(peremption is null ? "" : ", DatePeremption = @peremption")} WHERE Id = @i", ct,
-            new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@peremption", (object?)peremption?.Nouvelle ?? DBNull.Value),
-            new SqlParameter("@i", d.IdInscription));
+        await SuretesRcs.ToucherAsync(geste, d.IdInscription, ct, peremption: peremption?.Nouvelle, datee: peremption is not null);
         await EtatMaritimeV2.ModifieeAsync(geste, mentionnee, ct);
         // La reponse a une reclamation ou a une attente : la date de reception sur le dernier detail, les motifs survenus.
         if (reception is { } recue && evenement is { } evenementRecu) await ReclamationRefusV2.ReceptionAsync(geste, evenementRecu, recue, true, ct);

@@ -99,7 +99,7 @@ internal sealed class EcrivainPreparationAudience : IEcrivainEcran
             var tries = Trier(a, appels, renumeroter);
             Numeroter(a, tries);
             foreach (var x in tries.Where(x => x.NouveauNumero != x.Numero))
-                await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET NumeroAppel = @n WHERE Id = @id", ct,
+                await geste.EcrireSansRenvoiAsync("OPE_EDIT_PLUMITIF.cs:324 : l'audience est enregistrée avec ses appels, pas leurs affaires", "UPDATE pcol.AppelAffaire SET NumeroAppel = @n WHERE Id = @id", ct,
                     new SqlParameter("@n", x.NouveauNumero), new SqlParameter("@id", x.Id));
             await geste.EcrireAsync("UPDATE pcol.Audience SET ANumerosAppelAttribues = 1 WHERE Id = @id", ct, new SqlParameter("@id", a.Id));
             total += tries.Count;

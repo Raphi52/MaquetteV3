@@ -42,9 +42,12 @@
     <Compile Include="InpiInscriptions.cs" />
     <Compile Include="InscriptionsRecues.cs" />
     <Compile Include="ReponseSurveillances.cs" />
+    <Compile Include="EnvoiExperian.cs" />
     <Compile Include="ObservatoireActivite.cs" />
     <Compile Include="InterJuridictions.cs" />
     <Compile Include="InterJuridictionsSoir.cs" />
+    <Compile Include="InterJuridictionsRenvoi.cs" />
+    <Compile Include="RenvoiRegistre.cs" />
     <Compile Include="ArchivageDepotsRecus.cs" />
     <Compile Include="ChiffresClesRecus.cs" />
     <Compile Include="RecusFabriques.cs" />

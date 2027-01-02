@@ -16,8 +16,8 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   2. EXTRAIRE : le dernier Kbis valide jamais transmis devient un flux (EdiKbisXmlEdiSortant) ; un non-inscrit dont une procedure a change aussi (EdiKbisXmlNiEdiSortant, KbisNonInscrit.cs).
 //   3. CONSTRUIRE : par paquets de 998, un zip au nom Extelia : une piece par Kbis et la demande de centralisation qui les nomme (EdiKbisXmlDemande).
 //
-// CE QUI REMPLACE LE DECLENCHEUR : dans RIG v2, T_PROCEDURE_COLLECTIVE_TOP_EXPERIAN remet PRCLL_TOP_CENTRA_INFOG a 0 a chaque modification. La base V3 n'a pas de declencheur : une procedure
-// modifiee apres son dernier envoi (PRCLL_DATE_MAJ, que chaque ecran de procedure pose) est a renvoyer.
+// CE QUI REMPLACE LE DECLENCHEUR : dans RIG v2, T_PROCEDURE_COLLECTIVE_TOP_EXPERIAN remet PRCLL_TOP_CENTRA_INFOG a 0 a chaque modification. La base V3 n'a pas de declencheur : la porte
+// d'ecriture des ecrans le fait (EcransGeneres/RemiseAEnvoyer.cs).
 // L'ECART avec le Kbis precedent (KBIS_XML_DIFF), que RIG v2 garde pour son registre des corrections internes, se calcule a l'edition du registre (KbisEcarts.cs, FluxCorrectionsInternes.cs).
 // ============================================================
 public static partial class TransmissionsInfogreffe
@@ -32,7 +32,7 @@ public static partial class TransmissionsInfogreffe
     private const string NonInscritsAEnvoyer = """
         SELECT DISTINCT n.Id FROM pcol.ProcedureCollective AS p
             JOIN rcs.NonInscrit AS n ON n.IdDossier = p.IdDossier OR n.IdDossier IN (SELECT a.IdDossier FROM pcol.DebiteurEtendu AS a WHERE a.IdProcedure = p.Id)
-        WHERE p.EstEnvoyeeInfogreffe = 0 OR p.ModifieeLe > p.EnvoyeeInfogreffeLe ORDER BY n.Id
+        WHERE p.EstEnvoyeeInfogreffe = 0 ORDER BY n.Id
         """;
 
     private static bool EstUnKbis(string codeEdi) => codeEdi is CodeKbis or CodeNonInscrits;

@@ -15,7 +15,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 // validés (« V ») d'un greffe font un fichier : par lot, une entête 0601 et un pied 0698 ; par surveillance, une entête 0602, cinq lignes 0642 et un pied 0697, de 80 caractères au moins. Le lot passe
 // « émis » (« E ») et sa date de clôture s'écrit. Un lot en erreur reste validé, son flux le dit, et les autres partent.
 //
-// CE QUI RESTE À EDI SERPENT : chez RIG v2 ces lignes sont ensuite insérées dans la transmission « Serpent » du greffe (lignes 0100 à 0199), avec ses nantissements. La V3 prépare la réponse, pas cette enveloppe.
+// LE FICHIER COMPLET, avec les nantissements et l'enveloppe (lignes 0100 à 0199), est celui d'EnvoiExperian.cs, qui reprend ces lignes. Un lot parti par l'un ne repart pas par l'autre.
 //
 // ANNULER UNE TRANSMISSION : RIG v2 ne le propose pas à l'agent, seulement à l'administrateur des échanges (EdiOld\EXE\AdminAmiEdi\ctlAmiEdiLogTransmission.vb). Et le geste n'y a pas d'effet : il cherche les
 // lots par ISLOT_ID_TRANSMISSION_DEPART, vide sur les 6 691 lots de Grenoble. Non repris.
@@ -38,12 +38,7 @@ public static class ReponseSurveillances
     /// </summary>
     public static async Task<(string? Nom, IReadOnlyList<string> Erreurs)> EmettreAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, string? dossier, Func<DateTime> maintenant, CancellationToken ct)
     {
-        var (lots, erreurs) = (new List<(int Id, string Numero, string Client, string Arrivee, string Nom)>(), new List<string>());
-        await using (var r = await LectureV2.LireAsync(baseGreffe, null, """
-            SELECT Id, NumeroEdi, CodeClient, CONVERT(varchar(10), RecuLe, 112) AS Arrivee, NomClient FROM edi.LotSurveillance WHERE Etat = 'V'
-            ORDER BY NumeroEdi, Id
-            """, ct))
-            while (await r.ReadAsync(ct)) lots.Add(((int)r[0], T(r, "NumeroEdi"), T(r, "CodeClient"), T(r, "Arrivee"), T(r, "NomClient")));
+        var (lots, erreurs) = (await LotsAsync(baseGreffe, ct), new List<string>());
         if (lots.Count == 0) return (null, erreurs);
 
         var le = maintenant();
@@ -80,25 +75,46 @@ public static class ReponseSurveillances
             }
             await tx.CommitAsync(ct);
         }
-        // EdiIsCloturerLot.sql.
-        await using var clore = new SqlCommand("UPDATE edi.LotSurveillance SET Etat = 'E', ClosLe = @le WHERE Etat = 'V' AND Id IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@lots, ','))", baseGreffe);
-        clore.Parameters.Add(new SqlParameter("@le", System.Data.SqlDbType.DateTime) { Value = le });
-        clore.Parameters.AddWithValue("@lots", string.Join(',', aClore));
-        if (aClore.Count > 0) await clore.ExecuteNonQueryAsync(ct);
+        await CloreAsync(baseGreffe, aClore, le, ct);
         return (nom, erreurs);
     }
 
-    private static async Task<bool> DejaPartiAsync(SqlConnection commune, SqlTransaction tx, string greffe, int lot, CancellationToken ct)
+    /// <summary>Les lots validés, dans l'ordre où ils partent (EdiIsSelectionLot.sql).</summary>
+    internal static async Task<List<(int Id, string Numero, string Client, string Arrivee, string Nom)>> LotsAsync(SqlConnection baseGreffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM edi.FluxSortant WITH (UPDLOCK, HOLDLOCK) WHERE CodeEdi = @edi AND CodeGreffe = @g AND RigId = @lot AND IdFichier IS NOT NULL", commune, tx);
+        var lots = new List<(int, string, string, string, string)>();
+        await using var r = await LectureV2.LireAsync(baseGreffe, null, """
+            SELECT Id, NumeroEdi, CodeClient, CONVERT(varchar(10), RecuLe, 112) AS Arrivee, NomClient FROM edi.LotSurveillance WHERE Etat = 'V'
+            ORDER BY NumeroEdi, Id
+            """, ct);
+        while (await r.ReadAsync(ct)) lots.Add(((int)r[0], T(r, "NumeroEdi"), T(r, "CodeClient"), T(r, "Arrivee"), T(r, "NomClient")));
+        return lots;
+    }
+
+    /// <summary>EdiIsCloturerLot.sql.</summary>
+    internal static async Task CloreAsync(SqlConnection baseGreffe, List<int> aClore, DateTime le, CancellationToken ct)
+    {
+        if (aClore.Count == 0) return;
+        await using var clore = new SqlCommand("UPDATE edi.LotSurveillance SET Etat = 'E', ClosLe = @le WHERE Etat = 'V' AND Id IN (SELECT CONVERT(int, value) FROM STRING_SPLIT(@lots, ','))", baseGreffe);
+        clore.Parameters.Add(new SqlParameter("@le", System.Data.SqlDbType.DateTime) { Value = le });
+        clore.Parameters.AddWithValue("@lots", string.Join(',', aClore));
+        await clore.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>Le lot est-il déjà dans un fichier, seul (INS_S) ou dans l'envoi du soir à Experian (SERPENT) ?</summary>
+    internal static async Task<bool> DejaPartiAsync(SqlConnection commune, SqlTransaction tx, string greffe, int lot, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM edi.FluxSortant WITH (UPDLOCK, HOLDLOCK) WHERE ((CodeEdi = @edi AND RigId = @lot) OR (CodeEdi = @serpent AND RigId = @lotserpent)) AND CodeGreffe = @g AND IdFichier IS NOT NULL", commune, tx);
         cmd.Parameters.AddWithValue("@edi", Code);
         cmd.Parameters.AddWithValue("@g", greffe);
         cmd.Parameters.AddWithValue("@lot", lot);
+        cmd.Parameters.AddWithValue("@serpent", EnvoiExperian.Code);
+        cmd.Parameters.AddWithValue("@lotserpent", EnvoiExperian.IdFluxDuLot(lot));
         return await cmd.ExecuteScalarAsync(ct) is not null;
     }
 
     /// <summary>EdiIsSelectionDebiteur.sql et GenererFichier. Une surveillance rejetée n'a pas d'adresse retenue : on renvoie l'adresse reçue.</summary>
-    private static async Task<(List<string> Lignes, string? Erreur)> LignesAsync(SqlConnection baseGreffe, string greffe, (int Id, string Numero, string Client, string Arrivee, string Nom) lot, DateTime le, CancellationToken ct)
+    internal static async Task<(List<string> Lignes, string? Erreur)> LignesAsync(SqlConnection baseGreffe, string greffe, (int Id, string Numero, string Client, string Arrivee, string Nom) lot, DateTime le, CancellationToken ct)
     {
         var (lignes, dossiers, sansAdresse) = (new List<string>(), 0, new List<string>());
         void L(string ligne) => lignes.Add(ligne.PadRight(80));

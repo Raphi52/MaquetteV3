@@ -153,6 +153,7 @@ internal static partial class BancInfogreffe
                 ("@x", ComposeurKbisXml.TexteDeBase(ComposeurKbisXml.Composer((await DossierKbis.LireAsync(bg, d, default))!, listes, Greffe, new ReglagesKbis()))));
         // Le 22/12 : dix demandes validees. Quatre dossiers changent, un cinquieme n'a plus de numero de gestion (le schema le refuse), cinq sont inchanges ; une demande non validee ou
         // une commande de documents ne refait pas le Kbis de son dossier, meme change.
+        // Une procedure changee est remise a envoyer par la porte d'ecriture (RemiseAEnvoyer.cs ; prouve par le vrai geste dans « --interjct SOIR »).
         var (changes, casse) = (dossiers.Take(4).ToList(), dossiers[4]);
         await ClientsAsync(bg);
         await Sql(bg, $"""
@@ -164,7 +165,7 @@ internal static partial class BancInfogreffe
             UPDATE rcs.Dossier SET NumeroGestion = '' WHERE Id = {casse};
             UPDATE pcol.ProcedureCollective SET EstEnvoyeeInfogreffe = 1, EnvoyeeInfogreffeLe = '20261221', ModifieeLe = '20261220';
             UPDATE pcol.ProcedureCollective SET EstEnvoyeeInfogreffe = 0 WHERE IdDossier = -{nonInscrits[0]};
-            UPDATE pcol.ProcedureCollective SET ModifieeLe = '20261222', MotifCloture = 'CIA', DateCloture = '20261223' WHERE IdDossier = -{nonInscrits[1]};
+            UPDATE pcol.ProcedureCollective SET EstEnvoyeeInfogreffe = 0, ModifieeLe = '20261222', MotifCloture = 'CIA', DateCloture = '20261223' WHERE IdDossier = -{nonInscrits[1]};
             """);
         var (depose, retours) = (Path.Combine(sortie, "kbis-sortie"), Path.Combine(sortie, "kbis-retours"));
         Directory.CreateDirectory(retours);
@@ -220,7 +221,7 @@ internal static partial class BancInfogreffe
         var demain = await Dues(service);
         await Soir(service);
         var extraits = (await Lignes(cn, $"SELECT Flux FROM edi.FluxSortant WHERE CodeEdi = '{TransmissionsInfogreffe.CodeNonInscrits}' AND RigId = {nonInscrits[1]} ORDER BY Id")).Select(l => Encoding.UTF8.GetString((byte[])l[0]!).Contains(">J381<")).ToList();
-        Exiger(marques == "1:22/12 1:21/12 1:21/12" && demain.Contains(envoiNi) && extraits is [false, true] && await Scalaire(cn, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE RigId = {nonInscrits[2]}") is 0 && await Dues(service) == "",
+        Exiger(marques == "1:22/12 0:21/12 1:21/12" && demain.Contains(envoiNi) && extraits is [false, true] && await Scalaire(cn, $"SELECT COUNT(*) FROM edi.FluxSortant WHERE RigId = {nonInscrits[2]}") is 0 && await Dues(service) == "",
             $"non-inscrits : une clôture datée du lendemain n'est pas dite la veille, l'extrait repart le jour venu avec elle ; un inchangé ne part jamais ({marques})");
 
         // La doublure repond aux quatre Kbis : un refus bloquant, un avertissement, deux acceptes.

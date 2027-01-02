@@ -387,7 +387,8 @@ Lot 28 du plan-ed72ac5b, 25/12/2026. Migration `RCS-013`, import `Serveur/Import
 | 36 040 domiciles élus n'ont ni texte ni adresse | Non repris : rien à dire |
 | L'état d'archivage du bordereau vaut 0 sur 181 921 formalités, 1, 2 ou 6 sur le reste | Repris (`EtatArchivage`) : le rangement des bordereaux reçus, arrivé avec le lot 6 du plan-30d57fd7, le lit |
 | `AVOIR_INSCRIPTION` : « cette table n'est plus utilisée » (RIG v2, `Inscription.cs:1662`) | Archivée |
-| Le nom du conjoint d'un débiteur (lots reçus), les dates de lot, l'état de transmission | Non repris : aucun lecteur |
+| Le nom du conjoint d'un débiteur (lots reçus), les dates de lot | Non repris : aucun lecteur |
+| L'état de transmission à Experian (`INEDT_ETAT_TRANSMISSION`) | Repris dans `rcs.EnvoiExperian` (EDI-228, lot 28 du plan-30d57fd7) : l'envoi du soir le lit ; tout geste d'inscription y pose « à transmettre » (`SuretesRcs.AEnvoyerAsync`) |
 
 ### Un défaut de l'import, trouvé par l'état d'endettement
 

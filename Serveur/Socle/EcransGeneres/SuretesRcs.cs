@@ -52,7 +52,7 @@ internal static class SuretesRcs
     /// <summary>Ce qui part avec une inscription supprimée, dans l'ordre où cela s'efface (les lignes qui en visent d'autres d'abord) : la table, et ses lignes pour l'inscription « @i ».</summary>
     internal static readonly (string Table, string Lignes)[] Dependances =
     [
-        (EtatMaritimeV2.Table, "IdSurete = @i"),
+        (EtatMaritimeV2.Table, "IdSurete = @i"), (Experian, "IdSurete = @i"), ("edi.DebiteurExperian", "IdPartieSurete IN (SELECT Id FROM rcs.PartieSurete WHERE IdSurete = @i)"),
         ("rcs.CommandeEtatSurete", "IdSurete = @i OR IdPartieSurete IN (SELECT Id FROM rcs.PartieSurete WHERE IdSurete = @i)"),
         ("rcs.ActeSurete", "IdSurete = @i OR IdFormalite IN (SELECT Id FROM rcs.FormaliteSurete WHERE IdSurete = @i)"),
         ("rcs.PartsNanties", "IdBienGreve IN (SELECT Id FROM rcs.BienGreve WHERE IdSurete = @i)"),
@@ -81,10 +81,24 @@ internal static class SuretesRcs
         await geste.EcrireAsync("DELETE FROM rcs.Surete WHERE Id = @i", ct, Id());
     }
 
-    /// <summary>L'inscription a changé aujourd'hui.</summary>
-    internal static Task ToucherAsync(GesteEnCours geste, int idSurete, CancellationToken ct, bool nonRenouvelable = false)
-        => geste.EcrireAsync($"UPDATE rcs.Surete SET {(nonRenouvelable ? "EstRenouvelable = 0, " : "")}ModifieeLe = @jour WHERE Id = @i", ct, new SqlParameter("@jour", geste.Maintenant.Date),
-            new SqlParameter("@i", idSurete));
+    /// <summary>Où en est l'envoi de l'inscription à Experian (EDI-228).</summary>
+    internal const string Experian = "rcs.EnvoiExperian";
+
+    /// <summary>L'inscription a changé aujourd'hui : elle repart chez Experian ce soir. <paramref name="peremption"/> : sa nouvelle date de péremption ; <paramref name="datee"/> : elle change, même pour aucune.</summary>
+    internal static async Task ToucherAsync(GesteEnCours geste, int idSurete, CancellationToken ct, bool nonRenouvelable = false, DateTime? peremption = null, bool datee = false)
+    {
+        await geste.EcrireAsync($"UPDATE rcs.Surete SET {(nonRenouvelable ? "EstRenouvelable = 0, " : "")}{(datee ? "DatePeremption = @p, " : "")}ModifieeLe = @jour WHERE Id = @i", ct,
+            new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@p", System.Data.SqlDbType.Date) { Value = (object?)peremption ?? DBNull.Value }, new SqlParameter("@i", idSurete));
+        await AEnvoyerAsync(geste, idSurete, ct);
+    }
+
+    /// <summary>L'inscription part à Experian au prochain envoi (EnvoiExperian.cs), comme le déclencheur T_INSCRIPTION_MAJ_ETAT_TRANSMISSION de RIG v2 le veut d'une inscription neuve ou changée, même déjà
+    /// close. « N » (jamais transmise) le reste.</summary>
+    internal static Task AEnvoyerAsync(GesteEnCours geste, int idSurete, CancellationToken ct)
+        => geste.EcrireAsync($"""
+            UPDATE {Experian} SET Etat = N'M', ChangeLe = @le WHERE IdSurete = @i AND Etat <> N'N';
+            INSERT INTO {Experian} (IdSurete, Etat, ChangeLe) SELECT @i, N'M', @le WHERE NOT EXISTS (SELECT 1 FROM {Experian} WHERE IdSurete = @i);
+            """, ct, new SqlParameter("@le", geste.Maintenant), new SqlParameter("@i", idSurete));
 
     /// <summary>Le rang d'une ligne neuve : le plus haut, plus un.</summary>
     internal static async Task<int> SuivantAsync(GesteEnCours geste, string table, string filtre, int id, CancellationToken ct)
