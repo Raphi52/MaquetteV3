@@ -249,7 +249,7 @@ internal sealed class SegmentsExperian
         }
         var principal = lus.FirstOrDefault() ?? Ligne.Aucune;
         (s["G6"], s["DI"], s["U1"]) = (principal["CategorieBien"], principal["DesignationContrat"], Montant(principal["PrixTotal"]));
-        s["U0"] = string.Join("; ", new[] { ("du materiel", "PrixMateriel"), ("des marchandises", "PrixMarchandise"), ("des elements incorporels", "PrixElementIncorporel") }
+        s["U0"] = string.Join("; ", new[] { ("du materiel", "PrixMateriel"), ("des marchandises", "PrixMarchandise"), ("des elements incorporels ", "PrixElementIncorporel") }
             .Select(x => (x.Item1, Prix: Montant(principal[x.Item2]))).Where(x => x.Prix != ZeroEuro).Select(x => $"Prix vente {x.Item1} : {x.Prix}E"));
     }
 

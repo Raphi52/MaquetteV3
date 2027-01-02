@@ -49,6 +49,15 @@ internal static partial class BancDemat
 
         await ExtraireExperianAsync(source, v2, sourcesV2, greffe, graine, nombre);
         var rapport = await MoteurImport.ImporterAsync(new OptionsImport(v2, cn));
+        // D'autres colonnes de RIG_RECETTE sans règle d'import sortent selon le tirage : vidées, nommées, et l'import rejoué (lot 44, comme celles d'ExtraireExperianAsync).
+        for (var essai = 0; essai < 3 && source != RigDev && rapport.Etat != "Fini"; essai++)
+        {
+            var inconnues = rapport.Ecarts.Select(e => Regex.Match(e.Texte, @"(\w+)\.(\w+) porte \d+ valeur\(s\) et n'est ni reprise")).ToList();
+            if (inconnues.Count == 0 || inconnues.Any(m => !m.Success)) break;
+            foreach (var m in inconnues) await Jouer(v2, $"UPDATE dbo.[{m.Groups[1].Value}] SET [{m.Groups[2].Value}] = NULL");
+            Console.WriteLine($"  colonnes sans règle d'import, vidées : {string.Join(", ", inconnues.Select(m => m.Value.Split(' ')[0]).Distinct())}");
+            rapport = await MoteurImport.ImporterAsync(new OptionsImport(v2, cn));
+        }
         Exiger(rapport.Etat == "Fini", "la base V3 remplie par l'import" + (rapport.Etat == "Fini" ? $" ({rapport.Tables.Sum(t => t.Ecrites)} lignes)" : " : " + rapport.Motif?[..Math.Min(1500, rapport.Motif.Length)] + "\n" + string.Join("\n", rapport.Ecarts.Take(15).Select(e => "    " + e.Texte).Concat(rapport.Rejets.Take(15).Select(r => "    " + r)))));
         if (rapport.Etat != "Fini") return;
 
@@ -284,7 +293,7 @@ internal static partial class BancDemat
         foreach (var liste in DomainesImport.Decouvrir().SelectMany(d => d.Tables).Where(t => t.Cible.StartsWith("ref.", StringComparison.Ordinal) || t.Origine!.Colonnes.Any(c => c.V3 == "Code") && t.Liens.Count == 0).Select(t => t.Origine!.Table).Where(connues.Contains).Distinct(StringComparer.OrdinalIgnoreCase))
             await Copier(liste, "1 = 1");
 
-        // Des colonnes remplies dans RIG_RECETTE seule, que ni l'import ni Serpent ne lisent : l'import refuse une colonne qu'il ne connaît pas.
+        // Pansement d'essai : 14 colonnes (et ENTRP_CODE_APE plus bas) remplies dans RIG_RECETTE seule, que Serpent ne lit pas et que l'import refuse faute de règle. Le lot 44 les reprend ou les écarte à l'import ; retirer alors ces lignes.
         foreach (var (t, c) in new[] { ("CALENDRIER", "R_CALENDRIER_EXHAUSTIF_EDIT"), ("CIVILITE", "R_CIVILITE_VALEUR_NFEAI_RECEP"), ("CODE_SITUATION", "R_CODESITUAT_VALEUR_NFEAI_EMIS"), ("CODE_SITUATION", "R_CODESITUAT_VALEUR_NFEAI_RECEP"),
             ("MONNAIE", "R_MONNAIE_ABREGE_FRANCAIS"), ("QUALIF_PROFESSION", "R_QUALIFPROF_EXHAUSTIF_EDIT"), ("SENS_DATE_ENTOURAGE", "R_SENSDATEEN_EXHAUSTIF_EDIT"),
             ("CATEGORIE_DEPOT", "R_CATEGORIED_TEXTES_LEGAUX"), ("CODE_CABINET", "R_CODECABINE_EXHAUSTIF_EDIT"), ("SECTION", "R_SECTION_EXHAUSTIF_EDIT"), ("TYPE_AUD_CAB", "R_TYPEAUDCAB_EXHAUSTIF_EDIT"),
